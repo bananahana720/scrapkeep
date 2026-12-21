@@ -1443,7 +1443,7 @@ func _focus_card(card) -> void:
 
 func refresh_lab_row() -> void:
 	_breath_row.visible = _page_visible(_settings_node) and game.dev and game.tuning.option(Tuning.MUSIC_KEY) == "ace"
-	_breath_row.text = "Breath %s" % game.tuning.option(Tuning.BREATH_KEY)
+	_breath_row.text = "Music dynamics %s" % game.tuning.option(Tuning.BREATH_KEY)
 
 
 func overlay_open() -> bool:
@@ -1877,20 +1877,13 @@ func _run_ledger() -> void:
 	var run = game.run
 	var world := Worlds.row(game.ctx.stages.world_of(run.stage))
 	var build: Dictionary = (load(BUILD_READOUT_PATH) as Script).call("describe", run.parts, run.extra)
-	var parts := PackedStringArray()
-	for item in build.parts:
-		parts.append(item.title)
 	var links := PackedStringArray(build.synergies)
 	for link in build.cross_synergies:
 		links.append(link.name)
-	var paper := StyleBoxFlat.new()
-	paper.bg_color = Palette.LEDGER_CREAM
-	paper.border_color = Palette.RUST
-	paper.set_border_width_all(3)
-	paper.border_width_left = 10
-	paper.set_content_margin_all(10.0)
-	paper.content_margin_left = 22.0
-	_recap.add_theme_stylebox_override("panel", paper)
+	var plate := UiTokens.plate(Palette.COPPER, 2)
+	plate.bg_color = Palette.CHARCOAL.lerp(Palette.COPPER, 0.09)
+	plate.border_width_left = 5
+	_recap.add_theme_stylebox_override("panel", plate)
 	_recap.custom_minimum_size = Vector2(396.0, 132.0)
 	var scroll := ScrollContainer.new()
 	scroll.focus_mode = Control.FOCUS_ALL
@@ -1910,13 +1903,27 @@ func _run_ledger() -> void:
 	head.add_child(crest)
 	var pilot := String(run.summary()["class"])
 	var stage := "%s   •   %s   /   Stage %d" % [pilot, world.get("name", "Works"), game.ctx.stages.local(run.stage)]
-	head.add_child(UiDraw.label(UiTokens.CAPTION, Palette.CHARCOAL, stage))
-	var lines := [
-		"%d hull damage   •   %d cogs earned" % [roundi(run.metrics.get("hull_damage", 0.0)), run.earned_cogs],
-		"Parts    " + (", ".join(parts) if not parts.is_empty() else "None fitted"),
-		"Synergies    " + (", ".join(links) if not links.is_empty() else "None triggered"),
-	]
-	var text := UiDraw.label(UiTokens.CAPTION, Palette.CHARCOAL, "\n".join(lines), HORIZONTAL_ALIGNMENT_LEFT)
+	head.add_child(UiDraw.label(UiTokens.CAPTION, Palette.AMBER, stage))
+	var damage := "%d hull damage   •   %d cogs earned" % [roundi(run.metrics.get("hull_damage", 0.0)), run.earned_cogs]
+	column.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, damage, HORIZONTAL_ALIGNMENT_LEFT))
+	var fitted := HFlowContainer.new()
+	fitted.add_theme_constant_override("h_separation", UiTokens.GAP_S)
+	column.add_child(fitted)
+	fitted.add_child(UiDraw.label(UiTokens.CAPTION, Palette.SAND, "Parts    None fitted" if build.parts.is_empty() else "Parts"))
+	for item in build.parts:
+		var chip := _row(UiTokens.GAP_XS)
+		var icon := TextureRect.new()
+		var key := preload("res://src/build/parts.gd").icon_of(item.id)
+		icon.texture = icons.call("texture", key)
+		icon.modulate = icons.call("tint", key, Palette.SAND)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(20, 20)
+		chip.add_child(icon)
+		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, item.title))
+		fitted.add_child(chip)
+	var joined := "◆ " + "   ◆ ".join(links) if not links.is_empty() else "◇ None triggered"
+	var text := UiDraw.label(UiTokens.CAPTION, Palette.AMBER, "Synergies    " + joined, HORIZONTAL_ALIGNMENT_LEFT)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(text)
 

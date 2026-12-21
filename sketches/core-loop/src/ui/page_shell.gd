@@ -273,6 +273,61 @@ static func _transparent_button_box(left: float, right: float, top: float, botto
 	return box
 
 
+static func hush_radio_toasts(page: Control) -> void:
+	var host := page.get_parent()
+	while host != null and host.get("game") == null:
+		host = host.get_parent()
+	if host == null:
+		return
+	var game = host.get("game")
+	if game.get("hud") == null:
+		return
+	game.ctx.screen_busy.add_source(page.is_visible_in_tree)
+	# The dial draws on the HUD, but new takes and records occupy separate corner layers.
+	var hidden: Array[CanvasLayer] = []
+	var dial_alpha: Array[float] = []
+	var dial: Control = game.radio_deck.dial if game.get("radio_deck") != null else null
+	var restore := func():
+		for layer in hidden:
+			if is_instance_valid(layer):
+				layer.show()
+		hidden.clear()
+		if is_instance_valid(dial) and not dial_alpha.is_empty():
+			dial.modulate.a = dial_alpha.pop_back()
+	var sync := func():
+		if not page.is_visible_in_tree():
+			restore.call()
+			return
+		for layer in game.hud.get_children():
+			if layer is CanvasLayer and layer.layer == game.hud.ACH_LAYER and layer.visible:
+				hidden.append(layer)
+				layer.hide()
+		if is_instance_valid(dial) and dial_alpha.is_empty():
+			dial_alpha.append(dial.modulate.a)
+			dial.modulate.a = 0.0
+	page.visibility_changed.connect(sync)
+	page.tree_exiting.connect(restore)
+	sync.call()
+
+
+static func dress_inset_row(btn: Button, active := false, pad_v := UiTokens.GAP_S, left := UiTokens.GAP_L) -> void:
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var raised: bool = state == "hover" or state == "pressed"
+		var edge := Palette.AMBER if active or raised else Color(Palette.COPPER, 0.52)
+		var box := UiTokens.plate(edge, 1)
+		box.bg_color = Palette.CHARCOAL.lightened(0.10) if raised else Palette.CHARCOAL.darkened(0.32)
+		box.set_corner_radius_all(4)
+		box.border_width_bottom = 2
+		box.content_margin_left = left
+		box.content_margin_top = pad_v
+		box.content_margin_bottom = pad_v
+		if state == "focus":
+			box.draw_center = false
+			box.border_color = Palette.LEDGER_CREAM
+			box.set_border_width_all(2)
+		btn.add_theme_stylebox_override(state, box)
+
+
 static func dress_hand_button(btn: Button, hand: int, _serial: int, edge: Color, margin_v := UiTokens.GAP_S, _base_border := 2.0,
 		margin_left := -1.0, margin_right := -1.0) -> void:
 	var highlighted := edge == Palette.AMBER

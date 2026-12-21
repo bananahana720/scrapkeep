@@ -45,7 +45,7 @@ func _init() -> void:
 	_lines_plate.name = "CampLedgerPlate"
 	_lines_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_lines_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(_lines_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
+	PageShell.dress_hand_panel(_lines_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_XL)
 	add_child(_lines_plate)
 	_lines = VBoxContainer.new()
 	_lines.alignment = BoxContainer.ALIGNMENT_CENTER

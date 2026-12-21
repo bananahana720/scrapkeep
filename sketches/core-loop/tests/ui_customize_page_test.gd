@@ -313,7 +313,8 @@ func _page_checks(page, profile, screens) -> void:
 		page.pick_pilot(a)
 	# The preview never adds a light per item, and nothing fitted carries a light or override.
 	var lights: Array = page._viewport.find_children("*", "Light3D", true, false)
-	_t.eq("the preview keeps its one light", lights.size(), 1)
+	_t.eq("the preview keeps exactly one key and one rim", lights.map(func(light): return String(light.name)), ["PreviewSun", "PreviewRim"])
+	_t.check("neither studio light casts shadows", lights.all(func(light): return not light.shadow_enabled))
 	var overrides := 0
 	rec = page.preview_rec()
 	for key in ["core", "pod"]:

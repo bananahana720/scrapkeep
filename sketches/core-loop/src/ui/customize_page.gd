@@ -150,6 +150,15 @@ class Card:
 		if state in ["locked", "hidden"]:
 			fill = Color.from_hsv(tint.h, tint.s, tint.v * 0.35)
 		draw_rect(swatch, fill)
+		var top := swatch.position
+		var bottom := swatch.end
+		var sheen := Color(Palette.LEDGER_CREAM, 0.10 if state in ["hidden", "locked"] else 0.32)
+		draw_polygon(PackedVector2Array([top, Vector2(bottom.x, top.y), bottom, Vector2(top.x, bottom.y)]),
+			PackedColorArray([sheen, Color.TRANSPARENT, Color(Palette.CHARCOAL, 0.38), Color.TRANSPARENT]))
+		var stripe := Vector2(top.x + swatch.size.x * 0.50, top.y)
+		var foot := Vector2(top.x + swatch.size.x * 0.12, bottom.y)
+		draw_line(stripe, foot, sheen, 6.0, true)
+		draw_line(stripe + Vector2.RIGHT * 7, foot + Vector2.RIGHT * 7, sheen, 1.5, true)
 		var font := UiFonts.bold()
 		if state == "hidden":
 			draw_string(font, swatch.get_center() + Vector2(-9.0, 12.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.HEADING, Palette.SAND)
@@ -323,7 +332,7 @@ func _slot_row() -> Button:
 	row.add_theme_color_override("font_color", Palette.SAND)
 	row.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 	row.add_theme_color_override("font_focus_color", UiTokens.TEXT)
-	PageShell.dress_hand_button(row, UiTokens.Hand.KEEPER, 17, Palette.COPPER, UiTokens.GAP_XS)
+	PageShell.dress_inset_row(row, false, UiTokens.GAP_XS)
 	return row
 
 
@@ -355,14 +364,14 @@ func _build_preview() -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Palette.CHARCOAL.darkened(0.2)
+	env.background_color = Palette.COPPER.darkened(0.73)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Palette.SAND
 	env.ambient_light_energy = 0.45
 	WorldGrade.menu(env, ClassPreview.MENU_EXPOSURE)
 	world.environment = env
 	_viewport.add_child(world)
-	ClassPreview.preview_lights(_viewport, Palette.SAND, false)
+	ClassPreview.preview_lights(_viewport, Palette.AMBER, true)
 	var bench := MeshInstance3D.new()
 	bench.name = "TurntablePedestal"
 	bench.mesh = CampCraftMeshes.turntable_pedestal_mesh(1.5, 1.6, 0.3)
@@ -558,6 +567,8 @@ func _open_from_camp() -> void:
 
 func open(profile, progress = null) -> void:
 	_profile = profile
+	_pivot.rotation.y = deg_to_rad(150.0)
+	_spin_wait = SPIN_RESUME
 	_progress = progress
 	_pilots.clear()
 	for def in ClassDef.all():

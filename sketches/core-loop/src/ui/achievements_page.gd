@@ -59,7 +59,7 @@ func _init() -> void:
 	_board_frame.name = "ShiftBoardFrame"
 	_board_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_board_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cast = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, BOARD_SERIAL)
+	var cast = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, BOARD_SERIAL)
 	cast.bg_color = Color(cast.bg_color, 0.0)
 	cast.fade = 0.0
 	cast.content_margin_left = UiTokens.GAP_L
@@ -67,7 +67,7 @@ func _init() -> void:
 	cast.content_margin_top = UiTokens.GAP_S
 	cast.content_margin_bottom = UiTokens.GAP_M
 	_board_frame.add_theme_stylebox_override("panel", cast)
-	PageShell.attach_plate_backing(_board_frame, UiTokens.Hand.OLD_WORKS)
+	PageShell.attach_plate_backing(_board_frame, UiTokens.Hand.KEEPER)
 	add_child(_board_frame)
 	_board = VBoxContainer.new()
 	_board.name = "ShiftBoard"
@@ -218,8 +218,8 @@ func _fill_world_acts(profile, sitting: bool) -> void:
 
 
 static func flap(text: String, font_size: int) -> Label:
-	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
-	var label := UiDraw.label(font_size, works.ink, text, HORIZONTAL_ALIGNMENT_CENTER, UiFonts.face(UiTokens.Hand.OLD_WORKS, true))
+	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.KEEPER]
+	var label := UiDraw.label(font_size, works.ink, text, HORIZONTAL_ALIGNMENT_CENTER, UiFonts.face(UiTokens.Hand.KEEPER, true))
 	var cell := StyleBoxFlat.new()
 	cell.bg_color = Color(works.fill.darkened(0.45), 1.0)
 	cell.content_margin_left = UiTokens.GAP_S
@@ -232,7 +232,7 @@ static func flap(text: String, font_size: int) -> Label:
 
 
 static func _hinges(label: Label) -> void:
-	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
+	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.KEEPER]
 	var y := label.size.y * 0.5
 	var reach := float(UiTokens.GAP_XS)
 	label.draw_line(Vector2(0.0, y), Vector2(reach, y), works.edge, 2.0)
@@ -251,7 +251,7 @@ func _settle(flaps: Array[Label]) -> void:
 		for flap in flaps:
 			flap.visible_ratio = 1.0
 		return
-	_flaps = create_tween().set_parallel(true).set_trans(UiTokens.hand(UiTokens.Hand.OLD_WORKS).trans)
+	_flaps = create_tween().set_parallel(true).set_trans(UiTokens.hand(UiTokens.Hand.KEEPER).trans)
 	for i in flaps.size():
 		flaps[i].visible_ratio = 0.0
 		_flaps.tween_property(flaps[i], "visible_ratio", 1.0, FLAP_SECONDS).set_delay(FLAP_STAGGER * i)
@@ -275,7 +275,7 @@ func _timecard() -> Control:
 		card.draw_rect(face, Palette.LEDGER_CREAM)
 		for i in 3:
 			card.draw_circle(Vector2(card.size.x * (i + 1) / 4.0, UiTokens.GAP_XS + PUNCH), PUNCH, UiTokens.INK)
-		var font := UiFonts.face(UiTokens.Hand.OLD_WORKS, true)
+		var font := UiFonts.face(UiTokens.Hand.KEEPER, true)
 		var wide := font.get_string_size(HIRED, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION).x
 		card.draw_string(font, Vector2((card.size.x - wide) * 0.5, card.size.y - UiTokens.GAP_XS - font.get_descent(UiTokens.CAPTION)), HIRED,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.CAPTION, UiTokens.INK))

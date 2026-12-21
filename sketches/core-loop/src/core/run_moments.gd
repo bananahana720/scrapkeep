@@ -65,6 +65,7 @@ var _boss_down := {}
 var _opening_due := false
 var _shot_wait := 0.0
 var _grabs_pending := 0
+var _capture_epoch := 0
 var _crop_jobs: Array[Dictionary] = []
 var _top_speed := 0.0
 
@@ -91,6 +92,7 @@ func setup(events_ref, run_ref, player_ref, flow_ref, stages_ref, dir: String) -
 
 
 func _reset() -> void:
+	_capture_epoch += 1
 	saved_path()
 	_best.clear()
 	_staggered.clear()
@@ -435,8 +437,17 @@ func _grab_into(row: Dictionary, rare := false, force := false) -> void:
 	_shot_wait = 3.0 if (not force and shots_taken >= 2) else SHOT_GAP
 	_grabs_pending += 1
 	row["grabbing"] = true
+	var epoch := _capture_epoch
 	RenderingServer.frame_post_draw.connect(func():
-		if not is_inside_tree():
+		# A pick can arrive on the same tick as the moment. Wait through its exit fade.
+		var shop := get_parent().get_node_or_null("Workshop") if is_inside_tree() else null
+		var deferred := false
+		while is_instance_valid(shop) and (shop.pick.is_open() or shop.pick.visible):
+			deferred = true
+			if run.over or epoch != _capture_epoch or not is_inside_tree():
+				break
+			await RenderingServer.frame_post_draw
+		if not is_inside_tree() or epoch != _capture_epoch or (deferred and run.over):
 			_grabs_pending = maxi(0, _grabs_pending - 1)
 			row.erase("grabbing")
 			return

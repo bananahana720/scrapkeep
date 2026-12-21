@@ -33,7 +33,7 @@ var line := ""
 var color := Color.WHITE
 var _part: Texture2D
 var _tween: Tween
-var _memo_box: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, SERIAL)
+var _memo_box: StyleBox = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, SERIAL)
 
 
 func _init() -> void:
@@ -66,7 +66,7 @@ func memo_size() -> Vector2:
 	var memo := memo_text()
 	if memo.is_empty():
 		return Vector2.ZERO
-	var font := UiFonts.face(UiTokens.Hand.OLD_WORKS)
+	var font := UiFonts.face(UiTokens.Hand.KEEPER)
 	return Vector2(font.get_string_size(memo, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_FONT).x, font.get_height(LINE_FONT)) \
 		+ MEMO_PAD * 2.0 + Vector2(0.0, SEAM_ROOM)
 
@@ -131,7 +131,7 @@ func show_card(icon: String, text: String, tint: Color, subline := "", world_nam
 	visible = true
 	if _tween != null:
 		_tween.kill()
-	_tween = create_tween().set_trans(UiTokens.hand(UiTokens.Hand.OLD_WORKS).trans)
+	_tween = create_tween().set_trans(UiTokens.hand(UiTokens.Hand.KEEPER).trans)
 	_tween.tween_property(self, "modulate:a", 1.0, FADE_IN * (1.0 - modulate.a))
 	_tween.tween_interval(HOLD)
 	_tween.tween_property(self, "modulate:a", 0.0, FADE_OUT)
@@ -158,7 +158,7 @@ func word_colors() -> Array[Color]:
 		return []
 	var out: Array[Color] = [word_colour(color)]
 	if memo_text() != "":
-		var ink: Color = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].ink
+		var ink: Color = UiTokens.HANDS[UiTokens.Hand.KEEPER].ink
 		if not out.any(func(c: Color): return c.is_equal_approx(ink)):
 			out.append(ink)
 	return out
@@ -203,9 +203,9 @@ func _draw() -> void:
 		return
 	var plate := Rect2(Vector2((size.x - memo.x) * 0.5, y), memo)
 	draw_style_box(_memo_box, plate)
-	var font := UiFonts.face(UiTokens.Hand.OLD_WORKS)
+	var font := UiFonts.face(UiTokens.Hand.KEEPER)
 	draw_string(font, plate.position + Vector2(MEMO_PAD.x, MEMO_PAD.y + font.get_ascent(LINE_FONT)), memo_text(),
-		HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_FONT, UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].ink)
+		HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_FONT, UiTokens.HANDS[UiTokens.Hand.KEEPER].ink)
 
 
 func _words(x: float, y: float, value: String, font_size: int) -> void:

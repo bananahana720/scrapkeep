@@ -529,7 +529,9 @@ func _ticket_tab(text: String, size: int, fill: Color, ink := INK) -> PanelConta
 
 func _card(card: Array, slot: String, accent := "") -> Control:
 	var s := _scale()
-	var panel := _panel(PAPER, 4)
+	var panel := _panel(Palette.CHARCOAL.lerp(Palette.COPPER, 0.12), 3)
+	var rim := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	rim.border_color = Palette.BRASS
 	panel.name = "FlourishCard"
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", int(3 * s))
@@ -547,19 +549,20 @@ func _card(card: Array, slot: String, accent := "") -> Control:
 		panel.add_child(frame)
 	else:
 		panel.add_child(column)
-	column.add_child(_label(String(card[0]), int(40 * s), INK))
+	column.add_child(_label(String(card[0]), int(40 * s), Palette.LEDGER_CREAM))
 	if card.size() > 1:
-		column.add_child(_label(String(card[1]).to_upper(), int(16 * s), Color("4a4250")))
+		column.add_child(_label(String(card[1]).to_upper(), maxi(WordBudget.CAPTION_MIN_PX, int(16 * s)), Palette.AMBER))
 	for i in range(2, card.size() - 1, 2):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", int(10 * s))
-		row.add_child(_label(String(card[i]), int(21 * s), INK))
-		row.add_child(_label(String(card[i + 1]), int(21 * s), Color("4a4250")))
+		row.add_child(_label(String(card[i]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.SAND))
+		row.add_child(_label(String(card[i + 1]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.LEDGER_CREAM))
 		column.add_child(row)
-	panel.rotation_degrees = -2.0
 	_overlay.add_child(panel)
-	_seat(panel, _column_at(slot))
-	_pop(panel, 1.25)
+	var at := _column_at(slot)
+	at.x = _screen().x * 0.30
+	_seat(panel, at)
+	_pop(panel, 1.12, 0.0)
 	return panel
 
 

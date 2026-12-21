@@ -369,6 +369,8 @@ func hint_rect() -> Rect2:
 
 func set_locked(is_locked: bool, hint := "") -> void:
 	locked = is_locked
+	if preview != null:
+		preview.set_locked(locked)
 	hint_text = hint
 	if def == null:
 		return
@@ -726,6 +728,9 @@ func _fade(width: float) -> ColorRect:
 func _backdrop(tint: Color) -> void:
 	var top := PREVIEW_TOP
 	var rect := Rect2(Vector2(PAD, top), Vector2(size.x - 2.0 * PAD, _preview_h))
+	if locked:
+		draw_rect(rect, Palette.CHARCOAL)
+		return
 	if _compact:
 		draw_rect(rect, Palette.CHARCOAL.lerp(tint, 0.18 + 0.08 * openness))
 		return

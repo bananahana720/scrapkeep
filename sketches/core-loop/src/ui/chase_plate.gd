@@ -50,10 +50,10 @@ static func said(read: Dictionary) -> String:
 func _init(read: Dictionary) -> void:
 	name = "ChasePlate"
 	_said = said(read)
-	var plate = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, SERIAL)
+	var plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, SERIAL)
 	plate.content_margin_left = UiTokens.GAP_XL
 	plate.content_margin_right = UiTokens.GAP_XL
-	plate.content_margin_top = UiTokens.GAP_L
+	plate.content_margin_top = UiTokens.GAP_XL
 	plate.content_margin_bottom = UiTokens.GAP_XL
 	add_theme_stylebox_override("panel", plate)
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -74,7 +74,7 @@ func _init(read: Dictionary) -> void:
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.custom_minimum_size.x = WIDTH
 		column.add_child(text)
-		var pays := UiDraw.label(UiTokens.CAPTION, _works().quiet, String(read["pays"]), HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.OLD_WORKS))
+		var pays := UiDraw.label(UiTokens.CAPTION, _works().quiet, String(read["pays"]), HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.KEEPER))
 		column.add_child(pays)
 	var count: Dictionary = read["secrets"]
 	if not count.is_empty():
@@ -88,7 +88,7 @@ func _init(read: Dictionary) -> void:
 			gap.custom_minimum_size.y = UiTokens.GAP_S
 			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			column.add_child(gap)
-		var secrets := UiDraw.label(UiTokens.BODY, _works().ink, "%s secrets" % count["name"], HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.OLD_WORKS))
+		var secrets := UiDraw.label(UiTokens.BODY, _works().ink, "%s secrets" % count["name"], HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.KEEPER))
 		column.add_child(secrets)
 		var pips := _line(column)
 		pips.name = "Pips"
@@ -104,7 +104,7 @@ func _ready() -> void:
 		_flap.visible_ratio = 1.0
 		return
 	_flap.visible_ratio = 0.0
-	_settling = create_tween().set_trans(UiTokens.hand(UiTokens.Hand.OLD_WORKS).trans)
+	_settling = create_tween().set_trans(UiTokens.hand(UiTokens.Hand.KEEPER).trans)
 	_settling.tween_property(_flap, "visible_ratio", 1.0, FLAP_SECONDS)
 
 
@@ -113,7 +113,7 @@ func text() -> String:
 
 
 static func _works() -> Dictionary:
-	return UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
+	return UiTokens.HANDS[UiTokens.Hand.KEEPER]
 
 
 func _line(column: VBoxContainer) -> HBoxContainer:

@@ -7,7 +7,6 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
-const Keycap := preload("res://src/ui/keycap.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 
@@ -40,6 +39,7 @@ var _rows: VBoxContainer
 var _effect: Label
 var _line: Label
 var _back: ChoiceButton
+var _clear: ChoiceButton
 var _menu_sounds := MenuSounds.new()
 var _open_tween: Tween
 
@@ -50,7 +50,7 @@ func setup(game_ref) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	_veil = ColorRect.new()
-	_veil.color = Color(Palette.CHARCOAL, 0.96)
+	_veil.color = Color(Palette.CHARCOAL, 0.62)
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_veil)
@@ -71,8 +71,17 @@ func setup(game_ref) -> void:
 	inner.add_theme_constant_override("separation", UiTokens.GAP_M)
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.add_child(inner)
+	var header := HBoxContainer.new()
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_theme_constant_override("separation", UiTokens.GAP_L)
+	inner.add_child(header)
+	header.add_child(UiDraw.label(UiTokens.LABEL, Palette.AMBER, "SPIL-9"))
 	_marks = Marks.new(self)
-	inner.add_child(_marks)
+	header.add_child(_marks)
+	_clear = ChoiceButton.new("clear", empty_cap(), "Clear sockets")
+	_clear.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_clear.pressed.connect(empty_sockets)
+	header.add_child(_clear)
 	_rows = VBoxContainer.new()
 	_rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	_rows.add_theme_constant_override("separation", 8)
@@ -262,6 +271,7 @@ func step(direction: int) -> void:
 
 
 func _rebuild() -> void:
+	_clear.set_key(empty_cap())
 	_marks.queue_redraw()
 	for row in _rows.get_children():
 		_rows.remove_child(row)
@@ -332,16 +342,14 @@ class Marks extends Control:
 	func _init(owner_panel) -> void:
 		panel = owner_panel
 		name = "SocketMarks"
-		custom_minimum_size = Vector2(0.0, RADIUS * 2.0 + 16.0)
+		custom_minimum_size = Vector2(4.0 * RADIUS + GAP + 12.0, RADIUS * 2.0 + 16.0)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
 		var icons: Array[String] = panel.socket_icons()
-		var cap: String = panel.empty_cap()
-		var cap_w := Keycap.size_of(cap, 30.0).x
-		var total := icons.size() * RADIUS * 2.0 + (icons.size() - 1) * GAP + GAP * 1.5 + cap_w + 34.0
-		var x := (size.x - total) * 0.5 + RADIUS
+		var x := RADIUS + 6.0
 		var y := size.y * 0.5
+		draw_line(Vector2(x, y), Vector2(size.x - x, y), Palette.COPPER, 4.0)
 		for icon in icons:
 			var at := Vector2(x, y)
 			draw_circle(at, RADIUS + 3.0, Color(Palette.COPPER, 0.35 if icon == "" else 0.72))
@@ -354,8 +362,3 @@ class Marks extends Control:
 				var side := RADIUS * 1.3
 				draw_texture_rect(Icons.texture(icon), Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), false, Icons.tint(icon, Palette.SAND))
 			x += RADIUS * 2.0 + GAP
-		x += GAP * 0.5 - RADIUS + cap_w * 0.5
-		Keycap.draw(self, Vector2(x, y), cap, Palette.SAND, 30.0)
-		x += cap_w * 0.5 + 8.0 + 13.0
-		var side2 := 26.0
-		draw_texture_rect(Icons.shape("cross"), Rect2(Vector2(x, y) - Vector2(side2, side2) * 0.5, Vector2(side2, side2)), false, Palette.SAND)

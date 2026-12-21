@@ -107,6 +107,10 @@ func _init() -> void:
 	buttons.add_child(back)
 
 
+func _ready() -> void:
+	PageShell.hush_radio_toasts(self)
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
 		_play_open_transition()
@@ -282,8 +286,7 @@ class Sleeve extends Button:
 		found = is_found
 		playing = is_playing
 		text = String(row["name"]) if found else "???"
-		var hand := UiTokens.Hand.FLEET if found and row["rare"] else UiTokens.Hand.KEEPER
-		PageShell.dress_hand_button(self, hand, String(row.get("id", "")).hash(), Palette.AMBER if playing else UiTokens.LINE, UiTokens.GAP_XS, 1.5, 48.0, UiTokens.GAP_L)
+		PageShell.dress_inset_row(self, playing, UiTokens.GAP_XS, 48)
 		var words: Color = Palette.AMBER if playing else (Palette.SAND if found else UiTokens.quiet())
 		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			add_theme_color_override(key, UiTokens.TEXT if key != "font_color" and found else words)

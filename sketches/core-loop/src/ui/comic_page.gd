@@ -425,25 +425,38 @@ static func caption_font(k: float) -> int:
 
 
 static func caption_rect(r: Rect2, text: String, k: float) -> Rect2:
-	var pad := 6.0 * k
+	var pad := 4.0 * k
 	var width := r.size.x - 16.0 * k
 	var inner := maxf(10.0, width - pad * 2.0)
 	var sz := UiFonts.bold().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, inner, caption_font(k))
-	return Rect2(r.position + Vector2(8.0 * k, 8.0 * k), Vector2(minf(width, sz.x + pad * 2.0), sz.y + pad * 2.0))
+	var box := Rect2(r.position + Vector2(8.0 * k, 8.0 * k), Vector2(minf(width, sz.x + pad * 2.0), sz.y + pad * 2.0))
+	# Let fit_rows reject overflowing copy before compacting the surviving panels.
+	if r.encloses(box):
+		box.size.y = minf(r.size.y * 0.35, box.size.y)
+	return box
 
 
 static func caption_shown(r: Rect2, text: String, k: float) -> bool:
-	return text != "" and r.encloses(caption_rect(r, text, k))
+	return text != "" and r.size.y * 0.35 >= UiFonts.bold().get_height(caption_font(k)) and r.encloses(caption_rect(r, text, k))
 
 
 func _caption(r: Rect2, text: String, k: float) -> void:
 	var fs := caption_font(k)
-	var pad := 6.0 * k
+	var pad := 4.0 * k
 	var box := caption_rect(r, text, k)
 	draw_rect(Rect2(box.position + Vector2(3.0, 3.0) * k, box.size), Color(INK_COLOR, 0.75))
 	draw_rect(box, Palette.LEDGER_CREAM)
 	draw_rect(box, INK_COLOR, false, 3.5 * k)
-	draw_multiline_string(UiFonts.bold(), box.position + Vector2(pad, pad + fs), text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - pad * 2.0, fs, -1, INK_COLOR)
+	var font := UiFonts.bold()
+	var width := box.size.x - pad * 2.0
+	var lines := maxi(1, floori((box.size.y - pad * 2.0) / font.get_height(fs)))
+	var at := box.position + Vector2(pad, (box.size.y - font.get_height(fs) * lines) * 0.5 + font.get_ascent(fs))
+	if lines == 1 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+		var short := text
+		while not short.is_empty() and font.get_string_size(short + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+			short = short.left(-1)
+		text = short.strip_edges() + "…"
+	draw_multiline_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, fs, lines, INK_COLOR)
 
 
 static func card_rect(r: Rect2, text: String, k: float) -> Rect2:

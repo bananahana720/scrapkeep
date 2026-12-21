@@ -66,6 +66,9 @@ var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _detail_panel: PanelContainer
 var _summary_label: Label
+var _stamp: TextureRect
+var _badge: Label
+var _progress: ProgressBar
 var _codex
 var _profile
 var _sitting := false
@@ -153,11 +156,40 @@ func _init() -> void:
 	_apply_detail_hand(UiTokens.Hand.KEEPER)
 	split.add_child(_detail_panel)
 
+	var sheet := VBoxContainer.new()
+	sheet.add_theme_constant_override("separation", UiTokens.GAP_L)
+	_detail_panel.add_child(sheet)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", UiTokens.GAP_L)
+	sheet.add_child(heading)
+	var socket := PanelContainer.new()
+	socket.add_theme_stylebox_override("panel", UiTokens.plate(Palette.COPPER, 2))
+	heading.add_child(socket)
+	_stamp = TextureRect.new()
+	_stamp.custom_minimum_size = Vector2(52, 52)
+	_stamp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_stamp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	socket.add_child(_stamp)
+	var legend := VBoxContainer.new()
+	legend.alignment = BoxContainer.ALIGNMENT_CENTER
+	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(legend)
+	_badge = UiDraw.label(UiTokens.LABEL, Palette.AMBER, "", HORIZONTAL_ALIGNMENT_LEFT)
+	legend.add_child(_badge)
+	_progress = ProgressBar.new()
+	_progress.show_percentage = false
+	_progress.custom_minimum_size.y = 8
+	for part in ["background", "fill"]:
+		var bar := StyleBoxFlat.new()
+		bar.bg_color = Palette.AMBER if part == "fill" else Palette.CHARCOAL.darkened(0.55)
+		_progress.add_theme_stylebox_override(part, bar)
+	legend.add_child(_progress)
+
 	var detail_scroll := ScrollContainer.new()
 	detail_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_detail_panel.add_child(detail_scroll)
+	sheet.add_child(detail_scroll)
 
 	detail = Label.new()
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -190,9 +222,25 @@ func _init() -> void:
 	add_child(bottom_pad)
 
 
+func _ready() -> void:
+	PageShell.hush_radio_toasts(self)
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
 		_play_open_transition()
+
+
+func _schematic(category: String, mark: Array) -> void:
+	_stamp.texture = Icons.shape(mark[0])
+	_stamp.modulate = mark[1]
+	_badge.text = category.to_upper()
+
+
+func _discovery(count: int, total: int) -> void:
+	_progress.visible = total > 0
+	_progress.max_value = maxi(total, 1)
+	_progress.value = count
 
 
 func _play_open_transition() -> void:
@@ -296,7 +344,9 @@ func _preview_entry(entry: Dictionary) -> void:
 	if words.is_empty():
 		words = "Look for this out on the line."
 	var status: String = STATUS_TEXT.get(_codex.status(entry.id, _profile), "")
-	detail.text = "%s    /    %s\n\n%s\n%s" % [{"npc": "Crew", "coop": "Teamwork"}.get(entry.category, String(entry.category).capitalize()), status, entry.name, words]
+	var category: String = {"npc": "Crew", "coop": "Teamwork"}.get(entry.category, String(entry.category).capitalize())
+	_schematic(category + ("   /   " + status if status != "" else ""), MARKS.get(entry.category, MARKS.world))
+	detail.text = "%s\n%s" % [entry.name, words]
 	var scroll := detail.get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
 
@@ -361,7 +411,7 @@ func open_pair(pair_id: String) -> void:
 			if vlist is Array and not vlist.is_empty():
 				lines.append("%s   %s" % [_cast_name(String(spk)), String(vlist[0])])
 	else:
-		lines.append("Beat 2   Bring the pair into a run.")
+		lines.append("Beat 2   " + PilotStory.next_pair_beat(pair_id, _profile, _codex))
 	lines.append("")
 	var payoff: Dictionary = pair.get("payoff", {})
 	if stage >= 3:
@@ -371,7 +421,7 @@ func open_pair(pair_id: String) -> void:
 		if margin != "":
 			lines.append(margin.strip_edges())
 	else:
-		lines.append("Beat 3   Return to camp after a boss clear.")
+		lines.append("Beat 3   " + (PilotStory.next_pair_beat(pair_id, _profile, _codex) if stage == 2 else "Return to camp after a boss clear."))
 	detail.text = "\n".join(lines).strip_edges()
 
 
@@ -404,6 +454,8 @@ func _rebuild() -> void:
 	_focus_ring.clear()
 	_apply_detail_hand(UiTokens.Hand.OLD_WORKS if active_tab == "foreman" else UiTokens.Hand.KEEPER)
 
+	_schematic(TAB_WORDS[active_tab], {"arcs": MARKS.npc, "pairs": ["rings", Palette.AMBER], "trail": MARKS.build}.get(active_tab, MARKS.world))
+	_progress.hide()
 	match active_tab:
 		"entries":
 			_build_entries()
@@ -425,6 +477,7 @@ func _build_entries() -> void:
 		return
 	var listed: Array = _codex.entries("", _profile)
 	var known_count := listed.filter(func(e): return bool(e.get("known", false))).size()
+	_discovery(known_count, listed.size())
 	_summary_label.text = "%d of %d field entries logged" % [known_count, listed.size()]
 	for entry in listed:
 		var id: String = entry["id"]
@@ -468,6 +521,7 @@ func _build_arcs() -> void:
 		_focus_ring.append(btn)
 		if first_cast == "":
 			first_cast = cast_id
+	_discovery(punched_total, shown * 5)
 	_summary_label.text = "%d of %d chapters punched across %d time cards" % [punched_total, shown * 5, shown]
 	if first_cast != "":
 		open_arc(first_cast)
@@ -499,6 +553,7 @@ func _build_pairs() -> void:
 		_focus_ring.append(btn)
 		if first_pid == "":
 			first_pid = pid
+	_discovery(payoffs, PilotStory.pair_ids().size())
 	_summary_label.text = "%d of %d pilot pairings completed" % [payoffs, PilotStory.pair_ids().size()]
 	if first_pid != "":
 		open_pair(first_pid)
@@ -528,6 +583,7 @@ func _build_trail() -> void:
 		trail_rows[nid] = btn
 		_focus_ring.append(btn)
 	var who := "Patch" if _patch_revealed() else "Unsigned"
+	_discovery(logged, visible_nodes.size())
 	_summary_label.text = "%s trail   %d of %d nodes logged" % [who, logged, visible_nodes.size()]
 	if visible_nodes.is_empty():
 		detail.text = "No unsigned signals logged yet. Watch for rogue machines on the line."
@@ -679,7 +735,7 @@ func _row_button(id: String) -> Button:
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_override("font", UiFonts.bold())
 	button.add_theme_font_size_override("font_size", UiTokens.CAPTION)
-	PageShell.dress_hand_button(button, UiTokens.Hand.KEEPER, id.hash(), UiTokens.LINE, UiTokens.GAP_S, 1.5)
+	PageShell.dress_inset_row(button)
 	button.focus_entered.connect(func():
 		if not _suppress_focus_audio:
 			_play_ui("menu_move"))

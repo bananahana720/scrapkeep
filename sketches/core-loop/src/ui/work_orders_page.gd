@@ -23,7 +23,6 @@ signal back_requested
 const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Overrides"}
 const WIDTH := 980.0
 const HEADER_SERIAL := 57
-const OVERRIDE_SERIAL := 71
 const OPEN_FADE := 0.12
 const HINT_PARTS_TOGGLE := [
 	{"cap": "key_q", "say": "Q"},
@@ -69,17 +68,12 @@ func _init() -> void:
 	add_theme_constant_override("separation", UiTokens.GAP_M)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var top_pad := Control.new()
-	top_pad.custom_minimum_size.y = UiTokens.GAP_L
-	top_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top_pad)
-
 	var header := PanelContainer.new()
 	header.name = "DispatchHeader"
 	header.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	header.custom_minimum_size = Vector2(WIDTH, 0.0)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(header, UiTokens.Hand.OLD_WORKS, UiTokens.GAP_XL, UiTokens.GAP_L)
+	PageShell.dress_hand_panel(header, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
 	add_child(header)
 
 	var hbox := VBoxContainer.new()
@@ -92,7 +86,7 @@ func _init() -> void:
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hbox.add_child(top_bar)
 
-	_header_title = UiDraw.label(UiTokens.LABEL, UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].ink, "Work orders", HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.OLD_WORKS, true))
+	_header_title = UiDraw.label(UiTokens.LABEL, UiTokens.HANDS[UiTokens.Hand.KEEPER].ink, "Work orders", HORIZONTAL_ALIGNMENT_LEFT, UiFonts.face(UiTokens.Hand.KEEPER, true))
 	_header_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(_header_title)
 
@@ -102,7 +96,7 @@ func _init() -> void:
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(strip)
 	for tab_id in TABS:
-		var btn := PageShell.tab_button("Tab_" + tab_id, TABS[tab_id], 128.0, UiTokens.BODY, UiTokens.Hand.OLD_WORKS, 90 + tab_id.hash())
+		var btn := PageShell.tab_button("Tab_" + tab_id, TABS[tab_id], 128.0, UiTokens.BODY, UiTokens.Hand.KEEPER, 90 + tab_id.hash())
 		btn.pressed.connect(func(): show_tab(tab_id))
 		strip.add_child(btn)
 		tab_buttons[tab_id] = btn
@@ -163,6 +157,10 @@ func _init() -> void:
 	bottom_pad.custom_minimum_size.y = UiTokens.GAP_L
 	bottom_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bottom_pad)
+
+
+func _ready() -> void:
+	PageShell.hush_radio_toasts(self)
 
 
 func _notification(what: int) -> void:
@@ -422,7 +420,7 @@ func _job_button(oid: String, locked: bool, pinned: bool, completed := false) ->
 	btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 	btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
 	btn.add_theme_color_override("font_disabled_color", Palette.AMBER if completed else UiTokens.quiet())
-	PageShell.dress_hand_button(btn, UiTokens.Hand.KEEPER, oid.hash(), Palette.AMBER if pinned or completed else UiTokens.LINE, UiTokens.GAP_M)
+	PageShell.dress_inset_row(btn, pinned or completed, UiTokens.GAP_M)
 	btn.focus_entered.connect(func():
 		if not _suppress_focus_audio:
 			_play_ui("menu_move"))
@@ -576,14 +574,14 @@ func _build_overrides_body() -> void:
 			body_line = _unlock_hint(row.get("unlock", {}))
 		btn.text = "%s   %s\n%s" % [String(row.get("name", cid)), state, body_line]
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		btn.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS))
+		btn.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.KEEPER))
 		btn.add_theme_font_size_override("font_size", UiTokens.CAPTION)
-		var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
+		var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.KEEPER]
 		btn.add_theme_color_override("font_color", Palette.AMBER if on else (works.ink if open else works.quiet))
 		btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 		btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
 		btn.add_theme_color_override("font_disabled_color", works.quiet)
-		PageShell.dress_hand_button(btn, UiTokens.Hand.OLD_WORKS, OVERRIDE_SERIAL + cid.hash(), Palette.AMBER if on else works.edge, UiTokens.GAP_M)
+		PageShell.dress_inset_row(btn, on, UiTokens.GAP_M)
 		btn.pressed.connect(func(): press_override(cid))
 		btn.focus_entered.connect(func():
 			if not _suppress_focus_audio:

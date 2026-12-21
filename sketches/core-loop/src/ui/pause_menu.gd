@@ -25,7 +25,7 @@ const ROWS := [
 	{"id": "restart", "key": "key_n", "words": "New run"},
 	{"id": "notes", "key": "key_tab", "words": "Field notes"},
 	{"id": "radio", "key": "key_v", "words": "Radio"},
-	{"id": "breath", "key": "key_b", "words": "Breath"},
+	{"id": "breath", "key": "key_b", "words": "Music dynamics"},
 	{"id": "settings", "key": "key_o", "words": "Settings"},
 	{"id": "quit", "key": "key_x", "words": "Quit"},
 ]
@@ -50,6 +50,7 @@ var _in_settings := false
 var _rows := {}
 var _order: Array = []
 var _open := false
+var _hidden_layers: Array[CanvasLayer] = []
 var _tween: Tween
 var _quit_down := false
 var _quit_held := 0.0
@@ -83,7 +84,7 @@ func setup(game_ref) -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 	var veil := ColorRect.new()
-	veil.color = Color(Palette.CHARCOAL, 0.8)
+	veil.color = Color(Palette.CHARCOAL, 0.98)
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(veil)
@@ -228,9 +229,17 @@ func sync_glyphs(force := false) -> void:
 
 
 func open() -> void:
-	if _open or not can_open():
+	if _open or not game.flow.in_play() or game.notes_held():
+		return
+	var workshop = game.workshop()
+	if _screen_holds() and not workshop.pick.is_open():
 		return
 	_open = true
+	# Keep offers live so resume can return to the same cards, even mid-deal.
+	for layer in [game.flow.start_card.get_parent(), workshop]:
+		if layer.visible:
+			_hidden_layers.append(layer)
+			layer.hide()
 	set_process(true)
 	if not game.pause_toggled():
 		game.toggle_pause()
@@ -249,6 +258,9 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
+	for layer in _hidden_layers:
+		layer.show()
+	_hidden_layers.clear()
 	_disarm()
 	note("")
 	_leave_settings(false)
@@ -418,7 +430,7 @@ func read(id: String) -> Dictionary:
 func _show_breath() -> void:
 	var row: SettingRow = _rows["breath"]
 	row.visible = game.dev and game.tuning.option(Tuning.MUSIC_KEY) == "ace"
-	row.show_row("Breath", String(game.tuning.option(Tuning.BREATH_KEY)))
+	row.show_row("Music dynamics", String(game.tuning.option(Tuning.BREATH_KEY)))
 
 
 func _show_radio() -> void:
@@ -599,7 +611,7 @@ func _fade(show: bool) -> void:
 	_tween = create_tween().set_parallel(true)
 	if show:
 		visible = true
-		_root.modulate.a = 0.0
+		_root.modulate.a = 0.94
 		_tween.tween_property(_root, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
 	_tween.tween_property(_root, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)

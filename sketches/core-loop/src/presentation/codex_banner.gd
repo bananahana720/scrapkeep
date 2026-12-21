@@ -1,5 +1,6 @@
 extends Control
 
+const Palette := preload("res://src/core/palette.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const EquipmentAtlas := preload("res://src/presentation/equipment_atlas.gd")
@@ -26,7 +27,7 @@ const CARD_HOLD_MAX := 8.0
 const MAX_HELD := 3
 const GLYPH_CARD := 120.0
 const BANNER_HEIGHT := 125.0
-const CARD_HEIGHT := 264.0
+const CARD_HEIGHT := 184.0
 const CARD_LINES := 7
 const GLYPH_PERIOD := 1.2
 const DEFAULT_KIND := "synergy_discovered"
@@ -77,7 +78,8 @@ func _init() -> void:
 	_panel = PanelContainer.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_style = StyleBoxFlat.new()
-	_style.bg_color = Color(0.09, 0.1, 0.1, 0.88)
+	_style.bg_color = Color(Palette.CHARCOAL.darkened(0.24), 0.97)
+	_style.set_border_width_all(2)
 	_style.border_width_bottom = 4
 	_style.border_width_top = 1
 	_style.corner_radius_top_left = 6
@@ -278,6 +280,9 @@ static func card_hold(line: String) -> float:
 func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 	_style_name = style
 	var card := style == "card"
+	_style.content_margin_top = 6 if card else 10
+	_style.content_margin_bottom = 6 if card else 12
+	_body.add_theme_constant_override("line_spacing", -2 if card else 3)
 	_icon.visible = not card
 	_glyph.visible = card
 	_kicker.visible = true
@@ -294,7 +299,7 @@ func _apply_style(style: String, entry: Dictionary, kind: String) -> void:
 		var side := GLYPH_CARD
 		_glyph.custom_minimum_size = Vector2(side, side)
 		_body.custom_minimum_size = Vector2(WIDTH - side - 12.0 - 30.0, 0.0)
-		_title.add_theme_font_size_override("font_size", 26)
+		_title.add_theme_font_size_override("font_size", 21)
 		_body.add_theme_font_size_override("font_size", WordBudget.CAPTION_MIN_PX)
 		_body.max_lines_visible = CARD_LINES
 		_body.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -349,7 +354,7 @@ func show_next() -> void:
 	if _style_name == "card":
 		_hold = card_hold(item[2])
 	_panel.reset_size()
-	_style.border_color = color
+	_style.border_color = Palette.BRASS if style == "card" else color
 	last_style = _style_name
 	if _style_name == "card":
 		cards_shown += 1
@@ -447,9 +452,13 @@ func _draw_glyph() -> void:
 	var pulse := 1.0 if MotionPrefs.reduced_motion else 1.0 + 0.1 * sin(ph * TAU)
 	var col := _glyph_color
 	if not _ingredients.is_empty():
-		_draw_ingredients(c - Vector2.DOWN * 68.0, col)
-		c.y += 34.0
-	_glyph.draw_circle(c, minf(side, _glyph.size.y) * 0.48, Color(0.05, 0.06, 0.06, 0.55))
+		_draw_ingredients(Vector2(c.x, 26.0), col)
+		c.y = (_glyph.size.y + 64.0) * 0.5
+		r = (_glyph.size.y - 66.0) * 0.30
+	_glyph.draw_circle(c, r * 1.5, Color(Palette.CHARCOAL.darkened(0.5), 0.9))
+	_glyph.draw_arc(c, r * 1.5, 0.0, TAU, 48, Palette.COPPER, 2.0, true)
+	for i in 4:
+		_glyph.draw_circle(c + Vector2.from_angle(i * PI * 0.5) * r * 1.5, 2.5, Palette.BRASS)
 	_glyph.draw_arc(c, r * (1.0 + 0.55 * ph), 0.0, TAU, 40, Color(col, 1.0 - ph), 2.0)
 	if _equipment != null:
 		var ext := Vector2.ONE * r * 1.3 * pulse

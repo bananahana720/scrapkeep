@@ -134,6 +134,7 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	add_child(back)
 	back.pressed.connect(press.bind("back"))
 	stamp = Label.new()
+	stamp.visible = false
 	stamp.text = BuildStamp.label()
 	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stamp.add_theme_font_size_override("font_size", UiTokens.CAPTION)
@@ -462,6 +463,7 @@ func pad_glyph_of(verb: String) -> String:
 func refresh() -> void:
 	_capturing = ""
 	_taken = ""
+	stamp.visible = _game.dev
 	stamp.text = BuildStamp.label() + (" · sitting" if _game.tuning != null and _game.tuning.sitting() else "")
 	var store = _store()
 	_show_toggle("fullscreen", store.fullscreen())

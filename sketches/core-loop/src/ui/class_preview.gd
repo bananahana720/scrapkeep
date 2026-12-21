@@ -73,6 +73,7 @@ var _core: Node3D
 var _pod: Node3D
 var _pilot: Node3D
 var _props := {}
+var _locked := false
 var _last := Vector3.ZERO
 var _heading := 0.0
 var _follow := Vector3.ZERO
@@ -165,6 +166,13 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _painter != null:
 		_painter.free()
+
+
+func set_locked(value: bool) -> void:
+	_locked = value
+	if _locked:
+		for prop in _props.values():
+			prop.hide()
 
 
 func playing() -> bool:
@@ -973,7 +981,7 @@ func _roll() -> void:
 
 func _show(id: String, at: Vector3, scale_by := Vector3.ONE, alpha := 1.0, spin := Vector3.ZERO) -> void:
 	var prop: Node3D = _props[id]
-	prop.visible = true
+	prop.visible = not _locked
 	prop.position = at
 	prop.rotation = spin
 	prop.scale = scale_by
@@ -986,7 +994,7 @@ func _line(id: String, a: Vector3, b: Vector3) -> void:
 	var span := b - a
 	if span.length() < 0.01:
 		return
-	prop.visible = true
+	prop.visible = not _locked
 	prop.position = (a + b) * 0.5
 	var up := span.normalized()
 	var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
