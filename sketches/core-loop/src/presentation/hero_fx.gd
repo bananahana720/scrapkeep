@@ -63,10 +63,14 @@ func _make_hero_fx_material(priority: int) -> ShaderMaterial:
 		_fx_shader = Shader.new()
 		_fx_shader.code = """shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+}
 void fragment() {
 	vec3 vibrant = min(COLOR.rgb * 1.18 + vec3(0.03), vec3(1.22));
 	ALBEDO = vibrant;
-	ALPHA = COLOR.a;
+	ALPHA = COLOR.a * friendly_coverage(VERTEX, horde_ball_view);
 }
 """
 	var mat := ShaderMaterial.new()

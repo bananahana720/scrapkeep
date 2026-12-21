@@ -66,10 +66,12 @@ static func _outline_pass() -> ShaderMaterial:
 		_outline_shader = Shader.new()
 		_outline_shader.code = """shader_type spatial;
 render_mode unshaded, cull_front, blend_mix, depth_draw_never, shadows_disabled, skip_vertex_transform;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
 uniform vec4 ink : source_color = vec4(0.022, 0.026, 0.032, 1.0);
 uniform float width_px = 8.5;
 uniform float width_cap = 0.16;
 void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	vec3 at = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 out_dir = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
 	float depth = max(-at.z, 0.05);
@@ -91,7 +93,7 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = ink.rgb;
-	ALPHA = alpha;
+	ALPHA = alpha * friendly_coverage(VERTEX, horde_ball_view);
 }
 """
 	var out := ShaderMaterial.new()

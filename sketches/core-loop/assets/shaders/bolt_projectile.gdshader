@@ -1,7 +1,8 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, unshaded;
+render_mode blend_mix, depth_draw_never, cull_back, unshaded;
 
 
+#include "res://assets/shaders/horde_effects.gdshaderinc"
 uniform vec3 collar_ink : source_color = vec3(0.05, 0.058, 0.068);
 uniform vec3 core_warm : source_color = vec3(1.0, 0.99, 0.94);
 
@@ -18,6 +19,7 @@ vec3 srgb_to_linear(vec3 c) {
 }
 
 void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	inst_custom = INSTANCE_CUSTOM;
 	local_pos = VERTEX;
 	dart_right_v = normalize(MODELVIEW_MATRIX[0].xyz);
@@ -71,5 +73,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = body_col;
-	ALPHA = alpha;
+	ALPHA = alpha * friendly_coverage(VERTEX, horde_ball_view);
 }

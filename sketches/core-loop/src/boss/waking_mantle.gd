@@ -69,6 +69,9 @@ func _init(core_height: float) -> void:
 	_chips.visible_instance_count = 0
 	var slag := StandardMaterial3D.new()
 	slag.roughness = 0.72
+	slag.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	slag.distance_fade_min_distance = 4.0
+	slag.distance_fade_max_distance = 7.0
 	slag.metallic = 0.28
 	slag.vertex_color_use_as_albedo = true
 	debris.material_override = slag
@@ -241,11 +244,15 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float progress = 1.0;
 uniform float energy = 1.0;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying vec3 plume_eye;
 void vertex() {
 	vec3 center = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec4 eye = VIEW_MATRIX * vec4(center, 1.0);
 	float scale = length(MODEL_MATRIX[0].xyz);
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	eye.xy += (UV * 2.0 - 1.0) * scale;
+	plume_eye = eye.xyz;
 	POSITION = PROJECTION_MATRIX * eye;
 }
 void fragment() {
@@ -257,7 +264,7 @@ void fragment() {
 	vec3 dust_col = vec3(0.22, 0.19, 0.18);
 	float warm = smoothstep(-0.35, 0.55, -p.y) * (1.0 - smoothstep(0.0, 0.65, progress));
 	ALBEDO = mix(dust_col, backlit, warm * 0.85);
-	ALPHA = fluff * fade * 0.62;
+	ALPHA = friendly_coverage(plume_eye, horde_ball_view) * fluff * fade * 0.22;
 }
 """
 	_dust_mat.shader = sh
