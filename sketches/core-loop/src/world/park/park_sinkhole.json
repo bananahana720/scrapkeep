@@ -238,7 +238,7 @@
  ],
  "survival_rows": [
   {"id": "cenote_great_room_yard", "form": "yard", "at": [18, -16]},
-  {"id": "malpais_cinder_bowl", "form": "muster", "at": [-495, -569]}
+  {"id": "malpais_cinder_bowl", "form": "muster", "at": [-123, -425]}
  ],
  "destructible_rows": [
   {"id": "malpais_cone_crib", "tier": 1, "at": [-565.0, -27.35, -715.0], "size": [2.0, 1.5, 2.0], "yaw_deg": 45},

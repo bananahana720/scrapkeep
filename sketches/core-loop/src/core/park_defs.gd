@@ -108,7 +108,7 @@ const PARK_PLACEMENTS := {
 		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-280.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_sinkhole": [
-		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-320.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-150.0, -460.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_islands": [
 		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-64.0, -488.0), "face": Vector2(0.0, -1.0)},
@@ -122,7 +122,7 @@ const PARK_RELIC_SPOTS := {
 	"park_dam": Vector2(168.0, -496.0),
 	"park_flume": Vector2(88.0, -496.0),
 	"park_pit": Vector2(88.0, -496.0),
-	"park_sinkhole": Vector2(48.0, -496.0),
+	"park_sinkhole": Vector2(-75.0, -395.0),
 	"park_islands": Vector2(-320.0, 112.0),
 	"park_crown": Vector2(112.0, -496.0),
 }
@@ -150,22 +150,22 @@ const WORLD_FINDS := {
 	},
 	"sinkhole_cenote_seep": {
 		"world": 2, "map": "park_sinkhole", "kind": "crack",
-		"spots": [{"site": "east_mesa", "at": [376, 104], "face": [-1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
+		"spots": [{"site": "main_tube_lower_4", "at": [-112, 126], "face": [-1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
 		"name": "Caisson Backwash",
 		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
 		"codex": {"id": "dig_cenote_seep", "category": "world", "name": "Backwash Wall",
 			"hint": "Cave water dripping through sealed basalt.",
-			"clue": "A dripping face off the east mesa or west cenote shelf + a ram at speed",
+			"clue": "A dripping face off the lower bend or west cenote shelf + a ram at speed",
 			"text": "Where the pump caisson lost pressure, the rock opens behind a thin seal."},
 	},
 	"sinkhole_caisson_radio": {
 		"world": 2, "map": "park_sinkhole", "kind": "radio",
-		"spots": [{"site": "bore_apron", "at": [240, 120], "face": [-1, 0]}, {"site": "cinder_cone", "at": [-448, -368], "face": [1, 0]}],
+		"spots": [{"site": "bore_apron", "at": [240, 120], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
 		"name": "Deep Tube Signal",
 		"log": "Radio check: test carrier repeats every forty seconds inside the sealed bore apron. Signal stronger underground.",
 		"codex": {"id": "dig_tube_radio", "category": "world", "name": "Forty-Second Carrier",
-			"hint": "A steady signal bouncing up from the bore apron.",
-			"clue": "A radio pulse behind a cracked face near the bore apron or cinder cone + a ram at speed",
+			"hint": "A steady signal bouncing up from the propped room.",
+			"clue": "A radio pulse behind a cracked face near the bore apron or propped room + a ram at speed",
 			"text": "Relay technicians walled an emergency repeater behind the lower tube rock."},
 	},
 	"islands_truss_seep": {
