@@ -530,13 +530,15 @@ func _step_extra(step: Dictionary) -> Node3D:
 			return Threat.Painter.mount_warm_env(self)
 		"flood":
 			var holder := _make_extra_holder("flood")
-			holder.position.y = -10000.0
 			var surface := Natural.WaterSurface.new()
 			surface.vertices = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.FORWARD])
 			Natural.EventGround.mesh_surface(surface, PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]))
-			var water := Natural.WaterView.new()
-			water.setup(surface)
-			holder.add_child(water)
+			var water := MeshInstance3D.new()
+			water.mesh = surface.mesh
+			water.material_override = Palette.water(Palette.water_tone())
+			# Keep the StandardMaterial shader alive between this draw and
+			# the first flood, just as for the other temporary combat views.
+			_add_warm_views(holder, [water])
 			var ink := ShaderMaterial.new()
 			ink.shader = Natural.Crest
 			ink.set_shader_parameter("foam", Natural.FOAM)
@@ -545,9 +547,11 @@ func _step_extra(step: Dictionary) -> Node3D:
 				mark.mesh = surface.mesh
 				mark.material_override = mat
 				mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				holder.add_child(mark)
+				_add_warm_views(holder, [mark])
 			for id in WorldFxSpecs.all_sets()[Natural.FOAM_SET]:
 				var foam := WorldFxKit.build(id)
+				foam.position.y = -10000.0
+				foam.top_level = true
 				foam.process_mode = Node.PROCESS_MODE_ALWAYS
 				foam.emitting = true
 				foam.preprocess = 0.05
@@ -1072,7 +1076,7 @@ func _process(_delta: float) -> void:
 			if _loading.has(String(step.get("path", ""))):
 				break
 			holder = _step_extra(_extra_queue.pop_front())
-			if holder != null and step.kind != "flood":
+			if holder != null:
 				_position_extra_holder(holder)
 		if holder != null:
 			_show_holder(holder, live, Engine.get_frames_drawn())

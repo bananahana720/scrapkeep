@@ -244,6 +244,11 @@ func _check_covered_draw() -> void:
 	var flood := warmer.mount("flood", 10)
 	var planes := flood.find_children("*", "MeshInstance3D", true, false)
 	var foam := flood.find_children("*", "GPUParticles3D", true, false)
+	var water: WeakRef
+	for plane in planes:
+		var mat = plane.material_override
+		if mat is StandardMaterial3D and mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+			water = weakref(mat)
 	t.check("the first flood draws water, crest, boundary and both foam emitters",
 		planes.size() == 3 and foam.size() == 2 and foam.all(func(p): return p.emitting))
 	var single := false
@@ -268,6 +273,9 @@ func _check_covered_draw() -> void:
 		t.check("the next 3D draw releases both views", view.is_queued_for_deletion() and props.is_queued_for_deletion())
 	root.disable_3d = covered
 	warmer.queue_free()
+	await process_frame
+	t.check("the first flood retains its water shader after the preview is freed",
+		not is_instance_valid(flood) and water != null and water.get_ref() != null)
 
 
 func _check_stage_extras(warmer: BakeWarm) -> void:
