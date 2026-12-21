@@ -19,16 +19,16 @@ const FLAG_LEVEL_M := 0.6
 const WORKS_SMOKE := Color("262826")
 const FURNACE_GLOW: Color = Yard.MELT[2]["color"]
 const KINDS := {
-	"cache": {"tint": CREW_SMOKE, "height": 34.0, "width": 14.0, "alpha": 1.0, "foot": 0.12, "crown": 0.85, "rim_dark": 0.45,
-		"sway": 0.3, "sway_hz": 0.12, "rise": 0.06, "grain": Vector2(3.0, 7.0), "puffs": 0.0, "stutter": 0.0},
-	"cage": {"tint": CREW_SMOKE, "height": 44.0, "width": 18.0, "alpha": 1.0, "foot": 0.14, "crown": 0.85, "rim_dark": 0.5,
-		"sway": 0.12, "sway_hz": 0.1, "rise": 0.09, "grain": Vector2(2.5, 5.0), "puffs": 4.0, "stutter": 0.0},
-	"rogue": {"tint": WORKS_SMOKE, "height": 48.0, "width": 20.0, "alpha": 1.0, "foot": 0.2, "crown": 0.9, "rim_dark": 1.0,
-		"sway": 0.08, "sway_hz": 0.07, "rise": 0.07, "grain": Vector2(2.0, 4.0), "puffs": 6.0, "stutter": 0.8},
-	"crew": {"tint": CREW_SMOKE, "height": 30.0, "width": 16.0, "alpha": 1.3, "foot": 0.1, "crown": 0.8, "rim_dark": 0.6,
-		"sway": 0.05, "sway_hz": 0.2, "rise": 0.16, "grain": Vector2(3.0, 6.0), "puffs": 9.0, "stutter": 0.0},
-	"furnace": {"tint": WORKS_SMOKE, "height": 170.0, "width": 80.0, "alpha": 1.8, "foot": 0.3, "crown": 0.95, "rim_dark": 0.7,
-		"sway": 0.06, "sway_hz": 0.05, "rise": 0.035, "grain": Vector2(2.0, 3.5), "puffs": 0.0, "stutter": 0.0,
+	"cache": {"tint": CREW_SMOKE, "height": 34.0, "width": 15.0, "alpha": 0.85, "foot": 0.14, "crown": 0.82, "rim_dark": 0.55,
+		"sway": 0.24, "sway_hz": 0.11, "rise": 0.06, "grain": Vector2(2.6, 5.2), "puffs": 0.0, "stutter": 0.0},
+	"cage": {"tint": CREW_SMOKE, "height": 44.0, "width": 19.0, "alpha": 0.85, "foot": 0.15, "crown": 0.84, "rim_dark": 0.58,
+		"sway": 0.2, "sway_hz": 0.09, "rise": 0.08, "grain": Vector2(2.4, 4.6), "puffs": 2.5, "stutter": 0.0},
+	"rogue": {"tint": WORKS_SMOKE, "height": 48.0, "width": 22.0, "alpha": 0.9, "foot": 0.2, "crown": 0.88, "rim_dark": 0.92,
+		"sway": 0.16, "sway_hz": 0.07, "rise": 0.07, "grain": Vector2(2.1, 3.8), "puffs": 3.0, "stutter": 0.5},
+	"crew": {"tint": CREW_SMOKE, "height": 32.0, "width": 18.0, "alpha": 0.92, "foot": 0.14, "crown": 0.84, "rim_dark": 0.62,
+		"sway": 0.18, "sway_hz": 0.14, "rise": 0.12, "grain": Vector2(2.5, 4.8), "puffs": 3.5, "stutter": 0.0},
+	"furnace": {"tint": WORKS_SMOKE, "height": 170.0, "width": 84.0, "alpha": 1.25, "foot": 0.28, "crown": 0.92, "rim_dark": 0.78,
+		"sway": 0.1, "sway_hz": 0.05, "rise": 0.035, "grain": Vector2(2.0, 3.4), "puffs": 0.0, "stutter": 0.0,
 		"glow": Color(FURNACE_GLOW, 0.85), "far": true, "near": Vector2(60.0, 140.0)},
 }
 const VISITED_SPECS := {
