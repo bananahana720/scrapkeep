@@ -74,6 +74,8 @@ def build_whole():
         for ky in range(6):
             cy = 2.85 + ky * 0.24
             gbox(p3, "steel", (0.12, 0.22, 0.08 if ky % 2 == 0 else 0.16), (sx, cy, 0.0), cc.C_BRASS)
+    # Iron cage rim framing amber magnet coil lens on underside of disc
+    cc.add_lamp_cage_round(p3, (0.0, 2.16, 0.0), 0.96, 0.14, rot=(0, 0, 0), facing_z=False)
     cc.finish_part_com(p3, parent=root)
 
     # Part_4 & Part_5: left & right diagonal riveted gusset cowls (teal_paint)

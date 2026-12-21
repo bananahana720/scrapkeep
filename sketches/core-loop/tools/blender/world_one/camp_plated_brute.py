@@ -34,66 +34,65 @@ def build_whole():
     cbox(base, "concrete", (7.2, 0.45, 4.2), (0.0, 0.225, 0.0), ph.C_CONCRETE, ch=0.06)
     for sx in (-1.0, 1.0):
         px = sx * 2.82
-        cbox(base, "concrete", (1.52, 5.25, 3.35), (px, 3.02, 0.0), ph.C_CONCRETE, ch=0.07)
+        cbox(base, "concrete", (1.42, 3.85, 3.15), (px, 2.38, 0.0), ph.C_CONCRETE, ch=0.07)
         # Flared pier footing shoulder
-        cbox(base, "concrete", (1.72, 0.85, 3.65), (px, 0.85, 0.0), ph.C_CONCRETE_DK, ch=0.06)
+        cbox(base, "concrete", (1.68, 0.85, 3.60), (px, 0.85, 0.0), ph.C_CONCRETE_DK, ch=0.06)
         # Vertical steel guide slot channel facing inward
-        cbox(base, "steel", (0.38, 4.75, 0.82), (sx * 2.00, 2.82, 0.30), ph.C_STEEL_DK, ch=0.025)
-        # Pier anchor bolts + hoist screw stem stub rising into Part_4/Part_5
-        gcyl(base, "steel", 0.14, 0.14, 0.95, (px, 5.75, 0.0), ph.C_RUST, segs=8)
+        cbox(base, "steel", (0.36, 3.55, 0.78), (sx * 2.02, 2.22, 0.30), ph.C_STEEL_DK, ch=0.025)
+        # Tall slender steel hoist guide horns rising from header into Part_4/Part_5 (unmistakable silhouette!)
+        gcyl(base, "steel", 0.16, 0.16, 1.45, (px, 5.10, 0.0), ph.C_RUST, segs=8)
         for sz in (-1.2, 1.2):
             gbolt(base, "steel", (px, 0.45, sz * 1.4), (0, 1, 0), r=0.06, h=0.06)
-    # Recessed bay back wall & heavy threshold sill inside gantry opening (visible behind Door!)
-    cbox(base, "concrete", (4.05, 4.55, 0.65), (0.0, 2.70, -1.20), ph.C_CONCRETE_DK, ch=0.04)
+    # Low recessed bay backing wall ONLY behind lower doorway (leaves wide sky gap between header & stoplogs!)
+    cbox(base, "concrete", (4.05, 1.85, 0.65), (0.0, 1.38, -1.20), ph.C_CONCRETE_DK, ch=0.04)
     cbox(base, "steel", (4.10, 0.22, 1.4), (0.0, 0.56, 0.15), ph.C_RUST_DK, ch=0.02)
-    # Internal steel tie-bar behind stoplogs (seen when Part_2/Part_3 tear away!)
-    cbox(base, "steel", (4.10, 0.32, 0.42), (0.0, 3.10, -0.35), ph.C_STEEL_DK, ch=0.02)
-    cbox(base, "steel", (4.10, 0.32, 0.42), (0.0, 4.45, -0.35), ph.C_STEEL_DK, ch=0.02)
+    cc.add_lamp_cage_box(base, (0.0, 1.32, -0.15), 1.42, 0.46, 0.16)
     cc.finish_pivot(base, (0, 0, 0), parent=root, weather=True, tide=0.0)
 
-    # Part_1: overhanging header girder beam (teal_paint)
+    # Part_1: overhanging header girder beam (teal_paint, clear sky gap below it from y=2.95..4.12!)
     p1 = Part("Part_1")
-    cbox(p1, "teal_paint", (7.2, 0.96, 3.65), (0.0, 5.38, 0.0), ph.C_TEAL, ch=0.05)
-    cbox(p1, "teal_paint", (7.2, 0.22, 3.82), (0.0, 5.82, 0.0), ph.C_TEAL_DK, ch=0.03)
+    cbox(p1, "teal_paint", (7.2, 0.76, 3.45), (0.0, 4.48, 0.0), ph.C_TEAL, ch=0.05)
+    cbox(p1, "teal_paint", (7.2, 0.20, 3.65), (0.0, 4.86, 0.0), ph.C_TEAL_DK, ch=0.03)
     for sx in (-2.2, 0.0, 2.2):
-        gbolt(p1, "teal_paint", (sx, 5.38, 1.84), (0, 0, 1), r=0.06, h=0.05)
+        gbolt(p1, "teal_paint", (sx, 4.48, 1.74), (0, 0, 1), r=0.06, h=0.05)
     cc.finish_part_com(p1, parent=root)
 
-    # Part_2: upper steel stoplog plate (steel)
+    # Part_2: upper steel stoplog plate (steel, sits at y=2.30..2.94 leaving >= 1.15 m sky gap under header!)
     p2 = Part("Part_2")
-    cbox(p2, "steel", (4.06, 0.92, 0.78), (0.0, 4.25, 0.36), ph.C_STEEL, ch=0.035)
-    cbox(p2, "steel", (4.14, 0.16, 0.88), (0.0, 4.25, 0.39), ph.C_RUST, ch=0.02)
+    cbox(p2, "steel", (4.06, 0.62, 0.74), (0.0, 2.62, 0.36), ph.C_STEEL, ch=0.035)
+    cbox(p2, "steel", (4.14, 0.14, 0.84), (0.0, 2.62, 0.39), ph.C_RUST, ch=0.02)
     for lx in (-1.2, 1.2):
-        p2.ring("steel", 0.09, 0.16, 0.06, segs=8, loc=g(lx, 4.72, 0.38), rot=(math.pi / 2, 0, 0), color=cc.C_BRASS)
+        p2.ring("steel", 0.09, 0.16, 0.06, segs=8, loc=g(lx, 3.00, 0.38), rot=(math.pi / 2, 0, 0), color=cc.C_BRASS)
     cc.finish_part_com(p2, parent=root)
 
-    # Part_3: middle steel stoplog plate (teal_paint)
+    # Part_3: middle steel stoplog plate (teal_paint, sits at y=1.68..2.28)
     p3 = Part("Part_3")
-    cbox(p3, "teal_paint", (4.06, 0.94, 0.78), (0.0, 3.05, 0.36), ph.C_TEAL, ch=0.035)
-    cbox(p3, "teal_paint", (4.14, 0.16, 0.88), (0.0, 3.05, 0.39), cc.C_HAZARD, ch=0.02)
+    cbox(p3, "teal_paint", (4.06, 0.58, 0.74), (0.0, 1.98, 0.36), ph.C_TEAL, ch=0.035)
+    cbox(p3, "teal_paint", (4.14, 0.14, 0.84), (0.0, 1.98, 0.39), cc.C_HAZARD, ch=0.02)
     for lx in (-1.2, 1.2):
-        gbox(p3, "teal_paint", (0.18, 0.72, 0.92), (lx, 3.05, 0.38), ph.C_TEAL_DK)
+        gbox(p3, "teal_paint", (0.18, 0.50, 0.88), (lx, 1.98, 0.38), ph.C_TEAL_DK)
     cc.finish_part_com(p3, parent=root)
 
-    # Part_4 & Part_5: twin hoist gearbox caps atop piers (steel)
+    # Part_4 & Part_5: tall twin hoist horns/sheave towers well above header (reach y = 6.18 m inside 6.2 cap!)
     for idx, sx in ((4, -1.0), (5, 1.0)):
-        px = sx * 2.75
+        px = sx * 2.78
         pk = Part(f"Part_{idx}")
-        cbox(pk, "steel", (1.26, 0.62, 1.56), (px, 5.88, 0.0), ph.C_STEEL_DK, ch=0.04)
-        gcyl(pk, "steel", 0.28, 0.28, 0.44, (px, 5.95, 0.82), cc.C_BRASS, segs=10, rot=(math.pi / 2, 0, 0))
+        cbox(pk, "steel", (0.92, 1.28, 1.12), (px, 5.52, 0.0), ph.C_STEEL_DK, ch=0.04)
+        cbox(pk, "steel", (1.10, 0.24, 1.32), (px, 6.06, 0.0), ph.C_RUST, ch=0.03)
+        gcyl(pk, "steel", 0.34, 0.34, 0.48, (px, 5.55, 0.62), cc.C_BRASS, segs=12, rot=(0, math.pi / 2, 0))
         cc.finish_part_com(pk, parent=root)
 
-    # Door: lower hanging stoplog gate leaf, pivot at TOP edge (0, 2.25, 0.35), swings out toward +Z!
+    # Door: lower hanging stoplog gate leaf, pivot at TOP edge (0, 1.66, 0.35), swings out toward +Z!
     door = Part("Door")
-    cbox(door, "teal_paint", (3.88, 1.15, 0.44), (0.0, 1.68, 0.46), ph.C_TEAL_DK, ch=0.03)
-    cbox(door, "teal_paint", (3.94, 0.22, 0.52), (0.0, 1.22, 0.48), cc.C_HAZARD, ch=0.02)
+    cbox(door, "teal_paint", (3.88, 0.96, 0.40), (0.0, 1.18, 0.44), ph.C_TEAL_DK, ch=0.03)
+    cbox(door, "teal_paint", (3.94, 0.20, 0.48), (0.0, 0.80, 0.46), cc.C_HAZARD, ch=0.02)
     for lx in (-1.3, 1.3):
-        cbox(door, "teal_paint", (0.20, 0.96, 0.54), (lx, 1.68, 0.48), ph.C_RUST, ch=0.015)
-    door_obj = cc.finish_pivot(door, (0.0, 2.25, 0.35), parent=root)
+        cbox(door, "teal_paint", (0.20, 0.82, 0.50), (lx, 1.18, 0.46), ph.C_RUST, ch=0.015)
+    door_obj = cc.finish_pivot(door, (0.0, 1.66, 0.35), parent=root)
     door_obj.rotation_euler = (math.radians(16.0), 0.0, 0.0)
 
-    # Lamp: warm bay lantern right beneath middle stoplog
-    cc.make_lamp(root, "box", (0.0, 1.35, -0.15), (1.85, 0.52, 0.16, (0, 0, 0)))
+    # Lamp: warm amber bay lantern inside iron cage beneath stoplogs
+    cc.make_lamp(root, "box", (0.0, 1.32, -0.15), (1.38, 0.42, 0.14, (0, 0, 0)))
 
     cc.empty_g("Mouth", (0.0, 0.2, 3.3), parent=root)
     cc.empty_g("Smoke", (0.0, 6.2, 0.0), parent=root)

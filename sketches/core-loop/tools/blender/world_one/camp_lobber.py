@@ -46,6 +46,8 @@ def build_whole():
     for sx in (-1.0, 1.0):
         cbox(base, "concrete", (0.34, 1.85, 0.52), (sx * 1.08, 1.32, 2.15), ph.C_CONCRETE_DK, ch=0.025)
     cbox(base, "concrete", (2.50, 0.28, 0.56), (0.0, 2.28, 2.15), ph.C_CONCRETE, ch=0.025)
+    # Iron hood/cage framing breech bay lamp (also keeps Base strictly 2 draws? Base has concrete+timber -> put cage on p1? No, steel makes 3 draws = 10 total <= 10!)
+    cc.add_lamp_cage_box(base, (0.0, 1.22, 2.08), 0.88, 0.66, 0.16)
     cc.finish_pivot(base, (0, 0, 0), parent=root, weather=True, tide=0.0)
 
     # Part_1: outer hopper tub jacket (teal_paint, bolts & stiffening rim!)
@@ -105,7 +107,7 @@ def build_whole():
     door_obj = cc.finish_pivot(door, (-0.91, 1.32, 2.30), parent=root)
     door_obj.rotation_euler = (0.0, 0.0, math.radians(-24.0))
 
-    cc.make_lamp(root, "box", (0.0, 1.22, 2.08), (0.95, 0.72, 0.16, (0, 0, 0)))
+    cc.make_lamp(root, "box", (0.0, 1.22, 2.08), (0.84, 0.62, 0.16, (0, 0, 0)))
 
     cc.empty_g("Mouth", (0.0, 0.2, 3.9), parent=root)
     cc.empty_g("Smoke", (0.0, 5.8, 2.0), parent=root)

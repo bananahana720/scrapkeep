@@ -51,6 +51,8 @@ def build_whole():
     cbox(base, "steel", (0.48, 1.25, 0.62), (-1.92, BARREL_Y, 2.86), ph.C_STEEL, ch=0.02)
     # Inner recessed bore lip (creates deep dark throat when Door opens!)
     ring_g(base, "steel", 1.25, 1.62, 0.30, segs=18, at=(0.0, BARREL_Y, 2.75), rot=RX, color=ph.C_STEEL_DK)
+    # Recessed iron cage + hood framing the amber bore signal lens
+    cc.add_lamp_cage_round(base, (0.0, BARREL_Y, 2.74), 0.48, 0.16, rot=RX, facing_z=True)
     # Anchor bolts on pad corners
     for sx in (-2.25, 2.25):
         for sz in (-3.25, 3.25):
@@ -111,8 +113,8 @@ def build_whole():
     door_obj = cc.finish_pivot(door, hinge_at, parent=root)
     door_obj.rotation_euler = (0.0, 0.0, math.radians(-26.0))
 
-    # Lamp: warm amber interior launch-bore signal beacon visible inside the open bore throat
-    cc.make_lamp(root, "cyl", (0.0, BARREL_Y, 2.76), (0.48, 0.48, 0.14, 14, RX))
+    # Lamp: warm amber convex glass lens inside iron bore cage
+    cc.make_lamp(root, "cyl", (0.0, BARREL_Y, 2.74), (0.46, 0.46, 0.16, 14, RX))
 
     # Required empties
     cc.empty_g("Mouth", (0.0, 0.2, 4.8), parent=root)

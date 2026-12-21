@@ -45,6 +45,7 @@ def build_whole():
     for sx in (-1.0, 1.0):
         cbox(base, "steel", (0.32, 2.05, 1.25), (sx * 1.08, 1.55, 1.28), ph.C_RUST_DK, ch=0.02)
     cbox(base, "steel", (2.48, 0.30, 1.32), (0.0, 2.48, 1.28), ph.C_STEEL, ch=0.02)
+    cc.add_lamp_cage_round(base, (0.0, 8.88, -0.10), 0.44, 0.56, rot=(0, 0, 0), facing_z=False)
     cc.finish_pivot(base, (0, 0, 0), parent=root, weather=True, tide=0.0)
 
     # Part_1: lower open lattice cage section (teal_paint, X-braced 4-chord truss!)
@@ -105,8 +106,8 @@ def build_whole():
     door_obj = cc.finish_pivot(door, (0.0, 2.26, 1.90), parent=root)
     door_obj.rotation_euler = (math.radians(18.0), 0.0, 0.0)
 
-    # Lamp: tall amber aviation/beacon cap right at tower top (9.2 m!)
-    cc.make_lamp(root, "cyl", (0.0, 8.90, -0.10), (0.40, 0.50, 0.58, 12, (0, 0, 0)))
+    # Lamp: warm amber aviation beacon lens inside iron cage right at tower top (9.2 m!)
+    cc.make_lamp(root, "cyl", (0.0, 8.88, -0.10), (0.38, 0.42, 0.54, 12, (0, 0, 0)))
 
     cc.empty_g("Mouth", (0.0, 0.2, 3.4), parent=root)
     cc.empty_g("Smoke", (0.0, 9.2, -0.1), parent=root)

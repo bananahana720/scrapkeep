@@ -44,6 +44,7 @@ def build_whole():
     # Two bolted anchor rings on front plinth corners
     for sx in (-1.0, 1.0):
         gbolt(base, "steel", (sx * 2.1, 0.72, 1.85), (0, 1, 0), r=0.08, h=0.06)
+    cc.add_lamp_cage_box(base, (0.0, 0.94, 2.18), 0.78, 0.58, 0.14)
     cc.finish_pivot(base, (0, 0, 0), parent=root, weather=True, tide=0.0)
 
     # Part_1: waisted steel capstan drum wrapped in coiled hawser cable (steel)
@@ -96,7 +97,7 @@ def build_whole():
     door_obj = cc.finish_pivot(door, (-0.73, 1.00, 2.38), parent=root)
     door_obj.rotation_euler = (0.0, 0.0, math.radians(-26.0))
 
-    cc.make_lamp(root, "box", (0.0, 0.94, 2.18), (0.85, 0.62, 0.14, (0, 0, 0)))
+    cc.make_lamp(root, "box", (0.0, 0.94, 2.18), (0.74, 0.54, 0.14, (0, 0, 0)))
 
     cc.empty_g("Mouth", (0.0, 0.2, 3.8), parent=root)
     cc.empty_g("Smoke", (0.0, 4.95, -0.2), parent=root)
