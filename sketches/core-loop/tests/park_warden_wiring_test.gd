@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const GrappleSolids := preload("res://tests/support/grapple_solids.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Measured by entering every alpha and default-table stage on 560d177 before the fix.
@@ -206,6 +207,9 @@ func _run() -> void:
 		else:
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			_check_park(game, path, stage)
+			await physics_frame
+			await physics_frame
+			GrappleSolids.check(self, game.player.get_node("RigidBall"), t, file)
 			_check_ring(game.flow.beacon, game.ctx.terrain, file)
 			rings.append(stage)
 			if first_path.is_empty():
