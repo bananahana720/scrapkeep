@@ -222,7 +222,7 @@ func settle(id: String, save := true) -> bool:
 	if _profile != null:
 		if not _profile.settle(id):
 			fresh = false
-		var opened := not MetaOptions.open_earned(_profile).is_empty()
+		var opened := save and not MetaOptions.open_earned(_profile).is_empty()
 		if save and (fresh or opened):
 			_save_now_or_defer("progress: %s settled but not saved" % id)
 	return fresh
@@ -410,6 +410,8 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	elif signal_name == "run_started":
 		if _pending_profile_save:
 			flush_pending_io()
+		if _profile != null and not MetaOptions.open_earned(_profile).is_empty():
+			_save_now_or_defer("progress: earned options opened but not saved")
 		_won = false
 		_board_before = ShiftBoard.stamped_ids(_profile)
 		board_line = ""
@@ -671,7 +673,6 @@ func _earn_now(id: String, row: Dictionary) -> bool:
 	for kind in reward:
 		_grant_reward_now(id, String(kind), String(reward[kind]), false)
 	open_met_pilots()
-	MetaOptions.open_earned(_profile)
 	_save_earned(id)
 	return true
 
