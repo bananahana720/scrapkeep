@@ -37,6 +37,10 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+float fbm(vec2 p) {
+	return noise(p) * 0.56 + noise(p * 2.13 + vec2(4.7, 9.2)) * 0.29 + noise(p * 4.31 + vec2(11.3, 3.1)) * 0.15;
+}
+
 void vertex() {
 	// Turn about the model's own up axis toward the eye, keeping its scale (BaseMaterial3D's BILLBOARD_FIXED_Y).
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
@@ -54,34 +58,39 @@ void vertex() {
 void fragment() {
 	float up = 1.0 - UV.y;
 	float t = TIME + seed * 17.0;
-	// The curl grows with height, so the foot stays planted on the site.
-	float lean = sway * up * sin(up * 5.0 - t * sway_hz * 6.2832 + seed * 6.2832);
+	// Domain-warped rise keeps the column turbulent and connected instead of pinching into beads.
+	vec2 drift = vec2(seed * 31.0, -t * rise);
+	float warp_x = (fbm(vec2(up * grain.y * 0.55, t * sway_hz * 1.4) + drift) - 0.5) * 0.65;
+	float warp_y = (fbm(vec2(up * grain.y * 0.4 + 5.3, (UV.x - 0.5) * grain.x) + drift) - 0.5) * 0.12;
+	float lean = sway * up * sin(up * 4.2 - t * sway_hz * 6.2832 + seed * 6.2832) + warp_x * (0.28 + 0.72 * up);
 	float x = (UV.x - 0.5) * 2.0 - lean;
-	float half_w = mix(foot, crown, sqrt(up));
-	float gap = 1.0;
+	float half_w = mix(foot, crown, pow(up, 0.58));
+	float billow_mod = 1.0;
 	if (puffs > 0.0) {
-		// Each puff is a round blob that swells as it rises, with thin smoke between: a smoke signal, or a chug.
-		float phase = up * puffs - t * rise * puffs;
-		phase += stutter * 0.35 * sin(phase * 2.1 + t * 0.7);
-		float puff = sin(fract(phase) * 3.14159);
-		half_w *= mix(0.4, 1.0, puff);
-		gap = mix(0.3, 1.0, smoothstep(0.0, 0.8, puff));
+		// Gentle rising swells wrapped with turbulence so signal smoke breathes without separating into discs.
+		float phase = (up + warp_y) * max(puffs * 0.5, 1.0) - t * rise * max(puffs * 0.5, 1.0);
+		phase += stutter * 0.28 * sin(phase * 1.7 + t * 0.6);
+		float swell = 0.5 + 0.5 * sin(phase * 6.28318);
+		half_w *= mix(0.84, 1.12, swell);
+		billow_mod = mix(0.76, 1.06, swell);
 	}
-	vec2 p = vec2(x * grain.x, (up - t * rise) * grain.y) + seed * 31.0;
-	float wisp = noise(p) * 0.65 + noise(p * 2.3 + 7.0) * 0.35;
-	// The noise eats the edge, not the middle, so the body stays whole and the outline billows.
-	float edge = abs(x) + (wisp - 0.5) * half_w * 0.9;
-	float density = (1.0 - smoothstep(half_w * 0.35, half_w, edge)) * mix(0.7, 1.0, wisp) * gap;
-	// Never a hard side: the smoke thins out before the quad's own edge, whatever the lean.
-	density *= 1.0 - smoothstep(0.8, 0.98, abs(UV.x - 0.5) * 2.0);
-	float ends = smoothstep(0.0, 0.05, up) * pow(1.0 - up, 0.9);
-	// Light from one side, so it reads as matter in the air and not as a beam of light.
-	float side = smoothstep(-half_w, half_w, x + (wisp - 0.5) * 0.4);
-	// A darker rim gives the plume an outline against a sky of its own shade (the flume's pale sky behind pale smoke).
-	float rim = smoothstep(half_w * 0.3, half_w * 0.95, edge);
-	ALBEDO = tint.rgb * mix(0.68, 1.06, side * 0.7 + wisp * 0.3) * mix(1.0, rim_dark, rim);
+	vec2 p = vec2(x * grain.x, (up + warp_y - t * rise) * grain.y) + seed * 31.0;
+	float wisp = fbm(p);
+	float core_billow = fbm(p * 0.68 + vec2(2.1, 6.4));
+	// Soft billowing edge and interior wisps so the plume reads as translucent smoke at 30, 150, and 500 m.
+	float edge = abs(x) + (wisp - 0.5) * half_w * 0.95;
+	float shape = 1.0 - smoothstep(half_w * 0.12, half_w * 1.12, edge);
+	float density = shape * mix(0.55, 1.05, core_billow * 0.65 + wisp * 0.35) * billow_mod;
+	// Never a hard side: the smoke thins out cleanly before the quad's own edges.
+	density *= 1.0 - smoothstep(0.72, 0.98, abs(UV.x - 0.5) * 2.0);
+	float ends = smoothstep(0.0, 0.09, up) * pow(1.0 - up, 1.25);
+	// Light from one side with gentle cooling aloft so volume reads against bright and dark skies.
+	float side = smoothstep(-half_w, half_w, x + (wisp - 0.5) * 0.45);
+	float rim = smoothstep(half_w * 0.32, half_w * 1.05, edge);
+	vec3 base_col = tint.rgb * mix(0.92, 1.05, up);
+	ALBEDO = base_col * mix(0.66, 1.06, side * 0.58 + core_billow * 0.42) * mix(1.0, rim_dark, rim);
 	// The furnace lights the column from below: strongest at the foot, gone a fifth of the way up, with a slow flicker.
 	float lit = glow.a * pow(1.0 - up, 8.0) * (0.85 + 0.15 * sin(t * 2.3 + wisp * 6.0));
 	ALBEDO = mix(ALBEDO, glow.rgb * 1.3, clamp(lit, 0.0, 1.0));
-	ALPHA = clamp(density * ends * alpha * near_alpha, 0.0, 1.0);
+	ALPHA = clamp(density * ends * alpha * near_alpha, 0.0, 0.92);
 }
