@@ -358,20 +358,6 @@
       "reason": "exit.speed_cruise is never read from handover(), so exit launches ignore this speed"
     },
     {
-      "id": "park:home_rows[].break",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].break",
-      "reason": "enemy homes cannot be broken by players; break_home() is only called for lift_cage and zipline_drop events"
-    },
-    {
-      "id": "park:home_rows[].break.by",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].break.by",
-      "reason": "break.by verb (ram/slam/smash/damage) is never read, so players cannot break enemy homes as authored"
-    },
-    {
       "id": "park:home_rows[].break.hp",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/world/park/park_*.json",
@@ -384,13 +370,6 @@
       "path": "sketches/core-loop/src/world/park/park_*.json",
       "key": "home_rows[].break.scrap",
       "reason": "break.scrap is never read, so breaking a home cannot pay its authored scrap reward"
-    },
-    {
-      "id": "park:home_rows[].reinforce",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/world/park/park_*.json",
-      "key": "home_rows[].reinforce",
-      "reason": "enemy home reinforcement schedule is never read, so homes do not reinforce over time"
     },
     {
       "id": "park:home_rows[].reinforce.every_s",
