@@ -26,6 +26,8 @@ static var _shared_mast_mat: StandardMaterial3D
 static var _shared_lantern_bulb: ArrayMesh
 static var _shared_mast_bulb: ArrayMesh
 static var _shared_torus: ArrayMesh
+static var _ring_points := PackedVector2Array()
+static var _ring_samples := PackedInt32Array()
 static var _roster_dig = null
 
 
@@ -37,6 +39,8 @@ static func reset_for_tests() -> void:
 	_shared_lantern_bulb = null
 	_shared_mast_bulb = null
 	_shared_torus = null
+	_ring_points.clear()
+	_ring_samples.clear()
 	_roster_dig = null
 	PropMeshes.reset_for_tests()
 
@@ -230,7 +234,16 @@ static func _torus_mesh() -> ArrayMesh:
 			var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 0.975, 0.008, sin(a) * 0.975))
 			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.085, 0.022, 0.032), 0.004, 1.0, xf)
 		st.generate_tangents()
+		st.index()
 		_shared_torus = st.commit()
+		# Bevels split the same upright edge across many faces. Sample each foot once.
+		var samples := {}
+		for v in _shared_torus.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var foot := Vector2(v.x, v.z)
+			if not samples.has(foot):
+				samples[foot] = _ring_points.size()
+				_ring_points.append(foot)
+			_ring_samples.append(samples[foot])
 	return _shared_torus
 
 
@@ -335,7 +348,21 @@ func _paint_state(tint: Color) -> void:
 		view.set_instance_shader_parameter("state_tint", tint)
 
 
-func place(at: Vector3, seconds: float, ring_radius: float) -> void:
+func _ground_ring(terrain) -> ArrayMesh:
+	# Drape a private copy of the unshaded rim. The mast can be deep in a pit.
+	var arrays := _torus_mesh().surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var footprint := Transform2D(0.0, Vector2.ONE * radius, 0.0, Vector2(global_position.x, global_position.z))
+	var heights: PackedFloat64Array = terrain.heights(footprint * _ring_points)
+	for i in vertices.size():
+		vertices[i].y += (heights[_ring_samples[i]] - global_position.y) / _ring.scale.y
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> void:
 	global_position = at
 	duration = seconds
 	radius = ring_radius
@@ -346,6 +373,7 @@ func place(at: Vector3, seconds: float, ring_radius: float) -> void:
 	_last_f = -1.0
 	_ring.scale = Vector3(radius, 30.0, radius)
 	_ring.position = Vector3.UP * 0.6
+	_ring.mesh = _ground_ring(terrain) if terrain != null else _torus_mesh()
 	begin_dig_drain()
 	_refresh()
 
