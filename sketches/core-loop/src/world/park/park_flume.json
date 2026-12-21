@@ -319,8 +319,8 @@
   {"id": "penstock_sky_zip", "kind": "cable", "site": "headhouse_overlook", "recipe": "gauge", "finish": "sluice", "from": [388, 10.5, 672], "to": [326, 20.0, 690], "radius": 4.5, "floor": 24.0}
  ],
  "weather_rows": [
-  {"id": "morning_clear", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#b4c6d2"}, "sky": "clear", "sound": "bench_morning_bed", "music_layer": "", "event_odds": {}, "handling": "none"},
-  {"id": "dust_squall", "kind": "dust_squall", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 15.0, "live_s": 60.0, "gap_s": 90.0, "fog": {"density": 0.003, "color": "#c8a878"}, "sky": "dust", "sound": "squall_hiss", "music_layer": "squall_shaker", "event_odds": {"hollow_trestle_collapse": 1.5, "wasteway_flash_flood": 0.5}, "handling": "none"}
+  {"id": "morning_clear", "kind": "clear", "trigger": {"on": "always"}, "lead_s": 0.0, "live_s": 0.0, "gap_s": 0.0, "fog": {"density": 0.0006, "color": "#b4c6d2"}, "sky": "clear", "sound": "bench_morning_bed", "event_odds": {}, "handling": "none"},
+  {"id": "dust_squall", "kind": "dust_squall", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 15.0, "live_s": 60.0, "gap_s": 90.0, "fog": {"density": 0.003, "color": "#c8a878"}, "sky": "dust", "sound": "squall_hiss", "event_odds": {"hollow_trestle_collapse": 1.5, "wasteway_flash_flood": 0.5}, "handling": "none"}
  ],
  "activity_rows": [
   {"id": "siphon_camp", "activity": "enemy_camp", "site": "the_siphon", "at": [-26, 174], "pack": ["lobber", "lobber", "lobber"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["lobber", "winch_drone", "lobber"]}]},
