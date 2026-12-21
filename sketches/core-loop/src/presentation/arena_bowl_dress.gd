@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Props := preload("res://src/core/craft_prop_meshes.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -366,6 +367,8 @@ func _surfaces(arena: Node3D) -> void:
 	var mast_mat := _slot_material("foundry_steel")
 	mast_mat.resource_name = "bowl_crane_masts"
 	mast_mat.albedo_color = Palette.MAST_STEEL
+	var ramps: Array[Transform3D] = []
+	var rules := load("res://src/boss/arena.gd") as GDScript
 	for view: MeshInstance3D in arena.get_children().filter(func(n): return n is MeshInstance3D):
 		match view.get_meta("bowl_surface", ""):
 			"Floor": view.material_override = floor_mat
@@ -378,7 +381,9 @@ func _surfaces(arena: Node3D) -> void:
 					var radial := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 32.0)
 					ribs.pier(radial * radius + Vector3.UP * 10.0, -0.4, 1.45)
 				ribs.mount(view, "RimButtresses", "sluice")
-			"Ramp": view.material_override = ramp_mat
+			"Ramp":
+				view.material_override = ramp_mat
+				ramps.append(view.transform * (view.get_meta(rules.WEDGE_FRAME) as Transform3D))
 			"Kicker":
 				view.material_override = ramp_mat
 				_kicker(arena, view)
@@ -390,6 +395,43 @@ func _surfaces(arena: Node3D) -> void:
 					for side: float in [-1, 1]:
 						IndustrialKit.beam(crane.steel, Vector3.DOWN * 3, Vector3.RIGHT * side * 3.1, 0.32)
 					crane.mount(view, "BoomBraces", "sluice")
+	if not ramps.is_empty():
+		_ramp_cheeks(arena, ramps, rules)
+
+
+func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> void:
+	var run: float = rules.RAMP_FROM - rules.RAMP_TO
+	var rise: float = rules.RAMP_TOP
+	var width: float = rules.RAMP_HALF_WIDTH
+	var kit := IndustrialKit.new()
+	for side: float in [-1.0, 1.0]:
+		var foot := Vector3(width * side, 0, 0)
+		var lip := foot + Vector3(0, rise, run)
+		IndustrialKit.beam(kit.steel, foot, lip, 0.54)
+		IndustrialKit.beam(kit.steel, lip, lip - Vector3.UP * rise, 0.54)
+		for i in range(1, 10):
+			var at := foot.lerp(lip, i * 0.1)
+			Props.bevel_box(kit.paint, at + Vector3.RIGHT * side * 0.28, Vector3.ONE * 0.24)
+			if i % 2 == 0:
+				IndustrialKit.beam(kit.steel, at, at - Vector3.UP * at.y, 0.35)
+		for step: float in [0.3, 0.53, 0.76]:
+			var tip := Vector3(0, rise, run) * step + Vector3.UP * 0.04
+			var tail := tip + Vector3(side * 2.35, -rise * 0.1, -run * 0.1)
+			IndustrialKit.beam(kit.paint, tail, tip, 0.32)
+	kit.steel.set_material(Props.weathered_material(Palette.STEEL, 0.45, 0.7))
+	kit.paint.set_material(Props.weathered_material(Palette.SAND, 0.7, 0.12))
+	var mesh := kit.steel.commit()
+	kit.paint.commit(mesh)
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = ramps.size()
+	for i in ramps.size():
+		batch.set_instance_transform(i, ramps[i])
+	var view := MultiMeshInstance3D.new()
+	view.name = "RivetedRampChevrons"
+	view.multimesh = batch
+	arena.add_child(view)
 
 
 func _kicker(arena: Node3D, view: MeshInstance3D) -> void:

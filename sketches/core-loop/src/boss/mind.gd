@@ -170,10 +170,20 @@ func _build_pad(center: Vector3) -> void:
 		BossModel.turn_profile(st, Vector3.ZERO, Vector2.ONE, 12, [
 			[-1.6, 0.0, Palette.CHARCOAL], [-1.6, 2.4, Palette.CHARCOAL],
 			[-0.6, ISLAND_RADIUS, Palette.VERDIGRIS], [-0.36, ISLAND_RADIUS, Palette.AMBER],
-			[0.0, ISLAND_RADIUS, Palette.BRASS], [0.0, 0.0, Palette.SAND]])
+			[0.0, ISLAND_RADIUS, Palette.COPPER], [0.0, ISLAND_RADIUS - 0.35, Palette.SLATE], [0.0, 0.0, Palette.SLATE]])
 		st.generate_normals()
 		return st.commit())
-	var paint := Palette.solid(Color.WHITE, 0.15)
+	var grating := PropMeshes.cached_mesh("turbine_tread", func() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 28:
+			var blade := Basis(Vector3.UP, TAU * i / 28.0)
+			var xf := Transform3D(blade.rotated(Vector3.UP, 0.28), blade.z * 2.25)
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.18, 0.07, 2.75), 0.02, 0.5, xf)
+		PropMeshes.bevel_cyl(st, Vector3.ZERO, 1.02, 0.96, 0.14, 16)
+		return st.commit())
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.44, 0.72)
+	var paint := Palette.solid(Color.WHITE)
 	paint.vertex_color_use_as_albedo = true
 	for k in 3:
 		var ray := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 3.0)
@@ -183,6 +193,10 @@ func _build_pad(center: Vector3) -> void:
 		island.material_override = paint
 		island.position = ray * (PAD_RADIUS - ISLAND_RADIUS - 1.0) + Vector3.UP * (ISLAND_HEIGHT + PAD_THICK * 0.5)
 		pad.add_child(island)
+		var tread := MeshInstance3D.new()
+		tread.mesh = grating
+		tread.material_override = copper
+		island.add_child(tread)
 		var shape := CollisionShape3D.new()
 		shape.shape = deck.create_convex_shape()
 		shape.position = island.position

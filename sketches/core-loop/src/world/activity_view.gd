@@ -7,12 +7,12 @@ const PresentationRows := preload("res://src/presentation/rows.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 
-const COLUMN_HEIGHT := 70.0
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const COLUMN_HEIGHT := 6.0
 const COLUMN_WIDTH := 1.4
 const GLYPH_SIZE := 3.2
 const GLYPH_ENERGY := 2.4
 const COLUMN_ENERGY := 1.8
-const COLUMN_ALPHA := 0.55
 const COLUMN_FADE := Vector2(3.0, 14.0)
 const BEAM_ALPHA := 0.5
 const RING_DASHES := 20
@@ -52,11 +52,12 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 	var color := EventKinds.role_color(String(row.color))
 	column = MeshInstance3D.new()
 	column.name = "Column"
-	column.mesh = PropMeshes.activity_column_spire(COLUMN_WIDTH, COLUMN_HEIGHT)
+	column.mesh = PropMeshes.cached_mesh("signal_mast", _mast)
 	column.material_override = _column_material(color)
 	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	column.position = Vector3.UP * COLUMN_HEIGHT * 0.5
 	add_child(column)
+	column.add_child(_flare(color))
 	glyph = _glyph(String(row.get("shape", "none")), color)
 	glyph.name = "Glyph"
 	glyph.position = Vector3.UP * (COLUMN_HEIGHT + GLYPH_SIZE)
@@ -81,6 +82,32 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 	word.position = Vector3.UP * WORD_HEIGHT
 	word.visible = false
 	add_child(word)
+
+
+static func _mast() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, 0.39, 0.25, COLUMN_HEIGHT, 8)
+	for y in [-2.8, -1.5, 0.0, 1.5, 2.8]:
+		PropMeshes.bevel_cyl(st, Vector3.UP * y, 0.62, 0.62, 0.4, 8)
+		for i in 6:
+			var bolt := Vector3(0.6, y, 0).rotated(Vector3.UP, i * TAU / 6.0)
+			PropMeshes.bevel_box(st, bolt, Vector3.ONE * 0.14, 0.02)
+	return st.commit()
+
+
+static func _flare(color: Color) -> MeshInstance3D:
+	var plume := MeshInstance3D.new()
+	plume.name = "Flare"
+	plume.mesh = PropMeshes.beam_cylinder_shell(1.35, 4.0)
+	plume.position.y = COLUMN_HEIGHT * 0.5 + 2.0
+	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://src/presentation/landmark_beam.gdshader")
+	mat.set_shader_parameter("tint", color)
+	mat.set_shader_parameter("layer_alpha", FlashGuard.info(0.85))
+	plume.material_override = mat
+	return plume
 
 
 func set_sight(scale: float) -> void:
@@ -175,7 +202,8 @@ static func _unshaded(color: Color) -> StandardMaterial3D:
 static func _column_material(color: Color) -> StandardMaterial3D:
 	var key := "column:%s" % color.to_html()
 	if not _shared.has(key):
-		var mat := Palette.unshaded(_veil(color, COLUMN_ALPHA))
+		var mat := PropMeshes.weathered_material(color, 0.46, 0.65)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 		mat.distance_fade_min_distance = COLUMN_FADE.x
 		mat.distance_fade_max_distance = COLUMN_FADE.y

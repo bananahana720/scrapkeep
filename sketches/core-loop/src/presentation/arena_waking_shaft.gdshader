@@ -4,6 +4,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D grain : repeat_enable;
 uniform float drift;
 uniform float pressure;
+uniform float pit;
 varying float brightness;
 
 void vertex() {
@@ -29,7 +30,12 @@ void fragment() {
 	vec3 furnace_plume = vec3(0.90, 0.32, 0.11);
 	vec3 ember_haze = vec3(0.36, 0.11, 0.045);
 	vec3 plume = mix(cool_plume, furnace_plume, smoothstep(0.24, 0.61, seed));
-	if (UV2.y > 0.5) {
+	if (UV2.y < -0.5) {
+		float edge = sin(PI * UV.x);
+		float haze = texture(grain, UV * 0.55 + vec2(seed, drift * 0.012)).r;
+		ALBEDO = mix(vec3(0.42, 0.69, 0.85), furnace_plume, pit);
+		ALPHA = edge * edge * (0.18 + 0.22 * haze) * (1.0 - smoothstep(0.0, 1.0, UV.y));
+	} else if (UV2.y > 0.5) {
 		float mote = max(0.0, 1.0 - length(UV * 2.0 - 1.0));
 		ALBEDO = mix(plume, vec3(1.0, 0.72, 0.32), 0.62) * (1.7 + 1.6 * pressure);
 		ALPHA = mote * brightness;

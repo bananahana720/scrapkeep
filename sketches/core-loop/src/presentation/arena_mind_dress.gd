@@ -118,7 +118,7 @@ static func attach(module):
 	dress.position.y = module.PAD_THICK * 0.5
 	dress._build(meshes, module.PAD_RADIUS)
 	for child in module.pad.get_children():
-		if child is MeshInstance3D:
+		if child is MeshInstance3D and child.name == "PadDeckMesh":
 			dress._greybox.append({"view": child, "visible": child.visible})
 			child.visible = false
 	dress._apply_environment(module.ctx.terrain, module.ctx.root)
@@ -464,8 +464,24 @@ func _sky_pieces(meshes: Dictionary) -> void:
 		var reach := rng.randf_range(SKY_RING, SKY_RING + 80.0)
 		var scale := rng.randf_range(2.0, 3.2)
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale)
-		mesas.append(Transform3D(basis, Vector3(cos(angle) * reach, -100.0, sin(angle) * reach)))
-	_multi("DistantMesas", meshes["Mesa"], mesas)
+		var base := Vector3(cos(angle) * reach, -100.0, sin(angle) * reach)
+		mesas.append(Transform3D(basis, base))
+	_multi("DistantMesas", _terraced_spire(meshes["Mesa"]), mesas)
+
+
+static func _terraced_spire(mesa: Mesh) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(mesa, 0, Transform3D.IDENTITY)
+	var height := mesa.get_aabb().size.y
+	# The shoulder ends at 29 of the model's 50 m. Sink each narrower tier into it.
+	for tier in range(1, 4):
+		var wide := pow(0.71, tier)
+		var basis := Basis(Vector3.UP, tier * 0.45).scaled(Vector3(wide, 0.52, wide))
+		var foot := Vector3.UP * height * (0.54 + 0.28 * (tier - 1))
+		st.append_from(mesa, 0, Transform3D(basis, foot))
+	st.set_material(mesa.surface_get_material(0))
+	return st.commit()
 
 
 func _apply_environment(terrain, root: Node) -> void:

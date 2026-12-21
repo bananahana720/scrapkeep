@@ -64,6 +64,7 @@ var _spin := 0.0
 var _warned_blocked := false
 var _fixed := false
 var _mesh_cache := {}
+var _curtain_shader := Shader.new()
 
 
 func _init() -> void:
@@ -492,12 +493,63 @@ static func _hotwired_stripe_mesh() -> ArrayMesh:
 	return st.commit()
 
 
+func _threshold(gate: Node3D, tint: Color) -> void:
+	var curtain := MeshInstance3D.new()
+	curtain.name = "Curtain"
+	curtain.mesh = _cached_mesh("threshold", func(st: SurfaceTool):
+		CraftMeshes.bevel_box(st, Vector3.UP * HEIGHT * 0.5, Vector3(WIDTH - 0.7, HEIGHT, 0.04), 0.0))
+	var shimmer := ShaderMaterial.new()
+	shimmer.shader = _curtain_shader
+	if _curtain_shader.code.is_empty():
+		_curtain_shader.code = """
+shader_type spatial;
+render_mode blend_add, unshaded, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color;
+uniform float drift;
+uniform float strength;
+varying vec3 local_at;
+void vertex() {
+	local_at = VERTEX;
+}
+void fragment() {
+	float fresnel = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
+	float thread = sin(local_at.x * 6.0 + sin(local_at.y * 1.6 - drift));
+	float edge = smoothstep(2.3, 3.65, abs(local_at.x));
+	ALBEDO = tint;
+	ALPHA = strength * (0.07 + 0.04 * thread + 0.24 * edge + 0.16 * fresnel);
+}
+"""
+	shimmer.set_shader_parameter("tint", tint)
+	shimmer.set_shader_parameter("strength", FlashGuard.info(1.0))
+	curtain.material_override = shimmer
+	curtain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gate.add_child(curtain)
+	var runway := MeshInstance3D.new()
+	runway.name = "Chevrons"
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z: float in [1.0, 2.9, 4.8]:
+		for side: float in [-1.0, 1.0]:
+			for uv in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+				var p := Vector3(uv.x * side * 2.1, 0, z + uv.x * 1.1 + uv.y * 0.47)
+				var world := gate.to_global(p)
+				p.y = float(_terrain.height(world.x, world.z)) - gate.global_position.y + 0.09
+				st.add_vertex(p)
+	runway.mesh = st.commit()
+	var paint := Palette.unshaded(tint)
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	runway.material_override = paint
+	runway.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	curtain.add_child(runway)
+
+
 func _build_gate(at: Vector3, facing: Vector3, offer: Dictionary) -> Node3D:
 	var gate := Node3D.new()
 	add_child(gate)
 	gate.global_position = at
 	gate.global_basis = Basis.looking_at(facing, Vector3.UP)
 	var tint := rarity_color(offer["rarity"])
+	_threshold(gate, tint)
 	var frame := Node3D.new()
 	frame.name = "ArchFrame"
 	gate.add_child(frame)
@@ -605,6 +657,7 @@ func _apply_gate_state_look(gate: Node3D) -> void:
 	var topper_mat := gate.get_meta("topper_mat") as StandardMaterial3D if gate.has_meta("topper_mat") else null
 	var lock_bar := gate.get_node_or_null("ArchFrame/LockBar") as Node3D
 	var topper := gate.get_node_or_null("Topper") as Node3D
+	gate.get_node("Curtain").visible = st == "ready"
 	if lock_bar != null:
 		lock_bar.visible = st == "locked"
 	match st:
@@ -725,6 +778,8 @@ func _process(delta: float) -> void:
 			if frame != null:
 				frame.rotation = Vector3.ZERO
 			continue
+		var curtain := gate.get_node("Curtain") as MeshInstance3D
+		curtain.material_override.set_shader_parameter("drift", _spin if motion_on and not FlashGuard.on else 0.0)
 		var pull := 0.0
 		var local_dir := Vector3.ZERO
 		if _ball.is_finite():

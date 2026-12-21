@@ -1,5 +1,6 @@
 extends Node3D
 
+const Props := preload("res://src/core/craft_prop_meshes.gd")
 const Shaft := preload("res://src/presentation/arena_waking_shaft.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -405,6 +406,33 @@ func _retire_floor(pools: Node3D) -> void:
 	pools.reparent(_light_pool, false)
 
 
+func _skylight_deck() -> ArrayMesh:
+	# Keep the playable face intact. From below, the open frame looks up the shaft.
+	var source := EnemyBossCraft.waking_arena_pad(module.PAD_RADIUS, module.PAD_THICK)
+	var faces := source.get_faces()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, faces.size(), 3):
+		var normal := Plane(faces[i], faces[i + 1], faces[i + 2]).normal
+		if normal.y < -0.99:
+			continue
+		st.set_normal(normal)
+		for j in 3:
+			st.add_vertex(faces[i + j])
+	return st.commit()
+
+
+func _underside() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 32:
+		var xf := Transform3D(Basis(Vector3.UP, TAU * i / 32.0), Vector3.ZERO)
+		Props.bevel_box(st, Vector3(0, 0.12, 26), Vector3(0.52, 0.56, 19), 0.06, 0.5, xf)
+		for radius: float in [16.5, 27.0, 34.6]:
+			Props.bevel_box(st, Vector3(0, 0, radius), Vector3(radius * 0.20, 0.36, 0.65), 0.04, 0.5, xf)
+	return st.commit()
+
+
 func _floor(body: StaticBody3D, node_name: String, level := 0) -> void:
 	var deck := _materials["floor"].duplicate() as ShaderMaterial
 	deck.set_shader_parameter("pressure", Vector4.ZERO)
@@ -416,7 +444,13 @@ func _floor(body: StaticBody3D, node_name: String, level := 0) -> void:
 	for child in body.get_children():
 		if child is MeshInstance3D:
 			if child.name == "PadDeckMesh" and child.mesh is CylinderMesh:
-				child.mesh = EnemyBossCraft.waking_arena_pad(module.PAD_RADIUS, module.PAD_THICK)
+				child.mesh = Props.cached_mesh("skylight_deck", _skylight_deck)
+				var ribs := MeshInstance3D.new()
+				ribs.name = "UndersideRibs"
+				ribs.mesh = Props.cached_mesh("waking_underframe", _underside)
+				ribs.material_override = Props.weathered_material(Palette.CHARCOAL, 0.64, 0.52)
+				ribs.position.y = -module.PAD_THICK * 0.5
+				child.add_child(ribs)
 			child.material_override = _materials["rim_bank"] if child.name == "RimBankMesh" else deck
 	if _coping_ring_mesh != null:
 		var coping := MeshInstance3D.new()
@@ -556,9 +590,9 @@ func _step_phase_escalation(delta: float) -> void:
 		return
 	var warden = module.warden
 	var chunks := int(warden.chunks_left()) if is_instance_valid(warden) and warden.has_method("chunks_left") else BossPosture.CHUNKS
-	var derived := clampi(1 + BossPosture.CHUNKS - chunks, 1, 3)
+	var derived := clampi(1 + BossPosture.CHUNKS - chunks, 1, 4)
 	var mod_phase := int(module.phase) if module.get("phase") != null else 1
-	_phase = clampi(maxi(derived, mod_phase), 1, 3)
+	_phase = clampi(maxi(derived, mod_phase), 1, 4)
 	_staggered = is_instance_valid(warden) and warden.has_method("staggered") and bool(warden.staggered())
 	var calm := MotionPrefs.reduced_motion
 	if not calm:
@@ -582,7 +616,7 @@ func _step_phase_escalation(delta: float) -> void:
 		for lamp in _lamps:
 			lamp.light_energy = LIGHTS.lamp_pool.energy * (1.0 + 6.0 * pulse)
 		_core_key.light_energy = LIGHTS.core_key.energy * (1.0 + 1.25 * pulse)
-	_shaft.step(_clock, heat + 4.0 * pulse, module.seconds_since_floor_drop(), module.last_drop_height())
+	_shaft.step(_clock, heat + 4.0 * pulse, module.seconds_since_floor_drop(), module.last_drop_height(), _phase)
 	var floor_mat := _decks[module.top_floor()] as ShaderMaterial
 	var pressure := Vector4(stroke.wind, 0.0 if calm else stroke.recoil, split, float(_staggered))
 	var energy := FlashGuard.info(1.0)
@@ -598,7 +632,7 @@ func _step_phase_escalation(delta: float) -> void:
 		rim_mat.set_shader_parameter("stroke", FlashGuard.info(heat))
 		rim_mat.set_shader_parameter("stagger_open", 1.0 if _staggered else 0.0)
 	if _abyss_mat != null:
-		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, 0.35 * float(_phase - 1))
+		var col := Palette.ANCIENT if _staggered else Palette.AMBER.lerp(Palette.HAZARD, float(_phase - 1) / 3.0)
 		_abyss_mat.set_shader_parameter("glow_color", col)
 		_abyss_mat.set_shader_parameter("heat", 1.0 + 0.55 * float(_phase - 1) + (0.65 if _staggered else 0.0))
 	if is_instance_valid(_reactor_light) and is_instance_valid(warden):
