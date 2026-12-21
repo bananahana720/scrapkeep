@@ -1235,7 +1235,7 @@ func _process(delta: float) -> void:
 		_land_drop()
 	if not (live_output and _horde_on_cached and ran_phys_poll and not _launch_armed and _can_defer_horde_pump()):
 		_pump()
-	if _overlay != null and _overlay.visible and Time.get_ticks_msec() > _overlay_until:
+	if _overlay != null and _overlay.visible and SimClock.display_msec() > _overlay_until:
 		_overlay.visible = false
 
 
@@ -1404,7 +1404,7 @@ func _device_live() -> bool:
 
 
 func _device_usec() -> int:
-	return _stand_in_usec if _stand_in_usec >= 0 else Time.get_ticks_usec()
+	return _stand_in_usec if _stand_in_usec >= 0 else SimClock.device_usec()
 
 
 # A test stands in for the audio device: the live game's music paths, the band's native players
@@ -1797,7 +1797,7 @@ func _band_players_off_ms() -> float:
 func _transport_usec() -> int:
 	if SimClock.ticks:
 		return int(Engine.get_physics_frames() * 1000000 / Engine.physics_ticks_per_second)
-	return Time.get_ticks_usec()
+	return SimClock.device_usec()
 
 
 # One step of the music clock, the same on the live path and the mixed one: whatever must be set
@@ -2670,7 +2670,7 @@ func _make_room(kind: String, sound: String) -> void:
 		return
 	var row: Dictionary = MixRows.MAKE_ROOM[sound]
 	var hold := float(row["hold_s"])
-	var now_ms := Time.get_ticks_msec()
+	var now_ms := SimClock.display_msec()
 	if row.has("only") and now_ms < _room_until_ms and _room_for != sound:
 		return
 	if not row.has("only"):
@@ -2729,7 +2729,7 @@ func reset_room_for_tests() -> void:
 
 
 func _room_offset(sound: String, sounding := true) -> float:
-	if Time.get_ticks_msec() >= _room_until_ms:
+	if SimClock.display_msec() >= _room_until_ms:
 		return 0.0
 	return MixRows.room_db(_room_for, sound, sound in DANGER_SOUNDS, sounding)
 
@@ -2789,7 +2789,7 @@ func _tend_hardware() -> void:
 
 func _tend_room() -> void:
 	_tend_hardware()
-	if Time.get_ticks_msec() < _room_until_ms or _sfx == null:
+	if SimClock.display_msec() < _room_until_ms or _sfx == null:
 		return
 	_restore_roomed()
 	if _voice_db.size() > 64:
@@ -2861,12 +2861,12 @@ var _story_until_ms := 0
 
 
 func story_sting(sound: String) -> bool:
-	_story_until_ms = Time.get_ticks_msec() + STORY_HOLD_MS
+	_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 	return play(STORY_KIND, 0.0, 1.0, "SFX", sound)
 
 
 func story_duck_db(kind: String) -> float:
-	if kind in STORY_DUCKED and Time.get_ticks_msec() < _story_until_ms:
+	if kind in STORY_DUCKED and SimClock.display_msec() < _story_until_ms:
 		return STORY_DUCK_DB
 	return 0.0
 
@@ -2876,7 +2876,7 @@ func chirp(cue: String, now := -1.0) -> bool:
 	if kind == "":
 		return false
 	if now < 0.0:
-		now = Time.get_ticks_msec() / 1000.0
+		now = SimClock.display_msec() / 1000.0
 	var fired: bool = not _chirp_last.has(cue) or now - float(_chirp_last[cue]) >= CHIRP_COOLDOWN
 	chirp_log.append([cue, kind, String(EventKinds.UI_ROWS.get(kind, {}).get("sound", "")), now, fired])
 	if chirp_log.size() > CHIRP_LOG_CAP:
@@ -3252,7 +3252,7 @@ func _connect_all(events) -> void:
 	events.achievement_earned.connect(func(_id: String): play("achievement_earned"))
 	events.rescue_completed.connect(func(quest: String):
 		if SpillwayStory.rescue_has_sting(quest):
-			_story_until_ms = Time.get_ticks_msec() + STORY_HOLD_MS
+			_story_until_ms = SimClock.display_msec() + STORY_HOLD_MS
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
 	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
@@ -3943,7 +3943,7 @@ func _on_event_started(event_id: String) -> void:
 	on_beat("event_started")
 	if event_id in EVENT_SECONDS:
 		_event_id = event_id
-		_event_started_ms = Time.get_ticks_msec()
+		_event_started_ms = SimClock.display_msec()
 		_event_progress_live = false
 
 
@@ -4157,7 +4157,7 @@ func _on_wear_patch(_at: Vector3) -> void:
 
 
 func _on_spill_recovered(value: int) -> void:
-	var rung: int = reclaim_streak.bump(Time.get_ticks_msec())
+	var rung: int = reclaim_streak.bump(SimClock.display_msec())
 	play("armor_reclaim", clampf(value / 8.0, 0.0, 1.0) * 1.5 - 1.0, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
@@ -4169,7 +4169,7 @@ func _on_scrap(amount: int, _at: Vector3, _total: int) -> void:
 
 
 func _on_cogs(amount: int, _total: int) -> void:
-	var rung: int = cog_streak.bump(Time.get_ticks_msec())
+	var rung: int = cog_streak.bump(SimClock.display_msec())
 	if not _admit_horde_event("cogs_collected", 1):
 		return
 	play("cogs_collected", minf(amount, 5.0) * 0.6, Harmony.ratio(Harmony.pentatonic_step(rung)))
@@ -5199,7 +5199,7 @@ func _follow_escalation() -> void:
 		"level":
 			if _event_id != "" and not _event_progress_live:
 				var seconds: float = EVENT_SECONDS.get(_event_id, 20.0)
-				engine.escalate(clampf((Time.get_ticks_msec() - _event_started_ms) / 1000.0 / seconds, 0.0, 1.0), false)
+				engine.escalate(clampf((SimClock.display_msec() - _event_started_ms) / 1000.0 / seconds, 0.0, 1.0), false)
 
 
 func _follow_brindle() -> void:
@@ -5664,7 +5664,7 @@ func _on_attack_cued(_fight_id: String, attack_id: String, seconds_until: float)
 
 
 func _on_weak_point(_point_id: String) -> void:
-	var now := Time.get_ticks_msec()
+	var now := SimClock.display_msec()
 	_weak_combo = mini(_weak_combo + 1, 7) if now - _weak_last < KILL_COMBO_WINDOW_MS else 0
 	_weak_last = now
 	play("boss_weak_point_hit", 0.0, Harmony.ratio(Harmony.pentatonic_step(_weak_combo)))
@@ -5887,7 +5887,7 @@ func _flush_flow() -> void:
 				_release_answered = false
 				_ult_band_stays_off()
 				engine.parameters_warden_broken()
-				_unseal_ms = Time.get_ticks_msec()
+				_unseal_ms = SimClock.display_msec()
 				if ace_playing():
 					ace.warden_broken()
 					if ace.mode == "piece":
@@ -5905,7 +5905,7 @@ func _flush_flow() -> void:
 					engine.drop_pending_track("warden")
 					on_beat("beacon_unsealed", 0.0, true)
 			"gates":
-				if "unseal" in kinds or Time.get_ticks_msec() - _unseal_ms < 2500:
+				if "unseal" in kinds or SimClock.display_msec() - _unseal_ms < 2500:
 					continue
 				on_beat("reward_offered", 0.0, true)
 			"milestone":
@@ -5987,7 +5987,7 @@ func _show_text(text: String) -> void:
 		return
 	_overlay.text = text
 	_overlay.visible = true
-	_overlay_until = Time.get_ticks_msec() + 2200
+	_overlay_until = SimClock.display_msec() + 2200
 
 
 func _show_mixer() -> void:
@@ -5998,7 +5998,7 @@ func _show_mixer() -> void:
 	else:
 		_overlay.text = "Music %d%%  (- =)    Effects %d%%  ([ ])    M mutes" % [roundi(volumes["Music"] * 100.0), roundi(volumes["SFX"] * 100.0)]
 	_overlay.visible = true
-	_overlay_until = Time.get_ticks_msec() + 1600
+	_overlay_until = SimClock.display_msec() + 1600
 
 
 const SABLE_SOUNDS := {"sable_bank": "vault_rise", "sable_ratchet": "pylon_plant", "sable_peak": "sable_arpeggio"}

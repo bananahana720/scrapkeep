@@ -1,0 +1,105 @@
+import { execFileSync } from "node:child_process";
+import { unlinkSync, openSync, readSync, closeSync, fstatSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fps } from "./play-input.mjs";
+
+// Godot's open AVI has no index yet. Each frame is one JPEG and one PCM chunk.
+// Keep the last audio offset: stdio may still hold the tail of that packet.
+export function frames(out, cursor = {}) {
+  const fd = openSync(path.join(out, "play.avi"), "r");
+  try {
+    const end = fstatSync(fd).size;
+    const read = (pos, n) => {
+      const buf = Buffer.alloc(n);
+      if (readSync(fd, buf, 0, n, pos) !== n) throw new Error("Incomplete recording");
+      return buf;
+    };
+    const header = read(0, 332);
+    const start = header.indexOf("movi");
+    if (start < 0 || header.readUInt16LE(318) !== 16 || header.readUInt32LE(308) !== 48000)
+      throw new Error("Expected Godot 48 kHz stereo AVI");
+    let pos = cursor.pos ?? start + 4;
+    const offsets = [],
+      audio = [];
+    while (pos + 8 <= end) {
+      const chunk = read(pos, 8);
+      const n = chunk.readUInt32LE(4);
+      if (chunk.toString("ascii", 0, 4) === "01wb") {
+        if (pos + 8 + n > end) break;
+        audio.push(read(pos + 8, n));
+      } else if (chunk.toString("ascii", 0, 4) === "00db") {
+        offsets.push([pos + 8, n]);
+      } else break;
+      pos += 8 + n + (n % 2);
+    }
+    if (!offsets.length) throw new Error("No rendered frames");
+    const next = offsets.at(-1);
+    const tail = next[0] + next[1] + (next[1] % 2);
+    const frame = (i) => read(...offsets[i]);
+    const count = offsets.length;
+    const total = (cursor.total ?? 0) + count;
+    const prefix = path.join(out, String(total).padStart(6, "0"));
+    const final = prefix + ".jpg";
+    writeFileSync(final, frame(count - 1));
+    const size = cursor.size ?? "1600x900";
+    if (size !== "1600x900") execFileSync("magick", [final, "-resize", size + "!", final]);
+    const result = { pos: tail, total, final, size };
+    if (cursor.pos) {
+      const strip = prefix + "-strip.jpg";
+      const wav = prefix + ".wav";
+      const samples = Math.min(9, Math.ceil(count / 10));
+      const args = [],
+        files = [];
+      for (let i = 1; i <= samples; i++) {
+        const j = Math.ceil((i * count) / samples) - 1;
+        const file = prefix + "-" + i + ".jpg";
+        writeFileSync(file, frame(j));
+        files.push(file);
+        args.push("(", "-label", ((cursor.total + j + 1) / fps).toFixed(2) + " s", file, ")");
+      }
+      execFileSync("magick", [
+        "montage",
+        "-font",
+        path.resolve(
+          import.meta.dirname,
+          "../../sketches/core-loop/assets/fonts/NotoSans-Bold.ttf",
+        ),
+        "-pointsize",
+        "16",
+        "-background",
+        "#181818",
+        "-fill",
+        "white",
+        ...args,
+        "-tile",
+        "3x",
+        "-geometry",
+        "360x204+2+2",
+        strip,
+      ]);
+      files.forEach((file) => unlinkSync(file));
+      execFileSync(
+        "ffmpeg",
+        [
+          "-loglevel",
+          "error",
+          "-y",
+          "-f",
+          "s16le",
+          "-ar",
+          "48000",
+          "-ac",
+          "2",
+          "-i",
+          "pipe:0",
+          wav,
+        ],
+        { input: Buffer.concat(audio.slice(0, count)) },
+      );
+      Object.assign(result, { strip, wav });
+    }
+    return result;
+  } finally {
+    closeSync(fd);
+  }
+}

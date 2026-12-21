@@ -1,5 +1,6 @@
 extends Control
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const AimStyle := preload("res://src/movement/aim_style.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -222,7 +223,7 @@ func _process(delta: float) -> void:
 	var cam_fov := camera.fov if has_snap and camera != null else 0.0
 	var glyph := q_glyph() if q_shown() else ""
 	var horde_on := horde_active
-	var pulse_bucket := int(Time.get_ticks_msec() / 66) if (meter_full and not reduced_motion and horde_on) else -1
+	var pulse_bucket := int(SimClock.display_msec() / 66) if (meter_full and not reduced_motion and horde_on) else -1
 	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0 or (meter_full and (not horde_on or pulse_bucket != _d_pulse_bucket))
 	var cover_val := snappedf(_cover, 0.05)
 	var harpoon_q := snappedf(harpoon_fill, 0.04)
@@ -263,7 +264,7 @@ func _process(delta: float) -> void:
 		or meter_q != _d_meter or hide_q != _d_hide_q \
 		or cover_val != _d_cover or cadence_smooth_diff \
 		or (has_snap and (snap_point != _d_snap_point or cam_xform != _d_cam_xform))
-	var now_ms := Time.get_ticks_msec()
+	var now_ms := SimClock.display_msec()
 	var gap_ms := 48 if horde_on else 32
 	var smooth_due := (animating and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms)) or (smooth_dirty and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms))
 	var anim_due := (not animating and _was_animating) or smooth_due
