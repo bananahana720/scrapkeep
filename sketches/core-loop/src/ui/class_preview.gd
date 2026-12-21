@@ -87,6 +87,7 @@ var _follow := Vector3.ZERO
 var _time := 0.0
 var _painter
 var _animator: AnimationPlayer
+var _hold_at := 0.0
 var _focused := false
 var _watch := 0.0
 var last_focus_clip := ""
@@ -157,7 +158,10 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 		_pod = Node3D.new()
 		_viewport.add_child(_pod)
 		_fit_pilot()
-		_camera.fov = 33.0
+		# A card narrower than it is tall keeps the pilot's whole width.
+		if size_hint.x < size_hint.y:
+			_camera.keep_aspect = Camera3D.KEEP_WIDTH
+		_camera.fov = 39.0 if size_hint.x < size_hint.y else 33.0
 		_camera.transform = Transform3D(Basis(), Vector3(-0.58, 0.39, -1.50)).looking_at(Vector3(0.0, 0.15, 0.0))
 		return
 	if def != null and _has_shell(def.id):
@@ -364,6 +368,19 @@ func seat_pilot() -> String:
 	return PilotReactions.seat_idle(_animator, _pilot)
 
 
+# Plays one of the pilot's reactions up to its fullest beat, halfway, and stays there. A finished clip would fall back
+# to the rest pose, so the card steps it by hand.
+func react(clip: String) -> void:
+	if _pilot == null:
+		return
+	if _animator != null and _animator.has_animation(clip):
+		_animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_animator.play(clip)
+		_hold_at = _animator.get_animation(clip).length * 0.5
+		_animator.advance(_hold_at if _is_reduced_motion() else 0.0)
+	PilotReactions.drive_reaction(_pilot, clip, _shell_id(def.id))
+
+
 func focus_clip() -> String:
 	if _animator == null or _pilot == null or def == null or not _animator.has_animation(UNLOCK_CLIP) or not _unlock_due():
 		return ""
@@ -549,6 +566,10 @@ func _build_patch_props() -> void:
 
 func _process(delta: float) -> void:
 	if ball == null:
+		if _hold_at > 0.0:
+			_animator.advance(clampf(_hold_at - _animator.current_animation_position, 0.0, delta))
+		if _pilot != null and is_instance_valid(_pilot):
+			PilotReactions.step_driver(_pilot, delta)
 		return
 	if freeze_idle_for_capture:
 		if _liveliness != null and is_instance_valid(_liveliness):
