@@ -9,8 +9,15 @@ const TRIANGLE_BUDGET := 3000
 const SHARD_TRIANGLE_BUDGET := 100
 const SHARD_MAX_M := 0.5
 
-const FAMILIES := ["wood", "scrap", "masonry", "steel"]
+const FAMILIES := ["wood", "scrap", "masonry", "steel", "timber", "brick", "glass", "rock"]
 const FAMILY_BY_TIER := {1: "wood", 2: "scrap", 3: "masonry", 4: "steel", 5: "steel"}
+const MATERIAL_ALIAS := {
+	"wood": "wood", "timber": "timber", "plank": "timber", "crate": "wood",
+	"brick": "brick", "terracotta": "brick", "masonry": "masonry", "concrete": "masonry",
+	"glass": "glass", "window": "glass", "pane": "glass", "skylight": "glass",
+	"rock": "rock", "stone": "rock", "boulder": "rock", "ore": "rock",
+	"steel": "steel", "iron": "steel", "plate": "steel", "rivet": "steel", "scrap": "scrap",
+}
 const SFX_PREFIX := "destructible_"
 
 const CONCRETE := Color("9a8f7c")
@@ -33,6 +40,13 @@ static func family_of(tier: int) -> String:
 
 static func sfx_id(tier: int) -> String:
 	return SFX_PREFIX + family_of(tier)
+
+
+static func sfx_id_for(tier: int, material_name := "") -> String:
+	var key := material_name.to_lower().strip_edges()
+	if MATERIAL_ALIAS.has(key):
+		return SFX_PREFIX + String(MATERIAL_ALIAS[key])
+	return sfx_id(tier)
 
 
 static func sfx_ids() -> Array[String]:

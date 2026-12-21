@@ -14,10 +14,11 @@ const STATES := {
 	"combat": {"Music": -1.5, "Ambient": -5.0},
 	"shop": {"Music": -8.0, "Ambient": -6.0},
 	"miniboss": {"Ambient": -10.0},
-	"boss_1": {"Music": -1.0, "Ambient": -14.0},
-	"boss_2": {"Music": -0.5, "Ambient": -14.0},
+	"boss_1": {"Music": -3.5, "Ambient": -14.0},
+	"boss_2": {"Music": -1.5, "Ambient": -14.0},
 	"boss_3": {"Ambient": -16.0},
 	"boss_4": {"Ambient": -18.0},
+	"victory": {"Music": 0.0, "Ambient": -6.0},
 	"run_over": {"Music": -7.0, "Ambient": -16.0},
 }
 const COMBAT_ON := 0.4
@@ -94,7 +95,7 @@ const VOICE_LIMIT := {"weapon_zap": 3, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"bat_return_clang": 2,
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
 	"rail_rise": 1, "rail_sink": 1}
-const MIN_GAP_MS := {"weapon_zap": 55, "scrap_tick": 40, "cog_tick": 40, "enemy_arrive": 200, "hit_thwack": 35, "land_thud": 80, "kill_pop": 45,
+const MIN_GAP_MS := {"weapon_zap": 55, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 35, "land_thud": 80, "kill_pop": 45,
 	"hurt": 90, "hop": 40, "womp": 45, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
 	"grapple_clink": 60, "ride_cable_clink": 60, "ride_rolling_metal": 250, "ride_hop_lift": 60, "ride_ledge_scuff": 60, "line_bite": 60, "slam_boom": 60, "core_slam": 60,
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
@@ -112,9 +113,11 @@ const OVER_FLOWS := ["summary", "dead", "victory"]
 const FIGHT_TRACKS := ["miniboss", "warden"]
 
 
-static func resolve(flow: String, camp_open: bool, track: String, boss_phase: int, shop: bool, combat: bool) -> String:
+static func resolve(flow: String, camp_open: bool, track: String, boss_phase: int, shop: bool, combat: bool, won := false) -> String:
 	if flow in MENU_FLOWS or flow == "":
 		return "camp" if camp_open else "menu"
+	if flow == "victory" or (flow == "summary" and won):
+		return "victory"
 	if flow in OVER_FLOWS:
 		return "run_over"
 	if flow == "boss":

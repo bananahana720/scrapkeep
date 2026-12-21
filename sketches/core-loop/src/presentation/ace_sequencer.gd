@@ -31,6 +31,16 @@ const LEAD_RETURN := ["return", "home"]
 const LEAD_WHOLE := ["open", "drop"]
 const PROTECTED := ["pivot", "drop", "break", "return", "home"]
 const SHELF_CLIPS := ["calm", "travel"]
+# Per-pack stem balance offsets (dB) compensating measured bass dropouts without touching locked .ogg stems.
+const STEM_BALANCE_DB := {
+	"anthem_brindle_heavy": {"bass": 2.0},
+	"anthem_brindle_heavier": {"bass": 1.5},
+	"anthem_waking_heavy": {"bass": 6.0},
+	"anthem_waking_heavier": {"bass": 7.0},
+	"anthem_mind": {"bass": 5.5},
+	"anthem_mind_heavy": {"bass": 4.5},
+	"anthem_mind_heavier": {"bass": 6.5},
+}
 
 
 class Voice:
@@ -1285,7 +1295,12 @@ func _open(clip: Dictionary, stem: String, from: int, gains: Dictionary, ramp: i
 
 func _gain_of(stem_row: Dictionary, stem := "", at := "") -> float:
 	var db := float(stem_row["volume_db"])
-	return 0.0 if db <= float(manifest.get("silent_db", -80.0)) else db_to_linear(db) * parameter_gain(stem, at) * trim_of(stem, at)
+	if db <= float(manifest.get("silent_db", -80.0)):
+		return 0.0
+	var theme := String(manifest.get("theme", ""))
+	if stem != "" and STEM_BALANCE_DB.has(theme):
+		db += float((STEM_BALANCE_DB[theme] as Dictionary).get(stem, 0.0))
+	return db_to_linear(db) * parameter_gain(stem, at) * trim_of(stem, at)
 
 
 func _ramp_to(v: Voice, g: float, frames: int) -> void:

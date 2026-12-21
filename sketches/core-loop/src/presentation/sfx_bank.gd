@@ -207,7 +207,8 @@ const TRIM_DB := {
 	"music_layer_mind_quote_spillway": -8.0,
 	"lift_cage_arrive": -3.0, "zipline_whine": -5.0, "zipline_snap": -3.0, "cave_in_rumble": -4.0,
 	"cave_in_debris": -3.0, "prop_crew_presence": -14.0, "prop_crew_strain": -4.0, "prop_crew_collapse": -2.0,
-	"destructible_wood": -7.0, "destructible_scrap": -6.0, "destructible_masonry": -4.0, "destructible_steel": -5.0,
+	"destructible_wood": -6.0, "destructible_scrap": -5.0, "destructible_masonry": -3.0, "destructible_steel": -3.5,
+	"destructible_timber": -5.5, "destructible_brick": -3.0, "destructible_glass": -5.5, "destructible_rock": -2.0,
 	"ballast_brace_tell": -4.0, "ballast_brace_slam": -2.0, "gap_net_charge_tell": -6.0, "gap_net_charge_live": -4.0,
 	"ring_out_fall": -8.0,
 	"stinger_world": -5.0, "stinger_world_down5": -5.0, "stinger_world_up5": -5.0,
@@ -1244,7 +1245,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _armor_crack()
 		"bat_return_clang":
 			return _bat_return_clang()
-		"destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel":
+		"destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel", "destructible_timber", "destructible_brick", "destructible_glass", "destructible_rock":
 			return _destructible(id.trim_prefix("destructible_"))
 		"chunk_low":
 			return _mix([[_tone(0.55, 120.0, 36.0, "sine", 7.0), 0, 1.0], [_tone(0.3, 75.0, 40.0, "square_dark", 12.0), 0, 0.3],
@@ -2139,15 +2140,56 @@ static func _bat_return_clang() -> PackedFloat32Array:
 
 static func _destructible(family: String) -> PackedFloat32Array:
 	match family:
-		"wood":
-			return _mix([[_fm(0.16, _hz(74), 1.0, 2.5, 18.0, -7.0), 0, 0.8], [_noise(0.16, 2200.0, 700.0, 20.0), 0, 0.55],
-				[_noise(0.08, 3600.0, 1400.0, 34.0, 0.001), Synth.seconds(0.05), 0.4]])
+		"wood", "timber":
+			# Hollow woody knock, fibrous snap, and splintering crackle.
+			return _mix([
+				[_fm(0.2, _hz(68), 1.4, 2.2, 16.0, -6.0), 0, 0.9],
+				[_tone(0.14, 145.0, 58.0, "sine", 14.0), 0, 0.65],
+				[_noise(0.18, 2400.0, 620.0, 18.0), 0, 0.6],
+				[_noise(0.11, 3800.0, 1200.0, 28.0, 0.001), Synth.seconds(0.045), 0.45],
+				[_noise(0.09, 3100.0, 950.0, 32.0, 0.001), Synth.seconds(0.11), 0.3],
+			])
+		"brick":
+			# Dry ceramic snap, heavy low punch, and cascading brick rubble.
+			return _mix([
+				[_tone(0.36, 122.0, 40.0, "sine", 10.0), 0, 1.0],
+				[_noise(0.07, 3600.0, 1400.0, 36.0, 0.001), 0, 0.85],
+				[_noise(0.26, 1400.0, 320.0, 11.0, 0.001), Synth.seconds(0.015), 0.72],
+				[_noise(0.16, 2600.0, 900.0, 18.0, 0.001), Synth.seconds(0.09), 0.48],
+				[_noise(0.18, 2100.0, 750.0, 16.0, 0.001), Synth.seconds(0.17), 0.32],
+			])
+		"glass":
+			# Crisp high crystalline burst followed by bright tinkling shards.
+			var parts: Array = [
+				[_noise(0.18, 7600.0, 3200.0, 18.0, 0.001), 0, 0.88],
+				[_fm(0.22, 3400.0, 2.71, 1.2, 22.0), 0, 0.5],
+			]
+			var grng := RandomNumberGenerator.new()
+			grng.seed = 419
+			for i in 10:
+				parts.append([_fm(0.2, grng.randf_range(2600.0, 6800.0), 2.41, 0.9, 24.0), Synth.seconds(grng.randf_range(0.01, 0.24)), grng.randf_range(0.22, 0.4)])
+			return _mix(parts)
+		"rock":
+			# Colossal deep sub thud, crushing stone crunch, and heavy tumbling gravel.
+			return _mix([
+				[_tone(0.55, 88.0, 30.0, "sine", 6.5), 0, 1.15],
+				[_tone(0.32, 62.0, 28.0, "square_dark", 10.0), 0, 0.42],
+				[_noise(0.42, 720.0, 160.0, 6.0, 0.002), 0, 0.82],
+				[_noise(0.28, 1600.0, 420.0, 11.0, 0.001), Synth.seconds(0.08), 0.48],
+				[_noise(0.24, 1200.0, 280.0, 9.0, 0.001), Synth.seconds(0.22), 0.32],
+			])
 		"scrap":
-			return _mix([[_clank(), 0, 0.8], [_noise(0.22, 4600.0, 1800.0, 15.0), 0, 0.5], [_tone(0.16, 200.0, 95.0, "square_dark", 16.0), 0, 0.35]])
+			return _mix([[_clank(), 0, 0.85], [_noise(0.24, 4600.0, 1600.0, 14.0), 0, 0.55], [_tone(0.22, 185.0, 72.0, "square_dark", 14.0), 0, 0.45]])
 		"masonry":
-			return _mix([[_tone(0.32, 115.0, 42.0, "sine", 11.0), 0, 0.95], [_noise(0.3, 950.0, 220.0, 9.0, 0.001), 0, 0.7],
-				[_noise(0.18, 2800.0, 1000.0, 20.0), Synth.seconds(0.06), 0.35]])
-	return _mix([[_fm(0.4, _hz(55), 2.76, 2.0, 9.0), 0, 0.7], [_noise(0.14, 5400.0, 2400.0, 26.0), 0, 0.5], [_tone(0.26, 95.0, 48.0, "sine", 13.0), 0, 0.7]])
+			return _mix([[_tone(0.38, 112.0, 36.0, "sine", 9.0), 0, 1.05], [_noise(0.34, 920.0, 210.0, 8.0, 0.001), 0, 0.75],
+				[_noise(0.2, 2600.0, 900.0, 18.0), Synth.seconds(0.06), 0.4]])
+	# steel: resonant riveted plate clang + deep stressed groan + low weight.
+	return _mix([
+		[_fm(0.52, _hz(52), 2.76, 2.3, 7.5), 0, 0.85],
+		[_fm(0.38, _hz(76), 1.97, 1.4, 11.0), Synth.seconds(0.01), 0.5],
+		[_noise(0.18, 5200.0, 1900.0, 22.0), 0, 0.55],
+		[_tone(0.36, 86.0, 38.0, "sine", 9.5), 0, 0.88],
+	])
 
 
 static func _shatter() -> PackedFloat32Array:
