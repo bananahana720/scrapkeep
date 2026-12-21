@@ -204,6 +204,7 @@ var chirp_log: Array = []
 var _chirp_last := {}
 var volumes := {"Music": 0.8, "SFX": 1.0, "UI": 1.0}
 var muted := false
+var master_volume := 1.0
 # False on Godot Dummy audio driver; quitting right after freeing a playing player leaks playback.
 var live_output := true
 var bakes_ahead := true
@@ -6393,6 +6394,10 @@ func nudge(bus: String, amount: float) -> void:
 
 
 func _apply_volumes() -> void:
+	var master_idx := AudioServer.get_bus_index("Master")
+	if master_idx >= 0:
+		AudioServer.set_bus_volume_linear(master_idx, master_volume)
+		AudioServer.set_bus_mute(master_idx, muted)
 	for bus in BUSES:
 		var index := AudioServer.get_bus_index(bus)
 		if index < 0:
@@ -6402,7 +6407,16 @@ func _apply_volumes() -> void:
 		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music"))
 
 
+func set_muted(on: bool) -> void:
+	muted = on
+	_apply_volumes()
+
+
 func set_volume(bus: String, level: float) -> void:
+	if bus == "Master" or bus == "Overall":
+		master_volume = clampf(snappedf(level, 0.01), 0.0, 1.0)
+		_apply_volumes()
+		return
 	if not volumes.has(bus):
 		return
 	volumes[bus] = clampf(snappedf(level, 0.01), 0.0, 1.0)

@@ -2300,7 +2300,7 @@ func screen_key(key: int) -> bool:
 			if key == KEY_A:
 				screens.toggle_achievements()
 				return true
-			if key == KEY_S:
+			if key == KEY_G:
 				screens.toggle_settings()
 				return true
 			if key == KEY_K:

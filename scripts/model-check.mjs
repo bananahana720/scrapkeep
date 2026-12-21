@@ -1,9 +1,18 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { REPO_ROOT, isMain, parseCliArgs, writeJsonAtomic } from "./lib/cli.mjs";
-import { walkFiles } from "./lib/fs-walk.mjs";
+import { sha256File, walkFiles } from "./lib/fs-walk.mjs";
 
 export const BASELINE_FILE = path.join(REPO_ROOT, "scripts", "model-check.baseline.json");
+export const DEFAULT_CACHE_FILE = path.join(
+  REPO_ROOT,
+  "artifacts",
+  "local",
+  "model-check-cache.json",
+);
+const SELF_PATH = fileURLToPath(import.meta.url);
+const CACHE_VERSION = 1;
 export const MODEL_RULES = {
   L33: "inside-out",
   L34: "disagreeing-faces",
@@ -1118,31 +1127,115 @@ export function applyModelBaseline(findings, baselineFiles = {}) {
   return { counts, active, violations, stale };
 }
 
+function loadCache(cachePath, scriptHash) {
+  if (!cachePath || !existsSync(cachePath)) return { files: {}, rebuilt: true };
+  try {
+    const parsed = JSON.parse(readFileSync(cachePath, "utf8"));
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      parsed.version !== CACHE_VERSION ||
+      parsed.scriptHash !== scriptHash ||
+      !parsed.files ||
+      typeof parsed.files !== "object" ||
+      Array.isArray(parsed.files)
+    ) {
+      return { files: {}, rebuilt: true };
+    }
+    return { files: parsed.files, rebuilt: false };
+  } catch {
+    return { files: {}, rebuilt: true };
+  }
+}
+
 export function checkModels({
   modelsDir = path.join(REPO_ROOT, "sketches", "core-loop", "assets", "models"),
   baseDir = REPO_ROOT,
+  cachePath = "",
+  useCache = Boolean(cachePath),
+  scriptHash = sha256File(SELF_PATH),
 } = {}) {
   const files = walkFiles(modelsDir, { baseDir: modelsDir, extensions: new Set([".glb"]) }).sort(
     (a, b) => a.rel.localeCompare(b.rel),
   );
+  const canCache = Boolean(useCache && cachePath);
+  const loaded = canCache ? loadCache(cachePath, scriptHash) : { files: {}, rebuilt: false };
+  const cachedFiles = loaded.files;
+  const nextFiles = {};
+  let dirty = loaded.rebuilt;
+  let cacheHits = 0;
+  let cacheMisses = 0;
   const findings = [];
   const errors = [];
   let skippedHangingFiles = 0;
   let totalIslands = 0;
   for (const entry of files) {
     const rel = path.relative(baseDir, entry.full).split(path.sep).join("/");
+    let st = null;
+    if (canCache) {
+      try {
+        st = statSync(entry.full);
+        const hit = cachedFiles[rel];
+        if (
+          hit &&
+          hit.size === st.size &&
+          hit.mtimeMs === st.mtimeMs &&
+          Array.isArray(hit.findings) &&
+          typeof hit.skippedHanging === "boolean" &&
+          Number.isFinite(hit.islands)
+        ) {
+          cacheHits += 1;
+          findings.push(...hit.findings);
+          if (hit.skippedHanging) skippedHangingFiles += 1;
+          totalIslands += hit.islands;
+          nextFiles[rel] = hit;
+          continue;
+        }
+      } catch {
+        st = null;
+      }
+    }
     try {
       const res = analyzeGlb(readFileSync(entry.full), rel);
       findings.push(...res.findings);
       if (res.skippedHanging) skippedHangingFiles += 1;
       totalIslands += res.stats.islands;
+      if (canCache) {
+        cacheMisses += 1;
+        dirty = true;
+        if (!st) st = statSync(entry.full);
+        nextFiles[rel] = {
+          size: st.size,
+          mtimeMs: st.mtimeMs,
+          findings: res.findings,
+          skippedHanging: res.skippedHanging,
+          islands: res.stats.islands,
+        };
+      }
     } catch (err) {
       errors.push({ file: rel, error: err instanceof Error ? err.message : String(err) });
+      if (canCache) dirty = true;
+    }
+  }
+  if (canCache) {
+    if (Object.keys(cachedFiles).length !== Object.keys(nextFiles).length) dirty = true;
+    if (dirty && errors.length === 0) {
+      writeJsonAtomic(cachePath, {
+        version: CACHE_VERSION,
+        scriptHash,
+        files: nextFiles,
+      });
     }
   }
   return {
     findings,
     errors,
+    cache: {
+      enabled: canCache,
+      hits: cacheHits,
+      misses: cacheMisses,
+      rebuilt: loaded.rebuilt,
+    },
     stats: {
       files: files.length,
       islands: totalIslands,
@@ -1156,8 +1249,24 @@ export function runModelCheck({
   modelsDir = path.join(sketchDir, "assets", "models"),
   baselinePath = BASELINE_FILE,
   baseDir = REPO_ROOT,
+  cachePath,
+  useCache = true,
+  scriptHash,
 } = {}) {
-  const result = checkModels({ modelsDir, baseDir });
+  const defaultModelsDir = path.join(REPO_ROOT, "sketches", "core-loop", "assets", "models");
+  const resolvedCachePath =
+    cachePath !== undefined
+      ? cachePath
+      : path.resolve(modelsDir) === path.resolve(defaultModelsDir)
+        ? DEFAULT_CACHE_FILE
+        : "";
+  const result = checkModels({
+    modelsDir,
+    baseDir,
+    cachePath: resolvedCachePath,
+    useCache,
+    scriptHash,
+  });
   const baselineFiles =
     baselinePath && existsSync(baselinePath)
       ? (JSON.parse(readFileSync(baselinePath, "utf8")).files ?? {})
@@ -1179,8 +1288,8 @@ export function formatModelFinding(item) {
 function main() {
   const started = Date.now();
   const args = parseCliArgs(process.argv.slice(2), {
-    flags: ["write-baseline", "json", "no-baseline"],
-    values: ["sketch-dir", "models-dir", "baseline", "top"],
+    flags: ["write-baseline", "json", "no-baseline", "no-cache"],
+    values: ["sketch-dir", "models-dir", "baseline", "cache", "top"],
   });
   const sketchDir = args.values["sketch-dir"]
     ? path.resolve(args.values["sketch-dir"])
@@ -1189,11 +1298,12 @@ function main() {
     ? path.resolve(args.values["models-dir"])
     : path.join(sketchDir, "assets", "models");
   const baselinePath = args.values.baseline ? path.resolve(args.values.baseline) : BASELINE_FILE;
+  const cachePath = args.values.cache ? path.resolve(args.values.cache) : undefined;
   const baseDir =
     args.values["models-dir"] && !args.values["sketch-dir"] ? path.dirname(modelsDir) : REPO_ROOT;
 
   if (args.values["write-baseline"]) {
-    const res = checkModels({ modelsDir, baseDir });
+    const res = checkModels({ modelsDir, baseDir, useCache: false });
     if (res.errors.length > 0) {
       for (const e of res.errors) console.error(`ERROR ${e.file}: ${e.error}`);
       process.exit(1);
@@ -1211,6 +1321,8 @@ function main() {
     modelsDir,
     baselinePath: args.values["no-baseline"] ? "" : baselinePath,
     baseDir,
+    cachePath,
+    useCache: !args.values["no-cache"],
   });
   const elapsed = Date.now() - started;
 

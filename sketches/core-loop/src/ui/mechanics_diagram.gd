@@ -133,26 +133,26 @@ func _lift() -> void:
 
 
 func _companion() -> void:
-	var body := Rect2(154, 29, 101, 42)
+	var body := Rect2(154, 29, 101, 38)
 	draw_style_box(ScrapFrame.plate(Palette.VERDIGRIS.lightened(0.3), 9, Palette.VERDIGRIS, 2), body)
-	draw_arc(Vector2(204, 76), 40, 0.2, PI - 0.2, 24, Color(Palette.SAND, 0.5), 2.0, true)
+	draw_arc(Vector2(204, 72), 38, 0.2, PI - 0.2, 24, Color(Palette.SAND, 0.5), 2.0, true)
 	for x in [180.0, 229.0]:
-		draw_rect(Rect2(x - 12, 14, 24, 24), Palette.CHARCOAL)
-		draw_rect(Rect2(x - 12, 14, 24, 24), Palette.ARC, false, 2.0)
+		draw_rect(Rect2(x - 12, 20, 24, 20), Palette.CHARCOAL)
+		draw_rect(Rect2(x - 12, 20, 24, 20), Palette.ARC, false, 2.0)
 	_words("2 sockets", Vector2(273, 52), 16, Palette.SAND)
-	var centers := [Vector2(69, 110), Vector2(204, 110), Vector2(339, 110)]
+	var centers := [Vector2(74, 98), Vector2(204, 98), Vector2(334, 98)]
 	for at in centers:
-		draw_rect(Rect2(at - Vector2(23, 18), Vector2(46, 36)), Palette.VERDIGRIS.darkened(0.3))
-		draw_rect(Rect2(at - Vector2(23, 18), Vector2(46, 36)), Palette.COPPER, false, 2.0)
+		draw_rect(Rect2(at - Vector2(23, 16), Vector2(46, 32)), Palette.VERDIGRIS.darkened(0.3))
+		draw_rect(Rect2(at - Vector2(23, 16), Vector2(46, 32)), Palette.COPPER, false, 2.0)
 	for i in 3:
-		draw_arc(centers[0], 6 + i * 4, -PI * 0.75, PI * 0.75, 16, Palette.ARC, 2.0, true)
-	draw_polyline(PackedVector2Array([centers[1] + Vector2(-13, -9), centers[1] + Vector2(10, -9), centers[1] + Vector2(17, 0), centers[1] + Vector2(10, 9), centers[1] + Vector2(-13, 9)]), Palette.COPPER, 4.0, true)
-	_arrow(centers[2] + Vector2(-15, -6), centers[2] + Vector2(14, -6), Palette.SAND)
-	_arrow(centers[2] + Vector2(-15, 6), centers[2] + Vector2(14, 6), Palette.SAND)
-	draw_dashed_line(centers[0] + Vector2(0, -24), Vector2(177, 39), Color(Palette.ARC, 0.6), 2.0, 5.0, true)
-	draw_dashed_line(centers[1] + Vector2(0, -24), Vector2(227, 39), Color(Palette.ARC, 0.6), 2.0, 5.0, true)
+		draw_arc(centers[0], 5 + i * 4, -PI * 0.75, PI * 0.75, 16, Palette.ARC, 2.0, true)
+	draw_polyline(PackedVector2Array([centers[1] + Vector2(-13, -8), centers[1] + Vector2(10, -8), centers[1] + Vector2(17, 0), centers[1] + Vector2(10, 8), centers[1] + Vector2(-13, 8)]), Palette.COPPER, 4.0, true)
+	_arrow(centers[2] + Vector2(-15, -5), centers[2] + Vector2(14, -5), Palette.SAND)
+	_arrow(centers[2] + Vector2(-15, 5), centers[2] + Vector2(14, 5), Palette.SAND)
+	draw_dashed_line(centers[0] + Vector2(0, -20), Vector2(177, 40), Color(Palette.ARC, 0.6), 2.0, 5.0, true)
+	draw_dashed_line(centers[1] + Vector2(0, -20), Vector2(227, 40), Color(Palette.ARC, 0.6), 2.0, 5.0, true)
 	for i in 3:
-		_words(["Primer", "Ram", "Escape"][i], centers[i] + Vector2(-27, 36), 15, Palette.SAND)
+		_words(["Primer", "Ram", "Escape"][i], centers[i] + Vector2(-27, 26), 15, Palette.SAND)
 
 
 func _grip() -> void:
@@ -174,7 +174,7 @@ func _cast() -> void:
 	_ball(Vector2(172, 79), 20.0)
 	draw_arc(Vector2(172, 79), 31, -PI * 0.5, PI * 0.9, 24, Palette.ARC, 4.0, true)
 	draw_arc(Vector2(172, 79), 31, PI * 0.9, PI * 1.5, 12, Color(Palette.SAND, 0.3), 4.0, true)
-	_words(CAST_TIMES, Vector2(136, 136), 16, Palette.SAND)
+	_words(CAST_TIMES, Vector2(136, 122), 16, Palette.SAND)
 	_arrow(Vector2(212, 79), Vector2(320, 79), Palette.COPPER)
 	for i in 6:
 		var angle := TAU * i / 6.0
@@ -191,7 +191,7 @@ func _jam() -> void:
 	_arrow(Vector2(222, 79), Vector2(282, 79), Palette.SAND)
 	draw_arc(Vector2(318, 79), 22, -PI * 0.2, PI * 1.6, 18, Palette.SAND, 3.0, true)
 	_arrow(Vector2(318, 57) + Vector2(12, -2), Vector2(318, 57) + Vector2(18, 4), Palette.SAND)
-	_words("refund", Vector2(292, 128), 16, Palette.SAND)
+	_words("refund", Vector2(292, 122), 16, Palette.SAND)
 
 
 func _stake() -> void:
@@ -232,7 +232,7 @@ func _halo() -> void:
 	_arrow(Vector2(236, 96), Vector2(300, 96), Palette.COPPER)
 	_plate(Rect2(306, 60, 40, 72), Palette.SANDSTONE.darkened(0.3))
 	draw_dashed_line(spil + Vector2(38, 4), Vector2(300, 84), Color(Palette.ARC, 0.6), 2.0, 6.0, true)
-	_words("Ram", Vector2(248, 132), 16, Palette.SAND)
+	_words("Ram", Vector2(248, 124), 16, Palette.SAND)
 
 
 func _ball(at: Vector2, radius: float) -> void:

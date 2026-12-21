@@ -246,20 +246,6 @@
       "reason": "cracked wall has no cache; breaking it only grants the sprint_through codex note (no scrap or reward)"
     },
     {
-      "id": "interactive:glaze:park_islands:lookout_slipstream",
-      "kind": "invisible",
-      "path": "sketches/core-loop/src/world/park/park_islands.json",
-      "key": "contraption_rows[glaze:lookout_slipstream]",
-      "reason": "glaze strip omits sheen: true (contraptions.gd:998), so it pushes the ball invisibly"
-    },
-    {
-      "id": "interactive:glaze:park_sinkhole:tube_glaze",
-      "kind": "invisible",
-      "path": "sketches/core-loop/src/world/park/park_sinkhole.json",
-      "key": "contraption_rows[glaze:tube_glaze]",
-      "reason": "glaze strip omits sheen: true (contraptions.gd:998), so it pushes the ball invisibly"
-    },
-    {
       "id": "park:arrives.speed_cruise",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/world/park/park_*.json",
