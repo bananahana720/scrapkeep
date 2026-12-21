@@ -1,14 +1,7 @@
 {
-  "bake_sha256": "942458d5a3fae9f82f8e555b4cfdd2bb523f28db3a06bdaae17194e580f6c0a3",
+  "bake_sha256": "e8da8c8449cea374fc0b76b113fc7be2c1f59f09458dc73d49782a7d8a28537d",
   "beacon_ok": true,
-  "breaches": [
-    {
-      "action": "log",
-      "detail": "no clear ray from the door to a line node within 240 m",
-      "pocket": "bench_altar",
-      "rule": "sight"
-    }
-  ],
+  "breaches": [],
   "bytes": 1325503,
   "edges": 307403,
   "first_failed": "",
@@ -20,15 +13,15 @@
     "sight_ok": 8104,
     "under": 0
   },
-  "full_visit_m": 2482,
-  "full_visit_ratio": "1.848",
+  "full_visit_m": 2468,
+  "full_visit_ratio": "1.838",
   "graph_sha256": "cc83101e6ad1b8c3f441f61cc65d0bcfbe24fcc9beaeb09e0baf59df74dd1d75",
   "line_errors": [],
   "line_path_nodes": 145,
   "longest_est_m": 3144,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "dac845f8c28e4d4ab94885d48bbcd074d38199eb04b1c91e33dab941a479a06b",
+  "park_sha256": "3f48ca33048920d02bb4806e1e65a50673c21a75801a45851b20478d19c783a4",
   "pockets": [
     {
       "clear_ring": [],
@@ -86,21 +79,22 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 464,
-      "d_spawn": 1120,
-      "detour_m": 281,
+      "d_landmark": 445,
+      "d_spawn": 1130,
+      "detour_m": 271,
       "door_at": [
-        240,
+        216,
         256
       ],
-      "door_m": 281,
+      "door_m": 271,
       "flags": [
         "open",
-        "door_ok"
+        "door_ok",
+        "sight_ok"
       ],
       "id": "bench_altar",
       "kind": "ambush_altar",
-      "nearest_door": 648,
+      "nearest_door": 624,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -108,7 +102,7 @@
         "rare"
       ],
       "role": "risk",
-      "sight_ok": false,
+      "sight_ok": true,
       "site": "east_rim_bench"
     },
     {
@@ -232,7 +226,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.848
+      "value": 1.838
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
