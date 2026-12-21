@@ -961,6 +961,10 @@ func set_home_doors(doors: Dictionary) -> void:
 	_home_doors = doors.duplicate(true)
 
 
+func set_home_smoke(smoke_map: Dictionary) -> void:
+	set_meta("home_smoke", smoke_map.duplicate(true))
+
+
 func set_home_timer(id: String, seconds: float) -> void:
 	_home_timers[id] = seconds
 
@@ -1029,11 +1033,13 @@ func home_live(id: String) -> bool:
 
 func live_homes() -> Array:
 	var out := []
+	var smoke_map: Dictionary = get_meta("home_smoke", {})
 	for home in homes:
 		if home_live(home.id):
 			var post := home_post(home)
 			out.append({"id": home.id, "at": post["at"], "yaw_deg": post["yaw_deg"],
 				"has_post": post["has_post"], "enemy": home.enemy, "site": home.site,
+				"smoke_at": smoke_map.get(home.id, Vector3.INF),
 				"break": home.get("break", {}), "reinforce": home.get("reinforce", {})})
 	return out
 

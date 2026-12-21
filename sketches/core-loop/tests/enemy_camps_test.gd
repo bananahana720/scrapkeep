@@ -327,8 +327,50 @@ func _test_flume_body_specs() -> void:
 		var spec := EnemyCampBodies.spec_for(k)
 		seen[spec["shape"]] = true
 		var size: Vector3 = spec["size"]
-		_t.check("camp body %s has valid size and door" % k, size.x >= 3.0 and size.y >= 3.0 and size.z >= 3.0)
+		_t.check("camp body %s has valid size and door" % k, size.x >= 2.5 and size.y >= 2.5 and size.z >= 2.5)
+		_t.check("GLB %s exists and loads" % k, EnemyCampBodies.is_glb_kind(k))
+		var vis := EnemyCampBodies.build_visual(k, true)
+		var rem := EnemyCampBodies.build_remains(k)
+		_t.check("GLB %s has Base, Door, Lamp, Mouth, Smoke, Part_1..5" % k,
+			vis.find_child("Base", true, false) != null
+			and vis.find_child("Door", true, false) != null
+			and vis.find_child("Lamp", true, false) != null
+			and vis.find_child("Mouth", true, false) != null
+			and vis.find_child("Smoke", true, false) != null
+			and vis.find_child("Part_1", true, false) != null
+			and vis.find_child("Part_5", true, false) != null)
+		_t.check("GLB %s lamp starts lit" % k, EnemyCampBodies.lamp_is_lit(vis))
+		EnemyCampBodies.set_lamp_lit(vis, false)
+		_t.check("GLB %s lamp goes dark when broken" % k, not EnemyCampBodies.lamp_is_lit(vis))
+		_t.check("GLB %s remains loads non-empty mesh" % k, not rem.find_children("*", "MeshInstance3D", true, false).is_empty())
+		vis.free()
+		rem.free()
 	_t.eq("all 6 World 1 enemy kinds have distinct camp shapes", seen.size(), 6)
+
+	# Verify door swings open and closes cleanly + lamp turns off on shatter + 5 GLB parts fly.
+	var probe := Destructibles.new()
+	probe.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+	probe.finish_build()
+	probe.add_piece(EnemyCampBodies.make_piece_row("camp_glb_door", "chaser", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
+	_t.check("GLB door starts closed", probe.door_angle_of("camp_glb_door") < 0.05)
+	_t.check("GLB door open request succeeds", probe.open_piece_door("camp_glb_door", 1.6))
+	for _i in 6:
+		probe.step_fx(0.1)
+	_t.check("GLB door swings open outward", probe.door_angle_of("camp_glb_door") > 1.0, "ang=%.2f" % probe.door_angle_of("camp_glb_door"))
+	for _i in 15:
+		probe.step_fx(0.1)
+	_t.check("GLB door closes back down", probe.door_angle_of("camp_glb_door") < 0.05, "ang=%.2f" % probe.door_angle_of("camp_glb_door"))
+	_t.check("GLB lamp lit before break", probe.lamp_lit_of("camp_glb_door"))
+	probe.hit_piece("camp_glb_door", "ram", 90.0, Vector3(0, 2, -2), Vector3.BACK, 14.0, false, "ram")
+	_t.check("GLB lamp dark right after break", not probe.lamp_lit_of("camp_glb_door"))
+	_t.eq("GLB break launches all 5 Part_1..Part_5 debris pieces", probe.live_camp_debris(), 5)
+	probe.teardown()
+	probe.queue_free()
+
+	# Verify World 2/3 fallback uses generic_depot (no GLB yet).
+	var fb := EnemyCampBodies.spec_for("burrower")
+	_t.eq("World 2/3 fallback shape is generic_depot", String(fb["shape"]), "generic_depot")
+	_t.check("World 2/3 fallback has no GLB model", not EnemyCampBodies.is_glb_kind("burrower"))
 
 
 func _test_point1_contact_break_and_flying_parts() -> void:

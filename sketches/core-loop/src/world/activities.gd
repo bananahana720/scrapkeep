@@ -2041,7 +2041,9 @@ func live_camp_sites() -> Array:
 		if not is_instance_valid(s) or s.done or s.id != "enemy_camp" or s.camp_piece_id == "":
 			continue
 		if not _is_camp_machine_broken(s):
-			out.append({"id": s.row_id if s.row_id != "" else s.camp_piece_id, "at": s.global_position})
+			var yaw_deg := rad_to_deg(atan2(-s.global_position.x, -s.global_position.z))
+			var smoke3 := EnemyCampBodies.smoke_world(s.camp_enemy_kind, s.global_position, yaw_deg)
+			out.append({"id": s.row_id if s.row_id != "" else s.camp_piece_id, "at": s.global_position, "smoke_at": smoke3})
 	return out
 
 
@@ -2141,8 +2143,12 @@ func _watch_ambush(s: Site, ball: Vector3) -> void:
 			return
 		_spawn_pack(s)
 		if s.started:
-			if s.id == "enemy_camp" and machine_dead:
-				_knockdown_pack(s, s.global_position)
+			if s.id == "enemy_camp":
+				var pieces = ctx.get("destructibles") if ctx != null else null
+				if pieces != null and is_instance_valid(pieces) and pieces.has_method("open_piece_door") and s.camp_piece_id != "":
+					pieces.open_piece_door(s.camp_piece_id)
+				if machine_dead:
+					_knockdown_pack(s, s.global_position)
 			_activity_music(s.id, "telegraph")
 		return
 	if _alive(s.pack) == 0 and machine_dead:

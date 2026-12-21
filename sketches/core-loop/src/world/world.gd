@@ -443,17 +443,22 @@ func _host_camp_bodies() -> void:
 	if director == null or director.homes.is_empty():
 		return
 	var doors := {}
+	var smoke_map := {}
 	for home in director.homes:
 		var post: Dictionary = director.home_post(home)
 		var at2: Vector2 = post["at"]
 		var yaw_deg: float = float(post["yaw_deg"])
 		var ground_y: float = terrain.height(at2.x, at2.y) if terrain != null else 0.0
-		var door3 := EnemyCampBodies.door_world(String(home.enemy), Vector3(at2.x, ground_y, at2.y), yaw_deg)
+		var ground3 := Vector3(at2.x, ground_y, at2.y)
+		var door3 := EnemyCampBodies.door_world(String(home.enemy), ground3, yaw_deg)
 		var fwd3 := EnemyCampBodies.door_forward(String(home.enemy), yaw_deg)
+		var smoke3 := EnemyCampBodies.smoke_world(String(home.enemy), ground3, yaw_deg)
 		doors[String(home.id)] = {"at": Vector2(door3.x, door3.z), "dir": Vector2(fwd3.x, fwd3.z)}
+		smoke_map[String(home.id)] = smoke3
 		if director.home_live(String(home.id)):
 			host_home_body(String(home.id))
 	director.set_home_doors(doors)
+	director.set_home_smoke(smoke_map)
 
 
 func host_home_body(home_id: String) -> bool:
@@ -1117,7 +1122,11 @@ func _step_director(delta: float) -> void:
 		if enemy != null:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 			if spawn.has("home"):
-				track_home_enemy(enemy, String(spawn["home"]))
+				var hid := String(spawn["home"])
+				track_home_enemy(enemy, hid)
+				var dest = ctx.get("destructibles")
+				if dest != null and is_instance_valid(dest) and dest.has_method("open_piece_door"):
+					dest.open_piece_door("camp_" + hid)
 			locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)

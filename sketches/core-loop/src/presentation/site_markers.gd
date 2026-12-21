@@ -241,12 +241,17 @@ static func sites(world, scrap, terrain) -> Array:
 	var director = world.get("director") if world != null else null
 	if director != null and director.has_method("live_homes"):
 		for home in director.live_homes():
-			var spot: Vector2 = home["at"]
-			out.append({"key": "crew:" + String(home["id"]), "kind": "crew", "at": _ground(terrain, Vector3(spot.x, 0.0, spot.y))})
+			var smoke_at: Variant = home.get("smoke_at", Vector3.INF)
+			if smoke_at is Vector3 and (smoke_at as Vector3) != Vector3.INF:
+				out.append({"key": "crew:" + String(home["id"]), "kind": "crew", "at": smoke_at})
+			else:
+				var spot: Vector2 = home["at"]
+				out.append({"key": "crew:" + String(home["id"]), "kind": "crew", "at": _ground(terrain, Vector3(spot.x, 0.0, spot.y))})
 	var activities = world.get("activities") if world != null else null
 	if activities != null and activities.has_method("live_camp_sites"):
 		for camp in activities.live_camp_sites():
-			out.append({"key": "activity_camp:" + String(camp["id"]), "kind": "crew", "at": camp["at"]})
+			var camp_smoke: Variant = camp.get("smoke_at", camp["at"])
+			out.append({"key": "activity_camp:" + String(camp["id"]), "kind": "crew", "at": camp_smoke})
 	var plan = world.get("rogue_plan") if world != null else null
 	if plan is Dictionary and not plan.is_empty():
 		var at: Vector2 = plan["at"]

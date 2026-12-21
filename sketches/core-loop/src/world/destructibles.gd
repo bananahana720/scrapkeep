@@ -29,7 +29,7 @@ const CAMP_PASS_KEEP := 0.85
 const CAMP_HIT_GAP_S := 0.28
 const CAMP_DAMAGE_GAP_S := 0.05
 const BOLT_CAMP_MULT := 2.0
-const CAMP_DEBRIS_CAP := 16
+const CAMP_DEBRIS_CAP := 24
 const CAMP_DEBRIS_LIFE := 2.4
 const CAMP_DUST_POOL := 12
 const CAMP_DUST_LIFE := 1.45
@@ -37,6 +37,7 @@ const CAMP_SPARK_POOL := 16
 const CAMP_SPARK_LIFE := 0.55
 const CAMP_ARM_TIMEOUT_S := 0.5
 const CAMP_BREAK_GAP_MIN_M := 0.22
+const CAMP_DOOR_MAX_RAD := 1.55
 
 const TIER_MIN := 1
 const TIER_MAX := 5
@@ -182,6 +183,11 @@ class Piece extends RefCounted:
 	var arm_speed := 0.0
 	var arm_source := ""
 	var arm_heft := 1
+	var door_axis := "y"
+	var door_node: Node3D = null
+	var door_t := 0.0
+	var door_dur := 0.0
+	var lamp_lit := true
 
 
 class CampDebris extends RefCounted:
@@ -561,6 +567,30 @@ func step_fx(dt: float) -> void:
 	_run_fx(dt)
 
 
+func open_piece_door(id: String, duration_s := 1.6) -> bool:
+	if not _pieces.has(id):
+		return false
+	var p := _pieces[id] as Piece
+	if not p.intact or p.door_node == null or not is_instance_valid(p.door_node):
+		return false
+	p.door_t = 0.001
+	p.door_dur = maxf(0.4, duration_s)
+	return true
+
+
+func door_angle_of(id: String) -> float:
+	if not _pieces.has(id):
+		return 0.0
+	var p := _pieces[id] as Piece
+	if p.door_node == null or not is_instance_valid(p.door_node):
+		return 0.0
+	return absf(p.door_node.rotation.x) if p.door_axis == "x" else absf(p.door_node.rotation.y)
+
+
+func lamp_lit_of(id: String) -> bool:
+	return _pieces.has(id) and (_pieces[id] as Piece).lamp_lit
+
+
 func break_surface_gap(id: String) -> float:
 	return float(_break_gaps.get(id, INF))
 
@@ -853,6 +883,8 @@ func _arm_break(p: Piece, at: Vector3, dir: Vector3, speed: float, source: Strin
 	p.arm_speed = speed
 	p.arm_source = source
 	p.arm_heft = heft
+	p.lamp_lit = false
+	_set_lamp_dark(p.visual)
 	if p.body != null and is_instance_valid(p.body):
 		p.body.collision_layer = 0
 		p.body.collision_mask = 0
@@ -876,6 +908,9 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	if p.mesh != null and is_instance_valid(p.mesh):
 		p.mesh.visible = false
 	var is_camp := p.max_hp > 0.0
+	if is_camp:
+		p.lamp_lit = false
+		_set_lamp_dark(p.visual)
 	if is_camp and not _no_visuals and not p.fly_parts.is_empty():
 		_ensure_camp_fx_pools()
 		_launch_camp_parts(p, at, dir, speed)
@@ -1138,6 +1173,9 @@ func _register(row: Dictionary) -> Piece:
 	p.remains = rem as Node3D if rem is Node3D else null
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
+	p.door_axis = String(row.get("door_axis", "y"))
+	if p.visual != null and is_instance_valid(p.visual):
+		p.door_node = p.visual.find_child("Door", true, false) as Node3D
 	p.order = _order.size()
 	var box := AABB()
 	var first := true
@@ -1382,31 +1420,66 @@ func _ensure_camp_fx_pools() -> void:
 		_sparks.append(s)
 
 
-func _launch_camp_parts(p: Piece, _at: Vector3, dir: Vector3, speed: float) -> void:
-	if p.visual == null or not is_instance_valid(p.visual):
+func _set_lamp_dark(visual_root: Node3D) -> void:
+	if visual_root == null or not is_instance_valid(visual_root):
 		return
-	var body_root := p.visual.get_node_or_null("Body") as Node3D
-	if body_root == null:
+	var lamp := visual_root.find_child("Lamp", true, false)
+	if lamp == null:
+		return
+	var meshes: Array = [lamp] if lamp is MeshInstance3D else lamp.find_children("*", "MeshInstance3D", true, false)
+	for node in meshes:
+		var mi := node as MeshInstance3D
+		if mi.material_override is StandardMaterial3D:
+			var m := mi.material_override as StandardMaterial3D
+			m.albedo_color = Color("2e2a24")
+			m.emission_enabled = false
+			m.emission_energy_multiplier = 0.0
+		elif mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var sm := mi.get_active_material(0)
+			if sm is StandardMaterial3D:
+				var copy := (sm as StandardMaterial3D).duplicate()
+				copy.albedo_color = Color("2e2a24")
+				copy.emission_enabled = false
+				copy.emission_energy_multiplier = 0.0
+				mi.material_override = copy
+
+
+func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void:
+	if p.visual == null or not is_instance_valid(p.visual):
 		return
 	var calm := MotionPrefs.reduced_motion
 	var flat_dir := Vector3(dir.x, 0.0, dir.z)
 	var fwd := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	var right := fwd.cross(Vector3.UP).normalized()
-	var launch_speed := maxf(speed, 12.0) * (0.28 if calm else 0.78)
+	var launch_speed := maxf(speed, 12.0) * (0.28 if calm else 0.85)
 	var ground_y := p.centre.y - p.half.y
+	# Collect matching detachable parts (GLB Part_1..Part_5 or fallback Body nodes) and sort nearest-to-impact first.
+	var picked: Array = []
 	for spec_v in p.fly_parts:
 		if not (spec_v is Dictionary):
 			continue
 		var spec := spec_v as Dictionary
-		var part := body_root.get_node_or_null(String(spec.get("node", ""))) as Node3D
+		var part := p.visual.find_child(String(spec.get("node", "")), true, false) as Node3D
 		if part == null or not is_instance_valid(part):
 			continue
+		var dist_to_hit := part.global_position.distance_to(at)
+		picked.append({"dist": dist_to_hit, "part": part, "spec": spec})
+	picked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["dist"]) < float(b["dist"]))
+	var total := maxi(1, picked.size() - 1)
+	for rank in picked.size():
+		var entry := picked[rank] as Dictionary
+		var part := entry["part"] as Node3D
+		var spec := entry["spec"] as Dictionary
+		var rank_frac := float(rank) / float(total) if picked.size() > 1 else 0.0
+		var near_boost := lerpf(1.28, 0.62, rank_frac)
 		while _camp_debris.size() >= CAMP_DEBRIS_CAP:
 			var old := _camp_debris.pop_front() as CampDebris
 			if old != null and old.node != null and is_instance_valid(old.node):
 				old.node.queue_free()
 		var xf := part.global_transform
-		body_root.remove_child(part)
+		var parent := part.get_parent()
+		if parent != null:
+			parent.remove_child(part)
 		add_child(part)
 		part.top_level = true
 		part.global_transform = xf
@@ -1417,15 +1490,20 @@ func _launch_camp_parts(p: Piece, _at: Vector3, dir: Vector3, speed: float) -> v
 		cd.pos = xf.origin
 		cd.base_scale = part.scale
 		cd.ground = ground_y
-		cd.half_h = 0.52
+		cd.half_h = 0.48
 		cd.roll = bool(spec.get("roll", false))
 		cd.life = CAMP_DEBRIS_LIFE * (0.7 if calm else 1.0)
-		var f_mult := float(spec.get("fwd", 0.85))
-		var lift := float(spec.get("lift", 4.0)) * (0.3 if calm else 1.0)
+		var f_mult := float(spec.get("fwd", 0.85)) * near_boost
+		var lift := float(spec.get("lift", 4.2)) * lerpf(1.18, 0.72, rank_frac) * (0.3 if calm else 1.0)
 		var side := float(spec.get("side", 0.0)) * (0.3 if calm else 1.0)
-		cd.vel = fwd * (launch_speed * f_mult) + right * side + Vector3.UP * lift
+		# Throw outward from impact point blended strongly along the ball's path.
+		var from_hit := xf.origin - at
+		from_hit.y = 0.0
+		var spread_dir := from_hit.normalized() if from_hit.length_squared() > 0.04 else fwd
+		var push_dir := (fwd * 0.78 + spread_dir * 0.22).normalized()
+		cd.vel = push_dir * (launch_speed * f_mult) + right * side + Vector3.UP * lift
 		var spin_raw: Variant = spec.get("spin", Vector3(2.5, 1.5, 1.5))
-		cd.spin = (spin_raw as Vector3 if spin_raw is Vector3 else Vector3(2.5, 1.5, 1.5)) * (0.2 if calm else 1.0)
+		cd.spin = (spin_raw as Vector3 if spin_raw is Vector3 else Vector3(2.5, 1.5, 1.5)) * (0.2 if calm else near_boost)
 		_camp_debris.append(cd)
 
 
@@ -1502,6 +1580,24 @@ func _run_fx(delta: float) -> void:
 			p.wobble_t = maxf(0.0, p.wobble_t - delta)
 			var amp := sin(p.wobble_t * 48.0) * (p.wobble_t / 0.24) * 0.22
 			p.visual.position = p.base_visual_pos + p.wobble_dir * amp
+		if p.door_t > 0.0 and p.door_node != null and is_instance_valid(p.door_node) and p.intact:
+			p.door_t += delta
+			var open_s := 0.25
+			var hold_end := maxf(open_s, p.door_dur - 0.55)
+			var share := 0.0
+			if p.door_t < open_s:
+				share = smoothstep(0.0, open_s, p.door_t)
+			elif p.door_t < hold_end:
+				share = 1.0
+			elif p.door_t < p.door_dur:
+				share = 1.0 - smoothstep(hold_end, p.door_dur, p.door_t)
+			else:
+				p.door_t = 0.0
+			var angle := -share * CAMP_DOOR_MAX_RAD
+			if p.door_axis == "x":
+				p.door_node.rotation = Vector3(angle, 0.0, 0.0)
+			else:
+				p.door_node.rotation = Vector3(0.0, angle, 0.0)
 	for i in range(_camp_debris.size() - 1, -1, -1):
 		var cd := _camp_debris[i] as CampDebris
 		if cd == null or cd.node == null or not is_instance_valid(cd.node):
