@@ -2231,7 +2231,7 @@ export function lintL29(file, rel, text) {
   return results;
 }
 
-// Microseconds also measure CPU budgets. These four millisecond stamps are diagnostics.
+// quirk: these four millisecond stamps are diagnostics. Microseconds also measure CPU budgets.
 const diagnosticTimes = new Set([
   "src/ui/screens.gd:print(ready_line(Time.get_ticks_msec()))",
   "src/presentation/launch_take.gd:shown_ms = Time.get_ticks_msec()",

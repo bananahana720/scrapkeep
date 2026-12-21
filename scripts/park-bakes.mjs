@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
+import { buildGodotStateEnv, requireGodotBinary } from "./lib/godot-runtime.mjs";
 
 const HELP = `Keeps every park's baked maps in step with its layout file.
 
@@ -16,7 +17,7 @@ const HELP = `Keeps every park's baked maps in step with its layout file.
 Editing a park's layout file makes all three of its maps out of date. Editing a
 file named in a bake tool's TOOL_FILES makes that map out of date in every park.`;
 
-// In the order they must run: the graph and the region maps are both made from the bake.
+// quirk: these run in this order, because the graph and the region maps are made from the bake.
 const STAGES = [
   { tool: "park_bake", meta: "bake.json", hashes: { park_sha256: "layout" } },
   {
@@ -89,23 +90,15 @@ export function staleMaps(sketchDir, ids = parkIds(sketchDir)) {
   return stale;
 }
 
-function runTool(sketchDir, tool, id, home) {
-  const env = { ...process.env };
-  for (const name of ["DATA", "CONFIG", "CACHE"])
-    env[`XDG_${name}_HOME`] = path.join(home, name.toLowerCase());
+function runTool(godot, sketchDir, tool, id, env) {
   return new Promise((resolve) => {
     const log = [];
     const child = spawn(
-      process.env.GODOT ?? "godot",
+      godot,
       [
-        "--headless",
-        "--audio-driver",
-        "Dummy",
-        "--path",
-        sketchDir,
-        "--script",
-        `res://tools/${tool}.gd`,
-      ].concat(["--", `--map=${id}`]),
+        ...["--headless", "--audio-driver", "Dummy", "--path", sketchDir],
+        ...["--script", `res://tools/${tool}.gd`, "--", `--map=${id}`],
+      ],
       { env, stdio: ["ignore", "pipe", "pipe"] },
     );
     child.stdout.on("data", (chunk) => log.push(chunk));
@@ -116,11 +109,13 @@ function runTool(sketchDir, tool, id, home) {
 }
 
 async function rebuildPark(sketchDir, id, tools) {
+  const godot = requireGodotBinary();
   const home = mkdtempSync(path.join(tmpdir(), "park-bakes-"));
   try {
+    const env = buildGodotStateEnv(home, { baseEnv: process.env });
     for (const tool of tools) {
       const started = Date.now();
-      const { code, log } = await runTool(sketchDir, tool, id, home);
+      const { code, log } = await runTool(godot, sketchDir, tool, id, env);
       console.log(`${id} ${tool} exit ${code}, ${((Date.now() - started) / 1000).toFixed(1)} s`);
       if (code !== 0) {
         console.error(log.trim().split("\n").slice(-12).join("\n"));
