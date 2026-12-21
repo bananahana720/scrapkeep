@@ -20,9 +20,6 @@ signal back_requested
 const VERBS := ["jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact"]
 const SELECT_ROW := "select_"
 const FIXED := ["roll", "look"]
-const EXTRA_WORDS := {"cl_retry": "New run", "cl_pause": "Pause", "cl_consumable": "Cartridge",
-	"cl_radio_next": "Next track",
-	"cl_radio_prev": "Last track", "cl_radio_skip": "Skip track", "cl_radio_pin": "Keep track"}
 const PAGES := ["display", "controls", "look", "feel"]
 const PAGE_WORDS := {"display": "Display", "controls": "Controls", "look": "Look", "feel": "Feel"}
 const FEEL := [
@@ -507,7 +504,7 @@ func _bind_button(id: String) -> Button:
 func _add_fixed(verb: String) -> void:
 	var button := SettingRow.new(verb, "", "")
 	button.set_hand(UiTokens.Hand.ROGUE)
-	button.show_row(verb.capitalize(), Bindings.label(verb))
+	button.show_row(Bindings.display_name(verb), Bindings.label(verb))
 	button.disabled = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -636,8 +633,8 @@ func press(id: String) -> void:
 
 
 func _caption(id: String) -> String:
-	var n := _select_number(row_of(id))
-	return "Pick %d" % n if n > 0 else verb_of(id).capitalize()
+	var bare := row_of(id)
+	return Bindings.display_name(bare)
 
 
 func _clear_notice() -> void:
@@ -715,10 +712,7 @@ func _action_words(action: String) -> String:
 	for verb in VERBS:
 		if action_of(verb) == action:
 			return _caption(verb)
-	var verb := Bindings.verb_of_action(action)
-	if verb != "":
-		return verb.capitalize()
-	return EXTRA_WORDS.get(action, String(action).trim_prefix("cl_").capitalize())
+	return Bindings.display_name(action)
 
 
 func handle(event: InputEvent) -> bool:

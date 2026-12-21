@@ -176,6 +176,8 @@ func credit_text() -> String:
 
 
 func refresh_keys() -> void:
+	if diagram != null and diagram.has_method("set_class"):
+		diagram.set_class(diagram.def)
 	for rule in FieldNotes.FIELD_RULES:
 		rules[rule["id"]].setup(FieldNotes.rule_parts(rule))
 
