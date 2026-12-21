@@ -104,6 +104,8 @@ export function appRun() {
     'case "${1:-}" in',
     `--install | --uninstall) exec sh "$HERE/usr/bin/${APP_ID}-install" "\${1#--}" "\${APPIMAGE:-}" "$HERE" ;;`,
     "esac",
+    // Shader workers can leave a large heap per thread on many-core glibc hosts.
+    'export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-4}"',
     `exec "$HERE/usr/lib/${APP_ID}/${EXECUTABLE}" "$@"`,
     "",
   ].join("\n");
