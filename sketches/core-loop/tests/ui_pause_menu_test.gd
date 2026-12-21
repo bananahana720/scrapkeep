@@ -134,7 +134,7 @@ func _process(delta: float) -> bool:
 			Push.key(root, KEY_G)
 			var page = _menu.settings_page()
 			page.show_page(3)
-			page.focus_first()
+			page.focus("music")
 			var on_music: String = page.focused_id()
 			var before: float = audio.volumes["Music"]
 			Push.key(root, KEY_A)

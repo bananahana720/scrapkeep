@@ -61,9 +61,11 @@ func _read(page, id: String) -> Dictionary:
 	return {"label": String(page.row(id).text), "value": "", "pip": -1}
 
 
-# True when a row's pip is the setting: filled when on, a ring when off, and no pip for a valued row.
+# True when a row's pip is the setting: filled when on, a ring when off, and optional On/Off text matches.
 func _follows(data: Dictionary, setting: bool) -> bool:
-	return int(data["pip"]) == (SettingRow.ON if setting else SettingRow.OFF) and String(data["value"]) == ""
+	var val := String(data["value"])
+	var val_ok := val == "" or val == ("On" if setting else "Off")
+	return int(data["pip"]) == (SettingRow.ON if setting else SettingRow.OFF) and val_ok
 
 
 func _setting(store, id: String) -> bool:

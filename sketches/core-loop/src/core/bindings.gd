@@ -67,7 +67,7 @@ const DISPLAY_NAMES := {
 	"fire": "Fire",
 	"harpoon": "Harpoon",
 	"haul": "Brake / slam",
-	"winch": "Reel in",
+	"winch": "Reel",
 	"boost": "Boost",
 	"interact": "Use / ride",
 	"select": "Slot",
