@@ -7,6 +7,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const BREAK_DUST_SHADER := preload("res://assets/shaders/break_dust.gdshader")
 
 
 signal piece_shattered(bounds: AABB)
@@ -31,13 +32,19 @@ const CAMP_DAMAGE_GAP_S := 0.05
 const BOLT_CAMP_MULT := 2.0
 const CAMP_DEBRIS_CAP := 24
 const CAMP_DEBRIS_LIFE := 2.4
-const CAMP_DUST_POOL := 12
-const CAMP_DUST_LIFE := 1.45
-const CAMP_SPARK_POOL := 16
-const CAMP_SPARK_LIFE := 0.55
+const CAMP_DUST_POOL := 14
+const CAMP_DUST_LIFE := 1.35
 const CAMP_ARM_TIMEOUT_S := 0.5
 const CAMP_BREAK_GAP_MIN_M := 0.22
 const CAMP_DOOR_MAX_RAD := 1.55
+const CAMP_SPIN_RAD_S := 1.6
+const CAMP_SPIN_STOP_S := 2.0
+const DUST_TINTS := {
+	"concrete": Color("dfd6c4"),
+	"iron": Color("9b6043"),
+	"rock": Color("a49078"),
+	"coal": Color("32302d"),
+}
 
 const TIER_MIN := 1
 const TIER_MAX := 5
@@ -120,6 +127,7 @@ var _combat: Object = null
 var _cue: Callable = Callable()
 var _sfx: Callable = Callable()
 var _weight: Callable = Callable()
+var _spray: Callable = Callable()
 var _events: Object = null
 var _enemies: Callable = Callable()
 var _no_visuals := false
@@ -135,11 +143,10 @@ var _shards: Array = []
 var _puffs: Array = []
 var _camp_debris: Array = []
 var _dust_clouds: Array = []
-var _sparks: Array = []
-var _dust_mat: StandardMaterial3D = null
-var _spark_mat: StandardMaterial3D = null
-var _dust_mesh: SphereMesh = null
-var _spark_mesh: BoxMesh = null
+var _dust_mat: ShaderMaterial = null
+var _dust_mesh: ArrayMesh = null
+var _spray_calls := 0
+var _disarm_count := 0
 var _camp_fx_ready := false
 var _break_gaps := {}
 var _last_ball_pos := Vector3.INF
@@ -187,6 +194,11 @@ class Piece extends RefCounted:
 	var door_node: Node3D = null
 	var door_t := 0.0
 	var door_dur := 0.0
+	var spin_axis := "y"
+	var spin_node: Node3D = null
+	var spin_rate := 0.0
+	var spin_stopping := false
+	var dust_kind := ""
 	var lamp_lit := true
 
 
@@ -292,6 +304,7 @@ func build(map_or_rows: Variant, ctx: Variant) -> void:
 		taken[piece.id] = true
 	if not _no_visuals:
 		_queue_visuals()
+		_ensure_camp_fx_pools()
 		if bool(_ctx_get(ctx, "defer_skip", false)):
 			_entry_skip_until = Engine.get_process_frames() + 1
 		else:
@@ -320,7 +333,10 @@ func prepare_reap() -> void:
 	_puffs.clear()
 	_camp_debris.clear()
 	_dust_clouds.clear()
-	_sparks.clear()
+	var dust_holder := get_node_or_null("CampDustPool")
+	if dust_holder != null and is_instance_valid(dust_holder):
+		remove_child(dust_holder)
+		dust_holder.queue_free()
 	_camp_fx_ready = false
 	_break_gaps.clear()
 	_last_ball_pos = Vector3.INF
@@ -329,24 +345,42 @@ func prepare_reap() -> void:
 	_build = null
 
 
+static func _clear_mesh_overrides(node: Node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.material_override = null
+		for s in mi.get_surface_override_material_count():
+			mi.set_surface_override_material(s, null)
+	for child in node.find_children("*", "MeshInstance3D", true, false):
+		var cmi := child as MeshInstance3D
+		cmi.material_override = null
+		for s in cmi.get_surface_override_material_count():
+			cmi.set_surface_override_material(s, null)
+
+
 func teardown() -> void:
 	for piece in _pieces.values():
 		var p := piece as Piece
 		for node in [p.body, p.mesh, p.visual, p.remains]:
 			if node != null and is_instance_valid(node):
+				_clear_mesh_overrides(node)
 				if not _exiting and node.get_parent() == self:
 					remove_child(node)
 				node.queue_free()
-	for list in [_shards, _puffs, _dust_clouds, _sparks]:
+	for list in [_shards, _puffs, _dust_clouds]:
 		for entry in list:
 			var node: Node = (entry as Shard).node
 			if node != null and is_instance_valid(node):
+				_clear_mesh_overrides(node)
 				if not _exiting and node.get_parent() == self:
 					remove_child(node)
 				node.queue_free()
 	for entry in _camp_debris:
 		var cd := entry as CampDebris
 		if cd != null and cd.node != null and is_instance_valid(cd.node):
+			_clear_mesh_overrides(cd.node)
 			if not _exiting and cd.node.get_parent() == self:
 				remove_child(cd.node)
 			cd.node.queue_free()
@@ -359,8 +393,13 @@ func teardown() -> void:
 	_puffs.clear()
 	_camp_debris.clear()
 	_dust_clouds.clear()
-	_sparks.clear()
+	var dust_holder := get_node_or_null("CampDustPool")
+	if dust_holder != null and is_instance_valid(dust_holder):
+		remove_child(dust_holder)
+		dust_holder.queue_free()
 	_camp_fx_ready = false
+	_spray_calls = 0
+	_disarm_count = 0
 	_break_gaps.clear()
 	_last_ball_pos = Vector3.INF
 	_queue.clear()
@@ -368,9 +407,7 @@ func teardown() -> void:
 	_piece_meshes.clear()
 	_puff_mesh = null
 	_dust_mesh = null
-	_spark_mesh = null
 	_dust_mat = null
-	_spark_mat = null
 	_material = null
 	_scrap_paid = 0
 	_cogs_paid = 0
@@ -556,7 +593,52 @@ func live_dust_clouds() -> int:
 
 
 func live_sparks() -> int:
-	return _live_of(_sparks)
+	return _spray_calls
+
+
+func spray_calls() -> int:
+	return _spray_calls
+
+
+func disarm_count() -> int:
+	return _disarm_count
+
+
+func camp_fx_prewarmed() -> bool:
+	return _camp_fx_ready
+
+
+func dust_mesh_is_quad() -> bool:
+	return _dust_mesh != null and bool(_dust_mesh.get_meta("is_quad", false))
+
+
+func stop_piece_spin(id: String) -> bool:
+	if not _pieces.has(id):
+		return false
+	var p := _pieces[id] as Piece
+	if p.spin_node == null or not is_instance_valid(p.spin_node):
+		return false
+	p.spin_stopping = true
+	return true
+
+
+func spin_rate_of(id: String) -> float:
+	return (_pieces[id] as Piece).spin_rate if _pieces.has(id) else 0.0
+
+
+func spin_angle_of(id: String) -> float:
+	if not _pieces.has(id):
+		return 0.0
+	var p := _pieces[id] as Piece
+	if p.spin_node == null or not is_instance_valid(p.spin_node):
+		return 0.0
+	match p.spin_axis:
+		"x":
+			return p.spin_node.rotation.x
+		"z":
+			return p.spin_node.rotation.z
+		_:
+			return p.spin_node.rotation.y
 
 
 func is_armed(id: String) -> bool:
@@ -595,34 +677,13 @@ func break_surface_gap(id: String) -> float:
 	return float(_break_gaps.get(id, INF))
 
 
-func spawn_sparks(at: Vector3, count := 8, dir := Vector3.UP, speed := 14.0) -> void:
-	if _no_visuals:
+func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0) -> void:
+	if _no_visuals or MotionPrefs.reduced_motion:
 		return
-	_ensure_camp_fx_pools()
-	if _sparks.is_empty():
-		return
-	var calm := MotionPrefs.reduced_motion
-	var n := mini(count, _sparks.size())
-	if calm:
-		n = mini(3, n)
-	var base_dir := dir.normalized() if dir.length_squared() > 0.0001 else Vector3.UP
-	for i in n:
-		var pick := _sparks[(_live_serial + i) % _sparks.size()] as Shard
-		_live_serial += 1
-		pick.serial = _live_serial
-		pick.live = true
-		pick.t = 0.0
-		pick.life = CAMP_SPARK_LIFE * _fx.randf_range(0.65, 1.15)
-		pick.base = _fx.randf_range(0.75, 1.35)
-		pick.ground = at.y - 0.8
-		pick.pos = at + Vector3(_fx.randf_range(-0.6, 0.6), _fx.randf_range(0.0, 0.7), _fx.randf_range(-0.6, 0.6))
-		var spray := Vector3(_fx.randf_range(-1.0, 1.0), _fx.randf_range(0.35, 1.0), _fx.randf_range(-1.0, 1.0)).normalized()
-		pick.vel = (base_dir * 0.4 + spray).normalized() * maxf(speed, 8.0) * (0.25 if calm else _fx.randf_range(0.55, 1.1))
-		pick.node.position = pick.pos
-		pick.node.scale = Vector3.ONE * pick.base
-		if pick.vel.length_squared() > 0.01:
-			pick.node.look_at(pick.pos + pick.vel, Vector3.UP)
-		pick.node.visible = true
+	_spray_calls += 1
+	if _spray.is_valid():
+		var power := clampf(speed / 16.0, 0.75, 1.4)
+		_spray.call(at, dir, power, {"form": 1, "color": Color("ffd27a")})
 
 
 func pool_nodes() -> Array[MeshInstance3D]:
@@ -667,12 +728,16 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		if p.armed:
 			var cur_near := _closest(p, ball_pos)
 			var cur_dist := ball_pos.distance_to(cur_near)
+			var to_camp := Vector3(cur_near.x - ball_pos.x, 0.0, cur_near.z - ball_pos.z)
+			var turning_away := to_camp.length_squared() > 0.25 and heading.dot(to_camp.normalized()) < -0.15
 			var passed := (ball_pos - cur_near).dot(heading) >= 0.0 and cur_dist <= BALL_RADIUS + flat * dt * 1.5
 			var swept_hit := float(_sweep(p, from, ball_pos)["dist"]) <= touch_dist
 			if cur_dist <= touch_dist or passed or swept_hit:
 				_break_gaps[p.id] = maxf(0.0, cur_dist - BALL_RADIUS)
 				p.armed = false
 				_shatter(p, cur_near, p.arm_dir, p.arm_speed, false, p.arm_source, p.arm_heft)
+			elif turning_away and cur_dist > touch_dist + 0.5:
+				_disarm_break(p)
 			continue
 		var seen := _sweep(p, from, to)
 		var dir: Vector3 = seen["dir"]
@@ -873,6 +938,20 @@ func _is_high_energy(speed: float, heft: int) -> bool:
 	return heft >= CHAIN_MIN_HEFT or speed >= _live_cruise() * CHAIN_MIN_SPEED_PER_CRUISE
 
 
+func _disarm_break(p: Piece) -> void:
+	if not p.armed or not p.intact:
+		return
+	p.armed = false
+	p.arm_t = 0.0
+	_disarm_count += 1
+	p.hp = maxf(1.0, p.max_hp * 0.25)
+	if p.body != null and is_instance_valid(p.body):
+		p.body.collision_layer = 1 << (WORLD_LAYER - 1)
+		p.body.collision_mask = 0
+	if p.shape != null and is_instance_valid(p.shape):
+		p.shape.set_deferred("disabled", false)
+
+
 func _arm_break(p: Piece, at: Vector3, dir: Vector3, speed: float, source: String, heft: int) -> void:
 	if p.armed or not p.intact:
 		return
@@ -883,8 +962,6 @@ func _arm_break(p: Piece, at: Vector3, dir: Vector3, speed: float, source: Strin
 	p.arm_speed = speed
 	p.arm_source = source
 	p.arm_heft = heft
-	p.lamp_lit = false
-	_set_lamp_dark(p.visual)
 	if p.body != null and is_instance_valid(p.body):
 		p.body.collision_layer = 0
 		p.body.collision_mask = 0
@@ -908,9 +985,11 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	if p.mesh != null and is_instance_valid(p.mesh):
 		p.mesh.visible = false
 	var is_camp := p.max_hp > 0.0
+	var is_heavy := is_camp or p.tier >= 3 or p.dust_kind != ""
 	if is_camp:
 		p.lamp_lit = false
-		_set_lamp_dark(p.visual)
+		p.spin_stopping = true
+		_set_lamp_state(p.visual, false)
 	if is_camp and not _no_visuals and not p.fly_parts.is_empty():
 		_ensure_camp_fx_pools()
 		_launch_camp_parts(p, at, dir, speed)
@@ -922,10 +1001,10 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	var resolved_heft := heft if heft >= 0 else _last_heft
 	var high_energy := chain_depth == 0 and _is_high_energy(speed, resolved_heft)
 	if not _no_visuals:
-		if is_camp:
+		if is_heavy:
 			_ensure_camp_fx_pools()
 			_spawn_camp_dust(p, at, dir, speed)
-			_spawn_camp_sparks(p, at, dir, speed)
+			spawn_sparks(at + Vector3.UP * 0.9, 12, dir, speed)
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY
 		for i in n:
 			_throw(_shards, p, at, dir, speed, FAMILY_BY_TIER.get(p.tier, "scrap"))
@@ -1174,8 +1253,13 @@ func _register(row: Dictionary) -> Piece:
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	p.door_axis = String(row.get("door_axis", "y"))
+	p.spin_axis = String(row.get("spin_axis", "y"))
+	p.dust_kind = String(row.get("dust_kind", ""))
 	if p.visual != null and is_instance_valid(p.visual):
 		p.door_node = p.visual.find_child("Door", true, false) as Node3D
+		p.spin_node = p.visual.find_child("Spin", true, false) as Node3D
+		if p.spin_node != null:
+			p.spin_rate = CAMP_SPIN_RAD_S
 	p.order = _order.size()
 	var box := AABB()
 	var first := true
@@ -1373,54 +1457,51 @@ func _ensure_camp_fx_pools() -> void:
 	if _material == null:
 		_make_material()
 	if _dust_mesh == null:
-		_dust_mesh = SphereMesh.new()
-		_dust_mesh.radius = 1.0
-		_dust_mesh.height = 1.85
-		_dust_mesh.radial_segments = 10
-		_dust_mesh.rings = 6
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var half := 1.3
+		st.set_normal(Vector3.BACK)
+		st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(Vector3(-half, -half, 0.0))
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(Vector3(half, -half, 0.0))
+		st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(Vector3(half, half, 0.0))
+		st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(Vector3(-half, -half, 0.0))
+		st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(Vector3(half, half, 0.0))
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(Vector3(-half, half, 0.0))
+		_dust_mesh = st.commit()
+		_dust_mesh.set_meta("is_quad", true)
 	if _dust_mat == null:
-		_dust_mat = StandardMaterial3D.new()
-		_dust_mat.albedo_color = Color(0.80, 0.75, 0.65, 0.78)
-		_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_dust_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_dust_mat.roughness = 1.0
-		_dust_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	if _spark_mesh == null:
-		_spark_mesh = BoxMesh.new()
-		_spark_mesh.size = Vector3(0.14, 0.14, 0.95)
-	if _spark_mat == null:
-		_spark_mat = StandardMaterial3D.new()
-		_spark_mat.albedo_color = Color("ffd57a")
-		_spark_mat.emission_enabled = true
-		_spark_mat.emission = Color("ff9e38")
-		_spark_mat.emission_energy_multiplier = 0.98
-		_spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_dust_mat = ShaderMaterial.new()
+		_dust_mat.shader = BREAK_DUST_SHADER
+	var holder := get_node_or_null("CampDustPool") as Node3D
+	if holder == null:
+		holder = Node3D.new()
+		holder.name = "CampDustPool"
+		add_child(holder)
 	for i in CAMP_DUST_POOL:
 		var s := Shard.new()
 		s.puff = true
 		s.node = MeshInstance3D.new()
 		s.node.name = "CampDust%d" % i
 		s.node.mesh = _dust_mesh
-		s.node.material_override = _dust_mat.duplicate()
+		s.node.material_override = _dust_mat
 		s.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.node.set_instance_shader_parameter("seed", float(i) * 0.173)
+		s.node.set_instance_shader_parameter("progress", 1.0)
 		s.node.visible = false
 		s.node.top_level = true
-		add_child(s.node)
+		holder.add_child(s.node)
 		_dust_clouds.append(s)
-	for i in CAMP_SPARK_POOL:
-		var s := Shard.new()
-		s.node = MeshInstance3D.new()
-		s.node.name = "CampSpark%d" % i
-		s.node.mesh = _spark_mesh
-		s.node.material_override = _spark_mat
-		s.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		s.node.visible = false
-		s.node.top_level = true
-		add_child(s.node)
-		_sparks.append(s)
 
 
-func _set_lamp_dark(visual_root: Node3D) -> void:
+func _dust_tint_for(p: Piece) -> Color:
+	var dk := p.dust_kind
+	if dk == "":
+		var fam := Kit.family_of(p.tier)
+		dk = "concrete" if fam in ["masonry", "wood"] else "iron"
+	return DUST_TINTS.get(dk, DUST_TINTS["iron"]) as Color
+
+
+func _set_lamp_state(visual_root: Node3D, lit: bool) -> void:
 	if visual_root == null or not is_instance_valid(visual_root):
 		return
 	var lamp := visual_root.find_child("Lamp", true, false)
@@ -1429,19 +1510,25 @@ func _set_lamp_dark(visual_root: Node3D) -> void:
 	var meshes: Array = [lamp] if lamp is MeshInstance3D else lamp.find_children("*", "MeshInstance3D", true, false)
 	for node in meshes:
 		var mi := node as MeshInstance3D
+		var m: StandardMaterial3D = null
 		if mi.material_override is StandardMaterial3D:
-			var m := mi.material_override as StandardMaterial3D
-			m.albedo_color = Color("2e2a24")
-			m.emission_enabled = false
-			m.emission_energy_multiplier = 0.0
+			m = mi.material_override as StandardMaterial3D
 		elif mi.mesh != null and mi.mesh.get_surface_count() > 0:
 			var sm := mi.get_active_material(0)
 			if sm is StandardMaterial3D:
-				var copy := (sm as StandardMaterial3D).duplicate()
-				copy.albedo_color = Color("2e2a24")
-				copy.emission_enabled = false
-				copy.emission_energy_multiplier = 0.0
-				mi.material_override = copy
+				m = (sm as StandardMaterial3D).duplicate()
+				mi.material_override = m
+		if m == null:
+			continue
+		if lit:
+			m.albedo_color = Color("f5bd5c")
+			m.emission_enabled = true
+			m.emission = Color("f5bd5c")
+			m.emission_energy_multiplier = 0.98
+		else:
+			m.albedo_color = Color("2e2a24")
+			m.emission_enabled = false
+			m.emission_energy_multiplier = 0.0
 
 
 func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void:
@@ -1511,75 +1598,62 @@ func _spawn_camp_dust(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void
 	if _dust_clouds.is_empty():
 		return
 	var calm := MotionPrefs.reduced_motion
-	var count := 4 if calm else 9
+	var count := 4 if calm else 10
 	var flat_dir := Vector3(dir.x, 0.0, dir.z)
 	var fwd := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
+	var right := fwd.cross(Vector3.UP).normalized()
 	var ground_y := p.centre.y - p.half.y
+	var tint := _dust_tint_for(p)
+	var alpha_scale := 0.52 if calm else 0.78
 	for i in count:
-		var pick := _dust_clouds[i % _dust_clouds.size()] as Shard
+		var pick := _dust_clouds[(_live_serial + i) % _dust_clouds.size()] as Shard
 		_live_serial += 1
 		pick.serial = _live_serial
 		pick.live = true
 		pick.t = 0.0
 		pick.life = CAMP_DUST_LIFE * _fx.randf_range(0.75, 1.15)
-		pick.base = _fx.randf_range(1.6, 2.8)
+		pick.base = _fx.randf_range(1.15, 2.05)
 		pick.ground = ground_y
-		var spread := Vector3(_fx.randf_range(-p.half.x * 0.75, p.half.x * 0.75),
-			_fx.randf_range(0.35, minf(2.6, p.half.y * 0.9)),
-			_fx.randf_range(-p.half.z * 0.75, p.half.z * 0.75))
-		pick.pos = Vector3(p.centre.x, ground_y, p.centre.z) + spread
-		var push := maxf(speed, 10.0) * (0.08 if calm else _fx.randf_range(0.18, 0.42))
-		pick.vel = fwd * push + Vector3(_fx.randf_range(-2.2, 2.2), _fx.randf_range(1.2, 3.0), _fx.randf_range(-2.2, 2.2))
-		if i == 0:
-			pick.pos = at + Vector3.UP * 0.9
+		var side_off := _fx.randf_range(-p.half.x * 0.7, p.half.x * 0.7)
+		var back_off := _fx.randf_range(0.2, p.half.z * 0.85)
+		pick.pos = Vector3(at.x, ground_y + _fx.randf_range(0.85, 2.4), at.z) + right * side_off + fwd * back_off
+		# Start fast forward along the ball's path and roll slightly upward while thinning out.
+		var push := maxf(speed, 10.0) * (0.12 if calm else _fx.randf_range(0.32, 0.65))
+		pick.vel = fwd * push + right * _fx.randf_range(-2.6, 2.6) + Vector3.UP * _fx.randf_range(1.1, 2.5)
 		pick.node.position = pick.pos
 		pick.node.scale = Vector3.ONE * pick.base
-		pick.node.visible = true
-		if pick.node.material_override is StandardMaterial3D:
-			(pick.node.material_override as StandardMaterial3D).albedo_color = Color(0.82, 0.76, 0.64, 0.78)
-
-
-func _spawn_camp_sparks(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void:
-	if _sparks.is_empty():
-		return
-	var calm := MotionPrefs.reduced_motion
-	var count := 4 if calm else 12
-	var flat_dir := Vector3(dir.x, 0.0, dir.z)
-	var fwd := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
-	var ground_y := p.centre.y - p.half.y
-	for i in count:
-		var pick := _sparks[i % _sparks.size()] as Shard
-		_live_serial += 1
-		pick.serial = _live_serial
-		pick.live = true
-		pick.t = 0.0
-		pick.life = CAMP_SPARK_LIFE * _fx.randf_range(0.65, 1.2)
-		pick.base = _fx.randf_range(0.8, 1.45)
-		pick.ground = ground_y
-		var jitter := Vector3(_fx.randf_range(-1.4, 1.4), _fx.randf_range(0.4, 2.2), _fx.randf_range(-1.4, 1.4))
-		pick.pos = at + jitter * 0.6
-		var spray := Vector3(_fx.randf_range(-1.0, 1.0), _fx.randf_range(0.25, 0.95), _fx.randf_range(-1.0, 1.0)).normalized()
-		pick.vel = (fwd * 0.8 + spray).normalized() * maxf(speed, 12.0) * (0.25 if calm else _fx.randf_range(0.65, 1.2))
-		pick.node.position = pick.pos
-		pick.node.scale = Vector3.ONE * pick.base
-		if pick.vel.length_squared() > 0.01:
-			pick.node.look_at(pick.pos + pick.vel, Vector3.UP)
+		pick.node.set_instance_shader_parameter("cloud_tint", tint)
+		pick.node.set_instance_shader_parameter("progress", 0.0)
+		pick.node.set_instance_shader_parameter("alpha_scale", alpha_scale)
 		pick.node.visible = true
 
 
 func _run_fx(delta: float) -> void:
+	var calm := MotionPrefs.reduced_motion
 	for piece in _pieces.values():
 		var p := piece as Piece
 		if p.armed and p.intact:
 			p.arm_t += delta
 			if p.arm_t >= CAMP_ARM_TIMEOUT_S:
-				p.armed = false
-				_shatter(p, p.arm_at, p.arm_dir, p.arm_speed, false, p.arm_source, p.arm_heft)
+				# Never explode behind a ball that bounced away; disarm back to solid & damaged.
+				_disarm_break(p)
 				continue
 		if p.wobble_t > 0.0 and p.visual != null and is_instance_valid(p.visual):
 			p.wobble_t = maxf(0.0, p.wobble_t - delta)
 			var amp := sin(p.wobble_t * 48.0) * (p.wobble_t / 0.24) * 0.22
 			p.visual.position = p.base_visual_pos + p.wobble_dir * amp
+		if p.spin_node != null and is_instance_valid(p.spin_node) and p.intact and not calm:
+			if p.spin_stopping:
+				p.spin_rate = move_toward(p.spin_rate, 0.0, (CAMP_SPIN_RAD_S / CAMP_SPIN_STOP_S) * delta)
+			if p.spin_rate > 0.001:
+				var da := p.spin_rate * delta
+				match p.spin_axis:
+					"x":
+						p.spin_node.rotation.x += da
+					"z":
+						p.spin_node.rotation.z += da
+					_:
+						p.spin_node.rotation.y += da
 		if p.door_t > 0.0 and p.door_node != null and is_instance_valid(p.door_node) and p.intact:
 			p.door_t += delta
 			var open_s := 0.25
@@ -1606,6 +1680,7 @@ func _run_fx(delta: float) -> void:
 		cd.t += delta
 		if cd.t >= cd.life:
 			cd.live = false
+			_clear_mesh_overrides(cd.node)
 			cd.node.queue_free()
 			_camp_debris.remove_at(i)
 			continue
@@ -1625,35 +1700,21 @@ func _run_fx(delta: float) -> void:
 		if cd.t > fade_from:
 			var k := clampf(1.0 - (cd.t - fade_from) / maxf(0.01, cd.life - fade_from), 0.02, 1.0)
 			cd.node.scale = cd.base_scale * k
-	for list: Array in [_dust_clouds, _sparks]:
-		var is_dust: bool = list == _dust_clouds
-		for entry in list:
-			var s := entry as Shard
-			if not s.live:
-				continue
-			s.t += delta
-			if s.t >= s.life:
-				_finish(s)
-				continue
-			var u := clampf(s.t / s.life, 0.0, 1.0)
-			if is_dust:
-				s.vel *= maxf(0.0, 1.0 - delta * 1.35)
-				s.pos += s.vel * delta
-				s.node.position = s.pos
-				s.node.scale = Vector3.ONE * (s.base * lerpf(0.75, 2.35, u))
-				if s.node.material_override is StandardMaterial3D:
-					var dm := s.node.material_override as StandardMaterial3D
-					dm.albedo_color = Color(0.82, 0.76, 0.64, (1.0 - u) * (1.0 - u) * 0.72)
-			else:
-				s.vel.y -= PropKicks.GRAVITY * 0.75 * delta
-				s.pos += s.vel * delta
-				if s.pos.y <= s.ground + 0.1 and s.vel.y < 0.0:
-					s.pos.y = s.ground + 0.1
-					s.vel = Vector3(s.vel.x * 0.5, -s.vel.y * 0.3, s.vel.z * 0.5)
-				s.node.position = s.pos
-				s.node.scale = Vector3.ONE * (s.base * (1.0 - u * 0.7))
-				if s.vel.length_squared() > 0.01:
-					s.node.look_at(s.pos + s.vel, Vector3.UP)
+	for entry in _dust_clouds:
+		var s := entry as Shard
+		if not s.live:
+			continue
+		s.t += delta
+		if s.t >= s.life:
+			s.node.set_instance_shader_parameter("progress", 1.0)
+			_finish(s)
+			continue
+		var u := clampf(s.t / s.life, 0.0, 1.0)
+		s.vel *= maxf(0.0, 1.0 - delta * 2.15)
+		s.pos += s.vel * delta
+		s.node.position = s.pos
+		s.node.scale = Vector3.ONE * (s.base * lerpf(0.75, 2.35, u))
+		s.node.set_instance_shader_parameter("progress", u)
 	for list in [_shards, _puffs]:
 		for entry in list:
 			var s := entry as Shard
@@ -1714,9 +1775,24 @@ func _bind(ctx: Variant) -> void:
 			_cue = func(at: Vector3) -> void: (events as Object).emit_signal("verb_failed", "roll", "under_bar", at)
 	_sfx = _sfx_of(ctx)
 	_weight = _weight_of(ctx)
+	_spray = _spray_of(ctx)
 	var bus: Variant = _ctx_get(ctx, "events", null)
 	_events = bus as Object if bus is Object else null
 	_fx.seed = hash("destructibles_fx")
+
+
+func _spray_of(ctx: Variant) -> Callable:
+	if _no_visuals:
+		return Callable()
+	var given: Variant = _ctx_get(ctx, "spray", null)
+	if given is Callable:
+		return given
+	var vfx: Variant = _chain(ctx, ["presentation", "vfx"], null)
+	if vfx == null:
+		vfx = _chain(ctx, ["root", "presentation", "vfx"], null)
+	if vfx is Object and (vfx as Object).has_method("impact_spray"):
+		return Callable(vfx as Object, "impact_spray")
+	return Callable()
 
 
 func _sfx_of(ctx: Variant) -> Callable:
