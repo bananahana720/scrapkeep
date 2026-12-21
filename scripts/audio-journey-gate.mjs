@@ -150,7 +150,10 @@ export function analyzeJourney(samples, rate = ANALYSIS_RATE, timeline = []) {
   if (ending && parks.length > 0) {
     const minPark = Math.min(...parks.map((p) => p.meanDb));
     const minAll = Math.min(...active.map((a) => a.meanDb));
-    if (ending.meanDb < minPark - ENDING_FLOOR_SLACK_DB || (active.length > 1 && ending.meanDb <= minAll)) {
+    if (
+      ending.meanDb < minPark - ENDING_FLOOR_SLACK_DB ||
+      (active.length > 1 && ending.meanDb <= minAll)
+    ) {
       failures.push({
         code: "quiet_ending",
         detail: `ending mean ${ending.meanDb.toFixed(2)} dB is quietest (min park ${minPark.toFixed(2)} dB, min active ${minAll.toFixed(2)} dB)`,
@@ -161,7 +164,10 @@ export function analyzeJourney(samples, rate = ANALYSIS_RATE, timeline = []) {
   return {
     ok: failures.length === 0,
     durationS: +(samples.length / rate).toFixed(2),
-    leadingSilenceS: firstActive >= 0 ? +(firstActive * SILENCE_WIN_S).toFixed(2) : +(samples.length / rate).toFixed(2),
+    leadingSilenceS:
+      firstActive >= 0
+        ? +(firstActive * SILENCE_WIN_S).toFixed(2)
+        : +(samples.length / rate).toFixed(2),
     silences,
     sections: sectionStats,
     failures,
@@ -255,7 +261,9 @@ if (isMain(import.meta.url)) {
   }
   const input = String(values.input || "");
   if (!input || !existsSync(input)) {
-    console.error("usage: node scripts/audio-journey-gate.mjs --input <audio-or-video> [--timeline <json>] | --self-test");
+    console.error(
+      "usage: node scripts/audio-journey-gate.mjs --input <audio-or-video> [--timeline <json>] | --self-test",
+    );
     process.exit(2);
   }
   const timelinePath = values.timeline ? String(values.timeline) : "";
