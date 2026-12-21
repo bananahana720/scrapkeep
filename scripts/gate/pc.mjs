@@ -140,6 +140,7 @@ export function gatePlan({
     add(`tests-${windowOf(first, last)}`, "shard", {
       weightKey: "tests",
       row: `tests ${windowOf(first, last)}`,
+      names: lists.tests.slice(first - 1, last),
       args: ["--tests", windowOf(first, last)],
     });
   }
@@ -148,12 +149,14 @@ export function gatePlan({
       add("weekly-tests", "shard", {
         weightKey: "weekly-tests",
         row: "weekly sweep",
+        names: weekly.tests,
         args: ["--weekly", "--tests", windowOf(1, weekly.tests.length)],
       });
     if (weekly?.bots.length > 0)
       add("weekly-bots", "shard", {
         weightKey: "weekly-bots",
         row: "weekly sweep",
+        names: weekly.bots,
         args: ["--weekly", "--bots", windowOf(1, weekly.bots.length)],
       });
   };
@@ -168,6 +171,7 @@ export function gatePlan({
     add(`bots-${index + 1}`, "shard", {
       weightKey: "bots",
       row: `bots ${index + 1}`,
+      names: block,
       args: ["--bots", windowOf(first, first + block.length - 1)],
     });
   });
@@ -187,7 +191,7 @@ export function formatPlan(steps, budget) {
   ];
   steps.forEach((step, index) =>
     lines.push(
-      `${String(index + 1).padStart(3)}  ${step.id.padEnd(18)} weight ${String(step.weight).padStart(2)}${step.exclusive ? "  exclusive: runs with nothing else" : step.barrier ? "  after every other step" : ""}${step.names ? `  ${step.names.join(" ")}` : ""}`,
+      `${String(index + 1).padStart(3)}  ${step.id.padEnd(18)} weight ${String(step.weight).padStart(2)}${step.exclusive ? "  exclusive: runs with nothing else" : step.barrier ? "  after every other step" : ""}${step.id === "scoped" ? `  ${step.names.join(" ")}` : ""}`,
     ),
   );
   lines.push(
@@ -997,7 +1001,10 @@ function readStepResult(step, receipts) {
   if (!done) return null;
   const result = { ...JSON.parse(done) };
   const shard = readIf(path.join(dir, "shard.json"));
-  if (shard) result.verdict = JSON.parse(shard).verdict?.line ?? null;
+  if (shard) {
+    result.shard = JSON.parse(shard);
+    result.verdict = result.shard.verdict?.line ?? null;
+  }
   const retime = readIf(path.join(dir, "receipt.md"));
   if (!shard && step.kind === "retime" && retime)
     result.verdict = /\*\*Verdict: (.*)\.\*\*/.exec(retime)?.[1] ?? null;
@@ -1231,13 +1238,40 @@ function runCompare(step, receipts, baseDir) {
   return 0;
 }
 
-function writePlanFile(options, steps, receipts, planFile) {
+// Recheck cached successes at the final barrier, including resumed runs.
+function coverageError(step, result, retime, head) {
+  const shard = result?.shard;
+  if (!shard) return `missing results for ${step.names.join(", ")}`;
+  if (result.head !== head || shard.head !== head)
+    return `stale results for ${step.names.join(", ")} (expected ${head})`;
+  const seen = new Set(
+    (shard.results ?? []).filter((row) => typeof row.ok === "boolean").map((row) => row.test),
+  );
+  for (const failure of shard.failures ?? []) if (failure.soloPassed) seen.add(failure.test);
+  const missing = step.names.filter((name) => !seen.has(name));
+  if (missing.length) return `missing results for ${missing.join(", ")}`;
+  if (shard.verdict?.inconclusive && retime?.exit === 0 && retime.head !== head)
+    return `stale retime for ${shard.failures
+      .filter((f) => f.call === "suspect-load")
+      .map((f) => f.test)
+      .join(", ")}`;
+  return null;
+}
+
+export function writePlanFile(options, steps, receipts, planFile) {
   const all = [...steps];
   const results = {};
+  let exit = 0;
   for (const step of steps) results[step.id] = readStepResult(step, receipts);
   for (const step of steps.filter((entry) => entry.kind === "shard")) {
     const retime = { id: `retime-${step.id}`, kind: "retime" };
     results[retime.id] = readStepResult(retime, receipts);
+    const error = coverageError(step, results[step.id], results[retime.id], options.head);
+    if (error) {
+      console.error(`${step.id}: ${error}`);
+      results[step.id] = { exit: 1, verdict: `RED: ${error}` };
+      exit = 1;
+    }
   }
   const compare = existsSync(path.join(receipts, "compare.json"))
     ? JSON.parse(readFileSync(path.join(receipts, "compare.json"), "utf8"))
@@ -1254,7 +1288,7 @@ function writePlanFile(options, steps, receipts, planFile) {
       steps: all,
     }),
   );
-  return 0;
+  return exit;
 }
 
 async function main() {

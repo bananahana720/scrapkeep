@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import os from "node:os";
 import path from "node:path";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 import { checkNodeRow, checkTally, expectedShards, tallyRows, planHead } from "./tally.mjs";
 import { checkImportStamp, sketchState, writeImportStamp } from "../import-stamp.mjs";
@@ -29,6 +29,7 @@ import {
   spareWhileWaiting,
   stepEnv,
   worktreePool,
+  writePlanFile,
 } from "./pc.mjs";
 
 const names = (count, prefix) =>
@@ -966,4 +967,30 @@ test("redteamArgs skips Linux headless export on darwin only", () => {
     "--slots=8",
     "--no-export",
   ]);
+});
+
+test("a cached green shard must cover each planned name at the judged commit", (t) => {
+  const receipts = mkdtempSync(path.join(os.tmpdir(), "gate-coverage-"));
+  t.after(() => rmSync(receipts, { recursive: true, force: true }));
+  const step = plan({ weekly: lists.weekly }).find((s) => s.id === "weekly-tests");
+  const dir = path.join(receipts, step.id);
+  mkdirSync(dir);
+  const file = path.join(receipts, "plan.md");
+  const run = () => writePlanFile({ wave: 34, head }, [step], receipts, file);
+  const write = (name, row) => writeFileSync(path.join(dir, name + ".json"), JSON.stringify(row));
+  write("step", { exit: 0, head });
+  const shard = { head, results: [{ test: "w_one_test", ok: true }], verdict: { line: "PASS" } };
+  write("shard", shard);
+  assert.equal(run(), 0);
+  write("shard", { ...shard, results: [{ test: "wrong_test", ok: true }] });
+  assert.equal(run(), 1);
+  assert.match(readFileSync(file, "utf8"), /RED: missing results for w_one_test/);
+  write("shard", { ...shard, head: head.slice(0, 8) + "f".repeat(32) });
+  assert.equal(run(), 1);
+  assert.match(readFileSync(file, "utf8"), /RED: stale results for w_one_test/);
+  write("shard", { ...shard, results: [], failures: [{ test: "w_one_test", soloPassed: true }] });
+  assert.equal(run(), 0);
+  write("step", { exit: 0, head: "old" });
+  assert.equal(run(), 1);
+  assert.match(readFileSync(file, "utf8"), /RED: stale results for w_one_test/);
 });
