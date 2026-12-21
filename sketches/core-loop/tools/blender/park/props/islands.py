@@ -143,8 +143,8 @@ def lookout_hut(p, v, rng):
     p.box((0.9, 0.1, 0.7), (-1.55, -D / 2 - 0.35, z0 + 1.1), TIMBER_D, rot=(0, 0.04, 0.04))
     for k in range(4):
         p.box((0.6 - 0.1 * (k % 2), 0.02, 0.05), (-1.55, -D / 2 - 0.42, z0 + 1.28 - k * 0.14), C["canvas"], style="flat")
-    p.beam((-1.95, -D / 2 - 0.35, z0), (-1.95, -D / 2 - 0.35, z0 + 0.8), 0.1, TIMBER_D)
-    p.beam((-1.15, -D / 2 - 0.35, z0), (-1.15, -D / 2 - 0.35, z0 + 0.8), 0.1, TIMBER_D)
+    p.beam((-1.95, -D / 2 - 0.35, z0), (-1.95, -D / 2 - 0.35, z0 + 1.08), 0.1, TIMBER_D)
+    p.beam((-1.15, -D / 2 - 0.35, z0), (-1.15, -D / 2 - 0.35, z0 + 1.08), 0.1, TIMBER_D)
     top = z0 + ch
     rise, half, rows = 1.2, 2.05, 8
     theta = math.atan2(rise, half)
@@ -158,18 +158,18 @@ def lookout_hut(p, v, rng):
             segs = 3
             for j in range(segs):
                 x = -W / 2 - 0.25 + (j + 0.5) * (W + 0.5) / segs
-                p.box(((W + 0.5) / segs + 0.02, 0.62, 0.08), (x, s * half * (1 - t) * 0.98, top + 0.12 + rise * t),
+                p.box(((W + 0.5) / segs + 0.02, 0.62, 0.08), (x, s * half * (1 - t) * 0.98, top - 0.26 + rise * t),
                       tint(C["timber_grey"] if (r + j) % 3 else TIMBER_D, rng, 0.07),
                       rot=(-s * theta, 0, 0), jit=0.005)
     for x in (-1.7, -0.6, 0.6, 1.7):
         for s in (-1, 1):
             if v == "c" and s == 1:
                 continue
-            p.beam((x, s * half, top + 0.05), (x, 0, top + rise + 0.12), 0.12, TIMBER_D, h=0.1)
+            p.beam((x, s * half, top - 0.28), (x, 0, top + rise - 0.24), 0.12, TIMBER_D, h=0.1)
     if v != "c":
-        p.beam((-W / 2 - 0.3, 0, top + rise + 0.1), (W / 2 + 0.3, 0, top + rise + 0.1), 0.2, TIMBER_D)
+        p.beam((-W / 2 - 0.3, 0, top + rise - 0.24), (W / 2 + 0.3, 0, top + rise - 0.24), 0.2, TIMBER_D)
     if v == "b":
-        p.ico(0.8, (0.6, 0.9, top + 0.5), C["canvas_dark"], scale=(1.6, 1.1, 0.25), rot=(0.4, 0, 0.1))
+        p.ico(0.8, (0.6, 0.9, top + 0.16), C["canvas_dark"], scale=(1.6, 1.1, 0.25), rot=(0.4, 0, 0.1))
         rock(p, (3.0, 1.0, 0.3), 0.55, SLICK_D, rng, 0.6)
     if v == "c":
         for k in range(6):
