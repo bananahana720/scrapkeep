@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
@@ -9,6 +9,7 @@ import {
   checkImports,
   checkRun,
   checkBaseline,
+  contractPath,
   main,
   select,
   verifyReceipt,
@@ -171,10 +172,8 @@ test("committed paths include both sides of renames and nested lint counts", () 
     assert.throws(() => checkBaseline({ L1: ["a"] }, { L1: ["b"] }), /baseline increase/);
   }));
 
-test("all 28 emitted ID and key pairs match the local audit contract when installed", (t) => {
-  const path = "/home/andrew/Projects/scrapkeep/artifacts/local/audit/phase4-contract.json";
-  if (!existsSync(path)) return t.skip("local audit contract unavailable");
-  const rows = select(JSON.parse(readFileSync(path, "utf8")), "all");
+test("all 28 emitted ID and key pairs match the contract", () => {
+  const rows = select(JSON.parse(readFileSync(contractPath, "utf8")), "all");
   const gd = readFileSync(
     new URL("../sketches/core-loop/tools/phase4_experience_probe.gd", import.meta.url),
     "utf8",

@@ -873,6 +873,10 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			var slot := String(original.resource_name) if original != null else ""
 			if RecipeProps.is_slot_role(slot):
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
+			elif original is BaseMaterial3D:
+				# Imported trim (including the luminous nest) keeps its vertex
+				# paint. Share one faded copy across instances of each surface.
+				view.set_surface_override_material(i, RecipeProps.scenery_finish(original))
 		view.set_meta(RecipeProps.META_FADE, true)
 		node.add_child(view)
 		view.transform = xf

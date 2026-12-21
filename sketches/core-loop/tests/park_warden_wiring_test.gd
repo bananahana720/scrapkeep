@@ -408,7 +408,13 @@ func _check_ring(beacon, terrain, label: String) -> void:
 		low = minf(low, clearance)
 		high = maxf(high, clearance)
 		outer = maxf(outer, Vector2(p.x - beacon.global_position.x, p.z - beacon.global_position.z).length())
-	t.check(label + " readiness ring sits on the ground", low > 0.0 and low < 0.15 and high > 1.0 and high < 1.3,
+	t.check(label + " readiness ring sits on the ground", low > 0.07 and low < 0.075 and high > 0.107 and high < 0.111,
 		"clearance %.3f to %.3f m" % [low, high])
+	# A thin dash can cut through a slope even with both ends above the ground.
+	var inside := INF
+	for i in range(0, faces.size(), 3):
+		var centre := ring.to_global((faces[i] + faces[i + 1] + faces[i + 2]) / 3.0)
+		inside = minf(inside, centre.y - terrain.height(centre.x, centre.z))
+	t.check(label + " every ring triangle centre clears the ground", inside > 0.0, "%.3f m" % inside)
 	t.check(label + " readiness ring marks the engage radius", absf(outer - beacon.radius) < beacon.radius * 0.02,
 		"outer %.3f m vs reach %.3f m" % [outer, beacon.radius])

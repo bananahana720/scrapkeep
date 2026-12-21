@@ -56,6 +56,7 @@ func _process(_delta: float) -> bool:
 		_comfort_row()
 		_roll_and_impact()
 		_rolling_sight()
+		_mounted_picture()
 	return false
 
 
@@ -261,3 +262,26 @@ func _real_game() -> void:
 	var centre: Vector2 = middle if T.plant_active("--plant-reticle-centre") else reticle.rect().get_center()
 	_t.check("b5 the shot is off the moving lens axis", middle.distance_to(pixel) > 2.0, str(pixel))
 	_t.check("b5 the reticle follows the shot through parallax", centre.distance_to(pixel) < 0.1, "ring %s shot %s" % [centre, pixel])
+
+
+func _mounted_picture() -> void:
+	for hz in [60, 90, 120]:
+		var rig = _rig()[0]
+		rig.shoulder_target = 1.0
+		for tick in hz:
+			rig._process(1.0 / hz)
+		var view: Camera3D = rig.cam
+		view.make_current()
+		var origin: Vector3 = rig.aim_origin()
+		var forward: Vector3 = rig.aim_forward()
+		var bearing := view.global_basis
+		# Plant a fully compressed spring, like the wall mount under a ledge.
+		view.global_position = Vector3.ZERO
+		rig.frame_pod()
+		var local := view.to_local(Vector3.ZERO)
+		var half := -local.z * tan(deg_to_rad(view.fov) * 0.5)
+		_t.check("%d Hz mounted picture leaves room for the lane and pursuers" % hz,
+			half > 4.0 and absf(local.y) < half * 0.5 and absf(local.x) < half)
+		_t.check("%d Hz pulling out of the shell preserves the mounted shot" % hz,
+			bearing.is_equal_approx(view.global_basis) and origin.is_equal_approx(rig.aim_origin()) and forward.is_equal_approx(rig.aim_forward()))
+		rig.free()

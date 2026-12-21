@@ -127,6 +127,9 @@ func setup() -> void:
 	_paint_state(tint)
 
 	_ring_material = Palette.unshaded(Color(tint, 0.55))
+	_ring_material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	_ring_material.distance_fade_min_distance = 3.0
+	_ring_material.distance_fade_max_distance = 7.0
 	_ring = MeshInstance3D.new()
 	_ring.name = "ReadinessRing"
 	_ring.mesh = _torus_mesh()
@@ -219,20 +222,23 @@ static func _torus_mesh() -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var segs := 32
-		var r_in := 0.945
+		var r_in := 0.988
 		var r_out := 1.0
-		var hh := 0.018
+		# Give each dash enough samples to follow a slope between its ends.
+		var dash := BoxMesh.new()
+		dash.size = Vector3(r_out - r_in, 0.036, TAU / segs * 0.972 * 0.94)
+		dash.subdivide_depth = 7
 		for i in segs:
 			var a0 := TAU * float(i) / float(segs)
 			var a1 := TAU * float(i + 1) / float(segs)
 			var am := (a0 + a1) * 0.5
-			var arc_len := (a1 - a0) * 0.972
 			var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * (r_in + r_out) * 0.5, 0.0, sin(am) * (r_in + r_out) * 0.5))
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(r_out - r_in, hh * 2.0, arc_len * 0.94), 0.004, 1.0, xf)
+			st.append_from(dash, 0, xf)
+		st.deindex()
 		for k in 12:
 			var a := TAU * float(k) / 12.0
 			var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 0.975, 0.008, sin(a) * 0.975))
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.085, 0.022, 0.032), 0.004, 1.0, xf)
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.042, 0.022, 0.012), 0.004, 1.0, xf)
 		st.generate_tangents()
 		st.index()
 		_shared_torus = st.commit()
@@ -355,7 +361,7 @@ func _ground_ring(terrain) -> ArrayMesh:
 	var footprint := Transform2D(0.0, Vector2.ONE * radius, 0.0, Vector2(global_position.x, global_position.z))
 	var heights: PackedFloat64Array = terrain.heights(footprint * _ring_points)
 	for i in vertices.size():
-		vertices[i].y += (heights[_ring_samples[i]] - global_position.y) / _ring.scale.y
+		vertices[i].y += heights[_ring_samples[i]] - global_position.y
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -371,8 +377,8 @@ func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> v
 	sealed = true
 	_last_tint = Color(-1.0, -1.0, -1.0, -1.0)
 	_last_f = -1.0
-	_ring.scale = Vector3(radius, 30.0, radius)
-	_ring.position = Vector3.UP * 0.6
+	_ring.scale = Vector3(radius, 1.0, radius)
+	_ring.position = Vector3.UP * 0.09
 	_ring.mesh = _ground_ring(terrain) if terrain != null else _torus_mesh()
 	begin_dig_drain()
 	_refresh()
@@ -410,6 +416,7 @@ func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
 	_refresh()
 	if progress >= duration:
 		phase = READY
+		_ring.visible = false
 		return true
 	return false
 
@@ -428,6 +435,7 @@ func open() -> void:
 func _refresh() -> void:
 	if _core_material == null:
 		return
+	_ring.visible = phase != READY
 	var f := fraction()
 	var tint := tint_color()
 	var tint_changed := tint != _last_tint

@@ -12,7 +12,10 @@ void vertex() {
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 mint = vec3(0.258183, 0.871367, 0.651406);
 	float state_mask = 1.0 - step(0.02, distance(COLOR.rgb, mint));
 	vec3 base = mix(COLOR.rgb, state_tint.rgb, state_mask);

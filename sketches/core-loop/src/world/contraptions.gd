@@ -12,6 +12,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -208,6 +209,11 @@ static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D
 	mat.albedo_texture = Palette.painted_texture()
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE / tile_m
+	if color.a < 1.0:
+		# Steam columns signal lift from the approach, not from inside.
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mat.distance_fade_min_distance = 4.0
+		mat.distance_fade_max_distance = 8.0
 	return mat
 
 
@@ -413,7 +419,10 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
-	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.96)
+	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.75)
+	_guide_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	_guide_mat.distance_fade_min_distance = 4.5
+	_guide_mat.distance_fade_max_distance = 9.0
 	_chevron_mat = _make_guide_mat(Color(0.95, 0.76, 0.42), 0.0, 0.98)
 	_chevron_mat.vertex_color_use_as_albedo = true
 	_chevron_mat.emission_enabled = false
@@ -422,7 +431,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
 	_chevron_mesh = _make_chevron_bead_mesh(0.56, 1.32)
-	_ring_beacon_mesh = _make_flat_ring_mesh(2.4, 3.35, 20)
+	_ring_beacon_mesh = _make_flat_ring_mesh(2.77, 2.96, 20)
 	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
 	_unbuilt = map.contraptions.duplicate()
 	if spawn_xz.is_finite():
@@ -1322,6 +1331,9 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 				var material := RecipeProps.slot_material(String(original.resource_name) if original != null else "")
 				if material != null:
 					view.set_surface_override_material(i, material)
+			# Tall launcher gauges sit right beside the rolling line.
+			if recipe == "gauge":
+				view.add_to_group(HordeCover.HULL_GROUP)
 			view.set_meta(SKIN_META, recipe)
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
 			view.set_meta(RecipeProps.META_FADE, true)
@@ -2665,6 +2677,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		var mast_node := _zip_mast_scene.instantiate() as Node3D
 		mast_node.name = mast_name
 		_dress_grapple_glb(mast_node)
+		HordeCover.register_hull(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
@@ -2684,6 +2697,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 	if flat_dir.length_squared() > 0.01:
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
+	mast.add_to_group(HordeCover.HULL_GROUP)
 	add_child(mast)
 
 
