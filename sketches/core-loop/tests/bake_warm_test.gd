@@ -241,6 +241,11 @@ func _check_covered_draw() -> void:
 	root.disable_3d = true
 	var view := warmer.mount("threat_env", 10)
 	var props := warmer.mount("stage_props", 10)
+	var flood := warmer.mount("flood", 10)
+	var planes := flood.find_children("*", "MeshInstance3D", true, false)
+	var foam := flood.find_children("*", "GPUParticles3D", true, false)
+	t.check("the first flood draws water, crest, boundary and both foam emitters",
+		planes.size() == 3 and foam.size() == 2 and foam.all(func(p): return p.emitting))
 	var single := false
 	var batch := false
 	for child in props.get_children():

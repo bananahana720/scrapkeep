@@ -41,6 +41,9 @@ const ParkProps := preload("res://src/presentation/park_props.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const Natural := preload("res://src/world/events/natural.gd")
+const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
+const WorldFxSpecs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd")
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
@@ -364,6 +367,9 @@ func _queue_stage_extras(world: int, family: String = "", boss: String = "", map
 	if not _scheduled.has("threat_env"):
 		_scheduled["threat_env"] = true
 		_extra_queue.append({"kind": "threat_env"})
+	if map_id in Natural.FOAM_PARKS and not _scheduled.has("flood"):
+		_scheduled["flood"] = true
+		_extra_queue.append({"kind": "flood"})
 	if needs_vent and extra_glbs.has(VENT_GLB) and not _scheduled.has("extra_vent"):
 		_scheduled["extra_vent"] = true
 		_extra_queue.append({"kind": "vent"})
@@ -520,7 +526,34 @@ func _step_extra(step: Dictionary) -> Node3D:
 				_held[gp] = load(gp)
 			return null
 		"threat_env":
+			Threat.Painter.prepare_lane(self)
 			return Threat.Painter.mount_warm_env(self)
+		"flood":
+			var holder := _make_extra_holder("flood")
+			holder.position.y = -10000.0
+			var surface := Natural.WaterSurface.new()
+			surface.vertices = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.FORWARD])
+			Natural.EventGround.mesh_surface(surface, PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP]))
+			var water := Natural.WaterView.new()
+			water.setup(surface)
+			holder.add_child(water)
+			var ink := ShaderMaterial.new()
+			ink.shader = Natural.Crest
+			ink.set_shader_parameter("foam", Natural.FOAM)
+			for mat in [ink, Palette.unshaded(Palette.SANDSTONE)]:
+				var mark := MeshInstance3D.new()
+				mark.mesh = surface.mesh
+				mark.material_override = mat
+				mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(mark)
+			for id in WorldFxSpecs.all_sets()[Natural.FOAM_SET]:
+				var foam := WorldFxKit.build(id)
+				foam.process_mode = Node.PROCESS_MODE_ALWAYS
+				foam.emitting = true
+				foam.preprocess = 0.05
+				holder.add_child(foam)
+			_uncull(holder)
+			return holder
 		"vent":
 			var wp := load("res://src/boss/weak_part.gd") as GDScript
 			if wp == null:
@@ -1039,7 +1072,7 @@ func _process(_delta: float) -> void:
 			if _loading.has(String(step.get("path", ""))):
 				break
 			holder = _step_extra(_extra_queue.pop_front())
-			if holder != null:
+			if holder != null and step.kind != "flood":
 				_position_extra_holder(holder)
 		if holder != null:
 			_show_holder(holder, live, Engine.get_frames_drawn())
