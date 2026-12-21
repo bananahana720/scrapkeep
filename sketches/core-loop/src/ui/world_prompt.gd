@@ -87,6 +87,16 @@ func sign_margin() -> float:
 	return SIGN_MARK + ICON_GAP if _equipment != null else 0.0
 
 
+func set_stakes(pay: Dictionary) -> void:
+	var prize: String = {
+		"starter": "Starter part", "maker": "Maker part", "offense": "High-impact weapon",
+		"movement": "Speed or heat", "curse": "Rare · +1 curse",
+	}[pay.reward_kind]
+	var detail := "+%d for a fast finish" % pay.speed_bonus if pay.has("speed_bonus") else ""
+	detail_range = reach
+	set_parts("%s · +%d cogs" % [prize, pay.cogs], detail, "res_scrap")
+
+
 func set_trade(offer: Dictionary, counter: String) -> void:
 	# A paid crate exposes its grade only. Never bind the prize until it has been won.
 	var mystery: bool = offer.win_kind == "part"

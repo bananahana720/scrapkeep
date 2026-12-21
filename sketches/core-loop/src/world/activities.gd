@@ -98,11 +98,13 @@ const RULES := {
 	},
 	"enemy_camp": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead",
-		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "source": "activity_camp", "where": "camp"},
+		"pay": {"scrap": PAY_SCRAP, "rarities": ["common"], "cogs": 240, "reward_kind": "starter",
+			"fallback_rarities": ["common"], "source": "activity_camp", "where": "camp"},
 	},
 	"ambush_altar": {
 		"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "lobber"], "finishes": "pack_dead",
-		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "source": "activity_ambush", "where": "altar"},
+		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 140, "reward_kind": "curse", "curse": 1,
+			"fallback_rarities": ["rare"], "source": "activity_ambush", "where": "altar"},
 	},
 	"cracked_cache": {
 		"starts": "none", "ring": 5.0, "finishes": "wall_broken", "face": Vector2(0.0, -1.0),
@@ -113,7 +115,8 @@ const RULES := {
 		"starts": "ring", "ring": HoldRelay.RULE["radius"], "finishes": "relay", "pack": ["chaser", "chaser", "lobber"],
 		"waves": 3, "wave_s": 6.0, "pack_gap_s": 0.5, "miniboss_at": 0.35, "miniboss_step": 0.12,
 		"post_out": 26.0, "retry_s": 12.0, "budget": {"start": 6, "per_class": 1, "per_world": 2, "cap": 12},
-		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
+		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 150, "reward_kind": "maker", "maker_policy": "target",
+			"fallback_rarities": PAY_RARITIES, "source": "activity_relay", "where": "relay"},
 	},
 	"stocktake_yard": {
 		"starts": "ring", "ring": 40.0, "finishes": "count", "pack": [], "form": "yard", "arrive_s": 0.4, "out_s": 4.0,
@@ -128,12 +131,14 @@ const RULES := {
 	},
 	"surge_run": {
 		"starts": "ring", "ring": 7.0, "finishes": "surge", "fallback_s": 10.0, "retry_s": 12.0,
-		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "source": "activity_surge", "where": "ball"},
+		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 160, "reward_kind": "movement", "speed_bonus": 100,
+			"fallback_rarities": PAY_RARITIES, "source": "activity_surge", "where": "ball"},
 	},
 	"hauler_bounty": {
 		"starts": "near_or_hit", "ring": 4.0, "wake": 30.0, "leash": 40.0, "return_speed": 9.0, "kind": "plated_brute",
 		"finishes": "brute_dead",
-		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "source": "activity_bounty", "where": "fall"},
+		"pay": {"scrap": PAY_SCRAP, "rarities": PAY_RARITIES, "cogs": 120, "reward_kind": "offense",
+			"fallback_rarities": ["rare"], "source": "activity_bounty", "where": "fall"},
 	},
 }
 
@@ -242,6 +247,7 @@ class Site extends Node3D:
 	var row_id := ""
 	var rule := {}
 	var view
+	var stakes: Label
 	var done := false
 	var started := false
 	var pack: Array = []
@@ -1047,7 +1053,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		s.rule["pack"] = spec.get("pack", s.rule["pack"])
 	elif id in ["hold_the_relay", "ambush_altar"] and not spec.get("pack", []).is_empty():
 		s.rule["pack"] = spec.pack.duplicate()
-	for key in ["rarities", "named"]:
+	for key in ["rarities", "named", "cogs", "reward_kind", "maker_policy", "fallback_rarities", "speed_bonus", "curse"]:
 		if spec_pay.has(key):
 			s.rule["pay"][key] = spec_pay[key]
 	if spec.has("face"):
@@ -1093,6 +1099,8 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		_build_interior(s)
 	if s.rule.finishes == "trade":
 		_build_trade(s)
+	if s.rule.pay.has("reward_kind"):
+		s.stakes = StakeDevices.route_prompt(s, s.rule.pay)
 	s.view.ring.seat(ctx.terrain.height)
 	_range_tree(s, SITE_VIEW_END_M, s.view)
 	return s
@@ -2586,7 +2594,10 @@ func pay_table(s: Site) -> Dictionary:
 		var named := String(pay["named"])
 		if (Parts.rows().has(named) or Parts.is_burden(named)) and ctx.stages.part_in_play(named):
 			return {"named": named, "rarities": [Parts.rarity_of(named)]}
-	return {"named": "", "rarities": ItemGen.resolve_rarities(pay.get("rarities", ["common"]))}
+	var rarities := ItemGen.resolve_rarities(pay.get("rarities", ["common"]))
+	if pay.get("reward_kind") in ["curse", "offense"] and "rare" in rarities:
+		rarities.erase("common")
+	return {"named": "", "rarities": rarities}
 
 
 func stand_odds(s: Site) -> Dictionary:
@@ -2644,13 +2655,15 @@ func _finish(s: Site, at: Vector3) -> void:
 		elif s.yard != null:
 			s.pickup_parts = s.reward_parts.duplicate()
 			s.pickup_part = String(s.pickup_parts[0]) if not s.pickup_parts.is_empty() else ""
-		elif s.relay != null:
-			s.pickup_parts = _roll_many(s.id, table["rarities"], s.relay.rewards())
+		elif s.rule.pay.has("reward_kind"):
+			s.pickup_parts = _route_parts(s, table.rarities)
 			s.pickup_part = String(s.pickup_parts[0]) if not s.pickup_parts.is_empty() else ""
 		elif far_rung(s):
 			s.pickup_part = _far_roll(s)
 		else:
 			s.pickup_part = _roll(_luck_id(s), table["rarities"])
+	if s.stakes != null and not s.rule.pay.has("curse"):
+		s.stakes.set_parts("")
 	if s.pickup_part != "":
 		s.pickup = ActivityView.gem(String(s.rule.cue.view) if s.rule.has("bundle") or s.yard != null else s.id)
 		s.add_child(s.pickup)
@@ -2674,11 +2687,49 @@ func _pay_piece() -> void:
 	_piece_paid = true
 
 
+func _route_parts(s: Site, rarities: Array) -> Array:
+	var pay: Dictionary = s.rule.pay
+	var run = ctx.run
+	var count: int = s.relay.rewards() if s.relay != null else 1
+	if pay.reward_kind in ["starter", "curse"]:
+		return _roll_many(_luck_id(s), rarities, count)
+	var pool := Parts.offer_pool(run.class_id(), rarities).filter(func(key): return not Parts.maxed(key, run.parts))
+	if pay.get("maker_policy") == "target":
+		var maker: String = ctx.build.maker_target()
+		if maker != "":
+			pool = pool.filter(func(key): return Parts.maker_of(key) == maker)
+	elif pay.reward_kind == "offense":
+		pool = pool.filter(func(key): return Parts.bucket_of(key) == "weapon" and Parts.is_high_impact(key))
+	elif pay.reward_kind == "movement":
+		pool = pool.filter(func(key): return Parts.bucket_of(key) == "movement" or "heat" in Parts.tags_of(key))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Interact.luck_seed(ctx.rng.seed, run.run_id, run.stage, _luck_id(s))
+	var picks := []
+	if not pool.is_empty():
+		pool.sort()
+		picks.append(pool[rng.randi_range(0, pool.size() - 1)])
+	if picks.size() < count:
+		var fallback: Array = pay.fallback_rarities if picks.is_empty() else rarities
+		picks.append_array(Parts.roll(rng, fallback, run.class_id(), run.parts, count - picks.size(), picks))
+	return picks
+
+
 func _pay_scrap(s: Site, at: Vector3) -> void:
-	var amount := int(s.rule["pay"].get("scrap", 0))
+	var pay: Dictionary = s.rule.pay
+	var amount := int(pay.get("scrap", 0))
 	if amount > 0:
 		ctx.run.add_scrap(amount, at)
-		ctx.run.add_cogs(amount)
+	var cogs := int(pay.get("cogs", amount))
+	if pay.has("speed_bonus") and s.course != null:
+		var model = s.course.model
+		# Keep more than the starting lead over the flood.
+		if model.gate_distances[-1] - model.front > -model.front_start:
+			cogs += int(pay.speed_bonus)
+	ctx.run.add_cogs(cogs)
+	if s.stakes != null:
+		s.stakes.set_parts("")
+	if pay.has("curse") and s.pickup_taken:
+		ctx.run.add_curse("altar_%d_%s" % [ctx.run.stage, s.row_id], int(pay.curse), "trade_pocket")
 
 
 func _luck_id(s: Site) -> String:

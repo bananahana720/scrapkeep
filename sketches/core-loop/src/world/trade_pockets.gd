@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Library := preload("res://src/world/pockets/pocket_library.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const FAMILIES := {
 	"risk": ["blood_counter", "curse_counter", "sacrifice_counter", "scrap_counter"],
@@ -22,6 +23,7 @@ const GAMBLE_HIGH_RARITIES := ["rare", "relic"]
 
 const OVERTIME_CONTRACT := "overtime_contract"
 const SALVAGE_AUCTION := "salvage_auction"
+const BIDS := [40, 90, 160]
 const CONTRACT_META := "w50_trade_contracts"
 const CONTRACTS := {
 	OVERTIME_CONTRACT: {
@@ -40,9 +42,9 @@ const CONTRACTS := {
 		"name": "Scrap Auction",
 		"family": "safe",
 		"interior_base": "rivet_counter",
-		"min_bid": 40,
-		"rare_threshold": 90,
-		"relic_threshold": 160,
+		"min_bid": BIDS[0],
+		"rare_threshold": BIDS[1],
+		"relic_threshold": BIDS[2],
 		"line": "Name your cogs. Highest bid takes the crate.",
 	},
 }
@@ -69,7 +71,11 @@ static func draw(mem: Dictionary, stage: int, rng: RandomNumberGenerator, full_h
 	var family := "safe" if rng.randf() < float(modifiers.safe_share) else "risk"
 	var id: String
 	var sacrifice_odds := SACRIFICE_CHANCE + (FULL_HEALTH_BUMP if full_health else 0.0)
-	if family == "risk":
+	var world := ParkDefs.world_of(stage)
+	if world > 1:
+		var counters := Library.trade_ids(world)
+		id = counters[rng.randi_range(0, counters.size() - 1)]
+	elif family == "risk":
 		var roll := rng.randf()
 		if roll < CURSE_CHANCE:
 			id = "curse_counter"
@@ -299,8 +305,14 @@ static func _offer_ok(offer, entrance: int) -> bool:
 	if not offer is Dictionary or not _stage_ok(offer.get("stage"), entrance):
 		return false
 	var family = offer.get("family")
-	if not family is String or not FAMILIES.has(family) or offer.get("interior_id") not in FAMILIES[family]:
+	if not family is String or not FAMILIES.has(family):
 		return false
+	# Older runs drew the original eight counters in every world.
+	var counter = offer.get("interior_id")
+	if counter not in FAMILIES[family]:
+		var world := ParkDefs.world_of(int(offer.stage))
+		if world == 1 or counter not in Library.trade_ids(world):
+			return false
 	for key in ["curse", "sacrifice", "full_health_bump"]:
 		if not offer.get(key) is bool:
 			return false
@@ -372,6 +384,7 @@ static func empty_contracts(stage := 0) -> Dictionary:
 	return {
 		"stage": stage,
 		"overtime_signed": false,
+		"signed_at_s": 0.0,
 		"overtime_settled": false,
 		"auction_spent": false,
 		"auctions_won": 0,
@@ -385,6 +398,7 @@ static func contracts_to_doc(raw) -> Dictionary:
 	var doc := {
 		"stage": int(raw.get("stage", 0)),
 		"overtime_signed": bool(raw.get("overtime_signed", false)),
+		"signed_at_s": float(raw.get("signed_at_s", 0.0)),
 		"overtime_settled": bool(raw.get("overtime_settled", false)),
 		"auction_spent": bool(raw.get("auction_spent", false)),
 		"auctions_won": int(raw.get("auctions_won", 0)),
@@ -401,6 +415,7 @@ static func contracts_from_doc(doc) -> Dictionary:
 	return {
 		"stage": int(doc.get("stage", 0)),
 		"overtime_signed": bool(doc.get("overtime_signed", false)),
+		"signed_at_s": float(doc.get("signed_at_s", 0.0)),
 		"overtime_settled": bool(doc.get("overtime_settled", false)),
 		"auction_spent": bool(doc.get("auction_spent", false)),
 		"auctions_won": int(doc.get("auctions_won", 0)),
@@ -420,6 +435,9 @@ static func validate_contracts_doc(doc, entrance: int) -> String:
 			return "invalid trade contracts flag: " + key
 	if bool(doc["overtime_settled"]) and not bool(doc["overtime_signed"]):
 		return "invalid trade contracts: overtime settled without signing"
+	var signed_at = doc.get("signed_at_s", 0.0)
+	if typeof(signed_at) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(signed_at) or signed_at < 0.0:
+		return "invalid trade contract signing time"
 	var won = doc.get("auctions_won")
 	if not (typeof(won) == TYPE_INT or typeof(won) == TYPE_FLOAT) or not is_finite(won) or won < 0 or won != floorf(won):
 		return "invalid trade contracts auctions_won"
@@ -444,18 +462,12 @@ static func _contract_state(run) -> Dictionary:
 
 static func contract_status(run) -> Dictionary:
 	if run == null:
-		return {"stage": 0, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
+		return empty_contracts()
 	var cur := int(run.stage)
 	var raw = run.trade_contracts if "trade_contracts" in run else null
 	if not (raw is Dictionary) or int(raw.get("stage", -1)) != cur:
-		return {"stage": cur, "overtime_signed": false, "overtime_settled": false, "auction_spent": false, "auctions_won": 0}
-	return {
-		"stage": cur,
-		"overtime_signed": bool(raw.get("overtime_signed", false)),
-		"overtime_settled": bool(raw.get("overtime_settled", false)),
-		"auction_spent": bool(raw.get("auction_spent", false)),
-		"auctions_won": int(raw.get("auctions_won", 0)),
-	}
+		return empty_contracts(cur)
+	return contracts_from_doc(raw)
 
 
 static func sign_overtime_contract(run) -> Dictionary:
@@ -465,6 +477,7 @@ static func sign_overtime_contract(run) -> Dictionary:
 	if bool(st.get("overtime_signed", false)):
 		return {"ok": false, "reason": "already_signed"}
 	st["overtime_signed"] = true
+	st["signed_at_s"] = run.stage_time
 	st["overtime_settled"] = false
 	var row: Dictionary = CONTRACTS[OVERTIME_CONTRACT]
 	return {"ok": true, "contract": OVERTIME_CONTRACT, "time_limit_s": float(row["time_limit_s"]), "payout_cogs": int(row["payout_cogs"])}
@@ -480,7 +493,8 @@ static func settle_overtime_contract(run, clear_seconds: float, at := Vector3.ZE
 		return {"ok": false, "reason": "already_settled"}
 	st["overtime_settled"] = true
 	var row: Dictionary = CONTRACTS[OVERTIME_CONTRACT]
-	if clear_seconds >= 0.0 and clear_seconds <= float(row["time_limit_s"]):
+	var elapsed := clear_seconds - float(st.get("signed_at_s", 0.0))
+	if elapsed >= 0.0 and elapsed <= float(row["time_limit_s"]):
 		var payout := int(row["payout_cogs"])
 		if run.has_method("curse_payout_bonus"):
 			payout = roundi(float(payout) * (1.0 + float(run.curse_payout_bonus())))
@@ -499,7 +513,7 @@ static func settle_overtime_contract(run, clear_seconds: float, at := Vector3.ZE
 	var floor_hp: float = ceilf(float(run.max_hp) * float(row["floor_share"]))
 	var want_loss: float = round(float(run.max_hp) * float(row["penalty_hp_share"]))
 	var actual_loss: float = maxf(0.0, minf(want_loss, float(run.hp) - floor_hp))
-	run.hp = maxf(floor_hp, float(run.hp) - actual_loss)
+	run.hp -= actual_loss
 	run.since_damage = 0.0
 	st["contract_curses"] = int(st.get("contract_curses", 0)) + 1
 	if run.has_method("add_curse"):
@@ -528,14 +542,12 @@ static func bid_salvage_auction(run, bid_cogs: int, rng: RandomNumberGenerator =
 		roll_rng.seed = hash([run.run_seed, run.stage, "salvage_auction", bid_cogs, int(st.get("auctions_won", 0))])
 	var picks: Array = PartsScript.roll_high_impact(roll_rng, rarities, run.class_id(), run.parts, 1, [], {}, int(run.stage), relic_bid) \
 		if high_bid else PartsScript.roll(roll_rng, rarities, run.class_id(), run.parts, 1)
-	if picks.is_empty():
-		picks = PartsScript.roll(roll_rng, ["common", "rare"], run.class_id(), run.parts, 1)
-	if picks.is_empty():
+	if picks.is_empty() or (high_bid and not PartsScript.is_high_impact(picks[0])):
 		return {"ok": false, "reason": "empty_pool"}
 	if not run.spend_cogs(bid_cogs):
 		return {"ok": false, "reason": "cant_afford"}
 	var part_id := String(picks[0])
-	run.add_part(part_id, "salvage_auction")
 	st["auction_spent"] = true
 	st["auctions_won"] = int(st.get("auctions_won", 0)) + 1
+	run.add_part(part_id, "salvage_auction")
 	return {"ok": true, "contract": SALVAGE_AUCTION, "bid": bid_cogs, "part_id": part_id, "rarities": rarities, "high_impact": high_bid}

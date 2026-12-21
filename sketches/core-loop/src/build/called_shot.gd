@@ -132,31 +132,29 @@ func _physics_process(delta: float) -> void:
 
 func _step_window(delta: float) -> void:
 	window_left -= delta
-	var holding: bool = ctx.player.intent.brake_held and _line_free() and _aiming()
-	if holding:
-		held_s += delta
-	elif held_s > 0.0:
-		_release()
-		return
-	_show(showing(held_s), false)
-	if window_left <= 0.0 and held_s <= 0.0:
+	held_s = held_s + delta if _line_free() and _aiming() else 0.0
+	if window_left <= 0.0:
 		state = "closed"
 		_show("", false)
 		changed.emit(state, called)
-
-
-func _release() -> void:
-	var verb := showing(held_s)
-	held_s = 0.0
-	if verb == "":
-		_show("", false)
 		return
-	called = verb
+	_show(showing(held_s), false)
+
+
+func can_call() -> bool:
+	return state == "window" and showing(held_s) != "" and _line_free() and _aiming()
+
+
+func call_shot() -> bool:
+	if not can_call():
+		return false
+	called = showing(held_s)
 	state = "called"
 	LoopTally.note(ctx.run, "called_shot")
 	_show(called, true)
 	ctx.events.world_fact.emit("shot_called", _stamp.global_position)
 	changed.emit(state, called)
+	return true
 
 
 func _line_free() -> bool:
@@ -259,7 +257,7 @@ func _show(verb: String, inked: bool) -> void:
 		_sub.modulate = Palette.BRASS
 	else:
 		var urgent := window_left <= URGENT_WINDOW_S
-		_sub.text = "%s · %.1fs" % [stake, maxf(window_left, 0.0)]
+		_sub.text = "%s · Interact to call · Risk 1 core · %.1fs" % [stake, maxf(window_left, 0.0)]
 		_sub.modulate = Palette.RUST if urgent else STAMP_INK
 	_sub.outline_modulate = Color(0.06, 0.05, 0.05, 0.96)
 
