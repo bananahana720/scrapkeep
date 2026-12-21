@@ -94,7 +94,7 @@ const ENDING := {
 		"Tally laid the three leaves beside the repair sheet. The torn edges fit.",
 	],
 	"sign": "Return trip entered. We filled in the time ourselves. Filed by the bay crew.",
-	"free_roll": {"seconds": 60.0, "skippable": true, "blocking": false},
+	"free_roll": {"skippable": true, "blocking": false},
 }
 
 static func row(world: int) -> Dictionary:
