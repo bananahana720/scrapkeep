@@ -112,6 +112,8 @@ vec4 triplanar_texture(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_pos
 }
 #endif
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
 	if (drive == 1) {
 		float r = length(offset);
@@ -134,4 +136,7 @@ void fragment() {
 	ALBEDO = albedo_tex.rgb;
 	ALPHA *= albedo_tex.a * mix(1.0, alpha_scale, scaled) * mix(1.0, threat_fill_scale, governed)
 			* smoothstep(lens.x, lens.y, length(VERTEX));
+	// A lane can wrap vertically up the bank behind the pilot. Open
+	// that wall in step with the bank. Leave the deck paint intact.
+	ALPHA *= chase_coverage(VERTEX, VIEW_MATRIX);
 }

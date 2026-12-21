@@ -1,0 +1,171 @@
+{
+  "schema": "scrapkeep-phase5-music-contract/1",
+  "goal": "Wire in, orchestrate, and verify every fighting, exploring, and chill ACE Music and renovation theme across default Park and 3D Camp gameplay, with automatic worktree Ogg stem hydration, zero unreferenced packs, 81/81 live radio discovery routes, bar-aligned transitions, and zero synth-fallback regressions.",
+  "global_invariants": {
+    "momentum_sacred": "Never pause gameplay, brake the rolling ball, clamp camera aim, or hijack velocity for any music cue, station breather, or trade-pocket lounge shift.",
+    "bar_grid_and_continuity": "Commit adaptive pack swaps on bar boundaries (next_bar()); preserve #1603/#1604 4-bar written builds once per fight attempt and seamless Phase 4 Breakaway/Chase loop continuity; quarantine off-grid waking_final and euro_mind_final from live escalation.",
+    "deep_modules_and_data": "Encode boss ladders, roam alternates, Park event mappings, Title rotation, Camp zones, and radio unlock rules in declarative data tables on owning modules; zero if map_id == switches or cross-module underscore reach-ins.",
+    "attribution_and_stems": "Every fresh worktree and movie capture sandbox hydrates all 768/768 STEMS.sha256 .ogg files cleanly without dirtying git status; every pack with made_with: ace-music-v1-flash (including miniboss) surfaces mandatory ACE Music V1 Flash credit.",
+    "determinism_and_clocks": "Reset all static and module audio state in _reset()/reset_for_tests() for --shuffle runs; pass 60/90/120 Hz multi-clock checks; preserve content_registry.gd digests and monotonic non-increase on sketch-lint.baseline.json."
+  },
+  "slices": {
+    "5.1A": {
+      "title": "Worktree & Gauntlet Real-Ogg Stem Preflight + 81/81 Radio Catalogue & 19/19 Cache Spots",
+      "owned_files": [
+        "scripts/stems-sync.mjs",
+        "scripts/ensure-node-modules.mjs",
+        "scripts/gauntlet/eyes.mjs",
+        "scripts/dev-console.mjs",
+        "sketches/core-loop/assets/radio/catalogue.json",
+        "sketches/core-loop/assets/radio/cache_spots.json",
+        "sketches/core-loop/tools/radio_cache_spots.gd",
+        "sketches/core-loop/src/core/radio_takes.gd",
+        "sketches/core-loop/src/world/radio_cache.gd"
+      ],
+      "owned_test_globs": [
+        "scripts/*stems-sync*.test.mjs",
+        "scripts/*ensure-node-modules*.test.mjs",
+        "scripts/gauntlet/*.test.mjs",
+        "sketches/core-loop/tests/radio_*_test.gd",
+        "sketches/core-loop/tests/radio_*_test.gd.uid"
+      ]
+    },
+    "5.1B": {
+      "title": "Adaptive Fighting, Exploring & Chill Score Orchestration Across Parks, 4-Phase Bosses & 3D Camp",
+      "owned_files": [
+        "sketches/core-loop/src/presentation/music_rows.gd",
+        "sketches/core-loop/src/presentation/phase_music.gd",
+        "sketches/core-loop/src/presentation/mix_rows.gd",
+        "sketches/core-loop/src/presentation/music_engine.gd",
+        "sketches/core-loop/src/presentation/tune_moments.gd",
+        "sketches/core-loop/src/presentation/music_credit.gd",
+        "sketches/core-loop/src/presentation/set_director.gd",
+        "sketches/core-loop/src/presentation/audio.gd",
+        "sketches/core-loop/src/presentation/ace_sequencer.gd",
+        "sketches/core-loop/src/core/tune_rows.gd",
+        "sketches/core-loop/src/boss/waking_floors.gd",
+        "sketches/core-loop/src/boss/waking_attacks.gd",
+        "sketches/core-loop/src/boss/waking.gd",
+        "sketches/core-loop/src/boss/mind_attacks.gd",
+        "sketches/core-loop/src/boss/mind.gd",
+        "sketches/core-loop/src/combat/combat.gd",
+        "sketches/core-loop/src/world/world.gd",
+        "sketches/core-loop/src/world/camp_hub.gd",
+        "sketches/core-loop/src/world/camp_trial.gd",
+        "sketches/core-loop/src/world/camp_ring.gd",
+        "sketches/core-loop/src/world/event_director.gd",
+        "sketches/core-loop/src/world/activities.gd",
+        "sketches/core-loop/src/world/ambush_altar.gd",
+        "sketches/core-loop/src/world/trade_pockets.gd",
+        "sketches/core-loop/src/world/interact.gd",
+        "sketches/core-loop/src/build/stations.gd",
+        "sketches/core-loop/src/ui/screens.gd",
+        "sketches/core-loop/src/ui/camp_menu.gd"
+      ],
+      "owned_test_globs": [
+        "sketches/core-loop/tests/*music*_test.gd",
+        "sketches/core-loop/tests/*music*_test.gd.uid",
+        "sketches/core-loop/tests/*audio*_test.gd",
+        "sketches/core-loop/tests/*audio*_test.gd.uid",
+        "sketches/core-loop/tests/*ace*_test.gd",
+        "sketches/core-loop/tests/*ace*_test.gd.uid",
+        "sketches/core-loop/tests/*phase*_test.gd",
+        "sketches/core-loop/tests/*phase*_test.gd.uid",
+        "sketches/core-loop/tests/*tune*_test.gd",
+        "sketches/core-loop/tests/*tune*_test.gd.uid",
+        "sketches/core-loop/tests/*jukebox*_test.gd",
+        "sketches/core-loop/tests/*jukebox*_test.gd.uid",
+        "sketches/core-loop/tests/warden_keeps_flat_run_loop_test.gd",
+        "sketches/core-loop/tests/warden_keeps_flat_run_loop_test.gd.uid",
+        "sketches/core-loop/tests/mix_rows_test.gd",
+        "sketches/core-loop/tests/mix_rows_test.gd.uid",
+        "sketches/core-loop/tests/set_director_test.gd",
+        "sketches/core-loop/tests/set_director_test.gd.uid",
+        "sketches/core-loop/tests/title_theme_test.gd",
+        "sketches/core-loop/tests/title_theme_test.gd.uid",
+        "sketches/core-loop/tests/dig_combat_test.gd",
+        "sketches/core-loop/tests/dig_combat_test.gd.uid",
+        "sketches/core-loop/tests/highdraft_combat_test.gd",
+        "sketches/core-loop/tests/highdraft_combat_test.gd.uid",
+        "sketches/core-loop/tests/elite_affix_test.gd",
+        "sketches/core-loop/tests/elite_affix_test.gd.uid",
+        "sketches/core-loop/tests/camp_*_test.gd",
+        "sketches/core-loop/tests/camp_*_test.gd.uid"
+      ]
+    }
+  },
+  "requirements": [
+    {
+      "id": "P5-MUS-01",
+      "slice": "5.1A",
+      "summary": "Worktree deps and Gauntlet/dev-console movie preflights automatically sync all 768/768 STEMS.sha256 .ogg files (with music-reno/canonical-oggs in defaultSources and fast hardlink-or-copy) while keeping git status clean",
+      "probe_key": "worktree_stems_and_preflight"
+    },
+    {
+      "id": "P5-MUS-02",
+      "slice": "5.1A",
+      "summary": "All 81/81 radio catalogue takes validate with 19/19 cache spots placed in cache_spots.json and radio_cache_spots.gd (including take-brindles-bolero on park_flume), zero off-grid or shadowed fallback heard targets, zero impossible single-run stage launch/relay rules, and normalized Park event/milestone matching",
+      "probe_key": "radio_cache_spots_and_catalogue_data"
+    },
+    {
+      "id": "P5-MUS-03",
+      "slice": "5.1B",
+      "summary": "All 154/154 pack directories in assets/music_ace (including roam_spillway, roam_dig, roam_highdraft, and anthem_champion_heavy) resolve through MusicRows with zero unreferenced packs and zero synth-fallback warnings when stems are present",
+      "probe_key": "zero_unreferenced_packs_and_ace_ready"
+    },
+    {
+      "id": "P5-MUS-04",
+      "slice": "5.1B",
+      "summary": "All 3 Colossal Bosses (Brindle, The Waking, The Mind) uncap Phase 4 across WakingFloors.music_phase, MindAttacks.anthem_phase, Audio._follow_brindle, MixRows boss_4, and MusicEngine section 4 while preserving #1603/#1604 3-anthem builds and seamless Phase 4 Breakaway/Chase continuity",
+      "probe_key": "colossal_boss_four_phase_breakaway"
+    },
+    {
+      "id": "P5-MUS-05",
+      "slice": "5.1B",
+      "summary": "Director-spawned affixed elites in normal default runs carry their affix when Audio evaluates enemy_spawned (triggering champion-hype -> anthem-champion at <=1/3 HP), and Overtime Champions escalate to anthem-champion-heavy when available",
+      "probe_key": "champion_default_spawn_and_overtime_heavy"
+    },
+    {
+      "id": "P5-MUS-06",
+      "slice": "5.1B",
+      "summary": "All 4 minibosses (miniboss, rogue_crane, rogue_skip, rogue_tender) isolate fight_phase_changed escalation strictly to matching fight_id, and TuneRows/MusicCredit/spin('miniboss') resolve the ACE Music V1 Flash miniboss pack and credit",
+      "probe_key": "miniboss_isolation_and_ace_credit"
+    },
+    {
+      "id": "P5-MUS-07",
+      "slice": "5.1B",
+      "summary": "Engaging any Warden during modifier-par, modifier-curse, secret-dig-dub, secret-highdraft-rain, or roam-* exploration hands over on next_bar() to the stage's 8-clip combat pack (ace.flat == false) and restores the displaced bed after beacon_unsealed",
+      "probe_key": "warden_combat_handoff_all_runs"
+    },
+    {
+      "id": "P5-MUS-08",
+      "slice": "5.1B",
+      "summary": "Park floods, dust_devils, stampede/raid detours, hold_the_relay, surge_run, and round_arena resolve their authored event packs without renaming save IDs; active timed par/Double Shift contracts trigger modifier-par; Park milestone/ambush wins emit radio unlock signals; and Overtime rings 1..3 step SetDirector energy floors monotonically",
+      "probe_key": "park_events_detours_par_and_overtime_rings"
+    },
+    {
+      "id": "P5-MUS-09",
+      "slice": "5.1B",
+      "summary": "roam-spillway, roam-dig, and roam-highdraft orchestrate post-Warden open-park roam and repeat-attempt stage exploration across Worlds 1-3 with speed/chain stem faders, bar-aligned Warden combat handoff across 60/90/120 Hz, and 6/6 landmark 0.8/0.7 spatial hysteresis",
+      "probe_key": "exploring_roam_packs_and_landmarks"
+    },
+    {
+      "id": "P5-MUS-10",
+      "slice": "5.1B",
+      "summary": "All 5 Title/Summary packs (title-a initial boot, title-b boss/cannon showcase, title-c post-victory Title return, title post-run rotation, and summary) are reachable with full packs on disk and discoverable by TuneEar",
+      "probe_key": "chill_title_and_summary_repertoire"
+    },
+    {
+      "id": "P5-MUS-11",
+      "slice": "5.1B",
+      "summary": "3D CampHub orchestrates camp yard, CampTrial -> camp-course (clearing UNWIRED and emitting movement_course), CampRing -> event-arena (clearing PARTLY_WIRED), Moss Stall/overlays -> moss-shop, and moss_jukebox -> bay_jukebox/secret-after-hours; rolling Stations commits emit fabricator_used -> fabricator and calm TradePockets activate lounge stems with zero ball braking",
+      "probe_key": "chill_camp_hub_and_hybrid_economy_breathers"
+    },
+    {
+      "id": "P5-MUS-12",
+      "slice": "5.1B",
+      "summary": "Audio and music module _reset()/reset_for_tests() clear all Phase 5 state deterministically across shuffled 60/90/120 Hz runs, and built-in planted-fault checks prove rejection of missing stems, 3-phase boss clamps, flat Warden modifier loops, and missing miniboss ACE credit",
+      "probe_key": "shuffle_multiclock_determinism_and_planted_faults"
+    }
+  ]
+}

@@ -435,6 +435,7 @@ func _stage_table():
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Combat"
+	process_priority = 92  # after the picture and companion have settled
 	ctx.spawner = self
 	ctx.root.set_meta("combat_reaction_dispatch", true)
 	ctx.root.set_meta("horde_active", false)
@@ -460,6 +461,12 @@ func setup(ctx_ref) -> void:
 		if _last_flight_breaks_props:
 			_last_flight_breaks_props = false
 			ctx.break_props(at, _last_flight_break_radius, _last_flight_weapon)
+	bolts.on_world_hit = func(bolt: Dictionary, collider: Object, at: Vector3, _normal: Vector3):
+		if ctx != null and ctx.destructibles != null and is_instance_valid(ctx.destructibles) \
+				and collider is Node and (collider as Node).has_meta("destructible_id") \
+				and ctx.destructibles.has_method("on_damage"):
+			ctx.destructibles.on_damage(at, float(bolt.get("radius", 0.4)) + 0.6, float(bolt.get("damage", 0.0)),
+				String(bolt.get("weapon", "damage")), bolt.get("dir", Vector3.FORWARD))
 	bolts.on_bounce = _on_bolt_bounce
 	bolts.on_flight = _on_bolt_flight
 	sticky = Sticky.new()
@@ -1870,12 +1877,13 @@ func tick_kill_count() -> int:
 func _process(_delta: float) -> void:
 	var count := spatial_hash.size()
 	horde_pool.present_proxies(count >= HORDE_NEAR_CAP * 2)
-	if ctx != null and count > 0 and ctx.player is Node3D and ctx.player.has_method("shown_position"):
+	if ctx != null and ctx.player is Node3D and ctx.player.has_method("shown_position"):
 		var ball: Vector3 = ctx.player.shown_position()
-		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, count > HORDE_NEAR_CAP)
-		var camera := get_viewport().get_camera_3d() if count > HORDE_NEAR_CAP else null
+		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
+		var camera := get_viewport().get_camera_3d()
 		if camera != null:
-			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS)
+			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS,
+				get_tree().get_nodes_in_group(HordeCover.HULL_GROUP))
 			return
 	else:
 		EnemyModelKit.set_ball_silhouette(Vector3.ZERO, 0.0)

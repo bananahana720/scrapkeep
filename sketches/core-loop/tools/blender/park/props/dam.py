@@ -113,7 +113,7 @@ def gate_wheelhouse(p, v, rng):
         p.box((0.2, 0.12, 1.9 if not door else 1.75), (x, -1.3, 1.35 if not door else 1.275),
               tint(mix(PETROL, "bone", 0.2) if door else PETROL, rng), jit=0.004)
     for z in (0.7, 1.9):
-        p.beam((-1.78, -1.38, z), (1.78, -1.38, z), 0.1, mix(PETROL, "charcoal", 0.3), h=0.08)
+        p.beam((-1.78, -1.34, z), (1.78, -1.34, z), 0.1, mix(PETROL, "charcoal", 0.3), h=0.08)
     rise, half, rows, segs = 0.75, 1.85, 8, 6
     theta = math.atan2(rise, half)
     seg_len = 3.9 / segs
@@ -127,17 +127,17 @@ def gate_wheelhouse(p, v, rng):
                 dip = sag * (1 - (x / 1.95) ** 2) * (0.35 + 0.65 * t)
                 slope = math.atan2(sag * 2 * x / 1.95 ** 2, 1.0) if sag else 0.0
                 p.box((seg_len + 0.02, 0.5, 0.07),
-                      (x, s * half * (1 - t), 2.35 + rise * t - dip),
+                      (x, s * half * (1 - t), 2.23 + rise * t - dip),
                       tint(C["timber_grey"] if (r + j) % 3 else C["timber_dark"], rng, 0.07),
                       rot=(-s * theta, slope, 0), jit=0.005)
     for j in range(5):
         x = -1.9 + j * 0.95
         dip = sag * (1 - (x / 1.95) ** 2) * 0.4
         for s in (-1, 1):
-            p.beam((x, s * half, 2.3), (x, 0, 2.3 + rise - dip - 0.05), 0.11, C["timber_dark"], h=0.09)
-    p.beam((-1.95, 0, 2.3 + rise - 0.02), (1.95, 0, 2.3 + rise - 0.02 - (sag * 0.4)), 0.14, C["timber_dark"])
+            p.beam((x, s * half, 2.22), (x, 0, 2.23 + rise - dip - 0.05), 0.11, C["timber_dark"], h=0.09)
+    p.beam((-1.95, 0, 2.23 + rise - 0.02), (1.95, 0, 2.23 + rise - 0.02 - (sag * 0.4)), 0.14, C["timber_dark"])
     if v == "b":
-        p.ico(0.8, (-0.15, -0.5, 2.55), C["canvas_dark"], scale=(1.5, 1.0, 0.22), rot=(0.4, 0, 0.1), style="soft")
+        p.ico(0.8, (-0.15, -0.5, 2.45), C["canvas_dark"], scale=(1.5, 1.0, 0.22), rot=(0.4, 0, 0.1), style="soft")
         p.box((1.6, 0.26, 0.07), (-0.6, -1.95, 0.1), C["timber_grey"], rot=(0, 0, 0.35))
         p.box((1.2, 0.24, 0.07), (0.3, -2.1, 0.22), C["timber_dark"], rot=(0.05, 0, -0.5))
         p.box((1.0, 0.22, 0.07), (-1.8, -1.85, 0.07), C["timber_pale"], rot=(0, 0, 1.2))
@@ -145,8 +145,8 @@ def gate_wheelhouse(p, v, rng):
         p.ico(0.45, (-1.3, -1.7, 0.3), C["canvas"], scale=(1.0, 0.8, 0.7), style="soft")
     wx, wy, wz, wr = 0.95, -1.72, 1.35, 0.78
     face = (math.pi / 2, 0, 0)
-    p.box((0.34, 0.3, 1.5), (wx, -1.5, 1.1), C["timber_dark"])
-    p.cyl(0.09, 0.5, (wx, -1.65, wz), C["iron"], segs=8, rot=face)
+    p.box((0.34, 0.44, 1.9), (wx, -1.46, 0.95), C["timber_dark"])
+    p.cyl(0.09, 0.68, (wx, -1.56, wz), C["iron"], segs=8, rot=face)
     p.torus(wr, 0.075, (wx, wy, wz), OXIDE, rot=face, major=16, minor=6)
     p.cyl(0.2, 0.2, (wx, wy, wz), C["iron"], segs=10, rot=face, style="round")
     for k in range(8):
@@ -158,14 +158,14 @@ def gate_wheelhouse(p, v, rng):
         p.cyl(0.06, 0.28, (wx + (wr + 0.02) * math.cos(a), wy - 0.05, wz + (wr + 0.02) * math.sin(a)),
               C["timber_dark"], segs=6, rot=face)
     ring_x = wx - 0.05
-    p.ring(0.05, 0.12, 0.08, (ring_x, -1.85, 0.5), C["iron"], segs=8, rot=(math.pi / 2, 0, 0))
+    p.ring(0.05, 0.12, 0.08, (ring_x, -1.72, 0.5), C["iron"], segs=8, rot=(math.pi / 2, 0, 0))
     if v == "a":
-        p.chain((wx, wy - 0.12, wz + wr), (ring_x, -1.85, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.3)
-        p.chain((wx + wr, wy - 0.12, wz), (ring_x + 0.1, -1.85, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.35)
+        p.chain((wx, wy - 0.12, wz + wr), (ring_x, -1.72, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.3)
+        p.chain((wx + wr, wy - 0.12, wz), (ring_x + 0.1, -1.72, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.35)
     else:
         p.chain((wx, wy - 0.12, wz + wr), (ring_x + 0.4, -2.3, 0.1), C["cable"], link=0.12, radius=0.022, sag=0.3)
-        p.chain((wx + wr, wy - 0.12, wz), (ring_x, -1.85, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.3)
-    p.box((0.22, 0.14, 0.26), (wx + 0.02, wy - 0.18, wz + 0.3), C["iron"], style="hard_smooth")
+        p.chain((wx + wr, wy - 0.12, wz), (ring_x, -1.72, 0.55), C["cable"], link=0.12, radius=0.022, sag=0.3)
+    p.box((0.22, 0.14, 0.26), (wx + 0.02, wy + 0.04, wz + 0.3), C["iron"], style="hard_smooth")
     p.cyl(0.07, 0.9, (-1.0, -2.35, 0.07), C["timber_dark"], segs=6, rot=(0, math.pi / 2, 0.3))
     p.cyl(0.13, 0.32, (-0.5, -2.2, 0.13), C["iron"], segs=8, rot=(0, math.pi / 2, 0.3), style="hard_smooth")
 
@@ -258,7 +258,7 @@ def rock(p, x, y, r, rng, col="sandstone", sc=(1.2, 1.0, 0.55)):
 def mixer_wreck(p, v, rng):
     p = Sc(p, 1.1)
     dz = -0.75 if v == "c" else 0.0
-    p.box((1.5, 7.6, 0.34), (0, 0.3, 0.88 + dz), "iron", style="hard_smooth")
+    p.box((1.5, 7.6, 0.42), (0, 0.3, 0.82 + dz), "iron", style="hard_smooth")
     p.box((2.1, 7.0, 0.1), (0, 0.4, 1.12 + dz), "charcoal", style="hard_smooth")
     for y in (-2.7, 1.5, 2.85):
         p.cyl(0.11, 2.2, (0, y, 0.6 + dz), "iron", segs=8, rot=(0, math.pi / 2, 0), style="round")
@@ -323,13 +323,15 @@ def mixer_wreck(p, v, rng):
         pts = [ax(0.7 + t * 0.28, ph + t * 0.7, rad(0.7 + t * 0.28) + 0.04) for t in range(12)]
         for a, b in zip(pts, pts[1:]):
             p.rod(a, b, 0.07, "concrete_dark", segs=5, style="flat")
-    p.box((1.4, 0.4, 1.0), (0, -0.4, 1.7 + dz), "iron", style="hard_smooth")
-    p.beam((-0.9, 3.0, 1.2 + dz), (-0.6, 3.1, 2.6 + dz), 0.22, "iron")
-    p.beam((0.9, 3.0, 1.2 + dz), (0.6, 3.1, 2.6 + dz), 0.22, "iron")
+    p.box((1.4, 0.45, 1.3), (0, -0.4, 1.65 + dz), "iron", style="hard_smooth")
+    rear_pt = ax(3.15)
+    p.beam((-0.9, 2.85, 1.1 + dz), (-0.75, rear_pt[1], rear_pt[2] - 0.7), 0.24, "iron")
+    p.beam((0.9, 2.85, 1.1 + dz), (0.75, rear_pt[1], rear_pt[2] - 0.7), 0.24, "iron")
+    p.beam((-0.78, rear_pt[1], rear_pt[2] - 0.8), (0.78, rear_pt[1], rear_pt[2] - 0.8), 0.22, "iron")
     for i, a in enumerate((0.3, 1.6, 2.7, 4.2)):
-        o = ax(4.6, a, 0.55)
+        o = ax(4.5, a, 0.38)
         p.ico(0.22 + 0.06 * (i % 2), (o[0], o[1], o[2]), "concrete", scale=(1, 1, 1.6), style="round")
-    p.ico(0.55, (0.8, 5.2, 0.28 + dz * 0), "concrete", scale=(1.4, 1.1, 0.5), style="round")
+    p.ico(0.55, (0.8, 4.9, 0.27), "concrete", scale=(1.4, 1.1, 0.5), style="round")
     if v == "c":
         p.cyl(4.6, 0.75, (0, 0.5, -0.38 + dz * 0), mix("sandstone", "soil", 0.3), segs=18, r2=3.6, style="hard_smooth")
         for i in range(10):

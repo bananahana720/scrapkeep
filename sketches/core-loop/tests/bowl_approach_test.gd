@@ -18,7 +18,7 @@ const Posts := preload("res://src/world/survey_posts.gd")
 
 const RUN_SEED := 7
 const EYE_M := 3.0
-const EXPECTED_CHECKS := 39
+const EXPECTED_CHECKS := 40
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("bowl_approach_test")
@@ -175,6 +175,14 @@ func _run() -> void:
 	for i in range(1, trail["points"].size()):
 		total += trail["points"][i].distance_to(trail["points"][i - 1])
 	var planned: Dictionary = Approach.plan_for(map, func(x: float, z: float) -> float: return terrain.height(x, z))
+	var placer = terrain.park_rows(named)
+	var clear := Posts.keep_clear(map)
+	for field in placer.anchor_fields().values():
+		for post in field:
+			clear.append({"at": post, "r": Approach.ANCHOR_CLEAR_M})
+	var reference := Approach.plan(trail["points"], trail.get("gaps", []), clear, terrain.height)
+	_t.check("the grid and full post scan give identical bridge and rack positions",
+		planned == reference and Approach.plan_for(map, terrain.height, placer) == reference, "stage %d" % named)
 	print("bowl_approach_test measure %s: line %.0f m; bridge at %.0f m; racks at %s m (real ground)" % [map.park.map, total,
 		float(planned["bridge"].get("along", -1.0)), str(planned["racks"].map(func(r: Dictionary) -> int: return int(r["along"])))])
 	if not _t.check("the flume gets its bridge and at least two racks", not approach.bridge.is_empty() and approach.racks.size() >= 2, "%d racks" % approach.racks.size()):

@@ -13180,7 +13180,8 @@
         ]
       ],
       "push": 9,
-      "cap": 26
+      "cap": 26,
+      "sheen": true
     },
     {
       "id": "fin_thermal",
@@ -13412,9 +13413,9 @@
       "site": "mooring_mesa",
       "recipe": "barge",
       "a": [
-        -280,
-        108.4,
-        60
+        -312,
+        111.5,
+        88
       ],
       "b": [
         -430,
@@ -13613,7 +13614,6 @@
       },
       "sky": "clear",
       "sound": "high_wind_bed",
-      "music_layer": "",
       "event_odds": {},
       "handling": "none"
     },
@@ -13633,7 +13633,6 @@
       },
       "sky": "clear",
       "sound": "cloud_hush_bed",
-      "music_layer": "layer_cloud_pad",
       "event_odds": {
         "mooring_dropship": 2.0
       },
@@ -13748,8 +13747,8 @@
       "id": "tally_cage",
       "site": "mooring_mesa",
       "at": [
-        -290,
-        30
+        -400,
+        100
       ],
       "face": [
         0.84,

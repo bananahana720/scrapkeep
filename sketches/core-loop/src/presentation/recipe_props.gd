@@ -47,6 +47,14 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 	return source
 
 
+static func scenery_finish(source: BaseMaterial3D) -> Material:
+	var key := "scenery:%s" % source.get_instance_id()
+	return PropMeshes.cached_material(key, func() -> Material:
+		var mat := source.duplicate() as BaseMaterial3D
+		Palette.fade_scenery(mat)
+		return mat)
+
+
 static func _dig_stone(source: BaseMaterial3D, prefix: String) -> Material:
 	# Silt and lava share a texture but take different tints and tile sizes.
 	return PropMeshes.cached_material("dig:" + prefix, func() -> Material:

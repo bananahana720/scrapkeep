@@ -21,6 +21,11 @@ const W1_PBR_SETS := {
 	"penstock_iron": {"tex": "sluice_iron", "kind_id": 3, "scale": 8.5, "normal_scale": 0.94, "roughness": 0.78, "metallic": 0.42, "tint": Color(1.16, 1.12, 1.06)},
 	"canyon_curb": {"tex": "canyon_curb", "kind_id": 4, "scale": 8.5, "normal_scale": 0.84, "roughness": 0.94, "metallic": 0.0, "tint": Color(1.14, 1.12, 1.08)},
 	"spillway_water": {"tex": "spillway_water", "kind_id": 5, "scale": 6.5, "normal_scale": 0.72, "roughness": 0.28, "metallic": 0.14, "tint": Color(1.06, 1.14, 1.12)},
+	# Powerhouse building sets (Blender procedural bake, seamless 1024).
+	"brick_infill": {"tex": "brick", "dir": "res://assets/textures/pbr/w1_", "kind_id": 6, "scale": 6.38, "normal_scale": 0.95, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.12, 1.08, 1.04)},
+	"window_glass": {"tex": "window_glass", "dir": "res://assets/textures/pbr/w1_", "kind_id": 7, "scale": 3.0, "normal_scale": 0.65, "roughness": 0.18, "metallic": 0.16, "tint": Color(1.04, 1.08, 1.10)},
+	"teal_paint": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.88, "roughness": 0.60, "metallic": 0.28, "tint": Color(1.10, 1.12, 1.10)},
+	"timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92)},
 }
 const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
@@ -193,7 +198,8 @@ uniform float tile_metres = 7.5;
 uniform float normal_strength = 0.85;
 uniform float base_roughness = 0.92;
 uniform float base_metallic = 0.0;
-// 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water.
+// 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
+// 6 brick_infill, 7 window_glass, 8 teal_paint, 14 timber.
 uniform int kind_id = 0;
 
 const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
@@ -241,7 +247,10 @@ void vertex() {
 	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 	vec3 an = abs(wn);
@@ -314,6 +323,34 @@ void fragment() {
 			alb = env_apply_ink_seam(alb, W1_INK, seam * 0.78);
 			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.46);
 			ao_val = clamp(1.0 - seam * 0.28 - plume * 0.12, 0.52, 1.0);
+		} else if (kind_id == 6) {
+			// Powerhouse brick infill: baked bond/mortar PBR texture multiplied with vertex-colour tide line & batch variation.
+			alb = env_top_dust(alb, wn.y, 0.22);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
+			ao_val = clamp(0.88 + 0.12 * env_luma(tex_alb), 0.68, 1.0);
+		} else if (kind_id == 7) {
+			// Wired industrial window glass: cool reflective sheen, low roughness on clean glass.
+			alb = mix(alb, vec3(0.56, 0.68, 0.72), 0.22);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, vec3(0.36, 0.56, 0.70), 0.30);
+			ao_val = 1.0;
+		} else if (kind_id == 8) {
+			// Weathered riveted teal painted steel frames, shutters, and skylights.
+			plume = env_dam_plume(plane, 0.18, 0.05) * upright;
+			alb = mix(alb, alb * vec3(0.86, 0.80, 0.76), plume * 0.24);
+			alb = env_top_dust(alb, wn.y, 0.18);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.44);
+			ao_val = clamp(0.90 + 0.10 * env_luma(tex_alb) - plume * 0.10, 0.58, 1.0);
+		} else if (kind_id == 14) {
+			// Old square-sawn redwood standing in water: silver-grey sun-bleached tops & upper grain, dark wet bases.
+			float top_silver = clamp(smoothstep(0.30, 0.85, wn.y) * 0.85 + smoothstep(3.0, 9.8, wp.y) * 0.58 * (0.65 + 0.35 * micro), 0.0, 1.0);
+			float wet_wave = 0.28 * sin(wp.x * 0.7 + wp.z * 0.5);
+			float low_wet = (1.0 - smoothstep(0.4, 3.2 + wet_wave, wp.y)) * upright;
+			float l_alb = env_luma(alb);
+			alb = mix(alb, vec3(l_alb * 1.06 + 0.06, l_alb * 1.05 + 0.055, l_alb * 1.04 + 0.05), top_silver * 0.68);
+			alb = mix(alb, alb * vec3(0.34, 0.31, 0.28), low_wet * 0.78);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
+			ao_val = clamp(0.84 + 0.16 * env_luma(tex_alb) - low_wet * 0.22, 0.48, 1.0);
+			plume = low_wet * 2.4;
 		} else {
 			// Inked sandstone canyon curbing & slot walls: horizontal strata on upright faces, curb joints on top.
 			vec2 cell = w.y > 0.5 ? vec2(plane.x * 0.22, plane.y * 0.22) : vec2(plane.x * 0.14 + floor(plane.y * 0.38) * 0.5, plane.y * 0.38);
@@ -359,7 +396,10 @@ void vertex() {
 	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 	vec3 lw = pow(abs(local_nrm), vec3(5.0));
@@ -454,11 +494,11 @@ static func _w1_prop_pbr_shader() -> Shader:
 	return _w1_prop_pbr_shader_cache
 
 
-static func w1_pbr_texture(kind: String, channel: String) -> Texture2D:
-	var key := kind + ":" + channel
+static func w1_pbr_texture(kind: String, channel: String, dir: String = W1_PBR_DIR) -> Texture2D:
+	var key := dir + kind + ":" + channel
 	if _w1_pbr_tex.has(key):
 		return _w1_pbr_tex[key]
-	var path := "%s%s_%s.png" % [W1_PBR_DIR, kind, channel]
+	var path := "%s%s_%s.png" % [dir, kind, channel]
 	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
 	_w1_pbr_tex[key] = tex
 	return tex
@@ -469,6 +509,7 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 		return _w1_park_mats[kind]
 	var spec: Dictionary = W1_PBR_SETS.get(kind, W1_PBR_SETS["dam_concrete"])
 	var tex_key := String(spec.get("tex", "dam_concrete"))
+	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
 	var mat := ShaderMaterial.new()
 	mat.shader = _w1_arch_shader()
 	mat.resource_name = "w1_" + kind
@@ -478,16 +519,50 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	mat.set_shader_parameter("base_roughness", float(spec["roughness"]))
 	mat.set_shader_parameter("base_metallic", float(spec["metallic"]))
 	mat.set_shader_parameter("kind_id", int(spec["kind_id"]))
-	var albedo := w1_pbr_texture(tex_key, "albedo")
+	var albedo := w1_pbr_texture(tex_key, "albedo", tex_dir)
 	if albedo != null:
 		mat.set_shader_parameter("albedo_tex", albedo)
-	var norm := w1_pbr_texture(tex_key, "normal")
+	var norm := w1_pbr_texture(tex_key, "normal", tex_dir)
 	if norm != null:
 		mat.set_shader_parameter("normal_tex", norm)
-	var rough := w1_pbr_texture(tex_key, "roughness")
+	var rough := w1_pbr_texture(tex_key, "roughness", tex_dir)
 	if rough != null:
 		mat.set_shader_parameter("rough_tex", rough)
 	_w1_park_mats[kind] = mat
+	return mat
+
+
+static func w1_glass_material() -> StandardMaterial3D:
+	var key := "__w1_glass_alpha"
+	if _w1_park_mats.has(key):
+		return _w1_park_mats[key]
+	var spec: Dictionary = W1_PBR_SETS["window_glass"]
+	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "w1_window_glass"
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.86, 0.94, 0.96, 0.46)
+	mat.roughness = float(spec["roughness"])
+	mat.metallic = float(spec["metallic"])
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3.ONE / float(spec["scale"])
+	var albedo := w1_pbr_texture("window_glass", "albedo", tex_dir)
+	if albedo != null:
+		mat.albedo_texture = albedo
+	var norm := w1_pbr_texture("window_glass", "normal", tex_dir)
+	if norm != null:
+		mat.normal_enabled = true
+		mat.normal_texture = norm
+		mat.normal_scale = float(spec["normal_scale"])
+	var rough := w1_pbr_texture("window_glass", "roughness", tex_dir)
+	if rough != null:
+		mat.roughness_texture = rough
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_w1_park_mats[key] = mat
 	return mat
 
 
@@ -916,6 +991,9 @@ class ParkBuild extends Node:
 	var skip_frame := -1
 
 	func _process(_delta: float) -> void:
+		prepare_frame()
+
+	func prepare_frame() -> void:
 		if skip_frame == Engine.get_process_frames():
 			return
 		skip_frame = -1
@@ -945,6 +1023,18 @@ static func is_park_built(stage_root: Node3D) -> bool:
 		return true
 	var ahead := stage_root.get_node_or_null("SpillwayScenery/ParkBuild")
 	return ahead == null or ahead.is_queued_for_deletion()
+
+
+static func prepare_park_frame(stage_root: Node3D) -> bool:
+	if not is_park_built(stage_root):
+		var builder := stage_root.get_node("SpillwayScenery/ParkBuild")
+		if not builder.can_process():
+			builder.prepare_frame()
+		return false
+	var fx := stage_root.get_node_or_null("SpillwayScenery/SpillwayFx")
+	if fx != null and fx.is_processing():
+		fx.prepare_landmark()
+	return true
 
 
 static func finish_park(stage_root: Node3D) -> void:

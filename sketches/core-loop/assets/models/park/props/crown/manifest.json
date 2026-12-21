@@ -19,11 +19,11 @@
       "res://assets/models/park/props/crown/loom_frame_a_lod2.glb"
      ],
      "tris": [
-      11312,
-      5656,
-      1696
+      11356,
+      5678,
+      1702
      ],
-     "radius": 3.506,
+     "radius": 3.505,
      "height": 4.571
     },
     "b": {
@@ -33,9 +33,9 @@
       "res://assets/models/park/props/crown/loom_frame_b_lod2.glb"
      ],
      "tris": [
-      9768,
-      4884,
-      1463
+      9616,
+      4808,
+      1436
      ],
      "radius": 3.381,
      "height": 4.579

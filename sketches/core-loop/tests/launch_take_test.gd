@@ -65,8 +65,48 @@ func _run() -> void:
 	var played: bool = _take.play(func(): ran[0] = true)
 	_t.check("not live, on_cover runs at once and nothing shows", not played and ran[0] and not _take.busy() and not _take._layer.visible, "")
 
-	# Pilot select, live.
+	# A long draw with new pipelines must block the release even after the
+	# ordinary hold times out. Inject the draw without actually sleeping.
 	_take.force_live = true
+	_take.live = true
+	var ready := [false]
+	_take.play(func(): pass, Callable(), func(): return ready[0])
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(1, LaunchTake.COLD_DRAW_US + 1)
+	_take.advance(3.0)
+	_t.check("cold cover suspends the simulation past the normal timeout", _take.covering() and paused)
+	for i in LaunchTake.QUIET_DRAWS:
+		_take.observe_draw(1, 1000)
+	_take.advance(STEP)
+	_t.check("a quiet gap cannot release pending assets", _take.covering() and paused)
+	ready[0] = true
+	_take.advance(STEP)
+	_t.check("earlier quiet draws do not count toward the finished view", _take.covering() and paused)
+	_take.observe_draw(2, 1000)
+	_take.advance(STEP)
+	_t.check("a late surface restarts the quiet count", _take.covering())
+	for i in LaunchTake.QUIET_DRAWS:
+		_take.observe_draw(2, 1000)
+	_take.advance(STEP)
+	_t.check("settled draws hand back simulation", _take.phase == LaunchTake.REVEAL and not paused)
+	_take.advance(1.0)
+
+	# A scene that never reports ready.
+	_take.force_live = true
+	_take.play(func(): pass, Callable(), func(): return false)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(3, LaunchTake.COLD_DRAW_US + 1)
+	_take.advance(LaunchTake.SETTLE_MAX_S * 0.5)
+	_t.check("a cold cover still waits for a slow scene", _take.covering() and paused)
+	_take.advance(LaunchTake.SETTLE_MAX_S)
+	_t.check("a scene that never gets ready cannot hold the player for good", _take.phase == LaunchTake.REVEAL and not paused)
+	_take.advance(1.0)
+
+	# Pilot select, live.
 	var at_cover := []
 	_take.covered.connect(func(): at_cover.append([_take.progress(), flow.state_name()]))
 	flow.press_start()

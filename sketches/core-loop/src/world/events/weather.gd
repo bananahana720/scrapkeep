@@ -40,7 +40,6 @@ static func look(row: Dictionary) -> Dictionary:
 		"sky_tint": sky.get("tint", Color.WHITE),
 		"cloud": float(sky.get("cloud", 0.0)),
 		"sound": row.sound,
-		"music_layer": row.music_layer,
 	}
 
 

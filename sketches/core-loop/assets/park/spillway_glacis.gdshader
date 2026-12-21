@@ -34,7 +34,10 @@ float spill_lip(float x, float centre, float width, float rise) {
 	return rise * (1.0 - smoothstep(0.0, 4.1, end));
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 p = position_m;
 	vec3 n = normalize(wall_normal);
 	vec2 face = vec2(p.x + 0.06 * p.z, p.y - 0.18 * p.z);

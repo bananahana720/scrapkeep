@@ -1256,6 +1256,7 @@ func summary() -> Dictionary:
 		"mass": mass,
 		"heft": heft(),
 		"parts": parts.duplicate(),
+		"panels": panels.duplicate(),
 		"kills": kills,
 		"events_won": events_won.size(),
 		"time": run_time,

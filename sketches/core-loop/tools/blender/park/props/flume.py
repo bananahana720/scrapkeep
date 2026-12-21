@@ -580,8 +580,9 @@ def bent_numbers(p, v, rng):
 
 
 def tuft(p, loc, h, col, lean=(0, 0), w=0.14):
-    p.ico(w, (loc[0] + lean[0] * h * 0.5, loc[1] + lean[1] * h * 0.5, loc[2] + h * 0.5), col, scale=(1, 1, h / w * 0.5),
-          rot=(lean[1] * 0.4, -lean[0] * 0.4, 0), subdiv=0, style="round")
+    base = (loc[0], loc[1], min(loc[2], 0.05))
+    tip = (loc[0] + lean[0] * h, loc[1] + lean[1] * h, base[2] + h)
+    p.rod(base, tip, w * 0.55, col, r2=w * 0.12, segs=6, style="round")
 
 
 @K.kind("reed_clump", tags=["plant", "soft"], variants="abc",

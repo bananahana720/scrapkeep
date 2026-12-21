@@ -315,6 +315,17 @@ func _announce_interactive() -> void:
 	title_interactive.emit(ms)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if _card == null or _game != null or _failed or _start_wanted or _play == null or _play.disabled:
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		_on_play()
+
+
 func _on_play() -> void:
 	if _failed:
 		_quit()
@@ -331,7 +342,7 @@ func _on_play() -> void:
 	if _start_wanted:
 		return
 	_start_wanted = true
-	_play.text = "Play queued"
+	_play.text = "Starting"
 	_play.modulate.a = 1.0
 	_play.disabled = true
 	_play.focus_mode = Control.FOCUS_NONE
@@ -367,7 +378,7 @@ func _build_card() -> void:
 	box.add_child(_play)
 	_status = Label.new()
 	_status.name = "Loading"
-	_status.text = "Loading Spillway"
+	_status.text = "Loading"
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_font_size_override("font_size", 21)
 	_status.add_theme_color_override("font_color", Color("fff2d1"))

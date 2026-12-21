@@ -39,6 +39,7 @@ const TUNING_PANEL_PATH := "res://src/ui/tuning_panel.gd"
 const WORLD_PATH := "res://src/world/world.gd"
 const COMBAT_PATH := "res://src/combat/combat.gd"
 const BUILD_PATH := "res://src/build/build.gd"
+const MusicFiles := preload("res://src/presentation/music_files.gd")
 const PRESENTATION_PATH := "res://src/presentation/presentation.gd"
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -96,6 +97,7 @@ const GAMEPLAY_BG_PATHS := [
 	COMBAT_PATH,
 	BUILD_PATH,
 	PRESENTATION_PATH,
+	BAKE_WARM_PATH,
 	HUD_PATH,
 	CONTEXT_PATH,
 	RUN_STATE_PATH,
@@ -251,6 +253,7 @@ const EXPERIMENTAL_ENV := "SCRAPKEEP_EXPERIMENTAL"
 var experimental_bridge: Node = null
 var experimental_override := false
 var staged_boot_override := false
+var _menu_music: AudioStreamPlayer
 var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
@@ -259,6 +262,7 @@ var _gameplay_bg_inflight := ""
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
 var _gameplay_setup_step := -1
+var _building_presentation := false
 var _reduced_motion_cached := false
 var _quality_level_cached := 0
 var _quality_level_pending := false
@@ -315,7 +319,7 @@ func gameplay_load_progress() -> float:
 func _gameplay_stage_label() -> String:
 	if _gameplay_setup_step >= 0 and _gameplay_setup_step < GAMEPLAY_STAGE_LABELS.size():
 		return GAMEPLAY_STAGE_LABELS[_gameplay_setup_step]
-	return "Preparing Spillway"
+	return "Loading"
 
 
 func request_play(action := "start") -> void:
@@ -492,6 +496,37 @@ func _prepare_menu_title() -> void:
 	if _launch_flag("--boot-profile"):
 		_profile_first_frames()
 	_begin_gameplay_bg_load()
+	_start_menu_music()
+
+
+# Let the audio driver loop the calm stem while the main thread builds the full band.
+func _start_menu_music() -> void:
+	if test_mode or AppShell.headless() or AudioServer.get_driver_name() == "Dummy":
+		return
+	var path := MusicFiles.resolve("res://assets/music_ace/title_a/calm.other.ogg")
+	if path.is_empty():
+		return
+	var stem := AudioStreamOggVorbis.load_from_file(path)
+	if stem == null:
+		return
+	stem.loop = true
+	_menu_music = AudioStreamPlayer.new()
+	_menu_music.stream = stem
+	add_child(_menu_music)
+	_step_menu_music(0.0)
+	_menu_music.play()
+
+
+func _step_menu_music(delta: float) -> void:
+	var band = audio()
+	var level := float(settings_store().volumes.get("Music", 0.8)) * 0.65
+	if band != null and (band.sound_ready or band.muted):
+		level = 0.0 if band.muted else move_toward(_menu_music.volume_linear, 0.0, delta * 1.6)
+		if level <= 0.0:
+			_menu_music.queue_free()
+			_menu_music = null
+			return
+	_menu_music.volume_linear = level
 
 
 func _begin_gameplay_bg_load() -> void:
@@ -554,6 +589,8 @@ func _step_gameplay_bg_load() -> void:
 
 
 func _run_gameplay_setup_step() -> void:
+	if _building_presentation:
+		return
 	var step := _gameplay_setup_step
 	_gameplay_setup_step += 1
 	match step:
@@ -566,7 +603,9 @@ func _run_gameplay_setup_step() -> void:
 		3:
 			_setup_gameplay_build()
 		4:
-			_setup_gameplay_presentation()
+			_building_presentation = true
+			await _setup_gameplay_presentation()
+			_building_presentation = false
 		5:
 			_setup_gameplay_controls()
 			_finish_gameplay_ready()
@@ -654,6 +693,8 @@ func _setup_gameplay_combat() -> void:
 
 func _setup_gameplay_build() -> void:
 	build = _module(_take_script(BUILD_PATH))
+	if not test_mode and not AppShell.headless():
+		_ensure_bake_warm()
 	events.run_started.connect(_apply_player_run_options)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
 	if test_mode:
@@ -670,7 +711,10 @@ func _setup_gameplay_presentation() -> void:
 	ctx.screen_busy.setup(ctx)
 	if screens != null:
 		screens.bind_screen_busy()
-	presentation = _module(_take_script(PRESENTATION_PATH))
+	var module: Node = _take_script(PRESENTATION_PATH).new()
+	add_child(module)
+	await module.setup(ctx, not test_mode and not AppShell.headless())
+	presentation = module
 	if presentation != null and presentation.juice != null:
 		presentation.juice.localized_stop_sink = localized_hit_stop
 	if screens != null:
@@ -704,7 +748,10 @@ func _setup_gameplay_controls() -> void:
 	radio_deck.setup(self)
 	launch_take = _take_script(LAUNCH_TAKE_PATH).new()
 	add_child(launch_take)
+	if not test_mode and not AppShell.headless():
+		launch_take.prepare_swipe()
 	launch_take.finished.connect(_on_take_finished)
+	launch_take.settling_changed.connect(sync_holds)
 	notes = _take_script(FIELD_NOTES_PATH).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -748,7 +795,8 @@ func _finish_gameplay_ready() -> void:
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
-		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BAKE_WARM_PATH, BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
+		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
+		_prepare_chase_view()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
 	if _launch_flag("--self-play") and not test_mode:
@@ -763,6 +811,18 @@ func _finish_gameplay_ready() -> void:
 		var action := _pending_play_action
 		_pending_play_action = ""
 		_run_play_action(action)
+
+
+func _prepare_chase_view() -> void:
+	# Pay for the first chase-camera render while the finished title deck
+	# covers it. Leave the viewport alone if the player has moved on.
+	await RenderingServer.frame_post_draw
+	if not _park_covered or launch_take.busy() or not presentation.title_stage.active:
+		return
+	cover_park(false)
+	await RenderingServer.frame_post_draw
+	if not launch_take.busy() and presentation.title_stage.active:
+		cover_park(true)
 
 
 func _prepare_run() -> void:
@@ -932,6 +992,7 @@ func _prepare_controls() -> void:
 	launch_take = (load(LAUNCH_TAKE_PATH) as Script).new()
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
+	launch_take.settling_changed.connect(sync_holds)
 	notes = (load(FIELD_NOTES_PATH) as Script).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -994,6 +1055,18 @@ func _profile_first_frames() -> void:
 		if not is_inside_tree():
 			return
 		_boot("frame %d" % (frame + 1))
+	var last := Time.get_ticks_usec()
+	var compiled := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
+	while not _gameplay_ready and is_inside_tree():
+		await RenderingServer.frame_pre_draw
+		var start := Time.get_ticks_usec()
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		var count := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
+		if now - last > 50000:
+			_boot("menu frame gap=%d draw=%d surface=%d" % [now - last, now - start, count - compiled])
+		last = now
+		compiled = count
 
 
 func run_menu_modules() -> void:
@@ -1107,8 +1180,6 @@ func _step_menu_modules_later() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_bg_inflight = next_path
 				break
-	if not _bake_warm_hooked and _bg_loaded.has(BAKE_WARM_PATH) and not AppShell.headless():
-		_ensure_bake_warm()
 	if _menu_wait < 0 or _menu_step >= MENU_STEPS:
 		return
 	if get_tree().root.get_node_or_null("Boot") != null:
@@ -1533,6 +1604,8 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
+	if _menu_music != null:
+		_step_menu_music(delta)
 	if test_mode:
 		return
 	_step_menu_modules_later()
@@ -1768,7 +1841,7 @@ func notes_blocked() -> bool:
 
 
 func pause_wanted() -> bool:
-	return _pause_toggled or _notes_held or notes_blocked()
+	return _pause_toggled or _notes_held or notes_blocked() or (launch_take != null and launch_take.settling)
 
 
 # A counter takes controls without stopping time. A start card can take just the pointer.
@@ -1824,6 +1897,12 @@ func play_launch_take(on_cover: Callable, flight_over: Callable, ready_check: Ca
 	if launch_take.busy() or not _take_live():
 		return false
 	launch_take.live = true
+	var next: Dictionary = ctx.stages.of(run.stage + 1)
+	if ctx.stages.is_world_last(run.stage) and ctx.stages.BOSS != "":
+		var boss: Dictionary = flow.boss_row(ctx.stages.world_of(run.stage))
+		if boss.get("built", false):
+			next = boss
+	launch_take.destination(next)
 	return launch_take.play_over_flight(on_cover, flight_over, ready_check, flight_s, taken_part)
 
 
@@ -1834,6 +1913,7 @@ func stamp_launch_take(part_id: String) -> void:
 func pick_pilot(index: int) -> void:
 	cover_park(false)
 	launch_take.live = _take_live()
+	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
 		if flow.state_name() == "class_select":
 			_begin_opening()
@@ -1842,7 +1922,7 @@ func pick_pilot(index: int) -> void:
 		_launch_whoosh()
 		var title_stage = presentation.get("title_stage") if presentation != null else null
 		if title_stage != null and index >= 0 and index < flow.classes.size():
-			title_stage.launch_push(float(launch_take.get("WIND_S")) + float(launch_take.get("COVER_S")), flow.classes[index].id), _dam_drawn)
+			title_stage.launch_push(float(launch_take.get("WIND_S")) + float(launch_take.get("COVER_S")), flow.classes[index].id), _dam_drawn, _first_ground_ready)
 
 
 func gate_pilot() -> Resource:
@@ -1869,12 +1949,13 @@ func launch_from_gate() -> void:
 		flow.press_start()
 		return
 	launch_take.live = _take_live()
+	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
 		if flow.state_name() != "title":
 			return
 		screens.stop_walk_for_launch()
 		_begin_opening()
-		flow.launch_from_title(def), _fire_gate, _dam_drawn)
+		flow.launch_from_title(def), _fire_gate, _dam_drawn, _first_ground_ready)
 
 
 func _fire_gate() -> void:
@@ -1894,8 +1975,41 @@ func _launch_whoosh() -> void:
 		sound.play("launched")
 
 
+func _first_ground_ready() -> bool:
+	var ground = ctx.terrain.park_ground(1)
+	return ground == null or not ground.can_process() or ctx.terrain.is_ready(1)
+
+
 func _dam_drawn() -> bool:
-	return not flow.in_play() or ctx.terrain.is_ready(run.stage)
+	if not flow.in_play():
+		return true
+	if launch_take.settling:
+		# The ground can be ready well before the scenery. Run the normal
+		# build slices without animating machinery or ticking physics.
+		for builder in [presentation.work_machines, world.neutral_works, ctx.destructibles, presentation.park_props]:
+			if is_instance_valid(builder) and not builder.is_built():
+				if not builder.can_process():
+					builder.prepare_frame()
+				return false
+		var root: Node3D = ctx.terrain.geometry_root(run.stage)
+		for rows in [ctx.terrain.park_rows(run.stage), root.get_node_or_null("GroundScatter")]:
+			if rows != null and not rows.is_ready() and rows.is_visible_in_tree():
+				if not rows.can_process():
+					rows.prepare_frame()
+				return false
+		var scenery: Script = _hooked_scenery.get(Worlds.scenery_of(ctx.stages.world_of(run.stage)))
+		if scenery != null and scenery.has_method("prepare_park_frame") and not scenery.call("prepare_park_frame", root):
+			return false
+		var natural: Node = world.event_families.get("natural")
+		if natural != null and not natural.prepare_water_views():
+			return false
+		var warm := get_node_or_null("BakeWarm")
+		if warm != null and not warm.is_warmed():
+			return false
+		var effects := get_node_or_null("WorldFx")
+		if effects != null:
+			effects.prepare_view()
+	return ctx.terrain.is_ready(run.stage)
 
 
 func _say_first_control() -> void:
@@ -2217,13 +2331,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if flow.state_name() == "title" and event.is_action("ui_accept") and get_viewport().gui_get_focus_owner() is BaseButton:
 		return
-	if screen_key(event.physical_keycode):
+	var key: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if screen_key(key):
 		get_viewport().set_input_as_handled()
 		return
-	if _dev_key(event.physical_keycode):
+	if _dev_key(key):
 		get_viewport().set_input_as_handled()
 		return
-	if event.physical_keycode == KEY_ESCAPE:
+	if key == KEY_ESCAPE:
 		if mouse_captured():
 			capture_mouse(false)
 		elif not flow.in_play():
@@ -2299,7 +2414,7 @@ func screen_key(key: int) -> bool:
 			if key == KEY_A:
 				screens.toggle_achievements()
 				return true
-			if key == KEY_S:
+			if key == KEY_G:
 				screens.toggle_settings()
 				return true
 			if key == KEY_K:
@@ -2341,7 +2456,7 @@ func screen_key(key: int) -> bool:
 			if key == KEY_K or key == KEY_ESCAPE:
 				screens.open_camp_from_summary()
 				return true
-			if key == KEY_SPACE or key == KEY_ENTER:
+			if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 				flow.press_start()
 				return true
 			if key == KEY_N:

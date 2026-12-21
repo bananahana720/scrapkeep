@@ -155,27 +155,36 @@ def loom_frame(p, v, rng):
     yb = 0.85 + lean * (top - 0.3)
     p.beam((-2.35, yb, top - 0.1), (2.35 + (0.0), yb + (0.5 if v == "b" else 0), top - (0.35 if v == "b" else 0.1)),
            0.34, tint(TD, rng), h=0.3)
-    p.beam((-2.3, 0.85 + lean * 1.9, 2.3), (2.3, 0.85 + lean * 1.9, 2.3), 0.26, tint(TD, rng), h=0.22)
-    p.beam((0, 0.9 + lean * 1.4, 1.3), (0, 1.0 + lean * 3.0, 3.9), 0.22, tint(T, rng), h=0.2)
-    ymid = 0.85 + lean * 2.4
+    p.beam((-2.3, 0.85 + lean * 1.9, 2.3), (2.3, 0.85 + lean * 1.9 + (0.24 if v == "b" else 0.0), 2.3), 0.26, tint(TD, rng), h=0.22)
+    p.beam((-2.2, 0.85 + lean * 0.8, 1.1), (2.2, 0.85 + lean * 0.8 + (0.10 if v == "b" else 0.0), 1.1), 0.18, tint(TD, rng), h=0.16)
+    p.beam((0, 0.9 + lean * 1.4, 1.1), (0, yb + (0.25 if v == "b" else 0.0), top - (0.22 if v == "b" else 0.1)), 0.22, tint(T, rng), h=0.2)
+    def loom_top_z(x_val):
+        u_top = max(0.0, min(1.0, (x_val + 2.35) / 4.7))
+        return (top - 0.1) + ((-0.25 * u_top) if v == "b" else 0.0)
+    def loom_y(x_val, z_val):
+        u_top = max(0.0, min(1.0, (x_val + 2.35) / 4.7))
+        fz = max(0.0, min(1.0, (z_val - 0.3) / (top - 0.3)))
+        return 0.85 + lean * (z_val - 0.3) + ((0.5 * u_top * fz) if v == "b" else 0.0)
     n_warp = 17
     for i in range(n_warp):
         x = -1.85 + 3.7 * i / (n_warp - 1)
-        z1 = top - 0.25 - (0.35 if v == "b" and i > 11 else 0)
-        p.rod((x, 0.85 + lean * 1.0, 0.9), (x, ymid + lean * (z1 - 2.4), z1), 0.032, C["ochre_dark"], segs=4, style="flat")
+        z0 = 1.1
+        z1 = loom_top_z(x)
+        p.rod((x, loom_y(x, z0), z0), (x, loom_y(x, z1), z1), 0.032, C["ochre_dark"], segs=4, style="flat")
     woven_top = 3.3 if v == "a" else 2.0
     rows = 11 if v == "a" else 6
     for j in range(rows):
         z = 1.1 + (woven_top - 1.1) * j / (rows - 1)
-        y = 0.85 + lean * (z - 0.3) - 0.04
         for i in range(n_warp - 1):
             if v == "b" and j == rows - 1 and i % 3 == 0:
                 continue
             x0 = -1.85 + 3.7 * i / (n_warp - 1)
             x1 = -1.85 + 3.7 * (i + 1) / (n_warp - 1)
-            p.rod((x0, y, z), (x1, y, z + (0.02 if i % 2 else 0)), 0.04, rope_c, segs=4, style="flat")
+            z0 = z
+            z1 = z + (0.02 if i % 2 else 0)
+            p.rod((x0, loom_y(x0, z0) - 0.03, z0), (x1, loom_y(x1, z1) - 0.03, z1), 0.04, rope_c, segs=4, style="flat")
     if v == "b":
-        net(p, -1.4, 1.2, 1.1, 2.0, 0.6, 10, 5, 0.035, C["ochre_dark"], rng, sag=0.15, hole=(0.2, 1.6, 0.45), drop=0.3)
+        net(p, -1.4, loom_y(0.0, 1.4), 1.1, 2.0, 0.6, 10, 5, 0.035, C["ochre_dark"], rng, sag=0.15, hole=(0.2, 1.6, 0.45), drop=0.3)
         tarp(p, (1.4, -1.7, 0.2), (1.5, 1.0, 0.3), C["canvas_dark"], rng, rot=(0, 0, 0.3))
     else:
         tarp(p, (-0.6, yb + 0.5, top - 0.55), (2.7, 1.0, 0.1), C["canvas"], rng, rot=(0.5, 0, 0))
