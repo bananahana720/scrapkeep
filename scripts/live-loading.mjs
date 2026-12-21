@@ -1,14 +1,23 @@
-// Run with node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30] [--stage=6 --boss] [--plant-live-stall].
-// The release needs tools included (npm run sketch:export -- --self-play).
 import { coldLaunch } from "./lib/live-loading.mjs";
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { hardenGamescopeLaunch } from "./dev-console.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
-import { isolatedXdgStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
+import {
+  ensureGodotStateDirs,
+  isolatedXdgStateEnv,
+  resolveGodotBinary,
+} from "./lib/godot-runtime.mjs";
 
 const args = process.argv.slice(2);
+if (args.includes("--help")) {
+  console.log(
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--plant-live-stall]",
+  );
+  console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
+  process.exit(0);
+}
 const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
 const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
 const boss = args.includes("--boss");
@@ -18,7 +27,7 @@ const parent = path.join(REPO_ROOT, "artifacts/local/live-loading");
 mkdirSync(parent, { recursive: true });
 const dir = mkdtempSync(path.join(parent, "launch-"));
 const env = isolatedXdgStateEnv(process.env, dir);
-for (const key of ["XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) mkdirSync(env[key]);
+ensureGodotStateDirs(env);
 const cold30 = args.includes("--cold-30");
 const warm = args.find((a) => a.startsWith("--warm-from="))?.slice(12);
 if (warm && cold30) throw new Error("--cold-30 requires a fresh cache.");
@@ -100,7 +109,6 @@ const timeout = setTimeout(
   cold30 ? 480000 : 115000,
 );
 function capture(node) {
-  // Sample the compositor independently. A motionless menu can still draw at 60 fps.
   video = spawn(
     "gst-launch-1.0",
     [

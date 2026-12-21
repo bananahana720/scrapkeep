@@ -673,8 +673,7 @@ async function main() {
     const smokeRun = bossSmoke(crash);
 
     await mkdir(outDir, { recursive: true });
-    // A GPU-backed editor bakes shaders and rewrites project.godot. Keep its
-    // project settings and the optional tools preset private to this export.
+    // quirk: The GPU-backed editor rewrites project.godot while baking shaders.
     const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
     await mkdir(staging);
     for (const file of readdirSync(project)) {

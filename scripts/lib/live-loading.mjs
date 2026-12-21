@@ -2,8 +2,7 @@ export function coldLaunch(output, control, change) {
   const start = output.indexOf("SCRAPKEEP_FIRST_CONTROL ms=");
   if (start < 0 || !output.includes("LIVE_PIPELINES per_frame=1") || !(change - control >= 30000))
     return { passed: false };
-  // The control marker rounds down to whole milliseconds. Log order distinguishes
-  // the last loading draw from the first playable one in that same millisecond.
+  // quirk: Control rounds down to milliseconds, so the preceding draw may share its timestamp.
   const coldFrames = [
     ...output
       .slice(start)
