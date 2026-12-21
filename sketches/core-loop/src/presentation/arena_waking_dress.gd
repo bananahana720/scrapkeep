@@ -228,7 +228,11 @@ func _prepare() -> bool:
 	rim_coping_mat.roughness = 0.48
 	rim_coping_mat.metallic = 0.56
 	Palette.surface_grain(rim_coping_mat)
-	Palette.fade_scenery(rim_coping_mat)
+	# The retaining lip is a separate mesh, at eye height on the bank.
+	# Clear its near arc over the full boss arm, preserving the far rim.
+	rim_coping_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	rim_coping_mat.distance_fade_min_distance = 10.0
+	rim_coping_mat.distance_fade_max_distance = 14.0
 	_materials["rim_coping"] = rim_coping_mat
 	for file in STONE_FILES:
 		if not _load_parts(stone_dir + file):

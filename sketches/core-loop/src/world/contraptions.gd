@@ -2662,6 +2662,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		var mast_node := _zip_mast_scene.instantiate() as Node3D
 		mast_node.name = mast_name
 		_dress_grapple_glb(mast_node)
+		HordeCover.register_hull(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
@@ -2681,6 +2682,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 	if flat_dir.length_squared() > 0.01:
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
+	mast.add_to_group(HordeCover.HULL_GROUP)
 	add_child(mast)
 
 

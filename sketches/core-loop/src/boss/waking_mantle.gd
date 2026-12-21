@@ -69,6 +69,9 @@ func _init(core_height: float) -> void:
 	_chips.visible_instance_count = 0
 	var slag := StandardMaterial3D.new()
 	slag.roughness = 0.72
+	slag.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	slag.distance_fade_min_distance = 4.0
+	slag.distance_fade_max_distance = 7.0
 	slag.metallic = 0.28
 	slag.vertex_color_use_as_albedo = true
 	debris.material_override = slag
