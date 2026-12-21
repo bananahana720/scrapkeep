@@ -273,6 +273,7 @@ class _MockWarden extends RefCounted:
 	var chunks := 4
 	var is_staggered := false
 	var is_open := false
+	var variant := ""
 	var mounting := ""
 	var harpoon_anchor := false
 

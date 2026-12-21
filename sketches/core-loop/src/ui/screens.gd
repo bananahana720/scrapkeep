@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const RESULTS_ODDS_PATH := "res://src/ui/results_odds.gd"
 const BUILD_READOUT_PATH := "res://src/ui/build_readout.gd"
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
@@ -103,6 +104,7 @@ var _chase: Control
 var _latch_cue
 var _latch_held := 0.0
 var _latch_glyph := ""
+var _results: HBoxContainer
 var _stats: HBoxContainer
 var _recap: PanelContainer
 var _choices: Control
@@ -211,15 +213,14 @@ func setup(game_ref) -> void:
 	_body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_body)
 	_build_memo()
-	var results := _row(UiTokens.GAP_XXXL)
-	_content.add_child(results)
+	_results = _row(UiTokens.GAP_XXXL)
+	_content.add_child(_results)
 	_stats = _row(UiTokens.GAP_XL)
-	results.add_child(_stats)
+	_results.add_child(_stats)
 	_recap = PanelContainer.new()
 	_recap.name = "RunLedger"
 	_recap.visible = false
-	results.add_child(_recap)
-	_stats.visibility_changed.connect(func(): _recap.visible = _stats.visible and _state in END_STATES)
+	_results.add_child(_recap)
 	_comic_row = _row(TIP_GAP)
 	_content.add_child(_comic_row)
 	_choices = Control.new()
@@ -642,6 +643,7 @@ func _on_flow_changed(state: String) -> void:
 	_latch_held = 0.0
 	_mark.visible = false
 	_unstamp()
+	_results.visible = true
 	_stats.visible = true
 	_comic_row.visible = true
 	_choices.visible = state == "class_select"
@@ -659,7 +661,7 @@ func _on_flow_changed(state: String) -> void:
 		"title":
 			game.flow.saved_run()
 			_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
-			for row in [_stats, _comic_row]:
+			for row in [_results, _comic_row]:
 				row.visible = false
 			if game.flow.continue_ready:
 				_action("continue", "key_space", "Continue")
@@ -684,7 +686,7 @@ func _on_flow_changed(state: String) -> void:
 				button_for("start").grab_focus()
 		"class_select":
 			_show("", Palette.SAND, PILOT_LINE)
-			for row in [_stats, _comic_row, _actions]:
+			for row in [_results, _comic_row, _actions]:
 				row.visible = false
 			while _deal_card():
 				pass
@@ -752,6 +754,10 @@ func _on_flow_changed(state: String) -> void:
 				if game.flow.death_tip != "":
 					memo = String((load(DEATH_CAUSE_PATH) as Script).call("memo", game.run.run_seed, game.run.stage, game.flow.death_cause, game.ctx.profile, _journal_pages(), game.run))
 			var after := PackedStringArray()
+			if game.ctx.dev:
+				var odds := String((load(RESULTS_ODDS_PATH) as Script).call("text", game.run.summary().trade_pockets))
+				if odds != "":
+					after.append(odds)
 			var epitaph := String(_victory_boss.get("epitaph", ""))
 			if epitaph != "":
 				after.append(epitaph)
@@ -1514,7 +1520,7 @@ func _open_ending() -> void:
 	_ending_body.text = "\n".join(ending_lines) + "\n\n" + String(Worlds.ENDING["sign"])
 	_ending.visible = true
 	_ending_left = ENDING_HOLD
-	for node in [_title, _body, _stats, _comic_row, _actions]:
+	for node in [_title, _body, _results, _stats, _comic_row, _actions]:
 		node.visible = false
 
 
@@ -1528,6 +1534,7 @@ func _close_ending() -> void:
 	_victory_boss = {}
 	_title.visible = true
 	_body.visible = _body.text != ""
+	_results.visible = true
 	_stats.visible = true
 	_comic_row.visible = true
 	_actions.visible = true

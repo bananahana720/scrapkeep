@@ -89,6 +89,7 @@ var _motion := AttackRupture.Motion.new()
 var _last_warn := -INF
 var warnings: Array = []
 var _taught := {}
+var _last_attack_phase := 0
 var _jammed_until := -INF
 var _carved_at := -INF
 var _lip_seen := false
@@ -177,6 +178,7 @@ func exit_arena() -> void:
 	_last_warn = -INF
 	warnings.clear()
 	_taught.clear()
+	_last_attack_phase = 0
 	_jammed_until = -INF
 	_carved_at = -INF
 	_lip_seen = false
@@ -369,10 +371,17 @@ func _commit_attack(family := "") -> void:
 	attack_count += 1
 	var seed: int = attack_count * 7919 + ctx.run.stage
 	if family == "":
-		family = WakingAttacks.newest(phase, weak.removed_families())
-		if _taught.has(phase):
-			family = WakingAttacks.choose(seed, phase, weak.removed_families())
-		_taught[phase] = true
+		var removed: Array = weak.removed_families()
+		family = WakingAttacks.newest(phase, removed)
+		if _last_attack_phase == phase:
+			family = WakingAttacks.choose(seed, phase, removed)
+		if _last_attack_phase == phase or phase == WakingAttacks.PIT_PHASE:
+			# A floor can fall before its first warning reaches the player.
+			for exposed in WakingAttacks.exposed(phase, removed):
+				if not _taught.has(exposed):
+					family = exposed
+					break
+		_last_attack_phase = phase
 	var safe := WakingAttacks.commit_safe(family, seed, ball, ctx.player.body().linear_velocity, center, phase, ctx.tuning.f("cruise"),
 			PAD_RADIUS, weak.removed_families())
 	if WakingAttacks.FALLBACK_PATHS.has(safe["path"]):
@@ -401,6 +410,7 @@ func _lay_pending() -> void:
 	ctx.root.add_child(h)
 	(item["attack"]["hazards"] as Array).append(h)
 	AttackRupture.attach(h, d["family"])
+	_taught[d["family"]] = true
 	_warned(String(d["id"]), h.warn_seconds)
 
 

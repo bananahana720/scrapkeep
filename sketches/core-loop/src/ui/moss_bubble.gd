@@ -220,7 +220,6 @@ func _begin_exchange(stage: int, retry := false) -> void:
 		return
 	_zones_played[zone] = true
 	_exchange_index = 0
-	position = Vector2(EDGE_PAD_X, get_viewport().get_visible_rect().size.y * 0.30)
 	_show_exchange_line()
 
 
@@ -295,7 +294,6 @@ func _flush_intro() -> void:
 	var row: Dictionary = _intro_queue.pop_front()
 	_intro_row = row
 	_intros_played[String(row["intro_key"])] = true
-	position = Vector2(EDGE_PAD_X, get_viewport().get_visible_rect().size.y * 0.30)
 	var who := LoreRows.world_voice_of(row)
 	var voice_s := _voice(who, LoreRows.spoken(row))
 	_say(String(row["text"]), "moss_beat", "intro", 0.0, false, "", who, voice_s)
@@ -674,7 +672,6 @@ func _audio():
 
 
 func _present(speaker: String, words: String, voice_s: float) -> void:
-	position = Vector2(EDGE_PAD_X, get_viewport().get_visible_rect().size.y * 0.30)
 	_say("%s: %s" % [LoreRows.SPEAKERS.get(speaker, speaker), words], "moss_beat", "call", 0.0, false, "", speaker, voice_s)
 	_hold = maxf(_hold, voice_s)
 
@@ -737,6 +734,7 @@ func hush(spoken := false) -> void:
 
 
 func _say(line: String, fact: String, mood_now: String, level: float, grumbles: bool, hand: String, who := "", voice_s := 0.0) -> void:
+	position = Vector2(EDGE_PAD_X, get_viewport().get_visible_rect().size.y * 0.30)
 	var words := _seat_caller(who, line, voice_s)
 	text = line
 	kind = fact

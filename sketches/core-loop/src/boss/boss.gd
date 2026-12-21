@@ -339,7 +339,8 @@ func _enter_phase(next: int) -> void:
 	_last_commit_at = clock
 	_was_reeling = false
 	ship.set_hook_brace(false)
-	ship.show_cranes(next == 1)
+	if next != 2 or clock >= _braked_until:
+		ship.show_cranes(next == 1)
 	ship.open_caps(next == 2)
 	match next:
 		1:
@@ -453,6 +454,7 @@ func _clear_preview() -> void:
 func jump_to_phase(next: int) -> void:
 	if not active():
 		return
+	_braked_until = 0.0
 	if next >= 1:
 		_posture.chunks = BossPosture.CHUNKS - (mini(next, 4) - 1)
 		hp = float(_posture.chunks)
@@ -490,7 +492,7 @@ func _rest_time() -> float:
 
 
 func _brake_cranes() -> void:
-	_braked_until = clock + Requisition.BrindleBreach.RECOVER
+	_braked_until = clock + Requisition.BrindleBreach.BREAK_HOLD + Requisition.REWIND_SECONDS
 	if is_instance_valid(ship):
 		ship.quench_cranes()
 	for i in 2:
@@ -994,6 +996,14 @@ func _step_furnace(delta: float) -> void:
 		var move := minf(to_centre.length(), Rules.CIRCLE_SPEED * delta)
 		var at := here + to_centre.normalized() * move
 		ship.move_to(Vector3(at.x, arena.ground(at), at.z), ship.heading)
+	# Finish the stopped sweep while the Furnace phase is already live.
+	if clock < _braked_until:
+		ship.brace_cranes(null, null, delta)
+		for i in 2:
+			_step_crane(i, delta, ctx.player.ball_position())
+	elif _braked_until > 0.0:
+		_braked_until = 0.0
+		ship.show_cranes(false)
 	if reeling() and not _was_reeling and _reel_plant != "stop":
 		if _reprise.is_empty() or not bool(_reprise.get("cued", false)):
 			_reprise = {}
@@ -1734,7 +1744,8 @@ func _cancel_hazards() -> void:
 	for c in _cranes:
 		if c.has("hazard"):
 			c.erase("hazard")
-		c.erase("hold_at")
+		if clock >= _braked_until:
+			c.erase("hold_at")
 		while c.get("held", 0) > 0:
 			_drip(c)
 

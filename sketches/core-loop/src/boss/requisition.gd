@@ -1409,7 +1409,7 @@ func stoke(ring, preview: bool) -> void:
 
 
 func step_radiators(delta: float) -> void:
-	var target := 1.0 if _phase == 2 else 0.0
+	var target := 1.0 if _phase == 2 and not magnets[0].visible else 0.0
 	var lift := _breach.spread if _breach != null else 0.0
 	var pitch := _pressure.step(_reduced_motion()) if _phase == 2 or _radiator_travel > 0.0 else 0.0
 	if _radiator_travel == target and lift == _radiator_lift and pitch == _stack_pitch:

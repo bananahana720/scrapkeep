@@ -1037,7 +1037,10 @@ func _draw_cadence(centre: Vector2) -> void:
 					pts.append(pts[0])
 				draw_polyline(pts, c, mark["width"])
 			"fill":
-				draw_colored_polygon(_at(mark["points"], centre), c)
+				# Keep tiny polygons near the origin when the projected sight is far offscreen.
+				draw_set_transform(centre)
+				draw_colored_polygon(mark["points"], c)
+				draw_set_transform(Vector2.ZERO)
 
 
 static func _at(points: PackedVector2Array, centre: Vector2) -> PackedVector2Array:

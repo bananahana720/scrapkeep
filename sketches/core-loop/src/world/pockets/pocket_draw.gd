@@ -185,6 +185,9 @@ static func _cache_sites(graph, map, line: PackedInt32Array, from_line: PackedFl
 	var occupied := PackedByteArray()
 	occupied.resize(Graph.SIDE * Graph.SIDE)
 	for row: Dictionary in Recipes.placed_rows(map.park):
+		# Edge kits dress the boundary, leaving the landform open for caches.
+		if row.has("edge_kit"):
+			continue
 		var patch := Stamps.frame(row)
 		patch.length += CACHE_HALF * 2.0
 		patch.width += CACHE_HALF * 2.0

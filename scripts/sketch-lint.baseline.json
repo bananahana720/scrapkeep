@@ -924,7 +924,7 @@
     "sketches/core-loop/tests/rest_bake_threaded_test.gd": 3,
     "sketches/core-loop/tests/restart_latency_test.gd": 1,
     "sketches/core-loop/tests/restart_parity_worlds_test.gd": 2,
-    "sketches/core-loop/tests/reward_gate_nameplate_test.gd": 82,
+    "sketches/core-loop/tests/reward_gate_nameplate_test.gd": 80,
     "sketches/core-loop/tests/reward_gates_park_test.gd": 1,
     "sketches/core-loop/tests/reward_gates_slot_row_test.gd": 2,
     "sketches/core-loop/tests/reward_once_routes_test.gd": 8,

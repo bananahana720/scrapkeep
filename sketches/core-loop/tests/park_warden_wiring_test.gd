@@ -100,8 +100,9 @@ const UNCHANGED := [
         "curve": 2.2,
         "drain_engaged_pause": true,
         "drain_rate": 10.5,
+        "full_contact_ratio": 0.75,
         "ram_shatters": false,
-        "ranged_heft_scale": 2.5,
+        "ranged_heft_scale": 1.95,
         "ranged_speed_floor": 0.15
       },
       "reach": 30.0,
