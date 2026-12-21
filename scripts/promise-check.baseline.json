@@ -1,0 +1,403 @@
+{
+  "entries": [
+    {
+      "id": "aux:src/world/pockets/*/*.json:density",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/pockets/*/*.json",
+      "key": "density",
+      "reason": "pocket density targets are never read, so rooms do not scale terrain/enemy/pickup counts by density"
+    },
+    {
+      "id": "aux:src/world/pockets/*/*.json:density.enemies",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/pockets/*/*.json",
+      "key": "density.enemies",
+      "reason": "pocket enemy density is never read, so authored room enemy density does nothing"
+    },
+    {
+      "id": "aux:src/world/pockets/*/*.json:density.pickups",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/pockets/*/*.json",
+      "key": "density.pickups",
+      "reason": "pocket pickup density is never read, so authored room pickup density does nothing"
+    },
+    {
+      "id": "aux:src/world/pockets/*/*.json:entrances[].marked",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/pockets/*/*.json",
+      "key": "entrances[].marked",
+      "reason": "pocket entrance marked flag is never read, so unmarked vs marked doors behave identically"
+    },
+    {
+      "id": "aux:src/world/pockets/*/*.json:entry_radius",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/pockets/*/*.json",
+      "key": "entry_radius",
+      "reason": "pocket entry trigger radius is never read in src/"
+    },
+    {
+      "id": "aux:src/world/pockets/*/*.json:safe_path",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/pockets/*/*.json",
+      "key": "safe_path",
+      "reason": "pocket safe_path corridor is never read, so rooms do not enforce or highlight a safe line"
+    },
+    {
+      "id": "aux:src/world/pockets/*/*.json:tell.record",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/pockets/*/*.json",
+      "key": "tell.record",
+      "reason": "pocket tell.record flag is never read, so room tells are not recorded from this field"
+    },
+    {
+      "id": "core:src/core/alpha_defs.gd:DEFS.warden_lesson",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/alpha_defs.gd",
+      "key": "DEFS.warden_lesson",
+      "reason": "stage warden_lesson is always empty and never shown to players"
+    },
+    {
+      "id": "core:src/core/alpha_defs.gd:PRESSURE.boss_phase_scale",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/alpha_defs.gd",
+      "key": "PRESSURE.boss_phase_scale",
+      "reason": "boss_phase_scale is never queried by bosses, so later stages do not scale boss phases"
+    },
+    {
+      "id": "core:src/core/event_kinds.gd:LOOT_ROWS.pause",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/event_kinds.gd",
+      "key": "LOOT_ROWS.pause",
+      "reason": "reward tier pause policy is never read, so rare/ceremony drops ignore pause == calm"
+    },
+    {
+      "id": "core:src/core/lore_rows.gd:KEST_RESCUE_BANTER.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/lore_rows.gd",
+      "key": "KEST_RESCUE_BANTER.skippable",
+      "reason": "per-line skippable flag is never read at runtime (validated only by content_registry.gd)"
+    },
+    {
+      "id": "core:src/core/lore_rows.gd:ROWS.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/lore_rows.gd",
+      "key": "ROWS.skippable",
+      "reason": "per-line skippable flag is never read at runtime (validated only by content_registry.gd)"
+    },
+    {
+      "id": "core:src/core/lore_rows.gd:WORLD_THREE_COLD_OPEN.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/lore_rows.gd",
+      "key": "WORLD_THREE_COLD_OPEN.skippable",
+      "reason": "per-line skippable flag is never read at runtime (validated only by content_registry.gd)"
+    },
+    {
+      "id": "core:src/core/lore_rows.gd:WORLD_TWO_COLD_OPEN.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/lore_rows.gd",
+      "key": "WORLD_TWO_COLD_OPEN.skippable",
+      "reason": "per-line skippable flag is never read at runtime (validated only by content_registry.gd)"
+    },
+    {
+      "id": "core:src/core/park_defs.gd:PRESSURE.boss_phase_scale",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/park_defs.gd",
+      "key": "PRESSURE.boss_phase_scale",
+      "reason": "boss_phase_scale is never queried by bosses, so later parks do not scale boss phases"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:CHAPTERS.unlocks_calls",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "CHAPTERS.unlocks_calls",
+      "reason": "chapter unlocks_calls list is never read, so advancing chapters does not unlock radio calls"
+    },
+    {
+      "id": "core:src/core/pilot_story.gd:CHAPTERS.unlocks_exchanges",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/pilot_story.gd",
+      "key": "CHAPTERS.unlocks_exchanges",
+      "reason": "chapter unlocks_exchanges list is never read, so camp exchanges are not unlocked by chapter progress"
+    },
+    {
+      "id": "core:src/core/secrets.gd:ROOMS.skill",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/secrets.gd",
+      "key": "ROOMS.skill",
+      "reason": "secret room skill gate label is never read or shown to players"
+    },
+    {
+      "id": "core:src/core/secrets.gd:STAGE_ROOMS.skill",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/secrets.gd",
+      "key": "STAGE_ROOMS.skill",
+      "reason": "secret room skill gate label is never read or shown to players"
+    },
+    {
+      "id": "core:src/core/slice_defs.gd:DEFS.warden_lesson",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/slice_defs.gd",
+      "key": "DEFS.warden_lesson",
+      "reason": "stage warden_lesson is always empty and never shown to players"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_THREE_BEATS.blocking",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_THREE_BEATS.blocking",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_THREE_BEATS.landmark",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_THREE_BEATS.landmark",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_THREE_BEATS.lore_id",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_THREE_BEATS.lore_id",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_THREE_BEATS.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_THREE_BEATS.skippable",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_THREE_BEATS.trigger",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_THREE_BEATS.trigger",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.blocking",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_TWO_BEATS.blocking",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.landmark",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_TWO_BEATS.landmark",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.lore_id",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_TWO_BEATS.lore_id",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_TWO_BEATS.skippable",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/stage_beats.gd:WORLD_TWO_BEATS.trigger",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/stage_beats.gd",
+      "key": "WORLD_TWO_BEATS.trigger",
+      "reason": "manifest beat table and helpers have zero runtime callers outside stage_beats.gd, so players never run from this row"
+    },
+    {
+      "id": "core:src/core/worlds.gd:ENDING.free_roll.blocking",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/worlds.gd",
+      "key": "ENDING.free_roll.blocking",
+      "reason": "ending free_roll.blocking is never read by ending_sequence.gd or victory_lap.gd"
+    },
+    {
+      "id": "core:src/core/worlds.gd:ENDING.free_roll.seconds",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/worlds.gd",
+      "key": "ENDING.free_roll.seconds",
+      "reason": "ending free_roll.seconds is never read by ending_sequence.gd or victory_lap.gd"
+    },
+    {
+      "id": "core:src/core/worlds.gd:ENDING.free_roll.skippable",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/core/worlds.gd",
+      "key": "ENDING.free_roll.skippable",
+      "reason": "ending free_roll.skippable is never read by ending_sequence.gd or victory_lap.gd"
+    },
+    {
+      "id": "interactive:cracked_wall:park_dam:slot_bulkhead",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_dam.json",
+      "key": "contraption_rows[cracked_wall:slot_bulkhead]",
+      "reason": "cracked wall has no cache; breaking it only grants the sprint_through codex note (no scrap or reward)"
+    },
+    {
+      "id": "interactive:cracked_wall:park_flume:culvert_wall",
+      "kind": "no-payoff",
+      "path": "sketches/core-loop/src/world/park/park_flume.json",
+      "key": "contraption_rows[cracked_wall:culvert_wall]",
+      "reason": "cracked wall has no cache; breaking it only grants the sprint_through codex note (no scrap or reward)"
+    },
+    {
+      "id": "interactive:glaze:park_islands:lookout_slipstream",
+      "kind": "invisible",
+      "path": "sketches/core-loop/src/world/park/park_islands.json",
+      "key": "contraption_rows[glaze:lookout_slipstream]",
+      "reason": "glaze strip omits sheen: true (contraptions.gd:998), so it pushes the ball invisibly"
+    },
+    {
+      "id": "interactive:glaze:park_sinkhole:tube_glaze",
+      "kind": "invisible",
+      "path": "sketches/core-loop/src/world/park/park_sinkhole.json",
+      "key": "contraption_rows[glaze:tube_glaze]",
+      "reason": "glaze strip omits sheen: true (contraptions.gd:998), so it pushes the ball invisibly"
+    },
+    {
+      "id": "park:arrives.speed_cruise",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "arrives.speed_cruise",
+      "reason": "arrival speed_cruise is copied into handover() and never applied when entering a stage"
+    },
+    {
+      "id": "park:destructible_rows[].shortcut",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "destructible_rows[].shortcut",
+      "reason": "shortcut flag has no gameplay reader; smashing marked bulkheads opens no shortcut route"
+    },
+    {
+      "id": "park:event_rows[].effect.cage",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].effect.cage",
+      "reason": "fleet.gd hard-codes cage geometry by event kind and never reads effect.cage"
+    },
+    {
+      "id": "park:event_rows[].effect.trolley",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].effect.trolley",
+      "reason": "fleet.gd hard-codes trolley geometry by event kind and never reads effect.trolley"
+    },
+    {
+      "id": "park:event_rows[].effect.vessel",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].effect.vessel",
+      "reason": "fleet.gd hard-codes vessel geometry by event kind and never reads effect.vessel"
+    },
+    {
+      "id": "park:event_rows[].route_change",
+      "kind": "dead-func",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].route_change",
+      "reason": "route_open() has no callers in src/ and nothing reads fact.route_change; events do not open or close routes"
+    },
+    {
+      "id": "park:event_rows[].route_change.closes",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "event_rows[].route_change.closes",
+      "reason": "route_change.closes only gates event scheduling internally; nothing closes routes for the player"
+    },
+    {
+      "id": "park:exit.opens",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "exit.opens",
+      "reason": "exit.opens is never read from handover(), so exit gate state ignores this field"
+    },
+    {
+      "id": "park:exit.speed_cruise",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "exit.speed_cruise",
+      "reason": "exit.speed_cruise is never read from handover(), so exit launches ignore this speed"
+    },
+    {
+      "id": "park:home_rows[].break",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].break",
+      "reason": "enemy homes cannot be broken by players; break_home() is only called for lift_cage and zipline_drop events"
+    },
+    {
+      "id": "park:home_rows[].break.by",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].break.by",
+      "reason": "break.by verb (ram/slam/smash/damage) is never read, so players cannot break enemy homes as authored"
+    },
+    {
+      "id": "park:home_rows[].break.hp",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].break.hp",
+      "reason": "break.hp is never read, so enemy homes have no destructible health pool"
+    },
+    {
+      "id": "park:home_rows[].break.scrap",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].break.scrap",
+      "reason": "break.scrap is never read, so breaking a home cannot pay its authored scrap reward"
+    },
+    {
+      "id": "park:home_rows[].reinforce",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce",
+      "reason": "enemy home reinforcement schedule is never read, so homes do not reinforce over time"
+    },
+    {
+      "id": "park:home_rows[].reinforce.every_s",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce.every_s",
+      "reason": "reinforce.every_s interval is never read, so no timed home reinforcements spawn"
+    },
+    {
+      "id": "park:home_rows[].reinforce.from_tier",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce.from_tier",
+      "reason": "reinforce.from_tier is never read, so clock tiers do not activate home reinforcements"
+    },
+    {
+      "id": "park:home_rows[].reinforce.max_alive",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce.max_alive",
+      "reason": "reinforce.max_alive cap is never read, so home reinforcement limits do nothing"
+    },
+    {
+      "id": "park:home_rows[].reinforce.pack",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "home_rows[].reinforce.pack",
+      "reason": "reinforce.pack is never read, so home reinforcement packs never spawn"
+    },
+    {
+      "id": "park:survival_rows",
+      "kind": "option-gated",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "survival_rows",
+      "reason": "stocktake survival arenas only spawn behind stocktake option, which defaults to off; survey_posts.gd only keeps them clear"
+    },
+    {
+      "id": "park:weather_rows[].handling",
+      "kind": "unread-key",
+      "path": "sketches/core-loop/src/world/park/park_*.json",
+      "key": "weather_rows[].handling",
+      "reason": "weather handling modifier is never read, so storms and squalls do not change ball grip or feel"
+    }
+  ]
+}

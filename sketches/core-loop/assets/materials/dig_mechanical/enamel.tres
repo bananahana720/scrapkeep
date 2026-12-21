@@ -5,6 +5,9 @@
 [ext_resource type="Texture2D" path="res://assets/textures/pbr/nb3_workshop_enamel_painted_roughness.png" id="3"]
 
 [resource]
+distance_fade_mode = 2
+distance_fade_min_distance = 3.0
+distance_fade_max_distance = 5.5
 resource_name = "enamel"
 vertex_color_use_as_albedo = true
 albedo_color = Color(1.08, 1.08, 1.08, 1)

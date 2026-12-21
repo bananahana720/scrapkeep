@@ -50,7 +50,10 @@ vec3 shade(vec3 p) {
  float foam = mix(0.2,smoothstep(0.58,0.86,eddy(column*vec2(2.1,1.3))),detail);
  return mix(vec3(0.055,0.21,0.27), vec3(0.79,0.94,0.90), 0.13+body*0.46+foam*0.41);
 }
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
  // One sample carried along the flow. A two-phase cross-fade (the usual flow-map trick) was tried
  // and drew still water: with a smooth pattern the two faded copies overlap, and the blend's
  // centre stays put while each copy slides.

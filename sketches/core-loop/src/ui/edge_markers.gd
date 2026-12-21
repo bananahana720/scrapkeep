@@ -1,5 +1,6 @@
 extends Control
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -777,7 +778,7 @@ func _process(delta: float) -> void:
 		if marker.has("box"):
 			breathing = true
 			break
-	var breath_bucket := int(Time.get_ticks_msec() / 80) if breathing else -1
+	var breath_bucket := int(SimClock.display_msec() / 80) if breathing else -1
 	if (breathing and breath_bucket != _breath_bucket) or now != _shown:
 		_breath_bucket = breath_bucket
 		_shown = now
@@ -819,7 +820,7 @@ func _draw_mark(marker: Dictionary) -> void:
 	var lifted := UiTokens.lift_contrast(color, rogue_fill, 4.5)
 	var rest: Rect2 = marker["box"]
 	var reach := maxf(rest.size.x, rest.size.y) * 0.5
-	var box := rest.grow(reach * MARK_PULSE * sin(Time.get_ticks_msec() * 0.001 * TAU * MARK_HZ))
+	var box := rest.grow(reach * MARK_PULSE * sin(SimClock.display_msec() * 0.001 * TAU * MARK_HZ))
 	var arm := minf(box.size.x, box.size.y) * 0.22
 	for corner in [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)]:
 		var tip: Vector2 = box.position + box.size * corner

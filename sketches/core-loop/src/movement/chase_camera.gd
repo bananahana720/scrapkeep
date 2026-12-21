@@ -698,3 +698,44 @@ static func _seeded_shake_rng() -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x5CA1E
 	return rng
+
+
+# Final picture pass, after shake and any boss dolly. Only the presentation
+# with foreground cutaways can pull back through an obstruction. Leave the
+# spring arms (including the shot origin) and both aim bases alone.
+func frame_pod() -> void:
+	if target == null or cam == null or not cam.current:
+		return
+	var ball: Vector3 = target.shown_position()
+	var local := cam.to_local(ball)
+	var half := tan(deg_to_rad(cam.fov) * 0.5)
+	var depth := maxf(-local.z, 4.6 / half)
+	var frame := depth * half
+	var shift := Vector3(clampf(-local.x, -frame * 0.85, frame * 0.85),
+		clampf(-local.y, -frame * 0.38, frame * 0.42), depth)
+	var rest := cam.global_position
+	var desired := ball + cam.global_basis * shift
+	if not desired.is_equal_approx(cam.global_position):
+		cam.global_position = desired
+		_keep_above_floor()
+		desired = cam.global_position
+	var space := get_world_3d().direct_space_state
+	_query.motion = Vector3.ZERO
+	_query.transform = Transform3D(Basis.IDENTITY, desired)
+	if space.intersect_shape(_query, 1).is_empty():
+		return
+	# A sphere cast ignores initial overlaps. Check the destination itself,
+	# including a moving hull arriving between physics and presentation.
+	for step in range(1, 13):
+		var offset := float(step) * 0.65
+		for direction in [cam.global_basis.z, cam.global_basis.z + Vector3.UP, -cam.global_basis.z]:
+			var probe: Vector3 = desired + direction * offset
+			var offset_local := cam.global_basis.inverse() * (probe - ball)
+			if offset_local.z * half < 3.5 or absf(offset_local.y) > offset_local.z * half * 0.62:
+				continue
+			_query.transform.origin = probe
+			if space.intersect_shape(_query, 1).is_empty():
+				cam.global_position = probe
+				return
+	# In a completely enclosed space, retain the arm's last resolved position.
+	cam.global_position = rest

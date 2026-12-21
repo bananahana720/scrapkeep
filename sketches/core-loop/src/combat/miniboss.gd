@@ -1,5 +1,6 @@
 extends "res://src/combat/enemy.gd"
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
@@ -669,7 +670,7 @@ func _model_pose(delta: float) -> void:
 	var blend := 1.0 if (delta <= 0.0 or not _core_smoothed) else (1.0 - exp(-16.0 * delta))
 	if blend >= 0.9999:
 		blend = 1.0
-	var pulse := 1.0 + (0.0 if calm else 0.12 * sin(Time.get_ticks_msec() * 0.018)) if weak else 1.0
+	var pulse := 1.0 + (0.0 if calm else 0.12 * sin(SimClock.display_msec() * 0.018)) if weak else 1.0
 	var target_scale := 1.5 * pulse if weak else 0.8
 	var target_lean := float(row.lean) * t
 	var target_color := Palette.live() if weak else Palette.VERDIGRIS
@@ -776,7 +777,7 @@ func _primitive_pose(delta: float) -> void:
 		var side: float = entry["side"]
 		plate.position.x = lerpf(plate.position.x, side * RADIUS * (0.5 + 0.9 * open), 1.0 - exp(-14.0 * delta))
 		plate.rotation.y = lerpf(plate.rotation.y, side * 0.9 * open, 1.0 - exp(-14.0 * delta))
-	var pulse := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.018) if weak else 1.0
+	var pulse := 1.0 + 0.12 * sin(SimClock.display_msec() * 0.018) if weak else 1.0
 	_core.scale = Vector3.ONE * (1.5 * pulse if weak else 0.8)
 	_core_material.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0) if weak else 1.2
 	_halo.visible = weak
