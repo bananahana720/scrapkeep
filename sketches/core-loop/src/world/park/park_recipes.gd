@@ -89,7 +89,7 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
-	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"near": 160.0, "sides": 5}}},
+	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
 	"anchor_saguaro": {"family": "anchors", "budget": "detail"},
@@ -127,7 +127,7 @@ const ANCHOR_PITCH_M := 20.0
 const ANCHOR_POST_M := 8.0
 const ANCHOR_NEAR_END_M := 180.0
 const ANCHOR_LOD_MARGIN_M := 24.0
-const ANCHOR_BATCH_RADIUS_M := 96.0
+const ANCHOR_BATCH_RADIUS_M := ANCHOR_NEAR_END_M - ANCHOR_LOD_MARGIN_M - 40.0
 const SURFACE_LAYER_M := 0.015
 const SURFACE_MARGIN_M := 2.0
 const ANCHOR_SINK_M := 1.0
@@ -1449,10 +1449,21 @@ static func _post_cell_keys(xfs: Array) -> Array[Vector2i]:
 	for xf: Transform3D in xfs:
 		low = Vector2(minf(low.x, xf.origin.x), minf(low.y, xf.origin.z))
 		high = Vector2(maxf(high.x, xf.origin.x), maxf(high.y, xf.origin.z))
-	var compact := (high - low).length() * 0.5 <= ANCHOR_BATCH_RADIUS_M
+	var span := high - low
+	var compact := span.length() * 0.5 <= ANCHOR_BATCH_RADIUS_M
+	var axis := span.max_axis_index()
+	var half := span
+	half[axis] *= 0.5
+	var strips := half.length() * 0.5 <= ANCHOR_BATCH_RADIUS_M
 	var side := ANCHOR_BATCH_RADIUS_M * sqrt(2.0)
 	for xf: Transform3D in xfs:
-		keys.append(Vector2i.ZERO if compact else Vector2i((Vector2(xf.origin.x, xf.origin.z) - low) / side))
+		var offset := Vector2(xf.origin.x, xf.origin.z) - low
+		if compact:
+			keys.append(Vector2i.ZERO)
+		elif strips:
+			keys.append(Vector2i(int(offset[axis] >= half[axis]), 0))
+		else:
+			keys.append(Vector2i(offset / side))
 	return keys
 
 
@@ -1743,9 +1754,11 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 		for key in keys:
 			if not patches.has(key):
 				patches[key] = patches.size() % 2
+		if patches.size() == 1:
+			patches[keys[0]] = hash(String(row.get("id", ""))) % 2
 	for k in out.size():
 		var xf: Transform3D = out[k]
-		var small: bool = patches[keys[k]] == 1 if patches.size() > 1 else mixed and hash(posts[k]) % 2 == 1
+		var small: bool = patches[keys[k]] == 1 if not patches.is_empty() else mixed and hash(posts[k]) % 2 == 1
 		var scale := SMALL_POST_SCALE if small else 1.0
 		xf.origin.y += (tall / ANCHOR_AUTHORED_M - ANCHOR_SINK_M) * scale
 		out[k] = xf.scaled_local(Vector3(1.0, tall / ANCHOR_AUTHORED_M, 1.0) * scale)
@@ -1931,6 +1944,7 @@ class Placer extends Node3D:
 	var _threaded := false
 	var _posts := {}
 	var _lifts := {}
+	var _trestles: IndustrialKit
 	var _task := -1
 
 	func is_ready() -> bool:
@@ -2069,6 +2083,17 @@ class Placer extends Node3D:
 		if _pending.is_empty():
 			phase = Phase.BUILDING
 
+	func _collect_trestles(deck: Node3D) -> void:
+		var frame := deck.get_node_or_null("Trestles") as MeshInstance3D
+		if frame == null:
+			return
+		if _trestles == null:
+			_trestles = IndustrialKit.new()
+		var xf := deck.transform * frame.transform
+		_trestles.steel.append_from(frame.mesh, 0, xf)
+		_trestles.paint.append_from(frame.mesh, 1, xf)
+		frame.free()
+
 	func _build_step(deadline: int) -> void:
 		build_frames += 1
 		var added := 0
@@ -2078,7 +2103,10 @@ class Placer extends Node3D:
 				return
 			var r0 := Time.get_ticks_usec()
 			var holder := Node3D.new()
-			Self.place_row(_rows[_next], holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden)
+			var row: Dictionary = _rows[_next]
+			var deck := Self.place_row(row, holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden)
+			if deck != null and PIERS.has(row.recipe) and PIERS[row.recipe][3] == "wind":
+				_collect_trestles(deck)
 			for node: Node in holder.get_children():
 				holder.remove_child(node)
 				add_child(node)
@@ -2100,6 +2128,9 @@ class Placer extends Node3D:
 			row_usec_max = maxi(row_usec_max, Time.get_ticks_usec() - r0)
 		if deadline >= 0 and added > 0 and Time.get_ticks_usec() >= deadline:
 			return
+		if _trestles != null:
+			_trestles.mount(self, "Trestles", "wind").visibility_range_end = 0.0
+			_trestles = null
 		for row: Dictionary in _layers:
 			Self.place_layer(row, self, _ground, _publish)
 		_held.clear()

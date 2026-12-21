@@ -354,7 +354,7 @@ func show_next() -> void:
 	if _style_name == "card":
 		_hold = card_hold(item[2])
 	_panel.reset_size()
-	_style.border_color = Palette.BRASS if style == "card" else color
+	_style.border_color = color
 	last_style = _style_name
 	if _style_name == "card":
 		cards_shown += 1

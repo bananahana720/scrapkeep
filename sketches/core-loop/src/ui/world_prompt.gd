@@ -33,6 +33,7 @@ var reach := 60.0
 var detail_range := DETAIL_RANGE
 var near := false
 var owner_placed := false
+var route_preview := false
 var crossbar_x := INF
 var name_rows := PackedStringArray()
 var detail_shown := false
@@ -88,6 +89,7 @@ func sign_margin() -> float:
 
 
 func set_stakes(pay: Dictionary) -> void:
+	route_preview = true
 	var prize: String = {
 		"starter": "Starter part", "maker": "Maker part", "offense": "High-impact weapon",
 		"movement": "Speed or heat", "curse": "Rare · +1 curse",

@@ -4,9 +4,6 @@ const Parts := preload("res://src/build/parts.gd")
 const Items := preload("res://src/build/items.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 
-const MetaOptions := preload("res://src/core/meta_options.gd")
-const WorkOrders := preload("res://src/core/work_orders.gd")
-
 const PREVIEW_RANGE := 22.0
 const SHELF_EXTENSION := 8.0
 const PREVIEW_HYSTERESIS := 3.0
@@ -92,7 +89,7 @@ func step() -> void:
 	var beacon = game.flow.beacon
 	var offset: Vector3 = ball - beacon.global_position
 	vent = Vector2(offset.x, offset.z).length() <= beacon.radius + (HYSTERESIS if vent else 0.0)
-	var reach := PREVIEW_RANGE + (SHELF_EXTENSION if game.ctx.profile.has_option("shelf_preview") else 0.0)
+	var reach := PREVIEW_RANGE + (SHELF_EXTENSION if game.progress.shelf_preview_unlocked() else 0.0)
 	var gate_distance := INF
 	for offer in game.build.gates.offers:
 		gate_distance = minf(gate_distance, ball.distance_to(offer.at))
@@ -138,7 +135,7 @@ func _roll_part() -> void:
 	var target: String = game.build.maker_target()
 	var focused: bool = run.override_on("maker_focused_shelves")
 	if target == "" and focused:
-		target = WorkOrders.pinned_action(game.ctx.profile).get("maker", "")
+		target = game.progress.pinned_maker()
 	var pool := Parts.offer_pool(run.class_id(), ["common", "rare"])
 	var matches := pool.filter(func(id): return target != "" and Parts.maker_of(id) == target and id not in run.parts)
 	if not matches.is_empty():
@@ -235,7 +232,7 @@ func _exchange(quoted_revision: int) -> bool:
 
 
 func reroll_price() -> int:
-	if rerolls == 0 and MetaOptions.run_effects(game.ctx.profile).has("extra_reroll"):
+	if rerolls == 0 and game.progress.has_extra_reroll():
 		return 0
 	var prices := Fabricators.COG_PRICES
 	return roundi(prices.reroll_base * pow(prices.reroll_growth, rerolls))
