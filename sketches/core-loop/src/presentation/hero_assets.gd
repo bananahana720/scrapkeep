@@ -19,7 +19,7 @@ const WARDEN_MANTLES := {
 }
 const WARDEN_ENAMEL := Color("a4b2bc")
 const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
-const MIND_PORCELAIN := Color("fff1d0")
+const WARDEN_PORCELAIN := {"mind": Color("fff1d0")}
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
 		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
@@ -3237,7 +3237,7 @@ func _warden_finish(slot: String, family: String) -> Material:
 	if not source is StandardMaterial3D:
 		return source
 	var mat := source as StandardMaterial3D
-	if family == "mind" and slot in ["bare_metal", "paint"]:
+	if WARDEN_PORCELAIN.has(family) and slot in ["bare_metal", "paint"]:
 		var brass := mat.duplicate() as StandardMaterial3D
 		brass.vertex_color_use_as_albedo = false
 		brass.albedo_color = Color("e9aa48")
@@ -3250,7 +3250,7 @@ func _warden_finish(slot: String, family: String) -> Material:
 		if slot == "ancient_enamel":
 			mat.emission_enabled = true
 			mat.emission_energy_multiplier = 0.0
-			if family == "mind":
+			if WARDEN_PORCELAIN.has(family):
 				mat.vertex_color_use_as_albedo = false
 				mat.albedo_texture = null
 				mat.roughness = 0.32
@@ -3403,7 +3403,7 @@ func _update_warden_body(rec: Dictionary) -> void:
 		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
 			rec["last_body_flash"] = flash
 			rec["last_body_albedo"] = body_col
-			var rest := MIND_PORCELAIN if warden.family == "mind" else WARDEN_ENAMEL
+			var rest: Color = WARDEN_PORCELAIN.get(warden.family, WARDEN_ENAMEL)
 			enamel.albedo_color = rest.lerp(body_col, flash)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
@@ -4028,7 +4028,7 @@ func _update_warden(rec: Dictionary) -> void:
 		rec["last_flash"] = flash
 		rec["last_body_em"] = body_em
 		rec["last_body_em_e"] = body_em_e
-		var rest := MIND_PORCELAIN if warden.family == "mind" else WARDEN_ENAMEL
+		var rest: Color = WARDEN_PORCELAIN.get(warden.family, WARDEN_ENAMEL)
 		enamel.albedo_color = rest.lerp(body_mat.albedo_color, flash)
 		enamel.emission = EventKinds.role_color("neutral") if not rec.jaws.is_empty() else body_em
 		enamel.emission_energy_multiplier = FlashGuard.emit(body_em_e) if flash > 0.0 else 0.0

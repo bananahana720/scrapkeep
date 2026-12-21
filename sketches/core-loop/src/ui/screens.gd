@@ -718,6 +718,7 @@ func _on_flow_changed(state: String) -> void:
 				said += "\n" + tip_line
 			_show("SCRAPPED", Palette.SODIUM, said.strip_edges() if said.strip_edges() != "" else "Hull broken")
 			_summary_stats()
+			_show_chase()
 			_show_memo(memo, tip_line)
 			_action("new", "key_n", "New run")
 			_action("class", "key_c", "Choose pilot")
@@ -1717,7 +1718,11 @@ func _action(id: String, key: String, words: String) -> void:
 		_:
 			button.pressed.connect(_press.bind(key))
 	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
-	if primary:
+	if _state in END_STATES and id in ["new", "again"]:
+		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
+		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
+		button.title_row(true)
+	elif primary:
 		_primary_action_text = words
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
 		_play_plate = Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
@@ -1843,7 +1848,7 @@ func _show_chase() -> void:
 
 
 func _on_run_ended_chase(_won: bool) -> void:
-	if _state == "summary":
+	if _state in END_STATES:
 		_show_chase()
 
 
@@ -1911,6 +1916,11 @@ func _run_ledger() -> void:
 	var pilot := String(run.summary()["class"])
 	var stage := "%s   •   %s   /   Stage %d" % [pilot, world.get("name", "Works"), game.ctx.stages.local(run.stage)]
 	head.add_child(UiDraw.label(UiTokens.CAPTION, Palette.AMBER, stage))
+	var rule := ColorRect.new()
+	rule.custom_minimum_size.y = 2.0
+	rule.color = Color(Palette.AMBER, 0.65)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(rule)
 	var damage := "%d hull damage   •   %d cogs earned" % [roundi(run.metrics.get("hull_damage", 0.0)), run.earned_cogs]
 	column.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, damage, HORIZONTAL_ALIGNMENT_LEFT))
 	var fitted := HFlowContainer.new()
@@ -2065,6 +2075,8 @@ func _layout_backdrop() -> void:
 	var width := Wordmark.POSTER_WIDTH if _title_more.visible else Wordmark.COLUMN
 	_veil.anchor_right = width if title else 1.0
 	_veil.color = Wordmark.BACKDROP if title else Color(Palette.CHARCOAL, 0.84)
+	if _state == "dead":
+		_veil.color = Color(Palette.CHARCOAL.darkened(0.42), 0.90)
 	_veil.material = _title_shade if title else null
 	if title:
 		_fit_name()

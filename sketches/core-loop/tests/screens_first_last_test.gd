@@ -57,7 +57,7 @@ func _run() -> void:
 	game.dev = true
 	screens.toggle_settings()
 	_t.check("UI1-1 with --dev the settings page has a Breath button", screens.button_for("breath") != null
-		and screens.button_for("breath").text == "Breath %s" % game.tuning.option(Tuning.BREATH_KEY))
+		and screens.button_for("breath").text == "Music dynamics %s" % game.tuning.option(Tuning.BREATH_KEY))
 	screens.toggle_settings()
 	game.tuning.set_option(Tuning.MUSIC_KEY, "synth")
 	screens.toggle_settings()

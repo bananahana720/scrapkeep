@@ -13,6 +13,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
+const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd")
 const Spillway := preload("res://src/presentation/spillway_scenery.gd")
 
 const NODES := {1: "SpillwayScenery", 2: "DigScenery", 3: "HighdraftScenery"}
@@ -160,6 +161,13 @@ func _check_sky_surfaces(stage: int, holder: Node) -> void:
 		elif shape.begins_with("mesa_lip_kicker") or shape.begins_with("mesa_shelf_edge"):
 			deck += 1
 		else:
+			continue
+		if shape == "net_deck":
+			var weave := view.get_active_material(0) as ShaderMaterial
+			if weave == null or weave.shader == null or weave.shader.code != HighdraftFinishes.CATCH_FLOOR_SHADER_CODE \
+					or weave.get_shader_parameter("net_pitch") != 1.25 or weave.get_shader_parameter("net_height") != 0.0 \
+					or weave.get_shader_parameter("stone_normal") == null or weave.get_shader_parameter("stone_albedo") == null:
+				missing += 1
 			continue
 		var mat := view.get_active_material(0) as BaseMaterial3D
 		var textile := shape.begins_with("net_deck")

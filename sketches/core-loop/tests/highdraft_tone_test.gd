@@ -64,7 +64,7 @@ func _run() -> void:
 	t.check("distant mesas darken at the foot and blend toward cool sky with height", _aerial_gradient(mesa.multimesh.mesh))
 	var dress := MindDress.new()
 	var kit := dress._load_kit()
-	t.check("crown background shares aerial perspective", _aerial_gradient(kit["Mesa"]))
+	t.check("crown background shares aerial perspective", _aerial_gradient(kit["Mesa"], 4))
 	var crate := Scenery._mesh("prop_crate.glb", "Surface")
 	var prop := crate.surface_get_material(0) as BaseMaterial3D
 	t.check("petrol props keep the M2 paint under bright fill", prop != null and prop.vertex_color_use_as_albedo and prop.albedo_color == Color("53686d").lerp(Color.WHITE, 0.3) and is_equal_approx(prop.roughness, 0.9))
@@ -72,7 +72,7 @@ func _run() -> void:
 	scene.free()
 	quit(t.verdict())
 
-func _aerial_gradient(mesh: Mesh) -> bool:
+func _aerial_gradient(mesh: Mesh, tiers := 1) -> bool:
 	var scene := (load("res://assets/models/highdraft/sky_mesa.glb") as PackedScene).instantiate()
 	var source: Mesh = (scene.find_child("MesaHull", true, false) as MeshInstance3D).mesh
 	var arrays := mesh.surface_get_arrays(0)
@@ -81,14 +81,15 @@ func _aerial_gradient(mesh: Mesh) -> bool:
 	var before: PackedColorArray = original[Mesh.ARRAY_COLOR]
 	var after: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var bounds := source.get_aabb()
-	var ok := after.size() == before.size() and after.size() > 0
+	var ok := after.size() == before.size() * tiers and after.size() > 0
 	var greatest_error := 0.0
-	for i in mini(before.size(), after.size()):
+	for j in after.size():
+		var i := j % before.size()
 		var height := clampf((vertices[i].y - bounds.position.y) / maxf(bounds.size.y, 0.01), 0.0, 1.0)
 		var sky := (WorldLook.ROWS[3]["haze"] as Color).lerp(WorldLook.ROWS[3]["fill_color"], height).srgb_to_linear()
 		var value := lerpf(0.5, 1.05, height)
 		var expected := before[i].lerp(sky, lerpf(0.55, 0.4, height)) * Color(value, value, value)
-		var error := Vector3(after[i].r - expected.r, after[i].g - expected.g, after[i].b - expected.b).abs()
+		var error := Vector3(after[j].r - expected.r, after[j].g - expected.g, after[j].b - expected.b).abs()
 		greatest_error = maxf(greatest_error, maxf(error.x, maxf(error.y, error.z)))
 		ok = ok and maxf(error.x, maxf(error.y, error.z)) <= 1.0 / 255.0 + 0.00001
 	var material := mesh.surface_get_material(0) as BaseMaterial3D

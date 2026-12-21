@@ -524,7 +524,8 @@ func _chunks(core: MeshInstance3D) -> void:
 	_t.check("36 chunks seat on the lattice", acc.chunk_count() == 36 and worst <= CHUNK_SEAT,
 		"%d chunks, farthest %.4f m from a hub or strut (want %.2f)" % [acc.chunk_count(), worst, CHUNK_SEAT])
 	_t.check("chunks stay spread", spots.size() >= 30, "%d distinct seats for %d chunks" % [spots.size(), acc.chunk_count()])
-	_t.check("lattice shells do not grow per class", acc.scale.is_equal_approx(Vector3.ONE), "accretion scale %s at class V" % acc.scale)
+	var class_v := Vector3.ONE * 1.18
+	_t.check("lattice shells grow 4.5% per class", acc.scale.is_equal_approx(class_v), "accretion scale %s at class V" % acc.scale)
 	acc.set_lattice(false)
 	acc.show_build(1.0e6, [], [], 5)
 	_t.check("other shells still grow", acc.scale.x > 1.2, "accretion scale %.2f at class V off the lattice" % acc.scale.x)
@@ -534,7 +535,7 @@ func _chunks(core: MeshInstance3D) -> void:
 	acc.reparent(roll, false)
 	HeroAssets.sync_lattice(core, roll)
 	acc.show_build(1.0e6, [], [], 5)
-	_t.check("Hoberman shell turns the snap on", acc.lattice and acc.scale.is_equal_approx(Vector3.ONE), "lattice %s, scale %s at class V" % [acc.lattice, acc.scale])
+	_t.check("Hoberman shell turns the snap on", acc.lattice and acc.scale.is_equal_approx(class_v), "lattice %s, scale %s at class V" % [acc.lattice, acc.scale])
 	var glass_scene: Node3D = (load(GLASS) as PackedScene).instantiate()
 	var glass_core := glass_scene.find_child("Core", true, false)
 	HeroAssets.sync_lattice(glass_core, roll)

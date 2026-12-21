@@ -127,8 +127,9 @@ func _check_placed() -> void:
 		and kicker["drawn_col"] == 0 and kicker["views"].size() == 3, "%s trimeshes, %s shapes, %s views" % [kicker["trimeshes"], kicker["shapes"], kicker["views"].size()])
 	_near_box("(b) mesa_lip_kicker collider is 14 x 2.5 x 12 centred on the row's at", kicker["box"], KICKER)
 	var net := _placed("net_deck", _row("n", "sky_island", Vector2(500, 0), 0.0, Vector3(80, 14, 80), "net_deck", "ride_hop"), parent)
-	_t.check("(b) net_deck: one trimesh collider, -col never drawn, base and two shells viewed", net["trimeshes"] == 1 and net["shapes"] == 1
-		and net["drawn_col"] == 0 and net["views"].size() == 3, "%s trimeshes, %s shapes, %s views" % [net["trimeshes"], net["shapes"], net["views"].size()])
+	_t.check("(b) net_deck: one trimesh collider, -col never drawn, base with bollards and two shells viewed", net["trimeshes"] == 1 and net["shapes"] == 1
+		and net["drawn_col"] == 0 and net["views"].size() == 4
+		and net["node"].has_node("net_deck/GuyBollards"), "%s trimeshes, %s shapes, %s views" % [net["trimeshes"], net["shapes"], net["views"].size()])
 	var nb: AABB = net["box"]
 	_t.check("(b) net_deck spans x -40..40 and z -40..40 plus the posts' radius, posts to 16 m, sag to -3.5 m", absf(nb.position.x + NET_X) <= EPS and absf(nb.size.x - 2.0 * NET_X) <= EPS
 		and absf(nb.position.z - NET_Z0) <= EPS and absf(nb.size.z - NET_Z) <= EPS and absf(nb.end.y - NET_POST) <= EPS and absf(nb.position.y + NET_SAG) <= 0.1, str(nb))

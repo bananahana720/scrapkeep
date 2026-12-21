@@ -120,12 +120,14 @@ func _camera_clearance(mod) -> void:
 	var hoists := mod.get_node("ArenaWakingDress/ShaftVents/Hoists") as MeshInstance3D
 	if T.plant_active("--plant-close-works"):
 		hoists.scale = Vector3.ONE * 0.85
-	var required: float = mod.PAD_RADIUS + ChaseCamera.PROFILES["boss"]["arm"] + 2.0
+	var required: float = ChaseCamera.PROFILES["boss"]["arm"] + 2.0
 	var nearest := INF
 	var origin: Vector3 = mod.arena_center()
 	for v: Vector3 in hoists.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 		var at := hoists.global_transform * v - origin
-		nearest = minf(nearest, Vector2(at.x, at.z).length())
+		var beyond_bank: float = Vector2(at.x, at.z).length() - mod.PAD_RADIUS
+		var above_bank: float = at.y - mod.BANK_RISE
+		nearest = minf(nearest, maxf(beyond_bank, above_bank))
 	_t.check("the hanging machinery clears the full boss camera arm",
 		is_finite(nearest) and nearest > required, "nearest %.2f m, need >%.2f m" % [nearest, required])
 

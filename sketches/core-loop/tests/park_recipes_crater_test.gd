@@ -151,7 +151,10 @@ func _check_placed(id: String, node: Node3D) -> void:
 	var shapes := node.find_children("*", "CollisionShape3D", true, false).filter(func(s): return s.get_parent() is StaticBody3D)
 	_t.check("(a) %s collider is one trimesh" % id, shapes.size() == 1 and shapes[0].shape is ConcavePolygonShape3D, "%d shapes" % shapes.size())
 	var views := node.find_children("*", "MeshInstance3D", true, false)
-	_t.check("(a) %s draws base plus two shells and never the -col" % id, views.size() == 3
+	var ridges := node.find_children("Basalt*", "MeshInstance3D", true, false)
+	_t.check("(a) %s has its impact rim only on the crater bowl" % id, ridges.size() == (10 if id == "crater_ending" else 0)
+		and ridges.all(func(v): return v.get_parent().name == "Bowl"))
+	_t.check("(a) %s draws base plus two shells and never the -col" % id, views.size() - ridges.size() == 3
 		and views.all(func(v): return not String(v.name).ends_with(ParkRecipes.COL_SUFFIX)), "%d views" % views.size())
 
 

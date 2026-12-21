@@ -102,7 +102,11 @@ func _process(_delta: float) -> bool:
 		return false
 	var page := SettingsPages.new()
 	root.add_child(page)
+	_game.dev = false
 	page.setup(_game)
+	_t.check("player settings hide the build stamp", not page.stamp.is_visible_in_tree())
+	_game.dev = true
+	page.refresh()
 	_t.check("settings page shows the stamp", page.stamp.text == BuildStamp.label() and page.stamp.get_index() == page.back.get_index() + 1
 			and page.stamp.is_visible_in_tree(), "\"%s\" under Back" % page.stamp.text)
 	page.queue_free()

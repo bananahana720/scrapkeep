@@ -38,6 +38,7 @@ class FakePlayer:
 
 
 class FakeCtx:
+	var build = null
 	var run
 	var tuning = null
 	var terrain = null

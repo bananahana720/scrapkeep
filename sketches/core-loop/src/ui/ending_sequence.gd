@@ -723,7 +723,7 @@ func advance(delta: float) -> void:
 		var cam_floor := _park_height(_active_heights, cam_pos.x, cam_pos.z)
 		cam_pos.y = maxf(cam_pos.y, cam_floor + 2.5)
 		camera.position = cam_pos
-		camera.look_at(_at + _cam_fwd * 7.0 + Vector3.UP * 1.8)
+		camera.look_at(_at + _cam_fwd * 7.0 + Vector3.UP * 1.2)
 	elif world_index == 2:
 		camera.position = _at + Vector3(sweep, 7.0, 23.0)
 		camera.look_at(_at + Vector3(1.0, 2.5, -4.0))

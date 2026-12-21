@@ -45,6 +45,7 @@ class MockEvents extends RefCounted:
 
 
 class MockGame extends RefCounted:
+	var build = null
 	var events := MockEvents.new()
 	var run := {"parts": ["slag_furnace", "barbed_reel", "cap_relay", "overcharge_coil"]}
 	var camera = null

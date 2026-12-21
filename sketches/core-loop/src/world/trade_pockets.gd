@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Library := preload("res://src/world/pockets/pocket_library.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 const FAMILIES := {
@@ -72,7 +73,7 @@ static func draw(mem: Dictionary, stage: int, rng: RandomNumberGenerator, full_h
 	var id: String
 	var sacrifice_odds := SACRIFICE_CHANCE + (FULL_HEALTH_BUMP if full_health else 0.0)
 	var world := ParkDefs.world_of(stage)
-	if world > 1:
+	if not Worlds.uses_world_one_rules(world):
 		var counters := Library.trade_ids(world)
 		id = counters[rng.randi_range(0, counters.size() - 1)]
 	elif family == "risk":
@@ -311,7 +312,7 @@ static func _offer_ok(offer, entrance: int) -> bool:
 	var counter = offer.get("interior_id")
 	if counter not in FAMILIES[family]:
 		var world := ParkDefs.world_of(int(offer.stage))
-		if world == 1 or counter not in Library.trade_ids(world):
+		if Worlds.uses_world_one_rules(world) or counter not in Library.trade_ids(world):
 			return false
 	for key in ["curse", "sacrifice", "full_health_bump"]:
 		if not offer.get(key) is bool:

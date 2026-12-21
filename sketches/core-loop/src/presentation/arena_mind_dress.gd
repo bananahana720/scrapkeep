@@ -189,7 +189,10 @@ static func _kit_part(key: String) -> Mesh:
 		return null
 	if key == "Rim":
 		return _rim_skirt(mesh)
-	return Finishes.aerial_mesh(mesh) if key == "Mesa" else mesh
+	if key == "Mesa":
+		var aerial := Finishes.aerial_mesh(mesh)
+		return _terraced_spire(aerial) if aerial != null else null
+	return mesh
 
 
 static func _rebuild_mesh(source: Mesh) -> ArrayMesh:
@@ -466,7 +469,7 @@ func _sky_pieces(meshes: Dictionary) -> void:
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale)
 		var base := Vector3(cos(angle) * reach, -100.0, sin(angle) * reach)
 		mesas.append(Transform3D(basis, base))
-	_multi("DistantMesas", _terraced_spire(meshes["Mesa"]), mesas)
+	_multi("DistantMesas", meshes["Mesa"], mesas)
 
 
 static func _terraced_spire(mesa: Mesh) -> ArrayMesh:

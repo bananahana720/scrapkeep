@@ -25,14 +25,14 @@ const T := preload("res://tests/support/t.gd")
 #   - a Warden's plate (a stage Warden's and a stub boss's) is the old works', with its frame built once and
 #     its name measured in the works' face; Brindle's stays the Fleet's and a rogue's the Rogue's; the bar,
 #     pips and glyph stand clear of the seam;
-#   - the stage card's memo stands on an old-works plate in the works' face, and a cursed run's line, the
+#   - the stage card's memo stands on a Keeper plate in the Keepers' face, and a cursed run's line, the
 #     crew's, stays off it; the card fades in a straight line;
 #   - the Foreman's loss memo on the death screen and the summary is an old-works plate between the cause
 #     and the crew's note, in the works' face and ink;
-#   - the shift board is the one mixed surface: a cast frame, flap rows in the works' mono face that settle
+#   - the shift board is a Keeper frame with mono flap rows that settle
 #     in a straight line (at once with less motion), the Keepers' chalk over it, and a three-hole timecard
 #     stamped HIRED on a row that signed on a pilot; PAID appears nowhere on it;
-#   - the summary's chase plate is a strip of that board: cast frame, flap, chalk;
+#   - the summary's chase plate is a strip of that board: Keeper frame, flap, chalk;
 #   - every old-works frame here has no fastener, no tape and no lean, carries the uranium-green seam, and
 #     wears no mint, brass or purple; purple is the Kindness's alone and none of these surfaces is it (the
 #     Kindness's own prompt stands in the world, activities.gd);
@@ -43,6 +43,7 @@ const T := preload("res://tests/support/t.gd")
 # headless dummy renderer draws no pixels.
 
 const RECT := Rect2(Vector2(10.0, 10.0), Vector2(360.0, 80.0))
+const KEEPER := UiTokens.Hand.KEEPER
 const WORKS := UiTokens.Hand.OLD_WORKS
 const SURFACES := ["launch_card.gd", "chase_plate.gd", "achievements_page.gd", "boss_plate.gd", "screens.gd"]
 const SWEPT := ["start_pick_card.gd", "customize_page.gd", "controls_diagram.gd", "field_notes.gd"]
@@ -279,16 +280,26 @@ func _seam_hits(plate, box) -> Array:
 	return out
 
 
+func _keeper_faults(box: StyleBox) -> Array:
+	if box == null or box.get_script() != ScrapFrame or box.hand != KEEPER:
+		return ["expected a Keeper ScrapFrame"]
+	var faults := []
+	for part in box.parts(RECT):
+		if _purple(part.color) or not ScrapFrame.lawful(KEEPER, part.color):
+			faults.append("%s is %s" % [part.role, part.color.to_html(false)])
+	return faults
+
+
 func _launch_card() -> void:
 	var card = LaunchCard.new()
 	root.add_child(card)
 	var memo := String(StageModifier.NOMINAL[0])
 	card.show_card("obj_beacon", "Spillway", Palette.SAND, memo)
 	_t.eq("the stage card's memo is the whole line", card.memo_text(), memo)
-	_t.eq("the memo plate is a lawful old-works plate", _faults(card.memo_box(), "stage card memo"), [])
+	_t.eq("the memo plate is a lawful Keeper plate", _keeper_faults(card.memo_box()), [])
 	var size: Vector2 = card.memo_size()
-	_t.check("the memo plate is sized to the words in the works' face",
-		is_equal_approx(size.x, _works_width(memo, LaunchCard.LINE_FONT) + LaunchCard.MEMO_PAD.x * 2.0), "%.1f" % size.x)
+	_t.check("the memo plate is sized to the words in the Keepers' face",
+		is_equal_approx(size.x, UiFonts.face(KEEPER).get_string_size(memo, HORIZONTAL_ALIGNMENT_LEFT, -1, LaunchCard.LINE_FONT).x + LaunchCard.MEMO_PAD.x * 2.0), "%.1f" % size.x)
 	_t.check("the card makes room for the plate", card.custom_minimum_size.y >= LaunchCard.ICON + 8.0 + LaunchCard.LINE_GAP + size.y)
 	_t.check("the memo's words sit at the caption floor or over", LaunchCard.LINE_FONT >= UiTokens.CAPTION)
 	# The fade is a straight line: halfway through the fade-in the card is half up.
@@ -299,7 +310,7 @@ func _launch_card() -> void:
 	var cursed := "%s%s%s" % [StageModifier.caption(StageModifier.CURSE), LaunchCard.SEPARATOR, memo]
 	card.show_card("obj_beacon", "Spillway", Palette.SAND, cursed)
 	var voices: Dictionary = LaunchCard.voices(cursed)
-	_t.check("a cursed stage card keeps the crew's line off the works' plate", voices.crew == StageModifier.caption(StageModifier.CURSE) and voices.memo == memo,
+	_t.check("a cursed stage card keeps the crew's line off the Keeper plate", voices.crew == StageModifier.caption(StageModifier.CURSE) and voices.memo == memo,
 		str(voices))
 	card.show_card("obj_beacon", StageModifier.CURSE.word, Palette.SAND, StageModifier.CURSE.line)
 	_t.eq("the cursed run's own card has no memo plate", card.memo_size(), Vector2.ZERO)
@@ -353,22 +364,22 @@ func _shift_board() -> void:
 	UiTokens.reduced_motion = false
 	page.refresh(profile, null)
 	var frame: PanelContainer = page.get_node("ShiftBoardFrame")
-	_t.eq("the shift board's frame is a lawful old-works plate", _faults(frame.get_theme_stylebox("panel"), "shift board"), [])
+	_t.eq("the shift board's frame is a lawful Keeper plate", _keeper_faults(frame.get_theme_stylebox("panel")), [])
 	var board: Node = frame.get_node("ShiftBoard")
 	var flaps: Array = [board.get_node("Count"), board.get_node("Card")]
 	var chalk: Label = board.get_node("Next")
 	for flap in flaps:
-		_t.check("%s is a flap row in the works' mono face on a flap cell" % flap.name, flap.get_theme_font("font") == UiFonts.face(WORKS, true)
-			and flap.has_theme_stylebox_override("normal") and flap.get_theme_color("font_color") == UiTokens.HANDS[WORKS].ink)
+		_t.check("%s is a flap row in the Keepers' mono face on a flap cell" % flap.name, flap.get_theme_font("font") == UiFonts.face(KEEPER, true)
+			and flap.has_theme_stylebox_override("normal") and flap.get_theme_color("font_color") == UiTokens.HANDS[KEEPER].ink)
 		var cell: StyleBoxFlat = flap.get_theme_stylebox("normal")
-		_t.check("%s's words hold 4.5:1 on its cell" % flap.name, UiTokens.contrast(UiTokens.HANDS[WORKS].ink, cell.bg_color) >= 4.5,
-			"%.2f" % UiTokens.contrast(UiTokens.HANDS[WORKS].ink, cell.bg_color))
+		_t.check("%s's words hold 4.5:1 on its cell" % flap.name, UiTokens.contrast(UiTokens.HANDS[KEEPER].ink, cell.bg_color) >= 4.5,
+			"%.2f" % UiTokens.contrast(UiTokens.HANDS[KEEPER].ink, cell.bg_color))
 		var font: Font = flap.get_theme_font("font")
 		var missing := Array(flap.text.split("")).filter(func(ch: String): return ch != "" and not font.has_char(ch.unicode_at(0)))
 		_t.eq("%s's face has every glyph it shows" % flap.name, missing, [])
-	_t.check("the next rung is the Keepers' chalk over the board", chalk.get_theme_font("font") == UiFonts.face(UiTokens.Hand.KEEPER)
-		and chalk.get_theme_color("font_color") == UiTokens.HANDS[UiTokens.Hand.KEEPER].ink and not chalk.has_theme_stylebox_override("normal"))
-	_t.check("the chalk holds 4.5:1 on the cast fill", UiTokens.contrast(UiTokens.HANDS[UiTokens.Hand.KEEPER].ink, UiTokens.HANDS[WORKS].fill) >= 4.5)
+	_t.check("the next rung is the Keepers' chalk over the board", chalk.get_theme_font("font") == UiFonts.face(KEEPER)
+		and chalk.get_theme_color("font_color") == UiTokens.HANDS[KEEPER].ink and not chalk.has_theme_stylebox_override("normal"))
+	_t.check("the chalk holds 4.5:1 on the cast fill", UiTokens.contrast(UiTokens.HANDS[KEEPER].ink, UiTokens.HANDS[KEEPER].fill) >= 4.5)
 	# The flaps settle in a straight line: halfway through, the first row shows half its letters.
 	_t.check("with motion on the flaps start unsettled", flaps[0].visible_ratio == 0.0 and page._flaps != null)
 	page._flaps.custom_step(AchievementsPage.FLAP_SECONDS * 0.5)
@@ -411,12 +422,12 @@ func _chase_plate() -> void:
 	_t.check("a profile with rungs left shows the chase plate", ChasePlate.shows(read) and String(read.next) != "", str(read))
 	var plate = ChasePlate.new(read)
 	root.add_child(plate)
-	_t.eq("the chase plate is a lawful old-works plate", _faults(plate.get_theme_stylebox("panel"), "chase plate"), [])
+	_t.eq("the chase plate is a lawful Keeper plate", _keeper_faults(plate.get_theme_stylebox("panel")), [])
 	var flap: Label = plate.find_child("Flap", true, false)
 	var chalk: Label = plate.find_child("Chalk", true, false)
-	_t.check("the rung's name is a flap in the works' mono face", flap != null and flap.get_theme_font("font") == UiFonts.face(WORKS, true)
+	_t.check("the rung's name is a flap in the Keepers' mono face", flap != null and flap.get_theme_font("font") == UiFonts.face(KEEPER, true)
 		and flap.has_theme_stylebox_override("normal"))
-	_t.check("what to do is the Keepers' chalk", chalk != null and chalk.get_theme_font("font") == UiFonts.face(UiTokens.Hand.KEEPER))
+	_t.check("what to do is the Keepers' chalk", chalk != null and chalk.get_theme_font("font") == UiFonts.face(KEEPER))
 	_t.check("the flap starts unsettled with motion on", flap.visible_ratio == 0.0 and plate._settling != null)
 	plate._settling.custom_step(ChasePlate.FLAP_SECONDS * 0.5)
 	_t.near("halfway through, the flap is half settled (a straight line)", flap.visible_ratio, 0.5, 0.05)

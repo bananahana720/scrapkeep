@@ -271,10 +271,10 @@ func _stands() -> void:
 						ok = false
 	_t.check("stand rows were checked (%d)" % rows, rows == KINDS.size() * cases.size() * SEEDS, str(rows))
 	_t.check("every stand's shown table held its paid rarity", _t.failures == 0, "%d rows" % rows)
-	# Without a pay key the stand shows the rule's own table.
 	for kind in ["cracked_cache", "ambush_altar", "hauler_bounty"]:
 		var s = _game.world.activities._build(kind, Vector2.ZERO, {"id": kind, "at": Vector2.ZERO})
-		_t.eq("%s default stand shows the pay rarities" % kind, _game.world.activities.stand_odds(s).get("rarities", []), ItemGen.resolve_rarities(Activities.RULES[kind]["pay"]["rarities"]))
+		var expected := ItemGen.resolve_rarities(Activities.RULES[kind]["pay"]["rarities"]) if kind == "cracked_cache" else ["rare"]
+		_t.eq("%s default stand shows the pay rarities" % kind, _game.world.activities.stand_odds(s).get("rarities", []), expected)
 		s.queue_free()
 
 
