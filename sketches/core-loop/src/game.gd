@@ -39,6 +39,7 @@ const TUNING_PANEL_PATH := "res://src/ui/tuning_panel.gd"
 const WORLD_PATH := "res://src/world/world.gd"
 const COMBAT_PATH := "res://src/combat/combat.gd"
 const BUILD_PATH := "res://src/build/build.gd"
+const MusicFiles := preload("res://src/presentation/music_files.gd")
 const PRESENTATION_PATH := "res://src/presentation/presentation.gd"
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -251,6 +252,7 @@ const EXPERIMENTAL_ENV := "SCRAPKEEP_EXPERIMENTAL"
 var experimental_bridge: Node = null
 var experimental_override := false
 var staged_boot_override := false
+var _menu_music: AudioStreamPlayer
 var _menu_ready := false
 var _gameplay_ready := false
 var _pending_play_action := ""
@@ -480,6 +482,37 @@ func _prepare_menu_title() -> void:
 	if _launch_flag("--boot-profile"):
 		_profile_first_frames()
 	_begin_gameplay_bg_load()
+	_start_menu_music()
+
+
+# Let the audio driver loop the calm stem while the main thread builds the full band.
+func _start_menu_music() -> void:
+	if test_mode or AppShell.headless() or AudioServer.get_driver_name() == "Dummy":
+		return
+	var path := MusicFiles.resolve("res://assets/music_ace/title_a/calm.other.ogg")
+	if path.is_empty():
+		return
+	var stem := AudioStreamOggVorbis.load_from_file(path)
+	if stem == null:
+		return
+	stem.loop = true
+	_menu_music = AudioStreamPlayer.new()
+	_menu_music.stream = stem
+	add_child(_menu_music)
+	_step_menu_music(0.0)
+	_menu_music.play()
+
+
+func _step_menu_music(delta: float) -> void:
+	var band = audio()
+	var level := float(settings_store().volumes.get("Music", 0.8)) * 0.65
+	if band != null and (band.sound_ready or band.muted):
+		level = 0.0 if band.muted else move_toward(_menu_music.volume_linear, 0.0, delta * 1.6)
+		if level <= 0.0:
+			_menu_music.queue_free()
+			_menu_music = null
+			return
+	_menu_music.volume_linear = level
 
 
 func _begin_gameplay_bg_load() -> void:
@@ -1521,6 +1554,8 @@ func _process(delta: float) -> void:
 	if _dead_c_latched and not Input.is_physical_key_pressed(KEY_C):
 		_dead_c_latched = false
 	_step_gameplay_bg_load()
+	if _menu_music != null:
+		_step_menu_music(delta)
 	if test_mode:
 		return
 	_step_menu_modules_later()

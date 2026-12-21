@@ -1733,6 +1733,8 @@ func _action(id: String, key: String, words: String) -> void:
 		button.title_row(true)
 	elif primary:
 		_primary_action_text = words
+		if game.has_method("gameplay_ready") and not game.gameplay_ready():
+			button.text = "Queue play" if id == "start" else "Queue resume"
 		button.add_theme_font_size_override("font_size", UiTokens.HEADING)
 		_play_plate = Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 	else:
@@ -2170,6 +2172,8 @@ func _step_title(delta: float) -> void:
 	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
 	_play_plate.breathe(delta, reduced)
+	if game.has_method("gameplay_load_progress"):
+		_play_plate.show_progress(game.gameplay_load_progress())
 	if _dawn_backdrop.visible:
 		if _dawn_yard != null:
 			_dawn_time += delta

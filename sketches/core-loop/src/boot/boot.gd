@@ -359,7 +359,7 @@ func _build_card() -> void:
 	_card.resized.connect(Wordmark.fit_menu.bind(box, slot))
 	_play = Button.new()
 	_play.name = "Play"
-	_play.text = "Play"
+	_play.text = "Queue play"
 	_play.modulate.a = 0.0
 	_play.add_theme_font_size_override("font_size", 32)
 	_play_plate = Wordmark.play_button(_play, AMBER, CHARCOAL)

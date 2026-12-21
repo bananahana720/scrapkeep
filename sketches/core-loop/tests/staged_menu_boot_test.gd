@@ -61,6 +61,7 @@ func _run() -> void:
 	_t.check("hud.gd is still uncached at MENU_READY", not ResourceLoader.has_cached("res://src/ui/hud.gd"))
 
 	var start_btn: Button = game.screens.button_for("start")
+	_t.eq("an early start offers to queue the run", start_btn.text, "Queue play")
 	var settings_btn: Button = game.screens.button_for("settings")
 	var help_btn: Button = game.screens.button_for("help")
 	_t.check("title Play, Settings, Help buttons are visible at MENU_READY",
