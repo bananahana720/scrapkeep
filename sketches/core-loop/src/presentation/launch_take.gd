@@ -89,6 +89,16 @@ func busy() -> bool:
 	return phase != IDLE
 
 
+func destination(row: Dictionary) -> void:
+	var key := String(row.get("map", row.get("kind", "")))
+	var path := "res://assets/arrival/%s.jpg" % key
+	var picture := load(path) as Texture2D if live and key != "" and ResourceLoader.exists(path) else null
+	_material.set_shader_parameter("destination", picture)
+	_material.set_shader_parameter("pictured", picture != null)
+	_word.anchor_top = 0.76 if picture != null else 0.5
+	_word.anchor_bottom = _word.anchor_top
+
+
 func play(on_cover: Callable, wind := Callable(), ready_check := Callable(), cover_gate := Callable()) -> bool:
 	return _begin(on_cover, wind, ready_check, cover_gate, 0.0 if HighdraftFx.preferred else WIND_S, false)
 
@@ -172,7 +182,12 @@ func advance(delta: float) -> void:
 			if _t >= _wind_s:
 				_next(COVER)
 		COVER:
+			# Submit the covered menu before the stage callback builds its scene.
+			# A flight still cuts on the original simulation tick.
+			var was_covered := progress() >= 1.0
 			_set_progress(minf(1.0, _t / COVER_S))
+			if not was_covered and _last_menu_frame != 0 and not force_live:
+				return
 			if _t >= COVER_S and (not _cover_gate.is_valid() or bool(_cover_gate.call())):
 				_next(HOLD)
 				_cover()
@@ -206,6 +221,7 @@ func _end() -> void:
 	_ready_check = Callable()
 	_cover_gate = Callable()
 	_dress_word("")
+	destination({})
 	_layer.visible = false
 	_set_progress(0.0)
 	set_process(false)

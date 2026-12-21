@@ -1847,6 +1847,12 @@ func play_launch_take(on_cover: Callable, flight_over: Callable, ready_check: Ca
 	if launch_take.busy() or not _take_live():
 		return false
 	launch_take.live = true
+	var next: Dictionary = ctx.stages.of(run.stage + 1)
+	if ctx.stages.is_world_last(run.stage) and ctx.stages.BOSS != "":
+		var boss: Dictionary = flow.boss_row(ctx.stages.world_of(run.stage))
+		if boss.get("built", false):
+			next = boss
+	launch_take.destination(next)
 	return launch_take.play_over_flight(on_cover, flight_over, ready_check, flight_s, taken_part)
 
 
@@ -1857,6 +1863,7 @@ func stamp_launch_take(part_id: String) -> void:
 func pick_pilot(index: int) -> void:
 	cover_park(false)
 	launch_take.live = _take_live()
+	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
 		if flow.state_name() == "class_select":
 			_begin_opening()
@@ -1892,6 +1899,7 @@ func launch_from_gate() -> void:
 		flow.press_start()
 		return
 	launch_take.live = _take_live()
+	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
 		if flow.state_name() != "title":
 			return

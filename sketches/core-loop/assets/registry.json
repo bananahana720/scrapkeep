@@ -1,6 +1,105 @@
 {
  "assets": [
   {
+   "id": "brindle.jpg",
+   "path": "res://assets/arrival/brindle.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "mind.jpg",
+   "path": "res://assets/arrival/mind.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_crown.jpg",
+   "path": "res://assets/arrival/park_crown.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_dam.jpg",
+   "path": "res://assets/arrival/park_dam.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_flume.jpg",
+   "path": "res://assets/arrival/park_flume.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_islands.jpg",
+   "path": "res://assets/arrival/park_islands.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_pit.jpg",
+   "path": "res://assets/arrival/park_pit.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "park_sinkhole.jpg",
+   "path": "res://assets/arrival/park_sinkhole.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
+   "id": "waking.jpg",
+   "path": "res://assets/arrival/waking.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/launch_take.gd",
+   "provenance": {
+    "source": "Scrapkeep in-game view, seed 1, HUD hidden",
+    "note": "Destination preview during the launch swipe."
+   }
+  },
+  {
    "id": "scrapkeep_splash.png",
    "path": "res://assets/app/scrapkeep_splash.png",
    "class": "texture",
