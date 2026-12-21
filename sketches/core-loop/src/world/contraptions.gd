@@ -4,6 +4,7 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
+const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -189,6 +190,16 @@ static func _spec_glb_paths(spec: Dictionary) -> Array[String]:
 static func _styled_solid(color: Color, emit := 0.0) -> StandardMaterial3D:
 	var mat := Palette.solid(color, emit)
 	mat.vertex_color_use_as_albedo = true
+	return mat
+
+
+static func _rising_air_mat(half_h: float, alpha := 0.48, speed := 1.9) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = RisingAirShader
+	mat.set_shader_parameter("tint", Color(0.90, 0.96, 0.94, 1.0))
+	mat.set_shader_parameter("alpha", alpha)
+	mat.set_shader_parameter("half_height", maxf(half_h, 0.5))
+	mat.set_shader_parameter("speed", speed)
 	return mat
 
 
@@ -1578,7 +1589,8 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 		"geyser" when skinned:
 			var steam := MeshInstance3D.new()
 			steam.mesh = PropMeshes.fluted_plume_column(1.6, 2.4, 10.0)
-			steam.material_override = _steam_mat
+			steam.material_override = _rising_air_mat(5.0, 0.52, 2.0)
+			steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			steam.position = mouth + Vector3.UP * 4.0
 			root.add_child(steam)
 			arm = steam
@@ -1631,7 +1643,8 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 		"geyser":
 			var column := MeshInstance3D.new()
 			column.mesh = PropMeshes.fluted_plume_column(1.6, 2.4, 10.0)
-			column.material_override = _steam_mat
+			column.material_override = _rising_air_mat(5.0, 0.52, 2.0)
+			column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			column.position = mouth + Vector3.UP * 4.0
 			root.add_child(column)
 			arm = column
@@ -2350,9 +2363,11 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var base: Vector3 = ground.call(at.x, at.y, 0.0)
 	var column := MeshInstance3D.new()
-	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, float(spec["height"]))
-	column.material_override = _painted_unshaded(Color(Palette.SAND, 0.12), 2.8)
-	column.position = base + Vector3.UP * float(spec["height"]) * 0.5
+	var th := float(spec["height"])
+	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
+	column.material_override = _rising_air_mat(th * 0.5, 0.34, 1.3)
+	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	column.position = base + Vector3.UP * th * 0.5
 	add_child(column)
 	var grate := MeshInstance3D.new()
 	grate.mesh = PropMeshes.thermal_grate(float(spec["radius"]) * 0.6)
@@ -2678,7 +2693,8 @@ func _build_launcher_rim_halo(id: String, mouth: Vector3, radius: float) -> void
 	var halo := MeshInstance3D.new()
 	halo.name = id + "_RimHalo"
 	halo.mesh = _ring_beacon_mesh
-	halo.material_override = _arc_mat
+	var mat := _make_guide_mat(Color(0.86, 0.96, 0.94), 0.35, 0.44)
+	halo.material_override = mat
 	halo.position = mouth + Vector3.UP * 0.25
 	var base_s := (radius * 1.08) / 2.85
 	halo.scale = Vector3.ONE * base_s
