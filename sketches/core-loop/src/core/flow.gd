@@ -1174,6 +1174,9 @@ func _begin_ending() -> bool:
 	boss_active = false
 	in_arena = false
 	ctx.events.stage_content_cleared.emit("lap")
+	# A save made after the Mind fell resumes here from the title, not out of a victory beat.
+	# Entering VICTORY drops any lap, so it comes before the lap is made.
+	_set_state(VICTORY)
 	var lap_script := load(VICTORY_LAP_PATH) as Script
 	if lap_script == null:
 		warn_once("victory_lap", "flow: victory lap script did not load; the run ends without the victory lap")
