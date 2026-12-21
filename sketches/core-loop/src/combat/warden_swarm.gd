@@ -52,7 +52,6 @@ var swells := 0
 var lifts := 0
 var _pool_ready := false
 var _slab: Node3D
-var _post_break_target = null
 
 var lamp_pays := 0
 var _lamp_guard = null
@@ -216,9 +215,9 @@ class _PostBreakPoolFlood extends Node:
 			driver = null
 			queue_free()
 			return
-		driver._step_pool_rise(driver._post_break_target, delta)
+		# Once the fight ends the floor rises continuously, without the combat hold and toss.
+		driver._step_pool_rise(null, delta)
 		if driver.swell_left < 0.0 and driver.pool_floor >= driver.pool_target:
-			driver._post_break_target = null
 			driver = null
 			queue_free()
 
@@ -246,7 +245,10 @@ func _build_slab(warden) -> void:
 	SignalLifetime.listen(body, warden.tree_exiting, func():
 		if not is_instance_valid(body):
 			return
-		var broken: bool = is_instance_valid(warden) and warden.has_method("chunks_left") and int(warden.chunks_left()) <= 0
+		# Strike multipliers can exhaust HP while the core still has chunks.
+		var broken: bool = is_instance_valid(warden) and (
+			(warden.has_method("is_dead") and warden.is_dead())
+			or (warden.has_method("chunks_left") and warden.chunks_left() <= 0))
 		if not broken:
 			body.queue_free()
 			return
@@ -255,7 +257,6 @@ func _build_slab(warden) -> void:
 
 func _persist_slab(warden, body: Node3D) -> void:
 	pool_target = maxf(pool_target, _pool_base + float(BossPosture.CHUNKS) * POOL_STEP)
-	_post_break_target = warden.get("target")
 	var flood := _PostBreakPoolFlood.new()
 	flood.name = "PostBreakPoolFlood"
 	flood.driver = self

@@ -403,6 +403,10 @@ func _on_cause_armed(id: String) -> void:
 
 
 func _on_cause_fired(id: String, target: Node3D, at: Vector3) -> void:
+	# Lattice fires on every shot at the muzzle. The arcs already show
+	# the jump. A second billboard here would hang in the chase path.
+	if id == "storm_lattice":
+		return
 	var shape := String(EventKinds.cause_row(id).get("shape", ""))
 	if shape == "":
 		return
@@ -574,11 +578,13 @@ const RING_SHADER_META := &"_vfx_ring_shader"
 const RING_SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
 uniform vec3 tint : source_color;
 uniform float opacity;
 uniform float travel;
 varying vec2 radial;
 void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	radial = VERTEX.xz;
 	VERTEX.y *= 0.48;
 }
@@ -586,7 +592,7 @@ void fragment() {
 	float arc = fract(atan(radial.y, radial.x) * 3.0 / TAU - travel);
 	float tail = smoothstep(0.04, 0.76, arc) * (1.0 - smoothstep(0.79, 0.83, arc));
 	ALBEDO = mix(tint, vec3(1.0, 0.84, 0.55), 0.55 * smoothstep(0.68, 0.8, arc));
-	ALPHA = opacity * (0.18 + 0.82 * tail);
+	ALPHA = opacity * tail * 0.65 * friendly_coverage(VERTEX, horde_ball_view);
 }
 """
 
