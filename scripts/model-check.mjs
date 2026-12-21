@@ -890,7 +890,7 @@ function makeFinding(rule, file, island, detail) {
   };
 }
 
-export function analyzeGlb(bytes, relPath) {
+export function analyzeGlb(bytes, relPath, { belowBodyCheck = true } = {}) {
   const { doc, bin } = parseGlb(bytes);
   const meshNodes = collectSceneMeshNodes(doc);
   const islands = [];
@@ -898,17 +898,24 @@ export function analyzeGlb(bytes, relPath) {
     islands.push(...extractNodeIslands(doc, bin, node));
   }
   const findings = [];
+  const islandIndex = new Map();
+  for (let i = 0; i < islands.length; i++) islandIndex.set(islands[i], i);
   const closedIslands = islands.filter((is) => is.closed);
   const insideDepth = new Map();
+  const containPairs = [];
   for (let i = 0; i < closedIslands.length; i++) {
     const inner = closedIslands[i];
+    const innerIdx = islandIndex.get(inner);
     const pt = islandSamplePoint(inner);
     let depth = 0;
     for (let j = 0; j < closedIslands.length; j++) {
       if (i === j) continue;
       const outer = closedIslands[j];
       if (!boxContains(outer.bbox, inner.bbox)) continue;
-      if (rayInsideIsland(pt, outer)) depth += 1;
+      if (rayInsideIsland(pt, outer)) {
+        depth += 1;
+        containPairs.push([innerIdx, islandIndex.get(outer)]);
+      }
     }
     insideDepth.set(inner, depth);
   }
@@ -939,39 +946,104 @@ export function analyzeGlb(bytes, relPath) {
   }
   const skippedHanging = isChunkFile(relPath, meshNodes) || isDetailOverlayFile(relPath);
   if (!skippedHanging && islands.length > 1) {
-    let fileMinY = Infinity;
-    for (const island of islands) {
-      if (island.bbox[1] < fileMinY) fileMinY = island.bbox[1];
-    }
-    const touched = new Uint8Array(islands.length);
-    for (let i = 0; i < islands.length; i++) {
+    const uf = new UnionFind(islands.length);
+    for (const [a, b] of containPairs) uf.union(a, b);
+    const order = new Int32Array(islands.length);
+    for (let i = 0; i < islands.length; i++) order[i] = i;
+    order.sort((a, b) => islands[a].bbox[0] - islands[b].bbox[0]);
+    for (let oi = 0; oi < order.length; oi++) {
+      const i = order[oi];
       const a = islands[i];
-      if (a.bbox[1] <= fileMinY + GROUND_TOL_M || (insideDepth.get(a) ?? 0) > 0) {
-        touched[i] = 1;
-        continue;
-      }
-      if (touched[i]) continue;
-      for (let j = 0; j < islands.length; j++) {
-        if (i === j) continue;
-        if (islandsTouch(a, islands[j])) {
-          touched[i] = 1;
-          touched[j] = 1;
-          break;
+      const maxXReach = a.bbox[3] + TOUCH_GAP_M;
+      let ri = uf.find(i);
+      for (let oj = oi + 1; oj < order.length; oj++) {
+        const j = order[oj];
+        const b = islands[j];
+        if (b.bbox[0] >= maxXReach) break;
+        const rj = uf.find(j);
+        if (ri === rj) continue;
+        if (islandsTouch(a, b)) {
+          uf.union(ri, rj);
+          ri = uf.find(i);
         }
       }
     }
+    const groupMap = new Map();
     for (let i = 0; i < islands.length; i++) {
-      if (touched[i]) continue;
-      const island = islands[i];
-      if (island.bbox[1] <= fileMinY + GROUND_TOL_M) continue;
-      findings.push(
-        makeFinding(
-          "L35",
-          relPath,
-          island,
-          `island floats ${round3(island.bbox[1] - fileMinY)}m above file base with no surface within ${TOUCH_GAP_M}m`,
-        ),
-      );
+      const r = uf.find(i);
+      let g = groupMap.get(r);
+      if (!g) {
+        g = {
+          members: [],
+          minX: Infinity,
+          minY: Infinity,
+          minZ: Infinity,
+          maxX: -Infinity,
+          maxY: -Infinity,
+          maxZ: -Infinity,
+          totalTris: 0,
+          rep: null,
+          repVol: -1,
+          repTris: -1,
+        };
+        groupMap.set(r, g);
+      }
+      const isl = islands[i];
+      const b = isl.bbox;
+      g.members.push(i);
+      if (b[0] < g.minX) g.minX = b[0];
+      if (b[1] < g.minY) g.minY = b[1];
+      if (b[2] < g.minZ) g.minZ = b[2];
+      if (b[3] > g.maxX) g.maxX = b[3];
+      if (b[4] > g.maxY) g.maxY = b[4];
+      if (b[5] > g.maxZ) g.maxZ = b[5];
+      g.totalTris += isl.triCount;
+      const iVol = isl.size[0] * isl.size[1] * isl.size[2];
+      if (iVol > g.repVol || (iVol === g.repVol && isl.triCount > g.repTris)) {
+        g.rep = isl;
+        g.repVol = iVol;
+        g.repTris = isl.triCount;
+      }
+    }
+    const groups = [...groupMap.values()];
+    if (groups.length > 1) {
+      let body = groups[0];
+      let bodyVol = -1;
+      let bodyArea = -1;
+      for (const g of groups) {
+        g.sizeX = g.maxX - g.minX;
+        g.sizeY = g.maxY - g.minY;
+        g.sizeZ = g.maxZ - g.minZ;
+        const vol = g.sizeX * g.sizeY * g.sizeZ;
+        const area = g.sizeX * g.sizeY + g.sizeY * g.sizeZ + g.sizeZ * g.sizeX;
+        if (
+          vol > bodyVol ||
+          (vol === bodyVol && area > bodyArea) ||
+          (vol === bodyVol && area === bodyArea && g.totalTris > body.totalTris)
+        ) {
+          body = g;
+          bodyVol = vol;
+          bodyArea = area;
+        }
+      }
+      let groundY = body.minY;
+      for (const g of groups) {
+        const eligible =
+          !belowBodyCheck ||
+          g === body ||
+          (g.sizeX >= body.sizeX * 0.1 && g.sizeZ >= body.sizeZ * 0.1);
+        if (eligible && g.minY < groundY) groundY = g.minY;
+      }
+      for (const g of groups) {
+        if (g === body) continue;
+        if (Math.abs(g.minY - groundY) <= GROUND_TOL_M) continue;
+        const suffix = g.members.length > 1 ? ` (group of ${g.members.length} pieces)` : "";
+        const detail =
+          g.minY < groundY - GROUND_TOL_M
+            ? `island hangs ${round3(groundY - g.minY)}m below base with no surface within ${TOUCH_GAP_M}m${suffix}`
+            : `island floats ${round3(g.minY - groundY)}m above file base with no surface within ${TOUCH_GAP_M}m${suffix}`;
+        findings.push(makeFinding("L35", relPath, g.rep, detail));
+      }
     }
   }
   return {

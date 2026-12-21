@@ -264,6 +264,89 @@ test("crumb 10 cm from a body fails L35; touching crumb passes", () => {
   assert.deepEqual(analyzeGlb(nearGlb, "near.glb").findings, []);
 });
 
+test("two touching crumbs 10 cm from a body fail as one group-of-2 finding", () => {
+  const body = makeBox(0, 0, 0, 1, 1, 1);
+  const crumbA = makeBox(0.3, 1.1, 0.3, 0.5, 1.2, 0.5);
+  const crumbB = makeBox(0.5, 1.1, 0.3, 0.7, 1.2, 0.5);
+  const glb = makeGlb({
+    nodes: [
+      { name: "Body", mesh: 0 },
+      { name: "CrumbA", mesh: 1 },
+      { name: "CrumbB", mesh: 2 },
+    ],
+    meshes: [
+      { name: "Body", ...body },
+      { name: "CrumbA", ...crumbA },
+      { name: "CrumbB", ...crumbB },
+    ],
+  });
+  const res = analyzeGlb(glb, "pair_far.glb");
+  assert.equal(res.findings.length, 1);
+  assert.equal(res.findings[0].rule, "L35");
+  assert.match(res.findings[0].detail, /group of 2 pieces/);
+});
+
+test("two touching crumbs ending on the body pass L35", () => {
+  const body = makeBox(0, 0, 0, 1, 1, 1);
+  const crumbA = makeBox(0.3, 1.0, 0.3, 0.5, 1.1, 0.5);
+  const crumbB = makeBox(0.5, 1.0, 0.3, 0.7, 1.1, 0.5);
+  const glb = makeGlb({
+    nodes: [
+      { name: "Body", mesh: 0 },
+      { name: "CrumbA", mesh: 1 },
+      { name: "CrumbB", mesh: 2 },
+    ],
+    meshes: [
+      { name: "Body", ...body },
+      { name: "CrumbA", ...crumbA },
+      { name: "CrumbB", ...crumbB },
+    ],
+  });
+  assert.deepEqual(analyzeGlb(glb, "pair_touch.glb").findings, []);
+});
+
+test("chain of three crumbs ending on the body passes L35", () => {
+  const body = makeBox(0, 0, 0, 1, 1, 1);
+  const c1 = makeBox(0.4, 1.0, 0.4, 0.6, 1.2, 0.6);
+  const c2 = makeBox(0.4, 1.2, 0.4, 0.6, 1.4, 0.6);
+  const c3 = makeBox(0.4, 1.4, 0.4, 0.6, 1.6, 0.6);
+  const glb = makeGlb({
+    nodes: [
+      { name: "Body", mesh: 0 },
+      { name: "C1", mesh: 1 },
+      { name: "C2", mesh: 2 },
+      { name: "C3", mesh: 3 },
+    ],
+    meshes: [
+      { name: "Body", ...body },
+      { name: "C1", ...c1 },
+      { name: "C2", ...c2 },
+      { name: "C3", ...c3 },
+    ],
+  });
+  assert.deepEqual(analyzeGlb(glb, "chain.glb").findings, []);
+});
+
+test("small part hanging strictly below the body fails L35", () => {
+  const body = makeBox(0, 0, 0, 2, 2, 2);
+  const bolt = makeBox(0.95, -0.3, 0.95, 1.05, -0.2, 1.05);
+  const glb = makeGlb({
+    nodes: [
+      { name: "Body", mesh: 0 },
+      { name: "Bolt", mesh: 1 },
+    ],
+    meshes: [
+      { name: "Body", ...body },
+      { name: "Bolt", ...bolt },
+    ],
+  });
+  const res = analyzeGlb(glb, "below.glb");
+  assert.equal(res.findings.length, 1);
+  assert.equal(res.findings[0].rule, "L35");
+  assert.equal(res.findings[0].node, "Bolt");
+  assert.match(res.findings[0].detail, /below base/);
+});
+
 test("two standing parts on the ground pass L35", () => {
   const left = makeBox(0, 0, 0, 1, 1, 1);
   const right = makeBox(5, 0.02, 0, 6, 1, 1);
