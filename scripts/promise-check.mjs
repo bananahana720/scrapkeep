@@ -183,7 +183,15 @@ const PARK_TABLE_ALIASES = {
   cable_rows: ["cable_rows"],
   district_rows: ["district_rows", "DistrictGrade"],
   approach: ["approach", "far_card"],
-  hall_rows: ["hall_rows", "live_walls", "flare_run_m", "harmless_mps", "blades", "bar_mps"],
+  hall_rows: [
+    "hall_rows",
+    "live_walls",
+    "flare_run_m",
+    "steep_deg",
+    "harmless_mps",
+    "blades",
+    "bar_mps",
+  ],
 };
 const CORE_ROW_TABLES = {
   "src/core/worlds.gd": ["ENDING"],
