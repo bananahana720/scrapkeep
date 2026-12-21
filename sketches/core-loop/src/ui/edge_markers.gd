@@ -164,6 +164,8 @@ func targets() -> Array[Dictionary]:
 			out.append_array(marks)
 			if is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
+				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
 				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif game.beacon != null:
