@@ -1,8 +1,19 @@
 import { spawnSync } from "node:child_process";
-import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  copyFile,
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { hardenGamescopeLaunch } from "./dev-console.mjs";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
@@ -662,28 +673,51 @@ async function main() {
     const smokeRun = bossSmoke(crash);
 
     await mkdir(outDir, { recursive: true });
-    const presetPath = path.join(project, "export_presets.cfg");
-    const restorePreset = () => writeFileSync(presetPath, presetText);
-    let exported;
-    try {
-      if (args.selfPlay) {
-        process.once("exit", restorePreset);
-        for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(128));
-        await writeFile(presetPath, selfPlayPresetText(presetText));
-      }
-      exported = run(binary, ["--headless", "--path", project, "--export-release", preset, exe], {
-        env: withXdgDataHome(templateDataHome, xdgEnv),
-      });
-    } finally {
-      if (args.selfPlay) {
-        restorePreset();
-        process.removeListener("exit", restorePreset);
-      }
+    // A GPU-backed editor bakes shaders and rewrites project.godot. Keep its
+    // project settings and the optional tools preset private to this export.
+    const staging = path.join(xdgEnv.XDG_CACHE_HOME, "export-project");
+    await mkdir(staging);
+    for (const file of readdirSync(project)) {
+      if (file === "project.godot" || file === "export_presets.cfg") continue;
+      await symlink(path.join(project, file), path.join(staging, file));
     }
+    await copyFile(path.join(project, "project.godot"), path.join(staging, "project.godot"));
+    await writeFile(
+      path.join(staging, "export_presets.cfg"),
+      args.selfPlay ? selfPlayPresetText(presetText) : presetText,
+    );
+    const spec = hardenGamescopeLaunch(
+      {
+        command: "gamescope",
+        wrapper: "gamescope",
+        args: [
+          "--backend",
+          "headless",
+          "-W",
+          "1280",
+          "-H",
+          "720",
+          "--",
+          binary,
+          "--audio-driver",
+          "Dummy",
+          "--path",
+          staging,
+          "--export-release",
+          preset,
+          exe,
+        ],
+      },
+      withXdgDataHome(templateDataHome, xdgEnv),
+    );
+    const exported = run(spec.command, spec.args, { env: spec.env });
     const exportText = exported.stdout + exported.stderr;
     if (exported.status !== 0 || errorLine.test(exportText) || !existsSync(exe))
       fail("export failed\n" + exportText.slice(-2000));
 
+    const shaders = exportText.match(/\.vulkan\.cache/g)?.length ?? 0;
+    if (!shaders) fail("export packed no baked Vulkan shaders");
+    console.log("baked Vulkan shader files: " + shaders);
     await cp(stemsFrom, path.join(outDir, "music_ace"), {
       recursive: true,
       filter: (source) => !source.endsWith(".import") && !source.endsWith(".gdignore"),
