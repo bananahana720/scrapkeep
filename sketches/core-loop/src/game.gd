@@ -726,6 +726,7 @@ func _setup_gameplay_controls() -> void:
 	launch_take = _take_script(LAUNCH_TAKE_PATH).new()
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
+	launch_take.settling_changed.connect(sync_holds)
 	notes = _take_script(FIELD_NOTES_PATH).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -953,6 +954,7 @@ func _prepare_controls() -> void:
 	launch_take = (load(LAUNCH_TAKE_PATH) as Script).new()
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
+	launch_take.settling_changed.connect(sync_holds)
 	notes = (load(FIELD_NOTES_PATH) as Script).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1015,6 +1017,18 @@ func _profile_first_frames() -> void:
 		if not is_inside_tree():
 			return
 		_boot("frame %d" % (frame + 1))
+	var last := Time.get_ticks_usec()
+	var compiled := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
+	while not _gameplay_ready and is_inside_tree():
+		await RenderingServer.frame_pre_draw
+		var start := Time.get_ticks_usec()
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		var count := int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
+		if now - last > 50000:
+			_boot("menu frame gap=%d draw=%d surface=%d" % [now - last, now - start, count - compiled])
+		last = now
+		compiled = count
 
 
 func run_menu_modules() -> void:
@@ -1791,7 +1805,7 @@ func notes_blocked() -> bool:
 
 
 func pause_wanted() -> bool:
-	return _pause_toggled or _notes_held or notes_blocked()
+	return _pause_toggled or _notes_held or notes_blocked() or (launch_take != null and launch_take.settling)
 
 
 # A counter takes controls without stopping time. A start card can take just the pointer.
@@ -1931,7 +1945,25 @@ func _first_ground_ready() -> bool:
 
 
 func _dam_drawn() -> bool:
-	return not flow.in_play() or ctx.terrain.is_ready(run.stage)
+	if not flow.in_play():
+		return true
+	if launch_take.settling:
+		# The ground can be ready well before the scenery. Run the normal
+		# build slices without animating machinery or ticking physics.
+		for builder in [presentation.work_machines, world.neutral_works, ctx.destructibles, presentation.park_props]:
+			if is_instance_valid(builder) and not builder.is_built():
+				if not builder.can_process():
+					builder.prepare_frame()
+				return false
+		var rows: Node = ctx.terrain.park_rows(run.stage)
+		if rows != null and not rows.is_ready() and rows.is_visible_in_tree():
+			if not rows.can_process():
+				rows.prepare_frame()
+			return false
+		var warm := get_node_or_null("BakeWarm")
+		if warm != null and not warm.is_warmed():
+			return false
+	return ctx.terrain.is_ready(run.stage)
 
 
 func _say_first_control() -> void:

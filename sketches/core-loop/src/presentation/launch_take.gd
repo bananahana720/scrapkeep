@@ -20,6 +20,17 @@ const LAYER := 120
 
 signal covered
 signal finished
+signal settling_changed
+
+# Driver caches are specific to this machine. A burst of slow surface builds
+# calls for a full warm pass, even when every resource was loaded from disk.
+const COLD_DRAW_US := 200000
+const QUIET_DRAWS := 4
+var settling := false
+var _draw_started := 0
+var _draw_total := 0
+var _quiet := 0
+var _cold := false
 
 var live := false
 var force_live := false
@@ -120,6 +131,12 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_cover_gate = cover_gate
 	_wind_s = wind_s
 	_last_menu_frame = 0 if wordless else Time.get_ticks_usec()
+	_cold = false
+	_quiet = 0
+	if not wordless and not force_live and ready_check.is_valid():
+		_draw_total = _compiled()
+		RenderingServer.frame_pre_draw.connect(_before_draw)
+		RenderingServer.frame_post_draw.connect(_after_draw)
 	var stamped := _dress_word(taken_part)
 	_wordless = wordless and not stamped
 	_t = 0.0
@@ -131,6 +148,45 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 		wind.call()
 	set_process(true)
 	return true
+
+
+# These counters are cumulative. Specialization happens in the background
+# and doesn't block a frame, so it must not hold the player on the cover.
+static func _compiled() -> int:
+	return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS) \
+		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH) \
+		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE) \
+		+ RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW)
+
+
+func _before_draw() -> void:
+	_draw_started = Time.get_ticks_usec()
+
+
+func _after_draw() -> void:
+	observe_draw(_compiled(), Time.get_ticks_usec() - _draw_started)
+
+
+func observe_draw(count: int, elapsed_us: int) -> void:
+	if count != _draw_total:
+		_quiet = 0
+		if elapsed_us >= COLD_DRAW_US:
+			_cold = true
+	else:
+		_quiet += 1
+	_draw_total = count
+	if phase == HOLD and _cold and not settling:
+		settling = true
+		settling_changed.emit()
+
+
+func _stop_monitoring() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_before_draw):
+		RenderingServer.frame_pre_draw.disconnect(_before_draw)
+		RenderingServer.frame_post_draw.disconnect(_after_draw)
+	if settling:
+		settling = false
+		settling_changed.emit()
 
 
 func stamp_taken(part_id: String) -> void:
@@ -194,7 +250,10 @@ func advance(delta: float) -> void:
 		HOLD:
 			_set_progress(1.0)
 			var drawn: bool = not _ready_check.is_valid() or bool(_ready_check.call())
+			if settling and (not drawn or _quiet < QUIET_DRAWS):
+				return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
+				_stop_monitoring()
 				_next(REVEAL)
 		REVEAL:
 			_set_progress(1.0 + minf(1.0, _t / REVEAL_S))
