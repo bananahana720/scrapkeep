@@ -17,6 +17,8 @@ const Density := preload("res://src/presentation/density.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
@@ -570,17 +572,30 @@ static func ring_alpha(age: float) -> float:
 
 static func ring_view(index: int, tint: Color) -> MeshInstance3D:
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 1.32 + 0.12 * index
-	torus.outer_radius = torus.inner_radius + 0.05
-	torus.rings = 48
-	torus.ring_segments = 4
-	ring.mesh = torus
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(tint.r, tint.g, tint.b, RING_ALPHA)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var radius := 1.32 + 0.12 * index
+	ring.mesh = CraftedGear.synergy_ring_mesh(radius, radius + 0.085, 64)
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color;
+uniform float opacity;
+uniform float travel;
+varying vec2 radial;
+void vertex() {
+	radial = VERTEX.xz;
+	VERTEX.y *= 0.48;
+}
+void fragment() {
+	float arc = fract(atan(radial.y, radial.x) * 3.0 / TAU - travel);
+	float tail = smoothstep(0.04, 0.76, arc) * (1.0 - smoothstep(0.79, 0.83, arc));
+	ALBEDO = mix(tint, vec3(1.0, 0.84, 0.55), 0.55 * smoothstep(0.68, 0.8, arc));
+	ALPHA = opacity * (0.18 + 0.82 * tail);
+}
+"""
+	mat.set_shader_parameter("tint", tint)
+	mat.set_shader_parameter("opacity", FlashGuard.info(RING_ALPHA))
 	ring.material_override = mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.name = "SynergyRing"
@@ -1340,10 +1355,12 @@ func _process(delta: float) -> void:
 		for entry in _rings.values():
 			var node: Node3D = entry["node"]
 			if is_instance_valid(node):
-				node.basis = Basis(Vector3.UP, _clock * entry["speed"]) * Basis(Vector3.RIGHT, entry["tilt"])
-				var mat := (node as MeshInstance3D).material_override as StandardMaterial3D
-				if mat != null:
-					mat.albedo_color.a = ring_alpha(_clock - float(entry["born"]))
+				var age := _clock - float(entry["born"])
+				var angle := 0.0 if MotionPrefs.reduced_motion else age * float(entry["speed"])
+				node.basis = Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, entry["tilt"])
+				var mat := (node as MeshInstance3D).material_override as ShaderMaterial
+				mat.set_shader_parameter("travel", angle * 0.34)
+				mat.set_shader_parameter("opacity", FlashGuard.info(ring_alpha(age)))
 	_draw_pips(step_delta)
 	_govern(step_delta)
 	_emit_pops()

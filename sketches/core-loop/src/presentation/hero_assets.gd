@@ -18,6 +18,8 @@ const WARDEN_MANTLES := {
 	6: {"family": "mind", "path": "res://assets/models/warden_mantle_choir.glb"},
 }
 const WARDEN_ENAMEL := Color("a4b2bc")
+const WARDEN_GLOW := {"meltdown": Color("ff5620"), "brood": Color("39ffc6")}
+const MIND_PORCELAIN := Color("fff1d0")
 const WARDEN_BODIES := {
 	"reactor": {"body": "res://assets/models/warden_reactor.glb", "kits": [], "point": "WeakPoint",
 		"mount_parts": {"dam_face": ["GateL", "GateR"], "flume": ["PourLip"]}},
@@ -1804,7 +1806,9 @@ func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: in
 	pod.name = "HeroPod"
 	BallLooks.replate(ball_look(), core)
 	BallLooks.furnish(ball_look(), pod)
-	mount_weapon(pod, pilot)
+	# Customize frames the pilot through the front of the pod, behind the weapon mount.
+	if ball.name != &"PreviewBall":
+		mount_weapon(pod, pilot)
 	var rec := {"core": core, "pod": pod, "layers": {}, "pilot": pilot, "variant": variant, "heft": 1, "shown": {}, "tints": tints}
 	var ring_holders: Array = []
 	for i in HEFT_LAYERS.size():
@@ -3170,6 +3174,10 @@ func _dress_warden_body(warden) -> void:
 			"chunks": warden.chunks_left(), "rides": _driver_count(warden, "rides")}}
 	rec.skeleton = body.find_child("Skeleton3D", true, false) as Skeleton3D
 	_paint_body(body, rec)
+	if WARDEN_GLOW.has(warden.variant):
+		var vents: StandardMaterial3D = rec.materials.ancient_light
+		vents.albedo_color = WARDEN_GLOW[warden.variant]
+		vents.emission = vents.albedo_color
 	match kind:
 		"reactor":
 			for mount in row.mount_parts:
@@ -3224,6 +3232,31 @@ func _driver_count(warden, key: String) -> int:
 	return int(driver.get(key))
 
 
+func _warden_finish(slot: String, family: String) -> Material:
+	var source := material(slot)
+	if not source is StandardMaterial3D:
+		return source
+	var mat := source as StandardMaterial3D
+	if family == "mind" and slot in ["bare_metal", "paint"]:
+		var brass := mat.duplicate() as StandardMaterial3D
+		brass.vertex_color_use_as_albedo = false
+		brass.albedo_color = Color("e9aa48")
+		brass.albedo_texture = null
+		brass.metallic = 0.68
+		brass.roughness = 0.42
+		return brass
+	if slot.begins_with("ancient_light") or slot == "ancient_enamel":
+		mat = mat.duplicate()
+		if slot == "ancient_enamel":
+			mat.emission_enabled = true
+			mat.emission_energy_multiplier = 0.0
+			if family == "mind":
+				mat.vertex_color_use_as_albedo = false
+				mat.albedo_texture = null
+				mat.roughness = 0.32
+	return mat
+
+
 func _paint_body(root: Node, rec: Dictionary) -> void:
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
@@ -3233,8 +3266,7 @@ func _paint_body(root: Node, rec: Dictionary) -> void:
 				_warn_once(slot, "hero_assets: unknown material slot '%s'" % slot)
 				continue
 			if not rec.materials.has(slot):
-				var own := slot.begins_with("ancient_light") or slot == "ancient_enamel"
-				rec.materials[slot] = material(slot).duplicate() if own else material(slot)
+				rec.materials[slot] = _warden_finish(slot, rec.get("body_kind", ""))
 			Palette.override_surface(mi, i, rec.materials[slot])
 			if slot == "glass" or slot.begins_with("ancient_light") or String(mi.name).begins_with("Shutter") or String(mi.name).begins_with("Vent") or String(mi.name) == "Body":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3371,7 +3403,8 @@ func _update_warden_body(rec: Dictionary) -> void:
 		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
 			rec["last_body_flash"] = flash
 			rec["last_body_albedo"] = body_col
-			enamel.albedo_color = WARDEN_ENAMEL.lerp(body_col, flash)
+			var rest := MIND_PORCELAIN if warden.family == "mind" else WARDEN_ENAMEL
+			enamel.albedo_color = rest.lerp(body_col, flash)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
 
@@ -3580,8 +3613,8 @@ func _mount_mantle(warden, kit: Node3D, rec: Dictionary) -> void:
 	var seam := material("ancient_light").duplicate() as StandardMaterial3D
 	var tool := material("mantle_tool").duplicate() as StandardMaterial3D
 	tool.emission_enabled = true
-	tool.emission = Palette.HAZARD
-	tool.emission_energy_multiplier = 0.0
+	tool.emission = WARDEN_GLOW.get(warden.variant, Palette.HAZARD)
+	rec["mantle_rest"] = 0.56 if WARDEN_GLOW.has(warden.variant) else 0.0
 	var mounted: Array[Node3D] = []
 	for group in groups:
 		var socket := kit.get_node(MANTLE_MOUNTS[String(group.name)]) as Node3D
@@ -3625,17 +3658,19 @@ func _update_mantle(rec: Dictionary) -> void:
 	if tool == null:
 		return
 	var warden = rec.warden
-	var lit: float = 0.0 if warden.staggered() else warden.charge_fraction()
-	if absf(lit - float(rec.get("last_mantle_lit", -1.0))) <= 0.002:
+	var lit := 0.0 if warden.staggered() else lerpf(rec.mantle_rest, 1.0, warden.charge_fraction())
+	var energy := FlashGuard.emit(lit * 2.0)
+	if absf(energy - float(rec.get("last_mantle_energy", -1.0))) <= 0.002:
 		return
-	rec["last_mantle_lit"] = lit
-	tool.emission_energy_multiplier = FlashGuard.emit(lit * 2.0)
+	rec["last_mantle_energy"] = energy
+	tool.emission_energy_multiplier = energy
 	if tool.albedo_texture != null:
-		tool.emission = Color.WHITE
+		if rec.mantle_rest == 0.0:
+			tool.emission = Color.WHITE
 		var brightness := lerpf(0.03, 1.0, lit)
 		tool.albedo_color = Color(brightness, brightness, brightness)
 	else:
-		tool.albedo_color = Palette.HAZARD.lerp(Palette.CHARCOAL, 1.0 - lit)
+		tool.albedo_color = tool.emission.lerp(Palette.CHARCOAL, 1.0 - lit)
 
 
 func _rig_warden_jaws(base: Node3D, rec: Dictionary) -> void:
@@ -3943,12 +3978,7 @@ func _paint_warden(root: Node, rec: Dictionary, kit := false) -> void:
 				if root.name != "HeartSurface":
 					key += "_jaw" if String(root.name).begins_with("Jaw") or String(root.name).begins_with("ArmourSegment") else "_base"
 			if not rec.materials.has(key):
-				var finish := material(slot).duplicate() as StandardMaterial3D if slot in ["ancient_light", "ancient_enamel"] else material(slot)
-				if slot == "ancient_enamel":
-					# Keep the same shader on first impact and at rest.
-					finish.emission_enabled = true
-					finish.emission_energy_multiplier = 0.0
-				rec.materials[key] = finish
+				rec.materials[key] = _warden_finish(slot, rec.warden.family)
 			Palette.override_surface(root, i, rec.materials[key])
 		if not String(root.name) in ["Housing", "Tower", "JawL", "JawR", "Body"]:
 			root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3998,7 +4028,8 @@ func _update_warden(rec: Dictionary) -> void:
 		rec["last_flash"] = flash
 		rec["last_body_em"] = body_em
 		rec["last_body_em_e"] = body_em_e
-		enamel.albedo_color = WARDEN_ENAMEL.lerp(body_mat.albedo_color, flash)
+		var rest := MIND_PORCELAIN if warden.family == "mind" else WARDEN_ENAMEL
+		enamel.albedo_color = rest.lerp(body_mat.albedo_color, flash)
 		enamel.emission = EventKinds.role_color("neutral") if not rec.jaws.is_empty() else body_em
 		enamel.emission_energy_multiplier = FlashGuard.emit(body_em_e) if flash > 0.0 else 0.0
 	var rim: StandardMaterial3D = rec.materials.ancient_light_jaw

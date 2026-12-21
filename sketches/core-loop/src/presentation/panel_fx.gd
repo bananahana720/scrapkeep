@@ -1,5 +1,7 @@
 extends Node
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Shapes := preload("res://src/core/craft_prop_meshes.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -79,7 +81,7 @@ func next_rung(now_ms: int) -> int:
 	return int(phrase[streak % phrase.size()])
 
 
-func _on_panel_gained(panel_id: String, _count: int, _at: Vector3, jackpot: bool) -> void:
+func _on_panel_gained(panel_id: String, _count: int, at: Vector3, jackpot: bool) -> void:
 	var rung := next_rung(Time.get_ticks_msec())
 	played.append([panel_id, rung, jackpot])
 	if played.size() > 64:
@@ -89,8 +91,37 @@ func _on_panel_gained(panel_id: String, _count: int, _at: Vector3, jackpot: bool
 		audio.play("panel_gained", 0.0, Harmony.ratio(Harmony.pentatonic_step(rung)), "SFX", "panel_note")
 		if jackpot:
 			audio.play("panel_gained", 0.0, 1.0, "SFX", "panel_jackpot")
+	if jackpot:
+		_jackpot(at)
 	_wait(panel_id, jackpot)
 	_release()
+
+
+func _jackpot(at: Vector3) -> void:
+	var calm := MotionPrefs.reduced_motion
+	var count := 6 if calm else 12
+	var gold := Palette.solid(Palette.AMBER, 0.0, false)
+	gold.emission_enabled = true
+	gold.emission = Palette.AMBER
+	gold.emission_energy_multiplier = FlashGuard.emit(1.0 if calm else 2.0)
+	var burst := Node3D.new()
+	add_child(burst)
+	burst.global_position = at
+	var tween := burst.create_tween().set_parallel()
+	for i in count:
+		var ray := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / count)
+		var shard := MeshInstance3D.new()
+		shard.mesh = Shapes.activity_glyph_diamond(0.32)
+		shard.material_override = gold
+		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		burst.add_child(shard)
+		shard.position = ray * 1.4 + Vector3.UP * 0.75
+		shard.scale.y = 1.8
+		if not calm:
+			var end := ray * (2.8 + 0.6 * (i % 2)) + Vector3.UP * (2.7 - 1.4 * (i % 2))
+			tween.tween_property(shard, "position", end, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(shard, "scale", Vector3.ONE * 0.01, 0.32).set_delay(0.30)
+	tween.chain().tween_callback(burst.queue_free)
 
 
 func _wait(panel_id: String, jackpot: bool) -> void:

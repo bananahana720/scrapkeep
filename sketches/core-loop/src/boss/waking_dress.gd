@@ -27,11 +27,11 @@ static var kit_path := KIT
 static var crown_path := CROWN
 static var _mesh_cache := {}
 
-const PHASE_SHUTTER_DEG := [8.0, 28.0, 48.0]
+const PHASE_SHUTTER_DEG := [8.0, 28.0, 48.0, 58.0]
 const STAGGER_SHUTTER_DEG := 66.0
-const PHASE_CROWN_SPIN := [0.35, 0.95, 1.75]
-const PHASE_CROWN_LIFT := [0.0, 0.35, 0.75]
-const PHASE_CADENCE := [1.0, 1.35, 1.75]
+const PHASE_CROWN_SPIN := [0.35, 0.95, 1.75, 2.1]
+const PHASE_CROWN_LIFT := [0.0, 0.35, 0.75, 0.85]
+const PHASE_CADENCE := [1.0, 1.35, 1.75, 1.9]
 
 
 static func reset_for_tests() -> void:
@@ -51,6 +51,7 @@ var _core_anim: AnimationPlayer
 var _pulse_kit_anim: AnimationPlayer
 var _pulse_base_anim: AnimationPlayer
 var _seat: Node3D
+var _shaft: Array[Node3D] = []
 var _housing: Node3D
 var _housing_y := 0.0
 var _anchor: Node3D
@@ -115,6 +116,10 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	add_child(base)
 	module.warden.add_child(kit)
 	kit.position = Vector3.DOWN * Warden.HALF_HEIGHT
+	for part in ["BellHousing", "BellSocket", "CeilingCollar", "SeatTether"] + PULSE_BASE:
+		var fixed := base.find_child(part, true, false) as Node3D
+		if fixed != null:
+			_shaft.append(fixed)
 	_housing = base.find_child("BellHousing", true, false)
 	if _housing != null:
 		_housing_y = _housing.position.y
@@ -515,7 +520,11 @@ func _step_phase_visuals(warden, delta: float) -> void:
 	var chunks := int(warden.chunks_left()) if warden.has_method("chunks_left") else BossPosture.CHUNKS
 	var derived_phase := clampi(1 + BossPosture.CHUNKS - chunks, 1, 3)
 	var mod_phase := int(module.phase) if module.get("phase") != null else 1
-	_phase = clampi(maxi(derived_phase, mod_phase), 1, 3)
+	var next := clampi(maxi(derived_phase, mod_phase), 1, 4)
+	if next != _phase:
+		_phase = next
+		for part in _shaft:
+			part.visible = _phase != 4
 	var calm := MotionPrefs.reduced_motion
 	var cadence: float = 0.35 if _open else float(PHASE_CADENCE[_phase - 1])
 	if _pulse_base_anim != null:
@@ -525,7 +534,7 @@ func _step_phase_visuals(warden, delta: float) -> void:
 	_crown_spin_rate = 0.12 if _open else float(PHASE_CROWN_SPIN[_phase - 1])
 	if not calm:
 		_clock += delta * cadence
-	var wave := 0.0 if calm else sin(_clock * TAU * 1.4)
+	var wave := 0.0 if calm else sin(_clock * TAU * (0.65 if _phase == 4 else 1.4))
 	var amp := 0.10 if EnemyBossCraft.FlashGuard.on else 0.25
 	_shutter_deg = STAGGER_SHUTTER_DEG if _open else float(PHASE_SHUTTER_DEG[_phase - 1])
 	var rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.5 * wave))
@@ -535,6 +544,9 @@ func _step_phase_visuals(warden, delta: float) -> void:
 	if _shroud_core_mat != null:
 		var col := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.AMBER, 0.22 * float(_phase - 1))
 		var base_e := EnemyBossCraft.FlashGuard.spike(2.0, 4.8) if _open else (1.8 if _phase == 1 else (3.0 if _phase == 2 else EnemyBossCraft.FlashGuard.spike(2.2, 4.2)))
+		if _phase == 4 and not _open:
+			col = Color("ff5421")
+			base_e = FlashGuard.emit(3.2)
 		_shroud_core_mat.albedo_color = col
 		_shroud_core_mat.emission = col
 		_shroud_core_mat.emission_energy_multiplier = EnemyBossCraft.FlashGuard.spike(base_e, base_e * (1.0 + amp * wave))

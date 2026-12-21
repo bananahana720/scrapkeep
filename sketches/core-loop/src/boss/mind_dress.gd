@@ -20,7 +20,7 @@ static var base_path := BASE
 static var kit_path := KIT
 static var _mesh_cache := {}
 
-const PHASE_VANE_DEG := [6.0, 24.0, 46.0, 56.0]
+const PHASE_VANE_DEG := [6.0, 24.0, 46.0, 72.0]
 const PHASE_IRIS_DEG := [8.0, 26.0, 46.0, 54.0]
 const STAGGER_IRIS_DEG := 68.0
 const PHASE_SPIN := [0.18, 0.52, 1.18, 1.55]
@@ -78,6 +78,7 @@ var _clock := 0.0
 var _hands: Array[Node3D] = []
 var _pulse_ring: MeshInstance3D
 var _gears: Array[Node3D] = []
+var _wheel_angle := 0.0
 var _break_age := 1.0
 var _crown_halo: Node3D
 var _crown_vanes: Array[Node3D] = []
@@ -200,7 +201,7 @@ func _physics_process(delta: float) -> void:
 		# The three sockets orbit the mast. The clock turns on its own fixed axle.
 		var axle: Vector3 = warden.global_position
 		axle.y = _lens.global_position.y
-		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open)
+		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase)
 		if open != _open:
 			_open = open
 			BossModel.play(_lens_anim, "stagger_open", not open)
@@ -444,7 +445,6 @@ func _build_escapement() -> void:
 		gear.mesh = wheel
 		gear.material_override = brass
 		gear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		gear.scale = Vector3.ONE * (1.22 if i == 0 else 0.92)
 		_crown_halo.add_child(gear)
 		_gears.append(gear)
 
@@ -474,17 +474,24 @@ func _step_phase_visuals(delta: float) -> void:
 	var wind_angle := 18.0 if radial else -18.0
 	var vane_rad := deg_to_rad(_vane_deg + wind_angle * focus - 12.0 * recoil + 2.5 * wave)
 	_break_age = minf(1.0, _break_age + delta)
+	if not calm:
+		_wheel_angle += delta * (2.15 if _phase == 4 else _cadence_scale * 0.43)
 	for i in _gears.size():
 		var t := clampf((_break_age - 0.16 * i) / 0.58, 0.0, 1.0)
 		var kick := 0.0 if calm else sin(PI * t) * (1.0 - t) * 2.0
 		var gear := _gears[i]
-		gear.rotation.y = (1.0 if i == 0 else -1.0) * (_clock * 0.43 + kick * 0.65)
+		var radius := 1.22 if i == 0 else 0.92
+		if _phase == 4:
+			radius *= 1.46
+		gear.scale = Vector3(radius, 1.0, radius)
+		gear.rotation.y = (1.0 if i == 0 else -1.0) * (_wheel_angle + kick * 0.65)
 		gear.position.y = 1.6 + 2.25 * i + kick * (2.8 if i == 1 else -1.45)
 	var spread := 0.0 if calm else focus * (1.65 if radial else -1.35)
 	for vane in _crown_vanes:
 		if is_instance_valid(vane):
 			vane.rotation.z = -vane_rad
-			vane.position.x = spread
+			vane.position.x = 0.0 if _phase == 4 else spread
+			vane.scale.y = 1.38 if _phase == 4 else 1.0
 	if _crown_halo != null and is_instance_valid(_crown_halo) and not calm:
 		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
 		_crown_halo.rotation.y -= spin * delta

@@ -86,6 +86,11 @@ func _build_tool() -> void:
 		_base_color = Color.WHITE
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
+		EnemyCasting.dress_painted(_material)
+		Palette.enamel_wear(_material)
+		_material.metallic = 0.46
+		_material.roughness = 0.52
+		_material.next_pass = InkOutline.ink("enemy")
 		for part in parts:
 			if part.mesh != null and part.mesh.has_meta("bake_safe"):
 				part.mesh.remove_meta("bake_safe")

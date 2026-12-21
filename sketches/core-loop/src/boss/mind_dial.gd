@@ -33,7 +33,7 @@ func _init() -> void:
 	material_override = _face
 
 
-func pose(delta: float, axle: Vector3, ball: Vector3, motion: AttackRupture.Motion, exposed: bool) -> void:
+func pose(delta: float, axle: Vector3, ball: Vector3, motion: AttackRupture.Motion, exposed: bool, phase: int = 1) -> void:
 	var target := motion.target if motion.family in ["lane", "split_lane", "plate"] else ball
 	var to := target - axle
 	if Vector2(to.x, to.z).length_squared() > 1.0:
@@ -44,6 +44,7 @@ func pose(delta: float, axle: Vector3, ball: Vector3, motion: AttackRupture.Moti
 	_face.set_shader_parameter("pattern", PROFILES.get(motion.family, Vector3.ZERO))
 	_face.set_shader_parameter("stroke", Vector4(motion.wind, 0.0 if calm else motion.recoil, _open, 0.28 if calm else 1.0))
 	_face.set_shader_parameter("energy", FlashGuard.info(1.0))
+	_face.set_shader_parameter("overload", FlashGuard.emit(2.2 if calm else 3.4) if phase == 4 else 0.0)
 
 
 static func _clockwork() -> ArrayMesh:

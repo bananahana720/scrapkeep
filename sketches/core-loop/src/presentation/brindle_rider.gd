@@ -2,6 +2,9 @@ extends Node3D
 
 const Shapes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const INK := Color("0a1720")
 const COAT := Color("10343e")
 const TEAL := Color("347077")
@@ -20,6 +23,12 @@ var _arms: Array[Node3D] = []
 func _init() -> void:
 	name = "Admiral"
 	_paint.vertex_color_use_as_albedo = true
+	_paint.next_pass = InkOutline.ink("enemy")
+	var weathered := Palette.look_texture("rusted-salvaged-plate-worn", true)
+	_paint.roughness_texture = weathered
+	_paint.uv1_triplanar = true
+	_paint.uv1_scale = Vector3.ONE * 0.72
+	Palette.enamel_wear(_paint)
 	_part("Greatcoat", _coat(), Vector3.ZERO)
 	_head = _part("PeakedCap", _badger(), Vector3(0, 1.47, -0.05))
 	_eyes = _part("Eyes", _eyes_open(), Vector3(0, 0.1, -0.86))
@@ -29,6 +38,41 @@ func _init() -> void:
 		_arms.append(_part("Port" if side < 0 else "Starboard", sleeve, Vector3(side * 0.82, 0.83, 0)))
 	position = SEAT
 	pose(0.0, 0.0)
+
+
+func _ready() -> void:
+	var sled = get_parent()
+	if sled.get("role") == "scooter" and sled.boss.phase == 4:
+		_mount_boosters(sled)
+
+
+static func _mount_boosters(sled: Node3D) -> void:
+	var socket := _surface()
+	var exhaust := _surface()
+	var length := 0.75 if MotionPrefs.reduced_motion else 1.65
+	for side in [-1, 1]:
+		var nozzle := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.67 * side, -0.07, 1.23))
+		socket.set_color(INK.srgb_to_linear())
+		Shapes.bevel_cyl(socket, Vector3.ZERO, 0.32, 0.39, 0.68, 12, 0.05, 0.5, nozzle)
+		socket.set_color(GOLD.srgb_to_linear())
+		Shapes.bevel_cyl(socket, Vector3.UP * 0.29, 0.42, 0.42, 0.12, 12, 0.03, 0.5, nozzle)
+		exhaust.set_color(RUST.srgb_to_linear())
+		Shapes.bevel_cyl(exhaust, Vector3.UP * (0.32 + length * 0.5), 0.32, 0.035, length, 8, 0.02, 0.5, nozzle)
+		exhaust.set_color(SUN.srgb_to_linear())
+		Shapes.bevel_cyl(exhaust, Vector3.UP * 0.44, 0.35, 0.31, 0.22, 12, 0.02, 0.5, nozzle)
+	for surface in [socket, exhaust]:
+		var view := MeshInstance3D.new()
+		view.name = "FurnaceExhaust" if surface == exhaust else "BoosterSockets"
+		view.mesh = surface.commit()
+		var mat := Palette.solid(Color.WHITE, 0.0, false)
+		mat.vertex_color_use_as_albedo = true
+		if surface == exhaust:
+			mat.emission_enabled = true
+			mat.emission = Color("ff5219")
+			mat.emission_energy_multiplier = FlashGuard.emit(1.4 if MotionPrefs.reduced_motion else 2.6)
+		view.material_override = mat
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sled.add_child(view)
 
 
 func pose(flight: float, landed: float) -> void:
@@ -127,6 +171,7 @@ static func _badger() -> ArrayMesh:
 	_cut(surface, INK, Vector3(0, 0.48, -0.87), Vector3(1.85, 0.13, 0.72))
 	_ring(surface, GOLD, 0.65, 1.03, 1.12, 0.15)
 	_ring(surface, COAT, 0.98, 1.08, 1.49, 0.56)
+	_ring(surface, SUN, 1.18, 1.385, 1.43, 0.045)
 	_ring(surface, GOLD, 1.26, 1.5, 1.46, 0.12)
 	_ring(surface, TEAL, 1.43, 1.43, 0.48, 0.26)
 	_cut(surface, GOLD, Vector3(0, 1.02, -1.08), Vector3(0.68, 0.68, 0.19), PI / 4)

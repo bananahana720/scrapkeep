@@ -144,7 +144,8 @@ func pose(delta: float, phase: int, stroke: AttackRupture.Motion, exposed: bool,
 	if ball_at != _last_ball:
 		_last_ball = ball_at
 		_material.set_shader_parameter("ball_at", ball_at)
-	var state := Vector4(FlashGuard.info(stroke.wind), FlashGuard.info(stroke.recoil), _opening, float(phase - 1))
+	_material.set_shader_parameter("magma", FlashGuard.emit(2.4 if calm else 3.8) if phase == 4 else 0.0)
+	var state := Vector4(FlashGuard.info(stroke.wind), FlashGuard.info(kick), _opening, float(phase - 1))
 	if state != _last_stroke:
 		_last_stroke = state
 		_material.set_shader_parameter("stroke", state)

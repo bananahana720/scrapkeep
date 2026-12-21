@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 
 uniform sampler2D wear : source_color, repeat_enable;
 uniform vec4 stroke; // wind-up, impact, open, broken plates
+uniform float magma;
 uniform vec3 ball_at;
 varying float vent;
 varying float glass;
@@ -35,7 +36,7 @@ void fragment() {
 	vec3 furnace = mix(vec3(1.0, 0.36, 0.06), vec3(0.28, 0.88, 1.0), stroke.x * 0.72);
 	furnace = mix(furnace, vec3(1.0, 0.56, 0.12), stroke.y);
 	furnace = mix(furnace, vec3(0.23, 1.0, 0.58), stroke.z);
-	float window = 0.12 + 0.15 * stroke.x + 0.59 * stroke.z;
+	float window = 0.12 + 0.38 * step(0.1, magma) + 0.15 * stroke.x + 0.59 * stroke.z;
 	float aperture = 1.0 - smoothstep(window, window + 0.045, abs(shutter));
 	metal = mix(metal, vec3(0.02, 0.035, 0.04), glass);
 	ALBEDO = metal;
@@ -46,4 +47,9 @@ void fragment() {
 	EMISSION = mix(vec3(1.0, 0.72, 0.22), vec3(0.58, 1.0, 0.22), stroke.z)
 		* glass * aperture * (3.4 + 3.4 * stroke.x + 4.2 * stroke.y) + metal * 0.32 + rim_tint * rim * (0.95 + stroke.x * 1.15 + stroke.y * 1.6)
 		+ furnace * (vent * (1.8 + stroke.x * 2.8 + stroke.y * 3.8 + 0.3 * stroke.w));
+	if (magma > 0.0) {
+		vec3 molten = mix(vec3(1.0, 0.052, 0.008), vec3(1.0, 0.68, 0.12), smoothstep(0.22, 0.68, patina));
+		float core = max(vent, glass * aperture);
+		EMISSION = mix(EMISSION, molten * magma, core * (1.0 - stroke.z));
+	}
 }

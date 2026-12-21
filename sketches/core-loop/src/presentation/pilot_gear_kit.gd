@@ -25,7 +25,7 @@ const GEAR_IDS: Array[StringName] = [
 const CANONICAL_HAND_L := Vector3(-0.320, 0.050, -0.400)
 const CANONICAL_HAND_R := Vector3(0.320, 0.050, -0.400)
 const CANONICAL_YOKE_PIVOT := Vector3(0.0, -0.175, -0.422)
-const CANONICAL_DASH_ORIGIN := Vector3(0.0, -0.045, -0.560)
+const CANONICAL_DASH_ORIGIN := Vector3(0.0, -0.155, -0.560)
 const YOKE_GRIP_LOCAL_L := Vector3(-0.320, 0.215, 0.020)
 const YOKE_GRIP_LOCAL_R := Vector3(0.320, 0.215, 0.020)
 
