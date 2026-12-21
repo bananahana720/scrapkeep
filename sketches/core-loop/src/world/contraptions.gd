@@ -415,9 +415,7 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_bite_collar_mesh = GuideMarks.shackle_mesh()
 	if guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.queue_free()
-	guide_marks = GuideMarks.new()
-	add_child(guide_marks)
-	guide_marks.setup(ground, _world_for_map(map))
+		guide_marks = null
 	_unbuilt = map.contraptions.duplicate()
 	if spawn_xz.is_finite():
 		_unbuilt.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -478,6 +476,11 @@ func build_next() -> void:
 
 
 func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
+	# The first device pays for its guides inside the same build budget.
+	if guide_marks == null:
+		guide_marks = GuideMarks.new()
+		add_child(guide_marks)
+		guide_marks.setup(ground, _world_for_map(map))
 	var item := {}
 	match spec["kind"]:
 		"barge":
