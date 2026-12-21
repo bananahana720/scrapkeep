@@ -402,11 +402,12 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_bite_collars.clear()
 	_fx_clock = 0.0
 	_last_ball = Vector3(spawn_xz.x, 0.0, spawn_xz.y) if spawn_xz.is_finite() else Vector3.ZERO
-	_gauge_mat = _styled_solid(Palette.SAND)
-	_needle_mat = _styled_solid(Palette.CHARCOAL)
-	_rust_mat = _styled_solid(Palette.RUST)
-	_copper_mat = _styled_solid(Palette.COPPER)
-	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
+	var world_num := _world_for_map(map)
+	_gauge_mat = GuideMarks.make_world_pbr_material(world_num, Palette.SAND, 0.22, 0.72, 2.2)
+	_needle_mat = GuideMarks.make_world_pbr_material(world_num, Palette.CHARCOAL, 0.68, 0.48, 1.8)
+	_rust_mat = GuideMarks.make_world_pbr_material(world_num, Palette.RUST, 0.34, 0.76, 2.6)
+	_copper_mat = GuideMarks.make_world_pbr_material(world_num, Palette.COPPER, 0.62, 0.50, 2.4)
+	_ring_mat = GuideMarks.make_mouth_ring_material(world_num, 3.5)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
 	_bite_ring_mat = GuideMarks.make_shackle_material()
@@ -1556,7 +1557,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	add_child(root)
 	var ring := MeshInstance3D.new()
 	ring.mesh = PropMeshes.launcher_mouth_ring(float(spec["radius"]))
-	ring.material_override = _ring_mat
+	ring.material_override = GuideMarks.make_mouth_ring_material(_world_for_map(map), float(spec["radius"]))
 	ring.position = mouth + Vector3.DOWN * 0.8
 	root.add_child(ring)
 	var target: Vector3 = spec["target"]

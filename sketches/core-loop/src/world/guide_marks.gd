@@ -13,6 +13,14 @@ const LampShader := preload("res://src/world/guide_lamp.gdshader")
 const BumperShader := preload("res://src/world/guide_bumper.gdshader")
 const DebrisShader := preload("res://src/world/guide_debris.gdshader")
 const ShackleShader := preload("res://src/world/guide_shackle.gdshader")
+const MouthRingShader := preload("res://src/world/guide_mouth_ring.gdshader")
+
+# Per-world existing PBR texture prefixes (no upward presentation-layer imports).
+const WORLD_PBR := {
+	1: {"prefix": "res://assets/textures/pbr/nb3_w1_sluice_iron", "tile": 3.4, "normal": 0.90, "rough": 0.72, "metal": 0.42},
+	2: {"prefix": "res://assets/textures/pbr/nb3_w2_quarry_iron", "tile": 2.4, "normal": 0.92, "rough": 0.78, "metal": 0.44},
+	3: {"prefix": "res://assets/textures/pbr/nb3_w3_aerial_deck", "tile": 3.2, "normal": 0.88, "rough": 0.68, "metal": 0.38},
+}
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -94,7 +102,7 @@ const WORLD_LOOKS := {
 		"debris_colors": [Color("b81d18"), Color("c47112"), Color("941512")],
 		"debris_accent": Color("d4841a"),
 		"debris_spark_every": 0,
-		"debris_size": Vector3(0.88, 0.88, 3.25),
+		"debris_size": Vector3(0.76, 0.76, 2.15),
 		"debris_count": 70,
 		"debris_flutter": 0.28,
 		"debris_speed": 0.98,
@@ -258,28 +266,35 @@ func flight(id: String, mouth: Vector3, ride, target: Vector3, radius: float, sp
 	d_mm.instance_count = d_count
 	var d_mat := ShaderMaterial.new()
 	d_mat.shader = DebrisShader
+	d_mat.set_shader_parameter("arc_origin", ride.origin)
+	d_mat.set_shader_parameter("arc_velocity", ride.velocity)
+	d_mat.set_shader_parameter("arc_gravity", float(ride.gravity))
+	d_mat.set_shader_parameter("arc_flight_t", total_t)
+	d_mat.set_shader_parameter("arc_rate", float(look["debris_speed"]) / total_t)
+	d_mat.set_shader_parameter("arc_phase", fmod(mouth.x * 0.04 + mouth.z * 0.03, 1.0))
+	d_mat.set_shader_parameter("arc_time", 0.0)
+	d_mat.set_shader_parameter("debris_size", look["debris_size"] as Vector3)
 	d_mat.set_shader_parameter("flutter_amp", float(look["debris_flutter"]))
-	d_mat.set_shader_parameter("flutter_time", 0.0)
 	d_mat.set_shader_parameter("near_fade_start", NEAR_FADE_START_M)
 	d_mat.set_shader_parameter("near_fade_end", NEAR_FADE_END_M)
 	d_mat.set_shader_parameter("far_fade_start", DEBRIS_FAR_FADE_START_M)
 	d_mat.set_shader_parameter("far_fade_end", DEBRIS_FAR_FADE_END_M)
 	d_mat.set_shader_parameter("view_fade", 1.0)
 	d_mat.set_shader_parameter("spark_emit", FlashGuard.info(2.8) if FlashGuard.on else 2.8)
-	var d_offsets := PackedFloat32Array()
-	var d_seeds := PackedFloat32Array()
-	var d_sparks := PackedFloat32Array()
-	var d_cols: Array[Color] = []
-	d_offsets.resize(d_count)
-	d_seeds.resize(d_count)
-	d_sparks.resize(d_count)
+	var arc_min := Vector3(minf(mouth.x, target.x), minf(mouth.y, target.y), minf(mouth.z, target.z))
+	var arc_max := Vector3(maxf(mouth.x, target.x), maxf(mouth.y, target.y), maxf(mouth.z, target.z))
+	var apex_pt: Vector3 = ride.point_at(total_t * 0.5)
+	arc_min = Vector3(minf(arc_min.x, apex_pt.x), minf(arc_min.y, apex_pt.y), minf(arc_min.z, apex_pt.z)) - Vector3.ONE * 12.0
+	arc_max = Vector3(maxf(arc_max.x, apex_pt.x), maxf(arc_max.y, apex_pt.y), maxf(arc_max.z, apex_pt.z)) + Vector3.ONE * 12.0
+	d_mm.custom_aabb = AABB(arc_min, arc_max - arc_min)
 	for i in d_count:
-		# Weighted distribution: thicken near the mouth and apex so the eye reads launch -> top -> drop.
-		d_offsets[i] = _weighted_u(float(i) / float(d_count))
-		d_seeds[i] = fposmod(float(i) * 0.6180339 + mouth.x * 0.013, 1.0)
+		var offset := float(i) / float(d_count)
+		var seed := fposmod(float(i) * 0.6180339 + mouth.x * 0.013, 1.0)
 		var is_spark := d_spark_every > 0 and i % d_spark_every == 0
-		d_sparks[i] = 1.0 if is_spark else 0.0
-		d_cols.append(d_accent if is_spark else (d_colors[i % d_colors.size()] as Color))
+		# Static identity transform; vertex shader computes exact parabola pose from INSTANCE_CUSTOM + arc_time.
+		d_mm.set_instance_transform(i, Transform3D.IDENTITY)
+		d_mm.set_instance_color(i, d_accent if is_spark else (d_colors[i % d_colors.size()] as Color))
+		d_mm.set_instance_custom_data(i, Color(offset, seed, 1.0 if is_spark else 0.0, 1.0))
 	var d_mmi := MultiMeshInstance3D.new()
 	d_mmi.name = "FlightDebrisStream"
 	d_mmi.multimesh = d_mm
@@ -290,23 +305,11 @@ func flight(id: String, mouth: Vector3, ride, target: Vector3, radius: float, sp
 	holder.add_child(d_mmi)
 	var d_stream := {
 		"id": id,
-		"ride": ride,
-		"flight_t": total_t,
 		"mmi": d_mmi,
-		"mm": d_mm,
 		"mat": d_mat,
-		"offsets": d_offsets,
-		"seeds": d_seeds,
-		"sparks": d_sparks,
-		"colors": d_cols,
-		"size": look["debris_size"] as Vector3,
-		"rate": float(look["debris_speed"]) / total_t,
 		"mouth": mouth,
-		"mid": ride.point_at(total_t * 0.5),
-		"target": target,
-		"phase": fmod(mouth.x * 0.04 + mouth.z * 0.03, 1.0),
+		"mid": apex_pt,
 	}
-	_pose_debris(d_stream, 0.0)
 	_debris_streams.append(d_stream)
 	# Conformed landing mark at the real arc target.
 	var land_node := landing(id, target, maxf(3.2, radius * 1.1), w_id)
@@ -459,8 +462,7 @@ func update(ball_pos: Vector3, camera: Camera3D, delta: float) -> void:
 		var d_mat: ShaderMaterial = d_stream["mat"]
 		d_mat.set_shader_parameter("view_fade", clampf(d_prox * mix_f(0.55, 1.0, d_view), 0.0, 1.0))
 		if not calm and delta > 0.0 and d_prox > 0.001:
-			d_mat.set_shader_parameter("flutter_time", clock)
-			_pose_debris(d_stream, clock)
+			d_mat.set_shader_parameter("arc_time", clock)
 
 
 static func mix_f(a: float, b: float, t: float) -> float:
@@ -503,50 +505,6 @@ func _pose_stream(stream: Dictionary, t_clock: float) -> void:
 		positions[i] = p
 	stream["last_u0"] = u0
 	stream["positions"] = positions
-
-
-func _pose_debris(stream: Dictionary, t_clock: float) -> void:
-	var mm: MultiMesh = stream["mm"]
-	var ride = stream["ride"]
-	var total_t: float = float(stream["flight_t"])
-	var offsets: PackedFloat32Array = stream["offsets"]
-	var seeds: PackedFloat32Array = stream["seeds"]
-	var sparks: PackedFloat32Array = stream["sparks"]
-	var colors: Array[Color] = stream["colors"]
-	var base_size: Vector3 = stream["size"]
-	var rate: float = float(stream["rate"])
-	var phase: float = float(stream["phase"])
-	for i in offsets.size():
-		var seed := seeds[i]
-		var u := _weighted_u(fposmod(offsets[i] + t_clock * rate * (0.86 + seed * 0.28) + phase, 1.0))
-		var t := u * total_t
-		var p: Vector3 = ride.point_at(t)
-		var vel: Vector3 = ride.velocity_at(t)
-		var speed := vel.length()
-		var fwd := vel / maxf(speed, 0.001) if speed > 0.05 else Vector3.FORWARD
-		var up := Vector3.UP if absf(fwd.y) < 0.96 else Vector3.RIGHT
-		var basis := Basis.looking_at(fwd, up)
-		# Thicken & widen slightly around mouth and top of arc; fall out over the landing ring at the tail.
-		var fallout := smoothstep(0.80, 1.0, u)
-		var spread := mix_f(0.85, 2.2, fallout)
-		var side := sin(seed * 41.7 + u * 8.4 + t_clock * 1.4) * 1.15 * spread
-		var vert := cos(seed * 29.3 + u * 6.1) * 0.72 - fallout * fallout * 3.8
-		var pos := p + basis.x * side + Vector3.UP * vert
-		var is_spark := sparks[i] > 0.5
-		var s_mult := (0.48 + seed * 0.28) if is_spark else (0.78 + seed * 0.56)
-		var spin_basis := basis if not is_spark else Basis.IDENTITY
-		if not is_spark:
-			spin_basis = basis.rotated(fwd, t_clock * (2.4 + seed * 3.2) + seed * TAU)
-			spin_basis = spin_basis.rotated(spin_basis.x, sin(t_clock * (1.8 + seed * 2.1) + seed * 11.0) * 0.65)
-		mm.set_instance_transform(i, Transform3D(spin_basis.scaled_local(base_size * s_mult), pos))
-		mm.set_instance_color(i, colors[i])
-		mm.set_instance_custom_data(i, Color(seed, sparks[i], u, 1.0))
-
-
-# Bias uniform [0..1] samples toward mouth (0..0.22) and apex (0.38..0.64) while keeping full arc continuity.
-static func _weighted_u(x: float) -> float:
-	var w := fposmod(x, 1.0)
-	return clampf(w - sin(w * TAU * 2.0) * 0.048, 0.0, 1.0)
 
 
 func pulse_phase(stream_idx := 0) -> float:
@@ -750,6 +708,56 @@ static func _add_cyl(st: SurfaceTool, center: Vector3, r0: float, r1: float, len
 			st.set_normal(n1)
 			st.set_color(col)
 			st.add_vertex(v)
+
+
+static func make_world_pbr_material(for_world: int, tint: Color, metallic: float, roughness: float, tile_m := 0.0) -> StandardMaterial3D:
+	var cfg: Dictionary = WORLD_PBR.get(clampi(for_world, 1, 3), WORLD_PBR[1])
+	var prefix := String(cfg["prefix"])
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.metallic = metallic
+	mat.roughness = roughness
+	mat.uv1_triplanar = true
+	var t_m := float(cfg["tile"]) if tile_m <= 0.0 else tile_m
+	mat.uv1_scale = Vector3.ONE / t_m
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var alb := load(prefix + "_albedo.png") as Texture2D if ResourceLoader.exists(prefix + "_albedo.png") else null
+	if alb != null:
+		mat.albedo_texture = alb
+	var nrm := load(prefix + "_normal.png") as Texture2D if ResourceLoader.exists(prefix + "_normal.png") else null
+	if nrm != null:
+		mat.normal_enabled = true
+		mat.normal_texture = nrm
+		mat.normal_scale = float(cfg["normal"])
+	var rgh := load(prefix + "_roughness.png") as Texture2D if ResourceLoader.exists(prefix + "_roughness.png") else null
+	if rgh != null:
+		mat.roughness_texture = rgh
+	return mat
+
+
+static func make_mouth_ring_material(for_world: int, radius := 3.5) -> ShaderMaterial:
+	var cfg: Dictionary = WORLD_PBR.get(clampi(for_world, 1, 3), WORLD_PBR[1])
+	var prefix := String(cfg["prefix"])
+	var mat := ShaderMaterial.new()
+	mat.shader = MouthRingShader
+	mat.set_shader_parameter("paint_tint", Palette.AMBER)
+	mat.set_shader_parameter("glow_color", Palette.AMBER.lightened(0.18))
+	mat.set_shader_parameter("tile_metres", float(cfg["tile"]))
+	mat.set_shader_parameter("metallic_val", float(cfg["metal"]))
+	mat.set_shader_parameter("roughness_val", float(cfg["rough"]))
+	mat.set_shader_parameter("normal_strength", float(cfg["normal"]))
+	mat.set_shader_parameter("glow_energy", FlashGuard.info(1.65) if FlashGuard.on else 1.65)
+	mat.set_shader_parameter("ring_radius", radius)
+	var alb := load(prefix + "_albedo.png") as Texture2D if ResourceLoader.exists(prefix + "_albedo.png") else null
+	if alb != null:
+		mat.set_shader_parameter("albedo_tex", alb)
+	var nrm := load(prefix + "_normal.png") as Texture2D if ResourceLoader.exists(prefix + "_normal.png") else null
+	if nrm != null:
+		mat.set_shader_parameter("normal_tex", nrm)
+	var rgh := load(prefix + "_roughness.png") as Texture2D if ResourceLoader.exists(prefix + "_roughness.png") else null
+	if rgh != null:
+		mat.set_shader_parameter("rough_tex", rgh)
+	return mat
 
 
 static func _range_part(node: GeometryInstance3D, end_m: float) -> void:
