@@ -785,7 +785,8 @@ func _ctrl_on_lines(name: String) -> void:
 func _prompt_verbs() -> void:
 	var kit = _player.kit
 	_pilot("sable")
-	_game.hud.profile.glyph_uses = {}
+	# The mount hint waits while the first driving lesson is open, so start with that lesson learnt.
+	_game.hud.profile.glyph_uses = {"roll": 3}
 	_game.hud.key_glyphs.new_run()
 	var ball := _point(0, 0, 24.0)
 	_wall_at(ball, 2.4)
