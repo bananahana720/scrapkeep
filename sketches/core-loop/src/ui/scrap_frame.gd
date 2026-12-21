@@ -8,9 +8,20 @@ const Palette := preload("res://src/core/palette.gd")
 enum Kind { PLATE, TAG }
 
 const Hand := UiTokens.Hand
+const FRAME_THICKNESS := {
+	Hand.KEEPER: 24.0,
+	Hand.FLEET: 24.0,
+	Hand.OLD_WORKS: 23.0,
+	Hand.ROGUE: 19.0,
+}
+const INNER_CLEARANCE := 8.0
 const TAPE := Vector2(40.0, 13.0)
 const STAMP := 11.0
 const STAMP_GAP := 6.0
+
+
+static func inner_margin(which: int = Hand.KEEPER) -> float:
+	return float(FRAME_THICKNESS.get(which, 24.0)) + INNER_CLEARANCE
 
 var kind := Kind.PLATE
 var hand: int = Hand.KEEPER

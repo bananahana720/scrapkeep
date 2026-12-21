@@ -20,7 +20,7 @@ const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 signal back_requested
 
-const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Overrides"}
+const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Run rules"}
 const WIDTH := 980.0
 const HEADER_SERIAL := 57
 const OPEN_FADE := 0.12
@@ -548,7 +548,8 @@ func _license_card(maker: String) -> PanelContainer:
 		var r: Dictionary = rungs[t]
 		var done: bool = tier >= t
 		var pay := _pay_words(r.get("pays", {}))
-		var line := UiDraw.label(UiTokens.CAPTION, Palette.SAND if done else UiTokens.quiet(), "%s   %s" % [String(r.get("name", "")), pay], HORIZONTAL_ALIGNMENT_LEFT)
+		var rung_text := "%s   %s" % [String(r.get("name", "")), pay] if pay != "" else String(r.get("name", ""))
+		var line := UiDraw.label(UiTokens.CAPTION, Palette.SAND if done else UiTokens.quiet(), rung_text, HORIZONTAL_ALIGNMENT_LEFT)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(line)
 	return card
@@ -660,8 +661,6 @@ func _pay_words(pays: Dictionary) -> String:
 		out.append("Opens %s" % String(opt.get("name", pays["option"])))
 	if pays.has("tune"):
 		out.append("Presses a record")
-	if pays.has("plaque") and out.is_empty():
-		out.append("Camp plaque")
 	return "   ".join(out)
 
 

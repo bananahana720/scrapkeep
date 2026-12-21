@@ -4,6 +4,7 @@ extends Node3D
 # Collapses per-hazard / per-telegraph MeshInstance3D layers into ~8 pooled MultiMeshInstance3D draws
 # and coalesces multi-tick motion updates to one upload per rendered frame via frame_pre_draw.
 
+const CueWarm := preload("res://src/combat/boss_cue_warm.gd")
 const SEGMENTS := 48
 const BATCH_SHADER_INC := "res://assets/shaders/telegraph_batch.gdshaderinc"
 
@@ -121,6 +122,21 @@ func batch_material(shape: String, kind: String, stripes: bool, priority: int, s
 		mat.set_shader_parameter("hazard_col", cfg["hazard_col"])
 	_materials[key] = mat
 	return mat
+
+
+# A plain MeshInstance cannot warm the instanced lane and fence pipelines.
+func warm_lane(host: Node, kind: String, priority: int, soft: bool, cfg: Dictionary) -> void:
+	var view := MultiMeshInstance3D.new()
+	view.material_override = batch_material("tri", kind, false, priority, soft, cfg)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = kind == "fence"
+	mm.mesh = _unit_tri_mesh()
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	view.multimesh = mm
+	CueWarm.submit(host, view)
 
 
 static func pack_tris(verts: PackedVector3Array, colors: PackedColorArray, tint: Color, is_fence: bool, rel_y: PackedFloat32Array) -> PackedFloat32Array:
