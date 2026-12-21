@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -441,6 +441,107 @@ test("runModelCheck walks a temp directory cleanly", () => {
     assert.equal(res.violations.length, 0);
     assert.equal(res.stale.length, 0);
     assert.equal(res.stats.files, 1);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("result cache hits unchanged GLBs, re-analyses changed GLBs, and rebuilds on hash change or corruption", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "model-check-cache-"));
+  try {
+    const modelsDir = path.join(tmp, "assets", "models");
+    mkdirSync(modelsDir, { recursive: true });
+    const goodPath = path.join(modelsDir, "good.glb");
+    const targetPath = path.join(modelsDir, "target.glb");
+    const goodGlb = makeGlb({
+      nodes: [{ name: "Good", mesh: 0 }],
+      meshes: [{ name: "Good", ...makeBox(0, 0, 0, 1, 1, 1) }],
+    });
+    const badGlb = makeGlb({
+      nodes: [{ name: "Target", mesh: 0 }],
+      meshes: [{ name: "Target", ...makeBox(0, 0, 0, 1, 1, 1, { reverse: true }) }],
+    });
+    writeFileSync(goodPath, goodGlb);
+    writeFileSync(targetPath, badGlb);
+    const cachePath = path.join(tmp, "cache.json");
+
+    const cold = runModelCheck({
+      sketchDir: tmp,
+      modelsDir,
+      baselinePath: "",
+      baseDir: tmp,
+      cachePath,
+      scriptHash: "hash-a",
+    });
+    assert.equal(cold.cache.rebuilt, true);
+    assert.equal(cold.cache.hits, 0);
+    assert.equal(cold.cache.misses, 2);
+    assert.equal(cold.rawFindings.length, 1);
+
+    const warm = runModelCheck({
+      sketchDir: tmp,
+      modelsDir,
+      baselinePath: "",
+      baseDir: tmp,
+      cachePath,
+      scriptHash: "hash-a",
+    });
+    assert.equal(warm.cache.rebuilt, false);
+    assert.equal(warm.cache.hits, 2);
+    assert.equal(warm.cache.misses, 0);
+    assert.deepEqual(warm.rawFindings, cold.rawFindings);
+
+    const noCache = runModelCheck({
+      sketchDir: tmp,
+      modelsDir,
+      baselinePath: "",
+      baseDir: tmp,
+      cachePath,
+      useCache: false,
+      scriptHash: "hash-a",
+    });
+    assert.equal(noCache.cache.enabled, false);
+    assert.deepEqual(warm.rawFindings, noCache.rawFindings);
+
+    writeFileSync(targetPath, goodGlb);
+    const bump = new Date(Date.now() + 5000);
+    utimesSync(targetPath, bump, bump);
+    const afterEdit = runModelCheck({
+      sketchDir: tmp,
+      modelsDir,
+      baselinePath: "",
+      baseDir: tmp,
+      cachePath,
+      scriptHash: "hash-a",
+    });
+    assert.equal(afterEdit.cache.hits, 1);
+    assert.equal(afterEdit.cache.misses, 1);
+    assert.equal(afterEdit.rawFindings.length, 0);
+
+    const afterHash = runModelCheck({
+      sketchDir: tmp,
+      modelsDir,
+      baselinePath: "",
+      baseDir: tmp,
+      cachePath,
+      scriptHash: "hash-b",
+    });
+    assert.equal(afterHash.cache.rebuilt, true);
+    assert.equal(afterHash.cache.hits, 0);
+    assert.equal(afterHash.cache.misses, 2);
+
+    writeFileSync(cachePath, "{not valid json");
+    const afterCorrupt = runModelCheck({
+      sketchDir: tmp,
+      modelsDir,
+      baselinePath: "",
+      baseDir: tmp,
+      cachePath,
+      scriptHash: "hash-b",
+    });
+    assert.equal(afterCorrupt.cache.rebuilt, true);
+    assert.equal(afterCorrupt.cache.hits, 0);
+    assert.equal(afterCorrupt.cache.misses, 2);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
