@@ -265,7 +265,9 @@ def water_split():
                 row_i.append(d * (WR - 0.18) + V(0, 0, z))
             outer.append(row_o)
             inner.append(row_i)
-        faces = b.sheet("teal_paint", outer, inner, kit.TEAL, inner_color="5a4636", edge_color="c8d2c8")
+        # The torn rim is bare steel, so the thickness of the plate reads.
+        faces = b.sheet("teal_paint", outer, inner, kit.TEAL, inner_color="5a4636", edge_color="b7a48f",
+                        edge_mat="paint")
         b.tint([f for f in faces if f.material_index == 0], water_paint)
         if name == "HalfA":
             stencil(b, "147", 8.25, 46.0, 1.2)

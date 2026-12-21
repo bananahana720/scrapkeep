@@ -230,7 +230,8 @@ class Build:
                 faces.append(f)
         return faces
 
-    def sheet(self, mat, outer, inner, color, inner_color=None, inner_mat=None, edge_color=None, smooth=True):
+    def sheet(self, mat, outer, inner, color, inner_color=None, inner_mat=None, edge_color=None, smooth=True,
+              edge_mat=None):
         """A curved plate from a grid of points. outer[i][j] runs up with i and, seen from the
         front, to the right with j. inner (same shape) gives it thickness and closes it; without
         inner it is a single skin."""
@@ -256,7 +257,7 @@ class Build:
         for k, (i, j) in enumerate(rim):
             x, y = rim[(k + 1) % len(rim)]
             f = self.bm.faces.new((a[x][y], a[i][j], b[i][j], b[x][y]))
-            self.p.paint([f], mat, edge_color if edge_color is not None else color)
+            self.p.paint([f], edge_mat or mat, edge_color if edge_color is not None else color)
         return faces
 
     def bolt(self, mat, at, normal, r, color, h=None, drip=None, drip_color=None, drip_mat=None):
@@ -314,25 +315,25 @@ class Build:
             faces.append(self.face(mat, pts, color))
         return faces
 
-    def lump(self, mat, at, size, key, color):
-        """An irregular eight-sided lump: coal, ash, clinker."""
+    def lump(self, mat, at, size, key, color, under=None):
+        """A broken chunk, roughly blocky: coal, ash, clinker. under names the material of its
+        lower face, for a lump lit from below."""
         at = V(at)
         sx, sy, sz = size
-        turn = Matrix.Rotation(TAU * noise(key, "turn"), 3, "Y")
-        dirs = [V(1, 0, 0), V(0, 0, 1), V(-1, 0, 0), V(0, 0, -1), V(0, 1, 0), V(0, -1, 0)]
-        pts = []
-        for i, d in enumerate(dirs):
-            k = 0.7 + 0.6 * noise(key, i)
-            lean = V(noise(key, i, "x") - 0.5, noise(key, i, "y") - 0.5, noise(key, i, "z") - 0.5) * 0.5
-            q = turn @ (d + lean)
-            pts.append(at + V(q.x * sx, q.y * sy, q.z * sz) * k * 0.5)
-        verts = [self.bm.verts.new(g(q)) for q in pts]
-        faces = []
-        for i in range(4):
-            j = (i + 1) % 4
-            faces.append(self.bm.faces.new((verts[i], verts[4], verts[j])))
-            faces.append(self.bm.faces.new((verts[j], verts[5], verts[i])))
-        self.p.paint(faces, mat, color)
+        turn = (Matrix.Rotation(TAU * noise(key, "turn"), 3, "Y")
+                @ Matrix.Rotation((noise(key, "rx") - 0.5) * 1.1, 3, "X")
+                @ Matrix.Rotation((noise(key, "rz") - 0.5) * 1.1, 3, "Z"))
+        verts = []
+        for i, (x, y, z) in enumerate((x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)):
+            k = 0.5 + 0.55 * noise(key, i)
+            q = turn @ (V(x, y, z) * 0.4 * k
+                        + V(noise(key, i, "x") - 0.5, noise(key, i, "y") - 0.5, noise(key, i, "z") - 0.5) * 0.22)
+            verts.append(self.bm.verts.new(g(at + V(q.x * sx, q.y * sy, q.z * sz))))
+        idx = [(2, 3, 7, 6), (0, 4, 5, 1), (0, 1, 3, 2), (4, 6, 7, 5), (0, 2, 6, 4), (1, 5, 7, 3)]
+        faces = [self.bm.faces.new([verts[i] for i in q]) for q in idx]
+        # Uneven tones give the lump its facets even in shade.
+        for n, (face, tone) in enumerate(zip(faces, (2.2, 1.0, 1.0, 1.5, 1.2, 0.8))):
+            self.p.paint([face], under if under and n == 1 else mat, shade(color, tone))
         return faces
 
     def nut(self, mat, at, normal, r, color, washer_color=None, mat_washer=None):

@@ -488,26 +488,30 @@ def coal_bed(b):
             for tri, key in (([quad[0], quad[2], quad[1]], "a"), ([quad[0], quad[3], quad[2]], "b")):
                 mid = (tri[0] + tri[1] + tri[2]) / 3.0
                 r = heat(mid.x, mid.z) + 0.34 * (noise("heat", i, j, key) - 0.5)
-                if r < 0.46:
+                if r < 0.34:
                     b.face("fire_glow", tri, None)
-                elif r < 0.82:
+                elif r < 0.74:
                     b.face("ember", tri, None)
-                elif r < 1.14:
+                elif r < 1.12:
                     b.face("ember_dim", tri, None)
                 else:
                     b.face("soot", tri, "24150f")
-    # Lumps: small and open in the heart of the fire, big and close packed out at the walls.
+    # Coal packed over the glow: it shows in the cracks and on the lumps' undersides, small and
+    # open in the heart of the fire, big and black out at the walls.
     for j in range(6):
-        for i in range(8):
-            x = -0.98 + 1.96 * i / 7 + (noise("lx", i, j) - 0.5) * 0.14
-            z = z0 + 0.08 + (z1 - z0 - 0.16) * j / 5 + (noise("lz", i, j) - 0.5) * 0.13
+        for i in range(7):
+            x = -0.95 + 1.9 * i / 6 + (noise("lx", i, j) - 0.5) * 0.16 + (0.11 if j % 2 else -0.05)
+            z = z0 + 0.1 + (z1 - z0 - 0.2) * j / 5 + (noise("lz", i, j) - 0.5) * 0.1
             r = min(1.2, heat(x, z))
-            size = (0.13 + 0.17 * r) * (0.8 + 0.45 * noise("ls", i, j))
-            b.lump("soot", (x, surface(x, z) + size * 0.24, z), (size, size * 0.8, size * 0.95), "c%d_%d" % (i, j),
-                   "2b211c" if noise("lc", i, j) > 0.35 else "17110e")
+            size = (0.29 + 0.12 * r) * (0.78 + 0.46 * noise("ls", i, j))
+            under = "ember" if r < 0.55 else "ember_dim" if r < 0.98 else None
+            tone = "5a2416" if r < 0.45 else "2e221c" if noise("lc", i, j) > 0.4 else "1a1310"
+            b.lump("soot", (x, surface(x, z) + size * 0.2, z), (size, size * 0.72, size * 0.9), "c%d_%d" % (i, j),
+                   tone, under=under)
     # A few knobs riding on top of the heap.
-    for k, (x, z) in enumerate(((-0.55, -4.25), (0.15, -4.12), (0.66, -4.4), (-0.12, -4.62))):
-        b.lump("soot", (x, surface(x, z) + 0.17, z), (0.3, 0.24, 0.26), "top%d" % k, "1b1411")
+    for k, (x, z) in enumerate(((-0.55, -4.25), (0.2, -4.14), (0.68, -4.42), (-0.14, -4.66))):
+        b.lump("soot", (x, surface(x, z) + 0.2, z), (0.34, 0.28, 0.3), "top%d" % k, "241a15",
+               under="ember_dim")
 
 
 def door(b, swing=0.0):

@@ -158,10 +158,10 @@ def kettle():
     root = kit.node("ControlKettleModel")
     b = Build("Pipe")
     y = 0.62
-    iron = "8b7468"
+    iron = "63504a"
     b.tube("hot_steel", [V(-1.1 + 2.2 * i / 10, y, 0) for i in range(11)], 0.19, 12, iron, caps=False)
     for x in (-1.1, 1.1):
-        b.cyl("hot_steel", (x - 0.05, y, 0), (x + 0.05, y, 0), 0.29, 12, "7a4a34", smooth=False)
+        b.cyl("hot_steel", (x - 0.05, y, 0), (x + 0.05, y, 0), 0.29, 12, "573426", smooth=False)
         for k in range(6):
             t = TAU * (k + 0.5) / 6
             p = V(x + math.copysign(0.05, x), y + 0.235 * math.sin(t), 0.235 * math.cos(t))
@@ -174,7 +174,7 @@ def kettle():
     b.box("hot_steel", (0.56, 0.05, 0.5), (0.22, y + 0.205, 0.0), "5c4a40")
 
     def weathering(pos, c):
-        c = toward(c, kit.RUST, max(0.0, noise("krust", int(pos.x * 9), int(pos.y * 14), int(pos.z * 14)) - 0.5) * 1.8)
+        c = toward(c, kit.RUST, max(0.0, noise("krust", int(pos.x * 9), int(pos.y * 14), int(pos.z * 14)) - 0.3) * 1.5)
         c = toward(c, "d8cdb8", max(0.0, noise("scale", int(pos.x * 13), int(pos.z * 9)) - 0.8) * 2.5)
         return toward(c, "241a15", max(0.0, (y - pos.y) / 0.19) * 0.55)
 
@@ -391,7 +391,7 @@ def coat(b, x, y, style, key):
         fall = (y - pos.y) / length
         u = (pos.x - x) / 0.31
         grain = noise(key, "m", int(pos.x * 23), int(pos.y * 19))
-        c = tuple(v * (0.8 + 0.42 * grain) for v in c)
+        c = tuple(v * (1.0 + 0.55 * grain) for v in c)
         # Valleys of the folds hold dirt, ridges and shoulders are rubbed pale.
         ridge = max(-1.0, min(1.0, (-pos.z - 0.24) / 0.05))
         c = tuple(v * (1.0 + 0.32 * ridge) for v in c)
