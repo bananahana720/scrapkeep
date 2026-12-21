@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { copySave } from "../scripts/lib/play-runtime.mjs";
 import { privateSink } from "../scripts/lib/film-sink.mjs";
 import { parseInputs } from "../scripts/lib/play-input.mjs";
 
@@ -113,4 +122,20 @@ test("motion windows skip loading and menus and count repeated pictures", async 
     { start: 0.5, end: 40.5, playSeconds: 30, picturesPerSecond: 58 / 30, longestGapMs: 1500 },
     { start: 40.5, end: 42.5, playSeconds: 2, picturesPerSecond: 2, longestGapMs: 500 },
   ]);
+});
+
+test("save copies are independent and exclude links, logs and graphics caches", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "save-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const source = path.join(dir, "source"),
+    target = path.join(dir, "copy");
+  mkdirSync(source);
+  const discarded = ["logs", "vulkan", "metal", "shader_cache"];
+  for (const name of discarded) mkdirSync(path.join(source, name));
+  writeFileSync(path.join(source, "run.json"), "original");
+  symlinkSync("run.json", path.join(source, "link"));
+  copySave(source, target);
+  writeFileSync(path.join(target, "run.json"), "changed");
+  assert.equal(readFileSync(path.join(source, "run.json"), "utf8"), "original");
+  for (const name of [...discarded, "link"]) assert.ok(!existsSync(path.join(target, name)));
 });

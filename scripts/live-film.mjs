@@ -1,19 +1,10 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  closeSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, openSync, closeSync, readFileSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { local, userDir, launch } from "./lib/play-runtime.mjs";
+import { copySave, savePath, userDir, launch } from "./lib/play-runtime.mjs";
 import { privateSink } from "./lib/film-sink.mjs";
 
 function gamescopeNode(pid, env) {
@@ -113,6 +104,8 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   if (game.includes("--save")) throw new Error("Use --save=folder");
   const fps = Number(opts.fps ?? 60);
   if (!Number.isSafeInteger(fps) || fps <= 0) throw new Error("Invalid fps");
+  const src = opts.save && savePath(opts.save);
+  if (src && !existsSync(path.join(src, "run.json"))) throw new Error("Missing run.json in " + src);
   const out = path.resolve(folder);
   mkdirSync(path.dirname(out), { recursive: true });
   mkdirSync(out);
@@ -124,15 +117,8 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
         game.push("--self-play-" + setting);
     }
   }
-  if (opts.save) {
-    const src = existsSync(opts.save)
-      ? path.resolve(opts.save)
-      : path.join(local, "saves", opts.save);
-    if (!existsSync(path.join(src, "run.json"))) throw new Error("Missing run.json in " + src);
-    cpSync(src, path.join(userDir(out), "self-play-film"), {
-      recursive: true,
-      filter: (file) => !lstatSync(file).isSymbolicLink(),
-    });
+  if (src) {
+    copySave(src, path.join(userDir(out), "self-play-film"));
     game.push("--self-play-save=film", "--self-play-continue=1");
   }
   if (smooth) {
@@ -218,7 +204,6 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       }
       await sleep(500);
     }
-    if (failed) throw failed;
     reason ||= "time limit";
   } finally {
     try {
@@ -234,6 +219,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   writeFileSync(path.join(out, "done.txt"), (reason || "time limit") + "\n");
   const { reportMotion } = await import("./lib/film-motion.mjs");
   await reportMotion(film, logPath, started, fps);
+  if (failed) throw failed;
 }
 record(process.argv.slice(2)).catch((error) => {
   console.error(error.message);

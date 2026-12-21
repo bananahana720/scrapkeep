@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync } from "node:fs";
+import { closeSync, cpSync, existsSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 import { buildGodotLaunchSpec, hardenGamescopeLaunch } from "../dev-console.mjs";
 import { buildGodotStateEnv, ensureGodotStateDirs, requireGodotBinary } from "./godot-runtime.mjs";
@@ -14,6 +14,26 @@ export function userDir(out) {
     process.platform === "darwin" ? "Library/Application Support" : "",
     "godot/app_userdata/core-loop",
   );
+}
+
+export function savePath(value) {
+  const folder = path.resolve(value);
+  const source =
+    !existsSync(folder) && /^[a-zA-Z0-9][\w-]*$/.test(value)
+      ? path.join(local, "saves", value)
+      : folder;
+  if (!lstatSync(source).isDirectory()) throw new Error("Expected a save folder");
+  return source;
+}
+
+export function copySave(source, target) {
+  cpSync(source, target, {
+    recursive: true,
+    filter(file) {
+      if (lstatSync(file).isSymbolicLink()) return false;
+      return !["logs", "shader_cache", "vulkan", "metal"].includes(path.relative(source, file));
+    },
+  });
 }
 
 export function launch(out, { size, game, engine = [], headless = false, sink, fps = 60 }) {

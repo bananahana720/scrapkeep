@@ -1,8 +1,8 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { launch, local, userDir } from "./play-runtime.mjs";
+import { copySave, launch, local, userDir } from "./play-runtime.mjs";
 
 export async function reach(stage, name) {
   const all = stage === "all";
@@ -49,7 +49,7 @@ export async function reach(stage, name) {
     if (found.has(key) || (!all && key !== (boss ? "boss" : "stage") + n)) return;
     const target = path.join(saves, all ? key : name);
     mkdirSync(target);
-    cpSync(dir, target, { recursive: true });
+    copySave(dir, target);
     found.add(key);
     console.log(target);
   }

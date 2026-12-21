@@ -1,18 +1,10 @@
 #!/usr/bin/env node
-import {
-  appendFileSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  lstatSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isPidAlive, parseSize, sendMailboxRequest, waitForReady } from "./dev-console.mjs";
-import { launch, local, userDir } from "./lib/play-runtime.mjs";
+import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.mjs";
 import { fps, parseInputs } from "./lib/play-input.mjs";
 import { frames } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
@@ -37,6 +29,7 @@ Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts a
 Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1 s.
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
 Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is used.
+Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
 Sessions live in artifacts/local/first-player. Stop leaves play.avi with sound, inputs and notes in seconds, and save/.`;
@@ -71,20 +64,10 @@ async function main() {
   const timeoutMs = 300000;
   if (cmd === "start") {
     parseSize(values.size);
-    let src;
-    if (values.save) {
-      src = existsSync(values.save)
-        ? path.resolve(values.save)
-        : path.join(local, "saves", name(values.save));
-      if (!lstatSync(src).isDirectory()) throw new Error("Expected a save folder");
-    }
+    const src = values.save && savePath(values.save);
     mkdirSync(local, { recursive: true });
     mkdirSync(out);
-    if (src)
-      cpSync(src, userDir(out), {
-        recursive: true,
-        filter: (file) => !lstatSync(file).isSymbolicLink(),
-      });
+    if (src) copySave(src, userDir(out));
     for (const file of ["inputs", "notes"]) writeFileSync(path.join(out, file + ".jsonl"), "");
     const child = launch(out, {
       size: values.size,
@@ -112,10 +95,7 @@ async function main() {
       for (let i = 0; i < 600 && isPidAlive(pid); i++) await sleep(50);
       if (isPidAlive(pid)) throw new Error("Game still closing");
     }
-    cpSync(userDir(out), path.join(out, "save"), {
-      recursive: true,
-      filter: (file) => !["logs", "shader_cache"].includes(path.basename(file)),
-    });
+    copySave(userDir(out), path.join(out, "save"));
     return console.log(out);
   }
   if (!input) throw new Error("Expected quoted inputs or note");
