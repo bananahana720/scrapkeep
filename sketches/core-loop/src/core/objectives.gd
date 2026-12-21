@@ -99,7 +99,7 @@ static func activity_words(kind: String, called := "") -> String:
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",
-	"enemy_camp": "Clear camp",
+	"enemy_camp": "Clear outpost",
 }
 
 

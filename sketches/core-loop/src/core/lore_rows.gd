@@ -38,7 +38,7 @@ const WORLD_SPEAKER_ALIASES := {
 
 const CALLS := [
 	{"id": "call.spillway.camp", "on": "activity_done", "arg": [0, "enemy_camp"], "world": 1, "speaker": "pump_crew",
-		"text": ["Camp's quiet. We logged it quiet last week too.", "Camp's down. We'll log it down. In pencil, in case.", "Camp's clear. Their brew's still hot. We'll mind it."]},
+		"text": ["Outpost's quiet. We logged it quiet last week too.", "Outpost's down. We'll log it down. In pencil, in case.", "Outpost's clear. Their brew's still hot. We'll mind it."]},
 	{"id": "call.spillway.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 1, "speaker": "signal_crew",
 		"text": ["Relay's back. It never stopped sending. Nobody says to whom.", "Relay's up. Signal's clean. Cleaner than we ever got it.", "Relay's ours again. Still sending somewhere. We're listening."]},
 	{"id": "call.spillway.surge", "on": "activity_done", "arg": [0, "surge_run"], "world": 1, "speaker": "flume_crew",
@@ -1079,7 +1079,7 @@ const WORLD_CALLS := [
 	{"id": "call.dig.carve", "on": "carved", "at_least": [1, 0.8], "world": 2, "speaker": "dig_crew",
 		"text": ["Good line on the red rim. Floor never even caught you.", "Riding the bank high. Safer than the pit floor today.", "Clean wall carve. The benches prefer fast wheels to slow boots."]},
 	{"id": "call.dig.camp", "on": "activity_done", "arg": [0, "enemy_camp"], "world": 2, "speaker": "dig_crew",
-		"text": ["Pit camp cleared. Their kettle is cold, ours is not.", "Bench quiet again. We put the safety chalk back out."]},
+		"text": ["Pit outpost cleared. Their kettle is cold, ours is not.", "Bench quiet again. We put the safety chalk back out."]},
 	{"id": "call.dig.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 2, "speaker": "caisson_crew",
 		"text": ["Deep relay ours again. Still humming a tune nobody taught it.", "Gallery wire clean. The echo only answered once this time."]},
 	{"id": "call.dig.swarm", "on": "swarm_scattered", "at_least": [1, 2], "world": 2, "speaker": "waking",
@@ -1129,7 +1129,7 @@ const WORLD_CALLS := [
 	{"id": "call.highdraft.ring_out", "on": "enemy_ringed_out", "world": 3, "speaker": "roost_crew",
 		"text": ["Over the cloud lip. Net crew filed it under weather.", "Clean ring-out. That slab crew finally gets a break.", "Down into the cloud sea. Tell the weavers to bill Brindle."]},
 	{"id": "call.highdraft.camp", "on": "activity_done", "arg": [0, "enemy_camp"], "world": 3, "speaker": "crown_watch",
-		"text": ["Highdraft camp quiet. The wind took their clipboard anyway.", "Deck cleared at golden hour. Tea stays tethered up here."]},
+		"text": ["Highdraft outpost quiet. The wind took their clipboard anyway.", "Deck cleared at golden hour. Tea stays tethered up here."]},
 	{"id": "call.highdraft.relay", "on": "activity_done", "arg": [0, "hold_the_relay"], "world": 3, "speaker": "crown_watch",
 		"text": ["Signal mast back on our beat. Lightning sounded slightly annoyed.", "Crown relay ours. We turned the Foreman's hold music off."]},
 	{"id": "call.highdraft.adapted", "on": "mind_adapted", "world": 3, "speaker": "mind",
