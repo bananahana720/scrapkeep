@@ -9,6 +9,7 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const DOOR := Vector3(0.0, 1.25, 474.0)
 const LIP_Z := 215.0
+const STAIR_Z := 418.0
 const LIP_SPEED := 14.0
 const PLAYER_TURN_DEG_S := 180.0
 
@@ -52,9 +53,9 @@ func from_lip(tree: SceneTree, x: float, hands: String, o := {}) -> Dictionary:
 	return await _go(tree, Vector3(x, ground + 1.1, LIP_Z), Vector3(0.0, 0.0, LIP_SPEED), hands, o)
 
 
-# Along the roof from the head of the red ramp.
-func from_roof(tree: SceneTree, x: float, speed: float, hands: String, o := {}) -> Dictionary:
-	return await _go(tree, Vector3(x, 21.1, 508.0), Vector3(0.0, 0.0, speed), hands, o)
+# From the foot of the long stair, up it and over the roof.
+func from_stair(tree: SceneTree, x: float, speed: float, hands: String, o := {}) -> Dictionary:
+	return await _go(tree, Vector3(x, game.ctx.terrain.height(x, STAIR_Z) + 1.1, STAIR_Z), Vector3(0.0, 0.0, speed), hands, o)
 
 
 # `hands` is what the driver does once inside: forward, climb, inside, follow, brake, jump, boost. The camera turns after

@@ -1,5 +1,6 @@
 extends Node3D
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -555,7 +556,7 @@ func _grow() -> void:
 	if _halo != null:
 		var fill: float = combat.assist_fill() if combat != null and combat.has_method("assist_fill") else 0.0
 		var mat := _halo.material_override as StandardMaterial3D
-		var blink := not FlashGuard.on and fill >= 1.0 and fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25
+		var blink := not FlashGuard.on and fill >= 1.0 and fmod(SimClock.display_msec() / 1000.0, 0.5) < 0.25
 		var base_halo := lerpf(HALO_ENERGY["empty"], HALO_ENERGY["full"], fill)
 		mat.emission_energy_multiplier = FlashGuard.spike(base_halo, base_halo * (1.6 if blink else 1.0))
 

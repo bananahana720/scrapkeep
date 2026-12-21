@@ -1,5 +1,6 @@
 extends Node3D
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 
@@ -177,7 +178,7 @@ func _process(delta: float) -> void:
 	_tris.clear_surfaces()
 	if shapes.is_empty() and _collapsing.is_empty():
 		return
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := SimClock.display_msec() / 1000.0
 	var drawn := [[], []]
 	for layer in shapes:
 		if draws(shapes[layer]):

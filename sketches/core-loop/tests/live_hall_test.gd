@@ -49,7 +49,7 @@ func _schema() -> void:
 	planted.hall_rows[0].live_wall = "none_such"
 	_t.check("planted: an unknown live wall fails", not _hall_errors(planted).is_empty())
 	planted = park.duplicate(true)
-	(planted.hall_rows[0].live_walls.wide.bands as Array).reverse()
+	(planted.hall_rows[0].live_walls[0].bands as Array).reverse()
 	_t.check("planted: bands out of order fail", not _hall_errors(planted).is_empty())
 	planted = park.duplicate(true)
 	planted.hall_rows[0].boiler.piece = "none_such"
@@ -130,9 +130,11 @@ func _boiler() -> void:
 
 
 func _glass() -> void:
-	await _drive.fresh(self, "wide")
-	var r := await _drive.from_roof(self, 131.0, 21.0, "forward", {"limit_s": 3.0})
-	_t.check("a ball rolling onto the skylight drops through onto the wheel", _broke("hall_glass_10") and r.turn > 0.0, _line(r))
+	for x in [113.0, 118.0, 123.0]:
+		await _drive.fresh(self, "wide")
+		var r := await _drive.from_stair(self, x, 37.0, "forward", {"stop_x": 55.0, "limit_s": 9.0})
+		_t.check("up the stair at x %d and through the skylight, the slide carries the ball out west faster than it reached the roof" % x,
+			r["in"] > 0.0 and r.mouth > r["in"], _line(r))
 
 
 func _door(wall: String, x: float, v: float, hands: String) -> Dictionary:

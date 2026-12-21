@@ -135,6 +135,7 @@ class Piece extends RefCounted:
 	var refused_at := -1000.0
 	var bar_mps := 0.0
 	var drops := false
+	var pays := true
 	var tint := ""
 	var body: StaticBody3D = null
 	var shape: CollisionShape3D = null
@@ -701,7 +702,7 @@ func _is_scrapless() -> bool:
 
 
 func _pay(p: Piece) -> void:
-	if _is_scrapless():
+	if not p.pays or _is_scrapless():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Interact.luck_seed(_seed, _run_id, _stage, "destructible:" + p.id)
@@ -790,6 +791,7 @@ func _register(row: Dictionary) -> Piece:
 	p.order = _order.size()
 	p.bar_mps = float(row.get("bar_mps", 0.0))
 	p.drops = bool(row.get("drops", false))
+	p.pays = bool(row.get("pays", true))
 	p.tint = String(row.get("tint", ""))
 	var box := AABB()
 	var first := true

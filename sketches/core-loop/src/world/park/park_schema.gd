@@ -135,12 +135,14 @@ const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
-const HALL_FIELDS := {"id": "s", "site": "s", "shell": "a", "live_wall": "s", "live_walls": "o", "turbine": "o",
+const HALL_FIELDS := {"id": "s", "shell": "a", "live_wall": "s", "live_walls": "a", "pieces": "a", "live_slide": "o", "turbine": "o",
 	"jet": "o", "boiler": "o"}
 const SHELL_FIELDS := {"at": "v3", "size": "v3"}
-const LIVE_WALL_FIELDS := {"centre": "v2", "radius": "n", "foot_m": "n", "height_m": "n", "lead_m": "n", "flare_m": "n", "flare_run_m": "n",
+const LIVE_WALL_FIELDS := {"id": "s", "centre": "v2", "radius": "n", "foot_m": "n", "height_m": "n", "lead_m": "n", "flare_m": "n", "flare_run_m": "n",
 	"runout_m": "n", "runout_height_m": "v2", "still_grip": "n", "bands": "a"}
 const BAND_FIELDS := {"bottom": "v2", "top": "v2", "speed_mps": "n", "grip": "n"}
+const LIVE_SLIDE_FIELDS := {"at": "v2", "heading_deg": "n", "across_m": "n", "radius_m": "n", "steep_deg": "n", "flat_deg": "n",
+	"speed_mps": "n", "grip": "n"}
 const TURBINE_FIELDS := {"at": "v2", "floor_m": "n", "across_m": "n", "height_m": "n", "shaft_m": "n", "shaft_height_m": "n",
 	"blades": "n", "spin_rad_s": "n"}
 const JET_FIELDS := {"at": "v3", "size": "v3", "every_s": "n", "warn_s": "n", "live_s": "n", "first_s": "n", "wake_m": "n",
@@ -281,8 +283,7 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	if park.has("hall_rows"):
 		var halls := _rows(out, park, "hall_rows", HALL_FIELDS)
 		for id in halls:
-			_site(out, id, halls[id], rows)
-			_hall_row(out, id, halls[id], park.get("destructible_rows", []))
+			_hall_row(out, id, halls[id])
 
 	var landmark: Dictionary = park["landmark"]
 	_landmark(out, landmark, ctx)
@@ -440,17 +441,17 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
 
 
-static func _hall_row(out: Array, id: String, row: Dictionary, pieces: Array) -> void:
+static func _hall_row(out: Array, id: String, row: Dictionary) -> void:
 	for part in row["shell"]:
 		_fields(out, id, part, SHELL_FIELDS)
+	_fields(out, id, row["live_slide"], LIVE_SLIDE_FIELDS)
 	_fields(out, id, row["turbine"], TURBINE_FIELDS)
 	_fields(out, id, row["jet"], JET_FIELDS)
-	if not (row["live_walls"] as Dictionary).has(row["live_wall"]):
-		_add(out, id, "reference", "live_wall %s is not in live_walls" % row["live_wall"])
-	for wall_id in row["live_walls"]:
-		var wall = row["live_walls"][wall_id]
+	var walls := []
+	for wall in row["live_walls"]:
 		if not _fields(out, id, wall, LIVE_WALL_FIELDS):
 			continue
+		walls.append(wall["id"])
 		var below := [0.0, 0.0]
 		for band in wall["bands"]:
 			if not _fields(out, id, band, BAND_FIELDS):
@@ -458,12 +459,14 @@ static func _hall_row(out: Array, id: String, row: Dictionary, pieces: Array) ->
 			for k in 2:
 				if float(band["bottom"][k]) < float(below[k]) or float(band["top"][k]) < float(band["bottom"][k]) \
 						or float(band["top"][k]) > float(wall["height_m"]):
-					_add(out, id, "band", "%s bands must climb the wall in order, inside its height" % wall_id)
+					_add(out, id, "band", "%s bands must climb the wall in order, inside its height" % wall["id"])
 			below = band["top"]
+	if not walls.has(row["live_wall"]):
+		_add(out, id, "reference", "live_wall %s is not in live_walls" % row["live_wall"])
 	if _fields(out, id, row["boiler"], BOILER_FIELDS):
 		_fields(out, id, row["boiler"]["plate"], PLATE_FIELDS)
-		if not pieces.any(func(piece): return piece["id"] == row["boiler"]["piece"]):
-			_add(out, id, "reference", "boiler piece %s is no destructible row" % row["boiler"]["piece"])
+		if not row["pieces"].any(func(piece): return piece["id"] == row["boiler"]["piece"]):
+			_add(out, id, "reference", "boiler piece %s is not in pieces" % row["boiler"]["piece"])
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:

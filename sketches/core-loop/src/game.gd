@@ -331,6 +331,8 @@ func _run_play_action(action: String) -> void:
 	match action:
 		"resume":
 			if flow != null:
+				# A cleared entrance can resume directly in the arena without stage_entered.
+				_ensure_boss()
 				flow.resume_run()
 		"camp":
 			if screens != null:
@@ -355,6 +357,16 @@ func _ready() -> void:
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
+		var timeline := AppShell.flag_value("--film-timeline=", "", true)
+		if timeline != "" and OS.has_feature("editor"):
+			var film = load("res://src/dev/film_timeline.gd").new()
+			film.play_frames = int(timeline)
+			add_child(film)
+		var inbox := AppShell.flag_value("--agent-play=", "", true)
+		if inbox != "" and OS.has_feature("editor") and OS.has_feature("movie"):
+			var controls = load("res://src/dev/agent_play.gd").new()
+			controls.inbox = inbox
+			add_child(controls)
 	else:
 		prepare()
 
@@ -2205,13 +2217,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if flow.state_name() == "title" and event.is_action("ui_accept") and get_viewport().gui_get_focus_owner() is BaseButton:
 		return
-	if screen_key(event.physical_keycode):
+	var key: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if screen_key(key):
 		get_viewport().set_input_as_handled()
 		return
-	if _dev_key(event.physical_keycode):
+	if _dev_key(key):
 		get_viewport().set_input_as_handled()
 		return
-	if event.physical_keycode == KEY_ESCAPE:
+	if key == KEY_ESCAPE:
 		if mouse_captured():
 			capture_mouse(false)
 		elif not flow.in_play():
@@ -2325,7 +2338,7 @@ func screen_key(key: int) -> bool:
 			if key == KEY_K or key == KEY_ESCAPE:
 				screens.open_camp_from_summary()
 				return true
-			if key == KEY_SPACE or key == KEY_ENTER:
+			if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 				flow.press_start()
 				return true
 			if key == KEY_N:

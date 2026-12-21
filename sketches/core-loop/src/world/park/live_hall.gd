@@ -1,12 +1,15 @@
 extends Node3D
 
 # A building the ball drives through at speed (park file `hall_rows`): a grey shell, one live wall chosen by name from
-# the row's `live_walls`, a turbine on its shaft, a relief jet, and a boiler that throws the ball when it bursts. The
-# breakable parts are ordinary `destructible_rows`; the hall only listens for its boiler among them.
+# the row's `live_walls`, a moving slide under the roof glass, a turbine on its shaft, a relief jet, and a boiler that throws the ball when it bursts. The
+# breakable parts (`pieces`) stand with the park's other destructibles; the hall only listens for its boiler.
 
 const LiveWall := preload("res://src/world/park/live_wall.gd")
+const LiveSlide := preload("res://src/world/park/live_slide.gd")
 const ReliefJet := preload("res://src/world/park/relief_jet.gd")
 const View := preload("res://src/world/park/live_hall_view.gd")
+
+const WALL_GRIP := 0.05
 
 signal burst(at: Vector3)
 
@@ -19,6 +22,7 @@ var _plate_t := 0.0
 var _burst := false
 var _ball_mps := 0.0
 var _view: View
+var _wall_view: Array[Node3D] = []
 
 
 func build(row: Dictionary, no_visuals := false) -> void:
@@ -32,10 +36,14 @@ func build(row: Dictionary, no_visuals := false) -> void:
 	_jet = ReliefJet.new()
 	add_child(_jet)
 	_jet.build(row.jet)
+	var slide := LiveSlide.new()
+	add_child(slide)
+	slide.build(row.live_slide)
 	if not no_visuals:
 		_view = View.new()
 		add_child(_view)
 		_view.build(row, _jet)
+		_view.show_strips(slide.strips())
 	use_wall(String(row.live_wall))
 
 
@@ -52,7 +60,8 @@ func jet() -> ReliefJet:
 
 
 func use_wall(id: String) -> void:
-	if id == _wall_id or not (_row.live_walls as Dictionary).has(id):
+	var rows: Array = _row.live_walls.filter(func(row: Dictionary) -> bool: return row.id == id)
+	if id == _wall_id or rows.is_empty():
 		return
 	_wall_id = id
 	if _wall != null:
@@ -60,9 +69,11 @@ func use_wall(id: String) -> void:
 		_wall.queue_free()
 	_wall = LiveWall.new()
 	add_child(_wall)
-	_wall.build(_row.live_walls[id])
+	_wall.build(rows[0])
 	if _view != null:
-		_view.show_wall(_wall)
+		for belt in _wall_view:
+			belt.queue_free()
+		_wall_view = _view.show_strips(_wall.strips())
 
 
 func step(delta: float, ball: Vector3, velocity: Vector3, run) -> void:
@@ -72,10 +83,11 @@ func step(delta: float, ball: Vector3, velocity: Vector3, run) -> void:
 
 
 func on_piece_shattered(id: String) -> void:
-	if id != String(_row.boiler.piece) or _burst:
+	var boiler: Dictionary = _row.boiler
+	if id != String(boiler.piece) or _burst:
 		return
 	_burst = true
-	var plate: Dictionary = _row.boiler.plate
+	var plate: Dictionary = boiler.plate
 	_plate = AnimatableBody3D.new()
 	_plate.sync_to_physics = false
 	_plate.collision_mask = 0
@@ -117,6 +129,10 @@ func _solid(at: Vector3, size: Vector3) -> void:
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
+	# An upright face turns a ball along it and takes no speed by rubbing. A floor keeps its grip.
+	if size.min_axis_index() != Vector3.AXIS_Y:
+		body.physics_material_override = PhysicsMaterial.new()
+		body.physics_material_override.friction = WALL_GRIP
 	add_child(body)
 	body.position = at
 

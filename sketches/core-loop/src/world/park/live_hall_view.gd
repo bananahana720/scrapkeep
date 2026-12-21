@@ -34,7 +34,6 @@ var _row := {}
 var _jet
 var _steam: MeshInstance3D
 var _runner: Node3D
-var _belts: Array[Node3D] = []
 var _belt_shader: Shader
 
 
@@ -61,14 +60,13 @@ func build(row: Dictionary, jet) -> void:
 	_steam.visible = false
 
 
-func show_wall(wall) -> void:
-	for belt in _belts:
-		belt.queue_free()
-	_belts.clear()
+# Draws moving or still surfaces ({faces, uvs, speed_mps}) and gives back their nodes.
+func show_strips(strips: Array[Dictionary]) -> Array[Node3D]:
+	var belts: Array[Node3D] = []
 	if _belt_shader == null:
 		_belt_shader = Shader.new()
 		_belt_shader.code = BELT
-	for strip: Dictionary in wall.strips():
+	for strip: Dictionary in strips:
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		var faces: PackedVector3Array = strip.faces
@@ -92,7 +90,8 @@ func show_wall(wall) -> void:
 		view.mesh = mesh
 		view.material_override = mat
 		add_child(view)
-		_belts.append(view)
+		belts.append(view)
+	return belts
 
 
 func show_plate(plate: Node3D, size: Vector3) -> void:

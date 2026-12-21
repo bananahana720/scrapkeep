@@ -599,7 +599,12 @@ func _on_neutral_player_hit(amount: float, velocity_out: Vector3, source: String
 
 static func _destructible_rows(map) -> Array:
 	if "park" in map and (map.park as Dictionary).has("destructible_rows"):
-		return map.park["destructible_rows"]
+		var rows: Array = map.park["destructible_rows"].duplicate()
+		# A hall's doors and panes are broken on every run through it, so they pay nothing.
+		for hall: Dictionary in map.park.get("hall_rows", []):
+			for piece: Dictionary in hall.pieces:
+				rows.append(piece.merged({"pays": false}))
+		return rows
 	if "destructible_rows" in map:
 		return map.destructible_rows
 	return []

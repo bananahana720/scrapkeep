@@ -1,8 +1,15 @@
 {
-  "bake_sha256": "9f41778a73301a58b2e2e0bccb0dcd8dea13369a87d39af1e29e2b29114a5370",
+  "bake_sha256": "639caaaa3852469d518138ed633d54873528f9a3857bda4cf959dee18c4b0688",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 1324967,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "bench_altar",
+      "rule": "sight"
+    }
+  ],
+  "bytes": 1324959,
   "edges": 307453,
   "first_failed": "",
   "flags": {
@@ -10,18 +17,18 @@
     "door_ok": 40029,
     "line": 283,
     "open": 40401,
-    "sight_ok": 8187,
+    "sight_ok": 8188,
     "under": 0
   },
-  "full_visit_m": 2456,
-  "full_visit_ratio": "1.829",
-  "graph_sha256": "c2fdd7afc80e0c96a0803a7651bab4bb9f3b06c9faeea3d5feb83c47d69528c7",
+  "full_visit_m": 2482,
+  "full_visit_ratio": "1.848",
+  "graph_sha256": "283357bada6daf2f6f5647d35d19186e3ab6a20d8b604e488e451cbb912ff007",
   "line_errors": [],
   "line_path_nodes": 145,
   "longest_est_m": 3144,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "1205b199ff21b3316206cee95e01b7a385ea0c0d77f6256f415020f4bdb8e379",
+  "park_sha256": "5ced31cb6850177f722292436147b8f9f4d81c723df9e853a27d65152b93fad0",
   "pockets": [
     {
       "clear_ring": [],
@@ -79,22 +86,21 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 454,
-      "d_spawn": 1126,
-      "detour_m": 259,
+      "d_landmark": 473,
+      "d_spawn": 1120,
+      "detour_m": 281,
       "door_at": [
-        208,
-        248
+        240,
+        256
       ],
-      "door_m": 259,
+      "door_m": 281,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "bench_altar",
       "kind": "ambush_altar",
-      "nearest_door": 616,
+      "nearest_door": 648,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -102,7 +108,7 @@
         "rare"
       ],
       "role": "risk",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "east_rim_bench"
     },
     {
@@ -226,7 +232,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.829
+      "value": 1.848
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
@@ -273,8 +279,8 @@
         "viable": false
       },
       {
-        "cost": 1240.5,
-        "d_landmark": 172.6,
+        "cost": 1240.6,
+        "d_landmark": 173.6,
         "name": "powerhouse_stair",
         "on_route": false,
         "rank": 0,

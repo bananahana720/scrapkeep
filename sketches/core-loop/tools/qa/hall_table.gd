@@ -2,7 +2,7 @@ extends SceneTree
 
 # The powerhouse speed table: three lanes by four speeds for every live wall, the same entry with different hands, and
 # whole runs from the canyon lip. Prints one line per drive. Split it across processes with --part=K --parts=N, and name
-# the groups to run with --groups=lanes,hands,lip,boiler,roof. --only=wide,boost keeps the cases that hold every word;
+# the groups to run with --groups=lanes,slow,hands,lip,boiler,roof. --only=wide,boost keeps the cases that hold every word;
 # --trace=9 adds the ball's place every ninth tick.
 #
 #   godot --headless --fixed-fps 90 --audio-driver Dummy --path sketches/core-loop -s res://tools/qa/hall_table.gd
@@ -10,7 +10,7 @@ extends SceneTree
 const HallDrive := preload("res://tools/support/hall_drive.gd")
 
 const LANES := [131.0, 133.5, 136.0]
-const SPEEDS := [22.0, 32.0, 40.0, 46.0]
+const SPEEDS := [22.0, 28.0, 32.0, 40.0, 46.0]
 const HANDS := ["forward", "climb", "late climb", "follow", "inside", "brake", "jump", "boost"]
 const LIPS := [120.0, 127.0, 135.0]
 const AIMS := [132.0, 134.0, 136.0]
@@ -33,6 +33,10 @@ func _run() -> void:
 			for x in LANES:
 				for v in SPEEDS:
 					cases.append(["door", wall, x, v, "forward"])
+		if "slow" in opts.groups:
+			for v in [22.0, 28.0]:
+				for hands in ["follow", "climb", "late climb", "boost"]:
+					cases.append(["door", wall, 134.0, v, hands])
 		if "hands" in opts.groups:
 			for hands in HANDS:
 				cases.append(["door", wall, 134.0, 40.0, hands])
@@ -46,22 +50,26 @@ func _run() -> void:
 			for v in [22.0, 28.0, 34.0, 40.0, 46.0]:
 				cases.append(["door", "wide", x, v, "forward"])
 	if "roof" in opts.groups:
-		for x in [126.0, 128.0, 131.0, 134.0]:
-			cases.append(["roof", "wide", x, 21.0, "forward"])
+		for x in [113.0, 118.0, 123.0]:
+			for v in [32.0, 37.0, 42.0]:
+				cases.append(["roof", "wide", x, v, "forward"])
+		for wall in ["wide", "narrow"]:
+			for hands in ["follow", "climb", "boost"]:
+				cases.append(["roof", wall, 118.0, 37.0, hands])
 	cases = cases.filter(func(c): return Array(opts.only.split(",", false)).all(func(word): return word in str(c)))
 	for i in cases.size():
 		if i % int(opts.parts) != int(opts.part):
 			continue
 		var c: Array = cases[i]
 		await drive.fresh(self, c[1])
-		var o := {"aim_x": c[5] if c.size() > 5 else INF, "limit_s": 18.0 if c[0] == "lip" else 7.0}
+		var o := {"aim_x": c[5] if c.size() > 5 else INF, "limit_s": {"lip": 18.0, "roof": 12.0}.get(c[0], 7.0)}
 		if opts.trace != "":
 			o["trace"] = int(opts.trace)
 		var r: Dictionary
 		if c[0] == "lip":
 			r = await drive.from_lip(self, c[2], c[4], o)
 		elif c[0] == "roof":
-			r = await drive.from_roof(self, c[2], c[3], c[4], o)
+			r = await drive.from_stair(self, c[2], c[3], c[4], o)
 		else:
 			r = await drive.from_door(self, c[2], c[3], c[4], o)
 		print("HALL %-4s %-6s x%5.1f%s v%2d %-10s in %2.0f turn %2.0f mouth %2.0f at %4.1f m | x60 %2.0f | centre %2.0f z%3.0f | %4.1f s ride %4.1f m top %2.0f slowest %2.0f arm %3.1f end %s broke %s %s" % [
