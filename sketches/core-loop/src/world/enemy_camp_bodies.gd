@@ -6,13 +6,37 @@ const GLB_FLY_NODES := ["Part_1", "Part_2", "Part_3", "Part_4", "Part_5"]
 const LAMP_LIT_COLOR := Color("f5bd5c")
 const LAMP_DARK_COLOR := Color("2e2a24")
 
+# Single world -> GLB material name -> game surface table.
+# World 1 maps onto SpillwayScenery.w1_pbr_material(kind); timber is temporarily allowed to keep
+# its GLB material until the building artist's branch adds W1_PBR_SETS["timber"].
+# World 2 maps onto DigScenery.NB3_W2_PBR[kind]. Any other name fails loudly in camp_surfaces.gd.
+const MATERIAL_SURFACES := {
+	1: {
+		"steel": {"source": "w1", "kind": "sluice_iron", "keep_vcol": true},
+		"concrete": {"source": "w1", "kind": "dam_concrete", "keep_vcol": true},
+		"teal_paint": {"source": "w1", "kind": "teal_paint", "keep_vcol": true},
+		"timber": {"source": "w1_pending", "kind": "timber", "keep_vcol": true},
+		"lamp": {"source": "lamp"},
+	},
+	2: {
+		"steel": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true},
+		"timber": {"source": "w2", "kind": "timber_strut", "keep_vcol": true},
+		"rock": {"source": "w2", "kind": "basalt_stone", "keep_vcol": true},
+		"scorch": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true, "scorch": true},
+		"lamp": {"source": "lamp"},
+	},
+}
+
 const DEFAULT_SPEC := {
+	"world": 1,
 	"model": "",
 	"remains_model": "",
 	"size": Vector3(5.6, 4.8, 4.8),
 	"door": Vector3(0.0, 0.2, 3.4),
 	"door_dir": Vector3(0.0, 0.0, 1.0),
 	"door_axis": "y",
+	"spin_axis": "y",
+	"dust_kind": "iron",
 	"smoke": Vector3(0.0, 4.8, 0.0),
 	"tier": 3,
 	"shape": "generic_depot",
@@ -23,13 +47,17 @@ const DEFAULT_SPEC := {
 }
 
 const SPECS := {
+	# World 1 — six real GLB pairs
 	"chaser": {
+		"world": 1,
 		"model": "res://assets/models/world_one/camp_chaser.glb",
 		"remains_model": "res://assets/models/world_one/camp_chaser_remains.glb",
 		"size": Vector3(5.2, 4.85, 7.2),
 		"door": Vector3(0.0, 0.2, 4.8),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "y",
+		"spin_axis": "z",
+		"dust_kind": "iron",
 		"smoke": Vector3(1.1, 4.85, -2.2),
 		"tier": 2,
 		"shape": "pig_launcher",
@@ -39,12 +67,15 @@ const SPECS := {
 		"remains_height": 1.12,
 	},
 	"lobber": {
+		"world": 1,
 		"model": "res://assets/models/world_one/camp_lobber.glb",
 		"remains_model": "res://assets/models/world_one/camp_lobber_remains.glb",
 		"size": Vector3(5.96, 5.8, 5.96),
 		"door": Vector3(0.0, 0.2, 3.9),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "y",
+		"spin_axis": "y",
+		"dust_kind": "concrete",
 		"smoke": Vector3(0.0, 5.8, 2.0),
 		"tier": 3,
 		"shape": "bung_mortar",
@@ -54,12 +85,15 @@ const SPECS := {
 		"remains_height": 1.47,
 	},
 	"mag_trapper": {
+		"world": 1,
 		"model": "res://assets/models/world_one/camp_mag_trapper.glb",
 		"remains_model": "res://assets/models/world_one/camp_mag_trapper_remains.glb",
 		"size": Vector3(6.06, 5.15, 2.95),
 		"door": Vector3(0.0, 0.2, 2.5),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
+		"spin_axis": "y",
+		"dust_kind": "iron",
 		"smoke": Vector3(0.0, 5.15, 0.0),
 		"tier": 3,
 		"shape": "crane_magnet",
@@ -69,12 +103,15 @@ const SPECS := {
 		"remains_height": 1.27,
 	},
 	"plated_brute": {
+		"world": 1,
 		"model": "res://assets/models/world_one/camp_plated_brute.glb",
 		"remains_model": "res://assets/models/world_one/camp_plated_brute_remains.glb",
 		"size": Vector3(7.32, 6.2, 4.2),
 		"door": Vector3(0.0, 0.2, 3.3),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
+		"spin_axis": "x",
+		"dust_kind": "concrete",
 		"smoke": Vector3(0.0, 6.2, 0.0),
 		"tier": 4,
 		"shape": "stoplog_gantry",
@@ -84,12 +121,15 @@ const SPECS := {
 		"remains_height": 1.82,
 	},
 	"winch_drone": {
+		"world": 1,
 		"model": "res://assets/models/world_one/camp_winch_drone.glb",
 		"remains_model": "res://assets/models/world_one/camp_winch_drone_remains.glb",
 		"size": Vector3(4.6, 9.2, 4.6),
 		"door": Vector3(0.0, 0.2, 3.4),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "x",
+		"spin_axis": "x",
+		"dust_kind": "iron",
 		"smoke": Vector3(0.0, 9.2, -0.1),
 		"tier": 3,
 		"shape": "winch_mast",
@@ -99,12 +139,15 @@ const SPECS := {
 		"remains_height": 1.95,
 	},
 	"hooker": {
+		"world": 1,
 		"model": "res://assets/models/world_one/camp_hooker.glb",
 		"remains_model": "res://assets/models/world_one/camp_hooker_remains.glb",
 		"size": Vector3(5.8, 4.95, 5.8),
 		"door": Vector3(0.0, 0.2, 3.8),
 		"door_dir": Vector3(0.0, 0.0, 1.0),
 		"door_axis": "y",
+		"spin_axis": "y",
+		"dust_kind": "iron",
 		"smoke": Vector3(0.0, 4.95, -0.2),
 		"tier": 2,
 		"shape": "mooring_capstan",
@@ -112,6 +155,97 @@ const SPECS := {
 		"color_trim": Palette.CHARCOAL,
 		"color_accent": Palette.BRASS,
 		"remains_height": 1.28,
+	},
+	# World 2 — five upcoming GLB pairs (fallback generic_depot with W2 PBR until files land)
+	"burrower": {
+		"world": 2,
+		"model": "res://assets/models/world_two/camp_burrower.glb",
+		"remains_model": "res://assets/models/world_two/camp_burrower_remains.glb",
+		"size": Vector3(5.6, 6.8, 7.4),
+		"door": Vector3(0.0, 0.2, 4.5),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "y",
+		"spin_axis": "z",
+		"dust_kind": "rock",
+		"smoke": Vector3(0.0, 6.8, 0.0),
+		"tier": 3,
+		"shape": "w2_burrower",
+		"color_body": Palette.SLATE,
+		"color_trim": Palette.RUST,
+		"color_accent": Palette.AMBER,
+		"remains_height": 1.6,
+	},
+	"prop_crew": {
+		"world": 2,
+		"model": "res://assets/models/world_two/camp_prop_crew.glb",
+		"remains_model": "res://assets/models/world_two/camp_prop_crew_remains.glb",
+		"size": Vector3(7.4, 4.8, 5.2),
+		"door": Vector3(0.0, 0.2, 3.4),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "x",
+		"spin_axis": "y",
+		"dust_kind": "iron",
+		"smoke": Vector3(0.0, 4.8, 0.0),
+		"tier": 3,
+		"shape": "w2_prop_crew",
+		"color_body": Palette.RUST,
+		"color_trim": Palette.CHARCOAL,
+		"color_accent": Palette.AMBER,
+		"remains_height": 1.5,
+	},
+	"drill_crew": {
+		"world": 2,
+		"model": "res://assets/models/world_two/camp_drill_crew.glb",
+		"remains_model": "res://assets/models/world_two/camp_drill_crew_remains.glb",
+		"size": Vector3(6.2, 5.6, 8.4),
+		"door": Vector3(0.0, 0.2, 5.0),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "y",
+		"spin_axis": "z",
+		"dust_kind": "rock",
+		"smoke": Vector3(0.0, 5.6, 0.0),
+		"tier": 3,
+		"shape": "w2_drill_crew",
+		"color_body": Palette.SLATE,
+		"color_trim": Palette.RUST,
+		"color_accent": Palette.BRASS,
+		"remains_height": 1.6,
+	},
+	"pit_jaw": {
+		"world": 2,
+		"model": "res://assets/models/world_two/camp_pit_jaw.glb",
+		"remains_model": "res://assets/models/world_two/camp_pit_jaw_remains.glb",
+		"size": Vector3(6.8, 6.4, 5.6),
+		"door": Vector3(0.0, 0.2, 3.6),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "x",
+		"spin_axis": "x",
+		"dust_kind": "iron",
+		"smoke": Vector3(0.0, 6.4, 0.0),
+		"tier": 4,
+		"shape": "w2_pit_jaw",
+		"color_body": Palette.CHARCOAL,
+		"color_trim": Palette.RUST,
+		"color_accent": Palette.HAZARD,
+		"remains_height": 1.7,
+	},
+	"lamp_swarm": {
+		"world": 2,
+		"model": "res://assets/models/world_two/camp_lamp_swarm.glb",
+		"remains_model": "res://assets/models/world_two/camp_lamp_swarm_remains.glb",
+		"size": Vector3(6.0, 5.4, 4.4),
+		"door": Vector3(0.0, 0.2, 3.0),
+		"door_dir": Vector3(0.0, 0.0, 1.0),
+		"door_axis": "y",
+		"spin_axis": "y",
+		"dust_kind": "coal",
+		"smoke": Vector3(0.0, 5.4, 0.0),
+		"tier": 3,
+		"shape": "w2_lamp_swarm",
+		"color_body": Palette.CHARCOAL,
+		"color_trim": Palette.COPPER,
+		"color_accent": Palette.AMBER,
+		"remains_height": 1.5,
 	},
 }
 
@@ -134,20 +268,44 @@ const DEFAULT_FLY_SPECS := [
 static var _mat_cache := {}
 static var _scene_cache := {}
 static var _tex_cached: Texture2D = null
+static var _surface_applier: Callable = Callable()
+static var _damage_applier: Callable = Callable()
 
 
 static func reset_for_tests() -> void:
 	_mat_cache.clear()
 	_scene_cache.clear()
 	_tex_cached = null
+	_surface_applier = Callable()
+	_damage_applier = Callable()
 
 
 static func _reset() -> void:
 	reset_for_tests()
 
 
+static func set_surface_applier(cb: Callable) -> void:
+	_surface_applier = cb
+
+
+static func set_damage_applier(cb: Callable) -> void:
+	_damage_applier = cb
+
+
 static func spec_for(enemy_kind: String) -> Dictionary:
 	return (SPECS.get(enemy_kind, DEFAULT_SPEC) as Dictionary).duplicate()
+
+
+static func world_for(enemy_kind: String) -> int:
+	return int(spec_for(enemy_kind).get("world", 1))
+
+
+static func dust_kind_for(enemy_kind: String) -> String:
+	return String(spec_for(enemy_kind).get("dust_kind", "iron"))
+
+
+static func spin_axis_for(enemy_kind: String) -> String:
+	return String(spec_for(enemy_kind).get("spin_axis", "y"))
 
 
 static func is_glb_kind(enemy_kind: String) -> bool:
@@ -167,12 +325,15 @@ static func artist_table() -> Array:
 		var s := spec_for(kind)
 		out.append({
 			"enemy": kind,
+			"world": s["world"],
 			"shape": s["shape"],
 			"model": s["model"],
 			"remains_model": s["remains_model"],
 			"size": s["size"],
 			"door": s["door"],
 			"door_axis": s["door_axis"],
+			"spin_axis": s["spin_axis"],
+			"dust_kind": s["dust_kind"],
 			"smoke": s["smoke"],
 			"fly_parts": fly_parts_for(kind),
 		})
@@ -236,6 +397,8 @@ static func make_piece_row(piece_id: String, enemy_kind: String, ground_pos: Vec
 		"break_by": break_by,
 		"scrap_reward": scrap_reward,
 		"door_axis": door_axis_for(enemy_kind),
+		"spin_axis": spin_axis_for(enemy_kind),
+		"dust_kind": dust_kind_for(enemy_kind),
 		"visual": visual,
 		"remains": remains,
 		"fly_parts": fly_parts_for(enemy_kind),
@@ -264,6 +427,7 @@ static func _load_scene(path: String) -> PackedScene:
 static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D:
 	var spec := spec_for(enemy_kind)
 	var size: Vector3 = spec["size"]
+	var world_num := int(spec.get("world", 1))
 	var root := Node3D.new()
 	root.name = "CampBody_" + enemy_kind
 	var model_path := String(spec.get("model", ""))
@@ -276,7 +440,9 @@ static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D
 			# GLB origin is already on the ground with +Z front; offset by -size.y * 0.5 inside wrapper centred at box mid.
 			model_root.position = Vector3(0.0, -size.y * 0.5, 0.0)
 			root.add_child(model_root)
-			if unique_materials:
+			if _surface_applier.is_valid():
+				_surface_applier.call(model_root, world_num, unique_materials)
+			elif unique_materials:
 				_clone_mesh_materials(model_root)
 			set_lamp_lit(root, true)
 			var door := model_root.find_child("Door", true, false) as Node3D
@@ -296,6 +462,7 @@ static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D
 static func build_remains(enemy_kind: String) -> Node3D:
 	var spec := spec_for(enemy_kind)
 	var size: Vector3 = spec["size"]
+	var world_num := int(spec.get("world", 1))
 	var root := Node3D.new()
 	root.name = "CampRemains_" + enemy_kind
 	var rem_path := String(spec.get("remains_model", ""))
@@ -307,6 +474,8 @@ static func build_remains(enemy_kind: String) -> Node3D:
 			model_root.name = "Remains"
 			model_root.position = Vector3(0.0, -size.y * 0.5, 0.0)
 			root.add_child(model_root)
+			if _surface_applier.is_valid():
+				_surface_applier.call(model_root, world_num, false)
 			return root
 	# Fallback remains for Worlds 2 and 3 generic depot.
 	var body_root := Node3D.new()
@@ -379,15 +548,31 @@ static func apply_damage_look(visual_root: Node3D, hp_ratio: float) -> void:
 		body = visual_root.get_node_or_null("Body") as Node3D
 	if body != null:
 		body.rotation = Vector3(wear * 0.06, wear * 0.03, wear * 0.08)
+	if _damage_applier.is_valid():
+		_damage_applier.call(visual_root, ratio)
+		return
 	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		var mat := mi.material_override as StandardMaterial3D
-		if mat == null or mat.has_meta("camp_glow") or mat.has_meta("camp_lamp"):
+		if String(mi.name) == "Lamp" or mi.mesh == null:
 			continue
-		if not mat.has_meta("camp_base_color"):
-			mat.set_meta("camp_base_color", mat.albedo_color)
-		var base: Color = mat.get_meta("camp_base_color")
-		mat.albedo_color = base.darkened(wear * 0.38).lerp(Palette.CHARCOAL, wear * 0.18)
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_surface_override_material(s)
+			if mat == null:
+				mat = mi.material_override
+			if mat == null or mat.has_meta("camp_glow") or mat.has_meta("camp_lamp"):
+				continue
+			if mat is ShaderMaterial:
+				var sm := mat as ShaderMaterial
+				if not sm.has_meta("camp_base_tint"):
+					sm.set_meta("camp_base_tint", sm.get_shader_parameter("tint_color"))
+				var bt: Color = sm.get_meta("camp_base_tint")
+				sm.set_shader_parameter("tint_color", bt.darkened(wear * 0.44).lerp(Color(0.20, 0.17, 0.16), wear * 0.22))
+			elif mat is StandardMaterial3D:
+				var std := mat as StandardMaterial3D
+				if not std.has_meta("camp_base_color"):
+					std.set_meta("camp_base_color", std.albedo_color)
+				var bc: Color = std.get_meta("camp_base_color")
+				std.albedo_color = bc.darkened(wear * 0.44).lerp(Palette.CHARCOAL, wear * 0.22)
 
 
 static func _clone_mesh_materials(root: Node3D) -> void:
