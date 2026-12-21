@@ -1,5 +1,6 @@
 extends Node3D
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -111,7 +112,7 @@ func _draw(e: Dictionary, delta: float) -> void:
 	if model.id == "impact":
 		_draw_impact(e, f)
 	else:
-		var now_s := Time.get_ticks_msec() / 1000.0
+		var now_s := SimClock.display_msec() / 1000.0
 		var tumble := 0.0 if MotionPrefs.reduced_motion else 1.0
 		for k in (e["grit"] as Array).size():
 			var g: MeshInstance3D = e["grit"][k]

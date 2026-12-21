@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "f0b60e54b4dbdec51a8f628ba21c4c56995fb08b16a0f16bf06479a5469dc904",
+  "bake_sha256": "5b159f9fa9fd4e9feb34149e535db4604bf9215494044ac744e8350b3bd1bacb",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 1142783,
@@ -21,7 +21,7 @@
   "longest_est_m": 2891,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "5c254375cac932c220d2518f4d169830d95da31a74456ba3a45938397b4c6809",
+  "park_sha256": "eca0ac29acdeb642fc7941d58569af7f533ed8804ca2967c8629982ae43e2a36",
   "pockets": [
     {
       "clear_ring": [],
@@ -164,7 +164,7 @@
       "clear_ring": [],
       "d_landmark": 698,
       "d_spawn": 829,
-      "detour_m": 68,
+      "detour_m": 57,
       "door_at": [
         88,
         -368

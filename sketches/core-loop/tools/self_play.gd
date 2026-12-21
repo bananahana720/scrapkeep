@@ -539,4 +539,4 @@ func _on_stage_cleared(stage: int) -> void:
 
 
 func _now() -> float:
-	return _clock if _film_dir != "" or _headless_sim() else Time.get_ticks_msec() / 1000.0
+	return _clock if _film_dir != "" or _headless_sim() or SimClock.movie_input else Time.get_ticks_msec() / 1000.0
