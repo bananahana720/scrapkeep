@@ -34,7 +34,6 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
-const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const WARDEN_FIGHT := "warden"
 
 
@@ -958,10 +957,13 @@ func _step_director(delta: float) -> void:
 		var perch := Vector3.INF
 		if kind_name == "dispatcher":
 			perch = terrain.perch_near(Vector3(at.x, 0.0, at.y), ctx.flow.stage())
-		var enemy: Node3D = ctx.spawner.spawn_enemy(kind_name, terrain.drop_point(at.x, at.y, 2.4), affix, perch, hp_mult)
+		var point: Vector3 = terrain.drop_point(at.x, at.y, 2.4)
+		var enemy: Node3D
+		if affix != "":
+			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult, director.world)
+		else:
+			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
 		if enemy != null:
-			if affix != "" and not enemy.has_meta("elite_affix"):
-				EliteAffixes.apply_to_enemy(enemy, affix, director.world)
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 			locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 		if spawn.get("elite", false) and enemy != null:

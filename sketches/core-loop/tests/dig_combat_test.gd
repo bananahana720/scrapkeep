@@ -107,7 +107,7 @@ func _run() -> void:
 	await _check_budget_and_gap(base + Vector3(0.0, 1.0, 0.0))
 	_check_ghost_shift_dig(base + Vector3(0.0, 1.0, 0.0))
 	_check_tile_drain_and_dispatcher(base + Vector3(0.0, 1.0, 0.0))
-	_check_waking_3phase_anthems()
+	_check_waking_anthems()
 	await _check_audit_guards(base + Vector3(0.0, 1.0, 0.0))
 
 	pad.free()
@@ -352,7 +352,7 @@ func _check_tile_drain_and_dispatcher(base: Vector3) -> void:
 		disp.free()
 
 
-func _check_waking_3phase_anthems() -> void:
+func _check_waking_anthems() -> void:
 	var floors := WakingFloors.new(["Spoil", "Seam", "Bedrock"])
 	_t.eq("Waking Spoil phase 1 = Base (+0 BPM)", [floors.music_phase(), floors.anthem_bpm_delta()], [1, 0])
 	floors.chunks_shattered(1)
@@ -360,7 +360,7 @@ func _check_waking_3phase_anthems() -> void:
 	floors.chunks_shattered(2)
 	_t.eq("Waking Bedrock phase 3 = +20 BPM", [floors.music_phase(), floors.anthem_bpm_delta()], [3, 20])
 	floors.chunks_shattered(3)
-	_t.eq("Waking Pit shares phase 3 = +20 BPM", [floors.music_phase(), floors.anthem_bpm_delta(), WakingAttacks.anthem_phase(4)], [3, 20, 3])
+	_t.eq("Waking Pit phase 4 = +20 BPM", [floors.music_phase(), floors.anthem_bpm_delta(), WakingAttacks.anthem_phase(4)], [4, 20, 4])
 	# Verify Audio routes boss_phase_changed for Waking to anthem-waking-heavy (+10) & anthem-waking-heavier (+20) with beat-locked clash.
 	var events := GameEvents.new()
 	var fctx := FakeAudioCtx.new()

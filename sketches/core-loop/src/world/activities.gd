@@ -291,6 +291,7 @@ class Site extends Node3D:
 	var interior_collision_ready := false
 	var trade := {}
 	var trade_devices: Array = []
+	var bounty_active := false
 	var trade_sign: Label3D
 	var price_mask := -1
 	var footprint := POCKET_FOG_SIZE
@@ -1160,6 +1161,16 @@ func _update_prices(s: Site) -> void:
 	s.trade_sign.text = "\n".join(lines)
 
 
+func near_trade_counter(ball: Vector3, reach: float) -> bool:
+	for site in sites:
+		if not is_instance_valid(site) or site.done:
+			continue
+		for device in site.trade_devices:
+			if is_instance_valid(device) and not device.spent and ball.distance_squared_to(device.reach_point()) <= reach * reach:
+				return true
+	return false
+
+
 func _watch_trade(s: Site, ball: Vector3) -> void:
 	if s.trade_sign != null:
 		_update_prices(s)
@@ -1604,6 +1615,10 @@ func _physics_process(delta: float) -> void:
 					_watch_surge(s, delta, ball)
 				"pack_dead":
 					_watch_ambush(s, ball)
+				"brute_dead":
+					if is_instance_valid(s.brute) and s.bounty_active != s.brute.bounty_woken:
+						s.bounty_active = s.brute.bounty_woken
+						_activity_music(s.id, "telegraph" if s.bounty_active else "end")
 				"wall_broken":
 					_watch_wall(s, ball)
 			_advance_hazards(s, delta, ball)
@@ -1704,6 +1719,7 @@ func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
 			"arena", "elite_arena":
 				_spawn_pocket_pack(s, s.rule.pack)
 				if s.pack.is_empty():
+					_activity_music(s.id, "end")
 					s.started = false
 					return
 				_begin_hazards(s, 1)
@@ -1811,14 +1827,20 @@ func _advance_hazards(s: Site, delta: float, ball: Vector3) -> void:
 			ctx.run.damage(damage, "pocket_veil")
 
 
+func _activity_music(id: String, phase: String, sound := "") -> void:
+	var presentation: Node = ctx.root.get_node_or_null("Presentation")
+	if presentation == null:
+		return
+	if sound != "":
+		presentation.audio.play(sound)
+	if presentation.audio.has_method("activity_cue"):
+		presentation.audio.activity_cue(id, phase)
+
+
 func _cue(s: Site, phase: String) -> void:
 	var kind := String(s.rule.cue[phase])
 	var row := EventKinds.row(kind)
-	var presentation: Node = ctx.root.get_node_or_null("Presentation")
-	if presentation != null:
-		presentation.audio.play(kind)
-		if presentation.audio.has_method("activity_cue"):
-			presentation.audio.activity_cue(s.id, phase)
+	_activity_music(s.id, phase, kind)
 	if is_instance_valid(s.phase_view):
 		s.phase_view.queue_free()
 	s.phase_view = ActivityView._glyph(String(row.shape), row.color)
@@ -2007,8 +2029,12 @@ func _watch_ambush(s: Site, ball: Vector3) -> void:
 		if _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
 			return
 		_spawn_pack(s)
+		if s.started:
+			_activity_music(s.id, "telegraph")
 		return
 	if _alive(s.pack) == 0:
+		if s.id == "ambush_altar":
+			ctx.events.ambush_ended.emit(s.id, true, s.global_position)
 		_finish(s, s.global_position)
 
 
@@ -2137,6 +2163,7 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	if outcome == "won":
 		s.stake_post.spent = true
 		ctx.events.event_ended.emit(s.id, "won")
+		ctx.events.milestone_won.emit(s.id)
 		ctx.events.relay_stake_paid.emit(int(relay.stakes))
 		_finish_on_surface(s, s.global_position + Vector3(0.0, 0.0, 6.0))
 	elif outcome == "lost":

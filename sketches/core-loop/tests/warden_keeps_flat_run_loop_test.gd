@@ -5,17 +5,12 @@ const Rows := preload("res://src/presentation/music_rows.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const T := preload("res://tests/support/t.gd")
 
-# What plays from a Warden's engage to its break on a run that swaps the stage's band for a
-# flat loop of its own: a par-time run, a keeper's gamble (a cursed run) and a rolled remix.
-# Today that loop plays on through the fight: no fight sections, and no held breath at the
-# break. A plain run is the contrast: its stage band pivots into the fight and holds its breath
-# at the break. These checks pin today's behaviour; changing it is a separate call.
-#
+# The Warden owns its pivot through the home release even on a flat modifier or remix.
 # The Oggs are gitignored, so a cloud checkout plays the stub tone tree: this proves which pack
 # and section play, never how they sound.
 
 const FIGHT_S := 8.0
-const AFTER_BREAK_S := 8.0
+const AFTER_BREAK_S := 32.0
 const FRAME := 735
 
 var t := T.new("warden_keeps_flat_run_loop_test")
@@ -60,9 +55,9 @@ func _flat_run(label: String, loop: String) -> void:
 	print("JOURNEY %s: %s" % [label, heard.text])
 	var pack := loop.replace("_", "-")
 	t.check("%s: the run's flat loop plays before the Warden" % label, heard.before == pack and heard.flat_before, heard.text)
-	t.check("%s today: the flat loop plays on from the Warden's engage to its break, with no fight sections" % label,
-		heard.packs == [pack] and heard.fight_sections.is_empty(), heard.text)
-	t.check("%s today: no held breath at the Warden's break" % label, not heard.breath, heard.text)
+	t.check("%s: the stage takes over on the next bar" % label, heard.on_bar and heard.sectioned and not heard.fight_sections.is_empty(), heard.text)
+	t.check("%s: the break plays through home before the loop returns" % label,
+		heard.breath and heard.restored and heard.after == pack, heard.text)
 	game.queue_free()
 	await process_frame
 
@@ -95,14 +90,20 @@ func _journey(game: Game, stage: int) -> Dictionary:
 	var heard := {"before": String(audio.music_state()["pack"]), "flat_before": audio.ace_playing() and audio.ace.flat,
 		"packs": [], "fight_sections": [], "breath": false, "text": ""}
 	var steps: Array[String] = ["%s (%s)" % [heard.before, "flat" if heard.flat_before else "sectioned"], "engage"]
+	var bar: int = audio.engine.next_bar()
 	game.events.warden_engaged.emit(stage)
 	audio.advance_music(0)
+	var band = audio.ace
+	heard.on_bar = band.pending.get("at", -1) == bar
+	heard.sectioned = not band.flat and band.clips.size() == 8 and audio.ace_manifest == Rows.resolve(stage, "", game.ctx.stages).ace_manifest
 	var engaged: int = audio.engine.clock
 	_record(audio, FIGHT_S, heard, steps, false, engaged)
 	steps.append("break at %.2f s" % ((audio.engine.clock - engaged) / 44100.0))
 	game.events.beacon_unsealed.emit(stage)
 	audio.advance_music(0)
 	_record(audio, AFTER_BREAK_S, heard, steps, true, engaged)
+	heard.after = audio.music_state().pack
+	heard.restored = band.events_log.any(func(event): return event[0] == "release" and event[2] == "home" and audio.ace.origin in [event[1], event[1] + band.grid_bar])
 	heard.text = " > ".join(steps)
 	return heard
 

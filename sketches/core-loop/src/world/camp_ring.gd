@@ -21,6 +21,8 @@ const POST := "res://assets/models/world_one/poi_camp_tally_post.glb"
 const POST_MODEL_HEIGHT := 2.5
 const POST_MODEL_SCALE := 1.6
 
+signal active_changed(active: bool)
+
 var hub
 var sandbox
 var records
@@ -81,6 +83,7 @@ func begin() -> void:
 	_clears = sandbox.clears
 	count = SurvivalCount.new(1, "ring")
 	_owe(count.begin())
+	active_changed.emit(true)
 	_show()
 
 
@@ -122,6 +125,7 @@ func stop() -> void:
 		return
 	var record := int(count.leave().get("record", 0))
 	count = null
+	active_changed.emit(false)
 	_owed.clear()
 	_wait = 0.0
 	records.submit_ring(_pilot(), record)

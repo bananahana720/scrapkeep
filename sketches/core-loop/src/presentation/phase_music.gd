@@ -23,7 +23,7 @@ const PICKED := {"brindle": "boss-brindle", "waking": "boss-waking", "mind": "bo
 const TRACKS := ["brindle-p1-requisition", "brindle-p2-furnace", "brindle-p3-scuttle", "waking-final", "mind-final",
 	"champion-hype", "euro-brindle-p3", "euro-waking-final", "euro-mind-final", "euro-champion",
 	"anthem-brindle", "anthem-brindle-heavy", "anthem-brindle-heavier", "anthem-waking", "anthem-waking-heavy",
-	"anthem-waking-heavier", "anthem-mind", "anthem-mind-heavy", "anthem-mind-heavier", "anthem-champion"]
+	"anthem-waking-heavier", "anthem-mind", "anthem-mind-heavy", "anthem-mind-heavier", "anthem-champion", "anthem-champion-heavy"]
 
 
 static func theme_of(id: String) -> String:
@@ -96,7 +96,9 @@ static func drop_plan(now: int, next_bar_at: int, bar: int, rate: int) -> Dictio
 	return {"drop": drop, "start": drop - lead}
 
 
-static func champion_final(avail: Callable) -> String:
+static func champion_final(avail: Callable, overtime := false) -> String:
+	if overtime and avail.call("anthem-champion-heavy"):
+		return "anthem-champion-heavy"
 	for id in [ANTHEM_CHAMPION, EURO_CHAMPION]:
 		if avail.call(id):
 			return id

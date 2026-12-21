@@ -30,7 +30,7 @@ const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 #   - each boss record plays the pack its fight opens on: put on at the jukebox it starts at
 #     bar 1 and plays its build before it loops, every time; on the radio it comes in on the loop;
 #   - the 23 place-and-moment tunes the music thread wired (tunes.json ids and names) are
-#     records, found while their pack plays; the camp course, still unwired, is not; each hidden one is rare and its hint says where to listen;
+#     records, found while their pack plays; the Camp course stays live-only; each hidden one is rare and its hint says where to listen;
 #     on the deck a place tune with no pack on disk plays its zone's roam on the synth;
 #   - leaving the title while a record spins hands the music back to the game.
 
@@ -64,8 +64,6 @@ func _source_state(row: Dictionary) -> Dictionary:
 			return {"mode": "play", "track": source["boss"], "section": "2", "lounge": false, "zone": "1-2"}
 		"lounge":
 			return {"mode": "play", "track": "level", "section": "", "lounge": true, "zone": "2-1"}
-		"miniboss":
-			return {"mode": "play", "track": "miniboss", "section": "", "lounge": false, "zone": "3-1"}
 		"pack":
 			return {"mode": "play", "track": source.get("boss", "level"), "section": "3", "lounge": bool(source.get("lounge", false)), "zone": source.get("zone", "1-2"), "pack": source["pack"]}
 	return {}
@@ -73,7 +71,7 @@ func _source_state(row: Dictionary) -> Dictionary:
 
 func _rows() -> void:
 	var seen := {}
-	var kinds := ["menu", "level", "warden", "boss", "lounge", "miniboss", "pack"]
+	var kinds := ["menu", "level", "warden", "boss", "lounge", "pack"]
 	var long := []
 	for row in TuneRows.ROWS:
 		var id := String(row["id"])
@@ -116,7 +114,7 @@ func _rows() -> void:
 	for id in place:
 		named[id] = String(TuneRows.row(id).get("name", ""))
 	_t.eq("the 23 wired tunes are records under their tunes.json names", named, place)
-	_t.eq("the unwired tune is not a record yet", ["camp-course"].filter(func(id): return not TuneRows.row(id).is_empty()), [])
+	_t.eq("the Camp course stays a live activity outside the record crate", ["camp-course"].filter(func(id): return not TuneRows.row(id).is_empty()), [])
 	_t.eq("the crate holds 52 records", TuneRows.ROWS.size(), 52)
 	for id in place:
 		if String(id).begins_with("secret-"):
@@ -248,7 +246,12 @@ func _ace(audio) -> void:
 	if _oggs_in("res://assets/music_ace") == 0:
 		print("jukebox_tunes_test: ACE part skipped (no Oggs under res://assets/music_ace)")
 		return
-	_game.tuning.set_option(preload("res://src/movement/tuning.gd").MUSIC_KEY, "ace")
+	const Tuning = preload("res://src/movement/tuning.gd")
+	_game.tuning.set_option(Tuning.MUSIC_KEY, "synth")
+	_t.check("Heavyweight keeps its synth fallback", audio.spin("miniboss") and audio.engine.track == "miniboss" and not audio.ace_playing())
+	_pump_for(audio, 44100)
+	_t.check("the synth plays before handover", not audio.engine.band_muted)
+	_game.tuning.set_option(Tuning.MUSIC_KEY, "ace")
 	_t.check("ACE: roam-1-1 spins", audio.spin("roam-1-1"))
 	_pump_for(audio, 44100 * 2)
 	_t.check("ACE: the recorded take plays", audio.ace_playing() and audio.ace.mode == "level", audio.ace_missing)
@@ -259,6 +262,9 @@ func _ace(audio) -> void:
 	_t.check("ACE: the synth band hands over", audio.engine.band_muted and audio._band_fade_start >= 0 and audio.engine.clock >= audio._band_fade_start + AceSequencer.STOP_RAMP, "muted=%s fade_start=%d clock=%d" % [audio.engine.band_muted, audio._band_fade_start, audio.engine.clock])
 	_t.check("ACE: the synth band is silent under the take", band_rms < 0.0001, "band rms %.5f" % band_rms)
 	_t.check("ACE: the take is heard", heard_rms > 0.01, "music rms %.5f" % heard_rms)
+	_t.check("ACE: Heavyweight spins", audio.spin("miniboss"))
+	_pump_for(audio, 44100 * 2)
+	_t.check("ACE: Heavyweight plays the miniboss pack", audio.ace_playing() and audio.music_state().pack == "miniboss")
 	_t.check("ACE: warden-1-1 spins", audio.spin("warden-1-1"))
 	_render(audio, 44100)
 	_t.check("ACE: the Warden take plays", audio.ace_playing() and audio.ace.mode == "warden")

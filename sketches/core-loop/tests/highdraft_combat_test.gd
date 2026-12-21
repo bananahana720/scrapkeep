@@ -115,7 +115,7 @@ func _run() -> void:
 	await _check_highdraft_ghost_shift_husks()
 	await _check_mind_husk_counter_hack()
 	_check_stage5_event_prewarm()
-	_check_mind_3phase_anthems()
+	_check_mind_anthems()
 	await _check_full_alpha_and_brindle_cobalt()
 	await _check_mind_ruling_cu_and_posture()
 
@@ -452,10 +452,10 @@ func _check_stage5_event_prewarm() -> void:
 	EventFamilies.Natural.settle_plans()
 
 
-func _check_mind_3phase_anthems() -> void:
-	_t.eq("Mind 3-phase anthem mapping (4 fight phases -> 3 anthem phases)",
+func _check_mind_anthems() -> void:
+	_t.eq("Mind tracks all four fight phases",
 		[MindAttacks.anthem_phase(1), MindAttacks.anthem_phase(2), MindAttacks.anthem_phase(3), MindAttacks.anthem_phase(4)],
-		[1, 2, 3, 3])
+		[1, 2, 3, 4])
 	_t.eq("Mind anthem BPM deltas (Base / +10 / +20 BPM)",
 		[MindAttacks.anthem_bpm_delta(1), MindAttacks.anthem_bpm_delta(2), MindAttacks.anthem_bpm_delta(3), MindAttacks.anthem_bpm_delta(4)],
 		[0, 10, 20, 20])

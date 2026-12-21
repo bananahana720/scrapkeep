@@ -28,7 +28,9 @@ const MEDALS := ["bronze", "silver", "gold"]
 
 enum State { IDLE, ARMED, RUNNING, DONE }
 
+signal active_changed(active: bool)
 signal lap_started
+signal lap_finished
 
 var hub
 var records
@@ -322,6 +324,7 @@ func arm() -> void:
 	if run.state == State.ARMED or run.state == State.RUNNING:
 		return
 	run.arm()
+	active_changed.emit(true)
 	_refresh_idle()
 	var track: Node3D = hub.piece(TRACK)
 	_staging = _line + Vector3(0, 0, STAGE_BEHIND)
@@ -424,12 +427,15 @@ func _finish() -> void:
 	timer_label.text = "%s%s" % [format_ms(ms), "   " + medal.to_upper() if medal != "" else ""]
 	ghost_mesh.visible = false
 	_after = 6.0
+	active_changed.emit(false)
+	lap_finished.emit()
 
 
 func abort() -> void:
 	if run.state == State.IDLE:
 		return
 	run.abort()
+	active_changed.emit(false)
 	_refresh_idle()
 
 

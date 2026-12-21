@@ -39,6 +39,7 @@ func _initialize() -> void:
 		if MusicCredit.of_manifest(manifest) != credit:
 			lost.append("%s says %s" % [pack, var_to_str(MusicCredit.made_with(manifest))])
 	_t.eq("every pack made with ACE Music credits it from its own manifest", lost, [])
+	_t.eq("Heavyweight credits ACE Music", MusicCredit.of_track("miniboss"), credit)
 	for boss in TuneRows.BOSSES:
 		_t.eq("the boss-%s record credits ACE Music" % boss, MusicCredit.of_track("boss-" + boss), credit)
 	MusicCredit.reset_for_tests()

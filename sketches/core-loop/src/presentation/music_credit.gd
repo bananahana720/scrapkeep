@@ -105,8 +105,6 @@ static func manifest_of_track(id: String) -> String:
 		return ""
 	var source: Dictionary = row["source"]
 	match String(source["kind"]):
-		"miniboss":
-			return ""
 		"menu":
 			var named := MusicRows.take_manifest(id)
 			return named if named != "" else MusicRows.take_manifest(String(source["pack"]))

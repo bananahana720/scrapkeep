@@ -142,6 +142,10 @@ const ROWS := {
 	"anthem-cable-tender": {"synth_theme": 2, "ace_manifest": "res://assets/music_ace/anthem_cable_tender/manifest.json"},
 	"moss-shop": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/moss_shop/manifest.json"},
 	"fabricator": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/fabricator/manifest.json"},
+	"roam-spillway": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/roam_spillway/manifest.json"},
+	"roam-dig": {"synth_theme": 1, "ace_manifest": "res://assets/music_ace/roam_dig/manifest.json"},
+	"roam-highdraft": {"synth_theme": 2, "ace_manifest": "res://assets/music_ace/roam_highdraft/manifest.json"},
+	"anthem-champion-heavy": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/anthem_champion_heavy/manifest.json"},
 	"camp-course": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/camp_course/manifest.json"},
 	"modifier-curse": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/modifier_curse/manifest.json"},
 	"modifier-par": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/modifier_par/manifest.json"},
@@ -183,6 +187,13 @@ static func resolve(stage = "default", sidecar_dir := "", stages = StageDefs) ->
 		var ace := str(override["ace"])
 		pack["ace_manifest"] = "" if ace == "" else "res://assets/music_ace/%s/manifest.json" % ace
 	return resolve_pack(pack, sidecar_dir)
+
+
+const ROAM_BY_WORLD := {1: "roam-spillway", 2: "roam-dig", 3: "roam-highdraft"}
+
+
+static func roam_pack_for_stage(stage: int, stages = StageDefs) -> String:
+	return ROAM_BY_WORLD.get(stages.world_of(stage), "")
 
 
 static func zone_id(stage: int, stages = StageDefs) -> String:

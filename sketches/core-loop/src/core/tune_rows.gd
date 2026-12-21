@@ -24,7 +24,7 @@ const ROWS := [
 	{"id": "miniboss", "name": "Heavyweight", "shelf": 0, "rare": false,
 		"where": "Pick a fight with a mini-boss.",
 		"sleeve": "Weigh-in was a formality.",
-		"source": {"kind": "miniboss", "zone": "1-1"}},
+		"source": {"kind": "pack", "pack": "miniboss", "zone": "1-1"}},
 	{"id": "champion-hype", "name": "Champion", "shelf": 0, "rare": true,
 		"where": "Meet a champion out on a run.",
 		"sleeve": "Brought its own entrance music.",

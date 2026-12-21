@@ -1102,6 +1102,9 @@ func _sync_walk_hud() -> void:
 		return
 	var shown: bool = walk_live() and game.hud != null and game.hud.visible
 	var customizing: bool = _camp_node != null and _camp_node.customize != null and _camp_node.customize.visible
+	var audio = game.audio()
+	if audio != null:
+		audio.camp_activity("overlay", page_open())
 	game.camp_hub.set_prompts_visible(shown)
 	for card in get_tree().get_nodes_in_group(CAMP_LINE_GROUP):
 		card.visible = shown

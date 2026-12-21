@@ -471,6 +471,13 @@ static func contract_status(run) -> Dictionary:
 	return contracts_from_doc(raw)
 
 
+static func overtime_active(run) -> bool:
+	if run == null or not "trade_contracts" in run:
+		return false
+	var state: Dictionary = run.trade_contracts
+	return state.get("stage") == run.stage and state.get("overtime_signed", false) and not state.get("overtime_settled", false)
+
+
 static func sign_overtime_contract(run) -> Dictionary:
 	if run == null or not run.alive():
 		return {"ok": false, "reason": "dead"}

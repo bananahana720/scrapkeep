@@ -88,7 +88,7 @@ func _states() -> void:
 		[["stage", false, "brindle", 3, false, false], "roam"],
 		[["stage", false, "title", 1, false, true], "combat"],
 		[["lap", false, "level", 1, false, false], "roam"],
-		[["boss", false, "brindle", 9, false, false], "boss_3"],
+		[["boss", false, "brindle", 9, false, false], "boss_4"],
 		[["summary", false, "level", 1, false, false], "run_over"],
 		[["dead", false, "brindle", 2, false, false], "run_over"],
 	]

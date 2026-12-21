@@ -88,7 +88,7 @@ func _data() -> void:
 	_t.eq("a marked pack's radio take credits ACE Music", MusicCredit.line(MusicCredit.of_track(TAKE)), _line)
 	_t.check("an unmarked pack's record carries no credit", MusicCredit.of_track(UNMARKED).is_empty())
 	_t.check("a pack marked with a tool the credits do not know carries no credit", MusicCredit.of_track(STRANGER).is_empty())
-	_t.check("a synth-only record carries no credit", MusicCredit.of_track("miniboss").is_empty())
+	_t.eq("Heavyweight resolves the miniboss pack", MusicCredit.manifest_of_track("miniboss"), MusicCredit.PACKS + "miniboss/manifest.json")
 	var keep := MusicCredit.pack_root
 	_use(ODD)
 	OS.add_logger(_errors)

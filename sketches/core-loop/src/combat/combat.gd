@@ -781,7 +781,7 @@ func cache_enemy_dressing(kind: String, enemy: Node3D) -> void:
 		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
 
 
-func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0) -> Node3D:
+func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0) -> Node3D:
 	var enemy: Node3D
 	var reused_from_pool := false
 	var pooled := horde_pool.acquire_enemy(kind)
@@ -944,6 +944,9 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 				_horde_soa.register_spawned(eb, ctx.player, flow_cb, cloak_left <= 0.0)
 	if enemy is CollisionObject3D and (reused_from_pool or not enemy.global_position.is_equal_approx(at)):
 		_reenter_space(enemy)
+	# Only the director promotes ordinary arrivals. Direct spawns retain their tier rules.
+	if director_world > 0 and affix_id != "" and not enemy.has_meta("elite_affix"):
+		EliteAffixes.apply_to_enemy(enemy, affix_id, director_world)
 	ctx.events.enemy_spawned.emit(enemy, kind)
 	fleet.on_spawned(enemy, kind)
 	return enemy

@@ -20,9 +20,16 @@ class FakeBuild:
 	extends RefCounted
 	var clock := RunClock.new()
 
+class FakeDeck:
+	extends RefCounted
+	var found := []
+	func find(id: String) -> void:
+		found.append(id)
+
 class FakeRoot:
 	extends RefCounted
 	var test_mode := true
+	var radio_deck := FakeDeck.new()
 
 class FakeCtx:
 	extends RefCounted
@@ -44,6 +51,15 @@ class Rig:
 	func _ace_stage(stage: int, at: int, fight := false, _start := 0) -> Dictionary:
 		staged.append([stage, at, level_tune(stage, fight)])
 		return {}
+
+class ListeningRig:
+	extends Audio
+	var pack := ""
+	func music_state() -> Dictionary:
+		return {"pack": pack, "track": "waking"}
+	func hear(id: String, seconds: float) -> void:
+		pack = id
+		_tend_ear(seconds)
 
 class FakeElite:
 	extends Node3D
@@ -77,7 +93,7 @@ func _registry() -> void:
 		_t.check("%s is hidden exactly when tunes.json says" % id, TuneMoments.is_hidden(id) == bool(row.hidden))
 		_t.check("%s has a music row on its own pack" % id, MusicRows.ROWS.has(id) and String(MusicRows.ROWS[id]["ace_manifest"]).ends_with("/%s/manifest.json" % TuneMoments.theme_of(id)))
 	_t.eq("the table holds exactly the tunes.json ids", TuneMoments.TUNES.keys().size(), ids.size())
-	_t.eq("one tune waits on a hook", TuneMoments.UNWIRED.keys(), ["camp-course"])
+	_t.check("all tunes are wired", TuneMoments.UNWIRED.is_empty() and TuneMoments.PARTLY_WIRED.is_empty())
 
 
 func _pure() -> void:
@@ -92,7 +108,7 @@ func _pure() -> void:
 		"anthem-haul-skip": ["miniboss", "rogue_skip"], "anthem-cable-tender": ["miniboss", "rogue_tender"], "anthem-gate-crane-heavy": ["miniboss", "rogue_crane_heavy"],
 		"anthem-haul-skip-heavy": ["miniboss", "rogue_skip_heavy"], "anthem-cable-tender-heavy": ["miniboss", "rogue_tender_heavy"], "miniboss-heavy": ["miniboss", "miniboss_heavy"], "modifier-par": ["modifier", "par"], "modifier-curse": ["modifier", "curse"],
 		"fabricator": ["fabricator", "fabricator_used"],
-		"moss-shop": ["jukebox", "camp"],
+		"moss-shop": ["jukebox", "camp"], "camp-course": ["activity", "movement_course"],
 		"secret-lost-tape": ["find", "flume_weir_cache"], "secret-after-hours": ["jukebox", "bay_jukebox"],
 		"secret-brindle-swing": ["remix", "brindle"], "secret-chip-keepers": ["remix", "champion"],
 		"secret-highdraft-rain": ["remix", "3-1"], "secret-dig-dub": ["remix", "2-2"],
@@ -166,7 +182,35 @@ func _last(a: Rig) -> String:
 	return String(a.staged[-1][2]) if not a.staged.is_empty() else "<none>"
 
 
+func _heard_takes() -> void:
+	var listener := ListeningRig.new()
+	listener.ctx = FakeCtx.new()
+	listener.ctx.root = FakeRoot.new()
+	var records := []
+	listener.tune_heard.connect(func(id): records.append(id))
+	var found: Array = listener.ctx.root.radio_deck.found
+	var targets := {
+		"anthem-waking-heavier": "take-waking-sleepwalk",
+		"anthem-mind-heavier": "take-mind-overclock",
+		"anthem-champion": "take-champion-club-mix",
+	}
+	for pack in targets:
+		var id: String = targets[pack]
+		var rule: Dictionary = Audio.RadioTakes.take(id).found
+		var original: String = rule.tune
+		rule.tune = pack
+		listener.hear(pack, Audio.TuneEar.HOLD - 0.1)
+		_t.check("%s waits for a full listen" % id, id not in found)
+		listener.hear(pack, 0.2)
+		listener.hear(pack, Audio.TuneEar.HOLD)
+		_t.eq("%s unlocks once" % id, found.count(id), 1)
+		rule.tune = original
+	_t.eq("only the parent record goes on the shelf", records, ["boss-waking"])
+	listener.free()
+
+
 func _process(_delta: float) -> bool:
+	_heard_takes()
 	var a := _rig(func(_id): return true)
 	var events: GameEvents = a.ctx.events
 	for event_id in ["scrap_stampede", "surge_run", "hold_the_relay", "flood", "dust_squall"]:
@@ -189,6 +233,8 @@ func _process(_delta: float) -> bool:
 	events.fight_phase_changed.emit("brindle", 2, 3)
 	_t.eq("a boss's phase leaves the mini-boss moment alone", a.staged.size(), before)
 	events.fight_phase_changed.emit("rogue_crane", 2, 2)
+	_t.eq("a different miniboss leaves Heavyweight alone", a.staged.size(), before)
+	events.fight_phase_changed.emit("miniboss", 2, 2)
 	_t.check("its phase two moves to the heavy variant on the next downbeat", _last(a) == "miniboss-heavy"
 			and int(a.staged[-1][1]) == a.engine.next_bar(), str(a.staged[-1]))
 	a._on_kill("miniboss", Vector3.ZERO, 0)

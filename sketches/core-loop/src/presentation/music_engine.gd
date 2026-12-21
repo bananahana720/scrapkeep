@@ -88,6 +88,7 @@ const BOSS_SECTIONS := {
 		"1": {"key": 0, "step": Harmony.BOSS_STEP},
 		"2": {"key": 1, "step": Harmony.BOSS_STEP},
 		"3": {"key": 2, "step": PHASE3_STEP},
+		"4": {"key": 2, "step": Harmony.STEP},
 		"chase": {"key": 2, "step": Harmony.STEP},
 		"victory": {"key": 0, "step": Harmony.STEP},
 	},
@@ -95,12 +96,14 @@ const BOSS_SECTIONS := {
 		"1": {"key": 0, "step": Harmony.BOSS_STEP},
 		"2": {"key": 0, "step": PHASE3_STEP},
 		"3": {"key": 1, "step": Harmony.STEP},
+		"4": {"key": 1, "step": Harmony.STEP},
 		"victory": {"key": 0, "step": PHASE3_STEP},
 	},
 	"mind": {
 		"1": {"key": 2, "step": PHASE3_STEP},
 		"2": {"key": 1, "step": Harmony.BOSS_STEP},
 		"3": {"key": 0, "step": PHASE3_STEP},
+		"4": {"key": 0, "step": PHASE3_STEP},
 		"victory": {"key": 2, "step": Harmony.STEP},
 	},
 }
@@ -1293,7 +1296,7 @@ func chase(closed: float) -> void:
 
 
 func set_brindle_phase(phase: int) -> int:
-	return brindle_section(str(clampi(phase, 1, 3)) if phase <= 3 else "chase")
+	return brindle_section("chase" if track == "brindle" and phase >= 4 else str(clampi(phase, 1, 4)))
 
 
 func victory() -> int:

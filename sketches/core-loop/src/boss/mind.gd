@@ -694,6 +694,7 @@ func _enter_phase(next: int) -> void:
 		_show_preview(phase)
 	else:
 		_clear_preview()
+		_music_phase_emitted = phase
 		ctx.events.emit_signal("boss_phase_changed", phase, "Breakaway")
 
 

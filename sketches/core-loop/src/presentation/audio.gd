@@ -28,6 +28,9 @@ const Interactables := preload("res://src/world/interactables.gd")
 const Companion := preload("res://src/core/companion.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
+const MusicCredit := preload("res://src/presentation/music_credit.gd")
+const TradePockets := preload("res://src/world/trade_pockets.gd")
+const RadioTakes := preload("res://src/core/radio_takes.gd")
 const TuneEar := preload("res://src/presentation/tune_ear.gd")
 const SetDirector := preload("res://src/presentation/set_director.gd")
 const DeckMoves := preload("res://src/presentation/deck_moves.gd")
@@ -64,6 +67,10 @@ var _remixes := {}
 var _remix_rng := RandomNumberGenerator.new()
 var _warden_engaged := false
 var _warden_fighting := false
+var _warden_release: AceSequencer
+var _roam := false
+var _contract_par := false
+var _in_pocket := false
 var specials_heard: Array = []
 
 const SPIN_ENERGY := [0.15, 0.5, 0.9]
@@ -140,6 +147,11 @@ var _unwarned := {}
 var engine: MusicEngine
 var ace: AceSequencer
 var ace_manifest := ""
+const TITLE_ROTATION := ["title-a", "title"]
+var _title_visits := 0
+var _last_run_won := false
+var _title_bed := "title-a"
+var _camp_activities := {}
 var title_row := "title"
 var _on_title := false
 const WON_SUMMARY_ROW := "summary"
@@ -310,6 +322,7 @@ var _overlay: Label
 var _overlay_until := 0
 var _virtual_usec := 0.0
 var _ear := TuneEar.new()
+var _pack_ear := TuneEar.new()
 var spinning := ""
 var spin_detent := 2
 var _spin_restore := Callable()
@@ -345,6 +358,9 @@ static var _band_want := _BAND_NONE
 
 
 static func reset_for_tests() -> void:
+	TuneMoments.reset_for_tests()
+	PhaseMusic.reset_for_tests()
+	MusicCredit.reset_for_tests()
 	_reset_bakes()
 	_baked = false
 	_bake_workers = 0
@@ -1206,6 +1222,7 @@ func _process(delta: float) -> void:
 		_tend_heat()
 	if slow_poll:
 		_tend_champions()
+		_tend_trade()
 		_tend_moments()
 		_follow_warden()
 		_follow_escalation()
@@ -1606,6 +1623,11 @@ func _sync_ace_native() -> void:
 
 func _pump(virtual_frames := -1) -> void:
 	_guard_park_bookings()
+	if _warden_release != null and (_warden_release != ace or ace.mode != "piece"):
+		var returned := _warden_release == ace and ace.mode == "level"
+		_warden_release = null
+		if returned and radio_hold == "" and level_tune(_stage_now) != "":
+			_ace_stage(_stage_now, engine.next_bar())
 	if _ace_arrival_stage > 0 and _ace_arrival_at >= 0 and engine.clock > _ace_arrival_at and not engine.in_drop():
 		var stage := _ace_arrival_stage
 		_ace_arrival_stage = 0
@@ -2153,9 +2175,19 @@ func music_state() -> Dictionary:
 func _tend_ear(delta: float) -> void:
 	if spinning != "":
 		return
-	var id := _ear.listen(TuneRows.key_of(music_state()), delta)
+	var state := music_state()
+	var id := _ear.listen(TuneRows.key_of(state), delta)
 	if id != "":
 		tune_heard.emit(id)
+	# A finale can unlock a take without adding a second copy of its parent record.
+	var pack := _pack_ear.listen(state.pack, delta)
+	if pack == "" or not TuneRows.row(pack).is_empty() or ctx == null or ctx.get("root") == null:
+		return
+	var deck = ctx.root.get("radio_deck")
+	if deck != null:
+		for take in RadioTakes.takes():
+			if take.found.on == "heard" and take.found.tune == pack:
+				deck.find(take.id)
 
 
 func knows_tune(id: String) -> void:
@@ -2196,11 +2228,12 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		return true
 	var zone := String(source["zone"])
 	var zone_theme := MusicRows.stage_theme(zone)
-	if kind == "miniboss" or zone_theme == 2:
+	var miniboss: bool = source.get("pack", "") == "miniboss"
+	if miniboss or zone_theme == 2:
 		_ensure_full_band_bakes()
-	engine.force_track({"warden": "warden", "miniboss": "miniboss"}.get(kind, "level"), zone_theme)
-	if kind == "miniboss":
-		_ace_end()
+	engine.force_track("miniboss" if miniboss else ("warden" if kind == "warden" else "level"), zone_theme)
+	if miniboss:
+		_ace_named("miniboss", engine.clock, true, true, _START_OTHER if live else _START_RECORD)
 		return true
 	var tune: String = MusicRows.take_manifest(id) if kind == "pack" and id.begins_with("take-") else (MusicRows.ROWS.get(id, {}).get("ace_manifest", "") if kind == "pack" else "")
 	_select_ace_manifest(tune)
@@ -2356,7 +2389,7 @@ func tune_unheard(id: String) -> bool:
 
 
 func title_theme(theme: String) -> void:
-	var row := "title-" + theme.to_lower()
+	var row := _title_bed if theme == "A" else "title-" + theme.to_lower()
 	if not MusicRows.ROWS.has(row) or not title_available.call(row):
 		row = "title"
 	if row == title_row:
@@ -2368,7 +2401,7 @@ func title_theme(theme: String) -> void:
 
 
 func title_now() -> String:
-	if title_row == "title" and title_available.call("title-a"):
+	if title_row == "title" and _title_bed == "title-a" and title_available.call("title-a"):
 		return "title-a"
 	return title_row
 
@@ -2383,13 +2416,25 @@ func camp_theme(open: bool) -> void:
 	if camp_open == open:
 		return
 	camp_open = open
+	_camp_activities.clear()
+	if sound_ready and spinning == "" and radio_hold == "":
+		_menu_home(engine.next_bar())
+
+
+func camp_activity(id: String, active: bool) -> void:
+	if not camp_open or active == _camp_activities.has(id):
+		return
+	if active:
+		_camp_activities[id] = true
+	else:
+		_camp_activities.erase(id)
 	if sound_ready and spinning == "" and radio_hold == "":
 		_menu_home(engine.next_bar())
 
 
 func _menu_home(at: int) -> void:
 	if camp_open and title_available.call("camp"):
-		_ace_named("camp", at)
+		_ace_named(TuneMoments.camp_tune(_camp_activities, tune_available), at)
 		return
 	_ace_named(title_now(), at)
 	_on_title = true
@@ -2450,7 +2495,7 @@ func _has_live_champion() -> bool:
 func _champion_pack_id() -> String:
 	for id in _champion_euro:
 		if _champions.has(id) and is_instance_valid(_champions[id]):
-			var final_track := PhaseMusic.champion_final(pack_available)
+			var final_track := PhaseMusic.champion_final(pack_available, _overtime_ring > 0)
 			if final_track != "":
 				return final_track
 	var champion := TuneMoments.remixed("champion", PhaseMusic.CHAMPION, _remixes, tune_available)
@@ -3142,7 +3187,10 @@ func _connect_all(events) -> void:
 	events.run_started.connect(func(class_id: String):
 		_ready_for_run()
 		_new_attempt(false)
-		_set_overtime = false
+		camp_open = false
+		_last_run_won = false
+		_camp_activities.clear()
+		_reset_stage_music(false)
 		_heft_class = 1
 		_boss_phase = 1
 		_phase_music_done = 0
@@ -3185,6 +3233,9 @@ func _connect_all(events) -> void:
 	events.stage_entered.connect(_on_stage_entered)
 	events.stage_cleared.connect(func(stage: int): _flow_queue.append(["clear", stage]))
 	events.run_ended.connect(func(won: bool):
+		_last_run_won = won
+		_warden_release = null
+		_set_pocket(false)
 		engine.set_reactor_pedal(false)
 		_boss_phase = 1
 		_phase_music_done = 0
@@ -3350,7 +3401,7 @@ func wire_optional() -> void:
 				_ult_took_band = true
 		_begin_boss("warden_engaged", "warden")
 		engine.parameter_danger("warden_engaged")
-		if ((ace_playing() and ace.flat) or (radio_gives_back and not _ult_armed)) and radio_hold == "" and _stage_now > 0 \
+		if ((ace_playing() and (ace.flat or _ace_from != _music_row(_stage_now).ace_manifest)) or (radio_gives_back and not _ult_armed)) and radio_hold == "" and _stage_now > 0 \
 				and MusicArbiter.resolve(_arbiter_state())["owner"] == MusicArbiter.OWNER_WARDEN:
 			_champion_hyped = false
 			_moment_playing = ""
@@ -3364,6 +3415,7 @@ func wire_optional() -> void:
 			_ace_arrival_at = -1
 			_ace_stage(stage, engine.next_bar(), true))
 	_listen_optional(events, "boss_arena_entered", func():
+		_set_pocket(false)
 		_read_ahead_phases(_boss_track())
 		_boss_phase = 1
 		_phase_music_done = 0
@@ -3926,6 +3978,15 @@ func _on_event_progress(event_id: String, fraction: float) -> void:
 
 
 func _on_flow_changed(state: String) -> void:
+	if state == "title" and _flow_state != "title":
+		_title_bed = TITLE_ROTATION[_title_visits % TITLE_ROTATION.size()]
+		if _last_run_won and title_available.call("title-c"):
+			_title_bed = "title-c"
+		elif not title_available.call(_title_bed):
+			_title_bed = "title-a"
+		_last_run_won = false
+		_title_visits += 1
+		title_theme("A")
 	_flow_state = state
 	if state != "title" and radio_hold == "":
 		_release_spin()
@@ -3947,6 +4008,24 @@ func mix_state() -> String:
 	return MixRows.resolve(_flow_state, camp_open, engine.track if engine != null else "level", _boss_phase, lounge, _combat)
 
 
+func _reset_stage_music(retry: bool) -> void:
+	_roam = retry
+	_pressure = 0.0
+	_combat = false
+	_contract_par = false
+	_overtime_ring = 0
+	_warden_release = null
+	_warden_engaged = false
+	_warden_fighting = false
+	_champions.clear()
+	_champion_euro.clear()
+	_champion_hyped = false
+	_moments.clear()
+	_moment_seq = 0
+	_moment_playing = ""
+	_set_pocket(false)
+
+
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	# Each stage attempt measures the armour against its own peak. A retry puts the run back at this
 	# stage's entrance, with the armour it had built by then.
@@ -3966,18 +4045,11 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_visited_sites_seen.clear()
 	_cable_flips = 0
 	_sync_rail_ids()
-	_set_overtime = false
+	_reset_stage_music(retry)
 	_set_incoming_at = -1.0
-	_champions.clear()
-	_champion_euro.clear()
-	_champion_hyped = false
 	_posture_seen.clear()
 	_guard_steps.clear()
 	_guard_warned.clear()
-	_moments.clear()
-	_moment_playing = ""
-	_warden_engaged = false
-	_warden_fighting = false
 	engine.parameters_stage_entered()
 	engine.parameters_attempt_armour(_armour_reading())
 	for event_id in _park_cues:
@@ -4109,7 +4181,7 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 	if SpecialAudio.is_special(kind):
 		special_spawned(enemy, kind)
 		return
-	if enemy != null and enemy.get("affix") is Dictionary and not (enemy.get("affix") as Dictionary).is_empty():
+	if enemy != null and (enemy.has_meta("elite_affix") or (enemy.get("affix") is Dictionary and not enemy.affix.is_empty())):
 		_champion_joined(enemy)
 	var boss := is_miniboss(kind)
 	if not Roster.is_ancient(Roster.faction_of(kind)) and (boss or _admit_horde_event("enemy_spawned", 1)):
@@ -4122,7 +4194,7 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 		var key := str(enemy.get_instance_id())
 		enemy.tree_exiting.connect(end_moment.bind("miniboss", key), CONNECT_ONE_SHOT)
 		enemy.tree_exiting.connect(_on_miniboss_gone.bind(enemy), CONNECT_ONE_SHOT)
-		begin_moment("miniboss", key, miniboss_tune(kind), _START_OPENING)
+		begin_moment("miniboss", key, miniboss_tune(kind), _START_OPENING, kind)
 		var harder := _harder_tune(miniboss_tune(kind)) if ace_wanted() else ""
 		if harder != "":
 			read_ace_ahead(MusicRows.resolve(harder)["ace_manifest"])
@@ -4387,6 +4459,7 @@ func _champion_joined(enemy: Node3D) -> void:
 	var champion := _champion_pack_id()
 	if champion == "":
 		return
+	_set_pocket(false)
 	_champion_hyped = true
 	var at := engine.next_bar()
 	var build := _ace_named(champion, at, true, true, _START_OPENING)
@@ -4426,23 +4499,32 @@ func set_remixes(rolled: Dictionary) -> void:
 
 
 func level_tune(stage: int, fight := false) -> String:
-	var top := "" if fight else TuneMoments.top(_moments, tune_available)
+	if fight:
+		return ""
+	var top := TuneMoments.top(_moments, tune_available)
 	if top != "":
 		return top
-	return TuneMoments.stage_tune(MusicRows.zone_id(stage, _music_stages()), _run_modifiers(), _remixes, tune_available)
+	var stages = _music_stages()
+	var tune := TuneMoments.stage_tune(MusicRows.zone_id(stage, stages), _run_modifiers(), _remixes, tune_available)
+	if tune == "" and _roam:
+		var roam := MusicRows.roam_pack_for_stage(stage, stages)
+		if roam != "" and pack_available.call(roam):
+			return roam
+	return tune
 
 
 func _run_modifiers() -> Array:
 	var build = ctx.get("build") if ctx != null else null
 	var clock = build.get("clock") if build != null else null
-	return clock.tags() if clock != null and clock.has_method("tags") else []
+	var tags: Array = clock.tags() if clock != null and clock.has_method("tags") else []
+	return ["par"] + tags if _contract_par else tags
 
 
 func _boss_entry(music: String) -> String:
 	return TuneMoments.remixed(music, PhaseMusic.entry_track(music, pack_available), _remixes, tune_available)
 
 
-func begin_moment(kind: String, key: String, id: String, start := _START_OTHER) -> void:
+func begin_moment(kind: String, key: String, id: String, start := _START_OTHER, fight_id := "") -> void:
 	if id == "" or (_warden_fighting and kind in TuneMoments.NOT_IN_A_FIGHT):
 		return
 	end_moment(kind, key, false)
@@ -4450,7 +4532,7 @@ func begin_moment(kind: String, key: String, id: String, start := _START_OTHER) 
 	var until := -1
 	if kind in TuneMoments.ONE_PASS:
 		until = engine.next_bar() + TuneMoments.pass_frames(id)
-	_moments.append({"id": id, "kind": kind, "key": key, "seq": _moment_seq, "until": until})
+	_moments.append({"id": id, "kind": kind, "fight_id": fight_id, "key": key, "seq": _moment_seq, "until": until})
 	_refresh_moment(false, {id: start})
 
 
@@ -4479,7 +4561,7 @@ func _refresh_moment(fight := false, arriving := {}) -> void:
 
 func _tend_moments() -> void:
 	for m in _moments:
-		if int(m.until) >= 0 and engine.clock >= int(m.until):
+		if (m.kind == "fabricator" and not _breather_allowed()) or (int(m.until) >= 0 and engine.clock >= int(m.until)):
 			end_moment(m.kind, m.key)
 			return
 
@@ -4487,9 +4569,15 @@ func _tend_moments() -> void:
 func activity_cue(activity_id: String, phase: String) -> void:
 	if phase == "telegraph":
 		begin_moment("event", activity_id, TuneMoments.activity_tune(activity_id))
+	elif phase == "end":
+		end_moment("event", activity_id)
 
 
 func jukebox_flipped() -> void:
+	if camp_open:
+		if not TuneRows.shut("secret-after-hours", ctx.get("profile"), _sitting()):
+			camp_activity("bay_jukebox", not _camp_activities.has("bay_jukebox"))
+		return
 	if _moments.any(func(m): return m.kind == "jukebox" and m.key == "bay_jukebox"):
 		end_moment("jukebox", "bay_jukebox")
 	elif not TuneRows.shut("secret-after-hours", ctx.get("profile"), _sitting()):
@@ -4501,7 +4589,37 @@ func _sitting() -> bool:
 	return tuning != null and tuning.sitting()
 
 
+func _breather_allowed() -> bool:
+	return not _warden_fighting and _warden_release == null and not _champion_hyped and not _in_boss_arena() and not _combat \
+		and engine.track == "level" and not _moments.any(func(m): return m.kind in ["miniboss", "event"])
+
+
+func _set_pocket(active: bool) -> void:
+	if _in_pocket != active:
+		_in_pocket = active
+		engine.set_lounge(active)
+	if ace != null and ace.in_bay != active:
+		ace.set_bay(active)
+
+
+func _tend_trade() -> void:
+	if _stage_now <= 0 or spinning != "" or radio_hold != "" or camp_open:
+		return
+	var active := TradePockets.overtime_active(ctx.get("run"))
+	if active != _contract_par:
+		_contract_par = active
+		if _warden_release == null and ace_wanted() and MusicArbiter.resolve(_arbiter_state()).owner == MusicArbiter.OWNER_STAGE:
+			_ace_stage(_stage_now, engine.next_bar())
+	var world = ctx.root.get("world") if ctx.get("root") != null else null
+	var activities = world.get("activities") if world != null else null
+	var reach := Interactables.REACH + (1.0 if _in_pocket else 0.0)
+	_set_pocket(activities != null and _breather_allowed() and engine.mode == MusicEngine.PLAY
+		and activities.near_trade_counter(ctx.player.shown_position(), reach))
+
+
 func fabricator_used() -> void:
+	if not _breather_allowed():
+		return
 	begin_moment("fabricator", "fabricator_used", TuneMoments.tune_for("fabricator", "fabricator_used"))
 
 
@@ -4510,6 +4628,7 @@ func tune_found(discovery_id: String) -> void:
 
 
 func warden_took_band() -> void:
+	_set_pocket(false)
 	_warden_engaged = true
 	_warden_fighting = true
 	_synth_form_state = "closed"
@@ -4545,7 +4664,7 @@ func _landmark_id() -> String:
 
 
 func _tend_champions() -> void:
-	var final_track := PhaseMusic.champion_final(pack_available)
+	var final_track := PhaseMusic.champion_final(pack_available, _overtime_ring > 0)
 	if not _champion_hyped or final_track == "":
 		return
 	for id in _champions.keys():
@@ -5099,9 +5218,9 @@ func _follow_brindle() -> void:
 		var state: Dictionary = boss.music_state()
 		if not state.is_empty():
 			var next_phase := int(state.get("phase", _boss_phase))
-			if next_phase > _boss_phase and next_phase <= 3:
+			if next_phase > _boss_phase and next_phase <= 4:
 				_boss_phase = next_phase
-				engine.set_boss_state("%s:%d" % [String(state.get("id", engine.track)), _boss_phase])
+				_set_boss_phase_section(_boss_phase)
 				phase_music(_boss_phase, true)
 			engine.brindle_hp(float(state["in_phase"]), bool(state["held"]), float(state["phase_seconds"]))
 		return
@@ -5519,7 +5638,7 @@ func _on_fight_phase(fight_id: String, phase: int, _phases: int) -> void:
 		return
 	var arriving := {}
 	for m in _moments:
-		if m.kind == "miniboss":
+		if m.kind == "miniboss" and m.fight_id == fight_id:
 			var heavy := _harder_tune(String(m.id))
 			if heavy != "":
 				m.id = heavy
@@ -5771,6 +5890,9 @@ func _flush_flow() -> void:
 				_unseal_ms = Time.get_ticks_msec()
 				if ace_playing():
 					ace.warden_broken()
+					if ace.mode == "piece":
+						_warden_release = ace
+				_roam = true
 				if engine.track == "warden" and sound_ready:
 					var at := engine.unseal_drop()
 					var stinger_db := story_duck_db("beacon_unsealed")
@@ -6174,7 +6296,7 @@ var _warden_posture := 0.0
 var _warden_staggered := false
 var _synth_form_state := "closed"
 var _set_bar_at := -1
-var _set_overtime := false
+var _overtime_ring := 0
 var _set_incoming_at := -1.0
 var _set_answer := ""
 var _set_answer_at := -1
@@ -6265,7 +6387,8 @@ func set_room(at: int) -> Dictionary:
 		room.erase("armour")
 	room["pressure"] = _pressure
 	room["heat"] = _redline_band
-	room["overtime"] = _set_overtime
+	room["overtime"] = _overtime_ring > 0
+	room["overtime_ring"] = _overtime_ring
 	match ace.mode:
 		"piece":
 			room["fight"] = "piece"
@@ -6286,9 +6409,9 @@ func set_room(at: int) -> Dictionary:
 
 func _set_world_fact(kind: String) -> void:
 	if kind == "overtime_rung":
-		_set_overtime = true
+		_overtime_ring = mini(3, _overtime_ring + 1)
 	elif kind == "overtime_paid":
-		_set_overtime = false
+		_overtime_ring = 0
 
 
 const VOICE_SYNTH := "synth"

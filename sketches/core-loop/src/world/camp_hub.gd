@@ -53,6 +53,7 @@ const BERM_DEPTH := 10.0
 const BERM_STAGGER_M := 0.06
 const SHELL_RANGES := [[150.0, 20.0], [60.0, 8.0]]
 const ZONE_RADIUS := 2.5
+const SHOP_ZONES := ["lockers", "spil9", "jukebox", "dispatch", "logbook", "radio"]
 const FALL_BELOW := -25.0
 const MAX_LIGHTS := 24
 const SOLID_TOP_M := 4.0
@@ -124,6 +125,8 @@ var walks := 0
 
 var _pieces := {}
 var _zones := {}
+var _shop_points: Array[Vector3] = []
+var _near_shop := false
 var _inside: Array[String] = []
 var _prompts: CanvasLayer
 var _prompt_box: VBoxContainer
@@ -308,6 +311,8 @@ func press_station(id: String) -> bool:
 	var press: Callable = _zones[id]["on_press"]
 	if press.is_valid():
 		press.call()
+		if id == "jukebox":
+			game.events.world_fact.emit("bay_jukebox", zone_position(id))
 		if ball != null:
 			trigger_camp_reaction("interact", ball.ball_position())
 		return true
@@ -418,6 +423,7 @@ func leave_walk() -> void:
 	_refresh_prompts()
 	set_clock("")
 	_end_quip(true)
+	_near_shop = false
 	_set_zones_monitoring(false)
 	root.visible = false
 	_prompts.visible = false
@@ -601,6 +607,16 @@ func _crew_perk_up(class_id: String, _kind: String) -> void:
 func _physics_process(_delta: float) -> void:
 	if not walking:
 		return
+	var at: Vector3 = game.player.shown_position()
+	var reach := ZONE_RADIUS + (1.0 if _near_shop else 0.0)
+	var near := false
+	for point in _shop_points:
+		if at.distance_squared_to(point) <= reach * reach:
+			near = true
+			break
+	if near != _near_shop:
+		_near_shop = near
+		_camp_activity(near, "shop")
 	if game.player.ball_position().y < HUB_ORIGIN.y + FALL_BELOW:
 		_place_ball()
 
@@ -626,12 +642,29 @@ func ensure_built() -> void:
 	_spawn = to_global_spawn()
 	_build_lights()
 	_build_stations()
+	for id in SHOP_ZONES:
+		if _zones.has(id):
+			_shop_points.append(zone_position(id))
+	if piece("camp_moss_stall") != null:
+		_shop_points.append(piece("camp_moss_stall").global_position)
 	_build_prompts()
 	_build_quip()
 	_build_records()
 	for feature in FEATURES:
 		feature.attach(self)
-	root.get_node("CampTrial").lap_started.connect(_lap_bell)
+	var trial := root.get_node("CampTrial")
+	trial.lap_started.connect(_lap_bell)
+	trial.active_changed.connect(_camp_activity.bind("movement_course"))
+	trial.lap_finished.connect(func(): game.events.activity_done.emit("movement_course", socket("camp_trial_track", "start").origin))
+	var ring := root.get_node_or_null("CampRing")
+	if ring != null:
+		ring.active_changed.connect(_camp_activity.bind("round_arena"))
+
+
+func _camp_activity(active: bool, id: String) -> void:
+	var audio = game.audio()
+	if audio != null:
+		audio.camp_activity(id, active)
 
 
 func _lap_bell() -> void:

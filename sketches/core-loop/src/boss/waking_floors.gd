@@ -5,7 +5,7 @@ const Posture := preload("res://src/combat/boss_posture.gd")
 
 const ID_PREFIX := "waking_floor_"
 const SPACING := 4.0
-const ANTHEM_BPM_DELTA := [0, 10, 20]
+const ANTHEM_BPM_DELTA := [0, 10, 20, 20]
 
 var names: Array
 var chunks: int
@@ -81,7 +81,7 @@ func defeated() -> bool:
 
 
 func music_phase() -> int:
-	return clampi(shattered + 1, 1, Rules.PHASE_NAMES.size())
+	return clampi(shattered + 1, 1, ANTHEM_BPM_DELTA.size())
 
 
 func phase_name() -> String:

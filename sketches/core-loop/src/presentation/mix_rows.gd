@@ -17,6 +17,7 @@ const STATES := {
 	"boss_1": {"Music": -1.0, "Ambient": -14.0},
 	"boss_2": {"Music": -0.5, "Ambient": -14.0},
 	"boss_3": {"Ambient": -16.0},
+	"boss_4": {"Ambient": -18.0},
 	"run_over": {"Music": -7.0, "Ambient": -16.0},
 }
 const COMBAT_ON := 0.4
@@ -117,7 +118,7 @@ static func resolve(flow: String, camp_open: bool, track: String, boss_phase: in
 	if flow in OVER_FLOWS:
 		return "run_over"
 	if flow == "boss":
-		return "boss_%d" % clampi(boss_phase, 1, 3)
+		return "boss_%d" % clampi(boss_phase, 1, 4)
 	if track in FIGHT_TRACKS:
 		return "miniboss"
 	if shop:

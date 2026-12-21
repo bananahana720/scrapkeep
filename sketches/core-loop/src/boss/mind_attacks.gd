@@ -3,8 +3,8 @@ extends "res://src/boss/arena_attacks.gd"
 const Rules := preload("res://src/boss/boss_rules.gd")
 
 const FAMILIES := Rules.MIND_FAMILIES
-const ANTHEM_BPM_DELTA := [0, 10, 20]
-const ANTHEM_PHASE_NAMES := ["Read", "Adapt", "Finale"]
+const ANTHEM_BPM_DELTA := [0, 10, 20, 20]
+const ANTHEM_PHASE_NAMES := ["Read", "Adapt", "Finale", "Breakaway"]
 const FINALE_WHOLE_STEP_SEMITONES := 2
 const WARN_FLOOR := 1.2
 const BRACE_MULT := 1.4
@@ -44,7 +44,7 @@ static func anthem_phase_name(fight_phase: int) -> String:
 
 
 static func finale_lift_semitones(fight_phase: int) -> int:
-	return FINALE_WHOLE_STEP_SEMITONES if anthem_phase(fight_phase) >= ANTHEM_BPM_DELTA.size() else 0
+	return FINALE_WHOLE_STEP_SEMITONES if anthem_phase(fight_phase) >= 3 else 0
 
 
 static func exposed(phase: int, removed := []) -> Array:

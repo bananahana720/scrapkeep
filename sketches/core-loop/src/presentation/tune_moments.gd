@@ -21,11 +21,12 @@ const TUNES := {
 	"landmark-sinkhole": {"hook": "landmark", "key": "sinkhole", "bpm": 129},
 	"landmark-hanging-isle": {"hook": "landmark", "key": "hanging_isle", "bpm": 172},
 	"landmark-crown-spire": {"hook": "landmark", "key": "crown_spire", "bpm": 129},
-	"event-scrap-stampede": {"hook": "event", "key": "scrap_stampede", "bpm": 150},
+	"event-scrap-stampede": {"hook": "event", "keys": ["scrap_stampede", "ambush_altar", "hauler_bounty"], "bpm": 150},
 	"event-surge-run": {"hook": "event", "key": "surge_run", "bpm": 150},
 	"event-hold-relay": {"hook": "event", "key": "hold_the_relay", "bpm": 140},
-	"event-flood": {"hook": "event", "key": "flood", "bpm": 140},
-	"event-dust-squall": {"hook": "event", "key": "dust_squall", "bpm": 145},
+	"event-flood": {"hook": "event", "keys": ["flood", "plunge_pool_flood", "west_wash_flash_flood",
+		"wasteway_flash_flood", "sump_flood", "meander_flash_flood"], "bpm": 140},
+	"event-dust-squall": {"hook": "event", "keys": ["dust_squall", "dust_devils"], "bpm": 145},
 	"event-arena": {"hook": "activity", "keys": ["arena", "round_arena"], "bpm": 145},
 	"miniboss": {"hook": "miniboss", "key": "miniboss", "bpm": 140},
 	"anthem-gate-crane": {"hook": "miniboss", "key": "rogue_crane", "bpm": 140},
@@ -37,7 +38,7 @@ const TUNES := {
 	"miniboss-heavy": {"hook": "miniboss", "key": "miniboss_heavy", "bpm": 150},
 	"fabricator": {"hook": "fabricator", "key": "fabricator_used", "bpm": 120},
 	"moss-shop": {"hook": "jukebox", "key": "camp", "bpm": 112},
-	"camp-course": {"hook": "", "bpm": 172},
+	"camp-course": {"hook": "activity", "key": "movement_course", "bpm": 172},
 	"modifier-curse": {"hook": "modifier", "key": "curse", "bpm": 100},
 	"modifier-par": {"hook": "modifier", "key": "par", "bpm": 176},
 	"secret-lost-tape": {"hook": "find", "keys": ["reach_pressure_cache", "flume_weir_cache", "spillway_shift_radio", "spillway_crew_radio"], "bpm": 90},
@@ -48,10 +49,8 @@ const TUNES := {
 	"secret-dig-dub": {"hook": "remix", "key": "2-2", "bpm": 140},
 }
 
-const UNWIRED := {
-	"camp-course": "a camp movement-course area; the camp is a menu page today (ui/camp_menu.gd)",
-}
-const PARTLY_WIRED := {"event-arena": "a camp arena area for its camp half"}
+const UNWIRED := {}
+const PARTLY_WIRED := {}
 
 
 static func theme_of(id: String) -> String:
@@ -65,9 +64,13 @@ static func manifest_of(id: String) -> String:
 static var _available := {}
 
 
+static func reset_for_tests() -> void:
+	_available.clear()
+
+
 # Keyed by the stems folder too: a test can swap it for the stub tone tree and back.
 static func available(id: String) -> bool:
-	var key := MusicRows.stem_dir + "|" + id
+	var key := MusicRows.stem_dir + "|" + MusicRows.stand_in_dir + "|" + id
 	if not _available.has(key):
 		_available[key] = _pack_on_disk(id)
 	return _available[key]
@@ -94,11 +97,25 @@ static func landmark_tune(landmark_id: String) -> String:
 
 
 static func event_tune(event_id: String) -> String:
-	return tune_for("event", event_id)
+	var tune := tune_for("event", event_id)
+	return tune if tune != "" else tune_for("activity", event_id)
 
 
 static func activity_tune(activity_id: String) -> String:
-	return tune_for("activity", activity_id)
+	return event_tune(activity_id)
+
+
+const CAMP_TUNES := {
+	"round_arena": "event-arena", "movement_course": "camp-course",
+	"bay_jukebox": "secret-after-hours", "shop": "moss-shop", "overlay": "moss-shop",
+}
+
+
+static func camp_tune(active: Dictionary, avail: Callable) -> String:
+	for key in CAMP_TUNES:
+		if active.has(key) and avail.call(CAMP_TUNES[key]):
+			return CAMP_TUNES[key]
+	return "camp"
 
 
 static func find_tune(discovery_id: String) -> String:

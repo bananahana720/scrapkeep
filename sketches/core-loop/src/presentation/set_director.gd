@@ -87,12 +87,15 @@ func reset() -> void:
 	_landing_swapped = false
 
 
+const OVERTIME_FLOORS := [0.0, 0.45, 0.65, 0.85]
+
+
 static func room_energy(room: Dictionary) -> float:
 	var e := maxf(maxf(float(room.get("pressure", 0.0)), 0.85 * float(room.get("threat", 0.0))),
 		maxf(0.9 * float(room.get("chain", 0.0)), 0.6 * float(room.get("approach", 0.0))))
 	e += 0.15 * float(room.get("speed", 0.0)) + 0.08 * float(room.get("heat", 0))
-	if bool(room.get("overtime", false)):
-		e = maxf(e, 0.45)
+	var ring := int(room.get("overtime_ring", 1 if room.get("overtime", false) else 0))
+	e = maxf(e, OVERTIME_FLOORS[clampi(ring, 0, OVERTIME_FLOORS.size() - 1)])
 	e = maxf(e, float(FIGHT_FLOOR.get(String(room.get("fight", "")), 0.0)))
 	return clampf(e, 0.0, 1.0)
 

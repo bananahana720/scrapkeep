@@ -207,6 +207,13 @@ func offers() -> Array:
 
 
 func commit(quoted_revision: int) -> bool:
+	if not _exchange(quoted_revision):
+		return false
+	game.events.world_fact.emit("fabricator_used", game.player.shown_position())
+	return true
+
+
+func _exchange(quoted_revision: int) -> bool:
 	step()
 	if quoted_revision != revision or station == "" or run.override_on("shops_and_crates_shut"):
 		return false

@@ -35,7 +35,7 @@ static func choose(seed: int, phase: int, removed := []) -> String:
 
 
 static func anthem_phase(phase: int) -> int:
-	return clampi(phase, 1, FAMILIES.size())
+	return clampi(phase, 1, PIT_PHASE)
 
 
 static func commit(family: String, seed: int, ball: Vector3, velocity: Vector3, center: Vector3, phase: int, radius: float, removed := []) -> Array:
