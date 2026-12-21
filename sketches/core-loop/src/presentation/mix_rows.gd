@@ -78,13 +78,15 @@ static func room_db(room_for: String, sound: String, warning: bool, sounding := 
 
 const CROWD_SOUNDS := ["weapon_zap", "hit_thwack", "clank", "scrap_tick", "cog_tick", "kill_pop", "crit_ping", "shatter",
 	"dash_whoosh", "near_whoosh", "kest_kick_thump", "rarity_tick", "panel_note", "shell_spring", "land_thud", "hop",
-	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble"]
+	"pin_double_thwack", "rebound_spring_snap", "kest_snare_crack", "cracked_wall_crumble",
+	"synergy_hit", "breach_crack"]
 const CROWD_FREE := 6
 const CROWD_DB_PER_DOUBLING := 3.0
 const CROWD_FLOOR_DB := -9.0
 
 const VOICE_DEFAULT := 3
-const VOICE_LIMIT := {"weapon_zap": 3, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
+const VOICE_LIMIT := {"weapon_zap": 2, "scrap_tick": 3, "cog_tick": 3, "hit_thwack": 3, "kill_pop": 3, "enemy_arrive": 2, "beacon_hum": 1, "sluice_siren_two_tone": 1, "steam_whistle_rise": 1, "ride_cable_clink": 2, "ride_rolling_metal": 1,
+	"synergy_hit": 1, "breach_crack": 2, "shell_spring": 1, "boss_weak_hit": 2,
 	"hop": 2, "land_thud": 2, "hurt": 2, "babble": 1, "rarity_tick": 2, "panel_note": 3, "clank": 2, "grapple_clink": 2,
 	"swarm_buzz": 2, "kill_chain_tier": 1, "achievement_chime": 1, "rescue_fanfare": 1,
 	"menu_move": 2, "menu_confirm": 1, "menu_back": 1, "verb_fail": 1, "gauge_dry_click": 1, "marble_tick_ladder": 3,
@@ -95,11 +97,12 @@ const VOICE_LIMIT := {"weapon_zap": 3, "scrap_tick": 3, "cog_tick": 3, "hit_thwa
 	"bat_return_clang": 2,
 	"kindness_chime": 1, "quick_sync_horn": 1, "shift_over_sigh": 1,
 	"rail_rise": 1, "rail_sink": 1}
-const MIN_GAP_MS := {"weapon_zap": 55, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 35, "land_thud": 80, "kill_pop": 45,
+const MIN_GAP_MS := {"weapon_zap": 120, "scrap_tick": 115, "cog_tick": 135, "enemy_arrive": 200, "hit_thwack": 75, "land_thud": 80, "kill_pop": 45,
+	"synergy_hit": 380, "breach_crack": 160, "shell_spring": 220, "boss_weak_hit": 140,
 	"hurt": 90, "hop": 40, "womp": 45, "mind_sable": 600, "mind_rivet": 600, "mind_kest": 600, "mind_tarn": 600, "mind_tally": 600, "mind_cannon": 600, "mind_patch": 600,
 	"grapple_clink": 60, "ride_cable_clink": 60, "ride_rolling_metal": 250, "ride_hop_lift": 60, "ride_ledge_scuff": 60, "line_bite": 60, "slam_boom": 60, "core_slam": 60,
 	"grown_sub": 60, "grown_crack": 60, "grown_tail": 120, "grown_rattle": 120,
-	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 90, "bat_return_clang": 70, "rarity_tick": 45,
+	"achievement_chime": 400, "rescue_fanfare": 400, "clank": 140, "bat_return_clang": 70, "rarity_tick": 45,
 	"menu_move": 45, "menu_confirm": 90, "menu_back": 90, "verb_fail": 150, "gauge_dry_click": 120, "marble_tick_ladder": 60,
 	"rail_rise": 250, "rail_sink": 250,
 	"drop_thud": 120, "drop_whiff": 200, "guard_creak": 700, "beacon_open_chime": 400, "callout_warden_chime": 300,

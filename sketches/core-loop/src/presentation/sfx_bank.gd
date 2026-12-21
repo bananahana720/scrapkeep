@@ -2141,7 +2141,6 @@ static func _bat_return_clang() -> PackedFloat32Array:
 static func _destructible(family: String) -> PackedFloat32Array:
 	match family:
 		"wood", "timber":
-			# Hollow woody knock, fibrous snap, and splintering crackle.
 			return _mix([
 				[_fm(0.2, _hz(68), 1.4, 2.2, 16.0, -6.0), 0, 0.9],
 				[_tone(0.14, 145.0, 58.0, "sine", 14.0), 0, 0.65],
@@ -2150,7 +2149,6 @@ static func _destructible(family: String) -> PackedFloat32Array:
 				[_noise(0.09, 3100.0, 950.0, 32.0, 0.001), Synth.seconds(0.11), 0.3],
 			])
 		"brick":
-			# Dry ceramic snap, heavy low punch, and cascading brick rubble.
 			return _mix([
 				[_tone(0.36, 122.0, 40.0, "sine", 10.0), 0, 1.0],
 				[_noise(0.07, 3600.0, 1400.0, 36.0, 0.001), 0, 0.85],
@@ -2159,7 +2157,6 @@ static func _destructible(family: String) -> PackedFloat32Array:
 				[_noise(0.18, 2100.0, 750.0, 16.0, 0.001), Synth.seconds(0.17), 0.32],
 			])
 		"glass":
-			# Crisp high crystalline burst followed by bright tinkling shards.
 			var parts: Array = [
 				[_noise(0.18, 7600.0, 3200.0, 18.0, 0.001), 0, 0.88],
 				[_fm(0.22, 3400.0, 2.71, 1.2, 22.0), 0, 0.5],
@@ -2170,7 +2167,6 @@ static func _destructible(family: String) -> PackedFloat32Array:
 				parts.append([_fm(0.2, grng.randf_range(2600.0, 6800.0), 2.41, 0.9, 24.0), Synth.seconds(grng.randf_range(0.01, 0.24)), grng.randf_range(0.22, 0.4)])
 			return _mix(parts)
 		"rock":
-			# Colossal deep sub thud, crushing stone crunch, and heavy tumbling gravel.
 			return _mix([
 				[_tone(0.55, 88.0, 30.0, "sine", 6.5), 0, 1.15],
 				[_tone(0.32, 62.0, 28.0, "square_dark", 10.0), 0, 0.42],
@@ -2183,7 +2179,6 @@ static func _destructible(family: String) -> PackedFloat32Array:
 		"masonry":
 			return _mix([[_tone(0.38, 112.0, 36.0, "sine", 9.0), 0, 1.05], [_noise(0.34, 920.0, 210.0, 8.0, 0.001), 0, 0.75],
 				[_noise(0.2, 2600.0, 900.0, 18.0), Synth.seconds(0.06), 0.4]])
-	# steel: resonant riveted plate clang + deep stressed groan + low weight.
 	return _mix([
 		[_fm(0.52, _hz(52), 2.76, 2.3, 7.5), 0, 0.85],
 		[_fm(0.38, _hz(76), 1.97, 1.4, 11.0), Synth.seconds(0.01), 0.5],

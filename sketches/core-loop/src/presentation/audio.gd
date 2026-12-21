@@ -2910,8 +2910,6 @@ func _effective_priority(kind: String, priority_override := -1) -> int:
 	return Rows.priority(kind)
 
 
-# Picks an idle slot, or the lowest-priority oldest slot that does not outrank incoming_priority.
-# Returns -1 when every active slot strictly outranks incoming_priority (refuse to steal).
 static func pick_spatial_slot(slots: Array, incoming_priority: int, allow_blind_steal := false) -> int:
 	for i in slots.size():
 		if not bool(slots[i].get("playing", false)):
@@ -4506,7 +4504,6 @@ func _apply_base_weather() -> void:
 	_weather_rng.seed = hash("weather_run:%d:%d" % [run_seed, _stage_now])
 	for weather in map.park.get("weather_rows", []):
 		var sid := String(weather.sound)
-		# Queue every park weather bed + event set off the main thread behind loading cover.
 		if sid != "":
 			_queue_weather_bake(sid)
 		if weather.get("trigger", {}).get("on", "") == "always" and sid != "":
@@ -4788,7 +4785,6 @@ func _set_boss_phase_section(phase: int) -> void:
 func _trigger_boss_phase(phase: int) -> void:
 	_set_boss_phase_section(phase)
 	if engine != null and (engine.track == "waking" or _boss_arena_track == "waking"):
-		# Brief breath followed by a colossal sub-bass slam when a floor drops beneath The Waking.
 		_duck(0.45, 0.85)
 		play("boss_phase_changed", 2.0, 0.86, "SFX", "rockfall_boom")
 		play("boss_phase_changed", 1.0, 0.8, "SFX", "crater_crump_sub_boom")
@@ -5682,8 +5678,9 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
-		if _admit_horde_event("synergy_hit", 3 if _horde_on_cached else 2):
-			play("enemy_struck", -8.0, Harmony.ratio(Harmony.pentatonic_step(_pitch_rng.randi() % 5)), "SFX", "synergy_hit")
+		if _admit_horde_event("synergy_hit", 1):
+			var syn_step := Harmony.pentatonic_step(_pitch_rng.randi() % 4) - 12.0
+			play("enemy_struck", -11.0, Harmony.ratio(syn_step), "SFX", "synergy_hit")
 		return
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")

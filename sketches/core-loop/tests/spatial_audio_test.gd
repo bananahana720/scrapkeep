@@ -1,12 +1,6 @@
 extends SceneTree
 
-# Verifies the spatial audio pool with a Camera3D in the tree on the Dummy driver using real kinds
-# (zero hand-set priorities):
-# 1. Real threat_lane lunge warning survives 20 real destructible_shatter calls.
-# 2. Lunge hum stops when the lane goes live AND when the enemy exits the tree (guards slot reuse).
-# 3. Room ducking applies to spatial sounds already playing and newly started during a warning hold.
-# 4. 16-slot pool keeps all 5 simultaneous chaser main warnings alive while extra layers yield.
-# 5. Planted blind-steal fault would cut off a real warning; danger distance loss caps at <= 4.0 dB.
+# Exercises the spatial pool on Dummy with a live Camera3D and real THREAT_ROWS kinds.
 
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")

@@ -1,9 +1,6 @@
 extends RefCounted
 
-# Procedural seamless plain weather beds (Ambient bus, >= 24 s with zero countable events) plus
-# directional irregular single events (3-4 variants each, never repeated back-to-back, driven by
-# the run seed). Pure air/atmosphere only — never lays musical notes or beats over Andrew's music.
-# Thread-safe baking via bake_bundle() so audio.gd renders off the main thread behind loading cover.
+# Pure atmosphere only (no musical layers over the score); bake_bundle() is thread-safe for WorkerThreadPool.
 
 const RATE := 22050
 const BED_S := 24.0
@@ -26,7 +23,6 @@ const BED_DB := {
 	"rain_bed": -12.0,
 }
 
-# Irregular one-shot air events tied to beds: {kind, variants, min_s, max_s, db, min_m, max_m}.
 const EVENT_SPECS := {
 	"monsoon_far_thunder": {"kind": "thunder", "variants": 4, "min_s": 12.0, "max_s": 40.0, "db": -5.5, "min_m": 28.0, "max_m": 58.0},
 	"cave_drip": {"kind": "drip", "variants": 4, "min_s": 2.2, "max_s": 7.5, "db": -9.0, "min_m": 10.0, "max_m": 26.0},
@@ -92,7 +88,6 @@ static func event_streams(id: String) -> Array:
 	return cached_events(id)
 
 
-# Pure CPU work — safe to run inside WorkerThreadPool off the main thread.
 static func bake_bundle(id: String) -> Dictionary:
 	if id == "" or not BED_DB.has(id):
 		return {}
@@ -107,7 +102,6 @@ static func bake_bundle(id: String) -> Dictionary:
 	return {"bed": bed, "events": events}
 
 
-# Picks the next variant index in [0, count) without repeating last_idx back-to-back.
 static func pick_variant(rng: RandomNumberGenerator, count: int, last_idx: int) -> int:
 	if count <= 1:
 		return 0
