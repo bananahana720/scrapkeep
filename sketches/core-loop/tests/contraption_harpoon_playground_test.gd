@@ -213,25 +213,25 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 	var c = made["node"]
 	var holder: Node3D = made["holder"]
 
-	var beads: Node = c.find_child("CableGuideBeads", true, false)
+	var runway: Node = c.find_child("test_zip_CableRunway", true, false)
 	var mast_from: Node = c.find_child("test_zip_MastFrom", true, false)
 	var mast_to: Node = c.find_child("test_zip_MastTo", true, false)
 	var shackle_ring: Node = c.find_child("test_zip_ShackleRing", true, false)
-	var arrival_ring: Node = c.find_child("CableArrivalRing", true, false)
+	var arrival_fitting: Node = c.find_child("CableArrivalFitting", true, false)
 	var arc: Node = c.find_child("test_cannon_ArcGuide", true, false)
-	var rim_halo: Node = c.find_child("test_cannon_RimHalo", true, false)
-	var landing: Node = c.find_child("LandingBeacon", true, false)
-	var bead_mmi := beads.find_child("CableBeadStream", true, false) as MultiMeshInstance3D if beads != null else null
-	var arc_mmi := arc.find_child("ArcBeadStream", true, false) as MultiMeshInstance3D if arc != null else null
-	_t.check("cable guide beads batched into single MultiMesh draw",
-		bead_mmi != null and bead_mmi.multimesh != null and bead_mmi.multimesh.instance_count >= 7 and beads.get_child_count() == 1)
-	_t.check("grounded steel masts and arrival ring built for zip cable",
-		mast_from != null and mast_to != null and arrival_ring != null)
+	var mouth_mark: Node = c.find_child("test_cannon_MouthMark", true, false)
+	var landing: Node = c.find_child("LandingMark_test_cannon", true, false)
+	var lamp_mmi := runway.find_child("CableWorkLamps", true, false) as MultiMeshInstance3D if runway != null else null
+	var mote_mmi := arc.find_child("FlightMoteStream", true, false) as MultiMeshInstance3D if arc != null else null
+	_t.check("cable work lamps batched into single MultiMesh draw",
+		lamp_mmi != null and lamp_mmi.multimesh != null and lamp_mmi.multimesh.instance_count >= 7 and arrival_fitting != null)
+	_t.check("grounded steel masts and arrival fitting built for zip cable",
+		mast_from != null and mast_to != null and arrival_fitting != null)
 	_t.check("zip_shackle_ring GLB loads with vertex_color_use_as_albedo on color surfaces",
 		shackle_ring != null and _all_vc_enabled(shackle_ring) and _all_vc_enabled(mast_from))
-	_t.check("launcher ballistic arc batched into MultiMesh with rim halo & landing beacon",
-		arc_mmi != null and arc_mmi.multimesh != null and arc_mmi.multimesh.instance_count >= Contraptions.ARC_BEAD_COUNT - 1
-		and arc.get_child_count() == 2 and rim_halo != null and landing != null)
+	_t.check("launcher flight motes batched into MultiMesh with ground-conformed mouth & landing marks",
+		mote_mmi != null and mote_mmi.multimesh != null and mote_mmi.multimesh.instance_count >= 16
+		and mouth_mark != null and landing != null)
 	var bad_prims: Array = arc.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
 		return m.mesh is CylinderMesh or m.mesh is BoxMesh)
 	_t.check("launcher arc uses ArrayMesh (zero Cylinder/Box clash)", bad_prims.is_empty())
@@ -267,21 +267,21 @@ func _check_sightlines_and_harpoon_helpers() -> void:
 		sky_c.find_child("sky_drop_zip_MastFrom", true, false) == null
 		and sky_c.find_child("sky_drop_zip_MastTo", true, false) != null)
 
-	# Travelling pulse animation moves MultiMesh beads when reduced_motion=false and freezes when true.
+	# Travelling mote drift respects MotionPrefs.reduced_motion and advances in motion.
 	var prev_rm: bool = MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = true
-	var frozen_s: float = c.sightline_pulse_scale(0, 0)
+	var frozen_p: float = c.sightline_pulse_phase(0)
 	c.step_sightline_motion(0.35)
 	_t.check("sightline pulse animation respects MotionPrefs.reduced_motion",
-		is_equal_approx(c.sightline_pulse_scale(0, 0), frozen_s))
+		is_equal_approx(c.sightline_pulse_phase(0), frozen_p))
 	MotionPrefs.reduced_motion = false
 	var saw_change := false
 	for _k in 8:
 		c.step_sightline_motion(0.18)
-		if not is_equal_approx(c.sightline_pulse_scale(0, 0), frozen_s):
+		if not is_equal_approx(c.sightline_pulse_phase(0), frozen_p):
 			saw_change = true
-	_t.check("sightline pulse animation pulses cable chevron wave in motion", saw_change,
-		"frozen=%.3f after=%.3f" % [frozen_s, c.sightline_pulse_scale(0, 0)])
+	_t.check("sightline motion drifts flight motes along arc", saw_change,
+		"frozen=%.3f after=%.3f" % [frozen_p, c.sightline_pulse_phase(0)])
 	MotionPrefs.reduced_motion = prev_rm
 
 	holder.free()

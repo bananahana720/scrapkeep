@@ -8350,7 +8350,6 @@
    },
    "sky": "storm_build",
    "sound": "storm_bed",
-   "music_layer": "",
    "event_odds": {},
    "handling": "none"
   },
@@ -8370,7 +8369,6 @@
    },
    "sky": "storm_build",
    "sound": "rain_bed",
-   "music_layer": "layer_rain_hats",
    "event_odds": {
     "meander_flash_flood": 3.0,
     "needle_strikes": 1.5

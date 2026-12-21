@@ -52,7 +52,7 @@
     "min": 0.0
   },
   "map": "park_islands",
-  "park_sha256": "59e4d7a0c312735aef4496d4b4130aeb4ce7a67ea7070b058e17541283f008a2",
+  "park_sha256": "3c11602b76f19ebb1ee33fc47d391aa42a3fc256967de2166e2e195da0a65620",
   "schema": "scrapkeep-park-bake/1",
   "tool_sha256": "0d9fe87a7a3a52f192431be90cdcba84398217b19baa06c957b7683e4efea636"
 }

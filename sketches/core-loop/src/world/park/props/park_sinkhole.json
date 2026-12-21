@@ -2447,7 +2447,7 @@
    "id": "s120_low_gear",
    "template": "low_gear",
    "at": [
-    89.0,
+    90.0,
     -11.0
    ],
    "yaw_deg": 21.5,
@@ -3057,5 +3057,5 @@
  "low_ground_rows": [
   "great_room"
  ],
- "pin": 2930368025
+ "pin": 177635707
 }

@@ -85,7 +85,7 @@ func _run() -> void:
 
 func _collect(node: Node, groups: Dictionary) -> void:
 	if node is MeshInstance3D:
-		var mat: StandardMaterial3D = node.material_override
+		var mat := node.material_override as StandardMaterial3D
 		if mat != null and mat.albedo_texture == null and mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL:
 			var energy := mat.emission_energy_multiplier if mat.emission_enabled else 0.0
 			var key := -1
@@ -121,8 +121,12 @@ func _state(node: Node) -> Array:
 	# keeps its node but no mesh, so a mesh-less view is skipped.
 	if node is MeshInstance3D and node.mesh != null:
 		result.append(hash(node.mesh.get_faces()))
-		var mat: StandardMaterial3D = node.material_override
-		if mat == null:
+		var raw_mat: Material = node.material_override
+		var mat := raw_mat as StandardMaterial3D
+		if raw_mat is ShaderMaterial:
+			var smat := raw_mat as ShaderMaterial
+			result.append([smat.shader.resource_path if smat.shader != null else ""])
+		elif mat == null:
 			result.append(range(node.mesh.get_surface_count()).map(func(i): return node.get_surface_override_material(i)))
 		else:
 			result.append([mat.albedo_color, mat.roughness, mat.metallic, mat.emission_enabled, mat.emission,
