@@ -20,6 +20,9 @@ const BACK_Z := -7.5
 const FRONT_Z := 10.0
 const TOWER_X := 19.0
 
+# Every card stands on the same set, so its geometry is built once.
+static var _set_meshes: Array[Mesh] = []
+
 var _rng := RandomNumberGenerator.new()
 var _sky: Sky
 
@@ -27,11 +30,17 @@ var _sky: Sky
 func _init() -> void:
 	name = "PreviewStage"
 	_rng.seed = 41
-	_add(_ground(), Palette.ground_material(), "Sand")
-	_add(_walls(), Palette.rock_material(), "Canyon")
-	_add(_towers(), Palette.rock_material(), "Towers")
-	_add(_falls(), _falls_material(), "Falls")
-	_add(_slits(), Palette.solid(Palette.CHARCOAL), "Slits")
+	if _set_meshes.is_empty():
+		_set_meshes = [_ground(), _walls(), _towers(), _falls(), _slits()]
+	_add(_set_meshes[0], Palette.ground_material(), "Sand")
+	_add(_set_meshes[1], Palette.rock_material(), "Canyon")
+	_add(_set_meshes[2], Palette.rock_material(), "Towers")
+	_add(_set_meshes[3], _falls_material(), "Falls")
+	_add(_set_meshes[4], Palette.solid(Palette.CHARCOAL), "Slits")
+
+
+static func reset_for_tests() -> void:
+	_set_meshes.clear()
 
 
 # Turns the card's environment into the park's: its sky behind the set, a warm fill and a light haze.
