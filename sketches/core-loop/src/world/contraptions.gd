@@ -198,6 +198,11 @@ static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D
 	mat.albedo_texture = Palette.painted_texture()
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE / tile_m
+	if color.a < 1.0:
+		# Steam columns signal lift from the approach, not from inside.
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mat.distance_fade_min_distance = 4.0
+		mat.distance_fade_max_distance = 8.0
 	return mat
 
 

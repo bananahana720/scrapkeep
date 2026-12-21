@@ -464,7 +464,9 @@ func _process(delta: float) -> void:
 	_original = cam.transform
 	_original_fov = cam.fov
 	cam.fov = fov
-	var distance := minf(room, _retreat)
+	# The arena can have 40 m of spare room. Keep the ball at least
+	# as large as it is at full extension of the normal boss arm.
+	var distance := minf(minf(room, _retreat), maxf(0.0, 12.0 + local_ball.z))
 	# Spend spare headroom lowering the eye toward the horizon for monumental boss scale. Preserve the aim basis.
 	var headroom := (distance - hub.z) * half * 0.90 - hub.y - 10.5
 	var descent := minf(maxf(0.0, headroom), maxf(0.0, offset.y + distance * back.y - 9.0))

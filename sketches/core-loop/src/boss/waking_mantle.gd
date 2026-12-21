@@ -241,13 +241,15 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float progress = 1.0;
 uniform float energy = 1.0;
-varying float plume_depth;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying vec3 plume_eye;
 void vertex() {
 	vec3 center = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec4 eye = VIEW_MATRIX * vec4(center, 1.0);
 	float scale = length(MODEL_MATRIX[0].xyz);
-	plume_depth = -eye.z;
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	eye.xy += (UV * 2.0 - 1.0) * scale;
+	plume_eye = eye.xyz;
 	POSITION = PROJECTION_MATRIX * eye;
 }
 void fragment() {
@@ -259,7 +261,7 @@ void fragment() {
 	vec3 dust_col = vec3(0.22, 0.19, 0.18);
 	float warm = smoothstep(-0.35, 0.55, -p.y) * (1.0 - smoothstep(0.0, 0.65, progress));
 	ALBEDO = mix(dust_col, backlit, warm * 0.85);
-	ALPHA = smoothstep(2.0, 5.5, plume_depth) * fluff * fade * 0.62;
+	ALPHA = friendly_coverage(plume_eye, horde_ball_view) * fluff * fade * 0.22;
 }
 """
 	_dust_mat.shader = sh
