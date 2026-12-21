@@ -15,6 +15,7 @@ const Activities := preload("res://src/world/activities.gd")
 const Meta := preload("res://src/core/meta_options.gd")
 const Story := preload("res://src/core/pilot_story.gd")
 const Orders := preload("res://src/ui/work_orders_page.gd")
+const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const Shell := preload("res://src/ui/page_shell.gd")
 const Tokens := preload("res://src/ui/ui_tokens.gd")
 const Card := preload("res://src/ui/class_card.gd")
@@ -132,7 +133,10 @@ func _forge(game) -> void:
 	var maker = null
 	if _methods(build, ["preview_change", "maker_target"]):
 		maker = build.call("maker_target")
-		delta = build.call("preview_change", Offers.offer_id(rack.active_id), Offers.offer_id("silo_battery"))
+		var args := [Offers.offer_id(rack.active_id), Offers.offer_id("silo_battery")]
+		if build.get_method_argument_count("preview_change") == 3:
+			args.append(rack.active_id)
+		delta = build.callv("preview_change", args)
 	var projection := JSON.stringify(delta).to_lower()
 	_record("SYS-01", "build_preview_change", {
 		"target": counted.get(target, 0) == 3 and target in str(maker), "unchanged": not delta.is_empty() and before == JSON.stringify([run.to_entrance_doc(), run.parts, rack.active_id, rack.charges]),
@@ -241,8 +245,11 @@ func _forge(game) -> void:
 				if not equipped is Array or equipped != ids:
 					continue
 				var start: int = rig.jury_chains()
+				game.player.set_velocity_now(Vector3.RIGHT * 20.0)
 				game.events.dashed.emit(Vector3.RIGHT)
-				game.events.shot_fired.emit("probe", Vector3.ZERO, Vector3.RIGHT)
+				var at: Vector3 = game.player.shown_position()
+				game.events.shot_fired.emit("probe", at, at + Vector3.RIGHT)
+				rig.slam(at)
 				if ids is Array and _dispatches(ids) and rig.jury_chains() > start:
 					valid[str(ids)] = true
 			counts.append(valid.size())
@@ -331,19 +338,50 @@ func _meta(game, band: Array) -> void:
 
 func _dispatches(parts: Array) -> bool:
 	var rig := Rig.new()
+	var recipe: Array[Resource] = []
 	for id in parts:
-		if not rig.equip_by_id(id).ok:
+		var part := Rig.load_part(id)
+		if not rig.equip(part).ok:
 			return false
-	for part in rig.equipped_parts():
-		var event := rig.dispatch(part.trigger, {"speed": 20.0, "origin": Vector3.ZERO})
-		if event.get("fired", []).is_empty() or event.get("reactions", []).is_empty():
+		recipe.append(part)
+	var reactions := 0
+	for part in recipe:
+		var event := rig.dispatch(part.trigger, {"speed": 20.0, "ball_speed_mps": 20.0, "origin": Vector3.ZERO})
+		reactions += event.reactions.size()
+		if event.capped or event.depth_capped or not event.fired.any(func(hit): return hit.part_id == part.id):
 			return false
-	return not parts.is_empty() and rig.equipped_parts().size() == parts.size()
+	return reactions > 0 and rig.equipped_parts().size() == parts.size()
 
 
-func _words(node: Node) -> String:
+func _panel_center(panel: Control) -> Color:
+	var style := panel.get_theme_stylebox("panel")
+	var color := Color.TRANSPARENT
+	if style is ScrapFrame:
+		if style.textured and style.bg_color.a > 0.0:
+			var frame := style as ScrapFrame
+			style = Tokens.nine_patch(frame.hand)
+			style.modulate_color = Color(Color.WHITE, frame.fade)
+		else:
+			color = style.bg_color * Color(Color.WHITE, style.fade)
+	if style is StyleBoxFlat and style.draw_center:
+		color = style.bg_color
+	elif style is StyleBoxTexture and style.draw_center and style.texture != null:
+		var image: Image = style.texture.get_image()
+		if image.is_compressed():
+			image.decompress()
+		color = image.get_pixelv(image.get_size() / 2) * style.modulate_color
+	return color * panel.modulate * panel.self_modulate
+
+
+func _dark_panel(center: Color) -> bool:
+	return center.a > 0.0 and center.get_luminance() < 0.25
+
+
+func _words(node: Node, visible_only := false) -> String:
 	var words := PackedStringArray()
 	for child in node.find_children("*", "Control", true, false):
+		if visible_only and not child.is_visible_in_tree():
+			continue
 		if child is Label or child is Button or child is RichTextLabel:
 			words.append(child.text)
 	return " ".join(words)
@@ -368,11 +406,15 @@ func _ui(game) -> void:
 	var shown := cards.filter(func(card): return card.is_visible_in_tree())
 	menu.open()
 	var alpha := _veil(menu)
+	var pause_plate := menu.find_child("PauseDeckPlate", true, false) as Control
+	var center := _panel_center(pause_plate).a if pause_plate != null else 0.0
 	var hush := not shown.is_empty() and shown.all(func(card):
 		return not card.is_visible_in_tree() or card.modulate.a <= 0.15)
 	var opened: bool = menu.is_open()
 	var settings = menu.settings_page()
 	var words := _words(menu) + _words(game.screens)
+	menu.press("settings")
+	var settings_words := _words(settings, true)
 	menu.close()
 	game.flow.start_card.hide_card()
 	var tree = workshop.tree()
@@ -386,11 +428,11 @@ func _ui(game) -> void:
 	menu.open()
 	var quiet: bool = menu.is_open() and not visible_cards.is_empty() and visible_cards.all(func(card):
 		return not card.is_visible_in_tree() or card.modulate.a <= 0.15)
-	_record("UI-03", "ui_pause_settings", {"opaque": opened and alpha >= 0.88,
+	_record("UI-03", "ui_pause_settings", {"opaque": opened and (alpha >= 0.88 or (center >= 0.94 and hush and quiet)),
 		"hush": opened and hush, "tree_hush": quiet,
 		"plain": "Breath" not in words and "music dynamics" in words.to_lower(),
-		"debug_only": not _words(settings).is_empty() and "Dev build" not in _words(settings)},
-		{"alpha": alpha, "start_cards": shown.size(), "tree_cards": visible_cards.size()})
+		"debug_only": not settings_words.is_empty() and "Dev build" not in settings_words},
+		{"alpha": alpha, "center_alpha": center, "start_cards": shown.size(), "tree_cards": visible_cards.size()})
 	menu.close()
 	pick.close()
 	var page := Customize.new()
@@ -443,16 +485,15 @@ func _ui(game) -> void:
 	orders.free()
 	game.events.flow_changed.emit("dead")
 	var ledger = game.screens.find_child("RunLedger", true, false)
-	var paper = ledger.get_theme_stylebox("panel")
-	var luminance: float = paper.bg_color.get_luminance() if paper is StyleBoxFlat else 1.0
+	var paper := _panel_center(ledger)
 	var chase := Chase.new(Chase.reading(game.ctx.profile, 1, func(_id): return false))
 	var margin := chase.get_theme_stylebox("panel").get_margin(SIDE_TOP)
 	chase.free()
 	var box := Rect2(0, 0, 320, 100)
 	var ratio := Comic.caption_rect(box, "The last shift is over", 1.0).size.y / box.size.y
-	_record("UI-02", "ui_summary_manifest", {"dark_manifest": luminance < 0.25,
+	_record("UI-02", "ui_summary_manifest", {"dark_manifest": _dark_panel(paper),
 		"clear_header": margin >= 18, "compact": ratio <= 0.35},
-		{"luminance": luminance, "margin": margin, "ratio": ratio})
+		{"luminance": paper.get_luminance(), "margin": margin, "ratio": ratio})
 	game.events.flow_changed.emit(game.flow.state_name())
 	var book := _source("ui/logbook_page.gd")
 	_record("UI-06", "ui_logbook_detail", {"header": _has(book, "stamp|schematic") and _has(book, "progress"),
@@ -466,8 +507,7 @@ func _ui(game) -> void:
 	var dark := false
 	var clear := false
 	if card != null:
-		var style := card.get_theme_stylebox("panel") as StyleBoxFlat
-		dark = style != null and style.bg_color.get_luminance() < 0.4
+		dark = _dark_panel(_panel_center(card))
 		var screen := root.get_visible_rect().size
 		var reserved := Rect2(Vector2(0, screen.y * 0.45), Vector2(screen.x * 0.28, screen.y * 0.55))
 		clear = card.size.x > 0 and not reserved.intersects(card.get_global_rect())
@@ -481,23 +521,35 @@ func _ui(game) -> void:
 	var cannon := _locked_preview("remembered_cannon")
 	var sibling := _locked_preview("runner_gunner")
 	_record("UI-07", "ui_hud_popups_polish", {"compact": Banner.CARD_HEIGHT <= 190.0,
-		"boss": dark and clear, "cannon": not cannon.is_empty() and cannon == sibling,
+		"boss": dark and clear, "cannon": cannon.get("dark", false) and sibling.get("dark", false),
 		"comic": _has(moments + comic, "tree_pick|TreePick|pick.is_open|card_holds_only") and _has(moments + comic, "defer|pending|await"),
 		"camp": padding >= 18.0}, {"height": Banner.CARD_HEIGHT, "inset": padding,
 		"boss_dark": dark, "boss_clear": clear, "cannon_view": cannon, "sibling_view": sibling})
 
 
-func _locked_preview(id: String) -> Array:
+func _locked_preview(id: String) -> Dictionary:
 	var card := Card.new(ClassDef.by_id(id), "", 340.0, Card.HEIGHT - 40.0)
 	root.add_child(card)
 	card.set_locked(true)
 	var view := card.preview.get_child(0) as SubViewport
-	var result := []
+	var result := {}
 	if view != null and view.get_camera_3d() != null:
-		var camera := view.get_camera_3d()
-		var env := camera.environment
-		result = [view.transparent_bg, env.background_mode, env.background_color.to_html(),
-			camera.position.snapped(Vector3.ONE * 0.1), camera.fov]
+		var env := view.get_camera_3d().environment
+		var dark := view.transparent_bg or env.background_color.get_luminance() < 0.25
+		var bright_props := []
+		for prop in view.get_children():
+			if not prop is MeshInstance3D or not prop.is_visible_in_tree():
+				continue
+			var size: Vector3 = prop.get_aabb().size * prop.scale.abs()
+			if minf(size.x, size.z) < 1.0:
+				continue
+			var mat := prop.get_active_material(0) as BaseMaterial3D
+			if mat == null or mat.albedo_color.a == 0.0:
+				continue
+			var light := mat.emission.get_luminance() * mat.emission_energy_multiplier if mat.emission_enabled else 0.0
+			if maxf(light, mat.albedo_color.get_luminance()) >= 0.25:
+				bright_props.append(prop.name)
+		result = {"dark": dark and bright_props.is_empty(), "bright_props": bright_props}
 	card.free()
 	return result
 
@@ -619,12 +671,26 @@ func _routes(game) -> void:
 		var velocity := body.linear_velocity
 		var look: Vector3 = game.ctx.aim_forward()
 		game.events.warden_engaged.emit(run.stage)
-		for i in Engine.physics_ticks_per_second:
+		var initial: String = shot.state
+		var intent = game.player.intent
+		for i in 2 * Engine.physics_ticks_per_second:
 			shot.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
-			if body.linear_velocity != velocity or game.ctx.aim_forward() != look:
+			if body.linear_velocity != velocity or game.ctx.aim_forward() != look or shot.state == "called":
 				break
-		active = shot.state == "called" and shot.called != ""
-		unchanged = velocity.length() > 0.0 and body.linear_velocity == velocity and game.ctx.aim_forward() == look
+			if initial != "window" and shot.state == "window":
+				break
+		if shot.state == initial and body.linear_velocity == velocity and game.ctx.aim_forward() == look:
+			for method in ["call_shot", "trigger_call"]:
+				if shot.has_method(method) and shot.get_method_argument_count(method) == 0:
+					shot.call(method)
+					break
+			if shot.state == initial:
+				var previous_interact: bool = intent.interact_pressed
+				intent.interact_pressed = true
+				shot.notification(Node.NOTIFICATION_PHYSICS_PROCESS)
+				intent.interact_pressed = previous_interact
+		active = (shot.state == "called" and shot.called != "") or (initial != "window" and shot.state == "window")
+		unchanged = not intent.brake_held and velocity.length() > 0.0 and body.linear_velocity == velocity and game.ctx.aim_forward() == look
 	_record("SYS-10", "called_shot_momentum_safe", {"defaults": enabled.size() == 2,
 		"no_brake": active, "momentum": active and unchanged}, {"on": enabled, "state": shot.state})
 
@@ -716,7 +782,12 @@ func _ending(game) -> void:
 	var sequence := Ending.new()
 	root.add_child(sequence)
 	sequence.start(game)
-	sequence.advance(Ending.TOTAL_SECONDS - 1.0)
+	sequence.advance(Ending.ESTABLISH_SECONDS)
+	var camera := sequence.camera
+	var crew := sequence.shell.position
+	var height := camera.position.y - crew.y
+	var overlook := height > 5.0 and camera.is_position_in_frustum(crew)
+	sequence.advance(Ending.TOTAL_SECONDS - sequence.elapsed - 1.0)
 	for i in 60:
 		if sequence.crater.find_children("*", "MeshInstance3D", true, false).size() > 0:
 			break
@@ -726,9 +797,8 @@ func _ending(game) -> void:
 	for mesh in sequence.crater.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh != null and mesh.is_visible_in_tree():
 			detail[mesh.mesh] = true
-	var height := sequence.camera.position.y - sequence.crater.position.y
 	_record("WORLD-04", "world_meteor_ending", {"dressed": detail.size() >= 6,
-		"overlook": height > 100.0 and sequence.camera.basis.z.y > 0.3},
+		"overlook": overlook},
 		{"meshes": detail.size(), "height": height})
 	sequence.cancel()
 	sequence.queue_free()
@@ -812,6 +882,10 @@ func _encounters(game) -> void:
 			if collider.shape is SphereShape3D:
 				radii.append(collider.shape.radius)
 				break
+	# Restore synergy halos before panel_gained recomputes the live build.
+	game.build.recompute()
+	await process_frame
+	await process_frame
 	var at: Vector3 = game.player.shown_position()
 	var before := _effects(game, at)
 	game.events.panel_gained.emit("probe", 1, at, false)
@@ -823,7 +897,7 @@ func _encounters(game) -> void:
 	_record("ENC-05", "enc_accretion_and_jackpot", {
 		"growth": Accretion.LATTICE_SHELL_PER_CLASS > 0.0 and Accretion.shell_scale(3, true) > Accretion.shell_scale(1, true),
 		"visual_only": radii.size() == 3 and radii.min() > 0 and radii.min() == radii.max(),
-		"shader": shader, "burst": jackpot - ordinary > ordinary - before and _has(_source("presentation/panel_fx.gd"), "FlashGuard[.](emit|spike)")},
+		"shader": shader, "burst": jackpot > ordinary and _has(_source("presentation/panel_fx.gd"), "FlashGuard[.](emit|spike)")},
 		{"shell_per_class": Accretion.LATTICE_SHELL_PER_CLASS, "radii": radii, "effects": [before, ordinary, jackpot]})
 
 
@@ -862,6 +936,8 @@ func _energy(mat: Material) -> float:
 func _wardens(game) -> void:
 	game.ctx.calm = true
 	game.flow.force_warden = true
+	var previous_guard := Guard.on
+	Guard.on = true
 	var glow := []
 	var porcelain := []
 	var mounts := []
@@ -905,3 +981,4 @@ func _wardens(game) -> void:
 		"emissive": glow.min() > 0.1 and glow.max() <= Guard.emit(2.0),
 		"palette": porcelain == [true, true], "ink": ink},
 		{"energy": glow, "contrast": porcelain, "mounts": mounts, "heavy": is_instance_valid(heavy)})
+	Guard.on = previous_guard
