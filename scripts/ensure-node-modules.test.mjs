@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readlinkSync,
   realpathSync,
   rmSync,
@@ -77,6 +79,30 @@ test("ensureNodeModules symlinks node_modules in a git worktree when lockfiles a
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("worktree deps restores pinned stems on first link and when modules already exist", (t) => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "ensure-stems-"));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const primary = path.join(tmp, "primary");
+  const wt = path.join(tmp, "wt");
+  const music = "sketches/core-loop/assets/music_ace";
+  const dest = path.join(wt, music, "example.ogg");
+  mkdirSync(path.join(primary, music), { recursive: true });
+  git(primary, "init", "-q");
+  makeFakePrimary(primary);
+  const hash = createHash("sha256").update("stem").digest("hex");
+  writeFileSync(path.join(primary, music, "STEMS.sha256"), `${hash}  example.ogg\n`);
+  writeFileSync(path.join(primary, music, "example.ogg"), "stem");
+  git(primary, "add", "package-lock.json", path.join(music, "STEMS.sha256"));
+  git(primary, "commit", "-q", "-m", "init");
+  git(primary, "worktree", "add", "-q", "--detach", wt, "HEAD");
+  assert.equal(ensureNodeModules(wt).linked, true);
+  assert.equal(readFileSync(path.join(wt, music, ".gdignore"), "utf8"), "");
+  assert.equal(readFileSync(dest, "utf8"), "stem");
+  rmSync(dest);
+  assert.equal(ensureNodeModules(wt).reason, "already_exists");
+  assert.equal(readFileSync(dest, "utf8"), "stem");
 });
 
 test("ensureNodeModules skips on primary checkout, missing bins, or lockfile mismatch", () => {

@@ -23,6 +23,7 @@ import { inflateSync } from "node:zlib";
 
 import { formatLedgerAudit, runLedgerAudit } from "./ledger-audit.mjs";
 import { configuredGodotBin, isolatedXdgStateEnv } from "./lib/godot-runtime.mjs";
+import { ensureStems } from "./stems-sync.mjs";
 import { buildVisualQaPack } from "./visual-qa-pack.mjs";
 import { materializeSandbox, releaseSlotLock, validateSlotName } from "./worktree-sandbox.mjs";
 
@@ -1535,6 +1536,7 @@ async function cmdRun({ scriptInput, flags, prefix = "run", verdictKind = null }
       });
     }
 
+    if (flags.movie || mode === "drawn") ensureStems(sandbox?.worktreeDir ?? REPO_ROOT);
     const userArgs = buildUserArgs({
       table: flags.table,
       seed: flags.seed,
@@ -1706,6 +1708,7 @@ async function cmdServe({ flags, silent = false }) {
   const started = Date.now();
   let child;
   try {
+    if (mode === "drawn") ensureStems(sandbox?.worktreeDir ?? REPO_ROOT);
     child = spawn(spec.command, spec.args, {
       env: spec.env,
       cwd: sandbox ? sandbox.worktreeDir : REPO_ROOT,
@@ -1986,6 +1989,7 @@ async function cmdBench({ flags }) {
   try {
     const targetSketchDir = sandbox ? sandbox.sketchDir : SKETCH_DIR;
     const targetCwd = sandbox ? sandbox.worktreeDir : REPO_ROOT;
+    if (mode === "drawn") ensureStems(targetCwd);
 
     const boot = "calm on; run 1; wait 60; pick 1; tick 5";
     const benchSteps = [

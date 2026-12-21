@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -42,9 +50,26 @@ test("copies an absent stem whose source hashes as listed, leaves a present one 
       [["pack/b.ogg"], ["pack/a.ogg"], [], []],
     );
     assert.equal(readFileSync(path.join(to, "pack/b.ogg"), "utf8"), "B");
+    assert.equal(
+      statSync(path.join(to, "pack/b.ogg")).ino,
+      statSync(path.join(src, "pack/b.ogg")).ino,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("sync copies a verified stem when the source is on another filesystem", (t) => {
+  if (!existsSync("/dev/shm") || statSync("/dev/shm").dev === statSync(os.tmpdir()).dev)
+    return t.skip("needs a second filesystem");
+  const { root, to } = layout([["a.ogg", "A"]], []);
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const other = mkdtempSync("/dev/shm/stems-sync-");
+  t.after(() => rmSync(other, { recursive: true, force: true }));
+  writeFileSync(path.join(other, "a.ogg"), "A");
+  assert.deepEqual(sync(to, [other]).copied, ["a.ogg"]);
+  writeFileSync(path.join(other, "a.ogg"), "changed");
+  assert.equal(readFileSync(path.join(to, "a.ogg"), "utf8"), "A");
 });
 
 test("planted mismatch: a stale file in the target is named and never overwritten", () => {
@@ -104,7 +129,7 @@ test("parseHashes reads sha256sum lines and skips the rest", () => {
   assert.deepEqual([...m], [["a/b.ogg", sha("x")]]);
 });
 
-test("defaultSources checks the main checkout first, then w46/music_ace-v2 before older scratch copies and repage/music_ace last", () => {
+test("defaultSources prefers the main checkout and canonical Oggs over old scratch copies", () => {
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const common = execFileSync("git", ["-C", repo, "rev-parse", "--git-common-dir"], {
     encoding: "utf8",
@@ -121,7 +146,8 @@ test("defaultSources checks the main checkout first, then w46/music_ace-v2 befor
   const home = path.join(os.tmpdir(), "stems-sync-home");
   const sources = defaultSources(repo, home);
   assert.equal(sources[0], mainMusic);
-  assert.equal(sources[1], path.join(home, "scratch", "w46", "music_ace-v2"));
-  assert.equal(sources[2], path.join(home, "scratch", "w33", "music_ace-full"));
+  assert.equal(sources[1], path.join(home, "scratch", "music-reno", "canonical-oggs"));
+  assert.equal(sources[2], path.join(home, "scratch", "w46", "music_ace-v2"));
+  assert.equal(sources[3], path.join(home, "scratch", "w33", "music_ace-full"));
   assert.equal(sources.at(-1), path.join(home, "scratch", "repage", "music_ace"));
 });

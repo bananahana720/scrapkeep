@@ -1,6 +1,11 @@
 {
  "note": "Signal cache positions by take id, [x, y, z] in the park's world space. The park-dressing work fills these in at the spots design-v3/sound/RADIO.md names; a take with no entry has no cache in the world yet.",
  "spots": {
+  "take-brindles-bolero": [
+   300.0,
+   90.0,
+   560.0
+  ],
   "take-cable-reach-liquid": [
    -341.0,
    80.0,

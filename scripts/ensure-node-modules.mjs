@@ -2,6 +2,7 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, realpathSync, symlinkSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { sha256File } from "./lib/fs-walk.mjs";
@@ -21,6 +22,18 @@ function binName(name, platform) {
 }
 
 export function ensureNodeModules(worktreeRoot = root, opts = {}) {
+  const result = linkNodeModules(worktreeRoot, opts);
+  if (
+    result.ok &&
+    existsSync(path.join(worktreeRoot, "sketches/core-loop/assets/music_ace/STEMS.sha256"))
+  ) {
+    const { ensureStems } = createRequire(import.meta.url)("./stems-sync.mjs");
+    ensureStems(worktreeRoot, { skipWithoutSource: true });
+  }
+  return result;
+}
+
+function linkNodeModules(worktreeRoot, opts) {
   const { spawn = spawnSync, platform = process.platform, log = null } = opts;
   const worktree = path.resolve(worktreeRoot);
   const worktreeModules = path.join(worktree, "node_modules");

@@ -10,6 +10,7 @@ const SPOTS := {
 	"take-top-shelf-trio": {"stage": 1, "x": 0.0, "z": 655.0, "drop": 250.0},
 	"take-piston-flip": {"stage": 1, "x": 120.0, "z": 515.0, "drop": 250.0},
 	"take-dam-breaks": {"stage": 1, "x": -150.0, "z": 420.0, "drop": 120.0},
+	"take-brindles-bolero": {"stage": 2, "x": 300.0, "z": 560.0, "drop": 250.0},
 	"take-cable-reach-liquid": {"stage": 2, "x": -341.0, "z": -343.5, "at": 80.0},
 	"take-flume-gauge-house": {"stage": 2, "x": -389.5, "z": -437.5, "drop": 250.0},
 	"take-headframe-dubbed": {"stage": 3, "x": -75.0, "z": 215.0, "drop": 250.0},

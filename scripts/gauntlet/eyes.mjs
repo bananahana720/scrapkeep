@@ -18,6 +18,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { ensureStems } from "../stems-sync.mjs";
 import { honestFlags, loadLanes, selectHighlight, verifyBarProvenance } from "./gate.mjs";
 export { loadLanes, verifyBarProvenance };
 
@@ -622,6 +623,7 @@ export function capture({
   const dir = path.resolve(out);
   rmSync(path.join(dir, "capture.json"), { force: true });
   const sha = run("git", ["-C", root, "rev-parse", `${ref ?? "HEAD"}^{commit}`]).trim();
+  if (!ref) ensureStems(root);
   const git_dirty =
     !ref &&
     Boolean(
