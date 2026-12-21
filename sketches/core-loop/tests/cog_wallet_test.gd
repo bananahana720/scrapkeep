@@ -133,7 +133,7 @@ func _check_shop() -> void:
 	var r = _game.run
 	var shop = _build.shop
 	shop.enter()
-	r.cogs = 500
+	r.cogs = Fabricators.off_shelf_price(3, 0) + 200
 	_snap()
 	var price: int = shop.shelf_offers()[0]["price"]
 	var bought: Dictionary = shop.buy(0)
@@ -181,7 +181,7 @@ func _start_fabricator() -> void:
 	_build.fabricators.clear()
 	var at: Vector3 = _game.ctx.terrain.drop_point(LANE_X, HOOP_Z, 0.0)
 	_fab = _build.fabricators.add_at(at, Vector3(0.0, 0.0, 1.0), PART)
-	_game.run.cogs = 60
+	_game.run.cogs = Fabricators.hoop_price(PART, _game.run.parts.size()) + 60
 	_gained.clear()
 	var start: Vector3 = at - Vector3(0.0, 0.0, 1.0) * APPROACH
 	_game.player.reset_to(_game.ctx.terrain.drop_point(start.x, start.z, 1.05), Vector3(0.0, 0.0, 1.0) * APPROACH_SPEED)

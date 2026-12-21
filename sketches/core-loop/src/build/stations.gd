@@ -3,6 +3,7 @@ extends RefCounted
 const Parts := preload("res://src/build/parts.gd")
 const Items := preload("res://src/build/items.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const RingRows := preload("res://src/core/ring_rows.gd")
 
 const PREVIEW_RANGE := 22.0
 const SHELF_EXTENSION := 8.0
@@ -10,10 +11,18 @@ const PREVIEW_HYSTERESIS := 3.0
 const RANGE := 12.0
 const HYSTERESIS := 2.0
 const CELL_INDEX := -1
-const REPAIR := 15
-const RECAST := 40
-const SCRAP := 20
-const PREMIUM_MULTIPLIER := 6
+const REPAIR_SHARE := RingRows.STATION_REPAIR_SHARE
+const PREMIUM_MULTIPLIER := 1
+
+var REPAIR: int:
+	get:
+		return repair_price()
+var RECAST: int:
+	get:
+		return recast_price()
+var SCRAP: int:
+	get:
+		return scrap_credit()
 
 var game
 var run
@@ -186,10 +195,23 @@ func select_offer(index: int) -> bool:
 	return true
 
 
+func repair_price() -> int:
+	return RingRows.repair_price(run.stage if run != null else 1, REPAIR_SHARE)
+
+
+func recast_price() -> int:
+	return RingRows.recast_price(run.stage if run != null else 1, 1)
+
+
+func scrap_credit() -> int:
+	return RingRows.scrap_credit(run.stage if run != null else 1, 1)
+
+
 func _price(id: String) -> int:
+	var st: int = run.stage if run != null else 1
 	if preview == "Salvage":
-		return RECAST if is_instance_valid(_scrapped_at) else RECAST - SCRAP
-	return PREMIUM_MULTIPLIER * Fabricators.price(id, Parts.priced_count(run.parts))
+		return recast_price() if is_instance_valid(_scrapped_at) else recast_price() - scrap_credit()
+	return PREMIUM_MULTIPLIER * Fabricators.price(id, Parts.priced_count(run.parts), st)
 
 
 func offers() -> Array:
@@ -252,9 +274,10 @@ func part_available() -> bool:
 
 
 func price() -> int:
+	var st: int = run.stage if run != null else 1
 	if station == "Salvage":
-		return RECAST if _site == _scrapped_at else -1
-	return PREMIUM_MULTIPLIER * Fabricators.price(pick, Parts.priced_count(run.parts))
+		return recast_price() if _site == _scrapped_at else -1
+	return PREMIUM_MULTIPLIER * Fabricators.price(pick, Parts.priced_count(run.parts), st)
 
 
 func can_repair() -> bool:
@@ -268,9 +291,9 @@ func take(choice: String) -> bool:
 		"carry":
 			return station == "Draft" and game.build.shop.stow_core().ok
 		"repair":
-			if not can_repair() or not run.spend_cogs(REPAIR):
+			if not can_repair() or not run.spend_cogs(repair_price()):
 				return false
-			run.heal(run.max_hp * 0.35)
+			run.heal(run.max_hp * REPAIR_SHARE)
 			repaired = true
 		"reroll":
 			var cost := reroll_price()
@@ -300,10 +323,11 @@ func take(choice: String) -> bool:
 			return station == "Salvage" and game.build.field_rig.cycle_recipe()
 		"scrap":
 			var id := fuel()
-			if station != "Salvage" or id == "" or id == pick or run.cogs < RECAST - SCRAP or not run.remove_part(id):
+			var net := recast_price() - scrap_credit()
+			if station != "Salvage" or id == "" or id == pick or run.cogs < net or not run.remove_part(id):
 				return false
 			game.build.recompute()
-			run.add_cogs(SCRAP)
+			run.add_cogs(scrap_credit())
 			_scrapped_at = _site
 		"cell":
 			var offer := cell()

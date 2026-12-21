@@ -125,7 +125,7 @@ func _start_rich_pass() -> void:
 	var at: Vector3 = _game.ctx.terrain.drop_point(LANE_X, HOOP_Z, 0.0)
 	_fab = _build.fabricators.add_at(at, Vector3(0.0, 0.0, 1.0), PART)
 	_build.scrap.clear()
-	_game.run.add_cogs(60)
+	_game.run.add_cogs(Fabricators.hoop_price(PART, 0) + 60)
 	_cogs_before = _game.run.cogs
 	_mass_before = _game.run.mass
 	_range_before = _game.player.grapple_range()
