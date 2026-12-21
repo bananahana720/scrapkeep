@@ -36,7 +36,8 @@ def frame(axis):
     return a, u, a.cross(u).normalized()
 
 
-def flange(b, mat, at, axis, r_in, r_out, thick, color, segs, bolts=0, bolt_r=0.1, bolt_color=None, bolt_mat=None):
+def flange(b, mat, at, axis, r_in, r_out, thick, color, segs, bolts=0, bolt_r=0.1, bolt_color=None, bolt_mat=None,
+           drip_mat=None, drip_color=None):
     """A bolted rim round a pipe end."""
     a, u, v = frame(axis)
     at = V(at)
@@ -52,20 +53,45 @@ def flange(b, mat, at, axis, r_in, r_out, thick, color, segs, bolts=0, bolt_r=0.
             j = (k + 1) % segs
             faces.append(b.bm.faces.new((verts[i][k], verts[i][j], verts[(i + 1) % 4][j], verts[(i + 1) % 4][k])))
     b.p.paint(faces, mat, color)
+    down = V(0, -1, 0) + a * a.y
+    down = down.normalized() if down.length > 0.2 else None
+
+    def on_rim(q):
+        return r_in + 0.01 <= (q - at - a * (q - at).dot(a)).length <= r_out - 0.005
+
     for k in range(bolts):
         t = TAU * (k + 0.5) / bolts
         p = at + (u * math.cos(t) + v * math.sin(t)) * ((r_in + r_out) / 2 + (r_out - r_in) * 0.08)
         for s in (-1, 1):
-            b.rivet(bolt_mat or mat, p + a * (s * thick / 2), a * s, bolt_r, bolt_color or color, h=bolt_r, sides=6)
+            face = p + a * (s * thick / 2)
+            drip = None
+            if down is not None:
+                run = bolt_r * (2.6 + 1.6 * noise("run", k, s, int(at.z * 10)))
+                while run > bolt_r * 1.4 and not on_rim(face + down * run):
+                    run -= bolt_r * 0.3
+                if on_rim(face + down * run):
+                    top = face + a * (s * 0.006)
+                    drip = [(top + down * bolt_r * 0.8, bolt_r * 0.55), (top + down * run, 0.0)]
+            b.bolt(bolt_mat or mat, face, a * s, bolt_r, bolt_color or color, drip=drip, drip_color=drip_color,
+                   drip_mat=drip_mat)
     return faces
 
 
-# Seven-segment strokes in a 1 x 2 cell, broken at the joints like a stencil.
-STROKES = {"a": ((0.1, 2.0), (0.9, 2.0)), "b": ((1.0, 1.9), (1.0, 1.1)), "c": ((1.0, 0.9), (1.0, 0.1)),
-           "d": ((0.1, 0.0), (0.9, 0.0)), "e": ((0.0, 0.9), (0.0, 0.1)), "f": ((0.0, 1.9), (0.0, 1.1)),
-           "g": ((0.1, 1.0), (0.9, 1.0))}
-DIGITS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc",
-          "8": "abcdefg", "9": "abcdfg"}
+def arc(cx, cy, rx, ry, a0, a1, steps=6):
+    return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / steps)),
+             cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / steps))) for i in range(steps + 1)]
+
+
+# Brush paths through a 1 x 2 cell, broken where a cut stencil needs its bridges.
+DIGITS = {
+    "1": [[(0.18, 1.48), (0.3, 1.68), (0.46, 1.8)], [(0.67, 1.86), (0.67, 0.06)]],
+    "4": [[(0.56, 1.88), (0.14, 0.98), (0.09, 0.8), (0.14, 0.66), (0.28, 0.61), (0.5, 0.61)],
+          [(0.76, 1.92), (0.76, 0.06)], [(0.98, 0.61), (1.08, 0.61)]],
+    "7": [[(0.06, 1.84), (0.64, 1.84), (0.8, 1.81), (0.9, 1.71), (0.9, 1.56), (0.74, 1.22)],
+          [(0.62, 0.96), (0.3, 0.08)]],
+    "8": [arc(0.5, 1.48, 0.33, 0.37, 112, 248), arc(0.5, 1.48, 0.33, 0.37, -68, 68),
+          arc(0.5, 0.56, 0.39, 0.41, 112, 248), arc(0.5, 0.56, 0.39, 0.41, -68, 68)],
+}
 
 
 def stencil(b, text, z_mid, angle, height=1.3, color=None, r=WR):
@@ -74,30 +100,57 @@ def stencil(b, text, z_mid, angle, height=1.3, color=None, r=WR):
     cell = height / 2.0
     width, gap = cell, cell * 0.55
     total = len(text) * width + (len(text) - 1) * gap
-    thick = cell * 0.24
+    half = 0.14
+    enamel = color or kit.ENAMEL
 
-    def on(z, up):
-        a = math.radians(angle) + (height / 2 - up) / r
-        return V((r + 0.012) * math.sin(a), (r + 0.012) * math.cos(a), z)
+    def on(left, q, out):
+        a = math.radians(angle) + (height / 2 - q[1] * cell) / r
+        return V((r + out) * math.sin(a), (r + out) * math.cos(a), left - q[0] * cell)
+
+    def along(path):
+        fine = [path[0]]
+        for p, q in zip(path, path[1:]):
+            n = max(1, int(math.ceil(math.dist(p, q) / 0.4)))
+            fine += [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(1, n + 1)]
+        return fine
 
     for i, ch in enumerate(text):
         # Reading left to right from +x runs towards -z.
         left = z_mid + total / 2 - i * (width + gap)
-        for key in DIGITS[ch]:
-            (x0, y0), (x1, y1) = STROKES[key]
-            if y0 == y1:
-                lo, hi = sorted((x0, x1))
-                za, zb = left - lo * cell, left - hi * cell
-                h0, h1 = y0 * cell - thick / 2, y0 * cell + thick / 2
-                b.face("paint", [on(za, h0), on(zb, h0), on(zb, h1), on(za, h1)], color or kit.ENAMEL)
-            else:
-                lo, hi = sorted((y0, y1))
-                z = left - x0 * cell
-                za, zb = z + thick / 2, z - thick / 2
-                for s in range(2):
-                    h0 = (lo + (hi - lo) * s / 2) * cell
-                    h1 = (lo + (hi - lo) * (s + 1) / 2) * cell
-                    b.face("paint", [on(za, h0), on(zb, h0), on(zb, h1), on(za, h1)], color or kit.ENAMEL)
+        for s, path in enumerate(DIGITS[ch]):
+            pts = along(path)
+            dirs = []
+            for p, q in zip(pts, pts[1:]):
+                d = math.dist(p, q)
+                dirs.append(((q[0] - p[0]) / d, (q[1] - p[1]) / d))
+            rims = []
+            for k, p in enumerate(pts):
+                t0, t1 = dirs[max(k - 1, 0)], dirs[min(k, len(dirs) - 1)]
+                tx, ty = t0[0] + t1[0], t0[1] + t1[1]
+                d = math.hypot(tx, ty)
+                nx, ny = -ty / d, tx / d
+                w = half / max(0.6, nx * -t0[1] + ny * t0[0])
+                rims.append(((p[0] - nx * w, p[1] - ny * w), (p[0] + nx * w, p[1] + ny * w)))
+            tone = mix(enamel, "7f9a8e", 0.4 * noise("wear", ch, int(z_mid), i, s))
+            for k in range(len(pts) - 1):
+                (lo0, hi0), (lo1, hi1) = rims[k], rims[k + 1]
+                b.face("paint", [on(left, q, 0.012) for q in (lo0, lo1, hi1, hi0)], tone)
+            # Rounded ends.
+            for end, sign, t in ((0, -1.0, dirs[0]), (len(pts) - 1, 1.0, dirs[-1])):
+                p, (lo, hi) = pts[end], rims[end]
+                tx, ty = t[0] * sign, t[1] * sign
+                nose = [(p[0] + tx * half * 0.8 + (q[0] - p[0]) * 0.55, p[1] + ty * half * 0.8 + (q[1] - p[1]) * 0.55)
+                        for q in (lo, hi)]
+                fan = [lo, nose[0], nose[1], hi] if sign > 0 else [hi, nose[1], nose[0], lo]
+                b.face("paint", [on(left, q, 0.012) for q in fan], tone)
+            # Flaked paint: the pipe's own teal showing through.
+            if noise("chip", ch, int(z_mid), i, s) > 0.45:
+                k = int(noise("where", ch, i, s) * (len(pts) - 1))
+                cx = pts[k][0] + (noise("cx", ch, i, s) - 0.5) * half
+                cy = pts[k][1] + (noise("cy", ch, i, s) - 0.5) * half
+                flake = [(cx + 0.09 * math.cos(TAU * j / 5) * (0.4 + noise("f", ch, i, s, j)),
+                          cy + 0.09 * math.sin(TAU * j / 5) * (0.4 + noise("g", ch, i, s, j))) for j in range(5)]
+                b.face("teal_paint", [on(left, q, 0.017) for q in flake], kit.TEAL)
 
 
 def water_paint(pos, c):
@@ -112,7 +165,8 @@ def water_body(b, path, segs=24):
 
 
 def water_flange(b, at, axis, segs=24, bolts=14):
-    flange(b, "teal_paint", at, axis, WR - 0.18, WR + 0.3, 0.3, kit.TEAL_DARK, segs, bolts, 0.12, "c9c4b4", "paint")
+    flange(b, "teal_paint", at, axis, WR - 0.18, WR + 0.3, 0.3, kit.TEAL_DARK, segs, bolts, 0.12,
+           shade(kit.TEAL_DARK, 1.12), drip_mat="paint", drip_color="7d5a40")
 
 
 def water_straight():
@@ -136,7 +190,7 @@ def water_straight():
         b.face("paint", [shoulder(5.3, 59 - 4 * k, 0.03), shoulder(4.7 + 0.15 * k, 59 - 4 * k, 0.03),
                          shoulder(4.7 + 0.15 * k, 57.6 - 4 * k, 0.03), shoulder(5.3, 57.6 - 4 * k, 0.03)], "6b5322")
     for z, a in ((4.62, 63.5), (5.38, 63.5), (4.62, 46.5), (5.38, 46.5)):
-        b.rivet("paint", shoulder(z, a), shoulder(0, a, 0), 0.04, "e2c070")
+        b.bolt("paint", shoulder(z, a), shoulder(0, a, 0), 0.05, "b08a40")
     kit.node("End", (0, 0, 10.0), root)
     b.done(parent=root)
     kit.finish(root, "ph_water_pipe_straight.glb", 2000, 2)
@@ -179,13 +233,13 @@ def water_collar():
     b.tube("teal_paint", [V(0, 0, -0.45), V(0, 0, 0.45)], WR + 0.14, 24, kit.TEAL_DARK, caps=False)
     for z in (-0.5, 0.5):
         flange(b, "teal_paint", (0, 0, z), (0, 0, 1), WR - 0.02, WR + 0.34, 0.2, kit.TEAL_DARK, 24, 16, 0.1,
-               "c9c4b4", "paint")
+               shade(kit.TEAL_DARK, 1.12), drip_mat="paint", drip_color="7d5a40")
     for k in range(6):
         t = TAU * k / 6 + 0.25
         d = V(math.cos(t), math.sin(t), 0)
         b.beam("paint", d * (WR + 0.24) + V(0, 0, -0.6), d * (WR + 0.24) + V(0, 0, 0.6), 0.09, color="b9b4a4")
         for z in (-0.62, 0.62):
-            b.rivet("paint", d * (WR + 0.24) + V(0, 0, z), (0, 0, z), 0.1, "8a857a", sides=6)
+            b.bolt("paint", d * (WR + 0.24) + V(0, 0, z), (0, 0, z), 0.1, "77736a")
     b.tint(b.all_faces(), water_paint)
     b.done(parent=root)
     kit.finish(root, "ph_water_pipe_collar.glb", 2000, 2)
@@ -197,8 +251,9 @@ def water_split():
         b = Build(name)
         cols, rows = 12, 10
         outer, inner = [], []
+        # Rows run towards -z: that way up, with j to the right, the outer skin faces out.
         for i in range(rows + 1):
-            z = 0.3 + 9.4 * i / rows
+            z = 9.7 - 9.4 * i / rows
             tear_lo = (noise("split", round(mid_deg - 90) % 360, i) - 0.5) * 22.0
             tear_hi = (noise("split", round(mid_deg + 90) % 360, i) - 0.5) * 22.0
             row_o, row_i = [], []
@@ -228,8 +283,9 @@ def water_split():
             tip = d * (WR - 0.05) + V(0, 0, z1 + (z1 - z0) * (1.0 + 3.0 * noise(key, "l", k)))
             base = d * (WR - 0.05) + V(0, 0, z1)
             lift = d * 0.12
-            b.poly_solid("teal_paint", [base - side + lift, base + side + lift, tip + lift * 2.2],
-                         [base - side, base + side, tip + lift], kit.TEAL_DARK)
+            one, two = (side, -side) if z1 > z0 else (-side, side)
+            b.poly_solid("teal_paint", [base + one + lift, base + two + lift, tip + lift * 2.2],
+                         [base + one, base + two, tip + lift], kit.TEAL_DARK)
     b.done(parent=root)
     kit.finish(root, "ph_water_pipe_split.glb", 6000, 23)
 
@@ -298,7 +354,7 @@ def hanger_chain(b, z):
     chain(b, 0.0, z, SR + 0.05, HANG - 0.2)
     b.box("hot_steel", (0.9, 0.16, 0.5), (0, HANG - 0.1, z), kit.RUST_DARK)
     for x in (-0.3, 0.3):
-        b.rivet("hot_steel", (x, HANG - 0.18, z), (0, -1, 0), 0.08, "b09a86")
+        b.bolt("hot_steel", (x, HANG - 0.18, z), (0, -1, 0), 0.09, shade(kit.RUST_DARK, 1.2))
 
 
 def hanger_bodge(b, z):
@@ -322,8 +378,9 @@ def steam_pipe(b, path, segs=12, inner=True):
         b.tube("hot_steel", list(reversed(path)), SR - 0.1, 10, "14100f", caps=False)
 
 
-def steam_flange(b, at, axis, bolts=6, color=kit.RUST):
-    flange(b, "hot_steel", at, axis, SR - 0.1, SR + 0.24, 0.16, color, 12, bolts, 0.09, "b8a393")
+def steam_flange(b, at, axis, bolts=5, color=kit.RUST):
+    flange(b, "hot_steel", at, axis, SR - 0.1, SR + 0.24, 0.16, color, 12, bolts, 0.09, shade(color, 1.14),
+           drip_color=shade(kit.RUST_DARK, 0.9))
 
 
 def steam_straight():
@@ -380,7 +437,7 @@ def steam_valve():
     b.cyl("hot_steel", (0, 1.5, 1.3), (0, 1.68, 1.3), 0.72, 12, kit.STEEL_DARK, smooth=False)
     for k in range(8):
         a = TAU * k / 8
-        b.nut("hot_steel", (0.6 * math.cos(a), 1.68, 1.3 + 0.6 * math.sin(a)), (0, 1, 0), 0.07, "b8a393")
+        b.nut("hot_steel", (0.6 * math.cos(a), 1.68, 1.3 + 0.6 * math.sin(a)), (0, 1, 0), 0.07, "857872")
     for x in (-0.42, 0.42):
         b.beam("hot_steel", (x, 1.65, 1.3), (x * 0.55, 2.5, 1.3), 0.14, color=kit.STEEL_DARK)
     b.box("hot_steel", (0.75, 0.16, 0.3), (0, 2.5, 1.3), kit.STEEL_DARK)

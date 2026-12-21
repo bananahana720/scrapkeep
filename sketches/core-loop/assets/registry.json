@@ -42307,7 +42307,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/ph_boiler.py",
     "note": "Plate1..Plate5 and the Firebox left standing with its door open; visual only."
-   }
+   },
+   "exception": {
+    "tris": 7000
+   },
+   "exception_why": "One-off wreck the player stands in front of after the first stage's biggest smash: a coal bed in the open firebox and six-sided bolt heads on the thrown plates; the recipe asserts the limit."
   },
   {
    "id": "ph_boiler_detail1",
@@ -42471,13 +42475,13 @@
    "loader": "none yet: placed by the Dam powerhouse level data (design A)",
    "provenance": {
     "recipe": "tools/blender/world_one/ph_magnet_frame.py",
-    "note": "The trappers' magnet on its gantry; LegL, LegR, Beam, Magnet and Scrap."
+    "note": "The trappers' magnet on its gantry; LegL and LegR with their _Lower halves, Beam, Magnet and Scrap."
    },
    "exception": {
-    "tris": 4500,
-    "draws": 5
+    "tris": 4800,
+    "draws": 7
    },
-   "exception_why": "One-off smashable camp whose five parts fold separately; the recipe asserts both limits."
+   "exception_why": "One-off smashable camp: seven parts that move on their own (two leg halves a side, beam, magnet, loose scrap) and six-sided bolt heads; the recipe asserts both limits."
   },
   {
    "id": "ph_magnet_frame_folded",

@@ -15,8 +15,8 @@ import math
 import os
 import sys
 
-import bmesh
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import common
@@ -29,6 +29,7 @@ common.SLOTS.update({
     "sluice_iron": {"vc": True, "rough": 0.75, "metal": 0.35},
     "fire_glow": {"color": "ff7a1e", "emit": 3.0, "rough": 0.4},
     "ember": {"color": "d8430c", "emit": 1.6, "rough": 0.6},
+    "ember_dim": {"color": "7a1c06", "emit": 0.7, "rough": 0.8},
 })
 
 TAU = math.tau
@@ -166,7 +167,7 @@ class Build:
         h = w if h is None else h
         ring = [side * (-w / 2) + up * (-h / 2), side * (w / 2) + up * (-h / 2),
                 side * (w / 2) + up * (h / 2), side * (-w / 2) + up * (h / 2)]
-        return self.poly_solid(mat, [b + r for r in ring], [a + r for r in ring], color)
+        return self.poly_solid(mat, [a + r for r in ring], [b + r for r in ring], color)
 
     def tube(self, mat, path, radius, segs, color, caps=True, smooth=True, color_at=None):
         """A round sweep along a polyline. radius is a number or one per point."""
@@ -258,17 +259,79 @@ class Build:
             self.p.paint([f], mat, edge_color if edge_color is not None else color)
         return faces
 
-    def rivet(self, mat, at, normal, r, color, h=None, sides=5):
-        """A domed rivet head standing on a surface."""
+    def bolt(self, mat, at, normal, r, color, h=None, drip=None, drip_color=None, drip_mat=None):
+        """A low six-sided head with a flat top standing on a surface. drip lists points on that
+        surface, from just under the head downwards, for the rust running off it: pairs of
+        (centre, half width); the last one is the point of the run."""
         at, n = V(at), V(normal).normalized()
-        u = n.orthogonal().normalized()
+        u = V(0, 1, 0).cross(n)
+        u = u.normalized() if u.length > 1e-4 else V(1, 0, 0)
         v = n.cross(u)
-        h = r * 0.75 if h is None else h
-        base = [self.bm.verts.new(g(at - n * r * 0.2 + (u * math.cos(TAU * k / sides) + v * math.sin(TAU * k / sides)) * r))
-                for k in range(sides)]
-        tip = self.bm.verts.new(g(at + n * h))
-        faces = [self.bm.faces.new((base[k], base[(k + 1) % sides], tip)) for k in range(sides)]
-        faces.append(self.bm.faces.new(list(reversed(base))))
+        h = r * 0.5 if h is None else h
+
+        def ring(rad, out):
+            return [self.bm.verts.new(g(at + n * out + (u * math.cos(TAU * (k + 0.5) / 6)
+                                                        + v * math.sin(TAU * (k + 0.5) / 6)) * rad))
+                    for k in range(6)]
+
+        base, top = ring(r, -0.02), ring(r * 0.8, h)
+        sides = [self.bm.faces.new((base[k], base[(k + 1) % 6], top[(k + 1) % 6], top[k])) for k in range(6)]
+        cap = self.bm.faces.new(top)
+        self.p.paint(sides, mat, shade(color, 0.82))
+        self.p.paint([cap], mat, shade(color, 1.08))
+        faces = sides + [cap]
+        if drip:
+            faces += self.drip(drip_mat or mat, drip, n, drip_color or mix(color, RUST_DARK, 0.65))
+        return faces
+
+    def skin(self, faces):
+        """For standing things on a faceted surface: on(point, normal, lift) is where the line
+        through point along normal meets faces, lifted off it, or None where it misses."""
+        points, polys = [], []
+        for f in faces:
+            polys.append(list(range(len(points), len(points) + len(f.verts))))
+            points.extend(v.co.copy() for v in f.verts)
+        tree = BVHTree.FromPolygons(points, polys)
+
+        def on(at, normal, lift=0.0):
+            at, n = V(at), V(normal).normalized()
+            hit = tree.ray_cast(g(at + n * 0.5), -g(n), 1.1)[0]
+            return None if hit is None else V(hit.x, hit.z, -hit.y) + n * lift
+
+        return on
+
+    def drip(self, mat, path, normal, color):
+        """A thin run down a surface: (centre, half width) pairs, top first, ending in a point."""
+        n = V(normal).normalized()
+        across = V(0, 1, 0).cross(n)
+        across = across.normalized() if across.length > 1e-4 else V(1, 0, 0)
+        faces = []
+        for (c0, w0), (c1, w1) in zip(path, path[1:]):
+            c0, c1 = V(c0), V(c1)
+            pts = [c0 - across * w0, c1 - across * w1, c1 + across * w1, c0 + across * w0]
+            if w1 <= 0.0:
+                pts = [c0 - across * w0, c1, c0 + across * w0]
+            faces.append(self.face(mat, pts, color))
+        return faces
+
+    def lump(self, mat, at, size, key, color):
+        """An irregular eight-sided lump: coal, ash, clinker."""
+        at = V(at)
+        sx, sy, sz = size
+        turn = Matrix.Rotation(TAU * noise(key, "turn"), 3, "Y")
+        dirs = [V(1, 0, 0), V(0, 0, 1), V(-1, 0, 0), V(0, 0, -1), V(0, 1, 0), V(0, -1, 0)]
+        pts = []
+        for i, d in enumerate(dirs):
+            k = 0.7 + 0.6 * noise(key, i)
+            lean = V(noise(key, i, "x") - 0.5, noise(key, i, "y") - 0.5, noise(key, i, "z") - 0.5) * 0.5
+            q = turn @ (d + lean)
+            pts.append(at + V(q.x * sx, q.y * sy, q.z * sz) * k * 0.5)
+        verts = [self.bm.verts.new(g(q)) for q in pts]
+        faces = []
+        for i in range(4):
+            j = (i + 1) % 4
+            faces.append(self.bm.faces.new((verts[i], verts[4], verts[j])))
+            faces.append(self.bm.faces.new((verts[j], verts[5], verts[i])))
         self.p.paint(faces, mat, color)
         return faces
 
@@ -324,6 +387,43 @@ def node(name, at=(0, 0, 0), parent=None):
     return common.empty(name, loc=g(at), parent=parent)
 
 
+def inside_out(mesh):
+    """How many closed pieces of a mesh (welded by position) enclose negative volume. The textured
+    slots cull back faces in game, so such a piece draws only its far side."""
+    ids, faces = {}, []
+    for poly in mesh.polygons:
+        faces.append([ids.setdefault(tuple(round(x, 4) for x in mesh.vertices[i].co), len(ids))
+                      for i in poly.vertices])
+    at = {i: V(k) for k, i in ids.items()}
+    root = list(range(len(ids)))
+
+    def find(a):
+        while root[a] != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+
+    for f in faces:
+        for i in f[1:]:
+            root[find(f[0])] = find(i)
+    pieces = {}
+    for f in faces:
+        pieces.setdefault(find(f[0]), []).append(f)
+    bad = 0
+    for piece in pieces.values():
+        edges = {}
+        for f in piece:
+            for e in zip(f, f[1:] + f[:1]):
+                edges[e] = edges.get(e, 0) + 1
+        if any(edges.get((b, a), 0) != count for (a, b), count in edges.items()):
+            continue
+        centre = at[piece[0][0]]
+        volume = sum((at[f[0]] - centre).dot((at[f[i]] - centre).cross(at[f[i + 1]] - centre))
+                     for f in piece for i in range(1, len(f) - 1))
+        bad += volume < -1e-6
+    return bad
+
+
 def finish(root, filename, max_tris, max_draws):
     """Prints the counts, fails over budget, and writes assets/models/world_one/<filename>."""
     import bpy
@@ -340,6 +440,10 @@ def finish(root, filename, max_tris, max_draws):
             lo = V(*(min(a, b) for a, b in zip(lo, q)))
             hi = V(*(max(a, b) for a, b in zip(hi, q)))
     size = hi - lo
+    for o in common.tree(root):
+        if o.type == "MESH" and inside_out(o.data):
+            raise SystemExit("%s: %s holds %d closed shell(s) wound inside out" % (filename, o.name,
+                                                                                  inside_out(o.data)))
     print("PH_BUDGET %s tris=%d/%d draws=%d/%d size=%.2fx%.2fx%.2f lo=(%.2f,%.2f,%.2f) hi=(%.2f,%.2f,%.2f)"
           % (filename, tris, max_tris, draws, max_draws, size.x, size.y, size.z, *lo, *hi))
     if tris > max_tris or draws > max_draws:
