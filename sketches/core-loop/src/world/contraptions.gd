@@ -1020,7 +1020,8 @@ const GLAZE_FINISHES := {
 	"wind": "res://assets/park/wind_glaze.tres",
 }
 const SHEEN_STEP_M := 2.0
-const SHEEN_LIFT := 0.14
+const SHEEN_COLS := 4
+const SHEEN_LIFT := 0.16
 
 
 static func glaze_material_for(finish: String) -> Material:
@@ -1029,19 +1030,85 @@ static func glaze_material_for(finish: String) -> Material:
 	return load(String(GLAZE_FINISHES[finish])) as Material
 
 
+static func _group_glaze_chains(strips: Array) -> Array:
+	var chains: Array = []
+	var cur: Array = []
+	for s_var in strips:
+		var s: Dictionary = s_var
+		if not cur.is_empty():
+			var prev: Dictionary = cur[cur.size() - 1]
+			var p_end: Vector2 = (prev["centre"] as Vector2) + (prev["along"] as Vector2) * float(prev["half"])
+			var s_start: Vector2 = (s["centre"] as Vector2) - (s["along"] as Vector2) * float(s["half"])
+			var dot_a := (prev["along"] as Vector2).dot(s["along"] as Vector2)
+			if p_end.distance_to(s_start) > 22.0 or dot_a < 0.25:
+				chains.append(_sample_glaze_chain(cur))
+				cur = []
+		cur.append(s)
+	if not cur.is_empty():
+		chains.append(_sample_glaze_chain(cur))
+	return chains
+
+
+static func _catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+
+
+static func _sample_glaze_chain(chain_strips: Array) -> Dictionary:
+	# Build control points: start end of first strip, all strip centres, end of last strip.
+	var ctrl_p: Array[Vector2] = []
+	var ctrl_in: Array[float] = []
+	var ctrl_out: Array[float] = []
+	var first: Dictionary = chain_strips[0]
+	ctrl_p.append((first["centre"] as Vector2) - (first["along"] as Vector2) * float(first["half"]))
+	ctrl_in.append(float(first["inner"]))
+	ctrl_out.append(float(first["outer"]))
+	for s_var in chain_strips:
+		var s: Dictionary = s_var
+		ctrl_p.append(s["centre"] as Vector2)
+		ctrl_in.append(float(s["inner"]))
+		ctrl_out.append(float(s["outer"]))
+	var last: Dictionary = chain_strips[chain_strips.size() - 1]
+	ctrl_p.append((last["centre"] as Vector2) + (last["along"] as Vector2) * float(last["half"]))
+	ctrl_in.append(float(last["inner"]))
+	ctrl_out.append(float(last["outer"]))
+
+	var pts: Array[Vector2] = []
+	var ins: Array[float] = []
+	var outs: Array[float] = []
+	var n_ctrl := ctrl_p.size()
+	for i in n_ctrl - 1:
+		var p1 := ctrl_p[i]
+		var p2 := ctrl_p[i + 1]
+		var p0 := p1 - (p2 - p1) if i == 0 else ctrl_p[i - 1]
+		var p3 := p2 + (p2 - p1) if i + 2 >= n_ctrl else ctrl_p[i + 2]
+		var seg_len := p1.distance_to(p2)
+		var steps := maxi(1, ceili(seg_len / SHEEN_STEP_M))
+		var start_k := 0 if i == 0 else 1
+		for k in range(start_k, steps + 1):
+			var t := float(k) / float(steps)
+			pts.append(_catmull_rom(p0, p1, p2, p3, t))
+			ins.append(lerpf(ctrl_in[i], ctrl_in[i + 1], t))
+			outs.append(lerpf(ctrl_out[i], ctrl_out[i + 1], t))
+
+	var arcs: Array[float] = [0.0]
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i].distance_to(pts[i - 1])
+		arcs.append(total)
+	return {"pts": pts, "ins": ins, "outs": outs, "arcs": arcs, "total": total}
+
+
 func _start_glaze_sheen(strips: Array, finish: String) -> void:
 	_glaze_job = {
-		"strips": strips,
+		"chains": _group_glaze_chains(strips),
 		"finish": finish,
 		"phase": "build",
-		"strip_idx": 0,
-		"x_idx": 0,
-		"z_idx": 0,
-		"x_lo": 0,
-		"x_hi": 0,
-		"z_lo": 0,
-		"z_hi": 0,
-		"corners": {},
+		"chain_idx": 0,
+		"side_idx": 0,
+		"row_idx": 0,
+		"row_base": 0,
 		"verts": PackedVector3Array(),
 		"normals": PackedVector3Array(),
 		"uvs": PackedVector2Array(),
@@ -1050,127 +1117,100 @@ func _start_glaze_sheen(strips: Array, finish: String) -> void:
 	}
 
 
-func _glaze_vertex_attrs(strip: Dictionary, along: Vector2, side: Vector2, wx: float, wz: float) -> Dictionary:
-	var rel := Vector2(wx, wz) - (strip["centre"] as Vector2)
-	var u := rel.dot(along)
-	var v_abs := absf(rel.dot(side))
-	var half: float = float(strip["half"])
-	var inner: float = float(strip["inner"])
-	var outer: float = float(strip["outer"])
-	var width := maxf(outer - inner, 0.001)
-	var across := clampf((v_abs - inner) / width, 0.0, 1.0)
-	var edge_m := minf(minf(v_abs - inner, outer - v_abs), half - absf(u))
-	return {
-		"pos": ground.call(wx, wz, SHEEN_LIFT) as Vector3,
-		"uv": Vector2(across, u),
-		"uv2": Vector2(edge_m, half),
-	}
-
-
 func _step_glaze_job(deadline: int) -> void:
 	if _glaze_job.is_empty():
 		return
-	var step := SHEEN_STEP_M
-	var strips: Array = _glaze_job["strips"]
+	var chains: Array = _glaze_job["chains"]
 	var verts: PackedVector3Array = _glaze_job["verts"]
 	var normals: PackedVector3Array = _glaze_job["normals"]
 	var uvs: PackedVector2Array = _glaze_job["uvs"]
 	var uv2s: PackedVector2Array = _glaze_job["uv2s"]
 	var indices: PackedInt32Array = _glaze_job["indices"]
-	var corners: Dictionary = _glaze_job["corners"]
 	if String(_glaze_job.get("phase", "build")) == "build":
-		var offsets := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]
-		while int(_glaze_job["strip_idx"]) < strips.size():
-			var strip: Dictionary = strips[int(_glaze_job["strip_idx"])]
-			var along: Vector2 = strip["along"]
-			var side := Vector2(along.y, -along.x)
-			var half: float = float(strip["half"])
-			var inner: float = float(strip["inner"])
-			var outer: float = float(strip["outer"])
-			var c: Vector2 = strip["centre"]
-			if int(_glaze_job["x_hi"]) == int(_glaze_job["x_lo"]) and int(_glaze_job["z_hi"]) == int(_glaze_job["z_lo"]):
-				var ext_x := absf(along.x) * (half + step) + absf(side.x) * (outer + step)
-				var ext_z := absf(along.y) * (half + step) + absf(side.y) * (outer + step)
-				_glaze_job["x_lo"] = floori((c.x - ext_x) / step)
-				_glaze_job["x_hi"] = ceili((c.x + ext_x) / step)
-				_glaze_job["z_lo"] = floori((c.y - ext_z) / step)
-				_glaze_job["z_hi"] = ceili((c.y + ext_z) / step)
-				_glaze_job["z_idx"] = int(_glaze_job["z_lo"])
-				_glaze_job["x_idx"] = int(_glaze_job["x_lo"])
-				corners.clear()
-			var x_lo: int = int(_glaze_job["x_lo"])
-			var x_hi: int = int(_glaze_job["x_hi"])
-			var z_hi: int = int(_glaze_job["z_hi"])
-			var zi: int = int(_glaze_job["z_idx"])
-			while zi < z_hi:
-				var xi: int = int(_glaze_job["x_idx"])
-				while xi < x_hi:
-					var cell_c := (Vector2(xi, zi) + Vector2(0.5, 0.5)) * step - c
-					var across_c := absf(cell_c.dot(side))
-					if absf(cell_c.dot(along)) <= half + step and across_c >= inner - step and across_c <= outer + step:
-						var ci: Array[int] = []
-						ci.resize(6)
-						for oi in 6:
-							var key := Vector2i(xi, zi) + (offsets[oi] as Vector2i)
-							if not corners.has(key):
-								var attrs := _glaze_vertex_attrs(strip, along, side, float(key.x) * step, float(key.y) * step)
-								corners[key] = verts.size()
-								verts.append(attrs["pos"])
-								normals.append(Vector3.UP)
-								uvs.append(attrs["uv"])
-								uv2s.append(attrs["uv2"])
-							ci[oi] = int(corners[key])
-						for t in 2:
-							var i0 := ci[t * 3]
-							var i1 := ci[t * 3 + 1]
-							var i2 := ci[t * 3 + 2]
-							var cross := (verts[i1] - verts[i0]).cross(verts[i2] - verts[i0])
-							if cross.y > 0.0:
-								var tmp_i := i1
-								i1 = i2
-								i2 = tmp_i
-								cross = -cross
-							var n := (-cross).normalized() if cross.length_squared() > 0.00001 else Vector3.UP
-							indices.append(i0)
-							indices.append(i1)
-							indices.append(i2)
-							normals[i0] = n
-							normals[i1] = n
-							normals[i2] = n
-					xi += 1
-					if (xi & 7) == 0 and deadline >= 0 and Time.get_ticks_usec() >= deadline:
-						_glaze_job["x_idx"] = xi
-						_glaze_job["z_idx"] = zi
-						_glaze_job["verts"] = verts
-						_glaze_job["normals"] = normals
-						_glaze_job["uvs"] = uvs
-						_glaze_job["uv2s"] = uv2s
-						_glaze_job["indices"] = indices
-						_glaze_job["corners"] = corners
-						return
-				zi += 1
-				_glaze_job["z_idx"] = zi
-				_glaze_job["x_idx"] = x_lo
-				if deadline >= 0 and Time.get_ticks_usec() >= deadline:
-					_glaze_job["verts"] = verts
-					_glaze_job["normals"] = normals
-					_glaze_job["uvs"] = uvs
-					_glaze_job["uv2s"] = uv2s
-					_glaze_job["indices"] = indices
-					_glaze_job["corners"] = corners
-					return
-			_glaze_job["strip_idx"] = int(_glaze_job["strip_idx"]) + 1
-			_glaze_job["x_lo"] = 0
-			_glaze_job["x_hi"] = 0
-			_glaze_job["z_lo"] = 0
-			_glaze_job["z_hi"] = 0
+		var cols := SHEEN_COLS
+		var stride := cols + 1
+		while int(_glaze_job["chain_idx"]) < chains.size():
+			var chain: Dictionary = chains[int(_glaze_job["chain_idx"])]
+			var pts: Array = chain["pts"]
+			var ins: Array = chain["ins"]
+			var outs: Array = chain["outs"]
+			var arcs: Array = chain["arcs"]
+			var total: float = float(chain["total"])
+			var n_pts := pts.size()
+			if n_pts >= 2:
+				while int(_glaze_job["side_idx"]) < 2:
+					var sign_v := -1.0 if int(_glaze_job["side_idx"]) == 0 else 1.0
+					var ri: int = int(_glaze_job["row_idx"])
+					var prev_base: int = int(_glaze_job["row_base"])
+					while ri < n_pts:
+						var p: Vector2 = pts[ri]
+						var p_prev: Vector2 = pts[maxi(0, ri - 1)]
+						var p_next: Vector2 = pts[mini(n_pts - 1, ri + 1)]
+						var tan_v := p_next - p_prev
+						var along := tan_v.normalized() if tan_v.length_squared() > 0.00001 else Vector2.DOWN
+						var side := Vector2(along.y, -along.x) * sign_v
+						var inner: float = float(ins[ri])
+						var outer: float = float(outs[ri])
+						var width := maxf(outer - inner, 0.001)
+						var arc_m: float = float(arcs[ri])
+						var end_m := minf(arc_m, total - arc_m)
+						var row_base := verts.size()
+						for c in stride:
+							var across := float(c) / float(cols)
+							var v_dist := lerpf(inner, outer, across)
+							var wp := p + side * v_dist
+							verts.append(ground.call(wp.x, wp.y, SHEEN_LIFT) as Vector3)
+							normals.append(Vector3.UP)
+							uvs.append(Vector2(across, arc_m))
+							var side_m := minf(across * width, (1.0 - across) * width)
+							uv2s.append(Vector2(minf(side_m, end_m), total * 0.5))
+						if ri > 0:
+							for c in cols:
+								var a := prev_base + c
+								var b := prev_base + c + 1
+								var d := row_base + c
+								var e := row_base + c + 1
+								for tri in [[a, b, d], [b, e, d]]:
+									var i0: int = tri[0]
+									var i1: int = tri[1]
+									var i2: int = tri[2]
+									var cross := (verts[i1] - verts[i0]).cross(verts[i2] - verts[i0])
+									if cross.y > 0.0:
+										var tmp_i := i1
+										i1 = i2
+										i2 = tmp_i
+										cross = -cross
+									var n := (-cross).normalized() if cross.length_squared() > 0.00001 else Vector3.UP
+									indices.append(i0)
+									indices.append(i1)
+									indices.append(i2)
+									normals[i0] = n
+									normals[i1] = n
+									normals[i2] = n
+						prev_base = row_base
+						ri += 1
+						if (ri & 3) == 0 and deadline >= 0 and Time.get_ticks_usec() >= deadline:
+							_glaze_job["row_idx"] = ri
+							_glaze_job["row_base"] = prev_base
+							_glaze_job["verts"] = verts
+							_glaze_job["normals"] = normals
+							_glaze_job["uvs"] = uvs
+							_glaze_job["uv2s"] = uv2s
+							_glaze_job["indices"] = indices
+							return
+					_glaze_job["side_idx"] = int(_glaze_job["side_idx"]) + 1
+					_glaze_job["row_idx"] = 0
+					_glaze_job["row_base"] = 0
+			_glaze_job["chain_idx"] = int(_glaze_job["chain_idx"]) + 1
+			_glaze_job["side_idx"] = 0
+			_glaze_job["row_idx"] = 0
+			_glaze_job["row_base"] = 0
 		_glaze_job["phase"] = "commit"
 		_glaze_job["verts"] = verts
 		_glaze_job["normals"] = normals
 		_glaze_job["uvs"] = uvs
 		_glaze_job["uv2s"] = uv2s
 		_glaze_job["indices"] = indices
-		_glaze_job["corners"] = {}
 		if deadline >= 0:
 			return
 	var finish: String = String(_glaze_job["finish"])
