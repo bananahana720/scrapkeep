@@ -331,6 +331,8 @@ func _run_play_action(action: String) -> void:
 	match action:
 		"resume":
 			if flow != null:
+				# A cleared entrance can resume directly in the arena without stage_entered.
+				_ensure_boss()
 				flow.resume_run()
 		"camp":
 			if screens != null:
