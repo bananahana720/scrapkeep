@@ -23,7 +23,10 @@ void vertex() {
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec2 p = world_point.xz;
 	float time = TIME * water_flow_scale;
 	vec2 bend = reach;

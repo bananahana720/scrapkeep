@@ -1,6 +1,7 @@
 extends Node
 
 
+const SimClock := preload("res://src/core/sim_clock.gd")
 const PAD_LOST := "Controller disconnected"
 const CLICK_GUARD_MS := 250
 
@@ -76,7 +77,7 @@ func focus_back() -> void:
 		_owed = false
 	var menu = _menu()
 	if menu != null and menu.is_open():
-		guard_until_ms = Time.get_ticks_msec() + CLICK_GUARD_MS
+		guard_until_ms = SimClock.display_msec() + CLICK_GUARD_MS
 
 
 func pad_changed(device: int, connected: bool) -> void:
@@ -93,7 +94,7 @@ func pad_changed(device: int, connected: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.2):
 		_pad = event.device
-	elif event is InputEventMouseButton and event.pressed and Time.get_ticks_msec() < guard_until_ms:
+	elif event is InputEventMouseButton and event.pressed and SimClock.display_msec() < guard_until_ms:
 		get_viewport().set_input_as_handled()
 
 

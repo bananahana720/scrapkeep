@@ -581,7 +581,12 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			_throw(_shards, p, at, dir, speed, FAMILY_BY_TIER.get(p.tier, "scrap"))
 		_throw(_puffs, p, at, Vector3.UP, 0.0, "puff")
 		if _sfx.is_valid():
-			_sfx.call(Kit.sfx_id(p.tier), at)
+			var hit_power := clampf((speed / maxf(_live_cruise(), 1.0)) * 0.7 + float(p.tier + maxi(resolved_heft, 1)) * 0.12, 0.25, 1.5)
+			var mat_sfx := Kit.sfx_id_for(p.tier, p.family)
+			if _sfx.get_argument_count() >= 3:
+				_sfx.call(mat_sfx, at, hit_power)
+			else:
+				_sfx.call(mat_sfx, at)
 		if _weight.is_valid():
 			_weight.call(p.tier, at)
 	_shrapnel(p, at, dir, speed, radial, high_energy, source)
@@ -1020,9 +1025,17 @@ func _sfx_of(ctx: Variant) -> Callable:
 	if audio == null:
 		audio = _chain(ctx, ["root", "presentation", "audio"], null)
 	if audio is Object and (audio as Object).has_method("play_at"):
-		return func(id: String, at: Vector3) -> void: (audio as Object).call("play_at", "destructible_shatter", at, 0.0, 1.0, "SFX", id)
+		return func(id: String, at: Vector3, power := 0.8) -> void:
+			var t := clampf((power - 0.25) / 1.25, 0.0, 1.0)
+			var gain_db := lerpf(-4.0, 3.5, t)
+			var pitch := lerpf(1.12, 0.84, t)
+			(audio as Object).call("play_at", "destructible_shatter", at, gain_db, pitch, "SFX", id)
+			if t >= 0.55:
+				(audio as Object).call("play_at", "destructible_shatter", at, lerpf(-9.0, -2.5, t), lerpf(1.0, 0.78, t), "SFX", "chunk_low")
 	if audio is Object and (audio as Object).has_method("play"):
-		return func(id: String, _at: Vector3) -> void: (audio as Object).call("play", "destructible_shatter", 0.0, 1.0, "SFX", id)
+		return func(id: String, _at: Vector3, power := 0.8) -> void:
+			var t := clampf((power - 0.25) / 1.25, 0.0, 1.0)
+			(audio as Object).call("play", "destructible_shatter", lerpf(-4.0, 3.5, t), lerpf(1.12, 0.84, t), "SFX", id)
 	return Callable()
 
 

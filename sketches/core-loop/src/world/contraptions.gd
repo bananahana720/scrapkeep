@@ -4,6 +4,9 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SteamCycle := preload("res://src/world/steam_cycle.gd")
+const GuideMarks := preload("res://src/world/guide_marks.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -11,6 +14,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -192,11 +196,26 @@ static func _styled_solid(color: Color, emit := 0.0) -> StandardMaterial3D:
 	return mat
 
 
+static func _rising_air_mat(half_h: float, alpha := 0.48, speed := 1.9) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = RisingAirShader
+	mat.set_shader_parameter("tint", Color(0.90, 0.96, 0.94, 1.0))
+	mat.set_shader_parameter("alpha", alpha)
+	mat.set_shader_parameter("half_height", maxf(half_h, 0.5))
+	mat.set_shader_parameter("speed", speed)
+	return mat
+
+
 static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D:
 	var mat := Palette.unshaded(color)
 	mat.albedo_texture = Palette.painted_texture()
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3.ONE / tile_m
+	if color.a < 1.0:
+		# Steam columns signal lift from the approach, not from inside.
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mat.distance_fade_min_distance = 4.0
+		mat.distance_fade_max_distance = 8.0
 	return mat
 
 
@@ -288,12 +307,6 @@ const LAUNCHER_SNAP_SCALE := 2.0
 const VALVE_BITE_R := 1.35
 const VALVE_YANK_MIN_SPEED := 7.0
 const WALL_BITE_R := 1.4
-const GUIDE_BEAD_SPACING_M := 8.5
-const GUIDE_BEAD_SCALE := 1.45
-const GUIDE_BEAD_MAX := 24
-const ARC_BEAD_COUNT := 22
-const ARC_BEAD_MAX_SCALE := 2.15
-const ARC_BEAD_MIN_SCALE := 1.35
 const MAST_MIN_H := 1.2
 const MAST_MAX_H := 55.0
 const GRAPPLE_POP_SPEED := 6.0
@@ -328,21 +341,16 @@ var _copper_mat: Material
 var _ring_mat: Material
 var _hook_mat: Material
 var _steam_mat: Material
-var _guide_mat: StandardMaterial3D
-var _chevron_mat: StandardMaterial3D
-var _arc_mat: StandardMaterial3D
 var _bite_ring_mat: StandardMaterial3D
 var _mast_mat: StandardMaterial3D
-var _chevron_mesh: ArrayMesh
-var _ring_beacon_mesh: ArrayMesh
 var _bite_collar_mesh: ArrayMesh
+var guide_marks: GuideMarks
+var _last_ball := Vector3.ZERO
 var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
 var _glaze_job: Dictionary = {}
 var _activated := false
-var _pulse_streams: Array[Dictionary] = []
-var _spin_rings: Array[Dictionary] = []
 var _bite_collars: Array[Dictionary] = []
 var _fx_clock := 0.0
 
@@ -391,10 +399,9 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	gravity = g
 	name = "Contraptions"
 	_activated = false
-	_pulse_streams.clear()
-	_spin_rings.clear()
 	_bite_collars.clear()
 	_fx_clock = 0.0
+	_last_ball = Vector3(spawn_xz.x, 0.0, spawn_xz.y) if spawn_xz.is_finite() else Vector3.ZERO
 	_gauge_mat = _styled_solid(Palette.SAND)
 	_needle_mat = _styled_solid(Palette.CHARCOAL)
 	_rust_mat = _styled_solid(Palette.RUST)
@@ -402,17 +409,18 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
 	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
 	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.24), 2.0)
-	_guide_mat = _make_guide_mat(Palette.AMBER, 1.15, 0.96)
-	_chevron_mat = _make_guide_mat(Color(0.95, 0.76, 0.42), 0.0, 0.98)
-	_chevron_mat.vertex_color_use_as_albedo = true
-	_chevron_mat.emission_enabled = false
-	_arc_mat = _make_guide_mat(Palette.ARC, 1.15, 0.88)
-	_bite_ring_mat = _make_guide_mat(Palette.ARC, 1.35, 0.96)
+	_bite_ring_mat = _make_collar_mat(Palette.ARC, 1.35, 0.96)
+	_bite_ring_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	_bite_ring_mat.distance_fade_min_distance = 4.5
+	_bite_ring_mat.distance_fade_max_distance = 9.0
 	_mast_mat = PropMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.25), 0.58, 0.52, 0.0, "zip_mast")
 	_mast_mat.vertex_color_use_as_albedo = true
-	_chevron_mesh = _make_chevron_bead_mesh(0.56, 1.32)
-	_ring_beacon_mesh = _make_flat_ring_mesh(2.4, 3.35, 20)
 	_bite_collar_mesh = _make_collar_ring_mesh(0.85, 0.12, 12)
+	if guide_marks != null and is_instance_valid(guide_marks):
+		guide_marks.queue_free()
+	guide_marks = GuideMarks.new()
+	add_child(guide_marks)
+	guide_marks.setup(ground, _world_for_map(map))
 	_unbuilt = map.contraptions.duplicate()
 	if spawn_xz.is_finite():
 		_unbuilt.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -822,6 +830,7 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 
 
 func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false) -> Array:
+	_last_ball = ball
 	var facts := []
 	if not _pending_facts.is_empty():
 		facts.append_array(_pending_facts)
@@ -1198,39 +1207,9 @@ func step_sightline_motion(delta: float) -> void:
 	if MotionPrefs.reduced_motion or delta <= 0.0:
 		return
 	_fx_clock += delta
-	for stream in _pulse_streams:
-		var mmi = stream["mmi"]
-		if mmi == null or not is_instance_valid(mmi) or not (mmi as Node3D).visible:
-			continue
-		var mm := stream["mm"] as MultiMesh
-		if mm == null:
-			continue
-		var positions: PackedVector3Array = stream["positions"]
-		var bases: Array = stream["bases"]
-		var scales: PackedFloat32Array = stream["scales"]
-		var last_scales: PackedFloat32Array = stream["last_scales"]
-		var speed: float = float(stream["speed"])
-		var phase: float = float(stream["phase"])
-		var count := positions.size()
-		for i in count:
-			var u := float(i) / maxf(1.0, float(count))
-			var wave := 0.5 + 0.5 * sin((u * 2.5 - _fx_clock * speed) * TAU + phase)
-			var pulse := 1.0 + 0.34 * wave * wave
-			var final_s := scales[i] * pulse
-			last_scales[i] = final_s
-			var b: Basis = bases[i]
-			mm.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * final_s), positions[i]))
-		stream["last_scales"] = last_scales
-	for entry in _spin_rings:
-		var ring = entry["node"]
-		if ring == null or not is_instance_valid(ring):
-			continue
-		var rnode := ring as Node3D
-		if not rnode.visible:
-			continue
-		rnode.rotate_y(delta * float(entry["speed"]))
-		var breathe := 1.0 + 0.06 * sin(_fx_clock * 2.2 + float(entry["phase"]))
-		rnode.scale = Vector3.ONE * (float(entry["base_scale"]) * breathe)
+	if guide_marks != null and is_instance_valid(guide_marks):
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		guide_marks.update(_last_ball, cam, delta)
 	for entry in _bite_collars:
 		var collar = entry["node"]
 		if collar == null or not is_instance_valid(collar):
@@ -1311,6 +1290,9 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 				var material := RecipeProps.slot_material(String(original.resource_name) if original != null else "")
 				if material != null:
 					view.set_surface_override_material(i, material)
+			# Tall launcher gauges sit right beside the rolling line.
+			if recipe == "gauge":
+				view.add_to_group(HordeCover.HULL_GROUP)
 			view.set_meta(SKIN_META, recipe)
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
 			view.set_meta(RecipeProps.META_FADE, true)
@@ -1578,7 +1560,8 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 		"geyser" when skinned:
 			var steam := MeshInstance3D.new()
 			steam.mesh = PropMeshes.fluted_plume_column(1.6, 2.4, 10.0)
-			steam.material_override = _steam_mat
+			steam.material_override = _rising_air_mat(5.0, 0.52, 2.0)
+			steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			steam.position = mouth + Vector3.UP * 4.0
 			root.add_child(steam)
 			arm = steam
@@ -1631,7 +1614,8 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 		"geyser":
 			var column := MeshInstance3D.new()
 			column.mesh = PropMeshes.fluted_plume_column(1.6, 2.4, 10.0)
-			column.material_override = _steam_mat
+			column.material_override = _rising_air_mat(5.0, 0.52, 2.0)
+			column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			column.position = mouth + Vector3.UP * 4.0
 			root.add_child(column)
 			arm = column
@@ -1639,8 +1623,9 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var needle := _dial(mouth + aim.cross(Vector3.UP) * (float(spec["radius"]) + 2.0) + Vector3.DOWN * 1.0, spec)
 	var bite_body := _make_bite_body(String(spec["id"]) + "_bite", mouth + Vector3.UP * LAUNCHER_BITE_LIFT, LAUNCHER_BITE_R, self)
 	var collar := _attach_bite_collar(bite_body, 1.35)
-	_build_launcher_arc(spec, mouth, target)
-	_build_launcher_rim_halo(String(spec["id"]), mouth, float(spec["radius"]))
+	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
+	if guide_marks != null and is_instance_valid(guide_marks):
+		guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
 	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "needle": needle, "arm": arm, "cycle": null,
 		"bite_body": bite_body, "bite_collar": collar}
 
@@ -1706,8 +1691,8 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
 	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
-	_build_cable_arrival_ring(to)
-	_build_cable_guide_beads(from, to)
+	if guide_marks != null and is_instance_valid(guide_marks):
+		guide_marks.cable(String(spec["id"]), from, to, spec)
 	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false}
 
@@ -2319,7 +2304,7 @@ func _step_wall(w: Dictionary, ball: Vector3, velocity: Vector3, kit, facts: Arr
 	var yanked: bool = bite_body != null and bool(kit.hooked) and kit.anchor_body == bite_body \
 		and (bool(kit.winching) or flat >= WALL_SPEED * 0.75)
 	if not yanked:
-		if not kit.sprinting and not (w["spec"].get("break_at_cruise", false) and flat >= cruise * Activities.RAM_MIN_PER_CRUISE):
+		if not kit.sprinting and not (w["spec"].get("break_at_cruise", true) and flat >= cruise * Activities.RAM_MIN_PER_CRUISE):
 			return
 		var along: Vector3 = body.global_basis.z
 		var rel := ball - centre
@@ -2350,9 +2335,11 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	var at: Vector2 = spec["at"]
 	var base: Vector3 = ground.call(at.x, at.y, 0.0)
 	var column := MeshInstance3D.new()
-	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, float(spec["height"]))
-	column.material_override = _painted_unshaded(Color(Palette.SAND, 0.12), 2.8)
-	column.position = base + Vector3.UP * float(spec["height"]) * 0.5
+	var th := float(spec["height"])
+	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, th)
+	column.material_override = _rising_air_mat(th * 0.5, 0.34, 1.3)
+	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	column.position = base + Vector3.UP * th * 0.5
 	add_child(column)
 	var grate := MeshInstance3D.new()
 	grate.mesh = PropMeshes.thermal_grate(float(spec["radius"]) * 0.6)
@@ -2487,13 +2474,13 @@ func grapple_targets() -> Array[Dictionary]:
 func _make_bite_body(body_name: String, at: Vector3, radius: float, parent: Node3D) -> ContraptionBiteBody:
 	var body := ContraptionBiteBody.new()
 	body.name = body_name
-	body.collision_layer = Augments.WORLD_MASK
+	body.collision_layer = Augments.GRAPPLE_HANDLE_MASK
 	body.collision_mask = 0
 	body.add_to_group(Augments.WORLD_ANCHOR_GROUP)
 	body.add_to_group(Augments.ANCHOR_GROUP)
 	body.position = at
 	var col := CollisionShape3D.new()
-	# Rivet reads the faces of every solid anchor in its path.
+	# Only grapple rays read this volume. The device keeps its own physical shape.
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
 	sphere.height = radius * 2.0
@@ -2509,7 +2496,7 @@ static func _set_bite_enabled(body: Variant, enabled: bool) -> void:
 	if body == null or not is_instance_valid(body) or not (body is CollisionObject3D):
 		return
 	var co := body as CollisionObject3D
-	co.collision_layer = Augments.WORLD_MASK if enabled else 0
+	co.collision_layer = Augments.GRAPPLE_HANDLE_MASK if enabled else 0
 	for child in co.get_children():
 		if child is CollisionShape3D:
 			(child as CollisionShape3D).disabled = not enabled
@@ -2531,73 +2518,19 @@ func _attach_bite_collar(body: Node3D, collar_scale: float) -> MeshInstance3D:
 	return collar
 
 
-func _build_cable_guide_beads(from: Vector3, to: Vector3) -> void:
-	if _chevron_mesh == null or _guide_mat == null:
-		return
-	var span := from.distance_to(to)
-	if span < GUIDE_BEAD_SPACING_M:
-		return
-	var dir := (to - from).normalized()
-	var basis := Basis.looking_at(dir, Vector3.UP)
-	var count := clampi(int(span / GUIDE_BEAD_SPACING_M), 2, GUIDE_BEAD_MAX)
-	var positions := PackedVector3Array()
-	var bases: Array[Basis] = []
-	var scales := PackedFloat32Array()
-	for i in range(1, count):
-		positions.append(from.lerp(to, float(i) / float(count)))
-		bases.append(basis)
-		scales.append(GUIDE_BEAD_SCALE)
-	if positions.is_empty():
-		return
-	var holder := Node3D.new()
-	holder.name = "CableGuideBeads"
-	var mmi := _make_pulse_multimesh("CableBeadStream", _chevron_mat if _chevron_mat != null else _guide_mat, positions, bases, scales, 1.65,
-		fmod(from.x * 0.03 + from.z * 0.02, TAU))
-	holder.add_child(mmi)
-	add_child(holder)
+static func _world_for_map(stage_map) -> int:
+	if stage_map != null and "park" in stage_map and stage_map.park is Dictionary:
+		var map_id := String(stage_map.park.get("map", ""))
+		for i in ParkDefs.PARKS.size():
+			if String(ParkDefs.PARKS[i].get("map", "")) == map_id:
+				return ParkDefs.world_of(i + 1)
+	return 1
 
 
-func sightline_pulse_scale(stream_idx := 0, bead_idx := 0) -> float:
-	if stream_idx < 0 or stream_idx >= _pulse_streams.size():
+func sightline_pulse_phase(stream_idx := 0) -> float:
+	if guide_marks == null or not is_instance_valid(guide_marks):
 		return -1.0
-	var last_scales: PackedFloat32Array = _pulse_streams[stream_idx]["last_scales"]
-	if bead_idx < 0 or bead_idx >= last_scales.size():
-		return -1.0
-	return last_scales[bead_idx]
-
-
-func _make_pulse_multimesh(node_name: String, mat: Material, positions: PackedVector3Array,
-		bases: Array[Basis], scales: PackedFloat32Array, speed: float, phase: float) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _chevron_mesh
-	mm.instance_count = positions.size()
-	for i in positions.size():
-		mm.set_instance_transform(i, Transform3D(bases[i].scaled(Vector3.ONE * scales[i]), positions[i]))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = node_name
-	mmi.multimesh = mm
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_range_part(mmi, PART_VIEW_END_M)
-	_pulse_streams.append({"mmi": mmi, "mm": mm, "positions": positions, "bases": bases,
-		"scales": scales, "last_scales": scales.duplicate(), "speed": speed, "phase": phase})
-	return mmi
-
-
-func _build_cable_arrival_ring(to: Vector3) -> void:
-	if _ring_beacon_mesh == null or _guide_mat == null:
-		return
-	var ring := MeshInstance3D.new()
-	ring.name = "CableArrivalRing"
-	ring.mesh = _ring_beacon_mesh
-	ring.material_override = _guide_mat
-	ring.position = to
-	ring.scale = Vector3.ONE * 0.72
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_range_part(ring, PART_VIEW_END_M)
-	add_child(ring)
-	_spin_rings.append({"node": ring, "base_scale": 0.72, "speed": 0.95, "phase": 0.0})
+	return guide_marks.pulse_phase(stream_idx)
 
 
 func _dress_grapple_glb(model: Node3D) -> void:
@@ -2650,6 +2583,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		var mast_node := _zip_mast_scene.instantiate() as Node3D
 		mast_node.name = mast_name
 		_dress_grapple_glb(mast_node)
+		HordeCover.register_hull(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
 		mast_node.position = Vector3(anchor.x, base_y, anchor.z)
@@ -2669,58 +2603,8 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 	if flat_dir.length_squared() > 0.01:
 		mast.basis = Basis.looking_at(flat_dir.normalized(), Vector3.UP)
 	_range_part(mast, PART_VIEW_END_M)
+	mast.add_to_group(HordeCover.HULL_GROUP)
 	add_child(mast)
-
-
-func _build_launcher_rim_halo(id: String, mouth: Vector3, radius: float) -> void:
-	if _arc_mat == null or _ring_beacon_mesh == null:
-		return
-	var halo := MeshInstance3D.new()
-	halo.name = id + "_RimHalo"
-	halo.mesh = _ring_beacon_mesh
-	halo.material_override = _arc_mat
-	halo.position = mouth + Vector3.UP * 0.25
-	var base_s := (radius * 1.08) / 2.85
-	halo.scale = Vector3.ONE * base_s
-	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_range_part(halo, PART_VIEW_END_M)
-	add_child(halo)
-	_spin_rings.append({"node": halo, "base_scale": base_s, "speed": -0.85, "phase": 1.1})
-
-
-func _build_launcher_arc(spec: Dictionary, mouth: Vector3, target: Vector3) -> void:
-	if _chevron_mesh == null or _arc_mat == null or _ring_beacon_mesh == null:
-		return
-	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
-	var flight: float = maxf(0.2, float(ride.flight))
-	var holder := Node3D.new()
-	holder.name = String(spec["id"]) + "_ArcGuide"
-	var positions := PackedVector3Array()
-	var bases: Array[Basis] = []
-	var scales := PackedFloat32Array()
-	for i in range(1, ARC_BEAD_COUNT):
-		var t := flight * (float(i) / float(ARC_BEAD_COUNT))
-		var p: Vector3 = ride.point_at(t)
-		var vel: Vector3 = ride.velocity_at(t)
-		if vel.length_squared() < 0.01:
-			continue
-		positions.append(p)
-		bases.append(Basis.looking_at(vel.normalized(), Vector3.UP))
-		scales.append(lerpf(ARC_BEAD_MAX_SCALE, ARC_BEAD_MIN_SCALE, absf(float(i) / float(ARC_BEAD_COUNT) - 0.5) * 2.0))
-	if not positions.is_empty():
-		holder.add_child(_make_pulse_multimesh("ArcBeadStream", _arc_mat, positions, bases, scales, 2.25,
-			fmod(mouth.x * 0.04 + mouth.z * 0.03, TAU)))
-	var landing := MeshInstance3D.new()
-	landing.name = "LandingBeacon"
-	landing.mesh = _ring_beacon_mesh
-	landing.material_override = _guide_mat if _guide_mat != null else _arc_mat
-	landing.position = target + Vector3.UP * 0.35
-	landing.scale = Vector3.ONE * 1.35
-	landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_range_part(landing, PART_VIEW_END_M)
-	holder.add_child(landing)
-	add_child(holder)
-	_spin_rings.append({"node": landing, "base_scale": 1.35, "speed": 1.15, "phase": 0.4})
 
 
 static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:
@@ -2786,7 +2670,7 @@ static func _make_anchor_mast_mesh(height: float, ring_r: float) -> ArrayMesh:
 	return st.commit()
 
 
-static func _make_guide_mat(color: Color, emit: float, alpha: float) -> StandardMaterial3D:
+static func _make_collar_mat(color: Color, emit: float, alpha: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if alpha < 0.99 else BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -2796,75 +2680,6 @@ static func _make_guide_mat(color: Color, emit: float, alpha: float) -> Standard
 	mat.emission_energy_multiplier = FlashGuard.info(emit) if FlashGuard.on else emit
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
-
-
-static func _make_chevron_bead_mesh(half_w: float, length: float) -> ArrayMesh:
-	# Sculpted open-throat directional chevron sleeve wrapping cleanly around the wire
-	# (dark-iron rear collar + bright forward cone rim so chevrons read with bevel depth, not flat yellow diamonds).
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 8
-	var nose_z := -length * 0.62
-	var mid_z := length * 0.12
-	var tail_z := length * 0.38
-	var inner_r := half_w * 0.34
-	var outer_r := half_w * 0.92
-	var tail_r := half_w * 0.72
-	var tip_col := Palette.AMBER
-	var rim_col := Palette.COPPER.darkened(0.14)
-	var collar_col := Palette.CHARCOAL
-	var rings := [
-		[nose_z, inner_r, tip_col],
-		[mid_z, outer_r, rim_col],
-		[mid_z + 0.08, outer_r * 0.88, collar_col],
-		[tail_z, tail_r, collar_col],
-		[tail_z, inner_r, collar_col],
-	]
-	for ri in range(rings.size() - 1):
-		var z0 := float(rings[ri][0])
-		var r0 := float(rings[ri][1])
-		var c0: Color = rings[ri][2]
-		var z1 := float(rings[ri + 1][0])
-		var r1 := float(rings[ri + 1][1])
-		var c1: Color = rings[ri + 1][2]
-		for i in sides:
-			var a0 := TAU * float(i) / float(sides)
-			var a1 := TAU * float(i + 1) / float(sides)
-			var p00 := Vector3(cos(a0) * r0, sin(a0) * r0, z0)
-			var p01 := Vector3(cos(a1) * r0, sin(a1) * r0, z0)
-			var p10 := Vector3(cos(a0) * r1, sin(a0) * r1, z1)
-			var p11 := Vector3(cos(a1) * r1, sin(a1) * r1, z1)
-			var n := (p01 - p00).cross(p10 - p00).normalized()
-			st.set_normal(n)
-			st.set_color(c0)
-			st.add_vertex(p00)
-			st.set_color(c0)
-			st.add_vertex(p01)
-			st.set_color(c1)
-			st.add_vertex(p11)
-			st.set_color(c0)
-			st.add_vertex(p00)
-			st.set_color(c1)
-			st.add_vertex(p11)
-			st.set_color(c1)
-			st.add_vertex(p10)
-	return st.commit()
-
-
-static func _make_flat_ring_mesh(inner_r: float, outer_r: float, sides: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in sides:
-		var a0 := TAU * float(i) / float(sides)
-		var a1 := TAU * float(i + 1) / float(sides)
-		var p0 := Vector3(cos(a0) * inner_r, 0.0, sin(a0) * inner_r)
-		var p1 := Vector3(cos(a0) * outer_r, 0.0, sin(a0) * outer_r)
-		var p2 := Vector3(cos(a1) * outer_r, 0.0, sin(a1) * outer_r)
-		var p3 := Vector3(cos(a1) * inner_r, 0.0, sin(a1) * inner_r)
-		for v in [p0, p1, p2, p0, p2, p3]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	return st.commit()
 
 
 static func _make_collar_ring_mesh(radius: float, tube: float, sides: int) -> ArrayMesh:

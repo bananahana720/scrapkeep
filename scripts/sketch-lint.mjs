@@ -2,6 +2,9 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { staleMaps } from "./park-bakes.mjs";
+import { runModelCheck } from "./model-check.mjs";
+import { runPromiseCheck } from "./promise-check.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
 import {
   ARCH_COUNT_RULES,
@@ -2229,6 +2232,73 @@ export function lintL29(file, rel, text) {
   return results;
 }
 
+// quirk: these four millisecond stamps are diagnostics. Microseconds also measure CPU budgets.
+const diagnosticTimes = new Set([
+  "src/ui/screens.gd:print(ready_line(Time.get_ticks_msec()))",
+  "src/presentation/launch_take.gd:shown_ms = Time.get_ticks_msec()",
+  "src/presentation/audio.gd:var started := Time.get_ticks_msec()",
+  'src/presentation/audio.gd:print("AUDIO_SETTLE ms=%d" % (Time.get_ticks_msec() - started))',
+]);
+export function lintL30(file, rel, text) {
+  if (!/^src\/(presentation|ui|combat|movement|world)\//.test(rel)) return [];
+  return codeLines(text)
+    .filter(
+      ({ code }) =>
+        /Time\.(get_ticks_msec|get_unix_time_from_system)\s*\(/.test(stripGdLineComment(code)) &&
+        !diagnosticTimes.has(rel + ":" + code),
+    )
+    .map(({ number }) =>
+      finding(
+        "L30",
+        file,
+        number,
+        "wall time advances between movie inputs. Use SimClock.display_msec() for visible or audible timing",
+        { unconditional: true },
+      ),
+    );
+}
+
+const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
+const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
+
+export function lintL31(file, text) {
+  if (!worldTexture.test(file) || !/^importer="texture"$/m.test(text)) return [];
+  const results = [];
+  if (!/^mipmaps\/generate=true$/m.test(text))
+    results.push(
+      finding(
+        "L31",
+        file,
+        1,
+        "texture imports without mipmaps, so it shimmers at a distance. Set mipmaps/generate=true, and let .gitignore keep the file",
+        { unconditional: true },
+      ),
+    );
+  if (surfaceTexture.test(file) && !/^compress\/mode=2$/m.test(text))
+    results.push(
+      finding(
+        "L31",
+        file,
+        1,
+        "surface texture sits uncompressed in video memory. Set compress/mode=2, as its neighbours do",
+        { unconditional: true },
+      ),
+    );
+  return results;
+}
+
+export function lintL32(sketchDir, prefix) {
+  return staleMaps(sketchDir).map(({ id, meta, reasons }) =>
+    finding(
+      "L32",
+      `${prefix}/assets/park/${id}/${meta}`,
+      1,
+      `baked map is out of date (${reasons.join(", ")}). Run npm run park:bake`,
+      { unconditional: true },
+    ),
+  );
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -2308,8 +2378,11 @@ export function lintSketch(sketch) {
     findings.push(...lintL24(file.path, file.text));
     findings.push(...lintL27(file.path, rel, file.text));
     findings.push(...lintL29(file.path, rel, file.text));
+    findings.push(...lintL30(file.path, rel, file.text));
   }
   if (sketch === "core-loop") {
+    for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
+      findings.push(...lintL31(file.path, file.text));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
     findings.push(...lintL6Owners(lit, relative));
@@ -2350,6 +2423,64 @@ export function lintSketch(sketch) {
     });
     findings.push(...words.findings);
     findings.words = { read: words.read, total: words.total };
+    const promises = runPromiseCheck({ sketchDir: directory });
+    for (const item of promises.findings) {
+      findings.push(
+        finding(
+          item.kind === "stale-baseline" ? "BASELINE" : "PROMISE",
+          item.path,
+          1,
+          `${item.id} [${item.kind}] ${item.key}: ${item.detail}`,
+          { unconditional: true },
+        ),
+      );
+    }
+    findings.push(...lintL32(directory, relative));
+    findings.promises = {
+      active: promises.active.length,
+      stale: promises.stale.length,
+      baselined: promises.baselineCount,
+    };
+    const modelsDir = path.join(directory, "assets", "models");
+    if (existsSync(modelsDir)) {
+      const models = runModelCheck({ sketchDir: directory, modelsDir });
+      for (const err of models.errors) {
+        findings.push(
+          finding("L33", err.file, 1, `could not read model: ${err.error}`, {
+            unconditional: true,
+          }),
+        );
+      }
+      for (const v of models.violations) {
+        findings.push(
+          finding(
+            v.rule,
+            v.file,
+            1,
+            `${v.count} finding(s), baseline ${v.baseline} (+${v.delta})`,
+            { unconditional: true },
+          ),
+        );
+      }
+      for (const s of models.stale) {
+        findings.push(
+          finding(
+            "BASELINE",
+            s.file,
+            1,
+            `${s.rule} dropped from ${s.baseline} to ${s.count}; update scripts/model-check.baseline.json`,
+            { unconditional: true },
+          ),
+        );
+      }
+      findings.models = {
+        raised: models.violations.length,
+        stale: models.stale.length,
+        errors: models.errors.length,
+        files: models.stats.files,
+        skippedHangingFiles: models.stats.skippedHangingFiles,
+      };
+    }
   }
   const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
   const flagFiles = [
@@ -2433,6 +2564,16 @@ function main() {
     ).join(" ");
     console.log(
       `words: ${raw.words.total} player strings read; offences before baseline ${byRule}`,
+    );
+  }
+  if (raw.promises) {
+    console.log(
+      `promises: ${raw.promises.active} new, ${raw.promises.stale} stale, ${raw.promises.baselined} baselined`,
+    );
+  }
+  if (raw.models) {
+    console.log(
+      `models: ${raw.models.raised} raised, ${raw.models.stale} stale, ${raw.models.errors} errors (${raw.models.files} GLBs, ${raw.models.skippedHangingFiles} chunk/detail files skipped for L35)`,
     );
   }
   const countBaseline = COUNT_BASELINED_RULES.map(

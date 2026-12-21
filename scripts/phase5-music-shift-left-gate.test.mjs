@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
@@ -9,6 +9,7 @@ import {
   checkImports,
   checkRun,
   checkBaseline,
+  contractPath,
   main,
   select,
   verifyReceipt,
@@ -170,12 +171,10 @@ test("committed paths include both sides of renames and nested lint counts", () 
     assert.throws(() => checkBaseline({ L1: ["a"] }, { L1: ["b"] }), /baseline increase/);
   }));
 
-test("the installed audit contract separates the two data routes from the ten playback routes", (t) => {
-  const path = "/home/andrew/Projects/scrapkeep/artifacts/local/audit/phase5-music-contract.json";
-  if (!existsSync(path)) return t.skip("local audit contract unavailable");
-  const audit = JSON.parse(readFileSync(path, "utf8"));
-  assert.equal(select(audit, "5.1A").length, 2);
-  assert.equal(select(audit, "5.1B").length, 10);
+test("the contract separates the two data routes from the ten playback routes", () => {
+  const shipped = JSON.parse(readFileSync(contractPath, "utf8"));
+  assert.equal(select(shipped, "5.1A").length, 2);
+  assert.equal(select(shipped, "5.1B").length, 10);
 });
 
 test("missing imports fail before running Godot", () =>

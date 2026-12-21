@@ -5,6 +5,8 @@ uniform vec2 extent; // half width and length
 uniform vec4 beat; // warning or discharge fraction, seconds since contact, live duration, energy
 
 varying float dust;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
+varying vec3 plume_eye;
 
 void vertex() {
 	dust = -1.0;
@@ -18,6 +20,8 @@ void vertex() {
 		eye.xy += (UV2 * size + vec2(sign(UV.x) * (0.55 + seed * 1.35), 2.15 * plume) * dust)
 			* step(0.0, age) * (1.0 - step(1.0, dust));
 	}
+	plume_eye = eye.xyz;
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	POSITION = PROJECTION_MATRIX * eye;
 }
 
@@ -31,7 +35,7 @@ void fragment() {
 		vec3 plume_col = mix(core_col, ember_col, smoothstep(0.0, 0.25, dust));
 		plume_col = mix(plume_col, smoke_col, smoothstep(0.22, 0.62, dust));
 		ALBEDO = plume_col;
-		ALPHA = falloff * (1.0 - smoothstep(0.58, 1.0, dust)) * beat.w * 0.88;
+		ALPHA = friendly_coverage(plume_eye, horde_ball_view) * falloff * (1.0 - smoothstep(0.58, 1.0, dust)) * beat.w * 0.88;
 	} else {
 		float across = abs(UV.x);
 		float along = UV.y;

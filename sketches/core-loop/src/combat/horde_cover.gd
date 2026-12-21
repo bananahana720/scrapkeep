@@ -1,5 +1,6 @@
 extends RefCounted
 
+const HULL_GROUP := &"view_hull"
 const Palette := preload("res://src/core/palette.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -12,6 +13,15 @@ const ModelKit := preload("res://src/combat/enemy_model_kit.gd")
 var _paints: Array[ShaderMaterial] = []
 var _used := 0
 var _open: Dictionary[int, bool] = {}
+
+
+# A boss hull can span many metres beyond the enemy's own bounds.
+# Register the moving pieces once and let the usual per-pixel mask open
+# just the part crossing the player, without changing any collision layer.
+static func register_hull(host: Node3D) -> void:
+	for mesh in host.find_children("*", "MeshInstance3D", true, false):
+		if mesh is MeshInstance3D and mesh.mesh != null:
+			mesh.add_to_group(HULL_GROUP)
 
 
 func covers(part: GeometryInstance3D) -> bool:
@@ -34,7 +44,7 @@ func clear() -> void:
 	_open.clear()
 
 
-func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float) -> void:
+func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float, hulls: Array = []) -> void:
 	var distance := eye.distance_to(ball)
 	if distance <= radius:
 		clear()
@@ -57,26 +67,34 @@ func present(bodies: Array, eye: Vector3, ball: Vector3, radius: float) -> void:
 			# A shed armour plate can disappear between two draws.
 			if not is_instance_valid(piece):
 				continue
-			var part := piece as GeometryInstance3D
-			if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
-				continue
-			var box := part.global_transform * part.get_aabb()
-			var at := box.get_center() - ball
-			var depth := at.dot(toward)
-			var extent := box.size.dot(toward.abs()) * 0.5
-			if depth + extent <= 0.0 or depth - extent >= distance:
-				continue
-			# Restore outside the outer rim, clear inside it. The shader makes
-			# the exact cut per pixel and keeps the rest of the shape solid.
-			var margin := radius * (2.0 if covers(part) else 1.6)
-			if not box.grow(margin).intersects_segment(ball, eye) is Vector3:
-				continue
-			if _paint(part):
-				var id := part.get_instance_id()
-				_open.erase(id)
-				seen[id] = part.material_override != null or part is MultiMeshInstance3D
+			_consider(piece, eye, ball, toward, distance, radius, seen)
+	for part in hulls:
+		_consider(part, eye, ball, toward, distance, radius, seen)
 	clear()
 	_open = seen
+
+
+func _consider(part: GeometryInstance3D, eye: Vector3, ball: Vector3, toward: Vector3, distance: float,
+		radius: float, seen: Dictionary[int, bool]) -> void:
+	if seen.has(part.get_instance_id()):
+		return
+	if part.layers == 0 or not part.is_visible_in_tree() or (part is MeshInstance3D and part.mesh == null):
+		return
+	var box := part.global_transform * part.get_aabb()
+	var at := box.get_center() - ball
+	var depth := at.dot(toward)
+	var extent := box.size.dot(toward.abs()) * 0.5
+	if depth + extent <= 0.0 or depth - extent >= distance:
+		return
+	# Restore outside the outer rim, clear inside it. The shader makes
+	# the exact cut per pixel and keeps the rest of the shape solid.
+	var margin := radius * (2.0 if covers(part) else 1.6)
+	if not box.grow(margin).intersects_segment(ball, eye) is Vector3:
+		return
+	if _paint(part):
+		var id := part.get_instance_id()
+		_open.erase(id)
+		seen[id] = part.material_override != null or part is MultiMeshInstance3D
 
 
 func _paint(part: GeometryInstance3D) -> bool:
