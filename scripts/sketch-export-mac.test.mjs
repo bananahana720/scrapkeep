@@ -48,8 +48,9 @@ test("macPresetDrift names a filter, architecture or signing change", () => {
   assert.match(macPresetDrift(parsePresets(arch)).join("\n"), /binary_format\/architecture/);
   const signing = presetsText.replace("codesign/codesign=1", "codesign/codesign=0");
   assert.match(macPresetDrift(parsePresets(signing)).join("\n"), /codesign\/codesign/);
-  const noBake = presetsText.replace("shader_baker/enabled=true", "shader_baker/enabled=false");
-  assert.match(macPresetDrift(parsePresets(noBake)).join("\n"), /shader_baker\/enabled/);
+  const noBake = parsePresets(presetsText);
+  noBake[MAC_PRESET].options["shader_baker/enabled"] = "false";
+  assert.match(macPresetDrift(noBake).join("\n"), /shader_baker\/enabled/);
   assert.deepEqual(macPresetDrift({}), [`preset "${MAC_PRESET}" missing`]);
 });
 
