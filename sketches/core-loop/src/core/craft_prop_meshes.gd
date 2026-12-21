@@ -1246,8 +1246,8 @@ static func vent_dash_segment(arc_len: float) -> ArrayMesh:
 static func launch_flight_ring(radius: float) -> ArrayMesh:
 	var key := "launch_flight_ring:%.2f" % radius
 	return _cached(key, func(st: SurfaceTool):
-		var r_in := maxf(0.4, radius - 0.45)
-		_bevel_ring(st, Vector3.ZERO, r_in, radius, 0.26, 24, 0.055, 0.4)
+		var r_in := maxf(0.4, radius - 0.12)
+		_bevel_ring(st, Vector3.ZERO, r_in, radius, 0.08, 24, 0.018, 0.4)
 		for i in 4:
 			var a := PI * 0.25 + PI * 0.5 * float(i)
 			var xf := Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * (r_in + 0.12), 0.0, sin(a) * (r_in + 0.12)))

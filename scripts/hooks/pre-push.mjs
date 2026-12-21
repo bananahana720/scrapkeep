@@ -133,6 +133,16 @@ export function executeHookPlan(
       if (!r2.ok) ok = false;
     }
   }
+  if (plan.jsFiles.length > 0 && !plan.hasDocsOrPkg) {
+    ranLabels.push("check:node-arch");
+    const r = runStep(
+      "check:node-arch",
+      process.execPath,
+      [path.join(cwd, "scripts/check-node-arch.mjs")],
+      { cwd, spawn },
+    );
+    if (!r.ok) ok = false;
+  }
   if (plan.hasSketch) {
     ranLabels.push("sketch:lint");
     const r = runStep(

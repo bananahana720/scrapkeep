@@ -1642,20 +1642,7 @@ def build_sinkhole():
         box(e, (sx * gx - 0.35, gy + 0.45, gz1 - 0.35), (sx * gx + 0.35, gy + 0.95, gz1 + 0.35), col("amber"))
     for z in (gz0, 44.6, gz1):
         beam(e, (-gx - 0.4, gy, z), (gx + 0.4, gy, z), 0.8, 0.9, col("timber_dk"))
-    box(sto, (-8.0, -93.0, 44.6), (8.0, gy - 0.45, 45.0), shade("basalt_dk", 0.8, (0, 69), 0.0))
-    for i in range(-4, 5):
-        for j in range(6):
-            x = i * 1.9 + (0.95 if j % 2 else 0.0)
-            y = -92.0 + j * 1.65
-            if abs(x) > 7.0 or rnd(i, j, 70) < 0.12:
-                continue
-            depth = 0.4 + 0.8 * rnd(i, j, 71)
-            dist = math.sqrt(x * x + (y - SINK_ANCHOR[1]) ** 2 + (44.6 - depth - SINK_ANCHOR[2]) ** 2)
-            if dist < CLEAR + 0.3:
-                depth = max(0.2, depth - (CLEAR + 0.3 - dist))
-            hexcell(sto, (x, y, 44.6), (0.0, 0.0, -1.0), 0.92, depth, shade("basalt_dk", 1.0, (i, j, 72), 0.12),
-                    rim=(ln, col("lens")) if abs(x) < 4.0 and rnd(i, j, 73) > 0.3 else None, open_end=rnd(i, j, 74) > 0.5)
-
+    # Leave the gantry open above the Warden. The nest already lines the alcove wall.
     sink_walls(mid["stone"], 6, 5, 0.08, wall_colour, y_top=-0.6)
     annulus(mid["enamel"], (0.0, 0.0), SINK_RING[0], SINK_RING[1], SINK_FLOOR, SINK_FLOOR + 0.1, 42, lambda i: col("timber"),
             arc=deck_arc, sides=False)

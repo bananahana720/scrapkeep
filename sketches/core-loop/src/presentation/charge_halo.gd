@@ -104,13 +104,16 @@ void fragment() {
 const RING_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://assets/shaders/horde_effects.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.0);
 varying float v_alpha;
 void vertex() {
+	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
 	v_alpha = INSTANCE_CUSTOM.r;
 }
 void fragment() {
-	ALBEDO = tint.rgb * 1.4 * v_alpha;
+	ALBEDO = tint.rgb * 1.4;
+	ALPHA = v_alpha * friendly_coverage(VERTEX, horde_ball_view);
 }
 """
 

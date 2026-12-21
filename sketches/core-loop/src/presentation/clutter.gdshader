@@ -21,7 +21,10 @@ void vertex() {
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	float foot = env_contact_ao(rise, contact_height * 2.0, contact_floor * 0.78);
 	float micro = env_micro_grain(world_at, 3.2);
 	float grime = env_noise3(world_at * 0.45);

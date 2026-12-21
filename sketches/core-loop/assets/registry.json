@@ -41374,6 +41374,174 @@
    "exception_why": "Opt-in device with independently controlled state parts; existing prop class covers one small static mesh. Limits asserted by device_props_asset_test."
   },
   {
+   "id": "camp_chaser",
+   "path": "res://assets/models/world_one/camp_chaser.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 chaser pig launcher)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_chaser.py",
+    "note": "Pig launcher with Base (concrete+steel inner bore liner), Part_1..Part_5 (pivots at CoM), hinged Door, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible camp machine with 5 separately flying parts, hinged door, lamp, and 2-material static base (9 draws total)."
+  },
+  {
+   "id": "camp_chaser_remains",
+   "path": "res://assets/models/world_one/camp_chaser_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 chaser remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_chaser.py",
+    "note": "Wrecked pad, cracked cradles, scorch patch, crushed barrel stump, and fallen breech door (<= 1.3 m)."
+   }
+  },
+  {
+   "id": "camp_hooker",
+   "path": "res://assets/models/world_one/camp_hooker.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 hooker mooring capstan)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_hooker.py",
+    "note": "Mooring capstan with Base (concrete+steel central drive spindle), Part_1..Part_5, hinged Door, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible camp machine with 5 separately flying parts, hinged door, lamp, and 2-material static base (9 draws total)."
+  },
+  {
+   "id": "camp_hooker_remains",
+   "path": "res://assets/models/world_one/camp_hooker_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 hooker remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_hooker.py",
+    "note": "Stepped round plinth, scorch patch, tipped drum stump, snapped bollard, and fallen bar (<= 1.3 m)."
+   }
+  },
+  {
+   "id": "camp_lobber",
+   "path": "res://assets/models/world_one/camp_lobber.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 lobber bung mortar)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_lobber.py",
+    "note": "Bung mortar with Base (concrete+timber shell rack), Part_1..Part_5, hinged Door, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible camp machine with 5 separately flying parts, hinged door, lamp, and 2-material static base (9 draws total)."
+  },
+  {
+   "id": "camp_lobber_remains",
+   "path": "res://assets/models/world_one/camp_lobber_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 lobber remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_lobber.py",
+    "note": "Wrecked octagonal apron, cracked hopper stump, scorch patch, and fallen muzzle collar (<= 1.6 m)."
+   }
+  },
+  {
+   "id": "camp_mag_trapper",
+   "path": "res://assets/models/world_one/camp_mag_trapper.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 mag_trapper rack magnet)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_mag_trapper.py",
+    "note": "Rack magnet gantry with Base (concrete+steel leg cores), Part_1..Part_5, hanging Door, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible camp machine with 5 separately flying parts, hinged door, lamp, and 2-material static base (9 draws total)."
+  },
+  {
+   "id": "camp_mag_trapper_remains",
+   "path": "res://assets/models/world_one/camp_mag_trapper_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 mag_trapper remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_mag_trapper.py",
+    "note": "Footing pads, scorch patch, fallen round magnet disc, bent gantry beam, and stubs (<= 1.4 m)."
+   }
+  },
+  {
+   "id": "camp_plated_brute",
+   "path": "res://assets/models/world_one/camp_plated_brute.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 plated_brute stoplog gantry)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_plated_brute.py",
+    "note": "Stoplog gantry with Base (concrete piers+steel guide slots), Part_1..Part_5, hanging Door, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible camp machine with 5 separately flying parts, hinged door, lamp, and 2-material static base (9 draws total)."
+  },
+  {
+   "id": "camp_plated_brute_remains",
+   "path": "res://assets/models/world_one/camp_plated_brute_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 plated_brute remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_plated_brute.py",
+    "note": "Wrecked apron, shattered pier stumps, scorch patch, and fallen stoplog slab (<= 1.9 m)."
+   }
+  },
+  {
+   "id": "camp_winch_drone",
+   "path": "res://assets/models/world_one/camp_winch_drone.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 winch_drone winch mast)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_winch_drone.py",
+    "note": "Lattice winch mast with Base (concrete+steel central spine), Part_1..Part_5, hanging Door, Lamp, and Mouth/Smoke empties."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 10
+   },
+   "exception_why": "Destructible camp machine with 5 separately flying parts, hinged door, lamp, and 2-material static base (9 draws total)."
+  },
+  {
+   "id": "camp_winch_drone_remains",
+   "path": "res://assets/models/world_one/camp_winch_drone_remains.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/enemy_camp_bodies.gd (World 1 winch_drone remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/camp_winch_drone.py",
+    "note": "Concrete pad, scorch patch, snapped leaning mast stump, fallen cable spool, and boom (<= 2.1 m)."
+   }
+  },
+  {
    "id": "bola_thrower_clips",
    "path": "res://assets/models/world_one/clips/bola_thrower_clips.glb",
    "class": "enemy",
@@ -45153,22 +45321,32 @@
   "camp_barrel",
   "camp_bench",
   "camp_call_box",
+  "camp_chaser",
+  "camp_chaser_remains",
   "camp_crate_stack",
   "camp_fence",
   "camp_fire_pit",
+  "camp_hooker",
+  "camp_hooker_remains",
   "camp_lamp_post",
   "camp_launch_gate",
   "camp_launch_gate_detail1",
   "camp_launch_gate_detail2",
+  "camp_lobber",
+  "camp_lobber_remains",
   "camp_lockers",
   "camp_lockers_detail1",
   "camp_lockers_detail2",
+  "camp_mag_trapper",
+  "camp_mag_trapper_remains",
   "camp_moss_stall",
   "camp_moss_stall_detail1",
   "camp_moss_stall_detail2",
   "camp_pet",
   "camp_pet_pen",
   "camp_pet_tripo",
+  "camp_plated_brute",
+  "camp_plated_brute_remains",
   "camp_plaza",
   "camp_sandbox_yard",
   "camp_scrapbook_lectern",
@@ -45188,6 +45366,8 @@
   "camp_trial_arch",
   "camp_trial_track",
   "camp_trophy_wall",
+  "camp_winch_drone",
+  "camp_winch_drone_remains",
   "canal_lip",
   "canal_lip_detail1",
   "canal_lip_detail2",

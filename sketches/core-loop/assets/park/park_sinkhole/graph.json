@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "4934b6139511f9a8f308f02a184b003511e94593aa09f3b9df30258e41d62e18",
+  "bake_sha256": "7a9e328b5215aa1b2812bfeebf47406316c9fffa6f34b974d31cec666a4d09a1",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 1013229,
@@ -21,7 +21,7 @@
   "longest_est_m": 2118,
   "map": "park_sinkhole",
   "nodes": 40438,
-  "park_sha256": "c1be137d87c2ab5cd63c067941ec6201919ac878df0557ce788afebf838006b0",
+  "park_sha256": "ed5ef966cbc7680b00610ec1126440e04ec357c9f90b62ee6cfe46e998bfda1b",
   "pockets": [
     {
       "clear_ring": [],
@@ -164,7 +164,7 @@
       "clear_ring": [],
       "d_landmark": 238,
       "d_spawn": 1170,
-      "detour_m": 79,
+      "detour_m": 87,
       "door_at": [
         -80,
         152

@@ -2,8 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 
-// Own the module in a separate process. EOF still arrives if the recorder
-// crashes or gets SIGKILL. Stop its audio client before removing the sink.
+// quirk: a separate process owns the module, so it still sees EOF when the recorder is killed. Stop the audio client before removing the sink.
 export async function privateSink(env) {
   const name = "sk_cap_" + process.pid;
   const guard = spawn(process.execPath, [import.meta.filename, name], {

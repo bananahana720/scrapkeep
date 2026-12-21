@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "9a04b0fd4d82acc425c4dbade7ca36add2478be63d04ec334689114f091e44ac",
+  "bake_sha256": "299b5b672c229c913e08931d926be9ca7276dba7f4c23b50b8e1e1c2615e94c9",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 1325503,
@@ -13,15 +13,15 @@
     "sight_ok": 8104,
     "under": 0
   },
-  "full_visit_m": 2456,
-  "full_visit_ratio": "1.829",
+  "full_visit_m": 2468,
+  "full_visit_ratio": "1.838",
   "graph_sha256": "cc83101e6ad1b8c3f441f61cc65d0bcfbe24fcc9beaeb09e0baf59df74dd1d75",
   "line_errors": [],
   "line_path_nodes": 145,
   "longest_est_m": 3144,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "49c9496b5c96b93f6c2bb11f42744e54ecd3497b085b26a4a9fdcfcb01414354",
+  "park_sha256": "c716f8933b246e2c94395b7491278cde4ff424a052a053ca6b8c249e0ee541b0",
   "pockets": [
     {
       "clear_ring": [],
@@ -80,13 +80,13 @@
     {
       "clear_ring": [],
       "d_landmark": 445,
-      "d_spawn": 1126,
-      "detour_m": 259,
+      "d_spawn": 1130,
+      "detour_m": 271,
       "door_at": [
-        208,
-        248
+        216,
+        256
       ],
-      "door_m": 259,
+      "door_m": 271,
       "flags": [
         "open",
         "door_ok",
@@ -94,7 +94,7 @@
       ],
       "id": "bench_altar",
       "kind": "ambush_altar",
-      "nearest_door": 616,
+      "nearest_door": 624,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -226,7 +226,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.829
+      "value": 1.838
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",

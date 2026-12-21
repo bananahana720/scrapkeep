@@ -3,6 +3,7 @@ extends Node3D
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Target := preload("res://src/boss/boss_target.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -57,6 +58,7 @@ static func _cutaway_material() -> StandardMaterial3D:
 		_cutaway_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_cutaway_mat.albedo_color = Color(Palette.CHARCOAL, 1.0 - CUTAWAY_TRANSPARENCY)
 		_cutaway_mat.roughness = 0.7
+		Palette.fade_scenery(_cutaway_mat)
 		_cutaway_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	return _cutaway_mat
 const BODY_PARTS := ["Hull", "BowRam", "CockpitShield", "CraneMasts", "CraneElbowPort", "CraneElbowStarboard", "DeckDressing", "HatchL", "HatchR",
@@ -234,6 +236,7 @@ func build(boss) -> void:
 	add_child(plate)
 	_build_camera_bodies()
 	_trim_small_shadows()
+	HordeCover.register_hull(self)
 
 
 func _trim_small_shadows() -> void:

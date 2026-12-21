@@ -97,6 +97,11 @@ func _d10_interactables_and_trade_contracts() -> void:
 		_t.check("%s has guaranteed PARK_RELIC_SPOTS" % map_id,
 			relic != Vector2.INF and map.play_rect.grow(-20.0).has_point(relic) and (g.flags(g.nearest(relic)) & ParkGraph.OPEN) != 0,
 			str(relic))
+		var prizes := _collect_prizes(map_id, map)
+		var conflicts := _prize_spacing_conflicts(prizes, 8.0)
+		_t.check("%s keeps all prizes at least 8 m apart across tables" % map_id, conflicts.is_empty(), str(conflicts))
+	var planted := [{"id": "relic:park_islands", "at": Vector2(-344.0, 136.0)}, {"id": "find:islands_lookout_radio", "at": Vector2(-344.0, 136.0)}]
+	_t.check("planted prize overlap at (-344, 136) fails 8 m spacing check", not _prize_spacing_conflicts(planted, 8.0).is_empty())
 
 	# TradePockets contracts & RunState curse stack hook (single-count deduplication).
 	var ev := GameEvents.new()
@@ -411,3 +416,47 @@ func _live_game_stage_and_camp() -> void:
 
 	game.free()
 	await process_frame
+
+
+func _collect_prizes(map_id: String, map) -> Array:
+	var out := []
+	var relic := Interactables.relic_spot_for(map_id)
+	if relic != Vector2.INF:
+		out.append({"id": "relic:" + map_id, "at": relic})
+	for p in Interactables.placements_for(map_id):
+		if p.has("at"):
+			out.append({"id": "placement:" + String(p.get("id", "")), "at": p["at"]})
+	for find_id in ParkDefs.WORLD_FINDS:
+		var row: Dictionary = ParkDefs.WORLD_FINDS[find_id]
+		if String(row.get("map", "")) != map_id:
+			continue
+		for spot in row.get("spots", []):
+			var xy: Array = spot.get("at", [])
+			if xy.size() >= 2:
+				out.append({"id": "find:%s:%s" % [find_id, String(spot.get("site", ""))], "at": Vector2(float(xy[0]), float(xy[1]))})
+	for a in map.park.get("activity_rows", []):
+		var xy: Array = a.get("at", [])
+		if xy.size() >= 2:
+			out.append({"id": "activity:" + String(a.get("id", "")), "at": Vector2(float(xy[0]), float(xy[1]))})
+	for r in map.park.get("rescue_rows", []):
+		var xy: Array = r.get("at", [])
+		if xy.size() >= 2:
+			out.append({"id": "rescue:" + String(r.get("id", "")), "at": Vector2(float(xy[0]), float(xy[1]))})
+	for c in map.park.get("contraption_rows", []):
+		if c.get("cache") is Dictionary and c["cache"].has("at"):
+			var xy: Array = c["cache"]["at"]
+			if xy.size() >= 2:
+				out.append({"id": "cache:" + String(c.get("id", "")), "at": Vector2(float(xy[0]), float(xy[1]))})
+	return out
+
+
+static func _prize_spacing_conflicts(prizes: Array, min_m := 8.0) -> Array:
+	var out := []
+	for i in prizes.size():
+		for j in range(i + 1, prizes.size()):
+			var a: Dictionary = prizes[i]
+			var b: Dictionary = prizes[j]
+			var d: float = (a["at"] as Vector2).distance_to(b["at"] as Vector2)
+			if d < min_m:
+				out.append("%s <-> %s (%.2f m)" % [a["id"], b["id"], d])
+	return out

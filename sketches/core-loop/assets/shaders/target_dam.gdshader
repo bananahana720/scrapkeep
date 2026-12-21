@@ -14,7 +14,10 @@ void vertex() {
 	surface_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	surface_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 p = surface_at;
 	vec2 plane = surface_plane(p, surface_normal);
 	// Cover both the main dam face and the lower spillway apron so the apron never reads flat.
