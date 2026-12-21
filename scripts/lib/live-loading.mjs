@@ -1,10 +1,11 @@
 export function coldLaunch(output, control, change) {
-  if (!output.includes("LIVE_PIPELINES per_frame=1") || !(change - control >= 30000))
+  const start = output.indexOf("SCRAPKEEP_FIRST_CONTROL ms=");
+  if (start < 0 || !output.includes("LIVE_PIPELINES per_frame=1") || !(change - control >= 30000))
     return { passed: false };
-  // Include the very first draw after control and any long frame crossing the
-  // 30-second boundary. The normal 50 ms gameplay limit still applies after 3 s.
+  // The control marker rounds down to whole milliseconds. Log order distinguishes
+  // the last loading draw from the first playable one in that same millisecond.
   const coldFrames = [
-    ...output.matchAll(
+    ...output.slice(start).matchAll(
       /LIVE_FRAME t=(\d+) gap=(\d+) draw=\d+ canvas=(\d+) mesh=(\d+) surface=(\d+) on_demand=(\d+) background=(\d+) build_us=(\d+)/g,
     ),
   ]
@@ -18,7 +19,7 @@ export function coldLaunch(output, control, change) {
       background: +m[7],
       buildUs: +m[8],
     }))
-    .filter(({ end, ms: gap }) => end > control && end - gap < control + 30000);
+    .filter(({ end, ms: gap }) => end >= control && end - gap < control + 30000);
 
   const pipelines = Object.fromEntries(
     ["canvas", "mesh", "surface", "draw", "background"].map((kind) => [

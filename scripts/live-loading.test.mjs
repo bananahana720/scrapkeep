@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { coldLaunch } from "./lib/live-loading.mjs";
 
-const probe = "LIVE_PIPELINES per_frame=1\n";
+const probe = "LIVE_PIPELINES per_frame=1\nSCRAPKEEP_FIRST_CONTROL ms=1000\n";
 const frame = (end, gap, draw) =>
   `LIVE_FRAME t=${end} gap=${gap} draw=500 canvas=0 mesh=0 surface=2 on_demand=${draw} background=3 build_us=0\n`;
 test("a draw-time compile fails even when the frame takes only 5 ms", () => {
@@ -24,4 +24,10 @@ test("the cold window includes stalls crossing either end, and excludes loads ou
 test("a truncated run or export without the pipeline probe cannot pass", () => {
   assert.equal(coldLaunch(probe, 1000, 30999).passed, false);
   assert.equal(coldLaunch(frame(1006000, 5000, 0), 1000, 31000).passed, false);
+});
+
+test("the last loading draw can share the control marker's millisecond", () => {
+  const sameTick = frame(1000009, 889226, 1);
+  assert.equal(coldLaunch(sameTick + probe, 1000, 31000).passed, true);
+  assert.equal(coldLaunch(probe + sameTick, 1000, 31000).passed, false);
 });
