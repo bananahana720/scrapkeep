@@ -1,0 +1,281 @@
+{
+ "assets": [
+  {
+   "id": "ph_concrete_bay",
+   "path": "res://assets/models/world_one/ph_concrete_bay.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (poured concrete structural bay 8 x 20 x 1.2 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_concrete_bay.py",
+    "note": "Chamfered columns with shutter-board lift seams, crane-rail corbel, cast-in steel bearing plates & bolts, beam-joint runoff stain, and shared 3.85 m flood tide line."
+   }
+  },
+  {
+   "id": "ph_concrete_bay_detail1",
+   "path": "res://assets/models/world_one/ph_concrete_bay_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (detail shell 1 for ph_concrete_bay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_concrete_bay.py",
+    "note": "Vertical shutter-board batten marks, recessed tie-rod cone holes, beam splice plate, base grout shoes, and pipe hanger cleats."
+   }
+  },
+  {
+   "id": "ph_concrete_bay_detail2",
+   "path": "res://assets/models/world_one/ph_concrete_bay_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (detail shell 2 for ph_concrete_bay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_concrete_bay.py",
+    "note": "Corner edge spalls, weep-hole pipes with rust drips, plinth anchor bolts, and beam shutter tie lugs."
+   }
+  },
+  {
+   "id": "ph_roof_slab",
+   "path": "res://assets/models/world_one/ph_roof_slab.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (coffered concrete roof slab 8 x 1 x 8 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_roof_slab.py",
+    "note": "2x2 coffered underside ribs, chamfered coping, cast-in drainage scupper with ponding stain, corner lifting lugs, and tie plates."
+   }
+  },
+  {
+   "id": "ph_brick_infill_whole",
+   "path": "res://assets/models/world_one/ph_brick_infill_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (whole brick infill 8 x 8 x 0.6 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_brick_infill.py",
+    "note": "3D running/English-bond brick courses protruding past recessed mortar core, missing brick pockets, and shared 3.85 m flood tide line."
+   }
+  },
+  {
+   "id": "ph_brick_infill_loose",
+   "path": "res://assets/models/world_one/ph_brick_infill_loose.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (breakable loose brick infill 9 x 8 x 0.6 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_brick_infill.py",
+    "note": "Individual chamfered bricks with wide see-through diagonal fault gaps and bowed center courses so light and turbine motion show through from 30 m."
+   }
+  },
+  {
+   "id": "ph_brick_chunks",
+   "path": "res://assets/models/world_one/ph_brick_chunks.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (12 breakaway brick-and-mortar chunks)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_brick_infill.py",
+    "note": "12 named chunk nodes (BrickChunk_01..12), each 2 to 5 chamfered bricks fused with jagged mortar beds."
+   }
+  },
+  {
+   "id": "ph_wall_panel_tide",
+   "path": "res://assets/models/world_one/ph_wall_panel_tide.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (door-height brick wall panel with flood line 6 x 4 x 0.6 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_wall_panel.py",
+    "note": "3D brick courses with missing pockets and the shared 3.85 m brown flood tide line darkening all lower courses."
+   }
+  },
+  {
+   "id": "ph_wall_panel_clean",
+   "path": "res://assets/models/world_one/ph_wall_panel_clean.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (secret door-height brick panel without flood line 6 x 4 x 0.6 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_wall_panel.py",
+    "note": "Post-flood warmer brick batch with clean mortar and hasty top trowel blobs, zero flood line."
+   }
+  },
+  {
+   "id": "ph_steel_window",
+   "path": "res://assets/models/world_one/ph_steel_window.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (tall steel industrial window 6 x 12 x 0.3 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_steel_window.py",
+    "note": "Deep riveted teal channel frame, 2x4 mullion/transom grid, thin muntins, corner putty & rust, and wired glass (6 intact/cracked panes, 2 missing)."
+   }
+  },
+  {
+   "id": "ph_steel_window_broken",
+   "path": "res://assets/models/world_one/ph_steel_window_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (broken bent steel window frame 6 x 12 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_steel_window.py",
+    "note": "Outer jambs anchored while center mullion and transoms bend outward (+Z) with jagged glass stubs in corner putty."
+   }
+  },
+  {
+   "id": "ph_steel_window_panes",
+   "path": "res://assets/models/world_one/ph_steel_window_panes.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (8 breakaway window glass panes)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_steel_window.py",
+    "note": "8 named jagged thick wired-glass pane shard clusters (Pane_0..Pane_7)."
+   }
+  },
+  {
+   "id": "ph_roof_glass",
+   "path": "res://assets/models/world_one/ph_roof_glass.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (roof skylight glass panel 4 x 0.3 x 4 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_roof_glass.py",
+    "note": "Teal steel curb frame, cross glazing rafters, corner gussets, and thick wired glass panel."
+   }
+  },
+  {
+   "id": "ph_roof_glass_broken",
+   "path": "res://assets/models/world_one/ph_roof_glass_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (broken roof skylight curb 4 x 0.3 x 4 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_roof_glass.py",
+    "note": "Curb frame stays with rafters bent downward (-Y) and jagged glass teeth clinging to edges."
+   }
+  },
+  {
+   "id": "ph_roof_glass_shards",
+   "path": "res://assets/models/world_one/ph_roof_glass_shards.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (6 breakaway roof glass shards)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_roof_glass.py",
+    "note": "6 named angular thick wired-glass shards (Shard_01..Shard_06)."
+   }
+  },
+  {
+   "id": "ph_steel_shutter",
+   "path": "res://assets/models/world_one/ph_steel_shutter.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (steel bi-fold tailrace shutter 4 x 14 x 0.4 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_steel_shutter.py",
+    "note": "Separate ShutterGuide, UpperLeaf (top hinge pivot y=13.72 m), and LowerLeaf (center fold hinge pivot y=7.0 m) nodes with barrel hinges, ribbed slats, caution stripe, and flood line."
+   }
+  },
+  {
+   "id": "ph_steel_shutter_folded",
+   "path": "res://assets/models/world_one/ph_steel_shutter_folded.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "World 1 powerhouse building kit (folded resting steel tailrace shutter 4 x 14 m)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_steel_shutter.py",
+    "note": "Static resting state folded in two along the center hinge line and slumped outward onto the floor threshold."
+   }
+  },
+  {
+   "id": "w1_brick_albedo.png",
+   "path": "res://assets/textures/pbr/w1_brick_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless procedural bake, wrap diff <= 0.0002)"
+   }
+  },
+  {
+   "id": "w1_brick_normal.png",
+   "path": "res://assets/textures/pbr/w1_brick_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+   }
+  },
+  {
+   "id": "w1_brick_roughness.png",
+   "path": "res://assets/textures/pbr/w1_brick_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+   }
+  },
+  {
+   "id": "w1_window_glass_albedo.png",
+   "path": "res://assets/textures/pbr/w1_window_glass_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless wired glass bake, wrap diff <= 0.0004)"
+   }
+  },
+  {
+   "id": "w1_window_glass_normal.png",
+   "path": "res://assets/textures/pbr/w1_window_glass_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+   }
+  },
+  {
+   "id": "w1_window_glass_roughness.png",
+   "path": "res://assets/textures/pbr/w1_window_glass_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+   }
+  },
+  {
+   "id": "w1_teal_paint_albedo.png",
+   "path": "res://assets/textures/pbr/w1_teal_paint_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless riveted teal enamel bake, wrap diff <= 0.0002)"
+   }
+  },
+  {
+   "id": "w1_teal_paint_normal.png",
+   "path": "res://assets/textures/pbr/w1_teal_paint_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
+   }
+  },
+  {
+   "id": "w1_teal_paint_roughness.png",
+   "path": "res://assets/textures/pbr/w1_teal_paint_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
+   }
+  }
+ ]
+}

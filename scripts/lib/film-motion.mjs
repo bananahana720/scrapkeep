@@ -9,7 +9,7 @@ const frameSize = width * height;
 const unfit = "unfit for judging motion";
 
 function changed(a, b) {
-  // A small re-encode difference in a held H.264 frame isn't a new picture.
+  // quirk: a held H.264 frame re-encodes slightly differently, which is not a new picture.
   let delta = 0;
   for (let i = 0; i < b.length; i++) {
     delta += Math.abs(a[i] - b[i]);
