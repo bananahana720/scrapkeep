@@ -1006,133 +1006,195 @@ func _build_glaze(spec: Dictionary, incremental := false) -> Dictionary:
 	for s: Array in spec["strips"]:
 		var yaw := deg_to_rad(float(s[2]))
 		strips.append({"centre": Vector2(float(s[0]), float(s[1])), "along": Vector2(sin(yaw), cos(yaw)), "half": float(s[3]) * 0.5, "inner": float(s[4]), "outer": float(s[5])})
-	if bool(spec.get("sheen", false)) and not strips.is_empty():
+	var finish := String(spec.get("finish", ""))
+	if bool(spec.get("sheen", false)) and not strips.is_empty() and GLAZE_FINISHES.has(finish):
 		if not _glaze_job.is_empty():
 			_step_glaze_job(-1)
-		_start_glaze_sheen(strips)
+		_start_glaze_sheen(strips, finish)
 		_step_glaze_job(Time.get_ticks_usec() + GLAZE_SLICE_USEC if incremental else -1)
 	return {"spec": spec, "strips": strips}
 
 
-const SHEEN_STEP_M := 6.0
-const SHEEN_ACROSS_M := 2.0
-const SHEEN_LIFT := 0.06
+# Single finish-keyed look table for glaze speed strips across all worlds (zero park-name branches).
+const GLAZE_FINISHES := {
+	"sluice": "res://assets/park/spillway_glaze.tres",
+	"bore": "res://assets/park/bore_glaze.tres",
+	"wind": "res://assets/park/wind_glaze.tres",
+}
+const SHEEN_STEP_M := 2.0
+const SHEEN_LIFT := 0.14
 
 
-func _start_glaze_sheen(strips: Array) -> void:
+static func glaze_material_for(finish: String) -> Material:
+	if not GLAZE_FINISHES.has(finish):
+		return null
+	return load(String(GLAZE_FINISHES[finish])) as Material
+
+
+func _start_glaze_sheen(strips: Array, finish: String) -> void:
 	_glaze_job = {
 		"strips": strips,
+		"finish": finish,
+		"phase": "build",
 		"strip_idx": 0,
-		"side_idx": 0,
-		"row_idx": 0,
-		"prev_row": PackedVector3Array(),
+		"x_idx": 0,
+		"z_idx": 0,
+		"x_lo": 0,
+		"x_hi": 0,
+		"z_lo": 0,
+		"z_hi": 0,
+		"corners": {},
 		"verts": PackedVector3Array(),
 		"normals": PackedVector3Array(),
-		"colors": PackedColorArray(),
+		"uvs": PackedVector2Array(),
+		"uv2s": PackedVector2Array(),
+		"indices": PackedInt32Array(),
 	}
 
 
-func _sample_glaze_row(strip: Dictionary, along: Vector2, side: Vector2, half: float, rows: int, cols: int, sign_v: float, r: int) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	out.resize(cols + 1)
-	var u: float = -half + half * 2.0 * float(r) / float(rows)
+func _glaze_vertex_attrs(strip: Dictionary, along: Vector2, side: Vector2, wx: float, wz: float) -> Dictionary:
+	var rel := Vector2(wx, wz) - (strip["centre"] as Vector2)
+	var u := rel.dot(along)
+	var v_abs := absf(rel.dot(side))
+	var half: float = float(strip["half"])
 	var inner: float = float(strip["inner"])
 	var outer: float = float(strip["outer"])
-	var centre: Vector2 = strip["centre"]
-	var base_p: Vector2 = centre + along * u
-	for c in cols + 1:
-		var v: float = lerpf(inner, outer, float(c) / float(cols)) * sign_v
-		var p: Vector2 = base_p + side * v
-		out[c] = (ground.call(p.x, p.y, 0.0) as Vector3) + Vector3.UP * SHEEN_LIFT
-	return out
+	var width := maxf(outer - inner, 0.001)
+	var across := clampf((v_abs - inner) / width, 0.0, 1.0)
+	var edge_m := minf(minf(v_abs - inner, outer - v_abs), half - absf(u))
+	return {
+		"pos": ground.call(wx, wz, SHEEN_LIFT) as Vector3,
+		"uv": Vector2(across, u),
+		"uv2": Vector2(edge_m, half),
+	}
 
 
 func _step_glaze_job(deadline: int) -> void:
 	if _glaze_job.is_empty():
 		return
+	var step := SHEEN_STEP_M
 	var strips: Array = _glaze_job["strips"]
 	var verts: PackedVector3Array = _glaze_job["verts"]
 	var normals: PackedVector3Array = _glaze_job["normals"]
-	var colors: PackedColorArray = _glaze_job["colors"]
-	var light_col := Palette.VERDIGRIS.lightened(0.35)
-	var dark_col := Palette.VERDIGRIS
-	while int(_glaze_job["strip_idx"]) < strips.size():
-		var strip: Dictionary = strips[int(_glaze_job["strip_idx"])]
-		var along: Vector2 = strip["along"]
-		var side := Vector2(along.y, -along.x)
-		var half: float = strip["half"]
-		var rows := maxi(1, ceili(half * 2.0 / SHEEN_STEP_M))
-		var cols := maxi(1, ceili((float(strip["outer"]) - float(strip["inner"])) / SHEEN_ACROSS_M))
-		while int(_glaze_job["side_idx"]) < 2:
-			var sign_v: float = -1.0 if int(_glaze_job["side_idx"]) == 0 else 1.0
-			var prev_row: PackedVector3Array = _glaze_job["prev_row"]
-			var r: int = int(_glaze_job["row_idx"])
-			if prev_row.is_empty():
-				prev_row = _sample_glaze_row(strip, along, side, half, rows, cols, sign_v, r)
-				_glaze_job["prev_row"] = prev_row
-			while r < rows:
-				var curr_row := _sample_glaze_row(strip, along, side, half, rows, cols, sign_v, r + 1)
-				var col := light_col if r % 2 == 0 else dark_col
-				for c in cols:
-					var q0 := prev_row[c]
-					var q1 := curr_row[c]
-					var q2 := curr_row[c + 1]
-					var q3 := prev_row[c + 1]
-					for tri_idx in 2:
-						var a := q0
-						var b := q1 if tri_idx == 0 else q2
-						var d := q2 if tri_idx == 0 else q3
-						var cross := (b - a).cross(d - a)
-						if cross.y > 0.0:
-							var tmp := b
-							b = d
-							d = tmp
-							cross = -cross
-						var n := (-cross).normalized()
-						verts.append(a)
-						verts.append(b)
-						verts.append(d)
-						normals.append(n)
-						normals.append(n)
-						normals.append(n)
-						colors.append(col)
-						colors.append(col)
-						colors.append(col)
-				prev_row = curr_row
-				r += 1
-				_glaze_job["row_idx"] = r
-				_glaze_job["prev_row"] = prev_row
+	var uvs: PackedVector2Array = _glaze_job["uvs"]
+	var uv2s: PackedVector2Array = _glaze_job["uv2s"]
+	var indices: PackedInt32Array = _glaze_job["indices"]
+	var corners: Dictionary = _glaze_job["corners"]
+	if String(_glaze_job.get("phase", "build")) == "build":
+		var offsets := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]
+		while int(_glaze_job["strip_idx"]) < strips.size():
+			var strip: Dictionary = strips[int(_glaze_job["strip_idx"])]
+			var along: Vector2 = strip["along"]
+			var side := Vector2(along.y, -along.x)
+			var half: float = float(strip["half"])
+			var inner: float = float(strip["inner"])
+			var outer: float = float(strip["outer"])
+			var c: Vector2 = strip["centre"]
+			if int(_glaze_job["x_hi"]) == int(_glaze_job["x_lo"]) and int(_glaze_job["z_hi"]) == int(_glaze_job["z_lo"]):
+				var ext_x := absf(along.x) * (half + step) + absf(side.x) * (outer + step)
+				var ext_z := absf(along.y) * (half + step) + absf(side.y) * (outer + step)
+				_glaze_job["x_lo"] = floori((c.x - ext_x) / step)
+				_glaze_job["x_hi"] = ceili((c.x + ext_x) / step)
+				_glaze_job["z_lo"] = floori((c.y - ext_z) / step)
+				_glaze_job["z_hi"] = ceili((c.y + ext_z) / step)
+				_glaze_job["z_idx"] = int(_glaze_job["z_lo"])
+				_glaze_job["x_idx"] = int(_glaze_job["x_lo"])
+				corners.clear()
+			var x_lo: int = int(_glaze_job["x_lo"])
+			var x_hi: int = int(_glaze_job["x_hi"])
+			var z_hi: int = int(_glaze_job["z_hi"])
+			var zi: int = int(_glaze_job["z_idx"])
+			while zi < z_hi:
+				var xi: int = int(_glaze_job["x_idx"])
+				while xi < x_hi:
+					var cell_c := (Vector2(xi, zi) + Vector2(0.5, 0.5)) * step - c
+					var across_c := absf(cell_c.dot(side))
+					if absf(cell_c.dot(along)) <= half + step and across_c >= inner - step and across_c <= outer + step:
+						var ci: Array[int] = []
+						ci.resize(6)
+						for oi in 6:
+							var key := Vector2i(xi, zi) + (offsets[oi] as Vector2i)
+							if not corners.has(key):
+								var attrs := _glaze_vertex_attrs(strip, along, side, float(key.x) * step, float(key.y) * step)
+								corners[key] = verts.size()
+								verts.append(attrs["pos"])
+								normals.append(Vector3.UP)
+								uvs.append(attrs["uv"])
+								uv2s.append(attrs["uv2"])
+							ci[oi] = int(corners[key])
+						for t in 2:
+							var i0 := ci[t * 3]
+							var i1 := ci[t * 3 + 1]
+							var i2 := ci[t * 3 + 2]
+							var cross := (verts[i1] - verts[i0]).cross(verts[i2] - verts[i0])
+							if cross.y > 0.0:
+								var tmp_i := i1
+								i1 = i2
+								i2 = tmp_i
+								cross = -cross
+							var n := (-cross).normalized() if cross.length_squared() > 0.00001 else Vector3.UP
+							indices.append(i0)
+							indices.append(i1)
+							indices.append(i2)
+							normals[i0] = n
+							normals[i1] = n
+							normals[i2] = n
+					xi += 1
+					if (xi & 7) == 0 and deadline >= 0 and Time.get_ticks_usec() >= deadline:
+						_glaze_job["x_idx"] = xi
+						_glaze_job["z_idx"] = zi
+						_glaze_job["verts"] = verts
+						_glaze_job["normals"] = normals
+						_glaze_job["uvs"] = uvs
+						_glaze_job["uv2s"] = uv2s
+						_glaze_job["indices"] = indices
+						_glaze_job["corners"] = corners
+						return
+				zi += 1
+				_glaze_job["z_idx"] = zi
+				_glaze_job["x_idx"] = x_lo
 				if deadline >= 0 and Time.get_ticks_usec() >= deadline:
 					_glaze_job["verts"] = verts
 					_glaze_job["normals"] = normals
-					_glaze_job["colors"] = colors
+					_glaze_job["uvs"] = uvs
+					_glaze_job["uv2s"] = uv2s
+					_glaze_job["indices"] = indices
+					_glaze_job["corners"] = corners
 					return
-			_glaze_job["side_idx"] = int(_glaze_job["side_idx"]) + 1
-			_glaze_job["row_idx"] = 0
-			_glaze_job["prev_row"] = PackedVector3Array()
-		_glaze_job["strip_idx"] = int(_glaze_job["strip_idx"]) + 1
-		_glaze_job["side_idx"] = 0
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.albedo_texture = Palette.painted_texture(128)
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE / 3.2
-	mat.roughness = 0.25
-	mat.metallic_specular = 0.6
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, mat)
-	var band := MeshInstance3D.new()
-	band.name = "GlazeSheen"
-	band.mesh = mesh
-	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(band)
+			_glaze_job["strip_idx"] = int(_glaze_job["strip_idx"]) + 1
+			_glaze_job["x_lo"] = 0
+			_glaze_job["x_hi"] = 0
+			_glaze_job["z_lo"] = 0
+			_glaze_job["z_hi"] = 0
+		_glaze_job["phase"] = "commit"
+		_glaze_job["verts"] = verts
+		_glaze_job["normals"] = normals
+		_glaze_job["uvs"] = uvs
+		_glaze_job["uv2s"] = uv2s
+		_glaze_job["indices"] = indices
+		_glaze_job["corners"] = {}
+		if deadline >= 0:
+			return
+	var finish: String = String(_glaze_job["finish"])
+	var mat := glaze_material_for(finish)
+	if not verts.is_empty() and not indices.is_empty() and mat != null:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var band := MeshInstance3D.new()
+		band.name = "GlazeSheen"
+		band.mesh = mesh
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		band.set_meta("glaze_finish", finish)
+		if finish != "sluice":
+			band.material_override = mat
+		add_child(band)
 	_glaze_job.clear()
 
 

@@ -13180,7 +13180,8 @@
         ]
       ],
       "push": 9,
-      "cap": 26
+      "cap": 26,
+      "sheen": true
     },
     {
       "id": "fin_thermal",

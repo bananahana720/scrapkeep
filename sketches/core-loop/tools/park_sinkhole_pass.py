@@ -96,7 +96,7 @@ def glaze_row(park_rows):
         if r["recipe"] in GLAZE_RECIPES and r["stamp"] == "wash":
             half = float(r["size"][2]) / 2
             strips.append([r["at"][0], r["at"][1], r["yaw_deg"], r["size"][0], round(0.62 * half, 2), round(0.98 * half, 2)])
-    return {"id": "tube_glaze", "kind": "glaze", "site": "lava_channel_1", "recipe": "", "strips": strips, "push": GLAZE_PUSH, "cap": GLAZE_CAP}
+    return {"id": "tube_glaze", "kind": "glaze", "site": "lava_channel_1", "recipe": "", "strips": strips, "push": GLAZE_PUSH, "cap": GLAZE_CAP, "sheen": True}
 
 
 VENTS = {
