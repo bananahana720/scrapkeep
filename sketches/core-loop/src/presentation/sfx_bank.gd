@@ -82,7 +82,7 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"active_cutting_torch", "active_magnet_sling", "bat_return_clang",
 	"foley_w3_valve", "foley_w3_gate", "foley_w3_contraption",
 	"sluice_siren_two_tone", "ride_cable_clink", "steam_whistle_rise", "reactor_vent_sine_plume",
-	"lounge_flip", "bay_bell_ring", "marble_tick_ladder", "lap_start_tick", "menu_move", "menu_confirm", "menu_back",
+	"lounge_flip", "bay_bell_ring", "marble_tick_ladder", "lap_start_tick", "lap_done_beeps", "menu_move", "menu_confirm", "menu_back",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
 	"flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure",
 	"fleet_anvil_brass_drop", "steam_whistle_percussion_drop", "ancient_family_drop", "companion_chirp_escape",
@@ -158,7 +158,7 @@ const TRIM_DB := {
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
-	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "pins_crash": -5.0,
+	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
 	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
 	"drop_thud": -7.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
@@ -1515,6 +1515,9 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"lap_start_tick":
 			return _mix([[_noise(0.022, 3800.0, 1100.0, 92.0, 0.001), 0, 0.31], [_fm(0.084, _hz(74), 2.7, 1.4, 36.0), 0, 0.63],
 				[_fm(0.22, _hz(81), 2.02, 0.75, 16.0), Synth.seconds(0.052), 0.82]])
+		"lap_done_beeps":
+			return _mix([[_tone(0.09, _hz(81), _hz(81), "sine", 12.0), 0, 0.7],
+				[_tone(0.28, _hz(86), _hz(86), "sine", 8.0), Synth.seconds(0.09), 1.0]])
 		"pins_crash":
 			return _pins_crash()
 		"menu_move":
