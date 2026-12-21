@@ -93,12 +93,19 @@ func _run() -> void:
 	var piece := Contraptions.new()
 	holder.add_child(piece)
 	piece.begin(map, ground, 14.0, 26.0)
+	# A long device (a water tube, a glaze) may take several calls, but no call finishes two.
+	var made := [0]
+	piece.item_built.connect(func(_kind: String, _item: Dictionary) -> void: made[0] += 1)
 	var calls := 0
+	var most := 0
 	while piece.unbuilt():
+		var had: int = made[0]
 		piece.build_next()
+		most = maxi(most, made[0] - had)
 		calls += 1
 	piece.finish()
-	t.check("contraptions build one device a call", calls == map.contraptions.size() and calls > 1, "%d calls, %d specs" % [calls, map.contraptions.size()])
+	t.check("contraptions build at most one device a call", most == 1 and made[0] == map.contraptions.size() and calls >= made[0] and calls > 1,
+		"%d calls, %d built of %d specs, %d at once" % [calls, made[0], map.contraptions.size(), most])
 	t.check("contraptions built a device a call match setup's", _devices(once) == _devices(piece), "%s vs %s" % [_devices(once), _devices(piece)])
 	t.check("contraptions built a device a call have setup's nodes where setup put them", _nodes(once) == _nodes(piece), "%d vs %d nodes" % [_nodes(once).size(), _nodes(piece).size()])
 
