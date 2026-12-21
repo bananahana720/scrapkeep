@@ -4088,8 +4088,8 @@
    "id": "collar_dish_1",
    "template": "notice_board",
    "at": [
-    28,
-    291.5
+    26,
+    300.9
    ],
    "yaw_deg": 178,
    "near": "collar_dish"
@@ -4268,8 +4268,8 @@
    "id": "headframe_leg_swing_e_1",
    "template": "shift_lunch",
    "at": [
-    43,
-    222
+    38,
+    209
    ],
    "yaw_deg": 27,
    "near": "headframe_leg_swing_e"
@@ -4323,5 +4323,5 @@
   ],
   "seed": 3
  },
- "pin": 311993902
+ "pin": 2813015482
 }
