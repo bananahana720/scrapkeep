@@ -228,13 +228,13 @@ func _warden_phases() -> void:
 	# A planted mini-boss moment: the Warden's phase leaves its anthem, a mini-boss's own turn moves it.
 	var tune_check: Callable = audio.tune_available
 	audio.tune_available = func(_id: String) -> bool: return true
-	audio._moments.append({"id": "miniboss", "kind": "miniboss", "key": "w45_probe", "seq": 0, "until": -1})
+	audio.begin_moment("miniboss", "w45_probe", "miniboss", 0, "rogue_crane")
 	events.fight_phase_changed.emit("warden", 2, 4)
-	var kept: bool = audio._moments.back().id == "miniboss"
+	var kept: bool = audio.score_tune_wanted() == "miniboss"
 	events.fight_phase_changed.emit("rogue_crane", 2, 2)
-	var moved: bool = audio._moments.back().id == "miniboss-heavy"
+	var moved: bool = audio.score_tune_wanted() == "miniboss-heavy"
 	t.check("B: a Warden phase moves no mini-boss anthem; the planted mini-boss turn does", kept and moved, "kept %s, moved %s" % [kept, moved])
-	audio._moments.pop_back()
+	audio.end_moment("miniboss", "w45_probe")
 	audio.tune_available = tune_check
 	events.fight_phase_changed.disconnect(record)
 	warden.queue_free()
