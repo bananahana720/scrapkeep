@@ -1983,6 +1983,8 @@ func _notification(what: int) -> void:
 
 func _advance_lod_clocks(dt: float) -> void:
 	_bait_clock += dt
+	if _knockdown_left > 0.0:
+		_knockdown_left = maxf(0.0, _knockdown_left - dt)
 	if _soaked_left > 0.0:
 		_soaked_left = maxf(0.0, _soaked_left - dt)
 
@@ -2381,7 +2383,7 @@ func soa_pack_flags(player_ref: Variant, flow_cb: Callable, uncloaked: bool) -> 
 	if _clips_tried:
 		f |= SOA_FLAG_CLIPS_READY
 	if not _dead and not _hitstop_frozen and not _is_priority and not is_telegraphing() and _lod_mode == LodStepMode.BATCHED \
-			and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
+			and _clips_tried and _knock == Vector3.ZERO and _knockdown_left <= 0.0 and _rally_left <= 0.0 and (_standard_far_move or is_swarm):
 		f |= SOA_FLAG_CAN_FAST
 	if is_instance_valid(_proxy) and proxy_slot >= 0:
 		f |= SOA_FLAG_PROXIED

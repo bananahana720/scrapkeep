@@ -319,7 +319,6 @@ func _physics_process(delta: float) -> void:
 		return
 	_cue_advance(step_dt)
 	if _knockdown_left > 0.0:
-		_knockdown_left = maxf(0.0, _knockdown_left - step_dt)
 		AttackBudget.withdraw(self)
 		_move(step_dt, Vector3.ZERO)
 		return

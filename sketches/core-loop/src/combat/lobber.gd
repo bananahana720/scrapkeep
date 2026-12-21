@@ -228,7 +228,6 @@ func _physics_process(delta: float) -> void:
 	_update_flash(step_dt)
 	_move(step_dt, Vector3.ZERO)
 	if _knockdown_left > 0.0:
-		_knockdown_left = maxf(0.0, _knockdown_left - step_dt)
 		recover_left = maxf(recover_left, _knockdown_left)
 		_show_charge(0.0)
 		return
