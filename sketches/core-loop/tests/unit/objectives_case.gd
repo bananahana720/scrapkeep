@@ -313,6 +313,7 @@ func _mounts(t) -> void:
 					changed.append([mount, reading.duplicate(), plain, mounted])
 	t.eq("a mounting changes only the guard row, and the flume the stagger's", changed, [])
 	t.eq("an unknown mounting keeps the guard row", Objectives.choose(CASES["break_guard"].merged({"mount": "plain"}, true)), "break_guard")
+	t.eq("a machine's job shows before its Warden wakes", Objectives.choose(CASES["slam_skip"].merged({"engaged": false}, true)), "slam_skip")
 	t.eq("a machine's job holds through a struggle", Objectives.choose(CASES["slam_skip"].merged({"struggling": true}, true)), "slam_skip")
 	t.eq("a shut clamp holds the plate over a machine's job", Objectives.choose(CASES["slam_skip"].merged({"clamp_shut": true}, true)), "break_clamp_crews")
 	t.eq("a job nobody wrote a row for keeps the guard row", Objectives.choose(CASES["break_guard"].merged({"job": "dance"}, true)), "break_guard")

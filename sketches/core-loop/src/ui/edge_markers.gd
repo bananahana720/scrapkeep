@@ -200,7 +200,7 @@ func targets() -> Array[Dictionary]:
 func _mount_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var warden = game.flow.warden
-	if not engaged or objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
+	if objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
 		return out
 	var driver = warden.get("mount_driver")
 	if driver == null or not driver.has_method("plate_targets"):

@@ -8,7 +8,13 @@ const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Look := preload("res://src/combat/pit_hoist_look.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 
-const HALF_WIDTH := 7.0
+const HALF_WIDTH := 8.0
+const MOUTH := 22.0
+const FLARE_FROM := 48.0
+const TROUGH := 1.6
+const TROUGH_FULL := 50.0
+const TROUGH_NONE := 66.0
+const BURIED := 0.6
 const FOOT := 76.0
 const CREST := 40.0
 const LIP := 26.0
@@ -29,6 +35,9 @@ const TOUCH := 1.25
 const CLEAR_SECONDS := 0.2
 const RAIL := Vector2(0.45, 0.893)
 const STEPS := 26
+const ACROSS := 8
+const STRIPE_PARTS := 12
+const STRIPE_LIFT := 0.06
 const PROP_REACH := 2.4
 const PROP_RADIUS := 0.45
 const PROP_GAP := 0.75
@@ -86,6 +95,24 @@ static func profile(r: float) -> float:
 	return maxf(LIP_UP, CREST_UP - (CREST - r) * CHUTE)
 
 
+# The lane is wide at its mouth and a shallow trough at its top, so a ball that drifts is carried back to the middle.
+static func half_width(r: float) -> float:
+	return lerpf(HALF_WIDTH, MOUTH, smoothstep(FLARE_FROM, FOOT, r))
+
+
+# Height above the pit floor at `off` metres to the side of the lane's middle. Past the edge it is a bank down to the
+# ground on both sides: solid all round, so a ball from the side rolls over it and none can get underneath.
+static func lane_height(r: float, off: float) -> float:
+	var half := half_width(r)
+	var u := minf(1.0, absf(off) / half)
+	var rim := TROUGH * (1.0 - smoothstep(TROUGH_FULL, TROUGH_NONE, r))
+	return profile(r) + rim * u * u - maxf(0.0, absf(off) - half) / BANK
+
+
+static func land(r: float) -> float:
+	return dished(r) - DISH_DEPTH if r < DISH_RADIUS else 0.0
+
+
 # The deck keeps the dish's own curve, so a ball rolls over it as over the ground.
 static func dished(r: float) -> float:
 	return DISH_DEPTH * (r / DISH_RADIUS) * (r / DISH_RADIUS)
@@ -114,19 +141,15 @@ func _build_lane(deg: float) -> void:
 	bearings.append(out)
 	var ramp := StaticBody3D.new()
 	ramp.name = "Ramp%d" % int(deg)
-	_plate(ramp, out, CREST, FOOT, true, _look.spoil())
-	var side := out.cross(Vector3.UP)
+	_plate(ramp, out, CREST, FOOT, _look.spoil())
 	for k in 9:
 		var r := lerpf(CREST + 0.4, FOOT - 6.0, k / 8.0)
-		var plank := Look.view(Look.box(Vector3(HALF_WIDTH * 2.0, 0.16, 0.9)), _look.timber())
-		plank.basis = Basis(side, normal_at(r, out), side.cross(normal_at(r, out)))
-		plank.position = out * r + Vector3.UP * (DISH_DEPTH + profile(r) - 0.05)
-		ramp.add_child(plank)
+		ramp.add_child(Look.view(Look.skin(_stripe(out, r, 0.9, 0.0)), _look.timber()))
 	_place(ramp)
 	var skip := AnimatableBody3D.new()
 	skip.name = "Skip%d" % int(deg)
-	_plate(skip, out, LIP, CREST, false, _look.iron())
-	_dress_skip(skip, out, side)
+	_plate(skip, out, LIP, CREST, _look.iron())
+	_dress_skip(skip, out)
 	_place(skip)
 	skips.append(skip)
 	_clear.append(CLEAR_SECONDS)
@@ -139,23 +162,28 @@ func _build_lane(deg: float) -> void:
 	_ropes.append(ropes)
 
 
-# Bright cheeks and chevrons: this is the thing to hit, and its shape says which way it throws you.
-func _dress_skip(skip: Node3D, out: Vector3, side: Vector3) -> void:
-	var top := out * CREST + Vector3.UP * (DISH_DEPTH + profile(CREST))
-	var low := out * LIP + Vector3.UP * (DISH_DEPTH + profile(LIP + 0.01))
-	var run := (low - top).normalized()
-	var up := side.cross(run) if side.cross(run).y > 0.0 else run.cross(side)
-	for hand in [-1.0, 1.0]:
-		var cheek := Look.view(Look.box(Vector3(0.35, 1.5, top.distance_to(low))), _look.bright_iron())
-		cheek.basis = Basis(up.cross(run), up, run)
-		cheek.position = (top + low) * 0.5 + side * hand * (HALF_WIDTH + 0.25)
-		skip.add_child(cheek)
+# Bright chevrons: this is the thing to hit, and its shape says which way it throws you.
+func _dress_skip(skip: Node3D, out: Vector3) -> void:
 	for k in 4:
-		for hand in [-1.0, 1.0]:
-			var bar := Look.view(Look.box(Vector3(5.2, 0.12, 0.7)), _look.bright_iron())
-			bar.basis = Basis(up.cross(run), up, run) * Basis(Vector3.UP, 0.5 * hand)
-			bar.position = top.lerp(low, 0.16 + k * 0.23) + side * hand * 2.3 + up * 0.03
-			skip.add_child(bar)
+		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.bright_iron()))
+
+
+# A band painted across the lane at `r`, lying on its curve. `sweep` bends it into a chevron that points down the lane.
+func _stripe(out: Vector3, r: float, wide: float, sweep: float) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var half := half_width(r) * 0.92
+	for j in STRIPE_PARTS:
+		var a := lerpf(-half, half, float(j) / STRIPE_PARTS)
+		var b := lerpf(-half, half, float(j + 1) / STRIPE_PARTS)
+		var near := [r + absf(a) * sweep, r + absf(b) * sweep]
+		var quad := [_lane_point(out, near[0], a), _lane_point(out, near[1], b), _lane_point(out, near[1] + wide, b), _lane_point(out, near[0] + wide, a)]
+		quad = quad.map(func(p: Vector3) -> Vector3: return p + Vector3.UP * STRIPE_LIFT)
+		faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+	return faces
+
+
+func _lane_point(out: Vector3, r: float, off: float) -> Vector3:
+	return out * r + out.cross(Vector3.UP) * off + Vector3.UP * (DISH_DEPTH + lane_height(r, off))
 
 
 func _build_deck() -> void:
@@ -210,7 +238,7 @@ func pose() -> void:
 		var side := bearings[i].cross(Vector3.UP)
 		for hand in 2:
 			_ropes[i][hand].visible = tied
-			var eye := bearings[i] * CREST + side * (HALF_WIDTH + 0.25) * (hand * 2.0 - 1.0) + Vector3.UP * (DISH_DEPTH + CREST_UP + skips[i].position.y)
+			var eye := bearings[i] * CREST + side * (HALF_WIDTH + 0.25) * (hand * 2.0 - 1.0) + Vector3.UP * (DISH_DEPTH + CREST_UP + TROUGH + skips[i].position.y)
 			Look.span(_ropes[i][hand], eye, sheave + bearings[i] * 2.0)
 	_cage_rope.visible = tied
 	Look.span(_cage_rope, Vector3.UP * (_hoist.height + Hoist.LEVEL), sheave)
@@ -236,12 +264,10 @@ func surface(x: float, z: float) -> float:
 	for i in bearings.size():
 		var r := local.dot(bearings[i])
 		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
-		if r < LIP or r > FOOT or (r < CREST and off > HALF_WIDTH):
+		if r < LIP or r > FOOT:
 			continue
-		var up := profile(r) - maxf(0.0, off - HALF_WIDTH) / BANK
-		if r < CREST:
-			up += skips[i].position.y
-		if up > 0.0 or r < CREST:
+		var up := lane_height(r, off) + (skips[i].position.y if r < CREST else 0.0)
+		if up > land(local.length()):
 			best = maxf(best, DISH_DEPTH + up)
 	return global_position.y + best
 
@@ -270,9 +296,10 @@ func touches(i: int, ball: Vector3) -> bool:
 	var local := ball - global_position
 	var out := bearings[i]
 	var r := local.dot(out)
-	if r < LIP or r > CREST or absf(local.dot(out.cross(Vector3.UP))) > HALF_WIDTH + 0.5:
+	var off := local.dot(out.cross(Vector3.UP))
+	if r < LIP or r > CREST or absf(off) > HALF_WIDTH + 0.5:
 		return false
-	var above: float = local.y - DISH_DEPTH - profile(r) - skips[i].position.y
+	var above: float = local.y - DISH_DEPTH - lane_height(r, off) - skips[i].position.y
 	return above * normal_at(r, out).y <= TOUCH and above > -2.0
 
 
@@ -372,21 +399,24 @@ func _blow_out(delta: float) -> void:
 	_outliving.crowd_control("hoist_draft", Vector3.UP * (DRAFT_SPEED - rising) / maxf(delta, 0.0001), false)
 
 
-func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, banked: bool, mat: Material) -> void:
-	var side := out.cross(Vector3.UP)
+func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Material) -> void:
 	var rows: Array = []
 	for k in STEPS + 1:
 		var r := lerpf(from, to, float(k) / STEPS)
-		var up := profile(r)
-		var row: Array = [Vector2(-HALF_WIDTH, up), Vector2(HALF_WIDTH, up)]
-		if banked:
-			var foot := HALF_WIDTH + maxf(up, 0.05) * BANK
-			row = [Vector2(-foot, 0.0), row[0], row[1], Vector2(foot, 0.0)]
-		rows.append(row.map(func(p: Vector2) -> Vector3: return out * r + side * p.x + Vector3.UP * (DISH_DEPTH + p.y)))
+		var half := half_width(r)
+		var fall := maxf(0.0, lane_height(r, half) - land(r)) + BURIED
+		var offs: Array = range(ACROSS + 1).map(func(j: int) -> float: return lerpf(-half, half, float(j) / ACROSS))
+		offs.push_front(-half - fall * BANK)
+		offs.push_back(half + fall * BANK)
+		rows.append(offs.map(func(off: float) -> Vector3: return _lane_point(out, r, off)))
 	var faces := PackedVector3Array()
 	for k in STEPS:
 		for j in rows[k].size() - 1:
 			faces.append_array([rows[k][j], rows[k + 1][j], rows[k][j + 1], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1]])
+	for end: Array in [rows.front(), rows.back()]:
+		var under := Vector3(end[0].x, minf(end[0].y, end[-1].y), end[0].z).lerp(end[-1], 0.5)
+		for j in end.size() - 1:
+			faces.append_array([end[j], end[j + 1], under])
 	body.add_child(_collider(faces))
 	body.add_child(Look.view(Look.skin(faces), mat))
 

@@ -14,6 +14,7 @@ const DECK_LIFT := 0.05
 const GRAB_HEIGHT := 5.0
 const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0
+const CALL_REACH := 130.0
 const KILL_FORCE := 60.0
 
 const FACTS := {
@@ -35,6 +36,7 @@ var arrivals := 0
 var slams := 0
 var last_punch := 0.0
 var _locked := false
+var _called := false
 
 
 static func fits(warden) -> bool:
@@ -67,8 +69,9 @@ func step(warden, delta: float) -> void:
 	_read_ball(warden, delta)
 	_show_height(warden)
 	var target = warden.target
-	var near: bool = Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length() <= ENGAGE_REACH
-	ore.step(delta, near and not _locked, hoist.phase)
+	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
+	_called = _called or away <= CALL_REACH
+	ore.step(delta, away <= ENGAGE_REACH and not _locked, hoist.phase)
 
 
 func on_chunk_lost(warden, left: int) -> void:
@@ -84,8 +87,10 @@ func on_chunk_lost(warden, left: int) -> void:
 				perch.leave()
 
 
-# What a player should do next, as an objective id.
+# What a player should do next, as an objective id. Blank until the ball has first come near enough to see the ramps.
 func job(warden) -> String:
+	if not _called:
+		return ""
 	if hoist.phase >= Hoist.Phase.PROP:
 		return "knock_prop"
 	if warden.staggered():

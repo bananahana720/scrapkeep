@@ -196,7 +196,7 @@ static func choose(reading: Dictionary) -> String:
 				return "find_activity"
 			if r["fight"] == "posture":
 				if not r["engaged"]:
-					return "find_warden"
+					return r["job"] if r["job"] in MACHINE_ROWS else "find_warden"
 				if r["clamp_shut"]:
 					return "break_clamp_crews"
 				if r["job"] in MACHINE_ROWS:
