@@ -232,10 +232,10 @@ def build_remains():
             _add_flanged_wheel(steel, "steel", (sx * 1.42, 1.72, az), r_tread=0.44, r_flange=0.56, width=0.22, inner_side=-sx)
     for az in (-1.35, 0.95):
         rod_g(steel, "steel", (-1.56, 1.72, az), (1.56, 1.72, az), 0.10, segs=8, color=w2.C_IRON)
-    # Three bent drill arms folded tucked underneath the overturned carriage
-    gbeam(steel, "steel", (-1.35, 0.42, 1.45), (-0.75, 0.28, 3.35), 0.26, w2.C_RUST, h=0.22)
-    gbeam(steel, "steel", (1.35, 0.42, 1.45), (0.72, 0.28, 3.25), 0.26, w2.C_RUST, h=0.22)
-    gbeam(steel, "steel", (0.0, 0.36, 1.55), (0.18, 0.24, 3.55), 0.24, w2.C_IRON_LT, h=0.22)
+    # Three bent drill arms folded tucked underneath the overturned carriage (seated into chassis & ground)
+    gbeam(steel, "steel", (-1.35, 0.96, 1.15), (-0.75, 0.14, 3.35), 0.26, w2.C_RUST, h=0.22)
+    gbeam(steel, "steel", (1.35, 0.96, 1.15), (0.72, 0.14, 3.25), 0.26, w2.C_RUST, h=0.22)
+    gbeam(steel, "steel", (0.0, 0.96, 1.25), (0.18, 0.14, 3.55), 0.24, w2.C_IRON_LT, h=0.22)
     # Twisted short steel rail stubs on the ground
     for sx in (-1.0, 1.0):
         cbox(steel, "steel", (0.20, 0.18, 5.20), (sx * 1.65, 0.22, -0.25), w2.C_IRON_DK, ch=0.015, rot=(0.0, sx * 0.08, 0.0))

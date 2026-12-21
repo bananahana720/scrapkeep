@@ -33,17 +33,19 @@ FAN_G = (0.0, 3.60, 1.68)
 
 
 def _add_gable_fan(part, slot, center_g, r_tip=0.58, blades=6):
-    """Multi-blade circular exhaust fan spinning inside the front gable duct (axis Godot +Z)."""
+    """Multi-blade circular exhaust fan spinning inside the front gable duct (axis Godot +Z).
+
+    Every blade runs solidly from inside the central hub to the outer tie ring so no blade floats.
+    """
     cx, cy, cz = center_g
-    gcyl(part, slot, 0.16, 0.13, 0.18, center_g, w2.C_RUST_DK, segs=10, rot=(math.pi * 0.5, 0.0, 0.0))
+    gcyl(part, slot, 0.19, 0.16, 0.22, center_g, w2.C_RUST_DK, segs=12, rot=(math.pi * 0.5, 0.0, 0.0))
     for k in range(blades):
         a = k * math.tau / blades
-        bx = cx + math.cos(a) * (r_tip * 0.56)
-        by = cy + math.sin(a) * (r_tip * 0.56)
-        cbox(part, slot, (r_tip * 0.88, 0.20, 0.045), (bx, by, cz), w2.C_IRON_LT if k % 2 == 0 else w2.C_IRON,
-             ch=0.008, rot=(math.radians(24.0), 0.0, a))
-    # Outer blade tip tie ring so blades spin as a cohesive silhouette at 30 m
-    ring_g(part, slot, r_tip - 0.05, r_tip + 0.01, 0.06, segs=18, at=center_g, rot=(math.pi * 0.5, 0.0, 0.0), color=w2.C_SAFETY_YELLOW)
+        p0 = (cx + math.cos(a) * 0.10, cy + math.sin(a) * 0.10, cz)
+        p1 = (cx + math.cos(a) * (r_tip - 0.02), cy + math.sin(a) * (r_tip - 0.02), cz)
+        gbeam(part, slot, p0, p1, 0.17, w2.C_IRON_LT if k % 2 == 0 else w2.C_IRON, h=0.065)
+    # Outer blade tip tie ring uniting all blades solidly into one spinning rotor
+    ring_g(part, slot, r_tip - 0.055, r_tip + 0.015, 0.075, segs=18, at=center_g, rot=(math.pi * 0.5, 0.0, 0.0), color=w2.C_SAFETY_YELLOW)
 
 
 def build_whole():
@@ -85,9 +87,11 @@ def build_whole():
         # Iron post anchor shoes on floor deck
         for sz in (-1.62, 1.62):
             cbox(base, "steel", (0.38, 0.24, 0.38), (sx * 2.52, 0.44, sz), w2.C_IRON_DK, ch=0.015)
-    # Twin horizontal steel hook-rack mounting rails along the back wall
+    # Twin horizontal steel hook-rack mounting rails bolted firmly into corrugated back wall (-1.68..-1.56)
     for ry in (2.05, 2.68):
-        cbox(base, "steel", (4.42, 0.14, 0.12), (0.0, ry, -1.48), w2.C_IRON_DK, ch=0.015)
+        cbox(base, "steel", (4.56, 0.16, 0.22), (0.0, ry, -1.56), w2.C_IRON_DK, ch=0.015)
+        for bx in (-2.0, 0.0, 2.0):
+            cbox(base, "steel", (0.14, 0.22, 0.28), (bx, ry, -1.62), w2.C_RUST_DK, ch=0.01)
     # Front eave hooded lamp bezel housing
     w2.add_caged_lamp_box(base, (0.0, 2.86, 1.72), 0.86, 0.24, 0.16)
     w2.finish_pivot(base, (0.0, 0.0, 0.0), parent=root, verdigris_y=2.2)
@@ -141,9 +145,9 @@ def build_whole():
     for ry in (2.05, 2.68):
         for i in range(6):
             hx = -1.85 + i * 0.74
-            # Forged J-hook protruding forward from wall rail
-            gbeam(p4, "steel", (hx, ry, -1.46), (hx, ry, -1.24), 0.05, w2.C_IRON_LT)
-            gbeam(p4, "steel", (hx, ry, -1.24), (hx, ry - 0.14, -1.24), 0.045, w2.C_IRON_LT)
+            # Forged J-hook seated deep inside wall rail at z=-1.56
+            gbeam(p4, "steel", (hx, ry, -1.56), (hx, ry, -1.24), 0.055, w2.C_IRON_LT)
+            gbeam(p4, "steel", (hx, ry, -1.24), (hx, ry - 0.16, -1.24), 0.05, w2.C_IRON_LT)
             # Cylindrical metal cap-lamp battery body/cup hanging on hook (lamp lens nests inside!)
             gcyl(p4, "steel", 0.16, 0.15, 0.18, (hx, ry - 0.24, -1.24), w2.C_IRON_DK, segs=10, rot=(math.pi * 0.5, 0.0, 0.0))
             lamp_positions.append((hx, ry - 0.24, -1.16))

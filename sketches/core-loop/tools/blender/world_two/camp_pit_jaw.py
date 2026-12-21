@@ -218,10 +218,10 @@ def build_remains():
     w2.finish_pivot(steel, (0.0, 0.0, 0.0), parent=root, weather=True, verdigris_y=1.2)
 
     timber = Part("RemainsTimber")
-    # Low timber crib base & snapped hopper planks scattered around base
+    # Low timber crib base & snapped hopper planks resting flush on the ground
     cbox(timber, "timber", (4.35, 0.36, 2.65), (0.0, 0.18, 0.0), w2.C_TIMBER_DK, ch=0.03)
-    cbox(timber, "timber", (2.85, 0.24, 0.38), (-0.45, 0.24, 1.72), w2.C_TIMBER, ch=0.02, rot=(0.0, 0.22, 0.0))
-    cbox(timber, "timber", (3.10, 0.24, 0.44), (0.35, 0.28, -1.78), w2.C_TIMBER_DK, ch=0.02, rot=(0.0, -0.18, 0.0))
+    cbox(timber, "timber", (2.85, 0.24, 0.38), (-0.45, 0.12, 1.56), w2.C_TIMBER, ch=0.02, rot=(0.0, 0.18, 0.0))
+    cbox(timber, "timber", (3.10, 0.24, 0.44), (0.35, 0.12, -1.58), w2.C_TIMBER_DK, ch=0.02, rot=(0.0, -0.14, 0.0))
     w2.finish_pivot(timber, (0.0, 0.0, 0.0), parent=root, weather=True)
 
     w2.export_w2_camp(root, "camp_pit_jaw_remains", is_remains=True)

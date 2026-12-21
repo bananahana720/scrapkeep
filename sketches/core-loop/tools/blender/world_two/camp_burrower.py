@@ -198,13 +198,13 @@ def build_whole():
     # ------------------------------------------------------------------ Part_1: Tilted open steel trough (steel)
     p1 = Part("Part_1")
     _add_trough_u(p1, "steel", (A_MID.x, A_MID.y, A_MID.z), TILT_X, length=5.65, inner_w=2.34, side_h=0.86, wall=0.14, color=w2.C_IRON_DK)
-    # Outer stiffening U-ribs bolted along the trough
+    # Outer stiffening U-ribs bolted along the trough (bolts deeply seated into rib plate!)
     for s in (-2.05, -0.95, 0.15, 1.25, 2.25):
         for sx in (-1.0, 1.0):
             p_side = _axis_pt(s, sx * 1.32, -0.08)
             cbox(p1, "steel", (0.14, 0.96, 0.22), p_side, w2.C_RUST, ch=0.02, rot=(TILT_X, 0.0, 0.0))
-            w2.hex_bolt(p1, "steel", _axis_pt(s, sx * 1.40, 0.18), (sx, 0.0, 0.0), r=0.048, h=0.032)
-            w2.hex_bolt(p1, "steel", _axis_pt(s, sx * 1.40, -0.32), (sx, 0.0, 0.0), r=0.048, h=0.032)
+            w2.hex_bolt(p1, "steel", _axis_pt(s, sx * 1.34, 0.18), (sx, 0.0, 0.0), r=0.048, h=0.085)
+            w2.hex_bolt(p1, "steel", _axis_pt(s, sx * 1.34, -0.32), (sx, 0.0, 0.0), r=0.048, h=0.085)
         cbox(p1, "steel", (2.72, 0.18, 0.24), _axis_pt(s, 0.0, -0.78), w2.C_IRON, ch=0.02, rot=(TILT_X, 0.0, 0.0))
     # Rear steel bulkhead plate sealing UPPER (+s) end of trough behind bearing
     cbox(p1, "steel", (2.68, 1.35, 0.20), _axis_pt(2.82, 0.0, 0.0), w2.C_IRON_DK, ch=0.03, rot=(TILT_X, 0.0, 0.0))

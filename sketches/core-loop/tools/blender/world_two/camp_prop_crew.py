@@ -51,9 +51,9 @@ def _add_saw_blade(part, slot, center_g, r_body=1.12, r_tip=1.30, teeth=24, thic
     # Rotate prism so local Z maps to Godot +Z (Blender -Y)
     m = common.mtx(g(*center_g), (math.pi * 0.5, 0.0, 0.0))
     part.prism(slot, outline, thick, matrix=m, color=w2.C_IRON_LT, side_slot=slot, side_color=w2.C_IRON)
-    # Bolted steel arbor clamping flange collars on both faces
+    # Bolted steel arbor clamping flange collars + full steel axle running into both Base pillow blocks (z=±0.42)!
     gcyl(part, slot, 0.36, 0.36, thick + 0.14, center_g, w2.C_RUST_DK, segs=12, rot=(math.pi * 0.5, 0.0, 0.0))
-    gcyl(part, slot, 0.16, 0.16, thick + 0.24, center_g, w2.C_IRON_DK, segs=8, rot=(math.pi * 0.5, 0.0, 0.0))
+    gcyl(part, slot, 0.16, 0.16, 1.18, center_g, w2.C_IRON_DK, segs=10, rot=(math.pi * 0.5, 0.0, 0.0))
     for k in range(6):
         a = k * math.tau / 6.0
         fx = center_g[0] + math.cos(a) * 0.25
@@ -237,12 +237,12 @@ def build_remains():
     cbox(timber, "timber", (4.20, 0.24, 1.38), (-1.20, 0.96, 0.92), w2.C_TIMBER_DK, ch=0.02, rot=(0.0, 0.0, -0.09))
     for lx in (-2.95, -0.15):
         for lz in (-1.45, 1.45):
-            cbox(timber, "timber", (0.28, 0.95, 0.28), (lx, 0.48, lz), w2.C_TIMBER, ch=0.02, rot=(0.08, 0.0, -0.12))
-    # Two snapped stake stubs lying at angles on the uphill side
-    cbox(timber, "timber", (0.26, 1.35, 0.26), (1.35, 0.62, 1.55), w2.C_TIMBER_DK, ch=0.02, rot=(0.24, 0.10, -0.35))
-    cbox(timber, "timber", (2.40, 0.26, 0.26), (2.45, 0.16, -0.55), w2.C_TIMBER, ch=0.02, rot=(0.0, 0.34, 0.0))
-    # Half a splintered log butt left on the bench
-    _add_pit_log(timber, "timber", (2.15, 0.28, 0.95), length=1.65, radius=0.26, segs=10, color=w2.C_TIMBER_DK)
+            cbox(timber, "timber", (0.28, 0.96, 0.28), (lx, 0.48, lz), w2.C_TIMBER, ch=0.02)
+    # Two snapped stake stubs resting flush at ground level (no buried corner skewing file base!)
+    cbox(timber, "timber", (0.26, 1.32, 0.26), (1.35, 0.66, 1.55), w2.C_TIMBER_DK, ch=0.02, rot=(0.0, 0.0, -0.12))
+    cbox(timber, "timber", (2.40, 0.26, 0.26), (2.45, 0.13, -0.55), w2.C_TIMBER, ch=0.02, rot=(0.0, 0.0, 0.34))
+    # Half a splintered log butt resting flush on ground beside bench
+    _add_pit_log(timber, "timber", (2.15, 0.26, 0.95), length=1.65, radius=0.26, segs=10, color=w2.C_TIMBER_DK)
     w2.finish_pivot(timber, (0.0, 0.0, 0.0), parent=root, weather=True)
 
     # ------------------------------------------------------------------ RemainsSteel
@@ -256,10 +256,10 @@ def build_remains():
         outline.append((math.cos(a0) * 1.05, math.sin(a0) * 1.05))
         outline.append((math.cos(a1) * 1.24, math.sin(a1) * 1.24))
     steel.prism("steel", outline, 0.09, matrix=m_blade, color=w2.C_IRON_DK)
-    # Fallen crushed saw hood lying next to the bench (above ground)
-    cbox(steel, "steel", (2.25, 0.14, 1.55), (-1.45, 0.62, -1.72), w2.C_RUST, ch=0.02, rot=(0.28, 0.14, 0.32))
-    # Snapped forged chain heap on the ground
-    w2.chain_sag(steel, "steel", (1.20, 0.12, 1.45), (2.75, 0.12, 1.85), sag=-0.05, links=7, r=0.052)
+    # Fallen crushed saw hood lying solidly on the ground beside the bench (horizontal yaw around Blender Z!)
+    cbox(steel, "steel", (2.25, 0.14, 1.55), (-1.45, 0.07, -1.72), w2.C_RUST, ch=0.02, rot=(0.0, 0.0, 0.14))
+    # Snapped forged chain heap resting flat on the ground beside the bench
+    w2.chain_sag(steel, "steel", (1.20, 0.05, 1.45), (2.75, 0.05, 1.85), sag=0.0, links=7, r=0.052)
     w2.finish_pivot(steel, (0.0, 0.0, 0.0), parent=root, weather=True, verdigris_y=1.0)
 
     w2.export_w2_camp(root, "camp_prop_crew_remains", is_remains=True)
