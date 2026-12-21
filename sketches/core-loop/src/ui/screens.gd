@@ -146,6 +146,7 @@ var _radio:
 var _walking := false
 var _walk_page: Control
 var _walk_on_close := Callable()
+var _page_stack: Array[String] = []
 var _companion_hooked := false
 var _screen_busy_hooked := false
 var _hud_hooked := false
@@ -427,7 +428,7 @@ func _ensure_help():
 		_help_node = (load(HELP_PAGE_PATH) as Script).new()
 		_help_node.tuning = game.tuning
 		_help_node.visible = false
-		_help_node.back.pressed.connect(_press.bind("key_h"))
+		_help_node.back.pressed.connect(_back_from_help)
 		_content.add_child(_help_node)
 	return _help_node
 
@@ -607,6 +608,7 @@ func _row(separation: int) -> HBoxContainer:
 
 
 func _on_flow_changed(state: String) -> void:
+	_page_stack.clear()
 	var carry := _seal != null and _state == "victory" and _seal.is_visible_in_tree()
 	if _seal != null:
 		_seal.hide()
@@ -919,6 +921,14 @@ func toggle_help() -> void:
 	_fade(true)
 
 
+func _back_from_help() -> void:
+	if _page_visible(_help_node) and _help_node.page > 0:
+		_help_node.show_page(0)
+		_help_node.page_button.grab_focus()
+		return
+	toggle_help()
+
+
 func help_open() -> bool:
 	return _page_visible(_help_node)
 
@@ -958,6 +968,10 @@ func toggle_work_orders() -> void:
 		_work_orders.focus_first()
 	else:
 		_hide_page(_work_orders_node)
+		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
+			_page_stack.pop_back()
+			toggle_achievements()
+			return
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
@@ -981,6 +995,10 @@ func toggle_logbook() -> void:
 		_logbook.focus_first()
 	else:
 		_hide_page(_logbook_node)
+		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
+			_page_stack.pop_back()
+			toggle_achievements()
+			return
 		_actions.visible = true
 		_back_to_base()
 		_focus_title_primary()
@@ -988,11 +1006,13 @@ func toggle_logbook() -> void:
 
 
 func _open_work_orders_from_achievements() -> void:
+	_page_stack.append("achievements")
 	_hide_page(_achievements_node)
 	toggle_work_orders()
 
 
 func _open_logbook_from_achievements() -> void:
+	_page_stack.append("achievements")
 	_hide_page(_achievements_node)
 	toggle_logbook()
 
@@ -1630,7 +1650,7 @@ func _input(event: InputEvent) -> void:
 				return
 		if event.button_index == JOY_BUTTON_B:
 			if _page_visible(_help_node):
-				toggle_help()
+				_back_from_help()
 			else:
 				toggle_achievements()
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_B:
@@ -1652,7 +1672,7 @@ func _input(event: InputEvent) -> void:
 		toggle_logbook()
 	elif code == KEY_ESCAPE and (_page_visible(_help_node) or _page_visible(_achievements_node)):
 		if _page_visible(_help_node):
-			toggle_help()
+			_back_from_help()
 		else:
 			toggle_achievements()
 	elif code == KEY_ESCAPE and _state == "title" and quit != null:
