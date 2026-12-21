@@ -60,13 +60,15 @@ func _check_ribbon() -> void:
 	checks.check("the ribbon starts at discovery opacity",
 		ribbon != null and is_equal_approx(ribbon.get_shader_parameter("opacity"), Vfx.RING_ALPHA))
 	if ribbon != null:
-		await create_timer(Vfx.RING_READ + Vfx.RING_SETTLE + 0.2).timeout
+		for frame in ceili((Vfx.RING_READ + Vfx.RING_SETTLE + 0.2) * Engine.physics_ticks_per_second):
+			await physics_frame
 		checks.check("the arcs travel and settle faint",
 			not is_zero_approx(ribbon.get_shader_parameter("travel"))
 			and is_equal_approx(ribbon.get_shader_parameter("opacity"), Vfx.RING_ALPHA * Vfx.RING_REST))
 		Motion.reduced_motion = true
 		Guard.on = true
-		await create_timer(0.15).timeout
+		for frame in ceili(0.15 * Engine.physics_ticks_per_second):
+			await physics_frame
 		checks.check("comfort settings stop the arcs and dim the ribbon",
 			is_zero_approx(ribbon.get_shader_parameter("travel"))
 			and is_equal_approx(ribbon.get_shader_parameter("opacity"), Guard.info(Vfx.RING_ALPHA * Vfx.RING_REST)))
