@@ -2515,10 +2515,12 @@ static func _set_bite_enabled(body: Variant, enabled: bool) -> void:
 	if body == null or not is_instance_valid(body) or not (body is CollisionObject3D):
 		return
 	var co := body as CollisionObject3D
-	co.collision_layer = Augments.GRAPPLE_HANDLE_MASK if enabled else 0
+	# A parked stage masks newly built handles until landing. A redundant reset
+	# must leave that mask alone while the shape is already enabled.
 	for child in co.get_children():
-		if child is CollisionShape3D:
-			(child as CollisionShape3D).disabled = not enabled
+		if child is CollisionShape3D and child.disabled == enabled:
+			co.collision_layer = Augments.GRAPPLE_HANDLE_MASK if enabled else 0
+			child.disabled = not enabled
 
 
 func _attach_bite_collar(body: Node3D, collar_scale: float) -> MeshInstance3D:
