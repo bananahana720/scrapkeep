@@ -16,7 +16,10 @@ void vertex() {
 	outward = MODEL_NORMAL_MATRIX * NORMAL;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 n = normalize(outward);
 	vec2 p = point.xz + point.y * vec2(0.36, -0.23);
 	vec3 cloud = texture(erosion, p * 0.015).rgb;

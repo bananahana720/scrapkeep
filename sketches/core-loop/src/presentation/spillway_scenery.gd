@@ -247,7 +247,10 @@ void vertex() {
 	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 	vec3 an = abs(wn);
@@ -393,7 +396,10 @@ void vertex() {
 	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
 	vec3 lw = pow(abs(local_nrm), vec3(5.0));

@@ -1,17 +1,18 @@
-# smoke: bots timeout=1800s (two real-tick played game children from the title to the win at Brindle)
+# smoke: bots timeout=1800s (four real-tick played game children from the title to the win at Brindle)
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Profile := preload("res://src/core/profile.gd")
 
-# The launch Andrew plays, --profile=sitting-earned (six loops on: heat, overtime, called shot, marked
-# hull, Moss's scale, carry a core), played by the self-play bot with real ticks to the win at Brindle
+# The launch Andrew plays, --profile=sitting-earned (loops on: heat, overtime, called shot, marked
+# hull, carry a core), played by the self-play bot with real ticks to the win at Brindle
 # (final world 1). The run log's "loops" block (src/core/loop_tally.gd, the redline's counts for heat)
 # must show each loop fired at least once, and the profile the run saved in its own scratch folder must
 # hold what it earned and load again. The bot saves to user://self-play-<name> (src/game.gd takes that
 # branch before the sitting-earned one), so the real user://sitting-earned and profile are never touched.
-# The bot's choices for the five loops the skipper never makes are tools/bot_loops.gd's hands. The
+# The bot makes the choices in tools/bot_loops.gd that the skipper would otherwise skip. The
 # controls are the same run three more times, each with one loop off: heat by its launch flag, the called
 # shot and carry a core by switching their hands off. Without the called_shot hand the bot skips aiming
 # and pressing Interact for the shot. Each must read that loop as not fired and every other loop as the
@@ -76,17 +77,24 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 	t.check("the run log has a closing line", not last.is_empty(), str(full["lines"]) + " lines")
 	t.eq("the run was won", last.get("outcome", ""), "won")
 	var fired := _fired(last)
-	var count := 0
+	var expected := []
+	for flag: String in Tuning.SITTING_SET:
+		t.eq("%s is enabled in the sitting launch" % flag, Tuning.SITTING_SET[flag], "on")
+		expected.append(flag.replace("-", "_"))
+	expected.sort()
+	var checked := []
 	var fired_count := 0
 	for loop in LOOPS:
-		count += 1
+		checked.append(loop)
 		var detail := "count %s" % str(_counts(last).get(loop, 0))
 		if loop in OPEN:
 			t.check("%s has no hand yet and did not fire (when it fires, take it off OPEN)" % loop, not fired.get(loop, false), detail)
 		else:
 			t.check("%s fired in the played run" % loop, fired.get(loop, false), detail)
 			fired_count += 1 if fired.get(loop, false) else 0
-	t.eq("every one of the six loops was checked", count, 6)
+	checked.sort()
+	t.eq("every sitting launch loop was checked exactly once", checked, expected)
+	print("redline: ", last.get("redline", {}))
 	t.eq("every loop that has a hand fired", fired_count, LOOPS.size() - OPEN.size())
 	_check_profile(t, full)
 	print("RECEIPT %s" % JSON.stringify({"seconds": snappedf(full["seconds"], 1.0), "loops": _counts(last), "fired": fired}))
@@ -96,11 +104,10 @@ func _judge(t, full: Dictionary, controls: Dictionary) -> void:
 		var cfired := _fired(ran["last"])
 		t.check("the %s control wrote a closing line" % off, not ran["last"].is_empty(), _tail(ran["text"]))
 		t.check("the %s control reads it as not fired" % off, not cfired.get(off, true) and cfired.has(off), str(_counts(ran["last"])))
-		var others := 0
-		for loop in LOOPS:
-			if loop != off and cfired.get(loop, false) == fired.get(loop, false):
-				others += 1
-		t.eq("the %s control changes that loop only" % off, others, 5)
+		t.check("the %s control switches a fired loop off" % off, fired.get(off, false))
+		for loop in expected:
+			if loop != off:
+				t.eq("the %s control preserves %s" % [off, loop], cfired.get(loop), fired.get(loop))
 		print("CONTROL %s" % JSON.stringify({"off": off, "seconds": snappedf(ran["seconds"], 1.0), "fired": cfired}))
 
 

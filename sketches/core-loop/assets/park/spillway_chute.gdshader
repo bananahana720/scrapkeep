@@ -24,7 +24,10 @@ void vertex() {
 	}
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	float t = TIME * water_flow_scale;
 	float spray = step(0.4, COLOR.a) * (1.0 - step(0.75, COLOR.a));
 	float runout = 1.0 - step(0.4, COLOR.a);

@@ -21,13 +21,13 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
-	if _game.flow == null or _started:
+	if not _game.ticked or _started:
 		return false
 	_started = true
 	Measurement.prepare(_game)
 	var scenarios: Array = [{"id": "bare", "parts": []}]
 	for level in [1, 2]:
-		# Storm Lattice wakes on two Redjaw pieces; Load Dividend pays only on burdens, none here.
+		# Storm Lattice wakes on two Redjaw pieces; Load Dividend also chips one point on each hit.
 		var held: Array = ["cross_split", "load_dividend"]
 		for _copy in level:
 			held.append("chain_arc")
@@ -45,9 +45,13 @@ func _physics_process(_delta: float) -> bool:
 			var direct: float = rows[0]["dps"] * 5.0 * CROSS_DAMAGE
 			# The bonus continues Chain Arc's falloff: the second jump is 0.7^2,
 			# and the third is 0.7^3, on each of the five real Cross Split bolts.
-			var expected := direct * pow(FALL_OFF, level + 1) if neighbours > 0 else 0.0
+			var chain := direct * pow(FALL_OFF, level + 1)
+			# The extra neighbour takes one Load Dividend hit per fragment,
+			# scaled by Cross Split but independent of jump falloff.
+			var dividend := float(rows[0]["volleys"]) * 5.0 * CROSS_DAMAGE / float(rows[0]["seconds"])
+			var expected := chain + dividend if neighbours > 0 else 0.0
 			var added: float = enabled["dps"] - control["dps"]
-			var ok := absf(added - expected) <= expected * ERROR_MAX if neighbours > 0 \
+			var ok := absf(added - expected) <= chain * ERROR_MAX if neighbours > 0 \
 				else is_equal_approx(enabled["dps"], control["dps"])
 			ok = ok and enabled["chain_jumps"] == level + 1 and control["chain_jumps"] == level
 			_report("extra jump level=%d neighbours=%d" % [level, neighbours], ok,
@@ -102,8 +106,9 @@ func _check_mounted_turret() -> void:
 	# multiplies by 0.7.
 	var direct := 5.0 * float(Weapons.BASE[Weapons.PYLON_TURRET]["damage"]) \
 		/ float(Weapons.BASE[Weapons.PYLON_TURRET]["floor_s"]) * CROSS_DAMAGE
+	var dividend := 5.0 * CROSS_DAMAGE / float(Weapons.BASE[Weapons.PYLON_TURRET]["floor_s"])
 	for jump in range(4):
-		var expected := direct * pow(0.75, jump)
+		var expected := direct * pow(0.75, jump) + dividend
 		var actual: float = enabled["target_dps"][jump]
 		var removed: float = control["target_dps"][jump]
 		_report("turret preserved hit %d" % jump,
@@ -111,7 +116,7 @@ func _check_mounted_turret() -> void:
 			and absf(removed - expected) <= 0.001 \
 			and is_equal_approx(actual, removed),
 			"enabled %.6f, control %.6f, expected %.6f DPS" % [actual, removed, expected])
-	var bonus := direct * pow(0.75, 3) * FALL_OFF
+	var bonus := direct * pow(0.75, 3) * FALL_OFF + dividend
 	var actual: float = enabled["target_dps"][4]
 	_report("turret lattice bonus", absf(actual - bonus) <= 0.001 \
 		and is_zero_approx(control["target_dps"][4]) \

@@ -28,7 +28,8 @@ void vertex() {
 		VERTEX.y = 1.0 - height;
 		lift = 0.32 + 0.34 * warn;
 		VERTEX.y += (1.0 - armed) * (1.0 - pow(warn, 5.0)) * 1.35 * (1.0 - calm);
-		extension = 1.0 - 0.68 * smoothstep(0.0, 0.48, live);
+		extension = (0.68 + 0.32 * size_var) * (1.0 - 0.68 * smoothstep(0.0, 0.48, live));
+		VERTEX.xz *= mix(0.58, 1.0, smoothstep(0.0, 0.48, height));
 	} else if (kind == 2) {
 		VERTEX.x += height * (0.22 + 0.65 * warn);
 		extension = 0.92;
@@ -55,11 +56,18 @@ void vertex() {
 	heat = mix(0.08 + 0.24 * warn, 1.0, armed);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	// Only clear the 3D debris. The committed ground warning is a separate draw.
+	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	float cut = min(UV.x, 1.0 - UV.x);
 	float crust = 1.0 - smoothstep(0.0, 0.15, cut);
 	float fault = 1.0 - smoothstep(0.015, 0.06, abs(UV.y + 0.18 * UV.x - 0.50 - 0.21 * seed));
 	float base = 1.0 - smoothstep(0.04, 0.52, UV.y);
+	if (kind == 1) {
+		base = 0.15 + 0.85 * smoothstep(0.44, 0.96, UV.y);
+	}
 	float tip = smoothstep(0.68, 1.0, UV.y) * crest_v;
 	float edge = max(max(crust, fault) * 0.88, base);
 	vec3 molten = mix(vec3(1.0, 0.11, 0.018), vec3(1.0, 0.58, 0.11), max(base, crest_v * 0.75));

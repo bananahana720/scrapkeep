@@ -1,5 +1,6 @@
 extends MeshInstance3D
 
+const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const CueWarm := preload("res://src/combat/boss_cue_warm.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -29,6 +30,7 @@ func _init(grain: Texture2D) -> void:
 	iron.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	iron.vertex_color_use_as_albedo = true
 	iron.vertex_color_is_srgb = true
+	Palette.fade_scenery(iron)
 	blocks.material_override = iron
 	add_child(blocks)
 	_plates.name = "FallingPlates"
