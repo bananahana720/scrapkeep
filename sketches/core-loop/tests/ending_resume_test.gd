@@ -4,6 +4,21 @@ const Game := preload("res://src/game.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const ParkProps := preload("res://src/presentation/park_props.gd")
+
+
+class LateTerrain extends RefCounted:
+	var stage := 1
+	var ready_now := false
+	var reads := 0
+
+	func is_ready(_stage: int) -> bool:
+		return ready_now
+
+	func map_for(_stage: int):
+		reads += 1
+		return null
 
 # A quit after the Mind falls and before the ending is over: Continue plays the ending again,
 # and the pictures hand over to a live ball in the very old hole.
@@ -72,4 +87,21 @@ func _run() -> void:
 	for name in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + name)
 	_game.free()
+	_cleared_props_stay_cleared()
 	quit(_t.verdict())
+
+
+# On a Continue the park under the ending is cleared while its props still wait for the ground.
+func _cleared_props_stay_cleared() -> void:
+	var events := GameEvents.new()
+	root.add_child(events)
+	var terrain := LateTerrain.new()
+	var props := ParkProps.new()
+	root.add_child(props)
+	props.setup({"events": events, "terrain": terrain, "player": null, "dev": false})
+	events.stage_content_cleared.emit("lap")
+	terrain.ready_now = true
+	props._process(1.0 / 60.0)
+	_t.eq("a cleared park's waiting props are never built", terrain.reads, 0)
+	props.free()
+	events.free()
