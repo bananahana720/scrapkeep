@@ -273,14 +273,7 @@
       "L34": 1
     },
     "sketches/core-loop/assets/models/park/isle_adit_portal.glb": {
-      "L33": 116,
       "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/isle_keel_rib.glb": {
-      "L33": 233
-    },
-    "sketches/core-loop/assets/models/park/isle_tram_head.glb": {
-      "L33": 52
     },
     "sketches/core-loop/assets/models/park/landmark_dam.glb": {
       "L34": 8,
@@ -564,7 +557,7 @@
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/crown/loom_frame_b_lod2.glb": {
-      "L35": 6
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/crown/rope_fence_c.glb": {
       "L35": 1
@@ -807,10 +800,10 @@
       "L35": 10
     },
     "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a.glb": {
-      "L35": 2
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_lod1.glb": {
-      "L35": 3
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_a_lod1_tripo.glb": {
       "L34": 1,
@@ -827,14 +820,11 @@
       "L34": 1,
       "L35": 2
     },
-    "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_b.glb": {
-      "L35": 1
-    },
     "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_b_lod1.glb": {
-      "L35": 3
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/dam/gate_wheelhouse_b_lod2.glb": {
-      "L35": 38
+      "L35": 21
     },
     "sketches/core-loop/assets/models/park/props/dam/hardhat_rack_a.glb": {
       "L35": 8
@@ -932,17 +922,17 @@
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a.glb": {
-      "L35": 2
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_lod1.glb": {
-      "L35": 2
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_lod1_tripo.glb": {
       "L34": 1,
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_lod2.glb": {
-      "L35": 5
+      "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_a_lod2_tripo.glb": {
       "L34": 1,
@@ -953,22 +943,22 @@
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_b.glb": {
-      "L35": 4
+      "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_b_lod1.glb": {
-      "L35": 6
+      "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_b_lod2.glb": {
-      "L35": 7
+      "L35": 4
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_c.glb": {
-      "L35": 19
+      "L35": 18
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_c_lod1.glb": {
-      "L35": 19
+      "L35": 18
     },
     "sketches/core-loop/assets/models/park/props/dam/mixer_wreck_c_lod2.glb": {
-      "L35": 22
+      "L35": 19
     },
     "sketches/core-loop/assets/models/park/props/dam/pump_elbow_b_lod2.glb": {
       "L35": 1
@@ -1543,31 +1533,31 @@
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/props/islands/lookout_hut_a.glb": {
-      "L35": 8
+      "L35": 7
     },
     "sketches/core-loop/assets/models/park/props/islands/lookout_hut_a_lod1.glb": {
-      "L35": 8
+      "L35": 7
     },
     "sketches/core-loop/assets/models/park/props/islands/lookout_hut_a_lod2.glb": {
-      "L35": 12
-    },
-    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b.glb": {
-      "L35": 7
-    },
-    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b_lod1.glb": {
-      "L35": 7
-    },
-    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b_lod2.glb": {
       "L35": 11
     },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b_lod1.glb": {
+      "L35": 6
+    },
+    "sketches/core-loop/assets/models/park/props/islands/lookout_hut_b_lod2.glb": {
+      "L35": 9
+    },
     "sketches/core-loop/assets/models/park/props/islands/lookout_hut_c.glb": {
-      "L35": 7
+      "L35": 6
     },
     "sketches/core-loop/assets/models/park/props/islands/lookout_hut_c_lod1.glb": {
-      "L35": 7
+      "L35": 6
     },
     "sketches/core-loop/assets/models/park/props/islands/lookout_hut_c_lod2.glb": {
-      "L35": 19
+      "L35": 14
     },
     "sketches/core-loop/assets/models/park/props/islands/net_bundle_a.glb": {
       "L35": 3
@@ -2133,9 +2123,6 @@
     "sketches/core-loop/assets/models/park/spillway_apron_scree.glb": {
       "L35": 6
     },
-    "sketches/core-loop/assets/models/park/spillway_cableway.glb": {
-      "L35": 1
-    },
     "sketches/core-loop/assets/models/park/spillway_canal_banks.glb": {
       "L33": 43,
       "L35": 114
@@ -2293,8 +2280,6 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/warden_clamp_base.glb": {
-      "L33": 4,
-      "L34": 8,
       "L35": 4
     },
     "sketches/core-loop/assets/models/warden_kit_hive.glb": {
@@ -2469,8 +2454,6 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/world_one/shell_cannon.glb": {
-      "L33": 19,
-      "L34": 1,
       "L35": 7
     },
     "sketches/core-loop/assets/models/world_one/shell_cannon_c3.glb": {
@@ -2480,12 +2463,9 @@
       "L35": 4
     },
     "sketches/core-loop/assets/models/world_one/shell_cannon_choir.glb": {
-      "L33": 19,
-      "L34": 7,
       "L35": 7
     },
     "sketches/core-loop/assets/models/world_one/shell_kest.glb": {
-      "L33": 8,
       "L35": 7
     },
     "sketches/core-loop/assets/models/world_one/shell_kest_c2.glb": {
@@ -2501,7 +2481,6 @@
       "L35": 4
     },
     "sketches/core-loop/assets/models/world_one/shell_kest_roost.glb": {
-      "L33": 8,
       "L35": 7
     },
     "sketches/core-loop/assets/models/world_one/shell_neutral.glb": {
@@ -2591,17 +2570,11 @@
     "sketches/core-loop/assets/models/world_one/slag_bowl_kit.glb": {
       "L35": 19
     },
-    "sketches/core-loop/assets/models/world_one/valve_door.glb": {
-      "L35": 44
-    },
     "sketches/core-loop/assets/models/world_one/water_edges.glb": {
       "L35": 4
     },
     "sketches/core-loop/assets/models/world_one/wire_rooms.glb": {
       "L35": 3
-    },
-    "sketches/core-loop/assets/models/world_one/works_conveyor.glb": {
-      "L35": 1
     },
     "sketches/core-loop/assets/models/world_one/works_derrick.glb": {
       "L35": 1

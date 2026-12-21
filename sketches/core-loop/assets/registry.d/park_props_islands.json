@@ -18,12 +18,12 @@
     ],
     "max": [
      3.123,
-     5.1764,
+     4.8146,
      2.7539
     ],
     "size": [
      6.246,
-     5.1764,
+     4.8146,
      5.5078
     ]
    }
@@ -46,12 +46,12 @@
     ],
     "max": [
      3.1272,
-     5.1764,
+     4.8146,
      2.7529
     ],
     "size": [
      6.2549,
-     5.1764,
+     4.8146,
      5.506
     ]
    }
@@ -74,12 +74,12 @@
     ],
     "max": [
      3.1232,
-     5.1556,
+     4.7934,
      2.7379
     ],
     "size": [
      6.2402,
-     5.1556,
+     4.7934,
      5.4879
     ]
    }
@@ -102,12 +102,12 @@
     ],
     "max": [
      2.8738,
-     5.166,
+     4.8049,
      2.9978
     ],
     "size": [
      5.7476,
-     5.166,
+     4.8049,
      5.9956
     ]
    }
@@ -130,12 +130,12 @@
     ],
     "max": [
      2.8738,
-     5.166,
+     4.8049,
      2.9978
     ],
     "size": [
      5.7485,
-     5.166,
+     4.8049,
      5.9941
     ]
    }
@@ -158,12 +158,12 @@
     ],
     "max": [
      2.8909,
-     5.1612,
+     4.7892,
      2.9996
     ],
     "size": [
      5.7566,
-     5.1612,
+     4.7892,
      6.0007
     ]
    }
@@ -186,12 +186,12 @@
     ],
     "max": [
      2.1154,
-     3.9937,
+     3.6343,
      2.8502
     ],
     "size": [
      4.2308,
-     3.9937,
+     3.6343,
      5.7004
     ]
    }
@@ -214,12 +214,12 @@
     ],
     "max": [
      2.1136,
-     3.9937,
+     3.6343,
      2.8502
     ],
     "size": [
      4.2303,
-     3.9937,
+     3.6343,
      5.7004
     ]
    }
@@ -242,12 +242,12 @@
     ],
     "max": [
      2.1069,
-     3.9632,
+     3.6371,
      2.853
     ],
     "size": [
      4.2237,
-     3.9632,
+     3.6371,
      5.7102
     ]
    }
@@ -988,7 +988,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "net_bundle variant c LOD2 (244 tris): Coiled ochre nets with cork floats and a mending needle left in the knots. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "net_bundle variant c LOD2 (333 tris): Coiled ochre nets with cork floats and a mending needle left in the knots. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -998,12 +998,12 @@
     ],
     "max": [
      0.9021,
-     0.8421,
+     0.8474,
      0.8628
     ],
     "size": [
      1.8101,
-     0.8421,
+     0.8474,
      1.7509
     ]
    }
@@ -1240,22 +1240,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "mender_stool variant c LOD2 (263 tris): A three-legged stool and a knot board, the net-menders' spot, still a mug on the seat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mender_stool variant c LOD2 (333 tris): A three-legged stool and a knot board, the net-menders' spot, still a mug on the seat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3251,
+     -1.3227,
      0,
      -0.621
     ],
     "max": [
      1.2334,
-     0.8147,
+     0.823,
      0.6981
     ],
     "size": [
-     2.5585,
-     0.8147,
+     2.5561,
+     0.823,
      1.3191
     ]
    }
@@ -2080,23 +2080,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "winch_drum variant a LOD2 (376 tris): The Fleet's mooring winch: a petrol drum wound with neat rope in a petrol housing, oxide rims, one brass tag. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "winch_drum variant a LOD2 (473 tris): The Fleet's mooring winch: a petrol drum wound with neat rope in a petrol housing, oxide rims, one brass tag. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2652,
+     -1.2436,
      0,
      -0.9264
     ],
     "max": [
-     1.2374,
-     1.342,
-     0.9592
+     1.2591,
+     1.325,
+     0.9554
     ],
     "size": [
-     2.5026,
-     1.342,
-     1.8856
+     2.5027,
+     1.325,
+     1.8818
     ]
    }
   },
@@ -3676,7 +3676,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD2 (158 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant c LOD2 (273 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3686,12 +3686,12 @@
     ],
     "max": [
      1.0225,
-     0.8397,
+     0.8471,
      1.1708
     ],
     "size": [
      2.0478,
-     0.8397,
+     0.8471,
      2.3382
     ]
    }
