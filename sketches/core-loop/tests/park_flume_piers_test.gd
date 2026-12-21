@@ -12,7 +12,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
-const REACHES := ["flume_weir_reach", "flume_hollow_reach", "flume_head_reach"]
+const REACHES := ["flume_weir_reach"]
 const PARK_FILE := "res://src/world/park/park_flume.json"
 const LINES := "res://assets/park/park_flume/lines.json"
 const LINE_STEP_M := 2.0
@@ -36,8 +36,6 @@ const BARE_TOLERANCE_M := 0.5
 # The soles left bare because a line passes, as [world x, z]: a later map card can move these lines or legs.
 const EXPECTED_BARE := [
 	Vector2(-160.5, -477.6), Vector2(-151.8, -465.8), Vector2(-148.9, -472.6),
-	Vector2(-23.4, 167.6), Vector2(-17.1, 163.8), Vector2(121.0, 351.9), Vector2(121.5, 352.5),
-	Vector2(196.7, 445.1), Vector2(210.5, 450.4),
 ]
 # The rivet step that sat just outside the old swept margin.
 const RIVET_STEP := Vector2(-15.3, 162.6)

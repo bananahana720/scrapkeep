@@ -165,7 +165,7 @@ func _run() -> void:
 	var planted_rules := pocket_rule_failures(rows)
 	print("[planted rules] %s" % "; ".join(planted_rules))
 	t.check("planted pocket rows break the 2.12 rules", planted_rules.size() >= 3, "%d: %s" % [planted_rules.size(), "; ".join(planted_rules)])
-	await collapse_event_pins()
+	await reactor_event_pins()
 	quit(t.verdict())
 
 
@@ -272,85 +272,7 @@ static func line_failures(park: Dictionary, lines: Dictionary) -> Array:
 	return out
 
 
-func span_clearance_pins() -> void:
-	var game := Game.new()
-	game.test_mode = true
-	game.table = "park"
-	root.add_child(game)
-	game.presentation.audio.bake_now()
-	game.player.source = Intent.Scripted.new()
-	game.flow.press_start()
-	game.flow.choose_class(1)
-	game.flow.enter_stage(2, Vector3.ZERO, false)
-	await physics_frame
-	await physics_frame
-	game.process_mode = Node.PROCESS_MODE_DISABLED
-	var world = game.world
-	var director = world.events
-	director._park_states = director._park_states.filter(func(s): return s.row.id == "hollow_trestle_collapse")
-	var state: Dictionary = director._park_states[0]
-	var intact := intact_span_heights(world)
-	var deck_y: float = intact[2]
-	var centre := Vector3(-115.0, deck_y, 5.5)
-	var along := Vector3(sin(deg_to_rad(30.6)), 0.0, cos(deg_to_rad(30.6)))
-	var across := Vector3(cos(deg_to_rad(30.6)), 0.0, -sin(deg_to_rad(30.6)))
-	var context := {"clock_tier": 2, "grounded": true, "bar_s": 240.0 / 172.0, "bar_origin_s": 0.0}
-	var warning_checked := false
-	for step in 260:
-		world._publish(director.advance(0.05, centre, Vector3.ZERO, context))
-		if not warning_checked and world.event_families.natural.active.has(state.row.id):
-			warning_checked = true
-			var record: Dictionary = world.event_families.natural.active[state.row.id]
-			t.eq("span retains authored event site", state.row.site, "trestle_hollow")
-			t.check("warning record uses span centre", record.geometry.at.distance_to(centre) < 0.001)
-			t.check("warning record uses span half extents", record.geometry.half.distance_to(Vector2(4.0, 186.5)) < 0.001)
-			var outline: MeshInstance3D = record.mark.get_node("Footprint").get_child(0)
-			var vertices: PackedVector3Array = outline.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-			var low := Vector2.INF
-			var high := -Vector2.INF
-			var deck_agrees := not vertices.is_empty()
-			var warning_above_intact := not vertices.is_empty()
-			for vertex: Vector3 in vertices:
-				var delta: Vector3 = outline.global_transform * vertex - record.mark.position - centre
-				var local := Vector2(delta.dot(across), delta.dot(along))
-				low = low.min(local)
-				high = high.max(local)
-				deck_agrees = deck_agrees and absf(delta.y) < 0.001
-				var warning_y: float = (outline.global_transform * vertex).y
-				warning_above_intact = warning_above_intact and warning_y > deck_y and warning_y - deck_y <= 0.2
-			t.check("warning footprint matches physical span", low.distance_to(Vector2(-4.0, -186.5)) < 0.01 and high.distance_to(Vector2(4.0, 186.5)) < 0.01)
-			t.check("warning projects onto baseline deck", deck_agrees)
-			t.check("warning lies above independently measured intact top within 0.2 m", warning_above_intact)
-	t.check("span midpoint holds landing after due time", warning_checked and state.phase == director.ANNOUNCED and director.stage_time > state.due_s)
-	var low_end: Vector3 = centre + along * 176.5
-	var crossing: Vector3 = centre + across * 45.0
-	for spec in [["low end", low_end, Vector3.ZERO], ["two second crossing", crossing, -across * 30.0], ["20 m margin", centre + across * 23.0, Vector3.ZERO]]:
-		for step in 40:
-			world._publish(director.advance(0.05, spec[1], spec[2], context))
-		t.eq("span " + spec[0] + " holds landing", state.phase, director.ANNOUNCED)
-	var clear := Vector3(600.0, deck_y, -600.0)
-	for step in 80:
-		world._publish(director.advance(0.05, clear, Vector3.ZERO, context))
-		if state.phase == director.LIVE:
-			break
-	t.eq("span releases landing after clearance", state.phase, director.LIVE)
-	world._publish(director.advance(0.5, clear, Vector3.ZERO, context))
-	var swap: Dictionary = world.terrain.map().swaps["trestle_ramp"]
-	t.check("clearance pause tested during partial fall", float(swap.progress) > 0.0 and float(swap.progress) < 1.0)
-	for spec in [["midpoint", centre, Vector3.ZERO], ["low end", low_end, Vector3.ZERO], ["two second crossing", crossing, -across * 30.0]]:
-		var before: float = swap.progress
-		var vertices: PackedVector3Array = swap.surface.vertices if swap.has("surface") else swap.body.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		world._publish(director.advance(0.25, spec[1], spec[2], context))
-		t.eq("span " + spec[0] + " pauses fall progress", float(swap.progress), before)
-		t.eq("span " + spec[0] + " keeps physical mesh while held", swap.body.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX], vertices)
-	var before: float = swap.progress
-	world._publish(director.advance(0.1, clear, Vector3.ZERO, context))
-	t.check("span fall resumes after clearance", float(swap.progress) > before)
-	game.free()
-
-
-func collapse_event_pins() -> void:
-	await span_clearance_pins()
+func reactor_event_pins() -> void:
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
@@ -367,18 +289,9 @@ func collapse_event_pins() -> void:
 	var registered := []
 	for state in world.events._park_states:
 		registered.append(state.row.id)
-	t.check("real stage registers collapse and reactor", registered.has("hollow_trestle_collapse") and registered.has("annex_reactor_blow"))
+	t.check("real stage registers the reactor", registered.has("annex_reactor_blow"))
 	var facts_seen := []
 	var times := {}
-	var land_s := -1.0
-	var observations := {}
-	var intact := intact_span_heights(world)
-	var floor_y := baked_floor(Vector2(-115.0, 5.5))
-	var authored: Dictionary = world.terrain.map().park.event_rows.filter(func(r): return r.id == "hollow_trestle_collapse")[0]
-	t.check("collapse depth independently matches committed floor", absf(float(authored.effect.depth_m) - (float(intact[2]) - floor_y)) < 0.00001)
-	t.eq("collapse authorized fill seconds", float(authored.effect.fill_s), 2.0)
-	for phase in ["telegraph", "land"]:
-		t.check("authored collapse " + phase + " music cue available", not MusicRows.cue(authored.music_cue[phase]).is_empty())
 	t.check("unknown cue control rejected", MusicRows.cue("flume_missing_cue_control").is_empty())
 	var reactor_live_at_land := false
 	var ball: Vector3 = game.player.ball_position()
@@ -388,7 +301,7 @@ func collapse_event_pins() -> void:
 		var facts: Array = world.events.advance(0.05, ball, Vector3.ZERO, context)
 		world._publish(facts)
 		for fact in facts:
-			if fact.id not in ["hollow_trestle_collapse", "annex_reactor_blow"]:
+			if fact.id != "annex_reactor_blow":
 				continue
 			print("[flume event] ", JSON.stringify(fact))
 			if fact.has("fact"):
@@ -397,280 +310,13 @@ func collapse_event_pins() -> void:
 			if fact.kind == "started" and fact.id == "annex_reactor_blow":
 				var active: Dictionary = world.event_families.industrial.active.get(fact.id, {})
 				reactor_live_at_land = not active.is_empty() and active.hazard.is_live() and world.events.route_open("annex_ramp_line")
-			if fact.kind == "started" and fact.id == "hollow_trestle_collapse":
-				land_s = fact.time_s
-		if land_s >= 0.0:
-			var elapsed: float = world.events.stage_time - land_s
-			for sample in [0.0, 0.5, 1.0, 2.0]:
-				if not observations.has(sample) and elapsed + 0.00001 >= sample:
-					observations[sample] = true
-					observe_span(world, elapsed, floor_y, intact)
-			if elapsed + 0.00001 >= 2.0:
-				break
-	for spec in [["trestle_groan", "trestle_landed", 6.0], ["reactor_overload", "reactor_landed", 5.0]]:
+		if times.has("reactor_landed"):
+			break
+	for spec in [["reactor_overload", "reactor_landed", 5.0]]:
 		t.check(spec[0] + " telegraph and land facts", facts_seen.count(spec[0]) == 1 and facts_seen.count(spec[1]) == 1)
 		t.check(spec[0] + " authored lead", float(times.get(spec[1], -1000.0)) - float(times.get(spec[0], 0.0)) >= float(spec[2]))
 		t.check(spec[0] + " presentation uses common kind records", not Kinds.world_row(spec[0]).is_empty() and not Kinds.world_row(spec[1]).is_empty())
-	t.check("collapse route flags", world.events.route_open("trestle_ramp_line") and not world.events.route_open("flume_mid"))
 	t.check("reactor fallout and annex route at land", reactor_live_at_land)
-	var map = world.terrain.map()
-	var swap: Dictionary = map.swaps.get("trestle_ramp", {}) if "swaps" in map else {}
-	if t.check("collapse has a physical swapped surface", not swap.is_empty() and swap.has("target")):
-		t.check("collapse fully lands in two seconds", is_equal_approx(float(swap.progress), 1.0) and swap.body.visible)
-
-	t.eq("physical fall sampled at four elapsed times", observations.size(), 4)
 	game.free()
 
 
-static func collider_y(faces: PackedVector3Array, point: Vector2) -> float:
-	for k in range(0, faces.size(), 3):
-		var a := faces[k]
-		var b := Vector2(faces[k + 1].x - a.x, faces[k + 1].z - a.z)
-		var c := Vector2(faces[k + 2].x - a.x, faces[k + 2].z - a.z)
-		var d := point - Vector2(a.x, a.z)
-		var determinant := b.cross(c)
-		if absf(determinant) < 0.0000001:
-			continue
-		var u := d.cross(c) / determinant
-		var v := b.cross(d) / determinant
-		if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
-			return a.y + u * (faces[k + 1].y - a.y) + v * (faces[k + 2].y - a.y)
-	return -INF
-
-
-static func highest_triangle_y(faces: PackedVector3Array, transform: Transform3D, point: Vector2) -> float:
-	var highest := -INF
-	for k in range(0, faces.size(), 3):
-		var triangle := PackedVector3Array([transform * faces[k], transform * faces[k + 1], transform * faces[k + 2]])
-		highest = maxf(highest, collider_y(triangle, point))
-	return highest
-
-
-func intact_span_heights(world) -> Array:
-	var body: Node3D = world.terrain.geometry_root(world.terrain.stage).find_child("Park_flume_hollow_reach", true, false)
-	var mesh_nodes := body.find_children("*", "MeshInstance3D", true, false)
-	var colliders := body.find_children("*", "CollisionShape3D", true, false)
-	var centre := Vector2(-115.0, 5.5)
-	var axis := Vector2.DOWN.rotated(-deg_to_rad(30.6))
-	var heights := []
-	for fraction in [0.0, 0.25, 0.5, 0.75, 1.0]:
-		var point: Vector2 = centre + axis * (fraction - 0.5) * 373.0
-		var mesh_top := -INF
-		var collider_top := -INF
-		for view: MeshInstance3D in mesh_nodes:
-			mesh_top = maxf(mesh_top, highest_triangle_y(view.mesh.get_faces(), view.global_transform, point))
-		for collider: CollisionShape3D in colliders:
-			if not collider.get_parent() is StaticBody3D:
-				continue
-			var faces := PackedVector3Array()
-			if collider.shape is BoxShape3D:
-				var box := BoxMesh.new()
-				box.size = collider.shape.size
-				faces = box.get_faces()
-			elif collider.shape is ConcavePolygonShape3D:
-				faces = collider.shape.get_faces()
-			collider_top = maxf(collider_top, highest_triangle_y(faces, collider.global_transform, point))
-		print("[intact top] fraction %.2f mesh %.6f collider %.6f" % [fraction, mesh_top, collider_top])
-		t.check("independent intact mesh/collider top %.2f" % fraction, is_finite(mesh_top) and is_finite(collider_top) and absf(mesh_top - collider_top) < 0.001)
-		heights.append(mesh_top)
-	return heights
-
-
-static func baked_floor(point: Vector2) -> float:
-	var bake: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BAKE_DIR + "/bake.json"))
-	var grid: Dictionary = bake.grid
-	var f := FileAccess.open_compressed(BAKE_DIR + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	var side := int(grid.side)
-	var heights := f.get_buffer(side * side * 4).to_float32_array()
-	var cell := (point + Vector2.ONE * float(grid.half_m)) / float(grid.step_m)
-	var i := floori(cell.x)
-	var j := floori(cell.y)
-	var u := cell.x - i
-	var v := cell.y - j
-	var a := heights[j * side + i]
-	var b := heights[j * side + i + 1]
-	var c := heights[(j + 1) * side + i]
-	var d := heights[(j + 1) * side + i + 1]
-	var y := a + (b - a) * u + (c - a) * v if u + v <= 1.0 else d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
-	print("[independent floor] ", JSON.stringify({"grid": grid, "cell": [i, j], "fraction": [u, v], "vertices": [a, b, c, d], "floor_y": y}))
-	return y
-
-
-func observe_span(world, elapsed: float, floor_y: float, intact: Array) -> void:
-	var swap: Dictionary = world.terrain.map().swaps.get("trestle_ramp", {})
-	if not t.check("span exists at elapsed %.2f" % elapsed, not swap.is_empty()):
-		return
-	var faces: PackedVector3Array = swap.body.get_child(1).shape.get_faces()
-	var view: MeshInstance3D = swap.body.get_child(0)
-	var mesh_vertices: PackedVector3Array = view.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	for k in faces.size():
-		faces[k] = swap.body.global_transform * faces[k]
-	for k in mesh_vertices.size():
-		mesh_vertices[k] = view.global_transform * mesh_vertices[k]
-	var centre := Vector2(-115.0, 5.5)
-	var axis := Vector2.DOWN.rotated(-deg_to_rad(30.6))
-	var progress := clampf(elapsed / 2.0, 0.0, 1.0)
-	for fraction in [0.0, 0.25, 0.5, 0.75, 1.0]:
-		var point: Vector2 = centre + axis * (fraction - 0.5) * 373.0
-		var original: float = intact[int(round(fraction * 4.0))]
-		var expected: float = original - (original - floor_y) * fraction * progress
-		var drawn := collider_y(mesh_vertices, point)
-		var physical := collider_y(faces, point)
-		print("[fallen ramp] elapsed %.2f fraction %.2f xz %s expected %.6f mesh %.6f collider %.6f" % [elapsed, fraction, point, expected, drawn, physical])
-		if elapsed < 0.00001:
-			t.check("replacement starts continuously from intact top %.2f" % fraction, absf(drawn - original) < 0.001 and absf(physical - original) < 0.001)
-		t.check("fallen ramp mesh %.2f at %.2fs" % [fraction, elapsed], absf(drawn - expected) < 0.05)
-		t.check("fallen ramp collider %.2f at %.2fs" % [fraction, elapsed], absf(physical - expected) < 0.05)
-
-
-const DOCUMENTATION_CHECK := """
-import hashlib,json,re,statistics,sys
-from pathlib import Path
-sk=Path(sys.argv[1]); pages=[sk/'design-v3/park/stages/2-park_flume.md',sk/'design-v3/park/traversal/park_flume.md']
-if not all(p.exists() for p in pages):
- sys.exit(0)
-texts=[p.read_text() for p in pages]
-def block(text,start,end):
- assert text.count(start)==1, 'missing or duplicate current publication block'
- tail=text.split(start,1)[1]
- assert end in tail, 'missing publication block end'
- if end!='-->':assert text.count(end)==1, 'duplicate publication block end'
- return tail.split(end,1)[0].strip()
-blocks=[block(t,'<!-- flume-current-table -->','<!-- /flume-current-table -->') for t in texts]
-assert blocks[0]==blocks[1], 'current pages mismatch'
-b=blocks[0]
-assert not re.search(r'pending|BLOCKED|unqualified population',b,re.I),'pending current cell'
-meta=json.loads(block(b,'<!-- flume-current-receipts','-->'))
-p=Path(meta['receipt_root']); tool=sk/'tools/traversal_line.gd'
-assert meta['tool_sha256']==hashlib.sha256(tool.read_bytes()).hexdigest(),'wrong committed tool hash'
-assert re.fullmatch('[a-f0-9]{40}',meta['head']),'missing measured head'
-inputs={str(f.relative_to(sk.parent.parent)):hashlib.sha256(f.read_bytes()).hexdigest() for d in ['src','tools','assets/park/park_flume'] for f in (sk/d).rglob('*') if f.is_file()}
-keys=['sable','rivet','kest','tarn','tally','cannon','floor'];pop={}
-for k in keys:
- manifest=json.loads((p/('population-'+k+'-inputs.json')).read_text())
- assert manifest==inputs,'rejected or stale runtime inputs '+k
- folder=p/'population'/k
- data=json.loads((folder/(k+'.json')).read_text()); rows=data['runs'];pop[k]=rows
- assert sorted(r['seed'] for r in rows)==list(range(1,9)), 'missing seeds '+k
- assert data['commit']==meta['head'],'wrong measured head '+k
- logs=list((folder/'children').glob('*/child.log'))
- assert len(logs)==8,'missing child logs '+k
- for r in rows:
-  child=next((folder/'children').glob('*-seed-'+str(r['seed'])))
-  log=(child/'child.log').read_text()
-  assert not any('SCRIPT ERROR' in x or x.startswith('ERROR:') for x in log.splitlines()),'rejected population '+k
-  assert json.loads((child/(k+'.json')).read_text())['runs']==[r], 'summary differs from seed receipt '+k
- assert str(folder/(k+'.json')) in b,'missing population provenance '+k
-for k,seed in [('sable',1),('rivet',5),('sable',4),('tally',5),('floor',1)]:
- row=next(r for r in pop[k] if r['seed']==seed)
- for mode in ['plain','trace']:
-  name='solo-'+k+str(seed)+'-'+mode;folder=p/'solos'/name
-  assert (folder/(k+'.json')).exists(),'incomplete named replay '+name
-  assert json.loads((folder/(k+'.json')).read_text())['runs']==[row],'named replay differs from batch '+name
-  assert json.loads((p/(name+'-inputs.json')).read_text())==inputs,'named replay runtime inputs differ '+name
-  logs=list((folder/'children').glob('*/child.log'))
-  assert len(logs)==1,'missing named replay child log '+name
-  assert not any('SCRIPT ERROR' in x or x.startswith('ERROR:') for x in logs[0].read_text().splitlines()),'rejected named replay '+name
-  if mode=='trace':
-   assert (folder/(k+'-seed-'+str(seed)+'-trace.json')).exists(),'missing named replay trace '+name
-print('NAMED REPLAY QUALIFICATION: PASS (5/5 batch/plain/traced comparisons)')
-import math
-
-def directed_share(a,b):
- bins={}
- for x,z in b:
-  bins.setdefault((math.floor(x/8),math.floor(z/8)),[]).append((x,z))
- hits=0
- for x,z in a:
-  i,j=math.floor(x/8),math.floor(z/8)
-  hits+=any((x-u)**2+(z-v)**2<=64 for di in [-1,0,1] for dj in [-1,0,1] for u,v in bins.get((i+di,j+dj),[]))
- return hits/len(a)
-
-def distinct_lines(paths):
- shares={(a,b):directed_share(paths[a],paths[b]) for a in paths for b in paths if a!=b}
- return shares,all(v<.5 for v in shares.values())
-
-selected=[('sable',1),('rivet',5),('tally',5)]
-paths={}
-for k,seed in selected:
- name='solo-'+k+str(seed)+'-trace'
- receipt=p/'solos'/name/(k+'-seed-'+str(seed)+'-trace.json')
- trace=json.loads(receipt.read_text())
- assert trace['pilot']==k and trace['seed']==seed,'wrong distinct-line trace identity '+name
- ticks=trace['ticks']
- assert ticks,'empty distinct-line trace '+name
- paths[k]=[(t['at'][0],t['at'][2]) for t in ticks]
- assert str(receipt) in b,'missing distinct-line receipt '+name
-shares,distinct=distinct_lines(paths)
-assert distinct,'fewer than three mutually distinct lines'
-assert 'Mutually distinct lines: sable / seed 1, rivet / seed 5, tally / seed 5; PASS.' in b,'missing current distinct-line result'
-for (a,c),share in shares.items():
- line='| '+a+' → '+c+' | '+format(share,'.5f')+' |'
- assert b.count(line)==1,'missing or wrong directed overlap '+a+' to '+c
-control=dict(paths);control['tally']=paths['sable']
-assert not distinct_lines(control)[1],'duplicated-path negative control accepted'
-print('CURRENT DISTINCT LINES: PASS (3 mutually distinct, maximum directed share '+format(max(shares.values()),'.5f')+'; duplicated-path control rejected)')
-
-stops=json.loads((p/'stop-classification.json').read_text())
-raw_stops=[(k,r['seed'],s) for k,rows in pop.items() for r in rows for s in r['dead_stop_at']]
-assert len(stops)==len(raw_stops),'missing stop classification'
-for k,seed,s in raw_stops:
- matches=[x for x in stops if x['pilot']==k and x['seed']==seed and x['time_s']==s['time']]
- assert len(matches)==1,'unmatched stop'
- item=matches[0];assert item['qualified'],'unqualified stop receipt'
- trace=Path(item['receipt']); traced=json.loads((trace.parent/(k+'.json')).read_text())['runs']
- row=next(r for r in pop[k] if r['seed']==seed)
- assert traced==[row],'stop traced row mismatch'
- plain=Path(item['plain_receipt']);probe=Path(item['probe_receipt'])
- assert json.loads(plain.read_text())['runs']==[row],'stop plain row mismatch'
- assert json.loads((probe.parent/(k+'.json')).read_text())['runs']==[row],'stop probe row mismatch'
- ticks=json.loads(trace.read_text())['ticks'];observed=json.loads((probe.parent/(k+'-seed-'+str(seed)+'-trace.json')).read_text())['ticks']
- assert ticks==observed,'stop probe changes trace'
- for folder in [trace.parent,plain.parent,probe.parent]:
-  logs=list((folder/'children').glob('*/child.log'))
-  assert len(logs)==1,'missing solo child log'
-  assert not any('SCRIPT ERROR' in x or x.startswith('ERROR:') for x in logs[0].read_text().splitlines()),'unqualified solo log'
- increments=[tick for i,tick in enumerate(ticks) if tick['dead_stops']>(ticks[i-1]['dead_stops'] if i else 0)]
- stop=next(tick for tick in increments if abs(tick['time']-s['time'])<.02)
- contacts=[body for observation in json.loads(probe.read_text())['contacts'] if stop['tick']-90<=observation['tick']<=stop['tick'] for body in observation['bodies']]
- enemy=[body for body in contacts if body.get('kind') and body.get('spawn',{}).get('director')]
- assert item['classification']==('pack' if enemy else 'terrain'),'unsupported stop classification'
- if enemy:
-  assert item['enemy_kind'] in [body['kind'] for body in enemy],'wrong enemy kind'
-  assert item['provenance']==('home' if any(body['spawn'].get('home_ids') for body in enemy) else 'director'),'wrong spawning provenance'
- assert str(trace) in b and item['classification'] in b,'stop missing from publication'
- if item['classification']=='pack':
-  assert item.get('enemy_kind') and item.get('provenance') in ['home','director'],'anonymous pack exemption'
-labels=['Reached Warden, 8/8','Time s, median 60–120; worst ≤150','Segments s, each median 12–45','Flow, median ≥.70; worst ≥.60','Airborne, median .12–.45','Terrain or unclassified stops, every seed 0','Peak m/s, worst ≥26.6','Tier-3 s, median ≥3','Quiet s, worst ≤20','Anchor gap m, worst ≤40','Ride facts, worst ≥3','Length ratio, median 1.3–2.0','Floor, ≤2× Rivet median; zero terrain stops']
-expected={l:{} for l in labels}
-def f(x):
- if isinstance(x,list):return '['+', '.join(f(v) for v in x)+']'
- return str(round(x,5)) if isinstance(x,float) else str(x)
-for k,rs in pop.items():
- med=lambda field:statistics.median(r[field] for r in rs)
- lo=lambda field:min(r[field] for r in rs)
- hi=lambda field:max(r[field] for r in rs)
- terrain=[r['dead_stops']-sum(s['pilot']==k and s['seed']==r['seed'] and s['classification']=='pack' and s['qualified'] for s in stops) for r in rs]
- segments=[statistics.median(r['segments_s'][i] for r in rs) for i in range(3)]
- vals=[(sum(r['reached_warden'] for r in rs),8,all(r['reached_warden'] for r in rs)),(med('time_to_warden_s'),hi('time_to_warden_s'),60<=med('time_to_warden_s')<=120 and hi('time_to_warden_s')<=150),(segments,[max(r['segments_s'][i] for r in rs) for i in range(3)],all(12<=v<=45 for v in segments)),(med('flow_share'),lo('flow_share'),med('flow_share')>=.7 and lo('flow_share')>=.6),(med('airborne_share'),[lo('airborne_share'),hi('airborne_share')],.12<=med('airborne_share')<=.45),(statistics.median(terrain),max(terrain),max(terrain)==0),(med('peak_speed_mps'),lo('peak_speed_mps'),lo('peak_speed_mps')>=26.6),(med('tier3_s'),lo('tier3_s'),med('tier3_s')>=3),(med('quiet_max_s'),hi('quiet_max_s'),hi('quiet_max_s')<=20),(med('max_anchor_gap_m'),hi('max_anchor_gap_m'),hi('max_anchor_gap_m')<=40),(med('distinct_ride_facts'),lo('distinct_ride_facts'),lo('distinct_ride_facts')>=3),(med('length_ratio'),[lo('length_ratio'),hi('length_ratio')],1.3<=med('length_ratio')<=2)]
- for i,(m,w,ok) in enumerate(vals):
-  expected[labels[i]][k]=f(m)+' / '+f(w)+( ", reported, pilot band, not the floor's" if k=='floor' and i not in [0,5] else ' '+('pass' if ok else 'MISS'))
- expected[labels[-1]][k]='not applicable'
- if k=='floor':
-  cap=2*statistics.median(r['time_to_warden_s'] for r in pop['rivet'])
-  ok=all(r['reached_warden'] for r in rs) and max(terrain)==0 and hi('time_to_warden_s')<=cap
-  expected[labels[-1]][k]=f(med('time_to_warden_s'))+' / max '+f(hi('time_to_warden_s'))+'; cap '+f(cap)+' '+('pass' if ok else 'MISS')
-assert '| Band | '+' | '.join(keys)+' |' in b,'missing complete table header'
-for label in labels:
- line='| '+label+' | '+' | '.join(expected[label][k] for k in keys)+' |'
- assert b.count(line)==1,'missing, duplicate or wrong measured row: '+label
-assert meta['head'] in b and meta['tool_sha256'] in b,'missing provenance'
-for seed in [1,2,3]:
- receipt=p/('win-seed-'+str(seed))/'bots.ndjson'
- raw=json.loads(receipt.read_text().splitlines()[-1]);stage=next(x for x in raw['stages'] if x['stage']==2)
- engage=stage['warden_engaged_s']; broken=stage['warden_broken_s']
- line='| %s | %s | %s | %s | %s | %s | `%s` |'%(seed,engage,broken if broken is not None else 'not broken in 600 s',round(broken-engage,2) if broken is not None and engage is not None else 'not applicable',raw['outcome'],stage.get('stall_state',''),receipt)
- assert line in b,'win values differ from saved seed receipt '+str(seed)
- assert not any('SCRIPT ERROR' in x or x.startswith('ERROR:') for x in (p/('win-'+str(seed)+'.log')).read_text().splitlines()),'unqualified win receipt'
-print('CURRENT DOCUMENTATION: PASS (56 qualified seed rows, 13 complete measured bands, matching pages, saved win values)')
-"""
