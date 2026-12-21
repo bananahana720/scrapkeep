@@ -4088,8 +4088,8 @@
    "id": "collar_dish_1",
    "template": "notice_board",
    "at": [
-    0.3,
-    300.9
+    28,
+    291.5
    ],
    "yaw_deg": 178,
    "near": "collar_dish"
@@ -4268,8 +4268,8 @@
    "id": "headframe_leg_swing_e_1",
    "template": "shift_lunch",
    "at": [
-    50.8,
-    259.7
+    43,
+    222
    ],
    "yaw_deg": 27,
    "near": "headframe_leg_swing_e"

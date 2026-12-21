@@ -93,13 +93,13 @@ const GOLDEN_HASHES := {
 	"event_kinds.ACTIVITY_ROWS": "dfdeb0c80b6c19754fafca7f979a60bee5cf039679370dcb5178d6ec0fc004de",
 	"event_kinds.LOOT_ROWS": "d4c8f52197ece082a337887a4d5358e6b611be8856bd10b61d534e43b53c76b3",
 	"event_kinds.UI_ROWS": "b74acb43d11edb7aceb1a4ed67e538be4ed51533f17e5fc2db1d3a44f882c609",
-	"event_kinds.WORLD_ROWS": "5625bfb2bbde40b9a2cd039346d7973b16c983d893b1627c15cd8c6776c5deb2",
+	"event_kinds.WORLD_ROWS": "a4f48901be9823a0cf6dc31ddc2bacf43d46653fa2bd3a61d492cab7c2f7b75c",
 	"event_kinds.THREAT_ROWS": "416e903fae944310bd492312f6fb7630c62b3f16f9f05f2789d7206019d431ad",
 	"event_kinds.ATTACK_ROWS": "7f6b2d705f4406089d12c5e015aa105846e8e59015b58dcf04c18a8b5aa53c54",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "d69f61edda9075f25e0724226f87be0d35cb9688f1d840b76da4003371b92189",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "5e5b45acbb7c5bbd583c6c01268d268248558052f75a6f3240891f799b333f37",
+	"objectives.ROWS": "a887964229ec9426c029ea0ed333d7d1886bf59caded859c9bac5d51c78fbc37",
 	"lore_rows.ROWS": "04000143dc4b011ace3b301f8c998e8d379cb3bf3f7b83ed005c85550c899637",
 	"music_rows.ROWS": "64d2f85cd6abe9eb02a0d05ab625d44acfab1f7761f8fa5c0d63b166e7851ccf",
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
@@ -113,8 +113,8 @@ const GOLDEN_HASHES := {
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "0b98f965ab2a8087648eeff77741a9421b93508c43aeddecef06f01bc4b0a843",
 	"worlds.BOSSES": "3b5017ee75a74448939a96442ce223c6724e2fad73a2556a3c778ab8c7b0c398",
-	"alpha_defs.DEFS": "677227a13c8223e649d6e234c3d8124ebb54c8a6eedfe981b0616ec0824331b4",
-	"park_defs.DEFS": "ed3c77637ede9d986dcf3b89847ce41b3b562e8056959377a7f31a3452a3fb31",
+	"alpha_defs.DEFS": "e1363d5ac5875b6c84a16e9cd6814a823ff6c8e386c0cbc233ed4024dc8dd32c",
+	"park_defs.DEFS": "efc8c69ca4000e6a14cbe5817a51fce35c6d752a9b4f5febadbd4b8a4fa4c30a",
 	"slice_defs.DEFS": "07f1063c887db1ebb5dd62af276e99458cb6ca7ba2d4dffdcf563c2cc2fe491a",
 	"roster.ROWS": "2f1604ee0b9b942e57dd41a18c55f4b06e0e0b427ab6b6d333b4a1a4c4db6572",
 	"pockets.ROWS": "0b0ec94881fb4120daeb6f187a43702d607db57fa26f8fc0602fa26af2da4158",
@@ -610,7 +610,8 @@ static func _objective_ids() -> Array:
 		for fight in ["plating", "posture"]:
 			for mask in 256:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
-					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"},
+					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
+							{"job": "ram_warden"}, {"job": "knock_prop"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
 							"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),

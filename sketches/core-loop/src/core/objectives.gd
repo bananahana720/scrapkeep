@@ -18,6 +18,10 @@ const ROWS := {
 	"break_clamp_crews": {"glyph": "cat_defense", "words": "Break the clamp crews"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
 	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
+	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip"},
+	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
+	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
+	"knock_prop": {"glyph": "cat_damage", "words": "Knock out the prop"},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
@@ -75,11 +79,14 @@ const TAGS := {
 	"latch": "HOOK",
 	"shoot": "SHOOT",
 	"core": "CORE",
+	"skip": "SLAM",
+	"ram": "RAM",
+	"prop": "KNOCK OUT",
 }
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false, "clamp_shut": false,
-	"mount": "", "phase": 0, "open": false}
+	"mount": "", "job": "", "phase": 0, "open": false}
 
 
 static func glyph(id: String) -> String:
@@ -96,6 +103,8 @@ static func activity_words(kind: String, called := "") -> String:
 	return called if called != "" else String(ROWS["find_activity"]["words"])
 
 
+# Rows a place's machine may ask for by name.
+const MACHINE_ROWS := ["slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",
@@ -190,6 +199,8 @@ static func choose(reading: Dictionary) -> String:
 					return "find_warden"
 				if r["clamp_shut"]:
 					return "break_clamp_crews"
+				if r["job"] in MACHINE_ROWS:
+					return r["job"]
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
 					return "line_fight"
 				if r["staggered"]:
