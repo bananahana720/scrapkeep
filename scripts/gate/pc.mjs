@@ -1238,7 +1238,6 @@ function runCompare(step, receipts, baseDir) {
   return 0;
 }
 
-// Recheck cached successes at the final barrier, including resumed runs.
 function coverageError(step, result, retime, head) {
   const shard = result?.shard;
   if (!shard) return `missing results for ${step.names.join(", ")}`;
