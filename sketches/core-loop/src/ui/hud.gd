@@ -34,6 +34,7 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
+const Radio := preload("res://src/core/radio.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
@@ -847,7 +848,34 @@ func _card_room(height: float) -> bool:
 func _corner_under(above: Control, top: float) -> float:
 	if above == null or not above.visible:
 		return top
-	return above.position.y + above.size.y + CORNER_GAP
+	var h := above.size.y
+	if above.has_method("target_size"):
+		h = maxf(h, float(above.target_size().y))
+	return above.position.y + h + CORNER_GAP
+
+
+func _radio_off() -> bool:
+	var deck = game.get("radio_deck") if game != null else null
+	return deck != null and deck.get("radio") != null and String(deck.radio.station) == Radio.OFF
+
+
+func _screens_covers_top() -> bool:
+	return game != null and game.get("screens") != null and game.screens.visible and game.get("flow") != null \
+		and String(game.flow.state_name()) == "class_select"
+
+
+func _drop_tune_cards() -> void:
+	var dropped: Array[String] = []
+	for key in _cards:
+		if bool(_cards[key].get("tune", false)):
+			dropped.append(key)
+	for key in dropped:
+		_cards.erase(key)
+		_free_slot(key)
+	if not _ach_entry.is_empty() and bool(_ach_entry.get("tune", false)):
+		_free_slot(_ach_entry["key"])
+		_ach_entry = {}
+		_ach_panel.visible = false
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -894,6 +922,8 @@ func _on_story_chapter_punched(cast_id: String, num: int, ch_id: String) -> void
 
 
 func tune_found(tune_name: String, credit := "") -> void:
+	if _radio_off():
+		return
 	_raise_card("%s\nOn Moss's jukebox at camp" % tune_name + _credit_tail(credit), true)
 
 
@@ -928,6 +958,8 @@ func _free_slot(key: String) -> void:
 
 
 func take_found(take_name: String, station_name: String, tier := "take", credit := "") -> void:
+	if _radio_off():
+		return
 	var text := "%s\nOn the radio at %s" % [take_name, station_name] + _credit_tail(credit)
 	_take_tiers[text] = tier
 	_raise_card(text, true)
@@ -978,6 +1010,12 @@ func clear_toasts() -> void:
 func _step_ach(delta: float) -> void:
 	if game.screens != null and game.screens.ending_open():
 		clear_achievement_toasts()
+		return
+	if _radio_off():
+		_drop_tune_cards()
+	if _screens_covers_top():
+		if not _ach_entry.is_empty():
+			_yield_card()
 		return
 	var head := _head_card()
 	if head != "" and not _ach_entry.is_empty():
