@@ -1,5 +1,11 @@
 extends Node3D
 
+const ROOM_NEAR := 0.5
+const ROOM_NEAR_STEPS := 8
+const ROOM_NEAR_COST := 5.0
+const ROOM_NEAR_RATE := 9.0
+const ROOM_CALM_STEPS := 5
+const ROOM_CALM_FRAME := 0.55
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -140,6 +146,8 @@ var _contact_subject: Node3D
 # A closed space the lens must stay inside. It answers hold_lens(point) with the nearest place
 # in the room, and lets go smoothly past its ends.
 var _room: Node3D
+var _room_near := 1.0
+var _room_calm := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
 var _fov_add := 0.0
 var _glance_subject: Node3D
@@ -425,10 +433,39 @@ func room() -> Node3D:
 
 
 # Only the lens moves. The way the player is looking is never touched, on the ceiling or off it.
-# With reduced motion it keeps near the middle, so the ball goes round and the picture does not.
+# With reduced motion it keeps near the middle, so the ball goes round and the picture does not,
+# for as long as that leaves the ball in the picture.
 func _inside(point: Vector3) -> Vector3:
 	var closed := room()
-	return point if closed == null else closed.hold_lens(point, _comfort_scale() <= 0.0)
+	return point if closed == null else closed.hold_lens(point, _room_calm)
+
+
+# Where the bore narrows behind the ball, a lens held inside it would lose the ball over the edge
+# of the picture. Coming closer keeps the ball in it; the line of sight stays the same.
+func _near_enough(ball: Vector3, desired: Vector3) -> Vector3:
+	var best := 1.0
+	var least := INF
+	for step in ROOM_NEAR_STEPS + 1:
+		var share := lerpf(1.0, ROOM_NEAR, float(step) / ROOM_NEAR_STEPS)
+		var at := ball.lerp(desired, share)
+		var cost := _inside(at).distance_to(at) / share + (1.0 - share) * ROOM_NEAR_COST
+		if cost < least:
+			least = cost
+			best = share
+	var ease := 1.0 - exp(-ROOM_NEAR_RATE * get_process_delta_time())
+	_room_near = lerpf(_room_near, best, ease)
+	var near := ball.lerp(desired, _room_near)
+	var calm := 0.0
+	if _comfort_scale() <= 0.0:
+		var half := tan(deg_to_rad(cam.fov) * 0.5)
+		for step in ROOM_CALM_STEPS:
+			var held: Vector3 = room().hold_lens(near, 1.0 - float(step) / ROOM_CALM_STEPS)
+			var seen := cam.global_basis.inverse() * (ball - held)
+			if absf(seen.y) < -seen.z * half * ROOM_CALM_FRAME:
+				calm = 1.0 - float(step) / ROOM_CALM_STEPS
+				break
+	_room_calm = lerpf(_room_calm, calm, ease)
+	return near
 
 
 func active_profiles() -> Array:
@@ -746,8 +783,10 @@ func frame_pod() -> void:
 	var rest := cam.global_position
 	var desired := ball + cam.global_basis * shift
 	if room() != null:
-		cam.global_position = _inside(desired)
+		cam.global_position = _inside(_near_enough(ball, desired))
 		return
+	_room_near = 1.0
+	_room_calm = 0.0
 	if not desired.is_equal_approx(cam.global_position):
 		cam.global_position = desired
 		_keep_above_floor()
