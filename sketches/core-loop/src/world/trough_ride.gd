@@ -1,0 +1,257 @@
+extends RefCounted
+
+# The rules of riding a flood down a trough: where the water is, how it pushes, which spans have dropped,
+# and how the ride ends. It holds no node, so a test can step it with made-up balls.
+#
+# The water only ever pushes along the trough. It never lifts, aims or slows the ball.
+
+const Route := preload("res://src/world/route.gd")
+const Trough := preload("res://src/world/trough.gd")
+
+enum { DRY, RUNNING, DRAINED }
+
+const MARKS := 6
+const MARK_REACH_M := 0.5
+
+const FRONT_MPS := 27.0
+const CHASE_MPS := 50.0
+const CHASE_GAP_M := 26.0
+const SURF_AHEAD_M := 14.0
+const SURF_BEHIND_M := 8.0
+# Off the fast line the water still carries you, but slower than its own front.
+const SURF_PUSH := Vector2(6.0, 17.0)
+const SURF_CAP_MPS := 40.0
+const BODY_M := 150.0
+const BODY_MPS := Vector2(21.0, 35.0)
+const BODY_PUSH := Vector2(7.0, 15.0)
+const FAST_LINE_DEG := 24.0
+const CREST_M := 4.6
+const BODY_DEEP_M := 2.6
+const RIDE_HEADROOM_M := 13.0
+
+const SPAN_CLEAR_M := 20.0
+const SPAN_LAG_M := 6.0
+const SPAN_GAP_S := 0.55
+
+const OUT_BELOW_M := 4.0
+const OUT_S := 0.5
+const GROUND_HALF_M := 16.0
+const GROUND_OUT_M := 34.0
+const DRY_FINISH_S := 40.0
+
+var trough: Trough
+var ring := Vector2.ZERO
+var route
+var gates: Array[Vector2] = []
+var gate_distances: Array[float] = []
+var gate_heights: Array[float] = []
+var next_gate := 0
+var phase := DRY
+var front := 0.0
+var elapsed := 0.0
+var caught := false
+var fallen := PackedByteArray()
+var on_ground_line := false
+
+var _met := false
+var _out_s := 0.0
+var _since_span := 0.0
+var _ended := false
+var _at := Vector3.ZERO
+
+
+func _init(from: Trough) -> void:
+	trough = from
+	fallen.resize(trough.spans.size())
+	_take_line()
+
+
+# The trestle decides the line: while it stands you ride the trough, afterwards you ride what is left of it.
+func _take_line() -> void:
+	on_ground_line = fallen.has(1)
+	var over := line()
+	var flat := PackedVector2Array()
+	for p in over.points:
+		flat.append(Vector2(p.x, p.z))
+	route = Route.new(flat)
+	var mouth := over.at(trough.mouth_m)
+	ring = Vector2(mouth.x, mouth.z)
+	gates.clear()
+	gate_distances.clear()
+	gate_heights.clear()
+	for i in MARKS:
+		var d := lerpf(trough.mouth_m + 60.0, over.total - 8.0, float(i) / (MARKS - 1))
+		var p := over.at(d)
+		gate_distances.append(d)
+		gates.append(Vector2(p.x, p.z))
+		gate_heights.append(p.y)
+
+
+func line() -> Trough.Line:
+	return trough.ground_line if on_ground_line else trough.line
+
+
+func begin() -> void:
+	_take_line()
+	next_gate = 0
+	phase = RUNNING
+	front = 0.0
+	elapsed = 0.0
+	caught = false
+	_met = false
+	_ended = false
+	_out_s = 0.0
+
+
+# The water has gone and nobody is still on the way down.
+func over() -> bool:
+	return phase == DRAINED and _ended
+
+
+func ready_again() -> void:
+	phase = DRY
+
+
+# A ball that has just crossed the mouth on its way in.
+func enters(ball: Vector3) -> bool:
+	var at := trough.line.locate(ball)
+	return at.x >= trough.mouth_m and at.x <= trough.mouth_m + 40.0 and absf(at.y) <= trough.half_width(at.x) and at.z > -1.0 and at.z < RIDE_HEADROOM_M
+
+
+func in_trough(at: Vector3) -> bool:
+	return absf(at.y) <= trough.radius + trough.flat + 1.0 and at.z > -1.5 and at.z < RIDE_HEADROOM_M
+
+
+# "won" at the end of the line, "lost" when the ride is over any other way, "" while it goes on.
+func step(delta: float, ball: Vector3, _velocity: Vector3) -> String:
+	if phase == DRY:
+		return ""
+	elapsed += delta
+	var over := line()
+	_at = over.locate(ball)
+	var gap := _at.x - front
+	_met = _met or gap <= CHASE_GAP_M or _ended
+	front += (FRONT_MPS if _met else CHASE_MPS) * delta
+	caught = not _ended and depth_at(_at.x) > _at.z - 1.0 and depth_at(_at.x) > 0.5
+	if front - BODY_M > over.total:
+		phase = DRAINED
+	if _ended:
+		return ""
+	while next_gate < MARKS and _at.x >= gate_distances[next_gate] - MARK_REACH_M and _riding():
+		next_gate += 1
+	if next_gate == MARKS:
+		_ended = true
+		return "won"
+	_out_s = 0.0 if _riding() else _out_s + delta
+	if _out_s >= OUT_S or front > over.total + FRONT_MPS * DRY_FINISH_S:
+		_ended = true
+		return "lost"
+	return ""
+
+
+func _riding() -> bool:
+	if on_ground_line and _at.x > trough.spans[0].x:
+		return absf(_at.y) <= GROUND_OUT_M
+	return in_trough(_at) or (_at.x < trough.mouth_m + trough.mouth_len_m and absf(_at.y) < GROUND_OUT_M) or _at.z > 0.0 and absf(_at.y) < GROUND_HALF_M
+
+
+# Drops at most one span, and says which, or -1. `finished` lets the rest go once nobody is riding.
+func drop_span(delta: float, ball: Vector3) -> int:
+	_since_span += delta
+	if phase == DRY or _since_span < SPAN_GAP_S or on_ground_line and not fallen.has(0):
+		return -1
+	var at := trough.line.locate(ball)
+	var riding := in_trough(at)
+	for i in trough.spans.size():
+		if fallen[i] == 1:
+			continue
+		var span := trough.spans[i]
+		if not on_ground_line and front < span.y + SPAN_LAG_M:
+			return -1
+		if riding and at.x < span.y + SPAN_CLEAR_M:
+			return -1
+		if span_distance(i, ball) < SPAN_CLEAR_M:
+			continue
+		fallen[i] = 1
+		_since_span = 0.0
+		return i
+	return -1
+
+
+# Metres, on the flat, from the ball to the nearest edge of a span.
+func span_distance(i: int, ball: Vector3) -> float:
+	var span := trough.spans[i]
+	var best := INF
+	var count := ceili((span.y - span.x) / Trough.STEP_M)
+	for k in count + 1:
+		var p := trough.line.at(lerpf(span.x, span.y, float(k) / count))
+		best = minf(best, Vector2(p.x - ball.x, p.z - ball.z).length())
+	return best - trough.radius - trough.flat * 0.5
+
+
+func depth_at(d: float) -> float:
+	if phase != RUNNING:
+		return 0.0
+	return depth_behind(front - d)
+
+
+# How deep the water stands this far behind its front. The shader draws the same curve.
+static func depth_behind(back: float) -> float:
+	if back <= 0.0 or back >= BODY_M:
+		return 0.0
+	var crest := CREST_M * smoothstep(0.0, 5.0, back)
+	return lerpf(crest, BODY_DEEP_M, smoothstep(5.0, 26.0, back)) * smoothstep(BODY_M, BODY_M - 40.0, back)
+
+
+func push(ball: Vector3, velocity: Vector3) -> Vector3:
+	if phase != RUNNING:
+		return Vector3.ZERO
+	var over := line()
+	var at := over.locate(ball)
+	var half := GROUND_HALF_M if on_ground_line or at.x < trough.mouth_m + trough.mouth_len_m else trough.radius + trough.flat
+	if absf(at.y) > half or at.z < -2.0 or at.z > RIDE_HEADROOM_M:
+		return Vector3.ZERO
+	var along := over.tangent(at.x)
+	if velocity.dot(along) < -0.5:
+		return Vector3.ZERO
+	var back := front - at.x
+	var fast := on_fast_line(at)
+	if back > -SURF_AHEAD_M and back < SURF_BEHIND_M:
+		return along * lerpf(SURF_PUSH.x, SURF_PUSH.y, fast) if velocity.length() < SURF_CAP_MPS else Vector3.ZERO
+	if back >= SURF_BEHIND_M and depth_behind(back) > at.z - 1.0:
+		return along * clampf((lerpf(BODY_MPS.x, BODY_MPS.y, fast) - velocity.dot(along)) * 2.0, 0.0, lerpf(BODY_PUSH.x, BODY_PUSH.y, fast))
+	return Vector3.ZERO
+
+
+# 1 on the fast water, falling to 0 a few metres off it. The hollow is wide and has no fast line to find.
+func on_fast_line(at: Vector3) -> float:
+	if on_ground_line or at.x < trough.mouth_m + trough.mouth_len_m:
+		return 0.6
+	var off := rad_to_deg(trough.angle_of(at) - trough.lean(at.x)) / FAST_LINE_DEG
+	return exp(-off * off)
+
+
+func progress() -> float:
+	return float(next_gate) / MARKS
+
+
+func spike() -> bool:
+	return false
+
+
+func status() -> String:
+	return "In the water. Climb out." if caught else "Ride high. Stay ahead."
+
+
+func front_point() -> Vector2:
+	var p := line().at(front)
+	return Vector2(p.x, p.z)
+
+
+func front_tangent() -> Vector2:
+	var t := line().tangent(front)
+	return Vector2(t.x, t.z).normalized()
+
+
+func take_facts() -> Array:
+	return []

@@ -167,6 +167,10 @@ const WEATHER_FIELDS := {
 	"id": "s", "kind": WEATHER_KINDS, "trigger": "o", "lead_s": "n", "live_s": "n", "gap_s": "n",
 	"fog": "o", "sky": "s", "sound": "s", "event_odds": "o", "handling": "s",
 }
+const TROUGH_FIELDS := {
+	"id": "s", "points": "a", "bend_radius_m": "n", "ease_m": "n", "lean_deg": "n", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "mouth_m": "n",
+	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "ground_points": "a", "return_points": "a", "return_width_m": "n",
+}
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
 const ROUTE_FIELDS := {"id": "s", "from": "s", "to": "s", "via": "a"}
@@ -258,6 +262,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
 			_wear_row(out, id, lanes[id])
+	var troughs := _rows(out, park, "trough_rows", TROUGH_FIELDS) if park.has("trough_rows") else {}
+	for id in troughs:
+		_trough_row(out, id, troughs[id])
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -303,7 +310,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	for id in activities:
 		_site(out, id, activities[id], rows)
 		_activity_pack(out, id, activities[id])
-		if activities[id]["activity"] == "surge_run" and not routes.has(activities[id].get("route")):
+		if activities[id].has("trough"):
+			if not troughs.has(activities[id]["trough"]):
+				_add(out, id, "reference", "trough %s is no trough row" % str(activities[id]["trough"]))
+		elif activities[id]["activity"] == "surge_run" and not routes.has(activities[id].get("route")):
 			_add(out, id, "reference", "a surge_run names a park route, not %s" % str(activities[id].get("route")))
 		if activities[id].has("face") and not (_typed(activities[id]["face"], "v2") and _v2_len(activities[id]["face"]) > 0.0):
 			_add(out, id, "type", "face %s is not a nonzero [x, z]" % str(activities[id]["face"]))
@@ -419,6 +429,15 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "points", "points must be two or more [x, z] pairs")
 	if float(row["width_m"]) <= 0.0:
 		_add(out, id, "width", "width_m %s must be above 0" % str(row["width_m"]))
+
+
+static func _trough_row(out: Array, id: String, row: Dictionary) -> void:
+	for key in ["points", "ground_points", "return_points"]:
+		var points: Array = row[key]
+		if points.size() < 2 or not points.all(func(p): return _is_vec(p, 3)):
+			_add(out, id, "points", "%s must be two or more [x, y, z] points" % key)
+	if float(row["spans"]) < 1.0 or float(row["stands_m"]) < float(row["mouth_m"]) + float(row["mouth_len_m"]):
+		_add(out, id, "range", "the spans start after the mouth has closed, and there is at least one")
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:

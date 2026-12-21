@@ -1788,7 +1788,14 @@ func _activity_goal(delta: float) -> bool:
 				_goal = "activity surge_run gate %d" % course.model.next_gate
 				var gate: Vector3 = course.next_gate_point()
 				var close := Vector2(gate.x - ball.x, gate.z - ball.z).length() < SURGE_GATE_AIM_M
-				_act(gate if close else course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+				if course.has_method("ride_wish"):
+					_act(course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+					source.hold["move"] = _world_to_stick(course.ride_wish(ball))
+				else:
+					_act(gate if close else course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+			elif s.started and course.has_method("ready_to_ride"):
+				_goal = "activity surge_run ride in"
+				_act(course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
 			elif s.started:
 				_goal = "activity surge_run head"
 				var head: Vector2 = course.model.route.points[0] - course.model.route.tangent(0.0) * SURGE_RUNUP_M
