@@ -177,6 +177,7 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "CompanionBody"
 	top_level = true
+	process_priority = 91
 	visible = false
 	combat = ctx.get("spawner")
 
@@ -294,6 +295,7 @@ func _process(delta: float) -> void:
 		cue(lead["event"])
 	if lead["state"] == "stalled":
 		_hold(delta, lead["safe"])
+		global_basis = global_basis.orthonormalized().scaled(Vector3.ONE * _picture_scale(ctx.player.shown_position()))
 		return
 	_follow(delta)
 	_escape_beat()
@@ -781,11 +783,26 @@ func _follow(delta: float) -> void:
 	var roll := 0.0 if calm else (sin(_expr_clock * 22.0) * 0.22 * _startle_impulse + sin(_expr_clock * 3.1) * 0.05)
 	var yaw_cheer := 0.0 if calm else (_cheer_impulse * 0.55)
 	var expr_rot := Basis(Vector3.UP, yaw_cheer) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
-	global_basis = Basis.looking_at(_heading, Vector3.UP) * expr_rot * Basis.from_scale(Vector3.ONE * _grown)
+	global_basis = Basis.looking_at(_heading, Vector3.UP) * expr_rot * Basis.from_scale(Vector3.ONE * _picture_scale(ball))
 	if not _is_beat():
 		_state = "follow" if _moving else "idle"
 		if _anim != null:
 			_play(_state)
+
+
+# Only scale the drawing. Keep the leash, mark growth and assist origin.
+func _picture_scale(ball: Vector3) -> float:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return _grown
+	var eye := cam.to_local(global_position)
+	var pod := cam.to_local(ball)
+	if pod.length_squared() < 0.001:
+		return 0.001
+	var across := (eye - eye.project(pod)).length()
+	var size := minf(_grown, 0.12 * maxf(0.0, -eye.z))
+	var clear := maxf(smoothstep(1.0, 2.0, across), smoothstep(0.0, 1.0, pod.z - eye.z))
+	return maxf(0.001, size * clear * smoothstep(2.5, 5.0, -eye.z))
 
 
 func _is_beat() -> bool:

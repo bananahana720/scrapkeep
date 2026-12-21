@@ -16,3 +16,12 @@ float horde_coverage(vec3 eye_pos, vec3 centre) {
 	}
 	return rim_coverage(eye_pos, centre, horde_sight_ball.w);
 }
+
+// Friendly fire and badges can pass behind the eye as the ball rolls.
+// Keep the last metres and the ground around the shell clear.
+float friendly_coverage(vec3 eye_pos, vec3 centre) {
+	if (!horde_clear_effects || horde_sight_ball.w <= 0.0 || centre.z >= 0.0) {
+		return 1.0;
+	}
+	return smoothstep(2.5, 5.0, -eye_pos.z) * rim_coverage(eye_pos, centre, horde_sight_ball.w * 1.18);
+}
