@@ -1,4 +1,4 @@
-// Run with node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--plant-live-stall].
+// Run with node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--stage=6 --boss] [--plant-live-stall].
 // The release needs tools included (npm run sketch:export -- --self-play).
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -9,6 +9,10 @@ import { isolatedXdgStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs
 
 const args = process.argv.slice(2);
 const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
+const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
+const boss = args.includes("--boss");
+if (![2, 3, 4, 5, 6].includes(stage) || (boss && stage % 2))
+  throw new Error("Choose stage 2–6 or a boss after stage 2, 4 or 6.");
 const parent = path.join(REPO_ROOT, "artifacts/local/live-loading");
 mkdirSync(parent, { recursive: true });
 const dir = mkdtempSync(path.join(parent, "launch-"));
@@ -57,6 +61,8 @@ const spec = hardenGamescopeLaunch(
       "--boot-profile",
       "--self-play",
       "--self-play-script=res://tools/live_loading.gd",
+      "--live-stage=" + stage,
+      ...(boss ? ["--live-boss"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
     ],
   },
@@ -150,7 +156,10 @@ const menu = ms("SCRAPKEEP_MENU_READY"),
   control = ms("SCRAPKEEP_FIRST_CONTROL"),
   pick = ms("LIVE_PICK"),
   change = ms("LIVE_CHANGE"),
-  roll = ms("LIVE_ROLL stage=2");
+  roll = ms("LIVE_ROLL stage=" + stage),
+  retry = ms("LIVE_RETRIED") - ms("LIVE_RETRY"),
+  title = ms("LIVE_TITLE") - ms("LIVE_RETURN"),
+  arena = boss ? ms("LIVE_ARENA stage=" + stage) - ms("LIVE_BOSS") : undefined;
 const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
   (m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }),
 );
@@ -160,6 +169,9 @@ console.log({
   menu,
   pilotToControl: control - pick,
   stageChange: roll - change,
+  arena,
+  retry,
+  title,
   still,
   at,
   plays,
@@ -175,7 +187,9 @@ if (
   (warm && control - pick >= 3000) ||
   !(roll > change) ||
   still > 1000 ||
-  plays.length !== 2 ||
-  plays.some((p, i) => p.stage !== i + 1 || !p.samples || p.maxMs > 50)
+  !(retry > 0 && title > 0) ||
+  (boss && !(arena > 0)) ||
+  plays.length !== (boss ? 3 : 2) ||
+  plays.some((p, i) => p.stage !== (i === 0 ? 1 : stage) || !p.samples || p.maxMs > 50)
 )
   process.exitCode = 1;

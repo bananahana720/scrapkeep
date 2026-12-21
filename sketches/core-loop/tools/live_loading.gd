@@ -57,15 +57,34 @@ func _route() -> void:
 	print("LIVE_PICK ms=%d" % Time.get_ticks_msec())
 	await _press(KEY_1)
 	await _play(1)
+	var stage := 2
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--live-stage="):
+			stage = int(arg.get_slice("=", 1))
 	print("LIVE_CHANGE ms=%d" % Time.get_ticks_msec())
-	game.flow.enter_stage(2, Vector3.ZERO, false)
-	await _play(2)
+	game.flow.enter_stage(stage, Vector3.ZERO, false)
+	await _play(stage)
+	if "--live-boss" in OS.get_cmdline_user_args():
+		print("LIVE_BOSS ms=%d" % Time.get_ticks_msec())
+		game.flow.enter_boss(Vector3.ZERO)
+		await _play(stage, true)
+	print("LIVE_RETRY ms=%d" % Time.get_ticks_msec())
+	game.flow.retry_stage()
+	await RenderingServer.frame_post_draw
+	print("LIVE_RETRIED ms=%d" % Time.get_ticks_msec())
+	await get_tree().create_timer(0.5).timeout
+	print("LIVE_RETURN ms=%d" % Time.get_ticks_msec())
+	game.flow.show_title()
+	await RenderingServer.frame_post_draw
+	print("LIVE_TITLE ms=%d" % Time.get_ticks_msec())
+	await get_tree().create_timer(0.5).timeout
 	print("LIVE_DONE ms=%d" % Time.get_ticks_msec())
 	get_tree().quit()
 
 
-func _play(stage: int) -> void:
-	while not game.flow.in_stage() or game.run.stage != stage or game.launch_take.busy() or not game.ctx.terrain.is_ready(stage) or game.player.frozen() or get_tree().paused:
+func _play(stage: int, boss := false) -> void:
+	while not (game.flow.in_arena if boss else game.flow.in_stage()) or game.run.stage != stage \
+			or game.launch_take.busy() or not game.ctx.terrain.is_ready(stage) or game.player.frozen() or get_tree().paused:
 		if get_tree().paused:
 			await _press(KEY_1)
 		await get_tree().process_frame
@@ -73,12 +92,13 @@ func _play(stage: int) -> void:
 	_playing_since = Time.get_ticks_usec()
 	_samples = 0
 	_worst = 0
-	print("LIVE_ROLL stage=%d ms=%d" % [stage, Time.get_ticks_msec()])
+	print("LIVE_%s stage=%d ms=%d" % ["ARENA" if boss else "ROLL", stage, Time.get_ticks_msec()])
 	var plant := "--plant-live-stall" in OS.get_cmdline_user_args() and stage == 1
 	while Time.get_ticks_usec() - _playing_since < 5500000 or _samples < 2:
 		await get_tree().process_frame
 		if plant and _samples > 0:
 			plant = false
+			print("LIVE_PLANT ms=%d" % Time.get_ticks_msec())
 			OS.delay_msec(1250)
 	print("LIVE_PLAY stage=%d samples=%d max_us=%d" % [stage, _samples, _worst])
 	_playing_since = 0
