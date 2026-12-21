@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// Whole-run audio journey gate:
-// Checks a full recorded run (.mp4/.m4a/.wav/.ogg) as one continuous listening journey:
-//   1. No unplanned silence > MAX_SILENCE_S (1.5 s) below SILENCE_DB (-48 dBFS) after audio starts.
-//   2. Each boss section has real dynamic rise and fall (p95 - p10 >= MIN_BOSS_RANGE_DB across 2 s windows).
-//   3. The ending is NOT the quietest active section of the run (mean >= min_roam - 0.5 dB).
-//
-// Usage:
-//   node scripts/audio-journey-gate.mjs --input run.m4a [--timeline timeline.json] [--ffmpeg /path/to/ffmpeg]
-//   node scripts/audio-journey-gate.mjs --self-test
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -216,7 +207,6 @@ export function runSelfTest() {
     throw new Error(`clean fixture unexpectedly failed: ${JSON.stringify(clean.failures)}`);
   }
 
-  // Planted fault 1: 2.0 s silence mid-run
   const gap = base.samples.slice();
   gap.fill(0, Math.round(5 * base.rate), Math.round(7 * base.rate));
   const rGap = analyzeJourney(gap, base.rate, base.timeline);
@@ -224,7 +214,6 @@ export function runSelfTest() {
     throw new Error("planted fault silence_gap was not caught");
   }
 
-  // Planted fault 2: flat-loudness boss section
   const flat = base.samples.slice();
   const flatBoss = makeTone(base.rate, 6, 16, 0.2, 146.8);
   flat.set(flatBoss, Math.round(6 * base.rate));
@@ -233,7 +222,6 @@ export function runSelfTest() {
     throw new Error("planted fault flat_boss was not caught");
   }
 
-  // Planted fault 3: quiet ending
   const quiet = base.samples.slice();
   const qEnd = makeTone(base.rate, 22, 28, 0.05, 261.6);
   quiet.set(qEnd, Math.round(22 * base.rate));

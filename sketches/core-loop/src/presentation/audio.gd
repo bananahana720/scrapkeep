@@ -236,6 +236,8 @@ var _ui: AudioStreamPlaybackPolyphonic
 var _sfx_player: AudioStreamPlayer
 var _spatial_pool: Array[AudioStreamPlayer3D] = []
 var _spatial_slots: Array[Dictionary] = []
+var _spatial_roomed := {}
+var _last_spatial_handle := {}
 var _spatial_seq := 0
 var allow_spatial_without_live_output := false
 var _weather_bed_player: AudioStreamPlayer
@@ -805,6 +807,8 @@ func _exit_tree() -> void:
 	_weather_event_pool.clear()
 	_spatial_pool.clear()
 	_spatial_slots.clear()
+	_spatial_roomed.clear()
+	_last_spatial_handle.clear()
 	_sfx = null
 	_sfx_budget.clear()
 	music_dsp.reset()
@@ -2713,6 +2717,7 @@ func _make_room(kind: String, sound: String) -> void:
 							_roomed[id] = vrow[1]
 							_sfx.set_stream_volume(id, float(vrow[1]) + room)
 							_log_gain(kind, vrow[0], "duck", vrow[2], room)
+					_duck_spatial_for_room(kind)
 				return
 			if float(MixRows.MAKE_ROOM[_room_for]["db"]) < float(row["db"]):
 				return
@@ -2722,6 +2727,7 @@ func _make_room(kind: String, sound: String) -> void:
 	_tend_hardware()
 	_room_scanned_ms = now_ms
 	_log_cue([kind, sound, "room", engine.clock, hold, float(row["db"]), row.get("only", [])])
+	_duck_spatial_for_room(kind)
 	if _sfx == null:
 		return
 	for id in _voice_db:
@@ -2731,6 +2737,21 @@ func _make_room(kind: String, sound: String) -> void:
 			_roomed[id] = vrow[1]
 			_sfx.set_stream_volume(id, float(vrow[1]) + room)
 			_log_gain(kind, vrow[0], "duck", vrow[2], room)
+
+
+func _duck_spatial_for_room(kind: String) -> void:
+	for i in _spatial_slots.size():
+		var slot: Dictionary = _spatial_slots[i]
+		var p: AudioStreamPlayer3D = slot["player"]
+		if not is_instance_valid(p) or not p.playing or _spatial_roomed.has(i):
+			continue
+		var snd := String(slot["sound"])
+		var room := _room_offset(snd)
+		if room != 0.0:
+			var base_vol := float(slot.get("base_db", p.volume_db))
+			_spatial_roomed[i] = [base_vol, int(slot["seq"]), snd]
+			p.volume_db = base_vol + room
+			_log_gain(kind, snd, "duck", engine.clock, room)
 
 
 func _on_enemy_attack_phase(facts: Dictionary) -> void:
@@ -2773,6 +2794,15 @@ func _restore_roomed() -> void:
 				var voice: Array = _voice_db.get(id, ["", 0.0, -1])
 				_log_gain(_room_for, voice[0], "restore", voice[2], 0.0)
 	_roomed.clear()
+	for i in _spatial_roomed:
+		if i < _spatial_slots.size():
+			var rec: Array = _spatial_roomed[i]
+			var slot: Dictionary = _spatial_slots[i]
+			var p: AudioStreamPlayer3D = slot["player"]
+			if int(slot["seq"]) == int(rec[1]) and is_instance_valid(p) and p.playing:
+				p.volume_db = float(rec[0])
+				_log_gain(_room_for, String(rec[2]), "restore", engine.clock, 0.0)
+	_spatial_roomed.clear()
 
 
 func _hear_tool(id: String, phase: String, at: Vector3) -> void:
@@ -2865,11 +2895,19 @@ const HEARD_NEAR_M := 10.0
 const HEARD_FAR_M := 45.0
 const HEARD_FAR_DB := -12.0
 const DANGER_FAR_DB := 4.0
-const SPATIAL_POOL_SIZE := 8
+const SPATIAL_POOL_SIZE := 16
 const SPATIAL_UNIT_M := 18.0
 const SPATIAL_MAX_M := 140.0
 const WEATHER_EVENT_POOL_SIZE := 4
 const PICKUP_PENT_STEPS := [0, 2, 4, 2, 5, 4, 2, 0]
+
+
+func _effective_priority(kind: String, priority_override := -1) -> int:
+	if priority_override >= 0:
+		return priority_override
+	if EventKinds.THREAT_ROWS.has(kind):
+		return int(EventKinds.THREAT_ROWS[kind]["priority"])
+	return Rows.priority(kind)
 
 
 # Picks an idle slot, or the lowest-priority oldest slot that does not outrank incoming_priority.
@@ -2925,7 +2963,7 @@ func _ensure_spatial_pool() -> void:
 		p.autoplay = false
 		add_child(p)
 		_spatial_pool.append(p)
-		_spatial_slots.append({"player": p, "playing": false, "priority": 0, "kind": "", "sound": "", "seq": 0})
+		_spatial_slots.append({"player": p, "playing": false, "priority": 0, "kind": "", "sound": "", "seq": 0, "base_db": 0.0})
 
 
 func _sync_spatial_slots() -> void:
@@ -2934,7 +2972,7 @@ func _sync_spatial_slots() -> void:
 		slot["playing"] = is_instance_valid(p) and p.playing
 
 
-func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: float) -> bool:
+func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: float, priority_override := -1) -> bool:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() and get_viewport() != null else null
 	if cam == null or (not live_output and not allow_spatial_without_live_output):
 		return false
@@ -2942,11 +2980,12 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	if _spatial_pool.is_empty():
 		return false
 	_sync_spatial_slots()
-	var priority := Rows.priority(kind)
+	var priority := _effective_priority(kind, priority_override)
 	var telegraph := _is_telegraph(kind, sound)
 	var is_danger: bool = telegraph or sound in DANGER_SOUNDS
-	# Enforce VOICE_LIMIT per sound across live spatial slots.
 	var limit := int(VOICE_LIMIT.get(sound, MixRows.VOICE_DEFAULT))
+	if EventKinds.THREAT_ROWS.has(kind) and sound == String(EventKinds.THREAT_ROWS[kind].get("sound", "")):
+		limit = maxi(limit, 6)
 	var same_indices: Array[int] = []
 	for i in _spatial_slots.size():
 		if bool(_spatial_slots[i]["playing"]) and String(_spatial_slots[i]["sound"]) == sound:
@@ -2959,6 +2998,7 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 			if is_instance_valid(old_p):
 				old_p.stop()
 			_spatial_slots[evict_idx]["playing"] = false
+			_spatial_roomed.erase(evict_idx)
 	var chosen_idx := pick_spatial_slot(_spatial_slots, priority)
 	if chosen_idx < 0:
 		_log_cue([kind, sound, "skip", -1, pitch])
@@ -2967,7 +3007,6 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	var chosen: AudioStreamPlayer3D = slot["player"]
 	if not is_instance_valid(chosen):
 		return false
-	# Enforce the same crowd rule as play().
 	var crowd_adj := 0.0
 	if not telegraph and priority < 2 and sound in MixRows.CROWD_SOUNDS:
 		crowd_adj = MixRows.crowd_db(_live_sfx_voices(), priority)
@@ -2977,27 +3016,36 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 		use_pitch *= Harmony.ratio(live_key())
 	var dist_adj := 0.0
 	if is_danger:
-		# Keep full stereo panning at 60+ m while capping distance loss to <= 4 dB.
+		# Disable 3D rolloff so warnings keep full stereo panning with <= 4 dB loss at range.
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 		dist_adj = danger_distance_db(distance_db(at), true)
 	else:
 		chosen.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		chosen.unit_size = SPATIAL_UNIT_M
 		chosen.max_distance = SPATIAL_MAX_M
-	var volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[priority] + db + crowd_adj + dist_adj + story_duck_db(kind)
+	var base_volume: float = SfxBank.trim_db(tier["id"]) + PRIORITY_DB[clampi(priority, 0, PRIORITY_DB.size() - 1)] + db + crowd_adj + dist_adj + story_duck_db(kind)
+	var room := _room_offset(sound, false)
 	_spatial_seq += 1
 	slot["playing"] = true
 	slot["priority"] = priority
 	slot["kind"] = kind
 	slot["sound"] = sound
 	slot["seq"] = _spatial_seq
+	slot["base_db"] = base_volume
+	if room != 0.0:
+		_spatial_roomed[chosen_idx] = [base_volume, _spatial_seq, sound]
+	else:
+		_spatial_roomed.erase(chosen_idx)
 	chosen.global_position = at
 	chosen.stream = SfxBank.stream(tier["id"])
-	chosen.volume_db = volume
+	chosen.volume_db = base_volume + room
 	chosen.pitch_scale = use_pitch
 	chosen.play()
+	_last_spatial_handle = {"slot": chosen_idx, "sound": sound, "seq": _spatial_seq}
 	last_play_frame = Engine.get_process_frames()
-	_log_cue([kind, sound, "now", engine.clock, use_pitch, volume])
+	_log_cue([kind, sound, "now", engine.clock, use_pitch, base_volume + room])
+	if room != 0.0:
+		_log_gain(kind, sound, "duck", engine.clock, room)
 	if telegraph:
 		_focus()
 	if MixRows.MAKE_ROOM.has(sound):
@@ -3009,18 +3057,19 @@ func _play_spatial(kind: String, at: Vector3, sound: String, db: float, pitch: f
 	return true
 
 
-func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "") -> bool:
+func play_at(kind: String, at: Vector3, db := 0.0, pitch := 1.0, bus := "SFX", sound_override := "", priority_override := -1) -> bool:
+	_last_spatial_handle = {}
 	if bus == "SFX" and sound_ready and (live_output or allow_spatial_without_live_output) and is_inside_tree() and get_viewport() != null and get_viewport().get_camera_3d() != null:
 		var sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 		if sound != "" and _admit(kind, sound, pitch):
-			if _play_spatial(kind, at, sound, db, pitch):
+			if _play_spatial(kind, at, sound, db, pitch, priority_override):
 				return true
 			return false
 	var extra_db := distance_db(at)
 	var eff_sound: String = sound_override if sound_override != "" else Rows.sound(kind, cue_context())
 	if eff_sound in DANGER_SOUNDS or _is_telegraph(kind, eff_sound):
 		extra_db = danger_distance_db(extra_db, true)
-	return play(kind, db + extra_db, pitch, bus, sound_override)
+	return play(kind, db + extra_db, pitch, bus, sound_override, priority_override)
 
 
 func distance_db(at: Vector3) -> float:
@@ -3290,6 +3339,14 @@ func _on_node_added(node: Node) -> void:
 		_warn_threat.call_deferred(node)
 
 
+func warn_threat_now(node) -> void:
+	_warn_threat(node)
+
+
+func end_hum(node_id: int) -> void:
+	_end_hum(node_id)
+
+
 func _warn_threat(node) -> void:
 	if not is_instance_valid(node) or not (node is Node):
 		return
@@ -3302,30 +3359,36 @@ func _warn_threat(node) -> void:
 		return
 	var at_pos: Vector3 = threat.threat_at() if threat.has_method("threat_at") else Vector3.ZERO
 	var has_pos: bool = threat.has_method("threat_at")
-	var base_db: float = PRIORITY_DB[int(row["priority"])] - PRIORITY_DB[Rows.priority(kind)]
+	var main_prio := int(row["priority"])
+	var layer_prio := maxi(0, main_prio - 1)
+	var base_db: float = PRIORITY_DB[main_prio] - PRIORITY_DB[Rows.priority(kind)]
 	var db: float = base_db - (_threat_distance_db(threat) if not has_pos else 0.0)
-	var sounded := play_at(kind, at_pos, base_db, 1.0, "SFX", row["sound"]) if has_pos else play(kind, db, 1.0, "SFX", row["sound"])
+	var sounded := play_at(kind, at_pos, base_db, 1.0, "SFX", row["sound"], main_prio) if has_pos else play(kind, db, 1.0, "SFX", row["sound"], main_prio)
+	var hum_handle: Variant = _last_spatial_handle.duplicate() if sounded and not _last_spatial_handle.is_empty() else null
 	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
 	if attack_id != "":
 		var warn_cue := EventKinds.attack_warn_cue(attack_id)
 		if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
 			if has_pos:
-				play_at(kind, at_pos, base_db, 1.0, "SFX", warn_cue)
+				play_at(kind, at_pos, base_db, 1.0, "SFX", warn_cue, layer_prio)
 			else:
-				play(kind, db, 1.0, "SFX", warn_cue)
+				play(kind, db, 1.0, "SFX", warn_cue, layer_prio)
 	if _live_sfx_voices() < 12:
 		for layer in [threat.get("owner_voice"), threat.get("mechanic_tag")]:
 			if layer is String and layer != "":
 				if has_pos:
-					play_at(kind, at_pos, base_db, 1.0, "SFX", layer)
+					play_at(kind, at_pos, base_db, 1.0, "SFX", layer, layer_prio)
 				else:
-					play(kind, db, 1.0, "SFX", layer)
-	if int(row["priority"]) >= 2:
+					play(kind, db, 1.0, "SFX", layer, layer_prio)
+	if main_prio >= 2:
 		engine.duck(0.55, 0.35)
 	if kind in THREAT_RELEASE and threat.has_signal("went_live"):
 		if sounded:
-			var voices: Array = _voices.get(row["sound"], [])
-			lane_hums[threat.get_instance_id()] = voices.back() if not voices.is_empty() else -1
+			if hum_handle != null:
+				lane_hums[threat.get_instance_id()] = hum_handle
+			else:
+				var voices: Array = _voices.get(row["sound"], [])
+				lane_hums[threat.get_instance_id()] = voices.back() if not voices.is_empty() else -1
 		threat.went_live.connect(_release_threat.bind(threat, kind), CONNECT_ONE_SHOT)
 		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
 
@@ -3345,10 +3408,20 @@ func _release_threat(node: Node, kind: String) -> void:
 func _end_hum(node_id: int) -> void:
 	if not lane_hums.has(node_id):
 		return
-	var id: int = lane_hums[node_id]
+	var entry: Variant = lane_hums[node_id]
 	lane_hums.erase(node_id)
-	if id >= 0 and _sfx != null and _sfx.is_stream_playing(id):
-		_sfx.stop_stream(id)
+	if entry is Dictionary:
+		var idx := int(entry.get("slot", -1))
+		if idx >= 0 and idx < _spatial_slots.size():
+			var slot: Dictionary = _spatial_slots[idx]
+			if String(slot["sound"]) == String(entry.get("sound", "")) and int(slot["seq"]) == int(entry.get("seq", -1)):
+				var p: AudioStreamPlayer3D = slot["player"]
+				if is_instance_valid(p) and p.playing:
+					p.stop()
+				slot["playing"] = false
+				_spatial_roomed.erase(idx)
+	elif entry is int and int(entry) >= 0 and _sfx != null and _sfx.is_stream_playing(int(entry)):
+		_sfx.stop_stream(int(entry))
 	_log_cue(["threat_lane", EventKinds.THREAT_ROWS["threat_lane"]["sound"], "stop", engine.clock, 1.0])
 
 
@@ -4245,7 +4318,7 @@ func _queue_weather_bake(sound_id: String) -> void:
 	if sound_id == "" or not WeatherAudio.has_bed(sound_id) or WeatherAudio.is_cached(sound_id) or _weather_bake_tasks.has(sound_id):
 		return
 	var out: Array = []
-	var task_id := WorkerThreadPool.add_task(_weather_bake_job.bind(sound_id, out), true, "weather_bake")
+	var task_id := WorkerThreadPool.add_task(_weather_bake_job.bind(sound_id, out), false, "weather_bake")
 	_weather_bake_tasks[sound_id] = {"task": task_id, "out": out}
 
 

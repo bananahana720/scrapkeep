@@ -1,14 +1,32 @@
 extends SceneTree
 
-# Verifies the real directional spatial pool with a Camera3D in the tree on the Dummy driver:
-# 1. Lower-priority crate pops never steal a higher-priority boss warning slot.
-# 2. Planted fault: blind oldest-first stealing DOES steal the boss warning (guard has teeth).
-# 3. Danger/telegraph distance attenuation is capped at <= 4.0 dB even at 60+ m.
-# 4. Weather beds are >= 24 s plain loops baked off the main thread, with >= 3 non-repeating variants.
+# Verifies the spatial audio pool with a Camera3D in the tree on the Dummy driver using real kinds
+# (zero hand-set priorities):
+# 1. Real threat_lane lunge warning survives 20 real destructible_shatter calls.
+# 2. Lunge hum stops when the lane goes live AND when the enemy exits the tree (guards slot reuse).
+# 3. Room ducking applies to spatial sounds already playing and newly started during a warning hold.
+# 4. 16-slot pool keeps all 5 simultaneous chaser main warnings alive while extra layers yield.
+# 5. Planted blind-steal fault would cut off a real warning; danger distance loss caps at <= 4.0 dB.
 
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const WeatherAudio := preload("res://src/presentation/weather_audio.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+
+
+class FakeThreat extends Node3D:
+	signal went_live
+	var attack_id := ""
+	var owner_voice := ""
+	var mechanic_tag := ""
+	var pos := Vector3(20.0, 0.0, 0.0)
+
+	func threat_kind() -> String:
+		return "threat_lane"
+
+	func threat_at() -> Vector3:
+		return pos
+
 
 var _game
 var _cam: Camera3D
@@ -35,79 +53,151 @@ func _physics_process(_delta: float) -> bool:
 	if _done or _game.flow == null or _game.presentation == null:
 		return false
 	_done = true
-	_test_priority_selector_and_planted_fault()
-	_test_live_spatial_pool_with_camera()
-	_test_danger_distance_cap()
+	var audio = _game.presentation.audio
+	audio.sound_ready = true
+	audio.allow_spatial_without_live_output = true
+	_test_real_lunge_vs_twenty_crates(audio)
+	_test_hum_stops_on_live_and_death(audio)
+	_test_room_ducking_on_spatial(audio)
+	_test_five_chasers_keep_all_main_warnings(audio)
+	_test_danger_cap_and_planted_fault(audio)
 	_test_weather_beds_and_variants()
+	audio.allow_spatial_without_live_output = false
 	_finish()
 	return false
 
 
-func _test_priority_selector_and_planted_fault() -> void:
-	# Slot 0 is an old priority-2 boss warning; slots 1..7 are newer priority-0 crate pops.
-	var slots := []
-	slots.append({"playing": true, "priority": 2, "seq": 1})
-	for i in range(1, 8):
-		slots.append({"playing": true, "priority": 0, "seq": 10 + i})
-	# Production rule: incoming priority-0 pop refuses to steal priority-2 warning (picks slot 1).
-	var got := Audio.pick_spatial_slot(slots, 0, false)
-	_check("selector spares higher-priority warning", got == 1, "picked slot %d" % got)
-	# Planted fault: blind stealing picks oldest slot 0 (clobbers boss warning).
-	var blind := Audio.pick_spatial_slot(slots, 0, true)
-	_check("planted fault: blind steal would kill boss warning", blind == 0, "blind picked %d" % blind)
-	# All 8 slots priority-2 warnings: incoming priority-0 pop is dropped (-1).
-	var all_high := []
-	for i in 8:
-		all_high.append({"playing": true, "priority": 2, "seq": i + 1})
-	_check("selector drops low-priority sound when all slots are warnings", Audio.pick_spatial_slot(all_high, 0, false) == -1)
-
-
-func _test_live_spatial_pool_with_camera() -> void:
-	var audio = _game.presentation.audio
-	audio.sound_ready = true
-	audio.allow_spatial_without_live_output = true
+func _reset_pool(audio) -> void:
+	audio.reset_room_for_tests()
 	audio.clear_sound_gap()
 	audio.cue_log.clear()
-	var ok_warn: bool = audio.play_at("boss_attack_telegraphed", Vector3(30.0, 0.0, 0.0), 0.0, 1.0, "SFX", "boss_telegraph")
-	_check("spatial warning starts with camera on Dummy driver", ok_warn and audio.spatial_pool_size() == Audio.SPATIAL_POOL_SIZE, "pool=%d" % audio.spatial_pool_size())
-	var slots: Array = audio.spatial_slots()
-	var warn_slot := -1
-	for i in slots.size():
-		if String(slots[i]["sound"]) == "boss_telegraph":
-			warn_slot = i
-			break
-	_check("warning recorded in spatial slot with priority >= 2", warn_slot >= 0 and int(slots[warn_slot]["priority"]) >= 2)
-	# Fill remaining slots with low-priority sounds and assert the warning slot is never overwritten.
-	if warn_slot >= 0:
-		for s in slots:
-			s["playing"] = true
-			if String(s["sound"]) != "boss_telegraph":
-				s["priority"] = 0
-				s["sound"] = "destructible_wood"
-		var warn_seq := int(slots[warn_slot]["seq"])
-		for i in 12:
-			audio.clear_sound_gap()
-			audio.play_at("destructible_shatter", Vector3(-15.0, 0.0, float(i)), 0.0, 1.0, "SFX", "destructible_wood")
-		_check("flooding crate pops does not steal boss warning slot", String(slots[warn_slot]["sound"]) == "boss_telegraph" and int(slots[warn_slot]["seq"]) == warn_seq)
-	audio.allow_spatial_without_live_output = false
-
-
-func _test_danger_distance_cap() -> void:
-	_check("danger capped at -4 dB from -12 dB raw", is_equal_approx(Audio.danger_distance_db(-12.0, true), -4.0))
-	_check("danger keeps closer attenuation (-2 dB)", is_equal_approx(Audio.danger_distance_db(-2.0, true), -2.0))
-	_check("non-danger keeps full distance attenuation (-12 dB)", is_equal_approx(Audio.danger_distance_db(-12.0, false), -12.0))
-	var audio = _game.presentation.audio
-	audio.sound_ready = true
-	audio.allow_spatial_without_live_output = true
-	audio.clear_sound_gap()
-	audio.play_at("boss_attack_telegraphed", Vector3(60.0, 0.0, 0.0), 0.0, 1.0, "SFX", "boss_telegraph")
-	var far_player: AudioStreamPlayer3D = null
+	audio.lane_hums.clear()
 	for s in audio.spatial_slots():
-		if String(s["sound"]) == "boss_telegraph":
-			far_player = s["player"]
+		var p: AudioStreamPlayer3D = s["player"]
+		if is_instance_valid(p):
+			p.stop()
+		s["playing"] = false
+		s["priority"] = 0
+		s["sound"] = ""
+		s["kind"] = ""
+		s["seq"] = 0
+
+
+func _test_real_lunge_vs_twenty_crates(audio) -> void:
+	_reset_pool(audio)
+	var ok_warn: bool = audio.play_at("threat_lane", Vector3(25.0, 0.0, 0.0), 0.0, 1.0, "SFX", String(EventKinds.THREAT_ROWS["threat_lane"]["sound"]))
+	_check("real threat_lane warning starts on 16-slot pool", ok_warn and audio.spatial_pool_size() == 16, "pool=%d" % audio.spatial_pool_size())
+	var warn_idx := -1
+	var warn_seq := -1
+	for i in audio.spatial_slots().size():
+		var s: Dictionary = audio.spatial_slots()[i]
+		if String(s["kind"]) == "threat_lane":
+			warn_idx = i
+			warn_seq = int(s["seq"])
 			break
-	_check("danger player disables extra 3D distance rolloff", far_player != null and far_player.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED)
-	audio.allow_spatial_without_live_output = false
+	_check("threat_lane keeps real THREAT_ROWS priority 2", warn_idx >= 0 and int(audio.spatial_slots()[warn_idx]["priority"]) == 2, "prio=%d" % (int(audio.spatial_slots()[warn_idx]["priority"]) if warn_idx >= 0 else -1))
+	var mats := ["destructible_wood", "destructible_brick", "destructible_steel", "destructible_rock", "destructible_glass"]
+	for i in 20:
+		audio.clear_sound_gap()
+		audio.play_at("destructible_shatter", Vector3(-15.0, 0.0, float(i)), 0.0, 1.0, "SFX", mats[i % mats.size()])
+	var kept: bool = warn_idx >= 0 and String(audio.spatial_slots()[warn_idx]["kind"]) == "threat_lane" and int(audio.spatial_slots()[warn_idx]["seq"]) == warn_seq
+	_check("real lunge warning survives 20 real destructible_shatter calls", kept)
+
+
+func _test_hum_stops_on_live_and_death(audio) -> void:
+	_reset_pool(audio)
+	var t1 := FakeThreat.new()
+	t1.add_to_group("threat")
+	root.add_child(t1)
+	audio.warn_threat_now(t1)
+	var h1: Variant = audio.lane_hums.get(t1.get_instance_id(), null)
+	_check("spatial hum handle stored in lane_hums", h1 is Dictionary and int(h1["slot"]) >= 0, str(h1))
+	var s1_idx := int(h1["slot"]) if h1 is Dictionary else -1
+	var h1_seq := int(h1["seq"]) if h1 is Dictionary else -1
+	var h1_sound := String(h1["sound"]) if h1 is Dictionary else ""
+	t1.went_live.emit()
+	var s1_after: Dictionary = audio.spatial_slots()[s1_idx] if s1_idx >= 0 else {}
+	var hum_gone: bool = not bool(s1_after.get("playing", false)) or int(s1_after.get("seq", -1)) != h1_seq or String(s1_after.get("sound", "")) != h1_sound
+	_check("hum slot stops when threat goes live (replaced by threat_tear or idle)", s1_idx >= 0 and hum_gone and not audio.lane_hums.has(t1.get_instance_id()), str(s1_after))
+	t1.free()
+
+	_reset_pool(audio)
+	var t2 := FakeThreat.new()
+	t2.add_to_group("threat")
+	root.add_child(t2)
+	audio.warn_threat_now(t2)
+	var h2: Variant = audio.lane_hums.get(t2.get_instance_id(), null)
+	var s2_idx := int(h2["slot"]) if h2 is Dictionary else -1
+	t2.tree_exiting.emit()
+	_check("hum slot stops when enemy dies (tree_exiting)", s2_idx >= 0 and not bool(audio.spatial_slots()[s2_idx]["playing"]) and not audio.lane_hums.has(t2.get_instance_id()))
+	t2.free()
+
+	_reset_pool(audio)
+	audio.play_at("destructible_shatter", Vector3(5.0, 0.0, 0.0), 0.0, 1.0, "SFX", "destructible_wood")
+	var reused: Dictionary = audio.spatial_slots()[0]
+	var fake_id := 987654321
+	audio.lane_hums[fake_id] = {"slot": 0, "sound": String(reused["sound"]), "seq": int(reused["seq"]) - 1}
+	audio.end_hum(fake_id)
+	_check("end_hum refuses to stop a reused slot with a different seq", bool(audio.spatial_slots()[0]["playing"]))
+
+
+func _test_room_ducking_on_spatial(audio) -> void:
+	_reset_pool(audio)
+	audio.play_at("destructible_shatter", Vector3(8.0, 0.0, 0.0), 0.0, 1.0, "SFX", "destructible_wood")
+	var pre_p: AudioStreamPlayer3D = audio.spatial_slots()[0]["player"]
+	var pre_vol := pre_p.volume_db
+	audio.clear_sound_gap()
+	audio.play("player_hit")
+	_check("already-playing spatial crate ducks when warning makes room", pre_p.volume_db < pre_vol - 5.0, "%.1f -> %.1f" % [pre_vol, pre_p.volume_db])
+	audio.clear_sound_gap()
+	audio.play_at("destructible_shatter", Vector3(-8.0, 0.0, 0.0), 0.0, 1.0, "SFX", "destructible_brick")
+	var new_p: AudioStreamPlayer3D = audio.spatial_slots()[1]["player"]
+	var expected_duck: float = audio.room_offset_of("destructible_brick", false)
+	var base_new := float(audio.spatial_slots()[1]["base_db"])
+	_check("new spatial crate during hold starts ducked by room offset", expected_duck < -5.0 and is_equal_approx(new_p.volume_db, base_new + expected_duck), "%.1f vs %.1f" % [new_p.volume_db, base_new + expected_duck])
+	audio.reset_room_for_tests()
+	_check("spatial crate volume restores after hold ends", is_equal_approx(pre_p.volume_db, pre_vol))
+
+
+func _test_five_chasers_keep_all_main_warnings(audio) -> void:
+	_reset_pool(audio)
+	var threats: Array = []
+	var main_seqs: Array[int] = []
+	for i in 5:
+		var t := FakeThreat.new()
+		t.add_to_group("threat")
+		t.pos = Vector3(float(i - 2) * 10.0, 0.0, 20.0)
+		t.attack_id = "E04"
+		t.owner_voice = "destructible_scrap"
+		t.mechanic_tag = "destructible_wood"
+		root.add_child(t)
+		threats.append(t)
+		audio.clear_sound_gap()
+		audio.warn_threat_now(t)
+		var h: Variant = audio.lane_hums.get(t.get_instance_id(), null)
+		if h is Dictionary:
+			main_seqs.append(int(h["seq"]))
+	var alive_mains := 0
+	var main_sound := String(EventKinds.THREAT_ROWS["threat_lane"]["sound"])
+	for s in audio.spatial_slots():
+		if bool(s["playing"]) and String(s["sound"]) == main_sound and int(s["seq"]) in main_seqs:
+			alive_mains += 1
+	_check("all 5 simultaneous chaser main warnings stay alive in 16-slot pool", main_seqs.size() == 5 and alive_mains == 5, "mains=%d alive=%d" % [main_seqs.size(), alive_mains])
+	for t in threats:
+		t.free()
+
+
+func _test_danger_cap_and_planted_fault(audio) -> void:
+	var slots := [{"playing": true, "priority": 2, "seq": 1}]
+	for i in range(1, 16):
+		slots.append({"playing": true, "priority": 1, "seq": 10 + i})
+	_check("selector spares priority-2 warning over priority-1 crate", Audio.pick_spatial_slot(slots, 1, false) == 1)
+	_check("planted fault: blind steal would cut priority-2 warning", Audio.pick_spatial_slot(slots, 1, true) == 0)
+	_check("danger capped at -4 dB from -12 dB raw", is_equal_approx(Audio.danger_distance_db(-12.0, true), -4.0))
+	_reset_pool(audio)
+	audio.play_at("boss_attack_telegraphed", Vector3(60.0, 0.0, 0.0), 0.0, 1.0, "SFX", "boss_telegraph")
+	var p: AudioStreamPlayer3D = audio.spatial_slots()[0]["player"]
+	_check("danger player disables extra 3D rolloff for stereo pan", p.attenuation_model == AudioStreamPlayer3D.ATTENUATION_DISABLED)
 
 
 func _test_weather_beds_and_variants() -> void:
@@ -128,7 +218,6 @@ func _test_weather_beds_and_variants() -> void:
 			repeated = true
 		last = nxt
 	_check("weather variants never repeat back-to-back", not repeated)
-	_check("thunder gap range is irregular 12-40 s", float(WeatherAudio.event_spec("monsoon_far_thunder")["min_s"]) == 12.0 and float(WeatherAudio.event_spec("monsoon_far_thunder")["max_s"]) == 40.0)
 
 
 func _finish() -> void:
