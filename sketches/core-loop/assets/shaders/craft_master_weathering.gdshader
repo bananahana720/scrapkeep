@@ -93,7 +93,10 @@ void vertex() {
 	craft_vcolor = COLOR;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 p = use_world_space ? craft_world_pos : craft_local_pos;
 	vec3 n = normalize(use_world_space ? craft_world_normal : craft_local_normal);
 	vec3 weights = craft_triplanar_weights(n, triplanar_sharpness);

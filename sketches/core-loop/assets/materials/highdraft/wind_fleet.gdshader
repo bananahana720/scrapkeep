@@ -34,6 +34,9 @@ void vertex() {
 	paint = mix(fabric, mix(shadow, sunlight, 0.28), haze);
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	ALBEDO = paint;
 }

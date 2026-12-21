@@ -1870,10 +1870,10 @@ func tick_kill_count() -> int:
 func _process(_delta: float) -> void:
 	var count := spatial_hash.size()
 	horde_pool.present_proxies(count >= HORDE_NEAR_CAP * 2)
-	if ctx != null and count > 0 and ctx.player is Node3D and ctx.player.has_method("shown_position"):
+	if ctx != null and ctx.player is Node3D and ctx.player.has_method("shown_position"):
 		var ball: Vector3 = ctx.player.shown_position()
-		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, count > HORDE_NEAR_CAP)
-		var camera := get_viewport().get_camera_3d() if count > HORDE_NEAR_CAP else null
+		EnemyModelKit.set_ball_silhouette(ball, BallTuning.RADIUS, true)
+		var camera := get_viewport().get_camera_3d() if count > 0 else null
 		if camera != null:
 			_cover.present(_lod_candidates, camera.global_position, ball, BallTuning.RADIUS)
 			return

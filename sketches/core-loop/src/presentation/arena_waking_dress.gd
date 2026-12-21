@@ -51,7 +51,9 @@ void vertex() {
 	local_at = VERTEX;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec2 p = local_at.xz;
 	float angle = atan(p.y, p.x);
 	float tone = texture(tex_tone, p * 0.035).r;
@@ -204,6 +206,7 @@ func _prepare() -> bool:
 		material.roughness = 0.62 if slot == "steel" else (0.50 if slot == "ancient_enamel" else 0.78)
 		material.metallic = 0.36 if slot == "steel" else (0.24 if slot == "ancient_enamel" else 0.08)
 		Palette.surface_grain(material)
+		Palette.fade_scenery(material)
 		if slot == "glass":
 			material.roughness = 0.28
 			material.metallic = 0.0
@@ -225,6 +228,7 @@ func _prepare() -> bool:
 	rim_coping_mat.roughness = 0.48
 	rim_coping_mat.metallic = 0.56
 	Palette.surface_grain(rim_coping_mat)
+	Palette.fade_scenery(rim_coping_mat)
 	_materials["rim_coping"] = rim_coping_mat
 	for file in STONE_FILES:
 		if not _load_parts(stone_dir + file):

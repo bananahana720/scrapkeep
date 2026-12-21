@@ -30,7 +30,10 @@ void vertex() {
 	ambient = skylight * (0.02 + foot * 0.17) * tint + mix(skylight, sunlight, 0.19) * haze;
 }
 
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
 void fragment() {
+	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	// A continuous bed across each tower, with stone grain running down its flutes.
 	vec3 grain = texture(strata, face * vec2(0.012, 0.017)).rgb;
 	float flutes = texture(strata, face * vec2(-0.071, 0.006)).g;

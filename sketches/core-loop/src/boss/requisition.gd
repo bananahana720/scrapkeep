@@ -57,6 +57,7 @@ static func _cutaway_material() -> StandardMaterial3D:
 		_cutaway_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_cutaway_mat.albedo_color = Color(Palette.CHARCOAL, 1.0 - CUTAWAY_TRANSPARENCY)
 		_cutaway_mat.roughness = 0.7
+		Palette.fade_scenery(_cutaway_mat)
 		_cutaway_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	return _cutaway_mat
 const BODY_PARTS := ["Hull", "BowRam", "CockpitShield", "CraneMasts", "CraneElbowPort", "CraneElbowStarboard", "DeckDressing", "HatchL", "HatchR",
@@ -317,7 +318,14 @@ func _build_camera_bodies() -> void:
 		shape.shape = BoxShape3D.new()
 		body.add_child(shape)
 		add_child(body)
-		_camera_bodies.append([body, part[0], part[1], Vector3.ZERO, part[2] if part.size() > 2 else [part[0]]])
+		var meshes: Array = part[2] if part.size() > 2 else [part[0]]
+		for mesh in meshes:
+			if mesh is MeshInstance3D and mesh.mesh != null:
+				for i in mesh.mesh.get_surface_count():
+					var mat := mesh.get_active_material(i) as BaseMaterial3D
+					if mat != null:
+						Palette.fade_scenery(mat)
+		_camera_bodies.append([body, part[0], part[1], Vector3.ZERO, meshes])
 	_follow_drawn_parts()
 
 
