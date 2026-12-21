@@ -81,6 +81,10 @@ func setup(ctx_ref) -> void:
 			if earned == "patch_spliced":
 				play("patch_sign_on"))
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if _busy() != null:
+		_busy().lost.connect(func(key: String):
+			if key == SLOT:
+				_layer.visible = false)
 	_layer = CanvasLayer.new()
 	_layer.name = "Flourish"
 	_layer.layer = LAYER

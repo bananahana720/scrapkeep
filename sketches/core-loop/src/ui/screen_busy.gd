@@ -13,6 +13,10 @@ const SETTLE := 2.0
 const FIND_HOLD := WhyCallout.CALM_SECONDS
 const ASK_WINDOW := 0.3
 
+# Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
+# so no frame is ever drawn with both.
+signal lost(key: String)
+
 var _sources: Array[Callable] = []
 var opening_line := Callable()
 var _starter := ""
@@ -113,9 +117,12 @@ func ready(key: String) -> void:
 func claim(key: String, rank: Rank) -> bool:
 	if key != _holder and _holder != "" and rank <= _rank:
 		return false
+	var before := _holder
 	_waiting.erase(key)
 	_holder = key
 	_rank = rank
+	if before != "" and before != key:
+		lost.emit(before)
 	return true
 
 

@@ -145,6 +145,7 @@ const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "
 const DONE_FACTS := {"arena_unlocked": "yard", "warden_gate_opened": "clamp"}
 const NOTE_KEY := "hud:note"
 const TOAST_KEY := "hud:toast"
+const RADIO_KEY := "hud:radio"
 const LAUNCH_KEY := "hud:launch"
 const PART_KEY := "hud:part"
 const TEACH_KEY := "hud:teach"
@@ -593,6 +594,7 @@ func setup(game_ref) -> void:
 	_build_lore_pulse()
 	_busy = game.ctx.screen_busy
 	pickup_lines.busy = _busy
+	_busy.lost.connect(_on_card_lost)
 	_busy.add_source(holding_dialogue)
 	_busy.opening_line = _opening_line
 	if game.presentation != null and game.presentation.get("flourish") != null:
@@ -780,6 +782,11 @@ func _hold_crew() -> bool:
 	return holding_dialogue() or (not game.presentation.flourish.short and first_steps.drive_leads())
 
 
+# The dial's open card is a card like any other: a turn asks for it, a find only if nothing else is up.
+func _open_radio(asked: bool) -> bool:
+	return _busy == null or _busy.claim(RADIO_KEY, ScreenBusy.Rank.STORY if asked else ScreenBusy.Rank.NOTE)
+
+
 func _hold_radio() -> bool:
 	return _quiet or holding_dialogue() or first_steps.drive_leads() or _busy.showing() != "" or _reading()
 
@@ -843,6 +850,7 @@ func mount_corner(chip: Control) -> void:
 	chip.process_priority = process_priority - 1
 	if chip is RadioDial:
 		chip.hold_peek = _hold_radio
+		chip.may_open = _open_radio
 	add_child(chip)
 	_corner_chip = chip
 
@@ -869,6 +877,11 @@ func _corner_under(above: Control, top: float) -> float:
 	if above == null or not above.visible:
 		return top
 	return above.position.y + above.size.y + CORNER_GAP
+
+
+# The boxes a card of the HUD's is drawn in, by name, whether or not it is up this frame.
+func card_nodes() -> Dictionary:
+	return {"message": _toast_plate, "unlock note": _ach_panel, "note pill": _lore_panel, "radio chip": _corner_chip}
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -1388,14 +1401,43 @@ func _step_cards() -> void:
 		launch_card.wait(not _busy.claim(LAUNCH_KEY, ScreenBusy.Rank.STAGE))
 	else:
 		_busy.done(LAUNCH_KEY)
+	if _corner_chip is RadioDial and not (_corner_chip.visible and _corner_chip.swollen()):
+		_busy.done(RADIO_KEY)
 	if part_name.visible and not _busy.holds(PART_KEY):
 		part_name.clear()
 	elif not part_name.visible:
 		_busy.done(PART_KEY)
 
 
+func _on_card_lost(key: String) -> void:
+	match key:
+		TOAST_KEY:
+			_toast_row.visible = false
+		LAUNCH_KEY:
+			launch_card.wait(true)
+		PART_KEY:
+			part_name.clear()
+		RADIO_KEY:
+			_corner_chip.fold()
+		PickupLines.SLOT:
+			pickup_lines.clear()
+		WhyCallout.SLOT:
+			why_callout.clear()
+		NOTE_KEY:
+			_lore_left = 0.0
+			_lore_panel.visible = false
+			_lore_due = true
+		_:
+			if not _ach_entry.is_empty() and _ach_entry["key"] == key:
+				_yield_card()
+
+
 func _take_toast_slot() -> bool:
 	if _busy == null:
+		return true
+	# A kit flying in stands where the job line stood, so it waits for no card.
+	if _toast.has("kit"):
+		_busy.done(TOAST_KEY)
 		return true
 	# A warning about something incoming takes the card: it is never held behind a story beat.
 	if String(_toast.get("event", "")) != "":

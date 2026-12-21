@@ -55,6 +55,7 @@ var _retry_load := false
 var _queue: Array = []
 var _cards: Array = []
 var _slot := ""
+var _trophy_claiming := false
 var _active := {}
 var _embers: Control
 var _ember_ms := -1
@@ -93,6 +94,7 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	_load_seen()
 	if _busy() != null:
 		_busy().add_source(active)
+		_busy().lost.connect(_on_card_lost)
 	var layer := CanvasLayer.new()
 	layer.name = "RewardLayer"
 	layer.layer = 41
@@ -499,6 +501,14 @@ func phase() -> String:
 	return String(_active.get("phase", ""))
 
 
+# Something that matters more took the screen. The find has had its chime.
+func _on_card_lost(key: String) -> void:
+	# The trophy's own claim keeps the card it pushes aside, to show again after it (_begin).
+	if key == _slot and not _trophy_claiming:
+		_slot = ""
+		view.card = {}
+
+
 func _process(delta: float) -> void:
 	advance(delta)
 
@@ -507,10 +517,6 @@ func advance(delta: float) -> void:
 	_elapsed_s += delta / maxf(Engine.time_scale, 0.01)
 	var now := int(now_ms.call())
 	view.now = now
-	if _slot != "" and _busy() != null and not _busy().holds(_slot):
-		# Something that matters more took the screen. The find has had its chime.
-		_slot = ""
-		view.card = {}
 	if not _active.is_empty():
 		_frame_victor()
 		_step_ceremony(now)
@@ -558,7 +564,12 @@ static func crate_key(part_id: String) -> String:
 
 
 func _take_crate_slot(find: Dictionary) -> bool:
-	return _busy() == null or _busy().take(crate_key(find["part"]), ScreenBusy.Rank.VICTORY)
+	if _busy() == null:
+		return true
+	_trophy_claiming = true
+	var taken: bool = _busy().take(crate_key(find["part"]), ScreenBusy.Rank.VICTORY)
+	_trophy_claiming = false
+	return taken
 
 
 func _release_crate(find: Dictionary) -> void:

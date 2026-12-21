@@ -145,6 +145,10 @@ func _ready() -> void:
 			if ctx != null and ctx.get("events") != null:
 				_flow = ctx.get("flow")
 				_busy = ctx.get("screen_busy")
+				if _busy != null:
+					_busy.lost.connect(func(key: String):
+						if key == _slot and _started_ms >= 0:
+							dismiss(false))
 				watch(ctx.events)
 		node = node.get_parent()
 

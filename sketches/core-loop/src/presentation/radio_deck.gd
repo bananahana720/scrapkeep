@@ -206,7 +206,7 @@ func tune(id: String) -> void:
 func _changed() -> void:
 	_dirty = true
 	if dial != null:
-		dial.swell()
+		dial.swell(true)
 	_plan_now()
 
 

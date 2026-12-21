@@ -165,6 +165,11 @@ func _closing() -> float:
 	return clampf((t - out_from) / maxf(float(card.get("out_s", 0.25)), 0.01), 0.0, 1.0)
 
 
+# How solid the card is this frame: 0 when there is none to read.
+func card_alpha() -> float:
+	return _card_alpha()
+
+
 func _card_alpha() -> float:
 	if card.is_empty():
 		return 0.0

@@ -33,6 +33,8 @@ const TEACH_KEYS := [["cl_radio_prev", "key_comma", -1], ["cl_radio_next", "key_
 
 var deck
 var hold_peek := Callable()
+# Asked before the open card goes up over the play; `asked` is the player turning the dial.
+var may_open := Callable()
 var _peek_held := false
 var _swell := 0.0
 var _stamp := 0.0
@@ -50,9 +52,17 @@ func _init() -> void:
 	size = FOLDED
 
 
-func swell() -> void:
+func swell(asked := false) -> void:
+	if may_open.is_valid() and not may_open.call(asked):
+		return
 	_swell = SWELL
 	_stamp = STAMP
+
+
+# Another card took the screen: folds back to the chip.
+func fold() -> void:
+	_swell = 0.0
+	_stamp = 0.0
 
 
 func teach() -> void:

@@ -300,7 +300,24 @@ func _holds_card() -> bool:
 	if not visible or not _game.flow.in_play():
 		busy.done(SLOT)
 		return true
+	if not busy.lost.is_connected(_on_card_lost):
+		busy.lost.connect(_on_card_lost)
 	return busy.claim(SLOT, busy.Rank.LINE)
+
+
+# Something that matters more came up: the line is dropped, not stacked.
+func _drop_line() -> void:
+	if not _exchange.is_empty():
+		_end_exchange()
+	elif _intro_showing:
+		_end_intro()
+	else:
+		hush()
+
+
+func _on_card_lost(key: String) -> void:
+	if key == SLOT and visible:
+		_drop_line()
 
 
 func _close_up() -> bool:
@@ -867,13 +884,7 @@ func _process(delta: float) -> void:
 	if not _intro_queue.is_empty() and not visible:
 		_flush_intro()
 	if not _holds_card():
-		# Something that matters more came up: the line is dropped, not stacked.
-		if not _exchange.is_empty():
-			_end_exchange()
-		elif _intro_showing:
-			_end_intro()
-		else:
-			hush()
+		_drop_line()
 		return
 	if not visible:
 		return
