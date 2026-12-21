@@ -8,8 +8,6 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const WorldLook := preload("res://src/presentation/world_look.gd")
-const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 
 
 signal finished
@@ -112,12 +110,9 @@ func _place(speed: float) -> void:
 
 # The hole has its own evening light and nothing to fight, so the fight's HUD and the lantern step out.
 func _set_the_scene(on: bool) -> void:
-	var environment: Environment = ctx.terrain.environment if ctx.terrain != null else null
-	if environment != null:
-		if on:
-			GraphicsPreset.enter_world(self, environment, WorldLook.HOLE, "hole")
-		else:
-			GraphicsPreset.clear_lighting(environment, "hole")
+	var presentation = ctx.root.get("presentation") if ctx.root != null else null
+	if presentation != null and presentation.has_method("light_hole"):
+		presentation.light_hole(self, on)
 	for part in ["hud", "beacon"]:
 		var node = ctx.root.get(part) if ctx.root != null else null
 		if node != null:

@@ -3,6 +3,7 @@ extends Node3D
 # the horizon, and the way home that lights once the player has been thrown high enough to see them.
 # Nothing here is a machine, and nothing but the ground can be touched.
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Shape := preload("res://src/world/old_hole_shape.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -90,7 +91,7 @@ func animate(delta: float) -> void:
 	# The lamps come on one pair after another up the slope, which is the direction to go.
 	for k in _lamps.size():
 		var lit := 1.0 if still else clampf(_open_for / LAMP_LIGHT_SECONDS - float(k / 2), 0.0, 1.0)
-		_lamps[k].emission_energy_multiplier = 2.2 * lit
+		FlashGuard.set_emission(_lamps[k], minf(2.2 * lit, 1.0), 2.2 * lit)
 	for k in _puffs.size():
 		var age := fposmod(float(k) / SMOKE_PUFFS + (0.0 if still else _clock / SMOKE_SECONDS), 1.0)
 		var puff := _puffs[k]
@@ -423,12 +424,6 @@ func _build_camp() -> void:
 		piece.position = row[1]
 		piece.rotation.y = row[2]
 		piece.scale = Vector3.ONE * float(row[3])
-	var fire := OmniLight3D.new()
-	fire.light_color = Color(1.0, 0.58, 0.24)
-	fire.light_energy = 3.0
-	fire.omni_range = 34.0
-	fire.position = Vector3(0.0, 4.0, 0.0)
-	camp.add_child(fire)
 	var smoke := SphereMesh.new()
 	smoke.radius = 0.5
 	smoke.height = 1.0
@@ -474,5 +469,5 @@ func _glow(colour: Color, energy: float) -> StandardMaterial3D:
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.emission_enabled = true
 	material.emission = Color(colour.r, colour.g, colour.b)
-	material.emission_energy_multiplier = energy
+	FlashGuard.set_emission(material, minf(energy, 1.0), energy)
 	return material

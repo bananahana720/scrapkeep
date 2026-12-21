@@ -148,7 +148,7 @@ func _drive_out_and_gate() -> void:
 		if lap.leaving():
 			took = float(i) / Engine.physics_ticks_per_second
 			break
-		driver._lap_roll()
+		driver.tick(1.0 / Engine.physics_ticks_per_second)
 		await physics_frame
 	_t.check("driving from the floor reaches the gate and leaves", took >= 0.0 or _game.flow.state_name() == "summary",
 		"%.1f s, flow %s, ball %s" % [took, _game.flow.state_name(), _game.player.ball_position()])

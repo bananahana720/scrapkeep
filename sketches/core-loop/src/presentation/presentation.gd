@@ -21,6 +21,7 @@ const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
 const FlourishCues := preload("res://src/presentation/flourish_cues.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
@@ -68,6 +69,17 @@ var _phase_windups := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
+
+
+# The very old hole's evening light, held while the ride's node is up.
+func light_hole(ride: Node, on: bool) -> void:
+	var environment: Environment = ctx.terrain.environment if ctx.terrain != null else null
+	if environment == null:
+		return
+	if on:
+		GraphicsPreset.enter_world(ride, environment, WorldLook.HOLE, "hole")
+	else:
+		GraphicsPreset.clear_lighting(environment, "hole")
 
 
 func setup(ctx_ref) -> void:

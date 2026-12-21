@@ -89,6 +89,8 @@ var run_won := false
 var victory_lap := true
 var lap: Node3D = null
 var lap_stats := {}
+# The ride is over and this run's crew has not sat down to supper yet.
+var supper_due := false
 var _entrance := {}
 var _owed_entrance := {}
 var _legacy_owner := PackedByteArray()
@@ -1214,8 +1216,20 @@ func _close_lap() -> void:
 		lap_stats = lap.stats()
 	ctx.player.set_frozen(true)
 	_flush_pending()
+	supper_due = true
 	_set_state(SUMMARY)
-	_roll_ending()
+
+
+# From the run's numbers to supper with the crew, and from there to the title.
+func go_to_supper() -> void:
+	if state != SUMMARY or not supper_due:
+		return
+	supper_due = false
+	var screens = _screens()
+	if screens != null and screens.has_method("start_supper"):
+		screens.start_supper()
+	else:
+		show_title()
 
 
 func _drop_lap() -> void:
@@ -1238,6 +1252,7 @@ func _end_run(won: bool) -> void:
 
 func _record_end(won: bool) -> void:
 	ctx.run.over = true
+	supper_due = false
 	run_won = won
 	if won and RunTier.note_win(ctx.profile, ctx.run.run_tier):
 		_save_profile("profile_ladder_save")

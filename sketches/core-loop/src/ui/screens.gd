@@ -151,6 +151,7 @@ var _screen_busy_hooked := false
 var _hud_hooked := false
 var _run_moments_hooked := false
 var _ending: VBoxContainer
+var _home_after_ending := false
 var _ending_title: Label
 var _ending_body: Label
 var _ending_left := 0.0
@@ -776,13 +777,17 @@ func _on_flow_changed(state: String) -> void:
 				_show_tip(game.flow.death_tip)
 			_show_chase()
 			_summary_stats()
-			_action("again", "key_n", "New run")
-			_action("class", "key_c", "Choose pilot")
-			if not game.run.companion.is_empty():
-				_action("companion", "key_m", "Companion")
-			_action("camp", "key_k", "Camp")
-			if ending:
-				_open_ending()
+			if game.flow.supper_due:
+				# The won run ends on people, so its numbers lead on to supper and nowhere else.
+				_action("supper", "key_enter", "To supper")
+			else:
+				_action("again", "key_n", "New run")
+				_action("class", "key_c", "Choose pilot")
+				if not game.run.companion.is_empty():
+					_action("companion", "key_m", "Companion")
+				_action("camp", "key_k", "Camp")
+				if ending:
+					_open_ending()
 	_veil_wait = game.flow.victory_veil if state == "victory" and "victory_veil" in game.flow else 0.0
 	_still_wait = state in END_STATES and game.run_moments != null and game.run_moments.still_pending()
 	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES:
@@ -1489,6 +1494,14 @@ func start_ending_sequence() -> void:
 	ending_sequence.start(game, game.flow.lap_stats)
 
 
+# The supper that closes a won run. When it ends the player is back at the title.
+func start_supper() -> void:
+	_home_after_ending = true
+	start_ending_sequence()
+	if not is_instance_valid(ending_sequence):
+		_close_ending()
+
+
 func start_ending_prelude() -> void:
 	if is_instance_valid(ending_sequence):
 		return
@@ -1542,6 +1555,10 @@ func _close_ending() -> void:
 	_stats.visible = true
 	_comic_row.visible = true
 	_actions.visible = true
+	if _home_after_ending:
+		_home_after_ending = false
+		game.flow.show_title()
+		return
 	game.arm_summary_latch()
 	_fade(true)
 	_update_enabled()

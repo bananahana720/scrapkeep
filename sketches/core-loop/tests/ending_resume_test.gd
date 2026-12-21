@@ -101,7 +101,7 @@ func _cleared_props_stay_cleared() -> void:
 	props.setup({"events": events, "terrain": terrain, "player": null, "dev": false})
 	events.stage_content_cleared.emit("lap")
 	terrain.ready_now = true
-	props._process(1.0 / 60.0)
+	props._process(1.0 / Engine.physics_ticks_per_second)
 	_t.eq("a cleared park's waiting props are never built", terrain.reads, 0)
 	props.free()
 	events.free()
