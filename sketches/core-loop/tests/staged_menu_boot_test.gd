@@ -61,7 +61,7 @@ func _run() -> void:
 	_t.check("hud.gd is still uncached at MENU_READY", not ResourceLoader.has_cached("res://src/ui/hud.gd"))
 
 	var start_btn: Button = game.screens.button_for("start")
-	_t.eq("an early start offers to queue the run", start_btn.text, "Queue play")
+	_t.eq("the button says Play while the game still loads", start_btn.text, "Play")
 	var settings_btn: Button = game.screens.button_for("settings")
 	var help_btn: Button = game.screens.button_for("help")
 	_t.check("title Play, Settings, Help buttons are visible at MENU_READY",
@@ -70,7 +70,7 @@ func _run() -> void:
 		and help_btn != null and help_btn.visible)
 
 	# 3. Settings and Help work immediately while gameplay is still loading.
-	game.screen_key(KEY_S)
+	game.screen_key(KEY_G)
 	_t.check("Settings opens immediately before gameplay is ready", game.screens.settings_open())
 	game.screens.toggle_settings()
 	_t.check("Settings closes cleanly", not game.screens.settings_open())
@@ -83,15 +83,17 @@ func _run() -> void:
 	# 4. Pressing Play before gameplay is ready holds Play cleanly and shows player-facing status.
 	var pressed_early: bool = not game.gameplay_ready()
 	_t.check("gameplay still loading when early Play is pressed", pressed_early)
+	var resting: Rect2 = game.screens.button_for("start").get_global_rect()
 	game.screen_key(KEY_SPACE)
 	await process_frame
 	_t.check("early Play stays on title and queues play_pending",
 		game.flow.state_name() == "title" and game.play_pending(),
 		"state=%s pending=%s" % [game.flow.state_name(), str(game.play_pending())])
 	start_btn = game.screens.button_for("start")
-	_t.check("early Play disables button with player-facing preparing label",
-		start_btn != null and start_btn.disabled and start_btn.text.contains("Preparing"),
+	_t.check("early Play answers the press and cannot be pressed twice",
+		start_btn != null and start_btn.disabled and start_btn.text == "Starting",
 		start_btn.text if start_btn != null else "null")
+	_t.eq("the pressed button keeps its width", start_btn.get_global_rect().size.x, resting.size.x)
 
 	# 5. Background loader + incremental setup completes and automatically honours the queued Play.
 	var frames := 0

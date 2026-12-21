@@ -60,6 +60,33 @@ static var _consumable_pad_chord_used := false
 const SELECT_ACTIONS := ["cl_bay_1", "cl_bay_2", "cl_bay_3"]
 const UI_PAD := {"ui_accept": JOY_BUTTON_A, "ui_cancel": JOY_BUTTON_B}
 const VERB_FIELDS := ["intent", "fail", "glyph", "label", "icon", "actions"]
+const DISPLAY_NAMES := {
+	"roll": "Move",
+	"look": "Look",
+	"jump": "Jump",
+	"fire": "Fire",
+	"harpoon": "Harpoon",
+	"haul": "Brake / slam",
+	"winch": "Reel",
+	"boost": "Boost",
+	"interact": "Use / ride",
+	"select": "Slot",
+	"select_1": "Slot 1",
+	"select_2": "Slot 2",
+	"select_3": "Slot 3",
+	"ultimate": "Ultimate",
+	"active": "Special",
+	"cl_bay_1": "Slot 1",
+	"cl_bay_2": "Slot 2",
+	"cl_bay_3": "Slot 3",
+	"cl_retry": "New run",
+	"cl_pause": "Pause",
+	"cl_consumable": "Item",
+	"cl_radio_next": "Next station",
+	"cl_radio_prev": "Last station",
+	"cl_radio_skip": "Skip song",
+	"cl_radio_pin": "Keep song",
+}
 const HELD_UNNAMED := "held"
 
 const STATES := ["set_piece", "line_body", "line_world", "charging", "mounted", "air", "ground"]
@@ -151,6 +178,75 @@ static func glyph(verb: String) -> String:
 
 static func label(verb: String) -> String:
 	return VERBS[verb]["label"] if VERBS.has(verb) else ""
+
+
+static func display_name(id: String) -> String:
+	if DISPLAY_NAMES.has(id):
+		return String(DISPLAY_NAMES[id])
+	var verb := verb_of_action(id)
+	if verb != "" and DISPLAY_NAMES.has(verb):
+		return String(DISPLAY_NAMES[verb])
+	return id.trim_prefix("cl_").replace("_", " ").capitalize()
+
+
+static func live_cap_for_action(action: String, fallback: String) -> String:
+	if InputMap.has_action(action):
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventKey:
+				var code: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+				if code != KEY_NONE:
+					return "key_" + OS.get_keycode_string(code).to_lower().replace(" ", "_")
+			elif ev is InputEventMouseButton:
+				if ev.button_index == MOUSE_BUTTON_LEFT:
+					return "key_lmb"
+				if ev.button_index == MOUSE_BUTTON_RIGHT:
+					return "key_rmb"
+				if ev.button_index == MOUSE_BUTTON_MIDDLE:
+					return "key_mmb"
+				if ev.button_index == MOUSE_BUTTON_XBUTTON1:
+					return "key_mb4"
+				if ev.button_index == MOUSE_BUTTON_XBUTTON2:
+					return "key_mb5"
+	return fallback
+
+
+static func live_caps(verb: String) -> Array:
+	if not VERBS.has(verb):
+		return []
+	if verb == "select":
+		return SELECT_ACTIONS.map(func(action):
+			var fb := "key_" + OS.get_keycode_string(VERBS["select"]["actions"][action]["keys"][0]).to_lower()
+			return live_cap_for_action(action, fb))
+	if verb == "roll":
+		var caps := []
+		for action in ["cl_forward", "cl_left", "cl_back", "cl_right"]:
+			var fb := "key_" + OS.get_keycode_string(VERBS["roll"]["actions"][action]["keys"][0]).to_lower()
+			caps.append(live_cap_for_action(action, fb))
+		return caps
+	var action_name := String(VERBS[verb]["actions"].keys()[0])
+	return [live_cap_for_action(action_name, glyph(verb))]
+
+
+static func live_label(verb: String) -> String:
+	if not VERBS.has(verb):
+		return ""
+	if verb == "look":
+		return label(verb)
+	var caps := live_caps(verb)
+	if caps.is_empty():
+		return label(verb)
+	var parts := PackedStringArray()
+	for cap in caps:
+		var text := String(cap)
+		if text == "key_lmb":
+			parts.append("LMB")
+		elif text == "key_rmb":
+			parts.append("RMB")
+		elif text == "key_mmb":
+			parts.append("MMB")
+		else:
+			parts.append(text.trim_prefix("key_").replace("_", " ").capitalize())
+	return " ".join(parts)
 
 
 static func icon(verb: String) -> String:

@@ -26,6 +26,8 @@ signal settling_changed
 # calls for a full warm pass, even when every resource was loaded from disk.
 const COLD_DRAW_US := 200000
 const QUIET_DRAWS := 4
+# A view that never settles must not keep the player out of the game for good.
+const SETTLE_MAX_S := 120.0
 var settling := false
 var _draw_started := 0
 var _draw_total := 0
@@ -262,7 +264,7 @@ func advance(delta: float) -> void:
 			if settling:
 				if not drawn:
 					_quiet = 0
-				if _quiet < QUIET_DRAWS:
+				if _quiet < QUIET_DRAWS and _t < SETTLE_MAX_S:
 					return
 			if (_t >= HOLD_MIN_S and drawn) or _t >= HOLD_MAX_S:
 				_stop_monitoring()

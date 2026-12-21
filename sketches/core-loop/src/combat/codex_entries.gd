@@ -37,8 +37,8 @@ const ENTRIES := [
 	{
 		"id": "tether_snap", "name": "Slingshot Snap",
 		"hint": "A line is only as strong as what it holds.",
-		"clue": "a hooker's tether + more speed than it can take",
-		"text": "Outrun or boost against a hooker's tether and it snaps, slinging you forward.",
+		"clue": "a harpoon rig's tether + more speed than it can take",
+		"text": "Outrun or boost against a harpoon rig's tether and it snaps, slinging you forward.",
 	},
 	{
 		"id": "shield_vault", "name": "Off the Dish",
@@ -103,8 +103,8 @@ const ENTRIES := [
 	{
 		"id": "hook_out", "name": "Hook Out",
 		"hint": "A tether holds you to one post. Any other post will do.",
-		"clue": "a hooker's tether + a harpoon hook on a post or a wall",
-		"text": "Hook another post while a hooker holds you and its line snaps, kicking you along your own.",
+		"clue": "a harpoon rig's tether + a harpoon hook on a post or a wall",
+		"text": "Hook another post while a harpoon rig holds you and its line snaps, kicking you along your own.",
 	},
 	{
 		"id": "boom_pop", "name": "Bowl Through",

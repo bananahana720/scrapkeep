@@ -93,6 +93,19 @@ func _run() -> void:
 	_t.check("settled draws hand back simulation", _take.phase == LaunchTake.REVEAL and not paused)
 	_take.advance(1.0)
 
+	# A scene that never reports ready.
+	_take.force_live = true
+	_take.play(func(): pass, Callable(), func(): return false)
+	_take.set_process(false)
+	_take.advance(1.0)
+	_take.advance(1.0)
+	_take.observe_draw(3, LaunchTake.COLD_DRAW_US + 1)
+	_take.advance(LaunchTake.SETTLE_MAX_S * 0.5)
+	_t.check("a cold cover still waits for a slow scene", _take.covering() and paused)
+	_take.advance(LaunchTake.SETTLE_MAX_S)
+	_t.check("a scene that never gets ready cannot hold the player for good", _take.phase == LaunchTake.REVEAL and not paused)
+	_take.advance(1.0)
+
 	# Pilot select, live.
 	var at_cover := []
 	_take.covered.connect(func(): at_cover.append([_take.progress(), flow.state_name()]))

@@ -319,7 +319,7 @@ func gameplay_load_progress() -> float:
 func _gameplay_stage_label() -> String:
 	if _gameplay_setup_step >= 0 and _gameplay_setup_step < GAMEPLAY_STAGE_LABELS.size():
 		return GAMEPLAY_STAGE_LABELS[_gameplay_setup_step]
-	return "Preparing Spillway"
+	return "Loading"
 
 
 func request_play(action := "start") -> void:
@@ -2414,7 +2414,7 @@ func screen_key(key: int) -> bool:
 			if key == KEY_A:
 				screens.toggle_achievements()
 				return true
-			if key == KEY_S:
+			if key == KEY_G:
 				screens.toggle_settings()
 				return true
 			if key == KEY_K:

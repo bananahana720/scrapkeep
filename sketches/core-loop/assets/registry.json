@@ -44824,6 +44824,36 @@
    }
   },
   {
+   "id": "w1_timber_albedo.png",
+   "path": "res://assets/textures/pbr/w1_timber_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless square-sawn redwood timber bake)"
+   }
+  },
+  {
+   "id": "w1_timber_normal.png",
+   "path": "res://assets/textures/pbr/w1_timber_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless Sobel normal)"
+   }
+  },
+  {
+   "id": "w1_timber_roughness.png",
+   "path": "res://assets/textures/pbr/w1_timber_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless roughness)"
+   }
+  },
+  {
    "id": "w1_window_glass_albedo.png",
    "path": "res://assets/textures/pbr/w1_window_glass_albedo.png",
    "class": "texture",
@@ -47232,6 +47262,9 @@
   "w1_teal_paint_albedo.png",
   "w1_teal_paint_normal.png",
   "w1_teal_paint_roughness.png",
+  "w1_timber_albedo.png",
+  "w1_timber_normal.png",
+  "w1_timber_roughness.png",
   "w1_window_glass_albedo.png",
   "w1_window_glass_normal.png",
   "w1_window_glass_roughness.png",
