@@ -1,19 +1,19 @@
 {
-  "bake_json_sha256": "528fbc091c90a1d67e264f3a62dedf190eb9cb0c7421317b20be00241a334d39",
+  "bake_json_sha256": "2fe0b60090974f8e0a6ff526cc196381b215dafeea61b96252b5ddc5c93b53ee",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
-    "region_col_0.bin": "4cf349c30fbec4d1c85d06826520b8589c0e92936924eb0d760439010131e7bf",
-    "region_col_1.bin": "a6b2d3e484bf52113c6748bfc34111160e15014523ea1482257b06e2100ca25f",
-    "region_col_2.bin": "49f7109b5a746eb589933614a23cbffad0a58201b37d72492308ef3064133e47",
-    "region_col_3.bin": "9b55e33f961b8f0790253e29e5f3b7ce683944d9ad016b13056be89e1ed309a8",
-    "region_h_0.bin": "be93716036f1df56c7324a1df3e2e66f2063cee8d0b6e96109dc1e057a43e62c",
-    "region_h_1.bin": "aa134b4015f7af9dee17dab8f6a6e36cde7c1c424ee0e5364230976e38152403",
-    "region_h_2.bin": "32427f045f0995dbf852494796c0c3a1fa10bed0186b39363d47edf71a2acf00",
-    "region_h_3.bin": "67732151bd01a35e4674510387ab67dfd45f663f7876a02b295b1c9cb287a532"
+    "region_col_0.bin": "7fc3b00b68aba6f0c62567fd9ff61c2faa4db21a7a8739a320fe255612df8ee5",
+    "region_col_1.bin": "f3fafbcbf496124b48171c6db46e70357e12b705c5d90830250e0f40207f7fc7",
+    "region_col_2.bin": "46cc4ad6bcfe5ea0f012812dfa3b41aaf105c5712208cef2adf80d5ed2470cca",
+    "region_col_3.bin": "50b59ae467ae1cfbcdbf9d450910daff3d65bb71937c73a26b73b5b8995918bb",
+    "region_h_0.bin": "0d88ac16f924e9b35cbd32fc9f55734ee29a03a3adc91446206a2a85003d8dcb",
+    "region_h_1.bin": "54e5ce469124f03ea4e8cd3b153839721d21413619c950be3b541f7b825555f3",
+    "region_h_2.bin": "ec02b007dd34a54e7ac8d53532a1bac2eae33fc4590aa9a2dbfa4c92291e916c",
+    "region_h_3.bin": "01c8fac827f81293b9253ef0af2b18a51981b951ea4fdd91ef554b54bf5a4ae0"
   },
   "map": "park_dam",
-  "park_sha256": "63513f46ba72c99f5b1c3e82f3f70a010f04f23f4f439053a6e9fc9abfeaf5f2",
+  "park_sha256": "ea440c7211e8c8bfc96eceb86cb5f7777127eacd313c607cae2e9d64f259449d",
   "region_size": 1024,
   "regions": [
     {
@@ -22,7 +22,7 @@
       "height": "region_h_0.bin",
       "height_range": [
         -1.13446283340454,
-        219.570205688477
+        220.342102050781
       ],
       "location": [
         -1,
