@@ -1,5 +1,6 @@
 extends Node3D
 
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -449,8 +450,13 @@ func _process(delta: float) -> void:
 	var flat := Vector2(offset.x, offset.z)
 	var travel := Vector2(back.x, back.z)
 	var along := flat.dot(travel.normalized())
-	var chord := sqrt(maxf(0.0, 46.0 * 46.0 - flat.length_squared() + along * along))
+	var inside: float = module.BANK_IN - 0.5
+	var chord := sqrt(maxf(0.0, inside * inside - flat.length_squared() + along * along))
 	var room := maxf(0.0, chord - along) / maxf(travel.length(), 0.001)
+	# The dressing runs after the spring arm. Never dolly back through a
+	# bank or down through a floor the arm has just cleared.
+	if flat.length() >= inside:
+		return
 	_framed = cam
 	_original = cam.transform
 	_original_fov = cam.fov
@@ -459,7 +465,16 @@ func _process(delta: float) -> void:
 	# Spend spare headroom lowering the eye toward the horizon for monumental boss scale. Preserve the aim basis.
 	var headroom := (distance - hub.z) * half * 0.90 - hub.y - 10.5
 	var descent := minf(maxf(0.0, headroom), maxf(0.0, offset.y + distance * back.y - 9.0))
-	cam.global_position += back * distance - Vector3.UP * (0.78 * descent)
+	var motion := back * distance - Vector3.UP * (0.78 * descent)
+	if motion.is_zero_approx():
+		return
+	var space := cam.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + motion,
+		ChaseCamera.WORLD_BIT | ChaseCamera.CAMERA_BODY_BIT)
+	var hit := space.intersect_ray(query)
+	if not hit.is_empty():
+		motion = motion.limit_length(maxf(0.0, cam.global_position.distance_to(hit.position) - 0.45))
+	cam.global_position += motion
 
 
 func _input(event: InputEvent) -> void:
