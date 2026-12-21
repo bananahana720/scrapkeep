@@ -4782,7 +4782,7 @@ func _set_boss_phase_section(phase: int) -> void:
 
 func _trigger_boss_phase(phase: int) -> void:
 	_set_boss_phase_section(phase)
-	if engine != null and (engine.track == "waking" or _boss_arena_track == "waking"):
+	if engine != null and (MusicRows.phase_rockfall(engine.track) or MusicRows.phase_rockfall(_boss_arena_track)):
 		_duck(0.45, 0.85)
 		play("boss_phase_changed", 2.0, 0.86, "SFX", "rockfall_boom")
 		play("boss_phase_changed", 1.0, 0.8, "SFX", "crater_crump_sub_boom")
