@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Director := preload("res://src/world/director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -96,6 +97,8 @@ func _physics_process(_delta: float) -> bool:
 			_test_point3_all_six_parks_specs()
 			_test_dormant_activation("dropship_trappers")
 			_test_flume_body_specs()
+			_test_surfaces_and_world2_rows()
+			_test_disarm_and_spin_and_fx_pool()
 			_game.queue_free()
 			quit(_t.verdict())
 			return true
@@ -343,6 +346,8 @@ func _test_flume_body_specs() -> void:
 		EnemyCampBodies.set_lamp_lit(vis, false)
 		_t.check("GLB %s lamp goes dark when broken" % k, not EnemyCampBodies.lamp_is_lit(vis))
 		_t.check("GLB %s remains loads non-empty mesh" % k, not rem.find_children("*", "MeshInstance3D", true, false).is_empty())
+		_clear_test_overrides(vis)
+		_clear_test_overrides(rem)
 		vis.free()
 		rem.free()
 	_t.eq("all 6 World 1 enemy kinds have distinct camp shapes", seen.size(), 6)
@@ -367,10 +372,166 @@ func _test_flume_body_specs() -> void:
 	probe.teardown()
 	probe.queue_free()
 
-	# Verify World 2/3 fallback uses generic_depot (no GLB yet).
-	var fb := EnemyCampBodies.spec_for("burrower")
+	# Verify World 2/3 unknown fallback uses generic_depot (no GLB yet).
+	var fb := EnemyCampBodies.spec_for("w3_unmodelled_test")
 	_t.eq("World 2/3 fallback shape is generic_depot", String(fb["shape"]), "generic_depot")
 	_t.check("World 2/3 fallback has no GLB model", not EnemyCampBodies.is_glb_kind("burrower"))
+
+
+func _test_surfaces_and_world2_rows() -> void:
+	# Verify World 1 material names map to PBR surfaces (no flat lavender fallback).
+	CampSurfaces.clear_errors()
+	for mat_name in ["concrete", "steel", "teal_paint", "lamp"]:
+		_t.check("W1 surface table has %s" % mat_name, CampSurfaces.has_surface(1, mat_name))
+		if mat_name != "lamp":
+			var m := CampSurfaces.resolve(1, mat_name, true)
+			_t.check("W1 material '%s' resolves to ShaderMaterial" % mat_name, m is ShaderMaterial, str(m))
+	# timber is explicitly allowed temporary fallback until W1_PBR_SETS["timber"] lands.
+	_t.check("W1 surface table has timber", CampSurfaces.has_surface(1, "timber"))
+	CampSurfaces.resolve(1, "timber", true)
+	_t.check("W1 timber produces no error while pending", CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
+
+	# World 2 material names resolve to NB3_W2_PBR StandardMaterial3D with vertex colors.
+	for mat_name in ["steel", "timber", "rock", "scorch", "lamp"]:
+		_t.check("W2 surface table has %s" % mat_name, CampSurfaces.has_surface(2, mat_name))
+		if mat_name != "lamp":
+			var m2 := CampSurfaces.resolve(2, mat_name, true) as StandardMaterial3D
+			_t.check("W2 material '%s' resolves to StandardMaterial3D w/ vertex colors" % mat_name,
+				m2 != null and m2.vertex_color_use_as_albedo, str(m2))
+	_t.check("W2 materials resolve with zero errors", CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
+
+	# Planted fault: unmapped material name MUST fail and record an error.
+	CampSurfaces.clear_errors()
+	var bad_mat := CampSurfaces.resolve(1, "unmapped_banana_plastic", true)
+	_t.check("planted fault: unmapped material returns null and logs error",
+		bad_mat == null and not CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
+	CampSurfaces.clear_errors()
+
+	# Verify intact visual AND remains AND flying parts get surfaces and darken on damage.
+	var vis := EnemyCampBodies.build_visual("chaser", true)
+	var rem := EnemyCampBodies.build_remains("chaser")
+	var base_mi := vis.find_child("Base", true, false) as MeshInstance3D
+	var part_mi := vis.find_child("Part_1", true, false) as MeshInstance3D
+	var rem_mis := rem.find_children("*", "MeshInstance3D", true, false)
+	var base_mat := base_mi.get_surface_override_material(0) as ShaderMaterial if base_mi != null else null
+	var part_mat := part_mi.get_surface_override_material(0) as ShaderMaterial if part_mi != null else null
+	_t.check("W1 Base gets PBR ShaderMaterial", base_mat != null, str(base_mi))
+	_t.check("W1 Part_1 gets PBR ShaderMaterial", part_mat != null, str(part_mi))
+	_t.check("W1 remains get PBR ShaderMaterial", not rem_mis.is_empty() and (rem_mis[0] as MeshInstance3D).get_surface_override_material(0) is ShaderMaterial)
+	if base_mat != null:
+		var before_tint: Color = base_mat.get_shader_parameter("tint_color")
+		EnemyCampBodies.apply_damage_look(vis, 0.2)
+		var after_tint: Color = base_mat.get_shader_parameter("tint_color")
+		_t.check("damage darkens W1 ShaderMaterial tint_color", after_tint.v < before_tint.v, "before=%.3f after=%.3f" % [before_tint.v, after_tint.v])
+	_clear_test_overrides(vis)
+	_clear_test_overrides(rem)
+	vis.free()
+	rem.free()
+
+	# Verify darkening works on W2 StandardMaterial3D as well.
+	var w2_dummy := Node3D.new()
+	var w2_mi := MeshInstance3D.new()
+	w2_mi.mesh = BoxMesh.new()
+	var w2_std := CampSurfaces.resolve(2, "steel", true) as StandardMaterial3D
+	w2_mi.set_surface_override_material(0, w2_std)
+	w2_dummy.add_child(w2_mi)
+	var before_col: Color = w2_std.albedo_color
+	CampSurfaces.darken_node(w2_dummy, 0.2)
+	_t.check("damage darkens W2 StandardMaterial3D albedo_color", w2_std.albedo_color.v < before_col.v,
+		"before=%.3f after=%.3f" % [before_col.v, w2_std.albedo_color.v])
+	w2_mi.set_surface_override_material(0, null)
+	w2_dummy.free()
+
+	# Verify all 5 World 2 machine rows exist with exact authored sizes.
+	var w2_expected := {
+		"burrower": Vector3(5.6, 6.8, 7.4),
+		"prop_crew": Vector3(7.4, 4.8, 5.2),
+		"drill_crew": Vector3(6.2, 5.6, 8.4),
+		"pit_jaw": Vector3(6.8, 6.4, 5.6),
+		"lamp_swarm": Vector3(6.0, 5.4, 4.4),
+	}
+	for k in w2_expected:
+		var sp := EnemyCampBodies.spec_for(k)
+		var want: Vector3 = w2_expected[k]
+		var got: Vector3 = sp["size"]
+		_t.check("W2 spec %s size matches %.1fx%.1fx%.1f" % [k, want.x, want.y, want.z],
+			got.distance_to(want) < 0.05 and int(sp["world"]) == 2 and sp.has("spin_axis") and sp.has("dust_kind"),
+			"got=%s world=%s" % [str(got), str(sp.get("world"))])
+
+
+func _test_disarm_and_spin_and_fx_pool() -> void:
+	var dt := 1.0 / maxf(1.0, float(Engine.physics_ticks_per_second))
+	var probe := Destructibles.new()
+	probe.build({"destructible_rows": []}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": false, "cruise": 14.0})
+	probe.finish_build()
+	_t.check("camp FX pools prewarmed during build()", probe.camp_fx_prewarmed())
+	_t.check("break dust mesh is quad ArrayMesh (no SphereMesh/BoxMesh)", probe.dust_mesh_is_quad())
+
+	# Disarm when ball turns away after arming (must NOT explode behind deflected ball).
+	probe.add_piece(EnemyCampBodies.make_piece_row("camp_turnaway", "mag_trapper", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
+	var sz := EnemyCampBodies.size_for("mag_trapper")
+	probe.on_ball(Vector3(0, 2, -sz.z * 0.5 - 5.0), Vector3(0, 0, 14.0), 1, dt)
+	probe.on_ball(Vector3(0, 2, -sz.z * 0.5 - 3.0), Vector3(0, 0, 14.0), 1, dt)
+	_t.check("turnaway test armed camp", probe.is_armed("camp_turnaway"))
+	# Ball bounces backward away from camp.
+	probe.on_ball(Vector3(0, 2, -sz.z * 0.5 - 8.5), Vector3(0, 0, -14.0), 1, dt)
+	_t.check("deflected ball disarms camp (stays intact, solid, lamp lit)",
+		not probe.is_armed("camp_turnaway")
+		and probe.state_of("camp_turnaway") == "intact"
+		and probe.body_of("camp_turnaway").collision_layer != 0
+		and probe.lamp_lit_of("camp_turnaway")
+		and probe.disarm_count() >= 1,
+		"armed=%s state=%s disarms=%d" % [str(probe.is_armed("camp_turnaway")), probe.state_of("camp_turnaway"), probe.disarm_count()])
+
+	# Disarm on timeout expiry (0.5 s) without touching.
+	probe.add_piece(EnemyCampBodies.make_piece_row("camp_timeout", "chaser", Vector3(40, 0, 0), 0.0, 60.0, "ram", 12, true))
+	probe.on_ball(Vector3(40, 2, -7.0), Vector3(0, 0, 14.0), 1, dt)
+	probe.on_ball(Vector3(40, 2, -5.5), Vector3(0, 0, 14.0), 1, dt)
+	_t.check("timeout test armed camp", probe.is_armed("camp_timeout"))
+	for _i in 10:
+		probe.step_fx(0.08)
+	_t.check("timeout disarms camp instead of exploding behind ball",
+		not probe.is_armed("camp_timeout")
+		and probe.state_of("camp_timeout") == "intact"
+		and probe.body_of("camp_timeout").collision_layer != 0
+		and probe.lamp_lit_of("camp_timeout")
+		and probe.disarm_count() >= 2)
+
+	# Spin node rotates while live and runs down to 0 over 2.0 s when stopped.
+	var spin_row := {
+		"id": "camp_spin", "kind": "enemy_camp", "tier": 2,
+		"at": Vector3(80, 2, 0), "size": Vector3(5, 4, 5), "yaw_deg": 0.0,
+		"hp": 60.0, "break_by": "ram", "scrap_reward": 12, "spin_axis": "y",
+	}
+	var spin_vis := Node3D.new()
+	var spinner := Node3D.new()
+	spinner.name = "Spin"
+	spin_vis.add_child(spinner)
+	spin_row["visual"] = spin_vis
+	probe.add_piece(spin_row)
+	var a0 := probe.spin_angle_of("camp_spin")
+	for _i in 5:
+		probe.step_fx(0.1)
+	var a1 := probe.spin_angle_of("camp_spin")
+	_t.check("Spin node turns while live", a1 > a0 + 0.5, "a0=%.2f a1=%.2f" % [a0, a1])
+	_t.check("stop_piece_spin succeeds", probe.stop_piece_spin("camp_spin"))
+	for _i in 10:
+		probe.step_fx(0.1)
+	var mid_rate := probe.spin_rate_of("camp_spin")
+	_t.check("Spin slows smoothly mid-rundown", mid_rate > 0.1 and mid_rate < Destructibles.CAMP_SPIN_RAD_S, "rate=%.2f" % mid_rate)
+	for _i in 15:
+		probe.step_fx(0.1)
+	_t.eq("Spin stops completely after 2 s rundown", probe.spin_rate_of("camp_spin"), 0.0)
+	probe.teardown()
+	probe.queue_free()
+
+
+func _clear_test_overrides(node: Node) -> void:
+	for n in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.material_override = null
+		for s in mi.get_surface_override_material_count():
+			mi.set_surface_override_material(s, null)
 
 
 func _test_point1_contact_break_and_flying_parts() -> void:
@@ -403,8 +564,8 @@ func _test_point1_contact_break_and_flying_parts() -> void:
 		_t.check("P1 @%.0fm/s: visual break gap <= 1 drawn frame (%.2fm)" % [spd, max_frame_m],
 			gap <= max_frame_m, "gap=%.3fm" % gap)
 		_t.check("P1 @%.0fm/s: flying machine parts, dust, and sparks spawned" % spd,
-			probe.live_camp_debris() >= 3 and probe.live_dust_clouds() >= 4 and probe.live_sparks() >= 4,
-			"debris=%d dust=%d sparks=%d" % [probe.live_camp_debris(), probe.live_dust_clouds(), probe.live_sparks()])
+			probe.live_camp_debris() >= 3 and probe.live_dust_clouds() >= 4 and probe.spray_calls() >= 1,
+			"debris=%d dust=%d spray=%d" % [probe.live_camp_debris(), probe.live_dust_clouds(), probe.spray_calls()])
 		_t.check("P1 @%.0fm/s: debris stays within budget" % spd,
 			probe.live_camp_debris() <= Destructibles.CAMP_DEBRIS_CAP and probe.live_camp_debris() <= Destructibles.SHARD_POOL)
 		# Step past debris lifetime and verify everything clears cleanly.
@@ -422,8 +583,8 @@ func _test_point1_contact_break_and_flying_parts() -> void:
 	p_calm.finish_build()
 	p_calm.add_piece(EnemyCampBodies.make_piece_row("camp_calm", "winch_drone", Vector3.ZERO, 0.0, 60.0, "ram", 12, true))
 	p_calm.hit_piece("camp_calm", "ram", 90.0, Vector3(0, 2, -2), Vector3.BACK, 20.0, false, "ram")
-	_t.check("P1 reduced_motion reduces dust & sparks", p_calm.live_dust_clouds() <= 4 and p_calm.live_sparks() <= 4,
-		"dust=%d sparks=%d" % [p_calm.live_dust_clouds(), p_calm.live_sparks()])
+	_t.check("P1 reduced_motion reduces dust & suppresses spray", p_calm.live_dust_clouds() <= 4 and p_calm.spray_calls() == 0,
+		"dust=%d spray=%d" % [p_calm.live_dust_clouds(), p_calm.spray_calls()])
 	MotionPrefs.reduced_motion = false
 	p_calm.teardown()
 	p_calm.queue_free()
