@@ -42120,6 +42120,231 @@
    }
   },
   {
+   "id": "ph_boiler",
+   "path": "res://assets/models/world_one/ph_boiler.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_boiler.py",
+    "note": "The Fleet boiler; FireDoor, FireGlow and ReliefLever are separate nodes, NozzleOut and WhistleOut mark the steam."
+   }
+  },
+  {
+   "id": "ph_boiler_break",
+   "path": "res://assets/models/world_one/ph_boiler_break.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_boiler.py",
+    "note": "Plate1..Plate5 and the Firebox left standing with its door open; visual only."
+   }
+  },
+  {
+   "id": "ph_boiler_detail1",
+   "path": "res://assets/models/world_one/ph_boiler_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_boiler.py",
+    "note": "Second rivet rows and small pipes; show inside 60 m at the boiler's transform."
+   }
+  },
+  {
+   "id": "ph_boiler_detail2",
+   "path": "res://assets/models/world_one/ph_boiler_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_boiler.py",
+    "note": "Scale weeps and loose fixings; show inside 25 m at the boiler's transform."
+   }
+  },
+  {
+   "id": "ph_control_chair",
+   "path": "res://assets/models/world_one/ph_control_chair.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "The chair pulled up to the gauges."
+   }
+  },
+  {
+   "id": "ph_control_coats",
+   "path": "res://assets/models/world_one/ph_control_coats.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Six hooks, five coats; the sixth hook is lower and more worn."
+   }
+  },
+  {
+   "id": "ph_control_gauges",
+   "path": "res://assets/models/world_one/ph_control_gauges.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Gauge wall and log desk."
+   }
+  },
+  {
+   "id": "ph_control_kettle",
+   "path": "res://assets/models/world_one/ph_control_kettle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Kettle on a warm pipe; SteamOut at the spout."
+   }
+  },
+  {
+   "id": "ph_control_tin",
+   "path": "res://assets/models/world_one/ph_control_tin.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Shut lunch tin."
+   }
+  },
+  {
+   "id": "ph_control_tin_open",
+   "path": "res://assets/models/world_one/ph_control_tin_open.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_control_room.py",
+    "note": "Opened lunch tin with its lunch left out."
+   }
+  },
+  {
+   "id": "ph_magnet_frame",
+   "path": "res://assets/models/world_one/ph_magnet_frame.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_magnet_frame.py",
+    "note": "The trappers' magnet on its gantry; LegL, LegR, Beam, Magnet and Scrap."
+   },
+   "exception": {
+    "tris": 6000,
+    "draws": 5
+   },
+   "exception_why": "One-off smashable camp whose five parts fold separately; the recipe asserts both limits."
+  },
+  {
+   "id": "ph_magnet_frame_folded",
+   "path": "res://assets/models/world_one/ph_magnet_frame_folded.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_magnet_frame.py",
+    "note": "The same five parts, collapsed."
+   }
+  },
+  {
+   "id": "ph_steam_main_elbow",
+   "path": "res://assets/models/world_one/ph_steam_main_elbow.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "90 degree bend towards +x."
+   }
+  },
+  {
+   "id": "ph_steam_main_split",
+   "path": "res://assets/models/world_one/ph_steam_main_split.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "SideA and SideB, torn apart at the middle flange."
+   }
+  },
+  {
+   "id": "ph_steam_main_straight",
+   "path": "res://assets/models/world_one/ph_steam_main_straight.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "Lagged steam main, 8 m, with its two mismatched hangers."
+   }
+  },
+  {
+   "id": "ph_steam_main_valve",
+   "path": "res://assets/models/world_one/ph_steam_main_valve.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "Inline valve; Wheel turns on its stem."
+   }
+  },
+  {
+   "id": "ph_water_pipe_collar",
+   "path": "res://assets/models/world_one/ph_water_pipe_collar.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "Bolted coupling."
+   }
+  },
+  {
+   "id": "ph_water_pipe_elbow",
+   "path": "res://assets/models/world_one/ph_water_pipe_elbow.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "45 degree bend towards +x."
+   }
+  },
+  {
+   "id": "ph_water_pipe_split",
+   "path": "res://assets/models/world_one/ph_water_pipe_split.glb",
+   "class": "chunk",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "HalfA and HalfB, the straight split lengthwise, and the Stumps that stay."
+   }
+  },
+  {
+   "id": "ph_water_pipe_straight",
+   "path": "res://assets/models/world_one/ph_water_pipe_straight.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "none yet: placed by the Dam powerhouse level data (design A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_pipes.py",
+    "note": "The station's numbered river main, 4 m across, 10 m, running +z from the origin."
+   }
+  },
+  {
    "id": "pilot_mirror_fin",
    "path": "res://assets/models/world_one/pilot_mirror_fin.glb",
    "class": "detail",
@@ -43915,6 +44140,39 @@
    }
   },
   {
+   "id": "nb3_w1_hot_steel_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w1_hot_steel_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
+   "id": "nb3_w1_hot_steel_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w1_hot_steel_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
+   "id": "nb3_w1_hot_steel_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w1_hot_steel_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
    "id": "nb3_w1_sluice_iron_albedo.png",
    "path": "res://assets/textures/pbr/nb3_w1_sluice_iron_albedo.png",
    "class": "texture",
@@ -43945,6 +44203,39 @@
    "provenance": {
     "recipe": "gemini-api image -m gemini-nano-banana-3 + gouache roughness map (1024x1024, mipmapped)",
     "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_soot_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w1_soot_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
+   "id": "nb3_w1_soot_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w1_soot_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
+   }
+  },
+  {
+   "id": "nb3_w1_soot_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w1_soot_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -46177,9 +46468,15 @@
   "nb3_w1_dam_concrete_albedo.png",
   "nb3_w1_dam_concrete_normal.png",
   "nb3_w1_dam_concrete_roughness.png",
+  "nb3_w1_hot_steel_albedo.png",
+  "nb3_w1_hot_steel_normal.png",
+  "nb3_w1_hot_steel_roughness.png",
   "nb3_w1_sluice_iron_albedo.png",
   "nb3_w1_sluice_iron_normal.png",
   "nb3_w1_sluice_iron_roughness.png",
+  "nb3_w1_soot_albedo.png",
+  "nb3_w1_soot_normal.png",
+  "nb3_w1_soot_roughness.png",
   "nb3_w1_spillway_water_albedo.png",
   "nb3_w1_spillway_water_normal.png",
   "nb3_w1_spillway_water_roughness.png",
@@ -46319,6 +46616,26 @@
   "penstock_run",
   "penstock_run_detail1",
   "penstock_run_detail2",
+  "ph_boiler",
+  "ph_boiler_break",
+  "ph_boiler_detail1",
+  "ph_boiler_detail2",
+  "ph_control_chair",
+  "ph_control_coats",
+  "ph_control_gauges",
+  "ph_control_kettle",
+  "ph_control_tin",
+  "ph_control_tin_open",
+  "ph_magnet_frame",
+  "ph_magnet_frame_folded",
+  "ph_steam_main_elbow",
+  "ph_steam_main_split",
+  "ph_steam_main_straight",
+  "ph_steam_main_valve",
+  "ph_water_pipe_collar",
+  "ph_water_pipe_elbow",
+  "ph_water_pipe_split",
+  "ph_water_pipe_straight",
   "pilot-illustrated-fabric.webp",
   "pilot_cannon_anim",
   "pilot_cannon_anim_tripo",

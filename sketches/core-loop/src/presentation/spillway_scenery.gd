@@ -21,6 +21,9 @@ const W1_PBR_SETS := {
 	"penstock_iron": {"tex": "sluice_iron", "kind_id": 3, "scale": 8.5, "normal_scale": 0.94, "roughness": 0.78, "metallic": 0.42, "tint": Color(1.16, 1.12, 1.06)},
 	"canyon_curb": {"tex": "canyon_curb", "kind_id": 4, "scale": 8.5, "normal_scale": 0.84, "roughness": 0.94, "metallic": 0.0, "tint": Color(1.14, 1.12, 1.08)},
 	"spillway_water": {"tex": "spillway_water", "kind_id": 5, "scale": 6.5, "normal_scale": 0.72, "roughness": 0.28, "metallic": 0.14, "tint": Color(1.06, 1.14, 1.12)},
+	# Powerhouse machine sets (tools/blender/world_one/ph_textures.py).
+	"hot_steel": {"tex": "hot_steel", "kind_id": 9, "scale": 4.2, "normal_scale": 0.82, "roughness": 0.72, "metallic": 0.22, "tint": Color(1.38, 1.35, 1.33)},
+	"soot": {"tex": "soot", "kind_id": 10, "scale": 5.0, "normal_scale": 0.60, "roughness": 0.98, "metallic": 0.0, "tint": Color(1.10, 1.08, 1.07)},
 }
 const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
@@ -193,7 +196,8 @@ uniform float tile_metres = 7.5;
 uniform float normal_strength = 0.85;
 uniform float base_roughness = 0.92;
 uniform float base_metallic = 0.0;
-// 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water.
+// 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
+// 9 hot_steel, 10 soot.
 uniform int kind_id = 0;
 
 const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
@@ -314,6 +318,13 @@ void fragment() {
 			alb = env_apply_ink_seam(alb, W1_INK, seam * 0.78);
 			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.46);
 			ao_val = clamp(1.0 - seam * 0.28 - plume * 0.12, 0.52, 1.0);
+		} else if (kind_id == 9) {
+			// Bare hot steel: the pieces model their own plates and rivets, so no inked seam grid.
+			alb = env_top_dust(alb, wn.y, 0.16);
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
+		} else if (kind_id == 10) {
+			// Soot: matte, no dust or seams.
+			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.30);
 		} else {
 			// Inked sandstone canyon curbing & slot walls: horizontal strata on upright faces, curb joints on top.
 			vec2 cell = w.y > 0.5 ? vec2(plane.x * 0.22, plane.y * 0.22) : vec2(plane.x * 0.14 + floor(plane.y * 0.38) * 0.5, plane.y * 0.38);
