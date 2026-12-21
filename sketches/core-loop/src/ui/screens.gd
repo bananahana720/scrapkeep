@@ -1939,7 +1939,9 @@ func _run_ledger() -> void:
 	var fitted := HFlowContainer.new()
 	fitted.add_theme_constant_override("h_separation", UiTokens.GAP_S)
 	column.add_child(fitted)
-	fitted.add_child(UiDraw.label(UiTokens.CAPTION, Palette.SAND, "Parts    None fitted" if build.parts.is_empty() else "Parts"))
+	var panels_list: Array = Array(run.panels) if run != null else []
+	var nothing_fitted: bool = build.parts.is_empty() and panels_list.is_empty()
+	fitted.add_child(UiDraw.label(UiTokens.CAPTION, Palette.SAND, "Parts    None fitted" if nothing_fitted else "Parts"))
 	for item in build.parts:
 		var chip := _row(UiTokens.GAP_XS)
 		var icon := TextureRect.new()
@@ -1951,6 +1953,29 @@ func _run_ledger() -> void:
 		icon.custom_minimum_size = Vector2(20, 20)
 		chip.add_child(icon)
 		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, item.title))
+		fitted.add_child(chip)
+	var panels_script := preload("res://src/build/panels.gd")
+	var marks_script := preload("res://src/ui/equipment_marks.gd")
+	var seen_panels := {}
+	for pid in panels_list:
+		var pkey := String(pid)
+		seen_panels[pkey] = int(seen_panels.get(pkey, 0)) + 1
+	for pkey in seen_panels:
+		var prow: Dictionary = panels_script.ROWS.get(pkey, {})
+		if prow.is_empty():
+			continue
+		var chip := _row(UiTokens.GAP_XS)
+		var mark_tex: Texture2D = marks_script.for_id(pkey)
+		if mark_tex != null:
+			var picon := TextureRect.new()
+			picon.texture = mark_tex
+			picon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picon.custom_minimum_size = Vector2(20, 20)
+			chip.add_child(picon)
+		var count: int = seen_panels[pkey]
+		var pname := String(prow.get("name", pkey)) + (" ×%d" % count if count > 1 else "")
+		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, pname))
 		fitted.add_child(chip)
 	var joined := "◆ " + "   ◆ ".join(links) if not links.is_empty() else "◇ None triggered"
 	var text := UiDraw.label(UiTokens.CAPTION, Palette.AMBER, "Synergies    " + joined, HORIZONTAL_ALIGNMENT_LEFT)
