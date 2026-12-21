@@ -54,7 +54,10 @@ func _check_results() -> void:
 		root.add_child(card)
 		var animator: AnimationPlayer = card.preview.find_children("*", "AnimationPlayer", true, false).front()
 		var clip := "big_cheer" if won else "slump"
-		await create_timer(animator.get_animation(clip).length + 0.5).timeout
+		var passed := 0.0
+		while passed < animator.get_animation(clip).length + 0.5:
+			await process_frame
+			passed += root.get_process_delta_time()
 		var held: bool = animator.current_animation == clip \
 			and is_equal_approx(animator.current_animation_position, animator.get_animation(clip).length * 0.5)
 		_t.check("the results pilot holds %s five seconds on" % clip, held,
