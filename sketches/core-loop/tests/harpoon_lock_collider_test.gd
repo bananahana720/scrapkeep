@@ -155,6 +155,7 @@ func _crowd_lock(target: Node3D) -> void:
 	camera.arm.set_physics_process_internal(false)
 	(camera.cam.get_parent() as Node3D).global_transform = Transform3D(Basis.looking_at(off_centre, Vector3.UP), eye)
 	camera.cam.transform = Transform3D.IDENTITY
+	camera.cam.sight.global_transform = camera.cam.global_transform
 	target.global_position = ball + Vector3.FORWARD * 28.0
 	var caught := 0
 	for phase in 6:
