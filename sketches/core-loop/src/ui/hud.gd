@@ -126,6 +126,7 @@ const ACHIEVEMENT_MARK := {"shape": "star", "tint": Palette.AMBER, "word": ""}
 const LORE_TOTAL := 3.0
 const LORE_TOP := 66.0
 const CORNER_GAP := float(UiTokens.GAP_S)
+const PROMPT_HOLD_S := 0.25
 const CORNER_SLIDE := 480.0
 const OBJECTIVE_WORDS := Objectives.MAX_WORDS
 const TOAST_ICON := 26.0
@@ -194,6 +195,8 @@ var _after_kit: Array[Dictionary] = []
 var _ach_panel: PanelContainer
 var _ach_name: Label
 var _ach_detail: Label
+var _held_key_prompt: Label
+var _held_key_prompt_left := 0.0
 var _cards := {}
 var _card_count := 0
 var _busy = null
@@ -1901,10 +1904,30 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		taken.append(pickups)
 	var band_placed := 0
 	var brief_offers: bool = kit_confirming() or first_steps.drive_leads()
+	_held_key_prompt_left = maxf(0.0, _held_key_prompt_left - (get_process_delta_time() if is_inside_tree() else 0.0))
+	var key_prompt_shown := false
+	var chosen_key_prompt: Label = null
+	for entry in near:
+		var candidate: Label = entry[1]
+		if candidate is WorldPrompt and candidate.keycap != "":
+			if is_instance_valid(_held_key_prompt) and candidate == _held_key_prompt and _held_key_prompt_left > 0.0:
+				chosen_key_prompt = candidate
+				break
+			if chosen_key_prompt == null:
+				chosen_key_prompt = candidate
+	if chosen_key_prompt != null and chosen_key_prompt != _held_key_prompt:
+		_held_key_prompt = chosen_key_prompt
+		_held_key_prompt_left = PROMPT_HOLD_S
+	elif chosen_key_prompt == null and _held_key_prompt_left <= 0.0:
+		_held_key_prompt = null
 	for entry in near:
 		if band_placed >= ScreenRegions.MAX_PROMPTS:
 			break
 		var prompt: Label = entry[1]
+		var is_key_prompt: bool = prompt is WorldPrompt and prompt.keycap != ""
+		if is_key_prompt:
+			if key_prompt_shown or prompt != chosen_key_prompt:
+				continue
 		prompt.near = entry[0] <= prompt.detail_range + (1.5 if prompt.near and prompt.visible else 0.0)
 		if prompt is WorldPrompt and not prompt.limit_offer(brief_offers):
 			continue
@@ -1915,6 +1938,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		prompt.size = spot.size
 		prompt.visible = true
 		band_placed += 1
+		if is_key_prompt:
+			key_prompt_shown = true
 		taken.append(spot)
 		prompt_rects[prompt] = spot
 	for prompt in previous:
