@@ -135,7 +135,9 @@ const ANCHOR_RUNOUT_M := 10.0
 const ANCHOR_SIDE_M := 6.0
 const ROUTE_LANE_HALF_M := 20.0
 const ANCHOR_EDGE_STEP_M := 12.0
-const NATURAL_STANDS := ["hoodoo_field", "saguaro_stand"]
+const OPEN_STANDS := ["slickrock", "sky_island", "spire", "lava_tube", "cenote_pool"]
+const NATURAL_STANDS := ["hoodoo_field", "saguaro_stand"] + OPEN_STANDS
+const SMALL_POST_SCALE := 0.84
 const ANCHOR_STAND_JITTER_M := 7.0
 const ANCHOR_STAND_MIN_M := 60.0
 const ANCHOR_STAND_GAP_M := 12.0
@@ -687,6 +689,10 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		for f: Array in fits:
 			for view in _views(scene, node, body, f[0], baked, f[1]):
 				view.position.y += float(f[2])
+				if row.recipe == "net_deck" and view.name == "net_deck":
+					IndustrialKit.new().net_bollards(view, Rect2(-40, 0, 80, 80), 0.0)
+				elif row.recipe == "crater_ending" and view.name == "Bowl":
+					IndustrialKit.impact_rim(view, col_faces(scene))
 				if coarser != null:
 					view.visibility_parent = view.get_path_to(coarser)
 				else:
@@ -1009,12 +1015,15 @@ static func clear_zones(park: Dictionary) -> Array:
 	var out := []
 	var places := {}
 	var ends := {}
+	var fields := {}
 	for row: Dictionary in park.get("park_rows", []):
 		var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
 		var half := Vector2(sin(yaw), cos(yaw)) * float(row["size"][0]) * 0.5
 		places[row["id"]] = [_v2(row["at"])]
 		ends[row["id"]] = [_v2(row["at"]) - half, _v2(row["at"]) + half]
-		if row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park):
+		if is_anchor_field(row):
+			fields[row.id] = _zone(row)
+		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park):
 			out.append(_zone(row))
 	for row: Dictionary in park.get("activity_rows", []):
 		places[row["id"]] = [_v2(row["at"])]
@@ -1046,7 +1055,7 @@ static func clear_zones(park: Dictionary) -> Array:
 						best = pa.distance_to(pb)
 						leg = [pa, pb]
 			if best > 0.001:
-				out.append({"a": leg[0], "b": leg[1], "half": ROUTE_LANE_HALF_M})
+				out.append({"a": leg[0], "b": leg[1], "half": ROUTE_LANE_HALF_M, "fields": fields})
 	return out
 
 
@@ -1104,6 +1113,16 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 		var d := p - at
 		return absf(d.dot(along)) <= half_l and absf(d.dot(across)) <= half_w
 	var stand := NATURAL_STANDS.has(String(row.get("landform", ""))) and minf(2.0 * half_l, 2.0 * half_w) >= ANCHOR_STAND_MIN_M
+	# Where two fields meet, preserve the shared waymarks and the original
+	# footprint of either grove so cross-field suppression stays deterministic.
+	var neighbours := []
+	var fields: Dictionary = lanes[0].get("fields", {}) if not lanes.is_empty() else {}
+	var radius := Vector2(half_l, half_w).length() + ANCHOR_POST_M + ANCHOR_STAND_JITTER_M
+	for id in fields:
+		var field: Dictionary = fields[id]
+		if id != row.get("id") and at.distance_to(field.at) <= radius + field.size.length() * 0.5:
+			neighbours.append(field)
+	var open := OPEN_STANDS.has(row.get("landform", ""))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(String(row.get("id", "")) + ":stand")
 	var spots := {}
@@ -1127,7 +1146,8 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 		if not spot[1]:
 			continue
 		var moved := p + Vector2(cos(turn), sin(turn)) * reach
-		var kept := moved if stand and _stand_neighbours(spots, key) and inside.call(moved) and clear.call(moved) and _stand_room(placed, moved) else p
+		var shared := open and in_clear(neighbours, p, ANCHOR_POST_M + ANCHOR_STAND_JITTER_M)
+		var kept := moved if stand and not shared and _stand_neighbours(spots, key) and inside.call(moved) and clear.call(moved) and _stand_room(placed, moved) else p
 		out.append(kept)
 		if stand:
 			var cell := Vector2i(floori(kept.x / ANCHOR_STAND_GAP_M), floori(kept.y / ANCHOR_STAND_GAP_M))
@@ -1136,6 +1156,7 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 	for p: Vector2 in out:
 		var cell := Vector2i(floori(p.x / ANCHOR_POST_M), floori(p.y / ANCHOR_POST_M))
 		room[cell] = (room.get(cell, []) as Array) + [p]
+	var edge_start := out.size()
 	for lane: Dictionary in lanes:
 		var a: Vector2 = lane["a"]
 		var ab: Vector2 = (lane["b"] as Vector2) - a
@@ -1155,6 +1176,16 @@ static func anchor_posts(row: Dictionary, zones: Array = [], pitch := ANCHOR_PIT
 					var cell := Vector2i(floori(p.x / ANCHOR_POST_M), floori(p.y / ANCHOR_POST_M))
 					room[cell] = (room.get(cell, []) as Array) + [p]
 			s += ANCHOR_EDGE_STEP_M
+	# Reserve all waymarks first so a moved one cannot displace a later neighbour.
+	for k in range(edge_start, out.size()):
+		var p := out[k]
+		var cell := Vector2i((p / ANCHOR_POST_M).floor())
+		room[cell].erase(p)
+		var moved := p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, 6.0)
+		if not in_clear(neighbours, p, ANCHOR_POST_M + ANCHOR_STAND_JITTER_M) and inside.call(moved) and clear.call(moved) and _room(room, moved, ANCHOR_POST_M):
+			out[k] = moved
+			cell = Vector2i((moved / ANCHOR_POST_M).floor())
+		room[cell] = (room.get(cell, []) as Array) + [out[k]]
 	return out
 
 
@@ -1307,6 +1338,10 @@ static func anchor_kit_ready(recipe: String) -> bool:
 	return not p.is_empty() and p.all(func(path: String) -> bool: return ResourceLoader.exists(path))
 
 
+static func _mixed_stand(row: Dictionary, count: int) -> bool:
+	return count > 2 and NATURAL_STANDS.has(row.get("landform", ""))
+
+
 static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callable(), zones: Array = [], pitch := ANCHOR_PITCH_M, posts = null) -> Node3D:
 	var node := _node(row, parent, ground)
 	var body := _body(node)
@@ -1321,14 +1356,26 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	var kit := anchor_kit_ready(recipe)
 	if ANCHOR_KITS.has(recipe) and not kit:
 		push_warning("park_recipes: %s variants missing, %s stands in as grey posts" % [recipe, row.get("id", "")])
-	var fit := anchor_fit_boxes(row) if kit else []
-	var hulls := anchor_hulls(row, fit) if not fit.is_empty() else []
-	var fit_shapes := {}
+	var xfs := anchor_draws(row, posts, ground, node.transform, kit)
+	var mixed := kit and _mixed_stand(row, posts.size())
+	var variants := []
+	for offset in (2 if mixed else 1):
+		var variant := (anchor_variant(row) + offset) % ANCHOR_VARIANTS.size()
+		var fit := anchor_fit_boxes(row, variant) if kit else []
+		var hulls := anchor_hulls(row, fit, variant) if not fit.is_empty() else []
+		var post := _anchor_mesh(anchor_paths(recipe)[variant]) if kit else []
+		variants.append({"fit": fit, "hulls": hulls, "boxes": {}, "post": post})
 	for k in posts.size():
 		var p: Vector2 = posts[k]
+		var small := mixed and _small_post(xfs[k])
+		var model: Dictionary = variants[int(small)]
+		var fit: Array = model.fit
+		var hulls: Array = model.hulls
+		var fit_shapes: Dictionary = model.boxes
+		var scale := SMALL_POST_SCALE if small else 1.0
 		var base := float(ground.call(p.x, p.y)) if ground.is_valid() else node.position.y
 		if not fit.is_empty():
-			var turn := anchor_turn(row, k)
+			var turn := anchor_turn(row, k).scaled(Vector3.ONE * scale)
 			var odd := anchor_quarters(row, k) % 2 == 1
 			var origin := inv * Vector3(p.x, base, p.y)
 			for i in fit.size():
@@ -1343,19 +1390,14 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 					var sz := float(b["z"][1]) - float(b["z"][0])
 					fitted.size = Vector3(sz, float(b["h"][1]) - float(b["h"][0]), sx) if odd else Vector3(sx, float(b["h"][1]) - float(b["h"][0]), sz)
 					fit_shapes[key] = fitted
-				_add_shape(body, fit_shapes[key], Transform3D(Basis.IDENTITY, origin + turn * Vector3((float(b["x"][0]) + float(b["x"][1])) * 0.5,
+				_add_shape(body, fit_shapes[key], Transform3D(Basis.from_scale(Vector3.ONE * scale), origin + turn * Vector3((float(b["x"][0]) + float(b["x"][1])) * 0.5,
 					(float(b["h"][0]) + float(b["h"][1])) * 0.5, (float(b["z"][0]) + float(b["z"][1])) * 0.5)))
 			continue
-		_add_shape(body, box, Transform3D(Basis.IDENTITY, inv * Vector3(p.x, base - ANCHOR_SINK_M + tall * 0.5, p.y)))
+		_add_shape(body, box, Transform3D(Basis.from_scale(Vector3.ONE * scale), inv * Vector3(p.x, base + (tall * 0.5 - ANCHOR_SINK_M) * scale, p.y)))
 	ShapeBounds.seal_static(body)
-	var xfs := anchor_draws(row, posts, ground, node.transform, kit)
 	var post_mesh: Mesh = null
 	var post_material: Material = null
-	if kit:
-		var post := _anchor_mesh(anchor_paths(recipe)[anchor_variant(row)])
-		post_mesh = post[0]
-		post_material = post[1]
-	else:
+	if not kit:
 		var mesh := BoxMesh.new()
 		mesh.size = extent
 		post_mesh = mesh
@@ -1367,9 +1409,13 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 	# Keep a closed silhouette at every distance, with fewer facets beyond the near field.
 	var lod: Dictionary = ROWS.get(recipe, {}).get("field_lod", {}).get(row.get("landform", ""), {})
 	var near := float(lod.get("near", ANCHOR_NEAR_END_M))
-	var cells := anchor_post_cells(xfs) if dense_field else {Vector2i.ZERO: xfs}
+	var cells := anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs}
 	var keys := cells.keys()
 	for cell: Vector2i in keys:
+		if kit:
+			var post: Array = variants[cell.x % 2].post
+			post_mesh = post[0]
+			post_material = post[1]
 		var suffix := "" if cell == keys[0] else "_%d_%d" % [cell.x, cell.y]
 		var near_view := _post_view("Posts" + suffix, post_mesh, post_material, cells[cell])
 		near_view.visibility_range_end = near if dense_field else 260.0
@@ -1394,21 +1440,34 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 static var _anchor_lod_cache: Dictionary = {}
 
 
-static func anchor_post_cells(xfs: Array) -> Dictionary:
-	var cells := {}
+static func _post_cell_keys(xfs: Array) -> Array[Vector2i]:
+	var keys: Array[Vector2i] = []
 	if xfs.is_empty():
-		return cells
+		return keys
 	var low := Vector2(INF, INF)
 	var high := Vector2(-INF, -INF)
 	for xf: Transform3D in xfs:
 		low = Vector2(minf(low.x, xf.origin.x), minf(low.y, xf.origin.z))
 		high = Vector2(maxf(high.x, xf.origin.x), maxf(high.y, xf.origin.z))
-	if (high - low).length() * 0.5 <= ANCHOR_BATCH_RADIUS_M:
-		cells[Vector2i.ZERO] = xfs
-		return cells
+	var compact := (high - low).length() * 0.5 <= ANCHOR_BATCH_RADIUS_M
 	var side := ANCHOR_BATCH_RADIUS_M * sqrt(2.0)
 	for xf: Transform3D in xfs:
-		var key := Vector2i((Vector2(xf.origin.x, xf.origin.z) - low) / side)
+		keys.append(Vector2i.ZERO if compact else Vector2i((Vector2(xf.origin.x, xf.origin.z) - low) / side))
+	return keys
+
+
+static func _small_post(xf: Transform3D) -> bool:
+	return is_equal_approx(xf.basis.x.length(), SMALL_POST_SCALE)
+
+
+static func anchor_post_cells(xfs: Array) -> Dictionary:
+	var cells := {}
+	var keys := _post_cell_keys(xfs)
+	for i in xfs.size():
+		var xf: Transform3D = xfs[i]
+		var key := keys[i]
+		# Each spatial cell has a near/far batch per silhouette.
+		key.x = key.x * 2 + int(_small_post(xf))
 		if not cells.has(key):
 			cells[key] = []
 		cells[key].append(xf)
@@ -1531,12 +1590,12 @@ static func anchor_fit_table() -> Dictionary:
 	return out
 
 
-static func anchor_fit_boxes(row: Dictionary) -> Array:
+static func anchor_fit_boxes(row: Dictionary, variant := -1) -> Array:
 	var recipe := String(row.get("recipe", ""))
 	if not ANCHOR_KITS.has(recipe):
 		return []
 	var fits: Dictionary = anchor_fit_table().get("fits", {})
-	var key: String = anchor_paths(recipe)[anchor_variant(row)].get_file().get_basename()
+	var key: String = anchor_paths(recipe)[anchor_variant(row) if variant < 0 else variant].get_file().get_basename()
 	var tall := float(row["size"][1])
 	for entry in fits.get(key, []):
 		if is_equal_approx(float(entry["size"]), tall):
@@ -1544,8 +1603,8 @@ static func anchor_fit_boxes(row: Dictionary) -> Array:
 	return []
 
 
-static func anchor_hulls(row: Dictionary, fit: Array) -> Array:
-	var path: String = anchor_paths(String(row.get("recipe", "")))[anchor_variant(row)]
+static func anchor_hulls(row: Dictionary, fit: Array, variant := -1) -> Array:
+	var path: String = anchor_paths(String(row.get("recipe", "")))[anchor_variant(row) if variant < 0 else variant]
 	var key := "%s|%s" % [path, str(float(row["size"][1]))]
 	_anchor_hull_lock.lock()
 	if _anchor_hulls.has(key):
@@ -1665,15 +1724,31 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 	var tall := float(row["size"][1]) + ANCHOR_SINK_M
 	var inv := node_xf.affine_inverse()
 	var out := []
-	var stretch := Basis.IDENTITY.scaled(Vector3(1.0, tall / ANCHOR_AUTHORED_M, 1.0))
 	for k in posts.size():
 		var p: Vector2 = posts[k]
-		var bottom := (float(ground.call(p.x, p.y)) if ground.is_valid() else node_xf.origin.y) - ANCHOR_SINK_M
+		var base := float(ground.call(p.x, p.y)) if ground.is_valid() else node_xf.origin.y
 		if not kit:
-			out.append(inv * Transform3D(Basis.IDENTITY, Vector3(p.x, bottom + tall * 0.5, p.y)))
+			out.append(inv * Transform3D(Basis.IDENTITY, Vector3(p.x, base - ANCHOR_SINK_M + tall * 0.5, p.y)))
 			continue
-		var turn := anchor_turn(row, k)
-		out.append(Transform3D(turn * stretch, inv * Vector3(p.x, bottom + tall / ANCHOR_AUTHORED_M, p.y)))
+		out.append(Transform3D(anchor_turn(row, k), inv * Vector3(p.x, base, p.y)))
+	if not kit:
+		return out
+	# Low outcrops repeat across the horizon. Give each patch one silhouette
+	# so distant terrain keeps one draw per cell. Taller groves mix per post.
+	var mixed := _mixed_stand(row, posts.size())
+	var keys: Array[Vector2i] = []
+	var patches := {}
+	if mixed and tall <= ANCHOR_POST_M:
+		keys = _post_cell_keys(out)
+		for key in keys:
+			if not patches.has(key):
+				patches[key] = patches.size() % 2
+	for k in out.size():
+		var xf: Transform3D = out[k]
+		var small: bool = patches[keys[k]] == 1 if patches.size() > 1 else mixed and hash(posts[k]) % 2 == 1
+		var scale := SMALL_POST_SCALE if small else 1.0
+		xf.origin.y += (tall / ANCHOR_AUTHORED_M - ANCHOR_SINK_M) * scale
+		out[k] = xf.scaled_local(Vector3(1.0, tall / ANCHOR_AUTHORED_M, 1.0) * scale)
 	return out
 
 

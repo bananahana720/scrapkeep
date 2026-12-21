@@ -86,7 +86,7 @@ func fade_for(eye: Vector3) -> void:
 	for i in _layers.size():
 		var alpha := near_alpha(_alphas[i], distance)
 		_layers[i].set_shader_parameter("layer_alpha", alpha)
-		_layers[i].set_shader_parameter("edge", 1.0 - (alpha / _alphas[i] - NEAR_SHARE) / (1.0 - NEAR_SHARE))
+		_layers[i].set_shader_parameter("distance_fade", FlashGuard.info(1.0 - 0.65 * smoothstep(350.0, 1550.0, distance)))
 
 
 func impostor(eye: Vector3, far: float) -> Transform3D:

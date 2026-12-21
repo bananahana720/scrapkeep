@@ -49,7 +49,8 @@ func _ready() -> void:
 	CueWarm.submit(self, sample)
 
 
-func step(clock: float, stroke: float, drop_age: float, dropped_y: float) -> void:
+func step(clock: float, stroke: float, drop_age: float, dropped_y: float, phase := 1) -> void:
+	_light.set_shader_parameter("pit", 1.0 if phase == 4 else 0.0)
 	_light.set_shader_parameter("drift", clock)
 	_light.set_shader_parameter("pressure", FlashGuard.info(stroke))
 	_plates.visible = drop_age < 1.15 and not MotionPrefs.reduced_motion
@@ -78,6 +79,12 @@ static func _fragments() -> ArrayMesh:
 static func _hoists() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in BAYS:
+		var frame := Transform3D(Basis(Vector3.UP, TAU * i / BAYS), Vector3.ZERO)
+		st.set_color(Color("36464d"))
+		PropMeshes.bevel_box(st, Vector3(0, 50, 35), Vector3(1.4, 1.6, 38), 0.12, 0.5, frame)
+		st.set_color(Color("996135"))
+		PropMeshes.bevel_box(st, Vector3(0, 50, 16.5), Vector3(6.65, 2.2, 1.2), 0.12, 0.5, frame)
 	# Twin cables and a hanging brake wheel, silhouetted inside the vent lights.
 	for i in BAYS:
 		if i % 3 == 0:
@@ -122,6 +129,13 @@ static func _vents() -> ArrayMesh:
 			st.set_uv(uv)
 			st.set_uv2(Vector2(seed, 0.0))
 			st.add_vertex(vent.lerp(foot, uv.y) + tangent * side * width * lerpf(5.0, 11.0, uv.y))
+	# Broad shafts fall from an open oculus, inside the hoist ring.
+	for i in 8:
+		var radial := Basis(Vector3.UP, TAU * i / 8.0)
+		for uv in QUAD:
+			st.set_uv(uv)
+			st.set_uv2(Vector2(i / 8.0, -1.0))
+			st.add_vertex(radial * Vector3((uv.x - 0.5) * 14.0, 50.0 - uv.y * 44.0, 16.5 + 12.0 * uv.y))
 	# The flecks share this draw. Their motion uses the fight clock, including freezes.
 	for i in DUST:
 		var seed := fposmod(i * 0.618034, 1.0)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -744,6 +745,7 @@ static func _net_deck(parent: Node3D, map) -> void:
 	var edge := _mesh("net_edge.glb", "Hardware")
 	var edges: Array[Transform3D] = []
 	var span := Rect2(Vector2(x0, z0), Vector2(ceilf((rect.end.x - x0) / NET_TILE) * NET_TILE, ceilf((rect.end.y - z0) / NET_TILE) * NET_TILE))
+	IndustrialKit.new().net_bollards(deck, span, net_h + NET_LIFT)
 	var steps_x := roundi(span.size.x / NET_TILE)
 	var steps_z := roundi(span.size.y / NET_TILE)
 	for i in steps_x:

@@ -719,11 +719,11 @@ func advance(delta: float) -> void:
 	var sweep := 0.0 if UiTokens.reduced_motion else lerpf(5.0, -5.0, smoothstep(0.0, 1.0, p))
 	if _park_stage:
 		var side := _cam_fwd.cross(Vector3.UP).normalized()
-		var cam_pos := _at - _cam_fwd * 16.0 + side * (sweep * 0.4) + Vector3.UP * 5.0
+		var cam_pos := _at - _cam_fwd * 24.0 + side * (sweep * 0.65) + Vector3.UP * 10.5
 		var cam_floor := _park_height(_active_heights, cam_pos.x, cam_pos.z)
 		cam_pos.y = maxf(cam_pos.y, cam_floor + 2.5)
 		camera.position = cam_pos
-		camera.look_at(_at + Vector3.UP * 0.6)
+		camera.look_at(_at + _cam_fwd * 7.0 + Vector3.UP * 1.8)
 	elif world_index == 2:
 		camera.position = _at + Vector3(sweep, 7.0, 23.0)
 		camera.look_at(_at + Vector3(1.0, 2.5, -4.0))

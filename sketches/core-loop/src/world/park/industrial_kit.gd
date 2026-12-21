@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Props := preload("res://src/core/craft_prop_meshes.gd")
-const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("c2d4cb")}
+const FINISHES := {"sluice": Color("4d8982"), "bore": Color("c47a39"), "wind": Color("c2d4cb"), "brass": Color("d39a50")}
 const LINES := {
 	"sluice_trestle": ["flume_bent_32", 0.14],
 	"sluice_conduit": ["flume_pour_spout", 0.28],
@@ -106,3 +106,65 @@ func barrier(parent: Node3D, finish: String, size: Vector3, at: Vector3) -> void
 		for i in range(-3, 4):
 			Props.bevel_box(steel, Vector3.UP * half.y * i / 4, Vector3(size.x, size.y * 0.065, size.z * 0.66))
 	mount(parent, "BoreShoring" if mine else "WindLouvres", finish, at)
+
+
+func net_bollards(parent: Node3D, span: Rect2, height: float) -> void:
+	for x in [span.position.x, span.end.x]:
+		for z in [span.position.y, span.end.y]:
+			var foot := Vector3(x, height, z)
+			var inward := Vector3(span.get_center().x - x, 0, span.get_center().y - z).sign()
+			Props.bevel_cyl(steel, foot + Vector3.UP * 1.55, 1.1, 0.78, 3.6, 10, 0.1)
+			for y in [0.3, 2.5, 3.25]:
+				Props.bevel_cyl(paint, foot + Vector3.UP * y, 1.22, 1.22, 0.35, 10, 0.08)
+			for axis: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+				var cleat := foot + axis * inward * 7.0
+				beam(steel, foot + Vector3.UP * 2.9, cleat, 0.16)
+				Props.bevel_box(paint, cleat, Vector3(0.7, 0.6, 0.7))
+	mount(parent, "GuyBollards", "brass")
+
+
+static func impact_rim(bowl: MeshInstance3D, faces: PackedVector3Array) -> void:
+	var rock := Props.weathered_material(Color("594138"), 0.82, 0.12)
+	var glass := Props.weathered_material(Color("bc683d"), 0.26, 0.62)
+	var center := bowl.mesh.get_aabb().get_center()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 235060
+	# Seat each outcrop on the authored collision triangles, clear of the two fall lines.
+	for angle: int in [32, 60, 83, 116, 143, 214, 251, 279, 303, 329]:
+		var radial := Basis(Vector3.UP, deg_to_rad(angle))
+		var ray := center + radial.z * rng.randf_range(143.0, 204.0)
+		ray.y = 80.0
+		var seat := Vector3.INF
+		for i in range(0, faces.size(), 3):
+			var hit = Geometry3D.ray_intersects_triangle(ray, Vector3.DOWN, faces[i], faces[i + 1], faces[i + 2])
+			if hit != null and (seat == Vector3.INF or hit.y > seat.y):
+				seat = hit
+		if seat == Vector3.INF:
+			continue
+		var stone := SurfaceTool.new()
+		var slag := SurfaceTool.new()
+		stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+		slag.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var height := rng.randf_range(24.0, 48.0)
+		var lean := rng.randf_range(-0.22, 0.45)
+		var count := rng.randi_range(4, 8)
+		for j in count:
+			var width := rng.randf_range(5.0, 9.5)
+			var h := height * (1.0 - 0.75 * j / count)
+			var tilt := Basis(Vector3.RIGHT, lean + rng.randf_range(-0.18, 0.18))
+			var frame := Transform3D(tilt, Vector3((j - count * 0.5) * 6.5, -10, rng.randf_range(-5, 5)))
+			Props.bevel_cyl(stone, Vector3.UP * h * 0.5, width, width * 0.68, h, 6, 0.85, 0.12, frame)
+			Props.bevel_cyl(slag, Vector3.UP * h * 0.78, width * 0.8, width * 0.79, 1.35, 6, 0.14, 0.12, frame)
+		for j in 8:
+			var debris := Vector3(rng.randf_range(-20, 22), -5, rng.randf_range(-10, 9))
+			var width := rng.randf_range(3.0, 8.0)
+			Props.bevel_cyl(stone, debris, width, width * 0.6, 13.0 + width, 5, 0.7)
+		var ridge := MeshInstance3D.new()
+		stone.set_material(rock)
+		slag.set_material(glass)
+		var mesh := stone.commit()
+		slag.commit(mesh)
+		ridge.mesh = mesh
+		ridge.name = "Basalt%d" % angle
+		ridge.transform = Transform3D(radial, seat)
+		bowl.add_child(ridge)

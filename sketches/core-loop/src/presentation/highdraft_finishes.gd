@@ -166,26 +166,25 @@ void fragment() {
 	stone = env_top_dust(stone, wn.y, 0.34);
 	stone = env_cool_shadow_tint(stone, wn, key_dir, shadow_cool_tint, 0.62);
 
-	// Horizontal catch-net deck: cerulean-slate aerial grate floor + fwidth-filtered braided bone rope weave.
-	float deck_fade = env_footprint_fade(world_pos, 0.18, 0.22, 0.95);
-	vec3 deck_tex = texture(deck_albedo, local_at.xz * 0.18).rgb;
-	float deck_l = dot(deck_tex, vec3(0.3, 0.59, 0.11));
-	float ink_grain = smoothstep(0.30, 0.72, deck_l);
 	vec2 cell = local_at.xz / net_pitch;
 	vec2 width = max(fwidth(cell), vec2(0.0001));
-	vec2 edge = abs(fract(cell - 0.5) - 0.5);
-	vec2 line = 1.0 - smoothstep(vec2(0.028) - width, vec2(0.028) + width, edge);
-	float resolved = 1.0 - smoothstep(0.15, 0.5, max(width.x, width.y));
-	float weave = mix(0.105, max(line.x, line.y), resolved);
-	vec3 slate_deck = deck_tint.rgb * mix(1.0, mix(0.80, 1.12, ink_grain), deck_fade);
-	vec3 net = mix(slate_deck, cord_tint.rgb, weave);
-
+	vec2 edge = abs(fract(cell + 0.5) - 0.5);
+	float resolved = 1.0 - smoothstep(0.16, 0.48, max(width.x, width.y));
 	float catch_floor = (1.0 - smoothstep(net_height + 0.01, net_height + 0.10, local_at.y)) * smoothstep(0.9, 0.99, local_normal.y);
+	float rope = min(edge.x, edge.y);
+	if (catch_floor > 0.5 && rope * resolved > 0.12) { discard; }
+	float over = mod(floor(cell.x + 0.5) + floor(cell.y + 0.5), 2.0);
+	float strand = mix(cell.x, cell.y, step(edge.x, edge.y));
+	float braid = sin(31.416 * (strand + rope * 0.52)) * resolved;
+	float weave = 1.0 - smoothstep(0.02, 0.12, rope);
+	float crossing = mix(edge.x, edge.y, over);
+	vec3 steel = mix(deck_tint.rgb, cord_tint.rgb, 0.35 + 0.45 * weave + 0.1 * braid);
+	vec3 net = steel * mix(0.75, 1.0, smoothstep(0.0, 0.19, crossing));
 	ALBEDO = mix(stone, net, catch_floor);
 	NORMAL_MAP = mix(mix(vec3(0.5, 0.5, 1.0), stone_nrm, stone_fade), vec3(0.5, 0.5, 1.0), catch_floor);
 	NORMAL_MAP_DEPTH = mix(1.05 * stone_fade, 0.0, catch_floor);
-	ROUGHNESS = mix(clamp(mix(0.92, mix(0.76, 0.97, stone_rgh), stone_fade), 0.72, 0.98), mix(0.86, 0.76, weave), catch_floor);
-	METALLIC = mix(0.0, 0.14 * (1.0 - weave), catch_floor);
+	ROUGHNESS = mix(clamp(mix(0.92, mix(0.76, 0.97, stone_rgh), stone_fade), 0.72, 0.98), mix(0.58, 0.32, weave), catch_floor);
+	METALLIC = mix(0.0, 0.72, catch_floor);
 	SPECULAR = mix(0.18, 0.28, catch_floor);
 }
 """
@@ -388,6 +387,8 @@ static func _apply_pbr(mat: BaseMaterial3D, alb_path: String, nrm_path: String, 
 
 
 static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
+	if mesh_name == "net_deck":
+		return catch_floor_material(0.0, 1.25)
 	var rope := mesh_name.begins_with("net_deck")
 	if not rope and mesh_name not in ["windward_mesa", "leeward_mesa", "sunwheel_bend"] \
 			and not mesh_name.begins_with("mesa_lip_kicker") and not mesh_name.begins_with("mesa_shelf_edge") \

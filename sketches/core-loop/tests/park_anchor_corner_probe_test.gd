@@ -251,29 +251,34 @@ func _make_floor(parent: Node3D) -> StaticBody3D:
 	return body
 
 
-# Every drawn post: {"xf" rigid world transform, "faces" the row's mesh stretched as drawn, "row"}. The transforms come from
-# ParkRecipes.anchor_draws, the call place_anchor_field draws its MultiMesh with (a headless MultiMesh keeps no transforms
-# to read back); the mesh is the placed Posts view's. Instance k is post k.
+# Headless MultiMeshes keep no transforms to read back. Rebuild them with anchor_draws
+# and stretch each near batch's mesh once for all posts in that batch.
 func _drawn_posts(posted: Array) -> Array:
 	var out: Array = []
 	var ground := func(_x: float, _z: float) -> float: return 0.0
 	for entry: Dictionary in posted:
-		var view: MultiMeshInstance3D = entry["view"]
-		var mesh: Mesh = view.multimesh.mesh
 		var node: Node3D = entry["node"]
 		var xfs: Array = ParkRecipes.anchor_draws(entry["row"], entry["posts"], ground, node.transform, bool(node.get_meta("anchor_kit", false)))
-		if mesh == null or xfs.is_empty():
+		if xfs.is_empty():
 			continue
-		var rigid_basis := (xfs[0] as Transform3D).basis.orthonormalized()
-		var stretch := rigid_basis.inverse() * (xfs[0] as Transform3D).basis
-		var faces := mesh.get_faces()
-		var scaled := PackedVector3Array()
-		scaled.resize(faces.size())
-		for i in faces.size():
-			scaled[i] = stretch * faces[i]
-		for k in xfs.size():
-			var world_xf: Transform3D = node.global_transform * (xfs[k] as Transform3D)
-			out.append({"xf": Transform3D(world_xf.basis.orthonormalized(), world_xf.origin), "faces": scaled, "row": entry["row"]["id"]})
+		var near_views := node.get_children().filter(func(child):
+			return child is MultiMeshInstance3D and child.name.begins_with("Posts") and not child.name.begins_with("PostsLod"))
+		var cells := ParkRecipes.anchor_post_cells(xfs) if near_views.size() > 1 else {Vector2i.ZERO: xfs}
+		var keys := cells.keys()
+		for cell: Vector2i in keys:
+			var suffix := "" if cell == keys[0] else "_%d_%d" % [cell.x, cell.y]
+			var batch_view := node.get_node("Posts" + suffix) as MultiMeshInstance3D
+			var batch_xfs: Array = cells[cell]
+			var rigid_basis := (batch_xfs[0] as Transform3D).basis.orthonormalized()
+			var stretch := rigid_basis.inverse() * (batch_xfs[0] as Transform3D).basis
+			var faces := batch_view.multimesh.mesh.get_faces()
+			var scaled := PackedVector3Array()
+			scaled.resize(faces.size())
+			for i in faces.size():
+				scaled[i] = stretch * faces[i]
+			for xf: Transform3D in batch_xfs:
+				var world_xf: Transform3D = node.global_transform * xf
+				out.append({"xf": Transform3D(world_xf.basis.orthonormalized(), world_xf.origin), "faces": scaled, "row": entry["row"]["id"]})
 	return out
 
 
