@@ -4,20 +4,23 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  lstatSync,
   readFileSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
-import { isPidAlive, sendMailboxRequest, waitForReady } from "./dev-console.mjs";
+import { isPidAlive, parseSize, sendMailboxRequest, waitForReady } from "./dev-console.mjs";
 import { launch, local, userDir } from "./lib/play-runtime.mjs";
 import { fps, parseInputs } from "./lib/play-input.mjs";
 import { frames } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
 
 const help = `Play Scrapkeep offscreen with Godot, ffmpeg and ImageMagick 7.
-Use a new session name. Open the returned JPEG after each step. Time stops between acts.
+Use a new session name. Each act prints a strip, a full frame and a WAV. Time stops between acts.
+If the title says Preparing, use "wait 4" until it changes. In pilot select, tap E to read each page.
+Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts and Space jumps.
 
 1. Start fresh and press Play
   node scripts/agent-play.mjs start --session scout
@@ -33,7 +36,9 @@ Use a new session name. Open the returned JPEG after each step. Time stops betwe
 
 Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1 s.
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
-Start accepts --save <folder or reach name> and --size 1600x900. Reach takes 1..6, boss2/4/6 or all.
+Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is used.
+Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
+Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
 Sessions live in artifacts/local/first-player. Stop leaves play.avi with sound, inputs and notes in seconds, and save/.`;
 
 function name(value) {
@@ -65,14 +70,21 @@ async function main() {
     appendFileSync(path.join(out, kind + ".jsonl"), JSON.stringify(doc) + "\n");
   const timeoutMs = 300000;
   if (cmd === "start") {
-    mkdirSync(local, { recursive: true });
-    mkdirSync(out);
+    parseSize(values.size);
+    let src;
     if (values.save) {
-      const src = existsSync(values.save)
+      src = existsSync(values.save)
         ? path.resolve(values.save)
         : path.join(local, "saves", name(values.save));
-      cpSync(src, userDir(out), { recursive: true });
+      if (!lstatSync(src).isDirectory()) throw new Error("Expected a save folder");
     }
+    mkdirSync(local, { recursive: true });
+    mkdirSync(out);
+    if (src)
+      cpSync(src, userDir(out), {
+        recursive: true,
+        filter: (file) => !lstatSync(file).isSymbolicLink(),
+      });
     for (const file of ["inputs", "notes"]) writeFileSync(path.join(out, file + ".jsonl"), "");
     const child = launch(out, {
       size: values.size,
@@ -113,7 +125,17 @@ async function main() {
   }
   if (cmd !== "act") throw new Error(help);
   const steps = parseInputs(input);
-  const response = await sendMailboxRequest(out, { steps, debug: values.debug }, { timeoutMs });
+  const size = parseSize(prev.size);
+  for (const { click } of steps) {
+    if (click && (click[0] >= size.width || click[1] >= size.height))
+      throw new Error("Click outside " + size.text);
+  }
+  const duration = steps.reduce((total, step) => total + step.frames, 0);
+  const response = await sendMailboxRequest(
+    out,
+    { steps, debug: values.debug },
+    { timeoutMs: timeoutMs + ((duration * 1000) / fps) * 5 },
+  );
   const result = frames(out, prev);
   writeFileSync(cursor, JSON.stringify(result));
   record("inputs", { at, end: result.total / fps, input });

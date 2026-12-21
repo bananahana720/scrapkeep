@@ -4,7 +4,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launch, local, userDir } from "./play-runtime.mjs";
 
-export async function reach(stage, name, seed = 1) {
+export async function reach(stage, name) {
   const all = stage === "all";
   const boss = stage.startsWith("boss");
   const n = all ? 6 : Number(stage.replace(/^boss/, ""));
@@ -12,6 +12,12 @@ export async function reach(stage, name, seed = 1) {
     throw new Error("Expected 1..6, boss2, boss4, boss6 or all");
   const saves = path.join(local, "saves");
   mkdirSync(saves, { recursive: true });
+  const targets = all
+    ? ["stage1", "stage2", "stage3", "stage4", "stage5", "stage6", "boss2", "boss4", "boss6"]
+    : [name];
+  for (const target of targets) {
+    if (existsSync(path.join(saves, target))) throw new Error("Save already exists: " + target);
+  }
   const out = mkdtempSync(path.join(local, "reach-"));
   console.log(out);
   const dir = path.join(userDir(out), "self-play-reach");
@@ -26,11 +32,14 @@ export async function reach(stage, name, seed = 1) {
       "--self-play-save=reach",
       "--self-play-stall=600",
       "--self-play-hold=0.5",
-      "--self-play-seed=" + seed,
+      "--self-play-seed=1",
       "--self-play-until=" + (boss || all ? "exit" : "") + n,
     ],
   });
   const done = once(bot, "exit");
+  const stop = () => bot.kill();
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
   const found = new Set();
   function capture() {
     if (!existsSync(file)) return;
@@ -53,6 +62,8 @@ export async function reach(stage, name, seed = 1) {
     if ((await done)[0] !== 0 || found.size !== (all ? 9 : 1))
       throw new Error("Bot did not reach the entrance. See " + out + "/play.log");
   } finally {
-    bot.kill();
+    process.off("SIGTERM", stop);
+    process.off("SIGINT", stop);
+    stop();
   }
 }
