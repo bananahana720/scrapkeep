@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
+import { staleMaps } from "./park-bakes.mjs";
 import { runPromiseCheck } from "./promise-check.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
 import {
@@ -2285,6 +2286,18 @@ export function lintL31(file, text) {
   return results;
 }
 
+export function lintL32(sketchDir, prefix) {
+  return staleMaps(sketchDir).map(({ id, meta, reasons }) =>
+    finding(
+      "L32",
+      `${prefix}/assets/park/${id}/${meta}`,
+      1,
+      `baked map is out of date (${reasons.join(", ")}). Run npm run park:bake`,
+      { unconditional: true },
+    ),
+  );
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -2421,6 +2434,7 @@ export function lintSketch(sketch) {
         ),
       );
     }
+    findings.push(...lintL32(directory, relative));
     findings.promises = {
       active: promises.active.length,
       stale: promises.stale.length,
