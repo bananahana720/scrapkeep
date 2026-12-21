@@ -3,27 +3,28 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxun2stgaoft5"
-path="res://.godot/imported/w1_teal_paint_roughness.png-d55c172f3728add84102e373432b40ef.ctex"
+path.bptc="res://.godot/imported/w1_teal_paint_roughness.png-d55c172f3728add84102e373432b40ef.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/pbr/w1_teal_paint_roughness.png"
-dest_files=["res://.godot/imported/w1_teal_paint_roughness.png-d55c172f3728add84102e373432b40ef.ctex"]
+dest_files=["res://.godot/imported/w1_teal_paint_roughness.png-d55c172f3728add84102e373432b40ef.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

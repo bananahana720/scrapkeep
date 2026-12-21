@@ -60,6 +60,64 @@ def bay_stain(col, gx, gy, gz, nx, ny, nz):
     return col
 
 
+def add_feathered_stain(p, cx, y_top, y_bot, w, z_face, fz, base_col, stain_col, seed_tag="st", nx_quads=8, ny_quads=40):
+    """Smooth vertex-coloured water-runoff patch (5 mm proud): sharp start at y_top, soft uneven fade to base_col at both sides and bottom."""
+    verts = []
+    # Author per-vertex colors directly (NOT per-face flat) so GPU interpolates a silky organic fade!
+    for iy in range(ny_quads + 1):
+        v = iy / float(ny_quads)  # 0 at top (under bearing plate / weep hole), 1 at bottom
+        y = y_top + (y_bot - y_top) * v
+        # Taper slightly inward as gravity collects & narrows runoff streaks, with uneven organic wobble
+        row = []
+        for ix in range(nx_quads + 1):
+            u = (ix / float(nx_quads)) * 2.0 - 1.0  # -1..+1 across width
+            x = cx + u * (w * 0.5)
+            row.append(p.bm.verts.new(ph.g(x, y, z_face + fz * 0.005)))
+        verts.append(row)
+
+    def alpha_at(u, v):
+        # Uneven vertical fingers (multi-harmonic organic streaks, deterministic)
+        wave = (
+            0.55 * math.sin(u * 6.5 + 0.8 + hn(seed_tag, 1) * 6.28)
+            + 0.30 * math.sin(u * 13.7 - 1.4 + hn(seed_tag, 2) * 6.28)
+            + 0.15 * math.cos(u * 23.1 + 0.5)
+        )
+        # Sharp top start right beneath drip source (v=0..0.04 ramps cleanly), uneven soft bottom tail
+        top_mask = min(1.0, v / 0.03) if v > 0.0 else 1.0
+        reach = 0.58 + 0.34 * wave
+        bot_t = (reach - v) / max(0.32, reach)
+        bot_mask = max(0.0, min(1.0, bot_t))
+        bot_mask = bot_mask * bot_mask * (3.0 - 2.0 * bot_mask)
+        # Soft side edges fading strictly to 0 at |u|=1.0 so NO ruler-straight edge can ever appear!
+        side_t = max(0.0, 1.0 - abs(u))
+        side_mask = side_t * side_t * (3.0 - 2.0 * side_t)
+        # Subtle internal streak mottling
+        streak = 0.72 + 0.28 * (0.5 + 0.5 * math.sin(u * 11.3 + v * 3.1 + wave))
+        return max(0.0, min(1.0, top_mask * bot_mask * side_mask * streak))
+
+    idx = p._slot("concrete")
+    for iy in range(ny_quads):
+        v0, v1 = iy / float(ny_quads), (iy + 1) / float(ny_quads)
+        for ix in range(nx_quads):
+            u0 = (ix / float(nx_quads)) * 2.0 - 1.0
+            u1 = ((ix + 1) / float(nx_quads)) * 2.0 - 1.0
+            if fz >= 0.0:
+                quad = (verts[iy + 1][ix], verts[iy + 1][ix + 1], verts[iy][ix + 1], verts[iy][ix])
+                uvs = ((u0, v1), (u1, v1), (u1, v0), (u0, v0))
+            else:
+                quad = (verts[iy][ix], verts[iy][ix + 1], verts[iy + 1][ix + 1], verts[iy + 1][ix])
+                uvs = ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
+            f = p.bm.faces.new(quad)
+            f.material_index = idx
+            for loop, (uu, vv) in zip(f.loops, uvs):
+                a = alpha_at(uu, vv)
+                # Blend smoothly into the exact local plain concrete color (including subtle lift variation & tide line)
+                wy = y_top + (y_bot - y_top) * vv
+                local_base = ph.tide_tint(base_col, wy, strength=1.0)
+                c = mix3(local_base, stain_col, a * 0.72)
+                loop[p.col] = (*ph.common.rgba(c)[:3], 1.0)
+
+
 def build_base():
     ph.setup_slots()
     root = common.empty("ConcreteBay")
@@ -133,17 +191,23 @@ def build_base():
 
     ph.paint_height_weather(conc, tide=1.0, stain_fn=bay_stain)
 
-    # One subtle mineral runoff stain starting directly beneath the +X steel bearing plate seat angle (y = 17.1 -> 4.2 m),
-    # kept as low-contrast warm grey-brown concrete patina so it reads as water runoff, never a painted stripe.
+    # Smooth 8x40 feathered mineral runoff stain starting cleanly under the +X bearing plate seat angle (y = 17.12 -> 5.8 m).
+    # Zero stepped rectangles, fades organically to plain concrete at both sides and bottom!
     for fz in (-1.0, 1.0):
-        for seg_y0, seg_y1, sw, col in (
-            (15.6, 17.14, 0.56, mix3(ph.C_CONCRETE_STAIN, ph.C_RUST_DK, 0.22)),
-            (13.2, 15.6, 0.44, mix3(ph.C_CONCRETE_STAIN, ph.C_CONCRETE, 0.16)),
-            (9.8, 13.2, 0.36, mix3(ph.C_CONCRETE_STAIN, ph.C_CONCRETE, 0.32)),
-            (6.2, 9.8, 0.30, mix3(ph.C_CONCRETE_STAIN, ph.C_CONCRETE, 0.48)),
-            (4.0, 6.2, 0.26, mix3(ph.C_CONCRETE_STAIN, ph.C_CONCRETE, 0.62)),
-        ):
-            gbox(conc, "concrete", (sw, seg_y1 - seg_y0, 0.010), (COL_X - 0.24, 0.5 * (seg_y0 + seg_y1), fz * (D * 0.5 + 0.006)), col)
+        add_feathered_stain(
+            conc,
+            cx=COL_X - 0.24,
+            y_top=17.10,
+            y_bot=5.80,
+            w=1.04,
+            z_face=fz * (D * 0.5),
+            fz=fz,
+            base_col=ph.C_CONCRETE,
+            stain_col=mix3(ph.C_CONCRETE_STAIN, ph.C_RUST_DK, 0.28),
+            seed_tag=f"bay_main_{int(fz)}",
+            nx_quads=8,
+            ny_quads=40,
+        )
 
     ph.paint_height_weather(steel, tide=0.0)
     ph.finish_part(conc, parent=root)
@@ -159,13 +223,13 @@ def build_detail1():
 
     for side in (-1.0, 1.0):
         cx = side * COL_X
-        # Vertical shutter-board batten marks on front/back faces (every 0.30 m across column)
+        # Subtle vertical shutter-board batten marks on front/back faces (softened so they never read as dark strips!)
         for bx_off in (-0.30, 0.30):
             for fz in (-1.0, 1.0):
                 for lift_y in range(1, 14):
                     ly = 1.05 + lift_y * 1.2 + 0.6
                     if ly < BEAM_BOT - 0.4:
-                        gbox(conc, "concrete", (0.028, 1.12, 0.022), (cx + bx_off, ly, fz * (D * 0.5 + 0.008)), ph.C_CONCRETE_DK)
+                        gbox(conc, "concrete", (0.020, 1.12, 0.012), (cx + bx_off, ly, fz * (D * 0.5 + 0.004)), mix3(ph.C_CONCRETE, ph.C_CONCRETE_DK, 0.35))
         # Recessed tie-rod cone holes (2 per formwork lift, clean low-poly squares)
         for fz in (-1.0, 1.0):
             for lift_y in range(14):
@@ -210,8 +274,21 @@ def build_detail2():
         # Weep-hole stub pipes right above the plinth ledge (y = 1.08 m)
         for fz in (-1.0, 1.0):
             gcyl(steel, "steel", 0.055, 0.055, 0.12, (cx, 1.12, fz * (D * 0.5 + 0.04)), ph.C_RUST, segs=8, rot=(math.pi / 2, 0, 0))
-            # Rust drip plate stain under weep hole
-            gbox(conc, "concrete", (0.11, 0.38, 0.018), (cx, 0.88, fz * (D * 0.5 + 0.055)), ph.C_RUST_DK)
+            # Soft feathered rust drip stain starting right under weep hole
+            add_feathered_stain(
+                conc,
+                cx=cx,
+                y_top=1.08,
+                y_bot=0.58,
+                w=0.22,
+                z_face=fz * (D * 0.5 + 0.048),
+                fz=fz,
+                base_col=ph.C_CONCRETE_DK,
+                stain_col=ph.C_RUST_DK,
+                seed_tag=f"weep_{int(side)}_{int(fz)}",
+                nx_quads=4,
+                ny_quads=10,
+            )
         # Plinth anchor bolts + washers (2 each front & back)
         for fz in (-1.0, 1.0):
             for bx_off in (-0.34, 0.34):
