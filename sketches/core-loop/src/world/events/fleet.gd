@@ -77,6 +77,8 @@ func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 				return
 			_set_down(row)
 			world.director.activate_home(row.effect.home)
+			if world.has_method("host_home_body"):
+				world.host_home_body(row.effect.home)
 		"end":
 			_end(row)
 
@@ -157,6 +159,8 @@ func _lift(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 			state.cage.position = Vector3.ZERO
 			state.mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
 			world.director.activate_home(row.effect.home)
+			if world.has_method("host_home_body"):
+				world.host_home_body(row.effect.home)
 			if is_inside_tree():
 				FoleyAudio.one_shot("lift_cage_arrive", self, state.cage.get_node("GantryTruss").global_position)
 		"end":
@@ -267,6 +271,8 @@ func _zipline(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 			FoleyAudio.one_shot("zipline_snap", self, state.to)
 			state.mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
 			world.director.activate_home(row.effect.home)
+			if world.has_method("host_home_body"):
+				world.host_home_body(row.effect.home)
 			state.knocked = _impact(row, state.to)
 		"end":
 			_end(row)

@@ -22,6 +22,12 @@ const REFUSED_GAP_S := 3.0
 const CONTACT_M := BALL_RADIUS + 0.5
 const HEADING_COS := 0.5
 const JUMP_RESET_M := 20.0
+const CAMP_BASE_HIT := 90.0
+const CAMP_OTHER_MULT := 0.5
+const CAMP_PASS_KEEP := 0.85
+const CAMP_HIT_GAP_S := 0.28
+const CAMP_DAMAGE_GAP_S := 0.05
+const BOLT_CAMP_MULT := 2.0
 
 const TIER_MIN := 1
 const TIER_MAX := 5
@@ -135,6 +141,20 @@ class Piece extends RefCounted:
 	var body: StaticBody3D = null
 	var shape: CollisionShape3D = null
 	var mesh: MeshInstance3D = null
+	var visual: Node3D = null
+	var remains: Node3D = null
+	var max_hp := 0.0
+	var hp := 0.0
+	var break_by := ""
+	var scrap_reward := -1
+	var on_break: Callable = Callable()
+	var on_bounce: Callable = Callable()
+	var on_pass: Callable = Callable()
+	var on_hit_fx: Callable = Callable()
+	var hit_at := -1000.0
+	var wobble_t := 0.0
+	var wobble_dir := Vector3.ZERO
+	var base_visual_pos := Vector3.ZERO
 
 
 class Shard extends RefCounted:
@@ -258,7 +278,7 @@ func prepare_reap() -> void:
 func teardown() -> void:
 	for piece in _pieces.values():
 		var p := piece as Piece
-		for node in [p.body, p.mesh]:
+		for node in [p.body, p.mesh, p.visual, p.remains]:
 			if node != null and is_instance_valid(node):
 				if not _exiting and node.get_parent() == self:
 					remove_child(node)
@@ -310,6 +330,83 @@ func state_of(id: String) -> String:
 	if not _pieces.has(id):
 		return ""
 	return "intact" if (_pieces[id] as Piece).intact else "shattered"
+
+
+func advance_clock(dt: float) -> void:
+	_clock += dt
+
+
+func has_piece(id: String) -> bool:
+	return _pieces.has(id)
+
+
+func hp_of(id: String) -> float:
+	return (_pieces[id] as Piece).hp if _pieces.has(id) else 0.0
+
+
+func max_hp_of(id: String) -> float:
+	return (_pieces[id] as Piece).max_hp if _pieces.has(id) else 0.0
+
+
+func break_by_of(id: String) -> String:
+	return (_pieces[id] as Piece).break_by if _pieces.has(id) else ""
+
+
+func add_piece(row: Dictionary) -> bool:
+	var why := validate_row(row, _pieces)
+	if why != "":
+		_refused.append({"id": String(row.get("id", "")), "reason": why})
+		return false
+	var p := _register(row)
+	if not _no_visuals:
+		if p.visual != null or p.remains != null:
+			_attach_custom_nodes(p)
+		elif is_inside_tree():
+			if _material == null:
+				_make_material()
+			_make_mesh(p)
+	return true
+
+
+func hit_piece(id: String, move: String, base_damage: float, at: Vector3, dir: Vector3, speed: float, radial := false, source := "") -> Dictionary:
+	if not _pieces.has(id):
+		return {"hit": false, "broken": false, "dealt": 0.0, "hp": 0.0}
+	var p := _pieces[id] as Piece
+	if not p.intact:
+		return {"hit": false, "broken": false, "dealt": 0.0, "hp": 0.0}
+	if p.max_hp <= 0.0:
+		_shatter(p, at, dir, speed, radial, source, _last_heft)
+		return {"hit": true, "broken": true, "dealt": 0.0, "hp": 0.0}
+	var gap := CAMP_DAMAGE_GAP_S if move == "damage" else CAMP_HIT_GAP_S
+	if _clock - p.hit_at < gap:
+		return {"hit": false, "broken": false, "dealt": 0.0, "hp": p.hp}
+	p.hit_at = _clock
+	var mult := 1.0 if (p.break_by == "" or move == p.break_by) else CAMP_OTHER_MULT
+	var dealt := maxf(0.0, base_damage * mult)
+	p.hp = maxf(0.0, p.hp - dealt)
+	if p.hp <= 0.0:
+		_shatter(p, at, dir, speed, radial, source if source != "" else move, _last_heft)
+		return {"hit": true, "broken": true, "dealt": dealt, "hp": 0.0}
+	_damage_feedback(p, at, dir, speed)
+	return {"hit": true, "broken": false, "dealt": dealt, "hp": p.hp}
+
+
+func on_damage(at: Vector3, radius: float, amount: float, source := "damage", dir := Vector3.FORWARD) -> String:
+	if _pieces.is_empty() or amount <= 0.0:
+		return ""
+	var flat_dir := Vector3(dir.x, 0.0, dir.z)
+	var push := flat_dir.normalized() if flat_dir.length_squared() > 0.0001 else Vector3.FORWARD
+	var cruise := _live_cruise()
+	for p in _near(at, at, maxf(radius, 0.5)):
+		if not p.intact or p.max_hp <= 0.0:
+			continue
+		var near := _closest(p, at)
+		if at.distance_to(near) > maxf(radius, 0.5):
+			continue
+		var res := hit_piece(p.id, "damage", amount * BOLT_CAMP_MULT, near, push, cruise, false, source)
+		if bool(res["hit"]):
+			return p.id
+	return ""
 
 
 func tier_of(id: String) -> int:
@@ -415,6 +512,21 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 		var dist: float = seen["dist"]
 		if dist > reach or heading.dot(dir) < HEADING_COS:
 			continue
+		if p.max_hp > 0.0:
+			if flat >= WALL_SPEED:
+				var base_dmg := CAMP_BASE_HIT * clampf(flat / maxf(_live_cruise(), 0.01), 0.75, 1.5)
+				var res := hit_piece(p.id, "ram", base_dmg, seen["at"], heading, flat, false, "ram")
+				if bool(res["broken"]):
+					if p.on_pass.is_valid():
+						p.on_pass.call(p.id, seen["at"], flat * CAMP_PASS_KEEP)
+				elif bool(res["hit"]) and p.on_bounce.is_valid():
+					p.on_bounce.call(p.id, seen["at"], _face_normal(p, from), flat)
+			elif dist <= CONTACT_M and flat >= REFUSED_FLOOR * _live_cruise():
+				if p.on_bounce.is_valid():
+					p.on_bounce.call(p.id, seen["at"], _face_normal(p, from), flat)
+				else:
+					_refuse(p, seen["at"], heading)
+			continue
 		if effective_heft >= p.tier and flat >= _bar(p.tier):
 			_shatter(p, seen["at"], heading, flat, false, "", effective_heft)
 		elif dist <= CONTACT_M and flat >= REFUSED_FLOOR * _live_cruise():
@@ -440,6 +552,11 @@ func on_segment_cut(from: Vector3, to: Vector3, max_tier: int = 2, width: float 
 		var seen := _sweep(p, from, to)
 		if float(seen["dist"]) > width:
 			continue
+		if p.max_hp > 0.0:
+			var res := hit_piece(p.id, "smash", CAMP_BASE_HIT, seen["at"], dir, cruise, false, source)
+			if bool(res["broken"]):
+				broken.append(p.id)
+			continue
 		_shatter(p, seen["at"], dir, cruise, false, source, 1)
 		broken.append(p.id)
 	return broken
@@ -463,6 +580,11 @@ func on_taut_swing(ball_pos: Vector3, velocity: Vector3, heft_class: int, tier_b
 		var seen := _sweep(p, ball_pos, to)
 		if float(seen["dist"]) > reach:
 			continue
+		if p.max_hp > 0.0:
+			var res := hit_piece(p.id, "smash", CAMP_BASE_HIT, seen["at"], heading, flat, false, "wrecking_flail")
+			if bool(res["broken"]):
+				broken.append(p.id)
+			continue
 		_shatter(p, seen["at"], heading, flat, false, "wrecking_flail", effective)
 		broken.append(p.id)
 	return broken
@@ -473,13 +595,20 @@ func on_blast(at: Vector3, radius: float, source: String, tier_bonus: int = 1, h
 	var effective := TIER_MAX if source == Consumables.CAP_CHARGE else heft + clampi(tier_bonus, 0, 1)
 	var cruise := _live_cruise()
 	for p in _near(at, at, radius):
-		if not p.intact or effective < p.tier:
+		if not p.intact:
 			continue
 		var near := _closest(p, at)
 		if at.distance_to(near) > radius:
 			continue
 		var away := Vector3(p.centre.x - at.x, 0.0, p.centre.z - at.z)
-		_shatter(p, near, away.normalized() if away.length() > 0.01 else Vector3.FORWARD, cruise, true, source, heft)
+		var push := away.normalized() if away.length() > 0.01 else Vector3.FORWARD
+		if p.max_hp > 0.0:
+			var move := "slam" if source == "slam" else ("damage" if source in ["slag_mortar", "cap_charge", "det_cord"] else "smash")
+			hit_piece(p.id, move, CAMP_BASE_HIT, near, push, cruise, true, source)
+			continue
+		if effective < p.tier:
+			continue
+		_shatter(p, near, push, cruise, true, source, heft)
 
 
 func on_hurled_enemy(from: Vector3, to: Vector3, heft_class: int, radius: float = 1.8, source: String = "tarn_hurl") -> Array[String]:
@@ -497,6 +626,11 @@ func on_hurled_enemy(from: Vector3, to: Vector3, heft_class: int, radius: float 
 			continue
 		var seen := _sweep(p, from, to)
 		if float(seen["dist"]) > radius:
+			continue
+		if p.max_hp > 0.0:
+			var res := hit_piece(p.id, "smash", CAMP_BASE_HIT, seen["at"], dir, cruise, false, source)
+			if bool(res["broken"]):
+				broken.append(p.id)
 			continue
 		_shatter(p, seen["at"], dir, cruise, false, source, effective)
 		broken.append(p.id)
@@ -519,6 +653,11 @@ func on_rail_breach(from: Vector3, to: Vector3, half_width: float, max_tier: int
 		var seen := _sweep(p, from, to)
 		if float(seen["dist"]) > reach:
 			continue
+		if p.max_hp > 0.0:
+			var res := hit_piece(p.id, "smash", CAMP_BASE_HIT, seen["at"], dir, cruise, false, source)
+			if bool(res["broken"]):
+				broken.append(p.id)
+			continue
 		_shatter(p, seen["at"], dir, cruise, false, source, _last_heft)
 		broken.append(p.id)
 	return broken
@@ -537,7 +676,13 @@ func on_piton_breach(at: Vector3, radius: float, max_tier: int = 3, source: Stri
 		if at.distance_to(near) > radius:
 			continue
 		var away := Vector3(p.centre.x - at.x, 0.0, p.centre.z - at.z)
-		_shatter(p, near, away.normalized() if away.length() > 0.01 else Vector3.FORWARD, cruise, true, source, _last_heft)
+		var push := away.normalized() if away.length() > 0.01 else Vector3.FORWARD
+		if p.max_hp > 0.0:
+			var res := hit_piece(p.id, "smash", CAMP_BASE_HIT, near, push, cruise, true, source)
+			if bool(res["broken"]):
+				broken.append(p.id)
+			continue
+		_shatter(p, near, push, cruise, true, source, _last_heft)
 		broken.append(p.id)
 	return broken
 
@@ -568,6 +713,10 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 		p.shape.set_deferred("disabled", true)
 	if p.mesh != null and is_instance_valid(p.mesh):
 		p.mesh.visible = false
+	if p.visual != null and is_instance_valid(p.visual):
+		p.visual.visible = false
+	if p.remains != null and is_instance_valid(p.remains):
+		p.remains.visible = true
 	_unfile(p)
 	var resolved_heft := heft if heft >= 0 else _last_heft
 	var high_energy := chain_depth == 0 and _is_high_energy(speed, resolved_heft)
@@ -582,6 +731,8 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 			_weight.call(p.tier, at)
 	_shrapnel(p, at, dir, speed, radial, high_energy, source)
 	_pay(p)
+	if p.on_break.is_valid():
+		p.on_break.call(p.id, p.centre)
 	piece_shattered.emit(p.bounds)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
 		_events.emit_signal("world_fact", "piece_shattered", at)
@@ -680,11 +831,33 @@ func _is_scrapless() -> bool:
 	return false
 
 
+func _damage_feedback(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void:
+	p.wobble_t = 0.24
+	p.wobble_dir = dir
+	if not _no_visuals:
+		var n := CHIPS_MIN + int(_fx.randi() % (CHIPS_MAX - CHIPS_MIN + 1))
+		for i in n:
+			_throw(_shards, p, at, -dir, maxf(speed * 0.45, 4.0), FAMILY_BY_TIER.get(p.tier, "scrap"), true)
+		_throw(_puffs, p, at, Vector3.UP, 0.0, "puff")
+		if _sfx.is_valid():
+			_sfx.call(Kit.sfx_id(maxi(1, p.tier - 1)), at)
+	if p.on_hit_fx.is_valid() and p.max_hp > 0.0:
+		p.on_hit_fx.call(p.id, p.hp / p.max_hp, at)
+
+
 func _pay(p: Piece) -> void:
 	if _is_scrapless():
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Interact.luck_seed(_seed, _run_id, _stage, "destructible:" + p.id)
+	var spot := Vector3(p.centre.x, p.centre.y - p.half.y, p.centre.z)
+	if p.scrap_reward >= 0:
+		var reward := p.scrap_reward
+		if reward > 0:
+			_scrap_paid += reward
+			if _scrap != null:
+				_scrap.drop(spot, reward, rng)
+		return
 	var row: Array = LOOT[p.tier]
 	var scrap_n := int(row[0])
 	if p.tier == 1:
@@ -692,7 +865,6 @@ func _pay(p: Piece) -> void:
 	var cogs_n := int(row[1])
 	scrap_n = clampi(mini(scrap_n, scrap_cap - _scrap_paid), 0, scrap_n)
 	cogs_n = clampi(mini(cogs_n, cog_cap - _cogs_paid), 0, cogs_n)
-	var spot := Vector3(p.centre.x, p.centre.y - p.half.y, p.centre.z)
 	if scrap_n > 0:
 		_scrap_paid += scrap_n
 		if _scrap != null:
@@ -712,6 +884,17 @@ func _pay(p: Piece) -> void:
 func _closest(p: Piece, point: Vector3) -> Vector3:
 	var local := p.basis.inverse() * (point - p.centre)
 	return p.centre + p.basis * local.clamp(-p.half, p.half)
+
+
+func _face_normal(p: Piece, point: Vector3) -> Vector3:
+	var local := p.basis.inverse() * (point - p.centre)
+	var nx := absf(local.x) / maxf(p.half.x, 0.001)
+	var nz := absf(local.z) / maxf(p.half.z, 0.001)
+	var local_n := Vector3(signf(local.x) if local.x != 0.0 else 1.0, 0.0, 0.0) if nx >= nz \
+		else Vector3(0.0, 0.0, signf(local.z) if local.z != 0.0 else 1.0)
+	var world_n := p.basis * local_n
+	world_n.y = 0.0
+	return world_n.normalized() if world_n.length_squared() > 0.0001 else Vector3.BACK
 
 
 func _sweep(p: Piece, from: Vector3, to: Vector3) -> Dictionary:
@@ -767,6 +950,22 @@ func _register(row: Dictionary) -> Piece:
 	p.half = _vec(row["size"]) * 0.5
 	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0))))
 	p.family = String(row.get("family", FAMILY_BY_TIER.get(p.tier, "scrap")))
+	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
+	p.hp = p.max_hp
+	p.break_by = String(row.get("break_by", ""))
+	p.scrap_reward = int(row.get("scrap_reward", -1))
+	var cb_break: Variant = row.get("on_break", Callable())
+	p.on_break = cb_break if cb_break is Callable else Callable()
+	var cb_bounce: Variant = row.get("on_bounce", Callable())
+	p.on_bounce = cb_bounce if cb_bounce is Callable else Callable()
+	var cb_pass: Variant = row.get("on_pass", Callable())
+	p.on_pass = cb_pass if cb_pass is Callable else Callable()
+	var cb_fx: Variant = row.get("on_hit_fx", Callable())
+	p.on_hit_fx = cb_fx if cb_fx is Callable else Callable()
+	var vis: Variant = row.get("visual", null)
+	p.visual = vis as Node3D if vis is Node3D else null
+	var rem: Variant = row.get("remains", null)
+	p.remains = rem as Node3D if rem is Node3D else null
 	p.order = _order.size()
 	var box := AABB()
 	var first := true
@@ -846,7 +1045,24 @@ func _make_material() -> void:
 	_material.uv1_scale = Vector3.ONE / (2.8 if plate != null else 1.8)
 
 
+func _attach_custom_nodes(p: Piece) -> void:
+	if p.visual != null and is_instance_valid(p.visual):
+		p.visual.transform = Transform3D(p.basis, p.centre)
+		p.base_visual_pos = p.centre
+		p.visual.visible = p.intact
+		if p.visual.get_parent() != self:
+			add_child(p.visual)
+	if p.remains != null and is_instance_valid(p.remains):
+		p.remains.transform = Transform3D(p.basis, p.centre)
+		p.remains.visible = not p.intact
+		if p.remains.get_parent() != self:
+			add_child(p.remains)
+
+
 func _make_mesh(p: Piece) -> void:
+	if p.visual != null or p.remains != null:
+		_attach_custom_nodes(p)
+		return
 	if p.intact and is_instance_valid(p.body):
 		var node := MeshInstance3D.new()
 		node.name = "Intact_" + p.id
@@ -941,6 +1157,12 @@ func _finish(s: Shard) -> void:
 
 
 func _run_fx(delta: float) -> void:
+	for piece in _pieces.values():
+		var p := piece as Piece
+		if p.wobble_t > 0.0 and p.visual != null and is_instance_valid(p.visual):
+			p.wobble_t = maxf(0.0, p.wobble_t - delta)
+			var amp := sin(p.wobble_t * 48.0) * (p.wobble_t / 0.24) * 0.22
+			p.visual.position = p.base_visual_pos + p.wobble_dir * amp
 	for list in [_shards, _puffs]:
 		for entry in list:
 			var s := entry as Shard

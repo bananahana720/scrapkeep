@@ -294,6 +294,17 @@ func state_name() -> String:
 	return ["chase", "windup", "lunge", "recover", "call"][state]
 
 
+func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
+	if _dead:
+		return
+	AttackBudget.withdraw(self)
+	state = State.RECOVER
+	_rest = maxf(_rest, seconds)
+	_interrupted_left = maxf(_interrupted_left, seconds)
+	_vaulting = false
+	super(seconds, direction, force)
+
+
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
@@ -307,6 +318,11 @@ func _physics_process(delta: float) -> void:
 		_move(step_dt, Vector3.ZERO)
 		return
 	_cue_advance(step_dt)
+	if _knockdown_left > 0.0:
+		_knockdown_left = maxf(0.0, _knockdown_left - step_dt)
+		AttackBudget.withdraw(self)
+		_move(step_dt, Vector3.ZERO)
+		return
 	_clock += step_dt
 	_age += step_dt
 	_rest = maxf(0.0, _rest - step_dt)

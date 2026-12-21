@@ -41,6 +41,7 @@ static var reduce_flashes := false
 var on_hit: Callable
 var on_shell: Callable
 var on_stop: Callable
+var on_world_hit: Callable
 var on_bounce: Callable
 var on_flight: Callable
 var peak_live := 0
@@ -292,6 +293,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 		var end := to
 		var blocked := false
 		var normal := Vector3.ZERO
+		var wall_collider: Object = null
 		if from.distance_squared_to(to) > 0.000001:
 			_wall_ray.from = from
 			_wall_ray.to = to
@@ -299,6 +301,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 			if not wall.is_empty():
 				end = wall["position"]
 				normal = wall.get("normal", Vector3.ZERO)
+				wall_collider = wall.get("collider", null)
 				blocked = true
 		var bolt_radius: float = float(bolt["radius"])
 		var candidates: Array = index.query_segment(from, end, bolt_radius, QUERY_PAD) if index != null else enemies
@@ -341,6 +344,8 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array
 		if stopped:
 			continue
 		if blocked:
+			if on_world_hit.is_valid():
+				on_world_hit.call(bolt, wall_collider, end, normal)
 			if _glance(bolt, end, normal, before + from.distance_to(end), enemies):
 				survivors.append(bolt)
 				continue

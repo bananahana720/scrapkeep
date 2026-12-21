@@ -29,6 +29,7 @@ const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
@@ -343,6 +344,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	director.threat = def["threat"]
 	director.play_rect = map.play_rect
 	director.terrain = terrain
+	_host_camp_bodies()
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -413,6 +415,102 @@ func _host_destructibles(map) -> void:
 		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
+
+
+func _ensure_destructibles(map):
+	var existing: Variant = ctx.get("destructibles")
+	if is_instance_valid(existing):
+		return existing
+	var pieces := Destructibles.new()
+	pieces.name = "Destructibles"
+	pieces.build({"destructible_rows": []}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
+		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
+	ctx.destructibles = pieces
+	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
+	return pieces
+
+
+func _host_camp_bodies() -> void:
+	if director == null or director.homes.is_empty():
+		return
+	var doors := {}
+	for home in director.homes:
+		var post: Dictionary = director.home_post(home)
+		var at2: Vector2 = post["at"]
+		var yaw_deg: float = float(post["yaw_deg"])
+		var ground_y: float = terrain.height(at2.x, at2.y) if terrain != null else 0.0
+		var door3 := EnemyCampBodies.door_world(String(home.enemy), Vector3(at2.x, ground_y, at2.y), yaw_deg)
+		var fwd3 := EnemyCampBodies.door_forward(String(home.enemy), yaw_deg)
+		doors[String(home.id)] = {"at": Vector2(door3.x, door3.z), "dir": Vector2(fwd3.x, fwd3.z)}
+		if director.home_live(String(home.id)):
+			host_home_body(String(home.id))
+	director.set_home_doors(doors)
+
+
+func host_home_body(home_id: String) -> bool:
+	if director == null or ctx == null or not director.home_live(home_id):
+		return false
+	var home: Dictionary = director.home_row(home_id)
+	if home.is_empty():
+		return false
+	var map = terrain.map()
+	var pieces = _ensure_destructibles(map)
+	var piece_id := "camp_" + home_id
+	if pieces.has_piece(piece_id):
+		return true
+	var enemy_kind := String(home.enemy)
+	var size := EnemyCampBodies.size_for(enemy_kind)
+	var at2: Vector2 = home["at"]
+	var yaw_deg: float = float(home["yaw_deg"])
+	var ground_y: float = terrain.height(at2.x, at2.y) if terrain != null else 0.0
+	var centre := Vector3(at2.x, ground_y + size.y * 0.5, at2.y)
+	var brk: Dictionary = home.get("break", {})
+	var visual: Node3D = EnemyCampBodies.build_visual(enemy_kind, true) if ParkTerrain.draw_regions else null
+	var remains: Node3D = EnemyCampBodies.build_remains(enemy_kind) if ParkTerrain.draw_regions else null
+	var row := {
+		"id": piece_id,
+		"kind": "enemy_camp",
+		"tier": EnemyCampBodies.tier_for(enemy_kind),
+		"at": centre,
+		"size": size,
+		"yaw_deg": yaw_deg,
+		"hp": float(brk.get("hp", 60.0)),
+		"break_by": String(brk.get("by", "")),
+		"scrap_reward": int(brk.get("scrap", 12)),
+		"visual": visual,
+		"remains": remains,
+		"on_break": func(_id: String, at: Vector3) -> void: _on_camp_broken(home_id, at),
+		"on_bounce": func(_id: String, _at: Vector3, normal: Vector3, pre_speed: float) -> void:
+			if ctx != null and ctx.player != null and ctx.player.has_method("bounce_off"):
+				ctx.player.bounce_off(normal, pre_speed),
+		"on_pass": func(_id: String, _at: Vector3, keep_speed: float) -> void:
+			if ctx != null and ctx.player != null and ctx.player.has_method("keep_speed_floor"):
+				ctx.player.keep_speed_floor(keep_speed),
+		"on_hit_fx": func(_id: String, hp_ratio: float, _at: Vector3) -> void:
+			if visual != null and is_instance_valid(visual):
+				EnemyCampBodies.apply_damage_look(visual, hp_ratio),
+	}
+	return bool(pieces.add_piece(row))
+
+
+func _on_camp_broken(home_id: String, at: Vector3) -> void:
+	if director != null:
+		director.break_home(home_id)
+	if is_inside_tree():
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+				continue
+			if String(enemy.get_meta("home_id", "")) != home_id:
+				continue
+			var away: Vector3 = enemy.global_position - at
+			away.y = 0.0
+			var dir := away.normalized() if away.length_squared() > 0.0001 else Vector3.FORWARD
+			if enemy.has_method("knockdown"):
+				enemy.knockdown(3.0, dir + Vector3.UP * 0.35, 16.0)
+			elif enemy.has_method("knock"):
+				enemy.knock(dir + Vector3.UP * 0.35, 16.0)
+	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
+		ctx.events.world_fact.emit("camp_broken", at)
 
 
 func _release_destructibles(immediate := false) -> void:
@@ -935,7 +1033,15 @@ func _step_director(delta: float) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
 	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
-	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z))
+	var home_alive := {}
+	if is_inside_tree():
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+				continue
+			var hid := String(enemy.get_meta("home_id", ""))
+			if hid != "":
+				home_alive[hid] = int(home_alive.get(hid, 0)) + 1
+	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z), home_alive)
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
 	var warnings: Array = director.arrivals
@@ -965,6 +1071,8 @@ func _step_director(delta: float) -> void:
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)
 		if enemy != null:
 			enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
+			if spawn.has("home"):
+				enemy.set_meta("home_id", String(spawn["home"]))
 			locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)
