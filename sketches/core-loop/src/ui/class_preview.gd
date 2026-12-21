@@ -37,8 +37,10 @@ const FOLLOW_LOOK := Vector3(0.0, 0.25, 0.0)
 # How far ahead of the ball each move lands, so the camera holds both.
 const LEAD := {"pylon_engineer": -0.4, "runner_gunner": 0.7, "demolitions_caster": 0.8, "tarn": 0.8, "tally": 0.4,
 	"remembered_cannon": 0.8}
-# How much of the ball's climb the camera takes, so the ground it acts on stays in frame.
+# How much of the ball's climb the camera takes, so the ground it acts on stays in frame. A swing on a cable is the
+# move itself, so the camera goes further up with it.
 const FOLLOW_CLIMB := 0.6
+const CLIMB := {"pylon_engineer": 0.85}
 const FOLLOW_FOV := 41.0
 const FOLLOW_RATE := 5.0
 const WALL_X := -2.8
@@ -613,8 +615,10 @@ func _process(delta: float) -> void:
 
 func _frame(k: float) -> void:
 	var near: Vector3 = SHELL_PORTRAITS.get(def.id, NEAR_OFFSET)
-	var ahead := Vector3(_follow.x + float(LEAD.get(def.id, 0.0)), 1.0 + (_follow.y - 1.0) * FOLLOW_CLIMB, _follow.z)
-	var at := (ball.position + near).lerp(ahead + FOLLOW_OFFSET, k)
+	var ahead := Vector3(_follow.x + float(LEAD.get(def.id, 0.0)), 1.0 + (_follow.y - 1.0) * float(CLIMB.get(def.id, FOLLOW_CLIMB)), _follow.z)
+	# A card wider than it is tall holds the move from closer in, so the pilot reads larger.
+	var reach := clampf(float(_viewport.size.y) / maxf(1.0, _viewport.size.x), 0.8, 1.0)
+	var at := (ball.position + near).lerp(ahead + FOLLOW_OFFSET * reach, k)
 	_camera.fov = lerpf(NEAR_FOV, FOLLOW_FOV, k)
 	_camera.transform = Transform3D(Basis.looking_at((ball.position + NEAR_LOOK).lerp(ahead + FOLLOW_LOOK, k) - at), at)
 	if look_weight > 0.001:
