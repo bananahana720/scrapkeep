@@ -15,7 +15,7 @@ import { frames } from "./lib/play-movie.mjs";
 import { launch, local, root } from "./lib/play-runtime.mjs";
 
 export const STARTS = {
-  lip: { from: [130, 215] },
+  lip: { from: [135, 215] },
   west: { from: [40, 505], toward: [100, 507] },
   warden: { from: [40, 575], toward: [100, 547] },
 };
@@ -33,7 +33,8 @@ Drive it offscreen, one act at a time (see agent-play.mjs --help for the keys):
 --from ${Object.keys(STARTS).join(" | ")} | x,z   where the ball waits (default lip)
 --toward x,z                   what it faces
 --speed 14                     metres a second when it leaves
---wall wide | narrow           which moving wall the hall has`;
+--wall wide | narrow           which moving wall the hall has
+--smooth                       film at ${fps * 2} pictures a second; each act then lasts half as long as it says`;
 
 const point = (text) => {
   const pair = text.split(",").map(Number);
@@ -57,6 +58,7 @@ async function main() {
       toward: { type: "string" },
       speed: { type: "string" },
       wall: { type: "string" },
+      smooth: { type: "boolean" },
       size: { type: "string", default: "1600x900" },
       help: { type: "boolean" },
     },
@@ -77,7 +79,12 @@ async function main() {
   for (const file of ["inputs", "notes"]) writeFileSync(path.join(out, file + ".jsonl"), "");
   const child = launch(out, {
     size: values.size,
-    engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", String(fps)],
+    engine: [
+      "--write-movie",
+      path.join(out, "play.avi"),
+      "--fixed-fps",
+      String(values.smooth ? fps * 2 : fps),
+    ],
     game: ["--agent-play=" + out, "--dev", drive],
   });
   child.unref();
