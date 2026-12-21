@@ -405,6 +405,14 @@ func _primary_title_button() -> Button:
 	return cont if cont != null else button_for("start")
 
 
+func _focus_title_primary() -> void:
+	if _state != "title" or _walking or not _actions.visible or overlay_open():
+		return
+	var primary := _primary_title_button()
+	if primary != null and is_instance_valid(primary) and not primary.disabled:
+		primary.grab_focus()
+
+
 func _page_visible(node) -> bool:
 	return node != null and is_instance_valid(node) and bool(node.visible)
 
@@ -907,9 +915,7 @@ func toggle_help() -> void:
 		_hide_page(_help_node)
 		_actions.visible = true
 		_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
-		var help_button = button_for("help")
-		if help_button != null:
-			help_button.grab_focus()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -933,6 +939,7 @@ func toggle_achievements() -> void:
 		_hide_page(_achievements_node)
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -953,6 +960,7 @@ func toggle_work_orders() -> void:
 		_hide_page(_work_orders_node)
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -975,6 +983,7 @@ func toggle_logbook() -> void:
 		_hide_page(_logbook_node)
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -1013,6 +1022,7 @@ func toggle_settings() -> void:
 		_actions.visible = true
 		_breath_row.visible = false
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -2068,16 +2078,16 @@ func _fade(show: bool) -> void:
 
 func _layout_backdrop() -> void:
 	var title := _state == "title" and _actions.visible and not _walking
-	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
+	var title_menu := _state == "title" and not _walking
 	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = title and not stage_live
+		_dawn_backdrop.visible = title_menu
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
 	_title_sparks.visible = _title_more.visible
 	var width := Wordmark.POSTER_WIDTH if _title_more.visible else Wordmark.COLUMN
 	_veil.anchor_right = width if title else 1.0
-	_veil.color = Wordmark.BACKDROP if title else Color(Palette.CHARCOAL, 0.84)
+	_veil.color = Wordmark.BACKDROP if title else (Color(Palette.CHARCOAL, 0.72) if title_menu else Color(Palette.CHARCOAL, 0.84))
 	if _state == "dead":
 		_veil.color = Color(Palette.CHARCOAL.darkened(0.42), 0.90)
 	_veil.material = _title_shade if title else null
