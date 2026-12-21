@@ -171,6 +171,7 @@ func setup(ctx_ref) -> void:
 	bowl_approach = BowlApproach.new()
 	ctx.root.add_child(bowl_approach)
 	bowl_approach.setup(ctx)
+	ctx.events.stage_entered.connect(_build_trail)
 	activities.sluice_opened.connect(func(row_id: String):
 		if events != null:
 			events.notify_activity(row_id))
@@ -268,6 +269,14 @@ func _process(_delta: float) -> void:
 			contraptions[stage] = c
 			BuildBudget.record(Time.get_ticks_usec() - f0)
 		return
+
+
+func _build_trail(stage: int, _retry: bool) -> void:
+	var planned := {}
+	if BowlApproach.on(ctx):
+		planned = BowlApproach.plan_for(terrain.map_for(stage), terrain.height, terrain.park_rows(stage))
+	survey_posts.build(stage, BowlApproach.taken(planned) if not planned.is_empty() else [])
+	bowl_approach.build(stage, planned)
 
 
 func _add_contraptions(_active_stage := -1) -> void:
