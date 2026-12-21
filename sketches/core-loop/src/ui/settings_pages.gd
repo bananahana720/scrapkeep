@@ -20,13 +20,17 @@ signal back_requested
 const VERBS := ["jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact"]
 const SELECT_ROW := "select_"
 const FIXED := ["roll", "look"]
-const PAGES := ["display", "controls", "look", "feel"]
-const PAGE_WORDS := {"display": "Display", "controls": "Controls", "look": "Look", "feel": "Feel"}
-const FEEL := [
+const PAGES := ["display", "controls", "look", "sound", "feel"]
+const PAGE_WORDS := {"display": "Display", "controls": "Controls", "look": "Look", "sound": "Sound", "feel": "Feel"}
+const SOUND := [
+	{"id": "overall", "bus": "Overall", "words": "Overall volume", "glyph": "overall"},
 	{"id": "music", "bus": "Music", "words": "Music", "glyph": "music"},
 	{"id": "effects", "bus": "SFX", "words": "Effects", "glyph": "effects"},
+]
+const MUTE_ROW := "muted"
+const FEEL := [
 	{"id": "shake", "comfort": "shake", "words": "Screen shake", "glyph": "shake"},
-	{"id": "hitstop", "comfort": "hitstop", "words": "Hit-stop", "glyph": "hitstop"},
+	{"id": "hitstop", "comfort": "hitstop", "words": "Pause on hit", "glyph": "hitstop"},
 ]
 const PUNCH_ROW := SettingsStore.PUNCH
 const PUNCH_LABELS := {"comic": "Comic", "snap": "Snap", "overdrive": "Overdrive"}
@@ -113,6 +117,7 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	_build_display()
 	_build_controls()
 	_build_look()
+	_build_sound()
 	_build_feel()
 	_notice = Label.new()
 	_notice.add_theme_font_override("font", UiFonts.bold())
@@ -209,9 +214,21 @@ func _build_look() -> void:
 		_add_plain(String(spec["id"]), "look")
 
 
+func _build_sound() -> void:
+	for spec in SOUND:
+		var row := VolumeRow.new(spec["bus"], spec["words"], spec["glyph"], WIDTH)
+		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		row.stack(SettingRow.LABEL_H)
+		row.changed.connect(_on_feel.bind(spec))
+		rows[spec["id"]] = row
+		_page_ids["sound"].append(spec["id"])
+		_boxes["sound"].add_child(row)
+	_add_plain(MUTE_ROW, "sound")
+
+
 func _build_feel() -> void:
 	for spec in FEEL:
-		var row := VolumeRow.new(spec["bus"] if spec.has("bus") else spec["comfort"], spec["words"], spec["glyph"], WIDTH)
+		var row := VolumeRow.new(spec["comfort"], spec["words"], spec["glyph"], WIDTH)
 		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		row.stack(SettingRow.LABEL_H)
 		row.changed.connect(_on_feel.bind(spec))
@@ -228,7 +245,12 @@ static func apply_saved(game) -> void:
 	for bus in store.volumes:
 		_set_bus(game, bus, store.volumes[bus])
 	for id in store.comfort:
-		_set_comfort(game, id, store.comfort[id])
+		if id == MUTE_ROW:
+			var audio = game.audio()
+			if audio != null and audio.has_method("set_muted"):
+				audio.set_muted(float(store.comfort[id]) >= 0.5)
+		else:
+			_set_comfort(game, id, store.comfort[id])
 
 
 static func _set_bus(game, bus: String, level: float) -> void:
@@ -260,27 +282,37 @@ func _on_feel(level: float, spec: Dictionary) -> void:
 		audio.play("flow_changed", 0.0, Harmony.ratio(Harmony.pentatonic_step(int(level * 8.0))), "UI")
 
 
-func _show_feel() -> void:
+func _show_sound() -> void:
 	var audio = _game.audio()
+	for spec in SOUND:
+		var level := float(_store().volumes.get(spec["bus"], 1.0))
+		if audio != null:
+			if spec["bus"] == "Overall" and "master_volume" in audio:
+				level = float(audio.master_volume)
+			elif "volumes" in audio:
+				level = float(audio.volumes.get(spec["bus"], level))
+		rows[spec["id"]].show_level(level)
+	var is_muted := float(_store().comfort.get(MUTE_ROW, 0.0)) >= 0.5
+	if audio != null and "muted" in audio:
+		is_muted = bool(audio.muted)
+	rows[MUTE_ROW].show_row("Mute", "On" if is_muted else "Off", SettingRow.ON if is_muted else SettingRow.OFF)
+
+
+func _show_feel() -> void:
+	_show_sound()
 	var juice = _juice(_game)
 	for spec in FEEL:
-		var level: float = 1.0
-		if spec.has("bus"):
-			level = _store().volumes.get(spec["bus"], 1.0)
-			if audio != null and "volumes" in audio:
-				level = audio.volumes.get(spec["bus"], level)
-		else:
-			level = _store().comfort.get(spec["comfort"], 1.0)
-			if juice != null and juice.has_method("comfort"):
-				level = juice.comfort(spec["comfort"])
+		var level: float = _store().comfort.get(spec["comfort"], 1.0)
+		if juice != null and juice.has_method("comfort"):
+			level = juice.comfort(spec["comfort"])
 		rows[spec["id"]].show_level(level)
 	var punch_level: float = _store().punch_level()
 	if juice != null and juice.has_method("comfort"):
 		punch_level = juice.comfort(PUNCH_ROW)
 	var mode := SettingsStore.punch_mode_of(punch_level)
-	rows[PUNCH_ROW].show_row("Feel preset", String(PUNCH_LABELS.get(mode, "Snap")))
+	rows[PUNCH_ROW].show_row("Hit punch", String(PUNCH_LABELS.get(mode, "Snap")))
 	var ceremony = _game.presentation.get("ceremony") if _game.presentation != null else null
-	rows[CARDS_ROW].show_row("Find cards", "short" if ceremony != null and ceremony.short else "full")
+	rows[CARDS_ROW].show_row("Reward cards", "short" if ceremony != null and ceremony.short else "full")
 
 
 func _step_punch(direction: int, wrap: bool) -> void:
@@ -615,6 +647,16 @@ func press(id: String) -> void:
 		"reset":
 			_game.reset_bindings()
 			refresh()
+		MUTE_ROW:
+			var audio = _game.audio()
+			var was_muted := float(_store().comfort.get(MUTE_ROW, 0.0)) >= 0.5
+			if audio != null and "muted" in audio:
+				was_muted = bool(audio.muted)
+			var next_muted := not was_muted
+			_store().set_comfort(MUTE_ROW, 1.0 if next_muted else 0.0)
+			if audio != null and audio.has_method("set_muted"):
+				audio.set_muted(next_muted)
+			_show_sound()
 		PUNCH_ROW:
 			_step_punch(1, true)
 		CARDS_ROW:
