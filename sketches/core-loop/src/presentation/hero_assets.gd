@@ -1199,8 +1199,6 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 		var collar := MeshInstance3D.new()
 		collar.name = "FairleadCollar"
 		collar.mesh = preload("res://src/presentation/craft/enemy_boss_craft.gd").reward_canister_band(0.145, 0.07)
-		# The band is a centimetre thick: an ink line round it is all anyone sees, a black wheel across the pilot's chin.
-		collar.set_meta("no_ink", true)
 		Palette.override_surface(collar, 0, Palette.solid(Palette.BRASS))
 		collar.rotation.x = PI * 0.5
 		collar.position = collar_at

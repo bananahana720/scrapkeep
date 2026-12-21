@@ -380,7 +380,7 @@ func _cutaway() -> void:
 					if mat is ShaderMaterial and (mat as ShaderMaterial).shader.code == BallLooks.CUTAWAY_SHADER:
 						cut_lined += 1
 						var cut := line as ShaderMaterial
-						window_ok = window_ok and cut.shader.code.contains("keep_within") and cut.get_meta("ink_role") == "pilot"
+						window_ok = window_ok and cut.shader.code.contains("if (facing > window) {") and cut.get_meta("ink_role") == "pilot"
 						for key in InkOutline.CUT_PARAMETERS:
 							var want = (mat as ShaderMaterial).get_shader_parameter(key)
 							window_ok = window_ok and (want == null or cut.get_shader_parameter(key) == want)

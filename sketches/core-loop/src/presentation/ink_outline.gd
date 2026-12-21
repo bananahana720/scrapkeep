@@ -77,20 +77,14 @@ const CUT_UNIFORMS := """uniform float window = 0.76;
 uniform bool held = false;
 uniform vec3 centre_at = vec3(0.0);
 uniform vec3 centre_local = vec3(0.0);
-uniform float keep_within = 0.0;
 uniform float tube = 0.0;
-uniform bool back_is_kit = false;
 uniform float seat_back_top = 9.0;
-uniform float back_above = -0.08;
-uniform float back_behind = 0.05;
-varying vec3 local_pos;
 varying float model_scale;
 varying vec3 from_centre;
 varying vec3 to_camera;"""
 const CUT_VERTEX_IN := """if (VERTEX.y > seat_back_top && VERTEX.y < -0.05 && abs(VERTEX.x) < 0.26 && VERTEX.z > 0.13 && VERTEX.z < 0.27) {
 		VERTEX.y = seat_back_top;
-	}
-	local_pos = VERTEX;"""
+	}"""
 const CUT_VERTEX_OUT := """model_scale = length(MODEL_MATRIX[0].xyz);
 	vec3 centre = held ? centre_at : (MODEL_MATRIX * vec4(centre_local, 1.0)).xyz;
 	from_centre = (INV_VIEW_MATRIX * vec4(at, 1.0)).xyz - centre;
@@ -102,16 +96,12 @@ const CUT_FRAGMENT := """float facing = dot(normalize(from_centre), normalize(to
 		float across = length(from_centre / model_scale - axis * along);
 		facing = along > 0.0 ? sqrt(max(0.0, 1.0 - (across / tube) * (across / tube))) : -1.0;
 	}
-	vec3 seat_pos = local_pos - centre_local;
-	bool cockpit = length(from_centre) < keep_within * model_scale;
-	if (cockpit && back_is_kit && seat_pos.y > back_above && seat_pos.z > back_behind) {
-		cockpit = false;
-	}
-	if (!cockpit && facing > window) {
+	// The window keeps the cockpit's parts but not their lines. A line is drawn from back faces, which lie deeper than
+	// the front that was cut: for a part at the cockpit's edge it would fill the window as a solid black shape.
+	if (facing > window) {
 		discard;
 	}"""
-const CUT_PARAMETERS := ["window", "held", "centre_at", "centre_local", "keep_within", "tube", "back_is_kit", "seat_back_top",
-	"back_above", "back_behind"]
+const CUT_PARAMETERS := ["window", "held", "centre_at", "centre_local", "tube", "seat_back_top"]
 
 static var enabled := true
 static var _shaders := {}
