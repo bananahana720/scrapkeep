@@ -1,11 +1,13 @@
 extends RefCounted
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
+const River := preload("res://src/presentation/brindle_river.gd")
 const BowlLighting := preload("res://src/presentation/arena_bowl_lighting.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -180,10 +182,29 @@ static func build(arena: Node3D) -> Node3D:
 	phase_rim.build(_rim_mesh_cache)
 	arena.add_child(dressing)
 	builder._surfaces(arena)
+	River.new().build(arena)
 	return dressing
 
 
 static func bind_yard(arena: Node3D) -> BowlLighting:
+	var dress := arena.get_node_or_null("ArenaBowlDress")
+	if dress != null:
+		for part in arena.get_children():
+			if part.get_meta("bowl_surface", "") in ["Mast", "Crossbar", "Ramp", "Kicker", "RimWall"] or part.name.begins_with("KickerWedge"):
+				ClearViewProps.mark(part)
+		for label in ["RimRepairs", "BankCopperCourses", "PourSpouts", "CraneRails"]:
+			ClearViewProps.mark(dress.get_node(label))
+		for stone in dress.get_node("SpillwayRimStone").get_children():
+			var rock: Mesh = stone.multimesh.mesh
+			for i in rock.get_surface_count():
+				rock.surface_set_material(i, ClearViewProps.material(rock.surface_get_material(i)))
+	# The decorative riser has no collider. Seat its lip below the
+	# ball centre, keeping the full width of the outlet and flange.
+	for post: MeshInstance3D in arena.find_children("VentNozzle_*", "MeshInstance3D", false, false):
+		var bounds := post.get_aabb()
+		post.scale.y = 0.8 / bounds.size.y
+		post.global_position.y = arena.ground(post.global_position) - bounds.position.y * post.scale.y
+		ClearViewProps.mark(post)
 	var events = arena.get_parent().get("events") if arena.get_parent() != null else null
 	var yard = arena.get_node_or_null("ArenaBowlDress/FleetYard")
 	if yard != null:
@@ -372,7 +393,9 @@ func _surfaces(arena: Node3D) -> void:
 	for view: MeshInstance3D in arena.get_children().filter(func(n): return n is MeshInstance3D):
 		match view.get_meta("bowl_surface", ""):
 			"Floor": view.material_override = floor_mat
-			"Bank": view.material_override = bank_mat
+			"Bank":
+				view.material_override = bank_mat
+				River.line_bank(view)
 			"RimWall":
 				view.material_override = wall_mat
 				var ribs := IndustrialKit.new()
@@ -422,6 +445,8 @@ func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> 
 	kit.paint.set_material(Props.weathered_material(Palette.SAND, 0.7, 0.12))
 	var mesh := kit.steel.commit()
 	kit.paint.commit(mesh)
+	for i in mesh.get_surface_count():
+		mesh.surface_set_material(i, ClearViewProps.material(mesh.surface_get_material(i)))
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = mesh

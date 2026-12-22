@@ -106,12 +106,39 @@ static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array,
 			var clear_r := maxf(float(enemy.get("radius")) if enemy.get("radius") != null else 0.8, 0.8)
 			if hit_dist > cam_to_ball + 0.5 and hit_dist < target_dist - clear_r:
 				continue
+		# A marked grapple handle can sit just off the hull centre. A
+		# visible, reachable handle wins even against a sticky body lock.
+		if enemy.has_meta("grapple_handles"):
+			var handle := _handle(enemy.get_meta("grapple_handles"), space, from, forward, ball, reach)
+			if not handle.is_empty():
+				kit.lock_body = null
+				return handle
 		kit.lock_body = enemy
 		var away := ball - target_pos
 		return {"state": Augments.AIM_BODY, "point": target_pos,
 			"normal": away.normalized() if away.length() > 0.01 else Vector3.UP, "body": enemy}
 	kit.lock_body = null
 	return {}
+
+
+static func _handle(handles: Array, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3,
+		ball: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var limit := deg_to_rad(10.0)
+	for handle in handles:
+		if not is_instance_valid(handle) or (handle.collision_layer & Augments.GRAPPLE_HANDLE_MASK) == 0:
+			continue
+		var point: Vector3 = handle.global_position
+		var angle := forward.angle_to(point - from)
+		if angle > limit or ball.distance_to(point) > reach or forward.dot(point - ball) <= 0.0:
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, point, Augments.WORLD_MASK)).is_empty():
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, point, Augments.WORLD_MASK)).is_empty():
+			continue
+		limit = angle
+		best = {"state": Augments.AIM_ASSIST, "point": point, "normal": point.direction_to(ball), "body": handle}
+	return best
 
 
 static func warden_guarded(aim: Dictionary) -> bool:
