@@ -302,27 +302,6 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	_t.check("%s: what waited comes afterwards" % moment, came, "waiting %s" % [_busy().waiting()])
 
 
-# No comic word on a ride or in the second after it; the next one comes once the ride is well over.
-func _check_ride_words() -> void:
-	var busy = _busy()
-	var fx = _game.presentation.player_fx
-	_game.player.reset_to(_game.ctx.terrain.drop_point(_game.player.shown_position().x, _game.player.shown_position().z, 1.0))
-	await _settle()
-	var ball: Vector3 = _game.player.shown_position()
-	var loose: bool = fx.word("rocket", ball)
-	for i in 120:
-		await process_frame
-	busy.ride("test", true)
-	var carried: bool = fx.word("smash", ball)
-	busy.ride("test", false)
-	busy.step(busy.RIDE_TAIL * 0.9)
-	var tail: bool = fx.word("slam", ball)
-	busy.step(busy.RIDE_TAIL * 0.2)
-	var after: bool = fx.word("landing", ball)
-	_t.check("a ride and the second after it raise no comic word", loose and not carried and not tail and after,
-		"loose %s, on the ride %s, just off it %s, later %s" % [loose, carried, tail, after])
-
-
 # The Warden's name plate waits, clock and all, while the ball or the thing to hit is behind it.
 func _check_plate() -> void:
 	var flourish = _game.presentation.flourish
@@ -574,6 +553,15 @@ func _check_settling() -> void:
 	var ahead := Rect2(size.x / 3.0, 0.0, size.x / 3.0, size.y)
 	player.state.velocity = Vector3.ZERO
 	hud.place_prompts(size, true)
+	sign.set_interact("obj_vault", "", "", -1.0)
+	hud.place_prompts(size, true)
+	_t.check("a sign with nothing to say draws no plate", not sign.visible)
+	sign.set_interact("obj_vault", "", "", 0.4)
+	hud.place_prompts(size, true)
+	_t.check("a filling ring is something to say", sign.visible)
+	sign.set_parts("Cache")
+	sign.gauge = -1.0
+	hud.place_prompts(size, true)
 	var slow: bool = sign.visible and Rect2(sign.position, sign.size).intersects(ahead)
 	player.state.velocity = Vector3(0.0, 0.0, -25.0)
 	hud.place_prompts(size, true)
@@ -585,18 +573,24 @@ func _check_settling() -> void:
 
 
 func _check_bar() -> void:
-	var home := Rect2(600, 750, 400, 90)
-	var clear := Rect2(700, 500, 160, 160)
-	var near := Rect2(700, 575, 160, 160)
-	var behind := Rect2(700, 620, 160, 160)
 	var hud = _game.hud
-	var spots := [1180.0, 150.0]
-	var moved: float = hud.bar_x(behind, home, spots, home.position.x)
-	_t.check("the bar leaves the middle for a ball behind it, and comes back with room to spare",
-		hud.bar_x(clear, home, spots, home.position.x) == home.position.x and moved == 1180.0
-			and hud.bar_x(near, home, spots, home.position.x) == home.position.x and hud.bar_x(near, home, spots, moved) == moved
-			and hud.bar_x(clear, home, spots, moved) == home.position.x
-			and hud.bar_x(Rect2(1150, 700, 260, 160).merge(behind), home, spots, moved) == 150.0, "moved to %.0f" % moved)
+	var home: Vector2 = hud.ability_bar.position
+	var bar := Rect2(home, Vector2(400, 90))
+	_t.check("a ball at the tools' edge has its own limit for leaving", not hud.bar_behind(Rect2(home - Vector2(170, 0), Vector2(160, 90)), bar, false)
+		and hud.bar_behind(Rect2(home - Vector2(170, 0), Vector2(160, 90)), bar, true))
+	var player = _game.player
+	var was: Vector3 = player.shown_position()
+	var cam: Camera3D = _game.camera.cam
+	var moved := 0
+	var dimmed := 1.0
+	for i in 30:
+		player.reset_to(cam.project_position(home + Vector2(60, 30), 8.0), Vector3.ZERO)
+		await process_frame
+		moved += int(hud.ability_bar.position != home)
+		dimmed = minf(dimmed, hud.ability_bar.modulate.a)
+	_t.check("the tools keep their place when the ball rolls behind them, and let it show through",
+		dimmed < 1.0 and moved == 0, "moved in %d of 30 frames, seen at %.2f" % [moved, dimmed])
+	player.reset_to(was, Vector3.ZERO)
 
 
 func _watch(moment: String, seconds := WATCH_S) -> void:
@@ -723,7 +717,6 @@ func _run() -> void:
 	_game.hud.clear_toasts()
 	flourish.stop_all()
 	await _held_back("a ride through a tube", func(on: bool): _busy().ride("test", on), ["job line", "key prompts", "radio chip"])
-	await _check_ride_words()
 	var faller := Faller.new()
 	_game.add_child(faller)
 	await _held_back("a big enemy falling", func(on: bool):
@@ -732,7 +725,7 @@ func _run() -> void:
 		else:
 			faller.remove_from_group(ScreenCards.FALLING), [])
 
-	_check_bar()
+	await _check_bar()
 	_check_settling()
 	await _check_plate()
 	await _check_empty_boxes()

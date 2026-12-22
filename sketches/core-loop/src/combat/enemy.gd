@@ -182,6 +182,8 @@ const CROWD_HITS := [
 var _hit_profile := SOLO_HIT
 var _flash := 0.0
 var _strike_frames := 0
+# How long the strike's red light still burns after its blow cost the ball something.
+var _strike_held := 0.0
 var _dead := false
 var _material: StandardMaterial3D
 var _base_color := Palette.RUST
@@ -282,6 +284,8 @@ var lod_tier := LodTier.NEAR
 var pooled_archetype := false
 var has_combat_mark := false
 var is_swarm := false
+# True while something holds this machine in the air. It neither walks nor strikes, and a line on it bears a ball's weight.
+var hangs := false
 var _is_priority := false
 var _movement_index: RefCounted
 var _spatial_cx := SPATIAL_UNSET
@@ -671,6 +675,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
+	hangs = false
 	_clear_rank()
 	_spec_armour = String(spec_ref.get("armour", ""))
 	_refresh_priority()
@@ -1828,7 +1833,15 @@ func _update_flash(delta: float) -> void:
 		sync_shader_instances()
 	if _material == null and _shader_instances.is_empty():
 		return
-	if _strike_frames > 0:
+	if _strike_held > 0.0:
+		_strike_held -= delta
+		_strike_frames = 0
+		if _flash <= 0.0:
+			if _strike_held > 0.0:
+				_show_strike()
+			else:
+				_apply_rest_look()
+	elif _strike_frames > 0:
 		_strike_frames -= 1
 		if _flash <= 0.0:
 			_show_strike()
@@ -1838,6 +1851,13 @@ func _update_flash(delta: float) -> void:
 		_strike_frames = 0
 		if _flash <= 0.0:
 			_apply_rest_look()
+
+
+# Its blow cost the ball something: the red light of the strike stays, so the eye finds who it was.
+func hold_strike_light(seconds: float) -> void:
+	_strike_held = seconds
+	if _flash <= 0.0 and not is_proxy_rendered():
+		_show_strike()
 
 
 func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
@@ -1860,11 +1880,12 @@ func flash_amount() -> float:
 
 
 func strike_flashing() -> bool:
-	return _flash <= 0.0 and (_strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
+	return _flash <= 0.0 and (_strike_held > 0.0 or _strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
 
 func _settle_look() -> void:
 	_flash = 0.0
+	_strike_held = 0.0
 	_strike_frames = STRIKE_DONE
 	_update_flash(0.0)
 
@@ -2202,7 +2223,7 @@ func _dress_bake() -> void:
 func _refresh_priority() -> void:
 	# Vaults and site rogues use their fitted distance models. Only crew
 	# signals, active boss rigs and elite emblems need full-time animation.
-	_is_priority = kind in ["warden", "miniboss", "crew_fitter"] \
+	_is_priority = hangs or kind in ["warden", "miniboss", "crew_fitter"] \
 		or leads_pack or kind in _Roster.PACK_LEADERS or _spec_armour == _EliteAffixes.PLATED \
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
@@ -2796,8 +2817,36 @@ func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 			_sync_step_rate()
 
 
+# Whoever holds it calls this every tick. `velocity` tells how fast it is carried.
+func hang(at: Vector3, lean: Basis, delta: float) -> void:
+	if _dead:
+		return
+	if not hangs:
+		hangs = true
+		_refresh_priority()
+		set_lod_tier(LodTier.NEAR)
+		_sync_step_rate()
+	velocity = (at - global_position) / delta if delta > 0.0 else Vector3.ZERO
+	_knock = Vector3.ZERO
+	global_transform = Transform3D(lean, at)
+	_dangle(delta)
+
+
+func unhang(thrown: Vector3) -> void:
+	if not hangs:
+		return
+	hangs = false
+	global_basis = Basis.IDENTITY
+	velocity = thrown
+	_refresh_priority()
+
+
+func _dangle(_delta: float) -> void:
+	pass
+
+
 func should_step_lod(delta: float) -> float:
-	if _hitstop_frozen or _dead:
+	if _hitstop_frozen or _dead or hangs:
 		return 0.0
 	_flush_soa_clocks()
 	if _lod_mode == LodStepMode.MANUAL_TICK:
