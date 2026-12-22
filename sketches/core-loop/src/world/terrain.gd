@@ -13,6 +13,7 @@ const DigDeep := preload("res://src/world/map_dig_deep.gd")
 const HighdraftCrown := preload("res://src/world/map_highdraft_crown.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Scatter := preload("res://src/world/scatter.gd")
+const Flora := preload("res://src/world/flora.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -118,6 +119,7 @@ const SWAP_METER_FRAMES := 120
 var publish: Callable
 var _threaded: Array[bool] = []
 var _perches := {}
+var _plants := {}		# stage index -> its Flora
 var _perch_ahead := {}
 var _perch_patch := {}
 
@@ -355,6 +357,7 @@ func _on_park_built(i: int) -> void:
 	if maps[i] is ParkMap:
 		ParkRecipes.build_placed(_roots[i], maps[i].park, _park_floor_at.bind(_heights[i], _placement_holes[i], _under[i]), publish, _threaded[i], maps[i].line_within)
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
+	_plants[i] = Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1))
 	_perch_read_ahead(i)
 	_show_render()
 	stage_built.emit(i + 1)
@@ -522,6 +525,14 @@ class Reaper extends Node:
 
 func geometry_root(index: int) -> Node3D:
 	return _roots[_ensure(index)]
+
+
+# The plants of a stage give way to a rolling ball; returns where shrubs broke.
+func roll_through_plants(index: int, centre: Vector3, radius: float, velocity: Vector3) -> Array[Vector3]:
+	var plants = _plants.get(index - 1)
+	if is_instance_valid(plants):
+		return plants.roll_through(centre, radius, velocity)
+	return [] as Array[Vector3]
 
 
 func height(x: float, z: float) -> float:

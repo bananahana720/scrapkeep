@@ -12,6 +12,8 @@ const Reach := preload("res://src/world/map_reach.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
+const DUST_SHADER := preload("res://assets/shaders/air_dust.gdshader")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const KIT_PATH := "res://assets/models/world_one/clutter_kit.glb"
 const ROUTES := "res://src/world/reach_routes.json"
 const KIT_ORDER := ["rock_a", "rock_b", "rock_c", "slab_a", "slab_b", "plate_a", "plate_b", "stub_a", "tuft_a", "tuft_b"]
@@ -129,7 +131,7 @@ func _build_stage(defer := false) -> void:
 	_ground = ctx.terrain.ground_callable(stage)
 	if planned.is_empty() and not from_worker:
 		var map = ctx.terrain.map_for(stage)
-		planned = plan(map_rows(map), keepouts(map, stage), _ground, seed_value, _flags())
+		planned = plan(map_rows(map), keepouts(map, stage), _ground, seed_value, _flags(map_id))
 	_keep(key, planned)
 	if defer and Terrain.worker_builds() and not from_kept:
 		_queue_batches(planned)
@@ -139,7 +141,6 @@ func _build_stage(defer := false) -> void:
 		_build_props(planned)
 	if planned.has("dust"):
 		_dust = _batch("DustMotes", _quad(Vector2.ONE), planned.dust, Palette.SAND, true)
-		_dust.material_override.set_shader_parameter("opacity", 0.025)
 		_air_materials.append(_dust.material_override)
 	if planned.has("streaks"):
 		var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), planned.streaks, Palette.SAND, true)
@@ -219,7 +220,6 @@ func _run_batch_step(step: Dictionary) -> void:
 			_batch("BrokenRock", _broken_rock, _pending_planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
 		"dust":
 			_dust = _batch("DustMotes", _quad(Vector2.ONE), _pending_planned.dust, Palette.SAND, true)
-			_dust.material_override.set_shader_parameter("opacity", 0.025)
 			_air_materials.append(_dust.material_override)
 		"streaks":
 			var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), _pending_planned.streaks, Palette.SAND, true)
@@ -264,9 +264,12 @@ func _clear_children() -> void:
 func _key(stage: int, root: Node3D) -> Array:
 	return [stage, ctx.stages.of(stage).map, Preset.current, root.get_instance_id()]
 
-func _flags() -> Dictionary:
+func _flags(park := "") -> Dictionary:
 	var preset: Dictionary = Preset.PRESETS[Preset.current]
-	return {"props": preset.get("set_dressing", false), "dust": preset.get("air_motes", false), "streaks": preset.get("air_streaks", false)}
+	# A park with a gallery is under rock: no wind, so neither dust nor sand hangs or runs in its air.
+	var open_air: bool = not ParkDefs.FLOOR_PATCHES.get(park, {}).has("gallery")
+	return {"props": preset.get("set_dressing", false), "dust": open_air and preset.get("air_motes", false),
+		"streaks": open_air and preset.get("air_streaks", false)}
 
 static func map_rows(map) -> Dictionary:
 	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map)}
@@ -307,7 +310,7 @@ func _prepare_next() -> void:
 	var keep := keepouts(map, next)
 	var ground: Callable = terrain.ground_callable(next)
 	var seed_next: int = String(ctx.stages.of(next).map).hash()
-	var flags := _flags()
+	var flags := _flags(String(ctx.stages.of(next).map))
 	var out := {}
 	var stop := [false]
 	_prep = {"key": key, "out": out, "stop": stop,
@@ -683,6 +686,8 @@ func _batch(label: String, mesh: Mesh, buffer: PackedFloat32Array, color: Color,
 	multi.buffer = buffer
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/shaders/target_air.gdshader") if air else preload("res://assets/shaders/target_dressing.gdshader")
+	if label == "DustMotes":
+		material.shader = DUST_SHADER
 	material.set_shader_parameter("base_color", color)
 	var view := MultiMeshInstance3D.new()
 	view.name = label

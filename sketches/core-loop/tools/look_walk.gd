@@ -192,11 +192,13 @@ func _serve(terrain) -> void:
 # image <name> <absolute path>    set a global shader texture from a picture on disk
 # at <x> <z> [heading]            a new stop
 # snap [stop]...                  draw these stops again, or all of them
-# view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
+# view <x> <y> <z> <heading> <pitch> [fov] [frames]   stills from a free camera, y above the ground there;
+#                              frames > 1 saves that many in a row, for what moves
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
 # hide <node name>...             takes these nodes out of the picture until "show"
 # lens                            where the lens is, how deep in the solid, what cuts the rock, which sky
 # cost <node name>...             what these nodes cost at the last stop, drawn and hidden in turn
+# run <script path> [word]...     calls its static run(game, terrain, words)
 func _obey(order: PackedStringArray, terrain) -> String:
 	if order.is_empty():
 		return ""
@@ -234,6 +236,13 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return "take %d" % take
 		"view":
 			return await _view(order.slice(1), terrain)
+		"run":
+			# Compiled from the file as it is now: load() would hand back the first copy it read.
+			var script := GDScript.new()
+			script.source_code = FileAccess.get_file_as_string(order[1])
+			if script.source_code.is_empty() or script.reload() != OK:
+				return "failed: run %s" % order[1]
+			return str(await script.call("run", game, terrain, order.slice(2)))
 		"what":
 			var key := ""
 			if order.size() > 3:
@@ -320,11 +329,18 @@ func _view(row: PackedStringArray, terrain) -> String:
 	await RenderingServer.frame_post_draw
 	var id := "view%02d" % views
 	views += 1
-	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
 	rays[id] = [free.global_transform, free.fov]
+	var names := PackedStringArray()
+	var frames := int(number[6]) if number.size() > 6 else 1
+	for i in frames:
+		if i > 0:
+			await RenderingServer.frame_post_draw
+		var file := "%s.jpg" % id if frames == 1 else "%s-%d.jpg" % [id, i]
+		root.get_texture().get_image().save_jpg(out.path_join(file), 0.96)
+		names.append(file)
 	lens.current = true
 	free.queue_free()
-	return "%s.jpg" % id
+	return " ".join(names)
 
 
 # Rolls along the foot of a wall with the lens pressed into it, one picture for every 60th of a second.

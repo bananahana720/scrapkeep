@@ -15,7 +15,6 @@ uniform float arc_rate = 0.4;
 uniform float arc_phase = 0.0;
 uniform float arc_time = 0.0;
 uniform vec3 debris_size = vec3(0.8, 0.8, 2.0);
-uniform float flutter_amp = 0.0;
 uniform float near_fade_start = 16.0;
 uniform float near_fade_end = 9.0;
 uniform float far_fade_start = 190.0;
@@ -73,13 +72,6 @@ void vertex() {
 	float s_mult = v_is_spark > 0.5 ? (0.48 + seed * 0.28) : (0.78 + seed * 0.56);
 	vec3 local_v = VERTEX * (debris_size * s_mult);
 	vec3 local_n = NORMAL;
-
-	if (flutter_amp > 0.001 && v_is_spark < 0.5) {
-		float tail = clamp(VERTEX.z + 0.5, 0.0, 1.0);
-		float wave = sin(arc_time * 9.5 + seed * 23.0 + VERTEX.z * 5.2);
-		local_v.x += wave * flutter_amp * tail * tail;
-		local_v.y += cos(arc_time * 7.2 + seed * 17.0 + VERTEX.z * 4.0) * flutter_amp * 0.55 * tail;
-	}
 
 	if (v_is_spark < 0.5) {
 		mat3 spin = rot_axis(fwd, arc_time * (2.4 + seed * 3.2) + seed * 6.2831853);
