@@ -115,6 +115,7 @@ func build(w) -> void:
 		_block(_wave, Vector3(2.6, 0.5, 4.2), Vector3(2.5 * i - 8.75, height, 0), _white)
 	for i in 3:
 		var span := Node3D.new()
+		span.name = "Trestle%d" % i
 		add_child(span)
 		span.position = Vector3(-31.0 - i * 10.0, 21.0 + i * 1.3, -34.0 - i * 4.0)
 		span.rotation.y = -0.38
