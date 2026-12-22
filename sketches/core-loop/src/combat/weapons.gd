@@ -222,7 +222,9 @@ const LANE_DAMAGE := 30.0
 # what the crash does, and how long a machine hangs on a wall.
 const BALE_SIZE := 1.8
 const BALE_SPIN := 9.0
-const TIE_SPEED := 48.0
+const TIE_SPEED := 38.0
+const TIE_ARC := 0.6
+const TIE_ARC_TOP := 9.0
 const TIE_SECONDS := 2.0
 const TIE_FRESH_S := 3.0
 const TIE_TRAIL_S := 0.08

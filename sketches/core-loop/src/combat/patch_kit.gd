@@ -147,6 +147,8 @@ func _fly(f: Dictionary, delta: float) -> bool:
 	if float(f["left"]) <= 0.0:
 		return false
 	_trail(f, body.global_position, delta)
+	# It flies high over the ball, where the player sees it, and comes down on the target.
+	way.y += minf(Vector2(way.x, way.z).length() * Weapons.TIE_ARC, Weapons.TIE_ARC_TOP)
 	if f["bale"]:
 		body.global_position += way.normalized() * Weapons.TIE_SPEED * delta
 		body.rotate(Vector3.RIGHT, Weapons.BALE_SPIN * delta)
