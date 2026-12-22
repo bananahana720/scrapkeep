@@ -28,7 +28,9 @@ Tap 1 to pick Sable, then choose a kit by number. Move with WASD. Shift boosts a
 
 Hold keys or LMB, RMB, MMB for seconds. Use + to combine. Tap releases after 0.1 s.
 Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug on act for ball position.
-Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is used.
+Use "aim 900 400 over 0.3 while W" to turn the view until that screen pixel is in the middle.
+Start accepts --save <folder or reach name>, --size 1600x900 and --fps 60 for judging motion. Only a copy is used.
+trace.csv has one row per physics tick: film frame, ball place, speed, hook. Events of the line stand between the rows.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -48,6 +50,7 @@ async function main() {
     options: {
       session: { type: "string" },
       size: { type: "string", default: "1600x900" },
+      fps: { type: "string", default: String(fps) },
       save: { type: "string" },
       stage: { type: "string" },
       debug: { type: "boolean", default: false },
@@ -64,6 +67,7 @@ async function main() {
   const timeoutMs = 300000;
   if (cmd === "start") {
     parseSize(values.size);
+    if (!["30", "60", "90"].includes(values.fps)) throw new Error("Use --fps 30, 60 or 90");
     const src = values.save && savePath(values.save);
     mkdirSync(local, { recursive: true });
     mkdirSync(out);
@@ -71,13 +75,13 @@ async function main() {
     for (const file of ["inputs", "notes"]) writeFileSync(path.join(out, file + ".jsonl"), "");
     const child = launch(out, {
       size: values.size,
-      engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", String(fps)],
+      engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", values.fps],
       game: ["--agent-play=" + out],
     });
     child.unref();
     try {
       await waitForReady(out, { timeoutMs, pid: child.pid });
-      const first = await pictures(out, { size: values.size });
+      const first = await pictures(out, { size: values.size, fps: +values.fps });
       writeFileSync(cursor, JSON.stringify(first));
       console.log(first.final);
     } catch (e) {
@@ -88,7 +92,8 @@ async function main() {
   }
   const prev = JSON.parse(readFileSync(cursor));
   const played = prev.played ?? prev.total;
-  const at = played / fps;
+  const rate = prev.fps ?? fps;
+  const at = played / rate;
   if (cmd === "stop") {
     const { pid } = JSON.parse(readFileSync(path.join(out, "ready.json")));
     if (isPidAlive(pid)) {
@@ -105,7 +110,7 @@ async function main() {
     return console.log(at.toFixed(2) + " s");
   }
   if (cmd !== "act") throw new Error(help);
-  const steps = parseInputs(input);
+  const steps = parseInputs(input, rate);
   const size = parseSize(prev.size);
   for (const { click } of steps) {
     if (click && (click[0] >= size.width || click[1] >= size.height))
@@ -115,11 +120,11 @@ async function main() {
   const response = await sendMailboxRequest(
     out,
     { steps, debug: values.debug },
-    { timeoutMs: timeoutMs + ((duration * 1000) / fps) * 5 },
+    { timeoutMs: timeoutMs + ((duration * 1000) / rate) * 5 },
   );
   // quirk: The game has advanced even if the AVI writer is still buffering a picture.
   prev.played = played + duration;
-  record("inputs", { at, end: prev.played / fps, input });
+  record("inputs", { at, end: prev.played / rate, input });
   writeFileSync(cursor, JSON.stringify(prev));
   try {
     const result = await pictures(out, prev);
