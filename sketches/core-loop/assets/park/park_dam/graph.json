@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "cff996154455b7b0dfe0319c775d1651ef89925d915a39713b52431d0315bb89",
+  "bake_sha256": "b3bf170a5e30dca7159f9368054961453b2be434f75d1333a628ec9b322be3c4",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,20 +9,23 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1126248,
+  "bytes": 1127557,
   "edges": 307742,
+  "files": {
+    "deposits.bin": "c66be34ac3dab0c5e22d7e908eb03c4448263496161ae9970608ce9ae4e841ec"
+  },
   "first_failed": "",
   "flags": {
     "deck": 12,
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4028,
+    "sight_ok": 4031,
     "under": 0
   },
-  "full_visit_m": 1909,
-  "full_visit_ratio": "1.743",
-  "graph_sha256": "fdc71d63eb54904725ee0304440649db57368bf018a796a4d5b06d1146669457",
+  "full_visit_m": 1772,
+  "full_visit_ratio": "1.618",
+  "graph_sha256": "cbe24aff4fcda5a3e532709fbd85ab0e97abfde6afac95a67b9b3d06f2ad43dd",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2427,
@@ -73,7 +76,7 @@
       ],
       "id": "rim_cache",
       "kind": "cracked_cache",
-      "nearest_door": 363,
+      "nearest_door": 226,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -183,7 +186,7 @@
       ],
       "id": "gallery_valve",
       "kind": "valve",
-      "nearest_door": 363,
+      "nearest_door": 226,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [],
@@ -230,10 +233,10 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.743
+      "value": 1.618
     }
   ],
-  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
+  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
   "zones": {
     "anchors": [
       {
@@ -245,7 +248,7 @@
         "viable": false
       },
       {
-        "cost": 1103.5,
+        "cost": 1103.4,
         "d_landmark": 195.7,
         "name": "service_ledge",
         "on_route": false,
@@ -319,9 +322,9 @@
     ],
     "count": 114,
     "crossings": {
-      "drop": 79,
+      "drop": 74,
       "ride": 9,
-      "walk": 194
+      "walk": 199
     },
     "hidden": [
       {
