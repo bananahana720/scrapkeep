@@ -10,6 +10,7 @@ const Game := preload("res://src/game.gd")
 const Director := preload("res://src/world/director.gd")
 const SmashKits := preload("res://src/world/smash_kits.gd")
 const T := preload("res://tests/support/t.gd")
+const Destructibles := preload("res://src/world/destructibles.gd")
 
 const STAGE := 4
 const NESTS := ["cinder_burrowers", "gallery_lamps", "drift_drill_crews", "barge_bore_crew",
@@ -43,10 +44,29 @@ func _run() -> void:
 	await _check_short_cut()
 	await _check_lamp()
 	await _check_walker()
+	await _check_reap()
 	_game.queue_free()
 	await process_frame
 	await process_frame
 	quit(_t.verdict())
+
+
+# A stage cleared before its models have joined the tree takes them with it.
+func _check_reap() -> void:
+	var row: Dictionary = {}
+	for at: Dictionary in _game.ctx.terrain.map().park.destructible_rows:
+		if at["id"] == "sink_lamp_1":
+			row = at
+	var built: Dictionary = SmashKits.rows([row], Callable(_game.ctx.terrain, "height"), true)[0]
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build({"destructible_rows": [built]}, {})
+	_t.check("its models are still waiting to join", built.visual.get_parent() == null and built.remains.get_parent() == null)
+	pieces.prepare_reap()
+	await process_frame
+	await process_frame
+	_t.check("clearing the stage frees the waiting models", not is_instance_valid(built.visual) and not is_instance_valid(built.remains))
+	pieces.queue_free()
 
 
 func _ticks(n: int) -> void:

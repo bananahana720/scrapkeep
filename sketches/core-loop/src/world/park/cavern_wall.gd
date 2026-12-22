@@ -11,8 +11,9 @@ const LIP_UP_M := 1.6
 const BACK_M := 4.0
 ## Each end rises out of the floor over this arc, so no end is a blunt edge.
 const TAPER_DEG := 14.0
-const ROCK := Color("2a2b31")
-const ROCK_LIGHT := Color("3b3b42")
+# Warm dark rock: cold blue in this cave means water.
+const ROCK := Color("2e2824")
+const ROCK_LIGHT := Color("41372f")
 
 
 static func place(parent: Node3D, label: String, centre_xz: Vector2, ground: Callable, radius: float, arc: Vector2,
@@ -93,7 +94,13 @@ static func _rings(centre: Vector3, ground: Callable, radius: float, arc: Vector
 static func _material() -> Material:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.9
 	mat.metallic = 0.02
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The chase camera backs through anything thinner than its framing distance: the rock is drawn
+	# from the room's side only, and dissolves where the lens is against it.
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	mat.distance_fade_min_distance = 5.0
+	mat.distance_fade_max_distance = 9.0
 	return mat

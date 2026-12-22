@@ -97,6 +97,17 @@ func _strike(id: String) -> void:
 	_dest().hit_piece(id, "ram", 1000.0, _dest().bounds_of(id).get_center(), Vector3.FORWARD, 14.0)
 
 
+func _rolls_away() -> bool:
+	var from: Vector3 = _game.player.ball_position()
+	for dir: Vector3 in [Vector3.BACK, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD]:
+		_game.player.reset_to(from, dir * 12.0)
+		await _ticks(60)
+		var to: Vector3 = _game.player.ball_position()
+		if Vector2(to.x - from.x, to.z - from.z).length() > 4.0:
+			return true
+	return false
+
+
 func _check_resting(slab: int) -> void:
 	var stuck: Array = []
 	var pushed := 0
