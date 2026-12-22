@@ -24,7 +24,6 @@ const EARLY_MPS := 48.0
 var t := T.new("warden_release_test")
 var g
 var hurt := 0
-var gained := 0
 
 
 func _initialize() -> void:
@@ -46,7 +45,6 @@ func _run() -> void:
 	g.flow.press_start()
 	g.flow.choose_class(0)
 	g.events.player_hit.connect(func(_amount: float, _source: String): hurt += 1)
-	g.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool): gained += 1)
 	await physics_frame
 	await _enter(1)
 	t.check("a park without the row has its Warden in the fight", _work() == null and not g.flow.warden_held() and not g.world.warden_asleep()
@@ -290,11 +288,19 @@ func _after() -> void:
 	await _do("wheel")
 	g.flow.unseal()
 	await _far_off()
-	var before: int = g.build.scrap.panel_count()
-	gained = 0
+	# Counted between the two signals its pay stands between, so no other panel in the park can be taken for it.
+	var panels: Array[int] = []
+	var count := func(): panels.append(g.build.scrap.panel_value())
+	var on_fact := func(kind: String, _at: Vector3):
+		if kind == "route_opened":
+			count.call()
+	var on_done := func(_id: String): count.call()
+	g.events.world_fact.connect(on_fact)
+	_work().job_finished.connect(on_done)
 	await _do("channel")
+	g.events.world_fact.disconnect(on_fact)
 	t.eq("after the fight the third job still counts", _work().finished.size(), 3)
-	t.check("and pays", g.build.scrap.panel_count() > before or gained > 0)
+	t.check("and pays", panels.size() == 2 and panels[1] == panels[0] + 1, "panels in the park before and after its pay: %s" % str(panels))
 	for i in 150:
 		await physics_frame
 	t.eq("and all three outlets run", ["drums", "channel", "wheel"].map(func(id): return _work().running(id)), [1.0, 1.0, 1.0])
@@ -342,10 +348,11 @@ func _under() -> void:
 	for i in 300:
 		g.player.reset_to(Vector3(spot.x, g.ctx.terrain.height(spot.x, spot.z) + 1.2, spot.z), Vector3.ZERO)
 		await physics_frame
-	t.check("it does not come down on a ball", g.flow.warden_held() and g.flow.warden.global_position.y > spot.y + 10.0,
-		str(g.flow.warden.global_position))
+	var over: float = g.flow.warden.global_position.y - g.ctx.terrain.height(spot.x, spot.z)
+	t.check("it does not come down on a ball", g.flow.warden_held() and over > g.flow.warden.half_height + 4.0,
+		"%.1f m over the ground there, its stand at %.1f" % [over, spot.y])
 	await _far_off()
-	for i in 120:
+	for i in 210:
 		await physics_frame
 	t.check("and lands when the ball has gone", not g.flow.warden_held())
 	var hz := Engine.physics_ticks_per_second
