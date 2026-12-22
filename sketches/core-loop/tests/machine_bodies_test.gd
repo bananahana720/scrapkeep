@@ -22,6 +22,12 @@ const ANSWERS := {
 # Metres from the ball at which each starts a blow by itself.
 const CLOSE := {"chaser": 8.0, "lobber": 15.0}
 
+const SLOPE := 14.0
+const WHEEL_GAP := 0.08
+# More than Combat.HORDE_NEAR_CAP: from there on a crowd saves on whoever is not nearest.
+const CROWD := 28
+const NEAR := 12
+
 var _game
 var _t := T.new("machine_bodies_test")
 
@@ -85,6 +91,8 @@ func _run() -> void:
 		await _answers(kind)
 	for kind in ["chaser", "lobber"]:
 		await _faces_alike(kind)
+		await _stands_on_a_slope(kind)
+	await _all_move()
 	await _throw()
 	await _interrupted()
 	await _reduced_motion()
@@ -163,8 +171,6 @@ func _faces_alike(kind: String) -> void:
 	var enemy := await _spawn(kind)
 	await _frames(45)
 	var near: Transform3D = enemy.machine.global_transform
-	enemy.set_lod_horde_context(12, true)
-	_t.check("%s keeps moving among many others" % kind, enemy.machine.is_physics_processing())
 	enemy.set_proxy_rendered(true)
 	var crowd: InstanceBuffer = enemy.soa_proxy_buffer()
 	if _t.check("%s goes into the crowd's draw" % kind, crowd != null):
@@ -174,6 +180,61 @@ func _faces_alike(kind: String) -> void:
 		_t.near("%s faces the same way near and far" % kind, rad_to_deg(turned), 0.0, 3.0)
 		_t.check("%s faces the ball from the crowd" % kind, -far.basis.z.dot(to_ball) > 0.9, str(-far.basis.z.dot(to_ball)))
 	enemy.free()
+
+
+# The collision body stays upright on a slope. What is drawn stands on it with every wheel.
+func _stands_on_a_slope(kind: String) -> void:
+	var slab := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(90.0, 1.0, 90.0)
+	shape.shape = box
+	slab.add_child(shape)
+	root.add_child(slab)
+	var up := Vector3.UP.rotated(Vector3.BACK, deg_to_rad(SLOPE))
+	var top: Vector3 = _game.player.ball_position() + Vector3(20.0, 60.0, 0.0)
+	slab.global_transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(SLOPE)), top - up * 0.5)
+	var enemy = _game.combat.spawn_enemy(kind, top + Vector3.UP * 3.0)
+	for i in 120:
+		if enemy.is_on_floor():
+			break
+		await physics_frame
+	await _frames(45)
+	var row := MachineBody.stock(kind)
+	var bones: Skeleton3D = enemy.machine.skeleton
+	var off := []
+	for i in row.names.size():
+		if row.rolls[i] > 0.0:
+			var hub := bones.global_transform * bones.get_bone_global_pose(bones.find_bone(row.names[i])).origin
+			off.append(snappedf((hub - top).dot(up) - row.rolls[i], 0.001))
+	_t.check("%s has all its wheels on a slope of %d degrees" % [kind, SLOPE],
+		enemy.is_on_floor() and off.size() >= 4 and off.all(func(gap): return absf(gap) < WHEEL_GAP), "metres off the ground: %s" % [off])
+	enemy.free()
+	slab.free()
+
+
+# In a big fight every machine that is drawn whole plays its poses, not only the nearest few.
+func _all_move() -> void:
+	var ball: Vector3 = _game.player.ball_position()
+	var near: Array[Enemy] = []
+	for i in CROWD:
+		var close := i < NEAR
+		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / (NEAR if close else CROWD - NEAR))
+		var at := ball + way * (22.0 if close else 34.0)
+		var enemy: Enemy = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x, at.z, 2.1))
+		if close:
+			near.append(enemy)
+	await _frames(30)
+	for enemy in near:
+		enemy.machine.answer("wave")
+	var still := near.duplicate()
+	for i in 90:
+		await physics_frame
+		still = still.filter(func(enemy): return enemy.machine.clip == "rest")
+	_t.check("the nearest %d of %d are drawn whole" % [NEAR, CROWD], near.all(func(enemy): return not enemy.is_proxy_rendered()))
+	_t.check("all of them take up a new pose within a second", still.is_empty(), "%d stood frozen" % still.size())
+	for enemy in get_nodes_in_group("enemy"):
+		enemy.free()
 
 
 # The stones lie in the bucket until the blow, leave from its mouth at the top of the swing and are
