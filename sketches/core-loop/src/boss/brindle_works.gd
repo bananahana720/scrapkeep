@@ -13,21 +13,38 @@ const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const Toss := preload("res://src/boss/crate_toss.gd")
+const Lamp := preload("res://src/combat/warning_lamp.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EJECT_MARK_LIVE := 0.3
 const BANK_LIVE := 5.0
 const BANK_RUNOFF := 2.25
 const RESIDUAL_HEAT := 2.2
 const BANK_GAP := 3.1
 const BANK_LEAD := 1.5
+const CUT_STEP_S := 0.05
+const CUT_MAX_S := 5.0
 const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
 const VENT_NEAR := 8.0
 const QUOTAS := [0, 4, 4, 6]
 const WALL_NEAR := 5.0
+const LAMP_BOW := Vector3(0.0, 5.1, -6.2)
+const LAMP_FURNACE := Vector3(0.0, 16.2, 3.0)
+const LAMP_HOLD := Vector3(3.2, 5.1, -3.0)
+const LAMP_SCOOTER := Vector3(0.0, 1.5, -1.5)
+const NEAR_SPEED := 17.0
+const FLEE_SPEED := 23.0
+const FLEE_S := 1.5
+const SPIN_S := 0.7
+const HONK_NEAR := 14.0
 # A crash is baited, never given away: shorter than this and he has not charged at all.
 const RUN_UP := 16.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
+var toss := Toss.new()
+# One caged lamp above the root of each tool that hits: both cranes, the bow, the furnace, the hold, the scooter.
+var _lamps := {}
 var vents: Array[Node3D] = []
 var opened := 0
 var _lined_up: Node3D
@@ -50,6 +67,7 @@ var _lighting
 var _sight: View
 var _jibs: Array[Node3D] = []
 var _mist := 0.0
+var _honk := 0.0
 var _jet := 0
 var _cases: Array[Node3D] = []
 var _stool: MeshInstance3D
@@ -70,6 +88,13 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		bundle.build(ctx.events, _river.dress_part if _river != null else Callable())
 		loads.append(bundle)
 	_hull = ship.hull
+	add_child(toss)
+	toss.build(burst)
+	for i in 2:
+		_lamps["crane_%d" % i] = Lamp.fit(ship, Requisition.CRANE_PIVOTS[i] + Vector3.UP * 0.35, 1.5)
+	_lamps["charge"] = Lamp.fit(ship, LAMP_BOW, 1.9)
+	_lamps["slag"] = Lamp.fit(ship, LAMP_FURNACE, 1.9)
+	_lamps["crate"] = Lamp.fit(ship, LAMP_HOLD, 1.5)
 	for degrees in arena.VENT_ANGLES:
 		var vent := _mount(self, VALVE)
 		vent.name = "Quench"
@@ -103,6 +128,11 @@ func _mount(host: Node3D, scene: PackedScene) -> Node3D:
 
 func enter(phase: int) -> void:
 	hits = 0
+	toss.close()
+	for tool in _lamps:
+		if is_instance_valid(_lamps[tool]):
+			_lamps[tool].quiet()
+			_lamps[tool].visible = not tool.begins_with("crane") or phase == 1
 	if phase == 1:
 		_hull.set_meta(Augments.HANDLES, loads)
 	elif _hull != null and _hull.has_meta(Augments.HANDLES):
@@ -356,6 +386,7 @@ func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
 		scooter.add_child(body)
 	var model := _mount(carrier, SCOOTER)
 	model.position.y = -0.7
+	_lamps["scooter"] = Lamp.fit(scooter, LAMP_SCOOTER, 0.9)
 	for id in ["Wheel_F", "Wheel_R"]:
 		_wheels.append(model.find_child(id, true, false))
 	_stool = model.find_child("Seat", true, false)
@@ -460,7 +491,26 @@ func shutdown() -> void:
 		_audio.play_at("slammed", mouth(), -1.0, 0.64, "SFX", "womp")
 
 
+# The lamp of the tool behind this blow. One that sweeps or runs keeps its lamp to the end of its way.
+func _warn_lamp(mark) -> void:
+	var id: String = mark.attack_id
+	var tool := "slag" if id.begins_with("slag") else ("scooter" if id == "charge" and _lamps.has("scooter") else id)
+	if _lamps.has(tool) and is_instance_valid(_lamps[tool]):
+		_lamps[tool].watch(mark, id.begins_with("crane") or id == "charge")
+
+
+func step_lamps(delta: float) -> void:
+	for lamp in _lamps.values():
+		if is_instance_valid(lamp):
+			lamp.step(delta)
+
+
+func lamp(tool: String) -> Node3D:
+	return _lamps.get(tool)
+
+
 func signal_order(mark) -> void:
+	_warn_lamp(mark)
 	if _river != null:
 		_river.chair.warn(mark.warn_seconds)
 	if _audio != null and mark.attack_id == "slag_ring_bank":
@@ -550,8 +600,15 @@ static func in_lane(p: Vector3, from: Vector3, heading: Vector3, half: float, wi
 	return offset.dot(heading) >= -half and absf(offset.dot(heading.cross(Vector3.UP))) <= width + 0.7
 
 
-# Booms under the running hull break up. They cost him nothing and count for nobody.
+# Booms, ramps and kickers under the running hull break up. They cost him nothing and count for nobody.
 func plough(at: Vector3, heading: Vector3, half: float, width: float, target: Dictionary) -> void:
+	for middle in get_parent().smash(at, heading, Vector2(width, half)):
+		_burst.call(self, "slam_dust", middle, 26)
+		_burst.call(self, "slam_ring", middle, 22)
+		_burst.call(self, "brass_spark", middle, 30)
+		_scatter(middle, heading)
+		if _audio != null:
+			_audio.play_at("slammed", middle, 0.0, 0.62, "SFX", "smash_crack")
 	for jib in _jibs:
 		if not jib.visible or jib == target.get("part"):
 			continue
@@ -560,6 +617,25 @@ func plough(at: Vector3, heading: Vector3, half: float, width: float, target: Di
 			if in_lane(p, at, heading, half, width) and (p - at).dot(heading) <= half:
 				crush({"part": jib, "at": p})
 				break
+
+
+# The sheet iron flies ahead of the bow.
+func _scatter(middle: Vector3, heading: Vector3) -> void:
+	if MotionPrefs.reduced_motion:
+		return
+	for i in 7:
+		var sheet := MeshInstance3D.new()
+		var plate := BoxMesh.new()
+		plate.size = Vector3(1.4 + 0.5 * (i % 3), 0.14, 2.6 - 0.4 * (i % 2))
+		sheet.mesh = plate
+		sheet.material_override = Palette.solid(Palette.RUST if i % 2 == 0 else Palette.CHARCOAL)
+		add_child(sheet)
+		var side := heading.cross(Vector3.UP) * (i - 3.0) * 2.4
+		var launch := heading * (13.0 + 2.0 * (i % 3)) + side + Vector3.UP * (8.0 + 1.5 * (i % 4))
+		var spin := Vector3(1.0, 0.4 * (i - 3.0), 0.7).normalized()
+		sheet.create_tween().tween_method(func(t: float):
+			sheet.global_transform = Transform3D(Basis(spin, 7.0 * t), middle + side * 0.3 + launch * t + Vector3.DOWN * 13.0 * t * t), 0.0, 1.5, 1.5)
+		sheet.create_tween().tween_callback(sheet.queue_free).set_delay(1.5)
 
 
 static func travel_to_rim(arena, from: Vector3, heading: Vector3) -> float:
@@ -583,6 +659,7 @@ static func pull_up(arena, from: Vector3, heading: Vector3, length: float, half:
 # Where a run ends. One that would pull up a few metres short of the wall runs on into it: from the
 # ball the two look the same, so both have to crash.
 static func run_out(arena, from: Vector3, heading: Vector3, length: float, half: Vector2, into_wall: bool, shortest: float, clear: float) -> Dictionary:
+	heading = past_masts(arena, from, heading, length, half)
 	var to_wall := travel_to_rim(arena, from, heading)
 	if not into_wall:
 		length = pull_up(arena, from, heading, length, half, shortest, to_wall - clear)
@@ -593,6 +670,16 @@ static func run_out(arena, from: Vector3, heading: Vector3, length: float, half:
 	return line
 
 
+# The nearest line that leaves every mast beside the hull.
+static func past_masts(arena, from: Vector3, heading: Vector3, length: float, half: Vector2) -> Vector3:
+	for step in 40:
+		for side: float in [1.0, -1.0]:
+			var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step))
+			if arena.lane_misses_masts(from, turned, length, half):
+				return turned
+	return heading
+
+
 # A run at the wall keeps the wall: it digs in up to two metres deeper or swings its line, a little to
 # miss the scenery, further when he is parked at the wall and has no run-up.
 static func clear_wall(arena, from: Vector3, heading: Vector3, half: Vector2) -> Dictionary:
@@ -601,7 +688,8 @@ static func clear_wall(arena, from: Vector3, heading: Vector3, half: Vector2) ->
 			var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step * 2.0))
 			for deeper in 3:
 				var length: float = travel_to_rim(arena, from, turned) + deeper
-				if length >= RUN_UP and arena.stands_clear(from + turned * length, turned, half):
+				if length >= RUN_UP and arena.lane_misses_masts(from, turned, length, half) \
+						and arena.stands_clear(from + turned * length, turned, half):
 					return {"heading": turned, "length": length}
 	return {"heading": heading, "length": travel_to_rim(arena, from, heading)}
 
@@ -624,26 +712,23 @@ static func bank_ready(phase: int, elapsed: float) -> bool:
 	return since_launch >= 0.0 and (phase == 3 or (phase == 4 and since_launch < 2.0 * (Rules.SLAG_WARN + BANK_LIVE + BANK_GAP)))
 
 
-# A straight lead runs into the wall on a fast bank ride. The bow can
-# still cut across the bowl. Solve once at commitment, including the tell.
-static func intercept(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn: float, reach: float, fallback: Vector3) -> Vector3:
-	var radius: float = arena.radius_of(ball)
-	var angle: float = arena.angle_of(ball)
-	var speed: float = velocity.dot(arena.tangent(angle))
-	if radius < arena.FLOOR_R - 4.0 or absf(speed) < maxf(12.0, 0.9 * velocity.length()):
-		return fallback
-	speed = clampf(speed, -28.0, 28.0)
-	var start := warn
-	var end: float = warn + 2.0 * arena.BANK_R / Rules.CHARGE_SPEED
-	# At the upper bound the bow has travelled the whole diameter.
-	for i in 10:
-		var time := (start + end) * 0.5
-		var spot: Vector3 = arena.point_at(angle + speed * time / radius, radius)
-		if (spot - from).slide(Vector3.UP).length() > reach + Rules.CHARGE_SPEED * (time - warn):
-			start = time
+# Where a run that starts in `warn` seconds meets a ball that keeps its line at the speed it has. Nothing
+# rolls through his hull, so a ball coming at him is met where it would touch.
+static func cut_off(arena, ball: Vector3, velocity: Vector3, from: Vector3, warn: float, reach: float, body: float) -> Vector3:
+	var meets := func(time: float) -> bool:
+		var gap := (ahead(arena, ball, velocity, time) - from).slide(Vector3.UP).length()
+		return gap <= body or (time >= warn and gap <= reach + Rules.CHARGE_SPEED * (time - warn))
+	var late := 0.0
+	while late < CUT_MAX_S and not meets.call(late):
+		late += CUT_STEP_S
+	var early := maxf(0.0, late - CUT_STEP_S)
+	for i in 6:
+		var mid := (early + late) * 0.5
+		if meets.call(mid):
+			late = mid
 		else:
-			end = time
-	return arena.point_at(angle + speed * end / radius, radius)
+			early = mid
+	return ahead(arena, ball, velocity, late)
 
 
 # Follow the tangent around the bank rather than projecting straight
@@ -675,6 +760,22 @@ func sweep_line(pivot: Vector3, ball: Vector3, velocity: Vector3) -> Vector3:
 	return (at - pivot).slide(Vector3.UP)
 
 
+# Where the ball will be if it keeps its line: straight across the floor, round the bowl on the bank.
+static func ahead(arena, ball: Vector3, velocity: Vector3, seconds: float) -> Vector3:
+	var flat := velocity.slide(Vector3.UP)
+	var radius: float = arena.radius_of(ball)
+	var straight := ball + flat * seconds
+	if radius > arena.FLOOR_R - 4.0:
+		var angle: float = arena.angle_of(ball)
+		var along: float = flat.dot(arena.tangent(angle))
+		var climb: float = flat.dot(arena.dir(angle))
+		var out := clampf(radius + climb * seconds * 0.5, arena.FLOOR_R - 6.0, arena.BANK_R - 3.0)
+		if climb > -6.0:
+			return arena.point_at(angle + along * seconds / maxf(radius, 1.0), out)
+	var r := minf(arena.radius_of(straight), arena.BANK_R - 3.0)
+	return arena.point_at(arena.angle_of(straight), r)
+
+
 static func sweep_band(distance: float) -> Vector2:
 	# Run the carriage out along the jib before the tell. The marked
 	# strip stays the same width and remains fixed once committed.
@@ -703,12 +804,42 @@ static func landing(arena, ball: Vector3, velocity: Vector3) -> float:
 	return angle + travel / Rules.SCOOTER_RING + side * 0.34
 
 
+# One full turn on the spot of the bump, slowing down as it comes round.
+static func spin_out(eject: Dictionary, clock: float) -> float:
+	var since: float = clock - float(eject.get("spun_at", -INF))
+	if since >= SPIN_S or MotionPrefs.reduced_motion:
+		return 0.0
+	return TAU * (1.0 - pow(1.0 - since / SPIN_S, 2.0))
+
+
+# He looks over his shoulder at a ball that comes close, and leans on the horn. Closer is quicker and shriller.
+func honk(at: Vector3, ball: Vector3, delta: float) -> void:
+	_honk -= delta
+	var gap := at.distance_to(ball)
+	if gap > HONK_NEAR or _honk > 0.0:
+		return
+	var fear := 1.0 - gap / HONK_NEAR
+	_honk = lerpf(0.9, 0.28, fear)
+	_burst.call(self, "steam_puff", at + Vector3.UP * 1.4, 4)
+	if _audio != null:
+		_audio.play_at("boss_attack_telegraphed", at, -5.0, 1.5 + 0.6 * fear, "SFX", "tele_charge_wall")
+
+
+func about_turn(at: Vector3) -> void:
+	_burst.call(self, "slam_dust", at, 12)
+	_burst.call(self, "brass_spark", at, 10)
+	if _audio != null:
+		_audio.play_at("slammed", at, -4.0, 1.7, "SFX", "womp")
+
+
 static func pace(eject: Dictionary, clock: float, phase_clock: float, gap: float) -> float:
 	var burn: float = float(eject.get("boost_until", -1.0)) - clock
 	if burn > 0.0:
-		return lerpf(21.0, 26.0, smoothstep(0.0, 0.75, burn))
-	var speed := lerpf(22.0, Rules.SCOOTER_SPEED, maxf(smoothstep(9.0, 18.0, gap), smoothstep(18.0, 36.0, phase_clock)))
-	speed = lerpf(speed, Rules.SCOOTER_MIN_SPEED, impatience(phase_clock))
+		return float(eject.get("flee", FLEE_SPEED)) * lerpf(0.8, 1.0, smoothstep(0.0, 0.6, burn))
+	# With the ball on his tail he can just outrun a cruise. That lasts one good breath, then he is winded.
+	var winded := maxf(smoothstep(9.0, 18.0, gap), smoothstep(6.0, 16.0, phase_clock))
+	var speed := lerpf(NEAR_SPEED, Rules.SCOOTER_SPEED, winded)
+	speed = lerpf(speed, Rules.SCOOTER_MIN_SPEED, smoothstep(20.0, 30.0, phase_clock))
 	if clock < eject.get("slow_until", -1.0):
 		speed = maxf(Rules.SCOOTER_MIN_SPEED, speed * Rules.SCOOTER_SLOW)
 	return speed

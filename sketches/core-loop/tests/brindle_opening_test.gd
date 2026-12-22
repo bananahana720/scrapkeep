@@ -172,8 +172,8 @@ func _stops() -> void:
 						if not run.into_wall:
 							moved = maxf(moved, absf(length - minf(asked, wall)))
 							if T.plant_active("--plant-shy-stop"):
-								length = wall - 1.0
-							if wall - length <= Works.WALL_NEAR:
+								length = Works.travel_to_rim(arena, from, heading) - 1.0
+							if Works.travel_to_rim(arena, from, heading) - length <= Works.WALL_NEAR:
 								shy += 1
 						else:
 							into += 1

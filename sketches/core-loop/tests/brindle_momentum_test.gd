@@ -112,6 +112,11 @@ func _judge(hz: int, id: String, roll: Dictionary) -> void:
 
 # The planar speed along the starting line, tick by tick.
 func _roll(id: String, roll: Dictionary, touch: bool) -> Array:
+	# A catch wins the fight, and the next roll needs a new one.
+	if _game.flow.state_name() != "boss":
+		Harness.start_run(_game)
+		Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
+		await physics_frame
 	_game.flow.retry_stage()
 	_game.run.heal(1000.0)
 	await physics_frame

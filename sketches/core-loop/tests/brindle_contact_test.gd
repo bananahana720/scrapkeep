@@ -66,6 +66,10 @@ func _run() -> void:
 
 func _land() -> void:
 	_defeats = 0
+	# The victory of the last catch leaves the bowl on its own clock.
+	if _game.flow.state_name() != "boss":
+		Harness.start_run(_game)
+		Harness.enter(_game, Vector3.RIGHT * 18.0)
 	_boss.exit_arena()
 	_boss.enter_arena(Vector3.RIGHT * 18.0)
 	Harness.put_ball(_game, _boss.arena.point_at(0.5, 20.0, 1.02))

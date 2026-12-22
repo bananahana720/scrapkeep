@@ -450,16 +450,18 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 				if h.attack_id.begins_with("preview"):
 					continue
 				mark = h
-				match phase:
-					1:
-						at = h.centre + Arena.dir((h.a_from + h.a_to) * 0.5) * (h.r_in + h.r_out) * 0.5
-					2:
-						at = h.centre + Vector3.RIGHT * (h.r_in + h.r_out) * 0.5
-					3:
-						at = h.centre + h.heading * (h.length * 0.65)
-				at.y = _boss.arena.ground(at) + 1.0
 				break
-		elif not _hits.is_empty() or mark.is_done():
+		if mark != null and is_instance_valid(mark) and (mark.aiming() or mark.age <= mark.aim_seconds + 1.5 / hz):
+			# The empty edge still slides. The ball waits where it stops.
+			match phase:
+				1:
+					at = mark.centre + Arena.dir((mark.a_from + mark.a_to) * 0.5) * (mark.r_in + mark.r_out) * 0.5
+				2:
+					at = mark.centre + Vector3.RIGHT * (mark.r_in + mark.r_out) * 0.5
+				3:
+					at = mark.centre + mark.heading * (mark.length * 0.65)
+			at.y = _boss.arena.ground(at) + 1.0
+		elif mark != null and (not _hits.is_empty() or mark.is_done()):
 			break
 	_game.run.fight_scale_hook = scale_hook
 	var cost: float = _game.run.max_hp - _game.run.hp - missing
