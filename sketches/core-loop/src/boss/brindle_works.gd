@@ -2,7 +2,6 @@ extends Node3D
 
 signal struck(part: String, broken: bool)
 
-const Rider := preload("res://src/presentation/brindle_rider.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const View := preload("res://src/boss/brindle_view.gd")
@@ -279,7 +278,7 @@ func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
 func settle_seat(scooter: Node3D, elapsed: float) -> void:
 	if elapsed > 2.5:
 		return
-	var rider := scooter.get_node_or_null("Admiral") as Rider
+	var rider = scooter.get_node_or_null("Admiral")
 	if rider == null:
 		return
 	var travel := smoothstep(0.0, 0.22, elapsed) * (1.0 - smoothstep(1.15, 2.4, elapsed))
