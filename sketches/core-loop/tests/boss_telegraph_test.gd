@@ -26,6 +26,7 @@ var _boss
 var _failures := 0
 var _rewinds: Array[float] = []
 var _lifts: Array[float] = []
+var _cranes_until := 0.0
 var _started := false
 var _hits := {"crane": [], "slag": [], "charge": []}
 var _announced: Array = []
@@ -74,6 +75,8 @@ func _physics_process(_delta: float) -> bool:
 		if phase > 0:
 			_boss.jump_to_phase(phase + 1)
 		var until: float = _boss.clock + PHASE_SECONDS[phase]
+		if phase == 0:
+			_cranes_until = until
 		while _boss.clock < until:
 			_expose()
 			_boss.advance(DT)
@@ -139,10 +142,12 @@ func _ahead(id: String, seconds: float) -> float:
 
 
 func _finish() -> void:
-	var on_time := _lifts.size() == _rewinds.size() and _lifts.size() >= 2
-	for i in mini(_lifts.size(), _rewinds.size()):
-		on_time = on_time and absf(_lifts[i] - _rewinds[i]) < 2.0 * DT
-	_report("loads rise after a complete rewind", on_time, "loads %s, expected %s" % [_lifts, _rewinds])
+	# A sweep still turning when the watch ends has not come to its lift yet.
+	var due: Array[float] = _rewinds.filter(func(at: float): return at < _cranes_until - DT)
+	var on_time := _lifts.size() == due.size() and _lifts.size() >= 2
+	for i in mini(_lifts.size(), due.size()):
+		on_time = on_time and absf(_lifts[i] - due[i]) < 2.0 * DT
+	_report("loads rise after a complete rewind", on_time, "loads %s, expected %s" % [_lifts, due])
 	_report("cued follow-ups", _cued["slag"] >= 1 and _cued["charge"] >= 1 and _short_cued == 0,
 		"%d Furnace reprises and %d Scuttle hook turns, %d drawn under %.1f s"
 			% [_cued["slag"], _cued["charge"], _short_cued, FightPhases.CUED_WARN])

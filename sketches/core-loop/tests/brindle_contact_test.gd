@@ -3,6 +3,7 @@ extends SceneTree
 # a corner of the long box meets the ball 3.58 m from its centre, a wheel pushed at matching speed
 # makes no ram at all, and a blast from two metres away is not a catch.
 # PLANT --plant-soft-scooter -> [90 Hz every side of the scooter is a catch]
+# PLANT --plant-bowled-through -> [90 Hz a hard ram never bowls through him]
 # PLANT --plant-far-catch -> [a blow without contact never catches him]
 
 const Game := preload("res://src/game.gd")
@@ -12,6 +13,8 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const T := preload("res://tests/support/t.gd")
 const STEP := 15
 const CLOSING := 10.0
+# Fast enough that the ball bowls light bodies over and rolls on through them. He is not one.
+const HARD := 26.0
 
 var _t := T.new("brindle_contact_test")
 var _game
@@ -48,6 +51,11 @@ func _run() -> void:
 				missed.append(bearing)
 		_t.check("%d Hz every side of the scooter is a catch" % hz, missed.is_empty(),
 			"%d bearings, missed %s" % [bearings.size(), missed])
+		var through := []
+		for bearing in [0, 90, 180, 270]:
+			if not await _ram(hz, bearing, HARD):
+				through.append(bearing)
+		_t.check("%d Hz a hard ram never bowls through him" % hz, through.is_empty(), "missed %s" % [through])
 	Engine.physics_ticks_per_second = 90
 	_t.check("riding on his tyre without a ram is a catch", await _ride(90), "")
 	await _far()
@@ -86,16 +94,18 @@ func _caught() -> bool:
 	return _defeats > 0
 
 
-func _ram(hz: int, bearing: int) -> bool:
+func _ram(hz: int, bearing: int, closing := CLOSING) -> bool:
 	await _land()
 	var off := _ahead().rotated(Vector3.UP, deg_to_rad(bearing))
-	_put(off * 5.0, _ahead() * _boss.scooter_speed() - off * CLOSING)
+	_put(off * 5.0, _ahead() * _boss.scooter_speed() - off * closing)
+	if closing == HARD and T.plant_active("--plant-bowled-through"):
+		_game.player.exceptions.hold(_boss.scooter)
 	for i in roundi(1.2 * hz):
 		if not is_instance_valid(_boss.scooter):
 			# The victory of an earlier bearing closed the arena. Ram this one again.
-			return await _ram(hz, bearing)
+			return await _ram(hz, bearing, closing)
 		var toward: Vector3 = (_boss.scooter.global_position - _game.player.ball_position()).slide(Vector3.UP).normalized()
-		var v: Vector3 = _ahead() * _boss.scooter_speed() + toward * CLOSING
+		var v: Vector3 = _ahead() * _boss.scooter_speed() + toward * closing
 		v.y = _game.player.state.velocity.y
 		_game.player.body().set_live_velocity(v)
 		_boss.advance(1.0 / hz)
