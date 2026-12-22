@@ -1,10 +1,14 @@
 extends RefCounted
 
+const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
+
 # Only drawn Crown stages open these scenes. GLBs stand on the deck,
 # whereas Destructibles locates both states at the live box centre.
 static func model(part: String) -> Node3D:
 	var scene := load("res://assets/models/world_three/crown_%s.glb" % part) as PackedScene
-	return scene.instantiate() as Node3D
+	var root := scene.instantiate() as Node3D
+	Bodies.apply_surfaces(root, 3, false)
+	return root
 
 
 static func centred(part: String, half_height: float) -> Node3D:

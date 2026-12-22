@@ -1,8 +1,8 @@
 {
-  "bake_sha256": "b7e41aa08bb63d0f40169a3870be18bcb84a628a8d246c2962d71ebd706a21d1",
+  "bake_sha256": "d85c10933d558a61b32481069be575a96f31149ad8cf3f28c5a8788f17d30610",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 794433,
+  "bytes": 794052,
   "edges": 307271,
   "first_failed": "",
   "flags": {
@@ -15,13 +15,13 @@
   },
   "full_visit_m": 1904,
   "full_visit_ratio": "2.109",
-  "graph_sha256": "9943ed36bcb02b7acaa2a975f5ae56b8cfb465932b5fab6d07c26ad8ac313006",
+  "graph_sha256": "ad6ac0b1158b91a5bf2fc592e79e434bd79bcd95d644da5cc84e339b4dd15a70",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 4093,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "51b264b69451c329c9a8c6af7f48fa3d1d5db0bc70dbe4c0d9ca49efa04ceb0b",
+  "park_sha256": "8350a430b3ef501a5c4d48a6cdafa730b57fe8b9042b8ba5de82b7970907c82d",
   "pockets": [
     {
       "clear_ring": [],
@@ -297,6 +297,14 @@
         "viable": true
       },
       {
+        "cost": 538.8,
+        "d_landmark": 458.0,
+        "name": "west_bench_pad",
+        "on_route": false,
+        "rank": 3,
+        "viable": true
+      },
+      {
         "cost": 526.2,
         "d_landmark": 480.3,
         "name": "switchback_camp",
@@ -321,11 +329,11 @@
         "viable": false
       }
     ],
-    "count": 99,
+    "count": 100,
     "crossings": {
       "drop": 74,
       "ride": 9,
-      "walk": 162
+      "walk": 163
     },
     "hidden": [
       {
