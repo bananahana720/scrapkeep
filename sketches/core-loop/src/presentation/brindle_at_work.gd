@@ -29,7 +29,12 @@ func setup(context) -> void:
 		_enter(ctx.terrain.stage)
 
 
-# Whether the player hooked him out of his wreck. Decides coat, moves and ticket.
+# Whether the player hooked him out of his wreck. The run does not keep that yet, so he counts as saved.
+func _was_hooked() -> bool:
+	return true
+
+
+# Shows the other version of him on the spot: coat, moves and ticket.
 func set_hooked(hooked: bool) -> void:
 	_hooked = hooked
 	if figure != null:
@@ -40,6 +45,7 @@ func _enter(stage: int) -> void:
 	_leave()
 	_stage = stage
 	_row = Jobs.row(String(ctx.stages.of(stage).map))
+	_hooked = _was_hooked()
 	if _row.is_empty() or AppShell.headless():
 		return
 	for path in _files():
