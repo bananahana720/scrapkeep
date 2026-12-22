@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Game := preload("res://src/game.gd")
@@ -315,6 +316,7 @@ func _reset() -> void:
 	InkOutline.reset_for_tests()
 	PreviewStage.reset_for_tests()
 	AttackBudget.reset_ally(tree)
+	BackgroundLoads._reset()
 	AttackBudget._reset()
 	LandingBook._reset()
 	EventFamilies.Natural.release_plans()

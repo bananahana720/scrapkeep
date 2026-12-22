@@ -5,6 +5,7 @@ extends Node3D
 # Everything loads and unpacks on worker threads with the park. No collision, no shadows,
 # three draws.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 
 const NAME := "FarLand"
@@ -56,7 +57,8 @@ func start(map: String, environment: Environment) -> void:
 	paths.append_array(_pictures())
 	paths.append_array([SKY, WATER, CLOUD, DIR + "sky/%s_light.hdr" % _row.sky])
 	for path in paths:
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+		if ResourceLoader.exists(path):
+			BackgroundLoads.request(path)
 			_waiting.append(path)
 
 
@@ -72,24 +74,30 @@ func _pictures() -> Array[String]:
 func _process(_delta: float) -> void:
 	if not is_ready():
 		for path in _waiting:
-			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 		if _unpacking < 0:
-			_unpacking = WorkerThreadPool.add_task(_unpack.bind(_ready_pictures(), _maps), false, "far land maps")
+			_unpacking = WorkerThreadPool.add_task(_unpack.bind(_take_pictures(), _maps), false, "far land maps")
 		if not WorkerThreadPool.is_task_completed(_unpacking):
 			return
 		finish()
 	follow_light()
 
 
-func _ready_pictures() -> Array[String]:
-	return _pictures().filter(func(path: String) -> bool: return path in _waiting)
+# Taken here: the unpacking runs on a worker, and loads belong to the main thread.
+func _take_pictures() -> Dictionary:
+	var got := {}
+	for path in _pictures():
+		if path in _waiting:
+			got[path] = BackgroundLoads.take(path)
+			_waiting.erase(path)
+	return got
 
 
 # The pictures are grey tiles side by side. The card gets one byte a pixel.
-static func _unpack(paths: Array[String], into: Dictionary) -> void:
-	for path in paths:
-		var picture: Image = ResourceLoader.load_threaded_get(path)
+static func _unpack(pictures: Dictionary, into: Dictionary) -> void:
+	for path: String in pictures:
+		var picture: Image = pictures[path]
 		var high := picture.get_height()
 		if path.contains("/sky/"):
 			var sky: Image = picture.duplicate()
@@ -111,14 +119,13 @@ func finish() -> void:
 	if is_ready():
 		return
 	if _unpacking < 0:
-		_unpack(_ready_pictures(), _maps)
+		_unpack(_take_pictures(), _maps)
 	else:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
 		_unpacking = -1
 	var got := _maps
 	for path in _waiting:
-		if not path in _pictures():
-			got[path] = ResourceLoader.load_threaded_get(path)
+		got[path] = BackgroundLoads.take(path)
 	_waiting.clear()
 	_maps = {}
 	var beds := bed_strip() if _row.get("beds", false) else null
@@ -232,8 +239,7 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
 		_unpacking = -1
 	for path in _waiting:
-		if not _maps.has(path):
-			ResourceLoader.load_threaded_get(path)
+		BackgroundLoads.drop(path)
 	_waiting.clear()
 
 

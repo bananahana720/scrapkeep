@@ -2357,6 +2357,27 @@ export function lintL38(file, rel, text) {
   return findings;
 }
 
+const backgroundLoadOwners = new Set(["src/boot/boot.gd", "src/core/background_loads.gd"]);
+
+export function lintL39(file, rel, text) {
+  if (backgroundLoadOwners.has(rel) || !text.includes("load_threaded_request")) return [];
+  return maskGdStringsAndComments(text)
+    .split("\n")
+    .flatMap((line, i) =>
+      /\bload_threaded_request\b/.test(line)
+        ? [
+            finding(
+              "L39",
+              file,
+              i + 1,
+              "Use BackgroundLoads.request (src/core/background_loads.gd). Loads side by side can freeze the game for good.",
+              { unconditional: true },
+            ),
+          ]
+        : [],
+    );
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2479,6 +2500,7 @@ export function lintSketch(sketch) {
     findings.push(...lintL29(file.path, rel, file.text));
     findings.push(...lintL30(file.path, rel, file.text));
     findings.push(...lintL38(file.path, rel, file.text));
+    findings.push(...lintL39(file.path, rel, file.text));
   }
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
