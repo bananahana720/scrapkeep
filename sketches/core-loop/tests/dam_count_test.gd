@@ -11,6 +11,7 @@ func _initialize() -> void:
 		for speed in [16.01, 24.0, 35.0]:
 			for lane in [-1, 0, 1]:
 				_rise(hz, lane, speed)
+				_arrival(hz, lane, speed)
 	t.check("inside the splash", Count.in_splash(Vector3(0, 1, 5)))
 	t.check("jump over the splash", not Count.in_splash(Vector3(0, 3, 5)))
 	for i in 16:
@@ -30,6 +31,10 @@ func _cycle(hz: int) -> void:
 		c.advance(dt, 0)
 		if before != c.lamps():
 			transitions.append(i + 1)
+		if i == int(1.7 * hz):
+			t.eq("first ground lamp", c.lit_steps(), 1)
+		if i == int(2.8 * hz):
+			t.eq("all ground lamps", c.lit_steps(), 3)
 		if i == 3 * hz - 1:
 			t.check("opens at third clunk %d" % hz, c.live())
 		if i == 6 * hz - 2:
@@ -68,3 +73,14 @@ func _rise(hz: int, lane: int, speed: float) -> void:
 	var label := "%d Hz lane %d at %.2f" % [hz, lane, speed]
 	t.check(label + " reaches the face", absf(p.y - 10.0) < 0.8, str(p))
 	t.check(label + " no steering or slowdown", p.x == 22 * lane and is_equal_approx(v.z, speed))
+
+
+func _arrival(hz: int, lane: int, speed: float) -> void:
+	var c := Count.new()
+	var distance := speed * 4.0
+	var dt := 1.0 / hz
+	while distance > 0.0 and not c.live():
+		c.approach(distance, lane * Count.PITCH, Vector3.BACK * speed)
+		if not c.live():
+			distance -= speed * dt
+	t.check("first gate meets approach", c.lane == lane and absf(distance / speed - 1.0) <= dt * 1.01)

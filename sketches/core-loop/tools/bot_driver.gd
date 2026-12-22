@@ -2594,14 +2594,15 @@ func _ride_gate(target, ball: Vector3, delta: float) -> void:
 	var charge := "sluice %d" % driver.count.turns
 	if ready and absf(ball.x - foot.x) < 3.5 and ball.z <= foot.z - 12.0 and driver.count.time < 3.0 + driver.count.duration - 1.8:
 		_fight_phase = charge
-	var launch: bool = driver.riding or _fight_phase == charge
+	var arriving: bool = driver.count.turns == 0 and live and ball.z < core.z and pilot.planar_velocity().z > 8.0
+	var launch: bool = arriving or driver.riding or _fight_phase == charge
 	var mark := core if launch else foot + Vector3.FORWARD * 16.0
 	if _flat(ball, foot) > SHEET_HAND_REACH or not game.flow.engaged():
 		_goal = "roll to spillway sheet"
 		_act(core if not game.flow.engaged() else mark, target, delta, target)
 		return
 	_goal = "ride spillway sheet" if launch else "line up with gate"
-	_look(ball, target.family_point_at(), true, delta)
+	_look(ball, core, true, delta)
 	var offset := Vector3(mark.x - ball.x, 0.0, mark.z - ball.z)
 	var planar: Vector3 = pilot.planar_velocity()
 	var wish := (offset * 1.6).limit_length(17.0) - planar

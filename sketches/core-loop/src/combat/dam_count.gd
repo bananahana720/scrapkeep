@@ -9,6 +9,8 @@ const JAM := 12.0
 const PITCH := 22.0
 const SKIM := 16.0
 const RUN := 34.0
+const LAMP_RUN := 18.0
+const FIRST_LIGHT := 1.7
 const RISE := 10.0
 const RUNOUT_RISE := 4.8
 const SPAN := 9.0
@@ -28,6 +30,10 @@ var _pending := 0.0
 
 func live() -> bool:
 	return time >= COUNT and time < COUNT + duration
+
+
+func lit_steps() -> int:
+	return clampi(1 + floori((time - FIRST_LIGHT) * 3.0 / (COUNT - FIRST_LIGHT)), 0, 3)
 
 
 func lamps() -> int:
@@ -53,6 +59,20 @@ func _begin(next: int, delay: float) -> void:
 	_pending = 0.0
 	helped = false
 	turns += 1
+
+
+# The keeper can see an incoming roll before the fight banner. Count
+# down to one second short of the lip, then let the clock run normally.
+func approach(distance: float, across: float, velocity: Vector3) -> void:
+	if phase != 1 or turns != 0 or time >= COUNT or velocity.z < SKIM or distance < -22.0:
+		return
+	var eta := maxf(0.0, distance / velocity.z)
+	var aim := across + velocity.x * eta
+	if eta > COUNT + 1.0 or absf(aim) > 34.0:
+		return
+	lane = clampi(roundi(aim / PITCH), -1, 1)
+	from_x = lane * PITCH
+	time = clampf(COUNT + 1.0 - eta, time, COUNT)
 
 
 func advance(dt: float, across: float) -> void:
