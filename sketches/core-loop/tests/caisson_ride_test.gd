@@ -96,7 +96,7 @@ func _ride(tube: WaterTube) -> void:
 				if way.leaves(previous, p):
 					ride.out = seconds
 					ride.meet = CENTRE + Vector3.UP * 11 + way.first.z * 6
-					ride.bottom = CENTRE + Vector3.UP * 4 + way.first.z * 6
+					ride.bottom = CENTRE + Vector3.UP * 4 + Vector3.BACK * 6
 				continue
 			if ride.land < 0.0:
 				if seconds - ride.out <= 0.55 + 1.0 / hz:

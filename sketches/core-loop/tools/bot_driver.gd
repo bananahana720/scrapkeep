@@ -2559,6 +2559,15 @@ func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
 func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 	var ball: Vector3 = game.player.shown_position()
 	_goal = fight.job()
+	# This approach bypasses _drive. Keep its usual escape when a slow
+	# climb ends with the ball pressed against the edge of the flare.
+	if fight.lit >= 0 and fight.riding < 0 and fight.flying < 0 and game.player.planar_velocity().length() < STUCK_SPEED:
+		_slow_time += delta
+		if _slow_time >= STUCK_SECONDS and game.player.state.grounded and game.player.verb_ready("jump"):
+			source.press["jump_pressed"] = true
+			_slow_time = 0.0
+	else:
+		_slow_time = 0.0
 	if fight.riding >= 0 or (fight.flying >= 0 and not game.player.state.grounded):
 		var look := target.global_position
 		source.hold = {}
