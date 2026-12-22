@@ -41,6 +41,7 @@ var strength := 1.0
 # The edge alone, for a floor that shows its own heat.
 var hollow := false
 var _out := -1.0
+var _lit := AABB()
 
 
 static func reset_for_tests() -> void:
@@ -103,6 +104,11 @@ func _process(delta: float) -> void:
 	var share: Vector4 = get_instance_shader_parameter("fill")
 	share.w = strength * (1.0 - _out / OUT_S)
 	set_instance_shader_parameter("fill", share)
+
+
+# The world box of what takes the light. The mesh is only a window onto it, and larger.
+func lit_box() -> AABB:
+	return _lit
 
 
 # Which way a zone fills: toward where the blow goes.
@@ -229,6 +235,7 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 	var slope := Vector2.ZERO
 	if absf(det) > 0.001:
 		slope = Vector2(szz * sxy - sxz * szy, sxx * szy - sxz * sxy) / det
+	_lit = _zone_box(d, c, heights)
 	var low := INF
 	var high := -INF
 	for i in samples.size():
@@ -249,3 +256,30 @@ func _shape(d: Dictionary, ground: Callable) -> void:
 	z_axis.y = slope.x * z_axis.x + slope.y * z_axis.z
 	middle.y = c.y + slope.x * (middle.x - c.x) + slope.y * (middle.z - c.z) + (_span.x + _span.y) * 0.5
 	transform = Transform3D(Basis(x_axis, Vector3.UP * (_span.y - _span.x), z_axis), middle)
+
+
+func _zone_box(d: Dictionary, c: Vector3, heights: PackedFloat64Array) -> AABB:
+	var points: Array[Vector3] = []
+	if d["form"] == "lane":
+		var along: Vector3 = d["dir"]
+		var side := Vector3(-along.z, 0.0, along.x) * float(d["half_width"])
+		for at in [c - along * float(d["back"]), c + along * float(d["length"])]:
+			points.append(at + side)
+			points.append(at - side)
+	else:
+		var a0: float = d["a0"]
+		var a1: float = d["a1"]
+		var full := Threat.is_full(d)
+		for i in 25:
+			var a := lerpf(a0, a1, i / 24.0)
+			var ray := Vector3(cos(a), 0.0, sin(a))
+			points.append(c + ray * float(d["r_out"]))
+			if not full:
+				points.append(c + ray * float(d["r_in"]))
+	var box := AABB(Vector3(points[0].x, c.y, points[0].z), Vector3.ZERO)
+	for at in points:
+		box = box.expand(Vector3(at.x, c.y, at.z))
+	for y in heights:
+		box = box.expand(Vector3(box.position.x, y, box.position.z))
+	box.size.y += EDGE_M
+	return box
