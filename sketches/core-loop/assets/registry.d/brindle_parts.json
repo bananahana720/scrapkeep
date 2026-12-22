@@ -1,0 +1,130 @@
+{
+ "assets": [
+  {
+   "id": "fd_furnace_mouth",
+   "path": "res://assets/models/world_one/fd_furnace_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle Slag Bowl furnace mouth)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_furnace_mouth.py",
+    "solid_box": [6.50, 6.80, 3.85],
+    "note": "Flared iron cupola on 3.56 m swivel with brick throat (3.9 m opening), stolen front door '47' with letter slot (Door_L), stop-sign patched iron door (Door_R), and 4 knock-off plates (Plate_1..Plate_4). Opening faces -Z; origin at swivel base center."
+   },
+   "exception": {"tris": 9000, "verts": 9000, "draws": 21},
+   "exception_why": "Eight independently animated/destructible nodes (Swivel, Throat, Door_L, Door_R, Plate_1..Plate_4) using existing W1 PBR surface sets."
+  },
+  {
+   "id": "fd_chair",
+   "path": "res://assets/models/world_one/fd_chair.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/brindle_perch.gd (Brindle suspended Admiral chair)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_chair.py",
+    "solid_box": [3.73, 3.16, 2.91],
+    "note": "Tufted barber chair bolted to brass ship's binnacle with pedal-car footrest, steel lamp bails, order lamps (Lamp_L, Lamp_R), and megaphone horn (Horn). Brindle sits at (0,-0.2,0) facing -Z; cables hold (±1.56, 1.45, 0.97)."
+   },
+   "exception": {"tris": 9000, "verts": 9000, "draws": 10},
+   "exception_why": "Four separate nodes (Frame, Lamp_L, Lamp_R, Horn) with per-node order lamp and horn materials."
+  },
+  {
+   "id": "fd_bundle",
+   "path": "res://assets/models/world_one/fd_bundle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/crane_load.gd (Brindle crane stolen armour bundle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_bundle.py",
+    "solid_box": [3.58, 3.21, 3.64],
+    "note": "Twelve stolen player-armour chunks matching crafted_ball_gear.gd chained round clean teal lifting eye (Eye, inner R=1.47, outer R=1.79). Origin at centre."
+   }
+  },
+  {
+   "id": "fd_bridge_bay",
+   "path": "res://assets/models/world_one/fd_bridge_bay.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/brindle_polar.gd (Brindle 120 m crane bridge bay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_bridge_bay.py",
+    "solid_box": [10.04, 3.39, 4.19],
+    "note": "10 m modular truss bay (12x make 120 m), twin trusses 2.8 m high x 3.3 m apart, plank walkway, park-bench green slats, stolen ship's rail on +Z. Pivot at centre of lower chord."
+   }
+  },
+  {
+   "id": "fd_bridge_end",
+   "path": "res://assets/models/world_one/fd_bridge_end.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/brindle_polar.gd (Brindle crane bridge end carriage)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_bridge_end.py",
+    "solid_box": [2.64, 2.50, 5.60],
+    "note": "End truck with Body (motor under upside-down clawfoot bathtub cover, warning lamp), Wheel_1 and Wheel_2 at z=±1.70 (radius 0.50, axis along X)."
+   }
+  },
+  {
+   "id": "fd_rail_bay",
+   "path": "res://assets/models/world_one/fd_rail_bay.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/brindle_polar.gd (Brindle 60 m circular rim rail bay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_rail_bay.py",
+    "solid_box": [8.10, 1.26, 1.50],
+    "note": "8 m curved I-beam rail bent to R=60 m (48x close the ring) with corbel rim brackets and fishplates. Pivot at middle of arc on top of rail."
+   }
+  },
+  {
+   "id": "fd_trolley",
+   "path": "res://assets/models/world_one/fd_trolley.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/brindle_polar.gd (Brindle crane hoist trolley)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_trolley.py",
+    "solid_box": [4.44, 2.26, 4.10],
+    "note": "Hoist trolley with Body (4 wheels, underside yellow road-sign patch, hook block, ship's rail), Drum_1, Drum_2. Cable fairleads at (±1.6, -0.58, 0.0). Pivot at frame centre."
+   }
+  },
+  {
+   "id": "fd_valve_wheel",
+   "path": "res://assets/models/world_one/fd_valve_wheel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle rim river quench valve wheel)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_valve_wheel.py",
+    "solid_box": [5.05, 1.74, 5.05],
+    "note": "5 m spoked valve wheel with 1.12 m ramming grips (Wheel, spins around local Y matching brindle_works.gd) and flanged pipe stub/pawl (Stand). Pivot at wheel centre."
+   }
+  },
+  {
+   "id": "fd_jib_fallen",
+   "path": "res://assets/models/world_one/fd_jib_fallen.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle torn magnet crane arm)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_jib_fallen.py",
+    "solid_box": [1.63, 1.86, 8.09],
+    "note": "Buckled lattice crane boom with jagged torn near end (z=0) running -Z to bent tip and round scrap electromagnet hanging by slack chain. Pivot at near end."
+   }
+  },
+  {
+   "id": "fd_scooter",
+   "path": "res://assets/models/world_one/fd_scooter.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle phase-4 getaway scooter)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_scooter.py",
+    "solid_box": [6.43, 6.88, 5.12],
+    "note": "Oversized stolen child's kick-scooter with twin rocket bottles (Body), tractor Seat at (-2.75, 3.03, 1.2), Wheel_F/Wheel_R, 5.6 m Pennant mast at (1.55, 1.65, 1.2), and salvage drums Case_1/Case_2 at (±1.55, 0.45, 0.48)."
+   },
+   "exception": {"tris": 9000, "verts": 9000, "draws": 12},
+   "exception_why": "Seven independently animated/sheddable nodes (Body, Seat, Wheel_F, Wheel_R, Pennant, Case_1, Case_2) matching brindle_works.gd."
+  }
+ ]
+}
