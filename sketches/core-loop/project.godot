@@ -57,6 +57,10 @@ world_nr={
 "type": "sampler2DArray",
 "value": ""
 }
+world_deposits={
+"type": "sampler2D",
+"value": ""
+}
 world_bedding={
 "type": "sampler2D",
 "value": ""
