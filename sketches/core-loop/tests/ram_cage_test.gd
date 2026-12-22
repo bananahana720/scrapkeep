@@ -22,6 +22,7 @@ const TOUCH_MPS := 4.0
 const BALL_Y := 1.05
 # Speed the ball may lose across the cage beyond what the same coast loses a step earlier.
 const LOSS_MPS := 0.35
+const MOST_PIECES := 40
 
 var _t := preload("res://tests/support/t.gd").new("ram_cage_test")
 var _game
@@ -137,6 +138,11 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+func _pieces(cage) -> int:
+	var wreck := cage.find_child("Wreck", true, false) as Node
+	return 0 if wreck == null else wreck.find_children("*", "MeshInstance3D", true, false).size()
+
+
 # The paths a single hit does not reach.
 func _after() -> void:
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
@@ -152,6 +158,8 @@ func _after() -> void:
 	_t.check("E still opens the cage", cage.spent and cage.find_child("Wreck", true, false) == null)
 	await _roll(cage, HIT_MPS, 14.0)
 	_t.check("a hit bursts a cage E opened", cage.find_child("Wreck", true, false) != null)
+	# Its frame, seat and four swung walls, each bar and rail a piece of its own.
+	_t.check("throwing its open walls too", _pieces(cage) >= MOST_PIECES, "%d pieces" % _pieces(cage))
 	_t.eq("without a second rescue", _rescued, ["rivet"])
 
 	_rescued.clear()
