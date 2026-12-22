@@ -51,7 +51,6 @@ func _run() -> void:
 		for hz in [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			await _knock(hz)
-			_bend(hz)
 			await _counter(hz)
 		Engine.physics_ticks_per_second = rate
 		var roof := Vector3(-43.36, -80.9, 357.64)
@@ -63,6 +62,8 @@ func _run() -> void:
 		await _fall(true)
 		await _still_hit()
 		await _relay()
+		await _quiet_ride(false)
+		await _quiet_ride(true)
 		_roof_limits()
 		_deck(2, 1)
 	StageLocks.active = locks
@@ -100,19 +101,6 @@ func _knock(hz: int) -> void:
 	player.reset_to(centre + Vector3(0, 13, 26), Vector3.FORWARD * 4)
 	for tick in hz / 2:
 		await physics_frame
-
-
-func _bend(hz: int) -> void:
-	var way = fight.ways[0]
-	var station: float = way.straight + 1.0
-	var delay := 0.0
-	for i in hz - 1:
-		delay = Fight.bend_time(way, station, 4.0, delay, 1.0 / hz)
-	t.check("%d Hz: no early boost request" % hz, delay < Fight.SLOW_BEND)
-	delay = Fight.bend_time(way, station, 4.0, delay, 1.0 / hz)
-	t.near("one second slow on the bend", delay, Fight.SLOW_BEND, 0.00001)
-	t.eq("a recovery cancels the hint", Fight.bend_time(way, station, 22.0, delay, 1.0 / hz), 0.0)
-	t.eq("no hint on the upper return", Fight.bend_time(way, way.total - 5.0, 2.0, delay, 1.0 / hz), 0.0)
 
 
 func _counter(hz: int) -> void:
@@ -252,6 +240,67 @@ func _relay() -> void:
 	for tick in Engine.physics_ticks_per_second * 2:
 		await physics_frame
 	t.check("one final answer from below", knocks.size() == 2 and knocks[1][1].y < fight.centre.y and fight.lit == Fight.LONG, str(knocks))
+
+
+# One ride up the lit tube, hands off: what line is up and where the arrow points at every step.
+# Planted, the Warden is asked for from the mouth on, as it once was.
+func _quiet_ride(plant: bool) -> void:
+	fight.rig.drain(0)
+	fight.lose(4)
+	player.source = Intent.Scripted.new()
+	player.reset_to(fight.centre + Vector3(0, 4, -13), Vector3.BACK * 16)
+	var hz := Engine.physics_ticks_per_second
+	for tick in 2 * hz:
+		await physics_frame
+		if fight.lit >= 0:
+			break
+	var way = fight.ways[fight.lit]
+	var at: Vector3 = way.frame(-way.mouth_m + 1.0).origin
+	at.y = way.bed(at) + 1.2
+	player.reset_to(at, way.first.z * 16.0)
+	var markers = game.hud.edge_markers
+	var lines := []
+	var behind := 0
+	var first_ask := -1
+	var out := -1
+	for tick in 24 * hz:
+		await physics_frame
+		if fight.flying >= 0:
+			out = tick
+			break
+		if fight.riding < 0:
+			continue
+		if plant:
+			fight.way_out = true
+		var said: Dictionary = game.hud.objective_reading()
+		markers.objective_id = said["id"]
+		var ball: Vector3 = player.shown_position()
+		var travel: Vector3 = player.body().linear_velocity
+		for mark in markers.targets():
+			if mark["kind"] != "warden_engaged":
+				continue
+			if travel.dot(mark["at"] - ball) < 0.0:
+				behind += 1
+		if said["words"] != "" and first_ask < 0:
+			first_ask = tick
+		if lines.is_empty() or lines.back() != said["words"]:
+			lines.append(said["words"])
+	if plant:
+		t.check("plant: asked for from the mouth on, the arrow points back", behind > 0, str(behind))
+		fight.lose(4)
+		return
+	t.check("the ride comes out", out >= 0)
+	t.eq("in the tube no line, then the Warden", lines, ["", "Ram the Warden"])
+	t.eq("the arrow never points back along the ride", behind, 0)
+	var lead := float(out - first_ask) / hz
+	t.check("the Warden is asked for just before the way out", first_ask >= 0 and lead >= 0.15 and lead <= 0.45, str(lead))
+	# Miss it: the line and the arrow go, and the same mouth calls again.
+	player.reset_to(fight.centre + Vector3(0, 4, -40), Vector3.ZERO)
+	knocks.clear()
+	for tick in int((Fight.WINDOW + 1.0) * hz):
+		await physics_frame
+	t.check("a miss is called again from the mouth", fight.flying == -1 and knocks.size() == 2 and knocks[0][1] == fight.mouth(fight.lit), str(knocks))
+	t.eq("and asks for the tube again", game.hud.objective_reading()["words"], "Ride the lit tube")
 
 
 func _last_guards() -> void:

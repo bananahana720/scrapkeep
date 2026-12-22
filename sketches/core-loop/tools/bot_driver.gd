@@ -2609,11 +2609,6 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 			var way = fight.ways[fight.riding]
 			var station: float = way.locate(ball).x
 			look = way.frame(station + 12.0).origin
-			# If we roll back down the elbow, pump the next climb, then coast out.
-			if _goal == "boost_tube" and station < way.total - way.return_m:
-				var forward: Vector3 = way.frame(station + 4.0).basis.z
-				forward.y = 0.0
-				source.hold = {"move": _world_to_stick(forward.normalized()), "shift_held": true}
 		_look(ball, look, true, delta)
 		return
 	if _goal == "hear_tube":

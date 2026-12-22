@@ -18,9 +18,7 @@ const ROWS := {
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
 	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
 	"knock_caisson": {"glyph": "cat_damage", "words": "Ram the iron plate"},
-	"boost_tube": {"glyph": "obj_warden", "words": "Boost up the bend"},
 	"hear_tube": {"glyph": "obj_warden", "words": "Listen for the knock"},
-	"pick_tube": {"glyph": "obj_warden", "words": "Choose a lit tube"},
 	"ride_tube": {"glyph": "obj_warden", "words": "Ride the lit tube"},
 	"slam_skip": {"glyph": "cat_damage", "words": "Slam the empty skip"},
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
@@ -122,7 +120,9 @@ static func activity_words(kind: String, called := "") -> String:
 
 
 # Rows a place's machine may ask for by name.
-const MACHINE_ROWS := ["knock_caisson", "hear_tube", "pick_tube", "ride_tube", "boost_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+# A stretch of a fight with no line and no arrow.
+const IN_TUBE := "in_tube"
+const MACHINE_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 const JOB_TAGS := {
 	"hold_the_relay": "Hold relay",
 	"hauler_bounty": "Stop hauler",
@@ -213,6 +213,8 @@ static func choose(reading: Dictionary) -> String:
 			if not r["engaged"] and r["site_at_hand"]:
 				return "find_activity"
 			if r["fight"] == "posture":
+				if r["job"] == IN_TUBE:
+					return IN_TUBE
 				if not r["engaged"]:
 					return r["job"] if r["job"] in MACHINE_ROWS else "find_warden"
 				if r["job"] in MACHINE_ROWS:

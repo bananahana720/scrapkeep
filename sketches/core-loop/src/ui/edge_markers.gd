@@ -46,7 +46,7 @@ const TAG_PAD := Vector2(8.0, 4.0)
 const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
-const MOUNT_ROWS := ["knock_caisson", "hear_tube", "pick_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MOUNT_ROWS := ["knock_caisson", "hear_tube", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 
 var game
 var objective_id := ""
@@ -165,6 +165,8 @@ func targets() -> Array[Dictionary]:
 			var marks := _mount_marks()
 			out.append_array(marks)
 			if is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
+				pass
+			elif objective_id == Objectives.IN_TUBE:
 				pass
 			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
 				pass

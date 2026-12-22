@@ -2,6 +2,7 @@ extends RefCounted
 
 const Enemy := preload("res://src/combat/enemy.gd")
 const Rig := preload("res://src/combat/caisson_rig.gd")
+const Objectives := preload("res://src/core/objectives.gd")
 
 const BANK_BEYOND := 14.0
 const LAST_GUARDS := 2
@@ -18,7 +19,8 @@ const LONG := 2
 const TOUCH := 7.5
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
-const SLOW_BEND := 1.0
+# How long before the way out the Warden is asked for: the first moment it can be in the picture.
+const EXIT_CUE := 0.3
 
 var ways := []
 var bowl := DISH
@@ -27,6 +29,7 @@ var centre: Vector3
 var lit := -1
 var riding := -1
 var flying := -1
+var way_out := false
 var alternate := -1
 var _age := 0.0
 var _reply := -1.0
@@ -36,7 +39,6 @@ var _below_delay := 0.0
 var _left := 4
 var _vent := false
 var _next_mark := 6.0
-var _slow_bend := 0.0
 var _nest := 0.0
 var _brood
 var _called := false
@@ -88,14 +90,13 @@ func warning() -> bool:
 func job() -> String:
 	if not _called:
 		return ""
-	if riding >= 0 and _slow_bend + 0.000001 >= SLOW_BEND:
-		return "boost_tube"
-	if riding >= 0 or flying >= 0:
+	if flying >= 0 or (riding >= 0 and way_out):
 		return "ram_warden"
+	# The water carries a ball up a lit tube, and the ride is left without a word.
+	if riding >= 0 and (riding == lit or riding == alternate):
+		return Objectives.IN_TUBE
 	if _reply >= 0.0:
 		return "hear_tube"
-	if alternate >= 0:
-		return "pick_tube"
 	return "ride_tube" if lit >= 0 else "knock_caisson"
 
 
@@ -120,7 +121,7 @@ func approach(i: int, ball: Vector3) -> Vector3:
 func targets(warden) -> Array:
 	match job():
 		"knock_caisson": return [{"what": "plate", "at": centre + Vector3.UP}]
-		"ride_tube", "pick_tube":
+		"ride_tube":
 			var choices := [{"what": "short" if alternate >= 0 else "tube", "at": approach(lit, warden.target.shown_position())}]
 			if alternate >= 0:
 				choices.append({"what": "high", "at": approach(alternate, warden.target.shown_position())})
@@ -310,13 +311,16 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 		if ball.distance_to(warden.global_position) <= TOUCH and warden.staggered():
 			warden.fleet.combat.strike(warden, "ram", warden.target.body().linear_velocity.length())
 		elif _age >= WINDOW:
+			# A miss: the same answer calls again, lamps and knocks.
 			flying = -1
+			_age = 0.0
+			_knock(warden, lit)
+			_echo = ECHO
 		return
 	if riding < 0:
 		for i in ways.size():
 			if ways[i].contains(ball) and ways[i].locate(ball).x >= 1.0 - ways[i].mouth_m:
 				riding = i
-				_slow_bend = 0.0
 				_age = 0.0
 				break
 	if riding < 0:
@@ -324,7 +328,7 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 	var way = ways[riding]
 	var s: float = way.locate(ball).x
 	var along: float = warden.target.body().linear_velocity.dot(way.frame(s).basis.z)
-	_slow_bend = bend_time(way, s, along, _slow_bend, delta)
+	way_out = (riding == lit or riding == alternate) and along > 0.0 and way.total - s <= along * EXIT_CUE
 	if _last.is_finite() and way.leaves(_last, ball):
 		if riding != lit and riding != alternate:
 			riding = -1
@@ -336,13 +340,6 @@ func _ride(warden, ball: Vector3, delta: float) -> void:
 		warden.open_guard(WINDOW)
 	elif s < -way.mouth_m - 1.0 or not way.contains(ball, 2.0):
 		riding = -1
-
-
-# Only a sustained loss of forward speed on the climbing bend asks for boost.
-static func bend_time(way, station: float, along: float, elapsed: float, delta: float) -> float:
-	if station < way.straight or station >= way.total - way.return_m or along >= way.water * 0.5:
-		return 0.0
-	return elapsed + delta
 
 
 # The tender steps into the descending arc. The ball is free to steer past it.
@@ -397,6 +394,7 @@ func lose(left: int) -> void:
 	alternate = -1
 	riding = -1
 	flying = -1
+	way_out = false
 	_age = 0.0
 	_echo = -1.0
 	_reply = RELAY if left in [2, 3] else -1.0

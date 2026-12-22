@@ -20,6 +20,8 @@ const FADE_PER_S := 5.0
 # Warm lamps round the plate say "here" for as long as it waits to be knocked.
 const PLATE_LAMPS := 8
 const PLATE_RING := 9.6
+# Lamps up each side of the high mouth, from its floor to the way out.
+const CLIMB_LAMPS := 7
 const TUBE_OUT_S := 0.55
 const LAMP_OUT_S := 0.4
 # The frame over each mouth, metres from the middle of the trough and above its floor. Its shape
@@ -115,6 +117,9 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 				bulb.visible = false
 				pair.append(bulb)
 			chain.append(pair)
+		# The high answer's string does not stop at the mouth: it runs on up to the way out.
+		if strings.size() == 2:
+			chain.append_array(_climb(way, terrain))
 		strings.append(chain)
 
 
@@ -173,6 +178,32 @@ func _arch(way, terrain, pointed: bool) -> Array:
 	for end: int in [0, points.size() - 2]:
 		bulbs.append(_bulb(holder, (points[end] + points[end + 1]) * 0.5))
 	return bulbs
+
+
+# Two rails from the floor of a mouth to the lip of its way out, with a lamp at each step. The pairs
+# light after the run lamps, so the light travels on upwards.
+func _climb(way, terrain) -> Array:
+	var holder := Node3D.new()
+	holder.name = "MouthClimb"
+	add_child(holder)
+	var lip: Transform3D = way.frame(-way.mouth_m)
+	var top: Transform3D = way.frame(way.total)
+	var pairs := []
+	for k in CLIMB_LAMPS:
+		pairs.append([])
+	for side: float in [-1.0, 1.0]:
+		var foot: Vector3 = lip.origin + lip.basis.x * side * (way.half(-way.mouth_m).x - 0.5)
+		foot.y = terrain.height(foot.x, foot.z) + 0.8
+		var head: Vector3 = top.origin + lip.basis.x * side * (way.half(way.total).x - 0.5)
+		var last := foot
+		for k in CLIMB_LAMPS:
+			var at := foot.lerp(head, float(k + 1) / CLIMB_LAMPS)
+			_beam(holder, last, at)
+			var bulb := _bulb(holder, at)
+			bulb.name = "ClimbLamp"
+			pairs[k].append(bulb)
+			last = at
+	return pairs
 
 
 func _beam(holder: Node3D, from: Vector3, to: Vector3) -> void:
