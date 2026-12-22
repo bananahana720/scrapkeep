@@ -18,7 +18,6 @@ var _handle := Node3D.new()
 var _arm := Node3D.new()
 var _lamps: Array[MeshInstance3D] = []
 var _glow: MeshInstance3D
-var _light := OmniLight3D.new()
 var _cap: MeshInstance3D
 var _pipe := Node3D.new()
 var _steam: Array[Node3D] = []
@@ -137,11 +136,21 @@ func _tower() -> void:
 	ring.inner_radius = 4.5
 	ring.outer_radius = 5.1
 	_glow = _part(self, ring, Vector3.UP * 0.14, _grip, false)
-	add_child(_light)
-	_light.position.y = 3.8
-	_light.light_color = _grip.albedo_color
-	_light.omni_range = 15.0
-	_light.shadow_enabled = false
+	# The pool expands with the rim and belongs to the same stage mesh.
+	var spill := ShaderMaterial.new()
+	spill.shader = Shader.new()
+	spill.shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never;
+uniform vec3 gold : source_color;
+void fragment() {
+	float radius = length(UV * 2.0 - 1.0);
+	ALBEDO = gold;
+	ALPHA = 0.5 * (1.0 - smoothstep(0.25, 1.0, radius));
+}"""
+	spill.set_shader_parameter("gold", _grip.albedo_color)
+	var pool := PlaneMesh.new()
+	pool.size = Vector2(11.2, 11.2)
+	_part(_glow, pool, Vector3.ZERO, spill, false)
 	for i in 4:
 		var steam: Node3D = preload("res://src/presentation/world_fx/world_fx_anchor.gd").make("dig_vent")
 		add_child(steam)
@@ -238,7 +247,6 @@ func pose(w, driver) -> void:
 	_eye.global_position = driver.core_point()
 	_eye.visible = _lift > 0.04
 	_eye.scale.y = maxf(0.03, _lift)
-	_light.light_energy = FlashGuard.emit(1.6 * _lift)
 	_glow.visible = _lift > 0.03
 	_glow.scale = Vector3(1.0 + _lift, 0.55, 1.0 + _lift)
 	for steam in _steam:
@@ -354,7 +362,6 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 	_handle.hide()
 	_arm.hide()
 	_glow.hide()
-	_light.hide()
 	for lamp in _lamps:
 		lamp.material_override = _iron
 	for steam in _steam:
