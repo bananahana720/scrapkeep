@@ -46,6 +46,10 @@ func _run() -> void:
 	game.free()
 	quit(t.verdict())
 
+# The paused clock never opens the gap the damage rule keeps between two ordinary hits.
+func _open_hit_gap() -> void:
+	LandingBook._reset()
+
 func _same(label: String, got, want) -> void:
 	t.check(label, var_to_bytes(got) == var_to_bytes(want), "byte equality")
 
@@ -163,8 +167,7 @@ func _production() -> void:
 			game.run.max_hp = 200.0
 			game.run.hp = 200.0
 			hits.clear()
-			# The paused clock never opens the gap between two hits.
-			LandingBook._reset()
+			_open_hit_gap()
 			e._begin_windup(Vector3.FORWARD)
 			e._check_hit(e._telegraph)
 			# The damage rule prices an ordinary hit by stage; the dials multiply that price.
@@ -195,7 +198,7 @@ func _production() -> void:
 			_same("Warden stays excluded", warden.hp, float(game.combat.warden_spec(int(row.stage)).hp))
 			game.run.hp = 100.0
 			hits.clear()
-			LandingBook._reset()
+			_open_hit_gap()
 			warden.hit_player.emit(9.0, Vector3.ZERO)
 			# The same price as any ordinary hit, with no dial on top.
 			_same("Warden damage stays excluded", hits, [[priced, "warden"]])
