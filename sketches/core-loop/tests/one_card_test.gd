@@ -395,8 +395,11 @@ func _check_introductions() -> void:
 
 
 func _story_cards() -> int:
-	return _game.presentation.flourish.live_nodes().filter(func(node): return is_instance_valid(node) and not node.is_queued_for_deletion()
-		and String(node.get_meta("flourish_kind", "")) == "card").size()
+	var up := 0
+	for node in _game.presentation.flourish.live_nodes():
+		if is_instance_valid(node) and not node.is_queued_for_deletion() and String(node.get_meta("flourish_kind", "")) == "card":
+			up += 1
+	return up
 
 
 # Every way a card or caption comes up, handed no words: none of them draws its box.
