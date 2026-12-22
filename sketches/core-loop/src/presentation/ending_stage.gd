@@ -233,6 +233,8 @@ func _piece(model: String, at: Vector3, yaw: float, size: float, enamel = null) 
 			var slot := String(original.resource_name) if original != null else ""
 			if paint.has(slot):
 				view.set_surface_override_material(i, _surface(paint[slot]))
+			elif WorldSurface.model_rock(original) != null:
+				view.set_surface_override_material(i, WorldSurface.model_rock(original))
 			elif CampSurfaces.has_surface(int(row.get("roles", 0)), slot):
 				view.set_surface_override_material(i, CampSurfaces.resolve(int(row["roles"]), slot))
 			elif RecipeProps.is_slot_role(slot):

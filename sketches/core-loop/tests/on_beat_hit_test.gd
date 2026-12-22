@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Hitting on the beat pays in sound and look only (Andrew, Q10 "Sound only", 17 Oct 22:12Z):
-# through the real game, an on-beat hit fires the on-beat clap cue and a bigger comic word, deals
+# through the real game, an on-beat hit fires the on-beat clap cue and a burst on the thing hit, deals
 # exactly what the same hit deals off the beat, and its own hit sound still plays on the
 # frame of the hit (inside the 5 ms contract), ahead of the stab. The beat clock is stood in
 # for by audio.beat_offset_hook, so this pins the decision, not the band's timing.
@@ -33,6 +33,13 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+func _wait(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0:
+		await process_frame
+		left -= _game.get_process_delta_time()
+
+
 func _run() -> void:
 	await _frames(2)
 	_game.ctx.calm = true
@@ -53,10 +60,9 @@ func _run() -> void:
 
 	t.near("an on-beat hit deals what the same hit deals off the beat", on["dealt"], off["dealt"])
 	t.check("the hit dealt damage at all", off["dealt"] > 0.0, str(off["dealt"]))
-	t.check("off the beat: no stab, no beat word", not off["stab"] and off["beat"] == 0)
+	t.check("off the beat: no stab, no burst", not off["stab"] and off["beat"] == 0 and off["burst"] == 0)
 	t.check("on the beat: the clap cue fires", on["stab"])
-	t.check("on the beat: the beat fact reaches the comic word", on["beat"] == 1)
-	t.check("on the beat: the word is bigger", on["size"] >= PlayerFx.WORDS["beat"]["size"] * PlayerFx.ONBEAT_GROW - 0.001, str(on["size"]))
+	t.check("on the beat: the thing hit bursts", on["beat"] == 1 and on["burst"] == 1, str(on))
 	for row in [off, on]:
 		t.check("the hit sound plays on the hit's frame, within 5 ms", row["hit_delay"] >= 0 and row["hit_delay"] <= HIT_BUDGET,
 			"%d samples" % row["hit_delay"])
@@ -69,22 +75,33 @@ func _run() -> void:
 	t.check("a second hit on the same beat adds no second stab", _stabs(audio) == 0)
 	enemy.queue_free()
 
-	# A foe freed on the tick of its on-beat hit: the deferred word still runs and finds no one to
-	# stamp, where a typed parameter had Godot refuse the call with an ERROR line (kite_dive_stack's
-	# exit error under load).
+	# Every hit on the beat bursts, but never more than three times a second.
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	var struck := _target()
+	var bursts: int = fx.spawned.get("beat_burst", 0)
+	for i in 5:
+		fx.on_beat_hit(struck, "ram")
+	await _frames(1)
+	t.eq("five at once are one burst", fx.spawned.get("beat_burst", 0) - bursts, 1)
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+	fx.on_beat_hit(struck, "ram")
+	await _frames(1)
+	t.eq("the next one a third of a second later bursts again", fx.spawned.get("beat_burst", 0) - bursts, 2)
+	t.check("and that is three a second at most", 1.0 / PlayerFx.BEAT_GAP_S <= 3.0)
+	struck.queue_free()
+	await _wait(PlayerFx.BEAT_GAP_S + 0.05)
+
+	# A foe freed on the tick of its on-beat hit: the deferred burst still runs and finds no one,
+	# where a typed parameter had Godot refuse the call with an ERROR line.
 	audio._onbeat_at = -(1 << 40)
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	for w in fx._words:
-		w["t"] = 1.0
 	var beats_before: int = fx.spawned.get("on_beat", 0)
-	var words_before: int = fx.spawned.get("word_beat", 0)
+	bursts = fx.spawned.get("beat_burst", 0)
 	var gone := _target()
 	_game.combat.strike(gone, "ram", 20.0)
 	gone.free()
 	await _frames(1)
 	t.eq("a foe freed on the hit's tick: the beat fact still arrives", fx.spawned.get("on_beat", 0) - beats_before, 1)
-	t.eq("a foe freed on the hit's tick: no word is stamped on it", fx.spawned.get("word_beat", 0) - words_before, 0)
+	t.eq("a foe freed on the hit's tick: nothing bursts", fx.spawned.get("beat_burst", 0) - bursts, 0)
 
 	# No music, no window: the beat never pays.
 	audio.beat_offset_hook = Callable()
@@ -92,16 +109,13 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# One ram on a fresh sturdy chaser: what it dealt and what the audio and words did.
+# One ram on a fresh sturdy chaser: what it dealt and what the sound and the picture did.
 func _hit(audio, fx) -> Dictionary:
 	audio._last_start.clear()
 	audio._onbeat_at = -(1 << 40)
 	audio.cue_log.clear()
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	for w in fx._words:
-		w["t"] = 1.0
 	var beats_before: int = fx.spawned.get("on_beat", 0)
+	var bursts_before: int = fx.spawned.get("beat_burst", 0)
 	var enemy := _target()
 	var hp: float = enemy.hp
 	var at: int = audio.engine.clock
@@ -109,7 +123,7 @@ func _hit(audio, fx) -> Dictionary:
 	var dealt: float = hp - enemy.hp
 	await _frames(1)
 	var row := {"dealt": dealt, "stab": _stabs(audio) > 0, "beat": fx.spawned.get("on_beat", 0) - beats_before,
-		"hit_delay": -1, "hit_index": -1, "stab_index": -1, "size": 0.0}
+		"burst": fx.spawned.get("beat_burst", 0) - bursts_before, "hit_delay": -1, "hit_index": -1, "stab_index": -1}
 	for i in audio.cue_log.size():
 		var cue: Array = audio.cue_log[i]
 		if cue[0] == "enemy_struck" and cue[2] == "now" and row["hit_index"] < 0:
@@ -117,8 +131,6 @@ func _hit(audio, fx) -> Dictionary:
 			row["hit_delay"] = int(cue[3]) - at
 		if cue[0] == "hit_on_beat" and row["stab_index"] < 0:
 			row["stab_index"] = i
-	var word: Dictionary = fx._words_by_id("beat")
-	row["size"] = float(word.get("size", 0.0))
 	enemy.queue_free()
 	await _frames(1)
 	return row
