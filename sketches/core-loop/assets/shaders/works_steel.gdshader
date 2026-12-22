@@ -246,6 +246,7 @@ void fragment() {
 	lean += lap * 0.5;
 
 	float open = plate.b;
+	open = min(open, hall_shade((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	if (lane.w > 0.05) {
 		col *= mix(1.0, 0.58, damp);
 		rough = mix(rough, 0.24, damp * 0.75);

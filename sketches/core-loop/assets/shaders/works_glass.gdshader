@@ -22,12 +22,12 @@ void vertex() {
 	seed = COLOR.r;
 	lit = COLOR.g;
 	// No two panes sit quite the same in their putty, so each mirrors another piece of sky.
-	NORMAL = normalize(NORMAL + (vec3(fract(seed * 17.3), fract(seed * 41.7), fract(seed * 73.1)) - 0.5) * 0.30);
+	NORMAL = normalize(NORMAL + (vec3(fract(seed * 17.3), fract(seed * 41.7), fract(seed * 73.1)) - 0.5) * 0.09);
 }
 
 void fragment() {
 	// A stone went through some panes: a star of cracks with teeth left in the putty.
-	float broken = step(0.72, fract(seed * 53.9));
+	float broken = step(lit > 0.5 ? 0.72 : 0.80, fract(seed * 53.9));
 	vec2 from_hit = UV - size * (0.35 + 0.3 * vec2(fract(seed * 11.3), fract(seed * 29.1)));
 	// Straight cuts between points that lie at any distance, at uneven angles.
 	const float RAYS = 9.0;
@@ -52,7 +52,7 @@ void fragment() {
 	// Dirt gathers in the corners and along the lower bar, more on some panes than on others.
 	float thick = 0.03 + 0.22 * pow(fract(seed * 23.9), 2.0);
 	float caked = (1.0 - smoothstep(0.0, thick, edge - 0.5 * thick * (wear.r - 0.3))) * (0.35 + 0.65 * smoothstep(size.y * 0.7, 0.0, UV.y));
-	float film = (0.04 + 0.60 * pow(fract(seed * 9.7), 3.0)) * (0.5 + 0.5 * wear.a);
+	float film = (0.05 + 0.34 * pow(fract(seed * 9.7), 3.0)) * (0.5 + 0.5 * wear.a);
 	vec2 net = abs(fract(UV * mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) / 0.09) - 0.5);
 	float pixel = length(fwidth(UV)) / 0.09;
 	float wire = smoothstep(0.46 - pixel, 0.48, max(net.x, net.y)) * (1.0 - smoothstep(0.3, 1.2, pixel));
@@ -64,8 +64,8 @@ void fragment() {
 	float grazing = pow(1.0 - abs(dot(NORMAL, VIEW)), 4.0);
 	// What a dark pane shows from outside: a piece of sky or of the red ground, stronger the flatter one looks at it.
 	vec3 back = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
-	vec3 mirrored = back.y > 0.0 ? mix(horizon, zenith, sqrt(back.y)) : mix(horizon * 0.7, ground, smoothstep(0.0, 0.15, -back.y));
-	EMISSION = (1.0 - lit) * mirrored * mix(0.10 + 0.38 * pow(fract(seed * 61.3), 2.0), 0.9, grazing) * (1.0 - 0.8 * dust);
+	vec3 mirrored = mix(mix(ground, horizon, smoothstep(-0.45, 0.05, back.y)), zenith, sqrt(max(back.y, 0.0)));
+	EMISSION = (1.0 - lit) * mirrored * mix(0.20 + 0.16 * fract(seed * 61.3), 0.9, grazing) * (1.0 - 0.8 * dust);
 	EMISSION += lit * day * mix(vec3(0.62, 0.86, 0.74), vec3(0.92, 0.66, 0.42), dust) * (1.0 - 0.55 * dust) * (1.0 - wire * 0.45) * 1.35;
 	float cut = broken * (1.0 - smoothstep(0.0, 0.018, -gone));
 	EMISSION += cut * vec3(0.12, 0.19, 0.17);

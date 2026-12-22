@@ -10,6 +10,7 @@ const Iron := preload("res://src/presentation/riveted_iron.gd")
 const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 const WorksSound := preload("res://src/presentation/works_sound.gd")
 const SunShafts := preload("res://src/presentation/sun_shafts.gd")
+const TornWall := preload("res://src/presentation/torn_wall.gd")
 
 ## Steps of the path to one plate, one rib and half a truss bay.
 const COURSE := 3
@@ -110,13 +111,15 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 				jobs.append(part.ramp.bind(row))
 			"channel":
 				jobs.append(part.channel.bind(row, ground, _others(row, rows)))
+			"board" when row.get("torn", false):
+				jobs.append(TornWall.raise.bind(part, row, part._dice))
 			"board":
 				jobs.append(part.screen.bind(row, ground) if _hangs(row) else part.slab.bind(row))
 			"kicker":
 				part.skylight(row, works.get_node(id).get_child(1))
 				works.kicker_broke.connect(part.shatter)
 			"pipe":
-				jobs.append(part.main.bind(row, ground, _joins(row, rows, ground)))
+				jobs.append(part.main.bind(row, ground, _joins(row, rows, ground), row.get("chimney", false)))
 			"post":
 				jobs.append(part.post.bind(row))
 			"prop":
@@ -192,7 +195,7 @@ static func _joins(row: Dictionary, rows: Array, ground: Callable) -> bool:
 static func _hall_of(rows: Array) -> AABB:
 	var out := AABB()
 	for row: Dictionary in rows:
-		if row.get("kind", "") != "board" or _hangs(row):
+		if row.get("kind", "") != "board" or row.get("torn", false) or _hangs(row):
 			continue
 		var size := Vector3(row["size"][0], row["size"][1], row["size"][2])
 		var part := AABB(Vector3(row["at"][0], row["at"][1], row["at"][2]) - size * 0.5, size)
@@ -971,7 +974,7 @@ func shatter(id: String, carried: Vector3) -> void:
 ## A main the size of a house: rings of bent plates that lap over each other like the joints of a telescope, a band
 ## at every second lap. Where it meets another main sits a cast ball joint. An end that meets nothing is where the
 ## cutters went through.
-func main(row: Dictionary, ground: Callable, joined: bool) -> void:
+func main(row: Dictionary, ground: Callable, joined: bool, chimney: bool) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var from := Vector3(row["from"][0], row["from"][1], row["from"][2])
 	var to := Vector3(row["to"][0], row["to"][1], row["to"][2])
@@ -984,12 +987,13 @@ func main(row: Dictionary, ground: Callable, joined: bool) -> void:
 	var shell := Iron.new(_dice)
 	for k in rings:
 		var lap := radius + (0.0 if k % 2 == 0 else 0.028)
+		var paint := Iron.Paint.TEAL if not chimney else Iron.Paint.CREAM if k in [1, 2] else Iron.Paint.PRIMER
 		if k == 0 and not joined:
-			_ring(shell, from + step, -step, side, up, lap, k, true, true)
+			_ring(shell, from + step, -step, side, up, lap, k, paint, not chimney or row.get("torn", false), true)
 		else:
-			_ring(shell, from + step * k, step, side, up, lap, k, false, not joined and k < DARK_RINGS)
-		if k % 2 == 1:
-			_band(shell, from + step * k, along, side, up, radius + 0.03)
+			_ring(shell, from + step * k, step, side, up, lap, k, paint, false, not joined and k < DARK_RINGS)
+		if k % 2 == 1 or (chimney and k == 0):
+			_band(shell, from + step * k, along, side, up, radius + 0.03, paint)
 		if (k + 1) % CHUNK == 0 or k == rings - 1:
 			shell.show(self)
 			shell = Iron.new(_dice)
@@ -1052,8 +1056,8 @@ func _joint(shell: Iron, middle: Vector3, radius: float) -> void:
 					shell.quad(ends[a], ends[a + parts + 1], ends[a + parts + 2], ends[a + 1])
 
 
-func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vector3, radius: float, k: int, cut: bool,
-		inside: bool) -> void:
+func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vector3, radius: float, k: int,
+		paint: Iron.Paint, cut: bool, inside: bool) -> void:
 	var x := along.normalized()
 	var plates := maxi(4, roundi(TAU * radius / 3.2))
 	var parts := 5
@@ -1061,7 +1065,7 @@ func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vecto
 	var of := Vector2(along.length() + 0.12, wide)
 	for faced: float in ([1.0, -1.0] if inside else [1.0]):
 		for n in plates:
-			var look := shell.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL if faced > 0.0 else Iron.Paint.IRON, 0.95 if faced > 0.0 else 0.5 / (k + 1.0))
+			var look := shell.tone(Iron.Rivets.EDGE, paint if faced > 0.0 else Iron.Paint.IRON, 0.95 if faced > 0.0 else 0.5 / (k + 1.0))
 			var turn := TAU * (n + 0.5 * (k % 2)) / plates
 			var ends := PackedInt32Array()
 			for j in parts + 1:
@@ -1080,10 +1084,11 @@ func _ring(shell: Iron, start: Vector3, along: Vector3, side: Vector3, up: Vecto
 
 
 ## A rolled T round a main, where the ground pushes back.
-func _band(shell: Iron, at: Vector3, along: Vector3, side: Vector3, up: Vector3, radius: float) -> void:
+func _band(shell: Iron, at: Vector3, along: Vector3, side: Vector3, up: Vector3, radius: float,
+		paint := Iron.Paint.TEAL) -> void:
 	var steps := 40
-	var web := shell.tone(Iron.Rivets.NONE, Iron.Paint.TEAL, 0.7)
-	var rim := shell.tone(Iron.Rivets.ROWS, Iron.Paint.TEAL, 1.0)
+	var web := shell.tone(Iron.Rivets.NONE, paint, 0.7)
+	var rim := shell.tone(Iron.Rivets.ROWS, paint, 1.0)
 	for k in steps:
 		var a := side * cos(TAU * k / steps) + up * sin(TAU * k / steps)
 		var b := side * cos(TAU * (k + 1) / steps) + up * sin(TAU * (k + 1) / steps)

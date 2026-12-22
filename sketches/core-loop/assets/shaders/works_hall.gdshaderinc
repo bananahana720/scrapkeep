@@ -11,6 +11,16 @@ uniform vec4 hall_bulks[4];
 uniform vec4 hall_fires[4];
 uniform vec3 hall_fire : source_color = vec3(1.0, 0.46, 0.16);
 
+// How much of the day a face gets: little when it looks into the room from its rim, as the back of a door does.
+float hall_shade(vec3 at, vec3 normal) {
+	if (any(lessThan(at, hall_low - 2.0)) || any(greaterThan(at, hall_high + 2.0)) || at.y > hall_high.y - 1.6) {
+		return 1.0;
+	}
+	vec3 inward = vec3(at.x < hall_low.x + 1.5 ? 1.0 : at.x > hall_high.x - 1.5 ? -1.0 : 0.0, 0.0,
+		at.z < hall_low.z + 1.5 ? 1.0 : at.z > hall_high.z - 1.5 ? -1.0 : 0.0);
+	return dot(normal, inward) > 0.5 ? 0.30 : 1.0;
+}
+
 vec3 hall_firelight(vec3 at, vec3 normal) {
 	float lit = 0.0;
 	for (int k = 0; k < 4; k++) {
