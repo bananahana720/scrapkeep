@@ -151,6 +151,9 @@ const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const TOAST_KEY := "hud:toast"
 const RADIO_KEY := "hud:radio"
+const BAR_BEHIND_A := 0.25
+const BAR_RELEASE := 24.0
+const BAR_FADE_S := 0.15
 const LAUNCH_KEY := "hud:launch"
 const PART_KEY := "hud:part"
 const TEACH_KEY := "hud:teach"
@@ -212,6 +215,10 @@ var _held_key_prompt_left := 0.0
 var _cards := {}
 var _card_count := 0
 var _busy = null
+# True while the words are down because something is carrying the player.
+var _rode := false
+# True while the ball is behind the ability bar, which then lets it show through.
+var _bar_behind := false
 var _quiet := false
 var _quiet_hid: Array = []
 var _take_tiers := {}
@@ -919,7 +926,8 @@ func _drop_tune_cards() -> void:
 
 # The boxes a card of the HUD's is drawn in, by name, whether or not it is up this frame.
 func card_nodes() -> Dictionary:
-	return {"message": _toast_plate, "unlock note": _ach_panel, "note pill": _lore_panel, "radio chip": _corner_chip}
+	return {"message": _toast_plate, "unlock note": _ach_panel, "note pill": _lore_panel, "radio chip": _corner_chip,
+		"job line": _heading, "key prompts": key_glyphs}
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -2179,6 +2187,9 @@ func _process(delta: float) -> void:
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var flow = game.flow
 	var playing: bool = flow != null and flow.in_play()
+	_step_ride()
+	if playing:
+		_step_bar(delta)
 	_hud_mid_accum += delta
 	_hud_slow_accum += delta
 	var step_dt := delta
@@ -2214,7 +2225,7 @@ func _process(delta: float) -> void:
 
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
-		place_prompts(size, playing)
+		place_prompts(size, playing and not (_busy != null and _busy.signs_wait()))
 	var playing_int := 1 if playing else 0
 	var confirming := kit_confirming()
 	var lead: bool = first_steps.drive_leads()
@@ -2594,6 +2605,27 @@ func quiet(on: bool) -> void:
 		if is_instance_valid(piece):
 			piece.visible = true
 	_quiet_hid.clear()
+
+
+# On a ride only danger speaks: the job line, the key prompts and the radio's take go too.
+func _step_ride() -> void:
+	var riding: bool = _busy != null and _busy.riding()
+	if riding == _rode:
+		return
+	_rode = riding
+	for piece in [_heading, key_glyphs, _corner_chip]:
+		if piece != null:
+			piece.modulate.a = 0.0 if riding or (_quiet and piece == _corner_chip) else 1.0
+
+
+# Going and coming have their own limits, so a ball at the bar's edge cannot make it flicker.
+static func bar_behind(ball: Rect2, bar: Rect2, was: bool) -> bool:
+	return ball.has_area() and ball.intersects(bar.grow(BAR_RELEASE if was else 0.0))
+
+
+func _step_bar(delta: float) -> void:
+	_bar_behind = bar_behind(ball_rect(), _rect_of(ability_bar), _bar_behind)
+	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if _bar_behind else 1.0, delta / BAR_FADE_S)
 
 
 func _step_toast(delta: float) -> void:

@@ -11,6 +11,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 # Each card has its own test, so none of them sees two come up at once. This one plays the busiest
 # moments of a run on the real game, raising everything that can speak in the same frame, and looks
@@ -27,6 +28,12 @@ const CrestCeremony := preload("res://src/ui/crest_ceremony.gd")
 
 const WATCH_S := 8.0
 const SEEN_ALPHA := 0.05
+
+
+class Faller extends Node:
+	func falling() -> bool:
+		return true
+
 const STORY_KINDS := ["card", "caption", "panels", "stamp"]
 
 var _t := T.new("one_card_test")
@@ -229,6 +236,45 @@ func _look_at_trophy(moment: String, screen: Rect2, ball: Rect2) -> void:
 			_note("cover", moment, "the trophy's words at %s cover the ball at %s" % [part, ball])
 
 
+# While a ride or a fall holds the screen back, no card comes up and nothing on the hushed list
+# shows; what was due then comes once it lets go.
+func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
+	_everything()
+	hold.call(true)
+	await _watch(moment, 1.0)
+	_everything()
+	var shown := []
+	var words := []
+	for i in 90:
+		await process_frame
+		for card in _cards():
+			shown.append(card["name"])
+		for name in hushed:
+			var node: CanvasItem = _game.hud.card_nodes()[name]
+			if node != null and node.is_visible_in_tree() and _alpha(node) > SEEN_ALPHA:
+				words.append(name)
+	_t.check("%s: no card comes up" % moment, shown.is_empty(), str(shown.slice(0, 4)))
+	_t.check("%s: the words stay down" % moment, words.is_empty(), str(words.slice(0, 4)))
+	hold.call(false)
+	var came := false
+	for i in 600:
+		await process_frame
+		_look(moment)
+		came = came or not _cards().is_empty()
+	_t.check("%s: what waited comes afterwards" % moment, came, "waiting %s" % [_busy().waiting()])
+
+
+func _check_bar() -> void:
+	var bar := Rect2(600, 750, 400, 90)
+	var clear := Rect2(700, 500, 160, 160)
+	var near := Rect2(700, 575, 160, 160)
+	var behind := Rect2(700, 620, 160, 160)
+	var hud = _game.hud
+	_t.check("the bar steps back for a ball behind it, and comes back with room to spare",
+		not hud.bar_behind(clear, bar, false) and hud.bar_behind(behind, bar, false) and not hud.bar_behind(near, bar, false)
+			and hud.bar_behind(near, bar, true) and not hud.bar_behind(clear, bar, true))
+
+
 func _watch(moment: String, seconds := WATCH_S) -> void:
 	var left := seconds
 	var frame := 0
@@ -345,6 +391,21 @@ func _run() -> void:
 	await _settle()
 	_everything()
 	await _watch("a forge within reach")
+
+	_game.player.reset_to(_game.world.activities.sites[0].global_position + Vector3.UP * 30.0)
+	_busy().drop_all()
+	_game.hud.clear_toasts()
+	flourish.stop_all()
+	await _held_back("a ride through a tube", func(on: bool): _busy().ride("test", on), ["job line", "key prompts", "radio chip"])
+	var faller := Faller.new()
+	_game.add_child(faller)
+	await _held_back("a big enemy falling", func(on: bool):
+		if on:
+			faller.add_to_group(ScreenCards.FALLING)
+		else:
+			faller.remove_from_group(ScreenCards.FALLING), [])
+
+	_check_bar()
 
 	for name in ["stage card", "message", "find card", "story card", "story stamp", "radio card", "world crew card", "forge panel", "trophy words"]:
 		_t.check("the moments raised a %s" % name, _seen.has(name), "seen %s" % [_seen.keys()])

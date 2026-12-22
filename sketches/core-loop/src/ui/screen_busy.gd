@@ -32,6 +32,7 @@ var _rank := Rank.NOTE
 var _clock := 0.0
 var _asked := {}
 var _flow = null
+var _rides := {}
 
 
 func setup(ctx) -> void:
@@ -51,7 +52,7 @@ func setup(ctx) -> void:
 	events.boss_defeated.connect(func(): _fights.erase("boss"))
 	events.beacon_unsealed.connect(func(_stage: int): fight_over())
 	events.run_started.connect(func(_class_id: String): fight_over(); drop_all(); _combat_quiet = INF)
-	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF)
+	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF; _rides.clear())
 	events.stage_content_cleared.connect(func(reason: String):
 		if reason != "arena_retry":
 			_fights.clear())
@@ -82,8 +83,37 @@ func calm_for(hold: float) -> bool:
 	return not fighting() and _combat_quiet >= hold
 
 
+# Something carries the player (a water tube, a trough, the ride out of a park): until it sets
+# them down only danger speaks. Cards wait and come afterwards, in the order they were asked for.
+func ride(key: String, on: bool) -> void:
+	if on:
+		_rides[key] = true
+		_hush()
+	else:
+		_rides.erase(key)
+
+
+func riding() -> bool:
+	return not _rides.is_empty() or _flow != null and _flow.has_method("riding_exit") and _flow.riding_exit()
+
+
+# A ride, or a big enemy still falling: nothing new comes up and what is up steps down.
+func held_back() -> bool:
+	if riding():
+		return true
+	return is_inside_tree() and get_tree().get_nodes_in_group(ScreenCards.FALLING).any(func(node): return node.falling())
+
+
+func _hush() -> void:
+	if _holder == "":
+		return
+	var before := _holder
+	_holder = ""
+	lost.emit(before)
+
+
 func busy() -> bool:
-	if fighting():
+	if fighting() or held_back():
 		return true
 	for source in _sources:
 		if source.is_valid() and source.call():
@@ -117,7 +147,7 @@ func ready(key: String) -> void:
 
 # Takes the card now: nothing waits for quiet, and only a higher rank holds it off.
 func claim(key: String, rank: Rank) -> bool:
-	if key != _holder and _holder != "" and rank <= _rank:
+	if held_back() or key != _holder and _holder != "" and rank <= _rank:
 		return false
 	var before := _holder
 	_waiting.erase(key)
@@ -133,9 +163,9 @@ func claim_note(key: String) -> bool:
 	return claim(key, Rank.NOTE)
 
 
-# The boss's trophy has the whole screen, so signs in the world wait behind it.
-func trophy_up() -> bool:
-	return _holder != "" and _rank == Rank.VICTORY
+# Signs and labels in the world wait with the cards, and behind the boss's trophy.
+func signs_wait() -> bool:
+	return held_back() or _holder != "" and _rank == Rank.VICTORY
 
 
 # A crew line: it takes an empty screen and nothing else, and no fight.
@@ -147,7 +177,7 @@ func claim_line(key: String) -> bool:
 
 # Whether a claim at this rank would be given the card now.
 func open_to(key: String, rank: Rank) -> bool:
-	return _holder == "" or _holder == key or rank > _rank
+	return not held_back() and (_holder == "" or _holder == key or rank > _rank)
 
 
 func holds(key: String) -> bool:
@@ -206,6 +236,7 @@ func drop_all() -> void:
 	_waiting.clear()
 	_asked.clear()
 	_firsts.clear()
+	_rides.clear()
 	_holder = ""
 
 
@@ -229,6 +260,8 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	if held_back():
+		_hush()
 	var tree := get_tree() if is_inside_tree() else null
 	if busy() or WhyCallout.threat_live(tree):
 		_quiet_for = 0.0

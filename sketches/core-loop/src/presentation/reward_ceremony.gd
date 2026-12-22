@@ -513,6 +513,9 @@ func phase() -> String:
 func _on_card_lost(key: String) -> void:
 	# The trophy's own claim keeps the card it pushes aside, to show again after it (_begin).
 	if key == _slot and not _trophy_claiming:
+		# Taken down for a ride or a fall, it comes back afterwards.
+		if _busy().held_back() and view.card.has("find"):
+			_cards.push_front(view.card["find"])
 		_slot = ""
 		view.card = {}
 

@@ -5,6 +5,8 @@ extends RefCounted
 const GROUP := "screen_card"
 # The one owner of the card slot joins this, for a drawer that has no game context to ask.
 const OWNER := "screen_owner"
+# A big enemy's fall joins this and answers falling() until it lies still.
+const FALLING := "big_fall"
 
 
 static func rects(tree: SceneTree) -> Array[Rect2]:
