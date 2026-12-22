@@ -24,6 +24,8 @@ signal teleporting
 var intent
 var kit
 var external_accel := Vector3.ZERO
+# True for a tick in which the ground under the ball turns it by its own rule.
+var ground_steers := false
 var _submitted := Vector3.INF
 var _incoming := Vector3.INF
 var _solved := Vector3.ZERO
@@ -102,10 +104,14 @@ static func _finite(v: Vector3) -> Vector3:
 
 
 # An impulse reaches the solver immediately, unlike a queued velocity replacement.
+# A replacement already queued would wipe the impulse, so the push joins it.
 func add_velocity(push: Vector3) -> void:
 	if not push.is_finite():
 		return
-	apply_central_impulse(push * mass)
+	if _pending_velocity != null:
+		_pending_velocity += push
+	else:
+		apply_central_impulse(push * mass)
 	if _submitted.is_finite():
 		_submitted += push
 
@@ -198,6 +204,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	var origin := body_state.transform.origin
 	_watch_bumps(body_state, origin, delta)
 	Rules.tick_grip(state, tuning, delta)
+	Rules.tick_steer(state, delta)
 	if tuning.on("legacy_spin_probe"):
 		_probe.global_transform = body_state.transform
 	else:
@@ -222,6 +229,10 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 			var head := Rules.drive_head(state, tuning, wish) * Rules.drive_scale(state, tuning, intent)
 			body_state.apply_torque(Vector3.UP.cross(wish) * tuning.f("rigid_torque") * head)
 			body_state.apply_central_force(wish * tuning.f("drive_accel") * 0.3 * mass * head)
+			var side := Rules.side_push(state, tuning, wish, Rules.level_way(intent, drive_basis), intent.move) * Rules.drive_scale(state, tuning, intent)
+			if side != Vector3.ZERO and not ground_steers:
+				body_state.apply_torque(Vector3.UP.cross(side) * tuning.f("rigid_torque"))
+				body_state.apply_central_force(side * tuning.f("drive_accel") * 0.3 * mass)
 
 		if intent.brake_held and state.grounded:
 			body_state.apply_central_force(-state.velocity.normalized() * Tuning.BRAKE_RESISTANCE * mass)
@@ -239,6 +250,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		if press != Vector3.ZERO and external_accel.dot(state.contact_normal) <= 0.0:
 			body_state.apply_central_force(press * mass)
 	external_accel = Vector3.ZERO
+	ground_steers = false
 
 	# Passive drag isn't a change of heading chosen by a launch.
 	if not _launched:
@@ -248,6 +260,8 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		body_state.linear_velocity = contact_travel
 		state.velocity = contact_travel
 	Augments.apply(kit, state, tuning, intent, drive_basis, body_state)
+	if kit != null and kit.gliding:
+		body_state.apply_central_force(Rules.sail_push(state, tuning, Rules.level_way(intent, drive_basis), intent.move) * mass)
 	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO
@@ -444,6 +458,12 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	_touching = now
 	if _met.size() > 1:
 		_met.sort_custom(Contact.meets_first.bind(body_state.transform.origin, landing))
+
+
+# True while the solver reports this body against the ball. No radius: a long box
+# meets the ball farther from its centre at a corner than on a face.
+func touching(other: Node) -> bool:
+	return is_instance_valid(other) and _touching.has(other.get_instance_id())
 
 
 func _land_held(body_state: PhysicsDirectBodyState3D) -> void:

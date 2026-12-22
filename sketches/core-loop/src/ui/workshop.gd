@@ -5,9 +5,9 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const StationStrip := preload("res://src/ui/station_strip.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
-const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const Bindings := preload("res://src/core/bindings.gd")
@@ -22,6 +22,7 @@ const ACTIONS := {
 	"reroll": [KEY_G, JOY_BUTTON_DPAD_DOWN, "G", "L3 + Down"],
 }
 const LAYER := 4
+const STATION_KEY := "workshop:station"
 const BRIEF_LINE := "Spillway Works. Running perfectly. Go and fix that."
 const BRIEF_WORDS := "Take one of three."
 const BRIEF_ROW_H := 44.0
@@ -39,9 +40,18 @@ var _bubble_hid := false
 var _pick_quiet := false
 var companion_panel
 var _offer_pending := false
-var _kit_on_stop := false
 var _turn_put_off := false
 var _next_park := false
+var _rolled_off := false
+var _stood := 0.0
+var _offer_after_ride := false
+var _kit_waits := false
+# The vent offers itself once on a stage; after that only to a ball that comes to a stop by it.
+const VENT_STOP_MPS := 6.0
+const STOOD_S := 0.4
+var _vent_visit := 0
+# Up, or bumped by a bigger card, while the ball has not left the vent.
+var _vent_here := false
 var _held := false
 var _brief_hush: Array = []
 var _paused := false
@@ -100,8 +110,13 @@ func setup(game_ref) -> void:
 			game.flow.persist_companion())
 	game.events.tree_offered.connect(func(_c: String, _d: int, _choices: Array): _offer_later())
 	game.events.tree_picked.connect(func(_c: String, _n: String, _d: int): _offer_later())
-	game.events.run_started.connect(func(_c: String): close_all())
+	game.events.run_started.connect(func(_c: String):
+		_offer_after_ride = false
+		close_all())
 	game.events.stage_entered.connect(func(_i: int, retry: bool):
+		if _offer_after_ride:
+			_offer_after_ride = false
+			_offer_later()
 		if retry:
 			close_all())
 	game.events.flow_changed.connect(func(_s: String):
@@ -164,6 +179,10 @@ func _sync_pick() -> void:
 		else:
 			_resync_start_card()
 		return
+	# Keep the kit choice, but don't pause the river between impact and the crest.
+	if game.flow.riding_exit():
+		_offer_after_ride = true
+		return
 	if pick.is_open() and pick.depth == t.next_depth():
 		return
 	open_pick()
@@ -188,10 +207,12 @@ func open_pick() -> void:
 	var t = tree()
 	if not _card_due(t):
 		return
-	if WhyCallout.warden_fight_live(game.flow) or (_kit_on_stop and not game.flow.pulled_up()):
-		_kit_on_stop = true
+	var held: bool = not pick.is_open() and game.flow.in_play() \
+			and (not game.flow.choice_may_open() if _kit_waits else game.flow.choice_blocked())
+	if held:
+		_kit_waits = true
 		return
-	_kit_on_stop = false
+	_kit_waits = false
 	var depth: int = t.next_depth()
 	var nodes: Array = t.offered(t.class_id, depth)
 	var kind: String = t.offer_kind(depth)
@@ -217,12 +238,27 @@ func close_pick(chosen_index := -1) -> void:
 	_apply_hold()
 
 
-# "Later" on a turn of the craft means at the next stop. The stop the card was put off in does
-# not count until the ball has rolled off, or the brake would open it again at once.
+# "Later" on a turn of the craft means the next time the ball comes to rest. The rest the card was
+# put off in does not count, and neither does a bump that stops the ball for a moment.
 func put_off() -> void:
 	var t = tree()
 	_turn_put_off = t != null and t.turn_pending()
+	_rolled_off = false
+	_stood = 0.0
 	close_pick()
+
+
+func _step_put_off(delta: float) -> void:
+	if not _turn_put_off or not game.flow.in_stage():
+		return
+	if not game.flow.slow():
+		_rolled_off = true
+		_stood = 0.0
+	elif _rolled_off:
+		_stood += delta
+		if _stood >= STOOD_S:
+			_turn_put_off = false
+			_kit_waits = true
 
 
 func choose(index: int) -> void:
@@ -241,9 +277,9 @@ func choose(index: int) -> void:
 
 
 func close_all() -> void:
-	_kit_on_stop = false
 	_turn_put_off = false
 	_next_park = false
+	_kit_waits = false
 	if pick.is_open():
 		pick.close()
 	companion_panel.close()
@@ -326,7 +362,7 @@ func kit_pick_due() -> bool:
 	if not armed:
 		return false
 	var t = tree()
-	return pick.is_open() or ((_offer_pending or _kit_on_stop) and _card_due(t))
+	return pick.is_open() or ((_offer_pending or _kit_waits) and _card_due(t))
 
 
 func sync_briefing() -> void:
@@ -375,14 +411,12 @@ var _ws_accum := 0.0
 
 
 func _process(_delta: float) -> void:
-	if _turn_put_off and game.flow.in_stage() and not game.flow.slow():
-		_turn_put_off = false
-		_kit_on_stop = true
+	_step_put_off(_delta)
 	if _next_park and game.flow.in_stage() and _card_due(tree()):
 		_next_park = false
-		_kit_on_stop = true
-	if _kit_on_stop and game.flow.in_stage() and game.flow.pulled_up() and not WhyCallout.warden_fight_live(game.flow):
-		_kit_on_stop = false
+		_kit_waits = true
+	if _kit_waits and game.flow.in_stage() and game.flow.choice_may_open():
+		_kit_waits = false
 		_sync_pick()
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
@@ -409,10 +443,30 @@ func _sync_station() -> void:
 	if game.flow.in_play() and companion_panel.is_open() and not at_station():
 		companion_panel.close()
 	var terminal = game.build.economy
-	station_prompt.visible = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
+	var wanted: bool = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
 		and not get_tree().paused and (terminal.preview != "" or terminal.can_repair())
+	# No station card opens over a Warden, a boss or a ride.
+	wanted = wanted and not game.flow.choice_blocked()
+	var visit := hash([game.flow.run_key(), game.run.stage])
+	var vent: bool = terminal.preview == "" and terminal.can_repair()
+	_vent_here = _vent_here and vent
+	if wanted and vent and not _vent_here and _vent_visit == visit:
+		wanted = game.player.planar_velocity().length() < VENT_STOP_MPS
+	# A forge or gate in reach is a choice on the screen: it is the one card while the ball is there.
+	var busy = game.ctx.get("screen_busy")
+	if busy != null:
+		if wanted:
+			wanted = busy.claim(STATION_KEY, ScreenBusy.Rank.STORY)
+		else:
+			busy.done(STATION_KEY)
+	station_prompt.visible = wanted
+	if wanted and vent:
+		_vent_here = true
+		_vent_visit = visit
 	if station_prompt.visible:
 		station_prompt.sync(terminal, ACTIONS, screen_size())
+		station_prompt.ball = game.hud.ball_rect
+		station_prompt.clear_of(game.hud.ball_rect(), screen_size())
 
 
 func station_key(event: InputEvent) -> bool:

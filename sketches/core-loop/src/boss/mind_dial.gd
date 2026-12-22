@@ -17,10 +17,14 @@ const INK := Color("162934")
 const LAPIS := Color("306374")
 const GOLD := Color("dca653")
 const IVORY := Color("ffdfab")
+# How far the face tips when the machine looks at the floor.
+const LOOKS_DOWN := deg_to_rad(52.0)
+const DOWN_RATE := 7.0
 const LAMP := Color(0.9, 0.7, 0.2, 0.0)
 
 var _face := ShaderMaterial.new()
 var _open := 0.0
+var _down := 0.0
 
 
 func _init() -> void:
@@ -33,18 +37,31 @@ func _init() -> void:
 	material_override = _face
 
 
-func pose(delta: float, axle: Vector3, ball: Vector3, motion: AttackRupture.Motion, exposed: bool, phase: int = 1) -> void:
+func pose(delta: float, axle: Vector3, ball: Vector3, motion: AttackRupture.Motion, exposed: bool, phase: int = 1, race := 0.0, listens := false) -> void:
 	var target := motion.target if motion.family in ["lane", "split_lane", "plate"] else ball
 	var to := target - axle
 	if Vector2(to.x, to.z).length_squared() > 1.0:
 		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 1.0 - exp(-delta * 4.8))
 	_open = move_toward(_open, float(exposed), 4.0 * delta)
+	_down = lerpf(_down, float(listens), 1.0 - exp(-DOWN_RATE * delta))
+	rotation.x = LOOKS_DOWN * _down
 	var calm := MotionPrefs.reduced_motion
 	global_position = axle + Vector3.UP * (3.8 * _open)
 	_face.set_shader_parameter("pattern", PROFILES.get(motion.family, Vector3.ZERO))
 	_face.set_shader_parameter("stroke", Vector4(motion.wind, 0.0 if calm else motion.recoil, _open, 0.28 if calm else 1.0))
 	_face.set_shader_parameter("energy", FlashGuard.info(1.0))
 	_face.set_shader_parameter("overload", FlashGuard.emit(2.2 if calm else 3.4) if phase == 4 else 0.0)
+	_face.set_shader_parameter("race", race)
+
+
+# The clock has stopped. With `red` its light goes out and its nine arms fall, the outer ones first.
+func rest(axle: Vector3, red: float, race: float, down := 0.0) -> void:
+	rotation.x = LOOKS_DOWN * down
+	global_position = axle
+	_face.set_shader_parameter("stroke", Vector4(0.0, 0.0, 0.0, 1.0))
+	_face.set_shader_parameter("race", race)
+	_face.set_shader_parameter("fallen", 1.0 - red)
+	_face.set_shader_parameter("overload", FlashGuard.emit(2.2 if MotionPrefs.reduced_motion else 3.4) * red)
 
 
 static func _clockwork() -> ArrayMesh:

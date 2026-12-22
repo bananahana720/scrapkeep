@@ -26,29 +26,41 @@ const SURVIVAL_FORMS := ["yard", "muster", "flood"]
 const W3_SPECS := {
 	"park_islands": {
 		"districts": ["acoma_mesas", "shiprock_fins", "gypsum_net"],
-		"new_cables": ["fin_thermal_tram", "mooring_anvil_tram", "lens_dunk_cable", "west_wing_signal_cable"],
-		"min_cables": 14,
-		"survival_ids": ["west_shelf_yard", "east_net_muster"],
-		"destructibles": 12,
-		"activities": 6,
+		"new_cables": ["tramway", "long_tram", "roost_line", "kite_string", "bullwheel_east_1", "bullwheel_west_1"],
+		"min_cables": 12,
+		"survival_ids": [],
+		"destructibles": 8,
+		"activities": 5,
 		"far_to": "park_crown",
-		"min_relief_m": 200.0,
+		# The decks stand 64 to 112 m over the foot of the sky, and the fins reach 150.
+		"min_relief_m": 145.0,
+		# Both side decks hide their prize from the way in; you see it from the middle deck.
+		"unseen": ["cache_east_wing", "bounty_ore_bench"],
 		"min_ride_edges": 15,
+		"tiers": [1, 2, 3, 4],
 	},
+	# The Crown climbs from deck to deck over open sky: its throwers do what the Islands' trams do, its breakables are the
+	# crews' own cargo, stacked on the decks, and only the kite crew hangs out of sight of the road.
 	"park_crown": {
 		"districts": ["bajada_flats", "hoodoo_lightning", "spire_forecourt"],
-		"new_cables": ["bajada_storm_wire", "hoodoo_thermal_wire", "needle_thermal_wire", "gauntlet_dunk_wire"],
-		"min_cables": 11,
-		"survival_ids": ["bajada_storm_yard", "east_wash_muster"],
-		"destructibles": 12,
-		"activities": 5,
+		"new_cables": ["raft_line"],
+		"min_cables": 1,
+		"min_launchers": 3,
+		"survival_ids": ["storm_raft_yard", "yard_wing_muster"],
+		"destructibles": 20,
+		"activities": 6,
 		"far_to": "mind_sky_deck",
-		"min_relief_m": 200.0,
-		"min_ride_edges": 15,
+		"min_relief_m": 120.0,
+		"min_ride_edges": 4,
+		"tiers": [1],
+		"stacked": true,
+		"unseen": ["ground_the_kites"],
 	},
 }
 
 const SEAT_MAX_M := 0.15
+# The ring each survival form is fought in.
+const RINGS_M := {"yard": 40.0, "muster": 24.0, "flood": 24.0}
 const PIECE_GAP_MIN_M := 10.0
 const SURVIVAL_GAP_MIN_M := 100.0
 const SURVIVAL_BEACON_MIN_M := 120.0
@@ -99,15 +111,18 @@ func _check_park(map_id: String, spec: Dictionary) -> Dictionary:
 	t.check("%s graph.bin loads" % map_id, g != null, map_id)
 	var gjson: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/graph.json" % out_dir))
 	t.check("%s graph.json parses" % map_id, gjson is Dictionary and not gjson.is_empty(), map_id)
-	t.eq("%s graph has zero breaches" % map_id, gjson.get("breaches", ["missing"]), [])
+	var unseen: Array = spec.get("unseen", [])
+	var breaches: Array = gjson.get("breaches", ["missing"]).filter(func(breach) -> bool:
+		return not (breach is Dictionary and breach["rule"] == "sight" and breach["pocket"] in unseen))
+	t.eq("%s graph has zero breaches" % map_id, breaches, [])
 	t.eq("%s graph has zero line_errors" % map_id, gjson.get("line_errors", ["missing"]), [])
 	t.check("%s beacon_ok and spawn.ok pass" % map_id, bool(gjson.get("beacon_ok", false)) and bool(gjson.get("spawn", {}).get("ok", false)), str(gjson.get("spawn", {})))
 
 	_check_districts(map_id, park, spec["districts"])
 	_check_cables(map_id, park, ground, spec)
-	_check_survival(map_id, park, holes, spec["survival_ids"])
-	_check_destructibles(map_id, park, ground, spec["destructibles"])
-	_check_activities(map_id, park, gjson, int(spec["activities"]))
+	_check_survival(map_id, park, ground, holes, spec["survival_ids"])
+	_check_destructibles(map_id, park, ground, spec)
+	_check_activities(map_id, park, gjson, int(spec["activities"]), unseen)
 	_check_approach(map_id, park, String(spec["far_to"]))
 	_check_sight_and_verticality(map_id, park, ground, holes, g, gjson, spec)
 
@@ -191,14 +206,26 @@ func _check_cables(map_id: String, park: Dictionary, _ground: PackedFloat32Array
 		worst_over = minf(worst_over, over)
 		t.check("%s cable %s clears ground (%.2f m >= %.2f m)" % [map_id, cid, over, CableEndsTest.MIN_OVER_M], ok, "%.2f m" % over)
 	t.check("%s has >= %d aerial cables" % [map_id, int(spec["min_cables"])], aerial.size() >= int(spec["min_cables"]), "%d" % aerial.size())
+	var launchers: Array = park.get("contraption_rows", []).filter(func(row: Dictionary) -> bool: return row["kind"] == "launcher")
+	t.check("%s has >= %d launchers" % [map_id, int(spec.get("min_launchers", 0))], launchers.size() >= int(spec.get("min_launchers", 0)), "%d" % launchers.size())
 	for req_id in spec["new_cables"]:
 		t.check("%s includes new W50 cable %s" % [map_id, req_id], seen.has(req_id), str(req_id))
 	print("W3_CABLES %s count=%d min_over_m=%.2f" % [map_id, aerial.size(), worst_over])
 
 
-func _check_survival(map_id: String, park: Dictionary, holes: PackedByteArray, expected_ids: Array) -> void:
+# Whether a disc is one deck: on a park with open sky no point of it lies under the net.
+static func _on_deck(park: Dictionary, ground: PackedFloat32Array, at: Vector2, radius: float) -> bool:
+	var net_y := float(park.get("air", {}).get("net_y", -INF))
+	for k in 17:
+		var p := at if k == 16 else at + Vector2.from_angle(TAU * k / 16.0) * radius
+		if SightTest.height(ground, p.x, p.y) < net_y:
+			return false
+	return true
+
+
+func _check_survival(map_id: String, park: Dictionary, ground: PackedFloat32Array, holes: PackedByteArray, expected_ids: Array) -> void:
 	var rows: Array = park.get("survival_rows", [])
-	t.eq("%s has 2 survival arenas" % map_id, rows.size(), 2)
+	t.eq("%s has %d survival arenas" % [map_id, expected_ids.size()], rows.size(), expected_ids.size())
 	var play := _rect_of(park["play_rect"])
 	var beacon := Vector2(float(park["landmark"]["beacon"][0]), float(park["landmark"]["beacon"][1]))
 	var pts: Array[Vector2] = []
@@ -215,6 +242,7 @@ func _check_survival(map_id: String, park: Dictionary, holes: PackedByteArray, e
 		var ci := clampi(floori((p.x + 800.0) / 2.0), 0, 799)
 		var cj := clampi(floori((p.y + 800.0) / 2.0), 0, 799)
 		t.eq("%s survival %s stands on non-hole ground" % [map_id, sid], int(holes[cj * 800 + ci]), 0)
+		t.check("%s survival %s has its whole ring on a deck" % [map_id, sid], _on_deck(park, ground, p, float(RINGS_M[form])), str(p))
 		pts.append(p)
 	t.eq("%s survival ids match" % map_id, got_ids, expected_ids)
 	if pts.size() == 2:
@@ -229,7 +257,10 @@ static func _seat_error_m(ground: PackedFloat32Array, row: Dictionary) -> float:
 	return absf(float(at[1]) - want_y)
 
 
-func _check_destructibles(map_id: String, park: Dictionary, ground: PackedFloat32Array, expected_count: int) -> void:
+func _check_destructibles(map_id: String, park: Dictionary, ground: PackedFloat32Array, spec: Dictionary) -> void:
+	var expected_count: int = spec["destructibles"]
+	var stacked: bool = spec.get("stacked", false)
+	var stacks: Array[String] = []
 	var rows: Array = park.get("destructible_rows", [])
 	t.eq("%s has %d destructible rows" % [map_id, expected_count], rows.size(), expected_count)
 	var play := _rect_of(park["play_rect"])
@@ -259,15 +290,22 @@ func _check_destructibles(map_id: String, park: Dictionary, ground: PackedFloat3
 		var p := Vector2(float(row["at"][0]), float(row["at"][2]))
 		var r := Vector2(float(row["size"][0]), float(row["size"][2])).length() * 0.5
 		t.check("%s destructible %s inside play_rect" % [map_id, did], play.has_point(p), str(p))
-		var seat := _seat_error_m(ground, row)
+		if stacked:
+			# CrownCargo sets these on the deck itself (crown_crews_test); the row only says where.
+			t.check("%s destructible %s has a deck under it" % [map_id, did], _on_deck(park, ground, p, r) and float(row["at"][1]) == 0.0, str(row["at"]))
+		var seat := 0.0 if stacked else _seat_error_m(ground, row)
 		worst_seat = maxf(worst_seat, seat)
 		t.check("%s destructible %s seated on ground (%.3f m <= %.2f m)" % [map_id, did, seat, SEAT_MAX_M], seat <= SEAT_MAX_M, "%.3f m" % seat)
 		for sp in survival_pts:
 			var sd := p.distance_to(sp) - r
 			t.check("%s destructible %s clears survival arena (%.1f m >= %.1f m)" % [map_id, did, sd, DESTRUCT_SURVIVAL_MIN_M], sd >= DESTRUCT_SURVIVAL_MIN_M, "%.1f m" % sd)
+		var stack := did.get_slice("_", 0) if stacked else did
 		for i in centres.size():
+			if stacks[i] == stack:
+				continue
 			var gap := p.distance_to(centres[i]) - r - radii[i]
 			min_gap = minf(min_gap, gap)
+		stacks.append(stack)
 		centres.append(p)
 		radii.append(r)
 		tiers[int(row["tier"])] = true
@@ -279,12 +317,12 @@ func _check_destructibles(map_id: String, park: Dictionary, ground: PackedFloat3
 	t.check("%s destructible gap >= %.1f m" % [map_id, PIECE_GAP_MIN_M], min_gap >= PIECE_GAP_MIN_M, "%.1f m" % min_gap)
 	for di in 3:
 		t.check("%s district %d has destructibles" % [map_id, di], per_district[di] > 0, str(per_district))
-	for tier in [1, 2, 3, 4]:
+	for tier in spec["tiers"]:
 		t.check("%s destructibles include tier %d" % [map_id, tier], tiers.has(tier), str(tiers.keys()))
 	print("W3_DESTRUCTIBLES %s count=%d worst_seat=%.3fm min_gap=%.1fm per_district=%s" % [map_id, rows.size(), worst_seat, min_gap, str(per_district)])
 
 
-func _check_activities(map_id: String, park: Dictionary, gjson: Dictionary, expected_count: int) -> void:
+func _check_activities(map_id: String, park: Dictionary, gjson: Dictionary, expected_count: int, unseen: Array) -> void:
 	var rows: Array = park.get("activity_rows", [])
 	t.eq("%s activity_rows count" % map_id, rows.size(), expected_count)
 	var by_id := {}
@@ -294,7 +332,7 @@ func _check_activities(map_id: String, park: Dictionary, gjson: Dictionary, expe
 		var aid := String(row["id"])
 		t.check("%s activity %s present in graph.json" % [map_id, aid], by_id.has(aid), aid)
 		if by_id.has(aid):
-			t.check("%s activity %s has sight_ok" % [map_id, aid], bool(by_id[aid].get("sight_ok", false)), str(by_id[aid]))
+			t.check("%s activity %s has sight_ok, or is a named hidden one" % [map_id, aid], bool(by_id[aid].get("sight_ok", false)) != (aid in unseen), str(by_id[aid]))
 		if String(row["activity"]) == "surge_run":
 			var ring := Vector2(float(row["at"][0]), float(row["at"][1]))
 			var course_line: Dictionary = SurgeCourse.path(park, String(row.get("route", "")), ring)
@@ -369,6 +407,8 @@ static func _verticality(ground: PackedFloat32Array, g) -> Dictionary:
 func _check_sight_and_verticality(map_id: String, park: Dictionary, ground: PackedFloat32Array, holes: PackedByteArray, g, gjson: Dictionary, spec: Dictionary) -> void:
 	var sight: Dictionary = SightTest.measure(park, ground, holes)
 	t.check("%s open-grid landmark sight >= %.2f" % [map_id, SIGHT_MIN], float(sight["share"]) >= SIGHT_MIN, "%.4f" % float(sight["share"]))
+	var stood: Dictionary = SightTest.measure(park, ground, holes, g)
+	t.check("%s landmark sight from the decks a ball reaches >= %.2f" % [map_id, SIGHT_MIN], float(stood["share"]) >= SIGHT_MIN, "%.4f of %d" % [float(stood["share"]), int(stood["counted"])])
 	var flags := PackedInt32Array()
 	for n in g.node_count():
 		flags.append(g.flags(n))
@@ -385,8 +425,8 @@ func _check_sight_and_verticality(map_id: String, park: Dictionary, ground: Pack
 		if r > 0:
 			ride_edges += 1
 	t.check("%s graph ride edges >= %d" % [map_id, int(spec["min_ride_edges"])], ride_edges >= int(spec["min_ride_edges"]), "%d" % ride_edges)
-	print("W3_SIGHT_VERT %s open_sight=%.4f line_sight=%.4f relief=%.2fm bands=[%.2f,%.2f,%.2f] ride_edges=%d" % [
-		map_id, float(sight["share"]), float(line_s["share"]), float(v["relief"]), shares[0], shares[1], shares[2], ride_edges])
+	print("W3_SIGHT_VERT %s open_sight=%.4f deck_sight=%.4f line_sight=%.4f relief=%.2fm bands=[%.2f,%.2f,%.2f] ride_edges=%d" % [
+		map_id, float(sight["share"]), float(stood["share"]), float(line_s["share"]), float(v["relief"]), shares[0], shares[1], shares[2], ride_edges])
 
 
 func _planted(loaded: Dictionary) -> void:
@@ -440,6 +480,9 @@ func _planted(loaded: Dictionary) -> void:
 	var bad_far := isles_park.duplicate(true)
 	bad_far["approach"]["far_card"]["at"] = [0, 200]
 	t.check("planted: far_card inside play_rect fails approach check", not _approach_far_outside(bad_far), "at [0, 200]")
+
+	var crown: Dictionary = loaded["park_crown"]["park"]
+	t.check("planted: a survival ring over the edge of a deck fails the deck check", not _on_deck(crown, loaded["park_crown"]["ground"], Vector2(120.0, -150.0), 24.0))
 
 	# 6. Floating destructible and bad tier fail their checks.
 	var floated: Dictionary = isles_park["destructible_rows"][0].duplicate(true)

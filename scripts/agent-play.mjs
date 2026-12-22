@@ -8,6 +8,7 @@ import { copySave, launch, local, savePath, userDir } from "./lib/play-runtime.m
 import { fps, parseInputs } from "./lib/play-input.mjs";
 import { pictures, PendingFrame } from "./lib/play-movie.mjs";
 import { reach } from "./lib/play-reach.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const help = `Play Scrapkeep offscreen with Godot and ffmpeg.
 Use a new session name. Each act prints a strip, a full frame and a WAV. Time stops between acts.
@@ -55,8 +56,10 @@ async function main() {
     },
   });
   if (values.help || !cmd) return console.log(help);
-  if (cmd === "reach")
+  if (cmd === "reach") {
+    await enterQueue({ cores: CORES.headless, kind: "headless", label: "reach" });
     return reach(values.stage ?? "", values.stage === "all" ? "" : name(values.save));
+  }
   const out = path.join(local, name(values.session));
   const cursor = path.join(out, "cursor.json");
   const record = (kind, doc) =>
@@ -64,6 +67,7 @@ async function main() {
   const timeoutMs = 300000;
   if (cmd === "start") {
     parseSize(values.size);
+    await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "agent-play" });
     const src = values.save && savePath(values.save);
     mkdirSync(local, { recursive: true });
     mkdirSync(out);

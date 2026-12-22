@@ -33,7 +33,13 @@ void fragment() {
 	Pour s = world_concrete(world, n);
 	float chroma = max(COLOR.r, max(COLOR.g, COLOR.b)) - min(COLOR.r, min(COLOR.g, COLOR.b));
 	bool paint = chroma > 0.05 * max(COLOR.r, max(COLOR.g, COLOR.b));
-	if (paint) {
+	// The dark of an opening is a hole, not paint: no pour shows through it.
+	bool hollow = paint && max(COLOR.r, COLOR.g) < 0.06;
+	if (hollow) {
+		s.albedo = COLOR.rgb;
+		s.normal = n;
+		s.roughness = 0.9;
+	} else if (paint) {
 		// Sprayed on: the joints and runs of the wall still read through it, and it has flaked.
 		float grain = dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)) / 0.44;
 		float flake = smoothstep(0.74, 0.82, world_patch(world.xy * 1.7) * 0.6 + world_patch(world.xy * 0.31) * 0.5);
@@ -49,16 +55,17 @@ void fragment() {
 			float off = abs(world.x - mouth.x);
 			float down = mouth.y - world.y;
 			if (down > 0.0 && off < mouth.z + 14.0) {
-				// The plume widens below the sill. Lime dries at its outer edge.
-				float wash = world_patch(world.xy * vec2(0.31, 0.13));
-				float runs = world_patch(world.xy * vec2(2.4, 0.28));
-				float edge = off - mouth.z - min(down * 0.38, 10.0) + 3.6 * (wash - 0.5) + runs;
-				float wet = (1.0 - smoothstep(-1.5, 1.0, edge)) * smoothstep(0.0, 2.0, down);
-				concrete_streak(s, mouth.y - 1.8, 14.0, wet);
-				s.albedo *= mix(vec3(1.0), vec3(0.28, 0.33, 0.31), wet);
-				s.roughness = mix(s.roughness, 0.26, wet);
-				float lime = concrete_line(abs(edge - 0.75), 0.48, s.pixel);
-				s.albedo = mix(s.albedo, vec3(0.8, 0.76, 0.64), lime * runs * smoothstep(0.0, 4.0, down));
+				// Fresh runs darken the pour. The paler streaks between them
+				// are lime left by water that no longer reaches the foot.
+				float reach = world_patch(vec2(world.x * 0.43, mouth.y));
+				float spread = 1.0 - smoothstep(mouth.z - 3.0, mouth.z + 6.0 + 8.0 * reach, off);
+				float stain = spread * smoothstep(0.0, 2.0 + 8.0 * reach, down);
+				float runoff = concrete_run(world.x, world.y, mouth.y, 32.0);
+				float dark = stain * (0.27 + 0.33 * reach + 0.55 * runoff);
+				s.albedo *= mix(vec3(1.0), vec3(0.23, 0.29, 0.28), dark);
+				s.roughness = mix(s.roughness, 0.24, dark);
+				float lime = concrete_run(world.x + 0.27, world.y, mouth.y - 0.9, 12.0);
+				s.albedo = mix(s.albedo, vec3(0.79, 0.75, 0.66), stain * lime * (1.0 - runoff));
 			}
 			concrete_rust(s, mouth.x - mouth.z * 0.7, mouth.y - 1.8, 0.45, 5.0);
 			concrete_rust(s, mouth.x + mouth.z * 0.55, mouth.y - 1.8, 0.3, 7.0);

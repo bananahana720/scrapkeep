@@ -1199,16 +1199,31 @@ static func get_cloud_sea_mesh(span: float = 1600.0) -> ArrayMesh:
 	return mesh
 
 
+# A dry leaf the updraft has picked up: 6.5 cm long, pointed, a few millimetres thick.
 static func get_thermal_mote_mesh() -> ArrayMesh:
 	var key := "w3:thermal_mote"
 	if _mesh_cache.has(key):
 		return _mesh_cache[key] as ArrayMesh
-	var canvas := _new_canvas()
-	HeroSculptor.add_chamfered_prism(
-		canvas, "mote", Transform3D.IDENTITY,
-		6, 0.08, 0.04, 0.24, 0.04, 0.04, 0.16, 0.10, 0.6, 0.0, 0.50
-	)
-	var mesh := canvas.commit({"asset_kind": "thermal_mote"})
+	var rim: Array[Vector3] = []
+	for at: Vector2 in [Vector2(0, -0.033), Vector2(0.012, -0.022), Vector2(0.018, -0.006), Vector2(0.014, 0.014),
+			Vector2(0, 0.033), Vector2(-0.015, 0.012), Vector2(-0.017, -0.009), Vector2(-0.01, -0.024)]:
+		rim.append(Vector3(at.x, 0.0, at.y))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [1.0, -1.0]:
+		var crown := Vector3(0.0, 0.0015 * side, 0.0)
+		for k in rim.size():
+			var a := rim[k]
+			var b := rim[(k + 1) % rim.size()]
+			# Front faces wind clockwise, so the normal is (c - a) x (b - a).
+			var face: Array[Vector3] = [crown, a, b]
+			if (b - crown).cross(a - crown).y * side < 0.0:
+				face = [crown, b, a]
+			var normal := (face[2] - face[0]).cross(face[1] - face[0]).normalized()
+			for vertex in face:
+				st.set_normal(normal)
+				st.add_vertex(vertex)
+	var mesh := st.commit()
 	_mesh_cache[key] = mesh
 	return mesh
 

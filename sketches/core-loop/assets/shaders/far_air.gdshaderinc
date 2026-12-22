@@ -6,10 +6,16 @@ uniform sampler2D sky_light : filter_linear, repeat_enable;
 uniform float sky_turn = 0.0;
 uniform float sky_level = 1.0;
 uniform vec3 air_tint : source_color = vec3(1.0);
-uniform float air_density = 0.000055;
-uniform float air_dust = 0.00005;
+uniform float air_density = 0.000040;
+uniform vec3 air_colours = vec3(0.62, 1.0, 1.85);
+uniform float air_dust = 0.00003;
 uniform float air_dust_top = 170.0;
 uniform float air_floor = 0.0;
+// The park's own fog, as the engine lays it over near scenery. Weather thickens it.
+uniform float park_fog = 0.0;
+uniform vec3 park_fog_colour = vec3(0.0);
+uniform vec3 park_fog_sun = vec3(0.0);
+uniform vec3 park_sun_way = vec3(0.0, 1.0, 0.0);
 
 const float SKY_TOP = 64.0;
 const float SKY_LOW = -2.0;
@@ -26,15 +32,33 @@ vec3 air_through(vec3 eye, vec3 place) {
 	float b = max(place.y - air_floor, 0.0) / air_dust_top;
 	float slope = b - a;
 	float dust = abs(slope) < 0.001 ? exp(-a) : (exp(-a) - exp(-b)) / slope;
-	return exp(-far_m * (air_density * vec3(0.62, 1.0, 1.85) + air_dust * dust));
+	return exp(-far_m * (air_density * air_colours + air_dust * dust));
 }
 
 vec3 air_light(vec3 toward) {
 	vec2 at = sky_uv(toward);
 	at.y = 0.93;
 	vec3 c = vec3(0.0);
-	for (int i = -2; i <= 2; i++) {
-		c += textureLod(sky_light, at + vec2(float(i) * 0.012, 0.0), 0.0).rgb;
+	// A wide slice, or a low sun would stand in the haze as columns.
+	float sum = 0.0;
+	for (int i = -5; i <= 5; i++) {
+		float w = exp(-0.09 * float(i * i));
+		vec3 one = textureLod(sky_light, at + vec2(float(i) * 0.016, 0.0), 0.0).rgb;
+		c += w * one / (1.0 + 0.35 * max(one.r, max(one.g, one.b)));
+		sum += w;
 	}
-	return c * 0.2 * sky_level * air_tint;
+	c /= sum;
+	return c / max(1.0 - 0.35 * max(c.r, max(c.g, c.b)), 0.2) * sky_level * air_tint;
+}
+
+// Lays the park's fog over a colour. Close by it thickens like the engine's fog, so land and
+// a post before it agree at the rim. The layer is low and local: it stops growing with
+// distance, and a line of sight that climbs leaves it.
+const float PARK_FOG_M = 1600.0;
+
+vec3 under_park_fog(vec3 c, vec3 toward, float far_m) {
+	float full = 1.0 - exp(-far_m / PARK_FOG_M);
+	float thick = park_fog * PARK_FOG_M * full * exp(-7.0 * full * max(toward.y, 0.0));
+	vec3 fog = park_fog_colour + park_fog_sun * pow(max(dot(toward, park_sun_way), 0.0), 8.0);
+	return mix(fog, c, exp(-thick));
 }

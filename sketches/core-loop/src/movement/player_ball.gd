@@ -16,6 +16,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -297,10 +298,20 @@ func drive_heading() -> Vector3:
 	return Rules.wish_direction(intent, drive_basis, state)
 
 
+# The level way the player holds, whatever the ball rolls on: up to length 1, zero with no key held.
+func held_heading() -> Vector3:
+	return Rules.level_way(intent, drive_basis)
+
+
 func add_external_accel(accel: Vector3) -> void:
 	if _frozen:
 		return
 	_rigid.external_accel += accel
+
+
+# For this tick the ground turns the ball by its own rule, as a water tube does, so W+D does not add its own.
+func steered_by_ground() -> void:
+	_rigid.ground_steers = not _frozen
 
 
 func set_frozen(frozen: bool) -> void:
@@ -362,6 +373,11 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 		else:
 			_visual_root.position = point
 			_visual_root.basis = Basis.IDENTITY
+
+
+## Moves the ball out of something solid and leaves its speed, its line and its moves alone.
+func shift_to(point: Vector3) -> void:
+	_rigid.teleport(point, _rigid.linear_velocity)
 
 
 func set_hemmed_in(value: bool) -> void:
@@ -562,6 +578,11 @@ func _point_in_shattered(bounds: AABB, point: Vector3) -> bool:
 	return bounds.grow(SHATTER_MARGIN).has_point(point)
 
 
+# The ball stands or rolls in deep water for this long.
+func soak(delta: float) -> void:
+	redline.quench(delta)
+
+
 func _on_piece_shattered(bounds: AABB) -> void:
 	if kit.hooked and not kit.on_body and _point_in_shattered(bounds, kit.anchor):
 		cut_line("shattered")
@@ -673,7 +694,7 @@ func _leap_lands(body: Node3D) -> void:
 
 
 # A machine in the claw is no obstacle for the ball that carries it.
-func carry(body: PhysicsBody3D) -> void:
+func hold_ahead(body: PhysicsBody3D) -> void:
 	exceptions.hold(body)
 
 
@@ -938,6 +959,29 @@ func add_velocity(push: Vector3) -> void:
 	if axis != Vector3.ZERO:
 		_rigid.angular_velocity += axis / Tuning.RADIUS
 	state.velocity += push
+
+
+# A hit from the world or an enemy: added to the roll under the damage rule's
+# limits. Only the player's own moves may replace the velocity or cut the line.
+func shove(push: Vector3) -> void:
+	add_velocity(DamageRule.shove(state.velocity, push))
+
+
+# Wind and water, one step of it: pushes toward `top` along `dir`. A ball already
+# that fast that way keeps its speed, and a rolling one is never pushed back.
+func carry(dir: Vector3, top: float, accel: float, delta: float) -> void:
+	var gain := clampf(top - state.velocity.dot(dir), 0.0, accel * delta)
+	if gain > 0.0 and delta > 0.0:
+		add_external_accel(DamageRule.shove(state.velocity, dir * gain) / delta)
+
+
+# A surface that moves with the ball leaves it hardly spinning, and the next still ground then
+# takes over a quarter of its speed to turn it. This gives it the spin of a ball rolling at the
+# speed it has. Its velocity is not touched.
+func match_roll() -> void:
+	if _frozen:
+		return
+	_rigid.angular_velocity = Rules.roll_axis(state.velocity, Vector3.UP) / Tuning.RADIUS
 
 
 func _on_boosted(dir: Vector3) -> void:
@@ -2186,6 +2230,11 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
 func resolving_contact(enemy: Node3D, kind: String) -> bool:
 	return _strike_target == enemy and _strike_kind == kind
+
+
+# Does the ball meet this body now? The solver's own contacts, or the strike it is resolving.
+func touches(other: Node3D) -> bool:
+	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
 
 
 func contact_speed_for(enemy: Node3D, kind: String) -> float:

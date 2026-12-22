@@ -1,6 +1,6 @@
 extends "res://src/world/camp_salvage_mesh.gd"
 
-const Layout := preload("res://src/world/camp_layout.gd")
+const Layout := preload("res://src/world/camp_fair_layout.gd")
 const SHALE := Color("323e55")
 const PATINA := Color("26827c")
 const LIMESTONE := Color("bc9577")

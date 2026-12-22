@@ -7,6 +7,7 @@ const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG_PART := "Cog"
@@ -115,15 +116,14 @@ var _panel_stacks := {}
 var panel_takes: Array[Dictionary] = []
 var _panel_mesh: Mesh
 var _panel_material: Material
-var _panel_column: Mesh
-var _panel_column_material: Material
 const GROUND_PLATE := 2.0
-const PANEL_COLUMN := 2.4
 static var _ground_plates := {}
 var _caches := {}
 var _trail := {}
-var _cache_column: Mesh
-const CACHE_COLUMN := 14.0
+var _cache_lamps := {}
+# Where a cache's lamp stands from its plate, and how high it carries the light.
+const CACHE_LAMP_ASIDE := Vector3(0.9, 0.0, 0.0)
+const CACHE_LAMP_M := 2.4
 const CACHE_HEAR := 45.0
 const SPIN_RANGE := 120.0
 
@@ -223,9 +223,6 @@ func setup() -> void:
 	_cog_mesh = PropMeshes.lore_plate_face(0.45, 0.18)
 	_panel_mesh = PropMeshes.bevel_prop_box(Vector3(0.9, 0.16, 0.7))
 	_panel_material = Palette.solid(Palette.SLATE, 0.9)
-	_panel_column = PropMeshes.scrap_beacon_column(0.16, 0.06, PANEL_COLUMN)
-	_panel_column_material = _beacon_material()
-	_cache_column = PropMeshes.scrap_beacon_column(0.20, 0.03, CACHE_COLUMN)
 	if not _pickup_meshes().is_empty():
 		_material = _pickup_material(Palette.ARC)
 		_cluster_material = _pickup_material(Palette.AMBER)
@@ -260,19 +257,6 @@ static func _cog_glow() -> ShaderMaterial:
 	material.set_shader_parameter("ink_strength", 1.0)
 	material.set_shader_parameter("glint_strength", 0.58)
 	return material
-
-
-static func beacon_material() -> ShaderMaterial:
-	return _beacon_material()
-
-
-static func _beacon_material() -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://assets/shaders/pickup_beacon.gdshader")
-	material.render_priority = -4
-	material.set_shader_parameter("beam_color", Palette.SAND)
-	material.set_shader_parameter("ink_colour", Palette.CHARCOAL)
-	return _track_flash_material(material)
 
 
 static func warm_views() -> Array[Node3D]:
@@ -318,11 +302,6 @@ static func extra_warm_views() -> Array[Node3D]:
 			item.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
 			item.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			views.append(item)
-	var beacon := MeshInstance3D.new()
-	beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, PANEL_COLUMN)
-	beacon.material_override = _beacon_material()
-	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	views.append(beacon)
 	return views
 
 
@@ -450,6 +429,15 @@ func trail_points() -> Array[Vector3]:
 	for item in _items:
 		if _trail.has(item):
 			out.append(item.position)
+	return out
+
+
+# Where every piece on the field floats.
+func resting_places() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for item in _items:
+		if is_instance_valid(item):
+			out.append(item.global_position)
 	return out
 
 
@@ -847,6 +835,9 @@ func _acquire_pickup() -> PickupItem:
 
 func _recycle(item) -> void:
 	if item is Node:
+		if _cache_lamps.has(item):
+			(_cache_lamps[item] as Node).queue_free()
+			_cache_lamps.erase(item)
 		if is_instance_valid(item):
 			(item as Node).queue_free()
 		return
@@ -938,15 +929,27 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
-func _attach_panel_column(item: MeshInstance3D, is_cache := false) -> void:
-	if item.get_child_count() > 0:
-		return
-	var column := MeshInstance3D.new()
-	column.mesh = _cache_column if is_cache else _panel_column
-	column.material_override = _panel_column_material
-	column.position = Vector3.UP * ((CACHE_COLUMN if is_cache else PANEL_COLUMN) * 0.5 + 0.1)
-	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	item.add_child(column)
+# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go.
+func carry(drift: Callable, ground: Callable, delta: float) -> int:
+	var moved := 0
+	for item in _items:
+		if not is_instance_valid(item) or _caught.has(item) or (item is PickupItem and (item as PickupItem).is_caught):
+			continue
+		var from: Vector3 = item.global_position
+		var by: Vector3 = drift.call(from) * delta
+		if by.is_zero_approx():
+			continue
+		var lift: float = from.y - float(ground.call(from.x, from.z))
+		var to := Vector3(from.x + by.x, 0.0, from.z + by.z)
+		to.y = float(ground.call(to.x, to.z)) + lift
+		item.global_position = to
+		if item is PickupItem:
+			_move_to_dynamic(item as PickupItem)
+			_mark_mm_dirty(item as PickupItem)
+		moved += 1
+	if moved > 0:
+		_sync_multimeshes()
+	return moved
 
 
 # Folds oldest uncaught non-cache loose panels onto the newest loose panel so draw nodes stay capped without losing rewards.
@@ -994,8 +997,6 @@ func _fold_panels(host: MeshInstance3D = null) -> void:
 			break
 	if not host_stack.is_empty():
 		_panel_stacks[host] = host_stack
-	if has_jackpot:
-		_attach_panel_column(host, false)
 	if not to_remove.is_empty():
 		for k in range(to_remove.size() - 1, -1, -1):
 			_items_remove_at(to_remove[k])
@@ -1007,11 +1008,10 @@ func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false)
 	var item := _add_panel(at + Vector3.UP * 1.2, plate if plate != null else _panel_mesh, _panel_material)
 	if plate != null:
 		item.material_override = null
-	if not horde_active or cache or jackpot:
-		_attach_panel_column(item, cache)
 	_panels[item] = {"id": panel_id, "jackpot": jackpot}
 	if cache:
 		_caches[item] = at
+		_stand_cache_lamp(item, at)
 		var chime := AudioStreamPlayer3D.new()
 		chime.name = "CacheChime"
 		chime.stream = SfxBank.loop_stream("panel_cache")
@@ -1023,6 +1023,15 @@ func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false)
 		item.add_child(chime)
 	elif horde_active and (_panels.size() - _caches.size()) > HORDE_PANEL_CAP:
 		_fold_panels(item)
+
+
+# A rib cache's tell beside its chime: the lamp whoever stowed it left on a post.
+func _stand_cache_lamp(item: MeshInstance3D, at: Vector3) -> void:
+	var lamp := SignMeshes.lamp_post(CACHE_LAMP_M)
+	lamp.name = "CacheLamp"
+	lamp.position = at + CACHE_LAMP_ASIDE
+	add_child(lamp)
+	_cache_lamps[item] = lamp
 
 
 # The kit plate panel_shell.gd bolts onto the ball for this panel, GROUND_PLATE times larger with its own two
@@ -1057,12 +1066,21 @@ func cache_count() -> int:
 func caches() -> Array:
 	var out := []
 	for item in _caches:
-		out.append({"at": item.global_position, "foot": _caches[item], "id": _panels[item]["id"], "item": item})
+		out.append({"at": item.global_position, "foot": _caches[item], "id": _panels[item]["id"], "item": item, "lamp": _cache_lamps.get(item)})
 	return out
+
+
+# Cache lamps the field still holds, standing or on their way out.
+func lamps_held() -> int:
+	return _cache_lamps.size()
 
 
 # Takes back every rib cache still waiting (a retry places the stage's caches again).
 func clear_caches() -> void:
+	# Every lamp goes with them, a lamp whose cache is already gone too.
+	for lamp in _cache_lamps.values():
+		(lamp as Node).queue_free()
+	_cache_lamps.clear()
 	for item in _caches.keys():
 		if is_instance_valid(item):
 			_items_remove(item)

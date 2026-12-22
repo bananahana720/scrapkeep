@@ -1,86 +1,103 @@
 extends SceneTree
 
+# Rule (src/presentation/ending_stage.gd rows): in every picture, from first frame to last, the ball,
+# its companion and the thing the picture is of stay between the title and the words on a lens of 48
+# degrees or less, the camera stays off the ground, the ball and whoever is freed stand about a
+# quarter of the picture high, and at supper nobody sits under the credits.
+
 const Game := preload("res://src/game.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const T := preload("res://tests/support/t.gd")
+
+const SIZE := Vector2i(1600, 900)
+# The title ends above TOP; the words begin below BOTTOM.
+const TOP := 95.0
+const BOTTOM := 725.0
+# What a seated pilot and the ball measure at least, of 900 lines.
+const PERSON_PIXELS := 180.0
+const BALL_PIXELS := 180.0
+const FIGURE_HIGH := 2.6
+
 var _t := T.new("pol_ui_ending_framing_test")
+
 
 func _initialize() -> void:
 	_run.call_deferred()
 
+
 func _run() -> void:
-	root.size = Vector2i(1600, 900)
+	root.size = SIZE
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
 	await process_frame
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	for quest in ["rivet", "dig", "isles"]:
+		game.events.rescue_completed.emit(quest)
 	var seq := Sequence.new()
 	game.screens.add_child(seq)
 	seq.start(game)
 	seq.set_process(false)
-	_check_frames(seq)
-	var uncached := Node3D.new()
-	seq._scene.add_child(uncached)
-	seq._build_uncached(uncached, 1, 1)
-	_t.check("uncached Spillway includes its dam dressing", uncached.find_child("SpillwayScenery", true, false) != null)
-	_t.eq("sequence duration stays 54 seconds", Sequence.TOTAL_SECONDS, 54.0)
+	_check_pictures(seq)
+	_check_supper(seq, 4)
 	seq.free()
-	game.ctx.calm = true
-	game.flow.press_start()
-	game.flow.choose_class(1)
-	game.flow.enter_stage(4, Vector3.ZERO, false)
-	game.flow.enter_stage(6, Vector3.ZERO, false)
-	seq = Sequence.new()
-	game.screens.add_child(seq)
-	seq.start(game)
-	seq.set_process(false)
-	_t.eq("resumed ending uses the cached deep Dig and crown", seq.stages, [1, 4, 6])
-	_check_frames(seq)
-	seq.free()
+	game.run.extra[game.run.FREED_KEY] = []
+	var alone := Sequence.new()
+	game.screens.add_child(alone)
+	alone.start(game)
+	alone.set_process(false)
+	_check_supper(alone, 1)
+	alone.free()
 	game.free()
 	quit(_t.verdict())
 
-func _check_frames(seq: Control) -> void:
-	for world in 3:
-		for local in [1.0, 2.5, 6.0, 11.0]:
-			seq.elapsed = world * Sequence.WORLD_SECONDS + local
-			seq.advance(0.0)
-			var cam: Camera3D = seq.camera
-			if local == 1.0:
-				_t.check("world %d ending lens capped at 48 degrees" % [world + 1], cam.fov <= 48.0, str(cam.fov))
-			var at: Vector3 = seq.shell.global_position
-			var map = seq.game.ctx.terrain.map_for(seq.stages[world])
-			_t.check("world %d camera stays above terrain" % [world + 1], cam.position.y > float(map.sample(cam.position.x, cam.position.z)[0]) + 0.5)
-			var diameter: float = cam.unproject_position(at + Vector3.UP).distance_to(cam.unproject_position(at - Vector3.UP))
-			_t.check("world %d time %.1f crew reads at 60 pixels or more" % [world + 1, local], diameter >= 60.0, str(diameter))
-			for crew in [seq.shell, seq.companion]:
-				var pixel: Vector2 = cam.unproject_position(crew.global_position)
-				_t.check("world %d crew clear of caption bars" % [world + 1], not cam.is_position_behind(crew.global_position)
-					and pixel.x > 80.0 and pixel.x < 1520.0 and pixel.y > 145.0 and pixel.y < 630.0, str(pixel))
-			var landmark := _landmark(seq, world)
-			var mark: Vector2 = cam.unproject_position(landmark)
-			_t.check("world %d landmark clear of caption bars" % [world + 1], not cam.is_position_behind(landmark)
-				and mark.x > 40.0 and mark.x < 1560.0 and mark.y > 130.0 and mark.y < 640.0, "%s landmark %s shell %s" % [mark, landmark, at])
-			for target in [at, seq.companion.global_position, landmark]:
-				var clear := true
-				for step in range(1, 10):
-					var ray: Vector3 = cam.position.lerp(target, step / 10.0)
-					clear = clear and ray.y > float(map.sample(ray.x, ray.z)[0]) + 0.05
-				_t.check("world %d terrain does not cover the subject centre" % [world + 1], clear)
 
-func _landmark(seq: Control, world: int) -> Vector3:
-	if world == 0:
-		return Vector3(0.0, 66.0, 236.0)
-	if world == 1:
-		var stage: int = seq.stages[1]
-		var source: Node = seq.game.ctx.terrain.geometry_root(stage) if seq.game.ctx.terrain.is_built(stage) else seq.worlds[1]
-		var pattern := "intake_throat_*" if String(seq.game.ctx.stages.of(stage).map) == "dig_deep" else "impeller_hub_*"
-		for view in source.find_children(pattern, "MultiMeshInstance3D", true, false):
-			# Headless placements come from metadata, in stage coordinates before parking.
-			var origins: PackedVector3Array = view.get_meta("origins")
-			return origins[0] + view.multimesh.mesh.get_aabb().get_center()
-		_t.check("Dig landmark exists", false)
-		return Vector3.ZERO
-	var map = seq.game.ctx.terrain.map_for(seq.stages[2])
-	var mouth: Vector2 = map.spawn + Vector2(map.heading.x, map.heading.z) * 18.0
-	return Vector3(mouth.x, float(map.sample(mouth.x, mouth.y)[0]), mouth.y)
+func _inside(cam: Camera3D, at: Vector3, left: float) -> bool:
+	var pixel := cam.unproject_position(at)
+	return not cam.is_position_behind(at) and pixel.x > left and pixel.x < SIZE.x - 60.0 \
+		and pixel.y > TOP and pixel.y < BOTTOM
+
+
+func _check_pictures(seq: Control) -> void:
+	for slot in 3:
+		for local in [1.0, 2.5, 6.0, 11.0]:
+			seq.advance(slot * Sequence.WORLD_SECONDS + local - seq.elapsed)
+			var cam: Camera3D = seq.camera
+			var picture = seq.worlds[seq.world_index]
+			var label := "world %d at %.1f s" % [seq.world_index + 1, local]
+			_t.check(label + ": lens of 48 degrees or less", cam.fov <= 48.0, str(cam.fov))
+			_t.check(label + ": camera off the ground", cam.position.y > 1.5, str(cam.position))
+			var at: Vector3 = seq.shell.global_position
+			var diameter := cam.unproject_position(at + Vector3.UP).distance_to(cam.unproject_position(at - Vector3.UP))
+			_t.check(label + ": the ball is about a quarter of the picture", diameter >= BALL_PIXELS, str(diameter))
+			for person: Node3D in picture.find_children("Person_*", "Node3D", true, false):
+				var foot := cam.unproject_position(person.global_position)
+				var tall := foot.y - cam.unproject_position(person.global_position + Vector3.UP * FIGURE_HIGH).y
+				_t.check(label + ": %s is about a quarter of the picture" % person.name, tall >= PERSON_PIXELS, str(tall))
+				_t.check(label + ": %s stands clear of the words" % person.name, _inside(cam, person.global_position + Vector3.UP, 60.0) and foot.y < BOTTOM, str(foot))
+			for target in [at, seq.companion.global_position, picture.row["subject"]]:
+				_t.check(label + ": ball, companion and subject are clear of the bars", _inside(cam, target, 60.0),
+					"%s at %s" % [target, cam.unproject_position(target)])
+
+
+func _check_supper(seq: Control, seated: int) -> void:
+	var credits_right := SIZE.x * Sequence.CREDITS_WIDTH
+	for local in [1.0, 4.0, 12.0, 23.0]:
+		seq.advance(Sequence.WORLD_SECONDS * 3.0 + local - seq.elapsed)
+		var label := "supper at %.1f s" % local
+		var left := credits_right if seq.phase == "credits" else 60.0
+		var people: Array = seq.supper.find_children("Person_*", "Node3D", true, false)
+		_t.eq(label + ": everyone who got home is there", people.size(), seated)
+		var mind: Node3D = seq.supper.find_child("MindAtTable", true, false)
+		# The arm comes in from off the frame; its far end, over the empty place, must not.
+		var ladle: Vector3 = (mind.get_child(0) as Node3D).global_position
+		for part: Node3D in mind.get_children():
+			if part.global_position.x > ladle.x:
+				ladle = part.global_position
+		_t.check(label + ": the Mind's ladle is in the picture", _inside(seq.camera, ladle, left), str(seq.camera.unproject_position(ladle)))
+		for person in people:
+			var head: Vector3 = person.global_position + Vector3.UP * 1.6
+			_t.check(label + ": %s is beside the credits, not under them" % person.name, _inside(seq.camera, head, left),
+				str(seq.camera.unproject_position(head)))

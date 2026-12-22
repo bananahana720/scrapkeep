@@ -60,6 +60,8 @@ func _receive() -> bool:
 	if _debug and get_parent().player != null:
 		response["ball"] = str(get_parent().player.shown_position())
 		response["near"] = _near()
+		if get_parent().camera != null:
+			response["heading"] = rad_to_deg(get_parent().camera.yaw)
 	SafeStore.write_atomic(_reply, JSON.stringify(response))
 	var dir := inbox.path_join("in")
 	while true:

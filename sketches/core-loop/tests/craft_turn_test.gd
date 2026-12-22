@@ -336,13 +336,13 @@ func _put_off() -> void:
 		shop.pick.later.connect(shop.close_pick)
 	shop.armed = true
 	_game.player.source.hold = {"brake_held": true}
-	await _until(func(): return _game.flow.pulled_up())
+	await _until(func(): return _game.flow.slow())
 	shop.open_pick()
 	_t.check("the turn's card opens", shop.pick.is_open() and shop.pick.depth < 0)
 	shop.pick.later.emit()
 	for i in 20:
 		await physics_frame
-	_t.check("put off, it stays away for this stop", _game.flow.pulled_up() and not shop.pick.is_open(),
+	_t.check("put off, it stays away for this stop", _game.flow.slow() and not shop.pick.is_open(),
 		"open %s, brake %s, down %s, slow %s" % [shop.pick.is_open(), _game.player.intent.brake_held, _game.player.state.grounded, _game.flow.slow()])
 	_game.player.source.hold = {}
 	for i in 10:
@@ -376,18 +376,18 @@ func _only_the_turn() -> void:
 		_game.run.stage = 4
 	shop.armed = true
 	_game.player.source.hold = {"brake_held": true}
-	await _until(func(): return flow.pulled_up())
+	await _until(func(): return flow.slow())
 	flow.show_start_card()
 	for i in 20:
 		await physics_frame
-	_t.check("neither opens in the park of the turn", flow.pulled_up() and not shop.pick.is_open() and not flow.start_pick_open())
+	_t.check("neither opens in the park of the turn", flow.slow() and not shop.pick.is_open() and not flow.start_pick_open())
 	_game.run.stage = 4
 	await _until(func(): return shop.pick.is_open())
 	_t.check("the upgrade opens in the next park", shop.pick.is_open() and shop.pick.depth > 0)
 	shop.choose(0)
 	await _until(func(): return flow.start_pick_open())
-	_t.check("then the gift", flow.start_pick_open(), "due %s, waiting %s, pending %s, on stop %s, pulled up %s, picks %s of %s" % [
-		shop.kit_pick_due(), _game.run.start_pick_pending(), tree.pending(), flow.pick_on_stop(), flow.pulled_up(), tree.picks.size(), tree.allowed])
+	_t.check("then the gift", flow.start_pick_open(), "due %s, waiting %s, pending %s, held back %s, slow %s, picks %s of %s" % [
+		shop.kit_pick_due(), _game.run.start_pick_pending(), tree.pending(), flow.pick_waiting(), flow.slow(), tree.picks.size(), tree.allowed])
 	_game.run.start_pick = gift
 	_game.run.stage = 3
 	shop.armed = false

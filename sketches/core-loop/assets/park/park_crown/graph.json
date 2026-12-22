@@ -1,39 +1,99 @@
 {
-  "bake_sha256": "d25dd787f174a28fa1fba0bf0199f42cf66b249386cc12a441b91ab28de33f28",
+  "bake_sha256": "f6d6284ea9473fd4ed0334375a59c97d3b10e7be9330234edd8dea626353c9a9",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 1010453,
-  "edges": 328633,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "ground_the_kites",
+      "rule": "sight"
+    }
+  ],
+  "bytes": 150393,
+  "edges": 29661,
   "files": {
-    "deposits.bin": "a6bf710d369b081f64ee9dc926eb2027afe22689e9bd2af8254539254bc29cd2"
+    "deposits.bin": "741ef978cbea54bea9c4697105dc27e20d7d8d027ff7cde38db78ab407eab45b"
   },
   "first_failed": "",
   "flags": {
-    "deck": 1388,
-    "door_ok": 39692,
-    "line": 393,
-    "open": 40862,
-    "sight_ok": 9111,
-    "under": 0
+    "deck": 0,
+    "door_ok": 3305,
+    "line": 127,
+    "open": 4116,
+    "sight_ok": 4206,
+    "under": 36285
   },
-  "full_visit_m": 2303,
-  "full_visit_ratio": "1.865",
-  "graph_sha256": "a9131e5f183ac2c2eaef5989a1f92bc2191411d599abe83319c3b0e82ef38d65",
+  "full_visit_m": 2464,
+  "full_visit_ratio": "2.052",
+  "graph_sha256": "7b5a493b323b735d189566ca3ba09cac225fa4952e07f647df9fa365e68eb649",
   "line_errors": [],
-  "line_path_nodes": 150,
-  "longest_est_m": 2478,
+  "line_path_nodes": 103,
+  "longest_est_m": 1444,
   "map": "park_crown",
-  "nodes": 41789,
-  "park_sha256": "a817c0affbaec2c755289fb6901db9156fc250e61fb1f47c4e8394733c60849c",
+  "nodes": 40401,
+  "park_sha256": "bb44dfe2f34b6d927df990a7081805af401df5d449281aab33e6a1c6c1e153c7",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 596,
-      "d_spawn": 639,
+      "d_landmark": 684,
+      "d_spawn": 564,
+      "detour_m": 48,
+      "door_at": [
+        -56,
+        -168
+      ],
+      "door_m": 48,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "free_the_sheet",
+      "kind": "enemy_camp",
+      "nearest_door": -1,
+      "nearest_door_id": "",
+      "pay_named": "",
+      "pay_rarities": [
+        "common"
+      ],
+      "role": "online",
+      "sight_ok": true,
+      "site": "yard"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 760,
+      "d_spawn": 751,
+      "detour_m": 269,
+      "door_at": [
+        -264,
+        -152
+      ],
+      "door_m": 269,
+      "flags": [
+        "open",
+        "door_ok"
+      ],
+      "id": "ground_the_kites",
+      "kind": "enemy_camp",
+      "nearest_door": -1,
+      "nearest_door_id": "",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "crew",
+      "sight_ok": false,
+      "site": "kite_raft"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 296,
+      "d_spawn": 904,
       "detour_m": 0,
       "door_at": [
         0,
-        -120
+        184
       ],
       "door_m": 0,
       "flags": [
@@ -41,64 +101,91 @@
         "line",
         "sight_ok"
       ],
-      "id": "camp_signal",
+      "id": "cut_the_ballast",
       "kind": "enemy_camp",
       "nearest_door": -1,
       "nearest_door_id": "",
-      "pay_named": "rivet_plating",
+      "pay_named": "",
       "pay_rarities": [
-        "common"
+        "rare"
       ],
-      "role": "online",
+      "role": "crew",
       "sight_ok": true,
-      "site": "bajada"
+      "site": "drum"
     },
     {
       "clear_ring": [],
-      "d_landmark": 871,
-      "d_spawn": 554,
-      "detour_m": 239,
+      "d_landmark": 325,
+      "d_spawn": 956,
+      "detour_m": 67,
       "door_at": [
-        -232,
-        -304
+        -64,
+        208
       ],
-      "door_m": 239,
+      "door_m": 67,
       "flags": [
         "open",
         "door_ok",
         "sight_ok"
       ],
-      "id": "cache_turnstone",
+      "id": "break_the_loom",
+      "kind": "enemy_camp",
+      "nearest_door": -1,
+      "nearest_door_id": "",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "crew",
+      "sight_ok": true,
+      "site": "drum"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 1184,
+      "d_spawn": 426,
+      "detour_m": 227,
+      "door_at": [
+        232,
+        -448
+      ],
+      "door_m": 227,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "storm_raft_cache",
       "kind": "cracked_cache",
-      "nearest_door": 384,
-      "nearest_door_id": "meander_wall",
+      "nearest_door": 855,
+      "nearest_door_id": "drum_locker",
       "pay_named": "",
       "pay_rarities": [
         "rare"
       ],
       "role": "reward",
       "sight_ok": true,
-      "site": "turnstone_scree"
+      "site": "storm_raft"
     },
     {
       "clear_ring": [],
-      "d_landmark": 524,
-      "d_spawn": 850,
-      "detour_m": 191,
+      "d_landmark": 491,
+      "d_spawn": 1059,
+      "detour_m": 208,
       "door_at": [
-        200,
-        32
+        216,
+        168
       ],
-      "door_m": 191,
+      "door_m": 208,
       "flags": [
         "open",
         "door_ok",
         "sight_ok"
       ],
-      "id": "bounty_gauntlet",
+      "id": "drum_raft_bounty",
       "kind": "hauler_bounty",
-      "nearest_door": 239,
-      "nearest_door_id": "meander_wall",
+      "nearest_door": 322,
+      "nearest_door_id": "drum_locker",
       "pay_named": "",
       "pay_rarities": [
         "common",
@@ -106,119 +193,50 @@
       ],
       "role": "risk",
       "sight_ok": true,
-      "site": "gauntlet_toe"
+      "site": "drum_raft"
     },
     {
       "clear_ring": [],
-      "d_landmark": 919,
-      "d_spawn": 446,
-      "detour_m": 147,
+      "d_landmark": 418,
+      "d_spawn": 872,
+      "detour_m": 108,
       "door_at": [
-        160,
-        -376
+        -72,
+        96
       ],
-      "door_m": 147,
+      "door_m": 87,
       "flags": [
         "open",
         "door_ok",
         "sight_ok"
       ],
-      "id": "hoodoo_storm_relay",
-      "kind": "hold_the_relay",
-      "nearest_door": -1,
-      "nearest_door_id": "",
-      "pay_named": "",
-      "pay_rarities": [
-        "common",
-        "rare"
-      ],
-      "role": "event",
-      "sight_ok": true,
-      "site": "bajada"
-    },
-    {
-      "clear_ring": [],
-      "d_landmark": 242,
-      "d_spawn": 1298,
-      "detour_m": 235,
-      "door_at": [
-        232,
-        464
-      ],
-      "door_m": 235,
-      "flags": [
-        "open",
-        "door_ok",
-        "sight_ok"
-      ],
-      "id": "spire_thermal_cache",
-      "kind": "cracked_cache",
-      "nearest_door": -1,
-      "nearest_door_id": "",
-      "pay_named": "",
-      "pay_rarities": [
-        "rare"
-      ],
-      "role": "skill",
-      "sight_ok": true,
-      "site": "crown_bowl"
-    },
-    {
-      "clear_ring": [],
-      "d_landmark": 671,
-      "d_spawn": 624,
-      "detour_m": 72,
-      "door_at": [
-        88,
-        -160
-      ],
-      "door_m": 72,
-      "flags": [
-        "open",
-        "door_ok",
-        "sight_ok"
-      ],
-      "id": "meander_wall",
+      "id": "drum_locker",
       "kind": "cracked_wall",
-      "nearest_door": 239,
-      "nearest_door_id": "bounty_gauntlet",
+      "nearest_door": 322,
+      "nearest_door_id": "drum_raft_bounty",
       "pay_named": "",
       "pay_rarities": [],
       "role": "hidden",
       "sight_ok": true,
-      "site": "meander_bend"
+      "site": "drum"
     }
   ],
-  "reward_ratio": "0.506",
-  "ride_edges": 21,
+  "reward_ratio": "0.726",
+  "ride_edges": 4,
   "routes": {
-    "east": [],
-    "gauntlet": [],
-    "hoodoo": [],
-    "last_masts": [],
-    "last_needles": [],
-    "last_net": [],
-    "last_ramp": [],
-    "last_shelf": [],
-    "last_toppled": [],
+    "last_drum": [],
     "main": [],
-    "mid_centre": [],
-    "mid_east": [],
-    "mid_hoodoo": [],
-    "mid_wash": [],
-    "mid_west": [],
-    "toppled": [],
-    "west": []
+    "side_raft": []
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1235,
-    "farther_share": "0.144",
+    "d_landmark": 1201,
+    "farther_share": "0.088",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1235,
-  "spawn_beacon_share": "0.498",
+  "spawn_beacon_m": 1201,
+  "spawn_beacon_share": "0.832",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -228,330 +246,81 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.865
+      "value": 2.052
     }
   ],
-  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
+  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
   "zones": {
     "anchors": [
       {
-        "cost": 1432.1,
-        "d_landmark": 199.1,
-        "name": "crown_apron",
+        "cost": 1240.4,
+        "d_landmark": 96.1,
+        "name": "crown_collector",
+        "on_route": true,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1223.8,
+        "d_landmark": 146.8,
+        "name": "crown_bowl_rim",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 979.4,
+        "d_landmark": 404.6,
+        "name": "drum_raft",
         "on_route": false,
         "rank": 1,
         "viable": true
       },
       {
-        "cost": 1427.1,
-        "d_landmark": 528.4,
-        "name": "kite_mooring_deck",
+        "cost": 646.3,
+        "d_landmark": 729.8,
+        "name": "kite_raft",
         "on_route": false,
         "rank": 2,
         "viable": true
       },
       {
-        "cost": 1304.2,
-        "d_landmark": 251.3,
-        "name": "gauntlet_shelf",
+        "cost": 396.6,
+        "d_landmark": 571.3,
+        "name": "yard",
+        "on_route": true,
+        "rank": 0,
+        "viable": true
+      },
+      {
+        "cost": 287.8,
+        "d_landmark": 1052.8,
+        "name": "storm_raft",
         "on_route": false,
         "rank": 3,
         "viable": true
       },
       {
-        "cost": 1273.7,
-        "d_landmark": 271.4,
-        "name": "kick_nlast_9",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1230.3,
-        "d_landmark": 152.6,
-        "name": "kite_runout_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1182.3,
-        "d_landmark": 161.2,
-        "name": "kick_wlast_12",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1180.4,
-        "d_landmark": 398.0,
-        "name": "signal_foot_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1143.5,
-        "d_landmark": 255.2,
-        "name": "kick_wlast_11",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1136.1,
-        "d_landmark": 431.1,
-        "name": "gauntlet_net_2",
-        "on_route": false,
-        "rank": 4,
-        "viable": true
-      },
-      {
-        "cost": 1131.0,
-        "d_landmark": 158.4,
-        "name": "kick_slast_14",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1090.2,
-        "d_landmark": 641.6,
-        "name": "signal_approach_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1041.3,
-        "d_landmark": 170.7,
-        "name": "crown_ramp",
+        "cost": 0.0,
+        "d_landmark": 942.1,
+        "name": "landing",
         "on_route": true,
         "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 1002.6,
-        "d_landmark": 664.9,
-        "name": "gauntlet_kite_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 950.4,
-        "d_landmark": 349.0,
-        "name": "needle_gust_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 858.4,
-        "d_landmark": 515.8,
-        "name": "gauntlet_toe_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 832.1,
-        "d_landmark": 370.7,
-        "name": "spire_top_ramp",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 813.1,
-        "d_landmark": 861.8,
-        "name": "alcove_foot_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 791.6,
-        "d_landmark": 794.8,
-        "name": "east_bajada_lip_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 789.0,
-        "d_landmark": 985.9,
-        "name": "east_field_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 759.1,
-        "d_landmark": 1023.1,
-        "name": "west_field_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 742.0,
-        "d_landmark": 523.0,
-        "name": "kick_wmid_5",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 722.8,
-        "d_landmark": 607.9,
-        "name": "east_ribs",
-        "on_route": false,
-        "rank": 5,
-        "viable": true
-      },
-      {
-        "cost": 695.4,
-        "d_landmark": 651.2,
-        "name": "hoodoo_gust_lip_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 686.2,
-        "d_landmark": 719.3,
-        "name": "hoodoo_gust_lip_4",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 667.8,
-        "d_landmark": 770.1,
-        "name": "alcove_talus",
-        "on_route": false,
-        "rank": 6,
-        "viable": true
-      },
-      {
-        "cost": 651.5,
-        "d_landmark": 915.2,
-        "name": "east_bajada_lip_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 643.7,
-        "d_landmark": 601.2,
-        "name": "hoodoo_gust_lip_3",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 635.7,
-        "d_landmark": 422.6,
-        "name": "meander_bend",
-        "on_route": false,
-        "rank": 7,
-        "viable": true
-      },
-      {
-        "cost": 623.2,
-        "d_landmark": 710.1,
-        "name": "meander_cross_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 587.6,
-        "d_landmark": 702.6,
-        "name": "hoodoo_gust_lip_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 549.8,
-        "d_landmark": 870.5,
-        "name": "scree_gust_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 529.1,
-        "d_landmark": 1002.7,
-        "name": "bajada_rim_lip_w",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 518.7,
-        "d_landmark": 1012.8,
-        "name": "bajada_rim_lip_e",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 441.4,
-        "d_landmark": 1088.3,
-        "name": "watch_flank_lip_w",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 427.1,
-        "d_landmark": 1097.0,
-        "name": "watch_flank_lip_e",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 411.6,
-        "d_landmark": 789.1,
-        "name": "turnstone",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 373.1,
-        "d_landmark": 838.6,
-        "name": "bajada_lip",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 64.4,
-        "d_landmark": 1297.5,
-        "name": "watch_butte_back",
-        "on_route": false,
-        "rank": 8,
         "viable": true
       }
     ],
-    "count": 75,
+    "count": 13,
     "crossings": {
-      "drop": 32,
-      "ride": 13,
-      "walk": 82
+      "drop": 1,
+      "ride": 4,
+      "walk": 7
     },
     "hidden": [
       {
-        "count": 2,
-        "id": "meander_wall",
+        "count": 1,
+        "id": "drum_locker",
         "zones": [
-          "bajada",
-          "meander"
+          "drum"
         ]
       }
     ]

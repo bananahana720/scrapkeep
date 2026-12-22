@@ -1,7 +1,10 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, shadows_disabled, blend_mix, depth_draw_always;
 
 // The top of the cloud sea. Its height moves in the vertex stage, its light in each pixel.
+// Stone standing in it is lost over the first metres of cloud, not cut off at a line.
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+const float CLOUD_THICK_M = 22.0;
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_colour : source_color = vec3(1.0);
 uniform float sun_energy = 1.5;
@@ -13,25 +16,47 @@ uniform float sky_energy = 0.4;
 
 varying vec3 place;
 
+// How far along the eye's way the solid behind stands, with the far land's squeezed depth undone (far_place).
+float behind_m(vec2 screen, vec3 view, mat4 lens, mat4 unlens) {
+	float depth = textureLod(scene_depth, screen, 0.0).r;
+	vec4 last = lens * vec4(0.0, 0.0, -DEPTH_KEEP_M, 1.0);
+	float edge = last.z / last.w;
+	float deep = DEPTH_KEEP_M * edge / max(depth, 1.0e-9);
+	if (depth > edge) {
+		vec4 at = unlens * vec4(screen * 2.0 - 1.0, depth, 1.0);
+		deep = -at.z / at.w;
+	}
+	return deep * length(view) / max(-view.z, 0.001);
+}
+
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	place.y = sea_level + sea_top(place.xz, TIME, 130.0);
+	place.y = sea_level + sea_top(place.xz, TIME);
 	POSITION = far_place(VIEW_MATRIX * vec4(place, 1.0), PROJECTION_MATRIX);
 }
 
 void fragment() {
-	float pixel = length(fwidth(place.xz)) * 0.5;
-	float e = max(9.0, pixel * 1.5);
-	float here = sea_top(place.xz, TIME, pixel);
-	vec3 n = normalize(vec3(here - sea_top(place.xz + vec2(e, 0.0), TIME, pixel), e * 1.25,
-			here - sea_top(place.xz + vec2(0.0, e), TIME, pixel)));
+	float pixel = length(fwidth(place.xz)) * 0.4;
+	vec4 here = sea_at(place.xz, TIME, pixel);
+	vec3 n = normalize(vec3(here.x, 0.5 * sqrt(max(0.05, 1.0 - 4.0 * dot(here.xy, here.xy))), here.y));
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
+	// Heads between here and a low sun throw soft shade.
+	vec2 flat_way = normalize(sun_way.xz + 0.0001);
+	float climb = max(sun_way.y, 0.05) / max(length(sun_way.xz), 0.1);
+	float hidden = 0.0;
+	for (int i = 0; i < 4; i++) {
+		float reach = 45.0 * exp2(float(i));
+		float over = sea_at(place.xz + flat_way * reach, TIME, max(pixel, reach * 0.25)).z - here.z - reach * climb;
+		hidden = max(hidden, over / (14.0 + 0.22 * reach));
+	}
+	float lit = 1.0 - 0.8 * smoothstep(0.0, 1.0, hidden);
 	// Light soaks through cloud, so the shaded side stays bright and rims glow against the sun.
-	float wrap = clamp((dot(n, sun_way) + 0.42) / 1.42, 0.0, 1.0);
-	float through_edge = pow(max(dot(toward, sun_way), 0.0), 6.0) * pow(1.0 - max(dot(n, -toward), 0.0), 2.0);
-	float hollow = smoothstep(-70.0, 70.0, here);
-	vec3 c = sun_colour * sun_energy * (0.85 * wrap * wrap + 0.9 * through_edge) * mix(0.55, 1.0, hollow)
-			+ sky_colour * sky_energy * mix(0.75, 1.15, hollow);
+	float wrap = clamp((dot(n, sun_way) + 0.35) / 1.35, 0.0, 1.0);
+	float glow = pow(max(dot(toward, sun_way), 0.0), 5.0) * pow(1.0 - max(dot(n, -toward), 0.0), 2.0);
+	vec3 c = cloud_light(sun_colour * sun_energy, sky_colour * sky_energy * (0.45 + 0.65 * here.w),
+			(0.72 * wrap + 0.40 * glow) * lit + 0.10 * here.w);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
-	ALBEDO = 0.62 * c * through + air_light(toward) * (1.0 - through);
+	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
+	float through_m = behind_m(SCREEN_UV, (VIEW_MATRIX * vec4(place, 1.0)).xyz, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - distance(CAMERA_POSITION_WORLD, place);
+	ALPHA = 1.0 - exp(-max(through_m, 0.0) / CLOUD_THICK_M);
 }

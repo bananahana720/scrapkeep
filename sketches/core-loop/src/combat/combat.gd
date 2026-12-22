@@ -147,6 +147,9 @@ const RANGE_MID_M := 16.0
 const RANGE_NEAR_SQ := RANGE_NEAR_M * RANGE_NEAR_M
 const RANGE_MID_SQ := RANGE_MID_M * RANGE_MID_M
 
+# A laid lane stands for seconds over the ground: its edge says where, so the fill stays faint.
+const LAID_TINT := 0.3
+
 var ctx
 var fleet
 var bolts
@@ -2614,7 +2617,7 @@ func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: 
 	_verb_serial += 1
 	var strip := {"item": item, "layer": "verb_strip_%d" % _verb_serial, "damage": damage, "knock": knock,
 		"until": _clock + life, "struck": {}, "hits": 0, "source": "item_proc", "bits": 0,
-		"shape": ctx.player.yours({"kind": "line", "from": from, "to": to, "width": width})}
+		"shape": ctx.player.yours({"kind": "line", "from": from, "to": to, "width": width, "tint": LAID_TINT})}
 	ctx.player.indicator.set_shape(strip["layer"], strip["shape"])
 	_strips.append(strip)
 	_strike_strip(strip)

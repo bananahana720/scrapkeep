@@ -554,7 +554,7 @@ func try_seize(candidates: Array) -> Node3D:
 	if combat.ctx.player.tree.knob("clamp_carry"):
 		seized["keep"] = true
 		seized["struck"] = {}
-		ctx.player.carry(best)
+		ctx.player.hold_ahead(best)
 	return best
 
 

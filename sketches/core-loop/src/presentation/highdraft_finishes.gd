@@ -82,8 +82,6 @@ uniform sampler2D stone_roughness : filter_linear_mipmap_anisotropic, repeat_ena
 uniform float uv_scale = 0.095;
 uniform float detail_strength = 0.82;
 uniform float normal_depth = 1.05;
-uniform vec3 shadow_cool_tint : source_color = vec3(0.18, 0.42, 0.72);
-uniform vec3 key_dir = vec3(0.38, 0.68, -0.62);
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -111,7 +109,7 @@ void fragment() {
 	float rough_val = tri_sample(stone_roughness, p, w).r;
 	vec3 nrm_sample = tri_sample(stone_normal, p, w);
 
-	// Shift warm clay vertex tints toward NB3's cool weathered pale cream-limestone grounded in cerulean shadows.
+	// Shift warm clay vertex tints toward NB3's weathered pale cream-limestone.
 	float luma = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114));
 	vec3 limestone_cap = vec3(0.92, 0.90, 0.84) * mix(0.74, 1.14, smoothstep(0.12, 0.78, luma));
 	vec3 fluted_wall = vec3(0.77, 0.36, 0.19) * mix(0.48, 1.04, smoothstep(0.08, 0.72, luma));
@@ -119,13 +117,8 @@ void fragment() {
 	vec3 albedo = mix(COLOR.rgb, base_stone, 0.64);
 	albedo *= mix(vec3(1.0), clamp(tex_col * 1.16, vec3(0.38), vec3(1.22)), detail_strength * fade);
 
-	float side_mask = 1.0 - smoothstep(0.45, 0.82, abs(wn.y));
-	float horiz_u = world_pos.x * 0.032 + world_pos.z * 0.028;
-	float strata = env_ink_seam_mask(vec2(horiz_u, world_pos.y * 0.24), 0.048, 0.17, 0.68) * side_mask;
-	float deep_ledge = env_ink_seam_mask(vec2(horiz_u * 0.6, world_pos.y * 0.085), 0.036, 0.11, 0.78) * side_mask;
-	albedo = env_apply_ink_seam(albedo, vec3(0.10, 0.16, 0.25), clamp(strata * 0.52 + deep_ledge * 0.42, 0.0, 0.78));
-	albedo = env_top_dust(albedo, wn.y, 0.36);
-	albedo = env_cool_shadow_tint(albedo, wn, key_dir, shadow_cool_tint, 0.60);
+	float low = smoothstep(0.02, 0.35, 0.72 - env_luma(tex_col)) * fade;
+	albedo = env_top_dust(albedo, wn.y, 0.60 * low);
 
 	ALBEDO = albedo;
 	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), nrm_sample, fade);
@@ -152,8 +145,6 @@ uniform vec4 deck_tint : source_color = vec4(0.24, 0.34, 0.42, 1.0);
 uniform float net_height = 10.0;
 uniform float net_pitch = 4.0;
 uniform float uv_scale = 0.092;
-uniform vec3 shadow_cool_tint : source_color = vec3(0.18, 0.42, 0.72);
-uniform vec3 key_dir = vec3(0.38, 0.68, -0.62);
 
 varying vec3 local_at;
 varying vec3 local_normal;
@@ -185,17 +176,11 @@ void fragment() {
 	vec3 stone_nrm = tri_sample(stone_normal, p, w);
 	float stone_rgh = tri_sample(stone_roughness, p, w).r;
 
-	// Bolt-free horizontal carved pale cream-limestone cliff strata with crisp ink bedding seams & cool cerulean shadows.
-	float side_mask = 1.0 - smoothstep(0.45, 0.85, abs(wn.y));
+	// Bolt-free pale cream limestone.
 	vec3 cliff_base = mix(vec3(0.76, 0.80, 0.81), vec3(0.93, 0.90, 0.83), smoothstep(0.35, 0.82, wn.y));
 	vec3 stone = mix(stone_tint.rgb, cliff_base, 0.66) * mix(vec3(1.0), clamp(stone_tex * 1.18, vec3(0.38), vec3(1.24)), 0.84 * stone_fade);
-	float horiz_u = world_pos.x * 0.030 + world_pos.z * 0.026;
-	float strata = env_ink_seam_mask(vec2(horiz_u, world_pos.y * 0.24), 0.050, 0.16, 0.70) * side_mask;
-	float ledge = env_ink_seam_mask(vec2(horiz_u * 0.5, world_pos.y * 0.088), 0.038, 0.11, 0.78) * side_mask;
-	float crack = env_ink_seam_mask(vec2(world_pos.y * 0.04, horiz_u * 3.4), 0.026, 0.08, 0.76) * side_mask * 0.30;
-	stone = env_apply_ink_seam(stone, vec3(0.10, 0.16, 0.26), clamp(strata * 0.56 + ledge * 0.44 + crack, 0.0, 0.80));
-	stone = env_top_dust(stone, wn.y, 0.34);
-	stone = env_cool_shadow_tint(stone, wn, key_dir, shadow_cool_tint, 0.62);
+	float low = smoothstep(0.02, 0.35, 0.72 - env_luma(stone_tex)) * stone_fade;
+	stone = env_top_dust(stone, wn.y, 0.60 * low);
 
 	vec2 cell = local_at.xz / net_pitch;
 	vec2 width = max(fwidth(cell), vec2(0.0001));
@@ -417,13 +402,32 @@ static func _apply_pbr(mat: BaseMaterial3D, alb_path: String, nrm_path: String, 
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 
 
+# Sailcloth hung over a tall wall. The cloth is laid out in metres of the world, so a wall of stretched boxes still
+# shows its weave and seams at the size of the deck's own cloth.
+static func hung_sailcloth() -> StandardMaterial3D:
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.78, 0.74, 0.72)
+	cloth.roughness = 0.92
+	cloth.metallic_specular = 0.12
+	_apply_pbr(cloth, TEX_SAILCLOTH_ALBEDO, TEX_SAILCLOTH_NORMAL, TEX_SAILCLOTH_ROUGHNESS, 0.1, 0.65, true)
+	cloth.uv1_world_triplanar = true
+	return cloth
+
+
+# Aerial deck plates for a floor whose UVs are already laid in metres.
 static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 	if mesh_name == "net_deck":
 		return catch_floor_material(0.0, 1.25)
+	if mesh_name.begins_with("landmark_spire"):
+		if not _pieces.has("park_spire"):
+			var sm := ShaderMaterial.new()
+			sm.shader = load("res://assets/park/highdraft_spire.gdshader")
+			_pieces["park_spire"] = sm
+		return _pieces["park_spire"]
 	var rope := mesh_name.begins_with("net_deck")
 	if not rope and mesh_name not in ["windward_mesa", "leeward_mesa", "sunwheel_bend"] \
 			and not mesh_name.begins_with("mesa_lip_kicker") and not mesh_name.begins_with("mesa_shelf_edge") \
-			and not mesh_name.begins_with("landmark_sky_island") and not mesh_name.begins_with("landmark_spire"):
+			and not mesh_name.begins_with("landmark_sky_island"):
 		return source
 	var cliff := mesh_name.begins_with("landmark_")
 	var key := "park_net" if rope else ("park_cliff" if cliff else "park_stone")

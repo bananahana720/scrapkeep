@@ -1,6 +1,6 @@
 extends "res://src/world/camp_salvage_mesh.gd"
 
-const Layout := preload("res://src/world/camp_layout.gd")
+const Layout := preload("res://src/world/camp_fair_layout.gd")
 const CANVAS := Color("ffac51")
 const BERRY := Color("dc3b54")
 const OCEAN := Color("116575")
