@@ -5,6 +5,8 @@ const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Interactables := preload("res://src/world/interactables.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SalvageSignal := preload("res://src/world/salvage_signal.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -24,6 +26,13 @@ const IDLE_CLIP := "idle_loop"
 const POSE_BLEND_FREED := "big_cheer"
 const POSE_BLEND := 0.15
 const FREE_MOVE := 0.45
+# What a neighbour does where a pilot slumps, heaves and cheers.
+const GUEST_CLIPS := {"slump": "idle", "heave": "react", "big_cheer": "move"}
+const GUEST_SEAT := Vector3(0.0, 1.3, -0.25)
+const GUEST_OUT := Vector3(0.0, 0.0, 2.6)
+const GUEST_HOME := Vector3(9.0, 0.0, 2.6)
+const GUEST_THANKS_S := 1.4
+const GUEST_WALK_S := 4.0
 static var model_path := MODEL
 static var scarf_path := SCARF
 
@@ -43,6 +52,8 @@ var ctx
 var system
 var cages: Array = []
 var _done := {}
+# Who was found in which cage this run: "" for its pilot, else the neighbour's kind.
+var _sat := {}
 var _pending_specs: Array = []
 var _pending_stage_id := -1
 var _entry_skip_frame := -1
@@ -59,6 +70,7 @@ class Cage extends "res://src/world/device.gd":
 	var _model_gate: MeshInstance3D
 	var _open_walls: Node3D
 	var _latch: Node3D
+	var guest := ""
 	var _pilot: Node3D
 	var _signal: StandardMaterial3D
 	var _seal: SalvageSignal
@@ -78,6 +90,7 @@ class Cage extends "res://src/world/device.gd":
 
 	func build() -> void:
 		quest = String(spec.get("quest", ""))
+		guest = owner_site.guest_in(quest) if owner_site != null else ""
 		var ring_node := ground_ring(RING_RADIUS, Interactables.color(family))
 		var dash_mesh := PropMeshes.rescue_ring_dash(RING_RADIUS * TAU / 40.0)
 		for child in ring_node.get_children():
@@ -233,7 +246,9 @@ class Cage extends "res://src/world/device.gd":
 		add_child(_open_walls)
 		_build_freed_walls()
 		var class_id := String(spec.get("pilot", RescueSite.PILOT_QUESTS.get(quest, "")))
-		if class_id != "":
+		if guest != "":
+			_seat_guest()
+		elif class_id != "":
 			_pilot = Node3D.new()
 			_pilot.name = "RescuedPilot"
 			_pilot.position = Vector3(0.0, 1.25, -0.25)
@@ -248,6 +263,19 @@ class Cage extends "res://src/world/device.gd":
 				assets.free()
 			if _animator != null:
 				_animator.animation_finished.connect(_on_pilot_clip_done)
+
+	func _seat_guest() -> void:
+		var pres = ctx.root.get_node_or_null("Presentation") if ctx != null and ctx.root != null else null
+		var people = pres.get("neighbours") if pres != null else null
+		_pilot = Node3D.new()
+		_pilot.name = "CageGuest"
+		_pilot.position = GUEST_SEAT
+		add_child(_pilot)
+		var body: Node3D = people.somebody(guest) if people != null else null
+		if body == null:
+			return
+		_pilot.add_child(body)
+		_animator = body.find_child("AnimationPlayer", true, false) as AnimationPlayer
 
 	func _on_pilot_clip_done(clip: StringName) -> void:
 		var cheer_done := String(clip) == POSE_BLEND_FREED and spent
@@ -313,12 +341,36 @@ class Cage extends "res://src/world/device.gd":
 			pose = UNLOCK_CLIP if _pose != IDLE_CLIP else IDLE_CLIP
 		elif spent and _pose == IDLE_CLIP:
 			pose = IDLE_CLIP
+		if guest != "":
+			pose = GUEST_CLIPS.get(pose, "idle")
 		if pose != _pose and _animator != null and _animator.has_animation(pose):
 			var blend := POSE_BLEND if _pose != "" else 0.0
 			_pose = pose
 			_animator.play(pose, blend)
 
+	# Out, a moment to say thank you, then home, off to the side of the way the ball came.
+	func _place_guest() -> void:
+		if not spent:
+			_pilot.position = GUEST_SEAT + Vector3.UP * (0.25 if breaking else 0.0)
+			_pilot.rotation.y = PI
+			return
+		if _free_tween != null:
+			return
+		if not _freed_now or not is_inside_tree():
+			_pilot.visible = false
+			return
+		_free_tween = create_tween()
+		_free_tween.tween_property(_pilot, "position", GUEST_OUT, FREE_MOVE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_free_tween.tween_interval(GUEST_THANKS_S)
+		_free_tween.tween_property(_pilot, "rotation:y", PI * 1.5, 0.3)
+		_free_tween.tween_property(_pilot, "position", GUEST_HOME, GUEST_WALK_S)
+		_free_tween.tween_property(_pilot, "scale", Vector3.ONE * 0.01, 0.3)
+		_free_tween.tween_callback(_pilot.hide)
+
 	func _place_pilot(fill: float) -> void:
+		if guest != "":
+			_place_guest()
+			return
 		if not spent:
 			if _free_tween != null:
 				_free_tween.kill()
@@ -416,7 +468,9 @@ func setup(ctx_ref, interact_ref) -> void:
 	name = "RescueSites"
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
-	ctx.events.run_started.connect(func(_class_id: String): _done.clear())
+	ctx.events.run_started.connect(func(_class_id: String):
+		_done.clear()
+		_sat.clear())
 	if ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless():
 		for p in [model_path, scarf_path]:
 			if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and not _loading_paths.has(p):
@@ -442,6 +496,7 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 
 
 func _spawn_cage(spec: Dictionary) -> void:
+	_seat(spec)
 	var cage := Cage.new()
 	cage.owner_site = self
 	add_child(cage)
@@ -525,6 +580,22 @@ func clear() -> void:
 			cage.queue_free()
 
 
+# Nobody is in two places at once. A pilot who has been freed before, or who is driving, is not in the cage:
+# one of the park's neighbours is. "" while it is the pilot's own.
+func guest_in(quest: String) -> String:
+	return String(_sat.get(quest, ""))
+
+
+func _seat(spec: Dictionary) -> void:
+	var quest := String(spec.get("quest", ""))
+	var def := ClassDef.by_id(String(spec.get("pilot", PILOT_QUESTS.get(quest, ""))))
+	if _sat.has(quest) or def == null or ctx.run == null:
+		return
+	var free: bool = ctx.run.class_id() == def.id or (ctx.root != null and ctx.root.has_method("pilot_unlocked") and ctx.root.pilot_unlocked(def))
+	var map = ctx.terrain.map()
+	_sat[quest] = AmbientKinds.cage_guest(String(map.park.get("map", ""))) if free and "park" in map and map.park is Dictionary else ""
+
+
 func is_done(quest: String) -> bool:
 	return bool(_done.get(quest, false))
 
@@ -561,3 +632,6 @@ func complete(quest: String) -> void:
 		var at: Vector3 = found.global_position if found != null else Vector3.ZERO
 		ctx.run.add_scrap(salvage, at)
 	ctx.events.rescue_completed.emit(quest)
+	if guest_in(quest) != "":
+		var opened = cage(quest)
+		ctx.events.world_fact.emit("cage_guest_freed", opened.global_position if opened != null else Vector3.ZERO)

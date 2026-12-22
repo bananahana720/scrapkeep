@@ -149,6 +149,10 @@ func _on_rescue_completed(quest_id: String) -> void:
 			break
 	if not matched:
 		return
+	var world = _ctx.root.get("world") if _ctx != null and _ctx.get("root") != null else null
+	var rescue = world.get("rescue") if world != null else null
+	if rescue != null and rescue.has_method("guest_in") and rescue.guest_in(quest_id) != "":
+		return
 	for beat in LoreRows.kest_rescue_banter():
 		_enqueue(beat)
 

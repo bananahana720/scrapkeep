@@ -22,6 +22,8 @@ func _initialize() -> void:
 	_goes_round_a_stopped_ball()
 	_twenty_knocks()
 	_same_seed_same_group()
+	_never_ahead_where_the_way_teaches()
+	_swims_when_the_water_comes()
 	quit(_t.verdict())
 
 
@@ -146,3 +148,43 @@ func _same_seed_same_group() -> void:
 	var a := _flock([{"id": "p", "at": [0.0, 0.0], "count": [2, 7]}])
 	var b := _flock([{"id": "p", "at": [0.0, 0.0], "count": [2, 7]}])
 	_t.check("the same seed gives the same group", a.tins.size() == b.tins.size() and a.tins[0].home == b.tins[0].home)
+
+
+# In a quiet place the ball may brake, smash and stop: nobody gets in front of it.
+func _never_ahead_where_the_way_teaches() -> void:
+	for held: bool in [true, false]:
+		var flock := FloatFlock.new()
+		var places: Array[Rect2] = []
+		if held:
+			places.append(Rect2(-50.0, 40.0, 100.0, 400.0))
+		flock.setup(ROWS, 7, _flat, Callable(), places)
+		_ball = Vector3(0.0, 1.0, -60.0)
+		_roll(flock, 6.0, 60, 22.0)
+		var ahead := [-INF]
+		var watch := func(_at: float) -> void:
+			for tin in flock.tins:
+				ahead[0] = maxf(ahead[0], tin.pos.z - _ball.z)
+		_roll(flock, 0.8, 60, 0.0, PackedVector3Array(), watch)
+		_roll(flock, 1.5, 60, 20.0, PackedVector3Array(), watch)
+		flock.scare(_ball)
+		_roll(flock, 1.5, 60, 20.0, PackedVector3Array(), watch)
+		if held:
+			_t.check("nobody gets ahead of the ball there", ahead[0] < 0.5, "%.1f m ahead" % ahead[0])
+		else:
+			_t.check("elsewhere a ball that brakes is overrun", ahead[0] > 1.0, "%.1f m ahead" % ahead[0])
+
+
+func _swims_when_the_water_comes() -> void:
+	var flock := FloatFlock.new()
+	var level := [-INF]
+	flock.setup(ROWS, 7, _flat, func(_at: Vector3) -> float: return level[0])
+	_ball = Vector3(0.0, 1.0, -60.0)
+	_roll(flock, 6.0, 60, 18.0)
+	flock.happened.clear()
+	level[0] = 1.2
+	_roll(flock, 1.0, 60, 18.0)
+	_t.eq("each is glad once", flock.happened.filter(func(thing: Array) -> bool: return thing[0] == "first_swim").size(), 5)
+	var up := true
+	for tin in flock.in_row():
+		up = up and absf(tin.pos.y - 1.28) < 0.15
+	_t.check("they ride on top of the water, not on the ground", up and flock.in_row().size() == 5)

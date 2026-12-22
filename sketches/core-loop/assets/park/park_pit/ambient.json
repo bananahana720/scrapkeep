@@ -1,5 +1,6 @@
 {
   "map": "park_pit",
+  "cage_guest": "prospector",
   "kinds": [
     "horned_lizard",
     "pit_burro",

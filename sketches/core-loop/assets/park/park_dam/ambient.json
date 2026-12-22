@@ -1,5 +1,6 @@
 {
   "map": "park_dam",
+  "cage_guest": "weir_keeper",
   "kinds": [
     "dam_swift",
     "dusk_quail",
@@ -7,8 +8,9 @@
     "weir_keeper"
   ],
   "floats": [
-    {"id": "intake_puddle", "at": [120.5, -356], "count": [3, 4]},
-    {"id": "rake_puddle", "at": [120, -176], "count": [3, 3]},
-    {"id": "lip_puddle", "at": [137, 158], "count": [2, 3]}
-  ]
+    {"id": "intake_stranded", "at": [120.5, -356], "count": [3, 4]},
+    {"id": "launcher_stranded", "at": [114, -78], "count": [2, 3]},
+    {"id": "lip_stranded", "at": [137, 158], "count": [2, 3]}
+  ],
+  "floats_behind": [[107, -335, 42, 235], [107, -45, 42, 79]]
 }

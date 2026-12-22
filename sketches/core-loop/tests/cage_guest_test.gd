@@ -1,0 +1,87 @@
+extends SceneTree
+
+# Nobody is in two places at once (rescue_site.gd): a caged pilot sits in the cage until they have been freed once or
+# are driving. After that one of the park's own neighbours sits there. Opening the cage pays the same either way.
+
+const ClassDef := preload("res://src/core/class_def.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const RescueSites := preload("res://src/world/rescue_site.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+
+const CAGES := [
+	{"stage": 1, "quest": "rivet", "pilot": "runner_gunner"},
+	{"stage": 3, "quest": "dig", "pilot": "demolitions_caster"},
+	{"stage": 5, "quest": "isles", "pilot": "tally"},
+]
+
+var _t := preload("res://tests/support/t.gd").new("cage_guest_test")
+var _game
+var _rescued: Array = []
+var _facts: Array = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+	while _game.flow == null:
+		await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	_game.events.rescue_completed.connect(func(quest: String): _rescued.append(quest))
+	_game.events.world_fact.connect(func(kind: String, _at: Vector3): _facts.append(kind))
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.ctx.calm = true
+	for row: Dictionary in CAGES:
+		await _one(row)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _one(row: Dictionary) -> void:
+	var def = ClassDef.by_id(row["pilot"])
+	var quest: String = row["quest"]
+	await _enter(row["stage"], ClassDef.by_id("pylon_engineer"))
+	var rescue = _game.world.rescue
+	_t.eq("%s, never freed: the pilot sits there" % quest, rescue.guest_in(quest), "")
+	_t.check("%s, never freed: drawn as the pilot" % quest, rescue.cage(quest).find_child("RescuedPilot", true, false) != null)
+
+	await _enter(row["stage"], def)
+	_expect_guest(quest, "driving")
+
+	_game.ctx.profile.unlock_pilot(def.id)
+	await _enter(row["stage"], ClassDef.by_id("pylon_engineer"))
+	_expect_guest(quest, "freed earlier")
+
+	_rescued.clear()
+	_facts.clear()
+	rescue.cage(quest).fire()
+	rescue.cage(quest).tick(RescueSites.BREAK_SECONDS + 0.1)
+	_t.eq("%s: opening it for a neighbour still completes the rescue" % quest, _rescued, [quest])
+	_t.check("%s: and says whom it was" % quest, _facts.has("cage_guest_freed"))
+
+
+func _expect_guest(quest: String, why: String) -> void:
+	var rescue = _game.world.rescue
+	var kind: String = rescue.guest_in(quest)
+	var world: int = _game.ctx.stages.world_of(_game.ctx.run.stage)
+	_t.check("%s, %s: a neighbour of that world sits there" % [quest, why], kind != "" and int(AmbientKinds.row(kind).get("world", 0)) == world, kind)
+	var cage = rescue.cage(quest)
+	_t.check("%s, %s: the pilot does not" % [quest, why], cage.find_child("RescuedPilot", true, false) == null)
+	_t.check("%s, %s: somebody is drawn" % [quest, why], cage.find_child("CageGuest", true, false) != null
+		and cage.find_child("CageGuest", true, false).get_child_count() == 1)
+
+
+# A new run with this pilot, on this stage.
+func _enter(stage: int, def) -> void:
+	_game.ctx.run.class_def = def
+	_game.events.run_started.emit(def.id)
+	_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	for i in 30:
+		await physics_frame

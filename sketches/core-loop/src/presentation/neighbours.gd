@@ -4,6 +4,7 @@ extends Node3D
 # float_flock.gd. Here they get to know the ball, the ground and what is dangerous, and are drawn and heard.
 
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const FloatFlock := preload("res://src/presentation/float_flock.gd")
 
 const LOOK_EVERY_S := 0.15
@@ -14,10 +15,11 @@ const SOUNDS := {
 	"knock": ["res://assets/audio/ambient/weir_keeper_react.wav", -9.0, 1.5],
 	"scatter": ["res://assets/audio/ambient/prospector_react.wav", -13.0, 1.35],
 	"land": ["res://assets/audio/ambient/weir_keeper_react.wav", -22.0, 2.1],
+	"first_swim": ["res://assets/audio/ambient/puddle_toad_react.wav", -9.0, 1.2],
 	"climb": ["res://assets/audio/ambient/weir_keeper_react.wav", -19.0, 1.9],
 	"shout": ["res://assets/audio/ambient/net_weaver_react.wav", -14.0, 1.5],
 }
-const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": "float_lost", "knock": "float_knocked"}
+const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": "float_lost", "knock": "float_knocked", "first_swim": "floats_swim"}
 
 const ROD_M := 0.62
 const ROD_DOWN := 1.45
@@ -57,6 +59,17 @@ func setup(context) -> void:
 		_people(ctx.terrain.stage)
 
 
+# One of the park's own animals to stand somewhere, such as in a cage. Null when its model is not there.
+func somebody(kind: String) -> Node3D:
+	var path := String(AmbientKinds.row(kind).get("model", ""))
+	if not ResourceLoader.exists(path):
+		return null
+	var body: Node3D = (load(path) as PackedScene).instantiate()
+	body.set_meta("kind", kind)
+	AmbientLife.prepare(body)
+	return body
+
+
 func _smashed(at: Vector3) -> void:
 	flock.scare(at)
 
@@ -66,8 +79,13 @@ func _people(stage: int) -> void:
 		view.queue_free()
 	_views.clear()
 	var ground: Callable = ctx.terrain.ground_callable(stage)
-	flock.setup(AmbientKinds.floats_in(String(ctx.stages.of(stage).map)), ctx.run.run_seed + stage,
-		func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y)
+	var map_id := String(ctx.stages.of(stage).map)
+	flock.setup(AmbientKinds.floats_in(map_id), ctx.run.run_seed + stage,
+		func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y,
+		func(at: Vector3) -> float:
+			var under: Dictionary = ctx.terrain.material_at(at)
+			return float(under["surface_y"]) if under.get("material", "") == "water" else -INF,
+		AmbientKinds.floats_behind(map_id))
 	for tin in flock.tins:
 		var view := _block()
 		add_child(view)
@@ -124,7 +142,7 @@ func _draw(view: Node3D, tin: FloatFlock.Tin) -> void:
 	if not view.visible:
 		return
 	var stand := Basis(Quaternion(Vector3.UP, tin.up)) if tin.up.dot(Vector3.UP) < 0.999 else Basis.IDENTITY
-	var turned := Basis(tin.spin) * stand * Basis(Vector3.UP, tin.yaw)
+	var turned := Basis(tin.spin) * stand * Basis(Vector3.UP, tin.yaw) * Basis(Vector3.BACK, tin.rock)
 	var fat := 1.0 - tin.squash * 0.5
 	view.transform = Transform3D(turned.scaled_local(Vector3(fat, 1.0 + tin.squash, fat) * maxf(tin.fade, 0.01)), tin.pos)
 	(view.get_child(1) as Node3D).basis = Basis.from_euler(Vector3((1.0 - tin.gauge) * -ROD_DOWN + tin.swing.y, 0.0, tin.swing.x))

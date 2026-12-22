@@ -2,7 +2,7 @@ extends RefCounted
 
 # Tank floats of the waterworks: copper balls with a brass rod that shows how full the tank is. They take the rolling
 # ball for the water. They hop behind it along the way it took, jump where it jumped, scatter when something breaks
-# and come back. They have no body: nothing here ever pushes, slows or steers the ball.
+# and come back. Dry they lie stranded and hobble. In water they swim. They have no body: nothing here ever pushes, slows or steers the ball.
 
 const RADIUS := 0.27
 const BALL_M := 1.0
@@ -32,6 +32,9 @@ const LOST_S := 8.0
 const SAD_S := 1.6
 const HOME_M := 70.0
 const WALL_M := 0.9
+const AFLOAT_M := 0.08
+const LIE := 1.15
+const ROCK := 0.3
 
 enum { REST, JOIN, FOLLOW, SCATTERED, COVER, KNOCKED, RING, PERCHED, SAD, AWAY }
 
@@ -153,6 +156,11 @@ class Tin:
 	var knocks := 0
 	var touched := 0.0
 	var fade := 1.0
+	# Which side it limps on, and how far it leans that way.
+	var limp := 1.0
+	var rock := 0.0
+	var afloat := false
+	var swam := false
 
 
 var tins: Array[Tin] = []
@@ -166,12 +174,18 @@ var _still := 0.0
 var _scatter_wait := 0.0
 var _up := Vector3.UP
 var _floor: Callable
+var _water: Callable
+var _behind: Array[Rect2] = []
+var _hold_back := false
 
 
 # rows: where groups wait, {"at": [x, z], "count": [least, most]}. The seed decides how many stand where in the group.
-func setup(rows: Array, seed_number: int, floor_at: Callable) -> void:
+# water_at: how high the water stands at a point, -INF where it is dry. behind: where nobody may get ahead of the ball.
+func setup(rows: Array, seed_number: int, floor_at: Callable, water_at := Callable(), behind: Array[Rect2] = []) -> void:
 	_rng.seed = hash([seed_number, "floats"])
 	_floor = floor_at
+	_water = water_at
+	_behind = behind
 	tins.clear()
 	happened.clear()
 	trail.clear()
@@ -217,8 +231,10 @@ func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, up: Vecto
 				_go_home(tin)
 	var pace := velocity.length()
 	_still = _still + dt if pace < STOP_MPS else 0.0
+	_hold_back = _behind.any(func(place: Rect2) -> bool: return place.has_point(Vector2(ball.x, ball.z)))
 	_line_up()
 	for tin in tins:
+		_wet(tin)
 		_step_tin(tin, dt, ball, velocity, dangers)
 		_body(tin, dt)
 
@@ -235,13 +251,30 @@ func scare(at: Vector3, force := 1.0) -> void:
 		var out := Vector3(tin.pos.x - at.x, 0.0, tin.pos.z - at.z)
 		out = out.normalized() if out.length() > 0.2 else Vector3.RIGHT.rotated(Vector3.UP, tin.phase)
 		out = out.rotated(Vector3.UP, _rng.randf_range(-1.1, 1.1))
-		tin.vel = out * _rng.randf_range(5.0, 10.0) * force + trail.way * minf(tin.speed, 20.0) * 0.4 + Vector3.UP * _rng.randf_range(4.0, 7.5)
+		if _hold_back and out.dot(trail.way) > 0.0:
+			out -= trail.way * out.dot(trail.way) * 1.6
+		tin.vel = out * _rng.randf_range(5.0, 10.0) * force + trail.way * (0.0 if _hold_back else minf(tin.speed, 20.0) * 0.4) + Vector3.UP * _rng.randf_range(4.0, 7.5)
 		tin.spin_v = Vector3(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-4.0, 4.0), _rng.randf_range(-9.0, 9.0))
 		_turn_to(tin, SCATTERED)
 		tin.wait = _rng.randf_range(0.8, 1.5)
 	if any:
 		_scatter_wait = SCATTER_GAP_S
 		happened.append(["scatter", at, force])
+
+
+func _surface(at: Vector3) -> float:
+	return float(_water.call(at)) if _water.is_valid() else -INF
+
+
+# The first water since the tank ran dry is the best thing that ever happened to them.
+func _wet(tin: Tin) -> void:
+	if tin.state == AWAY:
+		return
+	var afloat := _surface(tin.pos) > tin.pos.y - RADIUS + 0.1
+	if afloat and not tin.afloat:
+		happened.append(["swim" if tin.swam else "first_swim", tin.pos, 1.0])
+		tin.swam = true
+	tin.afloat = afloat
 
 
 func _turn_to(tin: Tin, state: int) -> void:
@@ -353,8 +386,12 @@ func _rest(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 	var to := ball - tin.pos
 	if far < SEE_M:
 		tin.yaw = lerp_angle(tin.yaw, atan2(to.x, to.z), 1.0 - exp(-6.0 * dt))
-	_hop(tin, dt, 2.6 if far < SEE_M * 0.6 else 0.0, 0.25)
-	tin.pos = tin.home + Vector3.UP * (tin.hop + sin(_clock * 2.1 + tin.phase) * 0.05)
+	var eager := far < SEE_M * 0.6
+	if tin.afloat:
+		tin.pos = Vector3(tin.home.x, maxf(tin.home.y, _surface(tin.home)) + AFLOAT_M + sin(_clock * 2.6 + tin.phase) * 0.06, tin.home.z)
+	else:
+		_hop(tin, dt, 2.2 if eager else 0.0, 0.25)
+		tin.pos = tin.home + Vector3.UP * tin.hop
 	if far < JOIN_M and velocity.length() > JOIN_MPS and following() < MOST:
 		for other in tins:
 			if other.state == REST and other.home.distance_to(tin.home) < 5.0 and following() < MOST:
@@ -418,6 +455,9 @@ func _follow(tin: Tin, dt: float, pace: float) -> void:
 	var want := clampf(pace + (goal - tin.along) * tin.keen, -5.0, FASTEST)
 	tin.speed = move_toward(tin.speed, want, (QUICKEN if want > tin.speed else BRAKE) * dt)
 	tin.along = maxf(tin.along + tin.speed * dt, trail.start_m())
+	if _hold_back and tin.along > trail.tip_m - BALL_M - 0.5:
+		tin.along = trail.tip_m - BALL_M - 0.5
+		tin.speed = minf(tin.speed, pace)
 	var out := sin(tin.along * SWAY_PER_M + tin.slot * 0.9) * SWAY_M + (0.3 if tin.slot % 2 == 0 else -0.3)
 	# A ball that brakes is in their way. They go round it, and look back.
 	if tin.along > trail.tip_m - BALL_M - 1.0:
@@ -433,7 +473,7 @@ func _follow(tin: Tin, dt: float, pace: float) -> void:
 			tin.squash_v -= 9.0
 			tin.spin_v = Vector3.ZERO
 			happened.append(["land", tin.pos, 1.0])
-	if aloft:
+	if aloft or tin.afloat:
 		tin.hop = maxf(0.0, tin.hop - 3.0 * dt)
 		tin.hop_v = 0.0
 	else:
@@ -449,6 +489,8 @@ func _place(tin: Tin) -> void:
 	tin.up = trail.up_at(tin.along)
 	var across := trail.along(tin.along).cross(tin.up).normalized()
 	tin.pos = trail.at(tin.along) + across * tin.side + tin.up * (RADIUS + tin.hop) + tin.ease_off
+	if tin.afloat and not tin.aloft:
+		tin.pos.y = maxf(tin.pos.y, _surface(tin.pos) + AFLOAT_M + sin(_clock * 7.0 + tin.phase) * 0.07)
 
 
 func _hop(tin: Tin, dt: float, leap: float, rest_s: float) -> void:
@@ -464,7 +506,8 @@ func _hop(tin: Tin, dt: float, leap: float, rest_s: float) -> void:
 	tin.hop_v = 0.0
 	tin.wait -= dt
 	if leap > 0.0 and tin.wait <= 0.0:
-		tin.hop_v = leap * _rng.randf_range(0.75, 1.25)
+		tin.limp = -tin.limp
+		tin.hop_v = leap * _rng.randf_range(0.85, 1.1) * (1.25 if tin.limp > 0.0 else 0.6)
 		tin.squash_v += 3.0
 
 
@@ -571,6 +614,9 @@ func _fly(tin: Tin, dt: float) -> void:
 		tin.vel = Vector3(-tin.vel.x * 0.5, tin.vel.y, -tin.vel.z * 0.5)
 		next = Vector3(tin.pos.x, tin.pos.y + tin.vel.y * dt, tin.pos.z)
 		floor_y = float(_floor.call(next.x, next.z)) + RADIUS
+	var surface := _surface(next)
+	if surface > floor_y - RADIUS:
+		floor_y = maxf(floor_y, surface + AFLOAT_M)
 	tin.landed = next.y <= floor_y
 	if tin.landed:
 		next.y = floor_y
@@ -596,7 +642,11 @@ func _body(tin: Tin, dt: float) -> void:
 	if loose and tin.spin_v.length_squared() > 0.01:
 		tin.spin = (Quaternion(tin.spin_v.normalized(), tin.spin_v.length() * dt) * tin.spin).normalized()
 	else:
-		tin.spin = tin.spin.slerp(Quaternion.IDENTITY, 1.0 - exp(-11.0 * dt))
+		var lying := tin.state in [REST, SAD, AWAY] and not tin.afloat
+		var rest_on := Quaternion(Vector3.RIGHT.rotated(Vector3.UP, tin.phase), LIE * (1.0 - tin.gauge)) if lying else Quaternion.IDENTITY
+		tin.spin = tin.spin.slerp(rest_on, 1.0 - exp(-11.0 * dt))
+	var limping := tin.state in [FOLLOW, JOIN, REST] and tin.hop > 0.0 and not tin.afloat and not tin.aloft
+	tin.rock = lerpf(tin.rock, tin.limp * ROCK if limping else 0.0, 1.0 - exp(-14.0 * dt))
 	var full := 1.0
 	match tin.state:
 		REST:
