@@ -41,6 +41,7 @@ const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const SurgeCourse := preload("res://src/world/surge_course.gd")
+const TroughCourse := preload("res://src/world/trough_course.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -2342,16 +2343,24 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 
 func _build_surge(s: Site, spec: Dictionary) -> void:
 	var map = ctx.terrain.map()
-	if not "park" in map or map.park.is_empty() or String(spec.get("route", "")) == "":
+	if not "park" in map or map.park.is_empty():
 		return
-	var course := SurgeCourse.new()
-	s.add_child(course)
-	var ring := Vector2(s.global_position.x, s.global_position.z)
-	course.setup({"ring": ring, "route": spec.route}, ctx.tuning.f("cruise"), map.park, Callable(ctx.terrain, "height"))
-	if course.model.route.points.size() < 2:
-		course.queue_free()
+	if spec.has("trough"):
+		var ride := TroughCourse.new()
+		s.add_child(ride)
+		ride.setup(ctx, TroughCourse.Trough.row_in(map.park, spec.trough), ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds())
+		s.course = ride
+	elif String(spec.get("route", "")) != "":
+		var course := SurgeCourse.new()
+		s.add_child(course)
+		var ring := Vector2(s.global_position.x, s.global_position.z)
+		course.setup({"ring": ring, "route": spec.route}, ctx.tuning.f("cruise"), map.park, Callable(ctx.terrain, "height"))
+		if course.model.route.points.size() < 2:
+			course.queue_free()
+			return
+		s.course = course
+	else:
 		return
-	s.course = course
 	var activity := String(spec.get("row", s.id))
 	for row in map.park.get("event_rows", []):
 		if row.kind == "sluice_surge" and row.trigger.get("on") == "activity" and row.trigger.get("value") == activity:
@@ -2385,7 +2394,9 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 	var model = s.course.model
 	if not s.started:
 		s.relay_cooldown -= delta
-		if s.relay_cooldown > 0.0 or _planar(ball, s.global_position) > float(s.rule["ring"]) or absf(ball.y - s.global_position.y) > RING_HEIGHT:
+		var enters: bool = s.course.starts(ball) if s.course is TroughCourse else \
+			_planar(ball, s.global_position) <= float(s.rule["ring"]) and absf(ball.y - s.global_position.y) <= RING_HEIGHT
+		if s.relay_cooldown > 0.0 or not enters:
 			return
 		s.started = true
 		# Open chutes have no siren to wait for. Score the first downhill pass.
@@ -2403,7 +2414,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		return
 	var velocity: Vector3 = ctx.player.state.velocity
 	var outcome: String = model.step(delta, ball, velocity)
-	ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
+	ctx.player.add_external_accel(EventDirector.never_brake(s.course.shove(ball, velocity), velocity))
 	s.course.show_live(outcome == "", fmod(model.elapsed * 2.0, 1.0))
 	s.view.word.text = model.status()
 	if model.progress() - s.surge_shown >= RELAY_PROGRESS_STEP:

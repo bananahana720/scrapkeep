@@ -174,6 +174,7 @@ const CAP_REACH := 2.6
 const ACTIVITY_SECONDS := 40.0
 const SURGE_SECONDS := 80.0
 const SURGE_LEAD_M := 18.0
+const TROUGH_NEAR_M := 60.0
 const SURGE_GATE_AIM_M := 35.0
 const SURGE_RUNUP_M := 14.0
 const FIND_SECONDS := 60.0
@@ -1828,14 +1829,23 @@ func _activity_goal(delta: float, local_only := false) -> bool:
 				_goal = "activity surge_run gate %d" % course.model.next_gate
 				var gate: Vector3 = course.next_gate_point()
 				var close := Vector2(gate.x - ball.x, gate.z - ball.z).length() < SURGE_GATE_AIM_M
-				_act(gate if close else course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+				if course.has_method("ride_wish"):
+					_ride_trough(course, ball, delta)
+				else:
+					_act(gate if close else course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+			elif s.started and course.has_method("ready_to_ride"):
+				_goal = "activity surge_run ride in"
+				_ride_trough(course, ball, delta)
 			elif s.started:
 				_goal = "activity surge_run head"
 				var head: Vector2 = course.model.route.points[0] - course.model.route.tangent(0.0) * SURGE_RUNUP_M
 				_act(Vector3(head.x, ball.y, head.y), _nearest_enemy(), delta)
 			else:
 				_goal = "activity surge_run ring"
-				_act(_approach(s, ball), _nearest_enemy(), delta)
+				if course.has_method("ready_to_ride") and _flat(ball, s.global_position) < TROUGH_NEAR_M:
+					_act(course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+				else:
+					_act(_approach(s, ball), _nearest_enemy(), delta)
 		"hauler_bounty":
 			if s.brute != null and is_instance_valid(s.brute) and not s.brute.is_dead():
 				_goal = "activity %s fight" % s.id
@@ -1849,6 +1859,13 @@ func _activity_goal(delta: float, local_only := false) -> bool:
 			_activity = ""
 			return false
 	return true
+
+
+func _ride_trough(course, ball: Vector3, delta: float) -> void:
+	_act(course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+	var wish: Vector3 = course.ride_wish(ball)
+	if wish != Vector3.ZERO:
+		source.hold["move"] = _world_to_stick(wish)
 
 
 func _site_has_authored_pack(s) -> bool:

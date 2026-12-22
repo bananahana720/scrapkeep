@@ -177,6 +177,8 @@ func _fill() -> void:
 			site["home"] = row["home"]
 		if row.has("route"):
 			site["route"] = String(row["route"])
+		if row.has("trough"):
+			site["trough"] = String(row["trough"])
 		if row.has("face"):
 			site["face"] = _v2(row["face"]).normalized()
 		if row.has("bar"):

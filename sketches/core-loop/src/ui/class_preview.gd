@@ -32,6 +32,8 @@ const NEAR_OFFSET := Vector3(0.46, 0.39, 1.83)
 const SHELL_PORTRAITS := {"remembered_cannon": Vector3(-1.65, 0.76, 3.45)}
 const NEAR_LOOK := Vector3(0.0, 0.19, 0.0)
 const NEAR_FOV := 33.0
+# A card showing less width over height than this steps the close view back, so the pilot's face and paws stay in it.
+const NEAR_SHAPE := 0.95
 const FOLLOW_OFFSET := Vector3(-0.4, 0.95, 7.3)
 const FOLLOW_LOOK := Vector3(0.0, 0.25, 0.0)
 # How far ahead of the ball each move lands, so the camera holds both.
@@ -94,6 +96,8 @@ var _time := 0.0
 var _painter
 var _animator: AnimationPlayer
 var _hold_at := 0.0
+# How much of the picture's width the card is showing.
+var _window_w := 0.0
 var _focused := false
 var _watch := 0.0
 var last_focus_clip := ""
@@ -183,6 +187,11 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _painter != null:
 		_painter.free()
+
+
+# The card may show only the middle of the picture. The close view steps back until the whole ball is in it.
+func set_window(width: float) -> void:
+	_window_w = width
 
 
 func set_locked(value: bool) -> void:
@@ -554,6 +563,11 @@ func _build_tally_props() -> void:
 		_target("foe%d" % i, 1.15)
 	for i in 3:
 		_prop("plate%d" % i, _tally_card(Vector3(1.3, 0.14, 1.1)), Palette.COPPER, 0.0)
+		# A pale lip over a dark underside, and its own shadow on the sand, so the step stands off the ground.
+		var plate: MeshInstance3D = _props["plate%d" % i]
+		_rim(plate, Vector3(1.46, 0.09, 1.24), Vector3(0.0, -0.1, 0.0), Palette.CHARCOAL)
+		_rim(plate, Vector3(1.34, 0.045, 0.06), Vector3(0.0, 0.06, 0.57), Palette.LEDGER_CREAM)
+		_prop("shade%d" % i, _puff(0.62), Palette.CHARCOAL, 0.0)
 	_prop("surge", _torus(1.1, 1.25), Palette.AMBER, 1.8)
 	_prop("stamp", _torus(0.75, 0.92), Palette.COPPER, 1.2)
 	_prop("slam", _torus(0.9, 1.05), Palette.AMBER, 1.8)
@@ -623,7 +637,9 @@ func _frame(k: float) -> void:
 	var ahead := Vector3(_follow.x + float(LEAD.get(def.id, 0.0)), 1.0 + (_follow.y - 1.0) * float(CLIMB.get(def.id, FOLLOW_CLIMB)), _follow.z)
 	# A card wider than it is tall holds the move from closer in, so the pilot reads larger.
 	var reach := clampf(float(_viewport.size.y) / maxf(1.0, _viewport.size.x), 0.8, 1.0)
-	var at := (ball.position + near).lerp(ahead + FOLLOW_OFFSET * reach, k)
+	var shown := _window_w if _window_w > 0.0 else float(_viewport.size.x)
+	var back := 1.0 if shown >= _viewport.size.x else clampf(NEAR_SHAPE * _viewport.size.y / maxf(1.0, shown), 1.0, 1.45)
+	var at := (ball.position + near * back).lerp(ahead + FOLLOW_OFFSET * reach, k)
 	_camera.fov = lerpf(NEAR_FOV, FOLLOW_FOV, k)
 	_camera.transform = Transform3D(Basis.looking_at((ball.position + NEAR_LOOK).lerp(ahead + FOLLOW_LOOK, k) - at), at)
 	if look_weight > 0.001:
@@ -856,7 +872,7 @@ func _cannon(t: float) -> void:
 	else:
 		ball.position = landing.lerp(start, _span(t, 0.96, 1.0))
 	for i in 2:
-		_knock("foe%d" % i, Vector3(-0.6 + 1.3 * i, 0.6, 0.4), t, 0.23 + 0.03 * i, Vector3(3.0, 2.2, 1.6 if i == 0 else -1.6))
+		_knock("foe%d" % i, Vector3(-1.2 + 1.1 * i, 0.6, 0.4), t, 0.23 + 0.03 * i, Vector3(3.0, 2.2, 1.6 if i == 0 else -1.6))
 	if t > 0.05 and t < 0.5:
 		var length := 7.0 * _span(t, 0.05, 0.2)
 		_show("lane", start + Vector3(length * 0.5, -0.95, 0.0), Vector3(maxf(length, 0.01), 1.0, 1.0), 0.6)
@@ -885,8 +901,9 @@ func _tally(t: float) -> void:
 		var stroke := _span(t, 0.04 + 0.1 * i, 0.08 + 0.1 * i)
 		if stroke > 0.0 and t < 0.8:
 			var top: Vector3 = tops[i]
-			_show("plate%d" % i, top - Vector3(0.0, 0.07, 0.0), Vector3(1.0, maxf(_ease_out(stroke), 0.01), 1.0),
-				1.0 - _span(t, 0.7, 0.8))
+			var fade := 1.0 - _span(t, 0.7, 0.8)
+			_show("plate%d" % i, top - Vector3(0.0, 0.07, 0.0), Vector3(1.0, maxf(_ease_out(stroke), 0.01), 1.0), fade)
+			_show("shade%d" % i, Vector3(top.x, 0.02, top.z), Vector3(1.2, 0.04, 1.0) * _ease_out(stroke), 0.45 * fade)
 	var standing := start
 	for i in 3:
 		var hop := _span(t, 0.08 + 0.1 * i, 0.14 + 0.1 * i)
@@ -1057,6 +1074,8 @@ func _show(id: String, at: Vector3, scale_by := Vector3.ONE, alpha := 1.0, spin 
 	prop.scale = scale_by
 	if prop is MeshInstance3D:
 		(prop.material_override as StandardMaterial3D).albedo_color.a = alpha
+		for part in prop.get_children():
+			(part.material_override as StandardMaterial3D).albedo_color.a = alpha
 
 
 func _line(id: String, a: Vector3, b: Vector3) -> void:
@@ -1095,6 +1114,17 @@ func _prop(id: String, mesh: Mesh, color: Color, emit: float, fade := true) -> v
 	prop.name = id
 	prop.visible = false
 	_props[id] = prop
+
+
+# A slab fixed to a prop: it moves, grows and fades with it.
+func _rim(prop: MeshInstance3D, size: Vector3, at: Vector3, color: Color) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_box(st, Vector3.ZERO, size, 0.015, 0.8)
+	st.generate_tangents()
+	var part := _mesh(st.commit(), _mat(color, 0.0), at)
+	_viewport.remove_child(part)
+	prop.add_child(part)
 
 
 func _mesh(mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:

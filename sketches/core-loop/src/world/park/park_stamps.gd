@@ -37,6 +37,10 @@ static func frame(row: Dictionary) -> Dictionary:
 		"width": maxf(float(size[2]), 0.001),
 		"ellipse": ELLIPSES.has(String(row["stamp"])),
 		"canopy": row.get("canopy", {}),
+		"round_m": maxf(float(row.get("round_m", 0.0)), 0.0),
+		"end_slope": maxf(float(row.get("end_slope", 0.0)), 0.0),
+		"side_slope": float(row.get("side_slope", 0.25)),
+		"rim_rough": maxf(float(row.get("rim_rough", 0.0)), 0.0),
 	}
 
 
@@ -98,15 +102,28 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			return h * clampf(minf(side_m, end_m) / maxf(0.3 * h, 0.001), 0.0, 1.0)
 		"ramp":
 			# A cut through a terrace needs a rideable bank where another line crosses it.
-			var rise := h * (0.5 - u)
+			var r_u := _round_u(u, length, float(f.get("round_m", 0.0)))
+			var rise := h * (0.5 - r_u)
 			return maxf(rise, -side_m) if f["banked"] else rise
 		"talus_ramp":
-			var cur := h * (0.5 - u)
+			var tr_u := _round_u(u, length, float(f.get("round_m", 0.0)))
+			var cur := h * (0.5 - tr_u)
 			var side_k := clampf(side_m / maxf(0.45 * absf(cur), 0.001), 0.0, 1.0)
 			var back_k := clampf((0.5 + u) * length / 2.0, 0.0, 1.0)
 			return cur * side_k * back_k
 		"talus_mesa":
-			return h * clampf(side_m / maxf(0.25 * absf(h), 0.001), 0.0, 1.0)
+			var ss := maxf(float(f.get("side_slope", 0.25)), 0.05)
+			var side_k := clampf(side_m / maxf(ss * absf(h), 0.001), 0.0, 1.0)
+			var es := float(f.get("end_slope", 0.0))
+			var end_k := 1.0 if es <= 0.0 else clampf(end_m / maxf(es * absf(h), 0.001), 0.0, 1.0)
+			var rough := float(f.get("rim_rough", 0.0))
+			if rough > 0.0:
+				var w := sin(x * 0.037 + z * 0.029) * 0.45 + sin(x * 0.089 - z * 0.071) * 0.35 + sin(x * 0.017 - z * 0.023) * 0.55
+				var notch := sin(x * 0.061 + z * 0.053) * 0.5 + sin(x * 0.131 - z * 0.107) * 0.3
+				var rim_h := h + rough * (w * 3.8 + notch * 2.1)
+				var face_k := clampf(minf(side_k, end_k) + rough * notch * 0.08 * (1.0 - minf(side_k, end_k)), 0.0, 1.0)
+				return rim_h * smoothstep(0.0, 1.0, face_k)
+			return h * side_k * end_k
 		"ridge":
 			var t := 2.0 * v
 			return h * (1.0 - t * t) * clampf(end_m / (0.5 * width), 0.0, 1.0)
@@ -145,3 +162,19 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 static func _open_end(end_m: float, length: float, width: float) -> float:
 	var run := maxf(minf(width, 0.25 * length), 0.001)
 	return clampf(end_m / run, 0.0, 1.0)
+
+
+# Optional ease-in/out on the first and last round_m metres of a ramp so entries and exits carry no sharp crease.
+# When round_m <= 0 (default), returns u unchanged so existing parks bake byte-identical.
+static func _round_u(u: float, length: float, round_m: float) -> float:
+	if round_m <= 0.0:
+		return u
+	var t := clampf(u + 0.5, 0.0, 1.0)
+	var r := clampf(round_m / maxf(length, 0.001), 0.001, 0.49)
+	var span := 1.0 - r
+	if t < r:
+		return (0.5 * t * t / (r * span)) - 0.5
+	if t > span:
+		var d := 1.0 - t
+		return (1.0 - 0.5 * d * d / (r * span)) - 0.5
+	return ((t - 0.5 * r) / span) - 0.5

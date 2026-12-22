@@ -455,6 +455,7 @@ func setup(ctx_ref) -> void:
 	effects = Effects.new()
 	ctx.root.add_child(effects)
 	effects.setup()
+	effects.watch_ball(func(): return ctx.player.shown_position() if ctx.player != null else Vector3.DOWN * 100000.0)
 	bolts = Bolts.new()
 	ctx.root.add_child(bolts)
 	bolts.setup()
@@ -5183,6 +5184,9 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		effects.ring(at, radius, Palette.AMBER)
 	else:
 		effects.ring(at, radius, ClassDef.KEST_COLOR)
+	# An item's borrowed spark stays light.
+	if charge_src != "item_proc":
+		effects.blast(at, radius)
 	ctx.break_props(at, radius, "sticky")
 	ctx.events.sticky_detonated.emit(at, charge["crit"])
 	if charge_src != "item_proc" and _synergy_live("pack_relay"):

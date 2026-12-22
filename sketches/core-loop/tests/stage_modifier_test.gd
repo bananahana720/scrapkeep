@@ -18,7 +18,8 @@ const BallState := preload("res://src/movement/ball_state.gd")
 # The complete unmodified layout of run seeds 0..3 on each park's own graph and room library.
 const GOLDEN := {
 	1: "18ea51f8e1aa05b720853959c05ab36f5b1fe5bcd206548a47f52448dff2e14b",
-	2: "01492139965d94f66008f984f1d79d5861eb6e4256b04d5e7f24587e4df397df",
+	# Stage 2 updated after Round 3 Flume C1 ramps, broken inner canyon walls, outer mesa rim barriers, fields_outcrop_11 removal, and Slice 6 cuts/pockets.
+	2: "54162b0823c522564febf6128903b2709a3091fb27d9727bee7bee4845519d2c",
 	3: "35bdbf99a64ac3852159ea1b2edd480216e47cd492f1c34350d98310b761d6d5",
 	4: "df067ac8cc2dd4773e546026d00c314e3ac7be3afcd149480af0281f9780c91b",
 	5: "9bf2655b1979d0218fd1cf29e2e3f56c09158aea618ffad658ffbf5955d3d02b",

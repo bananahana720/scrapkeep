@@ -921,8 +921,8 @@ const PATCH_TRAIL := {
 			"park_flume": [
 				{"site": "weir_mesa", "at": [-560, -620], "face": [-1, 1],
 					"call": "That crane ate my jumper leads. Spares on the weir mesa."},
-				{"site": "south_bench", "at": [-200, 520], "face": [0, -1],
-					"call": "Crane's asleep. Follow the chirping on the south bench."},
+				{"site": "wasteway_chute", "at": [248, 280], "face": [-1, -1],
+					"call": "Crane's asleep. Follow the chirping, east of the wasteway."},
 			],
 		},
 		"name": "Warm Kettle Room", "workshop": "Kettle", "pilot": "line_splicer",
@@ -990,9 +990,9 @@ const PATCH_TRAIL := {
 			],
 			"park_crown": [
 				{"site": "landing", "at": [24, -548], "face": [0, -1],
-					"call": "Cut that spool myself. Check the east side of the Landing, by the first needles."},
+					"call": "Check the Landing, just east of the first needles."},
 				{"site": "drum", "at": [24, 88], "face": [0, -1],
-					"call": "Tender's out of cable. Check the Drum, just west of the meter house."},
+					"call": "Try the Drum, just west of the meter house."},
 			],
 		},
 		"name": "The Wok Dish", "workshop": "Dish",
