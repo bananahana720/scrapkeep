@@ -41652,6 +41652,336 @@
    }
   },
   {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "log",
+     "node": "Stoplog",
+     "shape": "box",
+     "size": [
+      11.0,
+      1.2,
+      1.2
+     ]
+    }
+   ],
+   "draws": 3,
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "timber, iron shoes and flat paint for the gauge: painted on iron or wood, the marks vanish in shade",
+   "id": "canal_stoplog",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Stoplog"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog.glb",
+   "pivot": "middle of the log; stack at y = 0.6 + 1.2 i, unrotated, gauge face towards -z (upstream)",
+   "provenance": {
+    "note": "Dry stoplog: heavy squared timber with checks, iron-shod ends, painted gauge ticks that run unbroken up a stack of eight",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1101
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      -6.275,
+      5.1,
+      0.0
+     ],
+     "name": "pier_neg_x",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.45,
+      10.2,
+      2.2
+     ]
+    },
+    {
+     "center": [
+      -5.275,
+      5.1,
+      -0.72
+     ],
+     "name": "slot_neg_x_front",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      0.65,
+      10.2,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      -5.275,
+      5.1,
+      0.72
+     ],
+     "name": "slot_neg_x_back",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      0.65,
+      10.2,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      6.275,
+      5.1,
+      0.0
+     ],
+     "name": "pier_pos_x",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      1.45,
+      10.2,
+      2.2
+     ]
+    },
+    {
+     "center": [
+      5.275,
+      5.1,
+      -0.72
+     ],
+     "name": "slot_pos_x_front",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      0.65,
+      10.2,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      5.275,
+      5.1,
+      0.72
+     ],
+     "name": "slot_pos_x_back",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      0.65,
+      10.2,
+      0.16
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      10.6,
+      0.0
+     ],
+     "name": "head_girder",
+     "node": "StoplogFrame",
+     "shape": "box",
+     "size": [
+      14.0,
+      0.8,
+      1.5
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_stoplog_frame",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "StoplogFrame"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_frame.glb",
+   "pivot": "floor, middle of the opening; unrotated, front towards -z (upstream)",
+   "provenance": {
+    "note": "Two three-pour concrete piers with teal steel log slots, a riveted head girder, hand winch and chain; numbers 1 to 8 for the gauge. Stays when the logs go",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    14.0,
+    11.0,
+    2.8
+   ],
+   "tris": 4662
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "log",
+     "node": "Stoplog",
+     "shape": "box",
+     "size": [
+      11.0,
+      1.2,
+      1.2
+     ]
+    }
+   ],
+   "draws": 3,
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "timber, iron shoes and flat paint for the gauge: painted on iron or wood, the marks vanish in shade",
+   "id": "canal_stoplog_line",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Stoplog"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_line.glb",
+   "pivot": "middle of the log; stack at y = 0.6 + 1.2 i, unrotated, gauge face towards -z (upstream)",
+   "provenance": {
+    "note": "Water-line stoplog: heavy squared timber with checks, iron-shod ends, painted gauge ticks that run unbroken up a stack of eight",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1128
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 5,
+   "id": "canal_stoplog_line_snap",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "StoplogHalfNegX",
+    "StoplogHalfPosX"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_line_snap.glb",
+   "pivot": "model origin as the whole log; each half's node sits at its own middle",
+   "provenance": {
+    "note": "The same log snapped into two splintered halves; swap for the whole one in place. Visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1236
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 5,
+   "id": "canal_stoplog_snap",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "StoplogHalfNegX",
+    "StoplogHalfPosX"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_snap.glb",
+   "pivot": "model origin as the whole log; each half's node sits at its own middle",
+   "provenance": {
+    "note": "The same log snapped into two splintered halves; swap for the whole one in place. Visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1209
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "name": "log",
+     "node": "Stoplog",
+     "shape": "box",
+     "size": [
+      11.0,
+      1.2,
+      1.2
+     ]
+    }
+   ],
+   "draws": 3,
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "timber, iron shoes and flat paint for the gauge: painted on iron or wood, the marks vanish in shade",
+   "id": "canal_stoplog_wet",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Stoplog"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_wet.glb",
+   "pivot": "middle of the log; stack at y = 0.6 + 1.2 i, unrotated, gauge face towards -z (upstream)",
+   "provenance": {
+    "note": "Drowned stoplog: heavy squared timber with checks, iron-shod ends, painted gauge ticks that run unbroken up a stack of eight",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1128
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 5,
+   "id": "canal_stoplog_wet_snap",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "StoplogHalfNegX",
+    "StoplogHalfPosX"
+   ],
+   "path": "res://assets/models/world_one/canal_stoplog_wet_snap.glb",
+   "pivot": "model origin as the whole log; each half's node sits at its own middle",
+   "provenance": {
+    "note": "The same log snapped into two splintered halves; swap for the whole one in place. Visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_stoplog.py"
+   },
+   "ships": true,
+   "size_m": [
+    11.0,
+    1.25,
+    1.29
+   ],
+   "tris": 1236
+  },
+  {
    "id": "bola_thrower_clips",
    "path": "res://assets/models/world_one/clips/bola_thrower_clips.glb",
    "class": "enemy",
@@ -45962,6 +46292,13 @@
   "canal_lip",
   "canal_lip_detail1",
   "canal_lip_detail2",
+  "canal_stoplog",
+  "canal_stoplog_frame",
+  "canal_stoplog_line",
+  "canal_stoplog_line_snap",
+  "canal_stoplog_snap",
+  "canal_stoplog_wet",
+  "canal_stoplog_wet_snap",
   "cannon_launcher_body",
   "cannon_launcher_detail1",
   "cannon_launcher_detail2",
