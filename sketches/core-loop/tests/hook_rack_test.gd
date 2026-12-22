@@ -6,7 +6,8 @@ const RingRows := preload("res://src/core/ring_rows.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
 
 # Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
-# step before the hook, at least 24 m/s, and the speed behind it. A hit never leaves slower than it came, bought or not.
+# step before the hook, at least 24 m/s, and the speed behind it. A hit never leaves slower than it came, bought or not,
+# and never leaves on another heading than the bare roll.
 # "bare" is the same roll without a rack: rolling past a rack may not differ from it.
 # Also: price on the tag is the price paid, the second buy costs 1.6 times as much, too poor changes nothing,
 # rolling past costs nothing, a full place on the hook swaps, a free one beside it takes nothing away, and a gift is free and shuts the other two.
@@ -20,6 +21,7 @@ const AT := Vector2(-62.0, -70.0)
 const APPROACH := 14.0
 const SETTLE_S := 0.10
 const PAST_SLACK := 0.05
+const TURN_SLACK_DEG := 0.5
 const OLD := "grapple_mut:hot_wire"
 
 var _game
@@ -38,6 +40,7 @@ var _cogs := 0
 var _hp := 0.0
 var _parts: Array = []
 var _bare := {}
+var _bare_way := {}
 var _before := 0.0
 var _heard: Array = []
 var _swap := ""
@@ -169,10 +172,12 @@ func _judge() -> void:
 		return
 	if kind == "bare":
 		_bare[hz] = after
+		_bare_way[hz] = _way()
 		_report("%dHz bare" % hz, _before >= SPEED, "%.2f -> %.2f m/s without a rack" % [_before, after])
 		return
 	var run = _game.run
-	var ok: bool = _before >= SPEED
+	var turned := absf(rad_to_deg((_bare_way[hz] as Vector2).angle_to(_way())))
+	var ok: bool = _before >= SPEED and turned <= TURN_SLACK_DEG
 	ok = ok and (after >= _before if kind in HITS else absf(after - float(_bare[hz])) <= PAST_SLACK)
 	var got: bool = run.parts != _parts
 	match kind:
@@ -193,17 +198,21 @@ func _judge() -> void:
 			ok = ok and run.cogs == _cogs and "hot_rivets" in run.parts and _rack.hooks.all(func(hook) -> bool: return not hook.open)
 		"past":
 			ok = ok and run.cogs == _cogs and not got and _heard.is_empty()
-	_report("%dHz %s" % [hz, kind], ok, "%.2f -> %.2f m/s (bare %.2f) | cogs %d -> %d, price %d | parts %d -> %d | %s" % [
-		_before, after, _bare[hz], _cogs, run.cogs, _price, _parts.size(), run.parts.size(), str(_heard)])
+	_report("%dHz %s" % [hz, kind], ok, "%.2f -> %.2f m/s (bare %.2f), turned %.2f deg | cogs %d -> %d, price %d | parts %d -> %d | %s" % [
+		_before, after, _bare[hz], turned, _cogs, run.cogs, _price, _parts.size(), run.parts.size(), str(_heard)])
 
 
 func _along() -> float:
 	return _game.player.shown_position().z - AT.y
 
 
-func _planar() -> float:
+func _way() -> Vector2:
 	var v: Vector3 = _game.player.state.velocity
-	return Vector2(v.x, v.z).length()
+	return Vector2(v.x, v.z)
+
+
+func _planar() -> float:
+	return _way().length()
 
 
 func _report(label: String, ok: bool, line: String) -> void:

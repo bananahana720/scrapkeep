@@ -30,13 +30,16 @@ const HIT_SPEED := 7.0
 const SWEEP_MAX_M := 8.0
 const SWING_G := 22.0
 const SWING_DAMP := 0.9
-const SWING_KICK := 0.55
+const SWING_KICK := 0.4
 const SWING_MAX := 1.35
-const SIDE_KICK := 5.5
+const SIDE_KICK := 9.0
 # The spring gives every real hit a little more than the roll loses, bought or not, along the ball's own way.
 const SPRING_PUSH := 1.0
 # A swinging part never fills the picture of the player who hit it.
-const LENS_M := 3.4
+const LENS_M := 6.5
+# Too poor: the empty holes stand out and shiver for this long.
+const NAG_S := 0.9
+const HOLE_EMPTY := Vector3(0.4, 1.0, 0.4)
 const HOIST_M := 3.0
 const HOIST_S := 0.45
 const OLD_FLY_S := 0.35
@@ -54,6 +57,7 @@ class Hook extends Node3D:
 	var part: Node3D
 	var holes: Array[MeshInstance3D] = []
 	var lit := -1
+	var nag := 0.0
 	var tilt := Vector2.ZERO
 	var spin := Vector2.ZERO
 	var hoist := 0.0
@@ -118,6 +122,16 @@ func clear() -> void:
 	racks.clear()
 	_spots.clear()
 	_last = Vector3.INF
+
+
+# What hangs near a place, for a tool that plays by hand: part, price and whether it can be hit.
+func near(at: Vector3, reach: float) -> Array:
+	var out: Array = []
+	for rack in racks:
+		if rack.global_position.distance_to(at) <= reach:
+			for hook in rack.hooks:
+				out.append([hook.row["kind"], hook.row["id"], rack.price(hook.row), hook.open, str(hook.at().snappedf(0.1))])
+	return out
 
 
 # The rack takes the place of the selling ring on the park's road. A map without ring spots keeps its rings.
@@ -341,7 +355,7 @@ func _sync(rack: Rack) -> void:
 			hook.lit = lit
 			for i in hook.holes.size():
 				hook.holes[i].material_override = _gold if i < lit else _dull
-				hook.holes[i].scale = Vector3.ONE if i < lit else Vector3(0.4, 1.0, 0.4)
+				hook.holes[i].scale = Vector3.ONE if i < lit else HOLE_EMPTY
 
 
 func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vector3) -> void:
@@ -367,6 +381,7 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 			return
 		ctx.flow.show_start_card()
 	elif not ctx.run.spend_cogs(rack.price(hook.row)):
+		hook.nag = NAG_S
 		ctx.events.world_fact.emit(HELD, at)
 		return
 	rack.purchases += 1
@@ -421,6 +436,11 @@ func _swing(hook: Hook, delta: float) -> void:
 	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
 	hook.hoist = move_toward(hook.hoist, 0.0 if hook.open or hook.keeps else 1.0, delta / HOIST_S)
 	hook.position.y = HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
+	if hook.nag > 0.0:
+		hook.nag = maxf(0.0, hook.nag - delta)
+		var wide := smoothstep(0.0, 0.3, hook.nag) * (1.0 + 0.15 * sin(hook.nag * 40.0) * (0.0 if MotionPrefs.reduced_motion else 1.0))
+		for i in range(maxi(hook.lit, 0), hook.holes.size()):
+			hook.holes[i].scale = HOLE_EMPTY.lerp(Vector3(1.2, 1.6, 1.2), wide)
 	if hook.fly >= 0.0:
 		hook.fly += delta / OLD_FLY_S
 		var t := minf(hook.fly, 1.0)

@@ -91,6 +91,11 @@ func _station() -> void:
 	var station = game.build.economy
 	var run = game.run
 	var at: Vector3 = game.world.activities.sites[0].global_position
+	var ws_list = game.workshop()
+	_check(game.build.racks.sells() and ws_list.racked(), "the list stays shut where a rack sells")
+	# The list and its keys live on where no rack stands.
+	game.build.racks.clear()
+	_check(not ws_list.racked(), "the list opens without a rack")
 	run.add_cogs(500)
 	for hz in [60, 90, 120]:
 		var first := INF

@@ -82,6 +82,7 @@ func _read() -> Dictionary:
 		"hooked": line["hooked"], "on_body": line["on_body"], "anchor": str(line["anchor"]),
 		"chain": line["chain"], "heard": _heard.duplicate(), "near": near,
 		"hp": game.run.hp, "cogs": game.run.cogs, "parts": game.run.parts.size(),
+		"held": game.run.parts.duplicate(), "rack": game.build.racks.near(ball, 70.0) if game.build != null else [],
 	}
 
 

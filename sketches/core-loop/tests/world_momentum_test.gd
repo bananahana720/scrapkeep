@@ -53,7 +53,8 @@ const OWN_MOVES := ["game.gd", "movement/player_ball.gd", "combat/combat.gd", "c
 	# `course.shove` is a force already held to `EventDirector.never_brake`.
 	"world/activities.gd:_watch_surge"]
 # A push that only adds speed along the ball's own way.
-const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug"]
+# hook_rack_test drives the rack at 24 m/s and holds both its speed and its heading.
+const ALONG_ONLY := ["combat/warden_mind.gd:on_shrug", "build/hook_racks.gd:_touch"]
 
 # Every driven place, by `file:function`. `force` acts every tick while the ball
 # is in it; `net` is a wall the ball runs into; `airborne` starts off the ground.
