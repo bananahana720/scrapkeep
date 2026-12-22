@@ -18,6 +18,8 @@ func _initialize() -> void:
 	for row: Dictionary in ParkDefs.ALL.slice(open):
 		var context := ParkSchema.stage_context(row.map)
 		_t.check("%s is known to the schema" % row.map, context.get("stage") == row.stage, str(context))
+		var errors: Array = ParkSchema.load_park("res://src/world/park/%s.json" % row.map).errors
+		_t.check("%s passes the schema" % row.map, errors.is_empty(), str(errors))
 		_t.check("%s names a world" % row.map, not Worlds.row(row.world).is_empty(), str(row.world))
 	ParkDefs.reset(ParkDefs.PARKS, true)
 	_t.check("opened, they follow the others", ParkDefs.COUNT == ParkDefs.ALL.size() and ParkDefs.COUNT > open, str(ParkDefs.COUNT))

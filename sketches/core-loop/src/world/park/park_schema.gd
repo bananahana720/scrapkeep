@@ -96,7 +96,6 @@ const GUARDED_EVENT_KINDS := ["cave_in", "collapse", "impact", "machine_eruption
 const REF_PREFIX := "ref_"
 
 # World 4 borrows the third one's Warden until its own stand.
-const WORLD_KINDS := {1: "reactor", 2: "swarm", 3: "mind", 4: "mind"}
 const WORLD_ANCIENTS := {1: "reactor_relic", 2: "swarm_remnant", 3: "mind_hand", 4: "mind_hand"}
 const KD0_PACKS := {6: ["crown_hands"]}
 const MOUNTINGS := {
@@ -251,7 +250,7 @@ static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
 				packs.append(pack)
 	if WORLD_ANCIENTS.has(world):
 		packs.append(WORLD_ANCIENTS[world])
-	return {"stage": stage, "world": world, "warden_family": WORLD_KINDS.get(world, ""), "packs": packs,
+	return {"stage": stage, "world": world, "warden_family": every[stage - 1].get("warden_family", ""), "packs": packs,
 		"conduits": int(LockRows.row(map_id).get("conduits", 0))}
 
 
