@@ -236,11 +236,11 @@ def build():
     w3.rope_poly(body, "tarred_rope", [(-0.39, 2.95, -2.55), (-0.18, 34.1, 0.45)], r=0.058, segs=5, color=w3.C_HD_ROPE_LT)
     w3.rope_poly(body, "tarred_rope", [(2.15, 1.50, 0.65), (0.18, 34.1, 0.45)], r=0.054, segs=5, color=w3.C_HD_ROPE_LT)
 
-    # Working amber lantern beside windlass (human height 2.5 m) + apex beacon lantern
+    # Working amber lantern beside windlass (thick cbox post seated into sill so LOD decimation never detaches!)
     lamp_p = Part("Lamp")
-    gbeam(body, "worn_iron", (3.65, 0.42, 0.65), (3.65, 2.75, 0.65), 0.08, w3.C_HD_IRON)
-    gbeam(body, "worn_iron", (3.65, 2.68, 0.65), (3.15, 2.68, 0.65), 0.07, w3.C_HD_IRON)
-    gbeam(body, "worn_iron", (3.15, 2.70, 0.65), (3.15, 2.24, 0.65), 0.085, w3.C_HD_IRON)
+    cbox(body, "worn_iron", (0.14, 2.68, 0.14), (3.65, 1.38, 0.65), w3.C_HD_IRON, ch=0.015)
+    cbox(body, "worn_iron", (0.62, 0.14, 0.14), (3.38, 2.68, 0.65), w3.C_HD_IRON, ch=0.015)
+    cbox(body, "worn_iron", (0.18, 0.46, 0.18), (3.15, 2.48, 0.65), w3.C_HD_IRON, ch=0.015)
     w3.add_caged_lamp_w3(body, lamp_p, (3.15, 2.45, 0.65), r=0.17, depth=0.28, facing_z=False, cage_slot="worn_iron")
     w3.add_caged_lamp_w3(body, lamp_p, (0.0, apex_y + 1.15, 0.55), r=0.42, depth=0.32, facing_z=True, cage_slot="worn_iron")
 

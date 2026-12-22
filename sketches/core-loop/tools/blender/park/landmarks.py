@@ -2209,17 +2209,19 @@ def build_spire():
         for off in (-0.42, 0.42):
             p0 = (r0 * sl + tlx * off, y0, r0 * cl + tlz * off)
             p1 = (r1 * sl + tlx * off, y1, r1 * cl + tlz * off)
-            beam(left_v["steel"], p0, p1, 0.16, 0.16, timber_col)
-        # Timber rungs spaced cleanly up each bay
+            beam(left_v["steel"], p0, p1, 0.20, 0.20, timber_col)
+        # Timber rungs spaced cleanly along the exact straight chord between p0 and p1 (zero L35 gaps!)
         n_rungs = 4
         for ri in range(n_rungs):
             t = (ri + 0.5) / n_rungs
             yr = y0 + (y1 - y0) * t
-            rr = spire_r(yr) + 0.72
-            beam(left_v["steel"], (rr * sl - tlx * 0.44, yr, rr * cl - tlz * 0.44),
-                 (rr * sl + tlx * 0.44, yr, rr * cl + tlz * 0.44), 0.10, 0.10, timber_dk)
-        # Iron stand-off bracket every segment clamping rails to granite
-        beam(left_v["steel"], ((r0 - 1.1) * sl, y0, (r0 - 1.1) * cl), (r0 * sl, y0, r0 * cl), 0.22, 0.22, iron_col)
+            rr = r0 + (r1 - r0) * t
+            beam(left_v["steel"], (rr * sl - tlx * 0.54, yr, rr * cl - tlz * 0.54),
+                 (rr * sl + tlx * 0.54, yr, rr * cl + tlz * 0.54), 0.14, 0.14, timber_dk)
+        # Iron stand-off bracket spanning deep into granite and completely through both ladder rails
+        beam(left_v["steel"], ((r0 - 2.6) * sl, y0, (r0 - 2.6) * cl), ((r0 + 0.22) * sl, y0, (r0 + 0.22) * cl), 0.30, 0.28, iron_col)
+        beam(left_v["steel"], ((r0 + 0.05) * sl - tlx * 0.52, y0, (r0 + 0.05) * cl - tlz * 0.52),
+             ((r0 + 0.05) * sl + tlx * 0.52, y0, (r0 + 0.05) * cl + tlz * 0.52), 0.24, 0.22, iron_col)
     for py in (92.0, 158.0, 224.0, 290.0):
         rp = spire_r(py) + 0.45
         pc = (rp * sl, py, rp * cl)
