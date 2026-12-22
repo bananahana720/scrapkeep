@@ -13,8 +13,8 @@ const PLACES := {
 }
 const NODE := "TurnRig"
 # The poles fan out for the camera behind the ball, so three, two and one read as an outline.
-const POLE_FOOT := Vector3(-0.66, 0.38, 0.58)
-const POLE_TIPS := [Vector3(-1.04, 0.45, 0.58), Vector3(-0.98, 0.62, 0.58), Vector3(-0.76, 0.64, 0.58)]
+const POLE_FEET := [Vector3(-0.86, 0.38, 0.58), Vector3(-0.78, 0.38, 0.58), Vector3(-0.70, 0.38, 0.58)]
+const POLE_TIPS := [Vector3(-1.02, 0.60, 0.58), Vector3(-0.86, 0.63, 0.58), Vector3(-0.68, 0.63, 0.58)]
 
 var _ctx
 var _shown: Array = []
@@ -66,16 +66,18 @@ func _show_turns() -> void:
 func _pole_rack() -> void:
 	var copper := PropMeshes.salvage_wear_material(Palette.COPPER, Palette.BRASS.lightened(0.18), Palette.ARC, 0.56, 0.48, 1.35, "sable_stake", 1.2)
 	var dark := _dark()
-	_box(Vector3(-0.67, 0.39, 0.54), Vector3(0.09, 0.09, 0.14), dark)
+	_box(Vector3(-0.78, 0.375, 0.56), Vector3(0.28, 0.07, 0.12), dark)
 	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
-	for tip in POLE_TIPS:
+	for i in POLE_TIPS.size():
+		var foot: Vector3 = POLE_FEET[i]
+		var tip: Vector3 = POLE_TIPS[i]
 		var pole := Node3D.new()
-		pole.transform = Transform3D(Basis(Quaternion(Vector3.UP, (tip - POLE_FOOT).normalized())), POLE_FOOT)
+		pole.transform = Transform3D(Basis(Quaternion(Vector3.UP, (tip - foot).normalized())), foot)
 		add_child(pole)
-		var length: float = POLE_FOOT.distance_to(tip)
+		var length: float = foot.distance_to(tip)
 		var shaft := CylinderMesh.new()
-		shaft.top_radius = 0.022
-		shaft.bottom_radius = 0.03
+		shaft.top_radius = 0.03
+		shaft.bottom_radius = 0.036
 		shaft.height = length
 		shaft.radial_segments = 8
 		_part(pole, shaft, copper, Vector3.UP * length * 0.5)
