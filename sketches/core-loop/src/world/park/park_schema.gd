@@ -5,6 +5,7 @@ const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const ParkEvents := preload("res://src/core/park_events.gd")
 const Director := preload("res://src/world/director.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
@@ -407,7 +408,7 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_domino_row(out, id, dominoes[id], homes)
 	var stays := _rows(out, park, "stay_rows", STAY_FIELDS) if park.has("stay_rows") else {}
 	for id in stays:
-		_stay_row(out, id, stays[id], events)
+		_stay_row(out, id, stays[id], events, String(park["map"]))
 	if stays.size() > 1:
 		_add(out, "stay_rows", "range", "a park has one place to stay, not %d" % stays.size())
 	if park.has("approach"):
@@ -669,7 +670,7 @@ static func _chute_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "points", "a log is [x, z, metres off the middle, degrees turned]")
 
 
-static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionary) -> void:
+static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionary, map_id: String) -> void:
 	if _fields(out, id, row["hit"], STAY_HIT_FIELDS):
 		if float(row["hit"]["reach_m"]) <= 0.0 or float(row["hit"]["scale"]) <= 0.0:
 			_add(out, id, "range", "the thing to hit needs a reach and a scale above 0")
@@ -684,6 +685,8 @@ static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionar
 	if row.has("event") and _fields(out, id, row["event"], STAY_EVENT_FIELDS):
 		if not events.has(row["event"]["id"]):
 			_add(out, id, "reference", "owns %s, no event row" % row["event"]["id"])
+		elif not ParkEvents.answers(map_id, row["event"]["id"]):
+			_add(out, id, "off", "owns %s, which is off in this park and not started by hand" % row["event"]["id"])
 		if float(row["event"]["still_s"]) < 0.0:
 			_add(out, id, "range", "still_s is a time after the event begins")
 	for stand in row.get("stands", []):
@@ -710,6 +713,8 @@ static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionar
 			continue
 		if not events.has(call_row["event"]):
 			_add(out, id, "reference", "calls %s, no event row" % call_row["event"])
+		elif not ParkEvents.answers(map_id, call_row["event"]):
+			_add(out, id, "off", "calls %s, which is off in this park and not started by hand" % call_row["event"])
 		if float(call_row["every_s"]) != 0.0 and float(call_row["every_s"]) < STAY_MIN_EVERY_S:
 			_add(out, id, "range", "a call comes once (0) or at least %d s apart" % int(STAY_MIN_EVERY_S))
 	for strike in row.get("strikes", []):
