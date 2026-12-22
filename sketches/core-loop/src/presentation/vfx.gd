@@ -240,7 +240,8 @@ func setup(ctx_ref, staged := false) -> void:
 	_build_pips()
 	var layer := CanvasLayer.new()
 	layer.name = "EdgeFlashLayer"
-	layer.layer = 4
+	# Under the instruments: a hit must not hide how much health is left.
+	layer.layer = 0
 	add_child(layer)
 	edge = EdgeFlash.new()
 	layer.add_child(edge)

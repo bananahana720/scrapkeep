@@ -50,7 +50,7 @@ const LAMP := preload("res://assets/ui/signs/goal_lamp.svg")
 const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
 const CABLE_S := 0.3
-const CABLE := 90.0
+const CABLE := 64.0
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
@@ -445,7 +445,7 @@ func _yard_crew() -> Node3D:
 
 
 static func view_rect(size: Vector2) -> Rect2:
-	var top := ScreenRegions.rect("toasts", size).end.y + BAND_CLEARANCE
+	var top := ScreenRegions.rect("top", size).end.y + BAND_CLEARANCE
 	var bottom := ScreenRegions.rect("bottom", size).position.y - BAND_CLEARANCE
 	var inset := size.x * SIDE_INSET
 	return Rect2(inset, top, size.x - 2.0 * inset, bottom - top)
@@ -456,7 +456,7 @@ static func view_rect(size: Vector2) -> Rect2:
 static func job_view(size: Vector2, tag: String) -> Rect2:
 	var reach := MARK_MAX * (1.0 + MARK_PULSE) + MARK_STROKE
 	var width := maxf(reach, UiDraw.width(tag, TAG_FONT) * 0.5 + TAG_PAD.x)
-	return mark_view(size).grow_individual(-width, -reach, -width, -reach)
+	return view_rect(size).grow_individual(-width, -reach, -width, -reach)
 
 
 func markers(size: Vector2) -> Array[Dictionary]:
@@ -498,7 +498,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
 			lit = {"lamp": projected, "m": at.distance_squared_to(ball_at), "on_it": target.get("on_it", false)}
 	_edge_latched = next_latched
-	var room := mark_view(size)
+	var room := view_rect(size)
 	var centre := size * 0.5
 	groups.sort_custom(func(a, b):
 		if a["seen"] != b["seen"]:
@@ -671,13 +671,6 @@ static func _group(groups: Array[Dictionary], mark: Dictionary) -> void:
 				groups.remove_at(i)
 				took = true
 	groups.append(mark)
-
-
-static func mark_view(size: Vector2) -> Rect2:
-	var top := ScreenRegions.rect("top", size).end.y + BAND_CLEARANCE
-	var bottom := ScreenRegions.rect("bottom", size).position.y - BAND_CLEARANCE
-	var inset := size.x * SIDE_INSET
-	return Rect2(inset, top, size.x - 2.0 * inset, bottom - top)
 
 
 func drawn_rects() -> Array[Rect2]:

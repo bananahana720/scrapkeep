@@ -12,7 +12,7 @@ const WORDS := [
 	["boost", "double_chevron"], ["speed", "double_chevron"], ["sprint", "double_chevron"], ["carv", "double_chevron"], ["heft", "ball"],
 	["ram", "ball"], ["roll", "ball"], ["through", "ball"], ["pass", "ball"],
 	["arc", "bolt"], ["frost", "double_chevron"], ["water", "wave"], ["vent", "wave"], ["slag", "wave"], ["shot", "target"], ["shell", "target"],
-	["plate", "shield"], ["guard", "shield"], ["wall", "wall"], ["face", "wall"], ["timber", "wall"], ["floor", "wall"], ["roof", "wall"],
+	["plate", "shield"], ["guard", "shield"], ["posture", "shield"], ["core", "target"], ["wall", "wall"], ["face", "wall"], ["timber", "wall"], ["floor", "wall"], ["roof", "wall"],
 ]
 const MET := "machine"
 

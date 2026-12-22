@@ -353,8 +353,8 @@ func show_next() -> void:
 	_panel.accessibility_name = "%s. %s" % [_kicker.text, item[0]]
 	_title.text = item[0]
 	_body.text = item[2]
-	# Two pictures say it. The sentence waits in the logbook.
-	_body.visible = item[2] != "" and _pictures.size() < 2 and not (style == "card" and _ingredients.size() == 2)
+	# The pictures say it. The sentence waits in the logbook.
+	_body.visible = item[2] != "" and _pictures.is_empty() and not (style == "card" and _ingredients.size() == 2)
 	if _style_name == "card":
 		_hold = card_hold(item[2]) if _body.visible else HOLD
 	_panel.reset_size()
@@ -432,7 +432,7 @@ func _lay_card() -> void:
 		_glyph.show_cause([_equipment], [] as Array[String])
 	else:
 		_glyph.show_cause([], [_glyph_shape] as Array[String], _glyph_color)
-	_body.custom_minimum_size = Vector2(WIDTH - _glyph.custom_minimum_size.x - 48.0, 0.0) if _pictures.size() < 2 else Vector2.ZERO
+	_body.custom_minimum_size = Vector2(WIDTH - _glyph.custom_minimum_size.x - 48.0, 0.0) if _pictures.is_empty() else Vector2.ZERO
 	_panel.custom_minimum_size = Vector2(0.0, CARD_HEIGHT)
 
 

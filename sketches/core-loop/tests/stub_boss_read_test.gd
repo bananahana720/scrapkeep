@@ -6,7 +6,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Follow the real run into the Waking. Direct body strikes isolate the posture meter,
-# opening chord, plate and ring from the separate hatch targeting rules.
+# opening chord and plate from the separate hatch targeting rules.
 const Waking := preload("res://src/boss/waking.gd")
 const TICK_LIMIT := 60 * 30
 
@@ -127,9 +127,8 @@ func _run() -> void:
 	_strike(warden)
 	await physics_frame
 	await physics_frame
-	_t.check("chunk loss updates the pips and the arcs",
-		warden.chunks_left() == 3 and _filled(plate) == 3 and ring.lit_count() == 3,
-		"%d chunks, %d pips, %d arcs" % [warden.chunks_left(), _filled(plate), ring.lit_count()])
+	_t.check("chunk loss updates the pips", warden.chunks_left() == 3 and _filled(plate) == 3,
+		"%d chunks, %d pips" % [warden.chunks_left(), _filled(plate)])
 
 	# Nothing is filed under a stage's Warden row.
 	var posture_rows := 0

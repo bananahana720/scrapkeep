@@ -236,8 +236,8 @@ func _marker_checks(at: Vector3) -> void:
 		var box: Rect2 = on[0]["box"]
 		_t.check("P6 the brackets are big enough to see", minf(box.size.x, box.size.y) >= EdgeMarkers.MARK_MIN * 2.0, "box %s" % box)
 		_t.eq("P6 the target in the middle of the view wears the tag", on[0]["tag"], "MAGNET")
-		_t.check("P6 and brackets and tag sit between the top and bottom bands", EdgeMarkers.mark_view(size).encloses(EdgeMarkers.mark_rect(box, on[0]["tag"])),
-			"mark %s room %s" % [EdgeMarkers.mark_rect(box, on[0]["tag"]), EdgeMarkers.mark_view(size)])
+		_t.check("P6 and brackets and tag sit between the top and bottom bands", EdgeMarkers.view_rect(size).encloses(EdgeMarkers.mark_rect(box, on[0]["tag"])),
+			"mark %s room %s" % [EdgeMarkers.mark_rect(box, on[0]["tag"]), EdgeMarkers.view_rect(size)])
 	# Every pair of brackets wears the tag where it has room (three blind readers could not tell
 	# whether brackets with no tag were a magnet too), and no tag covers another mark.
 	var taken: Array = marks.map(func(m): return EdgeMarkers.mark_rect(m["box"], m["tag"], m["under"]))
@@ -251,7 +251,7 @@ func _marker_checks(at: Vector3) -> void:
 		for r in taken:
 			if not r.has_point(m["box"].get_center()):
 				others.append(r)
-		if m["tag"] != "MAGNET" and EdgeMarkers._free(EdgeMarkers.mark_rect(m["box"], "MAGNET"), EdgeMarkers.mark_view(size), others):
+		if m["tag"] != "MAGNET" and EdgeMarkers._free(EdgeMarkers.mark_rect(m["box"], "MAGNET"), EdgeMarkers.view_rect(size), others):
 			bare.append(m)
 	_t.check("P6 every pair of brackets with room wears the tag, and no mark covers another", not covered and bare.is_empty(), "marks %s" % [marks])
 	_t.eq("P6 the tags are counted as words on the screen", Array(markers.drawn_words()).size() if not markers._shown.is_empty() else -1,
@@ -272,7 +272,7 @@ func _marker_checks(at: Vector3) -> void:
 	_t.eq("P6 a box that joins groups takes every group the joined box touches", chain.map(func(g): return [g["box"], g["targets"].size()]), [[Rect2(0, 0, 140, 90), 4]])
 	# A thing at the room's rim keeps its brackets: they move the least it takes to stand in the
 	# room while its middle stays inside them, and the tag goes under when there is no room over.
-	var room: Rect2 = EdgeMarkers.mark_view(size)
+	var room: Rect2 = EdgeMarkers.view_rect(size)
 	var rim := Rect2(room.get_center().x - 30.0, room.position.y - 10.0, 60.0, 60.0)
 	var slid: Rect2 = EdgeMarkers._slid(rim, room)
 	_t.check("P6 brackets at the room's rim slide into it, round the thing still", room.encloses(EdgeMarkers.mark_rect(slid, "")) and slid.has_point(rim.get_center())
