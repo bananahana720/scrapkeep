@@ -6,20 +6,23 @@ extends SceneTree
 #   view held    the camera keeps looking where the ball first went, as a hand off the mouse leaves it
 #   view turned  the camera looks along the travel on every tick, as a hand that follows with the mouse
 # Radius is the ground covered divided by the angle turned in that second. On the bank D is uphill,
-# and "none" shows how far the slope alone turns the ball.
+# and "none" shows how far the slope alone turns the ball. "sprint ends" presses the keys as a sprint
+# runs out, and "water tube" is ground that turns the ball itself, without what the tube adds.
 
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
 const KEYS := {"none": Vector2.ZERO, "W": Vector2(0, 1), "D": Vector2(1, 0), "W+A": Vector2(-1, 1), "W+D": Vector2(1, 1),
-	"S": Vector2(0, -1), "S+A": Vector2(-1, -1), "S+D": Vector2(1, -1), "W+halfD": Vector2(0.5, 1), "W+D+brake": Vector2(1, 1)}
+	"S": Vector2(0, -1), "S+A": Vector2(-1, -1), "S+D": Vector2(1, -1), "W+halfD": Vector2(0.5, 1), "W+D+brake": Vector2(1, 1),
+	"W+D, sprint ends": Vector2(1, 1), "W+D, water tube": Vector2(1, 1)}
 const SPEEDS := [10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 25.0, 30.0, 40.0]
 const BANK_DEG := 25.0
 const BANK_AT := Vector3(0.0, 500.0, 0.0)
-const SETTLE_TICKS := 6
+const SETTLE_S := 1.0 / 15.0
 
 var _player
 var _source := Intent.Scripted.new()
@@ -28,6 +31,7 @@ var _row := {}
 var _rows := []
 var _tick := 0
 var _hz := 90
+var _settle := 0
 var _json := ""
 var _quick := false
 var _old := false
@@ -44,6 +48,7 @@ func _initialize() -> void:
 		elif arg.begins_with("--json="):
 			_json = arg.get_slice("=", 1)
 	Engine.physics_ticks_per_second = _hz
+	_settle = roundi(SETTLE_S * _hz)
 	var world := Node3D.new()
 	root.add_child(world)
 	_plane(world, Vector3.ZERO, 0.0)
@@ -59,7 +64,7 @@ func _initialize() -> void:
 	_player.source = _source
 	for ground in ["flat", "bank"] if _quick else ["flat", "bank", "air"]:
 		for view in ["held", "turned"]:
-			for keys in ["none", "W", "D", "W+A", "W+D"] if _quick else KEYS.keys():
+			for keys in ["none", "W", "D", "W+A", "W+D", "W+D+brake", "W+D, sprint ends", "W+D, water tube"] if _quick else KEYS.keys():
 				for speed in SPEEDS:
 					_queue.append({"ground": ground, "view": view, "keys": keys, "from": speed})
 
@@ -98,19 +103,23 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	var v: Vector3 = _player.state.velocity
 	var flat := Vector3(v.x, 0, v.z)
+	if String(_row["keys"]).ends_with("water tube"):
+		_player.steered_by_ground()
 	_tick += 1
-	if _tick < SETTLE_TICKS:
+	if _tick < _settle:
 		return false
-	if _tick == SETTLE_TICKS:
+	if _tick == _settle:
 		_row.merge({"v0": flat.length(), "arc": 0.0, "turn": 0.0, "dir": flat, "most": 0.0})
 		_source.hold = {"move": KEYS[_row["keys"]], "brake_held": String(_row["keys"]).ends_with("brake")}
+		if String(_row["keys"]).ends_with("sprint ends"):
+			_player.state.steer_boost = Augments.SPRINT_CRUISE
 		return false
 	_row["arc"] += flat.length() / _hz
 	_row["turn"] += (_row["dir"] as Vector3).signed_angle_to(flat, Vector3.DOWN) if flat.length() > 0.1 else 0.0
 	_row["dir"] = flat
 	if _row["view"] == "turned" and flat.length() > 0.5:
 		_player.drive_basis = Basis.looking_at(flat)
-	if _tick >= SETTLE_TICKS + _hz:
+	if _tick >= _settle + _hz:
 		_row["v1"] = flat.length()
 		_row["deg"] = rad_to_deg(_row["turn"])
 		_row["radius"] = _row["arc"] / absf(_row["turn"]) if absf(_row["turn"]) > 0.002 else INF

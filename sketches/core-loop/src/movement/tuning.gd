@@ -58,6 +58,7 @@ const SPECS := [
 	{"key": "harpoon_rewind", "label": "Harpoon rewind (s)", "min": 0.0, "max": 3.0, "step": 0.1, "value": 1.0},
 	{"key": "grip", "label": "Wall grip", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "steer_at_speed", "label": "Steer at speed", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
+	{"key": "steer_look", "label": "Steer by look (W alone)", "min": 0.0, "max": 1.0, "step": 0.05, "value": 1.0},
 	{"key": "marked_hull", "label": "Marked hull", "min": 0.0, "max": 1.0, "step": 1.0, "value": 0.0, "options": ["off", "on"]},
 	{"key": "carry_core", "label": "Carry a core", "min": 0.0, "max": 1.0, "step": 1.0, "value": 1.0, "options": ["off", "on"]},
 	{"key": "shot_bits_live", "label": "Live shot bits", "min": 0.0, "max": 31.0, "step": 1.0, "value": 31.0},
@@ -80,8 +81,10 @@ const BRAKE_TURN_BOOST := 2.2
 const STEER_FULL_AT := 1.3
 # How hard W+D then pushes across, against its plain share of the push (0.71 of D alone).
 const STEER_GAIN := 1.1
-# The forward share of the stick from which a push counts as one with W.
-const STEER_FORWARD := 0.25
+# The share of the stick from which it counts as holding W, and as holding A or D beside it.
+const STEER_KEY := 0.25
+# How fast the turn follows a sprint's higher cruise, per second: a sprint's 0.25 takes half a second.
+const STEER_FOLLOW := 0.5
 const BOOST_IMPULSE := 11.0
 const BOOST_COOLDOWN := 1.1
 const BOOST_COOLDOWN_FLOOR := 0.15
@@ -178,6 +181,7 @@ const FLAGS := {
 	"profile": ["profile", "option", "launch"],
 	"grip": ["grip", "option", "launch"],
 	"steer-at-speed": ["steer_at_speed", "option", "launch"],
+	"steer-look": ["steer_look", "number", "launch"],
 	"marked-hull": ["marked_hull", "option", "launch"],
 	"carry-core": ["carry_core", "option", "launch"],
 	"overtime": ["overtime", "option", "launch"],

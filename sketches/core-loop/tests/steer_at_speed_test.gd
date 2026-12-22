@@ -3,6 +3,7 @@ extends SceneTree
 # A hand on W+D or W+A still turns the ball above cruise, and below cruise nothing changed.
 # PLANT --plant-faded-steer -> [a push half across turns the ball at speed]
 # PLANT --plant-kick-at-cruise -> [the push has no step at cruise]
+# PLANT --plant-sprint-snap -> [a rolling ball's turn has no jump when a sprint ends]
 
 const T := preload("res://tests/support/t.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
@@ -11,14 +12,20 @@ const PlayerBall := preload("res://src/movement/player_ball.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 
 const W := Vector2(0, 1)
 const D := Vector2(1, 0)
 const WD := Vector2(1, 1)
 const WA := Vector2(-1, 1)
 const RATES := [60, 90, 120]
-const SETTLE_TICKS := 6
-const SPACING := 90.0
+const SETTLE_S := 1.0 / 15.0
+# The floor of an endless plane ends a kilometre out.
+const SPACING := 55.0
+const BANK_DEG := 45.0
+const BANK_AT := Vector3(0.0, 500.0, 0.0)
+const SPRINT_S := 0.4
+const MOST_JUMP := 25.0
 const FAST := [20, 25, 30, 40]
 # W+D turned the ball 0 degrees from 25 m/s up while D alone turned it 28.
 const SHARE_OF_D := 0.75
@@ -40,6 +47,14 @@ func _initialize() -> void:
 	shape.shape = WorldBoundaryShape3D.new()
 	floor_body.add_child(shape)
 	root.add_child(floor_body)
+	var bank := StaticBody3D.new()
+	var slab := CollisionShape3D.new()
+	slab.shape = BoxShape3D.new()
+	slab.shape.size = Vector3(200, 2, 200)
+	bank.add_child(slab)
+	bank.basis = Basis(Vector3.BACK, deg_to_rad(BANK_DEG))
+	bank.position = BANK_AT - bank.basis.y
+	root.add_child(bank)
 
 
 func _tuning(way := "on"):
@@ -55,26 +70,32 @@ func _state(speed: float, grounded := true, sprint := 1.0):
 	state.velocity = Vector3(0, 0, -speed)
 	state.grounded = grounded
 	state.cruise_boost = sprint
+	state.steer_boost = sprint
 	return state
 
 
-func _wish(deg: float) -> Vector3:
-	return Vector3(sin(deg_to_rad(deg)), 0, -cos(deg_to_rad(deg)))
-
-
+# The whole push of the keys, put together as rigid_ball.gd does it. The rolls below check that one.
 func _push(state, tuning, deg: float, brake := false) -> Vector3:
-	var intent := Intent.new()
-	intent.brake_held = brake
-	intent.move = Vector2(sin(deg_to_rad(deg)), cos(deg_to_rad(deg)))
-	var push: Vector3 = Rules.drive_accel(state, tuning, _wish(deg), intent)
+	var intent := _held(deg, brake)
+	var wish := Rules.wish_direction(intent, Basis.IDENTITY, state)
+	var push: Vector3 = Rules.drive_accel(state, tuning, wish, intent)
+	push += Rules.side_push(state, tuning, wish, Rules.level_way(intent, Basis.IDENTITY), intent.move) \
+		* float(tuning.f("drive_accel")) * Rules.drive_scale(state, tuning, intent)
 	if T.plant_active("--plant-kick-at-cruise") and state.velocity.length() > 14.0:
 		push.x = sin(deg_to_rad(deg)) * tuning.f("drive_accel")
 	return push
 
 
+func _held(deg: float, brake := false) -> Intent:
+	var intent := Intent.new()
+	intent.brake_held = brake
+	intent.move = Vector2(sin(deg_to_rad(deg)), cos(deg_to_rad(deg)))
+	return intent
+
+
 # The rule as it was, written out here so that the shipped one is compared with it bit by bit.
 func _old_push(state, tuning, deg: float, brake := false) -> Vector3:
-	var wish := _wish(deg)
+	var wish := Rules.wish_direction(_held(deg), Basis.IDENTITY, state)
 	var head := clampf(1.0 - state.velocity.dot(wish) / (tuning.f("cruise") * state.cruise_boost), 0.0, 1.0)
 	var scale: float = tuning.f("air_control") if not state.grounded else (Tuning.BRAKE_TURN_BOOST if brake else 1.0)
 	return wish * tuning.f("drive_accel") * head * scale
@@ -135,6 +156,19 @@ func _no_step() -> void:
 				var push := _push(_state(speed, true, sprint), tuning, -180.0 + step * 0.1)
 				by_angle = maxf(by_angle, before.distance_to(push))
 				before = push
+	var ends := 0.0
+	for speed in [15.0, 17.5, 20.0]:
+		for deg in range(-90, 91, 5):
+			var state = _state(speed, true, 1.25)
+			state.cruise_boost = 1.0
+			var before := _push(state, tuning, deg) - _old_push(state, tuning, deg)
+			var tick := 1.0 / Engine.physics_ticks_per_second
+			for step in Engine.physics_ticks_per_second:
+				Rules.tick_steer(state, tick)
+				var push := _push(state, tuning, deg) - _old_push(state, tuning, deg)
+				ends = maxf(ends, before.distance_to(push))
+				before = push
+	t.check("the turn has no step when a sprint ends", ends < full * 0.05, "largest change in a tick: %.3f m/s2" % ends)
 	t.check("the push has no step at cruise", by_speed < full * 0.02, "largest change over 0.01 m/s: %.3f m/s2" % by_speed)
 	t.check("the push has no step in the key angle", by_angle < full * 0.01, "largest change over 0.1 degree: %.3f m/s2" % by_angle)
 
@@ -158,21 +192,32 @@ func _other_pushes() -> void:
 	t.check("the switch brings the old rule back, bit for bit", back)
 
 
-func _ball(name: String, keys: Vector2, speed: float, way := "on", lane := _balls.size()) -> void:
+func _ball(name: String, keys: Vector2, speed: float, more := {}) -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var events := GameEvents.new()
 	world.add_child(events)
 	var player := PlayerBall.new()
 	world.add_child(player)
-	player.setup(_tuning(way), events, Vector3.ZERO)
+	player.setup(_tuning(more.get("way", "on")), events, Vector3.ZERO)
 	var source := Intent.Scripted.new()
 	player.source = source
-	player.reset_to(Vector3(SPACING * (lane - 14), 1.02, 0), Vector3(0, 0, -speed))
-	_balls.append({"name": name, "keys": keys, "player": player, "source": source, "world": world, "top": 0.0, "path": []})
+	if more.get("sprint", false):
+		player.fit_class(ClassDef.by_id("runner_gunner"))
+	var from := Vector3(SPACING * (more.get("lane", _balls.size()) - 16), 1.02, 0)
+	var velocity := Vector3(0, 0, -speed)
+	if more.get("bank", false):
+		var slope := Basis(Vector3.BACK, deg_to_rad(BANK_DEG))
+		from = BANK_AT + slope.y * 1.02
+		velocity = (slope.x + Vector3.FORWARD).normalized() * speed
+	player.drive_basis = Basis.looking_at(Vector3(velocity.x, 0, velocity.z))
+	player.reset_to(from, velocity)
+	_balls.append({"name": name, "keys": keys, "player": player, "source": source, "world": world, "more": more,
+		"top": 0.0, "path": [], "from_y": from.y, "boost": 1.0, "turn": 0.0, "jump": 0.0})
 
 
-# One second of real rolling per rate, every case at once and far apart. The view looks along -Z.
+# One second of real rolling per rate, every case at once and far apart. The view stands still, but on the
+# bank it looks along the path at every tick.
 func _physics_process(_delta: float) -> bool:
 	if _balls.is_empty():
 		_rate += 1
@@ -187,47 +232,91 @@ func _physics_process(_delta: float) -> bool:
 			_ball("W+A%d" % speed, WA, speed)
 			_ball("W%d" % speed, W, speed)
 			_ball("D%d" % speed, D, speed)
-			_ball("off%d" % speed, WD, speed, "off")
-			_ball("D_old%d" % speed, D, speed, "off", _balls.size() - 2)
+			_ball("off%d" % speed, WD, speed, {"way": "off"})
+			_ball("D_old%d" % speed, D, speed, {"way": "off", "lane": _balls.size() - 2})
 		# The same place for both, so that they roll through the same numbers.
 		_ball("slow_on", WD, 8.0)
-		_ball("slow_off", WD, 8.0, "off", _balls.size() - 1)
+		_ball("slow_off", WD, 8.0, {"way": "off", "lane": _balls.size() - 1})
+		_ball("tube", WD, 25.0, {"ground_steers": true})
+		_ball("climb_on", W, 25.0, {"bank": true})
+		_ball("climb_off", W, 25.0, {"bank": true, "way": "off"})
+		_ball("sprint", WD, 17.0, {"sprint": true})
 		return false
 	_tick += 1
+	var hz: int = RATES[_rate]
+	var settle := roundi(SETTLE_S * hz)
 	for ball in _balls:
-		var v: Vector3 = ball["player"].state.velocity
-		if _tick == SETTLE_TICKS:
-			ball["source"].hold = {"move": ball["keys"]}
-		ball["top"] = maxf(ball["top"], v.length())
-		ball["path"].append(v)
-	if _tick < SETTLE_TICKS + int(RATES[_rate]):
+		_step(ball, hz, settle)
+	if _tick < settle + hz:
 		return false
 	var seen := {}
 	for ball in _balls:
 		var v: Vector3 = ball["player"].state.velocity
-		seen[ball["name"]] = {"deg": rad_to_deg(Vector2(0, -1).angle_to(Vector2(v.x, v.z))), "speed": v.length(), "top": ball["top"], "path": ball["path"]}
+		ball["deg"] = rad_to_deg(Vector2(0, -1).angle_to(Vector2(v.x, v.z)))
+		ball["speed"] = v.length()
+		ball["rise"] = ball["player"].ball_position().y - ball["from_y"]
+		seen[ball["name"]] = ball
 		ball["world"].queue_free()
 	_balls.clear()
-	_done[RATES[_rate]] = seen
+	_done[hz] = seen
 	return false
+
+
+func _step(ball: Dictionary, hz: int, settle: int) -> void:
+	var player = ball["player"]
+	var more: Dictionary = ball["more"]
+	var v: Vector3 = player.state.velocity
+	if _tick == settle:
+		ball["source"].hold = {"move": ball["keys"], "movement_held": more.has("sprint")}
+		if more.has("sprint"):
+			ball["source"].press = {"movement_pressed": true}
+	elif _tick == settle + roundi(SPRINT_S * hz):
+		ball["source"].hold = {"move": ball["keys"]}
+	if more.has("bank"):
+		player.drive_basis = Basis.looking_at(Vector3(v.x, 0, v.z))
+	if more.has("ground_steers"):
+		player.steered_by_ground()
+	if T.plant_active("--plant-sprint-snap"):
+		player.state.steer_boost = player.state.cruise_boost
+	ball["top"] = maxf(ball["top"], v.length())
+	if not ball["path"].is_empty():
+		var last: Vector3 = ball["path"][-1]
+		var turn := rad_to_deg(Vector2(last.x, last.z).angle_to(Vector2(v.x, v.z))) * hz
+		# From just before the sprint ends to well after the turn has followed it.
+		if _tick > settle + roundi((SPRINT_S - 0.1) * hz):
+			ball["jump"] = maxf(ball["jump"], absf(turn - ball["turn"]))
+		ball["turn"] = turn
+	ball["boost"] = maxf(ball["boost"], player.state.cruise_boost)
+	ball["path"].append(v)
 
 
 func _rolled() -> void:
 	for hz in RATES:
 		var seen: Dictionary = _done[hz]
 		for speed in FAST:
-			var at := "(%d m/s, %d Hz)" % [speed, hz]
+			var at := "%d m/s, %d Hz: " % [speed, hz]
 			var both: Dictionary = seen["W+D%d" % speed]
 			var ahead: Dictionary = seen["W%d" % speed]
 			var across: Dictionary = seen["D%d" % speed]
-			t.check("a push half across turns the ball at speed %s" % at, both["deg"] >= SHARE_OF_D * across["deg"],
-				"W+D %.1f degrees in a second, D %.1f" % [both["deg"], across["deg"]])
-			t.near("W+A mirrors W+D %s" % at, seen["W+A%d" % speed]["deg"], -both["deg"], 0.5)
-			t.near("same turn as at 90 Hz %s" % at, both["deg"], _done[90]["W+D%d" % speed]["deg"], 1.0)
-			t.check("it costs no speed and gives none %s" % at, both["speed"] >= ahead["speed"] - 0.05 and both["speed"] <= across["speed"] + 0.05,
-				"W %.2f, W+D %.2f, D %.2f m/s" % [ahead["speed"], both["speed"], across["speed"]])
-			t.near("W alone rolls straight on %s" % at, ahead["deg"], 0.0, 0.01)
-			t.near("D alone is the old one %s" % at, across["deg"], seen["D_old%d" % speed]["deg"], 0.01)
-			t.check("the switch brings the old way back %s" % at, absf(seen["off%d" % speed]["deg"]) < 2.0, "%.1f degrees" % seen["off%d" % speed]["deg"])
-		t.check("a roll below cruise is the old one, bit for bit (%d Hz)" % hz,
-			seen["slow_on"]["path"] == seen["slow_off"]["path"] and seen["slow_on"]["top"] < 14.0, "top %.2f m/s" % seen["slow_on"]["top"])
+			t.check("a push half across turns the ball at speed", both["deg"] >= SHARE_OF_D * across["deg"],
+				at + "W+D %.1f degrees in a second, D %.1f" % [both["deg"], across["deg"]])
+			_near("W+A mirrors W+D", at, seen["W+A%d" % speed]["deg"], -both["deg"], 0.5)
+			_near("the same turn at every rate", at, both["deg"], _done[90]["W+D%d" % speed]["deg"], 1.0)
+			t.check("it costs no speed and gives none", both["speed"] >= ahead["speed"] - 0.05 and both["speed"] <= across["speed"] + 0.05,
+				at + "W %.2f, W+D %.2f, D %.2f m/s" % [ahead["speed"], both["speed"], across["speed"]])
+			_near("W alone rolls straight on", at, ahead["deg"], 0.0, 0.01)
+			_near("D alone is the old one", at, across["deg"], seen["D_old%d" % speed]["deg"], 0.01)
+			_near("the switch brings the old way back", at, seen["off%d" % speed]["deg"], 0.0, 2.0)
+		var rate := "%d Hz: " % hz
+		t.check("a roll below cruise is the old one, bit for bit",
+			seen["slow_on"]["path"] == seen["slow_off"]["path"] and seen["slow_on"]["top"] < 14.0, rate + "top %.2f m/s" % seen["slow_on"]["top"])
+		_near("ground that steers by itself gets no second push", rate, seen["tube"]["deg"], 0.0, 0.1)
+		_near("a look along the path up a bank costs no height", rate, seen["climb_on"]["rise"], seen["climb_off"]["rise"], 0.1)
+		t.check("the bank was climbed", seen["climb_off"]["rise"] > 5.0, rate + "%.1f m" % seen["climb_off"]["rise"])
+		t.check("a sprint began", seen["sprint"]["boost"] > 1.2, rate + "cruise x%.2f" % seen["sprint"]["boost"])
+		t.check("a rolling ball's turn has no jump when a sprint ends", seen["sprint"]["jump"] < MOST_JUMP,
+			rate + "largest change of the turn in a tick: %.1f degrees a second" % seen["sprint"]["jump"])
+
+
+func _near(label: String, at: String, got: float, want: float, within: float) -> void:
+	t.check(label, absf(got - want) <= within, at + "got %.3f, want %.3f within %.2f" % [got, want, within])

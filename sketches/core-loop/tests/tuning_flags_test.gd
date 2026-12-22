@@ -33,6 +33,7 @@ const EXPECTED := {
 	"profile": ["profile", "sitting", "bogus", "launch"],
 	"grip": ["grip", "off", "bogus", "launch"],
 	"steer-at-speed": ["steer_at_speed", "off", "bogus", "launch"],
+	"steer-look": ["steer_look", "0.5", "half", "launch"],
 	"heat": ["heat", "on", "bogus", "launch"],
 	"overtime": ["overtime", "on", "bogus", "launch"],
 	"called-shot": ["called_shot", "on", "bogus", "launch"],
