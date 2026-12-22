@@ -57,11 +57,14 @@ const MAP_LIGHT := {
 			"glow": Color("50361a"), "energy": 1.0},
 		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
 	# Under a rock roof the sun only comes in by the holes, so its shadow has to reach across the cave.
-	# What fills the rest is daylight thrown back by brown rock, never blue.
-	"park_sinkhole": {"sky": "hdri", "ambient": Color("8d8478"), "energy": 0.30, "exposure": 1.12, "saturation": 1.08,
+	# What fills the rest is daylight thrown back by brown rock, never blue: the ground does not mirror the sky it cannot see.
+	"park_sinkhole": {"sky": "hdri", "ambient": Color("9a7c5e"), "energy": 1.30, "exposure": 1.12, "saturation": 1.08,
 		"sun_rotation": Vector3(-58.0, -15.0, 0.0), "sun_color": Color("ffedd0"), "sun_energy": 3.4, "shadow_reach": 420.0,
-		"fill": 0.05, "fill_color": Color("a89e90"), "horizon_fill": 0.05, "ground_fill": 0.16,
-		"fog_tint": Color("3a332c"), "fog_sky_affect": 0.10, "bounce": {"adjustment_contrast": 1.02},
+		"fill": 0.19, "fill_color": Color("c8a880"), "horizon_fill": 0.19, "ground_fill": 0.16,
+		"fog_tint": Color("6b5d4e"), "fog_sky_affect": 0.10,
+		"bounce": {"adjustment_contrast": 1.02, "reflected_light_source": Environment.REFLECTION_SOURCE_DISABLED},
+		"lamps": {"count": 6, "energy": 8.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
+			"specular": 0.03, "colour": Color("ffe3bf")},
 		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "recolor": 0.2, "highlight": 4.0,
 			"glow": Color("50361a"), "energy": 1.1}},
 }
@@ -204,14 +207,14 @@ const DISTRICT_GRADES := {
 	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("a8b9ce"), "fog_tint": Color("bcc1c2"),
 		"grade": {"top": Color("608dc0"), "horizon": Color("e1c9aa"), "glow": Color("413028")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
-	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("8a8074"), "fog_tint": Color("3a332c"),
+	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("9a7c5e"), "fog_tint": Color("6b5d4e"),
 		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "glow": Color("50361a")},
 		"exposure_add": 0.0, "saturation_add": 0.0},
-	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("828680"), "fog_tint": Color("34332e"),
-		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "glow": Color("50361a")},
+	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("917e6d"), "fog_tint": Color("625f5c"),
+		"grade": {"top": Color("7ab6e7"), "horizon": Color("dcdacf"), "glow": Color("4a3827")},
 		"exposure_add": 0.0, "saturation_add": 0.0},
-	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("8c8478"), "fog_tint": Color("403a33"),
-		"grade": {"top": Color("8fb4d8"), "horizon": Color("e8d8c0"), "glow": Color("50361a")},
+	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("a27a50"), "fog_tint": Color("725b40"),
+		"grade": {"top": Color("a0b2c9"), "horizon": Color("f2d6b1"), "glow": Color("55340b")},
 		"exposure_add": 0.0, "saturation_add": 0.0},
 	"islands_mesas": {"time": "golden", "ambient": Color("bcc2ca"), "fog_tint": Color("9db4cc"),
 		"grade": {"top": Color("4a74a8"), "horizon": Color("d8cdb8"), "glow": Color("6a5a44")},
@@ -493,6 +496,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_DISABLED
 	elif look.sky == "workshop" or look.sky == "hdri":
 		values["background_mode"] = Environment.BG_SKY
+		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_BG
 		values["fog_sky_affect"] = look.get("fog_sky_affect", 0.72)
 		if look.sky == "hdri":
 			values["sky"] = Palette.hdri_sky()

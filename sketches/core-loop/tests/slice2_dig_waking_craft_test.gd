@@ -138,6 +138,15 @@ func _check_runtime() -> void:
 				t.check("CablePulse positive basis det", mi.global_transform.basis.determinant() > 0.0)
 	t.check("park_pit upgrades CablePulse couplers with zero PrimitiveMesh", pit_pulses >= 10 and pit_prims == 0, "pulses=%d prims=%d" % [pit_pulses, pit_prims])
 
+	var dig_fx = pit_scenery.get_node_or_null("DigFx") if pit_scenery != null else null
+	if t.check("the Pit's cables carry pulses", dig_fx != null and not dig_fx.cable_pulses.is_empty()):
+		UiTokens.reduced_motion = true
+		dig_fx._clock = 1.25
+		dig_fx._tick_wayfinding_fx()
+		var calm_scale: Vector3 = (dig_fx.cable_pulses[0]["node"] as MeshInstance3D).scale
+		t.check("DigFx reduced_motion keeps CablePulse scale steady at 1.0", calm_scale.is_equal_approx(Vector3.ONE))
+		UiTokens.reduced_motion = false
+
 	game.flow.enter_stage(4, Vector3.ZERO, false)
 	await _frames(10)
 	var sink_root: Node3D = game.ctx.terrain.geometry_root(4)
@@ -155,6 +164,7 @@ func _check_runtime() -> void:
 			rock.create_from_faces(mi.transform * mi.mesh.get_faces())
 			roof.append(rock)
 	var sink_prim_count := 0
+	var sink_pulses := 0
 	if sink_scenery != null:
 		for mi: MeshInstance3D in sink_scenery.find_children("*", "MeshInstance3D", true, false):
 			var n := String(mi.name)
@@ -166,11 +176,11 @@ func _check_runtime() -> void:
 				shut += int(roof.any(func(rock: TriangleMesh): return not rock.intersect_segment(under, under + Vector3.UP * 400.0).is_empty()))
 				if not mi.mesh is ArrayMesh or not mi.material_override is ShaderMaterial:
 					sink_prim_count += 1
-			elif n.begins_with("CablePulse_") and mi.mesh is PrimitiveMesh:
-				sink_prim_count += 1
-	t.check("park_sinkhole SkylightShafts and CablePulses built with zero PrimitiveMesh",
-		beams.size() >= stops.size() and sink_prim_count == 0,
-		"shafts=%d prims=%d" % [beams.size(), sink_prim_count])
+			elif n.begins_with("CablePulse_"):
+				sink_pulses += 1
+	t.check("park_sinkhole SkylightShafts built with zero PrimitiveMesh and no dead cables",
+		beams.size() >= stops.size() and sink_prim_count == 0 and sink_pulses == 0,
+		"shafts=%d prims=%d pulses=%d" % [beams.size(), sink_prim_count, sink_pulses])
 	t.check("every SkylightShaft hangs in open sky", roof.size() > 10 and shut == 0, "roof pieces=%d shut=%d" % [roof.size(), shut])
 	for stop in stops:
 		var at := ParkMap.place_of(park, stop)
@@ -183,15 +193,6 @@ func _check_runtime() -> void:
 		var pool_mesh := slab.get_node_or_null("SwarmPoolMesh") as MeshInstance3D if is_instance_valid(slab) else null
 		t.check("SwarmPoolFloor uses sculpted ArrayMesh and ShaderMaterial",
 			pool_mesh != null and pool_mesh.mesh is ArrayMesh and pool_mesh.material_override is ShaderMaterial)
-
-	var dig_fx = sink_scenery.get_node_or_null("DigFx") if sink_scenery != null else null
-	if dig_fx != null and not dig_fx.cable_pulses.is_empty():
-		UiTokens.reduced_motion = true
-		dig_fx._clock = 1.25
-		dig_fx._tick_wayfinding_fx()
-		var calm_scale: Vector3 = (dig_fx.cable_pulses[0]["node"] as MeshInstance3D).scale
-		t.check("DigFx reduced_motion keeps CablePulse scale steady at 1.0", calm_scale.is_equal_approx(Vector3.ONE))
-		UiTokens.reduced_motion = false
 
 	ModuleHarness.enter_world(game, 2)
 	await _frames(6)

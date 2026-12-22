@@ -13,6 +13,12 @@ const PitProps := preload("res://src/world/pit_props.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
+const LAMP_STRINGS := [
+	[Vector2(-224.0, -582.0), Vector2(-203.0, -557.0), Vector2(-198.0, -536.0), Vector2(-202.0, -504.0), Vector2(-203.0, -470.0),
+		Vector2(-180.0, -442.0), Vector2(-148.0, -438.0), Vector2(-114.0, -439.0), Vector2(-78.0, -442.0), Vector2(-44.0, -428.0),
+		Vector2(-18.0, -396.0)],
+	[Vector2(-67.0, 33.0), Vector2(-85.0, 67.0), Vector2(-86.0, 100.0)],
+]
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const LAMP_STUMP_GLB := "res://assets/models/world_two/sink_lamp_post_stump.glb"
 const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
@@ -1004,12 +1010,6 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 	elif landmark_kind == "sinkhole":
 		_place_malpais_basalt(sites)
 		_build_lamp_string(_scenery, sites)
-		_build_command_cables(_scenery, sites, [
-			[Vector2(16.0, -345.0), Vector2(68.0, -295.0), Vector2(78.0, -215.0), Vector2(12.0, -168.0),
-				Vector2(-32.0, -92.0), Vector2(-6.0, -28.0)],
-			[Vector2(-10.0, 18.0), Vector2(-58.0, 95.0), Vector2(-12.0, 148.0), Vector2(62.0, 196.0),
-				Vector2(44.0, 272.0), Vector2(12.0, 310.0)],
-		])
 
 
 # Build an additive Fresnel glow volume as an ArrayMesh (avoids SphereMesh in prim_census_test).
@@ -1957,15 +1957,11 @@ void fragment() {
 
 
 func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
-	# One warm string of crew lamps curving left from the skylight drop toward the water mouth.
-	# Batched into 2 MultiMesh draw calls (iron posts + warm amber globes) plus 1 warm drop light
-	# and 1 cold-blue water glow at the mouth.
-	var pts: Array[Vector2] = [
-		Vector2(-224.0, -582.0), Vector2(-206.0, -562.0), Vector2(-198.0, -536.0),
-		Vector2(-202.0, -504.0), Vector2(-203.0, -470.0), Vector2(-180.0, -442.0),
-		Vector2(-148.0, -438.0), Vector2(-114.0, -439.0), Vector2(-78.0, -442.0),
-		Vector2(-44.0, -428.0), Vector2(-18.0, -396.0),
-	]
+	# The crew's lamps, one string from the skylight drop to the corkscrew's mouth and one from the hall to the lake.
+	# Posts and globes are 2 MultiMesh draw calls. The lamp pool lights the ones nearest the ball.
+	var pts: Array[Vector2] = []
+	for string: Array in LAMP_STRINGS:
+		pts.append_array(string)
 	var holder := Node3D.new()
 	holder.name = "LampRoadString"
 	scenery.add_child(holder)
@@ -2013,6 +2009,8 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 		post_xfs.append(pxf)
 		post_mm.set_instance_transform(i, pxf)
 		bulb_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(p.x, gy + 4.62, p.y)))
+		if _fx != null:
+			_fx.lamp_centres.append(Vector3(p.x, gy + 4.62, p.y))
 
 	var post_mat := StandardMaterial3D.new()
 	post_mat.albedo_color = Color(0.18, 0.16, 0.15)
@@ -2050,28 +2048,29 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	var wire_st := SurfaceTool.new()
 	wire_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wire_r := 0.08
-	for i in pts.size() - 1:
-		var a2: Vector2 = pts[i]
-		var b2: Vector2 = pts[i + 1]
-		var pa := Vector3(a2.x, sites.height(a2) + 4.42, a2.y)
-		var pb := Vector3(b2.x, sites.height(b2) + 4.42, b2.y)
-		var segs := 6
-		for s in segs:
-			var t0 := float(s) / float(segs)
-			var t1 := float(s + 1) / float(segs)
-			var p0 := pa.lerp(pb, t0) - Vector3(0.0, 1.35 * 4.0 * t0 * (1.0 - t0), 0.0)
-			var p1 := pa.lerp(pb, t1) - Vector3(0.0, 1.35 * 4.0 * t1 * (1.0 - t1), 0.0)
-			var dir := (p1 - p0).normalized()
-			var right := dir.cross(Vector3.UP).normalized() * wire_r
-			var up := right.normalized().cross(dir).normalized() * wire_r
-			for side in 4:
-				var ang0 := float(side) * PI * 0.5
-				var ang1 := float(side + 1) * PI * 0.5
-				var o0 := right * cos(ang0) + up * sin(ang0)
-				var o1 := right * cos(ang1) + up * sin(ang1)
-				var n0 := o0.normalized()
-				var n1 := o1.normalized()
-				_push_quad(wire_st, p0 + o0, p0 + o1, p1 + o1, p1 + o0, n0, n1, n1, n0, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE)
+	for string: Array in LAMP_STRINGS:
+		for i in string.size() - 1:
+			var a2: Vector2 = string[i]
+			var b2: Vector2 = string[i + 1]
+			var pa := Vector3(a2.x, sites.height(a2) + 4.42, a2.y)
+			var pb := Vector3(b2.x, sites.height(b2) + 4.42, b2.y)
+			var segs := 6
+			for s in segs:
+				var t0 := float(s) / float(segs)
+				var t1 := float(s + 1) / float(segs)
+				var p0 := pa.lerp(pb, t0) - Vector3(0.0, 1.35 * 4.0 * t0 * (1.0 - t0), 0.0)
+				var p1 := pa.lerp(pb, t1) - Vector3(0.0, 1.35 * 4.0 * t1 * (1.0 - t1), 0.0)
+				var dir := (p1 - p0).normalized()
+				var right := dir.cross(Vector3.UP).normalized() * wire_r
+				var up := right.normalized().cross(dir).normalized() * wire_r
+				for side in 4:
+					var ang0 := float(side) * PI * 0.5
+					var ang1 := float(side + 1) * PI * 0.5
+					var o0 := right * cos(ang0) + up * sin(ang0)
+					var o1 := right * cos(ang1) + up * sin(ang1)
+					var n0 := o0.normalized()
+					var n1 := o1.normalized()
+					_push_quad(wire_st, p0 + o0, p0 + o1, p1 + o1, p1 + o0, n0, n1, n1, n0, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE)
 	var wire := MeshInstance3D.new()
 	wire.name = "LampStringWire"
 	wire.mesh = wire_st.commit()
@@ -2079,42 +2078,6 @@ func _build_lamp_string(scenery: Node3D, sites: ParkSites) -> void:
 	wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wire.visibility_range_end = 380.0
 	holder.add_child(wire)
-
-	# Soft warm ground pools under each lamp post, oriented to the local ground slope (1 MultiMesh draw call).
-	var pool_shader := Shader.new()
-	pool_shader.code = """
-shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
-void fragment() {
-	vec2 d = UV * 2.0 - 1.0;
-	float fall = pow(max(0.0, 1.0 - dot(d, d)), 2.5);
-	ALBEDO = vec3(1.0, 0.64, 0.22) * fall * 0.34;
-	ALPHA = fall * 0.36;
-}
-"""
-	var pool_mat := ShaderMaterial.new()
-	pool_mat.shader = pool_shader
-	var pool_plane := PlaneMesh.new()
-	pool_plane.size = Vector2(11.0, 11.0)
-	var pool_mm := MultiMesh.new()
-	pool_mm.transform_format = MultiMesh.TRANSFORM_3D
-	pool_mm.instance_count = pts.size()
-	pool_mm.mesh = pool_plane
-	for i in pts.size():
-		var p: Vector2 = pts[i]
-		var gx := sites.height(p + Vector2(1.0, 0.0)) - sites.height(p - Vector2(1.0, 0.0))
-		var gz := sites.height(p + Vector2(0.0, 1.0)) - sites.height(p - Vector2(0.0, 1.0))
-		var n := Vector3(-gx, 2.0, -gz).normalized()
-		var t_vec := n.cross(Vector3.FORWARD).normalized()
-		var b_vec := t_vec.cross(n).normalized()
-		pool_mm.set_instance_transform(i, Transform3D(Basis(t_vec, n, b_vec), Vector3(p.x, sites.height(p) + 0.18, p.y)))
-	var pools := MultiMeshInstance3D.new()
-	pools.name = "LampGroundPools"
-	pools.multimesh = pool_mm
-	pools.material_override = pool_mat
-	pools.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pools.visibility_range_end = 380.0
-	holder.add_child(pools)
 
 
 # A round cable that lies on the ground all the way, with a coupler every COUPLER_EVERY_M. It has no body: a ball rolls over it.

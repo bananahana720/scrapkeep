@@ -1039,7 +1039,7 @@ const WORLD_CALLS := [
 	{"id": "call.spillway.squall", "on": "event_started", "arg": [0, "dust_squall"], "world": 1, "speaker": "flume_crew",
 		"text": ["Dust in the flume. Brindle's hook is cutting through it.", "Can't see the crane. Can still hear Brindle winding it up."]},
 	{"id": "call.dig.monsoon", "on": "event_started", "arg": [0, "afternoon_monsoon"], "world": 2, "speaker": "caisson_crew",
-		"text": ["Rain put six lamps out. The seventh's burning underwater.", "Water's over the lamps. One light still moving down there."]},
+		"text": ["Six lamps out in this dust. Don't count seven.", "Dust got six. Don't tell the one below."]},
 	{"id": "call.draft.cloudburst", "on": "event_started", "arg": [0, "cloudburst"], "world": 3, "speaker": "crown_watch",
 		"text": ["Rain on every cable. The Foreman's counting drops now.", "Storm broke. The Foreman just ordered the rain to stop."]},
 	{"id": "call.spillway.ambush", "on": "activity_done", "arg": [0, "ambush_altar"], "world": 1, "speaker": "flume_crew",

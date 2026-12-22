@@ -15,7 +15,6 @@ const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const Footings := preload("res://src/world/park/footings.gd")
-const CavernWall := preload("res://src/world/park/cavern_wall.gd")
 
 const BUDGETS_PATH := "res://assets/asset_budgets.json"
 const GLB_DIR := "res://assets/models/park/"
@@ -28,8 +27,6 @@ const LANDMARK_DRESSED := "landmark"
 const MOVING_GROUP := "park_row_moving"
 const SCATTER_DRESSED := "scatter"
 const SENSOR_ONLY := [LANDMARK_DRESSED, SCATTER_DRESSED]
-## Built in code from the row's `wall` field.
-const CAVERN_WALL := "cavern_wall"
 const COL_SUFFIX := "-col"
 const WORLD_LAYER := 1
 const BALL_LAYER := 2
@@ -543,14 +540,6 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		return null
 	if recipe.begins_with(GREYBOX):
 		return place_greybox(row, recipe.trim_prefix(GREYBOX), parent, ground, publish)
-	if recipe == CAVERN_WALL:
-		var spec: Dictionary = row.get("wall", {})
-		var at: Array = row["at"]
-		var wall := CavernWall.place(parent, String(row.get("id", "cavern")), Vector2(float(at[0]), float(at[1])), ground,
-			float(spec.get("radius_m", 44.0)), Vector2(float(spec.get("from_deg", -10.0)), float(spec.get("to_deg", 80.0))),
-			float(spec.get("curl_m", 9.0)), float(spec.get("height_m", 14.0)))
-		tag_cover(wall, row)
-		return wall
 	if row.has("edge_kit"):
 		var line := _node(row, parent, ground)
 		var terminal := IndustrialKit.new().line(line, row, ground)
