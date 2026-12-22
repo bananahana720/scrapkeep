@@ -49,6 +49,7 @@ func _initialize() -> void:
 			_reaction(def, map, hz)
 			_rising_threat(stage, def, map, hz)
 			_active_entry(def, map, hz)
+			_warden_fight(def, map, hz)
 	quit(t.verdict())
 
 
@@ -165,3 +166,36 @@ func _active_entry(def: Dictionary, map: Map, hz: int) -> void:
 			if fact.kind == "announced":
 				due.erase(fact.id)
 	t.check("%s at %d Hz keeps the first tier's cues together on a hot start" % [def.map, hz], due.is_empty(), str(due))
+
+
+# An awake Warden has its yard to itself. The clock's warning is taken back, its own phases still
+# answer, and a player who runs off gets the park again.
+func _warden_fight(def: Dictionary, map: Map, hz: int) -> void:
+	var director := _director(7, def, map)
+	var dt := 1.0 / hz
+	var label := "%s at %d Hz" % [def.map, hz]
+	director.advance(dt, FAR, Vector3.ZERO)
+	var facts := director.advance(dt, FAR, Vector3.ZERO, {"clock_tier": 3})
+	t.check(label + " has a warning up when the Warden wakes", _clock_facts(facts, ["announced"]) > 0)
+	var near := {"clock_tier": 4, "warden_at": FAR + Vector3(Director.PARK_FIGHT_M - 1.0, 0, 0)}
+	var far := {"clock_tier": 4, "warden_at": FAR + Vector3(Director.PARK_FIGHT_M + 1.0, 0, 0)}
+	facts = director.advance(dt, FAR, Vector3.ZERO, near)
+	t.check(label + " takes that warning back", _clock_facts(facts, ["ended"]) > 0)
+	var clock := 0
+	for frame in 60 * hz:
+		clock += _clock_facts(director.advance(dt, FAR, Vector3.ZERO, near), ["announced", "started"])
+	t.eq(label + " starts nothing by the clock during the fight", clock, 0)
+	for row in map.park.event_rows:
+		if row.trigger.on != "warden_phase":
+			continue
+		director.notify_warden_phase(row.trigger.value)
+		facts = director.advance(dt, FAR, Vector3.ZERO, near)
+		t.check(label + " lets the fight call " + row.id, facts.any(func(f): return f.kind == "announced" and f.id == row.id))
+	clock = 0
+	for frame in 30 * hz:
+		clock += _clock_facts(director.advance(dt, FAR, Vector3.ZERO, far), ["announced"])
+	t.check(label + " comes back for a player who ran off", clock > 0)
+
+
+func _clock_facts(facts: Array, kinds: Array) -> int:
+	return facts.filter(func(f): return f.kind in kinds and f.row.trigger.on == "clock_tier").size()
