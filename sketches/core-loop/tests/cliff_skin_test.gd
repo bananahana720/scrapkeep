@@ -53,13 +53,11 @@ func _run() -> void:
 		if seen == 1:
 			# A stage that opens early asks its ground to finish. The ground shows only once its rock is there.
 			var hurried := ParkTerrain.new()
-			hurried._skin = CliffSkin.new()
-			hurried.add_child(hurried._skin)
 			root.add_child(hurried)
-			hurried._skin.start(map_id, true)
+			var rock := hurried.hang_rock(map_id, true)
 			hurried.finish()
-			t.check("a park that opens early has its rock at once", hurried._skin.is_ready() and hurried._skin.get_child_count() == tiles.size(),
-				"%d of %d tiles" % [hurried._skin.get_child_count(), tiles.size()])
+			t.check("a park that opens early has its rock at once", rock.is_ready() and rock.get_child_count() == tiles.size(),
+				"%d of %d tiles" % [rock.get_child_count(), tiles.size()])
 			hurried.free()
 	t.check("a park has drawn rock", seen > 0)
 	quit(t.verdict())

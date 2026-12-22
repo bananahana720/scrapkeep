@@ -3,18 +3,40 @@ extends Node3D
 # Draws the loose stones at the feet of a park's walls. tools/park_rubble.gd lays them
 # and says which of them may be how big. None of them is solid.
 
-const KIT := "res://assets/models/rubble/%s_%s.glb"
+const KIT := "res://assets/models/rubble/%s.glb"
 const WORLD := {"park_pit": "w2", "park_sinkhole": "w2", "park_islands": "w3", "park_crown": "w3"}
 const PAINT := "res://assets/park/rubble.gdshader"
 const STEP_M := 0.0256
 const DEEP_M := 300.0
 const CHUNK_M := 80.0
-# What tools/park_rubble.gd picks from, by number. Stones that small use the same models with fewer faces.
-const KINDS := ["block_a", "block_b", "block_c", "block_d", "stone_a", "stone_b", "stone_c", "stone_d", "scree_a", "scree_b", "scree_c"]
+# What tools/park_rubble.gd picks from, by number: four blocks, four stones, three heaps, a shelf.
+const MODELS := {
+	"w1": [
+		"w1_block_a_lod1", "w1_block_b_lod1", "w1_block_c_lod1", "w1_block_d_lod1", "w1_stone_a_lod1", "w1_stone_b_lod1",
+		"w1_stone_c_lod1", "w1_stone_d_lod1", "w1_scree_a_lod1", "w1_scree_b_lod1", "w1_scree_c_lod1",
+	],
+	"w2": [
+		"w2_block_a_lod1", "w2_block_b_lod1", "w2_block_c_lod1", "w2_block_a_lod1", "w2_block_a_lod2", "w2_block_b_lod2",
+		"w2_block_c_lod2", "w2_block_b_lod2", "w2_scree_a_lod1", "w2_scree_b_lod1", "w2_scree_c_lod1", "w3_slab_c_lod1",
+	],
+	"w3": [
+		"w3_slab_a_lod1", "w3_slab_b_lod1", "w3_slab_c_lod1", "w3_slab_d_lod1", "w3_slab_a_lod2", "w3_slab_b_lod2",
+		"w3_slab_c_lod2", "w3_slab_d_lod2", "w1_scree_a_lod1", "w1_scree_b_lod1", "w1_scree_c_lod1",
+	],
+}
+# Small stones are the same everywhere, only their paint differs.
+const SMALL := ["w1_stone_a_lod2", "w1_stone_b_lod2", "w1_stone_c_lod2", "w1_stone_d_lod2"]
 const BLOCKS := 0
 const STONES := 4
 const SCREE := 8
+# A slab that sticks out of a wall, and the square timber under it. Only in a world whose list goes that far.
+const SHELF := 11
+const POST := 12
+const TIMBER := "res://assets/textures/pbr/w2_timber_post_%s.png"
 const SMALL_M := 0.35
+# Every stone is tilted and stretched a little, by no more than this.
+const TILT := 0.17
+const TALLEST := 1.2
 const SEEN_M := 340.0
 const SMALL_SEEN_M := 75.0
 
@@ -36,17 +58,15 @@ func start(map_id: String, threaded: bool) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_path = "res://assets/park/%s/rubble.bin" % map_id
 	_world = WORLD.get(map_id, "w1")
-	if not ResourceLoader.exists(KIT % [_world, "stone_a"]):
-		_world = "w1"
 	if not threaded:
 		_read(_path, _chunks)
 		while _next < _chunks.size():
 			_hang(_chunks[_next])
 			_next += 1
 		return
-	for kind: String in KINDS:
-		for level in _levels(kind):
-			_waiting.append(KIT % [_world, kind + level])
+	for model: String in MODELS[_world] + SMALL:
+		if not _waiting.has(KIT % model):
+			_waiting.append(KIT % model)
 			ResourceLoader.load_threaded_request(_waiting[-1])
 	_task = WorkerThreadPool.add_task(_read.bind(_path, _chunks), false, "park rubble")
 
@@ -113,9 +133,10 @@ static func _read(path: String, chunks: Array[Dictionary]) -> void:
 			by_key[key] = {"at": Vector3((key.x + 0.5) * CHUNK_M - 800.0, 0.0, (key.y + 0.5) * CHUNK_M - 800.0), "sets": {}}
 			chunks.append(by_key[key])
 		var chunk: Dictionary = by_key[key]
-		var tilt := 0.06 if stone.kind >= SCREE else 0.34
+		var tilt := 0.06 if stone.kind >= SCREE else TILT * 2.0
 		var lie := Basis.from_euler(Vector3((rng.randf() - 0.5) * tilt, stone.yaw, (rng.randf() - 0.5) * tilt))
-		lie = lie.scaled(Vector3(1.0, lerpf(0.8, 1.2, rng.randf()), 1.0) * stone.size)
+		var stretch := lerpf(0.8, TALLEST, rng.randf())
+		lie = lie.scaled(Vector3(1.0, 1.0 if stone.kind >= SHELF else stretch, 1.0) * stone.size)
 		var set_id := Vector2i(stone.kind, 1 if stone.size < SMALL_M else 0)
 		if not chunk.sets.has(set_id):
 			chunk.sets[set_id] = PackedFloat32Array()
@@ -131,12 +152,12 @@ func _hang(chunk: Dictionary) -> void:
 		var small := set_id.y == 1
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = _model(KIT % [_world, KINDS[set_id.x] + _levels(KINDS[set_id.x])[set_id.y]])
+		many.mesh = _post() if set_id.x == POST else _model(KIT % (SMALL[set_id.x % 4] if small else MODELS[_world][set_id.x]))
 		many.instance_count = buffer.size() / 12
 		many.buffer = buffer
 		var view := MultiMeshInstance3D.new()
 		view.multimesh = many
-		view.material_override = _paint
+		view.material_override = null if set_id.x == POST else _paint
 		view.position = chunk.at
 		view.visibility_range_end = SMALL_SEEN_M if small else SEEN_M
 		view.visibility_range_end_margin = 10.0
@@ -145,9 +166,9 @@ func _hang(chunk: Dictionary) -> void:
 		add_child(view)
 
 
-# The endings of a kind's files: for stones of some size, and for small ones where a kind has them.
-static func _levels(kind: String) -> Array[String]:
-	return ["_lod1", "_lod2"] if kind.begins_with("stone") else ["_lod1"]
+# How far a big stone lying on level floor can stand out of it, for every metre of its length.
+static func rise_of(map_id: String, kind: int) -> float:
+	return _model(KIT % MODELS[WORLD.get(map_id, "w1")][kind]).get_aabb().end.y * TALLEST + TILT * 0.5
 
 
 static var _models := {}
@@ -163,6 +184,26 @@ static func _model(path: String) -> Mesh:
 		_models[path] = kit.commit()
 		scene.free()
 	return _models[path]
+
+
+# A square post one metre high with a board on its head and a sill under its foot.
+static func _post() -> Mesh:
+	if not _models.has("post"):
+		var wood := StandardMaterial3D.new()
+		wood.albedo_texture = load(TIMBER % "albedo")
+		wood.normal_enabled = true
+		wood.normal_texture = load(TIMBER % "normal")
+		wood.roughness_texture = load(TIMBER % "roughness")
+		wood.uv1_triplanar = true
+		wood.uv1_scale = Vector3.ONE * 1.7
+		var kit := SurfaceTool.new()
+		for part: Array in [[Vector3(0.075, 1.0, 0.075), 0.5], [Vector3(0.24, 0.035, 0.11), 0.98], [Vector3(0.16, 0.05, 0.13), 0.02]]:
+			var box := BoxMesh.new()
+			box.size = part[0]
+			kit.append_from(box, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, part[1], 0.0)))
+		kit.set_material(wood)
+		_models["post"] = kit.commit()
+	return _models["post"]
 
 
 static func reset_for_tests() -> void:

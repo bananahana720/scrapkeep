@@ -16,6 +16,7 @@ extends SceneTree
 
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const CliffMesher := preload("res://tools/cliff_mesher.gd")
+const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const ParkRubble := preload("res://tools/park_rubble.gd")
 
 const BAKE_SCHEMA := "scrapkeep-cliff-bake/1"
@@ -154,7 +155,8 @@ static func relay_stones(map_id: String) -> String:
 # How many stones it laid, below zero when it cannot write them.
 static func _lay_stones(map_id: String, ground: CliffShape.Ground) -> int:
 	var dir := "%s/%s" % [OUT_DIR, map_id]
-	var stones := ParkRubble.new(ground, read_skip(dir), dir + "/graph.bin", map_id.hash() & 0xffff).lay()
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+	var stones := ParkRubble.new(ground, read_skip(dir), map_id).lay(ParkSpill.rows_of(park))
 	var file := FileAccess.open_compressed(dir + "/rubble.bin", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return -1

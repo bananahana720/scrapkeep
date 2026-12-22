@@ -1,20 +1,24 @@
 extends SceneTree
 
 # Rule: no loose stone is solid, so a stone over 0.35 m may only lie where the wall
-# already stops a ball, and never on a line the map is built around. Measured on the
-# baked stones. A big stone moved 4 m out onto the floor and one put on a line must be caught.
+# already stops a ball, or sunk until no more than that is left to see, and never on a
+# line the map is built around. Measured on the baked stones. A big stone moved 4 m out
+# onto the floor, a sunk one lifted by 0.4 m and one put on a line must be caught.
 
 const T := preload("res://tests/support/t.gd")
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const Bake := preload("res://tools/park_cliff_bake.gd")
+const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const FROM_M := 0.35
 # How far a big stone may reach out over the floor before the wall.
 const REACH_M := 1.0
 const LINE_M := 3.0
+# Above every ball and its camera arm's foot.
+const SHELF_LEAST_M := 4.0
 
 var t := T.new("rubble_test")
 
@@ -31,19 +35,26 @@ func _run() -> void:
 		var ground := Bake.read_ground(dir)
 		var lines := _lines(dir + "/graph.bin")
 		var stones := Rubble.read_stones(dir + "/rubble.bin")
-		var bad := stones.filter(func(stone: Dictionary) -> bool: return stone.size >= FROM_M and not _may_lie(ground, lines, stone))
+		var bad := stones.filter(func(stone: Dictionary) -> bool: return stone.size >= FROM_M and not _may_lie(ground, lines, map_id, stone))
 		t.check("%s: big stones stay at a wall's foot and off the lines" % map_id, stones.size() > 1000 and bad.is_empty(),
 			"%d stones, %d wrong %s" % [stones.size(), bad.size(), bad.slice(0, 2)])
-		var big: Array = stones.filter(func(stone: Dictionary) -> bool: return stone.size >= 1.0).slice(0, 200)
+		var big: Array = stones.filter(func(stone: Dictionary) -> bool: return stone.size >= 1.0 and _to_wall(ground, Vector2(stone.x, stone.z)) <= 0.0).slice(0, 200)
 		var moved := 0
 		for stone: Dictionary in big:
 			var k := roundi((stone.z + CliffShape.HALF) / 2.0) * CliffShape.SIDE + roundi((stone.x + CliffShape.HALF) / 2.0)
 			var out := -Vector2(ground.gx[k], ground.gz[k]).normalized() * 4.0
-			if not _may_lie(ground, lines, {"x": stone.x + out.x, "z": stone.z + out.y, "size": stone.size, "kind": stone.kind}):
+			if not _may_lie(ground, lines, map_id, {"x": stone.x + out.x, "y": stone.y, "z": stone.z + out.y, "size": stone.size, "kind": stone.kind}):
 				moved += 1
 		t.check("%s: stones moved 4 m out are caught" % map_id, moved > big.size() * 0.7, "%d of %d" % [moved, big.size()])
+		var sunk: Array = stones.filter(func(stone: Dictionary) -> bool: return stone.size >= 1.0 and stone.kind < Rubble.STONES and _to_wall(ground, Vector2(stone.x, stone.z)) > REACH_M).slice(0, 200)
+		var lifted := 0
+		for stone: Dictionary in sunk:
+			stone.y += 0.4
+			if not _may_lie(ground, lines, map_id, stone):
+				lifted += 1
+		t.check("%s: sunk blocks lifted by 0.4 m are caught" % map_id, lifted > 20 and lifted == sunk.size(), "%d of %d" % [lifted, sunk.size()])
 		var on_line: Vector2 = lines.keys()[0]
-		t.check("%s: a stone on a line is caught" % map_id, not _may_lie(ground, lines, {"x": on_line.x * LINE_M, "z": on_line.y * LINE_M, "size": 1.0, "kind": 0}))
+		t.check("%s: a stone on a line is caught" % map_id, not _may_lie(ground, lines, map_id, {"x": on_line.x * LINE_M, "y": 0.0, "z": on_line.y * LINE_M, "size": 1.0, "kind": 0}))
 	quit(t.verdict())
 
 
@@ -57,12 +68,23 @@ func _lines(path: String) -> Dictionary:
 	return out
 
 
-func _may_lie(ground: CliffShape.Ground, lines: Dictionary, stone: Dictionary) -> bool:
+func _may_lie(ground: CliffShape.Ground, lines: Dictionary, map_id: String, stone: Dictionary) -> bool:
 	if lines.has(Vector2(roundf(stone.x / LINE_M), roundf(stone.z / LINE_M))):
 		return false
+	if stone.kind == Rubble.SHELF:
+		return stone.y - ParkSpill.height(ground.heights, Vector2(stone.x, stone.z)) > SHELF_LEAST_M or _to_wall(ground, Vector2(stone.x, stone.z)) <= 0.0
 	# A heap is as deep as 0.65 of its length, any other stone may lie any way round.
-	var half: float = stone.size * (0.32 if stone.kind >= Rubble.SCREE else 0.5)
-	return _to_wall(ground, Vector2(stone.x, stone.z)) <= maxf(REACH_M - half, 0.05)
+	var half: float = stone.size * (0.06 if stone.kind == Rubble.POST else 0.32 if stone.kind >= Rubble.SCREE else 0.5)
+	return _to_wall(ground, Vector2(stone.x, stone.z)) <= maxf(REACH_M - half, 0.05) or stone.kind < Rubble.STONES and _shows(ground, map_id, stone) <= FROM_M
+
+
+# How far a block stands out of the ground on its lower side.
+func _shows(ground: CliffShape.Ground, map_id: String, stone: Dictionary) -> float:
+	var at := Vector2(stone.x, stone.z)
+	var low := INF
+	for turn in 8:
+		low = minf(low, ParkSpill.height(ground.heights, at + Vector2.from_angle(turn * PI / 4.0) * stone.size * 0.4))
+	return stone.y + stone.size * Rubble.rise_of(map_id, stone.kind) - low
 
 
 # Metres over the floor to the nearest steep cell, below zero on the wall itself.

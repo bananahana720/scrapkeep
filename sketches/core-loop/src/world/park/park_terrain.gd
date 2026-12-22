@@ -554,9 +554,7 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	baked = has_bake(id)
 	name = "Ground"
 	if terrain3d != null and CliffSkin.has_bake(id):
-		_skin = CliffSkin.new()
-		add_child(_skin)
-		_skin.start(id, threaded)
+		hang_rock(id, threaded)
 		var stones := Rubble.new()
 		add_child(stones)
 		stones.start(id, threaded)
@@ -624,6 +622,13 @@ func _start_build(tasks: int) -> void:
 	phase = Phase.BUILDING
 	var workers := mini(2, tasks) if tasks > 0 else tasks
 	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, workers, tasks < 0, "park_terrain build %s" % map_id)
+
+
+func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
+	_skin = CliffSkin.new()
+	add_child(_skin)
+	_skin.start(map_id, threaded)
+	return _skin
 
 
 func finish() -> void:

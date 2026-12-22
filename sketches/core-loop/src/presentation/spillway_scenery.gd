@@ -182,7 +182,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_cascade.glb", "range_m": 413.0, "shadow": true},
-		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true, "bank_surface": "Spring"},
 		{"path": "res://assets/models/park/spillway_weir_marsh.glb", "range_m": 294.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_bank.glb", "range_m": 255.0, "shadow": false},
 	],
