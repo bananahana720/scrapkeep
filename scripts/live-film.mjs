@@ -19,17 +19,14 @@ import { STALL_SECONDS, stallWatch } from "./lib/film-stall.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 function gamescopeNode(pid, env) {
-  const dump = JSON.parse(
-    execFileSync("pw-dump", ["-N"], { env, maxBuffer: 1 << 28 }),
-  );
+  const dump = JSON.parse(execFileSync("pw-dump", ["-N"], { env, maxBuffer: 1 << 28 }));
   const clients = new Set(
     dump
       .filter(
         (d) =>
           d.type?.endsWith(":Client") &&
           Number(
-            d.info?.props?.["pipewire.sec.pid"] ??
-              d.info?.props?.["application.process.id"],
+            d.info?.props?.["pipewire.sec.pid"] ?? d.info?.props?.["application.process.id"],
           ) === pid,
       )
       .map((d) => d.id),
@@ -113,19 +110,14 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   )
     throw new Error("Expected Linux and a positive duration");
   const opts = Object.fromEntries(
-    rest
-      .filter((a) => /^--(size|fps|save)=/.test(a))
-      .map((a) => a.slice(2).split("=")),
+    rest.filter((a) => /^--(size|fps|save)=/.test(a)).map((a) => a.slice(2).split("=")),
   );
-  const game = rest.filter(
-    (a) => a !== "--smooth" && !/^--(size|fps|save)=/.test(a),
-  );
+  const game = rest.filter((a) => a !== "--smooth" && !/^--(size|fps|save)=/.test(a));
   if (game.includes("--save")) throw new Error("Use --save=folder");
   const fps = Number(opts.fps ?? 60);
   if (!Number.isSafeInteger(fps) || fps <= 0) throw new Error("Invalid fps");
   const src = opts.save && savePath(opts.save);
-  if (src && !existsSync(path.join(src, "run.json")))
-    throw new Error("Missing run.json in " + src);
+  if (src && !existsSync(path.join(src, "run.json"))) throw new Error("Missing run.json in " + src);
   await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "film" });
   const out = path.resolve(folder);
   mkdirSync(path.dirname(out), { recursive: true });
@@ -134,11 +126,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   if (smooth || opts.save) {
     if (!game.includes("--self-play")) game.push("--self-play");
     for (const setting of ["keys=1", "eyes=1", "until=win"]) {
-      if (
-        !game.some((arg) =>
-          arg.startsWith("--self-play-" + setting.split("=")[0] + "="),
-        )
-      )
+      if (!game.some((arg) => arg.startsWith("--self-play-" + setting.split("=")[0] + "=")))
         game.push("--self-play-" + setting);
     }
   }
@@ -172,8 +160,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   game.push("--film-timeline=0");
   const env = {
     ...process.env,
-    XDG_RUNTIME_DIR:
-      process.env.XDG_RUNTIME_DIR || "/run/user/" + process.getuid(),
+    XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR || "/run/user/" + process.getuid(),
   };
   let reason = "";
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
@@ -201,8 +188,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       node = gamescopeNode(child.pid, env);
     }
     if (failed) throw failed;
-    if (!node)
-      throw new Error(reason || "Could not find the gamescope PipeWire node");
+    if (!node) throw new Error(reason || "Could not find the gamescope PipeWire node");
     const log = openSync(logPath, "a");
     started = Date.now() / 1000;
     recorder = spawn("gst-launch-1.0", pipeline(node, sink.name, film, fps), {
@@ -255,8 +241,7 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       if (existsSync(logPath)) checkRenderLog(logPath);
     }
   }
-  if (recorder.exitCode !== 0)
-    throw new Error("Film did not finalize. See " + logPath);
+  if (recorder.exitCode !== 0) throw new Error("Film did not finalize. See " + logPath);
   writeFileSync(path.join(out, "done.txt"), (reason || "time limit") + "\n");
   const { reportMotion } = await import("./lib/film-motion.mjs");
   await reportMotion(film, logPath, started, fps);
