@@ -12,6 +12,8 @@ uniform vec3 throat = vec3(0.0, 22.0, 9.0);
 uniform float rim_r = 110.0;
 // The one line of tread down the far wall, as points on the plan.
 uniform vec2 tread_line[12];
+// The far land's brush, the same colour as far_land.gdshader's.
+uniform vec3 plant_colour : source_color = vec3(0.27, 0.26, 0.17);
 
 varying vec3 at;
 varying vec3 face;
@@ -162,7 +164,13 @@ void fragment() {
 	float fresh = smoothstep(0.45, 0.8, world_patch(at.xz / 31.0 + 17.0) + 0.3 * gully);
 	float grey = dot(albedo, vec3(0.3, 0.55, 0.15));
 	albedo = mix(albedo, grey * vec3(1.2, 1.04, 0.86), 0.08 + 0.3 * fresh);
-	albedo *= 0.72 + 0.52 * wide;
+	// The far land takes over at a straight edge (crater_land.gd HALF), so long before it the floor
+	// takes on that land's tone, washes and brush, laid at the same places in the world.
+	float outward = smoothstep(170.0, 312.0, max(abs(at.x), abs(at.z)) + 30.0 * (big - 0.5));
+	float washes = 0.82 + 0.42 * world_patch(vec2(dot(at.xz, vec2(0.8, 0.6)) / 38.0, dot(at.xz, vec2(-0.6, 0.8)) / 145.0));
+	float brush = smoothstep(0.42, 0.72, 0.55 * world_patch(at.xz / 130.0 + 9.0) + 0.45 * world_patch(at.xz / 19.0));
+	albedo *= mix(vec3(0.72 + 0.52 * wide), washes * vec3(0.91, 0.93, 1.24), outward);
+	albedo = mix(albedo, plant_colour, 0.55 * brush * outward);
 
 	// The rills catch the low sun on one bank and hold shadow and damp soil in the bed.
 	float slope_of = smoothstep(18.0, 46.0, r) * (1.0 - track) * (1.0 - edge)
