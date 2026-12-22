@@ -9,6 +9,7 @@ extends SceneTree
 #   life      with the usual armour, death comes 7 to 9 s after the first hit
 #   way out   no chaser stands in the open arc; one jump press at the first wedge
 #             launches and takes no damage, also with the camera facing the rock
+#   slope     while the pack attacks, a launch facing into a sloped mount leaves it
 #   charge    a hit that lands while the slingshot charges leaves it charging
 #   rolling   a hit changes a rolling ball's speed by no more than its shove
 # Planted faults, each of which must fail: --plant-gap books two hits together,
@@ -16,6 +17,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -74,6 +76,7 @@ func _run() -> void:
 		await _escape(rate, false)
 		await _escape(rate, true)
 		await _charging(rate)
+	_slope()
 	await _rolling()
 	_game.free()
 	quit(_test.verdict())
@@ -215,6 +218,7 @@ func _escape(rate: int, facing_rock: bool) -> void:
 	_source.press = {"jump_pressed": true}
 	_source.hold = {"jump_held": true}
 	await _frames(roundi(rate * 0.1))
+	_test.check("%d Hz: the slingshot knows the pack is on the ball, %s" % [rate, view], _game.player.kit.hemmed_in)
 	_source.hold = {}
 	var launched := false
 	for i in roundi(rate * 4.0):
@@ -244,6 +248,19 @@ func _charging(rate: int) -> void:
 	await _frames(3)
 	_test.check("%d Hz: a hit leaves the slingshot charging, and it still fires" % rate, charging and held_on and not player.kit.mounted,
 		"charging %s, after the hit %s, mounted after release %s" % [charging, held_on, player.kit.mounted])
+
+
+# A rock face leaning back 30 degrees, seen head on and from along it.
+func _slope() -> void:
+	var normal := Vector3(cos(PI / 6.0), sin(PI / 6.0), 0.0)
+	var into := Basis.looking_at(Vector3.LEFT)
+	var along := Basis.looking_at(Vector3.BACK)
+	var hemmed := Augments.mount_exit_direction(normal, into, true)
+	var free := Augments.mount_exit_direction(normal, into)
+	_test.check("facing into a sloped face, an attacked ball launches away from it", hemmed.x > 0.8 and hemmed.y > 0.4 and free.x < 0.2,
+		"attacked %s, not attacked %s" % [hemmed, free])
+	_test.check("looking along the face, the attack changes nothing", Augments.mount_exit_direction(normal, along, true).is_equal_approx(Augments.mount_exit_direction(normal, along)),
+		"%s" % Augments.mount_exit_direction(normal, along, true))
 
 
 func _rolling() -> void:

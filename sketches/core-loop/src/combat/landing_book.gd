@@ -17,6 +17,7 @@ const STAGES := [
 ]
 # How late a hit may run before its booking has to move.
 const LATE_S := 0.05
+const UNDER_ATTACK_S := 2.0
 const SLOW_SPEED := 4.0
 const SLOW_AFTER := 0.25
 const STOPPED_AFTER := 1.0
@@ -236,6 +237,11 @@ static func pending() -> int:
 		if entry.tick > t:
 			count += 1
 	return count
+
+
+# A hit is booked, or one landed a moment ago.
+static func under_attack() -> bool:
+	return pending() > 0 or now() - _last_hit < ticks(UNDER_ATTACK_S)
 
 
 # Hits still to come on a slow ball, soonest first, each with the attacker's position and the
