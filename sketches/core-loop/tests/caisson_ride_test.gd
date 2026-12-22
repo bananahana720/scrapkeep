@@ -55,6 +55,8 @@ func _run() -> void:
 	await _bank_entry(tubes[2], Vector3(-37.25, -97.10, 323.16), Vector3(-9.91, -0.19, -9.63),
 		"a ball that skates across the high mouth")
 	await _west_bank(tubes[0])
+	await _climb(tubes[0], Vector3(-28.63, -106.66, 355.48), Vector3(-1.33, -0.8, -9.49))
+	await _climb(tubes[0], Vector3(-29.84, -105.54, 352.34), Vector3(-0.84, 2.88, -3.64))
 	quit(t.verdict())
 
 
@@ -131,6 +133,27 @@ func _west_bank(tube: WaterTube) -> void:
 			caught = true
 			break
 	t.check("a roll that skims the west apron enters the mouth", caught, str(best))
+	ball.queue_free()
+	await physics_frame
+
+
+# Two short attempts at west, with the ball already sliding sideways.
+func _climb(tube: WaterTube, start: Vector3, velocity: Vector3) -> void:
+	var way := tube.course
+	var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
+	ball.reset_to(_on_bank(start), velocity)
+	ball.source.hold.move = Vector2.DOWN
+	ball.source.hold.shift_held = true
+	var entered := false
+	var at := Vector3.ZERO
+	for tick in 10 * Engine.physics_ticks_per_second:
+		await physics_frame
+		var p := ball.shown_position()
+		at = way.locate(p)
+		if at.x >= -way.mouth_m and way.contains(p):
+			entered = true
+			break
+	t.check("a short roll climbs into west from " + str(start), entered, str(at))
 	ball.queue_free()
 	await physics_frame
 

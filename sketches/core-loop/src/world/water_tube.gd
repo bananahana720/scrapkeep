@@ -414,12 +414,20 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 			point += course.first.x * signi(i) * APRON_FLANK_M * distance
 			var y := (ground.call(point.x, point.z, 0.0) as Vector3).y - APRON_SINK
 			var rise := smoothstep(0.0, float(lip), j) * (1.0 - smoothstep(0.0, 1.0, distance))
-			point.y = lerpf(y, point.y, rise * smoothstep(foot, seam, s))
+			var wet := point.y
+			point.y = lerpf(y, wet, rise * smoothstep(foot, seam, s))
 			# A banked turn across the dry approach carries a sideways
 			# roll into the water instead of down the steep bowl.
 			if s < -course.mouth_m and course.open_m <= 0.0:
 				var depth := -course.mouth_m - s
-				var cross_slope := smoothstep(6.0, 10.0, absf((point - course.start).dot(course.first.x)))
+				# Ease the climb into the lip. Following the bowl here makes
+				# a second steep step right where a short jump lands.
+				var lane := absf((point - course.start).dot(course.first.x))
+				var rail := smoothstep(2.0, 8.0, lane) * smoothstep(14.0, 9.0, lane)
+				var ramp := wet - depth * 0.69 + 1.5 * rail * smoothstep(0.0, 6.0, depth)
+				var join := smoothstep(course.apron_m, course.apron_m - 4.0, depth)
+				point.y = lerpf(point.y, maxf(point.y, ramp), join * smoothstep(16.0, 10.0, lane))
+				var cross_slope := smoothstep(6.0, 10.0, lane)
 				var crown := smoothstep(0.0, 4.2, depth) * smoothstep(5.6, 4.2, depth)
 				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
 			# Round the outside of the bank back towards the water.
