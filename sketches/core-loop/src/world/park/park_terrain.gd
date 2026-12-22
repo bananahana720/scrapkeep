@@ -344,7 +344,7 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 	# Terrain3D rewrites its live shader even for a disabled override.
 	# Attach the next floor's shader before the slot has any pipelines.
 	if not ahead.is_empty() and not _generated_shader_code.is_empty():
-		_prime_override(material, FLOOR_PATCHES.get(ahead, {}))
+		_prime_override(material, ahead)
 	# Setting a material also creates an empty in-memory asset list.
 	# Terrain3D otherwise tries to reload that list from an empty path.
 	node.free_editor_textures = false
@@ -369,6 +369,8 @@ const SCARP := preload("res://assets/park/spillway_scarp.gdshaderinc")
 const PIT_STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
+# For parks without banks of their own, whose walls are drawn as rock all the same.
+const BARE := preload("res://assets/park/bare_ground.gdshaderinc")
 const PATCH_NOISE_PX := 256
 static var _patch_noise: Texture2D
 static var _generated_shader_code := ""
@@ -421,7 +423,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
+	var banks := _banks_of(row, id)
 	if banks != null:
 		var shader := _override_shader(material, slickrock, banks, true)
 		if material.shader_override != shader:
@@ -435,8 +437,16 @@ static func dress_floor(render: Node3D, id: String) -> void:
 			_shared_shader_binds += 1
 	elif material.shader_override_enabled:
 		material.shader_override_enabled = false
-	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
+	material.set_shader_param("noise_texture", EROSION_TILE if banks != null and banks != BARE else patch_noise())
 	material.set_shader_param("cliff_mask", CliffSkin.mask(id) if banks != null and CliffSkin.has_bake(id) else null)
+
+
+static func _banks_of(row: Dictionary, id: String) -> ShaderInclude:
+	if row.has("banks"):
+		return row.banks
+	if row.get("slickrock", false):
+		return SLICKROCK
+	return BARE if CliffSkin.has_bake(id) else null
 
 
 static func _override_shader(material: Object, slickrock: bool, banks: ShaderInclude, keep_enabled: bool) -> Shader:
@@ -502,14 +512,15 @@ static func prewarm_render(render: Node3D, id: String) -> void:
 		var albedo: Texture2D = Palette.look_texture(key) if ground.is_empty() else load("res://assets/textures/pbr/nb3_%s_albedo.png" % key)
 		var normal: Texture2D = Palette.look_normal(key)
 		_warm_textures[key] = [albedo, normal]
-	_prime_override(render.material, row)
+	_prime_override(render.material, id)
 
 
-static func _prime_override(material: Object, row: Dictionary) -> void:
+static func _prime_override(material: Object, id: String) -> void:
 	if material == null or material.shader_override_enabled:
 		return
+	var row: Dictionary = FLOOR_PATCHES.get(id, {})
 	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
+	var banks := _banks_of(row, id)
 	if banks != null:
 		var shader := _override_shader(material, slickrock, banks, false)
 		if material.shader_override != shader:

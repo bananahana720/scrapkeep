@@ -13,12 +13,14 @@ extends RefCounted
 const HALF := 800.0
 const STEP := 2.0
 const SIDE := 801
-# Loose rock lies at 34 degrees. A ball climbs it and is turned aside, nothing stops at it.
+# Loose rock lies at 34 degrees, steeper under the wall and flatter where it runs out.
+# A ball climbs it and is turned aside, nothing stops at it.
 const LIE := 0.675
 # How far the wall leans back for every metre it rises.
 const LEAN := 0.35
 # How round the top of a cone is.
-const BLUNT_M := 3.0
+const BLUNT_M := 1.5
+const HOLLOW := 1.3
 
 
 static func rows_of(park: Dictionary) -> Array:
@@ -26,7 +28,16 @@ static func rows_of(park: Dictionary) -> Array:
 
 
 static func reach_of(row: Dictionary) -> float:
-	return maxf(row.cone_m / LIE + 4.0, row.wall_m * LEAN + row.notch_m + 6.0) + row.wide_m * 0.5
+	return maxf(run_out_of(row) + 4.0, row.wall_m * LEAN + row.notch_m + 6.0) + row.wide_m * 0.5
+
+
+# Where the top of the cone leans on the back of the notch, and how far it runs out from there.
+static func apex_of(row: Dictionary) -> Vector2:
+	return Vector2(row.at[0], row.at[1]) + way_up(row) * (row.notch_m + row.cone_m * LEAN * 0.6)
+
+
+static func run_out_of(row: Dictionary) -> float:
+	return row.cone_m / LIE * 1.15
 
 
 static func lay(ground: PackedFloat32Array, rows: Array) -> void:
@@ -44,6 +55,8 @@ static func lay(ground: PackedFloat32Array, rows: Array) -> void:
 		var at := Vector2(row.at[0], row.at[1])
 		var up := way_up(row)
 		var foot := height(before, at - up * 2.0)
+		var top := apex_of(row)
+		var run_out := run_out_of(row)
 		var box := _box(at, reach_of(row))
 		for j in range(box.position.y, box.end.y):
 			for i in range(box.position.x, box.end.x):
@@ -58,13 +71,16 @@ static func lay(ground: PackedFloat32Array, rows: Array) -> void:
 				if across > 0.0 and into > 0.0:
 					var back: float = row.notch_m * sqrt(across) * clampf(into / (row.wall_m * LEAN), 0.0, 1.0)
 					here = minf(here, height(before, spot - up * back))
-				# The cone leans on the back of the notch and spreads out over the floor in lobes.
-				var from := Vector2(side * 0.8, into - row.notch_m * 0.5)
-				var lobe := 1.0 + 0.22 * rough.get_noise_2dv(at * 3.0 + from.normalized() * 11.0)
-				var away := sqrt(from.length_squared() * lobe * lobe + BLUNT_M * BLUNT_M) - BLUNT_M
-				var cone: float = foot + row.cone_m - away * LIE + wave * 0.6 * clampf(away / 6.0, 0.0, 1.0)
+				if row.cone_m <= 0.0:
+					ground[k] = here
+					continue
+				# The cone spreads out over the floor in lobes.
+				var from := spot - top
+				var lobe := 1.0 + 0.4 * rough.get_noise_2dv(at * 3.0 + from.normalized() * 11.0)
+				var away := (sqrt(from.length_squared() * lobe * lobe + BLUNT_M * BLUNT_M) - BLUNT_M) / run_out
+				var cone: float = foot + row.cone_m * (pow(1.0 - away, HOLLOW) if away < 1.0 else 1.0 - away) + wave * 0.6 * clampf(away * 3.0, 0.0, 1.0)
 				var over := cone - here
-				if row.cone_m > 0.0 and over > -1.0:
+				if over > -1.0:
 					# Its edge runs out into the floor.
 					here += (over + 1.0) * (over + 1.0) * 0.25 if over < 1.0 else over
 				ground[k] = here

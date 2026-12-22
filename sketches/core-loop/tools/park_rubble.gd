@@ -13,15 +13,15 @@ const Rubble := preload("res://src/world/park/rubble.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
 const SOLID_M := 0.35
-const SHOWS_M := 0.31
-const FOOT_M := 0.7
+const SHOWS_M := 0.32
+const FOOT_M := 0.9
 # A solid-sized stone's outer side is never further than this from the wall.
 const REACH_M := 0.95
 const LINE_CLEAR_M := 5.0
 const LEAST_WALL_M := 3.0
 const SHORES_EVERY_M := 46.0
-const SHELF_M := 5.3
-const SHELF_LONG_M := 5.8
+const SHELF_M := 6.0
+const SHELF_LONG_M := 7.6
 const POST_OUT_M := 0.6
 const POSTS_M := [-1.9, 0.2, 1.8]
 
@@ -106,15 +106,17 @@ func lay(spill_rows: Array) -> Array[PackedFloat32Array]:
 			var much := smoothstep(-0.35, 0.75, heap.get_noise_2d(x / 17.0, z / 17.0)) * clampf(top / 14.0, 0.35, 1.25)
 			if _is_mine and top >= 9.0 and _rng.randf() < 0.2:
 				_shore(out, Vector2(x, z), up)
-			for n in _count(0.13 * much):
+			for n in _count(0.2 * much):
 				_drop(out, x, z, up, lerpf(3.0, 5.2, _rng.randf()), true)
-			for n in _count(0.34 * much):
+			for n in _count(0.14 * much):
+				_drop(out, x, z, up, lerpf(2.4, minf(top * 0.5, 5.0), pow(_rng.randf(), 1.5)))
+			for n in _count(0.6 * much):
 				_drop(out, x, z, up, lerpf(0.75, 2.5, pow(_rng.randf(), 2.2)))
-			for n in _count(1.5 * much):
+			for n in _count(1.8 * much):
 				_drop(out, x, z, up, lerpf(SOLID_M, 0.8, _rng.randf()))
-			for n in _count(0.5 * much):
+			for n in _count(1.3 * much):
 				var from := Vector2(x, z) - up * (1.0 + 6.0 * pow(_rng.randf(), 1.6)) + up.orthogonal() * (_rng.randf() - 0.5) * 2.4
-				_sink(out, from.x, from.y, lerpf(0.45, 1.5, pow(_rng.randf(), 1.8)))
+				_sink(out, from.x, from.y, lerpf(0.45, 2.3, pow(_rng.randf(), 2.0)))
 			for n in _count(0.35 + 6.5 * much):
 				_drop(out, x, z, up, lerpf(0.07, SOLID_M - 0.01, pow(_rng.randf(), 1.7)))
 	return out
@@ -130,7 +132,7 @@ func _drop(out: Array[PackedFloat32Array], x: float, z: float, up: Vector2, size
 		# A heap is some 0.65 times as deep as it is long. Its long side runs along the wall.
 		away = FOOT_M - size * 0.32
 	elif size >= SOLID_M:
-		away = FOOT_M - size * 0.5 - _rng.randf() * 0.8
+		away = FOOT_M - size * 0.5 - _rng.randf() * 0.35
 	else:
 		away = minf(-log(maxf(_rng.randf(), 0.001)) * 2.6, 13.0) * lerpf(1.3, 0.7, size / SOLID_M)
 	var along := (_rng.randf() - 0.5) * 2.4
@@ -166,12 +168,12 @@ func _drop(out: Array[PackedFloat32Array], x: float, z: float, up: Vector2, size
 # The cone below a notch: fine stuff all over it, the blocks rolled to its edge.
 func _cover(out: Array[PackedFloat32Array], row: Dictionary) -> void:
 	var up := ParkSpill.way_up(row)
-	var middle: Vector2 = Vector2(row.at[0], row.at[1]) + up * row.notch_m * 0.5
-	var reach: float = row.cone_m / ParkSpill.LIE + ParkSpill.BLUNT_M
+	var middle := ParkSpill.apex_of(row)
+	var reach := ParkSpill.run_out_of(row)
 	var area := PI * 0.5 * reach * reach
-	for n in _count(0.12 * area):
+	for n in _count(0.2 * area):
 		var from := middle - up.rotated((_rng.randf() - 0.5) * 2.9) * reach * lerpf(0.35, 1.3, pow(_rng.randf(), 0.6))
-		_sink(out, from.x, from.y, lerpf(0.45, 1.9, pow(_rng.randf(), 1.5)))
+		_sink(out, from.x, from.y, lerpf(0.45, 2.6, pow(_rng.randf(), 1.6)))
 	for n in _count(0.7 * area):
 		var from := middle - up.rotated((_rng.randf() - 0.5) * 2.9) * reach * 1.35 * sqrt(_rng.randf())
 		_put(out, from.x, from.y, lerpf(0.08, SOLID_M - 0.01, pow(_rng.randf(), 1.5)), Rubble.STONES + _rng.randi() % 4, 0.0)
@@ -181,6 +183,9 @@ func _cover(out: Array[PackedFloat32Array], row: Dictionary) -> void:
 func _sink(out: Array[PackedFloat32Array], x: float, z: float, size: float) -> void:
 	if _on_line(x, z):
 		return
+	# Measured where pack() will put it, a wall rises much in a few centimetres.
+	x = snappedf(x + CliffShape.HALF, Rubble.STEP_M) - CliffShape.HALF
+	z = snappedf(z + CliffShape.HALF, Rubble.STEP_M) - CliffShape.HALF
 	var kind := Rubble.BLOCKS + _rng.randi() % 4
 	var low := INF
 	for turn in 8:
@@ -208,7 +213,7 @@ func _shore(out: Array[PackedFloat32Array], foot: Vector2, up: Vector2) -> void:
 	var along := up.orthogonal()
 	_shape.stand_at(foot.x, foot.y)
 	var floor_y := _shape.floor_y
-	var shelf := foot + up * 0.3
+	var shelf := foot - up * 0.1
 	for side: float in [-3.5, 0.0, 3.5]:
 		var post := foot - up * POST_OUT_M + along * side
 		var behind := post + up * (POST_OUT_M + 1.8)
@@ -227,7 +232,7 @@ func _shore(out: Array[PackedFloat32Array], foot: Vector2, up: Vector2) -> void:
 	out.append(PackedFloat32Array([shelf.x, floor_y + SHELF_M, shelf.y, SHELF_LONG_M, Rubble.SHELF, turn]))
 	for side: float in POSTS_M:
 		var post := foot - up * POST_OUT_M + along * side
-		out.append(PackedFloat32Array([post.x, floor_y - 0.05, post.y, SHELF_M - 0.45, Rubble.POST, turn]))
+		out.append(PackedFloat32Array([post.x, floor_y - 0.05, post.y, SHELF_M - SHELF_LONG_M * 0.09, Rubble.POST, turn]))
 
 
 static func pack(stones: Array[PackedFloat32Array]) -> PackedByteArray:

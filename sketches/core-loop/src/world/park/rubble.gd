@@ -34,7 +34,7 @@ const SHELF := 11
 const POST := 12
 const TIMBER := "res://assets/textures/pbr/w2_timber_post_%s.png"
 const SMALL_M := 0.35
-# Every stone is tilted and stretched a little, by no more than this.
+# Every small stone is tilted and stretched a little, by no more than this. Blocks lie nearly as they were laid.
 const TILT := 0.17
 const TALLEST := 1.2
 const SEEN_M := 340.0
@@ -133,10 +133,11 @@ static func _read(path: String, chunks: Array[Dictionary]) -> void:
 			by_key[key] = {"at": Vector3((key.x + 0.5) * CHUNK_M - 800.0, 0.0, (key.y + 0.5) * CHUNK_M - 800.0), "sets": {}}
 			chunks.append(by_key[key])
 		var chunk: Dictionary = by_key[key]
-		var tilt := 0.06 if stone.kind >= SCREE else TILT * 2.0
+		var small: bool = stone.kind >= STONES and stone.kind < SCREE
+		var tilt := TILT * 2.0 if small else 0.06
 		var lie := Basis.from_euler(Vector3((rng.randf() - 0.5) * tilt, stone.yaw, (rng.randf() - 0.5) * tilt))
 		var stretch := lerpf(0.8, TALLEST, rng.randf())
-		lie = lie.scaled(Vector3(1.0, 1.0 if stone.kind >= SHELF else stretch, 1.0) * stone.size)
+		lie = lie.scaled(Vector3(1.0, stretch if small else 1.0, 1.0) * stone.size)
 		var set_id := Vector2i(stone.kind, 1 if stone.size < SMALL_M else 0)
 		if not chunk.sets.has(set_id):
 			chunk.sets[set_id] = PackedFloat32Array()
@@ -166,9 +167,9 @@ func _hang(chunk: Dictionary) -> void:
 		add_child(view)
 
 
-# How far a big stone lying on level floor can stand out of it, for every metre of its length.
+# How far a block lying on level floor can stand out of it, for every metre of its length.
 static func rise_of(map_id: String, kind: int) -> float:
-	return _model(KIT % MODELS[WORLD.get(map_id, "w1")][kind]).get_aabb().end.y * TALLEST + TILT * 0.5
+	return _model(KIT % MODELS[WORLD.get(map_id, "w1")][kind]).get_aabb().end.y + 0.015
 
 
 static var _models := {}

@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "ba0303e5f5fec12c75d27b8c178c0a67daf0d439b8c5593331dec8b5c4fa81f1",
+  "bake_sha256": "acfea3d37daca0c31b44aae33a66404eb7a94e32123e84d7425ab831b2463643",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,10 +9,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1134570,
-  "edges": 307665,
+  "bytes": 1135403,
+  "edges": 307629,
   "files": {
-    "deposits.bin": "493dd0645a1d4cc5115d28636140eba7e3a604d0159a71bbc288c94c1a7e2532"
+    "deposits.bin": "51bdba7a02d169806a6dcbeb2567bbbf0c52f89796ac1fcc8fc0b1e277ee77d6"
   },
   "first_failed": "",
   "flags": {
@@ -20,18 +20,18 @@
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4032,
+    "sight_ok": 4034,
     "under": 0
   },
-  "full_visit_m": 1905,
-  "full_visit_ratio": "1.739",
-  "graph_sha256": "f9c0b15511b248285047295004f94cf2f080e110166963c466f33f6b86e02804",
+  "full_visit_m": 1904,
+  "full_visit_ratio": "1.738",
+  "graph_sha256": "d22083bc785e7eabc20fdd1723c9f3aaa49e93afaefab2f1221036ed0e9d6a83",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2866,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "5c4c9931a5ba9365a0628081a86c130c69783fb91f6962b36a415b734bea6bf1",
+  "park_sha256": "dc974c12e61b1e2e600048ee0a09ed8a7c4b878e84979a17bcb5be00c7847150",
   "pockets": [
     {
       "clear_ring": [],
@@ -63,7 +63,7 @@
     {
       "clear_ring": [],
       "d_landmark": 362,
-      "d_spawn": 1081,
+      "d_spawn": 1080,
       "detour_m": 524,
       "door_at": [
         -208,
@@ -76,7 +76,7 @@
       ],
       "id": "rim_cache",
       "kind": "cracked_cache",
-      "nearest_door": 359,
+      "nearest_door": 358,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -103,7 +103,7 @@
       ],
       "id": "bench_altar",
       "kind": "ambush_altar",
-      "nearest_door": 735,
+      "nearest_door": 736,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [
@@ -116,7 +116,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 929,
+      "d_landmark": 928,
       "d_spawn": 243,
       "detour_m": 142,
       "door_at": [
@@ -186,7 +186,7 @@
       ],
       "id": "gallery_valve",
       "kind": "valve",
-      "nearest_door": 359,
+      "nearest_door": 358,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [],
@@ -233,7 +233,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.739
+      "value": 1.738
     }
   ],
   "tool_sha256": "90706682694d123dce1165350feb16d4e1a5e1c2c13549222a79908c859b12df",
@@ -248,7 +248,15 @@
         "viable": false
       },
       {
-        "cost": 1103.6,
+        "cost": 1129.9,
+        "d_landmark": 313.9,
+        "name": "lobber_ledge_cliff_fill",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1103.5,
         "d_landmark": 195.7,
         "name": "service_ledge",
         "on_route": false,
@@ -272,7 +280,7 @@
         "viable": true
       },
       {
-        "cost": 859.8,
+        "cost": 859.7,
         "d_landmark": 236.0,
         "name": "cliff_rooms_west",
         "on_route": false,
@@ -288,7 +296,7 @@
         "viable": false
       },
       {
-        "cost": 650.6,
+        "cost": 650.5,
         "d_landmark": 416.7,
         "name": "the_eye",
         "on_route": false,
@@ -322,9 +330,9 @@
     ],
     "count": 114,
     "crossings": {
-      "drop": 77,
+      "drop": 79,
       "ride": 9,
-      "walk": 196
+      "walk": 194
     },
     "hidden": [
       {

@@ -1,8 +1,8 @@
 extends SceneTree
 
 # Proposes the spill_rows of a park (src/world/park/park_spill.gd) and writes them into its layout
-# file: bends so that no wall runs straight, now and then a slump that half buries the next bench, and
-# a notch with a cone each EVERY_M or so. None near a road, a line, a site or anything built, and
+# file: bends so that no wall runs straight, now and then a slump that half buries the next bench,
+# a notch with a cone, and low aprons in between. None near a road, a line, a site or anything built, and
 # none where no ball gets to from the start: a cone on the outer side of the map would be a way in.
 # Works on the park's baked ground, so take the old rows out and bake before you ask again.
 #
@@ -32,6 +32,9 @@ const WAYS := {
 	},
 }
 const HIGHEST_WALL_M := 45.0
+# What crumbles off a wall between the bigger spills.
+const APRONS_EVERY_M := 5.0
+const APRON_MOST_M := 3.0
 # Rows this long both ways are the lie of the land, all smaller ones are places.
 const PLACE_M := 160.0
 # The walls themselves, which may well give way.
@@ -183,16 +186,20 @@ func _propose(ground: PackedFloat32Array, map_id: String, play: Rect2) -> Array[
 			out.append(row)
 	ParkSpill.lay(ground, out)
 	var bends := out.size()
-	for slump: bool in [true, false]:
+	for kind: String in ["slump", "spill", "apron"]:
+		var slump := kind == "slump"
+		var apron := kind == "apron"
 		if slump and _way.slumps_every_m == 0.0:
 			continue
 		for foot in _feet(ground, play, rng):
 			var high := minf(foot.wall_m, 24.0)
 			var row := _row(foot, rng.randf_range(8.0, 13.0), rng.randf_range(24.0, 36.0), high * rng.randf_range(0.6, 0.8)) if slump \
 					else _row(foot, _between(rng, _way.notch_m), _between(rng, _way.wide_m), minf(high * _between(rng, _way.cone), _way.cone_most_m))
+			if apron:
+				row = _row(foot, 0.0, rng.randf_range(6.0, 16.0), rng.randf_range(1.2, APRON_MOST_M))
 			if slump and foot.wall_m < 14.0:
 				continue
-			var room: float = _way.slumps_every_m if slump else _way.every_m * rng.randf_range(0.5, 1.5) + row.wide_m * 0.5
+			var room: float = _way.slumps_every_m if slump else APRONS_EVERY_M if apron else _way.every_m * rng.randf_range(0.5, 1.5) + row.wide_m * 0.5
 			if _has_room(out.slice(bends), foot.at, room, 0.3) and _is_free(ground, row):
 				out.append(row)
 	return out
@@ -260,7 +267,7 @@ func _is_free(ground: PackedFloat32Array, row: Dictionary) -> bool:
 	var at := Vector2(row.at[0], row.at[1])
 	var up := Vector2(sin(deg_to_rad(row.up_deg)), cos(deg_to_rad(row.up_deg)))
 	var floor_y := ParkSpill.height(ground, at)
-	var toe: float = maxf(row.cone_m / ParkSpill.LIE + 5.0 - row.notch_m * 0.5, maxf(-row.notch_m, 0.0) + 3.0)
+	var toe: float = maxf(ParkSpill.run_out_of(row) - row.notch_m + (1.0 if row.cone_m <= APRON_MOST_M else 3.0), maxf(-row.notch_m, 0.0) + 3.0)
 	var back: float = row.wall_m * ParkSpill.LEAN + absf(row.notch_m) + 5.0
 	for step in range(-ceili(toe / 2.0), ceili(back / 2.0) + 1):
 		var into := step * 2.0
