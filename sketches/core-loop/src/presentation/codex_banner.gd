@@ -403,6 +403,11 @@ func _place(slide: float) -> void:
 	_panel.modulate.a = clampf(slide * 1.4, 0.0, 1.0)
 
 
+# Where the card stands now. Empty while there is none.
+func card_rect() -> Rect2:
+	return _panel.get_global_rect() if showing() and visible else Rect2()
+
+
 func rest_position() -> Vector2:
 	var screen := _screen()
 	var band := ScreenRegions.rect("toasts", screen)

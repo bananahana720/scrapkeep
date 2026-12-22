@@ -148,7 +148,7 @@ func _live() -> void:
 		for i in 5:
 			await physics_frame
 		_t.check("live: the door 300 m away does not show", not pockets.call().any(func(t): return t["pocket"] == doors[0]["id"]))
-	_game.flow.warden = warden
+		_game.flow.warden = warden
 		# A new run forgets what the last run found: door keys repeat across runs, so a door found
 		# in run 1 must not show in run 2 until the player sees it again.
 		_t.check("live: run 1 latched the doors", not markers.discovered.is_empty())

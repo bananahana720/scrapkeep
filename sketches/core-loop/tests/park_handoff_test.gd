@@ -83,6 +83,9 @@ func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 	var initial: Vector3 = body.global_position
 	body.global_position += Vector3(7, 0, 3)
 	var expected: Vector3 = body.global_position
+	# A place far behind a rolling ball is not offered, so roll toward this one.
+	speed = (expected - game.player.shown_position()).slide(Vector3.UP).normalized() * 35.0
+	game.player.set_velocity_now(speed)
 	var targets: Array = marker.call()
 	t.check(tag + "tracks the live body", targets.size() == 1 and targets[0].at == expected and targets[0].tag == Objectives.job_tag(live), str(targets))
 	var words: String = game.flow.objective_text()

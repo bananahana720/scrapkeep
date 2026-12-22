@@ -67,7 +67,7 @@ func _lines(game, mod) -> void:
 func _hits(game, mod) -> void:
 	_t.eq("nothing is written when it opens and is hit", await _written(game, mod), [])
 	mod.warden.remove_meta(BossRules.QUIET_HITS)
-	_t.check("without its mark, words and numbers are written", not (await _written(game, mod)).is_empty())
+	_t.check("without its mark, a number is written", not (await _written(game, mod)).is_empty())
 	mod.warden.set_meta(BossRules.QUIET_HITS, true)
 
 
@@ -79,6 +79,8 @@ func _written(game, mod) -> Array:
 		await process_frame
 		if mod.guard_open() and i % 30 == 0:
 			game.events.enemy_struck.emit(mod.warden, "ram", 60.0)
+			# A plain ram takes nothing off the machine; this one carries its damage and has a number.
+			game.events.enemy_struck.emit(mod.warden, "synergy", 60.0)
 			hits += 1
 		for label in game.presentation.find_children("*", "Label3D", true, false):
 			if label.is_visible_in_tree() and label.text in MachineFx.WORDS.values() and not label.text in out:

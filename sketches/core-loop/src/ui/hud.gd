@@ -2451,6 +2451,10 @@ func _step_fight_hint() -> void:
 	game.events.prompt_shown.emit(kind)
 
 
+func toast_visible() -> bool:
+	return _toast_row.is_visible_in_tree()
+
+
 func toast_on_screen() -> String:
 	if _toast.is_empty() or launch_card.showing():
 		return ""
@@ -2546,6 +2550,11 @@ func _step_toast(delta: float) -> void:
 	if not _toast_row.visible:
 		return
 	_toasts.position.y = maxf(_toast_top(), _heading.position.y + _heading.size.y + PLATE_GAP if _heading.visible else 0.0)
+	# A kit flying in waits for no card, so it stands under one.
+	var presentation = game.get("presentation")
+	var card: Rect2 = presentation.banner.card_rect() if presentation != null and presentation.get("banner") != null else Rect2()
+	if card.has_area():
+		_toasts.position.y = maxf(_toasts.position.y, card.end.y + PLATE_GAP)
 	_toast["left"] -= delta
 	_toast["age"] += delta
 	_toast_row.modulate.a = clampf(minf(_toast["age"] / TOAST_IN, _toast["left"] / TOAST_OUT), 0.0, 1.0)

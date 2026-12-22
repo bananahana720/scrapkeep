@@ -19,12 +19,12 @@ const Keycap := preload("res://src/ui/keycap.gd")
 #   - the mouse glyph sits over the selected slot and slides there in 0.12 s on a pick and home
 #     on a snap; its underline drains with the pick's timeout;
 #   - selected and active are distinct: the colours the bar draws a selected slot's keycap with
-#     (sand fill, charcoal digit, no lift) differ from an active slot's (charcoal cap, class tint,
-#     3 px lift and a doubled frame). Headless Godot runs the dummy renderer, which has no pixels
+#     (cream fill, charcoal digit) differ from an active slot's (charcoal cap, teal digit; the
+#     disc wears a teal ring besides). Headless Godot runs the dummy renderer, which has no pixels
 #     to sample, so the smoke checks the colours the control draws with (slot_look);
 #   - re-pinned 2026-10-11 (B2 fix round, gate finding 2): on a real renderer the test also draws
-#     two bars and the reticle into a 1920x1080 SubViewport, samples the keycap fill and the 3 px
-#     lift row of slot 2 selected+ready and slot 2 active (slot 1 selected), asserts they differ,
+#     two bars and the reticle into a 1920x1080 SubViewport, samples the keycap fill of
+#     slot 2 selected+ready and slot 2 active (slot 1 selected), asserts they differ,
 #     and saves the frame as the 1080p blind still of both rings at a full meter. Run it windowed
 #     on workspace 10 (the PNG lands under --out=, default artifacts/local/w13-b2-pixel/):
 #       claude-open godot --path sketches/core-loop --resolution 1920x1080 --script res://tests/ui_skill_bar_test.gd -- --out=/abs/dir
@@ -98,6 +98,7 @@ func _process(_delta: float) -> bool:
 		"play":
 			if _wait < 10:
 				return false
+			_meet_the_row()
 			_check_layout()
 			_check_glyph()
 			_check_looks()
@@ -135,6 +136,13 @@ func _process(_delta: float) -> bool:
 
 func _bar() -> AbilityBar:
 	return _game.hud.ability_bar
+
+
+# A new player's row fills as the tools are met; these checks are about the whole row.
+func _meet_the_row() -> void:
+	for slot in ["weapon", "special", "line", "movement", "smash", "active_scrap_rocket"]:
+		_game.hud.key_glyphs.profile.mark_discovered(MetTools.KEY + slot)
+	_refresh()
 
 
 func _check_layout() -> void:
@@ -210,7 +218,6 @@ func _check_glyph() -> void:
 
 func _check_looks() -> void:
 	var bar = _bar()
-	var tint: Color = _game.run.class_def.color
 	var base := {"slot": "special", "id": "x", "icon": "ab_sable_special", "key": "key_2", "cooldown_frac": 0.0,
 		"charges": 1, "max_charges": 1, "number": 2, "group": "bar", "select_left": 1.0}
 	var picked: Dictionary = base.duplicate()
@@ -222,13 +229,13 @@ func _check_looks() -> void:
 	var a: Dictionary = bar.slot_look(picked)
 	var b: Dictionary = bar.slot_look(active)
 	var c: Dictionary = bar.slot_look(both)
-	_report("selected reads", a["cap_fill"] == Palette.SAND and a["cap_ink"] == Palette.CHARCOAL and a["lift"] == 0.0 and not a["doubled"] and a["glyph"],
-		"selected: cap %s ink %s lift %.0f doubled %s glyph %s" % [a["cap_fill"].to_html(false), a["cap_ink"].to_html(false), a["lift"], a["doubled"], a["glyph"]])
-	_report("active reads", b["cap_fill"] != b["cap_ink"] and b["cap_fill"] != Palette.SAND and b["cap_ink"] == tint and b["lift"] == 3.0 and b["doubled"] and not b["glyph"],
-		"active: cap %s ink %s lift %.0f doubled %s glyph %s" % [b["cap_fill"].to_html(false), b["cap_ink"].to_html(false), b["lift"], b["doubled"], b["glyph"]])
+	_report("selected reads", a["cap_fill"] == Palette.LEDGER_CREAM and a["cap_ink"] == Palette.CHARCOAL and a["glyph"],
+		"selected: cap %s ink %s glyph %s" % [a["cap_fill"].to_html(false), a["cap_ink"].to_html(false), a["glyph"]])
+	_report("active reads", Color(b["cap_fill"], 1.0) == Palette.CHARCOAL and b["cap_ink"] == Palette.ARC and not b["glyph"],
+		"active: cap %s ink %s glyph %s" % [b["cap_fill"].to_html(false), b["cap_ink"].to_html(false), b["glyph"]])
 	_report("selected and active distinct", a["cap_fill"] != b["cap_fill"] and a["cap_ink"] != b["cap_ink"]
-			and c["cap_fill"] == Palette.SAND and c["doubled"] and c["lift"] == 3.0 and c["glyph"],
-		"both at once: cap %s, doubled %s, lift %.0f, glyph %s" % [c["cap_fill"].to_html(false), c["doubled"], c["lift"], c["glyph"]])
+			and c["cap_fill"] == a["cap_fill"] and c["glyph"],
+		"both at once: cap %s, glyph %s" % [c["cap_fill"].to_html(false), c["glyph"]])
 
 
 func _check_refusal() -> void:
@@ -363,9 +370,8 @@ func _check_set_piece() -> void:
 	meter.value = 0.0
 	_refresh()
 	var after: float = _bar().self_modulate.a
-	# Re-pinned 2026-11-12 (W1-06, PF-21, w37 film 059): the marks dim through self_modulate and solid
-	# plates stay behind them, so the row never fades out. Was the whole bar's modulate at 0.4.
-	_report("set piece dims", is_equal_approx(before, 1.0) and is_equal_approx(during, 0.4) and is_equal_approx(after, 1.0)
+	# None of the tools answers during a set piece, so none is shown.
+	_report("no tools during a set piece", is_equal_approx(before, 1.0) and is_equal_approx(during, 0.0) and is_equal_approx(after, 1.0)
 			and is_equal_approx(_bar().modulate.a, 1.0),
 		"bar marks alpha %.2f before, %.2f during the set piece, %.2f after" % [before, during, after])
 	_game.player.abilities.meter = null
@@ -439,20 +445,13 @@ func _check_pixels() -> void:
 	var rects: Dictionary = (_pixel_bars[0] as Control).call("slot_rects")
 	var cx: float = (rects["special"] as Rect2).get_center().x
 	var cap: Vector2 = Keycap.size_of("key_2", AbilityBar.KEY_H)
-	# Inside the keycap, past its 2 px border and clear of the digit; and the row 3.5 px above
-	# the slot's resting top, which only a lifted (active) slot's frame reaches.
+	# Inside the keycap, past its 2 px border and clear of the digit.
 	var cap_at := Vector2(cx - cap.x * 0.5 + 4.0, AbilityBar.SLOT + AbilityBar.KEY_GAP + AbilityBar.KEY_H * 0.5)
-	var lift_at := Vector2(cx, -3.5)
 	var sel_cap: Color = at.call(_pixel_bars[0], cap_at)
 	var act_cap: Color = at.call(_pixel_bars[1], cap_at)
-	var sel_lift: Color = at.call(_pixel_bars[0], lift_at)
-	var act_lift: Color = at.call(_pixel_bars[1], lift_at)
-	var ok := (_near(sel_cap, Palette.SAND) and _far(act_cap, Palette.SAND) and act_cap.get_luminance() < 0.3
-		and _near(sel_lift, PIXEL_BACK) and _far(act_lift, PIXEL_BACK))
+	var ok := _near(sel_cap, Palette.LEDGER_CREAM) and _far(act_cap, Palette.LEDGER_CREAM) and act_cap.get_luminance() < 0.3
 	_report("selected vs active pixels", ok,
-		"keycap fill: selected %s (sand %s), active %s; lift row: selected %s (back %s), active %s"
-			% [sel_cap.to_html(false), Palette.SAND.to_html(false), act_cap.to_html(false),
-				sel_lift.to_html(false), PIXEL_BACK.to_html(false), act_lift.to_html(false)])
+		"keycap fill: selected %s (cream %s), active %s" % [sel_cap.to_html(false), Palette.LEDGER_CREAM.to_html(false), act_cap.to_html(false)])
 	var out := ProjectSettings.globalize_path("res://").path_join("../../artifacts/local/w13-b2-pixel").simplify_path()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
