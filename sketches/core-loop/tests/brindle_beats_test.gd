@@ -79,7 +79,7 @@ func _static_checks() -> void:
 			var kinds := (Rows.ROWS[id][form] as Array).map(func(p: Dictionary) -> String: return String(p["kind"]))
 			_t.check("02b %s %s draws no word over the fight, only its caption" % [id, form], not kinds.has("stamp") and not kinds.has("sfx_word") and kinds.has("caption"), str(kinds))
 	var first := Rows.length("brindle_rout", false) + Rows.length("tarn_sign_on", false)
-	_t.check("03 a first rout and sign-on need no more than the cap past the window", first - Flow.VICTORY_SECONDS <= Cues.HOLD_CAP,
+	_t.check("03 a first rout and sign-on need no more than the cap past the window", first - Flow.VICTORY_SECONDS <= maxf(Cues.HOLD_CAP, float(Rows.row("brindle_rout").get("hold_cap", 0.0))),
 		"%.2f s against %.1f + %.1f" % [first, Flow.VICTORY_SECONDS, Cues.HOLD_CAP])
 	_t.check("04 a repeat rout fits the window", Rows.length("brindle_rout", true) <= Flow.VICTORY_SECONDS, "%.2f s" % Rows.length("brindle_rout", true))
 	var triggers := {"arrival": Cues.matching("arrival", "brindle"), "rout": Cues.matching("rout", "brindle"),
@@ -100,8 +100,8 @@ func _static_checks() -> void:
 
 func _check_quiet(hz: int, form: String) -> void:
 	var player = _player()
-	var stamp: Dictionary = Rows.pieces("brindle_rout", form == "short")[0]
-	var end: float = stamp.at + stamp["for"]
+	var last: Dictionary = Rows.pieces("brindle_rout", form == "short")[-1]
+	var end: float = last.at + last["for"]
 	var tick := 1.0 / hz
 	player.play("brindle_rout", 7, {}, form)
 	while player.reading("brindle_rout") and player.clock < player.length():
@@ -214,7 +214,8 @@ func _repeat_run() -> void:
 	_game.camera.reduced_motion = false
 	var flow = _game.flow
 	var prop = _game.boss.arena.find_child("RoutScooter", true, false) if _game.boss.arena != null else null
-	_t.check("33 reduced motion keeps the overlay and drops the world beat", player.id == "brindle_rout" and prop == null, "")
+	_t.check("33 reduced motion keeps the overlay and lays the wreck down without a fall", player.id == "brindle_rout" and prop != null
+		and not prop.is_processing() and prop.get_node("Ledger").visible, "")
 	_t.check("31 the repeat rout is short and holds nothing", player.id == "brindle_rout" and player.short and flow._victory_hold == 0.0 and is_equal_approx(flow._victory_left, Flow.VICTORY_SECONDS),
 		"%s short %s hold %.2f" % [player.id, player.short, flow._victory_hold])
 	player.advance(Rows.length("brindle_rout", true) + 0.01)

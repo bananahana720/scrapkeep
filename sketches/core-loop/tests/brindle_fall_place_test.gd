@@ -171,7 +171,8 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	if not short:
 		_report(tag + " its line waits for the stamp and the book lies still by then", last.kind == "caption" and last.at >= stamp.at + stamp["for"]
 			and last.at >= flight + Fall.LEDGER_FLIGHT and last["for"] >= 2.0, "%.2f to %.2f s" % [last.at, last.at + last["for"]])
-	var open_at: float = last.at + last["for"] + 0.48
+	# The full form rests on the open book, so the last sparks go out under its line.
+	var open_at: float = minf(last.at + last["for"] + 0.48, flight + Shower.COOL_TIME - 0.5)
 	for frame in ceili(open_at * hz):
 		shower.advance(tick)
 	var was_paused := paused
