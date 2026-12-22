@@ -1565,6 +1565,16 @@ func _set_lamp_state(visual_root: Node3D, lit: bool, warning := false) -> void:
 			m.emission_energy_multiplier = 0.0
 
 
+# An overflow can evict a piece on the very tick it first draws. Release its
+# per-surface overrides while its renderer instance still owns the mesh.
+static func _retire_debris(cd: CampDebris) -> void:
+	if cd == null or not is_instance_valid(cd.node):
+		return
+	cd.live = false
+	_clear_mesh_overrides(cd.node)
+	cd.node.queue_free()
+
+
 func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void:
 	if p.visual == null or not is_instance_valid(p.visual):
 		return
@@ -1594,9 +1604,7 @@ func _launch_camp_parts(p: Piece, at: Vector3, dir: Vector3, speed: float) -> vo
 		var rank_frac := float(rank) / float(total) if picked.size() > 1 else 0.0
 		var near_boost := lerpf(1.28, 0.62, rank_frac)
 		while _camp_debris.size() >= CAMP_DEBRIS_CAP:
-			var old := _camp_debris.pop_front() as CampDebris
-			if old != null and old.node != null and is_instance_valid(old.node):
-				old.node.queue_free()
+			_retire_debris(_camp_debris.pop_front())
 		var xf := part.global_transform
 		var parent := part.get_parent()
 		if parent != null:
@@ -1711,9 +1719,7 @@ func _run_fx(delta: float) -> void:
 			continue
 		cd.t += delta
 		if cd.t >= cd.life:
-			cd.live = false
-			_clear_mesh_overrides(cd.node)
-			cd.node.queue_free()
+			_retire_debris(cd)
 			_camp_debris.remove_at(i)
 			continue
 		cd.vel.y -= PropKicks.GRAVITY * delta

@@ -126,6 +126,15 @@ func _groups() -> void:
 		t.check("no summit wave or sentry for " + home.enemy,
 			lock.get("sentry", {}).get("kind") != home.enemy and lock.get("waves", []).all(func(wave): return not home.enemy in wave))
 		d.arrivals.clear()
+	# Five crews each throw five pieces before the next render. At the pool cap
+	# the first piece must relinquish its overrides before Godot deletes it.
+	var retired := 0
+	for part in pieces.get_children():
+		if part is MeshInstance3D and part.is_queued_for_deletion() and part.name.begins_with("Part_"):
+			retired += 1
+			for surface in part.get_surface_override_material_count():
+				t.check("evicted debris releases surface %d" % surface, part.get_surface_override_material(surface) == null)
+	t.check("crew hits overflow the live debris pool", retired > 0 and pieces.live_camp_debris() == pieces.CAMP_DEBRIS_CAP)
 	var panel: Node3D = works.get_node("TensionedCorner")
 	works.step(works.RELEASE_DELAY)
 	for beat in 4:
