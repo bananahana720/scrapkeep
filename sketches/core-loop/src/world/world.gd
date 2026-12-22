@@ -22,6 +22,7 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Interact := preload("res://src/world/interact.gd")
 const Activities := preload("res://src/world/activities.gd")
 const SurveyPosts := preload("res://src/world/survey_posts.gd")
+const GoalMast := preload("res://src/world/goal_mast.gd")
 const BowlApproach := preload("res://src/world/bowl_approach.gd")
 const BeatWatch := preload("res://src/world/beat_watch.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
@@ -102,6 +103,7 @@ var interact
 var locks
 var activities
 var survey_posts: Node3D
+var goal_mast: Node3D
 var bowl_approach: Node3D
 var beat_watch: BeatWatch
 var rescue
@@ -225,6 +227,8 @@ func setup(ctx_ref, staged := false) -> void:
 	survey_posts = SurveyPosts.new()
 	ctx.root.add_child(survey_posts)
 	survey_posts.setup(ctx)
+	goal_mast = GoalMast.new()
+	ctx.root.add_child(goal_mast)
 	bowl_approach = BowlApproach.new()
 	ctx.root.add_child(bowl_approach)
 	bowl_approach.setup(ctx)

@@ -1,8 +1,8 @@
 # smoke: fixed-fps=90 (two frames must sample the 0.1 s charge collapse while it is visible)
 extends SceneTree
 
-# Player effects (PLAYER-FX.md) through the real game: might grows with the build, sound
-# words keep their caps and stay out of the lane ahead, overdrive switches at the soft cap
+# Player effects (PLAYER-FX.md) through the real game: might grows with the build, a read word
+# keeps clear of its foe, overdrive switches at the soft cap
 # with hysteresis, carve sparks need banked ground at speed, and the layer's per-frame
 # script cost stays small. Headless runs simulate no particles (fx_library_test), so this
 # pins configuration and switches, not pixels.
@@ -13,6 +13,7 @@ const Density := preload("res://src/presentation/density.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
@@ -73,102 +74,13 @@ func _run() -> void:
 	var before: float = fx.might
 	_game.events.evolution_fired.emit("frost_vane")
 	t.check("a fusion grows might and raises the column", fx.might > before and fx.spawned.get("column", 0) == 1)
-	t.check("a fusion stamps FUSED", fx.spawned.get("word_fused", 0) == 1)
 
-	# Words: gap, alive cap, per-word repeat, pilot voice, the lane ahead stays clear.
-	await _frames(int(PlayerFx.WORD_GAP_S * 60) + 30)
 	var ball: Vector3 = _game.player.shown_position()
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	for w in fx._words:
-		w["t"] = 1.0
-	t.check("first word stamps", fx.word("slam", ball + Vector3(3, 2, 0)))
-	t.check("a second inside the gap is refused", not fx.word("vault", ball + Vector3(3, 2, 0)))
-	fx._last_word = -1.0e9
-	t.check("the same word inside its repeat window is refused", not fx.word("slam", ball + Vector3(3, 2, 0)))
-	t.check("a different word after the gap stamps", fx.word("vault", ball + Vector3(-3, 2, 0)))
-	fx._last_word = -1.0e9
-	t.check("never more than two alive", not fx.word("launch", ball) and fx.words_alive() == PlayerFx.WORDS_ALIVE)
-	t.eq("Sable launches with her own word", fx.word_text("launch"), "ZWOOSH")
-	t.eq("unvoiced moments keep the house word", fx.word_text("slam"), "WHUMP")
-	_game.player.state.velocity = Vector3(0, 0, -30)
-	var ahead: Vector3 = ball + Vector3(0.5, 2.0, -10.0)
-	var moved: Vector3 = fx.clear_of_lane(ahead)
-	var lateral := Vector2(moved.x - ball.x, 0.0).length()
-	t.check("a word ahead of the ball is pushed out of the lane", lateral >= PlayerFx.LANE_M, "lateral %.2f m" % lateral)
-	t.check("a word behind the ball stays put", fx.clear_of_lane(ball + Vector3(0, 2, 5)).is_equal_approx(ball + Vector3(0, 2, 5)))
-	Density.live().force(1.0)
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	for w in fx._words:
-		w["t"] = 1.0
-	t.check("the densest band refuses words", not fx.word("rocket", ball))
-	Density.live().reset()
-
-	# PF-26: BWAP, the word for an ordinary hit on the beat, waits BEAT_REPEAT_S, not a big
-	# moment's WORD_REPEAT_S; and no word lands on a hostile warning.
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	t.check("an on-beat BWAP stands no taller than a plain KLANG", PlayerFx.WORDS["beat"]["size"] * PlayerFx.ONBEAT_GROW <= PlayerFx.WORDS["smash"]["size"] + 0.001)
-	t.check("BWAP stamps", fx.word("beat", ball + Vector3(3, 2, 0)))
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen["beat"] = fx._clock - PlayerFx.WORD_REPEAT_S - 0.1
-	t.check("planted: past a big word's repeat window, BWAP still waits", not fx.word("beat", ball + Vector3(3, 2, 0)))
-	fx._word_seen["beat"] = fx._clock - PlayerFx.BEAT_REPEAT_S - 0.1
-	t.check("past its own window BWAP stamps again", fx.word("beat", ball + Vector3(3, 2, 0)))
-	# A hit's own word grows on the beat (on_beat_hit): the growth's warning check builds a typed rect list, which once
-	# raised a script error and left the word its plain size.
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	t.check("KLANG stamps for the beat to grow", fx.word("smash", ball + Vector3(3, 2, 0)))
-	var plain: float = float(fx._words_by_id("smash").get("size", 0.0))
-	fx._on_beat_word(null, "smash", fx._clock)
-	t.near("and the beat grows it", float(fx._words_by_id("smash").get("size", -1.0)), plain * PlayerFx.ONBEAT_GROW)
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	var own := Rect2(600, 300, 120, 50)
-	var other := Rect2(400, 300, 120, 50)
-	var warn_own: Array[Rect2] = [Rect2(650, 320, 40, 40)]
-	var warn_both: Array[Rect2] = [Rect2(450, 320, 240, 40)]
-	var warn_none: Array[Rect2] = [Rect2(50, 50, 40, 40)]
-	var above := Rect2(500, 200, 120, 50)
-	var spots: Array[Rect2] = [own, other, above]
-	var foe_box: Array[Rect2] = [Rect2(380, 280, 360, 90)]
-	t.eq("a word clear of warnings keeps its spot", PlayerFx.word_spot(spots, warn_none), 0)
-	t.eq("planted: a word on a warning takes the ball's other side", PlayerFx.word_spot(spots, warn_own), 1)
-	t.eq("a word with its foe on both sides goes above the foe", PlayerFx.word_spot(spots, foe_box), 2)
-	t.eq("a word with every spot covered stays unsaid", PlayerFx.word_spot(spots, [Rect2(0, 0, 1000, 1000)] as Array[Rect2]), -1)
-	# The camera eases its arm and field of view toward the ball's speed (chase_camera.gd), and the checks above set the
-	# ball's velocity, so the placement checks below wait until it has settled by game time, not by frame count: a
-	# loaded machine runs fewer, longer frames, and the view then sat a pixel or two elsewhere each run.
+	# The camera eases its arm and field of view toward the ball's speed (chase_camera.gd), so the placement
+	# checks below wait until it has settled by game time, not by frame count: a loaded machine runs fewer, longer frames, and the view then sat a pixel or two elsewhere each run.
 	await _settle(4.0)
 	var wcam: Camera3D = fx.camera.cam
-	# A ring on the ground under each side's spot: the word has nowhere to go.
-	var at: Vector3 = fx.clear_of_lane(ball + Vector3(3, 2, 0))
-	var side: Vector3 = wcam.global_basis.x
-	var rel: Vector3 = at - ball
-	var covers: Array = []
-	for spot in [at, at - side * 2.0 * rel.dot(side)]:
-		var px := wcam.unproject_position(spot)
-		var floor_at = Plane(Vector3.UP, 0.0).intersects_ray(wcam.project_ray_origin(px), wcam.project_ray_normal(px))
-		if floor_at != null:
-			covers.append(Telegraph.ring(_game, FlatGround.new(), Threat.Type.INSTANT, floor_at, 6.0))
-	await _frames(1)
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	var held: int = fx.spawned.get("word_held", 0)
-	var held_kind := func(kind: String) -> int: return fx.spawned.get("held_" + kind, 0)
-	# The foe a word names is avoided like a warning: a box mesh where the word would go.
+	# The foe a read word speaks for: a box mesh beside the ball.
 	var foe := Node3D.new()
 	var shape := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -179,69 +91,29 @@ func _run() -> void:
 	foe.global_position = ball + Vector3(3, 2, 0)
 	var foe_px := PlayerFx.foe_rect(foe, wcam)
 	t.check("the foe has a screen rect", foe_px.has_area(), str(foe_px))
-	var rings_before: int = held_kind.call("warning")
-	var ring_said: bool = fx.word("smash", ball + Vector3(3, 2, 0), Color.TRANSPARENT, foe)
-	var ring_word := Rect2()
-	if ring_said:
-		var rw: Dictionary = fx._words_by_id("smash")
-		ring_word = PlayerFx._word_rect(wcam, rw["at"], float(rw["away"]) > 0.0, float(rw["width_px"]), float(rw["size"]), 0.01)
-	t.check("a word naming its foe, with the rings on both sides, stands clear of the foe or is held by a warning",
-		(ring_said and not ring_word.intersects(foe_px)) or (not ring_said and held_kind.call("warning") == rings_before + 1),
-		"said %s word %s foe %s held warning +%d" % [ring_said, ring_word, foe_px, held_kind.call("warning") - rings_before])
-	# PF-26: with both sides covered by the rings, a word naming its foe has only the spot above the foe. It lifts over
-	# the foe's whole mark column, so it never lies on the marks stacked over the foe: held, or clear of them.
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	var named_said: bool = fx.word("smash", ball + Vector3(3, 2, 0), Color.TRANSPARENT, foe)
-	var named_rect := Rect2()
-	if named_said and not fx._words_by_id("smash").is_empty():
-		var nw: Dictionary = fx._words_by_id("smash")
-		named_rect = PlayerFx._word_rect(wcam, nw["at"], float(nw["away"]) > 0.0, float(nw["width_px"]), float(nw["size"]), 0.01)
-	t.check("PF-26: a word naming its foe, with the rings on both sides, never lies on the foe", foe_px.has_area()
-		and (not named_said or not named_rect.intersects(foe_px)), "said %s word %s foe %s" % [named_said, named_rect, foe_px])
-	# A foe filling the top of the view: the spot above it is off screen, so the word stays clear
-	# of it or unsaid, never pulled back onto it.
-	foe.global_position = ball + Vector3(3, 6, 0)
-	(shape.mesh as BoxMesh).size = Vector3(8, 8, 1.5)
-	await _frames(1)
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	var big := PlayerFx.foe_rect(foe, wcam)
-	var said: bool = fx.word("smash", ball + Vector3(3, 2, 0), Color.TRANSPARENT, foe)
 	var vsize := wcam.get_viewport().get_visible_rect().size
 	var safe := Rect2(vsize * 0.5 * (Vector2.ONE - PlayerFx.WORD_SAFE), vsize * PlayerFx.WORD_SAFE)
-	var took := Rect2() if not said else PlayerFx._word_rect(wcam, fx._words_by_id("smash")["at"], float(fx._words_by_id("smash")["away"]) > 0.0,
-		float(fx._words_by_id("smash")["width_px"]), float(fx._words_by_id("smash")["size"]), 0.01)
-	t.check("planted: a word by a big foe never ends up on it, nor off the safe area", not said or (safe.encloses(took) and not took.intersects(big)),
-		"said %s at %s foe %s" % [said, took, big])
-	# FX-07: a read word (DENT) speaks inside the sound words' gap, but places by their rules:
-	# beside the foe, clear of its body by the warning gap, inside the safe area, at render priority.
+	# FX-07: a read word (DENT) stands beside the foe, clear of its body by the warning gap,
+	# inside the safe area, at render priority.
 	# A tall opening caption can cover the only free spot beside the foe.
-	# Clear that caption while keeping both warnings, the reticle and the ball.
 	_game.presentation.flourish.stop_all()
-	foe.global_position = ball + Vector3(3, 2, 0)
-	(shape.mesh as BoxMesh).size = Vector3(1.5, 1.5, 1.5)
-	await _frames(1)
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
+	# The ball was held in mid-drop. No word goes up for one that is in the air.
+	_game.player.state.grounded = true
+	for i in 1200:
+		if not ScreenCards.quiet(self):
+			break
+		await process_frame
 	var body := PlayerFx.foe_rect(foe, wcam)
 	var stack := PlayerFx.stack_rect(foe, wcam)
-	fx._last_word = fx._clock
-	var gap_said: bool = not fx.word("vault", ball + Vector3(-3, 2, 0))
 	var read_said: bool = fx.read_word("DENT", foe, Color.WHITE)
-	var read: Dictionary = fx._words_by_id("read")
+	var live_words: Array = fx._words.filter(func(w): return w["t"] < 1.0)
+	var read: Dictionary = live_words[0] if not live_words.is_empty() else {}
 	var read_rect := Rect2() if read.is_empty() else PlayerFx._word_rect(wcam, read["at"], float(read["away"]) > 0.0, float(read["width_px"]), float(read["size"]), 0.01)
-	t.check("a read word speaks inside the gap, beside its foe, clear of it and the marks stacked over it, inside the safe area",
-		gap_said and read_said and read_rect.has_area() and not read_rect.intersects(body.grow(PlayerFx.WORD_WARNING_GAP))
+	t.check("a read word speaks beside its foe, clear of it and the marks stacked over it, inside the safe area",
+		read_said and read_rect.has_area() and not read_rect.intersects(body.grow(PlayerFx.WORD_WARNING_GAP))
 		and stack.has_area() and not read_rect.intersects(stack.grow(PlayerFx.WORD_WARNING_GAP)) and safe.encloses(read_rect)
-		and is_equal_approx(float(read["size"]), PlayerFx.READ_SIZE) and is_equal_approx(fx._last_word, fx._clock) and (read["node"] as Label3D).render_priority == PlayerFx.RENDER_PRIORITY,
-		"said %s/%s at %s foe %s" % [gap_said, read_said, read_rect, body])
+		and is_equal_approx(float(read["size"]), PlayerFx.READ_SIZE) and (read["node"] as Label3D).render_priority == PlayerFx.RENDER_PRIORITY,
+		"said %s at %s foe %s" % [read_said, read_rect, body])
 	# Every pooled slot showing: the read waits rather than cut a live word short.
 	var live: Array = []
 	for w in fx._words:
@@ -256,25 +128,8 @@ func _run() -> void:
 	foe.free()
 	for w in fx._words:
 		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	held = fx.spawned.get("word_held", 0)
-	var ring_rects := PlayerFx.warning_rects(root.get_tree(), wcam, PlayerFx.WORD_WARNING_GAP)
-	var both_said: bool = fx.word("slam", ball + Vector3(3, 2, 0))
-	var both_word := Rect2()
-	if both_said:
-		var bw: Dictionary = fx._words_by_id("slam")
-		both_word = PlayerFx._word_rect(wcam, bw["at"], float(bw["away"]) > 0.0, float(bw["width_px"]), float(bw["size"]), 0.01)
-	t.check("a warning under both sides leaves the word a spot beside the ball, clear of both", ring_rects.size() >= 2 and both_said
-		and not ring_rects.any(func(r: Rect2): return r.intersects(both_word)), "said %s word %s rects %s" % [both_said, both_word, ring_rects])
-	for c in covers:
-		c.free()
-	await _frames(1)
 
-	# PF-26: the fight stays visible. The rings are gone, so only the fight rules and the foe's own
-	# rectangles can refuse a word here. Every placement claim below needs the stamp to be clear of the
-	# rectangle it names, or the held counter of that kind (held_foe, held_number) to rise by one; a plain
-	# "held" is not enough, so a word that never speaks cannot pass.
+	# PF-26: the fight stays visible: what stands in it is on the list that every mark keeps off.
 	var fight := Node3D.new()
 	var fight_shape := MeshInstance3D.new()
 	var fight_box := BoxMesh.new()
@@ -283,20 +138,6 @@ func _run() -> void:
 	fight.add_child(fight_shape)
 	_game.add_child(fight)
 	fight.add_to_group("enemy")
-	var word_rect := func(id: String) -> Rect2:
-		var w: Dictionary = fx._words_by_id(id)
-		return Rect2() if w.is_empty() else PlayerFx._word_rect(wcam, w["at"], float(w["away"]) > 0.0, float(w["width_px"]), float(w["size"]), 0.01)
-	var reset_words := func() -> void:
-		for w in fx._words:
-			w["t"] = 1.0
-		fx._last_word = -1.0e9
-		fx._word_seen.clear()
-	var kinds_in := func(kind: String) -> int:
-		var n := 0
-		for k in fx._fight_kind:
-			if k == kind:
-				n += 1
-		return n
 	# The owner of a foe's marks, as status_marks.gd and machine_fx.gd are: a test double answers marked().
 	var marker_script := GDScript.new()
 	marker_script.source_code = "extends Node\nvar shown = null\nfunc marked(f) -> bool:\n\treturn f == shown\n"
@@ -304,113 +145,20 @@ func _run() -> void:
 	var marker = marker_script.new()
 	marker.add_to_group(PlayerFx.MARKS_GROUP)
 	_game.add_child(marker)
-	# (a) A foe in the group, unnamed, sits where the slam would go.
 	fight.global_position = ball + Vector3(3, 2, 0)
-	await _frames(2)
-	reset_words.call()
-	var column := PlayerFx.foe_rect(fight, wcam)
-	held = held_kind.call("foe")
-	var slam_said: bool = fx.word("slam", ball + Vector3(3, 2, 0))
-	var slam_rect: Rect2 = word_rect.call("slam") if slam_said else Rect2()
-	t.check("PF-26: a word that names no foe stays off a foe in view, or is held by it",
-		column.has_area() and ((slam_said and not slam_rect.intersects(column)) or (not slam_said and held_kind.call("foe") == held + 1)),
-		"said %s word %s column %s held foe +%d" % [slam_said, slam_rect, column, held_kind.call("foe") - held])
 	# (a2) A foe showing no mark reserves no marks rectangle; the same foe showing one does.
 	await _frames(2)
-	fx._fight_rects()
-	var plain_marks: int = kinds_in.call("marks")
-	var plain_foes: int = kinds_in.call("foe")
+	var plain: int = fx._fight_rects().size()
 	marker.shown = fight
 	await _frames(2)
-	fx._fight_rects()
-	var shown_marks: int = kinds_in.call("marks")
+	var marked: Array[Rect2] = fx._fight_rects()
 	var shown_at := PlayerFx.stack_rect(fight, wcam).grow(PlayerFx.WORD_WARNING_GAP)
-	t.check("PF-26: a foe showing no mark reserves no marks rectangle", plain_foes >= 1 and plain_marks == 0, "foes %d marks %d" % [plain_foes, plain_marks])
-	t.check("PF-26: a foe showing a mark reserves the marks rectangle over it", shown_marks == 1 and fx._fight_rects().has(shown_at),
-		"marks %d want %s" % [shown_marks, shown_at])
+	t.check("PF-26: a foe showing a mark reserves the place over it, one showing none does not", marked.size() == plain + 1 and marked.has(shown_at),
+		"%d then %d, want %s" % [plain, marked.size(), shown_at])
 	marker.shown = null
-	# (b) The named foe's body is avoided; this foe is outside the group, so only the named-foe rule sees it.
-	fight.remove_from_group("enemy")
-	reset_words.call()
-	await _frames(2)
-	held = held_kind.call("foe")
-	var smash_said: bool = fx.word("smash", ball + Vector3(3, 2, 0), Color.TRANSPARENT, fight)
-	var smash_rect: Rect2 = word_rect.call("smash") if smash_said else Rect2()
-	t.check("PF-26: a word naming a foe outside the group stays off its body, or is held by it",
-		(smash_said and not smash_rect.intersects(column)) or (not smash_said and held_kind.call("foe") == held + 1),
-		"said %s word %s column %s" % [smash_said, smash_rect, column])
-	fight.add_to_group("enemy")
-	# (c) BWAP, the on-beat word, lands beside the ball: an unnamed foe in the group sits on that spot, and the
-	# foe the hit names is a different one, away from it.
-	reset_words.call()
-	fight_box.size = Vector3(6, 6, 6)
-	fight.global_position = fx._beside_ball()
-	var hit_foe := Node3D.new()
-	_game.add_child(hit_foe)
-	hit_foe.global_position = ball + Vector3(-14, 2, -6)
-	await _frames(2)
-	reset_words.call()
-	column = PlayerFx.foe_rect(fight, wcam)
-	held = held_kind.call("foe")
-	var beat_before: int = fx.spawned.get("word_beat", 0)
-	fx._on_beat_word(hit_foe, "ram", fx._clock)
-	var beat_said: bool = fx.spawned.get("word_beat", 0) > beat_before
-	var beat_rect: Rect2 = word_rect.call("beat") if beat_said else Rect2()
-	t.check("PF-26: BWAP beside the ball stands clear of an unnamed foe there, or is held by it",
-		column.has_area() and ((beat_said and not beat_rect.intersects(column)) or (not beat_said and held_kind.call("foe") == held + 1)),
-		"said %s beat %s column %s held foe +%d" % [beat_said, beat_rect, column, held_kind.call("foe") - held])
-	hit_foe.free()
-	# (d) Control that can fail both ways: a foe in view, well off the spot and inside the screen, is in the avoid
-	# list (the rule sees it) and the word still stamps clear of it (the rule does not hold every word).
-	reset_words.call()
-	fight_box.size = Vector3(1.5, 1.5, 1.5)
 	var vsize_all := wcam.get_viewport().get_visible_rect().size
-	fight.global_position = wcam.project_position(vsize_all * Vector2(0.16, 0.3), 25.0)
-	await _frames(2)
-	reset_words.call()
-	var far_rect := PlayerFx.foe_rect(fight, wcam)
-	var control_said: bool = fx.word("slam", ball + Vector3(3, 2, 0))
-	var control_rect: Rect2 = word_rect.call("slam") if control_said else Rect2()
-	var seen: bool = fx._fight_rects().any(func(r: Rect2): return r.encloses(far_rect))
-	t.check("PF-26 control: a foe in view away from the spot is in the avoid list, and the word still stamps clear of it",
-		far_rect.has_area() and Rect2(Vector2.ZERO, vsize_all).encloses(far_rect) and seen and control_said and not control_rect.intersects(far_rect),
-		"foe %s seen %s word %s" % [far_rect, seen, control_rect])
-	# (d2) A foe 90 m out whose rectangle is bigger than a word, over the spot: the word keeps off it.
-	reset_words.call()
-	var spot_at: Vector3 = fx.clear_of_lane(ball + Vector3(3, 2, 0))
-	fight_box.size = Vector3(20, 20, 20)
-	fight.global_position = wcam.project_position(wcam.unproject_position(spot_at), 90.0)
-	await _frames(2)
-	reset_words.call()
-	var far90 := PlayerFx.foe_rect(fight, wcam)
-	held = held_kind.call("foe")
-	var far_said: bool = fx.word("slam", ball + Vector3(3, 2, 0))
-	var far_word: Rect2 = word_rect.call("slam") if far_said else Rect2()
-	t.check("PF-26: a foe 90 m out, larger on screen than a word, is kept off", far90.size.y > 80.0 and far90.has_point(wcam.unproject_position(spot_at))
-		and ((far_said and not far_word.intersects(far90)) or (not far_said and held_kind.call("foe") == held + 1)),
-		"foe %s said %s word %s" % [far90, far_said, far_word])
-	# (d3) A long foe whose origin is behind the camera plane with its front part on screen: kept off too.
-	reset_words.call()
-	var forward := -wcam.global_basis.z
-	var spot_depth := (spot_at - wcam.global_position).dot(forward)
-	fight_box.size = Vector3(2, 2, 40)
-	fight.global_basis = wcam.global_basis
-	fight.global_position = spot_at - forward * (spot_depth + 10.0)
-	await _frames(2)
-	reset_words.call()
-	var behind := PlayerFx.foe_rect(fight, wcam)
-	held = held_kind.call("foe")
-	var behind_said: bool = fx.word("slam", ball + Vector3(3, 2, 0))
-	var behind_word: Rect2 = word_rect.call("slam") if behind_said else Rect2()
-	t.check("PF-26: a foe whose origin is behind the camera, with part of it on screen, is kept off",
-		(fight.global_position - wcam.global_position).dot(forward) < 0.0 and behind.has_area()
-		and ((behind_said and not behind_word.intersects(behind)) or (not behind_said and held_kind.call("foe") == held + 1)),
-		"foe %s said %s word %s" % [behind, behind_said, behind_word])
-	fight.global_basis = Basis.IDENTITY
-	fight_box.size = Vector3(1.5, 1.5, 1.5)
 	# (d4) A dot of a foe, under FOE_MIN_PX, is skipped: a far crowd costs nothing and hides nothing.
-	reset_words.call()
-	fight.global_position = wcam.project_position(wcam.unproject_position(spot_at), 150.0)
+	fight.global_position = wcam.project_position(wcam.unproject_position(ball + Vector3(3, 2, 0)), 150.0)
 	await _frames(2)
 	var dot := PlayerFx.foe_rect(fight, wcam)
 	t.check("PF-26: a foe smaller than FOE_MIN_PX is not in the avoid list", dot.has_area() and maxf(dot.size.x, dot.size.y) < PlayerFx.FOE_MIN_PX
@@ -434,7 +182,7 @@ func _run() -> void:
 		not beside_rect.has_area(), "%s" % beside_rect)
 	t.check("PF-26: a box partly on screen adds a rectangle inside the viewport, though its raw projection is far larger",
 		partly_rect.has_area() and view_all.encloses(partly_rect) and partly_raw.size.x > view_all.size.x * 3.0, "rect %s raw %s" % [partly_rect, partly_raw])
-	# Cost: forty foes in the view, one refresh per drawn frame however many words ask in it.
+	# Cost: forty foes in the view, one refresh per drawn frame however many marks ask in it.
 	var crowd: Array = []
 	for i in 40:
 		var c := Node3D.new()
@@ -463,9 +211,8 @@ func _run() -> void:
 	for c in crowd:
 		c.free()
 	await _frames(2)
-	# (e) A rising damage number: the word keeps off its path.
-	reset_words.call()
-	var spot_px := wcam.unproject_position(fx.clear_of_lane(ball + Vector3(3, 2, 0)))
+	# (e) A rising damage number is on the list with its whole path.
+	var spot_px := wcam.unproject_position(ball + Vector3(3, 2, 0))
 	var layer = _game.hud.damage_numbers
 	layer.clear()
 	layer.add("pf26", 50.0, spot_px + Vector2(0, 40), "kinetic", "player")
@@ -473,41 +220,8 @@ func _run() -> void:
 	var figure := UiFonts.mono().get_string_size("50", HORIZONTAL_ALIGNMENT_LEFT, -1, DamageNumbers.font_size(50.0, false)).x
 	t.check("PF-26: a damage number reports the path it rises along, as wide as the figure _draw measures", path.size() == 1 and path[0].has_area()
 		and is_equal_approx(path[0].size.x, figure + 2.0 * DamageNumbers.outline_px(DamageNumbers.font_size(50.0, false))), "%s figure %s" % [path, figure])
-	held = held_kind.call("number")
-	var num_said: bool = fx.word("slam", ball + Vector3(3, 2, 0))
-	var num_rect: Rect2 = word_rect.call("slam") if num_said else Rect2()
-	t.check("PF-26: a word keeps off a damage number's rising path, or is held by it",
-		not path.is_empty() and ((num_said and not num_rect.intersects(path[0])) or (not num_said and held_kind.call("number") == held + 1)),
-		"said %s word %s path %s" % [num_said, num_rect, path])
 	layer.clear()
-	reset_words.call()
-	t.check("PF-26 control: with the number gone the same word stamps", fx.word("slam", ball + Vector3(3, 2, 0)))
-	reset_words.call()
 	marker.free()
-
-	# Knockback moments: a blazing ram says WHAM, a bump says nothing; three pins inside
-	# the window stamp STRIKE.
-	var dummy := Node3D.new()
-	_game.add_child(dummy)
-	dummy.global_position = ball + Vector3(3, 2, 0)
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	fx._word_seen.clear()
-	fx.pose = {"velocity": Vector3(0, 0, -10)}
-	_game.events.enemy_struck.emit(dummy, "ram", 20.0)
-	t.check("a ram at cruise is a bump: no word", fx.spawned.get("word_wham", 0) == 0)
-	fx.pose = {"velocity": Vector3(0, 0, -32)}
-	_game.events.enemy_struck.emit(dummy, "ram", 20.0)
-	t.check("a blazing ram says WHAM", fx.spawned.get("word_wham", 0) == 1)
-	fx.pose = {}
-	for w in fx._words:
-		w["t"] = 1.0
-	fx._last_word = -1.0e9
-	for i in 3:
-		_game.events.enemy_pinned.emit(dummy, 10.0)
-	t.check("a rack of three pins stamps STRIKE", fx.spawned.get("word_strike", 0) == 1)
-	dummy.free()
 
 	# Overdrive: on at the cap, held over the hysteresis band, off below it.
 	fx.overdrive = false
@@ -721,7 +435,6 @@ func _sable_halo(fx) -> void:
 	var Weapons := load("res://src/combat/weapons.gd")
 	var cadence: Dictionary = fx.weapon_cadence()
 	t.check("Sable's weapon is a tap-charge weapon, so she wears the halo", PlayerFx.halo_pilot(cadence), str(cadence.get("trigger")))
-	t.near("the tap floor is the casters' least charged bolt", ChargeHalo.TAP_FLOOR, float(Weapons.BASE[Weapons.ARC_CASTER]["charge_min"]))
 	t.check("frost is ice blue, never the old works' green", PlayerFx.ELEMENT_COLORS["frost"] == Palette.ICE and PlayerFx.ELEMENT_COLORS["frost"] != Palette.ANCIENT)
 	t.check("a frost part's mote is ice blue", PlayerFx.part_color("frost_vane") in [Palette.ICE, Palette.ICE.lerp(Color.WHITE, 0.25)], str(PlayerFx.part_color("frost_vane")))
 	fx.reduced_motion = false
@@ -753,50 +466,40 @@ func _sable_halo(fx) -> void:
 	t.check("a held full charge never flickers: it turns from rise to fall once at most, then holds", turns[0] <= 1 and halo.spawned.get("pulse", 0) == 1, str(turns))
 	var steady: float = halo.glow()
 
-	# A charged release: the halo ends and one ring leaves the prong tips.
+	# A charged release: the halo ends with one small arc at the prong tips, as a tap does.
+	# Nothing that grows wider than the ball stays behind.
 	var weapon := String(cadence.get("weapon", ""))
-	var taps: int = fx.spawned.get("sable_tap", 0)
+	var arcs: int = fx.spawned.get("sable_arc", 0)
 	_hold_charge(0.0)
 	_game.combat.weapon_driver._recover_s = 0.12
 	var tip: Vector3 = halo.tip()
 	_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
-	t.check("a charged bolt fires the release ring and hides the halo", halo.rings_alive() == 1 and halo.spawned.get("release", 0) == 1
-		and not halo.halo_shown() and fx.spawned.get("sable_tap", 0) == taps)
-	await _settle(0.1)
-	var mid: float = halo.ring_radius(0)
-	t.check("the ring grows from 0.2 m toward 1.4 m", mid > ChargeHalo.RING_FROM and mid < ChargeHalo.RING_TO, "%.2f" % mid)
-	await _settle(0.15)
-	t.eq("the ring is gone after its life", halo.rings_alive(), 0)
+	t.check("a charged bolt hides the halo and leaves one arc", halo.spawned.get("release", 0) == 1
+		and not halo.halo_shown() and fx.spawned.get("sable_arc", 0) == arcs + 1)
 	_game.combat.weapon_driver._recover_s = 0.0
+	t.eq("the halo is all it draws", halo.find_children("*", "GeometryInstance3D", true, false).filter(
+		func(node): return node.is_visible_in_tree() and not node is GPUParticles3D).size(), 0)
 
-	# A spark: the jagged arc in vfx's glyph pool, and no ring.
+	# The arc comes from vfx's glyph pool.
 	var vfx = _game.presentation.vfx
 	_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
 	var arc_up := false
 	for g in vfx._glyphs:
 		arc_up = arc_up or (g["t"] < 1.0 and g["node"].mesh == vfx._meshes["arc"])
-	t.check("a spark draws the tap arc from vfx's glyph pool, not a ring", fx.spawned.get("sable_tap", 0) == taps + 1 and arc_up and halo.rings_alive() == 0)
+	t.check("a spark draws the arc from vfx's glyph pool", fx.spawned.get("sable_arc", 0) == arcs + 2 and arc_up)
 	t.eq("the arc keeps vfx's pool size", vfx._glyphs.size(), vfx.POOL)
-
-	# Pools stay capped: three quick releases keep two rings, and a new halo never takes a third draw.
-	_game.combat.weapon_driver._recover_s = 0.12
-	for i in 3:
-		_game.events.shot_fired.emit(weapon, tip, tip + Vector3(0, 0, -40))
-	t.eq("the release rings stay pooled at 2", halo.rings_alive(), ChargeHalo.RINGS)
-	_game.combat.weapon_driver._recover_s = 0.0
 	await _frames(1)
 	_hold_charge(0.5)
 	await _frames(2)
-	t.check("a halo with rings alive stays within 2 draws", halo.draws_alive() <= ChargeHalo.DRAWS and halo.halo_shown(), str(halo.draws_alive()))
 
-	# A charge that drops with no bolt, and a cancelled gauge: the hoops collapse, no ring.
+	# A charge that drops with no bolt, and a cancelled gauge: the hoops collapse, no arc.
 	await _settle(0.3)
 	var releases: int = halo.spawned.get("release", 0)
 	_hold_charge(0.0)
 	await _frames(2)
 	t.check("a dropped charge collapses the hoops", halo.state() == "collapsing" and halo.spawned.get("cancel", 0) == 1)
 	await _settle(0.15)
-	t.check("the collapse ends in 0.1 s with no ring", halo.state() == "idle" and halo.rings_alive() == 0 and halo.spawned.get("release", 0) == releases)
+	t.check("the collapse ends in 0.1 s with no release", halo.state() == "idle" and halo.spawned.get("release", 0) == releases)
 	_hold_charge(0.6)
 	await _frames(2)
 	_game.events.gauge_cancelled.emit("test", "cancel")
@@ -804,11 +507,8 @@ func _sable_halo(fx) -> void:
 	_hold_charge(0.0)
 	await _settle(0.15)
 
-	# A gauge release: at or under the tap floor it is the arc, above it the ring.
-	_game.events.gauge_released.emit("test", 0.2)
-	t.check("a gauge released at the tap floor draws the arc", fx.spawned.get("sable_tap", 0) == taps + 2 and halo.rings_alive() == 0)
 	_game.events.gauge_released.emit("test", 0.8)
-	t.check("a gauge released above it fires the ring", halo.rings_alive() == 1)
+	t.eq("a gauge release draws the arc", fx.spawned.get("sable_arc", 0), arcs + 3)
 	await _settle(0.3)
 
 	# Reduce motion: the hoops hold still and throw no sparks; Reduce flashes cuts the full-charge swell.

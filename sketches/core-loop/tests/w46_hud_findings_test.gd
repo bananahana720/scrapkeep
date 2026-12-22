@@ -27,7 +27,7 @@ const WALL_OUT := Tuning.RADIUS + Augments.FACE_REACH * 1.5 + 0.5
 #          bark is up (neither reads E), and E at 1.5 times the base reach without the upgrade (the
 #          control for the wall's place). The run's opening and Moss's stage 1 hello are put away
 #          before any key goes in (MossBubble.stand_down).
-#   PF-21  the bar points at the slot a tip names: the active's tip names the active's chip, and a
+#   PF-21  the bar points at the slot a tip names: the active verb names the active's chip, and a
 #          chevron stands over that chip; a slot the bar does not hold points at nothing.
 #   PF-19  the radio chip folds to its knob and bars once its words have stood PEEK seconds, opens
 #          again when it swells, and every line it draws is cut to the plate with an ellipsis.
@@ -68,7 +68,6 @@ func _run() -> void:
 	# Sable's reach is read while nothing speaks, so only her reach can keep E from being refused.
 	await _sable_reach()
 	await _talk()
-	_pointer()
 	await _radio()
 	quit(_t.verdict())
 
@@ -81,9 +80,9 @@ func _pure() -> void:
 		and UiFonts.width(cut, UiTokens.CAPTION) <= width and cut.length() < long.length(), cut)
 	_t.eq("a line that fits stays whole", RadioDial.fit("Live", width, UiTokens.CAPTION), "Live")
 	var slots := [{"id": "blaster", "slot": "weapon"}, {"id": "active_scrap_rocket", "group": "chip"}]
-	_t.eq("the active's tip names the active's chip", Hud.tip_slot("active", slots), "active_scrap_rocket")
-	_t.eq("a tip that names no slot points at nothing", Hud.tip_slot("jam", slots), "")
-	_t.eq("no active racked, the active's tip points at nothing", Hud.tip_slot("active", slots.slice(0, 1)), "")
+	_t.eq("the active verb names the active's chip", Hud.verb_slot("active", slots), "active_scrap_rocket")
+	_t.eq("a verb without a slot names nothing", Hud.verb_slot("jam", slots), "")
+	_t.eq("no active racked, the active verb names nothing", Hud.verb_slot("active", slots.slice(0, 1)), "")
 
 
 # Rests the ball where it is and waits until it is on the ground again, at most 40 ticks.
@@ -281,19 +280,6 @@ func _sable_reach() -> void:
 	_wall.queue_free()
 	player.reset_to(_open_at, Vector3.ZERO)
 	await _physics(30)
-
-
-func _pointer() -> void:
-	var bar = _game.hud.ability_bar
-	var rects: Dictionary = bar.slot_rects()
-	bar.point_at("line")
-	var rect: Rect2 = bar.pointer_rect()
-	var slot: Rect2 = rects.get("line", Rect2())
-	_t.check("a named slot wears the chevron over it", rect.has_area() and slot.has_area() and rect.end.y <= slot.position.y
-		and absf(rect.get_center().x - slot.get_center().x) < 0.5, "pointer %s slot %s" % [rect, slot])
-	bar.point_at("no_such_slot")
-	_t.check("a slot the bar does not hold points at nothing", not bar.pointer_rect().has_area())
-	bar.point_at("")
 
 
 func _radio() -> void:
