@@ -297,7 +297,7 @@ const NOT_ACT := [
 	{"why": "echo of the ball's own break: destructibles.gd _shatter hides the piece and throws its shards in the same call that plays the family's sound", "traced": true,
 		"facts": ["bank:destructible_masonry", "bank:destructible_scrap", "bank:destructible_steel", "bank:destructible_wood"]},
 	{"why": "optional material sounds in destructibles.gd _shatter: the piece vanishes and sheds shards. Current parks use tier defaults, and the shards show the tier rather than the material.", "traced": true,
-		"facts": ["bank:destructible_brick", "bank:destructible_glass", "bank:destructible_rock", "bank:destructible_timber"]},
+		"facts": ["bank:destructible_brick", "bank:destructible_glass", "bank:destructible_rock"]},
 	{"why": "in the bank but no code in src/ plays it (checked by literal search): not heard today", "traced": true,
 		"facts": ["bank:ballast_brace_tell", "bank:gap_net_charge_tell"]},
 	{"why": "a stand-in no scanned fact names since wave 44: its rows (demo_slammed, skid_smashed, arc_slammed) now hear their own sound_next and keep it as their `sound` fallback (own_sounds_test checks each row hears its own). zap_hum still plays outside the scan: rows.gd maps electric element reactions to it (roster.gd also names it on the netcaster's row, but Rows.hold_of plays hold_net there)", "traced": true,
