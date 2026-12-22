@@ -158,7 +158,7 @@ func _fight(game, stage_root: Node3D, stage: int) -> void:
 
 
 func _parks(game) -> void:
-	var feet := ["cf6937", "cf6937", "ff651b", "ff651b", "739ebb", "739ebb"]
+	var feet := ["ff891d", "ff891d", "ff651b", "ff651b", "739ebb", "739ebb"]
 	var seen := []
 	for stage in range(1, feet.size() + 1):
 		game.flow.enter_stage(stage, Vector3.ZERO, false)

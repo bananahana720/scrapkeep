@@ -11,14 +11,18 @@ const Billows := preload("res://src/presentation/smoke_column.gdshader")
 
 enum Phase { SLEEPING, AWAKE, CLEARING }
 
+const APPROACH := {"wind": Vector3(-245, 0, -30), "shade": Color("66798d"), "light_side": Color("fff0d0"), "foot": Color("cf6937"), "storm": 0.0}
 const PLUMES := {
-	1: {"wind": Vector3(-245, 0, -30), "shade": Color("66798d"), "light_side": Color("fff0d0"), "foot": Color("cf6937"), "storm": 0.0},
+	1: {
+		"rise": Vector3(-470, 850, 50), "wind": Vector3(-145, 0, -30), "width": 2.2, "surge": 0.72,
+		"shade": Color("28191b"), "light_side": Color("774332"), "foot": Color("ff891d"), "heat": 1.0, "storm": 0.0,
+	},
 	2: {"wind": Vector3(110, 0, -30), "shade": Color("171b2d"), "light_side": Color("877e80"), "foot": Color("ff651b"), "storm": 0.0},
 	3: {"wind": Vector3(110, 0, -30), "shade": Color("323752"), "light_side": Color("b1c4dd"), "foot": Color("739ebb"), "storm": 1.0},
 }
 const BILLOWS := 18
 const CLEAR_S := 6.0
-const RISE_M := 330.0
+const RISE := Vector3(0, 330, 0)
 const SIGHT_M := 150.0
 const EDGE_IN_M := 10.0
 const CARD_SIZE := Vector2(420.0, 120.0)
@@ -64,6 +68,7 @@ var _pressure := 0.0
 var _travel := 0.0
 var _release := 0.0
 var _storm := 0.0
+var _rise := RISE
 var _wind := Vector3.ZERO
 
 
@@ -90,7 +95,7 @@ static func enter_stage(ctx, stage: int) -> void:
 	column.start(ctx.events, stage, PLUMES[world], sun)
 	var approach = root.get_node_or_null("SpillwayScenery/SmokeColumn")
 	if approach != null:
-		approach.start(ctx.events, stage, PLUMES[world], sun)
+		approach.start(ctx.events, stage, APPROACH, sun)
 
 
 func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
@@ -100,12 +105,20 @@ func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
 	_travel = 0.0
 	_release = 0.0
 	_storm = plume.storm
+	_rise = plume.get("rise", RISE)
 	_wind = plume.wind
+	var width: float = plume.get("width", 1.0)
+	var surge: float = plume.get("surge", 0.23)
+	_material.set_shader_parameter("rise", _rise)
+	_material.set_shader_parameter("width", width)
+	_material.set_shader_parameter("surge", surge)
+	_material.set_shader_parameter("heat", plume.get("heat", 0.0))
 	_material.set_shader_parameter("wind", _wind)
 	# Include the final drift of the released steam and the expanded billboard corners.
-	var end := _wind * 1.74 + Vector3.UP * (RISE_M + 72.0)
-	view.custom_aabb = AABB(Vector3.ZERO, end).abs().grow(135.0)
-	radius = end.length() + 175.0
+	var end := _rise + _wind * 1.74 + Vector3.UP * 72.0
+	var margin := 110.0 * width * (1.0 + surge)
+	view.custom_aabb = AABB(Vector3.ZERO, end).abs().grow(margin)
+	radius = end.length() + margin * 1.4
 	view.show()
 	for key in ["shade", "light_side", "foot"]:
 		_material.set_shader_parameter(key, plume[key])
@@ -173,8 +186,8 @@ static func place(parent: Node3D, map, height: Callable) -> Node3D:
 	return column
 
 
-func sight_point() -> Vector3:
-	return home + Vector3.UP * SIGHT_M + _wind * pow(SIGHT_M / RISE_M, 2.0)
+func sight_point(fraction := SIGHT_M / RISE.y) -> Vector3:
+	return home + _rise * fraction + _wind * fraction * fraction
 
 
 func _build(strength := 1.0) -> void:
@@ -186,7 +199,6 @@ func _build(strength := 1.0) -> void:
 	_material = ShaderMaterial.new()
 	_material.shader = Billows
 	_material.set_shader_parameter("erosion", FxLibrary.erosion_atlas())
-	_material.set_shader_parameter("height_m", RISE_M)
 	_material.set_shader_parameter("strength", strength)
 	_material.render_priority = COLUMN_PRIORITY
 	view.material_override = _material

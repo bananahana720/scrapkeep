@@ -7,7 +7,10 @@ uniform vec4 light_side : source_color;
 uniform vec4 foot : source_color;
 uniform vec3 to_sun;
 uniform vec3 wind;
-uniform float height_m;
+uniform vec3 rise;
+uniform float width;
+uniform float surge;
+uniform float heat;
 uniform float travel;
 uniform float pressure;
 uniform float release;
@@ -20,14 +23,15 @@ varying vec3 light_dir;
 varying float opacity;
 varying float warmth;
 varying float charged;
+varying float steam;
 
 void vertex() {
 	// Each quad rides the same bent centreline. Face the whole eye, including from below.
 	float h = fract(VERTEX.y + travel);
 	float seed = UV2.x;
 	float growth = sqrt(h);
-	float spread = (14.0 + growth * 51.0) * (1.0 + pressure * 0.23);
-	vec3 centre = wind * h * h + vec3(0.0, height_m * h, 0.0);
+	float spread = (14.0 + growth * 51.0) * width * (1.0 + pressure * surge);
+	vec3 centre = rise * h + wind * h * h;
 	centre.xz += vec2(sin(h * 14.0 + seed), cos(h * 11.0 - seed)) * spread * 0.34;
 	centre += (wind * (0.38 + 0.36 * h) + vec3(0.0, 72.0, 0.0)) * motion * release;
 	float radius = spread * (0.74 + 0.43 * UV2.y);
@@ -41,7 +45,8 @@ void vertex() {
 #endif
 	light_dir = mat3(VIEW_MATRIX) * to_sun;
 	offset = vec2(seed + sin(h * 6.0 + seed) * 0.09, UV2.y - h * 0.43);
-	warmth = 1.0 - smoothstep(0.02, 0.26, h);
+	warmth = 1.0 - smoothstep(0.02, mix(0.26, 0.105 + 0.05 * pressure, heat), h);
+	steam = smoothstep(h, h + 0.14, release * 2.7);
 	charged = smoothstep(0.18, 0.5, h) * (1.0 - smoothstep(0.5, 0.85, h));
 	opacity = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.47, 1.0, h));
 	opacity *= smoothstep(release * 0.75 - 0.12, release * 0.75 + 0.08, h);
@@ -57,8 +62,9 @@ void fragment() {
 	vec3 normal = normalize(vec3(p + vec2(mass, curl) * 0.36 - 0.18, max(0.1, 1.0 - dot(p, p))));
 	float lighting = smoothstep(-0.58, 0.84, dot(normal, light_dir) + (0.5 - mass) * 0.46);
 	vec3 smoke = mix(shade.rgb, light_side.rgb, lighting);
-	smoke = mix(smoke, foot.rgb * (0.65 + 0.5 * lighting), warmth);
+	float glow = mix(0.65 + 0.5 * lighting, 1.6 + 3.0 * pressure, heat);
+	smoke = mix(smoke, foot.rgb * glow, warmth * mix(1.0, body * body, heat));
 	smoke += vec3(0.48, 0.74, 1.0) * lightning * body * charged;
-	ALBEDO = mix(smoke, mix(vec3(0.53, 0.62, 0.7), vec3(1.3, 1.34, 1.4), lighting), smoothstep(0.0, 0.2, release));
+	ALBEDO = mix(smoke, mix(vec3(0.53, 0.62, 0.7), vec3(1.3, 1.34, 1.4), lighting), steam);
 	ALPHA = body * opacity * strength * (0.79 + 0.19 * pressure) * (1.0 - smoothstep(0.25, 1.0, release));
 }
