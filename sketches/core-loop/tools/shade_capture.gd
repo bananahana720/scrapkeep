@@ -5,6 +5,12 @@ const Lap := preload("res://src/world/victory_lap.gd")
 const Look := preload("res://src/presentation/world_look.gd")
 const Parks := preload("res://src/core/park_defs.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+# Move inside the mine entrance, and clear the launch gantry on the islands.
+const VIEWS := {
+	3: {"eye": Vector3(134, -26, 187)},
+	4: {"eye": Vector3(8, 8, 30)},
+	5: {"enemy": Vector3(-10, 0, 10)},
+}
 const KIT := ["frost_vane", "arc_coil", "chain_arc", "cross_split", "hot_rivets", "long_spool",
 	"tread_plating", "boost_coil", "loose_trigger", "double_feed", "spiral_wave", "ram_plow"]
 
@@ -37,7 +43,7 @@ func _run(space: String) -> void:
 		await _frames(12)
 		var hub := Camp.HUB_ORIGIN
 		await snap(space + "-open", hub + Vector3(26, 16, 44), hub + Vector3(-12, 5, -24))
-		await snap(space + "-shade", hub + Vector3(6, 2, 57), hub + Vector3(0, 4, 70))
+		await snap(space + "-shade", hub + Vector3(5, 2, -55), hub + Vector3(0, 5, -70))
 	else:
 		var stage := space.to_int()
 		game.ctx.rng.seed = 1
@@ -71,6 +77,8 @@ func _run(space: String) -> void:
 			await crater()
 		else:
 			await park(stage, terrain)
+	game.queue_free()
+	await _frames(4)
 	quit()
 
 
@@ -79,12 +87,13 @@ func park(stage: int, terrain) -> void:
 	var spawn: Vector3 = terrain.spawn_point(stage)
 	var beacon: Vector3 = terrain.beacon_point(stage)
 	var back := _flat(spawn - beacon)
-	var eye := spawn + back * 25 + Vector3.UP * 48
+	var view: Dictionary = VIEWS.get(stage, {})
+	var eye: Vector3 = spawn + view.get("eye", back * 25 + Vector3.UP * 48)
 	await snap(id + "-open", eye, spawn.lerp(beacon, 0.33))
 	# Look into the unlit side of the same enemy at each park entrance.
 	var look := Look.stage_look(stage, Parks.world_of(stage), id)
 	var shade := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(look.sun_rotation.y))
-	var at := spawn - back * 8
+	var at: Vector3 = spawn + view.get("enemy", -back * 8)
 	at.y = terrain.height(at.x, at.z) + 0.85
 	var enemy: Node3D = game.ctx.spawner.spawn_enemy("chaser", at)
 	await _frames(2)

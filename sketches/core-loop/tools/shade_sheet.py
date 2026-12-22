@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import signal
 import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
@@ -21,10 +22,18 @@ def capture(folder, case):
                    XDG_CACHE_HOME=home + "/cache", XDG_CONFIG_HOME=home + "/config")
         flags = ["--embedded", "--rendering-driver", "metal", "--debug",
                  "--skip-breakpoints", "--ignore-error-breaks"] if sys.platform == "darwin" else []
-        subprocess.run([env.get("GODOT_BIN", "godot"), *flags, "--audio-driver", "Dummy",
-                        "--fixed-fps", "60", "--path", str(Path(__file__).resolve().parents[1]),
-                        "--script", "res://tools/shade_capture.gd", "--", case, f"--out={folder}"],
-                       check=True, env=env)
+        cmd = [env.get("GODOT_BIN", "godot"), *flags, "--audio-driver", "Dummy",
+               "--fixed-fps", "60", "--path", str(Path(__file__).resolve().parents[1]),
+               "--script", "res://tools/shade_capture.gd", "--", case, f"--out={home}"]
+        subprocess.run(cmd, check=True, env=env)
+        for key in keys(case):
+            name = key + ".png"
+            (folder / name).write_bytes((Path(home) / name).read_bytes())
+
+
+def keys(case):
+    shots = ["open", "shade", "effects"] if case in ("1", "3", "5") else ["open", "shade"]
+    return [CASES[case] + "-" + shot for shot in shots]
 
 
 def linear(channel):
@@ -43,15 +52,17 @@ def caption(frame):
 
 
 def sheet(out, before, cases):
-    rows = [CASES[k] + "-" + shot for k in cases for shot in
-            (["open", "shade", "effects"] if k in ("1", "3", "5") else ["open", "shade"])]
+    rows = [key for case in cases for key in keys(case)]
     folders = [before, out] if before else [out]
     page = Image.new("RGB", (768 * len(folders), 470 * len(rows)), "#10141c")
     ink = ImageDraw.Draw(page)
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", 18)
     except OSError:
-        font = ImageFont.load_default(size=18)
+        try:
+            font = ImageFont.load_default(size=18)
+        except TypeError:
+            font = ImageFont.load_default()
     for j, key in enumerate(rows):
         for i, folder in enumerate(folders):
             x, y = i * 768, j * 470
@@ -74,5 +85,11 @@ if __name__ == "__main__":
     cases = args.cases or list(CASES)
     if not args.assemble:
         for case in cases:
-            capture(args.out.resolve(), case)
+            try:
+                capture(args.out.resolve(), case)
+            except subprocess.CalledProcessError as error:
+                if sys.platform != "darwin" or error.returncode != -signal.SIGABRT:
+                    raise
+                print(f"Metal aborted during {case}, retrying with fresh state", file=sys.stderr)
+                capture(args.out.resolve(), case)
     sheet(args.out, args.before, cases)
