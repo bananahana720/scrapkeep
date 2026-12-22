@@ -206,16 +206,7 @@
     "sketches/core-loop/assets/models/park/canal_lip.glb": {
       "L35": 5
     },
-    "sketches/core-loop/assets/models/park/dam_apron_kicker.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/dam_corkscrew_step.glb": {
-      "L35": 3
-    },
     "sketches/core-loop/assets/models/park/dam_domes_kicker.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/dam_east_abutment.glb": {
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/dam_eye_fall_spire_east.glb": {
@@ -226,12 +217,6 @@
     },
     "sketches/core-loop/assets/models/park/dam_headrace_step_2.glb": {
       "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/dam_lobber_ledge.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/dam_outlet_bucket.glb": {
-      "L35": 3
     },
     "sketches/core-loop/assets/models/park/dam_plunge_pool.glb": {
       "L35": 1
