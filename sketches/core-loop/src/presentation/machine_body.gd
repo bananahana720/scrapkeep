@@ -308,7 +308,7 @@ func _choose(delta: float) -> String:
 			return "spent"
 		_strike_age = -1.0
 	if _answer != "":
-		var left := fposmod(_clock, SWING[_answer] * 2.0) < SWING[_answer] if SWING.has(_answer) else _answer_left
+		var left: bool = fposmod(_clock, SWING[_answer] * 2.0) < SWING[_answer] if SWING.has(_answer) else _answer_left
 		return _answer + LEFT if left else _answer
 	var working: bool = enemy.at_work()
 	if _was_working and not working:
@@ -356,7 +356,7 @@ func _travel(delta: float) -> void:
 		return
 	for i in _wheels.size():
 		if _row.rolls[i] > 0.0:
-			var turned := FREE_SPIN * delta if _answer == "hang" else step.z / _row.rolls[i]
+			var turned: float = FREE_SPIN * delta if _answer == "hang" else step.z / _row.rolls[i]
 			_wheels[i] = fposmod(_wheels[i] + turned, TAU)
 	var speed := -step.z / delta
 	var push := clampf((speed - _speed) / delta, -30.0, 30.0) if _last_at != Vector3.INF else 0.0
