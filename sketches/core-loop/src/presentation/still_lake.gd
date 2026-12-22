@@ -1,0 +1,359 @@
+extends Node3D
+## A black lake a finger deep with lamps on strings over it, and the same lamps in the water. It is only a picture: the
+## ball rolls on the ground below and feels nothing of it. A row in src/core/lake_rows.gd says where:
+##   level    height of the surface
+##   box      Rect2 of the sheet, which may reach into its banks
+##   strings  {way, high, sag, span, every}: a line over the water, metres up, metres it sags, metres from hook to hook
+##            and from lamp to lamp
+
+const WATER := preload("res://src/presentation/still_lake_water.gdshader")
+const LAMP := preload("res://src/presentation/still_lake_lamp.gdshader")
+const UNDER := preload("res://src/presentation/still_lake_under.gdshader")
+
+## Who takes a blow of the double beat: get_tree().call_group(BEAT, "blow", which).
+const BEAT := &"beat_blows"
+const MIRROR_BIT := 1 << 19
+const MIRROR_SHARE := 0.5
+const NEAR_M := 90.0
+const BALL_R := 1.0
+const WAY_ROOM := 48
+const RING_ROOM := 12
+const WAKE_SECONDS := 4.0
+const SPLASH_MPS := 5.0
+const STRIDE_M := 1.3
+# Metres a second, metres between crests, seconds to die away, seconds the water shivers behind the front.
+const RING_STEP := Vector4(2.4, 0.75, 1.1, 0.0)
+const RING_LANDING := Vector4(6.5, 1.7, 1.3, 0.35)
+const RING_FIRST := Vector4(58.0, 4.2, 2.6, 0.55)
+const RING_SECOND := Vector4(46.0, 7.5, 3.0, 0.95)
+
+var _row: Dictionary
+var _height: Callable
+var _roof: Callable
+var _level := 0.0
+var _box: Rect2
+var _player
+var _clock := 0.0
+var _way: Array[Vector4] = []
+var _rings: Array[Dictionary] = []
+var _last := Vector3.INF
+var _wet := false
+var _since_step := 0.0
+var _view: SubViewport
+var _eye: Camera3D
+var _ball_wait := 0.0
+var _skins: Array[ShaderMaterial] = []
+var _sheet: MeshInstance3D
+var _by := "camera"
+
+
+## `height` gives the ground at a Vector2 and `roof` the rock over x, z.
+func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
+	name = "StillLake"
+	_row = row
+	_height = height
+	_roof = roof
+	_level = float(row["level"])
+	_box = row["box"]
+	process_priority = 1000
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_to_group(BEAT)
+	_open_mirror()
+	_lay_water()
+	_hang_lamps()
+
+
+func bind_player(player) -> void:
+	_player = player
+
+
+## One blow of the double beat: 1 is high and quick, 2 low and heavy. Whoever keeps the beat's clock calls this.
+func blow(which: int, _beat := {}) -> void:
+	if not _near():
+		return
+	var at := Vector2(_player.shown_position().x, _player.shown_position().z).clamp(_box.position, _box.end)
+	_ring(at, 0.34 if which == 2 else 0.16, RING_SECOND if which == 2 else RING_FIRST)
+
+
+func _near() -> bool:
+	if _player == null or not is_visible_in_tree():
+		return false
+	var at: Vector3 = _player.shown_position()
+	return _box.grow(NEAR_M).has_point(Vector2(at.x, at.z))
+
+
+func _process(delta: float) -> void:
+	var near := _near()
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near and _by == "camera" else SubViewport.UPDATE_DISABLED
+	if not near:
+		return
+	_clock += delta
+	_follow_ball(delta)
+	_follow_eye()
+	_ball_wait -= delta
+	if _ball_wait <= 0.0:
+		_ball_wait = 0.5
+		_show_ball()
+	_tell()
+
+
+func _follow_ball(delta: float) -> void:
+	var at: Vector3 = _player.shown_position()
+	var flat := Vector2(at.x, at.z)
+	var moved := (at - _last) / delta if _last != Vector3.INF and delta > 0.0 else Vector3.ZERO
+	if moved.length() > 200.0:
+		moved = Vector3.ZERO
+		_way.clear()
+	_last = at
+	var speed := Vector2(moved.x, moved.z).length()
+	var wet := _box.has_point(flat) and at.y - _level < BALL_R + 0.3 and float(_height.call(flat)) < _level
+	if wet and not _wet:
+		if moved.y < -SPLASH_MPS:
+			_ring(flat, clampf(-moved.y / 26.0, 0.15, 0.6), RING_LANDING)
+		_way.push_front(Vector4(flat.x, flat.y, _clock, 0.0))
+	_wet = wet
+	if wet:
+		var gap := maxf(STRIDE_M, speed * WAKE_SECONDS / (WAY_ROOM - 4))
+		if _way.size() < 2 or Vector2(_way[1].x, _way[1].y).distance_to(flat) >= gap:
+			_way.push_front(Vector4(flat.x, flat.y, _clock, speed))
+		_way[0] = Vector4(flat.x, flat.y, _clock, maxf(speed, 0.01))
+		_since_step += delta
+		if speed > 0.4 and speed < 7.0 and _since_step > 0.5:
+			_since_step = 0.0
+			_ring(flat, 0.1 + 0.01 * speed, RING_STEP)
+	while not _way.is_empty() and (_way.size() > WAY_ROOM or _clock - _way[-1].z > WAKE_SECONDS + 0.5):
+		_way.pop_back()
+
+
+func _ring(at: Vector2, strength: float, kind: Vector4) -> void:
+	_rings.append({"at": Vector4(at.x, at.y, _clock, strength), "kind": kind})
+	while _rings.size() > RING_ROOM:
+		var small := _rings.find_custom(func(ring: Dictionary) -> bool: return ring["kind"] == RING_STEP)
+		_rings.remove_at(maxi(small, 0))
+
+
+func _tell() -> void:
+	_rings = _rings.filter(func(ring: Dictionary) -> bool: return _clock - ring["at"].z < ring["kind"].z * 4.0)
+	var way := PackedVector4Array(_way)
+	way.resize(WAY_ROOM)
+	var rings := PackedVector4Array(_rings.map(func(ring: Dictionary) -> Vector4: return ring["at"]))
+	rings.resize(RING_ROOM)
+	var kinds := PackedVector4Array(_rings.map(func(ring: Dictionary) -> Vector4: return ring["kind"]))
+	kinds.resize(RING_ROOM)
+	for skin in _skins:
+		skin.set_shader_parameter("clock", _clock)
+		skin.set_shader_parameter("way", way)
+		skin.set_shader_parameter("way_count", _way.size())
+		skin.set_shader_parameter("rings", rings)
+		skin.set_shader_parameter("ring_kind", kinds)
+		skin.set_shader_parameter("ring_count", _rings.size())
+
+
+# A second camera under the surface, looking up, sees only what carries the mirror's layer.
+func _open_mirror() -> void:
+	_view = SubViewport.new()
+	_view.name = "Mirror"
+	_view.use_hdr_2d = true
+	_view.msaa_3d = Viewport.MSAA_2X
+	_view.positional_shadow_atlas_size = 0
+	_view.gui_disable_input = true
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_view.size = Vector2i(640, 360)
+	add_child(_view)
+	_eye = Camera3D.new()
+	_eye.cull_mask = MIRROR_BIT
+	_eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var air := Environment.new()
+	air.background_mode = Environment.BG_COLOR
+	air.background_color = Color.BLACK
+	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	air.ambient_light_color = Color(1.0, 0.82, 0.62)
+	air.ambient_light_energy = 0.5
+	air.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	air.tonemap_exposure = 0.2
+	_eye.environment = air
+	_view.add_child(_eye)
+	_eye.current = true
+
+
+## For the side by side: "camera" mirrors with the second camera, "twice" draws the lamps again upside down.
+func mirror_by(kind: String) -> void:
+	_by = kind
+	var water := WATER if kind == "camera" else Shader.new()
+	if kind != "camera":
+		water.code = WATER.code.replace("render_mode unshaded", "stencil_mode write, compare_always, 1;\nrender_mode unshaded")
+	_sheet.material_override.shader = water
+	_sheet.material_override.set_shader_parameter("mirror_gain", 5.0 if kind == "camera" else 0.0)
+	_sheet.visible = kind != "off"
+	if kind == "twice" and get_node_or_null("Under") == null:
+		var view := _lamps(get_node("Lamps").multimesh, "Under", UNDER, 1)
+		view.material_override.set_shader_parameter("level", _level)
+		view.custom_aabb = AABB(Vector3(_box.position.x, _level - 20.0, _box.position.y), Vector3(_box.size.x, 40.0, _box.size.y))
+	if get_node_or_null("Under") != null:
+		get_node("Under").visible = kind == "twice"
+	get_node("Lamps").visible = kind != "bare"
+	get_node("Strings").visible = kind != "bare"
+
+
+func _follow_eye() -> void:
+	var lens := get_viewport().get_camera_3d()
+	if lens == null:
+		return
+	var from := lens.get_global_transform_interpolated()
+	var flip := func(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, v.z)
+	var over := Vector3(from.origin.x, 2.0 * _level - from.origin.y, from.origin.z)
+	_eye.global_transform = Transform3D(Basis(-flip.call(from.basis.x), flip.call(from.basis.y), flip.call(from.basis.z)), over)
+	_eye.fov = lens.fov
+	_eye.keep_aspect = lens.keep_aspect
+	_eye.near = lens.near
+	_eye.far = 400.0
+	_eye.h_offset = -lens.h_offset
+	_eye.v_offset = lens.v_offset
+	var size := Vector2i(get_viewport().get_visible_rect().size * MIRROR_SHARE)
+	if _view.size != size:
+		_view.size = size
+
+
+# The ball's parts come and go with its build, so they are asked again now and then.
+func _show_ball() -> void:
+	for part: VisualInstance3D in _player.find_children("*", "GeometryInstance3D", true, false):
+		if part.layers & 1 and not part is GPUParticles3D:
+			part.layers |= MIRROR_BIT
+
+
+func _lay_water() -> void:
+	var skin := ShaderMaterial.new()
+	skin.shader = WATER
+	skin.render_priority = -1
+	skin.set_shader_parameter("mirror", _view.get_texture())
+	_skins.append(skin)
+	var sheet := PlaneMesh.new()
+	sheet.size = _box.size
+	_sheet = MeshInstance3D.new()
+	_sheet.name = "Water"
+	_sheet.mesh = sheet
+	_sheet.material_override = skin
+	_sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sheet)
+	_sheet.position = Vector3(_box.get_center().x, _level, _box.get_center().y)
+
+
+func _hang_lamps() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ropes := SurfaceTool.new()
+	ropes.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hooks: Array[Transform3D] = []
+	var notes: Array[Color] = []
+	for string: Dictionary in _row["strings"]:
+		var hang := _hooks(string, rng)
+		for i in hang.size():
+			_rope(ropes, [hang[i], Vector3(hang[i].x, float(_roof.call(hang[i].x, hang[i].z)) + 0.5, hang[i].z)])
+			if i == 0:
+				continue
+			var sag := float(string["sag"]) * rng.randf_range(0.7, 1.3)
+			var span := PackedVector3Array()
+			for k in 11:
+				var u := k / 10.0
+				span.append(hang[i - 1].lerp(hang[i], u) + Vector3.DOWN * sag * 4.0 * u * (1.0 - u))
+			_rope(ropes, span)
+			var many := maxi(1, roundi(hang[i - 1].distance_to(hang[i]) / float(string["every"])))
+			for k in many:
+				var u := (k + 0.5 + rng.randf_range(-0.3, 0.3)) / many
+				var at := hang[i - 1].lerp(hang[i], u) + Vector3.DOWN * sag * 4.0 * u * (1.0 - u)
+				var size := rng.randf_range(0.8, 1.25)
+				hooks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), at))
+				var dark := rng.randf() < 0.12
+				notes.append(Color(rng.randf(), 0.0 if dark else rng.randf_range(0.45, 1.0), rng.randf()))
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.05, 0.045, 0.04)
+	cloth.roughness = 1.0
+	var lines := MeshInstance3D.new()
+	lines.name = "Strings"
+	lines.mesh = ropes.commit()
+	lines.material_override = cloth
+	lines.layers = 1 | MIRROR_BIT
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lines)
+
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = _lamp_mesh()
+	many.instance_count = hooks.size()
+	for i in hooks.size():
+		many.set_instance_transform(i, hooks[i])
+		many.set_instance_custom_data(i, notes[i])
+	_lamps(many, "Lamps", LAMP, 1 | MIRROR_BIT)
+
+
+func _lamps(many: MultiMesh, label: String, shader: Shader, seen_by: int) -> MultiMeshInstance3D:
+	var skin := ShaderMaterial.new()
+	skin.shader = shader
+	_skins.append(skin)
+	var view := MultiMeshInstance3D.new()
+	view.name = label
+	view.multimesh = many
+	view.material_override = skin
+	view.layers = seen_by
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
+	return view
+
+
+# Where a line is tied up, one hook every `span` metres along its way, none of them quite in line.
+func _hooks(string: Dictionary, rng: RandomNumberGenerator) -> PackedVector3Array:
+	var way: Array = string["way"]
+	var hooks := PackedVector3Array()
+	var carry := 0.0
+	for i in range(1, way.size()):
+		var a: Vector2 = way[i - 1]
+		var b: Vector2 = way[i]
+		var far := a.distance_to(b)
+		while carry < far:
+			var at := a.lerp(b, carry / far) + Vector2(rng.randf_range(-1.2, 1.2), rng.randf_range(-1.2, 1.2))
+			hooks.append(Vector3(at.x, _level + float(string["high"]) + rng.randf_range(-0.7, 0.9), at.y))
+			carry += float(string["span"]) * rng.randf_range(0.8, 1.2)
+		carry -= far
+	return hooks
+
+
+static func _rope(st: SurfaceTool, points: PackedVector3Array) -> void:
+	for i in range(1, points.size()):
+		var along := (points[i] - points[i - 1]).normalized()
+		var side := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
+		var over := side.cross(along)
+		for k in 3:
+			var edge := []
+			for n in [k, k + 1]:
+				edge.append((side * cos(TAU * n / 3.0) + over * sin(TAU * n / 3.0)))
+			for corner: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				st.set_normal(edge[corner[1]])
+				st.add_vertex(points[i - 1 + corner[0]] + edge[corner[1]] * 0.022)
+
+
+# A jar in a wire cage, turned on a lathe. It hangs down from its hook at the origin.
+static func _lamp_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var iron := Color(0.06, 0.05, 0.045, 0.0)
+	var glass := Color(1.0, 1.0, 1.0, 1.0)
+	_lathe(st, [Vector2(0.008, 0.0), Vector2(0.008, -0.12)], iron)
+	_lathe(st, [Vector2(0.0, -0.11), Vector2(0.05, -0.13), Vector2(0.085, -0.16), Vector2(0.085, -0.19)], iron)
+	_lathe(st, [Vector2(0.075, -0.19), Vector2(0.115, -0.23), Vector2(0.12, -0.36), Vector2(0.10, -0.41)], glass)
+	_lathe(st, [Vector2(0.105, -0.41), Vector2(0.105, -0.44), Vector2(0.0, -0.45)], iron)
+	return st.commit()
+
+
+static func _lathe(st: SurfaceTool, profile: Array, paint: Color) -> void:
+	const SIDES := 9
+	for i in range(1, profile.size()):
+		var run: Vector2 = profile[i] - profile[i - 1]
+		var lean := Vector2(-run.y, run.x).normalized()
+		for k in SIDES:
+			for corner: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var p: Vector2 = profile[i - 1 + corner[0]]
+				var turn := TAU * (k + corner[1]) / SIDES
+				st.set_color(paint)
+				st.set_normal(Vector3(cos(turn) * lean.x, lean.y, sin(turn) * lean.x))
+				st.add_vertex(Vector3(cos(turn) * p.x, p.y, sin(turn) * p.x))

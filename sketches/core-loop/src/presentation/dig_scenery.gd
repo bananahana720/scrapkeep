@@ -10,6 +10,8 @@ const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
+const StillLake := preload("res://src/presentation/still_lake.gd")
+const LakeRows := preload("res://src/core/lake_rows.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
@@ -130,6 +132,9 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 					build(root, map, row["map"])
 			var fx := root.get_node("DigScenery/DigFx")
 			fx.bind_context(ctx, stage)
+			var lake := root.get_node_or_null("DigScenery/StillLake") as StillLake
+			if lake != null:
+				lake.bind_player(ctx.player)
 		return
 
 
@@ -252,7 +257,14 @@ func _park_step() -> bool:
 					_vault.sun(WorldLook.sun_way(WorldLook.MAP_LIGHT[_sites.map.title]))
 					_fx.skylight_shafts.append_array(_vault.shafts())
 				_phase = 7
-	return _phase < 7
+		7:
+			var lake: Dictionary = LakeRows.of(_sites.map.title)
+			if not lake.is_empty():
+				var view := StillLake.new()
+				_scenery.add_child(view)
+				view.setup(lake, _sites.height, _vault.ceiling)
+			_phase = 8
+	return _phase < 8
 
 
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],

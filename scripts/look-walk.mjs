@@ -8,10 +8,11 @@ import { parseArgs } from "node:util";
 import { isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
 
-const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6 [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600]
+const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6 [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600] [--then="roll in 8 28 -84 70 -70 118 5 164 80 207 at=5:blow_2; cost lake"]
 node scripts/look-walk.mjs <same folder> --do="reload res://a.gdshaderinc; snap 0 3"
 Draws the park through the chase camera at stops along the road to its Warden. --at names the places instead. --jitter=4 draws fractional shifts every fourth stop. --travel=4 adds millimetre probes and a 30 m pass every fourth stop. Use scripts/flicker.py to measure.
---stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov], what <x> <y> [probe id] [half-metre step], quit.`;
+--then carries out orders after the stops and needs no --stay. A roll runs on a clock of 60 pictures a second.
+--stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov], what <x> <y> [probe id] [half-metre step], roll <name> <seconds> <speed> <x> <z>... [at=<second>:<console line>], cost <label>, quit.`;
 
 export function toolArgs(argv) {
   const { values, positionals } = parseArgs({
@@ -27,6 +28,7 @@ export function toolArgs(argv) {
       hud: { type: "boolean" },
       size: { type: "string", default: "2560x1440" },
       stay: { type: "string" },
+      then: { type: "string" },
       do: { type: "string" },
     },
   });
@@ -37,7 +39,9 @@ export function toolArgs(argv) {
   const game = Object.entries(values).map(([key, value]) =>
     value === true ? `--${key}` : `--${key}=${value}`,
   );
-  return { out, size: values.size, game: [...game, `--out=${out}`] };
+  // A roll is filmed picture by picture, so its clock follows the pictures.
+  const engine = /(^|;)\s*roll /.test(values.then ?? "") ? ["--fixed-fps", "60"] : [];
+  return { out, size: values.size, engine, game: [...game, `--out=${out}`] };
 }
 
 async function hand(out, orders) {
@@ -55,9 +59,9 @@ async function hand(out, orders) {
 }
 
 async function main(argv) {
-  const { out, size, game, orders } = toolArgs(argv);
+  const { out, size, engine, game, orders } = toolArgs(argv);
   if (orders) return hand(out, orders);
-  const child = launch(out, { size, engine: ["--script", "res://tools/look_walk.gd"], game });
+  const child = launch(out, { size, engine: [...engine, "--script", "res://tools/look_walk.gd"], game });
   const stop = () => {
     try {
       process.kill(-child.pid, "SIGTERM");

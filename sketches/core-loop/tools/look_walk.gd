@@ -19,6 +19,7 @@ var travel := 0
 var rays := {}
 var hud := false
 var stay := 0.0
+var later := PackedStringArray()
 var take := 1
 var views := 0
 var picked: Array[Vector3] = []
@@ -42,6 +43,7 @@ func _initialize() -> void:
 			"--travel": travel = value.to_int()
 			"--hud": hud = true
 			"--stay": stay = value.to_float()
+			"--then": later = arg.trim_prefix("--then=").split(";", false)
 			"--size": size = Vector2i(value.get_slice("x", 0).to_int(), value.get_slice("x", 1).to_int())
 			"--at":
 				for spot in value.split(";"):
@@ -90,6 +92,8 @@ func _run() -> void:
 		await _stop(spot, terrain)
 	_write_json(out.path_join("stops.json"), {"stage": stage, "map": map, "size": [root.size.x, root.size.y], "stops": stops})
 	print("look_walk: %d stops, %s" % [stops.size(), out])
+	for line in later:
+		print("look_walk: ", await _obey(line.strip_edges().split(" ", false), terrain))
 	if stay > 0.0:
 		await _serve(terrain)
 	game.queue_free()
@@ -190,6 +194,7 @@ func _serve(terrain) -> void:
 # at <x> <z> [heading]            a new stop
 # snap [stop]...                  draw these stops again, or all of them
 # view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
+# roll, console, wait <seconds>, cost <label>   see _roll, _console and _cost
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
 func _obey(order: PackedStringArray, terrain) -> String:
 	if order.is_empty():
@@ -235,6 +240,15 @@ func _obey(order: PackedStringArray, terrain) -> String:
 				if not rays.has(key):
 					return "failed: unknown probe %s" % key
 			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain, key)
+		"roll":
+			return await _roll(order.slice(1), terrain)
+		"console":
+			return _console(" ".join(order.slice(1)))
+		"wait":
+			await _frames(int(order[1].to_float() * 60.0))
+			return "waited"
+		"cost":
+			return await _cost(order[1])
 		"quit":
 			return "bye"
 	return "failed: %s is not an order" % order[0]
@@ -366,3 +380,92 @@ func _what(pixel: Vector2, terrain, key: String) -> String:
 			found.append([far, "%s, mesh %s, %s" % [root.get_path_to(node), mesh.resource_path.get_file() if not mesh.resource_path.is_empty() else mesh.resource_name, paint_name]])
 	found.sort_custom(func(a, b): return a[0] < b[0])
 	return "\n".join(found.slice(0, 5).map(func(row): return "%.1f m  %s" % row))
+
+
+# Rolls the ball from one place through others at a steady pace and draws every second picture of 60 a second. `at`
+# strikes a console line at a second of the ride. The camera turns with the road the way a player turns it.
+#   roll <name> <seconds> <speed> <x> <z> <x> <z>... [at=<second>:<console command>]
+func _roll(row: PackedStringArray, terrain) -> String:
+	var name := row[0]
+	var seconds := row[1].to_float()
+	var pace := row[2].to_float()
+	var road := PackedVector2Array()
+	var cues := []
+	var i := 3
+	while i < row.size():
+		if row[i].begins_with("at="):
+			var cue := row[i].trim_prefix("at=")
+			cues.append([cue.get_slice(":", 0).to_float(), cue.get_slice(":", 1).replace("_", " ")])
+			i += 1
+		else:
+			road.append(Vector2(row[i].to_float(), row[i + 1].to_float()))
+			i += 2
+	var start := road[0]
+	var ahead := Vector3(road[1].x - start.x, 0.0, road[1].y - start.y).normalized()
+	await _place(Vector3(start.x, terrain.height(start.x, start.y) + 1.0, start.y), ahead, SETTLE, -0.2)
+	_hide_overlay()
+	game.player.body().freeze = false
+	game.player.set_velocity_now(ahead * pace)
+	DirAccess.make_dir_recursive_absolute(out.path_join(name))
+	var source := Intent.Scripted.new()
+	game.player.source = source
+	var goal := 1
+	var log := []
+	for frame in int(seconds * 60.0):
+		var at: Vector3 = game.player.shown_position()
+		if goal < road.size() - 1 and Vector2(at.x, at.z).distance_to(road[goal]) < maxf(6.0, pace * 0.4):
+			goal += 1
+		var way := Vector3(road[goal].x - at.x, 0.0, road[goal].y - at.z).normalized()
+		var wanted := atan2(-way.x, -way.z)
+		game.camera.yaw = lerp_angle(game.camera.yaw, wanted, 0.05)
+		var side: Basis = game.camera.yaw_basis()
+		var speed: float = game.player.planar_velocity().length()
+		source.hold = {"move": Vector2(way.dot(side.x), -way.dot(side.z)) if speed < pace else Vector2.ZERO}
+		for cue in cues:
+			if cue[0] >= 0.0 and frame / 60.0 >= cue[0]:
+				cue[0] = -1.0
+				_console(cue[1])
+		await RenderingServer.frame_post_draw
+		if frame % 2 == 0:
+			root.get_texture().get_image().save_jpg(out.path_join("%s/%04d.jpg" % [name, frame / 2]), 0.9)
+		if frame % 6 == 0:
+			log.append("%.1f s  %.1f %.1f %.1f  %.1f m/s" % [frame / 60.0, at.x, at.y, at.z, speed])
+	game.player.body().freeze = true
+	var file := FileAccess.open(out.path_join(name + ".txt"), FileAccess.WRITE)
+	file.store_string("\n".join(log))
+	return "%s: %d pictures" % [name, int(seconds * 30.0)]
+
+
+func _console(line: String) -> String:
+	var word := line.get_slice(" ", 0)
+	var rest := line.get_slice(" ", 1)
+	match word:
+		"blow":
+			call_group(&"beat_blows", &"blow", int(rest))
+		"mirror":
+			for lake in get_nodes_in_group(&"beat_blows"):
+				lake.mirror_by(rest)
+	return line
+
+
+# Milliseconds a frame takes at the last stop: the picture card's, the draw thread's, and the wall clock's with no cap.
+func _cost(label: String) -> String:
+	var view := root.get_viewport_rid()
+	var views: Array[RID] = [view]
+	for other: SubViewport in root.find_children("Mirror", "SubViewport", true, false):
+		views.append(other.get_viewport_rid())
+	for rid in views:
+		RenderingServer.viewport_set_measure_render_time(rid, true)
+	await _frames(20)
+	var gpu := []
+	var cpu := []
+	var wall := []
+	for i in 180:
+		var began := Time.get_ticks_usec()
+		await process_frame
+		wall.append((Time.get_ticks_usec() - began) / 1000.0)
+		gpu.append(views.reduce(func(sum: float, rid: RID) -> float: return sum + RenderingServer.viewport_get_measured_render_time_gpu(rid), 0.0))
+		cpu.append(views.reduce(func(sum: float, rid: RID) -> float: return sum + RenderingServer.viewport_get_measured_render_time_cpu(rid), 0.0))
+	for row: Array in [gpu, cpu, wall]:
+		row.sort()
+	return "cost %s: gpu %.2f ms, draw thread %.2f ms, wall %.2f ms (middle), %.2f ms (99 of 100)" % [label, gpu[90], cpu[90], wall[90], wall[178]]

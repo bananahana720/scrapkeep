@@ -414,6 +414,10 @@ func _register() -> void:
 		return fight.cogs(DevCommands.whole(args, 0, 100)))
 	commands.add("calm", "[on|off]", "stop packs, the Warden and event pushes", func(args: Array[String]):
 		return fight.set_calm(DevCommands.flag(args, 0, game.ctx.calm if game.ctx != null else false)))
+	commands.add("blow", "[1|2]", "strike one blow of the double beat for everything that listens to it", func(args: Array[String]):
+		var which := DevCommands.whole(args, 0, 1)
+		get_tree().call_group(&"beat_blows", &"blow", which)
+		return "blow %d" % which)
 	commands.add("time", "<scale>", "time scale: 0 freezes, 0.25 slow, 1 normal", func(args: Array[String]):
 		return fight.set_time(DevCommands.number(args, 0, 1.0)))
 	commands.add("freeze", "", "freeze or resume time (photo mode)", func(_args: Array[String]): return fight.toggle_freeze())
