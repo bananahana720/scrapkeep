@@ -6,6 +6,8 @@ const SHAFT := preload("res://assets/shaders/sun_shaft.gdshader")
 const DUST := preload("res://assets/textures/pbr/works_steel_wear.webp")
 const LEAST_FACING := 0.12
 const REACH_M := 70.0
+## A hole in the roof stands in still dust, so its beam shows more than a window's.
+const ROOF_HAZE := 0.035
 
 class Opening:
 	var corner: Vector3
@@ -48,6 +50,8 @@ func _ready() -> void:
 		hole.view.mesh = _box
 		hole.view.material_override = _material
 		hole.view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if hole.out.y > 0.7:
+			hole.view.set_instance_shader_parameter("haze", ROOF_HAZE)
 		add_child(hole.view)
 
 

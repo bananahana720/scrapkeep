@@ -29,16 +29,18 @@ void fragment() {
 	// A stone went through some panes: a star of cracks with teeth left in the putty.
 	float broken = step(0.72, fract(seed * 53.9));
 	vec2 from_hit = UV - size * (0.35 + 0.3 * vec2(fract(seed * 11.3), fract(seed * 29.1)));
-	// Straight cuts between points that lie far out and close in by turns.
-	const float RAYS = 14.0;
+	// Straight cuts between points that lie at any distance, at uneven angles.
+	const float RAYS = 9.0;
 	float turn = (atan(from_hit.y, from_hit.x) / TAU + 0.5) * RAYS;
+	turn += 0.38 * sin(turn * TAU / RAYS * 2.0 + seed * 71.0) + 0.24 * sin(turn * TAU / RAYS * 5.0 + seed * 37.0);
+	turn = mod(turn, RAYS);
 	float ray = floor(turn);
 	vec2 tips = vec2(ray, mod(ray + 1.0, RAYS));
-	tips = mix(vec2(0.42), vec2(1.0), mod(tips, 2.0)) * (0.55 + 0.75 * fract(sin((tips + seed * 90.0) * 12.9) * 4375.5));
+	tips = 0.30 + 1.15 * fract(sin((tips + seed * 90.0) * 12.9) * 4375.5);
 	float step_angle = TAU / RAYS;
 	float past = fract(turn) * step_angle;
 	float jag = sin(step_angle) / (sin(step_angle - past) / tips.x + sin(past) / tips.y);
-	float gone = min(size.x, size.y) * 0.62 * jag * broken - length(from_hit);
+	float gone = min(size.x, size.y) * (0.38 + 0.4 * fract(seed * 87.1)) * jag * broken - length(from_hit);
 	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || (gone > 0.0 && lit < 0.5)) {
 		discard;
 	}

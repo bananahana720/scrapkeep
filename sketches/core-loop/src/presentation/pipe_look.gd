@@ -619,9 +619,28 @@ func ramp(row: Dictionary) -> void:
 			for from in range(first, last, COURSE):
 				_rim(iron, path, from, mini(from + COURSE, last), side, from / COURSE)
 			_side_wall(walls, path[first], path[last], side, floor_y)
+	_end_wall(walls, path[-1], floor_y)
 	deck.show(self, 0.0, Iron.concrete())
 	walls.show(self, 0.0, Iron.concrete())
 	iron.show(self, IRON_RANGE_M)
+
+
+## The high end of a ramp stands as a wall of its own, in bays like the building's.
+func _end_wall(walls: Iron, f: PipeSweep.Frame, floor_y: float) -> void:
+	var left := _spot(f, -_reach(f, -1.0)).at
+	var right := _spot(f, _reach(f, 1.0)).at
+	var tall := minf(left.y, right.y) - 0.3 - floor_y
+	if tall < 1.0:
+		return
+	var long := Vector3(right.x - left.x, 0.0, right.z - left.z)
+	var bays := maxi(1, roundi(long.length() / BAY_M))
+	walls.daylight = _daylight(Vector3(f.at.x, floor_y + 3.0, f.at.z) + f.forward * 3.0)
+	for k in bays:
+		var from := Vector3(left.x, floor_y, left.z) + long * k / bays
+		var pier := long.normalized() * PIER_WIDE_M
+		walls.flat(from, pier, Vector3.UP * tall, f.forward, walls.pour(Iron.Scan.BOARDS))
+		walls.flat(from + pier - f.forward * 0.02, long / bays - pier, Vector3.UP * tall, f.forward, walls.pour(Iron.Scan.LAYERS, 0.9))
+	walls.daylight = 1.0
 
 
 func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> void:
@@ -913,7 +932,7 @@ func main(row: Dictionary, ground: Callable, joined: bool) -> void:
 			shell.show(self)
 			shell = Iron.new(_dice)
 	if not joined:
-		var deep := from + step * DARK_RINGS
+		var deep := from + step * minf(DARK_RINGS, rings * 0.5)
 		shell.round_bar(PackedVector3Array([deep, deep + along * 0.1]), PackedFloat32Array([radius - 0.04, radius - 0.04]), 32, Iron.Paint.IRON, 0.0)
 		shell.show(self)
 		shell = Iron.new(_dice)

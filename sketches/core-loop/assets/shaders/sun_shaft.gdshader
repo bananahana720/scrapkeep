@@ -8,7 +8,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D dust_tex : filter_linear_mipmap, repeat_enable;
 uniform vec3 sunlight : source_color = vec3(1.0, 0.86, 0.66);
 // Light that one metre of beam sends to the eye.
-uniform float haze = 0.006;
+instance uniform float haze = 0.006;
 
 const int STEPS = 7;
 
