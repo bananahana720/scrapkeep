@@ -59,7 +59,7 @@ class Probe extends BotDriver:
 	func _specials(_fight: Node3D, _pressed_by_threat: bool) -> void:
 		pass
 
-	func _drive(steer: Vector3, _aim, _delta: float) -> void:
+	func _drive(steer: Vector3, _aim, _delta: float, _cornering := false) -> void:
 		steered = steer
 
 	func check_mount(t, target: Node3D, delta: float) -> void:

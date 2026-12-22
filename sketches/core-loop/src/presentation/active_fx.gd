@@ -3,6 +3,7 @@ extends Node3D
 const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const Field := preload("res://src/build/element_field.gd")
 const Relay := preload("res://src/presentation/active_fx_relay.gd")
+const OwnFx := preload("res://src/presentation/own_fx.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -25,6 +26,8 @@ const CASTS := {
 const SOCKETS := [0.45, 0.04, -0.37]
 const CAST_TIME := 0.46
 const PULSE_TIME := 0.32
+# Quiet between hits: one bolt flight at most in this long; other strikes keep their contact.
+const RELAY_REST := 0.7
 const WINDUP := 0.10
 const RECOVERY := 0.38
 const HIT_FORMS := {
@@ -105,6 +108,7 @@ var _age := 0.0
 var _surge := 0.0
 var _clock := 0.0
 var _fused_until := 0.0
+var _relay_ready := 0.0
 var _refresh := 0.0
 var _idle_bank: Array
 var _idle_intensity := -1.0
@@ -166,6 +170,7 @@ func _reset(_reason: String) -> void:
 	_bank = []
 	_idle_bank = []
 	_settle_at = 0.0
+	_relay_ready = 0.0
 	_cast = []
 	_charge.clear()
 	_resonance.clear()
@@ -224,6 +229,8 @@ func sync_loadout() -> void:
 
 
 func _on_active(id: String, _at: Vector3, _count: int) -> void:
+	# A cast the player pressed for shows its own bolt, however soon after the last one.
+	_relay_ready = 0.0
 	_cast = CASTS.get(id, [])
 	_cast_left = CAST_TIME
 	if not _cast.is_empty() and not _relaying():
@@ -260,6 +267,9 @@ func _contact(kind: String, form: String, target: Node3D, at: Vector3) -> void:
 	if MotionPrefs.reduced_motion:
 		return
 	if not _relaying():
+		if _clock < _relay_ready or OwnFx.hushed() or OwnFx.moment_rank() > 1:
+			return
+		_relay_ready = _clock + RELAY_REST
 		if _relay == null:
 			_relay = Relay.new()
 			add_child(_relay)

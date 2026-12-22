@@ -103,22 +103,18 @@ func _check_voice() -> void:
 	find["first"] = false
 	ceremony.present(find)
 	sounds = log.map(func(row): return row[1])
-	_t.check("a repeat cobalt gate pick (no crate) plays the coil with its tick", find["tier"] == "common" and "rung_coil" in sounds and "rarity_tick" in sounds,
+	_t.check("a repeat cobalt gate pick (chosen, so no card) plays the coil under its bell", find["tier"] == "rare" and "rung_coil" in sounds and "rarity_bell" in sounds,
 		"%s at tier %s" % [sounds, find["tier"]])
-	# In play a gate or boss find waits for its crate: the coil sounds with the burst, not the tick.
-	ceremony.pause_armed = true
 	log.clear()
 	find = ceremony.find_of(rare, "warden")
 	find["first"] = true
 	ceremony.present(find)
 	sounds = log.map(func(row): return row[1])
-	_t.check("a crated cobalt find holds the coil at pickup", find["tier"] == "ceremony" and not "rung_coil" in sounds, "%s at tier %s" % [sounds, find["tier"]])
+	_t.check("a first cobalt drop comes up as a card with its coil at pickup", find["tier"] == "reveal" and "rung_coil" in sounds, "%s at tier %s" % [sounds, find["tier"]])
+	# The staged reveal plays the find's own coil again when it opens.
 	log.clear()
-	ceremony._queue.erase(find)
 	ceremony._begin(find)
 	ceremony._burst(int(ceremony.now_ms.call()))
 	sounds = log.map(func(row): return row[1])
-	_t.check("the crate's burst plays the coil", "rung_coil" in sounds and "ceremony_resolve" in sounds, str(sounds))
+	_t.check("a staged reveal's burst plays the coil", "rung_coil" in sounds and "ceremony_resolve" in sounds, str(sounds))
 	ceremony._close(int(ceremony.now_ms.call()))
-	ceremony._hold(false)
-	ceremony.pause_armed = false

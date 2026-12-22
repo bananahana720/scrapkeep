@@ -138,14 +138,9 @@ def stud(s, c, axis, r, h, color, sides=4):
     s.add(base + top, faces, color)
 
 
-def tuft(s, x, y, z, size, k):
-    """A sage or juniper tuft: three leaning cones, 5 sides each."""
-    for j in range(3):
-        a = math.tau * (j / 3.0 + 0.11 * (k % 5))
-        lean = Vector((math.cos(a), 0.0, math.sin(a))) * size * 0.28
-        base = [(x + size * 0.14 * math.cos(math.tau * i / 5), y, z + size * 0.14 * math.sin(math.tau * i / 5)) for i in range(5)]
-        tip = (x + lean.x, y + size * (0.9 - 0.15 * j), z + lean.z)
-        s.add(base + [tip], [(4, 3, 2, 1, 0)] + [(i, (i + 1) % 5, 5) for i in range(5)], tone(SAGE if (k + j) % 3 else JUNIPER, VARNISH, k + j, 0.3))
+def verge_rock(s, x, y, z, size, k):
+    """One loose boulder on the verge, about half of `size` across."""
+    rocks(s, [(x, y, z, size * 0.5, 0.9 * k)], SAND, VARNISH)
 
 
 def rocks(s, rows, color_a, color_b):
@@ -253,7 +248,7 @@ def canal_detail2(s):
     c = CANAL
     for k in range(16):
         side = -1 if k % 2 else 1
-        tuft(s, side * (c["toe"] + 0.9 + 0.35 * ((k * 5) % 3)), -0.5, 2.0 + k * 7.4, 0.7 + 0.18 * (k % 4), k)
+        verge_rock(s, side * (c["toe"] + 0.9 + 0.35 * ((k * 5) % 3)), -0.5, 2.0 + k * 7.4, 0.7 + 0.18 * (k % 4), k)
     rows = [(((k * 13) % 7 - 3) * 0.3, 0.0, 1.0 + k * 2.9, 0.22 + 0.06 * (k % 4), 0.7 * k) for k in range(40)]
     rocks(s, rows, SAND, VARNISH)
     for k in range(10):
@@ -358,8 +353,8 @@ def flume_detail2(s):
         for side in (-1, 1):
             block(s, side * 3.9 - 0.04, side * 3.9 + 0.04, f["under"] - 0.5, f["under"] - 0.05, z + 0.2, z + 0.3, tone(OXIDE, IRON, int(z)))
     for k, z in enumerate(flume_bents()):
-        tuft(s, 3.9 + 0.2 * (k % 3), 0.0, z + 0.8, 0.9, k)
-        tuft(s, -3.9 - 0.2 * (k % 3), 0.0, z - 0.8, 0.8, k + 1)
+        verge_rock(s, 3.9 + 0.2 * (k % 3), 0.0, z + 0.8, 0.9, k)
+        verge_rock(s, -3.9 - 0.2 * (k % 3), 0.0, z - 0.8, 0.8, k + 1)
 
 
 PEN = {"cy": 2.6, "r": 1.8, "n": 16, "deck_y": 5.0, "deck_half": 1.1, "deck_thick": 0.12, "saddle": 15.0, "flange": 10.0, "ground": -6.0}
@@ -448,8 +443,8 @@ def pen_detail2(s):
         ang = math.radians(10 + 12 * (k % 4))
         block(s, side * (p["r"] * math.cos(ang)) - 0.01, side * (p["r"] * math.cos(ang)) + 0.01, p["cy"] - 1.2, p["cy"] + 0.6, z, z + 0.14, VARNISH)
     for k, z in enumerate(_saddles()):
-        tuft(s, 2.6, 0.0, z + 0.9, 0.9, k)
-        tuft(s, -2.6, 0.0, z - 0.9, 0.8, k + 1)
+        verge_rock(s, 2.6, 0.0, z + 0.9, 0.9, k)
+        verge_rock(s, -2.6, 0.0, z - 0.9, 0.8, k + 1)
     rocks(s, [(((k * 5) % 7 - 3) * 0.9, 0.0, 2.0 + k * 6.3, 0.5 + 0.15 * (k % 3), 0.5 * k) for k in range(18)], SAND, SLICK)
 
 
@@ -528,8 +523,8 @@ def pipe_detail1(s):
 def pipe_detail2(s):
     p = PIPE
     for k, z in enumerate(pipe_stands()):
-        tuft(s, 2.4, 0.0, z + 0.6, 0.8, k)
-        tuft(s, -2.4, 0.0, z - 0.6, 0.8, k + 1)
+        verge_rock(s, 2.4, 0.0, z + 0.6, 0.8, k)
+        verge_rock(s, -2.4, 0.0, z - 0.6, 0.8, k + 1)
     for k in range(12):
         z = 3.0 + k * 9.7
         sx = -1 if k % 2 else 1

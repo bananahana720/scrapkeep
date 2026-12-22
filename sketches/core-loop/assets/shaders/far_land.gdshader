@@ -10,6 +10,8 @@ uniform float clear_layer = 0.0;
 uniform float mark_layer = 4.0;
 uniform float mined = 0.0;
 uniform float half_m = 3072.0;
+// Where the middle of the place lies that this land surrounds.
+uniform vec3 home = vec3(0.0);
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_colour : source_color = vec3(1.0, 0.85, 0.65);
 uniform float sun_energy = 1.5;
@@ -38,7 +40,7 @@ varying vec2 own;
 
 void vertex() {
 	own = VERTEX.xz;
-	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - home;
 	POSITION = far_place(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), PROJECTION_MATRIX);
 }
 
@@ -199,8 +201,8 @@ void fragment() {
 	vec3 light = sun_colour * sun_energy * sun + sky_colour * sky_energy * open
 			+ fill_colour * fill_energy * max(dot(n, fill_way), 0.0) * open_sky
 			+ bounce_colour * sun_colour * sun_energy * 0.26 * (0.35 + 0.65 * open_sky) * (1.0 - 0.85 * n.y);
-	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
-	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
+	vec3 toward = normalize(place - (CAMERA_POSITION_WORLD - home));
+	vec3 through = air_through((CAMERA_POSITION_WORLD - home), place);
 	vec3 seen = base * light;
 	if (sea_level > -5000.0) {
 		// Cloud laps against the rock and thins out above its own top.
@@ -209,5 +211,5 @@ void fragment() {
 		vec3 mist = cloud_light(sun_colour * sun_energy, sky_colour * sky_energy, 0.30);
 		seen = mix(mist, seen, 1.0 - exp(-max(over, 0.0) / 30.0));
 	}
-	ALBEDO = under_park_fog(seen * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
+	ALBEDO = under_park_fog(seen * through + air_light(toward) * (1.0 - through), toward, distance((CAMERA_POSITION_WORLD - home), place));
 }

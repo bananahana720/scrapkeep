@@ -1,13 +1,13 @@
 extends SceneTree
 
 # PLANT --plant-sunk-cockpit -> [60 Hz the lift holds above both winches with the radiators spread]
-# PLANT --plant-lost-marker -> [60 Hz the cockpit marker follows the glass through the last jaw movement]
-# PLANT --plant-daylight -> [60 Hz the bowl goes cool for the opening and the warm light returns]
+# PLANT --plant-lost-marker -> [60 Hz a scratch never draws a false cockpit target]
+# PLANT --plant-daylight -> [60 Hz the opening preserves the sky and daylight]
 # PLANT --plant-false-crack -> [60 Hz a ram splits the glass on contact without taking a chunk]
 # PLANT --plant-stuck-light -> [60 Hz removing the arena restores the stage lights]
-# PLANT --plant-covered-glass -> [1280 wide the objective clears the lifted cockpit]
-# PLANT --plant-centred-toast -> [the scrap toast leaves the centre of the boss plate clear]
-# PLANT --plant-centred-kit -> [the kit stays clear while the objective is hidden]
+# PLANT --plant-cockpit-order -> [1280 wide the objective leaves the plate clear and never orders a cockpit shot]
+# PLANT --plant-covered-plate -> [the scrap toast leaves the boss plate clear]
+# PLANT --plant-covered-kit -> [the kit clears the plate while the objective is hidden]
 # PLANT --plant-no-splinters -> [60 Hz the panes burst out at the breaking blow and clear before Furnace]
 
 const Game := preload("res://src/game.gd")
@@ -77,10 +77,8 @@ func _hit() -> void:
 
 
 func _open() -> void:
-	for i in 4:
-		await _hit()
-		if _boss.staggered():
-			return
+	_boss.works.score(1, _boss.works.mouth())
+	await physics_frame
 
 
 func _exercise(hz: int) -> void:
@@ -106,10 +104,10 @@ func _exercise(hz: int) -> void:
 	var burst := jets.is_visible_in_tree()
 	_advance(hz, 0.65)
 	var high := lift.position.y
-	var cold := _env.ambient_light_color
+	var sky := _env.ambient_light_color
 	if T.plant_active("--plant-daylight"):
-		_fill.light_color = fill
-	var dim := cold.b > cold.r and _fill.light_color != fill
+		_fill.light_color = Color.CYAN
+	var stable := sky.is_equal_approx(day) and _fill.light_color.is_equal_approx(fill)
 	if hz == 60:
 		await _check_sightline()
 	var unbroken := not split.is_visible_in_tree()
@@ -123,8 +121,8 @@ func _exercise(hz: int) -> void:
 		var glow: float = glass.material_override.emission_energy_multiplier
 		FlashGuard.on = true
 		_advance(hz, 0.65)
-		_t.check("turning on Flash Guard during an opening softens the room and the glass", not jets.visible
-			and absf(_fill.light_energy - fill_energy) < 0.5 * shift and glass.material_override.emission_energy_multiplier < glow)
+		_t.check("Flash Guard softens the glass without relighting the room", not jets.visible
+			and is_zero_approx(shift) and is_equal_approx(_fill.light_energy, fill_energy) and glass.material_override.emission_energy_multiplier < glow)
 		FlashGuard.on = false
 		_advance(hz, 1.70)
 	else:
@@ -140,26 +138,32 @@ func _exercise(hz: int) -> void:
 	for i in roundi(0.8 * hz):
 		_advance(hz, 1.0 / hz)
 		var targets: Array = _boss.plate_targets()
-		if T.plant_active("--plant-lost-marker") and not targets.is_empty():
-			targets[0].at = seat
-		tracked = tracked and targets.size() == 1 and targets[0].what == "cockpit" and glass.is_visible_in_tree() \
-			and glass.global_position.distance_to(targets[0].at) < 0.01
-	_t.check("%d Hz the cockpit marker follows the glass through the last jaw movement" % hz, tracked and glass.scale.y < 0.32)
+		if T.plant_active("--plant-lost-marker"):
+			targets.append({"what": "cockpit", "at": seat})
+		var cargo = _boss.works.nearest(_game.player.shown_position(), 1)
+		tracked = tracked and glass.is_visible_in_tree() and (targets.is_empty() if cargo == null else
+			targets.size() == 1 and targets[0].what == "magnet" and cargo.global_position.distance_to(targets[0].at) < 0.01)
+	_t.check("%d Hz a scratch never draws a false cockpit target" % hz, tracked and glass.scale.y < 0.32)
 	_advance(hz, 0.15)
-	var parked: Array = ship.magnets.map(func(m): return m.global_position)
+	var parked: Array = []
+	var load = _boss.works.nearest(_game.player.shown_position(), 1)
+	if load != null:
+		parked.append(load.global_position)
 	for sweep in _boss.active_hazards():
 		if sweep.attack_id.begins_with("crane_"):
 			parked.erase(ship.magnets[int(sweep.attack_id.right(1))].global_position)
 	var dark: bool = not glass.is_visible_in_tree() and not _boss.plate_reading().open \
 		and _boss.plate_targets().map(func(m): return m.at) == parked
 	_advance(hz, 0.80)
-	_t.check("%d Hz the bowl goes cool for the opening and the warm light returns" % hz,
-		dim and dark and not lift.visible and not left.visible and _env.ambient_light_color.is_equal_approx(day) and _fill.light_color.is_equal_approx(fill))
+	_t.check("%d Hz the opening preserves the sky and daylight" % hz,
+		stable and dark and not lift.visible and not left.visible and _env.ambient_light_color.is_equal_approx(day) and _fill.light_color.is_equal_approx(fill))
 	await _open()
 	_advance(hz, 0.75)
 	var scar := split.is_visible_in_tree()
 	var centre := glass.global_position
-	await _hit()
+	for i in _boss.works.QUOTAS[1] - _boss.works.hits:
+		_boss.works.score(_boss.phase, _boss.works.mouth())
+	_advance(hz, 1.0 / hz)
 	_t.check("%d Hz the next opening carries the crack and goes dark on the breaking blow" % hz,
 		scar and not glass.is_visible_in_tree() and not _boss.plate_reading().open and _boss.chunks_left() == 3)
 	if T.plant_active("--plant-no-splinters"):
@@ -173,11 +177,11 @@ func _exercise(hz: int) -> void:
 		ejected != MotionPrefs.reduced_motion and free == ejected and not panes.is_visible_in_tree())
 	_boss.jump_to_phase(2)
 	_advance(hz, 0.80)
-	_t.check("%d Hz Furnace has a separate warm key and the vent caps are clear" % hz,
-		not lift.visible and _fill.light_color.r > _fill.light_color.b and _boss.plate_targets().size() == 3)
+	_t.check("%d Hz Furnace keeps daylight and all four quench vents are clear" % hz,
+		not lift.visible and _fill.light_color.is_equal_approx(fill) and _boss.works.vents.filter(func(v): return v.visible).size() == 4 and _boss.plate_targets().size() == 1)
 	_boss.exit_arena()
 	if T.plant_active("--plant-stuck-light"):
-		_env.ambient_light_color = cold
+		_env.ambient_light_color = Color.RED
 	_t.check("%d Hz removing the arena restores the stage lights" % hz,
 		_env.ambient_light_color.is_equal_approx(_stage_ambient) and _fill.light_color.is_equal_approx(_stage_fill))
 
@@ -194,30 +198,32 @@ func _notice(hud) -> Rect2:
 func _check_sightline() -> void:
 	var hud = _game.hud
 	hud.launch_card.hide()
+	# This places the words; the boss's arrival card would hold a message back while it speaks.
+	_game.presentation.flourish.stop_all()
 	hud.clear_toasts()
 	hud.confirm_kit("Kit taken", Icons.shape("diamond"), Color.WHITE)
 	var kit := await _notice(hud)
-	var centre: float = hud.piece_rects().top[2].get_center().x
-	if T.plant_active("--plant-centred-kit"):
-		kit.position.x = centre - kit.size.x * 0.5
-	_t.check("the kit stays clear while the objective is hidden", hud.kit_confirming() and not hud.objective_rect().has_area()
-		and kit.has_area() and kit.end.x < centre, "kit %s against the plate centre %.1f" % [kit, centre])
+	var diamonds: Rect2 = hud.piece_rects().top[2]
+	if T.plant_active("--plant-covered-kit"):
+		kit.position = diamonds.get_center()
+	_t.check("the kit clears the plate while the objective is hidden", hud.kit_confirming() and not hud.objective_rect().has_area()
+		and kit.has_area() and not kit.intersects(diamonds), "kit %s against %s" % [kit, diamonds])
 	hud.clear_toasts()
 	hud.toast_kind("scrap_lost")
 	var warning := await _notice(hud)
-	if T.plant_active("--plant-centred-toast"):
-		warning.position.x = centre - warning.size.x * 0.5
-	_t.check("the scrap toast leaves the centre of the boss plate clear", warning.has_area() and warning.end.x < centre,
-		"scrap toast %s against the plate centre %.1f" % [warning, centre])
+	if T.plant_active("--plant-covered-plate"):
+		warning.position = diamonds.get_center()
+	_t.check("the scrap toast leaves the boss plate clear", warning.has_area() and not warning.intersects(diamonds),
+		"scrap toast %s against %s" % [warning, diamonds])
 	hud.clear_toasts()
 	for size in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
 		hud.layout(size)
 		var top: Array = hud.piece_rects().top
 		var goal: Rect2 = top[0]
-		var meter: Rect2 = top[1]
+		var order: String = hud.objective_reading().id
 		var plate: Rect2 = top[2]
-		if T.plant_active("--plant-covered-glass"):
-			goal.position.x = plate.get_center().x - goal.size.x * 0.5
-		_t.check("%d wide the objective clears the lifted cockpit" % int(size.x), hud.objective_rect().has_area()
-			and goal.end.x <= plate.position.x and goal.position.y >= meter.end.y)
+		if T.plant_active("--plant-cockpit-order"):
+			order = "shoot_magnets"
+		_t.check("%d wide the objective leaves the plate clear and never orders a cockpit shot" % int(size.x), hud.objective_rect().has_area()
+			and order == "break_brindle" and not goal.intersects(plate), "%s %s against %s" % [order, goal, plate])
 	hud.layout(root.get_visible_rect().size)

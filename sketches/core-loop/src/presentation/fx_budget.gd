@@ -40,8 +40,6 @@ const ROWS := {
 		"const": "WORD_POOL", "worlds": "all", "what": "KRNK, EJECT and the other machine words"},
 	"landmark_beam": {"unit": "draws", "owner": "res://src/presentation/landmark_beam.gd",
 		"read": "beam_layers", "worlds": "all", "what": "the ancient beam's core and veil cylinders"},
-	"still_quads": {"unit": "draws", "owner": "res://src/presentation/world_fx/world_fx_specs.gd",
-		"read": "still_quads", "worlds": "all", "what": "still quads a set carries (the dam spray's rainbow); counted in every world as an upper bound"},
 	"water_mist": {"unit": "draws", "owner": "res://src/presentation/spillway_scenery.gd",
 		"read": "one", "worlds": "water", "what": "the falls' mist cards, batched into one mesh per scenery build"},
 	"sable_charge": {"unit": "particles", "owner": "res://src/presentation/charge_halo.gd",
@@ -85,11 +83,6 @@ static func ceiling(id: String) -> int:
 			return THERMAL_VIEWS
 		"beam_layers":
 			return BEAM_LAYERS
-		"still_quads":
-			var n := 0
-			for set_id in Specs.EXTRAS:
-				n += (Specs.EXTRAS[set_id] as Array).size()
-			return n
 		"one":
 			return 1
 	return 0
