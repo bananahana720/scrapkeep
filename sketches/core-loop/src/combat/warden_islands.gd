@@ -12,7 +12,7 @@ const RIDES := [Vector3(-67, 79, 45), Vector3(80, 50, 650), Vector3(-140, 50, 49
 const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0
-const FALL := 1.25
+const FALL := 2.2
 
 class Knots:
 	extends "res://src/combat/boss_posture.gd"
@@ -34,6 +34,8 @@ var _inside := false
 var _view: Moorings
 var _rig
 var _fall := 0.0
+var _last_eye := Vector3.ZERO
+var _launch := Vector3.ZERO
 var _swing := 0.0
 var _drop := 0.0
 var _wind := 0.0
@@ -53,7 +55,11 @@ func charge_allowed(_warden) -> bool:
 
 
 func mount_offset(_warden, _clock: float) -> Vector3:
-	return Vector3.DOWN * (_drop + 65.0 * pow(_fall / FALL, 2.0))
+	var t := minf(1.0, _fall / FALL)
+	# Leave in the direction of the hit, then fall beyond the gate with the loose chain.
+	var over_edge := Vector3.BACK * (222.0 - _last_eye.z)
+	var flight := _launch * (2.0 * t * (1.0 - t)) + over_edge * t * t
+	return _last_eye + flight - Vector3.UP * (_drop + 93.0 * pow(t, 5.0))
 
 
 func prepare_mount(w) -> void:
@@ -76,13 +82,18 @@ func step(w, delta: float) -> void:
 	var v: Vector3 = p.state.velocity
 	if _fall > 0.0:
 		_fall += delta
-		_view.eye.global_position = w.global_position
+		var t := minf(_fall / FALL, 1.0)
+		w.rotation = Vector3(-TAU * t, 0.0, PI * t)
+		_view.tumble(w.global_position, t)
 		if _fall >= FALL:
 			if is_instance_valid(_rig):
 				_rig.settle(w.terrain, p)
 			_pay(w)
 		return
 	var foot: Vector3 = FEET[cleared]
+	if cleared == FEET.size() - 1:
+		var toward: Vector3 = (slice_at(cleared, 84.0) - w.home).slide(Vector3.UP).normalized()
+		_last_eye = _last_eye.move_toward(toward * 18.0 + Vector3.UP * 3.0, delta * 12.0)
 	var near := at.distance_to(w.home) < 300.0
 	# The outward arc of the wheel and the flight away after a hit
 	# both pass above rope height. Only call the cut on the inbound leg.
@@ -102,7 +113,8 @@ func step(w, delta: float) -> void:
 	_swing = maxf(0.0, _swing - delta)
 	_stamp = maxf(0.0, _stamp - delta)
 	var down := open and (_on_foot or _swing <= 0.0)
-	_drop = move_toward(_drop, 15.0 if down or _stamp > 0.0 else 0.0, 16.0 * delta)
+	var reach := 15.0 + _last_eye.y if down or _stamp > 0.0 else 0.0
+	_drop = move_toward(_drop, reach, 16.0 * delta)
 	island_tilt_deg = move_toward(island_tilt_deg, 10.0 if open else 2.0 * cleared, delta * 7.0)
 	island_sink = move_toward(island_sink, 4.0 * (cleared + int(open)), delta * 2.0)
 	_view.pose(w.global_position, at, cleared, open, _stamp, _rig)
@@ -125,6 +137,7 @@ func step(w, delta: float) -> void:
 		_sound(w, "clank", at, 0.8)
 		return
 	open = true
+	_view.part_braid(cleared, at.y)
 	_swing = 4.5
 	_waiting = 0.0
 	tilt_away = (foot - w.home).slide(Vector3.UP).normalized()
@@ -156,6 +169,9 @@ func _strike(w, speed: float) -> void:
 	_waiting = 0.0
 	if cleared == FEET.size():
 		_fall = 0.001
+		var heading: Vector3 = w.target.planar_velocity().normalized()
+		_launch = heading * 92.0 + Vector3.BACK * 24.0
+		_view.break_chain(w.global_position)
 		_clear_marks()
 		if is_instance_valid(_rig):
 			_rig.detach_hand()

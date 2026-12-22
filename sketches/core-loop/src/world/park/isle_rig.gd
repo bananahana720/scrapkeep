@@ -1,6 +1,7 @@
 extends Node
 
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const TETHER := "tether"
@@ -48,6 +49,9 @@ var _from: Transform3D
 var _ground
 var _pilot
 var _road: StaticBody3D
+var _shade: Decal
+const CREST_AHEAD := 80.0
+const LIFT_TIME := 3.25
 
 
 static func attach(node: Node3D, tip_shape: CollisionShape3D = null) -> Node:
@@ -178,6 +182,24 @@ func tie_point(top: Vector3) -> Vector3:
 
 
 func allow_passage(body: PhysicsBody3D) -> void:
+	ClearViewProps.mark(landmark)
+	# A soft footprint follows the island. A decal projects down onto the bowl,
+	# including its uneven parts, without putting a surface under a rolling ball.
+	_shade = Decal.new()
+	_shade.name = "IslandShade"
+	var rim := GradientTexture2D.new()
+	rim.fill = GradientTexture2D.FILL_RADIAL
+	rim.fill_from = Vector2(0.5, 0.5)
+	rim.fill_to = Vector2(1.0, 0.5)
+	rim.gradient = Gradient.new()
+	rim.gradient.offsets = PackedFloat32Array([0.0, 0.76, 1.0])
+	rim.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	_shade.texture_albedo = rim
+	_shade.modulate = Color(0.065, 0.085, 0.16, 0.48)
+	_shade.size = Vector3(420, 74, 368)
+	_shade.top_level = true
+	landmark.add_child(_shade)
+	_shade.global_position = rest.origin + Vector3.DOWN * 150.0
 	if tip != null:
 		body.add_collision_exception_with(tip)
 
@@ -200,9 +222,14 @@ func _land(delta: float) -> void:
 	_release += delta
 	if _release <= 1.0:
 		return
-	var t := smoothstep(1.0, 5.0, _release)
+	var t := smoothstep(1.0, 1.0 + LIFT_TIME, _release)
+	if is_instance_valid(_shade):
+		_shade.global_position.z = rest.origin.z + smoothstep(1.0, 3.35, _release) * 400.0
+		if _release >= 3.35:
+			_shade.queue_free()
 	var end := rest
-	end.origin.y = _ground.height(rest.origin.x, rest.origin.z) + 6.0 - TIP_LOCAL.y
+	end.origin.z += CREST_AHEAD
+	end.origin.y = _ground.height(end.origin.x, end.origin.z) + 6.0 - TIP_LOCAL.y
 	landmark.transform = _from.interpolate_with(end, t)
 	tilt_deg = rad_to_deg(landmark.basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion()))
 	sink = rest.origin.y - landmark.position.y
@@ -226,7 +253,7 @@ static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
 	body.collision_mask = 0
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stations := range(-15, 34)
+	var stations := range(-33, 16)
 	var lanes := range(-24, 25, 2)
 	var samples := PackedVector2Array()
 	for i in stations:
@@ -237,7 +264,7 @@ static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
 	var start := 0
 	for i in stations:
 		var z: float = 4.0 * i
-		var rise := 1.0 - smoothstep(0.0, 60.0 if z < 0.0 else 132.0, absf(z))
+		var rise := 1.0 - smoothstep(0.0, 132.0 if z < 0.0 else 60.0, absf(z))
 		var row := PackedVector3Array()
 		var middle := heights[start + lanes.find(0)]
 		var clearance := 1.0

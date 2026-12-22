@@ -69,6 +69,12 @@ func _pass(hz: int) -> void:
 	if not t.check("park uses the braid fight", driver is Islands):
 		world.free()
 		return
+	var moorings := hand.get_node("Moorings")
+	if T.plant_active("--plant-rope"):
+		moorings.get_node("Braid3").hide()
+	var seen := moorings.find_children("Braid*", "Node3D", false, false).filter(func(rope): return rope.visible)
+	t.eq("three distinct ropes are visible", seen.size(), 3)
+	await _climb(player, hz)
 	hand.apply_posture_hit({"gain": 999.0, "shatter": true, "dealt": hand.max_hp})
 	hand.take_damage(hand.max_hp)
 	t.eq("a closed eye cannot be skipped", hand.chunks_left(), 3)
@@ -91,6 +97,8 @@ func _pass(hz: int) -> void:
 		t.check("rope %d exposes the eye at %d Hz" % [i + 1, hz], driver.open)
 		for tick in hz:
 			await physics_frame
+		if T.plant_active("--plant-bowl"):
+			deck.rotation.x = 0.03
 		t.check("bowl stays still while island tilts", deck.global_transform == still and rig.tilt_deg > 0.0)
 		player.reset_to(hand.global_position, roll)
 		for tick in 3:
@@ -98,11 +106,54 @@ func _pass(hz: int) -> void:
 		t.eq("one contact per rope", driver.cleared, i + 1)
 		t.check("contact keeps the roll", player.state.velocity.dot(roll.normalized()) > 20.0)
 	player.reset_to(Vector3(-55, 47, 520))
-	for tick in hz * 7:
+	for tick in hz:
+		await physics_frame
+	t.check("the broken hand goes ahead of the pilot", is_instance_valid(hand) and hand.global_position.z > 565.0)
+	for tick in hz * 6:
 		await physics_frame
 	t.check("released hand leaves the stage", not is_instance_valid(hand))
 	t.check("stationary deck after release", deck.global_transform == still)
 	t.near("keel meets the road", rig.tip_point().y, 52.0, 0.1)
-	t.check("road has a collision surface", island.get_node_or_null("KeelRoad") is StaticBody3D)
+	t.check("the road lands toward the gate", rig.tip_point().z > 560.0 and rig.tip_point().z < 665.0)
+	var road := island.get_node_or_null("KeelRoad")
+	if t.check("road has a collision surface", road is StaticBody3D):
+		if T.plant_active("--plant-road"):
+			road.collision_layer = 0
+		await _roll_out(player, hz)
 	world.free()
 	await physics_frame
+
+
+func _climb(player: Player, hz: int) -> void:
+	for point in [Vector3(-135, 47, 490), Vector3(85, 47, 645), Vector3(0, 47, 420)]:
+		player.reset_to(point)
+		for tick in 6:
+			await physics_frame
+		player.source.press = {"jump_pressed": true}
+		player.source.hold = {"jump_held": not T.plant_active("--plant-lift")}
+		var high := 0.0
+		for tick in hz * 4:
+			await physics_frame
+			high = maxf(high, player.shown_position().y)
+			if high >= 76.0:
+				break
+		t.check("a way up within four seconds", high >= 76.0, "%s peaked at %.2f" % [point, high])
+		player.source.hold = {}
+
+
+func _roll_out(player: Player, hz: int) -> void:
+	player.reset_to(Vector3(0, 47.1, 450), Vector3.BACK * 18.0)
+	player.drive_basis = Basis.looking_at(Vector3.BACK)
+	player.source.hold = {"move": Vector2(0, 1)}
+	var high := 0.0
+	var slowest := INF
+	var at := player.shown_position()
+	for tick in hz * 18:
+		await physics_frame
+		at = player.shown_position()
+		high = maxf(high, at.y)
+		slowest = minf(slowest, player.state.velocity.z)
+		if at.z >= 660.0 or at.z < 430.0:
+			break
+	t.check("roll over the crest to the gate without a stop", high >= 52.6 and at.z >= 660.0 and absf(at.x) < 10.0 and slowest > 0.0,
+			"peak %.2f, low speed %.2f, exit %s" % [high, slowest, at])
