@@ -64,11 +64,11 @@ void fragment() {
 		finish = mix(finish, vec3(0.37, 0.39, 0.35), chips * 0.72);
 		finish *= CONCRETE_VALUE_GAIN;
 		float graphic_crack = (1.0 - smoothstep(0.0, 0.08, abs(env_noise3(wp * 2.1) - 0.5))) * smoothstep(0.42, 0.72, wash) * (1.0 - weights.y) * 0.14;
-		finish *= (0.82 + board_grain + micro * 0.08 - plank_seam * 0.18 - tie_drip * 0.18 - streaks * 0.22 - silt_blotch * 0.10 - graphic_crack);
+		finish *= foot_ao * (0.82 + board_grain + micro * 0.08 - plank_seam * 0.18 - tie_drip * 0.18 - streaks * 0.22 - silt_blotch * 0.10 - graphic_crack);
 		finish = env_top_dust(finish, world_normal.y, 0.36);
 		finish = env_compress_midtone(finish, ENV_VALUE_DESAT, 0.25, ENV_VALUE_COMPRESS);
 		relief = aggregate * 0.019 - seams * 0.032 - plank_seam * 0.018 - holes * 0.036 - chips * 0.016 - graphic_crack * 0.08 - streaks * 0.006 + micro * 0.005;
-		ao_val = clamp((1.0 - seams * 0.25 - plank_seam * 0.15 - holes * 0.28 - streaks * 0.14 - graphic_crack) * foot_ao, 0.46, 1.0);
+		ao_val = clamp((1.0 - seams * 0.25 - plank_seam * 0.15 - holes * 0.28 - streaks * 0.14 - graphic_crack) * mix(0.74, 1.0, foot_ao), 0.46, 1.0);
 		ROUGHNESS = clamp(0.95 - streaks * 0.10 - (1.0 - foot_ao) * 0.10 + micro * 0.04, 0.76, 0.98);
 		METALLIC = 0.0;
 	} else {
