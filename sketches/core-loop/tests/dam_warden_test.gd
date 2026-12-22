@@ -30,6 +30,11 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_sight_lines()
+	var bulb := game.beacon.get_node("FresnelCore") as MeshInstance3D
+	# The centre ride passes within a metre of this bulb at full charge.
+	var clear_to := bulb.visibility_range_begin - bulb.visibility_range_begin_margin
+	t.check("lit beacon clears the eight metre chase boom in both directions",
+		clear_to >= 8.0 and bulb.visibility_range_begin_margin > 0.0 and bulb.visibility_range_begin <= 12.0)
 	var w = game.flow.warden
 	var d = w.mount_driver
 	t.check("Dam row selects its own driver", d is Dam and w.chunks_left() == 3)
