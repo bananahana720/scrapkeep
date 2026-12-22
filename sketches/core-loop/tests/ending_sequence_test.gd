@@ -171,7 +171,7 @@ func _set_space(down: bool) -> void:
 func _force_win() -> void:
 	_game.flow._set_state(_game.flow.BOSS)
 	_game.events.boss_defeated.emit()
-	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + 0.01)
+	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + _game.flow.victory_veil + _game.flow.WIN_TELL_CAP + 0.01)
 
 
 func _before_sequence(won: bool) -> void:

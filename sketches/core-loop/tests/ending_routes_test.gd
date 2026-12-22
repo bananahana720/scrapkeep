@@ -21,7 +21,7 @@ func _run() -> void:
 	_game.flow._set_state(_game.flow.BOSS)
 	_game.events.boss_defeated.emit()
 	_t.eq("END-2 non-final boss keeps victory beat", _game.flow.state_name(), "victory")
-	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + 0.01)
+	_game.flow.physics_step(_game.flow.VICTORY_SECONDS + _game.flow.victory_veil + _game.flow.WIN_TELL_CAP + 0.01)
 	_t.eq("END-2 non-final boss advances to next stage", _game.flow.state_name(), "stage")
 	_t.eq("END-2 next world", _game.run.world, 2)
 	_t.check("END-2 non-final win has no ending", not _game.screens.ending_open())

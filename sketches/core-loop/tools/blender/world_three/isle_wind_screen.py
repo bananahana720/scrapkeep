@@ -34,9 +34,9 @@ def build():
         w3.rope_coil(foot, "tarred_rope", (sx, 3.55, 0.0), r_major=0.14, r_tube=0.036, turns=2, axis="y")
     cbox(foot, "ash_beam", (4.76, 0.18, 0.22), (0.0, 3.68, 0.0), w3.C_DECK_LT, ch=0.02)
     cbox(foot, "ash_beam", (4.76, 0.18, 0.22), (0.0, 0.55, 0.0), w3.C_DECK_DK, ch=0.02)
-    # Bleached sailcloth screen with one woven madder stripe
+    # Weathered unbleached sailcloth wind screen (zero red/white candy stripe!)
     w3.canvas_sheet(foot, "canvas", (-2.12, 0.62, 0.0), (2.12, 0.62, 0.0), (2.12, 3.60, 0.0), (-2.12, 3.60, 0.0),
-                    thick=0.09, sag=0.16, nx=6, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 0, -1))
+                    thick=0.09, sag=0.16, nx=6, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 0, -1))
     # Bronze grommets along top & bottom edges
     for gx in (-1.6, -0.8, 0.0, 0.8, 1.6):
         w3.grommet(foot, (gx, 3.52, 0.06), rot=(math.pi / 2, 0, 0), r_out=0.10, thick=0.08, slot="cast_bronze")

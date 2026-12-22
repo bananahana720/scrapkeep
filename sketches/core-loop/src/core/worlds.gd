@@ -18,9 +18,9 @@ const ENDING_LOG_3 := [
 ]
 
 const ROWS := [
-	{"id": 1, "name": "Spillway Works", "boss": "brindle", "final": false, "scenery": "spillway_scenery", "world_one_rules": true, "ending_log": ENDING_LOG_1, "hotwire_cap": 1, "panel_drop": {"chance": 0.32, "pity": 0.06}},
-	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_keep_time_keys": ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"], "park_proto_variants": true},
-	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
+	{"id": 1, "name": "Spillway Works", "boss": "brindle", "final": false, "scenery": "spillway_scenery", "world_one_rules": true, "sign": "steel", "ending_log": ENDING_LOG_1, "hotwire_cap": 1, "panel_drop": {"chance": 0.32, "pity": 0.06}},
+	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "sign": "boards", "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_keep_time_keys": ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"], "park_proto_variants": true},
+	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "sign": "pennant", "wind": Vector3(110, 0, -30), "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
 ]
 
 const BOSSES := {
@@ -34,7 +34,7 @@ const BOSSES := {
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
-		"victory": "The Mind is quiet.", "stamp": "HIRED", "finale_lift_semitones": 2,
+		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
 		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
 }
 
@@ -69,6 +69,11 @@ const LOOK_CONTRAST := {
 	"waking": 1.10,
 	"mind": 1.08,
 }
+
+
+# The phase in which a boss's band leaves the stage, or 0.
+static func boss_quiet_phase(boss_id: String) -> int:
+	return int(BOSSES.get(boss_id, {}).get("quiet_phase", 0))
 
 
 static func boss_finale_lift(boss_id: String) -> int:

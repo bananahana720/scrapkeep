@@ -105,6 +105,10 @@ func _lap_begins() -> void:
 	_t.check("the fly-over is gone", not is_instance_valid(_game.screens.ending_sequence))
 	print("victory_lap_test: %d fight nodes before the win" % _hazards_before)
 	_t.check("the ride has its hole", is_instance_valid(_lap) and _lap.crater != null)
+	# The pictures before the lap load other worlds' scans; without its own the floor draws as snow.
+	var dressing: Node = _lap.find_child("Dressing", true, false)
+	_t.check("the hole is drawn in its own scans as the ride starts",
+		dressing != null and dressing.holds_surface())
 	_t.check("the arena and its Warden are gone", not _arena_live())
 	_t.check("the run is won when the lap starts", _game.flow.run_won and _game.run.over)
 	_t.check("no Continue survives the win", _game.flow.saved_run().is_empty())

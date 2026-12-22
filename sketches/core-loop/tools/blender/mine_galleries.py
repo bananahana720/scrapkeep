@@ -12,6 +12,7 @@ import sys
 
 import bmesh
 from mathutils import Vector
+from mathutils.geometry import intersect_point_quad_2d
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common
@@ -119,6 +120,10 @@ SINK = {
         (-425, -569, 92, 56),
         (484, 22, 72, 78),
         (-362, 319, 72, 63),
+        # Narrow chimneys (no width: the one plate overhead) light the drop, the lamp road and the tube mouth.
+        (-246, -614, 0, 0),
+        (-188, -456, 0, 0),
+        (0, -355, 0, 0),
     ],
     "drifts": [
         (-634, -704),
@@ -186,6 +191,7 @@ def salt(rock, rng, points, tint, gain=1):
 def vault(rock, floor, vents, beds, rng):
     """Broken plies around open skylights, with a wall of slumped beds beyond the arena."""
     rows = []
+    chimneys = {}
     for j in range(43):
         row = []
         for i in range(43):
@@ -202,7 +208,16 @@ def vault(rock, floor, vents, beds, rng):
             if i and j:
                 corners = [rows[-1][i - 1], rows[-1][i], row[i], row[i - 1]]
                 mid = sum((v.co for v in corners), Vector()) * 0.25
-                if not any(((mid.x - a) / w) ** 2 + ((mid.y + b) / d) ** 2 < 1 for a, b, w, d in vents):
+                flat = [c.co.xy for c in corners]
+                over = [
+                    (a, b)
+                    for a, b, w, _ in vents
+                    if w == 0 and intersect_point_quad_2d(Vector((a, -b)), *flat)
+                ]
+                if over:
+                    chimneys.update(dict.fromkeys(corners, over[0]))
+                    rng.choice(beds), rng.uniform(0.79, 1.03)  # keep the draws of the plate that is not laid
+                elif not any(w and ((mid.x - a) / w) ** 2 + ((mid.y + b) / d) ** 2 < 1 for a, b, w, d in vents):
                     salt(rock, rng, corners, rng.choice(beds))
         rows.append(row)
     # Build a separate succession of shelves down the outer wall and up the chimneys.
@@ -211,6 +226,7 @@ def vault(rock, floor, vents, beds, rng):
             rock.bm.verts.remove(v)
     edges = [e.link_loops[0] for e in rock.bm.edges if e.is_boundary]
     profile = {}
+    spare = Random(355)  # chimney walls draw apart, so cutting one moves nothing else in the gallery
     for e in edges:
         v = e.vert
         x, y, h = v.co
@@ -230,16 +246,22 @@ def vault(rock, floor, vents, beds, rng):
         else:
             offsets = [(0, 0), (-6, 0.11), (-8, 0.24), (9, 0.29), (16, 0.68), (31, 1.0)]
             a, b, _, _ = min(vents, key=lambda u: hypot(x - u[0], y + u[1]))
+            if v in chimneys:
+                # A chimney is seen only from far below: three rock courses, inside the vault's triangle budget.
+                offsets = [(0, 0), (5, 0.11), (12, 0.29), (31, 1.0)]  # never leans in over the daylight
+                a, b = chimneys[v]
             outward = Vector((x - a, y + b, 0)).normalized()
             drop = 87
+        draw = spare if v in chimneys else rng
         profile[v] = [v]
         for inset, frac in offsets[1:]:
-            p = v.co + outward * (inset + rng.uniform(-5, 5)) + UP * (drop * frac + rng.uniform(-5, 6))
+            p = v.co + outward * (inset + draw.uniform(-5, 5)) + UP * (drop * frac + draw.uniform(-5, 6))
             profile[v].append(rock.bm.verts.new(p))
     for e in edges:
         a, b = profile[e.vert], profile[e.link_loop_next.vert]
+        draw = spare if e.vert in chimneys else rng
         for i in range(1, len(a)):
-            salt(rock, rng, [b[i - 1], a[i - 1], a[i], b[i]], beds[(3 * i + rng.randrange(3)) % len(beds)])
+            salt(rock, draw, [b[i - 1], a[i - 1], a[i], b[i]], beds[(3 * i + draw.randrange(3)) % len(beds)])
     bmesh.ops.triangulate(rock.bm, faces=rock.bm.faces[:], quad_method="FIXED")
 
 
@@ -266,8 +288,45 @@ def buttress(rock, rng, root, foot, width, beds):
     salt(rock, rng, base, beds[-1])
 
 
+def _hanging_column_cluster(rock, rng, cap_pt, drop_len, width, beds):
+    """Tightly packed hanging 5- and 6-sided basalt columns grown down from the ceiling vault."""
+    # Build concentric rings of tightly packed prismatic shafts, tall in center, stepped shorter outward.
+    hex_dx = width * 0.24
+    hex_dz = hex_dx * 0.8660254
+    slots = []
+    for iz in range(-2, 3):
+        off = hex_dx * 0.5 if (iz % 2) else 0.0
+        for ix in range(-2, 3):
+            ox = ix * hex_dx + off
+            oz = iz * hex_dz
+            dist = hypot(ox, oz) / max(0.5, width * 0.56)
+            if dist <= 1.02:
+                slots.append((ox, oz, dist))
+    for ox, oz, dist in slots:
+        sides = 5 if rng.random() < 0.28 else 6
+        rad = hex_dx * rng.uniform(0.52, 0.59)
+        ang0 = rng.uniform(0.0, tau)
+        col_drop = drop_len * max(0.14, (max(0.0, 1.0 - dist * dist) ** 1.35)) * rng.uniform(0.76, 1.12)
+        top_z = cap_pt.z + 6.0
+        bot_z = cap_pt.z - col_drop
+        mid_z = top_z - (top_z - bot_z) * rng.uniform(0.45, 0.72)
+        tilt_x = rng.uniform(-0.14, 0.14)
+        tilt_y = rng.uniform(-0.14, 0.14)
+        tint = beds[rng.randrange(len(beds))]
+        poly = [(cos(ang0 + k * tau / sides) * rad, sin(ang0 + k * tau / sides) * rad) for k in range(sides)]
+        r_top = [rock.bm.verts.new(Vector((cap_pt.x + ox + px * 1.08, cap_pt.y + oz + py * 1.08, top_z))) for px, py in poly]
+        r_mid = [rock.bm.verts.new(Vector((cap_pt.x + ox + px, cap_pt.y + oz + py, mid_z))) for px, py in poly]
+        r_bot = [rock.bm.verts.new(Vector((cap_pt.x + ox + px * 0.94, cap_pt.y + oz + py * 0.94, bot_z + px * tilt_x + py * tilt_y))) for px, py in poly]
+        for k in range(sides):
+            k1 = (k + 1) % sides
+            salt(rock, rng, [r_top[k], r_top[k1], r_mid[k1], r_mid[k]], tint, 1.0)
+            salt(rock, rng, [r_mid[k], r_mid[k1], r_bot[k1], r_bot[k]], tint, 0.88)
+        salt(rock, rng, r_bot, beds[-1], 0.82)
+        salt(rock, rng, r_top[::-1], beds[0], 0.75)
+
+
 def seam(rock, floor, ceiling, rng, roots, beds, glows, holder):
-    """Grow dense fans off real contacts. A spill socket sits amongst the fractured blue tips."""
+    """Grow dense fans off real contacts. For basalt, build tightly packed hanging column clusters."""
     for i, (x, z) in enumerate(roots):
         # Find the rim if the line goes through a skylight.
         for j in range(55):
@@ -289,6 +348,15 @@ def seam(rock, floor, ceiling, rng, roots, beds, glows, holder):
         foot = start + UP * rng.uniform(10, 22)
         foot.z = min(foot.z, top.z - 10)
         cap = top + UP * 19
+        if beds == BASALT:
+            # Hanging packed basalt column clusters grown from the ceiling, never lonely bulbous lumps.
+            drop_len = max(24.0, (cap.z - foot.z) * rng.uniform(0.75, 1.05))
+            _hanging_column_cluster(rock, rng, cap, drop_len, w * 1.15, beds)
+            n = foot + site(-0.07, -0.35, 0.06) * w
+            glows.append((n + site(-2, -6, -6), w * 2.4))
+            if i % 3 != 2:
+                common.empty("OreLode_%02d" % i, n - UP * 6, holder)
+            continue
         buttress(rock, rng, cap, foot, w, beds)
         for k in range(2):
             side = site((-1 if k else 1) * 0.79, rng.uniform(-0.5, 0.52), 0.12) * w

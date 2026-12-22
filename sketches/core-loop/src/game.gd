@@ -215,6 +215,7 @@ var screens
 var radio_deck
 var launch_take
 var opening
+var _hands_on := false
 var _first_control_said := false
 var camp_hub:
 	get:
@@ -1714,7 +1715,9 @@ func _physics_process(delta: float) -> void:
 	_step_frozen_targets(delta)
 	player.drive_basis = camera.yaw_basis()
 	flow.physics_step(delta)
-	if flow.in_play():
+	if _hands_on != flow.hands_on():
+		_on_flow_changed(flow.state_name())
+	if flow.hands_on():
 		if not _first_control_said and keyboard != null and not bot_driven:
 			_say_first_control()
 		aim_along(camera.aim_origin(), camera.aim_forward())
@@ -1957,18 +1960,19 @@ func notes_held() -> bool:
 	return _notes_held
 
 
-func _ceremony_holding() -> bool:
-	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
-	return is_instance_valid(ceremony) and ceremony.holding()
-
-
+# The trophy takes the next key, so the notes never open on top of it.
 func notes_blocked() -> bool:
+	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
+	return _shop_pausing() or (is_instance_valid(ceremony) and ceremony.active())
+
+
+func _shop_pausing() -> bool:
 	var shop := get_node_or_null("Workshop")
-	return (shop != null and shop.pausing()) or _ceremony_holding()
+	return shop != null and shop.pausing()
 
 
 func pause_wanted() -> bool:
-	return _pause_toggled or _notes_held or notes_blocked() or (launch_take != null and launch_take.settling)
+	return _pause_toggled or _notes_held or _shop_pausing() or (launch_take != null and launch_take.settling)
 
 
 # A counter takes controls without stopping time. A start card can take just the pointer.
@@ -1976,10 +1980,10 @@ func sync_holds() -> void:
 	if is_inside_tree():
 		get_tree().paused = _dev_frozen or pause_wanted()
 	var shop := get_node_or_null("Workshop")
-	var controls: bool = (shop != null and shop.held()) or _ceremony_holding()
+	var controls: bool = shop != null and shop.held()
 	set_meta("menu_held", _menu_held or controls or (shop != null and shop.pointer_held()))
 	if keyboard != null and not keyboard.walk:
-		keyboard.enabled = flow != null and flow.in_play() and not controls
+		keyboard.enabled = flow != null and flow.hands_on() and not controls
 
 
 func freeze_for_dev(on: bool) -> void:
@@ -2002,7 +2006,8 @@ func _on_flow_changed(_state: String) -> void:
 		_restore_title()
 	if _state != "class_select":
 		_pending_pilot = -1
-	var playing: bool = flow.in_play()
+	var playing: bool = flow.hands_on()
+	_hands_on = playing
 	if keyboard != null:
 		keyboard.walk = false
 	sync_holds()
@@ -2486,7 +2491,7 @@ func set_menu_held(held: bool) -> void:
 
 
 func recapture_mouse() -> void:
-	capture_mouse(flow.in_play() and not menu_held() and not pause_wanted())
+	capture_mouse(flow.hands_on() and not menu_held() and not pause_wanted())
 
 
 func _input(event: InputEvent) -> void:

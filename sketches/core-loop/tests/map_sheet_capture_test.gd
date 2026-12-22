@@ -11,6 +11,9 @@ extends SceneTree
 # drawn box and the fog-proof check run on small built nodes.
 # A headless child run of the tool exits 2 before it builds a game.
 
+const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
+const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
 const T := preload("res://tests/support/t.gd")
 const Tool := preload("res://tools/map_sheet_capture.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -40,9 +43,13 @@ func _run() -> void:
 			continue
 		var bake := ParkGraphTool.load_bake("res://assets/park/" + map_id)
 		var node: Node3D = _recipes.place_landmark(park, holder, Terrain._park_floor_at.bind(bake["ground"], bake["holes"], bake["under"]))
-		var beam = node.get_node_or_null("AncientBeam") if node != null else null
-		if not t.check("%s carries its beam" % map_id, beam != null):
+		if not t.check("%s places its landmark" % map_id, node != null):
 			continue
+		# No park lights a beam any more, so the pose study raises its own over the landmark.
+		var foot = node.get_meta(RecipeProps.BEAM_ROOT) if node.has_meta(RecipeProps.BEAM_ROOT) \
+			else LandmarkProxy.BEAM_ROOT.get(String(park["landmark"]["kind"]))
+		var beam: Node3D = LandmarkBeam.make(node, node.transform * (foot as Vector3), float(park["landmark"]["sight_top"][1]),
+			float(park["landmark"]["warden"]["anchor"][1]))
 		var axis := Vector2(beam.bottom.x, beam.bottom.z)
 		_beam_poses(map_id, graph, park, axis, beam.bottom.y)
 		_fight_poses(map_id, graph, axis)

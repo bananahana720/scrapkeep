@@ -7,6 +7,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const GroundMark := preload("res://src/combat/ground_mark.gd")
 const BatchPool := preload("res://src/combat/threat_batch_pool.gd")
 
 enum Type { INSTANT, WAVE, PROJECTILE, LANE }
@@ -1458,7 +1459,6 @@ class Painter:
 	var _batched := {}
 	var _layer_tints := {}
 	var _exact_heights := {}
-	var _coarse_heights := {}
 	var _ground_planar := false
 	var _plane_fit_done := false
 	var _plane_cx := 0.0
@@ -1815,7 +1815,6 @@ class Painter:
 
 	func invalidate_ground() -> void:
 		_exact_heights.clear()
-		_coarse_heights.clear()
 		_ground_planar = false
 		_plane_fit_done = false
 
@@ -1918,8 +1917,7 @@ class Painter:
 			pool.submit_tris(info["key"], info["id"], packed, int(info["verts"]) / 3, kind, stripes, priority, soft, sort_off, cfg)
 			info["submitted"] = true
 
-	# Adjacent triangles and stacked warning layers share floor samples. Keep
-	# the original vertex order, including the last write to each coarse cell.
+	# Adjacent triangles and stacked warning layers share floor samples. Keep vertex order.
 	func _sample_heights(all: Array, layers: Array, cache: bool) -> PackedFloat64Array:
 		var indices := {}
 		var keys := PackedVector2Array()
@@ -1948,7 +1946,6 @@ class Painter:
 			if cache:
 				var pt := keys[idx]
 				_exact_heights[pt] = heights[idx]
-				_coarse_heights[Vector2i(roundi(pt.x), roundi(pt.y))] = heights[idx]
 		return result
 
 	func _paint_batched(all: Array, layers: Array, is_motion: bool) -> void:
@@ -1956,6 +1953,8 @@ class Painter:
 		if pool == null:
 			return
 		var shown := visible and is_visible_in_tree()
+		if is_motion and not _ground_planar:
+			_exact_heights.clear()
 		var batch_ys := PackedFloat64Array()
 		if not flat_ground and not _ground_planar and ground_many.is_valid():
 			batch_ys = _sample_heights(all, layers, true)
@@ -2084,29 +2083,16 @@ class Painter:
 					if not ground_checked:
 						ground_checked = true
 						has_ground = ground.is_valid()
-					if is_motion:
-						for k in mlen:
-							var v := mtris[k]
-							var ck := Vector2i(roundi(v.x), roundi(v.z))
-							var h: float
-							if _coarse_heights.has(ck):
-								h = float(_coarse_heights[ck])
-							else:
-								h = float(ground.call(Vector3(v.x, floor_y, v.z))) if has_ground else floor_y
-								_coarse_heights[ck] = h
-							verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
-					else:
-						for k in mlen:
-							var v := mtris[k]
-							var key := Vector2(v.x, v.z)
-							var h: float
-							if _exact_heights.has(key):
-								h = float(_exact_heights[key])
-							else:
-								h = float(ground.call(Vector3(v.x, floor_y, v.z))) if has_ground else floor_y
-								_exact_heights[key] = h
-								_coarse_heights[Vector2i(roundi(v.x), roundi(v.z))] = h
-							verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
+					for k in mlen:
+						var v := mtris[k]
+						var key := Vector2(v.x, v.z)
+						var h: float
+						if _exact_heights.has(key):
+							h = float(_exact_heights[key])
+						else:
+							h = float(ground.call(Vector3(v.x, floor_y, v.z))) if has_ground else floor_y
+							_exact_heights[key] = h
+						verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
 				if not fill_single:
 					for k in mlen:
 						colors[write + k] = tone
@@ -2148,6 +2134,8 @@ class Painter:
 		return pool.alloc_entry_id()
 
 	func paint(all: Array, layers: Array) -> void:
+		if not flat_ground and not _ground_planar and ground.is_valid():
+			all = GroundMark.new().fit(all, ground, ground_many, lift)
 		if batching_enabled and is_inside_tree():
 			var driven_list: Array = []
 			var batch_list: Array = []

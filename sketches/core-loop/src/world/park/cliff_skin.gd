@@ -34,7 +34,7 @@ func start(map_id: String, threaded: bool) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_paint.shader = load(ROCK)
 	_path = "res://assets/park/%s/cliffs.res" % map_id
-	if threaded:
+	if threaded and ResourceLoader.exists(_path):
 		BackgroundLoads.request(_path)
 	else:
 		_pack = load(_path)

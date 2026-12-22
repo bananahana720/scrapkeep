@@ -34,7 +34,6 @@ const Terrain := preload("res://src/world/terrain.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
-const Kinds := preload("res://src/core/event_kinds.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 
 const MAP := "park_flume"
@@ -289,34 +288,19 @@ func reactor_event_pins() -> void:
 	var registered := []
 	for state in world.events._park_states:
 		registered.append(state.row.id)
-	t.check("real stage registers the reactor", registered.has("annex_reactor_blow"))
-	var facts_seen := []
-	var times := {}
+	t.check("no second hazard on a pump break", not registered.has("annex_reactor_blow"))
+	t.check("the head gate remains", registered.has("head_gate_sluice"))
 	t.check("unknown cue control rejected", MusicRows.cue("flume_missing_cue_control").is_empty())
-	var reactor_live_at_land := false
-	var ball: Vector3 = game.player.ball_position()
-	for step in 2400:
-		var context := {"clock_tier": 2, "grounded": false, "bar_s": 240.0 / 172.0, "bar_origin_s": 0.0,
-			"warden_phases": ["chunk_2"] if step == 0 else []}
-		var facts: Array = world.events.advance(0.05, ball, Vector3.ZERO, context)
-		world._publish(facts)
+	var context := {"clock_tier": 2, "grounded": false, "bar_s": 240.0 / 172.0, "bar_origin_s": 0.0,
+		"warden_phases": ["chunk_2"]}
+	var fallout := false
+	for step in 160:
+		var facts: Array = world.events.advance(0.05, game.player.shown_position(), Vector3.ZERO, context)
 		for fact in facts:
-			if fact.id != "annex_reactor_blow":
-				continue
-			print("[flume event] ", JSON.stringify(fact))
-			if fact.has("fact"):
-				facts_seen.append(fact.fact)
-				times[fact.fact] = fact.time_s
-			if fact.kind == "started" and fact.id == "annex_reactor_blow":
-				var active: Dictionary = world.event_families.industrial.active.get(fact.id, {})
-				reactor_live_at_land = not active.is_empty() and active.hazard.is_live() and world.events.route_open("annex_ramp_line")
-		if times.has("reactor_landed"):
-			break
-	for spec in [["reactor_overload", "reactor_landed", 5.0]]:
-		t.check(spec[0] + " telegraph and land facts", facts_seen.count(spec[0]) == 1 and facts_seen.count(spec[1]) == 1)
-		t.check(spec[0] + " authored lead", float(times.get(spec[1], -1000.0)) - float(times.get(spec[0], 0.0)) >= float(spec[2]))
-		t.check(spec[0] + " presentation uses common kind records", not Kinds.world_row(spec[0]).is_empty() and not Kinds.world_row(spec[1]).is_empty())
-	t.check("reactor fallout and annex route at land", reactor_live_at_land)
+			if fact.id == "annex_reactor_blow":
+				fallout = true
+		context.warden_phases.clear()
+	t.check("second break keeps annex open without fallout", not fallout and world.events.route_open("annex_ramp_line"))
 	game.free()
 
 

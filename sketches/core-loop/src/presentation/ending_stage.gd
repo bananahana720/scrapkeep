@@ -11,6 +11,8 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const SeatedPose := preload("res://src/presentation/seated_pose.gd")
 const WasherMesh := preload("res://src/core/washer_mesh.gd")
+const EndingPlaces := preload("res://src/presentation/ending_places.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const FIGURE_SCALE := 2.4
@@ -32,54 +34,50 @@ const SEAT_HIGH := 0.62
 # pilot: who is there if this run got them out, sitting on a crate of the "seat" surface because every
 # pilot clip is seated. subject: the point the picture is of.
 const ROWS := {
-	1: {"subject": Vector3(0.0, 6.0, 26.0), "pilot": "runner_gunner", "freed_at": Vector3(1.9, 0.0, 4.4), "seat": "concrete",
+	1: {"place": "spillway", "subject": Vector3(0.0, 6.0, 26.0), "pilot": "runner_gunner", "freed_at": Vector3(1.9, 0.0, 4.4), "seat": "concrete",
 		"ball": [Vector3(-6.2, 0.0, 5.2), Vector3(-1.4, 0.0, 3.8)],
 		"camera": [Vector3(-0.9, 3.0, -8.0), Vector3(0.5, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("3f6cb4"), "horizon": Color("f6bd8c"), "sun": Color("ffcf98"), "sun_energy": 1.05,
 			"sun_rotation": Vector3(-24.0, -138.0, 0.0), "ambient": Color("8a94c8"), "ambient_energy": 0.46,
-			"fog": Color("d8a98c"), "haze": 0.0036},
+			"fog": Color("d8a98c"), "haze": 0.0013},
 		"paint": {"concrete": "concrete", "sluice_iron": "iron", "timber": "timber", "brick": "brick", "works_paint": "teal",
-			"ot_metal": "iron", "ot_oxide": "teal"},
+			"ot_metal": "iron", "ot_oxide": "teal", "enamel": "dam", "steel": "iron"},
 		"pieces": [["world_one/overtime_sluice_wheel", Vector3(-8.6, 0.0, 11.5), 0.45, 1.0],
-			["park/intake_headworks", Vector3(0.0, 0.0, 44.0), 0.0, 0.62],
-			["world_one/works_sluice", Vector3(24.0, 0.0, 42.0), 2.6, 0.8],
-			["world_one/works_derrick", Vector3(-38.0, 0.0, 66.0), 1.9, 0.9],
-			["park/surge_pylon_28", Vector3(36.0, 0.0, 74.0), 1.57, 0.8],
-			["park/dam_pool_rock", Vector3(-25.0, -1.2, 46.0), 0.7, 0.55],
-			["park/dam_pool_rock", Vector3(52.0, -1.2, 88.0), 2.1, 1.2],
-			["park/landmark_dam", Vector3(8.0, -6.0, 215.0), 3.14159, 0.5]],
+			["world_one/works_derrick", Vector3(-46.0, 0.0, 74.0), 1.9, 0.9],
+			["park/landmark_dam", Vector3(4.0, -4.0, 168.0), 3.14159, 0.46]],
 		"builders": ["spillway_ground", "head_drum", "flood_marks", "wheel_rail"]},
-	2: {"subject": Vector3(3.0, 3.0, 28.0), "pilot": "demolitions_caster", "freed_at": Vector3(1.9, 0.0, 4.2), "seat": "shoring",
+	2: {"place": "pit", "subject": Vector3(3.0, 3.0, 28.0), "pilot": "demolitions_caster", "freed_at": Vector3(1.9, 0.0, 4.2), "seat": "shoring",
 		"ball": [Vector3(-6.2, 0.0, 5.0), Vector3(-1.4, 0.0, 3.8)],
 		"camera": [Vector3(0.9, 3.0, -8.0), Vector3(-0.5, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("1d2946"), "horizon": Color("c4845c"), "sun": Color("ffc48c"), "sun_energy": 1.25,
 			"sun_rotation": Vector3(-32.0, -122.0, 0.0), "ambient": Color("6674a8"), "ambient_energy": 0.6,
-			"fog": Color("8e6456"), "haze": 0.0075},
-		"paint": {"rock": "moab", "timber": "shoring"},
+			"fog": Color("8e6456"), "haze": 0.0032},
+		"paint": {"rock": "moab", "timber": "shoring", "ancient_enamel": "bell", "dark_joint": "quarry"},
 		"pieces": [["bosses/boss_waking_base", Vector3(3.0, -25.4, 28.0), 0.3, 1.3, BELL_ENAMEL],
 			["world_two/pit_ore_cart", Vector3(-7.4, 0.0, 9.0), 0.9, 1.0],
 			["world_two/pit_pump_housing", Vector3(10.5, 0.0, 15.0), 2.6, 1.3],
 			["world_two/pit_ore_heap", Vector3(-12.0, -0.2, 17.0), 0.4, 0.8],
 			["world_two/pit_ore_bin", Vector3(-17.0, 0.0, 34.0), 0.5, 1.0],
-			["world_two/pit_shored_brow", Vector3(16.0, 0.0, 46.0), 2.85, 1.5],
-			["world_two/pit_shored_brow", Vector3(-24.0, 0.0, 60.0), 3.4, 1.8],
-			["park/landmark_headframe", Vector3(-30.0, 6.0, 120.0), 0.4, 0.55],
-			["park/dam_pool_rock", Vector3(27.0, -1.4, 34.0), 0.7, 0.7],
-			["park/dam_pool_rock", Vector3(-36.0, -1.4, 42.0), 2.1, 0.9]],
+			["park/landmark_headframe", Vector3(-26.0, 0.0, 52.0), 0.4, 0.34]],
 		"builders": ["dig_ground", "lamp_rack", "drill_floor"]},
-	3: {"subject": Vector3(3.0, 3.0, 30.0), "pilot": "tally", "freed_at": Vector3(1.9, 0.0, 4.4), "seat": "timber",
+	3: {"place": "highdraft", "roles": 3, "subject": Vector3(3.0, 3.0, 30.0), "pilot": "tally", "freed_at": Vector3(1.9, 0.0, 4.4), "seat": "timber",
 		"ball": [Vector3(-6.2, 0.0, 4.8), Vector3(-1.4, 0.0, 3.8)],
 		"camera": [Vector3(-0.8, 3.0, -8.0), Vector3(0.6, 2.8, -6.6), Vector3(0.0, 1.5, 14.0), 40.0],
 		"light": {"top": Color("1f3d78"), "horizon": Color("f2a272"), "sun": Color("ffbd86"), "sun_energy": 1.35,
 			"sun_rotation": Vector3(-24.0, -134.0, 0.0), "ambient": Color("8a9ad8"), "ambient_energy": 0.66,
-			"fog": Color("d39a8e"), "haze": 0.0042},
-		"paint": {},
-		"pieces": [["bosses/boss_mind_base", Vector3(3.0, -13.4, 31.0), 0.0, 0.72, MIND_ENAMEL],
-			["park/windward_mesa", Vector3(-46.0, -1.0, 74.0), 0.6, 0.9],
-			["park/leeward_mesa", Vector3(52.0, -8.0, 104.0), 2.4, 1.2],
-			["park/floating_island", Vector3(-48.0, 6.0, 108.0), 0.0, 0.2],
-			["park/landmark_sky_island_far", Vector3(46.0, 4.0, 300.0), 0.0, 0.42]],
-		"builders": ["deck", "resting_hand", "west_cable", "washer", "cloud_floor"]},
+			"fog": Color("d39a8e"), "haze": 0.0018},
+		"paint": {"lightning": "iron", "ancient_enamel": "bell"},
+		"pieces": [["world_three/hd_mast", Vector3(-13.0, 0.0, 26.0), 0.0, 0.62],
+			["world_three/hd_mast", Vector3(14.5, 0.0, 31.0), 1.6, 0.8],
+			["world_three/hd_bullwheel", Vector3(-8.6, 0.0, 22.4), 0.7, 0.42],
+			# The next island, out along the cable with no light on it.
+			["highdraft/island_large", Vector3(-13.0, 7.0, 132.0), 0.4, 1.0],
+			["world_three/hd_needle", Vector3(-7.0, 7.0, 128.0), 0.0, 0.9],
+			["highdraft/sky_blades", Vector3(-24.0, 7.0, 136.0), 0.5, 0.3],
+			["highdraft/w3_tram_tower", Vector3(-16.0, 7.0, 114.0), 0.0, 0.8],
+			["highdraft/island_medium", Vector3(52.0, -6.0, 170.0), 2.4, 1.3],
+			["highdraft/w3_shiprock_dike", Vector3(58.0, -40.0, 290.0), 0.3, 1.6]],
+		"builders": ["deck", "sails", "island_root", "resting_hand", "west_cable", "washer"]},
 	"supper": {"subject": Vector3(0.0, 1.5, 6.0),
 		# Whoever laid the leaves by the repair sheet, if the run got them home.
 		"leaves_from": "tally",
@@ -140,6 +138,8 @@ func build(key, freed: Array[String], runner: String, ball: Node3D, radius: floa
 	_ball = ball if row.has("ball") else null
 	_roll = _ball.get_node_or_null("Roll") as Node3D if _ball != null else null
 	_radius = radius
+	if row.has("place"):
+		EndingPlaces.dress(self, row["place"], get_viewport().find_world_3d().environment)
 	for piece in row["pieces"]:
 		_piece(piece[0], piece[1], piece[2], piece[3], piece[4] if piece.size() > 4 else null)
 	for builder in row["builders"]:
@@ -233,6 +233,8 @@ func _piece(model: String, at: Vector3, yaw: float, size: float, enamel = null) 
 			var slot := String(original.resource_name) if original != null else ""
 			if paint.has(slot):
 				view.set_surface_override_material(i, _surface(paint[slot]))
+			elif CampSurfaces.has_surface(int(row.get("roles", 0)), slot):
+				view.set_surface_override_material(i, CampSurfaces.resolve(int(row["roles"]), slot))
 			elif RecipeProps.is_slot_role(slot):
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(view.name)))
 			elif enamel != null and original is StandardMaterial3D and not "glass" in slot:
@@ -392,6 +394,7 @@ func _map(file: String) -> Texture2D:
 func _surface(kind: String) -> Material:
 	match kind:
 		"concrete": return SpillwayScenery.w1_pbr_material("dam_concrete")
+		"dam": return SpillwayScenery.w1_pbr_material("dam_landmark")
 		"curb": return SpillwayScenery.w1_pbr_material("canyon_curb")
 		"iron": return SpillwayScenery.w1_pbr_material("sluice_iron")
 		"teal": return SpillwayScenery.w1_pbr_material("teal_paint")
@@ -402,6 +405,7 @@ func _surface(kind: String) -> Material:
 		"basalt": return CampSurfaces.w2_material("basalt_stone")
 		"shoring": return CampSurfaces.w2_material("timber_strut")
 		"quarry": return CampSurfaces.w2_material("quarry_iron")
+		"bell": return _textured("nb3_workshop_enamel_painted", BELL_ENAMEL, 2.4, 0.75, 0.35)
 	return _textured("nb3_w1_canyon_curb", Color.WHITE, 4.0)
 
 
@@ -465,22 +469,15 @@ func _ridge(z: float, low: float, high: float, turn: float, material: Material) 
 	_mesh(tool.commit(), Vector3.ZERO, material)
 
 
-# World 1: the dry apron, the race running behind it between its curbs, and the canyon beyond.
+# World 1: the coping along the apron's edge, where the tailwater begins.
 func _build_spillway_ground(_freed: Array[String], _runner: String) -> void:
-	_slab(Vector3(700.0, 1.0, 700.0), Vector3(0.0, -0.5, 250.0), _surface("curb"))
-	_slab(Vector3(34.0, 0.1, 27.0), Vector3(0.0, -0.01, 4.5), _textured("nb3_w1_dam_concrete", Color(0.72, 0.64, 0.56), 7.0))
-	_slab(Vector3(700.0, 0.1, 9.0), Vector3(0.0, 0.04, 23.0), _surface("water"))
-	for edge in [18.2, 27.8]:
-		_slab(Vector3(700.0, 0.55, 0.7), Vector3(0.0, 0.27, edge), _surface("concrete"))
-	var foam: Array[MeshInstance3D] = []
-	var white := _paint(Color(0.88, 0.95, 0.93, 0.6), 0.4)
-	for k in 26:
-		foam.append(_slab(Vector3(1.4 + fmod(k * 0.7, 1.3), 0.03, 0.14), Vector3(0.0, 0.11, 19.4 + fmod(k * 2.9, 7.2)), white))
-	_movers.append(func(t: float, _p: float):
-		for k in foam.size():
-			foam[k].position.x = fposmod(k * 4.3 + t * 3.2, 90.0) - 45.0)
-	_ridge(130.0, 8.0, 34.0, 0.4, _textured("nb3_w1_canyon_curb", Color(0.74, 0.52, 0.42), 26.0))
-	_ridge(310.0, 40.0, 92.0, 2.2, _textured("nb3_w1_canyon_curb", Color(0.60, 0.46, 0.56), 48.0))
+	var stone := _surface("concrete")
+	var iron := _surface("iron")
+	for k in 7:
+		var x := -18.0 + k * 6.0
+		_slab(Vector3(5.94, 0.62, 0.8), Vector3(x, 0.14, 18.5), stone)
+		_slab(Vector3(5.9, 0.1, 0.16), Vector3(x, 0.46, 18.13), iron)
+		_shadow(Vector3(x, 0.07, 17.9), Vector2(6.4, 0.9))
 
 
 # World 1: the head house drum turning with nobody at it.
@@ -491,13 +488,25 @@ func _build_head_drum(_freed: Array[String], _runner: String) -> void:
 	add_child(drum)
 	var teal := _textured("w1_teal_paint", Color(1.05, 1.1, 1.1), 3.4, 0.8, 0.25)
 	var iron := _textured("nb3_w1_sluice_iron", Color(1.3, 0.94, 0.72), 3.0, 0.85, 0.35)
-	_rod(3.1, Vector3(-6.4, 0.0, 0.0), Vector3(6.4, 0.0, 0.0), teal, drum)
-	for k in 12:
-		var a := TAU * k / 12.0
-		_slab(Vector3(13.2, 0.26, 0.5), Vector3(0.0, sin(a) * 3.12, cos(a) * 3.12), iron, drum).rotation.x = -a
-	for x in [-6.4, -2.2, 2.2, 6.4]:
-		_rod(3.34, Vector3(x - 0.18, 0.0, 0.0), Vector3(x + 0.18, 0.0, 0.0), iron, drum)
-	_movers.append(func(t: float, _p: float): drum.rotation.x = t * 0.7)
+	var wet := _textured("nb3_w1_sluice_iron", Color(0.34, 0.36, 0.36), 2.0, 0.5, 0.6)
+	# An intake screen: a dark core, the bars it rakes the water through, and the wheels that carry them.
+	_rod(2.5, Vector3(-6.3, 0.0, 0.0), Vector3(6.3, 0.0, 0.0), wet, drum)
+	for k in 44:
+		var a := TAU * k / 44.0
+		var out := Vector3(0.0, sin(a) * 3.1, cos(a) * 3.1)
+		_rod(0.085, out + Vector3(-6.4, 0.0, 0.0), out + Vector3(6.4, 0.0, 0.0), iron if k % 11 else teal, drum)
+	for x in [-6.4, -3.2, 0.0, 3.2, 6.4]:
+		var band := TorusMesh.new()
+		band.inner_radius = 3.04
+		band.outer_radius = 3.34
+		band.rings = 72
+		_mesh(band, Vector3(x, 0.0, 0.0), teal if absf(x) > 6.0 else iron, drum).rotation.z = PI * 0.5
+	for x in [-6.45, 6.45]:
+		for k in 6:
+			var a := TAU * k / 6.0
+			_rod(0.17, Vector3(x, 0.0, 0.0), Vector3(x, sin(a) * 3.1, cos(a) * 3.1), teal, drum)
+		_rod(0.72, Vector3(x - 0.2, 0.0, 0.0), Vector3(x + 0.2, 0.0, 0.0), iron, drum)
+	_movers.append(func(t: float, _p: float): drum.rotation.x = t * 0.32)
 	for side in [-1.0, 1.0]:
 		_slab(Vector3(2.0, 7.0, 3.4), Vector3(side * 8.6, 3.5, 30.0), _surface("concrete"))
 		_slab(Vector3(2.5, 0.5, 3.9), Vector3(side * 8.6, 7.15, 30.0), _surface("curb"))
@@ -511,36 +520,11 @@ func _build_head_drum(_freed: Array[String], _runner: String) -> void:
 # The inside of the housing, opened toward us: the old tide lines, then this year's, one hand above
 # the highest, read against the depth staff. A glove hangs on the wall with its palm across the gap.
 func _build_flood_marks(_freed: Array[String], _runner: String) -> void:
-	var wall := Node3D.new()
+	var wall := _piece("ending/flood_marks", Vector3(8.0, 0.0, 9.6), 0.32, 1.0)
+	if wall == null:
+		return
 	wall.name = "FloodMarks"
-	wall.position = Vector3(8.0, 0.0, 9.6)
-	wall.rotation.y = 0.32
-	add_child(wall)
-	var iron := _surface("iron")
-	_slab(Vector3(5.6, 5.0, 0.6), Vector3(0.0, 2.5, 0.0), _surface("brick"), wall)
-	for x in [-2.9, 2.9]:
-		_slab(Vector3(0.45, 5.4, 0.95), Vector3(x, 2.7, 0.0), iron, wall)
-	_slab(Vector3(6.3, 0.45, 0.95), Vector3(0.0, 5.2, 0.0), iron, wall)
-	_slab(Vector3(6.6, 0.35, 1.4), Vector3(0.0, 0.17, 0.0), _surface("concrete"), wall)
-	# Silt below, a pale crust at each old high water, and this year's wet band over them all.
-	_slab(Vector3(5.35, 1.5, 0.04), Vector3(0.0, 1.05, -0.32), _paint(Color(0.34, 0.22, 0.12, 0.55), 0.95), wall)
-	for line in [1.15, 1.55, 1.85]:
-		_slab(Vector3(5.35, 0.07, 0.05), Vector3(0.0, line, -0.33), _paint(Color(0.93, 0.85, 0.66), 0.9), wall)
-	_slab(Vector3(5.35, 0.9, 0.05), Vector3(0.0, 2.35, -0.33), _paint(Color(0.05, 0.09, 0.09, 0.62), 0.12), wall)
-	_slab(Vector3(5.35, 0.12, 0.07), Vector3(0.0, 2.82, -0.35), _paint(Color(0.05, 0.08, 0.08), 0.2), wall)
-	_slab(Vector3(0.5, 3.6, 0.1), Vector3(-1.9, 2.3, -0.4), _paint(Color(0.94, 0.90, 0.78), 0.6), wall)
-	for k in 14:
-		var long := 0.34 if k % 4 == 0 else 0.2
-		_slab(Vector3(long, 0.06, 0.04), Vector3(-1.9 - 0.25 + long * 0.5, 0.75 + k * 0.23, -0.46), _paint(Color(0.10, 0.09, 0.08), 0.8), wall)
-	_rod(0.05, Vector3(1.2, 3.62, -0.3), Vector3(1.2, 3.62, -0.62), iron, wall)
-	var glove := _textured("nb3_pilot_illustrated_fabric", Color(0.86, 0.46, 0.14), 0.9)
-	_slab(Vector3(0.6, 0.5, 0.18), Vector3(1.2, 3.0, -0.5), glove, wall)
-	for k in 4:
-		var tip := Vector3(0.97 + k * 0.155, 2.56 + absf(k - 1.4) * 0.05, -0.5)
-		_rod(0.07, Vector3(tip.x, 2.85, -0.5), tip, glove, wall)
-	_rod(0.08, Vector3(0.94, 3.05, -0.5), Vector3(0.66, 2.78, -0.5), glove, wall)
-	_slab(Vector3(0.66, 0.24, 0.22), Vector3(1.2, 3.37, -0.5), _paint(Color(0.30, 0.20, 0.12), 0.8), wall)
-	_shadow(Vector3(8.0, 0.06, 9.6), Vector2(8.0, 2.6))
+	SpillwayScenery.dress_w1_slots(wall)
 
 
 func _build_wheel_rail(_freed: Array[String], _runner: String) -> void:
@@ -553,18 +537,15 @@ func _build_wheel_rail(_freed: Array[String], _runner: String) -> void:
 		_rod(0.07, Vector3(-13.0, y, 13.0), Vector3(-5.0, y, 13.0), iron)
 
 
-# World 2: the pit floor, its walls stepping back into the dust.
+# World 2: the ore road out of the picture.
 func _build_dig_ground(_freed: Array[String], _runner: String) -> void:
-	_slab(Vector3(700.0, 1.0, 700.0), Vector3(0.0, -0.5, 250.0), _textured("nb3_w2_basalt_strata", Color(0.86, 0.72, 0.66), 7.0))
-	_slab(Vector3(26.0, 0.1, 24.0), Vector3(0.0, -0.02, 2.0), _textured("nb3_w2_cinder_slag", Color(1.30, 1.00, 0.84), 6.0))
+	var sleeper := _surface("shoring")
+	var rail := _surface("quarry")
 	for side in [-1.0, 1.0]:
-		_slab(Vector3(0.16, 0.12, 60.0), Vector3(-7.4 + side * 0.8, 0.07, 8.0), _surface("quarry"))
-	for k in 34:
-		_slab(Vector3(2.4, 0.08, 0.34), Vector3(-7.4, 0.05, -20.0 + k * 1.7), _surface("shoring"))
-	var rock := _textured("nb3_w2_basalt_strata", Color(0.98, 0.76, 0.62), 22.0)
-	_ridge(84.0, 6.0, 24.0, 1.3, rock)
-	_ridge(160.0, 18.0, 46.0, 4.1, _textured("nb3_w2_basalt_strata", Color(0.86, 0.66, 0.60), 34.0))
-	_ridge(300.0, 40.0, 84.0, 2.7, _textured("nb3_w2_basalt_strata", Color(0.70, 0.56, 0.62), 52.0))
+		_slab(Vector3(0.14, 0.14, 60.0), Vector3(-7.4 + side * 0.8, 0.13, 8.0), rail)
+	for k in 46:
+		var plank := _slab(Vector3(2.3 + fmod(k * 0.37, 0.3), 0.1, 0.3), Vector3(-7.4, 0.02, -20.0 + k * 1.3), sleeper)
+		plank.rotation.y = 0.06 * sin(k * 2.7)
 
 
 # World 2: seven lamps hung up again, and one of them is not one we issued.
@@ -583,23 +564,15 @@ func _build_lamp_rack(_freed: Array[String], _runner: String) -> void:
 	_slab(Vector3(6.3, 0.3, 0.34), Vector3(0.0, 3.55, 0.0), timber, rack)
 	var issued := _surface("quarry")
 	var old := _textured("nb3_riveted_gyro_metal", Color(0.76, 0.52, 0.20), 1.2, 0.8, 0.7)
-	var light := _paint(Color(1.0, 0.68, 0.28), 0.4, 0.0, 1.3)
-	var odd_light := _paint(Color(0.50, 0.94, 0.86), 0.4, 0.0, 1.3)
+	var light := _paint(Color(0.96, 0.60, 0.20), 0.25, 0.0, 0.75)
+	var odd_light := _paint(Color(0.36, 0.86, 0.74), 0.25, 0.0, 0.75)
 	var lamps: Array[Node3D] = []
 	for k in 7:
 		var hang := Node3D.new()
 		hang.position = Vector3(-2.4 + k * 0.8, 3.42, 0.0)
 		rack.add_child(hang)
-		var metal := old if k == 6 else issued
-		var drop := 1.15 if k == 6 else 0.6
-		_rod(0.018, Vector3.ZERO, Vector3(0.0, -drop + 0.22, 0.0), issued, hang)
-		_rod(0.1, Vector3(0.0, -drop + 0.22, 0.0), Vector3(0.0, -drop + 0.14, 0.0), metal, hang)
-		_rod(0.25, Vector3(0.0, -drop + 0.14, 0.0), Vector3(0.0, -drop + 0.06, 0.0), metal, hang)
-		_rod(0.15, Vector3(0.0, -drop + 0.06, 0.0), Vector3(0.0, -drop - 0.34, 0.0), odd_light if k == 6 else light, hang)
-		for bar in 4:
-			var around := Vector3(sin(TAU * bar / 4.0), 0.0, cos(TAU * bar / 4.0)) * 0.18
-			_rod(0.018, around + Vector3(0.0, -drop + 0.08, 0.0), around + Vector3(0.0, -drop - 0.36, 0.0), metal, hang)
-		_rod(0.23, Vector3(0.0, -drop - 0.34, 0.0), Vector3(0.0, -drop - 0.46, 0.0), metal, hang)
+		var odd := k == 6
+		_lamp(hang, 1.15 if odd else 0.6, old if odd else issued, odd_light if odd else light)
 		lamps.append(hang)
 	_movers.append(func(t: float, _p: float):
 		for k in lamps.size():
@@ -612,6 +585,36 @@ func _build_lamp_rack(_freed: Array[String], _runner: String) -> void:
 	rack.add_child(glow)
 
 
+# A pit lamp on its hook: a bail, a vented cap, the glass behind four guards, and the fuel can under it.
+func _lamp(hang: Node3D, drop: float, metal: Material, glass: Material) -> void:
+	var hook := TorusMesh.new()
+	hook.inner_radius = 0.05
+	hook.outer_radius = 0.075
+	_mesh(hook, Vector3(0.0, -0.06, 0.0), metal, hang).rotation.x = PI * 0.5
+	_rod(0.012, Vector3(0.0, -0.1, 0.0), Vector3(0.0, -drop + 0.3, 0.0), metal, hang)
+	for side in [-1.0, 1.0]:
+		_rod(0.012, Vector3(0.0, -drop + 0.3, 0.0), Vector3(side * 0.17, -drop + 0.1, 0.0), metal, hang)
+	for part in [[0.07, 0.07, 0.24, 0.18], [0.13, 0.19, 0.18, 0.12], [0.2, 0.2, 0.12, 0.09],
+			[0.21, 0.21, -0.28, -0.32], [0.16, 0.22, -0.32, -0.46], [0.22, 0.22, -0.46, -0.5]]:
+		var ring := CylinderMesh.new()
+		ring.top_radius = part[0]
+		ring.bottom_radius = part[1]
+		ring.height = part[2] - part[3]
+		ring.radial_segments = 20
+		_mesh(ring, Vector3(0.0, -drop + (part[2] + part[3]) * 0.5, 0.0), metal, hang)
+	var chimney := CapsuleMesh.new()
+	chimney.radius = 0.12
+	chimney.height = 0.42
+	_mesh(chimney, Vector3(0.0, -drop - 0.09, 0.0), glass, hang)
+	for bar in 4:
+		var around := Vector3(sin(TAU * bar / 4.0 + 0.4), 0.0, cos(TAU * bar / 4.0 + 0.4)) * 0.165
+		_rod(0.016, around + Vector3(0.0, -drop + 0.1, 0.0), around + Vector3(0.0, -drop - 0.3, 0.0), metal, hang)
+	var waist := TorusMesh.new()
+	waist.inner_radius = 0.158
+	waist.outer_radius = 0.182
+	_mesh(waist, Vector3(0.0, -drop - 0.1, 0.0), metal, hang)
+
+
 # Broken floor round the stilled drill, where it came up.
 func _build_drill_floor(_freed: Array[String], _runner: String) -> void:
 	for k in 18:
@@ -621,28 +624,148 @@ func _build_drill_floor(_freed: Array[String], _runner: String) -> void:
 	_slab(Vector3(16.0, 0.02, 13.0), Vector3(3.0, 0.02, 28.0), _paint(Color(0.05, 0.03, 0.03, 0.55), 1.0))
 
 
-# World 3: planks over nothing.
+# World 3: planks over nothing, laid with staggered joints and a gap to see the drop through.
 func _build_deck(_freed: Array[String], _runner: String) -> void:
-	var boards := [_textured("nb3_w3_aerial_deck", Color(1.05, 0.90, 0.78), 5.0),
-		_textured("nb3_w3_aerial_deck", Color(0.86, 0.72, 0.64), 4.3), _textured("nb3_w3_aerial_deck", Color(0.96, 0.80, 0.70), 5.7)]
-	for k in 36:
-		var z := -12.0 + k * 1.25
-		_slab(Vector3(27.0 + fmod(k * 1.9, 2.2), 0.4, 1.17), Vector3(0.0, -0.2, z), boards[(k * 7) % 3])
-	var timber := _surface("timber")
-	var rope := _paint(Color(0.58, 0.48, 0.32), 0.9)
-	_slab(Vector3(28.0, 1.0, 0.8), Vector3(0.0, -0.8, 33.0), timber)
+	var boards: Array[Material] = []
+	for shade in [1.0, 0.84, 0.93, 0.74]:
+		var board := CampSurfaces.resolve(3, "ash_planks").duplicate() as StandardMaterial3D
+		board.albedo_color = board.albedo_color * Color(shade, shade, shade)
+		board.uv1_world_triplanar = true
+		boards.append(board)
+	var nail := _surface("iron")
+	var shapes := {}
+	for k in 58:
+		var z := -12.0 + k * 0.8
+		var x := -13.6
+		var piece := 0
+		while x < 13.6:
+			var length := minf(5.0 + fmod(k * 2.3 + piece * 3.1, 4.5), 13.6 - x)
+			var at := Vector3(x + length * 0.5, -0.11 + 0.012 * sin(k * 3.7 + piece * 1.9), z)
+			var size := Vector3(length - 0.05, 0.22, 0.75)
+			var key := snappedf(size.x, 0.01)
+			if not shapes.has(key):
+				shapes[key] = _chamfered(size, 0.04)
+			_mesh(shapes[key], at, boards[(k * 7 + piece * 3) % 4])
+			for end in [-1.0, 1.0]:
+				_rod(0.035, at + Vector3(end * (size.x * 0.5 - 0.18), 0.1, 0.2), at + Vector3(end * (size.x * 0.5 - 0.18), 0.125, 0.2), nail)
+			x += length
+			piece += 1
+	var timber := CampSurfaces.resolve(3, "ash_beam").duplicate() as StandardMaterial3D
+	timber.albedo_color = timber.albedo_color * Color(0.56, 0.46, 0.40)
+	var rope := CampSurfaces.resolve(3, "tarred_rope")
+	for x in [-9.0, -3.0, 3.0, 9.0]:
+		_slab(Vector3(0.5, 0.5, 46.0), Vector3(x, -0.48, 10.0), timber)
+	_slab(Vector3(28.0, 1.0, 0.8), Vector3(0.0, -0.8, 34.4), timber)
 	for side in [-13.2, 13.2]:
 		_slab(Vector3(0.7, 0.9, 45.0), Vector3(side, -0.75, 10.0), timber)
 		for k in 9:
 			var z := -2.6 + k * 4.4
 			_slab(Vector3(0.34, 1.7, 0.34), Vector3(side, 0.85, z), timber)
+			_slab(Vector3(0.44, 0.12, 0.44), Vector3(side, 1.72, z), nail)
 			_shadow(Vector3(side, 0.02, z), Vector2(1.1, 1.1))
 			if k < 8:
-				_rod(0.06, Vector3(side, 1.6, z), Vector3(side, 1.35, z + 2.2), rope)
-				_rod(0.06, Vector3(side, 1.35, z + 2.2), Vector3(side, 1.6, z + 4.4), rope)
+				_rope_sag(Vector3(side, 1.6, z), Vector3(side, 1.6, z + 4.4), 0.34, 0.055, rope)
 	for x in [-12.0, 12.0]:
 		for z in [4.0, 31.0]:
-			_rod(0.12, Vector3(x, 0.0, z), Vector3(x * 2.4, 46.0, z + 8.0), rope)
+			_rod(0.1, Vector3(x, 0.0, z), Vector3(x * 2.4, 46.0, z + 8.0), rope)
+
+
+# A box with its top edges taken off, so the light catches each one.
+func _chamfered(size: Vector3, bevel: float) -> ArrayMesh:
+	var half := size * 0.5
+	var rings := [[half.x - bevel, half.y, half.z - bevel], [half.x, half.y - bevel, half.z], [half.x, -half.y, half.z]]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	var loop := func(ring: Array) -> Array:
+		return [Vector3(-ring[0], ring[1], -ring[2]), Vector3(ring[0], ring[1], -ring[2]),
+			Vector3(ring[0], ring[1], ring[2]), Vector3(-ring[0], ring[1], ring[2])]
+	var top: Array = loop.call(rings[0])
+	for i in [0, 1, 2, 0, 2, 3]:
+		tool.add_vertex(top[i])
+	for r in 2:
+		var upper: Array = loop.call(rings[r])
+		var lower: Array = loop.call(rings[r + 1])
+		for i in 4:
+			var j := (i + 1) % 4
+			for corner in [upper[i], lower[i], upper[j], upper[j], lower[i], lower[j]]:
+				tool.add_vertex(corner)
+	tool.generate_normals()
+	return tool.commit()
+
+
+func _rope_sag(from: Vector3, to: Vector3, sag: float, radius: float, material: Material) -> void:
+	var last := from
+	for k in range(1, 9):
+		var t := k / 8.0
+		var at := from.lerp(to, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
+		_rod(radius, last, at, material)
+		last = at
+
+
+# The islands' sails, full of the wind that holds them up: a sheet laced between two spars, bellied
+# toward the camera and breathing.
+func _build_sails(_freed: Array[String], _runner: String) -> void:
+	var cloth := CampSurfaces.resolve(3, "canvas").duplicate() as StandardMaterial3D
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.backlight_enabled = true
+	cloth.backlight = Color(0.55, 0.36, 0.22)
+	var dyed := cloth.duplicate() as StandardMaterial3D
+	dyed.albedo_color = dyed.albedo_color * Color(0.86, 0.44, 0.30)
+	var spar := CampSurfaces.resolve(3, "ash_spar")
+	var rope := CampSurfaces.resolve(3, "tarred_rope")
+	# Head corner, the other head corner, the two foot corners, and how deep the belly is.
+	for sail in [[Vector3(-12.8, 14.5, 24.0), Vector3(-5.4, 14.0, 27.0), Vector3(-11.8, 5.2, 23.0), Vector3(-5.8, 5.6, 26.4), 2.0],
+			[Vector3(8.2, 17.0, 31.0), Vector3(16.8, 17.6, 29.0), Vector3(8.6, 6.4, 30.4), Vector3(16.0, 6.0, 28.4), 2.4]]:
+		var view := _mesh(_sail_mesh(sail[0], sail[1], sail[2], sail[3], sail[4], cloth, dyed), Vector3.ZERO, null)
+		view.name = "Sail"
+		_rod(0.19, sail[0] + (sail[0] - sail[1]) * 0.05, sail[1] + (sail[1] - sail[0]) * 0.05, spar)
+		_rod(0.13, sail[2] + (sail[2] - sail[3]) * 0.04, sail[3] + (sail[3] - sail[2]) * 0.04, spar)
+		for corner in [2, 3]:
+			_rod(0.045, sail[corner], Vector3(sail[corner].x * 1.12, 0.0, sail[corner].z - 3.0), rope)
+
+
+func _sail_mesh(a: Vector3, b: Vector3, c: Vector3, d: Vector3, belly: float, cloth: Material, dyed: Material) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var down := 12
+	# Five cloths sewn side by side; the middle one is dyed, and each bellies a little on its own.
+	for strip in 5:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var point := func(u: float, v: float) -> Vector3:
+			var flat := a.lerp(b, u).lerp(c.lerp(d, u), v)
+			var seam := 0.12 * sin(PI * fposmod(u * 5.0, 1.0))
+			return flat + Vector3.BACK * -(belly * sin(PI * u) * sin(PI * (0.12 + 0.8 * v)) + seam * sin(PI * v))
+		for i in 4:
+			var u := (strip + i / 4.0) / 5.0
+			var u2 := (strip + (i + 1) / 4.0) / 5.0
+			for j in down:
+				var v := j / float(down)
+				var v2 := (j + 1) / float(down)
+				for corner in [[u, v], [u2, v], [u, v2], [u2, v], [u2, v2], [u, v2]]:
+					tool.add_vertex(point.call(corner[0], corner[1]))
+		tool.generate_normals()
+		tool.set_material(dyed if strip == 2 else cloth)
+		tool.commit(mesh)
+	return mesh
+
+
+# The rock the next island hangs from, so it reads as ground torn loose and not as a tray.
+func _build_island_root(_freed: Array[String], _runner: String) -> void:
+	var root := Node3D.new()
+	root.name = "IslandRoot"
+	add_child(root)
+	# Across and along from the island's middle, how thick and how long: thick and long under the
+	# middle, and thinning out to the rim it hides.
+	for spur in [[0.0, 0.0, 4.2, 2.0], [-8.0, 3.0, 3.4, 1.4], [8.0, -2.0, 3.6, 1.6], [-3.0, -9.0, 3.0, 1.1], [4.0, -11.0, 2.8, 0.9],
+			[-15.0, -3.0, 2.6, 0.8], [15.0, 2.0, 2.6, 0.75], [-2.0, 9.0, 3.0, 1.2], [-12.0, -12.0, 2.0, 0.6], [12.0, -13.0, 2.2, 0.55],
+			[-19.0, 6.0, 1.6, 0.5], [19.0, -6.0, 1.6, 0.45], [8.0, -18.0, 1.5, 0.4], [-7.0, -18.0, 1.7, 0.45]]:
+		var model := (load("res://assets/models/rubble/w1_spire_%s.glb" % "abc"[root.get_child_count() % 3]) as PackedScene).instantiate() as Node3D
+		root.add_child(model)
+		model.position = Vector3(-13.0 + spur[0], 5.4, 132.0 + spur[1])
+		model.rotation = Vector3(PI, spur[0], 0.0)
+		model.scale = Vector3(spur[2], spur[3], spur[2])
+	WorldSurface.dress(root)
 
 
 # The Mind's hand, palm down on the boards, doing nothing at all.
@@ -653,16 +776,12 @@ func _build_resting_hand(_freed: Array[String], _runner: String) -> void:
 		_shadow(Vector3(-8.4, 0.05, 18.0), Vector2(9.0, 8.0))
 
 
-# The west cable still holding, and the island at the far end of it with no light on.
+# The west cable still holding, off the wheel that drives it, and the island at the far end of it with
+# no light on.
 func _build_west_cable(_freed: Array[String], _runner: String) -> void:
-	var from := Vector3(-12.5, 7.0, 20.0)
-	var to := Vector3(-46.0, 10.0, 108.0)
 	var iron := _paint(Color(0.14, 0.11, 0.14), 0.6, 0.5)
-	_rod(0.3, from, to, iron)
-	var mast := _surface("timber")
-	_slab(Vector3(0.7, 7.4, 0.7), Vector3(-12.5, 3.7, 20.0), mast)
-	_rod(0.14, Vector3(-12.5, 6.6, 20.0), Vector3(-8.0, 0.0, 22.0), iron)
-	_slab(Vector3(1.3, 0.5, 1.3), Vector3(-12.5, 7.1, 20.0), iron)
+	_rod(0.13, Vector3(-11.6, 3.7, 24.6), Vector3(-17.0, 14.0, 114.0), iron)
+	_rod(0.13, Vector3(-7.4, 3.7, 20.4), Vector3(-15.0, 14.0, 114.0), iron)
 
 
 func _build_washer(_freed: Array[String], _runner: String) -> void:
@@ -676,19 +795,6 @@ func _build_washer(_freed: Array[String], _runner: String) -> void:
 		washer.position = Vector3(lerpf(6.4, -0.4, p), 0.62, 7.5 + 0.4 * sin(p * 4.0))
 		washer.rotation.z = t * 2.6
 		shadow.position = Vector3(washer.position.x, 0.05, washer.position.z))
-
-
-func _build_cloud_floor(_freed: Array[String], _runner: String) -> void:
-	var cloud := _paint(Color(0.93, 0.78, 0.76), 1.0)
-	_slab(Vector3(1600.0, 1.0, 1600.0), Vector3(0.0, -70.0, 400.0), cloud)
-	var puff := SphereMesh.new()
-	puff.radius = 1.0
-	puff.height = 2.0
-	puff.radial_segments = 20
-	puff.rings = 10
-	for k in 90:
-		var at := Vector3(fmod(k * 97.0, 620.0) - 310.0, -60.0 + fmod(k * 7.0, 9.0), 40.0 + fmod(k * 61.0, 480.0))
-		_mesh(puff, at, cloud).scale = Vector3(18.0 + fmod(k * 3.0, 16.0), 6.0 + fmod(k * 1.3, 4.0), 13.0)
 
 
 const TABLE_TOP := 1.5

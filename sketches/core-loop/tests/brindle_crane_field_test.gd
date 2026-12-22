@@ -24,6 +24,8 @@ const Ship := preload("res://src/boss/requisition.gd")
 const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const T := preload("res://tests/support/t.gd")
 
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
+
 var _t := T.new("brindle_crane_field_test")
 var _game
 var _boss
@@ -260,7 +262,21 @@ func _check_sweeps(hz: int) -> void:
 	var markers = _game.hud.edge_markers
 	markers.objective_id = "shoot_magnets"
 	_check_winding_house(hz)
-	for _tick in 14 * hz:
+	# Take starboard first and port on the next pass, reversing the
+	# order of the handover for the second pair of sweeps.
+	var starboard_at := -1
+	var together := false
+	# The boss may hold its first attack this long for the player to see it (opening_beat.gd).
+	for _tick in int(23.0 + OpeningBeat.CAP_SECONDS) * hz:
+		var loads = _boss.works.loads
+		if starboard_at < 0 and not loads[1].is_dead():
+			together = not loads[0].is_dead()
+			starboard_at = _tick
+			Harness.put_ball(_game, loads[1].global_position, Vector3.RIGHT * 15.0)
+		elif starboard_at >= 0 and _tick - starboard_at >= hz and not loads[0].is_dead():
+			Harness.put_ball(_game, loads[0].global_position, Vector3.RIGHT * 15.0)
+		else:
+			Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 		_boss.advance(1.0 / hz)
 		var active := [null, null]
 		var hazards: Array = _boss.active_hazards()
@@ -334,8 +350,9 @@ func _check_sweeps(hz: int) -> void:
 			strokes[i].observe(_boss.ship, active[i], hz, snap and i == 0, locked and i == 0)
 			timed = timed and fields[i].is_visible_in_tree() == (active[i] != null)
 			ended[i] = ended[i] or (struck[i] and active[i] == null)
-		if strokes.all(func(s): return s.settled and s.cooled) and active != [null, null]:
+		if strokes.all(func(s): return s.settled and s.cooled) and revealed == [true, true] and active != [null, null]:
 			break
+	_t.check("%d Hz both arms offer cargo together" % hz, together)
 	for stroke in strokes:
 		_t.check("%d Hz arm %d closes the charge ring on release" % [hz, stroke.arm],
 			stroke.closing and stroke.widest > 4.0 and stroke.tightest < 1.5)

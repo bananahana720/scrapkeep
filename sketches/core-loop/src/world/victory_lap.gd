@@ -6,15 +6,11 @@ const Crest := preload("res://src/core/crest_mark.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
-const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 
 signal finished
 
-
-static func reset_for_tests() -> void:
-	PropMeshes.reset_for_tests()
 
 const DEPTH := -Shape.FLOOR_Y
 const VENT_R := Shape.VENT_R
@@ -89,7 +85,9 @@ func build(ctx_ref) -> bool:
 	if not crater.build():
 		return false
 	captions = _caption_rows()
-	_build_vent()
+	var presentation = ctx.root.get("presentation") if ctx.root != null else null
+	if presentation != null and presentation.has_method("dress_hole"):
+		presentation.dress_hole(crater)
 	return true
 
 
@@ -292,15 +290,20 @@ func _caption_rows() -> Array:
 	return rows
 
 
+const CAPTION_UP := 150.0
+const CAPTION_HEIGHT := 80.0
+
+
 func _build_overlay() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 4
 	add_child(_layer)
 	_word = _label(64, Palette.AMBER, Control.PRESET_CENTER_TOP, 90.0)
-	_caption = _label(26, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -150.0)
+	# The crew's lines under the ball. The lap shows no skill slots.
+	_caption = _label(26, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -CAPTION_UP)
 	_caption.offset_left = 120.0
 	_caption.offset_right = -120.0
-	_caption.offset_bottom = -70.0
+	_caption.offset_bottom = -CAPTION_UP + CAPTION_HEIGHT
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_fade = ColorRect.new()
 	_fade.color = Color(Palette.CHARCOAL, 0.0)
@@ -359,73 +362,6 @@ func _over_rim() -> Vector3:
 	var out := Vector2(ball.x - centre().x, ball.z - centre().z)
 	out = out.normalized() if out.length() > 1.0 else Vector2(0.0, 1.0)
 	return centre() + Vector3(out.x * Shape.RIM_R, 18.0, out.y * Shape.RIM_R)
-
-
-func _build_vent() -> void:
-	var vent := Node3D.new()
-	vent.name = "Vent"
-	add_child(vent)
-	vent.position = Shape.floor_point(Shape.VENT_AT.x, Shape.VENT_AT.y) + Vector3.UP * 0.9
-	var ring := MeshInstance3D.new()
-	ring.name = "VentExhaustRing"
-	ring.mesh = _vent_ring_mesh()
-	ring.material_override = _glow(Palette.AMBER, 3.0, 1.0)
-	vent.add_child(ring)
-	var column := MeshInstance3D.new()
-	column.name = "VentPlume"
-	column.mesh = _vent_plume_mesh()
-	column.material_override = _glow(Palette.AMBER, 1.2, 0.16)
-	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	column.position.y = DEPTH * 0.3
-	vent.add_child(column)
-
-
-static func _vent_ring_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 24
-	var r_mid := VENT_R - 0.9
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var am := (a0 + a1) * 0.5
-		var arc_len := (a1 - a0) * r_mid
-		var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * r_mid, 0.0, sin(am) * r_mid))
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(1.85, 0.95, arc_len * 0.92), 0.16, 0.25, xf)
-		var inner_r := VENT_R - 3.0
-		var inner_xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * inner_r, 0.55, sin(am) * inner_r))
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.75, 0.48, (a1 - a0) * inner_r * 0.86), 0.08, 0.25, inner_xf)
-	for k in 16:
-		var a := TAU * float(k) / 16.0
-		var vane_r := VENT_R - 1.95
-		var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.35), Vector3(cos(a) * vane_r, 0.38, sin(a) * vane_r))
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.1, 0.22, 0.52), 0.04, 0.3, xf)
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _vent_plume_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var h := DEPTH * 0.6
-	var hh := h * 0.5
-	for k in 12:
-		var a := TAU * float(k) / 12.0
-		var r_mid := VENT_R * 0.8
-		var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.08), Vector3(cos(a) * r_mid, 0.0, sin(a) * r_mid))
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.42, h, 1.35), 0.06, 0.15, xf)
-	for band in [-0.65, -0.2, 0.25, 0.7]:
-		var y := hh * float(band)
-		var r := lerpf(VENT_R * 0.9, VENT_R * 0.7, (float(band) + 1.0) * 0.5)
-		var segs := 16
-		for i in segs:
-			var a0 := TAU * float(i) / float(segs)
-			var a1 := TAU * float(i + 1) / float(segs)
-			var am := (a0 + a1) * 0.5
-			var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * r, y, sin(am) * r))
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.6, 0.55, (a1 - a0) * r * 0.88), 0.08, 0.2, xf)
-	st.generate_tangents()
-	return st.commit()
 
 
 static func _add_star_spike(st: SurfaceTool, dir: Vector3, length: float, base_r: float) -> void:

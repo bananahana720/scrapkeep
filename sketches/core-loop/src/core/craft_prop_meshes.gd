@@ -1025,18 +1025,6 @@ static func activity_column_spire(width: float, height: float) -> ArrayMesh:
 	)
 
 
-static func activity_glyph_cross(size_m: float) -> ArrayMesh:
-	var key := "activity_glyph_cross:%.2f" % size_m
-	return _cached(key, func(st: SurfaceTool):
-		var bar := size_m * 0.30
-		var b := bar * 0.22
-		_bevel_box(st, Vector3.ZERO, Vector3(size_m, bar, bar), b, 0.5)
-		_bevel_box(st, Vector3.ZERO, Vector3(bar, size_m, bar), b, 0.5)
-		_bevel_box(st, Vector3.ZERO, Vector3(bar, bar, size_m), b, 0.5)
-		_bevel_box(st, Vector3.ZERO, Vector3.ONE * (bar * 1.42), b * 0.9, 0.6)
-	)
-
-
 static func activity_glyph_diamond(size_m: float) -> ArrayMesh:
 	var key := "activity_glyph_diamond:%.2f" % size_m
 	return _cached(key, func(st: SurfaceTool):
@@ -1081,15 +1069,6 @@ static func activity_glyph_diamond(size_m: float) -> ArrayMesh:
 	)
 
 
-static func activity_glyph_cube(size_m: float) -> ArrayMesh:
-	var key := "activity_glyph_cube:%.2f" % size_m
-	return _cached(key, func(st: SurfaceTool):
-		var s := size_m * 0.80
-		_bevel_box(st, Vector3.ZERO, Vector3.ONE * s, s * 0.14, 0.5)
-		_bevel_ring(st, Vector3.ZERO, s * 0.38, s * 0.58, s * 0.18, 8, 0.03, 0.6)
-	)
-
-
 static func activity_ring_dash(arc_len: float) -> ArrayMesh:
 	var key := "activity_ring_dash:%.3f" % arc_len
 	return _cached(key, func(st: SurfaceTool):
@@ -1098,14 +1077,6 @@ static func activity_ring_dash(arc_len: float) -> ArrayMesh:
 		for sz in [-1.0, 1.0]:
 			_bevel_cyl(st, Vector3(0.0, 0.055, sz * z_len * 0.34), 0.055, 0.048, 0.03, 6, 0.008, 1.4)
 	)
-
-
-static func activity_pay_beam(width: float, height: float) -> ArrayMesh:
-	var key := "activity_pay_beam:%.2f:%.2f" % [width, height]
-	return _cached(key, func(st: SurfaceTool):
-		_bevel_cyl(st, Vector3.ZERO, width * 0.52, width * 0.38, height, 8, 0.03, 0.3)
-	)
-
 
 
 static func rescue_ring_dash(arc_len: float) -> ArrayMesh:

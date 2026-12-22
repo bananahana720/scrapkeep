@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
@@ -16,13 +16,44 @@ import {
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
+import { lintNames, sketchSources } from "./source-names.mjs";
+import { lintShaderText } from "./shader-text.mjs";
+import { lintSignalRed } from "./signal-red.mjs";
+import { lintOldLook } from "./old-look.mjs";
+import { namedParkBranches } from "./park-names.mjs";
+import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
+import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
+const KEY_DEFAULTS = JSON.parse(
+  readFileSync(path.join(root, "scripts", "key-defaults.json"), "utf8"),
+).actions;
+const SIZE_OFFENDERS = JSON.parse(
+  readFileSync(path.join(root, "scripts", "prop-size-offenders.json"), "utf8"),
+).offences;
+const REAL_SIZES = JSON.parse(
+  readFileSync(path.join(root, "scripts", "prop-real-sizes.json"), "utf8"),
+).kinds;
 const NAMES_DATA_FILE = path.join(root, "scripts", "sketch-lint-names.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
-const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES, "L18", "L19", "L20", "L26"];
+const COUNT_BASELINED_RULES = [
+  ...WORD_RULES,
+  ...ARCH_COUNT_RULES,
+  "L18",
+  "L19",
+  "L20",
+  "L26",
+  "L41",
+  "L42",
+  "L43",
+  "L44",
+  "L45",
+  "L46",
+  "L47",
+  "L49",
+];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
 const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
@@ -307,6 +338,11 @@ export const LIGHT_OWNERS = {
   "src/presentation/title_view.gd": {
     sites: 1,
     owner: "the sun over the title's view of Camp, in the title stage's own world, session-lived",
+  },
+  "src/presentation/arena_bowl_lighting.gd": {
+    sites: 1,
+    owner:
+      "BrindlePour and BrindleThroat under ctx.root, session-lived and darkened on closure or exit",
   },
   "src/presentation/arena_waking_dress.gd": {
     sites: 4,
@@ -611,17 +647,38 @@ export const ID_COMPARE_LEGACY = {
   "src/combat/kest_kit.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/combat/rivet_kit.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/combat/tarn_claw.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
-  "src/core/pilot_story.gd": { sites: 7, why: "pre-MG-16 pilot story branches" },
-  "src/movement/player_ball.gd": { sites: 4, why: "pre-MG-16 pilot/map branches" },
+  "src/core/pilot_story.gd": {
+    sites: 7,
+    why: "pre-MG-16 pilot story branches",
+  },
+  "src/movement/player_ball.gd": {
+    sites: 4,
+    why: "pre-MG-16 pilot/map branches",
+  },
   "src/presentation/audio.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
-  "src/presentation/dig_scenery.gd": { sites: 3, why: "pre-MG-16 dig map checks" },
-  "src/presentation/grapple_rig.gd": { sites: 2, why: "pre-MG-16 pilot match arms" },
+  "src/presentation/dig_scenery.gd": {
+    sites: 3,
+    why: "pre-MG-16 dig map checks",
+  },
+  "src/presentation/grapple_rig.gd": {
+    sites: 2,
+    why: "pre-MG-16 pilot match arms",
+  },
   "src/presentation/hero_assets.gd": { sites: 1, why: "pre-MG-16 pilot check" },
-  "src/presentation/park_props.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
+  "src/presentation/park_props.gd": {
+    sites: 1,
+    why: "pre-MG-16 park prefix check",
+  },
   "src/presentation/player_fx.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/quiet_gun.gd": { sites: 1, why: "pre-MG-16 pilot check" },
-  "src/presentation/sfx_bank.gd": { sites: 3, why: "pre-MG-16 map check and pilot match arms" },
-  "src/presentation/world_look.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
+  "src/presentation/sfx_bank.gd": {
+    sites: 3,
+    why: "pre-MG-16 map check and pilot match arms",
+  },
+  "src/presentation/world_look.gd": {
+    sites: 1,
+    why: "pre-MG-16 park prefix check",
+  },
   "src/ui/class_preview.gd": { sites: 10, why: "pre-MG-16 pilot match arms" },
   "src/ui/ending_sequence.gd": {
     sites: 2,
@@ -1153,7 +1210,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/ambient_life.gd:_painted",
   "src/presentation/arena_bowl_dress.gd:_ahead",
   "src/presentation/arena_bowl_dress.gd:_reading",
-  "src/presentation/arena_bowl_dress.gd:_requested",
   "src/presentation/arena_mind_dress.gd:_kit_ahead",
   "src/presentation/arena_mind_dress.gd:_panorama_out",
   "src/presentation/arena_mind_dress.gd:_panorama_task",
@@ -1431,7 +1487,7 @@ export const L15_HZ_BASELINE = {
   "tests/cast_motion_test.gd": 1,
   "tests/challenge_dials_brindle_test.gd": 2,
   "tests/challenge_dials_stage_test.gd": 1,
-  "tests/challenge_dials_test.gd": 2,
+  "tests/challenge_dials_test.gd": 1,
   "tests/challenge_dials_warden_test.gd": 1,
   "tests/chaser_lobber_plated_brute_hooker_secondary_test.gd": 1,
   "tests/combat_bolt_test.gd": 3,
@@ -1648,7 +1704,10 @@ function extractGdComment(line) {
     } else if (ch === '"' || ch === "'") {
       quote = ch;
     } else if (ch === "#") {
-      return { text: line.slice(i + 1).trim(), fullLine: line.slice(0, i).trim() === "" };
+      return {
+        text: line.slice(i + 1).trim(),
+        fullLine: line.slice(0, i).trim() === "",
+      };
     }
   }
   return null;
@@ -1790,7 +1849,11 @@ export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 
   const presetText = readFileSync(presetPath, "utf8");
   const results = [];
   for (const presetName of presets) {
-    const { problems } = checkPreset({ sketch: sketchDir, presetText, presetName });
+    const { problems } = checkPreset({
+      sketch: sketchDir,
+      presetText,
+      presetName,
+    });
     for (const problem of problems) {
       results.push(
         finding("L21", `${relative}/export_presets.cfg`, 1, `[${presetName}] ${problem}`),
@@ -1979,11 +2042,22 @@ export function lintL26(file, text) {
   ];
 }
 
+const scriptNewAsValue = /\b[A-Z]\w*\.new\b(?!\s*\()/;
+
+export function lintL40(file, text) {
+  return codeLines(maskGdStringsAndComments(text))
+    .filter((line) => scriptNewAsValue.test(line.raw))
+    .map((line) =>
+      finding(
+        "L40",
+        file,
+        line.number,
+        'a script\'s .new passed as a value does not compile in the exported game (the editor accepts it); write Callable(Script, "new"), because a lambda kept in a static var crashes the game when it quits',
+      ),
+    );
+}
+
 export const CONTACT_OWNERS = {
-  "src/combat/warden_reactor.gd": {
-    sites: 1,
-    why: "order-independent membership check (.get_colliding_bodies().has(warden))",
-  },
   "src/experimental/dynamic_setpieces.gd": {
     sites: 1,
     why: "legacy experimental pad overlap loop; sort bodies deterministically before promoting out of experimental",
@@ -2272,18 +2346,14 @@ export function lintL30(file, rel, text) {
 
 const velocitySites = new Map(
   Object.entries({
-    "src/boss/boss.gd:_shove_ball": ["Existing boss shove after crowd-control immunity"],
     "src/combat/combat.gd:_on_cannon_dashed": ["Piton intentionally stakes the player's dash"],
     "src/combat/combat.gd:_fire_sonic_snap_sling": ["Player-triggered sonic sling release"],
     "src/combat/consumables_runtime.gd:_step_nitro_siphon": [
       "Nitro consumable raises the speed floor",
     ],
     "src/combat/deflector.gd:_on_jumped": ["Player jumps off a deflector"],
-    "src/combat/gap_net.gd:_live": ["Existing net reflection"],
-    "src/combat/gap_net.gd:_grant_electric_aura": ["Electric net tear grants a forward kick"],
     "src/combat/kest_kit.gd:_fly": ["Player steers Kest's flight"],
     "src/combat/kest_kit.gd:_land": ["Kest releases banked speed"],
-    "src/combat/kite_drone.gd:_step_slipstream": ["Drone slipstream boosts the flight line"],
     "src/combat/pit_jaw.gd:_fire_bench_skip_cannon": ["Bench cannon launch"],
     "src/combat/ramp_flipper.gd:_turbo_launch": ["Ramp launch"],
     "src/combat/rivet_kit.gd:on_world": ["Rivet takes a rail from the world"],
@@ -2299,10 +2369,8 @@ const velocitySites = new Map(
     "src/combat/ultimate.gd:_begin_flight": ["Ultimate takes off"],
     "src/combat/ultimate.gd:_fly": ["Ultimate steers in flight"],
     "src/combat/ultimate.gd:_land": ["Ultimate releases into a roll"],
-    "src/combat/warden_reactor.gd:_ride": ["Reactor updraft ride"],
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
-    "src/experimental/live_world_actors.gd:_hull_hazard": ["Existing experimental hull hit"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],
     "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],
     "src/movement/player_ball.gd:_bank_release": ["Player releases stored speed"],
@@ -2316,14 +2384,8 @@ const velocitySites = new Map(
     "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
     "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
-    "src/world/contraptions.gd:_apply_surge": ["Existing contraption surge toss"],
-    "src/world/events/cave_ins.gd:_hit_ball": ["Existing cave-in lift on damage"],
-    "src/world/events/industrial.gd:_strike": ["Existing industrial impact lift"],
-    "src/world/events/natural.gd:_strike_ball": ["Existing natural impact lift"],
-    "src/world/sluice_valves.gd:_apply_wash": ["Existing valve wash toss"],
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
     "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
-    "src/world/world.gd:_on_neutral_player_hit": ["Existing machinery hit"],
     "src/world/world.gd:_physics_process": ["Launch rail follows its path"],
     "src/world/world.gd:_on_reward_chosen": ["Reward gate starts a ride"],
     "src/world/world.gd:_hold_ride": ["Ride follows its path", "Ride restores exit velocity"],
@@ -2386,6 +2448,36 @@ export function lintL39(file, rel, text) {
     );
 }
 
+export function lintL50(file, rel, text) {
+  if (rel === "src/core/background_loads.gd" || !text.includes("background_loads.gd")) return [];
+  const names = [
+    ...text.matchAll(
+      /\b(\w+)\s*:?=\s*(?:preload|load)\("res:\/\/src\/core\/background_loads\.gd"\)/g,
+    ),
+  ]
+    .map((match) => match[1])
+    .join("|");
+  if (!names) return [];
+  const code = maskGdStringsAndComments(text);
+  if (new RegExp(`\\b(?:${names})\\.request\\(`).test(code)) return [];
+  const leave = new RegExp(`\\b(?:${names})\\.(?:take|drop)\\(`);
+  return code
+    .split("\n")
+    .flatMap((line, i) =>
+      leave.test(line)
+        ? [
+            finding(
+              "L50",
+              file,
+              i + 1,
+              "takes or drops a background load this file never asked for, so another owner loses it and may freeze loading it again. Call request() for the path here first",
+              { unconditional: true },
+            ),
+          ]
+        : [],
+    );
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2436,6 +2528,15 @@ function sources(directory, extensions) {
     }));
 }
 
+function parkFiles(directory) {
+  const folder = path.join(directory, PARK_FOLDER);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.startsWith("park_") && name.endsWith(".json"))
+    .sort()
+    .map((name) => `${PARK_FOLDER}/${name}`);
+}
+
 export function lintSketch(sketch) {
   const directory = path.join(root, "sketches", sketch);
   const relative = `sketches/${sketch}`;
@@ -2445,6 +2546,7 @@ export function lintSketch(sketch) {
   const findings = [];
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
   const seenTestRels = new Set();
+  const parks = parkFiles(directory).map((rel) => /park_(\w+)\.json$/.exec(rel)[1]);
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     if (sketch === "core-loop") {
@@ -2457,6 +2559,8 @@ export function lintSketch(sketch) {
       findings.push(...lintL25File(file.path, file.text));
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
+      for (const item of namedParkBranches(rel, file.text, parks))
+        findings.push(finding(item.rule, file.path, item.line, item.message));
     }
   }
   if (sketch === "core-loop") {
@@ -2509,22 +2613,41 @@ export function lintSketch(sketch) {
     findings.push(...lintL30(file.path, rel, file.text));
     findings.push(...lintL38(file.path, rel, file.text));
     findings.push(...lintL39(file.path, rel, file.text));
+    findings.push(...lintL50(file.path, rel, file.text));
+    findings.push(...lintL40(file.path, file.text));
   }
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
       findings.push(...lintL31(file.path, file.text));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
+    const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
+    const godotFiles = sketchSources(directory);
+    for (const { rule, rel, line, message, unconditional } of [
+      ...lintNames(godotFiles, read),
+      ...lintShaderText(godotFiles, read),
+      ...lintSignalRed(godotFiles, read),
+      ...lintOldLook(godotFiles, read),
+      ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
+      ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
+    ])
+      findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") {
     const preloadedFiles = [
-      ...srcFiles.map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+      ...srcFiles.map((file) => ({
+        ...file,
+        rel: file.path.slice(relative.length + 1),
+      })),
       ...toolFiles
         .filter((file) => file.path.endsWith(".gd"))
-        .map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+        .map((file) => ({
+          ...file,
+          rel: file.path.slice(relative.length + 1),
+        })),
       ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
         ...file,
         rel: file.path.slice(relative.length + 1),
@@ -2538,7 +2661,11 @@ export function lintSketch(sketch) {
         text: readFileSync(mainTscn, "utf8"),
       });
     }
-    const arch = lintArch({ sketchDir: directory, prefix: relative, preloadedFiles });
+    const arch = lintArch({
+      sketchDir: directory,
+      prefix: relative,
+      preloadedFiles,
+    });
     findings.push(...arch.findings);
   }
   if (sketch === "core-loop") {

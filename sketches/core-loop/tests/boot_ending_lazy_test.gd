@@ -96,7 +96,6 @@ func _run() -> void:
 		var built: bool = lap.build(game.ctx)
 		_t.check("VictoryLap.build() lazily builds the hole", built and lap.crater != null)
 		lap.free()
-		lap_script.call("reset_for_tests")
 
 	if ResourceLoader.has_cached(HIGHDRAFT_SCENERY_PATH):
 		(load(HIGHDRAFT_SCENERY_PATH) as Script).call("reset_for_tests")

@@ -9,6 +9,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
+const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What each world's lines put on screen.
@@ -33,7 +34,18 @@ func _run() -> void:
 	await _case("a run driven by someone it also freed", "runner_gunner", ["rivet", "dig"],
 		[[], ["demolitions_caster"], []], ["runner_gunner", "demolitions_caster"])
 	await _record_survives_saving()
+	_last_arena_fetches_what_exists()
 	quit(_t.verdict())
+
+
+# The last arena loads the ending ahead of time. A file that has moved would be skipped without a
+# word, and the ride would stop to load or compile it.
+func _last_arena_fetches_what_exists() -> void:
+	for owner: String in BakeWarm.ENDING_OWNERS:
+		var script: Script = load(owner)
+		var gone: Array = (script.call("files") + script.call("shaders")).filter(
+			func(path: String) -> bool: return not ResourceLoader.exists(path))
+		_t.check("%s: every file it fetches early exists" % owner.get_file(), gone.is_empty(), "missing %s" % [gone])
 
 
 func _boot(pilot: String) -> void:
