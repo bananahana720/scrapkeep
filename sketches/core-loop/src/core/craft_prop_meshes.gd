@@ -432,12 +432,6 @@ static func radio_lamp_housing() -> ArrayMesh:
 	)
 
 
-static func radio_pulse_ring() -> ArrayMesh:
-	return _cached("radio_pulse_ring", func(st: SurfaceTool):
-		_bevel_ring(st, Vector3.ZERO, 0.88, 1.02, 0.08, 24, 0.02, 0.8)
-	)
-
-
 static func dial_needle() -> ArrayMesh:
 	return _cached("dial_needle", func(st: SurfaceTool):
 		var face_xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)

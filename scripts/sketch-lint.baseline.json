@@ -905,7 +905,7 @@
     "sketches/core-loop/tests/prop_kicks_test.gd": 3,
     "sketches/core-loop/tests/quick_break_gate_test.gd": 3,
     "sketches/core-loop/tests/radio_page_test.gd": 1,
-    "sketches/core-loop/tests/radio_test.gd": 20,
+    "sketches/core-loop/tests/radio_test.gd": 18,
     "sketches/core-loop/tests/ram_warning_test.gd": 3,
     "sketches/core-loop/tests/rarity_ladder_test.gd": 3,
     "sketches/core-loop/tests/reach_gates_test.gd": 4,

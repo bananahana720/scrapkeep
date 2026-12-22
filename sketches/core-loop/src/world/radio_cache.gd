@@ -9,7 +9,7 @@ const ModelKit := preload("res://src/world/model_kit.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CrewSign := preload("res://src/world/crew_sign.gd")
 const MODEL := "res://assets/models/world_one/radio_cache.glb"
-const REQUIRED := ["RadioMast", "RadioLamp", "RadioPulse"]
+const REQUIRED := ["RadioMast", "RadioLamp"]
 const LAMP_AT := Vector3(0.0, 2.66, 0.05)
 
 
@@ -24,7 +24,6 @@ var take_id := ""
 var deck
 var player: Node3D
 var _lamp: MeshInstance3D
-var _ring: MeshInstance3D
 var _dish: Node3D
 var _age := 0.0
 var collected := false
@@ -84,9 +83,6 @@ func _build_model() -> bool:
 	_lamp = ModelKit.part(MODEL, REQUIRED, "RadioLamp", self)
 	_lamp.position = LAMP_AT
 	_lamp.material_override = _parts.lamp
-	_ring = ModelKit.part(MODEL, REQUIRED, "RadioPulse", self)
-	_ring.position.y = 2.2
-	_ring.material_override = _parts.ring
 	return true
 
 
@@ -108,11 +104,6 @@ func _build_plain() -> void:
 	_lamp.position.y = 2.55
 	_lamp.material_override = _parts.lamp
 	add_child(_lamp)
-	_ring = MeshInstance3D.new()
-	_ring.mesh = _parts.torus
-	_ring.position.y = 2.2
-	_ring.material_override = _parts.ring
-	add_child(_ring)
 
 
 func visual_state() -> String:
@@ -126,32 +117,10 @@ static func _make_parts() -> Dictionary:
 		"pole": PropMeshes.radio_mast(),
 		"bowl": PropMeshes.radio_dish(),
 		"bulb": PropMeshes.radio_lamp_housing(),
-		"torus": PropMeshes.radio_pulse_ring(),
 		"copper": _metal(Palette.COPPER),
 		"brass": _metal(Palette.BRASS),
 		"lamp": _glow(Palette.ARC),
-		"ring": _ring_material(Color(Palette.ARC, 0.5)),
 	}
-
-
-static func _ring_material(color: Color) -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = """
-shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform float energy = 1.0;
-instance uniform float fade_alpha = 1.0;
-void fragment() {
-	ALBEDO = tint.rgb * energy;
-	ALPHA = clamp(tint.a * fade_alpha, 0.0, 1.0);
-}
-"""
-	var m := ShaderMaterial.new()
-	m.shader = shader
-	m.set_shader_parameter("tint", color)
-	m.set_shader_parameter("energy", FlashGuard.emit(2.5))
-	return m
 
 
 static func _metal(color: Color) -> StandardMaterial3D:
@@ -172,7 +141,6 @@ static func _glow(color: Color) -> StandardMaterial3D:
 func _process(delta: float) -> void:
 	_age += delta
 	var calm := MotionPrefs.reduced_motion
-	var period := FlashGuard.period(BLINK)
 	if _dish != null and not calm and not collected:
 		_dish.rotation.y = sin(_age * 1.4) * 0.45
 	if _lamp != null:
@@ -180,16 +148,6 @@ func _process(delta: float) -> void:
 			_lamp.visible = false
 		else:
 			_lamp.visible = FlashGuard.blink(fmod(_age, BLINK) < BLINK * 0.5)
-	if _ring != null:
-		if collected:
-			_ring.visible = false
-		elif calm:
-			_ring.scale = Vector3.ONE * 1.15
-			_ring.set_instance_shader_parameter("fade_alpha", 0.55)
-		else:
-			var pulse := fmod(_age, period * 2.0) / (period * 2.0)
-			_ring.scale = Vector3.ONE * lerpf(0.4, 2.2, pulse)
-			_ring.set_instance_shader_parameter("fade_alpha", 1.0 - FlashGuard.alpha(pulse))
 
 
 func _stand() -> void:

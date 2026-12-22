@@ -45,7 +45,6 @@ func _check_mesh_library() -> void:
 		"radio_mast": func(): return PropMeshes.radio_mast(),
 		"radio_dish": func(): return PropMeshes.radio_dish(),
 		"radio_lamp_housing": func(): return PropMeshes.radio_lamp_housing(),
-		"radio_pulse_ring": func(): return PropMeshes.radio_pulse_ring(),
 		"dial_needle": func(): return PropMeshes.dial_needle(),
 		"dial_post": func(): return PropMeshes.dial_post(),
 		"dial_bezel": func(): return PropMeshes.dial_bezel(),
@@ -156,7 +155,7 @@ func _check_material_hygiene() -> void:
 
 func _check_radio_cache_parts() -> void:
 	var parts := RadioCache._make_parts()
-	for k in ["pole", "bowl", "bulb", "torus"]:
+	for k in ["pole", "bowl", "bulb"]:
 		t.check("radio_cache fallback part %s is sculpted ArrayMesh" % k, parts[k] is ArrayMesh, str(parts[k]))
 	var rc := RadioCache.new()
 	root.add_child(rc)

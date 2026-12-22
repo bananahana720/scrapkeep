@@ -288,7 +288,7 @@ func _run() -> void:
 	var twin = RadioCache.new()
 	_game.ctx.root.add_child(twin)
 	_t.check("caches share their meshes and materials (made once, not per cache on the entry frame)",
-		cache._ring.mesh == twin._ring.mesh and cache._ring.material_override == twin._ring.material_override and cache._lamp.mesh == twin._lamp.mesh)
+		cache._lamp.mesh == twin._lamp.mesh and cache._lamp.material_override == twin._lamp.material_override)
 	twin.free()
 	# W1-23: the cache draws the crew mast model, no Godot primitive.
 	var plain := cache.find_children("*", "MeshInstance3D", true, false).filter(func(v): return v.mesh is PrimitiveMesh)
