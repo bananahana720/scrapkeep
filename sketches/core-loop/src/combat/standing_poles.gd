@@ -83,6 +83,15 @@ func fold() -> void:
 	_rest = 0.0
 
 
+# All of them are spent at once, except one the ball hangs on.
+func use_up() -> void:
+	var held := _held()
+	for pole in nodes.duplicate():
+		if pole != held:
+			_remove(pole)
+	_mark_oldest()
+
+
 func step(delta: float) -> void:
 	_rest = maxf(0.0, _rest - delta)
 	for pole in nodes:

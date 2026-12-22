@@ -99,6 +99,10 @@ func _show_turns() -> void:
 				_fence_post()
 			"storm_drum":
 				_storm_drum()
+			"trolley":
+				_trolley()
+			"crown_rod":
+				_crown_rod()
 			"wall_spike":
 				_wall_spike()
 
@@ -251,6 +255,28 @@ func _fence_post() -> void:
 		_bar(Vector3(x, 0.38, 0.42), Vector3(x, 0.66, 0.42), copper)
 	for y in [0.47, 0.57]:
 		_box(Vector3(0.85, y, 0.42), Vector3(0.34, 0.025, 0.025), copper)
+
+
+# A grooved wheel on a fork, on the crown.
+func _trolley() -> void:
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
+	for x in [-0.08, 0.08]:
+		_bar(Vector3(x, 1.02, 0.0), Vector3(x, 1.24, 0.0), _dark())
+	for x in [-0.05, 0.05]:
+		var wheel := CylinderMesh.new()
+		wheel.top_radius = 0.15
+		wheel.bottom_radius = 0.15
+		wheel.height = 0.04
+		wheel.radial_segments = 18
+		_part(self, wheel, copper, Vector3(x, 1.24, 0.0)).rotation.z = PI * 0.5
+
+
+# A tall rod with three prongs, on the crown.
+func _crown_rod() -> void:
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
+	_bar(Vector3(0.0, 1.02, 0.0), Vector3(0.0, 1.38, 0.0), copper)
+	for x in [-0.26, 0.26]:
+		_bar(Vector3(0.0, 1.10, 0.0), Vector3(x, 1.34, 0.0), copper)
 
 
 # A drum that gets a ring more for every quarter it is charged.

@@ -22,6 +22,8 @@ const CARDS := {
 	"turn_c_load": [Art.BLAST, ["Roll far, then clear a row"], ["An early shot is feeble"]],
 	"turn_s_fence": [Art.HOOK, ["Machines on the wire get shocked"], ["Your own discharge is half as strong"]],
 	"turn_s_drum": [Art.BLAST, ["Roll far, then hit hard"], ["Slow down and it is gone"]],
+	"turn_s_ride": [Art.HOOK, ["Roll along your wire, jump off"], ["No shock while you ride"]],
+	"turn_s_home": [Art.BLAST, ["Leave places all over, then slam"], ["The slam uses them up"]],
 	"turn_p_crash": [Art.HOOK, ["Each hook throws the last machine"], ["Walls lay no wire"]],
 	"turn_p_pin": [Art.GRIP, ["Pile machines on one wall"], ["Two machines lay no wire"]],
 	"s_cannonball": [Art.VAULT_ARC, ["Kick off a wall"], ["Zap nearby machines"]],

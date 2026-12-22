@@ -26,6 +26,14 @@ const ROWS := {
 				"key": "special", "icon": "ab_sable_special", "tags": ["burst", "mobility"],
 				"rig": "storm_drum", "knob": {"storm_drum": true}, "dead": ["s_echo_gauge", "s_live_wire"]},
 		]},
+		{"after_world": 3, "pair": [
+			{"id": "turn_s_ride", "name": "Ride the Wire", "effect": "Your wire is a road. Jump off far.",
+				"key": "special", "icon": "ab_sable_move", "tags": ["mobility", "air"],
+				"rig": "trolley", "knob": {"ride_wire": true}, "dead": []},
+			{"id": "turn_s_home", "name": "Call Them Home", "effect": "Your slam pulls lightning from all your places.",
+				"key": "smash", "icon": "ab_sable_smash", "tags": ["burst", "air"],
+				"rig": "crown_rod", "knob": {"call_home": true}, "dead": []},
+		]},
 	],
 	"runner_gunner": [
 		{"after_world": 1, "pair": [

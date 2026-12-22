@@ -230,6 +230,20 @@ const DRUM_RUNS_OUT := 1.5
 const DRUM_LEAST := 0.35
 const DRUM_FORCE := 1.8
 const TURN_BY_HAND := 0.5
+# The wire as a road: how near the ball has to be, how well it has to point along it, the push, the
+# speed it stops at, and what a jump off it adds along the way and up.
+const WIRE_REACH := 4.0
+const WIRE_ALONG := 0.7
+const WIRE_PUSH := 26.0
+const WIRE_TOP := 40.0
+const WIRE_LEAVE_S := 0.25
+const WIRE_JUMP_ON := 6.0
+const WIRE_JUMP_UP := 9.0
+# Lightning from every place to the slam: how wide each bolt hits, how hard, and how much the slam's
+# own discharge grows with each.
+const CALL_WIDTH := 5.0
+const CALL_DAMAGE := 60.0
+const CALL_FORCE := 0.4
 # Two hooks in a row: how fast the machine flies, for how long at most, how near counts as there,
 # what the crash does, and how long a machine hangs on a wall.
 const BALE_SIZE := 1.8
