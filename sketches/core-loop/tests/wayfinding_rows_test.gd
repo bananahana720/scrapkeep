@@ -189,10 +189,10 @@ func _cable_rows_on_disk() -> void:
 		var play_box := Rect2(float(pr[0]), float(pr[1]), float(pr[2]), float(pr[3]))
 		var sites := {}
 		for row in park["park_rows"]:
-			sites[String(row["id"])] = Vector2(float(row["at"][0]), float(row["at"][1]))
+			sites[String(row["id"])] = row
 		var homes := {}
 		for home in park["home_rows"]:
-			homes[String(home["id"])] = sites.get(String(home["site"]), Vector2.INF)
+			homes[String(home["id"])] = home
 		var cables: Array = park.get("cable_rows", [])
 		var want := int(LockRows.row(map_id)["conduits"])
 		var pips: Array = cables.map(func(c): return int(c["pip"]))
@@ -207,8 +207,20 @@ func _cable_rows_on_disk() -> void:
 				continue
 			_t.check("%s stays inside play_rect" % id,
 				via.all(func(p): return play_box.has_point(Vector2(float(p[0]), float(p[1])))))
-			var gap: float = Vector2(float(via[-1][0]), float(via[-1][1])).distance_to(homes[String(cable["to"])])
-			_t.check("%s ends beside its home (within %.0f m)" % [id, CABLE_HOME_M], gap <= CABLE_HOME_M, "%.1f m" % gap)
+			var home: Dictionary = homes[String(cable["to"])]
+			_t.check("%s ends beside its crew (within %.0f m)" % [id, CABLE_HOME_M], _beside_crew(home, sites, via[-1]),
+				"%s ends at %s" % [cable["id"], via[-1]])
+			if String(cable["id"]) == "powerhouse_cable":
+				_t.check("a cable that stops a span early is not beside its crew", not _beside_crew(home, sites, via[-2]), str(via[-2]))
+
+
+# A crew stands at its post, or anywhere on its site when it has none.
+func _beside_crew(home: Dictionary, sites: Dictionary, end: Array) -> bool:
+	var at := Vector2(float(end[0]), float(end[1]))
+	if home.has("post"):
+		var post: Array = home["post"]["at"]
+		return at.distance_to(Vector2(float(post[0]), float(post[1]))) <= CABLE_HOME_M
+	return ParkMap.footprint_contains(sites[String(home["site"])], at, CABLE_HOME_M)
 
 
 # E3-01 (WAYFINDING.md sections 2.2 and 6): park_flume.json carries its own district rows on disk. Three districts named in
@@ -290,7 +302,9 @@ func _schema_cable_rows() -> void:
 		"via": [[100.0, 200.0]],
 	}]
 	errs = ParkSchema.validate(valid_flume)
-	_t.check("flume with 1 valid cable_row passes", errs.is_empty(), ParkSchema.describe(errs))
+	_t.check("a park without conduits refuses a cable", errs.any(func(e): return e["rule"] == "cable"), ParkSchema.describe(errs))
+	errs = ParkSchema.validate(valid_flume, ParkSchema.stage_context("park_flume").merged({"conduits": 1}, true))
+	_t.check("the same park with one conduit takes one cable", errs.is_empty(), ParkSchema.describe(errs))
 
 	var fixture := _load_json("park_test")
 	var empty_test := fixture.duplicate(true)
