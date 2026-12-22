@@ -226,10 +226,10 @@ const ROWS := {
 			"short": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}]},
 		"full": [
 			{"kind": "speed_lines", "at": 0.0, "for": 0.9, "colour": "ANCIENT"},
-			{"kind": "card", "at": 0.2, "for": 2.4, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "The Foreman · Crown Works"]},
+			{"kind": "card", "at": 0.2, "for": 2.4, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "The Foreman · Crown Works", "Likes", "you"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "On schedule"]},
+			{"kind": "card", "at": 0.1, "for": 1.3, "slot": "left_low", "accent": "ANCIENT", "card": ["THE MIND", "On schedule", "Likes", "you"]},
 		]},
 	"mind_phase_2": {"priority": 3, "on": "phase", "boss": "mind", "phases": [2],
 		"world": {"full": [{"kind": "glance", "anchor": "warden", "seconds": 0.7}], "short": [{"kind": "glance", "anchor": "warden", "seconds": 0.6}]},
