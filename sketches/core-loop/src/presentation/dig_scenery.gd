@@ -1665,7 +1665,7 @@ const BASALT_COLUMN_BOUNDS := {
 
 
 static func malpais_basalt_specs() -> Array:
-	# 22 packed columnar basalt wall/corner/end sections arranged in 7 cohesive lava-flow stands
+	# 20 packed columnar basalt wall/corner/end sections arranged in 7 cohesive lava-flow stands
 	# (drop_west, drop_east, bend_mouth, west_outer, lower_bend_west, lower_bend_east, tube_exit).
 	# Every stand leans one way with the cooling flow, faces its stepped front (+Z local) toward the road,
 	# and clears every driving line, corkscrew hill, mouth, great-room landing, curved catch wall, lift, zip, and crosscut.
@@ -1730,13 +1730,7 @@ static func malpais_basalt_specs() -> Array:
 		{"stand": "lower_bend_east", "kind": "end_a", "at": Vector2(110.0, 238.0), "yaw": -1.80, "scale": 1.0,
 			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
 			"fallen": [[Vector2(-4.2, 0.8), 2.1, "fallen_c"]]},
-		# Stand G (4): the cut face of the corkscrew's hill, two either side of the way out, leaning back on the hill
-		{"stand": "tube_exit", "kind": "wall_b", "at": Vector2(-35.5, -99.5), "yaw": 0.08, "scale": 1.0,
-			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(-3.0, 4.6), 0.8, "fallen_a"]]},
-		{"stand": "tube_exit", "kind": "end_a", "at": Vector2(-53.0, -102.5), "yaw": 0.22, "scale": 1.0,
-			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
-			"fallen": [[Vector2(-1.0, 4.4), 1.9, "fallen_c"]]},
+		# Stand G (2): the cut face of the corkscrew's hill east of the way out, leaning back on the hill. West of it: BASALT_CLIFFS
 		{"stand": "tube_exit", "kind": "wall_a", "at": Vector2(33.5, -99.5), "yaw": -0.08, "scale": 1.0,
 			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
 			"fallen": [[Vector2(3.2, 4.5), 2.4, "fallen_b"]]},
@@ -1744,6 +1738,55 @@ static func malpais_basalt_specs() -> Array:
 			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
 			"fallen": [[Vector2(1.5, 4.4), 0.5, "fallen_c"]]},
 	]
+
+
+const BASALT_CLIFF_SHADER := preload("res://assets/park/basalt_cliff.gdshader")
+const BASALT_CLIFF_NEAR_M := 100.0
+# Pieces of tools/blender/park/basalt_cliff.py, set into a bare cliff. `at` is the cliff's face, `floor` a place on
+# the ground before it: on the face itself the height map is halfway up.
+const BASALT_CLIFFS := [
+	# The end of the corkscrew's hill (row corkscrew_hill_west), west of the way out into the great room.
+	{"kind": "basalt_cliff_a", "at": Vector2(-26.6, -101.0), "floor": Vector2(-26.6, -97.0), "yaw": 0.0},
+]
+
+
+func _place_basalt_cliffs(sites: ParkSites) -> void:
+	var holder := Node3D.new()
+	holder.name = "BasaltCliffs"
+	_scenery.add_child(holder)
+	var rock := ShaderMaterial.new()
+	rock.shader = BASALT_CLIFF_SHADER
+	for row: Dictionary in BASALT_CLIFFS:
+		var kind := String(row.kind)
+		var piece := (load(BASALT_COLUMN_DIR + kind + ".glb") as PackedScene).instantiate() as Node3D
+		piece.name = "BasaltCliff_%d_%s" % [holder.get_child_count(), kind]
+		piece.transform = Transform3D(Basis(Vector3.UP, float(row.yaw)), Vector3(row.at.x, sites.height(row.floor), row.at.y))
+		holder.add_child(piece)
+		piece.add_child(basalt_cliff_solid(piece, kind))
+		for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+			view.material_override = rock
+			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			if String(view.name).ends_with("_far"):
+				view.visibility_range_begin = BASALT_CLIFF_NEAR_M
+				view.visibility_range_begin_margin = 6.0
+				GraphicsPreset.register_scenery(view)
+			else:
+				view.visibility_range_end = BASALT_CLIFF_NEAR_M
+				view.visibility_range_end_margin = 6.0
+
+
+## Takes the solids out of a loaded cliff piece and returns them as one body.
+static func basalt_cliff_solid(piece: Node3D, kind: String) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.collision_layer = 1
+	body.physics_material_override = basalt_glance_material()
+	for solid: MeshInstance3D in piece.find_children(kind + "_hull*", "MeshInstance3D", true, false):
+		var hull := CollisionShape3D.new()
+		hull.shape = solid.mesh.create_convex_shape()
+		body.add_child(hull)
+		solid.free()
+	return body
 
 
 static func basalt_column_transform(spec: Dictionary, ground_y: float) -> Transform3D:
@@ -1863,6 +1906,7 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 			sh.position = (bounds["offset"] as Vector3) * s
 			body.add_child(sh)
 		col_holder.add_child(body)
+	_place_basalt_cliffs(sites)
 
 
 static func _push_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:

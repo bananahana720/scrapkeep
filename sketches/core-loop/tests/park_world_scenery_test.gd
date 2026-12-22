@@ -159,7 +159,33 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 		_t.check("basalt wall %d has matching closed box collider(s)" % i,
 			has_box and body.transform.is_equal_approx(drawn.orthonormalized()))
 		collision_nodes += 1 + shapes
-	return collision_nodes
+	return collision_nodes + _check_basalt_cliffs(scenery, sites)
+
+
+# A cliff piece stands on the floor before its cliff and has closed solids, as wide as the drawn rock.
+func _check_basalt_cliffs(scenery: Node3D, sites: ParkSites) -> int:
+	var holder := scenery.get_node_or_null("BasaltCliffs")
+	var rows: Array = DigScenery.BASALT_CLIFFS
+	if not _t.check("each basalt cliff of the list is built", holder != null and holder.get_child_count() == rows.size()):
+		return 0
+	var nodes := 0
+	for i in rows.size():
+		var piece := holder.get_child(i) as Node3D
+		var solids := piece.find_children("*", "CollisionShape3D", true, false)
+		var views := piece.find_children("*", "MeshInstance3D", true, false)
+		_t.check("basalt cliff %d stands on the floor before it" % i, absf(piece.position.y - sites.height(rows[i].floor)) < 0.01)
+		var fits: bool = solids.size() >= 1 and views.size() == 2
+		if fits:
+			var solid := AABB()
+			for hull: CollisionShape3D in solids:
+				fits = fits and hull.shape is ConvexPolygonShape3D and not hull.disabled
+				for point: Vector3 in (hull.shape as ConvexPolygonShape3D).points:
+					solid = solid.expand(point)
+			var drawn: AABB = views[0].mesh.get_aabb()
+			fits = fits and absf(solid.size.x - drawn.size.x) < 1.6 and absf(solid.end.z - drawn.end.z) < 1.2
+		_t.check("basalt cliff %d has closed solids the size of its rock" % i, fits)
+		nodes += 1 + solids.size()
+	return nodes
 
 
 # A park that lays marked stone or net decks draws them, each with its own finish. Returns how many it draws.

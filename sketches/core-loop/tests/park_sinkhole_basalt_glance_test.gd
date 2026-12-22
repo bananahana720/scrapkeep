@@ -135,9 +135,55 @@ func _run() -> void:
 		events.queue_free()
 		await process_frame
 
+	col_body.queue_free()
+	await _glide_along_cliffs(world)
 	world.queue_free()
 	await process_frame
 	quit(t.verdict())
+
+
+# A ball that meets a cliff of single columns at 10 degrees runs along its whole length and keeps its speed.
+func _glide_along_cliffs(world: Node3D) -> void:
+	for row: Dictionary in DigScenery.BASALT_CLIFFS:
+		var kind := String(row.kind)
+		var piece := (load(DigScenery.BASALT_COLUMN_DIR + kind + ".glb") as PackedScene).instantiate() as Node3D
+		piece.add_child(DigScenery.basalt_cliff_solid(piece, kind))
+		world.add_child(piece)
+		await physics_frame
+		await physics_frame
+		for way: float in [1.0, -1.0]:
+			var events := Events.new()
+			world.add_child(events)
+			var run := Run.new(events)
+			var ball := Player.new()
+			world.add_child(ball)
+			var heading := Vector3(way * cos(deg_to_rad(10.0)), 0.0, -sin(deg_to_rad(10.0)))
+			var start := Vector3(-way * 4.0, Tuning.RADIUS + 0.05, 6.4) - heading * 8.0
+			ball.setup(Tuning.new(), events, start)
+			ball.source = Intent.Scripted.new()
+			ball.mass_of = func(): return run.mass
+			ball.heft_of = run.heft
+			ball.set_process(false)
+			ball.reset_to(start, heading * 20.0)
+			var least := INF
+			var high := 0.0
+			var nearest := INF
+			for tick in 180:
+				await physics_frame
+				var at := ball.shown_position()
+				nearest = minf(nearest, at.z)
+				high = maxf(high, at.y)
+				least = minf(least, ball.state.velocity.length())
+				if at.x * way > 11.0:
+					break
+			var end := ball.shown_position()
+			t.check("%s: 20 m/s at 10 degrees glides past, heading %+.0f" % [kind, way],
+				end.x * way > 11.0 and nearest < 6.2 and least >= 16.0 and high < 3.0,
+				"slowest %.1f m/s, highest %.1f m, nearest z %.2f, end %s" % [least, high, nearest, end.snapped(Vector3.ONE * 0.1)])
+			ball.queue_free()
+			events.queue_free()
+			await process_frame
+		piece.queue_free()
 
 
 func _dist_seg(p: Vector2, a: Vector2, b: Vector2) -> float:
