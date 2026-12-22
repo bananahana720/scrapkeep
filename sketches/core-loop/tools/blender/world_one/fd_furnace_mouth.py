@@ -180,22 +180,22 @@ def _add_throat(root):
 
 
 def _add_digit_4(p, cx, cy, zf, scale=0.42, color=fc.C_BRASS):
-    """Crisp 3D raised brass numeral '4' facing -Z."""
+    """Crisp 3D raised brass numeral '4' read correctly when viewed from -Z (+X is viewer's LEFT)."""
     s = scale
     t = s * 0.18
     d = 0.06
-    cbox(p, "sluice_iron", (t, s, d), (cx + s * 0.22, cy, zf), color)                  # vertical stem
+    cbox(p, "sluice_iron", (t, s, d), (cx - s * 0.22, cy, zf), color)                  # vertical stem (viewer right)
     cbox(p, "sluice_iron", (s * 0.80, t, d), (cx, cy - s * 0.10, zf), color)          # crossbar
-    gbeam(p, "sluice_iron", (cx - s * 0.32, cy - s * 0.08, zf), (cx + s * 0.20, cy + s * 0.44, zf), t * 0.9, color)
+    gbeam(p, "sluice_iron", (cx + s * 0.32, cy - s * 0.08, zf), (cx - s * 0.20, cy + s * 0.44, zf), t * 0.9, color)
 
 
 def _add_digit_7(p, cx, cy, zf, scale=0.42, color=fc.C_BRASS):
-    """Crisp 3D raised brass numeral '7' facing -Z."""
+    """Crisp 3D raised brass numeral '7' read correctly when viewed from -Z (+X is viewer's LEFT)."""
     s = scale
     t = s * 0.18
     d = 0.06
     cbox(p, "sluice_iron", (s * 0.72, t, d), (cx, cy + s * 0.41, zf), color)          # top bar
-    gbeam(p, "sluice_iron", (cx + s * 0.28, cy + s * 0.40, zf), (cx - s * 0.14, cy - s * 0.44, zf), t * 0.92, color)
+    gbeam(p, "sluice_iron", (cx - s * 0.28, cy + s * 0.40, zf), (cx + s * 0.14, cy - s * 0.44, zf), t * 0.92, color)
 
 
 def _add_door_left(root):
@@ -232,9 +232,9 @@ def _add_door_left(root):
     cbox(p, "sluice_iron", (0.94, 0.28, 0.07), (dx, hy + 0.08, hz - 0.15), fc.C_BRASS, ch=0.012)
     cbox(p, "sluice_iron", (0.76, 0.12, 0.09), (dx, hy + 0.08, hz - 0.18), fc.C_SOOT, ch=0.008)        # slot recess
     cbox(p, "sluice_iron", (0.80, 0.14, 0.05), (dx, hy + 0.11, hz - 0.22), fc.C_BRASS_DK, ch=0.006)    # angled flap
-    # Raised 3D brass house number "47" centered on upper rail/panel!
-    _add_digit_4(p, dx - 0.24, hy + 1.02, hz - 0.155, scale=0.46, color=fc.C_BRASS)
-    _add_digit_7(p, dx + 0.24, hy + 1.02, hz - 0.155, scale=0.46, color=fc.C_BRASS)
+    # Raised 3D brass house number "47" centered BELOW upper hinge, readable from -Z (+X is left!)
+    _add_digit_4(p, dx + 0.24, hy + 0.78, hz - 0.155, scale=0.42, color=fc.C_BRASS)
+    _add_digit_7(p, dx - 0.24, hy + 0.78, hz - 0.155, scale=0.42, color=fc.C_BRASS)
     # Ornate brass doorknob + lock escutcheon near inner seam
     cbox(p, "sluice_iron", (0.20, 0.56, 0.06), (-0.28, hy - 0.08, hz - 0.15), fc.C_BRASS_DK, ch=0.01)
     gcyl_rot(p, "sluice_iron", 0.06, 0.06, 0.14, (-0.28, hy - 0.06, hz - 0.22), (math.pi * 0.5, 0, 0), fc.C_BRASS, segs=8)
