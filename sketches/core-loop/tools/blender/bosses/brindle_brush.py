@@ -53,20 +53,10 @@ def toned(colour, p, amount=0.05, size=7.0):
     return tuple(max(0.0, min(1.0, c * k)) for c in base)
 
 
-def face(p, points, colour, slot="pilot", smooth=True, amount=0.05):
-    verts = [p.bm.verts.new(g(q)) for q in points]
-    f = p.bm.faces.new(verts)
-    f.smooth = smooth
-    p.paint([f], slot, colour)
-    if amount:
-        for loop, q in zip(f.loops, points):
-            loop[p.col] = common.rgba(toned(colour, q, amount))
-    return f
-
-
-def skin(p, rings, colour, slot="pilot", caps=(True, True), smooth=True, amount=0.05, shade=None):
+def skin(p, rings, colour, slot="pilot", caps=(True, True), smooth=True, amount=0.05, shade=None, ladder=False):
     """A closed smooth surface through rings of equal length. colour is one colour or fn(i, k);
-    shade(colour, point) paints gradients from vertex to vertex."""
+    shade(colour, point) paints gradients from vertex to vertex. ladder closes the ends rung by rung,
+    for rings that run out along one face of a sheet and back along the other."""
     pick = colour if callable(colour) else (lambda _i, _k: colour)
     verts = [[p.bm.verts.new(g(q)) for q in ring] for ring in rings]
     n = len(rings[0])
@@ -83,6 +73,11 @@ def skin(p, rings, colour, slot="pilot", caps=(True, True), smooth=True, amount=
             j = (k + 1) % n
             quad = (verts[i][k], verts[i][j], verts[i + 1][j], verts[i + 1][k])
             paint(p.bm.faces.new(quad), pick(i, k), (rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]))
+    if ladder:
+        for k in range(n // 2 - 1):
+            for row, order, i in ((0, (k + 1, k, n - 1 - k, n - 2 - k), 0), (-1, (k, k + 1, n - 2 - k, n - 1 - k), len(rings) - 2)):
+                paint(p.bm.faces.new([verts[row][m] for m in order]), pick(i, k), [rings[row][m] for m in order])
+        return
     if caps[0]:
         paint(p.bm.faces.new(list(reversed(verts[0]))), pick(0, 0), list(reversed(rings[0])))
     if caps[1]:

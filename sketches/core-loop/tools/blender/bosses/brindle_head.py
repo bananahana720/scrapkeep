@@ -85,6 +85,14 @@ def head():
                    (0.58, 1.11, -0.08), (0.26, 1.16, -0.30)]
         lock(p, [(x * side, y, z) for x, y, z in outline], (0.60 * side, 1.40, -0.08), 0.22, FUR_WHITE,
              fade(FUR_GREY, 0.50, ((0.42 * side, 1.62, -0.2), 0.36)))
+    # His stripes run on down the back of his head as locks of fur, over the collar.
+    for x, top, low, width, colour in ((0.0, 2.14, 1.42, 0.24, FUR_TAN), (-0.33, 2.16, 1.52, 0.21, FUR_BLACK),
+                                       (0.33, 2.16, 1.52, 0.21, FUR_BLACK), (-0.58, 2.04, 1.50, 0.19, FUR_GREY),
+                                       (0.58, 2.04, 1.50, 0.19, FUR_GREY)):
+        back = 0.80 - abs(x) * 0.45
+        tube(p, [(x * 0.8, top, back - 0.20), (x, (top + low) / 2 + 0.06, back + 0.04), (x * 1.15, low, back + 0.05)],
+             [width, width * 0.8, 0.006], 7, colour, squash=0.42, up=(0, 0, 1), amount=0.08,
+             shade=fade(FUR_GREY, 0.45, ((x, top, back), 0.2)))
     nose(p)
     for side in (-1, 1):
         whiskers(p, side)

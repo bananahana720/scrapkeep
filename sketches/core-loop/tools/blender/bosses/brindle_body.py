@@ -84,7 +84,7 @@ def sheet(p, rows, cols, at, colour, thick=0.03, shade=None, amount=0.08):
         outer = [at(k / cols, v, thick) for k in range(cols + 1)]
         inner = [at(k / cols, v, 0.0) for k in range(cols + 1)]
         rings.append(outer + list(reversed(inner)))
-    skin(p, rings, colour, shade=shade, amount=amount)
+    skin(p, rings, colour, shade=shade, amount=amount, ladder=True)
 
 
 def panel(p, y0, y1, a0, a1, colour, lift=0.0, thick=0.035, shade=None, rows=4, cols=3):
@@ -383,9 +383,10 @@ def clipboard():
     stud(p, centre + up * 0.53 + out * 0.11, out, 0.055, "d8d2be")
     path = strip_path()
     rings = []
-    for q in path:
-        rings.append([q - across * 0.19 + out * 0.008, q + across * 0.19 + out * 0.008,
-                      q + across * 0.19 - out * 0.008, q - across * 0.19 - out * 0.008])
+    for i, q in enumerate(path):
+        # The paper's thickness stands square to its own run, however it curls.
+        lift = across.cross(path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized() * 0.008
+        rings.append([q - across * 0.19 + lift, q + across * 0.19 + lift, q + across * 0.19 - lift, q - across * 0.19 - lift])
     skin(p, rings, PAPER, smooth=False, amount=0.03)
     for i in range(1, len(path) - 2, 2):
         tick(p, path, i, across, 0.13, INK)
