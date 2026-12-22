@@ -362,42 +362,6 @@ func _path_y(path: PackedVector2Array, s: float) -> float:
 	return path[path.size() - 1].y
 
 
-func _channel_sheet(ride) -> MeshInstance3D:
-	var path: PackedVector2Array = ride.sample_path()
-	var mesh := ArrayMesh.new()
-	for edge in [false, true]:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var distance := 0.0
-		for i in path.size():
-			if i > 0:
-				distance += path[i].distance_to(path[i - 1])
-			var half: float = ride.half_width_at(path[i].x)
-			var w: float = maxf(half * 2.0, 0.001)
-			var lip := minf(1.4, half * 0.4)
-			var zs := PackedFloat32Array([-half + lip, half - lip])
-			if edge:
-				zs = PackedFloat32Array([-half, -half + lip, half - lip, half])
-			for j in zs.size():
-				st.set_uv(Vector2(zs[j] / w + 0.5, distance))
-				st.set_color(Color(0.1, 0.25, 0.6))
-				st.add_vertex(Vector3(path[i].x, path[i].y, zs[j]))
-				if i > 0 and j % 2 == 1:
-					var n := i * zs.size() + j
-					var prev := n - zs.size()
-					for index in [prev - 1, prev, n, n, n - 1, prev - 1]:
-						st.add_index(index)
-		st.set_material(_edge if edge else _surface)
-		st.commit(mesh)
-	var view := MeshInstance3D.new()
-	view.mesh = mesh
-	view.name = "ExitRiver"
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	landmark.add_child(view)
-	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
-	return view
-
-
 func _water_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = RIVER
