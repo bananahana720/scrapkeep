@@ -25,13 +25,20 @@ const WAYS := {
 		"bends_every_m": 26.0, "bend_m": [4.0, 7.5], "slumps_every_m": 95.0, "every_m": 19.0,
 		"notch_m": [3.5, 9.0], "wide_m": [8.0, 20.0], "cone": [0.2, 0.55], "cone_most_m": 13.0, "least_wall_m": 9.0,
 	},
-	# Canyon walls keep their line. Low aprons of what fell off them lie at the foot.
+	# High walls of columns. Whole bundles of them are gone at the rim, which breaks its line against the sky.
+	"basalt": {
+		"bends_every_m": 26.0, "bend_m": [4.0, 11.0], "slumps_every_m": 0.0, "every_m": 11.0,
+		"notch_m": [1.0, 14.0], "wide_m": [9.0, 34.0], "cone": [0.1, 0.35], "cone_most_m": 8.0, "least_wall_m": 6.0,
+	},
+	# Canyon walls go back and forth in bays and noses. Low aprons of what fell off them lie at the foot.
 	"sandstone": {
-		"bends_every_m": 0.0, "bend_m": [0.0, 0.0], "slumps_every_m": 0.0, "every_m": 7.0,
-		"notch_m": [0.0, 2.5], "wide_m": [7.0, 22.0], "cone": [0.12, 0.4], "cone_most_m": 6.5, "least_wall_m": 6.0,
+		"bends_every_m": 24.0, "bend_m": [4.0, 11.0], "slumps_every_m": 0.0, "every_m": 9.0,
+		"notch_m": [0.0, 5.0], "wide_m": [7.0, 22.0], "cone": [0.12, 0.4], "cone_most_m": 6.5, "least_wall_m": 6.0,
 	},
 }
 const HIGHEST_WALL_M := 45.0
+# How far a wall may be moved or cut back, as a share of its height.
+const MOST_SHIFT := 0.35
 # What crumbles off a wall between the bigger spills.
 const APRONS_EVERY_M := 5.0
 const APRON_MOST_M := 3.0
@@ -181,6 +188,7 @@ func _propose(ground: PackedFloat32Array, map_id: String, play: Rect2) -> Array[
 	var out: Array[Dictionary] = []
 	for foot in _feet(ground, play, rng) if _way.bends_every_m > 0.0 else []:
 		var row := _row(foot, _between(rng, _way.bend_m) * (1.0 if rng.randf() < 0.5 else -1.0), rng.randf_range(24.0, 60.0), 0.0)
+		row.wide_m = maxf(row.wide_m, absf(row.notch_m) * 4.5)
 		row.bend = true
 		if _has_room(out, foot.at, _way.bends_every_m, 0.0) and _is_free(ground, row):
 			out.append(row)
@@ -210,6 +218,7 @@ static func _between(rng: RandomNumberGenerator, ends: Array) -> float:
 
 
 static func _row(foot: Dictionary, notch: float, wide: float, cone: float) -> Dictionary:
+	notch = clampf(notch, -foot.wall_m * MOST_SHIFT, foot.wall_m * MOST_SHIFT)
 	return {
 		"at": [foot.at.x, foot.at.y], "up_deg": foot.up_deg, "wall_m": foot.wall_m,
 		"notch_m": snappedf(notch, 0.1), "wide_m": snappedf(wide, 0.1), "cone_m": snappedf(cone, 0.1), "bend": false,

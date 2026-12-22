@@ -13,6 +13,10 @@ const SIDE := 801
 const TIGHT_M := 0.2
 const TIGHT_TOP_M := 5.0
 const LOOSE_TOP_M := 7.5
+# The camera keeps clear of the solid ground and knows nothing of the drawn rock. So the rock goes
+# in behind the solid as far as it likes, and hardly ever stands out before it.
+const OUT_M := 0.5
+const INWARD_M := 1.5
 const STEEP := 1.19
 const ON_WALL := 4
 const SINK_M := 0.12
@@ -29,11 +33,14 @@ const BARE := 220
 # height at levels of its own. round_out_m makes the columns bulge between their joints, and `plane` says
 # how much of a piece's face is one flat plane and how much follows the wall. shift_m is how far the
 # beds of two columns may lie apart in height, such beds run into each other without a ledge.
+# `merge` is how often a joint block grows together with its neighbour, `whole` how many beds have hardly any
+# joints. cleft_m is how far apart the long clefts are that cut through many beds and part the wall into panels,
+# half of them calm and smooth, the others broken. scar_m is how deep the wall lies back where a whole arched panel came off and left smooth, pale rock.
 const ROCKS := {
 	"sandstone": {
-		"stand_m": [-1.0, 0.65], "joints_m": [1.9, 7.2], "through": 0.3, "step_m": 2.6,
+		"stand_m": [-1.0, 0.65], "joints_m": [2.2, 7.4], "through": 0.55, "step_m": 2.6, "merge": 0.5, "whole": 0.2, "scar_m": 1.5, "cleft_m": 17.0,
 		"break_m": 1.7, "ledge": 1.0,
-		"reach_m": 3.0, "round_m": 0.45, "missing": 0.16, "missing_m": 1.7, "slot": 0.30, "swell_m": 1.3, "chip_m": 0.24,
+		"reach_m": 3.0, "round_m": 0.45, "missing": 0.16, "missing_m": 1.7, "slot": 0.30, "swell_m": 2.3, "chip_m": 0.24,
 	},
 	# Mine benches: broken small, with much of the face already gone.
 	"bench": {
@@ -241,6 +248,8 @@ var part := 0
 var joint_x := 0.0
 var joint_z := 0.0
 var level := 0.0
+# 1 where a panel came off, 0 on the old face.
+var scar := 0.0
 
 var _heights: PackedFloat32Array
 var _gx: PackedFloat32Array
@@ -255,6 +264,11 @@ var _joints := PackedInt32Array()
 var _index := PackedInt32Array()
 var _blocks := {}
 var _cells := {}
+var _sites := {}
+var _panels := {}
+var _near_u := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
+var _near_v := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
+var _near_id := PackedInt64Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
 var _wave := FastNoiseLite.new()
 var _reach := 3.0
 var _round := 0.4
@@ -269,7 +283,14 @@ var _column := 0.0
 var _round_out := 0.0
 var _plane := 1.0
 var _shift := 0.0
+var _merge := 0.0
+var _scar_m := 0.0
+var _cleft_m := 0.0
 
+const PANEL_M := 19.0
+const PANEL_EVERY_M := 46.0
+const CLEFT_HALF_M := 0.65
+const CLEFTS := 4000
 const BED_BOTTOM := -288.0
 const BED_TOP := 432.0
 const BED_INDEX_M := 0.5
@@ -298,6 +319,9 @@ func _init(on: Ground, kind: Dictionary, seed_value: int) -> void:
 	_round_out = kind.get("round_out_m", 0.0)
 	_plane = kind.get("plane", 1.0)
 	_shift = kind.get("shift_m", 0.0)
+	_merge = kind.get("merge", 0.0)
+	_scar_m = kind.get("scar_m", 0.0)
+	_cleft_m = kind.get("cleft_m", 0.0)
 	_wave.seed = seed_value
 	_wave.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_wave.frequency = 1.0
@@ -317,7 +341,8 @@ func _lay_beds() -> void:
 				_space.append(_space[n - 1])
 				_joints.append(_joints[n - 1])
 			else:
-				_space.append(lerpf(rock.joints_m[0], rock.joints_m[1], row.hardness) * lerpf(0.8, 1.25, hash3(n, 16, salt)))
+				var few := 3.5 if row.hardness > 0.4 and hash3(n, 17, salt) < rock.get("whole", 0.0) else 1.0
+				_space.append(lerpf(rock.joints_m[0], rock.joints_m[1], row.hardness) * lerpf(0.8, 1.25, hash3(n, 16, salt)) * few)
 				_joints.append(n)
 			n += 1
 	var at := 0
@@ -436,21 +461,23 @@ func solid(y: float) -> float:
 	var sunk := away + SINK_M * clampf(3.6 - hem, 0.0, 1.0)
 	bed = 0
 	part = 0
-	if reach < 0.02 or away > reach:
-		return sunk if reach < 0.02 else away - reach * 0.999
+	scar = 0.0
+	var before := minf(reach, OUT_M)
+	if reach < 0.02 or away > before:
+		return sunk if reach < 0.02 else away - before * 0.999
 	if away < -reach:
 		return away + reach * 0.999
 	level = y - dip
 	var near: Array
 	if _column > 0.0:
 		# Every pillar has the beds a little higher or lower than its neighbour.
-		near = _joint(0)
+		near = _joint(_joints[0], _space[0])
 		level += (hash3(near[0], 7, salt) - 0.5) * _shift
 	bed = _index[int((level - BED_BOTTOM) / BED_INDEX_M)]
 	while _tops[bed] < level:
 		bed += 1
 	if _column <= 0.0:
-		near = _joint(bed)
+		near = _joint(_joints[bed], _space[bed])
 	var piece := bed
 	var top := _tops[bed]
 	var low := _tops[bed - 1] if bed > 0 else BED_BOTTOM
@@ -465,13 +492,29 @@ func solid(y: float) -> float:
 	if _shift > 0.0:
 		stand = lerpf(_out[bed + 1], stand, smoothstep(-0.2, 1.0, _tops[bed] - level)) * lerpf(0.35, 1.5, hash3(near[0], 8, salt))
 	var out := block.out + stand + swell
+	var broken := 1.0
+	var cleft: Array = []
+	if _cleft_m > 0.0:
+		cleft = _joint(CLEFTS, _cleft_m)
+		broken = lerpf(0.2, 1.25, smoothstep(0.35, 0.65, hash3(cleft[0], 9, salt)))
+		out = block.out * broken + stand * lerpf(0.45, 1.0, broken) + swell + (hash3(cleft[0], 10, salt) - 0.5) * 2.4
 	if _round_out > 0.0:
 		var inward := maxf(0.0, 1.0 - edge / (_space[bed] * 0.42))
 		out += _round_out * (sqrt(1.0 - inward * inward) - 0.75)
 	part = near[0]
-	if edge < near[6]:
+	if edge < near[6] * minf(1.0, broken * 1.6):
 		out -= near[7]
 		part = -part - 1
+	if not cleft.is_empty():
+		part ^= int(cleft[0]) * 40503
+		var ragged: float = cleft[3] + (hash3(floori(level / 1.3), cleft[0], 45) - 0.5) * 0.7
+		if cleft[3] < edge:
+			joint_x = cleft[4]
+			joint_z = cleft[5]
+		# A cleft ends now and then, and goes on some beds higher.
+		if ragged < CLEFT_HALF_M and hash3(floori(level / 19.0), cleft[0], 46) < 0.75:
+			out -= 3.0
+			part = -part - 1
 	# Worn edges: a bevel along the open joints, more at the top of a bed than at its foot.
 	out -= maxf(0.0, block.worn - edge) * near[8]
 	out -= (maxf(0.0, block.worn - (_tops[bed] - level)) * 0.9 + maxf(0.0, block.worn * 0.4 - (level - (_tops[bed - 1] if bed > 0 else BED_BOTTOM))) * 0.6) * _ledge
@@ -481,26 +524,77 @@ func solid(y: float) -> float:
 	for n in 3:
 		var at := n * 4
 		cut = maxf(cut, minf((along * block.breaks[at] + (level - block.mid) * block.breaks[at + 1] - block.breaks[at + 2]) * block.breaks[at + 3], _break))
-	out -= cut
+	out -= cut * broken
 	# Inside a block: thin beds that run on through its neighbours and upright cracks.
 	var layer := _uneven(level / 1.7, _joints[bed])
 	var column := _uneven(along / 3.2, block.salt)
-	out += (hash3(layer, 41, salt) - 0.5) * 2.0 * _chip + (hash3(layer, block.salt, 42) - 0.5) * _chip
-	out += _rarely(hash3(column, block.salt, 43)) * 2.6 * _chip
+	out += (hash3(layer, 41, salt) - 0.5) * 2.0 * _chip + (hash3(layer, block.salt, 42) - 0.5) * _chip * broken
+	out += _rarely(hash3(column, block.salt, 43)) * 2.6 * _chip * broken
 	var loose := 0.0 if block.flat else clampf((reach - TIGHT_M) / (_reach * 0.6), 0.0, 1.0)
 	part ^= ((column & 1023) * 4096 + (layer & 4095) + 1) << 34
 	var face := (x - block.x) * block.nx + (z - block.z) * block.nz - out + (level - block.mid) * block.lean
 	if _plane < 1.0:
 		face = lerpf(away - out, face, _plane)
+	face += INWARD_M * loose
 	if loose < 1.0:
 		face = lerpf(away - (out - swell) * 0.5, face, loose)
-	return maxf(minf(face, away + reach), away - reach) + CALM_SINK_M * calm
+	if _scar_m > 0.0:
+		var bare := _bare()
+		if bare > 0.0:
+			# The scar follows the wall, with a broken lip around it.
+			scar = smoothstep(0.0, 0.5, bare)
+			face = maxf(face, away - swell + INWARD_M * loose + _scar_m * minf(1.0, 0.55 + bare * 0.25))
+			if face > away - swell + INWARD_M * loose:
+				bed = -1
+				part = -1
+	return maxf(minf(face, away + reach), away - before) + CALM_SINK_M * calm
+
+
+# Metres inside the outline of a panel that came off, below zero outside it: a low arch on a level sill.
+func _bare() -> float:
+	var ci := floori(x / PANEL_M)
+	var cj := floori(z / PANEL_M)
+	var best := -1.0
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			var id := (ci + di + 512) * 1024 + cj + dj + 512
+			var known: PackedFloat32Array = _panels.get(id, PackedFloat32Array())
+			if known.is_empty():
+				known = [(ci + di + hash3(id, 1, 61)) * PANEL_M, (cj + dj + hash3(id, 2, 61)) * PANEL_M,
+					lerpf(4.0, 11.0, hash3(id, 3, 61)), hash3(id, 4, 61) * PANEL_EVERY_M, lerpf(7.0, 24.0, hash3(id, 5, 61))]
+				_panels[id] = known
+			var off := Vector2(x - known[0], z - known[1]).length()
+			if off >= known[2]:
+				continue
+			var up := fposmod(level - known[3], PANEL_EVERY_M)
+			var arch := known[4] * sqrt(1.0 - off * off / (known[2] * known[2]))
+			best = maxf(best, minf(up, minf(arch - up, known[2] - off)))
+	return best
+
+
+# A joint block's own point in the grid of its set, and the block it has grown together with.
+func _site(ci: int, cj: int, set_id: int) -> Array:
+	var id := (ci + 8192) * 16384 + cj + 8192
+	var key := set_id << 28 | id
+	var known: Variant = _sites.get(key)
+	if known != null:
+		return known
+	var out := [ci + 0.5 + (hash3(ci, cj, set_id * 3 + 1) - 0.5) * 0.75, cj + 0.5 + (hash3(ci, cj, set_id * 3 + 2) - 0.5) * 0.75, id]
+	if _merge > 0.0:
+		for turn in 12:
+			if hash3(ci, cj, set_id * 3 + 700) >= _merge:
+				break
+			if hash3(ci, cj, set_id * 3 + 701) < 0.5:
+				ci -= 1
+			else:
+				cj -= 1
+		out[2] = (ci + 8192) * 16384 + cj + 8192
+	_sites[key] = out
+	return out
 
 
 # The nearest joint block of this bed here: [id, site x, site z, metres to its edge, edge normal x, z, slot half width, slot depth, wear]
-func _joint(of_bed: int) -> Array:
-	var set_id := _joints[of_bed]
-	var space := _space[of_bed]
+func _joint(set_id: int, space: float) -> Array:
 	var known: Array = _cells.get(set_id, [])
 	if known.size() == 9 and _cells.get(-1 - set_id) == Vector2(x, z):
 		joint_x = known[4]
@@ -521,29 +615,35 @@ func _joint(of_bed: int) -> Array:
 	var oz := 0.0
 	var bi := 0
 	var oi := 0
-	for dv in range(-1, 2):
-		for du in range(-1, 2):
-			var ci := iu + du
-			var cj := iv + dv
-			var su := ci + 0.5 + (hash3(ci, cj, set_id * 3 + 1) - 0.5) * 0.75
-			var sv := cj + 0.5 + (hash3(ci, cj, set_id * 3 + 2) - 0.5) * 0.75
-			var ru := (su - u) * space
-			var rv := (sv - v) * space * 0.8
-			var d := ru * ru + rv * rv
-			if d < best:
-				next = best
-				ox = bx
-				oz = bz
-				oi = bi
-				best = d
-				bx = ru
-				bz = rv
-				bi = (ci + 8192) * 16384 + cj + 8192
-			elif d < next:
-				next = d
-				ox = ru
-				oz = rv
-				oi = (ci + 8192) * 16384 + cj + 8192
+	for n in 9:
+		var site := _site(iu + n % 3 - 1, iv + n / 3 - 1, set_id)
+		var ru: float = (site[0] - u) * space
+		var rv: float = (site[1] - v) * space * 0.8
+		var d := ru * ru + rv * rv
+		_near_u[n] = ru
+		_near_v[n] = rv
+		_near_id[n] = site[2]
+		if d < best:
+			best = d
+			bx = ru
+			bz = rv
+			bi = site[2]
+	for n in 9:
+		var d := _near_u[n] * _near_u[n] + _near_v[n] * _near_v[n]
+		if d < next and _near_id[n] != bi:
+			next = d
+			ox = _near_u[n]
+			oz = _near_v[n]
+			oi = _near_id[n]
+	if next == INF:
+		next = best + 4.0 * space * space
+		ox = bx + 2.0 * space
+	var sx := bx
+	var sz := bz
+	if _merge > 0.0:
+		var own := _site(bi / 16384 - 8192, bi % 16384 - 8192, set_id)
+		sx = (own[0] - u) * space
+		sz = (own[1] - v) * space * 0.8
 	var ex := ox - bx
 	var ez := oz - bz
 	var gap := sqrt(ex * ex + ez * ez)
@@ -560,7 +660,7 @@ func _joint(of_bed: int) -> Array:
 		slot_deep = lerpf(1.2, 2.6, hash3(bi ^ oi, 3, set_id))
 	# Every other joint is shut and leaves only a line.
 	var wear := 0.8 * smoothstep(0.55, 0.3, crack)
-	var out := [bi, x + bx * ca - bz * sa, z + bx * sa + bz * ca, edge, joint_x, joint_z, slot_half, slot_deep, wear]
+	var out := [bi, x + sx * ca - sz * sa, z + sx * sa + sz * ca, edge, joint_x, joint_z, slot_half, slot_deep, wear]
 	_cells[set_id] = out
 	_cells[-1 - set_id] = Vector2(x, z)
 	return out
@@ -604,7 +704,7 @@ func _block(piece: int, of_bed: int, near: Array, low: float, top: float) -> Blo
 		var go := clampf(miss / g2, -4.0 / sqrt(g2), 4.0 / sqrt(g2))
 		px += sx * go
 		pz += sz * go
-	if block.flat or Vector2(px - near[1], pz - near[2]).length() > 14.0:
+	if block.flat or Vector2(px - near[1], pz - near[2]).length() > (24.0 if _merge > 0.0 else 14.0):
 		block.flat = true
 	var turn_by := (hash3(block.salt, 1, 31) - 0.5) * 0.5
 	var facing := Vector2(-sx, -sz).normalized().rotated(turn_by)

@@ -28,6 +28,8 @@ const TILES := 40
 # A tile this close to a line a ball takes is of the first fineness, or of the second.
 const NEAR_M := [70.0, 210.0]
 const CONCRETE := 2
+# Models that bring their own rock. The ground they stand on stays plain below them.
+const OWN_ROCK := ["landmark_sinkhole", "tailwater_window", "pit_haul_lane"]
 const THREADS := 7
 const TOOL_FILES := [
 	"res://tools/park_cliff_bake.gd",
@@ -200,7 +202,7 @@ static func fineness_of_tiles(path: String) -> PackedInt32Array:
 	return out
 
 
-# Poured concrete and holes keep the plain ground.
+# Poured concrete, holes and the ground under OWN_ROCK stay as they are.
 static func read_ground(dir: String) -> CliffShape.Ground:
 	var file := FileAccess.open_compressed(dir + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
@@ -210,13 +212,23 @@ static func read_ground(dir: String) -> CliffShape.Ground:
 	return CliffShape.Ground.make(heights, read_skip(dir))
 
 
-# One byte per cell, not zero on poured concrete and in holes.
+# One byte per cell, not zero where no rock is drawn.
 static func read_skip(dir: String) -> PackedByteArray:
 	var skip := FileAccess.get_file_as_bytes(dir + "/holes.bin")
 	var surface := FileAccess.get_file_as_bytes(dir + "/surface.bin")
 	for k in surface.size():
 		if surface[k] == CONCRETE:
 			skip[k] = 1
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, dir.get_file()]))
+	for row: Dictionary in park.park_rows + [park.landmark]:
+		if String(row.recipe) not in OWN_ROCK:
+			continue
+		var side := CliffShape.SIDE - 1
+		var half := Vector2(row.size[0], row.size[2]) * 0.5
+		for k in skip.size():
+			var off := (Vector2(k % side + 0.5, k / side + 0.5) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF - Vector2(row.at[0], row.at[1])).rotated(deg_to_rad(row.yaw_deg))
+			if absf(off.x) < half.x and absf(off.y) < half.y:
+				skip[k] = 1
 	return skip
 
 

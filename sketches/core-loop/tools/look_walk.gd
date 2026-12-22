@@ -11,6 +11,8 @@ const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const SHIFTS := [Vector2.ZERO, Vector2(0.25, 0.1), Vector2(0.5, 0.2), Vector2(0.75, 0.3), Vector2(1.0, 0.0),
 	Vector2(0.1, 0.25), Vector2(0.2, 0.5), Vector2(0.3, 0.75), Vector2(0.0, 1.0)]
 
+const ROLL_SPEED := 18.0
+
 var stage := 1
 var every := 90.0
 var turns := PackedFloat32Array([0.0, 115.0])
@@ -21,6 +23,7 @@ var hud := false
 var stay := 0.0
 var take := 1
 var views := 0
+var rolls := 0
 var picked: Array[Vector3] = []
 var stops: Array[Dictionary] = []
 
@@ -236,6 +239,8 @@ func _obey(order: PackedStringArray, terrain) -> String:
 				if not rays.has(key):
 					return "failed: unknown probe %s" % key
 			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain, key)
+		"roll":
+			return await _roll(order.slice(1), terrain)
 		"cost":
 			return await _cost(order.slice(1))
 		"quit":
@@ -293,9 +298,37 @@ func _view(row: PackedStringArray, terrain) -> String:
 	var id := "view%02d" % views
 	views += 1
 	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	rays[id] = [free.global_transform, free.fov]
 	lens.current = true
 	free.queue_free()
 	return "%s.jpg" % id
+
+
+# Rolls along the foot of a wall with the lens pressed into it, one picture for every 60th of a second.
+# side is 1 where the wall is on the left of the way, -1 on the right.
+func _roll(row: PackedStringArray, terrain) -> String:
+	var number := Array(row).map(func(text): return float(text))
+	var at := Vector2(number[0], number[1])
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(number[2]))
+	var side: float = number[3] if number.size() > 3 else 1.0
+	var to_wall := way.cross(Vector3.UP) * -side
+	var folder := out.path_join("roll%02d" % rolls)
+	rolls += 1
+	DirAccess.make_dir_absolute(folder)
+	await _place(Vector3(at.x, terrain.height(at.x, at.y) + 0.95, at.y), way, SETTLE, -0.2)
+	_hide_overlay()
+	for frame in int(number[4]) if number.size() > 4 else 240:
+		at += Vector2(way.x, way.z) * ROLL_SPEED / 60.0
+		var here: float = terrain.height(at.x, at.y)
+		var beside: float = terrain.height(at.x + to_wall.x * 2.0, at.y + to_wall.z * 2.0)
+		at += Vector2(to_wall.x, to_wall.z) * (0.12 if beside - here < 1.0 else -0.12)
+		game.player.reset_to(Vector3(at.x, terrain.height(at.x, at.y) + 0.95, at.y))
+		game.camera.snap((way - to_wall).normalized(), -0.2)
+		await RenderingServer.frame_post_draw
+		var picture := root.get_texture().get_image()
+		picture.resize(1280, 720, Image.INTERPOLATE_BILINEAR)
+		picture.save_jpg(folder.path_join("%04d.jpg" % frame), 0.9)
+	return folder
 
 
 # A frustum offset moves every pixel by the same amount at every depth, so a

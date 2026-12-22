@@ -10,6 +10,8 @@ const TILE_M := 40.0
 # Cells along a tile and how far a point may move when flat faces are thinned out.
 const FINENESS := [[50, 0.08], [25, 0.25], [20, 0.6]]
 const SKIRT_M := 1.0
+# How far past its border a tile looks for what holds a piece of rock up. More than any overhang is wide.
+const HOLD_M := 12.0
 const SKIRT := Color(0.3, 0.0, 1.0, 1.0)
 
 var CELLS := 50
@@ -17,10 +19,13 @@ var LATTICE_M := 0.8
 var SIDE := 52
 var _thin_m := 0.06
 var _pad := 0
+var _hold := 0
 
 var shape: CliffShape
 var points := PackedVector3Array()
 var shade := PackedFloat32Array()
+var bare := PackedFloat32Array()
+var facing := PackedFloat32Array()
 var faces := PackedInt32Array()
 var corner := Vector3.ZERO
 
@@ -45,10 +50,11 @@ func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
 	LATTICE_M = TILE_M / CELLS
 	# Where fine meets coarse the points do not match, so the coarse tile runs one cell on under the fine one.
 	_pad = 1 if skirt and fineness > 0 else 0
-	SIDE = CELLS + 2 + 2 * _pad
+	_hold = ceili(HOLD_M / LATTICE_M)
+	SIDE = CELLS + 2 + 2 * _pad + 2 * _hold
 	corner = Vector3(tile_x * TILE_M - CliffShape.HALF, 0.0, tile_z * TILE_M - CliffShape.HALF)
-	_tx = tile_x * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad
-	_tz = tile_z * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad
+	_tx = tile_x * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad - _hold
+	_tz = tile_z * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad - _hold
 	if not _sample():
 		return false
 	var quads := _cross()
@@ -91,7 +97,7 @@ func _sample() -> bool:
 
 
 # Rock that hangs in the air is taken away (kind 1), a hollow no one can look into is filled (kind 0).
-# What reaches the side of the tile may go on in the next one and stays.
+# What reaches the side of the samples, HOLD_M past the tile, may go on there and stays.
 func _drop_strays(kind: int) -> void:
 	# To the sample above and below in the same column, then to the four columns beside it.
 	var near: Array[int] = [0, 0, 1, -1, SIDE, -SIDE]
@@ -153,8 +159,9 @@ func _solid_at(at: int, level: int) -> int:
 # four cells around it, and one face between them.
 func _cross() -> PackedInt32Array:
 	var quads := PackedInt32Array()
-	for c in SIDE:
-		for a in SIDE:
+	var end := SIDE - _hold
+	for c in range(_hold, end):
+		for a in range(_hold, end):
 			var at := c * SIDE + a
 			if _start[at] < 0:
 				continue
@@ -162,12 +169,12 @@ func _cross() -> PackedInt32Array:
 				var here := _solid_at(at, level)
 				if here != _solid_at(at, level + 1):
 					_edge(quads, a, c, level, 1, here == 1)
-			if a + 1 < SIDE and _start[at + 1] >= 0:
+			if a + 1 < end and _start[at + 1] >= 0:
 				for level in range(mini(_low[at], _low[at + 1]), maxi(_high[at], _high[at + 1]) + 1):
 					var here := _solid_at(at, level)
 					if here != _solid_at(at + 1, level):
 						_edge(quads, a, c, level, 0, here == 1)
-			if c + 1 < SIDE and _start[at + SIDE] >= 0:
+			if c + 1 < end and _start[at + SIDE] >= 0:
 				for level in range(mini(_low[at], _low[at + SIDE]), maxi(_high[at], _high[at + SIDE]) + 1):
 					var here := _solid_at(at, level)
 					if here != _solid_at(at + SIDE, level):
@@ -176,7 +183,7 @@ func _cross() -> PackedInt32Array:
 
 
 func _whole(a: int, c: int) -> bool:
-	if a < 0 or c < 0 or a >= SIDE - 1 or c >= SIDE - 1:
+	if a < _hold or c < _hold or a >= SIDE - 1 - _hold or c >= SIDE - 1 - _hold:
 		return false
 	var at := c * SIDE + a
 	return _start[at] >= 0 and _start[at + 1] >= 0 and _start[at + SIDE] >= 0 and _start[at + SIDE + 1] >= 0
@@ -255,7 +262,7 @@ func _edge(quads: PackedInt32Array, a: int, c: int, level: int, axis: int, out_a
 			_planes.append(PackedFloat32Array())
 		_planes[id].append_array([spot.x, spot.y, spot.z, normal.x, normal.y, normal.z, plane])
 		ids.append(id)
-	if not whole or a < 1 or c < 1 or a > CELLS + 2 * _pad or c > CELLS + 2 * _pad:
+	if not whole or mini(a, c) < 1 + _hold or maxi(a, c) > CELLS + 2 * _pad + _hold:
 		return
 	# The engine draws the side from which a face runs clockwise.
 	if out_ahead:
@@ -399,8 +406,14 @@ static func _thin(at: PackedVector3Array, index: PackedInt32Array, error_m: floa
 # Contact shade: how much rock stands in front of a point, near and further off.
 func _shade(normals: PackedVector3Array) -> void:
 	shade.resize(points.size())
+	bare.resize(points.size())
+	facing.resize(points.size())
 	for p in points.size():
 		var n := normals[p]
+		shape.stand_at(points[p].x, points[p].z)
+		shape.solid(points[p].y)
+		bare[p] = shape.scar
+		facing[p] = fposmod(atan2(-shape.dhx, -shape.dhz) / TAU, 1.0)
 		var side := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
 		var up := side.cross(n)
 		var shut := 0.0
@@ -426,7 +439,8 @@ func mesh() -> ArrayMesh:
 	var colors := PackedColorArray()
 	for p in points.size():
 		local.append(points[p] - corner)
-		colors.append(Color(shade[p], 0.0, 0.0, 1.0) if shade[p] >= 0.0 else SKIRT)
+		# In sixteenths, so that it costs little room in the file.
+		colors.append(Color(shade[p], bare[p], 0.0, snappedf(facing[p], 0.0625)) if shade[p] >= 0.0 else SKIRT)
 	arrays[Mesh.ARRAY_VERTEX] = local
 	# The compact format needs normals. These are the mean over the faces around a point.
 	arrays[Mesh.ARRAY_NORMAL] = _outward()
