@@ -44,6 +44,9 @@ const BAIL_OFF := HALF_WIDTH + 0.7
 const BAIL_UP := 13.0
 const BAIL_THICK := 0.55
 const PLANKS := 15
+# A slam counts on the skip and down the ramp under it as far as this from the shaft.
+const SLAM_REACH := (CREST + FOOT) * 0.5
+const SLAM_HIGH := 5.0
 const PROP_RADIUS := 0.8
 const PROP_GAP := 1.2
 const PROP_REACH := PROP_GAP + PROP_RADIUS + TOUCH
@@ -266,6 +269,35 @@ func pose() -> void:
 func skip_mark(i: int) -> Vector3:
 	var r := (LIP + CREST) * 0.5
 	return global_position + bearings[i] * r + Vector3.UP * (DISH_DEPTH + profile(r) + skips[i].position.y)
+
+
+# The skip a slam landing here is a blow on, or -1: the plate itself and the upper half of its ramp.
+func slammed_skip(at: Vector3) -> int:
+	var local := at - global_position
+	for i in skips.size():
+		var r := local.dot(bearings[i])
+		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
+		if r < LIP - 1.0 or r > SLAM_REACH or off > half_width(r) + 0.5:
+			continue
+		var above := local.y - DISH_DEPTH - lane_height(r, off) - (skips[i].position.y if r < CREST else 0.0)
+		if above > -2.5 and above < SLAM_HIGH:
+			return i
+	return -1
+
+
+# Where the mark for a skip hangs: on the crest, which a ball at the foot of the ramp can see.
+func crest_mark(i: int) -> Vector3:
+	return global_position + bearings[i] * CREST + Vector3.UP * (DISH_DEPTH + profile(CREST) + 1.5 + skips[i].position.y)
+
+
+# A slam that did not count: a dull puff of spoil where it landed.
+func puff(at: Vector3) -> void:
+	var up: float = ground.height(at.x, at.z)
+	for k in 7:
+		var bit := make_rock(0.45)
+		bit.global_position = Vector3(at.x, up + 0.3, at.z)
+		var away := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 7.0)
+		_let_fly(bit, away * 5.0 + Vector3.UP * 5.0, away * 2.0)
 
 
 # Where a straight run at a skip begins.

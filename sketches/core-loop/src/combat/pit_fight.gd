@@ -16,6 +16,9 @@ const BALL_WEIGHT_UNDER := 0.1
 const ENGAGE_REACH := 80.0
 const CALL_REACH := 130.0
 const KILL_FORCE := 60.0
+# A slam and the ball's own contact with the plate are one blow when they land this close together.
+const ONE_BLOW := 0.25
+const MISS_REACH := 75.0
 
 const FACTS := {
 	Hoist.STRUCK: "hoist_struck",
@@ -27,6 +30,8 @@ const FACTS := {
 	Hoist.THROUGH: "hoist_through",
 }
 
+const MISS_FACT := "hoist_miss"
+
 var hoist: Hoist
 var rig: Rig
 var ore: OreFall
@@ -36,6 +41,7 @@ var arrivals := 0
 var slams := 0
 var last_punch := 0.0
 var _called := false
+var _since_blow := INF
 
 
 static func fits(warden) -> bool:
@@ -52,6 +58,8 @@ func open(warden) -> void:
 	rig.build(deck, bearings, warden.terrain, hoist)
 	ore = OreFall.new(rig, warden)
 	warden.weight = BALL_WEIGHT_UNDER
+	if warden.fleet != null:
+		SignalLifetime.listen(rig, warden.fleet.events().slammed, _on_slammed.bind(warden))
 	SignalLifetime.listen(rig, warden.tree_exiting, _on_warden_gone.bind(warden))
 
 
@@ -64,6 +72,7 @@ func offset(warden, delta: float) -> Vector3:
 
 
 func step(warden, delta: float) -> void:
+	_since_blow += delta
 	_read_ball(warden, delta)
 	_show_height(warden)
 	var target = warden.target
@@ -106,7 +115,7 @@ func targets(warden) -> Array:
 	var out := []
 	for i in rig.skips.size():
 		if not guarded(i) or _all_guarded():
-			out.append({"what": "skip", "at": rig.skip_mark(i)})
+			out.append({"what": "skip", "at": rig.crest_mark(i)})
 	return out
 
 
@@ -152,12 +161,34 @@ func _read_ball(warden, delta: float) -> void:
 		if hoist.strike(i, blow["punch"], target.heft(), held) > 0.0:
 			slams += 1
 			last_punch = blow["punch"]
+			_since_blow = 0.0
 			if perches[i] != null and blow["punch"] >= Perch.SHOCK_PUNCH:
 				perches[i].scatter(ball)
 			if blow["punch"] >= Perch.SHOCK_PUNCH:
 				ore.shake()
 	if hoist.hanging() and rig.meets_prop(ball, delta):
 		hoist.hit_prop(Vector2(velocity.x, velocity.z).length(), target.heft())
+
+
+# A slam counts anywhere on a skip or the upper half of its ramp, at whatever speed it came in.
+# One that does not count says so where it landed.
+func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> void:
+	if not is_instance_valid(warden) or hoist.phase > Hoist.Phase.SWARM or hoist.is_open():
+		return
+	var i := rig.slammed_skip(at)
+	if i < 0 or guarded(i):
+		if Vector2(at.x - rig.global_position.x, at.z - rig.global_position.z).length() <= MISS_REACH:
+			rig.puff(at)
+			warden.fleet.events().world_fact.emit(MISS_FACT, at)
+		return
+	var fresh := _since_blow > ONE_BLOW
+	_since_blow = 0.0
+	if not fresh:
+		hoist.speed = maxf(hoist.speed, hoist.slam_speed())
+		return
+	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
+	slams += 1
+	ore.shake()
 
 
 # The guard bar is the cage's height, so a player sees every blow count.
@@ -190,6 +221,8 @@ func _on_event(warden, event: Dictionary) -> void:
 	rig.show_event(event)
 	if FACTS.has(event["kind"]) and warden.fleet != null:
 		warden.fleet.events().world_fact.emit(FACTS[event["kind"]], _event_at(warden, event))
+		if event["kind"] == Hoist.STRUCK:
+			warden.fleet.events().world_fact.emit(OreFall.CREAK, _event_at(warden, event))
 
 
 func _event_at(warden, event: Dictionary) -> Vector3:
