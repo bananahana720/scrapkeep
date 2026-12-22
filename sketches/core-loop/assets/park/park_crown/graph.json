@@ -77,6 +77,9 @@
   ],
   "bytes": 758287,
   "edges": 317568,
+  "files": {
+    "deposits.bin": "194965b3198cafbbff47af355aa5db7c22523d9f77a96a2bc7073a5297fa6d83"
+  },
   "first_failed": "beacon_ok",
   "flags": {
     "deck": 0,
@@ -241,7 +244,7 @@
       "value": 1.357
     }
   ],
-  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
+  "tool_sha256": "90706682694d123dce1165350feb16d4e1a5e1c2c13549222a79908c859b12df",
   "zones": {
     "anchors": [
       {
