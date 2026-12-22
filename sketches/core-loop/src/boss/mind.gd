@@ -759,6 +759,7 @@ func _send_hand() -> void:
 	var hand = ctx.spawner.spawn_enemy("mind_hand", drop_point(center.x + flat.x, center.z + flat.z))
 	if hand != null:
 		hand.boss_phase = phase
+		hand.patrol_deck(center, PAD_RADIUS - HAND_EDGE)
 		hands.append(hand)
 		if weak.active():
 			_assign_slot(hand)
