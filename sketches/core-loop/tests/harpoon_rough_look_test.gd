@@ -148,13 +148,21 @@ func _corners() -> void:
 	var speed: float = _game.tuning.tier_cruise()
 	var foe := _foe(25.0)
 	for side in [-1.0, 1.0]:
-		var pillar := _box(Vector3(2, 10, 2), 18.0, side * 0.7)
+		var pillar := _box(Vector3(0.6, 10, 0.6), 18.0, side * 0.1)
 		var bit = await _press(foe.global_position, side * 4.0, speed)
-		_check("a pillar edge does not cost the hook", bit is Node and bit == foe, "pillar on side %d: %s" % [side, bit])
+		_check("a thin pillar does not cost the hook", bit is Node and bit == foe, "pillar on side %d: %s" % [side, bit])
 		pillar.free()
 	_box(Vector3(30, 20, 1), 18.0)
 	var behind = await _press(foe.global_position, 0.0, speed)
 	_check("a wall in between does", behind == null or behind is Vector3, "behind a wall: %s" % behind)
+	await _clear()
+	foe = _foe(25.0)
+	for i in 45:
+		await physics_frame
+	var rock := _box(Vector3(12, 10, 1), 22.0)
+	rock.global_position.y = foe.global_position.y + 0.25 - 5.0
+	var peeking = await _press(foe.global_position, 0.0, speed)
+	_check("an enemy that only peeks over a rock is not hooked through it", peeking == null or peeking is Vector3, "%s" % peeking)
 	await _clear()
 
 
@@ -169,6 +177,38 @@ func _swings() -> void:
 		swung += int(bit is Vector3 and Vector2(bit.x - at.x, bit.z - at.z).length() < 1.5)
 		await _clear()
 	_check("an aimed swing goes to the post", swung >= 4, "%d of 5 with an enemy 16 degrees beside" % swung)
+	var post := _box(Vector3(1, 14, 1), 28.0, 0.0, true)
+	var beside := _foe(12.0, 24.0 * tan(deg_to_rad(11.0)))
+	var swing = await _press(_on_shelf(28.0, 0.0, 0.7), 0.0, speed)
+	_check("a post under the dot beats a nearer enemy beside it", _at_post(swing, post), "%s" % swing)
+	beside.free()
+	var cover := _foe(12.0)
+	var covering = await _press(cover.global_position, 0.0, speed)
+	_check("an enemy that covers the dot beats the post behind it", covering is Node and covering == cover, "%s" % covering)
+	await _clear()
+	post = _box(Vector3(1, 14, 1), 20.0, 0.0, true)
+	beside = _foe(20.0, 32.0 * tan(deg_to_rad(18.0)))
+	swing = await _press(_on_shelf(20.0, 0.0, 0.7), -3.0, speed)
+	_check("a near miss of a post still swings", _at_post(swing, post), "%s" % swing)
+	beside.free()
+	var tie := _foe(20.0, 32.0 * tan(deg_to_rad(6.5)))
+	swing = await _press(_on_shelf(20.0, 0.0, 0.7), -3.0, speed)
+	_check("an enemy as near to the dot as the post wins", swing is Node and swing == tie, "%s" % swing)
+	_ball.release_grapple()
+	_ball.reset_to(_on_shelf(0, 0, 1.05))
+	await physics_frame
+	var ball: Vector3 = _ball.ball_position()
+	var edge := _on_shelf(20.0, -0.5, 0.7)
+	var changes := 0
+	var last := ""
+	for tick in 60:
+		var sway := deg_to_rad(0.4 if tick % 2 == 0 else -0.4)
+		var aim: Dictionary = _game.aim_along(ball + EYE, (ball + EYE).direction_to(edge).rotated(Vector3.UP, sway))
+		var now := "enemy" if aim.has("body") else "post"
+		changes += int(last != "" and now != last)
+		last = now
+	_check("the choice does not flicker at a post's edge", changes <= 1, "%d changes in 60 ticks, then the %s" % [changes, last])
+	await _clear()
 	var warden: Node3D = _game.ctx.spawner.spawn_enemy("warden", _on_shelf(25.0, 0.0, 1.5))
 	if warden != null:
 		warden.live = Callable(self, "_still")
@@ -190,6 +230,10 @@ func _swings() -> void:
 	await _clear()
 
 
+func _at_post(bit, post: Node3D) -> bool:
+	return bit is Vector3 and Vector2(bit.x - post.global_position.x, bit.z - post.global_position.z).length() < 1.5
+
+
 func _choice() -> void:
 	var cruise: float = _game.tuning.tier_cruise()
 	var near := _foe(14.0, -4.0)
@@ -198,6 +242,40 @@ func _choice() -> void:
 	_check("the near enemy beats a far one closer to the aim", bit is Node and bit == near, "%s" % bit)
 	bit = await _press(far.global_position, 0.0, cruise)
 	_check("the far enemy right under the dot is meant", bit is Node and bit == far, "%s" % bit)
+	await _clear()
+	far = _foe(40.0)
+	near = _foe(10.0, 22.0 * tan(deg_to_rad(5.0)))
+	bit = await _press(far.global_position, 0.0, cruise)
+	_check("and it beats one ten metres away beside the dot", bit is Node and bit == far, "%s" % bit)
+	await _clear()
+	for i in 90:
+		_foe(26.0 + float(i / 10), -9.0 + 2.0 * float(i % 10))
+	var meant := _foe(20.0)
+	_ball.release_grapple()
+	_ball.reset_to(_on_shelf(0, 0, 1.05))
+	await physics_frame
+	var over: Vector3 = _ball.ball_position() + EYE
+	var missed := 0
+	for look in 32:
+		var aim: Dictionary = _game.aim_along(over, over.direction_to(meant.global_position))
+		missed += int(look > 1 and aim.get("body") != meant)
+	_check("in a crowd the enemy under the dot is meant on every look", missed == 0, "%d of 30 looks took another" % missed)
+	await _clear()
+	var owner := _foe(24.0)
+	var beside := _foe(20.0, 3.0)
+	var handle := _box(Vector3(1, 1, 1), 20.0, -9.0)
+	handle.collision_layer = Augments.GRAPPLE_HANDLE_MASK
+	owner.set_meta(Augments.HANDLES, [handle])
+	_ball.release_grapple()
+	_ball.reset_to(_on_shelf(0, 0, 1.05))
+	await physics_frame
+	var eye: Vector3 = _ball.ball_position() + EYE
+	var toward: Vector3 = eye.direction_to(beside.global_position)
+	var taken: Dictionary = _game.aim_along(eye, toward)
+	_check("a handle beats the machine right under the dot", taken.get("body") == handle, "%s" % taken)
+	handle.collision_layer = 0
+	taken = _game.aim_along(eye, toward)
+	_check("without the handle that machine is hooked", taken.get("body") == beside, "%s" % taken)
 	await _clear()
 	var pair: Array[Node3D] = [_foe(20.0, -3.0), _foe(20.0, 3.0)]
 	_source.hold = {}
@@ -239,6 +317,19 @@ func _too_far() -> void:
 		changes += int(near != was)
 		was = near
 	_check("the mark does not flip at the end of the rope", changes == 0 and was, "%d changes in 60 ticks" % changes)
+	await _clear()
+	var pair: Array[Node3D] = [_foe(20.0), _foe(22.0)]
+	for i in 2:
+		pair[i].global_position = ball + Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(5.0 if i == 0 else -5.0)) * reach * 1.2
+	changes = 0
+	var named = null
+	for tick in 60:
+		var sway := deg_to_rad(0.6 if tick % 2 == 0 else -0.6)
+		var aim: Dictionary = _game.aim_along(eye, Vector3.FORWARD.rotated(Vector3.UP, sway))
+		var beyond = aim.get("beyond", {}).get("body")
+		changes += int(named != null and beyond != named)
+		named = beyond
+	_check("the name of a far enemy does not flicker between two", changes == 0 and named in pair, "%d changes in 60 ticks" % changes)
 	await _clear()
 	for row in [[Vector3(1, 14, 1), true], [Vector3(1, 14, 1), false], [Vector3(60, 60, 1), false]]:
 		var scenery := _box(row[0], 20.0, 0.0, row[1])

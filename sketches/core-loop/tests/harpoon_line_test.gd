@@ -220,9 +220,10 @@ func _aim_shapes() -> void:
 	aim = _aim(eye, off)
 	_check("lock: 3 degrees off locks it", aim.get("state") == Augments.AIM_BODY and aim.get("body") == chaser,
 		"state %s, locked the chaser %s" % [aim.get("state"), aim.get("body") == chaser])
-	var wide := centre + (Vector3.RIGHT * (centre - eye).length() * tan(deg_to_rad(30.0)))
+	var wide := centre + (Vector3.RIGHT * (centre - eye).length() * tan(deg_to_rad(24.0)))
+	_aim(eye, eye + Vector3.UP)
 	aim = _aim(eye, wide)
-	_check("lock: 30 degrees off is outside the cone", aim.get("body") == null, "state %s" % aim.get("state"))
+	_check("lock: 24 degrees off is outside the cone", aim.get("body") == null, "state %s" % aim.get("state"))
 
 	var wall := StaticBody3D.new()
 	var box := CollisionShape3D.new()
