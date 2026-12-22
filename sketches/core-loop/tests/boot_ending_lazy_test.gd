@@ -14,6 +14,7 @@ const DIG_SCENERY_PATH := "res://src/presentation/dig_scenery.gd"
 const HIGHDRAFT_SCENERY_PATH := "res://src/presentation/highdraft_scenery.gd"
 const SPILLWAY_SCENERY_PATH := "res://src/presentation/spillway_scenery.gd"
 const QUIET_GUN_PATH := "res://src/presentation/quiet_gun.gd"
+const FAR_FILES := ["res://src/presentation/far_land.gd", "res://assets/far/plateau.glb", "res://assets/far/park_dam.webp", "res://assets/far/sky/dawn_light.hdr"]
 
 var _t := T.new("boot_ending_lazy_test")
 
@@ -62,6 +63,8 @@ func _run() -> void:
 	_t.check("dig_scenery.gd stays uncached at World 1 title", not ResourceLoader.has_cached(DIG_SCENERY_PATH))
 	_t.check("highdraft_scenery.gd stays uncached at World 1 title", not ResourceLoader.has_cached(HIGHDRAFT_SCENERY_PATH))
 	_t.check("quiet_gun.gd stays uncached at World 1 title", not ResourceLoader.has_cached(QUIET_GUN_PATH))
+	for path: String in FAR_FILES:
+		_t.check("%s exists and stays unloaded at the title" % path.get_file(), ResourceLoader.exists(path) and not ResourceLoader.has_cached(path))
 
 	# 3. Runtime lazy-load path: trigger ending prelude (all 3 pictures + quiet_gun) and the hole.
 	game.ctx.calm = true

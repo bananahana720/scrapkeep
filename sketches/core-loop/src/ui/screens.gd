@@ -2636,6 +2636,10 @@ func body_text() -> String:
 class Boarding extends TextureRect:
 	var travel := 0.0
 
+	func _input(event: InputEvent) -> void:
+		if is_visible_in_tree() and get_child_count() == 1 and get_child(0).look_input(event):
+			get_viewport().set_input_as_handled()
+
 	func _process(delta: float) -> void:
 		travel = fmod(travel + delta * 7.0, 12.0)
 		queue_redraw()

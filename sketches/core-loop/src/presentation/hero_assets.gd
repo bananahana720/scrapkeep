@@ -1750,6 +1750,16 @@ static func warm_shell_views(pilot: String = "runner_gunner") -> Array[Node3D]:
 
 
 func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary, pod_parent: Node3D = null) -> Dictionary:
+	var finish: Array[Callable] = []
+	var rec := start_shell(ball, pilot, variant, heft_class, tints, finish, pod_parent)
+	for step in finish:
+		step.call()
+	return rec
+
+
+# The roster drains these steps over successive draws beneath the portrait.
+# All unfinished nodes belong to the ball so switching cards can cancel safely.
+func start_shell(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary, finish: Array[Callable], pod_parent: Node3D = null) -> Dictionary:
 	var paths := _assets()
 	var layers := shell_layers(pilot, variant, paths)
 	if layers[0] == "":
@@ -1818,19 +1828,29 @@ func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: in
 	set_heft_class(rec, heft_class, false)
 	for pair in ring_holders:
 		pair[1].visible = pair[0].visible
+	finish.append(_dress_hull.bind(rec))
+	finish.append(InkOutline.apply.bind(core, "pilot"))
+	finish.append(InkOutline.apply.bind(pod, "pilot"))
+	finish.append(_finish_hull.bind(rec))
+	return rec
+
+
+func _dress_hull(rec: Dictionary) -> void:
+	var pod: Node3D = rec.pod
 	BallLooks.dress(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
-		PilotGearKit.mount_cockpit_rig(pod, tints.get("class", Palette.ARC))
+		PilotGearKit.mount_cockpit_rig(pod, rec.tints.get("class", Palette.ARC))
 	for sub_name in ["Gyro", "GyroInner", "Cockpit", "Fairlead", "PodMount"]:
 		var sub := pod.find_child(sub_name, true, false)
 		if sub is GeometryInstance3D:
 			(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	InkOutline.apply(core, "pilot")
-	InkOutline.apply(pod, "pilot")
+
+
+func _finish_hull(rec: Dictionary) -> void:
+	var pod: Node3D = rec.pod
 	_bank_hull(pod, false)
 	if _ready_glow:
 		_glow_rec(rec, true)
-	return rec
 
 
 func repaint_shell(rec: Dictionary, tints: Dictionary) -> void:
