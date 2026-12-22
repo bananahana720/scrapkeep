@@ -2410,7 +2410,7 @@
   {
    "at": [
     88,
-    -231
+    -227
    ],
    "id": "flood_gauge_canal_5",
    "near": "headrace_bank_west: the water-level staff over the canal",
@@ -2544,5 +2544,5 @@
   ],
   "seed": 11
  },
- "pin": 2666822463
+ "pin": 4269283059
 }

@@ -29,8 +29,7 @@ func _initialize() -> void:
 	_t.check("a park sinks ground under a skin", seen > 0)
 
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PARK_DIR + "/park_dam.json"))
-	var row: Dictionary = park["sunk_rows"][0]
-	var r: Array = row["rect"]
+	var r: Array = park["sunk_rows"][0]["rect"]
 	_t.check("PLANTED: a rect one skin too wide is caught", _uncovered(park, [r[0] - 20, r[1], r[2], r[3]]) != "")
 	for bad: Dictionary in [{"rect": [0, 0, 5], "drop_m": 1}, {"rect": [0, 0, 5, 0], "drop_m": 1}, {"rect": [0, 0, 5, 5], "drop_m": 0}]:
 		var broken := park.duplicate(true)
@@ -41,20 +40,24 @@ func _initialize() -> void:
 	var sunk: Array = ParkTerrain.build_region_maps("park_dam", map)["regions"]
 	map.park.erase("sunk_rows")
 	var plain: Array = ParkTerrain.build_region_maps("park_dam", map)["regions"]
+	var want := {}
+	for row: Dictionary in park["sunk_rows"]:
+		var at: Array = row["rect"]
+		for z in range(int(at[1]), int(at[1] + at[3]) + 1):
+			for x in range(int(at[0]), int(at[0] + at[2]) + 1):
+				want[Vector2i(x, z)] = want.get(Vector2i(x, z), 0.0) + float(row["drop_m"])
 	var wrong := 0
 	var lowered := 0
 	for k in sunk.size():
-		var at: Vector2i = sunk[k][0] * SIZE
+		var from: Vector2i = sunk[k][0] * SIZE
 		var a: PackedFloat32Array = sunk[k][1].get_data().to_float32_array()
 		var b: PackedFloat32Array = plain[k][1].get_data().to_float32_array()
 		for i in a.size():
-			var x := at.x + i % SIZE
-			var z := at.y + i / SIZE
-			var inside: bool = x >= r[0] and x <= r[0] + r[2] and z >= r[1] and z <= r[1] + r[3]
-			lowered += int(inside)
-			wrong += int(absf(b[i] - a[i] - (float(row["drop_m"]) if inside else 0.0)) > 0.01)
-	_t.eq("only the drawn ground inside the rect moves, by drop_m", wrong, 0)
-	_t.eq("the whole rect moves", lowered, int((r[2] + 1) * (r[3] + 1)))
+			var drop: float = want.get(from + Vector2i(i % SIZE, i / SIZE), 0.0)
+			lowered += int(drop > 0.0)
+			wrong += int(absf(b[i] - a[i] - drop) > 0.01)
+	_t.eq("only the drawn ground inside the rows moves, by drop_m", wrong, 0)
+	_t.eq("every metre of every row moves", lowered, want.size())
 	quit(_t.verdict())
 
 
