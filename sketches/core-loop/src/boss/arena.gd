@@ -359,6 +359,10 @@ static func warm_bowl() -> bool:
 	return _ahead_bowl.build_step()
 
 
+static func prepared_geometry() -> Array[Node]:
+	return _ahead_bowl.find_children("*", "GeometryInstance3D", true, false) if _ahead_bowl != null else []
+
+
 static func take_ahead() -> Node3D:
 	var bowl := _ahead_bowl if _ahead_bowl != null else new()
 	_ahead_bowl = null

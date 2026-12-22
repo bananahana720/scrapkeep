@@ -152,6 +152,14 @@ var _cutaway_warmed := false
 
 
 func build(boss) -> void:
+	if _deck == null:
+		prepare_geometry(boss)
+	_build_camera_bodies()
+	_trim_small_shadows()
+	HordeCover.register_hull(self)
+
+
+func prepare_geometry(boss) -> void:
 	name = "Requisition"
 	_boss = boss
 	_deck = Node3D.new()
@@ -234,9 +242,6 @@ func build(boss) -> void:
 	plate.visible = false
 	plate.attach(self, Vector3.UP * PLATE_LIFT, PLATE_REACH)
 	add_child(plate)
-	_build_camera_bodies()
-	_trim_small_shadows()
-	HordeCover.register_hull(self)
 
 
 func _trim_small_shadows() -> void:

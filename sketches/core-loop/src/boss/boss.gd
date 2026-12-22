@@ -93,6 +93,9 @@ var _reel_plant := ""
 var brindle_cobalt_offers: Array = []
 var brindle_cobalt_picked := ""
 var _cobalt_gates: Node3D = null
+var _prepared_ship: Requisition
+var _samples: Node3D
+var _surfaces: Array[Node] = []
 
 
 func setup(ctx_ref) -> void:
@@ -107,8 +110,9 @@ func setup(ctx_ref) -> void:
 			var declared: Dictionary = entry.duplicate()
 			declared["category"] = CodexEntries.CATEGORY
 			ctx.codex.declare(declared)
-	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool):
+	ctx.events.stage_entered.connect(func(stage: int, _retry: bool):
 		exit_arena()
+		_schedule_arena(stage)
 		_sync_crest())
 	ctx.events.run_started.connect(func(_class_id: String):
 		exit_arena()
@@ -116,6 +120,73 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.enemy_struck.connect(_on_enemy_struck)
 	ctx.events.enemy_killed.connect(_on_enemy_killed)
+	set_process(false)
+
+
+func _schedule_arena(stage: int) -> void:
+	set_process(false)
+	if AppShell.headless() or not ctx.stages.is_world_last(stage):
+		return
+	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
+	if row.get("built", false) and row.get("script", "") == get_script().resource_path:
+		set_process(true)
+
+
+func _exit_tree() -> void:
+	_drop_preparation()
+
+
+func _drop_preparation() -> void:
+	set_process(false)
+	if is_instance_valid(_prepared_ship):
+		_prepared_ship.free()
+		_prepared_ship = null
+	_surfaces.clear()
+	if _samples != null:
+		_samples.queue_free()
+		_samples = null
+
+
+func _process(_delta: float) -> void:
+	if active() or not ctx.flow.in_play():
+		return
+	if _prepared_ship == null:
+		var started := Time.get_ticks_usec()
+		for i in 12:
+			if Arena.warm_ahead():
+				_prepared_ship = Requisition.new()
+				_prepared_ship.prepare_geometry(self)
+				_surfaces = Arena.prepared_geometry()
+				_surfaces.append_array(_prepared_ship.find_children("*", "GeometryInstance3D", true, false))
+				_samples = Node3D.new()
+				add_child(_samples)
+				return
+			if Time.get_ticks_usec() - started >= 2000:
+				return
+		return
+	# Only render resources go into the live park. Keep collision bodies,
+	# combat groups and the arena's event bindings off the tree until entry.
+	for i in 12:
+		if _surfaces.is_empty():
+			_ensure_pickup_assets()
+			set_process(false)
+			return
+		var source := _surfaces.pop_back() as GeometryInstance3D
+		if source is MeshInstance3D and source.mesh != null:
+			var sample := MeshInstance3D.new()
+			sample.layers = 0
+			sample.mesh = source.mesh
+			sample.material_override = source.material_override
+			sample.material_overlay = source.material_overlay
+			for slot in source.get_surface_override_material_count():
+				sample.set_surface_override_material(slot, source.get_surface_override_material(slot))
+			_samples.add_child(sample)
+		elif source is MultiMeshInstance3D and source.multimesh != null:
+			var batch := MultiMeshInstance3D.new()
+			batch.layers = 0
+			batch.multimesh = source.multimesh
+			batch.material_override = source.material_override
+			_samples.add_child(batch)
 
 
 func state_name() -> String:
@@ -131,7 +202,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	arena = Arena.take_ahead()
 	arena.position = Arena.place_ahead(ctx.terrain, ctx.run.stage)
 	ctx.root.add_child(arena)
-	ship = Requisition.new()
+	ship = _prepared_ship if _prepared_ship != null else Requisition.new()
+	_prepared_ship = null
+	_drop_preparation()
 	arena.add_child(ship)
 	ship.build(self)
 	ctx.camera.set_contact_subject(ship)
@@ -211,6 +284,7 @@ func exit_arena() -> void:
 
 func _on_flow_changed(flow_state: String) -> void:
 	if flow_state in ["title", "class_select", "summary"]:
+		_drop_preparation()
 		exit_arena()
 		state = IDLE
 
