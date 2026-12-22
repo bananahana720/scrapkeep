@@ -28,6 +28,7 @@ const DEPOSIT_SIDE := 801
 const STACK := "res://assets/textures/surfaces/%s_%s.webp"
 
 static var _active: RefCounted
+static var _model_materials := {}
 
 var _row: Dictionary
 var _ah: TextureLayered
@@ -35,6 +36,41 @@ var _nr: TextureLayered
 var _bedding: Texture2D
 var _deposits: Texture2D
 var _lava: Texture2D
+
+
+# Call once on an instantiated glTF, before batching it. Override the
+# instance, never the imported mesh shared with other scenes.
+static func dress(root: Node) -> void:
+	if root is GeometryInstance3D and root.material_override != null:
+		var whole := _rock_slot(root.material_override)
+		if whole != null:
+			root.material_override = whole
+	elif root is MeshInstance3D and root.mesh != null:
+		for i in root.mesh.get_surface_count():
+			var rock := _rock_slot(root.get_active_material(i))
+			if rock != null:
+				root.set_surface_override_material(i, rock)
+	elif root is MultiMeshInstance3D and root.multimesh != null:
+		var mesh: Mesh = root.multimesh.mesh
+		if mesh != null and mesh.get_surface_count() == 1:
+			var batch := _rock_slot(mesh.surface_get_material(0))
+			if batch != null:
+				root.material_override = batch
+	for child in root.get_children():
+		dress(child)
+
+
+static func _rock_slot(source: Material) -> ShaderMaterial:
+	if source == null or source.resource_name not in ["world_rock", "world_rock_loose"]:
+		return null
+	var slot := source.resource_name
+	if not _model_materials.has(slot):
+		var material := ShaderMaterial.new()
+		material.shader = load("res://assets/shaders/world_rock.gdshader")
+		material.set_shader_parameter("loose", slot == "world_rock_loose")
+		material.resource_name = slot
+		_model_materials[slot] = material
+	return _model_materials[slot]
 
 
 static func rock_material(id: String) -> ShaderMaterial:
@@ -148,6 +184,7 @@ func release() -> void:
 
 
 static func reset() -> void:
+	_model_materials.clear()
 	if _active == null:
 		return
 	RenderingServer.global_shader_parameter_set(&"world_column_m", 0.0)
