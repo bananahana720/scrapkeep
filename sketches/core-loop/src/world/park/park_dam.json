@@ -321,6 +321,9 @@
  "rake_rows": [
   {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 15.5, "travel": 14, "period_s": 7.5, "scrap": 10, "crew": "activity_camp_domes_camp"}
  ],
+ "pig_rows": [
+  {"id": "headrace_pigs", "muzzle": [139, -135], "period_s": 3.6, "crew": "camp_culvert_chasers", "run": [[139, -135, 1], [133, -122, 5], [121.5, -76, 3.5], [121.5, -44, 3.5], [128, -25, 9], [128, 85, 9], [128, 215, 10]], "rack": [133.5, -60], "rack_yaw_deg": 0}
+ ],
  "stoplog_rows": [
   {"id": "headrace_stoplogs", "at": [128, 100], "yaw_deg": 0, "bays": 3, "pond": [105, 60, 46, 40], "level": 97.6, "run": [[128, 84, 17], [128, 150, 17], [128, 200, 18], [128, 225, 22], [126, 330, 26], [118, 415, 34], [104, 460, 40], [84, 495, 40]], "wrecks": ["outlet_brutes"]}
  ],

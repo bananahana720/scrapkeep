@@ -176,6 +176,7 @@ const TROUGH_FIELDS := {
 }
 const STOPLOG_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "bays": "n", "pond": "a", "level": "n", "run": "a", "wrecks": "a"}
 const RAKE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "rise": "n", "travel": "n", "period_s": "n", "scrap": "n", "crew": "s"}
+const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "run": "a", "rack": "v2", "rack_yaw_deg": "n"}
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
 const ROUTE_FIELDS := {"id": "s", "from": "s", "to": "s", "via": "a"}
@@ -289,6 +290,11 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	for id in rakes:
 		if float(rakes[id]["period_s"]) <= 0.0 or float(rakes[id]["travel"]) * 2.0 >= float(rakes[id]["span"]):
 			_add(out, id, "range", "the magnet needs a period above 0 and a beam longer than its travel")
+	var pigs := _rows(out, park, "pig_rows", PIG_FIELDS) if park.has("pig_rows") else {}
+	for id in pigs:
+		if float(pigs[id]["period_s"]) <= 0.0:
+			_add(out, id, "range", "the machine needs a period above 0")
+		_run_points(out, id, pigs[id]["run"])
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -477,14 +483,17 @@ static func _trough_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "range", "the spans start after the mouth has closed, and there is at least one")
 
 
+static func _run_points(out: Array, id: String, line: Array) -> void:
+	if line.size() < 2 or not line.all(func(p): return _is_vec(p, 3) and float(p[2]) > 0.0):
+		_add(out, id, "points", "run must be two or more [x, z, half width] points")
+
+
 static func _stoplog_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:
 	if float(row["bays"]) < 1.0 or float(row["bays"]) != floorf(float(row["bays"])):
 		_add(out, id, "range", "bays must be a whole number from 1")
 	if not _is_vec(row["pond"], 4) or float(row["pond"][2]) <= 0.0 or float(row["pond"][3]) <= 0.0:
 		_add(out, id, "points", "pond must be [x, z, width, length]")
-	var line: Array = row["run"]
-	if line.size() < 2 or not line.all(func(p): return _is_vec(p, 3) and float(p[2]) > 0.0):
-		_add(out, id, "points", "run must be two or more [x, z, half width] points")
+	_run_points(out, id, row["run"])
 	for home in row["wrecks"]:
 		if not homes.has(home):
 			_add(out, id, "reference", "wrecks %s is no home row" % str(home))
