@@ -502,7 +502,8 @@ class Dress:
         hl, hw = self.len / 2, self.wid / 2
         if self.ellipse:
             return [self.fr.world(hw * math.cos(TAU * k / 40), hl * math.sin(TAU * k / 40)) for k in range(40)]
-        return [self.fr.world(x, z) for x, z in ((-hw, -hl), (hw, -hl), (hw, hl), (-hw, hl))]
+        end = hl + REACH.get(self.id, 0.0)
+        return [self.fr.world(x, z) for x, z in ((-hw, -hl), (hw, -hl), (hw, end), (-hw, end))]
 
     def _facets(self, region):
         hps = convex_hps(region)
@@ -975,7 +976,7 @@ def style_gallery(d):
     hx, hz = d.wid / 2, d.len / 2
     top = dict(maxslope=0.25)
     for lx0, lx1, lz0, lz1 in ((-hx, -hx + 0.7, -hz, hz), (hx - 0.7, hx, -hz, hz), (-hx, hx, -hz, -hz + 0.7), (-hx, hx, hz - 0.7, hz)):
-        d.rect(d.base, lx0, lx1, lz0, lz1, C("concrete_lt"), OFF_TOP, **top)
+        d.rect(d.base, lx0, lx1, lz0, lz1, C("concrete_lt"), OFF_MARK, **top)
     k = -hz + 3.0
     while k < hz - 4.0:
         d.decal(d.base, [(-hx + 0.9, k), (-hx + 1.8, k), (-hx + 1.8 + 1.1, k + 1.1), (-hx + 0.9 + 1.1, k + 1.1)],
@@ -1058,10 +1059,12 @@ def style_vents(d):
         pts_o = [(0.5 * d.wid * (r + 0.02) * math.cos(TAU * j / 36), 0.5 * d.len * (r + 0.02) * math.sin(TAU * j / 36)) for j in range(36)]
         pts_i = [(0.5 * d.wid * (r - 0.02) * math.cos(TAU * j / 36), 0.5 * d.len * (r - 0.02) * math.sin(TAU * j / 36)) for j in range(36)]
         for j in range(36):
-            d.decal(d.base, [pts_o[j], pts_o[(j + 1) % 36], pts_i[(j + 1) % 36], pts_i[j]], C("lens"), OFF_MARK, slot="ancient_lens")
+            # Only the vent's eye is lit; the outer rings are the plate's own copper.
+            tone, slot = (C("lens"), "ancient_lens") if k == 0 else (tint(C("copper"), 0.7 + 0.3 * hn(d.id, k, j)), "enamel")
+            d.decal(d.base, [pts_o[j], pts_o[(j + 1) % 36], pts_i[(j + 1) % 36], pts_i[j]], tone, OFF_MARK, slot=slot)
     for j in range(12):
         a = TAU * j / 12
-        d.bar(d.base, (0.5 * d.wid * 0.2 * math.cos(a), 0.5 * d.len * 0.2 * math.sin(a)), (0.5 * d.wid * 0.9 * math.cos(a), 0.5 * d.len * 0.9 * math.sin(a)), 0.22, C("lens"), OFF_MARK, slot="ancient_lens")
+        d.bar(d.base, (0.5 * d.wid * 0.2 * math.cos(a), 0.5 * d.len * 0.2 * math.sin(a)), (0.5 * d.wid * 0.9 * math.cos(a), 0.5 * d.len * 0.9 * math.sin(a)), 0.22, C("iron"), OFF_MARK)
     for j in range(24):
         t = TAU * (j + 0.5) / 24
         r0, r1 = 0.3 + 0.2 * hn(d.id, "s", j), 0.62 + 0.3 * hn(d.id, "e", j)
@@ -1290,6 +1293,12 @@ assert len(ROWS) == 38
 EXTRA_ROWS = {"eye_mouth": {"id": "eye_mouth", "element": "elevated_line", "landform": "slickrock", "society": "ancient", "at": [0, 205], "y": None,
                             "size": [20, 0, 30], "yaw_deg": 180, "verb": "roll", "ride_fact": "layer_mind_quote_spillway", "home": "",
                             "recipe": "dam_eye_mouth", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""}}
+# Metres a skin runs on past its row's far end, to meet the next row's skin where the two rows leave a gap.
+REACH = {"intake_deck": 1.0}
+# The start deck's back corner: where its haunch is measured from, the turns from north it spans, and how high it stands.
+CORNER_EYE = (140.0, -474.0)
+CORNER_TURNS = (-5.0, 95.0)
+CORNER_TOP = 178.0
 LARGE = {"the_eye", "spillway_tunnel", "toe_vent_pits", "headrace", "headrace_step_1", "headrace_step_2"}
 GATES = ("dam_survey_gate_red", "dam_survey_gate_blue", "dam_survey_benchmark")
 HAS_COL = {"the_eye", "spillway_tunnel"}
@@ -1310,6 +1319,62 @@ def node_local(d, p):
     """A world (x, y, z) point in the row node's space."""
     lx, lz = d.fr.local(p[0], p[2])
     return (lx, p[1] - d.fr.y0, lz)
+
+
+def build_corner(d, extra):
+    """The poured haunch in the start deck's back corner. Two steep walls meet there, and the drawn rock splits its 2 m
+    cells on the other diagonal than the skin does, so it stands out through the skin. The haunch covers both splits: it
+    is a fan of flat pours from the back wall to the east wall, up to the east wall's coping."""
+    H = d.g.H
+
+    def rock(x, z):
+        i, j, fx, fz = d.g.cell(x, z)
+        a, b, c, e = H[j, i], H[j, i + 1], H[j + 1, i], H[j + 1, i + 1]
+        other = a + (b - a) * fx + (e - b) * fz if fx > fz else a + (e - c) * fx + (c - a) * fz
+        return max(d.g.h(x, z), float(other))
+
+    foot = d.g.h(CORNER_EYE[0], CORNER_EYE[1])
+    levels = [foot - 0.4] + list(np.linspace(foot + 0.8, CORNER_TOP, 9))
+    turns = [math.radians(a) for a in np.linspace(*CORNER_TURNS, 7)]
+    last = len(turns) - 1
+
+    def reach(y, turn):
+        out = 0.0
+        while rock(CORNER_EYE[0] + math.sin(turn) * out, CORNER_EYE[1] - math.cos(turn) * out) < max(y, foot + 0.3):
+            out += 0.02
+            assert out < 40.0, ("no wall behind the haunch", y, math.degrees(turn))
+        return out
+
+    rows = []
+    for y in levels:
+        row = []
+        for k, turn in enumerate(turns):
+            # The two ends go into the walls, the rest stands proud of them.
+            out = reach(y, turn) + (0.25 if k in (0, last) else -0.3)
+            row.append((CORNER_EYE[0] + math.sin(turn) * out, y, CORNER_EYE[1] - math.cos(turn) * out))
+        rows.append(row)
+    worst = 9.0
+    for low, high in zip(rows, rows[1:]):
+        for k in range(1, last - 1):
+            for u in np.linspace(0.0, 1.0, 5):
+                for v in np.linspace(0.0, 1.0, 5):
+                    p = [(low[k][n] * (1 - u) + low[k + 1][n] * u) * (1 - v) + (high[k][n] * (1 - u) + high[k + 1][n] * u) * v for n in range(3)]
+                    if p[1] > foot + 1.0:
+                        worst = min(worst, p[1] - rock(p[0], p[2]))
+    tone = mixc(C("concrete"), C("concrete_lt"), 0.25)
+    for i, (low, high) in enumerate(zip(rows, rows[1:])):
+        for k in range(last):
+            shade = tint(tone, 0.95 + 0.08 * hn(d.id, "haunch", i // 2, k // 2))
+            for tri in ((low[k], low[k + 1], high[k + 1]), (low[k], high[k + 1], high[k])):
+                extra.add("enamel", [node_local(d, p) for p in tri], shade, up=True)
+    # Its top falls back into the walls behind it.
+    top = rows[-1]
+    back = [(p[0] + math.sin(t) * 3.0, p[1] + 0.8, p[2] - math.cos(t) * 3.0) for p, t in zip(top, turns)]
+    for k in range(last):
+        extra.add("enamel", [node_local(d, p) for p in (top[k], top[k + 1], back[k + 1])], tint(tone, 1.08), up=True)
+        extra.add("enamel", [node_local(d, p) for p in (top[k], back[k + 1], back[k])], tint(tone, 1.08), up=True)
+    assert worst > 0.0, ("rock stands out through the haunch", worst)
+    return {"haunch_over_rock_m": round(worst, 2)}
 
 
 def lump(out, rng, centre, size, color):
@@ -1735,6 +1800,9 @@ def build_row(rid, rows, ground):
     elif rid == "spillway_tunnel":
         notes.update(build_portal(d, extra, col))
         d.base.cap = cap - extra.tris() - col.tris()
+    elif rid == "intake_deck":
+        notes.update(build_corner(d, extra))
+        d.base.cap = cap - extra.tris()
     STYLES[rid](d)
     return d, extra, lens, col, cls, notes
 
@@ -1784,7 +1852,7 @@ def build(rid, out_dir, rows, ground, count_only=False):
         if has_col:
             base_nodes = [(name, [d.base], True), (name + "_arch", [extra, lens], True), (name + "-col", [col], False)]
         else:
-            base_nodes = [(name, [d.base], True)]
+            base_nodes = [(name, [d.base], True)] + ([(name + "_haunch", [extra], True)] if extra.tris() else [])
         shells = (d.d1, d.d2)
     info["notes"] = notes
     print("DAM_COUNT", name, json.dumps(info["counts"], sort_keys=True), info["flush"] or "", json.dumps(notes, sort_keys=True))
@@ -1827,6 +1895,9 @@ def registry_rows(results):
             if fname == name and name == "dam_the_eye":
                 row["exception"] = {"draws": 4}
                 row["exception_why"] = "The enamel floor drape, the arch (enamel) with its ancient_lens carved marks, and the arch's -col trimesh are four primitives; the park_large class allows two."
+            if fname == name and name == "dam_intake_deck":
+                row["exception"] = {"draws": 2}
+                row["exception_why"] = "The deck's drape and the haunch in its back corner are two primitives, so the drape's flush contract reads without the haunch; the landform class allows one draw."
             if fname == name and name == "dam_spillway_tunnel":
                 row["exception"] = {"draws": 3}
                 row["exception_why"] = "The concrete chute drape, the portal headwall arch and its -col trimesh are three primitives; the park_large class allows two."

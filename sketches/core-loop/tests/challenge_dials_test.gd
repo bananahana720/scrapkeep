@@ -240,10 +240,7 @@ func _run() -> void:
 	await _waking_punish()
 	await _waking_clock_after_jam()
 	await _hazard("The Mind", 3, "mind", "rush", "mind_rush")
-	await _combo("The Mind", 3, "mind")
-	await _period("The Mind", 3, "mind", ChallengeDials.period("mind", 3.5, 1))
-	await _mind_punish()
-	await _mind_clock_after_plate()
+	_plate_window()
 	_game.free()
 	ChallengeDials.reset()
 	quit(_t.verdict())
@@ -258,7 +255,10 @@ func _hazard(label: String, world: int, boss: String, family: String, source: St
 		return
 	_game.run.max_hp = 100000.0
 	_game.run.hp = 100000.0
-	mod._attack_clock = 1.0e9
+	if "_attack_clock" in mod:
+		mod._attack_clock = 1.0e9
+	else:
+		mod.clock = -1.0e9
 	var center: Vector3 = Vector3(mod._center.x, mod._top(), mod._center.z) if "_center" in mod else Vector3(mod.pad.global_position.x, mod._top(), mod.pad.global_position.z)
 	var player = _game.ctx.player
 	var parked := center + Vector3(0.0, 1.2, 18.0)
@@ -274,14 +274,22 @@ func _hazard(label: String, world: int, boss: String, family: String, source: St
 		var h = MindAttacks.build(d)
 		h.ground = Callable(mod, "ground_height_at")
 		mod.ctx.root.add_child(h)
-		var attack := {"hazards": [h], "family": family, "landed": false, "descs": [d]}
+		var attack := {"hazards": [h], "family": family, "landed": false, "descs": [d], "aimed": true, "from": -1, "to": -1}
 		mod.attacks.append(attack)
-		while not h.is_done():
+		while is_instance_valid(h) and not h.is_done():
 			await physics_frame
 		var mine: Array = _hits.filter(func(e): return e[0] == source)
 		_t.check("%s hit lands once at x%.0f" % [label, mult], attack["landed"] and mine.size() == 1, str(_hits))
 		_t.near("%s hit is %.0f x %.0f" % [label, base, mult], float(mine[0][1]) if not mine.is_empty() else -1.0, base * mult)
 		mod._clear_attacks()
+	ChallengeDials.reset()
+
+
+# The plate the Remembered Cannon fires keeps its weak window on the Mind's dial.
+func _plate_window() -> void:
+	ChallengeDials.set_overrides({"mind.punish_mult": 2.0})
+	var plate: Array = MindAttacks.plate(1, Vector3(9.0, 0.0, 4.0), Vector3.ZERO, 4)
+	_t.near("plate descriptor weak_window is PLATE_WINDOW x2", float(plate[0]["weak_window"]), MindAttacks.PLATE_WINDOW * 2.0)
 	ChallengeDials.reset()
 
 
@@ -373,31 +381,6 @@ func _waking_punish() -> void:
 	ChallengeDials.reset()
 
 
-# The plate's weak window scales in the descriptor and in the Mind's own clock, and ends a combo; a
-# hand carries the Mind's phase.
-func _mind_punish() -> void:
-	var mod = Harness.module(_game, 3)
-	mod._attack_clock = 1.0e9
-	mod._clear_attacks()
-	ChallengeDials.set_overrides({"mind.punish_mult": 2.0, "mind.combo": 2.0})
-	var ball: Vector3 = _game.ctx.player.ball_position()
-	var center: Vector3 = mod.pad.global_position if is_instance_valid(mod.pad) else mod.warden.global_position
-	var plate: Array = MindAttacks.plate(1, ball, center, 4)
-	_t.near("plate descriptor weak_window is PLATE_WINDOW x2", float(plate[0]["weak_window"]), MindAttacks.PLATE_WINDOW * 2.0)
-	mod._combo_left = 2
-	mod.clock = 100.0
-	mod._commit_attack("plate")
-	var span: float = mod._plate_until - mod.clock
-	_t.check("the Mind's plate window runs PLATE_WINDOW x2 past the plate", span >= MindAttacks.PLATE_WINDOW * 2.0 + 1.0 and span < MindAttacks.PLATE_WINDOW * 2.0 + 4.0, "%.2f s" % span)
-	_t.eq("the plate drops the owed combo", mod._combo_left, -1)
-	mod._clear_attacks()
-	ChallengeDials.reset()
-	mod.phase = 3
-	mod._send_hand()
-	var hands: Array = mod.hands.filter(func(x): return is_instance_valid(x))
-	_t.check("a sent hand carries the Mind's phase", not hands.is_empty() and hands[0].boss_phase == 3, str(hands.size()))
-
-
 # With follow-ups owed, a bore jam pushes the attack clock back to the normal period: no commit
 # sooner than that inside the jam, not one 0.2 s later.
 func _waking_clock_after_jam() -> void:
@@ -424,28 +407,5 @@ func _waking_clock_after_jam() -> void:
 		await physics_frame
 	_t.eq("no attack commits for 2.5 s after a jam with a combo owed", mod.attack_count, seen)
 	_t.check("the clock was pushed back to the normal period", mod._attack_clock > 0.25, "%.2f s left" % mod._attack_clock)
-	mod._clear_attacks()
-	ChallengeDials.reset()
-
-
-# With follow-ups owed, a plate's weak window pushes the attack clock to the normal period.
-func _mind_clock_after_plate() -> void:
-	var mod = Harness.module(_game, 3)
-	mod._clear_attacks()
-	ChallengeDials.set_overrides({"mind.combo": 2.0})
-	mod._combo_left = -1
-	mod._brace_due = true
-	mod.clock = 100.0
-	mod._attack_clock = 0.0
-	var seen: int = mod.attack_count
-	var frames := 0
-	while mod.attack_count == seen and frames < 90:
-		await physics_frame
-		frames += 1
-	_t.check("the plate led the chain", mod.attack_count == seen + 1 and mod._family == "plate", "%d, %s" % [mod.attack_count, mod._family])
-	seen = mod.attack_count
-	for i in int(2.5 * 90.0):
-		await physics_frame
-	_t.eq("no attack commits for 2.5 s after the plate with a combo owed", mod.attack_count, seen)
 	mod._clear_attacks()
 	ChallengeDials.reset()

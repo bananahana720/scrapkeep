@@ -11,21 +11,17 @@ const T := preload("res://tests/support/t.gd")
 # chunk at a time: the first floor drop fires waking_floor_drop; a slam three seconds after
 # a drop fires no breach slam; slams right after the second and third drops fire
 # waking_breach_slam, then waking_floor_chain on the second distinct floor; the kill fires
-# waking_final_floor. The Mind (world three) commits each family the test names with its
-# own clock held: a lane held on the ball lands and fires no mind_lane; lane, split_lane
-# and rush dodged off the ball fire their rows; on a staggered Warden under a plate, a
-# strike with the plate's verb fires no mind_plate and another contact verb does.
+# waking_final_floor. The Mind (world three): a hand that lands on the ball fires no
+# mind_lane and one the ball leaves does; in the glove phase a covered blow fires no mind_plate and a clear one does; a
+# fallen weight fires mind_split_lane; a blow from behind the last glove fires mind_rush.
 #
 # Evidence limit: slams and strikes are enemy_struck emits, not ball contacts; hits are
-# TARGET calls; the ball is placed by the test, not steered. The plate check still forces a
-# plate so it stays deterministic; the real fight commits one on entering phase 4
-# (mind_plate_reach_test).
+# TARGET calls; the ball is placed by the test, not steered.
 
 const STATE_FRAMES := 90 * 10
 const CHUNK_FRAMES := 90 * 10
 const DROP_FRAMES := int(Waking.FLOOR_WARN * 90.0) + 30
 const LATE_FRAMES := 90 * 3 + 5
-const ATTACK_FRAMES := 90 * 6
 
 var _t := T.new("boss_codex_detectors_test")
 var _game
@@ -133,70 +129,67 @@ func _mind() -> void:
 	var mod = Harness.module(game, 3)
 	if not _t.check("world 3 module is the Mind", mod != null and mod.get_script().resource_path.ends_with("mind.gd"), "module %s" % mod):
 		return
-	mod._attack_clock = 1.0e9
-	var center: Vector3 = mod.pad.global_position
-	var home := Vector3(center.x, mod._top() + 2.0, center.z + 12.0)
+	game.run.set_max_hp(100000.0)
+	var landed := await _hand(mod, false)
+	_t.check("a hand that lands fires no mind_lane", landed["landed"] and not _found(CodexEntries.MIND_LANE), "landed %s" % landed["landed"])
+	var dodged := await _hand(mod, true)
+	_t.check("a dodged hand fires mind_lane", dodged["aimed"] and not dodged["landed"] and _found(CodexEntries.MIND_LANE),
+			"aimed %s, landed %s" % [dodged["aimed"], dodged["landed"]])
 
-	var held := await _attack(mod, "lane", home, false)
-	_t.check("a lane that lands fires no mind_lane", held["aimed"] and held["landed"] and not _found(CodexEntries.MIND_LANE),
-			"aimed %s, landed %s" % [held["aimed"], held["landed"]])
-	for family in ["lane", "split_lane", "rush"]:
-		var dodged := await _attack(mod, family, home, true)
-		_t.check("a dodged %s fires mind_%s" % [family, family], dodged["aimed"] and not dodged["landed"] and _found("mind_" + family),
-				"aimed %s, landed %s" % [dodged["aimed"], dodged["landed"]])
+	mod.jump_to_phase(2)
+	await _until(func(): return mod.guard_open())
+	_strike(mod, "ram" if mod.guard.cover == "sides" else "slam")
+	_t.check("a blow the gloves cover fires no mind_plate", not _found(CodexEntries.MIND_PLATE), "cover %s" % mod.guard.cover)
+	_strike(mod, "slam" if mod.guard.cover == "sides" else "ram")
+	_t.check("a blow by the clear way fires mind_plate", _found(CodexEntries.MIND_PLATE), "cover %s" % mod.guard.cover)
 
+	mod.jump_to_phase(3)
+	_t.check("the third phase alone fires no mind_split_lane", not _found(CodexEntries.MIND_SPLIT_LANE))
+	mod.room.weight_fell.emit(mod.pad.global_position)
+	_t.check("a fallen weight fires mind_split_lane", _found(CodexEntries.MIND_SPLIT_LANE))
+
+	mod.jump_to_phase(4)
+	_t.check("the last phase alone fires no mind_rush", not _found(CodexEntries.MIND_RUSH))
 	var frames := 0
-	while not mod.warden.staggered() and frames < CHUNK_FRAMES:
+	while not _found(CodexEntries.MIND_RUSH) and frames < CHUNK_FRAMES:
 		Harness.hit(mod)
 		frames += 1
 		await physics_frame
-	_hold(home)
-	mod._commit_attack("plate")
-	var verb: String = mod._plate_verb
-	game.ctx.events.enemy_struck.emit(mod.warden, verb, 1.0)
-	_t.check("a strike with the plate's verb %s fires no mind_plate" % verb, mod.warden.staggered() and not _found(CodexEntries.MIND_PLATE), "verb %s" % verb)
-	var other: String = "ram" if verb != "ram" else "stomp"
-	game.ctx.events.enemy_struck.emit(mod.warden, other, 1.0)
-	_t.check("a %s on the staggered Warden under a %s plate fires mind_plate" % [other, verb], _found(CodexEntries.MIND_PLATE), "verb %s" % verb)
+	_t.check("a blow from behind the last glove fires mind_rush", _found(CodexEntries.MIND_RUSH), "%d frames" % frames)
 
 
-# Commits one family with the ball held at home, then holds the ball there (dodge false) or
-# off every hazard (dodge true) until the attack is freed. Returns the attack record.
-func _attack(mod, family: String, home: Vector3, dodge: bool) -> Dictionary:
-	_hold(home)
-	mod._commit_attack(family)
-	var attack: Dictionary = mod.attacks[-1]
+func _strike(mod, kind: String) -> void:
+	var body = Harness.target(mod)
+	var result: Dictionary = body.judge_hit(kind, 9999.0, kind != "ram", 3)
+	body.on_struck(kind, String(result.get("part", "")), result)
+
+
+# Holds the ball still until the clock marks a line through it, then keeps it there or carries it off the line until the
+# mark is gone. Returns the mark's record.
+func _hand(mod, dodge: bool) -> Dictionary:
+	var center: Vector3 = mod.pad.global_position
+	var home := Vector3(center.x, mod._top() + 2.0, center.z + 18.0)
 	var spot := home
+	await _until(func():
+		_hold(home)
+		return mod.attacks.is_empty())
+	await _until(func():
+		_hold(home)
+		return not mod.attacks.is_empty())
+	if mod.attacks.is_empty():
+		return {"aimed": false, "landed": false}
+	var mark: Dictionary = mod.attacks[-1]
 	if dodge:
-		spot = _clear_of(mod, attack)
-		_t.check("%s has a clear spot" % family, spot != Vector3.INF, "spot %s" % spot)
-	var frames := 0
-	while attack in mod.attacks and frames < ATTACK_FRAMES:
+		spot = Vector3(center.x + 18.0, home.y, center.z)
+	await _until(func():
 		_hold(spot)
-		frames += 1
-		await physics_frame
-	return attack
+		return not mark in mod.attacks)
+	return mark
 
 
 func _hold(at: Vector3) -> void:
 	_game.ctx.player.reset_to(at, Vector3.ZERO)
 	_game.ctx.player.body().global_position = at
-
-
-# A point on the pad outside every hazard of the attack.
-func _clear_of(mod, attack: Dictionary) -> Vector3:
-	var center: Vector3 = mod.pad.global_position
-	var y: float = mod._top() + 2.0
-	for r in [6.0, 14.0, 22.0, 30.0]:
-		for step in 24:
-			var a := TAU * step / 24.0
-			var p := Vector3(center.x + cos(a) * r, y, center.z + sin(a) * r)
-			var clear := true
-			for h in attack["hazards"]:
-				clear = clear and not (is_instance_valid(h) and h.contains(p))
-			if clear:
-				return p
-	return Vector3.INF
 
 
 func _until(done: Callable) -> void:

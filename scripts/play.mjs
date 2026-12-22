@@ -19,6 +19,7 @@ import { REPO_ROOT, isMain } from "./lib/cli.mjs";
 import { gitRun } from "./lib/git.mjs";
 import { godotStateEnv } from "./lib/godot-runtime.mjs";
 import { binary, judge, sketchDirectories, testScripts } from "./sketch-smoke.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const root = REPO_ROOT;
 const tty = process.stdout.isTTY === true;
@@ -872,4 +873,15 @@ async function main(argv) {
   }
 }
 
-if (isMain(import.meta.url)) main(process.argv.slice(2));
+export function queueJob(argv) {
+  const verb = argv.find((word) => !word.startsWith("--"));
+  if (verb === "test") return { cores: CORES.fast, kind: "headless", label: "test" };
+  if (verb === "shot") return { cores: CORES.drawn, kind: "drawn", label: "shot" };
+  return null;
+}
+
+if (isMain(import.meta.url)) {
+  const job = queueJob(process.argv.slice(2));
+  if (job) await enterQueue(job);
+  main(process.argv.slice(2));
+}

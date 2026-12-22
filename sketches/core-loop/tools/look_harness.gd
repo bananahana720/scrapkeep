@@ -1225,7 +1225,7 @@ func _ending() -> void:
 	await _frames(3)
 	game.flow._set_state(game.flow.BOSS)
 	game.events.boss_defeated.emit()
-	game.flow.physics_step(game.flow.VICTORY_SECONDS + 0.01)
+	game.flow.physics_step(game.flow.VICTORY_SECONDS + game.flow.victory_veil + 0.01)
 	var seq = game.screens.ending_sequence
 	if not (is_instance_valid(seq) and seq.active):
 		printerr("look_harness: ending did not start")

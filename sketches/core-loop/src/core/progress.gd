@@ -212,6 +212,17 @@ func count_of(id: String) -> float:
 	return _profile.stat(STAT_PREFIX + id) if _profile != null else 0.0
 
 
+# The worlds whose last guardian this profile has beaten at least once. Saves from before the ledger show it by
+# what they earned there, or by having come to the world behind it.
+static func worlds_beaten(profile) -> Array[int]:
+	const SHOWN := {1: ["ach_d7_mushroom"], 2: ["waking_stilled", "highdraft_reached"], 3: ["mind_quieted"]}
+	var out: Array[int] = []
+	for world: int in SHOWN:
+		if profile.is_settled(LEDGER_FOUND % world) or SHOWN[world].any(func(id: String) -> bool: return profile.earned(id)):
+			out.append(world)
+	return out
+
+
 func settle(id: String, save := true) -> bool:
 	var fresh := true
 	if _run != null:

@@ -3,6 +3,7 @@ extends Node3D
 # Key 0 puts the ball back at the start of the lane it is in, 9 changes the lane, 8 the ground where a yard has several.
 # Nothing here ships in a park.
 
+const GRAIN := preload("res://assets/textures/pbr/nb3_w1_dam_concrete_normal.png")
 const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 
@@ -326,6 +327,10 @@ static func _paint(color: Color, glow: float) -> StandardMaterial3D:
 	var look := StandardMaterial3D.new()
 	look.albedo_color = color
 	look.roughness = 0.5
+	look.normal_enabled = true
+	look.normal_texture = GRAIN
+	look.uv1_triplanar = true
+	look.uv1_scale = Vector3.ONE * 0.25
 	if color.a < 1.0:
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if glow > 0.0:

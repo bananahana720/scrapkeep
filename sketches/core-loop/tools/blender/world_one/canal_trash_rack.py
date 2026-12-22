@@ -115,6 +115,7 @@ def standing():
         weed(b, axis(y) + front + V((noise("w", y) - 0.5) * 0.24, 0, 0), length, "weed%.1f" % y)
     coil(b, axis(2.5), "wire_low")
     coil(b, axis(5.3), "wire_high", turns=1.4)
+    c.stood_in_water(b)
     b.done(parent=root)
     boxes = c.Boxes()
     # The rake as three upright steps, so no box stands far from the steel.
@@ -172,8 +173,8 @@ def sill():
     with boxes.around(b, "head_beam"):
         for y0, y1, z0, z1 in ((HEAD_Y - 0.3, HEAD_Y - 0.18, -0.05, 0.75), (HEAD_Y - 0.18, HEAD_Y + 0.18, 0.22, 0.48),
                                (HEAD_Y + 0.18, HEAD_Y + 0.3, -0.05, 0.75)):
-            c.slab(b, "teal_paint", (-half, y0, head_z + z0), (half, y1, head_z + z1), kit.TEAL, chamfer=0.025,
-                   edge=(1.0, 1.0, 0.98))
+            c.slab(b, "sluice_iron", (-half, y0, head_z + z0), (half, y1, head_z + z1), c.PLATE, chamfer=0.025,
+                   edge=c.IRON_EDGE)
     for i in range(5):
         x = -1.6 + 0.8 * i
         b.bolt("sluice_iron", (x, HEAD_Y, head_z + 0.22), (0, 0, -1), 0.07, c.IRON_EDGE, h=0.05)
@@ -181,6 +182,7 @@ def sill():
     for x in (-0.38, 0.38):
         c.slab(b, "sluice_iron", (x - 0.04, HEAD_Y - 0.34, head_z - 0.2), (x + 0.04, HEAD_Y + 0.12, head_z + 0.24),
                c.IRON, chamfer=0.015, edge=c.IRON_EDGE)
+    c.stood_in_water(b)
     b.done(parent=root)
     c.ship(root, "canal_trash_sill", "park_large", RECIPE,
            "4 m of sill and head beam with the seat for one bar at the middle; stays when the bar goes. The sill's "
@@ -196,13 +198,13 @@ def post():
                edge=c.CONCRETE_EDGE)
     head_z = RAKE * HEAD_Y / HEIGHT
     with boxes.hull(b, "leg_front"):
-        b.beam("teal_paint", (0, 0.45, -0.3), (0, HEAD_Y - 0.2, head_z + 0.1), 0.36, 0.36, color=kit.TEAL)
+        b.beam("sluice_iron", (0, 0.45, -0.3), (0, HEAD_Y - 0.2, head_z + 0.1), 0.36, 0.36, color=c.PLATE)
     with boxes.hull(b, "leg_back"):
-        b.beam("teal_paint", (0, 0.45, 2.5), (0, HEAD_Y - 0.2, head_z + 0.6), 0.36, 0.36, color=kit.TEAL_DARK)
+        b.beam("sluice_iron", (0, 0.45, 2.5), (0, HEAD_Y - 0.2, head_z + 0.6), 0.36, 0.36, color=c.PLATE_DARK)
     for y in (2.6, 5.4):
         z0 = -0.3 + (head_z + 0.4) * (y - 0.45) / (HEAD_Y - 0.65)
         z1 = 2.5 + (head_z - 1.9) * (y - 0.45) / (HEAD_Y - 0.65)
-        b.beam("teal_paint", (0, y, z0), (0, y, z1), 0.2, 0.2, color=kit.TEAL_DARK)
+        b.beam("sluice_iron", (0, y, z0), (0, y, z1), 0.2, 0.2, color=c.PLATE_DARK)
     b.beam("sluice_iron", (0.02, 0.6, 2.4), (0.02, 5.3, RAKE * 5.3 / HEIGHT), 0.14, 0.14, color=c.IRON)
     with boxes.around(b, "head"):
         c.slab(b, "sluice_iron", (-0.3, HEAD_Y - 0.36, head_z - 0.15), (0.3, HEAD_Y + 0.36, head_z + 0.85), c.IRON,
@@ -213,6 +215,7 @@ def post():
                     b.bolt("sluice_iron", (x, HEAD_Y + dy, head_z + dz), (x, 0, 0), 0.07, c.IRON_EDGE, h=0.05)
     for z in (-0.45, 0.25, 2.2, 2.6):
         b.bolt("sluice_iron", (0.0, 0.5, z), (0, 1, 0), 0.09, c.IRON_EDGE, h=0.07)
+    c.stood_in_water(b)
     b.done(parent=root)
     c.ship(root, "canal_trash_post", "park_large", RECIPE,
            "A raked A-frame on a concrete foot carrying the end of the head beam", "floor, at the line of the bars' "

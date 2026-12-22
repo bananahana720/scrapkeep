@@ -47,7 +47,7 @@ func _initialize() -> void:
 	var t := T.new("bot_isle_stage5_test")
 	_check_skirt(t)
 	var folder := OS.get_user_data_dir().path_join("bot-isle-stage5-%d" % OS.get_process_id())
-	var args := ["--out=" + folder, "--policy=completionist", "--seeds=%d" % SEED, "--pilot=tarn", "--late-offer=take", "--stages=%d" % STAGE]
+	var args := ["--out=" + folder, "--policy=completionist", "--seeds=%d" % SEED, "--table=default", "--pilot=tarn", "--late-offer=take", "--stages=%d" % STAGE]
 	var result: Dictionary = ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder, "args": args}], 1080.0)[0]
 	t.check("the run ran", result["code"] == 0 and not result["timed_out"], "exit %s, timed out %s" % [result["code"], result["timed_out"]])
 	var lines := FileAccess.get_file_as_string(folder.path_join("bots.ndjson")).split("\n", false)
