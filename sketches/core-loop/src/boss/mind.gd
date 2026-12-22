@@ -384,7 +384,8 @@ func _step_room(delta: float) -> void:
 	room.stand_axle(phase == LAST_PHASE and _travel.length() > AXLE_CLEAR, ball)
 	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
 	if rest.offering():
-		gloves.offer(delta, _offer_at(ball), ball, looking())
+		var eye := get_viewport().get_camera_3d()
+		gloves.offer(delta, _offer_at(ball), ball, eye.global_position if eye != null else ball - looking() * EYE_BACK)
 	for attack in attacks:
 		if attack["family"] == "plate" and is_instance_valid(attack["hazards"][0]):
 			gloves.reach_out(attack["hazards"][0], attack["out"])

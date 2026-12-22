@@ -73,12 +73,14 @@ func _run() -> void:
 	_t.check("the dressed real fight reaches defeat", fight["defeated"])
 	var darkest := INF
 	var dusk := _sun().light_color
+	var sky_light: float = mod._arena_dress._values["background_energy_multiplier"]
 	while _game.flow.state_name() == "victory" and mod.rest.sky() < 1.0:
 		darkest = minf(darkest, _sun().light_energy)
 		await physics_frame
 	await physics_frame
 	_t.check("the light goes down before the sky's own comes back", darkest < 0.5 * WorldLook.ARENAS.mind.sun_energy, "%.2f" % darkest)
-	_t.check("and comes back whole and paler, over the same arena", is_equal_approx(_sun().light_energy, WorldLook.ARENAS.mind.sun_energy)
+	_t.check("the day is back in the sky", is_equal_approx(_game.ctx.terrain.environment.background_energy_multiplier, sky_light))
+	_t.check("the arena stays darker than in the fight, and paler", is_equal_approx(_sun().light_energy, Dress.DAY_SHARE * WorldLook.ARENAS.mind.sun_energy)
 		and _sun().light_color.s < 0.5 * dusk.s and _game.ctx.terrain.environment.sky.sky_material == fight_sky,
 		"%.2f %s" % [_sun().light_energy, _sun().light_color])
 	mod.exit_arena()

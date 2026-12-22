@@ -28,7 +28,8 @@ const ARROW_BOB := 0.7
 const OFFER_UP := 2.2
 const OFFER_SETTLE := 5.0
 const OFFER_FOLLOWS := 1.4
-const OFFER_CLEAR := 4.0
+# How close it comes to the line of sight, and from where on it starts to rise.
+const OFFER_CLEAR := Vector2(3.2, 8.0)
 const KNOCK_OUT := 10.0
 const KNOCK_UP := 46.0
 const KNOCK_SECONDS := 2.2
@@ -63,6 +64,7 @@ var _from_behind: Node3D
 var _near: Array = []
 var _offer: Node3D
 var _offered := 0.0
+var _offer_place := Vector3.ZERO
 var _clock := 0.0
 var _slap: Hazard
 var _slap_out := 0.0
@@ -355,19 +357,32 @@ func held_out() -> Node3D:
 	return _offer
 
 
-# It comes to `at` with its fingers to the ball, and stays where it is once it has been there a moment. Its way never leads
-# between the player's eyes, which look along `sight`, and the ball: from behind the ball it comes down out of the sky.
-func offer(delta: float, at: Vector3, ball: Vector3, sight: Vector3) -> void:
-	if _offer != null and _offered == 0.0 and (_offer.global_position - ball).dot(sight) < OFFER_CLEAR:
-		_offer.global_position = at + Vector3.UP * DROP_FROM
-	_offered += delta
-	if _offer == null or _offered > OFFER_FOLLOWS:
+# It comes to `at` with its fingers to the ball, and stays there once it has been there a moment. Where its place comes
+# near the line from the player's `eye` to the ball it rises over that line, so it never hides the ball. One that lay
+# behind the ball comes down out of the sky.
+func offer(delta: float, at: Vector3, ball: Vector3, eye: Vector3) -> void:
+	if _offer == null:
 		return
-	var ease := 1.0 - exp(-OFFER_SETTLE * delta)
-	var to := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
-	_offer.global_position = _offer.global_position.lerp(at + Vector3.UP * OFFER_UP, ease)
-	if to.length() > 0.5:
-		_offer.global_basis = Basis(_offer.global_basis.get_rotation_quaternion().slerp(Basis.looking_at(Vector3.UP, to.normalized()).get_rotation_quaternion(), ease))
+	if _offered == 0.0:
+		var behind := (_offer.global_position - ball).dot(ball - eye) < 0.0
+		_offer_place = at + Vector3.UP * DROP_FROM if behind else _offer.global_position
+	_offered += delta
+	if _offered <= OFFER_FOLLOWS:
+		var ease := 1.0 - exp(-OFFER_SETTLE * delta)
+		_offer_place = _offer_place.lerp(at + Vector3.UP * OFFER_UP, ease)
+		var to := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
+		if to.length() > 0.5:
+			_offer.global_basis = Basis(_offer.global_basis.get_rotation_quaternion().slerp(Basis.looking_at(Vector3.UP, to.normalized()).get_rotation_quaternion(), ease))
+	_offer.global_position = _over_the_sight(_offer_place, eye, ball)
+
+
+static func _over_the_sight(at: Vector3, eye: Vector3, ball: Vector3) -> Vector3:
+	var flat := Vector3(1.0, 0.0, 1.0)
+	var line := (ball - eye) * flat
+	var along := clampf(((at - eye) * flat).dot(line) / maxf(line.length_squared(), 0.01), 0.0, 1.0)
+	var near := eye.lerp(ball, along)
+	var close := 1.0 - smoothstep(OFFER_CLEAR.x, OFFER_CLEAR.y, ((at - near) * flat).length())
+	return at + Vector3.UP * maxf(0.0, near.y + OFFER_CLEAR.x - at.y) * close
 
 
 # A blow that met the gloves: they light and hold.
