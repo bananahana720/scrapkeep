@@ -7,6 +7,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const SECRETS_PATH := "res://src/core/secrets.gd"
 const COMPANION_PATH := "res://src/core/companion.gd"
 const RUN_STATE_PATH := "res://src/core/run_state.gd"
+const GoalStops := preload("res://src/core/goal_stops.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const SHIFT_VARIANTS_PATH := "res://src/core/shift_variants.gd"
@@ -68,6 +69,8 @@ var _engaged := false
 var _sighted := false
 const SIGHT_SHARE := 3.5
 var _warden_at := Vector3.ZERO
+var _stops := GoalStops.new()
+var _stop_at := Vector3.INF
 const SEALED_CAP := 0.99
 const WARDEN_MATCH := 6.0
 var _warned := {}
@@ -122,7 +125,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 	ctx.run.ride_out_hook = calm
 	ctx.run.won_hook = func() -> bool: return state == VICTORY
 	ctx.run.fight_scale_hook = func() -> float: return hit_scale()
-	ctx.run.fight_at_hook = func() -> Vector3: return fight_at()
+	ctx.run.fight_body_hook = fight_body
 	if start_card == null:
 		var layer := CanvasLayer.new()
 		layer.layer = 5
@@ -515,7 +518,6 @@ func _begin_run(chosen: Resource) -> void:
 		_owed_entrance = {}
 	in_arena = false
 	boss_active = false
-	lap_stats = {}
 	_world = 0
 	death_cause = ""
 	death_tip = ""
@@ -525,7 +527,7 @@ func _begin_run(chosen: Resource) -> void:
 		ctx.run_log.abandon_open_run()
 	if ctx.profile != null and ctx.profile.settle_previous_run_tallies() and ctx.profile.can_save and not ctx.profile.save():
 		warn_once("profile_tally_save", "flow: earlier run tallies not saved: %s" % ctx.profile.last_error)
-	run_won = false
+	_forget_last_run()
 	if ctx.profile != null:
 		ctx.profile.set_last_pilot(chosen.id)
 	(load(SECRETS_PATH) as Script).call("roll_door", ctx.profile)
@@ -546,6 +548,19 @@ func _begin_run(chosen: Resource) -> void:
 	var heading: Vector3 = ctx.terrain.entry_heading(1)
 	enter_stage(1, heading * ctx.tuning.f("cruise") * _park_speed(1, "arrives", FIRST_DROP_SPEED), false)
 	show_start_card()
+
+
+# Nothing of the run before is left standing when another one begins: no victory, no supper owed, no
+# boss still fallen, and the first world's boss back where the others stood in for it.
+func _forget_last_run() -> void:
+	run_won = false
+	supper_due = false
+	lap_stats = {}
+	if "boss" in ctx and is_instance_valid(_home_boss):
+		ctx.boss = _home_boss
+	for module in _row_modules.values() + ([ctx.boss] if "boss" in ctx else []):
+		if is_instance_valid(module) and module.has_method("forget_run"):
+			module.forget_run()
 
 
 func _stage_fit_error(doc: Dictionary) -> String:
@@ -609,7 +624,9 @@ func resume_run() -> bool:
 	var chosen: Resource = ClassDef.by_id(String(doc["class_id"]))
 	in_arena = false
 	boss_active = false
-	run_won = false
+	# Continuing the run that was just left for the title keeps what it did to its bosses.
+	if String(doc.get("run_id", "")) != ctx.run.run_id:
+		_forget_last_run()
 	_world = 0
 	if ctx.run_log != null:
 		ctx.run_log.abandon_open_run()
@@ -808,6 +825,11 @@ func presenting_gates() -> bool:
 # The water over the dam has the ball right now.
 func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()
+
+
+# Where that water leaves the park. INF when no such ride is set up.
+func ride_out() -> Vector3:
+	return _exit_ride.way_out() if riding_exit() else Vector3.INF
 
 
 func _clear_exit_ride() -> void:
@@ -1029,17 +1051,17 @@ func hit_scale() -> float:
 	return float(row.get("big_hit", 1.0))
 
 
-# Where the machine the ball is fighting stands: the side a blow with no body of
-# its own comes from.
-func fight_at() -> Vector3:
+# The machine the ball is fighting, null while there is none: a blow with no body of its own comes
+# from there.
+func fight_body() -> Node3D:
 	var fight = _boss_body() if state == BOSS else warden
 	if not is_instance_valid(fight):
-		return Vector3.INF
+		return null
 	for part in ["ship", "warden"]:
 		var body = fight.get(part)
 		if body is Node3D and is_instance_valid(body):
-			return body.global_position
-	return fight.global_position if fight is Node3D else Vector3.INF
+			return body
+	return fight as Node3D
 
 
 func _boss_body() -> Object:
@@ -1113,16 +1135,32 @@ func _place_ball(at: Vector3, velocity: Vector3, heading: Vector3, keep_aim := f
 		ctx.camera.snap(heading)
 
 
+# The next place to roll to on the way to the Warden. INF when the Warden itself is the goal.
+func goal_stop() -> Vector3:
+	return _stop_at if sealed and not _engaged else Vector3.INF
+
+
+func goal_stop_mast() -> bool:
+	return _stops.wants_mast()
+
+
+func _show_stop() -> void:
+	var at := _stops.at()
+	_stop_at = Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y) if at.is_finite() else Vector3.INF
+
+
 func _place_beacon() -> void:
 	_clear_exit_ride()
 	var def := stage_def()
 	var seconds: float = beacon_seconds_override if beacon_seconds_override >= 0.0 else def["beacon_seconds"]
 	var radius: float = def["beacon_radius"]
+	var stops: Array = []
 	if ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		var park_map := load(PARK_MAP_PATH) as Script
 		if park_map != null and is_instance_of(map, park_map) and map.ok:
 			radius = map.reach_m
+			stops = map.goal_stops
 	beacon.place(ctx.terrain.beacon_point(ctx.run.stage), seconds, radius, ctx.terrain if ctx.stages == ParkDefs else null)
 	if is_instance_valid(warden):
 		warden.queue_free()
@@ -1134,6 +1172,8 @@ func _place_beacon() -> void:
 	_warden_at = warden.global_position if warden != null else Vector3.ZERO
 	if warden == null:
 		sealed = false
+	_stops = GoalStops.new(stops)
+	_show_stop()
 
 
 func _spawn_warden() -> Node3D:
@@ -1206,6 +1246,8 @@ func physics_step(delta: float) -> void:
 			_finish_stage(crest)
 			return
 	var ball: Vector3 = ctx.player.ball_position()
+	if state == STAGE and _stops.pass_by(Vector2(ball.x, ball.z)):
+		_show_stop()
 	match state:
 		STAGE, BEACON:
 			if sealed and not is_instance_valid(warden):

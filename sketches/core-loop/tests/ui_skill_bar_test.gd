@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const MetTools := preload("res://src/ui/met_tools.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
@@ -18,30 +19,26 @@ const Keycap := preload("res://src/ui/keycap.gd")
 #   - the mouse glyph sits over the selected slot and slides there in 0.12 s on a pick and home
 #     on a snap; its underline drains with the pick's timeout;
 #   - selected and active are distinct: the colours the bar draws a selected slot's keycap with
-#     (sand fill, charcoal digit, no lift) differ from an active slot's (charcoal cap, class tint,
-#     3 px lift and a doubled frame). Headless Godot runs the dummy renderer, which has no pixels
+#     (cream fill, charcoal digit) differ from an active slot's (charcoal cap, teal digit; the
+#     disc wears a teal ring besides). Headless Godot runs the dummy renderer, which has no pixels
 #     to sample, so the smoke checks the colours the control draws with (slot_look);
 #   - re-pinned 2026-10-11 (B2 fix round, gate finding 2): on a real renderer the test also draws
-#     two bars and the reticle into a 1920x1080 SubViewport, samples the keycap fill and the 3 px
-#     lift row of slot 2 selected+ready and slot 2 active (slot 1 selected), asserts they differ,
+#     two bars and the reticle into a 1920x1080 SubViewport, samples the keycap fill of
+#     slot 2 selected+ready and slot 2 active (slot 1 selected), asserts they differ,
 #     and saves the frame as the 1080p blind still of both rings at a full meter. Run it windowed
 #     on workspace 10 (the PNG lands under --out=, default artifacts/local/w13-b2-pixel/):
 #       claude-open godot --path sketches/core-loop --resolution 1920x1080 --script res://tests/ui_skill_bar_test.gd -- --out=/abs/dir
 #     Headless it prints a SKIP line for the pixel case and the data checks above stand;
 #   - a refused pick shakes the slot 3 px and flashes slate, and the glyph stays put; a loaded
 #     line skill wears the hook badge on slot 3;
-#   - the meter arc sits 10 px outside the gauge ring, sweeps 270 degrees clockwise round a gap
-#     at six o'clock, fills in the class colour (sand-light bare metal where the class colour is
-#     the live mint), closes with a mint rim at full and breathes at 1 Hz; it reads 0 with no
-#     meter (B3 builds it);
+#   - the ring round the sight sweeps 270 degrees clockwise round a gap at six o'clock and shows only
+#     how long the big one still runs; whether it is ready stands on its disc in the row;
 #   - the Q prompt follows LEGIBILITY's rules: first full meter of a run, retired after 3 uses,
 #     back after a refused press and after 90 s unused;
 #   - during the set piece the bar dims to 40 percent;
-#   - Q does nothing on the pause menu and X held 0.6 s quits;
+#   - Q does nothing on the pause menu and X held 0.6 s only asks;
 #   - the field notes retire the special row and add select and ultimate;
-#   - with a full meter in a fight the HUD reads 25 words or fewer and draws Q exactly once
-#     (re-pinned 2026-10-11, gate finding 1: was "at least once"); with the Q prompt live the
-#     reticle leaves its Q off, with the prompt retired the reticle draws it.
+#   - with a full meter in a fight the HUD reads 25 words or fewer.
 
 const FIGHT_BUDGET := 25
 const PIXEL_SIZE := Vector2i(1920, 1080)
@@ -101,6 +98,7 @@ func _process(_delta: float) -> bool:
 		"play":
 			if _wait < 10:
 				return false
+			_meet_the_row()
 			_check_layout()
 			_check_glyph()
 			_check_looks()
@@ -138,6 +136,13 @@ func _process(_delta: float) -> bool:
 
 func _bar() -> AbilityBar:
 	return _game.hud.ability_bar
+
+
+# A new player's row fills as the tools are met; these checks are about the whole row.
+func _meet_the_row() -> void:
+	for slot in ["weapon", "special", "line", "movement", "smash", "active_scrap_rocket"]:
+		_game.hud.key_glyphs.profile.mark_discovered(MetTools.KEY + slot)
+	_refresh()
 
 
 func _check_layout() -> void:
@@ -213,7 +218,6 @@ func _check_glyph() -> void:
 
 func _check_looks() -> void:
 	var bar = _bar()
-	var tint: Color = _game.run.class_def.color
 	var base := {"slot": "special", "id": "x", "icon": "ab_sable_special", "key": "key_2", "cooldown_frac": 0.0,
 		"charges": 1, "max_charges": 1, "number": 2, "group": "bar", "select_left": 1.0}
 	var picked: Dictionary = base.duplicate()
@@ -225,13 +229,13 @@ func _check_looks() -> void:
 	var a: Dictionary = bar.slot_look(picked)
 	var b: Dictionary = bar.slot_look(active)
 	var c: Dictionary = bar.slot_look(both)
-	_report("selected reads", a["cap_fill"] == Palette.SAND and a["cap_ink"] == Palette.CHARCOAL and a["lift"] == 0.0 and not a["doubled"] and a["glyph"],
-		"selected: cap %s ink %s lift %.0f doubled %s glyph %s" % [a["cap_fill"].to_html(false), a["cap_ink"].to_html(false), a["lift"], a["doubled"], a["glyph"]])
-	_report("active reads", b["cap_fill"] != b["cap_ink"] and b["cap_fill"] != Palette.SAND and b["cap_ink"] == tint and b["lift"] == 3.0 and b["doubled"] and not b["glyph"],
-		"active: cap %s ink %s lift %.0f doubled %s glyph %s" % [b["cap_fill"].to_html(false), b["cap_ink"].to_html(false), b["lift"], b["doubled"], b["glyph"]])
+	_report("selected reads", a["cap_fill"] == Palette.LEDGER_CREAM and a["cap_ink"] == Palette.CHARCOAL and a["glyph"],
+		"selected: cap %s ink %s glyph %s" % [a["cap_fill"].to_html(false), a["cap_ink"].to_html(false), a["glyph"]])
+	_report("active reads", Color(b["cap_fill"], 1.0) == Palette.CHARCOAL and b["cap_ink"] == Palette.ARC and not b["glyph"],
+		"active: cap %s ink %s glyph %s" % [b["cap_fill"].to_html(false), b["cap_ink"].to_html(false), b["glyph"]])
 	_report("selected and active distinct", a["cap_fill"] != b["cap_fill"] and a["cap_ink"] != b["cap_ink"]
-			and c["cap_fill"] == Palette.SAND and c["doubled"] and c["lift"] == 3.0 and c["glyph"],
-		"both at once: cap %s, doubled %s, lift %.0f, glyph %s" % [c["cap_fill"].to_html(false), c["doubled"], c["lift"], c["glyph"]])
+			and c["cap_fill"] == a["cap_fill"] and c["glyph"],
+		"both at once: cap %s, glyph %s" % [c["cap_fill"].to_html(false), c["glyph"]])
 
 
 func _check_refusal() -> void:
@@ -273,32 +277,36 @@ func _check_meter_static() -> void:
 	var mint := Palette.live()
 	var fill_rivet: Color = AimReticle.meter_fill_color(rivet)
 	var fill_sable: Color = AimReticle.meter_fill_color(mint)
-	_report("arc colours", fill_rivet == rivet and fill_sable != mint and fill_sable == Palette.SAND.lightened(0.25)
-			and AimReticle.meter_rim(true) == mint and AimReticle.meter_rim(false) != mint,
-		"fill %s for copper, %s for the mint class; rim %s at full, %s below"
-			% [fill_rivet.to_html(false), fill_sable.to_html(false), AimReticle.meter_rim(true).to_html(false), AimReticle.meter_rim(false).to_html(false)])
-	var b0: float = AimReticle.breathe(0.25)
-	var b1: float = AimReticle.breathe(1.25)
-	var b2: float = AimReticle.breathe(0.75)
-	_report("breathes at 1 Hz", absf(b0 - b1) < 0.0001 and absf(b0 - b2) > 0.05, "breath %.3f at 0.25 s, %.3f at 1.25 s, %.3f at 0.75 s" % [b0, b1, b2])
+	_report("arc colours", fill_rivet == rivet and fill_sable != mint and fill_sable == Palette.SAND.lightened(0.25),
+		"fill %s for copper, %s for the mint class" % [fill_rivet.to_html(false), fill_sable.to_html(false)])
 
 
+# The big one is a tool of the row: dark while it fills, cream when it is ready, and the ring round the
+# sight runs only while it works.
 func _check_meter_live() -> void:
 	var reticle = _game.hud.reticle
-	var empty: Dictionary = AbilitySlots.ultimate_of(_game)
-	_report("no meter reads 0", AbilitySlots.meter_fill(_game) == 0.0 and empty["state"] == "charging" and reticle.meter == 0.0 and not reticle.q_shown(),
-		"fill %.2f, state %s, reticle %.2f, Q %s" % [AbilitySlots.meter_fill(_game), empty["state"], reticle.meter, reticle.q_shown()])
+	var profile = _game.hud.key_glyphs.profile
+	_refresh()
+	_report("a big one nobody has met is not on the row", _big() == {}, "%s" % [_big()])
+	profile.mark_discovered(MetTools.KEY + "ultimate")
 	var meter := FakeMeter.new()
 	meter.value = 0.4
 	_game.player.abilities.meter = meter
 	_refresh()
-	var part: float = reticle.meter
-	var part_q: bool = reticle.q_shown()
+	var part := _big()
 	meter.value = 1.0
 	_refresh()
-	_report("arc fills", is_equal_approx(part, 0.4) and not part_q and is_equal_approx(reticle.meter, 1.0) and reticle.meter_full
-			and reticle.meter_color == AimReticle.meter_fill_color(_game.run.class_def.color),
-		"0.4 reads %.2f (Q %s); full reads %.2f, full %s, colour %s" % [part, part_q, reticle.meter, reticle.meter_full, reticle.meter_color.to_html(false)])
+	var full := _big()
+	_report("the disc fills", part.get("state") == "cooling" and is_equal_approx(_bar().charge_sections(part)[0], 0.4) and full.get("state") == "ready",
+		"at 0.4: %s; full: %s" % [part, full])
+	_report("no ring round the sight while it fills or waits", reticle.meter == 0.0 and not reticle.meter_active, "ring %.2f" % reticle.meter)
+
+
+func _big() -> Dictionary:
+	for entry in _bar().slots:
+		if AbilityBar.slot_name(entry) == "ultimate":
+			return entry
+	return {}
 
 
 func _check_prompt() -> void:
@@ -349,53 +357,7 @@ func _check_fight_words() -> void:
 	_refresh()
 	var seen: Dictionary = WordBudget.count(_game.hud)
 	print("  fight words: %s" % " | ".join(seen["items"].map(func(i): return "%s %d \"%s\"" % [i["node"], i["words"], i["text"]])))
-	# Q is drawn exactly once: the words the HUD draws hold one Q, by the reticle or the prompt.
-	var q_words: int = _q_drawn(seen)
-	_report("fight budget", seen["hud"] <= FIGHT_BUDGET and q_words == 1, "%d HUD words with a full meter (budget %d); Q drawn %d times" % [seen["hud"], FIGHT_BUDGET, q_words])
-	_check_q_handoff()
-
-
-# The handoff between the reticle's Q and the prompt's Q (hud._step_ultimate sets hide_q from
-# key_glyphs.shown_glyphs): with the prompt live the reticle leaves its Q off; with the prompt
-# retired the reticle draws it. Either way the HUD draws one Q.
-func _check_q_handoff() -> void:
-	var glyphs = _game.hud.key_glyphs
-	var reticle = _game.hud.reticle
-	var profile = glyphs.profile
-	glyphs.new_run()
-	glyphs.step(0.016, KeyGlyphs.view_of(_game.player))
-	_refresh()
-	var live_prompt: bool = "ultimate" in glyphs.shown_verbs()
-	var live_reticle: bool = reticle.q_shown()
-	var live_q: int = _q_drawn(WordBudget.count(_game.hud))
-	# Retire the prompt: the profile has used Q RETIRE_AFTER times, and no first, forced or
-	# revived showing is owed this run.
-	while profile.uses("ultimate") < KeyGlyphs.RETIRE_AFTER["ultimate"]:
-		profile.add_use("ultimate")
-	glyphs._first["ultimate"] = false
-	glyphs._forced["ultimate"] = 0.0
-	glyphs._revived["ultimate"] = false
-	glyphs._unused["ultimate"] = 0.0
-	glyphs.step(0.016, KeyGlyphs.view_of(_game.player))
-	_refresh()
-	var retired_prompt: bool = "ultimate" in glyphs.shown_verbs()
-	var retired_reticle: bool = reticle.q_shown()
-	var retired_q: int = _q_drawn(WordBudget.count(_game.hud))
-	_report("Q handoff", live_prompt and not live_reticle and live_q == 1 and not retired_prompt and retired_reticle and retired_q == 1,
-		"prompt live: prompt %s, reticle Q %s, Q drawn %d; prompt retired: prompt %s, reticle Q %s, Q drawn %d"
-			% [live_prompt, live_reticle, live_q, retired_prompt, retired_reticle, retired_q])
-	glyphs.new_run()
-
-
-# How many times the HUD draws the Q key's label, read off the words it draws.
-func _q_drawn(seen: Dictionary) -> int:
-	var q: String = Keycap.label("key_q")
-	var n := 0
-	for item in seen["items"]:
-		for token in String(item["text"]).replace(" / ", " ").split(" ", false):
-			if token == q:
-				n += 1
-	return n
+	_report("fight budget", seen["hud"] <= FIGHT_BUDGET, "%d HUD words with a full meter (budget %d)" % [seen["hud"], FIGHT_BUDGET])
 
 
 func _check_set_piece() -> void:
@@ -408,9 +370,8 @@ func _check_set_piece() -> void:
 	meter.value = 0.0
 	_refresh()
 	var after: float = _bar().self_modulate.a
-	# Re-pinned 2026-11-12 (W1-06, PF-21, w37 film 059): the marks dim through self_modulate and solid
-	# plates stay behind them, so the row never fades out. Was the whole bar's modulate at 0.4.
-	_report("set piece dims", is_equal_approx(before, 1.0) and is_equal_approx(during, 0.4) and is_equal_approx(after, 1.0)
+	# None of the tools answers during a set piece, so none is shown.
+	_report("no tools during a set piece", is_equal_approx(before, 1.0) and is_equal_approx(during, 0.0) and is_equal_approx(after, 1.0)
 			and is_equal_approx(_bar().modulate.a, 1.0),
 		"bar marks alpha %.2f before, %.2f during the set piece, %.2f after" % [before, during, after])
 	_game.player.abilities.meter = null
@@ -428,7 +389,7 @@ func _check_notes() -> void:
 			menu = r["does"]
 	_report("field notes", not "special" in verbs and "select" in verbs and "ultimate" in verbs
 			and String(rows.get("fire", "")).contains("picked") and String(rows.get("harpoon", "")).contains("line skill loaded")
-			and menu.contains("X (hold)"),
+			and menu.contains("X (twice)"),
 		"verbs %s; pause row \"%s\"" % [verbs, menu])
 
 
@@ -472,9 +433,8 @@ func _build_pixel_view() -> void:
 	reticle.gauge = 1.0
 	reticle.gauge_color = tint
 	reticle.meter = 1.0
-	reticle.meter_full = true
+	reticle.meter_active = true
 	reticle.meter_color = AimReticle.meter_fill_color(tint)
-	reticle.hide_q = false
 
 
 func _check_pixels() -> void:
@@ -485,20 +445,13 @@ func _check_pixels() -> void:
 	var rects: Dictionary = (_pixel_bars[0] as Control).call("slot_rects")
 	var cx: float = (rects["special"] as Rect2).get_center().x
 	var cap: Vector2 = Keycap.size_of("key_2", AbilityBar.KEY_H)
-	# Inside the keycap, past its 2 px border and clear of the digit; and the row 3.5 px above
-	# the slot's resting top, which only a lifted (active) slot's frame reaches.
+	# Inside the keycap, past its 2 px border and clear of the digit.
 	var cap_at := Vector2(cx - cap.x * 0.5 + 4.0, AbilityBar.SLOT + AbilityBar.KEY_GAP + AbilityBar.KEY_H * 0.5)
-	var lift_at := Vector2(cx, -3.5)
 	var sel_cap: Color = at.call(_pixel_bars[0], cap_at)
 	var act_cap: Color = at.call(_pixel_bars[1], cap_at)
-	var sel_lift: Color = at.call(_pixel_bars[0], lift_at)
-	var act_lift: Color = at.call(_pixel_bars[1], lift_at)
-	var ok := (_near(sel_cap, Palette.SAND) and _far(act_cap, Palette.SAND) and act_cap.get_luminance() < 0.3
-		and _near(sel_lift, PIXEL_BACK) and _far(act_lift, PIXEL_BACK))
+	var ok := _near(sel_cap, Palette.LEDGER_CREAM) and _far(act_cap, Palette.LEDGER_CREAM) and act_cap.get_luminance() < 0.3
 	_report("selected vs active pixels", ok,
-		"keycap fill: selected %s (sand %s), active %s; lift row: selected %s (back %s), active %s"
-			% [sel_cap.to_html(false), Palette.SAND.to_html(false), act_cap.to_html(false),
-				sel_lift.to_html(false), PIXEL_BACK.to_html(false), act_lift.to_html(false)])
+		"keycap fill: selected %s (cream %s), active %s" % [sel_cap.to_html(false), Palette.LEDGER_CREAM.to_html(false), act_cap.to_html(false)])
 	var out := ProjectSettings.globalize_path("res://").path_join("../../artifacts/local/w13-b2-pixel").simplify_path()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
@@ -539,19 +492,17 @@ func _check_pause() -> void:
 	_key(KEY_Q, false)
 	var q_quit := _quits
 	_key(KEY_X, true)
-	menu.step_quit(0.2)
+	menu.step_arm(0.6)
+	var echo := InputEventKey.new()
+	echo.physical_keycode = KEY_X
+	echo.keycode = KEY_X
+	echo.pressed = true
+	echo.echo = true
+	root.push_input(echo)
 	_key(KEY_X, false)
-	menu.step_quit(1.0)
-	var short_quit := _quits
-	_key(KEY_X, true)
-	menu.step_quit(0.3)
-	var mid := _quits
-	var fill: float = menu.quit_fill()
-	menu.step_quit(0.31)
-	_key(KEY_X, false)
-	_report("pause quit", open_before and q_quit == 0 and short_quit == 0 and mid == 0 and fill > 0.45 and fill < 0.55 and _quits == 1
-			and menu.QUIT_HOLD == 0.6 and menu.row("quit").key == "key_x",
-		"Q quit %d; a short X %d; X held 0.3 s %d at fill %.2f; X held 0.61 s %d" % [q_quit, short_quit, mid, fill, _quits])
+	_report("pause quit", open_before and q_quit == 0 and _quits == 0 and menu.armed() == "quit" and menu.row("quit").key == "key_x",
+		"Q quit %d; X held 0.6 s with its echo: quits %d, armed '%s'" % [q_quit, _quits, menu.armed()])
+	menu.step_arm(menu.ARM_SECONDS)
 
 
 # One HUD tick: the bar and the reticle read the record now.

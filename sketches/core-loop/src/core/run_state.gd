@@ -86,6 +86,8 @@ var anomalies: Array[Dictionary] = []
 
 var armor_mode := false
 var scrap_per_hp := SCRAP_PER_HP
+# How much of a hit armour takes. The build sets it, like the scrap it costs.
+var armour_share := DamageRule.ARMOUR_SHARE
 var wear_on := false
 var mitigation := 0.0
 var brace_hook := Callable()
@@ -96,12 +98,12 @@ var death_save_spent := false
 var defend_hook := Callable()
 var ride_hook := Callable()
 # The road out of a cleared stage, where nothing hurts; the time from a boss's
-# fall until the ball rolls on, where nothing at all takes health; and how hard
-# and from where the fight in front of the ball hits. Flow answers all four.
+# fall until the ball rolls on, where nothing at all takes health; how hard the
+# fight in front of the ball hits, and which machine it is. Flow answers all four.
 var ride_out_hook := Callable()
 var won_hook := Callable()
 var fight_scale_hook := Callable()
-var fight_at_hook := Callable()
+var fight_body_hook := Callable()
 var taken_hook := Callable()
 var _wear_accum := 0.0
 var metrics := {}
@@ -774,7 +776,8 @@ func claim_big_hit() -> bool:
 func big_hit(source: String, harder := 1.0) -> bool:
 	if harder <= 0.0 or not claim_big_hit():
 		return false
-	damage(marked(harder), source, {"marked": true, "from": fight_at_hook.call() if fight_at_hook.is_valid() else Vector3.INF})
+	var by = fight_body_hook.call() if fight_body_hook.is_valid() else null
+	damage(marked(harder), source, {"marked": true, "by": by, "from": by.global_position if by != null else Vector3.INF})
 	return true
 
 
@@ -804,6 +807,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 # Sent before anything answers the hit, so what answers it knows where it came from.
 func _tell(amount: float, source: String, blow: Dictionary) -> void:
 	events.player_blow.emit({"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+		"by": blow.get("by"), "side": blow.get("side", blow.get("from", Vector3.INF)),
 		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
 
 
@@ -823,12 +827,12 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var left := 0.0 if deflected else amount * (1.0 - share)
 	since_damage = 0.0
 	if left <= 0.0:
-		_tell(amount, source, blow)
+		_tell(amount, source, blow.merged({"side": Vector3.INF}, true))
 		_try_escape_window()
 		events.player_hit.emit(amount, source)
 		return
 	var riding: bool = ride_hook.is_valid() and bool(ride_hook.call())
-	var absorbed := 0.0 if riding else minf(left * DamageRule.ARMOUR_SHARE, mass / scrap_per_hp)
+	var absorbed := 0.0 if riding else minf(left * armour_share, mass / scrap_per_hp)
 	var removed := absorbed * scrap_per_hp
 	var overflow := left - absorbed
 	if removed > 0.0:

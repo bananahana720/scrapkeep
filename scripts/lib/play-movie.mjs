@@ -81,7 +81,7 @@ export function frames(out, cursor = {}) {
       ]);
       renameSync(tmp, final);
     }
-    const result = { pos: tail, total, final, size };
+    const result = { pos: tail, total, final, size, fps: cursor.fps };
     if (cursor.pos) {
       const strip = prefix + "-strip.jpg";
       const wav = prefix + ".wav";

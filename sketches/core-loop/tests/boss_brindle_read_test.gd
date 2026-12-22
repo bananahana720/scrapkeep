@@ -95,18 +95,17 @@ func _run() -> void:
 	# His hull's hits take the posture phrase's note, as a Warden's do.
 	_report("the hull's hits are heard as the posture fight", _game.presentation.audio._on_posture_fight(hull), "")
 
-	# The ring is on the hull and follows its chunks.
-	var ring = hull.get_node_or_null("WardenRing")
+	# The plate says what is left of him, and only that; the guard is told by the mark on his hull.
 	await physics_frame
-	_report("the ring follows the hull", ring != null and ring.active() and ring.lit_count() == 4,
-		"ring %s, lit %d" % [ring != null, ring.lit_count() if ring != null else -1])
+	_report("a full boss reads full however far its guard is broken", plate.health() == 1.0 and plate.guard() > 0.0 and plate.open_left() == 0.0,
+		"health %.2f, guard %.2f, open %.2f" % [plate.health(), plate.guard(), plate.open_left()])
 
 	# Returning his haul opens the cockpit and sounds the stagger chord.
 	var chords_before := _chords()
 	_boss.works.score(1, _boss.works.mouth())
 	await physics_frame
 	_report("stagger shows on the plate", _boss.staggered() and plate.glyph_id() == "open" and plate.bar_color() == BossPlate.bar_color_for(true)
-			and absf(plate.bar_fraction() - hull.stagger_left() / BossPosture.STAGGER_SECONDS) < 0.001 and ring.open_now(),
+			and absf(plate.bar_fraction() - hull.stagger_left() / BossPosture.STAGGER_SECONDS) < 0.001 and plate.open_left() > 0.0 and plate.guard() == 0.0,
 		"glyph %s, bar %.3f" % [plate.glyph_id(), plate.bar_fraction()])
 	_report("the stagger chord plays", _chords() > chords_before, "posture_changed cues %d -> %d" % [chords_before, _chords()])
 
@@ -124,8 +123,8 @@ func _run() -> void:
 		_boss.works.score(_boss.phase, _boss.works.mouth())
 	await physics_frame
 	await physics_frame
-	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 3 and ring.lit_count() == 3,
-		"cracked mark %s, %d chunks, %d pips filled, %d arcs lit" % [cracked, _boss.chunks_left(), _filled(plate), ring.lit_count()])
+	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 3 and is_equal_approx(plate.health(), 0.75),
+		"cracked mark %s, %d chunks, %d pips filled, health %.2f" % [cracked, _boss.chunks_left(), _filled(plate), plate.health()])
 
 	# Nothing is filed under a stage's Warden row.
 	var posture_rows := 0

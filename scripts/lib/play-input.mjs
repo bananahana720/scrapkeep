@@ -13,34 +13,35 @@ function keys(text) {
   return [...new Set(values)];
 }
 
-export function parseInputs(text) {
+export function parseInputs(text, rate = fps) {
   const steps = [];
   for (const part of text.split(";")) {
     const words = part.trim().split(/\s+/);
     const [op, x, y, over, duration, whileKey, chord] = words;
     const verb = op.toLowerCase();
-    const frames = Math.round(Number(verb === "look" ? duration : x) * fps);
+    const turns = verb === "look" || verb === "aim";
+    const frames = Math.round(Number(turns ? duration : x) * rate);
     if (
       (verb === "tap" && words.length === 2) ||
       (verb === "click" && words.length === 3 && [x, y].every((v) => /^\d+$/.test(v)))
     ) {
       steps.push(
         verb === "tap"
-          ? { keys: keys(x), frames: 3 }
-          : { keys: ["LMB"], click: [+x, +y], frames: 3 },
+          ? { keys: keys(x), frames: rate / 10 }
+          : { keys: ["LMB"], click: [+x, +y], frames: rate / 10 },
         { keys: [], frames: 1 },
       );
     } else if (frames > 0 && Number.isSafeInteger(frames) && words.length === 2) {
       steps.push({ keys: verb === "wait" ? [] : keys(op), frames });
     } else if (
-      verb === "look" &&
+      turns &&
       frames > 0 &&
       Number.isSafeInteger(frames) &&
       [x, y].every((v) => Number.isFinite(+v)) &&
       over === "over" &&
       (words.length === 5 || (words.length === 7 && whileKey === "while"))
     ) {
-      steps.push({ keys: chord ? keys(chord) : [], look: [+x, +y], frames });
+      steps.push({ keys: chord ? keys(chord) : [], [verb]: [+x, +y], frames });
     } else throw new Error("Bad input: " + part);
   }
   return steps;

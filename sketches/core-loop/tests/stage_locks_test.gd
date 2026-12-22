@@ -9,6 +9,8 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
+const ProbeUtil := preload("res://tools/alpha_gate/probe_util.gd")
 const T := preload("res://tests/support/t.gd")
 const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
@@ -28,6 +30,7 @@ func _run() -> void:
 	await _sentry()
 	await _breakaway()
 	await _skipped_when_engaged()
+	await _mended_before_the_warden()
 	await _off()
 	quit(_t.verdict())
 
@@ -367,6 +370,45 @@ func _skipped_when_engaged() -> void:
 	game = await _game()
 	game.ctx.profile.earn(RunTier.UNLOCK, 0.0)
 	_t.check("a rung-holder's start pick (and tier) comes at the drop", game.flow.gate.yard_ahead() and not game.flow.start_pick_waits() and not game.flow.start_pick_at_yard())
+	game.free()
+	await process_frame
+
+
+# A ball with 30 of 100 health is mended on the Dam's road before the Warden, even if it rolled past the gift.
+func _mended_before_the_warden() -> void:
+	var game = await _game()
+	var racks = game.build.racks
+	var run = game.run
+	racks.lay_out(game.ctx.terrain, 1)
+	var road: Array = racks.wares().filter(func(ware) -> bool: return ware["at"].z > 300.0)
+	_t.eq("one rack stands on the road to the Warden", road.size(), 1)
+	var at: Vector3 = road[0]["at"]
+	var warden: Vector3 = game.flow.beacon.global_position
+	_t.check("the ball reaches it before the Warden", at.z < warden.z - 40.0, "rack %s, Warden %s" % [at, warden])
+	run.hp = run.max_hp * 0.3
+	run.cogs = 150
+	racks.step(at + Vector3(0.0, 1.0, -60.0), Vector3.ZERO, 0.0)
+	var rack = racks.racks.back()
+	_t.check("a skipped gift hangs here first", rack.kind == HookRacks.GIFT and run.start_pick_pending())
+	ProbeUtil.ram_hook(game, rack.hooks[0])
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var waited := 0.0
+	while racks.racks.back().kind == HookRacks.GIFT and waited < 10.0:
+		waited += tick
+		racks.step(at + Vector3(0.0, 1.0, 30.0), Vector3.ZERO, tick)
+	rack = racks.racks.back()
+	var last = rack.hooks[-1]
+	_t.check("then the repair comes down in its place", rack.kind != HookRacks.GIFT and last.row["kind"] == HookRacks.REPAIR, "%s after %.1f s" % [last.row["kind"], waited])
+	while not last.open or last.hoist > 0.0:
+		waited += tick
+		if waited > 10.0:
+			break
+		racks.step(at + Vector3(0.0, 1.0, 30.0), Vector3.ZERO, tick)
+	var before: float = run.hp / run.max_hp
+	var purse: int = run.cogs
+	ProbeUtil.ram_hook(game, last)
+	_t.check("one hit mends a third of the hull", run.hp / run.max_hp > before + 0.3 and last.part == null,
+		"%.2f to %.2f for %d cogs, %.1f s after the gift" % [before, run.hp / run.max_hp, purse - run.cogs, waited])
 	game.free()
 	await process_frame
 
