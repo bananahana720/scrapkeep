@@ -51,22 +51,28 @@ func _run() -> void:
 	t.check("no second ring round the eye", not w.has_node("WardenRing"))
 	t.eq("three tracks", w.chunk_count(), 3)
 	t.eq("one hook", prior.plate_targets(w), [{"at": w.global_position, "what": "latch"}])
+	t.check("the handle is there to hook", w.harpoon_anchor)
+	t.check("the pump stands in the beacon's place", not game.flow.beacon.visible)
 	for i in 60:
 		game.ctx.spawner.strike(w, "bolt", 100.0)
 	t.check("shooting a closed lid cannot pay", w.posture() == 0.0 and w.chunks_left() == 3)
+	await _level_look(w)
 	await _framing(w)
 	await _pump_view(w)
+	await _slow_pass(w)
+	await _outlet(prior)
 	prior.swing.lift = 0.5
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
 	game.flow.retry_stage()
 	await _frames(4)
 	w = game.flow.warden
+	t.check("death opens the outlet", not is_instance_valid(prior.gate))
 	t.check("death resets the line", w.mount_driver != prior and w.mount_driver.swing.lift == 0.0 and not w.mount_driver.swing.hooked)
 	w.mount_driver.swing.lift = 0.6
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(3)
-	t.check("the next park has its readiness ring", readiness.visible)
+	t.check("the next park has its beacon and readiness ring", readiness.visible and game.flow.beacon.visible)
 	t.check("no pump on the Dam", not game.flow.warden.mount_driver is Pump)
 	var all := ClassDef.all()
 	t.eq("pilot roster", all.size(), 7)
@@ -88,8 +94,8 @@ func _run() -> void:
 
 func _framing(w) -> void:
 	var rig = game.camera
-	var eye: Vector3 = w.mount_driver.core_point()
-	game.player.reset_to(eye + Vector3(-27, -1.35, 0))
+	var eye: Vector3 = w.mount_driver.pressure.origin + Vector3.UP * 3.6
+	game.player.reset_to(eye + Vector3(-27, -2.55, 0))
 	rig.snap(Vector3.RIGHT, 0.0)
 	await _frames(roundi(0.65 * Engine.physics_ticks_per_second))
 	var cam: Camera3D = rig.cam
@@ -98,7 +104,7 @@ func _framing(w) -> void:
 	var radius := pod.distance_to(cam.unproject_position(ball + cam.global_basis.x))
 	t.check("the eye clears the shell at bank range", pod.y - cam.unproject_position(eye).y > radius * 1.5)
 	t.check("the lift leaves the shot level", rig.aim_forward().dot(Vector3.RIGHT) > 0.9999)
-	game.player.reset_to(eye + Vector3(-15, -1.35, 0))
+	game.player.reset_to(eye + Vector3(-15, -2.55, 0))
 	rig.snap(Vector3.RIGHT, 0.38)
 	await _frames(roundi(0.65 * Engine.physics_ticks_per_second))
 	ball = game.player.shown_position()
@@ -115,20 +121,23 @@ func _machine(view: View, w) -> void:
 	var cap := view.find_child("WhistleCap", true, false) as MeshInstance3D
 	var pipe := view.find_child("OutletLong", true, false) as MeshInstance3D
 	var origin: Vector3 = driver.pressure.origin
-	t.near("the vent starts above the column", cap.global_position.y - origin.y, 21.85)
-	t.near("west pipe breaks at its flange", pipe.global_position.distance_to(origin + Vector3(-3, 5, 0)), 0.0)
+	t.near("the vent starts above the column", cap.global_position.y - origin.y, 21.85 * Pump.SIZE, 0.01)
+	t.near("west pipe breaks at its flange", pipe.global_position.distance_to(origin + Vector3(-3, 5, 0) * Pump.SIZE), 0.0)
 	t.eq("four banks of ten lamps", view.find_children("Lens", "MeshInstance3D", true, false).size(), 40)
 	t.check("shut pump has a bright pressure band", heat.is_visible_in_tree() and heat.material_override.emission_enabled)
 	t.near("pin meets the rope", ring.global_position.distance_to(w.anchor_point(w.global_position)), 0.0)
-	t.near("ring starts six metres up", ring.global_position.y - origin.y, 6.0)
+	t.check("the machine stands where the floor's middle is", Vector2(origin.x, origin.z) == Vector2(230, 480))
+	t.near("ring starts five metres up", ring.global_position.y - origin.y, 5.0)
 	var radial := ring.global_position - origin
 	radial.y = 0.0
-	t.near("ring clears the bell", radial.length(), 5.4)
-	t.near("open face points out", radial.normalized().dot(ring.global_basis.z), 1.0)
+	t.near("ring clears the bell", radial.length(), 9.2)
+	t.near("open face points out", radial.normalized().dot(ring.global_basis.z.normalized()), 1.0)
 	driver.swing.help_left = 1.0
 	view.pose(w, driver)
 	t.near("offer puts the ring on the pin", ring.global_position.distance_to(driver.grip_point()), 0.0)
-	t.near("offer extends to seven metres", ring.global_position.distance_to(origin + Vector3.UP * 3.5), 7.0)
+	t.near("offer reaches out", ring.global_position.distance_to(origin + Vector3.UP * 3.5), 11.5)
+	var glass := view.find_child("CoreGlass", true, false) as MeshInstance3D
+	t.check("no dark core behind a bell the camera looks through", not glass.is_visible_in_tree())
 	var camera: Camera3D = game.camera.cam
 	var bell := view.find_child("Bell", true, false) as MeshInstance3D
 	var metal := bell.get_active_material(0) as BaseMaterial3D
@@ -150,28 +159,53 @@ func _machine(view: View, w) -> void:
 	driver.swing.help_left = 0.0
 
 
+# Nobody has to tilt the view: from the drum's floor the hook means the handle at any distance a throw starts from.
+func _level_look(w) -> void:
+	var p = game.player
+	var origin: Vector3 = w.mount_driver.pressure.origin
+	var out := Vector3.FORWARD.rotated(Vector3.UP, 0.6)
+	p.reset_to(origin + out * 30.0 + Vector3.UP * 1.05)
+	# The arm turns to the ball first.
+	await _frames(Engine.physics_ticks_per_second)
+	for far: float in [11.0, 12.0, 17.0, 23.0, 30.0]:
+		for aside: float in [-10.0, 0.0, 10.0]:
+			p.reset_to(origin + out * far + Vector3.UP * 1.05)
+			game.camera.snap((-out).rotated(Vector3.UP, deg_to_rad(aside)))
+			await _frames(12)
+			t.check("%d m out, looking %d deg aside, the hook takes the handle" % [far, aside], p.kit.aim.get("body") == w)
+			var foot: Vector3 = w.get_meta("hook_body_from", Vector3.ZERO) - origin
+			t.near("the floor below the handle, on the ball's side", foot.distance_to(out * 9.2 + Vector3.UP * 0.2), 0.0, 0.3)
+
+
 func _pump_view(w) -> void:
 	var view := View.new()
 	w.add_child(view)
 	view.build(w)
 	_machine(view, w)
 	var heat := view.find_child("HeatRing", true, false) as MeshInstance3D
-	var glass := view.find_child("CoreGlass", true, false) as MeshInstance3D
 	var driver = w.mount_driver
+	var booms = driver.booms
+	var caps := view.find_children("Cap", "MeshInstance3D", true, false)
+	var throats := view.find_children("Throat", "MeshInstance3D", true, false)
+	t.check("three horns with their caps shut", caps.size() == 3 and throats.size() == 3 and caps.all(func(c: Node3D) -> bool: return is_zero_approx(c.rotation.z)))
 	driver.swing.lift = 0.99
 	driver.clock += 0.5
 	view.pose(w, driver)
-	t.check("raised bell still has a dark gate", view.get_node("Shutters").visible and not view.get_node("Glass").visible and not view.get_node("Pool").visible)
+	var wound: float = caps[booms.live].rotation.z
+	t.check("winding lifts one cap part of the way", wound < -0.5 and wound > -1.0)
+	t.eq("only that one", caps.filter(func(c: Node3D) -> bool: return not is_zero_approx(c.rotation.z)).size(), 1)
+	t.near("the horn stands where the ball is judged", throats[booms.live].global_position.distance_to(driver.core_point()), 0.0, 0.01)
 	w.apply_posture_hit({"gain": 100.0, "lift": true})
-	driver.clock += 0.15
+	driver.clock += 0.4
 	view.pose(w, driver)
-	t.check("open glass has no red edge", glass.is_visible_in_tree() and not heat.visible)
-	t.check("only a live eye lights the floor", not view.get_node("Shutters").visible and view.get_node("Glass").visible and view.get_node("Pool").visible)
+	t.check("the open cap stands clear of the mouth", caps[booms.live].rotation.z < -PI * 0.6)
+	var mouth: Vector3 = -throats[booms.live].global_basis.x.normalized()
+	t.check("the mouth looks into the drum", mouth.dot(driver.pressure.origin - driver.core_point()) > 0.0)
 	w.posture_model().step(9.0)
-	driver.clock += 0.15
+	driver.swing.lift = 0.0
+	driver.clock += 1.0
 	view.pose(w, driver)
-	t.check("band returns when the glass goes dark", heat.is_visible_in_tree() and not glass.is_visible_in_tree())
-	t.check("glass goes dark when time runs out", view.get_node("Shutters").visible and not view.get_node("Glass").visible and not view.get_node("Pool").visible)
+	t.check("the cap falls shut when time runs out", is_zero_approx(caps[booms.live].rotation.z))
 	var pressure = driver.pressure
 	pressure.change(game.world.activities.pump_loop(pressure.origin))
 	pressure.step_surge(2.0, Vector3.ZERO, Vector3.ZERO)
@@ -182,9 +216,10 @@ func _pump_view(w) -> void:
 	t.near("lip at contact height", bore.material_override.get_shader_parameter("top"), pressure.WATER_TOP)
 	pressure.change(null)
 	var mix := AudioServer.get_bus_effect_count(0)
-	view.break_span(3, w.world_root)
+	view.break_span(3, w.world_root, booms.live)
 	await _frames(roundi(Engine.physics_ticks_per_second * 0.45))
 	t.check("spent column stays dark", not heat.visible)
+	t.check("the spent core shows under the flying bell", (view.find_child("CoreGlass", true, false) as Node3D).get_parent_node_3d().is_visible_in_tree())
 	var cut := AudioServer.get_bus_effect_count(0) == mix + 1
 	if cut:
 		var effect := AudioServer.get_bus_effect(0, mix) as AudioEffectAmplify
@@ -195,12 +230,46 @@ func _pump_view(w) -> void:
 	view.free()
 
 
+# The flaps in the outlet hold a ball that runs at them, wherever it strikes.
+func _outlet(driver) -> void:
+	var p = game.player
+	var centre: Vector3 = driver.pressure.origin
+	p.reset_to(centre + Vector3(-20, 1.05, 12))
+	await _frames(Engine.physics_ticks_per_second * 4)
+	t.check("the outlet shuts behind the ball", driver.gate.shut())
+	for speed: float in [15.0, 30.0]:
+		for z: float in [-30.0, -13.75, 3.25]:
+			p.reset_to(centre + Vector3(14, 1.05, z), Vector3.RIGHT * speed)
+			var out := -INF
+			for tick in Engine.physics_ticks_per_second * 2:
+				await physics_frame
+				out = maxf(out, p.shown_position().x - centre.x)
+			t.check("the flap at %.0f holds a ball at %.0f m/s" % [z, speed], out < driver.Gate.HINGE + driver.Gate.LENGTH and out > 30.0, "%.1f m" % out)
+	p.reset_to(centre + Vector3(-20, 1.05, 12))
+
+
+# The slowest ball that can wind a cap open still goes in when it rolls through the mouth.
+func _slow_pass(w) -> void:
+	var driver = w.mount_driver
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
+	var out: Vector3 = (driver.booms.mouth() * Vector3(1, 0, 1)).normalized()
+	game.player.reset_to(driver.pressure.origin + out * 16.0 + Vector3.UP * 1.05, out * 9.5)
+	var slowest := INF
+	for tick in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+		if w.chunks_left() < 3:
+			break
+		slowest = minf(slowest, game.player.planar_velocity().length())
+	t.eq("a slow ball through the open mouth takes a chunk", w.chunks_left(), 2)
+	t.check("and it was slow", slowest < 10.0, "%.1f m/s" % slowest)
+
+
 func _swing(id: String, speed: float) -> void:
 	var p = game.player
 	var w = game.flow.warden
 	var driver = w.mount_driver
 	var centre: Vector3 = driver.pressure.origin
-	p.reset_to(centre + Vector3(-32, 1.05, 0), Vector3.BACK * speed)
+	p.reset_to(centre + Vector3(-27, 1.05, 0), Vector3.BACK * speed)
 	game.camera.snap(Vector3.RIGHT)
 	await physics_frame
 	t.eq("pilot equipped", p.class_def.id, id)
@@ -208,25 +277,38 @@ func _swing(id: String, speed: float) -> void:
 	p.source.hold = {"harpoon_held": true}
 	for tick in Engine.physics_ticks_per_second * 4:
 		await physics_frame
-		if driver.swing.ready():
+		if driver.swing.ready() and driver.booms.nearness() > 0.6:
 			break
+	t.check("%s the horn comes onto the line" % id, driver.booms.nearness() > 0.6, "%.2f rad ahead" % driver.booms.ahead())
 	t.check("%s tight turn at %.0f" % [id, speed], driver.swing.ready(), "%.3f" % driver.swing.lift)
 	p.source.hold = {}
 	p.source.press = {"harpoon_released": true}
 	await _frames(3)
 	t.check(id + " release opens the core", w.staggered() and p.planar_velocity().length() > 8.0)
+	# Hands off the wheel: the ball's own way leads into the mouth.
 	var full: float = w.hp
+	for tick in roundi(Engine.physics_ticks_per_second * 1.6):
+		await physics_frame
+		if w.chunks_left() < 3:
+			break
+	t.eq(id + " letting go carries the ball into the mouth", w.chunks_left(), 2)
+	t.near(id + " it takes a whole chunk", w.hp, full * 2.0 / 3.0, 0.1)
+	t.check(id + " no handle to hook while it swings away", not w.harpoon_anchor and not w.has_meta("hook_body_from"))
+	t.eq(id + " one horn is gone", driver.booms.standing.count(true), 2)
+	p.reset_to(centre + Vector3(-27, 1.05, 0))
+	w.posture_model().step(9.0)
+	await physics_frame
+	w.apply_posture_hit({"gain": 100.0, "lift": true})
 	for i in 8:
 		game.ctx.spawner.strike(w, "bolt", 10000.0)
-	t.check(id + " no volley takes a whole chunk", w.chunks_left() == 3 and w.chunk_cracked())
-	t.near(id + " half a chunk comes off", w.hp, full * 5.0 / 6.0, 0.1)
-	p.reset_to(centre + Vector3(-32, 1.05, 0))
-	w.posture_model().step(8.1)
+	t.check(id + " no volley takes a whole chunk", w.chunks_left() == 2 and w.chunk_cracked())
+	t.near(id + " half a chunk comes off", w.hp, full * 0.5, 0.1)
+	w.posture_model().step(9.0)
 	await physics_frame
 	w.apply_posture_hit({"gain": 100.0, "lift": true})
 	game.ctx.spawner.strike(w, "bolt", 110.0)
-	t.eq(id + " second opening completes the chunk", w.chunks_left(), 2)
-	t.near(id + " two halves total one chunk", w.hp, full * 2.0 / 3.0, 0.1)
+	t.eq(id + " second opening completes the chunk", w.chunks_left(), 1)
+	t.near(id + " two halves total one chunk", w.hp, full / 3.0, 0.1)
 
 
 func _bank(id: String) -> void:
@@ -241,12 +323,15 @@ func _bank(id: String) -> void:
 	t.eq("reserved trestles", course.model.held_standing(), 3)
 	for phase in 3:
 		for pass_index in 3:
-			p.reset_to(centre + Vector3(-27, 1.02, 0), Vector3.RIGHT * 22.0)
+			var booms = w.mount_driver.booms
+			var out: Vector3 = (booms.mouth() * Vector3(1, 0, 1)).normalized()
+			var from: Vector3 = centre + out * 35.0
+			p.reset_to(Vector3(from.x, game.ctx.terrain.height(from.x, from.z) + 1.02, from.z), -out * 22.0)
 			await physics_frame
 			writes = 0
 			for tick in Engine.physics_ticks_per_second * 2:
 				await physics_frame
-				if not game.flow.sealed or p.shown_position().x >= centre.x + 3.0:
+				if not game.flow.sealed or (p.shown_position() - centre).dot(out) < 12.0:
 					break
 			t.eq(id + " ram never sets velocity", writes, 0)
 			if not game.flow.sealed:

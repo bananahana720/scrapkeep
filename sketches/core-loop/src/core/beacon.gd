@@ -374,6 +374,7 @@ func _ground_ring(terrain) -> ArrayMesh:
 
 
 func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> void:
+	show()
 	global_position = at
 	duration = seconds
 	radius = ring_radius
@@ -432,6 +433,12 @@ func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
 func retire_ring() -> void:
 	_ring_retired = true
 	_ring.hide()
+
+
+# A Warden that stands on this very spot is the mark itself. The capture volume keeps working.
+func stand_aside() -> void:
+	retire_ring()
+	hide()
 
 
 func show_progress(value: float) -> void:

@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const Swing := preload("res://src/combat/flume_swing.gd")
 const Activities := preload("res://src/world/activities.gd")
 const Pressure := preload("res://src/combat/flume_pressure.gd")
+const Booms := preload("res://src/combat/flume_booms.gd")
 var t := T.new("flume_swing_test")
 
 
@@ -14,12 +15,17 @@ func _initialize() -> void:
 		_release(hz)
 		_buy_time(hz)
 		_entrance(hz)
+		_rest(hz)
+		_beat_of_marks(hz)
 		_pressure(hz)
 		_clear_water(hz)
 		_help(hz)
 		_reverse(hz)
-		_stamp(hz)
+		_late_brake(hz)
+		_ahead(hz)
+		_let_go(hz)
 	_tracks()
+	_booms()
 	quit(t.verdict())
 
 
@@ -62,13 +68,27 @@ func _release(hz: int) -> void:
 	var vents := 0
 	for i in 2 * hz:
 		var beat := s.step(dt, Vector2.RIGHT * 24.0, Vector2.DOWN * 14, vents == 0, 0.0, false)
-		if i + 1 == roundi(0.6 * hz):
-			t.near("glow halfway %d Hz" % hz, s.heat, 0.775, 0.001)
+		if i + 1 == roundi(0.35 * hz):
+			t.near("glow halfway to the last strand %d Hz" % hz, s.heat, 0.70, 0.01)
 		if beat == Swing.Beat.VENT:
 			vents += 1
 			t.near("vent time %d Hz" % hz, (i + 1) * dt, 1.2)
 	t.eq("one vent", vents, 1)
 	t.near("partial drop", s.lift, 0.65)
+	for phase in [1, 2, 3]:
+		s = Swing.new()
+		s.phase = phase
+		s.lift = 1.0
+		var last := 0.0
+		var alone := 0
+		for i in 2 * hz:
+			if s.step(dt, Vector2.RIGHT * 24.0, Vector2.DOWN * 14, true, 0.0, false) == Swing.Beat.VENT:
+				break
+			t.check("the line only gets hotter", s.heat >= last and s.heat <= 1.0)
+			last = s.heat
+			alone += int(last >= 0.85)
+		t.near("the last strand holds half a second in piece %d at %d Hz" % [phase, hz], alone * dt, 0.5, 1.6 * dt)
+		t.check("it parts white hot", last > 0.98)
 
 
 func _buy_time(hz: int) -> void:
@@ -97,7 +117,7 @@ func _buy_time(hz: int) -> void:
 			t.eq("last blast raises the handle", s.return_left, Swing.CREST)
 			s.step(Swing.CREST, Vector2.RIGHT * 30, Vector2.ZERO, false, 0.0, false)
 			t.near("hot pawl stays put", s.lift, 0.65)
-			t.near("vent cannot push the ring past the cap", s.answer_height() + s.lift * 4.0, 9.0)
+			t.near("the blast throws the ring all the way up", s.answer_height(), 9.0)
 			s.catch_crest()
 			s.step(Swing.CREST, Vector2.RIGHT * 30, Vector2.ZERO, false, 0.0, false)
 			t.eq("handle returns with the wave", s.return_left, 0.0)
@@ -118,10 +138,9 @@ func _tracks() -> void:
 	for phase in 3:
 		t.eq("floor, bank, mouth", s.minimum_radius(), [0.0, 15.0, 23.0][phase])
 		for i in 3:
-			s.step(0.1, Vector2.RIGHT * 28, Vector2.LEFT * 14, false, 0, false)
-			var beat := s.step(0.1, Vector2.RIGHT * 4, Vector2.LEFT * 14, false, 0, false)
+			var beat := s.step(0.1, Vector2.RIGHT * 24, Vector2.LEFT * 14, false, 0, false, false, true)
 			t.eq("ram %d" % i, beat, Swing.Beat.RAM if i < 2 else Swing.Beat.OPEN)
-			t.eq("cannot camp inside", s.step(0.1, Vector2.RIGHT * 3, Vector2.LEFT * 14, false, 0, false), Swing.Beat.NONE)
+			t.eq("one blow, one notch", s.step(0.1, Vector2.RIGHT * 23, Vector2.LEFT * 14, false, 0, false), Swing.Beat.NONE)
 		if phase < 2:
 			s.advance()
 			t.eq("new track starts cold", s.lift, 0.0)
@@ -133,11 +152,10 @@ func _tracks() -> void:
 
 func _entrance(hz: int) -> void:
 	var dt := 1.0 / hz
-	t.check("warned corners inside ten metres", Vector2(Pressure.LENGTH, Pressure.WIDTH).length() <= 20.0)
 	for speed in [25.0, 30.0, 35.0]:
 		for track in [-12.0, 0.0, 12.0]:
 			var p := Pressure.new()
-			p.origin = Vector3(230, -14, 470)
+			p.origin = Vector3(230, -14, 480)
 			var forward := Vector3(26, 0, 22).normalized()
 			var side := forward.cross(Vector3.UP)
 			var start: Vector3 = p.origin - forward * 35.0 + side * track + Vector3.UP
@@ -151,9 +169,10 @@ func _entrance(hz: int) -> void:
 				p.step_strike(dt, 2 if track > 0.0 else 1, start + v * elapsed, v, false)
 				if p.warning > 0.0:
 					break
-			t.check("wait two seconds before the first mark", elapsed >= 2.0 - 0.00001 and elapsed <= 2.0 + dt + 0.00001)
+			# A piece lost one second in starts its own rest.
+			var wait := 1.0 + Pressure.REST if track > 0.0 else 2.0
+			t.check("the first mark waits out the entry and the rest", absf(elapsed - wait) <= dt * 2.0 + 0.00001, "%.2f s" % elapsed)
 			t.check("whole first mark clear of the entry", absf((p.strike - start).dot(side)) >= 23.99)
-			t.near("mark runs across the entry direction", p.heading.dot(forward), 0.0, 0.001)
 			var hit := false
 			for i in hz * 2:
 				elapsed += dt
@@ -163,18 +182,62 @@ func _entrance(hz: int) -> void:
 			t.check("straight arrival clears the first blast", not hit and p.spray > 0.0)
 
 
+# The next mark waits until the player has seen the piece fall, also when one was on the floor just then.
+func _rest(hz: int) -> void:
+	for before in [0.2, 0.9, 2.0]:
+		var p := Pressure.new()
+		for i in roundi(before * hz):
+			p.step_strike(1.0 / hz, 1, Vector3.RIGHT * 20.0, Vector3.ZERO, false)
+		p.change(null)
+		t.check("a lost piece clears the floor", p.warning == 0.0 and p.spray == 0.0)
+		var quiet := 0.0
+		while p.warning == 0.0 and quiet < 4.0:
+			t.check("nothing hits during the rest", not p.step_strike(1.0 / hz, 2, Vector3.RIGHT * 20.0, Vector3.ZERO, false))
+			quiet += 1.0 / hz
+		t.near("%d Hz rest after a piece lost at %.1f s" % [hz, before], quiet, Pressure.REST, 2.01 / hz)
+
+
+# Marks come in one steady beat. While the ball is out of sight none is laid, one already on the floor goes on, and the
+# next is there with its full warning as soon as the ball is seen again.
+func _beat_of_marks(hz: int) -> void:
+	var dt := 1.0 / hz
+	var aside := Vector3.RIGHT * 20.0
+	for phase in [1, 2, 3]:
+		var p := Pressure.new()
+		var laid: Array[float] = []
+		for i in hz * 9:
+			var before := p.warning
+			p.step_strike(dt, phase, aside, Vector3.ZERO, false)
+			if before == 0.0 and p.warning > 0.0:
+				laid.append(i * dt)
+		t.check("piece %d lays marks" % phase, laid.size() >= 3)
+		for n in laid.size() - 1:
+			t.near("%d Hz piece %d, mark to mark" % [hz, phase], laid[n + 1] - laid[n], Pressure.EVERY, 2.01 * dt)
+	var p := Pressure.new()
+	for i in hz * 4:
+		p.step_strike(dt, 2, aside, Vector3.ZERO, false, false)
+		t.check("no mark while the ball is hidden", p.warning == 0.0)
+	p.step_strike(dt, 2, aside, Vector3.ZERO, false, true)
+	t.near("the next mark warns in full", p.warning, Pressure.WARN, 0.0001)
+	var burst := false
+	for i in ceili(Pressure.WARN * hz) + 1:
+		p.step_strike(dt, 2, aside, Vector3.ZERO, false, false)
+		burst = burst or p.spray > 0.0
+	t.check("a mark already laid goes on", burst)
+
+
 func _pressure(hz: int) -> void:
 	for speed in [14.0, 20.0, 24.0, 28.0]:
 		for dodge in ["straight", "jump", "brake", "turn", "from centre"]:
 			var p := Pressure.new()
 			var dt := 1.0 / hz
 			var v := Vector3.RIGHT * float(speed)
-			var at := Vector3(28.0, 1, 0) - v * Pressure.WARN
+			var at := Vector3(24.0, 1, 0) - v * Pressure.WARN
 			for i in hz:
 				p.step_strike(dt, 2, at, v, false)
 				if p.warning > 0.0:
 					break
-			t.check("jet warns at least 0.9 s", p.warning >= 0.9)
+			t.check("the mark warns at least 0.9 s", p.warning >= 0.9)
 			var hit := false
 			var stop := p.strike + Vector3.UP
 			match dodge:
@@ -192,25 +255,25 @@ func _pressure(hz: int) -> void:
 		var activities := Activities.new()
 		p.change(activities.pump_loop(Vector3.ZERO))
 		activities.free()
-		var point: Vector2 = p.surge.route.at(30.0).normalized() * (32.0 if high else 23.0)
+		var point: Vector2 = p.surge.route.at(30.0).normalized() * (36.0 if high else 23.0)
 		var beats := []
-		var first_jet := INF
+		var first_mark := INF
 		var first := 0.0
 		for i in hz * 6:
 			p.step_strike(1.0 / hz, 3, Vector3.ZERO, Vector3.ZERO, false)
 			if p.warning > 0.0:
-				first_jet = minf(first_jet, float(i + 1) / hz)
-			var beat := p.step_surge(1.0 / hz, Vector3(point.x, 1, point.y), Vector3.ZERO)
+				first_mark = minf(first_mark, float(i + 1) / hz)
+			var beat := p.step_surge(1.0 / hz, Vector3(point.x, 2.7 if high else 1.0, point.y), Vector3.ZERO)
 			if beat != Pressure.Wash.CLEAR:
 				if beats.is_empty():
 					first = float(i + 1) / hz
 				beats.append(beat)
-		t.check("wait for dry floor before marking a jet", first_jet >= 4.9 - 0.0001 and first_jet < 5.0)
+		t.check("wait for dry floor before the next mark", first_mark >= 3.5 - 0.0001 and first_mark < 3.6)
 		if high:
 			t.eq("one lift per crest", beats, [Pressure.Wash.HIGH])
 		else:
 			t.near("rise then half a second to escape", first, 2.0, 1.01 / hz)
-			t.eq("three burns, then a dry crossing", beats, [Pressure.Wash.LOW, Pressure.Wash.LOW, Pressure.Wash.LOW])
+			t.eq("one burn, then a dry crossing", beats, [Pressure.Wash.LOW])
 			t.check("floor dries between pulses", not p.flooded())
 
 
@@ -271,24 +334,161 @@ func _reverse(hz: int) -> void:
 	t.check("crest brings back the handle", s.lift > 0.25)
 
 
-func _stamp(hz: int) -> void:
+# A brake pulled 0.45 s after the mark appears stops the ball short of the ring. The pull is what a braking ball loses
+# on the drum's floor in the game.
+func _late_brake(hz: int) -> void:
 	var dt := 1.0 / hz
-	for dodge in [false, true]:
+	for speed in [10.0, 14.0, 20.0, 24.0, 28.0]:
 		var p := Pressure.new()
-		var v := Vector3.RIGHT * 18.0
-		var at := Vector3(-8.0, 1.0, 11.0)
-		p.approach(at, v)
-		for i in 6 * hz:
-			p.step_strike(dt, 1, at, v, false)
-			if p.warning > 0.0 and p.stamp:
-				break
-		t.check("a round warning follows the jet", p.stamp and p.warning >= 1.0)
-		var predicted := at + v * Pressure.WARN
-		t.near("stamp leads the rider", p.strike.distance_to(predicted - Vector3.UP), 0.0)
+		var x := -20.0
+		var v := float(speed)
+		var warned := 0.0
 		var hit := false
-		for i in 2 * hz:
-			var path := predicted + Vector3.BACK * (9.0 if dodge else 0.0)
-			hit = p.step_strike(dt, 1, path, v, false) or hit
+		for i in hz * 3:
+			hit = p.step_strike(dt, 2, Vector3(x, 1, 0), Vector3.RIGHT * v, false) or hit
 			if p.spray > 0.0:
 				break
-		t.eq("turn out of the marked circle", hit, not dodge)
+			if p.warning > 0.0:
+				warned += dt
+			if warned > 0.45:
+				v = maxf(0.0, v - 21.6 * dt)
+			x += v * dt
+		t.check("%d Hz, %d m/s: a late brake stops short of the ring" % [hz, speed], p.spray > 0.0 and not hit)
+
+
+# From the second piece on a mark lies where the ball will be if the player changes nothing: rolling
+# straight on or hanging on the line, anywhere on the floor. Any answer at all gets out of it.
+func _ahead(hz: int) -> void:
+	var dt := 1.0 / hz
+	for speed in [14.0, 20.0, 27.0, 30.0]:
+		for radius in [12.0, 16.0, 24.0, 30.0, 37.0]:
+			for swinging in [true, false]:
+				var p := Pressure.new()
+				var turn: float = speed / radius if swinging else 0.0
+				var from := Vector3(radius, 1.0, 0.0)
+				var motion := Vector3(0.0, 0.0, -speed)
+				if not swinging:
+					from = Vector3(radius * 0.5, 1.0, speed * 0.5)
+				var laid := INF
+				var hit := false
+				for i in 3 * hz:
+					var t_now := i * dt
+					var at := from.rotated(Vector3.UP, turn * t_now) if swinging else from + motion * t_now
+					var v := motion.rotated(Vector3.UP, turn * t_now)
+					hit = p.step_strike(dt, 2, at, v, swinging) or hit
+					if p.warning > 0.0 and laid == INF:
+						laid = t_now
+						t.check("the mark ends at the wall", Vector2(p.strike.x, p.strike.z).length() + Pressure.RADIUS <= 40.001)
+					if p.spray > 0.0:
+						break
+				var how := "on the line %d m out" % radius if swinging else "rolling, %d m" % radius
+				t.check("%d Hz, %d m/s, %s: who changes nothing is hit" % [hz, speed, how], hit)
+	# The first piece teaches: its mark lies where the ball is, and rolling on is enough.
+	var first := Pressure.new()
+	for i in hz:
+		first.step_strike(dt, 1, Vector3(20, 1, 0), Vector3.BACK * 20.0, false)
+	t.near("the first piece marks the spot itself", Vector2(first.strike.x, first.strike.z).distance_to(Vector2(20, 0)), 0.0)
+
+
+# The whole swing with the line's own pull, from every way in. The horn is passed while the cap is open: for at least half
+# a second letting go carries the ball straight into the mouth, and just after the cap opens it is still too early.
+func _let_go(hz: int) -> void:
+	var dt := 1.0 / hz
+	for speed in [16.0, 22.0, 30.0]:
+		# Ten metres is as near as a ball can pass: the pump's foot ends at 7.8 m.
+		for track in [-22.0, -14.0, 10.0, 18.0]:
+			var label := "%d Hz, %d m/s, %d m beside the pump" % [hz, speed, track]
+			var s := Swing.new()
+			var booms := Booms.new()
+			booms.yaw = Booms.yaw_of(Vector3(-26, 0, track)) + PI
+			var at := Vector3(-26.0, 1.0, track)
+			var v := Vector3.RIGHT * float(speed)
+			var handle := Booms.yaw_of(at)
+			var rope := INF
+			var turning := false
+			var opened := 0
+			var best := INF
+			var good := 0
+			var wait := 0
+			var runs := 0
+			var since := INF
+			var fastest := 0.0
+			var frame := 0.0
+			var vented := false
+			for i in 6 * hz:
+				handle = rotate_toward(handle, Booms.yaw_of(at), 4.0 * dt)
+				var grip := Vector3.RIGHT.rotated(Vector3.UP, handle) * 9.2 + Vector3.UP * 5.0
+				var dir := (grip - at).normalized()
+				var dist := at.distance_to(grip)
+				rope = maxf(6.0, minf(rope, dist))
+				var flat := Vector3(dir.x, 0.0, dir.z)
+				if dist > 6.0:
+					# The reel stops at its shortest line. In the game the ball then goes round without a tremor.
+					v += flat * clampf(minf(16.0, (dist - 6.0) / dt) - v.dot(dir), 0.0, 45.0 * dt)
+				v -= flat * maxf(0.0, v.dot(dir) - sqrt(90.0 * maxf(0.0, dist - 6.0)))
+				if dist > rope:
+					v += flat * (maxf(0.0, -v.dot(dir)) + (dist - rope) * 12.0)
+				var spin := Vector2(at.x, at.z).normalized().cross(Vector2(v.x, v.z))
+				if s.taut and not turning:
+					turning = true
+					booms.engage(at, v)
+				if turning:
+					var old := booms.yaw
+					booms.turn(dt, at, v, s.lift)
+					frame = absf(angle_difference(old, booms.yaw)) / dt
+					fastest = maxf(fastest, frame)
+				var beat := s.step(dt, Vector2(at.x, at.z), Vector2(v.x, v.z), true, rope - dist, false, turning and booms.in_place())
+				if beat == Swing.Beat.VENT:
+					vented = true
+					break
+				if s.ready():
+					opened += 1
+					var to := booms.mouth() - at
+					to.y = 0.0
+					var way := v.normalized()
+					var miss := (to - way * to.dot(way)).length()
+					best = minf(best, miss)
+					var goes_in := miss <= Booms.MOUTH * 0.9 and to.dot(way) > 0.0
+					good += int(goes_in)
+					wait += int(good == 0)
+					# A break shorter than a player can see is none.
+					runs += int(goes_in and since >= 0.05)
+					since = 0.0 if goes_in else since + dt
+					t.check(label + ": the frame turns slower than the ball", frame <= 0.8 * v.length() / Vector2(at.x, at.z).length() + 0.02 or opened <= 1)
+				at += v * dt
+			t.check(label + ": the cap opens and the line gives way in the end", vented, "%d ticks open" % opened)
+			t.near(label + ": the window is the whole fuse", opened * dt, s.fuse_seconds(), 2.1 * dt)
+			print("  %s: too early for %.2f s, right for %.2f s, best %.1f m off, frame up to %.1f rad/s" % [label, wait * dt, good * dt, best, fastest])
+			t.check(label + ": at the right moment it flies into the middle", best <= 1.0, "%.1f m" % best)
+			t.check(label + ": the moment is half a second long", good * dt >= 0.5, "%.2f s" % (good * dt))
+			t.eq(label + ": the horn comes once", runs, 1)
+			t.check(label + ": letting go at once is too early", wait * dt >= 0.05, "%.2f s" % (wait * dt))
+
+
+func _booms() -> void:
+	var booms := Booms.new()
+	booms.yaw = PI
+	var ball := Vector3(13, 1, 0).rotated(Vector3.UP, 0.5)
+	var left := Vector3.FORWARD.rotated(Vector3.UP, 0.5) * 20.0
+	booms.engage(ball, left)
+	t.eq("rising yaw is the positive way round", booms.side, 1.0)
+	var first := booms.live
+	booms.engage(ball, -left)
+	t.check("each way round has its own horn", booms.live != first)
+	booms.lose()
+	t.eq("a torn horn is gone", booms.standing.count(true), 2)
+	booms.engage(ball, left)
+	t.eq("the other side still has its horn", booms.live, first)
+	booms.lose()
+	booms.engage(ball, -left)
+	t.check("the last horn serves both ways", booms.standing[booms.live])
+	for i in 120:
+		booms.turn(1.0 / 60.0, ball, -left, 0.99)
+	t.check("and gets into place", booms.in_place())
+	booms = Booms.new()
+	for i in Booms.COUNT:
+		var cap := booms.horn_point(i)
+		cap.y = 1.0
+		t.eq("a fast ball strikes cap %d" % i, booms.struck(cap, Vector3.RIGHT * 14.0, 12.0), i)
+		t.eq("a slow one does not", booms.struck(cap, Vector3.RIGHT * 8.0, 12.0), -1)
+	t.eq("nothing to strike in the middle", booms.struck(Vector3.UP, Vector3.RIGHT * 20.0, 12.0), -1)

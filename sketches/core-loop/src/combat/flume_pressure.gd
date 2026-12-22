@@ -1,13 +1,24 @@
 extends RefCounted
 
-const WARN := 1.05
+# Long enough, for a ring this small, that a brake pulled half a second late still stops short of it.
+const WARN := 1.2
 const SPRAY := 0.32
-const LENGTH := 16.0
-const WIDTH := 12.0
-const STAMP_RADIUS := 7.0
-const WALL := 30.0
+# From one mark to the next.
+const EVERY := 2.5
+# A lost piece buys the player this long to look at it before the next mark is laid.
+const REST := 1.5
+const RADIUS := 5.0
+const HEIGHT := 2.5
+# The drum's floor is flat for 40 m around the pump. A mark ends where the wall begins.
+const FLOOR := 40.0 - RADIUS
+# Past this speed a mark no longer runs further ahead.
+const LEAD_SPEED := 30.0
+# The bank starts here. Whoever rides it stays above the water.
+const WALL := 28.0
+const RIM := 40.0
 const RISE := 1.5
-const FLOOD := 3.0
+# One burn for whoever stays in it from the first drop to the last, never a second.
+const FLOOD := 1.6
 const WATER_TOP := 1.11
 const DRY := 3.5
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -17,13 +28,11 @@ enum Wash { CLEAR, LOW, HIGH }
 
 var origin := Vector3.ZERO
 var strike := Vector3.ZERO
-var stamp := false
-var heading := Vector3.ZERO
 var warning := 0.0
 var spray := 0.0
 var surge
 var _cool := 0.40
-var _count := 0
+var _rest := 0.0
 var _met := false
 var _floor := HotFloor.new()
 var _opening := Vector3.ZERO
@@ -48,49 +57,51 @@ func change(next_surge) -> void:
 	spray = 0.0
 	if _opening.is_zero_approx():
 		_cool = 0.40
+	_rest = REST
 	surge = next_surge
 
 
-func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) -> bool:
+# Water bursts up through one round piece of floor. The mark is laid once and never moves again. The next one waits
+# until the player can see the ball: `seen` is false while something hides it.
+func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool, seen := true) -> bool:
 	spray = maxf(0.0, spray - dt)
+	_rest -= dt
 	if warning > 0.0:
 		warning = maxf(0.0, warning - dt)
 		if warning > 0.0:
 			return false
 		spray = SPRAY
 		var offset := ball - strike
-		if stamp:
-			return Vector2(offset.x, offset.z).length() <= STAMP_RADIUS and absf(offset.y) < 2.5
-		return absf(offset.dot(heading)) <= LENGTH * 0.5 and absf(offset.cross(heading).y) <= WIDTH * 0.5 \
-				and absf(offset.y) < 2.5
+		return Vector2(offset.x, offset.z).length() <= RADIUS and absf(offset.y) < HEIGHT
 	# Once the pipe breaks the surge owns the wet floor. Give the
-	# returning jet a full warning on dry ground.
+	# next burst a full warning on dry ground.
 	if surge != null and (surge.elapsed < RISE + FLOOD or surge.front > surge.route.total):
 		return false
 	_cool -= dt
-	if _cool <= 0.0:
-		_count += 1
-		# The broken pipe vents through the floor. Mark the predicted
-		# landing once, then leave it there for the rider to dodge.
-		stamp = _opening.is_zero_approx() and _count % 4 != 1
+	if _cool <= 0.0 and _rest <= 0.0 and seen:
 		var aim := ball - origin
 		if not _opening.is_zero_approx():
 			aim = _opening
 			_opening = Vector3.ZERO
-		elif stamp or phase >= 2:
-			if swinging:
-				aim.y = 0.0
-				var radius := maxf(aim.length(), 6.0)
-				var spin := aim.cross(v).y / (radius * radius)
-				aim = aim.rotated(Vector3.UP, spin * WARN).limit_length(16.0)
-			else:
-				aim += v * WARN
+		elif phase > 1:
+			aim = ahead(ball, v, swinging) - origin
 		aim.y = 0.0
-		heading = aim.normalized() if aim.length() > 0.1 else Vector3.RIGHT
-		strike = origin + (aim.limit_length(33.0) if stamp else heading * clampf(aim.length(), 8.0, 30.0))
+		strike = origin + aim.limit_length(FLOOR)
 		warning = WARN
-		_cool = 1.4 if phase != 2 else 1.05
+		_cool = EVERY - WARN
 	return false
+
+
+# Where the ball will be when the water comes, if the player changes nothing: straight on when it
+# rolls, further round the same circle when it hangs on the line.
+func ahead(ball: Vector3, v: Vector3, swinging: bool) -> Vector3:
+	var motion := Vector3(v.x, 0.0, v.z).limit_length(LEAD_SPEED)
+	if not swinging:
+		return ball + motion * WARN
+	var arm := ball - origin
+	arm.y = 0.0
+	var reach := maxf(arm.length(), RADIUS)
+	return origin + arm.rotated(Vector3.UP, arm.cross(motion).y / (reach * reach) * WARN)
 
 
 func flood_level() -> float:
@@ -114,12 +125,12 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 		surge.begin()
 		_met = false
 	var radius := Vector2(ball.x - origin.x, ball.z - origin.z).length()
-	var high := radius >= WALL or ball.y > origin.y + 2.8
+	var touching := ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
 	# A small jump can clear the water without qualifying for a crest ride.
-	var touching := radius < WALL and ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
+	var high := ball.y > origin.y + 2.8 or (radius >= WALL and not touching)
 	if _floor.step(dt, flooded() and touching):
 		return Wash.LOW
-	if _met or surge.front < 0.0 or surge.front > surge.route.total or radius > 37.0 or not high:
+	if _met or surge.front < 0.0 or surge.front > surge.route.total or radius > RIM or not high:
 		return Wash.CLEAR
 	if not surge.push(ball, v).is_zero_approx():
 		_met = true

@@ -1,0 +1,183 @@
+extends RefCounted
+
+# The three horns that turn round the pump on their booms. Winding the pump turns them, but slower than the ball goes
+# round. The live horn starts ahead of the line the ball would leave along, the line catches up with it while the cap
+# opens, and then runs past it. Letting go while the horn is on the line is the player's own moment. By itself the frame
+# stands still. All points are measured from the pump's middle.
+const COUNT := 3
+const REACH := 24.0
+const HEIGHT := 3.9
+# The ball goes in when it comes this close to the middle of the mouth.
+const MOUTH := 5.0
+# In the second round the horns swing up on their booms: a ball in the air drops in from above. This far out and this
+# high stands the middle of the mouth then.
+const TIPPED_REACH := 23.0
+const TIPPED_HEIGHT := 5.5
+const TIPPED_MOUTH := 5.5
+const TIPPED_DEEP := Vector2(2.5, 7.5)
+# In the last round the horn stands close in, on the very circle the short line swings the ball round. It keeps ahead of
+# the ball by this much until the cap is open, and then it stands still and the ball runs into it.
+const CLOSE_REACH := Vector2(13.0, 18.0)
+const CLOSE_AHEAD := 0.9
+const CLOSE_SLEW := 16.0
+const SLEW := 4.0
+const IN_PLACE := 0.12
+# The share of the ball's turning the frame keeps up with once the cap is open.
+const GEAR := 0.72
+# The least the horn loses on the ball in a second, so a slow swing meets it before the line parts.
+const MEET := 0.45
+# In the air the ball rises and falls on its line, so there the horn holds to the line itself and loses this much on it.
+const MEET_TIPPED := 0.6
+# How far ahead of the line the horn stands when the cap opens.
+const AHEAD := 0.38
+# So near to the line the ball still goes in, with room to spare: whoever lets go at the first sign flies in too.
+const ON_LINE := 0.17
+# Holding forward with the view still turning after the ball bends its way outwards by about this much.
+const DRIFT := 0.04
+# From this far ahead a horn is met most evenly.
+const PREFER := 1.2
+
+var yaw := 0.0
+var standing: Array[bool] = [true, true, true]
+var live := 0
+# 0 with the mouths along the floor, 1 with the mouths tipped up.
+var tip := 0.0
+# 0 with the horns out on their booms, 1 with the last one drawn in to the circle of the short line.
+var close := 0.0
+# 1 when the ball goes round with rising yaw, -1 the other way.
+var side := 1.0
+var _goal := 0.0
+var _start := 0.0
+var _lead := AHEAD
+var _circle := 14.5
+var _ball_yaw := 0.0
+var _mouth_yaw := [PI, PI, PI]
+
+
+static func yaw_of(at: Vector3) -> float:
+	return atan2(-at.z, at.x)
+
+
+func horn_yaw(index: int) -> float:
+	return yaw + index * TAU / COUNT
+
+
+func reach() -> float:
+	return lerpf(lerpf(REACH, TIPPED_REACH, tip), _circle, close)
+
+
+func horn_point(index: int) -> Vector3:
+	return Vector3.RIGHT.rotated(Vector3.UP, horn_yaw(index)) * reach() + Vector3.UP * lerpf(HEIGHT, TIPPED_HEIGHT, tip)
+
+
+func mouth() -> Vector3:
+	return horn_point(live)
+
+
+# Which way the mouth looks, as a yaw. At rest it looks at the pump.
+func mouth_yaw(index: int) -> float:
+	return horn_yaw(index) + _mouth_yaw[index]
+
+
+# Where the ball crosses the ring the horns stand on if it leaves the way it moves now.
+static func goal(ball: Vector3, motion: Vector3, ring := REACH) -> float:
+	var at := Vector2(ball.x, ball.z)
+	var way := Vector2(motion.x, motion.z).normalized()
+	var along := at.dot(way)
+	var out := at + way * (sqrt(maxf(0.0, along * along + ring * ring - at.length_squared())) - along)
+	return atan2(-out.y, out.x)
+
+
+# How far the live horn stands ahead of the line, in radians. Below zero the line has run past it.
+func ahead() -> float:
+	return angle_difference(_goal, horn_yaw(live)) * side
+
+
+# Whether the horn stands where the cap may open.
+func in_place() -> bool:
+	return absf(ahead() - (CLOSE_AHEAD if close > 0.5 else AHEAD)) <= IN_PLACE
+
+
+# 0 far from the line, 1 when a ball let go now flies into the middle of the mouth.
+func nearness() -> float:
+	return clampf(1.0 - absf(ahead()) / (2.0 * ON_LINE), 0.0, 1.0)
+
+
+# Where the ball meets the horns' ring: let go and flying, or in the last round still on its line.
+func _meets(ball: Vector3, motion: Vector3) -> float:
+	return yaw_of(ball) if close > 0.5 else goal(ball, motion, reach()) - side * DRIFT * (1.0 - tip)
+
+
+# A line has begun to turn the pump. The horn that is met most evenly becomes the live one.
+func engage(ball: Vector3, motion: Vector3) -> void:
+	side = 1.0 if ball.cross(motion).y >= 0.0 else -1.0
+	_goal = _meets(ball, motion)
+	_ball_yaw = yaw_of(ball)
+	var least := INF
+	for i in COUNT:
+		var gap := wrapf(angle_difference(_goal, horn_yaw(i)) * side - PREFER, -PI, PI)
+		if standing[i] and absf(gap) < least:
+			least = absf(gap)
+			live = i
+			_start = PREFER + gap
+
+
+# `wound` runs from 0 to 1 while the cap is wound open.
+func turn(dt: float, ball: Vector3, motion: Vector3, wound: float) -> void:
+	_goal = _meets(ball, motion)
+	var now := yaw_of(ball)
+	var turned := angle_difference(_ball_yaw, now)
+	_ball_yaw = now
+	if close > 0.5:
+		turned = 0.0
+		# The line still draws the ball in. The horn comes in with it, or the ball would pass inside.
+		_circle = move_toward(_circle, clampf(Vector2(ball.x, ball.z).length(), CLOSE_REACH.x, CLOSE_REACH.y), CLOSE_SLEW * dt)
+		if wound < 1.0:
+			turned = clampf(angle_difference(horn_yaw(live), now + side * lerpf(_start, CLOSE_AHEAD, wound)), -SLEW * dt, SLEW * dt)
+	elif wound < 1.0:
+		_lead = AHEAD
+		# A ball still being pulled in points past the pump. Follow the even circle it will settle on, and its real way
+		# only as the cap is about to open.
+		var circle := now + side * acos(clampf(Vector2(ball.x, ball.z).length() / reach(), 0.3, 0.9))
+		var want := lerp_angle(circle, _goal, wound) + side * lerpf(_start, AHEAD, wound)
+		turned = clampf(angle_difference(horn_yaw(live), want), -SLEW * dt, SLEW * dt)
+	elif tip > 0.5:
+		_lead -= MEET_TIPPED * dt
+		turned = clampf(angle_difference(horn_yaw(live), _goal + side * _lead), -SLEW * dt, SLEW * dt)
+	else:
+		turned = side * (turned * side - maxf(turned * side * (1.0 - GEAR), MEET * dt))
+	yaw = wrapf(yaw + turned, -PI, PI)
+	var to := ball - mouth()
+	_mouth_yaw[live] = rotate_toward(_mouth_yaw[live], yaw_of(to) - horn_yaw(live), SLEW * dt)
+
+
+# The standing horn whose closed cap a ball runs into, or -1.
+func struck(ball: Vector3, motion: Vector3, least_speed: float) -> int:
+	if motion.length() < least_speed:
+		return -1
+	for i in COUNT:
+		if standing[i] and within(i, ball):
+			return i
+	return -1
+
+
+func within(index: int, ball: Vector3) -> bool:
+	var away := ball - horn_point(index)
+	if tip > 0.5:
+		return Vector2(away.x, away.z).length() <= TIPPED_MOUTH and ball.y >= TIPPED_DEEP.x and ball.y <= TIPPED_DEEP.y
+	return Vector2(away.x, away.z).length() <= MOUTH and absf(away.y) <= MOUTH
+
+
+# The standing horn nearest to a point in the drum.
+func nearest(to: Vector3) -> int:
+	var best := live
+	for i in COUNT:
+		if standing[i] and horn_point(i).distance_squared_to(to) < horn_point(best).distance_squared_to(to):
+			best = i
+	return best
+
+
+# The live horn is gone. The next one that still stands takes its place.
+func lose() -> void:
+	standing[live] = false
+	live = maxi(0, standing.find(true))
