@@ -40,6 +40,7 @@ func _initialize() -> void:
 		_overlap()
 		_held_announcements()
 		_given_up()
+		_called_by_hand()
 		_called_by_an_activity()
 		_corridors()
 		_lifecycle()
@@ -664,6 +665,58 @@ func _given_up() -> void:
 			if f.kind == "started":
 				starts.append(f.id)
 	_check("a front the Warden calls comes after the one that blows", starts == ["blowing", "called"], str(starts))
+
+
+# A row somebody calls, that the clock would never pick. Whoever takes its warning back, the call is kept and the event
+# comes later: a place that stays taken, a Warden fight, a Warden that breaks. A push starts its warning and its wait anew.
+func _called_by_hand() -> void:
+	var taken := Vector3(15, 1, 0)
+	for hz in [60, 90, 120]:
+		for why in ["the place stays taken", "a fight", "the Warden breaks"]:
+			var one = _by_hand()
+			var log := []
+			var broke := false
+			while one.stage_time < 70.0:
+				var ball := taken if why == "the place stays taken" and one.stage_time < 25.0 else FAR
+				var extra := {"warden_at": FAR} if why == "a fight" and one.stage_time > 2.0 and one.stage_time < 9.0 else {}
+				if why == "the Warden breaks" and not broke and one.stage_time > 2.0:
+					broke = true
+					one.notify_warden_phase("broken")
+				for f in _step(one, 1.0 / hz, ball, Vector3.ZERO, extra):
+					if f.kind in ["announced", "ended", "started"]:
+						log.append([f.kind, one.stage_time])
+			var kinds: Array = log.map(func(entry): return entry[0])
+			_check("%s at %d Hz: a called event keeps its call and comes later, once" % [why, hz],
+				kinds == ["announced", "ended", "announced", "started", "ended"], str(log))
+		var d = _by_hand()
+		var state: Dictionary = d.park_states()[0]
+		while state.waited_s < 4.0 and d.stage_time < 30.0:
+			_step(d, 1.0 / hz, taken)
+		var pushed: bool = state.holding and d.hold_back("called")
+		var at: float = d.stage_time
+		while state.phase == Director.ANNOUNCED and d.stage_time < 60.0:
+			_step(d, 1.0 / hz, taken)
+		_check("a push while it waits gives the whole warning and the whole wait again at %d Hz" % hz,
+			pushed and d.stage_time - at >= 5.0 + 6.0 - 1.0 / hz, "gave up %.3f s after the push" % (d.stage_time - at))
+		d = _by_hand()
+		state = d.park_states()[0]
+		while state.waited_s < 1.0 and d.stage_time < 30.0:
+			_step(d, 1.0 / hz, taken)
+		d.hold_back("called")
+		var due: float = state.due_s
+		while state.phase == Director.ANNOUNCED and d.stage_time < 60.0:
+			_step(d, 1.0 / hz)
+		_check("and with its place free it comes when that warning ends, on the bar, at %d Hz" % hz,
+			state.phase == Director.LIVE and d.stage_time - due < 1.5 / hz and absf(due / BAR - roundf(due / BAR)) < 0.001,
+			"due %.3f s, came %.3f s" % [due, d.stage_time])
+
+
+func _by_hand():
+	var row := _row("called", "collapse", "natural", 0.1, true)
+	row.trigger.value = 9
+	var d = _director([row])
+	d.trigger_event("called")
+	return d
 
 
 func _held_announcements() -> void:
