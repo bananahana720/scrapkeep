@@ -52,7 +52,7 @@ func _run() -> void:
 		"%d ticks, counts %s" % [waited, counts.slice(-8)])
 	_t.check("every model read ahead is whole and the bowl is dressed", not Requisition._ahead.values().has(null)
 		and bowl.get_node_or_null("ArenaBowlDress") != null and not bowl.is_inside_tree())
-	_t.check("the gates draw the bowl's checkers", Arena._looks_warm)
+	_t.check("the gates prepare the bowl's surface textures", Arena._looks_warm)
 	_t.check("the bowl built ahead stays built on later ticks", Arena.warm_ahead() and BowlDress._ahead.is_empty())
 	var fortress: Node3D = Requisition._ahead.get(Requisition.model_path)
 	var boss = _game.ctx.boss
@@ -79,7 +79,23 @@ func _run() -> void:
 	_game.queue_free()
 	await physics_frame
 	_t.check("the game's exit frees what is still held", Requisition._ahead.is_empty() and not is_instance_valid(scooter))
+	_check_missing_kit()
 	quit(_t.verdict())
+
+
+func _check_missing_kit() -> void:
+	var fallback := Arena.new()
+	var original := BowlDress.asset_dir
+	BowlDress.asset_dir = "res://missing_bowl/"
+	while not fallback.build_step():
+		pass
+	BowlDress.asset_dir = original
+	var surfaces := fallback.get_children().filter(func(view):
+		return view.get_meta("bowl_surface", "") in ["Floor", "Bank", "RimWall", "Ramp", "Kicker"])
+	_t.check("a missing kit leaves every ride surface painted on both sides", surfaces.size() == 7 and surfaces.all(func(view):
+		var mat = view.material_override
+		return mat is StandardMaterial3D and mat.get_meta("greybox_checker", false) and mat.cull_mode == BaseMaterial3D.CULL_DISABLED))
+	fallback.free()
 
 
 func _held() -> int:
