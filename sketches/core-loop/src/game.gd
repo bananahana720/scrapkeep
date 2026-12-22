@@ -2443,7 +2443,8 @@ func pad_screen_key(event: InputEvent) -> int:
 		if state == "summary" or state == "dead":
 			if get_viewport().gui_get_focus_owner() != null:
 				return KEY_NONE
-			return KEY_N
+			# Supper is the only way on from a won ride, so accept takes it.
+			return KEY_SPACE if state == "summary" and flow.supper_due else KEY_N
 	elif event.button_index == JOY_BUTTON_B:
 		if state == "summary":
 			return KEY_SPACE
@@ -2634,7 +2635,7 @@ func screen_key(key: int) -> bool:
 					screens.latch_pressed()
 				return true
 			if flow.supper_due:
-				if key == KEY_SPACE or key == KEY_ENTER:
+				if key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 					flow.go_to_supper()
 				return true
 			if key == KEY_K or key == KEY_ESCAPE:
