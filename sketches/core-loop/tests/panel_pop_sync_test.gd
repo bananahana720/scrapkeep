@@ -6,7 +6,7 @@ const T := preload("res://tests/support/t.gd")
 
 # A pickup pop is on screen within 1.2 s of its sound (PF-19). Ten pickups in one tick, a frame
 # at a time: every one is counted in a pop that shows inside the window, and the pile folds into
-# one "+N" line. The planted control feeds the old unfolded queue: the tenth pop then shows 4.8 s
+# one counted line. The planted control feeds the old unfolded queue: the tenth pop then shows 4.8 s
 # after its sound and the check must fail.
 
 const STEP := 1.0 / 60.0
@@ -56,9 +56,18 @@ func _pile(ids: Array, fold: bool) -> Array:
 	for pop in stub.shown:
 		latest = maxf(latest, float(pop[1]))
 		var text: String = pop[0]
-		total += int(text.get_slice(" ", 0).trim_prefix("+")) if text.begins_with("+") and text.get_slice(" ", 0).trim_prefix("+").is_valid_int() and not text.contains("%") else 1
+		total += _count(text)
 	fx.free()
 	return [latest, total, stub.shown.map(func(p): return p[0])]
+
+
+# A counted line reads "EFFECT X7", or "+7 PANELS" when the kinds are mixed; any other line is one.
+func _count(text: String) -> int:
+	var tail := text.get_slice(" X", text.get_slice_count(" X") - 1)
+	if text.contains(" X") and tail.is_valid_int():
+		return int(tail)
+	var head := text.get_slice(" ", 0).trim_prefix("+")
+	return int(head) if text.begins_with("+") and head.is_valid_int() else 1
 
 
 func _initialize() -> void:
@@ -69,7 +78,7 @@ func _initialize() -> void:
 	var folded := _pile(ten, true)
 	_t.check("ten pickups: every pop shows within 1.2 s of its sound", folded[0] <= WINDOW, "latest %.2f s, lines %s" % [folded[0], folded[2]])
 	_t.eq("the pile is two pops, then two waiting lines, one folded", folded[2].size(), 4)
-	_t.check("the folded line's count is right", String(folded[2][2]) == "+7 %s" % String(Panels.row(id)["noun"]).to_upper(), "line '%s'" % folded[2][2])
+	_t.check("the folded line's count is right", String(folded[2][2]) == "%s X7" % Panels.pop_text(id), "line '%s'" % folded[2][2])
 	_t.eq("all ten pickups are counted", folded[1], 10)
 	var loose := _pile(ten, false)
 	_t.check("planted control: with folding off the tenth pop is late", loose[0] > WINDOW, "latest %.2f s" % loose[0])
