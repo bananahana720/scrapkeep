@@ -461,33 +461,36 @@ def _make_crib_builders(L, H, W, skip_base=6.0):
             block(s, x0, x1, H - 0.42, H, -hz, hz, tone(LOG_GREY_LT, LOG_GREY_MID, i, 0.4))
 
     def stone(s):
-        # Rough poured-stone core tucked right behind the 0.20 m log gaps (uses dam_concrete, ZERO bricks!)
-        inset = min(0.55, W * 0.22)
-        block(s, -hx + inset, hx - inset, -11.5, H - 0.45, -hz + inset, hz - inset, STONE_MID)
-        # Angular broken fill stones (0.5 - 1.3 m) packed visibly inside the 0.20 m gaps
+        # Rough poured-stone core tucked BEHIND the inner log face (logs centered at hx-0.45, rad 0.28 -> inner face hx-0.73, outer hx-0.17)
+        inset = min(0.78, W * 0.24)
+        block(s, -hx + inset, hx - inset, -11.5, H - 0.45, -hz + inset, hz - inset, STONE_DK)
+        # Angular broken fill stones (0.5 - 1.2 m) sitting STRICTLY BEHIND the logs, only bulging into the 0.20 m gaps!
         seed = 200 + int(L)
-        z_step = 4.2 if L <= 30 else 6.8
-        y_step = 3.2 if L <= 30 else 4.6
+        z_step = 3.4 if L <= 30 else 5.8
+        y_step = 2.6 if L <= 30 else 4.0
         n_z = max(3, int((L - 2.4) / z_step))
-        n_x = max(2, int((W - 2.4) / 4.2))
+        n_x = max(2, int((W - 2.4) / 3.6))
         y = -1.2
         while y < H - 1.2:
             for sg in (-1.0, 1.0):
                 for zi in range(n_z):
                     zc = -hz + 1.4 + (L - 2.8) * zi / max(1, n_z - 1)
-                    xc = sg * (hx - inset * 0.85)
-                    sz = 0.65 + ((_hash(seed, zi, 3) % 100) / 100.0) * 0.65
+                    sz = 0.56 + ((_hash(seed, zi, 3) % 100) / 100.0) * 0.44
+                    rx = min(0.46, sz * 0.48)
+                    # Outer tip reaches at most hx - 0.42 (safely inside outer log face hx - 0.17, bulging past inner face hx - 0.73!)
+                    xc = sg * (hx - 0.90 + (0.06 if (zi % 2 == 0) else 0.0))
                     col = tone(STONE_LT, STONE_IRON if y < 4.5 else STONE_MID, seed, 0.5)
-                    _boulder(s, xc, y + ((_hash(seed, 5) % 100) / 200.0 - 0.25), zc, sz * 0.55, sz * 0.48, sz * 0.88, seed, col)
+                    _boulder(s, xc, y + ((_hash(seed, 5) % 100) / 200.0 - 0.25), zc, rx, sz * 0.52, sz * 0.95, seed, col)
                     seed += 1
             if not is_thin:
                 for sg in (-1.0, 1.0):
                     for xi in range(n_x):
                         xc = -hx + 1.6 + (W - 3.2) * xi / max(1, n_x - 1)
-                        zc = sg * (hz - inset * 0.85)
-                        sz = 0.65 + ((_hash(seed, xi, 7) % 100) / 100.0) * 0.65
+                        sz = 0.56 + ((_hash(seed, xi, 7) % 100) / 100.0) * 0.44
+                        rz = min(0.46, sz * 0.48)
+                        zc = sg * (hz - 0.90 + (0.06 if (xi % 2 == 0) else 0.0))
                         col = tone(STONE_LT, STONE_MID, seed, 0.5)
-                        _boulder(s, xc, y, zc, sz * 0.88, sz * 0.48, sz * 0.55, seed, col)
+                        _boulder(s, xc, y, zc, sz * 0.95, sz * 0.52, rz, seed, col)
                         seed += 1
             y += y_step
 
