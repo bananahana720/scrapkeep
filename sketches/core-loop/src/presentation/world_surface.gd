@@ -180,6 +180,11 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
 
 
+# Whether this row's scans are the ones on the card.
+func is_active() -> bool:
+	return _active == self
+
+
 func release() -> void:
 	if _active == self:
 		reset()
