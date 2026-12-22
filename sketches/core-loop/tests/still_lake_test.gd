@@ -182,8 +182,8 @@ func _cave() -> void:
 			part.scale = Vector3.ONE * (1.0 + i * 0.1)
 			part.position = at + Vector3(0, level + 0.9, 0)
 			cave.add_child(part)
-	# A mark on the ground beside it, and the sky, which the engine names wherever it is.
-	for sort: Array in [["Paint", Vector3(0, level + 0.8, 152), Vector3(9, 1, 9)], ["Sky", Vector3(0, level + 90.0, 150), Vector3(2, 2, 2)]]:
+	# A mark on the ground beside it, and the sky's dome, which the engine names wherever it is.
+	for sort: Array in [["Paint", Vector3(0, level + 0.8, 152), Vector3(9, 1, 9)], ["Dome", Vector3(0, level + 90.0, 150), Vector3(2, 2, 2)]]:
 		var part := MeshInstance3D.new()
 		part.name = sort[0]
 		part.mesh = BoxMesh.new()
@@ -219,10 +219,12 @@ func _cave() -> void:
 	var close: Array = stand.call("Close")
 	t.check("of what stands in the water the largest parts stand in the mirror, no more than it has room for", close.size() > 10 and close.size() + stand.call("Far").size() <= StillLake.STANDING_ROOM and close.has(cave.get_node("Close29")) and not close.has(cave.get_node("Close0")), "%d close, %d far" % [close.size(), stand.call("Far").size()])
 	eye.position.x = 60
+	await process_frame
+	await process_frame
 	lake._process(0.01)
 	ask.call()
 	t.check("and the room goes to the others when the eye goes there", stand.call("Far").has(cave.get_node("Far29")) and stand.call("Close").size() < close.size(), "%d close, %d far" % [stand.call("Close").size(), stand.call("Far").size()])
-	for label: String in ["Sky", "Paint"]:
+	for label: String in ["Dome", "Paint"]:
 		t.check("%s is no part that stands in the water" % label.to_lower(), stand.call(label).is_empty())
 	t.check("the rock itself and the land above stay out of it", cave.get_node("Vault0_40").layers == 1 and cave.get_node("Land0_40").layers == 1)
 	cave.free()
