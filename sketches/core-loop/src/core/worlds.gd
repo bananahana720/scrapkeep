@@ -68,13 +68,13 @@ const RIM_STYLES := {
 
 # Unified 3-world illustrated contrast and cool-shadow / warm-key ratios anchored to PR-01 boards.
 const LOOK_CONTRAST := {
-	"spillway": 1.06,
-	"dig": 1.11,
-	"highdraft": 1.09,
-	"camp": 1.06,
+	"spillway": 1.015,
+	"dig": 1.015,
+	"highdraft": 1.015,
+	"camp": 1.015,
 	"brindle": 1.07,
 	"waking": 1.10,
-	"mind": 1.08,
+	"mind": 1.015,
 }
 
 
