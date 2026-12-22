@@ -788,6 +788,7 @@ func reset() -> void:
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
+		stand_still(c["spec"]["id"], false)
 		c["rest"] = 0.0
 		c["bite_was_hooked"] = false
 		_set_bite_enabled(c.get("bite_body"), true)
@@ -1029,7 +1030,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var grapple_auto := hooked_cable and dist_from <= maxf(base_r * CABLE_SNAP_SCALE, 8.5)
 		var grapple_release := was_hooked and not hooked_cable and dist_from <= maxf(base_r * CABLE_RELEASE_SNAP_SCALE, 12.0)
 		var touch_ride := dist_from <= base_r
-		if riding or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
+		if riding or c["still"] or c["rest"] > 0.0 or not (touch_ride or grapple_auto or grapple_release):
 			continue
 		if hooked_cable and kit.has_method("drop_line"):
 			kit.drop_line("ride")
@@ -2010,9 +2011,10 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 	var collar := _attach_bite_collar(bite_body, clampf(bite_r * 0.9, 1.1, 2.4))
 	_build_cable_mast(String(spec["id"]) + "_MastFrom", from, float(spec["radius"]), to - from, false)
 	_build_cable_mast(String(spec["id"]) + "_MastTo", to, 1.2, from - to, true)
+	var lamps: Node3D
 	if guide_marks != null and is_instance_valid(guide_marks):
-		guide_marks.cable(String(spec["id"]), from, to, spec)
-	return {"spec": spec, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
+		lamps = guide_marks.cable(String(spec["id"]), from, to, spec)
+	return {"spec": spec, "still": false, "lamps": lamps, "from": from, "to": to, "rest": 0.0, "bite_body": bite_body, "bite_collar": collar,
 		"bite_was_hooked": false}
 
 
@@ -2802,6 +2804,20 @@ func bite_bodies() -> Array[Node3D]:
 			if b != null and is_instance_valid(b):
 				out.append(b)
 	return out
+
+
+# A cable that stands still takes nobody, by touch or by hook, and its lamps are out.
+func stand_still(id: String, still: bool) -> void:
+	for c in cables:
+		if String(c["spec"]["id"]) == id and bool(c["still"]) != still:
+			c["still"] = still
+			_set_bite_enabled(c["bite_body"], not still)
+			if guide_marks != null and is_instance_valid(guide_marks):
+				guide_marks.stand_still(c["lamps"], still)
+
+
+func has_cable(id: String) -> bool:
+	return cables.any(func(c: Dictionary) -> bool: return String(c["spec"]["id"]) == id)
 
 
 func grapple_targets() -> Array[Dictionary]:

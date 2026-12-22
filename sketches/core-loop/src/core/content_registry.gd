@@ -611,7 +611,7 @@ static func _objective_ids() -> Array:
 			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
-							{"job": "ram_warden"}, {"job": "knock_prop"},
+							{"job": "ram_warden"}, {"job": "knock_prop"}, {"job": "cut_rope"},
 							{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),

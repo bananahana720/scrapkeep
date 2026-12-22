@@ -396,6 +396,11 @@ func _is_mounted_flume() -> bool:
 	return spec.get("park_landmark", false) and variant == "meltdown"
 
 
+# A fight whose blows are none of the called ones offers no call.
+func takes_calls() -> bool:
+	return not _is_moored_isle()
+
+
 func _is_moored_isle() -> bool:
 	return spec.get("park_landmark", false) and mounting == "under_island"
 

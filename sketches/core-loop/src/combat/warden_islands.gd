@@ -37,6 +37,22 @@ const BEATS := [1.6, 1.1]
 const QUIET_S := 1.2
 const BALLAST_WARN := 1.15
 
+# The ways up out of the bowl: where the first cable takes the ball, and the ropes its last one can point at. Where the
+# west wheel forks, one branch runs and the other stands still.
+const WHEELS := [
+	{"first": "bullwheel_east_1", "mouth": Vector3(80, 50, 650), "ropes": [1]},
+	{"first": "bullwheel_west_1", "mouth": Vector3(-140, 50, 492), "ropes": [2, 0]},
+]
+const FORK := {0: "bullwheel_west_3", 2: "bullwheel_west_5"}
+# Above this the ball is on its way to a rope, below the other it needs a way up.
+const ALOFT := 68.0
+const GROUNDED := 60.0
+const FIGHT_NEAR := 380.0
+const FIGHT_FAR := 420.0
+# A wheel must be so much nearer before the mark leaves the other one.
+const NEARER_M := 40.0
+const STUCK_S := 25.0
+
 class Knots:
 	extends "res://src/combat/boss_posture.gd"
 	var mounted_warden: WeakRef
@@ -81,6 +97,11 @@ var _reload := 2.0
 var _still := 0.0
 var _beats_left := 0
 var _next_string := 0
+var _near := false
+var _aloft := false
+var _wheel := -1
+var _rope := -1
+var _idle := 0.0
 
 
 func cuts() -> int:
@@ -110,6 +131,7 @@ func install(w) -> void:
 	var knots := Knots.new()
 	w.replace_posture(knots)
 	knots.chunks = FEET.size()
+	w.set_meta("warden_hint", "")
 	w.target.body().add_collision_exception_with(w)
 	_view = Moorings.new()
 	w.add_child(_view)
@@ -140,6 +162,7 @@ func step(w, delta: float) -> void:
 	if at.distance_to(w.home) < 300.0 and (cuts() > 0 or open()):
 		_attack(w, at, v, delta)
 	_step_marks(w, at, delta)
+	_find_way(w, at, v, delta)
 	_view.advance(delta)
 	_view.pose(w.global_position, at, gone, hits, open(), _rig)
 	if open() and _flung < 0.0 and at.distance_to(w.global_position) <= EYE + Tuning.RADIUS and v.length() >= RAM:
@@ -182,6 +205,8 @@ func _cut(w, i: int, at: Vector3, v: Vector3) -> void:
 	_clear_marks()
 	_missed = false
 	_next_string = _next_rope(i)
+	_idle = 0.0
+	_run_cables(w)
 	_view.part_braid(i, at, across)
 	if is_instance_valid(_rig):
 		_rig.shed_dust()
@@ -271,6 +296,7 @@ func _strike(w, v: Vector3) -> void:
 	_signal_hit(w, v.length())
 	_sound(w, "smash_crack", w.global_position, 0.85)
 	hits += 1
+	_idle = 0.0
 	var heading := v.slide(Vector3.UP).normalized()
 	if hits == FEET.size():
 		_fall = 0.001
@@ -287,6 +313,74 @@ func _strike(w, v: Vector3) -> void:
 	_beats_left = 3
 	_reload = QUIET_S
 	_pay(w)
+
+
+# What the pilot needs now: a rope while in the air, a wheel that leads to one while down in the bowl.
+func _find_way(w, at: Vector3, v: Vector3, delta: float) -> void:
+	var out := at.distance_to(CENTRE + Vector3.UP * at.y)
+	if out < FIGHT_NEAR and not _near:
+		_near = true
+		_run_cables(w)
+	elif out > FIGHT_FAR:
+		_near = false
+	_idle += delta
+	_aloft = at.y > (GROUNDED if _aloft else ALOFT)
+	var best := -INF
+	for i in FEET.size():
+		var to := (slice_at(i, at.y) - at).slide(Vector3.UP)
+		var ahead := v.slide(Vector3.UP).normalized().dot(to.normalized()) - to.length() / 400.0 + (0.15 if i == _rope else 0.0)
+		if not gone[i] and ahead > best:
+			best = ahead
+			_rope = i
+	var nearest := INF
+	for i in WHEELS.size():
+		var away := at.distance_to(WHEELS[i].mouth) - (NEARER_M if i == _wheel else 0.0)
+		if _leads(WHEELS[i]) and away < nearest:
+			nearest = away
+			_wheel = i
+
+
+func _leads(wheel: Dictionary) -> bool:
+	return wheel.ropes.any(func(i: int) -> bool: return not gone[i])
+
+
+func _run_cables(w) -> void:
+	var world = w.fleet.ctx.get("world") if w.fleet != null and w.fleet.ctx != null else null
+	var machines = world.contraptions.get(w.fleet.ctx.flow.stage()) if world != null else null
+	if machines != null:
+		run_cables(machines)
+
+
+# The wheels that lead to a rope run. The others stand still until the last rope is cut.
+func run_cables(machines) -> void:
+	var over := cuts() == FEET.size()
+	for wheel: Dictionary in WHEELS:
+		machines.stand_still(wheel.first, not over and not _leads(wheel))
+	var forked: bool = machines.has_cable(FORK[2])
+	machines.stand_still(FORK[2], gone[2] and not over)
+	machines.stand_still(FORK[0], forked and not gone[2] and not over)
+
+
+func plate_reading(_w) -> Dictionary:
+	var job := ""
+	if _near and _fall <= 0.0:
+		job = "ram_warden" if open() and _flung < 0.0 else "cut_rope"
+	return {"mount": "under_island", "job": job, "stuck": _idle > STUCK_S}
+
+
+# One mark at a time.
+func plate_targets(w) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not _near or _fall > 0.0:
+		return out
+	if open() and _flung < 0.0:
+		out.append({"at": w.global_position, "what": "ram"})
+	elif _aloft or _wheel < 0:
+		var at: Vector3 = w.target.shown_position()
+		out.append({"at": slice_at(_rope, at.y), "what": "rope"})
+	else:
+		out.append({"at": WHEELS[_wheel].mouth, "what": "wheel"})
+	return out
 
 
 func _pay(w) -> void:
@@ -374,6 +468,10 @@ func _sound(w, sound: String, point: Vector3, pitch: float, kind := "slammed") -
 		var root = w.fleet.ctx.root
 		if root != null and root.presentation != null and root.presentation.audio != null:
 			root.presentation.audio.play_at(kind, point, 0.0, pitch, "SFX", sound)
+
+
+func threats() -> int:
+	return _hazards.size()
 
 
 func chunk_count() -> int:
