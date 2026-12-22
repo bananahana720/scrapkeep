@@ -229,11 +229,40 @@ func _check_glb() -> void:
 				is_equal_approx(next.visibility_range_begin, float(h[level + "_end"]))
 				and is_equal_approx(next.visibility_range_begin_margin, float(h[level + "_margin"])))
 		_t.check("(d) hero: far never ends", far_v.visibility_range_end == 0.0 and far_v.visibility_parent.is_empty())
+	_check_wheels(parent)
 	_t.eq("(d) path convention", ParkRecipes.paths("landmark_dam", "hero_landmark"), {
 		"base": "res://assets/models/park/landmark_dam.glb",
 		"shells": ["res://assets/models/park/landmark_dam_detail1.glb", "res://assets/models/park/landmark_dam_detail2.glb"],
 		"mid": "res://assets/models/park/landmark_dam_mid.glb", "far": "res://assets/models/park/landmark_dam_far.glb"})
 	parent.free()
+
+
+# A headframe's wheels are parts of their own, and each swaps with its own coarser view.
+func _check_wheels(parent: Node3D) -> void:
+	var row := {"id": "headframe", "kind": "headframe", "at": [0, 0], "size": [40, 120, 30], "yaw_deg": 0,
+		"recipe": "landmark_headframe", "budget": "hero_landmark"}
+	var parts := {"base": [], "shells": [], "mid": [], "far": []}
+	for level in ["base", "mid", "far"]:
+		var scene := _fake_glb("landmark_headframe" + ("" if level == "base" else "_" + level), false, Vector3.ONE)
+		for wheel in ["sheave_l", "sheave_r"]:
+			var view := MeshInstance3D.new()
+			view.name = wheel
+			view.mesh = BoxMesh.new()
+			view.mesh.size = Vector3(18, 18, 0.6)
+			scene.add_child(view)
+		parts[level].append(scene)
+	var node := ParkRecipes.place_parts(row, parts, parent)
+	_free_parts(parts)
+	var parents := []
+	for wheel in ["sheave_l", "sheave_r"]:
+		for step in [[wheel, wheel + "_mid"], [wheel + "_mid", wheel + "_far"]]:
+			var view := node.get_node_or_null(step[0]) as GeometryInstance3D
+			var next := node.get_node_or_null(step[1])
+			if view == null or next == null or view.get_node_or_null(view.visibility_parent) != next:
+				parents.append(step)
+	var far_wheel := node.get_node_or_null("sheave_l_far") as GeometryInstance3D
+	_t.check("(d) hero: a loose part swaps with its own coarser view", parents.is_empty() and far_wheel != null
+		and far_wheel.visibility_parent.is_empty(), str(parents))
 
 
 func _free_parts(parts: Dictionary) -> void:
