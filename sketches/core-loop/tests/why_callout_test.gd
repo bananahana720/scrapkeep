@@ -66,7 +66,6 @@ func _steps(count: int) -> void:
 func _fresh() -> void:
 	_why.clear()
 	_why._calm_left = 0.0
-	_why.forget_told()
 	for id in EventKinds.CAUSE_ROWS:
 		_forget(id)
 
@@ -162,11 +161,6 @@ func _run() -> void:
 	var name_text: String = String(Synergies.ROWS["pinwheel"]["name"])
 	_check("WY2-3", words == [name_text, "", ""] and WordBudget.words_in(name_text) <= 3,
 		"firings one to three report %s" % [words])
-	events.cause_fired.emit("pinwheel", null, AT)
-	var again: Array = _why.callouts()
-	_check("WY2-3b the same run shows the symbol alone", again.size() == 1 and again[0].symbol and again[0].drawn_words().is_empty()
-			and again[0].size == WhyCallout.SYMBOL_SIZE,
-		"%d callouts, symbol %s, words %s, size %s" % [again.size(), again[0].symbol if again.size() == 1 else false, again[0].drawn_words() if again.size() == 1 else [], again[0].size if again.size() == 1 else Vector2.ZERO])
 
 	_fresh()
 	var call := Synergies.callout("tesla_pylon")

@@ -71,8 +71,15 @@ static func hit(mod) -> void:
 	var body = target(mod)
 	if not _alive(body):
 		return
-	var result: Dictionary = body.judge_hit("slam", 9999.0, true, 3)
-	body.on_struck("slam", String(result.get("part", "")), result)
+	var kind := "slam"
+	if "gloves" in mod and is_instance_valid(mod.gloves):
+		# The Mind takes a hit only by the way its gloves leave clear, and in its last phase only from behind.
+		kind = "ram" if mod.guard.cover == "top" else "slam"
+		if mod.phase == 4:
+			var at: Vector3 = mod.warden.global_position - mod.gloves.facing * 6.0
+			mod.ctx.player.reset_to(mod.drop_point(at.x, at.z, mod.ctx.player.tuning.RADIUS))
+	var result: Dictionary = body.judge_hit(kind, 9999.0, kind == "slam", 3)
+	body.on_struck(kind, String(result.get("part", "")), result)
 	if bool(result.get("shatter", false)):
 		body.take_damage(float(result.get("dealt", 0.0)))
 

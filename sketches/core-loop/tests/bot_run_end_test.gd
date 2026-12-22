@@ -40,7 +40,7 @@ func _run() -> void:
 	for world in StageDefs.worlds():
 		var jobs := []
 		for run in RUNS:
-			var args := ["--out=" + folders[jobs.size()], "--policy=skipper", "--seeds=%d" % run["seed"],
+			var args := ["--out=" + folders[jobs.size()], "--policy=skipper", "--seeds=%d" % run["seed"], "--table=default",
 				"--from-stage=%d" % StageDefs.first_of(world), "--trace=1"]
 			if run["pilot"] != "":
 				args.append("--pilot=" + run["pilot"])

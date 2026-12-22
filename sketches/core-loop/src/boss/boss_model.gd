@@ -283,3 +283,44 @@ static func _profile_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector
 		st.set_uv(uv)
 		st.set_uv2(uv)
 		st.add_vertex(p)
+
+
+# The chase camera can end up inside a machine the ball rolls against. What is that close thins out.
+static func thin_near_camera(root: Node) -> void:
+	var copies := {}
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var view := node as MeshInstance3D
+		if view.material_override != null:
+			view.material_override = _thinned(view.material_override, copies)
+			continue
+		for surface in view.mesh.get_surface_count() if view.mesh != null else 0:
+			view.set_surface_override_material(surface, _thinned(view.get_active_material(surface), copies))
+
+
+# Where a part has thinned out only its ink line is left, and from inside that is a solid black wall. A part within `near`
+# metres of the camera is not drawn. One wider than `widest` stands round the arena, not in the camera's way.
+static func clear_around(views: Array, eye: Vector3, near := 3.0, widest := 14.0) -> void:
+	for view in views:
+		if not is_instance_valid(view) or view.mesh == null:
+			continue
+		var box: AABB = view.mesh.get_aabb()
+		var size: Vector3 = view.global_basis.get_scale()
+		var span := box.size * size
+		var inside: bool = maxf(span.x, span.z) < widest and size.x > 0.001 \
+				and box.grow(near / size.x).has_point(view.global_transform.affine_inverse() * eye)
+		if inside and view.layers != 0:
+			view.set_meta("drawn_layers", view.layers)
+			view.layers = 0
+		elif not inside and view.layers == 0 and view.has_meta("drawn_layers"):
+			view.layers = view.get_meta("drawn_layers")
+
+
+static func _thinned(look: Material, copies: Dictionary) -> Material:
+	if not look is BaseMaterial3D:
+		return look
+	if not copies.has(look):
+		var copy := look.duplicate() as BaseMaterial3D
+		Palette.fade_scenery(copy)
+		copy.next_pass = _thinned(look.next_pass, copies)
+		copies[look] = copy
+	return copies[look]

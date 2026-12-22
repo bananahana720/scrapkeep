@@ -307,35 +307,9 @@ func _check_live_boss_dispatcher_miniboss_reactor() -> void:
 		"mid_scale=%.3f" % mid_scale)
 	mb.free()
 
-	var fake_warden := Node3D.new()
-	var w_root := Node3D.new()
-	root.add_child(w_root)
-	var driver := Reactor.new()
-	driver.sheet_dir = Vector3.FORWARD
-	var mock := _MockReactorWarden.new()
-	mock.world_root = w_root
-	mock.home = Vector3.ZERO
-	driver._show_sheet(mock, Reactor.SHEET_ALPHA)
-	var sheet := w_root.get_node_or_null("ReactorSheet") as MeshInstance3D
-	var sheet_aabb := sheet.mesh.get_aabb() if sheet != null and sheet.mesh != null else AABB()
-	var sheet_cols := sheet.find_children("*", "CollisionObject3D", true, false) if sheet != null else []
-	t.check("ReactorSheet is beveled spillway chute ArrayMesh with stepped lips and zero colliders",
-		sheet != null and sheet.mesh is ArrayMesh and not (sheet.mesh is PrimitiveMesh)
-		and sheet_aabb.size.y > 0.45 and sheet_cols.is_empty() and sheet.material_override is ShaderMaterial,
-		"aabb=%s cols=%d" % [sheet_aabb, sheet_cols.size()])
-	_check_basis_det_positive("ReactorSheet", w_root)
 	UiTokens.reduced_motion = true
-	var calm_sheet_mat := Reactor._make_sheet_material(Reactor.SHEET_ALPHA, true)
-	t.check("ReactorSheet shader respects UiTokens.reduced_motion",
+	var calm_sheet_mat := Reactor.sheet_material(Reactor.SHEET_ALPHA, true)
+	t.check("the spillway water respects UiTokens.reduced_motion",
 		is_equal_approx(float(calm_sheet_mat.get_shader_parameter("motion")), 0.0))
 	UiTokens.reduced_motion = false
-	driver._close_sheet()
-	w_root.free()
-	fake_warden.free()
 	game.free()
-
-
-class _MockReactorWarden extends RefCounted:
-	var world_root: Node3D
-	var home := Vector3.ZERO
-	var terrain = null

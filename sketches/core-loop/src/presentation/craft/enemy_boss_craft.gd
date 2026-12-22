@@ -358,10 +358,10 @@ static func brindle_armour_material(base_color: Color) -> StandardMaterial3D:
 
 
 static func quench_vent_material() -> ShaderMaterial:
-	var mat := craft_shader_material("quench_vent", "plasma_conduit_core", Palette.CHARCOAL, Palette.VERDIGRIS, 0.78, 0.32, Palette.ARC, 1.45)
-	mat.set_shader_parameter("base_specular", 0.12)
-	mat.set_shader_parameter("emissive_pulse_speed", 1.1)
-	mat.set_shader_parameter("emissive_pulse_amount", 0.12)
+	var mat := craft_shader_material("quench_vent", "plasma_conduit_core", Color("101518"), Color("18242a"), 0.24, 0.18, Palette.ARC, 0.72)
+	mat.set_shader_parameter("base_specular", 0.65)
+	mat.set_shader_parameter("emissive_pulse_speed", 0.8)
+	mat.set_shader_parameter("emissive_pulse_amount", 0.08)
 	return mat
 
 

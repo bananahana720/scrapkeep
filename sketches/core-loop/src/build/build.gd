@@ -1427,6 +1427,8 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 	if cur_stage != _stage_pay_stage:
 		_stage_pay_stage = cur_stage
 		_stage_pay_cached = float(ctx.flow.stage_def().get("kill_scrap", 1.0))
+	if ctx.terrain != null and ctx.terrain.has_method("loot_point"):
+		at = ctx.terrain.loot_point(at, ctx.player.ball_position())
 	var amount := int(round(scrap_value * sheet.kill_scrap * _stage_pay_cached)) if not scrapless() else 0
 	if ctx.run.override_on("double_packs_scrap") and kind not in ["warden", "vault"]:
 		amount *= 2
@@ -1674,8 +1676,11 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
-	_open_dear_ring(offers, stage)
-	ctx.events.reward_offered.emit(offers)
+	# Arm the crossings immediately, even for a very fast last hit.
+	gates.visible = ctx.flow.presenting_gates()
+	if gates.visible:
+		_open_dear_ring(offers, stage)
+		ctx.events.reward_offered.emit(offers)
 	for offer in offers:
 		if offer["part_id"] in quick:
 			ctx.events.quick_break.emit(stage, clock.fight_seconds(), offer["at"])
@@ -1961,6 +1966,10 @@ func _physics_process(delta: float) -> void:
 		var out_dt := delta * 6.0 if horde_out else delta
 		if ctx.run.armor_mode:
 			_step_armor(ball, out_dt)
+		if gates.is_open() and not gates.visible and ctx.flow.presenting_gates():
+			gates.visible = true
+			_open_dear_ring(gates.offers, ctx.flow.stage())
+			ctx.events.reward_offered.emit(gates.offers)
 		if gates.step(ball, _heading()):
 			ctx.events.reward_offered.emit(gates.offers)
 	_step_elements(ball, delta)

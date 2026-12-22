@@ -17,7 +17,6 @@ import _canal_common as c  # noqa: E402
 from _canal_common import TAU, V, g, kit, mix, noise, shade  # noqa: E402
 
 RECIPE = "canal_gallery_shutter.py"
-TEAL_EDGE = (1.0, 1.0, 0.98)
 HALF = 1.68
 SLATS = 14
 FOOT, HEAD = 0.34, 4.42
@@ -47,12 +46,12 @@ def slat(b, i, x0, x1, bend=None, ragged=None, n=7):
         if seg < 0 or seg >= n:
             return c.IRON_EDGE
         if side == 1:
-            return TEAL_EDGE
+            return c.IRON_EDGE
         if side == 3 or side == 4:
-            return kit.TEAL_DARK
-        return shade(kit.TEAL, 0.92 + 0.16 * noise("slat", i, seg // 3))
+            return c.PLATE_DARK
+        return shade(c.PLATE, 0.92 + 0.16 * noise("slat", i, seg // 3))
 
-    c.loft(b, "teal_paint", rings, paint)
+    c.loft(b, "sluice_iron", rings, paint)
 
 
 def bottom_bar(b):
@@ -84,7 +83,7 @@ def frame(b, boxes):
                    if noise("guide", side, k) > 0.6 else None, drip_color=c.RUST)
     # The head box the curtain rolls into, its end cheeks and the straps round it.
     with boxes.around(b, "head_box"):
-        c.slab(b, "teal_paint", (-1.9, 4.4, -0.34), (1.9, 5.0, 0.34), kit.TEAL_DARK, chamfer=0.14, edge=TEAL_EDGE)
+        c.slab(b, "sluice_iron", (-1.9, 4.4, -0.34), (1.9, 5.0, 0.34), c.PLATE_DARK, chamfer=0.14, edge=c.IRON_EDGE)
         for side in (-1, 1):
             x0, x1 = sorted((side * 1.88, side * 2.0))
             c.slab(b, "sluice_iron", (x0, 4.34, -0.38), (x1, 5.0, 0.38), c.IRON, chamfer=0.03, edge=c.IRON_EDGE)
@@ -173,7 +172,7 @@ def torn():
             jag = [(noise("e", n, s, k) - 0.5) * 0.3 if s in (0, 4) else 0.0 for k in range(4)]
             corners = [side * -0.14, side * 0.14, side * 0.07 + V(0, 0.07, 0), side * -0.07 + V(0, 0.07, 0)]
             rings.append([mid + q + axis * jag[k] for k, q in enumerate(corners)])
-        c.loft(b, "teal_paint", rings, lambda seg, sd, n=n: TEAL_EDGE if sd == 2 else shade(kit.TEAL, 0.95))
+        c.loft(b, "sluice_iron", rings, lambda seg, sd, n=n: c.IRON_EDGE if sd == 2 else shade(c.PLATE, 0.95))
         b.done(origin=(x, y, z), parent=root)
     wheel(root, boxes)
     c.ship(root, "gallery_shutter_torn", "gate", RECIPE,

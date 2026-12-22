@@ -100,6 +100,7 @@ signal demo_slammed(at: Vector3)
 signal tree_offered(class_id: String, depth: int, choices: Array)
 signal tree_picked(class_id: String, node_id: String, depth: int)
 
+signal rail_fell(rail: Dictionary)
 signal world_fact(kind: String, at: Vector3)
 
 signal hold_started(kind: String, at: Vector3)

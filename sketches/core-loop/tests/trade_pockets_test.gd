@@ -507,7 +507,7 @@ func _kindness_hue(model) -> void:
 	# World 1's other looks: the Brindle arena, the title, the two parks' fog, the camp's lights.
 	var looks := {"arena_look brindle": WorldLook.arena_look("brindle"), "TITLE": WorldLook.TITLE,
 		"park_fog park_dam": WorldLook.park_fog("park_dam"), "park_fog park_flume": WorldLook.park_fog("park_flume"),
-		"CampHub.LIGHT_KINDS": CampHub.LIGHT_KINDS}
+		"CampHub.LIGHTS": CampHub.LIGHTS}
 	for source in looks:
 		for c in _colours_in(looks[source], []):
 			if _in_band(c):

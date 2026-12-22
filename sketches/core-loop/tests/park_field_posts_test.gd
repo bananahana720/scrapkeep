@@ -8,7 +8,7 @@ extends SceneTree
 # (b) every dropped post has a kept post within ANCHOR_POST_M, so the ground it covered stays covered;
 # (c) a field's own posts are untouched: its kept posts are anchor_posts' own, in order, and every one-post field (an
 #     authored anchor such as crown tarn_west_gap_anchor) keeps its post;
-# (d) the crown drops posts (its pairs exist: the positive control), and the drops are pinned per park;
+# (d) the drops are pinned per park, and a field planted over another drops its post (the positive control);
 # (e) the perch tops are the kept posts: every PerchPoints.derive top stands on one.
 # Evidence limit: placement data only; the look is the clip audit's stills.
 
@@ -18,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
 # Posts dropped per park (counted by this test, printed below). The dam has no overlapping fields.
-const DROPPED := {"dam": 0, "flume": 0, "pit": 0, "sinkhole": 0, "islands": 211, "crown": 598}
+const DROPPED := {"dam": 0, "flume": 0, "pit": 0, "sinkhole": 0, "islands": 211, "crown": 0}
 
 var _t := T.new("park_field_posts_test")
 
@@ -29,6 +29,27 @@ func _initialize() -> void:
 
 func _park(name: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_%s.json" % name))
+
+
+func _planted_drops(park: Dictionary) -> int:
+	var twice: Dictionary = park.duplicate(true)
+	for row: Dictionary in park["park_rows"]:
+		if ParkRecipes.is_anchor_field(row):
+			var twin: Dictionary = row.duplicate(true)
+			twin["id"] = "planted_twin"
+			twin["at"][0] = float(twin["at"][0]) + 2.0
+			twice["park_rows"].append(twin)
+			break
+	var rows := ParkRecipes.placed_rows(twice)
+	var zones := ParkRecipes.clear_zones(twice)
+	var kept := ParkRecipes.field_posts(rows, zones)
+	var all := 0
+	var stand := 0
+	for i in rows.size():
+		if ParkRecipes.is_anchor_field(rows[i]):
+			all += ParkRecipes.anchor_posts(rows[i], zones).size()
+			stand += kept.get(i, PackedVector2Array()).size()
+	return all - stand
 
 
 func _run() -> void:
@@ -78,7 +99,8 @@ func _run() -> void:
 		print("park_field_posts_test: %s keeps %d posts, drops %d" % [name, points.size(), dropped.size()])
 		_t.eq("(d) %s posts dropped" % name, dropped.size(), int(DROPPED[name]))
 		if name == "crown":
-			_t.check("(d) the crown's overlapping fields drop posts (the positive control)", dropped.size() > 0)
+			_t.check("the crown has posts to hook and to stand on", points.size() >= 6, str(points.size()))
+			_t.eq("(d) planted: a second field beside a post drops its own", _planted_drops(park), 1)
 			var flat := func(_x: float, _z: float) -> float: return 0.0
 			var tops := PerchPoints.derive(park, flat)
 			var stray := 0

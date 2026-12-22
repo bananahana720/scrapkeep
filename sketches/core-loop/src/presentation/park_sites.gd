@@ -18,8 +18,10 @@ func _init(park_map, ground_at: Callable, stage: int) -> void:
 	map = park_map
 	ground = ground_at
 	_keepouts = SetDressing.keepouts(map, stage)
-	for cage in map.park.get("rescue_rows", []):
-		_keepouts.append({"what": "rescue cage", "points": PackedVector2Array([ParkMap._v2(cage["at"])]), "radius": CAGE_CLEAR, "ride": false})
+	for cage in map.rescue_sites:
+		for part in [["at", "rescue cage"], ["skip", "rescue skip"]]:
+			if cage.has(part[0]):
+				_keepouts.append({"what": part[1], "points": PackedVector2Array([cage[part[0]]]), "radius": CAGE_CLEAR, "ride": false})
 	for row in map.park["park_rows"]:
 		if row["element"] != "ground" and (String(row["stamp"]).is_empty() or maxf(float(row["size"][0]), float(row["size"][2])) <= STAMP_KEEP_M):
 			_bucket(row)

@@ -28,15 +28,11 @@ var cable_pulses: Array = []
 var ruptures: Array = []
 var bursts: Array = []
 var grit: Array[GPUParticles3D] = []
-var subterranean_motes: MultiMeshInstance3D
-var mote_transforms: Array[Transform3D] = []
-var _mote_seeds: Array[Dictionary] = []
 var warning_count := 0
 var active := true
 var _stage_root: Node3D
 var _map: RefCounted
 var _shader: Shader
-var _mote_shader: Shader
 var _lamp_materials := {}
 var _player
 var _ctx
@@ -64,7 +60,7 @@ func prepare(stage_root: Node3D, map: RefCounted) -> void:
 		_warn_once("effect shader missing or malformed; breach covers keep the instant swap")
 
 
-func finish_build(under_rock := true) -> void:
+func finish_build() -> void:
 	if available:
 		for i in 2:
 			var p := FxLibrary.build("dig_grit")
@@ -73,99 +69,7 @@ func finish_build(under_rock := true) -> void:
 			p.emitting = false
 			add_child(p)
 			grit.append(p)
-	if under_rock:
-		_build_subterranean_motes()
 	Kit.follow_quality(self)
-
-
-func _build_subterranean_motes() -> void:
-	if is_instance_valid(subterranean_motes):
-		return
-	var count := 72
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.instance_count = count
-	mm.mesh = _ash_flake_mesh()
-	var mat := _make_mote_material()
-	var view := MultiMeshInstance3D.new()
-	view.name = "DigSubterraneanMotes"
-	view.multimesh = mm
-	# The shader repeats the same flakes of ash through the whole mine.
-	view.custom_aabb = AABB(Vector3(-900, -180, -900), Vector3(1800, 480, 1800))
-	view.material_override = mat
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 0xD16F
-	_mote_seeds.clear()
-	mote_transforms.clear()
-	for i in count:
-		var origin := Vector3(rng.randf_range(-42.0, 42.0), rng.randf_range(2.0, 24.0), rng.randf_range(-42.0, 42.0))
-		# Burnt-out ash, a few flakes paler than the rest; nothing in the air gives light.
-		var col := Color(0.46, 0.42, 0.37, 0.9) if i % 4 == 0 else Color(0.22, 0.19, 0.17, 0.9)
-		var speed := rng.randf_range(0.28, 0.75)
-		var phase := rng.randf_range(0.0, TAU)
-		var axis := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
-		var size := rng.randf_range(0.07, 0.17)
-		_mote_seeds.append({"origin": origin, "speed": speed, "phase": phase, "axis": axis, "size": size})
-		var xf := _flake_at(_mote_seeds[i], origin, phase)
-		mote_transforms.append(xf)
-		mm.set_instance_transform(i, xf)
-		mm.set_instance_color(i, col)
-	add_child(view)
-	subterranean_motes = view
-
-
-func _make_mote_material() -> ShaderMaterial:
-	if _mote_shader == null:
-		_mote_shader = Shader.new()
-		_mote_shader.code = """shader_type spatial;
-render_mode cull_disabled, blend_mix, depth_draw_opaque;
-
-void vertex() {
-	// Wrap only when a flake has shrunk away. Nearby flakes stay in world space as the rider passes.
-	vec3 cell = vec3(84.0, 34.0, 84.0);
-	vec3 offset = (MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD - vec3(0, 6, 0)) / cell;
-	vec3 repeat_offset = floor(offset + .5);
-	vec3 edge = abs(offset - repeat_offset);
-	VERTEX *= 1.0 - smoothstep(.34, .50, max(edge.x, max(edge.y, edge.z)));
-	MODELVIEW_MATRIX[3].xyz -= mat3(VIEW_MATRIX) * (repeat_offset * cell);
-}
-
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
-	ALPHA = COLOR.a;
-}
-"""
-	var mat := ShaderMaterial.new()
-	mat.shader = _mote_shader
-	return mat
-
-
-# A torn, slightly folded flake one metre across: seven uneven corners, so it never reads as a
-# diamond or a square.
-static func _ash_flake_mesh() -> ArrayMesh:
-	var reach: Array[float] = [0.55, 0.28, 0.47, 0.2, 0.5, 0.36, 0.26]
-	var rim: Array[Vector3] = []
-	for i in reach.size():
-		var turn := TAU * float(i) / float(reach.size())
-		rim.append(Vector3(cos(turn), sin(turn), 0.0) * reach[i] + Vector3(0.0, 0.0, 0.07 if i % 3 == 0 else -0.04))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in rim.size():
-		var a: Vector3 = rim[i]
-		var b: Vector3 = rim[(i + 1) % rim.size()]
-		var face := a.cross(b).normalized()
-		for corner in [Vector3.ZERO, b, a]:
-			st.set_normal(face)
-			st.add_vertex(corner)
-	return st.commit()
-
-
-static func _flake_at(row: Dictionary, at: Vector3, turn: float) -> Transform3D:
-	return Transform3D(Basis(row["axis"] as Vector3, turn).scaled(Vector3.ONE * float(row["size"])), at)
 
 
 func bind_context(ctx, stage: int) -> void:
@@ -394,24 +298,6 @@ func _tick_wayfinding_fx() -> void:
 			var wave := 0.5 + 0.5 * sin(_clock * 3.8 - float(row["phase"]))
 			s *= (0.86 + 0.28 * wave)
 		node.scale = Vector3(s, s, s)
-	if is_instance_valid(subterranean_motes) and subterranean_motes.multimesh != null:
-		var mm := subterranean_motes.multimesh
-		for i in _mote_seeds.size():
-			var seed_row: Dictionary = _mote_seeds[i]
-			var origin: Vector3 = seed_row["origin"]
-			if calm:
-				var rest_xf := _flake_at(seed_row, origin, float(seed_row["phase"]))
-				mote_transforms[i] = rest_xf
-				mm.set_instance_transform(i, rest_xf)
-				continue
-			var phase: float = float(seed_row["phase"])
-			var speed: float = float(seed_row["speed"])
-			var rise := fposmod(_clock * speed + phase, 14.0)
-			var sway_x := sin(_clock * 0.9 + phase) * 0.9
-			var sway_z := cos(_clock * 0.75 + phase) * 0.9
-			var next_xf := _flake_at(seed_row, origin + Vector3(sway_x, rise, sway_z), phase + _clock * speed * 2.4)
-			mote_transforms[i] = next_xf
-			mm.set_instance_transform(i, next_xf)
 
 
 func _spawn_strut_dust(at: Vector3) -> void:

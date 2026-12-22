@@ -432,6 +432,15 @@ func trail_points() -> Array[Vector3]:
 	return out
 
 
+# Where every piece on the field floats.
+func resting_places() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for item in _items:
+		if is_instance_valid(item):
+			out.append(item.global_position)
+	return out
+
+
 # Where a trail's pieces stand on the ground, in line order. The line is walked in TRAIL_STEP_M steps and measured over
 # the ground it crosses (ground: Callable (x, z) -> height), so a slope keeps the same rolled distance between pieces.
 # The beats keep counting where no piece can stand, and that beat stays empty:
@@ -918,6 +927,29 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	if pulled > 0:
 		_sync_multimeshes()
 	return pulled
+
+
+# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go.
+func carry(drift: Callable, ground: Callable, delta: float) -> int:
+	var moved := 0
+	for item in _items:
+		if not is_instance_valid(item) or _caught.has(item) or (item is PickupItem and (item as PickupItem).is_caught):
+			continue
+		var from: Vector3 = item.global_position
+		var by: Vector3 = drift.call(from) * delta
+		if by.is_zero_approx():
+			continue
+		var lift: float = from.y - float(ground.call(from.x, from.z))
+		var to := Vector3(from.x + by.x, 0.0, from.z + by.z)
+		to.y = float(ground.call(to.x, to.z)) + lift
+		item.global_position = to
+		if item is PickupItem:
+			_move_to_dynamic(item as PickupItem)
+			_mark_mm_dirty(item as PickupItem)
+		moved += 1
+	if moved > 0:
+		_sync_multimeshes()
+	return moved
 
 
 # Folds oldest uncaught non-cache loose panels onto the newest loose panel so draw nodes stay capped without losing rewards.

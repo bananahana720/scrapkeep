@@ -100,7 +100,17 @@ void vertex() {
 #endif
 }
 
+// Paint lies on the ground, so a piece seen from underneath is on the far side of a wall the eye has gone round. The wall
+// is not drawn from there, and its paint must not hang in front of the ball. Upright pieces (fences, curtains) and
+// flight dots are seen from both sides.
+float seen_from_above(vec3 eye_at, vec3 up) {
+	vec3 side = cross(dFdx(eye_at), dFdy(eye_at));
+	float facing = dot(side, up) * (dot(side, eye_at) < 0.0 ? 1.0 : -1.0);
+	return smoothstep(-0.10, -0.02, facing / max(length(side), 1.0e-9));
+}
+
 void fragment() {
+	float above = drive <= 2 && is_fence < 0.5 ? seen_from_above(VERTEX, VIEW_MATRIX[1].xyz) : 1.0;
 	float lead = 0.0;
 	float back_ink = 0.0;
 	if (drive == 1) {
@@ -187,5 +197,5 @@ void fragment() {
 	if (lens_fade <= 0.002) {
 		discard;
 	}
-	ALPHA *= a * lens_fade;
+	ALPHA *= a * lens_fade * above;
 }

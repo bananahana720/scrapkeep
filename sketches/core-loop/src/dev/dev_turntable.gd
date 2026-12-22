@@ -980,7 +980,7 @@ func _cmd_crater(args: Array[String]):
 		"data": {
 			"active": true,
 			"entry_point": [entry.x, entry.y, entry.z],
-			"has_vent": lap.get_node_or_null("Vent") != null,
+			"has_vent": lap.crater.get_node_or_null("Dressing/Vent") != null,
 		},
 	}
 

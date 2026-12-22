@@ -177,7 +177,7 @@ test("plan matches checkpoint commands, optional import and serial wall-clock te
       `--out=${outDir}/bots/completionist-1`,
       "--policy=completionist",
       "--seeds=1",
-      "--table=default",
+      "--table=park",
     ]);
     assert.equal(plan.find((s) => s.kind === "fuzz").args.includes("--seeds=1-200"), true);
     assert.equal(plan.filter((s) => s.kind === "perf").length, 3);
@@ -465,7 +465,7 @@ test("artifact validation rejects missing seeds and hard fuzz violations", async
       path.join(botDir, "runs.ndjson"),
       JSON.stringify({
         run_id: "run",
-        table: "default",
+        table: "park",
         stages: [
           {
             heft_at_engage: 1,
@@ -520,7 +520,7 @@ test("artifact validation rejects retired slice run-log records", async () =>
     );
     assert.throws(
       () => artifacts({ kind: "bot", policy: "skipper", seed: 1, out: outDir }),
-      /missing default run-log record/,
+      /missing park run-log record/,
     );
   }));
 

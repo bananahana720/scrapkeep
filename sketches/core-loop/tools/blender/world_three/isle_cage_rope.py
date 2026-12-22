@@ -1,8 +1,8 @@
 """Islands breakable #6: isle_cage_rope (0.6 x 8.0 x 0.6 m).
 
-The vertical tarred hawser that holds a hanging cage, worn thin in the middle.
-Contains three mutually-exclusive nodes: `Taut` (intact thick rope with bronze thimbles),
-`Frayed` (thinned ragged center with loose strands), and `Cut` (snapped apart top & bottom).
+The vertical tarred hawser that holds a hanging cage.
+Contains two mutually-exclusive nodes: `Taut` (intact thick rope with bronze thimbles)
+and `Cut` (snapped apart top & bottom).
 
 Outputs:
   assets/models/world_three/isle_cage_rope.glb
@@ -33,20 +33,6 @@ def build():
     w3.rope_cyl_uv(taut, "tarred_rope", 0.16, 7.80, 10, (0.0, 4.0, 0.0), color=w3.C_ROPE)
     _add_thimbles(taut)
     w3.finish_pivot(taut, (0.0, 0.0, 0.0), parent=root)
-
-    # Frayed: visibly thinned waist in the middle (y=3.2..4.8) with splayed broken outer strands!
-    frayed = Part("Frayed")
-    w3.rope_cyl_uv(frayed, "tarred_rope", 0.16, 3.30, 10, (0.0, 1.65, 0.0), color=w3.C_ROPE)
-    w3.rope_cyl_uv(frayed, "tarred_rope", 0.075, 1.75, 8, (0.0, 4.00, 0.0), color=w3.C_ROPE_LT)
-    w3.rope_cyl_uv(frayed, "tarred_rope", 0.16, 3.30, 10, (0.0, 6.35, 0.0), color=w3.C_ROPE)
-    for k in range(5):
-        a = k * math.tau / 5
-        w3.rope_poly(frayed, "tarred_rope", [
-            (math.cos(a) * 0.12, 4.82, math.sin(a) * 0.12),
-            (math.cos(a) * 0.28, 4.18, math.sin(a) * 0.28),
-        ], r=0.036, segs=5, color=w3.C_ROPE_LT)
-    _add_thimbles(frayed)
-    w3.finish_pivot(frayed, (0.0, 0.0, 0.0), parent=root)
 
     # Cut: parted cleanly in the middle with two curled snapped tails
     cut = Part("Cut")

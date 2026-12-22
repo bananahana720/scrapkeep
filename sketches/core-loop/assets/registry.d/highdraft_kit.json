@@ -241,9 +241,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar upright pale ash wood)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v",
-    "note": "Pale silvery ash post/mast texture, straight grain strictly upright along V, no plank joints, no metal."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -253,8 +252,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -264,8 +263,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_spar roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -275,9 +274,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam level pale ash wood)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u",
-    "note": "Pale silvery ash beam/lever texture, straight grain strictly level along U, no plank joints, no metal."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -287,8 +285,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -298,8 +296,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (ash_beam roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -309,9 +307,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (weathered pale ash deck planks)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u",
-    "note": "Six weathered pale ash deck planks side by side along U, tarred seams, wooden pegs, footworn middle."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -321,8 +318,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (ash_planks tangent-space normal)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -332,8 +329,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd + src/presentation/highdraft_finishes.gd (ash_planks roughness)",
    "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "u"
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -342,11 +339,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze hammered bronze)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none",
-    "note": "Plain cast hammered bronze, soft overlapping peen marks, subtle green patina in lows, bright worn highs. No panels or rivets."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   },
   {
    "id": "w3_cast_bronze_normal.png",
@@ -354,10 +347,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze tangent-space normal)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none"
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   },
   {
    "id": "w3_cast_bronze_roughness.png",
@@ -365,10 +355,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze roughness)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "none"
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   },
   {
    "id": "w3_tarred_rope_albedo.png",
@@ -376,11 +363,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope laid hemp rope)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v",
-    "note": "Single thick 3-strand laid rope along V, near black tarred valleys with brown hemp strands."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "Original surface built in tools/material_surfaces.py"}
   },
   {
    "id": "w3_tarred_rope_normal.png",
@@ -388,10 +371,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope tangent-space normal)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "Original surface built in tools/material_surfaces.py"}
   },
   {
    "id": "w3_tarred_rope_roughness.png",
@@ -399,10 +379,7 @@
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope roughness)",
-   "provenance": {
-    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
-    "grain": "v"
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "Original surface built in tools/material_surfaces.py"}
   }
  ]
 }

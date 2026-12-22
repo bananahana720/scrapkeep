@@ -142,7 +142,8 @@ func lay_out(terrain, stage: int, class_id: String, rng: RandomNumberGenerator, 
 	var spots: Array = map_obj.ring_spots if map_obj != null and "ring_spots" in map_obj else []
 	if not spots.is_empty():
 		for spot in spots:
-			_add(terrain.drop_point(spot.at.x, spot.at.y, 0.0), spot.facing, held, "", spot.kind, stage)
+			var foot: Vector3 = Vector3(spot.at.x, spot.y, spot.at.y) if spot.has("y") else terrain.drop_point(spot.at.x, spot.at.y, 0.0)
+			_add(foot, spot.facing, held, "", spot.kind, stage)
 		return
 	var want := 1 + stage
 	var beacon: Vector3 = terrain.beacon_point(stage)

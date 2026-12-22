@@ -13,10 +13,9 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const VictoryLap := preload("res://src/world/victory_lap.gd")
 
 # The number of checks this file makes. A run that makes any other number fails.
-const EXPECTED := 114
+const EXPECTED := 113
 const TAIL := 20
 
 var _nodes: Array[Node] = []
@@ -348,7 +347,7 @@ func _bot_column(t) -> void:
 
 
 # W49-MAPS: World 3's story beats are data keyed by landmark kind, each skippable and non-blocking,
-# and every card a beat names exists in LoreRows. 14 checks.
+# and every card a beat names exists in LoreRows. 13 checks.
 func _world_three(t) -> void:
 	for beat in StageBeats.WORLD_THREE_BEATS:
 		var owner_path := String(beat["owner"])
@@ -359,11 +358,10 @@ func _world_three(t) -> void:
 	var ids := func(kind: String) -> Array: return StageBeats.world_three_beats_for_landmark(kind).map(func(b): return b["id"])
 	t.eq("the Hanging Isle has its cold open", ids.call("sky_island"), ["isle_cold_open"])
 	t.eq("the spire holds the rest in order", ids.call("spire"),
-		["crown_cold_open", "golden_dusk_crossfade", "foreman_call_in", "hired_stamp", "free_roll_bowl"])
+		["crown_cold_open", "golden_dusk_crossfade", "hired_stamp", "free_roll_bowl"])
 	var cards := {
 		"isle_cold_open": LoreRows.world_three_cold_open("sky_island").get("id", "?"),
 		"crown_cold_open": LoreRows.world_three_cold_open("spire").get("id", "?"),
-		"foreman_call_in": LoreRows.FOREMAN_CALL_IN["id"],
 		"hired_stamp": LoreRows.HIRED_CEREMONY["id"],
 	}
 	var unresolved := []
@@ -386,5 +384,5 @@ func _world_three(t) -> void:
 		gold_hue > 30.0 and gold_hue < 60.0 and dusk_hue > 220.0 and dusk_hue < 290.0 and clear
 		and is_equal_approx(gold.a, 0.42) and dusk.a == 0.0, "gold %.0f deg a %.2f, dusk %.0f deg a %.2f" % [gold_hue, gold.a, dusk_hue, dusk.a])
 	var free_roll: Dictionary = Worlds.ENDING.get("free_roll", {})
-	t.check("the ending's free roll matches the victory lap's clock",
-		is_equal_approx(float(free_roll.get("seconds", 0.0)), VictoryLap.SECONDS) and free_roll.get("skippable") == true and free_roll.get("blocking") == false, str(free_roll))
+	t.check("the ending's free roll runs no clock and the player may leave it",
+		not free_roll.has("seconds") and free_roll.get("skippable") == true and free_roll.get("blocking") == false, str(free_roll))

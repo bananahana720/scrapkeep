@@ -52,7 +52,7 @@ var _sig_bar := -1.0
 var _sig_glyph := ""
 var _sig_phase := -1
 var _sig_bank := -1.0
-var _sig_chunks := -1
+var _sig_chunks := -1.0
 
 
 func _init() -> void:
@@ -173,10 +173,17 @@ func pips() -> Array:
 	var list: Array = []
 	if not active() or rogue():
 		return list
-	var left: int = _warden.chunks_left()
-	for i in BossPosture.CHUNKS:
+	var own := _asks()
+	var count: Dictionary = own if not own.is_empty() else {"of": _parts(), "left": int(_warden.chunks_left())}
+	var left: int = count.left
+	for i in count.of:
 		list.append({"filled": i < left, "cracked": i == left - 1 and _warden.chunk_cracked()})
 	return list
+
+
+# A fight may count something nearer than its phases, like the crashes left in this one.
+func _asks() -> Dictionary:
+	return _warden.tally() if _warden.has_method("tally") else {}
 
 
 func bar_fraction() -> float:
@@ -297,6 +304,10 @@ static func _stencil_face() -> Font:
 	return UiFonts.face(UiTokens.Hand.ROGUE, true)
 
 
+func shows_guard() -> bool:
+	return not is_instance_valid(_warden) or not _warden.get_meta("guardless", false)
+
+
 func rest_size() -> Vector2:
 	return Vector2(maxf(SIZE.x, name_width() + MARGIN * 2.0), SIZE.y)
 
@@ -339,7 +350,7 @@ func _process(delta: float) -> void:
 	var g := glyph_id()
 	var ph := phase()
 	var bk := snappedf(bank_cap(), 0.01)
-	var ch: int = -1 if rogue() else int(_warden.chunks_left())
+	var ch := -1.0 if rogue() else health()
 	if anim_active or h != _sig_hand or b != _sig_bar or g != _sig_glyph or ph != _sig_phase or bk != _sig_bank or ch != _sig_chunks:
 		_was_active = true
 		_sig_hand = h
@@ -374,11 +385,12 @@ func _draw() -> void:
 	draw_rect(Rect2(line.position, Vector2(line.size.x * health(), line.size.y)), Palette.LEDGER_CREAM)
 	if rogue():
 		return
-	for i in range(1, BossPosture.CHUNKS):
-		var x := line.position.x + line.size.x * i / BossPosture.CHUNKS
+	var parts := _parts()
+	for i in range(1, parts):
+		var x := line.position.x + line.size.x * i / parts
 		draw_line(Vector2(x, line.position.y), Vector2(x, line.end.y), UiDraw.OUTLINE, 3.0)
 	if _warden.chunk_cracked():
-		var at := Vector2(line.position.x + line.size.x * health() - line.size.x * 0.5 / BossPosture.CHUNKS, line.get_center().y)
+		var at := Vector2(line.position.x + line.size.x * health() - line.size.x * 0.5 / parts, line.get_center().y)
 		draw_polyline(PackedVector2Array([at + Vector2(-3.0, -HEALTH_H * 0.5), at + Vector2(3.0, -2.0), at + Vector2(-3.0, 2.0), at + Vector2(3.0, HEALTH_H * 0.5)]), UiDraw.OUTLINE, 3.0, true)
 
 
@@ -386,12 +398,23 @@ func _draw() -> void:
 func health() -> float:
 	if not active():
 		return 0.0
-	return bar_fraction() if rogue() else clampf(float(_warden.chunks_left()) / BossPosture.CHUNKS, 0.0, 1.0)
+	if rogue():
+		return bar_fraction()
+	var left := float(_warden.chunks_left())
+	# A phase that counts its own asks eats its part of the bar one ask at a time.
+	var asks := _asks()
+	if not asks.is_empty() and left > 0.0:
+		left += float(asks.left) / maxf(asks.of, 1.0) - 1.0
+	return clampf(left / _parts(), 0.0, 1.0)
+
+
+func _parts() -> int:
+	return _warden.chunk_count() if _warden.has_method("chunk_count") else BossPosture.CHUNKS
 
 
 # How far its guard is broken, 0 while it is open. And the share of its open time still to run.
 func guard() -> float:
-	return bar_fraction() if active() and not rogue() and not _open() else 0.0
+	return bar_fraction() if active() and not rogue() and shows_guard() and not _open() else 0.0
 
 
 func open_left() -> float:
