@@ -30,44 +30,47 @@ BEZEL_R_IN = 3.74
 HALF_DEPTH = 2.66          # iron end bezel outer edge sits at z = +-2.66 m
 DIAL_Z = 2.28              # flat dial face recessed cleanly behind outer iron rim
 DIAL_R = 3.92              # tucks solidly inside bezel ring (r_in = 3.74 -> overlap 0.18 m!)
-LENS_R = 1.62              # big glowing ocular lens in centre
-LENS_APEX_Z = 3.20         # exact total depth = 6.40 m (z in [-3.20, +3.20])
+RING_R_IN = 2.86           # thick fixed dark-iron lamp bezel ring: wide lens (1.75*1.62=2.84) fills it!
+RING_R_OUT = 3.30
+RING_Z_OUT = 2.82          # proud of dial (2.28) and outer rim (2.66) for strong lamp silhouette!
+CONE_BACK_R = 0.72         # dark recessed cone throat behind shut lens (0.6*1.62=0.97 sits deep inside!)
+CONE_BACK_Z = 1.24
+LENS_R = 1.62              # base lens radius (0.6=0.97 shut, 1.75=2.84 wide!)
+LENS_BASE_Z = 2.30         # flush against fixed ring seat when XY-scaled
+LENS_DOME_H = 0.38         # exact 0.38 m dome protrusion toward ball (inside 0.3..0.4 m spec!)
+LENS_APEX_Z = LENS_BASE_Z + LENS_DOME_H
+LENS_RIBS = 6              # 6 pressed concentric signal-lamp Fresnel ribs (inside 6..8 spec!)
 
 
-def _build_dial_disc(p, z_face, sign_z, radius=DIAL_R, segs=36, thick=0.34):
-    """Closed manifold dial cylinder with planar UVs mapped so 12 o'clock sits at +Y."""
+def _build_dial_disc(p, z_face, sign_z, radius=DIAL_R, r_hole=RING_R_IN - 0.04, segs=36, thick=0.34):
+    """Closed manifold annular dial ring (open centre aperture revealing dark lamp cone & shut lens!)."""
     uv_layer = p.bm.loops.layers.uv.verify()
     z_out = z_face
     z_in = z_face - sign_z * thick
-    ring_out = []
-    ring_in = []
+    ro_out, ro_in, ri_out, ri_in = [], [], [], []
     for i in range(segs):
         a = i * math.tau / segs
-        x = math.cos(a) * radius
-        y = math.sin(a) * radius
-        ring_out.append(p.bm.verts.new(Vector(g(x, y, z_out))))
-        ring_in.append(p.bm.verts.new(Vector(g(x, y, z_in))))
-    # Build dial faces as pure triangles (fan to centre) so common.py's n-gon splitter keeps all UVs!
-    c_out = p.bm.verts.new(Vector(g(0.0, 0.0, z_out)))
-    c_in = p.bm.verts.new(Vector(g(0.0, 0.0, z_in)))
-    f_fronts = []
-    f_backs = []
-    sides = []
+        ca, sa = math.cos(a), math.sin(a)
+        ro_out.append(p.bm.verts.new(Vector(g(ca * radius, sa * radius, z_out))))
+        ro_in.append(p.bm.verts.new(Vector(g(ca * radius, sa * radius, z_in))))
+        ri_out.append(p.bm.verts.new(Vector(g(ca * r_hole, sa * r_hole, z_out))))
+        ri_in.append(p.bm.verts.new(Vector(g(ca * r_hole, sa * r_hole, z_in))))
+    f_fronts, f_backs, sides = [], [], []
     for i in range(segs):
         jn = (i + 1) % segs
         if sign_z < 0:
-            f_fronts.append(p.bm.faces.new((c_out, ring_out[jn], ring_out[i])))
-            f_backs.append(p.bm.faces.new((c_in, ring_in[i], ring_in[jn])))
-            sides.append(p.bm.faces.new((ring_out[i], ring_in[i], ring_in[jn], ring_out[jn])))
+            f_fronts.append(p.bm.faces.new((ri_out[i], ri_out[jn], ro_out[jn], ro_out[i])))
+            f_backs.append(p.bm.faces.new((ri_in[jn], ri_in[i], ro_in[i], ro_in[jn])))
+            sides.append(p.bm.faces.new((ro_out[i], ro_in[i], ro_in[jn], ro_out[jn])))
+            sides.append(p.bm.faces.new((ri_in[i], ri_out[i], ri_out[jn], ri_in[jn])))
         else:
-            f_fronts.append(p.bm.faces.new((c_out, ring_out[i], ring_out[jn])))
-            f_backs.append(p.bm.faces.new((c_in, ring_in[jn], ring_in[i])))
-            sides.append(p.bm.faces.new((ring_in[i], ring_out[i], ring_out[jn], ring_in[jn])))
+            f_fronts.append(p.bm.faces.new((ri_out[jn], ri_out[i], ro_out[i], ro_out[jn])))
+            f_backs.append(p.bm.faces.new((ri_in[i], ri_in[jn], ro_in[jn], ro_in[i])))
+            sides.append(p.bm.faces.new((ro_in[i], ro_out[i], ro_out[jn], ro_in[jn])))
+            sides.append(p.bm.faces.new((ri_out[i], ri_in[i], ri_in[jn], ri_out[jn])))
 
     def _uv_of(v):
-        # Recover Godot (x, y) from Blender (x, -z, y)
         gx, gy = v.co.x, v.co.z
-        # Flip X on the -Z front dial so left/right clock hands & 3/9 stay clockwise to viewer
         u = 0.5 + (-gx if sign_z < 0 else gx) / (2.0 * radius)
         vv = 0.5 + gy / (2.0 * radius)
         return (max(0.0, min(1.0, u)), max(0.0, min(1.0, vv)))
@@ -81,36 +84,115 @@ def _build_dial_disc(p, z_face, sign_z, radius=DIAL_R, segs=36, thick=0.34):
     p.paint(f_fronts + f_backs + sides, "dw_enamel", dw.C_YELLOW)
 
 
-def _build_hand(p, z_face, sign_z, angle_rad):
-    """Stubby heavy clock hand stopped long ago, anchored around the lens collar (zero float)."""
-    z_mid = z_face + sign_z * 0.24
-    # Central hub collar overlapping both lens base and dial surface
-    ring_z(p, "sluice_iron", 1.38, 1.78, 0.34, segs=24, at_g=(0.0, 0.0, z_face + sign_z * 0.14), color=dw.C_BRASS)
-    ca, sa = math.cos(angle_rad), math.sin(angle_rad)
-    # Perpendicular unit vector in XY
-    px, py = -sa, ca
-    # Pointer shaft & bold spade arrow tip extending from r = 1.56 to 3.48 m (clean silhouette from 30 m!)
-    # Use a single closed prism extruded along Z so bevels stay sharp & watertight
-    outline = [
-        (ca * 1.48 + px * 0.36, sa * 1.48 + py * 0.36),
-        (ca * 2.86 + px * 0.26, sa * 2.86 + py * 0.26),
-        (ca * 2.74 + px * 0.52, sa * 2.74 + py * 0.52),
-        (ca * 3.56, sa * 3.56),
-        (ca * 2.74 - px * 0.52, sa * 2.74 - py * 0.52),
-        (ca * 2.86 - px * 0.26, sa * 2.86 - py * 0.26),
-        (ca * 1.48 - px * 0.36, sa * 1.48 - py * 0.36),
+def _build_fresnel_lens(p, slot, radius, z_base, dome_h, segs=24, n_ribs=LENS_RIBS, sign_z=-1.0):
+    """Ship's lamp / railway signal Fresnel lens: convex dome with n_ribs concentric pressed sawtooth
+    prism ridges so light and dark fall crisply across the glass (flat-shaded steps for strong bands)."""
+    # Build radial profile: (r, z_offset) from outer rim (r=radius, 0) up to centre bullseye (0, dome_h)
+    prof = [(radius, 0.0)]
+    for k in range(n_ribs):
+        t0 = k / n_ribs
+        t1 = (k + 0.72) / n_ribs
+        t2 = (k + 1.0) / n_ribs
+        r0 = radius * (1.0 - t0)
+        r1 = radius * (1.0 - t1)
+        r2 = radius * (1.0 - t2)
+        base0 = dome_h * (1.0 - (1.0 - t0) ** 1.75)
+        crest = dome_h * (1.0 - (1.0 - t1) ** 1.75) + 0.058 * (1.0 - 0.25 * t0)
+        trough = dome_h * (1.0 - (1.0 - t2) ** 1.75) - 0.018
+        if k == n_ribs - 1:
+            # Smooth raised bullseye lens cap at centre
+            prof.append((max(0.06, r1), min(dome_h + 0.04, crest + 0.02)))
+        else:
+            prof.append((r1, crest))
+            prof.append((r2, max(base0, trough)))
+    # Build closed lens (front stepped dome + flat rear back-plate 0.14 m behind z_base)
+    rings = []
+    for r, dz in prof:
+        z = z_base + sign_z * dz
+        ring = []
+        for i in range(segs):
+            a = i * math.tau / segs
+            ring.append(p.bm.verts.new(Vector(g(math.cos(a) * r, math.sin(a) * r, z))))
+        rings.append(ring)
+    c_apex = p.bm.verts.new(Vector(g(0.0, 0.0, z_base + sign_z * (dome_h + 0.05))))
+    z_back = z_base - sign_z * 0.14
+    back_ring = [p.bm.verts.new(Vector(g(math.cos(i * math.tau / segs) * radius,
+                                            math.sin(i * math.tau / segs) * radius, z_back)))
+                 for i in range(segs)]
+    c_back = p.bm.verts.new(Vector(g(0.0, 0.0, z_back)))
+    faces = []
+    for ri in range(len(rings) - 1):
+        a0, a1 = rings[ri], rings[ri + 1]
+        for i in range(segs):
+            j = (i + 1) % segs
+            f = p.bm.faces.new((a0[i], a0[j], a1[j], a1[i]) if sign_z > 0 else (a0[j], a0[i], a1[i], a1[j]))
+            f.smooth = False   # Crisp Fresnel prism step highlights & dark bands!
+            faces.append(f)
+    last = rings[-1]
+    for i in range(segs):
+        j = (i + 1) % segs
+        f = p.bm.faces.new((last[i], last[j], c_apex) if sign_z > 0 else (last[j], last[i], c_apex))
+        f.smooth = True
+        faces.append(f)
+        fb = p.bm.faces.new((back_ring[j], back_ring[i], c_back) if sign_z > 0 else (back_ring[i], back_ring[j], c_back))
+        fs = p.bm.faces.new((rings[0][j], rings[0][i], back_ring[i], back_ring[j]) if sign_z > 0
+                            else (rings[0][i], rings[0][j], back_ring[j], back_ring[i]))
+        faces.extend((fb, fs))
+    p.paint(faces, slot, (0.85, 0.98, 0.56))
+
+
+def _build_dark_socket_cone(p, sgn):
+    """Deep dark stepped conical lamp well fixed inside Drum behind the aperture:
+    inner seating shelf at (r=1.62, z=2.16) holds the base lens with zero L35 float,
+    while dropping down behind it to (r=0.72, z=1.24) so the shut lens (0.6) sits in a deep dark hole."""
+    segs = 22
+    stations = [
+        (RING_R_IN + 0.04, sgn * (DIAL_Z + 0.16)),
+        (LENS_R - 0.04, sgn * (LENS_BASE_Z - 0.14)),   # snug dark iron seat touching base lens backplate!
+        (CONE_BACK_R, sgn * CONE_BACK_Z),
     ]
-    # Convert XY outline into Blender matrix (local Z points along Godot Z)
+    rings = []
+    for rad, zz in stations:
+        rings.append([p.bm.verts.new(Vector(g(math.cos(i * math.tau / segs) * rad,
+                                                math.sin(i * math.tau / segs) * rad, zz)))
+                      for i in range(segs)])
+    c_back = p.bm.verts.new(Vector(g(0.0, 0.0, sgn * CONE_BACK_Z)))
+    faces = []
+    for ri in range(len(rings) - 1):
+        a0, a1 = rings[ri], rings[ri + 1]
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append(p.bm.faces.new((a0[i], a0[j], a1[j], a1[i]) if sgn < 0 else (a0[j], a0[i], a1[i], a1[j])))
+    rb = rings[-1]
+    for i in range(segs):
+        j = (i + 1) % segs
+        faces.append(p.bm.faces.new((rb[i], rb[j], c_back) if sgn < 0 else (rb[j], rb[i], c_back)))
+    p.paint(faces, "sluice_iron", (0.045, 0.05, 0.055))
+
+
+def _build_hand(p, z_face, sign_z, angle_rad):
+    """Stubby heavy clock hand anchored cleanly to the OUTER lamp bezel shoulder (never crosses the lens well!)."""
+    z_mid = z_face + sign_z * 0.24
+    ca, sa = math.cos(angle_rad), math.sin(angle_rad)
+    px, py = -sa, ca
+    outline = [
+        (ca * 3.06 + px * 0.26, sa * 3.06 + py * 0.26),
+        (ca * 3.46 + px * 0.24, sa * 3.46 + py * 0.24),
+        (ca * 3.40 + px * 0.46, sa * 3.40 + py * 0.46),
+        (ca * 3.88, sa * 3.88),
+        (ca * 3.40 - px * 0.46, sa * 3.40 - py * 0.46),
+        (ca * 3.46 - px * 0.24, sa * 3.46 - py * 0.24),
+        (ca * 3.06 - px * 0.26, sa * 3.06 - py * 0.26),
+    ]
     m = common.mtx(g(0.0, 0.0, z_mid), (math.pi * 0.5, 0.0, 0.0))
     p.prism("sluice_iron", outline, depth=0.34, matrix=m, color=dw.C_IRON_DK,
             side_slot="sluice_iron", side_color=dw.C_IRON_BRIGHT)
-    # Counterweight stub across hub opposite the pointer (distinct clock silhouette!)
     tail = [
-        (-ca * 1.48 + px * 0.32, -sa * 1.48 + py * 0.32),
-        (-ca * 2.28 + px * 0.44, -sa * 2.28 + py * 0.44),
-        (-ca * 2.52, -sa * 2.52),
-        (-ca * 2.28 - px * 0.44, -sa * 2.28 - py * 0.44),
-        (-ca * 1.48 - px * 0.32, -sa * 1.48 - py * 0.32),
+        (-ca * 3.06 + px * 0.24, -sa * 3.06 + py * 0.24),
+        (-ca * 3.44 + px * 0.34, -sa * 3.44 + py * 0.34),
+        (-ca * 3.68, -sa * 3.68),
+        (-ca * 3.44 - px * 0.34, -sa * 3.44 - py * 0.34),
+        (-ca * 3.06 - px * 0.24, -sa * 3.06 - py * 0.24),
     ]
     p.prism("sluice_iron", tail, depth=0.32, matrix=m, color=dw.C_IRON_DK,
             side_slot="sluice_iron", side_color=dw.C_RUST)
@@ -137,9 +219,20 @@ def build_base():
         # Inner brass/yellow-painted trim ring flanking the enamelled dial
         ring_z(drum, "sluice_iron", 3.66, 3.88, 0.44, segs=32,
                at_g=(0.0, 0.0, sgn * (DIAL_Z + 0.08)), color=dw.C_BRASS)
-        # Raised iron collar framing the central glass eye lens
-        ring_z(drum, "sluice_iron", LENS_R - 0.08, LENS_R + 0.28, 0.48, segs=28,
-               at_g=(0.0, 0.0, sgn * (DIAL_Z + 0.14)), color=dw.C_IRON_DK)
+        # Thick fixed dark-iron ship's lamp bezel ring carrying BOTH shut (0.6) & wide (1.75) lenses!
+        ring_z(drum, "sluice_iron", RING_R_IN, RING_R_OUT, 0.68, segs=32,
+               at_g=(0.0, 0.0, sgn * (RING_Z_OUT - 0.34)), color=dw.C_IRON_DK)
+        # Inner stepped seating lip
+        ring_z(drum, "sluice_iron", RING_R_IN - 0.08, RING_R_IN + 0.14, 0.24, segs=28,
+               at_g=(0.0, 0.0, sgn * (DIAL_Z + 0.12)), color=dw.C_IRON_DK)
+        # 8 bare-metal hex bolts around the fixed lamp bezel ring (built right inside Drum -> 0 extra draws!)
+        for bk in range(8):
+            ba = bk * math.tau / 8.0
+            br = (RING_R_IN + RING_R_OUT) * 0.5
+            hex_bolt_g(drum, "sluice_iron", (math.cos(ba) * br, math.sin(ba) * br, sgn * (RING_Z_OUT + 0.01)),
+                       (0.0, 0.0, sgn), r=0.095, h=0.08, color=dw.C_IRON_BRIGHT if bk % 2 else dw.C_RUST)
+        # Deep dark recessed conical lamp socket behind the shut glass
+        _build_dark_socket_cone(drum, sgn)
         # Heavy arched top spray eyebrow shroud (hinting it is a hooded eye even from 150 m)
         ring_z(drum, "sluice_iron", 4.10, 4.60, 0.56, segs=20,
                at_g=(0.0, 0.0, sgn * (HALF_DEPTH - 0.16)),
@@ -170,10 +263,10 @@ def build_base():
     _build_dial_disc(dial_back, DIAL_Z, sign_z=1.0)
 
     lens_front = Part("Lens_Front")
-    domed_lens_z(lens_front, "dw_eye_glass", LENS_R, -DIAL_Z - 0.04, -LENS_APEX_Z, segs=28, rings=4, sign_z=-1.0)
+    _build_fresnel_lens(lens_front, "dw_eye_glass", LENS_R, -LENS_BASE_Z, LENS_DOME_H, segs=20, n_ribs=LENS_RIBS, sign_z=-1.0)
 
     lens_back = Part("Lens_Back")
-    domed_lens_z(lens_back, "dw_eye_glass", LENS_R, DIAL_Z + 0.04, LENS_APEX_Z, segs=28, rings=4, sign_z=1.0)
+    _build_fresnel_lens(lens_back, "dw_eye_glass", LENS_R, LENS_BASE_Z, LENS_DOME_H, segs=20, n_ribs=LENS_RIBS, sign_z=1.0)
 
     # Stopped clock hands: ~10:12 (tilted up-left from player perspective facing -Z)
     hand_front = Part("Hand_Front")
@@ -190,8 +283,9 @@ def build_base():
     dw.finish_dw(hand_front, (0.0, 0.0, 0.0), parent=root, rust_strength=0.22)
     dw.finish_dw(hand_back, (0.0, 0.0, 0.0), parent=root, rust_strength=0.22)
 
-    # 7 required named nodes -> minimum 7 surfaces (documented exception in registry.d/warden_parts.json).
-    dw.export_dw(root, "dw_eye_drum", max_tris=9000, max_draws=7)
+    # 7 required named nodes -> minimum 7 surfaces (0 extra draws!).
+    # Triangle budget: <= +1500 over original 4908 (= 6408 max).
+    dw.export_dw(root, "dw_eye_drum", max_tris=6408, max_draws=7)
 
 
 def build_detail1():
@@ -215,12 +309,12 @@ def build_detail1():
             nx, ny = math.cos(a), math.sin(a)
             hex_bolt_g(det, "sluice_iron", (nx * 4.49, ny * 4.49, wz), (nx, ny, 0.0), r=0.09, h=0.08,
                        color=dw.C_IRON_BRIGHT)
-        # 6 lens collar cap bolts
-        lz = sgn * (DIAL_Z + 0.37)
+        # 6 outer shoulder cap bolts seated around the fixed lamp bezel ring (clear of aperture!)
+        lz = sgn * (RING_Z_OUT + 0.01)
         for k in range(6):
-            a = k * math.tau / 6.0
-            hex_bolt_g(det, "sluice_iron", (math.cos(a) * 1.74, math.sin(a) * 1.74, lz),
-                       (0.0, 0.0, sgn), r=0.07, h=0.06, color=dw.C_BRASS)
+            a = k * math.tau / 6.0 + math.tau / 12.0
+            hex_bolt_g(det, "sluice_iron", (math.cos(a) * 3.12, math.sin(a) * 3.12, lz),
+                       (0.0, 0.0, sgn), r=0.075, h=0.06, color=dw.C_BRASS)
 
     dw.finish_dw(det, (0.0, 0.0, 0.0), parent=root, rust_strength=0.25)
     dw.export_dw(root, "dw_eye_drum_detail1", max_tris=4000, max_draws=1)
