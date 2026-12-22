@@ -834,7 +834,10 @@ func _step_mast(delta: float) -> void:
 	if mast == null:
 		return
 	var at := _job_place()
-	var place: Dictionary = mast.HANGS.get(String(game.ctx.stages.of(game.run.stage).get("map", "")), {}) if at.is_finite() and not _goal_stop().is_finite() else {}
+	var on_way := _goal_stop().is_finite()
+	if on_way and not game.flow.goal_stop_mast():
+		at = Vector3.INF
+	var place: Dictionary = mast.HANGS.get(String(game.ctx.stages.of(game.run.stage).get("map", "")), {}) if at.is_finite() and not on_way else {}
 	if not place.is_empty():
 		mast.hang_from(place)
 	elif at.is_finite():

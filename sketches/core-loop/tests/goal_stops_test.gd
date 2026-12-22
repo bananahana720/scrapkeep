@@ -9,7 +9,7 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 # ball that lands in a later box has done the earlier ones. A death or a new start begins again.
 
 const FIRST := {"at": [40, -300], "until": [20, -320, 60, -280]}
-const SECOND := {"at": [80, -200], "until": [60, -220, 100, -180]}
+const SECOND := {"at": [80, -200], "until": [60, -220, 100, -180], "mast": true}
 const ALONG := Vector2(150.0, -400.0)
 
 var _t := preload("res://tests/support/t.gd").new("goal_stops_test")
@@ -46,6 +46,7 @@ func _layout() -> void:
 		return not ParkSchema.validate(park).is_empty()
 	_t.check("a layout may name stops", not said.call([FIRST, SECOND]))
 	_t.check("a box with its corners the wrong way round is refused", said.call([{"at": [0, 0], "until": [10, 10, -10, 20]}]))
+	_t.check("a mast is asked for with true or false", said.call([{"at": [0, 0], "until": [-1, -1, 1, 1], "mast": "tall"}]))
 	_t.check("a stop without a box is refused", said.call([{"at": [0, 0]}]))
 
 
@@ -80,8 +81,13 @@ func _run() -> void:
 	var second := Vector2(80.0, -200.0)
 	await _roll_to(ALONG)
 	_t.eq("the lamp shows the first stop", _goal(), first)
+	_game.hud.edge_markers._process(0.1)
+	_t.check("a stop has no mast of its own", not _game.world.goal_mast.visible)
 	await _roll_to(first)
 	_t.eq("then the second", _goal(), second)
+	_game.hud.edge_markers._process(0.1)
+	var mast: Vector3 = _game.world.goal_mast.global_position
+	_t.check("unless the park asks for one", _game.world.goal_mast.visible and Vector2(mast.x, mast.z).distance_to(second) < 20.0)
 	await _roll_to(ALONG)
 	_t.eq("and keeps it when the ball rolls back", _goal(), second)
 

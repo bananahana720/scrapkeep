@@ -1093,6 +1093,10 @@ func goal_stop() -> Vector3:
 	return _stop_at if sealed and not _engaged else Vector3.INF
 
 
+func goal_stop_mast() -> bool:
+	return _stops.wants_mast()
+
+
 func _show_stop() -> void:
 	var at := _stops.at()
 	_stop_at = Vector3(at.x, ctx.terrain.height(at.x, at.y), at.y) if at.is_finite() else Vector3.INF
