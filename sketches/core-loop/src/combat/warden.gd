@@ -44,19 +44,6 @@ const SLAG_LENGTH := 14.0
 const SLAG_WIDTH := 4.0
 const SLAG_SECONDS := 6.0
 const SLAG_WARN := 1.0
-const MELTDOWN_JET_LENGTH := 32.0
-const MELTDOWN_JET_WIDTH := 4.5
-const MELTDOWN_JET_HEIGHT := 20.0
-const MELTDOWN_SPLASH_WARN := 1.25
-const MELTDOWN_SPLASH_PERIOD := 1.15
-const MELTDOWN_OVERHEAT_PULSES := 5
-const MELTDOWN_OVERHEAT_RADIUS := 8.0
-const MELTDOWN_OVERHEAT_WARN := 0.72
-const MELTDOWN_OVERHEAT_PERIOD := 0.50
-const DAM_VENT_RADIUS := 6.5
-const DAM_VENT_HEIGHT := 12.0
-const DAM_VENT_WARN := 0.88
-const DAM_VENT_PERIOD := 3.6
 const SLAG_HOP_HEIGHT := 8.0
 const ADAPT_CYCLE := 8.0
 const CHOIR_RADIUS := 1.6
@@ -112,13 +99,6 @@ var _counter_ring: Node3D
 var _counter_time := 0.0
 var _counter_instance := 0
 var _counter_phase := ""
-var _splash_ring: Node3D
-var _splash_time := 0.0
-var _splash_cool := 1.0
-var _splash_warn := 1.25
-var _splash_overheat := false
-var _splash_instance := 0
-var _splash_phase := ""
 var _since_pulse := INF
 var _discharge: CoreDischarge
 var _look: Node3D
@@ -184,6 +164,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 		global_position = Vector3(global_position.x, terrain.height(global_position.x, global_position.z) + HALF_HEIGHT, global_position.z)
 	home = global_position
 	_build_body()
+	if mount_driver != null and mount_driver.has_method("install"):
+		mount_driver.install(self)
 
 
 func state_name() -> String:
@@ -269,6 +251,8 @@ func family_point() -> String:
 
 
 func family_point_at() -> Vector3:
+	if mount_driver != null and mount_driver.has_method("core_point"):
+		return mount_driver.core_point()
 	var at: Vector3 = global_position + (_kit.point_offset() if _kit != null else Vector3.UP * 4.0)
 	if variant == "choir":
 		at += (Vector3.RIGHT * CHOIR_RADIUS).rotated(Vector3.UP, open_lens * TAU / 3.0)
@@ -372,8 +356,8 @@ func _step_encounter(delta: float) -> void:
 	_step_posture(delta)
 	if family == Roster.SWARM and not _machine_runs():
 		_step_guard(delta)
-	_step_pulse(delta, inside)
-	_step_splash(delta, inside)
+	if not (_is_mounted_dam() or _is_mounted_flume()):
+		_step_pulse(delta, inside)
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
@@ -410,79 +394,6 @@ func _is_mounted_dam() -> bool:
 
 func _is_mounted_flume() -> bool:
 	return spec.get("park_landmark", false) and variant == "meltdown"
-
-
-func _commit_splash() -> void:
-	_cancel_splash()
-	if target == null:
-		return
-	var is_flume := _is_mounted_flume()
-	var is_dam := _is_mounted_dam()
-	if not is_flume and not is_dam:
-		return
-	_splash_time = 0.0
-	if is_flume:
-		_splash_overheat = pulses >= MELTDOWN_OVERHEAT_PULSES
-		_splash_warn = MELTDOWN_OVERHEAT_WARN if _splash_overheat else MELTDOWN_SPLASH_WARN
-		if _splash_overheat:
-			_splash_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, _ball(), MELTDOWN_OVERHEAT_RADIUS, MELTDOWN_JET_HEIGHT)
-		else:
-			var out := _flat_to_ball()
-			var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
-			_splash_ring = Telegraph.lane(world_root, terrain, Threat.Type.LANE, global_position, dir, MELTDOWN_JET_LENGTH, MELTDOWN_JET_WIDTH, MELTDOWN_JET_HEIGHT)
-	else:
-		_splash_overheat = false
-		_splash_warn = DAM_VENT_WARN
-		_splash_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, _ball(), DAM_VENT_RADIUS, DAM_VENT_HEIGHT)
-	_splash_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
-	_attack_serial += 1
-	_splash_instance = _attack_serial
-	_emit_ring_phase(_splash_instance, "W01", PHASE_WINDUP, 0.0, _splash_ring)
-	_splash_phase = PHASE_WINDUP
-
-
-func _step_splash(delta: float, inside: bool) -> void:
-	var is_flume := _is_mounted_flume()
-	var is_dam := _is_mounted_dam()
-	if not is_flume and not is_dam:
-		return
-	var dam_sheet: bool = is_dam and mount_driver != null and mount_driver.has_method("sheet_live") and mount_driver.sheet_live()
-	if staggered() or _dead or target == null or dam_sheet:
-		_cancel_splash()
-		return
-	var period := (MELTDOWN_OVERHEAT_PERIOD if pulses >= MELTDOWN_OVERHEAT_PULSES else MELTDOWN_SPLASH_PERIOD) if is_flume else DAM_VENT_PERIOD
-	if is_instance_valid(_splash_ring):
-		_splash_time += delta
-		_splash_ring.set_progress(_splash_time / _splash_warn)
-		if _splash_time < _splash_warn:
-			return
-		_emit_ring_phase(_splash_instance, "W01", PHASE_STRIKE, 1.0, _splash_ring)
-		_splash_phase = PHASE_STRIKE
-		var ball := _ball()
-		if _splash_ring.contains(ball):
-			deal_big_hit(Vector3.ZERO)
-		_cancel_splash(false)
-		return
-	_splash_ring = null
-	if not inside:
-		return
-	_splash_cool -= delta
-	if _splash_cool <= 0.0:
-		_splash_cool = period
-		_commit_splash()
-
-
-func _cancel_splash(cancel := true) -> void:
-	if _splash_instance > 0:
-		var closing := PHASE_CANCELLED if (cancel or _dead or _splash_phase == PHASE_WINDUP) else PHASE_RECOVER
-		var progress := clampf(_splash_time / maxf(_splash_warn, 0.001), 0.0, 1.0)
-		_emit_ring_phase(_splash_instance, "W01", closing, progress, _splash_ring)
-		_splash_instance = 0
-		_splash_phase = ""
-	if is_instance_valid(_splash_ring):
-		_splash_ring.queue_free()
-	_splash_ring = null
-	_splash_time = 0.0
 
 
 func in_slag(point: Vector3) -> bool:
@@ -578,6 +489,8 @@ func hardpoint_at(index: int) -> Vector3:
 
 
 func anchor_point(point: Vector3, from = null) -> Vector3:
+	if mount_driver != null and mount_driver.has_method("grip_point"):
+		return mount_driver.grip_point()
 	if from is Vector3:
 		var bite := point - global_position
 		_bitten = _nearest_hardpoint(bite if bite.length() > CENTRE_BITE else (from as Vector3) - global_position)
@@ -635,6 +548,10 @@ static func _request_drivers() -> void:
 
 
 func _kind_driver():
+	if _is_mounted_flume():
+		return preload("res://src/combat/warden_flume.gd").new()
+	if _is_mounted_dam():
+		return preload("res://src/combat/warden_dam.gd").new()
 	var path := _driver_path(family)
 	if not ResourceLoader.exists(path):
 		return null
@@ -907,8 +824,12 @@ static func pulse_cycle(at_stage := 0) -> float:
 	return ChallengeDials.floored(PULSE_CYCLE, ChallengeDials.stage_mult("warden.pulse_cycle", at_stage))
 
 
+func chunk_count() -> int:
+	return 3 if _is_mounted_dam() or _is_mounted_flume() else BossPosture.CHUNKS
+
+
 func chunks_lost() -> int:
-	_lost_peak = maxi(_lost_peak, BossPosture.CHUNKS - phase_chunks_left())
+	_lost_peak = maxi(_lost_peak, chunk_count() - phase_chunks_left())
 	return _lost_peak
 
 
@@ -980,7 +901,6 @@ func _pulse() -> void:
 func _exit_tree() -> void:
 	super._exit_tree()
 	_cancel_counter()
-	_cancel_splash()
 	_hook("on_exit", [self])
 	if is_instance_valid(_core_ring):
 		_core_ring.queue_free()
@@ -1269,6 +1189,8 @@ func _apply_posture(result: Dictionary, strike := false) -> void:
 	var was_staggered := _posture.staggered
 	var chunks_before: int = _posture.chunks
 	_posture.apply(result, Engine.get_physics_frames())
+	if _posture.cracked and result.get("crack", false) and _is_mounted_flume():
+		_armed = float(result["dealt"])
 	if _posture.chunks < chunks_before:
 		_discharge.burst(CoreDischarge.Beat.BREAK)
 		_armed = float(result["dealt"])

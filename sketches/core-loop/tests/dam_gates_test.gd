@@ -2,7 +2,7 @@ extends SceneTree
 
 # Rule (port note P6 of LANDMARK-CARDS.md card 1, "Open on each pulse", wardens/reactor.md:100): park_dam's spillway
 # gates, the landmark GLB's gate_l and gate_r leaves, swing open about their own trunnions while the stage-1 reactor's
-# dam_face sheet runs and settle shut after it ends, whether the sheet runs out or the next charge cuts it. Each leaf's
+# dam_face sheet runs and settle shut after it ends, whether the sheet runs out or a broken chunk cuts it. Each leaf's
 # node has its origin on its hinge empty (landmarks.py: gate_l_hinge (-6, 44, -8), gate_r_hinge (6, 44, -8)) and turns
 # about its local X, so the hinge never moves while the lip lifts to the trunnion's height. With no reactor, a reactor
 # on another mounting, or a dead one, they rest shut. The swing is a view only: the leaves carry no collider, and
@@ -12,7 +12,7 @@ const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
 const Terrain := preload("res://src/world/terrain.gd")
-const WardenReactor := preload("res://src/combat/warden_reactor.gd")
+const Winch := preload("res://src/combat/warden_dam.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
@@ -25,7 +25,7 @@ const LIFT_BAND := Vector2(5.5, 7.5)
 class Reactor:
 	extends Node3D
 	var mounting := "dam_face"
-	var mount_driver = WardenReactor.new()
+	var mount_driver = Winch.new()
 	var spec := {}
 	var target = null
 	var dead := false
@@ -102,20 +102,18 @@ func _run() -> void:
 
 	# A pulse: the sheet runs, the leaves open in OPEN_SECONDS and hold.
 	var driver = reactor.mount_driver
-	driver.gates_opened += 1
-	driver.sheet_left = WardenReactor.SHEET_SECONDS
+	driver.count.time = driver.count.COUNT
 	var before := _state(driver)
 	# A control driver stepped the same way with no rig: the posed driver must match it tick for tick.
 	var control := Reactor.new()
-	control.mount_driver.gates_opened = driver.gates_opened
-	control.mount_driver.sheet_left = driver.sheet_left
+	control.mount_driver.count.time = driver.count.time
 	var matched := true
 	var quarter := -1.0
 	var opened_at := -1.0
 	var clock := 0.0
 	while driver.sheet_live():
-		driver.step(reactor, _dt)
-		control.mount_driver.step(control, _dt)
+		driver.count.advance(_dt, 0.0)
+		control.mount_driver.count.advance(_dt, 0.0)
 		rig.pose(driver, _dt)
 		matched = matched and _state(driver) == _state(control.mount_driver)
 		clock += _dt
@@ -123,7 +121,7 @@ func _run() -> void:
 			quarter = rig.angle()
 		if opened_at < 0.0 and is_equal_approx(rig.angle(), DamRig.OPEN_RAD):
 			opened_at = clock
-		if clock >= WardenReactor.SHEET_SECONDS - 4.0 * _dt and clock < WardenReactor.SHEET_SECONDS - 3.0 * _dt:
+		if clock >= driver.count.OPEN - 4.0 * _dt and clock < driver.count.OPEN - 3.0 * _dt:
 			t.near("open through the sheet", rig.angle(), DamRig.OPEN_RAD, 1e-6)
 			for k in rig.leaves.size():
 				var leaf: MeshInstance3D = rig.leaves[k]
@@ -138,7 +136,7 @@ func _run() -> void:
 	control.free()
 
 	# The sheet runs out: shut within CLOSE_SECONDS.
-	var shut_after := _close_time(rig, driver, reactor)
+	var shut_after := _close_time(rig, driver)
 	t.check("the leaves settle shut within CLOSE_SECONDS", shut_after > 0.0 and shut_after <= DamRig.CLOSE_SECONDS + 2.0 * _dt, "%.3f s" % shut_after)
 	_shut("after the sheet the leaves rest shut", rig)
 
@@ -146,24 +144,23 @@ func _run() -> void:
 	var after_rig := _state(driver)
 	rig.pose(driver, _dt)
 	t.eq("posing changes no driver state", _state(driver), after_rig)
-	t.eq("the sheet's cycle is the pulse's", driver.gates_opened, before["gates_opened"])
+	t.eq("one completed cycle", driver.count.turns, before["turns"] + 1)
 
-	# The next charge cuts the sheet short: the leaves start home at once.
-	driver.gates_opened += 1
-	driver.sheet_left = WardenReactor.SHEET_SECONDS
+	# The next hit cuts the sheet short: the leaves start home at once.
+	driver.count.time = driver.count.COUNT
 	for i in int(DamRig.OPEN_SECONDS / _dt) + 2:
-		driver.step(reactor, _dt)
+		driver.count.advance(_dt, 0.0)
 		rig.pose(driver, _dt)
-	driver.on_charge(reactor, 1.0)
-	t.check("a charge ends the sheet", not driver.sheet_live())
+	driver.count.lose_chunk()
+	t.check("a broken chunk ends the sheet", not driver.sheet_live())
 	var was: float = rig.angle()
 	rig.pose(driver, _dt)
 	t.check("a cut sheet starts the leaves home", rig.angle() < was, "%.4f from %.4f" % [rig.angle(), was])
-	shut_after = _close_time(rig, driver, reactor)
+	shut_after = _close_time(rig, driver)
 	t.check("a cut sheet shuts within CLOSE_SECONDS", shut_after <= DamRig.CLOSE_SECONDS + 2.0 * _dt, "%.3f s" % shut_after)
 
 	# A dead reactor leaves them shut, sheet or no sheet.
-	driver.sheet_left = WardenReactor.SHEET_SECONDS
+	driver.count.time = driver.count.COUNT
 	reactor.dead = true
 	for i in 30:
 		rig.pose(rig._driver(), _dt)
@@ -174,10 +171,10 @@ func _run() -> void:
 
 
 # How long the leaves take to close from their pose now, stepping the driver too; -1 if they never do in 3 s.
-func _close_time(rig, driver, reactor) -> float:
+func _close_time(rig, driver) -> float:
 	var clock := 0.0
 	while clock < 3.0:
-		driver.step(reactor, _dt)
+		driver.count.advance(_dt, 0.0)
 		rig.pose(driver, _dt)
 		clock += _dt
 		if rig.angle() == 0.0:
@@ -202,8 +199,7 @@ func _lip(leaf: MeshInstance3D) -> float:
 
 
 func _state(driver) -> Dictionary:
-	return {"gates_opened": driver.gates_opened, "sheet_left": driver.sheet_left, "riding": driver.riding,
-		"rides": driver.rides, "entered": driver.entered_sheet_cycle, "paid_cycle": driver.paid_cycle}
+	return {"turns": driver.count.turns, "time": driver.count.time, "riding": driver.riding}
 
 
 func _v3(a: Array) -> Vector3:

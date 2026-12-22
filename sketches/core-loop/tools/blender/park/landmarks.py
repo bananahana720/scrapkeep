@@ -55,7 +55,7 @@ SKETCH = HERE.parents[2]
 MODELS = SKETCH / "assets/models/park"
 CLASSES = json.loads((SKETCH / "assets/asset_budgets.json").read_text())["classes"]
 HERO, DETAIL = CLASSES["hero_landmark"], CLASSES["detail"]
-SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water")
+SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water", "poured")
 TAU = math.tau
 UP = (0.0, 1.0, 0.0)
 FLUSH = 0.12
@@ -372,12 +372,12 @@ def dam_gate(name, x0, x1):
     return v
 
 
-# The face is one poured arch wall. Within DAM_FLAT of the centre it stands where the fight, the gates and the river
-# need it; outward it sweeps toward the viewer (an arch seen from downstream) and its foot batters out. The collider
-# follows the drawn face. src/presentation/spillway_scenery.gd moves the falls by the same two terms (DAM_SWEEP).
+# The face is one poured arch wall, curved both ways: its foot stands straight along the top of the slope the
+# ball rides, and outside DAM_FLAT of the centre its upper courses lean out toward the viewer. The collider
+# follows the drawn face, row for row.
 DAM_FLAT = 60.0
-DAM_SWEEP = 18.0
-DAM_BATTER = 3.0
+DAM_SWEEP = 22.0
+DAM_LEAN = (36.0, 92.0)
 DAM_FOOT = 29.9
 DAM_LIP = DAM_PLATEAU + 0.3
 WHITE = (1.0, 1.0, 1.0)
@@ -399,12 +399,8 @@ def smooth01(a, b, x):
 
 def dam_sweep(x, y):
     """How far the face at (x, y) stands forward of DAM_FACE_Z."""
-    ax = abs(x)
-    if ax <= DAM_FLAT:
-        return 0.0
-    t = (ax - DAM_FLAT) / (DAM_CANYON - DAM_FLAT)
-    foot = max(0.0, min(1.0, (DAM_PLATEAU - y) / (DAM_PLATEAU - 30.0)))
-    return DAM_SWEEP * t * t + DAM_BATTER * smooth01(DAM_FLAT, 100.0, ax) * foot * foot
+    t = max(0.0, abs(x) - DAM_FLAT) / (DAM_CANYON - DAM_FLAT)
+    return DAM_SWEEP * t * t * smooth01(DAM_LEAN[0], DAM_LEAN[1], y)
 
 
 def face_z(x, y):
@@ -486,28 +482,40 @@ def dam_band():
     return _BAND
 
 
+def dam_apron(e, pieces, lift):
+    """The poured slope under the wall, in the ground's own plane, `lift` metres over it."""
+    step = 2 * DAM_CANYON / pieces
+    for i in range(pieces):
+        x0, x1 = -DAM_CANYON + step * i, -DAM_CANYON + step * (i + 1)
+        for j in range(5):
+            z0, z1 = 4.9 - j * (24.84 / 5), 4.9 - (j + 1) * (24.84 / 5)
+            e.poly([(x0, dam_ramp_y(z0) + lift, z0), (x1, dam_ramp_y(z0) + lift, z0), (x1, dam_ramp_y(z1) + lift, z1),
+                    (x0, dam_ramp_y(z1) + lift, z1)], WHITE, up=(0.0, 0.83, 0.55))
+
+
+def dam_lettering(e, out):
+    y0, y1 = 85.4, 95.0
+    _, tris, width = dam_band()
+    ly = y0 + (y1 - y0) * 0.19
+    for t in tris:
+        e.poly([on_face(-width / 2 + x, ly + y, out) for x, y in t], col("bone"), up=(0.0, 0.0, 1.0))
+
+
 def dam_claim(e, d1):
     """The Fleet's stencil sprayed across the upper face, bone on an oxide band, and the crew's chalk under it."""
     y0, y1 = 85.4, 95.0
-    half, tris, width = dam_band()
+    half = dam_band()[0]
     face_rect(e, -half, half, y0, y1, 0.025, col("oxide"), cuts=48)
-    ly = y0 + (y1 - y0) * 0.19
+    dam_lettering(e, 0.05)
+    # The river people's answer, chalked right under the claim, on open wall between its band and the scuppers.
+    tris, _, high, _ = dam_letters(DAM_CHALK, 5.4)
+    x0, y0 = -half + 9.0, 76.0
+    top = 0.0
     for t in tris:
-        e.poly([on_face(-width / 2 + x, ly + y, 0.05) for x, y in t], col("bone"), up=(0.0, 0.0, 1.0))
-    words = DAM_CHALK.rsplit(" ", 1)
-    _, w0, _, k = dam_letters(words[0], 3.6, size_x=13.0)
-    chalk = col("calcite")
-    x0, y0 = -63.0, 33.0
-    lines = [(words[1], 1.6, 0.0), (words[0], 0.0, 4.6)]
-    right, top = x0, y0
-    for text, dx, dy in lines:
-        tris, w, h, _ = dam_letters(text, scale=k)
-        for t in tris:
-            d1.poly([on_face(x0 + dx + x + 0.18 * y, y0 + dy + y + 0.035 * (x + dx), 0.06) for x, y in t], chalk,
-                    up=(0.0, 0.0, 1.0))
-        right = max(right, x0 + dx + w + 0.18 * h)
-        top = max(top, y0 + dy + h + 0.035 * (w + dx))
-    assert right + 0.8 < DAM_OUTLETS[2][0] - DAM_OUTLETS[2][2] / 2 - 1.6, right
+        line = [(x0 + x + 0.18 * y, y0 + y + 0.035 * x) for x, y in t]
+        top = max(top, *(y for _, y in line))
+        d1.poly([on_face(x, y, 0.06) for x, y in line], col("calcite"), up=(0.0, 0.0, 1.0))
+    assert DAM_SCUPPER_Y + 1.5 < y0 and top < 85.4 - 0.8, top
 
 
 def dam_cornice(e, xs):
@@ -659,7 +667,8 @@ def dam_abutment(e, col_s, sx):
     x0, x1 = sorted((sx * 164.0, sx * 174.0))
     x = sx * 169.0
     y0 = dam_ramp_y(face_z(x, 30.0) + 3.0) - 0.6
-    for ya, yb, out, pad in ((y0, 70.0, 3.0, 0.0), (70.0, 106.0, 2.6, 0.0)):
+    for ya, yb, out in ((y0, 45.0, 3.0), (45.0, 60.0, 3.0), (60.0, 70.0, 3.0), (70.0, 82.0, 2.6), (82.0, 96.0, 2.6), (96.0, 103.0, 2.6),
+                        (103.0, 106.0, 2.6)):
         ring = lambda y: [(x0, y, face_z(x, y) - 1.0), (x1, y, face_z(x, y) - 1.0), (x1, y, face_z(x, y) + out), (x0, y, face_z(x, y) + out)]
         for s, c in ((e, WHITE), (col_s, col("concrete"))):
             s.ring_solid(ring(ya), ring(yb), c)
@@ -667,10 +676,11 @@ def dam_abutment(e, col_s, sx):
     box(e, (x0 - 0.8, 106.0, z - 1.8), (x1 + 0.8, 107.4, z + 3.4), WHITE)
     box(e, (x0 + 1.0, 107.4, z - 1.0), (x1 - 1.0, 109.0, z + 2.0), WHITE)
     for k in (-1, 0, 1):
+        # Glazed on the tower's own flat front.
         xm = x + 2.6 * k
-        e.poly([(xm - 0.5, 96.0, face_z(x, 96.0) + 2.65), (xm + 0.5, 96.0, face_z(x, 96.0) + 2.65),
-                (xm + 0.5, 103.0, face_z(x, 103.0) + 2.65), (xm - 0.5, 103.0, face_z(x, 103.0) + 2.65)], col("varnish"),
-               up=(0.0, 0.0, 1.0))
+        glass = face_z(x, 96.0) + 2.62
+        e.poly([(xm - 0.5, 96.0, glass), (xm + 0.5, 96.0, glass), (xm + 0.5, 103.0, glass), (xm - 0.5, 103.0, glass)],
+               col("varnish"), up=(0.0, 0.0, 1.0))
 
 
 def dam_drain_adits(e, st):
@@ -690,14 +700,7 @@ def build_dam():
     e, st = base["enamel"], base["steel"]
     fz = DAM_FACE_Z
 
-    # The sloping apron under the wall, in the ground's own plane.
-    for i in range(20):
-        x0, x1 = -DAM_CANYON + 20.0 * i, -DAM_CANYON + 20.0 * (i + 1)
-        for j in range(5):
-            z0, z1 = 4.9 - j * (24.84 / 5), 4.9 - (j + 1) * (24.84 / 5)
-            q = [(x0, dam_ramp_y(z0) + 0.06, z0), (x1, dam_ramp_y(z0) + 0.06, z0), (x1, dam_ramp_y(z1) + 0.06, z1),
-                 (x0, dam_ramp_y(z1) + 0.06, z1)]
-            e.poly(q, WHITE, up=(0.0, 0.83, 0.55))
+    dam_apron(e, 20, 0.06)
 
     xs = dam_columns((-24.0, 0.0, 24.0), 5.0)
     ys = [DAM_FOOT, 37.0, 45.0, 54.0, 64.0, 75.0, 87.0, DAM_LIP]
@@ -709,7 +712,7 @@ def build_dam():
 
     # The collider is the same wall: its face, the ledge on top, its back, foot and two ends.
     cx = dam_columns((), 10.0)
-    cy = [30.5, 48.0, 70.0, DAM_PLATEAU]
+    cy = [30.5] + ys[1:-1] + [DAM_PLATEAU]
     back = -30.0
     for xa, xb in zip(cx, cx[1:]):
         for y0, y1 in zip(cy, cy[1:]):
@@ -823,9 +826,11 @@ def build_dam():
     # Mid and far hold the same outline: the swept wall, its overhang, the outlet houses, the crest and the towers.
     me, ms = mid["enamel"], mid["steel"]
     mx = dam_columns((0.0,), 14.0)
-    dam_face(me, mx, [DAM_FOOT, 50.0, 72.0, DAM_LIP])
+    dam_face(me, mx, [DAM_FOOT, 45.0, 60.0, 75.0, 88.0, DAM_LIP])
     half = dam_band()[0]
     face_rect(me, -half, half, 85.4, 95.0, 0.025, col("oxide"), cuts=24)
+    dam_lettering(me, 0.05)
+    dam_apron(me, 8, 0.25)
     face_strip(me, mx, 98.8, 100.25, -0.2, 1.7, WHITE)
     for x, sill, width in DAM_OUTLETS:
         face_block(me, x - width / 2 - 3.0, x + width / 2 + 3.0, sill + 9.0, sill + 11.6, -0.2, 3.4, WHITE)
@@ -847,6 +852,16 @@ def build_dam():
         for s in (me, far["enamel"]):
             s.ring_solid(octagon(cx_t, cz_t, 6.0, 1.9, DAM_PLATEAU), octagon(cx_t, cz_t, 6.0, 1.9, 138.0), WHITE)
             s.ring_solid(octagon(sx * 70.0, -122.0, 9.0, 2.8, 92.0), octagon(sx * 70.0, -122.0, 8.4, 2.6, 162.0), WHITE)
+        # The belvedere under each cap: an overhanging deck and tall dark windows.
+        for x, z, half, deck in ((cx_t, cz_t, 6.0, 131.0), (sx * 70.0, -122.0, 8.6, 151.0)):
+            me.ring_solid(octagon(x, z, half + 0.5, 2.0, deck), octagon(x, z, half + 0.5, 2.0, deck + 1.0), WHITE)
+            for u in (-0.3, 0.3):
+                # The far pair taper, so their glass leans with the shaft.
+                face = lambda y: z + 0.02 + (half if half == 6.0 else 9.0 - 0.6 * (y - 92.0) / 70.0)
+                ya, yb = deck + 1.8, deck + 5.6
+                me.poly([(x + (u - 0.12) * half, ya, face(ya)), (x + (u + 0.12) * half, ya, face(ya)),
+                         (x + (u + 0.12) * half, yb, face(yb)), (x + (u - 0.12) * half, yb, face(yb))], col("varnish"),
+                        up=(0.0, 0.0, 1.0))
         box(me, (sx * 70.0 - 2.2, 119.6, -114.0), (sx * 70.0 + 2.2, DAM_CREST + 1.2, dam_arch_z(sx * 70.0) - 9.0), WHITE)
         for s in (ms, far["steel"]):
             s.ring_solid(octagon(cx_t, cz_t, 4.6, 1.5, 138.0), octagon(cx_t, cz_t, 2.4, 0.8, DAM_TOP - 0.01), col("copper_dk"))
@@ -872,7 +887,8 @@ def build_dam():
 
     fe = far["enamel"]
     fx = dam_columns((0.0,), 35.0)
-    dam_face(fe, fx, [DAM_FOOT, DAM_LIP])
+    dam_apron(fe, 2, 0.6)
+    dam_face(fe, fx, [DAM_FOOT, 55.0, 80.0, DAM_LIP])
     face_rect(fe, -half, half, 85.4, 95.0, 0.3, col("oxide"), cuts=10)
     for x, sill, width in DAM_OUTLETS:
         face_rect(fe, x - width / 2, x + width / 2, sill, sill + 9.0, 0.3, col("varnish"))
@@ -906,9 +922,9 @@ def build_dam():
 FLUME_DRUM = (230.0, 480.0)
 FLUME_FLOOR = -14.0
 FLUME_WALL = (40.0, 42.0)
-FLUME_TOWER = (300.0, 560.0)
+FLUME_TOWER = (345.0, 600.0)
 FLUME_ANCHOR = (230.0, -2.0, 470.0)
-FLUME_PARAPET = (("W", 462.0, 504.0), ("N", 212.0, 268.0), ("S", 204.0, 238.0))
+FLUME_PARAPET = (("W", 462.0, 504.0), ("N", 212.0, 268.0), ("S", 220.0, 238.0))
 FLUME_LINE_CROSSINGS = ((188.0, 445.0), (189.0, 441.0), (253.0, 438.0))
 
 
@@ -942,7 +958,29 @@ def build_penstock_tower():
         q = (tc[0] + 12.4 * math.sin(a + TAU / 16), 84.9, tc[1] + 12.4 * math.cos(a + TAU / 16))
         beam(st, vadd(p, UP, 1.1), q, 0.1, 0.1, col("iron"), caps=False)
     annulus(ln, tc, 2.0, 3.2, 90.0, 90.06, 16, lambda i: col("lens"), sides=False)
-    frustum(colm, tc, 9.0, 7.0, -1.0, 80.0, 12, col("concrete"))
+    # Tall thin steel lattice lamp mast rising from y=90 to y=122 so the tower reads clearly from the drop-in ridge and >85% of open ground.
+    mast_top = 122.0
+    for i in range(4):
+        a = TAU * (i + 0.5) / 4.0
+        p0 = (tc[0] + 1.3 * math.sin(a), 90.0, tc[1] + 1.3 * math.cos(a))
+        p1 = (tc[0] + 0.45 * math.sin(a), mast_top - 1.5, tc[1] + 0.45 * math.cos(a))
+        beam(st, p0, p1, 0.16, 0.16, col("iron"), caps=False)
+    for k in range(7):
+        y0 = 90.0 + 4.35 * k
+        y1 = min(y0 + 4.35, mast_top - 1.5)
+        r0 = 1.3 - 0.85 * (y0 - 90.0) / (mast_top - 91.5)
+        r1 = 1.3 - 0.85 * (y1 - 90.0) / (mast_top - 91.5)
+        for i in range(4):
+            a0 = TAU * (i + 0.5) / 4.0
+            a1 = TAU * (i + 1.5) / 4.0
+            beam(st, (tc[0] + r0 * math.sin(a0), y0, tc[1] + r0 * math.cos(a0)),
+                 (tc[0] + r0 * math.sin(a1), y0, tc[1] + r0 * math.cos(a1)), 0.10, 0.10, col("iron"), caps=False)
+            beam(st, (tc[0] + r0 * math.sin(a0), y0, tc[1] + r0 * math.cos(a0)),
+                 (tc[0] + r1 * math.sin(a1), y1, tc[1] + r1 * math.cos(a1)), 0.08, 0.08, col("iron_hi"), caps=False)
+    frustum(st, tc, 0.9, 0.9, mast_top - 1.8, mast_top - 1.3, 8, col("iron_hi"))
+    frustum(ln, tc, 0.75, 0.75, mast_top - 1.3, mast_top - 0.2, 8, col("lens"))
+    frustum(st, tc, 0.95, 0.12, mast_top - 0.2, mast_top + 0.6, 8, col("iron_hi"))
+    frustum(colm, tc, 9.0, 7.0, FLUME_FLOOR, 80.0, 12, col("concrete"))
     frustum(colm, tc, 7.0, 11.0, 80.0, 87.0, 12, col("concrete"))
     frustum(colm, tc, 11.0, 10.2, 87.0, 90.0, 12, col("concrete"))
     cx, cz = FLUME_DRUM
@@ -954,7 +992,7 @@ def build_penstock_tower():
     assert grade["yaw_deg"] == 90, "the drum service grade must run east from the liner"
     grade_z = grade["at"][1]
     half_width = grade["size"][2] / 2
-    opening = (grade_z - half_width, grade_z + half_width)
+    opening = (grade_z - half_width, 488.0)
 
     def liner_face(surface, name, out, points, color, skin_inset):
         inward = vscale(F.dir_local(*out), -1.0)
@@ -981,11 +1019,11 @@ def build_penstock_tower():
                 liner_face(e, name, out, pts, shade("concrete", 1.0, (i, j, ord(name)), 0.06), inset)
     for side, a0, a1 in FLUME_PARAPET:
         if side == "W":
-            lo, hi = (cx - 43.8, -0.3, a0), (cx - 42.3, 4.0, a1)
+            lo, hi = (cx - 43.8, FLUME_FLOOR, a0), (cx - 42.3, 4.0, a1)
         elif side == "N":
-            lo, hi = (a0, -0.3, cz + 42.3), (a1, 4.0, cz + 43.8)
+            lo, hi = (a0, FLUME_FLOOR, cz + 42.3), (a1, 4.0, cz + 43.8)
         else:
-            lo, hi = (a0, -0.3, cz - 43.8), (a1, 4.0, cz - 42.3)
+            lo, hi = (a0, FLUME_FLOOR, cz - 43.8), (a1, 4.0, cz - 42.3)
         corners = [L(lo[0], 0, lo[2]), L(hi[0], 0, lo[2]), L(hi[0], 0, hi[2]), L(lo[0], 0, hi[2])]
         outline = [(p[0], p[2]) for p in corners]
         slab(e, outline, lo[1], hi[1], col("concrete"), col("concrete_lt"))
@@ -1001,30 +1039,8 @@ def build_penstock_tower():
                 plo, phi = (a - 0.6, 0.0, cz - 44.1), (a + 0.6, 4.6, cz - 42.0)
             pc = [L(plo[0], 0, plo[2]), L(phi[0], 0, plo[2]), L(phi[0], 0, phi[2]), L(plo[0], 0, phi[2])]
             slab(e, [(p[0], p[2]) for p in pc], plo[1], phi[1], col("concrete_lt"))
-    cols_w = [(cx - 43.0, cz + dz) for dz in (-12.0, 2.0, 16.0)] + [(cx + dx, cz + 43.0) for dx in (-14.0, 2.0, 18.0, 36.0)] + \
-             [(cx + dx, cz - 43.0) for dx in (-22.0, -8.0)] + [(cx + 43.0, cz - 43.0), (cx + 43.0, cz + 43.0), (cx - 43.0, cz + 43.0), (cx - 43.0, cz - 43.0)]
-    for wx, wz in cols_w:
-        p = L(wx, 0.0, wz)
-        box(st, (p[0] - 0.6, 0.0, p[2] - 0.6), (p[0] + 0.6, 18.6, p[2] + 0.6), col("iron"))
+    # Drum kept open to the sky (steel roof trusses and tall perimeter posts removed for fight sightlines).
     ring_pts = [(cx - 43.0, cz - 43.0), (cx + 43.0, cz - 43.0), (cx + 43.0, cz + 43.0), (cx - 43.0, cz + 43.0)]
-    for k in range(4):
-        a, b = ring_pts[k], ring_pts[(k + 1) % 4]
-        beam(st, L(a[0], 17.8, a[1]), L(b[0], 17.8, b[1]), 0.9, 1.6, col("iron"))
-    for k, dx in enumerate((-30.0, -18.0, -6.0, 6.0, 18.0, 30.0)):
-        x = cx + dx
-        z0, z1 = cz - 43.0, cz + 43.0
-        top, bot = 18.6, 14.6
-        beam(st, L(x, top, z0), L(x, top, z1), 0.5, 0.6, col("iron"))
-        beam(st, L(x, bot, z0 + 6.0), L(x, bot, z1 - 6.0), 0.5, 0.6, col("iron"))
-        panels = 12
-        for j in range(panels):
-            za, zb = z0 + (z1 - z0) * j / panels, z0 + (z1 - z0) * (j + 1) / panels
-            ya, yb = (top, bot) if j % 2 == 0 else (bot, top)
-            if (j == 0 and yb == bot) or (j == panels - 1 and ya == bot):
-                ya = yb = top if j == 0 else ya
-            beam(st, L(x, ya, za), L(x, yb, zb), 0.25, 0.25, col("iron_hi"), caps=False)
-    for dz in (-30.0, -10.0, 10.0, 30.0):
-        beam(st, L(cx - 30.0, 18.9, cz + dz), L(cx + 30.0, 18.9, cz + dz), 0.3, 0.3, col("iron_hi"), caps=False)
     for dx in (-16.0, 0.0, 16.0):
         x = cx + dx
         wall = cz - (d0 + (d1w - d0) * 8.0 / 14.0)
@@ -1046,9 +1062,11 @@ def build_penstock_tower():
             exempt["ancient_lens"].poly([p(0.5, a0), p(0.85, a0), p(0.85, a1), p(0.5, a1)], col("lens"), up=out)
 
     me, ms = mid["enamel"], mid["steel"]
-    for k, (y0, y1) in enumerate(((-1.0, 30.0), (30.0, 60.0), (60.0, 80.0), (80.0, 87.0), (87.0, 90.0))):
+    for k, (y0, y1) in enumerate(((FLUME_FLOOR, 30.0), (30.0, 60.0), (60.0, 80.0), (80.0, 87.0), (87.0, 90.0))):
         frustum(me, tc, flume_tower_r(max(y0, 0.0)), flume_tower_r(y1), y0, y1, 16, col("concrete_lt" if k % 2 else "concrete"), caps=(k == 0, k == 4))
     annulus(ms, tc, 9.4, 12.6, 83.4, 83.8, 16, lambda i: col("iron"))
+    frustum(ms, tc, 0.95, 0.45, 90.0, 121.0, 8, col("iron"))
+    frustum(ms, tc, 0.85, 0.15, 121.0, 122.2, 8, col("iron_hi"))
     for name, (along, out) in sides.items():
         pts = []
         for fa, y in ((0.0, FLUME_FLOOR), (1.0, FLUME_FLOOR), (1.0, 0.0), (0.0, 0.0)):
@@ -1064,26 +1082,19 @@ def build_penstock_tower():
         else:
             lo, hi = (a0, cz - 43.8), (a1, cz - 42.3)
         corners = [L(lo[0], 0, lo[1]), L(hi[0], 0, lo[1]), L(hi[0], 0, hi[1]), L(lo[0], 0, hi[1])]
-        slab(me, [(p[0], p[2]) for p in corners], -0.3, 4.0, col("concrete"))
-    for k in range(4):
-        a, b = ring_pts[k], ring_pts[(k + 1) % 4]
-        beam(ms, L(a[0], 17.8, a[1]), L(b[0], 17.8, b[1]), 0.9, 1.6, col("iron"))
-    for dx in (-30.0, -18.0, -6.0, 6.0, 18.0, 30.0):
-        beam(ms, L(cx + dx, 16.6, cz - 43.0), L(cx + dx, 16.6, cz + 43.0), 0.4, 4.0, col("iron"))
-    for wx, wz in cols_w:
-        p = L(wx, 0.0, wz)
-        box(ms, (p[0] - 0.6, 0.0, p[2] - 0.6), (p[0] + 0.6, 18.6, p[2] + 0.6), col("iron"))
+        slab(me, [(p[0], p[2]) for p in corners], FLUME_FLOOR, 4.0, col("concrete"))
+    # Drum mid LOD kept open to the sky (no overhead steel roof trusses or perimeter posts).
 
     fe = far["enamel"]
     frustum(fe, tc, 9.0, 7.0, -1.0, 80.0, 12, col("concrete"), caps=(False, False))
     frustum(fe, tc, 7.0, 11.0, 80.0, 87.0, 12, col("concrete_lt"), caps=(False, False))
     frustum(fe, tc, 11.0, 10.2, 87.0, 90.0, 12, col("concrete"), caps=(False, True))
+    frustum(far["steel"], tc, 0.9, 0.45, 90.0, 122.0, 6, col("iron"))
     for k in range(4):
         a, b = ring_pts[k], ring_pts[(k + 1) % 4]
         spans = [(a, b)] if k != 1 else [(a, (a[0], opening[0])), ((b[0], opening[1]), b)]
         for start, end in spans:
-            beam(fe, L(start[0], 2.0, start[1]), L(end[0], 2.0, end[1]), 1.5, 4.0, col("concrete_lt"))
-        beam(far["steel"], L(a[0], 17.8, a[1]), L(b[0], 17.8, b[1]), 0.9, 1.6, col("iron"))
+            beam(fe, L(start[0], 1.5, start[1]), L(end[0], 1.5, end[1]), 1.5, 5.0, col("concrete_lt"))
 
     s1, s2 = sky.Surf("landmark_penstock_tower_detail1"), sky.Surf("landmark_penstock_tower_detail2")
     for k in range(6):
@@ -1101,10 +1112,7 @@ def build_penstock_tower():
         p0 = (tc[0] + flume_tower_r(80.5) * math.sin(a), 80.5, tc[1] + flume_tower_r(80.5) * math.cos(a))
         p1 = (tc[0] + 11.6 * math.sin(a), 83.3, tc[1] + 11.6 * math.cos(a))
         beam(s1, p0, p1, 0.3, 0.3, col("iron"), caps=False)
-    for dx in (-30.0, -18.0, -6.0, 6.0, 18.0, 30.0):
-        for dz in (-43.0, 43.0):
-            p = L(cx + dx, 16.6, cz + dz * 0.97)
-            box(s1, (p[0] - 0.7, 14.4, p[2] - 0.7), (p[0] + 0.7, 18.8, p[2] + 0.7), col("iron_hi"))
+    # Overhead drum roof truss caps omitted so the drum stays open to the sky.
     for k in range(30):
         y = 2.0 + 2.7 * k
         a = TAU * rnd(k, 3)
@@ -1128,9 +1136,40 @@ def build_penstock_tower():
                 d = d0 + (d1w - d0) * (y - FLUME_FLOOR) / 14.0 - inset - 0.03
                 pts.append((cx + along[0] * aa + out[0] * d, y, cz + along[1] * aa + out[1] * d))
             liner_face(s2, name, out, pts, lerp(col("stain"), col("rust"), rnd(k, ord(name), 5)), inset + 0.03)
-    empties = {"sight_top": (tc[0], 90.0, tc[1]), "beam_root": (tc[0], 90.0, tc[1]), "warden_anchor": L(*FLUME_ANCHOR)}
+    # Exit river sluice gate frame and two dry closed leaves at x = 312 (clear of reward gates at x = 300) across the 16 m channel (z = 472..488).
+    gx, gz0, gz1, gy_bot, gy_top = 312.0, 472.0, 488.0, -7.0, 6.0
+    gz_mid = 0.5 * (gz0 + gz1)
+    for pz in (gz0 - 1.4, gz1 + 1.4):
+        pc = [L(gx - 2.0, 0.0, pz - 1.4), L(gx + 2.0, 0.0, pz - 1.4), L(gx + 2.0, 0.0, pz + 1.4), L(gx - 2.0, 0.0, pz + 1.4)]
+        slab(e, [(p[0], p[2]) for p in pc], FLUME_FLOOR, gy_top + 1.5, col("concrete_dk"), col("concrete_lt"))
+        slab(colm, [(p[0], p[2]) for p in pc], gy_bot, gy_top + 1.5, col("concrete"))
+    # Vertical steel guide tracks tie the overhead lintel down through the piers to the foundation.
+    for pz in (gz0 - 0.1, gz1 + 0.1):
+        gp = L(gx, 0.0, pz)
+        box(st, (gp[0] - 0.55, FLUME_FLOOR, gp[2] - 0.55), (gp[0] + 0.55, gy_top + 2.0, gp[2] + 0.55), col("iron"))
+    # Concrete sill connecting both piers beneath the closed gate leaves.
+    sc = [L(gx - 1.4, 0.0, gz0 - 1.4), L(gx + 1.4, 0.0, gz0 - 1.4), L(gx + 1.4, 0.0, gz1 + 1.4), L(gx - 1.4, 0.0, gz1 + 1.4)]
+    slab(e, [(p[0], p[2]) for p in sc], FLUME_FLOOR, gy_bot + 0.1, col("concrete_dk"), col("concrete"))
+    # Overhead steel lintel girder spanning the river mouth (well clear of any rolling ball).
+    beam(st, L(gx, gy_top + 0.6, gz0 - 0.5), L(gx, gy_top + 0.6, gz1 + 0.5), 2.0, 2.6, col("iron"))
+    beam(st, L(gx, gy_top + 1.8, gz0 - 0.5), L(gx, gy_top + 1.8, gz1 + 0.5), 0.7, 0.8, col("iron_hi"))
+    gate_l, gate_r = View("gate_l"), View("gate_r")
+    hinge_l = L(gx, -1.0, gz0)
+    hinge_r = L(gx, -1.0, gz1)
+    for leaf_view, za, zb, hinge in ((gate_l, gz0 - 0.4, gz_mid - 0.01, hinge_l), (gate_r, gz_mid + 0.01, gz1 + 0.4, hinge_r)):
+        lc = [L(gx - 0.45, 0.0, za), L(gx + 0.45, 0.0, za), L(gx + 0.45, 0.0, zb), L(gx - 0.45, 0.0, zb)]
+        # make_mesh subtracts the node origin (hinge) once; pass landmark-local coords here.
+        slab(leaf_view["steel"], [(p[0], p[2]) for p in lc], FLUME_FLOOR + 1.0, gy_top - 0.2, col("iron"), col("iron_hi"))
+        for ry in (gy_bot + 2.2, gy_bot + 5.2, gy_bot + 8.2, gy_bot + 11.2):
+            p0, p1 = L(gx, ry + 1.0, za + 0.1), L(gx, ry + 1.0, zb - 0.1)
+            beam(leaf_view["steel"], (p0[0], ry + 1.0, p0[2]), (p1[0], ry + 1.0, p1[2]), 0.35, 1.15, col("iron_hi"))
+    empties = {
+        "sight_top": (tc[0], 122.0, tc[1]), "beam_root": (tc[0], 122.0, tc[1]), "warden_anchor": L(*FLUME_ANCHOR),
+        "gate_l_hinge": hinge_l, "gate_r_hinge": hinge_r,
+    }
     empties.update({k: L(*v) for k, v in hp.items()})
-    return {"base": base, "exempt": exempt, "col": colm, "nodes": [], "empties": empties, "mid": mid, "far": far,
+    nodes = [(gate_l, hinge_l), (gate_r, hinge_r)]
+    return {"base": base, "exempt": exempt, "col": colm, "nodes": nodes, "empties": empties, "mid": mid, "far": far,
             "shells": (s1, s2), "shell_slot": "enamel", "clear": CLEAR}
 
 
@@ -1219,6 +1258,23 @@ def pit_back():
     return [((f[0], -2.0, f[2]), (t[0], PIT_DECK_Y, t[2])) for f, t in zip(feet, tops)]
 
 
+def pit_footings(drawn, solid):
+    """A poured pedestal under each leg and back strut, the same block drawn and solid."""
+    flat = ((1.0, 0.0, 0.0), UP, (0.0, 0.0, 1.0))
+    blocks = [(pit_leg(i, -7.0), 1.65, 1.65, flat, -9.8, -6.4) for i in range(4)]
+    for f, t in pit_back():
+        along = sky.norm((t[0] - f[0], 0.0, t[2] - f[2]))
+        c = vlerp(f, t, (0.6 - f[1]) / (t[1] - f[1]))
+        blocks.append((c, 1.75, 1.9, ((-along[2], 0.0, along[0]), UP, along), -0.8, 1.4))
+    for c, hw, hl, axes, y0, y1 in blocks:
+        step = y1 - 0.35
+        for s in (drawn, solid):
+            obox(s, (c[0], (y0 + step) / 2, c[2]), (hw, (step - y0) / 2, hl), axes, col("concrete_dk" if s is drawn else "concrete"))
+            rings = []
+            for y, inset in ((step, 0.0), (y1, 0.2)):
+                rings.append([vadd(vadd((c[0], y, c[2]), axes[0], sx * (hw - inset)), axes[2], sz * (hl - inset))
+                              for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+            s.ring_solid(rings[0], rings[1], col("concrete"))
 def _hoist_pt(c, ax, aw, lx, ly, lw):
     return vadd(vadd(vadd(c, ax, lx), aw, lw), UP, ly)
 
@@ -1602,6 +1658,8 @@ def build_headframe():
         lattice(st, a, b, 1.4, 0.9, 16, iron)
         c0, c1 = pit_leg(i, PIT_FOOT_Y), pit_leg(i, PIT_DECK_Y)
         beam(colm, c0, c1, 2.8, 2.8, iron)
+    pit_footings(base["poured"], colm)
+    pit_footings(mid["poured"], sky.Surf("unused"))
     levels = [-2.0, 14.0, 30.0, 46.0, 62.0, 78.0, 94.0, PIT_DECK_Y - 0.5]
     for k in range(len(levels) - 1):
         y0, y1 = levels[k], levels[k + 1]

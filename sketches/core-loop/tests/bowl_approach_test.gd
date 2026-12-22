@@ -18,7 +18,7 @@ const Posts := preload("res://src/world/survey_posts.gd")
 
 const RUN_SEED := 7
 const EYE_M := 3.0
-const EXPECTED_CHECKS := 40
+const EXPECTED_CHECKS := 42
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("bowl_approach_test")
@@ -65,6 +65,11 @@ func _pure() -> void:
 	var tilted := func(x: float, _z: float) -> float: return x * 0.8
 	var off: Dictionary = Approach.plan(line, [], [], tilted)
 	_t.check("nothing stands on ground that falls away to the side", off["bridge"].is_empty() and off["racks"].is_empty(), "0.8 m a metre across")
+	# A bank a ball can ride but a crate would hang off: the line runs on, the loose things wait for the flat.
+	var bank := func(_x: float, z: float) -> float: return maxf(0.0, z - 800.0) * 0.4
+	var waits: Dictionary = Approach.plan(line, [], [], bank)
+	_t.check("racks and crates stand on level ground, never on a bank", not waits["racks"].is_empty() and waits["racks"].all(
+		func(rack) -> bool: return rack["crates"][2].z <= 800.0 and rack["rack"].z <= 800.0), "%d racks" % waits["racks"].size())
 	# A 2.2 m ledge across the line: no piece stands over it.
 	var ledge := func(_x: float, z: float) -> float: return 2.2 if z >= 950.0 else 0.0
 	var stepped: Dictionary = Approach.plan(line, [], [], ledge)
@@ -73,6 +78,13 @@ func _pure() -> void:
 		over = over or (rack["crates"][0].z < 950.0 and rack["crates"][2].z >= 950.0)
 	over = over or (not stepped["bridge"].is_empty() and absf(stepped["bridge"]["at"].z - 950.0) <= Approach.PLATE_DEEP_M)
 	_t.check("no piece stands over a ledge", not over and stepped["racks"].size() == Approach.RACKS, "%d racks" % stepped["racks"].size())
+	# A machine rolls down the line's last 400 m: nothing loose stands in its lane, and what stands behind it stays.
+	var lanes: Array = Posts.machine_lanes({"pig_rows": [{"run": [[0, 600, 8], [0, 1000, 8]]}]})
+	var shared: Dictionary = Approach.plan(line, [], lanes, _flat)
+	var on_lane := func(at: Vector3) -> bool: return Posts.near(lanes[0], Vector2(at.x, at.z))
+	_t.check("nothing loose stands in a machine's lane", shared["bridge"]["at"].z < 600.0 and not shared["racks"].is_empty()
+		and not shared["racks"].any(func(rack) -> bool: return rack["crates"].any(on_lane) or on_lane.call(rack["rack"]))
+		and plan["racks"].any(func(rack) -> bool: return rack["crates"].any(on_lane)), str(lanes))
 	# The furnace's stand-in: its own place for a near eye; for a far eye, on the same ray and inside the far plane.
 	var home := Vector3(900, 0, 480)
 	var near_eye: Transform3D = Approach.stand_in(home, Approach.FURNACE_REACH_M, Vector3(860, 3, 480), 700.0)

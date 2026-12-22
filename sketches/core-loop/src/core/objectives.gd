@@ -16,7 +16,7 @@ const ROWS := {
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
-	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
+	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
 	"knock_caisson": {"glyph": "cat_damage", "words": "Ram the iron plate"},
 	"boost_tube": {"glyph": "obj_warden", "words": "Boost up the bend"},
 	"hear_tube": {"glyph": "obj_warden", "words": "Listen for the knock"},
@@ -84,9 +84,8 @@ const TAGS := {
 	"cap": "VENT CAP",
 	"cockpit": "COCKPIT",
 	"scooter": "SCOOTER",
-	"sheet": "RIDE UP",
-	"sheet_soon": "WATER SOON",
 	"latch": "HOOK",
+	"bank": "BANK",
 	"shoot": "SHOOT",
 	"core": "CORE",
 	"plate": "RAM",
@@ -218,14 +217,14 @@ static func choose(reading: Dictionary) -> String:
 					return r["job"] if r["job"] in MACHINE_ROWS else "find_warden"
 				if r["job"] in MACHINE_ROWS:
 					return r["job"]
+				if r["mount"] == "dam_face":
+					return "ride_sheet" if r["open"] else ""
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
 					return "line_fight"
 				if r["staggered"]:
 					return "smash_core"
 				if r["struggling"]:
 					return "grow_return"
-				if r["mount"] == "dam_face":
-					return "ride_sheet"
 				return "break_guard"
 			return "break_warden"
 		"gates":

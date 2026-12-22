@@ -773,6 +773,10 @@ func riding_exit() -> bool:
 	return _exit_ride != null
 
 
+func presenting_gates() -> bool:
+	return not riding_exit() or _exit_ride.reveal_in <= 0.0
+
+
 # The water over the dam has the ball right now.
 func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()
@@ -1184,7 +1188,8 @@ func physics_step(delta: float) -> void:
 				beacon.show_progress(beacon.duration * minf(SEALED_CAP, charge))
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead()
-				if beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting)):
+				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
+				if on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting)):
 					_engage()
 				else:
 					_read_sighting(ball)
@@ -1621,7 +1626,7 @@ func objective_text() -> String:
 		"percent": percent,
 		"punch": int(punch_now()),
 		"plating": int(warden_plating()),
-		"hint": stage_def()["warden_hint"],
+		"hint": warden.get_meta("warden_hint", stage_def()["warden_hint"]) if is_instance_valid(warden) else stage_def()["warden_hint"],
 	}
 	match state:
 		STAGE, BEACON:
@@ -1640,7 +1645,7 @@ func objective_text() -> String:
 			return EventKinds.objective("reward_offered")
 		LAUNCH:
 			if riding_exit():
-				return "Ride the river up"
+				return _exit_ride.objective
 			return EventKinds.objective("launched" if _launched else "reward_chosen")
 		BOSS:
 			return _boss_objective()
@@ -1660,6 +1665,6 @@ func _set_state(next: int) -> void:
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
-			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage))
+			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
 	state = next
 	ctx.events.flow_changed.emit(NAMES[next])

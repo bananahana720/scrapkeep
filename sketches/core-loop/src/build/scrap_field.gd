@@ -929,6 +929,29 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
+# Loose pickups drift by `drift` (metres a second, zero where nothing moves them) and stay on the ground as they go.
+func carry(drift: Callable, ground: Callable, delta: float) -> int:
+	var moved := 0
+	for item in _items:
+		if not is_instance_valid(item) or _caught.has(item) or (item is PickupItem and (item as PickupItem).is_caught):
+			continue
+		var from: Vector3 = item.global_position
+		var by: Vector3 = drift.call(from) * delta
+		if by.is_zero_approx():
+			continue
+		var lift: float = from.y - float(ground.call(from.x, from.z))
+		var to := Vector3(from.x + by.x, 0.0, from.z + by.z)
+		to.y = float(ground.call(to.x, to.z)) + lift
+		item.global_position = to
+		if item is PickupItem:
+			_move_to_dynamic(item as PickupItem)
+			_mark_mm_dirty(item as PickupItem)
+		moved += 1
+	if moved > 0:
+		_sync_multimeshes()
+	return moved
+
+
 # Folds oldest uncaught non-cache loose panels onto the newest loose panel so draw nodes stay capped without losing rewards.
 func _fold_panels(host: MeshInstance3D = null) -> void:
 	var loose_total := _panels.size() - _caches.size()

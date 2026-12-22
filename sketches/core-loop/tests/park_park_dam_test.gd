@@ -49,7 +49,7 @@ const WAYMARKS := ["drop_in", "domes_camp", "landmark"]
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const ROLES := {"domes_camp": "online", "rim_cache": "reward", "bench_altar": "risk", "gallery_valve": "hidden"}
 const BEACON := [0, 575]
-const SIGHT_SHARE := 0.7
+const SIGHT_SHARE := 0.8
 # The marked line runs down the canal, 330 m east of the rim cache, so the graph's own sight rule cannot hold for that
 # pocket. _check_rim_cache_sight asks the same rule of the route the cache is seen from, the descent under the Eye.
 const OFF_LINE_SIGHT := ["rim_cache", "sight"]
@@ -65,7 +65,7 @@ const DRESSED := {
 	"outfall_spur": "flume_bent_32", "outfall_crown": "flume_bent_32", "west_break": "flume_bent_32",
 	"west_saddle": "flume_bent_32", "pump_yard_shelf": "flume_bent_32", "intake_headworks": "intake_headworks",
 	"toe_apron": "scatter", "powerhouse_roof_ramp": "scatter", "dam_face_quarter": "scatter",
-	"gate_row_apron": "scatter", "east_rim_bench": "scatter", "corkscrew_slot": "slot_canyon_flow",
+	"gate_row_apron": "scatter", "east_rim_bench": "scatter",
 	"slot_fin_east": "dam_slot_fin_east", "slot_fin_far": "dam_slot_fin_far", "corkscrew_step": "dam_corkscrew_step",
 	"eye_fin_west": "dam_eye_fin_west", "eye_fin_east": "dam_eye_fin_east", "the_eye": "dam_the_eye",
 	"eye_mouth": "dam_eye_mouth", "eye_chute_west": "dam_eye_chute_west", "eye_chute_east": "dam_eye_chute_east",
@@ -77,7 +77,7 @@ const DRESSED := {
 	"pipeline_bridge": "dam_pipeline_bridge", "tailwater_window": "tailwater_window", "canal_lips": "dam_canal_lips",
 	"east_abutment": "dam_east_abutment", "eye_fall_spire_west": "dam_eye_fall_spire_west",
 	"apron_kicker": "dam_apron_kicker", "plunge_pool": "dam_plunge_pool", "powerhouse": "dam_powerhouse",
-	"toe_vent_pits": "dam_toe_vent_pits", "crest_rail": "dam_crest_rail", "intake_deck": "dam_intake_deck",
+	"crest_rail": "dam_crest_rail", "intake_deck": "dam_intake_deck",
 	"intake_chute": "dam_intake_chute", "headrace": "dam_headrace", "headrace_step_1": "dam_headrace_step_1",
 	"headrace_drop_1": "dam_headrace_drop_1", "headrace_step_2": "dam_headrace_step_2",
 	"headrace_drop_2": "dam_headrace_drop_2", "eye_fin_far": "dam_eye_fin_far"}
@@ -139,7 +139,7 @@ func _run() -> void:
 	planted = park.duplicate(true)
 	for row in planted["park_rows"]:
 		if row["id"] == "toe_vent_pits":
-			row["at"] = [180, 430]
+			row["at"] = [172, 440]
 	var vent_misses := pins(planted, lines, graph, cells)
 	t.check("planted vent corner fails corridor clearance", vent_misses.any(func(miss): return String(miss).begins_with("toe_vents_wake corridor clearance:")), str(vent_misses))
 	var closed_cells = ParkGraph.read(BAKED + "/graph.bin")
