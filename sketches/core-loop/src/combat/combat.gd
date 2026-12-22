@@ -3955,6 +3955,7 @@ func _step_cannon(delta: float) -> void:
 	_step_cannon_exposure()
 	_step_cannon_recoil_airborne(delta)
 	_step_cannon_piton()
+	_lane_rolled = minf(_lane_rolled + ctx.player.planar_velocity().length() * delta, Weapons.LOAD_METRES)
 	_track_wake()
 	_step_cannon_paint()
 	if ctx.player.abilities.selected == AbilityState.LINE and ctx.player.abilities.id_of(AbilityState.LINE) == "cannon_lane_charge" and ctx.player.kit.hooked:
@@ -4070,6 +4071,20 @@ func _relic_overdrive(slot: String) -> float:
 	return Relics.overdrive_of(relic_id) if relic_id != "" else 1.0
 
 
+# How full a gun is that loads by rolling, 0 to 1; always full for a gun that does not.
+func lane_load() -> float:
+	return clampf(_lane_rolled / Weapons.LOAD_METRES, 0.0, 1.0) if _knob("lane_load") else 1.0
+
+
+# What a turn makes of a lane: damage, width and reach as factors. The painted lane uses the same ones.
+func _lane_turn() -> Vector3:
+	if _knob("lane_load"):
+		var full := lane_load()
+		return Vector3(lerpf(Weapons.LOAD_DAMAGE.x, Weapons.LOAD_DAMAGE.y, full), lerpf(Weapons.LOAD_WIDTH.x, Weapons.LOAD_WIDTH.y, full),
+			lerpf(Weapons.LOAD_REACH.x, Weapons.LOAD_REACH.y, full))
+	return Vector3(1.0, 1.0, Weapons.KICK_REACH if _knob("lane_kick") else 1.0)
+
+
 func _cannon_lane_plan(reach_base: float, width_mult: float, allow_walk := true) -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var ball: Vector3 = ctx.player.ball_position()
@@ -4133,7 +4148,8 @@ func _step_cannon_paint() -> void:
 		reach_base = float(p.range_m)
 		width_mult = float(p.lock_barrage_width_mult)
 		color = Palette.SLATE
-	var plan := _cannon_lane_plan(reach_base, width_mult, true)
+	var turn := _lane_turn()
+	var plan := _cannon_lane_plan(reach_base * turn.z, width_mult * turn.y, true)
 	var from: Vector3 = plan["centre"]
 	var to: Vector3 = plan["to"]
 	var half: float = float(plan["half"])
@@ -4165,6 +4181,11 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 	var air_lock_overpen: bool = source == "weapon" and bool(shot_desc.get("air_lock_overpen", false))
 	var overpenetrate: bool = source == "weapon" and (bool(shot_desc.get("overpenetrate", false)) or air_lock_overpen)
 	var breaks_props: bool = source == "weapon" and (bool(shot_desc.get("breaks_props", false)) or air_lock_overpen)
+	if source == "weapon":
+		var turn := _lane_turn()
+		damage *= turn.x
+		width_mult *= turn.y
+		reach_base *= turn.z
 	var plan := _cannon_lane_plan(reach_base, width_mult, source == "weapon")
 	var walk_od: float = float(plan["overdrive"])
 	if bool(plan["walked"]):
@@ -4201,6 +4222,11 @@ func _fire_cannon_lane(weapon: String, shot_desc := {}, source := "weapon") -> v
 		_walk = {} if bool(plan["walked"]) else {"end": end, "at": _clock}
 	if source == "weapon":
 		_clear_cannon_paint()
+		if _knob("lane_kick"):
+			ctx.player.push_on(Weapons.KICK_PUSH)
+		elif lane_load() >= 1.0 and _knob("lane_load"):
+			ctx.player.keep_chain()
+		_lane_rolled = 0.0
 	var muzzle: Vector3 = ball + h.heading * MUZZLE
 	volleys += 1
 	last_shot = {"weapon_id": weapon, "from": muzzle, "to": end, "point": point, "blocked": aim["blocked"], "bolts": 0,
@@ -7872,6 +7898,7 @@ var _cannon_recoil_air_grace := 0.0
 var _cannon_piton := {}
 var last_cannon_piton := {}
 var last_cannon_recoil_reset := {}
+var _lane_rolled := 0.0
 
 
 func _reset_w47_h2_state() -> void:

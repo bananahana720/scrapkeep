@@ -218,6 +218,14 @@ const FLY_PULL_LEAD := 0.2
 const LEDGER_KNOCK := EventKinds.IMPACT["ledger"]["knock"]
 const CANNON_LANE_REACH := 26.0
 const LANE_DAMAGE := 30.0
+# A shot that throws the ball on, and what it gives up in reach.
+const KICK_PUSH := 7.0
+const KICK_REACH := 0.55
+# A gun loaded by rolling: metres for a full shot, then damage, width and reach from empty to full.
+const LOAD_METRES := 70.0
+const LOAD_DAMAGE := Vector2(0.4, 4.0)
+const LOAD_WIDTH := Vector2(0.7, 2.4)
+const LOAD_REACH := Vector2(0.6, 2.0)
 const RECOIL_REACH := 16.0
 const RECOIL_DAMAGE := 24.0
 const PLATE_DAMAGE_MIN := 18.0

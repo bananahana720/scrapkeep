@@ -19,6 +19,7 @@ const POLE_TIPS := [Vector3(-1.02, 0.60, 0.58), Vector3(-0.86, 0.63, 0.58), Vect
 var _ctx
 var _shown: Array = []
 var _poles: Array[Node3D] = []
+var _shells: Array[Node3D] = []
 
 
 static func fit(record: Dictionary, context) -> void:
@@ -38,9 +39,13 @@ func poles() -> Array[Node3D]:
 
 func _process(_delta: float) -> void:
 	_show_turns()
+	var combat = _ctx.get("spawner")
+	if combat != null and not _shells.is_empty():
+		var full: float = combat.lane_load() * _shells.size()
+		for i in _shells.size():
+			_shells[i].visible = full >= float(i + 1) - 0.001
 	if _poles.is_empty():
 		return
-	var combat = _ctx.get("spawner")
 	var stock = combat.get("poles") if combat != null else null
 	var left: int = stock.left() if stock != null else _poles.size()
 	for i in _poles.size():
@@ -53,6 +58,7 @@ func _show_turns() -> void:
 		return
 	_shown = tree.turns.duplicate()
 	_poles.clear()
+	_shells.clear()
 	for child in get_children():
 		child.queue_free()
 	for i in _shown.size():
@@ -77,6 +83,10 @@ func _show_turns() -> void:
 				_tag_plate()
 			"circuit_ring":
 				_circuit_ring()
+			"stub_gun":
+				_stub_gun()
+			"shell_rack":
+				_shell_rack()
 
 
 func _pole_rack() -> void:
@@ -194,6 +204,28 @@ func _circuit_ring() -> void:
 	hoop.rings = 20
 	hoop.ring_segments = 8
 	_part(self, hoop, brass, Vector3(-0.85, 0.51, 0.42)).rotation.x = PI * 0.5
+
+
+func _stub_gun() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_box(Vector3(-0.74, 0.44, 0.42), Vector3(0.22, 0.18, 0.20), _dark())
+	_bar(Vector3(-0.80, 0.46, 0.42), Vector3(-1.04, 0.60, 0.42), brass)
+	_drum(Vector3(-0.98, 0.57, 0.42), 0.09, 0.12, brass)
+
+
+# The shells stand up one by one while the gun loads.
+func _shell_rack() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_box(Vector3(-0.85, 0.37, 0.42), Vector3(0.44, 0.05, 0.14), _dark())
+	for i in 4:
+		var shell := CylinderMesh.new()
+		shell.top_radius = 0.012
+		shell.bottom_radius = 0.042
+		shell.height = 0.26
+		shell.radial_segments = 8
+		_shells.append(_part(self, shell, brass, Vector3(-1.01 + 0.107 * i, 0.525, 0.42)))
 
 
 func _bar(from: Vector3, to: Vector3, material: Material) -> void:
