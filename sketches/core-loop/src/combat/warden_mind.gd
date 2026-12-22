@@ -4,6 +4,7 @@ signal island_tilted(degrees: float, away: Vector3)
 signal took_off(from_perch: int, to_perch: int)
 signal landed(perch: int)
 signal knocked_down(at: Vector3)
+signal lightning_at(at: Vector3)
 signal attack_cue(attack: String, seconds: float)
 signal attack_landed(attack: String)
 
@@ -19,6 +20,8 @@ const ARC_RISE := 9.0
 const KNOCK_SECONDS := 1.0
 const CLIMB_SECONDS := 2.0
 const BOWL_DROP := 30.0
+const MARK_M := 9.0
+const MARK_S := 1.15
 const PERCH_OFFSETS := [Vector3.ZERO, Vector3(39.0, 0.0, -67.5), Vector3(-39.0, 0.0, -67.5)]
 const ROWS := {
 	"pulse": {"charge": 2.0, "recovery": 0.0, "cooldown": 4.0},
@@ -78,9 +81,15 @@ func start_relay(warden) -> void:
 	perch_clock = 0.0
 
 
+func strike_ground(hand, ring, scale: float) -> void:
+	lightning_at.emit(ring.center)
+	if ring.contains(hand.target.shown_position()):
+		hand.deal_big_hit(Vector3.UP * 5.0, scale)
+
+
 func charge_allowed(warden) -> bool:
 	if _relay:
-		return not _waiting and phase == "perched" and perch_clock + warden.pulse_telegraph(warden.stage) + 0.05 < _cycle
+		return not _waiting and phase == "perched" and perch_clock + MARK_S + 0.05 < _cycle
 	return _mounting != "spires" or phase == "perched"
 
 

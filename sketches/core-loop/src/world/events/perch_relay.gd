@@ -42,8 +42,14 @@ func start(hand, carry, terrain, rows) -> void:
 	var mark: Vector2 = terrain.map().beacon
 	_center = Vector3(mark.x, terrain.height(mark.x, mark.y), mark.y)
 	mind.took_off.connect(_hop)
+	mind.lightning_at.connect(_aimed)
 	_carry.mark_perch(Vector3.INF)
 	active = true
+
+
+func _aimed(at: Vector3) -> void:
+	if active:
+		bolt.emit(_hand.global_position, at)
 
 
 func _hop(previous: int, next: int) -> void:

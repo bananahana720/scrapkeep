@@ -9,6 +9,11 @@ const T := preload("res://tests/support/t.gd")
 var t := T.new("perch_relay_test")
 
 
+class Roller extends Node3D:
+	func shown_position() -> Vector3:
+		return global_position
+
+
 class Bowl:
 	var beacon := Vector2(0, 470)
 
@@ -42,7 +47,9 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var arena := Node3D.new()
 	root.add_child(arena)
 	arena.add_child(hand)
-	hand.setup(null, bowl, arena, func(): return true, 1.0, spec)
+	var roller := Roller.new()
+	arena.add_child(roller)
+	hand.setup(roller, bowl, arena, func(): return true, 1.0, spec)
 	hand.set_physics_process(false)
 	var mind = hand.mount_driver
 	var relay := Relay.new()
@@ -54,6 +61,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	mind.mount_offset(hand, 30.0)
 	t.check("wait for arrival", mind.phase == "perched" and mind.perch_clock == 0.0)
 	relay.start(hand, carry, bowl, null)
+	_mark(hand, roller, bowl, arena, hz)
 	for tick in range(1, 8 * hz):
 		mind.mount_offset(hand, 30.0 + tick * dt)
 	t.check("no early strike", not relay.source.is_finite())
@@ -90,3 +98,23 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.restore()
 	relay.free()
 	arena.free()
+
+
+func _mark(hand, roller, bowl, arena, hz: int) -> void:
+	var mind = hand.mount_driver
+	var telegraph := preload("res://src/combat/telegraph.gd")
+	var threat := preload("res://src/combat/threat_grammar.gd")
+	var ring := telegraph.ring(arena, bowl, threat.Type.INSTANT, Vector3.ZERO, mind.MARK_M, 3.0)
+	var hits := []
+	hand.hit_player.connect(func(_amount, shove): hits.append([shove, hand.big_scale]))
+	var seconds := ceilf(mind.MARK_S * hz) / hz
+	t.check("visible mark for at least 0.9 seconds", seconds >= 0.9)
+	for speed in [14.0, 24.0]:
+		roller.global_position = Vector3(speed * seconds, 129, 0)
+		mind.strike_ground(hand, ring, 1.0)
+	roller.global_position = Vector3(0, 134, 0)
+	mind.strike_ground(hand, ring, 1.0)
+	t.check("cruise and jump evade", hits.is_empty())
+	roller.global_position = Vector3(0, 129, 0)
+	mind.strike_ground(hand, ring, 1.0)
+	t.check("one marked hit inside", hits == [[Vector3.UP * 5, 1.0]])

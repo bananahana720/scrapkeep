@@ -841,10 +841,14 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		_charge_len = pulse_telegraph(stage)
 		_flaring = lined_hardpoint()
 		_flare_picked = _flaring >= 0
-		_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
+		if spec.get("strike_relay", false):
+			_charge_len = mount_driver.MARK_S
+			_commit_ring(Threat.Type.INSTANT, target.shown_position(), mount_driver.MARK_M, 3.0, Palette.HAZARD)
+		else:
+			_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
+			_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
+			_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		_facts_manage(telegraph())
-		_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
-		_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		if family == Roster.REACTOR and fleet != null:
 			fleet.events().vent_charging.emit(global_position, _charge_len)
 		_hook("on_charge", [self, _charge_len])
@@ -950,8 +954,12 @@ static func pulse_telegraph(at_stage := 0) -> float:
 func _pulse() -> void:
 	var ball := _ball()
 	var ring := telegraph()
-	last_pulse_lifted = ring != null and ring.contains(ball)
-	if last_pulse_lifted:
+	var lightning: bool = spec.get("strike_relay", false)
+	last_pulse_lifted = not lightning and ring != null and ring.contains(ball)
+	if lightning and is_instance_valid(ring):
+		_strike_frames = STRIKE_FRAMES
+		mount_driver.strike_ground(self, ring, ChallengeDials.stage_mult("warden.pulse_damage", stage))
+	elif last_pulse_lifted:
 		target.crowd_control("warden_pulse", Vector3.UP * PULSE_LIFT / get_physics_process_delta_time())
 	if is_instance_valid(_core_ring) and not _dead:
 		_strike_frames = STRIKE_FRAMES
