@@ -290,7 +290,7 @@ func _caption_rows() -> Array:
 	return rows
 
 
-const CAPTION_UP := 280.0
+const CAPTION_UP := 150.0
 const CAPTION_HEIGHT := 80.0
 
 
@@ -299,7 +299,7 @@ func _build_overlay() -> void:
 	_layer.layer = 4
 	add_child(_layer)
 	_word = _label(64, Palette.AMBER, Control.PRESET_CENTER_TOP, 90.0)
-	# The crew's lines above the skill slots.
+	# The crew's lines under the ball. The lap shows no skill slots.
 	_caption = _label(26, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -CAPTION_UP)
 	_caption.offset_left = 120.0
 	_caption.offset_right = -120.0
