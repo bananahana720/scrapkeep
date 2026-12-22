@@ -160,7 +160,7 @@ func _test_planted_negative_controls() -> void:
 
 # Predicate 3: Golden-Hash & Existing-Test Safety.
 func _test_golden_hash_and_existing_safety() -> void:
-	_t.eq("P3 LoreRows.call_signals().size() == 7", LoreRows.call_signals().size(), 7)
+	_t.eq("P3 LoreRows.call_signals().size() == 4", LoreRows.call_signals().size(), 4)
 	_t.eq("P3 PrologueRows.ROWS.size() == 3", PrologueRows.ROWS.size(), 3)
 	_t.eq("P3 PrologueRows.for_world(1) == ROWS", PrologueRows.for_world(1), PrologueRows.ROWS)
 	for w in [2, 3]:

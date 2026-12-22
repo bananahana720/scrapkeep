@@ -328,6 +328,11 @@ func exit_arena() -> void:
 	phase = 0
 
 
+# The next run has not beaten this boss.
+func forget_run() -> void:
+	state = IDLE
+
+
 func _on_flow_changed(flow_state: String) -> void:
 	if flow_state in ["title", "class_select", "summary"]:
 		_drop_preparation()
