@@ -18,9 +18,10 @@ const vec3 SILT = vec3(0.128, 0.108, 0.070);
 const vec3 STILL = vec3(0.022, 0.052, 0.036);
 // A river that runs clear over sand: dark olive. Teal is the player's.
 const vec3 OLIVE = vec3(0.040, 0.052, 0.022);
-// A flood carries the red banks with it. Its troughs are darker than wet wood, and light only gets through its crests.
-const vec3 FLOOD_DEEP = vec3(0.026, 0.020, 0.017);
-const vec3 FLOOD_LIT = vec3(0.098, 0.070, 0.055);
+// A flood carries the red banks with it. In its troughs it is darker than dry wood, but silt throws light back
+// even in the shade. Light gets through its crests.
+const vec3 FLOOD_DEEP = vec3(0.050, 0.037, 0.030);
+const vec3 FLOOD_LIT = vec3(0.146, 0.108, 0.090);
 const vec3 CREAM = vec3(0.86, 0.83, 0.77);
 // Thin foam on a flood is more silt than air.
 const vec3 SCUM = vec3(0.330, 0.255, 0.195);
@@ -222,7 +223,8 @@ WaterFace water_face(WaterRun w, mat3 frame, vec3 vertex, vec3 view, vec2 screen
 	f.albedo = mix(silt * (1.0 - through) * (1.0 - mirror), foam, f.white);
 	f.emission = bottom * through * (1.0 - mirror) * (1.0 - f.white);
 	f.mirror = hit;
-	f.rough = mix(mix(0.07, 0.30, far) + 0.22 * (1.0 - w.gloss), 0.85, f.white);
+	// Foam that is still being thrown is soaked and shines. Foam that has settled is dull.
+	f.rough = mix(mix(0.07, 0.30, far) + 0.22 * (1.0 - w.gloss), mix(0.85, 0.42, w.coarse), f.white);
 	f.specular = mix(0.5 * w.gloss, 0.25, f.white);
 	f.back = foam * f.white * 0.25;
 	return f;

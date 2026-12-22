@@ -10,6 +10,10 @@ var t := T.new("water_burst_test")
 
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var water := WaterBurst.new()
 	root.add_child(water)
 	water.set_process(false)

@@ -63,10 +63,11 @@ void fragment() {
 	if (part == 2) {
 		float blot = texture(water_foam, vec2(cos(UV.x * TAU), sin(UV.x * TAU)) * UV.y * 0.9 + luck).r;
 		float wet = smoothstep(0.04, 0.25, age) * (1.0 - smoothstep(dries_s * 0.35, dries_s, age + blot * dries_s * 0.4));
-		ALBEDO = FLOOD_DEEP * 0.7;
-		ROUGHNESS = 0.14;
-		SPECULAR = 0.5;
-		ALPHA = 0.66 * wet * smoothstep(0.0, 0.10, 1.0 - UV.y - (0.30 * blot)) * shown;
+		// A wet floor is a darker floor. A strong gloss would turn it into a pale plate.
+		ALBEDO = FLOOD_DEEP * 0.35;
+		ROUGHNESS = 0.32;
+		SPECULAR = 0.25;
+		ALPHA = 0.74 * wet * smoothstep(0.0, 0.10, 1.0 - UV.y - (0.30 * blot)) * shown;
 	} else {
 		float clock = age * runs;
 		vec2 at = vec2((along_m - clock * JET_MPS * (part == 0 ? 1.0 : 0.3)) / 7.0 + luck, UV.x * (part == 0 ? 3.0 : 6.0));

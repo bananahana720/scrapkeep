@@ -84,6 +84,7 @@ func _run() -> void:
 		return
 	terrain.finish_scatter(stage)
 	game.presentation.park_props.finish()
+	await _sites_stand()
 	game.ctx.calm = true
 	game.run.set_max_hp(999999.0)
 	game.player.source = Intent.Scripted.new()
@@ -197,6 +198,9 @@ func _serve(terrain) -> void:
 # flood <front> <ball> [up the wall] [turn] [spans]   a still of the Flume's flood: metres along the trough of its front and
 #                                 of the ball, degrees up the wall and to look aside, and how many spans are down already
 # ride <front> <ball> <mps> [shots] [ticks between]   the same flood, running, from a ball that rolls: rideNNa.jpg, b, c
+# stage <n>                       goes to another park and waits until it stands
+# climb <x> <mps> <turn> <from s> <s between> <shots>   rides the river out of this park as a player does, the lens turned
+#                              this many degrees from the way ahead: climbNNa.jpg, b, c, with place and speed
 # dash <x> <z> <heading> <mps> [shots] [ticks between]  a ball that rolls over the ground from here: dashNNa.jpg, b, c
 # dip <front> <at> <above> [turn]   the flood through a lens this many metres over its water, below 0 for one half in it
 # event <id> <above> [above]...   starts a natural event of this park, waits until its water stands, and draws it the same way
@@ -265,6 +269,10 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return await _ride(order.slice(1))
 		"dash":
 			return await _run_over(order.slice(1), terrain)
+		"stage":
+			return await _to_stage(order[1].to_int(), terrain)
+		"climb":
+			return await _climb(order.slice(1), terrain)
 		"burst":
 			return await _burst(Vector2(order[1].to_float(), order[2].to_float()), terrain)
 		"run":
@@ -554,6 +562,82 @@ func _burst(at: Vector2, terrain) -> String:
 		names.append(id + ".jpg")
 	views += 1
 	return ", ".join(names)
+
+
+func _to_stage(number: int, terrain) -> String:
+	stage = number
+	# A calm stage leaves its sites out, and the trough with them.
+	game.ctx.calm = false
+	game.flow.enter_stage(number, Vector3.ZERO, false)
+	for i in WAIT_TICKS:
+		if terrain.is_ready(stage) and terrain.rows_ready(stage):
+			break
+		await process_frame
+	if not terrain.rows_ready(stage):
+		return "failed: the park never finished loading"
+	terrain.finish_scatter(stage)
+	game.presentation.park_props.finish()
+	await _sites_stand()
+	game.ctx.calm = true
+	await _frames(30)
+	return Parks.of(stage).map
+
+
+func _sites_stand() -> void:
+	for i in WAIT_TICKS:
+		if game.world.activities.is_built():
+			return
+		await process_frame
+
+
+# The way down from the last start and the shop hold the game: both are over once it has run for a second.
+func _play_runs() -> bool:
+	game.flow.take_start_pick(0)
+	paused = false
+	var free := 0
+	for i in WAIT_TICKS:
+		if free >= 60 and game.launch_take.phase == 0:
+			return true
+		await process_frame
+		free = 0 if paused else free + 1
+	return false
+
+
+func _climb(row: PackedStringArray, terrain) -> String:
+	if not await _play_runs():
+		return "failed: the game stays paused"
+	var map = terrain.map_for(stage)
+	var foot: Array = map.park.exit.river.foot
+	var at := Vector3(foot[0] + row[0].to_float(), 0.0, foot[2] - 2.0)
+	at.y = terrain.height(at.x, at.z) + 0.95
+	await _place(at, Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row[2].to_float())), SETTLE, -0.2)
+	if not hud:
+		_hide_overlay()
+	game.player.body().freeze = false
+	game.player.reset_to(at, Vector3.BACK * row[1].to_float())
+	game.flow.unseal()
+	game.build.gates.close()
+	game.events.reward_chosen.emit("")
+	var hz := Engine.physics_ticks_per_second
+	var due := row[3].to_float()
+	var names := PackedStringArray()
+	for tick in hz * 16:
+		await physics_frame
+		paused = false
+		if game.run.stage != stage or names.size() >= row[5].to_int():
+			break
+		if float(tick) / hz < due:
+			continue
+		due += row[4].to_float()
+		await RenderingServer.frame_post_draw
+		var id := "climb%02d%s" % [views, String.chr(97 + names.size())]
+		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+		names.append("%s.jpg %.1f s %s %.0f m/s" % [id, float(tick) / hz, game.player.shown_position().round(), game.player.state.velocity.length()])
+	views += 1
+	if game.run.stage == stage:
+		game.player.body().freeze = true
+	stage = game.run.stage
+	return "\n".join(names)
 
 
 # The ball is let go at `velocity` and the game's own camera follows it, so the pictures show what a rider sees.

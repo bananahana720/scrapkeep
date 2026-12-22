@@ -381,7 +381,7 @@ func _pour_sheet(ride, foot: float, lands_m: float) -> MeshInstance3D:
 	const ACROSS := 12
 	const DOWN := 10
 	const THROWN_M := 0.9
-	var top := rests[0].origin.y + leaves[0].get_aabb().end.y + landmark.global_position.y - ride.foot.y
+	var top: float = rests[0].origin.y + leaves[0].get_aabb().end.y + landmark.global_position.y - ride.foot.y
 	var half := _gate_half()
 	var downstream: Vector3 = Vector3.RIGHT if ride.axis == "x" else Vector3.BACK
 	var side := downstream.cross(Vector3.UP)
@@ -389,7 +389,7 @@ func _pour_sheet(ride, foot: float, lands_m: float) -> MeshInstance3D:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in DOWN + 1:
 		var share := float(i) / DOWN
-		var fell := (top - lands_m) * share
+		var fell: float = (top - lands_m) * share
 		for j in ACROSS + 1:
 			var x := lerpf(-1.0, 1.0, float(j) / ACROSS)
 			st.set_uv(Vector2(x, fell))
