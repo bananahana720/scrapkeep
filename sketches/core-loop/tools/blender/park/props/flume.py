@@ -304,43 +304,98 @@ def sluice_shed(p, v, rng):
         story="A canvas cot under a lean-to, boots tucked beneath.")
 def bunk_cots(p, v, rng):
     dusty = mix(C["canvas_dark"], C["timber_grey"], 0.25)
+    tarp_col = mix(dusty, C["canvas_stain"], 0.35)
     if v != "c":
         for x in (-1.4, 1.4):
-            p.beam((x, 0, 0.0), (x, 0, 1.55), 0.16, C["timber_dark"])
-        p.beam((-1.6, 0, 1.55), (1.6, 0, 1.55), 0.12, C["timber_dark"])
+            p.box((0.26, 0.26, 0.08), (x, 0.0, 0.04), C["timber_dark"], style="hard")
+            p.beam((x, 0.0, 0.06), (x, 0.0, 1.56), 0.15, C["timber_dark"])
+            for sy in (-1, 1):
+                p.beam((x, 0.0, 1.18), (x, sy * 0.36, 1.44), 0.07, C["timber_dark"])
+        p.beam((-1.62, 0.0, 1.56), (1.62, 0.0, 1.56), 0.13, C["timber_dark"])
+        p.box((3.04, 0.18, 0.07), (0.0, 0.0, 1.62), tint(dusty, rng, 0.05), style="fine")
         for sd in (-1, 1):
-            y, z = 0.0, 1.55
-            angs = (0.75, 1.0, 1.3) if not (v == "b" and sd == 1) else (0.9, 1.3, 1.5)
-            if v == "b" and sd == 1:
-                angs = (0.9, 1.3, 1.5, 1.5)
+            y, z = 0.0, 1.58
+            angs = (0.72, 0.98, 1.26) if not (v == "b" and sd == 1) else (0.78, 1.02, 1.24, 1.38)
             for k, a in enumerate(angs):
-                ln = 0.5
+                ln = 0.5 if not (v == "b" and sd == 1) else 0.42
                 ny, nz = y + sd * ln * math.cos(a), z - ln * math.sin(a)
+                if nz < 0.02:
+                    break
                 if v == "b" and sd == -1 and k == 2:
                     break
-                p.box((2.9 - 0.12 * k, ln + 0.04, 0.05), (0, (y + ny) / 2, (z + nz) / 2), tint(dusty, rng, 0.06),
-                      rot=(sd * a, 0, 0), style="fine")
+                p.box((2.92 - 0.1 * k, ln + 0.09, 0.05), (0, (y + ny) / 2, (z + nz) / 2),
+                      tint(dusty, rng, 0.06), rot=(sd * a, 0, 0), style="fine")
                 y, z = ny, nz
-        p.ico(0.4, (0.9, -0.55, 0.7), mix(dusty, C["canvas_stain"], 0.5), scale=(1.2, 0.5, 0.5), style="round", subdiv=0)
+            # Guy rope & driven peg at outer corners.
+            for gx in (-1.36, 1.36):
+                p.rod((gx, y, max(0.28, z)), (gx, sd * (abs(y) + 0.42), 0.08), 0.018, C["cable"], segs=4)
+                p.beam((gx, sd * (abs(y) + 0.44), 0.0), (gx, sd * (abs(y) + 0.48), 0.2), 0.05, C["timber_pale"])
     else:
+        # Collapsed lean-to: ground sills, snapped tilted uprights, broken ridgepole & half-pulled tarp revealing cot & boots.
         for x in (-1.4, 1.4):
-            p.beam((x, 0, 0.0), (x + 0.5, 0.2, 1.0), 0.16, C["timber_dark"])
-        p.ico(0.9, (0.2, 0.0, 0.5), mix(dusty, C["canvas_stain"], 0.4), scale=(1.7, 1.1, 0.3), rot=(0.1, 0.2, 0.1), style="round", subdiv=0)
-    sag = 0.12 if v == "a" else 0.25
+            p.box((0.26, 0.26, 0.08), (x, 0.0, 0.04), C["timber_dark"], style="hard")
+        p.beam((-1.4, 0.28, 0.06), (-1.12, 0.52, 0.92), 0.14, C["timber_dark"])
+        p.beam((1.4, 0.28, 0.06), (1.08, 0.34, 1.02), 0.14, C["timber_dark"])
+        p.beam((-1.26, 0.54, 0.88), (1.28, 0.32, 1.02), 0.11, C["timber_grey"])
+        # Tarp draped behind the cot and pulled half over the right end so the cot, pillow and boots read clearly from front.
+        panels = [
+            ((2.58, 0.72, 0.045), (0.04, 0.68, 0.72), (-0.58, -0.05, -0.10)),
+            ((2.48, 0.62, 0.045), (0.10, 1.12, 0.28), (-0.86, -0.04, -0.08)),
+            ((1.18, 0.58, 0.045), (0.64, 0.12, 0.78), (0.48, -0.08, -0.12)),
+            ((1.06, 0.52, 0.045), (0.72, -0.18, 0.52), (0.76, -0.12, -0.18)),
+        ]
+        for sz, loc, rot in panels:
+            p.box(sz, loc, tint(tarp_col, rng, 0.06), rot=rot, style="fine")
+        # Grounded rear tarp hem fold + corner stakes.
+        p.box((2.1, 0.24, 0.06), (0.06, 1.34, 0.04), tint(dusty, rng, 0.08), rot=(0.04, 0, -0.08), style="hard")
+        p.beam((-1.08, 1.28, 0.0), (-1.12, 1.34, 0.22), 0.05, C["timber_pale"])
+        p.beam((1.12, 1.22, 0.0), (1.16, 1.28, 0.22), 0.05, C["timber_pale"])
+    # Scissor-leg folding camp cot: proper X-legs, steel pivot bolts, side rails & end tension bars.
+    sag = 0.08 if v == "a" else 0.14
+    for x in (-0.86, 0.0, 0.86):
+        p.beam((x, -0.35, 0.02), (x, 0.35, 0.34), 0.055, C["timber_dark"])
+        p.beam((x, 0.35, 0.02), (x, -0.35, 0.34), 0.055, C["timber_dark"])
+        p.cyl(0.032, 0.09, (x, 0.0, 0.18), C["iron_light"], segs=6, rot=(0, math.pi / 2, 0), style="hard")
     for s in (-1, 1):
-        p.beam((-0.95, s * 0.35, 0.3), (0.95, s * 0.35, 0.3), 0.07, C["timber_dark"])
-        for x in (-0.9, 0.9):
-            p.beam((x, s * 0.35, 0.0), (x, s * 0.35, 0.3), 0.07, C["timber_dark"])
-    p.box((1.8, 0.7, 0.05), (0, 0, 0.3 - sag * 0.4), C["canvas"] if v == "a" else C["canvas_dark"], style="soft", rot=(0, 0.0, 0.0))
-    p.ico(0.35, (-0.5, 0, 0.5), C["canvas_stain"], scale=(0.9, 0.9, 0.5), style="round", subdiv=0)
+        p.beam((-0.98, s * 0.36, 0.34), (0.98, s * 0.36, 0.34), 0.06, C["timber_dark"])
+    for sx in (-0.94, 0.94):
+        p.beam((sx, -0.36, 0.34), (sx, 0.36, 0.34), 0.055, C["timber_dark"])
+    # Segmented sagging stitched canvas sling so it drapes into the rails instead of a flat slab.
+    c_mat = C["canvas"] if v == "a" else C["canvas_dark"]
+    for i in range(5):
+        t = (i + 0.5) / 5.0
+        px = -0.92 + t * 1.84
+        dip = sag * math.sin(t * math.pi)
+        slope = math.atan2(sag * math.pi * math.cos(t * math.pi) / 1.84, 1.0)
+        p.box((0.4, 0.72, 0.036), (px, 0.0, 0.34 - dip), tint(c_mat, rng, 0.04), rot=(0.0, slope, 0.0), style="fine")
+    for s in (-1, 1):
+        p.box((1.88, 0.07, 0.046), (0.0, s * 0.36, 0.345), tint(dusty, rng, 0.05), style="fine")
+    # Flat creased canvas pillow & folded/rumpled blanket resting flush on the sagging sling.
+    p.box((0.36, 0.52, 0.1), (-0.62, 0.0, 0.34 - sag * 0.45 + 0.06), tint(C["canvas_stain"], rng, 0.05), rot=(0.04, -0.1, 0.08), style="soft")
     if v == "a":
-        p.ico(0.4, (0.35, 0.0, 0.42), mix(C["canvas"], C["timber_grey"], 0.3), scale=(1.4, 0.8, 0.4), style="round", subdiv=0)
-    p.ico(0.16, (-0.4, -0.7, 0.14), C["timber_dark"], scale=(1.3, 0.7, 0.9), style="round", subdiv=0)
-    p.ico(0.16, (-0.1, -0.78, 0.14), C["timber_dark"], scale=(1.3, 0.7, 0.9), rot=(0, 0, 0.3), style="round", subdiv=0)
-    p.cyl(0.1, 0.16, (0.9, -0.7, 0.08), C["iron_light"], segs=8, style="hard_smooth")
+        p.box((0.78, 0.64, 0.07), (0.34, 0.02, 0.34 - sag * 0.8 + 0.055), mix(C["canvas"], C["timber_grey"], 0.32), rot=(0.03, 0.06, -0.08), style="soft")
+        p.box((0.32, 0.62, 0.08), (0.64, 0.02, 0.34 - sag * 0.5 + 0.095), mix(C["canvas_dark"], C["timber_grey"], 0.25), rot=(0, -0.08, -0.05), style="soft")
+    else:
+        p.box((0.68, 0.56, 0.065), (0.26, -0.05, 0.34 - sag * 0.8 + 0.05), mix(C["canvas_stain"], C["timber_grey"], 0.3), rot=(0.08, 0.12, 0.22), style="soft")
+    # Grounded pair of laced work boots kicked off beside the cot (sole + vamp + ankle shaft).
+    for bx, by, rz in ((-0.46, -0.68, 0.18), (-0.18, -0.78, -0.25)):
+        dx, dy = math.cos(rz), math.sin(rz)
+        p.box((0.28, 0.12, 0.035), (bx, by, 0.018), C["charcoal"], rot=(0, 0, rz), style="hard")
+        p.box((0.24, 0.105, 0.075), (bx + dx * 0.01, by + dy * 0.01, 0.068), C["timber_dark"], rot=(0, 0, rz), style="hard_smooth")
+        p.cyl(0.055, 0.14, (bx - dx * 0.06, by - dy * 0.06, 0.13), C["timber_dark"], segs=7, style="hard_smooth")
+        p.cyl(0.064, 0.036, (bx - dx * 0.06, by - dy * 0.06, 0.19), C["timber_grey"], segs=7, style="hard")
+    # Tin mug grounded beside the boots with rolled rim & D-handle.
+    p.cyl(0.085, 0.14, (0.86, -0.66, 0.07), C["iron_light"], segs=10, style="hard_smooth")
+    p.torus(0.082, 0.012, (0.86, -0.66, 0.14), C["iron_light"], major=10, minor=3, style="flat")
+    p.torus(0.04, 0.011, (0.95, -0.66, 0.075), C["iron"], rot=(math.pi / 2, 0, 0), major=7, minor=3, style="flat")
+    # Dry grass tufts strictly OUTSIDE the cot footprint (never poking through the canvas!).
     if v == "c":
-        for i in range(5):
-            p.ico(0.25, (-0.8 + i * 0.4, 0.1 * (i % 2), 0.3), C["leaf"] if i % 2 else C["dry_grass"], scale=(0.5, 0.5, 1.6), style="round", subdiv=0)
+        for gx, gy in ((-1.18, -0.58), (1.16, -0.52), (-1.28, 0.56), (1.24, 0.62), (0.35, -0.92)):
+            for b in range(4):
+                a = rng.uniform(0, math.tau)
+                ln = rng.uniform(0.18, 0.34)
+                p.rod((gx, gy, 0.01), (gx + ln * 0.45 * math.cos(a), gy + ln * 0.45 * math.sin(a), ln),
+                      0.022, C["leaf"] if b % 2 else C["dry_grass"], r2=0.005, segs=3, style="flat")
 
 
 @K.kind("milepost", tags=["sign"], variants="abc",
