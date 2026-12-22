@@ -3010,6 +3010,23 @@
    }
   },
   {
+   "id": "brindle",
+   "path": "res://assets/models/brindle.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "The badger after his boss fight, own skeleton, clips from tools/blender/pilots/brindle_moves.py baked at 30 per second. Things he holds are nodes of their own: Tickets, TicketRoll, Bill, BillRoll, Pen, Slip, Specs, Cap, TramBag."
+   },
+   "exception": {
+    "tris": 45000,
+    "verts": 36500,
+    "draws": 13
+   },
+   "exception_why": "One figure per place, seen from two metres; built like the rebuilt pilots, with fur, cloth and held things as separate surfaces."
+  },
+  {
    "id": "board_frame",
    "path": "res://assets/models/camp/board_frame.glb",
    "class": "park_large",
@@ -57888,6 +57905,61 @@
    }
   },
   {
+   "id": "brindle_fur_c",
+   "path": "res://assets/textures/characters/brindle_fur_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Colour of his coat of fur."
+   }
+  },
+  {
+   "id": "brindle_fur_f",
+   "path": "res://assets/textures/characters/brindle_fur_f.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Fur length and direction of his coat of fur."
+   }
+  },
+  {
+   "id": "brindle_gear_c",
+   "path": "res://assets/textures/characters/brindle_gear_c.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Colour of his clothes and things."
+   }
+  },
+  {
+   "id": "brindle_gear_m",
+   "path": "res://assets/textures/characters/brindle_gear_m.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Occlusion, roughness and metal of his clothes and things."
+   }
+  },
+  {
+   "id": "brindle_gear_n",
+   "path": "res://assets/textures/characters/brindle_gear_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/brindle_figure.gd",
+   "provenance": {
+    "recipe": "tools/blender/pilots/brindle.py",
+    "note": "Normals of his clothes and things."
+   }
+  },
+  {
    "id": "combat_floor_apron_detail.png",
    "path": "res://assets/textures/craft/combat_floor_apron_detail.png",
    "class": "texture",
@@ -59759,6 +59831,12 @@
   "breach_wedge_c_14x10",
   "bridge_skin",
   "bridge_skin_rusted-salvaged-plate.webp",
+  "brindle",
+  "brindle_fur_c",
+  "brindle_fur_f",
+  "brindle_gear_c",
+  "brindle_gear_m",
+  "brindle_gear_n",
   "burrower_clips",
   "camp_anchor_crew",
   "camp_anchor_crew_remains",
