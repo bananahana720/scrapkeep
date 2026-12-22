@@ -22,11 +22,12 @@ void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-vec3 mirrored(vec3 from, vec3 ray, float reach, mat4 projection) {
+// The mirror's picture along a sight line, and in w how surely the line lies inside it.
+vec4 mirrored(vec3 from, vec3 ray, float reach, mat4 projection) {
 	vec4 clip = projection * vec4(from + ray * reach, 1.0);
 	vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
 	vec2 rim = smoothstep(vec2(0.0), vec2(0.01), min(uv, 1.0 - uv));
-	return textureLod(mirror, vec2(1.0 - uv.x, uv.y), 0.0).rgb * rim.x * rim.y;
+	return vec4(textureLod(mirror, vec2(1.0 - uv.x, uv.y), 0.0).rgb, 1.0) * rim.x * rim.y;
 }
 
 void fragment() {
@@ -45,11 +46,11 @@ void fragment() {
 	float climb = max(-dot(ray, flat_up), 0.03);
 	float reach = min(8.5 / climb, 160.0);
 	float smear = min(length(stir), 0.5) * smoothstep(0.02, 0.4, pixel) * 0.35;
-	vec3 seen = vec3(0.0);
+	vec4 picture = vec4(0.0);
 	for (int i = 0; i < 5; i++) {
-		seen += mirrored(VERTEX, normalize(ray + flat_up * smear * (float(i) - 2.0) * 0.5), reach, PROJECTION_MATRIX);
+		picture += 0.2 * mirrored(VERTEX, normalize(ray + flat_up * smear * (float(i) - 2.0) * 0.5), reach, PROJECTION_MATRIX);
 	}
-	seen *= 0.2 * mirror_gain;
+	vec3 seen = picture.rgb * mirror_gain;
 	float moved = smoothstep(0.01, 0.10, length(stir));
 	if (moved > 0.0) {
 		vec3 sky = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, up), 0.0)).xyz;
@@ -57,13 +58,19 @@ void fragment() {
 		vec2 uv = (over - lamp_place.xy) * lamp_place.zw;
 		vec2 edge = step(vec2(0.0), uv) * step(uv, vec2(1.0));
 		// Sharp for the lamps, and very soft for the roof they light, so a swell shows as one unbroken line.
-		vec3 above = textureLod(lamp_map, uv, 0.6).rgb + textureLod(lamp_map, uv, 4.5).rgb * roof_gain;
+		vec3 above = textureLod(lamp_map, uv, 0.6).rgb * (1.0 - picture.a) + textureLod(lamp_map, uv, 4.5).rgb * roof_gain * mix(1.0, 0.4, picture.a);
 		seen += above * moved * edge.x * edge.y;
 	}
 
 	vec4 under = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(bed, SCREEN_UV, 0.0).r, 1.0);
 	float deep = (VERTEX.z - under.z / under.w) / max(-normalize(VERTEX).z, 0.05) * dot(VIEW, flat_up);
-	vec3 dark = vec3(0.0011, 0.0011, 0.0010);
-	ALBEDO = dark + seen * shine;
-	ALPHA = smoothstep(0.0, shallow_m * 0.8, deep);
+	// The water itself: a trace of brown and green where one looks into it, a little more under the lamps.
+	vec3 lamplight = textureLod(lamp_map, (at - lamp_place.xy) * lamp_place.zw, 4.5).rgb;
+	vec3 body = vec3(0.0062, 0.0064, 0.0036) * (0.6 + 1.6 * lamplight.r);
+	// Where it runs out on the shore, or against anything that stands in it, its edge catches the light.
+	float edge_m = clamp(fwidth(deep) * 1.3, 0.012, 0.06);
+	float rim = (1.0 - smoothstep(edge_m * 0.4, edge_m, deep)) * (0.65 + 0.35 * sin(at.x * 1.7 + 2.0 * sin(at.y * 0.9)));
+	vec3 wet_rim = vec3(0.050, 0.043, 0.034) * (0.5 + 2.0 * lamplight.r);
+	ALBEDO = mix(body * (1.0 - shine) + seen * shine, wet_rim, rim);
+	ALPHA = max(smoothstep(0.0, shallow_m * 0.8, deep), rim * 0.85);
 }

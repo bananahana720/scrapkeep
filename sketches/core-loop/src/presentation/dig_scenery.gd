@@ -270,6 +270,7 @@ func _park_step() -> bool:
 				var view := StillLake.new()
 				_scenery.add_child(view)
 				view.setup(lake, _sites.height, _vault.ceiling)
+				view.mirror_cave(_scenery)
 				_fx.lamp_centres.append_array(view.shore_lamps)
 			_phase = 8
 	return _phase < 8

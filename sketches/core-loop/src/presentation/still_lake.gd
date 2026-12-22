@@ -11,11 +11,16 @@ extends Node3D
 const WATER := preload("res://src/presentation/still_lake_water.gdshader")
 const SHORE := preload("res://src/presentation/still_lake_shore.gdshader")
 const LAMP := preload("res://src/presentation/still_lake_lamp.gdshader")
+const ROCK := preload("res://src/presentation/still_lake_rock.gdshader")
 const UNDER := preload("res://src/presentation/still_lake_under.gdshader")
 
 const MIRROR_BIT := 1 << 19
 const MIRROR_SHARE := 0.5
 const NEAR_M := 90.0
+# What of the cave stands in the water: its lit air as it is, its rock in a plain dress.
+const LIT_AIR := ["SkylightShaft_*", "LightShafts"]
+const ROOF := {"BrokenArch": 1.0, "PendantStone": 1.0, "Vault*": 0.0}
+const GLOOM := Color(0.016, 0.0135, 0.0135)
 const MAP_PER_M := 2.0
 const BALL_R := 1.0
 const WAY_ROOM := 48
@@ -52,6 +57,7 @@ var _ball_wait := 0.0
 var _skins: Array[ShaderMaterial] = []
 var _sheet: MeshInstance3D
 var _by := "camera"
+var _roof_twins := Node3D.new()
 
 
 ## `height` gives the ground at a Vector2 and `roof` the rock over x, z.
@@ -64,9 +70,32 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 	_box = row["box"]
 	process_priority = 1000
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_roof_twins.name = "Roof"
+	_roof_twins.hide()
+	add_child(_roof_twins)
 	_open_mirror()
 	_lay_water()
 	_hang_lamps()
+
+
+## Puts the cave round the lake into its mirror: the shafts of light and the roof with its lamplight.
+func mirror_cave(scenery: Node3D) -> void:
+	for label: String in LIT_AIR:
+		for air: VisualInstance3D in scenery.find_children(label, "GeometryInstance3D", true, false):
+			air.layers |= MIRROR_BIT
+	for label: String in ROOF:
+		for rock: MeshInstance3D in scenery.find_children(label, "MeshInstance3D", true, false):
+			var skin := ShaderMaterial.new()
+			skin.shader = ROCK
+			skin.set_shader_parameter("level", _level)
+			skin.set_shader_parameter("baked", ROOF[label])
+			var twin := MeshInstance3D.new()
+			twin.mesh = rock.mesh
+			twin.material_override = skin
+			twin.layers = MIRROR_BIT
+			twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_roof_twins.add_child(twin)
+			twin.global_transform = rock.global_transform
 
 
 func bind(player) -> void:
@@ -83,6 +112,7 @@ func _near() -> bool:
 func _process(delta: float) -> void:
 	var near := _near()
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near and _by == "camera" else SubViewport.UPDATE_DISABLED
+	_roof_twins.visible = near and _by == "camera"
 	if not near:
 		return
 	_clock += delta
@@ -166,7 +196,7 @@ func _open_mirror() -> void:
 	_eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var air := Environment.new()
 	air.background_mode = Environment.BG_COLOR
-	air.background_color = Color.BLACK
+	air.background_color = GLOOM
 	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	air.ambient_light_color = Color(1.0, 0.82, 0.62)
 	air.ambient_light_energy = 0.5
