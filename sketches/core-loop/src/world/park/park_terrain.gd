@@ -67,6 +67,8 @@ const MAP_TYPES := [2, 0, 1]
 const MAP_GAP_FRAMES := 10
 # Nobody rolls behind a held picture, so an upload may follow the last one sooner.
 const HELD_MAP_GAP_FRAMES := 2
+# And one frame may put several pieces in place.
+const HELD_ATTACH_USEC := 14000
 static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 
 
@@ -169,6 +171,7 @@ var _next_region := 0
 var _next_map := 0
 var _map_wait := 0
 var _map_gap := MAP_GAP_FRAMES
+var _held := false
 var _next_tile := 0
 var _tiles_root: Node3D
 var _holders: Array = []
@@ -652,8 +655,11 @@ func build_while_held() -> void:
 	if phase == Phase.READY:
 		return
 	_map_gap = HELD_MAP_GAP_FRAMES
+	_held = true
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	built.connect(func(): process_mode = Node.PROCESS_MODE_INHERIT, CONNECT_ONE_SHOT)
+	built.connect(func():
+		_held = false
+		process_mode = Node.PROCESS_MODE_INHERIT, CONNECT_ONE_SHOT)
 
 
 func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
@@ -780,7 +786,10 @@ func _pump(block := false) -> void:
 				_adopt_build(_build)
 				phase = Phase.ATTACHING
 		Phase.ATTACHING:
+			var until := Time.get_ticks_usec() + HELD_ATTACH_USEC
 			_attach_step(-1 if block else Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
+			while _held and not block and phase == Phase.ATTACHING and not _shapes_on_their_way() and Time.get_ticks_usec() < until:
+				_attach_step(Time.get_ticks_usec() + ATTACH_BUDGET_USEC)
 
 
 static func hole_floor(hole_bytes: PackedByteArray, floors: PackedFloat32Array, x: float, z: float) -> float:
@@ -1522,6 +1531,10 @@ func _attach_step(deadline: int) -> void:
 
 static func tile_fits(added: int, now: int, deadline: int, last_usec: int) -> bool:
 	return added < TILES_PER_FRAME and now <= deadline and (added == 0 or now + last_usec <= deadline)
+
+
+func _shapes_on_their_way() -> bool:
+	return _shape_group != -1 and not WorkerThreadPool.is_group_task_completed(_shape_group)
 
 
 func _shapes_ahead(deadline: int) -> bool:
