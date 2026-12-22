@@ -58,6 +58,7 @@ func _run() -> void:
 	_projection()
 	_meta()
 	await _station()
+	await _greeting()
 	_recipes()
 	_carry()
 	game.queue_free()
@@ -147,6 +148,48 @@ func _station() -> void:
 	station.step()
 	var cell: Dictionary = station.cell()
 	_check(not cell.is_empty() and station.commit(station.revision) and cell.part_id in run.parts, "take remaining cell")
+
+
+# The forge stands just past the start: a ball that rushes by leaves the greeting up until it can be
+# read, a ball that slows down gets the forge's panel at once.
+func _greeting() -> void:
+	var ws = game.workshop()
+	ws.armed = true
+	var bubble = ws.bubble
+	var panel = ws.station_prompt
+	for speed in [21.0, 0.0]:
+		await _greet(bubble)
+		var hold: float = bubble._hold
+		var up: bool = bubble.greeting() and hold > 2.0
+		var offered := false
+		var read_for := 0.0
+		while bubble.greeting() and not panel.visible:
+			_at_forge(speed)
+			await process_frame
+			offered = offered or game.build.economy.preview == "Salvage"
+			if bubble.greeting():
+				read_for = bubble._clock
+		if speed > 0.0:
+			_check(up and offered and read_for > hold - 0.5, "a forge rushed past leaves the greeting up: up %s, forge in reach %s, read %.2f of %.2f s" % [up, offered, read_for, hold])
+		else:
+			_check(up and offered and panel.visible and not bubble.greeting() and read_for < 0.5, "a forge slowed down at takes the screen at once: up %s, forge in reach %s, panel %s after %.2f s" % [up, offered, panel.visible, read_for])
+
+
+func _greet(bubble) -> void:
+	bubble._end_exchange(false)
+	bubble._zones_played.clear()
+	for frame in 900:
+		if bubble.greeting():
+			return
+		game.player.reset_to(game.world.activities.sites[0].global_position + Vector3.UP * 60.0)
+		game.player.state.grounded = true
+		await process_frame
+		bubble._begin_exchange(game.run.stage)
+
+
+func _at_forge(speed: float) -> void:
+	game.player.reset_to(game.world.activities.sites[0].global_position, Vector3.RIGHT * speed)
+	game.player.state.grounded = true
 
 
 func _pad(button: JoyButton, down: bool) -> void:

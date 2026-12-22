@@ -33,8 +33,6 @@ const T := preload("res://tests/support/t.gd")
 #          ends without a word, and the new run's stage card, cold open and Moss start at once.
 #   R1c    a ball rolling fast leaves his hello up long enough to be read (an untouched ball does
 #          21 m/s down the first park's ramp when he speaks).
-#   R1d    nor does a forge he is said beside take the screen from him while the ball rushes past;
-#          a ball that slows down there gets the forge's panel at once.
 #   V1     an opening begun for a run the flow refused ends on the next frame.
 
 const STEP := 1.0 / 30.0
@@ -124,35 +122,6 @@ func _end_take() -> void:
 	while take.busy():
 		take.advance(STEP)
 		await process_frame
-
-
-func _past_the_forge() -> void:
-	var shop = _game.get_node("Workshop")
-	var panel = shop.station_prompt
-	var forge: Vector3 = _game.world.activities.sites[0].global_position
-	_game.flow.new_run()
-	_game.player.source = Intent.Scripted.new()
-	_game.player.set_velocity_now(Vector3.ZERO)
-	await _until(_ticket_up)
-	_game.presentation.flourish.advance(_game.presentation.flourish.length() + 0.1)
-	await _until(_moss_up, 1.0)
-	shop.armed = true
-	var read_for := 0.0
-	var offered := false
-	while _moss_up() and not panel.visible and read_for < MOSS_READS:
-		_game.player.reset_to(forge, Vector3(ROLLING_FAST, 0.0, 0.0))
-		await process_frame
-		offered = offered or _game.build.economy.preview != ""
-		read_for += _game.get_process_delta_time()
-	_t.check("R1d a forge the ball rushes past leaves his hello up", offered and read_for >= MOSS_READS and not panel.visible,
-		"%.2f s at %.0f m/s, forge in reach %s, its panel %s" % [read_for, ROLLING_FAST, offered, panel.visible])
-	var still_up: bool = _bubble().greeting()
-	for i in 3:
-		_game.player.reset_to(forge, Vector3.ZERO)
-		await process_frame
-	_t.check("R1e a ball that slows down there gets the forge's panel at once", still_up and panel.visible and not _moss_up(),
-		"hello before %s, panel %s, hello after %s" % [still_up, panel.visible, _moss_up()])
-	shop.armed = false
 
 
 func _run() -> void:
@@ -332,7 +301,6 @@ func _run() -> void:
 		await process_frame
 		read_for += _game.get_process_delta_time()
 	_t.check("R1c his hello stays up to be read while the ball rolls fast", read_for >= MOSS_READS, "%.2f s at %.0f m/s" % [read_for, ROLLING_FAST])
-	await _past_the_forge()
 	await _end_take()
 
 	opening.begin()
