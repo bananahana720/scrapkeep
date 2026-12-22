@@ -1903,10 +1903,7 @@ static func _place_world3_built_examples(parent: Node3D, map, ground: Callable) 
 	var bh: float = _height(ground, map, 48.0, -432.0)
 	_place_hd_one(holder, "RopewayFarMast", "hd_mast", Vector3(48.0, bh - 0.15, -432.0), 0.0)
 	var b_top := Vector3(48.0, bh + 24.4, -432.0)
-	var cable_mat := StandardMaterial3D.new()
-	cable_mat.albedo_color = Color(0.28, 0.25, 0.22)
-	cable_mat.roughness = 0.85
-	cable_mat.metallic = 0.35
+	var cable_mat := CampSurfaces.resolve(3, "tarred_rope", false)
 	var cables: Array[Transform3D] = []
 	for offset_x: float in [-1.8, 1.8]:
 		var pa := a_top + Vector3(offset_x, 0.0, 0.0)
