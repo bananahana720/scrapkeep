@@ -25,6 +25,8 @@ const SWEEP_STEPS := 12
 var gravity := 26.0
 var machines: Array[Dictionary] = []
 var chain := 0
+# How much of its bend a machine gives, 0 to 1. Only a test turns it down.
+var help := 1.0
 
 var _chain_left := 0.0
 
@@ -63,7 +65,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> Dictionary:
 	var m: Dictionary = best["machine"]
 	m["rest"] = REST_S
 	var level := mini(chain, FLOOR_SPEEDS.size() - 1)
-	var out := throw_velocity(velocity, best["normal"], ball, level, _aims(m), float(m["row"].get("arc", 0.5)), gravity)
+	var out := throw_velocity(velocity, best["normal"], ball, level, _aims(m), float(m["row"].get("arc", 0.5)), gravity, help)
 	chain += 1
 	_chain_left = CHAIN_S
 	return out.merged({"id": m["row"]["id"], "kind": m["row"]["kind"], "level": level, "chain": chain, "at": ball, "normal": best["normal"]})
@@ -135,7 +137,7 @@ static func gain(speed: float) -> float:
 
 
 # `free` is the heading the ball would take off a plain wall, `bend` what the machine adds to it.
-static func throw_velocity(velocity: Vector3, normal: Vector3, ball: Vector3, level: int, aims: Array[Vector3], arc: float, g: float) -> Dictionary:
+static func throw_velocity(velocity: Vector3, normal: Vector3, ball: Vector3, level: int, aims: Array[Vector3], arc: float, g: float, share := 1.0) -> Dictionary:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var free := flat.bounce(normal).normalized() if flat.length() > 0.5 else normal
 	var speed := maxf(velocity.length() + gain(velocity.length()), FLOOR_SPEEDS[level])
@@ -149,7 +151,7 @@ static func throw_velocity(velocity: Vector3, normal: Vector3, ball: Vector3, le
 			aim = at
 			off = turn
 	if aim != Vector3.INF:
-		bend = clampf(off * BEND_SHARE, -BEND_MAX, BEND_MAX)
+		bend = clampf(off * BEND_SHARE, -BEND_MAX, BEND_MAX) * share
 	var heading := free.rotated(Vector3.UP, bend)
 	var lift := LIFT_MIN
 	if aim != Vector3.INF:

@@ -25,6 +25,7 @@ var _world: Node3D
 var _player
 var _source := Intent.Scripted.new()
 var _machines
+var _least := {}
 
 
 func _initialize() -> void:
@@ -56,6 +57,11 @@ func _run() -> void:
 				continue
 			for hold in HOLDS:
 				await _table(rate, mass, hold)
+	_machines.help = 0.0
+	for hold in HOLDS:
+		await _table(90, "game", hold)
+	for id in _least:
+		_t.check("%s never costs speed" % id, _least[id] > 0.0, "least gain %.2f m/s" % _least[id])
 	quit(1 if _t.failures > 0 else 0)
 
 
@@ -70,10 +76,11 @@ func _table(rate: int, mass: String, hold: String) -> void:
 				reached[i] += 1
 			var line := ""
 			for h in hits:
-				line += " %s(%.0f>%.0f low%.0f t%.2f off%+.0f bend%+.0f)" % [h.id, h.came, h.velocity.length(), h.get("low", 0.0),
+				_least[h.id] = minf(_least.get(h.id, INF), h.left - h.came)
+				line += " %s(%.0f>%.0f low%.0f t%.2f off%+.0f bend%+.0f)" % [h.id, h.came, h.left, h.get("low", 0.0),
 					h.tick / float(rate), rad_to_deg(h.off), rad_to_deg(h.bend)]
-			print("ROW %d %s %s v%.0f a%+.0f n%d%s" % [rate, mass, hold, speed, angle, hits.size(), line])
-	print("SUM %d %s %s of %d: 1+ %d, 2+ %d, 3+ %d, 4+ %d" % [rate, mass, hold, reached[0], reached[1], reached[2], reached[3], reached[4]])
+			print("ROW " + ("" if _machines.help > 0.0 else "NOHELP ") + "%d %s %s v%.0f a%+.0f n%d%s" % [rate, mass, hold, speed, angle, hits.size(), line])
+	print("SUM " + ("" if _machines.help > 0.0 else "NOHELP ") + "%d %s %s of %d: 1+ %d, 2+ %d, 3+ %d, 4+ %d" % [rate, mass, hold, reached[0], reached[1], reached[2], reached[3], reached[4]])
 
 
 # The entry angle turns the ball's line about the point where the cable lets go.
@@ -93,11 +100,14 @@ func _shot(speed: float, angle: float, hold: String) -> Array:
 		var v: Vector3 = _player.state.velocity
 		var at: Vector3 = _player.ball_position()
 		if not hits.is_empty():
+			if i == hits[-1]["tick"] + 1:
+				hits[-1]["left"] = v.length()
 			hits[-1]["low"] = minf(hits[-1].get("low", INF), v.length()) if i > hits[-1]["tick"] + 1 else INF
 		var hit: Dictionary = _machines.step(tick, at, v)
 		quiet += tick
 		if not hit.is_empty():
 			hit["came"] = v.length()
+			hit["left"] = v.length()
 			hit["tick"] = i
 			hits.append(hit)
 			quiet = 0.0
