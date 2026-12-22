@@ -568,6 +568,7 @@ func setup(ctx_ref) -> void:
 		_on_cannon_grapple_fired(anchor))
 	ctx.events.player_died.connect(_on_player_died)
 	ctx.events.dismounted.connect(_on_launched_off)
+	ctx.player.ran_through.connect(_on_ran_through)
 	consumables.setup(ctx, self)
 	tally.setup(ctx, self)
 	add_child(patch)
@@ -2067,7 +2068,7 @@ func _physics_process(delta: float) -> void:
 			bolts.step(delta, space, spatial_hash if horde_active else enemies, shells)
 		if has_sticky:
 			for charge in sticky.step(delta, space, enemies):
-				_detonate(charge, charge.has("called"))
+				_detonate(charge)
 	elif not horde_active:
 		sticky.step(delta, null, [])
 	_step_devices(delta)
@@ -2589,11 +2590,26 @@ static func fused_bits(bits: int) -> int:
 	return ShotBits.union(bits, pierce)
 
 
-func _pike_cue() -> void:
+func _audio():
 	var presentation = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
-	var audio = presentation.get("audio") if presentation != null else null
+	return presentation.get("audio") if presentation != null else null
+
+
+func _pike_cue() -> void:
+	var audio = _audio()
 	if audio != null:
 		audio.play("shot_pierce", 0.0, 1.0, "SFX", String(ShotBits.TABLE["pierce"]["sound"]))
+
+
+# The ram went through a machine: its own look and its own low clang, so it is not one more knock.
+func _on_ran_through(body: Node3D) -> void:
+	if not ctx.player.gun_silent():
+		return
+	var way: Vector3 = ctx.player.planar_velocity().normalized()
+	effects.bow_wave(body.global_position, way if way != Vector3.ZERO else _flat_aim(), Weapons.RAM_WAVE, ClassDef.RIVET_COLOR, Palette.LEDGER_CREAM)
+	var audio = _audio()
+	if audio != null:
+		audio.play("enemy_struck", 2.0, 0.72, "SFX", Weapons.RAM_SOUND)
 
 
 func _verb(effect_id: String) -> Dictionary:
@@ -5280,7 +5296,7 @@ func _throw_sticky(landing: Vector3, snap_token := 0, tail_drop := false) -> voi
 	var live_cap: int = int(p.max_live) if (p != null and int(p.max_live) > 0) else int(_knob("sticky_max_live"))
 	if sticky.waits:
 		live_cap = Sticky.WAIT_LIVE
-	devices.set_cap(Devices.STICKY, live_cap * count)
+	devices.set_cap(Devices.STICKY, live_cap if sticky.waits else live_cap * count)
 	var scatter_r: float = ring if ability_lob > 1 else minf(ring * 0.55, 1.4)
 	for i in count:
 		var live: Array = sticky.live()
@@ -6167,6 +6183,7 @@ func _on_player_died() -> void:
 	_rakes.clear()
 	_deferred_procs.clear()
 	_clear_cannon_paint()
+	_lane_rolled = 0.0
 	weapon_driver.reset()
 
 
@@ -6184,6 +6201,7 @@ func _start_attempt() -> void:
 	_clear_fight()
 	_clear_input_buffers()
 	_deferred_procs.clear()
+	_lane_rolled = 0.0
 	_crushes.clear()
 	_shred.clear()
 	_guards.clear()

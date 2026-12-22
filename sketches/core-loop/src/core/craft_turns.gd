@@ -1,8 +1,7 @@
 extends RefCounted
 
-# How far the hook chain counts with no turn taken, with one, and so on. The last has no end.
-const NO_END := 1 << 30
-const CHAIN_CAPS := [6, 9, 12, 16, NO_END]
+# How far the hook chain counts with no turn taken, with one, and so on.
+const CHAIN_CAPS := [6, 9, 12, 16, 24]
 
 # A pilot's craft turns once when a world falls. A turn is a pair, both sides change what the
 # buttons do, and both sides cost something. A pilot without rows here keeps the plain upgrades.

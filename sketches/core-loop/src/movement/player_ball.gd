@@ -58,6 +58,7 @@ const SHATTER_MARGIN := 0.25
 signal shockwave(position: Vector3, strength: float)
 signal swing_launched(at: Vector3)
 signal line_spliced(start: Vector3, end: Vector3)
+signal ran_through(body: Node3D)
 signal line_tied(now: Node3D, at: Vector3)
 signal struck(enemy: Node3D, kind: String, force: float)
 
@@ -667,6 +668,16 @@ func offer_leap(body: Node3D) -> void:
 	kit.leap_aim = body
 
 
+func leap_offered() -> Node3D:
+	return kit.leap_aim if is_instance_valid(kit.leap_aim) else null
+
+
+# Whether a leap gets to this machine without giving up speed for the climb.
+func leap_carries(body: Node3D) -> bool:
+	var leap := Augments.leap_velocity(body.global_position - ball_position(), state.velocity, tuning.f("gravity"))
+	return absf(leap.y) <= Augments.LEAP_RISE
+
+
 func leaping_at(body: Node3D) -> bool:
 	return kit.leap_left > 0.0 and is_instance_valid(kit.leap_body) and body == kit.leap_body
 
@@ -720,6 +731,7 @@ func _ran_through(body: Node3D) -> void:
 		return
 	if gun_silent():
 		kit.sprint_left = maxf(kit.sprint_left, abilities.slot(AbilityState.MOVEMENT).duration)
+	ran_through.emit(body)
 	if body != smash_landing:
 		link_chain(body)
 		chain.let_go()

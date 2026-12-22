@@ -1,5 +1,6 @@
 extends Node3D
 
+const ClassDef := preload("res://src/core/class_def.gd")
 const CraftTurns := preload("res://src/core/craft_turns.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -14,6 +15,15 @@ const PLACES := {
 	4: {"at": Vector3(0.86, -0.42, -0.1), "box": AABB(Vector3(0.78, -0.76, -0.42), Vector3(0.40, 0.37, 0.64))},
 }
 const NODE := "TurnRig"
+# Rivet's horns stand out past the gun wheels on both sides, and swing out further while the ram runs.
+const HORN := [Vector3(0.90, 0.02, -0.10), Vector3(1.42, 0.10, -0.28), Vector3(1.74, 0.42, -0.50), Vector3(1.80, 0.90, -0.72)]
+const HORN_WIDTH := [0.19, 0.16, 0.10, 0.0]
+const HORN_REST := 0.8
+const HORN_OUT := 1.25
+const HORN_SWING := 9.0
+# The jet that throws Kest's ball on, against the way it is thrown.
+const JET_S := 0.5
+const JET_LONG := 3.4
 # The poles fan out for the camera behind the ball, so three, two and one read as an outline.
 const POLE_FEET := [Vector3(-0.86, 0.38, 0.58), Vector3(-0.78, 0.38, 0.58), Vector3(-0.70, 0.38, 0.58)]
 const POLE_TIPS := [Vector3(-1.02, 0.60, 0.58), Vector3(-0.86, 0.63, 0.58), Vector3(-0.68, 0.63, 0.58)]
@@ -23,6 +33,11 @@ var _shown: Array = []
 var _poles: Array[Node3D] = []
 var _shells: Array[Node3D] = []
 var _drum_rings: Array[Node3D] = []
+var _horns: Array[Node3D] = []
+var _horns_out := 0.0
+var _jet: Node3D
+var _jet_left := 0.0
+var _jet_way := Vector3.ZERO
 
 
 static func fit(record: Dictionary, context) -> void:
@@ -34,14 +49,18 @@ static func fit(record: Dictionary, context) -> void:
 	rig._ctx = context
 	pod.add_child(rig)
 	rig._show_turns()
+	if context.get("events") != null:
+		context.events.rocket_jumped.connect(rig._on_rocket_jumped)
 
 
 func poles() -> Array[Node3D]:
 	return _poles
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_show_turns()
+	_step_horns(delta)
+	_step_jet(delta)
 	var combat = _ctx.get("spawner")
 	if combat != null and not _shells.is_empty():
 		var full: float = combat.lane_load() * _shells.size()
@@ -67,6 +86,8 @@ func _show_turns() -> void:
 	_poles.clear()
 	_shells.clear()
 	_drum_rings.clear()
+	_horns.clear()
+	_jet = null
 	for child in get_children():
 		child.queue_free()
 	for i in _shown.size():
@@ -156,13 +177,58 @@ func _ram_horn() -> void:
 	var dark := _dark()
 	_box(Vector3(-0.72, 0.40, 0.42), Vector3(0.18, 0.12, 0.26), dark)
 	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
-	var horn := CylinderMesh.new()
-	horn.top_radius = 0.0
-	horn.bottom_radius = 0.12
-	horn.height = 0.36
-	horn.radial_segments = 6
-	var cone := _part(self, horn, steel, Vector3(-0.90, 0.51, 0.42))
-	cone.basis = Basis(Quaternion(Vector3.UP, Vector3(-0.72, 0.62, 0.0).normalized()))
+	_drum(Vector3(-0.88, 0.54, 0.42), 0.10, 0.18, steel)
+	var bone := PropMeshes.weathered_material(Palette.LEDGER_CREAM, 0.6, 0.1, 0.25, "ram_horn", false)
+	for side in [-1.0, 1.0]:
+		var horn := Node3D.new()
+		add_child(horn)
+		for i in HORN.size() - 1:
+			var from: Vector3 = HORN[i] * Vector3(side, 1.0, 1.0)
+			var to: Vector3 = HORN[i + 1] * Vector3(side, 1.0, 1.0)
+			var bone_mesh := CylinderMesh.new()
+			bone_mesh.bottom_radius = HORN_WIDTH[i]
+			bone_mesh.top_radius = HORN_WIDTH[i + 1]
+			bone_mesh.height = from.distance_to(to) * 1.06
+			bone_mesh.radial_segments = 8
+			var piece := _part(horn, bone_mesh, bone if i > 0 else dark, (from + to) * 0.5)
+			piece.basis = Basis(Quaternion(Vector3.UP, (to - from).normalized()))
+		_horns.append(horn)
+	_horns_out = 0.0
+	_step_horns(0.0)
+
+
+func _step_horns(delta: float) -> void:
+	if _horns.is_empty():
+		return
+	_horns_out = move_toward(_horns_out, 1.0 if _ctx.player.gun_silent() else 0.0, delta * HORN_SWING)
+	for horn in _horns:
+		horn.scale = Vector3.ONE * lerpf(HORN_REST, HORN_OUT, _horns_out)
+		horn.rotation.x = -0.35 * _horns_out
+
+
+func _on_rocket_jumped(_at: Vector3, _speed: float) -> void:
+	if is_instance_valid(_jet) and _ctx.player.tree.knob("blast_ride"):
+		_jet_left = JET_S
+
+
+func jet_shown() -> bool:
+	return is_instance_valid(_jet) and _jet.visible
+
+
+func _step_jet(delta: float) -> void:
+	if not is_instance_valid(_jet):
+		return
+	_jet_left = maxf(0.0, _jet_left - delta)
+	_jet.visible = _jet_left > 0.0
+	if not _jet.visible:
+		return
+	var way: Vector3 = _ctx.player.state.velocity
+	if way.length() > 1.0:
+		_jet_way = -way.normalized()
+	var share := _jet_left / JET_S
+	var out := Basis(Quaternion(Vector3.UP, _jet_way)) if _jet_way.y > -0.999 else Basis(Vector3.RIGHT, PI)
+	_jet.global_transform = Transform3D(out.scaled_local(Vector3(0.5 + 0.5 * share, share * share * 0.9 + 0.1, 0.5 + 0.5 * share)),
+		_ctx.player.shown_position())
 
 
 func _barrels() -> void:
@@ -183,6 +249,28 @@ func _nozzle() -> void:
 	bell.height = 0.30
 	bell.radial_segments = 12
 	_part(self, bell, brass, Vector3(-0.85, 0.52, 0.42))
+	_jet = Node3D.new()
+	_jet.top_level = true
+	_jet.visible = false
+	add_child(_jet)
+	var flame := PropMeshes.weathered_material(ClassDef.KEST_COLOR, 1.0, 0.0, 2.2, "kest_jet", false)
+	var core := PropMeshes.weathered_material(Palette.LEDGER_CREAM, 1.0, 0.0, 2.6, "kest_jet_core", false)
+	for i in 6:
+		var turn := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6.0)
+		_tongue(turn * 0.72, (turn * 0.30 + Vector3.UP).normalized(), JET_LONG * (0.62 if i % 2 == 0 else 0.44), 0.36, flame)
+	_tongue(Vector3.ZERO, Vector3.UP, JET_LONG, 0.62, flame)
+	_tongue(Vector3.UP * 0.1, Vector3.UP, JET_LONG * 0.72, 0.36, core)
+
+
+func _tongue(at: Vector3, way: Vector3, long: float, wide: float, material: Material) -> void:
+	var cone := CylinderMesh.new()
+	cone.bottom_radius = wide
+	cone.top_radius = 0.0
+	cone.height = long
+	cone.radial_segments = 6
+	var part := _part(_jet, cone, material, at + Vector3.UP * 0.7 + way * long * 0.5)
+	part.basis = Basis(Quaternion(Vector3.UP, way))
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _charge_stack() -> void:

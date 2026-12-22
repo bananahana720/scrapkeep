@@ -2,6 +2,7 @@ extends Node
 
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
 # Sable's later turns. A place is where the pilot last launched from, or a pole that stands.
@@ -71,7 +72,7 @@ func charge() -> float:
 
 # What the button for the discharge is worth beside the turn.
 func by_hand() -> float:
-	return Weapons.TURN_BY_HAND if ctx.player.tree.knob("live_fence") or ctx.player.tree.knob("storm_drum") else 1.0
+	return Weapons.TURN_BY_HAND if ctx.player.tree.knob("live_fence") else 1.0
 
 
 func launched_from(at: Vector3) -> void:
@@ -158,10 +159,7 @@ func _hang_wire(ends: Array) -> void:
 		line.bottom_radius = WIRE_RADIUS
 		line.height = 1.0
 		line.radial_segments = 6
-		var glow := StandardMaterial3D.new()
-		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		glow.albedo_color = Palette.ARC
-		line.material = glow
+		line.material = PropMeshes.weathered_material(Palette.ARC, 0.5, 0.2, 1.4, "sable_wire", false)
 		_wire.mesh = line
 		_wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_wire)

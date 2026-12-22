@@ -101,6 +101,25 @@ func _roll(speed: float) -> void:
 	_player.state.velocity = Vector3.FORWARD * speed
 
 
+# An aim that slips past the machine still tags the one the hook marks, but none out of reach.
+func _by_the_hook_mark() -> void:
+	var past := {"point": START + Vector3(0.0, 0.0, -200.0), "valid": false}
+	for row in [[-20.0, true], [-60.0, false]]:
+		var target := _machine(START + Vector3(0.0, -0.5, row[0]))
+		await _wait(0.05)
+		_player.kit.aim = {"body": target}
+		_t.eq("a slipped aim at a marked machine %.0f m off" % -row[0], _combat.tally.tap_gather(past), row[1])
+		_t.eq("tags it or not", _combat.tally.tagged() == target, row[1])
+		target.remove_from_group("enemy")
+		target.queue_free()
+		await _wait(0.2)
+
+
+func _hero_fx():
+	var vfx = _game.presentation.get("vfx") if _game.presentation != null else null
+	return vfx.get("hero_fx") if vfx != null else null
+
+
 func _tag() -> void:
 	await _take(TAG)
 	await _roll(0.0)
@@ -111,6 +130,9 @@ func _tag() -> void:
 	await _wait(0.1)
 	_t.check("a machine takes the tag", _combat.tally.run_gather(far + Vector3(1.0, 0.0, 0.0), true))
 	_t.eq("on the machine", _combat.tally.tagged(), carrier)
+	var hero_fx = _hero_fx()
+	await _wait(0.1)
+	_t.check("the machine wears the sign", hero_fx != null and hero_fx.tag_sign_shown())
 	await _wait(5.0)
 	_t.eq("and it stays on", _combat.tally.tagged(), carrier)
 	var gaps: Array = others.map(func(o): return o.global_position.distance_to(carrier.global_position))
@@ -128,6 +150,8 @@ func _tag() -> void:
 		other.queue_free()
 	await _wait(0.2)
 	_t.check("with nobody left it is gone", _combat.tally.plate.is_empty())
+	await _by_the_hook_mark()
+	_t.check("and so is the sign", hero_fx != null and not hero_fx.tag_sign_shown())
 	for kind in ["drill_crew", "prop_crew"]:
 		var crew := _machine(far, kind)
 		# A drill crew stands fixed and carries the tag, so the one that has to come is always a prop crew.

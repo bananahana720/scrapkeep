@@ -112,7 +112,12 @@ const CLAW_PULL_SCALE := 1.5
 const CLAW_PULL_LIFT := 2.0
 # A leap goes from machine to machine: how fast at least, how long the ball is on its way, the hop off each.
 const LEAP_REACH := 24.0
+const LEAP_KEEP_REACH := 27.0
+const LEAP_ANGLE := deg_to_rad(35.0)
+const LEAP_KEEP_ANGLE := deg_to_rad(42.0)
 const LEAP_SPEED := 30.0
+# The steepest a leap climbs or dives. A machine that needs more is not offered: the ball would have to brake for it.
+const LEAP_RISE := 30.0
 const LEAP_S := 1.4
 const LEAP_HOP := 9.0
 # A leap comes down on top of the machine, not beside its feet, where the floor would end the chain.
@@ -333,16 +338,21 @@ static func _claw_pull(kit, tuning, intent, aim: Basis, body_state) -> void:
 	kit.facts.append(["dashed", [dir]])
 
 
+# The way across the ground sets the time, so the ball keeps all its speed; the height only sets the climb.
+static func leap_velocity(to: Vector3, now: Vector3, gravity: float) -> Vector3:
+	var flat := Vector3(to.x, 0.0, to.z)
+	var speed := maxf(Vector2(now.x, now.z).length(), LEAP_SPEED)
+	var time := maxf(flat.length() / speed, 0.05)
+	return flat.normalized() * speed + Vector3.UP * ((to.y + LEAP_OVER) / time + gravity * time * 0.5)
+
+
 static func _claw_leap(kit, tuning, body_state) -> void:
 	var body = kit.leap_aim
 	if not is_instance_valid(body) or not kit.abilities.spend(AbilityState.MOVEMENT):
 		return
 	kit.movement_buffer = 0.0
-	var to: Vector3 = body.global_position + Vector3.UP * LEAP_OVER - body_state.transform.origin
-	var now: Vector3 = body_state.linear_velocity
-	var speed := maxf(Vector2(now.x, now.z).length(), LEAP_SPEED)
-	var time := maxf(maxf(Vector2(to.x, to.z).length(), absf(to.y)) / speed, 0.05)
-	body_state.linear_velocity = to / time + Vector3.UP * tuning.f("gravity") * time * 0.5
+	var to: Vector3 = body.global_position - body_state.transform.origin
+	body_state.linear_velocity = leap_velocity(to, body_state.linear_velocity, tuning.f("gravity"))
 	kit.leap_body = body
 	kit.leap_left = LEAP_S
 	kit.facts.append(["dashed", [Vector3(to.x, 0.0, to.z).normalized()]])

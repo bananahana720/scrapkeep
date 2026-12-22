@@ -147,10 +147,26 @@ func bolt(from: Vector3, to: Vector3, color: Color, width: float) -> void:
 		points.append(from.lerp(to, float(i) / ARC_SEGMENTS)
 			+ Vector3(_arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0), _arc_rng.randf_range(-1.0, 1.0)) * jitter)
 	points.append(to)
+	ribbon(points, color, width)
+
+
+# A thick line through these points, seen from every side, that fades.
+func ribbon(points: PackedVector3Array, color: Color, width: float) -> void:
 	if _bolts.size() >= BOLT_CAP:
 		_bolts.pop_front()
 	_bolts.append({"points": points, "color": color, "width": width, "life": BOLT_LIFE})
 	set_process(true)
+
+
+# A ram through a machine: a bow wave thrown to both sides and a crest over it.
+func bow_wave(at: Vector3, way: Vector3, reach: float, color: Color, crest: Color) -> void:
+	var side := Vector3(-way.z, 0.0, way.x)
+	for row in [[side, 0.12, color, 0.55], [-side, 0.12, color, 0.55], [side * 0.55, 0.85, crest, 0.32], [-side * 0.55, 0.85, crest, 0.32]]:
+		var points := PackedVector3Array()
+		for i in 6:
+			var t := float(i) / 5.0
+			points.append(at + way * (1.4 - 2.2 * t * t) + (row[0] as Vector3) * reach * t + Vector3.UP * (reach * float(row[1]) * sin(t * PI * 0.6) + 0.2))
+		ribbon(points, row[2], row[3])
 
 
 func bit_hit(bit_name: String, point: Vector3, dir: Vector3, aim := Vector3.ZERO, fork_deg := Bolts.SPLIT_ANGLE_DEG) -> void:

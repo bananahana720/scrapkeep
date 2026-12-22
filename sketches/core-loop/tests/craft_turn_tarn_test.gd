@@ -66,8 +66,11 @@ func _run() -> void:
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		await _at_a_wall(hz)
 		await _snap(hz)
 		await _leap(hz)
+		await _leap_up(hz)
+		await _ring_holds(hz)
 	Engine.physics_ticks_per_second = rate
 	_game.free()
 	quit(_t.verdict())
@@ -137,6 +140,36 @@ func _carry() -> void:
 	_t.check("then sweeps work again", _combat.volleys > swept)
 
 
+# Rolled straight at a wall, the carried machine keeps its own place beside the ball, never inside it.
+func _at_a_wall(hz: int) -> void:
+	await _take(CARRY)
+	await _roll(15.0)
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(200.0, 40.0, 1.0)
+	shape.shape = box
+	wall.add_child(shape)
+	root.add_child(wall)
+	wall.global_position = _player.ball_position() + Vector3(0.0, 10.0, -20.0)
+	var prey := _machine("chaser", _player.ball_position() + Vector3(0.0, 0.0, -4.0))
+	_claw.try_seize([prey])
+	_source.hold = {"fire_held": true, "move": Vector2(0.0, 1.0)}
+	var high := 0.0
+	for i in roundi(0.8 * hz):
+		await physics_frame
+		high = maxf(high, prey.global_position.y - _player.ball_position().y)
+	_t.check("%d Hz: on open ground it rides level with the ball" % hz, high < 1.0, "%.1f m above" % high)
+	var nearest := INF
+	for i in roundi(2.2 * hz):
+		await physics_frame
+		nearest = minf(nearest, prey.global_position.distance_to(_player.ball_position()))
+	_source.hold = {}
+	_t.check("%d Hz: at a wall it is never inside the ball" % hz, _claw.carrying() and nearest > 2.0, "%.1f m from the ball's middle" % nearest)
+	_t.check("%d Hz: nor behind the wall" % hz, prey.global_position.z > wall.global_position.z, "%.1f" % (prey.global_position.z - wall.global_position.z))
+	wall.free()
+
+
 # In play the clamp is strong enough to break a small machine. The one it grabs must live to be carried.
 func _grab() -> void:
 	await _take(CARRY)
@@ -200,3 +233,49 @@ func _leap(hz: int) -> void:
 	_t.check("never slower at %d Hz" % hz, slowest > 24.0, "slowest %.1f" % slowest)
 	_t.check("each reached machine gives the claw back at %d Hz" % hz, _player.abilities.ready(AbilityState.MOVEMENT))
 	_t.check("off the last one into the air at %d Hz" % hz, _player.state.velocity.y > 3.0, "%s" % _player.state.velocity)
+
+
+# A machine above or below the ball costs height, not speed.
+func _leap_up(hz: int) -> void:
+	for lift in [-6.0, 6.0]:
+		await _take(LEAP)
+		_player.reset_to(START + Vector3.UP * 10.0)
+		_game.camera.snap(Vector3.FORWARD, 0.0)
+		await physics_frame
+		_player.set_velocity_now(Vector3.FORWARD * 30.0)
+		_player.state.velocity = Vector3.FORWARD * 30.0
+		var target := _machine("chaser", _player.ball_position() + Vector3(0.0, lift, -20.0))
+		target.set_physics_process(false)
+		await _wait(0.05)
+		_source.press = {"movement_pressed": true, "shift_pressed": true}
+		var slowest := INF
+		var nearest := INF
+		for i in roundi(0.6 * hz):
+			await physics_frame
+			slowest = minf(slowest, _player.planar_velocity().length())
+			nearest = minf(nearest, _player.ball_position().distance_to(target.global_position))
+		_t.check("a machine %+.0f m off is reached at %d Hz" % [lift, hz], nearest < 3.5, "%.1f m" % nearest)
+		_t.check("and costs no speed at %d Hz" % hz, slowest > 28.0, "slowest %.1f" % slowest)
+
+
+# At the edge of the claw's reach the ring stays on the machine it is on.
+func _ring_holds(hz: int) -> void:
+	await _take(LEAP)
+	await _roll(0.0)
+	var target := _machine("chaser", _player.ball_position() + Vector3(0.0, 0.0, -Augments.LEAP_REACH - 1.5))
+	target.set_physics_process(false)
+	await _wait(0.1)
+	_t.check("past the reach nothing is marked at %d Hz" % hz, _player.leap_offered() == null)
+	target.global_position.z = _player.ball_position().z - Augments.LEAP_REACH + 1.5
+	await _wait(0.1)
+	_t.eq("in reach it is at %d Hz" % hz, _player.leap_offered(), target)
+	var lost := 0
+	for i in 12:
+		target.global_position.z = _player.ball_position().z - Augments.LEAP_REACH + (1.0 if i % 2 == 0 else -1.0)
+		await physics_frame
+		await physics_frame
+		lost += int(_player.leap_offered() != target)
+	_t.eq("across the edge and back it stays at %d Hz" % hz, lost, 0)
+	target.global_position.z = _player.ball_position().z - Augments.LEAP_KEEP_REACH - 1.5
+	await _wait(0.1)
+	_t.check("well past it is let go at %d Hz" % hz, _player.leap_offered() == null)

@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 # - "straight through": a sprint goes through light and heavy machines without losing speed, each one fills
 #   the sprint and is a link of the chain, the gun is silent, and a Warden still stops nobody's rebound;
 # - "hold the trigger": the sprint lasts as long as the laser hits, and shoves move the ball again.
+#   Each machine it goes through is told once, for its look and sound.
 # Plant: --plant-no-turn plays both sides without the turn.
 
 const RIVET := "runner_gunner"
@@ -22,6 +23,7 @@ var _game
 var _player
 var _source := Intent.Scripted.new()
 var _shots := 0
+var _rammed := 0
 
 
 func _initialize() -> void:
@@ -44,6 +46,7 @@ func _run() -> void:
 	_player.fit_class(def)
 	_player.tree.reset(RIVET)
 	_game.events.shot_fired.connect(func(_id: String, _from: Vector3, _to: Vector3): _shots += 1)
+	_player.ran_through.connect(func(_body: Node3D): _rammed += 1)
 	var deck := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -76,6 +79,7 @@ func _take(turn: String) -> void:
 	_player.chain.reset()
 	_player.abilities.refill()
 	_shots = 0
+	_rammed = 0
 
 
 func _machine(kind: String, ahead: float) -> Node3D:
@@ -125,6 +129,7 @@ func _through() -> void:
 	_t.eq("each is a link of the chain", best, 4)
 	_t.check("each fills the sprint", fullest > 0.3, "most given back at once %.2f s" % fullest)
 	_t.eq("the gun is silent", _shots, 0)
+	_t.eq("each break is told once", _rammed, kinds.size())
 	_t.check("a shove slides off", not _player.crowd_control("shove", Vector3.RIGHT))
 	var warden := _machine("warden", 200.0)
 	_t.check("a Warden is no doorway", not warden.lets_through())

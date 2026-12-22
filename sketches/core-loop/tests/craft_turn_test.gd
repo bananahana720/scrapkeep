@@ -26,7 +26,7 @@ const T := preload("res://tests/support/t.gd")
 #   pole holds the hook chain through a touch of the floor;
 # - something solid between ball and pole ends the line, and the ball keeps its speed;
 # - put off, the card comes back at the next stop and not in the same one.
-# - every turn taken lets the chain count further, in blow and in scrap, and the fourth has no end.
+# - every turn taken lets the chain count further, in blow and in scrap, up to 24 with all four.
 # Plants: --plant-lid keeps the chain at six, --plant-stop pins the ball on the wall, --plant-taken-pole evicts by age alone,
 # --plant-pressed hides the wall from the line,
 # --plant-dropped-turn saves the run without its turn, --plant-lost-later forgets a turn put off.
@@ -104,7 +104,7 @@ func _chain_grows() -> void:
 		for i in 40:
 			chain.link(true, false)
 		blows.append("%.1f" % chain.multiplier())
-	_t.eq("a chain of forty hits harder with every turn", blows, ["2.5", "3.4", "4.3", "5.5", "12.7"])
+	_t.eq("a chain of forty hits harder with every turn", blows, ["2.5", "3.4", "4.3", "5.5", "7.9"])
 
 
 func _offers() -> void:

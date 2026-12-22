@@ -71,7 +71,8 @@ func setup(context, owner_combat) -> void:
 			_tally_discover("tally_punch_tape", "loaded_line", at))
 	ev.stage_entered.connect(func(_stage: int, _retry: bool):
 		_stage_clip_casts = 0
-		_clear_clip_post())
+		_clear_clip_post()
+		_lift_beacons())
 	ev.stage_content_cleared.connect(func(_reason: String):
 		clear_ink()
 		_lift_beacons())
@@ -183,9 +184,9 @@ func card_aim() -> Dictionary:
 func tap_gather(aim := {}) -> bool:
 	if aim.is_empty():
 		aim = card_aim()
-	if not run_gather(aim["point"], aim["valid"]):
+	if not run_gather(aim["point"], aim["valid"]) and not _tag_marked():
 		return false
-	ctx.events.shot_fired.emit("gather_plate", ctx.player.ball_position(), aim["point"])
+	ctx.events.shot_fired.emit("gather_plate", ctx.player.ball_position(), last_card["at"])
 	return true
 
 
@@ -245,6 +246,9 @@ func _step_tag(delta: float) -> void:
 		ctx.player.keep_chain()
 	plate["at"] = carrier.global_position
 	ctx.player.indicator.set_shape("tally_tag", _clip_ring(combat.floor_at(carrier.global_position + Vector3.UP), Weapons.TAG_RADIUS))
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("set_tag_sign"):
+		hfx.set_tag_sign(carrier.global_position + Vector3.UP * (combat.enemy_hull(carrier) + 0.6))
 	_gather_tick += delta
 	while _gather_tick >= Weapons.GATHER_TICK:
 		_gather_tick -= Weapons.GATHER_TICK
@@ -253,8 +257,17 @@ func _step_tag(delta: float) -> void:
 
 func _run_tag(point: Vector3) -> bool:
 	var carrier := _nearest_taggable(point, Weapons.TAG_REACH)
-	if carrier == null:
-		return false
+	return carrier != null and _put_tag(carrier)
+
+
+# An aim just past a machine tags the one the hook marks, so the press does what the screen shows.
+func _tag_marked() -> bool:
+	var marked = ctx.player.kit.aim.get("body")
+	return ctx.player.tree.knob("plate_ride") and is_instance_valid(marked) and marked.is_in_group("enemy") and _taggable(marked) \
+		and ctx.player.ball_position().distance_to(marked.global_position) <= Weapons.CARD_REACH and _put_tag(marked)
+
+
+func _put_tag(carrier: Node3D) -> bool:
 	last_card = {"card": "gather_plate", "at": carrier.global_position, "hits": 1, "spent": false}
 	plate = {"at": carrier.global_position, "until": INF, "radius": Weapons.TAG_RADIUS, "tag": carrier}
 	_gather_tick = 0.0
@@ -302,6 +315,9 @@ func _lift_beacons() -> void:
 		plate = {}
 	if ctx != null:
 		ctx.player.indicator.clear("tally_tag")
+	var hfx = _hero_fx() if ctx != null else null
+	if hfx != null and hfx.has_method("drop_tag_sign"):
+		hfx.drop_tag_sign()
 
 
 func gather_pull(at: Vector3, radius: float, enemies = null) -> void:

@@ -16,7 +16,7 @@ const FLIGHT_MAX := 1.1
 const RING_SEGMENTS := 32
 const RING_MIN_RADIUS := 0.45
 # Charges that wait for the call: how many may lie out, and how far apart they go off.
-const WAIT_LIVE := 24
+const WAIT_LIVE := 10
 const CALL_GAP := 0.04
 const SATCHEL_MODEL_PATH := "res://assets/models/vfx/ordnance_sticky_satchel.glb"
 

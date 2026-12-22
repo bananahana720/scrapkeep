@@ -13,7 +13,8 @@ const T := preload("res://tests/support/t.gd")
 #   a machine does not, and none can be thrown any more;
 # - "be the storm": at top speed the ball goes through a machine and keeps its speed, a discharge reaches
 #   the ones beside it and the hook is refused; slowing down ends it.
-# Plant: --plant-no-turn plays both sides without the turn.
+# - the door of the last fight opens the card itself, and the choice made on it is the one played.
+# Plants: --plant-no-turn plays both sides without the turn, --plant-shut-door never asks for it.
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"
@@ -23,6 +24,16 @@ const HOME := "turn_s_home"
 const YARD := "turn_s_yard"
 const STORM := "turn_s_storm"
 const START := Vector3(0.0, 401.5, 0.0)
+const LAST_WORLD := 4
+
+
+# The same stages, all in the world of the last door.
+class LastWorld:
+	extends "res://src/core/stage_defs.gd"
+
+	static func world_of(_stage: int) -> int:
+		return LAST_WORLD
+
 
 var _t := T.new("craft_turn_sable_four_test")
 var _game
@@ -62,6 +73,7 @@ func _run() -> void:
 	await _wait(0.4)
 	_t.eq("Sable is owed three turns in world 4", CraftTurns.due(SABLE, 4), 3)
 	_t.eq("and the fourth at the last door", CraftTurns.due(SABLE, 4, CraftTurns.ROWS, true), 4)
+	await _door()
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -111,6 +123,39 @@ func _hook(at: Vector3, body: Node3D = null) -> void:
 	await _wait(0.1)
 	_player.release_grapple()
 	await _wait(0.05)
+
+
+# From the door to the card on the screen to the turn in the hand, for both sides.
+func _door() -> void:
+	var shop = _game.get_node("Workshop")
+	var stages = _game.ctx.stages
+	_game.ctx.stages = LastWorld
+	for side in 2:
+		_player.tree.restore_turns([STANDING, FENCE, HOME])
+		_player.reset_to(START)
+		shop.armed = true
+		for i in 2 * Engine.physics_ticks_per_second:
+			if _player.state.grounded and _game.flow.slow():
+				break
+			await physics_frame
+		_t.check("no last turn before its door", not _player.tree.turn_pending() and not shop.pick.is_open())
+		if not T.plant_active("--plant-shut-door"):
+			_t.check("the door has one to give", _game.world.offer_last_turn())
+		for i in 2 * Engine.physics_ticks_per_second:
+			if shop.pick.is_open():
+				break
+			await physics_frame
+		_t.check("the card is on the screen", shop.pick.is_open() and shop.pick.visible and shop.pick.depth == -4, "depth %d" % shop.pick.depth)
+		_t.check("and holds the game", shop.held())
+		shop.choose(side)
+		await physics_frame
+		_t.eq("the choice is the turn", _player.tree.turns.back(), [YARD, STORM][side])
+		_t.check("its rule is on", _player.tree.knob(["yard_poles", "be_storm"][side]))
+		_t.check("the card is gone and the game runs", not shop.pick.is_open() and not shop.held())
+		_t.check("the door has no second one", not _game.world.offer_last_turn())
+		shop.close_all()
+		shop.armed = false
+	_game.ctx.stages = stages
 
 
 func _yard(hz: int, first: String) -> void:

@@ -22,6 +22,9 @@ const CHEW_DAMAGE := 4.0
 const SNATCH_RADIUS := 10.0
 const PEAK_DAMAGE := 18.0
 const LANDING_PULL := 20.8
+const CARRY_HITS := 8
+const CARRY_LIFT_SPEED := 20.0
+const LEAP_KEEP_SCORE := 0.7
 const SET_PIECES := ["redjaw_rend", "rake_run", "vice_leap"]
 
 var combat
@@ -587,17 +590,21 @@ func _put_down() -> void:
 
 func _step_carry(held: Node3D, delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
-	var to: Vector3 = ball + combat.flat_aim() * Weapons.CARRY_OFFSET
+	var aim: Vector3 = combat.flat_aim()
+	# With a wall ahead there is no room in front of the ball, so the machine rides up over it.
+	var room: float = clampf(float(seized.get("room", Weapons.CARRY_OFFSET)), 0.0, Weapons.CARRY_OFFSET)
+	var over := sqrt(Weapons.CARRY_OFFSET * Weapons.CARRY_OFFSET - room * room)
+	seized["lift"] = move_toward(float(seized.get("lift", 0.0)), over, CARRY_LIFT_SPEED * delta)
+	var to: Vector3 = ball + aim * Weapons.CARRY_OFFSET + Vector3.UP * float(seized["lift"])
 	held.end_throw()
 	held.velocity = ((to - held.global_position) / maxf(delta, 0.001)).limit_length(90.0)
 	held.move_and_slide()
+	seized["room"] = (held.global_position - ball).dot(aim)
 	var speed: float = ctx.player.planar_velocity().length()
 	var now: float = combat.sim_clock()
 	var struck: Dictionary = seized["struck"]
-	for other in _enemies():
-		if other == held or now < float(struck.get(other.get_instance_id(), -INF)):
-			continue
-		if other.global_position.distance_to(held.global_position) > Weapons.CLAMP_HURL_BOWL_RADIUS:
+	for other in combat.nearest_enemies(held.global_position, Weapons.CLAMP_HURL_BOWL_RADIUS, CARRY_HITS, [held]):
+		if now < float(struck.get(other.get_instance_id(), -INF)):
 			continue
 		struck[other.get_instance_id()] = now + Weapons.CARRY_HIT_GAP
 		var force: float = Weapons.CLAMP_HURL_BOWL_DAMAGE * combat.damage_mod(Weapons.CLAW_SWEEP) * clampf(speed / Weapons.CLAMP_HURL_SPEED, 0.25, 1.5)
@@ -610,7 +617,8 @@ func _step_carry(held: Node3D, delta: float) -> void:
 		ctx.player.keep_chain()
 
 
-# The ring marks the machine the claw would leap to, so a press is never a guess.
+# The ring marks the machine the claw would leap to, so a press is never a guess. The one it marks
+# keeps it inside a wider reach and cone, unless another is clearly the better one.
 func _step_leap() -> void:
 	if not ctx.player.tree.knob("claw_leap"):
 		return
@@ -618,13 +626,17 @@ func _step_leap() -> void:
 	var aim: Vector3 = combat.flat_aim()
 	var best: Node3D = null
 	var best_score := INF
+	var marked = ctx.player.leap_offered()
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	for enemy in combat.nearest_enemies(ball, Augments.LEAP_REACH, 12):
+	for enemy in combat.nearest_enemies(ball, Augments.LEAP_KEEP_REACH, 12):
 		var to: Vector3 = enemy.global_position - ball
 		var angle := aim.angle_to(Vector3(to.x, 0.0, to.z))
-		if angle > deg_to_rad(35.0) or ctx.player.leaping_at(enemy) or ctx.player.leapt_off(enemy):
+		var kept: bool = enemy == marked
+		if to.length() > (Augments.LEAP_KEEP_REACH if kept else Augments.LEAP_REACH) \
+				or angle > (Augments.LEAP_KEEP_ANGLE if kept else Augments.LEAP_ANGLE) \
+				or ctx.player.leaping_at(enemy) or ctx.player.leapt_off(enemy) or not ctx.player.leap_carries(enemy):
 			continue
-		var score := to.length() * (1.0 + angle)
+		var score := to.length() * (1.0 + angle) * (LEAP_KEEP_SCORE if kept else 1.0)
 		if score < best_score and space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, enemy.global_position + Vector3.UP * 0.5, 1)).is_empty():
 			best_score = score
 			best = enemy

@@ -65,6 +65,7 @@ func _run() -> void:
 			await _fence(hz, first)
 			await _drum(hz, first)
 	Engine.physics_ticks_per_second = rate
+	_near_the_camera()
 	_game.free()
 	quit(_t.verdict())
 
@@ -163,3 +164,17 @@ func _drum(hz: int, first: String) -> void:
 	await _wait(Weapons.DRUM_RUNS_OUT + 0.2)
 	_t.eq("an empty one is quiet, %s" % named, _combat.effects.live_mark_count(), 0)
 	_t.check("standing still it runs out, %s" % named, is_zero_approx(_combat.sable.charge()), "%.2f" % _combat.sable.charge())
+
+
+# A pole that stands in the camera is not drawn. Between the two distances it stays as it is.
+func _near_the_camera() -> void:
+	_combat.poles.fold()
+	var pole = _combat.poles.stand(START, Vector3.UP)
+	var camera := root.get_camera_3d()
+	var seen := []
+	for gap in [9.0, 7.0, 5.0, 7.0, 9.0]:
+		pole.global_position = camera.global_position + Vector3(gap, 1.0, 0.0)
+		_combat.poles.step(0.01)
+		seen.append(pole.visible)
+	_t.eq("a pole near the camera does not flicker", seen, [true, true, false, false, true])
+	_combat.poles.fold()

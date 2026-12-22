@@ -199,8 +199,30 @@ func _wait_for_it() -> void:
 	_t.check("as a roll, not in one tick", early < 5, "%d at first" % early)
 	_t.check("also the one carried away behind the ball", walker.hp < hp, "%.1f" % (hp - walker.hp))
 	_t.eq("nothing is left lying", _combat.sticky.live().size(), 0)
+	await _called_is_no_snap()
+	_blasts.clear()
 	for i in Sticky.WAIT_LIVE + 2:
 		_combat.sticky.throw(START, START + Vector3(5.0 + i, -1.0, 0.0), 11.0, 3.0, 1.2, false)
 	await _wait(1.4)
-	_t.eq("one too many is lifted, not blown", _blasts.size(), 5)
+	_t.eq("one too many is lifted, not blown", _blasts.size(), 0)
 	_t.eq("and no more lie out than may", _combat.sticky.live().size(), Sticky.WAIT_LIVE)
+
+
+# A called charge is worth what it carries. The snap's bonus is for a throw inside the snap window.
+func _called_is_no_snap() -> void:
+	var target := _machine("chaser", START + Vector3(30.0, 0.0, -30.0))
+	await physics_frame
+	var worth := []
+	for snapped in [false, true]:
+		var hp: float = target.hp
+		_combat.detonate_charge({"pos": target.global_position, "radius": 3.0, "damage": 100.0, "crit": false}, snapped)
+		worth.append(hp - target.hp)
+	var before: float = target.hp
+	_combat.sticky.throw(target.global_position + Vector3.UP * 2.0, target.global_position, 100.0, 3.0, 1.2, false)
+	await _wait(1.0)
+	_combat.sticky.call_all(target.global_position)
+	await _wait(0.6)
+	var called: float = before - target.hp
+	_t.check("called, a charge gets no snap bonus", called > 0.0 and called < worth[0] * 1.05 and worth[1] > worth[0] * 1.2,
+		"called %.1f, plain %.1f, snapped %.1f" % [called, worth[0], worth[1]])
+	target.queue_free()

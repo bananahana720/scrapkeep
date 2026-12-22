@@ -219,6 +219,9 @@ const LEDGER_KNOCK := EventKinds.IMPACT["ledger"]["knock"]
 const CANNON_LANE_REACH := 26.0
 const LANE_DAMAGE := 30.0
 # Sable's wire between two places: how wide, how often and how hard it shocks.
+# A machine Rivet rams aside: how far the bow wave goes, and its clang.
+const RAM_WAVE := 5.0
+const RAM_SOUND := "bat_return_clang"
 const FENCE_WIDTH := 3.0
 const FENCE_TICK := 0.5
 const FENCE_DAMAGE := 16.0

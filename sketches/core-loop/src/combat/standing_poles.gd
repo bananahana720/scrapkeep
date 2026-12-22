@@ -21,7 +21,8 @@ const HEIGHT := 5.0
 const TALLEST := 40.0
 # A pole reaches this far above the ball that threw it, so its line always leads up.
 const ABOVE_BALL := 4.0
-const SEE_PAST := 7.0
+const HIDE_WITHIN := 6.0
+const SHOW_PAST := 8.0
 const WALL_OUT := Augments.MOUNT_OFFSET
 const GRAB_RADIUS := 0.8
 const RISE_S := 0.14
@@ -106,7 +107,7 @@ func step(delta: float) -> void:
 		for pole in nodes:
 			var foot: Vector3 = pole.global_position - pole.global_basis.y.normalized() * pole.length
 			var near := Geometry3D.get_closest_point_to_segment(camera.global_position, pole.global_position, foot)
-			pole.visible = near.distance_to(camera.global_position) > SEE_PAST
+			pole.visible = near.distance_to(camera.global_position) > (HIDE_WITHIN if pole.visible else SHOW_PAST)
 
 
 # Throws a pole along the aim. It stands in the first wall within reach, else on the floor ahead,
