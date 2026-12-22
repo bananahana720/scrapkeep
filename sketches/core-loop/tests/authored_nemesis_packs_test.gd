@@ -17,6 +17,8 @@ const T := preload("res://tests/support/t.gd")
 
 const KILL_FIRST := ["foreman", "dispatcher"]
 const CROSS_WORLD_KILL_FIRST := ["linker", "splitter"]
+const SINKHOLE_STAGE := 4
+const OTHER_WORLDS_MACHINES := ["splitter", "linker", "deflector", "winch_drone"]
 const SHARE_MIN := 0.25
 const SHARE_MAX := 0.40
 
@@ -49,7 +51,11 @@ func _same_tables() -> void:
 		_t.eq("stage %d: park and alpha pack ids and kinds match" % stage, p, a)
 	for stage in [3, 4, 5, 6]:
 		var p_packs: Array = ParkDefs.of(stage)["packs"]
-		_t.check("stage %d: park restores linker pack" % stage, p_packs.any(func(pk): return String(pk["id"]).ends_with("_linked") and "linker" in pk["kinds"]))
+		if stage == SINKHOLE_STAGE:
+			_t.check("stage %d: the Sinkhole fields none of the other worlds' machines" % stage,
+				p_packs.all(func(pk): return pk["kinds"].all(func(k): return not (k in OTHER_WORLDS_MACHINES))))
+		else:
+			_t.check("stage %d: park restores linker pack" % stage, p_packs.any(func(pk): return String(pk["id"]).ends_with("_linked") and "linker" in pk["kinds"]))
 		_t.check("stage %d: park prunes W1 mob bloat from W2/W3 packs" % stage,
 			p_packs.all(func(pk): return not ("chaser" in pk["kinds"]) and not ("lobber" in pk["kinds"]) and not ("plated_brute" in pk["kinds"]) and not ("swatter" in pk["kinds"]) and not ("catch_trap" in pk["kinds"]) and not ("mag_trapper" in pk["kinds"])))
 	for stage in [5, 6]:
@@ -105,6 +111,9 @@ func _kill_first() -> void:
 	for stage in range(3, _table.COUNT + 1):
 		var packs: Array = _table.of(stage)["packs"]
 		_t.eq(_name + "stage %d has no Foreman or Dispatcher" % stage, _share(packs), 0.0)
+		# The played Sinkhole keeps to the Dig's own machines; the Alpha table is unchanged.
+		if _table == ParkDefs and stage == SINKHOLE_STAGE:
+			continue
 		_t.check(_name + "stage %d has a Linker or Splitter pack" % stage,
 			packs.any(func(pack): return pack["kinds"].any(func(k): return k in CROSS_WORLD_KILL_FIRST)))
 	var splitters := 0

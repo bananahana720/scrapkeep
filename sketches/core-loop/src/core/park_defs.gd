@@ -25,12 +25,12 @@ const PACKS_DIG_BASE := [
 const PACKS_DEEP_BASE := [
 	{"id": "deep_bore", "kinds": ["drill_crew", "burrower", "burrower"]},
 	{"id": "deep_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "burrower"]},
-	{"id": "deep_linked", "kinds": ["linker", "drill_crew", "lamp_swarm"]},
+	{"id": "deep_linked", "kinds": ["lamp_swarm", "drill_crew", "lamp_swarm"]},
 	{"id": "deep_crew", "kinds": ["drill_crew", "drill_crew", "lamp_swarm", "prop_crew"]},
 	{"id": "deep_shift", "kinds": ["prop_crew", "drill_crew", "drill_crew", "burrower"]},
 	{"id": "deep_jaws", "kinds": ["pit_jaw", "pit_jaw", "drill_crew", "burrower"]},
-	{"id": "deep_guard", "kinds": ["deflector", "pit_jaw", "lamp_swarm"]},
-	{"id": "deep_haul", "kinds": ["winch_drone", "splitter", "lamp_swarm"]},
+	{"id": "deep_guard", "kinds": ["pit_jaw", "pit_jaw", "lamp_swarm"]},
+	{"id": "deep_haul", "kinds": ["burrower", "prop_crew", "lamp_swarm"]},
 ]
 const PACKS_DRAFT_BASE := [
 	{"id": "draft_cut", "kinds": ["line_cutter", "line_cutter", "kite_drone"]},
