@@ -216,7 +216,7 @@ const WORLD_FINDS := {
 # A park's opening warning and the time between ordinary threats, in seconds.
 const EVENT_RHYTHMS := {
 	"park_dam": {"opening": "plunge_pool_flood", "alternate": "east_bench_dropship", "first_s": Vector2i(21, 26), "gap_s": Vector2i(10, 14)},
-	"park_flume": {"opening": "wasteway_flash_flood", "alternate": "bench_dropship", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
+	"park_flume": {"opening": "wasteway_flash_flood", "alternate": "wasteway_flash_flood", "first_s": Vector2i(16, 21), "gap_s": Vector2i(7, 10)},
 	"park_pit": {"opening": "tailings_slump", "alternate": "bench3_drill_barge", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
 	"park_sinkhole": {"opening": "cenote_drain", "alternate": "west_roof_cave_in", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
 	"park_islands": {"opening": "fin_rim_collapse", "alternate": "mooring_dropship", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
