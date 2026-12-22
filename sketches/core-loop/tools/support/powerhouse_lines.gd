@@ -52,14 +52,23 @@ static func grate(offset: float, speed: float) -> Dictionary:
 ## A boost into the kicker on the crest, then along the high road.
 static func high(offset: float, speed: float) -> Dictionary:
 	var out := short(offset, speed)
-	out["via"][6] = [121.0, 496.0, {"boost": true, "within": 18.0}]
+	for i in out["via"].size():
+		if out["via"][i][1] == 496.0:
+			out["via"][i] = [121.0, 496.0, {"boost": true, "within": 18.0}]
 	return out
 
 
 ## The high road's keys without the boost: the kicker is not reached and the ball rides on below.
+## The ball leaves the lane early and lines up with the kicker, except from the rightmost place,
+## which holds the lane to its end and turns across late.
 static func short(offset: float, speed: float) -> Dictionary:
-	return _from_lip(offset, speed, [[121.0, 420.0], [121.0, 466.0], [121.0, 496.0],
+	var late := offset == OFFSETS[-1]
+	var turn := [121.0, 420.0] if late else [123.0, 436.0]
+	var out := _from_lip(offset, speed, [turn, [121.0, 466.0 if late else 468.0], [121.0, 496.0],
 		[121.0, 538.0, {"follow": true}], [110.0, 562.0], [85.0, 576.0], [0.0, 590.0]])
+	if not late:
+		out["via"].remove_at(3)
+	return out
 
 
 ## Every way from every lane, and the one line of each skill that a test can name.
