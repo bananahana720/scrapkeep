@@ -318,7 +318,7 @@ func setup(ctx_ref, interact_ref) -> void:
 	name = "RescueSites"
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
-	ctx.events.run_started.connect(func(_class_id: String): _done.clear())
+	ctx.events.run_started.connect(func(_class_id: String): forget())
 	if ctx.terrain != null and ctx.terrain.has_method("worker_builds") and ctx.terrain.worker_builds() and not AppShell.headless():
 		for p in [model_path, scarf_path]:
 			if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and not _loading_paths.has(p):
@@ -429,6 +429,11 @@ func clear() -> void:
 	for cage in old_cages:
 		if is_instance_valid(cage):
 			cage.queue_free()
+
+
+# A new run has rescued nobody yet.
+func forget() -> void:
+	_done.clear()
 
 
 func is_done(quest: String) -> bool:

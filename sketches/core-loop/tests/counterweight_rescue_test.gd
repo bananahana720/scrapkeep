@@ -108,7 +108,7 @@ func _fresh():
 	for c in site.cages:
 		c.free()
 	site.cages.clear()
-	site._done.clear()
+	site.forget()
 	rescued.clear()
 	var args := OS.get_cmdline_user_args()
 	var rig = Stopper.new() if "plant_stop" in args else (LooseRope.new() if "plant_rope" in args else (NeverDone.new() if "plant_never" in args else Rig.new()))

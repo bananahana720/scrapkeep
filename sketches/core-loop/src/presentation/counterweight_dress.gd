@@ -60,7 +60,7 @@ static func dress(ctx) -> void:
 		return
 	for cage in rescue.cages:
 		if cage is Rescue and is_instance_valid(cage) and not cage.has_node("CounterweightDress"):
-			var view = load("res://src/presentation/counterweight_dress.gd").new()
+			var view = new()
 			view.name = "CounterweightDress"
 			cage.add_child(view)
 			view.setup(ctx, cage)
@@ -173,7 +173,12 @@ func _dress_cage() -> void:
 	_cage_view.add_child(Look.view(glow, _halo, Vector3.UP * LAMP_UP))
 	var lamp: MeshInstance3D = _cage_view.find_child("Lamp", true, false)
 	if lamp != null:
-		lamp.material_override = CampSurfaces.resolve(WORLD, "lamp", true)
+		var bright := StandardMaterial3D.new()
+		bright.albedo_color = Palette.AMBER
+		bright.emission_enabled = true
+		bright.emission = Palette.AMBER
+		bright.emission_energy_multiplier = FlashGuard.emit(3.0)
+		lamp.material_override = bright
 
 
 # Timber: two legs on the bench, a jib out over the edge that carries the axle, a strut and two stays.
@@ -186,7 +191,7 @@ func _build_frame() -> void:
 	var lip := _rig.ledge().y
 	var head := wheel_at - out * (11.0 / maxf(0.2, out.z))
 	var top := Vector3(head.x, wheel_at.y, head.z)
-	for hand in [-1.0, 1.0]:
+	for hand: float in [-1.0, 1.0]:
 		var foot := head + across * hand * 3.2
 		foot.y = lip
 		_strut(self, foot, top + across * hand * 0.6, 0.9, post)

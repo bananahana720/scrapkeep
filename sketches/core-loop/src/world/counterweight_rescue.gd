@@ -33,8 +33,9 @@ const LIP_REST := 0.4
 
 # An empty skip has no drum to drag, so the same blow drives it harder than one of the Warden's.
 const GEARING := 3.0
-const TOP_SPEED := 24.0
 const TOUCH_RISE := 1.6
+# Once the machine is moving, only a blow this hard drives it on: a ball rattling in the skip does not.
+const REAL_BLOW := 8.0
 const HANG := 0.6
 const SINK := 2.5
 const HOME_SPEED := 6.0
@@ -50,10 +51,14 @@ var spent := false
 var quiet := true
 
 # The chute's slope from the lip backwards, one plank each, once the skip is home.
-var chute_deg: Array = [30.0]
+var chute_deg: Array = [45.0]
 # The share of the travel over which the floor tips up.
 var tip_from := 0.35
 var tip_to := 1.0
+# Fast enough that the skip leaves the ball behind, so the ball lands on a stopped, tipped floor with its whole fall.
+var top_speed := 32.0
+var chute_friction := 1.0
+var chute_absorbs := true
 
 var rise := 0.0
 var speed := 0.0
@@ -77,6 +82,8 @@ var _ledge := Vector3.ZERO
 var _last_velocity := Vector3.ZERO
 var _clear := CLEAR_SECONDS
 var _armed := true
+# The skip's own speed downward in the last step: a ball that only falls along with it has struck nothing.
+var _going := 0.0
 
 var _frame: AnimatableBody3D
 var _planks: Array[AnimatableBody3D] = []
@@ -179,11 +186,18 @@ func rope_length() -> float:
 func strike(punch: float, heft: float) -> float:
 	if spent:
 		return 0.0
+	var resting := rise <= 0.0 and speed <= 0.0
+	if not resting and punch < REAL_BLOW:
+		return 0.0
 	var thrown := Hoist.throw_of(punch, heft) * GEARING
 	var next := maxf(speed, 0.0) + thrown
-	if rise < TOUCH_RISE:
+	# The ball's weight alone moves a machine at rest a little, so a player who only rolls on sees it give.
+	if resting:
 		next = maxf(next, sqrt(2.0 * Hoist.SAG * TOUCH_RISE))
-	speed = minf(next, TOP_SPEED)
+	# A drive that will reach the top runs away with the skip: all the way in one go, with the ball left to fall.
+	if next * next >= 2.0 * Hoist.SAG * (travel * Hoist.CATCH_SHARE - rise):
+		next = top_speed
+	speed = minf(next, top_speed)
 	_hang = 0.0
 	blows += 1
 	last_punch = punch
@@ -196,7 +210,9 @@ func _physics_process(delta: float) -> void:
 	if _ctx == null:
 		return
 	_read_ball(delta)
+	var was := rise
 	step(delta)
+	_going = (rise - was) / delta
 	if spent:
 		gate_open = minf(1.0, gate_open + delta / GATE_SECONDS)
 	_pose()
@@ -216,7 +232,7 @@ func _read_ball(delta: float) -> void:
 	if not _armed:
 		return
 	_armed = false
-	var down := maxf(0.0, -before.y)
+	var down := maxf(0.0, -before.y - _going)
 	var along := maxf(0.0, before.dot(_forward))
 	strike(Hoist.punch_of(down, down * RAIL.y + along * RAIL.x), player.heft())
 
@@ -349,6 +365,12 @@ func _build_skip() -> void:
 	_shape(_gate, Vector3(GATE_WIDE, GATE_TALL, 0.24), Vector3(0.0, GATE_TALL * 0.5, 0.12))
 	for i in chute_deg.size():
 		var plank := _animated("SkipFloor%d" % i)
+		var steel := PhysicsMaterial.new()
+		steel.friction = chute_friction
+		# The ball's own spring is taken out, so it stays on the chute instead of bouncing off it.
+		steel.absorbent = chute_absorbs
+		steel.bounce = 0.25 if chute_absorbs else 0.0
+		plank.physics_material_override = steel
 		_shape(plank, Vector3(PLANK_WIDE, FLOOR_THICK, 2.0 * SKIP_HALF / chute_deg.size()), Vector3.ZERO)
 		_planks.append(plank)
 
