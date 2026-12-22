@@ -266,7 +266,7 @@ class Build:
             self.p.paint([f], edge_mat or mat, edge_color if edge_color is not None else color)
         return faces
 
-    def bolt(self, mat, at, normal, r, color, h=None, drip=None, drip_color=None, drip_mat=None):
+    def bolt(self, mat, at, normal, r, color, h=None, drip=None, drip_color=None, drip_mat=None, sides=6):
         """A low six-sided head with a flat top standing on a surface. drip lists points on that
         surface, from just under the head downwards, for the rust running off it: pairs of
         (centre, half width); the last one is the point of the run."""
@@ -277,16 +277,16 @@ class Build:
         h = r * 0.5 if h is None else h
 
         def ring(rad, out):
-            return [self.bm.verts.new(g(at + n * out + (u * math.cos(TAU * (k + 0.5) / 6)
-                                                        + v * math.sin(TAU * (k + 0.5) / 6)) * rad))
-                    for k in range(6)]
+            return [self.bm.verts.new(g(at + n * out + (u * math.cos(TAU * (k + 0.5) / sides)
+                                                        + v * math.sin(TAU * (k + 0.5) / sides)) * rad))
+                    for k in range(sides)]
 
         base, top = ring(r, -0.02), ring(r * 0.8, h)
-        sides = [self.bm.faces.new((base[k], base[(k + 1) % 6], top[(k + 1) % 6], top[k])) for k in range(6)]
+        walls = [self.bm.faces.new((base[k], base[(k + 1) % sides], top[(k + 1) % sides], top[k])) for k in range(sides)]
         cap = self.bm.faces.new(top)
-        self.p.paint(sides, mat, shade(color, 0.82))
+        self.p.paint(walls, mat, shade(color, 0.82))
         self.p.paint([cap], mat, shade(color, 1.08))
-        faces = sides + [cap]
+        faces = walls + [cap]
         if drip:
             faces += self.drip(drip_mat or mat, drip, n, drip_color or mix(color, RUST_DARK, 0.65))
         return faces

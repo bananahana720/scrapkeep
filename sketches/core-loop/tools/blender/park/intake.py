@@ -154,7 +154,8 @@ def rivets(b):
             for k in range(20):
                 x = -11.0 + 22.0 * k / 19.0
                 for dy in (-0.18, 0.18):
-                    b.bolt(IRON, (x, y + dy, face * (deep + 0.14)), (0, 0, face), 0.065, c.IRON_EDGE, h=0.04)
+                    # Five sides: 240 heads of 13 cm, 21 m up, inside the detail shell's vertex budget.
+                    b.bolt(IRON, (x, y + dy, face * (deep + 0.14)), (0, 0, face), 0.065, c.IRON_EDGE, h=0.04, sides=5)
 
 
 def tower(b, side):
