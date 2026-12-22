@@ -2613,6 +2613,7 @@
    ]
   }
  },
+ "high_ground": {"above_y": -5, "kinds": ["bursage", "cholla", "prickly_pear", "saguaro_bones", "timber_lagging"]},
  "spots": [
   {
    "id": "pit_011",
