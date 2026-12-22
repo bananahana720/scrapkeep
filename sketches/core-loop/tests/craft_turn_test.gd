@@ -11,6 +11,9 @@ const CraftTurns := preload("res://src/core/craft_turns.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Chain := preload("res://src/combat/chain.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
+const TurnRig := preload("res://src/presentation/turn_rig.gd")
+const Poles := preload("res://src/combat/standing_poles.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The turn of the craft: one choice of two in the first park behind a fallen boss.
@@ -20,9 +23,11 @@ const T := preload("res://tests/support/t.gd")
 # - "never let go": the ball meets a wall and leaves it faster in one step, at 60, 90 and
 #   120 Hz, never slower than it came, and one wall alone gives no speed twice;
 # - "leave them standing": three poles stand, the one on the line is never taken away, and a
-#   pole holds the hook chain through a touch of the floor.
-# Plants: --plant-stop pins the ball on the wall, --plant-taken-pole evicts by age alone,
-# --plant-dropped-turn saves the run without its turn.
+#   pole holds the hook chain through a touch of the floor;
+# - put off, the card comes back at the next stop and not in the same one.
+# - every turn taken lets the chain count further, in blow and in scrap, and the fourth has no end.
+# Plants: --plant-lid keeps the chain at six, --plant-stop pins the ball on the wall, --plant-taken-pole evicts by age alone,
+# --plant-dropped-turn saves the run without its turn, --plant-lost-later forgets a turn put off.
 
 const SABLE := "pylon_engineer"
 const STANDING := "turn_s_standing"
@@ -38,12 +43,14 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_rows()
+	_chain_grows()
 	_offers()
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		await physics_frame
 		await _pass_wall(hz)
+		await _sling(hz)
 	Engine.physics_ticks_per_second = rate
 	_game = Game.new()
 	_game.test_mode = true
@@ -55,7 +62,7 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await physics_frame
-	_world_opens_it()
+	await _world_opens_it()
 	await _poles()
 	_game.free()
 	quit(_t.verdict())
@@ -70,7 +77,7 @@ func _tree(turns: Array, world_one := false) -> UpgradeTree:
 
 
 func _rows() -> void:
-	_t.eq("without a turn the chain counts as far as ever", int(_tree([]).knob("chain_cap")), Chain.COMBO_CAP)
+	_t.eq("without a turn the chain counts as far as ever", _tree([]).chain_cap(), Chain.COMBO_CAP)
 	_t.eq("the turn rows hold together", CraftTurns.problems(), [] as Array[String])
 	var broken := {SABLE: [{"after_world": 2, "pair": [{"id": "a", "knob": {}}]}, {"after_world": 1, "pair": []}]}
 	_t.eq("a broken table is told so", CraftTurns.problems(broken).size(), 4)
@@ -84,6 +91,17 @@ func _rows() -> void:
 	_t.eq("nobody is owed a turn in world 1", CraftTurns.due(SABLE, 1), 0)
 	_t.eq("Sable is owed one in world 2", CraftTurns.due(SABLE, 2), 1)
 	_t.eq("a pilot without rows is owed none", CraftTurns.due("tarn", 4), 0)
+
+
+func _chain_grows() -> void:
+	var blows := []
+	for taken in 5:
+		var chain := Chain.new()
+		chain.cap = Chain.COMBO_CAP if T.plant_active("--plant-lid") else CraftTurns.chain_cap(taken)
+		for i in 40:
+			chain.link(true, false)
+		blows.append("%.1f" % chain.multiplier())
+	_t.eq("a chain of forty hits harder with every turn", blows, ["2.5", "3.4", "4.3", "5.5", "12.7"])
 
 
 func _offers() -> void:
@@ -113,11 +131,11 @@ func _offers() -> void:
 		_t.eq("%s: a useless upgrade is never offered" % side, shown, 0)
 
 
-func _wall(at: Vector3) -> StaticBody3D:
+func _wall(at: Vector3, size := Vector3(1, 40, 40)) -> StaticBody3D:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1, 40, 40)
+	box.size = size
 	shape.shape = box
 	wall.add_child(shape)
 	root.add_child(wall)
@@ -138,6 +156,7 @@ func _pass_wall(hz: int) -> void:
 	root.add_child(ball)
 	ball.set_active(true)
 	var came := Vector3(20.0, 0.0, -8.0)
+	var fall: float = Tuning.new().f("gravity")
 	var launches := []
 	ball.pylon_ejected.connect(func(v: Vector3): launches.append(v))
 	var exits := []
@@ -148,13 +167,70 @@ func _pass_wall(hz: int) -> void:
 		for i in roundi(hz * 0.5):
 			ball.intent.mount_pressed = i == roundi(hz * 0.05)
 			await physics_frame
-			slowest = minf(slowest, ball.linear_velocity.length())
-		_t.check("lap %d: the ball never slows on the wall at %d Hz" % [lap, hz], slowest >= came.length() - 0.6, "slowest %.2f of %.2f" % [slowest, came.length()])
+			# Climbing after the launch trades speed for height, so the height is counted back in.
+			var climbed := maxf(0.0, ball.linear_velocity.length_squared() + 2.0 * fall * ball.global_position.y)
+			slowest = minf(slowest, sqrt(climbed))
+		_t.check("lap %d: the wall takes no speed at %d Hz" % [lap, hz], slowest >= came.length() - 0.3, "slowest %.2f of %.2f" % [slowest, came.length()])
 		exits.append(launches[lap].length() if launches.size() > lap else 0.0)
 	_t.near("a new wall adds the push at %d Hz" % hz, exits[0], came.length() + Augments.PASS_PUSH, 0.6)
 	_t.near("the same wall again adds nothing at %d Hz" % hz, exits[1], came.length(), 0.6)
 	ball.free()
 	wall.free()
+
+
+# An own pole never takes speed, wherever it stands and however long the line is held.
+func _sling(hz: int) -> void:
+	var floor_body := _wall(Vector3(0.0, -Tuning.RADIUS - 0.5, 0.0), Vector3(300, 1, 300))
+	var kit := Kit.new()
+	kit.tree = _tree([] if T.plant_active("--plant-hang") else [STANDING])
+	kit.set_on(Augments.GRAPPLE, true)
+	var ball := Rigid.new()
+	ball.intent = Intent.new()
+	ball.kit = kit
+	ball.setup(Tuning.new(), BallState.new())
+	root.add_child(ball)
+	ball.set_active(true)
+	var fall: float = Tuning.new().f("gravity")
+	var free_speed := {}
+	for row in [["ahead", 30.0, 0.0, Vector3(0, 4, -24)], ["a little aside", 30.0, 0.0, Vector3(4, 4, -24)], ["at a crawl", 6.0, 0.0, Vector3(0, 4, -20)],
+			["high up", 30.0, 30.0, Vector3(0, 4, -24)], ["wide", 30.0, 0.0, Vector3(20, 4, -24)]]:
+		var start := Vector3(0.0, float(row[2]), 0.0)
+		var came: Vector3 = Vector3.FORWARD * float(row[1])
+		ball.teleport(start, came)
+		ball.linear_velocity = came
+		free_speed[row[0]] = came.length()
+		for i in roundi(hz * (2.5 if row[0] == "wide" else 0.8)):
+			await physics_frame
+			free_speed[row[0]] = minf(free_speed[row[0]], sqrt(maxf(0.0, ball.linear_velocity.length_squared() + 2.0 * fall * (ball.global_position.y - start.y))))
+		var pole := Poles.Pole.new()
+		for group in [Augments.STAKE_GROUP, Augments.ANCHOR_GROUP, Augments.WORLD_ANCHOR_GROUP]:
+			pole.add_to_group(group)
+		root.add_child(pole)
+		pole.global_position = start + row[3]
+		ball.teleport(start, came)
+		ball.linear_velocity = came
+		await physics_frame
+		Augments.attach(kit, start, pole.global_position, Vector3.UP, pole)
+		ball.intent.harpoon_held = true
+		var slowest := INF
+		var let_go := Vector3.ZERO
+		for i in roundi(hz * 2.5):
+			await physics_frame
+			var v: Vector3 = ball.linear_velocity
+			slowest = minf(slowest, sqrt(maxf(0.0, v.length_squared() + 2.0 * fall * (ball.global_position.y - start.y))))
+			if not kit.hooked:
+				let_go = v
+				break
+		var free: float = free_speed[row[0]]
+		_t.check("%s: the pole takes no speed at %d Hz" % [row[0], hz], slowest >= free - 0.3, "slowest %.2f, rolling free %.2f" % [slowest, free])
+		if row[0] != "wide":
+			var flat := Vector2(let_go.x, let_go.z).length()
+			_t.check("%s: it lets go faster and rising at %d Hz" % [row[0], hz], flat >= came.length() + 5.0 and let_go.y > 11.0, "left at %s" % let_go)
+		kit.drop_line("reset")
+		ball.intent.harpoon_held = false
+		pole.free()
+	ball.free()
+	floor_body.free()
 
 
 func _world_opens_it() -> void:
@@ -173,10 +249,15 @@ func _world_opens_it() -> void:
 	_game.player.state.grounded = true
 	_game.world.offer_turn()
 	_t.check("the first park behind Brindle opens it", tree.turn_pending())
+	var slab := _wall(Vector3(0.0, 400.0, 0.0), Vector3(400, 1, 400))
+	_game.player.reset_to(Vector3(0.0, 401.6, 0.0))
 	var rewarded: int = _game.run.class_rewarded
 	_game.events.heft_class_changed.emit(rewarded + 1, 0.0)
 	_t.eq("an upgrade for weight waits in that park", _game.run.class_rewarded, rewarded)
-	_t.check("the choice is taken", tree.pick(STANDING))
+	await _put_off()
+	_t.eq("the choice is taken", tree.turns, [STANDING] as Array[String])
+	await _only_the_turn()
+	slab.free()
 	var doc: Dictionary = _game.run.to_entrance_doc(tree)
 	if T.plant_active("--plant-dropped-turn"):
 		doc.erase("craft_turns")
@@ -194,7 +275,133 @@ func _world_opens_it() -> void:
 		replay.open_checkpoint()
 		_t.check("%s comes back although the turn retires it" % id, replay.pick(id))
 	_t.eq("the picks before the turn are all there", replay.picks, old.picks)
-	_t.eq("the upgrades did not move", tree.picks, before)
+	_t.eq("the upgrades did not move", tree.picks.slice(0, before.size()), before)
+
+
+func _put_off() -> void:
+	var shop = _game.get_node("Workshop")
+	if T.plant_active("--plant-lost-later"):
+		shop.pick.later.disconnect(shop.put_off)
+		shop.pick.later.connect(shop.close_pick)
+	shop.armed = true
+	_game.player.source.hold = {"brake_held": true}
+	await _until(func(): return _game.flow.pulled_up())
+	shop.open_pick()
+	_t.check("the turn's card opens", shop.pick.is_open() and shop.pick.depth < 0)
+	shop.pick.later.emit()
+	for i in 20:
+		await physics_frame
+	_t.check("put off, it stays away for this stop", _game.flow.pulled_up() and not shop.pick.is_open(),
+		"open %s, brake %s, down %s, slow %s" % [shop.pick.is_open(), _game.player.intent.brake_held, _game.player.state.grounded, _game.flow.slow()])
+	_game.player.source.hold = {}
+	for i in 10:
+		await physics_frame
+	_t.check("nor when only the brake is let go", not shop.pick.is_open())
+	_game.player.set_velocity_now(Vector3.FORWARD * 20.0, "test")
+	await _until(func(): return not _game.flow.slow())
+	await process_frame
+	await process_frame
+	_game.player.source.hold = {"brake_held": true}
+	await _until(func(): return shop.pick.is_open())
+	_t.check("the next stop brings it back", shop.pick.is_open() and shop.pick.depth < 0)
+	shop.open_pick()
+	shop.choose(0)
+	shop.armed = false
+	_game.player.source.hold = {}
+
+
+func _only_the_turn() -> void:
+	var shop = _game.get_node("Workshop")
+	var tree = _game.player.tree
+	var flow = _game.flow
+	var gift: Dictionary = _game.run.start_pick.duplicate(true)
+	_game.run.start_pick = {"options": StartPicks.draw(SABLE, 7, 0), "rerolls_left": 0, "taken": "", "deferred": true}
+	_game.bot_driven = false
+	_t.check("a start gift is still waiting", _game.run.start_pick_pending())
+	tree.max_depth = UpgradeTree.DEPTHS
+	tree.open_checkpoint()
+	_t.check("so is an upgrade", tree.pending() and not tree.turn_pending())
+	if T.plant_active("--plant-second-card"):
+		_game.run.stage = 4
+	shop.armed = true
+	_game.player.source.hold = {"brake_held": true}
+	await _until(func(): return flow.pulled_up())
+	flow.show_start_card()
+	for i in 20:
+		await physics_frame
+	_t.check("neither opens in the park of the turn", flow.pulled_up() and not shop.pick.is_open() and not flow.start_pick_open())
+	_game.run.stage = 4
+	await _until(func(): return shop.pick.is_open())
+	_t.check("the upgrade opens in the next park", shop.pick.is_open() and shop.pick.depth > 0)
+	shop.choose(0)
+	await _until(func(): return flow.start_pick_open())
+	_t.check("then the gift", flow.start_pick_open(), "due %s, waiting %s, pending %s, on stop %s, pulled up %s, picks %s of %s" % [
+		shop.kit_pick_due(), _game.run.start_pick_pending(), tree.pending(), flow.pick_on_stop(), flow.pulled_up(), tree.picks.size(), tree.allowed])
+	_game.run.start_pick = gift
+	_game.run.stage = 3
+	shop.armed = false
+	_game.bot_driven = true
+	flow.show_start_card()
+	_game.player.source.hold = {}
+
+
+func _rack() -> void:
+	var poles = _game.combat.poles
+	poles.fold()
+	for i in 4:
+		await process_frame
+	var rig = _game.find_child(TurnRig.NODE, true, false)
+	_t.check("the turn is on the ball", rig != null)
+	if rig == null:
+		return
+	var racked: Array = rig.poles()
+	_t.eq("three poles on the rack", racked.filter(func(p): return p.is_visible_in_tree()).size(), 3)
+	var room: AABB = TurnRig.PLACES[1]["box"].grow(0.03)
+	for pole in racked:
+		for view in pole.get_children():
+			var box: AABB = rig.global_transform.affine_inverse() * view.global_transform * view.get_aabb()
+			_t.check("a pole stays in its place", room.encloses(box), "%s in %s" % [box, room])
+	poles.stand(_game.player.ball_position() + Vector3(0.0, 0.0, 40.0), Vector3.UP)
+	for i in 3:
+		await process_frame
+	_t.eq("one thrown, one fewer", racked.filter(func(p): return p.visible).size(), 2)
+	poles.fold()
+
+
+func _slope_near() -> void:
+	var deck := _wall(Vector3(0.0, 450.0, 0.0), Vector3(400, 1, 400))
+	var side := _wall(Vector3(2.1, 460.0, 0.0), Vector3(1, 20, 400))
+	_game.player.reset_to(Vector3(0.0, 451.6, 0.0), Vector3.FORWARD * 25.0)
+	for i in 6:
+		await physics_frame
+	_t.check("a wall is in reach", _game.player.face_in_reach())
+	var before: int = _game.combat.poles.nodes.size()
+	_game.player.source.press = {"mount_pressed": true}
+	for i in 6:
+		await physics_frame
+	_t.check("at speed the key never plants the ball", not _game.player.kit.mounted and _game.player.state.velocity.length() > 20.0,
+		"mounted %s, %.1f m/s" % [_game.player.kit.mounted, _game.player.state.velocity.length()])
+	_t.eq("it throws", _game.combat.poles.nodes.size(), before + 1)
+	var kit = _game.player.kit
+	var pole = _game.combat.poles.nodes.back()
+	pole.global_position += Vector3.LEFT * 9.0
+	for i in 3:
+		await physics_frame
+		await process_frame
+	if T.plant_active("--plant-lost-pole"):
+		kit.fresh_left = 0.0
+		await physics_frame
+		await process_frame
+	_t.check("the hook finds the pole just thrown, off the aim", kit.aim.get("body") == pole, "aim %s" % kit.aim)
+	deck.free()
+	side.free()
+
+
+func _until(done: Callable) -> void:
+	for i in 360:
+		if done.call():
+			return
+		await physics_frame
 
 
 func _poles() -> void:
@@ -224,6 +431,17 @@ func _poles() -> void:
 	chain.tick(0.1, false, false)
 	chain.tick(0.1, true, false)
 	_t.eq("off the pole the floor ends it", chain.combo, 0)
+	await _rack()
+	await _slope_near()
+	var deck := _wall(Vector3(0.0, 500.0, 0.0), Vector3(400, 1, 400))
+	await physics_frame
+	await physics_frame
+	var high := Vector3(0.0, 525.0, 0.0)
+	poles.step(1.0)
+	var tall = poles.throw(high, Vector3.FORWARD, 30.0)
+	deck.free()
+	_t.check("thrown from the air a pole is as tall as the ball is high", tall != null and tall.global_position.y > high.y + 2.0,
+		"ball %s, pole %s, out %s" % [high, tall.global_position if tall != null else null, tall.out if tall != null else null])
 	_game.events.stage_content_cleared.emit("test")
 	_t.eq("they go with the park", poles.nodes.size(), 0)
 	await physics_frame

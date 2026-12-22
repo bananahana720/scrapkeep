@@ -106,6 +106,7 @@ const KEST_WALL_KICK_LOCK_S := 1.2
 
 const BANK_ARM := 0.9
 const BANK_REST := 0.2
+const POLE_ROLL := 8.0
 const BANK_WINDOW := 0.25
 const BANK_DEFAULT := {"ratio": 1.25, "decay_s": 1.2, "hold": 0.0, "exp": 1.0}
 const BANK_ROWS := {

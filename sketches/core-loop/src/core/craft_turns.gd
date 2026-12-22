@@ -1,5 +1,9 @@
 extends RefCounted
 
+# How far the hook chain counts with no turn taken, with one, and so on. The last has no end.
+const NO_END := 1 << 30
+const CHAIN_CAPS := [6, 9, 12, 16, NO_END]
+
 # A pilot's craft turns once when a world falls. A turn is a pair, both sides change what the
 # buttons do, and both sides cost something. A pilot without rows here keeps the plain upgrades.
 # "dead" names the upgrades a side makes useless; the tree stops offering those.
@@ -8,10 +12,10 @@ const ROWS := {
 		{"after_world": 1, "pair": [
 			{"id": "turn_s_standing", "name": "Leave Them Standing", "effect": "Throw poles and hook them. Three stay standing.",
 				"key": "movement", "icon": "ab_sable_mount", "tags": ["mobility", "traps"],
-				"knob": {"throw_poles": true, "chain_cap": 9}, "dead": ["s_siege_plate"]},
+				"rig": "pole_rack", "knob": {"throw_poles": true}, "dead": ["s_siege_plate"]},
 			{"id": "turn_s_pass", "name": "Never Let Go", "effect": "Touch a wall and fly on, faster.",
 				"key": "movement", "icon": "ab_sable_vault", "tags": ["mobility", "air"],
-				"knob": {"mount_pass": true, "chain_cap": 9},
+				"rig": "coil", "knob": {"mount_pass": true},
 				"dead": ["s_arc_nest", "s_bulwark", "s_overwatch", "s_auto_gauge", "s_turret_fan", "s_fortress"]},
 		]},
 	],
@@ -25,6 +29,10 @@ static func rows(class_id: String, table: Dictionary = ROWS) -> Array:
 # How many turns a pilot has earned on reaching this world.
 static func due(class_id: String, world: int, table: Dictionary = ROWS) -> int:
 	return rows(class_id, table).filter(func(row): return int(row["after_world"]) < world).size()
+
+
+static func chain_cap(taken: int) -> int:
+	return CHAIN_CAPS[clampi(taken, 0, CHAIN_CAPS.size() - 1)]
 
 
 static func pair(class_id: String, number: int, table: Dictionary = ROWS) -> Array:

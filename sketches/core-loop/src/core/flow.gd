@@ -379,7 +379,7 @@ func show_start_card() -> void:
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
-			and not (host != null and host.kit_pick_due()) and not start_pick_waits()
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not _turn_park()
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
 	_pick_on_stop = offered and (start_card.fight_live(self) or (needs_stop and not start_pick_open() and not pulled_up()))
 	start_card.set_interactive(interactive)
@@ -396,6 +396,11 @@ func show_start_card() -> void:
 		host.sync_briefing()
 
 
+func _turn_park() -> bool:
+	var world = ctx.root.get("world")
+	return world != null and world.has_method("turn_park") and world.turn_park()
+
+
 func start_pick_waits() -> bool:
 	return start_pick_at_yard() and gate.yard_ahead()
 
@@ -410,9 +415,11 @@ func pick_on_stop() -> bool:
 
 
 func pulled_up() -> bool:
-	var player = ctx.player
-	return player.intent.brake_held and player.state.grounded and not player.kit.mounted \
-			and player.planar_velocity().length() <= Tuning.BANK_REST * player.tuning.tier_cruise()
+	return ctx.player.intent.brake_held and ctx.player.state.grounded and not ctx.player.kit.mounted and slow()
+
+
+func slow() -> bool:
+	return ctx.player.planar_velocity().length() <= Tuning.BANK_REST * ctx.player.tuning.tier_cruise()
 
 
 func start_pick_open() -> bool:

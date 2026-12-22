@@ -1,0 +1,125 @@
+extends Node3D
+
+const CraftTurns := preload("res://src/core/craft_turns.gd")
+const Palette := preload("res://src/core/palette.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+
+# What a pilot's turns look like on the ball. Every turn has its own place, bolted to the part of
+# the ball that stays level. "at" is the bolt, "box" the room a part must stay inside.
+const PLACES := {
+	1: {"at": Vector3(-0.78, 0.34, 0.42), "box": AABB(Vector3(-1.08, 0.34, 0.18), Vector3(0.46, 0.34, 0.48))},
+	2: {"at": Vector3(0.78, 0.34, 0.42), "box": AABB(Vector3(0.62, 0.34, 0.18), Vector3(0.46, 0.34, 0.48))},
+	3: {"at": Vector3(0.0, 1.0, 0.0), "box": AABB(Vector3(-0.3, 1.02, -0.16), Vector3(0.6, 0.38, 0.32))},
+}
+const NODE := "TurnRig"
+# The poles fan out for the camera behind the ball, so three, two and one read as an outline.
+const POLE_FOOT := Vector3(-0.66, 0.38, 0.58)
+const POLE_TIPS := [Vector3(-1.04, 0.45, 0.58), Vector3(-0.98, 0.62, 0.58), Vector3(-0.76, 0.64, 0.58)]
+
+var _ctx
+var _shown: Array = []
+var _poles: Array[Node3D] = []
+
+
+static func fit(record: Dictionary, context) -> void:
+	var pod := record.get("pod") as Node3D
+	if pod == null or pod.has_node(NODE):
+		return
+	var rig := new()
+	rig.name = NODE
+	rig._ctx = context
+	pod.add_child(rig)
+	rig._show_turns()
+
+
+func poles() -> Array[Node3D]:
+	return _poles
+
+
+func _process(_delta: float) -> void:
+	_show_turns()
+	if _poles.is_empty():
+		return
+	var combat = _ctx.get("spawner")
+	var stock = combat.get("poles") if combat != null else null
+	var left: int = stock.left() if stock != null else _poles.size()
+	for i in _poles.size():
+		_poles[i].visible = i < left
+
+
+func _show_turns() -> void:
+	var tree = _ctx.player.tree
+	if tree.turns == _shown:
+		return
+	_shown = tree.turns.duplicate()
+	_poles.clear()
+	for child in get_children():
+		child.queue_free()
+	for i in _shown.size():
+		match String(CraftTurns.node(tree.class_id, _shown[i]).get("rig", "")):
+			"pole_rack":
+				_pole_rack()
+			"coil":
+				_coil(PLACES[i + 1])
+
+
+func _pole_rack() -> void:
+	var copper := PropMeshes.salvage_wear_material(Palette.COPPER, Palette.BRASS.lightened(0.18), Palette.ARC, 0.56, 0.48, 1.35, "sable_stake", 1.2)
+	var dark := _dark()
+	_box(Vector3(-0.67, 0.39, 0.54), Vector3(0.09, 0.09, 0.14), dark)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	for tip in POLE_TIPS:
+		var pole := Node3D.new()
+		pole.transform = Transform3D(Basis(Quaternion(Vector3.UP, (tip - POLE_FOOT).normalized())), POLE_FOOT)
+		add_child(pole)
+		var length: float = POLE_FOOT.distance_to(tip)
+		var shaft := CylinderMesh.new()
+		shaft.top_radius = 0.022
+		shaft.bottom_radius = 0.03
+		shaft.height = length
+		shaft.radial_segments = 8
+		_part(pole, shaft, copper, Vector3.UP * length * 0.5)
+		var head := _part(pole, PropMeshes.sable_stake_body(), copper, Vector3.UP * (length - 0.09))
+		head.scale = Vector3.ONE * 0.26
+		_poles.append(pole)
+
+
+func _coil(place: Dictionary) -> void:
+	var centre: Vector3 = place["box"].get_center()
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.42, 0.6)
+	var dark := _dark()
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), dark)
+	_drum(centre, 0.12, 0.32, dark)
+	for i in 4:
+		var ring := TorusMesh.new()
+		ring.inner_radius = 0.12
+		ring.outer_radius = 0.215
+		ring.rings = 18
+		ring.ring_segments = 8
+		_part(self, ring, copper, centre + Vector3.UP * (float(i) - 1.5) * 0.072)
+
+
+func _drum(at: Vector3, radius: float, height: float, material: Material) -> void:
+	var drum := CylinderMesh.new()
+	drum.top_radius = radius
+	drum.bottom_radius = radius
+	drum.height = height
+	drum.radial_segments = 12
+	_part(self, drum, material, at)
+
+
+func _box(at: Vector3, size: Vector3, material: Material) -> void:
+	_part(self, PropMeshes.bevel_prop_box(size), material, at)
+
+
+func _part(parent: Node3D, mesh: Mesh, material: Material, at: Vector3) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.material_override = material
+	view.position = at
+	parent.add_child(view)
+	return view
+
+
+func _dark() -> Material:
+	return PropMeshes.weathered_material(Palette.COPPER.darkened(0.7), 0.7, 0.4)

@@ -1338,19 +1338,19 @@ func offer_turn() -> void:
 	if tree == null:
 		return
 	tree.open_turns(ctx.stages.world_of(ctx.run.stage))
-	if not _turn_park():
+	if not turn_park():
 		_on_class_rise(ctx.run.heft_class(), 0.0)
 
 
-# In the park a turn opens, it is the only choice. Upgrades for a new weight wait one park.
-func _turn_park() -> bool:
+# In the park a turn opens, it is the only choice. Every other card waits one park.
+func turn_park() -> bool:
 	var world: int = ctx.stages.world_of(ctx.run.stage)
 	var id: String = ctx.run.class_id()
 	return _first_of_world(ctx.run.stage) and CraftTurns.due(id, world) > CraftTurns.due(id, world - 1)
 
 
 func _on_class_rise(heft_class: int, _heft: float) -> void:
-	if not ctx.stages.PICK_ON_CLASS_UP or heft_class <= ctx.run.class_rewarded or _turn_park():
+	if not ctx.stages.PICK_ON_CLASS_UP or heft_class <= ctx.run.class_rewarded or turn_park():
 		return
 	_class_picks_owed += heft_class - ctx.run.class_rewarded
 	ctx.run.class_rewarded = heft_class

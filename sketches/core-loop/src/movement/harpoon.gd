@@ -22,6 +22,9 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 	var locked := _lock(kit, tuning, space, enemies, from, forward, ball, reach)
 	if not locked.is_empty():
 		return locked
+	var fresh := _fresh_pole(kit, space, forward, ball, reach)
+	if not fresh.is_empty():
+		return fresh
 	var world := Augments.grapple_target(space, from, forward, ball, reach, assist,
 		Augments.WORLD_MASK | Augments.ENEMY_MASK | Augments.STAKE_MASK, false)
 	if int(world.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE:
@@ -39,6 +42,17 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 			if not world.has("body"):
 				_centre_on_eye(world, los, space, ball, reach)
 	return world
+
+
+static func _fresh_pole(kit, space: PhysicsDirectSpaceState3D, forward: Vector3, ball: Vector3, reach: float) -> Dictionary:
+	if kit.fresh_left <= 0.0 or not is_instance_valid(kit.fresh_pole) or kit.fresh_pole.is_queued_for_deletion():
+		return {}
+	var head: Vector3 = kit.fresh_pole.global_position
+	if head.distance_to(ball) > reach or ball.direction_to(head).dot(forward) < Augments.FRESH_POLE_VIEW:
+		return {}
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, head + ball.direction_to(head) * -0.1, Augments.WORLD_MASK)).is_empty():
+		return {}
+	return {"state": Augments.AIM_BODY, "point": head, "normal": Vector3.UP, "body": kit.fresh_pole}
 
 
 static func _centre_on_eye(world: Dictionary, hit: Dictionary, space: PhysicsDirectSpaceState3D,

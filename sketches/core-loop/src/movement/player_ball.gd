@@ -507,7 +507,7 @@ func _on_tree_picked(n: Dictionary) -> void:
 
 
 func refit() -> void:
-	chain.cap = int(tree.knob("chain_cap"))
+	chain.cap = tree.chain_cap()
 	if class_def == null:
 		kit.fit(Augments.DEFAULT_MOVEMENT, "")
 	else:
@@ -1211,7 +1211,7 @@ func _publish_end() -> void:
 	kit.line_end = ""
 	if not end in QUIET_ENDS:
 		chain.let_go()
-	if end == "let_go":
+	if end in ["let_go", Augments.SLING]:
 		_emit_line("let_go", _line_target_alive(), _line_anchor, "", LET_GO_HOLD)
 	elif not end in QUIET_ENDS:
 		_emit_line("broke", _line_target_alive(), _line_anchor, end, BROKE_HOLD)
@@ -1258,17 +1258,22 @@ func _throw_pole() -> bool:
 		and kit.line_state != Augments.LINE_SMASH and bool(pole_throw.call())
 
 
+# A rolling ball with poles never plants itself: the key throws, whatever slope is near.
+func _rolls_on() -> bool:
+	return tree.knob("throw_poles") and state.velocity.length() > Tuning.POLE_ROLL
+
+
 func _route_interact() -> void:
-	if intent.mount_pressed and kit.hooked and not kit.mounted and not face_in_reach() and _throw_pole():
+	if intent.mount_pressed and kit.hooked and not kit.mounted and (_rolls_on() or not face_in_reach()) and _throw_pole():
 		intent.mount_pressed = false
 		return
 	if not intent.mount_pressed or kit.mounted or mobility_started() or not interact_claim.is_valid():
 		return
-	var face: bool = kit.on(Augments.PYLON) and face_in_reach()
+	var face: bool = kit.on(Augments.PYLON) and not _rolls_on() and face_in_reach()
 	if interact_claim.call(face):
 		intent.mount_pressed = false
 		intent.interact_pressed = true
-	elif not face and _throw_pole():
+	elif not face and (_throw_pole() or _rolls_on()):
 		intent.mount_pressed = false
 	elif not _frozen and not face and not tree.knob("mount_pass") and not (talk_claim.is_valid() and talk_claim.call()):
 		_fail("interact", "nothing")

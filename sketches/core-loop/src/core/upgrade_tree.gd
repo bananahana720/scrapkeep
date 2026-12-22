@@ -37,7 +37,7 @@ const NAME_WORDS := 3
 const EFFECT_WORDS := 8
 
 const KNOBS := {
-	"throw_poles": {"default": false}, "mount_pass": {"default": false}, "chain_cap": {"default": 6},
+	"throw_poles": {"default": false}, "mount_pass": {"default": false},
 	"splice_width": {"default": 1.0}, "splice_pulses": {"default": 0},
 	"splice_ground": {"default": false}, "splice_refund": {"default": 0.0},
 	"mount_reach": {"default": 1.0}, "grapple_fling": {"default": 0.0}, "air_charge": {"default": 1.0},
@@ -364,6 +364,10 @@ func restore_turns(saved: Array) -> void:
 	_resolve()
 	for id in turns:
 		picked.emit(CraftTurns.node(class_id, id))
+
+
+func chain_cap() -> int:
+	return CraftTurns.chain_cap(turns.size())
 
 
 func turn_pending() -> bool:

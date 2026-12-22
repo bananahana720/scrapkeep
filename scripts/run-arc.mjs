@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-// Plays the default game headless with the self-play bot and writes one row a
-// second about the run: health, armour, speed, machines near, words on screen.
-//   node scripts/run-arc.mjs <new folder> [--policy=skipper] [--seed=1] [--save=<folder>] [--minutes=90] [--self-play-...]
-// The rows land in <folder>/arc.ndjson, the bot's own words in <folder>/play.log.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { once } from "node:events";
 import path from "node:path";
 import { isMain } from "./lib/cli.mjs";
 import { copySave, launch, savePath, userDir } from "./lib/play-runtime.mjs";
 
+const usage = `Usage: node scripts/run-arc.mjs <new folder> [--policy=skipper] [--seed=1] [--save=<folder>] [--minutes=90] [--self-play-...]
+The self-play bot plays the default game without a window. <folder>/arc.ndjson gets one row a second: health, armour, speed, machines near, words on screen. <folder>/play.log gets the bot's own words.`;
+
 export function plan(argv) {
   const [folder, ...rest] = argv;
-  if (!folder || folder.startsWith("--")) throw new Error("Expected a new folder first");
+  if (!folder || folder.startsWith("--")) throw new Error(usage);
   const own = Object.fromEntries(
     rest
       .filter((a) => /^--(policy|seed|save|minutes)=./.test(a))

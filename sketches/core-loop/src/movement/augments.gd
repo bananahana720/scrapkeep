@@ -85,6 +85,12 @@ const MOUNT_REPEL_KNOCK := 20.0
 
 const PASS_PUSH := 6.0
 const PASS_BUFFER := 0.25
+const SLING := "sling"
+const FRESH_POLE_S := 1.5
+const FRESH_POLE_VIEW := 0.5
+const SLING_NEAR := 4.0
+const SLING_WIDE := 12.0
+const SLING_LIFT := 13.0
 const PASS_MEMORY := 2
 const SLINGSHOT_CHARGE := 0.8
 const SLINGSHOT_FULL := 1.3
@@ -137,7 +143,7 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state) -> void:
 	if kit.plant_time > 0.0:
 		return
 	_glide(kit, state, tuning, intent, aim, body_state, step)
-	_grapple(kit, tuning, intent, body_state, step)
+	_grapple(kit, tuning, intent, aim, body_state, step)
 
 
 static func holding(kit) -> bool:
@@ -351,6 +357,7 @@ static func attach(kit, from: Vector3, point: Vector3, normal := Vector3.ZERO, b
 		floor_rope = Tuning.ANCHOR_MIN_ROPE
 	kit.rope = maxf(floor_rope, from.distance_to(kit.anchor))
 	kit.line_state = LINE_LATCHED
+	kit.fresh_left = 0.0
 	kit.smash_left = 0.0
 	kit.slamming = false
 	kit.slam_buffer = 0.0
@@ -737,7 +744,7 @@ static func _keep_body_line(kit, tuning, body_state) -> void:
 			kit.rope = maxf(kit.rope, origin.distance_to(kit.anchor))
 
 
-static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
+static func _grapple(kit, tuning, intent, aim: Basis, body_state, step: float) -> void:
 	if not kit.hooked:
 		return
 	var origin: Vector3 = body_state.transform.origin
@@ -746,6 +753,8 @@ static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
 			return
 		if kit.line_state == LINE_SMASH:
 			_haul(kit, tuning, intent, body_state, step)
+		elif kit.anchor_body.is_in_group(STAKE_GROUP) and kit.knob("throw_poles"):
+			_ride_sling(kit, tuning, intent.harpoon_held, aim, body_state, step)
 		elif anchor_line(kit.anchor_body):
 			_ride(kit, tuning, intent.harpoon_held, body_state, step, kit.anchor_body.anchor_velocity(), Tuning.ANCHOR_MIN_ROPE)
 		elif pole_line(kit):
@@ -760,6 +769,33 @@ static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
 
 static func anchor_line(body) -> bool:
 	return is_instance_valid(body) and body.is_in_group(ANCHOR_GROUP)
+
+
+# A pilot's own pole is a sling, not a place to hang: it pulls the ball in and lets go by itself
+# as the ball passes, faster and with lift. Passed wide, the line swings the ball round instead.
+static func _ride_sling(kit, tuning, pull: bool, aim: Basis, body_state, step: float) -> void:
+	var to_anchor: Vector3 = kit.anchor - body_state.transform.origin
+	var dist := to_anchor.length()
+	var v: Vector3 = body_state.linear_velocity
+	var closing := v.dot(to_anchor / maxf(dist, 0.001))
+	if kit.sling_closing and (dist <= SLING_NEAR or (closing <= 0.0 and dist <= SLING_WIDE)):
+		var stood = kit.anchor_body.get("out")
+		var out: Vector3 = stood if stood is Vector3 else Vector3.UP
+		var speed := pass_speed(v.length(), tuning.f("jump_speed"))
+		if out.y < WALKABLE_Y:
+			v = mount_exit_direction(out, aim, kit.hemmed_in) * speed
+		else:
+			var flat := Vector3(v.x, 0.0, v.z)
+			var ahead := flat.normalized() if flat.length() > 0.5 else _flat_forward(aim, v)
+			v = Vector3(ahead.x * speed, maxf(v.y, SLING_LIFT), ahead.z * speed)
+		body_state.linear_velocity = v
+		kit.facts.append(["vault_kicked", [body_state.transform.origin, v.length()]])
+		kit.drop_line(SLING)
+		return
+	kit.sling_closing = kit.sling_closing or closing > 1.0
+	if pull and closing > 0.0 or pull and dist > SLING_WIDE:
+		_winch_body(kit, tuning, body_state, step, MIN_ROPE)
+	_ride(kit, tuning, false, body_state, step, Vector3.ZERO, MIN_ROPE)
 
 
 static func _ride_pole(kit, tuning, intent, body_state, step: float) -> void:

@@ -155,6 +155,7 @@ func reset() -> void:
 	_active = false
 	_pivot_run = 0
 	_airborne = false
+	_held = false
 
 
 func clear_active() -> void:
@@ -166,6 +167,7 @@ func clear_active() -> void:
 	_active = false
 	_pivot_run = 0
 	_airborne = false
+	_held = false
 
 
 func _end(cause: String, paid: bool) -> Array:
@@ -177,4 +179,5 @@ func _end(cause: String, paid: bool) -> Array:
 	_active = false
 	_pivot_run = 0
 	_airborne = false
+	_held = false
 	return [{"id": END, "cause": cause}]

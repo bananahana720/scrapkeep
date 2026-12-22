@@ -40,6 +40,8 @@ var _pick_quiet := false
 var companion_panel
 var _offer_pending := false
 var _kit_on_stop := false
+var _turn_put_off := false
+var _next_park := false
 var _held := false
 var _brief_hush: Array = []
 var _paused := false
@@ -83,7 +85,7 @@ func setup(game_ref) -> void:
 	pick = TreePick.new()
 	add_child(pick)
 	pick.chosen.connect(choose)
-	pick.later.connect(close_pick)
+	pick.later.connect(put_off)
 	pick.swap_requested.connect(_swap_late_offer)
 	# The tween can finish after this frame's workshop update. Release input
 	# on the very frame the kit leaves, even at a slow render cadence.
@@ -155,7 +157,8 @@ func _sync_pick() -> void:
 	var t = tree()
 	if not armed or t == null or not game.flow.in_play():
 		return
-	if not t.pending():
+	_next_park = t.pending() and not _card_due(t)
+	if not _card_due(t):
 		if pick.is_open():
 			close_pick()
 		else:
@@ -168,6 +171,14 @@ func _sync_pick() -> void:
 		_resync_start_card()
 
 
+# In the park behind a fallen boss only the turn of the craft opens; an upgrade waits one park.
+func _card_due(t) -> bool:
+	if t == null or not t.pending():
+		return false
+	var world = game.get("world")
+	return t.turn_pending() or world == null or not world.has_method("turn_park") or not world.turn_park()
+
+
 func _resync_start_card() -> void:
 	if game.flow != null and game.flow.in_play():
 		game.flow.show_start_card()
@@ -175,7 +186,7 @@ func _resync_start_card() -> void:
 
 func open_pick() -> void:
 	var t = tree()
-	if t == null or not t.pending():
+	if not _card_due(t):
 		return
 	if WhyCallout.warden_fight_live(game.flow) or (_kit_on_stop and not game.flow.pulled_up()):
 		_kit_on_stop = true
@@ -206,6 +217,14 @@ func close_pick(chosen_index := -1) -> void:
 	_apply_hold()
 
 
+# "Later" on a turn of the craft means at the next stop. The stop the card was put off in does
+# not count until the ball has rolled off, or the brake would open it again at once.
+func put_off() -> void:
+	var t = tree()
+	_turn_put_off = t != null and t.turn_pending()
+	close_pick()
+
+
 func choose(index: int) -> void:
 	var t = tree()
 	if t == null or not pick.is_open():
@@ -223,6 +242,8 @@ func choose(index: int) -> void:
 
 func close_all() -> void:
 	_kit_on_stop = false
+	_turn_put_off = false
+	_next_park = false
 	if pick.is_open():
 		pick.close()
 	companion_panel.close()
@@ -305,7 +326,7 @@ func kit_pick_due() -> bool:
 	if not armed:
 		return false
 	var t = tree()
-	return pick.is_open() or ((_offer_pending or _kit_on_stop) and t != null and t.pending())
+	return pick.is_open() or ((_offer_pending or _kit_on_stop) and _card_due(t))
 
 
 func sync_briefing() -> void:
@@ -354,6 +375,12 @@ var _ws_accum := 0.0
 
 
 func _process(_delta: float) -> void:
+	if _turn_put_off and game.flow.in_stage() and not game.flow.slow():
+		_turn_put_off = false
+		_kit_on_stop = true
+	if _next_park and game.flow.in_stage() and _card_due(tree()):
+		_next_park = false
+		_kit_on_stop = true
 	if _kit_on_stop and game.flow.in_stage() and game.flow.pulled_up() and not WhyCallout.warden_fight_live(game.flow):
 		_kit_on_stop = false
 		_sync_pick()

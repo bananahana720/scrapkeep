@@ -8,11 +8,18 @@ const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 # a park anchor, and the newest three live until the park is left.
 const CAP := 3
 const REACH := 34.0
-const DROP_AT := 20.0
+# How far ahead a pole lands: time to see it and hook it, whatever the speed.
+const AHEAD_S := 0.8
+const AHEAD_MIN := 20.0
+const AHEAD_MAX := 36.0
 const DROP_DEPTH := 60.0
 const NEAREST := 4.0
 const REST := 0.45
 const HEIGHT := 5.0
+const TALLEST := 40.0
+# A pole reaches this far above the ball that threw it, so its line always leads up.
+const ABOVE_BALL := 4.0
+const SEE_PAST := 7.0
 const WALL_OUT := Augments.MOUNT_OFFSET
 const GRAB_RADIUS := 0.8
 const RISE_S := 0.14
@@ -23,6 +30,8 @@ class Pole:
 	extends StaticBody3D
 	var serial := 0
 	var age := 0.0
+	var out := Vector3.UP
+	var length := 0.0
 	var ring: MeshInstance3D
 	var gap: MeshInstance3D
 
@@ -81,30 +90,36 @@ func step(delta: float) -> void:
 			pole.age += delta
 			var up := clampf(pole.age / RISE_S, 0.05, 1.0)
 			pole.scale = Vector3.ONE * up
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		for pole in nodes:
+			var foot: Vector3 = pole.global_position - pole.global_basis.y.normalized() * pole.length
+			var near := Geometry3D.get_closest_point_to_segment(camera.global_position, pole.global_position, foot)
+			pole.visible = near.distance_to(camera.global_position) > SEE_PAST
 
 
-# Throws a pole along the aim. It stands in the first face or floor within reach, else on the
-# floor below a point ahead. Returns the pole, or null when there is nothing to stand in.
-func throw(from: Vector3, aim: Vector3) -> Pole:
+# Throws a pole along the aim. It stands in the first wall within reach, else on the floor ahead,
+# as tall as the ball is high. Returns the pole, or null when there is nothing to stand in.
+func throw(from: Vector3, aim: Vector3, speed := 0.0) -> Pole:
 	if _rest > 0.0 or aim.length_squared() < 0.0001:
 		return null
-	var spot := landing(from, aim.normalized())
+	var spot := landing(from, aim.normalized(), clampf(speed * AHEAD_S, AHEAD_MIN, AHEAD_MAX))
 	if spot.is_empty():
 		return null
 	_rest = REST
 	thrown += 1
-	return stand(spot["point"], spot["normal"])
+	return stand(spot["point"], spot["normal"], from.y + ABOVE_BALL - spot["point"].y)
 
 
-func landing(from: Vector3, dir: Vector3) -> Dictionary:
+func landing(from: Vector3, dir: Vector3, ahead := AHEAD_MIN) -> Dictionary:
 	var space := get_world_3d().direct_space_state
 	var hit := _ray(space, from, from + dir * REACH)
-	if not hit.is_empty() and from.distance_to(hit["position"]) >= NEAREST:
+	if not hit.is_empty() and from.distance_to(hit["position"]) >= (ahead if hit["normal"].y > GROUND_Y else NEAREST):
 		return {"point": hit["position"], "normal": hit["normal"]}
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	if flat.length_squared() < 0.0001:
 		return {}
-	var over := from + flat.normalized() * DROP_AT
+	var over := from + flat.normalized() * ahead
 	var wall := _ray(space, from, over)
 	if not wall.is_empty():
 		if from.distance_to(wall["position"]) < NEAREST:
@@ -118,13 +133,15 @@ func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dicti
 	return space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Augments.WORLD_MASK))
 
 
-func stand(face: Vector3, normal: Vector3) -> Pole:
+func stand(face: Vector3, normal: Vector3, height := HEIGHT) -> Pole:
 	while nodes.size() >= CAP:
 		_remove(_oldest_free())
 	var out := normal.normalized()
 	var along := Vector3.UP if out.y > GROUND_Y else out
-	var length := HEIGHT if out.y > GROUND_Y else WALL_OUT
+	var length := clampf(height, HEIGHT, TALLEST) if out.y > GROUND_Y else WALL_OUT
 	var pole := Pole.new()
+	pole.out = out
+	pole.length = length
 	_serial += 1
 	pole.serial = _serial
 	pole.name = "Pole%d" % _serial
@@ -193,6 +210,11 @@ func _oldest_free() -> Pole:
 		if pole != held:
 			return pole
 	return nodes[0]
+
+
+# Poles still on the rack.
+func left() -> int:
+	return maxi(0, CAP - nodes.size())
 
 
 func owns(body) -> bool:

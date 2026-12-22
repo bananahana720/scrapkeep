@@ -4932,8 +4932,9 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 
 func _throw_pole() -> bool:
 	var from: Vector3 = ctx.player.ball_position()
-	var pole = poles.throw(from, -ctx.player.drive_basis.z)
+	var pole = poles.throw(from, -ctx.player.drive_basis.z, ctx.player.planar_velocity().length())
 	if pole != null:
+		ctx.player.kit.offer_pole(pole)
 		effects.arc(from, pole.global_position, Palette.ARC)
 		effects.ring(pole.global_position, 2.2, Palette.ARC)
 	return pole != null
