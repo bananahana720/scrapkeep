@@ -1,7 +1,7 @@
 extends Node3D
 
-# The iron plate and the sixteen wedges ride the existing lift. While the
-# lift is below the bank the boards rest on the bank itself.
+# The lift rises through the bank. Bending its long beams to the rim
+# would put the middle of each beam above the surface the ball rolls on.
 const Paint := preload("res://src/core/craft_prop_meshes.gd")
 const PLATES := [
 	preload("res://assets/models/world_two/bc_knock_plate_whole.glb"),
@@ -17,7 +17,7 @@ const BOARDS := [
 		preload("res://assets/models/world_two/bc_floor_bulged_c.glb")],
 ]
 const GALLERY := preload("res://assets/models/world_two/bc_gallery.glb")
-const SLOPE := preload("res://src/combat/caisson_boards.gdshader")
+const TRIM_HEIGHT := 0.09
 const PATTERN := [0, 1, 2, 1, 0, 2, 0, 1, 2, 0, 2, 1, 0, 1, 0, 2]
 
 var _plates: Array[MeshInstance3D] = []
@@ -25,7 +25,7 @@ var _boards: Array[Node3D] = []
 var _current := 0
 
 
-func build(centre: Vector3, terrain) -> void:
+func build(centre: Vector3) -> void:
 	global_position = centre
 	var gallery := GALLERY.instantiate()
 	add_child(gallery)
@@ -36,7 +36,6 @@ func build(centre: Vector3, terrain) -> void:
 		add_child(plate)
 		Paint.apply_paint(plate)
 		_plates.append(plate.find_child("KnockPlate", true, false))
-	var timber := _bank_material(centre, terrain)
 	for pieces in BOARDS:
 		var ring := Node3D.new()
 		add_child(ring)
@@ -46,22 +45,11 @@ func build(centre: Vector3, terrain) -> void:
 			ring.add_child(board)
 			board.rotation.y = TAU * i / PATTERN.size()
 			var wedge := board.find_child("FloorWedge", true, false) as MeshInstance3D
-			wedge.extra_cull_margin = 21.0
-			wedge.material_override = timber
+			Paint.apply_paint(wedge)
+			# Leave room for the raised nails even on the split boards.
+			wedge.position.y = 0.025
+			wedge.scale.y = (TRIM_HEIGHT - wedge.position.y) / wedge.mesh.get_aabb().end.y
 	set_stage(4)
-
-
-# One sample per terrain cell, shared by both stages and all orientations.
-func _bank_material(centre: Vector3, terrain) -> ShaderMaterial:
-	var image := Image.create(41, 41, false, Image.FORMAT_RF)
-	for z in 41:
-		for x in 41:
-			var y: float = terrain.height(centre.x + 2 * x - 40, centre.z + 2 * z - 40)
-			image.set_pixel(x, z, Color(y, 0, 0))
-	var mat := ShaderMaterial.new()
-	mat.shader = SLOPE
-	mat.set_shader_parameter("bank", ImageTexture.create_from_image(image))
-	return mat
 
 
 func set_stage(left: int) -> void:

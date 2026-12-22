@@ -43,7 +43,7 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 	_make_dust()
 	deck.name = "CaissonDeck"
 	get_parent().add_child(deck)
-	deck.build(centre, terrain)
+	deck.build(centre)
 	var wet := Palette.water(Color(0.06, 0.54, 0.79))
 	wet.albedo_color.a = 0.29
 	water = _disc(39.5, 0.06, wet)

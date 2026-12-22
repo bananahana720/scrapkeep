@@ -136,6 +136,11 @@ func _deck(plate: int, boards: int) -> void:
 		and models.filter(func(node): return node.visible).size() == 1)
 	t.check("sixteen wedges cover the lift", wedges.size() == 32 and wedges[16 * boards].is_visible_in_tree()
 		and wedges.filter(func(node): return node.is_visible_in_tree()).size() == 16)
+	var peak := 0.0
+	for wedge in wedges:
+		var bounds: AABB = wedge.global_transform * wedge.mesh.get_aabb()
+		peak = maxf(peak, bounds.end.y - deck.global_position.y)
+	t.check("even the raised nail heads stay within 10 cm of the lift", peak > 0.0 and peak <= 0.10, str(peak))
 	t.eq("the deck adds no collision", deck.find_children("*", "CollisionObject3D", true, false).size(), 0)
 
 

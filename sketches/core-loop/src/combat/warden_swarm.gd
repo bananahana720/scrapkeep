@@ -176,6 +176,9 @@ func _build_slab(warden) -> void:
 	_slab = body
 	var tubes := Caisson.rows(warden)
 	if tubes.size() == 3:
+		# The caisson drains separately. Leave dark iron under the tear
+		# and the gaps in the planking when the lift surfaces.
+		mesh.material_override = Palette.solid(Color("352d26"), 0.15)
 		caisson = Caisson.new()
 		caisson.open(warden, body, pool_centre, tubes)
 	SignalLifetime.listen(body, warden.tree_exiting, func():
