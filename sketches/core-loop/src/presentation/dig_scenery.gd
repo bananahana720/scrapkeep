@@ -9,6 +9,8 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const RimCut := preload("res://src/presentation/rim_cut.gd")
+const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
+const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -911,70 +913,63 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 		])
 
 
-# Pairs of warm steady lamps and pale worn stone strips mark every straight-fall lip;
-# one red lamp crowns the headframe so the whole line reads as one picture from start.
+# Pairs of modelled mine lamps mark every lip flagged with `lip_lamps`;
+# a scaled housing from the same kit crowns the headframe with a steady red lamp.
 func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 	var lips: Array[Vector3] = []
 	for row: Dictionary in sites.map.park.get("park_rows", []):
-		var id := String(row.get("id", ""))
-		if id.begins_with("fall_hill_") and id.ends_with("_a"):
-			var cx := float(row.at[0])
-			var lip_z := float(row.at[1]) - float(row.size[2]) * 0.5
-			lips.append(Vector3(cx, sites.height(Vector2(cx, lip_z)), lip_z))
-	if not lips.is_empty():
-		var post_mesh := CylinderMesh.new()
-		post_mesh.top_radius = 0.22
-		post_mesh.bottom_radius = 0.34
-		post_mesh.height = 5.6
-		post_mesh.radial_segments = 8
-		var iron := StandardMaterial3D.new()
-		iron.albedo_color = Color("3a312c")
-		iron.metallic = 0.55
-		iron.roughness = 0.65
-
-		var bulb_mesh := SphereMesh.new()
-		bulb_mesh.radius = 0.58
-		bulb_mesh.height = 1.16
-		bulb_mesh.radial_segments = 12
-		bulb_mesh.rings = 8
+		if not bool(row.get("lip_lamps", false)):
+			continue
+		var cx := float(row.at[0])
+		var lip_z := float(row.at[1]) - float(row.size[0]) * 0.5
+		lips.append(Vector3(cx, sites.height(Vector2(cx, lip_z)), lip_z))
+	var base_mesh: Mesh = null
+	var lamp_mesh: Mesh = null
+	var lamp_local := Transform3D(Basis.IDENTITY, Vector3(0.0, 3.05, 1.04))
+	if ResourceLoader.exists(MINE_LAMP_GLB):
+		var packed := load(MINE_LAMP_GLB) as PackedScene
+		if packed != null:
+			var inst := packed.instantiate() as Node3D
+			var b_node := inst.find_child("Base", true, false) as MeshInstance3D
+			var l_node := inst.find_child("Lamp", true, false) as MeshInstance3D
+			if b_node != null and b_node.mesh != null:
+				base_mesh = b_node.mesh.duplicate() as Mesh
+				for s_i in base_mesh.get_surface_count():
+					var sm := base_mesh.surface_get_material(s_i)
+					if sm is BaseMaterial3D:
+						var cp := (sm as BaseMaterial3D).duplicate() as BaseMaterial3D
+						cp.vertex_color_use_as_albedo = true
+						base_mesh.surface_set_material(s_i, cp)
+			if l_node != null and l_node.mesh != null:
+				lamp_mesh = l_node.mesh
+				lamp_local = RecipeProps.relative_transform(l_node, inst)
+			inst.free()
+	var halo_mesh := SphereMesh.new()
+	halo_mesh.radius = 2.6
+	halo_mesh.height = 5.2
+	halo_mesh.radial_segments = 12
+	halo_mesh.rings = 8
+	if not lips.is_empty() and base_mesh != null and lamp_mesh != null:
 		var warm_core := StandardMaterial3D.new()
 		warm_core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		warm_core.albedo_color = Color(1.0, 0.86, 0.56)
 
-		var halo_shader := Shader.new()
-		halo_shader.code = """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back, fog_disabled;
-uniform vec3 glow_color : source_color = vec3(1.0, 0.65, 0.22);
-uniform float intensity = 0.85;
-uniform float sharpness = 3.2;
-void fragment() {
-	float d = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float f = pow(d, sharpness);
-	ALBEDO = glow_color * f * intensity;
-	ALPHA = f;
-}
-"""
-		var halo_mesh := SphereMesh.new()
-		halo_mesh.radius = 2.6
-		halo_mesh.height = 5.2
-		halo_mesh.radial_segments = 12
-		halo_mesh.rings = 8
 		var warm_halo := ShaderMaterial.new()
-		warm_halo.shader = halo_shader
+		warm_halo.shader = LAMP_HALO_SHADER
 		warm_halo.set_shader_parameter("glow_color", Color(1.0, 0.64, 0.20))
 		warm_halo.set_shader_parameter("intensity", 0.9)
 		warm_halo.set_shader_parameter("sharpness", 3.4)
 
+		var post_scale := 1.5
 		var posts := MultiMesh.new()
 		var bulbs := MultiMesh.new()
 		var halos := MultiMesh.new()
 		for mm in [posts, bulbs, halos]:
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 		bulbs.use_custom_data = true
-		posts.mesh = post_mesh
+		posts.mesh = base_mesh
 		posts.instance_count = lips.size() * 2
-		bulbs.mesh = bulb_mesh
+		bulbs.mesh = lamp_mesh
 		bulbs.instance_count = lips.size() * 2
 		halos.mesh = halo_mesh
 		halos.instance_count = lips.size() * 2
@@ -983,28 +978,32 @@ void fragment() {
 		for i in lips.size():
 			var lip := lips[i]
 			for side: float in [-1.0, 1.0]:
-				var lx := lip.x + side * 10.0
+				var lx := lip.x + side * 10.5
 				var lz := lip.z - 1.25
 				var ly := sites.height(Vector2(lx, lz))
-				var bulb_pos := Vector3(lx, ly + 4.9, lz)
-				posts.set_instance_transform(idx, Transform3D(Basis.IDENTITY, Vector3(lx, ly + 1.8, lz)))
-				bulbs.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_pos))
+				# Face the overhanging arm (+Z) inward across the 14 m track.
+				var yaw := -PI * 0.5 * side
+				var post_xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * post_scale), Vector3(lx, ly - 0.15, lz))
+				var bulb_xf := post_xf * lamp_local
+				posts.set_instance_transform(idx, post_xf)
+				bulbs.set_instance_transform(idx, bulb_xf)
 				bulbs.set_instance_custom_data(idx, Color(0.0, float(idx) * 0.37, 0.0, 1.0))
-				halos.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_pos))
+				halos.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_xf.origin))
 				if _fx != null:
-					_fx.lamp_centres.append(bulb_pos)
+					_fx.lamp_centres.append(bulb_xf.origin)
 				idx += 1
 
 		var bulb_mat: Material = _fx.lamp_material("glass", warm_core) if _fx != null and _fx.available else warm_core
 		for spec in [
-			["PitLipPosts", posts, iron],
+			["PitLipPosts", posts, null],
 			["PitLipBulbs", bulbs, bulb_mat],
 			["PitLipHalos", halos, warm_halo],
 		]:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = spec[0]
 			mmi.multimesh = spec[1]
-			mmi.material_override = spec[2]
+			if spec[2] != null:
+				mmi.material_override = spec[2]
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			scenery.add_child(mmi)
 			if spec[0] == "PitLipBulbs" and _fx != null and _fx.available:
@@ -1013,18 +1012,26 @@ void fragment() {
 	var st: Array = sites.map.park.get("landmark", {}).get("sight_top", [])
 	if st.size() >= 3:
 		var top := Vector3(float(st[0]), float(st[1]) + 2.8, float(st[2]))
+		if base_mesh != null:
+			var housing := MeshInstance3D.new()
+			housing.name = "HeadframeLampHousing"
+			housing.mesh = base_mesh
+			housing.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.45), Vector3(float(st[0]), float(st[1]) - 0.4, float(st[2]) - 1.5))
+			housing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			scenery.add_child(housing)
 		var red_core := MeshInstance3D.new()
 		red_core.name = "HeadframeRedLamp"
-		var core_mesh := SphereMesh.new()
-		core_mesh.radius = 2.0
-		core_mesh.height = 4.0
-		core_mesh.radial_segments = 12
-		core_mesh.rings = 8
 		var core_mat := StandardMaterial3D.new()
 		core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		core_mat.albedo_color = Color(1.0, 0.24, 0.16)
 		core_mat.disable_fog = true
-		red_core.mesh = core_mesh
+		if lamp_mesh != null:
+			red_core.mesh = lamp_mesh
+			red_core.scale = Vector3.ONE * 8.5
+		else:
+			var fallback_box := BoxMesh.new()
+			fallback_box.size = Vector3.ONE * 3.0
+			red_core.mesh = fallback_box
 		red_core.material_override = core_mat
 		red_core.position = top
 		red_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1037,22 +1044,11 @@ void fragment() {
 		h_mesh.height = 23.0
 		h_mesh.radial_segments = 14
 		h_mesh.rings = 10
-		var red_shader := Shader.new()
-		red_shader.code = """
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back, fog_disabled;
-uniform vec3 glow_color : source_color = vec3(1.0, 0.18, 0.12);
-uniform float intensity = 1.25;
-uniform float sharpness = 3.0;
-void fragment() {
-	float d = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float f = pow(d, sharpness);
-	ALBEDO = glow_color * f * intensity;
-	ALPHA = f;
-}
-"""
 		var h_mat := ShaderMaterial.new()
-		h_mat.shader = red_shader
+		h_mat.shader = LAMP_HALO_SHADER
+		h_mat.set_shader_parameter("glow_color", Color(1.0, 0.18, 0.12))
+		h_mat.set_shader_parameter("intensity", 1.25)
+		h_mat.set_shader_parameter("sharpness", 3.0)
 		red_halo.mesh = h_mesh
 		red_halo.material_override = h_mat
 		red_halo.position = top
