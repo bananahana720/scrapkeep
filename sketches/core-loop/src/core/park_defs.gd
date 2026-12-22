@@ -238,22 +238,45 @@ const PARKS := [
 	{"map": "park_crown", "packs": PACKS_CROWN_BASE},
 ]
 
+# Stages that are being built. `in_run` keeps a row out of every run, of the title and of all that loads for them: only
+# ALL has it. `--table=beyond` puts them behind the last stage to try them. A finished stage loses the field.
+const BEYOND_BASE := {"world": 4, "threat": 1.4, "big_hit": 1.6, "in_run": false, "music": {"theme": 2, "ace": "highdraft_crown"},
+	"warden_family": "mind", "unlock_base": 4, "ancient": "mind_hand", "event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0,
+	"beacon_seconds": 25.0, "beacon_radius": 30.0, "warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
+	"warden_hint": "Break its guard, then smash the core.", "packs": PACKS_CROWN_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"}
+const BEYOND := [
+	{"stage": 7, "name": "The Kilns", "map": "park_kilns"},
+	{"stage": 8, "name": "The Great Track", "map": "park_track"},
+]
+
 static var DEFS: Array
+# Every stage there is, the ones no run reaches too.
+static var ALL: Array
 
 
 static func _static_init() -> void:
 	reset()
 
 
-static func reset(parks: Array = PARKS) -> void:
+static func reset(parks: Array = PARKS, beyond := false) -> void:
 	var stages := []
 	for i in AlphaDefs.DEFS.size():
 		var stage: Dictionary = AlphaDefs.DEFS[i].merged(parks[i], true)
 		stage.pressure = PRESSURE[i]
 		stage.make_read_only()
 		stages.append(stage)
+	var all := stages.duplicate()
+	for row: Dictionary in BEYOND:
+		var stage: Dictionary = BEYOND_BASE.merged(row, true)
+		var last: Dictionary = AlphaDefs.DEFS[-1]
+		stage.posture = last.posture
+		stage.pressure = PRESSURE[-1]
+		stage.make_read_only()
+		all.append(stage)
+	all.make_read_only()
 	stages.make_read_only()
-	DEFS = stages
+	ALL = all
+	DEFS = all if beyond else stages
 
 
 # Only the crew route and the first warning share this beat. A fresh random

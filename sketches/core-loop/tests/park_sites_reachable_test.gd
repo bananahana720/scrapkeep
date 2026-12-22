@@ -27,7 +27,7 @@ const GraphLoader := preload("res://src/world/park/park_graph.gd")
 const OffRoad := preload("res://tests/support/off_road.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 
-const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown", "park_track"]
 const REACH_RADIUS_M := 28.0
 const STEP := 2.0
 const CELLS := 800
@@ -37,8 +37,8 @@ const SAIL_SINK := 0.135
 const AIR_JUMP_M := 4.0
 const CABLE_END_M := 12.0
 
-const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
-const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
+const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3, "park_track": 4}
+const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2", "park_track": "4-2"}
 # Reachable land cap in km2 (nodes with finite d_land, 8 m x 8 m = 64 m2 each).
 const MAX_LAND_KM2 := {
 	"park_dam": 0.42,

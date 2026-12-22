@@ -1551,6 +1551,10 @@ func _chosen_table():
 		id = AppShell.flag_value("--table=")
 	if id.is_empty():
 		return StageDefs if test_mode else TABLES[LAUNCH_TABLE]
+	if id == "beyond":
+		# The run with the stages behind it that are still being built.
+		TABLES[LAUNCH_TABLE].reset(TABLES[LAUNCH_TABLE].PARKS, true)
+		return TABLES[LAUNCH_TABLE]
 	if not TABLES.has(id):
 		push_warning("game: unknown stage table '%s'; using the default" % id)
 		return StageDefs

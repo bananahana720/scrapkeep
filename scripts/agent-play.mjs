@@ -32,6 +32,7 @@ Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is 
 Start accepts --yard heat for a grey test yard above the park, --yard round to roll beside the great ball, --yard climb
 to push it uphill, or --yard <name> for the ground in artifacts/local/grounds. In a yard 0 starts again, 9 changes the lane,
 8 the ground.
+Start accepts --beyond for the stages no run reaches yet; --beyond --yard track is the great track.
 In a yard, tap 0 to start over and 9 for the next lane.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
@@ -55,6 +56,7 @@ async function main() {
       save: { type: "string" },
       stage: { type: "string" },
       yard: { type: "string" },
+      beyond: { type: "boolean" },
       debug: { type: "boolean", default: false },
       help: { type: "boolean" },
     },
@@ -77,7 +79,11 @@ async function main() {
     const child = launch(out, {
       size: values.size,
       engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", String(fps)],
-      game: ["--agent-play=" + out, ...(values.yard ? ["--yard=" + name(values.yard)] : [])],
+      game: [
+        "--agent-play=" + out,
+        ...(values.yard ? ["--yard=" + name(values.yard)] : []),
+        ...(values.beyond ? ["--table=beyond"] : []),
+      ],
     });
     child.unref();
     try {

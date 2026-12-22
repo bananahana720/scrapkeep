@@ -1,7 +1,8 @@
 extends SceneTree
 
 # The park bake (design-v3/PARK.md section 3, K-UNITS KB3): reads a park file, applies each
-# row's stamp in order (src/world/park/park_stamps.gd), and writes assets/park/<map_id>/:
+# row's stamp in order (src/world/park/park_stamps.gd) onto the park's own land, if it has any
+# (src/world/park/park_land.gd), and writes assets/park/<map_id>/:
 #
 #   ground.bin   801 by 801 heights at 2 m over -800..800, float32, row-major (z, then x), zstd;
 #                slits the stamps leave between them are filled (close_slits)
@@ -23,9 +24,10 @@ extends SceneTree
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
+const ParkLand := preload("res://src/world/park/park_land.gd")
 
 const BAKE_SCHEMA := "scrapkeep-park-bake/1"
-const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd"]
+const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd", "res://src/world/park/park_land.gd"]
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -59,6 +61,8 @@ const APRON_RIMS := {
 		"buttes": 10, "butte_r_m": [22.0, 46.0], "butte_h_m": [18.0, 58.0]},
 	"park_islands": {"seed": 4127, "lip_m": [14.0, 58.0], "fall_m": [150.0, 230.0], "warp_m": 48.0, "dune_m": 3.0,
 		"buttes": 9, "butte_r_m": [28.0, 56.0], "butte_h_m": [40.0, 140.0]},
+	"park_track": {"seed": 5281, "lip_m": [10.0, 50.0], "fall_m": [90.0, 160.0], "warp_m": 30.0, "dune_m": 2.5,
+		"buttes": 0, "butte_r_m": [24.0, 48.0], "butte_h_m": [20.0, 60.0]},
 }
 
 
@@ -90,8 +94,12 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 	var park: Dictionary = read["data"]
 	var rows: Array = park["park_rows"]
 
+	var land := ParkLand.new(park)
 	var ground := PackedFloat32Array()
-	ground.resize(SIDE * SIDE)
+	if land.empty():
+		ground.resize(SIDE * SIDE)
+	else:
+		ground = land.lay(-HALF, STEP, SIDE)
 	var apron := PackedFloat32Array()
 	apron.resize(APRON_SIDE * APRON_SIDE)
 	for row in rows:
