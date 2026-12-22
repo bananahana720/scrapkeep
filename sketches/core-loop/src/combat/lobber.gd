@@ -2,6 +2,7 @@ extends "res://src/combat/enemy.gd"
 
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -304,6 +305,9 @@ func _step_attack(step_dt: float) -> void:
 			else:
 				_clock = CYCLE - TELEGRAPH
 			return
+		elif _falls_at(TELEGRAPH).distance_squared_to(global_position) > SHOT_RANGE * SHOT_RANGE:
+			_clock = CYCLE - TELEGRAPH
+			return
 		elif not AttackBudget.ask_if_slow(self, TELEGRAPH + FLIGHT):
 			_clock = CYCLE - TELEGRAPH
 			return
@@ -312,8 +316,7 @@ func _step_attack(step_dt: float) -> void:
 		return
 	_clock = 0.0
 	_show_charge(0.0)
-	var lead: Vector3 = target.planar_velocity() * FLIGHT * clampf(float(spec.get("lead", LEAD)), 0.0, 1.0)
-	var aim: Vector3 = _ball() + lead
+	var aim := _falls_at(0.0)
 	var landing := Vector3(aim.x, Telegraph.ground_under(terrain, aim), aim.z)
 	shots += 1
 	_watch_shot(landing, FLIGHT)
@@ -322,6 +325,14 @@ func _step_attack(step_dt: float) -> void:
 	AttackBudget.loose(self)
 	fired.emit(muzzle_point(), landing, FLIGHT)
 	released.emit(_shell_ring())
+
+
+# Where a shell fired `later` seconds from now comes down. One of a pack drops it where a rolling
+# ball will be, so its mark has to be answered.
+func _falls_at(later: float) -> Vector3:
+	if int(get_meta(AttackBudget.PACK_META, -1)) >= 0 and not LandingBook.slow():
+		return PackPressure.predict(target, later + FLIGHT)
+	return _ball() + target.planar_velocity() * FLIGHT * clampf(float(spec.get("lead", LEAD)), 0.0, 1.0)
 
 
 func break_attack() -> void:
