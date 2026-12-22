@@ -88,8 +88,7 @@ class Cage extends "res://src/world/device.gd":
 		if _quiet:
 			_asleep = true
 			ctx.events.hung_machine_ended.connect(_on_hung_machine_ended)
-		else:
-			_build_ring()
+		var ring_node: Node = null if _quiet else _build_ring()
 		var kit := RescueSite.parts()
 		if kit.is_empty():
 			_build_greybox()
@@ -180,12 +179,14 @@ class Cage extends "res://src/world/device.gd":
 		_drop = 0.0
 		_seal.available(false)
 
-	func _build_ring() -> void:
+	func _build_ring() -> Node:
+		var ring_node := ground_ring(RING_RADIUS, Interactables.color(family))
 		var dash_mesh := PropMeshes.rescue_ring_dash(RING_RADIUS * TAU / 40.0)
-		for child in ground_ring(RING_RADIUS, Interactables.color(family)).get_children():
+		for child in ring_node.get_children():
 			if child is MeshInstance3D:
 				child.mesh = dash_mesh
 				child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return ring_node
 
 	func _on_hung_machine_ended(holder_id: String, _how: String, _at: Vector3) -> void:
 		if holder_id == String(spec["quiet_until"]):
