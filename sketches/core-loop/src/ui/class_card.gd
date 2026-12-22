@@ -457,6 +457,22 @@ func prepare_preview(script: Script) -> void:
 		_portrait.hide()
 
 
+func portrait_texture() -> Texture2D:
+	return _portrait.texture
+
+
+# The shot owns the already fitted cockpit until the run starts or the player backs out.
+func move_to_shot(shot: Control) -> void:
+	if _live == null or not _live.prepared():
+		return
+	_live.reparent(shot, false)
+	_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_live.set_window(shot.size.x)
+	_live.open = 1.0
+	_live = null
+	_portrait.show()
+
+
 func preview_visible() -> bool:
 	return _live != null and not _portrait.visible
 

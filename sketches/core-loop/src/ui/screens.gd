@@ -179,6 +179,7 @@ var ui_profile
 var _preview_script: Script
 var _presenting: Control
 var _boarding := -1
+var _shot: TextureRect
 var _deck_lock := {}
 var _deal_wait := 0.0
 const DEAL_AFTER := 0.6
@@ -642,6 +643,10 @@ func _on_flow_changed(state: String) -> void:
 	_veil.visible = true
 	_state = state
 	_boarding = -1
+	if _shot != null:
+		_content.remove_child(_shot)
+		_shot.queue_free()
+		_shot = null
 	_recap.visible = state in END_STATES
 	PageShell.clear_children(_recap)
 	_play_plate = null
@@ -2261,7 +2266,6 @@ func _step_dawn(delta: float, reduced: bool) -> void:
 			_dawn_sparks.advance(delta)
 
 
-
 func _step_title(delta: float) -> void:
 	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 	if _boarding >= 0:
@@ -2439,7 +2443,10 @@ func _present(card: Control) -> void:
 
 func _prepare_chosen() -> void:
 	if _boarding >= 0:
-		_present(_deck[_boarding])
+		if _shot.get_child_count() == 0:
+			var chosen: Control = _deck[_boarding]
+			_present(chosen)
+			chosen.move_to_shot(_shot)
 		return
 	for card in _deck:
 		if card.is_open():
@@ -2450,8 +2457,17 @@ func _prepare_chosen() -> void:
 func wait_for_park(index: int) -> void:
 	_boarding = index
 	end_prologue()
-	_deck[index].grab_focus()
-	_pilot_controls.hide()
+	_choices.hide()
+	_shot = TextureRect.new()
+	_shot.name = "Boarding"
+	_shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_shot.texture = _deck[index].portrait_texture()
+	_shot.custom_minimum_size = Vector2(760, 500)
+	_shot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.add_child(_shot)
+	_content.move_child(_shot, _choices.get_index())
 	_body.hide()
 	_dawn_backdrop.show()
 	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
