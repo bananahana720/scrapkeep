@@ -602,6 +602,7 @@ func _step_aside(delta: float) -> void:
 			_:
 				state = State.CHASE
 				_clock = 0.0
+				_rest = maxf(_rest, aside.gather)
 
 
 func _bumped() -> bool:

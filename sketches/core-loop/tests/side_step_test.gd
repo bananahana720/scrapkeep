@@ -7,6 +7,7 @@ extends SceneTree
 # never dodged, the hook beats it, and in a pack most rams still hit.
 # --only=60, 90, 120 or rest runs one part.
 # The body is told each pose by name, once.
+# PLANT --plant-at-once -> [60 Hz: it attacks again, 0.9 s or more after standing open]
 # PLANT --plant-by-heart -> [another try at the stage gives others]
 # PLANT --plant-old-pose -> [a body without a pose lets go of the last one]
 # PLANT --plant-timid -> [it lets a slow ball come]
@@ -62,6 +63,7 @@ func _run() -> void:
 			for speed in [13.0, 20.0, 30.0]:
 				await _straight(hz, speed, pick)
 		await _slow(hz)
+		await _gathers(hz)
 	Engine.physics_ticks_per_second = hz_before
 	if _asked("rest"):
 		await _followed()
@@ -220,6 +222,36 @@ func _waits() -> void:
 	var did := await _roll(20.0, Callable(), 6.5)
 	_t.check("it stands open for two and a half seconds when nobody comes back", absf(did.open - SideStep.OPEN_S) < 0.1, "%.2f s" % did.open)
 	_t.eq("its poses come in order", did.poses, ["lean", "hop", "open", "crouch", ""])
+
+
+# Whoever brakes after the lean gets an attack, but never straight out of standing open.
+func _gathers(hz: int) -> void:
+	await _clear()
+	var enemy: Node3D = _spawn(Vector3.ZERO)
+	for i in 20:
+		await physics_frame
+	enemy.aside.plan(0)
+	if T.plant_active("--plant-at-once"):
+		enemy.aside.gather = 0.0
+	var at := enemy.global_position
+	_player.reset_to(_ground(at - Vector3.RIGHT * LINE_M, 1.1), Vector3.RIGHT * 15.0)
+	var pace := 15.0
+	var up := -1
+	var blow := -1
+	for i in 9 * hz:
+		if enemy.state_name() == "aside" or up >= 0:
+			pace = maxf(5.0, pace - 24.0 / hz)
+		_player.set_velocity_now(Vector3(pace, _player.state.velocity.y, 0.0))
+		var was: String = enemy.state_name()
+		await physics_frame
+		if was == "aside" and enemy.state_name() != "aside":
+			up = i
+		if up >= 0 and was == "windup" and enemy.state_name() == "lunge":
+			blow = i
+			break
+	var waited := (blow - up) / float(hz)
+	print("side_step gathers: %d Hz, %.2f s from standing open to the blow" % [hz, waited])
+	_t.check("%d Hz: it attacks again, 0.9 s or more after standing open" % hz, up >= 0 and blow > up and waited >= 0.89, "%.2f s" % waited)
 
 
 func _hooked() -> void:

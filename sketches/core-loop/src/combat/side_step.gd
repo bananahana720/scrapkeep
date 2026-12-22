@@ -27,6 +27,9 @@ const CLOSE_M := 1.0
 const GRAZE_M := 0.6
 # Lower than this it rolls, higher it flies over.
 const OVERHEAD_M := 2.4
+# After standing open it gathers itself this long before it may wind up. With a
+# chaser's wind-up 0.9 s go by before its next blow.
+const GATHER_S := 0.3
 const REST_S := 4.0
 # One of a pack at a time, and then nobody for a while: most rams have to hit.
 const PACK_REST_S := 9.0
@@ -49,6 +52,7 @@ static var _rng := RandomNumberGenerator.new()
 static var _pack_from := {}
 
 var phase := Phase.NONE
+var gather := GATHER_S
 var way := Vector3.ZERO
 var metres := 0.0
 var spin := 1.0
