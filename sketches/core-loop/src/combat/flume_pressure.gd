@@ -1,6 +1,7 @@
 extends RefCounted
 
 const WARN := 1.05
+const SPRAY := 0.32
 const LENGTH := 16.0
 const WIDTH := 12.0
 const STAMP_RADIUS := 7.0
@@ -8,6 +9,7 @@ const WALL := 30.0
 const RISE := 1.5
 const FLOOD := 3.0
 const WATER_TOP := 1.11
+const DRY := 3.5
 const Tuning := preload("res://src/movement/tuning.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 
@@ -55,7 +57,7 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 		warning = maxf(0.0, warning - dt)
 		if warning > 0.0:
 			return false
-		spray = 0.32
+		spray = SPRAY
 		var offset := ball - strike
 		if stamp:
 			return Vector2(offset.x, offset.z).length() <= STAMP_RADIUS and absf(offset.y) < 2.5
@@ -63,7 +65,7 @@ func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: boo
 				and absf(offset.y) < 2.5
 	# Once the pipe breaks the surge owns the wet floor. Give the
 	# returning jet a full warning on dry ground.
-	if surge != null and surge.elapsed < RISE + FLOOD:
+	if surge != null and (surge.elapsed < RISE + FLOOD or surge.front > surge.route.total):
 		return false
 	_cool -= dt
 	if _cool <= 0.0:
@@ -108,7 +110,7 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 	if surge == null:
 		return Wash.CLEAR
 	surge.step(dt, ball, v)
-	if surge.front > surge.route.total:
+	if surge.front > surge.route.total + surge.front_speed * DRY:
 		surge.begin()
 		_met = false
 	var radius := Vector2(ball.x - origin.x, ball.z - origin.z).length()
@@ -117,7 +119,7 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 	var touching := radius < WALL and ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
 	if _floor.step(dt, flooded() and touching):
 		return Wash.LOW
-	if _met or surge.front < 0.0 or radius > 37.0 or not high:
+	if _met or surge.front < 0.0 or surge.front > surge.route.total or radius > 37.0 or not high:
 		return Wash.CLEAR
 	if not surge.push(ball, v).is_zero_approx():
 		_met = true

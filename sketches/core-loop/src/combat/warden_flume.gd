@@ -252,9 +252,9 @@ func on_chunk_lost(w, left: int) -> void:
 		tick.timeout.connect(_exit_speed.bind(w.fleet.ctx.player), CONNECT_ONE_SHOT)
 	_cue(w, "win" if left == 0 else "chunk")
 	var activities = w.fleet.ctx.root.world.activities
-	var dropped: bool = activities.drop_next_span()
+	activities.drop_next_span()
 	if _view != null:
-		_view.break_span(swing.phase, dropped, w.world_root)
+		_view.break_span(swing.phase, w.world_root)
 	if left > 0:
 		swing.advance()
 		w.set_harpoon_anchor(false)

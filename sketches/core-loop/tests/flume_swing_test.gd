@@ -223,13 +223,23 @@ func _clear_water(hz: int) -> void:
 	# Get wet for 0.3 s, clear the surface for 0.4 s, then land again.
 	for tick in roundi(2.8 * hz):
 		var seconds := float(tick) / hz
-		var height := 2.2 if seconds >= 1.8 and seconds < 2.2 else 2.0
+		var height := Pressure.WATER_TOP + (1.01 if seconds >= 1.8 and seconds < 2.2 else 0.99)
 		var beat := p.step_surge(1.0 / hz, Vector3(20, height, 0), Vector3.ZERO)
 		if beat == Pressure.Wash.LOW:
 			burns.append(seconds)
 	t.eq("%d Hz shallow hop resets contact" % hz, burns.size(), 1)
 	if not burns.is_empty():
 		t.near("%d Hz burn follows landing" % hz, burns[0], 2.7, 1.01 / hz)
+
+	var quiet := 0
+	for tick in 12 * hz:
+		p.step_surge(1.0 / hz, Vector3.UP, Vector3.ZERO)
+		if p.surge.elapsed == 0.0:
+			break
+		if p.surge.front > p.surge.route.total and not p.flooded():
+			quiet += 1
+	t.near("%d Hz rest after crest" % hz, float(quiet) / hz, Pressure.DRY, 1.01 / hz)
+	t.eq("next rise starts", p.surge.elapsed, 0.0)
 
 
 func _reverse(hz: int) -> void:

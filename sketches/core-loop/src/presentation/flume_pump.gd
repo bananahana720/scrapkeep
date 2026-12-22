@@ -2,9 +2,8 @@ extends Node3D
 
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Flood := preload("res://src/presentation/flume_flood.gd")
 const CLEAR := 10.0
-const WATER_DEPTH := 0.12
 const BossModel := preload("res://src/boss/boss_model.gd")
 const PUMP := "res://assets/models/world_one/flume_pump_"
 const COLUMN := [preload(PUMP + "column.glb"), preload(PUMP + "column_lod60.glb")]
@@ -18,11 +17,10 @@ const LAMP := [preload(PUMP + "lamp.glb"), preload(PUMP + "lamp_lod60.glb")]
 
 var _iron := _paint("34444a")
 var _brass := _paint("bc7336")
-var _grip := _paint("ffe375", 0.85)
+var _grip := _paint("ffe375", 0.58)
 var _cold := _paint("83f5ec", 0.55)
-var _hot := _paint("ff591d", 1.3)
-var _white := _paint("fffbd7", 1.0)
-var _water := _paint("318b9f", 0.14)
+var _hot := _paint("ff591d", 0.85)
+var _steel: BaseMaterial3D
 var _lid := Node3D.new()
 var _eye := Node3D.new()
 var _shutters := Node3D.new()
@@ -45,17 +43,10 @@ var _steam: Array[Node3D] = []
 var _lift := 0.0
 var _last := 0.0
 var _heat := 0.0
-var _jet := Node3D.new()
-var _arrows := Node3D.new()
-var _stamp := Node3D.new()
-var _piston := Node3D.new()
-var _wave := Node3D.new()
-var _flood := Node3D.new()
-var _lip := Node3D.new()
-var _surface: ShaderMaterial
+var _danger: MeshInstance3D
+var _warning := ShaderMaterial.new()
+var _flood := Flood.new()
 var _ring: MeshInstance3D
-var _spans: Array[Node3D] = []
-var _tracks: Array[Node3D] = []
 var _rigid: Array[MeshInstance3D] = []
 var _note := 0
 var _note_at := 0.0
@@ -67,7 +58,8 @@ var _trace := OS.has_environment("PUMP_TRACE")
 static func _paint(hex: String, glow := 0.0) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(hex)
-	mat.roughness = 0.62
+	mat.roughness = 0.86
+	mat.metallic_specular = 0.12
 	mat.metallic = 0.27
 	if glow > 0.0:
 		mat.emission_enabled = true
@@ -94,15 +86,6 @@ func _block(parent: Node3D, size: Vector3, at: Vector3, mat: Material, solid := 
 	return _part(parent, box, at, mat, solid)
 
 
-func _drum(parent: Node3D, radius: float, height: float, y: float, mat: Material, solid := true) -> MeshInstance3D:
-	var drum := CylinderMesh.new()
-	drum.height = height
-	drum.top_radius = radius
-	drum.bottom_radius = radius
-	drum.radial_segments = 32
-	return _part(parent, drum, Vector3.UP * y, mat, solid)
-
-
 # Both exports have the same named pivots. Retain one hierarchy so a
 # distance change cannot reset the lamps, the broken pipe or the flying lid.
 func _mount(parent: Node3D, pair: Array, at := Vector3.ZERO) -> Node3D:
@@ -120,6 +103,16 @@ func _mount(parent: Node3D, pair: Array, at := Vector3.ZERO) -> Node3D:
 	item.position = at
 	for piece: MeshInstance3D in item.find_children("*", "MeshInstance3D", true, false):
 		BossModel.colour_view(piece)
+		# The bell, arm and forty lamp hoods share the same bright steel.
+		# Override both LODs without changing the cached artist material.
+		var plate := piece.mesh.surface_get_material(0) as BaseMaterial3D
+		if plate != null and plate.resource_name == "hot_steel":
+			if _steel == null:
+				_steel = plate.duplicate() as BaseMaterial3D
+				_steel.roughness = 0.86
+				_steel.metallic_specular = 0.12
+				_steel.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			piece.set_surface_override_material(0, _steel)
 		_near[piece] = piece.mesh
 		_far[piece] = _low_meshes[lod][piece.name]
 		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -199,7 +192,7 @@ func _tower() -> void:
 	var spill := ShaderMaterial.new()
 	spill.shader = Shader.new()
 	spill.shader.code = """shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never;
+render_mode unshaded, depth_draw_never;
 uniform vec4 gold : source_color;
 void fragment() {
 	float radius = length(UV * 2.0 - 1.0);
@@ -217,101 +210,24 @@ void fragment() {
 		_steam.append(steam)
 
 
-func _boiling_water() -> void:
-	add_child(_flood)
-	add_child(_lip)
-	_surface = ShaderMaterial.new()
-	_surface.shader = Shader.new()
-	_surface.shader.code = """shader_type spatial;
-render_mode unshaded, cull_disabled;
-#include "res://assets/shaders/chase_clearance.gdshaderinc"
-uniform float roll;
-varying vec2 local;
-void vertex() {
-	local = VERTEX.xz;
-}
-void fragment() {
-	float d = length(local);
-	float crest = sin(d * 3.2 + roll + 0.6 * sin(local.y * 1.8 + roll * 0.5));
-	float foam = smoothstep(0.75, 1.0, crest);
-	ALBEDO = mix(vec3(0.08, 0.34, 0.42), vec3(1.0, 0.52, 0.14), foam);
-	ALPHA = (0.56 + foam * 0.28) * chase_coverage(VERTEX, VIEW_MATRIX);
-}"""
-	_drum(_flood, Pressure.WALL, WATER_DEPTH, 0, _surface, false)
-	for i in 40:
-		var angle := TAU * i / 40.0
-		for j in 2:
-			var at := Vector3(0, j * 0.44, Pressure.WALL).rotated(Vector3.UP, angle)
-			var edge := _block(_lip, Vector3(4.4, 0.26, 0.36), at, _white if j else _water)
-			edge.rotation.y = angle
-
-
-func _bank_arrows() -> void:
-	add_child(_arrows)
-	for i in 12:
-		var angle := i * TAU / 12.0
-		for side in [-1, 1]:
-			var here := Vector3(0, 0.21, 19.0 + side * 1.0).rotated(Vector3.UP, angle)
-			var bar := _block(_arrows, Vector3(3, 0.15, 0.65), here, _grip, false)
-			bar.rotation.y = angle - side * 0.75
-
-
-func _stamp_mark() -> void:
-	add_child(_stamp)
-	_stamp.add_child(_piston)
-	var rim := TorusMesh.new()
-	rim.outer_radius = Pressure.STAMP_RADIUS
-	rim.inner_radius = rim.outer_radius - 0.7
-	_part(_stamp, rim, Vector3.UP * 0.2, _hot, false)
-	for i in 8:
-		var angle := i * TAU / 8.0
-		var tooth := _block(_stamp, Vector3(0.8, 0.2, 2.4), Vector3(0, 0.22, 5.5).rotated(Vector3.UP, angle), _grip, false)
-		tooth.rotation.y = angle
-	_drum(_piston, Pressure.STAMP_RADIUS - 0.6, 2.5, 1.25, _water)
-	_drum(_piston, Pressure.STAMP_RADIUS - 0.6, 0.25, 2.5, _white)
-
-
 func build(w) -> void:
 	name = "FlumePump"
 	top_level = true
 	global_position = w.mount_driver.pressure.origin
-	for node in [_lid, _eye, _shutters, _arm, _jet, _wave]:
+	for node in [_lid, _eye, _shutters, _arm, _flood]:
 		add_child(node)
 	_tower()
 	_low_meshes.clear()
 	_gate()
-	_boiling_water()
-	_bank_arrows()
-	_stamp_mark()
-	for radius in [11.0, 19.0, 28.0]:
-		var track := Node3D.new()
-		add_child(track)
-		_tracks.append(track)
-		for i in 36:
-			var angle := TAU * i / 36.0
-			var at := Vector3(0, 0.065, radius).rotated(Vector3.UP, angle)
-			var strip := _block(track, Vector3(radius * 0.14, 0.09, 0.56), at, _cold, false)
-			strip.rotation.y = angle
-	for side in [-1, 1]:
-		_block(_jet, Vector3(0.4, 0.18, Pressure.LENGTH), Vector3(side * Pressure.WIDTH * 0.5, 0.12, 0), _hot)
-		for i in 5:
-			var arrow := _block(_jet, Vector3(6.4, 0.15, 0.55), Vector3(side * 2.9, 0.1, 3.5 * (i - 2)), _grip)
-			arrow.rotation.y = side * 0.48
-	for i in 8:
-		var height := 1.8 + i * 0.3
-		_block(_wave, Vector3(2.6, height, 3.6), Vector3(2.5 * i - 8.75, height * 0.5, 0), _water)
-		_block(_wave, Vector3(2.6, 0.5, 4.2), Vector3(2.5 * i - 8.75, height, 0), _white)
-	for i in 3:
-		var span := Node3D.new()
-		span.name = "Trestle%d" % i
-		add_child(span)
-		span.position = Vector3(-31.0 - i * 10.0, 21.0 + i * 1.3, -34.0 - i * 4.0)
-		span.rotation.y = -0.38
-		_spans.append(span)
-		_block(span, Vector3(10.3, 1.6, 5.6), Vector3.ZERO, _brass)
-		for side in [-1, 1]:
-			_block(span, Vector3(10.5, 0.55, 0.6), Vector3(0, 1.8, side * 2.6), _iron)
-			_block(span, Vector3(0.6, 2.0, 0.6), Vector3(0, 1.0, side * 2.6), _iron)
+	_warning.shader = preload("res://src/presentation/flume_danger.gdshader")
+	_warning.render_priority = 1
+	var footprint := PlaneMesh.new()
+	footprint.size = Vector2.ONE
+	footprint.subdivide_width = 47
+	footprint.subdivide_depth = 47
+	_danger = _part(self, footprint, Vector3.ZERO, _warning, false)
+	_danger.name = "Danger"
+	_danger.custom_aabb = AABB(Vector3(-0.5, 0, -0.5), Vector3(1, 3.5, 1))
 	pose(w, w.mount_driver)
 
 
@@ -352,38 +268,16 @@ func pose(w, driver) -> void:
 		_note_at = driver.clock + 0.07
 		_play("ride_cable_clink", _lid.global_position, 0.72 + note * 0.105)
 	_note = note
-	for i in _tracks.size():
-		_tracks[i].visible = i >= swing.phase - 1
-	_arrows.visible = swing.turn != 0.0 and not w.staggered()
-	if _arrows.visible:
-		_arrows.scale.x = swing.turn
-		_arrows.rotate_y(-swing.turn * dt * 0.8)
-	var marked: bool = pressure.warning > 0.0 or pressure.spray > 0.0
-	_stamp.visible = marked and pressure.stamp
-	if _stamp.visible:
-		_stamp.global_position = pressure.strike
-		_piston.scale.y = 1.0 if pressure.spray > 0.0 else 0.04
-		var radius: float = 1.0 - pressure.warning / Pressure.WARN
-		var extent := 1.0 if pressure.spray > 0.0 else maxf(0.02, radius)
-		_piston.scale.x = extent
-		_piston.scale.z = extent
-	_jet.visible = marked and not pressure.stamp
-	if _jet.visible:
-		_jet.global_position = pressure.strike
-		_jet.rotation.y = atan2(pressure.heading.x, pressure.heading.z)
-		_jet.scale.y = 15.0 if pressure.spray > 0.0 else 1.0 + (1.0 - pressure.warning / Pressure.WARN) * 1.8
-	_lip.visible = pressure.surge != null
-	_flood.visible = pressure.flooded()
-	if _lip.visible:
-		_lip.position.y = 0.2 + 2.8 * pressure.flood_level()
-		_flood.position.y = Pressure.WATER_TOP - WATER_DEPTH * 0.5
-		_surface.set_shader_parameter("roll", 0.0 if MotionPrefs.reduced_motion else driver.clock * 5.0)
-	_wave.visible = pressure.surge != null
-	if _wave.visible:
-		var point: Vector2 = pressure.surge.front_point()
-		var heading: Vector2 = pressure.surge.front_tangent()
-		_wave.global_position = Vector3(point.x, global_position.y, point.y)
-		_wave.rotation.y = atan2(heading.x, heading.y)
+	_danger.visible = pressure.warning > 0.0 or pressure.spray > 0.0
+	if _danger.visible:
+		_danger.global_position = pressure.strike + Vector3.UP * 0.085
+		_danger.rotation.y = atan2(pressure.heading.x, pressure.heading.z)
+		var diameter := Pressure.STAMP_RADIUS * 2.0
+		_danger.scale = Vector3(diameter, 1, diameter) if pressure.stamp else Vector3(Pressure.WIDTH, 1, Pressure.LENGTH)
+		_warning.set_shader_parameter("round_stamp", pressure.stamp)
+		_warning.set_shader_parameter("charge", 1.0 - pressure.warning / Pressure.WARN)
+		_warning.set_shader_parameter("spray", pressure.spray / Pressure.SPRAY)
+	_flood.pose(pressure, driver.clock)
 	if camera != null:
 		_clearance(camera, swing.phase)
 
@@ -431,16 +325,7 @@ func cue(event: String, driver) -> void:
 		"ram", "offer": _play("warden_gate_clunk", _lid.global_position)
 
 
-func break_span(phase: int, dropped: bool, root: Node3D) -> void:
-	var span := _spans[phase - 1]
-	if dropped:
-		span.hide()
-	else:
-		# Stand-in outside the rim, falling away from the usable deck.
-		var fall := span.create_tween()
-		fall.tween_property(span, "position", span.position + Vector3(-5, -26, -12), 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		fall.parallel().tween_property(span, "rotation:z", 1.4, 1.0)
-		fall.tween_callback(span.hide)
+func break_span(phase: int, root: Node3D) -> void:
 	if phase == 2:
 		var snap := _pipe.create_tween()
 		snap.tween_property(_pipe, "rotation:x", PI * 0.45, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -471,14 +356,8 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 		steam.hide()
 	_eye.hide()
 	_shutters.hide()
-	_wave.hide()
-	_lip.hide()
 	_flood.hide()
-	_jet.hide()
-	_stamp.hide()
-	_arrows.hide()
-	for track in _tracks:
-		track.hide()
+	_danger.hide()
 	var blow := _lid.create_tween()
 	blow.tween_property(_lid, "position", Vector3(0, 30, 0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	blow.tween_property(_lid, "position", Vector3(-15, 5.2, 24), 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

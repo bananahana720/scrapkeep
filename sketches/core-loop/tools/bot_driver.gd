@@ -2585,7 +2585,7 @@ func _swing_pump(target, delta: float) -> void:
 	var pilot = game.player
 	var ball: Vector3 = pilot.shown_position()
 	var centre: Vector3 = driver.core_point()
-	var mark: Vector3 = centre if target.staggered() else driver.grip_point()
+	var mark: Vector3 = centre if target.staggered() or driver.swing.return_left > 0.0 else driver.grip_point()
 	var to := Vector3(centre.x - ball.x, 0.0, centre.z - ball.z)
 	var distance := to.length()
 	_harpoon_commit = false
@@ -2596,6 +2596,18 @@ func _swing_pump(target, delta: float) -> void:
 		_plant_state = "idle"
 		_plant_cool = PLANT_EVERY
 		return
+	if not game.flow.engaged() and distance > 42.0:
+		var site = game.world.activities.site("surge_run")
+		if site != null and site.course != null and site.course.has_method("ride_wish") and site.course.ready_to_ride():
+			var ride = site.course
+			var at: Vector3 = ride.trough.line.locate(ball)
+			if at.x < ride.trough.line.total - 3.0 and not site.done and (at.x < ride.trough.mouth_m or absf(at.y) < 14.0):
+				_goal = "ride into the drum"
+				if at.x < 10.0 or (at.x < ride.trough.mouth_m and absf(at.y) > 35.0):
+					_act(ride.trough.line.at(60.0), _nearest_enemy(), delta)
+				else:
+					_ride_trough(ride, ball, delta)
+				return
 	if not game.flow.engaged() or (distance > 43.0 and not target.staggered()):
 		_goal = "reach pump"
 		_act(mark, target, delta, target)
@@ -2604,7 +2616,7 @@ func _swing_pump(target, delta: float) -> void:
 	var inward := to.normalized()
 	var along := Vector3(-inward.z, 0.0, inward.x)
 	var v: Vector3 = pilot.planar_velocity()
-	# Follow the arrows around the second track, even when this takes
+	# Follow the moving arm on the second pull, even when this takes
 	# a lap in the opposite direction from the first pull.
 	if driver.swing.turn != 0.0:
 		along *= -driver.swing.turn

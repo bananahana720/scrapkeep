@@ -850,6 +850,23 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 				if space.intersect_shape(_query, 1).is_empty() and ball.y + eased.y > float(floor_at.call(ball.x + eased.x, ball.z + eased.z)):
 					return ball + eased
 		return stop
+	# Looking up at a retracting hook can put every shoulder below a
+	# flat floor. Spend the lower framing margin before cutting rock.
+	# The distance to the bottom plane must exceed one shell radius.
+	# A 5.2 m half-frame keeps the projected height under 25%.
+	if axes.z.y < 0.0:
+		var margin := 1.05 * sqrt(1.0 + half * half)
+		var raised := ball + back * 5.2 + axes.y * (5.2 - margin)
+		var ground := float(floor_at.call(raised.x, raised.z))
+		if raised.y >= ground + CAM_FLOOR_CLEARANCE:
+			_query.transform.origin = raised
+			if space.intersect_shape(_query, 1).is_empty():
+				_query.motion = desired - raised
+				var safe := raised.lerp(desired, space.cast_motion(_query)[0])
+				_query.motion = Vector3.ZERO
+				if safe.y >= float(floor_at.call(safe.x, safe.z)):
+					return safe
+				return raised
 	# Straight out from a sheer wall there may be no viable picture.
 	# Ease across the blocked arc instead of snapping between shoulders.
 	var clearance := normal.dot(edge - face)

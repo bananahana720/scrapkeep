@@ -51,7 +51,7 @@ func _run() -> void:
 		game.ctx.spawner.strike(w, "bolt", 100.0)
 	t.check("shooting a closed lid cannot pay", w.posture() == 0.0 and w.chunks_left() == 3)
 	await _framing(w)
-	await _spans(w)
+	await _pump_view(w)
 	prior.swing.lift = 0.5
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
@@ -71,7 +71,10 @@ func _run() -> void:
 		game.events.run_started.emit(pilot.id)
 		await _enter()
 		await _swing(pilot.id, [14.0, 20.0, 27.0][i % 3])
+		# Calm setup omits the surge site and the trestle it owns.
+		game.ctx.calm = false
 		await _enter()
+		game.ctx.calm = true
 		await _bank(pilot.id)
 	game.free()
 	await _frames(4)
@@ -122,6 +125,9 @@ func _machine(view: View, w) -> void:
 	t.near("offer puts the ring on the pin", ring.global_position.distance_to(driver.grip_point()), 0.0)
 	t.near("offer extends to seven metres", ring.global_position.distance_to(origin + Vector3.UP * 3.5), 7.0)
 	var camera: Camera3D = game.camera.cam
+	var bell := view.find_child("Bell", true, false) as MeshInstance3D
+	var metal := bell.get_active_material(0) as BaseMaterial3D
+	t.check("bell has no specular flare", metal.specular_mode == BaseMaterial3D.SPECULAR_DISABLED)
 	var before := camera.global_position
 	var detail := ring.mesh
 	camera.global_position = origin + Vector3.LEFT * 70.0
@@ -139,7 +145,7 @@ func _machine(view: View, w) -> void:
 	driver.swing.help_left = 0.0
 
 
-func _spans(w) -> void:
+func _pump_view(w) -> void:
 	var view := View.new()
 	w.add_child(view)
 	view.build(w)
@@ -161,18 +167,17 @@ func _spans(w) -> void:
 	view.pose(w, driver)
 	t.check("band returns when the glass goes dark", heat.is_visible_in_tree() and not glass.is_visible_in_tree())
 	t.check("glass goes dark when time runs out", view.get_node("Shutters").visible and not view.get_node("Glass").visible and not view.get_node("Pool").visible)
-	var spans := 0
-	for child in view.get_children():
-		if not child.name.begins_with("Trestle"):
-			continue
-		spans += 1
-		for part in child.get_children():
-			var box: AABB = view.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
-			var nearest := Vector3.ZERO.clamp(box.position, box.end)
-			t.check("trestle beyond every lane", Vector2(nearest.x, nearest.z).length() > 37.0)
-	t.eq("one span per chunk", spans, 3)
+	var pressure = driver.pressure
+	pressure.change(game.world.activities.pump_loop(pressure.origin))
+	pressure.step_surge(2.0, Vector3.ZERO, Vector3.ZERO)
+	view.pose(w, driver)
+	var pool := view.get_node("Flood/Basin") as MeshInstance3D
+	var bore := view.find_child("Bore", true, false) as MeshInstance3D
+	t.near("water at contact height", pool.global_position.y - pressure.origin.y, pressure.WATER_TOP)
+	t.near("lip at contact height", bore.material_override.get_shader_parameter("top"), pressure.WATER_TOP)
+	pressure.change(null)
 	var mix := AudioServer.get_bus_effect_count(0)
-	view.break_span(3, false, w.world_root)
+	view.break_span(3, w.world_root)
 	await _frames(roundi(Engine.physics_ticks_per_second * 0.45))
 	t.check("spent column stays dark", not heat.visible)
 	var cut := AudioServer.get_bus_effect_count(0) == mix + 1
@@ -227,6 +232,8 @@ func _bank(id: String) -> void:
 	writes = 0
 	if not p.body().velocity_setting.is_connected(_write):
 		p.body().velocity_setting.connect(_write)
+	var course = game.world.activities.site("surge_run").course
+	t.eq("reserved trestles", course.model.held_standing(), 3)
 	for phase in 3:
 		for pass_index in 3:
 			p.reset_to(centre + Vector3(-27, 1.02, 0), Vector3.RIGHT * 22.0)
@@ -239,6 +246,8 @@ func _bank(id: String) -> void:
 			t.eq(id + " ram never sets velocity", writes, 0)
 			if not game.flow.sealed:
 				break
+		await _frames(2)
+		t.eq("%s lost span %d" % [id, phase + 1], course.model.held_standing(), 2 - phase)
 		if game.flow.sealed:
 			t.eq("%s bank pass %d" % [id, phase + 1], w.chunks_left(), 2 - phase)
 		else:
