@@ -21,6 +21,10 @@ const LADDER_PITCH := [1.0, 1.26, 1.5, 2.0]
 const LADDER_DB := [-6.0, -3.0, 0.0, 3.0]
 const VOICE := {"belt": "rebound_spring_snap", "buffer": "shell_spring", "stamp": "slam_boom", "tipple": "bat_return_clang"}
 const RUNG := "clank"
+const TIMED_VOICE := "smash_crack"
+const TIMED_DB := 3.0
+const SPARKS := 24
+const SPARK_MPS := 22.0
 const SHAKE := 0.12
 const EMPTY_SHARE := 0.2
 const GREYS := [Color(0.42, 0.42, 0.42), Color(0.58, 0.58, 0.58), Color(0.27, 0.27, 0.27)]
@@ -96,7 +100,10 @@ func _physics_process(delta: float) -> void:
 	if player.is_frozen() or player.in_set_piece():
 		step(delta, Vector3.INF, Vector3.ZERO)
 		return
-	var push := step(delta, player.ball_position(), player.state.velocity)
+	var aim: Vector3 = player.held_heading()
+	if aim.length() < 0.1:
+		aim = -player.drive_basis.z
+	var push := step(delta, player.ball_position(), player.state.velocity, aim, player.intent.shift_pressed)
 	if push != Vector3.ZERO:
 		# Told first: a launch ends the landing bonus, which would otherwise be taken back out of the throw.
 		_ctx.events.world_fact.emit("kicker_launch", player.ball_position())
@@ -104,25 +111,37 @@ func _physics_process(delta: float) -> void:
 
 
 # One tick. Returns what the machine adds to the ball's velocity, or zero.
-func step(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
+func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, pressed := false) -> Vector3:
 	fill = minf(fill + delta / float(_bin["refill_s"]), 1.0)
 	_heap.scale.y = maxf(fill, 0.02)
 	deck.step(delta)
 	_animate(delta)
 	if not ball.is_finite():
 		return Vector3.ZERO
-	var hit := machines.step(delta, ball, velocity)
+	var hit := machines.step(delta, ball, velocity, aim, pressed)
 	if hit.is_empty():
 		return Vector3.ZERO
 	_moving[hit["id"]] = KICK_S
-	_sound(String(VOICE[hit["kind"]]), hit["at"], LADDER_DB[hit["level"]], 1.0)
-	_sound(RUNG, hit["at"], LADDER_DB[hit["level"]], LADDER_PITCH[hit["level"]])
+	var level: int = hit["level"]
+	if hit["timed"]:
+		_answer(hit)
+	if not hit.has("late"):
+		_sound(String(VOICE[hit["kind"]]), hit["at"], LADDER_DB[level], 1.0)
+		_sound(RUNG, hit["at"], LADDER_DB[level], LADDER_PITCH[level])
 	if _ctx != null and _ctx.camera != null:
-		_ctx.camera.shake(SHAKE * (1.0 + float(hit["level"])), 0.2)
-	if hit["id"] == _bin["by"] and hit["chain"] >= int(_bin["needs"]):
+		_ctx.camera.shake(SHAKE * (1.0 + level) * (1.6 if hit["timed"] else 1.0), 0.2)
+	if hit["id"] == _bin["by"] and not hit.has("late") and hit["chain"] >= int(_bin["needs"]):
 		_open()
 	thrown.emit(hit)
 	return hit["velocity"] - velocity
+
+
+# A well-timed boost: one more voice over the machine's own, and sparks off the face, along the throw.
+func _answer(hit: Dictionary) -> void:
+	_sound(TIMED_VOICE, hit["at"], LADDER_DB[hit["level"]] + TIMED_DB, LADDER_PITCH[hit["level"]])
+	var pieces = _ctx.get("destructibles") if _ctx != null else null
+	if is_instance_valid(pieces):
+		pieces.spawn_sparks(hit["at"] - hit["normal"], SPARKS, (hit["velocity"] as Vector3).normalized(), SPARK_MPS, false)
 
 
 # The deck comes up once and stays. The bin pours what has gathered in it since it was last emptied.

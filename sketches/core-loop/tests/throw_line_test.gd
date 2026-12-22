@@ -5,8 +5,11 @@ extends SceneTree
 # (c) the bin pours again once it has refilled, and the deck stays up;
 # (d) 60, 90 and 120 Hz pass the ball through the same machines and throw it the same way;
 # (e) of two machines met in one tick the nearer one throws, whichever row comes first;
-# (f) a ball at rest beside a machine, or leaving it, is let alone, and no machine throws slower than it was hit.
+# (f) a ball at rest beside a machine, or leaving it, is let alone, and no machine throws slower than it was hit;
+# (g) a boost from 0.15 s before the touch to 0.1 s after it throws farther and along the aim; one outside that,
+#     or one of many in a row, changes nothing.
 # PLANT --plant-shut -> (b) the bin asks for more hits than the line has
+# PLANT --plant-deaf -> (g) the boost key never reaches the machine
 
 const T := preload("res://tests/support/t.gd")
 const ThrowLine := preload("res://src/world/throw_line.gd")
@@ -31,7 +34,7 @@ func _run() -> void:
 		row["bin"]["needs"] = 9
 	var line := _line(row)
 	var hits := _fly(line, 90)
-	_t.check("the cable's line runs all four", hits.size() >= 4, str(hits.map(func(h): return h[0])))
+	_t.check("a well-timed line runs all four", hits.size() >= 4, str(hits.map(func(h): return h[0])))
 	_t.check("a full line pours the bin", line.poured == 1, "poured %d" % line.poured)
 	for i in 180:
 		line.step(1.0 / 90.0, Vector3.INF, Vector3.ZERO)
@@ -54,6 +57,7 @@ func _run() -> void:
 	_rates(row)
 	_order()
 	_speeds()
+	_timing(row)
 	print("%s: %d checks, %d failures" % ["PASS" if _t.failures == 0 else "FAIL", _t.checks, _t.failures])
 	quit(1 if _t.failures > 0 else 0)
 
@@ -66,14 +70,22 @@ func _line(row: Dictionary) -> ThrowLine:
 	return line
 
 
-# A ball without an engine: it flies, and rolls on where it lands.
+# A ball without an engine: it flies, and rolls on where it lands. Its player boosts shortly before each touch,
+# aiming at the machine after it.
 func _fly(line: ThrowLine, rate: int) -> Array:
 	var dt := 1.0 / rate
 	var ball := Vector3(111.0, 1.0, 100.0)
 	var velocity := Vector3(sin(deg_to_rad(-26.5)), 0.0, cos(deg_to_rad(-26.5))) * 26.0
 	var out := []
+	var all: Array = line.machines.machines
+	var pressed_for := -1
 	for i in 7 * rate:
-		var push := line.step(dt, ball, velocity)
+		var k := out.size()
+		var to := line.machines.strike_point(k + 1) if k + 1 < all.size() else Vector3(0.0, 1.0, 255.0)
+		var press := k < all.size() and pressed_for < k and not ThrowMachines.touch(all[k], ball, velocity, 0.08).is_empty()
+		if press:
+			pressed_for = k
+		var push := line.step(dt, ball, velocity, to - ball, press)
 		if push != Vector3.ZERO:
 			velocity += push
 			out.append([line.machines.machines.filter(func(m): return m["rest"] == ThrowMachines.REST_S)[0]["row"]["id"], velocity])
@@ -120,3 +132,43 @@ func _speeds() -> void:
 			var out := ThrowMachines.throw_velocity(Vector3(0.3, 0.0, 1.0).normalized() * speed, Vector3.FORWARD, Vector3.ZERO, level, [Vector3(20.0, 1.0, -30.0)] as Array[Vector3], 0.5, G)
 			least = minf(least, Vector2(out["velocity"].x, out["velocity"].z).length() - speed)
 	_t.check("no throw is slower over the ground than the hit", least > 1.0, "least gain %.2f m/s" % least)
+
+
+# One ball square on the first machine at 26 m/s, the keys pressed at these moments before (+) or after (-) the touch.
+func _hit(row: Dictionary, presses: Array, aim: Vector3) -> Dictionary:
+	var line := _line(row)
+	var first: Dictionary = row["machines"][0]
+	var face := deg_to_rad(float(first["face_deg"]))
+	var out := Vector3(sin(face), 0.0, cos(face))
+	var dt := 1.0 / 90.0
+	var velocity := -out * 26.0
+	var ball: Vector3 = line.machines.strike_point(0) + out * 26.0
+	var got := {"came": 26.0, "late": false, "timed": false}
+	line.thrown.connect(func(hit: Dictionary): got.merge(hit, true))
+	for i in 126:
+		var before := 1.0 - i * dt
+		var press := presses.any(func(at): return before <= at and before + dt > at)
+		velocity += line.step(dt, ball, velocity, aim, press and not T.plant_active("--plant-deaf"))
+		ball += velocity * dt
+		ball.y = 1.0
+		velocity.y = 0.0
+	line.queue_free()
+	return got
+
+
+func _timing(row: Dictionary) -> void:
+	var face := deg_to_rad(float(row["machines"][0]["face_deg"]))
+	var aim := Vector3(sin(face), 0.0, cos(face)).rotated(Vector3.UP, 0.6)
+	var plain := _flat(_hit(row, [], aim))
+	for at in [0.13, 0.03, -0.03, -0.08]:
+		var hit := _flat(_hit(row, [at], aim))
+		_t.check("a boost %+.2f s from the touch throws along the aim, and farther" % at,
+			hit.angle_to(aim) < 0.01 and hit.length() > plain.length() + 3.0, "%.1f deg off, %.1f against %.1f m/s" % [rad_to_deg(hit.angle_to(aim)), hit.length(), plain.length()])
+	for presses in [[0.25], [-0.15], range(12).map(func(i): return 0.9 - i * 0.1)]:
+		var hit := _hit(row, presses, aim)
+		_t.check("a boost at %s is no timing and costs nothing" % str(presses.slice(0, 2)), not hit["timed"] and absf(_flat(hit).length() - plain.length()) < 0.1)
+
+
+func _flat(hit: Dictionary) -> Vector3:
+	var v: Vector3 = hit.get("velocity", Vector3.ZERO)
+	return Vector3(v.x, 0.0, v.z)

@@ -2,7 +2,8 @@ extends Node3D
 
 # The mine's own machines, thrown into one line: each passes the ball to the next.
 # A machine acts on the touch and never before it. Where the ball came from and which way the
-# face stands decide the throw; the machine bends it part of the way toward what comes next.
+# face stands decide the throw; early in a line the machine bends it part of the way toward what comes next.
+# A boost pressed in the moment of the touch throws the ball farther and along the player's own aim.
 # The ball always leaves faster than it came, and nothing holds it, the keys or the camera.
 
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -10,6 +11,16 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const SKIN := 0.06
 const BEND_SHARE := 0.45
 const BEND_MAX := deg_to_rad(24.0)
+# How much of that bend the first, second, third and every later hit of a line gets: the end is the player's.
+const HELP := [1.0, 1.0, 0.5, 0.0]
+const EARLY_S := 0.15
+const LATE_S := 0.1
+# A press sooner than this after the last one is mashing, and mashing is no timing.
+const MASH_S := 0.4
+const TIMED_GAIN := 8.0
+const TIMED_GAIN_FAST := 2.0
+# A machine cannot throw the ball into itself: an aim behind its face goes along it, this far off.
+const OFF_FACE := deg_to_rad(10.0)
 const AIM_REACH := deg_to_rad(60.0)
 const FLOOR_SPEEDS := [24.0, 28.0, 32.0, 36.0]
 const GAIN := 4.0
@@ -25,10 +36,14 @@ const SWEEP_STEPS := 12
 var gravity := 26.0
 var machines: Array[Dictionary] = []
 var chain := 0
-# How much of its bend a machine gives, 0 to 1. Only a test turns it down.
+# How much of its bend a machine gives, 0 to 1, and whether a line keeps all of it. Only a test changes these.
 var help := 1.0
+var full_help := false
 
 var _chain_left := 0.0
+var _pressed_ago := INF
+var _press_counts := false
+var _late := {}
 
 
 func setup(rows: Array, ground: Callable, g: float) -> void:
@@ -41,15 +56,35 @@ func setup(rows: Array, ground: Callable, g: float) -> void:
 func reset() -> void:
 	chain = 0
 	_chain_left = 0.0
+	_pressed_ago = INF
+	_press_counts = false
+	_late = {}
 	for m in machines:
 		m["rest"] = 0.0
 
 
-# One tick, before the solver moves the ball. Returns the throw, or nothing.
-func step(delta: float, ball: Vector3, velocity: Vector3) -> Dictionary:
+# One tick, before the solver moves the ball. `aim` is where the player points, `pressed` the tick the boost key
+# goes down. Returns the throw, or nothing. A throw with `late` in it is the same hit again, now timed.
+func step(delta: float, ball: Vector3, velocity: Vector3, aim := Vector3.ZERO, pressed := false) -> Dictionary:
 	_chain_left = maxf(0.0, _chain_left - delta)
 	if _chain_left <= 0.0:
 		chain = 0
+	_pressed_ago += delta
+	if pressed:
+		_press_counts = _pressed_ago > MASH_S
+		_pressed_ago = 0.0
+	if not _late.is_empty():
+		_late["left"] -= delta
+		if _late["left"] < -0.0001:
+			_late = {}
+		elif pressed and _press_counts:
+			_press_counts = false
+			var again: Dictionary = _late["hit"].duplicate()
+			_late = {}
+			again.merge(timed_velocity(velocity, again["normal"], aim, again["velocity"].y), true)
+			again["late"] = true
+			again["at"] = ball
+			return again
 	var best := {}
 	for m in machines:
 		m["rest"] = maxf(0.0, float(m["rest"]) - delta)
@@ -67,10 +102,16 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> Dictionary:
 	var level := mini(chain, FLOOR_SPEEDS.size() - 1)
 	# Aimed from the point of the touch, not from where this tick happens to find the ball.
 	var met: Vector3 = ball + velocity * float(best["t"])
-	var out := throw_velocity(velocity, best["normal"], met, level, _aims(m), float(m["row"].get("arc", 0.5)), gravity, help)
+	var out := throw_velocity(velocity, best["normal"], met, level, _aims(m), float(m["row"].get("arc", 0.5)), gravity, help * (1.0 if full_help else HELP[level]))
+	out["timed"] = _press_counts and _pressed_ago + float(best["t"]) <= EARLY_S + 0.0001
+	if out["timed"]:
+		_press_counts = false
+		out.merge(timed_velocity(velocity, best["normal"], aim, out["velocity"].y, Vector2(out["velocity"].x, out["velocity"].z).length()), true)
 	chain += 1
 	_chain_left = CHAIN_S
-	return out.merged({"id": m["row"]["id"], "kind": m["row"]["kind"], "level": level, "chain": chain, "at": ball, "normal": best["normal"]})
+	out.merge({"id": m["row"]["id"], "kind": m["row"]["kind"], "level": level, "chain": chain, "at": ball, "normal": best["normal"]})
+	_late = {} if out["timed"] else {"left": LATE_S, "hit": out}
+	return out
 
 
 # Where a machine would like the ball to go: the row's own order, first choice first.
@@ -84,6 +125,10 @@ func _aims(m: Dictionary) -> Array[Vector3]:
 			if other["row"]["id"] == aim:
 				out.append(_strike_point(other))
 	return out
+
+
+func strike_point(index: int) -> Vector3:
+	return _strike_point(machines[index])
 
 
 # Where a ball's middle is when it meets the machine's front square on. A deep machine aimed at by its own
@@ -145,6 +190,18 @@ static func _face(row: Dictionary, at: Vector2, point: Vector2) -> Dictionary:
 
 static func gain(speed: float) -> float:
 	return lerpf(GAIN, GAIN_FAST, clampf(inverse_lerp(FAST_FROM, FAST_TO, speed), 0.0, 1.0))
+
+
+# The player's own line, faster than the throw it replaces. `least` is the speed that throw would have had.
+static func timed_velocity(velocity: Vector3, normal: Vector3, aim: Vector3, lift: float, least := 0.0) -> Dictionary:
+	var flat := Vector3(aim.x, 0.0, aim.z)
+	var heading := flat.normalized() if flat.length() > 0.01 else normal
+	if heading.dot(normal) < sin(OFF_FACE):
+		var along := heading - normal * heading.dot(normal)
+		heading = (along.normalized() * cos(OFF_FACE) + normal * sin(OFF_FACE)) if along.length() > 0.01 else normal
+	var speed := maxf(velocity.length(), least)
+	speed += lerpf(TIMED_GAIN, TIMED_GAIN_FAST, clampf(inverse_lerp(FAST_FROM, FAST_TO, speed), 0.0, 1.0))
+	return {"velocity": heading * speed + Vector3.UP * lift, "bend": 0.0, "timed": true}
 
 
 # `free` is the heading the ball would take off a plain wall, `bend` what the machine adds to it.
