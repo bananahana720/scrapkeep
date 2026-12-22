@@ -152,6 +152,7 @@ static func _has_shell(id: String) -> bool:
 
 
 var _preparing := 0
+var _finish_shell: Array[Callable] = []
 
 
 func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false, staged := false) -> void:
@@ -200,6 +201,9 @@ func prepare_next() -> void:
 			_build_shell(false)
 			_preparing = 3
 		3:
+			if not _finish_shell.is_empty():
+				_finish_shell.pop_front().call()
+				return
 			if not _shell_rec.is_empty():
 				_fit_pilot()
 			_preparing = 4
@@ -313,7 +317,10 @@ func _build_shell(seat := true) -> void:
 	ball = Node3D.new()
 	ball.name = "Shell"
 	_viewport.add_child(ball)
-	_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
+	if seat:
+		_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
+	else:
+		_shell_rec = _painter.start_shell(ball, _shell_id(def.id), variant, heft_class, _tints(), _finish_shell)
 	if _shell_rec.is_empty():
 		_build_primitive_shell()
 		return
