@@ -22,9 +22,9 @@ float rills(vec2 p) {
 	float r = max(length(p), 1.0);
 	vec2 dir = p / r;
 	float sway = world_patch(p / 9.0) - 0.5;
-	float fine = world_patch(dir * 29.0 + vec2(5.0 - r * 0.2, 3.4 * sway));
+	float fine = world_patch(dir * 29.0 + vec2(5.0 - r * 0.2, 1.4 * sway));
 	float runs = smoothstep(0.4, 0.75, world_patch(p / 19.0 + 31.0));
-	return smoothstep(0.3, 0.8, fine) * 0.3 * runs + world_patch(p / 3.1) * 0.34 + world_patch(p / 1.2) * 0.1;
+	return smoothstep(0.3, 0.8, fine) * 0.16 * runs + world_patch(p / 3.1) * 0.24 + world_patch(p / 1.2) * 0.1;
 }
 
 // Distance across the tread line and distance along it.
@@ -83,6 +83,17 @@ void fragment() {
 
 	float heat = 1.0 - smoothstep(throat.z + 2.0, throat.z + 12.0, from_vent + 6.0 * (broken - 0.5));
 	Surface ground = world_ground(at, n, vec4(track, gravel * (1.0 - track), slab, mud), 0.45 * heat * mid);
+	// The open soil is one small scan, and its repeat shows from the saddle: laid again as
+	// overlapping turned patches, which share no tile edge.
+	float loose = (1.0 - track) * (1.0 - mud) * (1.0 - slab) * (1.0 - 0.6 * gravel);
+	if (loose > 0.01) {
+		WorldScan soil = world_scatter(world_floor_layers.x, at.xz, dFdx(at.xz), dFdy(at.xz), 2.3);
+		vec3 tone = soil.ah.rgb * vec3(1.45, 1.58, 1.64) * (0.84 + 0.36 * world_patch(at.xz / 36.0));
+		ground.albedo = mix(ground.albedo, tone * (1.0 - 0.52 * 0.45 * heat * mid), loose);
+		vec3 tilt = soil.slope - n * dot(n, soil.slope);
+		ground.normal = normalize(mix(ground.normal, normalize(n + tilt * 0.7), loose));
+		ground.occlusion = mix(ground.occlusion, 1.0 - 0.28 * (1.0 - smoothstep(0.05, 0.45, soil.ah.a)), loose);
+	}
 
 	// The wall is the country's own beds, cut through. Fallen stuff is banked against their foot in
 	// cones, broad at the floor and running up to a point, so rock stands in level runs above and
@@ -150,7 +161,7 @@ void fragment() {
 	float wide = world_patch(at.xz / 61.0 + 3.0);
 	float fresh = smoothstep(0.45, 0.8, world_patch(at.xz / 31.0 + 17.0) + 0.3 * gully);
 	float grey = dot(albedo, vec3(0.3, 0.55, 0.15));
-	albedo = mix(albedo, grey * vec3(1.16, 1.06, 0.95), 0.2 + 0.45 * fresh);
+	albedo = mix(albedo, grey * vec3(1.2, 1.04, 0.86), 0.08 + 0.3 * fresh);
 	albedo *= 0.72 + 0.52 * wide;
 
 	// The rills catch the low sun on one bank and hold shadow and damp soil in the bed.
