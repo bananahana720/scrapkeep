@@ -68,7 +68,7 @@ func _roll_all() -> void:
 	_g.flow.press_start()
 	_g.flow.choose_class(0)
 	_g.ctx.calm = true
-	_g.flow.enter_stage(ParkDefs.PARKS.filter(func(row): return row.map == MAP)[0].stage, Vector3.ZERO, false)
+	_g.flow.enter_stage(ParkDefs.ALL.filter(func(row): return row.map == MAP)[0].stage, Vector3.ZERO, false)
 	for i in 120:
 		await physics_frame
 	_g.run.set_max_hp(99999.0)

@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "84e3db28f8e49ab97adf0ed9d6e63b814819d12f0ca687192680d0966f27d1a9",
+  "bake_sha256": "60cfc916bbe0961e8ec8c4a1d35a26c0648e9de894f5b1399887f33cc70093e3",
   "beacon_ok": false,
   "breaches": [
     {
@@ -33,10 +33,10 @@
       "rule": "clear_ring"
     }
   ],
-  "bytes": 1731863,
-  "edges": 310137,
+  "bytes": 1732022,
+  "edges": 310145,
   "files": {
-    "deposits.bin": "a3772757886344fc0b40d658a3755a1b546c1e9c4239b601a82aa87406453510"
+    "deposits.bin": "e25fc0e13bdcb933a5b752ddf323ac10af85000ca91fe96b51eb94f0ea4886d6"
   },
   "first_failed": "beacon_ok",
   "flags": {
@@ -47,15 +47,15 @@
     "sight_ok": 7135,
     "under": 0
   },
-  "full_visit_m": 1676,
-  "full_visit_ratio": "1.578",
-  "graph_sha256": "8adc528acfcea2aa2af7208a37084da50f6225c8906016e8c3e1bb2bde0bcd6b",
+  "full_visit_m": 1720,
+  "full_visit_ratio": "1.620",
+  "graph_sha256": "554c9a94327a166474a01fbf84e870321192d53d342a428b8d671d9085dc3443",
   "line_errors": [],
   "line_path_nodes": 129,
   "longest_est_m": 3211,
   "map": "park_kilns",
   "nodes": 40401,
-  "park_sha256": "b47f81ea0ddc3da390745c0096f6d6502631e2e8fc30e7fdeed99d654884fe33",
+  "park_sha256": "6e55f12802bceaef6918b78a51d119240b5373859684868fe8cbeec8f99a0f5f",
   "pockets": [
     {
       "clear_ring": [
@@ -117,14 +117,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 557,
-      "d_spawn": 618,
-      "detour_m": 152,
+      "d_landmark": 528,
+      "d_spawn": 653,
+      "detour_m": 163,
       "door_at": [
-        -152,
-        -40
+        -160,
+        -8
       ],
-      "door_m": 152,
+      "door_m": 163,
       "flags": [
         "open",
         "door_ok",
@@ -143,7 +143,7 @@
       "site": "box_yard"
     }
   ],
-  "reward_ratio": "0.582",
+  "reward_ratio": "0.614",
   "ride_edges": 0,
   "routes": {
     "glass": [],
@@ -167,15 +167,15 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.578
+      "value": 1.62
     }
   ],
-  "tool_sha256": "30c3de48c6e66403ba49dfb3f6294ed98411026ee491d3732effa9f356119fad",
+  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
   "zones": {
     "anchors": [
       {
         "cost": 554.1,
-        "d_landmark": 601.6,
+        "d_landmark": 601.1,
         "name": "west_pan_11",
         "on_route": false,
         "rank": 0,
