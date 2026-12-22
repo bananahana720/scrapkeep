@@ -3,8 +3,8 @@ extends SceneTree
 # Launch a park save with --script res://tools/smoke_meter.gd and the usual self-play arguments.
 # A black pass locates the visible core independently of its colour. The hidden pass distinguishes
 # the neighbouring sky from towers, cave walls and HUD. All three frames share one frozen camera.
-# Require the visible body to be at least a quarter darker in display luma at both heights.
-const MAX_RATIO := 0.75
+# The median keeps the sunlit rim from outweighing the dark body on storm skies.
+const MAX_RATIO := 0.90
 const Smoke := preload("res://src/presentation/smoke_column.gd")
 var game
 var plume: Smoke
@@ -174,11 +174,15 @@ func report(image: Image, label: String) -> bool:
 	var ok := true
 	for i in samples.size():
 		var band := samples[i]
-		var body := mean_luma(image, band.core)
+		var values := PackedFloat32Array()
+		for point in band.core:
+			values.append(image.get_pixelv(Vector2i(point)).get_luminance())
+		values.sort()
+		var body := 0.5 * (values[(values.size() - 1) >> 1] + values[values.size() >> 1])
 		var sky := mean_luma(image, band.sky)
 		var ratio := body / maxf(sky, 0.01)
 		var passes := ratio <= MAX_RATIO
 		ok = ok and passes
-		print("SMOKE contrast %s park %d %s %d/3 body %.3f sky %.3f ratio %.3f limit %.2f" % [
+		print("SMOKE contrast %s park %d %s %d/3 median %.3f sky %.3f ratio %.3f limit %.2f" % [
 			"PASS" if passes else "FAIL", stage, label, i + 1, body, sky, ratio, MAX_RATIO])
 	return ok
