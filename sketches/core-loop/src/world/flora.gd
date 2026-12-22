@@ -24,7 +24,8 @@ static func stands_for(map) -> Array:
 	return Rows.STANDS.get(map.get("title"), [])
 
 
-# `stands` are [species, x, z, turn in degrees, size]; `ground` is (x, z, lift) -> Vector3.
+# `stands` are [species, x, z, turn in degrees, size] with an optional height over the ground;
+# `ground` is (x, z, lift) -> Vector3.
 static func build(parent: Node3D, stands: Array, ground: Callable) -> Node3D:
 	if stands.is_empty():
 		return null
@@ -62,29 +63,47 @@ func hold_detail(by: float) -> void:
 
 func _plant(stands: Array, ground: Callable) -> void:
 	var placed := {}
-	var patches := SurfaceTool.new()
-	patches.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for stand: Array in stands:
 		var species: String = stand[0]
 		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
-		var size: float = stand[4]
+		if stand.size() > 5:
+			at.y += float(stand[5])
 		if not placed.has(species):
 			placed[species] = [] as Array[Transform3D]
-		placed[species].append(Transform3D(Basis(Vector3.UP, deg_to_rad(stand[3])).scaled(Vector3.ONE * size), at))
-		_patch(patches, ground, at, float(Rows.SPECIES[species].litter) * size, deg_to_rad(stand[3]))
+		var basis := Basis(Vector3.UP, deg_to_rad(stand[3]))
+		if Rows.SPECIES[species].get("lies", false):
+			basis = Basis(Quaternion(Vector3.UP, _slope(ground, at))) * basis
+		placed[species].append(Transform3D(basis.scaled(Vector3.ONE * float(stand[4])), at))
 	for species: String in placed:
 		_batch(species, placed[species])
 	_shed(stands, ground)
-	var litter := ShaderMaterial.new()
-	litter.shader = LITTER
-	litter.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
+	litter(self, stands, ground)
+
+
+# The litter and contact shade at the feet of `stands`, one mesh draped on the ground.
+static func litter(parent: Node3D, stands: Array, ground: Callable) -> void:
+	var patches := SurfaceTool.new()
+	patches.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var patched := 0
+	for stand: Array in stands:
+		var radius := float(Rows.SPECIES[stand[0]].litter) * float(stand[4])
+		if radius <= 0.0:
+			continue
+		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		_patch(patches, ground, at, radius, deg_to_rad(stand[3]))
+		patched += 1
+	if patched == 0:
+		return
+	var material := ShaderMaterial.new()
+	material.shader = LITTER
+	material.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
 	patches.generate_normals()
 	var view := MeshInstance3D.new()
 	view.name = "Litter"
 	view.mesh = patches.commit()
-	view.material_override = litter
+	view.material_override = material
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(view)
+	parent.add_child(view)
 
 
 # Metres the nearest step of a species reaches, for whoever places it itself.
@@ -181,8 +200,14 @@ func _shed(stands: Array, ground: Callable) -> void:
 	add_child(view)
 
 
+static func _slope(ground: Callable, at: Vector3) -> Vector3:
+	var dx: float = (ground.call(at.x + 0.6, at.z, 0.0) as Vector3).y - (ground.call(at.x - 0.6, at.z, 0.0) as Vector3).y
+	var dz: float = (ground.call(at.x, at.z + 0.6, 0.0) as Vector3).y - (ground.call(at.x, at.z - 0.6, 0.0) as Vector3).y
+	return Vector3(-dx, 1.2, -dz).normalized()
+
+
 # A square of ground-hugging mesh. COLOR.r is the distance from the foot, 0..1.
-func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float) -> void:
+static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float) -> void:
 	# A tuft needs no finer net than a tree.
 	var cells := clampi(ceili(radius * 6.0), 4, PATCH_CELLS)
 	var points: Array[Vector3] = []

@@ -129,7 +129,7 @@ func _read(stage_root: Node) -> Dictionary:
 	var group := stage_root.get_node_or_null("Cottonwoods")
 	if group != null:
 		for child in group.get_children():
-			if child is MultiMeshInstance3D:
+			if not String(child.name).begins_with("Cottonwood"):
 				continue
 			holders.append([String(child.name), child.transform])
 	var fx := []

@@ -1287,6 +1287,7 @@ class ParkPass extends RefCounted:
 			3:
 				var to := mini(_next_tree + PARK_TREES_PER_STEP, _trees.size())
 				Scenery._cottonwood_near(_group, _trees, _next_tree, to)
+				Scenery._cottonwood_litter(_group, _trees.slice(_next_tree, to), _sites)
 				_next_tree = to
 				if _next_tree >= _trees.size():
 					_phase = 4
@@ -1517,6 +1518,14 @@ static func _cottonwood_group(stage_root: Node3D, trees: Array) -> Node3D:
 	group.add_child(batch)
 	GraphicsPreset.register_scenery(batch)
 	return group
+
+
+static func _cottonwood_litter(group: Node3D, trees: Array, sites) -> void:
+	var stands := trees.map(func(tree: Dictionary) -> Array:
+		var frame := cottonwood_frame(tree)
+		return [COTTONWOOD, frame.origin.x, frame.origin.z, rad_to_deg(frame.basis.get_euler().y), frame.basis.get_scale().y])
+	Flora.litter(group, stands, func(x: float, z: float, lift: float) -> Vector3:
+		return Vector3(x, sites.height(Vector2(x, z)) + lift, z))
 
 
 static func _cottonwood_near(group: Node3D, trees: Array, from: int, to: int) -> void:
