@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Rider := preload("res://src/presentation/brindle_rider.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Flood := preload("res://src/boss/bank_flood.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
@@ -123,7 +124,8 @@ func _escape(hz: int, speed: int, mode: String) -> void:
 	var lift := 0.0
 	for frame in ceili((h.warn_seconds + 1.1) * hz):
 		if mode == "steer":
-			_source.hold = {"move": Vector2.LEFT}
+			var here := _player.shown_position()
+			_source.hold = {"move": Vector2(-here.x, here.z).normalized()}
 		elif mode == "brake":
 			# Scrub speed, then let gravity roll the ball into the water.
 			_source.hold = {"brake_held": frame < hz * 0.8}
@@ -138,7 +140,8 @@ func _escape(hz: int, speed: int, mode: String) -> void:
 			lift = p.y - _bowl.ground(p)
 		if heat.step(tick, h.is_live() and h.contains(p)):
 			burned = true
-	_t.check("%d Hz %d m/s %s clears the pour" % [hz, speed, mode], clear and not burned,
+	var escaped := lift > Rules.SLAG_REACH if mode == "jump" else radius < Arena.FLOOR_R
+	_t.check("%d Hz %d m/s %s clears the pour" % [hz, speed, mode], clear and escaped and not burned,
 		"at strike r %.2f, height %.2f, burned %s" % [radius, lift, burned])
 	h.free()
 
@@ -167,7 +170,7 @@ func _flight(hz: int, speed: int) -> void:
 			camera.global_position = ball + Vector3.UP * 4.0 - Arena.tangent(bearing) * side * 12.0
 			camera.look_at(ball + Vector3.UP * 1.7)
 			var feet := Works.flight(_bowl, from, to, seconds / Rules.EJECT_FLIGHT) + seat
-			for p in [feet, feet + Vector3.UP * 6.91]:
+			for p in [feet, feet + Vector3.UP * (3.04 * Rider.SEATED_SCALE)]:
 				if camera.is_position_behind(p) or not root.get_visible_rect().has_point(camera.unproject_position(p)):
 					missed += 1
 	_t.check("%d Hz %d m/s roll keeps the whole bail-out in view" % [hz, speed], missed == 0, "%d misses" % missed)

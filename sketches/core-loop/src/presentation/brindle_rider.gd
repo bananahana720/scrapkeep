@@ -12,6 +12,7 @@ const GOLD := Color("ffb333")
 const SUN := Color("fff1a6")
 const FUR := Color("fff1c9")
 const RUST := Color("ec4a21")
+const SEATED_SCALE := 1.65
 const SEAT := Vector3(0, 0.44, 0.24)
 
 var _paint := Palette.solid(Color.WHITE, 0.0, false)
@@ -213,5 +214,5 @@ func _process(_delta: float) -> void:
 	var face := (driver - global_position).slide(Vector3.UP)
 	if face.length_squared() > 0.05:
 		var pitch := Basis(get_parent_node_3d().global_basis.x, -0.82 * _landing)
-		global_basis = pitch * Basis.looking_at(face).scaled(Vector3.ONE * 2.31)
+		global_basis = pitch * Basis.looking_at(face).scaled(Vector3.ONE * SEATED_SCALE)
 	signal_order(1.0, -1.0)

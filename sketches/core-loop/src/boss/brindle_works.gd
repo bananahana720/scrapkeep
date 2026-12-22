@@ -353,10 +353,10 @@ func board_scooter(fallback: Vector3) -> Vector3:
 static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
 	# Boost out early, then coast down to the locked landing spot.
 	var arc := 4.0 * f * (1.0 - f)
-	var at := origin.lerp(to, f + 0.16 * arc)
+	var at := origin.lerp(to, f + 0.22 * arc)
 	# Start exactly on the hanging seat. Raising the whole scooter to
 	# clear the outer bank on frame one throws the cap out of view.
-	var height := lerpf(origin.y, to.y, f) + 0.85 * arc
+	var height := lerpf(origin.y, to.y, f * f) + 0.28 * arc
 	at.y = lerpf(height, maxf(arena.ground(at) + 0.7, height), smoothstep(0.0, 0.28, f))
 	return at
 

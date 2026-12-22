@@ -34,7 +34,14 @@ func _ready() -> void:
 	add_child(_iron)
 	_iron.global_position = centre
 	_glow = get_parent().get_node("BowlLighting").pour_light()
-	tree_exiting.connect(_glow.hide, CONNECT_ONE_SHOT)
+	tree_exiting.connect(_cool, CONNECT_ONE_SHOT)
+
+
+# Clear the renderer's light overlaps before it releases the bowl meshes.
+func _cool() -> void:
+	_glow.light_energy = 0.0
+	_glow.global_position = centre + Vector3.DOWN * 100.0
+	_glow.hide()
 
 
 # Replace the general impact flash with the advancing white lip of the pour.
@@ -45,8 +52,10 @@ func land() -> void:
 func step(delta: float) -> void:
 	super(delta)
 	_iron.visible = is_live()
-	_glow.visible = is_live()
+	if _glow.visible and not is_live():
+		_cool()
 	if is_live():
+		_glow.show()
 		var elapsed := age - warn_seconds
 		var aperture := smoothstep(0.0, 2.0, live_seconds - elapsed)
 		_material.set_shader_parameter("seconds", elapsed)
