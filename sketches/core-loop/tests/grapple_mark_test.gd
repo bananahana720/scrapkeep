@@ -5,7 +5,7 @@ extends SceneTree
 # `--plant-mark-cover` leaves the mark solid in front of the ball, and the cover check fails.
 
 const GrappleMark := preload("res://src/presentation/grapple_mark.gd")
-const GrappleSockets := preload("res://src/presentation/grapple_sockets.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const OwnFx := preload("res://src/presentation/own_fx.gd")
 const ScreenInk := preload("res://tools/screen_ink.gd")
@@ -192,7 +192,7 @@ func _check_lamp() -> void:
 
 func _check_which_aims() -> void:
 	var wall := {"state": Augments.AIM_REACH, "point": Vector3.ZERO}
-	checks.check("a wall in reach wears the ring", GrappleSockets.marks_world(wall))
+	checks.check("a wall in reach wears the ring", Harpoon.marks_surface(wall))
 	wall["socket"] = Vector3.ONE
-	checks.check("a cable eye wears its own jaws", not GrappleSockets.marks_world(wall))
-	checks.check("no aim wears none", not GrappleSockets.marks_world(Augments.no_aim()))
+	checks.check("a cable eye wears its own jaws", not Harpoon.marks_surface(wall))
+	checks.check("no aim wears none", not Harpoon.marks_surface(Augments.no_aim()))

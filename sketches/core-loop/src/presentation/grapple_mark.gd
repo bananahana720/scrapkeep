@@ -12,7 +12,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 # The ring's radius and bar, then its outer radius closed and with the halves apart.
 const RING := 1.7
 const BAR := 0.42
-const THIN_BAR := 0.15
+const THIN_BAR := 0.2
 const STROKE := 1.16
 const CLOSED_RADIUS := RING + BAR
 const OPEN_RADIUS := CLOSED_RADIUS + STROKE

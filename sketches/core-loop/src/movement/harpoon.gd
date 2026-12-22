@@ -114,6 +114,13 @@ static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array,
 	return {}
 
 
+# Whether the aim is at a surface the hook can bite, which the forged ring marks. A cable
+# eye wears its own jaws.
+static func marks_surface(aim: Dictionary) -> bool:
+	var state := int(aim.get("state", Augments.AIM_NONE))
+	return not aim.has("socket") and (state in [Augments.AIM_REACH, Augments.AIM_ASSIST] or Augments.anchor_line(aim.get("body")))
+
+
 static func warden_guarded(aim: Dictionary) -> bool:
 	var body = aim.get("body")
 	return is_instance_valid(body) and body.get("kind") == "warden" \
