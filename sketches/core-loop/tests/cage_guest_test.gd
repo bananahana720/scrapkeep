@@ -34,9 +34,7 @@ func _run() -> void:
 		await physics_frame
 	_game.player.source = Intent.Scripted.new()
 	_game.events.rescue_completed.connect(func(quest: String): _rescued.append(quest))
-	if not _game.events.has_signal("moment_seen"):
-		_game.events.add_user_signal("moment_seen", [{"name": "id", "type": TYPE_STRING}, {"name": "facts", "type": TYPE_DICTIONARY}])
-	_game.events.connect("moment_seen", func(id: String, facts: Dictionary): _moments.append([id, facts]))
+	_game.events.moment_seen.connect(func(id: String, facts: Dictionary): _moments.append([id, facts]))
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.ctx.calm = true

@@ -633,5 +633,4 @@ func complete(quest: String) -> void:
 		ctx.run.add_scrap(salvage, at)
 	ctx.events.rescue_completed.emit(quest)
 	if guest_in(quest) != "":
-		if ctx.events.has_signal("moment_seen"):
-			ctx.events.emit_signal("moment_seen", "cage_thanks", {"by": _sat[quest]["who"]})
+		ctx.events.moment_seen.emit("cage_thanks", {"by": _sat[quest]["who"]})

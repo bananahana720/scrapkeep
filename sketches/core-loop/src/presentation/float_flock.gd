@@ -117,6 +117,7 @@ var _in_air := false
 var _leap := 0.0
 var _side := 1.0
 var _side_wait := 0.0
+var _apart := false
 var _one_side := false
 var _wary := false
 var _enemies := PackedVector3Array()
@@ -187,6 +188,9 @@ func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies :
 		_wet(tin)
 		_step_tin(tin, dt, ball, velocity)
 		_body(tin, dt)
+	if _apart and following() > 0 and beside().size() == following():
+		_apart = false
+		happened.append(["back", beside()[0].pos, 1.0])
 
 
 # Which way it goes, whether it brakes, and whether it jumps.
@@ -244,6 +248,7 @@ func scare(at: Vector3, force := 1.0) -> void:
 		tin.lag *= 0.3
 		tin.sprint = 0
 	if any:
+		_apart = true
 		_scatter_wait = SCATTER_GAP_S
 		happened.append(["scatter", at, force])
 
@@ -468,6 +473,9 @@ func _lose(tin: Tin) -> void:
 	_turn_to(tin, SAD)
 	tin.slot = -1
 	happened.append(["lost", tin.pos, 1.0])
+	if following() == 0:
+		_apart = false
+		happened.append(["left", tin.pos, 1.0])
 
 
 # It works to keep up: small hops lose ground, then three big ones win it back.

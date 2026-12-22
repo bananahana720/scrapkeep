@@ -157,6 +157,7 @@ func _scatters_and_returns(hz: int) -> void:
 		_t.eq("%d Hz at %d m/s: a smash breaks the bunch" % [hz, pace], flock.beside().size(), 0)
 		_roll(flock, 2.7, hz, pace, watch)
 		_t.eq("%d Hz at %d m/s: all are back within three seconds" % [hz, pace], flock.beside().size(), 5)
+		_t.eq("%d Hz at %d m/s: and that is told once" % [hz, pace], flock.happened.filter(func(thing: Array) -> bool: return thing[0] == "back").size(), 1)
 		_t.check("%d Hz at %d m/s: two stay in the picture" % [hz, pace], worst[0] == 0.0, "%.2f s without" % worst[0])
 
 

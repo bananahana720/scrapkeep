@@ -20,6 +20,8 @@ const SOUNDS := {
 	"shout": ["res://assets/audio/ambient/net_weaver_react.wav", -14.0, 1.5],
 }
 const FACTS := {"join": "floats_joined", "scatter": "floats_scattered", "lost": "float_lost", "knock": "float_knocked", "first_swim": "floats_swim"}
+# What somebody may talk about later.
+const MOMENTS := {"join": "floats_joined", "back": "floats_back", "left": "floats_left"}
 
 const ROD_M := 0.62
 const ROD_DOWN := 1.45
@@ -127,6 +129,8 @@ func _marked(at: Vector3) -> bool:
 func _tell(what: String, at: Vector3, force: float) -> void:
 	if FACTS.has(what):
 		ctx.events.world_fact.emit(FACTS[what], at)
+	if MOMENTS.has(what):
+		ctx.events.moment_seen.emit(MOMENTS[what], {"by": "float", "count": flock.following()})
 	if not SOUNDS.has(what) or _sound_wait > 0.0:
 		return
 	for voice in _voices:
