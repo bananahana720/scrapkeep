@@ -1,0 +1,339 @@
+extends RefCounted
+
+# Drives the real chase camera past a place, one picture at a time, and measures what a player would
+# have on the screen. The arms tick at the physics rate and the picture at its own, as in the game.
+# Nothing here knows what the rock is made of: every figure is read from the solid world.
+
+const Chase := preload("res://src/movement/chase_camera.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const State := preload("res://src/movement/ball_state.gd")
+const PHYSICS_HZ := 90.0
+const WARM_S := 0.25
+const ROLL_S := 0.8
+const ASPECT := 16.0 / 9.0
+const NEAR_M := 2.5
+const SPOTS := 12
+const COVER_EVERY := 6
+const ROCK_M := 30.0
+const GRID := 129
+
+
+class Ball:
+	var at := Vector3.ZERO
+	var state := State.new()
+
+	func shown_position() -> Vector3:
+		return at
+
+
+var space: PhysicsDirectSpaceState3D
+var floor_at: Callable
+# How high a drawn roof hangs, where there is one.
+var roof_at := Callable()
+var rig: Chase
+# A planted fault: the arm's own place is used and the final picture pass never runs.
+var plain_arm := false
+# A planted fault: the lens stands where the whole ball fits, whatever the ground is like.
+var whole_ball := false
+var _ball := Ball.new()
+var _ray := PhysicsRayQueryParameters3D.new()
+var _sweep := PhysicsShapeQueryParameters3D.new()
+var _shell := PhysicsShapeQueryParameters3D.new()
+var _opened := false
+
+
+func _init(parent: Node3D, ground: Callable) -> void:
+	floor_at = ground
+	space = parent.get_world_3d().direct_space_state
+	rig = Chase.new()
+	parent.add_child(rig)
+	rig.set_process(false)
+	rig.setup(_ball, Tuning.new())
+	rig.cam.make_current()
+	_ray.collision_mask = 1
+	_ray.hit_back_faces = false
+	_sweep.shape = rig.arm.shape
+	_sweep.collision_mask = rig.arm.collision_mask
+	_shell.shape = SphereShape3D.new()
+	_shell.shape.radius = 0.9
+	_shell.collision_mask = 1
+
+
+# Rock as the parks have it: heights on a 2 m grid, along z. The wall curves up out of the floor with
+# `bend` metres of radius and then climbs at `steep` degrees.
+static func valley(parent: Node3D, width: float, steep: float, bend: float) -> Dictionary:
+	var slope := deg_to_rad(steep)
+	var data := PackedFloat32Array()
+	for z in GRID:
+		for x in GRID:
+			var out := maxf(absf((x - GRID / 2) * 2.0) - width / 2.0, 0.0)
+			data.append(bend - sqrt(bend * bend - out * out) if out < bend * sin(slope)
+				else minf(bend * (1.0 - cos(slope)) + (out - bend * sin(slope)) * tan(slope), ROCK_M))
+	var ground := func(x: float, z: float) -> float:
+		var at := Vector2(x, z) / 2.0 + Vector2.ONE * (GRID / 2)
+		var cell := Vector2i(at.floor()).clampi(0, GRID - 2)
+		var f := at - Vector2(cell)
+		var k := cell.y * GRID + cell.x
+		if f.x + f.y <= 1.0:
+			return data[k] + (data[k + 1] - data[k]) * f.x + (data[k + GRID] - data[k]) * f.y
+		return data[k + GRID + 1] + (data[k + GRID] - data[k + GRID + 1]) * (1.0 - f.x) + (data[k + 1] - data[k + GRID + 1]) * (1.0 - f.y)
+	var body := StaticBody3D.new()
+	var part := CollisionShape3D.new()
+	var map := HeightMapShape3D.new()
+	map.map_width = GRID
+	map.map_depth = GRID
+	map.map_data = data
+	part.shape = map
+	part.scale = Vector3(2, 1, 2)
+	body.add_child(part)
+	parent.add_child(body)
+	return {"body": body, "ground": ground}
+
+
+# 1 m from the foot of the valley's wall, or `up` metres high on it.
+static func beside(ground: Callable, width: float, up := 0.0) -> Vector3:
+	var x := width / 2.0 - 2.0
+	while up > 0.0 and ground.call(x, 0.0) < up:
+		x += 0.1
+	return Vector3(x, float(ground.call(x, 0.0)) + 1.0, 0.0)
+
+
+static func tally() -> Dictionary:
+	return {"frames": 0, "seen": 0.0, "least": 1.0, "lost": 0, "cut": 0, "rock": 0, "opened": 0, "jump_m": 0.0, "jump_deg": 0.0, "jumps": 0,
+		"roof": 0, "cover": 0.0, "near": INF, "big": 0.0, "worst": ""}
+
+
+# One pass along the wall with the view held at `bearing`, or turned at `turn` radians a second.
+func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, speed: float, out: Dictionary, turn := 0.0) -> void:
+	var way := wall.cross(Vector3.UP).normalized()
+	var back := minf(_free(at, -way, speed * (WARM_S + ROLL_S * 0.5)), speed * (WARM_S + ROLL_S * 0.5))
+	var ahead := minf(_free(at, way, speed * ROLL_S * 0.5), speed * ROLL_S * 0.5)
+	var length := (back + ahead) / speed if speed > 0.0 else WARM_S + ROLL_S * 0.5
+	var from := at - way * back
+	var step := 1.0 / hz
+	_ball.at = _on_floor(from, at.y)
+	_ball.state.velocity = way * speed
+	_ball.state.grounded = true
+	rig.snap(-wall.rotated(Vector3.UP, bearing), pitch)
+	rig.arm.spring_length = Chase.REST_ARM
+	var physics := 1.0
+	var before := Vector3.INF
+	var seen_at := Vector3.ZERO
+	var shown := Vector3.INF
+	for tick in int(length * hz):
+		var now := tick * step
+		_ball.at = _on_floor(from + way * speed * now, _ball.at.y)
+		rig.yaw += turn * step
+		physics += step * PHYSICS_HZ
+		if physics >= 1.0:
+			physics = fmod(physics, 1.0)
+			_tick_arm()
+		rig._process(step)
+		_opened = false
+		if not plain_arm:
+			rig.frame_pod(floor_at, _on_cut, shown)
+		shown = rig.cam.global_position - _ball.at
+		var local: Vector3 = rig.cam.global_basis.inverse() * -shown
+		if now >= WARM_S and before.is_finite():
+			_judge(out, before, local, seen_at, tick, "at=%s wall=%s bearing=%d pitch=%.2f hz=%d speed=%d" % [
+				_ball.at.snapped(Vector3.ONE * 0.1), wall.snapped(Vector3.ONE * 0.01), roundi(rad_to_deg(bearing)), pitch, hz, speed])
+		before = local
+		seen_at = local.normalized()
+
+
+# The view rises evenly from `bottom` to `top` at `pace` degrees a second, and comes back if `back`. Answers the lowest lens over
+# the ground, the most the lens' height and the picture's width change per degree, the fastest move of the picture
+# against the ball and, by whole five degrees of the way up, what is on the screen.
+func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bottom := 0.0, top := 85.0, pace := 45.0, back := true) -> Dictionary:
+	var out := {"low": INF, "height_rate": 0.0, "wide_rate": 0.0, "pace": 0.0, "rock": 0, "aim": 0.0, "frames": 0, "steps": [], "where": "", "fast": ""}
+	var way := wall.cross(Vector3.UP).normalized()
+	var step := 1.0 / hz
+	var lasts := WARM_S + (top - bottom) / pace * (2.0 if back else 1.0)
+	var from := at - way * speed * lasts * 0.5
+	_ball.at = _on_ground(from, at.y)
+	_ball.state.velocity = way * speed
+	_ball.state.grounded = true
+	rig.snap(-wall.rotated(Vector3.UP, bearing), deg_to_rad(bottom))
+	var physics := 1.0
+	var shown := Vector3.INF
+	var before := Vector3.INF
+	var told := {}
+	var last := Vector3.ZERO
+	for tick in int(lasts * hz):
+		var now := tick * step
+		_ball.at = _on_ground(from + way * speed * now, _ball.at.y)
+		var turned := bottom + clampf(now - WARM_S, 0.0, lasts) * pace
+		var degrees := turned if turned <= top else maxf(2.0 * top - turned, bottom)
+		rig.pitch = deg_to_rad(degrees)
+		physics += step * PHYSICS_HZ
+		if physics >= 1.0:
+			physics = fmod(physics, 1.0)
+			_tick_arm()
+		rig._process(step)
+		var aim := rig.cam.global_basis
+		var sight := rig.cam.sight.global_transform
+		if not plain_arm:
+			rig.frame_pod(floor_at, _on_cut, shown)
+		if whole_ball:
+			rig.cam.global_position = _ball.at + rig.cam.global_basis * Vector3(0.0, 0.42, 1.0 / tan(deg_to_rad(rig.cam.fov) * 0.5)) * 4.6
+		if not aim.is_equal_approx(rig.cam.global_basis) or sight != rig.cam.sight.global_transform:
+			out.aim += 1
+		var eye := rig.cam.global_position
+		shown = eye - _ball.at
+		var local := rig.cam.global_basis.inverse() * -shown
+		var over := eye.y - float(floor_at.call(eye.x, eye.z))
+		if now >= WARM_S and before.is_finite():
+			out.frames += 1
+			if over < out.low:
+				out.low = over
+				out.where = "%.0f deg, ball %s" % [degrees, _ball.at.snapped(Vector3.ONE * 0.1)]
+			if in_rock(eye):
+				out.rock += 1
+			out.height_rate = maxf(out.height_rate, absf(shown.y - last.x) / (pace * step))
+			out.wide_rate = maxf(out.wide_rate, absf(rig.cam.fov - last.y) / (pace * step))
+			if local.distance_to(before) * hz > out.pace:
+				out.pace = local.distance_to(before) * hz
+				out.fast = "%.0f deg %s to %s" % [degrees, before.snapped(Vector3.ONE * 0.01), local.snapped(Vector3.ONE * 0.01)]
+			var five := roundi(degrees / 5.0) * 5
+			if turned <= top and absf(degrees - five) < pace * step and not told.has(five):
+				told[five] = true
+				out.steps.append([five, over, rig.cam.fov, _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5)), shown.length()])
+		before = local
+		last = Vector3(shown.y, rig.cam.fov, 0.0)
+	return out
+
+
+func _judge(out: Dictionary, before: Vector3, local: Vector3, seen_at: Vector3, tick: int, label: String) -> void:
+	var eye := rig.cam.global_position
+	var half := tan(deg_to_rad(rig.cam.fov) * 0.5)
+	out.frames += 1
+	var share := _share(eye, half)
+	out.seen += share
+	if share < 0.5:
+		out.lost += 1
+	var axis := -local.z
+	if axis <= Tuning.RADIUS or absf(local.y) + Tuning.RADIUS > axis * half * 1.04 or absf(local.x) + Tuning.RADIUS > axis * half * ASPECT * 1.04:
+		out.cut += 1
+	var buried := in_rock(eye)
+	if buried:
+		out.rock += 1
+	if _opened:
+		out.opened += 1
+	if roof_at.is_valid() and eye.y > float(roof_at.call(eye.x, eye.z)):
+		out.roof += 1
+	var jump := local.distance_to(before)
+	var turn := rad_to_deg(seen_at.angle_to(local.normalized()))
+	if share < out.least or buried and out.worst == "":
+		out.worst = "%s eye=%s share=%.2f rock=%s" % [label, eye.snapped(Vector3.ONE * 0.1), share, buried]
+	out.least = minf(out.least, share)
+	if jump > out.jump_m:
+		out["jump_at"] = label
+	out.jump_m = maxf(out.jump_m, jump)
+	out.jump_deg = maxf(out.jump_deg, turn)
+	if jump > 0.5:
+		out.jumps += 1
+	out.near = minf(out.near, local.length())
+	out.big = maxf(out.big, Tuning.RADIUS / (maxf(axis, 0.1) * half))
+	if tick % COVER_EVERY == 0:
+		out.cover = maxf(out.cover, _cover(eye, half))
+
+
+func _tick_arm() -> void:
+	var arm := rig.arm
+	_sweep.transform = Transform3D(Basis.IDENTITY, arm.global_position)
+	_sweep.motion = arm.global_basis.z * arm.spring_length
+	var free := space.cast_motion(_sweep)
+	var reach := arm.spring_length if free.is_empty() else free[0] * arm.spring_length
+	arm.rest.position = Vector3.BACK * maxf(0.0, reach - (arm.margin if reach < arm.spring_length else 0.0))
+	_sweep.motion = Vector3.ZERO
+
+
+func _free(at: Vector3, way: Vector3, reach: float) -> float:
+	if reach <= 0.0:
+		return 0.0
+	_shell.transform.origin = at + Vector3.UP * 0.25
+	_shell.motion = way * reach
+	var free := space.cast_motion(_shell)
+	return reach if free.is_empty() else free[0] * reach
+
+
+func _on_floor(at: Vector3, height: float) -> Vector3:
+	_ray.from = Vector3(at.x, height + 2.0, at.z)
+	_ray.to = Vector3(at.x, height - 6.0, at.z)
+	var hit := space.intersect_ray(_ray)
+	if hit.is_empty():
+		return Vector3(at.x, height, at.z)
+	_ball.state.contact_normal = hit.normal
+	# On a slope the shell rests along the slope's own way out, straight over this point.
+	return (hit.position as Vector3) + Vector3.UP * minf((Tuning.RADIUS + 0.02) / maxf((hit.normal as Vector3).y, 0.2), 4.0)
+
+
+# On a step too high for the ball to feel its way up, it lies on top and never inside.
+func _on_ground(at: Vector3, height: float) -> Vector3:
+	var on := _on_floor(at, height)
+	var ground := float(floor_at.call(at.x, at.z))
+	return on if on.y >= ground + 0.5 else Vector3(at.x, ground + Tuning.RADIUS, at.z)
+
+
+func rest_on(at: Vector3) -> Vector3:
+	return _on_floor(at, at.y)
+
+
+# The share of the ball's outline and face that is on the screen with nothing solid before it.
+func _share(eye: Vector3, half: float) -> float:
+	var axes := rig.cam.global_basis
+	var seen := 0
+	for k in SPOTS + 1:
+		var spot := _ball.at
+		if k < SPOTS:
+			spot += (axes.x * cos(TAU * k / SPOTS) + axes.y * sin(TAU * k / SPOTS)) * (0.85 if k % 2 == 0 else 0.5)
+		var local := axes.inverse() * (spot - eye)
+		if local.z > -0.05 or absf(local.y) > -local.z * half or absf(local.x) > -local.z * half * ASPECT:
+			continue
+		_ray.from = eye
+		_ray.to = spot
+		if space.intersect_ray(_ray).is_empty():
+			seen += 1
+	return float(seen) / (SPOTS + 1)
+
+
+# A skin met from its front on the way out and never on the way back has the eye behind it.
+func in_rock(eye: Vector3) -> bool:
+	if eye.y < float(floor_at.call(eye.x, eye.z)):
+		return true
+	return _fronts(_ball.at, eye) != _fronts(eye, _ball.at)
+
+
+func _fronts(from: Vector3, to: Vector3) -> int:
+	var way := (to - from).normalized() * 0.02
+	_ray.to = to
+	var count := 0
+	while count < 12:
+		_ray.from = from
+		var hit := space.intersect_ray(_ray)
+		if hit.is_empty():
+			return count
+		count += 1
+		from = (hit.position as Vector3) + way
+		if (to - from).dot(way) <= 0.0:
+			return count
+	return count
+
+
+# The largest share of the picture one solid takes from closer than NEAR_M. The floor does not count.
+func _cover(eye: Vector3, half: float) -> float:
+	var axes := rig.cam.global_basis
+	var shares := {}
+	for y in 9:
+		for x in 16:
+			var way := axes * Vector3(((x + 0.5) / 8.0 - 1.0) * half * ASPECT, ((y + 0.5) / 4.5 - 1.0) * half, -1.0)
+			_ray.from = eye
+			_ray.to = eye + way.normalized() * NEAR_M
+			var hit := space.intersect_ray(_ray)
+			if not hit.is_empty() and (hit.normal as Vector3).y < 0.7:
+				shares[hit.collider_id] = shares.get(hit.collider_id, 0) + 1
+	return 0.0 if shares.is_empty() else float(shares.values().max()) / 144.0
+
+
+func _on_cut(_eye: Vector3, _at: Vector3, depth: float) -> void:
+	_opened = _opened or depth > -0.3
