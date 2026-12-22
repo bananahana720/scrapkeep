@@ -1418,13 +1418,10 @@ func _commit_charge(cued := false) -> void:
 	if not into_wall and length < CHARGE_MIN_LANE:
 		heading = ball_heading
 		length = to_ball.length() + overshoot
-	var stance := Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5
-	if into_wall:
-		var line := Works.clear_wall(arena, from, heading, stance)
-		heading = line.heading
-		length = line.length
-	else:
-		length = Works.pull_up(arena, from, heading, length, stance, CHARGE_MIN_LANE, Works.travel_to_rim(arena, from, heading) - CHARGE_RIM_CLEAR)
+	var run := Works.run_out(arena, from, heading, length, Vector2(Requisition.HULL.x, Requisition.HULL.z) * 0.5, into_wall, CHARGE_MIN_LANE, CHARGE_RIM_CLEAR)
+	heading = run.heading
+	length = run.length
+	into_wall = run.into_wall
 	var jib := works.obstacle(from, heading, half, length, Requisition.HULL.x * 0.5)
 	if not jib.is_empty():
 		length = jib.distance

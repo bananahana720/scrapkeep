@@ -1,11 +1,13 @@
 extends SceneTree
 # The charge phase shows what each crash did and keeps its promise of an opening: a pip and a plate
 # per crash, dry ground round him for as long as he is open, time enough to reach him from the far
-# bank, no next lane until he has shut, and no run that ends with the hull inside the scenery.
+# bank, no next lane until he has shut, no run that stops a step from the wall, and none that ends
+# with the hull inside the scenery.
 # PLANT --plant-wet-wreck -> [no slag burns round him while he is open]
 # PLANT --plant-early-lane -> [the next lane waits until he has shut]
 # PLANT --plant-lost-pip -> [every crash takes one pip and one plate]
 # PLANT --plant-short-opening -> [a rolling ball reaches him from the far bank while he is open]
+# PLANT --plant-shy-stop -> [a run that reaches the wall crashes, it never stops just short]
 # PLANT --plant-blind-stop -> [no run ends inside a ramp, a kicker or a mast]
 
 const Game := preload("res://src/game.gd")
@@ -141,6 +143,8 @@ func _stops() -> void:
 	var runs := 0
 	var inside := []
 	var moved := 0.0
+	var shy := 0
+	var into := 0
 	for r in [0.0, 12.0, 30.0, 49.0]:
 		for a in range(0, 360, 24):
 			for b in range(0, 360, 15):
@@ -157,19 +161,24 @@ func _stops() -> void:
 					if T.plant_active("--plant-blind-stop"):
 						length = minf(length, wall)
 					else:
-						if length >= wall:
-							var line := Works.clear_wall(arena, from, heading, half)
-							heading = line.heading
-							length = line.length
+						var asked := length
+						var run := Works.run_out(arena, from, heading, minf(length, wall), half, length >= wall, 4.0, 1.0)
+						heading = run.heading
+						length = run.length
+						if not run.into_wall:
+							moved = maxf(moved, absf(length - minf(asked, wall)))
+							if T.plant_active("--plant-shy-stop"):
+								length = wall - 1.0
+							if wall - length <= Works.WALL_NEAR:
+								shy += 1
 						else:
-							var asked := length
-							length = Works.pull_up(arena, from, heading, length, half, 4.0, wall - 1.0)
-							moved = maxf(moved, absf(length - asked))
+							into += 1
 					runs += 1
 					if _overlaps(space, from + heading * length, heading):
 						inside.append([r, a, b, to])
 	_t.check("no run ends inside a ramp, a kicker or a mast", inside.is_empty(),
 		"%d of %d runs, stop moved up to %.0f m, first %s %s" % [inside.size(), runs, moved, inside.slice(0, 4), _what.keys()])
+	_t.check("a run that reaches the wall crashes, it never stops just short", shy == 0 and into > 0, "%d stop short, %d of %d crash" % [shy, into, runs])
 
 
 func _overlaps(space: PhysicsDirectSpaceState3D, at: Vector3, heading: Vector3) -> bool:

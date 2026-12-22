@@ -23,6 +23,7 @@ const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
 const VENT_NEAR := 8.0
 const QUOTAS := [0, 4, 4, 6]
+const WALL_NEAR := 5.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
 var vents: Array[Node3D] = []
@@ -556,6 +557,19 @@ static func pull_up(arena, from: Vector3, heading: Vector3, length: float, half:
 			if candidate >= shortest and candidate <= longest and arena.stands_clear(from + heading * candidate, heading, half):
 				return candidate
 	return length
+
+
+# Where a run ends. One that would pull up a few metres short of the wall runs on into it: from the
+# ball the two look the same, so both have to crash.
+static func run_out(arena, from: Vector3, heading: Vector3, length: float, half: Vector2, into_wall: bool, shortest: float, clear: float) -> Dictionary:
+	var to_wall := travel_to_rim(arena, from, heading)
+	if not into_wall:
+		length = pull_up(arena, from, heading, length, half, shortest, to_wall - clear)
+		if to_wall - length > WALL_NEAR:
+			return {"heading": heading, "length": length, "into_wall": false}
+	var line := clear_wall(arena, from, heading, half)
+	line["into_wall"] = true
+	return line
 
 
 # A run at the wall keeps the wall: it digs in up to two metres deeper or swings its line a little.
