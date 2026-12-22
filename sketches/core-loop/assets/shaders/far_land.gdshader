@@ -11,7 +11,10 @@ uniform float sun_energy = 1.5;
 uniform vec3 sky_colour : source_color = vec3(0.55, 0.62, 0.80);
 uniform float sky_energy = 0.4;
 uniform vec3 bounce_colour : source_color = vec3(0.75, 0.45, 0.30);
+uniform vec3 plant_colour : source_color = vec3(0.27, 0.26, 0.17);
+uniform float plant_share = 0.55;
 #include "res://assets/shaders/far_air.gdshaderinc"
+#include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/shaders/far_depth.gdshaderinc"
 
 varying vec3 place;
@@ -21,15 +24,15 @@ void vertex() {
 	POSITION = far_place(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), PROJECTION_MATRIX);
 }
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+// One scan, read once per wall direction with the tile spread over tens of metres.
+vec4 stone(float layer, vec3 p, vec3 dx, vec3 dy, vec2 side, float metres) {
+	vec4 a = textureGrad(world_ah, vec3(vec2(p.z, -p.y) / metres, layer), dx.zy / metres, dy.zy / metres);
+	vec4 b = textureGrad(world_ah, vec3(vec2(p.x, -p.y) / metres, layer), dx.xy / metres, dy.xy / metres);
+	return mix(b, a, side.x);
 }
 
-float grain(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
+vec3 mean(float layer) {
+	return textureLod(world_ah, vec3(0.5, 0.5, layer), 9.0).rgb;
 }
 
 void fragment() {
@@ -38,24 +41,44 @@ void fragment() {
 	n.xz = map.rg * 2.0 - 1.0;
 	n.y = sqrt(max(0.02, 1.0 - dot(n.xz, n.xz)));
 	n = normalize(n);
-	float steep = 1.0 - n.y;
-	float face = smoothstep(0.16, 0.42, steep);
-	// Beds run level through every cliff.
-	float y = place.y + 5.0 * (grain(place.xz * 0.004) - 0.5);
-	float thin = max(fwidth(y), 0.001);
-	float bed = 0.0;
-	bed += (hash(vec2(floor(y / 13.0), 3.0)) - 0.5) * 1.0;
-	bed += (hash(vec2(floor(y / 3.7), 7.0)) - 0.5) * 0.8 * (1.0 - smoothstep(1.2, 3.7, thin));
-	vec3 rock = mix(vec3(0.36, 0.155, 0.085), vec3(0.62, 0.35, 0.215), clamp(0.5 + 0.75 * bed, 0.0, 1.0));
-	float mottled = grain(place.xz * 0.021) * 0.5 + grain(place.xz * 0.0053) * 0.5;
-	vec3 sand = mix(vec3(0.50, 0.265, 0.155), vec3(0.66, 0.44, 0.29), mottled);
-	// Sage and juniper in the flats, seen as a dull green-grey stain.
-	sand = mix(sand, vec3(0.255, 0.245, 0.155), 0.5 * smoothstep(0.45, 0.75, grain(place.xz * 0.011 + 40.0)) * (1.0 - face));
-	vec3 base = mix(sand, rock, face);
-	float sun = smoothstep(0.42, 0.58, map.b) * max(dot(n, sun_way), 0.0);
-	float open = map.a * (0.62 + 0.38 * n.y);
+	float face = smoothstep(0.17, 0.40, 1.0 - n.y);
+	float pixel = max(length(fwidth(place.xz)), fwidth(place.y));
+	// Beds run nearly level through every wall and lean a little across the land.
+	float broad = world_patch(place.xz / 640.0);
+	float y = place.y + 11.0 * broad + 3.0 * world_patch(place.xz / 90.0) + place.x * 0.0035;
+	float thick = world_patch(vec2(y / 23.0, 4.7));
+	float thin = mix(world_patch(vec2(y / 5.3, 19.3)), 0.5, smoothstep(1.5, 5.0, pixel));
+	float hard = smoothstep(0.30, 0.72, 0.66 * thick + 0.34 * thin);
+	vec2 side = pow(abs(n.xz) + 0.02, vec2(4.0));
+	side /= side.x + side.y;
+	vec3 q = vec3(place.x, y, place.z);
+	vec3 dx = dFdx(q);
+	vec3 dy = dFdy(q);
+	vec4 shale = stone(world_beds.y, q, dx, dy, side, 34.0);
+	vec4 block = stone(world_beds.z, q, dx, dy, side, 88.0);
+	vec4 wall = mix(shale, block, hard);
+	wall.rgb = mix(wall.rgb, stone(world_beds.w, q, dx, dy, side, 57.0).rgb,
+			0.6 * smoothstep(0.5, 0.8, world_patch(vec2(dot(place.xz, vec2(0.021, -0.017)), y * 0.006))));
+	vec3 rock = wall.rgb * vec3(1.09, 0.81, 0.78) * (0.72 + 0.62 * thick) * (0.8 + 0.45 * thin);
+	// Rubble skirts carry the rock's colour, bleached and mixed with soil.
+	vec3 soil = mean(world_floor_layers.x);
+	vec3 dust = mean(world_floor_layers.y);
+	float drift = world_patch(place.xz / 210.0) * 0.6 + world_patch(place.xz / 47.0) * 0.4;
+	vec3 floor_c = mix(soil, dust, 0.25 + 0.6 * drift);
+	vec3 scan = textureGrad(world_ah, vec3(place.xz / 61.0, world_floor_layers.z), dx.xz / 61.0, dy.xz / 61.0).rgb;
+	floor_c = mix(floor_c, floor_c * scan / max(mean(world_floor_layers.z), vec3(0.02)), 0.55);
+	// Sage and juniper, seen from here as a dull stain that likes the hollows.
+	float brush = smoothstep(0.42, 0.72, 0.55 * world_patch(place.xz / 130.0 + 9.0) + 0.45 * world_patch(place.xz / 19.0));
+	floor_c = mix(floor_c, plant_colour, plant_share * brush * smoothstep(0.80, 0.95, n.y));
+	float skirt = smoothstep(0.985, 0.90, n.y);
+	floor_c = mix(floor_c, mean(world_beds.z) * vec3(1.09, 0.81, 0.78) * (0.75 + 0.5 * drift), 0.55 * skirt);
+	vec3 base = mix(floor_c, rock, face);
+	// Cracks and ledges too small for the map tip the light.
+	float relief = (wall.a - 0.5) * face;
+	float sun = smoothstep(0.40, 0.60, map.b) * max(dot(n, sun_way) + relief * 0.35, 0.0);
+	float open = map.a * (0.60 + 0.40 * n.y) * (1.0 + 0.5 * relief);
 	vec3 light = sun_colour * sun_energy * sun + sky_colour * sky_energy * open
-			+ bounce_colour * sun_colour * sun_energy * 0.10 * map.a * (1.0 - n.y * 0.7);
+			+ bounce_colour * sun_colour * sun_energy * 0.10 * map.a * (1.0 - 0.7 * n.y);
 	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
 	ALBEDO = base * light * through + air_light(toward) * (1.0 - through);

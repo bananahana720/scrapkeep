@@ -114,10 +114,12 @@ def wear(h, dx, beds, bend, base, fixed, steps, dt, k_soft, seed, power=0.45, ti
     return h, debris, area
 
 
-def upsample(a, half_from, half_to, n):
+def upsample(a, half_from, half_to, n, wander=None):
     dx_from = 2 * half_from / (a.shape[0] - 1)
     c = (np.linspace(-half_to, half_to, n) + half_from) / dx_from
     gy, gx = np.meshgrid(c, c, indexing="ij")
+    if wander is not None:
+        gx, gy = gx + wander[0] / dx_from, gy + wander[1] / dx_from
     return ndimage.map_coordinates(a, [gy, gx], order=3 if a.dtype == np.float32 else 1, mode="nearest").astype(np.float32)
 
 
@@ -262,6 +264,156 @@ class Plateau:
     lake = 124.0
 
 
+def capsule(x, z, cx, cz, long, wide, turn):
+    """How far outside a rounded bar a place lies. Negative inside."""
+    a = np.radians(turn)
+    u = (x - cx) * np.cos(a) + (z - cz) * np.sin(a)
+    v = (z - cz) * np.cos(a) - (x - cx) * np.sin(a)
+    return np.hypot(np.maximum(np.abs(u) - long, 0), v) - wide
+
+
+def steps(h, rise, face):
+    """Benches: level treads with steep faces, `face` is the share of each step that is wall."""
+    k = np.floor(h / rise)
+    f = h / rise - k
+    return rise * (k + smooth(1 - face, 1.0, f))
+
+
+class Mine:
+    """High desert plain worked for a century. Grey dumps with flat tops, a mountain cut into
+    benches, and beyond them a field of cinder cones with their black lava."""
+    name = "mine"
+    parks = {"park_pit": {"sun": (-62.0, -40.0)}, "park_sinkhole": {"sun": (-45.0, -15.0), "turn": 2, "y": -100.0}}
+    beds = Beds([(-900, 0.9), (-60, 0.4), (-14, 0.15), (30, 0.35), (90, 0.6), (150, 0.2), (235, 0.8), (300, 0.3),
+                 (420, 0.7), (520, 0.35), (640, 0.8), (760, 0.4)], 9)
+    # x, z, height, foot radius, crater share, side the crater broke out to
+    cones = [(-2700, 1700, 210, 430, 0.30, 200), (-3900, 2900, 300, 620, 0.26, 90), (-2350, 3500, 140, 300, 0.34, 20),
+             (-5200, 1200, 250, 540, 0.24, 300), (-4700, 4700, 360, 760, 0.24, 160), (-6700, 3300, 280, 600, 0.3, 60),
+             (-1500, 5300, 190, 400, 0.3, 250), (-7900, 5900, 420, 900, 0.22, 10), (-3300, 7100, 330, 700, 0.27, 120),
+             (300, 7600, 260, 560, 0.28, 330), (-9300, 1700, 390, 820, 0.25, 210)]
+    flows = [curve([(-2650, 1450), (-2300, 1000), (-2100, 300), (-2350, -500)]), curve([(-3700, 2500), (-3300, 1500), (-3500, 500), (-4300, -300)]),
+             curve([(-1500, 5000), (-900, 4200), (-1000, 3300), (-500, 2600)]), curve([(-4500, 4200), (-3900, 3700), (-3000, 4300), (-1900, 4200)])]
+    # x, z, half length, half width at the foot, turn, height, bench
+    dumps = [(1750, 1500, 420, 330, 20, 96, 24), (2300, 300, 520, 300, 95, 118, 30), (1650, -1750, 300, 280, 140, 84, 28),
+             (2700, 2300, 380, 360, 50, 140, 28), (-300, 1950, 460, 240, 5, 72, 24), (-1750, -1500, 360, 300, 60, 92, 23), (400, -2300, 620, 280, 170, 110, 27)]
+    cut = (5200, -900, 1500, 1050)
+
+    def bend(self, x, z):
+        return 60 * fbm(71, x, z, 3600, 3) + 0.03 * x + 0.01 * z
+
+    def rough(self, x, z):
+        wx, wz = x + 620 * fbm(11, x, z, 3000, 5, 0.55), z + 620 * fbm(12, x, z, 3000, 5, 0.55)
+        r = np.hypot(x, z)
+        plain = 5 * fbm(14, x, z, 1500, 3) + 0.010 * np.maximum(r - 1800, 0)
+        ridge = 1 - np.abs(fbm(13, wx, wz, 4600, 5, 0.5))
+        east = smooth(1500, 6200, x + 0.25 * np.abs(z)) * smooth(2600, 4600, r)
+        rim = smooth(6500, 10500, r)
+        range_ = np.maximum(east * 1.0, rim * 0.72)
+        h = plain + range_ * (190 + 520 * np.clip(ridge, 0, 1) ** 1.5 + 150 * fbm(15, x, z, 1500, 5))
+        d = np.hypot((x - self.cut[0]) / 1.5, z - self.cut[1])
+        h += 420 * np.exp(-(d / 1300) ** 2)
+        self.creek = np.full(x.shape, 1e9, np.float32)
+        return h.astype(np.float32), np.full(x.shape, 1e9, np.float32)
+
+    def base(self, h, to_river, x, z, dx):
+        # The plain drains to its lowest washes, so its level is where water ends.
+        return (np.hypot(x, z) < 2100) & (h < 6)
+
+    def works(self, h, x, z):
+        """What fire and people laid on the worn land."""
+        tone = np.zeros_like(h)
+        wob = 26 * fbm(51, x, z, 210, 4, 0.55)
+        for line in self.flows:
+            d, at = path_distance(x + 1.6 * wob, z - 1.6 * wob, line)
+            wide = 120 + 210 * smooth(0.1, 0.9, at)
+            top = 15 + 5 * fbm(52, x, z, 60, 4, 0.6)
+            up = smooth(wide, wide - 26, d)
+            h = h + top * up
+            tone = np.maximum(tone, up)
+        for cx, cz, high, foot, crater, side in self.cones:
+            dx, dz = x - cx, z - cz
+            r = np.hypot(dx, dz) + 0.16 * wob
+            way = np.arctan2(dx, dz)
+            gully = 1 + 0.011 * np.sin(way * 31 + 5 * np.sin(way * 3 + cx) + 2 * np.sin(way * 7)) * smooth(0.2, 0.7, r / foot)
+            broke = np.exp(-((np.angle(np.exp(1j * (way - np.radians(side))))) / 0.5) ** 2)
+            lip = crater * foot * 0.62
+            body = high * np.clip((foot * gully - r) / (foot - lip), 0, None)
+            body = np.where(body > high * 0.12, body, high * 0.12 * (np.clip(body / (high * 0.12), 0, 1)) ** 1.6)
+            body = np.minimum(body, high * (1 - 0.35 * broke) + 0.0 * r)
+            bowl = high * (1 - 0.55 * np.clip(1 - r / lip, 0, 1) ** 0.8 - 0.3 * broke)
+            body = np.where(r < lip, np.minimum(bowl, high * (1 - 0.35 * broke)), body)
+            h = np.maximum(h, h * 0.4 + body) * (body > 0) + h * (body <= 0)
+            tone = np.maximum(tone, smooth(0, 0.1 * high, body))
+        for cx, cz, long, wide, turn, high, bench in self.dumps:
+            # A dump grows as fans tipped side by side from its haul road, so its foot is a row of lobes.
+            rng = np.random.default_rng(int(abs(cx) + abs(cz)))
+            a = np.radians(turn)
+            d = np.full_like(h, -1e9)
+            for k in np.linspace(-1, 1, 6):
+                off = rng.uniform(-0.45, 0.45) * wide
+                size = wide * rng.uniform(0.62, 1.0)
+                lx, lz = cx + k * long * np.cos(a) - off * np.sin(a), cz + k * long * np.sin(a) + off * np.cos(a)
+                e = size - np.hypot(x + 0.5 * wob - lx, z + 0.5 * wob - lz)
+                blend = np.clip(0.5 + (e - d) / 90, 0, 1)
+                d = d * (1 - blend) + e * blend + 22 * blend * (1 - blend)
+            # Tipped rock lies at 37 degrees. Each lift is set back from the one below.
+            lift = steps(np.clip(d * 0.52, 0, high), bench, 0.66)
+            top = lift + 2.2 * fbm(53, x, z, 45, 3) * (lift > 1)
+            up = d > 0
+            h = np.where(up, np.maximum(h, h * 0.3 + top), h)
+            tone = np.where(up, -1.0, tone)
+        cx, cz, long, wide = self.cut
+        d = np.hypot((x - cx + 500 + 0.8 * wob) / 1.25, z - cz + 0.8 * wob)
+        bowl = steps(np.clip((d - 330) * 0.62, 0, 900), 30, 0.52) + 40
+        cut = bowl < h
+        h = np.where(cut, bowl, h)
+        tone = np.where(cut & (bowl > 0), -0.6, tone)
+        self.tone = tone.astype(np.float32)
+        return h.astype(np.float32)
+
+
+class High:
+    """Seen from the top of the world: a worn-down tableland a kilometre below the decks. What is
+    left stands as tables, fins and needles in a sea of cloud."""
+    name = "high"
+    parks = {"park_islands": {"sun": (-16.0, 20.0), "y": 0.0}, "park_crown": {"sun": (-6.0, 60.0), "turn": 1, "y": 0.0}}
+    beds = Beds([(-2000, 0.9), (-560, 0.2), (-500, 0.85), (-430, 0.1), (-370, 0.95), (-255, 0.1), (-215, 0.9), (-120, 0.12),
+                 (-84, 1.0), (30, 0.2), (55, 0.95), (150, 0.2), (190, 0.9)], 7)
+    tables = [(-1900, 900, 420, 230, 30, -20), (1850, -700, 380, 210, 110, 20), (1500, 1900, 300, 180, 60, -60), (-600, 2500, 520, 200, 10, 60),
+              (-2500, -900, 260, 190, 0, 40), (2900, 1200, 460, 280, 80, 70), (400, -2300, 420, 220, 160, 30), (-1500, -2600, 300, 200, 45, -30),
+              (3600, -2500, 620, 340, 20, 110), (-4300, 1900, 700, 380, 70, 120), (1300, 4600, 760, 330, -10, 130), (-3400, -4300, 620, 330, 120, 90)]
+
+    def bend(self, x, z):
+        return 30 * fbm(71, x, z, 4200, 2) + 0.004 * x
+
+    def rough(self, x, z):
+        wx, wz = x + 460 * fbm(11, x, z, 2200, 5, 0.56), z + 460 * fbm(12, x, z, 2200, 5, 0.56)
+        r = np.hypot(x, z)
+        land = fbm(13, wx, wz, 3300, 6, 0.57)
+        # Joints in the rock run one way, so walls wear back into rows of fins.
+        a = np.radians(28)
+        across = x * np.cos(a) - z * np.sin(a) + 60 * fbm(16, x, z, 700, 3)
+        along = x * np.sin(a) + z * np.cos(a)
+        fins = smooth(-0.1, 0.55, np.sin(across / 26.0) + 0.6 * fbm(17, across * 3, along, 900, 3))
+        patch = smooth(0.35, 0.7, fbm(18, x, z, 1900, 3))
+        low = -560 + 20 * fbm(14, x, z, 800, 4)
+        rise = land * 0.75 + 0.5 * smooth(2500, 11000, r) - 0.42 - 2.0 * smooth(1700, 1350, r)
+        top = 190 * smooth(-0.05, 0.0, rise) + 165 * smooth(0.18, 0.23, rise) + 170 * smooth(0.52, 0.57, rise) + 105 * smooth(1.0, 1.05, rise)
+        top = np.maximum(top, 400 * patch * fins * smooth(1700, 2100, r))
+        sx, sz = x + 80 * fbm(19, x, z, 380, 4, 0.6), z + 80 * fbm(20, x, z, 380, 4, 0.6)
+        for bx, bz, long, wide, turn, height in self.tables:
+            d = capsule(sx, sz, bx, bz, long * 0.7, wide, turn)
+            top = np.maximum(top, (height + 560) * smooth(30, 0, d))
+        # The rock the park itself stands on.
+        own = np.maximum(np.abs(sx), np.abs(sz)) - 1130
+        top = np.maximum(top, 545 * smooth(60, 0, own))
+        self.creek = np.full(x.shape, 1e9, np.float32)
+        return (low + top).astype(np.float32), np.full(x.shape, 1e9, np.float32)
+
+    def base(self, h, to_river, x, z, dx):
+        return h < -552
+
+
 def edge_mask(shape):
     e = np.zeros(shape, bool)
     e[0], e[-1], e[:, 0], e[:, -1] = True, True, True, True
@@ -283,7 +435,9 @@ def make_world(world, quick=False):
     if not quick:
         n2 = 2049
         x, z = grid(WIDE, n2)
-        fine = upsample(h, WIDE, WIDE, n2) + 2.2 * fbm(31, x, z, 60, 3)
+        # Water on a grid likes eight directions. Bend the land a little before the finer pass.
+        wander = [48 * fbm(33 + i, x, z, 380, 3, 0.55) for i in (0, 1)]
+        fine = upsample(h, WIDE, WIDE, n2, wander) + 2.2 * fbm(31, x, z, 60, 3)
         dx = 2 * WIDE / (n2 - 1)
         _, to_river = world.rough(x, z)
         fixed = world.base(fine, to_river, x, z, dx)
@@ -304,6 +458,13 @@ def make_world(world, quick=False):
     # Both grids hold the same height where the fine one ends.
     keep = smooth(NEAR - 40, NEAR - 260, np.maximum(abs(x), abs(z)))
     h3 = h3 * keep + near * (1 - keep)
+    if hasattr(world, "works"):
+        h3 = world.works(h3, x, z)
+        h = world.works(h, *grid(WIDE, h.shape[0]))
+        # The rings share these points, so both must say the same there.
+        edge = np.maximum(abs(x), abs(z)) > NEAR - 1
+        h3[edge] = upsample(h, WIDE, NEAR, n3)[edge]
+        wide = (h, debris, area)
     print(f"near {n3}: {time.time() - t:.0f} s", flush=True)
     return wide, (h3, d3, a3)
 
@@ -317,10 +478,10 @@ def outward(rim, n, half):
     far = np.maximum(np.abs(x), np.abs(z))
     k = PARK / np.maximum(far, PARK)
     px, pz = np.clip(x * k, -PARK, PARK) + 1024, np.clip(z * k, -PARK, PARK) + 1024
-    soft = [ndimage.gaussian_filter(rim, s) if s else rim for s in (0, 6, 20, 50)]
+    soft = [ndimage.gaussian_filter(rim, s) if s else rim for s in (0, 12, 45, 100)]
     out = np.zeros_like(x, np.float32)
     d = np.maximum(far - PARK, 0)
-    at = np.interp(d, [0, 40, 140, 380], [0, 1, 2, 3])
+    at = np.interp(d, [0, 24, 80, 240], [0, 1, 2, 3])
     for i, a in enumerate(soft):
         out += ndimage.map_coordinates(a, [pz, px], order=1) * np.clip(1 - np.abs(at - i), 0, 1)
     return out.astype(np.float32), d.astype(np.float32)
@@ -465,7 +626,7 @@ def dress(world, wide, near, quick=False):
         form_map(collar, JOIN, OUT / f"{park}_collar.png", 1024, sun)
 
 
-WORLDS = {"plateau": Plateau}
+WORLDS = {"plateau": Plateau, "mine": Mine, "high": High}
 
 
 def main(args):
