@@ -640,6 +640,8 @@ func _on_flow_changed(state: String) -> void:
 		ending_sequence.cancel()
 		ending_sequence.queue_free()
 		ending_sequence = null
+		# A supper broken off takes its way to the title with it.
+		_home_after_ending = false
 	_content.visible = true
 	_veil.visible = true
 	_state = state
