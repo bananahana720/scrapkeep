@@ -1,6 +1,8 @@
 extends RefCounted
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const BULB_NORMAL := preload("res://assets/textures/pbr/w1_window_glass_normal.png")
+const BULB_ROUGH := preload("res://assets/textures/pbr/w1_window_glass_roughness.png")
 
 # Loads real-size storytelling scenes declared under "scenes" in src/world/park/props/park_<name>.json.
 # Each scene preserves its Hit_<what> pivot child (origin on real hinge, local X axis) so touch/physics
@@ -132,7 +134,10 @@ static func _attach_lamp(pool_parent: Node3D, holder: Node3D, spec: Dictionary) 
 	bmat.emission_enabled = true
 	bmat.emission = col
 	FlashGuard.set_emission(bmat, 1.0, 2.2)
-	bmat.roughness = 0.35
+	bmat.roughness = 0.6
+	bmat.roughness_texture = BULB_ROUGH
+	bmat.normal_enabled = true
+	bmat.normal_texture = BULB_NORMAL
 	bulb.material_override = bmat
 	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bulb.position = pos

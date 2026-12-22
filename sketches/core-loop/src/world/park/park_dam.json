@@ -16,7 +16,7 @@
  ],
  "rib_detour_m": 330.0,
  "outer_places": 5,
- "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.8, "beacon": [0, 575], "reach_m": 30, "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 562], "facing_deg": 0, "one_way": true}, {"at": [0, 562], "facing_deg": 0, "one_way": true}, {"at": [16, 562], "facing_deg": 0, "one_way": true}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},
+ "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.8, "beacon": [0, 575], "reach_m": 30, "goal_stops": [{"at": [120, 400], "until": [90, 370, 150, 520]}, {"at": [0, 560], "until": [-90, 480, 30, 615]}], "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 562], "facing_deg": 0, "one_way": true}, {"at": [0, 562], "facing_deg": 0, "one_way": true}, {"at": [16, 562], "facing_deg": 0, "one_way": true}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},
  "waymarks": ["drop_in", "domes_camp", "landmark"],
  "routes": [
   {"id": "headrace_run", "from": "drop_in", "to": "headrace_drop_2", "via": ["intake_deck", "intake_chute", "headrace_drop_1", "headrace"]},
@@ -115,8 +115,8 @@
   {"id": "east_haul_road", "element": "drop", "landform": "mesa_rim", "society": "dam_era", "at": [135, 330], "y": null, "size": [220, 1, 110], "yaw_deg": 180, "verb": "drop", "ride_fact": "ride_drop", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["canal_run"], "fragment": "dam_era_haul_sign"},
   {"id": "east_abutment", "element": "ledge", "landform": "dam_face", "society": "dam_era", "at": [170, 585], "y": null, "size": [60, 16, 50], "yaw_deg": 180, "verb": "roll", "ride_fact": "ride_ledge", "home": "", "recipe": "dam_east_abutment", "fit": "drape", "stamp": "ramp", "hole": false, "budget": "landform", "routes": ["crest_line"], "fragment": ""},
   {"id": "abutment_corner", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [197.55, 585], "y": null, "size": [60, 16, 5], "yaw_deg": 180, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "abutment_rise", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [154, 627.75], "y": null, "size": [28, 16, 24.5], "yaw_deg": 270, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "abutment_shelf", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [184, 627.75], "y": null, "size": [24.5, 16, 32], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "abutment_rise", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [154.25, 627.75], "y": null, "size": [28.5, 16, 24.5], "yaw_deg": 270, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "abutment_shelf", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [184.75, 627.75], "y": null, "size": [24.5, 16, 31.5], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "works_footing", "element": "ground", "landform": "mesa_rim", "society": "dam_era", "at": [75, 626], "y": null, "size": [20, 14, 56], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "eye_fall_spire_west", "element": "elevated_line", "landform": "river_canyon", "society": "none", "at": [-120, 245], "y": null, "size": [30, 24, 30], "yaw_deg": 0, "verb": "roll", "ride_fact": "ride_ledge", "home": "", "recipe": "dam_eye_fall_spire_west", "fit": "drape", "stamp": "spire", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "apron_yard_bowl", "element": "ground", "landform": "dry_wash", "society": "none", "at": [0, 432], "y": null, "size": [48, 5, 116], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "bowl", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
@@ -498,6 +498,9 @@
   {"id": "headrace_stoplogs", "at": [128, 100], "yaw_deg": 0, "bays": 3, "pond": [105, 60, 46, 40], "level": 97.6, "run": [[128, 84, 17], [128, 150, 17], [128, 200, 18], [128, 225, 22], [126, 330, 26], [118, 415, 34], [104, 460, 40], [84, 495, 40]], "wrecks": ["outlet_brutes"],
    "carry": {"from": [128, 222], "lip": [127, 301], "mps": 34, "toss_mps": 8}}
  ],
+ "crew_rows": [
+  {"id": "headworks_crew", "kind": "lobber", "yaw_deg": 0, "stand": [[128, -378], [128, -371], [128, -364]]}
+ ],
  "hung_rows": [
   {"id": "slope_line_1", "at": [114, 250], "yaw_deg": 0, "span": 42, "kind": "chaser", "up_m": 1.9, "slides": 11, "beat": 0.0},
   {"id": "slope_line_2", "at": [112, 380], "yaw_deg": 0, "span": 52, "kind": "chaser", "up_m": 1.9, "slides": 14, "beat": 1.6}
@@ -583,6 +586,8 @@
   {"id": "slot_board_6", "tier": 1, "at": [32.6, 107.72, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
   {"id": "slot_board_7", "tier": 1, "at": [27.6, 106.65, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
   {"id": "slot_board_8", "tier": 1, "at": [12.4, 106.46, 30], "size": [5.0, 4.0, 0.4], "yaw_deg": 0, "scrap_reward": 0, "model": "world_one/canal_intake_board", "parts": "world_one/canal_intake_board_broken"},
+  {"id": "headworks_box_1", "tier": 1, "at": [121, 139.11, -374], "size": [4.0, 3.0, 3.0], "yaw_deg": -14, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
+  {"id": "headworks_box_2", "tier": 1, "at": [135.5, 138.76, -367], "size": [4.0, 3.0, 3.0], "yaw_deg": 22, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "headrace_box_1", "tier": 1, "at": [119, 121.36, -178], "size": [4.0, 3.0, 3.0], "yaw_deg": 12, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "headrace_box_2", "tier": 1, "at": [136, 121.09, -172], "size": [4.0, 3.0, 3.0], "yaw_deg": -20, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "headrace_box_3", "tier": 1, "at": [126, 120.7, -164], "size": [4.0, 3.0, 3.0], "yaw_deg": 40, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},

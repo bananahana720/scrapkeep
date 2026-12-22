@@ -224,6 +224,9 @@ const HUNG_SPAN_M := 24.0
 const HUNG_IN_WAY_M := 2.6
 const HUNG_FIELDS := {"kind": "s", "up_m": "n"}
 const HUNG_LINE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "kind": "s", "up_m": "n", "beat": "n"}
+# Machines at their work, seen by whoever rolls up to them: far enough apart that one does not stand in another.
+const CREW_FIELDS := {"id": "s", "kind": "s", "yaw_deg": "n", "stand": "a"}
+const CREW_APART_M := 4.0
 const TANK_FIELDS := {"id": "s", "run": "a"}
 const DRESSING_FIELDS := {"id": "s", "model": "s", "from": "v2", "to": "v2", "lean_deg": "n"}
 const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "sags_m": "n", "sag_m": "n", "lip_m": "n", "open_wall_m": "n"}
@@ -385,6 +388,15 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_add(out, id, "range", "a machine that slides into the ball's way hangs %.1f m up or less" % HUNG_IN_WAY_M)
 		elif (float(slides) <= 0.0 and float(lines[id]["up_m"]) < HUNG_LOW_M) or float(lines[id]["span"]) < HUNG_SPAN_M:
 			_add(out, id, "range", "the machine hangs %d m up or more, between posts %d m apart or more" % [HUNG_LOW_M, HUNG_SPAN_M])
+	var crews := _rows(out, park, "crew_rows", CREW_FIELDS) if park.has("crew_rows") else {}
+	for id in crews:
+		var stand: Array = crews[id]["stand"]
+		if stand.is_empty() or not stand.all(func(p): return _is_vec(p, 2)):
+			_add(out, id, "points", "stand must be one or more [x, z] points")
+			continue
+		for i in range(1, stand.size()):
+			if Vector2(stand[i][0], stand[i][1]).distance_to(Vector2(stand[i - 1][0], stand[i - 1][1])) < CREW_APART_M:
+				_add(out, id, "range", "the machines stand %d m apart or more" % CREW_APART_M)
 	for id in rescues:
 		var holder := String(rescues[id].get("quiet_until", ""))
 		if holder != "" and not (rakes.has(holder) and rakes[holder].has("hangs")) and not (pigs.has(holder) and pigs[holder].has("perch")) and not lines.has(holder):
