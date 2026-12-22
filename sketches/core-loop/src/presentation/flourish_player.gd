@@ -309,7 +309,7 @@ func _input(event: InputEvent) -> void:
 
 
 func skippable() -> bool:
-	return playing and _wall >= SKIP_GRACE
+	return playing and _wall >= SKIP_GRACE and not bool(Rows.row(id).get("play_out", false))
 
 
 static func play_verb(event: InputEvent) -> bool:

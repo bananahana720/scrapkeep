@@ -108,11 +108,11 @@ const GOLDEN_HASHES := {
 	"combat.codex_entries.ENTRIES": "0a85ae68440f13e9af91881e333cd315548d4a9e388a19664689e530c6404bab",
 	"boss.codex_entries.ENTRIES": "af05664d7996e33b627540ccdcfb68e2639bced90ef24adb219023a105843b88",
 	"boss.codex_entries.WAKING": "cf77e5e481614790c0c581cf2ffc7cc7ad206802fb7f7adf41ca682c345e808f",
-	"boss.codex_entries.MIND": "6acfd19449f8802b806ba76093fe15bd0c938c0a2f110230d9d38a5cbd004d87",
+	"boss.codex_entries.MIND": "ec10394d18dfa3d1c3174a9578f92a8c92343f114b47e5ecfe4a59fe4fc5335c",
 	"parts.rows": "ac6173aab242389180dd8c6bf6f6ae5278c8772ce56e83472ea79e8d8520d934",
 	"item_gen.RARITY": "2d1781de2528d605c781d9dbb96366c3fec9b75ec0944e75e35997bd31f6ebab",
 	"worlds.ROWS": "0b98f965ab2a8087648eeff77741a9421b93508c43aeddecef06f01bc4b0a843",
-	"worlds.BOSSES": "e3bdea02b238a23387369b26672c2a04d258b1da4a777949f3f396b82d27b259",
+	"worlds.BOSSES": "ed53b24cd57bfe590624cc2d4bf7c80f4ffa474d5c1130f9aeb9cea4c536900f",
 	"alpha_defs.DEFS": "0f9a4e4adee4be4f7e542eb80a227cce4fca5f47a572c554262686f85895e92c",
 	"park_defs.DEFS": "abc0abdf20af09dee0df07d0a55e526c6600305d8245bc51f965612a27ace1c4",
 	"slice_defs.DEFS": "b989f790856077878ed3920909c48714f921fd9c5faab0331e2aa998c9977c35",
@@ -612,6 +612,7 @@ static func _objective_ids() -> Array:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"}, {"job": "slam_skip"}, {"job": "clear_skip"},
 							{"job": "ram_warden"}, {"job": "knock_prop"},
+							{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
 							"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),

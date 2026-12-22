@@ -46,6 +46,7 @@ const Consumables := preload("res://src/build/consumables.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
@@ -150,6 +151,8 @@ const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_enga
 	"break_yard_crew": "pack_arrived",
 	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
 	"slam_skip": "warden_engaged", "clear_skip": "warden_engaged", "ram_warden": "warden_engaged", "knock_prop": "warden_engaged",
+	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
+	"mind_weight": "boss_arena_entered", "mind_behind": "boss_arena_entered", "mind_run_up": "boss_arena_entered",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
@@ -187,6 +190,8 @@ const FIELD_ARGS := {
 var game
 var reticle
 var profile
+var _said := ""
+var _said_at := 0
 var ability_bar
 var _instruments: Control
 var key_glyphs
@@ -266,6 +271,9 @@ var _detour_done := Objectives.Done.new()
 var _site = null
 const ARMOR_BAR := HEALTH_BAR
 const ARMOR_FLASH := 0.35
+# Shorter than this on screen, a line that is only said once has not been read.
+const SAID_MS := 1200
+const SAID_PREFIX := "said_"
 const ARMOR_PEAK_FLOOR := 100.0
 class ConsumableSlot:
 	extends Control
@@ -650,7 +658,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
 	game.events.boss_phase_changed.connect(func(_phase: int, phase_name: String):
-		toast_kind("boss_phase_changed", {"name": phase_name.capitalize()}))
+		if phase_name != "":
+			toast_kind("boss_phase_changed", {"name": phase_name.capitalize()}))
 	game.events.event_ended.connect(_on_event_ended)
 	game.events.event_started.connect(_end_event_line)
 	game.events.event_announced.connect(_on_event_announced)
@@ -685,6 +694,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.stage_entered.connect(_on_stage_entered)
 	game.events.threat_rose.connect(func(tier: int): _threat = maxi(_threat, tier))
 	game.events.boss_arena_entered.connect(func():
+		if game.flow.door_quiet():
+			return
 		var presentation = game.get("presentation")
 		if presentation == null or not presentation.names_boss():
 			var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage))
@@ -1971,6 +1982,7 @@ func objective_reading() -> Dictionary:
 		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
+	var known: bool = Objectives.once(id) and not reading.get("stuck", false) and profile.seen(SAID_PREFIX + id)
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
@@ -1987,11 +1999,21 @@ func objective_reading() -> Dictionary:
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": words, "color": color,
+	return {"id": id, "icon": icon, "words": "" if known else words, "color": color, "known": known,
 		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		"step": Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
+
+
+# A row that is said once counts as said when it goes after being up long enough to read.
+func note_said(goal: Dictionary, now_ms: int) -> void:
+	if goal["id"] == _said:
+		return
+	if Objectives.once(_said) and now_ms - _said_at >= SAID_MS:
+		profile.mark_seen(SAID_PREFIX + _said)
+	_said = goal["id"]
+	_said_at = now_ms
 
 
 func detour_reading(goal: Dictionary) -> Dictionary:
@@ -2386,8 +2408,9 @@ func _process(delta: float) -> void:
 		consumable_slot.set_armed(Consumables.duplicator_left(run), Consumables.overload_armed(run))
 
 		var goal := objective_reading()
+		note_said(goal, SimClock.msec())
 		var reading := plate_shown(goal)
-		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
+		_objective.set_objective("" if reading.get("known", false) else reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		var detour := detour_reading(goal)
 		_objective.set_detour(detour.get("icon", ""), detour.get("words", ""), detour.get("color", Color.WHITE), detour.get("distance", -1), detour.get("done", ""))
 		# Kit confirmations hide the objective, so align notices when the goal changes.

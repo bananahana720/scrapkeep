@@ -83,7 +83,7 @@ func swollen() -> bool:
 
 
 func says() -> bool:
-	return swollen() or (_peek > 0.0 and not _peek_held)
+	return not _read.get("quiet", false) and (swollen() or (_peek > 0.0 and not _peek_held))
 
 
 func drawn_marks() -> bool:
@@ -255,7 +255,7 @@ func _process(delta: float) -> void:
 	_dial_accum = 0.0
 	_read = deck.reading()
 	var said := "%s|%s|%s" % [_read.get("call", ""), _read.get("dial", ""), _read.get("line", "")]
-	if said != _said:
+	if said != _said and not _read.get("quiet", false):
 		if _said != "":
 			_peek = PEEK
 		_said = said

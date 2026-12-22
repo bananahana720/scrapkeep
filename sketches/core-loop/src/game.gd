@@ -215,6 +215,7 @@ var screens
 var radio_deck
 var launch_take
 var opening
+var _hands_on := false
 var _first_control_said := false
 var camp_hub:
 	get:
@@ -1714,7 +1715,9 @@ func _physics_process(delta: float) -> void:
 	_step_frozen_targets(delta)
 	player.drive_basis = camera.yaw_basis()
 	flow.physics_step(delta)
-	if flow.in_play():
+	if _hands_on != flow.hands_on():
+		_on_flow_changed(flow.state_name())
+	if flow.hands_on():
 		if not _first_control_said and keyboard != null and not bot_driven:
 			_say_first_control()
 		aim_along(camera.aim_origin(), camera.aim_forward())
@@ -1980,7 +1983,7 @@ func sync_holds() -> void:
 	var controls: bool = shop != null and shop.held()
 	set_meta("menu_held", _menu_held or controls or (shop != null and shop.pointer_held()))
 	if keyboard != null and not keyboard.walk:
-		keyboard.enabled = flow != null and flow.in_play() and not controls
+		keyboard.enabled = flow != null and flow.hands_on() and not controls
 
 
 func freeze_for_dev(on: bool) -> void:
@@ -2003,7 +2006,8 @@ func _on_flow_changed(_state: String) -> void:
 		_restore_title()
 	if _state != "class_select":
 		_pending_pilot = -1
-	var playing: bool = flow.in_play()
+	var playing: bool = flow.hands_on()
+	_hands_on = playing
 	if keyboard != null:
 		keyboard.walk = false
 	sync_holds()
@@ -2479,7 +2483,7 @@ func set_menu_held(held: bool) -> void:
 
 
 func recapture_mouse() -> void:
-	capture_mouse(flow.in_play() and not menu_held() and not pause_wanted())
+	capture_mouse(flow.hands_on() and not menu_held() and not pause_wanted())
 
 
 func _input(event: InputEvent) -> void:

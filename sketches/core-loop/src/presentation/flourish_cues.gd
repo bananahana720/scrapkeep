@@ -113,7 +113,8 @@ func plan_victory() -> Dictionary:
 	var total := veil
 	for id in _chain:
 		total += length_of(id)
-	var hold := clampf(total - base, 0.0, HOLD_CAP)
+	var row := FlourishRows.row(rout)
+	var hold := clampf(total - base, 0.0, float(row.get("hold_cap", HOLD_CAP)))
 	var start := 0.0
 	var paid := {}
 	for id in [rout] + _chain:
@@ -125,7 +126,7 @@ func plan_victory() -> Dictionary:
 	_play(rout, paid[rout])
 	for id in _chain:
 		_playing[id] = {"held": paid[id]}
-	return {"hold": hold, "veil": veil}
+	return {"hold": hold, "veil": veil, "play_out": bool(row.get("play_out", false))}
 
 
 static func matching(on: String, boss: String) -> Array[String]:
@@ -190,6 +191,9 @@ func _anchors() -> Dictionary:
 			out["boss_body"] = out.warden
 		if out.has("pad") and not out.has("arena"):
 			out["arena"] = out.pad
+		var wreck: Node3D = boss.rout_anchor() if boss.has_method("rout_anchor") else null
+		if wreck != null:
+			out["wreck"] = wreck
 	if ctx.player != null and ctx.player.has_method("body"):
 		out["ball"] = ctx.player.body()
 	return out

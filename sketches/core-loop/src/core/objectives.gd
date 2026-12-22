@@ -21,6 +21,13 @@ const ROWS := {
 	"clear_skip": {"glyph": "cat_defense", "words": "Knock its swarm off"},
 	"ram_warden": {"glyph": "obj_warden", "words": "Ram the Warden"},
 	"knock_prop": {"glyph": "cat_damage", "words": "Knock out the prop"},
+	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand", "once": true},
+	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now", "once": true},
+	"mind_run_up": {"glyph": "cat_mobility", "words": "Back up, then ram it", "once": true},
+	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves", "once": true},
+	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side", "once": true},
+	"mind_weight": {"glyph": "cat_damage", "words": "Hook a hanging weight", "once": true},
+	"mind_behind": {"glyph": "cat_mobility", "words": "Get behind the glove", "once": true},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
@@ -84,7 +91,7 @@ const TAGS := {
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
-	"mount": "", "job": "", "phase": 0, "open": false}
+	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false, "stuck": false}
 
 
 static func glyph(id: String) -> String:
@@ -93,6 +100,11 @@ static func glyph(id: String) -> String:
 
 static func words(id: String) -> String:
 	return ROWS[id]["words"] if ROWS.has(id) else ""
+
+
+# A row the fight shows by itself: its words are for the first time a player meets it, and for one who is stuck.
+static func once(id: String) -> bool:
+	return ROWS.has(id) and bool(ROWS[id].get("once", false))
 
 
 static func activity_words(kind: String, called := "") -> String:
@@ -212,6 +224,10 @@ static func choose(reading: Dictionary) -> String:
 		"launch":
 			return "" if r["card"] else "hold_line"
 		"boss":
+			if r["quiet"]:
+				return ""
+			if r["job"] != "":
+				return r["job"]
 			match int(r["phase"]):
 				1:
 					return "shoot_magnets"

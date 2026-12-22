@@ -374,9 +374,6 @@ var _weak_age := 0.0
 var _weak_roll := 0.0
 var _weak_go := false
 var _weak_warden: Node3D = null
-var _hand_weak_seen := 0
-var _hand_weak_age := 0.0
-var _hand_weak_roll := 0.0
 var _imminent_boss_threat := false
 var _active_steer := Vector3.INF
 var _harpoon_commit := false
@@ -3452,6 +3449,9 @@ func _fight_posture_boss(boss, delta: float) -> void:
 		_goal = "hold orbit"
 		_act(orbit, target, delta, target)
 		return
+	if boss.has_method("job"):
+		_fight_mind(boss, target, delta)
+		return
 	var fitter := _open_fitter(boss)
 	if fitter != null:
 		_fight_fitter(fitter, delta)
@@ -3460,15 +3460,38 @@ func _fight_posture_boss(boss, delta: float) -> void:
 	if part != null:
 		_fight_part(part, delta)
 		return
-	var hand := _open_hand(boss, delta)
-	if hand != null:
-		_fight_mind_hand(hand, delta)
-		return
-	var seat_k := _open_seat(boss)
-	if seat_k >= 0:
-		_fight_mind_seat(boss, target, seat_k, delta)
-		return
 	_fight(target, delta)
+
+
+# Keeps wide while the clock winds, and does the one thing the fight asks for.
+func _fight_mind(boss, target: Node3D, delta: float) -> void:
+	var ball: Vector3 = game.player.ball_position()
+	var hub: Vector3 = target.global_position
+	var out := Vector3(ball.x - hub.x, 0.0, ball.z - hub.z)
+	var far := out.length()
+	out = out / far if far > 0.5 else Vector3.RIGHT
+	var job: String = boss.job()
+	_goal = job
+	var wide := hub + out.rotated(Vector3.UP, 0.5) * 22.0
+	wide.y = boss.ground_height_at(wide) + 1.0
+	match job:
+		"mind_dodge":
+			_act(wide, target, delta)
+		"mind_weight":
+			_harpoon_hand(boss.weight_ready(), delta)
+			_act(wide, boss.weight_ready(), delta)
+		"mind_behind":
+			var facing: Vector3 = boss.gloves.facing
+			var way := 1.0 if facing.signed_angle_to(out, Vector3.UP) >= 0.0 else -1.0
+			_act(hub + out.rotated(Vector3.UP, way * 0.9) * 12.0 + Vector3.UP, target, delta)
+		_:
+			_act(hub, target, delta, target)
+			if job == "mind_over" and far < 14.0:
+				if game.player.state.on_floor():
+					source.press["jump_pressed"] = true
+				source.hold["jump_held"] = far > 5.0
+				if far <= 5.0:
+					source.hold["brake_held"] = true
 
 
 func _open_part(boss) -> Node3D:
@@ -3508,97 +3531,6 @@ func _fight_part(part: Node3D, delta: float) -> void:
 	_weak_warden = part
 	_harpoon_hand(part, delta)
 	_act(part.global_position, part, delta, part)
-
-
-func _open_hand(boss, delta: float) -> Node3D:
-	if boss.get("weak") == null or not boss.weak.active() or not _kit("weak_points") or not (boss.get("hands") is Array):
-		_hand_weak_seen = 0
-		return null
-	var chosen: Node3D = null
-	for h in boss.hands:
-		if is_instance_valid(h) and not (h.has_method("is_dead") and h.is_dead()) and h.has_method("braced") and h.braced():
-			chosen = h
-			break
-	if chosen == null:
-		_hand_weak_seen = 0
-		return null
-	var atk := int(boss.get("attack_count")) if boss.get("attack_count") != null else 0
-	var key: int = chosen.get_instance_id() * 31 + atk / 2
-	if key != _hand_weak_seen:
-		_hand_weak_seen = key
-		_hand_weak_age = 0.0
-		_hand_weak_roll = fposmod(absf(sin(float(key + int(rng.seed)) * 12.9898) * 43758.5453), 1.0)
-	_hand_weak_age += delta
-	return chosen if weak_point_go(band.name if band != null else "expert", _hand_weak_age, _hand_weak_roll) else null
-
-
-func _fight_mind_hand(hand: Node3D, delta: float) -> void:
-	_goal = "mind hand"
-	_weak_go = true
-	_weak_warden = hand
-	if not game.player.kit.hooked and _cast_slot == 3:
-		_cast_phase = ""
-	_harpoon_hand(hand, delta)
-	_act(hand.global_position, hand, delta, null)
-	source.hold.erase("fire_held")
-	source.press.erase("fire_pressed")
-	source.press.erase("ultimate_pressed")
-
-
-func _open_seat(boss) -> int:
-	if not _weak_go or not boss.has_method("seat_position") or not boss.has_method("weak_open"):
-		return -1
-	var open: Array = boss.weak_open()
-	if open.is_empty() or not String(open[-1]).begins_with("seat_"):
-		return -1
-	return int(String(open[-1]).substr(5))
-
-
-func _fight_mind_seat(boss, target: Node3D, seat_k: int, delta: float) -> void:
-	var seat_at: Vector3 = boss.seat_position(seat_k)
-	_goal = "seat %d" % seat_k
-	var out_dir := Vector3(seat_at.x - target.global_position.x, 0.0, seat_at.z - target.global_position.z)
-	out_dir = out_dir.normalized() if out_dir.length() > 0.05 else Vector3.RIGHT
-	var ball: Vector3 = game.player.ball_position()
-	var rel := Vector3(ball.x - target.global_position.x, 0.0, ball.z - target.global_position.z)
-	var hooked_to_warden: bool = game.player.kit.hooked and game.player.kit.anchor_body == target
-	var dot_val: float = (rel / rel.length()).dot(out_dir) if rel.length() > 0.5 else 1.0
-	var aligned: bool = dot_val >= (0.15 if hooked_to_warden else 0.70)
-	var plate_live := false
-	var active_haz: Array = boss.active_hazards() if boss.has_method("active_hazards") else []
-	for h in active_haz:
-		if is_instance_valid(h) and String(h.get("attack_id")).begins_with("mind_plate") and not h.is_done():
-			plate_live = true
-			break
-	if plate_live or not aligned:
-		if hooked_to_warden:
-			source.press["harpoon_released"] = true
-		var stage_pt: Vector3 = target.global_position + out_dir * 9.0
-		stage_pt.y = boss.ground_height_at(stage_pt) + 1.0
-		for r in [11.0, 15.0, 7.5, 19.0]:
-			var cand: Vector3 = target.global_position + out_dir * r
-			cand.y = boss.ground_height_at(cand) + 1.0
-			var clear := true
-			for h in active_haz:
-				if is_instance_valid(h) and h.has_method("is_done") and not h.is_done() and h.has_method("contains") and h.contains(cand):
-					clear = false
-					break
-			if clear:
-				stage_pt = cand
-				break
-		_act(stage_pt, target, delta, null)
-		if _cast_phase == "":
-			source.hold.erase("fire_held")
-			source.press.erase("fire_pressed")
-		return
-	_weak_warden = target
-	if not game.player.kit.hooked and _cast_slot == 3:
-		_cast_phase = ""
-	_harpoon_hand(target, delta)
-	_act(seat_at, target, delta, target)
-	if not game.player.kit.hooked and _cast_phase == "":
-		source.hold.erase("fire_held")
-		source.press.erase("fire_pressed")
 
 
 static func weak_point_go(band_name: String, opened_age: float, roll: float) -> bool:

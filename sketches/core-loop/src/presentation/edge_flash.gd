@@ -33,12 +33,12 @@ func _init() -> void:
 	set_process(false)
 
 
-# A wider `band` also draws a longer-lived, larger notch.
-func flash(toward: Vector2, tint: Color, strength: float, seconds: float, band := BAND) -> void:
+# `notch` scales the wedge on the side it came from, and how long that stays.
+func flash(toward: Vector2, tint: Color, strength: float, seconds: float, band := BAND, notch := 1.0) -> void:
 	direction = toward.normalized() if toward.length() > 0.01 else Vector2.ZERO
 	color = tint
 	_band = band
-	_notch_scale = band / BAND
+	_notch_scale = notch
 	_peak = clampf(strength * minf(flash_scale, FlashGuard.info(1.0)), 0.0, 1.0)
 	_life = maxf(0.05, seconds)
 	_left = _life
