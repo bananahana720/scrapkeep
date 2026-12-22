@@ -1,14 +1,17 @@
 extends Control
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 
 # A tint along all four sides on the player's own heavy hits. A blow that lands on the ball shows on
-# the ball (hit_scrape.gd), never here.
+# the ball (hit_scrape.gd), never here. Orange and red at the edge of the picture would mean "you lost
+# health", so no caller picks the colour.
+const ACCENT := Palette.LEDGER_CREAM
 const BAND := 0.1
 const ACCENT_BAND := 0.08
 
-var color := Color.RED
+var color := ACCENT
 var alpha := 0.0
 var flash_scale := 1.0
 var _band := BAND
@@ -24,11 +27,11 @@ func _init() -> void:
 	set_process(false)
 
 
-func pulse_rim(tint: Color, strength: float, seconds: float, band := ACCENT_BAND) -> void:
+func pulse_rim(strength: float, seconds: float, band := ACCENT_BAND) -> void:
 	var next_peak := clampf(strength * minf(flash_scale, FlashGuard.info(1.0)), 0.0, 1.0)
 	if next_peak <= 0.001:
 		return
-	color = tint
+	color = ACCENT
 	_band = clampf(band, 0.04, BAND)
 	_peak = next_peak
 	_life = maxf(0.05, seconds)

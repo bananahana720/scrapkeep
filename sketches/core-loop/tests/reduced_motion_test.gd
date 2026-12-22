@@ -45,7 +45,7 @@ func _run() -> void:
 	_t.near("RM-1 shake amplitude is the full shake", cam.shake_amplitude(), 0.8)
 	var full_punch: float = cam._punch
 	_t.near("RM-1 FOV punch is the full punch", full_punch, 6.0)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
+	edge.pulse_rim(0.8, 0.4)
 	var full_flash: float = edge.alpha
 	_t.near("RM-1 flash alpha is the full strength", full_flash, 0.8)
 
@@ -73,7 +73,7 @@ func _run() -> void:
 	_t.near("RM-4 shake amplitude is 0", cam.shake_amplitude(), 0.0)
 	_t.near("RM-4 FOV punch is 0", cam._punch, 0.0)
 	_t.near("RM-4 kick is 0", cam._kick.length(), 0.0)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
+	edge.pulse_rim(0.8, 0.4)
 	_t.check("RM-4 flash alpha is at most a quarter of normal", edge.alpha <= full_flash * 0.25 + 0.0001 and edge.alpha > 0.0, "%f vs %f" % [edge.alpha, full_flash])
 	_t.near("RM-4 enemy idle motion is off", EnemyMotion.motion_scale, 0.0)
 

@@ -77,13 +77,13 @@ func _sites() -> void:
 
 	# RF-4: the edge tint keeps the information share, still visible.
 	_game.set_reduce_flashes(false)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
+	edge.pulse_rim(0.8, 0.4)
 	var full: float = edge.alpha
 	_game.set_reduce_flashes(true)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
+	edge.pulse_rim(0.8, 0.4)
 	_t.near("RF-4 the edge tint keeps the information share", edge.alpha, full * FlashGuard.INFO_SHARE)
 	_game.set_reduced_motion(true)
-	edge.pulse_rim(Color.RED, 0.8, 0.4)
+	edge.pulse_rim(0.8, 0.4)
 	_t.check("RF-4 with reduced motion too, the lower share wins and it still shows", absf(edge.alpha - full * SettingsStore.REDUCED_FLASH) < 0.001 and edge.alpha > 0.1, "%f" % edge.alpha)
 	_game.set_reduced_motion(false)
 

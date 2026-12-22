@@ -387,7 +387,7 @@ func _escalate_heavy_stop(base_ms: float) -> float:
 	return clampf(maxf(base_ms, HEAVY_STOP_FLOOR_MS) * mult, HEAVY_STOP_FLOOR_MS, HEAVY_STOP_CAP_MS)
 
 
-func _rim_flash(tint: Color, scale := 1.0) -> void:
+func _rim_flash(scale := 1.0) -> void:
 	if _reduced_motion or shake_scale <= 0.0:
 		return
 	var preset := punch_preset()
@@ -396,7 +396,7 @@ func _rim_flash(tint: Color, scale := 1.0) -> void:
 		return
 	_log_push(hook_log, ["rim_flash", punch_mode()])
 	if vfx != null and vfx.edge != null and vfx.edge.has_method("pulse_rim"):
-		vfx.edge.pulse_rim(tint, strength, float(preset["rim_s"]))
+		vfx.edge.pulse_rim(strength, float(preset["rim_s"]))
 
 
 func squash(amount: float, axis: Vector3) -> void:
@@ -446,7 +446,7 @@ func _on_slammed(_at: Vector3, strength: float, _flatness: float) -> void:
 	rumble("slammed", minf(strength, 1.0))
 	_camera("kick", "slammed", Vector3.DOWN, (0.38 + 0.38 * minf(strength, 1.5)) * float(preset["bump_kick"]) * couple)
 	_camera("punch_fov", "slammed", Vector3.ZERO, -4.6 * minf(strength, 1.5) * float(preset["impact_zoom_mult"]), float(preset["fov_snap_s"]))
-	_rim_flash(Palette.AMBER, clampf(strength, 0.5, 1.2))
+	_rim_flash(clampf(strength, 0.5, 1.2))
 
 
 func _process(delta: float) -> void:
@@ -750,8 +750,7 @@ func _flush_weighed() -> Dictionary:
 	if float(out["stop"]) >= 25.0:
 		if float(out["stop"]) < 55.0:
 			out["stop"] = _escalate_heavy_stop(float(out["stop"]))
-		var rim_tint: Color = Palette.BRASS if String(out["fact"]) in ["posture_break", "boss_defeated"] else Palette.AMBER
-		_rim_flash(rim_tint, 1.0)
+		_rim_flash(1.0)
 	_weighed.clear()
 	return out
 
@@ -845,7 +844,7 @@ func _thump(at: Vector3, kick: float, dust: int, fact: String) -> void:
 	_camera("kick", fact, along, kick * float(preset["bump_kick"]) * couple)
 	impact_zoom("enemy_rebounded" if fact == "enemy_rebounded" else "heavy")
 	squash(0.28 * float(preset["move_squash"]), along)
-	_rim_flash(Palette.AMBER, 0.85)
+	_rim_flash(0.85)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.5, EventKinds.color("landed"), dust)
 
@@ -862,7 +861,7 @@ func _on_weak_point(_point_id: String) -> void:
 	_camera("kick", "boss_weak_point_hit", Vector3.DOWN, 0.28 * float(punch_preset()["bump_kick"]))
 	impact_zoom("boss_weak_point_hit")
 	rumble("boss_weak_point_hit")
-	_rim_flash(Palette.BRASS, 0.95)
+	_rim_flash(0.95)
 	request_hit_stop(_escalate_heavy_stop(stop_ms_for(30.0, true)) / 1000.0, "boss_weak_point_hit")
 
 
@@ -985,7 +984,7 @@ func _on_core(_source: String, at: Vector3, _count: int) -> void:
 	pulse(0.16)
 	impact_zoom("core_gained")
 	rumble("piece_shattered", 0.8)
-	_rim_flash(EventKinds.color("core_gained"), 0.85)
+	_rim_flash(0.85)
 	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("fountain", at + Vector3.UP * 0.6, EventKinds.color("core_gained"), int(EventKinds.juice("core_gained")["fountain"]))
 
@@ -1187,7 +1186,7 @@ func _on_redline_blast(_at: Vector3, force: float) -> void:
 	_camera("kick", "heat_blast", Vector3.DOWN, 0.42 * clampf(force / 20.0, 0.8, 1.4) * float(preset["bump_kick"]))
 	impact_zoom("heat_blast")
 	squash(0.32 * float(preset["move_squash"]), Vector3.UP)
-	_rim_flash(Palette.HAZARD, 1.0)
+	_rim_flash(1.0)
 
 
 func _wire_loop_rumble(events) -> void:

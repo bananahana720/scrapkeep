@@ -83,7 +83,7 @@ func _bench() -> void:
 		frame.apply_rects(rects)
 		for i in WARM_UP:
 			frame.apply_rects(rects)
-			frame._shapes(SCREEN)
+			frame.shapes(SCREEN)
 		var refresh: Array = []
 		var build: Array = []
 		var both: Array = []
@@ -91,7 +91,7 @@ func _bench() -> void:
 			var began := Time.get_ticks_usec()
 			frame.apply_rects(rects)
 			var mid := Time.get_ticks_usec()
-			frame._shapes(SCREEN)
+			frame.shapes(SCREEN)
 			var done := Time.get_ticks_usec()
 			refresh.append(mid - began)
 			build.append(done - mid)

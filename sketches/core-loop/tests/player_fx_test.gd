@@ -257,7 +257,7 @@ func _run() -> void:
 	_game.events.slammed.emit(ball, 1.0, 1.0)
 	t.check("a grown slam keeps the centre clear: no column", fx.spawned.get("column", 0) == columns)
 	t.check("a grown slam earns the impact frame", fx.spawned.get("impact_frame", 0) >= 1 and fx._frame.active())
-	t.check("a grown build's edge ink burns hot", fx._frame._heat > 0.9, str(fx._frame._heat))
+	t.check("a grown build's frame is the heavier one", fx._frame._heat > 0.9, str(fx._frame._heat))
 	# Colour heat, not size: the depth-4 build already runs mostly hot; a fresh pilot is cold.
 	t.check("heat is cold for a fresh pilot and mostly hot at depth 4", PlayerFx.heat_k(0.0) == 0.0
 		and PlayerFx.heat_k(PlayerFx.might_from(4, 4, 0, 0, 4)) >= 0.75, str(PlayerFx.heat_k(PlayerFx.might_from(4, 4, 0, 0, 4))))
