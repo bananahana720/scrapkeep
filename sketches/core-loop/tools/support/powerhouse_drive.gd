@@ -1,6 +1,6 @@
 extends RefCounted
 ## Drives the Dam's powerhouse the way a keyboard does: the view turns toward the next point of a
-## line at a player's rate and forward is held, with boost, jump or a slam pressed at named points.
+## line at a player's rate, forward is held and the ball strafes toward the point, with boost, jump or a slam pressed at named points.
 ## It reads what a driver would care about: speed on the way out, where the ball comes down and how
 ## long it takes to reach the Warden.
 
@@ -10,6 +10,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const TURN_RATE := 150.0
 const REACH_M := 7.0
+## A travel this far off the next point is worth a strafe.
+const STRAFE_ABOVE_DEG := 2.0
 ## The Warden hangs on the dam face here; a ball this near it has arrived.
 const WARDEN := Vector2(0.0, 590.0)
 const ARRIVED_M := 32.0
@@ -76,6 +78,13 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 			want = atan2(-velocity.x, -velocity.z)
 		game.camera.yaw = rotate_toward(game.camera.yaw, want, deg_to_rad(TURN_RATE) / rate)
 		var hold := {"move": Vector2(0, -1) if keys.has("brake") else (Vector2.ZERO if keys.has("coast") else Vector2(0, 1))}
+		# Above cruise forward adds nothing and drowns a strafe held with it, so a driver aiming
+		# somewhere lets go of forward and holds the strafe key alone.
+		var planar := Vector2(velocity.x, velocity.z)
+		if not keys.has("follow") and not keys.has("brake") and planar.length() > game.ctx.tuning.f("cruise"):
+			var off := angle_difference(atan2(-planar.x, -planar.y), atan2(-to_goal.x, -to_goal.y))
+			if absf(off) > deg_to_rad(STRAFE_ABOVE_DEG):
+				hold["move"] = Vector2(-signf(off), 0.0)
 		# Each press happens once, as the ball comes within reach of its point.
 		if to_goal.length() < float(keys.get("within", 14.0)) and not pressed.has(next):
 			pressed[next] = true
@@ -95,7 +104,7 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 		if ticks > rate:
 			out.min_mps = minf(out.min_mps, mps)
 		if ticks % (rate / 6) == 0:
-			out.trace.append([snappedf(float(ticks) / rate, 0.01), at, mps, next])
+			out.trace.append([snappedf(float(ticks) / rate, 0.01), at, mps, next, player.state.velocity])
 		# Out of the building: the first time the ball is west of its wall, south of its doors.
 		if out.exit_mps == 0.0 and at.x < 99.0 and at.z > 484.0:
 			out.exit_mps = mps
