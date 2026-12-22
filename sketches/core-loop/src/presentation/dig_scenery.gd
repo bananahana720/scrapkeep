@@ -9,6 +9,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
+const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -1551,12 +1552,12 @@ func _place_moab_struts(batches: Dictionary, sites: ParkSites) -> void:
 
 const BASALT_COLUMN_DIR := "res://assets/models/park/"
 const BASALT_COLUMN_BOUNDS := {
-	"wall_a": {"size": Vector3(16.4, 14.4, 6.2), "offset": Vector3(0.14, 5.6, 0.05)},
-	"wall_b": {"size": Vector3(20.7, 16.6, 6.5), "offset": Vector3(0.03, 6.7, -0.04)},
-	"wall_c": {"size": Vector3(14.5, 11.2, 5.9), "offset": Vector3(-0.15, 4.0, 0.03)},
-	"corner_a": {"size": Vector3(14.2, 16.4, 14.0), "offset": Vector3(3.7, 6.6, 3.7)},
-	"end_a": {"size": Vector3(13.4, 12.1, 5.9), "offset": Vector3(-0.07, 4.4, 0.0)},
-	"end_b": {"size": Vector3(15.2, 11.6, 6.2), "offset": Vector3(0.15, 4.2, -0.02)},
+	"wall_a": {"size": Vector3(32.33, 11.47, 9.65), "offset": Vector3(0.17, 3.74, -0.94)},
+	"wall_b": {"size": Vector3(39.37, 12.68, 11.83), "offset": Vector3(-0.17, 4.34, -1.24)},
+	"wall_c": {"size": Vector3(31.65, 10.87, 9.09), "offset": Vector3(-0.08, 3.44, -0.66)},
+	"corner_a": {"size": Vector3(34.50, 11.85, 13.39), "offset": Vector3(-0.04, 3.93, -2.57)},
+	"end_a": {"size": Vector3(24.17, 11.17, 8.68), "offset": Vector3(-0.15, 3.59, -0.51)},
+	"end_b": {"size": Vector3(29.39, 11.75, 10.16), "offset": Vector3(-0.05, 3.88, -1.05)},
 }
 
 
@@ -1671,6 +1672,12 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 	_scenery.add_child(col_holder)
 
 	var glance_mat := basalt_glance_material()
+	var col_mat := ShaderMaterial.new()
+	col_mat.shader = BASALT_COLUMN_SHADER
+	col_mat.set_shader_parameter("loose", false)
+	var fallen_mat := ShaderMaterial.new()
+	fallen_mat.shader = BASALT_COLUMN_SHADER
+	fallen_mat.set_shader_parameter("loose", true)
 	var packed_cache := {}
 	var load_col := func(kind: String) -> PackedScene:
 		if not packed_cache.has(kind):
@@ -1691,8 +1698,8 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 			var inst := scene.instantiate() as Node3D
 			inst.name = "BasaltWall_%d_%s" % [i, kind]
 			inst.transform = xf
-			WorldSurface.dress(inst)
 			for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+				mi.material_override = col_mat
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mi.visibility_range_end = 560.0
 				mi.visibility_range_end_margin = 40.0
@@ -1700,7 +1707,7 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 				GraphicsPreset.register_scenery(mi)
 			wall_holder.add_child(inst)
 
-		# Fallen basalt prisms seated tightly at the wall foot (visual only, world_rock_loose).
+		# Fallen basalt prisms seated tightly at the wall foot (visual only, neutral basalt shader).
 		var fallen_list: Array = spec.get("fallen", [])
 		for fi in fallen_list.size():
 			var f_entry: Array = fallen_list[fi]
@@ -1714,8 +1721,8 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 			var f_inst := f_scene.instantiate() as Node3D
 			f_inst.name = "BasaltFallen_%d_%d" % [i, fi]
 			f_inst.transform = Transform3D(Basis(Vector3.UP, f_yaw).scaled(Vector3.ONE * s), Vector3(f_at.x, sites.height(f_at) - 0.12, f_at.y))
-			WorldSurface.dress(f_inst)
 			for mi: MeshInstance3D in f_inst.find_children("*", "MeshInstance3D", true, false):
+				mi.material_override = fallen_mat
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mi.visibility_range_end = 340.0
 				mi.visibility_range_end_margin = 25.0
@@ -1733,14 +1740,14 @@ func _place_malpais_basalt(sites: ParkSites) -> void:
 		body.transform = Transform3D(col_basis, xf.origin)
 		if kind == "corner_a":
 			for arm in [
-				{"size": Vector3(13.6, 15.2, 4.4) * s, "pos": Vector3(3.8, 6.2, -0.4) * s},
-				{"size": Vector3(4.4, 15.2, 13.6) * s, "pos": Vector3(-0.4, 6.2, 3.8) * s},
+				{"size": Vector3(16.0, 11.4, 5.8) * s, "pos": Vector3(-7.6, 4.1, -1.95) * s, "yaw": -0.329},
+				{"size": Vector3(16.0, 11.4, 5.8) * s, "pos": Vector3(7.6, 4.1, -1.95) * s, "yaw": 0.329},
 			]:
 				var sh := CollisionShape3D.new()
 				var bx := BoxShape3D.new()
 				bx.size = arm["size"]
 				sh.shape = bx
-				sh.position = arm["pos"]
+				sh.transform = Transform3D(Basis(Vector3.UP, float(arm["yaw"])), arm["pos"])
 				body.add_child(sh)
 		else:
 			var bounds := basalt_column_collider_spec(spec)

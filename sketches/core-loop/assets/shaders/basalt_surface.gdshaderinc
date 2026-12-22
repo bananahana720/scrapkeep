@@ -112,41 +112,36 @@ Surface basalt_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
 	return world_finish(floor_scan, p, n, pixel, max(wet, damp * 0.75));
 }
 
-// Cold rafts of crust split above the flowing core. Glow sits strictly inside thin
-// cracks of dark black crust: brightest in the fresh break, dull red nearby, black after.
+// Cold rafts of crust split above the flowing core. Cracks are 0.08 to 0.25 m wide:
+// dull red at the rim, bright orange only at the widest breaks, crust black beside them.
 vec3 basalt_lava(vec2 p, float pixel, inout vec3 albedo, inout float roughness) {
 	vec2 uv = (p * 0.5 + 400.5) / 801.0;
 	float heat = textureLod(world_lava, uv, 0.0).r;
 	if (heat <= 0.0) { return vec3(0.0); }
 	vec2 warp = vec2(world_patch(p * 0.19), world_patch(p * 0.14 + 1.8)) - 0.5;
-	vec2 q = p + warp * 3.2 + (world_patch(p * 0.71) - 0.5) * 0.65;
+	vec2 q = p + warp * 3.1 + (world_patch(p * 0.71) - 0.5) * 0.55;
 	float distance_m = (1.0 - textureLod(world_lava, (q * 0.5 + 400.5) / 801.0, 0.0).r) * 8.0;
 	float crust = world_patch(q * 0.68) + 0.34 * world_patch(q * 2.4) + 0.14 * (world_patch(p * 5.8) - 0.5) * (1.0 - smoothstep(0.03, 0.12, pixel));
 	float chip = (world_patch(p * 3.64) - 0.5) * (1.0 - smoothstep(0.04, 0.2, pixel));
-	// Narrow crisp crack network across dark crusted channel floor (zero wide soft orange ribbons).
-	float lip = abs(distance_m + 0.72 * crust + chip * 0.10 - 1.55);
-	float rim_hot = (1.0 - smoothstep(0.008, 0.042 + pixel * 0.55, lip)) * (1.0 - smoothstep(0.14, 0.45, pixel));
-	float rim_red = (1.0 - smoothstep(0.035, 0.14 + pixel, lip)) * (1.0 - smoothstep(0.18, 0.55, pixel));
-	float split = abs(world_patch(q * 0.42) + 0.15 * crust + 0.025 * chip - 0.54);
-	float split2 = abs(world_patch(q * 0.85 + vec2(3.1, -2.4)) + 0.11 * crust - 0.52);
-	float crack_hot = max(
-		(1.0 - smoothstep(0.003, 0.011 + 0.08 * pixel, split)),
-		(1.0 - smoothstep(0.002, 0.008 + 0.07 * pixel, split2)) * 0.85
-	) * (1.0 - smoothstep(0.08, 0.28, pixel));
-	float crack_red = max(
-		(1.0 - smoothstep(0.008, 0.036 + 0.12 * pixel, split)),
-		(1.0 - smoothstep(0.006, 0.024 + 0.10 * pixel, split2)) * 0.75
-	) * (1.0 - smoothstep(0.10, 0.34, pixel));
-	float edge = 1.0 - smoothstep(1.2, 4.6, distance_m);
+	// Width variation across flow so only the widest breaks flare orange (0.08..0.25 m wide cracks).
+	float widen = 0.5 + 0.5 * sin(p.x * 0.31 + p.y * 0.23 + crust * 3.6);
+	float half_w = mix(0.04, 0.125, widen);
+	float lip = abs(distance_m + 0.72 * crust + chip * 0.08 - 1.55);
+	float rim_red = (1.0 - smoothstep(half_w * 0.45, half_w * 1.15 + pixel * 0.6, lip)) * (1.0 - smoothstep(0.16, 0.50, pixel));
+	float rim_hot = (1.0 - smoothstep(0.015, half_w * 0.42 + pixel * 0.35, lip)) * smoothstep(0.62, 0.94, widen) * (1.0 - smoothstep(0.12, 0.38, pixel));
+	float split = abs(world_patch(q * 0.42) + 0.14 * crust + 0.02 * chip - 0.54);
+	float split_w = mix(0.010, 0.028, widen);
+	float crack_red = (1.0 - smoothstep(split_w * 0.45, split_w * 1.25 + 0.08 * pixel, split)) * (1.0 - smoothstep(0.10, 0.34, pixel));
+	float crack_hot = (1.0 - smoothstep(0.004, split_w * 0.40 + 0.04 * pixel, split)) * smoothstep(0.65, 0.95, widen) * (1.0 - smoothstep(0.08, 0.24, pixel));
+	float edge = 1.0 - smoothstep(1.2, 4.4, distance_m);
 	float gate = smoothstep(0.04, 0.42, heat) * edge;
-	// Dark cooled basalt crust surrounds every glowing crack (like pahoehoe-lava-01.jpg).
-	float crust_dark = smoothstep(0.1, 0.85, edge) * (0.65 + 0.35 * smoothstep(0.25, 0.75, crust));
-	albedo *= mix(1.0, 0.18, crust_dark);
-	roughness = mix(roughness, 0.46, crust_dark * 0.75);
+	// Dark cooled black basalt crust surrounds every crack (matches lava-channel-02.jpg).
+	float near_crack = smoothstep(0.0, 0.65, max(rim_red, crack_red) + edge * 0.55);
+	albedo *= mix(1.0, 0.10, near_crack);
+	roughness = mix(roughness, 0.44, near_crack * 0.8);
 	float hot = max(rim_hot, crack_hot) * gate;
 	float dull = max(rim_red, crack_red) * gate * (1.0 - hot);
-	// Bright yellow-orange in fresh narrow break, dull deep red nearby, black cooled crust past ~1 m.
-	vec3 col_red = vec3(0.42, 0.028, 0.002);
-	vec3 col_hot = vec3(1.85, 0.46, 0.055);
+	vec3 col_red = vec3(0.55, 0.025, 0.002);
+	vec3 col_hot = vec3(1.90, 0.48, 0.045);
 	return col_red * dull + col_hot * hot;
 }
