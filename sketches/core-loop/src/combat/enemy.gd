@@ -269,6 +269,8 @@ var _release_age := -1.0
 var _idle_clock := -1.0
 var _idle_period := 0.0
 var _clips: Node
+# The crew machine that is this enemy's body, for the kinds that have one.
+var machine: Node3D
 var _clips_tried := false
 var _spec_armour := ""
 var _gait: EnemyGait
@@ -341,6 +343,17 @@ var _last_inst_energy := -1.0
 var _dressed := false
 var _ring_out_tid := -1
 var _ring_out_cached := false
+
+
+# "" when it is not attacking.
+func attack_phase_now() -> String:
+	return String(_atk.get("phase", ""))
+
+
+# How far the wind-up has come, 0 to 1.
+func attack_progress() -> float:
+	var tele = _atk.get("tele")
+	return float(tele.progress) if tele != null and is_instance_valid(tele) else float(_atk.get("progress", 1.0))
 
 
 func seated_clips() -> Node:
@@ -911,6 +924,11 @@ func _hit_light() -> float:
 	if elapsed < peak:
 		return _hit_profile.y * lerpf(0.45, 1.0, elapsed / peak)
 	return _hit_profile.y * (_flash * _hit_profile.x) / (_hit_profile.x - peak)
+
+
+# How white a hit turns it, 0 to 1.
+func crowd_flash() -> float:
+	return FlashGuard.whiten(_hit_light())
 
 
 func crowd_tint() -> Color:
@@ -1874,6 +1892,9 @@ func _update_flash(delta: float) -> void:
 
 
 func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
+	# A machine's blow is told by its pose and its lamp.
+	if machine != null:
+		return
 	var mix_amt := FlashGuard.info(STRIKE_TINT)
 	var energy := FlashGuard.spike(0.0, STRIKE_GLOW)
 	if mat == null:

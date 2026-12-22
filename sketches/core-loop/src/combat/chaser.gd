@@ -134,6 +134,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	if _mesh != null and is_instance_valid(_mesh):
 		_steers_far_mesh = _mesh
 		_mesh.rotation = Vector3.ZERO
+		if machine != null:
+			machine.settle()
 		for part_name in _pose_parts:
 			var part: Dictionary = _pose_parts[part_name]
 			if is_instance_valid(part.node):
@@ -152,6 +154,10 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_mesh.name = "ChaserBody"
 	_steers_far_mesh = _mesh
 	_visual_parent().add_child(_mesh)
+	if EnemyClips.has_machine(kind):
+		machine = EnemyClips.stand_machine(kind, _mesh, -half_height)
+		sync_shader_instances(true)
+		return
 	var arch_body := EnemyModelKit.shared_archetype_material("chaser_body", {
 		"use_vertex_color": true,
 		"mask_reaction": true,
@@ -824,6 +830,9 @@ func _pose() -> void:
 	var face: Vector3 = _flat(_vault_to - global_position) if _vaulting and tele != null else (tele.dir if tele != null else _flat_to_ball())
 	if face.length_squared() > 0.0001:
 		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-14.0 * dt))
+	if machine != null:
+		_mesh.rotation.x = _vault_tilt()
+		return
 	var shift := Vector3.ZERO
 	var pitch := 0.0
 	var flare := 0.0
@@ -882,6 +891,13 @@ func _pose() -> void:
 				node.transform = _boots.shoulders * rest if _boots != null else rest
 
 
+# A vaulting machine goes up nose first and comes down nose first.
+func _vault_tilt() -> float:
+	if not (_vaulting and state == State.LUNGE) or _dead:
+		return 0.0
+	return lerpf(deg_to_rad(24.0), deg_to_rad(-28.0), clampf(_clock / VAULT_FLIGHT, 0.0, 1.0))
+
+
 func cue_state() -> String:
 	if not body_cue_enabled or _dead:
 		return ""
@@ -910,7 +926,7 @@ func _cue_advance(delta: float) -> void:
 
 
 func _paint_cue() -> void:
-	if _flash > 0.0:
+	if _flash > 0.0 or machine != null:
 		return
 	var row := cue_state()
 	if row == "":

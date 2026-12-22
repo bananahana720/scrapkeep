@@ -103,6 +103,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_parts_off_rest = false
 	if _built:
 		_swivel.rotation = Vector3.ZERO
+		if machine != null:
+			machine.settle()
+			return
 		_parts_off_rest = true
 		_reset_parts()
 		_show_charge(0.0)
@@ -115,6 +118,12 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	shape.shape = box
 	add_child(shape)
 	_base_color = Palette.VERDIGRIS
+	if EnemyClips.has_machine(kind):
+		_swivel = Node3D.new()
+		_swivel.name = "LobberBody"
+		_visual_parent().add_child(_swivel)
+		machine = EnemyClips.stand_machine(kind, _swivel, -half_height, PI)
+		return
 	var parts := _parts()
 	_material = Palette.solid(BODY_PAINT, 0.0, false)
 	OwlSling.finish(_material, parts.finishes)
@@ -157,7 +166,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 
 func reset_for_pool() -> void:
 	_cancel_cluster()
-	_contacts.hide()
+	if _contacts != null:
+		_contacts.hide()
 	_watch_flight = 0.0
 	_muzzle_at_rest = false
 	_show_charge(0.0)
@@ -232,6 +242,8 @@ func _physics_process(delta: float) -> void:
 		_show_charge(0.0)
 		return
 	_step_attack(step_dt)
+	if machine != null:
+		return
 	if lod_tier == LodTier.NEAR and is_on_floor():
 		_contacts.project(reaction_pivot.transform * _swivel.transform * _cart.transform,
 			get_floor_normal(), OwlSling.WHEEL_LEFT, OwlSling.WHEEL_RIGHT)
@@ -587,11 +599,19 @@ func _watch_shot(landing: Vector3, duration: float) -> void:
 	_watch_flight = duration
 	_watch_landing = landing
 	_watch_launch = muzzle_point()
+	if machine != null:
+		machine.show_load(0.0)
+		return
 	_muzzle.visible = false
 
 
 func _reload() -> void:
 	var fill := smoothstep(_watch_flight, _watch_flight + RELOAD, _clock)
+	if machine != null:
+		machine.show_load(fill)
+		if fill >= 1.0:
+			_watch_flight = 0.0
+		return
 	_muzzle.visible = fill > 0.0
 	if _muzzle.visible:
 		_muzzle.scale = Vector3.ONE * fill
@@ -613,6 +633,9 @@ func _reflect_charge(value: float) -> void:
 
 
 func _show_charge(value: float) -> void:
+	if machine != null:
+		_charge_machine(value)
+		return
 	if value <= 0.0 and charge <= 0.0 and _muzzle_at_rest and _prime_cue == null:
 		if _watch_flight > 0.0:
 			_reload()
@@ -637,6 +660,17 @@ func _show_charge(value: float) -> void:
 		_muzzle_material.emission_energy_multiplier = FlashGuard.spike(0.8, 0.8 + value * 5.0)
 		_muzzle.scale = Vector3.ONE * (1.0 + value * 0.9)
 	_pose()
+
+
+func _charge_machine(value: float) -> void:
+	var was_charging := charge > 0.0
+	charge = value
+	if value <= 0.0:
+		_clear_prime_cue()
+		if _watch_flight > 0.0:
+			_reload()
+	elif not was_charging and not _cluster_active:
+		_begin_prime_cue()
 
 
 func on_struck(hit_kind: String, _part: String, _result: Dictionary) -> void:
