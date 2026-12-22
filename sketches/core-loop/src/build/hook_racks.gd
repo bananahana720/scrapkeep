@@ -6,6 +6,7 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Synergies := preload("res://src/build/synergies.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const Accretion := preload("res://src/build/accretion.gd")
@@ -383,16 +384,22 @@ func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vect
 		ctx.run.add_part(hook.row["id"], "dear_ring" if hook.row["kind"] == DEAR else "fabricator")
 
 
-# Only the hook's head, line and drive hold one part each. Everything else on the ball has room for more.
+# Only the hook's head, line and drive hold one part each, and only a part whose evolution is whole sits there.
+# Everything else on the ball has room for more.
 func _in_its_place(id: String) -> String:
-	var mut := Parts.grapple_mutation_id_of(id)
-	if mut == "":
+	var after: Array = ctx.run.parts + [id]
+	var place := _place_of(id, after)
+	if place == "":
 		return ""
 	for held: String in ctx.run.parts:
-		var other := Parts.grapple_mutation_id_of(held)
-		if other != "" and held != id and Parts.GRAPPLE_MUTATIONS[other]["swaps"] == Parts.GRAPPLE_MUTATIONS[mut]["swaps"]:
+		if held != id and _place_of(held, ctx.run.parts) == place:
 			return held
 	return ""
+
+
+static func _place_of(id: String, held: Array) -> String:
+	var mut := Parts.grapple_mutation_id_of(id)
+	return Parts.GRAPPLE_MUTATIONS[mut]["swaps"] if mut != "" and Synergies.evolution_live(id, held) else ""
 
 
 func _hang_old(hook: Hook, old: String, ball: Vector3) -> void:

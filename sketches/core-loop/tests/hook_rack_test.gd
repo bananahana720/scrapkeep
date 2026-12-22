@@ -9,13 +9,13 @@ const HookRacks := preload("res://src/build/hook_racks.gd")
 # step before the hook, at least 24 m/s, and the speed behind it. A hit never leaves slower than it came, bought or not.
 # "bare" is the same roll without a rack: rolling past a rack may not differ from it.
 # Also: price on the tag is the price paid, the second buy costs 1.6 times as much, too poor changes nothing,
-# rolling past costs nothing, a full place on the hook swaps, and a gift is free and shuts the other two.
+# rolling past costs nothing, a full place on the hook swaps, a free one beside it takes nothing away, and a gift is free and shuts the other two.
 
 const SPEED := 24.0
 const START := 24.9
-const HITS := ["buy", "poor", "repair", "swap", "dear", "gift"]
+const HITS := ["buy", "poor", "repair", "swap", "beside", "dear", "gift"]
 const RATES := [60, 90, 120]
-const CASES := ["bare", "buy", "poor", "repair", "swap", "dear", "gift", "past"]
+const CASES := ["bare", "buy", "poor", "repair", "swap", "beside", "dear", "gift", "past"]
 const AT := Vector2(-62.0, -70.0)
 const APPROACH := 14.0
 const SETTLE_S := 0.10
@@ -41,9 +41,12 @@ var _bare := {}
 var _before := 0.0
 var _heard: Array = []
 var _swap := ""
+var _other := ""
 
 
 func _initialize() -> void:
+	# The first roll after the start differs from its own repeats, so it is shown and not counted.
+	_cases.append({"hz": RATES[0], "kind": "first"})
 	for hz in RATES:
 		for kind in CASES:
 			_cases.append({"hz": hz, "kind": kind})
@@ -67,7 +70,8 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.choose_class(0)
 			_racks = _game.build.racks
 			_game.events.world_fact.connect(func(kind: String, _at: Vector3): _heard.append(kind))
-			_swap = _same_place(OLD)
+			_swap = _place_mate(OLD, true)
+			_other = _place_mate(OLD, false)
 			_phase = "settle"
 		"settle":
 			_wait += 1
@@ -92,11 +96,11 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-func _same_place(id: String) -> String:
+func _place_mate(id: String, same: bool) -> String:
 	var rows: Dictionary = HookRacks.Parts.GRAPPLE_MUTATIONS
 	var mine: Dictionary = rows[HookRacks.Parts.grapple_mutation_id_of(id)]
 	for mut in rows:
-		if rows[mut]["part_id"] != id and rows[mut]["swaps"] == mine["swaps"]:
+		if rows[mut]["part_id"] != id and (rows[mut]["swaps"] == mine["swaps"]) == same:
 			return rows[mut]["part_id"]
 	return ""
 
@@ -117,7 +121,7 @@ func _start_next() -> void:
 	_rack = null
 	_hook = null
 	match kind:
-		"bare":
+		"first", "bare":
 			pass
 		"dear":
 			_rack = _racks.hang_dear(at, facing, "hot_rivets", 1)
@@ -129,9 +133,9 @@ func _start_next() -> void:
 		_:
 			_rack = _racks.hang_shop(at, facing, 1)
 			_hook = _rack.hooks[2 if kind == "repair" else 0]
-	if kind == "swap":
+	if kind in ["swap", "beside"]:
 		run.add_part(OLD, "test")
-		_hook.row["id"] = _swap
+		_hook.row["id"] = _swap if kind == "swap" else _other
 		_hook.row["tier"] = 1
 	run.hp = run.max_hp * 0.4
 	_price = _rack.price(_hook.row) if _rack != null else 0
@@ -160,6 +164,9 @@ func _judge() -> void:
 	var kind := String(c["kind"])
 	var hz := int(c["hz"])
 	var after := _planar()
+	if kind == "first":
+		print("     %dHz first roll, not counted: %.2f -> %.2f m/s" % [hz, _before, after])
+		return
 	if kind == "bare":
 		_bare[hz] = after
 		_report("%dHz bare" % hz, _before >= SPEED, "%.2f -> %.2f m/s without a rack" % [_before, after])
@@ -180,6 +187,8 @@ func _judge() -> void:
 			ok = ok and run.cogs == _cogs - _price and absf(run.hp - minf(run.max_hp, _hp + run.max_hp * RingRows.REPAIR_SHARE)) < 0.5
 		"swap":
 			ok = ok and run.cogs == _cogs - _price and _swap in run.parts and not OLD in run.parts and _hook.part != null
+		"beside":
+			ok = ok and run.cogs == _cogs - _price and _other in run.parts and OLD in run.parts and _hook.part == null
 		"gift":
 			ok = ok and run.cogs == _cogs and "hot_rivets" in run.parts and _rack.hooks.all(func(hook) -> bool: return not hook.open)
 		"past":
