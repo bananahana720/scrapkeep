@@ -11,6 +11,7 @@ const Waking := preload("res://src/boss/waking.gd")
 const Mind := preload("res://src/boss/mind.gd")
 const Chase := preload("res://src/movement/chase_camera.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const DamVent := preload("res://src/combat/dam_vent.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Parks := preload("res://src/core/park_defs.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -109,11 +110,10 @@ func _wardens() -> void:
 		var bonus: float = {"meltdown": 2.0, "brood": 1.0, "choir": 1.5}.get(row.warden_variant, 0.0)
 		var radii := [Warden.DEFAULT_REACH, Warden.CORE_RADIUS, Warden.CORE_RADIUS + bonus, Warden.CORE_RADIUS + bonus + 0.75, Warden.CORE_RADIUS + bonus + 1.5]
 		if family == "reactor":
-			radii.append_array([Warden.DAM_VENT_RADIUS, Warden.MELTDOWN_OVERHEAT_RADIUS])
-			for lane in [Vector2(Warden.SLAG_LENGTH, Warden.SLAG_WIDTH), Vector2(Warden.MELTDOWN_JET_LENGTH, Warden.MELTDOWN_JET_WIDTH)]:
-				var jet := Telegraph.lane(_world, terrain, Threat.Type.LANE, at, Vector3.RIGHT, lane.x, lane.y)
-				_read("%s lane %s" % [row.map, lane], jet.painter(), ground)
-				jet.free()
+			radii.append(DamVent.RADIUS)
+			var jet := Telegraph.lane(_world, terrain, Threat.Type.LANE, at, Vector3.RIGHT, Warden.SLAG_LENGTH, Warden.SLAG_WIDTH)
+			_read("%s slag lane" % row.map, jet.painter(), ground)
+			jet.free()
 		for radius in radii:
 			var tone := Palette.SAND if radius == Warden.DEFAULT_REACH else Palette.HAZARD
 			var ring := Telegraph.ring(_world, terrain, Threat.Type.INSTANT, at, radius, Warden.LIFT_REACH_UP, tone)

@@ -153,6 +153,7 @@ var _gone_anchor := Vector3.ZERO
 var _pop_age := -1.0
 var _pop_at := Vector3.ZERO
 var _cable_material: StandardMaterial3D
+var _fuse_material: StandardMaterial3D
 var _bracket_material: StandardMaterial3D
 var _collar_material: StandardMaterial3D
 var _ring_material: StandardMaterial3D
@@ -167,6 +168,8 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	name = "LineView"
 	cable_solver = HarpoonPhysicsRig.CableSolver.new(SEGMENTS)
 	_cable_material = _wound_steel()
+	_fuse_material = _material()
+	_fuse_material.vertex_color_use_as_albedo = true
 	_jacket = _cable_material.albedo_texture
 	cable = _node("Cable", _cable_material)
 	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -675,6 +678,8 @@ func _swarf(mesh: ImmediateMesh, centre: Vector3, reach: float, age: float, lens
 
 
 func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
+	if cable.material_override == _fuse_material:
+		cable.material_override = _cable_material
 	var toward: Vector3 = kit.anchor if kit.hooked else (_gone_anchor if _broke_age >= 0.0 or _let_go_age >= 0.0 else centre + _dry_dir)
 	_cast_wake.visible = false
 	_swage.visible = false
@@ -761,7 +766,11 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		var pts := _solve_points(ball, cable_tip, _sag, taut)
 		if on_socket and not casting:
 			GrappleSockets.lead_over_rim(pts, kit.anchor_normal)
-		_ribbon_points(mesh, pts, cable_radius, _cable_ink)
+		var driver = kit.anchor_body.get("mount_driver") if kit.on_body and is_instance_valid(kit.anchor_body) else null
+		if not casting and driver != null and driver.has_method("line_fuse"):
+			_draw_fuse(mesh, pts, driver.line_fuse())
+		else:
+			_ribbon_points(mesh, pts, cable_radius, _cable_ink)
 		if casting:
 			_bridle_reach = 0.0
 		else:
@@ -945,7 +954,23 @@ static func _seat_fitting(fitting: MeshInstance3D, points: Array[Vector3], fract
 	fitting.visible = true
 
 
-func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null, tint := Color.WHITE) -> void:
+# Keep the fairlead, cast and sockets on the normal rig. Shape the same
+# ribbon the player is already watching, right down to its ink edge.
+func _draw_fuse(mesh: ImmediateMesh, points: Array[Vector3], fuse) -> void:
+	cable.material_override = _fuse_material
+	var side := _line_lens().global_basis.y
+	var pulse := 0.0 if MotionPrefs.reduced_motion else _clock * 20.0
+	for i in range(1, points.size() - 1):
+		var t := float(i) / (points.size() - 1)
+		if fuse.ready():
+			points[i] += side * (0.36 * sin(t * TAU * 4.0 - pulse) * sin(t * PI))
+		elif not fuse.taut:
+			points[i].y -= 1.7 * sin(t * PI)
+	var thickness: float = TAUT_RADIUS if fuse.taut or fuse.ready() else SLACK_RADIUS
+	_ribbon_points(mesh, points, thickness, _cable_ink, Color.WHITE, fuse.heat)
+
+
+func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, ink: ImmediateMesh = null, tint := Color.WHITE, heat := -1.0) -> void:
 	var lens := _line_lens()
 	var eye := lens.global_position
 	var focal := focal_px(lens)
@@ -966,11 +991,18 @@ func _ribbon_points(mesh: ImmediateMesh, points: Array[Vector3], radius: float, 
 		var dist := maxf(to_eye.length(), 0.5)
 		var pixel := dist / focal
 		var half := maxf(radius, MIN_PX * 0.5 * pixel)
+		var width := radius
+		if heat >= 0.0:
+			var front := heat - (1.0 - float(index) / (points.size() - 1))
+			var hot := EventKinds.role_color("hazard") if front > 0.06 else EventKinds.role_color("amber").lightened(0.65)
+			mesh.surface_set_color(hot if front >= 0.0 else EventKinds.role_color("live").lightened(TAUT_LIGHTEN))
+			if absf(front) < 0.055:
+				width *= 1.8
 		if ink != null:
 			if index > 0:
 				to_tip -= points[index - 1].distance_to(point)
-			var scale_px := 0.5 * pixel * radius / TAUT_RADIUS
-			half = clampf(radius, TAUT_MIN_PX * scale_px, TAUT_MAX_PX * scale_px)
+			var scale_px := 0.5 * pixel * width / TAUT_RADIUS
+			half = clampf(width, TAUT_MIN_PX * scale_px, TAUT_MAX_PX * scale_px)
 			var backing := point - (to_eye / dist) * 0.014
 			var edge := side * (half + INK_PX * pixel * minf(radius / SLACK_RADIUS, 1.0))
 			ink.surface_add_vertex(backing + edge)

@@ -33,10 +33,10 @@ const ROWS := {
 		]},
 	"flume_warden_reveal": {"priority": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
+			{"kind": "card", "at": 0.0, "for": 2.0, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Slag lane: jump it"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "card": ["MELTDOWN WARDEN", "Hook the yellow ring"]},
 		]},
 	"bowl_handoff": {"priority": 1,
 		"full": [

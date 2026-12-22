@@ -1,8 +1,12 @@
-[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
 
 [ext_resource type="Shader" path="res://assets/park/spillway_glaze.gdshader" id="1_stone"]
-[ext_resource type="Texture2D" path="res://assets/park/spillway_erosion.png" id="2_erosion"]
+[ext_resource type="Texture2D" path="res://assets/textures/pbr/nb3_w1_spillway_water_normal.png" id="3_ripple"]
+[ext_resource type="CompressedTexture2DArray" path="res://assets/textures/surfaces/works_ah.webp" id="4_ah"]
+[ext_resource type="CompressedTexture2DArray" path="res://assets/textures/surfaces/works_nr.webp" id="5_nr"]
 
 [resource]
 shader = ExtResource("1_stone")
-shader_parameter/erosion = ExtResource("2_erosion")
+shader_parameter/waves = ExtResource("3_ripple")
+shader_parameter/works_ah = ExtResource("4_ah")
+shader_parameter/works_nr = ExtResource("5_nr")

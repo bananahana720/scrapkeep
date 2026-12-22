@@ -44,6 +44,8 @@ const W1_PBR_SETS := {
 	# multiplier (dry, wet, fresh split), so each piece paints its own water line.
 	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
 }
+# The sets whose pieces are masonry or curb: they take the poured concrete, whose vertex colour keeps their paint.
+const W1_POURED_KINDS := ["dam_concrete", "dam_landmark", "concrete", "canyon_curb"]
 const W1_CONCRETE_ROWS := ["headrace", "intake_deck", "intake_chute", "gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
 const W1_CURB_ROWS := ["slot_canyon", "upper_slot", "corkscrew_slot", "fin", "spire", "pool_rock", "cliff_rooms", "viga", "trestle_hollow", "bench_run_wash", "gap_wash", "mesa_spill", "bend_return_wash", "tailwater", "eye_mouth", "the_eye", "toe_vent"]
@@ -55,6 +57,10 @@ const CONDUIT := preload("res://assets/park/spillway_conduit.tres")
 const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
+const CANAL := preload("res://assets/park/canal_lining.tres")
+const POURED := preload("res://assets/park/poured_concrete.tres")
+# Recipes whose origin is the level ground they stand on, so their concrete gets a dirty, sanded foot.
+const FOOTED := ["flume_bent_50", "flume_bent_32", "weir_gatehouse", "annex_hall", "anchor_block_16x28x8", "surge_pylon_28", "surge_pylon_48"]
 const FIELD_MATERIALS := {
 	"anchor_hoodoo": preload("res://assets/park/spillway_hoodoo.tres"),
 	"anchor_saguaro": preload("res://assets/park/spillway_saguaro.tres"),
@@ -99,16 +105,15 @@ const EXPOSED_FACES := {
 	"liner_weir_chute": LINER,
 	"liner_wasteway_chute": LINER,
 	"half_pipe_concrete": LINER,
-	"weir_apron": LINER,
+	"weir_apron": preload("res://assets/park/weir_apron.tres"),
 	"flume_intake_16": CONDUIT,
 	"flume_reach_120": CONDUIT,
 	"flume_siphon_span": CONDUIT,
 	"flume_pour_spout": CONDUIT,
-	"flume_bent_50": CONDUIT,
-	"flume_bent_32": CONDUIT,
-	"weir_gatehouse": GALLERY,
-	"annex_hall": GALLERY,
-	"intake_headworks": FOUNDRY,
+	"flume_bent_50": POURED,
+	"flume_bent_32": POURED,
+	"weir_gatehouse": POURED,
+	"annex_hall": POURED,
 	"dam_eye_chute_east": SANDSTONE,
 	"dam_eye_chute_west": SANDSTONE,
 	"dam_domes_kicker": DECK,
@@ -129,17 +134,24 @@ const EXPOSED_FACES := {
 	"dam_pipeline_bridge": FOUNDRY,
 	"dam_crest_rail": FOUNDRY,
 	"gap_work_deck": CONDUIT,
-	"surge_pylon_28": CONDUIT,
-	"surge_pylon_48": CONDUIT,
+	"surge_pylon_28": POURED,
+	"surge_pylon_48": POURED,
 	"crib_pier_28x28x6": CONDUIT,
 	"crib_pier_24x18x6": CONDUIT,
 	"crib_pier_20x28x6": CONDUIT,
 	"crib_pier_12x28x6": CONDUIT,
 	"crib_pier_24x28x20": CONDUIT,
 	"crib_wall_60x24x6": CONDUIT,
-	"anchor_block_16x28x8": CONDUIT,
+	"anchor_block_16x28x8": POURED,
 	"dam_apron_kicker": DECK,
 	"landmark_dam": preload("res://assets/park/dam_concrete.tres"),
+	"dam_intake_deck": CANAL,
+	"dam_intake_chute": CANAL,
+	"dam_headrace": CANAL,
+	"dam_headrace_step_1": CANAL,
+	"dam_headrace_step_2": CANAL,
+	"dam_headrace_drop_1": CANAL,
+	"dam_headrace_drop_2": CANAL,
 }
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
 # Each cell holds the actual silhouette and height of the rock or steel overhead.
@@ -161,7 +173,7 @@ const CROSSINGS := {
 const RELIEF := {
 	"landmark_dam": [
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574), Vector3(101.7, 21.4, 532)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
@@ -172,11 +184,7 @@ const RELIEF := {
 	],
 	"landmark_penstock_tower": [
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
-		{"path": "res://assets/models/park/spillway_pump_house.glb", "range_m": 208.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_exchanger.glb", "range_m": 252.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_reach.glb", "range_m": 370.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_trestle_springs.glb", "range_m": 373.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_sluice_race.glb", "range_m": 390.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_penstock_banks.glb", "range_m": 295.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},
@@ -219,6 +227,11 @@ uniform int kind_id = 0;
 
 varying vec3 w_pos;
 varying vec3 w_nrm;
+#ifdef RIDES_PIECE
+varying vec3 t_pos;
+varying vec3 t_nrm;
+varying mat3 t_turn;
+#endif
 
 vec3 _sample_tri_rgb(sampler2D tex, vec3 p, vec3 w) {
 	vec3 acc = vec3(0.0);
@@ -256,6 +269,11 @@ vec3 _sample_tri_nrm_delta(sampler2D tex, vec3 p, vec3 w, vec3 sn) {
 void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+#ifdef RIDES_PIECE
+	t_pos = VERTEX + float(INSTANCE_ID) * vec3(3.7, 0.0, 1.9);
+	t_nrm = NORMAL;
+	t_turn = MODEL_NORMAL_MATRIX;
+#endif
 }
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
@@ -264,14 +282,21 @@ void fragment() {
 	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
-	vec3 an = abs(wn);
+#ifdef RIDES_PIECE
+	vec3 tp = t_pos;
+	vec3 tn = normalize(t_nrm);
+#else
+	vec3 tp = wp;
+	vec3 tn = wn;
+#endif
+	vec3 an = abs(tn);
 	vec3 w = pow(an, vec3(5.0));
 	w /= max(w.x + w.y + w.z, 0.0001);
-	vec3 sn = vec3(wn.x >= 0.0 ? 1.0 : -1.0, wn.y >= 0.0 ? 1.0 : -1.0, wn.z >= 0.0 ? 1.0 : -1.0);
-	vec2 plane = w.y > 0.5 ? wp.xz : (w.x > w.z ? wp.zy : wp.xy);
-	float upright = clamp(1.0 - an.y, 0.0, 1.0);
+	vec3 sn = vec3(tn.x >= 0.0 ? 1.0 : -1.0, tn.y >= 0.0 ? 1.0 : -1.0, tn.z >= 0.0 ? 1.0 : -1.0);
+	vec2 plane = w.y > 0.5 ? tp.xz : (w.x > w.z ? tp.zy : tp.xy);
+	float upright = clamp(1.0 - abs(wn.y), 0.0, 1.0);
 	float inv_tile = 1.0 / max(tile_metres, 0.5);
-	vec3 sp = wp * inv_tile;
+	vec3 sp = tp * inv_tile;
 
 	if (kind_id == 5) {
 		float drift = TIME * max(water_flow_scale, 0.25) * 0.42;
@@ -299,6 +324,9 @@ void fragment() {
 		vec3 wn_lit = wn;
 		if (bump_fade > 0.04) {
 			vec3 bump = _sample_tri_nrm_delta(normal_tex, sp, w, sn) * (normal_strength * 0.34 * bump_fade);
+#ifdef RIDES_PIECE
+			bump = t_turn * bump;
+#endif
 			wn_lit = normalize(wn + bump);
 			NORMAL = normalize((VIEW_MATRIX * vec4(wn_lit, 0.0)).xyz);
 		}
@@ -308,7 +336,7 @@ void fragment() {
 			vc = env_compress_midtone(vc, 0.16, 0.42, 0.14);
 		}
 		vec3 alb = vc * tex_alb * tint_color.rgb;
-		float micro = env_micro_grain(wp, 1.6);
+		float micro = env_micro_grain(tp, 1.6);
 		float ao_val = 1.0;
 
 		if (kind_id == 2 || kind_id == 3) {
@@ -436,6 +464,7 @@ static var _prop_materials := {}
 static var _w1_pbr_tex := {}
 static var _w1_park_mats := {}
 static var _w1_arch_shader_cache: Shader = null
+static var _w1_riding_shader_cache: Shader = null
 static var _w1_prop_pbr_shader_cache: Shader = null
 
 
@@ -445,6 +474,7 @@ static func reset_for_tests() -> void:
 	_w1_pbr_tex.clear()
 	_w1_park_mats.clear()
 	_w1_arch_shader_cache = null
+	_w1_riding_shader_cache = null
 	_w1_prop_pbr_shader_cache = null
 	set_water_calm(false)
 
@@ -454,6 +484,26 @@ static func _w1_arch_shader() -> Shader:
 		_w1_arch_shader_cache = Shader.new()
 		_w1_arch_shader_cache.code = W1_ARCH_SHADER_CODE
 	return _w1_arch_shader_cache
+
+
+# The same finish with its maps fixed to the piece, for what swings, rolls or flies. The other one fixes them to the world.
+static func _w1_riding_shader() -> Shader:
+	if _w1_riding_shader_cache == null:
+		_w1_riding_shader_cache = Shader.new()
+		_w1_riding_shader_cache.code = W1_ARCH_SHADER_CODE.replace("shader_type spatial;", "shader_type spatial;\n#define RIDES_PIECE")
+	return _w1_riding_shader_cache
+
+
+# The finish of one named surface on a piece that may move, or null when World 1 has none of that name.
+# The poured concrete is fixed to the world, so concrete that moves wears its own maps.
+static func w1_riding_material(slot: String) -> Material:
+	var kind := "timber" if slot == "paint" else slot
+	if slot == "window_glass" or not W1_PBR_SETS.has(kind):
+		return w1_piece_material(slot)
+	var key := "riding:" + kind
+	if not _w1_park_mats.has(key):
+		_w1_park_mats[key] = _w1_set_material(kind, _w1_riding_shader())
+	return _w1_park_mats[key]
 
 
 static func _w1_prop_pbr_shader() -> Shader:
@@ -476,11 +526,19 @@ static func w1_pbr_texture(kind: String, channel: String, dir: String = W1_PBR_D
 static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	if _w1_park_mats.has(kind):
 		return _w1_park_mats[kind]
+	if kind in W1_POURED_KINDS:
+		_w1_park_mats[kind] = POURED
+		return POURED
+	_w1_park_mats[kind] = _w1_set_material(kind, _w1_arch_shader())
+	return _w1_park_mats[kind]
+
+
+static func _w1_set_material(kind: String, shader: Shader) -> ShaderMaterial:
 	var spec: Dictionary = W1_PBR_SETS.get(kind, W1_PBR_SETS["dam_concrete"])
 	var tex_key := String(spec.get("tex", "dam_concrete"))
 	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
 	var mat := ShaderMaterial.new()
-	mat.shader = _w1_arch_shader()
+	mat.shader = shader
 	mat.resource_name = "w1_" + kind
 	mat.set_shader_parameter("tint_color", spec["tint"])
 	mat.set_shader_parameter("tile_metres", float(spec["scale"]))
@@ -497,7 +555,6 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	var rough := w1_pbr_texture(tex_key, "roughness", tex_dir)
 	if rough != null:
 		mat.set_shader_parameter("rough_tex", rough)
-	_w1_park_mats[kind] = mat
 	return mat
 
 
@@ -597,10 +654,23 @@ static func dress_w1_slots(root: Node) -> void:
 				_dress_w1_slot(view, i, mat.resource_name)
 
 
+static func w1_piece_material(slot: String) -> Material:
+	if slot == "window_glass":
+		return w1_glass_material()
+	if slot == "mooring_rope":
+		return w1_rope_material()
+	if slot == "paint":
+		return w1_pbr_material("timber")
+	if W1_PBR_SETS.has(slot):
+		return w1_pbr_material(slot)
+	return null
+
+
 static func _dress_w1_slot(view: MeshInstance3D, surface: int, slot: String) -> bool:
-	if not W1_PBR_SETS.has(slot):
+	var mat := w1_piece_material(slot)
+	if mat == null or slot == "paint" or slot == "mooring_rope":
 		return false
-	view.set_surface_override_material(surface, w1_glass_material() if slot == "window_glass" else w1_pbr_material(slot))
+	view.set_surface_override_material(surface, mat)
 	return true
 
 
@@ -666,6 +736,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 			if active == SANDSTONE or active == face or slot == "slickrock" or (face != null and slot == "enamel") or (face == FOUNDRY and slot == "steel"):
 				var finish := SANDSTONE if slot == "slickrock" or active == SANDSTONE else face
 				view.set_surface_override_material(i, finish)
+				if finish == POURED and recipe in FOOTED:
+					view.set_instance_shader_parameter(&"foot_y", (row_node as Node3D).position.y)
 				if face == SANDSTONE and slot == "enamel":
 					# Leave room for the terrain's finer triangles between baked samples.
 					view.set_instance_shader_parameter(&"skin_lift", 0.065)
@@ -1116,7 +1188,7 @@ const COTTONWOOD_SIZE := 0.8		# the model stands 16.7 m; a full-size tree here, 
 const COTTONWOOD_RADIUS := 7.4		# crown of a full-size tree
 const COTTONWOOD_CROWN_M := 12.0
 const PARK_MIST_ROWS_MAX := 10
-const PARK_FACE_MIN_M := 20.0
+const PARK_SPRAY_OUT_M := 4.0
 const PARK_DRESS_BUDGET_USEC := 2000
 
 
@@ -1383,19 +1455,20 @@ static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:
 			if high - low <= 1.5:
 				trees.append({"foot": Vector3(at.x, low, at.y), "size": rng.randf_range(0.6, 1.0)})
 	var mist: Array[Transform3D] = []
-	var drops: Array = rows.filter(func(row): return row["element"] == "drop" \
-		or (row["landform"] == "dam_face" and row["element"] == "bank" and float(row["size"][1]) >= PARK_FACE_MIN_M))
-	for row in drops.slice(0, PARK_MIST_ROWS_MAX):
+	# Spray hangs at the foot of a row that water falls over, and nowhere else.
+	var falls: Array = rows.filter(func(row): return row.get("water_falls", false))
+	for row in falls.slice(0, PARK_MIST_ROWS_MAX):
 		var f := ParkSites.frame(row)
 		var foot: Vector2 = f["at"] + f["run"] * float(f["half_length"])
 		var y: float = sites.height(foot)
 		var face := Basis(Vector3.UP, ParkSites.yaw_toward(-f["run"]))
-		var across := clampf(float(f["half_width"]), 12.0, 180.0)
-		for j in 9 * ceili(across / 60.0):
-			var at := Vector3(foot.x, 0.0, foot.y) + face * Vector3(rng.randf_range(-across, across), 0.0, rng.randf_range(-2.0, 8.0))
-			at.y = y + rng.randf_range(2.0, 12.0)
+		var across := minf(float(f["half_width"]), 180.0)
+		for j in ceili(across * 0.8):
+			var at := Vector3(foot.x, 0.0, foot.y) + face * Vector3(rng.randf_range(-across, across), 0.0, rng.randf_range(-PARK_SPRAY_OUT_M, 1.0))
+			var puff_m := rng.randf_range(1.6, 3.4)
+			at.y = y + puff_m * rng.randf_range(0.3, 0.8)
 			mist.append(Transform3D(face * Basis(Vector3.BACK, rng.randf_range(-0.7, 0.7)).scaled(
-				Vector3(rng.randf_range(8.0, 18.0), rng.randf_range(5.0, 11.0), 1.0)), at))
+				Vector3(puff_m, puff_m * 0.75, 1.0)), at))
 	if not mist.is_empty():
 		var puff := QuadMesh.new()
 		puff.size = Vector2(2, 2)

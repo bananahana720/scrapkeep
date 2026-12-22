@@ -61,7 +61,9 @@ float chase_coverage(vec3 chase_eye, mat4 chase_view) {
 	float chase_aperture = mix(3.8, 1.18 * horde_sight_ball.w, chase_fraction);
 	float chase_edge = smoothstep(chase_aperture, chase_aperture + 1.35, chase_radius);
 	float chase_visible = chase_lens * mix(chase_edge, 1.0, smoothstep(0.88, 1.0, chase_fraction));
-	chase_visible = mix(1.0, chase_visible, smoothstep(-0.95, -0.45, chase_height));
+	// Ground that climbs towards the eye still lies well under the line of sight, so what counts as deck climbs too.
+	float chase_deck = -0.95 + 0.6 * max(0.95 - dot(chase_ball, chase_view[1].xyz), 0.0) * (1.0 - chase_fraction);
+	chase_visible = mix(1.0, chase_visible, smoothstep(chase_deck, chase_deck + 0.5, chase_height));
 	return min(chase_visible, chase_kept);
 }
 

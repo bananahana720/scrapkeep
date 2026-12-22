@@ -17,6 +17,11 @@ const AIM_GRACE := 0.12
 const SIGNAL_SHOW := 68.0
 const SIGNAL_HIDE := 78.0
 const SCAN_PERIOD := 0.15
+# A socket built into the works is old iron with worn signal arms; only its lens is lit, with a small halo.
+const WORKS_IRON := Color("7d6f62")
+const WORKS_SIGNAL := Color("a87f34")
+const GLOW_M := 6.0
+const WORKS_GLOW_M := 1.7
 
 var _terrain
 var _rows: Node
@@ -27,8 +32,11 @@ var _aim_left := 0.0
 var _jaw: ArrayMesh
 var _lens: ArrayMesh
 var _glow: QuadMesh
+var _works_glow: QuadMesh
 var _lit: StandardMaterial3D
 var _idle: StandardMaterial3D
+var _works_iron: StandardMaterial3D
+var _works_signal: StandardMaterial3D
 var _vane: ArrayMesh
 var _pending: Array[Node3D] = []
 var _batches: Dictionary[MultiMeshInstance3D, AABB] = {}
@@ -47,6 +55,7 @@ class Socket extends Node3D:
 	var vanes: Array[MeshInstance3D] = []
 	var lens: MeshInstance3D
 	var glow: MeshInstance3D
+	var built_in := false
 	var ready_to_catch := false
 	var travel := 0.0
 
@@ -126,8 +135,12 @@ func _add_mount(mount: Node) -> void:
 		var face := _make_face()
 		var facing := Basis(Vector3.UP, PI if side < 0.0 else 0.0)
 		face.mount = mount
+		face.built_in = true
+		face.glow.mesh = _works_glow
+		for jaw in face.jaws:
+			jaw.material_override = _works_iron
 		for hand: float in [1.0, -1.0]:
-			var vane := face.piece("VaneRight" if hand > 0.0 else "VaneLeft", _vane, _lit)
+			var vane := face.piece("VaneRight" if hand > 0.0 else "VaneLeft", _vane, _works_signal)
 			vane.visible = false
 			face.vanes.append(vane)
 		face.offset = Transform3D(facing, eye.centre + Vector3.BACK * side * eye.hub)
@@ -254,8 +267,9 @@ func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening:
 		face.ready_to_catch = active
 		face.glow.visible = active
 		face.lens.material_override = _lit if active else _idle
-		for jaw in face.jaws:
-			jaw.material_override = face.lens.material_override
+		if not face.built_in:
+			for jaw in face.jaws:
+				jaw.material_override = face.lens.material_override
 	var goal := 1.0 if active and not caught else 0.0
 	if face.travel == goal:
 		return
@@ -335,10 +349,23 @@ func _build_hardware() -> void:
 	_lit.albedo_color = Color(1.14, 1.14, 1.14)
 	_idle = _lit.duplicate()
 	_idle.albedo_color = Color(0.51, 0.51, 0.51)
+	_works_iron = _works_finish(WORKS_IRON)
+	_works_signal = _works_finish(WORKS_SIGNAL)
 	_jaw = _build_jaw()
 	_vane = _build_signal(false)
 	_lens = _build_lens()
 	_glow = _build_glow()
+	_works_glow = _glow.duplicate()
+	_works_glow.size = Vector2.ONE * WORKS_GLOW_M
+
+
+static func _works_finish(tone: Color) -> StandardMaterial3D:
+	var finish := StandardMaterial3D.new()
+	finish.cull_mode = BaseMaterial3D.CULL_DISABLED
+	finish.albedo_color = tone
+	finish.roughness = 0.78
+	finish.metallic = 0.2
+	return finish
 
 
 static func _build_signal(crown: bool) -> ArrayMesh:
@@ -378,6 +405,7 @@ static func _build_signal(crown: bool) -> ArrayMesh:
 			for strip in rim.size() - 1:
 				_quad(tool, hub + last[strip], hub + next[strip], hub + next[strip + 1], hub + last[strip + 1], [Palette.ARC, Palette.BRASS, ink, Palette.RUST][strip])
 		_quad(tool, Vector3(-0.42, -1.4, 0), Vector3(0.42, -1.4, 0), Vector3(0.62, 0.52, 0), Vector3(-0.62, 0.52, 0), ink)
+	tool.generate_normals()
 	return tool.commit()
 
 
@@ -413,6 +441,7 @@ static func _build_jaw() -> ArrayMesh:
 				var centre := next[0].lerp(next[7], 0.5)
 				for strip in colors.size():
 					_triangle(shell, centre, next[strip], next[strip + 1], Palette.BRASS)
+	shell.generate_normals()
 	return shell.commit()
 
 
@@ -450,7 +479,7 @@ static func _build_glow() -> QuadMesh:
 	material.albedo_texture = light
 	material.albedo_color = Color(0.15, 1.0, 0.88, FlashGuard.info(0.7))
 	var glow := QuadMesh.new()
-	glow.size = Vector2(6.0, 6.0)
+	glow.size = Vector2.ONE * GLOW_M
 	glow.material = material
 	return glow
 

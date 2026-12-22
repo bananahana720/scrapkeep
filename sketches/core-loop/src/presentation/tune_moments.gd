@@ -24,7 +24,7 @@ const TUNES := {
 	"event-scrap-stampede": {"hook": "event", "keys": ["scrap_stampede", "ambush_altar", "hauler_bounty"], "bpm": 150},
 	"event-surge-run": {"hook": "event", "key": "surge_run", "bpm": 150},
 	"event-hold-relay": {"hook": "event", "key": "hold_the_relay", "bpm": 140},
-	"event-flood": {"hook": "event", "keys": ["flood", "plunge_pool_flood", "west_wash_flash_flood",
+	"event-flood": {"hook": "event", "keys": ["flood", "plunge_pool_flood", "slot_flash_flood",
 		"wasteway_flash_flood", "sump_flood"], "bpm": 140},
 	"event-dust-squall": {"hook": "event", "keys": ["dust_squall", "dust_devils"], "bpm": 145},
 	"event-arena": {"hook": "activity", "keys": ["arena", "round_arena"], "bpm": 145},

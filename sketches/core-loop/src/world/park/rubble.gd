@@ -86,8 +86,10 @@ func _process(_delta: float) -> void:
 			if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 		for path in _waiting:
-			_model(path)
-			BackgroundLoads.drop(path)
+			# Held until _model has loaded it again from the cache.
+			var held := BackgroundLoads.take(path)
+			if held != null:
+				_model(path)
 		_waiting.clear()
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
