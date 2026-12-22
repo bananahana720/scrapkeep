@@ -712,6 +712,25 @@ func _step_liveliness(delta: float) -> void:
 			PilotReactions.step_driver(_pilot, delta)
 
 
+func look_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			look_dragging = event.pressed
+			look_drag(Vector2.ZERO)
+			return true
+		if look_dragging and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			look_zoom(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+			return true
+	elif event is InputEventMouseMotion and look_dragging:
+		look_drag(event.relative)
+		return true
+	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y] and absf(event.axis_value) > 0.2:
+		var push := Vector2(event.axis_value, 0.0) if event.axis == JOY_AXIS_RIGHT_X else Vector2(0.0, event.axis_value)
+		look_drag(push * 18.0)
+		return true
+	return false
+
+
 func looking() -> bool:
 	return look_dragging or _look_idle < LOOK_HOLD
 
