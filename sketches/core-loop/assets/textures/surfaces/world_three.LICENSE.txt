@@ -1,11 +1,11 @@
 world_three_ah.webp and world_three_nr.webp
-Layer 0: Poly Haven texture "marble_cliff_04", https://polyhaven.com/a/marble_cliff_04
+Layer 0: Poly Haven texture "marble_cliff_05", https://polyhaven.com/a/marble_cliff_05
 Layer 1: Poly Haven texture "marble_cliff_01", https://polyhaven.com/a/marble_cliff_01
-Layer 2: Poly Haven texture "marble_cliff_02", https://polyhaven.com/a/marble_cliff_02
-Layer 3: Poly Haven texture "marble_rock_02", https://polyhaven.com/a/marble_rock_02
-Layer 4: Poly Haven texture "sandstone_cracks", https://polyhaven.com/a/sandstone_cracks
-Layer 5: Poly Haven texture "dirt_floor", https://polyhaven.com/a/dirt_floor
-Layer 6: Poly Haven texture "dry_ground_rocks", https://polyhaven.com/a/dry_ground_rocks
-Layer 7: Poly Haven texture "sandy_gravel_02", https://polyhaven.com/a/sandy_gravel_02
+Layer 2: Poly Haven texture "rock_surface", https://polyhaven.com/a/rock_surface
+Layer 3: Poly Haven texture "mossy_rock", https://polyhaven.com/a/mossy_rock
+Layer 4: Poly Haven texture "grey_stone_path", https://polyhaven.com/a/grey_stone_path
+Layer 5: Poly Haven texture "gravel_ground_01", https://polyhaven.com/a/gravel_ground_01
+Layer 6: Poly Haven texture "grass_ground", https://polyhaven.com/a/grass_ground
+Layer 7: Poly Haven texture "rock_ground_02", https://polyhaven.com/a/rock_ground_02
 Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
 Transforms: 2K maps packed by tools/pack_surfaces.py. Colour times 0.45 + 0.55 ambient occlusion, height stretched to full range into alpha, roughness into the alpha of the OpenGL normal, WebP.

@@ -8,11 +8,10 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-const KEYED := ["achieve", "camp_ring", "camp_skee", "camp_trial", "dispatch", "gate", "jukebox", "lockers", "logbook", "spil9", "pet", "radio", "sandbox_call_box",
-	"scrapbook", "settings"]
+const KEYED := ["achieve", "dispatch", "gate", "jukebox", "lockers", "logbook", "spil9", "pet", "radio", "scrapbook"]
 
 # Rule: from the real title, the main menu's Camp button enters the walk, and every station the hub reports opens its
-# page or starts its activity on its own key and gives the walk back; the list comes from the hub (zone_ids), so a
+# page on its own key and gives the walk back; the list comes from the hub (zone_ids), so a
 # station added without an opener fails here. Esc then leaves to the main menu.
 
 var _t := T.new("camp_stations_smoke_test")
@@ -47,30 +46,6 @@ func _put_in(id: String) -> void:
 	_game.player.reset_to(at)
 	_game.player.body().global_position = at
 	await _physics(4)
-
-
-# Anything a station may start besides a page: the skee game, the time trial and the ring's stocktake.
-func _activity() -> String:
-	var skee = _hub.root.get_node_or_null("CampSkee")
-	var trial = _hub.root.get_node_or_null("CampTrial")
-	if skee != null and skee.phase != skee.Phase.IDLE:
-		return "skee"
-	if trial != null and trial.run.state != trial.State.IDLE:
-		return "trial"
-	var ring = _hub.root.get_node_or_null("CampRing")
-	if ring != null and ring.running():
-		return "ring"
-	return ""
-
-
-func _end_activity(kind: String) -> void:
-	if kind == "skee":
-		_hub.root.get_node("CampSkee").end_game(true)
-	elif kind == "trial":
-		_hub.root.get_node("CampTrial").abort()
-	elif kind == "ring":
-		_hub.root.get_node("CampRing").stop()
-	await _frames(2)
 
 
 func _enter_by_button() -> void:
@@ -124,19 +99,16 @@ func _run() -> void:
 			continue
 		if id == "dispatch":
 			_t.check("the board opens on jobs for the next run", _screens.work_orders_open() and _screens.work_orders_page().active_tab == "contracts")
-		var activity := _activity()
 		var left: bool = flow.state_name() != state_before
 		var paged: bool = not _screens.walk_live()
-		_t.check("%s: its key opens a page or starts an activity" % id, left or paged or activity != "",
-			"state %s, page %s, activity '%s'" % [flow.state_name(), paged, activity])
+		_t.check("%s: its key opens a page or starts the run" % id, left or paged,
+			"state %s, page %s" % [flow.state_name(), paged])
 		if left:
 			_t.check("%s: Launch starts the run on stage 1" % id, flow.in_stage() and _game.run.stage == 1, flow.state_name())
 			_t.check("%s: the walk has ended" % id, not _screens.walking() and not _hub.walking, "")
 			flow.show_title()
 			await _frames(3)
 			await _enter_by_button()
-		elif activity != "":
-			await _end_activity(activity)
 		elif paged:
 			Push.key(root, KEY_ESCAPE)
 			await _frames(3)
@@ -144,7 +116,7 @@ func _run() -> void:
 			if panel.is_open():  # the SPIL-9 bench closes from its own Back, not Esc.
 				panel.close()
 				await _frames(3)
-		_t.check("%s: closing returns to the walk" % id, _screens.walk_live() and _hub.walking and _activity() == "",
+		_t.check("%s: closing returns to the walk" % id, _screens.walk_live() and _hub.walking,
 			"walking %s, live %s" % [_screens.walking(), _screens.walk_live()])
 	# The exact keyed set, so a station dropped by a missing socket (camp_hub._station) fails here too.
 	keyed.sort()

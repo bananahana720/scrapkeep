@@ -18,6 +18,11 @@ const SPLIT_OFF := Vector2(0.35, 0.7)
 const RUSH_WARN := 1.5
 const RUSH_LIVE := 0.6
 const RUSH_HALF_BAND := 4.0
+const HAND_LIVE := 0.2
+const HAND_HALF := 3.0
+const SLAP_REACH := 28.0
+const LOOSE_REACH := 22.0
+const SLAP_HALF := 2.8
 const PLATE_WARN := 1.8
 const PLATE_LIVE := 1.0
 const PLATE_HALF_BAND := 4.0
@@ -104,6 +109,28 @@ static func split_lane(seed: int, ball: Vector3, center: Vector3, phase: int, ra
 	var warn := _warn(SPLIT_WARN, phase, warn_scale)
 	return [_lane_desc("split_lane", 0, center, bearing, warn, SPLIT_LIVE, radius),
 		_lane_desc("split_lane", 1, center, bearing + off, warn, SPLIT_LIVE, radius)]
+
+
+# The clock's hand comes down along the whole of its length, from the axle to the rim.
+static func hand_lane(center: Vector3, out: Vector3, reach: float, warn: float) -> Dictionary:
+	var d := _base("lane", 0, "lane", Threat.Type.LANE, warn, HAND_LIVE)
+	d["from"] = center
+	d["dir"] = out
+	d["behind"] = 0.0
+	d["ahead"] = sqrt(reach * reach - HAND_HALF * HAND_HALF)
+	d["half"] = HAND_HALF
+	return d
+
+
+# A glove slaps the floor, and the blow runs from the Mind's foot out to `reach`.
+static func glove_slap(at: Vector3, out: Vector3, warn: float, reach := SLAP_REACH) -> Dictionary:
+	var d := _base("plate", 0, "lane", Threat.Type.LANE, warn, HAND_LIVE)
+	d["from"] = at
+	d["dir"] = out
+	d["behind"] = 0.0
+	d["ahead"] = reach
+	d["half"] = SLAP_HALF
+	return d
 
 
 static func rush(_seed: int, ball: Vector3, center: Vector3, phase: int, radius := Arena.FLOOR_R, warn_scale := 1.0) -> Array:

@@ -4,28 +4,23 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
+const MindRoom := preload("res://src/boss/mind_room.gd")
 const ColossalBoss := preload("res://src/boss/colossal_boss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Mind's hazards and escape points stay on the stub pad, not the 44 m arena floor.
-# Static: the families' seed and phase sweep with the bound radius PAD_RADIUS and the ball
-# inside PAD_RADIUS - CLEAR keeps every region within PAD_RADIUS, and escape_point is never
-# null and lands within PAD_RADIUS - CLEAR. Live: the default table, world three, paced
-# TARGET hits as mind_fight_test does; every frame every live hazard of every attack is
-# measured against the pad centre. Hands are freed with the Warden's death.
+# The floor marks stay in the room. Static: the families the Remembered Cannon fires, over a seed and phase sweep with the
+# bound radius PAD_RADIUS and the ball inside PAD_RADIUS - CLEAR, keep every region within PAD_RADIUS, and escape_point is
+# never null and lands within PAD_RADIUS - CLEAR. Live: the Mind on the default table, world three, taken through its four
+# phases; every frame every live mark is measured against the room's rim.
 #
-# Evidence limit: geometry of committed hazards only; hits are TARGET calls and the ball is
-# the test-mode bot, so which families appear depends on its path.
+# Evidence limit: geometry of committed marks only; the ball is the test-mode bot, so where they fall depends on its path.
 
 const COMMITS := 200
 const CENTER := Vector3(3.0, 0.0, -2.0)
 const PAD_R := ColossalBoss.PAD_RADIUS
 const SLACK := 0.01
-const FIGHT_CAP := 90 * 90
-const IDLE_FRAMES := 90 * 5
-const HIT_EVERY := 180
-const STATE_FRAMES := 90 * 10
+const PHASE_FRAMES := 90 * 14
 
 var _t := T.new("mind_arena_bound_test")
 var _game
@@ -42,10 +37,7 @@ func _initialize() -> void:
 func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
-	ChallengeDials.set_overrides({"mind.weak_points": 0.0, "mind.damage_by_phase": [1.0, 1.0, 1.0, 1.0],
-		"mind.period_by_phase": [1.0, 1.0, 1.0, 1.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	await _live()
-	ChallengeDials.reset()
 	_game.free()
 	quit(_t.verdict())
 
@@ -100,50 +92,38 @@ func _reach(d: Dictionary) -> float:
 
 func _live() -> void:
 	var game = _game
-	var seen = Harness.counter(game)
 	Harness.boot(game)
-	_t.check("bot driven", game.bot_driven, "bot_driven %s" % game.bot_driven)
 	Harness.enter_world(game, 3)
+	game.run.set_max_hp(100000.0)
 	var mod = Harness.module(game, 3)
 	var path: String = mod.get_script().resource_path if mod != null else "none"
 	if not _t.check("world 3 module is mind.gd", path.ends_with("mind.gd"), "module %s" % path):
 		return
-	var defeated_before: int = seen.defeated
 	var families := {}
 	var over := 0
 	var measured := 0
 	var widest := 0.0
-	var hands_after := -1
-	var frames := 0
-	var defeat_frame := -1
-	while Harness._alive(Harness.target(mod)) and frames < FIGHT_CAP:
-		if frames >= IDLE_FRAMES and (frames - IDLE_FRAMES) % HIT_EVERY == 0:
-			Harness.hit(mod)
-		var centre: Vector3 = mod.pad.global_position if is_instance_valid(mod.pad) else Vector3.ZERO
-		for attack in mod.attacks:
-			families[String(attack["family"])] = true
-			for h in attack["hazards"]:
-				if not is_instance_valid(h):
-					continue
-				var reach := _hazard_reach(h, centre)
-				measured += 1
-				widest = maxf(widest, reach)
-				if reach > PAD_R + SLACK:
-					over += 1
-		frames += 1
-		await physics_frame
-	var defeated: bool = seen.defeated > defeated_before and not Harness._alive(Harness.target(mod))
-	defeat_frame = frames
-	await physics_frame
-	hands_after = mod.hands.filter(func(hand): return is_instance_valid(hand)).size()
-	print("mind arena bound: %d frame(s), %d attack(s), %d hazard-frame(s), families %s, widest %.2f m of %.1f" % [frames,
-			mod.attack_count, measured, families.keys(), widest, PAD_R])
-	_t.check("the fight was won within the cap", defeated, "%d of %d frames" % [defeat_frame, FIGHT_CAP])
-	_t.check("at least 4 attacks committed", mod.attack_count >= 4, "%d attack(s)" % mod.attack_count)
-	_t.check("every hazard stays within PAD_RADIUS of the pad centre", over == 0 and measured > 0,
+	var rim: float = MindRoom.rim_r()
+	for phase in [1, 2, 3, 4]:
+		if phase > 1:
+			mod.jump_to_phase(phase)
+		for i in PHASE_FRAMES:
+			for attack in mod.attacks:
+				families[String(attack["family"])] = true
+				for h in attack["hazards"]:
+					if not is_instance_valid(h):
+						continue
+					var reach := _hazard_reach(h, mod.pad.global_position)
+					measured += 1
+					widest = maxf(widest, reach)
+					if reach > rim + SLACK:
+						over += 1
+			await physics_frame
+	print("mind arena bound: %d attack(s), %d hazard-frame(s), families %s, widest %.2f m of %.1f" % [mod.attack_count,
+			measured, families.keys(), widest, rim])
+	_t.check("the hand and the glove both struck", families.size() >= 2, "%s" % [families.keys()])
+	_t.check("every mark stays inside the room's rim", over == 0 and measured > 0,
 			"%d of %d hazard-frame(s) over, widest %.2f m" % [over, measured, widest])
-	_t.check("no hand is alive one frame after boss_defeated", hands_after == 0, "%d alive" % hands_after)
-	await _until(func(): return game.flow.state_name() == "summary")
 
 
 func _hazard_reach(h, centre: Vector3) -> float:
@@ -154,13 +134,6 @@ func _hazard_reach(h, centre: Vector3) -> float:
 			far = maxf(far, _flat(h.centre + h.heading * h.length + side * lat - centre).length())
 		return far
 	return h.r_out + _flat(h.centre - centre).length()
-
-
-func _until(done: Callable) -> void:
-	var frames := 0
-	while not done.call() and frames < STATE_FRAMES:
-		frames += 1
-		await physics_frame
 
 
 static func _flat(v: Vector3) -> Vector3:

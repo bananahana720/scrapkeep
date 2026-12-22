@@ -1,5 +1,7 @@
 extends Node
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const SeatedPose := preload("res://src/presentation/seated_pose.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -264,7 +266,7 @@ func _exit_tree() -> void:
 			connection.bus.disconnect(connection.event, connection.callback)
 	_reaction_connections.clear()
 	_unwatch_hosts()
-	_settle_hero_loads()
+	_drop_hero_loads()
 	_clear_warden_stroke_state()
 	for rec in _players.values():
 		var pilot = rec.get("pilot")
@@ -589,7 +591,8 @@ func request_pilot_scene(pilot_id: String) -> void:
 	var path := String(PILOTS.get(pilot_id, ""))
 	if path.is_empty() or _scenes.has(path) or _pilot_loading.has(path) or AppShell.headless():
 		return
-	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+	if ResourceLoader.exists(path):
+		BackgroundLoads.request(path)
 		_pilot_loading[path] = true
 
 
@@ -599,23 +602,21 @@ func poll_pilot_scene(pilot_id: String) -> bool:
 		return true
 	if not _pilot_loading.has(path):
 		return true
-	var status := ResourceLoader.load_threaded_get_status(path)
+	var status := BackgroundLoads.status(path)
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return false
 	_pilot_loading.erase(path)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
 	return true
 
 
-func _settle_hero_loads() -> void:
+func _drop_hero_loads() -> void:
 	if _warden_loading:
 		_warden_loading = false
-		if ResourceLoader.load_threaded_get_status(WARDEN_BASE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[WARDEN_BASE] = ResourceLoader.load_threaded_get(WARDEN_BASE) as PackedScene
+		BackgroundLoads.drop(WARDEN_BASE)
 	for path: String in _pilot_loading.keys():
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		BackgroundLoads.drop(path)
 	_pilot_loading.clear()
 
 
@@ -630,10 +631,10 @@ func _clear_warden_stroke_state() -> void:
 func _packed(path: String) -> PackedScene:
 	if _pilot_loading.has(path):
 		_pilot_loading.erase(path)
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
 	elif path == WARDEN_BASE and _warden_loading:
 		_warden_loading = false
-		_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+		_scenes[path] = BackgroundLoads.take(path) as PackedScene
 	if not _scenes.has(path):
 		_scenes[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	return _scenes[path] as PackedScene
@@ -2421,6 +2422,11 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 	return {"pilot": pilot, "animator": animator}
 
 
+# Sit a fitted pilot down, as Camp does once the day's work is over.
+static func sit(pilot: Node3D, class_id: String, place: int) -> SkeletonModifier3D:
+	return SeatedPose.seat(pilot, class_id, place)
+
+
 func _pilot_table(class_id: String) -> Dictionary:
 	if _pilot_tables.has(class_id):
 		return _pilot_tables[class_id]
@@ -3002,6 +3008,20 @@ func _warden_scene(path: String) -> Node3D:
 
 
 func _dress_warden(warden) -> void:
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_pump"):
+		if not warden.has_node("FlumePump"):
+			var pump := preload("res://src/presentation/flume_pump.gd").new()
+			warden.add_child(pump)
+			warden.mount_driver.bind_pump(pump)
+			pump.build(warden)
+		return
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_winch"):
+		if not warden.has_node("GateWinch"):
+			var winch := preload("res://src/presentation/dam_winch.gd").new()
+			warden.add_child(winch)
+			warden.mount_driver.bind_winch(winch)
+			winch.build(warden)
+		return
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
 		return
 	if not warden.has_method("look_node") or not warden.has_method("kit_node"):
@@ -3721,8 +3741,8 @@ func _prefetch_default_class_glbs() -> void:
 	for p in [SHELLS.get(cid, ""), PILOTS.get(cid, ""), WEAPONS.get(cid, "")]:
 		var path := String(p)
 		if path != "" and not _scenes.has(path) and not _pilot_loading.has(path) and ResourceLoader.exists(path):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_pilot_loading[path] = true
+			BackgroundLoads.request(path)
+			_pilot_loading[path] = true
 
 
 func _warm_rig_for_env() -> void:
@@ -3759,18 +3779,18 @@ func _step_prewarm() -> void:
 		if _prewarm_wait >= 0:
 			return
 		if not AppShell.headless() and not _scenes.has(WARDEN_BASE) and ResourceLoader.exists(WARDEN_BASE):
-			if ResourceLoader.load_threaded_request(WARDEN_BASE) == OK:
-				_warden_loading = true
-				return
+			BackgroundLoads.request(WARDEN_BASE)
+			_warden_loading = true
+			return
 		_begin_warden_stroke_prewarm()
 		return
 	if _warden_loading:
-		var status := ResourceLoader.load_threaded_get_status(WARDEN_BASE)
+		var status := BackgroundLoads.status(WARDEN_BASE)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		_warden_loading = false
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_scenes[WARDEN_BASE] = ResourceLoader.load_threaded_get(WARDEN_BASE) as PackedScene
+			_scenes[WARDEN_BASE] = BackgroundLoads.take(WARDEN_BASE) as PackedScene
 		_begin_warden_stroke_prewarm()
 		return
 	if not _warden_stroke_state.is_empty():
@@ -4185,22 +4205,28 @@ func _throw_warden_segment(rec: Dictionary, index: int) -> void:
 	fragment.name = "WardenFragment%d" % index
 	fragment.mesh = segment.mesh
 	for surface in segment.mesh.get_surface_count():
-		var slot := slot_of(segment.mesh, surface)
-		var key := "warden_fragment:" + slot
-		if not _materials.has(key):
-			var mat := material(slot).duplicate() as StandardMaterial3D
-			mat.emission_enabled = false
-			_materials[key] = mat
-		Palette.override_surface(fragment, surface, _materials[key])
+		var source := segment.get_active_material(surface) as BaseMaterial3D
+		if source == null:
+			source = material(slot_of(segment.mesh, surface))
+		var skin := source.duplicate() as BaseMaterial3D
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		Palette.override_surface(fragment, surface, skin)
 	add_child(fragment)
 	fragment.global_transform = segment.global_transform
 	var centre := segment.to_global(segment.mesh.get_aabb().get_center())
 	var normal: Vector3 = (centre - rec.base.global_position) * Vector3(1, 0, 1)
 	normal = normal.normalized()
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		var right := camera.global_basis.x.slide(Vector3.UP).normalized()
+		normal = (normal + right * (1.5 if right.dot(normal) >= 0.0 else -1.5)).normalized()
+	if normal.is_zero_approx():
+		normal = Vector3.RIGHT
 	var flight := {"node": fragment, "start": fragment.global_transform, "normal": normal, "centre": centre,
 		"born": Engine.get_physics_frames(), "seconds": 0.0}
 	rec.flights.append(flight)
 	fragment.set_meta("warden_flight", flight)
+	_move_warden_fragment(0.0, flight)
 	fragment.tree_exiting.connect(_clear_warden_fragment.bind(fragment), CONNECT_ONE_SHOT)
 	_warden_fragments.append(fragment)
 	if not get_tree().physics_frame.is_connected(_step_warden_fragments):
@@ -4242,7 +4268,9 @@ func _move_warden_fragment(seconds: float, flight: Dictionary) -> void:
 	pose.origin += offset - turn * offset
 	pose.basis = turn * pose.basis
 	flight.node.global_transform = pose
-	flight.node.visible = seconds < 0.18
+	var fx := preload("res://src/presentation/fx_library.gd")
+	var box: AABB = pose * flight.node.mesh.get_aabb()
+	flight.node.visible = seconds < 0.18 and fx.debris_clear(get_viewport().get_camera_3d(), box.get_center(), box.size.length() * 0.5)
 
 
 func _forget_warden(id: int) -> void:

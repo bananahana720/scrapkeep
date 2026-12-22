@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
@@ -73,6 +74,7 @@ func _run() -> void:
 	_t.check("B5 a speaker nobody drew keeps the plain bubble", _bubble.caller() == "" and not tile.visible and label.text == "nobody_drew_this: Hello."
 			and is_zero_approx(_bubble._lead), "caller '%s', label '%s', lead %.0f" % [_bubble.caller(), label.text, _bubble._lead])
 
+	ClearScreen.now(_game)
 	_bubble._exchange = [{"speaker": "Flume crew", "text": "Morning. Mind the sluice."}]
 	_bubble._exchange_index = 0
 	_bubble._show_exchange_line()

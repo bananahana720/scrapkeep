@@ -890,6 +890,8 @@ func step(delta: float) -> void:
 	if _sockets != null:
 		var seated := hooked and not casting
 		_sockets.step(delta, state, player.grapple_range(), head_pos if seated else Vector3.INF, hooked and line_view != null and line_view.has_fixed_eye())
+		if line_view != null and "ring_marks" in line_view:
+			line_view.ring_marks = _sockets.holding()
 	var span_len := fairlead.distance_to(head_pos) if line_active else 0.0
 	_pose_line(fairlead, head_pos, line_active, span_len)
 	_step_drive(delta, state, line_active, fresh_hook, fairlead.distance_to(state.anchor) if hooked else span_len)

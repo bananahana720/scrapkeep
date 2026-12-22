@@ -10,7 +10,7 @@ extends SceneTree
 # For every crib row the flume places: around its footprint, 1 m inside the edge every 2 m, the collider's flat bottom is
 # at most GAP_M over the ground (no gap a ball fits under); its collider top is where the GLB's authored top puts it;
 # and its plan footprint is the authored one. A row that is not a crib keeps its plain place (no foot_stretch).
-# Control: a planted box hung 1 m over the ground beside the coping reads as a gap, so a pass is the cribs' and not a
+# Control: a planted box hung 1 m over the ground beside the bastion reads as a gap, so a pass is the cribs' and not a
 # blind measure. The places, sizes and the ground are read from the running game.
 
 const Game := preload("res://src/game.gd")
@@ -23,7 +23,7 @@ const GAP_M := 0.25
 const INSET_M := 1.0
 const STEP_M := 2.0
 const TOP_M := 0.02
-const PLAIN := "Park_flume_ride_pier_25"
+const PLAIN := "Park_siphon_ride_pier_1"
 
 var t := T.new("park_crib_foot_test")
 var game
@@ -60,7 +60,7 @@ func _run() -> void:
 		if node.has_meta("park_recipe") and ParkRecipes.FOOTED.any(func(k): return String(node.get_meta("park_recipe")).begins_with(k)):
 			cribs.append(node)
 	t.check("the flume places its crib piers and walls", cribs.size() >= 5, "%d cribs" % cribs.size())
-	var coping: Node3D = null
+	var bastion: Node3D = null
 	for crib: Node3D in cribs:
 		var recipe := String(crib.get_meta("park_recipe"))
 		var authored := _aabb(ParkRecipes.col_faces(_scene(recipe)))
@@ -72,16 +72,16 @@ func _run() -> void:
 		t.check("%s: its top is the authored top" % crib.name, absf(placed.end.y - authored.end.y) <= TOP_M, "placed %.3f, authored %.3f" % [placed.end.y, authored.end.y])
 		t.check("%s: its plan is the authored plan" % crib.name, Vector2(placed.size.x, placed.size.z).distance_to(Vector2(authored.size.x, authored.size.z)) <= TOP_M,
 			"placed %s, authored %s" % [placed.size, authored.size])
-		if String(crib.name) == "Park_siphon_turn_coping":
-			coping = crib
-	t.check("the siphon turn coping (where the bot sat stuck) is among them", coping != null)
+		if String(crib.name) == "Park_siphon_cover_bastion":
+			bastion = crib
+	t.check("the bastion beside the siphon is among them", bastion != null)
 	var plain: Array = game.find_children(PLAIN, "Node3D", true, false)
 	t.check("a row that is not a crib keeps its plain place", plain.size() == 1 and not (plain[0] as Node).has_meta("foot_stretch"), str(plain))
 
 	_check_foot_fit_math()
 
-	if coping != null:
-		var c: Vector3 = coping.global_position + coping.global_basis.x * 12.0
+	if bastion != null:
+		var c: Vector3 = bastion.global_position + bastion.global_basis.x * 12.0
 		var g: float = terrain.height(c.x, c.z)
 		var hung := StaticBody3D.new()
 		var shape := CollisionShape3D.new()

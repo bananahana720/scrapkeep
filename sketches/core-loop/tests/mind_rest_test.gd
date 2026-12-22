@@ -1,0 +1,134 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const MindRest := preload("res://src/boss/mind_rest.gd")
+const T := preload("res://tests/support/t.gd")
+
+# The end of the Mind is played through: the ball keeps its way and answers its player, four gloves come down one after
+# the other, the light goes with them and comes back, and only then is the victory shown.
+#
+# The band plays headless too, so in the fall the gloves come down on its stops; _clock() holds the time they keep
+# without one. What the stops sound like is not checked here.
+
+var _t := T.new("mind_rest_test")
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	for rate in [60, 90, 120]:
+		_clock(rate)
+	await _win(_fall)
+	await _win(_at_the_wall)
+	quit(_t.verdict())
+
+
+func _win(then: Callable) -> void:
+	var game := Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	game.player.source = Intent.Scripted.new()
+	game.flow.victory_lap = false
+	Harness.boot(game)
+	Harness.enter_world(game, 3)
+	game.run.set_max_hp(100000.0)
+	var mod = Harness.module(game, 3)
+	for i in 300:
+		await physics_frame
+	_t.check("no landmark hum beats under the fight", game.audio().engine.landmark_hum_held)
+	mod.jump_to_phase(4)
+	for i in 200:
+		await physics_frame
+	await Harness.fight(game, mod, 2000)
+	await then.call(game, mod)
+	game.free()
+
+
+func _clock(rate: int) -> void:
+	var rest := MindRest.new()
+	rest.begin([] as Array[float])
+	var started := []
+	var worst := 1.0
+	while rest.clock < 6.0:
+		var before := rest.red()
+		for k in rest.step(1.0 / rate):
+			started.append([k, snappedf(rest.clock, 0.05)])
+		worst = maxf(worst, rest.red() - before + 1.0)
+	_t.eq("%d Hz: four gloves start down in turn" % rate, started.map(func(s): return s[0]), [0, 1, 2, 3])
+	_t.check("%d Hz: the light only ever goes down, to nothing" % rate, is_equal_approx(worst, 1.0) and is_zero_approx(rest.red()), "%.3f %.3f" % [worst, rest.red()])
+	_t.check("%d Hz: the hands stand still and the sky is back" % rate, is_zero_approx(rest.turning()) and is_equal_approx(rest.sky(), 1.0))
+	rest.begin([1.2, 1.9, 2.6, 3.3] as Array[float])
+	_t.eq("%d Hz: the gloves land on the band's stops" % rate, rest.lands, [1.2, 1.9, 2.6, 3.3])
+
+
+func _fall(game, mod) -> void:
+	var player = game.player
+	var hub: Vector3 = mod.pad.global_position
+	# A roll along the way the camera looks, past the machine and the post, for as long as the floor is.
+	var ahead: Vector3 = mod.looking()
+	var from := ahead.cross(Vector3.UP) * 20.0 - ahead * 26.0
+	player.reset_to(mod.drop_point(hub.x + from.x, hub.z + from.z, game.tuning.RADIUS), ahead * 8.0)
+	player.source.hold = {"move": Vector2(0.0, 1.0)}
+	var seconds := 0.0
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var slowest := INF
+	var landed := []
+	var reds := []
+	mod.gloves.landed.connect(func(_at: Vector3): landed.append(snappedf(mod.rest.clock, 0.01)); reds.append(snappedf(mod.rest.red(), 0.01)))
+	var held := 0.0
+	var wind := 0.0
+	var held_until := 0.0
+	var way: Vector3 = Vector3.ZERO
+	while game.flow.state_name() == "victory" and seconds < 8.0:
+		await physics_frame
+		seconds += tick
+		if seconds > 0.2 and game.flow.hands_on():
+			slowest = minf(slowest, player.planar_velocity().length())
+		if mod.rest.offering() and held == 0.0:
+			held = seconds
+		if wind == 0.0 and game.audio().weather_bed() == mod.WIND:
+			wind = mod.rest.clock - mod.rest.lands[-1]
+		if game.flow.hands_on():
+			held_until = seconds
+			way = player.planar_velocity()
+	print("mind rest: landed %s, red %s, held out %.2f, ball's own until %.2f, over at %.2f, slowest %.1f, last way %s" % [landed, reds, held, held_until, seconds, slowest, way])
+	_t.eq("four gloves come down", landed.size(), 4)
+	_t.check("the wind comes back when the last glove is down, and not before", wind > 0.0 and wind < 0.3, "%.2f s after it" % wind)
+	for k in range(1, landed.size()):
+		_t.check("glove %d lands well after the one before" % k, landed[k] - landed[k - 1] > 0.5, "%s" % [landed])
+	_t.check("the whole of it takes 4 to 6 s", seconds >= 4.0 and seconds <= 6.0, "%.2f s" % seconds)
+	_t.check("the ball is the player's until the victory is shown", held_until >= seconds - 0.4, "%.2f of %.2f s" % [held_until, seconds])
+	_t.check("and never stops", slowest > 5.0, "%.1f m/s" % slowest)
+	_t.check("the last glove is held out for a second or more", held > 0.0 and held_until - held >= 1.0, "%.2f to %.2f s" % [held, held_until])
+
+
+# A player who drives on into the wall still has every glove come down in the picture.
+func _at_the_wall(game, mod) -> void:
+	var player = game.player
+	var hub: Vector3 = mod.pad.global_position
+	var ahead: Vector3 = mod.looking()
+	var from := ahead * 20.0
+	player.reset_to(mod.drop_point(hub.x + from.x, hub.z + from.z, game.tuning.RADIUS), ahead * 14.0)
+	player.source.hold = {"move": Vector2(0.0, 1.0)}
+	var seen := []
+	mod.gloves.landed.connect(func(at: Vector3): seen.append(_in_picture(mod, at)))
+	var offered := false
+	var ticks := 0
+	while game.flow.state_name() == "victory" and ticks < 720:
+		await physics_frame
+		ticks += 1
+		if game.flow.hands_on() and mod.rest.offering():
+			offered = _in_picture(mod, mod.gloves.held_out().global_position)
+	_t.eq("at the wall, the falling gloves land in the picture", seen.slice(0, 3), [true, true, true])
+	_t.check("at the wall, the held out glove ends up in the picture", offered)
+
+
+func _in_picture(mod, at: Vector3) -> bool:
+	var eye: Camera3D = mod.get_viewport().get_camera_3d()
+	return eye.is_position_in_frustum(at + Vector3.UP * 1.75)

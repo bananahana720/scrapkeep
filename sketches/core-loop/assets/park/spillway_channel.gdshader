@@ -6,6 +6,7 @@ uniform sampler2D erosion : source_color, repeat_enable, filter_linear_mipmap_an
 uniform sampler2D bed : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform bool concrete = false;
 instance uniform float bank_m = 18.0;
+const float RELIEF_BIAS = 2.0;
 varying vec3 point;
 varying vec2 run;
 varying vec3 outward;
@@ -61,7 +62,14 @@ void fragment() {
 	ROUGHNESS = 0.84 - 0.21 * feed + 0.19 * (grit.r - 0.5);
 	AO = 1.0 - 0.47 * crease;
 	AO_LIGHT_AFFECT = 0.4;
-	float height = 0.069 * chips + 0.11 * crust.g + 0.04 * grit.g + 0.074 * ribs.r - 0.026 * crease;
+	// The slope below is one value per 2 x 2 pixels, so detail as fine as a pixel turns into blocks that crawl with the
+	// screen. The relief reads the same places from a mip four pixels wide.
+	float soft_ribs = texture(erosion, slip * vec2(0.165, 0.036) + 0.23 * cloud.rg, RELIEF_BIAS).r;
+	float soft_crust = texture(erosion, p * 0.093 + vec2(cloud.r, soft_ribs) * 0.17, RELIEF_BIAS).g;
+	vec2 soft_grit = texture(erosion, p.yx * 0.51, RELIEF_BIAS).rg;
+	float soft_chips = texture(bed, p * 0.117 + cloud.rg * 0.057, RELIEF_BIAS).r;
+	float soft_crease = 1.0 - smoothstep(0.23, 0.40, soft_crust + 0.29 * (soft_grit.r - 0.44));
+	float height = 0.069 * soft_chips + 0.11 * soft_crust + 0.04 * soft_grit.g + 0.074 * soft_ribs - 0.026 * soft_crease;
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
 	vec3 across = cross(dy, NORMAL);

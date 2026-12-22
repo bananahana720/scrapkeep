@@ -209,17 +209,10 @@ class Surf:
         """A small knot or cap: four sides, no base."""
         self.cone(c, r, h, 3, color, spin=rnd(seed) * math.tau)
 
-    def tuft(self, c, h, blades, color, seed):
-        for k in range(blades):
-            a = rnd(seed, k) * math.tau
-            lean = 0.25 + 0.5 * rnd(seed, k, 9)
-            ht = h * (0.6 + 0.4 * rnd(seed, k, 5))
-            base = (c[0] + 0.12 * math.cos(a), c[1], c[2] + 0.12 * math.sin(a))
-            tip = (c[0] + lean * ht * 0.5 * math.cos(a), c[1] + ht, c[2] + lean * ht * 0.5 * math.sin(a))
-            self.cone(base, 0.05, ht, 3, color)
-            for i in range(len(self.v) - 9, len(self.v)):
-                if abs(self.v[i][1] - (c[1] + ht)) < 1e-9:
-                    self.v[i] = tip
+    def scree(self, c, size, seed):
+        """One low loose stone at c, about half of `size` across."""
+        d = size * (0.42 + 0.22 * rnd(seed, 1))
+        self.chunk(c, (d, d * 0.55, d * 0.85), rnd(seed, 3) * math.tau, seed, lerp(col("sandstone"), col("cream"), rnd(seed, 4)), top=0.6)
 
 
 def tris_of(surf):
@@ -364,7 +357,7 @@ def build_kicker_d1():
             s.chunk((cx, tier * 0.34, cz), (r, 0.3, r), tier + 3 * k, 90 + tier, col("bone"), top=0.75)
     for k in range(8):
         sg = -1 if k % 2 else 1
-        s.tuft((sg * (hw + 2.4 + 1.5 * rnd(k, 8)), 0.0, 1.2 + k * 1.4), 0.9, 6, col("dry_sage" if k % 3 else "sage"), 70 + k)
+        s.scree((sg * (hw + 2.4 + 1.5 * rnd(k, 8)), 0.0, 1.2 + k * 1.4), 0.9, 70 + k)
     return s
 
 
@@ -701,7 +694,7 @@ def build_island_d1():
         x, z = (rnd(n, 11) - 0.5) * 140, I_R + (rnd(n, 12) - 0.5) * 140
         if abs(x) < 16 or math.hypot(x, z - I_R) > 80:
             continue
-        s.tuft((x, i_crown(math.hypot(x, z - I_R)), z), 1.6, 6, col("sage"), 400 + n)
+        s.scree((x, i_crown(math.hypot(x, z - I_R)), z), 1.6, 400 + n)
     return s
 
 
@@ -724,7 +717,7 @@ def build_island_d2():
         r = math.hypot(x, z - I_R)
         if abs(x) < 16 or r > 84:
             continue
-        s.tuft((x, i_crown(r), z), 0.9, 7, col("dry_sage"), 700 + n)
+        s.scree((x, i_crown(r), z), 0.9, 700 + n)
     return s
 
 
