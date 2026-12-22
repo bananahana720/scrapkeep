@@ -11,6 +11,7 @@ const DamageDoor := preload("res://src/combat/damage_door.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 
 const MODELS := "res://assets/models/world_two/%s.glb"
 const LOG_MODEL := "res://assets/models/world_two/camp_prop_crew_log.glb"
@@ -131,6 +132,8 @@ func build(fall_rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
 		_loads.append(_make(row))
 	for l in _loads:
 		_restore(l)
+	# A load can land between the camera and the pilot: it opens a window there instead of hiding them.
+	HordeCover.register_hull(self)
 
 
 func step(delta: float) -> void:

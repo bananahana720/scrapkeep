@@ -14,6 +14,7 @@ const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const PitProps := preload("res://src/world/pit_props.gd")
 const Director := preload("res://src/world/director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 const T := preload("res://tests/support/t.gd")
 
 const GROUND := "res://tests/support/pit_falls_ground.json"
@@ -67,6 +68,7 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _ticks(20)
+	await _check_cover()
 
 	for load_id in LOADS:
 		for speed: float in SPEEDS:
@@ -126,6 +128,14 @@ func _check_schema() -> void:
 	bad.fall_rows[2].typo = 1
 	var found := ParkSchema.describe(ParkSchema.validate(bad))
 	_t.check("schema refuses an unknown nest, kind and field", found.contains("nobody") and found.contains("piano") and found.contains("typo"), found)
+
+
+# The camera can end up behind what falls, so every mesh of a load has to open around the pilot.
+func _check_cover() -> void:
+	await _fresh()
+	var meshes: Array = _falls().find_children("*", "MeshInstance3D", true, false)
+	var shut := meshes.filter(func(mesh: MeshInstance3D) -> bool: return mesh.mesh != null and not mesh.is_in_group(HordeCover.HULL_GROUP))
+	_t.check("every mesh of a load opens around the pilot", not meshes.is_empty() and shut.is_empty(), "%d of %d do not" % [shut.size(), meshes.size()])
 
 
 # A crew that stands still where it is put, so the check is about what falls on it.
