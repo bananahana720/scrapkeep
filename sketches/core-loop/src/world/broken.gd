@@ -74,16 +74,20 @@ static func _part(arrays: Array, index: PackedInt32Array, material: Material) ->
 	var centre := bounds.get_center()
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	# Not every mesh made in code carries normals, colours or uvs.
+	var normals = arrays[Mesh.ARRAY_NORMAL]
 	var colours = arrays[Mesh.ARRAY_COLOR]
 	var uvs = arrays[Mesh.ARRAY_TEX_UV]
 	for i in index:
-		tool.set_normal(normals[i])
+		if normals != null and not normals.is_empty():
+			tool.set_normal(normals[i])
 		if colours != null and not colours.is_empty():
 			tool.set_color(colours[i])
 		if uvs != null and not uvs.is_empty():
 			tool.set_uv(uvs[i])
 		tool.add_vertex(points[i] - centre)
+	if normals == null or normals.is_empty():
+		tool.generate_normals()
 	tool.index()
 	var mesh := tool.commit()
 	mesh.surface_set_material(0, material)
