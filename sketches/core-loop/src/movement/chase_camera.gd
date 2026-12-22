@@ -108,6 +108,7 @@ class ChaseArm extends SpringArm3D:
 		add_child(rest)
 
 	func reset_pose(angle: float) -> void:
+		collision_mask = WORLD_BIT | CAMERA_BODY_BIT
 		rotation = Vector3(angle, 0.0, 0.0)
 		tight = 0.0
 		lift = 0.0
@@ -273,6 +274,10 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	if flat.length_squared() > 0.0001:
 		yaw = atan2(-flat.x, -flat.z)
 	pitch = pitch_value
+	# A retry or return to Camp can land before the old room gets another step.
+	_room = null
+	_room_slip = Vector3.ZERO
+	_room_wide = 0.0
 	global_position = target.shown_position() + Vector3.UP * 0.8
 	rotation = Vector3(0.0, yaw, 0.0)
 	if arm != null:
@@ -280,6 +285,7 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 		_sight.global_position = global_position
 		_sight.rotation = rotation
 		_sight_arm.reset_pose(pitch)
+		cam.sight.position = Vector3.ZERO
 		cam.sight.rotation = Vector3.ZERO
 	_sight_lead = Vector3.ZERO
 	_previous_velocity = target.state.velocity

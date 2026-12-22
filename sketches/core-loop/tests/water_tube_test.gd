@@ -203,7 +203,37 @@ func _pieces(spec: Dictionary) -> void:
 	t.eq("the park's builder makes the tube", rig.tubes.size(), 1)
 	t.check("one frame never makes more than one piece of it", had >= 6 and most == 1, "%d pieces, %d at once" % [had, most])
 	t.eq("and it is the park's row", rig.tubes[0]["spec"]["id"], spec["id"])
+	rig.finish()
+	await _retry_lens(rig, tube)
 	rig.free()
+
+
+# A retry may place the ball elsewhere before its next physics step.
+func _retry_lens(rig: Contraptions, tube: WaterTube) -> void:
+	var inside := tube.course.frame(70.0).origin
+	var events := Events.new()
+	world.add_child(events)
+	var ball := Player.new()
+	world.add_child(ball)
+	ball.setup(Tuning.new(), events, inside)
+	var lens := Chase.new()
+	world.add_child(lens)
+	lens.setup(ball, ball.tuning)
+	var step := 1.0 / Engine.physics_ticks_per_second
+	lens.set_room(tube)
+	rig.step(step, inside, Vector3.ZERO, ball.kit, false)
+	await process_frame
+	await process_frame
+	t.eq("the tube has the lens", lens.arm.collision_mask, 0)
+	rig.reset()
+	ball.reset_to(terrain.spawn_point(1))
+	lens.snap(Vector3.BACK)
+	t.check("the first retry picture uses the rock camera", lens.room() == null and lens.arm.collision_mask != 0)
+	var again := rig.step(step, inside, Vector3.ZERO, ball.kit, false)
+	t.check("the same tube can take the lens again", again.any(func(f): return f.kind == "lens_room" and f.room == tube))
+	lens.free()
+	ball.free()
+	events.free()
 
 
 func _cover(way: WaterTube.Course) -> void:

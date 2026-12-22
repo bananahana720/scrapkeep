@@ -740,6 +740,7 @@ func reset() -> void:
 	for t in tubes:
 		t["tube"].reset()
 	_slams.clear()
+	_lens_tube = null
 	_tube_ball = Vector3.INF
 	_pending_facts.clear()
 	for p in _puffs:
