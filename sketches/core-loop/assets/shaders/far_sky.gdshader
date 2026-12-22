@@ -7,6 +7,7 @@ render_mode unshaded, blend_mix, depth_draw_never, fog_disabled, shadows_disable
 uniform sampler2D sky_fine : filter_linear, repeat_enable;
 uniform vec2 wind = vec2(9.0, 4.0);
 uniform float cloud_m = 1700.0;
+global uniform vec4 cliff_cut;
 #include "res://assets/shaders/far_air.gdshaderinc"
 
 const float STOPS = 2.5;
@@ -45,5 +46,6 @@ void fragment() {
 	vec3 c = mix(one, two, smoothstep(0.0, 1.0, mix_b)) * sky_level;
 	float haze = 1.0 - smoothstep(0.0, 0.085, ray.y);
 	ALBEDO = mix(c, air_light(ray), haze);
-	ALPHA = 1.0;
+	// With the lens in the rock the sky behind (time_sky.gdshader) shows stone below the horizon.
+	ALPHA = 1.0 - cliff_cut.w * smoothstep(0.0, 0.13, -ray.y);
 }

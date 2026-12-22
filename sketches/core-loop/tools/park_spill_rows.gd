@@ -98,6 +98,9 @@ func _keep_places(map_id: String, park: Dictionary) -> void:
 			continue
 		if minf(row.size[0], row.size[2]) < PLACE_M and maxf(row.size[0], row.size[2]) < 480.0:
 			_keep_box(Vector2(row.at[0], row.at[1]), Vector2(row.size[0], row.size[2]) * 0.5 + Vector2.ONE * 4.0, row.yaw_deg)
+	# The landmark's model brings its own walls and fits the ground as the park lays it.
+	var mark: Dictionary = park.landmark
+	_keep_box(Vector2(mark.at[0], mark.at[1]), Vector2(mark.size[0], mark.size[2]) * 0.5 + Vector2.ONE * 4.0, mark.yaw_deg)
 	for lane: Dictionary in park.get("wear_rows", []):
 		_keep_line(lane.points, lane.width_m * 0.5 + 7.0)
 	for key: String in park:

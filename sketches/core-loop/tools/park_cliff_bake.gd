@@ -28,8 +28,9 @@ const TILES := 40
 # A tile this close to a line a ball takes is of the first fineness, or of the second.
 const NEAR_M := [70.0, 210.0]
 const CONCRETE := 2
-# Models that bring their own rock. The ground they stand on stays plain below them.
-const OWN_ROCK := ["landmark_sinkhole", "tailwater_window", "pit_haul_lane"]
+# Models that bring their own rock, and how many metres it runs out past the box of their row.
+# The ground they stand on stays plain below them.
+const OWN_ROCK := {"landmark_sinkhole": 10.0, "tailwater_window": 38.0, "pit_haul_lane": 28.0}
 const THREADS := 7
 const TOOL_FILES := [
 	"res://tools/park_cliff_bake.gd",
@@ -221,10 +222,10 @@ static func read_skip(dir: String) -> PackedByteArray:
 			skip[k] = 1
 	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [PARK_DIR, dir.get_file()]))
 	for row: Dictionary in park.park_rows + [park.landmark]:
-		if String(row.recipe) not in OWN_ROCK:
+		if not OWN_ROCK.has(String(row.recipe)):
 			continue
 		var side := CliffShape.SIDE - 1
-		var half := Vector2(row.size[0], row.size[2]) * 0.5
+		var half := Vector2(row.size[0], row.size[2]) * 0.5 + Vector2.ONE * float(OWN_ROCK[String(row.recipe)])
 		for k in skip.size():
 			var off := (Vector2(k % side + 0.5, k / side + 0.5) * CliffShape.STEP - Vector2.ONE * CliffShape.HALF - Vector2(row.at[0], row.at[1])).rotated(deg_to_rad(row.yaw_deg))
 			if absf(off.x) < half.x and absf(off.y) < half.y:

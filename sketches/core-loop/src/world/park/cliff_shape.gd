@@ -14,9 +14,10 @@ const TIGHT_M := 0.2
 const TIGHT_TOP_M := 5.0
 const LOOSE_TOP_M := 7.5
 # The camera keeps clear of the solid ground and knows nothing of the drawn rock. So the rock goes
-# in behind the solid as far as it likes, and hardly ever stands out before it.
-const OUT_M := 0.5
-const INWARD_M := 1.5
+# in behind the solid as far as it likes, and does not stand out before it.
+const OUT_M := 0.05
+const INWARD_M := 1.7
+const TIGHT_INWARD_M := 0.1
 const STEEP := 1.19
 const ON_WALL := 4
 const SINK_M := 0.12
@@ -120,6 +121,8 @@ class Ground extends RefCounted:
 			g.gx = _soften(g.gx)
 			g.gz = _soften(g.gz)
 		g._find_foot(steep)
+		var left_out := func(i: int, j: int) -> bool:
+			return skip[j * cells + i] != 0 and skip[(j - 1) * cells + i - 1] != 0
 		# On a wall ON_WALL, past its rim one less with every point, at its foot 1 at once.
 		g.hem.resize(n)
 		for k in n:
@@ -129,7 +132,7 @@ class Ground extends RefCounted:
 			for j in range(1, SIDE - 1):
 				for i in range(1, SIDE - 1):
 					var k := j * SIDE + i
-					if g.hem[k] != 0:
+					if g.hem[k] != 0 or left_out.call(i, j):
 						continue
 					for near: int in [k - 1, k + 1, k - SIDE, k + SIDE, k - SIDE - 1, k - SIDE + 1, k + SIDE - 1, k + SIDE + 1]:
 						if g.hem[near] != ring + 1:
@@ -148,7 +151,7 @@ class Ground extends RefCounted:
 		for j in range(1, SIDE - 1):
 			for i in range(1, SIDE - 1):
 				var k := j * SIDE + i
-				if g.hem[k] == 0 and maxi(maxi(maxi(g.hem[k - 1], g.hem[k + 1]), maxi(g.hem[k - SIDE], g.hem[k + SIDE])),
+				if g.hem[k] == 0 and not left_out.call(i, j) and maxi(maxi(maxi(g.hem[k - 1], g.hem[k + 1]), maxi(g.hem[k - SIDE], g.hem[k + SIDE])),
 						maxi(maxi(g.hem[k - SIDE - 1], g.hem[k - SIDE + 1]), maxi(g.hem[k + SIDE - 1], g.hem[k + SIDE + 1]))) >= ON_WALL - 1:
 					beside.append(k)
 		for k in beside:
@@ -537,7 +540,7 @@ func solid(y: float) -> float:
 		face = lerpf(away - out, face, _plane)
 	face += INWARD_M * loose
 	if loose < 1.0:
-		face = lerpf(away - (out - swell) * 0.5, face, loose)
+		face = lerpf(away - (out - swell) * 0.5 + TIGHT_INWARD_M, face, loose)
 	if _scar_m > 0.0:
 		var bare := _bare()
 		if bare > 0.0:

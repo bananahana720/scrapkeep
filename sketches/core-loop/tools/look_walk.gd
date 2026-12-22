@@ -194,6 +194,8 @@ func _serve(terrain) -> void:
 # snap [stop]...                  draw these stops again, or all of them
 # view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
+# hide <node name>...             takes these nodes out of the picture until "show"
+# lens                            where the lens is, how deep in the solid, what cuts the rock, which sky
 # cost <node name>...             what these nodes cost at the last stop, drawn and hidden in turn
 func _obey(order: PackedStringArray, terrain) -> String:
 	if order.is_empty():
@@ -241,11 +243,32 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain, key)
 		"roll":
 			return await _roll(order.slice(1), terrain)
+		"hide", "show":
+			var count := 0
+			for name_of in order.slice(1):
+				for node: Node3D in root.find_children(name_of, "Node3D", true, false):
+					node.visible = order[0] == "show"
+					count += 1
+			return "%s %d" % [order[0], count]
+		"lens":
+			return _lens(terrain)
 		"cost":
 			return await _cost(order.slice(1))
 		"quit":
 			return "bye"
 	return "failed: %s is not an order" % order[0]
+
+
+func _lens(terrain) -> String:
+	var lens: Camera3D = game.camera.cam
+	var eye := lens.global_position
+	var sky := root.world_3d.environment.sky if root.world_3d.environment != null else null
+	if lens.environment != null:
+		sky = lens.environment.sky
+	var paint: Material = sky.sky_material if sky != null else null
+	return "lens %.1v, %.2f over the solid, cut %s, sky %s" % [eye, eye.y - terrain.floor_height(eye.x, eye.z),
+		game.presentation.cliff_cut(),
+		paint.shader.resource_path if paint is ShaderMaterial else str(paint)]
 
 
 func _cost(names: PackedStringArray) -> String:
@@ -317,6 +340,9 @@ func _roll(row: PackedStringArray, terrain) -> String:
 	DirAccess.make_dir_absolute(folder)
 	await _place(Vector3(at.x, terrain.height(at.x, at.y) + 0.95, at.y), way, SETTLE, -0.2)
 	_hide_overlay()
+	# The place of the lens in every picture, how high it is over the solid ground,
+	# how far from the ball and how strongly the rock is cut open.
+	var lenses := []
 	for frame in int(number[4]) if number.size() > 4 else 240:
 		at += Vector2(way.x, way.z) * ROLL_SPEED / 60.0
 		var here: float = terrain.height(at.x, at.y)
@@ -328,6 +354,11 @@ func _roll(row: PackedStringArray, terrain) -> String:
 		var picture := root.get_texture().get_image()
 		picture.resize(1280, 720, Image.INTERPOLATE_BILINEAR)
 		picture.save_jpg(folder.path_join("%04d.jpg" % frame), 0.9)
+		var eye: Vector3 = game.camera.cam.global_position
+		lenses.append([frame, snappedf(eye.x, 0.01), snappedf(eye.y, 0.01), snappedf(eye.z, 0.01),
+			snappedf(eye.y - terrain.floor_height(eye.x, eye.z), 0.01), snappedf(eye.distance_to(game.player.shown_position()), 0.01),
+			snappedf(game.presentation.cliff_cut().w, 0.01)])
+	_write_json(folder.path_join("lenses.json"), {"lenses": lenses})
 	return folder
 
 
@@ -390,9 +421,13 @@ func _what(pixel: Vector2, terrain, key: String) -> String:
 		from = pose.origin
 		along = pose.basis * Vector3(offset.x, -offset.y, -1.0).normalized()
 	var found: Array[Array] = []
+	# A lens that is in the rock looks out of it first.
+	var outside: bool = from.y > terrain.height(from.x, from.z)
 	for metre in range(1, 1600):
 		var point := from + along * metre
-		if point.y < terrain.height(point.x, point.z):
+		if point.y >= terrain.height(point.x, point.z):
+			outside = true
+		elif outside:
 			found.append([float(metre), "the ground"])
 			break
 	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):

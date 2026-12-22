@@ -25,7 +25,6 @@ var shape: CliffShape
 var points := PackedVector3Array()
 var shade := PackedFloat32Array()
 var bare := PackedFloat32Array()
-var facing := PackedFloat32Array()
 var faces := PackedInt32Array()
 var corner := Vector3.ZERO
 
@@ -61,6 +60,7 @@ func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
 	if quads.is_empty():
 		return false
 	_place_points()
+	_hold_behind_ground()
 	_hold_near_ground()
 	_make_faces(quads, skirt)
 	return not faces.is_empty()
@@ -314,10 +314,10 @@ func _hold_near_ground() -> void:
 	const MOST_M := CliffShape.TIGHT_M + 0.04
 	for id in points.size():
 		var at := points[id]
-		# A point on the border of two cells is close only if it is close in both, and counts for the higher floor.
+		# A point on the border of cells is close only if it is close in all of them, and counts for the highest floor.
 		var stand := -INF
 		var close := true
-		for step: Vector2 in [Vector2(0.02, 0.02), Vector2(-0.02, -0.02)]:
+		for step: Vector2 in [Vector2(0.05, 0.05), Vector2(-0.05, 0.05), Vector2(0.05, -0.05), Vector2(-0.05, -0.05)]:
 			shape.stand_at(at.x + step.x, at.z + step.y)
 			stand = maxf(stand, shape.floor_y)
 			close = close and absf(at.y - shape.h) < MOST_M * shape.steepness
@@ -329,6 +329,16 @@ func _hold_near_ground() -> void:
 		var far := on.distance_to(at)
 		if far > MOST_M:
 			points[id] = on + (at - on) * (MOST_M / far)
+
+
+# No point stands out before the solid ground, or the camera could look into the rock from inside.
+func _hold_behind_ground() -> void:
+	for id in points.size():
+		var at := points[id]
+		shape.stand_at(at.x, at.z)
+		var out := (at.y - shape.h) / shape.steepness - CliffShape.OUT_M
+		if out > 0.0:
+			points[id] = at - Vector3(-shape.dhx, 1.0, -shape.dhz) / shape.steepness * out
 
 
 func _make_faces(quads: PackedInt32Array, skirt: bool) -> void:
@@ -407,13 +417,11 @@ static func _thin(at: PackedVector3Array, index: PackedInt32Array, error_m: floa
 func _shade(normals: PackedVector3Array) -> void:
 	shade.resize(points.size())
 	bare.resize(points.size())
-	facing.resize(points.size())
 	for p in points.size():
 		var n := normals[p]
 		shape.stand_at(points[p].x, points[p].z)
 		shape.solid(points[p].y)
 		bare[p] = shape.scar
-		facing[p] = fposmod(atan2(-shape.dhx, -shape.dhz) / TAU, 1.0)
 		var side := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
 		var up := side.cross(n)
 		var shut := 0.0
@@ -439,8 +447,7 @@ func mesh() -> ArrayMesh:
 	var colors := PackedColorArray()
 	for p in points.size():
 		local.append(points[p] - corner)
-		# In sixteenths, so that it costs little room in the file.
-		colors.append(Color(shade[p], bare[p], 0.0, snappedf(facing[p], 0.0625)) if shade[p] >= 0.0 else SKIRT)
+		colors.append(Color(shade[p], bare[p], 0.0) if shade[p] >= 0.0 else SKIRT)
 	arrays[Mesh.ARRAY_VERTEX] = local
 	# The compact format needs normals. These are the mean over the faces around a point.
 	arrays[Mesh.ARRAY_NORMAL] = _outward()

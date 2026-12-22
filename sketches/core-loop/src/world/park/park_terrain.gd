@@ -595,6 +595,8 @@ func _adopt_load(state: BuildState) -> void:
 		terrain3d.visibility_changed.connect(_show_surface)
 		_show_surface()
 	heights = state.heights
+	if _skin != null:
+		_skin.set_solid(heights)
 	holes = state.holes
 	under = state.under
 	bite_masked = state.bite_masked
