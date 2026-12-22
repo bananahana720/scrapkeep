@@ -27,7 +27,6 @@ func _run() -> void:
 		red.add_heat(Redline.HOT_AT - Redline.WARM_AT)
 		var hot_snap := red.risk_reward_snapshot()
 		t.eq("hot tier at %d Hz" % hz, String(hot_snap["tier"]), "HOT")
-		t.near("hot taken_scale 1.5x at %d Hz" % hz, float(hot_snap["taken_scale"]), 1.5, 0.001)
 		t.check("hot spend mult >= 1.25 at %d Hz" % hz, float(hot_snap["spend_mult"]) >= 1.25, str(hot_snap))
 		red.add_heat(Redline.MAX)
 		var rl_snap := red.risk_reward_snapshot()

@@ -154,7 +154,7 @@ const TRIM_DB := {
 	"dam_leaf_clunk": -10.0, "call_success": -3.0,
 	"call_ink": -6.0, "call_drop": -8.0, "heat_kettle": -9.0,
 	"overtime_offer": -8.0, "overtime_ring": -5.0, "overtime_pay": -6.0,
-	"heat_rise": -8.0, "heat_cool": -10.0, "heat_hot_hit": -6.0,
+	"heat_rise": -8.0, "heat_cool": -10.0,
 	"tele_crane_sweep": -4.0, "tele_slag_ring": -4.0, "tele_charge": -4.0, "tele_charge_wall": -4.0, "tele_eject": -4.0,
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
@@ -1475,8 +1475,6 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _heat_rise()
 		"heat_cool":
 			return _heat_cool()
-		"heat_hot_hit":
-			return _heat_hot_hit()
 		"tele_crane_sweep":
 			return _tele_crane_sweep()
 		"tele_slag_ring":
@@ -2970,11 +2968,6 @@ static func _heat_rise() -> PackedFloat32Array:
 static func _heat_cool() -> PackedFloat32Array:
 	var sweep := _fm_sweep(0.55, 700.0, 150.0, 1.5, 4.0)
 	return _mix([[sweep, 0, 0.6], [_noise(0.5, 4200.0, 900.0, 5.0, 0.01), 0, 0.3]])
-
-
-static func _heat_hot_hit() -> PackedFloat32Array:
-	return _mix([[_fm(0.3, _hz(60), 1.41, 5.0, 12.0), 0, 0.9], [_noise(0.3, 6200.0, 2600.0, 10.0, 0.002), 0, 0.5],
-		[_tone(0.14, _hz(40), _hz(36), "sine", 20.0), 0, 0.7]])
 
 
 static func _arch(buf: PackedFloat32Array, peak := 0.5) -> PackedFloat32Array:
