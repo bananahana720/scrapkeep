@@ -76,6 +76,7 @@ const GAUGE_REACH := 60.0
 const RAM_REACH := 2.8
 const SLAM_REACH := 4.5
 const THERMAL_LIFT := 34.0
+const THERMAL_RISE := 16.0
 const THERMAL_GAP := 1.5
 const WALL_REACH := 3.6
 const WALL_SPEED := 8.0
@@ -754,6 +755,7 @@ func reset() -> void:
 			child.free()
 	_thermal_quiet = 0.0
 	_glaze_quiet = 0.0
+	glazes.assign(glazes.filter(func(g: Dictionary) -> bool: return not g.has("spilt")))
 	if map.get_script().resource_path == "res://src/world/map_reach.gd":
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
@@ -966,7 +968,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base: Vector3 = t["base"]
 		if Vector2(ball.x - base.x, ball.z - base.z).length() > t["spec"]["radius"] or ball.y < base.y or ball.y > base.y + t["spec"]["height"]:
 			continue
-		facts.append({"kind": "accel", "accel": Vector3.UP * THERMAL_LIFT})
+		var lift := clampf((THERMAL_RISE - velocity.y) / maxf(delta, 0.0001), 0.0, THERMAL_LIFT)
+		facts.append({"kind": "accel", "accel": Vector3.UP * lift})
 		if _thermal_quiet <= 0.0:
 			_thermal_quiet = THERMAL_GAP
 			facts.append({"kind": "fact", "fact": "thermal_ride", "at": ball})
@@ -1301,6 +1304,13 @@ func _step_glaze_job(deadline: int) -> void:
 		# The machine frame can arrive first when the sheen spans several slices.
 		move_child(band, mini(int(_glaze_job["child_index"]), get_child_count() - 1))
 	_glaze_job.clear()
+
+
+# A slick that was not there at the start, such as spilt dye. A reset dries it up.
+func add_slick(strip: Array, push: float, cap: float) -> void:
+	var slick := _build_glaze({"strips": [strip], "push": push, "cap": cap})
+	slick["spilt"] = true
+	glazes.append(slick)
 
 
 func _on_glaze(g: Dictionary, ball: Vector3, velocity: Vector3) -> bool:

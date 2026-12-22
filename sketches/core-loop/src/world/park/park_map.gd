@@ -47,6 +47,10 @@ func _init(park_path := FIXTURE) -> void:
 	ok = true
 
 
+func air() -> Dictionary:
+	return park.get("air", {})
+
+
 func breathers() -> Array:
 	return BreatherRows.rows(title).duplicate(true) if ok else []
 
@@ -188,6 +192,9 @@ func _fill() -> void:
 		if row.has("by"):
 			site.merge({"by": row["by"], "skip": _v2(row["skip"]), "wheel": _v2(row["wheel"]), "skip_yaw_deg": float(row["skip_yaw_deg"])})
 		rescue_sites.append(site)
+		if row.has("hang"):
+			rescue_sites[-1]["hang"] = row["hang"]
+			rescue_sites[-1]["net_y"] = float(park.get("air", {}).get("net_y", -INF))
 
 	survival_sites = []
 	for row in park.get("survival_rows", []):
@@ -195,7 +202,10 @@ func _fill() -> void:
 
 	ring_spots = []
 	for row in park.get("ring_rows", []):
-		ring_spots.append({"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))})
+		var spot := {"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
+		if row.has("y"):
+			spot["y"] = float(row["y"])
+		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 
@@ -240,8 +250,10 @@ func _scrap_trail() -> Dictionary:
 				points.append(points[-1].lerp(at, t))
 			break
 		points.append(at)
+	# Nothing lies where the ball is in the air: over a kicker, or over a glide in a park with open sky.
+	var open_sky := sky_below() > -INF
 	var ramps: Array = park["park_rows"].filter(func(r: Dictionary) -> bool:
-		return r["element"] == "kicker" and String(r.get("stamp", "")) == "")
+		return (r["element"] == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and r["verb"] == "glide"))
 	var gaps := []
 	var along := 0.0
 	var inside := false

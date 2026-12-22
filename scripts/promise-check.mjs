@@ -178,7 +178,7 @@ const PARK_TABLE_ALIASES = {
   destructible_rows: ["destructible_rows", "destructibles"],
   weather_rows: ["weather_rows", "weather"],
   event_rows: ["event_rows", "_park_states", "natural_footprint", "NaturalFootprint"],
-  park_rows: ["park_rows", "ParkSites", "in_clear_view", "talus_mesa"],
+  park_rows: ["park_rows", "ParkSites", "in_clear_view", "LANDFORM_SURFACE", "talus_mesa"],
   wear_rows: ["wear_rows"],
   sunk_rows: ["sunk_rows"],
   cable_rows: ["cable_rows"],

@@ -453,6 +453,15 @@ func trail_points() -> Array[Vector3]:
 	return out
 
 
+# Where every piece on the field floats.
+func resting_places() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for item in _items:
+		if is_instance_valid(item):
+			out.append(item.global_position)
+	return out
+
+
 # Where a trail's pieces stand on the ground, in line order. The line is walked in TRAIL_STEP_M steps and measured over
 # the ground it crosses (ground: Callable (x, z) -> height), so a slope keeps the same rolled distance between pieces.
 # The beats keep counting where no piece can stand, and that beat stays empty:

@@ -73,7 +73,8 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 			group.name = spec[1]
 			parent.add_child(group)
 			var distant := far.find_child(spec[0], true, false) as MeshInstance3D
-			var fringe: Array = spec[2] + light.get("spurs", []) if spec[0] == "Needle" else spec[2]
+			var shared := _lowered(spec[2], float(light.get("lower_m", 0.0)))
+			var fringe: Array = shared + light.get("spurs", []) if spec[0] == "Needle" else shared
 			_outcrops(group, distant, rock, fringe, horizon != null)
 			_outcrops(group, formations.find_child(spec[0], true, false), rock, light.get(spec[3], []))
 	var cloud := ShaderMaterial.new()
@@ -85,6 +86,10 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 	cloud.set_shader_parameter("bend", light.get("bend", Vector3.ZERO))
 	_banks(parent, cloud, light, gusts)
 	return cloud
+
+
+static func _lowered(rows: Array, by_m: float) -> Array:
+	return rows.map(func(row: Array) -> Array: return [row[0] + Vector3.DOWN * by_m] + row.slice(1))
 
 
 static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMaterial:
@@ -153,12 +158,13 @@ static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material
 
 
 static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:
-	var rows := BANKS.duplicate()
+	var lower := float(light.get("lower_m", 0.0))
+	var rows := _lowered(BANKS, lower)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19373
 	for i in 23:
 		var angle := TAU * i / 23.0
-		var center := Vector3(cos(angle) * 1150, rng.randf_range(115, 203), sin(angle) * 1320)
+		var center := Vector3(cos(angle) * 1150, rng.randf_range(115, 203) - lower, sin(angle) * 1320)
 		rows.append([center, rng.randf_range(595, 905), rng.randf_range(145, 280), 0.94])
 	var run: Array = light.get("cloud_run", [])
 	var veil := -1

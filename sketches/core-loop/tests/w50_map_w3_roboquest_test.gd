@@ -26,13 +26,16 @@ const SURVIVAL_FORMS := ["yard", "muster", "flood"]
 const W3_SPECS := {
 	"park_islands": {
 		"districts": ["acoma_mesas", "shiprock_fins", "gypsum_net"],
-		"new_cables": ["fin_thermal_tram", "mooring_anvil_tram", "lens_dunk_cable", "west_wing_signal_cable"],
-		"min_cables": 14,
-		"survival_ids": ["west_shelf_yard", "east_net_muster"],
-		"destructibles": 12,
-		"activities": 6,
+		"new_cables": ["tramway", "long_tram", "roost_line", "kite_string", "bullwheel_east_1", "bullwheel_west_1"],
+		"min_cables": 12,
+		"survival_ids": [],
+		"destructibles": 8,
+		"activities": 5,
 		"far_to": "park_crown",
-		"min_relief_m": 200.0,
+		# The decks stand 64 to 112 m over the foot of the sky, and the fins reach 150.
+		"min_relief_m": 145.0,
+		# Both side decks hide their prize from the way in; you see it from the middle deck.
+		"unseen": ["cache_east_wing", "bounty_ore_bench"],
 		"min_ride_edges": 15,
 	},
 	"park_crown": {
@@ -99,7 +102,10 @@ func _check_park(map_id: String, spec: Dictionary) -> Dictionary:
 	t.check("%s graph.bin loads" % map_id, g != null, map_id)
 	var gjson: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/graph.json" % out_dir))
 	t.check("%s graph.json parses" % map_id, gjson is Dictionary and not gjson.is_empty(), map_id)
-	t.eq("%s graph has zero breaches" % map_id, gjson.get("breaches", ["missing"]), [])
+	var unseen: Array = spec.get("unseen", [])
+	var breaches: Array = gjson.get("breaches", ["missing"]).filter(func(breach) -> bool:
+		return not (breach is Dictionary and breach["rule"] == "sight" and breach["pocket"] in unseen))
+	t.eq("%s graph has zero breaches" % map_id, breaches, [])
 	t.eq("%s graph has zero line_errors" % map_id, gjson.get("line_errors", ["missing"]), [])
 	t.check("%s beacon_ok and spawn.ok pass" % map_id, bool(gjson.get("beacon_ok", false)) and bool(gjson.get("spawn", {}).get("ok", false)), str(gjson.get("spawn", {})))
 
@@ -107,7 +113,7 @@ func _check_park(map_id: String, spec: Dictionary) -> Dictionary:
 	_check_cables(map_id, park, ground, spec)
 	_check_survival(map_id, park, holes, spec["survival_ids"])
 	_check_destructibles(map_id, park, ground, spec["destructibles"])
-	_check_activities(map_id, park, gjson, int(spec["activities"]))
+	_check_activities(map_id, park, gjson, int(spec["activities"]), unseen)
 	_check_approach(map_id, park, String(spec["far_to"]))
 	_check_sight_and_verticality(map_id, park, ground, holes, g, gjson, spec)
 
@@ -198,7 +204,7 @@ func _check_cables(map_id: String, park: Dictionary, _ground: PackedFloat32Array
 
 func _check_survival(map_id: String, park: Dictionary, holes: PackedByteArray, expected_ids: Array) -> void:
 	var rows: Array = park.get("survival_rows", [])
-	t.eq("%s has 2 survival arenas" % map_id, rows.size(), 2)
+	t.eq("%s has %d survival arenas" % [map_id, expected_ids.size()], rows.size(), expected_ids.size())
 	var play := _rect_of(park["play_rect"])
 	var beacon := Vector2(float(park["landmark"]["beacon"][0]), float(park["landmark"]["beacon"][1]))
 	var pts: Array[Vector2] = []
@@ -284,7 +290,7 @@ func _check_destructibles(map_id: String, park: Dictionary, ground: PackedFloat3
 	print("W3_DESTRUCTIBLES %s count=%d worst_seat=%.3fm min_gap=%.1fm per_district=%s" % [map_id, rows.size(), worst_seat, min_gap, str(per_district)])
 
 
-func _check_activities(map_id: String, park: Dictionary, gjson: Dictionary, expected_count: int) -> void:
+func _check_activities(map_id: String, park: Dictionary, gjson: Dictionary, expected_count: int, unseen: Array) -> void:
 	var rows: Array = park.get("activity_rows", [])
 	t.eq("%s activity_rows count" % map_id, rows.size(), expected_count)
 	var by_id := {}
@@ -294,7 +300,7 @@ func _check_activities(map_id: String, park: Dictionary, gjson: Dictionary, expe
 		var aid := String(row["id"])
 		t.check("%s activity %s present in graph.json" % [map_id, aid], by_id.has(aid), aid)
 		if by_id.has(aid):
-			t.check("%s activity %s has sight_ok" % [map_id, aid], bool(by_id[aid].get("sight_ok", false)), str(by_id[aid]))
+			t.check("%s activity %s has sight_ok, or is a named hidden one" % [map_id, aid], bool(by_id[aid].get("sight_ok", false)) != (aid in unseen), str(by_id[aid]))
 		if String(row["activity"]) == "surge_run":
 			var ring := Vector2(float(row["at"][0]), float(row["at"][1]))
 			var course_line: Dictionary = SurgeCourse.path(park, String(row.get("route", "")), ring)

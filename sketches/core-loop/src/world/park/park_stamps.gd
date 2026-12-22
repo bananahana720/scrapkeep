@@ -36,6 +36,7 @@ static func frame(row: Dictionary) -> Dictionary:
 		"banked": row.get("element", "") == "flow_line",
 		"width": maxf(float(size[2]), 0.001),
 		"ellipse": ELLIPSES.has(String(row["stamp"])),
+		"catch": row.get("catch", {}),
 		"round_m": maxf(float(row.get("round_m", 0.0)), 0.0),
 		"end_slope": maxf(float(row.get("end_slope", 0.0)), 0.0),
 		"side_slope": float(row.get("side_slope", 0.25)),
@@ -104,6 +105,12 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var r_u := _round_u(u, length, float(f.get("round_m", 0.0)))
 			var rise := h * (0.5 - r_u)
 			return maxf(rise, -side_m) if f["banked"] else rise
+		"catch":
+			# A landing curve: `drop` metres below the edge at its foot, then up, flatter and flatter, onto the edge.
+			var t := 0.5 + u
+			var foot := (2.0 * t - 3.0) * t * t + 1.0
+			var climb := ((t - 2.0) * t + 1.0) * t * float(f["catch"]["foot_slope"]) + (t - 1.0) * t * t * float(f["catch"]["edge_slope"])
+			return h - float(f["catch"]["drop"]) * foot + length * climb
 		"talus_ramp":
 			var tr_u := _round_u(u, length, float(f.get("round_m", 0.0)))
 			var cur := h * (0.5 - tr_u)
