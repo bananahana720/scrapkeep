@@ -55784,6 +55784,39 @@
    "exception_why": "Base (5 mats: ash_spar/ash_beam/ash_planks/cast_bronze/canvas) + separate Threads node (canvas + ash_beam lease rods) = 7 draws."
   },
   {
+   "id": "w3_rope_walk",
+   "path": "res://assets/models/world_three/w3_rope_walk.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "24 m open ropewalk shed with Hit_wheel and Hit_strands nodes."
+   }
+  },
+  {
+   "id": "w3_rope_walk_lod1",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Mid LOD1 of w3_rope_walk."
+   }
+  },
+  {
+   "id": "w3_rope_walk_lod2",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Far LOD2 of w3_rope_walk."
+   }
+  },
+  {
    "id": "iron_hatch",
    "path": "res://assets/models/world_three/iron_hatch.glb",
    "class": "park_large",
@@ -62683,6 +62716,9 @@
   "w3_stone_b",
   "w3_stone_b_lod1",
   "w3_stone_b_lod2",
+  "w3_rope_walk",
+  "w3_rope_walk_lod1",
+  "w3_rope_walk_lod2",
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",

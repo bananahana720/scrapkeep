@@ -22,6 +22,7 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const WorldThreeScenes := preload("res://src/presentation/world3_scenes.gd")
 
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "HighdraftScenery"
@@ -1263,6 +1264,7 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	_launch_beacons(root, map, ground)
 	_canopy_rigging(root, map, ground)
 	_crown_secrets_and_trace(root, state, map, ground)
+	WorldThreeScenes.place(root, map, ground)
 	_tramways(root, state, map, ground, dress)
 	_rods(root, state, map, ground, dress)
 	_kite_rings(root, state)
