@@ -3,20 +3,28 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 
-# Threaded loads side by side fill the worker pool's low priority places and can freeze the game for
-# good, so BackgroundLoads runs one at a time over the whole game. The files are sound samples:
-# plain data, which the headless renderer can load off the main thread.
+# Threaded loads side by side can fill the worker pool's low priority places and freeze the game for
+# good, so BackgroundLoads runs only as many as leave a place free. The files are sound samples and
+# two small scripts, which the headless renderer can load off the main thread.
 
 const FOLDER := "res://assets/audio/baked_sfx/"
+const SCRIPTS: Array[String] = ["res://src/combat/hot_floor.gd", "res://src/combat/hitscan.gd"]
 const WAIT_FRAMES_MAX := 2000
 
 
 func _initialize() -> void:
 	var t := T.new("background_loads_test")
-	# One load holds two places while it preloads; the shader job the main thread waits for needs a third.
 	var share: float = ProjectSettings.get_setting("threading/worker_pool/low_priority_thread_ratio")
-	for threads in [4, 8]:
-		t.check("%d threads give low priority jobs three places or more" % threads, clampi(int(threads * share), 1, threads - 1) >= 3, str(share))
+	var full := range(4, 65).filter(func(threads):
+		var places := clampi(int(threads * share), 1, threads - 1)
+		var lanes := BackgroundLoads.lanes_for(threads, share)
+		# Two places each as measured, three each where there is room to run more than one.
+		return lanes * 2 >= places or (lanes > 1 and lanes * 3 >= places))
+	t.eq("on every computer from 4 to 64 threads a place stays free", full, [])
+	t.eq("4 and 8 threads load one at a time", [BackgroundLoads.lanes_for(4, share), BackgroundLoads.lanes_for(8, share)], [1, 1])
+	t.check("a 16 thread computer loads more than one", BackgroundLoads.lanes_for(16, share) > 1)
+
+	BackgroundLoads.reset_for_tests(1)
 	var paths := _fresh(30)
 	t.eq("there are thirty files no one has loaded yet", paths.size(), 30)
 
@@ -62,6 +70,28 @@ func _initialize() -> void:
 	for i in 3:
 		await process_frame
 	t.check("a waiting file that was dropped is never loaded", not ResourceLoader.has_cached(more[2]) and _with_the_engine(more).is_empty())
+
+	BackgroundLoads.reset_for_tests(3)
+	var wide := _fresh(12)
+	for path in wide:
+		BackgroundLoads.request(path)
+	t.eq("with three lanes the first three start", _with_the_engine(wide), wide.slice(0, 3))
+	most = 3
+	waited = 0
+	while waited < WAIT_FRAMES_MAX and wide.any(func(p): return BackgroundLoads.status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+		await process_frame
+		waited += 1
+		most = maxi(most, _with_the_engine(wide).size())
+	t.check("never more than three, and all arrive", most == 3 and wide.all(func(p): return BackgroundLoads.take(p) is AudioStream), str(most))
+
+	t.check("the two scripts are not loaded yet", SCRIPTS.all(func(p): return not ResourceLoader.has_cached(p)))
+	var sound: String = _fresh(1)[0]
+	for path in SCRIPTS + [sound]:
+		BackgroundLoads.request(path)
+	t.eq("a second script waits for the first, and keeps its place in line", _with_the_engine(SCRIPTS + [sound]), [SCRIPTS[0]])
+	t.check("an urgent take of it still returns it", BackgroundLoads.take(SCRIPTS[1]) is Script)
+	BackgroundLoads.take(SCRIPTS[0])
+	BackgroundLoads.take(sound)
 
 	var left := _fresh(3)
 	for path in left:

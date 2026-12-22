@@ -3,8 +3,8 @@ extends RefCounted
 # The one door for loading files in the background. Godot runs each threaded load as a low priority
 # worker job, and only a few workers may run those at once. Loads that wait for the renderer can
 # fill every such place while the main thread waits for a shader job queued behind them, and the
-# game freezes for good. So one load runs at a time over the whole game, in the order asked.
-# Main thread only.
+# game freezes for good. So loads start here, in the order asked, and only as many run at once as
+# leave a place free (lanes_for). Main thread only.
 
 class Ask:
 	var type_hint: String
@@ -25,7 +25,26 @@ class Ask:
 # path -> Ask, kept until everyone who asked has taken or dropped it.
 static var _asks := {}
 static var _waiting: Array[String] = []
-static var _running := ""
+static var _running: Array[String] = []
+static var _lanes := 0
+
+
+# A load holds two places while it preloads and three when what it preloads preloads again, so each
+# load at once is given three and one place stays free for the job the main thread waits for.
+static func lanes_for(threads: int, share: float) -> int:
+	var places := clampi(int(threads * share), 1, maxi(1, threads - 1))
+	@warning_ignore("integer_division")
+	return maxi(1, (places - 1) / 3)
+
+
+static func lanes() -> int:
+	if _lanes == 0:
+		var threads := int(ProjectSettings.get_setting_with_override("threading/worker_pool/max_threads"))
+		if threads <= 0:
+			threads = OS.get_processor_count()
+		_lanes = lanes_for(threads,
+			ProjectSettings.get_setting_with_override("threading/worker_pool/low_priority_thread_ratio"))
+	return _lanes
 
 
 static func request(path: String, type_hint := "", cache_mode := ResourceLoader.CACHE_MODE_REUSE) -> void:
@@ -48,8 +67,8 @@ static func take(path: String) -> Resource:
 	var ask: Ask = _asks.get(path)
 	if ask == null:
 		return null
-	if path == _running:
-		_receive()
+	if path in _running:
+		_receive(path)
 	elif ask.status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_waiting.erase(path)
 		ask.arrived(ResourceLoader.load(path, ask.type_hint, ask.cache_mode))
@@ -63,20 +82,20 @@ static func drop(path: String) -> void:
 	if ask == null:
 		return
 	if ask.askers == 1:
-		if path == _running:
-			_receive()
+		if path in _running:
+			_receive(path)
 		else:
 			_waiting.erase(path)
 	_leave(path)
 
 
-# Ends the running load and forgets the waiting ones: the engine aborts when it quits mid-load.
+# Ends the running loads and forgets the waiting ones: the engine aborts when it quits mid-load.
 static func settle() -> void:
 	for path in _waiting:
 		_asks.erase(path)
 	_waiting.clear()
-	if not _running.is_empty():
-		_receive()
+	for path in _running.duplicate():
+		_receive(path)
 
 
 static func _leave(path: String) -> void:
@@ -85,29 +104,33 @@ static func _leave(path: String) -> void:
 		_asks.erase(path)
 
 
-static func _receive() -> void:
-	_asks[_running].arrived(ResourceLoader.load_threaded_get(_running))
-	_running = ""
+static func _receive(path: String) -> void:
+	_asks[path].arrived(ResourceLoader.load_threaded_get(path))
+	_running.erase(path)
 
 
+# One script at a time: Godot can deadlock on scripts loaded side by side.
 static func _start_next() -> void:
-	while _running.is_empty() and not _waiting.is_empty():
-		var path: String = _waiting.pop_front()
+	while _running.size() < lanes() and not _waiting.is_empty():
+		var path := _waiting[0]
 		var ask: Ask = _asks[path]
-		if ask.cache_mode == ResourceLoader.CACHE_MODE_REUSE and ResourceLoader.has_cached(path):
+		var cached := ask.cache_mode == ResourceLoader.CACHE_MODE_REUSE and ResourceLoader.has_cached(path)
+		if not cached and path.ends_with(".gd") and _running.any(func(p: String) -> bool: return p.ends_with(".gd")):
+			return
+		_waiting.remove_at(0)
+		if cached:
 			ask.arrived(load(path))
 		elif ResourceLoader.load_threaded_request(path, ask.type_hint, false, ask.cache_mode) == OK:
-			_running = path
+			_running.append(path)
 		else:
 			ask.arrived(null)
 
 
 # Once a frame, so a file arrives even if whoever asked never looks again.
 static func _step() -> void:
-	if not _running.is_empty():
-		if ResourceLoader.load_threaded_get_status(_running) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return
-		_receive()
+	for path in _running.duplicate():
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_receive(path)
 	_start_next()
 
 
@@ -119,12 +142,15 @@ static func _watch() -> void:
 	tree.root.tree_exiting.connect(settle)
 
 
-static func reset_for_tests() -> void:
+# 0 lanes: as many as this computer allows.
+static func reset_for_tests(lane_count := 0) -> void:
 	_reset()
+	_lanes = lane_count
 
 
 static func _reset() -> void:
 	settle()
 	_asks.clear()
 	_waiting.clear()
-	_running = ""
+	_running.clear()
+	_lanes = 0
