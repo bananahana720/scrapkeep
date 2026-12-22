@@ -52,8 +52,9 @@ func _run() -> void:
 		_hurt += amount
 		_touch("enemy"))
 	print("ram | %s | %d Hz | keys %s" % [_kind, Engine.physics_ticks_per_second, "forward held" if _drive else "none"])
-	print("ram | state | offset m | before | lowest in 0.1 s | highest in 0.1 s | after 0.1 s | after 0.5 s | up | turned deg | touched first | hit as | enemy speed after | enemy hp | ball hurt | forward speed, tick by tick")
-	for state in STATES:
+	print("ram | state | offset m | before | lowest in 0.1 s | highest in 0.1 s | after 0.1 s | after 0.5 s | up | turned deg | touched first | it was | hit as | enemy speed after | enemy hp | ball hurt | forward speed, tick by tick")
+	var only := OS.get_cmdline_user_args().filter(func(arg): return arg.begins_with("--only="))
+	for state in STATES if only.is_empty() else [only[0].trim_prefix("--only=")]:
 		for speed in SPEEDS:
 			for offset in OFFSETS:
 				if state == "none" and offset > 0.0:
@@ -88,7 +89,7 @@ func _case(state: String, speed: float, offset: float) -> void:
 		enemy = _game.combat.spawn_enemy(_kind, at)
 		if state == "":
 			enemy.live = func(): return false
-		for i in 60:
+		for i in (60 if state == "" else 2):
 			await physics_frame
 		if state != "":
 			var wanted := state.get_slice(",", 0)
@@ -118,8 +119,11 @@ func _case(state: String, speed: float, offset: float) -> void:
 		player.source.hold = {"move": Vector2(line.dot(basis.x), line.dot(-basis.z))}
 	var before := speed
 	var met := false
+	var was_doing := ""
 	for i in 60:
 		var was: float = player.planar_velocity().length()
+		if is_instance_valid(enemy):
+			was_doing = enemy.state_name()
 		await physics_frame
 		if not _struck.is_empty() or (state == "none" and i == 18):
 			before = was
@@ -151,5 +155,5 @@ func _case(state: String, speed: float, offset: float) -> void:
 			pushed = maxf(pushed, enemy.velocity.length())
 		await physics_frame
 	var hp := "-" if state == "none" else ("%.0f" % enemy.hp if is_instance_valid(enemy) and not enemy.is_dead() else "beaten")
-	print("ram | %s | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %.0f | %s | %s | %.0f | %s | %.0f | %s" % [NAMES[state], offset, before,
-		lowest, highest, soon, player.planar_velocity().length(), up, turned, _first, ", ".join(_struck), pushed, hp, _hurt, " ".join(trace)])
+	print("ram | %s | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %.0f | %s | %s | %s | %.0f | %s | %.0f | %s" % [NAMES[state], offset, before,
+		lowest, highest, soon, player.planar_velocity().length(), up, turned, _first, was_doing, ", ".join(_struck), pushed, hp, _hurt, " ".join(trace)])
