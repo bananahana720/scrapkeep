@@ -198,6 +198,9 @@ static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 		"net": {"prefix": "nb3_w3_braided_net", "tint": Color.WHITE, "rough": 0.92, "metal": 0.0, "tile": 2.4, "normal": 0.86, "albedo": true, "triplanar": true},
 		"bronze": {"prefix": "w3_cast_bronze", "tint": Color(1.12, 1.08, 1.02), "rough": 0.60, "metal": 0.28, "tile": 2.4, "normal": 0.42, "albedo": true, "triplanar": true},
 		"cast_bronze": {"prefix": "w3_cast_bronze", "tint": Color(1.12, 1.08, 1.02), "rough": 0.60, "metal": 0.28, "tile": 2.4, "normal": 0.42, "albedo": true, "triplanar": true},
+		"worn_iron": {"prefix": "nb3_w2_quarry_iron", "tint": Color(0.62, 0.59, 0.56), "rough": 0.56, "metal": 0.58, "tile": 2.2, "normal": 0.72, "albedo": true, "triplanar": true},
+		"riveted_plate": {"prefix": "nb3_riveted_gyro_metal", "albedo_path": "res://assets/textures/riveted-gyro-metal.webp", "tint": Color(0.76, 0.73, 0.68), "rough": 0.54, "metal": 0.52, "tile": 2.2, "normal": 0.80, "albedo": true, "triplanar": true},
+		"weathered_wood": {"prefix": "nb3_w2_timber_shoring", "tint": Color(0.88, 0.83, 0.75), "rough": 0.84, "metal": 0.02, "tile": 3.0, "normal": 0.85, "albedo": true, "triplanar": true},
 		"glass": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color(0.84, 0.92, 0.98, 0.48), "rough": 0.12, "metal": 0.05, "tile": 3.0, "normal": 0.0, "albedo": false, "triplanar": true, "transparent": true},
 		"dye": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color(0.95, 0.94, 0.92), "rough": 0.18, "metal": 0.04, "tile": 3.0, "normal": 0.0, "albedo": false, "triplanar": true},
 		"scorch": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color.WHITE, "rough": 0.96, "metal": 0.0, "tile": 3.5, "normal": 0.45, "albedo": false, "triplanar": true},
@@ -215,7 +218,7 @@ static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
 		vc.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var use_triplanar := bool(cfg.get("triplanar", true))
 	var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
-	var alb_path := base + "_albedo.png"
+	var alb_path := String(cfg.get("albedo_path", base + "_albedo.png"))
 	var n_path := base + "_normal.png"
 	var r_path := base + "_roughness.png"
 	if bool(cfg["albedo"]) and ResourceLoader.exists(alb_path):
@@ -257,7 +260,7 @@ static func _w2_pbr_material(slot: String) -> StandardMaterial3D:
 	vc.roughness = float(cfg["rough"])
 	vc.metallic = float(cfg["metal"])
 	var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
-	var alb_path := base + "_albedo.png"
+	var alb_path := String(cfg.get("albedo_path", base + "_albedo.png"))
 	var alb := load(alb_path) as Texture2D if ResourceLoader.exists(alb_path) else null
 	if alb != null:
 		vc.albedo_texture = alb
