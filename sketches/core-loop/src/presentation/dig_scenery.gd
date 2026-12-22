@@ -13,6 +13,7 @@ const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
+const LAMP_STUMP_GLB := "res://assets/models/world_two/sink_lamp_post_stump.glb"
 const CounterweightDress := preload("res://src/presentation/counterweight_dress.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -1019,16 +1020,80 @@ static func _halo_sphere_mesh(radius: float, segs := 14, rings := 10) -> ArrayMe
 	return st.commit()
 
 
-# Pairs of modelled mine lamps mark every lip flagged with `lip_lamps`;
+# Where the standing lamps of one lip go. The arm (+Z of the model) reaches in over the track unless the kind says so.
+static func _lip_lamp_places(kind: String, lip: Vector2, sites: ParkSites) -> Array[Transform3D]:
+	# [side of the track, metres further out, size, lean away from the track in degrees, turned outward]
+	var posts: Array = {
+		"pair": [[-1.0, 0.0, 1.5, 0.0, false], [1.0, 0.0, 1.5, 0.0, false]],
+		"leaning": [[-1.0, 0.0, 1.5, 14.0, false]],
+		"broken": [[1.0, 0.0, 1.5, 0.0, false]],
+		"signal": [[-1.0, 0.0, 1.5, 0.0, false]],
+		"twin": [[1.0, 0.0, 1.5, 0.0, false], [1.0, 1.15, 1.15, 0.0, true]],
+	}[kind]
+	var out: Array[Transform3D] = []
+	for post: Array in posts:
+		var side: float = post[0]
+		var at := lip + Vector2(side * (10.5 + float(post[1])), -1.25)
+		var yaw := PI * 0.5 * side * (1.0 if post[4] else -1.0)
+		var lean := deg_to_rad(float(post[3]))
+		var basis := Basis(Vector3.BACK, -side * lean) * Basis(Vector3.UP, yaw)
+		var sink := 0.15 + 0.6 * sin(lean)
+		out.append(Transform3D(basis.scaled(Vector3.ONE * float(post[2])), Vector3(at.x, sites.height(at) - sink, at.y)))
+	return out
+
+
+static func _in_own_colours(source: Mesh) -> Mesh:
+	var mesh := source.duplicate() as Mesh
+	for i in mesh.get_surface_count():
+		var material := mesh.surface_get_material(i) as BaseMaterial3D
+		if material != null:
+			material = material.duplicate()
+			material.vertex_color_use_as_albedo = true
+			mesh.surface_set_material(i, material)
+	return mesh
+
+
+# The second post of this pair snapped off; its top lies pointing away from the track.
+static func _add_lip_stump(scenery: Node3D, at: Vector2, sites: ParkSites) -> void:
+	var packed := load(LAMP_STUMP_GLB) as PackedScene
+	if packed == null:
+		return
+	var stump := packed.instantiate() as Node3D
+	stump.name = "PitLipStump"
+	for part: MeshInstance3D in stump.find_children("*", "MeshInstance3D", true, false):
+		part.mesh = _in_own_colours(part.mesh)
+	stump.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.5), Vector3(at.x, sites.height(at) - 0.1, at.y))
+	scenery.add_child(stump)
+
+
+# A haulage signal for trucks that no longer come: a mast, a dropped arm, and the lever that worked it.
+static func _add_lip_signal(scenery: Node3D, at: Vector2, sites: ParkSites) -> void:
+	var kit := IndustrialKit.new()
+	var pivot := Vector3(0.0, 6.6, 0.0)
+	var along := Vector3(-cos(0.42), -sin(0.42), 0.0)
+	IndustrialKit.beam(kit.steel, Vector3(0.0, -0.5, 0.0), Vector3(0.0, 7.4, 0.0), 0.28)
+	IndustrialKit.beam(kit.steel, Vector3(1.9, -0.4, 0.0), Vector3(0.1, 4.6, 0.0), 0.12)
+	IndustrialKit.beam(kit.steel, Vector3(0.22, 0.6, 0.24), Vector3(0.22, 6.5, 0.24), 0.05)
+	IndustrialKit.beam(kit.steel, Vector3(0.22, 0.6, 0.24), Vector3(1.1, 1.3, 0.24), 0.09)
+	for part in [[-0.9, 0.7, 0.34], [0.7, 2.1, 0.46], [2.6, 3.3, 0.46]]:
+		IndustrialKit.beam(kit.paint, pivot + along * float(part[0]) + Vector3.FORWARD * 0.3, pivot + along * float(part[1]) + Vector3.FORWARD * 0.3, float(part[2]))
+	IndustrialKit.beam(kit.steel, pivot + along * 2.1 + Vector3.FORWARD * 0.3, pivot + along * 2.6 + Vector3.FORWARD * 0.3, 0.44)
+	kit.mount(scenery, "PitLipSignal", "wind", Vector3(at.x, sites.height(at), at.y))
+
+
+# Every lip flagged with `lip_lamps` has mine lamps of the kind it names, so no two drops look alike from above;
 # a scaled housing from the same kit crowns the headframe with a steady red lamp.
 func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
-	var lips: Array[Vector3] = []
+	var places: Array[Transform3D] = []
 	for row: Dictionary in sites.map.park.get("park_rows", []):
-		if not bool(row.get("lip_lamps", false)):
+		if not row.has("lip_lamps"):
 			continue
-		var cx := float(row.at[0])
-		var lip_z := float(row.at[1]) - float(row.size[0]) * 0.5
-		lips.append(Vector3(cx, sites.height(Vector2(cx, lip_z)), lip_z))
+		var lip := Vector2(float(row.at[0]), float(row.at[1]) - float(row.size[0]) * 0.5)
+		places.append_array(_lip_lamp_places(String(row.lip_lamps), lip, sites))
+		if row.lip_lamps == "broken":
+			_add_lip_stump(scenery, lip + Vector2(-10.5, -1.25), sites)
+		elif row.lip_lamps == "signal":
+			_add_lip_signal(scenery, lip + Vector2(10.5, -1.25), sites)
 	var base_mesh: Mesh = null
 	var lamp_mesh: Mesh = null
 	var lamp_local := Transform3D(Basis.IDENTITY, Vector3(0.0, 3.05, 1.04))
@@ -1039,19 +1104,13 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			var b_node := inst.find_child("Base", true, false) as MeshInstance3D
 			var l_node := inst.find_child("Lamp", true, false) as MeshInstance3D
 			if b_node != null and b_node.mesh != null:
-				base_mesh = b_node.mesh.duplicate() as Mesh
-				for s_i in base_mesh.get_surface_count():
-					var sm := base_mesh.surface_get_material(s_i)
-					if sm is BaseMaterial3D:
-						var cp := (sm as BaseMaterial3D).duplicate() as BaseMaterial3D
-						cp.vertex_color_use_as_albedo = true
-						base_mesh.surface_set_material(s_i, cp)
+				base_mesh = _in_own_colours(b_node.mesh)
 			if l_node != null and l_node.mesh != null:
 				lamp_mesh = l_node.mesh
 				lamp_local = RecipeProps.relative_transform(l_node, inst)
 			inst.free()
 	var halo_mesh := _halo_sphere_mesh(1.35, 12, 8)
-	if not lips.is_empty() and base_mesh != null and lamp_mesh != null:
+	if not places.is_empty() and base_mesh != null and lamp_mesh != null:
 		var warm_core := StandardMaterial3D.new()
 		warm_core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		warm_core.albedo_color = Color(1.0, 0.88, 0.56)
@@ -1062,7 +1121,6 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 		warm_halo.set_shader_parameter("intensity", 0.95)
 		warm_halo.set_shader_parameter("sharpness", 4.6)
 
-		var post_scale := 1.5
 		var posts := MultiMesh.new()
 		var bulbs := MultiMesh.new()
 		var halos := MultiMesh.new()
@@ -1070,32 +1128,20 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 		bulbs.use_custom_data = true
 		posts.mesh = base_mesh
-		posts.instance_count = lips.size() * 2
+		posts.instance_count = places.size()
 		bulbs.mesh = lamp_mesh
-		bulbs.instance_count = lips.size() * 2
+		bulbs.instance_count = places.size()
 		halos.mesh = halo_mesh
-		halos.instance_count = lips.size() * 2
+		halos.instance_count = places.size()
 
-		var post_xfs: Array[Transform3D] = []
-		var idx := 0
-		for i in lips.size():
-			var lip := lips[i]
-			for side: float in [-1.0, 1.0]:
-				var lx := lip.x + side * 10.5
-				var lz := lip.z - 1.25
-				var ly := sites.height(Vector2(lx, lz))
-				# Face the overhanging arm (+Z) inward across the 14 m track.
-				var yaw := -PI * 0.5 * side
-				var post_xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * post_scale), Vector3(lx, ly - 0.15, lz))
-				var bulb_xf := post_xf * lamp_local
-				post_xfs.append(post_xf)
-				posts.set_instance_transform(idx, post_xf)
-				bulbs.set_instance_transform(idx, bulb_xf)
-				bulbs.set_instance_custom_data(idx, Color(0.0, float(idx) * 0.37, 0.0, 1.0))
-				halos.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_xf.origin))
-				if _fx != null:
-					_fx.lamp_centres.append(bulb_xf.origin)
-				idx += 1
+		for idx in places.size():
+			var bulb_xf := places[idx] * lamp_local
+			posts.set_instance_transform(idx, places[idx])
+			bulbs.set_instance_transform(idx, bulb_xf)
+			bulbs.set_instance_custom_data(idx, Color(0.0, float(idx) * 0.37, 0.0, 1.0))
+			halos.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_xf.origin))
+			if _fx != null:
+				_fx.lamp_centres.append(bulb_xf.origin)
 
 		var bulb_mat: Material = _fx.lamp_material("glass", warm_core) if _fx != null and _fx.available else warm_core
 		if bulb_mat is ShaderMaterial:
@@ -1112,7 +1158,7 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 			mmi.name = spec[0]
 			mmi.multimesh = spec[1]
 			if spec[0] == "PitLipPosts" and AppShell.headless():
-				mmi.set_meta("placements", post_xfs)
+				mmi.set_meta("placements", places)
 			if spec[2] != null:
 				mmi.material_override = spec[2]
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

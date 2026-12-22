@@ -157,6 +157,8 @@ const TRACE_FIELDS := {"id": "s", "kind": ["dent", "patch", "split_sail"], "at":
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const COUNTERWEIGHT_FIELDS := {"by": ["counterweight"], "skip": "v2", "wheel": "v2", "skip_yaw_deg": "n"}
+# What lights a lip: two posts, one that leans, one beside a broken stump, one beside a signal, or one with two arms.
+const LIP_LAMPS := ["pair", "leaning", "broken", "signal", "twin"]
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const WORKS_FIELDS := {"origin": "v2", "rows": "a"}
 const WORKS_ROW_FIELDS := {"id": "s", "kind": ["haul", "track", "spill", "brine"]}
@@ -792,8 +794,8 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "wall", "wall needs a radius over its curl and an arc that runs forward")
 	if row.has("roped") and not row["roped"] is bool:
 		_add(out, id, "type", "roped %s is no bool" % str(row["roped"]))
-	if row.has("lip_lamps") and not row["lip_lamps"] is bool:
-		_add(out, id, "type", "lip_lamps %s is no bool" % str(row["lip_lamps"]))
+	if row.has("lip_lamps") and not row["lip_lamps"] in LIP_LAMPS:
+		_add(out, id, "enum", "lip_lamps %s is not in its list" % str(row["lip_lamps"]))
 	if row.has("clear_view"):
 		if _fields(out, id, row["clear_view"], CLEAR_VIEW_FIELDS) \
 				and (float(row["clear_view"]["depth_m"]) <= 0.0 or float(row["clear_view"]["half_width_m"]) <= 0.0):
