@@ -24,6 +24,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
+const BeatHops := preload("res://src/presentation/beat_hops.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
@@ -68,6 +69,7 @@ var spillway_story
 var flourish_cues
 var set_dressing: Node3D
 var park_props: Node3D
+var beat_hops: BeatHops
 var ambient_life: Node3D
 var work_machines: Node3D
 var site_markers: Node3D
@@ -524,6 +526,11 @@ func _sync_dressing() -> void:
 	add_child(park_props)
 	park_props.setup(ctx)
 	park_props.prop_kicked.connect(juice.on_prop_kicked)
+	if not is_instance_valid(beat_hops):
+		beat_hops = BeatHops.new()
+		add_child(beat_hops)
+		beat_hops.setup(ctx)
+		beat_hops.prop_kicked.connect(juice.on_prop_kicked)
 	if not is_instance_valid(work_machines):
 		work_machines = WorkMachines.new()
 		add_child(work_machines)

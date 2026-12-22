@@ -19,6 +19,8 @@ const BEND_S := 0.9
 const WAKE_SPEED := 9.0
 const WAKE_RADIUS_M := 3.6
 const WAKE_S := 0.55
+# Gentler than a thrown prop's fall, so a hop stays in the air long enough to be seen from a ball.
+const HOP_GRAVITY := 12.0
 
 var _props: Array = []
 var _grid := {}
@@ -106,7 +108,7 @@ func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, heig
 		for dx in range(-1, 2):
 			for dz in range(-1, 2):
 				for id: int in _grid.get(home + Vector2i(dx, dz), []):
-					if _live.has(id) or _live.size() >= LIVE_CAP:
+					if (_live.has(id) and not _live[id].has("hop")) or _live.size() >= LIVE_CAP:
 						continue
 					var prop: Dictionary = _props[id]
 					var at: Vector3 = prop["base"].origin
@@ -129,6 +131,32 @@ func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, heig
 		if _run_wake(id, delta):
 			_wakes.erase(id)
 	return out
+
+
+# A jolt from below: up `height` and down onto exactly where it stood, turned and tipped by `tip`
+# (yaw, lean, lean bearing in radians) at the top. A prop the ball has thrown is left to fly.
+func hop(id: int, height: float, tip: Vector3) -> void:
+	if _live.has(id) and not _live[id].has("hop"):
+		return
+	_wakes.erase(id)
+	_live[id] = {"t": 0.0, "hop": height, "tip": tip, "from": _props[id]["base"]}
+
+
+func _run_hop(id: int, delta: float) -> bool:
+	var move: Dictionary = _live[id]
+	move["t"] = float(move["t"]) + delta
+	var height: float = move["hop"]
+	var air := 2.0 * sqrt(2.0 * height / HOP_GRAVITY)
+	var from: Transform3D = move["from"]
+	var share := float(move["t"]) / air
+	if share >= 1.0:
+		_place(id, from)
+		return true
+	var arc := 4.0 * share * (1.0 - share)
+	var tip: Vector3 = move["tip"]
+	var turn := Basis(Vector3(cos(tip.z), 0.0, sin(tip.z)), tip.y * arc) * Basis(Vector3.UP, tip.x * arc)
+	_place(id, Transform3D(turn * from.basis, from.origin + Vector3.UP * height * arc))
+	return false
 
 
 func _start_wake(id: int, flat: Vector3, speed: float, excess_gap: float) -> void:
@@ -182,6 +210,8 @@ func _start(id: int, flat: Vector3, speed: float, ball_at: Vector3) -> void:
 
 
 func _run(id: int, delta: float, height: Callable) -> bool:
+	if _live[id].has("hop"):
+		return _run_hop(id, delta)
 	var prop: Dictionary = _props[id]
 	var move: Dictionary = _live[id]
 	move["t"] = float(move["t"]) + delta
