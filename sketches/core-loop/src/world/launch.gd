@@ -15,7 +15,6 @@ const RING_RADIUS := 3.2
 const RING_FIRST := 0.08
 const RING_STEP := 0.075
 const LANDING_RINGS := 0
-const PAD_RADIUS := 7.0
 const LANDING_CLEARANCE := Tuning.RADIUS + Tuning.SKIN
 const LANDING_LIMIT := 4.0
 const THREADED := 0.05
@@ -31,8 +30,6 @@ var _flying := false
 var _time := 0.0
 var _rings: Array[MeshInstance3D] = []
 var _landing: Array[MeshInstance3D] = []
-var _pad: MeshInstance3D
-var _pad_time := 0.0
 var _turn_to := Vector3.ZERO
 var _camera = null
 var _turn := 0.0
@@ -61,36 +58,6 @@ func setup() -> void:
 	mat.distance_fade_max_distance = 10.0
 	for i in RINGS:
 		_rings.append(_ring(mat, RING_RADIUS))
-	_pad = MeshInstance3D.new()
-	_pad.mesh = PropMeshes.launch_landing_pad(PAD_RADIUS)
-	_pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var paint := ShaderMaterial.new()
-	paint.shader = Shader.new()
-	paint.shader.code = """
-shader_type spatial;
-render_mode unshaded, shadows_disabled;
-uniform vec3 tint : source_color;
-uniform float radius;
-varying vec2 plate;
-void vertex() {
-	plate = VERTEX.xz / radius;
-	VERTEX.y *= 0.05;
-}
-void fragment() {
-	vec2 p = plate;
-	float v = p.y - 0.55 * abs(p.x);
-	float chevron = max(abs(p.x) - 0.65, min(abs(v + 0.45), abs(v + 0.12)) - 0.09);
-	float rail = max(abs(abs(p.x) - 0.84) - 0.045, abs(p.y) - 0.65);
-	float mark = min(rail, chevron);
-	if (mark > 0.045) { discard; }
-	ALBEDO = mix(tint, vec3(0.035), smoothstep(0.0, 0.02, mark));
-}
-"""
-	paint.set_shader_parameter("tint", Palette.AMBER)
-	paint.set_shader_parameter("radius", PAD_RADIUS)
-	_pad.material_override = paint
-	_pad.visible = false
-	add_child(_pad)
 
 
 func _ring(mat: Material, radius: float) -> MeshInstance3D:
@@ -204,37 +171,8 @@ func mark_landing(entry: Vector3, velocity: Vector3, height: Callable, tuning = 
 			break
 		gap = next_gap
 		flight += tick
-	_place_pad(at, height, velocity)
-	_pad.visible = true
-	_pad_time = flight + 1.5
 	landing_point = at
 	return at
-
-
-func _place_pad(at: Vector3, height: Callable, velocity: Vector3) -> void:
-	var dx := float(height.call(at.x + PAD_RADIUS, at.z)) - float(height.call(at.x - PAD_RADIUS, at.z))
-	var dz := float(height.call(at.x, at.z + PAD_RADIUS)) - float(height.call(at.x, at.z - PAD_RADIUS))
-	_pad.basis = Basis(Quaternion(Vector3.UP, Vector3(-dx, 2.0 * PAD_RADIUS, -dz).normalized()))
-	var flat := Vector3(velocity.x, 0, velocity.z)
-	if flat.length_squared() > 0.001:
-		_pad.basis *= Basis.looking_at(flat)
-	# Where the grade changes, let the highest edge support the plate.
-	var support := float(height.call(at.x, at.z))
-	for i in 24:
-		var rim := _pad.basis * Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 24.0) * PAD_RADIUS
-		support = maxf(support, float(height.call(at.x + rim.x, at.z + rim.z)) - rim.y)
-	_pad.position = Vector3(at.x, support + 0.135, at.z)
-
-
-func clear_landing() -> void:
-	_pad.visible = false
-
-
-func _process(delta: float) -> void:
-	if _pad.visible:
-		_pad_time -= delta
-		if _pad_time <= 0.0:
-			clear_landing()
 
 
 func ring_nodes() -> Array[MeshInstance3D]:

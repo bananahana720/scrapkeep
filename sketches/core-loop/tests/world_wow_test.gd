@@ -44,16 +44,7 @@ func _run() -> void:
 	var slope := func(x: float, z: float) -> float: return x * 0.12 + z * 0.08
 	var point := launch.mark_landing(Vector3.UP * 12.0, Vector3(17, 15, -9), slope)
 	t.eq("clear flight to the projected mark", launch.landing_rings(), 0)
-	var marks := launch.find_children("*", "MeshInstance3D", true, false).filter(func(v): return v.visible)
-	if t.eq("one touchdown mark", marks.size(), 1):
-		var mark := marks[0] as MeshInstance3D
-		t.check("paint follows predicted contact", mark.mesh is ArrayMesh and mark.material_override is ShaderMaterial and mark.position.distance_to(point) < 1.0)
-		var error := 0.0
-		for p in mark.transform * mark.mesh.get_faces():
-			error = maxf(error, absf(p.y - slope.call(p.x, p.z)))
-		t.check("mark hugs the slope", error < 0.25, str(error))
-		launch.clear_landing()
-		t.check("mark clears on arrival", not mark.visible)
+	t.check("the forecast is the predicted contact", launch.landing_point == point and absf(point.y - slope.call(point.x, point.z) - Launch.LANDING_CLEARANCE) < 0.25, str(point))
 	var activity := Activity.new()
 	holder.add_child(activity)
 	activity.build("ambush_altar", 9.0)

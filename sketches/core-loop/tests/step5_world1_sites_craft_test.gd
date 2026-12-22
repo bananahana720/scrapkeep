@@ -61,7 +61,6 @@ func _check_step5_mesh_topology_and_wear_masks() -> void:
 		"steam_puff_cloud": [func(): return PropMeshes.steam_puff_cloud(), false],
 		"vent_dash_segment": [func(): return PropMeshes.vent_dash_segment(0.8), false],
 		"launch_flight_ring": [func(): return PropMeshes.launch_flight_ring(3.2), false],
-		"launch_landing_pad": [func(): return PropMeshes.launch_landing_pad(7.0), false],
 		"scrap_beacon_column": [func(): return PropMeshes.scrap_beacon_column(0.20, 0.03, 14.0), false],
 	}
 	for name in builders:
@@ -158,7 +157,7 @@ func _check_launch_zero_prims() -> void:
 	launch.fire(Vector3.ZERO, Vector3(0.0, 24.0, 18.0))
 	launch.mark_landing(Vector3(0.0, 20.0, 40.0), Vector3(0.0, -4.0, 18.0), func(_x: float, _z: float): return 0.0)
 	var prims := _prims_under(launch)
-	t.check("Launch flight rings, landing rings, and touchdown pad build zero PrimitiveMesh",
+	t.check("Launch flight rings and landing rings build zero PrimitiveMesh",
 		prims.is_empty() and launch._rings.size() == Launch.RINGS and launch._landing.size() == Launch.LANDING_RINGS,
 		str(prims))
 	launch.free()
