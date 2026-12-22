@@ -3,8 +3,8 @@ extends RefCounted
 # The one door for loading files in the background. Godot runs each threaded load as a low priority
 # worker job, and only a few workers may run those at once. Loads that wait for the renderer can
 # fill every such place while the main thread waits for a shader job queued behind them, and the
-# game freezes for good. So loads start here, in the order asked, and only as many run at once as
-# leave a place free (lanes_for). Main thread only.
+# game freezes for good. So loads start here, and only as many run at once as leave a place free
+# (lanes_for). Main thread only.
 
 class Ask:
 	var type_hint: String
@@ -109,21 +109,28 @@ static func _receive(path: String) -> void:
 	_running.erase(path)
 
 
-# One script at a time: Godot can deadlock on scripts loaded side by side.
+# Starts what has a lane, in the order asked. One script at a time, because Godot can deadlock on
+# scripts loaded side by side; other files pass a script that has to wait.
 static func _start_next() -> void:
-	while _running.size() < lanes() and not _waiting.is_empty():
-		var path := _waiting[0]
+	var at := 0
+	while _running.size() < lanes() and at < _waiting.size():
+		var path := _waiting[at]
 		var ask: Ask = _asks[path]
 		var cached := ask.cache_mode == ResourceLoader.CACHE_MODE_REUSE and ResourceLoader.has_cached(path)
-		if not cached and path.ends_with(".gd") and _running.any(func(p: String) -> bool: return p.ends_with(".gd")):
-			return
-		_waiting.remove_at(0)
+		if not cached and _is_script(path) and _running.any(_is_script):
+			at += 1
+			continue
+		_waiting.remove_at(at)
 		if cached:
 			ask.arrived(load(path))
 		elif ResourceLoader.load_threaded_request(path, ask.type_hint, false, ask.cache_mode) == OK:
 			_running.append(path)
 		else:
 			ask.arrived(null)
+
+
+static func _is_script(path: String) -> bool:
+	return path.ends_with(".gd")
 
 
 # Once a frame, so a file arrives even if whoever asked never looks again.

@@ -88,7 +88,7 @@ func _initialize() -> void:
 	var sound: String = _fresh(1)[0]
 	for path in SCRIPTS + [sound]:
 		BackgroundLoads.request(path)
-	t.eq("a second script waits for the first, and keeps its place in line", _with_the_engine(SCRIPTS + [sound]), [SCRIPTS[0]])
+	t.eq("a second script waits for the first, and the file behind it goes ahead", _with_the_engine(SCRIPTS + [sound]), [SCRIPTS[0], sound])
 	t.check("an urgent take of it still returns it", BackgroundLoads.take(SCRIPTS[1]) is Script)
 	BackgroundLoads.take(SCRIPTS[0])
 	BackgroundLoads.take(sound)
