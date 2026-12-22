@@ -63,6 +63,7 @@ var site_markers: Node3D
 var conduit_cable: Node3D
 var w50_assets: Node3D
 var title_stage: Node
+var _building_title := false
 var ui_hidden := false
 var auto_banner := true
 var _dismiss_wired := {}
@@ -88,11 +89,15 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	vfx = Vfx.new()
 	add_child(vfx)
-	vfx.setup(ctx)
+	await vfx.setup(ctx, staged)
+	if staged:
+		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
+	if staged:
+		await get_tree().process_frame
 	if ctx.events != null and ctx.events.has_signal("stage_entered"):
 		ctx.events.stage_entered.connect(func(stage: int, _retry: bool) -> void:
 			var w := int(ctx.stages.world_of(stage)) if ctx.stages != null and ctx.stages.has_method("world_of") else 1
@@ -105,7 +110,9 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	player_fx = PlayerFx.new()
 	add_child(player_fx)
-	player_fx.setup(ctx, vfx)
+	await player_fx.setup(ctx, vfx, staged)
+	if staged:
+		await get_tree().process_frame
 	audio.hit_on_beat.connect(player_fx.on_beat_hit)
 	line_view = LineView.new()
 	add_child(line_view)
@@ -113,6 +120,8 @@ func setup(ctx_ref, staged := false) -> void:
 		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
+	if staged:
+		await get_tree().process_frame
 	status_marks = StatusMarks.new()
 	add_child(status_marks)
 	status_marks.setup(ctx, vfx)
@@ -132,9 +141,16 @@ func setup(ctx_ref, staged := false) -> void:
 	var companion_body := CompanionBody.new()
 	add_child(companion_body)
 	companion_body.setup(ctx)
-	title_stage = TitleStage.new()
-	add_child(title_stage)
-	await title_stage.setup(ctx, staged)
+	if staged:
+		await get_tree().process_frame
+	# A quick player may have left the deck before its models even loaded.
+	if ctx.flow.state_name() == "class_select" and (staged or ctx.root.play_pending()):
+		if ctx.root.first_start():
+			var warm := ctx.root.get_node_or_null("BakeWarm") as Node
+			if warm != null:
+				warm.prepare_first_park()
+	else:
+		await prepare_title(staged)
 	var layer := CanvasLayer.new()
 	layer.name = "CodexBannerLayer"
 	layer.layer = 40
@@ -307,6 +323,17 @@ func _ring_warden(warden) -> void:
 	var ring := WardenRing.new()
 	warden.add_child(ring)
 	ring.bind(warden)
+
+
+func prepare_title(staged: bool) -> void:
+	if _building_title or title_stage != null:
+		return
+	_building_title = true
+	var deck := TitleStage.new()
+	add_child(deck)
+	await deck.setup(ctx, staged)
+	title_stage = deck
+	_building_title = false
 
 
 func wire_optional() -> void:
