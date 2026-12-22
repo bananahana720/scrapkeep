@@ -306,6 +306,15 @@ func socket_on_screen(slot: String) -> Rect2:
 	return Rect2()
 
 
+# What the row covers on the screen right now: empty places do not count.
+func drawn_rect() -> Rect2:
+	var out := Rect2()
+	for entry in slots:
+		var one := socket_on_screen(slot_name(entry))
+		out = out.merge(one) if out.has_area() else one
+	return out
+
+
 func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void:
 	var shape := class_shape if class_shape != "" else "ring"
 	var count_changed := list.size() != _shown.size()

@@ -179,8 +179,8 @@ const DAMAGE_NUMBERS := false
 const REST_MPS := 2.0
 const REST_LEAVE_MPS := 5.0
 const REST_AFTER_S := 0.8
-const BAR_BEHIND_A := 0.25
-const BAR_RELEASE := 24.0
+const BAR_BEHIND_A := 0.5
+const BAR_RELEASE := 12.0
 const BAR_FADE_S := 0.15
 const LAUNCH_KEY := "hud:launch"
 const PART_KEY := "hud:part"
@@ -246,7 +246,6 @@ var _busy = null
 var _rode := false
 # True while the ball is behind the ability bar, which then lets it show through.
 var _fast := false
-var _bar_home := Rect2()
 var _bar_covers := false
 var _quiet := false
 var _still_s := REST_AFTER_S
@@ -1594,13 +1593,12 @@ func layout(size: Vector2) -> void:
 		var bar_size: Vector2 = ability_bar.bar_size(maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2))
 		var bar_y := bottom.position.y + (bottom.size.y - bar_size.y) * 0.5
 		var beside := MARGIN + BallGauge.EXTENT + float(UiTokens.GAP_L)
-		_bar_home = Rect2(Vector2(beside, minf(bar_y, size.y - MARGIN - bar_size.y)), bar_size)
-		ability_bar.position = _bar_home.position
+		ability_bar.position = Vector2(beside, minf(bar_y, size.y - MARGIN - bar_size.y))
 		var slot_mid := bar_y + AbilityBar.SLOT * 0.5
 		if _health != null and _companion != null and _cogs != null:
 			_health.position = Vector2(MARGIN, size.y - MARGIN - _health.size.y)
 			var column: float = _health.position.x + _health.size.x + UiTokens.GAP_S
-			_cogs.position = Vector2(column, _bar_home.position.y - _cogs.size.y - AbilityBar.GLYPH_H - UiTokens.GAP_L)
+			_cogs.position = Vector2(column, ability_bar.position.y - _cogs.size.y - AbilityBar.GLYPH_H - UiTokens.GAP_L)
 			_companion.position = Vector2(column, _cogs.position.y - _companion.size.y - UiTokens.GAP_XS)
 		if chain_counter != null:
 			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
@@ -2516,9 +2514,7 @@ static func bar_behind(ball: Rect2, bar: Rect2, was: bool) -> bool:
 
 # The tools have one place. A ball that rolls behind them shows through.
 func _step_bar(delta: float) -> void:
-	if not _bar_home.has_area():
-		return
-	_bar_covers = bar_behind(ball_rect(), _bar_home, _bar_covers)
+	_bar_covers = bar_behind(ball_rect(), ability_bar.drawn_rect(), _bar_covers)
 	ability_bar.modulate.a = move_toward(ability_bar.modulate.a, BAR_BEHIND_A if _bar_covers else 1.0, delta / BAR_FADE_S)
 
 

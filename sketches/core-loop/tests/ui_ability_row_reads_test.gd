@@ -157,6 +157,8 @@ func _ranks() -> void:
 	settle.call({})
 	var size := func(i: int) -> float: return bar.tool_scale("tool%d" % i)
 	_t.eq("g: of six ready tools four stand at full size, the picked one among them", bar.front(), ["tool5", "tool0", "tool1", "tool2"] as Array[String])
+	var span: Rect2 = bar.drawn_rect()
+	_t.check("g: the row covers from its first tool to its last and no further", span.encloses(bar.socket_on_screen("tool0")) and is_equal_approx(span.end.x, bar.socket_on_screen("tool5").end.x), str(span))
 	settle.call({0: "cooling"})
 	_t.check("g: a refilling tool is clearly smaller than a ready one", size.call(0) < size.call(1) * 0.65, "%.2f against %.2f" % [size.call(0), size.call(1)])
 	_t.check("g: and the next ready one takes its place", "tool3" in bar.front() and "tool0" not in bar.front(), str(bar.front()))
