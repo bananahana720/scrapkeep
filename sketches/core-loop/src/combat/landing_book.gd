@@ -5,14 +5,15 @@ extends RefCounted
 # counted in physics ticks, scaled by the time scale, so every tick rate agrees.
 
 # Stage 1 to 6: warning before a hit, least time between two hits, attackers at
-# once, and the width of the arc the pack leaves open.
+# once, the width of the arc the pack leaves open, and the share of the standard
+# hull (core/damage_rule.gd) an ordinary hit costs (rolling or stopped).
 const STAGES := [
-	{"warn": 1.5, "gap": 0.6, "attackers": 2, "exit_deg": 90.0},
-	{"warn": 1.4, "gap": 0.55, "attackers": 2, "exit_deg": 84.0},
-	{"warn": 1.3, "gap": 0.45, "attackers": 3, "exit_deg": 78.0},
-	{"warn": 1.2, "gap": 0.45, "attackers": 3, "exit_deg": 72.0},
-	{"warn": 1.1, "gap": 0.4, "attackers": 4, "exit_deg": 66.0},
-	{"warn": 1.0, "gap": 0.35, "attackers": 4, "exit_deg": 60.0},
+	{"warn": 1.5, "gap": 0.6, "attackers": 2, "exit_deg": 90.0, "hit": 0.10},
+	{"warn": 1.4, "gap": 0.55, "attackers": 2, "exit_deg": 84.0, "hit": 0.12},
+	{"warn": 1.3, "gap": 0.45, "attackers": 3, "exit_deg": 78.0, "hit": 0.13},
+	{"warn": 1.2, "gap": 0.45, "attackers": 3, "exit_deg": 72.0, "hit": 0.14},
+	{"warn": 1.1, "gap": 0.4, "attackers": 4, "exit_deg": 66.0, "hit": 0.15},
+	{"warn": 1.0, "gap": 0.35, "attackers": 4, "exit_deg": 60.0, "hit": 0.16},
 ]
 const SLOW_SPEED := 4.0
 const SLOW_AFTER := 0.25
@@ -79,6 +80,10 @@ static func seconds(tick_count: float) -> float:
 
 static func row() -> Dictionary:
 	return STAGES[clampi(_stage, 1, STAGES.size()) - 1]
+
+
+static func hit_share(stage: int) -> float:
+	return STAGES[clampi(stage, 1, STAGES.size()) - 1].hit
 
 
 static func slow() -> bool:

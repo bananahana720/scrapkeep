@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Palette := preload("res://src/core/palette.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
@@ -87,11 +88,15 @@ const RIM_CELL := 8
 const RIM_EDGE := 2
 static var rim_color := Palette.ARC
 
+# The amount only says whether a blow hurts: combat sizes it by the damage rule.
 signal hit_player(amount: float, shove: Vector3)
 signal died(at: Vector3, scrap_value: int)
 signal attack_phase(facts: Dictionary)
 
 const LAUNCH_SHOVE := 14.0
+
+# Above 0 while a marked blow is being dealt.
+var big_scale := 0.0
 
 const PHASE_WINDUP := _TelegraphRecord.PHASE_STARTUP
 const PHASE_STRIKE := _TelegraphRecord.PHASE_ACTIVE
@@ -1319,6 +1324,14 @@ func shoved_off(from: Vector3) -> void:
 	break_attack()
 	_clear_elite_warning()
 	_AttackBudget.forget(self)
+
+
+# A machine's marked blow, which costs the big-hit share. `scale` is for a
+# harder run. Bosses without a body call RunState.big_hit instead.
+func deal_big_hit(shove: Vector3, scale := 1.0) -> void:
+	big_scale = scale
+	hit_player.emit(DamageRule.marked(scale), shove)
+	big_scale = 0.0
 
 
 func break_attack() -> void:

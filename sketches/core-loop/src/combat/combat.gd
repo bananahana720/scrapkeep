@@ -65,6 +65,7 @@ const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const LAUNCH_CLEAR_M := 8.0
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
 const SpatialHash := preload("res://src/combat/spatial_hash.gd")
@@ -395,6 +396,7 @@ var actives
 var ally_husks
 var last_player_hit := {}
 var _hit_attack := ""
+var _hit_big := 0.0
 var last_impact := {}
 var _cloud := {}
 var _sentry := {}
@@ -865,6 +867,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		enemy.threat_level = _threat()
 	if "landed_attack" in enemy:
 		enemy.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_attack = String(enemy.landed_attack))
+	if "big_scale" in enemy:
+		enemy.hit_player.connect(func(_amount: float, _shove: Vector3): _hit_big = enemy.big_scale)
 	enemy.hit_player.connect(_on_player_hit.bind(kind))
 	if enemy.has_signal("counter_hit"):
 		enemy.counter_hit.connect(_on_player_hit.bind("warden_counter"))
@@ -5688,11 +5692,21 @@ func _on_launched_off(velocity: Vector3) -> void:
 
 func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 	var attack := _hit_attack
+	var big := _hit_big
 	_hit_attack = ""
+	_hit_big = 0.0
 	if not ctx.flow.in_play():
 		return
 	if ctx.run != null and ctx.run.consumable_grace_active():
 		return
+	if source == "warden_counter":
+		big = 1.0
+	# Nothing is a pull or a lure, which shoves and costs nothing. Anything else
+	# costs what the damage rule says, whatever number the attacker carries.
+	if amount > 0.0:
+		amount = DamageRule.marked(big) if big > 0.0 else DamageRule.ordinary(LandingBook.hit_share(ctx.run.stage))
+		if source == "warden" and big == 0.0:
+			amount *= ChallengeDials.stage_mult("warden.slag_damage", ctx.run.stage)
 	if source not in ["warden", "warden_counter", "vault"]:
 		var director = _director()
 		if director != null:

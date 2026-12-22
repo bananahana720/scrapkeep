@@ -6,6 +6,7 @@ extends SceneTree
 #   warning   every hit is booked on the ring at least the stage's warning ahead
 #   spacing   no two hits land closer than the stage's gap, and no more than the
 #             stage's attackers are booked at once
+#   life      with the usual armour, death comes 7 to 9 s after the first hit
 #   way out   no chaser stands in the open arc; one jump press at the first wedge
 #             launches and takes no damage
 #   charge    a hit that lands while the slingshot charges leaves it charging
@@ -25,11 +26,12 @@ const RATES := [60, 90, 120]
 # The Dam's east wall foot.
 const WALL_X := 765.0
 const CHASERS := 5
-const WATCH_S := 16.0
+const WATCH_S := 20.0
+# The design's stage 1 life for a full-health ball with the usual armour.
+const LIFE_S := Vector2(7.0, 9.0)
 const ARRIVE_MPS := 10.0
 # How high a ball can hang and still be in a chaser\'s vault.
 const PACK_REACH_M := 3.3
-const WATCH_HITS := 4
 const UNDER_BALL_M := 2.0
 # A hit lands within a few ticks of its booking: the lunge is timed from where
 # the chaser stood when it started.
@@ -163,8 +165,7 @@ func _under_attack(rate: int) -> void:
 	var in_the_way := 0
 	var samples := 0
 	var died_at := -1.0
-	# Enough hits to judge their spacing, and few enough to leave the ball alive.
-	while _now() < WATCH_S and _hits.size() < WATCH_HITS and died_at < 0.0:
+	while _now() < WATCH_S and died_at < 0.0:
 		await _frames(1)
 		var incoming: Array = LandingBook.incoming()
 		most = maxi(most, incoming.size())
@@ -191,6 +192,11 @@ func _under_attack(rate: int) -> void:
 	_test.check("%d Hz: no two hits land inside the gap" % rate, not gaps.is_empty() and gaps.min() >= rules.gap - SPACING_SLACK_S, "closest %.2f s, gap %.2f s" % [gaps.min() if not gaps.is_empty() else -1.0, rules.gap])
 	_test.check("%d Hz: no more than the stage's attackers are booked" % rate, most <= rules.attackers, "%d at once" % most)
 	_test.check("%d Hz: waiting chasers keep the way out clear" % rate, samples > 0 and float(in_the_way) / maxf(samples, 1.0) < 0.1, "%d chaser ticks in the arc over %d ticks" % [in_the_way, samples])
+	var life := died_at - first_hit
+	_test.check("%d Hz: death comes %.0f to %.0f s after the first hit" % [rate, LIFE_S.x, LIFE_S.y],
+		died_at >= 0.0 and life >= LIFE_S.x and life <= LIFE_S.y, "%.2f s, %d hits" % [life if died_at >= 0.0 else -1.0, _hits.size()])
+	_game.flow.retry_stage()
+	await _frames(3)
 
 
 func _escape(rate: int) -> void:

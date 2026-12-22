@@ -434,7 +434,7 @@ func _land(direction: Vector3) -> void:
 		_hits_this_strike += 1
 	hits_landed += 1
 	landed_attack = String(ATTACK_IDS.get(attack, ""))
-	hit_player.emit(float(ATTACKS[attack].damage), direction * float(ATTACKS[attack].shove) + Vector3.UP * 4.0)
+	deal_big_hit(direction * float(ATTACKS[attack].shove) + Vector3.UP * 4.0)
 
 
 func _open_weak_window() -> void:

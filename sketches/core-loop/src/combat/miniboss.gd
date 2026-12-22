@@ -382,7 +382,7 @@ func _land_slam() -> void:
 		var away := _flat_to_ball()
 		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
 		hits_landed += 1
-		hit_player.emit(SLAM_DAMAGE, away * SLAM_SHOVE + Vector3.UP * 5.0)
+		deal_big_hit(away * SLAM_SHOVE + Vector3.UP * 5.0)
 	_after_slam()
 
 
@@ -394,7 +394,7 @@ func _check_charge(lane: Node3D) -> void:
 		return
 	_landed = true
 	hits_landed += 1
-	hit_player.emit(CHARGE_DAMAGE, lane.dir * CHARGE_SHOVE + Vector3.UP * 3.0)
+	deal_big_hit(lane.dir * CHARGE_SHOVE + Vector3.UP * 3.0)
 
 
 func _open_weak_window() -> void:

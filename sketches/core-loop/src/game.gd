@@ -14,6 +14,7 @@ const BEACON_PATH := "res://src/core/beacon.gd"
 const SECRETS_PATH := "res://src/core/secrets.gd"
 const CODEX_PATH := "res://src/core/codex.gd"
 const RUN_LOG_PATH := "res://src/core/run_log.gd"
+const HIT_LOG_PATH := "res://src/core/hit_log.gd"
 const RUN_MOMENTS_PATH := "res://src/core/run_moments.gd"
 const Profile := preload("res://src/core/profile.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -619,6 +620,7 @@ func _setup_gameplay_run() -> void:
 	add_child(run_log)
 	run_log.setup(events, run, player, codex, storage_dir)
 	ctx.run_log = run_log
+	_start_hit_log()
 	run_moments = _take_script(RUN_MOMENTS_PATH).new()
 	add_child(run_moments)
 	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
@@ -840,6 +842,7 @@ func _prepare_run() -> void:
 	add_child(run_log)
 	run_log.setup(events, run, player, codex, storage_dir)
 	ctx.run_log = run_log
+	_start_hit_log()
 	run_moments = (load(RUN_MOMENTS_PATH) as Script).new()
 	add_child(run_moments)
 	run_moments.setup(events, run, player, flow, ctx.stages, storage_dir)
@@ -1032,6 +1035,15 @@ func _menu_step_once() -> void:
 
 func _menu_script(step: int) -> Script:
 	return _take_script(MENU_PATHS[step])
+
+
+func _start_hit_log() -> void:
+	var path := AppShell.flag_value("--hit-log=", "", true)
+	if path == "" or not OS.has_feature("editor"):
+		return
+	var hit_log: Node = (load(HIT_LOG_PATH) as Script).new()
+	add_child(hit_log)
+	hit_log.setup(events, run, player, path)
 
 
 func _take_script(path: String) -> Script:
