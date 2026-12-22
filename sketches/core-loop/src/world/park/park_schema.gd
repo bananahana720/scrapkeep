@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const ParkLay := preload("res://src/world/park/park_lay.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -23,7 +24,7 @@ const LANDFORMS := ["slot_canyon", "arroyo", "dry_wash", "slickrock", "canal", "
 const SOCIETIES := ["none", "hohokam", "ancestral_puebloan", "mining", "dam_era", "fleet", "ancient", "net_weaver"]
 const VERBS := ["roll", "pump", "grind", "launch", "drop", "swing", "glide", "lift", "bank", "slam", "cast"]
 const STAMPS := ["", "wash", "channel", "ridge", "mesa", "butte", "spire", "bowl", "terrace", "crater",
-	"sinkhole", "ramp", "talus_ramp", "talus_mesa", "plateau", "canopy", "catch"]
+	"sinkhole", "ramp", "talus_ramp", "talus_mesa", "plateau", "canopy", "catch", "lay"]
 const BUDGETS := ["landform", "park_large", "hero_landmark", "detail"]
 const LANDMARK_KINDS := ["dam", "penstock_tower", "headframe", "sinkhole", "sky_island", "spire"]
 const LIGHTS := ["ancient_beam", ""]
@@ -100,6 +101,7 @@ const MOUNTINGS := {
 	"reactor": ["dam_face", "flume"],
 	"swarm": ["headframe", "sinkhole"],
 	"mind": ["under_island", "spires"],
+	"": ["yard"],
 }
 
 const DROP_IN := "drop_in"
@@ -160,6 +162,11 @@ const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "headin
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
+# What heat does in a place, see heat_works.gd. "y" null stands it on the ground.
+const HEAT_KINDS := ["fire", "pool", "melt", "gate", "draught", "lamp", "fuse"]
+const HEAT_FIELDS := {"id": "s", "kind": HEAT_KINDS, "y": "n?"}
+const HEAT_PLACE := {"at": "v2", "size": "v3", "yaw_deg": "n"}
+const HEAT_KIND_FIELDS := {"melt": {"back_s": "n"}, "draught": {"push": "n"}, "fuse": {"points": "a", "opens": "s"}}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -209,9 +216,14 @@ static var _registry_read := false
 static var _registry_lock := Mutex.new()
 
 
+# Every known row of a stage table, the held ones too.
+static func _rows(stages) -> Array:
+	return stages.ALL if stages == ParkDefs else stages.DEFS
+
+
 static func map_stage(stages = ParkDefs) -> Dictionary:
 	var out := {}
-	for row in stages.DEFS:
+	for row in _rows(stages):
 		out[String(row["map"])] = int(row["stage"])
 	out["park_test"] = 1
 	return out
@@ -221,9 +233,10 @@ static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
 	var stage := int(map_stage(stages).get(map_id, 0))
 	if stage == 0:
 		return {}
-	var world := int(stages.of(stage)["world"])
+	var rows := _rows(stages)
+	var world := int(rows[stage - 1]["world"])
 	var packs := []
-	for row in stages.DEFS:
+	for row in rows:
 		if int(row["world"]) != world:
 			continue
 		for pack in row["packs"]:
@@ -234,8 +247,9 @@ static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
 		for pack in KD0_PACKS.get(int(row["stage"]), []):
 			if not packs.has(pack):
 				packs.append(pack)
-	packs.append(WORLD_ANCIENTS[world])
-	return {"stage": stage, "world": world, "warden_family": WORLD_KINDS[world], "packs": packs,
+	if WORLD_ANCIENTS.has(world):
+		packs.append(WORLD_ANCIENTS[world])
+	return {"stage": stage, "world": world, "warden_family": WORLD_KINDS.get(world, ""), "packs": packs,
 		"conduits": int(LockRows.row(map_id).get("conduits", 0))}
 
 
@@ -310,6 +324,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
 			_wear_row(out, id, lanes[id])
+	if park.has("heat_rows"):
+		_heat_rows(out, _rows(out, park, "heat_rows", HEAT_FIELDS))
 	if park.has("spill_rows"):
 		_rows(out, park, "spill_rows", SPILL_FIELDS)
 	if park.has("sunk_rows"):
@@ -554,6 +570,16 @@ static func _approach(out: Array, approach, play_rect: Array) -> void:
 		_add(out, "approach", "approach", "far_card.at %s must stand outside play_rect %s" % [str(at), str(play_rect)])
 
 
+static func _heat_rows(out: Array, rows: Dictionary) -> void:
+	for id: String in rows:
+		var row: Dictionary = rows[id]
+		_fields(out, id, row, HEAT_KIND_FIELDS.get(row["kind"], {}))
+		if row["kind"] != "fuse":
+			_fields(out, id, row, HEAT_PLACE)
+		elif rows.get(row.get("opens"), {}).get("kind") != "gate":
+			_add(out, id, "opens", "a fuse opens a gate row, not %s" % str(row.get("opens")))
+
+
 static func _cable_rows(out: Array, park: Dictionary, homes: Dictionary, ctx: Dictionary) -> void:
 	if not park["cable_rows"] is Array:
 		_add(out, "cable_rows", "type", "cable_rows is not an array")
@@ -665,6 +691,12 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 			var side = row["catch"]["side_m"]
 			if row["stamp"] != "butte" or not _is_num(side) or side <= 0.0 or side > minf(row["size"][0], row["size"][2]) * 0.5:
 				_add(out, id, "catch", "side_m belongs to a butte and fits inside it")
+	if (row["stamp"] == "lay") != row.has("lay"):
+		_add(out, id, "lay", "the lay stamp and the lay field need each other")
+	elif row.has("lay") and _fields(out, id, row["lay"], ParkLay.FIELDS):
+		var problem := ParkLay.problem(row["lay"])
+		if problem != "":
+			_add(out, id, "lay", problem)
 	if row.has("music_layer"):
 		var layer = row["music_layer"]
 		if not layer is String or not String(layer).begins_with(MUSIC_LAYER_PREFIX) or not EventKinds.WORLD_ROWS.has(layer):

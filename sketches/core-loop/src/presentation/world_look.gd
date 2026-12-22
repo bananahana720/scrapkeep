@@ -32,6 +32,11 @@ const ROWS := {
 		"air": {"volumetric_fog_density": 0.0022, "volumetric_fog_albedo": Color("ffebd0"),
 			"volumetric_fog_emission": Color("000000"), "volumetric_fog_anisotropy": 0.68,
 			"volumetric_fog_length": 300.0, "volumetric_fog_ambient_inject": 0.26, "volumetric_fog_sky_affect": 0.0}},
+	4: {"name": "kilns", "sky": "hdri", "background": Color("0f1b2b"),
+		"ambient": Color("5d6b86"), "energy": 0.30, "ground_fill": 0.24, "exposure": 1.12, "saturation": 1.22,
+		"fog": {"color": Color("33405e"), "density": 0.0005},
+		"sun_color": Color("e06f4a"), "sun_energy": 1.7, "sun_rotation": Vector3(-6.0, 60.0, 0.0),
+		"sun_visible": true, "fill": 0.46, "fill_pitch": -50.0, "fill_color": Color("6a86c0"), "air": {}},
 }
 const PARK_ROWS := {
 	2: {"bounce": {"ambient_light_energy": 0.46, "adjustment_contrast": 1.02},
@@ -103,7 +108,7 @@ const PREVIEW := {"energy": 0.6, "sun_energy": 1.4, "sun_rotation": Vector3(-48.
 const NODE := "WorldLook"
 
 const TIME_ORDER := ["dawn", "morning", "noon", "afternoon", "golden", "dusk"]
-const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "golden", 6: "dusk"}
+const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "golden", 6: "dusk", 7: "dusk"}
 # In the Spillway, ambient carries the cool sky. The light opposite the
 # sun stands in for warm sandstone across the cut, strongest on steep faces.
 const TIME_ROWS := {

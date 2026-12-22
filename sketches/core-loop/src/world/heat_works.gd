@@ -32,6 +32,9 @@ const FUSE_SPEED := 30.0
 const FUSE_REACH_M := 3.5
 const LAMP_REACH_M := 7.0
 const CLEAR_M := 14.0
+const FUSE_UP_M := 0.3
+# How far a fire and a pool reach into the ground, so a ball that rolls over a dip stays in them.
+const SUNK_M := {"fire": 1.0, "pool": 0.5}
 
 var glow := BallGlow.new()
 var ball
@@ -46,6 +49,29 @@ func setup(ball_ref, from: Array) -> void:
 		rows.append(_build(row))
 
 
+# A row of a park's "heat_rows" in world metres. Its "y" is a foot. Without one it lies on the ground, at its slope.
+static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
+	var out := row.duplicate()
+	if row.kind == "fuse":
+		out["points"] = row.points.map(func(p: Array) -> Array: return [p[0], ground.call(p[0], p[1]) + FUSE_UP_M, p[1]])
+		return out
+	var up := Vector3.UP
+	var foot: float = row.y if row.get("y") != null else ground.call(row.at[0], row.at[1])
+	if row.get("y") == null and SUNK_M.has(row.kind):
+		var turn := deg_to_rad(row.yaw_deg)
+		var along := Vector2(sin(turn), cos(turn)) * row.size[2] * 0.5
+		var across := Vector2(cos(turn), -sin(turn)) * row.size[0] * 0.5
+		var here := Vector2(row.at[0], row.at[1])
+		var rise := func(way: Vector2) -> float: return ground.call(here.x + way.x, here.y + way.y)
+		var climb := Vector3(along.x * 2.0, rise.call(along) - rise.call(-along), along.y * 2.0)
+		var lean := Vector3(across.x * 2.0, rise.call(across) - rise.call(-across), across.y * 2.0)
+		up = climb.cross(lean).normalized()
+	out["up"] = up
+	var at: Vector3 = Vector3(row.at[0], foot, row.at[1]) + up * (row.size[1] * 0.5 - SUNK_M.get(row.kind, 0.0))
+	out["at"] = [at.x, at.y, at.z]
+	return out
+
+
 static func _v3(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
@@ -56,7 +82,8 @@ func _build(row: Dictionary) -> Dictionary:
 		out["line"] = PackedVector3Array(row.points.map(_v3))
 		out["burnt"] = -1.0
 		return out
-	var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(row.get("yaw_deg", 0.0))), _v3(row.at))
+	var tilt := Basis(Quaternion(Vector3.UP, row.get("up", Vector3.UP)))
+	var frame := Transform3D(tilt * Basis(Vector3.UP, deg_to_rad(row.get("yaw_deg", 0.0))), _v3(row.at))
 	out["frame"] = frame
 	out["inverse"] = frame.affine_inverse()
 	out["size"] = _v3(row.get("size", [2, 2, 2]))

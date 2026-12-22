@@ -13,6 +13,7 @@ var _frame := -1
 var _reply := ""
 var _debug := false
 var _point := Vector2.ZERO
+var _begin_stage := 0
 
 
 func _ready() -> void:
@@ -22,6 +23,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("out"))
 	_reply = inbox.path_join("ready.json")
+	_begin_stage = AppShell.flag_value("--begin-stage=", "", true).to_int()
 	var yard := AppShell.flag_value("--yard=", "", true)
 	if yard != "":
 		var own := "res://src/dev/%s_yard.gd" % yard.get_file()
@@ -38,6 +40,10 @@ func _exit_tree() -> void:
 # Block the main loop before the first physics tick of the next movie frame.
 # The movie mixer advances only when the engine writes a frame.
 func _physics_process(_delta: float) -> void:
+	var flow = get_parent().flow
+	if _begin_stage > 0 and flow != null and flow.in_play():
+		flow.enter_stage(_begin_stage, Vector3.ZERO, false)
+		_begin_stage = 0
 	if get_parent().has_meta(&"intro_hold") or Engine.get_process_frames() == _frame:
 		return
 	_frame = Engine.get_process_frames()

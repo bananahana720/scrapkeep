@@ -31,6 +31,7 @@ Use "click 300 280" in screen pixels. Look uses degrees right/down. Use --debug 
 Start accepts --save <folder or reach name> and --size 1600x900. Only a copy is used.
 Start accepts --yard heat for a grey test yard above the park, or --yard <name> for the ground in artifacts/local/grounds.
 In a yard, tap 0 to start over and 9 for the next lane.
+Start accepts --stage 7 to begin a new run in that stage, also in one that is still held out of the game.
 Use gamescope on Linux or Metal on macOS. Stop before the interactive AVI reaches 4 GB.
 Reach takes 1..6 or boss2, boss4, boss6. Use reach --stage all to earn stage1..stage6 and all bosses.
 Use short acts in fights. Adjacent steps keep shared keys down, including across acts.
@@ -75,7 +76,11 @@ async function main() {
     const child = launch(out, {
       size: values.size,
       engine: ["--write-movie", path.join(out, "play.avi"), "--fixed-fps", String(fps)],
-      game: ["--agent-play=" + out, ...(values.yard ? ["--yard=" + name(values.yard)] : [])],
+      game: [
+        "--agent-play=" + out,
+        ...(values.yard ? ["--yard=" + name(values.yard)] : []),
+        ...(values.stage ? ["--held-stages", "--begin-stage=" + name(values.stage)] : []),
+      ],
     });
     child.unref();
     try {

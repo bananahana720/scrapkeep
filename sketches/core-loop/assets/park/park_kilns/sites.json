@@ -1,0 +1,10 @@
+{
+ "schema": "scrapkeep-sites/1",
+ "map": "park_kilns",
+ "miniboss_sites": [
+  {"id": "kilns_mb_early", "at": [0, -305], "radius_m": 24, "near": "pan_steps", "third": "early", "miniboss": "rogue_skip"},
+  {"id": "kilns_mb_mid", "at": [0, -40], "radius_m": 38, "near": "crater", "third": "mid", "miniboss": "rogue_skip"},
+  {"id": "kilns_mb_late", "at": [-10, 338], "radius_m": 20, "near": "yard_balcony", "third": "late", "miniboss": "rogue_skip"}
+ ],
+ "risk_rows": []
+}

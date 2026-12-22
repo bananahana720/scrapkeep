@@ -25,7 +25,7 @@ const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkSpill := preload("res://src/world/park/park_spill.gd")
 
 const BAKE_SCHEMA := "scrapkeep-park-bake/1"
-const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_spill.gd"]
+const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://src/world/park/park_lay.gd", "res://src/world/park/park_spill.gd"]
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -232,7 +232,7 @@ static func _stamp_ground(ground: PackedFloat32Array, f: Dictionary, box: Array)
 	for j in range(j0, j1 + 1):
 		var z := -HALF + STEP * j
 		for i in range(i0, i1 + 1):
-			ground[j * SIDE + i] += Stamps.offset(f, -HALF + STEP * i, z)
+			ground[j * SIDE + i] = Stamps.height(f, -HALF + STEP * i, z, ground[j * SIDE + i])
 
 
 # How far each point lies below the level a cross of five points (4 m both ways) comes to rest at when it is lowered
@@ -297,7 +297,7 @@ static func _stamp_apron(apron: PackedFloat32Array, f: Dictionary, box: Array) -
 		for i in range(i0, i1 + 1):
 			if in_band and i >= inner_lo and i <= inner_hi:
 				continue
-			apron[j * APRON_SIDE + i] += Stamps.offset(f, float(i - APRON_HALF), z)
+			apron[j * APRON_SIDE + i] = Stamps.height(f, float(i - APRON_HALF), z, apron[j * APRON_SIDE + i])
 
 
 # The ground at a cell's centre on the two triangles terrain.gd's collider and _grid_height use.

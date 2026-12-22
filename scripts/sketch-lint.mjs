@@ -257,13 +257,13 @@ export const LIGHT_OWNERS = {
     sites: 1,
     owner: "the light behind the round ball in a grey yard, dev only, kept until the game closes",
   },
-  "src/dev/heat_yard.gd": {
-    sites: 4,
-    owner: "the grey heat yard under the game itself, dev only, kept until the game closes",
-  },
   "src/presentation/graphics_preset.gd": {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
+  },
+  "src/presentation/heat_view.gd": {
+    sites: 1,
+    owner: "six lights that go to the nearest fires and one on the glowing ball, under presentation, session-lived",
   },
   "src/presentation/world_look.gd": {
     sites: 3,
@@ -2323,6 +2323,7 @@ const velocitySites = new Map(
     "src/world/events/natural.gd:_strike_ball": ["Existing natural impact lift"],
     "src/world/sluice_valves.gd:_apply_wash": ["Existing valve wash toss"],
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
+    "src/world/world.gd:_lay_heat": ["Steam throws a glowing ball"],
     "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
     "src/world/world.gd:_on_neutral_player_hit": ["Existing machinery hit"],
     "src/world/world.gd:_physics_process": ["Launch rail follows its path"],

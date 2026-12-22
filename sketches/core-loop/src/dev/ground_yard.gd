@@ -68,13 +68,12 @@ func _next_ground() -> void:
 	var all: Array = Array(DirAccess.get_files_at(ProjectSettings.globalize_path("res://").path_join(DIR))).filter(func(f): return f.ends_with(".f32"))
 	var at := (all.find(String(name) + ".f32") + 1) % all.size()
 	for child in get_children():
-		if child not in [_lamp, _shell, _sparks, _trail]:
+		if child != heat_view:
 			child.queue_free()
 	works = null
 	stone = null
 	climb = null
 	lane = 0
-	_views = {}
 	name = String(all[at]).get_basename()
 	await get_tree().process_frame
 	_build()
@@ -139,7 +138,7 @@ func _dress_stone(on: Node3D) -> void:
 	_stone_view.material_override = _stone_look()
 	on.add_child(_stone_view)
 	_follower = OmniLight3D.new()
-	_follower.light_color = FIRE
+	_follower.light_color = HeatView.FIRE
 	_follower.light_energy = 6.0
 	_follower.omni_range = 26.0
 	add_child(_follower)
@@ -148,7 +147,7 @@ func _dress_stone(on: Node3D) -> void:
 	dot.mesh = mesh
 	mesh.radius = 1.0
 	mesh.height = 2.0
-	dot.material_override = _paint(FIRE, 1.6)
+	dot.material_override = HeatView.paint(HeatView.FIRE, 1.6)
 	_follower.add_child(dot)
 
 
