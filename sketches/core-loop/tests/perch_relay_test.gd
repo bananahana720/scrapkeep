@@ -97,6 +97,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("gap gives a charge", carry.seconds_left() == 9.0)
 	carry.spend()
 	t.check("a crew spend retires the pickup", not relay.target().is_finite())
+	mind.mount_offset(hand, 62.5)
 	mind.mount_offset(hand, 66.5)
 	t.check("the next hop restores the pickup", relay.target() == relay.source)
 	relay.step(dt, relay.source)
