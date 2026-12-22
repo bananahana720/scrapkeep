@@ -18,6 +18,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_track(hz)
 	_air_and_water()
+	_untouched()
 	quit(t.verdict())
 
 
@@ -89,4 +90,22 @@ func _air_and_water() -> void:
 	trail.step(1.0 / 60.0, flying)
 	trail.step(1.0 / 60.0, _roll(Vector3(22.0, 0.0, 20.0), RollResponse.SAND))
 	t.check("the ground under a hop stays clean", trail.pressed_at(Vector2(21.0, 20.0)) == 0.0)
+	trail.free()
+
+
+# Blank texels must belong to no square of the world, or ground the ball never touched is
+# worked out as tracked, in the first square and in each repeat of it.
+func _untouched() -> void:
+	var trail := GroundTrail.new()
+	var spots := [Vector2(40.0, 40.0), Vector2(100.0, 7.0), Vector2(1064.0, 40.0), Vector2(-990.0, 40.0)]
+	t.check(
+		"ground never rolled on holds no track",
+		not spots.any(func(spot: Vector2) -> bool: return trail.tracked_at(spot))
+	)
+	trail.step(1.0 / 60.0, _roll(Vector3(40.0, 0.0, 40.0), RollResponse.BASALT))
+	t.check("rock in the first square takes a track", trail.pressed_at(Vector2(40.0, 40.0)) > 0.95)
+	t.check("the ground beside it holds none", not trail.tracked_at(Vector2(40.0, 44.0)))
+	t.check("nor does the same place in the next square", not trail.tracked_at(Vector2(168.0, 40.0)))
+	trail.clear()
+	t.check("wiped ground holds none either", not trail.tracked_at(Vector2(40.0, 40.0)))
 	trail.free()

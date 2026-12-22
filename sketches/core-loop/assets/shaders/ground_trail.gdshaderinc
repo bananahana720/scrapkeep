@@ -16,7 +16,8 @@ vec4 trail_at(vec2 p) {
 	vec4 meta = texelFetch(ground_trail, ivec3(ivec2(clamp(inside, vec2(0.0), vec2(63.0))), layer), 0);
 	vec2 square = mod(floor(p / 128.0), 8.0);
 	float code = floor(meta.b * 255.0 + 0.5);
-	if (abs(mod(code, 128.0) - (square.x * 8.0 + square.y)) > 0.5) {
+	// Squares count from 1, so that a blank texel belongs to none of them.
+	if (abs(mod(code, 128.0) - (square.x * 8.0 + square.y + 1.0)) > 0.5) {
 		return vec4(0.0);
 	}
 	float age = mod(ground_trail_now - meta.g * 255.0, 256.0) / 4.0;

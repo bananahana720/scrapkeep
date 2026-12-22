@@ -3,8 +3,8 @@ extends Node
 # wraps round the world: 8 by 8 tiles of 64 texels, 25 cm each, and only the tiles the
 # ball touches are sent to the graphics card. Read by assets/shaders/ground_trail.gdshaderinc,
 # which holds the same numbers.
-# A texel is: how hard it was pressed, when, which 128 m square of the world and whether
-# the ground there is rock, and how wet.
+# A texel is: how hard it was pressed, when, which 128 m square of the world (never 0)
+# and whether the ground there is rock, and how wet.
 
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 
@@ -96,14 +96,17 @@ func step(delta: float, roll: RollResponse) -> void:
 
 # How hard the ground at this spot is pressed now, 0 to 1, as the shader would read its texel.
 func pressed_at(spot: Vector2) -> float:
+	if not tracked_at(spot):
+		return 0.0
+	var i := _offset(Vector2i((spot / TEXEL_M).floor()))
+	return _data[i] / 255.0 * (1.0 - smoothstep(LIFE * 0.5, LIFE, _age(_data[i + 1])))
+
+
+# Whether a track passed near this spot lately. The shader does its costlier work only there.
+func tracked_at(spot: Vector2) -> bool:
 	var cell := Vector2i((spot / TEXEL_M).floor())
 	var i := _offset(cell)
-	if _data[i + 2] & 127 != _square(cell):
-		return 0.0
-	var age := _age(_data[i + 1])
-	if age > LIFE:
-		return 0.0
-	return _data[i] / 255.0 * (1.0 - smoothstep(LIFE * 0.5, LIFE, age))
+	return _data[i + 2] & 127 == _square(cell) and _age(_data[i + 1]) <= LIFE
 
 
 func _now() -> float:
@@ -122,9 +125,9 @@ func _offset(cell: Vector2i) -> int:
 	return _layer(cell) * TILE_BYTES + (posmod(cell.y, SIDE) * SIDE + posmod(cell.x, SIDE)) * 4
 
 
-# Which repeat of the texel square this is, 0 to 63.
+# Which repeat of the texel square this is, 1 to 64. A blank texel's 0 belongs to none.
 func _square(cell: Vector2i) -> int:
-	return posmod(floori(float(cell.x) / WRAP), 8) * 8 + posmod(floori(float(cell.y) / WRAP), 8)
+	return posmod(floori(float(cell.x) / WRAP), 8) * 8 + posmod(floori(float(cell.y) / WRAP), 8) + 1
 
 
 func _stamp(spot: Vector2, hard: bool) -> void:
