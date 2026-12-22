@@ -64,7 +64,10 @@ func _find() -> Dictionary:
 			if cages.is_empty():
 				return {}
 			var cage = cages[0]
-			return {"node": cage, "at": cage.global_position, "face": cage.global_basis.z}
+			# A hanging cage stands where its sling is, out over the edge.
+			var sling := cage.find_child("Sling", false, false) as Node3D
+			return {"node": cage, "at": sling.global_position if sling != null else cage.global_position,
+				"face": cage.global_basis.z, "air": sling != null}
 	return {}
 
 
@@ -88,7 +91,7 @@ func _run() -> void:
 	into = Vector3(into.x, 0.0, into.z).normalized().rotated(Vector3.UP, deg_to_rad(angle))
 	var run := run_up if run_up > 0.0 else speed * RUN_UP_S + RUN_UP_M
 	var start := at - into * run + into.cross(Vector3.UP) * lane
-	start.y = game.ctx.terrain.height(start.x, start.z) + BALL_Y
+	start.y = at.y + BALL_Y if found.get("air", false) else game.ctx.terrain.height(start.x, start.z) + BALL_Y
 	game.player.reset_to(start, into * speed)
 	game.player.body().global_position = start
 	game.camera.snap(into)
