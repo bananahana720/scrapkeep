@@ -299,7 +299,7 @@ func run_body(along: float, reach: float) -> void:
 	_body_m = along
 	_body_reach = reach
 	_shine()
-	if _crowd_warning and _light == null:
+	if _crowd_warning:
 		_painter.rush_body(along, reach)
 
 
@@ -428,12 +428,12 @@ func _build() -> void:
 	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
-	if not aerial:
+	# A warning in a crowd stays painted: its passes merge crossing lanes into one fill and clear
+	# the ground a runner has left, which one light to a mark cannot do.
+	if not aerial and not _crowd_warning:
 		_light = GroundLight.new()
 		add_child(_light)
-	if _crowd_warning and _light != null:
-		_painter.paint(GroundLight.standing(Threat.crowd_marks(d)), ["fence"])
-	elif _crowd_warning:
+	if _crowd_warning:
 		_painter.paint_crowd(Threat.crowd_marks(d), half_angle)
 	elif _driven:
 		var base_marks := Threat.marks(d, false) if type == Threat.Type.INSTANT else Threat.static_marks(d)
@@ -472,8 +472,6 @@ func _repaint() -> void:
 	_last_painted_progress = progress
 	_last_painted_age = age
 	if _crowd_warning:
-		if _light != null:
-			return
 		if shape == Shape.WEDGE:
 			_painter.crowd_phase(radius, radius * sin(half_angle), progress, remaining_warn() + volley_flight)
 		else:
