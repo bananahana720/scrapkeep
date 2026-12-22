@@ -1609,6 +1609,9 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 	var front_before: float = _charge["travelled"] + half
 	var pace := Rules.CHARGE_SPEED
 	if _charge.get("hit", false):
+		# The ball drifted along with him. He rolls on until it is out from under the hull.
+		if _over_ball():
+			_charge["length"] = maxf(_charge["length"], minf(_charge["room"], float(_charge["travelled"]) + 2.0))
 		pace = maxf(2.0, sqrt(2.0 * Rules.CHARGE_BRAKE * (float(_charge["length"]) - float(_charge["travelled"]))))
 	_charge["travelled"] = minf(_charge["length"], _charge["travelled"] + minf(pace, Rules.CHARGE_SPEED) * delta)
 	var at: Vector3 = _charge["from"] + _charge["heading"] * _charge["travelled"]
@@ -1656,7 +1659,9 @@ func _brake_charge(h) -> void:
 	h.finish()
 	var room := float(_charge["length"]) - float(_charge["travelled"]) - CHARGE_RIM_CLEAR
 	var stop := minf(room, Rules.CHARGE_SPEED * Rules.CHARGE_SPEED / (2.0 * Rules.CHARGE_BRAKE))
-	_charge["length"] = float(_charge["travelled"]) + (stop if room >= Rules.CHARGE_PASS else clampf(room, 0.0, 1.0))
+	var passes := room >= Rules.CHARGE_PASS
+	_charge["length"] = float(_charge["travelled"]) + (stop if passes else clampf(room, 0.0, 0.5))
+	_charge["room"] = float(_charge["travelled"]) + room if passes else float(_charge["length"])
 	_charge["into_wall"] = false
 
 
@@ -1680,15 +1685,17 @@ func _throw_aside(h, ball: Vector3) -> void:
 
 
 func _step_ghost() -> void:
-	if _ghost_until < 0.0 or clock < _ghost_until:
-		return
-	var local: Vector3 = ship.hull.to_local(ctx.player.shown_position())
-	var half := Requisition.HULL * 0.5 + Vector3.ONE * (Tuning.RADIUS + 0.3)
-	if absf(local.x) < half.x and absf(local.y) < half.y and absf(local.z) < half.z:
+	if _ghost_until < 0.0 or clock < _ghost_until or _over_ball():
 		return
 	ship.hull.remove_collision_exception_with(ctx.player.body())
 	ship.follow_shoved_rider(null)
 	_ghost_until = -1.0
+
+
+func _over_ball() -> bool:
+	var local: Vector3 = ship.hull.to_local(ctx.player.shown_position())
+	var half := Requisition.HULL * 0.5 + Vector3.ONE * (Tuning.RADIUS + 0.3)
+	return absf(local.x) < half.x and absf(local.y) < half.y and absf(local.z) < half.z
 
 
 func _stun(seconds: float) -> void:

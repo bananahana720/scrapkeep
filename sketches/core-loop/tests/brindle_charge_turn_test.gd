@@ -8,6 +8,7 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
+const PackPressure := preload("res://src/combat/pack_pressure.gd")
 
 # The Scuttle's charge wind-up never flings the ball. A charge aims at the ball, and the hull
 # used to take that heading in one tick: a 14 m kinematic box that swings 90 degrees in a
@@ -126,7 +127,7 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 					for v: Vector3 in [last_v, _game.player.state.velocity]:
 						for from: Vector3 in [was, ball]:
 							var going := Works.cut_off(_boss.arena, from, v.slide(Vector3.UP), aim.from, lane.warn_seconds,
-								Requisition.HULL.z * 0.5 + 1.5, Requisition.HULL.z * 0.5 + Tuning.RADIUS)
+								Requisition.HULL.z * 0.5 + 1.5, Requisition.HULL.z * 0.5 + Tuning.RADIUS, PackPressure.turn_rate())
 							var there: Vector3 = (going - aim.from).slide(Vector3.UP)
 							var inside: bool = there.dot(meant) > 0.0 and absf(there.dot(meant.cross(Vector3.UP))) <= Requisition.HULL.x * 0.5
 							out["aimed"] = minf(out["aimed"], 0.0 if inside else _yaw_between(there, meant))
