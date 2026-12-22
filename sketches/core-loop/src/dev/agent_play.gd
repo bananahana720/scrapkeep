@@ -117,15 +117,17 @@ func _receive() -> bool:
 	return false
 
 
-# Sets the ball down near a thing to test one contact. A film with a warp is no proof of normal play.
+# Sets the ball down near a thing to test one contact: x, z, heading, height or null, starting speed. A film with a warp is no proof of normal play.
 func _warp(to: Array) -> void:
 	var game := get_parent()
 	var at: Vector3 = game.ctx.terrain.drop_point(float(to[0]), float(to[1]), 2.0)
-	if to.size() > 3:
+	if to.size() > 3 and to[3] != null:
 		at.y = float(to[3])
-	game.player.reset_to(at)
+	var turn := deg_to_rad(float(to[2]))
+	var speed := float(to[4]) if to.size() > 4 else 0.0
+	game.player.reset_to(at, Vector3(-sin(turn), 0.0, cos(turn)) * speed)
 	if game.camera != null:
-		game.camera.yaw = PI - deg_to_rad(float(to[2]))
+		game.camera.yaw = PI - turn
 
 
 func _keys(keys: Array) -> void:
