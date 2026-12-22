@@ -15,8 +15,9 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 # The callout that shows why a synergy fired, through the real game on the slice table. Every
 # CAUSE_ROWS id is fired and must draw a callout in its row's shape and colour with its two
-# callout parts' icons and a name; it runs 0.9 s; the name shows on a profile's first three
-# firings, the callout's three words after; a wave 11 callout (Tesla Pylon's Live Line) draws
+# callout parts' icons and a name; it runs 0.9 s; a run tells each combination once, by name on a
+# profile's first three runs and by the callout's three words after, and every later firing in the
+# run is its symbol alone at the part; a wave 11 callout (Tesla Pylon's Live Line) draws
 # two registered icons that resolve to textures;
 # one callout per row per 4 s, one on screen in a fight and two when calm, and a firing over
 # a limit still pulses the body; arming links two glyphs at the ball with no banner and
@@ -64,6 +65,7 @@ func _steps(count: int) -> void:
 func _fresh() -> void:
 	_why.clear()
 	_why._calm_left = 0.0
+	_why.forget_told()
 
 
 # The card's gate is the screen's quiet clock (screen_busy.gd, wave 36): it is stepped by hand with the
@@ -144,6 +146,7 @@ func _run() -> void:
 	_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + "pinwheel")
 	var words: Array = []
 	for n in 4:
+		_why.forget_told()
 		events.cause_fired.emit("pinwheel", null, AT)
 		var shown = _why.callouts()[0]
 		words.append(" ".join(shown.drawn_words()))
@@ -153,6 +156,11 @@ func _run() -> void:
 	_check("WY2-3", words[0] == name_text and words[1] == name_text and words[2] == name_text and words[3] == call_words and WordBudget.words_in(name_text) <= 3
 			and WordBudget.words_in(call_words) == 3,
 		"firings one to four report %s" % [words])
+	events.cause_fired.emit("pinwheel", null, AT)
+	var again: Array = _why.callouts()
+	_check("WY2-3b the same run shows the symbol alone", again.size() == 1 and again[0].symbol and again[0].drawn_words().is_empty()
+			and again[0].size == WhyCallout.SYMBOL_SIZE,
+		"%d callouts, symbol %s, words %s, size %s" % [again.size(), again[0].symbol if again.size() == 1 else false, again[0].drawn_words() if again.size() == 1 else [], again[0].size if again.size() == 1 else Vector2.ZERO])
 
 	_fresh()
 	var call := Synergies.callout("tesla_pylon")
