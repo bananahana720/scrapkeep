@@ -121,8 +121,8 @@ func _rows() -> void:
 	for id in Rows.ROWS:
 		_t.check("01 %s full form within %s s" % [id, Rows.MAX_SECONDS], Rows.length(id, false) > 0.0 and Rows.length(id, false) <= Rows.MAX_SECONDS,
 			"%.2f s" % Rows.length(id, false))
-		_t.check("02 %s short form within %s s" % [id, Rows.MAX_SHORT_SECONDS], Rows.length(id, true) > 0.0 and Rows.length(id, true) <= Rows.MAX_SHORT_SECONDS,
-			"%.2f s" % Rows.length(id, true))
+		_t.check("02 %s short form holds %s s at most" % [id, Rows.MAX_SHORT_SECONDS], Rows.short_hold(id) > 0.0 and Rows.short_hold(id) <= Rows.MAX_SHORT_SECONDS and Rows.length(id, true) <= Rows.MAX_SECONDS,
+			"%.2f of %.2f s" % [Rows.short_hold(id), Rows.length(id, true)])
 		var bad: Array = []
 		for form in ["full", "short"]:
 			for piece in Rows.pieces(id, form == "short"):

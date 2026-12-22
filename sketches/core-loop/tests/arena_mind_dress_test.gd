@@ -5,6 +5,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Dress := preload("res://src/presentation/arena_mind_dress.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const MindRoom := preload("res://src/boss/mind_room.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("arena_mind_dress_test")
@@ -66,11 +67,21 @@ func _run() -> void:
 	_t.eq("fight ambient is the dusk blue", _game.ctx.terrain.environment.ambient_light_color, Color("9097bd"))
 	_t.check("fight sun has the dusk bearing", _sun().rotation_degrees.is_equal_approx(Vector3(-14.0, 60.0, 0.0)))
 	var seen = Harness.counter(_game)
+	mod.jump_to_phase(4)
 	var fight: Dictionary = await Harness.fight(_game, mod, 2000, seen)
 	_t.check("the dressed real fight reaches defeat", fight["defeated"])
-	_assert_environment("defeat restores", saved)
+	var darkest := INF
+	var dusk := _sun().light_color
+	while _game.flow.state_name() == "victory" and mod.rest.sky() < 1.0:
+		darkest = minf(darkest, _sun().light_energy)
+		await physics_frame
+	await physics_frame
+	_t.check("the light goes down before the sky's own comes back", darkest < 0.5 * WorldLook.ARENAS.mind.sun_energy, "%.2f" % darkest)
+	_t.check("and comes back whole and paler, over the same arena", is_equal_approx(_sun().light_energy, WorldLook.ARENAS.mind.sun_energy)
+		and _sun().light_color.s < 0.5 * dusk.s and _game.ctx.terrain.environment.sky.sky_material == fight_sky,
+		"%.2f %s" % [_sun().light_energy, _sun().light_color])
 	mod.exit_arena()
-	_assert_environment("exit after defeat stays restored", saved)
+	_assert_environment("exit after defeat restores", saved)
 
 	saved = _enter()
 	var old_dress = mod._arena_dress
@@ -166,15 +177,18 @@ func _surface_checks(dress: Node3D) -> void:
 		var mesh: Mesh = view.mesh if view is MeshInstance3D else view.multimesh.mesh
 		for i in mesh.get_surface_count():
 			surfaces += 1
-			var material := mesh.surface_get_material(i) as BaseMaterial3D
+			var laid: bool = view.name == "DialFloor"
+			var material := (view.material_override if laid else mesh.surface_get_material(i)) as BaseMaterial3D
 			_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
 				and (material.vertex_color_use_as_albedo or material.albedo_texture != null))
 			_t.check("scenery has no emission: " + String(view.name), material != null and not material.emission_enabled)
+			if laid:
+				continue
 			var arrays := mesh.surface_get_arrays(i)
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())
-	# W49-MAPS: the five reused Highdraft parts, the Sky-Deck's edge posts and its inlay sheet.
-	_t.eq("the summit kit uses seven surfaces", surfaces, 7)
+	# The five reused Highdraft parts, the Sky-Deck's edge posts, its inlay sheet and the floor laid in metres.
+	_t.eq("the summit kit uses eight surfaces", surfaces, 8)
 	# Malformed surface materials are a normal loader rejection, never a null dereference.
 	var null_mat := ArrayMesh.new()
 	null_mat.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (BoxMesh.new() as Mesh).surface_get_arrays(0))
@@ -192,22 +206,28 @@ func _geometry_checks(dress: Node3D) -> void:
 	var bounds: AABB = island.transform * island.mesh.get_aabb()
 	_t.near("summit spans the unchanged fighting diameter", bounds.size.x, 72.0)
 	_t.near("summit has the unchanged fighting depth", bounds.size.z, 72.0)
-	_t.near("stone top stays below the telegraph drawing", bounds.end.y, 0.02)
+	var laid := dress.get_node("DialFloor") as MeshInstance3D
+	var laid_bounds: AABB = laid.transform * laid.mesh.get_aabb()
+	_t.near("the floor stays below the telegraph drawing", laid_bounds.end.y, 0.02)
+	_t.near("the floor spans the fighting diameter", laid_bounds.size.x, 72.0)
+	_t.check("the island's stretched top is hidden under the floor", bounds.end.y < laid_bounds.position.y)
 	_t.check("keels make the island read below its edge", bounds.position.y <= -15.0)
 	var rim := dress.get_node("EdgeFascia") as MultiMeshInstance3D
-	var rim_inside := true
+	var out := MindRoom.rim_r()
+	var up := MindRoom.rim_up()
+	var rim_clear := true
 	var rim_flat := true
 	var fascia_exposed := false
 	var rim_arrays := rim.multimesh.mesh.surface_get_arrays(0)
 	for placed: Transform3D in rim.get_meta("placements"):
 		for point: Vector3 in rim_arrays[Mesh.ARRAY_VERTEX]:
 			var at: Vector3 = placed * point
-			rim_inside = rim_inside and (at.y < 0.0 or Vector2(at.x, at.z).length() <= 36.0)
-			rim_flat = rim_flat and at.y <= 0.03
-			fascia_exposed = fascia_exposed or (at.y < -0.5 and Vector2(at.x, at.z).length() > 36.05)
-	_t.check("fascia implies no walkable surface beyond the collider", rim_inside)
-	_t.check("fascia leaves the whole fight top flat", rim_flat)
-	_t.check("lower fascia stands outside the opaque stone wall", fascia_exposed)
+			rim_clear = rim_clear and Vector2(at.x, at.z).length() > 36.0
+			rim_flat = rim_flat and at.y <= up + 0.05
+			fascia_exposed = fascia_exposed or (at.y < up - 0.5 and Vector2(at.x, at.z).length() > out + 0.05)
+	_t.check("fascia stands clear of the fight floor", rim_clear)
+	_t.check("fascia ends at the top of the bank", rim_flat)
+	_t.check("lower fascia stands outside the bank", fascia_exposed)
 	var clouds := dress.get_node("CloudDeck") as MultiMeshInstance3D
 	_t.eq("cloud banks surround the summit", clouds.multimesh.instance_count, 36)
 	_t.check("cloud banks stay below and outside combat", _sky_clear(clouds, true))

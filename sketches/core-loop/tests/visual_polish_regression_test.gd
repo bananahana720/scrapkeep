@@ -112,17 +112,11 @@ func _check_park_game() -> void:
 	var mind_plate = game.hud.boss_plate
 	_t.eq("Mind boss plate title is The Mind", mind_plate.plate_name(), "The Mind")
 	var mind_obj: Dictionary = game.hud.objective_reading()
-	_t.eq("Mind boss sub-bar uses Mind objective instead of Brindle", mind_obj["words"], "Break the Mind's guard")
-	var mind_mod = Harness.module(game, 3)
-	if mind_mod != null and is_instance_valid(mind_mod._dress) and is_instance_valid(mind_mod._dress._call_in):
-		var foreman_panel: Control = mind_mod._dress._call_in.get_child(0).get_child(0)
-		_t.check("Foreman call-in card sits cleanly below KEEP radio box",
-			foreman_panel.offset_top >= RadioDial.SWOLLEN.y + 16.0, str(foreman_panel.offset_top))
-
+	_t.eq("the Mind's door has no objective line", mind_obj["words"], "")
 	game.flow.victory_lap = false
 	game.flow._set_state(game.flow.BOSS)
 	game.events.boss_defeated.emit()
-	game.flow.physics_step(game.flow.VICTORY_SECONDS + 0.01)
+	game.flow.physics_step(game.flow.VICTORY_SECONDS + game.flow.victory_veil + 0.01)
 	await _frames(2)
 	var seq = game.screens.ending_sequence
 	_t.check("park Stage 6 win starts EndingSequence on World 3 Highdraft with Mind copy",
