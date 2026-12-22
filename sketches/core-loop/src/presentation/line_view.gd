@@ -190,7 +190,8 @@ func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []
 	_hanger_material = _cable_material.duplicate()
 	hanger = _node("Hanger", _hanger_material)
 	_hanger_ink = _add_ink_underlay(hanger, "HangerInk", false).mesh
-	_swing_arc_material = _material(true)
+	# Depth-tested: a resting ball's swing would fall through the floor and show under it.
+	_swing_arc_material = _material()
 	swing_arc = _node("SwingArc", _swing_arc_material)
 	fairlead_spool = HarpoonPhysicsRig.make_spool()
 	fairlead_spool.visible = false

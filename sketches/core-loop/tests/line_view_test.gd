@@ -257,6 +257,8 @@ func _take_up(view, player) -> void:
 		_t.check("swing guide is separate tapered marks at %d Hz" % rate,
 			preview.size() == 30 and preview[0].distance_to(preview[2]) > preview[-3].distance_to(preview[-1]),
 			"%d preview vertices" % preview.size())
+		_t.check("the floor and the ball hide the swing guide behind them at %d Hz" % rate,
+			not (view.swing_arc.material_override as StandardMaterial3D).no_depth_test)
 		kit.winching = false
 		kit.hooked = false
 		view.step(delta)
