@@ -14,17 +14,17 @@
     "min": [
      -3.7852,
      0,
-     -4.0562
+     -4.0602
     ],
     "max": [
      3.7852,
-     5.5002,
-     4.0562
+     5.5948,
+     4.0602
     ],
     "size": [
      7.5704,
-     5.5002,
-     8.1124
+     5.5948,
+     8.1204
     ]
    }
   },
@@ -42,17 +42,17 @@
     "min": [
      -3.7852,
      0,
-     -4.0532
+     -4.0571
     ],
     "max": [
      3.7853,
-     5.4998,
-     4.0511
+     5.5908,
+     4.055
     ],
     "size": [
      7.5705,
-     5.4998,
-     8.1043
+     5.5908,
+     8.1121
     ]
    }
   },
@@ -70,17 +70,17 @@
     "min": [
      -3.7762,
      0,
-     -4.0418
+     -4.0449
     ],
     "max": [
      3.783,
-     5.4779,
-     4.0715
+     5.5712,
+     4.0754
     ],
     "size": [
      7.5592,
-     5.4779,
-     8.1133
+     5.5712,
+     8.1203
     ]
    }
   },
@@ -98,17 +98,17 @@
     "min": [
      -3.7706,
      0,
-     -4.0547
+     -4.0585
     ],
     "max": [
      3.7706,
-     5.4626,
-     4.0547
+     5.5577,
+     4.0585
     ],
     "size": [
      7.5412,
-     5.4626,
-     8.1094
+     5.5577,
+     8.117
     ]
    }
   },
@@ -126,17 +126,17 @@
     "min": [
      -3.7682,
      0,
-     -4.0543
+     -4.0573
     ],
     "max": [
      3.7706,
-     5.4626,
-     4.0495
+     5.5577,
+     4.0534
     ],
     "size": [
      7.5388,
-     5.4626,
-     8.1038
+     5.5577,
+     8.1107
     ]
    }
   },
@@ -154,17 +154,17 @@
     "min": [
      -3.7821,
      0,
-     -4.0425
+     -4.0449
     ],
     "max": [
      3.7576,
-     5.4212,
-     4.0699
+     5.5128,
+     4.0738
     ],
     "size": [
      7.5397,
-     5.4212,
-     8.1124
+     5.5128,
+     8.1187
     ]
    }
   },
@@ -1268,23 +1268,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD0 (1012 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant a LOD0 (1380 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.2141,
+     -1.2908,
      0,
-     -1.2481
+     -1.2871
     ],
     "max": [
-     1.2141,
-     1.1838,
-     1.2481
+     1.2908,
+     1.1818,
+     1.2871
     ],
     "size": [
-     2.4282,
-     1.1838,
-     2.4962
+     2.5816,
+     1.1818,
+     2.5742
     ]
    }
   },
@@ -1296,23 +1296,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD1 (506 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant a LOD1 (690 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2103,
+     -1.2819,
      0,
-     -1.2534
+     -1.292
     ],
     "max": [
-     1.2084,
-     1.1568,
-     1.249
+     1.2884,
+     1.1571,
+     1.2907
     ],
     "size": [
-     2.4187,
-     1.1568,
-     2.5024
+     2.5703,
+     1.1571,
+     2.5827
     ]
    }
   },
@@ -1324,23 +1324,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD2 (151 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant a LOD2 (197 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.226,
+     -1.2819,
      0,
-     -1.2492
+     -1.2906
     ],
     "max": [
-     1.2084,
-     1.1483,
-     1.249
+     1.3252,
+     1.1657,
+     1.288
     ],
     "size": [
-     2.4344,
-     1.1483,
-     2.4982
+     2.6071,
+     1.1657,
+     2.5786
     ]
    }
   },
@@ -1352,23 +1352,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD0 (1192 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant b LOD0 (1296 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.343,
+     -1.3387,
      0,
-     -1.2477
+     -1.2988
     ],
     "max": [
-     1.343,
-     0.9009,
-     1.2477
+     1.3387,
+     0.9501,
+     1.2988
     ],
     "size": [
-     2.686,
-     0.9009,
-     2.4954
+     2.6774,
+     0.9501,
+     2.5976
     ]
    }
   },
@@ -1380,23 +1380,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD1 (591 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant b LOD1 (647 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3416,
+     -1.3348,
      0,
-     -1.2536
+     -1.2988
     ],
     "max": [
-     1.3319,
-     0.8843,
-     1.2506
+     1.3298,
+     0.9363,
+     1.2946
     ],
     "size": [
-     2.6735,
-     0.8843,
-     2.5042
+     2.6646,
+     0.9363,
+     2.5934
     ]
    }
   },
@@ -1408,23 +1408,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD2 (172 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant b LOD2 (187 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3601,
+     -1.3659,
      0,
-     -1.2495
+     -1.2962
     ],
     "max": [
-     1.3319,
-     0.8805,
-     1.2506
+     1.3298,
+     0.9042,
+     1.2946
     ],
     "size": [
-     2.692,
-     0.8805,
-     2.5001
+     2.6957,
+     0.9042,
+     2.5908
     ]
    }
   },
@@ -1436,23 +1436,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD0 (1988 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant c LOD0 (1620 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.4928,
+     -1.4088,
      0,
-     -1.5499
+     -1.2694
     ],
     "max": [
-     1.4928,
-     1.1741,
-     1.5499
+     1.4088,
+     1.1706,
+     1.2694
     ],
     "size": [
-     2.9856,
-     1.1741,
-     3.0998
+     2.8176,
+     1.1706,
+     2.5388
     ]
    }
   },
@@ -1464,23 +1464,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD1 (986 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant c LOD1 (810 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4931,
+     -1.3998,
      0,
-     -1.5466
+     -1.2752
     ],
     "max": [
-     1.4818,
-     1.1626,
-     1.5541
+     1.412,
+     1.1529,
+     1.2739
     ],
     "size": [
-     2.9749,
-     1.1626,
-     3.1007
+     2.8118,
+     1.1529,
+     2.5491
     ]
    }
   },
@@ -1492,23 +1492,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD2 (280 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant c LOD2 (231 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.5011,
+     -1.3998,
      0,
-     -1.5477
+     -1.2755
     ],
     "max": [
-     1.4818,
-     1.1494,
-     1.5541
+     1.4057,
+     1.1506,
+     1.2739
     ],
     "size": [
-     2.9829,
-     1.1494,
-     3.1018
+     2.8055,
+     1.1506,
+     2.5494
     ]
    }
   },

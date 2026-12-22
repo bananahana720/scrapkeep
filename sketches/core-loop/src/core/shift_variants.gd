@@ -66,9 +66,9 @@ const MONSOON_CACHES := {
 		"id": "cracked_cache",
 		"row": "monsoon_sinkhole_cache",
 		"runoff": true,
-		"site": "west_trench",
-		"at": Vector2(-568.0, 104.0),
-		"face": Vector2(1.0, 0.0),
+		"site": "east_drift_8",
+		"at": Vector2(201.2, -130.2),
+		"face": Vector2(-1.0, 0.0),
 		"pay": {"rarities": ["rare"]},
 	},
 }

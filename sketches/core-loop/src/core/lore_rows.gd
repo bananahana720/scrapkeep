@@ -899,7 +899,7 @@ const WORLD_TWO_COLD_OPEN := {
 		"zone": "2-2",
 		"title": "THE SINKHOLE: MALPAIS",
 		"speaker": "Moss",
-		"line": "Black basalt tubes all the way to the skylight. Follow the green wire.",
+		"line": "Skylight's behind you now. Follow the crew lamps down to the water.",
 		"skippable": true,
 		"duration_s": 3.4,
 	},

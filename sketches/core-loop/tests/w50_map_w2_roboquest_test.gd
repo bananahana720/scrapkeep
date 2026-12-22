@@ -37,7 +37,9 @@ const MOAB_STRUTS := [
 const PIT_DISTRICTS := ["Moab Rim Archway", "Copper Bench Amphitheater", "Headframe Collar"]
 const SINKHOLE_DISTRICTS := ["Malpais Basalt Tube", "Sunlit Cenote Room", "Deep Caisson Gallery"]
 const PIT_NEW_ZIPS := ["moab_canal_arch_zip", "copper_amphitheater_east_zip", "conveyor_to_collar_zip", "hoist_overlook_zip"]
-const SINKHOLE_NEW_ZIPS := ["cinder_mouth_zip", "skylight_balcony_zip", "great_room_cenote_zip", "caisson_gallery_zip"]
+const SINKHOLE_NEW_ZIPS := ["great_room_cenote_zip", "caisson_gallery_zip"]
+# Ground shaped to drop a ball, beside the contraptions that carry it.
+const DROP_STAMPS := ["ramp", "talus_ramp", "bowl"]
 
 var t := T.new("w50_map_w2_roboquest_test")
 
@@ -71,7 +73,8 @@ func _run() -> void:
 	_check_districts("park_sinkhole", sink, SINKHOLE_DISTRICTS)
 
 	_check_cables("park_pit", pit, pit_map, PIT_NEW_ZIPS, 10)
-	_check_cables("park_sinkhole", sink, sink_map, SINKHOLE_NEW_ZIPS, 15)
+	# The Sinkhole's main line runs on its tubes and water, so only the cables off that line stay.
+	_check_cables("park_sinkhole", sink, sink_map, SINKHOLE_NEW_ZIPS, 4)
 
 	_check_survival("park_pit", pit, pit_map)
 	_check_survival("park_sinkhole", sink, sink_map)
@@ -371,6 +374,9 @@ static func _vertical_translators(map: ParkMap, ground: Callable) -> int:
 				var to_pt: Vector3 = c["to"]
 				if absf(to_pt.y - from_pt.y) >= 10.0:
 					count += 1
+	for row: Dictionary in map.park.get("park_rows", []):
+		if row["verb"] == "drop" and DROP_STAMPS.has(row["stamp"]) and absf(float(row["size"][1])) >= 10.0:
+			count += 1
 	return count
 
 
