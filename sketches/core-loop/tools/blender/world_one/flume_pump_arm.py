@@ -94,79 +94,82 @@ def _add_arm_base(root):
 
 
 def _add_arm_ext(arm_obj):
-    # Inner telescoping beam sliding along +X up to +2.2 m (total reach 4.8 + 2.2 = 7.0 m!)
+    # Inner telescoping beam lengthened +0.6 m at rest (rest reach = 5.40 m!) so the handle clears
+    # the shut bell waist by ~0.39 m. Slides another +1.60 m along +X to reach 7.0 m on the offer.
     p = Part("ArmExt")
-    beam = gbox_rot(p, "hot_steel", (3.20, 0.42, 0.54), (3.15, 0.0, 0.0), (0, 0, 0), pc.C_IRON_WORN)
+    beam = gbox_rot(p, "hot_steel", (3.65, 0.42, 0.54), (3.52, 0.0, 0.0), (0, 0, 0), pc.C_IRON_WORN)
     pc.paint_faces(p, beam, "hot_steel", lambda gx, gy, gz, nx, ny, nz, f: (
-        mix3(pc.C_IRON_WORN, pc.C_OIL, 0.30 if gx < 3.6 else 0.08)
+        mix3(pc.C_IRON_WORN, pc.C_OIL, 0.34 if gx < 4.1 else 0.08)
     ))
-    # Twin forged clevis tip ears gripping the hanger pivot pin at exact (4.80, 0.0, 0.0)
-    for sz in (-0.28, 0.28):
-        ear = gbox_rot(p, "hot_steel", (0.46, 0.52, 0.14), (4.76, -0.02, sz), (0, 0, 0), pc.C_PUMP_IRON_DK)
+    # Twin forged clevis tip ears gripping the hanger pivot pin at exact (5.40, 0.0, 0.0)
+    for sz in (-0.30, 0.30):
+        ear = gbox_rot(p, "hot_steel", (0.50, 0.56, 0.16), (5.36, -0.02, sz), (0, 0, 0), pc.C_PUMP_IRON_DK)
         _paint_arm_iron(p, ear, pc.C_PUMP_IRON_DK)
-    # Big bronze hinge pin at (4.80, 0.0, 0.0)
-    pin = gcyl_rot(p, "hot_steel", 0.15, 0.15, 0.86, (4.80, 0.0, 0.0), (math.pi * 0.5, 0.0, 0.0), pc.C_BRASS_HOT, segs=12)
-    p.paint(pin, "hot_steel", pc.C_BRASS_HOT)
-    # Bright brass slide wear strips along top/sides of telescoping beam
+    # Big bronze hinge pin protruding both sides with hex nut + flat washer on BOTH ends!
+    pin = gcyl_rot(p, "hot_steel", 0.14, 0.14, 1.24, (5.40, 0.0, 0.0), (math.pi * 0.5, 0.0, 0.0), pc.C_IRON_WORN, segs=12)
+    p.paint(pin, "hot_steel", pc.C_IRON_WORN)
+    for side in (-1.0, 1.0):
+        washer = gcyl_rot(p, "hot_steel", 0.22, 0.22, 0.05, (5.40, 0.0, side * 0.44), (math.pi * 0.5, 0.0, 0.0), pc.C_BRASS, segs=12)
+        p.paint(washer, "hot_steel", pc.C_BRASS)
+        nut = gcyl_rot(p, "hot_steel", 0.19, 0.19, 0.12, (5.40, 0.0, side * 0.52), (math.pi * 0.5, 0.0, 0.0), pc.C_IRON_WORN, segs=6)
+        p.paint(nut, "hot_steel", pc.C_IRON_WORN)
+    # Bright scraped steel/bronze slide wear strips along top/bottom of telescoping beam
     for sy in (-0.22, 0.22):
-        st = gbox_rot(p, "hot_steel", (2.60, 0.04, 0.14), (3.15, sy, 0.0), (0, 0, 0), pc.C_BRASS)
-        p.paint(st, "hot_steel", mix3(pc.C_BRASS, pc.C_IRON_WORN, 0.35))
+        st = gbox_rot(p, "hot_steel", (3.00, 0.04, 0.14), (3.55, sy, 0.0), (0, 0, 0), pc.C_BRASS)
+        p.paint(st, "hot_steel", mix3(pc.C_BRASS, pc.C_IRON_WORN, 0.45))
     return pc.finish_pump(p, (0.0, 0.0, 0.0), parent=arm_obj)
 
 
 def _add_hanger(ext_obj):
-    # Separate end hanger, exact 2.5 m high, pivot at its TOP (4.80, 0.0, 0.0) in ArmExt frame!
-    # Built as a forged twin-arm curved crescent yoke hugging the TOP outer rim of the yellow
-    # handle ring (centre at world Y = 6.0 -> hanger local Y = -2.50, outer R = 2.36 m).
-    # Keeps the Ø3.1 clear opening 100% OPEN and unobstructed — NO ugly plug in the hole!
+    # Separate end hanger, exact 2.5 m high, pivot at its TOP (5.40, 0.0, 0.0) in ArmExt frame!
+    # Beefed 1.6x thickness (cheek straps 0.20 m thick vs old 0.12 m) wrapping the outer upper rim
+    # of the yellow handle ring (centre at world Y = 6.0 -> hanger local Y = -2.50, outer R = 2.36 m).
+    # Keeps the Ø3.1 clear opening 100% OPEN and unobstructed.
     p = Part("Hanger")
-    # Upper forged clevis knuckle wrapping the bronze pin at (4.80, 0.0, 0.0)
+    # Upper forged clevis knuckle wrapping the pin at (5.40, 0.0, 0.0)
     kn = gpipe_shell(p, "hot_steel", [
-        (0.16, -0.22), (0.32, -0.22), (0.32, 0.22), (0.16, 0.22),
-    ], segs=16, loc_g=(4.80, 0.0, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=pc.C_PUMP_IRON_DK)
+        (0.15, -0.26), (0.34, -0.26), (0.34, 0.26), (0.15, 0.26),
+    ], segs=16, loc_g=(5.40, 0.0, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=pc.C_PUMP_IRON_DK)
     _paint_arm_iron(p, kn, pc.C_PUMP_IRON_DK)
 
-    # Twin vertical yoke cheeks stepping straight down to the top saddle of the handle ring
-    for sz in (-0.44, 0.44):
-        ear = gbox_rot(p, "hot_steel", (0.48, 0.44, 0.12), (4.80, -0.14, sz), (0, 0, 0), pc.C_PUMP_IRON_DK)
+    # Twin heavy yoke cheeks (1.6x thickness) stepping straight down to handle saddle
+    for sz in (-0.46, 0.46):
+        ear = gbox_rot(p, "hot_steel", (0.58, 0.48, 0.20), (5.40, -0.14, sz), (0, 0, 0), pc.C_PUMP_IRON_DK)
         _paint_arm_iron(p, ear, pc.C_PUMP_IRON_DK)
-    # Bolted upper saddle bridge resting right across the handle crown (hanger local Y = -0.10)
-    bridge = gbox_rot(p, "hot_steel", (0.72, 0.22, 1.02), (4.80, -0.06, 0.0), (0, 0, 0), pc.C_PUMP_IRON)
+    # Bolted upper saddle bridge resting right across handle crown
+    bridge = gbox_rot(p, "hot_steel", (0.82, 0.28, 1.14), (5.40, -0.06, 0.0), (0, 0, 0), pc.C_PUMP_IRON)
     _paint_arm_iron(p, bridge, pc.C_PUMP_IRON)
-    for sz in (-0.51, 0.51):
-        hex_bolt(p, "hot_steel", (4.80, -0.06, sz), (0, 0, 1 if sz > 0 else -1),
-                 r=0.055, h=0.05, color=pc.C_IRON_WORN)
+    for sz in (-0.57, 0.57):
+        hex_bolt(p, "hot_steel", (5.40, -0.06, sz), (0, 0, 1 if sz > 0 else -1),
+                 r=0.065, h=0.06, color=pc.C_IRON_WORN)
 
-    # Two curved steel crescent strap arms hugging the UPPER outer shoulder of the handle ring
-    # down to local Y = -2.50 (exact 2.5 m hanger height!). Inside of ring stays completely open!
-    r_yoke = 2.40
+    # Two beefy curved steel crescent strap arms (0.20 m = 1.6x thickness!) hugging outside handle rim
+    r_yoke = 2.42
     for side in (-1.0, 1.0):
         steps = 8
         pts_a = []
         for i in range(steps + 1):
             deg = 82.0 * (1.0 - i / steps)
             rad = math.radians(deg)
-            hx = 4.80 + side * r_yoke * math.cos(rad)
+            hx = 5.40 + side * r_yoke * math.cos(rad)
             hy = -2.50 + r_yoke * math.sin(rad)
             pts_a.append((hx, hy, 0.0))
         for i in range(len(pts_a) - 1):
             p0, p1 = pts_a[i], pts_a[i + 1]
-            # Heavy front/back twin iron strap cheeks hugging cleanly outside handle Z (±0.405)
-            for sz in (-0.43, 0.43):
-                seg = gbeam(p, "hot_steel", (p0[0], p0[1], sz), (p1[0], p1[1], sz), 0.12, pc.C_PUMP_IRON_DK)
+            for sz in (-0.46, 0.46):
+                seg = gbeam(p, "hot_steel", (p0[0], p0[1], sz), (p1[0], p1[1], sz), 0.20, pc.C_PUMP_IRON_DK)
                 _paint_arm_iron(p, seg, pc.C_PUMP_IRON_DK)
-        # End clamp pad hugging snug onto the side hook crest (hanger local Y = -2.38, overlaps R=2.36!)
-        end_x = 4.80 + side * 2.38
-        pad = gbox_rot(p, "hot_steel", (0.28, 0.36, 0.98), (end_x, -2.38, 0.0), (0, 0, 0), pc.C_PUMP_IRON_DK)
+        # End clamp pad hugging snug onto side hook crest (hanger local Y = -2.38, overlaps R=2.36!)
+        end_x = 5.40 + side * 2.40
+        pad = gbox_rot(p, "hot_steel", (0.34, 0.42, 1.12), (end_x, -2.38, 0.0), (0, 0, 0), pc.C_PUMP_IRON_DK)
         _paint_arm_iron(p, pad, pc.C_PUMP_IRON_DK)
-        for sz in (-0.49, 0.49):
-            hex_bolt(p, "hot_steel", (end_x + side * 0.14, -2.38, sz * 0.6), (side, 0, 0),
-                     r=0.05, h=0.05, color=pc.C_IRON_WORN)
-        # Small inner radial gusset tab tying yoke strap directly onto handle rim (no floating gap!)
-        tab = gbox_rot(p, "hot_steel", (0.24, 0.20, 0.84), (4.80 + side * 2.33, -2.38, 0.0), (0, 0, 0), pc.C_PUMP_IRON_DK)
+        for sz in (-0.30, 0.30):
+            hex_bolt(p, "hot_steel", (end_x + side * 0.17, -2.38, sz), (side, 0, 0),
+                     r=0.06, h=0.06, color=pc.C_IRON_WORN)
+        tab = gbox_rot(p, "hot_steel", (0.28, 0.24, 0.90), (5.40 + side * 2.34, -2.38, 0.0), (0, 0, 0), pc.C_PUMP_IRON_DK)
         _paint_arm_iron(p, tab, pc.C_PUMP_IRON_DK)
 
-    return pc.finish_pump(p, (4.80, 0.0, 0.0), parent=ext_obj)
+    return pc.finish_pump(p, (5.40, 0.0, 0.0), parent=ext_obj)
 
 
 def build():

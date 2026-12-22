@@ -15,10 +15,12 @@ import math
 import os
 import sys
 
+from mathutils import Vector
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _flume_pump_common as pc  # noqa: E402
 from _flume_pump_common import (  # noqa: E402
-    Part, gbox_rot, gcyl_rot, gpipe_shell, hex_bolt, hn, mix3,
+    Part, g, gbox_rot, gcyl_rot, gpipe_shell, hex_bolt, hn, mix3,
 )
 import common  # noqa: E402
 
@@ -95,6 +97,40 @@ def _add_core_frame(root):
             nut = gcyl_rot(p, "hot_steel", 0.095, 0.095, 0.24 if ny == 0.0 else 0.16,
                            (ca * 2.91, ny, sa * 2.91), (0, 0, 0), pc.C_BRASS_DK, segs=6)
             p.paint(nut, "hot_steel", pc.C_BRASS_DK if ny == 0.0 else pc.C_IRON_WORN)
+
+    # Fluted inner depth cylinder right behind the glass (R=2.30..2.48) with 16 vertical flutes &
+    # 4 dark spine ribs so the glow has crisp shadowed structure behind it while leaving Ø4.60 clear!
+    n_seg = 64  # 16 flutes x 4 steps per flute
+    flute_ring_lo, flute_ring_hi = [], []
+    in_ring_lo, in_ring_hi = [], []
+    for k in range(n_seg):
+        a = math.tau * k / n_seg
+        ca, sa = math.cos(a), math.sin(a)
+        # Concave vertical flutes oscillating between R=2.37 and R=2.49
+        r_out = 2.43 + 0.06 * math.cos(16.0 * a)
+        r_in = 2.30
+        flute_ring_lo.append(p.bm.verts.new(Vector(g(r_out * ca, -1.56, r_out * sa))))
+        flute_ring_hi.append(p.bm.verts.new(Vector(g(r_out * ca, 1.56, r_out * sa))))
+        in_ring_lo.append(p.bm.verts.new(Vector(g(r_in * ca, -1.56, r_in * sa))))
+        in_ring_hi.append(p.bm.verts.new(Vector(g(r_in * ca, 1.56, r_in * sa))))
+    ffaces = []
+    for k in range(n_seg):
+        k2 = (k + 1) % n_seg
+        ffaces.append(p.bm.faces.new((flute_ring_lo[k], flute_ring_lo[k2], flute_ring_hi[k2], flute_ring_hi[k])))
+        ffaces.append(p.bm.faces.new((in_ring_lo[k2], in_ring_lo[k], in_ring_hi[k], in_ring_hi[k2])))
+        ffaces.append(p.bm.faces.new((in_ring_lo[k], in_ring_lo[k2], flute_ring_lo[k2], flute_ring_lo[k])))
+        ffaces.append(p.bm.faces.new((flute_ring_hi[k], flute_ring_hi[k2], in_ring_hi[k2], in_ring_hi[k])))
+    pc.paint_verts(p, ffaces, "hot_steel", lambda gx, gy, gz, nx, ny, nz: (
+        mix3(pc.C_SOOT, pc.C_PUMP_IRON_DK, 0.25) if math.hypot(gx, gz) < 2.40
+        else mix3(pc.C_HEAT_LOW, pc.C_SOOT, 0.42 + 0.25 * (1.0 - abs(gy) / 1.6))
+    ), smooth=True)
+    # 4 heavy dark vertical spine ribs right behind the glass (break up flat glow cylinder!)
+    for deg in (45.0, 135.0, 225.0, 315.0):
+        a = math.radians(deg)
+        ca, sa = math.cos(a), math.sin(a)
+        spine = gbox_rot(p, "hot_steel", (0.14, 3.16, 0.26), (ca * 2.48, 0.0, sa * 2.48),
+                         (0.0, -a, 0.0), pc.C_SOOT)
+        p.paint(spine, "hot_steel", pc.C_SOOT)
 
     # 4 small brass pressure-bleed cocks nestled on lower seating ring (close-up 0-4 m craft)
     for deg in (45.0, 135.0, 225.0, 315.0):

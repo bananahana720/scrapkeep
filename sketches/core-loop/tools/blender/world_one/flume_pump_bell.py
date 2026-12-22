@@ -119,32 +119,37 @@ def _bell_color(gx, gy, gz, nx, ny, nz, is_inner, is_bore, deg):
         return mix3(pc.C_OIL, pc.C_BRASS_DK, 0.25)
 
     if is_inner:
-        # Finished heat-bright vaulted interior: glowing amber-straw high up, copper mid, scorched lip
+        # Finished heat-bright vaulted interior with heavy soot around both vault openings!
         if gy < 0.28:
-            return mix3(pc.C_HEAT_EDGE, pc.C_BRASS_HOT, 0.40)
+            # Bare metal rubbed lip edge darkening slightly toward soot rim
+            return mix3(pc.C_IRON_WORN, pc.C_SOOT, 0.28)
         t_hi = smoothstep(0.5, 4.1, gy)
         c = mix3(pc.C_HEAT_LOW, pc.C_HEAT_MID, smoothstep(0.3, 2.1, gy))
         c = mix3(c, pc.C_HEAT_CROWN, smoothstep(1.9, 4.2, gy))
+        # Soot ring at lower vault mouth (Y=0.28..1.15) and upper bore throat opening (Y=3.85..4.42)
+        soot_low = (1.0 - smoothstep(0.28, 1.15, gy)) * (0.55 + 0.35 * n2)
+        soot_top = smoothstep(3.85, 4.42, gy) * (0.50 + 0.30 * n2)
+        c = mix3(c, pc.C_SOOT, max(soot_low, soot_top))
         c = mix3(c, pc.C_SOOT, 0.14 * (1.0 - t_hi) * n2)
-        c = tuple(max(0.08, min(0.99, ch + n * 0.5)) for ch in c)
+        c = tuple(max(0.06, min(0.99, ch + n * 0.5)) for ch in c)
         return c
 
-    # Outer bell: smooth weathered blue-green cast iron with lifted cast rings
+    # Outer bell: darker worn blue-grey pressure iron with lifted cast rings
     ring_lift = 0.0
     for ry in (0.72, 2.02, 3.74, 4.86):
         ring_lift = max(ring_lift, 1.0 - smoothstep(0.06, 0.22, abs(gy - ry)))
     c = mix3(pc.C_PUMP_IRON, pc.C_PUMP_IRON_LT, 0.65 * ring_lift + 0.15 * max(0.0, ny))
-    c = tuple(max(0.06, min(0.95, ch + n)) for ch in c)
+    c = tuple(max(0.05, min(0.95, ch + n)) for ch in c)
 
-    # Bottom lip rubbed warm bronze/iron from seating
-    if gy < 0.28:
-        c = mix3(c, pc.C_BRASS_DK, 0.48 * (1.0 - gy / 0.28))
+    # Bottom lip rubbed to bright bare metal from repeated seating on the foot ring!
+    if gy < 0.34:
+        c = mix3(c, pc.C_IRON_WORN, 0.72 * (1.0 - gy / 0.34))
 
-    # Smooth heat-temper blush on bulged hot belly side (deg ~ 38)
+    # Subtle heat-temper blush on bulged hot belly side (deg ~ 38)
     d_hot = wrap_deg_dist(deg, 38.0)
     if d_hot < 62.0 and 0.60 < gy < 2.85:
         heat_t = (1.0 - d_hot / 62.0) * smoothstep(0.6, 1.4, gy) * (1.0 - smoothstep(2.0, 2.9, gy))
-        c = mix3(c, (0.44, 0.30, 0.24), 0.36 * heat_t)
+        c = mix3(c, (0.36, 0.22, 0.18), 0.36 * heat_t)
 
     # Soft rust bleeding under cast rings
     for ring_y in (0.72, 2.02, 3.74, 4.86):
@@ -152,53 +157,75 @@ def _bell_color(gx, gy, gz, nx, ny, nz, is_inner, is_bore, deg):
         if 0.0 < drop < 0.45:
             c = mix3(c, pc.C_RUST, 0.32 * (1.0 - drop / 0.45) * (0.45 + 0.55 * n2))
 
-    # Vertical rack-rail rub smears on outer neck at cardinal angles
+    # Heavy oil & vertical rack-rail rub smears running down from the crown collar
     d_card = min(wrap_deg_dist(deg, a) for a in (0.0, 90.0, 180.0, 270.0))
-    if d_card < 8.0 and gy > 3.70:
-        c = mix3(c, pc.C_OIL, 0.28 * (1.0 - d_card / 8.0))
+    if d_card < 10.0 and gy > 3.25:
+        c = mix3(c, pc.C_OIL, 0.52 * (1.0 - d_card / 10.0) * smoothstep(3.25, 4.85, gy))
 
-    # Old jagged crack darkened smoothly with soot & oxide seam
+    # Deep dark inside the carved V-groove crack!
     if 0.55 < gy < 3.45:
         dc = wrap_deg_dist(deg, _crack_offset(gy))
-        if dc < 2.8:
-            c = mix3(c, pc.C_SOOT, 0.85 * (1.0 - dc / 2.8))
-        elif dc < 6.0:
-            c = mix3(c, pc.C_RUST, 0.42 * (1.0 - dc / 6.0))
+        if dc < 1.25:
+            c = mix3(c, (0.03, 0.03, 0.03), 0.96)
+        elif dc < 2.8:
+            c = mix3(c, pc.C_SOOT, 0.78 * (1.0 - (dc - 1.25) / 1.55))
+        elif dc < 5.2:
+            c = mix3(c, pc.C_RUST, 0.38 * (1.0 - dc / 5.2))
 
     if ny > 0.65 and gy > 4.95:
-        c = mix3(c, pc.C_SOOT, 0.28)
+        c = mix3(c, pc.C_SOOT, 0.36)
     return c
 
 
+def _crack_groove_depth(deg, y):
+    """Real carved V-groove: ~0.085 m deep, ~0.12 m wide (~1.6 deg full width at R=4.3 m)."""
+    if y < 0.62 or y > 3.36:
+        return 0.0
+    env_y = smoothstep(0.62, 0.78, y) * (1.0 - smoothstep(3.20, 3.36, y))
+    dc = wrap_deg_dist(deg, _crack_offset(y))
+    half_deg = 0.92  # ~0.13 m wide at mid-belly, ~0.12 m average!
+    if dc >= half_deg:
+        return 0.0
+    return 0.088 * (1.0 - dc / half_deg) * env_y
+
+
 def _add_bell_shell(p, segs=56):
+    # Insert dense angular columns right around CRACK_DEG so the carved V-groove reads razor-sharp!
+    base_degs = [k * 360.0 / segs for k in range(segs)]
+    crack_zone = [CRACK_DEG + d for d in (
+        -6.0, -4.5, -3.2, -2.0, -1.0, -0.4, 0.0, 0.4, 1.0, 2.0, 3.2, 4.5, 6.0
+    )]
+    degs = sorted({round(d % 360.0, 4) for d in base_degs if wrap_deg_dist(d, CRACK_DEG) > 6.5} | {round(d % 360.0, 4) for d in crack_zone})
+
     rings = []
-    for k in range(segs):
-        deg = k * 360.0 / segs
+    for deg in degs:
         a = math.radians(deg)
         ca, sa = math.cos(a), math.sin(a)
         verts = []
         for idx, (r, y) in enumerate(PROFILE):
             rr = r
             if idx < N_OUT:
-                rr += _hot_deform(deg, y)
+                rr += _hot_deform(deg, y) - _crack_groove_depth(deg, y)
             elif idx > N_OUT and y < 4.1:
                 rr += _hot_deform(deg, y) * 0.55
             verts.append(p.bm.verts.new(Vector(g(rr * ca, y, rr * sa))))
         rings.append((deg, verts))
 
+    n_rings = len(rings)
     faces = []
     slot_idx = p._slot("hot_steel")
-    for k in range(segs):
+    for k in range(n_rings):
         deg0, r0 = rings[k]
-        _, r1 = rings[(k + 1) % segs]
+        _, r1 = rings[(k + 1) % n_rings]
         for j in range(N_ALL):
             j2 = (j + 1) % N_ALL
             f = p.bm.faces.new((r0[j], r1[j], r1[j2], r0[j2]))
             is_inner = j >= N_OUT
             is_bore = is_inner and PROFILE[j][1] >= 4.22
             f.material_index = slot_idx
-            # Smooth normals across curved belly & dome, crisp crease on lip bottom!
-            f.smooth = not (j == N_ALL - 1 or j == 0 or j == N_OUT - 1)
+            in_crack = (not is_inner) and (0.60 < PROFILE[j][1] < 3.40) and (wrap_deg_dist(deg0, _crack_offset(PROFILE[j][1])) < 1.8)
+            # Crisp edge inside the carved V-groove so shadows bite hard!
+            f.smooth = not (j == N_ALL - 1 or j == 0 or j == N_OUT - 1 or in_crack)
             for loop in f.loops:
                 v = loop.vert
                 gx, gy, gz = v.co.x, v.co.z, -v.co.y
@@ -280,18 +307,8 @@ def _add_inner_ribs(p):
 
 
 def _add_stitched_crack(p):
-    # Raised dark weld seam flanking the crack + 7 heavy forged iron dog-staples (one crooked!)
-    ys = [0.68 + i * 0.36 for i in range(8)]
-    for i in range(len(ys) - 1):
-        y0, y1 = ys[i], ys[i + 1]
-        d0, d1 = _crack_offset(y0), _crack_offset(y1)
-        a0, a1 = math.radians(d0), math.radians(d1)
-        r0, r1 = _outer_r(d0, y0) + 0.015, _outer_r(d1, y1) + 0.015
-        seam = gbeam(p, "hot_steel", (r0 * math.cos(a0), y0, r0 * math.sin(a0)),
-                     (r1 * math.cos(a1), y1, r1 * math.sin(a1)), 0.13, pc.C_SOOT)
-        p.paint(seam, "hot_steel", pc.C_SOOT)
-
-    # 7 forged iron butterfly staples straddling the crack horizontally
+    # 7 forged iron butterfly staples bridging straight across the carved 0.08 m deep V-groove!
+    # No solid filler beam inside the groove so the player looks right into the dark cast crack.
     for i in range(7):
         sy = 0.86 + i * 0.36
         sd = _crack_offset(sy)
@@ -301,19 +318,19 @@ def _add_stitched_crack(p):
         # Slope of bell wall for staple tilt + crooked angle on staple #4
         slope = math.atan2(_outer_r(sd, sy + 0.12) - _outer_r(sd, sy - 0.12), 0.24)
         crooked = 0.22 if i == 4 else (0.06 if i % 2 == 0 else -0.04)
-        # Main staple bar spanning across crack
-        bar = gbox_rot(p, "hot_steel", (0.14, 0.16, 0.92),
-                       (ca * (sr + 0.07), sy, sa * (sr + 0.07)),
+        # Main staple bar embedded cleanly across crack groove
+        bar = gbox_rot(p, "hot_steel", (0.20, 0.16, 0.96),
+                       (ca * (sr + 0.055), sy, sa * (sr + 0.055)),
                        (crooked, -sa_rad, slope), pc.C_PUMP_PATCH)
         pc.paint_faces(p, bar, "hot_steel", lambda gx, gy, gz, nx, ny, nz, f:
-                       mix3(pc.C_PUMP_PATCH, pc.C_IRON_WORN, 0.30 if (abs(nx) + abs(nz)) > 0.7 else 0.0))
-        # Twin rivet studs pinned into the cast iron on either end of the staple
+                       mix3(pc.C_PUMP_PATCH, pc.C_IRON_WORN, 0.35 if (abs(nx) + abs(nz)) > 0.7 else 0.0))
+        # Twin rivet studs deeply pinned through bar into solid cast iron on both sides of the groove
         tx, tz = -sa, ca
-        for side in (-0.34, 0.34):
-            bx = ca * (sr + 0.10) + tx * side
-            bz = sa * (sr + 0.10) + tz * side
-            hex_bolt(p, "hot_steel", (bx, sy + math.sin(crooked) * side, bz),
-                     (ca, 0.2, sa), r=0.065, h=0.09, color=pc.C_IRON_WORN)
+        for side in (-0.36, 0.36):
+            bx = ca * (sr + 0.08) + tx * side
+            bz = sa * (sr + 0.08) + tz * side
+            hex_bolt(p, "hot_steel", (bx, sy + math.sin(crooked) * side * 0.92, bz),
+                     (ca, 0.15, sa), r=0.068, h=0.14, color=pc.C_IRON_WORN)
 
 
 def _add_foundry_plate(p):
@@ -375,9 +392,9 @@ def _add_brass_teeth(p):
             p, "hot_steel", (ca * 4.85, -0.185, sa * 4.85), -a,
             w_rad=0.75, h_y=0.75, w_tan=1.30, taper_bot=0.84, bevel_bot=0.18,
             color_fn=lambda gx, gy, gz, nx, ny, nz, ch=chipped, caa=ca, saa=sa: (
-                mix3(pc.C_BRASS_DK, pc.C_OIL, 0.34) if gy > 0.04
-                else (mix3(pc.C_BRASS_HOT, pc.C_IRON_WORN, 0.30) if ch and nx > 0.0
-                      else (pc.C_BRASS_HOT if (ny < -0.45 or (nx * caa + nz * saa) > 0.55) else pc.C_BRASS))
+                mix3(pc.C_BRASS_DK, pc.C_OIL, 0.38) if gy > 0.06
+                else (pc.C_IRON_WORN if (ny < -0.55 or (ch and nx > 0.0))
+                      else (mix3(pc.C_BRASS, pc.C_IRON_WORN, 0.55) if (nx * caa + nz * saa) > 0.50 else pc.C_BRASS))
             ),
         )
         # Twin heavy cast-iron clamping cheek ears bolting tooth up onto the bell's thick lip

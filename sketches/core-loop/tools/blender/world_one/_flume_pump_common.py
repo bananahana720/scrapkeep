@@ -31,16 +31,16 @@ import _foundry_common as fc  # noqa: E402
 from _foundry_common import Part, g, grot_mat, gbox_rot, gcyl_rot, gbeam, gpipe_shell, gtube, hex_bolt, hn, mix3, mul3  # noqa: E402
 import common  # noqa: E402
 
-# Lifted worn blue-green pressure iron & supporting palette (sRGB, tuned for hot_steel ~1.0x gain).
-C_PUMP_IRON = (0.28, 0.44, 0.45)       # primary weathered blue-green cast iron
-C_PUMP_IRON_LT = (0.38, 0.54, 0.55)    # sun-lit/lifted cast ribs & crown edges
-C_PUMP_IRON_DK = (0.18, 0.28, 0.30)    # recessed pockets, deep cast shoulders, foot body
-C_PUMP_PATCH = (0.36, 0.40, 0.44)      # mismatched repair plate / steel staple iron
-C_IRON_WORN = (0.70, 0.72, 0.71)       # scraped bare iron / machined rack guide strip
-C_OIL = (0.12, 0.13, 0.13)             # grease & oil drips along rack rails / collars
-C_SOOT = (0.15, 0.13, 0.12)            # upper soot darkening & crack seam
-C_RUST = (0.56, 0.26, 0.14)            # oxidized rust streaks below bolts
-C_VERDIGRIS = (0.34, 0.56, 0.46)       # subtle patina around bronze foundry plate
+# Darker, grittier worn blue-grey-teal pressure iron (one step darker and less green than pass 1).
+C_PUMP_IRON = (0.19, 0.27, 0.28)       # primary weathered dark blue-iron
+C_PUMP_IRON_LT = (0.28, 0.36, 0.37)    # lifted cast ribs, flanges & crown edges
+C_PUMP_IRON_DK = (0.12, 0.17, 0.18)    # recessed pockets, deep shoulders, foot body
+C_PUMP_PATCH = (0.27, 0.30, 0.33)      # mismatched repair plate / steel staple iron
+C_IRON_WORN = (0.68, 0.70, 0.70)       # scraped bare metal (teeth, lower lip, rack guides)
+C_OIL = (0.07, 0.08, 0.08)             # heavy dark oil streaks & grease drips
+C_SOOT = (0.09, 0.08, 0.08)            # deep soot darkening, crack groove, vault opening
+C_RUST = (0.46, 0.21, 0.12)            # oxidized rust streaks below bolts
+C_VERDIGRIS = (0.26, 0.42, 0.35)       # subtle patina around dark bronze foundry plate
 
 # Brass & bronze (working teeth, rub marks, foundry plate, bleed cocks).
 # Distinctly antique copper-bronze so the Handle's safety yellow owns yellow alone!
@@ -63,8 +63,9 @@ C_HANDLE_STEEL = (0.80, 0.79, 0.76)    # bare metal worn through by hands & hook
 
 def setup_pump_slots():
     common.reset()
-    common.SLOTS["hot_steel"] = {"vc": True, "rough": 0.70, "metal": 0.24}
+    common.SLOTS["hot_steel"] = {"vc": True, "rough": 0.68, "metal": 0.28}
     common.SLOTS["glass"] = {"color": "ffbe6e", "alpha": 0.34, "rough": 0.08}
+    common.SLOTS["lamp"] = {"color": "ff4a18", "emit": 2.4, "rough": 0.22}
 
 
 def smoothstep(edge0, edge1, x):
