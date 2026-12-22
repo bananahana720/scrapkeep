@@ -125,6 +125,13 @@ func _roll(w, d, i: int) -> void:
 	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
 	if i == 2:
 		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
+	# The last ride's water still carries the ball back down the yard, and a ball at rest cannot
+	# climb against it. A player starts the next run once it lets go.
+	for tick in hz * 20:
+		if p.shown_position().z < base.z and not d.in_backwash():
+			break
+		await physics_frame
+	t.check("ride %d starts once the water has let go" % (i + 1), p.shown_position().z < base.z and not d.in_backwash(), str(p.shown_position()))
 	for tick in hz * 10:
 		if d.count.lit_steps() > 0:
 			break

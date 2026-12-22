@@ -57,6 +57,8 @@ class Rider extends Node:
 		var s := tube.course.locate(at).x
 		ball.source.hold = {"move": Vector2(-0.7, 0.7) if climbs and s > CLIMB.x and s < CLIMB.y else Vector2(0, 1)}
 		ball.add_external_accel(tube.push(at, ball.state.velocity))
+		if tube.steers(at):
+			ball.steered_by_ground()
 		if helped:
 			ball.add_external_accel(tube.steer(at, ball.state.velocity, ball.held_heading()))
 		if find.step(at, ball.state.velocity, delta):

@@ -16,6 +16,7 @@ import { gitOptional } from "./lib/git.mjs";
 import { strayStateDirs } from "./lib/godot-runtime.mjs";
 import { loadPrivateWords, scanChanges } from "./lib/private-words.mjs";
 import { DEFAULT_SKETCH, checkImportStamp } from "./import-stamp.mjs";
+import { replayedFiles } from "./merge-replayed.mjs";
 import { staleMaps } from "./park-bakes.mjs";
 
 const HELP = `Usage: npm run preflight [-- --base <ref>] [--no-fetch]
@@ -336,6 +337,18 @@ export function checkPrivate(root, { base, env = process.env }) {
   return out;
 }
 
+export function checkMerge(root) {
+  const files = replayedFiles(root);
+  return files.length
+    ? [
+        note(
+          "merge",
+          `Git solved ${files.join(", ")} from memory of an old conflict; read before you commit the merge`,
+        ),
+      ]
+    : [];
+}
+
 export function checkSound(env = process.env) {
   const state = env.XDG_STATE_HOME || path.join(env.HOME || os.homedir(), ".local", "state");
   const file = path.join(state, "wireplumber", "stream-properties");
@@ -390,6 +403,7 @@ export async function preflight(root, { base: named, fetch = true, env = process
     await guarded("saves", () => checkSaves(root, env)),
     await guarded("private", () => checkPrivate(root, { base, env })),
     await guarded("sound", () => checkSound(env)),
+    await guarded("merge", () => checkMerge(root)),
     await guarded("memory", () =>
       checkRoom({ memory: availableMemory(), tmp: diskRoom("/tmp"), disk: diskRoom(root) }),
     ),

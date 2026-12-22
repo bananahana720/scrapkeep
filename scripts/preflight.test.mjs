@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { strayStateDirs } from "./lib/godot-runtime.mjs";
+import { checkPushedPrivate } from "./hooks/pre-push.mjs";
 import { findPathLeaks, loadPrivateWords, scanChanges, wordHits } from "./lib/private-words.mjs";
 import {
   checkBase,
@@ -111,6 +112,30 @@ test("only lines a change adds are reported: committed, uncommitted, untracked a
     const found = scanChanges(dir, { base, words: WORDS });
     const where = found.map((leak) => leak.where.replace(/commit \w+/, "commit")).sort();
     assert.deepEqual(where, ["commit", "host.txt:2", "new.md:1", "notes/plan.md", "shot.jpg"]);
+  });
+});
+
+test("a push is refused for a private word in any commit it publishes, a merge of clean work is not", () => {
+  repo(({ dir, git, write, commit }) => {
+    write("words.txt", "Zyxqhost\n");
+    write(".gitignore", "words.txt\n");
+    const base = commit("readme.md", "hello\n");
+    const env = { SCRAPKEEP_PRIVATE_WORDS: path.join(dir, "words.txt") };
+    const said = [];
+    const clean = (revisions) =>
+      checkPushedPrivate(revisions, { cwd: dir, env, errLog: (line) => said.push(line) });
+
+    git(["switch", "-qc", "side"]);
+    commit("side.txt", "side work\n");
+    git(["switch", "-q", "main"]);
+    commit("main.txt", "main work\n");
+    git(["merge", "-q", "--no-edit", "side"]);
+    assert.equal(clean([`${base}..HEAD`]), true);
+
+    commit("tool.txt", "runs on Zyxqhost\n");
+    commit("tool.txt", "runs elsewhere\n", { message: "tidy" });
+    assert.equal(clean([`${base}..HEAD`]), false);
+    assert.match(said.join("\n"), /tool\.txt:1 adds .*Zyxqhost/);
   });
 });
 

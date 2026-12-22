@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
@@ -16,13 +16,44 @@ import {
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
+import { lintNames, sketchSources } from "./source-names.mjs";
+import { lintShaderText } from "./shader-text.mjs";
+import { lintSignalRed } from "./signal-red.mjs";
+import { lintOldLook } from "./old-look.mjs";
+import { namedParkBranches } from "./park-names.mjs";
+import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
+import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
+const KEY_DEFAULTS = JSON.parse(
+  readFileSync(path.join(root, "scripts", "key-defaults.json"), "utf8"),
+).actions;
+const SIZE_OFFENDERS = JSON.parse(
+  readFileSync(path.join(root, "scripts", "prop-size-offenders.json"), "utf8"),
+).offences;
+const REAL_SIZES = JSON.parse(
+  readFileSync(path.join(root, "scripts", "prop-real-sizes.json"), "utf8"),
+).kinds;
 const NAMES_DATA_FILE = path.join(root, "scripts", "sketch-lint-names.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
-const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES, "L18", "L19", "L20", "L26"];
+const COUNT_BASELINED_RULES = [
+  ...WORD_RULES,
+  ...ARCH_COUNT_RULES,
+  "L18",
+  "L19",
+  "L20",
+  "L26",
+  "L41",
+  "L42",
+  "L43",
+  "L44",
+  "L45",
+  "L46",
+  "L47",
+  "L49",
+];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
 const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
@@ -1154,7 +1185,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/ambient_life.gd:_painted",
   "src/presentation/arena_bowl_dress.gd:_ahead",
   "src/presentation/arena_bowl_dress.gd:_reading",
-  "src/presentation/arena_bowl_dress.gd:_requested",
   "src/presentation/arena_mind_dress.gd:_kit_ahead",
   "src/presentation/arena_mind_dress.gd:_panorama_out",
   "src/presentation/arena_mind_dress.gd:_panorama_task",
@@ -2371,6 +2401,36 @@ export function lintL39(file, rel, text) {
     );
 }
 
+export function lintL50(file, rel, text) {
+  if (rel === "src/core/background_loads.gd" || !text.includes("background_loads.gd")) return [];
+  const names = [
+    ...text.matchAll(
+      /\b(\w+)\s*:?=\s*(?:preload|load)\("res:\/\/src\/core\/background_loads\.gd"\)/g,
+    ),
+  ]
+    .map((match) => match[1])
+    .join("|");
+  if (!names) return [];
+  const code = maskGdStringsAndComments(text);
+  if (new RegExp(`\\b(?:${names})\\.request\\(`).test(code)) return [];
+  const leave = new RegExp(`\\b(?:${names})\\.(?:take|drop)\\(`);
+  return code
+    .split("\n")
+    .flatMap((line, i) =>
+      leave.test(line)
+        ? [
+            finding(
+              "L50",
+              file,
+              i + 1,
+              "takes or drops a background load this file never asked for, so another owner loses it and may freeze loading it again. Call request() for the path here first",
+              { unconditional: true },
+            ),
+          ]
+        : [],
+    );
+}
+
 const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
@@ -2421,6 +2481,15 @@ function sources(directory, extensions) {
     }));
 }
 
+function parkFiles(directory) {
+  const folder = path.join(directory, PARK_FOLDER);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.startsWith("park_") && name.endsWith(".json"))
+    .sort()
+    .map((name) => `${PARK_FOLDER}/${name}`);
+}
+
 export function lintSketch(sketch) {
   const directory = path.join(root, "sketches", sketch);
   const relative = `sketches/${sketch}`;
@@ -2430,6 +2499,7 @@ export function lintSketch(sketch) {
   const findings = [];
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
   const seenTestRels = new Set();
+  const parks = parkFiles(directory).map((rel) => /park_(\w+)\.json$/.exec(rel)[1]);
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
     if (sketch === "core-loop") {
@@ -2442,6 +2512,8 @@ export function lintSketch(sketch) {
       findings.push(...lintL25File(file.path, file.text));
       findings.push(...lintL26(file.path, file.text));
       findings.push(...lintL28(file.path, rel, file.text));
+      for (const item of namedParkBranches(rel, file.text, parks))
+        findings.push(finding(item.rule, file.path, item.line, item.message));
     }
   }
   if (sketch === "core-loop") {
@@ -2494,12 +2566,24 @@ export function lintSketch(sketch) {
     findings.push(...lintL30(file.path, rel, file.text));
     findings.push(...lintL38(file.path, rel, file.text));
     findings.push(...lintL39(file.path, rel, file.text));
+    findings.push(...lintL50(file.path, rel, file.text));
   }
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
       findings.push(...lintL31(file.path, file.text));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
+    const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
+    const godotFiles = sketchSources(directory);
+    for (const { rule, rel, line, message, unconditional } of [
+      ...lintNames(godotFiles, read),
+      ...lintShaderText(godotFiles, read),
+      ...lintSignalRed(godotFiles, read),
+      ...lintOldLook(godotFiles, read),
+      ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
+      ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
+    ])
+      findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }

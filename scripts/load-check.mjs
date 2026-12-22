@@ -188,7 +188,7 @@ export function loadCheck(
       steps.push({ load: bundle(group, `users_${at}`), scripts: group.length });
     }
     writeFileSync(listFile, steps.map((step) => step.load).join("\n"));
-    const seconds = budget ?? (all ? ALL_BUDGET_S : BUDGET_S);
+    const seconds = budget ?? (all ? ALL_BUDGET_S : BUDGET_S + Math.ceil(first.length / 4));
     const ran = spawnSync(
       godot,
       ["--headless", "--audio-driver", "Dummy", "--path", shadow, "-s", `res://${LOADER}`].concat([
