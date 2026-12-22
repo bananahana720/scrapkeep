@@ -20,7 +20,7 @@ const ROOMS := {
 		"log": "Survey tag: sealed adit by the barge apron, on no plan. Inside, a chalk tally of every shift that came back. Someone added yours.",
 	},
 	"highdraft_lookout": {
-		"world": 3, "map": "park_islands", "site": "fin_west", "at": [-48, -240], "skill": "grapple",
+		"world": 3, "map": "park_islands", "site": "fin_west_slot", "at": [-48, -240], "skill": "grapple",
 		"name": "Uncharted Lookout",
 		"log": "Rigging note: a hut on the west fin, never charted. One chair, facing where the Mind sits. Cushion worn. Visitor log signed: later.",
 	},
@@ -134,7 +134,7 @@ const WARDS := {
 	"flume_hollow_ward": {"world": 1, "site": "trestle_hollow", "at": [-40, 20]},
 	"pit_wash_ward": {"world": 2, "site": "pit", "at": [-180, -230]},
 	"sinkhole_cone_ward": {"world": 2, "site": "east_drift_11", "at": [120, -8]},
-	"islands_wing_ward": {"world": 3, "site": "mooring_pad_ramp", "at": [-168, 0]},
+	"islands_wing_ward": {"world": 3, "site": "loom_deck", "at": [-150, 60]},
 	"crown_bajada_ward": {"world": 3, "site": "landing", "at": [-62, -530]},
 }
 
@@ -142,6 +142,7 @@ const PLATE_NUDGES := {
 	"dam_era_gate_flags": [-4, 9],
 	"dam_dedication_plaque": [0, 10],
 	"ancient_eye_marks": [1.5, 0],
+	"dam_era_lookout_log": [8, -8],
 }
 
 const WORLD_CODEX := {1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",

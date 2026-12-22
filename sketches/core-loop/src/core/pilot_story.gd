@@ -983,10 +983,10 @@ const PATCH_TRAIL := {
 		"requires": "patch.rogue.w3",
 		"spots": {
 			"park_islands": [
-				{"site": "fin_west", "at": [-80, -256], "face": [0, 1],
-					"call": "Voided the Tender's service plan. Check below the west fin."},
-				{"site": "ore_adit", "at": [172, -136], "face": [0, 1],
-					"call": "Tender's stopped. Dish is uphill from the ore tunnel."},
+				{"site": "tram_halt", "at": [-56, -470], "face": [1, 0],
+					"call": "Voided the Tender's service plan. Check the tram halt's back corner."},
+				{"site": "loom_deck", "at": [126, -40], "face": [-1, 0],
+					"call": "Tender's stopped. Dish is on the loom deck's east edge."},
 			],
 			"park_crown": [
 				{"site": "landing", "at": [24, -548], "face": [0, -1],

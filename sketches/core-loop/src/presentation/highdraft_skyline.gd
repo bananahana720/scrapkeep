@@ -58,7 +58,7 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 			parent.add_child(group)
 			var distant := far.find_child(spec[0], true, false) as MeshInstance3D
 			var base_rows := []
-			for r in spec[2]:
+			for r in _lowered(spec[2], float(light.get("lower_m", 0.0))):
 				var pos: Vector3 = r[0]
 				if clear_x > 0.0 and absf(pos.x) < clear_x and pos.z < 520.0:
 					continue
@@ -78,6 +78,10 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 	cloud.set_shader_parameter("bend", light.get("bend", Vector3.ZERO))
 	_banks(parent, cloud, light, gusts)
 	return cloud
+
+
+static func _lowered(rows: Array, by_m: float) -> Array:
+	return rows.map(func(row: Array) -> Array: return [row[0] + Vector3.DOWN * by_m] + row.slice(1))
 
 
 static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMaterial:
@@ -221,7 +225,7 @@ static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material
 static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:
 	var drop_y := float(light.get("mist_y_shift", 0.0))
 	var rows := []
-	for r in BANKS:
+	for r in _lowered(BANKS, float(light.get("lower_m", 0.0))):
 		if drop_y != 0.0:
 			rows.append([r[0] + Vector3(0.0, drop_y, 0.0), r[1], r[2], r[3]])
 		else:

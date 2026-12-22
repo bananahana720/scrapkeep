@@ -114,19 +114,19 @@ func _run() -> void:
 	var flume_park: Dictionary = parks["park_flume"]
 	var junction := _with(sites["park_flume"]["risk_rows"][0], {"route": "canal_lower", "hazards": ["wasteway_flash_flood"], "reward": "drum_forecourt"})
 	_red("junction reward turns red", RiskSites.validate(_with_risk(sites["park_flume"], [junction]), flume_park, null), true, "reward drum_forecourt is also on route wasteway_wall")
-	var twin := _with(isle_row, {"id": "islands_wing_west", "route": "wing_west", "hazards": ["isle_shed"], "reward": "knuckle_w"})
+	var twin := _with(isle_row, {"id": "islands_mooring_again", "hazards": ["mooring_dropship"], "reward": "mooring_mesa"})
 	_red("a second row on the tail of the first turns red", RiskSites.validate(_with_risk(sites["park_islands"], [isle_row, twin]), isle_park, null), true, "are one line")
 	_red("risk row on the main route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"route": "main", "hazards": ["fin_rim_collapse"]})]), isle_park, null), true, "is the main line")
-	_red("reward on a waymark turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"reward": "camp_anvil"})]), isle_park, null), true, "reward camp_anvil is on the shared path")
-	_red("a waymark row named as hazard turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"hazards": ["anvil_rock"]})]), isle_park, null), true, "hazard anvil_rock is no event row")
+	_red("reward on a waymark turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"reward": "loom_deck"})]), isle_park, null), true, "reward loom_deck is on the shared path")
+	_red("a waymark row named as hazard turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"hazards": ["loom_deck"]})]), isle_park, null), true, "hazard loom_deck is no event row")
 	var crown_park: Dictionary = parks["park_crown"]
 	var crown_row: Dictionary = sites["park_crown"]["risk_rows"][0]
 	_red("park row as hazard turns red", RiskSites.validate(_with_risk(sites["park_crown"], [_with(crown_row, {"route": "side_raft", "hazards": ["kite_raft"], "reward": "kite_raft"})]), crown_park, null), true, "hazard kite_raft is no event row")
 	var waymarked: Dictionary = crown_park.duplicate(true)
 	waymarked["waymarks"].append("kite_raft")
 	_red("hazard whose site is a waymark turns red", RiskSites.validate(_with_risk(sites["park_crown"], [crown_row]), waymarked, null), true, "raft_drop is on the shared path")
-	_red("hazard also on an alternative route stays green", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"hazards": ["mooring_burner_blow"], "reward": "hoodoo_garden"})]), isle_park, null), false)
-	_red("reward on an alternative route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"reward": "west_shelf"})]), isle_park, null), true, "reward west_shelf is also on route")
+	_red("hazard also on an alternative route stays green", RiskSites.validate(_with_risk(sites["park_islands"], [isle_row]), _with_via(isle_park, "east", "mooring_pad"), null), false)
+	_red("reward on an alternative route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [isle_row]), _with_via(isle_park, "east", "mooring_mesa"), null), true, "reward mooring_mesa is also on route")
 	_red("risk row with no hazards turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"hazards": []})]), pit_park, null), true, "no hazards")
 
 	var dam_late := {"id": "dam_mb_late", "at": [240, 200], "radius_m": 36, "near": "pipeline_bridge", "third": "late", "miniboss": "miniboss"}
@@ -161,6 +161,14 @@ func _with(row: Dictionary, change: Dictionary) -> Dictionary:
 func _with_site(sites: Dictionary, index: int, change: Dictionary) -> Dictionary:
 	var out: Dictionary = sites.duplicate(true)
 	out["miniboss_sites"][index].merge(change, true)
+	return out
+
+
+func _with_via(park: Dictionary, route: String, stop: String) -> Dictionary:
+	var out: Dictionary = park.duplicate(true)
+	for row in out["routes"]:
+		if row["id"] == route:
+			row["via"].append(stop)
 	return out
 
 

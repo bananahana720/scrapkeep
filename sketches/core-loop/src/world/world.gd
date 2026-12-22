@@ -36,6 +36,7 @@ const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const SmashGroups := preload("res://src/world/smash_groups.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
@@ -83,6 +84,7 @@ var _building := {}
 var _entry_skip_frame := -1
 var terrain_view
 var ride
+var smash_groups: SmashGroups
 var catch_net
 var _sky_sweep := 0.0
 var interact
@@ -391,7 +393,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if contraptions.has(stage):
 		contraptions[stage].reset()
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
-	ctx.player.kit.open_sky = m.has_method("air") and bool(m.air().get("sail", false))
+	_open_the_sky()
 	layer = ""
 	var drawn: int = ctx.rng.randi()
 	if not retry or _stage_seed == 0:
@@ -488,7 +490,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 func _host_destructibles(map) -> void:
 	_release_destructibles()
 	var rows := _destructible_rows(map)
-	if rows.is_empty():
+	if rows.is_empty() and SmashGroups.rows_of(map).is_empty():
 		return
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
@@ -501,6 +503,7 @@ func _host_destructibles(map) -> void:
 		pieces.finish_build()
 	ctx.destructibles = pieces
 	ctx.player.bind_destructibles(pieces, Callable(ctx.run, "heft_class"))
+	smash_groups = SmashGroups.install(map, pieces, self, ParkTerrain.draw_regions)
 
 
 func _ensure_destructibles(map):
@@ -585,6 +588,8 @@ func _on_camp_broken(home_id: String, at: Vector3) -> void:
 		crown_works.camp_broken(home_id)
 		if stops_kind:
 			locks.stand_down(enemy_kind)
+	if smash_groups != null:
+		smash_groups.nest_broken(home_id)
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if is_inside_tree():
 		for enemy in get_tree().get_nodes_in_group("enemy"):
@@ -605,6 +610,20 @@ func _on_camp_broken(home_id: String, at: Vector3) -> void:
 				pieces.spawn_sparks(enemy.global_position + Vector3.UP * 0.9, 8, Vector3.UP, 12.0)
 	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
 		ctx.events.world_fact.emit("camp_broken", at)
+
+
+# A nest whose supply is gone stands still. It can still be smashed for its scrap.
+func stop_nest(home_id: String) -> void:
+	if director != null:
+		director.break_home(home_id)
+	if is_instance_valid(ctx.destructibles):
+		ctx.destructibles.stop_piece_spin("camp_" + home_id)
+
+
+func spill_slick(strip: Array, push: float, cap: float) -> void:
+	var machines = contraptions.get(ctx.flow.stage())
+	if machines != null:
+		machines.add_slick(strip, push, cap)
 
 
 func home_alive_count(home_id: String) -> int:
@@ -659,6 +678,7 @@ func _release_destructibles(immediate := false) -> void:
 		return
 	var pieces: Node = ctx.get("destructibles")
 	ctx.destructibles = null
+	smash_groups = null
 	ctx.player.bind_destructibles(null)
 	if is_instance_valid(pieces):
 		if not immediate and Terrain.worker_builds():
@@ -819,7 +839,16 @@ func mark_arrival(entry: Vector3, velocity: Vector3, height: Callable) -> void:
 	launch.mark_landing(entry, velocity, height, ctx.tuning)
 
 
+# Every pilot has a sail over open sky, and only while a park with one is being played.
+func _open_the_sky() -> void:
+	if ctx == null or ctx.player == null:
+		return
+	var m = terrain.map() if terrain != null and ctx.flow.in_stage() else null
+	ctx.player.kit.open_sky = m != null and m.has_method("air") and bool(m.air().get("sail", false))
+
+
 func _physics_process(delta: float) -> void:
+	_open_the_sky()
 	if ctx == null or events == null or not ctx.flow.in_stage():
 		return
 	var player = ctx.player
@@ -864,6 +893,8 @@ func _physics_process(delta: float) -> void:
 			_contraption_fact(fact)
 		_step_cinder(delta, ball)
 	_show_ride()
+	if smash_groups != null:
+		smash_groups.step(delta)
 	_watch_ground(delta, ball)
 	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
@@ -897,7 +928,9 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		if fact == CatchNet.THROW and not ctx.player.kit.gliding:
 			ctx.player.refresh_air()
 		elif fact == CatchNet.CATCH:
-			_discover(codex_world.note("net", {"at": ball}))
+			# The net has just explained itself, so its page is filled in without a card.
+			for page in codex_world.note("net", {"at": ball}):
+				ctx.codex.mark_known(page["id"])
 
 
 # A machine that went through the net does not come back, however it got there.
@@ -1058,6 +1091,7 @@ func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
 func _watch_ground(delta: float, ball: Vector3) -> void:
 	codex_world.advance(delta)
 	var grounded: bool = ctx.player.state.grounded
+	terrain.rolled(delta, ball, ctx.player.state.velocity, ctx.player.state.on_floor())
 	if _was_grounded and not grounded:
 		_discover(codex_world.note("airborne", {"at": ball, "off_kicker": terrain.map().near_kicker_lip(Vector2(ball.x, ball.z))}))
 	elif grounded and flood.in_basin(ball) and flood.surface_y() > terrain.height(ball.x, ball.z):
@@ -1296,6 +1330,11 @@ func _on_reward_chosen(_part_id: String) -> void:
 
 
 func _hold_ride(delta: float) -> void:
+	if ctx.player.intent.jump_pressed:
+		ride.let_go()
+	if ride.jammed(ctx.player.shown_position()):
+		ride = null
+		return
 	var v = ride.step(delta)
 	if v != null:
 		ctx.player.set_velocity_now(v)

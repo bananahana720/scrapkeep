@@ -107,6 +107,15 @@ func on(key: String) -> bool:
 	return enabled.get(key, false)
 
 
+func can_glide() -> bool:
+	return on(Augments.GLIDE) or open_sky
+
+
+# A pilot who brings their own glide to an open sky can also hold the sail on the way up.
+func climbs_on_sail() -> bool:
+	return open_sky and on(Augments.GLIDE)
+
+
 func set_on(key: String, value: bool) -> void:
 	enabled[key] = value
 	if not value:

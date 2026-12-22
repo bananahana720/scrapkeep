@@ -142,28 +142,33 @@ func _crossings(sky: Dictionary, batch: MultiMesh) -> void:
 	# positions and the populated batch separately.
 	t.check("the crossings share one populated wind batch", batch.use_custom_data
 		and batch.instance_count > sky.banks.size() + sky.wisps.size())
-	for gap: Vector3 in [Vector3(0, 236, -591), Vector3(0, 228, -533), Vector3(0, 214, -478)]:
-		var low := INF
-		var high := -INF
-		var wisp := false
+	# The first gap, where the ball crosses it: mist stands low on both sides, and none of it hides the next deck.
+	for gap: Vector3 in [Vector3(0, 110, -594), Vector3(0, 104, -555), Vector3(0, 96, -520)]:
+		var left := false
+		var right := false
+		var hidden := false
 		for row in sky.banks:
 			var relative: Vector3 = row[0] - gap
-			if absf(relative.z) <= 21.0 and absf(relative.x) <= 48.0:
-				low = minf(low, relative.y)
-				high = maxf(high, relative.y)
+			if absf(relative.z) > 60.0:
+				continue
+			hidden = hidden or absf(relative.x) - row[1] * 0.5 < 40.0
+			if relative.y < -18.0 and absf(relative.x) <= 150.0:
+				left = left or relative.x < 0.0
+				right = right or relative.x > 0.0
+		var wisp := false
 		for row in sky.wisps:
 			var relative: Vector3 = row[0] - gap
-			if absf(relative.z) < 10.0 and absf(relative.y) < 6.0 and absf(relative.x) < 17.0:
-				wisp = wisp or (row[1] > 12.0 and row[2] < 2.5)
-		t.check("broken banks below %s" % gap, low < -18.0 and high - low > 12.0)
+			wisp = wisp or (absf(relative.z) < 24.0 and absf(relative.y) < 14.0 and absf(relative.x) < 40.0 and row[1] > 12.0 and row[2] < 2.5)
+		t.check("banks below both sides of %s" % gap, left and right)
+		t.check("no bank hides the way at %s" % gap, not hidden)
 		t.check("wind at flight height over %s" % gap, wisp)
 
 
 func _shelves(park: String, light: Dictionary, batch: MultiMesh) -> void:
 	var coverage := {
 		"park_islands": [
-			Vector3(0, 170, -225), Vector3(-358, 144, 235), Vector3(-440, 171, 470), Vector3(402, 150, 473),
-			Vector3(-143, 186, 449), Vector3(143, 186, 449), Vector3(-130, 105, 460), Vector3(155, 105, 438),
+			Vector3(60, 98, -640), Vector3(-70, 78, -430), Vector3(-174, 80, 10), Vector3(140, 74, 110),
+			Vector3(-346, 72, 30), Vector3(330, 68, -15), Vector3(-206, 48, 520), Vector3(206, 48, 520),
 		],
 		"park_crown": [
 			Vector3(-75, 44, -710), Vector3(0, 24, -412), Vector3(0, 48, -342), Vector3(105, 66, -195),
