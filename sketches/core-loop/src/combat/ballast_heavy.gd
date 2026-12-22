@@ -29,7 +29,7 @@ const BRAKE_DROP := 0.3
 const PRIMARY_WARN := 1.1
 const PRIMARY_LIVE := 0.2
 const TUG_WARN := 0.90
-const TURN_RATE := PI / TUG_WARN
+const TURN_RATE := PI / PRIMARY_WARN
 const TUG_LIVE := 1.60
 const TUG_LENGTH := 16.0
 const TUG_WIDTH := 3.4
@@ -214,12 +214,7 @@ func _facing(to_ball: Vector3) -> void:
 
 func _move_body(delta: float, desired: Vector3) -> void:
 	# Turn once per movement step, even if roam and commit both aimed.
-	var rate := TURN_RATE
-	# Set the broad face for a ram during windup. The outer brake
-	# corner is 2.15 m from the axle, leaving a metre clear at 4.2 m.
-	if phase == Phase.WARN and _real_ball().distance_squared_to(global_position) > 4.2 * 4.2:
-		rate *= 3.0
-	rotation.y = rotate_toward(rotation.y, _heading, rate * delta)
+	rotation.y = rotate_toward(rotation.y, _heading, TURN_RATE * delta)
 	if desired.length_squared() > 0.0 and IslandEdge.falls_ahead(terrain, global_position, desired, EDGE_GUARD, RING_DROP * 0.5):
 		desired = Vector3.ZERO
 	super(delta, desired)
