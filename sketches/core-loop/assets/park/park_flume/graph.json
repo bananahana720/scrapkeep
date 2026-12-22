@@ -1,32 +1,51 @@
 {
-  "bake_sha256": "4b818704f6f0508a229cb256ecd924afa5d6ed632bd771f9292fee721a5d49d5",
+  "bake_sha256": "c9a8db095b208c025eb26f54710db000f9a4553eec22bcab1653b5f88566844c",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 979405,
-  "edges": 306249,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "no clear ray from the door to a line node within 240 m",
+      "pocket": "bench_bounty",
+      "rule": "sight"
+    },
+    {
+      "action": "log",
+      "detail": "reward detour 235 m is not larger than the risk's 240 m",
+      "pocket": "trestle_cache",
+      "rule": "detour_order"
+    },
+    {
+      "action": "fix",
+      "detail": "the larger detour (240 m) pays common, rare, want rare only",
+      "pocket": "bench_bounty",
+      "rule": "pay"
+    }
+  ],
+  "bytes": 983292,
+  "edges": 306008,
   "first_failed": "",
   "flags": {
     "deck": 327,
-    "door_ok": 39919,
-    "line": 387,
+    "door_ok": 39920,
+    "line": 386,
     "open": 40630,
-    "sight_ok": 8694,
+    "sight_ok": 8500,
     "under": 0
   },
-  "full_visit_m": 2059,
-  "full_visit_ratio": "1.440",
-  "graph_sha256": "a9b44567a9fd536f1113fed7d7ff5b140af9deded4b6fb41d2464acf4975cd5f",
+  "full_visit_m": 2058,
+  "full_visit_ratio": "1.439",
+  "graph_sha256": "afeaf81731c2516fb3982b9b876f7b8ab407daab2f321985a297a63bc519882e",
   "line_errors": [],
   "line_path_nodes": 134,
   "longest_est_m": 4017,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "f81618909e4f59e9495b0e17dc8ceead2921f2e2ad0b348494c1f3133db229c3",
+  "park_sha256": "70238672fc580efc65b9694bc80e38f0d4058cc1732f441b9e7781ca2bc18ce9",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 403,
-      "d_spawn": 1027,
+      "d_landmark": 402,
+      "d_spawn": 1029,
       "detour_m": 0,
       "door_at": [
         -24,
@@ -54,12 +73,12 @@
       "clear_ring": [],
       "d_landmark": 826,
       "d_spawn": 762,
-      "detour_m": 227,
+      "detour_m": 235,
       "door_at": [
         0,
         -256
       ],
-      "door_m": 227,
+      "door_m": 235,
       "flags": [
         "open",
         "door_ok",
@@ -79,7 +98,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 865,
+      "d_landmark": 867,
       "d_spawn": 565,
       "detour_m": 19,
       "door_at": [
@@ -136,16 +155,15 @@
       "clear_ring": [],
       "d_landmark": 533,
       "d_spawn": 917,
-      "detour_m": 181,
+      "detour_m": 240,
       "door_at": [
         88,
         0
       ],
-      "door_m": 181,
+      "door_m": 240,
       "flags": [
         "open",
-        "door_ok",
-        "sight_ok"
+        "door_ok"
       ],
       "id": "bench_bounty",
       "kind": "hauler_bounty",
@@ -157,13 +175,13 @@
         "rare"
       ],
       "role": "risk",
-      "sight_ok": true,
+      "sight_ok": false,
       "site": "canal_country_grade"
     },
     {
       "clear_ring": [],
       "d_landmark": 348,
-      "d_spawn": 1116,
+      "d_spawn": 1117,
       "detour_m": 53,
       "door_at": [
         -24,
@@ -177,7 +195,7 @@
       ],
       "id": "weir_valve",
       "kind": "valve",
-      "nearest_door": 312,
+      "nearest_door": 313,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [],
@@ -221,7 +239,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.44
+      "value": 1.439
     }
   ],
   "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
@@ -244,15 +262,15 @@
         "viable": false
       },
       {
-        "cost": 1034.5,
-        "d_landmark": 387.2,
+        "cost": 1035.8,
+        "d_landmark": 386.2,
         "name": "siphon_ride_pier_1",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 1016.1,
+        "cost": 1018.1,
         "d_landmark": 435.5,
         "name": "siphon_return_pier",
         "on_route": false,
@@ -260,17 +278,9 @@
         "viable": false
       },
       {
-        "cost": 969.4,
-        "d_landmark": 462.1,
+        "cost": 971.3,
+        "d_landmark": 462.9,
         "name": "siphon_turn_bank",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 945.3,
-        "d_landmark": 476.3,
-        "name": "siphon_turn_coping",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -293,7 +303,7 @@
       },
       {
         "cost": 458.8,
-        "d_landmark": 973.2,
+        "d_landmark": 973.3,
         "name": "flume_ride_pier_33",
         "on_route": false,
         "rank": 0,
@@ -357,7 +367,7 @@
       },
       {
         "cost": 352.4,
-        "d_landmark": 1117.5,
+        "d_landmark": 1117.6,
         "name": "flume_ride_pier_19",
         "on_route": false,
         "rank": 0,
@@ -381,7 +391,7 @@
       },
       {
         "cost": 287.5,
-        "d_landmark": 1155.9,
+        "d_landmark": 1156.0,
         "name": "flume_ride_pier_11",
         "on_route": false,
         "rank": 0,
@@ -405,7 +415,7 @@
       },
       {
         "cost": 228.1,
-        "d_landmark": 1203.1,
+        "d_landmark": 1203.2,
         "name": "flume_ride_pier_7",
         "on_route": false,
         "rank": 0,
@@ -437,7 +447,7 @@
       },
       {
         "cost": 147.1,
-        "d_landmark": 1265.0,
+        "d_landmark": 1265.1,
         "name": "mesa_entry_kicker",
         "on_route": false,
         "rank": 0,
@@ -461,7 +471,7 @@
       },
       {
         "cost": 41.9,
-        "d_landmark": 1412.5,
+        "d_landmark": 1412.6,
         "name": "weir_gatehouse",
         "on_route": false,
         "rank": 0,
@@ -476,11 +486,11 @@
         "viable": true
       }
     ],
-    "count": 126,
+    "count": 129,
     "crossings": {
-      "drop": 64,
+      "drop": 67,
       "ride": 51,
-      "walk": 218
+      "walk": 226
     },
     "hidden": [
       {
