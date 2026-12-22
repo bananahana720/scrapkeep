@@ -23,6 +23,8 @@ const BALL_Y := 1.05
 # Speed the ball may lose across the cage beyond what the same coast loses a step earlier.
 const LOSS_MPS := 0.35
 const MOST_PIECES := 40
+# Every piece of a burst cage is lower than this once it has landed.
+const DOWN_M := 1.0
 
 var _t := preload("res://tests/support/t.gd").new("ram_cage_test")
 var _game
@@ -121,6 +123,8 @@ func _run() -> void:
 		var hit := await _roll(cage, HIT_MPS, 14.0)
 		_t.check("a hit at %d Hz opens the cage" % rate, cage.spent and cage.find_child("Wreck", true, false) != null, "spent %s" % cage.spent)
 		_t.eq("a hit at %d Hz frees the runner once" % rate, _rescued, ["rivet"])
+		await _frames(rate)
+		_t.check("a hit at %d Hz brings every piece down" % rate, _highest(cage) < DOWN_M, "highest %.2f m" % _highest(cage))
 		var c: int = hit.contact
 		if c < 0:
 			_t.check("the ball reaches the cage at %d Hz" % rate, false, "nearest %.2f m" % hit.least_away)
@@ -143,6 +147,17 @@ func _pieces(cage) -> int:
 	return 0 if wreck == null else wreck.find_children("*", "MeshInstance3D", true, false).size()
 
 
+# How far above the cage's foot the highest piece of it still is.
+func _highest(cage) -> float:
+	var wreck := cage.find_child("Wreck", true, false) as Node
+	if wreck == null:
+		return INF
+	var highest := -INF
+	for piece: MeshInstance3D in wreck.find_children("*", "MeshInstance3D", true, false):
+		highest = maxf(highest, piece.global_position.y - cage.global_position.y)
+	return highest
+
+
 # The paths a single hit does not reach.
 func _after() -> void:
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
@@ -159,7 +174,8 @@ func _after() -> void:
 	await _roll(cage, HIT_MPS, 14.0)
 	_t.check("a hit bursts a cage E opened", cage.find_child("Wreck", true, false) != null)
 	# Its frame, seat and four swung walls, each bar and rail a piece of its own.
-	_t.check("throwing its open walls too", _pieces(cage) >= MOST_PIECES, "%d pieces" % _pieces(cage))
+	_t.check("throwing its open walls too", _pieces(cage) >= MOST_PIECES and _highest(cage) < DOWN_M,
+		"%d pieces, the highest %.2f m up" % [_pieces(cage), _highest(cage)])
 	_t.eq("without a second rescue", _rescued, ["rivet"])
 
 	_rescued.clear()
