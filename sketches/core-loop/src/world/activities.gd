@@ -154,7 +154,7 @@ const PICKUP_HEIGHT := 3.0
 const RING_RISE_M := 10.0
 const RING_SLOPE := 0.45
 const SITE_PAD_M := 20.0
-const RING_READ_M := 6.0
+const RING_READ_M := 3.0
 const MUSTER_WAIT_S := 20.0
 const CONTRAPTION_M := 6.0
 const SURVIVAL_KINDS := ["stocktake_yard", "stocktake_muster"]
@@ -2590,7 +2590,9 @@ func ground_fault(points: PackedVector2Array, ring: float, but: Site = null) -> 
 			keep.append({"at": Vector2(other.global_position.x, other.global_position.z), "r": float(other.rule.get("ring", 0.0)) + SITE_PAD_M})
 	var inside: Rect2 = map.play_rect.grow(-ring)
 	var reads := PackedVector2Array()
-	for band in range(1 if points.size() == 1 else 2, int(ring / RING_READ_M) + 1):
+	# The landing and the whole lap must clear the same ridges. Start six metres
+	# out so a short bump under the ball cannot veto an otherwise safe slope.
+	for band in range(2, int(ring / RING_READ_M) + 1):
 		var around := 6 * band
 		for k in around / 2:
 			var read := Vector2.RIGHT.rotated(TAU * k / around) * minf(ring, band * RING_READ_M)
