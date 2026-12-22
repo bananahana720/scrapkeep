@@ -253,8 +253,6 @@ func _open_mirror() -> void:
 	air.background_mode = Environment.BG_COLOR
 	air.background_color = GLOOM
 	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	air.ambient_light_color = Color(1.0, 0.82, 0.62)
-	air.ambient_light_energy = 0.5
 	air.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	air.tonemap_exposure = 0.2
 	_eye.environment = air
@@ -285,6 +283,11 @@ func _follow_eye() -> void:
 	var lens := get_viewport().get_camera_3d()
 	if lens == null:
 		return
+	# What stands in the water is lit in the mirror as it is above it.
+	var day := lens.environment if lens.environment != null else get_world_3d().environment
+	if day != null:
+		_eye.environment.ambient_light_color = day.ambient_light_color
+		_eye.environment.ambient_light_energy = day.ambient_light_energy
 	var from := lens.get_global_transform_interpolated()
 	var flip := func(v: Vector3) -> Vector3: return Vector3(v.x, -v.y, v.z)
 	var over := Vector3(from.origin.x, 2.0 * _level - from.origin.y, from.origin.z)
@@ -475,7 +478,9 @@ func _lay_shore() -> void:
 	banks[Mesh.ARRAY_VERTEX] = _shore_strip["banks"]
 	var land := ArrayMesh.new()
 	land.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, banks)
-	_twin(land, Transform3D.IDENTITY, 0.0).name = "Banks"
+	var ground := _twin(land, Transform3D.IDENTITY, 0.0)
+	ground.name = "Banks"
+	ground.material_override.set_shader_parameter("skim", 0.06)
 	if _shore_strip["verts"].is_empty():
 		return
 	var arrays := []

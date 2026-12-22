@@ -46,7 +46,9 @@ static func _banks(height: Callable, box: Rect2) -> PackedVector3Array:
 		var a := points[rim[i - 1]]
 		var b := points[rim[i]]
 		var up := Vector3.UP * BANK_WALL
-		out.append_array(PackedVector3Array([a, a + up, b, b, a + up, b + up]))
+		a -= up * 0.5
+		b -= up * 0.5
+		out.append_array(PackedVector3Array([a, a + up * 1.5, b, b, a + up * 1.5, b + up * 1.5]))
 	return out
 
 
