@@ -182,10 +182,15 @@ func _surface_checks(dress: Node3D) -> void:
 				_t.check("the dial is enamel painted from the kit's textures", face != null and face.get_shader_parameter("tex_tone") is Texture2D and face.get_shader_parameter("tex_grain") is Texture2D)
 				_t.check("the dial has no emission", face != null and not face.shader.code.contains("EMISSION"))
 				continue
-			var material := mesh.surface_get_material(i) as BaseMaterial3D
-			_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
-				and (material.vertex_color_use_as_albedo or material.albedo_texture != null))
-			_t.check("scenery has no emission: " + String(view.name), material != null and not material.emission_enabled)
+			if view.name == "SummitIsland":
+				var rock := mesh.surface_get_material(i) as ShaderMaterial
+				_t.check("the island wears the shared stone, painted by its masks", rock != null and rock.shader.resource_path == "res://assets/shaders/world_rock.gdshader")
+				_t.check("the island has no emission", rock != null and not rock.shader.code.contains("EMISSION"))
+			else:
+				var material := mesh.surface_get_material(i) as BaseMaterial3D
+				_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
+					and (material.vertex_color_use_as_albedo or material.albedo_texture != null))
+				_t.check("scenery has no emission: " + String(view.name), material != null and not material.emission_enabled)
 			var arrays := mesh.surface_get_arrays(i)
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())
