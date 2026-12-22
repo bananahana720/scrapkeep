@@ -99,10 +99,52 @@ func _framing(w) -> void:
 	t.near("the sight still points up the line", rig.aim_forward().y, sin(0.38), 0.001)
 
 
+func _machine(view: View, w) -> void:
+	var driver = w.mount_driver
+	var ring := view.find_child("Handle", true, false) as MeshInstance3D
+	var heat := view.find_child("HeatRing", true, false) as MeshInstance3D
+	var cap := view.find_child("WhistleCap", true, false) as MeshInstance3D
+	var pipe := view.find_child("OutletLong", true, false) as MeshInstance3D
+	var origin: Vector3 = driver.pressure.origin
+	t.near("the vent starts above the column", cap.global_position.y - origin.y, 21.85)
+	t.near("west pipe breaks at its flange", pipe.global_position.distance_to(origin + Vector3(-3, 5, 0)), 0.0)
+	t.eq("four banks of ten lamps", view.find_children("Lens", "MeshInstance3D", true, false).size(), 40)
+	t.check("shut pump has a bright pressure band", heat.is_visible_in_tree() and heat.material_override.emission_enabled)
+	t.near("pin meets the rope", ring.global_position.distance_to(w.anchor_point(w.global_position)), 0.0)
+	t.near("ring starts six metres up", ring.global_position.y - origin.y, 6.0)
+	var radial := ring.global_position - origin
+	radial.y = 0.0
+	t.near("ring clears the bell", radial.length(), 5.4)
+	t.near("open face points out", radial.normalized().dot(ring.global_basis.z), 1.0)
+	driver.swing.help_left = 1.0
+	view.pose(w, driver)
+	t.near("offer puts the ring on the pin", ring.global_position.distance_to(driver.grip_point()), 0.0)
+	t.near("offer extends to seven metres", ring.global_position.distance_to(origin + Vector3.UP * 3.5), 7.0)
+	var camera: Camera3D = game.camera.cam
+	var before := camera.global_position
+	var detail := ring.mesh
+	camera.global_position = origin + Vector3.LEFT * 70.0
+	view.pose(w, driver)
+	var low := ring.mesh
+	t.check("far ring has fewer triangles", low.get_faces().size() < detail.get_faces().size())
+	t.near("offer survives the swap", ring.global_position.distance_to(driver.grip_point()), 0.0)
+	camera.global_position = origin + Vector3.LEFT * 60.0
+	view.pose(w, driver)
+	t.eq("far ring stays put on the boundary", ring.mesh, low)
+	camera.global_position = origin + Vector3.LEFT * 55.0
+	view.pose(w, driver)
+	t.eq("near ring comes back", ring.mesh, detail)
+	camera.global_position = before
+	driver.swing.help_left = 0.0
+
+
 func _spans(w) -> void:
 	var view := View.new()
 	w.add_child(view)
 	view.build(w)
+	_machine(view, w)
+	var heat := view.find_child("HeatRing", true, false) as MeshInstance3D
+	var glass := view.find_child("CoreGlass", true, false) as MeshInstance3D
 	var driver = w.mount_driver
 	driver.swing.lift = 0.99
 	driver.clock += 0.5
@@ -111,10 +153,12 @@ func _spans(w) -> void:
 	w.apply_posture_hit({"gain": 100.0, "lift": true})
 	driver.clock += 0.15
 	view.pose(w, driver)
+	t.check("open glass has no red edge", glass.is_visible_in_tree() and not heat.visible)
 	t.check("only a live eye lights the floor", not view.get_node("Shutters").visible and view.get_node("Glass").visible and view.get_node("Pool").visible)
 	w.posture_model().step(9.0)
 	driver.clock += 0.15
 	view.pose(w, driver)
+	t.check("band returns when the glass goes dark", heat.is_visible_in_tree() and not glass.is_visible_in_tree())
 	t.check("glass goes dark when time runs out", view.get_node("Shutters").visible and not view.get_node("Glass").visible and not view.get_node("Pool").visible)
 	var spans := 0
 	for child in view.get_children():
@@ -129,6 +173,7 @@ func _spans(w) -> void:
 	var mix := AudioServer.get_bus_effect_count(0)
 	view.break_span(3, false, w.world_root)
 	await _frames(roundi(Engine.physics_ticks_per_second * 0.45))
+	t.check("spent column stays dark", not heat.visible)
 	var cut := AudioServer.get_bus_effect_count(0) == mix + 1
 	if cut:
 		var effect := AudioServer.get_bus_effect(0, mix) as AudioEffectAmplify
