@@ -134,7 +134,7 @@ class Cage extends "res://src/world/device.gd":
 			_add_bars_body()
 		_gather_shell(ring_node)
 		for view in _solid_views():
-			Broken.islands(view.mesh)
+			_pieces_of(view)
 		var wreck: Variant = owner_site.wreck_of(quest) if done else null
 		if wreck != null:
 			_break_apart(wreck, 0.0, Vector3.ZERO)
@@ -172,6 +172,12 @@ class Cage extends "res://src/world/device.gd":
 		return _shell.find_children("*", "MeshInstance3D", true, false).filter(func(view: MeshInstance3D):
 			return view.mesh != null and view.is_visible_in_tree() \
 				and not [_pilot, _scarf, _seal].any(func(other): return other != null and (view == other or other.is_ancestor_of(view))))
+
+	# The model's parts are one mesh each and come apart here; a bar built in code is one piece.
+	static func _pieces_of(view: MeshInstance3D) -> Array:
+		if REQUIRED.has(String(view.name)):
+			return Broken.islands(view.mesh)
+		return [{"mesh": view.mesh, "centre": Vector3.ZERO, "size": view.mesh.get_aabb().size}]
 
 	# The cage hangs from a gallows, out over the edge its ring stands at. Freed or fallen, it ends up on the ring.
 	func _hang_out(ring_node: Node) -> void:
@@ -550,7 +556,7 @@ class Cage extends "res://src/world/device.gd":
 				continue
 			var at_view: Transform3D = to_cage * view.global_transform
 			var material := view.get_active_material(0)
-			for island: Dictionary in Broken.islands(view.mesh):
+			for island: Dictionary in _pieces_of(view):
 				var at: Transform3D = at_view * Transform3D(Basis.IDENTITY, island["centre"])
 				var size: Vector3 = (at.basis * (island["size"] as Vector3)).abs()
 				var centre := at.origin
