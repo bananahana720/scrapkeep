@@ -1,5 +1,6 @@
 extends Node
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Holds := preload("res://src/combat/holds.gd")
@@ -97,11 +98,8 @@ func make(kind: String) -> Node3D:
 		return null
 	if not _loaded.has(kind):
 		var path := String(Roster.row(kind)["script"])
-		if _requested.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-			_loaded[kind] = ResourceLoader.load_threaded_get(path)
-			_requested.erase(path)
-		else:
-			_loaded[kind] = load(path)
+		var script: Resource = BackgroundLoads.take(path) if _requested.erase(path) else null
+		_loaded[kind] = script if script != null else load(path)
 	return _loaded[kind].new()
 
 
@@ -114,8 +112,8 @@ func _warm_scripts() -> void:
 			continue
 		var path := String(Roster.row(kind)["script"])
 		if not _requested.has(path) and not ResourceLoader.has_cached(path):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_requested[path] = true
+			BackgroundLoads.request(path)
+			_requested[path] = true
 
 
 func dress(kind: String, spec: Dictionary) -> Dictionary:

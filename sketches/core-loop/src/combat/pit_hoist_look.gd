@@ -185,6 +185,19 @@ static func rock(radius: float) -> SphereMesh:
 	return mesh
 
 
+# A band across a lane of half width `half` at `r`. `sweep` bends it into a chevron that points down the lane.
+# `point` puts (how far along, how far to the side) on the surface the band lies on.
+static func stripe(half: float, r: float, wide: float, sweep: float, parts: int, point: Callable) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for j in parts:
+		var a := lerpf(-half, half, float(j) / parts)
+		var b := lerpf(-half, half, float(j + 1) / parts)
+		var near := [r + absf(a) * sweep, r + absf(b) * sweep]
+		var quad := [point.call(near[0], a), point.call(near[1], b), point.call(near[1] + wide, b), point.call(near[0] + wide, a)]
+		faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+	return faces
+
+
 # Stretches a unit rope between two points.
 static func span(node: Node3D, a: Vector3, b: Vector3) -> void:
 	var along := b - a

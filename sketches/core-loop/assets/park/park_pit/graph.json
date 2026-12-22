@@ -1,11 +1,11 @@
 {
-  "bake_sha256": "4342233f18877963630fa348e834514bcbf8344468c72ff88c40b6c6367ad680",
+  "bake_sha256": "a2ea3c1f1b66ca4debd11ff1f467db377a519ada6870d055396dc240d9a2da5d",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 843617,
+  "bytes": 842967,
   "edges": 304046,
   "files": {
-    "deposits.bin": "6b6f35be92ab9e1a9c639a7c5f347c62fee6cc5c899ba55a098440461a465052"
+    "deposits.bin": "249375b33b013e3104ffcd6729e8986ff043060ab801dc362d34b0231262eb16"
   },
   "first_failed": "",
   "flags": {
@@ -18,13 +18,13 @@
   },
   "full_visit_m": 2073,
   "full_visit_ratio": "2.259",
-  "graph_sha256": "24f7ecc69ace87c94f58c2a832f2a0eace957489b82d968fed72fcd892e42c6e",
+  "graph_sha256": "4e8f818f16b5ad4b66922359d1c773f512607ab24f61fa5d1a1d8a2e863e006b",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 3198,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "56be3959e7279aa1c8520b4e2dedbfba86c7d6792fb3e0347acb2651b079dc81",
+  "park_sha256": "3fbe4d6abe3720de39a3c9a95a866a50131bbebcd04d1a27696caac5a0eb4409",
   "pockets": [
     {
       "clear_ring": [],
@@ -224,7 +224,7 @@
       "value": 2.259
     }
   ],
-  "tool_sha256": "4df54bff76d0a04f96a33c40b1d947ce39213aa9f93ff439ceb584e7e4b21f93",
+  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
   "zones": {
     "anchors": [
       {
@@ -268,9 +268,25 @@
         "viable": false
       },
       {
+        "cost": 695.1,
+        "d_landmark": 263.9,
+        "name": "nest_bench4_lamps",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 693.5,
         "d_landmark": 389.5,
         "name": "conveyor_gallery",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 656.7,
+        "d_landmark": 400.8,
+        "name": "nest_bench3_jaws",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -322,13 +338,21 @@
         "on_route": false,
         "rank": 0,
         "viable": false
+      },
+      {
+        "cost": 314.3,
+        "d_landmark": 624.5,
+        "name": "nest_rim_lamps",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
       }
     ],
-    "count": 107,
+    "count": 113,
     "crossings": {
-      "drop": 68,
+      "drop": 67,
       "ride": 8,
-      "walk": 190
+      "walk": 201
     },
     "hidden": [
       {

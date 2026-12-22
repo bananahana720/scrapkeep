@@ -1,5 +1,7 @@
 extends Control
 
+# Marks read the picture after every camera correction of the frame, or they trail their target.
+const AFTER_LENS := 120
 const SimClock := preload("res://src/core/sim_clock.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -88,6 +90,7 @@ var _breath_bucket := -1
 
 func setup(game_ref) -> void:
 	game = game_ref
+	process_priority = AFTER_LENS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 1
@@ -774,6 +777,11 @@ func _process(delta: float) -> void:
 		_breath_bucket = breath_bucket
 		_shown = now
 		queue_redraw()
+
+
+# The marks of the last drawn frame.
+func shown() -> Array:
+	return _shown
 
 
 func _draw() -> void:

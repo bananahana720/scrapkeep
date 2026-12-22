@@ -258,3 +258,9 @@ func _end_stagger() -> void:
 	stagger_left = 0.0
 	posture = 0.0
 	idle = 0.0
+
+
+# A place's machine shuts the guard it opened, with no piece taken.
+func close() -> void:
+	if staggered:
+		_end_stagger()

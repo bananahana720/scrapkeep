@@ -14,6 +14,7 @@ const Overtime := preload("res://src/world/overtime.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const Practice := preload("res://tests/support/camp_practice.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -289,7 +290,7 @@ func _live_game_stage_and_camp() -> void:
 	game.ctx.calm = true
 	game.player.source = Intent.Scripted.new()
 
-	# 1) Camp onboarding walk from title: ShiftBoard contracts, 4 biome pads, PilotLiveliness + PilotGlance.
+	# 1) Camp onboarding walk from title: ShiftBoard contracts, 4 biome pads, the crew at home.
 	game.ctx.profile.unlock_pilot("runner_gunner")
 	game.ctx.profile.unlock_pilot("tarn")
 	_t.check("ShiftBoard has >= 3 contract offers", ShiftBoard.contract_offers().size() >= 3)
@@ -340,7 +341,7 @@ func _live_game_stage_and_camp() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await process_frame
 	_t.check("leaving the board gives back the ball", game.screens.walk_live())
-	var sandbox: Sandbox = hub.root.get_node_or_null("CampSandbox") if hub != null and hub.root != null else null
+	var sandbox: Sandbox = Practice.stand(hub)
 	_t.check("CampSandbox built with all 4 biome practice pads",
 		sandbox != null and Sandbox.biome_pad_ids() == ["water_sheet_ram", "bank_carve_lip", "verb_switch_shield", "chemistry_dummy"])
 	if sandbox != null:
@@ -355,15 +356,13 @@ func _live_game_stage_and_camp() -> void:
 			and String(r4a.get("element", "")) == "heat" and String(r4b.get("fusion", "")) == "heat+cold",
 			str([r1, r2, r3, r4a, r4b]))
 		_t.eq("chemistry pad does not inflate enemy group count", get_nodes_in_group("enemy").size(), sandbox.live_count())
-	var live_rigs := 0
-	var glances := 0
+	# Whoever is home is alive: they breathe, blink and look about, each on a clock of their own (camp_living_test).
+	var breathing := 0
 	for cid in hub.crew_standing():
-		var fig: Node3D = hub.crew_figure(cid)
-		live_rigs += fig.find_children(PilotLiveliness.NODE_NAME, "SkeletonModifier3D", true, false).size()
-		glances += fig.find_children("PilotGlance", "SkeletonModifier3D", true, false).size()
-	_t.check("standing camp crew carry PilotLiveliness + PilotGlance modifiers",
-		live_rigs == hub.crew_standing().size() and glances == hub.crew_standing().size() and live_rigs > 0,
-		"live=%d glance=%d crew=%d" % [live_rigs, glances, hub.crew_standing().size()])
+		var sitter = hub.crew_figure(cid).get_meta("sitter")
+		breathing += int(sitter != null and sitter.alive and sitter.clock > 0.0)
+	_t.check("everyone home in camp is alive", breathing == hub.crew_standing().size() and breathing > 0,
+		"%d of %d" % [breathing, hub.crew_standing().size()])
 	game.screens.toggle_camp()
 	await physics_frame
 

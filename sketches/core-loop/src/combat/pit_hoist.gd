@@ -71,6 +71,12 @@ static func share_of(heft: float) -> float:
 	return heft / (heft + DRUM_MASS)
 
 
+# One step of a thrown load against the drop: its height and speed after `delta`, the same at any tick rate.
+static func climb(from_height: float, from_speed: float, delta: float) -> Vector2:
+	var rise := minf(delta, from_speed / SAG)
+	return Vector2(from_height + from_speed * rise - 0.5 * SAG * rise * rise, maxf(0.0, from_speed - SAG * delta))
+
+
 func strike(skip: int, punch: float, heft: float, guarded := false) -> float:
 	if phase > Phase.SWARM or is_open():
 		return 0.0
@@ -155,9 +161,7 @@ func _step_cage(delta: float) -> void:
 			_events.append({"kind": SANK})
 		return
 	if speed > 0.0:
-		var rise := minf(delta, speed / SAG)
-		height += speed * rise - 0.5 * SAG * rise * rise
-		speed = maxf(0.0, speed - SAG * delta)
+		_climb(delta)
 		if height >= LEVEL or (speed <= 0.0 and height >= LEVEL * CATCH_SHARE):
 			_arrive()
 		elif speed <= 0.0:
@@ -180,12 +184,16 @@ func _arrive() -> void:
 func _step_snap(delta: float) -> void:
 	if speed <= 0.0:
 		return
-	var rise := minf(delta, speed / SAG)
-	height += speed * rise - 0.5 * SAG * rise * rise
-	speed = maxf(0.0, speed - SAG * delta)
+	_climb(delta)
 	if speed <= 0.0:
 		height = HUNG
 		_events.append({"kind": HANGS})
+
+
+func _climb(delta: float) -> void:
+	var next := climb(height, speed, delta)
+	height = next.x
+	speed = next.y
 
 
 func _let_go() -> void:

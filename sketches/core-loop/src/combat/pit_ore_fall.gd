@@ -99,13 +99,18 @@ func _step_fall(fall: Dictionary, delta: float) -> void:
 		falls.erase(fall)
 
 
+# A boulder pushes along the ball's own line, never against it.
+static func rock_push(dir: Vector3) -> Vector3:
+	return dir * SHOVE
+
+
 func _land(fall: Dictionary) -> void:
 	landed += 1
 	var target = _warden.target
 	if is_instance_valid(fall["ring"]):
 		if fall["ring"].contains(target.ball_position()):
 			var run: Vector3 = target.planar_velocity()
-			if _warden.deal_big_hit(run.normalized() * SHOVE):
+			if _warden.deal_big_hit(rock_push(run.normalized())):
 				hits += 1
 		fall["ring"].queue_free()
 	_rig.shatter_rock(fall["rock"])

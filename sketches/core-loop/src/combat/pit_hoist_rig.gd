@@ -166,18 +166,10 @@ func _dress_skip(skip: Node3D, out: Vector3) -> void:
 		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.bright_iron()))
 
 
-# A band painted across the lane at `r`, lying on its curve. `sweep` bends it into a chevron that points down the lane.
+# A band painted across the lane at `r`, lying on its curve.
 func _stripe(out: Vector3, r: float, wide: float, sweep: float) -> PackedVector3Array:
-	var faces := PackedVector3Array()
-	var half := half_width(r) * 0.92
-	for j in STRIPE_PARTS:
-		var a := lerpf(-half, half, float(j) / STRIPE_PARTS)
-		var b := lerpf(-half, half, float(j + 1) / STRIPE_PARTS)
-		var near := [r + absf(a) * sweep, r + absf(b) * sweep]
-		var quad := [_lane_point(out, near[0], a), _lane_point(out, near[1], b), _lane_point(out, near[1] + wide, b), _lane_point(out, near[0] + wide, a)]
-		quad = quad.map(func(p: Vector3) -> Vector3: return p + Vector3.UP * STRIPE_LIFT)
-		faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
-	return faces
+	return Look.stripe(half_width(r) * 0.92, r, wide, sweep, STRIPE_PARTS,
+		func(along: float, off: float) -> Vector3: return _lane_point(out, along, off) + Vector3.UP * STRIPE_LIFT)
 
 
 func _lane_point(out: Vector3, r: float, off: float) -> Vector3:

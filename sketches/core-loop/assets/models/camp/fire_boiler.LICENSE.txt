@@ -1,0 +1,7 @@
+fire_boiler.glb cradle stone scans:
+  namaqualand_boulder_02..06, rock_07, rock_09, stone_01
+  Source: Poly Haven (https://polyhaven.com/models)
+  Licence: CC0 1.0 Universal (public domain dedication, https://polyhaven.com/license)
+  Decimated and vertex-coloured in tools/blender/camp/fire_boiler.py; dressed in-game with world_rock_loose.
+fire_boiler.glb driftwood branch:
+  Derived from assets/models/rubble/w1_drift_b_lod1.glb (and _lod2.glb) in this repository.
