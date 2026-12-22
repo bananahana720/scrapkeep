@@ -15,6 +15,7 @@ func _initialize() -> void:
 		_buy_time(hz)
 		_entrance(hz)
 		_pressure(hz)
+		_clear_water(hz)
 		_help(hz)
 		_reverse(hz)
 		_stamp(hz)
@@ -211,6 +212,24 @@ func _pressure(hz: int) -> void:
 			t.near("rise then half a second to escape", first, 2.0, 1.01 / hz)
 			t.eq("three burns, then a dry crossing", beats, [Pressure.Wash.LOW, Pressure.Wash.LOW, Pressure.Wash.LOW])
 			t.check("floor dries between pulses", not p.flooded())
+
+
+func _clear_water(hz: int) -> void:
+	var p := Pressure.new()
+	var activities := Activities.new()
+	p.change(activities.pump_loop(Vector3.ZERO))
+	activities.free()
+	var burns := []
+	# Get wet for 0.3 s, clear the surface for 0.4 s, then land again.
+	for tick in roundi(2.8 * hz):
+		var seconds := float(tick) / hz
+		var height := 2.2 if seconds >= 1.8 and seconds < 2.2 else 2.0
+		var beat := p.step_surge(1.0 / hz, Vector3(20, height, 0), Vector3.ZERO)
+		if beat == Pressure.Wash.LOW:
+			burns.append(seconds)
+	t.eq("%d Hz shallow hop resets contact" % hz, burns.size(), 1)
+	if not burns.is_empty():
+		t.near("%d Hz burn follows landing" % hz, burns[0], 2.7, 1.01 / hz)
 
 
 func _reverse(hz: int) -> void:

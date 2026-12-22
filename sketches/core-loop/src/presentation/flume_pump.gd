@@ -4,6 +4,7 @@ const Pressure := preload("res://src/combat/flume_pressure.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CLEAR := 10.0
+const WATER_DEPTH := 0.12
 const BossModel := preload("res://src/boss/boss_model.gd")
 const PUMP := "res://assets/models/world_one/flume_pump_"
 const COLUMN := [preload(PUMP + "column.glb"), preload(PUMP + "column_lod60.glb")]
@@ -236,7 +237,7 @@ void fragment() {
 	ALBEDO = mix(vec3(0.08, 0.34, 0.42), vec3(1.0, 0.52, 0.14), foam);
 	ALPHA = (0.56 + foam * 0.28) * chase_coverage(VERTEX, VIEW_MATRIX);
 }"""
-	_drum(_flood, Pressure.WALL, 0.12, 0, _surface, false)
+	_drum(_flood, Pressure.WALL, WATER_DEPTH, 0, _surface, false)
 	for i in 40:
 		var angle := TAU * i / 40.0
 		for j in 2:
@@ -375,7 +376,7 @@ func pose(w, driver) -> void:
 	_flood.visible = pressure.flooded()
 	if _lip.visible:
 		_lip.position.y = 0.2 + 2.8 * pressure.flood_level()
-		_flood.position.y = 1.05
+		_flood.position.y = Pressure.WATER_TOP - WATER_DEPTH * 0.5
 		_surface.set_shader_parameter("roll", 0.0 if MotionPrefs.reduced_motion else driver.clock * 5.0)
 	_wave.visible = pressure.surge != null
 	if _wave.visible:

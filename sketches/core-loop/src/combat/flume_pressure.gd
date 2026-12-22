@@ -7,6 +7,8 @@ const STAMP_RADIUS := 7.0
 const WALL := 30.0
 const RISE := 1.5
 const FLOOD := 3.0
+const WATER_TOP := 1.11
+const Tuning := preload("res://src/movement/tuning.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 
 enum Wash { CLEAR, LOW, HIGH }
@@ -111,7 +113,9 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 		_met = false
 	var radius := Vector2(ball.x - origin.x, ball.z - origin.z).length()
 	var high := radius >= WALL or ball.y > origin.y + 2.8
-	if _floor.step(dt, flooded() and not high):
+	# A small jump can clear the water without qualifying for a crest ride.
+	var touching := radius < WALL and ball.y - Tuning.RADIUS <= origin.y + WATER_TOP
+	if _floor.step(dt, flooded() and touching):
 		return Wash.LOW
 	if _met or surge.front < 0.0 or radius > 37.0 or not high:
 		return Wash.CLEAR
