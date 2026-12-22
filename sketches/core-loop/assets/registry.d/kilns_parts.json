@@ -1,0 +1,7 @@
+{
+ "assets": [
+  {"id": "kilns_dragon_step", "path": "res://assets/models/kilns/dragon_step.glb", "class": "kit", "ships": true, "loader": "Kilns park WIP kit piece (parked until greybox complete)", "provenance": {"recipe": "tools/blender/kilns/dragon_step.py", "note": "Climbing-kiln chamber step (WIP parked; LODs pending after greybox)."}},
+  {"id": "kilns_dragon_mouth", "path": "res://assets/models/kilns/dragon_mouth.glb", "class": "kit", "ships": true, "loader": "Kilns park WIP kit piece (parked until greybox complete)", "provenance": {"recipe": "tools/blender/kilns/dragon_mouth.py", "note": "Lower furnace firebox mouth with eaves (WIP parked; LODs pending after greybox)."}},
+  {"id": "kilns_dragon_end", "path": "res://assets/models/kilns/dragon_end.glb", "class": "kit", "ships": true, "loader": "Kilns park WIP kit piece (parked until greybox complete)", "provenance": {"recipe": "tools/blender/kilns/dragon_mouth.py", "note": "Upper end wall cap for climbing kiln (WIP parked; LODs pending after greybox)."}}
+ ]
+}
