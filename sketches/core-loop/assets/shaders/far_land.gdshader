@@ -103,16 +103,25 @@ void fragment() {
 	vec3 soil = mean(world_floor_layers.x);
 	vec3 dust = mean(world_floor_layers.y);
 	float drift = world_patch(place.xz / 210.0) * 0.6 + world_patch(place.xz / 47.0) * 0.4;
-	vec3 floor_c = mix(soil, dust, 0.25 + 0.6 * drift);
+	vec3 floor_c = mix(soil, dust, 0.45 + 0.5 * drift);
 	// Two sizes of the same scan, so neither its tile nor its stones can be read from here.
 	vec3 scan = textureGrad(world_ah, vec3(place.xz / 19.0, world_floor_layers.x), dx.xz / 19.0, dy.xz / 19.0).rgb
 			+ textureGrad(world_ah, vec3(place.zx / 73.0 + 0.4, world_floor_layers.x), dx.zx / 73.0, dy.zx / 73.0).rgb;
 	floor_c *= mix(vec3(1.0), scan / max(2.0 * soil, vec3(0.02)), 0.7);
 	// Dry washes run pale through darker ground, gravel gathers where water slows.
 	floor_c *= 0.82 + 0.42 * world_patch(vec2(dot(place.xz, vec2(0.8, 0.6)) / 38.0, dot(place.xz, vec2(-0.6, 0.8)) / 145.0));
-	// Sage and juniper, seen from here as a dull stain that likes the hollows.
-	float brush = smoothstep(0.42, 0.72, 0.55 * world_patch(place.xz / 130.0 + 9.0) + 0.45 * world_patch(place.xz / 19.0));
-	floor_c = mix(floor_c, plant_colour, plant_share * brush * smoothstep(0.80, 0.95, n.y));
+	// Sage and juniper stand apart from each other, thick in the hollows and thin on the rises.
+	// Past the size of a pixel they become a dull stain of the same mean.
+	float thick_in = smoothstep(0.30, 0.75, 0.6 * world_patch(place.xz / 160.0 + 9.0) + 0.4 * world_patch(place.xz / 41.0));
+	float level_ground = smoothstep(0.80, 0.95, n.y);
+	vec2 cell = place.xz / 6.5;
+	vec2 seat = floor(cell);
+	vec2 off = fract(cell) - 0.5 - 0.6 * (vec2(world_grain(seat), world_grain(seat + 31.0)) - 0.5);
+	float size = world_grain(seat + 57.0);
+	float bush = step(size, 0.85 * thick_in) * smoothstep(0.30, 0.14, length(off) / (0.32 + 0.55 * size * size));
+	float stain = 0.10 * thick_in;
+	float brush_cover = plant_share * level_ground * mix(bush * 1.5, stain, smoothstep(1.2, 3.6, pixel));
+	floor_c = mix(floor_c, plant_colour, clamp(brush_cover, 0.0, 0.9));
 	float skirt = smoothstep(0.985, 0.90, n.y);
 	floor_c = mix(floor_c, mix(mean(world_beds.z) * vec3(1.09, 0.81, 0.78), plain, country_share)
 			* (0.75 + 0.5 * drift), 0.55 * skirt);

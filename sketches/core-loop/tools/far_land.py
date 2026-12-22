@@ -543,8 +543,10 @@ def make_collar(world, near, park, n=1401):
         crest = world.lake + drop + 16 + 9 * fbm(43, x, z, 190, 4, 0.55)
         h = np.maximum(h, h + (crest - h) * ridge)
     # The park's old crumbled strip still lies there. The new land covers it.
-    cover = (d > 0) & (d < 224)
-    h = np.where(cover, np.maximum(h, own + 3.0 * smooth(0, 26, d)), h)
+    # Where that strip ends high in the air, a slope of rubble runs down from it.
+    apart = np.maximum(np.abs(x), np.abs(z)) - 1016
+    fall = np.maximum(apart, 0) * (0.62 + 0.16 * fbm(45, x, z, 90, 3))
+    h = np.where(d > 0, np.maximum(h, own + 3.0 * smooth(0, 26, d) - fall), h)
     h = np.where(inside, own, h)
     keep = smooth(JOIN, JOIN - 70, np.maximum(np.abs(x), np.abs(z)))
     return (h * keep + beyond * (1 - keep)).astype(np.float32), land, debris
@@ -669,15 +671,15 @@ def sun_of(row):
 def dress(world, wide, near, quick=False):
     OUT.mkdir(parents=True, exist_ok=True)
     scale = 0.5 if quick else 1.0
-    meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(30000 * scale), 0, 1e-4),
-              "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(32000 * scale), 0, 1e-4)}
+    meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(27000 * scale), 0, 1e-4),
+              "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(29500 * scale), 0, 1e-4)}
     write_glb(OUT / f"{world.name}.glb", meshes)
     lake = getattr(world, "lake", None)
     for name, h, half in (("wide", wide, WIDE), ("near", near, NEAR)):
         write_layers(OUT / f"{world.name}_{name}.webp", shape_of(h, half) + [shore_of(h, half, lake)], 1024 if quick else 2048)
     for park, spec in world.parks.items():
         collar, land, _ = make_collar(world, near, park)
-        ring = net(collar, JOIN, PARK, 8, 24 if not quick else 40, int(20000 * scale), 0, 1e-4)
+        ring = net(collar, JOIN, PARK, 8, 24 if not quick else 40, int(17500 * scale), 0, 1e-4)
         write_glb(OUT / f"{park}_collar.glb", {"Collar": ring})
         sun = sun_of(spec["sun"])
         turn, up = spec.get("turn", 0), spec.get("y", 0.0)
