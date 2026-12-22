@@ -4,7 +4,6 @@ extends Node3D
 ## so nothing here ever writes the ball's velocity. Every motion is a function of the time
 ## since the fall began, so it ends the same at any physics rate.
 
-const Palette := preload("res://src/core/palette.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
