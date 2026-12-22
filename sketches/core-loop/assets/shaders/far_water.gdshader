@@ -39,8 +39,8 @@ float ripple(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-	vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7)),
-			dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7)), dot(i + vec2(1.0), vec2(127.1, 311.7)))) * 43758.5453);
+	vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(floor(i + vec2(1.5, 0.5)), vec2(127.1, 311.7)),
+			dot(floor(i + vec2(0.5, 1.5)), vec2(127.1, 311.7)), dot(floor(i + 1.5), vec2(127.1, 311.7)))) * 43758.5453);
 	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 

@@ -40,8 +40,8 @@ float grain(vec2 cell) {
 float eddy(vec2 p) {
 	vec2 base = floor(p);
 	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-	return mix(mix(grain(base), grain(base + vec2(1.0, 0.0)), f.x),
-			mix(grain(base + vec2(0.0, 1.0)), grain(base + vec2(1.0)), f.x), f.y);
+	return mix(mix(grain(base), grain(floor(base + vec2(1.5, 0.5))), f.x),
+			mix(grain(floor(base + vec2(0.5, 1.5))), grain(floor(base + 1.5)), f.x), f.y);
 }
 
 void vertex() {

@@ -25,8 +25,8 @@ void vertex() {
 float grain(vec2 p) {
 	vec2 cell = floor(p);
 	vec2 f = smoothstep(0.0, 1.0, fract(p));
-	vec4 h = fract(sin(vec4(dot(cell, vec2(12.9898, 78.233)), dot(cell + vec2(1.0, 0.0), vec2(12.9898, 78.233)),
-			dot(cell + vec2(0.0, 1.0), vec2(12.9898, 78.233)), dot(cell + vec2(1.0), vec2(12.9898, 78.233)))) * 43758.5453);
+	vec4 h = fract(sin(vec4(dot(cell, vec2(12.9898, 78.233)), dot(floor(cell + vec2(1.5, 0.5)), vec2(12.9898, 78.233)),
+			dot(floor(cell + vec2(0.5, 1.5)), vec2(12.9898, 78.233)), dot(floor(cell + 1.5), vec2(12.9898, 78.233)))) * 43758.5453);
 	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 

@@ -27,8 +27,8 @@ float env_noise2(vec2 p) {
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(
-		mix(env_hash2(i), env_hash2(i + vec2(1.0, 0.0)), f.x),
-		mix(env_hash2(i + vec2(0.0, 1.0)), env_hash2(i + vec2(1.0, 1.0)), f.x),
+		mix(env_hash2(i), env_hash2(floor(i + vec2(1.5, 0.5))), f.x),
+		mix(env_hash2(floor(i + vec2(0.5, 1.5))), env_hash2(floor(i + 1.5)), f.x),
 		f.y
 	);
 }
@@ -42,10 +42,10 @@ float env_noise3(vec3 p) {
 	vec3 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(
-		mix(mix(env_hash3(i), env_hash3(i + vec3(1.0, 0.0, 0.0)), f.x),
-			mix(env_hash3(i + vec3(0.0, 1.0, 0.0)), env_hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-		mix(mix(env_hash3(i + vec3(0.0, 0.0, 1.0)), env_hash3(i + vec3(1.0, 0.0, 1.0)), f.x),
-			mix(env_hash3(i + vec3(0.0, 1.0, 1.0)), env_hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+		mix(mix(env_hash3(i), env_hash3(floor(i + vec3(1.5, 0.5, 0.5))), f.x),
+			mix(env_hash3(floor(i + vec3(0.5, 1.5, 0.5))), env_hash3(floor(i + vec3(1.5, 1.5, 0.5))), f.x), f.y),
+		mix(mix(env_hash3(floor(i + vec3(0.5, 0.5, 1.5))), env_hash3(floor(i + vec3(1.5, 0.5, 1.5))), f.x),
+			mix(env_hash3(floor(i + vec3(0.5, 1.5, 1.5))), env_hash3(floor(i + 1.5)), f.x), f.y),
 		f.z
 	);
 }
