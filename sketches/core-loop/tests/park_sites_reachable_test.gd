@@ -20,6 +20,14 @@ const CELLS := 800
 const HALF := 800.0
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
+# Reachable land cap in km2 (nodes with finite d_land, 8 m x 8 m = 64 m2 each).
+# park_dam, park_islands, and park_crown get rows once their new ground is merged.
+const MAX_LAND_KM2 := {
+	"park_flume": 0.50,
+	"park_pit": 0.62,
+	"park_sinkhole": 0.62,
+}
+const NODE_AREA_KM2 := 64.0 / 1000000.0
 
 var t := T.new("park_sites_reachable_test")
 var _wards_placed := {}
@@ -34,6 +42,10 @@ func _run() -> void:
 		var issues := _audit_park(map_id)
 		t.check("%s: every cache/relay/ward/crate/relic/secret stands on reachable ground" % map_id,
 			issues.is_empty(), "\n".join(issues))
+		if MAX_LAND_KM2.has(map_id):
+			var land_err := _check_land_cap(map_id, float(MAX_LAND_KM2[map_id]))
+			t.check("%s: reachable land with a way on stays within %.2f km2" % [map_id, float(MAX_LAND_KM2[map_id])],
+				land_err.is_empty(), land_err)
 	for wid in Secrets.WARDS:
 		t.check("ward %s stands at a row of its world" % wid, _wards_placed.has(wid), str(Secrets.WARDS[wid]["site"]))
 
@@ -45,8 +57,25 @@ func _run() -> void:
 	t.check("plant: a buried/outside site fails", not outside_err.is_empty(), outside_err)
 	var rim_err := _check_point("planted_buried_rim", Vector2(0, -730), sink_park, sink_graph, sink_holes)
 	t.check("plant: a site buried under rim_wall_north fails", not rim_err.is_empty(), rim_err)
+	var cap_err := _check_land_cap("park_flume", 0.05)
+	t.check("plant: exceeding reachable land cap fails", not cap_err.is_empty(), cap_err)
 
 	quit(t.verdict())
+
+
+func _check_land_cap(map_id: String, cap_km2: float) -> String:
+	var graph = GraphLoader.read("res://assets/park/%s/graph.bin" % map_id)
+	if graph == null:
+		return "%s: failed to load graph.bin" % map_id
+	var nodes := 0
+	for n in graph.node_count():
+		if (graph.node_flags[n] & 1) != 0 and is_finite(graph.d_from[n]) and is_finite(graph.d_land[n]):
+			nodes += 1
+	var km2 := float(nodes) * NODE_AREA_KM2
+	if km2 > cap_km2:
+		return "%s: %.3f km2 reachable with a way on (> %.2f km2 cap)" % [map_id, km2, cap_km2]
+	print("%s: reachable land %.3f / %.2f km2" % [map_id, km2, cap_km2])
+	return ""
 
 
 func _audit_park(map_id: String) -> Array[String]:
