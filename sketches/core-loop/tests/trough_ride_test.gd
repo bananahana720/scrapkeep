@@ -7,13 +7,17 @@ extends SceneTree
 # (d) a span drops only behind the ball and never within 20 m of it, at 60, 90 and 120 Hz, riding, stopped or fallen out;
 # (e) reaching the end wins, going over the wall loses, and the water still drains and the rest still falls;
 # (f) with the trestle down the next ride runs along the hollow, and it can be won;
-# (g) the shader draws the depth the rules use.
+# (g) the shader draws the depth the rules use;
+# (h) no working machine stands in the trough, where the camera would fly through it.
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const WorkMachines := preload("res://src/presentation/work_machines.gd")
+
+const MACHINE_CLEAR_M := 8.0
 
 var t := preload("res://tests/support/t.gd").new("trough_ride_test")
 var row := {}
@@ -33,6 +37,7 @@ func _initialize() -> void:
 	_ends()
 	_again()
 	_shader()
+	_clear_of_machines()
 	quit(t.verdict())
 
 
@@ -166,3 +171,22 @@ func _shader() -> void:
 		t.check("(g) the shader keeps %s" % line, code.contains(line))
 	t.check("(g) the depth peaks behind the front and runs out", is_equal_approx(TroughRide.depth_behind(5.0), TroughRide.CREST_M)
 		and TroughRide.depth_behind(0.0) == 0.0 and TroughRide.depth_behind(TroughRide.BODY_M) == 0.0 and TroughRide.depth_behind(80.0) > 2.0)
+
+
+func _clear_of_machines() -> void:
+	var gap := _machine_gap(row)
+	t.check("(h) every working machine stands %.0f m clear of the trough" % MACHINE_CLEAR_M, gap > MACHINE_CLEAR_M, "%.1f m" % gap)
+	var through := row.duplicate(true)
+	through.points[4] = [-130, 42, -90]
+	t.check("(h) a trough laid through the rim road sluice is caught", _machine_gap(through) < 0.0)
+
+
+func _machine_gap(of: Dictionary) -> float:
+	var trough := Trough.from_row(of)
+	var best := INF
+	for machine in WorkMachines.rows_for("park_flume"):
+		for corner in WorkMachines.footprint(machine):
+			for i in trough.line.points.size():
+				var on := trough.line.points[i]
+				best = minf(best, Vector2(on.x, on.z).distance_to(corner) - trough.half_width(trough.line.runs[i]))
+	return best
