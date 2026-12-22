@@ -8,6 +8,7 @@ global uniform sampler2DArray world_nr : filter_linear_mipmap_anisotropic, repea
 global uniform sampler2D world_deposits : filter_linear_mipmap, repeat_disable;
 global uniform sampler2D world_bedding : filter_linear, repeat_enable;
 global uniform vec2 world_dip;
+global uniform vec3 world_excavation;
 global uniform vec4 world_beds;
 global uniform vec4 world_floor_layers;
 
@@ -116,8 +117,69 @@ Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
 	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(roughness, 0.32, wet), cavity);
 }
 
+// Each texel is centred on a two-metre ground sample. Distances saturate
+// at 24 m in the graph bake. The third channel stores rise over run.
+vec4 world_deposit_at(vec3 p) {
+	vec2 coord = (p.xz * 0.5 + 400.5) / 801.0;
+	return texture(world_deposits, coord) * vec4(24.0, 24.0, 1.0, 24.0);
+}
+
+// Road centreline, foot of a steep slope, grade and watercourse.
+vec4 world_deposit_masks(vec3 p, vec4 field, float wear) {
+	float grit = world_patch(p.xz * 1.45) - 0.5;
+	float drift = world_patch(p.xz * 0.26 + 3.7) - 0.5;
+	float edge = field.r + 1.7 * drift + 0.72 * grit;
+	float lane = 1.0 - smoothstep(4.0, 6.5, edge);
+	float shoulder = smoothstep(4.0, 5.6, edge) * (1.0 - smoothstep(5.5, 7.9, edge));
+	float sediment = field.a + 1.54 * drift + 1.1 * grit;
+	float fan = 1.0 - smoothstep(0.0, 13.0, field.g);
+	float mud = (1.0 - smoothstep(0.14, 1.65, sediment)) * (1.0 - smoothstep(0.04, 0.26, field.b));
+	float stream = (1.0 - smoothstep(3.4, 6.0, sediment)) * (1.0 - mud);
+	float rubble = smoothstep(0.29, 0.55, field.b) * fan;
+	float gravel = max(shoulder * 0.61, max(rubble * 0.56, stream * (0.36 + 0.19 * fan))) * (1.0 + 0.51 * grit);
+	float slab = smoothstep(0.12, 0.36, field.b + 0.16 * drift + 0.08 * grit) * (1.0 - stream);
+	return vec4(max(wear, lane), gravel, slab * (1.0 - rubble), mud);
+}
+
+WorldScan world_floor_cut(float layer, vec2 cell, vec2 p, vec2 dx, vec2 dy, float size) {
+	vec2 seed = vec2(world_grain(cell), world_grain(cell + 8.51));
+	float angle = seed.x * TAU;
+	vec2 axis = vec2(cos(angle), sin(angle));
+	mat2 turn = mat2(axis, vec2(-axis.y, axis.x));
+	return world_plane(layer, turn * p / size + seed, turn * dx / size, turn * dy / size,
+			vec3(axis.x, 0.0, -axis.y), vec3(axis.y, 0.0, axis.x));
+}
+
+// Overlapping patches share no tile edge. A stone crossing a boundary
+// stays with its own scan until the next higher stone covers it.
+WorldScan world_scatter(float layer, vec2 p, vec2 dx, vec2 dy, float size) {
+	vec2 grid = mat2(vec2(0.206, 0.102), vec2(-0.102, 0.206)) * p + vec2(world_patch(p * 0.67), world_patch(p * 0.54)) * 0.14;
+	vec2 cell = floor(grid);
+	vec2 f = fract(grid);
+	WorldScan a = world_floor_cut(layer, cell, p, dx, dy, size);
+	WorldScan b = world_floor_cut(layer, cell + vec2(1.0, 0.0), p, dx, dy, size);
+	WorldScan c = world_floor_cut(layer, cell + vec2(0.0, 1.0), p, dx, dy, size);
+	WorldScan d = world_floor_cut(layer, cell + 1.0, p, dx, dy, size);
+	return world_blend(world_blend(a, b, f.x), world_blend(c, d, f.x), f.y);
+}
+
+WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
+	float size = mix(0.48, 0.95, foot);
+	WorldScan s = world_scatter(world_floor_layers.z, p, dx, dy, size);
+	float far = smoothstep(0.025, 0.15, max(length(dx), length(dy)) / size);
+	s.slope *= 1.0 - far;
+	s.ah.rgb = mix(s.ah.rgb, vec3(0.2, 0.145, 0.086), far);
+	s.roughness = mix(s.roughness, 0.91, far);
+	return s;
+}
+
+#include "res://assets/shaders/quarry_surface.gdshaderinc"
+
 // World metres in, world normal out. Cover settles only on upward faces.
 Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
+	if (world_excavation.z > 0.0) {
+		return quarry_rock(p, n, cover, wet);
+	}
 	float fold = world_patch(p.xz / 18.0);
 	if (world_beds.x == 0.0) {
 		vec3 dry = mix(vec3(0.22, 0.095, 0.06), vec3(0.38, 0.24, 0.17), fold);
@@ -194,65 +256,12 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
 	return world_finish(s, p, n, pixel, wet);
 }
 
-// Each texel is centred on a two-metre ground sample. Distances saturate
-// at 24 m in the graph bake. The third channel stores rise over run.
-vec4 world_deposit_at(vec3 p) {
-	vec2 coord = (p.xz * 0.5 + 400.5) / 801.0;
-	return texture(world_deposits, coord) * vec4(24.0, 24.0, 1.0, 24.0);
-}
-
-// Road centreline, foot of a steep slope, grade and watercourse.
-vec4 world_deposit_masks(vec3 p, vec4 field, float wear) {
-	float grit = world_patch(p.xz * 1.45) - 0.5;
-	float drift = world_patch(p.xz * 0.26 + 3.7) - 0.5;
-	float edge = field.r + 1.7 * drift + 0.72 * grit;
-	float lane = 1.0 - smoothstep(4.0, 6.5, edge);
-	float shoulder = smoothstep(4.0, 5.6, edge) * (1.0 - smoothstep(5.5, 7.9, edge));
-	float sediment = field.a + 1.54 * drift + 1.1 * grit;
-	float fan = 1.0 - smoothstep(0.0, 13.0, field.g);
-	float mud = (1.0 - smoothstep(0.14, 1.65, sediment)) * (1.0 - smoothstep(0.04, 0.26, field.b));
-	float stream = (1.0 - smoothstep(3.4, 6.0, sediment)) * (1.0 - mud);
-	float rubble = smoothstep(0.29, 0.55, field.b) * fan;
-	float gravel = max(shoulder * 0.61, max(rubble * 0.56, stream * (0.36 + 0.19 * fan))) * (1.0 + 0.51 * grit);
-	float slab = smoothstep(0.12, 0.36, field.b + 0.16 * drift + 0.08 * grit) * (1.0 - stream);
-	return vec4(max(wear, lane), gravel, slab * (1.0 - rubble), mud);
-}
-
-WorldScan world_floor_cut(float layer, vec2 cell, vec2 p, vec2 dx, vec2 dy, float size) {
-	vec2 seed = vec2(world_grain(cell), world_grain(cell + 8.51));
-	float angle = seed.x * TAU;
-	vec2 axis = vec2(cos(angle), sin(angle));
-	mat2 turn = mat2(axis, vec2(-axis.y, axis.x));
-	return world_plane(layer, turn * p / size + seed, turn * dx / size, turn * dy / size,
-			vec3(axis.x, 0.0, -axis.y), vec3(axis.y, 0.0, axis.x));
-}
-
-// Overlapping patches share no tile edge. A stone crossing a boundary
-// stays with its own scan until the next higher stone covers it.
-WorldScan world_scatter(float layer, vec2 p, vec2 dx, vec2 dy, float size) {
-	vec2 grid = mat2(vec2(0.206, 0.102), vec2(-0.102, 0.206)) * p + vec2(world_patch(p * 0.67), world_patch(p * 0.54)) * 0.14;
-	vec2 cell = floor(grid);
-	vec2 f = fract(grid);
-	WorldScan a = world_floor_cut(layer, cell, p, dx, dy, size);
-	WorldScan b = world_floor_cut(layer, cell + vec2(1.0, 0.0), p, dx, dy, size);
-	WorldScan c = world_floor_cut(layer, cell + vec2(0.0, 1.0), p, dx, dy, size);
-	WorldScan d = world_floor_cut(layer, cell + 1.0, p, dx, dy, size);
-	return world_blend(world_blend(a, b, f.x), world_blend(c, d, f.x), f.y);
-}
-
-WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
-	float size = mix(0.48, 0.95, foot);
-	WorldScan s = world_scatter(world_floor_layers.z, p, dx, dy, size);
-	float far = smoothstep(0.025, 0.15, max(length(dx), length(dy)) / size);
-	s.slope *= 1.0 - far;
-	s.ah.rgb = mix(s.ah.rgb, vec3(0.2, 0.145, 0.086), far);
-	s.roughness = mix(s.roughness, 0.91, far);
-	return s;
-}
-
 // Soil under packed road, loose gravel, exposed slab and dried mud (RGBA).
 Surface world_ground(vec3 p, vec3 n, vec4 masks, float wet) {
 	vec4 field = world_deposit_at(p);
+	if (world_excavation.z > 0.0) {
+		return quarry_ground(p, n, masks, field, wet);
+	}
 	float wash = world_patch(p.xz / 36.0);
 	if (world_beds.x == 0.0) {
 		vec3 dry = mix(vec3(0.31, 0.155, 0.079), vec3(0.49, 0.32, 0.19), wash);
