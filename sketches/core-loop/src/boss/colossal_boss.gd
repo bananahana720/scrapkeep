@@ -22,6 +22,8 @@ const RESCUE_DEPTH := 10.0
 const FALLBACK_SPEC := {"plating": 120.0, "hp": 1200.0}
 
 var ctx
+# Its helpers pay an upgrade only when the player had a hand in their fall.
+var grows_by_hand := true
 var state := IDLE
 var clock := 0.0
 var pad: StaticBody3D

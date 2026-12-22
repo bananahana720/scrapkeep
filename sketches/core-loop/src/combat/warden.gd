@@ -64,6 +64,8 @@ static func reset_for_tests() -> void:
 	_drivers_requested = false
 
 var stage := 1
+# Its helpers pay an upgrade only when the player had a hand in their fall.
+var grows_by_hand := true
 var reach := DEFAULT_REACH
 var pulses := 0
 var counters := 0

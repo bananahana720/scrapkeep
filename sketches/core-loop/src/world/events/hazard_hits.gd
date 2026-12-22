@@ -53,8 +53,9 @@ static func planted(name: String) -> bool:
 	return plants.has(name)
 
 
+# Weather comes by itself. Everything else here is set off by the ball, so it counts as the player's own hit.
 static func strike(tree: SceneTree, inside: Callable, source: String, damage: float, toss: float, struck: Dictionary,
-		away := Callable()) -> int:
+		away := Callable(), weather := false) -> int:
 	if tree == null or planted("skip_enemies"):
 		return 0
 	var count := 0
@@ -66,7 +67,7 @@ static func strike(tree: SceneTree, inside: Callable, source: String, damage: fl
 			continue
 		struck[enemy.get_instance_id()] = true
 		count += 1
-		_hit(enemy, source, damage, toss, away.call(feet) if away.is_valid() else Vector3.ZERO)
+		_hit(enemy, source, damage, toss, away.call(feet) if away.is_valid() else Vector3.ZERO, weather)
 	return count
 
 
@@ -83,7 +84,7 @@ static func lightning(tree: SceneTree, jump: Callable) -> void:
 			_hit(enemy, "lightning", DamageDoor.hp_of(enemy) * ARC_DAMAGE_SCALE, 14.0, Vector3.UP)
 
 
-static func _hit(enemy: Node3D, source: String, damage: float, toss: float, push: Vector3) -> void:
+static func _hit(enemy: Node3D, source: String, damage: float, toss: float, push: Vector3, weather := false) -> void:
 	var was_baited: bool = enemy.has_method("is_player_baited") and bool(enemy.is_player_baited())
 	var bait_cause: String = String(enemy.player_bait_cause()) if was_baited and enemy.has_method("player_bait_cause") else ""
 	var enemy_pos: Vector3 = enemy.global_position
@@ -91,6 +92,8 @@ static func _hit(enemy: Node3D, source: String, damage: float, toss: float, push
 	var enemy_scrap: int = int(enemy.get("scrap_value")) if enemy.get("scrap_value") != null else 0
 	if enemy.has_method("knock"):
 		enemy.knock(push if push.length_squared() > 0.0001 else Vector3.UP, toss)
+	if not weather and enemy.has_method("note_hand"):
+		enemy.note_hand()
 	if enemy.has_method("take_damage"):
 		enemy.set("last_damage_source", source)
 		enemy.set_meta(STRUCK, true)
