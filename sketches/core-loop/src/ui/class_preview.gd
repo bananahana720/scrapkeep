@@ -563,6 +563,11 @@ func _build_tally_props() -> void:
 		_target("foe%d" % i, 1.15)
 	for i in 3:
 		_prop("plate%d" % i, _tally_card(Vector3(1.3, 0.14, 1.1)), Palette.COPPER, 0.0)
+		# A pale lip over a dark underside, and its own shadow on the sand, so the step stands off the ground.
+		var plate: MeshInstance3D = _props["plate%d" % i]
+		_rim(plate, Vector3(1.46, 0.09, 1.24), Vector3(0.0, -0.1, 0.0), Palette.CHARCOAL)
+		_rim(plate, Vector3(1.34, 0.045, 0.06), Vector3(0.0, 0.06, 0.57), Palette.LEDGER_CREAM)
+		_prop("shade%d" % i, _puff(0.62), Palette.CHARCOAL, 0.0)
 	_prop("surge", _torus(1.1, 1.25), Palette.AMBER, 1.8)
 	_prop("stamp", _torus(0.75, 0.92), Palette.COPPER, 1.2)
 	_prop("slam", _torus(0.9, 1.05), Palette.AMBER, 1.8)
@@ -896,8 +901,9 @@ func _tally(t: float) -> void:
 		var stroke := _span(t, 0.04 + 0.1 * i, 0.08 + 0.1 * i)
 		if stroke > 0.0 and t < 0.8:
 			var top: Vector3 = tops[i]
-			_show("plate%d" % i, top - Vector3(0.0, 0.07, 0.0), Vector3(1.0, maxf(_ease_out(stroke), 0.01), 1.0),
-				1.0 - _span(t, 0.7, 0.8))
+			var fade := 1.0 - _span(t, 0.7, 0.8)
+			_show("plate%d" % i, top - Vector3(0.0, 0.07, 0.0), Vector3(1.0, maxf(_ease_out(stroke), 0.01), 1.0), fade)
+			_show("shade%d" % i, Vector3(top.x, 0.02, top.z), Vector3(1.2, 0.04, 1.0) * _ease_out(stroke), 0.45 * fade)
 	var standing := start
 	for i in 3:
 		var hop := _span(t, 0.08 + 0.1 * i, 0.14 + 0.1 * i)
@@ -1068,6 +1074,8 @@ func _show(id: String, at: Vector3, scale_by := Vector3.ONE, alpha := 1.0, spin 
 	prop.scale = scale_by
 	if prop is MeshInstance3D:
 		(prop.material_override as StandardMaterial3D).albedo_color.a = alpha
+		for part in prop.get_children():
+			(part.material_override as StandardMaterial3D).albedo_color.a = alpha
 
 
 func _line(id: String, a: Vector3, b: Vector3) -> void:
@@ -1106,6 +1114,17 @@ func _prop(id: String, mesh: Mesh, color: Color, emit: float, fade := true) -> v
 	prop.name = id
 	prop.visible = false
 	_props[id] = prop
+
+
+# A slab fixed to a prop: it moves, grows and fades with it.
+func _rim(prop: MeshInstance3D, size: Vector3, at: Vector3, color: Color) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_box(st, Vector3.ZERO, size, 0.015, 0.8)
+	st.generate_tangents()
+	var part := _mesh(st.commit(), _mat(color, 0.0), at)
+	_viewport.remove_child(part)
+	prop.add_child(part)
 
 
 func _mesh(mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:

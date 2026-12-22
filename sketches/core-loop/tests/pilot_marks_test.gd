@@ -1,0 +1,131 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Effects := preload("res://src/combat/effects.gd")
+const BlastWeight := preload("res://src/combat/blast_weight.gd")
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
+const T := preload("res://tests/support/t.gd")
+
+# The two marks a pilot leaves on the ground.
+#   - Kest's charge raises smoke, dust, rubble and a burn: it comes in over several frames, never
+#     bright, gentler with Reduce Flashes, drawn under every danger mark, gone when its time is up,
+#     and set off by a real charge but not by an item's borrowed spark.
+#   - Tally's plate keeps its mark for as long as it pulls, not for one flash, and a reset drops it.
+
+var _t := T.new("pilot_marks_test")
+var _game
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	_run.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _settle(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0:
+		await process_frame
+		left -= _game.get_process_delta_time()
+
+
+func _run() -> void:
+	while _game.flow == null:
+		await process_frame
+	await _frames(5)
+	_game.ctx.calm = true
+	_game.player.source = Intent.Scripted.new()
+	_game.ctx.profile.unlock_pilot("tally")
+	_game.flow.press_start()
+	var tally := 0
+	for i in _game.flow.classes.size():
+		if _game.flow.classes[i].id == "tally":
+			tally = i
+	_game.flow.choose_class(tally)
+	await _settle(1.0)
+	var combat = _game.ctx.spawner
+	_check_blast()
+	await _check_charges(combat)
+	await _check_plate(combat)
+	quit(_t.verdict())
+
+
+func _weight_of(effects: Node3D) -> BlastWeight:
+	return effects.get_node("BlastWeight") as BlastWeight
+
+
+func _check_blast() -> void:
+	var effects := Effects.new()
+	root.add_child(effects)
+	effects.setup()
+	var weight := _weight_of(effects)
+	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0)
+	_t.eq("a charge raises one blast", weight.showing(), 1)
+	_t.eq("nothing is there on the frame it goes off", weight.drawn().x, 0.0)
+	weight._process(1.0 / 60.0)
+	var first := weight.drawn().x
+	var peak := weight.drawn()
+	for i in 11:
+		weight._process(1.0 / 60.0)
+		peak = Vector2(maxf(peak.x, weight.drawn().x), maxf(peak.y, weight.drawn().y))
+	_t.check("then it stands there", peak.x > 0.7, str(peak))
+	_t.check("having swelled in, not popped", first < peak.x * 0.5, "%.2f then %.2f" % [first, peak.x])
+	_t.check("and it is dust and smoke, never light", peak.y < 0.6, "%.2f" % peak.y)
+	var drawn_under := weight.get_children().all(func(v): return v.material_override.render_priority < Threat.LINE_UNDER_PRIORITY)
+	_t.check("all of it drawn under the danger marks", drawn_under)
+	effects.clear()
+	_t.eq("a cleared stage takes it away", weight.showing(), 0)
+	FlashGuard.on = true
+	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0)
+	for i in 12:
+		weight._process(1.0 / 60.0)
+	_t.check("Reduce Flashes makes it gentler", weight.drawn().x < peak.x * 0.7, "%.2f against %.2f" % [weight.drawn().x, peak.x])
+	FlashGuard.on = false
+	for hz in [60, 90, 120]:
+		effects.clear()
+		effects.blast(Vector3(0.0, 500.0, 0.0), 3.0)
+		var lasted := 0.0
+		while weight.showing() > 0 and lasted < 6.0:
+			weight._process(1.0 / hz)
+			lasted += 1.0 / hz
+		_t.near("it is gone on time at %d Hz" % hz, lasted, BlastWeight.LIFE, 2.0 / hz)
+	effects.free()
+
+
+func _check_charges(combat) -> void:
+	var weight := _weight_of(combat.effects)
+	combat.effects.clear()
+	var at: Vector3 = _game.player.shown_position() + Vector3(8.0, 0.0, 0.0)
+	var charge: Dictionary = combat.sticky.drop(at, 1.0, 3.0, 30.0, 0.0)
+	charge["_source"] = "item_proc"
+	combat.detonate_charge(combat.sticky.take(charge))
+	_t.eq("an item's borrowed spark stays light", weight.showing(), 0)
+	charge = combat.sticky.drop(at, 1.0, 3.0, 30.0, 0.0)
+	combat.detonate_charge(combat.sticky.take(charge))
+	_t.eq("a real charge is heavy", weight.showing(), 1)
+	await _settle(0.4)
+	_t.check("and it plays out in the game", weight.showing() == 1 and weight.drawn().x > 0.3, str(weight.drawn()))
+	combat.effects.clear()
+
+
+func _check_plate(combat) -> void:
+	var fx = _game.presentation.vfx.hero_fx
+	var at: Vector3 = _game.player.shown_position() + Vector3(6.0, 0.0, 0.0)
+	_t.check("the plate is laid", combat.tally.run_gather(at, true))
+	_t.eq("and marked", fx.tally_plate_ids(), ["gather"])
+	await _settle(Weapons.GATHER_SECONDS * 0.6)
+	_t.eq("still marked while it pulls", fx.tally_plate_ids(), ["gather"])
+	await _settle(Weapons.GATHER_SECONDS * 0.6)
+	_t.eq("and unmarked when it stops", fx.tally_plate_ids(), [])
+	combat.tally.run_gather(at, true)
+	combat.tally.reset()
+	_t.eq("a reset takes the mark with the plate", fx.tally_plate_ids(), [])

@@ -85,6 +85,9 @@ func setup(context, owner_combat) -> void:
 
 
 func reset() -> void:
+	var hfx = _hero_fx() if ctx != null else null
+	if hfx != null and hfx.has_method("drop_tally_plates"):
+		hfx.drop_tally_plates()
 	bay = 0
 	plate = {}
 	link_group = {}
@@ -262,6 +265,12 @@ func _hero_fx():
 	return vfx_node.get("hero_fx") if vfx_node != null else null
 
 
+func _mark_plate(id: String, at: Vector3, radius: float, seconds: float) -> void:
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("set_tally_plate"):
+		hfx.set_tally_plate(id, at, radius, seconds)
+
+
 func run_gather(point: Vector3, valid: bool) -> bool:
 	if not valid:
 		return false
@@ -273,6 +282,7 @@ func run_gather(point: Vector3, valid: bool) -> bool:
 	var hfx = _hero_fx()
 	if hfx != null and hfx.has_method("add_tally_ledger_lock"):
 		hfx.add_tally_ledger_lock(at, Weapons.GATHER_RADIUS, false)
+	_mark_plate("gather", at, Weapons.GATHER_RADIUS, Weapons.GATHER_SECONDS)
 	if combat.ally_husks != null and combat.ghost_shift_unlocked():
 		combat.ally_husks.raise_in_radius(at, Weapons.GATHER_RADIUS)
 	return true
@@ -615,6 +625,7 @@ func tech(id: String, _beat: int, ball: Vector3, aim: Vector3, heft: float) -> i
 		if knot == null:
 			return 0
 		_fly_plates.append({"at": knot, "until": combat.sim_clock() + Weapons.FLY_PLATE_SECONDS, "tick": 0.0})
+		_mark_plate("fly%d" % _fly_plates.size(), knot, Weapons.GATHER_RADIUS, Weapons.FLY_PLATE_SECONDS)
 		combat.effects.ring(knot, Weapons.GATHER_RADIUS, Palette.COPPER)
 		var near: Array = []
 		for enemy in _tally_enemies():
@@ -700,6 +711,7 @@ func peak(id: String, at: Vector3) -> void:
 		_gather_tick = 0.0
 	plate["radius"] = combat.ultimate.landing_radius() + (Weapons.FLY_LANDING_BONUS if id == "plate_flywheel" else 0.0)
 	plate["until"] = combat.sim_clock() + maxf(left, 0.0) + Weapons.GATHER_TICK
+	_mark_plate("gather", plate["at"], float(plate["radius"]), maxf(left, 0.0) + Weapons.GATHER_TICK)
 	combat.effects.ring(plate["at"], float(plate["radius"]), Palette.COPPER)
 
 
