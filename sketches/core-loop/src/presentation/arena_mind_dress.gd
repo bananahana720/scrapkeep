@@ -235,14 +235,14 @@ static func warm_materials() -> Array[Material]:
 
 
 static func _slot_material(slot: String, texture: Texture2D) -> StandardMaterial3D:
-	if slot not in ["stone", "M1_stone", "steel", "glass"]:
+	if slot not in ["stone", "M1_stone", "world_rock", "steel", "glass"]:
 		return null
 	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
 	var material := StandardMaterial3D.new()
 	material.resource_name = slot
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = texture
-	material.roughness = 0.92 if slot in ["stone", "M1_stone"] else 0.52
+	material.roughness = 0.92 if slot in ["stone", "M1_stone", "world_rock"] else 0.52
 	if slot == "steel":
 		material.metallic = 0.32
 		material.metallic_specular = 0.65
