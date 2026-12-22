@@ -190,6 +190,8 @@ const LANDMARK_FIELDS := {
 	"budget": ["hero_landmark"], "sight_top": "v3", "sight_share": "n", "beacon": "v2", "reach_m": "n",
 	"warden": "o", "bay_dock": "o", "gate_slots": "a", "light": LIGHTS, "music": "s", "fragment": "s",
 }
+# Optional "smoke": the chimney the Warden's smoke rises from, instead of the landmark's top.
+const LANDMARK_SMOKE_FIELDS := {"at": "v3", "rise_m": "n", "wind": "v3", "width": "n", "foot": "s"}
 const WARDEN_FIELDS := {"mounting": "s", "anchor": "v3", "path": "a", "hardpoints": "n"}
 const SLOT_FIELDS := {"at": "v2", "facing_deg": "n"}
 const EVENT_FIELDS := {
@@ -561,6 +563,8 @@ static func _landmark(out: Array, landmark: Dictionary, ctx: Dictionary) -> void
 		if not MOUNTINGS.get(family, []).has(landmark["warden"]["mounting"]):
 			_add(out, id, "mounting", "%s is not a mounting of %s (%s)" % [landmark["warden"]["mounting"], family,
 				str(MOUNTINGS.get(family, []))])
+	if landmark.has("smoke"):
+		_fields(out, id, landmark["smoke"], LANDMARK_SMOKE_FIELDS)
 	_fields(out, id, landmark["bay_dock"], SLOT_FIELDS)
 	for slot in landmark["gate_slots"]:
 		if not slot is Dictionary:
