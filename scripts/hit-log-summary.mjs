@@ -1,12 +1,8 @@
 #!/usr/bin/env node
-// Sums up hit logs written by the game's --hit-log=<file> option, per fight:
-// hits, lowest health, deaths, and how fast the ball was at each hit.
-//   node scripts/hit-log-summary.mjs <log.jsonl> [more.jsonl ...] [--json]
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// The design calls a mark unfair when too many big hits land above this speed.
 export const CRUISE_MPS = 14;
 
 export function parseLog(text) {
@@ -44,9 +40,7 @@ export function summarise(rows) {
     return {
       ...fight,
       medianSpeed: sorted.length ? sorted[Math.floor(sorted.length / 2)] : null,
-      fastShare: sorted.length
-        ? sorted.filter((v) => v > CRUISE_MPS).length / sorted.length
-        : 0,
+      fastShare: sorted.length ? sorted.filter((v) => v > CRUISE_MPS).length / sorted.length : 0,
       speeds: sorted.map((v) => Math.round(v)),
     };
   });
@@ -75,9 +69,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const args = process.argv.slice(2);
   const files = args.filter((a) => !a.startsWith("--"));
   if (files.length === 0) {
-    console.error(
-      "usage: node scripts/hit-log-summary.mjs <log.jsonl> [more.jsonl ...] [--json]",
-    );
+    console.error("usage: node scripts/hit-log-summary.mjs <log.jsonl> [more.jsonl ...] [--json]");
     process.exit(2);
   }
   for (const file of files) {
