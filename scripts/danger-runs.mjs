@@ -11,7 +11,7 @@ import {
 import { load, page, placeTable } from "./danger-table.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const usage = `Usage: node scripts/danger-runs.mjs <folder> [--park=dam|flume|pit] [--full] [--minutes=<n>] [--extras] [--no-check]
+const usage = `Usage: node scripts/danger-runs.mjs <folder> [--park=dam|flume|pit] [--full] [--minutes=<n>] [--extras] [--no-check] [--only=<run>,...]
 The recording check, then seven seeded bot runs one after another: from the start to the end of --park
 (dam when left out), or whole with --full. <folder>/results gets that park's table and the full page after
 every run, and a run that is there already is not played again. With --minutes no run is started that would
@@ -108,10 +108,16 @@ function main(argv) {
     writeFileSync(check, `${said}\nexit ${ran.status}\n`);
     console.log(said);
   }
+  const only = flags
+    .find((f) => f.startsWith("--only="))
+    ?.slice(7)
+    .split(",");
+  if (only && !only.every((n) => RUNS.map(runName).includes(n))) throw new Error(usage);
   const minutes = (since) => (Date.now() - since) / 60_000;
   let longest = 0;
   for (const run of RUNS) {
     const name = runName(run);
+    if (only && !only.includes(name)) continue;
     const kept = path.join(results, name);
     if (existsSync(path.join(kept, "arc.ndjson"))) continue;
     if (!fits(minutes(started), longest, budget)) {
