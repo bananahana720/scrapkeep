@@ -913,9 +913,9 @@ const PATCH_TRAIL := {
 		"requires": "patch.rogue.w1",
 		"spots": {
 			"park_dam": [
-				{"site": "powerhouse", "at": [120, 530], "face": [0, -1],
+				{"site": "powerhouse", "at": [120, 530], "face": [1, -1],
 					"call": "Snipped that leash with kitchen shears. Check the powerhouse."},
-				{"site": "west_rim_bench", "at": [-224, 304], "face": [1, 0],
+				{"site": "west_rim_bench", "at": [-224, 304], "face": [0, -1],
 					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
 			],
 			"park_flume": [
@@ -989,7 +989,7 @@ const PATCH_TRAIL := {
 					"call": "Tender's stopped. Dish is uphill from the ore tunnel."},
 			],
 			"park_crown": [
-				{"site": "drop_ramp", "at": [-112, -472], "face": [0, -1],
+				{"site": "drop_ramp", "at": [-112, -472], "face": [0, 1],
 					"call": "Cut that spool myself. Check left of the drop before the storm."},
 				{"site": "watch_butte", "at": [-52, -680], "face": [0, -1],
 					"call": "Tender's out of cable. Try the watch butte's west side."},
