@@ -58,18 +58,22 @@ class Cage extends "res://src/world/device.gd":
 	var _freed_now := false
 	var _free_tween: Tween
 	var _scarf: Node3D
+	# A quiet cage never shows a ring or a seal. It shows its prompt only in reach, and that only once the machine
+	# hung by the row it names in `quiet_until` is down or passed.
+	var _quiet := false
+	var _asleep := false
 
 	func _init() -> void:
 		family = "ally"
 
 	func build() -> void:
 		quest = String(spec.get("quest", ""))
-		var ring_node := ground_ring(RING_RADIUS, Interactables.color(family))
-		var dash_mesh := PropMeshes.rescue_ring_dash(RING_RADIUS * TAU / 40.0)
-		for child in ring_node.get_children():
-			if child is MeshInstance3D:
-				child.mesh = dash_mesh
-				child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_quiet = String(spec.get("quiet_until", "")) != ""
+		if _quiet:
+			_asleep = true
+			ctx.events.hung_machine_ended.connect(_on_hung_machine_ended)
+		else:
+			_build_ring()
 		var kit := RescueSite.parts()
 		if kit.is_empty():
 			_build_greybox()
@@ -82,9 +86,28 @@ class Cage extends "res://src/world/device.gd":
 		if owner_site != null and owner_site.is_done(quest):
 			_bars.visible = false
 			spent = true
-		else:
+		elif not _quiet:
 			_seal = SalvageSignal.mount(self, Vector3.UP * 4.55, Interactables.row(family).shape, 0.86)
 		_visual_state()
+
+	func _build_ring() -> void:
+		var dash_mesh := PropMeshes.rescue_ring_dash(RING_RADIUS * TAU / 40.0)
+		for child in ground_ring(RING_RADIUS, Interactables.color(family)).get_children():
+			if child is MeshInstance3D:
+				child.mesh = dash_mesh
+				child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	func _on_hung_machine_ended(holder_id: String, _how: String, _at: Vector3) -> void:
+		if holder_id == String(spec["quiet_until"]):
+			_asleep = false
+			_visual_state()
+
+	func refresh_prompt(ball: Vector3, targeted: bool) -> void:
+		if not _quiet or (targeted and not _asleep):
+			super(ball, targeted)
+		elif _prompt_live:
+			prompt.set_interact("", "", "", -1.0)
+			_prompt_live = false
 
 	static func _add_part(parent: Node3D, mesh: Mesh, at: Vector3, mat: Material, yaw := 0.0) -> MeshInstance3D:
 		var view := MeshInstance3D.new()
@@ -213,7 +236,7 @@ class Cage extends "res://src/world/device.gd":
 		_bars.position.y = fill * 0.75 if breaking else 0.0
 		_latch.rotation.z = fill * PI * 0.5 if breaking else 0.0
 		_signal.albedo_color = Palette.ARC if spent else (Palette.SAND if breaking else Palette.SLATE)
-		_signal.emission_enabled = true
+		_signal.emission_enabled = not _asleep or breaking or spent
 		_signal.emission = Palette.ARC if spent else Interactables.color(family)
 		_signal.emission_energy_multiplier = 1.0 if spent else (FlashGuard.spike(0.6, 1.2 + fill * 2.0) if breaking else 0.6)
 		if _pilot != null:
@@ -263,7 +286,8 @@ class Cage extends "res://src/world/device.gd":
 		if spent or breaking:
 			return false
 		breaking = true
-		_seal.available(false)
+		if _seal != null:
+			_seal.available(false)
 		progress = 0.0
 		_visual_state()
 		return false
@@ -277,7 +301,8 @@ class Cage extends "res://src/world/device.gd":
 			return
 		breaking = false
 		spent = true
-		_seal.finish(true)
+		if _seal != null:
+			_seal.finish(true)
 		_visual_state()
 		system.fired(self)
 		owner_site.complete(quest)

@@ -183,7 +183,7 @@ func _fill() -> void:
 
 	rescue_sites = []
 	for row in park.get("rescue_rows", []):
-		rescue_sites.append({"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
+		rescue_sites.append({"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"], "quiet_until": String(row.get("quiet_until", "")),
 			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()})
 
 	survival_sites = []

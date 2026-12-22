@@ -175,8 +175,15 @@ const TROUGH_FIELDS := {
 	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "ground_points": "a", "return_points": "a", "return_width_m": "n",
 }
 const STOPLOG_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "bays": "n", "pond": "a", "level": "n", "run": "a", "wrecks": "a"}
+const CARRY_FIELDS := {"from": "v2", "lip": "v2", "mps": "n", "toss_mps": "n"}
 const RAKE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "rise": "n", "travel": "n", "period_s": "n", "scrap": "n", "crew": "s"}
 const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "run": "a", "rack": "v2", "rack_yaw_deg": "n"}
+# A ball must neither ram a hung machine from the road nor meet the beam after it.
+const HUNG_LOW_M := 7.0
+const HUNG_ROOM_M := 8.0
+const HUNG_SPAN_M := 24.0
+const HUNG_FIELDS := {"kind": "s", "up_m": "n"}
+const HUNG_LINE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "kind": "s", "up_m": "n", "beat": "n"}
 const TANK_FIELDS := {"id": "s", "run": "a"}
 const DRESSING_FIELDS := {"id": "s", "model": "s", "from": "v2", "to": "v2", "lean_deg": "n"}
 const FOG_FIELDS := {"density": "n", "color": "s"}
@@ -292,11 +299,24 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	for id in rakes:
 		if float(rakes[id]["period_s"]) <= 0.0 or float(rakes[id]["travel"]) * 2.0 >= float(rakes[id]["span"]):
 			_add(out, id, "range", "the magnet needs a period above 0 and a beam longer than its travel")
+		if rakes[id].has("hangs") and _fields(out, id, rakes[id]["hangs"], HUNG_FIELDS) \
+				and (float(rakes[id]["hangs"]["up_m"]) < HUNG_LOW_M or float(rakes[id]["hangs"]["up_m"]) > float(rakes[id]["rise"]) - HUNG_ROOM_M):
+			_add(out, id, "range", "the machine hangs %d m up or more, and %d m or more under the beam" % [HUNG_LOW_M, HUNG_ROOM_M])
 	var pigs := _rows(out, park, "pig_rows", PIG_FIELDS) if park.has("pig_rows") else {}
 	for id in pigs:
 		if float(pigs[id]["period_s"]) <= 0.0:
 			_add(out, id, "range", "the machine needs a period above 0")
+		if pigs[id].has("perch"):
+			_fields(out, id, pigs[id]["perch"], HUNG_FIELDS)
 		_run_points(out, id, pigs[id]["run"])
+	var lines := _rows(out, park, "hung_rows", HUNG_LINE_FIELDS) if park.has("hung_rows") else {}
+	for id in lines:
+		if float(lines[id]["up_m"]) < HUNG_LOW_M or float(lines[id]["span"]) < HUNG_SPAN_M:
+			_add(out, id, "range", "the machine hangs %d m up or more, between posts %d m apart or more" % [HUNG_LOW_M, HUNG_SPAN_M])
+	for id in rescues:
+		var holder := String(rescues[id].get("quiet_until", ""))
+		if holder != "" and not (rakes.has(holder) and rakes[holder].has("hangs")) and not (pigs.has(holder) and pigs[holder].has("perch")) and not lines.has(holder):
+			_add(out, id, "refs", "quiet_until %s holds no machine in the air" % holder)
 	var dressings := _rows(out, park, "dressing_rows", DRESSING_FIELDS) if park.has("dressing_rows") else {}
 	for id in dressings:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % String(dressings[id]["model"])):
@@ -503,6 +523,8 @@ static func _stoplog_row(out: Array, id: String, row: Dictionary, homes: Diction
 	if not _is_vec(row["pond"], 4) or float(row["pond"][2]) <= 0.0 or float(row["pond"][3]) <= 0.0:
 		_add(out, id, "points", "pond must be [x, z, width, length]")
 	_run_points(out, id, row["run"])
+	if row.has("carry") and _fields(out, id, row["carry"], CARRY_FIELDS) and float(row["carry"]["mps"]) <= 0.0:
+		_add(out, id, "range", "a carry needs a speed above 0")
 	for home in row["wrecks"]:
 		if not homes.has(home):
 			_add(out, id, "reference", "wrecks %s is no home row" % str(home))

@@ -3,13 +3,16 @@ extends Node3D
 # A magnet that carries scrap to and fro across a channel on a beam from bank to bank.
 # One rake_rows entry of a park file places one. The load is a piece of ctx.destructibles: shot or rammed, it falls on
 # whatever stands below. The magnet fetches another until the machine that runs it is wrecked, then it stops for good.
+# A row with `hangs` starts with a machine of that kind stuck to the magnet, `up_m` above the road. It swings across the road
+# until the ball kills it or tears it off by its line, and the scrap follows. For a ball that only passes, the machine alone drops.
 
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const HungMachine := preload("res://src/world/hung_machine.gd")
 const MAGNET := preload("res://assets/models/world_one/ph_magnet_frame.glb")
 
-enum { CARRYING, FALLING, EMPTY, STOPPED }
+enum { CARRYING, FALLING, EMPTY, STOPPED, HOLDING, LOOSENED }
 
 const SCALE := 1.7
 const LOAD_M := Vector3(6.4, 4.6, 5.0)
@@ -26,6 +29,13 @@ const HIT_TOSS := 16.0
 const STOP_EASE := 0.9
 const BAY_M := 6.0
 const TRUSS_M := 2.4
+# The machine's own swing on the cable, and the ball's distance at which the trolley waits for it over the middle.
+const PENDULUM_S := 3.0
+const PENDULUM_M := 3.6
+const CALM_MPS := 2.5
+const PARK_M := 190.0
+const PARK_EASE := 3.0
+const LOOSEN_S := 0.25
 
 var phase := CARRYING
 
@@ -47,6 +57,11 @@ var _fall_mps := 0.0
 var _fall_from := Vector3.ZERO
 var _hanger: Node3D
 var _load: Node3D
+var _chain: Node3D
+var _machine: HungMachine
+var _machine_below := 0.0
+var _beat := 0.0
+var _reach_m := PENDULUM_M
 
 
 static func rows_in(park: Dictionary) -> Array:
@@ -67,7 +82,15 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_top = Vector3(row.at[0], _ctx.terrain.height(row.at[0], row.at[1]) + float(row.rise), row.at[1])
 	if draw:
 		_build(float(row.span))
-	_hang_load()
+	if row.has("hangs"):
+		_machine = HungMachine.new(_ctx, _id, String(row.hangs.kind))
+		_machine.ended.connect(_on_machine_ended)
+		_machine_below = float(row.rise) - float(row.hangs.up_m)
+		phase = HOLDING
+		if draw:
+			_build_chain()
+	else:
+		_hang_load()
 
 
 # Where the trolley is along the beam, and how far the cable leans, `turn` radians into its swing. The load trails.
@@ -81,8 +104,23 @@ func load_id() -> String:
 
 
 func load_point() -> Vector3:
-	var at := swing(_turn, _travel, _period)
-	return _top + _yaw * (Vector3(at.x, 0.0, 0.0) + Vector3.DOWN.rotated(Vector3.BACK, at.y) * (CABLE_M + LOAD_BELOW_M))
+	return _cable_point(CABLE_M + LOAD_BELOW_M)
+
+
+func machine_point() -> Vector3:
+	return _cable_point(_machine_below)
+
+
+func machine() -> HungMachine:
+	return _machine
+
+
+func _lean() -> float:
+	return swing(_turn, _travel, _period).y + (asin(_reach_m / _machine_below) * sin(_beat) if _machine != null else 0.0)
+
+
+func _cable_point(below: float) -> Vector3:
+	return _top + _yaw * (Vector3(swing(_turn, _travel, _period).x, 0.0, 0.0) + Vector3.DOWN.rotated(Vector3.BACK, _lean()) * below)
 
 
 func _hang_load() -> void:
@@ -110,9 +148,21 @@ func _let_fall(at: Vector3) -> void:
 
 func _physics_process(delta: float) -> void:
 	var running: bool = not (_pieces.has_piece(_crew) and _pieces.state_of(_crew) != "intact")
-	_pace = move_toward(_pace, 1.0 if running else 0.0, delta * STOP_EASE)
-	_turn = fposmod(_turn + TAU / _period * _pace * delta, TAU)
+	_pace = move_toward(_pace, 1.0 if running or phase == HOLDING else 0.0, delta * STOP_EASE)
+	_beat = fposmod(_beat + TAU / PENDULUM_S * delta, TAU)
+	if _machine != null and (phase != HOLDING or _machine.hooked()):
+		_reach_m = move_toward(_reach_m, 0.0, CALM_MPS * delta)
+	var step := TAU / _period * _pace
+	if phase == HOLDING:
+		step = minf(step, _parking(delta))
+	_turn = fposmod(_turn + step * delta, TAU)
 	match phase:
+		HOLDING:
+			_machine.hold(machine_point(), _yaw * Basis(Vector3.BACK, _lean()), delta)
+		LOOSENED:
+			_wait -= delta
+			if _wait <= 0.0:
+				_let_fall(load_point())
 		CARRYING:
 			if running:
 				_pieces.move_piece(load_id(), load_point())
@@ -132,6 +182,26 @@ func _physics_process(delta: float) -> void:
 				_hang_load()
 
 
+# How fast the trolley may still turn: at full speed far from the ball, and to a halt over the middle once it comes near.
+func _parking(delta: float) -> float:
+	var ball: Vector3 = _ctx.player.ball_position()
+	if Vector2(ball.x - _top.x, ball.z - _top.z).length() > PARK_M:
+		return INF
+	var left := fposmod(-_turn, PI)
+	return minf(left * PARK_EASE, left / delta)
+
+
+func _on_machine_ended(how: String, _at: Vector3) -> void:
+	if _chain != null:
+		_chain.visible = false
+	if how == "let_go":
+		_hang_load()
+		return
+	_loads += 1
+	_wait = LOOSEN_S
+	phase = LOOSENED
+
+
 func _land(at: Vector3) -> void:
 	phase = EMPTY
 	if _load != null:
@@ -148,8 +218,7 @@ func _land(at: Vector3) -> void:
 func _process(_delta: float) -> void:
 	if _hanger == null:
 		return
-	var at := swing(_turn, _travel, _period)
-	_hanger.transform = Transform3D(_yaw * Basis(Vector3.BACK, at.y * _pace), _top + _yaw * Vector3(at.x, 0.0, 0.0))
+	_hanger.transform = Transform3D(_yaw * Basis(Vector3.BACK, _lean() * _pace), _top + _yaw * Vector3(swing(_turn, _travel, _period).x, 0.0, 0.0))
 	if phase == FALLING:
 		_load.global_position = Vector3(_fall_from.x, _drop_y, _fall_from.z)
 	else:
@@ -195,3 +264,11 @@ func _build(span: float) -> void:
 			_load = node
 			_load.set_meta("rest", node.position)
 	model.free()
+
+
+# Down to the machine's middle, so that it ends inside a body of any size.
+func _build_chain() -> void:
+	var kit := IndustrialKit.new()
+	for side: float in [-0.5, 0.5]:
+		IndustrialKit.beam(kit.steel, Vector3(side * 1.6, -CABLE_M, 0.0), Vector3(side * 0.5, -_machine_below, 0.0), 0.14)
+	_chain = kit.mount(_hanger, "Chain", "sluice")

@@ -75,6 +75,14 @@ func _planted_rows() -> void:
 	_plant("clear_view without a depth", "deck", "missing", func(p): _row(p, "park_rows", "deck")["clear_view"] = {"half_width_m": 8})
 	_plant("clear_view of no width", "deck", "clear_view", func(p): _row(p, "park_rows", "deck")["clear_view"] = {"depth_m": 20, "half_width_m": 0})
 	_plant("water_falls not a flag", "deck", "type", func(p): _row(p, "park_rows", "deck")["water_falls"] = "yes")
+	# A machine on a magnet hangs out of a rolling ball's reach and clear of the beam. A quiet cage waits for one that exists.
+	var rake := {"id": "rake", "at": [0, 0], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 1, "crew": "c"}
+	for up: float in [3.0, 15.0]:
+		_plant("a machine %.0f m up on a 19 m rake" % up, "rake", "range", func(p): p["rake_rows"] = [rake.merged({"hangs": {"kind": "chaser", "up_m": up}})])
+	_plant("a hung machine without a kind", "rake", "missing", func(p): p["rake_rows"] = [rake.merged({"hangs": {"up_m": 9}})])
+	_plant("a cage waiting for an empty magnet", "cage", "refs", func(p):
+		p["rake_rows"] = [rake]
+		p["rescue_rows"] = [{"id": "cage", "site": "deck", "at": [0, 0], "face": [1, 0], "quest": "q", "pilot": "p", "prompt": "free", "quiet_until": "rake"}])
 	# A field is missing, or an enum value is not in its list.
 	_plant("missing verb", "run_wash", "missing", func(p): _row(p, "park_rows", "run_wash").erase("verb"))
 	_plant("unknown element", "deck", "enum", func(p): _row(p, "park_rows", "deck")["element"] = "skate_ramp")

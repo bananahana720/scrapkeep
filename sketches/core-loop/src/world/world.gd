@@ -39,6 +39,7 @@ const Stoplogs := preload("res://src/world/stoplogs.gd")
 const SurgeTank := preload("res://src/world/surge_tank.gd")
 const KitDressing := preload("res://src/world/kit_dressing.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
+const HungLine := preload("res://src/world/hung_line.gd")
 const CanalRake := preload("res://src/world/canal_rake.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
@@ -487,12 +488,12 @@ func _ensure_destructibles(map):
 	return pieces
 
 
-# Machines a park's own rows place on the breakable pieces: timber walls and rakes.
+# Machines a park's own rows place: timber walls, rakes, and what hangs from cables.
 func _host_park_works(map) -> void:
 	_release_park_works()
 	if not "park" in map:
 		return
-	for kind in [Stoplogs, CanalRake, PigRun, SurgeTank, KitDressing]:
+	for kind in [Stoplogs, CanalRake, PigRun, HungLine, SurgeTank, KitDressing]:
 		for row in kind.rows_in(map.park):
 			_ensure_destructibles(map)
 			var work: Node3D = kind.new()

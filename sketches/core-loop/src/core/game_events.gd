@@ -119,6 +119,8 @@ signal interact_armed(family: String, device_id: String, at: Vector3)
 signal field_tool(id: String, phase: String, at: Vector3)
 signal interact_fired(family: String, device_id: String, at: Vector3)
 signal ambush_ended(device_id: String, won: bool, at: Vector3)
+# `how` is "killed", "torn" or "let_go": see hung_machine.gd.
+signal hung_machine_ended(holder_id: String, how: String, at: Vector3)
 signal bet_resolved(device_id: String, won: bool, stake: int, at: Vector3)
 
 signal line_state_changed(state: String, target: Node3D, at: Vector3, cause: String)

@@ -201,7 +201,7 @@
   {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [-44, 255], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
-  {"id": "rivet_cage", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "quest": "rivet", "pilot": "runner_gunner", "prompt": "free the runner"}
+  {"id": "rivet_cage", "quiet_until": "headrace_pigs", "site": "headrace_step_1", "at": [142, -316], "face": [-1, 0], "quest": "rivet", "pilot": "runner_gunner", "prompt": "open the cage"}
  ],
  "sunk_rows": [
   {"id": "headrace_skin", "rect": [107, -248, 42, 466], "drop_m": 6},
@@ -324,10 +324,10 @@
   {"id": "slot_yard", "form": "yard", "at": [24, 112]}
  ],
  "rake_rows": [
-  {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 15.5, "travel": 14, "period_s": 7.5, "scrap": 10, "crew": "activity_camp_domes_camp"}
+  {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 19, "travel": 14, "period_s": 7.5, "scrap": 10, "hangs": {"kind": "chaser", "up_m": 9}, "crew": "activity_camp_domes_camp"}
  ],
  "pig_rows": [
-  {"id": "headrace_pigs", "muzzle": [139, -135], "period_s": 3.6, "crew": "camp_culvert_chasers", "run": [[139, -135, 1], [133, -122, 5], [121.5, -76, 3.5], [121.5, -44, 3.5], [128, -25, 9], [128, 85, 9], [128, 215, 10]], "rack": [133.5, -60], "rack_yaw_deg": 0}
+  {"id": "headrace_pigs", "muzzle": [139, -135], "period_s": 3.6, "crew": "camp_culvert_chasers", "perch": {"kind": "chaser", "up_m": 0.2}, "run": [[139, -135, 1], [133, -122, 5], [121.5, -76, 3.5], [121.5, -44, 3.5], [128, -25, 9], [128, 85, 9], [128, 215, 10]], "rack": [133.5, -60], "rack_yaw_deg": 0}
  ],
  "dressing_rows": [
   {"id": "intake_lining_1", "model": "world_one/canal_lining", "from": [145.95, -264], "to": [145.95, -310], "lean_deg": 20},
@@ -339,7 +339,12 @@
   {"id": "lip_tank", "run": [[142, 200, 4], [138, 232, 8], [133, 300, 12], [124, 400, 16], [112, 468, 16]]}
  ],
  "stoplog_rows": [
-  {"id": "headrace_stoplogs", "at": [128, 100], "yaw_deg": 0, "bays": 3, "pond": [105, 60, 46, 40], "level": 97.6, "run": [[128, 84, 17], [128, 150, 17], [128, 200, 18], [128, 225, 22], [126, 330, 26], [118, 415, 34], [104, 460, 40], [84, 495, 40]], "wrecks": ["outlet_brutes"]}
+  {"id": "headrace_stoplogs", "at": [128, 100], "yaw_deg": 0, "bays": 3, "pond": [105, 60, 46, 40], "level": 97.6, "run": [[128, 84, 17], [128, 150, 17], [128, 200, 18], [128, 225, 22], [126, 330, 26], [118, 415, 34], [104, 460, 40], [84, 495, 40]], "wrecks": ["outlet_brutes"], "beat": "stoplogs",
+   "carry": {"from": [128, 222], "lip": [127, 301], "mps": 34, "toss_mps": 8}}
+ ],
+ "hung_rows": [
+  {"id": "slope_line_1", "at": [128, 330], "yaw_deg": 0, "span": 44, "kind": "chaser", "up_m": 9, "beat": 0.0},
+  {"id": "slope_line_2", "at": [127, 362], "yaw_deg": 0, "span": 44, "kind": "chaser", "up_m": 9, "beat": 1.6}
  ],
  "destructible_rows": [
   {"id": "dam_camp_crates", "tier": 1, "at": [49.0, 123.94, -333.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
