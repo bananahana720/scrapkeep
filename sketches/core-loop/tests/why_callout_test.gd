@@ -237,6 +237,13 @@ func _run() -> void:
 	body.free()
 	_fresh()
 
+	# A spark on the ball itself: the card steps beside it, never onto it.
+	events.cause_fired.emit("tesla_pylon", null, _game.player.shown_position())
+	var on_ball = _why.callouts()[0] if _why.callouts().size() == 1 else null
+	var ball: Rect2 = _why.ball_box.call()
+	_check("WY2 clear of the ball", on_ball != null and ball.has_area() and not Rect2(on_ball.position, WhyCallout.SIZE).intersects(ball),
+		"card at %s, ball %s" % [on_ball.position if on_ball != null else "none", ball])
+
 	_fresh()
 	var clear_all := true
 	for anchor in [SCREEN * 0.5, Vector2(0.0, 0.0), SCREEN, Vector2(SCREEN.x * 0.5 - 100.0, SCREEN.y * 0.5), Vector2(SCREEN.x * 0.5 - 200.0, SCREEN.y * 0.5 - 60.0)]:

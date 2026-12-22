@@ -29,6 +29,8 @@ const USE_PREFIX := "why:"
 
 var game
 var profile
+# Where the ball is on screen; a card sits beside it, never on it.
+var ball_box := Callable()
 
 var _pieces: Array = []
 var _since := {}
@@ -54,7 +56,7 @@ static func _partners(id: String, held: Array) -> Array:
 	return []
 
 
-static func place(anchor: Vector2, part: Vector2, screen: Vector2, blocked: Array[Rect2] = []) -> Vector2:
+static func place(anchor: Vector2, part: Vector2, screen: Vector2, blocked: Array[Rect2] = [], clear := RETICLE_CLEAR) -> Vector2:
 	var middle := screen.x * 0.5
 	var edge := screen.x * (0.5 - ScreenRegions.SIDE_MARGIN) - part.x
 	var top := ScreenRegions.rect("toasts", screen).end.y
@@ -63,7 +65,7 @@ static func place(anchor: Vector2, part: Vector2, screen: Vector2, blocked: Arra
 	if reach > edge:
 		reach -= part.x + 2.0 * BESIDE
 	var y := clampf(anchor.y - part.y * 0.5, top, bottom)
-	var inner := RETICLE_CLEAR + GAP
+	var inner := clear + GAP
 	for row in [y, bottom, top]:
 		for offset: float in [clampf(reach, inner, edge), inner, edge]:
 			var x := middle - offset - part.x if anchor.x < middle else middle + offset
@@ -253,7 +255,13 @@ func _place(piece: Piece, target: Node3D, at: Vector3) -> void:
 		blocked = flourish.keep_clear_rects()
 	for other in _pieces:
 		blocked.append(other.get_rect())
-	piece.position = place(anchor, piece.size, screen, blocked)
+	var clear := RETICLE_CLEAR
+	var ball: Rect2 = ball_box.call() if ball_box.is_valid() else Rect2()
+	# A ball filling the screen leaves no side to step to.
+	if ball.has_area() and ball.size.x < screen.x * 0.3:
+		blocked.append(ball)
+		clear = maxf(clear, maxf(screen.x * 0.5 - ball.position.x, ball.end.x - screen.x * 0.5))
+	piece.position = place(anchor, piece.size, screen, blocked, clear)
 
 
 class Piece extends Control:

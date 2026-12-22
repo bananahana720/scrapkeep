@@ -589,6 +589,7 @@ func setup(game_ref) -> void:
 	why_callout = WhyCallout.new()
 	add_child(why_callout)
 	why_callout.setup(game, profile)
+	why_callout.ball_box = _ball_rect
 	part_name = PartName.new()
 	add_child(part_name)
 	danger_mark = DangerMark.new()
