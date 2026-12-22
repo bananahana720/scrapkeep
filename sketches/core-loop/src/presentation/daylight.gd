@@ -5,12 +5,12 @@ extends RefCounted
 
 # Loaded at the first shaft: a title screen must not pull the Dig's scenery in behind Presentation.
 const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
-const BOSS_CRAFT := "res://src/presentation/craft/enemy_boss_craft.gd"
 
 ## White daylight: neither the warm of the crew's lamps nor the cold blue of water.
 const COLOUR := Color(1.0, 0.98, 0.95)
 const LAMPS := "Daylight"
 const ABOVE_M := 14.0
+const SIDES := 20
 
 
 ## The shaft and the floor patch under `parent`, from a hole `hole_h` above `foot`.
@@ -21,7 +21,7 @@ static func shaft(parent: Node3D, foot: Vector3, hole_h: float) -> Node3D:
 	var tall := hole_h + ABOVE_M
 	for layer in [[5.0, 7.5, 0.30], [2.6, 3.6, 0.34]]:
 		var beam := MeshInstance3D.new()
-		beam.mesh = load(BOSS_CRAFT).dig_skylight_beam(layer[0], layer[1], tall, 20)
+		beam.mesh = _beam(layer[0], layer[1], tall)
 		beam.material_override = load(DIG_SCENERY).shaft_material(COLOUR, layer[2])
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(beam)
@@ -35,6 +35,20 @@ static func shaft(parent: Node3D, foot: Vector3, hole_h: float) -> Node3D:
 	node.add_child(patch)
 	patch.global_position = foot + Vector3.UP * 0.12
 	return node
+
+
+## An open cone around its own middle, wider at the foot. V runs from 0 at the head to 1 at the foot, as the shaft's shader reads it.
+static func _beam(top_r: float, foot_r: float, tall: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in SIDES:
+		for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+			var turn := float(i + corner.x) / SIDES
+			var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * turn)
+			st.set_normal((out * tall + Vector3.UP * (foot_r - top_r)).normalized())
+			st.set_uv(Vector2(turn, corner.y))
+			st.add_vertex(out * lerpf(top_r, foot_r, corner.y) + Vector3.UP * tall * (0.5 - corner.y))
+	return st.commit()
 
 
 ## Lights lamp `index` under `host` over `foot`, making it the first time.
