@@ -55,6 +55,10 @@ func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) 
 		var offset := ball - jet
 		return absf(offset.dot(heading)) <= LENGTH * 0.5 and absf(offset.cross(heading).y) <= WIDTH * 0.5 \
 				and absf(offset.y) < 2.5
+	# Once the pipe breaks the surge owns the wet floor. Give the
+	# returning jet a full warning on dry ground.
+	if surge != null and surge.elapsed < RISE + FLOOD:
+		return false
 	_cool -= dt
 	if _cool <= 0.0:
 		_count += 1

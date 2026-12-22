@@ -231,7 +231,7 @@ func on_chunk_lost(w, left: int) -> void:
 		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
 
 
-func _exit_speed(pilot) -> void:
+static func _exit_speed(pilot) -> void:
 	if is_instance_valid(pilot) and pilot.is_inside_tree():
 		print("EXIT_SPEED %.2f" % pilot.planar_velocity().length())
 

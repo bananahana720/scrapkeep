@@ -87,7 +87,7 @@ func _buy_time(hz: int) -> void:
 			at += dt
 			if s.step(dt, Vector2.RIGHT * 30, Vector2.ZERO, true, 0.0, false) == Swing.Beat.VENT:
 				break
-		t.near("shorter fuse on each break", at, 1.2 - phase * 0.14, dt + 0.0001)
+		t.near("shorter fuse on each break", at, 1.2 - phase * 0.30, dt + 0.0001)
 		if phase < 2:
 			s.advance()
 
@@ -183,13 +183,18 @@ func _pressure(hz: int) -> void:
 		activities.free()
 		var point: Vector2 = p.surge.route.at(30.0).normalized() * (32.0 if high else 23.0)
 		var beats := []
+		var first_jet := INF
 		var first := 0.0
 		for i in hz * 6:
+			p.step_jet(1.0 / hz, 3, Vector3.ZERO, Vector3.ZERO, false)
+			if p.warning > 0.0:
+				first_jet = minf(first_jet, float(i + 1) / hz)
 			var beat := p.step_surge(1.0 / hz, Vector3(point.x, 1, point.y), Vector3.ZERO)
 			if beat != Pressure.Wash.CLEAR:
 				if beats.is_empty():
 					first = float(i + 1) / hz
 				beats.append(beat)
+		t.check("wait for dry floor before marking a jet", first_jet >= 4.9 - 0.0001 and first_jet < 5.0)
 		if high:
 			t.eq("one lift per crest", beats, [Pressure.Wash.HIGH])
 		else:

@@ -29,7 +29,7 @@ var _extra := 0.0
 
 
 func fuse_seconds() -> float:
-	return FUSE - 0.14 * (phase - 1)
+	return FUSE - 0.30 * (phase - 1)
 
 
 func open_seconds() -> float:

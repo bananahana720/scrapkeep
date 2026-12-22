@@ -141,10 +141,10 @@ func _tower() -> void:
 	spill.shader = Shader.new()
 	spill.shader.code = """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never;
-uniform vec3 gold : source_color;
+uniform vec4 gold : source_color;
 void fragment() {
 	float radius = length(UV * 2.0 - 1.0);
-	ALBEDO = gold;
+	ALBEDO = gold.rgb;
 	ALPHA = 0.5 * (1.0 - smoothstep(0.25, 1.0, radius));
 }"""
 	spill.set_shader_parameter("gold", _grip.albedo_color)
