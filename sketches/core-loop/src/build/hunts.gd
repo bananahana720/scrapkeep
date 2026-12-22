@@ -3,11 +3,13 @@ extends RefCounted
 const Synergies := preload("res://src/build/synergies.gd")
 
 # Pairs a player hunts. Whoever holds one half has a hole on the ball in the shape of the other,
-# and a guard wears it: a park row says `"wears": "missing_half"`. No offer names the missing half
-# until that guard is met, or `kept_until_stage` is behind.
+# and a guard wears it: a park's `guard_rows` say `"wears": "missing_half"`. No offer names the
+# missing half until that guard is met, or `kept_until_stage` is behind. `outline` is a pair of
+# shapes in pair_shapes.gd that close into each other.
 const ROWS := {
-	"wrecking_ball": {"kept_until_stage": 2},
+	"wrecking_ball": {"kept_until_stage": 2, "outline": "bayonet"},
 }
+const MISSING_HALF := "missing_half"
 
 
 static func has(pair_id: String) -> bool:
@@ -37,6 +39,27 @@ static func missing(pair_id: String, held: Array) -> String:
 
 static func open(held: Array) -> Array:
 	return ROWS.keys().filter(func(pair_id): return missing(pair_id, held) != "")
+
+
+# The pair whose halves sit on the ball: a hole still open first, else one that has locked.
+static func shown(held: Array) -> String:
+	var holes := open(held)
+	if not holes.is_empty():
+		return holes[0]
+	for pair_id in ROWS:
+		if halves(pair_id)[0] in held:
+			return pair_id
+	return ""
+
+
+# 0 for the half a run starts with, 1 for the half a guard wears, -1 for any other part.
+static func side_of(part_id: String) -> int:
+	var pair_id := pair_of(part_id)
+	return -1 if pair_id == "" else halves(pair_id).find(part_id)
+
+
+static func outline(pair_id: String) -> String:
+	return String(ROWS[pair_id]["outline"])
 
 
 static func withheld(held: Array, stage: int, met: Dictionary) -> Array:

@@ -13,6 +13,7 @@ const ElementField := preload("res://src/build/element_field.gd")
 const FieldRig := preload("res://src/build/field_rig.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
+const PairSeat := preload("res://src/build/pair_seat.gd")
 const Parts := preload("res://src/build/parts.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -87,6 +88,7 @@ var fabricators
 var field
 var field_rig := FieldRig.new()
 var accretion
+var pair_seat: PairSeat
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
@@ -245,6 +247,8 @@ func setup(ctx_ref) -> void:
 	accretion = Accretion.new()
 	ctx.player.roll_node().add_child(accretion)
 	accretion.setup()
+	pair_seat = PairSeat.new()
+	ctx.player.pod_mount().add_child(pair_seat)
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
 	panel_shell.warm_views()
@@ -1095,7 +1099,8 @@ func _redraw(immediate := false) -> void:
 
 
 func _show_shell() -> void:
-	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
+	pair_seat.show_parts(ctx.run.parts)
+	accretion.show_build(ctx.run.mass, PairSeat.rest(ctx.run.parts), sheet.synergies, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
 
 
@@ -1137,6 +1142,18 @@ func _on_synergy_live(synergy_id: String) -> void:
 		return
 	_armed[synergy_id] = true
 	ctx.events.cause_armed.emit(synergy_id)
+
+
+# Where on the ball a part that flies in arrives.
+func arrival_point(part_id: String) -> Vector3:
+	return pair_seat.global_position if Hunts.pair_of(part_id) != "" else ctx.player.shown_position()
+
+
+# The look of a pair's trick without its damage, for a guard that wears half of it.
+func show_trick(synergy_id: String, at: Vector3) -> void:
+	match synergy_id:
+		"wrecking_ball":
+			field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
 
 
 func fire_synergy(synergy_id: String, body: Node3D, at: Vector3) -> void:
@@ -2118,6 +2135,7 @@ func _follow_hunt(part_id: String) -> void:
 	var pair_id := Hunts.pair_of(part_id)
 	if pair_id == "" or ctx.run.part_count(part_id) != 1:
 		return
+	pair_seat.show_parts(ctx.run.parts)
 	if Hunts.missing(pair_id, ctx.run.parts) == "":
 		ctx.events.hunt_locked.emit(pair_id)
 		return
@@ -2188,7 +2206,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		var ram_budget := mini(HORDE_RAM_BUDGET, _rams.size()) if horde else _rams.size()
 		for _ri in ram_budget:
 			var at: Vector3 = _rams.pop_front()
-			field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
+			show_trick("wrecking_ball", at)
 			var wrecked := false
 			var hits := 0
 			for enemy in enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):

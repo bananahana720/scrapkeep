@@ -6,6 +6,8 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Director := preload("res://src/world/director.gd")
+const Hunts := preload("res://src/build/hunts.gd")
+const Parts := preload("res://src/build/parts.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
@@ -198,6 +200,7 @@ const HOME_FIELDS := {
 	"id": "s", "enemy": "s", "site": "s", "landform": LANDFORMS, "advantage": "s", "counter": "s",
 	"reinforce": "o", "break": "o", "stops_kind": "b", "dormant": "b",
 }
+const GUARD_FIELDS := {"id": "s", "enemy": "s", "at": "v2", "wears": "s"}
 const REINFORCE_FIELDS := {"from_tier": "n", "every_s": "n", "max_alive": "n", "pack": "s"}
 const BREAK_FIELDS := {"by": HOME_BREAK, "hp": "n", "scrap": "n"}
 const POST_FIELDS := {"at": "v2", "yaw_deg": "n"}
@@ -360,6 +363,13 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if float(pigs[id]["period_s"]) <= 0.0:
 			_add(out, id, "range", "the machine needs a period above 0")
 		_run_points(out, id, pigs[id]["run"])
+	var guards := _rows(out, park, "guard_rows", GUARD_FIELDS) if park.has("guard_rows") else {}
+	for id in guards:
+		var worn := String(guards[id]["wears"])
+		if not Director.KIND_NAMES.has(guards[id]["enemy"]):
+			_add(out, id, "reference", "enemy %s is no roster kind" % guards[id]["enemy"])
+		if worn != Hunts.MISSING_HALF and not Parts.rows().has(worn):
+			_add(out, id, "reference", "wears %s, which is no part" % worn)
 	var dressings := _rows(out, park, "dressing_rows", DRESSING_FIELDS) if park.has("dressing_rows") else {}
 	for id in dressings:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % String(dressings[id]["model"])):
