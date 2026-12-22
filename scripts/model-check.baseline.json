@@ -147,6 +147,9 @@
     "sketches/core-loop/assets/models/highdraft/thermal_vent.glb": {
       "L35": 2
     },
+    "sketches/core-loop/assets/models/highdraft/wind_fleet.glb": {
+      "L35": 1
+    },
     "sketches/core-loop/assets/models/highdraft/wind_mesas.glb": {
       "L33": 1,
       "L35": 7
