@@ -14,11 +14,11 @@ const T := preload("res://tests/support/t.gd")
 
 # The Spillway roster (design-v3/SPILLWAY-ROSTER.md):
 # - tables: the dam names five packs and the flume six, both tables agree, both stages share
-#   the Spillway elite, and the three re-admitted kinds fight in world 1 only, each with a
+#   the Spillway elite, and the four Spillway kinds fight in world 1 only, each with a
 #   director card and a finite pack cost;
 # - soaked crews: the chaser, the hooker and the sluice flap read "wet" (arc 125%, nothing
 #   resisted); the jolt layer is dry;
-# - wind-ups: each re-admitted kind's row names a sound SfxBank can play;
+# - wind-ups: the local crews and the retired mat still have playable tells;
 # - live: a sluice flap launches a FAST ball along its line and flings a slow one; a hooker's
 #   tether snaps on a harpoon bite on world geometry ("hook"); a jolt layer's mat laid on
 #   standing water spreads WET_SPREAD wider; a boom tender pins a cruising ball in its lane, and
@@ -106,12 +106,13 @@ func _soaked() -> void:
 
 func _windups() -> void:
 	var sounds := {}
-	for kind in SPILLWAY:
-		var id := String(WindupRows.ROWS[kind]["sound"])
+	# The brute voices its slam through the telegraph's mechanic tag.
+	for kind in SPILLWAY + ["jolt_layer"]:
+		var id := String(Roster.row(kind)["tag"] if kind == "plated_brute" else WindupRows.ROWS[kind]["sound"])
 		var playable := id != "none" and (SfxBank.samples(id).size() > 0 or SfxBank.rendered(id) != null)
 		sounds[kind] = [id, playable]
 	_t.eq("each wind-up names a playable sound", sounds,
-		{"jolt_layer": ["jolt_layer_tell", true], "hooker": ["warn_tether", true], "ramp_flipper": ["warn_flap", true],
+		{"plated_brute": ["womp", true], "jolt_layer": ["jolt_layer_tell", true], "hooker": ["warn_tether", true], "ramp_flipper": ["warn_flap", true],
 			"boom_tender": ["warn_reel", true]})
 
 
