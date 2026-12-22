@@ -67,7 +67,8 @@ static func crack_of(work: float) -> Vector2:
 
 
 # A beat waits at a place and falls when the ball gets there, so nobody knows it early. Any such place counts
-# that the ball is closing in on. A sure one also falls to a ball that creeps or stands near it.
+# that the ball is closing in on. A sure one also falls to a ball that creeps or stands near it. One that has
+# just fallen and will fall again rests first, and does not count until then.
 func beat_may_come() -> bool:
 	if ctx.player == null or beats == null:
 		return false
@@ -76,8 +77,12 @@ func beat_may_come() -> bool:
 	var ball := Vector2(at.x, at.z)
 	var going := Vector2(velocity.x, velocity.z)
 	return beats.rows.any(func(row: Dictionary) -> bool:
-		return row.has("at") and (beat_ahead(row["at"] - ball, going, float(row.get("near_m", 0.0)))
+		return row.has("at") and not _resting(row) and (beat_ahead(row["at"] - ball, going, float(row.get("near_m", 0.0)))
 			or (beats.sure(row) and beat_at_hand(row["at"] - ball, going))))
+
+
+func _resting(row: Dictionary) -> bool:
+	return beats.clock_s + BEAT_AHEAD_S < float(beats.owed_s.get(row["id"], -BeatWatch.REST_S)) + BeatWatch.REST_S
 
 
 static func beat_ahead(to: Vector2, going: Vector2, near_m := 0.0) -> bool:

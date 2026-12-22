@@ -287,6 +287,7 @@ const SPECS := {
 		"tier": 2,
 		"shape": "w3_rope_shears",
 		"strokes": [
+			{"move": "sway", "at": Vector3(0.0, 6.9, 0.0)},
 			{"node": "Part_2", "move": "drop", "by": Vector3(0.0, -2.0, 0.0), "rise": 0.7},
 			{"node": "Spin", "move": "turn", "axis": Vector3.RIGHT, "step": 0.7854},
 		],
@@ -310,6 +311,7 @@ const SPECS := {
 		"tier": 2,
 		"shape": "w3_kite_winch",
 		"strokes": [
+			{"move": "sway", "at": Vector3(0.0, 4.9, -0.45)},
 			{"node": "Spin", "move": "turn", "axis": Vector3.RIGHT, "step": 0.7854},
 			{"node": "Part_1", "move": "tip", "axis": Vector3.RIGHT, "pivot": Vector3(0.0, 2.3, -0.4), "step": 0.5},
 			{"node": "Part_2", "move": "tip", "axis": Vector3.RIGHT, "pivot": Vector3(0.0, 2.3, -0.4), "step": 0.5},
@@ -333,6 +335,7 @@ const SPECS := {
 		"tier": 3,
 		"shape": "w3_mooring_winch",
 		"strokes": [
+			{"move": "sway", "at": Vector3(0.0, 5.85, -1.1)},
 			{"node": "Spin", "move": "turn", "axis": Vector3.UP, "pivot": Vector3.ZERO, "step": 0.7854},
 			{"node": "Part_1", "move": "turn", "axis": Vector3.UP, "pivot": Vector3.ZERO, "step": 0.7854},
 			{"node": "Part_2", "move": "turn", "axis": Vector3.UP, "pivot": Vector3.ZERO, "step": 0.7854},
@@ -357,6 +360,7 @@ const SPECS := {
 		"tier": 4,
 		"shape": "w3_ballast_crane",
 		"strokes": [
+			{"move": "sway", "at": Vector3(0.0, 8.9, -0.35)},
 			{"node": "Part_1", "move": "trade", "by": Vector3(0.0, -1.9, 0.0), "line": 0.14, "top": 2.68},
 			{"node": "Part_2", "move": "trade", "by": Vector3(0.0, -2.4, 0.0), "odd": true, "line": 0.14, "top": 2.45},
 			{"node": "Spin", "move": "turn", "axis": Vector3.RIGHT, "step": 0.7854},
@@ -380,6 +384,7 @@ const SPECS := {
 		"tier": 3,
 		"shape": "w3_net_loom",
 		"strokes": [
+			{"move": "sway", "at": Vector3(3.45, 6.9, 0.0)},
 			{"move": "cross", "paint": "Part_2", "from": Vector3(-2.7, 2.1, 0.45), "to": Vector3(2.7, 2.1, 0.45)},
 			{"node": "Part_2", "move": "tip", "axis": Vector3.RIGHT, "pivot": Vector3(0.0, 6.2, 0.25), "step": -0.5},
 			{"node": "Spin", "move": "turn", "axis": Vector3.RIGHT, "step": 0.7854},

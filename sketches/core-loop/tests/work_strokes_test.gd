@@ -23,6 +23,7 @@ func _initialize() -> void:
 		var strokes := WorkStrokes.bind(body, rows)
 		t.check(kind + " has a part for every stroke", strokes.size() == rows.size() and rows.size() >= 2, str(strokes.size()))
 		_moves(kind, strokes)
+		_shows(kind, strokes)
 		body.queue_free()
 	t.check("cloth hangs still on the whole turn and cracks after it", TickWatch.crack_of(12.0).y == 0.0
 		and TickWatch.crack_of(12.1).y > 0.6 and TickWatch.crack_of(12.999).y < 0.001)
@@ -73,3 +74,12 @@ func _moves(kind: String, strokes: Array[WorkStrokes.Stroke]) -> void:
 	t.check(kind + " moves faster in the blow than after it", early / WorkStrokes.STRIKE > 1.5 * late / (1.0 - WorkStrokes.STRIKE), "%.1f m, %.1f m" % [early, late])
 	t.check(kind + " ends a turn where the next begins", ends.all(func(same): return same))
 
+
+# The tip of the arm on the roof: far over on one tick, back on the next, and never in between when a tick is late.
+func _shows(kind: String, strokes: Array[WorkStrokes.Stroke]) -> void:
+	var arms := strokes.filter(func(s: WorkStrokes.Stroke): return s.move == WorkStrokes.Move.SWAY)
+	var tips := [4.0, 5.0, 6.0].map(func(work: float) -> Vector3:
+		WorkStrokes.pose(strokes, work)
+		return arms[0].node.transform * Vector3(0.0, WorkStrokes.ARM_M.y, 0.0) if not arms.is_empty() else Vector3.ZERO)
+	t.check(kind + " swings an arm that a passing ball can see", arms.size() == 1 and tips[0].distance_to(tips[1]) > 5.0
+		and tips[0].is_equal_approx(tips[2]), str(tips))

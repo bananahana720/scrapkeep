@@ -3,7 +3,10 @@ extends SceneTree
 # The tick and the double beat at the two places of the high parks that a beat frees, with the rows as they are,
 # in runs that draw them. The ball rolls there under its own steam. The first late tick of the run is wound to be
 # due on the way, and must stay away until the beat has fallen.
-# Plant, must turn this red: --plant-blind (nobody puts the late tick off).
+# Where the beat falls again and again until the player has seen it free something, it rests in between. A ball
+# that stays there gets its late tick in that time.
+# Plants: --plant-blind (nobody puts the late tick off) must turn both places red, --plant-wary (the rest is
+# forgotten) the ball that stays.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -94,7 +97,21 @@ func _roll_to(place: Dictionary) -> void:
 	said["after_s"] = i / HZ
 	t.eq("%s: a beat falls by itself to a ball that rolls there" % place["id"], said["beat"], place["id"])
 	t.check("%s: the tick runs and none comes late on the way" % place["id"], said["holds"] == 0 and said["ticks"] >= 3, str(said))
+	if beats.owed_s.has(place["id"]):
+		await _stay(place["id"], at)
 	g.ctx.deep_beat.falls.disconnect(on_fall)
 	tick.held.disconnect(on_hold)
 	tick.struck.disconnect(on_tick)
 	g.player.source.hold = {}
+
+
+func _stay(id: String, at: Vector2) -> void:
+	var beats = g.world.beat_watch
+	g.player.source.hold = {}
+	g.player.reset_to(g.world.terrain.drop_point(at.x, at.y - 10.0, 1.0))
+	await physics_frame
+	if T.plant_active("--plant-wary"):
+		beats.owed_s.clear()
+	t.check("%s: while the beat rests, a late tick may come to a ball that stays" % id, not g.world.tick_watch.beat_may_come())
+	beats.clock_s = beats.owed_s.get(id, 0.0) + BeatWatch.REST_S - 1.0
+	t.check("%s: just before the beat falls again, none may" % id, g.world.tick_watch.beat_may_come())

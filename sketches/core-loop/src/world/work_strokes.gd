@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Palette := preload("res://src/core/palette.gd")
+
 # How a machine's parts move in one turn of the park's tick (src/core/work_tick.gd). Every pose comes from
 # the work done so far and nothing else, so all machines stand still together and hurry together.
 # Moves, one row per part (metres and radians in the machine's own space):
@@ -9,14 +11,21 @@ extends RefCounted
 #   trade  goes `by` on every other tick, from the start or (`odd`) one tick later. `line` hangs a rope of
 #          that thickness from the part's top to where it hung before
 #   cross  runs from `from` to `to` on one tick and back on the next
+#   sway   a striped arm that stands at `at` and falls to its other side on every tick, like a metronome.
+#          It rises over the machine, so a late tick shows against the sky to a ball that races by
 # The blow takes STRIKE of a turn. A part is wound up at the whole turn, which is where a late tick finds it.
 const STRIKE := 0.24
 const CREEP := 0.16
 const SHUTTLE_M := Vector3(1.5, 0.5, 0.5)
 const LINE_TOP_M := 0.02
+const ARM_M := Vector3(0.75, 4.6, 0.22)
+const ARM_BANDS := 5
+const ARM_LEAN := 0.7
+# Neither straight at the door nor along the wall, so the arm shows from every side.
+const ARM_AXIS := Vector3(0.57, 0.0, 0.82)
 
-enum Move { DROP, TURN, TIP, TRADE, CROSS }
-const MOVES := {"drop": Move.DROP, "turn": Move.TURN, "tip": Move.TIP, "trade": Move.TRADE, "cross": Move.CROSS}
+enum Move { DROP, TURN, TIP, TRADE, CROSS, SWAY }
+const MOVES := {"drop": Move.DROP, "turn": Move.TURN, "tip": Move.TIP, "trade": Move.TRADE, "cross": Move.CROSS, "sway": Move.SWAY}
 
 
 class Stroke:
@@ -36,13 +45,19 @@ static func bind(visual: Node3D, rows: Array) -> Array[Stroke]:
 	for row: Dictionary in rows:
 		var s := Stroke.new()
 		s.move = MOVES[row["move"]]
-		s.node = _shuttle(visual, row) if s.move == Move.CROSS else visual.find_child(row["node"], true, false) as Node3D
+		match s.move:
+			Move.CROSS:
+				s.node = _shuttle(visual, row)
+			Move.SWAY:
+				s.node = _arm(visual, row)
+			_:
+				s.node = visual.find_child(row["node"], true, false) as Node3D
 		if s.node == null:
 			continue
 		s.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		s.home = s.node.transform.translated(Vector3.UP * float(row.get("rise", 0.0)))
 		s.by = row["to"] - row["from"] if s.move == Move.CROSS else row.get("by", Vector3.ZERO)
-		s.axis = (row.get("axis", Vector3.UP) as Vector3).normalized()
+		s.axis = (row.get("axis", ARM_AXIS if s.move == Move.SWAY else Vector3.UP) as Vector3).normalized()
 		s.pivot = row.get("pivot", s.home.origin)
 		s.step = row.get("step", 0.0)
 		s.odd = int(row.get("odd", false))
@@ -65,6 +80,8 @@ static func pose(strokes: Array[Stroke], work: float) -> void:
 				_turn(s, (turn - 1 + struck * (1.0 - CREEP) + share * CREEP) * s.step)
 			Move.TIP:
 				_turn(s, wound * s.step)
+			Move.SWAY:
+				_turn(s, (to_and_fro(work) * 2.0 - 1.0) * ARM_LEAN)
 			_:
 				var at := to_and_fro(work + s.odd)
 				s.node.position = s.home.origin + s.by * at
@@ -122,6 +139,27 @@ static func _shuttle(visual: Node3D, row: Dictionary) -> Node3D:
 	shuttle.position = row["from"]
 	frame.get_parent().add_child(shuttle)
 	return shuttle
+
+
+static func _arm(visual: Node3D, row: Dictionary) -> Node3D:
+	var arm := MeshInstance3D.new()
+	arm.name = "Arm"
+	var mesh := ArrayMesh.new()
+	for paint in [Palette.SAND, Palette.RUST]:
+		var bands := SurfaceTool.new()
+		for k in range(mesh.get_surface_count(), ARM_BANDS, 2):
+			var band := BoxMesh.new()
+			band.size = Vector3(ARM_M.x, ARM_M.y / ARM_BANDS, ARM_M.z)
+			bands.append_from(band, 0, Transform3D(Basis.IDENTITY, Vector3.UP * band.size.y * (k + 0.5)))
+		var coat := StandardMaterial3D.new()
+		coat.albedo_color = paint
+		coat.roughness = 0.8
+		bands.set_material(coat)
+		bands.commit(mesh)
+	arm.mesh = mesh
+	arm.position = row["at"]
+	visual.add_child(arm)
+	return arm
 
 
 static func _paint_of(part: Node3D, surface: int) -> Material:

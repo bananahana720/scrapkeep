@@ -3,7 +3,9 @@ extends SceneTree
 # A double beat that is announced and then dropped leaves nothing behind in the park's tick. The opening beat falls
 # by itself in the running game, and before its first blow the player leaves for another stage, tries the stage
 # again, or pauses. After a pause the beat falls anew, and the tick it gave way to comes late once more, not later.
-# Plant, must turn all three red: --plant-booked (whatever was put off for the beat stays put off).
+# In the last boss's fight a beat falls only when the fight asks for it, and the tick gives way to that one too.
+# Plants: --plant-booked must turn both stage changes red (whatever was put off for the beat stays put off),
+# --plant-deaf the pause and the boss fight (the tick is not told of the beat).
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -47,6 +49,7 @@ func _run() -> void:
 	await _leave("another stage", CROWN, false)
 	await _leave("the stage again", ISLANDS, true)
 	await _pause()
+	await _boss()
 	g.free()
 	quit(t.verdict())
 
@@ -102,6 +105,7 @@ func _pause() -> void:
 	# Give the beat a late tick to end: only the tick is wound forward.
 	while not tick.holding():
 		tick.step(1.0 / 30.0)
+	g.world.tick_watch.set_physics_process(not T.plant_active("--plant-deaf"))
 	await physics_frame
 	await physics_frame
 	t.check("a pause: the beat ends the late tick", not tick.holding())
@@ -124,6 +128,7 @@ func _pause() -> void:
 		now[0] += 1.0 / HZ
 		if g.ctx.deep_beat.falling() or g.ctx.deep_beat.is_loose():
 			free_until = now[0]
+	g.world.tick_watch.set_physics_process(true)
 	tick.struck.disconnect(on_tick)
 	tick.held.disconnect(on_hold)
 	t.check("a pause: the beat falls anew with both blows", said["falls"] == 2 and said["blows"] == 2
@@ -134,3 +139,41 @@ func _pause() -> void:
 	var wait: float = holds[0] - free_until if not holds.is_empty() else INF
 	t.check("a pause: the late tick comes after the usual quiet, not later",
 		wait >= WorkTick.CLEAR_S - 2.0 / HZ and wait <= WorkTick.CLEAR_S + WorkTick.PERIOD_S * 2.0, "%.2f s after the free second" % wait)
+
+
+func _boss() -> void:
+	g.flow.enter_stage(CROWN, Vector3.ZERO, false)
+	await physics_frame
+	g.flow.enter_boss(Vector3.ZERO)
+	for i in 30:
+		await physics_frame
+	var tick: WorkTick = g.ctx.work_tick
+	t.check("a boss fight: it runs, and the park's tick goes on in it", not g.flow.in_stage() and g.flow.in_play() and tick.going(), str(g.flow.state))
+	while not tick.holding():
+		tick.step(1.0 / 30.0)
+	for key: String in said:
+		said[key] = 0
+	var ticks := []
+	var holds := [0]
+	var now := [0.0]
+	var on_tick := func(_turn: int, _late: bool): ticks.append(now[0])
+	var on_hold := func(_turn: int): holds[0] += 1
+	tick.struck.connect(on_tick)
+	tick.held.connect(on_hold)
+	g.world.tick_watch.set_physics_process(not T.plant_active("--plant-deaf"))
+	t.check("a boss fight: the beat it asks for falls", g.ctx.deep_beat.fall("hall"))
+	var ended := INF
+	while now[0] < 4.0:
+		await physics_frame
+		now[0] += 1.0 / HZ
+		if T.plant_active("--plant-deaf"):
+			tick.step(1.0 / HZ)
+		if ended == INF and not tick.holding():
+			ended = now[0]
+	g.world.tick_watch.set_physics_process(true)
+	tick.struck.disconnect(on_tick)
+	tick.held.disconnect(on_hold)
+	t.check("a boss fight: the late tick ends within two frames", ended <= 2.01 / HZ, "%.3f s" % ended)
+	var gaps := range(1, ticks.size()).map(func(k): return ticks[k] - ticks[k - 1])
+	t.check("a boss fight: both blows fall, and the tick goes on steadily", said["blows"] == 2 and holds[0] == 0 and gaps.size() >= 3
+		and gaps.all(func(gap): return absf(gap - WorkTick.PERIOD_S) <= 1.5 / HZ), "%s %s" % [said, gaps])
