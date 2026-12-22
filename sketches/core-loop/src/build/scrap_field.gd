@@ -1038,8 +1038,17 @@ func caches() -> Array:
 	return out
 
 
+# Cache lamps the field still holds, standing or on their way out.
+func lamps_held() -> int:
+	return _cache_lamps.size()
+
+
 # Takes back every rib cache still waiting (a retry places the stage's caches again).
 func clear_caches() -> void:
+	# Every lamp goes with them, a lamp whose cache is already gone too.
+	for lamp in _cache_lamps.values():
+		(lamp as Node).queue_free()
+	_cache_lamps.clear()
 	for item in _caches.keys():
 		if is_instance_valid(item):
 			_items_remove(item)
