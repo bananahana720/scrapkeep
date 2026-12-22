@@ -128,6 +128,12 @@ func add_heat(amount: float) -> float:
 	return value
 
 
+# Water over the shell takes heat away, at any speed.
+func quench(delta: float) -> void:
+	if on():
+		_set_value(value - (FILL_BLAZING_PER_S + DRAIN_PER_S) * delta)
+
+
 func redline() -> bool:
 	return on() and value >= MAX
 

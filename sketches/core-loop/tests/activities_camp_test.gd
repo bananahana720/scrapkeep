@@ -101,7 +101,7 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	var targets: Array = _game.hud.edge_markers.targets().filter(func(target): return target.get("activity", "") == "enemy_camp")
 	_report("camp marker", targets.size() == 1 and targets[0].at == s.global_position
 		and EdgeMarkers.marker_color(targets[0]) == EventKinds.activity_color(s.id), "%d camp targets" % targets.size())
-	_report("camp word", s.view.word.text == "Outpost", s.view.word.text)
+	_report("camp word", s.view.text == "Outpost", s.view.text)
 	if stage == 1:
 		var at: Vector2 = camps[0].at
 		var slope := 0.0

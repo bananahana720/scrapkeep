@@ -8,29 +8,29 @@ const Worlds := preload("res://src/core/worlds.gd")
 
 const ROWS := {
 	"vent_louvre": {"name": "Vent Louvre", "stat": "weapon_rate", "kind": "pct", "step": 0.05, "silhouette": "louvre",
-		"sound": "panel_ratchet", "answers": ["spread"], "words": "Fire rate", "noun": "louvre"},
+		"sound": "panel_ratchet", "answers": ["spread"], "words": "Fire rate", "noun": "louvre", "plain": "Faster fire"},
 	"punch_rivet": {"name": "Punch Rivet", "stat": "punch", "kind": "punch", "step": 1.0, "silhouette": "rivet",
-		"sound": "panel_ratchet", "answers": ["plating"], "words": "Punch", "noun": "rivet"},
+		"sound": "panel_ratchet", "answers": ["plating"], "words": "Punch", "noun": "rivet", "plain": "Harder hits"},
 	"splash_skirt": {"name": "Splash Skirt", "stat": "area_radius", "kind": "add", "step": 0.35, "silhouette": "skirt",
-		"sound": "panel_ratchet", "answers": ["spread"], "words": "Slam and burst radius", "noun": "skirt"},
+		"sound": "panel_ratchet", "answers": ["spread"], "words": "Slam and burst radius", "noun": "skirt", "plain": "Bigger slam"},
 	"range_sight": {"name": "Range Sight", "stat": "weapon_range", "kind": "pct", "step": 0.04, "silhouette": "sight",
-		"sound": "panel_ratchet", "answers": ["range"], "words": "Weapon range", "noun": "sight"},
+		"sound": "panel_ratchet", "answers": ["range"], "words": "Weapon range", "noun": "sight", "plain": "Longer reach"},
 	"fin_plate": {"name": "Fin Plate", "stat": "cruise", "kind": "pct", "step": 0.03, "silhouette": "fin",
-		"sound": "panel_ratchet", "answers": ["fuse"], "words": "Cruise speed", "noun": "fin"},
+		"sound": "panel_ratchet", "answers": ["fuse"], "words": "Cruise speed", "noun": "fin", "plain": "Faster roll"},
 	"winch_drum": {"name": "Winch Drum", "stat": "reel_speed", "kind": "pct", "step": 0.06, "silhouette": "drum",
-		"sound": "panel_ratchet", "answers": ["air"], "words": "Reel speed", "noun": "drum"},
+		"sound": "panel_ratchet", "answers": ["air"], "words": "Reel speed", "noun": "drum", "plain": "Faster reel"},
 	"ratchet_collar": {"name": "Ratchet Collar", "stat": "harpoon_recovery", "kind": "pct", "step": 0.06, "silhouette": "collar",
-		"sound": "panel_ratchet", "answers": ["cc"], "words": "Harpoon recovery", "noun": "collar"},
+		"sound": "panel_ratchet", "answers": ["cc"], "words": "Harpoon recovery", "noun": "collar", "plain": "Quicker harpoon"},
 	"rope_spool": {"name": "Rope Spool", "stat": "rope_range", "kind": "pct", "step": 0.05, "silhouette": "spool",
-		"sound": "panel_ratchet", "answers": ["range", "air"], "words": "Rope range", "noun": "spool"},
+		"sound": "panel_ratchet", "answers": ["range", "air"], "words": "Rope range", "noun": "spool", "plain": "Longer rope"},
 	"dunk_tank": {"name": "Dunk Tank", "stat": "dunk_store", "kind": "pct", "step": 0.06, "silhouette": "tank",
-		"sound": "panel_ratchet", "answers": [], "words": "Stored dunk damage", "noun": "tank"},
+		"sound": "panel_ratchet", "answers": [], "words": "Stored dunk damage", "noun": "tank", "plain": "Bigger dunk"},
 	"ram_bumper": {"name": "Ram Bumper", "stat": "ram_force", "kind": "pct", "step": 0.05, "silhouette": "bumper",
-		"sound": "panel_ratchet", "answers": ["plating"], "words": "Ram force", "noun": "bumper"},
+		"sound": "panel_ratchet", "answers": ["plating"], "words": "Ram force", "noun": "bumper", "plain": "Harder ram"},
 	"hull_tile": {"name": "Hull Tile", "stat": "max_hp_bonus", "kind": "hp", "step": 5.0, "silhouette": "tile",
-		"sound": "panel_ratchet", "answers": ["cc"], "words": "Max hull", "noun": "tile"},
+		"sound": "panel_ratchet", "answers": ["cc"], "words": "Max hull", "noun": "tile", "plain": "More hull"},
 	"cell_bracket": {"name": "Cell Bracket", "stat": "active_recharge", "kind": "pct", "step": 0.04, "silhouette": "bracket",
-		"sound": "panel_ratchet", "answers": [], "words": "Active recharge", "noun": "bracket"},
+		"sound": "panel_ratchet", "answers": [], "words": "Active recharge", "noun": "bracket", "plain": "Quicker ability"},
 }
 
 const PANEL_MASS := 6.0
@@ -197,11 +197,12 @@ static func stat_line(id: String, n: int) -> String:
 	return "%s %s: %d %s%s" % [r["words"], amount_text(id, n), n, r["noun"], "" if n == 1 else "s"]
 
 
+# What rolling over one says: the effect in plain words, short enough to read at speed.
 static func pop_text(id: String) -> String:
 	var r := row(id)
 	if r.is_empty():
 		return ""
-	return ("%s %s %s" % [r["noun"], amount_text(id, 1), r["words"]]).to_upper()
+	return String(r["plain"]).to_upper()
 
 
 class Dropper:

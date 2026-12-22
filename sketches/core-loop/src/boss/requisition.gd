@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 # What burns on him burns warm orange. Red belongs to the warning alone.
@@ -1616,13 +1617,13 @@ static func warm(views_only := false) -> bool:
 			elif AppShell.headless():
 				_ahead_reads[path] = load(path)
 			else:
-				var status := ResourceLoader.load_threaded_get_status(path)
+				var status := BackgroundLoads.status(path)
 				if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-					ResourceLoader.load_threaded_request(path)
+					BackgroundLoads.request(path)
 					return false
 				if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 					return false
-				_ahead_reads[path] = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+				_ahead_reads[path] = BackgroundLoads.take(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
 			return false
 		if not _dressing.has(path):
 			var scene := BossModel.load_scene(path, false)

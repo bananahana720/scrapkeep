@@ -106,6 +106,8 @@ const SURGE_SCALE := 1.3
 const RECOIL_SCALE := 1.3
 const RECOIL_LIFT := 1.5
 const SKID_KEEP := 0.6
+# The share of gravity left on a rising sail, for a pilot whose own glide meets open sky.
+const SAIL_CLIMB_GRAVITY := 0.6
 
 
 static func apply(kit, state, tuning, intent, aim: Basis, body_state) -> void:
@@ -469,9 +471,15 @@ static func _can_hook(hit: Dictionary, walkable: bool) -> bool:
 
 static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
-	kit.gliding = kit.on(GLIDE) and intent.jump_held and not state.grounded \
-		and state.air_actions <= 0 and v.y < 0.0 and not kit.slamming
+	var opens: bool = v.y < 0.0 or (kit.open_sky and kit.gliding) or kit.climbs_on_sail()
+	kit.gliding = kit.can_glide() and intent.jump_held and not state.grounded \
+		and state.air_actions <= 0 and opens and not kit.slamming
 	if not kit.gliding:
+		return
+	if v.y >= 0.0:
+		if kit.climbs_on_sail():
+			v.y += tuning.f("gravity") * (1.0 - SAIL_CLIMB_GRAVITY) * step
+			body_state.linear_velocity = v
 		return
 	# The engine has already pulled a full step of gravity into the velocity, so hand
 	# part of it back instead of fighting it with an opposing force.

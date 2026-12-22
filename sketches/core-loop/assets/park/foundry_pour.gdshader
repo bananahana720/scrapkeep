@@ -138,8 +138,8 @@ void fragment() {
 	float rim_heat = (1.0 - smoothstep(tear, tear * 2.4, p_big.x)) * pool * open_heat;
 	vec3 edge_glow = vec3(0.55, 0.09, 0.01) * rim_heat * 0.65;
 
-	// While it burns, the crust between the cracks glows too. Black iron is always safe.
-	vec3 skin_glow = brightness * vec3(0.62, 0.085, 0.004) * open_heat * pool * (0.45 + 0.55 * p_big.y) * (1.0 - core_temp);
+	// While it burns, the plates between the cracks glow too. Black iron is always safe.
+	vec3 skin = vec3(0.62, 0.085, 0.004) * open_heat * pool * (0.40 + 0.35 * p_big.y);
 
-	ALBEDO = crust * (1.0 - core_temp * 0.55) + edge_glow + dull_red + skin_glow + brightness * magma * core_temp;
+	ALBEDO = crust * (1.0 - core_temp * 0.55) + edge_glow + dull_red + brightness * (magma * core_temp + skin * (1.0 - core_temp));
 }

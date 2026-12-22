@@ -46,7 +46,7 @@ const TAG_PAD := Vector2(8.0, 4.0)
 const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
-const MOUNT_ROWS := ["ride_sheet", "line_fight"]
+const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 
 var game
 var objective_id := ""
@@ -166,6 +166,8 @@ func targets() -> Array[Dictionary]:
 			out.append_array(marks)
 			if is_instance_valid(flow.warden) and marks.any(func(mark): return mark["at"].is_equal_approx(flow.warden.global_position)):
 				pass
+			elif flow.sealed and not marks.is_empty() and objective_id in Objectives.MACHINE_ROWS:
+				pass
 			elif flow.sealed and is_instance_valid(flow.warden):
 				out.append({"at": flow.warden.global_position, "kind": "warden_engaged", "icon": _glyph("obj_warden")})
 			elif game.beacon != null:
@@ -199,7 +201,7 @@ func targets() -> Array[Dictionary]:
 func _mount_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var warden = game.flow.warden
-	if not engaged or objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
+	if objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
 		return out
 	var driver = warden.get("mount_driver")
 	if driver == null or not driver.has_method("plate_targets"):

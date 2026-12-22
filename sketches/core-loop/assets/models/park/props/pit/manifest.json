@@ -487,12 +487,12 @@
       "res://assets/models/park/props/pit/rock_bucket_a_lod2.glb"
      ],
      "tris": [
-      2808,
-      1404,
-      420
+      888,
+      444,
+      132
      ],
      "radius": 1.514,
-     "height": 2.426
+     "height": 1.56
     },
     "b": {
      "lod": [
@@ -501,12 +501,12 @@
       "res://assets/models/park/props/pit/rock_bucket_b_lod2.glb"
      ],
      "tris": [
-      2916,
-      1458,
-      435
+      1524,
+      762,
+      227
      ],
      "radius": 1.514,
-     "height": 1.406
+     "height": 0.587
     }
    }
   },
@@ -1181,9 +1181,9 @@
       "res://assets/models/park/props/pit/haul_tyre_a_lod2.glb"
      ],
      "tris": [
-      1840,
-      920,
-      276
+      1480,
+      740,
+      222
      ],
      "radius": 2.161,
      "height": 0.923

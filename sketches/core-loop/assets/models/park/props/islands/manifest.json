@@ -46,9 +46,9 @@
       "res://assets/models/park/props/islands/lookout_hut_c_lod2.glb"
      ],
      "tris": [
-      9704,
-      4852,
-      1452
+      7784,
+      3892,
+      1164
      ],
      "radius": 3.451,
      "height": 3.634
@@ -151,12 +151,12 @@
       "res://assets/models/park/props/islands/tram_car_parked_c_lod2.glb"
      ],
      "tris": [
-      13316,
-      6658,
-      1996
+      11396,
+      5698,
+      1708
      ],
      "radius": 4.347,
-     "height": 4.424
+     "height": 4.38
     }
    }
   },
@@ -203,12 +203,12 @@
       "res://assets/models/park/props/islands/net_bundle_c_lod2.glb"
      ],
      "tris": [
-      1836,
-      918,
-      333
+      1052,
+      526,
+      150
      ],
-     "radius": 1.024,
-     "height": 0.849
+     "radius": 0.969,
+     "height": 0.555
     }
    }
   },
@@ -241,11 +241,11 @@
       "res://assets/models/park/props/islands/mender_stool_b_lod2.glb"
      ],
      "tris": [
-      2172,
-      1086,
-      317
+      2004,
+      1002,
+      291
      ],
-     "radius": 1.485,
+     "radius": 1.423,
      "height": 0.826
     },
     "c": {
@@ -306,12 +306,12 @@
       "res://assets/models/park/props/islands/chart_post_c_lod2.glb"
      ],
      "tris": [
-      1492,
-      746,
-      217
+      1324,
+      662,
+      193
      ],
-     "radius": 1.006,
-     "height": 0.835
+     "radius": 0.78,
+     "height": 0.746
     }
    }
   },
@@ -358,12 +358,12 @@
       "res://assets/models/park/props/islands/ore_trolley_c_lod2.glb"
      ],
      "tris": [
-      2804,
-      1402,
-      420
+      2452,
+      1226,
+      368
      ],
-     "radius": 1.534,
-     "height": 1.571
+     "radius": 1.471,
+     "height": 1.567
     }
    }
   },
@@ -410,12 +410,12 @@
       "res://assets/models/park/props/islands/stair_stones_c_lod2.glb"
      ],
      "tris": [
-      2200,
-      1100,
-      324
+      1128,
+      564,
+      162
      ],
-     "radius": 1.351,
-     "height": 0.494
+     "radius": 1.329,
+     "height": 0.194
     }
    }
   },
@@ -706,11 +706,11 @@
       "res://assets/models/park/props/islands/patch_bolt_c_lod2.glb"
      ],
      "tris": [
-      960,
-      480,
-      133
+      652,
+      326,
+      94
      ],
-     "radius": 1.01,
+     "radius": 0.894,
      "height": 0.395
     }
    }
@@ -758,12 +758,12 @@
       "res://assets/models/park/props/islands/stone_scatter_c_lod2.glb"
      ],
      "tris": [
-      848,
-      424,
-      119
+      352,
+      176,
+      64
      ],
-     "radius": 1.464,
-     "height": 0.758
+     "radius": 1.33,
+     "height": 0.366
     }
    }
   }
