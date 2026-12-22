@@ -53,7 +53,11 @@ const MAKER_SLOGANS := {
 	"patch": "Warranty voided in chalk.",
 }
 
+const SLOT := "hud:pickups"
+
 var lines: Array = []
+# The screen's one card slot (screen_busy.gd); a name that cannot show now is not worth waiting for.
+var busy = null
 
 
 static func quip_for(words: String) -> String:
@@ -84,6 +88,10 @@ func _init() -> void:
 
 
 func show_line(words: String, tint: Color, row: int, life: float) -> void:
+	if words.strip_edges() == "":
+		return
+	if busy != null and not busy.claim_note(SLOT):
+		return
 	for line in lines:
 		if int(line[2]) == row:
 			lines.erase(line)
@@ -102,7 +110,13 @@ func layout(size_now: Vector2, rows: int) -> void:
 	position = Vector2(float(UiTokens.GAP_L), bottom.position.y - size.y - float(UiTokens.GAP_S))
 
 
+func _free_slot() -> void:
+	if busy != null:
+		busy.done(SLOT)
+
+
 func clear() -> void:
+	_free_slot()
 	if lines.is_empty():
 		return
 	lines.clear()
@@ -116,6 +130,10 @@ func step(delta: float) -> void:
 	if lines.is_empty():
 		_redraw_accum = 0.0
 		return
+	if busy != null and not busy.holds(SLOT):
+		lines.clear()
+		queue_redraw()
+		return
 	var i := lines.size() - 1
 	while i >= 0:
 		var line: Array = lines[i]
@@ -123,6 +141,8 @@ func step(delta: float) -> void:
 		if float(line[3]) >= float(line[4]):
 			lines.remove_at(i)
 		i -= 1
+	if lines.is_empty():
+		_free_slot()
 	_redraw_accum += delta
 	var redraw_gap := 0.048 if lines.size() > 1 else 0.032
 	if lines.is_empty() or _redraw_accum >= redraw_gap:
@@ -141,7 +161,7 @@ func rect() -> Rect2:
 	var wide := 0.0
 	var rows := 0
 	for line in lines:
-		wide = maxf(wide, font.get_string_size(String(line[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, ceili(FONT * SWELL)).x)
+		wide = maxf(wide, minf(size.x - PLATE_EXTRA, font.get_string_size(String(line[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, ceili(FONT * SWELL)).x))
 		rows = maxi(rows, int(line[2]) + 1)
 	var h := _height(rows)
 	return Rect2(position + Vector2.DOWN * (size.y - h), Vector2(maxf(size.x, wide + PLATE_EXTRA), h))
@@ -187,11 +207,16 @@ func _draw() -> void:
 		var px := int(round(FONT * scale_now))
 		var words := String(line[0])
 		var text_size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+		# A long name shrinks to stay inside its plate.
+		var room := size.x - PLATE_EXTRA
+		if text_size.x > room:
+			px = floori(px * room / text_size.x)
+			text_size = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
 		var at := Vector2(PLATE_PAD_X + PIP_WIDTH + 8.0, base)
 		var tint := UiTokens.lift_contrast(line[1] as Color, keeper_fill, 4.5)
 		var box := Rect2(
 			Vector2(0.0, base - font.get_ascent(px) - PLATE_PAD_Y),
-			Vector2(minf(size.x, text_size.x + PLATE_EXTRA), font.get_height(px) + PLATE_PAD_Y * 2.0)
+			Vector2(text_size.x + PLATE_EXTRA, font.get_height(px) + PLATE_PAD_Y * 2.0)
 		)
 		UiDraw.hand_plate(self, box, UiTokens.Hand.KEEPER, alpha)
 		var fg_alpha := FlashGuard.info(alpha)

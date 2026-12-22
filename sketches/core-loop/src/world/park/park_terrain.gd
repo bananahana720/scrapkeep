@@ -408,6 +408,14 @@ static func patch_noise() -> Texture2D:
 	return _patch_noise
 
 
+static func dress_rock(root: Node) -> void:
+	MaterialSlots.row("ground").park_surface.dress(root)
+
+
+static func dress_secret(root: Node) -> void:
+	MaterialSlots.row("ground").park_surface.dress_secret(root)
+
+
 static func dress_floor(render: Node3D, id: String) -> void:
 	var row: Dictionary = FLOOR_PATCHES.get(id, {})
 	var ground: Dictionary = row.get("ground", {})

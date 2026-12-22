@@ -8,7 +8,8 @@ extends SceneTree
 # a -col mesh except the Eye's arch and the spillway portal, and no shell ever does.
 # (b) Placed through park_recipes.gd place_row with the real baked ground (assets/park/park_dam/ground.bin read as terrain.gd
 # _grid_height reads it), every drawn vertex, triangle centre and edge midpoint of a drape's base and both shells stands
-# between 0 and FLUSH (0.12 m) over the ground under it. The arch meshes (`<id>_arch`) are the two exceptions.
+# between 0 and FLUSH (0.12 m) over the ground under it. The arch meshes (`<id>_arch`) are two exceptions; the third is the
+#     start deck's haunch, which has no collider and so must stay in the deck's back corner, off the run (g).
 # (c) The node of a dressed row stands at the height of the greybox stand-in it replaces (seat(): ground less the row's own
 # stamp's raise, rounded to 0.01 m), and its ride sensor is the same box at the same place.
 # (d) The Eye's arch clears the ramp floor by 18 m everywhere over the ramp's footprint and stands on the two fins outside the
@@ -41,6 +42,10 @@ const GATES := ["dam_survey_gate_red", "dam_survey_gate_blue", "dam_survey_bench
 const GATE_ROWS := 0
 const BENCHMARK := "dam_survey_benchmark"
 const DRESSED_COUNT := 38
+const HAUNCH := "dam_intake_deck_haunch"
+# The run leaves the deck towards +z along x = 128: the haunch keeps this far east of that line and behind this z.
+const HAUNCH_WEST_X := 138.0
+const HAUNCH_SOUTH_Z := -470.0
 const EYE_CLEAR_M := 18.0
 const PORTAL_CLEAR_M := 10.0
 const SEAT_TOL := 0.0101
@@ -100,6 +105,7 @@ func _run() -> void:
 	_check_eye(rows, ground)
 	_check_portal(rows, ground)
 	_check_overlaps(dressed, ground)
+	_check_haunch(rows["intake_deck"], ground)
 	# Planted stale cases.
 	var plant: Dictionary = (rows["the_eye"] as Dictionary).duplicate(true)
 	plant.erase("fit")
@@ -162,6 +168,23 @@ func _check_files(id: String, budget: String, row_recipe: bool) -> void:
 
 # A placed row's misses: node height against the greybox stand-in's seat, the ride sensor, and every sample of every drawn
 # view against the ground. lift raises every sample (a planted stale vertex).
+# (g) The haunch has no collider, so none of it may stand where the ball runs.
+func _check_haunch(row: Dictionary, ground: Callable) -> void:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var node := ParkRecipes.place_row(row, holder, ground, func(_kind: String, _at: Vector3) -> void: pass)
+	var view := node.find_child(HAUNCH, true, false) as MeshInstance3D
+	if _t.check("(g) the start deck's back corner has its haunch", view != null and view.mesh != null):
+		var box := node.transform * (view.transform * view.mesh.get_aabb())
+		_t.check("(g) the haunch stays in the back corner", _haunch_in_corner(box), str(box))
+		_t.check("(g) a haunch moved 6 m out onto the deck turns the check red", not _haunch_in_corner(AABB(box.position + Vector3(-6, 0, 6), box.size)))
+	holder.free()
+
+
+func _haunch_in_corner(box: AABB) -> bool:
+	return box.position.x >= HAUNCH_WEST_X and box.end.z <= HAUNCH_SOUTH_Z
+
+
 # The baked ground round the gate at its reach, against the cairn's foot: never under it, at most 2 x GATE_SINK over.
 func _summit_misses(row: Dictionary, ground: Callable) -> Array:
 	var misses: Array = []
@@ -212,7 +235,7 @@ func row_misses(row: Dictionary, ground: Callable, lift: float) -> Dictionary:
 			misses.append("place: a dressed row keeps its greybox")
 		for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 			var vname := String(view.name)
-			if view.mesh == null or vname.ends_with(ParkRecipes.COL_SUFFIX) or vname.ends_with("_arch"):
+			if view.mesh == null or vname.ends_with(ParkRecipes.COL_SUFFIX) or vname.ends_with("_arch") or vname == HAUNCH:
 				continue
 			for s in view.mesh.get_surface_count():
 				var arrays := view.mesh.surface_get_arrays(s)

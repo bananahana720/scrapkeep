@@ -15,11 +15,8 @@ uniform float fade_end = 0.5;
 uniform float braid_uv_scale = 0.45;
 uniform float braid_strength = 0.78;
 uniform float normal_depth = 0.95;
-uniform vec3 shadow_cool_tint : source_color = vec3(0.32, 0.50, 0.72);
-uniform vec3 key_dir = vec3(0.38, 0.68, -0.62);
 
 varying vec3 world_at;
-varying vec3 world_nrm;
 varying float sag_bowl;
 
 // World X/Z, downward deflection, radius. One independent value per 32 m batch.
@@ -43,7 +40,6 @@ void vertex() {
 		* (world.xz - catch_point.xy) / max(catch_point.w * catch_point.w, 0.0001);
 	NORMAL = normalize(vec3(NORMAL.x - slope.x * NORMAL.y, NORMAL.y, NORMAL.z - slope.y * NORMAL.y));
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
@@ -58,7 +54,6 @@ void fragment() {
 	vec3 base_col = COLOR.rgb * cord_tint.rgb;
 	base_col *= mix(vec3(1.0), clamp(braid_col * 1.18, vec3(0.45), vec3(1.22)), braid_strength * grain_fade);
 	base_col *= 1.0 - sag_bowl * 0.16;
-	base_col = env_cool_shadow_tint(base_col, normalize(world_nrm), key_dir, shadow_cool_tint, 0.24);
 	ALBEDO = base_col;
 
 	NORMAL_MAP = texture(net_braid_normal, braid_uv).rgb;

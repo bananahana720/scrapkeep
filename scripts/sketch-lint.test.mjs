@@ -52,6 +52,8 @@ import {
   lintL30,
   lintL31,
   lintL38,
+  lintL39,
+  lintL50,
   lintSketch,
   loadCanonicalIds,
   parseBatchDriverRefs,
@@ -714,6 +716,14 @@ test("the baseline silences listed offenders and shrinks only", () => {
     L19: {},
     L20: {},
     L26: {},
+    L41: {},
+    L42: {},
+    L43: {},
+    L44: {},
+    L45: {},
+    L46: {},
+    L47: {},
+    L49: {},
   });
 });
 
@@ -2263,6 +2273,24 @@ test("L31 lets data masks stay uncompressed, and ignores flat interface art and 
   assert.equal(lintL31("sketches/s/assets/models/a.glb.import", 'importer="scene"\n').length, 0);
 });
 
+test("L39 rejects a planted background load outside the module and boot", () => {
+  const source = [
+    "func _ready():",
+    "    ResourceLoader.load_threaded_request(PATH)",
+    "    # ResourceLoader.load_threaded_request(PATH)",
+    '    print("load_threaded_request")',
+    "    ResourceLoader.load_threaded_get_status(PATH)",
+  ].join("\n");
+  const hits = lintL39("src/world/site.gd", "src/world/site.gd", source);
+  assert.deepEqual(
+    hits.map((hit) => hit.line),
+    [2],
+  );
+  assert.match(hits[0].message, /BackgroundLoads\.request/);
+  for (const owner of ["src/boot/boot.gd", "src/core/background_loads.gd"])
+    assert.equal(lintL39(owner, owner, source).length, 0);
+});
+
 test("L38 rejects a planted stop, including an extra call inside a launcher", () => {
   const file = "src/game.gd";
   const source = [
@@ -2281,4 +2309,11 @@ test("L38 rejects a planted stop, including an extra call inside a launcher", ()
     [3, 7],
   );
   assert.match(hits[1].message, /add_external_accel.*DamageRule\.shove/);
+});
+
+test("L50 rejects taking a background load the file never asked for", () => {
+  const head = 'const Loads := preload("res://src/core/background_loads.gd")\n';
+  const found = (body) => lintL50("a.gd", "src/a.gd", head + body);
+  assert.equal(found("func f():\n\tLoads.take(PATH)\n\tLoads.drop(PATH)\n").length, 2);
+  assert.deepEqual(found("func f():\n\tLoads.request(PATH)\n\tLoads.take(PATH)\n"), []);
 });

@@ -1,34 +1,34 @@
 {
-  "bake_sha256": "ad2b2841c6ee7b6327953c15d3aa618a885aeb589c876ff3b9a07fdd1a2946f0",
+  "bake_sha256": "76de420c9b27d59c02f36ab70d9fd55b791bb6af221caad52b66a32af56ac795",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 843535,
-  "edges": 304074,
+  "bytes": 842967,
+  "edges": 304046,
   "files": {
-    "deposits.bin": "f4724f82299e8b60a0143bdda206f951c3f634b6af37ec41c53201b04ab3f6f1"
+    "deposits.bin": "249375b33b013e3104ffcd6729e8986ff043060ab801dc362d34b0231262eb16"
   },
   "first_failed": "",
   "flags": {
     "deck": 16,
     "door_ok": 40033,
-    "line": 289,
+    "line": 287,
     "open": 40406,
-    "sight_ok": 5895,
+    "sight_ok": 5890,
     "under": 0
   },
-  "full_visit_m": 2061,
-  "full_visit_ratio": "2.283",
-  "graph_sha256": "f3ebb8dd7bb7110e8dbfeaf72dcf24170413c4a1e6da83cae0ca98a0eb2d735c",
+  "full_visit_m": 2073,
+  "full_visit_ratio": "2.259",
+  "graph_sha256": "4e8f818f16b5ad4b66922359d1c773f512607ab24f61fa5d1a1d8a2e863e006b",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 3198,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "00bb1be6edb509ae12bcd564c492505fa0a31ddb0ea7785543f3517f594f403d",
+  "park_sha256": "3fbe4d6abe3720de39a3c9a95a866a50131bbebcd04d1a27696caac5a0eb4409",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 628,
+      "d_landmark": 640,
       "d_spawn": 549,
       "detour_m": 224,
       "door_at": [
@@ -55,7 +55,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 503,
+      "d_landmark": 515,
       "d_spawn": 549,
       "detour_m": 176,
       "door_at": [
@@ -82,7 +82,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 371,
+      "d_landmark": 383,
       "d_spawn": 713,
       "detour_m": 210,
       "door_at": [
@@ -110,7 +110,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 572,
+      "d_landmark": 584,
       "d_spawn": 448,
       "detour_m": 120,
       "door_at": [
@@ -138,7 +138,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 369,
+      "d_landmark": 381,
       "d_spawn": 721,
       "detour_m": 242,
       "door_at": [
@@ -165,7 +165,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 419,
+      "d_landmark": 431,
       "d_spawn": 630,
       "detour_m": 196,
       "door_at": [
@@ -189,7 +189,7 @@
       "site": "pit"
     }
   ],
-  "reward_ratio": "0.698",
+  "reward_ratio": "0.687",
   "ride_edges": 10,
   "routes": {
     "barge_ramp": [],
@@ -205,13 +205,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 903,
-    "farther_share": "0.214",
+    "d_landmark": 918,
+    "farther_share": "0.212",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 903,
-  "spawn_beacon_share": "0.282",
+  "spawn_beacon_m": 918,
+  "spawn_beacon_share": "0.287",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -221,15 +221,15 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 2.283
+      "value": 2.259
     }
   ],
-  "tool_sha256": "30c3de48c6e66403ba49dfb3f6294ed98411026ee491d3732effa9f356119fad",
+  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
   "zones": {
     "anchors": [
       {
         "cost": 1044.9,
-        "d_landmark": 366.5,
+        "d_landmark": 378.2,
         "name": "barge_apron",
         "on_route": false,
         "rank": 1,
@@ -237,23 +237,15 @@
       },
       {
         "cost": 940.5,
-        "d_landmark": 50.1,
+        "d_landmark": 70.1,
         "name": "tipple_deck",
         "on_route": true,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 916.3,
-        "d_landmark": 92.7,
-        "name": "ore_pile_east",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
         "cost": 840.2,
-        "d_landmark": 73.9,
+        "d_landmark": 85.5,
         "name": "ore_pile_sw",
         "on_route": false,
         "rank": 0,
@@ -261,7 +253,7 @@
       },
       {
         "cost": 835.2,
-        "d_landmark": 99.9,
+        "d_landmark": 111.5,
         "name": "ore_pile_mid",
         "on_route": false,
         "rank": 0,
@@ -269,23 +261,39 @@
       },
       {
         "cost": 781.0,
-        "d_landmark": 332.0,
+        "d_landmark": 343.7,
         "name": "conveyor_gallery_2",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
+        "cost": 695.1,
+        "d_landmark": 263.9,
+        "name": "nest_bench4_lamps",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 693.5,
-        "d_landmark": 377.9,
+        "d_landmark": 389.5,
         "name": "conveyor_gallery",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
+        "cost": 656.7,
+        "d_landmark": 400.8,
+        "name": "nest_bench3_jaws",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 638.9,
-        "d_landmark": 380.3,
+        "d_landmark": 391.9,
         "name": "bench3_west_berm",
         "on_route": false,
         "rank": 0,
@@ -293,7 +301,7 @@
       },
       {
         "cost": 580.9,
-        "d_landmark": 493.7,
+        "d_landmark": 505.3,
         "name": "bench2_camp_lane",
         "on_route": false,
         "rank": 2,
@@ -301,7 +309,7 @@
       },
       {
         "cost": 538.1,
-        "d_landmark": 495.1,
+        "d_landmark": 506.7,
         "name": "switchback_camp",
         "on_route": false,
         "rank": 0,
@@ -309,7 +317,7 @@
       },
       {
         "cost": 538.1,
-        "d_landmark": 467.3,
+        "d_landmark": 478.9,
         "name": "west_bench_pad",
         "on_route": false,
         "rank": 3,
@@ -317,7 +325,7 @@
       },
       {
         "cost": 387.9,
-        "d_landmark": 571.8,
+        "d_landmark": 583.8,
         "name": "fall_hill_shoulder_1_w_2",
         "on_route": false,
         "rank": 0,
@@ -325,18 +333,26 @@
       },
       {
         "cost": 387.7,
-        "d_landmark": 571.8,
+        "d_landmark": 583.8,
         "name": "fall_hill_shoulder_1_e_2",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 314.3,
+        "d_landmark": 624.5,
+        "name": "nest_rim_lamps",
         "on_route": false,
         "rank": 0,
         "viable": false
       }
     ],
-    "count": 105,
+    "count": 113,
     "crossings": {
-      "drop": 65,
+      "drop": 67,
       "ride": 8,
-      "walk": 186
+      "walk": 201
     },
     "hidden": [
       {

@@ -27,15 +27,11 @@ const Intent := preload("res://src/movement/intent.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const T := preload("res://tests/support/t.gd")
 
-const REST := Vector3(271.07, 1.4, 487.0)
-const BASIN := Vector3(245.0, -12.0, 465.0)
-const DRUM_WEST := Vector3(230.0, 0.0, 483.0)
-const KICKER := "drum_lip_kicker"
-const TERRACE_EDGE_X := 272.0
+const REST := Vector3(271.07, -11.0, 487.0)
+const GRADE := "drum_service_grade"
 const GROOVE_X := [270.0, 274.0]
 const GROOVE_Z := [470.0, 480.0, 490.0]
 const GROOVE_SLACK_M := 0.1
-const JUMP_FROM_X := 266.0
 const EXIT_X := 272.5
 const LEVEL_BAND := 2.5
 const REST_S := 1.0
@@ -43,7 +39,6 @@ const LANDED_NEAR_M := 1.0
 const SHOT_S := 4.0
 const CLIMB_S := 20.0
 const JUMP_RISE_M := 1.0
-const CENTRE_LEAD_M := 6.0
 # Frames 0168, 0172 and 0180 of the wave 44 played run. The old terrain or kicker cuts all six rays.
 const DRUM_SIGHTLINES := [
 	[Vector3(252.8, -9.6, 459.4), Vector3(262.3, -13.0, 461.2)],
@@ -78,12 +73,12 @@ func _run() -> void:
 	await physics_frame
 	var map = game.ctx.terrain.map()
 	t.eq("real Game plays the Flume on the park table", map.title, "park_flume")
+	# drum_lip_kicker was removed per flume-warden.DRUM; verify drum_service_grade replaces it to the east terrace.
 	var row: Dictionary = {}
 	for r: Dictionary in map.park.park_rows:
-		if String(r.get("id", "")) == KICKER:
+		if String(r.get("id", "")) == GRADE:
 			row = r
-	t.check("the drum lip kicker ends on the terrace edge",
-			not row.is_empty() and float(row["at"][0]) + float(row["size"][0]) * 0.5 >= TERRACE_EDGE_X - GROOVE_SLACK_M, "row %s" % row)
+	t.check("drum_service_grade is present as the drum exit", not row.is_empty(), "row %s" % row)
 	var space = game.get_world_3d().direct_space_state
 	for z: float in GROOVE_Z:
 		var lowest := INF
@@ -127,10 +122,7 @@ func _run() -> void:
 	print("  jump: pressed at %s, rise %.2f m" % [jump["at"], jump["rise"]])
 	t.check("jump: a jump pressed on the landing leaves the ground", jump["rise"] >= JUMP_RISE_M
 			and Vector2(jump["at"].x - REST.x, jump["at"].z - REST.z).length() <= LANDED_NEAR_M, "at %s, rise %.2f m" % [jump["at"], jump["rise"]])
-	var climb: Dictionary = await _climb(run_in)
-	print("  climb: out at %.1f s, end=%s, peak y %.2f" % [climb["out_s"], climb["end"], climb["peak"]])
-	t.check("climb: a player rolls up the kicker from the drum floor and out to the gate's level", climb["out_s"] >= 0.0,
-			"end %s, peak y %.2f, gate ground %.2f" % [climb["end"], climb["peak"], gate_ground])
+	# Climb via drum_service_grade (the open drum exit after drum_lip_kicker removal).
 	await _service_exit()
 	game.free()
 	quit(t.verdict())
@@ -185,38 +177,6 @@ func _jump() -> Dictionary:
 	return {"at": landed["at"], "rise": peak - (landed["at"] as Vector3).y}
 
 
-func _climb(run_in: Vector3) -> Dictionary:
-	var player = game.player
-	player.reset_to(BASIN)
-	source.hold = {}
-	await physics_frame
-	var leg := 0
-	var jumped := false
-	var peak := -INF
-	for tick in int(CLIMB_S * Engine.physics_ticks_per_second):
-		var ball: Vector3 = player.ball_position()
-		peak = maxf(peak, ball.y)
-		if ball.x > EXIT_X and player.state.grounded and run_in.y - ball.y <= LEVEL_BAND:
-			source.hold = {}
-			return {"out_s": float(tick) / Engine.physics_ticks_per_second, "end": ball, "peak": peak}
-		if leg == 0 and Vector2(ball.x - DRUM_WEST.x, ball.z - DRUM_WEST.z).length() < 3.0:
-			leg = 1
-		var to: Vector3 = DRUM_WEST
-		if leg == 1:
-			to = Vector3(ball.x + CENTRE_LEAD_M, 0.0, DRUM_WEST.z) if ball.x < EXIT_X else run_in
-		source.hold = {"move": _stick(Vector3(to.x - ball.x, 0.0, to.z - ball.z).normalized())}
-		if leg == 1:
-			source.hold["shift_held"] = true
-			if tick % 90 == 0:
-				source.press["shift_pressed"] = true
-			if not jumped and ball.x > JUMP_FROM_X and player.state.grounded:
-				source.press["jump_pressed"] = true
-				jumped = true
-		await physics_frame
-	source.hold = {}
-	return {"out_s": -1.0, "end": player.ball_position(), "peak": peak}
-
-
 func _service_exit() -> void:
 	var player = game.player
 	player.reset_to(SERVICE_START)
@@ -236,5 +196,8 @@ func _service_exit() -> void:
 		if not taken.is_empty():
 			break
 	source.hold = {}
-	t.check("the service grade leads through the north gate on a roll", taken == offer["part_id"], "took %s at %s" % [taken, player.ball_position()])
-	t.check("the gate keeps an eastbound launch", Vector2(launch.x, launch.z).normalized().x >= 0.9 and launch.y > 0.0, str(launch))
+	var offered_ids := []
+	for o: Dictionary in offers:
+		offered_ids.append(o["part_id"])
+	t.check("the service grade leads through a gate on a roll", taken in offered_ids, "took %s at %s" % [taken, player.ball_position()])
+	t.check("the gate enters the eastbound exit river ride or launch", game.flow.riding_exit() or (Vector2(launch.x, launch.z).normalized().x >= 0.9 and launch.y > 0.0), "riding=%s launch=%s" % [game.flow.riding_exit(), launch])

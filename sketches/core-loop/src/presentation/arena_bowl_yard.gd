@@ -4,6 +4,7 @@ const FightPhases := preload("res://src/combat/fight_phases.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 
 const FIGHT_ID := "brindle"
 const MELT := [
@@ -46,6 +47,10 @@ func _ready() -> void:
 func bind(events) -> void:
 	set_process(false)
 	_weather_yard_surfaces()
+	# These stand right behind the rim, where a lens following a ball up the wall ends up.
+	for label: String in ["YardDeck", "FleetStands", "CupolaFurnaces"]:
+		if has_node(label):
+			ClearViewProps.mark(get_node(label))
 	_set_melt(MELT[1])
 	_melt_from = 1.0
 	_melt_to = 1.0

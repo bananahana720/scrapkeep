@@ -93,10 +93,6 @@ void fragment() {
 	float stepped = mix(plate_val, floor(plate_val * 4.0) / 3.0, 0.55);
 	vec3 crust = mix(grit_dark, grit_light, stepped);
 
-	// Crisp dark hand-inked bevel flanking each volcanic crack
-	float ink_ring = (1.0 - smoothstep(0.05, 0.17, v_main.x)) * aa_fade;
-	crust = env_apply_ink_seam(crust, vec3(0.025, 0.03, 0.038), ink_ring * 0.82);
-
 	// Two-tier molten amber-gold fractures: calm dark basalt crust at glow=0, blazing branching veins at glow->1
 	float main_w = mix(0.036, 0.165, g_lvl);
 	float fw_m = max(fwidth(v_main.x), 0.004);
