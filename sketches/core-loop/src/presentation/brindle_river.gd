@@ -5,6 +5,7 @@ const Fx := preload("res://src/presentation/fx_library.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
+const Parts := preload("res://src/presentation/brindle_parts.gd")
 const Perch := preload("res://src/presentation/brindle_perch.gd")
 var chair := Perch.new()
 var _river: Array[MeshInstance3D] = []
@@ -61,6 +62,10 @@ func build(arena: Node3D) -> void:
 		arc.name = "Tailwater%d" % i
 		arc.hide()
 		_river.append(arc)
+
+
+func dress_part(model: Node3D) -> void:
+	Parts.dress(model)
 
 
 func fit(mouth: Node3D, vents: Array[Node3D]) -> void:

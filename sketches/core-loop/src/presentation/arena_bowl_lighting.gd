@@ -31,7 +31,7 @@ func mount(mouth: Node3D) -> void:
 	var core := SurfaceTool.new()
 	core.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 32:
-		for corner in [i, i + 1]:
+		for corner: int in [i, i + 1]:
 			var a := TAU * corner / 32.0
 			core.add_vertex(Vector3(cos(a) * 1.95, 0, sin(a) * 1.95))
 		core.add_vertex(Vector3(0, -0.7, 0))

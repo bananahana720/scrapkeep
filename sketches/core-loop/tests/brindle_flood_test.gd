@@ -116,7 +116,8 @@ func _escape(hz: int, speed: int, mode: String) -> void:
 		if mode == "steer":
 			_source.hold = {"move": Vector2.LEFT}
 		elif mode == "brake":
-			_source.hold = {"brake_held": true}
+			# Scrub speed, then let gravity roll the ball into the water.
+			_source.hold = {"brake_held": frame < hz * 0.8}
 		elif frame == int(2.22 * hz):
 			_source.press = {"jump_pressed": true}
 		await physics_frame

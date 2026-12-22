@@ -4,7 +4,6 @@ signal struck(part: String, broken: bool)
 
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
-const Parts := preload("res://src/presentation/brindle_parts.gd")
 const JIB := preload("res://assets/models/world_one/fd_jib_fallen.glb")
 const VALVE := preload("res://assets/models/world_one/fd_valve_wheel.glb")
 const SCOOTER := preload("res://assets/models/world_one/fd_scooter.glb")
@@ -42,6 +41,7 @@ var _wheels: Array[Node3D] = []
 
 
 func build(arena, ship, ctx, burst: Callable) -> void:
+	_river = arena.get_node_or_null("RiverIntake")
 	_burst = burst
 	name = "RiverWorks"
 	arena.add_child(self)
@@ -50,10 +50,10 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	for i in 2:
 		var bundle := Load.new()
 		add_child(bundle)
-		bundle.build(ctx.events)
+		bundle.build(ctx.events, _river.dress_part if _river != null else Callable())
 		loads.append(bundle)
 	for degrees in arena.VENT_ANGLES:
-		var vent := Parts.mount(self, VALVE)
+		var vent := _mount(self, VALVE)
 		vent.name = "Quench"
 		vent.global_position = arena.point_at(deg_to_rad(degrees), arena.VENT_R, 2.5)
 		var axis := (vent.global_position - global_position).slide(Vector3.UP).normalized()
@@ -67,13 +67,20 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	_lighting = arena.get_node_or_null("BowlLighting")
 	if _lighting != null:
 		_lighting.mount(_mouth)
-	_river = arena.get_node_or_null("RiverIntake")
 	if _river != null:
 		_river.fit(_mouth, vents)
 	_sight = View.new()
 	_sight.name = "Sightline"
 	add_child(_sight)
 	_sight.bind(arena, ctx.player, ship)
+
+
+func _mount(host: Node3D, scene: PackedScene) -> Node3D:
+	var model := scene.instantiate() as Node3D
+	if _river != null:
+		_river.dress_part(model)
+	host.add_child(model)
+	return model
 
 
 func enter(phase: int) -> void:
@@ -218,7 +225,7 @@ func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
 		body.mesh = craft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
 		body.material_override = Palette.solid(Palette.BRASS)
 		scooter.add_child(body)
-	var model := Parts.mount(carrier, SCOOTER)
+	var model := _mount(carrier, SCOOTER)
 	model.position.y = -0.7
 	for id in ["Wheel_F", "Wheel_R"]:
 		_wheels.append(model.find_child(id, true, false))
@@ -347,7 +354,10 @@ static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
 	# Boost out early, then coast down to the locked landing spot.
 	var arc := 4.0 * f * (1.0 - f)
 	var at := origin.lerp(to, f + 0.16 * arc)
-	at.y = maxf(arena.ground(at) + 0.7, lerpf(origin.y, to.y, f) + 1.25 * arc)
+	# Start exactly on the hanging seat. Raising the whole scooter to
+	# clear the outer bank on frame one throws the cap out of view.
+	var height := lerpf(origin.y, to.y, f) + 0.85 * arc
+	at.y = lerpf(height, maxf(arena.ground(at) + 0.7, height), smoothstep(0.0, 0.28, f))
 	return at
 
 
@@ -372,7 +382,7 @@ func drop_booms(ship: Node3D) -> void:
 	for i in loads.size():
 		if loads[i].stolen == 0:
 			continue
-		var jib := Parts.mount(self, JIB)
+		var jib := _mount(self, JIB)
 		var at: Vector3 = ship.magnets[i].global_position
 		var out := ship.global_position.direction_to(at).slide(Vector3.UP).normalized()
 		jib.global_transform = Transform3D(Basis.looking_at(out), at)

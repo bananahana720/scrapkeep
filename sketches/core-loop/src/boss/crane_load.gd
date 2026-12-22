@@ -1,7 +1,6 @@
 extends AnimatableBody3D
 
 const Augments := preload("res://src/movement/augments.gd")
-const Parts := preload("res://src/presentation/brindle_parts.gd")
 const BUNDLE := preload("res://assets/models/world_one/fd_bundle.glb")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -33,7 +32,7 @@ func _line_changed(state: String, target: Node3D, _at: Vector3, _cause: String) 
 		_released = true
 
 
-func build(events) -> void:
+func build(events, dress := Callable()) -> void:
 	events.line_state_changed.connect(_line_changed)
 	name = "StolenArmour"
 	sync_to_physics = false
@@ -46,7 +45,10 @@ func build(events) -> void:
 	sphere.radius = HANDLE_RADIUS
 	bite.shape = sphere
 	add_child(bite)
-	_bundle = Parts.mount(self, BUNDLE)
+	_bundle = BUNDLE.instantiate()
+	if dress.is_valid():
+		dress.call(_bundle)
+	add_child(_bundle)
 	var eye := _bundle.find_child("Eye", true, false) as MeshInstance3D
 	eye.material_override = Palette.unshaded(Palette.ARC)
 	_lash = MeshInstance3D.new()
