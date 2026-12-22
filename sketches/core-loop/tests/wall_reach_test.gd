@@ -60,11 +60,22 @@ func _run() -> void:
 	world.add_child(bolt)
 	_up_the_wall("bolt from the sky", bolt, canyon, 0.0, [true, true, true, true])
 
-	var hill: Node3D = Telegraph.ring(world, canyon, Threat.Type.INSTANT, Vector3(-2.0, 0.0, 0.0), 12.0)
-	var crest := Vector3(-12.0, canyon.height(-12.0, 0.0) + Tuning.RADIUS, 0.0)
-	t.check("a hill 4 m above the blow's floor is still floor", canyon.height(-12.0, 0.0) > Reach.CLIMB_M
-		and hill.contains(crest))
+	# A mark at the foot of a slope lies up it: a slope is floor, however high it goes.
+	var at_foot: Node3D = Telegraph.ring(world, canyon, Threat.Type.INSTANT, Vector3(-3.0, 0.0, 60.0), 12.0)
+	_up_the_slope("ring at the foot of a slope", at_foot, canyon, 60.0)
+	var up_it: Node3D = Telegraph.lane(world, canyon, Threat.Type.LANE, Vector3(2.0, 0.0, 90.0), Vector3.LEFT, 18.0, 8.0)
+	_up_the_slope("street up a slope", up_it, canyon, 90.0)
 	quit(t.verdict())
+
+
+func _up_the_slope(name: String, mark: Node3D, canyon: Canyon, z: float) -> void:
+	mark.set_progress(0.5)
+	for up: float in [0.0, 1.5, 3.0, 5.0]:
+		var x := -4.0 - up / 0.55
+		var at := Vector3(x, canyon.height(x, z) + Tuning.RADIUS, z)
+		var where := "%s, %s m up the slope: " % [name, up]
+		t.check(where + "the hit", mark.contains(at))
+		t.check(where + "the mark shows it", _lit(mark.light(), canyon, at))
 
 
 # The ball's centre when it rolls on the wall `up` metres above the floor.

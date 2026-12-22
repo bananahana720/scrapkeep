@@ -11,8 +11,14 @@ render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_fro
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec3 ink : source_color = vec3(0.09, 0.07, 0.07);
 global uniform vec4 horde_sight_ball;
-// Metres a wall takes the light above the floor, and how upright a wall is (src/combat/reach.gd).
-uniform vec2 climb = vec2(2.0, 0.766);
+// Up a wall (src/combat/reach.gd): metres above the floor the light reaches, how upright a wall
+// is, and metres it is filled.
+uniform vec3 climb = vec3(2.0, 0.766, 0.3);
+// Up a wall only, metres from the camera: closer than x the filling is faint, beyond y it is
+// whole. What lies on the ground never fades: that is where the player stands in it.
+uniform vec2 near_fill = vec2(7.0, 14.0);
+// What is left of the filling up close.
+uniform float near_fill_left = 0.15;
 
 // xyz the zone's origin; w 0 for a disc or slice, 1 for a street.
 instance uniform vec4 origin;
@@ -79,14 +85,20 @@ void fragment() {
 	// Derivatives are taken before any discard: a neighbour pixel must still have run them.
 	vec3 face = cross(dFdx(at), dFdy(at));
 	float px = clamp(fwidth(d), 0.002, 0.6);
+	float rise_px = clamp(fwidth(at.y), 0.002, 0.6);
 
 	float height = at.y - origin.y - dot(slope, p);
 	if (depth <= 0.0 || height < band.x || height > band.y || d > 0.4) {
 		discard;
 	}
 	vec4 ball = horde_sight_ball;
-	if (ball.w > 0.0 && at.y > ball.y - 0.8 * ball.w && distance(at, ball.xyz) < 1.45 * ball.w) {
-		discard;
+	// Not on the ball itself: its hull, and what it carries above its middle. The ground under and
+	// beside it stays lit, and the glass is drawn over the mark (ball_looks.gd).
+	if (ball.w > 0.0) {
+		float out_m = distance(at, ball.xyz) / ball.w;
+		if ((at.y > ball.y - 0.9 * ball.w && out_m < 1.1) || (at.y > ball.y - 0.2 * ball.w && out_m < 1.5)) {
+			discard;
+		}
 	}
 	if ((open_bits.x | open_bits.y) != 0u && origin.w < 0.5) {
 		int segment = int(mod(atan(p.y, p.x), TAU) / TAU * 48.0) % 48;
@@ -100,7 +112,8 @@ void fragment() {
 		face = -face;
 	}
 	// A wall takes the light only as high as the blow reaches up it.
-	if (face.y < climb.y && at.y - floor_under(p) > climb.x) {
+	float over = at.y - floor_under(p);
+	if (face.y < climb.y && over > climb.x) {
 		discard;
 	}
 	// Surfaces that face up, to about 83 degrees from level: floors, banks and ridable walls,
@@ -135,7 +148,38 @@ void fragment() {
 
 	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w);
 	float a = max(light.x, light.y);
-	float lens = smoothstep(1.0, 3.0, -v.z / v.w);
-	ALBEDO = mix(tone.rgb, ink, clamp((light.y - light.x) / max(a, 0.001), 0.0, 1.0));
+	float away = -v.z / v.w;
+	// Only what stands up between the camera and the ball may thin: the mark up a wall. Its
+	// outline, advancing front and travelling ring or spoke stay.
+	bool standing = face.y < climb.y && (ball.w <= 0.0 || away < distance(CAMERA_POSITION_WORLD, ball.xyz));
+	float lens = standing ? smoothstep(1.0, 3.0, away) : 1.0;
+	float line_w = max(band.w, 1.6 * px);
+	float told = smoothstep(-line_w - 2.0 * px, -line_w, d);
+	if (u < 1.5 && fill.x > 0.0 && fill.x < 1.0) {
+		told = max(told, 1.0 - smoothstep(0.12, 0.12 + 2.0 * px, abs(u - fill.x) * span));
+	}
+	if (kind == RING_FRONT || kind == SWEEP) {
+		told = max(told, 1.0 - smoothstep(-px, px, front));
+	}
+	if (standing) {
+		a *= mix(mix(near_fill_left, 1.0, smoothstep(near_fill.x, near_fill.y, away)), 1.0, told);
+	}
+	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);
+	// Above a hand's breadth up a wall: no filling, only the outline and a line where the reach
+	// ends, so the wall says "up to here". A travelling ring or spoke still shows where it is.
+	if (face.y < climb.y && over > climb.z) {
+		float outline = smoothstep(-line_w - 2.0 * px, -line_w, d);
+		if (kind == RING_FRONT || kind == SWEEP) {
+			outline = max(outline, 1.0 - smoothstep(-px, px, front));
+		}
+		float lip = max(band.w, 1.6 * rise_px);
+		float top = (1.0 - smoothstep(-px, px, d)) * smoothstep(climb.x - lip - rise_px, climb.x - lip, over) * 0.95;
+		a *= outline;
+		if (top > a) {
+			a = top;
+			inky = 0.0;
+		}
+	}
+	ALBEDO = mix(tone.rgb, ink, inky);
 	ALPHA = a * lie * tone.a * fill.w * lens;
 }

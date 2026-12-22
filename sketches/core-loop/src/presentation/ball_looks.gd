@@ -31,6 +31,7 @@ static var _shaders := {}
 static var _platings := {}
 static var _inside := {}
 static var _enamels := {}
+const CANOPY_PRIORITY := 43
 static var _canopy_material: ShaderMaterial
 
 
@@ -592,6 +593,9 @@ static func _canopy() -> ShaderMaterial:
 	if _canopy_material == null:
 		_canopy_material = ShaderMaterial.new()
 		_canopy_material.shader = CANOPY_SHADER_RES
+		# The glass lies over the ground warnings (threat_grammar.gd PRIORITY), so a mark seen
+		# through the ball never clouds it.
+		_canopy_material.render_priority = CANOPY_PRIORITY
 	return _canopy_material
 
 
