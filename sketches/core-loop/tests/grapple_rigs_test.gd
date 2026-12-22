@@ -448,6 +448,11 @@ func _check_cast(rate: int) -> void:
 	events.line_state_changed.emit("locked", null, contact, "")
 	view.step(delta)
 	t.check("%d Hz centred lock" % rate, view.brackets.visible and view.brackets.mesh.get_aabb().get_center().is_equal_approx(socket))
+	stub.kit.aim = {"state": Augments.AIM_REACH, "point": contact}
+	view.step(delta)
+	t.check("%d Hz a bare wall is marked by its ring alone, not a second cage" % rate, not view.brackets.visible)
+	stub.kit.aim = {"state": Augments.AIM_REACH, "point": contact, "socket": socket}
+	view.step(delta)
 	Augments.attach(stub.kit, start, contact, outward)
 	events.grapple_fired.emit(contact)
 	events.line_state_changed.emit("latched_world", null, contact, "")
