@@ -6,23 +6,26 @@ extends RefCounted
 #                                    thing within `up` metres above it
 #   {"kind": "rack", "at", "yaw_deg"} the hard hat rack with loose hats along its top
 #   {"kind": "dust", "on", "from", "to"}  grit out of a seam of the park row `on`, in its own metres
+#   {"kind": "wall", "at", "side", "height"}  grit off the first wall met going `side` in x from `at`
 # `lift` scales how high a row's things go: small where the stage belongs to something else.
 const ROWS := {
 	"park_dam": [
-		# The opening: lunches left along the run down to the intake gate, both sides of the line.
-		{"kind": "tin", "at": Vector2(118, -433)},
-		{"kind": "tin", "at": Vector2(138, -429)},
-		{"kind": "tin", "at": Vector2(120, -420)},
-		{"kind": "tin", "at": Vector2(136, -411)},
-		{"kind": "tin", "at": Vector2(120, -407)},
-		{"kind": "tin", "at": Vector2(136, -399)},
-		{"kind": "tin", "at": Vector2(120, -394)},
-		{"kind": "tin", "at": Vector2(136, -387)},
-		{"kind": "tin", "at": Vector2(120, -380)},
-		{"kind": "tin", "at": Vector2(136, -372)},
-		{"kind": "tin", "at": Vector2(120, -364)},
-		{"kind": "tin", "at": Vector2(136, -356)},
-		{"kind": "rack", "at": Vector2(139, -419), "yaw_deg": 180},
+		# The opening: lunches left along the run through the intake gate, both sides of the line.
+		{"kind": "tin", "at": Vector2(122, -433)},
+		{"kind": "tin", "at": Vector2(134, -427)},
+		{"kind": "tin", "at": Vector2(122, -420)},
+		{"kind": "tin", "at": Vector2(134, -410)},
+		{"kind": "tin", "at": Vector2(122, -403)},
+		{"kind": "tin", "at": Vector2(134, -398)},
+		{"kind": "tin", "at": Vector2(122, -393)},
+		{"kind": "tin", "at": Vector2(134, -388)},
+		{"kind": "tin", "at": Vector2(122, -383)},
+		{"kind": "tin", "at": Vector2(134, -378)},
+		{"kind": "tin", "at": Vector2(122, -372)},
+		{"kind": "tin", "at": Vector2(134, -366)},
+		{"kind": "tin", "at": Vector2(122, -360)},
+		{"kind": "tin", "at": Vector2(134, -354)},
+		{"kind": "rack", "at": Vector2(140, -384), "yaw_deg": 180},
 		# Hard hats just before the second drop.
 		{"kind": "rack", "at": Vector2(108, -63), "yaw_deg": 90},
 		{"kind": "tin", "at": Vector2(110, -54)},
@@ -43,6 +46,13 @@ const ROWS := {
 		{"kind": "dust", "on": "intake_headworks", "from": Vector3(11.8, 15.2, -4.0), "to": Vector3(18.2, 15.2, -4.0)},
 		{"kind": "dust", "on": "intake_headworks", "from": Vector3(-18.4, 7.55, -4.1), "to": Vector3(-11.6, 7.55, -4.1)},
 		{"kind": "dust", "on": "intake_headworks", "from": Vector3(11.6, 7.55, -4.1), "to": Vector3(18.4, 7.55, -4.1)},
+		# And out of the chute walls ahead, so that the first blow is met in front of the ball.
+		{"kind": "wall", "at": Vector2(128, -392), "side": 1, "height": 6.0},
+		{"kind": "wall", "at": Vector2(128, -392), "side": -1, "height": 6.0},
+		{"kind": "wall", "at": Vector2(128, -372), "side": 1, "height": 6.0},
+		{"kind": "wall", "at": Vector2(128, -372), "side": -1, "height": 6.0},
+		{"kind": "wall", "at": Vector2(128, -350), "side": 1, "height": 6.0},
+		{"kind": "wall", "at": Vector2(128, -350), "side": -1, "height": 6.0},
 	],
 }
 

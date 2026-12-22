@@ -35,7 +35,7 @@ func _sent(park: Dictionary, row: Dictionary) -> void:
 	player.state.velocity = Vector3(0.0, 0.0, 24.0)
 	for i in 90 * 5:
 		player.at.z += 24.0 / 90.0
-		world._watch_traces(1.0 / 90.0, player)
+		world.watch_traces(1.0 / 90.0, player)
 	t.check("the world sends a passed trace once, as trace_seen", sent == [["trace_seen", row["id"]]], str(sent))
 	world.free()
 

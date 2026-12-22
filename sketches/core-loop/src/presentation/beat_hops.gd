@@ -32,7 +32,10 @@ const RIDGE := Color("6d7e70")
 const VIEW_M := 160.0
 # The grit is the wide thing, so it is seen from farther than a tin.
 const DUST_REACH_M := 90.0
-const DUST_POOL := 48
+const WALL_REACH_M := 40.0
+# Half the length of wall one seam row sheds from.
+const WALL_SEAM_M := 5.0
+const DUST_POOL := 96
 const DUST_STEP_M := 1.4
 const DUST_S := 1.7
 const DUST_FALL_MPS2 := 4.5
@@ -117,6 +120,10 @@ func _build() -> void:
 					hats.append(_thing(rack * place, rng.randf_range(-PI, PI), 1.0, 0.3, float(row.get("lift", 1.0))))
 			"dust":
 				_dust_lines.append(_line(park, row))
+			"wall":
+				var line := _wall(row["at"], float(row["side"]), float(row["height"]))
+				if not line.is_empty():
+					_dust_lines.append(line)
 	_batch("Racks", _mesh(RACK), racks)
 	var views := [_batch("Tins", _mesh(TIN), tins), _batch("Hats", _hat_mesh(), hats)]
 	loose.assign(tins + hats)
@@ -147,6 +154,18 @@ func _surface(at: Vector2, top: float) -> float:
 			return maxf(ground, (hit["position"] as Vector3).y)
 		ray.exclude = ray.exclude + [hit["rid"]]
 	return ground
+
+
+# A stretch of seam on the first wall met going `side` (+1 is +x) from `at`, `height` above the
+# ground there. No wall within WALL_REACH_M, no seam.
+func _wall(at: Vector2, side: float, height: float) -> PackedVector3Array:
+	var from: Vector3 = ctx.terrain.ground_callable(ctx.terrain.stage).call(at.x, at.y, height)
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT * side * WALL_REACH_M)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return PackedVector3Array()
+	var on: Vector3 = hit["position"] + Vector3.LEFT * side * 0.4
+	return PackedVector3Array([on + Vector3.FORWARD * WALL_SEAM_M, on + Vector3.BACK * WALL_SEAM_M])
 
 
 # A dust row's ends are in the metres of the park row it hangs `on`.
@@ -245,22 +264,24 @@ func _on_struck(blow: int, _beat: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("beat_hop_blow:%d:%d" % [int(ctx.run.run_seed), blows])
 	var height := (HIGH_M if blow == 1 else LOW_M) * (0.5 if MotionPrefs.reduced_motion else 1.0)
-	for id in nearest(ball):
+	for id in nearest(ball, ctx.player.state.velocity):
 		var tip := Vector3(rng.randf_range(-TURN_RAD, TURN_RAD), rng.randf_range(0.4, 1.0) * TIP_RAD, rng.randf_range(-PI, PI))
 		kicks.hop(id, height * float(loose[id]["lift"]), tip)
 	for line in _dust_lines:
 		_shed(line, ball, blow, rng)
 
 
-# The ids of the things one blow moves: the MOST nearest within REACH_M of the ball.
-func nearest(ball: Vector3) -> Array:
+# The ids of the things one blow moves: at most MOST within REACH_M, the nearest ahead of the
+# ball's travel first, as what is behind it is out of the picture.
+func nearest(ball: Vector3, velocity := Vector3.ZERO) -> Array:
 	var near: Array = []
 	for id in mini(kicks.count(), loose.size()):
-		var gap := ball.distance_to(kicks.base_of(id).origin)
+		var to := kicks.base_of(id).origin - ball
+		var gap := to.length()
 		if gap <= REACH_M:
-			near.append([gap, id])
+			near.append([1 if Vector2(to.x, to.z).dot(Vector2(velocity.x, velocity.z)) < 0.0 else 0, gap, id])
 	near.sort()
-	return near.slice(0, MOST).map(func(pair: Array) -> int: return pair[1])
+	return near.slice(0, MOST).map(func(found: Array) -> int: return found[2])
 
 
 func dust_count() -> int:

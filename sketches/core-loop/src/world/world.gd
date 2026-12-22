@@ -386,7 +386,7 @@ func _element_field():
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
 
 
-func _watch_traces(delta: float, player) -> void:
+func watch_traces(delta: float, player) -> void:
 	if player.frozen():
 		return
 	var at: Vector3 = player.shown_position()
@@ -1047,7 +1047,7 @@ func _physics_process(delta: float) -> void:
 		_hold_ride(delta)
 	var ball: Vector3 = player.ball_position()
 	var velocity: Vector3 = player.state.velocity
-	_watch_traces(delta, player)
+	watch_traces(delta, player)
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)

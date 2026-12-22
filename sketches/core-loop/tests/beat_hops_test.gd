@@ -69,6 +69,27 @@ func _hops() -> void:
 			+ hops.kicks.current_of(id).basis.x.distance_to(homes[id].basis.x))
 	t.check("and each lands exactly where it stood", off < 0.001, "%.4f off" % off)
 
+	# A beat announced, taken back before its first blow, then announced again.
+	ctx.deep_beat.fall("test")
+	ctx.deep_beat.step(0.01)
+	ctx.deep_beat.drop()
+	var lifted := 0.0
+	for i in 90:
+		ctx.deep_beat.step(1.0 / 90.0)
+		hops._process(1.0 / 90.0)
+		lifted = maxf(lifted, hops.kicks.current_of(near[0]).origin.y - homes[near[0]].origin.y)
+	t.check("a beat that is dropped before its blow throws nothing", lifted < 0.001, "%.2f m" % lifted)
+	ctx.deep_beat.fall("test")
+	var rises := 0
+	var up := false
+	for i in 90 * 3:
+		ctx.deep_beat.step(1.0 / 90.0)
+		hops._process(1.0 / 90.0)
+		var high: bool = hops.kicks.current_of(near[0]).origin.y > homes[near[0]].origin.y + 0.001
+		rises += 1 if high and not up else 0
+		up = high
+	t.check("a beat that is dropped and comes again throws a thing once per blow, not twice", rises == 2, "%d rises" % rises)
+
 	# Two builds of the same run shed and tip the same way.
 	var again := _tipped(Ctx.new())
 	var same := _tipped(Ctx.new())
@@ -139,7 +160,7 @@ func _off_the_line() -> void:
 		var world := ParkProps.world_for(map_id)
 		var lines: Dictionary = ParkProps.context(world["map"], world["ground"], world["stage"]).lines
 		for row: Dictionary in HopRows.of(map_id):
-			if not row.has("at"):
+			if not row["kind"] in ["tin", "rack"]:
 				continue
 			rows_seen += 1
 			var at: Vector2 = row["at"]
