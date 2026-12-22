@@ -17,6 +17,7 @@ const HEAD_CUT := 0.075
 const THICK := [0.1, 0.15]
 const HOLE_RIM := 0.022
 const HOLE_THICK := 0.012
+const LINE := 0.03
 const ARC_STEPS := 28
 
 static var _polygons := {}
@@ -80,6 +81,43 @@ static func hole_rim(outline: String, side: int) -> ArrayMesh:
 	if _meshes.has(key):
 		return _meshes[key]
 	return _mesh(key, _outer(Geometry2D.offset_polygon(polygon(outline, side), HOLE_RIM)), HOLE_THICK * 0.6)
+
+
+# A thin line round the closed pair, pale inside and dark outside, seen from both faces.
+static func closed_line(outline: String) -> ArrayMesh:
+	var key := "line:%s" % outline
+	if _meshes.has(key):
+		return _meshes[key]
+	var turned := Transform2D(-PI * 0.5, Vector2.ZERO) * polygon(outline, 0)
+	var around := _outer(Geometry2D.offset_polygon(_outer(Geometry2D.merge_polygons(turned, polygon(outline, 1))), LINE * 0.5))
+	var mesh := ArrayMesh.new()
+	_band(mesh, around, 0.0, LINE)
+	_band(mesh, around, LINE, LINE * 1.6)
+	mesh.resource_name = "Pair_" + key.replace(":", "_")
+	_meshes[key] = mesh
+	return mesh
+
+
+static func _band(mesh: ArrayMesh, around: PackedVector2Array, from: float, to: float) -> void:
+	var inner := PackedVector2Array()
+	var outer := PackedVector2Array()
+	for i in around.size():
+		var before := (around[i] - around[i - 1]).normalized()
+		var after := (around[(i + 1) % around.size()] - around[i]).normalized()
+		var away := (before + after).orthogonal().normalized()
+		inner.append(around[i] + away * from)
+		outer.append(around[i] + away * to)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in around.size():
+		var j := (i + 1) % around.size()
+		var quad := [inner[i], outer[i], outer[j], inner[i], outer[j], inner[j]]
+		for flip in 2:
+			st.set_normal(Vector3.UP if flip == 0 else Vector3.DOWN)
+			for p: Vector2 in quad:
+				st.add_vertex(Vector3(p.x, 0.0, p.y))
+			quad.reverse()
+	st.commit(mesh)
 
 
 static func _ring() -> PackedVector2Array:

@@ -2,13 +2,19 @@ extends Node3D
 
 # Where a hunted pair sits on the ball, low at the back and level: the half that is held, and beside it
 # a hole in the outline of the other. A half that arrives goes in along its hole, then the ring turns a
-# quarter and holds it. A ball model may name the place with a node `pair_a`; AT stands in for it.
+# quarter and holds it: the pair's outline closes in on the seat meanwhile, and the closed pair burns
+# brighter until its first hit has spent that. A ball model may name the place with a node `pair_a`; AT
+# stands in for it.
 
 const Hunts := preload("res://src/build/hunts.gd")
 const Parts := preload("res://src/build/parts.gd")
 const PairShapes := preload("res://src/build/pair_shapes.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
 const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+
+# The turn is over and both halves hold: once for each half that came in.
+signal closed(pair_id: String)
 
 const PLACE := "pair_a"
 const AT := Vector3(-0.2, -0.57, 0.86)
@@ -20,6 +26,10 @@ const PROUD := 0.07
 const DROP_S := 0.12
 const TURN_S := 0.2
 const DROP_FROM := 0.7
+const LINE_FROM := 6.0
+const LINE_BACK := 0.5
+const GLOW := 0.35
+const CHARGED_GLOW := 1.6
 
 static var _metals := {}
 
@@ -28,6 +38,8 @@ var _missing := -1
 var _halves: Array[MeshInstance3D] = []
 var _lock_left := 0.0
 var _arriving: MeshInstance3D
+var _line: MeshInstance3D
+var _charged := false
 var _level: Node3D
 
 
@@ -63,7 +75,7 @@ static func loose_view(part_id: String) -> MeshInstance3D:
 	else:
 		var d: Resource = Parts.def(part_id)
 		view.mesh = CraftedGear.part_mesh(part_id, d.family if d != null else "stat")
-	view.material_override = _metal(maxi(side, 0))
+	view.material_override = _metal(str(maxi(side, 0)))
 	return view
 
 
@@ -92,22 +104,50 @@ func show_parts(parts: Array) -> void:
 	var gap := Hunts.side_of(Hunts.missing(pair_id, parts)) if pair_id != "" else -1
 	if pair_id == _pair and gap == _missing:
 		return
-	var fills := _missing if pair_id == _pair and gap < 0 else -1
 	_pair = pair_id
 	_missing = gap
+	_charged = false
 	_rebuild()
-	if fills >= 0:
-		_lock_left = DROP_S + TURN_S
-		_arriving = _halves[fills]
-		_lock(0.0)
 	if is_inside_tree():
 		_keep_level()
+
+
+# The half that closes its pair goes in: show_parts, but seen to happen. False if another pair sits here.
+func take_in(part_id: String, parts: Array) -> bool:
+	show_parts(parts)
+	if _missing >= 0 or _pair != Hunts.pair_of(part_id):
+		return false
+	_lock_left = DROP_S + TURN_S
+	_arriving = _halves[Hunts.side_of(part_id)]
+	if not MotionPrefs.reduced_motion:
+		_line = MeshInstance3D.new()
+		_line.mesh = PairShapes.closed_line(Hunts.outline(_pair))
+		_line.set_surface_override_material(0, _metal("line"))
+		_line.set_surface_override_material(1, _dark())
+		_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_line)
+	_lock(0.0)
+	return true
+
+
+# Burning steadily: the next hit is the big one.
+func charge(on: bool) -> void:
+	if _halves.size() < 2:
+		return
+	_charged = on
+	for side in _halves.size():
+		_halves[side].material_override = _metal(("charged%d" if _charged else "%d") % side)
+
+
+func charged() -> bool:
+	return _charged
 
 
 func _rebuild() -> void:
 	set_process(_pair != "")
 	_lock_left = 0.0
 	_arriving = null
+	_line = null
 	_halves.clear()
 	for child in get_children():
 		remove_child(child)
@@ -120,10 +160,10 @@ func _rebuild() -> void:
 	_add(base, Palette.solid(Palette.CHARCOAL)).position = Vector3(BASE_MIDDLE, -BASE.y * 0.5, 0.0)
 	for side in 2:
 		if side == _missing:
-			_add(PairShapes.hole_rim(outline, side), _metal(side))
+			_add(PairShapes.hole_rim(outline, side), _metal(str(side)))
 			_add(PairShapes.hole(outline, side), _dark())
 		else:
-			_halves.append(_add(PairShapes.half(outline, side), _metal(side)))
+			_halves.append(_add(PairShapes.half(outline, side), _metal(str(side))))
 	if _missing < 0:
 		_halves[0].rotation.y = PI * 0.5
 
@@ -172,16 +212,27 @@ func _lock(delta: float) -> void:
 	var turned := clampf((spent - DROP_S) / TURN_S, 0.0, 1.0)
 	_arriving.position.y = DROP_FROM * (1.0 - down * down)
 	_halves[0].rotation.y = PI * 0.5 * (1.0 - pow(1.0 - turned, 3.0))
+	var in_by := spent / (DROP_S + TURN_S)
+	if _line != null:
+		_line.scale = Vector3.ONE * lerpf(LINE_FROM, 1.0, in_by * in_by)
+		_line.position.y = lerpf(LINE_BACK, PairShapes.THICK[1], in_by)
+	if _lock_left == 0.0:
+		if _line != null:
+			_line.queue_free()
+			_line = null
+		closed.emit(_pair)
 
 
-static func _metal(side: int) -> StandardMaterial3D:
-	if not _metals.has(side):
+# "0" and "1" for the halves, the same with "charged" before it, "line" for the closing outline.
+static func _metal(kind: String) -> StandardMaterial3D:
+	if not _metals.has(kind):
 		# A faint glow of its own colour keeps the outline readable on a guard that stands in shade.
-		var mat := Palette.solid(Palette.COPPER if side == 0 else Palette.BRASS, 0.35, false)
+		var color := Palette.LEDGER_CREAM if kind == "line" else (Palette.COPPER if kind.ends_with("0") else Palette.BRASS)
+		var mat := Palette.solid(color, CHARGED_GLOW if kind.length() > 1 else GLOW, false)
 		mat.metallic = 0.35
 		mat.roughness = 0.4
-		_metals[side] = mat
-	return _metals[side]
+		_metals[kind] = mat
+	return _metals[kind]
 
 
 static func _dark() -> StandardMaterial3D:

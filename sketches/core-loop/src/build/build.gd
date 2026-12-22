@@ -14,6 +14,7 @@ const FieldRig := preload("res://src/build/field_rig.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const PairSeat := preload("res://src/build/pair_seat.gd")
+const RamWave := preload("res://src/build/ram_wave.gd")
 const Parts := preload("res://src/build/parts.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -89,6 +90,9 @@ var field
 var field_rig := FieldRig.new()
 var accretion
 var pair_seat: PairSeat
+var waves: RamWave
+# Hunted pairs that have locked and not hit yet: that one hit is oversized.
+var _loaded := {}
 var panel_shell
 var dropper = Panels.Dropper.new()
 var panel_rng := RandomNumberGenerator.new()
@@ -172,6 +176,8 @@ var _tesla_clock := 0.0
 var _pinwheel_clock := 0.0
 var _pinwheel_cut := {}
 const WRECK_TARGETS := 4
+const BIG_WRECK_RADIUS := 11.0
+const BIG_WRECK_TARGETS := 12
 const GLACIER_TARGETS := 4
 const ARC_TARGETS := 6
 const HORDE_BUS_ROOT_BUDGET := 12
@@ -249,6 +255,10 @@ func setup(ctx_ref) -> void:
 	accretion.setup()
 	pair_seat = PairSeat.new()
 	ctx.player.pod_mount().add_child(pair_seat)
+	pair_seat.closed.connect(_on_pair_closed)
+	waves = RamWave.new()
+	ctx.root.add_child(waves)
+	waves.setup(ctx.terrain)
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
 	panel_shell.warm_views()
@@ -1141,7 +1151,9 @@ func _on_synergy_live(synergy_id: String) -> void:
 	if _armed.has(synergy_id):
 		return
 	_armed[synergy_id] = true
-	ctx.events.cause_armed.emit(synergy_id)
+	# A hunted pair wakes with its lock, which has a look and a sound of its own.
+	if not Hunts.has(synergy_id):
+		ctx.events.cause_armed.emit(synergy_id)
 
 
 # Where on the ball a part that flies in arrives.
@@ -1153,7 +1165,7 @@ func arrival_point(part_id: String) -> Vector3:
 func show_trick(synergy_id: String, at: Vector3) -> void:
 	match synergy_id:
 		"wrecking_ball":
-			field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
+			waves.start(at, WRECK_RADIUS)
 
 
 func fire_synergy(synergy_id: String, body: Node3D, at: Vector3) -> void:
@@ -1289,6 +1301,8 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 
 func _on_run_started(_class_id_value: String) -> void:
 	_hit_count = 0
+	_loaded.clear()
+	waves.clear()
 	_weld_scrap = 0
 	_director_cached = null
 	_redraw_defer = false
@@ -2135,14 +2149,32 @@ func _follow_hunt(part_id: String) -> void:
 	var pair_id := Hunts.pair_of(part_id)
 	if pair_id == "" or ctx.run.part_count(part_id) != 1:
 		return
-	pair_seat.show_parts(ctx.run.parts)
-	if Hunts.missing(pair_id, ctx.run.parts) == "":
+	if Hunts.closes(part_id, ctx.run.parts):
+		_loaded[pair_id] = true
+		var seen: bool = pair_seat.take_in(part_id, ctx.run.parts)
 		ctx.events.hunt_locked.emit(pair_id)
+		if not seen:
+			ctx.events.hunt_closed.emit(pair_id)
 		return
+	pair_seat.show_parts(ctx.run.parts)
 	shop.follow_hunts()
 	economy.drop_withheld()
 	fabricators.drop_withheld(ctx.run.parts, hash([ctx.run.run_seed, ctx.run.stage]))
 	ctx.events.hunt_opened.emit(pair_id)
+
+
+func _on_pair_closed(pair_id: String) -> void:
+	pair_seat.charge(_loaded.has(pair_id))
+	ctx.events.hunt_closed.emit(pair_id)
+
+
+# True once after a hunted pair has locked: this is its oversized hit.
+func _spend_load(pair_id: String) -> bool:
+	if not _loaded.erase(pair_id):
+		return false
+	if pair_seat.pair_shown() == pair_id:
+		pair_seat.charge(false)
+	return true
 
 
 # A hunted pair keeps its lock to itself: what it grows into arrives with the next park.
@@ -2206,10 +2238,12 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		var ram_budget := mini(HORDE_RAM_BUDGET, _rams.size()) if horde else _rams.size()
 		for _ri in ram_budget:
 			var at: Vector3 = _rams.pop_front()
-			show_trick("wrecking_ball", at)
+			var big := _spend_load("wrecking_ball")
+			var reach := BIG_WRECK_RADIUS if big else WRECK_RADIUS
+			waves.start(at, reach)
 			var wrecked := false
 			var hits := 0
-			for enemy in enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
+			for enemy in enemies_near(at, reach, BIG_WRECK_TARGETS if big else WRECK_TARGETS):
 				if enemy.global_position.distance_squared_to(at) > 0.25:
 					wrecked = true
 					if horde and (hits >= 1 or struck >= hit_cap or _horde_tick_load() >= HORDE_TICK_STRIKE_BUDGET):

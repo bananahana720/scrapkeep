@@ -37,6 +37,12 @@ static func missing(pair_id: String, held: Array) -> String:
 	return pair[1] if pair[0] in held else pair[0]
 
 
+# Whether taking `part_id` has just closed its pair. `held` already counts it.
+static func closes(part_id: String, held: Array) -> bool:
+	var pair_id := pair_of(part_id)
+	return pair_id != "" and missing(pair_id, held) == "" and held.count(part_id) == 1
+
+
 static func open(held: Array) -> Array:
 	return ROWS.keys().filter(func(pair_id): return missing(pair_id, held) != "")
 

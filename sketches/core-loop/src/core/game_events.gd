@@ -23,6 +23,8 @@ signal evolution_fired(part_id: String)
 signal hunt_opened(pair_id: String)
 signal hunt_met(pair_id: String)
 signal hunt_locked(pair_id: String)
+# The locked halves have turned home on the ball: the moment to see and hear.
+signal hunt_closed(pair_id: String)
 signal player_hit(amount: float, source: String)
 # Everything shown about one accepted blow, sent once by run_state just before
 # player_hit: amount, source, from (Vector3.INF when it has no side), attack,

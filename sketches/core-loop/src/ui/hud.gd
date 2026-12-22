@@ -43,6 +43,7 @@ const BossPlate := preload("res://src/ui/boss_plate.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const NixieRail := preload("res://src/ui/nixie_rail.gd")
 const Consumables := preload("res://src/build/consumables.gd")
+const Hunts := preload("res://src/build/hunts.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
@@ -666,7 +667,8 @@ func setup(game_ref, menu_profile = null) -> void:
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
-			_name_part(part_id)
+			if not Hunts.closes(part_id, game.run.parts):
+				_name_part(part_id)
 		elif source == StartPicks.SOURCE and launch_card.showing() and launch_card.title == game.ctx.stages.of(game.run.stage).name:
 			launch_card.stamp_part(EquipmentMarks.for_id(part_id)))
 	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):

@@ -6,7 +6,7 @@ extends SceneTree
 #     reaches the ball once, and nothing touches the ball; a ram from the front takes nothing off;
 # (c) rolled past, the guard is met and keeps its part; a guard beaten far away leaves it lying;
 # (d) its charge shows the pair's trick once each, and an ordinary part shows none;
-# (e) the seat shows a hole in the missing outline, locks when it fills, and is right after a jump in state;
+# (e) the seat shows a hole in the missing outline, locks when it fills, says so once, and is right after a jump in state;
 #     and it stays level at the back while the ball's level part turns, or takes the model's own place;
 # (f) the block's arm fits through the ring's mouth, and once the ring has turned it no longer comes out.
 
@@ -291,16 +291,29 @@ func _seat() -> void:
 	t.eq("(e) nothing without a half", [seat.pair_shown(), seat.get_child_count()], ["", 0])
 	seat.show_parts([_first])
 	t.eq("(e) a hole for the second half", [seat.missing_side(), seat.locking()], [1, false])
-	seat.show_parts([_first, _second])
-	t.eq("(e) filled, it locks", [seat.missing_side(), seat.locking()], [-1, true])
+	var closed: Array = []
+	seat.closed.connect(func(pair_id: String): closed.append(pair_id))
+	t.eq("(e) the first half alone closes nothing", [seat.take_in(_first, [_first]), seat.locking()], [false, false])
+	t.eq("(e) filled, it locks", [seat.take_in(_second, [_first, _second]), seat.missing_side(), seat.locking()], [true, -1, true])
+	t.eq("(e) not closed while it turns", closed, [])
 	for i in HZ[0]:
 		seat._process(1.0 / HZ[0])
-	t.check("(e) and is done in under a second", not seat.locking())
+	t.eq("(e) and has closed, once, in under a second", [seat.locking(), closed], [false, [PAIR]])
+	seat.charge(true)
+	t.check("(e) it burns until its first hit", seat.charged())
+	seat.charge(false)
+	t.check("(e) and not after", not seat.charged())
+	seat.show_parts([_first])
+	seat.charge(true)
+	t.check("(e) an open pair cannot burn", not seat.charged())
 	seat.show_parts([_second])
 	t.eq("(e) begun again with the other half: a hole for the first", [seat.missing_side(), seat.locking()], [0, false])
 	seat.show_parts([])
 	seat.show_parts([_first, _second])
 	t.eq("(e) loaded whole: no hole and no second lock", [seat.missing_side(), seat.locking()], [-1, false])
+	seat.show_parts([_first])
+	seat.show_parts([_first, _second])
+	t.eq("(e) loaded whole over an open hole: the same", [seat.missing_side(), seat.locking(), closed], [-1, false, [PAIR]])
 	t.eq("(e) both halves leave the ordinary places", PairSeat.rest(["a", _first, _second, _second]), ["a", _second])
 	seat.free()
 	var mount := Node3D.new()
