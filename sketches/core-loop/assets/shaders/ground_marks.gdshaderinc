@@ -26,9 +26,9 @@ vec3 ground_noise(vec2 p) {
 
 struct Stones {
 	float cover;   // Share of the pixel that is stone.
-	float foot;    // Ground darkened where a stone sits on it.
 	vec3 color;    // Its stone, or the average of all of them where too small to see.
 	vec2 slope;    // Added to the upward normal in x and z.
+	float facet;   // 0 to 1: the broken faces differ in tone, the top is in between.
 };
 
 // One stone to a cell at most, always inside it. `density` is the share of cells that hold one.
@@ -37,7 +37,7 @@ Stones ground_stones(vec2 p, float cell_m, float density, float pixel, float sal
 	const mat2 TURN = mat2(vec2(0.806, 0.592), vec2(-0.592, 0.806));
 	// kinds holds a dark, a common and a pale stone; this is their average by share.
 	vec3 average = kinds * vec3(0.42, 0.34, 0.24);
-	Stones s = Stones(0.0, 0.0, average, vec2(0.0));
+	Stones s = Stones(0.0, average, vec2(0.0), 0.5);
 	float detail = 1.0 - smoothstep(0.07, 0.24, pixel / cell_m);
 	float mean = density * 0.085;
 	s.cover = mean;
@@ -49,7 +49,6 @@ Stones ground_stones(vec2 p, float cell_m, float density, float pixel, float sal
 	vec4 h = ground_hash(cell);
 	vec4 k = ground_hash(cell + 41.7);
 	float cover = 0.0;
-	float foot = 0.0;
 	vec2 slope = vec2(0.0);
 	// A stone cut by the edge of a patch fades and does not stop at a line.
 	float there = smoothstep(h.x - 0.03, h.x + 0.03, density);
@@ -73,23 +72,25 @@ Stones ground_stones(vec2 p, float cell_m, float density, float pixel, float sal
 		side = dot(local, vec2(0.309, -0.951)) / (0.64 + 0.45 * k.z);
 		if (side > r) { r = side; face = vec2(0.309, -0.951); }
 		// The ground's own grain bites the rim, so no edge is ruled.
-		r += (grain - 0.5) * 0.42 * detail;
+		r += (grain - 0.5) * 0.66 * detail;
+		// Half broken, half worn round.
+		r = mix(length(local) / 0.86, r, 0.35 + 0.6 * k.y);
 		float soft = max(0.04, 0.7 * pixel / (cell_m * radius));
 		cover = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, r);
-		foot = (1.0 - smoothstep(0.95, 1.4, r)) * (1.0 - cover);
 		// A tilted crown and steep sides.
-		vec2 lean = r > 0.52 + 0.2 * k.w ? face * 1.25 : (e.xy - 0.5) * 0.9;
+		bool flank = r > 0.45 + 0.2 * k.w;
+		vec2 lean = flank ? face * 1.25 : (e.xy - 0.5) * 0.9;
 		slope = (axis * lean.x + vec2(-axis.y, axis.x) * lean.y + (grain - 0.5) * 0.7) * cover;
 		slope = transpose(TURN) * slope * there;
 		cover *= there;
-		foot *= there;
 		vec3 own = k.w < 0.42 ? kinds[0] : (k.w < 0.76 ? kinds[1] : kinds[2]);
 		// Dust settles round the base.
 		own = mix(own, average, 0.55 * smoothstep(0.6, 1.0, r));
 		s.color = mix(average, own * (0.82 + 0.36 * h.w), detail);
+		float turned = k.y * TAU;
+		s.facet = mix(0.5, flank ? 0.5 + 0.5 * dot(face, vec2(cos(turned), sin(turned))) : 0.68, detail);
 	}
 	s.cover = mix(mean, cover, detail);
-	s.foot = foot * detail;
 	s.slope = slope * detail;
 	return s;
 }

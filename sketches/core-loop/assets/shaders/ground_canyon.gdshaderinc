@@ -12,12 +12,14 @@ float canyon_luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
 }
 
-void canyon_stones(inout WorldScan s, inout float shade, vec2 p, float cell, float density, float pixel, float salt, float relief) {
+void canyon_stones(inout WorldScan s, vec2 p, float cell, float density, float pixel, float salt, float relief) {
 	Stones st = ground_stones(p, cell, density, pixel, salt, CANYON_STONE, s.ah.a);
-	s.ah.rgb = mix(s.ah.rgb, st.color * (0.55 + 0.85 * s.ah.a), st.cover);
+	// Half its own rock, half the dust of where it lies: never a black hole in the shade.
+	// Its faces differ in tone, so it keeps its shape where no sun reaches.
+	vec3 body = mix(st.color, s.ah.rgb * (0.55 + 2.2 * canyon_luma(st.color)), 0.45);
+	s.ah.rgb = mix(s.ah.rgb, body * (0.66 + 0.68 * st.facet) * (0.7 + 0.55 * s.ah.a), st.cover);
 	s.slope = mix(s.slope, vec3(st.slope.x, 0.0, st.slope.y) * relief, st.cover);
 	s.roughness = mix(s.roughness, 0.84, st.cover);
-	shade = max(shade, st.foot);
 }
 
 // masks as world_ground has them: road, gravel, slab, mud. field: road, rock foot, grade, water.
@@ -127,15 +129,14 @@ void canyon_floor(inout WorldScan s, vec3 p, vec4 field, vec4 masks, vec2 dx, ve
 		}
 	}
 
-	// Loose stones, three sizes.
-	float shade = 0.0;
+	// Loose stones in two sizes. Anything bigger is left to real rocks: painted flat, it reads as a hole.
 	// Stray stones lie past the edge of a pavement, out on the sand.
 	float stray = smoothstep(0.47, 0.57, lag) * open_ground * (1.0 - pave_soft);
 	float swept = (1.0 - 0.9 * road) * (1.0 - 0.8 * sand_soft * (1.0 - stray)) * (1.0 - 0.9 * silt) * (1.0 - masks.a);
-	canyon_stones(s, shade, q, 1.9, (0.08 + 0.20 * pave_soft + 0.55 * talus + 0.22 * windrow + 0.25 * bar) * swept, pixel, 3.0, 1.0);
-	canyon_stones(s, shade, q, 0.52, (0.14 + 0.2 * stray + 0.62 * pave_soft + 0.5 * talus + 0.55 * windrow + 0.5 * bar) * swept, pixel, 19.0, 1.1);
-	canyon_stones(s, shade, q, 0.15, (0.16 + 0.45 * pave_soft + 0.3 * talus + 0.3 * windrow) * (1.0 - 0.7 * sand_soft) * (1.0 - 0.55 * road), pixel, 57.0, 0.9);
-	s.ah.rgb *= 1.0 - 0.28 * shade;
+	// Stones gather: thick in one place, hardly any a metre away.
+	swept *= mix(1.0, smoothstep(0.42, 0.68, world_patch(bent / 1.9 + 23.0)) * 2.5, 1.0 - smoothstep(0.2, 0.7, pixel));
+	canyon_stones(s, q, 0.52, (0.14 + 0.2 * stray + 0.62 * pave_soft + 0.6 * talus + 0.55 * windrow + 0.5 * bar) * swept, pixel, 19.0, 1.1);
+	canyon_stones(s, q, 0.15, (0.09 + 0.5 * pave_soft + 0.3 * talus + 0.3 * windrow) * (1.0 - 0.7 * sand_soft) * (1.0 - 0.55 * road), pixel, 57.0, 0.9);
 }
 
 #endif
