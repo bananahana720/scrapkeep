@@ -19,8 +19,8 @@ const SLICE_KINDS := ["chaser", "lobber", "mag_trapper", "deflector", "plated_br
 # Recorded for the Phase 2 hybrid horde director: seed, arrivals in 240 s with the beacon spike on
 # after 100 s, a position checksum (x + 2y summed), and the first kinds drawn.
 const BASE := [
-	{"seed": 7, "count": 108, "checksum": 10454.140, "first": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1]},
-	{"seed": 20260922, "count": 110, "checksum": 8077.894, "first": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
+	{"seed": 7, "count": 108, "checksum": 10458.210, "first": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1]},
+	{"seed": 20260922, "count": 110, "checksum": 8077.986, "first": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
 ]
 
 var _t

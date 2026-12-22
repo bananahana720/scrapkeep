@@ -326,6 +326,7 @@ const WEIGHT_EXEMPT := {
 	"pack_arrived": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
+	"player_blow": "A big hit's edge flash and arrow; the damage of the same hit is weighted through player_hit.",
 	"pressure_changed": "Run and stage lifecycle owns music and cleanup, not an impact.",
 	"rescue_completed": "Reward and economy ladders own the cue; rewards never stop time.",
 	"reward_chosen": "Reward and economy ladders own the cue; rewards never stop time.",
