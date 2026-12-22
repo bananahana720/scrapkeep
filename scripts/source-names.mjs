@@ -21,7 +21,6 @@ Old L39 findings are counted in scripts/sketch-lint.baseline.json. What only a g
 
 const TYPE = "(?:float|u?int|bool|[biu]?vec[234]|mat[234]|sampler\\w+)";
 
-// Comments and strings become blanks, so that every line keeps its number.
 const blank = (text, pattern) => text.replace(pattern, (hit) => hit.replace(/[^\n]/g, " "));
 
 export function twiceDeclared(text) {
@@ -37,7 +36,6 @@ export function twiceDeclared(text) {
   return out;
 }
 
-// What one file says itself: its uniforms, its includes, and the variables of its functions.
 export function shaderNames(text) {
   const includes = [...text.matchAll(/^\s*#include\s+"([^"]+)"/gm)].map((match) => match[1]);
   const code = blank(text, /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g);
@@ -72,7 +70,6 @@ export function shaderNames(text) {
   };
 }
 
-// `shaders` maps res:// paths to texts. Each finding names the file the variable stands in and the shader it breaks.
 export function hiddenByUniform(shaders) {
   const names = new Map();
   const of = (file) => {
@@ -107,7 +104,6 @@ export function hiddenByUniform(shaders) {
   return [...found.values()];
 }
 
-// `read(rel)` gives a file's text; `rels` are paths inside the Godot project.
 export function lintNames(rels, read) {
   const shaders = new Map();
   const out = [];
@@ -160,7 +156,6 @@ function main(argv) {
       .map((file) => file.slice(sketch.length + 1));
     if (staged.length === 0) return 0;
     const fresh = new Set(staged);
-    // A changed include or uniform can break a shader that was not touched, so every shader is read again.
     rels = [
       ...new Set([
         ...rels.filter(
