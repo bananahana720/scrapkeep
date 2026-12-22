@@ -8,6 +8,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const BEAT_S := 120.0 / 172.0
 
 const SWEEPERS := {
+	# Metres of the lap: down the long slope, over the crossing and up the other side.
+	"stretch": [560.0, 1440.0],
 	"walk": {
 		"speed": 10.0,
 		"turn_s": 1.3,

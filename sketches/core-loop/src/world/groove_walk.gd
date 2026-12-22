@@ -8,6 +8,8 @@ enum { WORK, TURN, OFF, BACK }
 
 # Half the length the way is smoothed over, for the heading.
 const HEADING_M := 5.0
+# On their stretch the heavy thing is this much faster than they are. Behind a slower one they would walk back into it.
+const FASTER := 1.5
 
 var path: GreatPath
 var row := {}
@@ -41,6 +43,14 @@ func setup(way: GreatPath, walk: Dictionary, from: float, to: float, start: floa
 	out = 0.0
 	turned = 0.0
 	steps = 0
+
+
+# Whether this is a stretch they can work on.
+func fits() -> bool:
+	for i in path.points.size():
+		if path.metres[i] >= _from and path.metres[i] <= _to and path.speeds[i] < row.speed * FASTER:
+			return false
+	return true
 
 
 # Seconds until the heavy thing is where they stand. The one place that knows it: a beat that others hear too can take over

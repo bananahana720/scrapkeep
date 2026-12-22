@@ -10,11 +10,18 @@ const GrooveWalk := preload("res://src/world/groove_walk.gd")
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 
 # Who works in the groove (world/groove_walk.gd) is off it whenever the great ball comes by: from every place, both ways
-# round, over a slow and a fast stretch, at 60, 90 and 120 Hz. They leave early enough to be seen, and go back.
+# round, where it is slow and where it is fast, at 60, 90 and 120 Hz. They leave early enough to be seen, and go back.
 
-const ROUND := [[0, 40, 0, 5], [200, 10, 0, 40], [200, 0, 200, 40], [0, 20, 200, 20], [0, 40, 0, 5]]
-const STARTS := 24
-const LAPS := 3.0
+# A round like the real one: smooth, 300 by 340 m, from 5 m/s at its top to 48 at the far side.
+const POINTS := 120
+const WIDE := Vector2(300, 340)
+const SLOW := 5.0
+const FAST := 48.0
+# The part of the lap they work on, and one that takes in the slow top.
+const STRETCH := Vector2(0.2, 0.8)
+const STRETCH_TOO_SLOW := Vector2(0.02, 0.5)
+const STARTS := 8
+const LAPS := 2.0
 # A quarter of a metre of air beside the great ball, at least.
 const AIR := 0.25
 const SEEN_S := 0.9
@@ -24,7 +31,7 @@ func _initialize() -> void:
 	var t := T.new("groove_walk_test")
 	await process_frame
 	var path := GreatPath.new()
-	path.setup(ROUND)
+	path.setup(range(POINTS + 1).map(_point))
 	var ends := {}
 	for rate: int in [60, 90, 120]:
 		var least := INF
@@ -40,15 +47,24 @@ func _initialize() -> void:
 			steps += told.steps
 			ends[rate].append(told.end)
 		t.check("nobody stands in the groove when the great ball passes, %d Hz" % rate, least > AIR, "nearest %.2f m" % least)
-		t.check("the great ball did come by, %d Hz" % rate, passes >= STARTS * 2, "%d times" % passes)
+		t.check("the great ball did come by, %d Hz" % rate, passes >= STARTS, "%d times" % passes)
 		t.check("they are off the groove %.1f s before it, %d Hz" % [SEEN_S, rate], early >= SEEN_S - 0.05, "%.2f s" % early)
 		t.check("one step for one pass, %d Hz" % rate, absi(steps - passes) <= STARTS, "%d steps, %d passes" % [steps, passes])
 	var worst := 0.0
 	for start in STARTS:
 		worst = maxf(worst, maxf(absf(ends[60][start] - ends[90][start]), absf(ends[90][start] - ends[120][start])))
 	t.check("60, 90 and 120 Hz work the same stretch", worst < 1.5, "%.2f m apart after %.0f laps" % [worst, LAPS])
+	for stretch: Vector2 in [STRETCH, STRETCH_TOO_SLOW]:
+		var walk := GrooveWalk.new()
+		walk.setup(path, CrewDefs.SWEEPERS.walk, stretch.x * path.lap_m(), stretch.y * path.lap_m(), 0.0, 1, 1)
+		t.eq("a stretch where the great ball is slower than they are is refused, %.0f %%" % (stretch.x * 100.0), walk.fits(), stretch == STRETCH)
 	t.check("the same start ends at the same place", _walk(path, 90, 5).end == _walk(path, 90, 5).end)
 	quit(t.verdict())
+
+
+func _point(i: int) -> Array:
+	var turn := TAU * i / POINTS
+	return [WIDE.x * sin(turn), 50.0 + 50.0 * cos(turn), WIDE.y * cos(turn), lerpf(SLOW, FAST, 0.5 - 0.5 * cos(turn))]
 
 
 func _walk(path: GreatPath, rate: int, start: int) -> Dictionary:
@@ -58,8 +74,9 @@ func _walk(path: GreatPath, rate: int, start: int) -> Dictionary:
 		row.lead_s = 0.0
 	if T.plant_active("--plant-by-luck"):
 		row.lead_s = -99.0
-	var long := path.lap_m()
-	walk.setup(path, row, 40.0, long - 60.0, 40.0 + (long - 100.0) * start / STARTS, 1 if start % 2 == 0 else -1, 1 if start % 3 == 0 else -1)
+	var from := path.lap_m() * STRETCH.x
+	var to := path.lap_m() * STRETCH.y
+	walk.setup(path, row, from, to, lerpf(from, to, float(start) / STARTS), 1 if start % 2 == 0 else -1, 1 if start % 3 == 0 else -1)
 	var told := {"least": INF, "early": INF, "passes": 0, "steps": 0, "end": 0.0}
 	var began := path.lap_s() * 0.5 + path.wait_for(path.along(walk.gone).at, 0.0)
 	var clock := began

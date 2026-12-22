@@ -5,8 +5,6 @@ extends "res://src/dev/ground_yard.gd"
 const CrewDefs := preload("res://src/world/crew_defs.gd")
 const Sweepers := preload("res://src/world/sweepers.gd")
 
-# The stretch of the lap they sweep, in metres: down the long slope, over the crossing and up the other side.
-const STRETCH := Vector2(560.0, 1440.0)
 # "from" metres behind the crew (below 0: in front of it), "speed" the ball starts with, "passes_s" when the great ball
 # comes through, "face" which way they work, "aside" metres off the groove.
 const SWEEP_LANES := [
@@ -59,7 +57,9 @@ func _lay() -> Array:
 
 
 func _new_crew() -> void:
-	crew.setup(game.player, stone.path, CrewDefs.SWEEPERS, height, STRETCH.x, STRETCH.y, seed_value)
+	crew.setup(game.player, stone.path, CrewDefs.SWEEPERS, height, CrewDefs.SWEEPERS.stretch[0], CrewDefs.SWEEPERS.stretch[1], seed_value)
+	if not crew.walk.fits():
+		push_error("the great ball is too slow for the sweepers' stretch")
 	_rng.seed = seed_value
 	_dress()
 
@@ -77,7 +77,7 @@ func place() -> void:
 	_flight = {}
 	var row: Dictionary = SWEEP_LANES[lane]
 	crew.reset()
-	crew.walk.setup(stone.path, CrewDefs.SWEEPERS.walk, STRETCH.x, STRETCH.y, row.at, row.face, crew.walk.side)
+	crew.walk.setup(stone.path, CrewDefs.SWEEPERS.walk, CrewDefs.SWEEPERS.stretch[0], CrewDefs.SWEEPERS.stretch[1], row.at, row.face, crew.walk.side)
 	# They walk on until it comes, so it is timed for the place where they are then.
 	var there: float = row.at + row.face * CrewDefs.SWEEPERS.walk.speed * (row.passes_s - OFF_S)
 	stone.clock = fposmod(stone.path.wait_for(stone.path.along(there).at, 0.0) - row.passes_s, stone.path.lap_s())
