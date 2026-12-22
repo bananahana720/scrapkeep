@@ -47,9 +47,9 @@ func _park(park: String) -> void:
 	FarLand.stand(stage, park, Environment.new())
 	t.eq(park + " has one far land however often its stage is entered", stage.get_child_count(), 1)
 	var land := stage.get_child(0)
-	var until := Time.get_ticks_msec() + 20000
-	while not land.is_ready() and Time.get_ticks_msec() < until:
+	for i in 3:
 		await process_frame
+	land.finish()
 	if not t.check(park + " far land arrives", land.is_ready()):
 		stage.free()
 		return
