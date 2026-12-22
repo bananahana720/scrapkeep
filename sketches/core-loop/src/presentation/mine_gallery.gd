@@ -33,13 +33,17 @@ var _bottom := PackedVector3Array()
 var _top := PackedVector3Array()
 var _spill := RimCut.LightPools.new()
 var _speed := 0.0
+var _lift := 0.0
+var _ground := Callable()
 
 
 # All three exports use the park's axes. The smaller tiered arenas have their own frame.
-static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY) -> void:
+static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY, ground := Callable()) -> void:
 	var gallery := new()
 	gallery.name = "MineGallery"
 	gallery.transform = frame
+	gallery._lift = float(plan.get("lift_m", 0.0)) if frame == Transform3D.IDENTITY else 0.0
+	gallery._ground = ground
 	for section in ["vault", "lodes", "haulage"]:
 		var path := "res://assets/models/dig/%s_%s.glb" % [plan.model, section]
 		var piece := load(path) as PackedScene
@@ -49,7 +53,7 @@ static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY) -> 
 		gallery.add_child(piece.instantiate())
 	fx.add_child(gallery)
 	gallery._dress(plan)
-	gallery._rake(plan.dust, fx.lamp_centres)
+	gallery._rake(plan, fx.lamp_centres)
 	gallery._move(0.0)
 	fx.drive_advanced.connect(gallery._move)
 
@@ -58,18 +62,22 @@ func _dress(plan: Dictionary) -> void:
 	var stone := ShaderMaterial.new()
 	stone.shader = Stone
 	stone.set_shader_parameter("stone", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
+	stone.set_shader_parameter("dry_rock", plan.dry_rock)
 	var steel := ShaderMaterial.new()
 	steel.shader = Metal
 	steel.set_shader_parameter("iron", load("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png"))
+	steel.set_shader_parameter("dry_rock", plan.dry_rock)
 	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		# The ceiling and pendants span the park. Their light is baked into
 		# the rock rather than redrawing the entire vault in every shadow split.
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		match view.name:
 			&"BrokenArch", &"PendantStone":
+				view.position.y += _lift
 				view.material_override = stone
 			&"GantryRail", &"WindingBridge":
 				# Both batches span the mine, including the outer shuttles.
+				view.position.y += _lift
 				view.material_override = steel
 			&"CarrierWheels":
 				_trolleys.mesh = view.mesh
@@ -80,12 +88,13 @@ func _dress(plan: Dictionary) -> void:
 			&"HoistCage":
 				_cages.mesh = view.mesh
 				view.free()
-	_rail = RimCut.rail_loop(find_children("ChainPin_*", "Node3D", true, false))
+	var pins := find_children("ChainPin_*", "Node3D", true, false)
+	_rail = RimCut.rail_loop(pins, _lift)
 	_speed = plan.speed
 	_loop_cars = plan.cars
 	for start: Node3D in find_children("Spur0_*", "Node3D", true, false):
 		var stop := start.get_parent().get_node(String(start.name).replace("Spur0_", "Spur1_")) as Node3D
-		_spurs.append(Spur.new(start.position, stop.position))
+		_spurs.append(Spur.new(start.position + Vector3.UP * _lift, stop.position + Vector3.UP * _lift))
 	for i in 2:
 		var low := find_child("HoistLow_%d" % i, true, false) as Node3D
 		var high := find_child("HoistHigh_%d" % i, true, false) as Node3D
@@ -143,18 +152,27 @@ static func _spill_position(socket: Node3D) -> Vector3:
 	return socket.position if bounce == null else socket.transform * bounce.position
 
 
-func _rake(density: float, lamps: Array[Vector3]) -> void:
+func _pool_origin(socket: Node3D) -> Vector3:
+	if _lift > 0.0 and (String(socket.name).begins_with("Gantry_Spur") or String(socket.name).begins_with("OreLode_Spur")):
+		if _ground.is_valid():
+			var floor_y := float(_ground.call(Vector2(socket.position.x, socket.position.z)))
+			return Vector3(socket.position.x, floor_y + 18.0, socket.position.z)
+		return socket.position + Vector3.UP * _lift
+	return _spill_position(socket)
+
+
+func _rake(plan: Dictionary, lamps: Array[Vector3]) -> void:
 	var warm := find_children("Gantry_*", "Node3D", true, false)
 	var vents := find_children("Rift_*", "Node3D", true, false)
 	var size := transform.basis.x.length()
 	var pools := RimCut.LightPools.new()
 	pools.name = "GantryLight"
 	for socket: Node3D in warm:
-		pools.add_pool(_spill_position(socket), Palette.SODIUM, 19.5 * size * size, 54.0)
+		pools.add_pool(_pool_origin(socket), Palette.SODIUM, 19.5 * size * size, 54.0)
 	for socket: Node3D in find_children("OreLode_*", "Node3D", true, false):
-		pools.add_pool(_spill_position(socket), Color("4ccfff"), 17.0 * size * size, 56.0)
+		pools.add_pool(_pool_origin(socket), plan.lode, 17.0 * size * size, 56.0)
 	for vent: Node3D in vents:
-		pools.add_pool(vent.position + Vector3.UP * 31.0, Color("6dcfff"), 18.0 * size * size, 66.0)
+		pools.add_pool(vent.position + Vector3.UP * (31.0 + _lift), plan.vent, 18.0 * size * size, 66.0)
 	var local := transform.affine_inverse()
 	# Consecutive lamp hoods on one wall share a single patch of light.
 	var cursor := 0
@@ -174,7 +192,7 @@ func _rake(density: float, lamps: Array[Vector3]) -> void:
 	for i in _cars.instance_count:
 		_spill.add_pool(Vector3.ZERO, Palette.SODIUM, 15.5 * size * size, 47.0)
 	for i in _cages.instance_count:
-		_spill.add_pool(Vector3.ZERO, Color("61ceff"), 27.0 * size * size, 61.0)
+		_spill.add_pool(Vector3.ZERO, plan.cage, 27.0 * size * size, 61.0)
 	_spill.build(bulb)
 	_spill.visibility_range_end = 0.0
 	add_child(_spill)
@@ -193,21 +211,22 @@ func _rake(density: float, lamps: Array[Vector3]) -> void:
 		var aperture: Node3D = vents[i]
 		var down := Vector3(.14, -1, -.12).normalized()
 		var axes := Basis(Quaternion(Vector3.DOWN, down)).scaled_local(Vector3(37, 157, 26))
-		dust.set_instance_transform(i, Transform3D(axes, aperture.position - down * 96.0))
+		dust.set_instance_transform(i, Transform3D(axes, aperture.position + Vector3.UP * _lift - down * 96.0))
 		dust.set_instance_custom_data(i, Color.BLACK)
 	for i in warm.size():
 		var lamp: Node3D = warm[i]
 		# Tilt the lamp spill across the line and let the hanging dust open out below the hood.
 		var down := Vector3(sin(lamp.position.x) * .22, -1, cos(lamp.position.z) * .27).normalized()
 		var axes := Basis(Quaternion(Vector3.DOWN, down)).scaled_local(Vector3(12, 27, 9))
-		dust.set_instance_transform(vents.size() + i, Transform3D(axes, lamp.position + down * 27.0))
+		var base := lamp.position + (Vector3.UP * _lift if String(lamp.name).begins_with("Gantry_Spur") else Vector3.ZERO)
+		dust.set_instance_transform(vents.size() + i, Transform3D(axes, base + down * 27.0))
 		dust.set_instance_custom_data(vents.size() + i, Color.WHITE)
 	_view("LightShafts", dust, light)
 
 	var mist := ShaderMaterial.new()
 	mist.shader = Dust
 	mist.render_priority = -17
-	mist.set_shader_parameter("extinction", density)
+	mist.set_shader_parameter("extinction", plan.dust)
 	mist.set_shader_parameter("opacity_limit", .78)
 	var haze := MeshInstance3D.new()
 	haze.name = "ColdAir"

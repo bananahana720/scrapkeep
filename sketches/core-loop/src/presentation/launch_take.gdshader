@@ -2,6 +2,8 @@ shader_type canvas_item;
 // The launch take's comic swipe (launch_take.gd): a sand panel with amber speed lines that sweeps in
 // from the bottom left and on out through the top right, ink on both edges, so the cut between the
 // menu or camp and the dam happens under one continuous swipe. progress 0 to 1 covers, 1 to 2 uncovers.
+uniform sampler2D destination : source_color, filter_linear;
+uniform bool pictured = false;
 uniform float progress = 0.0;
 uniform float aspect = 1.7778;
 uniform float spin = 0.0;
@@ -25,6 +27,14 @@ void fragment() {
 	float pick = fract(sin(ray * 91.37) * 437.58);
 	float speed = step(0.62, pick) * smoothstep(0.12, 0.42, length(p)) * lines;
 	vec4 fill = mix(base, streak, speed);
+	if (pictured) {
+		vec2 frame = vec2(min(1.0, aspect * 9.0 / 16.0), min(1.0, 16.0 / (9.0 * aspect)));
+		float zoom = 1.0 - lines * (0.055 + 0.046 * sin(TIME * 1.4));
+		vec2 uv = (UV - 0.5) * frame * zoom + 0.5;
+		vec4 view = texture(destination, uv);
+		float rim = smoothstep(0.28, 0.67, length(UV - 0.5));
+		fill = mix(view, fill, rim * (0.12 + 0.48 * speed));
+	}
 	COLOR = mix(fill, ink, edge);
 	COLOR.a = max(covered, edge);
 }

@@ -79,7 +79,7 @@ func _report(check: String, ok: bool, detail: String) -> void:
 
 
 func _physics_process(_delta: float) -> bool:
-	if _game == null or _game.flow == null or _done:
+	if _game == null or not _game.ticked or _done:
 		return false
 	if not _started:
 		_started = true

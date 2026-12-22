@@ -41,6 +41,8 @@ const ASSIST_SPOKES := 8
 const _ASSIST_COS: Array[float] = [1.0, 0.70710678, 0.0, -0.70710678, -1.0, -0.70710678, 0.0, 0.70710678]
 const _ASSIST_SIN: Array[float] = [0.0, 0.70710678, 1.0, 0.70710678, 0.0, -0.70710678, -1.0, -0.70710678]
 const WORLD_MASK := 1
+# Aim volumes for contraptions must never turn into solid terrain under the ball.
+const GRAPPLE_HANDLE_MASK := 1 << 12
 const STAKE_MASK := 128
 const STAKE_GROUP := "sable_stake"
 
@@ -393,7 +395,7 @@ static func grapple_target(space: PhysicsDirectSpaceState3D, from: Vector3, forw
 	var up := side.cross(forward).normalized()
 	var cast_len := minf(AIM_CAST, from.distance_to(ball) + reach + 1.0)
 	var reach_sq := reach * reach
-	var sweep := PhysicsRayQueryParameters3D.create(from, from, WORLD_MASK)
+	var sweep := PhysicsRayQueryParameters3D.create(from, from, WORLD_MASK | GRAPPLE_HANDLE_MASK)
 	for ring in ASSIST_RINGS:
 		var spread := tan(deg_to_rad(assist_deg * float(ring)))
 		var best := {}
@@ -428,7 +430,7 @@ static func hookable_body(body) -> bool:
 
 static func _hook_ray(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3,
 		ball: Vector3, reach: float, mask := WORLD_MASK, walkable := true) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(from, from + dir * AIM_CAST, mask)
+	var query := PhysicsRayQueryParameters3D.create(from, from + dir * AIM_CAST, mask | GRAPPLE_HANDLE_MASK)
 	var skipped: Array[RID] = []
 	var hit := {}
 	for i in 3:

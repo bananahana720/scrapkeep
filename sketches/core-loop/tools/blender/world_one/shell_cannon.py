@@ -320,6 +320,7 @@ def split_ports(pod):
         b.align_roll(n)
         b.parent = root
     bpy.ops.object.mode_set(mode="OBJECT")
+    bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces[:])
     mesh = p.to_object((0, 0, 0), rig)
     for name in groups:
         mesh.vertex_groups.new(name=name)
@@ -459,6 +460,7 @@ def barrel(variant=""):
         b.rod("ancient_enamel", ax(0.950), ax(0.972), 0.132, 12, color=PETROL, r2=0.155)
         b.rod("ancient_enamel", ax(0.968), ax(MUZZLE_Y), 0.155, 16, color=DARK, r2=0.146)
         b.rod("ancient_enamel", ax(MUZZLE_Y - 0.004), ax(MUZZLE_Y + 0.004), 0.075, 8, color=BORE)
+    bmesh.ops.recalc_face_normals(b.bm, faces=b.bm.faces[:])
     sb._sharpen(b)
     return b
 
@@ -479,6 +481,7 @@ def breech_collar():
         # Smooth stepped inner ceramic crest along each flute (carved Old Works relief, zero bolts).
         oriented_box(c, "ancient_enamel", ax((y0 + y1) / 2) + d * (COLLAR_R + 0.015), (d, y_axis, y_axis.cross(d)),
                      (0.016, y1 - y0 - 0.042, 0.028), SLATE)
+    bmesh.ops.recalc_face_normals(c.bm, faces=c.bm.faces[:])
     sb._sharpen(c)
     return c
 

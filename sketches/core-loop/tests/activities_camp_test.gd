@@ -95,13 +95,13 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	_report("authored reward", Parts.rows().has(named) and Parts.rarity_of(named) in ["common", "rare"], named)
 	_report("zone reward resolved", s.rule.pay.named == named, str(s.rule.pay))
 	var row := EventKinds.activity_row("enemy_camp")
-	_report("camp signpost row", row.get("word") == "Camp" and row.get("shape") == "cross" and row.get("motion") == "steady"
+	_report("camp signpost row", row.get("word") == "Outpost" and row.get("shape") == "cross" and row.get("motion") == "steady"
 		and row.get("sound") == "found_chime" and row.get("color") == "amber", str(row))
 	_game.hud._engaged = false
 	var targets: Array = _game.hud.edge_markers.targets().filter(func(target): return target.get("activity", "") == "enemy_camp")
 	_report("camp marker", targets.size() == 1 and targets[0].at == s.global_position
 		and EdgeMarkers.marker_color(targets[0]) == EventKinds.activity_color(s.id), "%d camp targets" % targets.size())
-	_report("camp word", s.view.word.text == "Camp", s.view.word.text)
+	_report("camp word", s.view.word.text == "Outpost", s.view.word.text)
 	if stage == 1:
 		var at: Vector2 = camps[0].at
 		var slope := 0.0
@@ -124,8 +124,12 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	outside = _ground(s.global_position + Vector3(14.0, 0.0, 0.0))
 	await _tick(outside, 2)
 	var enemies_before := get_nodes_in_group("enemy").size()
-	var inside := _ground(s.global_position + Vector3(4.0, 0.0, 0.0))
+	var inside := _ground(s.global_position + s.global_position.normalized() * 6.0)
 	await _tick(inside)
+	_report("door warning", s.warning_left > 0 and s.pack.is_empty(), "no crew during warning")
+	await _tick(s.crew_exits.back(), 48)
+	_report("blocked last exit", s.warning_left < 0 and s.pack.is_empty(), "wait for a clear mouth before warning again")
+	await _tick(inside, 47)
 	var kinds: Array = s.pack.map(func(enemy): return String(enemy.kind))
 	_report("one named-kind pack", s.started and kinds == [kind, kind, kind]
 		and get_nodes_in_group("enemy").size() == enemies_before + 3, str(kinds))
@@ -142,6 +146,13 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	_report("partial pack", not s.done and s.pickup == null and _done.count("enemy_camp") == done_before, "two dead pays nothing")
 	pack[2].take_damage(100000.0)
 	await _tick(outside, 2)
+	var dest = _game.ctx.destructibles
+	if dest == null or not is_instance_valid(dest):
+		dest = _game.world.activities.get_node_or_null("CampActivityDestructibles")
+	if dest != null and s.camp_piece_id != "" and dest.has_piece(s.camp_piece_id) and dest.state_of(s.camp_piece_id) == "intact":
+		_report("machine still intact", not s.done and s.pickup == null, "pack dead waits for machine break")
+		dest.hit_piece(s.camp_piece_id, "ram", 200.0, s.global_position, Vector3.FORWARD, 18.0, false, "ram")
+		await _tick(outside, 2)
 	_report("pack dead", s.done and not s.view.lit() and _done.count("enemy_camp") == done_before + 1, "camp finishes once")
 	_report("named pickup", s.pickup != null and s.pickup_part == named, "want %s, got %s" % [named, s.pickup_part])
 	if s.pickup == null:

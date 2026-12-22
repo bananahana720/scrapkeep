@@ -1,5 +1,6 @@
 extends SceneTree
 
+const AimPose := preload("res://tools/support/aim_pose.gd")
 const STATIONS := "res://tools/stations/W1-135.json"
 const ENTRY_SPEED := 14.0
 const HOLD_TICKS := 75
@@ -183,11 +184,7 @@ func _take(pose: Dictionary, release_tick: int) -> Dictionary:
 	release_state = {}
 	player.reset_to(pose.entry, pose.heading * ENTRY_SPEED)
 	var camera = game.camera
-	camera.set_process(false)
-	camera.arm.set_physics_process_internal(false)
-	var mount := camera.cam.get_parent() as Node3D
-	mount.global_transform = Transform3D(Basis.looking_at(pose.target - pose.eye, Vector3.UP), pose.eye)
-	camera.cam.transform = Transform3D.IDENTITY
+	AimPose.point(camera, pose.eye, pose.target - pose.eye)
 	game.aim_along(camera.aim_origin(), camera.aim_forward())
 	source.press = {"harpoon_pressed": true}
 	source.hold = {"harpoon_held": true}

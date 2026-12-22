@@ -26,6 +26,12 @@ var _min := 0.0
 var _seed := 1
 var _pilot := ""
 var _policy := "skipper"
+var _rings := ""
+var _ring_prev_earned := 0
+var _ring_prev_spent := 0
+var _ring_prev_hull := 0.0
+var _ring_hull_lost := 0.0
+var _ring_buys := {"line": 0, "repair": 0, "dear": 0}
 var _from := 0
 var _boss := false
 var _until := "2"
@@ -35,6 +41,7 @@ var _exit_taken := false
 var _after_exit := -1.0
 var _stage := 0
 var _beat := 0.0
+var _dwell := 0.0
 var _beat_at := 0.0
 var _quit_code := -1
 var _plant_stall := false
@@ -91,6 +98,8 @@ func _ready() -> void:
 			_pilot = arg.trim_prefix("--self-play-pilot=")
 		elif arg.begins_with("--self-play-policy="):
 			_policy = arg.trim_prefix("--self-play-policy=")
+		elif arg.begins_with("--self-play-rings="):
+			_rings = arg.trim_prefix("--self-play-rings=")
 		elif arg.begins_with("--self-play-from="):
 			_from = int(arg.trim_prefix("--self-play-from="))
 		elif arg.begins_with("--self-play-boss="):
@@ -119,6 +128,8 @@ func _ready() -> void:
 			_plant_death = float(arg.trim_prefix("--self-play-plant-death="))
 		elif arg.begins_with("--self-play-plant-limit="):
 			_plant_limit = float(arg.trim_prefix("--self-play-plant-limit="))
+		elif arg.begins_with("--self-play-dwell="):
+			_dwell = float(arg.trim_prefix("--self-play-dwell="))
 		elif arg.begins_with("--self-play-beat="):
 			_beat = float(arg.trim_prefix("--self-play-beat="))
 		elif arg.begins_with("--self-play-watch="):
@@ -150,6 +161,9 @@ func _ready() -> void:
 		_probe.watch(game, probe_file, probe_signals, self)
 	if not (_policy in BotDriver.POLICIES or _policy in BotDriver.PROFILES):
 		push_error("self-play: unknown policy '%s'" % _policy)
+		get_tree().quit.call_deferred(2)
+	if _rings != "" and not (_rings in ["spend", "save"]):
+		push_error("self-play: --self-play-rings wants spend or save, got '%s'" % _rings)
 		get_tree().quit.call_deferred(2)
 	if _eyes and not _keys:
 		push_error("self-play: --self-play-eyes needs --self-play-keys=1 (a player's game is started by its keys)")
@@ -282,6 +296,9 @@ func _press_menus(state: String) -> void:
 		return
 	var reading: bool = _eyes and (state == "dead" or state == "summary" or (state == "class_select" and game.screens.prologue_showing()))
 	if reading and _now() - maxf(_pressed_at, _menu_at) < EYES_READ_S * (1.0 if state == "class_select" else 2.0):
+		return
+	# A film lingers on the title and the pilot cards so they can be seen.
+	if state in ["title", "class_select"] and _now() - maxf(_pressed_at, _menu_at) < _dwell:
 		return
 	match state:
 		"title":
@@ -424,10 +441,26 @@ func _tell_watch() -> void:
 	var record: Dictionary = _driver.record(_now())
 	var casts: Dictionary = record.get("slot_casts", {})
 	print("self-play: skills slot2=%d slot3=%d set_pieces=%d" % [int(casts.get("special", 0)), int(casts.get("line", 0)), int(record.get("ultimates", 0))])
+	_print_ring_summary()
+
+
+func _print_ring_summary() -> void:
+	if game == null or game.run == null:
+		return
+	var run = game.run
+	var relic_count := 0
+	for p in run.parts:
+		if String(p).begins_with("relic:"):
+			relic_count += 1
+	print("self-play: ring_summary policy=%s rings=%s seed=%d outcome=%s stage=%d earned=%d spent=%d left=%d parts=%d relics=%d hull_lost=%.1f line_buys=%d dear_buys=%d" % [
+		_policy, _rings if _rings != "" else "none", _seed, _driver.outcome if _driver != null else "",
+		run.stage, run.earned_cogs, run.spent_cogs, run.cogs, run.parts.size(), relic_count,
+		_ring_hull_lost, int(_ring_buys["line"]), int(_ring_buys["dear"])])
 
 
 func _start() -> void:
 	_driver = BotDriver.new(game, _policy, _seed)
+	_driver.ring_policy = _rings
 	if _pilot != "":
 		_driver.class_index = BotDriver.class_index_for(_seed, _pilot)
 	game.run.run_seed_override = _seed
@@ -439,6 +472,16 @@ func _start() -> void:
 		_driver._end("planted_end")
 	game.events.stage_entered.connect(_on_stage_entered)
 	game.events.stage_cleared.connect(_on_stage_cleared)
+	game.events.part_gained.connect(func(_id: String, source: String):
+		if source == "fabricator":
+			_ring_buys["line"] = int(_ring_buys["line"]) + 1
+		elif source == "dear_ring":
+			_ring_buys["dear"] = int(_ring_buys["dear"]) + 1)
+	game.events.player_hit.connect(func(amount: float, _source: String):
+		_ring_hull_lost += maxf(0.0, amount))
+	game.events.world_fact.connect(func(kind: String, _at: Vector3):
+		if kind == "fabricator_used":
+			pass)
 	if _watch_on:
 		_watch = QaWatch.new()
 		_watch.setup(game, _driver, String(game.storage_dir).path_join("qa.ndjson"))
@@ -532,6 +575,20 @@ func _on_stage_entered(stage: int, retry := false) -> void:
 
 func _on_stage_cleared(stage: int) -> void:
 	print("self-play: stage %d exit taken at %.2f s" % [stage, _now()])
+	var run = game.run
+	var d_earned: int = run.earned_cogs - _ring_prev_earned
+	var d_spent: int = run.spent_cogs - _ring_prev_spent
+	var d_hull: float = _ring_hull_lost - _ring_prev_hull
+	_ring_prev_earned = run.earned_cogs
+	_ring_prev_spent = run.spent_cogs
+	_ring_prev_hull = _ring_hull_lost
+	var relic_count := 0
+	for p in run.parts:
+		if String(p).begins_with("relic:"):
+			relic_count += 1
+	print("self-play: ring_stage stage=%d earned=%d spent=%d left=%d cum_earned=%d cum_spent=%d parts=%d relics=%d hull_lost=%.1f line_buys=%d dear_buys=%d" % [
+		stage, d_earned, d_spent, run.cogs, run.earned_cogs, run.spent_cogs, run.parts.size(), relic_count, d_hull,
+		int(_ring_buys["line"]), int(_ring_buys["dear"])])
 	_fight_end = -1.0
 	_exit_taken = true
 	if _until == "exit%d" % stage and _goal_at < 0.0:

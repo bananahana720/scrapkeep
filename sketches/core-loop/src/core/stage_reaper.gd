@@ -11,6 +11,13 @@ class Runner extends Node:
 	var skip_frame := -1
 	var orphans: Array[Node] = []
 
+	static func _clear_mesh_overrides(node: Node) -> void:
+		if node is MeshInstance3D:
+			var mi := node as MeshInstance3D
+			mi.material_override = null
+			for s in mi.get_surface_override_material_count():
+				mi.set_surface_override_material(s, null)
+
 	func _process(_delta: float) -> void:
 		if orphans.is_empty():
 			set_process(false)
@@ -45,6 +52,7 @@ class Runner extends Node:
 				var p := node.get_parent()
 				if p != null:
 					p.remove_child(node)
+			_clear_mesh_overrides(node)
 			node.free()
 		if tree != null:
 			tree.set_meta(BUDGET_SPENT_META, spent + (Time.get_ticks_usec() - started))
@@ -56,6 +64,9 @@ class Runner extends Node:
 		while not orphans.is_empty():
 			var node: Node = orphans.pop_back()
 			if is_instance_valid(node):
+				for child in node.find_children("*", "MeshInstance3D", true, false):
+					_clear_mesh_overrides(child)
+				_clear_mesh_overrides(node)
 				node.free()
 
 	func _exit_tree() -> void:

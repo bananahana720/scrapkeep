@@ -152,6 +152,10 @@ func finish_build() -> void:
 
 
 func _process(_delta: float) -> void:
+	prepare_frame()
+
+
+func prepare_frame() -> void:
 	if _pending_visuals.is_empty():
 		return
 	if Engine.get_process_frames() <= _entry_skip_frame:

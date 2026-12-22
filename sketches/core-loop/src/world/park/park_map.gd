@@ -1,6 +1,7 @@
 extends "res://src/world/stage_map.gd"
 
 
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -27,6 +28,7 @@ var reach_m := 0.0
 var time_of_day := ""
 var rescue_sites: Array = []
 var survival_sites: Array = []
+var ring_spots: Array = []
 var approach := {}
 var _ride_lines = null
 
@@ -112,6 +114,14 @@ func fight_sites() -> Array:
 	return out
 
 
+func exit_ride(rows, cruise: float, heading: Vector3):
+	var exit: Dictionary = park.get("exit", {})
+	if not exit.has("river"):
+		return null
+	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
+	return DamRide.new(exit, cruise, rig, heading)
+
+
 func handover() -> Dictionary:
 	if not ok or not park.has("exit") or not park.has("arrives") or not park.has("atlas"):
 		return {}
@@ -143,7 +153,7 @@ func _fill() -> void:
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
 	for slot in mark["gate_slots"]:
-		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"]))})
+		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"])), "one_way": slot.get("one_way", false)})
 
 	kickers = []
 	for row in park["park_rows"]:
@@ -181,6 +191,10 @@ func _fill() -> void:
 	survival_sites = []
 	for row in park.get("survival_rows", []):
 		survival_sites.append({"row": row["id"], "form": row["form"], "at": _v2(row["at"])})
+
+	ring_spots = []
+	for row in park.get("ring_rows", []):
+		ring_spots.append({"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))})
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 

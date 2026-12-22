@@ -128,8 +128,8 @@ func _check_pockets_secrets_and_variants() -> void:
 	_t.eq("Monsoon has 2 W2 caches", ShiftVariants.MONSOON_CACHES.size(), 2)
 	_t.eq("Eclipse has 2 W3 caches", ShiftVariants.ECLIPSE_CACHES.size(), 2)
 
-	# World-aware pocket draw smoke on W2 (stage 3) and W3 (stage 5).
-	for stage in [3, 5]:
+	# World-aware pocket draw smoke on W2 (stage 4, since the Pit has no outer rooms) and W3 (stage 5).
+	for stage in [4, 5]:
 		var map_id := String(ParkDefs.of(stage)["map"])
 		var map := ParkMap.new("%s/%s.json" % [PARK_DIR, map_id])
 		var graph = ParkGraph.read("%s/%s/graph.bin" % [ASSET_DIR, map_id])

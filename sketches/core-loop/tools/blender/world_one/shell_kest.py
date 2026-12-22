@@ -226,6 +226,7 @@ def mortar_part():
     m = Part("Mortar")
     for side in (-1, 1):
         pod(m, side)
+    bmesh.ops.recalc_face_normals(m.bm, faces=m.bm.faces[:])
     sb._sharpen(m)
     return m
 

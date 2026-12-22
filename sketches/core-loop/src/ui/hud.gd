@@ -34,6 +34,7 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
+const Radio := preload("res://src/core/radio.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
@@ -125,6 +126,7 @@ const ACHIEVEMENT_MARK := {"shape": "star", "tint": Palette.AMBER, "word": ""}
 const LORE_TOTAL := 3.0
 const LORE_TOP := 66.0
 const CORNER_GAP := float(UiTokens.GAP_S)
+const PROMPT_HOLD_S := 0.25
 const CORNER_SLIDE := 480.0
 const OBJECTIVE_WORDS := Objectives.MAX_WORDS
 const TOAST_ICON := 26.0
@@ -193,6 +195,8 @@ var _after_kit: Array[Dictionary] = []
 var _ach_panel: PanelContainer
 var _ach_name: Label
 var _ach_detail: Label
+var _held_key_prompt: Label
+var _held_key_prompt_left := 0.0
 var _cards := {}
 var _card_count := 0
 var _busy = null
@@ -847,7 +851,34 @@ func _card_room(height: float) -> bool:
 func _corner_under(above: Control, top: float) -> float:
 	if above == null or not above.visible:
 		return top
-	return above.position.y + above.size.y + CORNER_GAP
+	var h := above.size.y
+	if above.has_method("target_size"):
+		h = maxf(h, float(above.target_size().y))
+	return above.position.y + h + CORNER_GAP
+
+
+func _radio_off() -> bool:
+	var deck = game.get("radio_deck") if game != null else null
+	return deck != null and deck.get("radio") != null and String(deck.radio.station) == Radio.OFF
+
+
+func _screens_covers_top() -> bool:
+	return game != null and game.get("screens") != null and game.screens.visible and game.get("flow") != null \
+		and String(game.flow.state_name()) == "class_select"
+
+
+func _drop_tune_cards() -> void:
+	var dropped: Array[String] = []
+	for key in _cards:
+		if bool(_cards[key].get("tune", false)):
+			dropped.append(key)
+	for key in dropped:
+		_cards.erase(key)
+		_free_slot(key)
+	if not _ach_entry.is_empty() and bool(_ach_entry.get("tune", false)):
+		_free_slot(_ach_entry["key"])
+		_ach_entry = {}
+		_ach_panel.visible = false
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -894,6 +925,8 @@ func _on_story_chapter_punched(cast_id: String, num: int, ch_id: String) -> void
 
 
 func tune_found(tune_name: String, credit := "") -> void:
+	if _radio_off():
+		return
 	_raise_card("%s\nOn Moss's jukebox at camp" % tune_name + _credit_tail(credit), true)
 
 
@@ -928,6 +961,8 @@ func _free_slot(key: String) -> void:
 
 
 func take_found(take_name: String, station_name: String, tier := "take", credit := "") -> void:
+	if _radio_off():
+		return
 	var text := "%s\nOn the radio at %s" % [take_name, station_name] + _credit_tail(credit)
 	_take_tiers[text] = tier
 	_raise_card(text, true)
@@ -978,6 +1013,12 @@ func clear_toasts() -> void:
 func _step_ach(delta: float) -> void:
 	if game.screens != null and game.screens.ending_open():
 		clear_achievement_toasts()
+		return
+	if _radio_off():
+		_drop_tune_cards()
+	if _screens_covers_top():
+		if not _ach_entry.is_empty():
+			_yield_card()
 		return
 	var head := _head_card()
 	if head != "" and not _ach_entry.is_empty():
@@ -1708,6 +1749,8 @@ func objective_reading() -> Dictionary:
 	if id == "":
 		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
+	if id == "hold_line" and flow.riding_exit():
+		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	if id == "find_activity":
@@ -1863,10 +1906,30 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		taken.append(pickups)
 	var band_placed := 0
 	var brief_offers: bool = kit_confirming() or first_steps.drive_leads()
+	_held_key_prompt_left = maxf(0.0, _held_key_prompt_left - (get_process_delta_time() if is_inside_tree() else 0.0))
+	var key_prompt_shown := false
+	var chosen_key_prompt: Label = null
+	for entry in near:
+		var candidate: Label = entry[1]
+		if candidate is WorldPrompt and candidate.keycap != "":
+			if is_instance_valid(_held_key_prompt) and candidate == _held_key_prompt and _held_key_prompt_left > 0.0:
+				chosen_key_prompt = candidate
+				break
+			if chosen_key_prompt == null:
+				chosen_key_prompt = candidate
+	if chosen_key_prompt != null and chosen_key_prompt != _held_key_prompt:
+		_held_key_prompt = chosen_key_prompt
+		_held_key_prompt_left = PROMPT_HOLD_S
+	elif chosen_key_prompt == null and _held_key_prompt_left <= 0.0:
+		_held_key_prompt = null
 	for entry in near:
 		if band_placed >= ScreenRegions.MAX_PROMPTS:
 			break
 		var prompt: Label = entry[1]
+		var is_key_prompt: bool = prompt is WorldPrompt and prompt.keycap != ""
+		if is_key_prompt:
+			if key_prompt_shown or prompt != chosen_key_prompt:
+				continue
 		prompt.near = entry[0] <= prompt.detail_range + (1.5 if prompt.near and prompt.visible else 0.0)
 		if prompt is WorldPrompt and not prompt.limit_offer(brief_offers):
 			continue
@@ -1877,6 +1940,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		prompt.size = spot.size
 		prompt.visible = true
 		band_placed += 1
+		if is_key_prompt:
+			key_prompt_shown = true
 		taken.append(spot)
 		prompt_rects[prompt] = spot
 	for prompt in previous:

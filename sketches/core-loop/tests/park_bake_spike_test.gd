@@ -46,9 +46,7 @@ const KNOWN := {}
 # (a stamp edge counts as inside, so the fill and the ground beside it share a row). Pinned by exact
 # coordinate (x, z) beside the z=400 line; park_stamps.gd edge rules stay untouched this wave. Each
 # pin must still fire, so the card that fixes the bake deletes the pins and this test says so.
-const KNOWN_POINTS := {"park_sinkhole": [
-	Vector2i(52, -384),
-	Vector2i(126, 272), Vector2i(126, 274), Vector2i(126, 276), Vector2i(126, 278), Vector2i(126, 280)]}
+const KNOWN_POINTS := {}
 
 var t := T.new("park_bake_spike_test")
 

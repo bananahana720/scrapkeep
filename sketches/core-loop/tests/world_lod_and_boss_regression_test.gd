@@ -224,7 +224,7 @@ func _run() -> void:
 	_check_post_batches("res://src/world/park/park_dam.json", "hoodoo_13")
 	_check_post_batches("res://src/world/park/park_islands.json", "sky_flank_field_1")
 	_check_post_batches("res://src/world/park/park_crown.json", "slickrock_field_1")
-	_check_post_batches("res://src/world/park/park_sinkhole.json", "spatter_field")
+	_check_post_batches("res://src/world/park/park_pit.json", "saguaro_stand")
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"

@@ -88,7 +88,8 @@ func sync(terminal, actions: Dictionary, screen: Vector2) -> void:
 			var cost := "   /   Unseat " + String(Companion.row_of(piece).name) if piece != "" else ""
 			_add(actions.carry, "Carry core" + cost)
 	if terminal.can_repair():
-		_add(actions.repair, "Repair hull", game.run.cogs >= terminal.REPAIR, "", terminal.REPAIR)
+		var repair_cost: int = terminal.repair_price()
+		_add(actions.repair, "Repair hull", game.run.cogs >= repair_cost, "", repair_cost)
 	size = Vector2(WIDTH, 72 + _rows.size() * ROW)
 	position = Vector2(screen.x - size.x - 22, (screen.y - size.y) * 0.5).round()
 	queue_redraw()

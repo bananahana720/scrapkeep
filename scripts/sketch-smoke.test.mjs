@@ -280,7 +280,7 @@ test("the runner reads the res:// script from the sketch directory", () => {
 
 test("a test's data home also moves HOME on macOS, where Godot ignores XDG_DATA_HOME", () => {
   assert.deepEqual(userDataEnv("/t/a", "darwin"), { XDG_DATA_HOME: "/t/a", HOME: "/t/a" });
-  assert.deepEqual(userDataEnv("/t/a", "linux"), { XDG_DATA_HOME: "/t/a" });
+  assert.deepEqual(userDataEnv("/t/a", "linux"), { XDG_DATA_HOME: "/t/a", MALLOC_ARENA_MAX: "4" });
   assert.deepEqual(userDataEnv("/t/a", "win32"), { XDG_DATA_HOME: "/t/a" });
 });
 
