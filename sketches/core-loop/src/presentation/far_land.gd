@@ -49,6 +49,8 @@ var _guests: Array[MeshInstance3D] = []
 # `guests` are views of the place's own that stand out there, drawn in this land's light and air.
 static func stand(stage_root: Node3D, map: String, environment: Environment, guests: Array[MeshInstance3D] = []) -> void:
 	if not ROWS.has(map) or stage_root == null or stage_root.get_node_or_null(NAME) != null:
+		for view in guests:
+			view.free()
 		return
 	var land: Node3D = new()
 	land.name = NAME
@@ -288,6 +290,14 @@ func _dome() -> void:
 	_paints.append(paint)
 	for each in _paints:
 		each.set_shader_parameter("sky_light", _files.light)
+
+
+# Guests join the tree once the land is unpacked. A place left before that still holds them.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for view in _guests:
+			if is_instance_valid(view) and view.get_parent() == null:
+				view.free()
 
 
 func _exit_tree() -> void:
