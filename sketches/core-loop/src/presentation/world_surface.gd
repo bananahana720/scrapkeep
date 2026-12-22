@@ -62,7 +62,7 @@ static func dress(root: Node) -> void:
 
 static func dress_secret(root: Node) -> void:
 	dress(root)
-	load("res://src/presentation/bake_look.gd").dress_secret_slots(root)
+	load("res://src/presentation/camp_surfaces.gd").dress_secret_slots(root)
 
 
 static func _rock_slot(source: Material) -> ShaderMaterial:

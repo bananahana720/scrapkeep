@@ -185,7 +185,7 @@ static func tune_open(profile, sitting := false) -> bool:
 	return open(profile, sitting)
 
 
-static func _copy_front(dst: Dictionary, row: Dictionary, parent: Dictionary = {}) -> void:
+static func copy_front(dst: Dictionary, row: Dictionary, parent: Dictionary = {}) -> void:
 	var housing := String(row.get("housing", parent.get("housing", "")))
 	if not housing.is_empty():
 		dst["housing"] = housing
@@ -212,7 +212,7 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
 			if r.has("face"):
 				row["face"] = Vector2(float(r["face"][0]), float(r["face"][1])).normalized()
-			_copy_front(row, r)
+			copy_front(row, r)
 			out.append(row)
 	return out
 
@@ -229,7 +229,7 @@ static func stage_room_sites(map_id: String, profile, sitting := false) -> Array
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
 			if r.has("face"):
 				row["face"] = Vector2(float(r["face"][0]), float(r["face"][1])).normalized()
-			_copy_front(row, r)
+			copy_front(row, r)
 			out.append(row)
 	return out
 
@@ -256,7 +256,7 @@ static func _find_site(id: String, kind: String, spot: Dictionary, parent: Dicti
 	var out := {"id": "cracked_cache", "row": id, "site": spot.site, "find": id, "kind": kind,
 		"at": Vector2(spot.at[0], spot.at[1]), "pay": FIND_PAY.duplicate(true),
 		"face": Vector2(spot.face[0], spot.face[1]).normalized()}
-	_copy_front(out, spot, parent)
+	copy_front(out, spot, parent)
 	return out
 
 
@@ -367,7 +367,7 @@ static func door_sites(map_id: String, profile) -> Array:
 	var out := {"id": "cracked_cache", "row": "timed_door", "site": DOOR["site"], "door": true,
 		"at": Vector2(float(DOOR["at"][0]), float(DOOR["at"][1])), "pay": FIND_PAY.duplicate(true),
 		"face": Vector2(float(DOOR["face"][0]), float(DOOR["face"][1])).normalized()}
-	_copy_front(out, DOOR)
+	copy_front(out, DOOR)
 	return [out]
 
 

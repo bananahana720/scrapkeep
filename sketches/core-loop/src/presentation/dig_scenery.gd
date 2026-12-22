@@ -1240,12 +1240,6 @@ func _build_pit_secret_clues(scenery: Node3D, sites: ParkSites) -> void:
 	holder.name = "PitSecretClues"
 	scenery.add_child(holder)
 
-	# 0. Start-cliff mine mouth (w2_adit) seated flush at the toe of the 34 m north cliff (x=0, z=-688, y=55).
-	var adit_pos := Vector3(0.0, sites.height(Vector2(0.0, -688.0)), -688.0)
-	var adit_prop: Node3D = load("res://src/world/secret_fronts.gd").place_housing_prop(holder, "w2_adit", adit_pos, 0.0)
-	if adit_prop != null:
-		load("res://src/presentation/bake_look.gd").dress_secret_slots(adit_prop)
-
 	# 1. Wet seam puddle + runoff strip hugging the bench floor right outside the shored brow.
 	var seep_st := SurfaceTool.new()
 	seep_st.begin(Mesh.PRIMITIVE_TRIANGLES)

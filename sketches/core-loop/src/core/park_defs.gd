@@ -121,6 +121,10 @@ const PARK_PLACEMENTS := {
 	],
 }
 
+const HOUSING_PROPS := {
+	"park_pit": [{"housing": "w2_adit", "at": [0.0, -688.0], "face_yaw_deg": 0.0}],
+}
+
 const PARK_RELIC_SPOTS := {
 	"park_dam": Vector2(88.0, -400.0),
 	"park_flume": Vector2(-325.0, -485.0),

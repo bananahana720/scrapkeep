@@ -176,61 +176,6 @@ static func _warning(mat: StandardMaterial3D) -> bool:
 		or (mat.albedo_texture != null and mat.albedo_texture == (load("res://src/combat/threat_grammar.gd") as GDScript).Painter.stripe_texture())
 
 
-const SECRET_PBR_SLOTS := {
-	"brick": {"prefix": "w1_brick", "tile": 2.4, "normal": 1.0, "rough": 0.90, "metal": 0.0, "tint": Color(0.92, 0.88, 0.84)},
-	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.88, 0.90, 0.95)},
-	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.88, 0.90, 0.95)},
-	"w2_timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.05, 1.00, 0.95)},
-	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.05, 1.00, 0.95)},
-	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.05, 1.00, 0.95)},
-	"timber": {"prefix": "w1_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.86, "metal": 0.0, "tint": Color(1.05, 1.00, 0.95)},
-	"steel": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.78, "metal": 0.45, "tint": Color(1.04, 1.03, 1.02)},
-	"ash_beam": {"prefix": "w3_ash_beam", "tile": 2.8, "normal": 0.95, "rough": 0.86, "metal": 0.0, "tint": Color(1.06, 1.02, 0.96)},
-	"cast_bronze": {"prefix": "w3_cast_bronze", "tile": 2.0, "normal": 0.90, "rough": 0.48, "metal": 0.72, "tint": Color(1.04, 0.98, 0.88)},
-}
-
-
-static func dress_w1_slots(root: Node) -> void:
-	load("res://src/presentation/spillway_scenery.gd").dress_w1_slots(root)
-
-
-static func dress_secret_slots(root: Node) -> void:
-	dress_w1_slots(root)
-	var built := {}
-	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if view.mesh == null:
-			continue
-		for i in view.mesh.get_surface_count():
-			var src := view.mesh.surface_get_material(i)
-			if src == null:
-				continue
-			var slot := src.resource_name
-			if not SECRET_PBR_SLOTS.has(slot):
-				continue
-			if not built.has(slot):
-				var cfg: Dictionary = SECRET_PBR_SLOTS[slot]
-				var mat := StandardMaterial3D.new()
-				mat.resource_name = slot
-				mat.albedo_color = cfg["tint"]
-				mat.roughness = float(cfg["rough"])
-				mat.metallic = float(cfg["metal"])
-				var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
-				if ResourceLoader.exists(base + "_albedo.png"):
-					mat.albedo_texture = load(base + "_albedo.png") as Texture2D
-					mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-					mat.uv1_triplanar = true
-					mat.uv1_scale = Vector3.ONE / float(cfg["tile"])
-				if ResourceLoader.exists(base + "_normal.png"):
-					mat.normal_enabled = true
-					mat.normal_texture = load(base + "_normal.png") as Texture2D
-					mat.normal_scale = float(cfg["normal"])
-				if ResourceLoader.exists(base + "_roughness.png"):
-					mat.roughness_texture = load(base + "_roughness.png") as Texture2D
-					mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-				built[slot] = mat
-			view.set_surface_override_material(i, built[slot])
-
-
 static func dress(root: Node, owned: Array = []) -> int:
 	var views: Array = root.find_children("*", "MeshInstance3D", true, false)
 	if root is MeshInstance3D:

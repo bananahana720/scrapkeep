@@ -223,6 +223,7 @@ var _holders: Array = []
 var wards: Array = []
 var plates: Array = []
 var _pending_entries: Array = []
+var _housing_props: Array[Node3D] = []
 var _pending_wards: Array = []
 var _pending_plates: Array = []
 var _pending_bounties: Array = []
@@ -555,6 +556,7 @@ func _enter_stage(retry: bool) -> void:
 		_uncover(ahead)
 	if _graph_map != "":
 		_build_wards_and_plates(map)
+		_build_housing_props()
 	StageModifier.set_air(stage_modifier)
 	_pending_stage = true
 
@@ -1013,6 +1015,10 @@ func clear() -> void:
 			node.queue_free()
 	wards.clear()
 	plates.clear()
+	for hp in _housing_props:
+		if is_instance_valid(hp):
+			hp.queue_free()
+	_housing_props.clear()
 	if defer_free and not dying.is_empty():
 		StageReaper.take(self, dying, 1500)
 	for shell in free_shells:
@@ -3172,6 +3178,17 @@ const PLATE_H := 0.1
 const PLATE_FACE_RADIUS := 0.78
 const PLATE_FACE_RAISE := 0.06
 const PLATE_GLOW := 0.6
+
+
+func _build_housing_props() -> void:
+	for row: Dictionary in ParkDefs.HOUSING_PROPS.get(_graph_map, []):
+		var at_arr: Array = row["at"]
+		var x := float(at_arr[0])
+		var z := float(at_arr[1])
+		var pos := Vector3(x, ctx.terrain.height(x, z), z)
+		var prop := SecretFronts.place_housing_prop(self, String(row["housing"]), pos, float(row.get("face_yaw_deg", 0.0)))
+		if prop != null:
+			_housing_props.append(prop)
 
 
 func _build_wards_and_plates(map) -> void:
