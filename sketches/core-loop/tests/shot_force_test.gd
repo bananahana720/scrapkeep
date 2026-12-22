@@ -27,8 +27,8 @@ const VOLLEYS := {
 const TAP_S := 0.1
 const STAND_S := 20.0
 const STAND_REACHED := 2
-# Sable and Rivet.
-const STANDING_PILOTS := [0, 1]
+# Sable, Rivet and Patch, the three quick guns.
+const STANDING_PILOTS := [0, 1, 6]
 
 var _game
 var _t := T.new("shot_force_test")
