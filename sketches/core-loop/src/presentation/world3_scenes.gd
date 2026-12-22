@@ -104,10 +104,10 @@ const SCENES := [
 				[Vector2(-1.56,  0.34), Vector2(1.56,  0.34)],
 			],
 			"uphill_ropes": {
-				"anchors_local": [Vector3(-1.62, 0.64, -0.35)],
-				"reach_m": 2.4,
+				"anchors_local": [Vector3(-1.68, 1.66, -0.38)],
+				"reach_m": 2.8,
 				"spread_z": 0.0,
-				"radius": 0.028,
+				"radius": 0.032,
 			},
 		},
 	},
