@@ -279,6 +279,53 @@ def normalize_and_scale(obj, target_size_xyz, rot_euler=(0.0, 0.0, 0.0), sink=0.
     me.update()
 
 
+def _subdivide_and_relief_cap(bm, new_faces, no, is_bed, undulate, rng_seed, idx):
+    """Break up long skinny triangle_fill chords into isotropic facets with sandstone bedding steps."""
+    if not new_faces:
+        return
+    # Iterative midpoint split of long interior edges (bounded passes so runtime stays tiny)
+    fresh_layer = bm.faces.layers.int.get("fresh")
+    face_set = set(new_faces)
+    for _pass in range(4):
+        long_edges = []
+        seen = set()
+        for f in face_set:
+            if not f.is_valid:
+                continue
+            for e in f.edges:
+                if e in seen or e.is_boundary:
+                    continue
+                # Only split edges fully inside the fracture cap (never alter outer boundary seam)
+                if not all(lf in face_set for lf in e.link_faces):
+                    continue
+                seen.add(e)
+                if e.calc_length() > 0.42:
+                    long_edges.append(e)
+        if not long_edges:
+            break
+        ret = bmesh.ops.subdivide_edges(bm, edges=long_edges, cuts=1, use_grid_fill=False)
+        for g in ret["geom"]:
+            if isinstance(g, bmesh.types.BMFace):
+                face_set.add(g)
+                if fresh_layer is not None:
+                    g[fresh_layer] = 2 if is_bed else 1
+    bmesh.ops.triangulate(bm, faces=[f for f in face_set if f.is_valid])
+    # Collect interior-only vertices so the fracture rim stays watertight & flush with the rock body
+    cap_verts = set()
+    for f in face_set:
+        if f.is_valid:
+            for v in f.verts:
+                if all(lf in face_set for lf in v.link_faces):
+                    cap_verts.add(v)
+    for v in cap_verts:
+        p = v.co
+        # Subtle stepped sandstone bedding ledges (zero spiky triangle noise!)
+        bed = math.sin(p.z * 5.5 + rng_seed * 0.37 + _noise3(p.x * 0.7, p.y * 0.7, 0.0) * 1.1)
+        step = math.copysign(abs(bed) ** 0.7, bed) * (0.022 if not is_bed else 0.012)
+        chip = _noise3(p.x * 1.2 + rng_seed, p.y * 1.2 - idx, p.z * 1.4) * (undulate * 0.45)
+        v.co -= no * (abs(chip) * 0.40 + (step if not is_bed else abs(step)))
+
+
 def fracture_slab(obj, planes, undulate=0.06, rng_seed=1):
     """Slice a rock mesh with planar fracture cuts, tagging cut faces with fresh_face=1 (B=0 varnish!).
 
@@ -296,20 +343,17 @@ def fracture_slab(obj, planes, undulate=0.06, rng_seed=1):
         ret = bmesh.ops.bisect_plane(
             bm, geom=geom, dist=1e-4, plane_co=co, plane_no=no, clear_outer=True, clear_inner=False
         )
-        # Clean flat triangle_fill cap (zero starburst wheel!) and tag newly created faces as fresh breaks
         cut_edges = [g for g in ret["geom_cut"] if isinstance(g, bmesh.types.BMEdge)]
         if cut_edges:
             before_f = set(bm.faces)
             try:
-                bmesh.ops.triangle_fill(bm, use_beauty=False, use_dissolve=False, edges=cut_edges)
+                bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=cut_edges)
                 new_faces = [f for f in bm.faces if f not in before_f]
             except Exception:
                 new_faces = _fan_cap_loops(bm, cut_edges)
             for f in new_faces:
                 f[fresh_layer] = 2 if is_bed else 1
-                for v in f.verts:
-                    d = _noise3(v.co.x * 1.4 + rng_seed, v.co.y * 1.4, v.co.z * 1.4 + idx) * undulate
-                    v.co -= no * abs(d) * 0.45
+            _subdivide_and_relief_cap(bm, new_faces, no, is_bed, undulate, rng_seed, idx)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.to_mesh(obj.data)
@@ -372,15 +416,32 @@ def paint_world_rock_vc(obj, wet_height=0.65, old_dir=None, fresh_override=False
                     old_bias = 0.25 + 0.75 * max(0.0, min(1.0, (vn.dot(old_vec) + 0.2) / 0.9))
                 b = max(0.0, min(1.0, (0.55 + 0.40 * vert + nval * 0.15) * old_bias))
             ca.data[li].color = (r, g_ch, b, 1.0)
-    # Assign single shared world_rock material (smooth rounded old faces, crisp flat fresh breaks!)
+    # Assign single shared world_rock material with crease-aware shading:
+    # fresh breaks stay crisply flat; natural weathered scan faces stay smooth except hard >62 deg ridges.
     mat = make_world_rock_material()
     me.materials.clear()
     me.materials.append(mat)
-    for poly in me.polygons:
+    v_polys = {}
+    for p_idx, poly in enumerate(me.polygons):
         poly.material_index = 0
+        for vi in poly.vertices:
+            v_polys.setdefault(vi, []).append(p_idx)
+    cos_thresh = math.cos(math.radians(62.0))
+    for p_idx, poly in enumerate(me.polygons):
         f_fresh = sum(1 for vi in poly.vertices if v_fresh.get(vi, False))
-        # Keep fracture planes crisply flat-shaded; smooth only genuinely curved old faces
-        poly.use_smooth = (f_fresh == 0)
+        if f_fresh > 0:
+            poly.use_smooth = False
+            continue
+        pn = poly.normal
+        sharp = False
+        for vi in poly.vertices:
+            for ni in v_polys.get(vi, ()):
+                if ni != p_idx and pn.dot(me.polygons[ni].normal) < cos_thresh:
+                    sharp = True
+                    break
+            if sharp:
+                break
+        poly.use_smooth = not sharp
 
 
 def set_flat_or_smooth(obj, smooth=False):

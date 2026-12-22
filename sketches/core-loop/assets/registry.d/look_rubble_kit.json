@@ -1,6 +1,19 @@
 {
  "assets": [
   {
+   "id": "w1_drift_wood_albedo",
+   "path": "res://assets/textures/rubble/w1_drift_wood_albedo.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "shared 1024x1024 albedo sheet for w1_drift_a..c (look-rubble-kit)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk, dead_tree_trunk_02, root_cluster_01, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Shared 1024x1024 driftwood texture sheet (see w1_drift_wood_albedo.jpg.LICENSE.txt)."
+   }
+  },
+  {
    "id": "w1_block_a",
    "path": "res://assets/models/rubble/w1_block_a.glb",
    "class": "prop",
@@ -10,14 +23,14 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (5.03 x 1.90 x 3.50 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    },
    "exception": {
     "tris": 3100,
     "verts": 9300,
     "draws": 1
    },
-   "exception_why": "World 1 rubble block LOD0 target is 3000 tris per brief (single draw, textureless world_rock)."
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
   },
   {
    "id": "w1_block_a_lod1",
@@ -29,7 +42,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (5.03 x 1.90 x 3.50 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -42,7 +55,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (5.03 x 1.90 x 3.50 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -55,7 +68,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_block_a (within 0.2 m of LOD0). Derived from namaqualand_boulder_05 (CC0 1.0)."
+    "note": "Closed collision solid for w1_block_a (within 0.2 m of LOD0). W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -68,14 +81,14 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (4.33 x 2.46 x 3.89 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_03 (https://polyhaven.com/a/namaqualand_boulder_03, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    },
    "exception": {
     "tris": 3100,
     "verts": 9300,
     "draws": 1
    },
-   "exception_why": "World 1 rubble block LOD0 target is 3000 tris per brief (single draw, textureless world_rock)."
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
   },
   {
    "id": "w1_block_b_lod1",
@@ -87,7 +100,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (4.33 x 2.46 x 3.89 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_03 (https://polyhaven.com/a/namaqualand_boulder_03, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -100,7 +113,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (4.33 x 2.46 x 3.89 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_03 (https://polyhaven.com/a/namaqualand_boulder_03, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -113,7 +126,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_block_b (within 0.2 m of LOD0). Derived from namaqualand_boulder_03 (CC0 1.0)."
+    "note": "Closed collision solid for w1_block_b (within 0.2 m of LOD0). W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -126,14 +139,14 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (3.55 x 2.04 x 3.07 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_04 (https://polyhaven.com/a/namaqualand_boulder_04, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    },
    "exception": {
     "tris": 3100,
     "verts": 9300,
     "draws": 1
    },
-   "exception_why": "World 1 rubble block LOD0 target is 3000 tris per brief (single draw, textureless world_rock)."
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
   },
   {
    "id": "w1_block_c_lod1",
@@ -145,7 +158,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (3.55 x 2.04 x 3.07 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_04 (https://polyhaven.com/a/namaqualand_boulder_04, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -158,7 +171,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (3.55 x 2.04 x 3.07 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_04 (https://polyhaven.com/a/namaqualand_boulder_04, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -171,7 +184,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_block_c (within 0.2 m of LOD0). Derived from namaqualand_boulder_04 (CC0 1.0)."
+    "note": "Closed collision solid for w1_block_c (within 0.2 m of LOD0). W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -184,14 +197,14 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (5.28 x 2.34 x 3.86 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan boulder_01 (https://polyhaven.com/a/boulder_01, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    },
    "exception": {
     "tris": 3100,
     "verts": 9300,
     "draws": 1
    },
-   "exception_why": "World 1 rubble block LOD0 target is 3000 tris per brief (single draw, textureless world_rock)."
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
   },
   {
    "id": "w1_block_d_lod1",
@@ -203,7 +216,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (5.28 x 2.34 x 3.86 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan boulder_01 (https://polyhaven.com/a/boulder_01, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -216,7 +229,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone block (5.28 x 2.34 x 3.86 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan boulder_01 (https://polyhaven.com/a/boulder_01, CC0 1.0)."
+    "note": "W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -229,7 +242,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_block_d (within 0.2 m of LOD0). Derived from boulder_01 (CC0 1.0)."
+    "note": "Closed collision solid for w1_block_d (within 0.2 m of LOD0). W1 sandstone block, flat beds, sharp fresh breaks (B=0), textureless world_rock."
    }
   },
   {
@@ -242,7 +255,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.58 x 0.77 x 1.12 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+    "note": "W1 sandstone stone (1.58 m), textureless world_rock."
    }
   },
   {
@@ -255,7 +268,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.58 x 0.77 x 1.12 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+    "note": "W1 sandstone stone (1.58 m), textureless world_rock."
    }
   },
   {
@@ -268,7 +281,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.58 x 0.77 x 1.12 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+    "note": "W1 sandstone stone (1.58 m), textureless world_rock."
    }
   },
   {
@@ -281,7 +294,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_06",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.88 x 0.93 x 1.32 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_06 (https://polyhaven.com/a/namaqualand_boulder_06, CC0 1.0)."
+    "note": "W1 sandstone stone (1.88 m, +solid), textureless world_rock."
    }
   },
   {
@@ -294,7 +307,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_06",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.88 x 0.93 x 1.32 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_06 (https://polyhaven.com/a/namaqualand_boulder_06, CC0 1.0)."
+    "note": "W1 sandstone stone (1.88 m, +solid), textureless world_rock."
    }
   },
   {
@@ -307,7 +320,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_06",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.88 x 0.93 x 1.32 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_06 (https://polyhaven.com/a/namaqualand_boulder_06, CC0 1.0)."
+    "note": "W1 sandstone stone (1.88 m, +solid), textureless world_rock."
    }
   },
   {
@@ -320,7 +333,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_06",
     "licence": "CC0 1.0 Universal",
-    "note": "Closed collision solid for w1_stone_b (>1.5 m). Derived from namaqualand_boulder_06 (CC0 1.0)."
+    "note": "Closed collision solid for w1_stone_b (within 0.2 m of LOD0). W1 sandstone stone (1.88 m, +solid), textureless world_rock."
    }
   },
   {
@@ -333,7 +346,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/rock_07",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.16 x 0.58 x 0.84 m, textureless world_rock). Cut from Poly Haven CC0 scan rock_07 (https://polyhaven.com/a/rock_07, CC0 1.0)."
+    "note": "W1 sandstone stone (1.16 m), textureless world_rock."
    }
   },
   {
@@ -346,7 +359,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/rock_07",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.16 x 0.58 x 0.84 m, textureless world_rock). Cut from Poly Haven CC0 scan rock_07 (https://polyhaven.com/a/rock_07, CC0 1.0)."
+    "note": "W1 sandstone stone (1.16 m), textureless world_rock."
    }
   },
   {
@@ -359,7 +372,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/rock_07",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (1.16 x 0.58 x 0.84 m, textureless world_rock). Cut from Poly Haven CC0 scan rock_07 (https://polyhaven.com/a/rock_07, CC0 1.0)."
+    "note": "W1 sandstone stone (1.16 m), textureless world_rock."
    }
   },
   {
@@ -372,7 +385,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (0.92 x 0.49 x 0.72 m, textureless world_rock). Cut from Poly Haven CC0 scan stone_01 (https://polyhaven.com/a/stone_01, CC0 1.0)."
+    "note": "W1 sandstone stone (0.92 m), textureless world_rock."
    }
   },
   {
@@ -385,7 +398,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (0.92 x 0.49 x 0.72 m, textureless world_rock). Cut from Poly Haven CC0 scan stone_01 (https://polyhaven.com/a/stone_01, CC0 1.0)."
+    "note": "W1 sandstone stone (0.92 m), textureless world_rock."
    }
   },
   {
@@ -398,7 +411,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0: https://polyhaven.com/a/stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 sandstone stone (0.92 x 0.49 x 0.72 m, textureless world_rock). Cut from Poly Haven CC0 scan stone_01 (https://polyhaven.com/a/stone_01, CC0 1.0)."
+    "note": "W1 sandstone stone (0.92 m), textureless world_rock."
    }
   },
   {
@@ -411,14 +424,14 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (6.20 x 0.68 x 4.20 m, 46 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (6x4 m, 74 stones, flat below, no solid), textureless world_rock."
    },
    "exception": {
     "tris": 5100,
     "verts": 15300,
     "draws": 1
    },
-   "exception_why": "World 1 scree heap LOD0 target is 5000 tris per brief (40-80 stones in one single-draw mesh)."
+   "exception_why": "Rubble kit LOD0 target is 5000 tris per brief (single draw)."
   },
   {
    "id": "w1_scree_a_lod1",
@@ -430,7 +443,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (6.20 x 0.68 x 4.20 m, 46 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (6x4 m, 74 stones, flat below, no solid), textureless world_rock."
    }
   },
   {
@@ -443,7 +456,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (6.20 x 0.68 x 4.20 m, 46 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (6x4 m, 74 stones, flat below, no solid), textureless world_rock."
    }
   },
   {
@@ -456,14 +469,14 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (8.20 x 0.87 x 5.20 m, 62 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (8x5 m, 96 stones, flat below, no solid), textureless world_rock."
    },
    "exception": {
     "tris": 5100,
     "verts": 15300,
     "draws": 1
    },
-   "exception_why": "World 1 scree heap LOD0 target is 5000 tris per brief (40-80 stones in one single-draw mesh)."
+   "exception_why": "Rubble kit LOD0 target is 5000 tris per brief (single draw)."
   },
   {
    "id": "w1_scree_b_lod1",
@@ -475,7 +488,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (8.20 x 0.87 x 5.20 m, 62 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (8x5 m, 96 stones, flat below, no solid), textureless world_rock."
    }
   },
   {
@@ -488,7 +501,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (8.20 x 0.87 x 5.20 m, 62 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (8x5 m, 96 stones, flat below, no solid), textureless world_rock."
    }
   },
   {
@@ -501,14 +514,14 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (10.20 x 0.81 x 6.20 m, 78 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (10x6 m, 118 stones, flat below, no solid), textureless world_rock."
    },
    "exception": {
     "tris": 5100,
     "verts": 15300,
     "draws": 1
    },
-   "exception_why": "World 1 scree heap LOD0 target is 5000 tris per brief (40-80 stones in one single-draw mesh)."
+   "exception_why": "Rubble kit LOD0 target is 5000 tris per brief (single draw)."
   },
   {
    "id": "w1_scree_c_lod1",
@@ -520,7 +533,7 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (10.20 x 0.81 x 6.20 m, 78 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (10x6 m, 118 stones, flat below, no solid), textureless world_rock."
    }
   },
   {
@@ -533,7 +546,316 @@
     "recipe": "tools/blender/rubble/build_w1_rubble.py",
     "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
     "licence": "CC0 1.0 Universal",
-    "note": "W1 scree heap (10.20 x 0.81 x 6.20 m, 78 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+    "note": "W1 sandstone scree heap (10x6 m, 118 stones, flat below, no solid), textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_a",
+   "path": "res://assets/models/rubble/w1_spire_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w1_spire_a_lod1",
+   "path": "res://assets/models/rubble/w1_spire_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_a_lod2",
+   "path": "res://assets/models/rubble/w1_spire_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_a_solid",
+   "path": "res://assets/models/rubble/w1_spire_a_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_boulder_03, namaqualand_boulder_04, namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w1_spire_a (within 0.2 m of LOD0). W1 standing sandstone spire (8 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_a, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_b",
+   "path": "res://assets/models/rubble/w1_spire_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w1_spire_b_lod1",
+   "path": "res://assets/models/rubble/w1_spire_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_b_lod2",
+   "path": "res://assets/models/rubble/w1_spire_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_b_solid",
+   "path": "res://assets/models/rubble/w1_spire_b_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, namaqualand_boulder_03, namaqualand_boulder_06, boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w1_spire_b (within 0.2 m of LOD0). W1 standing sandstone spire (11 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_b, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_c",
+   "path": "res://assets/models/rubble/w1_spire_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs) & anchor_hoodoo visual override",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w1_spire_c_lod1",
+   "path": "res://assets/models/rubble/w1_spire_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_c_lod2",
+   "path": "res://assets/models/rubble/w1_spire_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_spire_c_solid",
+   "path": "res://assets/models/rubble/w1_spire_c_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: namaqualand_cliff_01, boulder_01, namaqualand_boulder_04, namaqualand_boulder_05, namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w1_spire_c (within 0.2 m of LOD0). W1 standing sandstone spire (14 m high, overhanging cap, pinched neck), visual replacement for anchor_hoodoo_c, textureless world_rock."
+   }
+  },
+  {
+   "id": "w1_drift_a",
+   "path": "res://assets/models/rubble/w1_drift_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (4.8 m) with reeds & broken plank, shared 1024 wood sheet."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w1_drift_a_lod1",
+   "path": "res://assets/models/rubble/w1_drift_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (4.8 m) with reeds & broken plank, shared 1024 wood sheet."
+   }
+  },
+  {
+   "id": "w1_drift_a_lod2",
+   "path": "res://assets/models/rubble/w1_drift_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (4.8 m) with reeds & broken plank, shared 1024 wood sheet."
+   }
+  },
+  {
+   "id": "w1_drift_b",
+   "path": "res://assets/models/rubble/w1_drift_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (6.4 m) with reeds & faded sign board, shared 1024 wood sheet."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w1_drift_b_lod1",
+   "path": "res://assets/models/rubble/w1_drift_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (6.4 m) with reeds & faded sign board, shared 1024 wood sheet."
+   }
+  },
+  {
+   "id": "w1_drift_b_lod2",
+   "path": "res://assets/models/rubble/w1_drift_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (6.4 m) with reeds & faded sign board, shared 1024 wood sheet."
+   }
+  },
+  {
+   "id": "w1_drift_c",
+   "path": "res://assets/models/rubble/w1_drift_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, tree_stump_01, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (7.8 m) with reeds & broken plank, shared 1024 wood sheet."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "Rubble kit LOD0 target is 3000 tris per brief (single draw)."
+  },
+  {
+   "id": "w1_drift_c_lod1",
+   "path": "res://assets/models/rubble/w1_drift_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, tree_stump_01, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (7.8 m) with reeds & broken plank, shared 1024 wood sheet."
+   }
+  },
+  {
+   "id": "w1_drift_c_lod2",
+   "path": "res://assets/models/rubble/w1_drift_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_spires_drift.py",
+    "source": "Poly Haven CC0 scans: dead_tree_trunk_02, dead_tree_trunk, tree_stump_01, dry_branches_medium_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 flood driftwood tangle (7.8 m) with reeds & broken plank, shared 1024 wood sheet."
    }
   }
  ]

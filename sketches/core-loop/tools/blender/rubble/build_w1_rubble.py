@@ -71,9 +71,9 @@ STONES = [
 ]
 
 SCREE = [
-    ("w1_scree_a", 6.2, 4.2, 0.90, 62, 101),
-    ("w1_scree_b", 8.2, 5.2, 1.10, 82, 202),
-    ("w1_scree_c", 10.2, 6.2, 1.24, 98, 303),
+    ("w1_scree_a", 6.2, 4.2, 0.90, 74, 101),
+    ("w1_scree_b", 8.2, 5.2, 1.10, 96, 202),
+    ("w1_scree_c", 10.2, 6.2, 1.24, 118, 303),
 ]
 
 
@@ -86,7 +86,7 @@ def build_blocks():
         rc.keep_largest_component(obj)
         rc.ensure_closed_manifold(obj)
         rc.normalize_and_scale(obj, dims, rot_euler=rot, sink=sink)
-        rc.fracture_slab(obj, planes, undulate=0.04, rng_seed=hash(stem) & 0xFFFF)
+        rc.fracture_slab(obj, planes, undulate=0.08, rng_seed=hash(stem) & 0xFFFF)
         rc.ensure_closed_manifold(obj)
         rc.print_dims(obj, stem)
         rc.export_lods(obj, stem, lod_tris=(3000, 900, 200), wet_height=0.65, old_dir=old_dir, solid=True)
@@ -131,6 +131,39 @@ def _load_scree_library():
         if len(protos) >= 12:
             break
     return protos
+
+
+def _drop_micro_crumbs(obj, min_faces=6):
+    """Remove tiny detached decimation crumbs without touching grounded stones in a scree heap."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    visited = set()
+    drop_verts = []
+    for v in bm.verts:
+        if v.index in visited:
+            continue
+        comp = []
+        faces = set()
+        stack = [v]
+        visited.add(v.index)
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for f in cur.link_faces:
+                faces.add(f)
+            for e in cur.link_edges:
+                ov = e.other_vert(cur)
+                if ov.index not in visited:
+                    visited.add(ov.index)
+                    stack.append(ov)
+        if len(faces) < min_faces:
+            drop_verts.extend(comp)
+    if drop_verts:
+        bmesh.ops.delete(bm, geom=drop_verts, context="VERTS")
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
 
 
 def _build_single_scree(stem, width, depth, height, count, seed, protos):
@@ -189,15 +222,16 @@ def _build_single_scree(stem, width, depth, height, count, seed, protos):
         mound = max(0.0, 1.0 - (math.hypot(u, v) / r_mod) ** 2)
         back_bias = 0.65 + 0.35 * max(-0.4, v)
         base_z = -0.04 + height * 0.22 * (mound ** 1.15) * back_bias
-        # Proud crisp angular stones filling the whole heap (only bottom 22..34% tucked into bed!)
-        sz_base = (1.65 - 0.78 * rr) * (0.72 + 0.72 * (rng.random() ** 1.25))
-        sx = sz_base * rng.uniform(0.92, 1.45)
-        sy = sz_base * rng.uniform(0.86, 1.35)
-        sz = sz_base * rng.uniform(0.54, 0.90)
+        # Proud crisp angular stones with strong natural size falloff:
+        # chunky fallen rock near center -> fist/head cobbles toward rim (zero even spacing!).
+        sz_base = (1.58 - 1.05 * (rr ** 1.15)) * (0.58 + 0.88 * (rng.random() ** 1.65))
+        sx = sz_base * rng.uniform(0.88, 1.48)
+        sy = sz_base * rng.uniform(0.80, 1.32)
+        sz = sz_base * rng.uniform(0.46, 0.84)
         if base_z + sz > height:
-            sz = max(0.28, height - base_z)
-        sink = sz * rng.uniform(0.24, 0.36)
-        rot = Euler((rng.uniform(-0.22, 0.22), rng.uniform(-0.22, 0.22), rng.uniform(0.0, math.tau))).to_matrix().to_4x4()
+            sz = max(0.24, height - base_z)
+        sink = sz * rng.uniform(0.28, 0.38)
+        rot = Euler((rng.uniform(-0.28, 0.28), rng.uniform(-0.28, 0.28), rng.uniform(0.0, math.tau))).to_matrix().to_4x4()
         xf = Matrix.Translation((px, py, base_z - sink)) @ rot @ Matrix.Diagonal((sx, sy, sz, 1.0))
 
         bm_p = bmesh.new()
@@ -222,10 +256,31 @@ def _build_single_scree(stem, width, depth, height, count, seed, protos):
     rc.print_dims(obj, stem)
     # Export crisp angular stones; keep the bed slightly embedded under every stone so L35 passes!
     rc.decimate_to(obj, 5000)
+    _drop_micro_crumbs(obj, min_faces=6)
     rc.paint_world_rock_vc(obj, wet_height=0.35, old_dir=None)
     rc.export_glb(obj, stem)
     l1 = obj.copy(); l1.data = obj.data.copy(); bpy.context.collection.objects.link(l1)
     rc.decimate_to(l1, 1500)
+    _drop_micro_crumbs(l1, min_faces=24)
+    bm1 = bmesh.new(); bm1.from_mesh(l1.data)
+    bmesh.ops.remove_doubles(bm1, verts=bm1.verts[:], dist=1e-3)
+    bm1.verts.ensure_lookup_table()
+    vis1 = set(); drop1 = []
+    for v in bm1.verts:
+        if v.index in vis1: continue
+        comp = []; st = [v]; vis1.add(v.index)
+        while st:
+            c = st.pop(); comp.append(c)
+            for e in c.link_edges:
+                ov = e.other_vert(c)
+                if ov.index not in vis1: vis1.add(ov.index); st.append(ov)
+        if min((cv.co.z for cv in comp), default=0.0) > -0.04:
+            drop1.extend(comp)
+    if drop1:
+        bmesh.ops.delete(bm1, geom=drop1, context="VERTS")
+    bm1.to_mesh(l1.data); bm1.free(); l1.data.update()
+    rc.keep_largest_component(l1)
+    rc.ensure_closed_manifold(l1)
     rc.paint_world_rock_vc(l1, wet_height=0.35, old_dir=None)
     rc.export_glb(l1, f"{stem}_lod1")
     l2 = l1.copy(); l2.data = l1.data.copy(); bpy.context.collection.objects.link(l2)
