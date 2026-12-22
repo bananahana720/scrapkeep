@@ -213,7 +213,7 @@ func _check_fall(hz: int) -> void:
 			tops[i] = body.position.y
 			i += 1
 	_t.near("%d Hz: it is down after the same time" % hz, float(ticks) / hz, 12.5, 0.03)
-	_t.check("%d Hz: no solid rises" % hz, not rose and tops.size() == PitBlast.strips)
+	_t.check("%d Hz: no solid rises" % hz, not rose and tops.size() == PitBlast.STRIPS)
 	_t.eq("%d Hz: six shots, one slide, one rest" % hz, [_told.count("shot"), _told.count("slide"), _told.count("rest")], [6, 1, 1])
 	_t.check("%d Hz: the block no longer counts as ground" % hz, _lids.is_empty())
 

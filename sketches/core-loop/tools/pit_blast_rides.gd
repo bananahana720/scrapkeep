@@ -62,13 +62,6 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.ctx.calm = true
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--way="):
-			var way := arg.trim_prefix("--way=").split_floats(",")
-			PitBlast.strips = int(way[0])
-			PitBlast.fall_s = way[1]
-			PitBlast.strip_gap_s = way[2]
-	print("strips %d, one falls %.2f s, gap %.2f s" % [PitBlast.strips, PitBlast.fall_s, PitBlast.strip_gap_s])
 	if "--stay" in OS.get_cmdline_user_args():
 		_row("place                ball   s below 2 m/s   s in rock   comes out at (x, z)   m/s   height over ground")
 		for stay: Array in STAYS:
@@ -78,11 +71,10 @@ func _run() -> void:
 		quit()
 		return
 	if "--rail" in OS.get_cmdline_user_args():
-		_row("post         rail entered at   hands          m/s at its end   over ground at z 30 (m)        nearest to the crank (m)   s to there   m/s there   cranked   slowest m/s in the 2 s after")
-		for post: Array in [[-246, 70], [-262, 74]]:
-			for speed: float in [14.0, 26.0]:
-				for steer: bool in [false, true]:
-					await _rail(post, speed, steer)
+		_row("rail entered at   hands          m/s at its end   over ground at z 30 (m)        nearest to the crank (m)   s to there   m/s there   cranked   slowest m/s in the 2 s after")
+		for speed: float in [14.0, 26.0]:
+			for steer: bool in [false, true]:
+				await _rail(speed, steer)
 		game.free()
 		quit()
 		return
@@ -197,14 +189,13 @@ func _stay(stay: Array, heft: float) -> void:
 
 
 # Down the conveyor rail to its end at z 60 and on: hands off the stick but forward, or steering at the crank.
-func _rail(post: Array, speed: float, steer: bool) -> void:
-	game.ctx.terrain.map_for(STAGE).park.blast_rows[0].post = post
+func _rail(speed: float, steer: bool) -> void:
 	game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	for i in 30:
 		await physics_frame
 	var blasts: PitBlast = game.world.blasts
 	player.heft_of = func() -> float: return LIGHT
-	var crank := Vector3(post[0], 0, post[1])
+	var crank := blasts.post_of(FACE)
 	var after := INF
 	player.reset_to(Vector3(-262.5, game.ctx.terrain.height(-262.5, RAIL_FROM_Z) + 1.05, RAIL_FROM_Z), Vector3(0, 0, speed))
 	game.camera.snap(Vector3(0, 0, 1))
@@ -238,9 +229,10 @@ func _rail(post: Array, speed: float, steer: bool) -> void:
 		var basis: Basis = player.drive_basis
 		player.source.hold = {"move": Vector2(way.dot(basis.x), -way.dot(basis.z)).limit_length(1.0)}
 		await physics_frame
-		if trace and i % 30 == 0:
-			print("   %s  v %5.1f" % [ball.round(), v.length()])
+		if trace and (i % 30 == 0 or left > 0.0 and left < near_s + 2.0 and i % 6 == 0):
+			print("   after the rail %4.2f s  (%6.1f, %5.1f)  vx %5.1f  vz %5.1f  v %4.1f  crank %4.1f m off  holds (%4.1f, %4.1f)" % [left, ball.x, ball.z,
+				v.x, v.z, v.length(), Vector2(ball.x - crank.x, ball.z - crank.z).length(), way.x, way.z])
 		if left > 6.0:
 			break
-	_row("%-12s %4.0f m/s          %-14s %8.1f %22.2f %22.1f %18.1f %11.1f     %-4s %14.1f" % [str(post), speed, "steers at it" if steer else "forward only", end_speed, up, near, near_s, near_mps,
+	_row("%4.0f m/s          %-14s %8.1f %22.2f %22.1f %18.1f %11.1f     %-4s %14.1f" % [speed, "steers at it" if steer else "forward only", end_speed, up, near, near_s, near_mps,
 		"yes" if blasts.phase_of(FACE) != PitBlast.Phase.WHOLE else "no", after])

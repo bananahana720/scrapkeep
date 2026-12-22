@@ -13,6 +13,10 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 
 const BALL_R := 1.0
 const PLATE_M := 2.0
+## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
+const STRIPS := 5
+const FALL_S := 1.5
+const STRIP_GAP_S := 0.25
 const WALL_M := 3.0
 const SHOTS := 6
 const SHOT_GAP_S := 0.25
@@ -51,18 +55,6 @@ enum Phase { WHOLE, SIREN, FIRING, SLIDING, DOWN }
 ## What the sound and picture hang on: "crank", "siren", "wound" (the siren starts over), "shot" (once
 ## per row), "slide", "rest".
 signal moment(blast_id: String, what: String, at: Vector3)
-
-## How the top comes down: how many strips, how long one falls, how much later the one behind it goes.
-static var strips := 5
-static var fall_s := 1.5
-static var strip_gap_s := 0.25
-
-
-static func reset_for_tests() -> void:
-	strips = 5
-	fall_s = 1.5
-	strip_gap_s = 0.25
-
 
 class Strip extends RefCounted:
 	var body: AnimatableBody3D
@@ -292,12 +284,12 @@ func _make(row: Dictionary) -> Face:
 
 
 func _make_strips(f: Face) -> void:
-	var deep := f.size.x / strips
-	for k in strips:
+	var deep := f.size.x / STRIPS
+	for k in STRIPS:
 		var strip := Strip.new()
 		strip.z = k * deep
 		strip.deep = deep
-		strip.wait_s = (strips - 1 - k) * strip_gap_s
+		strip.wait_s = (STRIPS - 1 - k) * STRIP_GAP_S
 		var from := _ground_down(f, strip.z)
 		strip.tilt = atan2(_ground_down(f, strip.z + deep) - from, deep)
 		strip.drop = from + SINK_M
@@ -358,7 +350,7 @@ func _ground_down(f: Face, z: float) -> float:
 
 
 static func _slide_s() -> float:
-	return maxf(RUN_S, (strips - 1) * strip_gap_s + fall_s)
+	return maxf(RUN_S, (STRIPS - 1) * STRIP_GAP_S + FALL_S)
 
 
 func _wall(f: Face, centre: Vector3, size: Vector3) -> void:
@@ -438,7 +430,7 @@ func _advance(f: Face, delta: float) -> void:
 func _pose_strips(f: Face) -> void:
 	var p := f.local(_ball())
 	for strip in f.strips:
-		var share := clampf((f.fired_s() - SLIDE_AT_S - strip.wait_s) / fall_s, 0.0, 1.0)
+		var share := clampf((f.fired_s() - SLIDE_AT_S - strip.wait_s) / FALL_S, 0.0, 1.0)
 		strip.u = share * share
 		var a := strip.tilt * strip.u
 		strip.body.transform = Transform3D(f.basis * Basis(Vector3.RIGHT, a), f.world(Vector3(0.0, -strip.drop * strip.u, strip.z)))
@@ -548,7 +540,7 @@ func _draw_block(f: Face) -> void:
 	for strip in f.strips:
 		_box(Vector3(f.size.z, PLATE_M, strip.deep), rock.lightened(0.08), strip.body, Vector3(0.0, -PLATE_M * 0.5 + 0.03, strip.deep * 0.5))
 	# The sides sink with the top in slices, so no gap opens above the slope.
-	var slices := strips * 2
+	var slices := STRIPS * 2
 	var deep := f.size.x / slices
 	for k in slices:
 		var z := (k + 0.5) * deep

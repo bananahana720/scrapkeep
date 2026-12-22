@@ -12,12 +12,12 @@ import { staleMaps } from "./park-bakes.mjs";
 
 const HELP = `Rides the Pit's blast with the real ball, headless, and prints every result as one report.
 
-  node scripts/pit-blast-rides.mjs              all five parts
-  node scripts/pit-blast-rides.mjs --part rail  one part only (crank, strips, plate, rail, stay; repeatable)
+  node scripts/pit-blast-rides.mjs              all four parts
+  node scripts/pit-blast-rides.mjs --part rail  one part only (crank, rides, rail, stay; repeatable)
 
   The crank part needs no baked maps and takes the shortest.
 
-  --slots N     how many Godot processes run at once (default 5)
+  --slots N     how many Godot processes run at once (default 4)
   --stale-ok    ride even when the Pit's baked maps do not match its layout file
 
 Exits 1 when a part stopped early or the engine reported an error in the blast's own scripts.`;
@@ -27,9 +27,8 @@ const TIME_LIMIT_MS = 60 * 60 * 1000;
 
 export const PARTS = [
   { id: "crank", title: "Crank, siren and lamp rows, on a made-up slope", test: true, args: [] },
-  { id: "strips", title: "Rides, five strips, front one first", args: [], rows: 26 },
-  { id: "plate", title: "Rides, one single plate", args: ["--way=1,2.0,0"], rows: 26 },
-  { id: "rail", title: "Off the end of the rail to the crank", args: ["--rail"], rows: 8 },
+  { id: "rides", title: "Rides", args: [], rows: 26 },
+  { id: "rail", title: "Off the end of the rail to the crank", args: ["--rail"], rows: 4 },
   { id: "stay", title: "Whoever stays", args: ["--stay"], rows: 14 },
 ];
 
@@ -43,7 +42,6 @@ export function readRides(log, rows) {
   const table = lines.filter((line) => line.startsWith("| ")).map((line) => line.slice(2));
   const done = Math.max(0, table.length - 1);
   return {
-    way: lines.find((line) => /^strips \d/.test(line)) ?? "",
     table,
     done,
     errors: [...new Set(errors)],
@@ -56,7 +54,6 @@ export function readTest(log) {
   const table = checks.filter((line) => line.trimEnd().endsWith("FAIL"));
   const ok = checks.length > 0 && table.length === 0 && !brokeHere(log);
   return {
-    way: "",
     table,
     done: checks.length - table.length,
     rows: checks.length,
@@ -106,7 +103,7 @@ async function main() {
   const unknown = values.part.filter((id) => !PARTS.some((part) => part.id === id));
   if (unknown.length > 0) throw new Error(`no such part: ${unknown.join(", ")}`);
   const parts = PARTS.filter((part) => values.part.length === 0 || values.part.includes(part.id));
-  const slots = Number(values.slots ?? 5);
+  const slots = Number(values.slots ?? 4);
   if (!Number.isInteger(slots) || slots < 1) throw new Error("--slots needs a whole number from 1");
 
   if (!existsSync(path.join(SKETCH, ".godot", "imported")))
@@ -134,9 +131,7 @@ async function main() {
     slots,
   );
   for (const { part, run, rides } of results) {
-    console.log(
-      `\n== ${part.title} (${rides.done} of ${rides.rows ?? part.rows})${rides.way ? `: ${rides.way}` : ""}`,
-    );
+    console.log(`\n== ${part.title} (${rides.done} of ${rides.rows ?? part.rows})`);
     for (const line of rides.table) console.log(line);
     if (rides.ok && run.code === 0) continue;
     failed = true;
