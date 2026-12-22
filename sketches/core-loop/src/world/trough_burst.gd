@@ -74,10 +74,10 @@ func setup(of: Trough, baked: Array, timber: RefCounted, ground: Callable) -> vo
 
 
 # Whether this place is in this stretch of the trough, or right under it, once that has moved from `stands` to `now`.
-static func covers(of: Trough, reach: Vector2, stands: Transform3D, now: Transform3D, place: Vector3) -> bool:
+static func covers(of: Trough, reach: Vector2, stands: Transform3D, now: Transform3D, place: Vector3, up_to := INF) -> bool:
 	var at := of.line.locate(stands * (now.affine_inverse() * place))
 	return at.x > reach.x - BESIDE_M and at.x < reach.y + BESIDE_M and absf(at.y) < of.half_width(at.x) + BESIDE_M \
-		and at.z > -UNDER_M and at.z < of.wall_height() + BESIDE_M
+		and at.z > -UNDER_M and at.z < minf(of.wall_height() + BESIDE_M, up_to)
 
 
 func burst(reach: Vector2, stands: Transform3D, now: Transform3D, ball: Vector3, velocity: Vector3) -> void:
