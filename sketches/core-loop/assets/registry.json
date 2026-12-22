@@ -2928,6 +2928,72 @@
    }
   },
   {
+   "id": "bucket",
+   "path": "res://assets/models/camp/bucket.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part bucket (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Galvanized steel bucket with wire bail."
+   }
+  },
+  {
+   "id": "bucket_lod1",
+   "path": "res://assets/models/camp/bucket_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part bucket_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for bucket."
+   }
+  },
+  {
+   "id": "bucket_lod2",
+   "path": "res://assets/models/camp/bucket_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part bucket_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for bucket."
+   }
+  },
+  {
+   "id": "bulb",
+   "path": "res://assets/models/camp/bulb.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part bulb (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "Hanging string bulb with socket, tin hat, glass lens."
+   }
+  },
+  {
+   "id": "bulb_lod1",
+   "path": "res://assets/models/camp/bulb_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part bulb_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD1 for bulb."
+   }
+  },
+  {
+   "id": "bulb_lod2",
+   "path": "res://assets/models/camp/bulb_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part bulb_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD2 for bulb."
+   }
+  },
+  {
    "id": "camp_barrel",
    "path": "res://assets/models/camp/camp_barrel.glb",
    "class": "prop",
@@ -3371,6 +3437,204 @@
    }
   },
   {
+   "id": "crate_a",
+   "path": "res://assets/models/camp/crate_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_a (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Closed timber shipping crate."
+   }
+  },
+  {
+   "id": "crate_a_broken",
+   "path": "res://assets/models/camp/crate_a_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_a_broken (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Broken timber shipping crate."
+   }
+  },
+  {
+   "id": "crate_a_broken_lod1",
+   "path": "res://assets/models/camp/crate_a_broken_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_a_broken_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for crate_a_broken."
+   }
+  },
+  {
+   "id": "crate_a_broken_lod2",
+   "path": "res://assets/models/camp/crate_a_broken_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_a_broken_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for crate_a_broken."
+   }
+  },
+  {
+   "id": "crate_a_lod1",
+   "path": "res://assets/models/camp/crate_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_a_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for crate_a."
+   }
+  },
+  {
+   "id": "crate_a_lod2",
+   "path": "res://assets/models/camp/crate_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_a_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for crate_a."
+   }
+  },
+  {
+   "id": "crate_b",
+   "path": "res://assets/models/camp/crate_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_b (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Open-lid timber crate."
+   }
+  },
+  {
+   "id": "crate_b_broken",
+   "path": "res://assets/models/camp/crate_b_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_b_broken (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Broken open-lid crate."
+   }
+  },
+  {
+   "id": "crate_b_broken_lod1",
+   "path": "res://assets/models/camp/crate_b_broken_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_b_broken_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for crate_b_broken."
+   }
+  },
+  {
+   "id": "crate_b_broken_lod2",
+   "path": "res://assets/models/camp/crate_b_broken_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_b_broken_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for crate_b_broken."
+   }
+  },
+  {
+   "id": "crate_b_lod1",
+   "path": "res://assets/models/camp/crate_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_b_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for crate_b."
+   }
+  },
+  {
+   "id": "crate_b_lod2",
+   "path": "res://assets/models/camp/crate_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part crate_b_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for crate_b."
+   }
+  },
+  {
+   "id": "drum_a",
+   "path": "res://assets/models/camp/drum_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part drum_a (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Sealed oil drum with ribs and bungs."
+   }
+  },
+  {
+   "id": "drum_a_lod1",
+   "path": "res://assets/models/camp/drum_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part drum_a_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for drum_a."
+   }
+  },
+  {
+   "id": "drum_a_lod2",
+   "path": "res://assets/models/camp/drum_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part drum_a_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for drum_a."
+   }
+  },
+  {
+   "id": "drum_b",
+   "path": "res://assets/models/camp/drum_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part drum_b (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Cut-open oil drum water butt."
+   }
+  },
+  {
+   "id": "drum_b_lod1",
+   "path": "res://assets/models/camp/drum_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part drum_b_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for drum_b."
+   }
+  },
+  {
+   "id": "drum_b_lod2",
+   "path": "res://assets/models/camp/drum_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part drum_b_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for drum_b."
+   }
+  },
+  {
    "id": "engine_wreck",
    "path": "res://assets/models/camp/engine_wreck.glb",
    "class": "park_large",
@@ -3569,6 +3833,270 @@
    }
   },
   {
+   "id": "jerrycan",
+   "path": "res://assets/models/camp/jerrycan.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part jerrycan (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "Stamped steel fuel can."
+   }
+  },
+  {
+   "id": "jerrycan_lod1",
+   "path": "res://assets/models/camp/jerrycan_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part jerrycan_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD1 for jerrycan."
+   }
+  },
+  {
+   "id": "jerrycan_lod2",
+   "path": "res://assets/models/camp/jerrycan_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part jerrycan_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/yard_props.py",
+    "note": "LOD2 for jerrycan."
+   }
+  },
+  {
+   "id": "lamp_pole",
+   "path": "res://assets/models/camp/lamp_pole.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part lamp_pole (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "Steel drill rod set in concrete-filled oil drum, empties cable_a/cable_b."
+   }
+  },
+  {
+   "id": "lamp_pole_lod1",
+   "path": "res://assets/models/camp/lamp_pole_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part lamp_pole_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD1 for lamp_pole."
+   }
+  },
+  {
+   "id": "lamp_pole_lod2",
+   "path": "res://assets/models/camp/lamp_pole_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part lamp_pole_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD2 for lamp_pole."
+   }
+  },
+  {
+   "id": "pipe_length",
+   "path": "res://assets/models/camp/pipe_length.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part pipe_length (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "Flanged salvage pipe on timber chocks."
+   }
+  },
+  {
+   "id": "pipe_length_lod1",
+   "path": "res://assets/models/camp/pipe_length_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part pipe_length_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD1 for pipe_length."
+   }
+  },
+  {
+   "id": "pipe_length_lod2",
+   "path": "res://assets/models/camp/pipe_length_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part pipe_length_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD2 for pipe_length."
+   }
+  },
+  {
+   "id": "plate_stack",
+   "path": "res://assets/models/camp/plate_stack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part plate_stack (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "Stacked steel sheets on timber skids."
+   }
+  },
+  {
+   "id": "plate_stack_lod1",
+   "path": "res://assets/models/camp/plate_stack_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part plate_stack_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD1 for plate_stack."
+   }
+  },
+  {
+   "id": "plate_stack_lod2",
+   "path": "res://assets/models/camp/plate_stack_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part plate_stack_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD2 for plate_stack."
+   }
+  },
+  {
+   "id": "rail_length",
+   "path": "res://assets/models/camp/rail_length.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part rail_length (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "6 m salvage railway rail length."
+   }
+  },
+  {
+   "id": "rail_length_lod1",
+   "path": "res://assets/models/camp/rail_length_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part rail_length_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD1 for rail_length."
+   }
+  },
+  {
+   "id": "rail_length_lod2",
+   "path": "res://assets/models/camp/rail_length_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part rail_length_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD2 for rail_length."
+   }
+  },
+  {
+   "id": "scrap_heap_a",
+   "path": "res://assets/models/camp/scrap_heap_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_a (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "Salvage scrap mound A (6x2.2x4 m) with flanged pipe, bent plate, spoked wheel."
+   }
+  },
+  {
+   "id": "scrap_heap_a_lod1",
+   "path": "res://assets/models/camp/scrap_heap_a_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_a_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD1 for scrap_heap_a."
+   }
+  },
+  {
+   "id": "scrap_heap_a_lod2",
+   "path": "res://assets/models/camp/scrap_heap_a_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_a_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD2 for scrap_heap_a."
+   }
+  },
+  {
+   "id": "scrap_heap_b",
+   "path": "res://assets/models/camp/scrap_heap_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_b (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "Salvage scrap mound B (4x1.4x3 m) with pipe, drum, bent plate."
+   }
+  },
+  {
+   "id": "scrap_heap_b_lod1",
+   "path": "res://assets/models/camp/scrap_heap_b_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_b_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD1 for scrap_heap_b."
+   }
+  },
+  {
+   "id": "scrap_heap_b_lod2",
+   "path": "res://assets/models/camp/scrap_heap_b_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_b_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD2 for scrap_heap_b."
+   }
+  },
+  {
+   "id": "scrap_heap_c",
+   "path": "res://assets/models/camp/scrap_heap_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_c (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "Salvage scrap mound C (9x3.2x5 m) with penstock pipe, turbine blade, wheel."
+   }
+  },
+  {
+   "id": "scrap_heap_c_lod1",
+   "path": "res://assets/models/camp/scrap_heap_c_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_c_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD1 for scrap_heap_c."
+   }
+  },
+  {
+   "id": "scrap_heap_c_lod2",
+   "path": "res://assets/models/camp/scrap_heap_c_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp part scrap_heap_c_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/scrap_heaps.py",
+    "note": "LOD2 for scrap_heap_c."
+   }
+  },
+  {
    "id": "seat_drum",
    "path": "res://assets/models/camp/seat_drum.glb",
    "class": "prop",
@@ -3632,6 +4160,39 @@
    "provenance": {
     "recipe": "tools/blender/camp/table_kit.py",
     "note": "LOD2 for seat_rail."
+   }
+  },
+  {
+   "id": "sleeper_stack",
+   "path": "res://assets/models/camp/sleeper_stack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part sleeper_stack (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "Stacked railway sleepers."
+   }
+  },
+  {
+   "id": "sleeper_stack_lod1",
+   "path": "res://assets/models/camp/sleeper_stack_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part sleeper_stack_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD1 for sleeper_stack."
+   }
+  },
+  {
+   "id": "sleeper_stack_lod2",
+   "path": "res://assets/models/camp/sleeper_stack_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part sleeper_stack_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/sorted_scrap.py",
+    "note": "LOD2 for sleeper_stack."
    }
   },
   {
@@ -3797,6 +4358,39 @@
    "provenance": {
     "recipe": "tools/blender/camp/wagon.py",
     "note": "LOD2 (~22% tris) for wagon."
+   }
+  },
+  {
+   "id": "work_lamp",
+   "path": "res://assets/models/camp/work_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part work_lamp (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "Flood lamp with wire cage, dented reflector, empty light, glass lens."
+   }
+  },
+  {
+   "id": "work_lamp_lod1",
+   "path": "res://assets/models/camp/work_lamp_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part work_lamp_lod1 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD1 for work_lamp."
+   }
+  },
+  {
+   "id": "work_lamp_lod2",
+   "path": "res://assets/models/camp/work_lamp_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp part work_lamp_lod2 (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/lamps.py",
+    "note": "LOD2 for work_lamp."
    }
   },
   {
@@ -56682,6 +57276,12 @@
   "breach_wedge_c_14x10",
   "bridge_skin",
   "bridge_skin_rusted-salvaged-plate.webp",
+  "bucket",
+  "bucket_lod1",
+  "bucket_lod2",
+  "bulb",
+  "bulb_lod1",
+  "bulb_lod2",
   "burrower_clips",
   "camp_anchor_crew",
   "camp_anchor_crew_remains",
@@ -56828,6 +57428,18 @@
   "cracked_cache",
   "cracked_plate",
   "cracked_plate_broken",
+  "crate_a",
+  "crate_a_broken",
+  "crate_a_broken_lod1",
+  "crate_a_broken_lod2",
+  "crate_a_lod1",
+  "crate_a_lod2",
+  "crate_b",
+  "crate_b_broken",
+  "crate_b_broken_lod1",
+  "crate_b_broken_lod2",
+  "crate_b_lod1",
+  "crate_b_lod2",
   "crate_icon_sheet",
   "crater_ending",
   "crater_ending_detail1",
@@ -57979,6 +58591,12 @@
   "drift_wash_detail1",
   "drift_wash_detail2",
   "drill_crew_clips",
+  "drum_a",
+  "drum_a_lod1",
+  "drum_a_lod2",
+  "drum_b",
+  "drum_b_lod1",
+  "drum_b_lod2",
   "dry_wash_1500x4x60",
   "dry_wash_1500x4x60_detail1",
   "dry_wash_1500x4x60_detail2",
@@ -58419,6 +59037,9 @@
   "isle_stone_basket_empty",
   "isle_tram_head",
   "isle_wind_screen",
+  "jerrycan",
+  "jerrycan_lod1",
+  "jerrycan_lod2",
   "jolt_layer_clips",
   "keeper_flag",
   "kicker_wedge",
@@ -58428,6 +59049,9 @@
   "kite_drone_clips",
   "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "lamp_curve_module",
+  "lamp_pole",
+  "lamp_pole_lod1",
+  "lamp_pole_lod2",
   "lamp_straight_module",
   "lamp_swarm_clips",
   "landmark_dam",
@@ -58837,6 +59461,9 @@
   "pilot_tally_anim_tripo",
   "pilot_tarn_anim",
   "pilot_tarn_anim_tripo",
+  "pipe_length",
+  "pipe_length_lod1",
+  "pipe_length_lod2",
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
@@ -58904,6 +59531,9 @@
   "plate_kicker_8x3x20",
   "plate_kicker_8x3x20_detail1",
   "plate_kicker_8x3x20_detail2",
+  "plate_stack",
+  "plate_stack_lod1",
+  "plate_stack_lod2",
   "plated_brute_clips",
   "pocket_kit",
   "poi_camp_tally_post",
@@ -58962,6 +59592,9 @@
   "pump_relay",
   "quarry_bellows",
   "radio_cache",
+  "rail_length",
+  "rail_length_lod1",
+  "rail_length_lod2",
   "rail_run",
   "ram_prow",
   "ram_prow__escape_rail",
@@ -59008,6 +59641,15 @@
   "scorched_concrete_detail.png",
   "scrap_coin",
   "scrap_crate",
+  "scrap_heap_a",
+  "scrap_heap_a_lod1",
+  "scrap_heap_a_lod2",
+  "scrap_heap_b",
+  "scrap_heap_b_lod1",
+  "scrap_heap_b_lod2",
+  "scrap_heap_c",
+  "scrap_heap_c_lod1",
+  "scrap_heap_c_lod2",
   "scrap_pickups",
   "scrapkeep_splash.png",
   "seat_drum",
@@ -59089,6 +59731,9 @@
   "skylight_lip_detail1",
   "skylight_lip_detail2",
   "slag_bowl_kit",
+  "sleeper_stack",
+  "sleeper_stack_lod1",
+  "sleeper_stack_lod2",
   "slot_bulkhead",
   "slot_bulkhead_broken",
   "slot_canyon_flow",
@@ -59433,6 +60078,9 @@
   "windward_mesa_detail1",
   "windward_mesa_detail2",
   "wire_rooms",
+  "work_lamp",
+  "work_lamp_lod1",
+  "work_lamp_lod2",
   "works_ah.webp",
   "works_conveyor",
   "works_derrick",
