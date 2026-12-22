@@ -30,6 +30,7 @@ func _initialize() -> void:
 	_tracks_names()
 	for hz in [60, 90, 120]:
 		_sorter(hz)
+		_marks(hz)
 	quit(_t.verdict())
 
 
@@ -208,3 +209,28 @@ func _sorter(hz: int) -> void:
 		var angle := lerpf(0.1, Floors.RAMP_ARC - 0.21, step / float(8 * hz))
 		f.ride(f.ramp_at(angle) + Vector3.UP, true)
 	_t.check("a bottom-to-top ride lands the final hit", f.ride(crest, true))
+
+
+func _marks(hz: int) -> void:
+	var f := Floors.new()
+	var dt := 1.0 / hz
+	var ball := Vector3.FORWARD * 16.0
+	var travel := Vector3.RIGHT * 15.0
+	for tick in 5 * hz:
+		f.tick(dt, ball, travel)
+	_t.check("jaws lead the ball but cruise clears the mark", f.hump.x > 4.0 and f.hump.distance_to(ball + travel) > 5.0)
+	f.descend(1)
+	var calls := 0
+	for tick in 21 * hz:
+		if f.tick(dt, ball) == "guide":
+			calls += 1
+	_t.eq("one Sort guide after the first 20 seconds", calls, 1)
+	for i in 4:
+		for tap in 2:
+			f.strike(f.target(i), true, 0)
+	var jobs := []
+	for tick in 48 * hz:
+		if f.tick(dt, ball, travel) == "loose":
+			jobs.append(f.repaired + 1)
+	_t.eq("only alternate repairs shake a slab loose", jobs, [2, 4])
+	_t.check("the slab leads a roll and leaves an exit", f.debris.x > 4.0 and f.debris.distance_to(ball + travel) > 5.0)

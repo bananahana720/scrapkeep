@@ -244,7 +244,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	if opening >= 0:
 		return ""
 	var cue := ""
-	if idle + 0.00001 >= 20.0 and not guided and (current_floor() in [0, 3] or age + dt < next_attack):
+	if idle + 0.00001 >= 20.0 and not guided and (current_floor() != 1 or age + dt < next_attack):
 		guided = true
 		cue = "guide"
 	var k := current_floor()
