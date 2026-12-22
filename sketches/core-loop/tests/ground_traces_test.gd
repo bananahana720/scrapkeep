@@ -39,6 +39,10 @@ func _initialize() -> void:
 	_t.check("the arrow points where the row says", (marks[0] as Decal).basis.z.x > 0.99)
 	_t.eq("with the small mark beside it", (marks[1] as Decal).position.x, 28.0)
 
+	marks = _marks([{"id": "left", "kind": "dent", "at": [0, 0], "yaw_deg": 90, "beside": "glove", "beside_at": [4, 10]}])
+	_t.check("a thing beside a mark stands on the ground", (marks[0] as Node3D).position.is_equal_approx(_ground(4, 10, 0.0)))
+	_t.check("turned the way the ball rolled", (marks[0] as Node3D).basis.z.x > 0.99)
+
 	marks = _marks([{"id": "canal", "kind": "track", "points": [[200, 0], [200, 60]]}])
 	_t.check("concrete takes no relief", marks.all(func(mark: Decal) -> bool: return mark.texture_normal == null))
 	_t.eq("a net takes no mark", _marks([{"id": "net", "kind": "track", "points": [[400, 0], [400, 60]]}]).size(), 0)

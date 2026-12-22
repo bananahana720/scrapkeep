@@ -10,7 +10,7 @@ extends RefCounted
 #   dent     where it came down hard on open ground
 #   knocks   a row of dents low on a wall. "at" is on the wall, "yaw_deg" the way the ball went into it
 #   arrow    chalk, low on a wall or a post. "at" is on it, "yaw_deg" the way the arrow points
-# "beside" may name a small mark that lies at "beside_at". The kinds that lie on cloth are in highdraft_cloth.gd.
+# "beside" may name a small mark or a thing that stands at "beside_at", turned the way the ball rolled. The kinds that lie on cloth are in highdraft_cloth.gd.
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
@@ -39,6 +39,12 @@ const CHALK_HIGH_M := 1.0
 const STOP_WAY_M := 24.0
 # Reaches the drawn ground where it lies off the solid one, and leaves the glass of a ball rolling over it alone.
 const DEEP_M := 1.0
+# Small things that stand high enough to be found from a rolling ball.
+const THINGS := {
+	"glove": "res://assets/models/camp/story/trace_glove_post.glb",
+	"crumbs": "res://assets/models/camp/story/trace_lunch_crate.glb",
+}
+const THING_VIEW_END_M := 160.0
 const FADE_FROM_M := 150.0
 const FADE_OVER_M := 50.0
 const DUST := "dust"
@@ -96,6 +102,8 @@ static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callab
 				tiles.append(_single(row["beside"], _point(row["beside_at"]), _ahead(row)))
 			"hello":
 				_chalk(root, "hello", _point(row["beside_at"]), _ahead(row), ground, world)
+			"glove", "crumbs":
+				_stand(root, THINGS[row["beside"]], _point(row["beside_at"]), _ahead(row), ground)
 		for tile in tiles:
 			_lay(root, tile, ground, surface, world)
 	return root
@@ -190,6 +198,14 @@ static func _chalk(root: Node3D, tile: String, at: Vector2, ahead: Vector2, grou
 	var out := Vector3(ahead.y, 0.0, -ahead.x)
 	var along := Vector3(ahead.x, 0.0, ahead.y) if tile == "arrow" else Vector3.DOWN
 	_project(root, WALL, tile, world, Transform3D(Basis(out.cross(along), out, along), foot + Vector3.UP * CHALK_HIGH_M), SINGLES[tile])
+
+
+static func _stand(root: Node3D, path: String, at: Vector2, ahead: Vector2, ground: Callable) -> void:
+	var thing: Node3D = load(path).instantiate()
+	thing.transform = Transform3D(Basis(Vector3.UP, ahead.angle_to(Vector2.DOWN)), ground.call(at.x, at.y, 0.0))
+	for part: GeometryInstance3D in thing.find_children("*", "GeometryInstance3D", true, false):
+		part.visibility_range_end = THING_VIEW_END_M
+	root.add_child(thing)
 
 
 static func _ahead(row: Dictionary) -> Vector2:
