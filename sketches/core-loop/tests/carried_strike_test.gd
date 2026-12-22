@@ -164,7 +164,7 @@ func _terraces() -> void:
 		var machines := Machines.new()
 		root.add_child(machines)
 		var spec := {"id": id, "kind": "launcher", "style": "cannon", "at": Vector2.ZERO,
-			"radius": 14.0, "floor": 46.0, "charge": 1.0, "min_flight": 2.4,
+			"radius": 9.0, "floor": 46.0, "charge": 1.0, "min_flight": 2.4,
 			"target": Vector3(0, 56, 122)}
 		machines.setup(Park.new(spec), func(x, z, y): return Vector3(x, y, z), 14, 28)
 		var fixture := Fixture.new()
@@ -175,7 +175,8 @@ func _terraces() -> void:
 		var charge := field.carry
 		t.check(id + " starts dark", not _ride(machines))
 		charge.take()
-		t.check(id + " consumes a strike", _ride(machines) and not charge.spend())
+		t.check(id + " outside edge keeps charge", not _ride(machines, 10.01) and charge.seconds_left() == 9.0)
+		t.check(id + " shell overlaps left lip", _ride(machines, -9.26) and not charge.spend())
 		t.eq(id + " stays lit only on first terrace", _ride(machines), id == "thrower_landing")
 		field.free()
 		fixture.events.free()
@@ -184,9 +185,9 @@ func _terraces() -> void:
 		machines.free()
 
 
-func _ride(machines) -> bool:
+func _ride(machines, x := 0.0) -> bool:
 	machines.step(1, Vector3.ONE * 80, Vector3.ZERO, null, false)
-	var facts: Array = machines.step(2.0, Vector3.UP, Vector3.BACK * 14, null, false)
+	var facts: Array = machines.step(2.0, Vector3(x, 1.0, 0), Vector3.BACK * 14, null, false)
 	return facts.any(func(f): return f.kind == "ride")
 
 

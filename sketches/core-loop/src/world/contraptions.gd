@@ -7,6 +7,7 @@ const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
+const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -300,7 +301,7 @@ const CABLE_GRAPPLE_BOOST := 1.15
 const CABLE_SNAP_SCALE := 1.65
 const CABLE_RELEASE_SNAP_SCALE := 2.6
 const CABLE_BITE_MIN_R := 2.2
-const BALL_CLEARANCE := 2.0 * preload("res://src/movement/tuning.gd").RADIUS + 0.1
+const BALL_CLEARANCE := 2.0 * Tuning.RADIUS + 0.1
 const LAUNCHER_BITE_R := 1.5
 const LAUNCHER_BITE_LIFT := 2.4
 const LAUNCHER_SNAP_SCALE := 2.0
@@ -926,6 +927,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var l_bite: Node3D = l.get("bite_body")
 		var hooked_launcher: bool = kit != null and l_bite != null and bool(kit.hooked) and kit.anchor_body == l_bite
 		var l_reach: float = float(l["spec"]["radius"]) * (LAUNCHER_SNAP_SCALE if hooked_launcher else 1.0)
+		# Touching the lip of a lit ring with the shell is enough.
+		if not hooked_launcher and not wants.is_empty():
+			l_reach += Tuning.RADIUS
 		var l_height := 6.0 if hooked_launcher else 3.0
 		if riding or not _at_mouth(ball, l["mouth"], l_reach, l_height):
 			continue
