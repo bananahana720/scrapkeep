@@ -4,7 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Winch := preload("res://src/presentation/dam_winch.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
-const Flume := preload("res://src/combat/warden_reactor.gd")
+const Flume := preload("res://src/combat/warden_flume.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 var t := T.new("dam_warden_test")
@@ -63,7 +63,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var other = game.flow.warden
-	t.check("Flume keeps its own four chunks", other.mount_driver is Flume and other.chunks_left() == 4 and other.variant == "meltdown")
+	t.check("Flume starts a fresh three chunks", other.mount_driver is Flume and other.chunks_left() == 3 and other.variant == "meltdown")
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame

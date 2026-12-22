@@ -17,7 +17,7 @@ const ROWS := {
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Fight or ram through"},
 	"break_clamp_crews": {"glyph": "cat_defense", "words": "Break the clamp crews"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
-	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
+	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
