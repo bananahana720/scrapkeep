@@ -9,6 +9,7 @@ const T := preload("res://tests/support/t.gd")
 # A charge hit shoves the ball through Brindle's hull and cuts away the hull parts over it. If the last chunk is
 # caught inside the shove's grace, the cutaway must end with the fight: no hull part stays see-through over the ball.
 
+# PLANT --plant-tall-post -> [all four valve lips stay below the rolling centre and fade on the sightline]
 var _t := T.new("brindle_defeat_cutaway_test")
 
 
@@ -29,6 +30,17 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var boss = game.boss
+	var posts := (boss.arena as Node).find_children("VentNozzle_*", "MeshInstance3D", false, false)
+	var clear := posts.size() == 4
+	for post: MeshInstance3D in posts:
+		if T.plant_active("--plant-tall-post"):
+			post.scale.y = 1.0
+		var height: float = (post.global_transform * post.get_aabb()).end.y - boss.arena.ground(post.global_position)
+		clear = clear and height > 0.5 and height < 1.0
+		for i in post.mesh.get_surface_count():
+			var paint := post.get_active_material(i) as ShaderMaterial
+			clear = clear and paint != null and paint.shader == View.ClearViewProps.PAINT
+	_t.check("all four valve lips stay below the rolling centre and fade on the sightline", clear)
 	var ship = boss.ship
 	var hull := ship.model.find_child("Hull", true, false) as MeshInstance3D
 	game.ctx.calm = false
