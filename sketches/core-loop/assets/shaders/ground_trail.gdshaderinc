@@ -6,8 +6,9 @@
 global uniform sampler2DArray ground_trail : filter_linear, repeat_disable;
 global uniform float ground_trail_now;
 
-// x: how hard it is pressed. y: how wet. Both faded by age. z: 1 on rock.
-vec3 trail_at(vec2 p) {
+// x: how hard it is pressed. y: how wet. Both faded by age. z: 1 on rock. w: 1 where a
+// track passed within a metre lately.
+vec4 trail_at(vec2 p) {
 	vec2 tile = floor(p / 16.0);
 	vec2 inside = (p / 16.0 - tile) * 64.0;
 	vec2 slot = mod(tile, 8.0);
@@ -16,15 +17,15 @@ vec3 trail_at(vec2 p) {
 	vec2 square = mod(floor(p / 128.0), 8.0);
 	float code = floor(meta.b * 255.0 + 0.5);
 	if (abs(mod(code, 128.0) - (square.x * 8.0 + square.y)) > 0.5) {
-		return vec3(0.0);
+		return vec4(0.0);
 	}
 	float age = mod(ground_trail_now - meta.g * 255.0, 256.0) / 4.0;
 	if (age > 20.0) {
-		return vec3(0.0);
+		return vec4(0.0);
 	}
 	vec4 soft = textureLod(ground_trail, vec3(inside / 64.0, float(layer)), 0.0);
 	float left = 1.0 - smoothstep(10.0, 20.0, age);
-	return vec3(soft.r * left, soft.a * left, step(127.5, code));
+	return vec4(soft.r * left, soft.a * left, step(127.5, code), 1.0);
 }
 
 // `level` is the up part of the face's normal, `pixel` the size of a pixel on the ground.
@@ -34,11 +35,15 @@ void trail_mark(inout vec3 albedo, inout vec3 slope, inout float roughness, vec2
 		return;
 	}
 	const float STEP = 0.2;
-	vec3 mark = trail_at(p);
-	vec3 east = trail_at(p + vec2(STEP, 0.0));
-	vec3 west = trail_at(p - vec2(STEP, 0.0));
-	vec3 south = trail_at(p + vec2(0.0, STEP));
-	vec3 north = trail_at(p - vec2(0.0, STEP));
+	vec4 mark = trail_at(p);
+	// The stamp reaches further than the groove, so clean ground costs one look.
+	if (mark.w == 0.0) {
+		return;
+	}
+	vec4 east = trail_at(p + vec2(STEP, 0.0));
+	vec4 west = trail_at(p - vec2(STEP, 0.0));
+	vec4 south = trail_at(p + vec2(0.0, STEP));
+	vec4 north = trail_at(p - vec2(0.0, STEP));
 	if (max(mark.x, max(max(east.x, west.x), max(south.x, north.x))) <= 0.0) {
 		return;
 	}
