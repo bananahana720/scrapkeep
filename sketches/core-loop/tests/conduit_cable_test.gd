@@ -9,7 +9,7 @@ extends SceneTree
 #       thick, SIDES sided; the severed cable is closed too, in more pieces;
 #   (c) colour law: charcoal jacket, ANCIENT beads, never the live mint, saturation at most 0.65 on the jacket;
 #   (d) defeating the Warden cuts power: a dead cable takes the severed mesh and the plain material and is
-#       marked visited ("cable:<id>", kind cable) on the site markers once; a lower count (retry) brings it back;
+#       marked visited ("cable:<id>", kind cable) on the site markers once. Retry restores the live material.
 #   (e) reduced motion stops the beads, and lifting it starts them again;
 #   (f) cleared drops every cable, entry (retry) rebuilds them all alive, and freeing the node leaves no orphan;
 #       the script keeps no static state.
@@ -72,8 +72,8 @@ func _run() -> void:
 	_built(cable, rows, ctx)
 	_closed(cable)
 	_colours(cable)
-	await _sever(cable, ctx, markers)
 	await _motion(cable)
+	await _sever(cable, ctx, markers)
 	await _lifecycle(cable, ctx, rows)
 	cable.free()
 	markers.free()
@@ -174,7 +174,7 @@ func _sever(cable, ctx, markers) -> void:
 	t.eq("refresh marks nothing twice", markers.visited_sites().size(), cable.cables().size())
 	ctx.flow.sealed = true
 	await process_frame
-	t.check("retry powers the cables again", cable.cables().all(func(c): return not c.dead))
+	t.check("retry powers the cables again", cable.cables().all(func(c): return not c.dead and c.view.material_override is ShaderMaterial))
 
 
 func _motion(cable) -> void:
