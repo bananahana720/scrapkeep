@@ -298,6 +298,156 @@ def build_leaf_mesh(name, segs_x=16, segs_y=12, torn=False):
     return o
 
 
+def build_torn_leaf_and_colliders(name="drum_flap_leaf_torn"):
+    """Completely blown-open drum flap leaf: torn ALL the way from crest (y=6) down to hinge (y=0)!
+    Center >= 6.20 m (x = -3.10 .. +3.10) is 100% OPEN (0.0 m high, <= 5 cm limit) for a 2.3 m ball.
+    Two outer bent halves (x = -4.25..-3.10 and +3.10..+4.25) are splayed violently outward (-Z Godot / +Y Blender)
+    and bent down with ripped, jagged, outward-curled inner steel lips.
+    Solids ONLY for the two bent halves: drum_flap_leaf_torn_l-col-col & drum_flap_leaf_torn_r-col-col."""
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    segs_y = 14
+    segs_w = 5
+
+    def assign_uv(face, uvs):
+        for lp, uv in zip(face.loops, uvs):
+            lp[uv_layer].uv = uv
+
+    def make_wing(side, col_name):
+        # side = -1 (left wing: x=-4.22..-3.10) or +1 (right wing: x=+3.10..+4.22)
+        x_outer = side * (STEEL_W * 0.5)
+        x_inner_base = side * 3.12  # 6.24 m clear opening right down to the hinge!
+
+        def wing_pt(ix, iy, is_top):
+            ty = iy / segs_y            # 0 at hinge, 1 at crest
+            tw = ix / segs_w            # 0 at outer edge (+-4.22), 1 at ripped inner edge (+-3.12)
+            # Jagged ripped inner contour staying STRICTLY outside |x| >= 3.06 m (opening >= 6.12 m!)
+            rip_jag = 0.0
+            if tw > 0.7:
+                rip_jag = side * (0.28 * (ty ** 0.7) + 0.16 * math.sin(iy * 2.3 + side * 0.9))
+            x = x_outer + (x_inner_base - x_outer) * tw + rip_jag * tw
+            # Guarantee exact >= 6.08 m clear gap at ALL heights!
+            if side < 0:
+                x = min(x, -3.05)
+            else:
+                x = max(x, 3.05)
+
+            y = ty * LEAF_LEN
+            # Push wing violently outward (+Y Blender = -Z Godot) & bend DOWN (-Z Blender = -Y Godot) as water blew it through!
+            bend = ty ** 1.35
+            splay_x = side * (0.52 * bend * (0.35 + 0.65 * tw))
+            push_y = 0.62 * bend * (0.3 + 0.7 * tw)
+            drop_z = -0.95 * bend - 0.30 * bend * tw
+            # Curl the ripped inner steel lip sharply outward like torn heavy plate!
+            curl = (max(0.0, tw - 0.55) / 0.45) ** 1.5
+            curl_y = 0.58 * curl * (0.25 + 0.75 * ty)
+            curl_z = -0.44 * curl * (0.30 + 0.70 * ty)
+            x += splay_x
+            y += push_y + curl_y
+            base_z = top_z(ty * LEAF_LEN) if is_top else (top_z(ty * LEAF_LEN) - (0.22 * (1.0 - ty) + 0.12 * ty))
+            z = base_z + drop_z + curl_z
+            return x, y, z
+
+        # Build wing top/bottom skins
+        tgrid, bgrid = [], []
+        for iy in range(segs_y + 1):
+            tr, br = [], []
+            for ix in range(segs_w + 1):
+                tr.append(bm.verts.new(wing_pt(ix, iy, True)))
+                br.append(bm.verts.new(wing_pt(ix, iy, False)))
+            tgrid.append(tr)
+            bgrid.append(br)
+
+        def u_of(ix):
+            return ((ix / segs_w) * 0.15) if side < 0 else (1.0 - (ix / segs_w) * 0.15)
+
+        for iy in range(segs_y):
+            v0, v1 = iy / segs_y, (iy + 1) / segs_y
+            for ix in range(segs_w):
+                u0, u1 = u_of(ix), u_of(ix + 1)
+                if side < 0:
+                    ft = bm.faces.new((tgrid[iy][ix], tgrid[iy][ix + 1], tgrid[iy + 1][ix + 1], tgrid[iy + 1][ix]))
+                    fb = bm.faces.new((bgrid[iy][ix + 1], bgrid[iy][ix], bgrid[iy + 1][ix], bgrid[iy + 1][ix + 1]))
+                else:
+                    ft = bm.faces.new((tgrid[iy][ix + 1], tgrid[iy][ix], tgrid[iy + 1][ix], tgrid[iy + 1][ix + 1]))
+                    fb = bm.faces.new((bgrid[iy][ix], bgrid[iy][ix + 1], bgrid[iy + 1][ix + 1], bgrid[iy + 1][ix]))
+                ft.material_index = 0; ft.smooth = True; assign_uv(ft, ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+                fb.material_index = 0; fb.smooth = True; assign_uv(fb, ((u1, v0), (u0, v0), (u0, v1), (u1, v1)))
+
+        # Stitch outer edge, bright torn jagged inner fracture lip, hinge cap, and crest cap!
+        for iy in range(segs_y):
+            v0, v1 = iy / segs_y, (iy + 1) / segs_y
+            if side < 0:
+                fo = bm.faces.new((bgrid[iy][0], tgrid[iy][0], tgrid[iy + 1][0], bgrid[iy + 1][0]))
+                fi = bm.faces.new((tgrid[iy][segs_w], bgrid[iy][segs_w], bgrid[iy + 1][segs_w], tgrid[iy + 1][segs_w]))
+            else:
+                fo = bm.faces.new((tgrid[iy][0], bgrid[iy][0], bgrid[iy + 1][0], tgrid[iy + 1][0]))
+                fi = bm.faces.new((bgrid[iy][segs_w], tgrid[iy][segs_w], tgrid[iy + 1][segs_w], bgrid[iy + 1][segs_w]))
+            fo.material_index = 0; assign_uv(fo, ((0.0, v0), (0.04, v0), (0.04, v1), (0.0, v1)))
+            fi.material_index = 0; assign_uv(fi, ((0.2, 0.96), (0.4, 0.96), (0.4, 1.0), (0.2, 1.0)))  # Bright torn steel edge!
+        for ix in range(segs_w):
+            u0, u1 = u_of(ix), u_of(ix + 1)
+            fh = bm.faces.new((bgrid[0][ix], bgrid[0][ix + 1], tgrid[0][ix + 1], tgrid[0][ix])) if side < 0 else bm.faces.new((bgrid[0][ix + 1], bgrid[0][ix], tgrid[0][ix], tgrid[0][ix + 1]))
+            fc = bm.faces.new((tgrid[segs_y][ix], tgrid[segs_y][ix + 1], bgrid[segs_y][ix + 1], bgrid[segs_y][ix])) if side < 0 else bm.faces.new((tgrid[segs_y][ix + 1], tgrid[segs_y][ix], bgrid[segs_y][ix], bgrid[segs_y][ix + 1]))
+            fh.material_index = 0; assign_uv(fh, ((u0, 0.0), (u1, 0.0), (u1, 0.06), (u0, 0.06)))
+            fc.material_index = 0; assign_uv(fc, ((u0, 0.96), (u1, 0.96), (u1, 1.0), (u0, 1.0)))
+
+        # Outer hinge knuckle firmly joined to the wing (NO center knuckle blocking the opening!)
+        _add_cyl(bm, side * 3.40, 0.0, -0.14, 0.14, 0.42, segs=10, axis="X", mat_idx=0)
+
+        # Continuous matte rubber seal strip firmly embedded along outer +-4.25 m edge
+        for iy in range(0, segs_y, 2):
+            ym0 = wing_pt(0, iy, True)
+            ym1 = wing_pt(0, min(segs_y, iy + 2), True)
+            mb0 = wing_pt(0, iy, False)
+            mx = (ym0[0] + ym1[0]) * 0.5 - side * 0.01
+            my = (ym0[1] + ym1[1]) * 0.5
+            mz = (ym0[2] + mb0[2]) * 0.5
+            _add_box(bm, mx, my, mz, 0.065, abs(ym1[1] - ym0[1]) + 0.12, max(0.16, abs(ym0[2] - mb0[2]) + 0.06), mat_idx=1)
+
+        # Matching solid collider strictly covering THIS bent wing half (zero solid in the >= 6.1 m opening!)
+        cbm = bmesh.new()
+        ctl, ctr, cbl, cbr = [], [], [], []
+        for iy in range(0, segs_y + 1, 2):
+            pl = wing_pt(0, iy, True)
+            pr = wing_pt(segs_w, iy, True)
+            bl = wing_pt(0, iy, False)
+            br = wing_pt(segs_w, iy, False)
+            ctl.append(cbm.verts.new(pl)); ctr.append(cbm.verts.new(pr))
+            cbl.append(cbm.verts.new(bl)); cbr.append(cbm.verts.new(br))
+        n = len(ctl) - 1
+        for k in range(n):
+            if side < 0:
+                cbm.faces.new((ctl[k], ctr[k], ctr[k + 1], ctl[k + 1]))
+                cbm.faces.new((cbr[k], cbl[k], cbl[k + 1], cbr[k + 1]))
+                cbm.faces.new((cbl[k], ctl[k], ctl[k + 1], cbl[k + 1]))
+                cbm.faces.new((ctr[k], cbr[k], cbr[k + 1], ctr[k + 1]))
+            else:
+                cbm.faces.new((ctr[k], ctl[k], ctl[k + 1], ctr[k + 1]))
+                cbm.faces.new((cbl[k], cbr[k], cbr[k + 1], cbl[k + 1]))
+                cbm.faces.new((cbr[k], ctr[k], ctr[k + 1], cbr[k + 1]))
+                cbm.faces.new((ctl[k], cbl[k], cbl[k + 1], ctl[k + 1]))
+        cbm.faces.new((cbl[0], cbr[0], ctr[0], ctl[0]) if side < 0 else (cbr[0], cbl[0], ctl[0], ctr[0]))
+        cbm.faces.new((ctl[-1], ctr[-1], cbr[-1], cbl[-1]) if side < 0 else (ctr[-1], ctl[-1], cbl[-1], cbr[-1]))
+        bmesh.ops.recalc_face_normals(cbm, faces=cbm.faces)
+        cme = bpy.data.meshes.new(col_name)
+        cbm.to_mesh(cme); cbm.free()
+        co = bpy.data.objects.new(col_name, cme)
+        bpy.context.collection.objects.link(co)
+        return co
+
+    col_l = make_wing(-1, "drum_flap_leaf_torn_l-col-col")
+    col_r = make_wing(+1, "drum_flap_leaf_torn_r-col-col")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(get_mat("flap_steel"))
+    o.data.materials.append(get_mat("flap_rubber"))
+    return o, [col_l, col_r]
+
+
 def build_leaf_collider(name, segs_y=12, torn=False):
     """One smooth curved slab collider (-col-col -> -col) matching the flat top rolling face (zero bumps!)."""
     bm = bmesh.new()
@@ -417,11 +567,12 @@ def apply_far_plain_mats(obj):
             obj.data.materials[i] = get_mat(mat.name, name_override=f"{mat.name}_far")
 
 
-def export_asset(base_name, main_obj, col_obj=None, extra_children=None, lod1_ratio=0.52, lod2_ratio=0.28):
+def export_asset(base_name, main_obj, col_objs=None, extra_children=None, lod1_ratio=0.52, lod2_ratio=0.28):
     extra_children = extra_children or []
+    col_list = col_objs if isinstance(col_objs, list) else ([col_objs] if col_objs else [])
     for suf, ratio in (("", 1.0), ("_lod1", lod1_ratio), ("_lod2", lod2_ratio)):
         if ratio >= 1.0:
-            sel = [main_obj] + extra_children + ([col_obj] if col_obj else [])
+            sel = [main_obj] + extra_children + col_list
             tris = tri_count(main_obj) + sum(tri_count(c) for c in extra_children)
         else:
             dup = main_obj.copy()
@@ -448,7 +599,7 @@ def export_asset(base_name, main_obj, col_obj=None, extra_children=None, lod1_ra
         p = os.path.join(OUT_DIR, f"{base_name}{suf}.glb")
         export_glb(sel, p)
         slots = len({m.name for m in sel[0].data.materials if m is not None})
-        print(f"DRUM_FLAP_EXPORT {base_name}{suf}: {tris} tris, draws={slots}, col={1 if (ratio>=1.0 and col_obj) else 0}, {os.path.getsize(p)} B")
+        print(f"DRUM_FLAP_EXPORT {base_name}{suf}: {tris} tris, draws={slots}, col={len(col_list) if ratio>=1.0 else 0}, {os.path.getsize(p)} B")
         if ratio < 1.0:
             for c in list(sel[1:]):
                 bpy.data.objects.remove(c, do_unlink=True)
@@ -468,12 +619,16 @@ def main():
     assert tri_count(leaf) <= 2500, f"Leaf tris {tri_count(leaf)} > 2500!"
     export_asset("drum_flap_leaf", leaf, lcol, lod1_ratio=0.50, lod2_ratio=0.28)
 
-    # 2. drum_flap_leaf_torn
+    # 2. drum_flap_leaf_torn (torn crest-to-hinge, >= 6.1 m opening, solids ONLY for bent left/right halves!)
     reset_scene()
-    tleaf = build_leaf_mesh("drum_flap_leaf_torn", segs_x=18, segs_y=14, torn=True)
-    tcol = build_leaf_collider("drum_flap_leaf_torn-col-col", segs_y=12, torn=True)
+    tleaf, tcols = build_torn_leaf_and_colliders("drum_flap_leaf_torn")
+    mid_verts = [v.co for v in tleaf.data.vertices if abs(v.co.x) < 3.00]
+    assert len(mid_verts) == 0, f"Torn leaf has {len(mid_verts)} verts inside |x|<3.0 m opening!"
+    col_mid_verts = [v.co for c in tcols for v in c.data.vertices if abs(v.co.x) < 3.00]
+    assert len(col_mid_verts) == 0, f"Torn colliders have {len(col_mid_verts)} verts inside |x|<3.0 m opening!"
     assert tri_count(tleaf) <= 2500, f"Torn leaf tris {tri_count(tleaf)} > 2500!"
-    export_asset("drum_flap_leaf_torn", tleaf, tcol, lod1_ratio=0.50, lod2_ratio=0.28)
+    print(f"DRUM_FLAP_TORN_CHECK open_width>=6.0m mid_vis_verts={len(mid_verts)} mid_col_verts={len(col_mid_verts)} cols={[c.name for c in tcols]}")
+    export_asset("drum_flap_leaf_torn", tleaf, tcols, lod1_ratio=0.55, lod2_ratio=0.32)
 
     # 3. drum_flap_sill + articulated Sill_hydraulic_arm
     reset_scene()
