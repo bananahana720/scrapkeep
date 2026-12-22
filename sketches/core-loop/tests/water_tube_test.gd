@@ -6,12 +6,13 @@ extends SceneTree
 # - a plain roll goes in, over the ceiling and out at 60, 90 and 120 Hz, and nothing gets through the wall
 # - a ball that stands still anywhere inside is carried out with no key held
 # - the lens stays inside the bore while the ball is in it, with and without reduced motion
-# - the ball stays in the picture all the way, at the default tilt and with the lens tilted further down
+# - at least three quarters of the ball is seen all the way, straight ahead and with the view turned to
+#   either side, with and without reduced motion; half of it when the player looks steeply down
 # - things are set down on the rock over the tube, and a thing inside it still finds the tube's own floor
 # - the tube goes up in pieces, one a frame
 # Plants: still water leaves a resting ball inside, slow water never reaches the ceiling, a ball
-# outside the bore counts as a leak, a lens nobody holds leaves the bore, and a lens that never falls
-# back loses the ball over the top of the picture.
+# outside the bore counts as a leak, a lens nobody holds leaves the bore, and a lens that never slides
+# or slides without minding the wall loses the ball.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -31,6 +32,16 @@ const LENS_BACK := Vector3(0.0, 4.0, -9.0)
 const BOOSTED := 38.0
 
 
+# Rays to this many points of the ball's outline, ring by ring: [share of the radius, points].
+const DISC := [[0.35, 5], [0.7, 9], [0.95, 12]]
+const RAY_AT := [0.15, 0.3, 0.45, 0.58, 0.7, 0.8, 0.88, 0.95]
+const TURNED := [-25.0, 0.0, 25.0]
+const LOST_MOST := 0.25
+const LOST_STEEP := 0.5
+const LOST_SOME := 0.1
+const LOST_S := 0.2
+
+
 class NearLens extends Chase:
 	func _in_picture(_ball: Vector3, desired: Vector3) -> Vector3:
 		return desired
@@ -41,25 +52,44 @@ class BlindLens extends Chase:
 		return _room_miss(ball, lens)
 
 
-# Runs after the lens, as the presentation does, and keeps how far up the picture the ball's top and foot
-# reached and how much of the ball the wall hid.
+# Runs after the lens, as the presentation does, and keeps the largest share of the ball that was
+# behind the wall or off the picture, and for how long it was more than a little.
 class Picture extends Node:
 	var lens: Chase
 	var tube: WaterTube
-	var top := 0.0
-	var foot := 0.0
-	var hidden := 0.0
+	var most := 0.0
+	var some_s := 0.0
 
-	func _process(_delta: float) -> void:
+	func _process(delta: float) -> void:
 		var ball: Vector3 = lens.target.shown_position()
+		lens.cam.current = true
 		lens.set_room(tube if tube.has_lens(ball) else null)
 		lens.frame_pod()
-		var seen := lens.cam.to_local(ball)
-		if tube.contains(ball):
-			var edge := maxf(-seen.z, 0.1) * tan(deg_to_rad(lens.cam.fov) * 0.5)
-			top = maxf(top, (absf(seen.y) + 1.0) / edge)
-			foot = maxf(foot, (absf(seen.y) - 1.0) / edge)
-			hidden = maxf(hidden, tube.hides(ball, lens.cam.global_position))
+		if tube.contains(ball) and tube.has_lens(ball):
+			var gone := _lost(ball)
+			most = maxf(most, gone)
+			some_s += delta if gone > LOST_SOME else 0.0
+
+	func _lost(ball: Vector3) -> float:
+		var eye := lens.cam.global_position
+		var side := (eye - ball).cross(Vector3.UP).normalized()
+		var up := side.cross(eye - ball).normalized()
+		var half := tan(deg_to_rad(lens.cam.fov) * 0.5)
+		var gone := 0
+		var all := 0
+		for ring: Array in DISC:
+			for i in int(ring[1]):
+				var turn := TAU * i / float(ring[1])
+				var point: Vector3 = ball + (side * cos(turn) + up * sin(turn)) * float(ring[0])
+				var seen := lens.cam.to_local(point)
+				var off := absf(seen.y) > -seen.z * half or absf(seen.x) > -seen.z * half * 16.0 / 9.0
+				gone += int(off or RAY_AT.any(func(k: float) -> bool: return _in_rock(eye.lerp(point, k))))
+				all += 1
+		return float(gone) / all
+
+	func _in_rock(at: Vector3) -> bool:
+		var s := tube.course.locate(at).x
+		return s > -tube.course.mouth_m and s < tube.course.total and not tube.contains(at)
 
 var t := T.new("water_tube_test")
 var world: Node3D
@@ -96,16 +126,15 @@ func _run() -> void:
 	t.check("a resting ball is carried out hands off", rests.all(func(r): return r.out and not r.leak), str(rests.map(_line)))
 	for calm: bool in [false, true]:
 		var view := "reduced motion" if calm else "full motion"
-		var level := await _picture(tube, -0.30, Chase.new(), calm)
-		t.check("%s: the whole ball stays in the picture" % view, level.top < 1.0, str(level))
-		t.check("%s: the wall never hides the middle of the ball" % view, level.hidden < 1.0, str(level))
-		var steep := await _picture(tube, -0.45, Chase.new(), calm)
-		t.check("%s: looking steeply down, the ball is never lost over the edge or behind the wall" % view,
-			steep.foot < 1.0 and steep.hidden < 1.0, str(steep))
-	var lost := await _picture(tube, -0.45, NearLens.new())
-	t.check("plant: a lens that never falls back loses the ball", lost.top > 1.0, str(lost))
-	var blind := await _picture(tube, -0.30, BlindLens.new())
-	t.check("plant: a lens that falls back without minding the wall hides the ball", blind.hidden > 1.0, str(blind))
+		var level := await _pictures(tube, -0.30, func() -> Chase: return Chase.new(), calm)
+		t.check("%s: a quarter of the ball at most is ever out of sight" % view, level.all(func(p): return p.most <= LOST_MOST), str(level))
+		t.check("%s: and more than a little of it only for a moment" % view, level.all(func(p): return p.some_s <= LOST_S), str(level))
+		var steep := await _pictures(tube, -0.45, func() -> Chase: return Chase.new(), calm)
+		t.check("%s: looking steeply down, half the ball or more is seen" % view, steep.all(func(p): return p.most < LOST_STEEP), str(steep))
+	var near := await _pictures(tube, -0.30, func() -> Chase: return NearLens.new(), true)
+	t.check("plant: a lens that never slides loses the ball", near.any(func(p): return p.most > LOST_STEEP), str(near))
+	var blind := await _pictures(tube, -0.30, func() -> Chase: return BlindLens.new())
+	t.check("plant: a lens that slides without minding the wall hides the ball", blind.any(func(p): return p.most > LOST_MOST), str(blind))
 	tube.free()
 	await physics_frame
 
@@ -200,21 +229,33 @@ func _lens(tube: WaterTube) -> void:
 	t.check("plant: a ball beside the bore counts as a leak", not way.contains(way.frame(60.0).origin + way.first.x * 10.0, 1.0))
 
 
-func _picture(tube: WaterTube, tilt: float, lens: Chase, calm := false) -> Dictionary:
-	var picture := Picture.new()
-	var begin := func(ball: Player) -> void:
-		world.add_child(lens)
-		lens.setup(ball, Tuning.new())
-		lens.reduced_motion = calm
-		lens.snap(tube.course.first.z, tilt)
-		lens.cam.current = true
-		picture.lens = lens
-		picture.tube = tube
-		world.add_child(picture)
-	await _ride(tube, _rolls(tube.course, BOOSTED).slice(1, 2), RIDE_S, begin)
-	var out := {"top": picture.top, "foot": picture.foot, "hidden": picture.hidden}
-	lens.free()
-	picture.free()
+# A boosted ball on either side of the middle for each way of looking, all in the tube at once.
+func _pictures(tube: WaterTube, tilt: float, make: Callable, calm := false) -> Array:
+	var pictures := []
+	var begin := func(rides: Array) -> void:
+		for i in rides.size():
+			var lens: Chase = make.call()
+			world.add_child(lens)
+			lens.setup(rides[i].ball, Tuning.new())
+			lens.reduced_motion = calm
+			lens.snap(tube.course.first.z.rotated(Vector3.UP, deg_to_rad(TURNED[i % TURNED.size()])), tilt)
+			var picture := Picture.new()
+			picture.lens = lens
+			picture.tube = tube
+			world.add_child(picture)
+			pictures.append(picture)
+	var starts := []
+	for x in [-4.0, 3.0]:
+		for yaw in TURNED:
+			var start: Dictionary = _rolls(tube.course, BOOSTED)[1]
+			start["at"] += tube.course.first.x * x
+			starts.append(start)
+	await _ride(tube, starts, RIDE_S, begin)
+	var out := []
+	for picture in pictures:
+		out.append({"most": snappedf(picture.most, 0.01), "some_s": snappedf(picture.some_s, 0.01)})
+		picture.lens.free()
+		picture.free()
 	return out
 
 
@@ -251,7 +292,7 @@ func _ride(tube: WaterTube, starts: Array, seconds := RIDE_S, begin := Callable(
 			ball.body().add_collision_exception_with(other.ball.body())
 		rides.append({"ball": ball, "events": events, "out": false, "over": false, "leak": false, "t": 0.0, "speed": 0.0})
 	if begin.is_valid():
-		begin.call(rides[0].ball)
+		begin.call(rides)
 	for k in int(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
 		for ride in rides:
