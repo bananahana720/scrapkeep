@@ -825,6 +825,18 @@
    }
   },
   {
+   "id": "far_high_wide_7",
+   "path": "res://assets/far/high/wide_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
    "id": "far_hole_collar_0",
    "path": "res://assets/far/hole/collar_0.glb",
    "class": "landform",
@@ -1631,6 +1643,382 @@
    }
   },
   {
+   "id": "far_pillars_blade.webp",
+   "path": "res://assets/far/pillars/blade.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_blade_0",
+   "path": "res://assets/far/pillars/blade_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_blade_1",
+   "path": "res://assets/far/pillars/blade_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_blade_2",
+   "path": "res://assets/far/pillars/blade_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle.webp",
+   "path": "res://assets/far/pillars/needle.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_needle_0",
+   "path": "res://assets/far/pillars/needle_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle_1",
+   "path": "res://assets/far/pillars/needle_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle_2",
+   "path": "res://assets/far/pillars/needle_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps.webp",
+   "path": "res://assets/far/pillars/steps.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_steps_0",
+   "path": "res://assets/far/pillars/steps_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps_1",
+   "path": "res://assets/far/pillars/steps_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps_2",
+   "path": "res://assets/far/pillars/steps_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub.webp",
+   "path": "res://assets/far/pillars/stub.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_stub_0",
+   "path": "res://assets/far/pillars/stub_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub_1",
+   "path": "res://assets/far/pillars/stub_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub_2",
+   "path": "res://assets/far/pillars/stub_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table.webp",
+   "path": "res://assets/far/pillars/table.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_table_0",
+   "path": "res://assets/far/pillars/table_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table_1",
+   "path": "res://assets/far/pillars/table_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table_2",
+   "path": "res://assets/far/pillars/table_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower.webp",
+   "path": "res://assets/far/pillars/tower.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_tower_0",
+   "path": "res://assets/far/pillars/tower_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower_1",
+   "path": "res://assets/far/pillars/tower_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower_2",
+   "path": "res://assets/far/pillars/tower_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins.webp",
+   "path": "res://assets/far/pillars/twins.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_twins_0",
+   "path": "res://assets/far/pillars/twins_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins_1",
+   "path": "res://assets/far/pillars/twins_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins_2",
+   "path": "res://assets/far/pillars/twins_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall.webp",
+   "path": "res://assets/far/pillars/wall.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_wall_0",
+   "path": "res://assets/far/pillars/wall_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall_1",
+   "path": "res://assets/far/pillars/wall_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall_2",
+   "path": "res://assets/far/pillars/wall_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
    "id": "far_plateau_near_0",
    "path": "res://assets/far/plateau/near_0.glb",
    "class": "landform",
@@ -2356,6 +2744,18 @@
     "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_towers_0",
+   "path": "res://assets/far/towers_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original dead clock towers of cut stone made in tools/far_tower.py",
+    "recipe": "python tools/far_tower.py."
    }
   },
   {
@@ -7300,7 +7700,51 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/park/highdraft_fleet.py",
-    "source": "Original broken wind collector and circling salvage glider"
+    "source": "Original circling salvage glider"
+   }
+  },
+  {
+   "id": "highdraft_wind_harp_a",
+   "path": "res://assets/models/highdraft/wind_harp_a.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "48 m Hama-noria wind collector tower and turning rotor"
+   }
+  },
+  {
+   "id": "highdraft_wind_harp_a_far",
+   "path": "res://assets/models/highdraft/wind_harp_a_far.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Far LOD of 48 m Hama-noria wind collector"
+   }
+  },
+  {
+   "id": "highdraft_wind_harp_b",
+   "path": "res://assets/models/highdraft/wind_harp_b.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "56 m Consuegra lattice wind collector tower and turning rotor"
+   }
+  },
+  {
+   "id": "highdraft_wind_harp_b_far",
+   "path": "res://assets/models/highdraft/wind_harp_b_far.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_skyline.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Far LOD of 56 m Consuegra lattice wind collector"
    }
   },
   {
@@ -55888,6 +56332,159 @@
    "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, tarred_rope, and emissive Lamp slots (7 draws)."
   },
   {
+   "id": "hd_mooring_bitts",
+   "path": "res://assets/models/world_three/hd_mooring_bitts.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Twin timber mooring bitts with cross-bar and figure-8 rope wraps."
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
+   "id": "hd_mooring_bitts_lod1",
+   "path": "res://assets/models/world_three/hd_mooring_bitts_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Twin timber mooring bitts with cross-bar and figure-8 rope wraps. LOD1"
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
+   "id": "hd_mooring_bitts_lod2",
+   "path": "res://assets/models/world_three/hd_mooring_bitts_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Twin timber mooring bitts with cross-bar and figure-8 rope wraps. LOD2"
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
+   "id": "hd_mooring_capstan",
+   "path": "res://assets/models/world_three/hd_mooring_capstan.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Timber mooring capstan with whelps, bars, pawl rim, and rope turns."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
+   "id": "hd_mooring_capstan_lod1",
+   "path": "res://assets/models/world_three/hd_mooring_capstan_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Timber mooring capstan with whelps, bars, pawl rim, and rope turns. LOD1"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
+   "id": "hd_mooring_capstan_lod2",
+   "path": "res://assets/models/world_three/hd_mooring_capstan_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Timber mooring capstan with whelps, bars, pawl rim, and rope turns. LOD2"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
+   "id": "hd_mooring_windlass",
+   "path": "res://assets/models/world_three/hd_mooring_windlass.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Compact deck windlass post with ratchet gear, pawl, crank, and rope wraps."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
+   "id": "hd_mooring_windlass_lod1",
+   "path": "res://assets/models/world_three/hd_mooring_windlass_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Compact deck windlass post with ratchet gear, pawl, crank, and rope wraps. LOD1"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
+   "id": "hd_mooring_windlass_lod2",
+   "path": "res://assets/models/world_three/hd_mooring_windlass_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_moorings.py",
+    "note": "Compact deck windlass post with ratchet gear, pawl, crank, and rope wraps. LOD2"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 5
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (5 draws max)."
+  },
+  {
    "id": "hd_needle",
    "path": "res://assets/models/world_three/hd_needle.glb",
    "class": "park_large",
@@ -55922,6 +56519,516 @@
    "exception_why": "Separate Base (ash_beam+cast_bronze), hinged Bend (cast_bronze), soot-switchable upper Collar (cast_bronze), and switchable Lamp (lightning) = 5 draws."
   },
   {
+   "id": "hd_ropeway_bale",
+   "path": "res://assets/models/world_three/hd_ropeway_bale.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway pressed sailcloth bale lashed on pallet battens."
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_ropeway_bale_lod1",
+   "path": "res://assets/models/world_three/hd_ropeway_bale_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway pressed sailcloth bale lashed on pallet battens. LOD1"
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_ropeway_bale_lod2",
+   "path": "res://assets/models/world_three/hd_ropeway_bale_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway pressed sailcloth bale lashed on pallet battens. LOD2"
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_ropeway_basket",
+   "path": "res://assets/models/world_three/hd_ropeway_basket.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway timber cargo basket slung from iron trolley sheave carrying linen rolls."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_ropeway_basket_lod1",
+   "path": "res://assets/models/world_three/hd_ropeway_basket_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway timber cargo basket slung from iron trolley sheave carrying linen rolls. LOD1"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_ropeway_basket_lod2",
+   "path": "res://assets/models/world_three/hd_ropeway_basket_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway timber cargo basket slung from iron trolley sheave carrying linen rolls. LOD2"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_ropeway_sacks",
+   "path": "res://assets/models/world_three/hd_ropeway_sacks.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway slung net of three burlap sacks."
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_ropeway_sacks_lod1",
+   "path": "res://assets/models/world_three/hd_ropeway_sacks_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway slung net of three burlap sacks. LOD1"
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_ropeway_sacks_lod2",
+   "path": "res://assets/models/world_three/hd_ropeway_sacks_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_ropeway.py",
+    "note": "Ropeway slung net of three burlap sacks. LOD2"
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_sheerlegs_40",
+   "path": "res://assets/models/world_three/hd_sheerlegs_40.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/industrial_kit.gd (World 3 wind_mooring 40 m timber sheerlegs mast)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_sheerlegs_40.py",
+    "note": "40 m timber sheerlegs mast with forged iron shoes, rear stiffback, riveted apex collar, deadeye stays, 4.4 m treadwheel, hand windlass, hoist tackle, and caged lamps."
+   },
+   "exception": {
+    "tris": 18000,
+    "verts": 48000,
+    "draws": 8
+   },
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, tarred_rope, worn_iron, riveted_plate, and lamp slots (8 draws)."
+  },
+  {
+   "id": "hd_sheerlegs_40_lod1",
+   "path": "res://assets/models/world_three/hd_sheerlegs_40_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/industrial_kit.gd (hd_sheerlegs_40 LOD1)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_sheerlegs_40.py",
+    "note": "LOD1 (48%) of hd_sheerlegs_40."
+   },
+   "exception": {
+    "tris": 10000,
+    "verts": 24000,
+    "draws": 8
+   },
+   "exception_why": "Matches hd_sheerlegs_40 material slots (8 draws)."
+  },
+  {
+   "id": "hd_sheerlegs_40_lod2",
+   "path": "res://assets/models/world_three/hd_sheerlegs_40_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/industrial_kit.gd (hd_sheerlegs_40 LOD2)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_sheerlegs_40.py",
+    "note": "LOD2 (16%) of hd_sheerlegs_40."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 12000,
+    "draws": 8
+   },
+   "exception_why": "Matches hd_sheerlegs_40 material slots (8 draws)."
+  },
+  {
+   "id": "hd_walk_corner",
+   "path": "res://assets/models/world_three/hd_walk_corner.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "90-degree outside cliff plank walk corner with fanned planks."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_corner_lod1",
+   "path": "res://assets/models/world_three/hd_walk_corner_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "90-degree outside cliff plank walk corner with fanned planks. LOD1"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_corner_lod2",
+   "path": "res://assets/models/world_three/hd_walk_corner_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "90-degree outside cliff plank walk corner with fanned planks. LOD2"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_deck",
+   "path": "res://assets/models/world_three/hd_walk_deck.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "8 x 8 m cantilevered cliff timber deck landing."
+   },
+   "exception": {
+    "tris": 8500,
+    "verts": 17000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_deck_lod1",
+   "path": "res://assets/models/world_three/hd_walk_deck_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "8 x 8 m cantilevered cliff timber deck landing. LOD1"
+   },
+   "exception": {
+    "tris": 8500,
+    "verts": 17000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_deck_lod2",
+   "path": "res://assets/models/world_three/hd_walk_deck_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "8 x 8 m cantilevered cliff timber deck landing. LOD2"
+   },
+   "exception": {
+    "tris": 8500,
+    "verts": 17000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_rail",
+   "path": "res://assets/models/world_three/hd_walk_rail.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m modular 1.1 m rope rail bay on timber stanchions."
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 5000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_rail_lod1",
+   "path": "res://assets/models/world_three/hd_walk_rail_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m modular 1.1 m rope rail bay on timber stanchions. LOD1"
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 5000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_rail_lod2",
+   "path": "res://assets/models/world_three/hd_walk_rail_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m modular 1.1 m rope rail bay on timber stanchions. LOD2"
+   },
+   "exception": {
+    "tris": 2500,
+    "verts": 5000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_steps",
+   "path": "res://assets/models/world_three/hd_walk_steps.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m cliff plank stair flight (16 steps x 0.18 m rise)."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_steps_lod1",
+   "path": "res://assets/models/world_three/hd_walk_steps_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m cliff plank stair flight (16 steps x 0.18 m rise). LOD1"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_steps_lod2",
+   "path": "res://assets/models/world_three/hd_walk_steps_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m cliff plank stair flight (16 steps x 0.18 m rise). LOD2"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_straight",
+   "path": "res://assets/models/world_three/hd_walk_straight.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m straight cliff plank walk on rock-socket poles with 1.1 m rope rail."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_straight_broken",
+   "path": "res://assets/models/world_three/hd_walk_straight_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m damaged cliff plank walk with separate Intact and Broken nodes."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 9
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (9 draws max)."
+  },
+  {
+   "id": "hd_walk_straight_broken_lod1",
+   "path": "res://assets/models/world_three/hd_walk_straight_broken_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m damaged cliff plank walk with separate Intact and Broken nodes. LOD1"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 9
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (9 draws max)."
+  },
+  {
+   "id": "hd_walk_straight_broken_lod2",
+   "path": "res://assets/models/world_three/hd_walk_straight_broken_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m damaged cliff plank walk with separate Intact and Broken nodes. LOD2"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 9
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (9 draws max)."
+  },
+  {
+   "id": "hd_walk_straight_lod1",
+   "path": "res://assets/models/world_three/hd_walk_straight_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m straight cliff plank walk on rock-socket poles with 1.1 m rope rail. LOD1"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
+   "id": "hd_walk_straight_lod2",
+   "path": "res://assets/models/world_three/hd_walk_straight_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_plank_walk.py",
+    "note": "6 m straight cliff plank walk on rock-socket poles with 1.1 m rope rail. LOD2"
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 6
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (6 draws max)."
+  },
+  {
    "id": "hd_warp_frame",
    "path": "res://assets/models/world_three/hd_warp_frame.glb",
    "class": "park_large",
@@ -55954,6 +57061,312 @@
     "draws": 7
    },
    "exception_why": "Base (5 mats: ash_spar/ash_beam/ash_planks/cast_bronze/canvas) + separate Threads node (canvas + ash_beam lease rods) = 7 draws."
+  },
+  {
+   "id": "hd_weaver_house_a",
+   "path": "res://assets/models/world_three/hd_weaver_house_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Hanging weavers' dye-house on cliff poles with cloth roof, 2 dye vats, and cloth line."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 16000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "hd_weaver_house_a_lod1",
+   "path": "res://assets/models/world_three/hd_weaver_house_a_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Hanging weavers' dye-house on cliff poles with cloth roof, 2 dye vats, and cloth line. LOD1"
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 16000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "hd_weaver_house_a_lod2",
+   "path": "res://assets/models/world_three/hd_weaver_house_a_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Hanging weavers' dye-house on cliff poles with cloth roof, 2 dye vats, and cloth line. LOD2"
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 16000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "hd_weaver_house_b",
+   "path": "res://assets/models/world_three/hd_weaver_house_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Two-tier hanging weavers' loom loft with balcony hoist boom and hanging bale."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 24000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "hd_weaver_house_b_lod1",
+   "path": "res://assets/models/world_three/hd_weaver_house_b_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Two-tier hanging weavers' loom loft with balcony hoist boom and hanging bale. LOD1"
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 24000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "hd_weaver_house_b_lod2",
+   "path": "res://assets/models/world_three/hd_weaver_house_b_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Two-tier hanging weavers' loom loft with balcony hoist boom and hanging bale. LOD2"
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 24000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "hd_weaver_house_c",
+   "path": "res://assets/models/world_three/hd_weaver_house_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Hanging sailmaker's lean-to shed with fabric rolls and cloth line."
+   },
+   "exception": {
+    "tris": 7000,
+    "verts": 14000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "hd_weaver_house_c_lod1",
+   "path": "res://assets/models/world_three/hd_weaver_house_c_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Hanging sailmaker's lean-to shed with fabric rolls and cloth line. LOD1"
+   },
+   "exception": {
+    "tris": 7000,
+    "verts": 14000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "hd_weaver_house_c_lod2",
+   "path": "res://assets/models/world_three/hd_weaver_house_c_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (World 3 built kit)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/hd_weavers_house.py",
+    "note": "Hanging sailmaker's lean-to shed with fabric rolls and cloth line. LOD2"
+   },
+   "exception": {
+    "tris": 7000,
+    "verts": 14000,
+    "draws": 8
+   },
+   "exception_why": "Uses World 3 scan-based PBR material slots (8 draws max)."
+  },
+  {
+   "id": "w3_rope_walk",
+   "path": "res://assets/models/world_three/w3_rope_walk.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "24 m open ropewalk shed with 7 m hemp-drying poles, Hit_wheel, and Hit_strands nodes."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_rope_walk_lod1",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Mid LOD1 of w3_rope_walk."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_rope_walk_lod2",
+   "path": "res://assets/models/world_three/w3_rope_walk_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_rope_walk.py",
+    "note": "Far LOD2 of w3_rope_walk."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + Hit_wheel (iron) + Hit_strands (blond hemp) = 5 draws to preserve vertical/horizontal grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut",
+   "path": "res://assets/models/world_three/w3_lightning_hut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Low squat granite-and-sod lightning keeper hut on unequal lashed timber posts, steady amber lamp pane, bent roof rod, Hit_bell, and Hit_spool."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut_lod1",
+   "path": "res://assets/models/world_three/w3_lightning_hut_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Mid LOD1 of w3_lightning_hut."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_lightning_hut_lod2",
+   "path": "res://assets/models/world_three/w3_lightning_hut_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/world3_scenes.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_lightning_hut.py",
+    "note": "Far LOD2 of w3_lightning_hut."
+   },
+   "exception": {
+    "tris": 12000,
+    "verts": 48000,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_spar, ash_beam, canvas) + steady amber Lamp pane + Hit_bell + Hit_spool = 6 draws to preserve wood grain direction (L36)."
+  },
+  {
+   "id": "w3_mender_stool",
+   "path": "res://assets/models/world_three/w3_mender_stool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Low three-legged ash stool with weathered wool cap, worn leather work gloves, and a 42 cm wooden netting needle loaded with pale raw-linen twine."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_mender_stool_lod1",
+   "path": "res://assets/models/world_three/w3_mender_stool_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Mid LOD1 of w3_mender_stool."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
+  },
+  {
+   "id": "w3_mender_stool_lod2",
+   "path": "res://assets/models/world_three/w3_mender_stool_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Islands park (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/scene_mender_stool.py",
+    "note": "Far LOD2 of w3_mender_stool."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Three draws to keep ash_spar vertical grain on legs, ash_beam horizontal grain on seat and needle, and canvas on cap, gloves and twine (L36)."
   },
   {
    "id": "iron_hatch",
@@ -58550,8 +59963,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -58561,8 +59974,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -58572,8 +59985,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -58616,8 +60029,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -58627,8 +60040,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -58638,8 +60051,8 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/ph_textures.py",
+    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
    }
   },
   {
@@ -58847,8 +60260,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -58858,8 +60271,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -58869,8 +60282,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -58913,8 +60326,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -58924,8 +60337,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -58935,8 +60348,8 @@
    "ships": true,
    "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -58968,8 +60381,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -58979,8 +60392,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -59011,8 +60424,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless procedural bake, wrap diff <= 0.0002)"
    }
   },
   {
@@ -59022,8 +60434,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
    }
   },
   {
@@ -59033,8 +60444,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
    }
   },
   {
@@ -59077,8 +60487,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
    }
   },
   {
@@ -59088,8 +60498,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
    }
   },
   {
@@ -59099,8 +60509,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless roughness map for mooring rope."
    }
   },
   {
@@ -59110,8 +60520,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable vivid signal-orange painted surface albedo (no wood grain)."
    }
   },
   {
@@ -59121,8 +60531,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable normal map for signal-orange paint."
    }
   },
   {
@@ -59132,8 +60542,8 @@
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable roughness map for signal-orange paint."
    }
   },
   {
@@ -59143,8 +60553,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless riveted teal enamel bake, wrap diff <= 0.0002)"
    }
   },
   {
@@ -59154,8 +60563,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
    }
   },
   {
@@ -59165,8 +60573,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
    }
   },
   {
@@ -59286,8 +60693,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless wired glass bake, wrap diff <= 0.0004)"
    }
   },
   {
@@ -59297,8 +60703,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless Sobel normal)"
    }
   },
   {
@@ -59308,8 +60713,7 @@
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_one/powerhouse_pbr_bake.py (1024x1024 seamless roughness)"
    }
   },
   {
@@ -59550,8 +60954,9 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze hammered bronze)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none",
+    "note": "Plain cast hammered bronze, soft overlapping peen marks, subtle green patina in lows, bright worn highs. No panels or rivets."
    }
   },
   {
@@ -59561,8 +60966,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze tangent-space normal)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none"
    }
   },
   {
@@ -59572,8 +60977,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (cast_bronze roughness)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "none"
    }
   },
   {
@@ -59583,8 +60988,9 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope laid hemp rope)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v",
+    "note": "Single thick 3-strand laid rope along V, near black tarred valleys with brown hemp strands."
    }
   },
   {
@@ -59594,8 +61000,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope tangent-space normal)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v"
    }
   },
   {
@@ -59605,8 +61011,8 @@
    "ships": true,
    "loader": "src/presentation/camp_surfaces.gd (tarred_rope roughness)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/blender/world_three/highdraft_pbr_bake.py",
+    "grain": "v"
    }
   },
   {
@@ -59926,8 +61332,8 @@
    "ships": true,
    "loader": "assets/materials/dig_mechanical/enamel.tres (Camp Hub and Dig enamel)",
    "provenance": {
-    "recipe": "tools/build_materials.py",
-    "source": "Original surface built in tools/material_surfaces.py"
+    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
    }
   },
   {
@@ -61587,6 +62993,7 @@
   "far_high_wide_4.webp",
   "far_high_wide_5",
   "far_high_wide_6",
+  "far_high_wide_7",
   "far_hole_collar_0",
   "far_hole_collar_1",
   "far_hole_collar_2",
@@ -61656,6 +63063,38 @@
   "far_park_pit_own_0.webp",
   "far_park_pit_own_1.webp",
   "far_park_pit_works_0",
+  "far_pillars_blade.webp",
+  "far_pillars_blade_0",
+  "far_pillars_blade_1",
+  "far_pillars_blade_2",
+  "far_pillars_needle.webp",
+  "far_pillars_needle_0",
+  "far_pillars_needle_1",
+  "far_pillars_needle_2",
+  "far_pillars_steps.webp",
+  "far_pillars_steps_0",
+  "far_pillars_steps_1",
+  "far_pillars_steps_2",
+  "far_pillars_stub.webp",
+  "far_pillars_stub_0",
+  "far_pillars_stub_1",
+  "far_pillars_stub_2",
+  "far_pillars_table.webp",
+  "far_pillars_table_0",
+  "far_pillars_table_1",
+  "far_pillars_table_2",
+  "far_pillars_tower.webp",
+  "far_pillars_tower_0",
+  "far_pillars_tower_1",
+  "far_pillars_tower_2",
+  "far_pillars_twins.webp",
+  "far_pillars_twins_0",
+  "far_pillars_twins_1",
+  "far_pillars_twins_2",
+  "far_pillars_wall.webp",
+  "far_pillars_wall_0",
+  "far_pillars_wall_1",
+  "far_pillars_wall_2",
   "far_plateau_near_0",
   "far_plateau_near_0.webp",
   "far_plateau_near_1",
@@ -61718,6 +63157,7 @@
   "far_sky_noon_fine_2.webp",
   "far_sky_noon_fine_3.webp",
   "far_sky_noon_light.hdr",
+  "far_towers_0",
   "fd_bridge_bay",
   "fd_bridge_end",
   "fd_bundle",
@@ -61923,10 +63363,58 @@
   "hd_deck_edge_lod1",
   "hd_mast",
   "hd_mast_lod1",
+  "hd_mooring_bitts",
+  "hd_mooring_bitts_lod1",
+  "hd_mooring_bitts_lod2",
+  "hd_mooring_capstan",
+  "hd_mooring_capstan_lod1",
+  "hd_mooring_capstan_lod2",
+  "hd_mooring_windlass",
+  "hd_mooring_windlass_lod1",
+  "hd_mooring_windlass_lod2",
   "hd_needle",
   "hd_needle_lod1",
+  "hd_ropeway_bale",
+  "hd_ropeway_bale_lod1",
+  "hd_ropeway_bale_lod2",
+  "hd_ropeway_basket",
+  "hd_ropeway_basket_lod1",
+  "hd_ropeway_basket_lod2",
+  "hd_ropeway_sacks",
+  "hd_ropeway_sacks_lod1",
+  "hd_ropeway_sacks_lod2",
+  "hd_sheerlegs_40",
+  "hd_sheerlegs_40_lod1",
+  "hd_sheerlegs_40_lod2",
+  "hd_walk_corner",
+  "hd_walk_corner_lod1",
+  "hd_walk_corner_lod2",
+  "hd_walk_deck",
+  "hd_walk_deck_lod1",
+  "hd_walk_deck_lod2",
+  "hd_walk_rail",
+  "hd_walk_rail_lod1",
+  "hd_walk_rail_lod2",
+  "hd_walk_steps",
+  "hd_walk_steps_lod1",
+  "hd_walk_steps_lod2",
+  "hd_walk_straight",
+  "hd_walk_straight_broken",
+  "hd_walk_straight_broken_lod1",
+  "hd_walk_straight_broken_lod2",
+  "hd_walk_straight_lod1",
+  "hd_walk_straight_lod2",
   "hd_warp_frame",
   "hd_warp_frame_lod1",
+  "hd_weaver_house_a",
+  "hd_weaver_house_a_lod1",
+  "hd_weaver_house_a_lod2",
+  "hd_weaver_house_b",
+  "hd_weaver_house_b_lod1",
+  "hd_weaver_house_b_lod2",
+  "hd_weaver_house_c",
+  "hd_weaver_house_c_lod1",
+  "hd_weaver_house_c_lod2",
   "head_gate_board",
   "head_gate_frame",
   "highdraft_clouds",
@@ -61939,6 +63427,10 @@
   "highdraft_w3_shiprock_dike",
   "highdraft_w3_tram_tower",
   "highdraft_wind_fleet",
+  "highdraft_wind_harp_a",
+  "highdraft_wind_harp_a_far",
+  "highdraft_wind_harp_b",
+  "highdraft_wind_harp_b_far",
   "highdraft_wind_horizon",
   "highdraft_wind_mesas",
   "hooker_clips",
@@ -63135,6 +64627,15 @@
   "w3_stone_b",
   "w3_stone_b_lod1",
   "w3_stone_b_lod2",
+  "w3_lightning_hut",
+  "w3_lightning_hut_lod1",
+  "w3_lightning_hut_lod2",
+  "w3_net_frame",
+  "w3_net_frame_lod1",
+  "w3_net_frame_lod2",
+  "w3_rope_walk",
+  "w3_rope_walk_lod1",
+  "w3_rope_walk_lod2",
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",
