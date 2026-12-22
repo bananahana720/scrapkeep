@@ -138,7 +138,7 @@ func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
 	_carriage_lamp.albedo_color = Color("2a2622")
 	_carriage_lamp.roughness = 0.42
 	_carriage_lamp.metallic = 0.25
-	_lens = Palette.solid(Color("ffaa36"), 2.65)
+	_lens = Palette.solid(Color("ffaa36"), 1.7)
 	_glass = StandardMaterial3D.new()
 	_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_glass.albedo_texture = load("res://assets/textures/bosses/waking_eye_glass_albedo.png")
@@ -254,7 +254,7 @@ func set_eye_sleep(sleep_t: float) -> void:
 	for b in _iris_inner:
 		b.rotation.z = lerpf(0.0, -0.44, s)
 	if _lens != null:
-		Guard.set_emission(_lens, 1.0, lerpf(2.65, 1.35, s))
+		Guard.set_emission(_lens, 1.0, lerpf(1.7, 0.9, s))
 
 
 func _build_hub() -> void:
@@ -376,7 +376,7 @@ func seat(bolt: Vector3, t: float) -> void:
 	_ram.rotation.y = t * PI
 	for i in _lamps.size():
 		_lamps[i].visible = t < (i + 1) * 0.14
-	Guard.set_emission(_lens, 1.0 - t, 2.65 * (1.0 - t))
+	Guard.set_emission(_lens, 1.0 - t, 1.7 * (1.0 - t))
 	if _look != null:
 		_look.light_energy = Guard.info(2.4) * (1.0 - t)
 	# The blow sends the work head down the rail, well clear of the
