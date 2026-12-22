@@ -374,7 +374,7 @@ func _physics_process(delta: float) -> void:
 		_pose()
 		_paint_cue()
 		return
-	if state == State.CHASE and lod_tier == LodTier.NEAR and is_on_floor() and _knocked_speed() < 1.0 and aside.watches(self, target, radius):
+	if state == State.CHASE and lod_tier == LodTier.NEAR and is_on_floor() and _knocked_speed() < 1.0 and not is_rallying() and aside.watches(self, target, radius):
 		AttackBudget.withdraw(self)
 		if aside.phase == SideStep.Phase.NONE:
 			_move(step_dt, Vector3.ZERO)
@@ -628,6 +628,11 @@ func _bumped() -> bool:
 	return false
 
 
+# Called together it goes, but not out of a jump or with a blow already in its legs.
+func can_rally() -> bool:
+	return state != State.ASIDE and state != State.GATHER and super()
+
+
 func break_attack() -> void:
 	if state == State.ASIDE:
 		aside.stop()
@@ -744,6 +749,7 @@ func _gathers(for_vault: bool) -> bool:
 	if _gather <= 0.0:
 		return false
 	state = State.GATHER
+	cancel_rally()
 	_vaulting = for_vault
 	_clock = 0.0
 	return true
