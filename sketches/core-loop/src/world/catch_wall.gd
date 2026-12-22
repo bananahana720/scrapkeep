@@ -8,6 +8,7 @@ extends Node3D
 #   lead [long, out]           the start stands `out` metres wide and closes in over `long`, so no ball meets its end
 #   height, foot, lean         face height, radius of the rounded foot, how far the top hangs over
 #   taper_m                    length over which the end sinks away, 0 where it stands against something
+#   grip                       the face's friction, 0 where a ball pressed against it must still slide on
 
 const SweptRock := preload("res://src/world/swept_rock.gd")
 
@@ -44,7 +45,7 @@ func build(spec: Dictionary, ground: Callable) -> void:
 		if not last.is_empty():
 			rock.join(last, row, Vector2(s - length / steps, s), turn > 0.0, false)
 		last = row
-	add_child(rock.body())
+	add_child(rock.body(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, float(spec.get("grip", -1.0))))
 	add_child(SweptRock.view("Face", [rock.arrays()]))
 
 
