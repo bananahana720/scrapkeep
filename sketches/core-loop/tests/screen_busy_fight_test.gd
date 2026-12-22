@@ -77,4 +77,11 @@ func _run() -> void:
 	busy.request("test:set_b", true)
 	var line: Array = busy.waiting().filter(func(key: String): return key.begins_with("test:"))
 	_t.eq("an earlier set stays ahead of a later one, both ahead of the plain card", line, ["test:set_a", "test:set_b", "test:plain"])
+	# A boss announces its phases under its own name and dies as a boss, never as an enemy kind.
+	for boss in ["brindle", "waking", "mind"]:
+		_game.events.boss_arena_entered.emit()
+		_game.events.fight_phase_changed.emit(boss, 1, 3)
+		var live: bool = busy.fighting()
+		_game.events.boss_defeated.emit()
+		_t.check("beating %s ends its fight" % boss, live and not busy.fighting(), "before %s, after %s" % [live, busy.fighting()])
 	quit(_t.verdict())

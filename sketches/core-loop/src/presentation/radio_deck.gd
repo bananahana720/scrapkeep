@@ -344,4 +344,5 @@ func reading() -> Dictionary:
 			line = String(row.get("name", ""))
 	return {"station": station, "call": Radio.call_sign(station), "name": Radio.station_name(station),
 		"dial": String(st.get("dial", "")), "color": String(st.get("color", "SLATE")), "line": line,
-		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF}
+		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF,
+		"quiet": is_live() and game.flow.door_quiet()}

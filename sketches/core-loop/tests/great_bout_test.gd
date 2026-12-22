@@ -2,6 +2,7 @@ extends SceneTree
 
 # PLANT --plant-tick-steps -> [the same way at 60, 90 and 120 ticks a second]
 # PLANT --plant-soft-ring -> [left alone it stays on its ring]
+# PLANT --plant-no-posts -> [the posts keep it in, whichever way it runs]
 # PLANT --plant-no-lead -> [a push a little beside a mouth is led into it, one well beside it goes where it was sent]
 
 const T := preload("res://tests/support/t.gd")
@@ -13,7 +14,7 @@ const BallGlow := preload("res://src/movement/ball_glow.gd")
 # goes on as fast as they came.
 
 const PLAN := {"ring": 88.0, "mouths": [[-120.0, -84.0], [120.0, -84.0], [120.0, 84.0]], "fire": [-70.0, 0.0, 20.0],
-	"water": [66.0, 0.0, 19.0], "foot": [0.0, 96.0]}
+	"water": [66.0, 0.0, 19.0], "gates": [[0.0, -126.0], [0.0, 126.0]], "foot": [0.0, 96.0]}
 
 
 class Hand:
@@ -42,11 +43,16 @@ static func _bowl(x: float, z: float) -> float:
 	return 6.0 + 2.0 * exp(-r * r / 900.0) + maxf(0.0, r - 60.0) * maxf(0.0, r - 60.0) * 0.0045 * (1.0 - 0.35 * gully)
 
 
-func _make(phase: int, hand: Hand) -> GreatBout:
+# The same bowl with a gentle way through the wall at both ends.
+static func _open_bowl(x: float, z: float) -> float:
+	return lerpf(6.0 + absf(z) * 0.02, _bowl(x, z), smoothstep(20.0, 34.0, absf(x)))
+
+
+func _make(phase: int, hand: Hand, plan := PLAN, ground := _bowl) -> GreatBout:
 	var bout := GreatBout.new()
 	root.add_child(bout)
 	bout.set_physics_process(false)
-	bout.setup(hand, PLAN, _bowl)
+	bout.setup(hand, plan, ground)
 	bout.begin(phase)
 	return bout
 
@@ -151,6 +157,25 @@ func _initialize() -> void:
 		hand.at.y = 500
 	t.check("a push a little beside a mouth is led into it, one well beside it goes where it was sent",
 		led[0] < 2.0 and led[1] < 2.0 and led[2] < 25.0 and absf(led[3] - 80.0) < 3.0, str(led))
+
+	var furthest := 0.0
+	var lay := 0.0
+	var longest := 0.0
+	var bars: Array[Vector3] = []
+	var open := _make(GreatBout.FREE, Hand.new(), PLAN.merged({"gates": []}, true) if T.plant_active("--plant-no-posts") else PLAN, _open_bowl)
+	open.barred.connect(func(at: Vector3) -> void: bars.append(at))
+	for aim: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.LEFT]:
+		open.begin(GreatBout.FREE)
+		open.at = Vector3(0, _open_bowl(0, 0), 0)
+		open.speed = aim * 40.0
+		for i in 20 * 90:
+			open.step(1.0 / 90)
+			furthest = maxf(furthest, absf(open.at.z))
+			lay = lay + 1.0 / 90 if open.speed.length() < 1.0 else 0.0
+			longest = maxf(longest, lay)
+	open.queue_free()
+	t.check("the posts keep it in, whichever way it runs", furthest < 126.0 and bars.size() >= 2, "%.0f m, %d times" % [furthest, bars.size()])
+	t.check("pushed up a wall it never lies down there", longest < 1.0, "%.2f s" % longest)
 
 	var downs: Array[Vector3] = []
 	bout.landed.connect(func(at: Vector3) -> void: downs.append(at))

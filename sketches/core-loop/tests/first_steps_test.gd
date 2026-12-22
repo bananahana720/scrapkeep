@@ -24,8 +24,23 @@ const NAME_CLEAR := 16.0
 class OpenCore:
 	extends Node3D
 
+	var mount_driver = null
+
 	func staggered() -> bool:
 		return true
+
+
+class HoistStub:
+	extends RefCounted
+
+	var what := "skip"
+	var at := Vector3.ZERO
+
+	func machine_runs() -> bool:
+		return true
+
+	func plate_targets(_warden) -> Array:
+		return [{"what": what, "at": at}]
 
 
 var _game
@@ -157,6 +172,25 @@ func _physics_process(_delta: float) -> bool:
 	_report("the open core teaches the slam", "slam" in lessons.shown_ids() and grounded == ["Space", "Ctrl", "SLAM"]
 		and airborne == ["Ctrl", "SLAM"] and "slam" in _prompts,
 		"ground %s, air %s, prompts %s" % [grounded, airborne, _prompts])
+	var hoist := HoistStub.new()
+	var ball: Vector3 = _game.player.shown_position()
+	core.mount_driver = hoist
+	core.global_position = ball + Vector3(lessons.SKIP_LESSON_REACH * 2.0, 0.0, 0.0)
+	hoist.at = ball + Vector3(lessons.SKIP_LESSON_REACH + 5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	var far_off: bool = "slam" in lessons.shown_ids()
+	hoist.at = ball + Vector3(lessons.SKIP_LESSON_REACH - 5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	_report("a skip in reach teaches the slam, and an open core on that machine does not", not far_off and "slam" in lessons.shown_ids() and not lessons.core_open(),
+		"far %s, near %s, core open %s" % [far_off, lessons.shown_ids(), lessons.core_open()])
+	core.global_position = ball + Vector3(-5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	_report("no slam keys on the Warden's side of the skip", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
+	core.global_position = ball + Vector3(lessons.SKIP_LESSON_REACH * 2.0, 0.0, 0.0)
+	hoist.what = "ram"
+	lessons.step(0.016)
+	_report("a machine that asks for a ram shows no slam keys", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
+	core.mount_driver = null
 	_game.events.slammed.emit(core.global_position + Vector3(lessons.SLAM_REACH + 1.0, 0.0, 0.0), 1.0, 1.0)
 	var far_uses: int = profile.uses("slam")
 	for i in 3:

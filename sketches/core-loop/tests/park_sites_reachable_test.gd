@@ -16,8 +16,16 @@ extends SceneTree
 # Planted: a point outside the play area, a point under a rim wall, a secret and a ward on a line, a
 # secret turned away from the road, a note whose row lost its fragment, a cap the land exceeds and a hollow
 # without a way on.
+#
+# Every contraption a ball has to get to (KINDS, and each strip of a glaze) is held to more, in all six
+# parks: its start must be met by a ball without a hook, in plan and in height. A ball meets a start when it
+#   - rolls or jumps into it from ground or a row the graph reaches, or drops onto it from reached ground above;
+#   - is handed to it by a lift, a launcher's landing, an updraft or a cable's end that is itself met.
+# UNMET names the starts no ball meets today, each with who fixes it. It is printed on every run and can only
+# shrink: a start that is not on it fails, and so does a name on it that is met again.
 
 const T := preload("res://tests/support/t.gd")
+const ParkGround := preload("res://tests/support/park_ground.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
@@ -32,10 +40,17 @@ const REACH_RADIUS_M := 28.0
 const STEP := 2.0
 const CELLS := 800
 const HALF := 800.0
-const ParkGround := preload("res://tests/support/park_ground.gd")
 const SAIL_SINK := 0.135
 const AIR_JUMP_M := 4.0
 const CABLE_END_M := 12.0
+const KINDS := ["cable", "launcher", "lift", "thermal"]
+const JUMP_M := 3.25
+const BALL_R := 1.0
+const NODE_GAP_M := 6.0
+const DROP_FROM_M := 12.0
+const DROP_MAX_M := 14.0
+# "park/row": who puts it right. A start nobody can meet yet stands here, and comes off once it is met.
+const UNMET := {}
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3, "park_track": 4}
 const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2", "park_track": "4-2"}
@@ -97,6 +112,7 @@ func _run() -> void:
 		hollow_graph.d_land[n] = INF
 	t.check("plant: a hollow without a way on fails", not _hollows(hollow_graph).is_empty(), str(start))
 
+	_audit_starts()
 	quit(t.verdict())
 
 
@@ -141,6 +157,122 @@ func _glide_error(row: Dictionary, map, ground: Callable) -> String:
 
 static func _at(row: Dictionary) -> Vector2:
 	return Vector2(float(row["at"][0]), float(row["at"][1]))
+
+
+func _audit_starts() -> void:
+	var listed := UNMET.keys()
+	for map_id in PARKS:
+		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
+		var unmet := unmet_starts(park, map_id)
+		var fresh := []
+		for id: String in unmet:
+			var key := "%s/%s" % [map_id, id]
+			if UNMET.has(key):
+				listed.erase(key)
+				print("park_sites_reachable_test: known, %s: %s (%s)" % [UNMET[key], key, unmet[id]])
+			else:
+				fresh.append("%s %s" % [id, unmet[id]])
+		t.check("%s: a ball meets the start of every contraption" % map_id, fresh.is_empty(), "\n".join(fresh))
+	t.check("every name on the known list is still unmet", listed.is_empty(), "take off: %s" % str(listed))
+
+	var sink: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_sinkhole.json"))
+	var rows: Array = sink["contraption_rows"]
+	var plants := {
+		"planted_caisson_gallery_zip": [130.0, 2.5, 310.0],
+		"planted_too_high": [0.0, -75.0, -20.0],
+		"planted_under_ground": [0.0, -110.0, -20.0],
+	}
+	for id: String in plants:
+		rows.append({"id": id, "kind": "cable", "from": plants[id], "to": [46.0, -97.0, 315.0], "radius": 4.0})
+	rows.append({"id": "planted_pinnacle_lift", "kind": "lift", "at": [130.0, 310.0], "radius": 4.5, "rise": 20.0})
+	var caught := unmet_starts(sink, "park_sinkhole")
+	for id in plants.keys() + ["planted_pinnacle_lift"]:
+		t.check("plant: %s is unmet" % id, caught.has(id), str(caught.get(id, "met")))
+
+
+static func unmet_starts(park: Dictionary, map_id: String) -> Dictionary:
+	var graph = GraphLoader.read("res://assets/park/%s/graph.bin" % map_id)
+	var ground: Callable = ParkGround.ground(map_id)
+	var pr: Array = park["play_rect"]
+	var rect := Rect2(pr[0], pr[1], pr[2], pr[3])
+	var waiting := {}
+	var hands := []
+	for row: Dictionary in park["contraption_rows"]:
+		if row["kind"] == "glaze":
+			for i in (row["strips"] as Array).size():
+				var strip: Array = row["strips"][i]
+				waiting["%s[%d]" % [row["id"], i]] = [{"kind": "glaze", "radius": float(strip[5])},
+					Vector3(strip[0], float(ground.call(strip[0], strip[1])) + BALL_R, strip[1])]
+		if not KINDS.has(row["kind"]):
+			continue
+		var at: Array = row.get("from", row.get("at"))
+		var flat := Vector2(at[0], at[at.size() - 1])
+		var start := Vector3(flat.x, at[1] if at.size() == 3 else float(ground.call(flat.x, flat.y)) + BALL_R, flat.y)
+		waiting[row["id"]] = [row, start]
+	for id: String in waiting:
+		var start: Vector3 = waiting[id][1]
+		if rect.has_point(Vector2(start.x, start.z)) and _rolls_in(graph, start, float(waiting[id][0]["radius"])):
+			hands.append(id)
+	var met := {}
+	while not hands.is_empty():
+		var id: String = hands.pop_back()
+		if met.has(id):
+			continue
+		met[id] = true
+		for other: String in waiting:
+			if not met.has(other) and rect.has_point(Vector2(waiting[other][1].x, waiting[other][1].z)) \
+				and _hands_over(waiting[id][0], waiting[id][1], waiting[other][1], float(waiting[other][0]["radius"])):
+				hands.append(other)
+	var out := {}
+	for id: String in waiting:
+		if not met.has(id):
+			out[id] = _how_far(graph, waiting[id][1])
+	return out
+
+
+static func _rolls_in(graph, start: Vector3, radius: float) -> bool:
+	for node: int in graph.disc_nodes(Vector2(start.x, start.z), radius + DROP_FROM_M):
+		if not _reached(graph, node):
+			continue
+		var ball: Vector3 = graph.position(node) + Vector3.UP * BALL_R
+		var flat := Vector2(ball.x - start.x, ball.z - start.z).length()
+		var up := start.y - ball.y
+		if flat <= radius + NODE_GAP_M and up >= -radius and up <= radius + JUMP_M:
+			return true
+		if up < 0.0 and up >= -DROP_MAX_M and flat <= radius + DROP_FROM_M:
+			return true
+	return false
+
+
+# What a met contraption carries a ball to: a lift's column, an updraft's column, a launcher's or a cable's landing.
+static func _hands_over(row: Dictionary, start: Vector3, to: Vector3, radius: float) -> bool:
+	var flat := Vector2(to.x - start.x, to.z - start.z).length()
+	match row["kind"]:
+		"glaze":
+			return false
+		"lift":
+			return flat <= float(row["radius"]) + radius and to.y >= start.y and to.y <= start.y + float(row["rise"]) + radius
+		"thermal":
+			return flat <= float(row["radius"]) + radius and to.y >= start.y and to.y <= start.y + float(row["height"]) + radius
+	var end: Array = row["target"] if row["kind"] == "launcher" else row["to"]
+	return Vector3(end[0], end[1], end[2]).distance_to(to) <= radius + NODE_GAP_M
+
+
+static func _reached(graph, node: int) -> bool:
+	var from_spawn: float = graph.d_spawn_node(node)
+	return is_finite(from_spawn) and from_spawn >= 0.0
+
+
+static func _how_far(graph, start: Vector3) -> String:
+	var best := INF
+	var near := Vector3.ZERO
+	for node: int in graph.disc_nodes(Vector2(start.x, start.z), REACH_RADIUS_M):
+		var at: Vector3 = graph.position(node)
+		if _reached(graph, node) and at.distance_to(start) < best:
+			best = at.distance_to(start)
+			near = at
+	return "starts at %s, no reached ground within %.0f m" % [start, REACH_RADIUS_M] if best == INF \
+		else "starts at %s, %.1f m over the nearest reached ground, %.1f m to the side" % [start, start.y - near.y, Vector2(near.x - start.x, near.z - start.z).length()]
 
 
 func _planted_off_road(park: Dictionary, graph) -> void:

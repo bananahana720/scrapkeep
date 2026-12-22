@@ -8,6 +8,7 @@ extends SceneTree
 # materials, and draws the codex category icons ahead. Fixture: the warm node on a bare event
 # bus; it runs under the headless (dummy) renderer like every test here.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const T := preload("res://tests/support/t.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
@@ -120,11 +121,11 @@ func _run() -> void:
 	# A threaded load still in flight at teardown is collected (a quit before it lands, scrapkeep#322). A script
 	# stands in for the glb, whose meshes the headless renderer cannot load off the main thread.
 	var standin := "res://src/core/sim_clock.gd"
-	ResourceLoader.load_threaded_request(standin)
+	BackgroundLoads.request(standin)
 	BakeWarm._loading.append(standin)
 	BakeWarm.settle()
 	t.check("settle collects a load still in flight", BakeWarm._loading.is_empty() and BakeWarm._held.has(standin)
-		and ResourceLoader.load_threaded_get_status(standin) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
+		and BackgroundLoads.status(standin) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
 	BakeWarm._held.erase(standin)
 	t.check("the codex category icons are drawn ahead", CodexStyle.CATEGORIES.keys().all(func(id): return CodexStyle._icons.has(id)))
 

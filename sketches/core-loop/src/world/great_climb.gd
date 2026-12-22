@@ -18,7 +18,10 @@ signal pushed(turns_left: int, strength: float, steamed: bool, carry: float)
 signal shoved(strength: float)
 # Once, when it has left its steady speed for good. The music follows it down from here.
 signal slowed
+# It is over the top. It still rocks once each way.
 signal arrived
+# From here on it lies still for good.
+signal rested
 
 enum { STUCK, ROLLING, HOME }
 
@@ -28,6 +31,9 @@ const TURN_M := GreatBall.TURN_M
 const ROCK_S := 3.2
 const SHORT_AT_S := 0.45
 const LOOSE_S := 1.0
+# At the top: once back towards its pushers, once on, each smaller than any rock before.
+const LAST_ROCK_S := 2.2
+const LAST_ROCKS := [-0.6, 0.25]
 # How near behind it a push counts, and from how slow. A touch is enough.
 const PUSH_REACH_M := 1.1
 const PUSH_FROM := 0.6
@@ -93,6 +99,7 @@ func setup(ball_ref, rows: Array, turns: int, ground: Callable) -> void:
 	reset(turns)
 
 
+# With no turns to go it has just come over the top.
 func reset(turns: int) -> void:
 	turns_left = turns
 	gone = _notch(turns)
@@ -103,6 +110,8 @@ func reset(turns: int) -> void:
 	_shove_in = 0.0
 	_run = 0.0
 	_settle()
+	if turns == 0:
+		_rest()
 	_place()
 	mate = _behind(RADIUS + 1.5, MATE_SIDE_M)
 
@@ -142,6 +151,8 @@ func step(delta: float) -> void:
 		ROLLING:
 			_step_roll(delta)
 			_step_wake()
+		HOME:
+			_step_home(delta)
 	_place()
 	_body.step_line(ball)
 	_step_mate(delta)
@@ -265,9 +276,20 @@ func _step_wake() -> void:
 func _rest() -> void:
 	gone = _path.lap_m()
 	state = HOME
+	clock = 0.0
 	_slide = 0.0
 	knocked.emit("long", centre())
 	arrived.emit()
+
+
+func _step_home(delta: float) -> void:
+	var before := clock
+	clock += delta
+	for i in range(1, LAST_ROCKS.size() + 1):
+		if before < i * LAST_ROCK_S and clock >= i * LAST_ROCK_S:
+			knocked.emit("short", centre())
+			if i == LAST_ROCKS.size():
+				rested.emit()
 
 
 func _into() -> float:
@@ -283,7 +305,8 @@ func tipped() -> float:
 	if state == ROLLING:
 		return wrapf(_rolled(), -PI, PI)
 	if state == HOME:
-		return 0.0
+		var rock := int(clock / LAST_ROCK_S)
+		return GreatBall.FLAT_HALF * LAST_ROCKS[rock] * sin(PI * fmod(clock, LAST_ROCK_S) / LAST_ROCK_S) if rock < LAST_ROCKS.size() else 0.0
 	var up := smoothstep(0.1, SHORT_AT_S, clock) - smoothstep(SHORT_AT_S + LOOSE_S, ROCK_S, clock)
 	return GreatBall.FLAT_HALF * 0.9 * up
 

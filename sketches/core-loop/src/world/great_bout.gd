@@ -18,6 +18,8 @@ signal knocked(kind: String, at: Vector3)
 signal struck(velocity: Vector3)
 # `velocity` is what the pusher goes on with, as fast as they came.
 signal pushed(strength: float, on_beat: bool, steamed: bool, velocity: Vector3)
+# It ran into the posts of a way.
+signal barred(at: Vector3)
 signal opened(mouth: int, at: Vector3)
 signal kindled(at: Vector3)
 signal thrown(at: Vector3)
@@ -47,14 +49,19 @@ const OFF_BACK := 0.12
 const FREE_SPEED := 17.0
 const HOT_SPEED := 21.0
 const GATHER := 7.0
+# What a push gave it lasts this long. Then it falls back fast, so that whoever pushed can catch it up again.
+const PUSHED_S := 3.5
 const LOSE := 2.0
+const LOSE_AFTER := 9.0
+# Only the slope takes it below this, or it would lie down on a wall.
+const LOSE_TO := 9.0
 const MOST := 46.0
 # Loose, it goes where it is pushed: how much of its way a light and a full push turn, and how fast it then is.
 const PUSH_TURN := Vector2(0.45, 1.0)
 const PUSH_SPEED := Vector2(23.0, 40.0)
 # A push that points this near to where the ball belongs next goes there, and one up to twice as far off goes nearer:
 # the gullies lead.
-const LEAD := deg_to_rad(20.0)
+const LEAD := deg_to_rad(26.0)
 
 # A push counts from this speed, and in full from PUSH_FULL. Slower is a tap and does nothing.
 const PUSH_FROM := 3.0
@@ -72,6 +79,10 @@ const BEAT_S := 0.5
 const BEAT_MORE := 1.6
 const STEAM_MORE := 1.6
 
+# Two posts stand in each way in or out, too near each other for it. This wide the way counts as theirs, and this much of
+# its run comes back.
+const GATE_M := 34.0
+const GATE_BACK := 0.6
 const MOUTH_M := 18.0
 const MOUTH_BACK := 24.0
 const FLIGHT_S := 3.4
@@ -100,6 +111,7 @@ var _facing := Vector3.ZERO
 var _off_to := 0.0
 var _rest := 0.0
 var _mouth_rest := 0.0
+var _pushed := 0.0
 var _beat := 0.0
 var _short_in := -1.0
 var _air := 0.0
@@ -110,7 +122,7 @@ var _trail: Array[Vector3] = []
 
 
 # `plan`: "ring" its radius in metres round this node, "start_deg" where on it, "mouths" [[x, z]..], "fire" and "water"
-# [x, z, radius], "foot" [x, z] of the way out, "open" the mouths open from the start. `ground` gives the height at (x, z).
+# [x, z, radius], "gates" [[x, z]..] between the posts of each way, "foot" [x, z] of the way out, "open" the mouths open from the start. `ground` gives the height at (x, z).
 func setup(ball_ref, plan: Dictionary, ground: Callable) -> void:
 	ball = ball_ref
 	_plan = plan
@@ -128,6 +140,7 @@ func begin(phase: int) -> void:
 	_turn = deg_to_rad(_plan.get("start_deg", 0.0))
 	_rest = 0.0
 	_mouth_rest = 0.0
+	_pushed = 0.0
 	_beat = 0.0
 	_short_in = -1.0
 	_owed = 0.0
@@ -212,6 +225,7 @@ func _move() -> void:
 	gone += speed.length() * STEP_S
 	_beat = maxf(0.0, _beat - STEP_S)
 	_mouth_rest = maxf(0.0, _mouth_rest - STEP_S)
+	_pushed = maxf(0.0, _pushed - STEP_S)
 	if _trail.is_empty() or _trail[-1].distance_to(at) > 2.0:
 		_trail.append(at)
 		if _trail.size() > int(TRAIL_M / 2.0):
@@ -250,8 +264,12 @@ func _roll_free() -> void:
 	var want := sqrt(maxf(0.0, full * full - 2.0 * PULL * (at.y - _height(0.0, float(_plan.ring)))))
 	var now := speed.length()
 	if now > 0.01:
-		speed *= (move_toward(now, want, (GATHER if now < want else LOSE) * STEP_S)) / now
+		if now < want:
+			speed *= move_toward(now, want, GATHER * STEP_S) / now
+		elif now > LOSE_TO:
+			speed *= move_toward(now, maxf(want, LOSE_TO), (LOSE if _pushed > 0.0 else LOSE_AFTER) * STEP_S) / now
 	speed = speed.limit_length(MOST)
+	_at_gates()
 	at = _on_ground(at + speed * STEP_S)
 	if state == FREE:
 		_at_mouths()
@@ -268,6 +286,19 @@ func _roll_free() -> void:
 
 func _in_round(place: Array) -> bool:
 	return Vector2(at.x - place[0], at.z - place[1]).length() < place[2]
+
+
+func _at_gates() -> void:
+	for gate: Array in _plan.get("gates", []):
+		var way_out := Vector3(gate[0], 0.0, gate[1])
+		var far := way_out.length()
+		way_out /= far
+		var on := speed.dot(way_out)
+		if on <= 0.0 or at.dot(way_out) < far - RADIUS or absf(at.dot(way_out.cross(Vector3.UP))) > GATE_M:
+			continue
+		speed -= way_out * on * (1.0 + GATE_BACK)
+		if on > 3.0:
+			barred.emit(at)
 
 
 func _at_mouths() -> void:
@@ -370,6 +401,7 @@ func _push(into: Vector3, run: float) -> void:
 		var share := minf(strength, 1.0)
 		var fast := maxf(speed.length(), lerpf(PUSH_SPEED.x, PUSH_SPEED.y, share))
 		var on := way().lerp(to, lerpf(PUSH_TURN.x, PUSH_TURN.y, share))
+		_pushed = PUSHED_S
 		speed = _led((on if on.length() > 0.05 else to).normalized()) * fast
 	if steamed:
 		glow.reset()

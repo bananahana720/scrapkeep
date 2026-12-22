@@ -9,8 +9,8 @@ const T := preload("res://tests/support/t.gd")
 
 # W1-107: Brindle's eject draws a ground mark where the scooter lands, committed through the
 # shared Hazard code. It appears on the step the cue sounds (boss_attack_telegraphed "eject"),
-# warns for EJECT_FLIGHT, goes live on the step the scooter lands, and covers the catch circle
-# (SCOOTER_TOUCH around the landing point). The eject's numbers do not move: the landing step,
+# warns for EJECT_FLIGHT, goes live on the step the scooter lands, and covers the landing ring
+# (SCOOTER_LANDING around the landing point). The eject's numbers do not move: the landing step,
 # the phase, the events, and no damage to the ball standing inside the mark.
 # Evidence limit: committed geometry and timings headless, not a rendered still.
 
@@ -64,9 +64,9 @@ func _run() -> void:
 		var d: Dictionary = mark.descriptor()
 		t.check("mark centre is the landing point", Vector2(mark.centre.x - land_at.x, mark.centre.z - land_at.z).length() < 0.001,
 			"%s vs %s" % [mark.centre, land_at])
-		t.check("mark radius is the catch circle", is_equal_approx(float(d["r_out"]), Rules.SCOOTER_TOUCH) and float(d["r_in"]) == 0.0,
+		t.check("mark radius is the landing ring", is_equal_approx(float(d["r_out"]), Rules.SCOOTER_LANDING) and float(d["r_in"]) == 0.0,
 			"r %s..%s" % [d["r_in"], d["r_out"]])
-		# The mark's contains() against the catch rule, probed around the landing point.
+		# The mark's contains() against its drawn ring, probed around the landing point.
 		var probes := 0
 		var mismatches := 0
 		for i in 16:
@@ -74,9 +74,9 @@ func _run() -> void:
 			for r in [1.0, 3.3, 3.7, 6.0]:
 				var p: Vector3 = Vector3(land_at.x + cos(a) * r, land_at.y, land_at.z + sin(a) * r)
 				probes += 1
-				if mark.contains(p) != (p.distance_to(land_at) <= Rules.SCOOTER_TOUCH):
+				if mark.contains(p) != (p.distance_to(land_at) <= Rules.SCOOTER_LANDING):
 					mismatches += 1
-		t.check("mark contains matches the catch rule", probes == 64 and mismatches == 0, "%d probes, %d mismatches" % [probes, mismatches])
+		t.check("mark contains matches its ring", probes == 64 and mismatches == 0, "%d probes, %d mismatches" % [probes, mismatches])
 
 	# Fly the scooter with the ball resting inside the mark.
 	Harness.put_ball(game, land_at + Vector3(1.0, 0.3, 0.0))
@@ -107,7 +107,9 @@ func _run() -> void:
 		boss.advance(DT)
 		after += 1
 	t.check("mark clears after going live", after > 0 and _mark(boss) == null and after < 90, "%d ticks live" % after)
-	t.check("no hazards listed by the fight for the eject", boss.hazards.is_empty())
+	# The bank may pour from the landing step on. The eject itself never enters that list.
+	t.check("no hazards listed by the fight for the eject", boss.hazards.all(func(h): return h.attack_id != "eject_landing"),
+		str(boss.hazards.map(func(h): return h.attack_id)))
 	t.check("no damage after landing either", _hits.is_empty(), str(_hits))
 	game.free()
 	quit(t.verdict())

@@ -29,6 +29,7 @@ const HEFT_PER_MASS := 1.0 / 450.0
 const HEFT_PER_PART := 0.2
 const HEFT_CLASS_AT := [1.0, 1.5, 2.2, 3.2, 4.6]
 const CORE_TIER_CAP := 2
+const FREED_KEY := "freed"
 const SCRAP_PER_HP := 10.0
 const SPILL_SHARE := 0.75
 const SPILL_CLUSTERS := 6
@@ -94,9 +95,11 @@ var death_save_hook := Callable()
 var death_save_spent := false
 var defend_hook := Callable()
 var ride_hook := Callable()
-# The road out of a cleared stage, where nothing hurts, and how hard and from
-# where the fight in front of the ball hits. Flow answers all three.
+# The road out of a cleared stage, where nothing hurts; the time from a boss's
+# fall until the ball rolls on, where nothing at all takes health; and how hard
+# and from where the fight in front of the ball hits. Flow answers all four.
 var ride_out_hook := Callable()
+var won_hook := Callable()
 var fight_scale_hook := Callable()
 var fight_at_hook := Callable()
 var taken_hook := Callable()
@@ -162,6 +165,24 @@ func _init(events_ref = null, session_seed = null) -> void:
 		events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): _tallies["kills"] += 1)
 		events.player_died.connect(func(): _tallies["deaths"] += 1)
 		events.warden_engaged.connect(_on_warden_engaged)
+		events.rescue_completed.connect(_on_rescue_completed)
+
+
+# Who this run got out of a cage, by quest, in the order they got out. It rides in the run save.
+func freed() -> Array:
+	return Array(extra.get(FREED_KEY, []))
+
+
+# A run that has recorded from its first stage answers for itself, even when it freed nobody.
+func records_freed() -> bool:
+	return extra.has(FREED_KEY)
+
+
+func _on_rescue_completed(quest: String) -> void:
+	var held := freed()
+	if not quest in held:
+		held.append(quest)
+		extra[FREED_KEY] = held
 
 
 func _on_warden_engaged(index: int) -> void:
@@ -629,9 +650,14 @@ func consumable_grace_active() -> bool:
 	return consumable_grace_left > 0.0 and alive()
 
 
-# Nothing counts during a grace time or on the ride out.
+# A boss has fallen and the ball has not rolled on yet. The fight is won, so not even a scripted kill counts.
+func fight_won() -> bool:
+	return won_hook.is_valid() and bool(won_hook.call())
+
+
+# Nothing counts during a grace time, after a won fight or on the ride out.
 func shielded() -> bool:
-	return consumable_grace_active() or (ride_out_hook.is_valid() and bool(ride_out_hook.call()))
+	return consumable_grace_active() or fight_won() or (ride_out_hook.is_valid() and bool(ride_out_hook.call()))
 
 
 # What a big marked hit costs here. `harder` is a harder-run setting or a
@@ -746,7 +772,7 @@ func big_hit(source: String, harder := 1.0) -> bool:
 
 # `blow` is what is known about where it came from, for what the player is shown.
 func damage(amount: float, source: String, blow := {}) -> void:
-	if not alive() or amount <= 0.0:
+	if not alive() or amount <= 0.0 or fight_won():
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
@@ -852,6 +878,8 @@ func _on_stage_entered(_index: int, retry: bool) -> void:
 	consumable_grace_left = 0.0
 	if retry:
 		return
+	if world == 0 and stage == 1 and not records_freed():
+		extra[FREED_KEY] = []
 	var model := Companion.new()
 	if model.from_dict(companion):
 		model.reset_escape()
@@ -1332,7 +1360,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "earned_cogs": "int", "spent_cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "trade_contracts": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int", "codex_run": "discoveries", "lamps": "num"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:

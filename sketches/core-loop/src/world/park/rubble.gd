@@ -3,6 +3,7 @@ extends Node3D
 # Draws the loose stones at the feet of a park's walls. tools/park_rubble.gd lays them
 # and says which of them may be how big. None of them is solid.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const KIT := "res://assets/models/rubble/%s.glb"
 const WORLD := {"park_pit": "w2", "park_sinkhole": "w2", "park_islands": "w3", "park_crown": "w3"}
 const PAINT := "res://assets/park/rubble.gdshader"
@@ -69,7 +70,7 @@ func start(map_id: String, threaded: bool) -> void:
 	for model: String in MODELS[_world] + SMALL:
 		if not _waiting.has(KIT % model):
 			_waiting.append(KIT % model)
-			ResourceLoader.load_threaded_request(_waiting[-1])
+			BackgroundLoads.request(_waiting[-1])
 	_task = WorkerThreadPool.add_task(_read.bind(_path, _chunks), false, "park rubble")
 
 
@@ -82,10 +83,13 @@ func _process(_delta: float) -> void:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
 		for path in _waiting:
-			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 		for path in _waiting:
-			_model(path)
+			# Held until _model has loaded it again from the cache.
+			var held := BackgroundLoads.take(path)
+			if held != null:
+				_model(path)
 		_waiting.clear()
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -104,7 +108,7 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	for path in _waiting:
-		ResourceLoader.load_threaded_get(path)
+		BackgroundLoads.drop(path)
 	_waiting.clear()
 
 

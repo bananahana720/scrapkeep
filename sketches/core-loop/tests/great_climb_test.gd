@@ -76,6 +76,17 @@ func _initialize() -> void:
 		t.check("%d Hz: it never rolls back" % rate, not back)
 		t.check("%d Hz: it ends at the end of the way" % rate, climb.centre().distance_to(Vector3(0, 60 + GreatClimb.RADIUS - 1.0, 400)) < 0.2, str(climb.centre()))
 		t.check("%d Hz: the ball beside keeps level" % rate, worst_gap < 4.0, "%.2f m" % worst_gap)
+		var rests := [0]
+		climb.rested.connect(func() -> void: rests[0] += 1)
+		var rocked := [0.0, 0.0]
+		var moved: float = climb.gone
+		for i in 6 * rate:
+			climb.step(tick)
+			rocked = [minf(rocked[0], climb.tipped()), maxf(rocked[1], climb.tipped())]
+			if i == 2 * rate:
+				t.check("%d Hz: at the top it is not still at once" % rate, rests[0] == 0)
+		t.check("%d Hz: it rocks once back and once on, less, then lies still and says so once" % rate,
+			rests[0] == 1 and rocked[0] < -0.05 and rocked[1] > 0.02 and rocked[1] < -rocked[0] and climb.tipped() == 0.0 and climb.gone == moved, "%s, %d" % [rocked, rests[0]])
 		climb.glow = BallGlow.new()
 		climb.glow.value = 1.0
 		climb.reset(5)

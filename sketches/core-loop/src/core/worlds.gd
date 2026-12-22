@@ -18,9 +18,9 @@ const ENDING_LOG_3 := [
 ]
 
 const ROWS := [
-	{"id": 1, "name": "Spillway Works", "boss": "brindle", "final": false, "scenery": "spillway_scenery", "world_one_rules": true, "ending_log": ENDING_LOG_1, "hotwire_cap": 1, "panel_drop": {"chance": 0.32, "pity": 0.06}},
-	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_keep_time_keys": ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"], "park_proto_variants": true},
-	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
+	{"id": 1, "name": "Spillway Works", "boss": "brindle", "final": false, "scenery": "spillway_scenery", "world_one_rules": true, "sign": "steel", "ending_log": ENDING_LOG_1, "hotwire_cap": 1, "panel_drop": {"chance": 0.32, "pity": 0.06}},
+	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "sign": "boards", "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_keep_time_keys": ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"], "park_proto_variants": true},
+	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "sign": "pennant", "wind": Vector3(110, 0, -30), "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
 ]
 
 # Worlds in the making: a held stage can name one, nothing that lists the worlds sees it.
@@ -39,15 +39,8 @@ const BOSSES := {
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
-		"victory": "The Mind is quiet.", "stamp": "HIRED", "finale_lift_semitones": 2,
+		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
 		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
-}
-
-const ENDING_PARK_SPOTS := {
-	"park_dam": {"spot": Vector2(0.0, 445.0), "fwd": Vector3(0.0, 0.0, 1.0)},
-	"park_flume": {"spot": Vector2(180.0, 460.0), "fwd": Vector3(90.0, 0.0, 50.0)},
-	"park_pit": {"spot": Vector2(0.0, 145.0), "fwd": Vector3(0.0, 0.0, 1.0)},
-	"park_sinkhole": {"spot": Vector2(0.0, 210.0), "fwd": Vector3(0.0, 0.0, 1.0)},
 }
 
 const DEFAULT_LOOK_KEY := "spillway"
@@ -83,6 +76,11 @@ const LOOK_CONTRAST := {
 }
 
 
+# The phase in which a boss's band leaves the stage, or 0.
+static func boss_quiet_phase(boss_id: String) -> int:
+	return int(BOSSES.get(boss_id, {}).get("quiet_phase", 0))
+
+
 static func boss_finale_lift(boss_id: String) -> int:
 	return int(BOSSES.get(boss_id, {}).get("finale_lift_semitones", 0))
 
@@ -98,9 +96,37 @@ const ENDING := {
 		"Moss has a needle through my glove. Says supper won't mend it.",
 		"Tally laid the three leaves beside the repair sheet. The torn edges fit.",
 	],
+	# The pilot who has to be home for each closing line to be true, or "" for any run.
+	"close_about": ["", "tally"],
+	# What the table turns to as each line is read, by node name; "" for nothing in particular. "empty"
+	# is for the line about the place nobody filled.
+	"log_to": {1: ["Drum", "FloodMarks"], 2: ["", "LampRack"], 3: ["Washer", ""]},
+	"close_to": ["MindAtTable", "Person_tally"],
+	"empty_to": "EmptyPlace",
 	"sign": "Return trip entered. We filled in the time ourselves. Filed by the bay crew.",
-	"free_roll": {"seconds": 60.0, "skippable": true, "blocking": false},
+	"free_roll": {"skippable": true, "blocking": false},
 }
+
+# What the line in that place of ending_close(home) is about, as a node of the supper.
+static func ending_close_to(home: Array, slot: int) -> String:
+	var lines := ending_close(home)
+	if slot < 0 or slot >= lines.size():
+		return ""
+	var at: int = ENDING.close.find(lines[slot])
+	return String(ENDING.close_to[at]) if at >= 0 else String(ENDING.empty_to)
+
+
+# The closing lines that match the table. A run that brought nobody home has an empty place to show.
+static func ending_close(home: Array) -> Array[String]:
+	var lines: Array[String] = []
+	for i in ENDING.close.size():
+		var about := String(ENDING.close_about[i])
+		if about == "" or about in home:
+			lines.append(String(ENDING.close[i]))
+	if home.is_empty():
+		lines.append(String(BOSSES["mind"]["epitaph"]))
+	return lines
+
 
 static func row(world: int) -> Dictionary:
 	for r in ROWS + HELD_ROWS:

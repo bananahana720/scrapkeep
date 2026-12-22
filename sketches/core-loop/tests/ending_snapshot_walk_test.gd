@@ -1,7 +1,7 @@
 extends SceneTree
 
-# Rule (src/ui/ending_sequence.gd _snapshot): the fly-over copy walks every visible node of a
-# stage. Meshes and multimeshes are copied with their render layers and materials; any other node,
+# Rule (src/ui/ending_sequence.gd _snapshot): the ending's copy of the ball, its rider and SPIL-9
+# walks every visible node. Meshes and multimeshes are copied with their render layers and materials; any other node,
 # a plain Node3D or a drawing kind the walk does not copy (particles, labels, sprites), becomes a
 # plain holder with its transform and children. Found by INTEG-FIX-1 (wave 12): the Highdraft's
 # NetDust GPUParticles3D reached the layers copy on a plain Node3D and stopped the ending's walk.

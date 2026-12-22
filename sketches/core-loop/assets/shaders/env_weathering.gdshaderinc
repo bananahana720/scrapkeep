@@ -101,8 +101,9 @@ vec3 env_top_dust(vec3 c, float up_dot, float strength) {
 	return mix(c, faded, top);
 }
 
-// Screen-space derivative fade for high-frequency ink seams, panel joints, and crosshatch.
-// Dissolves smoothly before Nyquist aliasing so distant walls and floors stay shimmer-free at 30+ m/s.
+// Screen-space derivative fade for high-frequency detail: dissolves smoothly before Nyquist
+// aliasing so distant walls and floors stay shimmer-free at 30+ m/s.
+// A material draws no lines and does not know where the sun is; the lights do the shading.
 float env_footprint_fade(vec3 world_pos, float freq, float fade_start, float fade_end) {
 	float footprint = length(fwidth(world_pos * max(freq, 0.0001)));
 	return 1.0 - smoothstep(fade_start, max(fade_end, fade_start + 0.001), footprint);
@@ -111,39 +112,4 @@ float env_footprint_fade(vec3 world_pos, float freq, float fade_start, float fad
 float env_footprint_fade2(vec2 uv, float freq, float fade_start, float fade_end) {
 	float footprint = length(fwidth(uv * max(freq, 0.0001)));
 	return 1.0 - smoothstep(fade_start, max(fade_end, fade_start + 0.001), footprint);
-}
-
-// Anti-aliased procedural panel/mortar seam line in cell UV space, automatically faded by screen footprint.
-float env_ink_seam_mask(vec2 uv_cells, float line_width, float fade_start, float fade_end) {
-	vec2 fw = max(fwidth(uv_cells), vec2(0.0001));
-	float footprint = max(fw.x, fw.y);
-	float fade = 1.0 - smoothstep(fade_start, max(fade_end, fade_start + 0.001), footprint);
-	if (fade <= 0.001) {
-		return 0.0;
-	}
-	vec2 grid = abs(fract(uv_cells - 0.5) - 0.5);
-	vec2 half_w = max(vec2(line_width * 0.5), fw * 0.65);
-	vec2 line = 1.0 - smoothstep(half_w - fw * 0.6, half_w + fw * 0.6, grid);
-	return max(line.x, line.y) * fade;
-}
-
-// Footprint-fades an authored or curvature-derived seam mask in world space.
-float env_ink_seam_fade(vec3 world_pos, float seam_mask, float freq, float fade_start, float fade_end) {
-	return clamp(seam_mask, 0.0, 1.0) * env_footprint_fade(world_pos, freq, fade_start, fade_end);
-}
-
-// Blends illustrated ink seams cleanly without brightening dark shadowed materials.
-vec3 env_apply_ink_seam(vec3 albedo, vec3 ink_col, float seam_strength) {
-	vec3 seam_col = min(albedo * 0.55, ink_col);
-	return mix(albedo, seam_col, clamp(seam_strength, 0.0, 1.0));
-}
-
-// Cool-shadow / warm-key hue separation: gently steers surfaces turned away from key_dir toward cool_tint
-// while preserving sunlit faces and mid-tone luminance discipline.
-vec3 env_cool_shadow_tint(vec3 albedo, vec3 world_normal, vec3 key_dir, vec3 cool_tint, float strength) {
-	float ndl = dot(normalize(world_normal), normalize(key_dir));
-	float shade = 1.0 - smoothstep(-0.25, 0.35, ndl);
-	float l = env_luma(albedo);
-	vec3 tinted = mix(albedo, cool_tint * max(l * 1.15, 0.04), 0.55);
-	return mix(albedo, tinted, shade * clamp(strength, 0.0, 1.0));
 }
