@@ -24,6 +24,8 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	await physics_frame
 	await physics_frame
+	await _approach(14.0, "centre")
+	await _approach(14.0, "return")
 	for speed in [14.0, 18.0, 24.0, 28.0]:
 		for action in ["straight", "turn", "brake", "jump"]:
 			await _approach(speed, action)
@@ -35,10 +37,13 @@ func _approach(speed: float, action: String) -> void:
 	var player = game.player
 	var at: Vector3 = game.ctx.terrain.drop_point(0.0, 512.0, 1.02)
 	player.source.hold.clear()
-	player.reset_to(at, Vector3.BACK * speed)
-	game.camera.snap(Vector3.BACK)
+	var heading := Vector3.FORWARD if action == "return" else Vector3.BACK
+	if action == "return":
+		at = game.ctx.terrain.drop_point(0.0, 547.0, 1.02)
+	player.reset_to(at, heading * speed)
+	game.camera.snap(heading)
 	var vent := Vent.new()
-	var mark := vent.predict(at, Vector3.BACK * speed)
+	var mark := at if action == "centre" else vent.predict(at, heading * speed)
 	mark.y = game.ctx.terrain.height(mark.x, mark.z)
 	vent.arm(mark)
 	var dt := 1.0 / Engine.physics_ticks_per_second

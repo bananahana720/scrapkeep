@@ -120,7 +120,6 @@ func step(w, delta: float) -> void:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
-	# The carriage can follow a rider across its gate. The ball keeps its line.
 	# On the first ride the winch follows the ball across a lane seam.
 	# Keep the carriage on the rail. Later gates demand a straighter line.
 	var side := 22.0 if count.phase == 1 else 5.0

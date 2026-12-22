@@ -14,7 +14,12 @@ var cooldown := 0.8
 
 func predict(ball: Vector3, motion: Vector3) -> Vector3:
 	var flat := Vector3(motion.x, 0, motion.z)
-	return ball + flat * WARNING
+	# Lead an attack on the way in. On the way back the player is often
+	# looking at the winch, so keep the mark close and let a roll clear it.
+	var lead := flat * WARNING
+	if lead.z < 0.0:
+		lead = lead.limit_length(10.0)
+	return ball + lead
 
 
 func arm(at: Vector3) -> void:
