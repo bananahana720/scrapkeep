@@ -1,16 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  explain,
-  parseSamples,
-  standstills,
-  threadLook,
-} from "./lib/standstill.mjs";
+import { explain, parseSamples, standstills, threadLook } from "./lib/standstill.mjs";
 
 test("only gaps longer than the limit are standstills", () => {
-  assert.deepEqual(standstills([0, 300, 601, 700], 300), [
-    { from: 300, to: 601 },
-  ]);
+  assert.deepEqual(standstills([0, 300, 601, 700], 300), [{ from: 300, to: 601 }]);
   assert.deepEqual(standstills([], 300), []);
 });
 

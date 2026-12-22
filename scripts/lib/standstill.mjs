@@ -4,8 +4,7 @@ import path from "node:path";
 export function standstills(changes, limitMs) {
   const found = [];
   for (let i = 1; i < changes.length; i++)
-    if (changes[i] - changes[i - 1] > limitMs)
-      found.push({ from: changes[i - 1], to: changes[i] });
+    if (changes[i] - changes[i - 1] > limitMs) found.push({ from: changes[i - 1], to: changes[i] });
   return found;
 }
 
@@ -63,9 +62,7 @@ export function explain({ from, to }, { looks, samples, lines, mainTid, hz }) {
   return {
     from,
     ms: to - from,
-    main: shares(
-      seen.map((l) => (l.state === "S" ? `waits:${l.wait}` : l.state)),
-    ),
+    main: shares(seen.map((l) => (l.state === "S" ? `waits:${l.wait}` : l.state))),
     mainBusy: main.length / hz / ((to - from) / 1000),
     mainIn: shares(main.map((s) => s.dso)),
     othersBusy: others.length / hz / ((to - from) / 1000),

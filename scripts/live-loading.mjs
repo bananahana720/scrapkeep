@@ -5,13 +5,7 @@ import {
   pipelineTotals,
   rosterWindow,
 } from "./lib/live-loading.mjs";
-import {
-  explain,
-  filesUnder,
-  parseSamples,
-  standstills,
-  threadLook,
-} from "./lib/standstill.mjs";
+import { explain, filesUnder, parseSamples, standstills, threadLook } from "./lib/standstill.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -32,23 +26,18 @@ if (args.includes("--help")) {
   console.log(
     "--why names what the game's threads and the driver did in every standstill over 0.3 s.",
   );
-  console.log(
-    "Build the Linux proof executable with npm run sketch:export -- --self-play.",
-  );
+  console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
 }
 const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
 const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
 const film = args.includes("--film");
-const beforeBoss = Number(
-  args.find((a) => a.startsWith("--before-boss="))?.slice(14) ?? 0,
-);
+const beforeBoss = Number(args.find((a) => a.startsWith("--before-boss="))?.slice(14) ?? 0);
 const why = args.includes("--why");
 const SAMPLE_HZ = 99;
 const ride = args.includes("--ride");
 const earlyPlay = args.includes("--early-play");
-if (ride && stage !== 2)
-  throw new Error("--ride follows the Dam into stage 2.");
+if (ride && stage !== 2) throw new Error("--ride follows the Dam into stage 2.");
 const boss = args.includes("--boss");
 if (![2, 3, 4, 5, 6].includes(stage) || (boss && stage % 2))
   throw new Error("Choose stage 2–6 or a boss after stage 2, 4 or 6.");
@@ -62,8 +51,7 @@ const warm = args.find((a) => a.startsWith("--warm-from="))?.slice(12);
 if (warm && cold30) throw new Error("--cold-30 requires a fresh cache.");
 env.HOME = path.join(dir, "home");
 mkdirSync(env.HOME);
-const stores = () =>
-  filesUnder(dir).filter(({ file }) => /cache|vulkan/.test(file));
+const stores = () => filesUnder(dir).filter(({ file }) => /cache|vulkan/.test(file));
 Object.assign(env, { __GL_SHADER_DISK_CACHE_PATH: env.XDG_CACHE_HOME });
 if (warm) {
   for (const cache of [
@@ -75,11 +63,9 @@ if (warm) {
   }
 }
 const storesBefore = stores();
-if (!warm && storesBefore.length)
-  throw new Error("A cold run needs empty shader stores.");
+if (!warm && storesBefore.length) throw new Error("A cold run needs empty shader stores.");
 // quirk: A fresh machine has not read the game's file yet, so its copy in memory goes too.
-if (!warm && exe)
-  spawnSync("dd", ["if=" + path.resolve(exe), "iflag=nocache", "count=0"]);
+if (!warm && exe) spawnSync("dd", ["if=" + path.resolve(exe), "iflag=nocache", "count=0"]);
 const machine = () => ({
   load: +os.loadavg()[0].toFixed(1),
   freeGb: +(os.freemem() / 2 ** 30).toFixed(1),
@@ -109,11 +95,7 @@ const spec = hardenGamescopeLaunch(
       "game",
       ...(exe
         ? [path.resolve(exe)]
-        : [
-            resolveGodotBinary(),
-            "--path",
-            path.join(REPO_ROOT, "sketches/core-loop"),
-          ]),
+        : [resolveGodotBinary(), "--path", path.join(REPO_ROOT, "sketches/core-loop")]),
       "--audio-driver",
       "Dummy",
       "--resolution",
@@ -153,16 +135,7 @@ function watchThreads(pid) {
   sampler = spawn(
     "perf",
     [
-      ...[
-        "record",
-        "-q",
-        "-e",
-        "cycles:u",
-        "-F",
-        String(SAMPLE_HZ),
-        "-k",
-        "CLOCK_MONOTONIC",
-      ],
+      ...["record", "-q", "-e", "cycles:u", "-F", String(SAMPLE_HZ), "-k", "CLOCK_MONOTONIC"],
       ...["-p", String(pid), "-o", path.join(dir, "perf.data")],
     ],
     { stdio: "ignore" },
@@ -272,8 +245,7 @@ function capture(node) {
       const now = elapsed();
       if (previous) {
         let changed = 0;
-        for (let i = 0; i < pixels; i++)
-          if (Math.abs(previous[i] - frame[i]) > 4) changed++;
+        for (let i = 0; i < pixels; i++) if (Math.abs(previous[i] - frame[i]) > 4) changed++;
         if (changed >= pixels * 0.002) {
           if (lastMotion && now - lastMotion > still) {
             still = now - lastMotion;
@@ -302,8 +274,7 @@ for (const stream of [child.stdout, child.stderr])
       if (why) watchThreads(+start[1]);
     }
     if (started)
-      for (const text of String(data).split("\n"))
-        if (text) lines.push({ at: elapsed(), text });
+      for (const text of String(data).split("\n")) if (text) lines.push({ at: elapsed(), text });
     const node = !video && /stream available on node ID: (\d+)/.exec(output);
     if (node) capture(node[1]);
     if (started) {
@@ -322,8 +293,7 @@ for (const stream of [child.stdout, child.stderr])
 const code = await new Promise((resolve) => child.on("close", resolve));
 clearTimeout(timeout);
 clearInterval(looking);
-if (sampler && sampler.exitCode === null)
-  await new Promise((done) => sampler.on("close", done));
+if (sampler && sampler.exitCode === null) await new Promise((done) => sampler.on("close", done));
 if (!video?.killed) video?.kill(film ? "SIGINT" : "SIGTERM");
 writeFileSync(path.join(dir, "play.log"), output);
 const ms = (name) => Number(new RegExp(name + " ms=(\\d+)").exec(output)?.[1]);
@@ -342,12 +312,10 @@ const cold = cold30 ? coldLaunch(output, control, change) : undefined;
 const roster = rosterWindow(output, press, ms("LIVE_PILOT"), Boolean(warm));
 const startupFrames = frameWindow(output, menu, control, 250);
 const firstRollFrames = frameWindow(output, pick, rolling, 250);
-const rideFrames = ride
-  ? frameWindow(output, ms("LIVE_RIDE"), roll, 100)
-  : undefined;
-const plays = [
-  ...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g),
-].map((m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }));
+const rideFrames = ride ? frameWindow(output, ms("LIVE_RIDE"), roll, 100) : undefined;
+const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
+  (m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }),
+);
 const { stillByPhase, startupStill } = pictureGaps(changes, phases);
 const compilations = pipelineTotals(output);
 const still300 = standstills(changes, 300);
@@ -431,9 +399,7 @@ if (
   !(control > pick) ||
   !(rolling >= control) ||
   (cold30 && !cold.passed) ||
-  (warm &&
-    (rolling - pick > 2000 ||
-      output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
+  (warm && (rolling - pick > 2000 || output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
   !(roll > change) ||
   (stage === 2 && roll - change >= 1000) ||
   (ride &&
@@ -446,8 +412,6 @@ if (
   !(retry > 0 && title > 0) ||
   (boss && !(arena > 0)) ||
   plays.length !== (boss ? 3 : 2) ||
-  plays.some(
-    (p, i) => p.stage !== (i === 0 ? 1 : stage) || !p.samples || p.maxMs > 50,
-  )
+  plays.some((p, i) => p.stage !== (i === 0 ? 1 : stage) || !p.samples || p.maxMs > 50)
 )
   process.exitCode = 1;

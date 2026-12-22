@@ -22,24 +22,10 @@ const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
 const NAMES_DATA_FILE = path.join(root, "scripts", "sketch-lint-names.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
-const COUNT_BASELINED_RULES = [
-  ...WORD_RULES,
-  ...ARCH_COUNT_RULES,
-  "L18",
-  "L19",
-  "L20",
-  "L26",
-];
+const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES, "L18", "L19", "L20", "L26"];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
-const TEST_FOLDERS = new Set([
-  "unit",
-  "support",
-  "doubles",
-  "fixtures",
-  "trees",
-  "workshop",
-]);
+const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
 const launchesGame = /SMOKE_FLAGS|--flags|tuning\.gd/;
 const SOURCE_EXTENSIONS = new Set([".gd", ".mjs", ".js", ".sh", ".py"]);
 
@@ -63,9 +49,7 @@ function codeLines(text) {
   cached = text
     .split("\n")
     .map((raw, index) => ({ raw, number: index + 1, code: raw.trim() }))
-    .filter(
-      (line) => !line.code.startsWith("#") && !line.code.startsWith("//"),
-    );
+    .filter((line) => !line.code.startsWith("#") && !line.code.startsWith("//"));
   if (codeLinesCache.size > 4096) codeLinesCache.clear();
   codeLinesCache.set(text, cached);
   return cached;
@@ -95,12 +79,7 @@ export function lintL2(file, text) {
   return codeLines(text)
     .filter((line) => writeOpen.test(line.raw) || storeCall.test(line.raw))
     .map((line) =>
-      finding(
-        "L2",
-        file,
-        line.number,
-        "raw file write; saves go through SafeStore.write_atomic",
-      ),
+      finding("L2", file, line.number, "raw file write; saves go through SafeStore.write_atomic"),
     );
 }
 
@@ -109,13 +88,9 @@ const toolsLoad = /res:\/\/tools\//;
 const selfPlayLine = /^const SELF_PLAY := "res:\/\/tools\/self_play\.gd"$/;
 export function lintL7(file, text) {
   const guarded =
-    /(^|\/)src\/game\.gd$/.test(file) &&
-    text.includes("ResourceLoader.exists(script_path)");
+    /(^|\/)src\/game\.gd$/.test(file) && text.includes("ResourceLoader.exists(script_path)");
   return codeLines(text)
-    .filter(
-      (line) =>
-        toolsLoad.test(line.raw) && !(guarded && selfPlayLine.test(line.code)),
-    )
+    .filter((line) => toolsLoad.test(line.raw) && !(guarded && selfPlayLine.test(line.code)))
     .map((line) =>
       finding(
         "L7",
@@ -129,13 +104,9 @@ export function lintL7(file, text) {
 export function parseTuning(text) {
   const table = text.match(/const FLAGS\s*:?=\s*\{([\s\S]*?)\n\}/);
   const flags = table
-    ? [...table[1].matchAll(/^\s*"([a-z][a-z0-9-]*)"\s*:/gm)].map(
-        (match) => match[1],
-      )
+    ? [...table[1].matchAll(/^\s*"([a-z][a-z0-9-]*)"\s*:/gm)].map((match) => match[1])
     : [];
-  const keys = [...text.matchAll(/\{"key":\s*"([^"]+)"/g)].map(
-    (match) => match[1],
-  );
+  const keys = [...text.matchAll(/\{"key":\s*"([^"]+)"/g)].map((match) => match[1]);
   if (flags.length === 0 || keys.length === 0) {
     throw new Error(
       `sketch-lint: parsed ${flags.length} FLAGS names and ${keys.length} row keys from tuning.gd; the lint cannot check flags without both`,
@@ -233,35 +204,21 @@ export function lintL4(entries, testsPath = "sketches/core-loop/tests") {
       !/^\w+_case\.gd(?:\.uid)?$/.test(name)
     ) {
       findings.push(
-        finding(
-          "L4",
-          `${testsPath}/${entry.rel}`,
-          1,
-          "file under tests/unit/ is not NAME_case.gd",
-        ),
+        finding("L4", `${testsPath}/${entry.rel}`, 1, "file under tests/unit/ is not NAME_case.gd"),
       );
     }
   }
   return findings;
 }
 
-export function lintL5(
-  text,
-  tests,
-  file = "sketches/core-loop/tests/QUARANTINE.tsv",
-) {
+export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.tsv") {
   const lines = text
     .split("\n")
     .map((line) => line.replace(/\r$/, ""))
     .filter((line) => line.trim() !== "");
   if (lines[0] !== QUARANTINE_HEADER)
     return [
-      finding(
-        "L5",
-        file,
-        1,
-        `header must be: ${QUARANTINE_HEADER.replaceAll("\t", " TAB ")}`,
-      ),
+      finding("L5", file, 1, `header must be: ${QUARANTINE_HEADER.replaceAll("\t", " TAB ")}`),
     ];
   const entries = lines.slice(1);
   const findings = [];
@@ -280,32 +237,17 @@ export function lintL5(
     const cells = entry.split("\t");
     if (cells.length !== 5 || cells.some((cell) => cell.trim() === "")) {
       findings.push(
-        finding(
-          "L5",
-          file,
-          number,
-          "entry needs test, owner, reason, added and deadline",
-        ),
+        finding("L5", file, number, "entry needs test, owner, reason, added and deadline"),
       );
       return;
     }
     const [test, , , added] = cells;
     if (!tests.has(test))
-      findings.push(
-        finding(
-          "L5",
-          file,
-          number,
-          `${test} is not an existing top-level test`,
-        ),
-      );
-    if (seen.has(test))
-      findings.push(finding("L5", file, number, `${test} is listed twice`));
+      findings.push(finding("L5", file, number, `${test} is not an existing top-level test`));
+    if (seen.has(test)) findings.push(finding("L5", file, number, `${test} is listed twice`));
     seen.add(test);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(added))
-      findings.push(
-        finding("L5", file, number, `added date "${added}" is not YYYY-MM-DD`),
-      );
+      findings.push(finding("L5", file, number, `added date "${added}" is not YYYY-MM-DD`));
   });
   return findings;
 }
@@ -313,8 +255,7 @@ export function lintL5(
 export const LIGHT_OWNERS = {
   "src/presentation/graphics_preset.gd": {
     sites: 2,
-    owner:
-      "SkyFill beside the world sun and GroundBounce under it, both session-lived",
+    owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
   },
   "src/presentation/world_look.gd": {
     sites: 3,
@@ -331,8 +272,7 @@ export const LIGHT_OWNERS = {
   },
   "src/ui/build_read.gd": {
     sites: 1,
-    owner:
-      "pause menu's build read, its own-world SubViewport under the session-lived pause menu",
+    owner: "pause menu's build read, its own-world SubViewport under the session-lived pause menu",
   },
   "src/ui/ending_sequence.gd": {
     sites: 1,
@@ -345,8 +285,7 @@ export const LIGHT_OWNERS = {
   },
   "src/dev/dev_turntable.gd": {
     sites: 3,
-    owner:
-      "dev console studio rig, directional key/fill/rim, session-lived under DevConsole",
+    owner: "dev console studio rig, directional key/fill/rim, session-lived under DevConsole",
   },
   "src/world/flood.gd": {
     sites: 1,
@@ -363,8 +302,7 @@ export const LIGHT_OWNERS = {
   "src/world/terrain.gd": { sites: 1, owner: "the world sun, session-lived" },
   "src/world/camp_hub.gd": {
     sites: 2,
-    owner:
-      "the camp hub's root under the game node, session-lived and hidden outside the walk",
+    owner: "the camp hub's root under the game node, session-lived and hidden outside the walk",
   },
   "src/presentation/arena_bowl_lighting.gd": {
     sites: 1,
@@ -436,8 +374,7 @@ export const SIM_READS = {
 };
 
 const tickGuard = /has_method\(\s*["']ball_position["']\s*\)/g;
-const tickRead =
-  /\bball_position\b|\b(?:active_)?body\(\)\s*\.\s*global_(?:position|transform)\b/g;
+const tickRead = /\bball_position\b|\b(?:active_)?body\(\)\s*\.\s*global_(?:position|transform)\b/g;
 
 export function lintL8(file, rel, text, allowed = SIM_READS) {
   if (!/^src\/(?:presentation|ui)\//.test(rel)) return [];
@@ -464,8 +401,7 @@ export function lintL8(file, rel, text, allowed = SIM_READS) {
 
 const ownPlace =
   /(?<![\w.])(?:\w+\s*\.\s*)*_?player\s*\.\s*(?:global_position|global_transform|position)\b/;
-const placeGuard =
-  /has_method\(\s*["'](?:ball_position|shown_position)["']\s*\)/;
+const placeGuard = /has_method\(\s*["'](?:ball_position|shown_position)["']\s*\)/;
 const playerArgExpr =
   /^(?:\(\s*)?(?:[A-Za-z_]\w*\s*\.\s*)*_?player(?:\s+as\s+[A-Za-z_]\w*)?(?:\s*\))?$/;
 
@@ -476,8 +412,7 @@ function splitTopLevelCommas(raw) {
   for (let i = 0; i < raw.length; i++) {
     const ch = raw[i];
     if (ch === "(" || ch === "[" || ch === "{") depth++;
-    else if (ch === ")" || ch === "]" || ch === "}")
-      depth = Math.max(0, depth - 1);
+    else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
     else if (ch === "," && depth === 0) {
       parts.push(raw.slice(start, i));
       start = i + 1;
@@ -512,8 +447,7 @@ function parseCallArgsAt(text, openParenIdx) {
 
 function findUnsafePlaceHelpers(maskedLines) {
   const helpers = new Map();
-  const fnHeader =
-    /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
+  const fnHeader = /^([ \t]*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)(.*)$/;
   for (let i = 0; i < maskedLines.length; i++) {
     const match = maskedLines[i].match(fnHeader);
     if (!match) continue;
@@ -579,10 +513,7 @@ export function lintL9(file, text, rel = "") {
 
   const flaggedLines = new Set(results.map((r) => r.line));
   for (const [fnName, unsafeParams] of helpers) {
-    const callRe = new RegExp(
-      `(?:(?<![\\w.])|\\bself\\s*\\.\\s*)${fnName}\\s*\\(`,
-      "g",
-    );
+    const callRe = new RegExp(`(?:(?<![\\w.])|\\bself\\s*\\.\\s*)${fnName}\\s*\\(`, "g");
     const defRe = new RegExp(`(?:static\\s+)?func\\s+${fnName}\\s*\\(`);
     for (let i = 0; i < maskedLines.length; i++) {
       const line = maskedLines[i];
@@ -753,27 +684,13 @@ function extractBalancedBlock(text, headerRe) {
   return "";
 }
 
-export function parseCanonicalIds({
-  parkDefs = "",
-  alphaDefs = "",
-  classDef = "",
-}) {
+export function parseCanonicalIds({ parkDefs = "", alphaDefs = "", classDef = "" }) {
   const ids = [];
-  const parkBlock = extractBalancedBlock(
-    parkDefs,
-    /^const\s+PARKS\b[^=\n]*=\s*\[/m,
-  );
-  for (const match of parkBlock.matchAll(/"map"\s*:\s*"([^"]+)"/g))
-    ids.push(match[1]);
-  const alphaBlock = extractBalancedBlock(
-    alphaDefs,
-    /^const\s+DEFS\b[^=\n]*=\s*\[/m,
-  );
-  for (const match of alphaBlock.matchAll(/"map"\s*:\s*"([^"]+)"/g))
-    ids.push(match[1]);
-  for (const match of classDef.matchAll(
-    /\bmake\s*\(\s*\{[^}]*"id"\s*:\s*"([^"]+)"/g,
-  ))
+  const parkBlock = extractBalancedBlock(parkDefs, /^const\s+PARKS\b[^=\n]*=\s*\[/m);
+  for (const match of parkBlock.matchAll(/"map"\s*:\s*"([^"]+)"/g)) ids.push(match[1]);
+  const alphaBlock = extractBalancedBlock(alphaDefs, /^const\s+DEFS\b[^=\n]*=\s*\[/m);
+  for (const match of alphaBlock.matchAll(/"map"\s*:\s*"([^"]+)"/g)) ids.push(match[1]);
+  for (const match of classDef.matchAll(/\bmake\s*\(\s*\{[^}]*"id"\s*:\s*"([^"]+)"/g))
     ids.push(match[1]);
   return [...new Set(ids)];
 }
@@ -803,16 +720,12 @@ function l11Matchers(canonicalIds = CANONICAL_IDS) {
   if (cached) return cached;
   const idAlternation = canonicalIds.map(escapeRe).join("|");
   const idLiteral = `(?:&|StringName\\(\\s*)?["'](?:${idAlternation})["']`;
-  const prefixAlternation = [...canonicalIds, ...ID_FAMILY_PREFIXES]
-    .map(escapeRe)
-    .join("|");
+  const prefixAlternation = [...canonicalIds, ...ID_FAMILY_PREFIXES].map(escapeRe).join("|");
   cached = {
     rawIdCompare: new RegExp(
       `(?:==|!=)\\s*${idLiteral}|${idLiteral}\\s*\\)?\\s*(?:==|!=)|\\bin\\s*\\[[^\\]]*${idLiteral}`,
     ),
-    rawIdPrefix: new RegExp(
-      `\\.begins_with\\(\\s*&?["'](?:${prefixAlternation})["']\\s*\\)`,
-    ),
+    rawIdPrefix: new RegExp(`\\.begins_with\\(\\s*&?["'](?:${prefixAlternation})["']\\s*\\)`),
     rawIdPattern: new RegExp(idLiteral),
   };
   l11MatcherCache.set(key, cached);
@@ -849,8 +762,7 @@ export function idMatchArms(text, rawIdPattern = l11Matchers().rawIdPattern) {
     if (block) {
       block.arm ??= indent;
       const patterns = indent === block.arm ? armPatterns(line.code) : null;
-      if (patterns !== null && rawIdPattern.test(patterns))
-        arms.add(line.number);
+      if (patterns !== null && rawIdPattern.test(patterns)) arms.add(line.number);
     }
     if (matchOpen.test(line.code)) open.push({ indent, arm: null });
   }
@@ -869,10 +781,7 @@ export function lintL11(
   const { rawIdCompare, rawIdPrefix, rawIdPattern } = l11Matchers(canonicalIds);
   const arms = idMatchArms(text, rawIdPattern);
   const sites = codeLines(text).filter(
-    (line) =>
-      rawIdCompare.test(line.raw) ||
-      rawIdPrefix.test(line.raw) ||
-      arms.has(line.number),
+    (line) => rawIdCompare.test(line.raw) || rawIdPrefix.test(line.raw) || arms.has(line.number),
   );
   const listed = allowed[rel]?.sites ?? 0;
   if (sites.length === listed) return [];
@@ -909,10 +818,7 @@ export function applyBaseline(findings, baseline, exists) {
       continue;
     }
     const listed = baseline[item.rule] ?? [];
-    if (
-      LIST_BASELINED_RULES.includes(item.rule) &&
-      listed.includes(item.path)
-    ) {
+    if (LIST_BASELINED_RULES.includes(item.rule) && listed.includes(item.path)) {
       offending.set(`${item.rule} ${item.path}`, true);
     } else {
       kept.push(item);
@@ -988,9 +894,7 @@ export function baselineFrom(findings) {
   }
   for (const rule of COUNT_BASELINED_RULES) {
     const counts = {};
-    for (const item of findings.filter(
-      (entry) => entry.rule === rule && !entry.unconditional,
-    ))
+    for (const item of findings.filter((entry) => entry.rule === rule && !entry.unconditional))
       counts[item.path] = (counts[item.path] ?? 0) + 1;
     baseline[rule] = Object.fromEntries(
       Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)),
@@ -1009,8 +913,7 @@ export function syncBaseline(findings, currentBaseline) {
   for (const item of findings) {
     if (
       item.unconditional ||
-      (!LIST_BASELINED_RULES.includes(item.rule) &&
-        !COUNT_BASELINED_RULES.includes(item.rule))
+      (!LIST_BASELINED_RULES.includes(item.rule) && !COUNT_BASELINED_RULES.includes(item.rule))
     ) {
       violations.push(item);
     }
@@ -1021,11 +924,7 @@ export function syncBaseline(findings, currentBaseline) {
     const keptPaths = [];
     for (const file of fresh[rule]) {
       if (!oldSet.has(file)) {
-        violations.push(
-          ...findings.filter(
-            (item) => item.rule === rule && item.path === file,
-          ),
-        );
+        violations.push(...findings.filter((item) => item.rule === rule && item.path === file));
       } else {
         keptPaths.push(file);
       }
@@ -1047,11 +946,7 @@ export function syncBaseline(findings, currentBaseline) {
         nextList.push(sccKey);
         lowered += 1;
       } else {
-        violations.push(
-          ...findings.filter(
-            (item) => item.rule === rule && item.path === sccKey,
-          ),
-        );
+        violations.push(...findings.filter((item) => item.rule === rule && item.path === sccKey));
       }
     }
     for (const oldKey of oldList) {
@@ -1069,10 +964,7 @@ export function syncBaseline(findings, currentBaseline) {
       if (now > allowed) {
         violations.push(
           ...findings
-            .filter(
-              (item) =>
-                item.rule === rule && !item.unconditional && item.path === file,
-            )
+            .filter((item) => item.rule === rule && !item.unconditional && item.path === file)
             .map((item) => ({
               ...item,
               message: `${item.message}${allowed > 0 ? ` (${now} in this file, baseline ${allowed})` : ""}`,
@@ -1086,9 +978,7 @@ export function syncBaseline(findings, currentBaseline) {
     for (const file of Object.keys(oldCounts)) {
       if (!(file in freshCounts)) removed += 1;
     }
-    next[rule] = Object.fromEntries(
-      Object.entries(updated).sort(([a], [b]) => a.localeCompare(b)),
-    );
+    next[rule] = Object.fromEntries(Object.entries(updated).sort(([a], [b]) => a.localeCompare(b)));
   }
 
   return {
@@ -1105,10 +995,7 @@ export function parseLintArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--sketch" && argv[i + 1]) options.sketch = argv[++i];
     else if (argv[i] === "--write-baseline") options.writeBaseline = true;
-    else if (
-      argv[i] === "--sync-baseline" ||
-      argv[i] === "--update-arch-baseline"
-    )
+    else if (argv[i] === "--sync-baseline" || argv[i] === "--update-arch-baseline")
       options.syncBaseline = true;
   }
   return options;
@@ -1176,11 +1063,7 @@ export function lintL12f(file, rel, text, switches = FAULT_SWITCHES) {
   if (activeNames.length > 0) {
     let resetting = false;
     for (const line of codeLines(text)) {
-      if (
-        line.raw.length > 0 &&
-        !/^\s/.test(line.raw) &&
-        topLevel.test(line.raw)
-      )
+      if (line.raw.length > 0 && !/^\s/.test(line.raw) && topLevel.test(line.raw))
         resetting = faultReset.test(line.raw);
       for (const name of activeNames) {
         if (!faultWrite(name).test(line.raw)) continue;
@@ -1217,8 +1100,7 @@ export function lintL12f(file, rel, text, switches = FAULT_SWITCHES) {
 const displayNameRead = /\bDisplayServer\s*\.\s*get_name\s*\(/;
 
 export function lintL13(file, rel, text) {
-  if (rel === "src/core/app_shell.gd" || !text.includes("DisplayServer"))
-    return [];
+  if (rel === "src/core/app_shell.gd" || !text.includes("DisplayServer")) return [];
   return codeLines(text)
     .filter((line) => displayNameRead.test(line.raw))
     .map((line) =>
@@ -1420,9 +1302,7 @@ const gdFuncDecl = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(/;
 const resetFuncName = /^_?reset/i;
 
 export function parseBatchDriverRefs(text) {
-  return new Set(
-    [...text.matchAll(/res:\/\/(src\/[^"']+\.gd)/g)].map((match) => match[1]),
-  );
+  return new Set([...text.matchAll(/res:\/\/(src\/[^"']+\.gd)/g)].map((match) => match[1]));
 }
 
 export function parseBatchDriverVars(text) {
@@ -1434,9 +1314,7 @@ export function parseBatchDriverVars(text) {
   }
   const direct = new Set();
   for (const [alias, rel] of aliases) {
-    for (const match of text.matchAll(
-      new RegExp(`\\b${alias}\\.([A-Za-z_]\\w*)\\b`, "g"),
-    )) {
+    for (const match of text.matchAll(new RegExp(`\\b${alias}\\.([A-Za-z_]\\w*)\\b`, "g"))) {
       direct.add(`${rel}:${match[1]}`);
     }
   }
@@ -1487,9 +1365,7 @@ export function lintL14(
       const clearedInReset =
         registered &&
         (driverVars.has(key) ||
-          new RegExp(`\\b${varName}\\b\\s*(?:=|\\.clear\\(|\\.erase\\()`).test(
-            resetBody,
-          ));
+          new RegExp(`\\b${varName}\\b\\s*(?:=|\\.clear\\(|\\.erase\\()`).test(resetBody));
       if (clearedInReset) continue;
       unresetInFile.add(key);
       if (baseline.has(key)) continue;
@@ -1518,11 +1394,7 @@ export function lintL14(
   return out;
 }
 
-export function lintL14Baseline(
-  seenSrcRels,
-  relative,
-  baseline = L14_STATIC_VAR_BASELINE,
-) {
+export function lintL14Baseline(seenSrcRels, relative, baseline = L14_STATIC_VAR_BASELINE) {
   const out = [];
   for (const key of baseline) {
     const rel = key.split(":")[0];
@@ -1701,8 +1573,7 @@ export const L15_HZ_BASELINE = {
 };
 
 const physicsTestSignal = /\b(?:physics_frame|_physics_process)\b/;
-const hardcodedHz =
-  /\b1\.0\s*\/\s*(?:60|90|120)(?:\.0)?\b|\*\s*(?:60|90|120)\.0\b/g;
+const hardcodedHz = /\b1\.0\s*\/\s*(?:60|90|120)(?:\.0)?\b|\*\s*(?:60|90|120)\.0\b/g;
 
 function hasHzLiteralHint(text) {
   return text.includes("60") || text.includes("90") || text.includes("120");
@@ -1710,11 +1581,7 @@ function hasHzLiteralHint(text) {
 
 export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
   const listed = baseline[rel] ?? 0;
-  if (
-    (!hasHzLiteralHint(text) || !physicsTestSignal.test(text)) &&
-    listed === 0
-  )
-    return [];
+  if ((!hasHzLiteralHint(text) || !physicsTestSignal.test(text)) && listed === 0) return [];
   const lines = codeLines(text);
   const isPhysics = lines.some((line) => physicsTestSignal.test(line.raw));
   const sites = isPhysics
@@ -1737,11 +1604,7 @@ export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
   return sites.map((line) => finding("L15", file, line.number, message));
 }
 
-export function lintL15Baseline(
-  seenTestRels,
-  relative,
-  baseline = L15_HZ_BASELINE,
-) {
+export function lintL15Baseline(seenTestRels, relative, baseline = L15_HZ_BASELINE) {
   return Object.keys(baseline)
     .filter((rel) => !seenTestRels.has(rel))
     .map((rel) =>
@@ -1755,8 +1618,7 @@ export function lintL15Baseline(
 }
 
 const directSrcSha = /FileAccess\.get_sha256\s*\([^)\n]*["']res:\/\/src\//;
-const readsSrcString =
-  /FileAccess\.get_file_as_string\s*\([^)\n]*(?:["']res:\/\/src\/|\bSOURCE\b)/;
+const readsSrcString = /FileAccess\.get_file_as_string\s*\([^)\n]*(?:["']res:\/\/src\/|\bSOURCE\b)/;
 const preloadLine = /^(?:const|var)\s+\w+\s*:?=\s*preload\(/;
 const srcGdConst = /["']res:\/\/src\/[^"'\n]+\.gd["']/;
 const sha256TextCall = /\.sha256_text\s*\(/;
@@ -1777,14 +1639,10 @@ export function lintL16(file, text) {
   }
   const hasSrcRead =
     lines.some((line) =>
-      /FileAccess\.get_file_as_string\s*\([^)\n]*["']res:\/\/src\//.test(
-        line.raw,
-      ),
+      /FileAccess\.get_file_as_string\s*\([^)\n]*["']res:\/\/src\//.test(line.raw),
     ) ||
     (lines.some((line) => readsSrcString.test(line.raw)) &&
-      lines.some(
-        (line) => !preloadLine.test(line.code) && srcGdConst.test(line.raw),
-      ));
+      lines.some((line) => !preloadLine.test(line.code) && srcGdConst.test(line.raw)));
   if (hasSrcRead) {
     for (const line of lines) {
       if (seenLines.has(line.number)) continue;
@@ -1856,9 +1714,7 @@ export function lintL18(file, text) {
   return codeLines(text)
     .filter((line) => {
       const code = stripGdLineComment(line.raw);
-      return (
-        transparencyAssign.test(code) && !materialTransparencyEnum.test(code)
-      );
+      return transparencyAssign.test(code) && !materialTransparencyEnum.test(code);
     })
     .map((line) =>
       finding(
@@ -1872,12 +1728,10 @@ export function lintL18(file, text) {
 
 const nodeSubclassExtends =
   /^extends\s+(?:Node(?:2D|3D)?|Control|CanvasItem|CharacterBody3D|RigidBody3D|StaticBody3D|Area3D|MeshInstance3D|Camera3D|PanelContainer|VBoxContainer|HBoxContainer|MarginContainer|ColorRect|Label|Button)\b/m;
-const workerPoolTaskCall =
-  /WorkerThreadPool\.add_(?:group_)?task\s*\(\s*([^,)]+)/;
+const workerPoolTaskCall = /WorkerThreadPool\.add_(?:group_)?task\s*\(\s*([^,)]+)/;
 
 export function lintL19(file, text) {
-  if (!text.includes("WorkerThreadPool.") || !nodeSubclassExtends.test(text))
-    return [];
+  if (!text.includes("WorkerThreadPool.") || !nodeSubclassExtends.test(text)) return [];
   const nonStaticMethods = new Set();
   for (const match of text.matchAll(/^func\s+([A-Za-z_]\w*)\s*\(/gm)) {
     nonStaticMethods.add(match[1]);
@@ -1890,14 +1744,8 @@ export function lintL19(file, text) {
     const arg = match[1].trim();
     const isLambda = /^func\s*\(/.test(arg);
     const isCallableSelf = /^Callable\s*\(\s*self\b/.test(arg);
-    const localMethod = arg.match(
-      /^(?:self\.)?([A-Za-z_]\w*)(?:\.bind\b|\s*$)/,
-    )?.[1];
-    if (
-      isLambda ||
-      isCallableSelf ||
-      (localMethod && nonStaticMethods.has(localMethod))
-    ) {
+    const localMethod = arg.match(/^(?:self\.)?([A-Za-z_]\w*)(?:\.bind\b|\s*$)/)?.[1];
+    if (isLambda || isCallableSelf || (localMethod && nonStaticMethods.has(localMethod))) {
       results.push(
         finding(
           "L19",
@@ -1918,8 +1766,7 @@ export const L20_STRICT_TYPED_FILES = new Set([
   "src/presentation/music_engine.gd",
 ]);
 const untypedVarDecl = /^(?:static\s+)?var\s+([A-Za-z_]\w*)\s*=/;
-const funcSignature =
-  /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(->\s*\S+)?\s*:/;
+const funcSignature = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(->\s*\S+)?\s*:/;
 
 export function lintL20(file, rel, text) {
   if (!L20_STRICT_TYPED_FILES.has(rel)) return [];
@@ -1962,11 +1809,7 @@ export function lintL20(file, rel, text) {
   return results;
 }
 
-export function lintL21(
-  sketchDir,
-  relative,
-  presets = ["Linux x64", "Linux x64 proof"],
-) {
+export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 proof"]) {
   const presetPath = path.join(sketchDir, "export_presets.cfg");
   if (!existsSync(presetPath)) return [];
   const presetText = readFileSync(presetPath, "utf8");
@@ -1979,12 +1822,7 @@ export function lintL21(
     });
     for (const problem of problems) {
       results.push(
-        finding(
-          "L21",
-          `${relative}/export_presets.cfg`,
-          1,
-          `[${presetName}] ${problem}`,
-        ),
+        finding("L21", `${relative}/export_presets.cfg`, 1, `[${presetName}] ${problem}`),
       );
     }
   }
@@ -2042,8 +1880,7 @@ function findDrawStringFontSizeSites(text) {
         depth++;
       } else if (ch === ")" || ch === "]" || ch === "}") {
         depth--;
-        if (depth === 0)
-          args.push({ raw: masked.slice(argStart, i), start: argStart });
+        if (depth === 0) args.push({ raw: masked.slice(argStart, i), start: argStart });
       } else if (ch === "," && depth === 1) {
         args.push({ raw: masked.slice(argStart, i), start: argStart });
         argStart = i + 1;
@@ -2056,9 +1893,7 @@ function findDrawStringFontSizeSites(text) {
     const px = Number(trimmed);
     if (px > 0 && px < L22_CAPTION_MIN_PX) {
       const leadingWs = fontArg.raw.length - fontArg.raw.trimStart().length;
-      const line = masked
-        .slice(0, fontArg.start + leadingWs)
-        .split("\n").length;
+      const line = masked.slice(0, fontArg.start + leadingWs).split("\n").length;
       hits.push({ line, px });
     }
   }
@@ -2066,8 +1901,7 @@ function findDrawStringFontSizeSites(text) {
 }
 
 export function lintL22(file, rel, text) {
-  if (!rel.startsWith("src/ui/") && !rel.startsWith("src/presentation/"))
-    return [];
+  if (!rel.startsWith("src/ui/") && !rel.startsWith("src/presentation/")) return [];
   const results = [];
   for (const line of codeLines(text)) {
     const code = stripGdLineComment(line.raw);
@@ -2106,9 +1940,7 @@ const typedNodeParam =
 export function lintL23(file, text) {
   if (!text.includes("call_deferred")) return [];
   const typedNodeFuncs = new Set();
-  for (const match of text.matchAll(
-    /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]+)\)/gm,
-  )) {
+  for (const match of text.matchAll(/^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]+)\)/gm)) {
     if (typedNodeParam.test(match[2])) typedNodeFuncs.add(match[1]);
   }
   if (typedNodeFuncs.size === 0) return [];
@@ -2136,8 +1968,7 @@ export function lintL23(file, text) {
   return results;
 }
 
-const bannedNetworkClass =
-  /\b(?:HTTPRequest|WebSocketPeer|ENetMultiplayerPeer|MultiplayerAPI)\b/;
+const bannedNetworkClass = /\b(?:HTTPRequest|WebSocketPeer|ENetMultiplayerPeer|MultiplayerAPI)\b/;
 
 export function lintL24(file, text) {
   const results = [];
@@ -2157,8 +1988,7 @@ export function lintL24(file, text) {
   return results;
 }
 
-const testSubclassesTest =
-  /^\s*extends\s+["']res:\/\/tests\/[^"']+_test\.gd["']/;
+const testSubclassesTest = /^\s*extends\s+["']res:\/\/tests\/[^"']+_test\.gd["']/;
 const testAssertionOrVerdict =
   /\b(?:assert\s*\(|\.(?:check|eq|near|ne|gt|lt|ge|le|ok|fail|verdict|expect|assert_\w+)\s*\(|_report\s*\(|push_error\s*\(|quit\s*\(\s*(?:1\b|_?failures\b|errors\.size\s*\(|verdict\b|code\b|exit_code\b|rc\b|status\b|0\s+if\b|1\s+if\b))/;
 
@@ -2166,8 +1996,7 @@ export function lintL26(file, text) {
   if (!file.endsWith("_test.gd")) return [];
   for (const line of codeLines(text)) {
     const code = stripGdLineComment(line.raw);
-    if (testSubclassesTest.test(code) || testAssertionOrVerdict.test(code))
-      return [];
+    if (testSubclassesTest.test(code) || testAssertionOrVerdict.test(code)) return [];
   }
   return [
     finding(
@@ -2285,17 +2114,10 @@ export const L28_SHOWN_POS_MOCK_BASELINE = {
   "tests/tom2_neutral_world_life_test.gd": 1,
 };
 
-const shownPosFuncHeader =
-  /^([ \t]*)func\s+shown_position\s*\(\s*\)\s*(?:->\s*[^:\n]+)?\s*:(.*)$/;
-const aliasedPosReturn =
-  /\breturn\s+(?:\(\s*)?(?:self\s*\.\s*)?(?:global_)?position(?:\s*\))?\s*$/;
+const shownPosFuncHeader = /^([ \t]*)func\s+shown_position\s*\(\s*\)\s*(?:->\s*[^:\n]+)?\s*:(.*)$/;
+const aliasedPosReturn = /\breturn\s+(?:\(\s*)?(?:self\s*\.\s*)?(?:global_)?position(?:\s*\))?\s*$/;
 
-export function lintL28(
-  file,
-  rel,
-  text,
-  baseline = L28_SHOWN_POS_MOCK_BASELINE,
-) {
+export function lintL28(file, rel, text, baseline = L28_SHOWN_POS_MOCK_BASELINE) {
   const listed = baseline[rel] ?? 0;
   if (!text.includes("shown_position") && listed === 0) return [];
   const rawLines = text.split("\n");
@@ -2335,11 +2157,7 @@ export function lintL28(
   return sites.map((line) => finding("L28", file, line, message));
 }
 
-export function lintL28Baseline(
-  seenTestRels,
-  relative,
-  baseline = L28_SHOWN_POS_MOCK_BASELINE,
-) {
+export function lintL28Baseline(seenTestRels, relative, baseline = L28_SHOWN_POS_MOCK_BASELINE) {
   return Object.keys(baseline)
     .filter((rel) => !seenTestRels.has(rel))
     .map((rel) =>
@@ -2352,12 +2170,10 @@ export function lintL28Baseline(
     );
 }
 
-const flashGuardCallRe =
-  /\bFlashGuard\s*\.\s*(?:spike|info|emit|alpha|whiten)\s*\(/;
+const flashGuardCallRe = /\bFlashGuard\s*\.\s*(?:spike|info|emit|alpha|whiten)\s*\(/;
 const lowEmissionLiteralRe = /^\s*(?:\(\s*)?(\d+(?:\.\d+)?)(?:\s*\))?\s*$/;
 const bareIdentRe = /^[A-Za-z_]\w*$/;
-const emissionAssignRe =
-  /\.emission_energy_multiplier\s*([-+*/]?=)(?!=)\s*(.+)$/;
+const emissionAssignRe = /\.emission_energy_multiplier\s*([-+*/]?=)(?!=)\s*(.+)$/;
 const emissionTweenRe = /\btween_property\s*\(/g;
 const emissionReflectSetRe = /\.set(?:_deferred|_indexed)?\s*\(/g;
 const emissionPropLiteralRe = /^&?["']emission_energy_multiplier["']$/;
@@ -2370,17 +2186,12 @@ function isGuardedEmissionValue(rhs, localGuarded) {
   const numMatch = trimmed.match(lowEmissionLiteralRe);
   if (numMatch) return Number(numMatch[1]) <= 1.0;
   if (flashGuardCallRe.test(trimmed)) return true;
-  if (bareIdentRe.test(trimmed) && localGuarded.get(trimmed) === true)
-    return true;
+  if (bareIdentRe.test(trimmed) && localGuarded.get(trimmed) === true) return true;
   return false;
 }
 
 export function lintL29(file, rel, text) {
-  if (
-    rel === "src/core/flash_guard.gd" ||
-    !text.includes("emission_energy_multiplier")
-  )
-    return [];
+  if (rel === "src/core/flash_guard.gd" || !text.includes("emission_energy_multiplier")) return [];
   const results = [];
   const rawLines = text.split("\n");
   const localGuarded = new Map();
@@ -2395,17 +2206,13 @@ export function lintL29(file, rel, text) {
 
     const varMatch = code.match(localVarAssignRe);
     if (varMatch) {
-      localGuarded.set(
-        varMatch[1],
-        isGuardedEmissionValue(varMatch[2], localGuarded),
-      );
+      localGuarded.set(varMatch[1], isGuardedEmissionValue(varMatch[2], localGuarded));
     } else {
       const assignVar = code.match(localIdentAssignRe);
       if (assignVar && localGuarded.has(assignVar[1])) {
         const isPlain = assignVar[2] === "=";
         const ok = isPlain
-          ? localGuarded.get(assignVar[1]) &&
-            isGuardedEmissionValue(assignVar[3], localGuarded)
+          ? localGuarded.get(assignVar[1]) && isGuardedEmissionValue(assignVar[3], localGuarded)
           : flashGuardCallRe.test(assignVar[3]);
         localGuarded.set(assignVar[1], ok);
       }
@@ -2489,9 +2296,8 @@ export function lintL30(file, rel, text) {
   return codeLines(text)
     .filter(
       ({ code }) =>
-        /Time\.(get_ticks_msec|get_unix_time_from_system)\s*\(/.test(
-          stripGdLineComment(code),
-        ) && !diagnosticTimes.has(rel + ":" + code),
+        /Time\.(get_ticks_msec|get_unix_time_from_system)\s*\(/.test(stripGdLineComment(code)) &&
+        !diagnosticTimes.has(rel + ":" + code),
     )
     .map(({ number }) =>
       finding(
@@ -2506,12 +2312,8 @@ export function lintL30(file, rel, text) {
 
 const velocitySites = new Map(
   Object.entries({
-    "src/combat/combat.gd:_on_cannon_dashed": [
-      "Piton intentionally stakes the player's dash",
-    ],
-    "src/combat/combat.gd:_fire_sonic_snap_sling": [
-      "Player-triggered sonic sling release",
-    ],
+    "src/combat/combat.gd:_on_cannon_dashed": ["Piton intentionally stakes the player's dash"],
+    "src/combat/combat.gd:_fire_sonic_snap_sling": ["Player-triggered sonic sling release"],
     "src/combat/consumables_runtime.gd:_step_nitro_siphon": [
       "Nitro consumable raises the speed floor",
     ],
@@ -2522,19 +2324,13 @@ const velocitySites = new Map(
     "src/combat/ramp_flipper.gd:_turbo_launch": ["Ramp launch"],
     "src/combat/rivet_kit.gd:on_world": ["Rivet takes a rail from the world"],
     "src/combat/rivet_kit.gd:_start_rail_ride": ["Rivet boards a rail"],
-    "src/combat/rivet_kit.gd:_step_rail_grind": [
-      "Rail grind follows its tangent",
-    ],
+    "src/combat/rivet_kit.gd:_step_rail_grind": ["Rail grind follows its tangent"],
     "src/combat/rivet_kit.gd:_end_rail_ride": ["Rivet exits a rail"],
     "src/combat/rivet_kit.gd:_step_haul": ["Haul follows the grapple ride"],
     "src/combat/rivet_kit.gd:_end_haul": ["Haul releases the grapple"],
     "src/combat/swatter.gd:_springboard_vault": ["Swatter springboard launch"],
-    "src/combat/tarn_claw.gd:trigger_beat3_lunge": [
-      "Player starts Tarn's lunge",
-    ],
-    "src/combat/tarn_claw.gd:_step_beat3_lunge": [
-      "Lunge follows the player's aim",
-    ],
+    "src/combat/tarn_claw.gd:trigger_beat3_lunge": ["Player starts Tarn's lunge"],
+    "src/combat/tarn_claw.gd:_step_beat3_lunge": ["Lunge follows the player's aim"],
     "src/combat/ultimate.gd:_plant": ["Player plants the ultimate"],
     "src/combat/ultimate.gd:_begin_flight": ["Ultimate takes off"],
     "src/combat/ultimate.gd:_fly": ["Ultimate steers in flight"],
@@ -2542,17 +2338,10 @@ const velocitySites = new Map(
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],
-    "src/movement/player_ball.gd:set_velocity_now": [
-      "Player API forwards to Jolt",
-    ],
-    "src/movement/player_ball.gd:_bank_release": [
-      "Player releases stored speed",
-    ],
+    "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],
+    "src/movement/player_ball.gd:_bank_release": ["Player releases stored speed"],
     "src/movement/player_ball.gd:apply_spire_vault": ["Player vaults a spire"],
-    "src/movement/player_ball.gd:_pole_exit": [
-      "Pole swing exit",
-      "Pole launch exit",
-    ],
+    "src/movement/player_ball.gd:_pole_exit": ["Pole swing exit", "Pole launch exit"],
     "src/movement/player_ball.gd:_fling": ["Player releases the grapple"],
     "src/movement/player_ball.gd:_on_enemy_touched": [
       "Stomp rebounds from contact",
@@ -2560,17 +2349,12 @@ const velocitySites = new Map(
     ],
     "src/movement/player_ball.gd:_rebound": ["Heavy contact rebounds"],
     "src/movement/player_ball.gd:_step_kest_wall_kick": ["Player wall kick"],
-    "src/presentation/reward_ceremony.gd:_hold": [
-      "Ceremony restores the held roll",
-    ],
+    "src/presentation/reward_ceremony.gd:_hold": ["Ceremony restores the held roll"],
     "src/world/victory_lap.gd:_vent": ["Victory vent launch"],
     "src/world/world.gd:_on_stage_entered": ["Stage entry launch"],
     "src/world/world.gd:_physics_process": ["Launch rail follows its path"],
     "src/world/world.gd:_on_reward_chosen": ["Reward gate starts a ride"],
-    "src/world/world.gd:_hold_ride": [
-      "Ride follows its path",
-      "Ride restores exit velocity",
-    ],
+    "src/world/world.gd:_hold_ride": ["Ride follows its path", "Ride restores exit velocity"],
     "src/world/world.gd:_contraption_fact": ["Contraption boards a ride"],
   }),
 );
@@ -2609,14 +2393,10 @@ export function lintL38(file, rel, text) {
   return findings;
 }
 
-const backgroundLoadOwners = new Set([
-  "src/boot/boot.gd",
-  "src/core/background_loads.gd",
-]);
+const backgroundLoadOwners = new Set(["src/boot/boot.gd", "src/core/background_loads.gd"]);
 
 export function lintL39(file, rel, text) {
-  if (backgroundLoadOwners.has(rel) || !text.includes("load_threaded_request"))
-    return [];
+  if (backgroundLoadOwners.has(rel) || !text.includes("load_threaded_request")) return [];
   return maskGdStringsAndComments(text)
     .split("\n")
     .flatMap((line, i) =>
@@ -2638,8 +2418,7 @@ const worldTexture = /\/assets\/(textures|models|cosmetics|park)\/.*\.import$/;
 const surfaceTexture = /\/assets\/textures\/pbr\/(?!.*_mask\.)/;
 
 export function lintL31(file, text) {
-  if (!worldTexture.test(file) || !/^importer="texture"$/m.test(text))
-    return [];
+  if (!worldTexture.test(file) || !/^importer="texture"$/m.test(text)) return [];
   const results = [];
   if (!/^mipmaps\/generate=true$/m.test(text))
     results.push(
@@ -2716,8 +2495,7 @@ export function lintSketch(sketch) {
   const contacted = new Set();
   const seenSrcRels = new Set();
   const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
-  const canonicalIds =
-    sketch === "core-loop" ? loadCanonicalIds(directory) : CANONICAL_IDS;
+  const canonicalIds = sketch === "core-loop" ? loadCanonicalIds(directory) : CANONICAL_IDS;
   const batchDriverPath = path.join(directory, "tools", "test_batch_driver.gd");
   const driverText =
     sketch === "core-loop" && existsSync(batchDriverPath)
@@ -2732,38 +2510,20 @@ export function lintSketch(sketch) {
     if (sketch !== "core-loop") continue;
     const rel = file.path.slice(relative.length + 1);
     seenSrcRels.add(rel);
-    if (codeLines(file.text).some((line) => lightNew.test(line.raw)))
-      lit.add(rel);
-    if (
-      hasContactHint(file.text) &&
-      hasContactQuery.test(maskGdStringsAndComments(file.text))
-    )
+    if (codeLines(file.text).some((line) => lightNew.test(line.raw))) lit.add(rel);
+    if (hasContactHint(file.text) && hasContactQuery.test(maskGdStringsAndComments(file.text)))
       contacted.add(rel);
     findings.push(...lintL6(file.path, rel, file.text));
     findings.push(...lintL8(file.path, rel, file.text));
     findings.push(...lintL9(file.path, file.text, rel));
     findings.push(...lintL10(file.path, rel, file.text));
     findings.push(
-      ...lintL11(
-        file.path,
-        rel,
-        file.text,
-        ID_COMPARE_LEGACY,
-        ID_COMPARE_OWNERS,
-        canonicalIds,
-      ),
+      ...lintL11(file.path, rel, file.text, ID_COMPARE_LEGACY, ID_COMPARE_OWNERS, canonicalIds),
     );
     findings.push(...lintL12f(file.path, rel, file.text));
     findings.push(...lintL13(file.path, rel, file.text));
     findings.push(
-      ...lintL14(
-        file.path,
-        rel,
-        file.text,
-        driverRefs,
-        L14_STATIC_VAR_BASELINE,
-        driverVars,
-      ),
+      ...lintL14(file.path, rel, file.text, driverRefs, L14_STATIC_VAR_BASELINE, driverVars),
     );
     findings.push(...lintL17(file.path, file.text));
     findings.push(...lintL18(file.path, file.text));
@@ -2780,10 +2540,7 @@ export function lintSketch(sketch) {
     findings.push(...lintL40(file.path, file.text));
   }
   if (sketch === "core-loop") {
-    for (const file of sources(
-      path.join(directory, "assets"),
-      new Set([".import"]),
-    ))
+    for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
       findings.push(...lintL31(file.path, file.text));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
@@ -2803,12 +2560,10 @@ export function lintSketch(sketch) {
           ...file,
           rel: file.path.slice(relative.length + 1),
         })),
-      ...sources(path.join(directory, "src"), new Set([".tscn"])).map(
-        (file) => ({
-          ...file,
-          rel: file.path.slice(relative.length + 1),
-        }),
-      ),
+      ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
+        ...file,
+        rel: file.path.slice(relative.length + 1),
+      })),
     ];
     const mainTscn = path.join(directory, "main.tscn");
     if (existsSync(mainTscn)) {
@@ -2833,10 +2588,7 @@ export function lintSketch(sketch) {
       sketchDir: directory,
       prefix: relative,
       names: readFileSync(namesPath, "utf8"),
-      bindings: readFileSync(
-        path.join(directory, "src", "core", "bindings.gd"),
-        "utf8",
-      ),
+      bindings: readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8"),
     });
     findings.push(...words.findings);
     findings.words = { read: words.read, total: words.total };
@@ -2899,10 +2651,7 @@ export function lintSketch(sketch) {
       };
     }
   }
-  const lintSelf = new Set([
-    "scripts/sketch-lint.mjs",
-    "scripts/sketch-lint.test.mjs",
-  ]);
+  const lintSelf = new Set(["scripts/sketch-lint.mjs", "scripts/sketch-lint.test.mjs"]);
   const flagFiles = [
     ...testFiles,
     ...toolFiles,
@@ -2921,11 +2670,7 @@ export function lintSketch(sketch) {
         .map((entry) => entry.rel.replace(/\.gd$/, "")),
     );
     findings.push(
-      ...lintL5(
-        readFileSync(quarantine, "utf8"),
-        names,
-        `${relative}/tests/QUARANTINE.tsv`,
-      ),
+      ...lintL5(readFileSync(quarantine, "utf8"), names, `${relative}/tests/QUARANTINE.tsv`),
     );
   }
   return findings;
@@ -2937,9 +2682,7 @@ function main() {
     !options.sketch ||
     !existsSync(path.join(root, "sketches", options.sketch, "project.godot"))
   ) {
-    console.error(
-      "sketch-lint: pass --sketch NAME for a folder under sketches/",
-    );
+    console.error("sketch-lint: pass --sketch NAME for a folder under sketches/");
     process.exit(2);
   }
   const started = Date.now();
@@ -2955,9 +2698,7 @@ function main() {
       );
     return;
   }
-  const baseline = existsSync(BASELINE_FILE)
-    ? JSON.parse(readFileSync(BASELINE_FILE, "utf8"))
-    : {};
+  const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, "utf8")) : {};
   if (options.syncBaseline) {
     const synced = syncBaseline(raw, baseline);
     if (!synced.ok) {
@@ -2976,25 +2717,17 @@ function main() {
   const findings = applyBaseline(
     raw,
     baseline,
-    (file) =>
-      existsSync(path.join(root, file)) &&
-      statSync(path.join(root, file)).isFile(),
+    (file) => existsSync(path.join(root, file)) && statSync(path.join(root, file)).isFile(),
   );
   for (const item of findings) console.log(formatFinding(item));
   if (options.sketch === "core-loop") {
-    for (const [rel, entry] of Object.entries(LIGHT_OWNERS).filter(
-      ([, info]) => info.open,
-    )) {
-      console.log(
-        `L6 open: sketches/core-loop/${rel} ${entry.sites} sites, ${entry.owner}`,
-      );
+    for (const [rel, entry] of Object.entries(LIGHT_OWNERS).filter(([, info]) => info.open)) {
+      console.log(`L6 open: sketches/core-loop/${rel} ${entry.sites} sites, ${entry.owner}`);
     }
   }
   if (raw.words) {
     for (const entry of raw.words.read)
-      console.log(
-        `words read ${String(entry.count).padStart(4)} ${entry.source}`,
-      );
+      console.log(`words read ${String(entry.count).padStart(4)} ${entry.source}`);
     const byRule = WORD_RULES.map(
       (rule) => `${rule}=${raw.filter((item) => item.rule === rule).length}`,
     ).join(" ");
@@ -3013,8 +2746,7 @@ function main() {
     );
   }
   const countBaseline = COUNT_BASELINED_RULES.map(
-    (rule) =>
-      `${rule}=${Object.values(baseline[rule] ?? {}).reduce((a, b) => a + b, 0)}`,
+    (rule) => `${rule}=${Object.values(baseline[rule] ?? {}).reduce((a, b) => a + b, 0)}`,
   ).join(" ");
   const baselined = `${LIST_BASELINED_RULES.map((rule) => `${rule}=${(baseline[rule] ?? []).length}`).join(" ")} ${countBaseline}`;
   console.log(
