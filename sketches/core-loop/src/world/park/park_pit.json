@@ -203,5 +203,23 @@
   {"id": "pit_adit_east_bulkhead", "tier": 3, "at": [235, -58.5, -20], "size": [4, 3, 1.5], "yaw_deg": -72, "shortcut": true},
   {"id": "pit_barge_apron_wall", "tier": 3, "at": [-255, -68.5, 225], "size": [4, 3, 1.5], "yaw_deg": 75, "shortcut": true},
   {"id": "pit_deep_adit_housing", "tier": 4, "at": [195, -58.4, 40], "size": [3.4, 3.2, 3], "yaw_deg": -25}
+ ],
+ "fall_rows": [
+  {"id": "moab_cart_rim", "kind": "ore_cart", "at": [0.0, -281.0], "yaw_deg": 0},
+  {"id": "moab_cart_b1", "kind": "ore_cart", "at": [-60.0, -196.0], "yaw_deg": 0},
+  {"id": "moab_cart_b2", "kind": "ore_cart", "at": [60.0, -111.0], "yaw_deg": 0},
+  {"id": "moab_cart_b3", "kind": "ore_cart", "at": [-60.0, -26.0], "yaw_deg": 0},
+  {"id": "moab_cart_b4", "kind": "ore_cart", "at": [40.0, 59.0], "yaw_deg": 0},
+  {"id": "moab_drop_deck", "kind": "drop_deck", "at": [90.0, -105.0], "yaw_deg": 0},
+  {"id": "moab_bin_1", "kind": "ore_bin", "at": [160.0, -85.0], "yaw_deg": 0},
+  {"id": "moab_bin_2", "kind": "ore_bin", "at": [175.0, -85.0], "yaw_deg": 0},
+  {"id": "moab_bin_3", "kind": "ore_bin", "at": [190.0, -85.0], "yaw_deg": 0},
+  {"id": "moab_bin_4", "kind": "ore_bin", "at": [205.0, -85.0], "yaw_deg": 0},
+  {"id": "moab_brow", "kind": "shored_brow", "at": [-112.0, -17.0], "yaw_deg": 0},
+  {"id": "moab_rick_1", "kind": "log_rick", "at": [10.0, -150.0], "yaw_deg": 0},
+  {"id": "moab_rick_2", "kind": "log_rick", "at": [16.0, -150.0], "yaw_deg": 0},
+  {"id": "moab_rick_3", "kind": "log_rick", "at": [22.0, -150.0], "yaw_deg": 0},
+  {"id": "moab_rick_4", "kind": "log_rick", "at": [28.0, -150.0], "yaw_deg": 0},
+  {"id": "moab_rick_5", "kind": "log_rick", "at": [34.0, -150.0], "yaw_deg": 0}
  ]
 }
