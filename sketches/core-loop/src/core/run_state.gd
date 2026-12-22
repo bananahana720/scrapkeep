@@ -789,6 +789,7 @@ func damage(amount: float, source: String, blow := {}) -> void:
 # Sent before anything answers the hit, so what answers it knows where it came from.
 func _tell(amount: float, source: String, blow: Dictionary) -> void:
 	events.player_blow.emit({"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+		"by": blow.get("by"), "side": blow.get("side", blow.get("from", Vector3.INF)),
 		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
 
 

@@ -10,6 +10,7 @@ const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
+const HitScrape := preload("res://src/presentation/hit_scrape.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -120,6 +121,7 @@ var _chain := 0
 var _chain_rung := 0
 var _pip_pop := 0.0
 var edge: Control
+var scrape: HitScrape
 var _root_cached: Node = null
 var might := 0.0
 const MIGHT_GLYPH := 0.15
@@ -245,6 +247,9 @@ func setup(ctx_ref, staged := false) -> void:
 	add_child(layer)
 	edge = EdgeFlash.new()
 	layer.add_child(edge)
+	scrape = HitScrape.new()
+	scrape.setup(ctx.camera, player)
+	layer.add_child(scrape)
 	_build_trail()
 	if staged:
 		set_process(true)
@@ -2283,7 +2288,9 @@ func _draw_pips(delta: float) -> void:
 			centre + Vector3(cos(angle) * orbit_r, bob, sin(angle) * orbit_r))
 
 
-func edge_flash(direction: Vector2, color: Color, strength: float, seconds: float, band := EdgeFlash.BAND, notch := 1.0) -> void:
-	if edge != null:
-		edge.flash(direction, color, strength, seconds, band, notch)
-	spawned["edge_flash"] = spawned.get("edge_flash", 0) + 1
+# On the ball, toward where a blow came from. True when this blow is the one shown.
+func hit_scrape(way: Vector3, amount: float, big: bool) -> bool:
+	if scrape == null or not scrape.strike(way, amount, big):
+		return false
+	spawned["hit_scrape"] = spawned.get("hit_scrape", 0) + 1
+	return true
