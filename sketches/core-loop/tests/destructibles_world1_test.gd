@@ -12,6 +12,9 @@ extends SceneTree
 #         route walks on the committed graph with every piece solid (a ground edge that crosses a piece grown by the
 #         ball's radius is cut). Planted: a row on a route lane, one on a forbidden row, one that floats and one
 #         buried each fail; a ring of pieces round the drop-in breaks the walk.
+#         A row with a model of its own is a set piece: it stands on the line on purpose, so the rules for loose cover
+#         do not fit it. It is tier 1 without hit points instead, which the ball breaks before it touches it, and its
+#         middle is seated. Planted: a set piece with hit points and one in the air each fail.
 #   T8    every intact piece 2.0 m or taller stands on the cover layer (Projectile.COVER_MASK); a shattered one has
 #         collision_layer 0 and a disabled shape. Planted: an intact tall piece moved off layer 1 fails.
 #   Loot  the stage budget (BUDGET_SCRAP, BUDGET_COGS) is under the module's cap (35 / 20); breaking every piece pays
@@ -53,6 +56,7 @@ const RunState := preload("res://src/core/run_state.gd")
 
 const MAPS := ["park_dam", "park_flume"]
 const SEAT_M := 0.15
+const SET_SEAT_M := 0.35
 # The apron round a piece: ground within APRON_M of its footprint stays within APRON_RISE_M of its foot, so a ball
 # that grazes or rides past it rolls on open ground, not off a cliff edge or up a bank (the snag roll's lanes run
 # about 10 m past a piece).
@@ -227,6 +231,18 @@ static func placement_errors(row: Dictionary, w: Dictionary) -> Array[String]:
 	return out
 
 
+# A piece with a model of its own, on the line: broken before it is touched, and standing on the ground.
+static func set_piece_errors(row: Dictionary, w: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if int(row["tier"]) != 1 or float(row.get("hp", 0.0)) > 0.0:
+		out.append("stops the ball: a set piece is tier 1 without hit points")
+	var at := _v3(row["at"])
+	var off := absf(at.y - float(row["size"][1]) * 0.5 - ground_y(w, Vector2(at.x, at.z)))
+	if off > SET_SEAT_M:
+		out.append("seat: middle %.2f m off the ground, want at most %.2f" % [off, SET_SEAT_M])
+	return out
+
+
 # The ground round a piece: within APRON_M of its footprint no sample is more than APRON_RISE_M off its foot (no cliff
 # edge or bank beside it), and no two neighbouring samples differ by more than APRON_LIP_M (no lip). "" when clear.
 # The samples run in the piece's own frame over its footprint grown by APRON_M, so a long run is judged on the
@@ -293,7 +309,8 @@ static func crowded(rows: Array) -> Array[String]:
 # ---- T7: registration, seat, rules, shortcuts ---------------------------------------------------------------
 
 func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
-	t.check("%s has %d to %d pieces" % [map_id, PIECES_MIN, PIECES_MAX], rows.size() >= PIECES_MIN and rows.size() <= PIECES_MAX, "%d" % rows.size())
+	var loose := rows.filter(func(row: Dictionary) -> bool: return not row.has("model"))
+	t.check("%s has %d to %d loose pieces" % [map_id, PIECES_MIN, PIECES_MAX], loose.size() >= PIECES_MIN and loose.size() <= PIECES_MAX, "%d" % loose.size())
 	var pieces := Destructibles.new()
 	pieces.build({"destructible_rows": rows}, {"root": root, "owned_ids": w["owned"], "no_visuals": true})
 	t.eq("%s rows refused by Destructibles.build" % map_id, pieces.refusals().size(), 0)
@@ -304,7 +321,7 @@ func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
 	var tiers := {}
 	var shortcuts := 0
 	for row: Dictionary in rows:
-		var errors := placement_errors(row, w)
+		var errors := set_piece_errors(row, w) if row.has("model") else placement_errors(row, w)
 		if not errors.is_empty():
 			bad += 1
 			print("DESTRUCT %s %s %s" % [map_id, row.get("id", "?"), "; ".join(errors)])
@@ -313,7 +330,7 @@ func _t7(map_id: String, w: Dictionary, rows: Array) -> void:
 			shortcuts += 1
 			t.check("%s shortcut %s has open ground behind it" % [map_id, row["id"]], shortcut_open(w, row, rows))
 	t.eq("%s pieces breaking a placement rule" % map_id, bad, 0)
-	t.eq("%s piece pairs closer than %.0f m" % [map_id, PIECE_GAP_M], crowded(rows), [] as Array[String])
+	t.eq("%s piece pairs closer than %.0f m" % [map_id, PIECE_GAP_M], crowded(loose), [] as Array[String])
 	t.check("%s shortcut pieces at most %d" % [map_id, MAX_SHORTCUTS], shortcuts <= MAX_SHORTCUTS, "%d" % shortcuts)
 	t.check("%s tiers stay within 1 to %d" % [map_id, TIER_CEILING], tiers.keys().all(func(k): return k >= 1 and k <= TIER_CEILING), str(tiers))
 	print("DESTRUCT %s pieces %d tiers %s shortcuts %d" % [map_id, rows.size(), str(tiers), shortcuts])
@@ -474,7 +491,10 @@ static func cover_read(pieces, rows: Array) -> Dictionary:
 				if body == null or (body.collision_layer & Projectile.COVER_MASK) == 0:
 					out["off_cover"] += 1
 			var mesh := pieces.get_node_or_null("Intact_" + id) as MeshInstance3D
-			if body != null and (mesh == null or not mesh.visible or mesh.mesh == null):
+			var drawn := mesh != null and mesh.visible and mesh.mesh != null
+			if _row(rows, id).has("model"):
+				drawn = pieces.shows_model(id)
+			if body != null and not drawn:
 				out["no_mesh"] += 1
 		else:
 			var live := body != null and is_instance_valid(body) and body.collision_layer != 0
@@ -494,7 +514,7 @@ static func budget(rows: Array) -> Dictionary:
 	var cogs := 0
 	for row: Dictionary in rows:
 		var loot: Array = Destructibles.LOOT[int(row["tier"])]
-		scrap += int(loot[0])
+		scrap += int(row.get("scrap_reward", loot[0]))
 		cogs += int(loot[1])
 	return {"scrap": scrap, "cogs": cogs}
 
@@ -632,6 +652,11 @@ func _planted(w: Dictionary) -> void:
 	var guarded := good.duplicate(true)
 	guarded["society"] = "hohokam"
 	t.check("planted: a guarded-society row is refused", _has(placement_errors(guarded, w), "refused"))
+	var set_piece: Dictionary = _row(rows, "headrace_rail").duplicate(true)
+	t.eq("planted: the canal's rail passes as placed", set_piece_errors(set_piece, w), [] as Array[String])
+	set_piece["hp"] = 40.0
+	set_piece["at"] = [set_piece["at"][0], float(set_piece["at"][1]) + 1.0, set_piece["at"][2]]
+	t.check("planted: one with hit points in the air fails twice", set_piece_errors(set_piece, w).size() == 2, str(set_piece_errors(set_piece, w)))
 	var ridden := good.duplicate(true)
 	ridden["element"] = "kicker"
 	t.check("planted: a ridden-element row is refused", _has(placement_errors(ridden, w), "refused"))

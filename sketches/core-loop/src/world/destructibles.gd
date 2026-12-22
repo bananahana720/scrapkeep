@@ -535,6 +535,12 @@ func intact_count() -> int:
 	return n
 
 
+# Whether the piece's own model is on screen, whole.
+func shows_model(id: String) -> bool:
+	var view: Node3D = (_pieces[id] as Piece).visual if _pieces.has(id) else null
+	return view != null and view.is_visible_in_tree()
+
+
 # For a piece that something else carries about. A broken piece stays where it broke.
 func move_piece(id: String, centre: Vector3) -> void:
 	if not _pieces.has(id) or not (_pieces[id] as Piece).intact:

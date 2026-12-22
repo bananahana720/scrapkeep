@@ -27,7 +27,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The walls' feet and crests (the face rises 0.3 x 32 m from the foot), from the rows in park_dam.json.
-const FOOT := {"east": 255.0, "west": -230.0, "north": -480.0, "south": 765.0}
+const FOOT := {"east": 255.0, "west": -230.0, "north": -480.0, "south": 715.0}
 # North of z 150 the west wall stands nearer (canyon_wall_west), with two blind cuts let into it (slot_cut_north and
 # slot_cut_south): each span is [from z, to z, foot x], and FOOT.west holds south of them all. A cut's back wall is one
 # 2 m cell wide, so its foot is the last grid column on the cut's floor.
