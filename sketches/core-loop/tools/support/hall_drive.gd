@@ -9,7 +9,7 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 
 const DOOR := Vector3(0.0, 1.25, 474.0)
 const LIP_Z := 215.0
-const STAIR_Z := 418.0
+const STAIR_Z := 404.0
 const LIP_SPEED := 14.0
 const PLAYER_TURN_DEG_S := 180.0
 

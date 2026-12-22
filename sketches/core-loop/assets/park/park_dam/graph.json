@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "c6726d79c772258e5dc60734e750bc14c0574740d400c60f5d94196c3d1b38cf",
+  "bake_sha256": "ae94fda3a5d32f08475b970210da2533deba617b848119c23086db1b7b842ba8",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1324959,
-  "edges": 307453,
+  "bytes": 1324219,
+  "edges": 307442,
   "first_failed": "",
   "flags": {
     "deck": 0,
     "door_ok": 40029,
     "line": 283,
     "open": 40401,
-    "sight_ok": 8188,
+    "sight_ok": 8187,
     "under": 0
   },
   "full_visit_m": 2468,
   "full_visit_ratio": "1.838",
-  "graph_sha256": "283357bada6daf2f6f5647d35d19186e3ab6a20d8b604e488e451cbb912ff007",
+  "graph_sha256": "abed735e4aa6c04e0b0a12e8034ac626a3f0b1d937d5f5e46edb8e198430b833",
   "line_errors": [],
   "line_path_nodes": 145,
   "longest_est_m": 3144,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "c5795dea535bbdc0fb575ccce0d98dac8739e8f4f8f09251a1389d25a3f5ed8c",
+  "park_sha256": "a78d6d6a4677d0cb8366f7514063cfac1ce9d8dee535464fc736fa9a11e26fd3",
   "pockets": [
     {
       "clear_ring": [],
@@ -273,9 +273,9 @@
         "viable": false
       },
       {
-        "cost": 1240.6,
-        "d_landmark": 173.6,
-        "name": "powerhouse_stair",
+        "cost": 1281.8,
+        "d_landmark": 174.0,
+        "name": "powerhouse_stair_head",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -529,11 +529,11 @@
         "viable": true
       }
     ],
-    "count": 137,
+    "count": 138,
     "crossings": {
-      "drop": 45,
+      "drop": 47,
       "ride": 17,
-      "walk": 227
+      "walk": 228
     },
     "hidden": [
       {

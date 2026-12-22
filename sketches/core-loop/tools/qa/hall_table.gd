@@ -51,11 +51,14 @@ func _run() -> void:
 				cases.append(["door", "wide", x, v, "forward"])
 	if "roof" in opts.groups:
 		for x in [113.0, 118.0, 123.0]:
-			for v in [32.0, 37.0, 42.0]:
-				cases.append(["roof", "wide", x, v, "forward"])
-		for wall in ["wide", "narrow"]:
+			for v in [32.0, 37.0, 42.0, 47.0]:
+				for hands in ["forward", "follow"]:
+					cases.append(["roof", "wide", x, v, hands])
+		for v in [37.0, 47.0]:
+			for hands in ["climb", "boost"]:
+				cases.append(["roof", "wide", 118.0, v, hands])
 			for hands in ["follow", "climb", "boost"]:
-				cases.append(["roof", wall, 118.0, 37.0, hands])
+				cases.append(["roof", "narrow", 118.0, v, hands])
 	cases = cases.filter(func(c): return Array(opts.only.split(",", false)).all(func(word): return word in str(c)))
 	for i in cases.size():
 		if i % int(opts.parts) != int(opts.part):

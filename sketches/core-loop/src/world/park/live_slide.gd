@@ -3,7 +3,8 @@ extends Node3D
 # A curved slide whose surface moves (park file `hall_rows`, `live_slide`), for a ball that falls onto it: `at` is the
 # middle of its high edge, `heading_deg` the way it runs (0 is +z, positive turns toward -x), and the face bends from
 # `steep_deg` to `flat_deg` round a drum of `radius_m`, ending on the floor. The surface travels down it at `speed_mps`
-# with `grip`; a ball is moved by touching it and by nothing else. Below the face it is solid.
+# with `grip`, slantwise by `carry_deg` as slanted rollers carry a crate; a ball is moved by touching it and by nothing
+# else. Below the face it is solid.
 
 const STEP_DEG := 2.0
 const ACROSS_STEPS := 6
@@ -22,6 +23,8 @@ func build(row: Dictionary) -> void:
 	var face := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var skirt := PackedVector3Array()
+	var speed := float(row.speed_mps)
+	var slant := deg_to_rad(float(row.carry_deg))
 	var steps := ceili(rad_to_deg(steep - flat) / STEP_DEG)
 	for i in steps:
 		var a := lerpf(steep, flat, float(i) / float(steps))
@@ -34,14 +37,15 @@ func build(row: Dictionary) -> void:
 			_quad(face, high + side * l, low + side * l, low + side * r, high + side * r)
 			var from := Vector2((steep - a) * radius, l * side.length())
 			var to := Vector2((steep - b) * radius, r * side.length())
-			uvs.append_array([from, Vector2(to.x, from.y), to, from, to, Vector2(from.x, to.y)])
+			for uv: Vector2 in [from, Vector2(to.x, from.y), to, from, to, Vector2(from.x, to.y)]:
+				uvs.append(uv.rotated(-slant))
 		for edge: Vector3 in [-side, side]:
 			_quad(skirt, high + edge, low + edge, _floor(low + edge), _floor(high + edge))
 	var top := axle - ahead * radius * sin(steep) + Vector3.DOWN * radius * cos(steep)
 	_quad(skirt, top - side, top + side, _floor(top + side), _floor(top - side))
-	var speed := float(row.speed_mps)
 	var belt := _body(face, axle, float(row.grip))
-	belt.constant_angular_velocity = ahead.cross(Vector3.UP) * speed / radius
+	belt.constant_angular_velocity = ahead.cross(Vector3.UP) * speed * cos(slant) / radius
+	belt.constant_linear_velocity = ahead.cross(Vector3.UP) * speed * sin(slant)
 	_body(skirt, axle, SIDE_GRIP)
 	_strips = [{"faces": face, "uvs": uvs, "speed_mps": speed}, {"faces": skirt, "uvs": _blank(skirt.size()), "speed_mps": 0.0}]
 

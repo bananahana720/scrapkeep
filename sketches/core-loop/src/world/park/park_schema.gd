@@ -142,7 +142,7 @@ const LIVE_WALL_FIELDS := {"id": "s", "centre": "v2", "radius": "n", "foot_m": "
 	"runout_m": "n", "runout_height_m": "v2", "still_grip": "n", "bands": "a"}
 const BAND_FIELDS := {"bottom": "v2", "top": "v2", "speed_mps": "n", "grip": "n"}
 const LIVE_SLIDE_FIELDS := {"at": "v2", "heading_deg": "n", "across_m": "n", "radius_m": "n", "steep_deg": "n", "flat_deg": "n",
-	"speed_mps": "n", "grip": "n"}
+	"carry_deg": "n", "speed_mps": "n", "grip": "n"}
 const TURBINE_FIELDS := {"at": "v2", "floor_m": "n", "across_m": "n", "height_m": "n", "shaft_m": "n", "shaft_height_m": "n",
 	"blades": "n", "spin_rad_s": "n"}
 const JET_FIELDS := {"at": "v3", "size": "v3", "every_s": "n", "warn_s": "n", "live_s": "n", "first_s": "n", "wake_m": "n",
