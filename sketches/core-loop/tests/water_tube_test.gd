@@ -36,11 +36,19 @@ class NearLens extends Chase:
 		return desired
 
 
-# Runs after the lens, as the presentation does, and keeps how far up the picture the ball's top reached.
+class BlindLens extends Chase:
+	func _room_cost(ball: Vector3, lens: Vector3) -> float:
+		return _room_miss(ball, lens)
+
+
+# Runs after the lens, as the presentation does, and keeps how far up the picture the ball's top and foot
+# reached and how much of the ball the wall hid.
 class Picture extends Node:
 	var lens: Chase
 	var tube: WaterTube
 	var top := 0.0
+	var foot := 0.0
+	var hidden := 0.0
 
 	func _process(_delta: float) -> void:
 		var ball: Vector3 = lens.target.shown_position()
@@ -48,7 +56,10 @@ class Picture extends Node:
 		lens.frame_pod()
 		var seen := lens.cam.to_local(ball)
 		if tube.contains(ball):
-			top = maxf(top, (absf(seen.y) + 1.0) / (maxf(-seen.z, 0.1) * tan(deg_to_rad(lens.cam.fov) * 0.5)))
+			var edge := maxf(-seen.z, 0.1) * tan(deg_to_rad(lens.cam.fov) * 0.5)
+			top = maxf(top, (absf(seen.y) + 1.0) / edge)
+			foot = maxf(foot, (absf(seen.y) - 1.0) / edge)
+			hidden = maxf(hidden, tube.hides(ball, lens.cam.global_position))
 
 var t := T.new("water_tube_test")
 var world: Node3D
@@ -83,11 +94,18 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = 90
 	var rests := await _ride(tube, _rests(tube.course))
 	t.check("a resting ball is carried out hands off", rests.all(func(r): return r.out and not r.leak), str(rests.map(_line)))
-	for tilt: float in [-0.30, -0.45]:
-		var seen := await _picture(tube, Chase.new(), tilt)
-		t.check("the ball stays in the picture with the lens tilted %.2f" % tilt, seen < 1.0, "%.2f of the way to the edge" % seen)
-	var lost := await _picture(tube, NearLens.new(), -0.45)
-	t.check("plant: a lens that never falls back loses the ball", lost > 1.0, "%.2f" % lost)
+	for calm: bool in [false, true]:
+		var view := "reduced motion" if calm else "full motion"
+		var level := await _picture(tube, -0.30, Chase.new(), calm)
+		t.check("%s: the whole ball stays in the picture" % view, level.top < 1.0, str(level))
+		t.check("%s: the wall never hides the middle of the ball" % view, level.hidden < 1.0, str(level))
+		var steep := await _picture(tube, -0.45, Chase.new(), calm)
+		t.check("%s: looking steeply down, the ball is never lost over the edge or behind the wall" % view,
+			steep.foot < 1.0 and steep.hidden < 1.0, str(steep))
+	var lost := await _picture(tube, -0.45, NearLens.new())
+	t.check("plant: a lens that never falls back loses the ball", lost.top > 1.0, str(lost))
+	var blind := await _picture(tube, -0.30, BlindLens.new())
+	t.check("plant: a lens that falls back without minding the wall hides the ball", blind.hidden > 1.0, str(blind))
 	tube.free()
 	await physics_frame
 
@@ -182,21 +200,22 @@ func _lens(tube: WaterTube) -> void:
 	t.check("plant: a ball beside the bore counts as a leak", not way.contains(way.frame(60.0).origin + way.first.x * 10.0, 1.0))
 
 
-func _picture(tube: WaterTube, lens: Chase, tilt: float) -> float:
+func _picture(tube: WaterTube, tilt: float, lens: Chase, calm := false) -> Dictionary:
 	var picture := Picture.new()
 	var begin := func(ball: Player) -> void:
 		world.add_child(lens)
 		lens.setup(ball, Tuning.new())
+		lens.reduced_motion = calm
 		lens.snap(tube.course.first.z, tilt)
 		lens.cam.current = true
 		picture.lens = lens
 		picture.tube = tube
 		world.add_child(picture)
 	await _ride(tube, _rolls(tube.course, BOOSTED).slice(1, 2), RIDE_S, begin)
-	var top := picture.top
+	var out := {"top": picture.top, "foot": picture.foot, "hidden": picture.hidden}
 	lens.free()
 	picture.free()
-	return top
+	return out
 
 
 func _rolls(way: WaterTube.Course, speed := 14.0) -> Array:

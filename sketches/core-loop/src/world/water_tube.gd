@@ -47,6 +47,8 @@ const LENS_IN_M := 12.0
 const LENS_FLOOR_M := 1.7
 const LENS_BEHIND_M := 24.0
 const LENS_BESIDE_M := 30.0
+const SIGHT_AT := [0.35, 0.55, 0.7, 0.82, 0.92]
+const BALL_R := 1.0
 
 
 # The middle line and the oval around it. No nodes, so a worker thread can use it.
@@ -268,6 +270,19 @@ class Course extends RefCounted:
 		var back := _nearest(Vector2(at.y, at.z), size * room, up)
 		return frame(at.x) * (Basis(Vector3.BACK, twist(at.x)) * Vector3(back.x, back.y, 0.0) + Vector3(0.0, lift(at.x), 0.0))
 
+	# How far the wall reaches over a ball of radius `r` seen from `lens`: 0 clear of it, 1 over its
+	# middle, 2 over all of it and more the deeper it is behind the wall.
+	func hides(ball: Vector3, lens: Vector3, r: float) -> float:
+		var most := 0.0
+		for share: float in SIGHT_AT:
+			var at := locate(lens.lerp(ball, share))
+			if at.x < -mouth_m or at.x > total:
+				continue
+			var size := half(at.x)
+			var past := (Vector2(at.y / size.x, at.z / size.y).length() - 1.0) * minf(size.x, size.y)
+			most = maxf(most, past / (share * r) + 1.0)
+		return most
+
 	# The nearest point of an oval. A miss in height counts more than one to the side, because a
 	# picture is wider than it is tall.
 	static func _nearest(point: Vector2, size: Vector2, up: Vector2) -> Vector2:
@@ -421,6 +436,11 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 # How far down the tube a point is, 0 at the mouth and 1 at the lip.
 func along(point: Vector3) -> float:
 	return clampf((course.locate(point).x + course.mouth_m) / (course.total + course.mouth_m), 0.0, 1.0)
+
+
+# How much of the ball the wall hides from `lens`: 0 none, 1 up to its middle, 2 or more all of it.
+func hides(ball: Vector3, lens: Vector3) -> float:
+	return course.hides(ball, lens, BALL_R)
 
 
 # `calm` 1 draws the lens to the middle of the bore, 0 lets it use all the room.
