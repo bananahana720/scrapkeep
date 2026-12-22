@@ -7,6 +7,7 @@ const SHADER := preload("res://assets/ui/title/title_view.gdshader")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const DIR := "res://assets/ui/title/"
 const SHEETS := ["base", "lamp", "fire"]
@@ -91,9 +92,8 @@ func shade(middles: Array[Vector3]) -> void:
 func advance(delta: float, live: bool) -> void:
 	_clock += delta
 	var flare := sin(_clock * 11.3) * 0.45 + sin(_clock * 17.9 + 1.0) * 0.35 + sin(_clock * 5.1) * 0.2 if live else 0.0
-	var level := 1.0 + FLICKER * flare
-	_fire.light_energy = _fire_energy * level
-	_picture.set_shader_parameter("fire_level", level)
+	_fire.light_energy = FlashGuard.spike(_fire_energy, _fire_energy * (1.0 + FLICKER * flare))
+	_picture.set_shader_parameter("fire_level", _fire.light_energy / _fire_energy)
 
 
 func _light() -> void:
