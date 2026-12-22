@@ -263,7 +263,9 @@ func _queue_extras(stage: int, map_id: String, m) -> void:
 			var fdata := Secrets.find_entry(String(fspec["find"]))
 			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
 				ctx.codex.declare(fdata["codex"])
-			queued.append({"d2": fat.distance_squared_to(spawn_at), "spec": {"id": fid, "device": "cracked_cache", "at": fat, "face": fspec["face"]}, "relic_only": false, "world_find": fspec})
+			var fspec_entry := {"id": fid, "device": "cracked_cache", "at": fat, "face": fspec["face"]}
+			Secrets.copy_front(fspec_entry, fspec)
+			queued.append({"d2": fat.distance_squared_to(spawn_at), "spec": fspec_entry, "relic_only": false, "world_find": fspec})
 		var contract_anchor := Interactables.relic_spot_for(map_id)
 		if contract_anchor != Vector2.INF:
 			var contract_at := contract_anchor + Vector2(-48.0, 0.0)
@@ -440,7 +442,9 @@ func _place_park_extras(stage: int) -> void:
 			var fid := "find_" + String(fspec["find"])
 			if _owned.any(func(d): return is_instance_valid(d) and d.id == fid):
 				continue
-			var d := _spawn_device_on_ground(stage, {"id": fid, "device": "cracked_cache", "at": fspec["at"], "face": fspec["face"]})
+			var fspec_entry := {"id": fid, "device": "cracked_cache", "at": fspec["at"], "face": fspec["face"]}
+			Secrets.copy_front(fspec_entry, fspec)
+			var d := _spawn_device_on_ground(stage, fspec_entry)
 			d.set_meta("world_find", fspec)
 			var fdata := Secrets.find_entry(String(fspec["find"]))
 			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:

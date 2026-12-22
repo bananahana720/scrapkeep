@@ -46341,6 +46341,39 @@
    }
   },
   {
+   "id": "barred_window",
+   "path": "res://assets/models/world_one/barred_window.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret fronts (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/secret_fronts_extra.py",
+    "note": "Riveted wrought-iron bar grate front (6x6x0.4 m) for w1_pump_hut."
+   }
+  },
+  {
+   "id": "barred_window_broken",
+   "path": "res://assets/models/world_one/barred_window_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret fronts (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/secret_fronts_extra.py",
+    "note": "Bent-out broken state for barred_window."
+   }
+  },
+  {
+   "id": "barred_window_loose",
+   "path": "res://assets/models/world_one/barred_window_loose.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Secret fronts (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/secret_fronts_extra.py",
+    "note": "Loose broken bar debris for barred_window."
+   }
+  },
+  {
    "id": "bay_kit",
    "path": "res://assets/models/world_one/bay_kit.glb",
    "class": "prop",
@@ -52342,6 +52375,235 @@
    "exception_why": "One riveted gate panel, one draw, readable from both faces at 10 to 12 m wide. Limits asserted by the recipe."
   },
   {
+   "id": "vault_shutter",
+   "path": "res://assets/models/world_one/vault_shutter.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret fronts (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/secret_fronts_extra.py",
+    "note": "Ribbed steel and teal vault shutter front (5.6x6x0.5 m) for w1_pier."
+   }
+  },
+  {
+   "id": "vault_shutter_broken",
+   "path": "res://assets/models/world_one/vault_shutter_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret fronts (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/secret_fronts_extra.py",
+    "note": "Rolled-up broken state for vault_shutter."
+   }
+  },
+  {
+   "id": "vault_shutter_loose",
+   "path": "res://assets/models/world_one/vault_shutter_loose.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Secret fronts (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/secret_fronts_extra.py",
+    "note": "Loose teal shutter slat debris for vault_shutter."
+   }
+  },
+  {
+   "id": "w1_fin_cave",
+   "path": "res://assets/models/world_one/w1_fin_cave.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing fin cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside canal_timber and sluice_iron",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_fin_cave.py",
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/namaqualand_cliff_02",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Tall sandstone fin cave (sheer left flank, two-step broken crest): opening 8.2x8.1 m, room 11.6x7.6x8.2 m, world_rock + world_rock_loose cover VC (COLOR_0 only: R=dust, G=wet, B=varnish), canal_timber, sluice_iron. Fits brick_infill."
+   }
+  },
+  {
+   "id": "w1_fin_cave_far",
+   "path": "res://assets/models/world_one/w1_fin_cave_far.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing fin cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside timber and iron",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_fin_cave.py",
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/namaqualand_cliff_02",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Far LOD (<=1,000 tris) for w1_fin_cave."
+   }
+  },
+  {
+   "id": "w1_fin_cave_mid",
+   "path": "res://assets/models/world_one/w1_fin_cave_mid.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing fin cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside timber and iron",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_fin_cave.py",
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/namaqualand_cliff_02",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Mid LOD (<=4,000 tris) for w1_fin_cave."
+   }
+  },
+  {
+   "id": "w1_fin_cave_solid",
+   "path": "res://assets/models/world_one/w1_fin_cave_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_fin_cave.py",
+    "solid_box": [
+     20.6,
+     16.1,
+     15.3
+    ],
+    "note": "Simple closed collision proxy for w1_fin_cave matching opening (8.2x8.1), room (11.6x7.6x8.2), and flat floor y=0."
+   }
+  },
+  {
+   "id": "w1_pier",
+   "path": "res://assets/models/world_one/w1_pier.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_pier.py",
+    "solid_box": [
+     15.59,
+     15.15,
+     10.74
+    ],
+    "note": "Collapsed concrete bridge pier foot with torn rebar: opening 5.8x6.1 m, room 8x6.5x7 m, dam_concrete, canal_timber, sluice_iron. Fits vault_shutter."
+   }
+  },
+  {
+   "id": "w1_pier_far",
+   "path": "res://assets/models/world_one/w1_pier_far.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_pier.py",
+    "note": "Far LOD (<=1,000 tris) for w1_pier."
+   }
+  },
+  {
+   "id": "w1_pier_mid",
+   "path": "res://assets/models/world_one/w1_pier_mid.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_pier.py",
+    "note": "Mid LOD (<=4,000 tris) for w1_pier."
+   }
+  },
+  {
+   "id": "w1_pier_solid",
+   "path": "res://assets/models/world_one/w1_pier_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_pier.py",
+    "solid_box": [
+     11.2,
+     13.5,
+     9.6
+    ],
+    "note": "Simple closed collision proxy for w1_pier matching opening (5.8x6.1), room (8x6.5x7), and flat floor y=0."
+   }
+  },
+  {
+   "id": "w1_pump_hut",
+   "path": "res://assets/models/world_one/w1_pump_hut.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_pump_hut.py",
+    "solid_box": [
+     15.65,
+     13.67,
+     11.15
+    ],
+    "note": "Flood-tilted concrete pump house (6 deg lean, level floor y=0): opening 6.2x6.1 m, room 9x6.5x8 m, dam_concrete, canal_timber, sluice_iron. Fits barred_window and gate_boards."
+   }
+  },
+  {
+   "id": "w1_pump_hut_far",
+   "path": "res://assets/models/world_one/w1_pump_hut_far.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_pump_hut.py",
+    "note": "Far LOD (<=1,000 tris) for w1_pump_hut."
+   }
+  },
+  {
+   "id": "w1_pump_hut_mid",
+   "path": "res://assets/models/world_one/w1_pump_hut_mid.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_pump_hut.py",
+    "note": "Mid LOD (<=4,000 tris) for w1_pump_hut."
+   }
+  },
+  {
+   "id": "w1_pump_hut_solid",
+   "path": "res://assets/models/world_one/w1_pump_hut_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/w1_pump_hut.py",
+    "solid_box": [
+     11.6,
+     10.8,
+     10.8
+    ],
+    "note": "Simple closed collision proxy for w1_pump_hut matching opening (6.2x6.1), room (9x6.5x8), and flat floor y=0."
+   }
+  },
+  {
    "id": "wasteway_log",
    "path": "res://assets/models/world_one/wasteway_log.glb",
    "class": "prop",
@@ -53745,6 +54007,28 @@
    "exception_why": "Base (5 mats: ash_spar/ash_beam/ash_planks/cast_bronze/canvas) + separate Threads node (canvas + ash_beam lease rods) = 7 draws."
   },
   {
+   "id": "iron_hatch",
+   "path": "res://assets/models/world_three/iron_hatch.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret fronts (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/secret_fronts_extra.py",
+    "note": "Hinged cast-bronze and iron hatch front (5.6x5.6x0.5 m, closed) for w3_hollow_stone."
+   }
+  },
+  {
+   "id": "iron_hatch_broken",
+   "path": "res://assets/models/world_three/iron_hatch_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret fronts (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/secret_fronts_extra.py",
+    "note": "Hinged open state (78 deg) for iron_hatch."
+   }
+  },
+  {
    "id": "isle_cage_rope",
    "path": "res://assets/models/world_three/isle_cage_rope.glb",
    "class": "prop",
@@ -53980,6 +54264,96 @@
     "draws": 6
    },
    "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
+  },
+  {
+   "id": "w3_hollow_stone",
+   "path": "res://assets/models/world_three/w3_hollow_stone.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing wind-worn arch (world_rock) plus separate loose foot boulders (world_rock_loose) alongside ash_beam and cast_bronze",
+   "provenance": {
+    "recipe": "tools/blender/world_three/w3_hollow_stone.py",
+    "solid_box": [
+     28.43,
+     21.07,
+     20.58
+    ],
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Wind-worn rock arch hollow: opening 5.8x5.8 m, room 9x6.5x7 m, world_rock + world_rock_loose cover VC (COLOR_0 only), ash_beam, cast_bronze. Fits iron_hatch."
+   }
+  },
+  {
+   "id": "w3_hollow_stone_far",
+   "path": "res://assets/models/world_three/w3_hollow_stone_far.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing wind-worn arch (world_rock) plus separate loose foot boulders (world_rock_loose) alongside ash and bronze",
+   "provenance": {
+    "recipe": "tools/blender/world_three/w3_hollow_stone.py",
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Far LOD (<=1,000 tris) for w3_hollow_stone."
+   }
+  },
+  {
+   "id": "w3_hollow_stone_mid",
+   "path": "res://assets/models/world_three/w3_hollow_stone_mid.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing wind-worn arch (world_rock) plus separate loose foot boulders (world_rock_loose) alongside ash and bronze",
+   "provenance": {
+    "recipe": "tools/blender/world_three/w3_hollow_stone.py",
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Mid LOD (<=4,000 tris) for w3_hollow_stone."
+   }
+  },
+  {
+   "id": "w3_hollow_stone_solid",
+   "path": "res://assets/models/world_three/w3_hollow_stone_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/w3_hollow_stone.py",
+    "solid_box": [
+     14.9,
+     12.5,
+     12.55
+    ],
+    "note": "Simple closed collision proxy for w3_hollow_stone matching opening (5.8x5.8), room (9x6.5x7), and flat floor y=0."
+   }
   },
   {
    "id": "bc_floor_bulged",
@@ -55085,6 +55459,165 @@
    "provenance": {
     "recipe": "tools/blender/world_two/sink_tube.py",
     "note": "Open riveted iron rib hugging strictly outside (4.0, 8.0) oval bore (min normalized oval 1.005). Origin oval center."
+   }
+  },
+  {
+   "id": "w2_adit",
+   "path": "res://assets/models/world_two/w2_adit.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside w2_timber_beam and sluice_iron",
+   "provenance": {
+    "recipe": "tools/blender/world_two/w2_adit.py",
+    "solid_box": [
+     40.45,
+     21.79,
+     30.92
+    ],
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/namaqualand_cliff_02",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Old mine mouth: opening 10.3x8.1 m, room 13x8.3x10.2 m, rails at +-1.094 m pit_ore_cart gauge, world_rock + world_rock_loose cover VC (COLOR_0 only: R=dust, G=wet, B=varnish), w2_timber_beam, sluice_iron. Fits crust_wall and plank_dam."
+   }
+  },
+  {
+   "id": "w2_adit_far",
+   "path": "res://assets/models/world_two/w2_adit_far.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside timber and iron",
+   "provenance": {
+    "recipe": "tools/blender/world_two/w2_adit.py",
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/namaqualand_cliff_02",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Far LOD (<=1,000 tris) for w2_adit."
+   }
+  },
+  {
+   "id": "w2_adit_mid",
+   "path": "res://assets/models/world_two/w2_adit_mid.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing cliff (world_rock) plus separate loose foot boulders (world_rock_loose) alongside timber and iron",
+   "provenance": {
+    "recipe": "tools/blender/world_two/w2_adit.py",
+    "sources": [
+     "https://polyhaven.com/a/namaqualand_cliff_01",
+     "https://polyhaven.com/a/namaqualand_cliff_02",
+     "https://polyhaven.com/a/mountainside",
+     "https://polyhaven.com/a/namaqualand_boulder_03",
+     "https://polyhaven.com/a/namaqualand_boulder_04",
+     "https://polyhaven.com/a/boulder_01"
+    ],
+    "licence": "CC0 1.0 Universal (Poly Haven)",
+    "note": "Mid LOD (<=4,000 tris) for w2_adit."
+   }
+  },
+  {
+   "id": "w2_adit_solid",
+   "path": "res://assets/models/world_two/w2_adit_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/w2_adit.py",
+    "solid_box": [
+     26.0,
+     15.8,
+     18.0
+    ],
+    "note": "Simple closed collision proxy for w2_adit matching opening (10.3x8.1), room (13x8.3x10.5), and flat floor y=0."
+   }
+  },
+  {
+   "id": "w2_column_nook",
+   "path": "res://assets/models/world_two/w2_column_nook.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing basalt columns (world_rock) plus fallen hex columns (world_rock_loose) alongside w2_timber_beam and sluice_iron",
+   "provenance": {
+    "recipe": "tools/blender/world_two/w2_column_nook.py",
+    "solid_box": [
+     16.6,
+     14.97,
+     16.66
+    ],
+    "note": "Basalt column hollow with staggered irregular widths (0.6-1.4 m) and fallen hex prisms (world_rock_loose): opening 6.3x5.2 m, room 9x6x8 m, COLOR_0 cover VC, w2_timber_beam, sluice_iron. Fits caisson_plate."
+   }
+  },
+  {
+   "id": "w2_column_nook_far",
+   "path": "res://assets/models/world_two/w2_column_nook_far.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing basalt columns (world_rock) plus fallen hex columns (world_rock_loose) alongside timber and iron",
+   "provenance": {
+    "recipe": "tools/blender/world_two/w2_column_nook.py",
+    "note": "Far LOD (<=1,000 tris) for w2_column_nook."
+   }
+  },
+  {
+   "id": "w2_column_nook_mid",
+   "path": "res://assets/models/world_two/w2_column_nook_mid.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "standing basalt columns (world_rock) plus fallen hex columns (world_rock_loose) alongside timber and iron",
+   "provenance": {
+    "recipe": "tools/blender/world_two/w2_column_nook.py",
+    "note": "Mid LOD (<=4,000 tris) for w2_column_nook."
+   }
+  },
+  {
+   "id": "w2_column_nook_solid",
+   "path": "res://assets/models/world_two/w2_column_nook_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Secret housings (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/w2_column_nook.py",
+    "solid_box": [
+     14.5,
+     13.0,
+     13.0
+    ],
+    "note": "Simple closed collision proxy for w2_column_nook matching opening (6.3x5.2), room (9x6x8), and flat floor y=0."
    }
   },
   {
@@ -57249,6 +57782,9 @@
   "barge_fenders",
   "barge_skin",
   "barge_skin_rusted-salvaged-plate.webp",
+  "barred_window",
+  "barred_window_broken",
+  "barred_window_loose",
   "bay_kit",
   "bc_floor_bulged",
   "bc_floor_bulged_b",
@@ -58995,6 +59531,8 @@
   "intake_petal",
   "intake_spine_segment",
   "intake_throat",
+  "iron_hatch",
+  "iron_hatch_broken",
   "island_large",
   "island_large_sandstone-strata.webp",
   "island_medium",
@@ -59857,6 +60395,9 @@
   "valve_wheel_mount",
   "valve_wheel_wheel",
   "vault_clips",
+  "vault_shutter",
+  "vault_shutter_broken",
+  "vault_shutter_loose",
   "viga_pivot",
   "viga_pivot_detail1",
   "viga_pivot_detail2",
@@ -59892,9 +60433,21 @@
   "w1_drift_c_lod1",
   "w1_drift_c_lod2",
   "w1_drift_wood_albedo",
+  "w1_fin_cave",
+  "w1_fin_cave_far",
+  "w1_fin_cave_mid",
+  "w1_fin_cave_solid",
   "w1_mooring_rope_albedo.png",
   "w1_mooring_rope_normal.png",
   "w1_mooring_rope_roughness.png",
+  "w1_pier",
+  "w1_pier_far",
+  "w1_pier_mid",
+  "w1_pier_solid",
+  "w1_pump_hut",
+  "w1_pump_hut_far",
+  "w1_pump_hut_mid",
+  "w1_pump_hut_solid",
   "w1_scrap_angle",
   "w1_scrap_angle_lod1",
   "w1_scrap_angle_lod2",
@@ -59961,6 +60514,10 @@
   "w1_window_glass_albedo.png",
   "w1_window_glass_normal.png",
   "w1_window_glass_roughness.png",
+  "w2_adit",
+  "w2_adit_far",
+  "w2_adit_mid",
+  "w2_adit_solid",
   "w2_basalt_columns_albedo.png",
   "w2_basalt_columns_normal.png",
   "w2_basalt_columns_roughness.png",
@@ -59995,6 +60552,10 @@
   "w2_column_d_lod1",
   "w2_column_d_lod2",
   "w2_column_d_solid",
+  "w2_column_nook",
+  "w2_column_nook_far",
+  "w2_column_nook_mid",
+  "w2_column_nook_solid",
   "w2_dig_bore_thumper",
   "w2_scrap_chain",
   "w2_scrap_chain_lod1",
@@ -60042,6 +60603,10 @@
   "w3_cast_bronze_normal.png",
   "w3_cast_bronze_roughness.png",
   "w3_highdraft_wind_pylon",
+  "w3_hollow_stone",
+  "w3_hollow_stone_far",
+  "w3_hollow_stone_mid",
+  "w3_hollow_stone_solid",
   "w3_scrap_block",
   "w3_scrap_block_lod1",
   "w3_scrap_block_lod2",
