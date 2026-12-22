@@ -3056,6 +3056,17 @@
    }
   },
   {
+   "id": "ball_sable",
+   "path": "res://assets/models/ball_sable.glb",
+   "class": "shell",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd BALL (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/ball.py",
+    "note": "67620 triangles, 59598 vertices and 10 draws against the shell class at 11000, 11600 and 10: it needs lower levels of detail or a decided exception before it can ship"
+   }
+  },
+  {
    "id": "barge",
    "path": "res://assets/models/barge.glb",
    "class": "landmark",
@@ -45992,6 +46003,17 @@
    "accepted": true
   },
   {
+   "id": "pilot_sable_craft",
+   "path": "res://assets/models/pilot_sable_craft.glb",
+   "class": "pilot",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd PILOT (only behind --ball-look=forged; no player sees it until the look is approved)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "note": "35676 triangles, 29023 vertices and 6 draws against the pilot class at 12000, 8100 and 5: it needs lower levels of detail or a decided exception before it can ship"
+   }
+  },
+  {
    "id": "pilot_tally_anim",
    "path": "res://assets/models/pilot_tally_anim.glb",
    "class": "pilot",
@@ -59449,6 +59471,79 @@
    }
   },
   {
+   "id": "craft_metal_d.webp",
+   "path": "res://assets/textures/characters/craft_metal_d.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd DETAIL",
+   "provenance": {
+    "source": "assets/textures/characters/characters.LICENSE.txt (Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "craft_metal_n.webp",
+   "path": "res://assets/textures/characters/craft_metal_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/craft_ball.gd DETAIL_NORMAL",
+   "provenance": {
+    "source": "assets/textures/characters/characters.LICENSE.txt (Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_fur_c.webp",
+   "path": "res://assets/textures/characters/sable_fur_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py"
+   }
+  },
+  {
+   "id": "sable_fur_f.webp",
+   "path": "res://assets/textures/characters/sable_fur_f.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py"
+   }
+  },
+  {
+   "id": "sable_gear_c.webp",
+   "path": "res://assets/textures/characters/sable_gear_c.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_gear_m.webp",
+   "path": "res://assets/textures/characters/sable_gear_m.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
+   "id": "sable_gear_n.webp",
+   "path": "res://assets/textures/characters/sable_gear_n.webp",
+   "class": "texture",
+   "ships": false,
+   "loader": "src/presentation/craft_ball.gd ART (only behind --ball-look=forged)",
+   "provenance": {
+    "recipe": "tools/blender/pilots/sable.py",
+    "source": "assets/textures/characters/characters.LICENSE.txt (grain from Poly Haven, CC0)"
+   }
+  },
+  {
    "id": "combat_floor_apron_detail.png",
    "path": "res://assets/textures/craft/combat_floor_apron_detail.png",
    "class": "texture",
@@ -61240,6 +61335,7 @@
   "ball_look_cutaway_c5",
   "ball_look_cutaway_cockpit",
   "ball_look_gyro",
+  "ball_sable",
   "ballast_heavy_clips",
   "barge",
   "barge_detail1",
@@ -61472,6 +61568,8 @@
   "cracked_cache",
   "cracked_plate",
   "cracked_plate_broken",
+  "craft_metal_d.webp",
+  "craft_metal_n.webp",
   "crate_icon_sheet",
   "crater_ending",
   "crater_ending_detail1",
@@ -63686,6 +63784,7 @@
   "pilot_ratchet_wheel",
   "pilot_rivet_anim_tripo",
   "pilot_sable_anim_tripo",
+  "pilot_sable_craft",
   "pilot_semaphore_flag",
   "pilot_spool_drum",
   "pilot_tally_anim",
@@ -63877,6 +63976,11 @@
   "rogue_gate_crane",
   "rogue_haul_skip",
   "rubble_cluster",
+  "sable_fur_c.webp",
+  "sable_fur_f.webp",
+  "sable_gear_c.webp",
+  "sable_gear_m.webp",
+  "sable_gear_n.webp",
   "sable_stake",
   "salvage_corrosive_brine_mask.png",
   "salvage_heroes_sheet.jpg",
@@ -64323,6 +64427,15 @@
   "w3_hollow_stone_far",
   "w3_hollow_stone_mid",
   "w3_hollow_stone_solid",
+  "w3_lightning_hut",
+  "w3_lightning_hut_lod1",
+  "w3_lightning_hut_lod2",
+  "w3_net_frame",
+  "w3_net_frame_lod1",
+  "w3_net_frame_lod2",
+  "w3_rope_walk",
+  "w3_rope_walk_lod1",
+  "w3_rope_walk_lod2",
   "w3_scrap_block",
   "w3_scrap_block_lod1",
   "w3_scrap_block_lod2",
@@ -64357,15 +64470,6 @@
   "w3_stone_b",
   "w3_stone_b_lod1",
   "w3_stone_b_lod2",
-  "w3_lightning_hut",
-  "w3_lightning_hut_lod1",
-  "w3_lightning_hut_lod2",
-  "w3_net_frame",
-  "w3_net_frame_lod1",
-  "w3_net_frame_lod2",
-  "w3_rope_walk",
-  "w3_rope_walk_lod1",
-  "w3_rope_walk_lod2",
   "w3_tarred_rope_albedo.png",
   "w3_tarred_rope_normal.png",
   "w3_tarred_rope_roughness.png",
