@@ -9,6 +9,7 @@ const CHARGE_REACH := 1.5
 const CHARGE_RIM_CLEAR := 1.0
 const CHARGE_MIN_LANE := 4.0
 const PICKUP_HULL_MARGIN := 0.25
+const PICKUP_PATH := "res://assets/models/bosses/boss_pickup.glb"
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -135,6 +136,9 @@ func _schedule_arena(stage: int) -> void:
 		return
 	var row: Dictionary = ctx.flow.boss_row(ctx.stages.world_of(stage))
 	if row.get("built", false) and row.get("script", "") == ctx.flow.SCENE_BOSS:
+		if (_pickup_mesh == null and ResourceLoader.exists(PICKUP_PATH)
+			and ResourceLoader.load_threaded_get_status(PICKUP_PATH) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE):
+			ResourceLoader.load_threaded_request(PICKUP_PATH)
 		# The crest changes stage in physics, before this frame's _process.
 		_arrival_frame = Engine.get_frames_drawn()
 		set_process(true)
@@ -158,9 +162,13 @@ func _drop_preparation() -> void:
 func _process(_delta: float) -> void:
 	if active() or not ctx.flow.in_stage() or ctx.flow.calm() or Engine.get_frames_drawn() == _arrival_frame:
 		return
+	# A short run through the Flume may end before the last ship sample.
+	if _pickup_mesh == null and ResourceLoader.load_threaded_get_status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_ensure_pickup_assets()
+		return
 	if ctx.stages.is_world_last(ctx.run.stage):
 		prepare_arena_frame()
-	elif Requisition.warm(true):
+	elif Requisition.warm(true) and _pickup_mesh != null:
 		# Prepare individual meshes here. Assembly waits for the last park.
 		set_process(false)
 
@@ -189,8 +197,8 @@ func prepare_arena_frame() -> void:
 	# combat groups and the arena's event bindings off the tree until entry.
 	for i in 12:
 		if _surfaces.is_empty():
-			_ensure_pickup_assets()
-			set_process(false)
+			if _pickup_mesh != null:
+				set_process(false)
 			return
 		var source := _surfaces.pop_back() as GeometryInstance3D
 		if source is MeshInstance3D and source.mesh != null:
@@ -883,7 +891,11 @@ func _place_pickup(at: Vector3, value: int, source: String) -> void:
 
 func _ensure_pickup_assets() -> void:
 	if _pickup_mesh == null:
-		var packed := load("res://assets/models/bosses/boss_pickup.glb") as PackedScene
+		var packed: PackedScene
+		if ResourceLoader.load_threaded_get_status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			packed = ResourceLoader.load_threaded_get(PICKUP_PATH) as PackedScene
+		elif ResourceLoader.exists(PICKUP_PATH):
+			packed = load(PICKUP_PATH) as PackedScene
 		var scene := packed.instantiate() if packed != null else null
 		var part := scene.find_child("ScrapChunk", true, false) as MeshInstance3D if scene != null else null
 		if part != null and part.mesh != null and part.mesh.get_surface_count() == 1:
