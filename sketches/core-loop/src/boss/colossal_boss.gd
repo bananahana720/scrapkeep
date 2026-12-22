@@ -107,6 +107,11 @@ func exit_arena() -> void:
 		state = IDLE
 
 
+# The next run has not beaten this boss.
+func forget_run() -> void:
+	state = IDLE
+
+
 func _physics_process(delta: float) -> void:
 	if active():
 		clock += delta
