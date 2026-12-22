@@ -3,6 +3,7 @@ extends RefCounted
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -1258,6 +1259,7 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
 	_launch_beacons(root, map, ground)
 	_canopy_rigging(root, map, ground)
+	_crown_secrets_and_trace(root, state, map, ground)
 	_tramways(root, state, map, ground, dress)
 	_rods(root, state, map, ground, dress)
 	_kite_rings(root, state)
@@ -1269,6 +1271,259 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 const HD_DIR := "res://assets/models/world_three/"
 const HD_TILE_M := 20.0
 const HD_MIN_LINE_CLEAR_M := 14.0
+
+
+static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: Callable) -> void:
+	if not ("park" in map) or not (map.park is Dictionary):
+		return
+	var rows: Array = (map.park as Dictionary).get("park_rows", [])
+	var has_bowl := false
+	for r: Dictionary in rows:
+		if String(r.get("id", "")) == "crown_bowl":
+			has_bowl = true
+			break
+	if not has_bowl:
+		return
+	_build_deaf_needle(parent, map, ground)
+	_build_under_edge_ledge(parent, state, map, ground)
+	_build_storm_shelter(parent, state, map, ground)
+	_build_runner_trace(parent, map, ground)
+
+
+# Secret 1: The Deaf Needle (54, -500) — silent leaning hollow needle with cracked amber seam.
+static func _build_deaf_needle(parent: Node3D, map, ground: Callable) -> void:
+	var at := Vector2(54.0, -500.0)
+	var by: float = _height(ground, map, at.x, at.y)
+	var holder := Node3D.new()
+	holder.name = "SecretDeafNeedle"
+	holder.position = Vector3(at.x, by - 0.4, at.y)
+	holder.rotation = Vector3(0.0, deg_to_rad(-28.0), deg_to_rad(-7.0))
+	parent.add_child(holder)
+	var glb := HD_DIR + "hd_needle.glb"
+	if ResourceLoader.exists(glb):
+		var sc := (load(glb) as PackedScene).instantiate() as Node3D
+		sc.name = "HollowNeedleBody"
+		for m in sc.find_children("*", "GeometryInstance3D", true, false):
+			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(sc)
+	# Cracked hollow seam rising cleanly above the find crate (distinct from blue flickering live needles).
+	var seam := MeshInstance3D.new()
+	seam.name = "HollowCrackSeam"
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.65, 11.5, 2.2)
+	seam.mesh = sm
+	seam.position = Vector3(0.0, 10.5, 0.0)
+	var seam_mat := StandardMaterial3D.new()
+	seam_mat.albedo_color = Color(0.95, 0.58, 0.18)
+	seam_mat.emission_enabled = true
+	seam_mat.emission = Color(1.0, 0.62, 0.18)
+	seam_mat.emission_energy_multiplier = 2.0
+	seam_mat.roughness = 0.65
+	seam.material_override = seam_mat
+	seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(seam)
+
+
+# Secret 2: Ledge Under the Edge (-20, -338) — blinking radio lamp visible beneath thrower 1's arc.
+static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Callable) -> void:
+	var lip_y: float = _height(ground, map, -20.0, -329.0)
+	var shelf_pos := Vector3(-20.0, lip_y - 11.5, -338.0)
+	var holder := Node3D.new()
+	holder.name = "SecretUnderEdgeLedge"
+	holder.position = shelf_pos
+	parent.add_child(holder)
+	# Small timber-and-canvas shelf hung by two taut cables to the Yard lip above.
+	var deck := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(9.0, 0.9, 6.5)
+	deck.mesh = dm
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.36, 0.28, 0.20)
+	dmat.roughness = 0.88
+	deck.material_override = dmat
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(deck)
+	var box := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.8, 2.2, 2.0)
+	box.mesh = bm
+	box.position = Vector3(0.0, 1.55, 0.0)
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.24, 0.34, 0.38)
+	bmat.roughness = 0.65
+	bmat.metallic = 0.35
+	box.material_override = bmat
+	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(box)
+	# Tall aerial pole + blinking red-amber radio lamp.
+	var pole := MeshInstance3D.new()
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.14
+	pm.bottom_radius = 0.18
+	pm.height = 8.5
+	pole.mesh = pm
+	pole.position = Vector3(0.0, 6.6, 0.0)
+	pole.material_override = bmat
+	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(pole)
+	var lamp := MeshInstance3D.new()
+	lamp.name = "BlinkingRadioLamp"
+	var lm := SphereMesh.new()
+	lm.radius = 1.15
+	lm.height = 2.3
+	lamp.mesh = lm
+	lamp.position = Vector3(0.0, 11.1, 0.0)
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(1.0, 0.32, 0.14)
+	lmat.emission_enabled = true
+	lmat.emission = Color(1.0, 0.35, 0.12)
+	lmat.emission_energy_multiplier = 4.2
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lamp.material_override = lmat
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(lamp)
+	# Two suspension cables tying shelf to the Yard south lip.
+	var cables: Array[Transform3D] = [
+		_rope_xf(Vector3(-3.8, 0.4, 2.8), Vector3(-3.8, 12.2, 8.8), 0.18),
+		_rope_xf(Vector3(3.8, 0.4, 2.8), Vector3(3.8, 12.2, 8.8), 0.18),
+	]
+	var cm := BoxMesh.new()
+	cm.size = Vector3.ONE
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = ROPE_COLOUR
+	_add_mm(holder, "LedgeCables", cm, cmat, cables)
+	if state != null and "secret_lamp_mat" in state:
+		state.secret_lamp_mat = lmat
+
+
+# Secret 3: Storm Shelter (112, 520) — 4x5 m bolted shelter frame + wind-banging door + warm interior lamp.
+static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Callable) -> void:
+	var at := Vector2(112.0, 520.0)
+	var by: float = _height(ground, map, at.x, at.y)
+	var holder := Node3D.new()
+	holder.name = "SecretStormShelter"
+	var to_spire := Vector2(-at.x, 470.0 - at.y).normalized()
+	# Seat the hinged banging door proud (+7.2 m) on the spire-facing front of the shelter box so it reads from the summit bowl.
+	var front := at + to_spire * 7.2
+	holder.position = Vector3(front.x, by - 0.35, front.y)
+	holder.rotation.y = atan2(to_spire.x, to_spire.y)
+	parent.add_child(holder)
+	var frame_mat := StandardMaterial3D.new()
+	frame_mat.albedo_color = Color(0.24, 0.27, 0.28)
+	frame_mat.roughness = 0.72
+	frame_mat.metallic = 0.45
+	# Back box / shelter recess (4 m wide x 5 m tall).
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(4.6, 5.4, 2.8)
+	body.mesh = bm
+	body.position = Vector3(0.0, 2.7, -1.4)
+	body.material_override = frame_mat
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(body)
+	# Warm glowing amber doorway revealed every time the wind bangs the door open.
+	var glow := MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(3.6, 4.6, 0.2)
+	glow.mesh = gm
+	glow.position = Vector3(0.0, 2.35, 0.02)
+	var gmat := StandardMaterial3D.new()
+	gmat.albedo_color = Color(1.0, 0.72, 0.32)
+	gmat.emission_enabled = true
+	gmat.emission = Color(1.0, 0.68, 0.22)
+	gmat.emission_energy_multiplier = 3.2
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.material_override = gmat
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(glow)
+	# Hinged door pivoting along the left jamb.
+	var hinge := Node3D.new()
+	hinge.name = "ShelterDoorHinge"
+	hinge.position = Vector3(-1.95, 0.0, 0.14)
+	holder.add_child(hinge)
+	var door := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(3.9, 4.9, 0.28)
+	door.mesh = dm
+	door.position = Vector3(1.95, 2.45, 0.0)
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.56, 0.34, 0.20)
+	dmat.roughness = 0.78
+	door.material_override = dmat
+	door.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hinge.add_child(door)
+	# Soft spatial clank sound when door bangs shut (reuse SfxBank synthesized stream).
+	var stream: AudioStreamWAV = SfxBank.stream("dock_click")
+	var clank: AudioStreamPlayer3D = null
+	if stream != null:
+		clank = AudioStreamPlayer3D.new()
+		clank.name = "ShelterBangSound"
+		clank.stream = stream
+		clank.bus = "SFX"
+		clank.volume_db = -6.0
+		clank.unit_size = 18.0
+		clank.max_distance = 75.0
+		holder.add_child(clank)
+	if state != null and "shelter_hinge" in state:
+		state.shelter_hinge = hinge
+		state.shelter_clank = clank
+
+
+# The runner's trace: 1.8 m (one ball wide) wobble-free scorch line from needle -> thrower,
+# and sweeping past all three summit perches straight up to the spire foot (1 draw call).
+static func _build_runner_trace(parent: Node3D, map, ground: Callable) -> void:
+	var paths := [
+		[Vector2(-14.0, -535.0), Vector2(0.0, -437.0)],
+		[Vector2(14.0, -172.0), Vector2(0.0, -77.0)],
+		[Vector2(-14.0, 138.0), Vector2(0.0, 233.0)],
+		[Vector2(0.0, 412.0), Vector2(0.0, 515.0), Vector2(39.0, 447.5), Vector2(-39.0, 447.5), Vector2(0.0, 470.0)],
+	]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_w := 0.9
+	var lift := 0.14
+	for pts: Array in paths:
+		for seg_i in pts.size() - 1:
+			var a: Vector2 = pts[seg_i]
+			var b: Vector2 = pts[seg_i + 1]
+			var dir2 := (b - a).normalized()
+			var side2 := Vector2(-dir2.y, dir2.x) * half_w
+			var steps := maxi(4, int(ceil(a.distance_to(b) / 6.0)))
+			for k in steps:
+				var t0 := float(k) / float(steps)
+				var t1 := float(k + 1) / float(steps)
+				var p0 := a.lerp(b, t0)
+				var p1 := a.lerp(b, t1)
+				var l0 := Vector3(p0.x - side2.x, _height(ground, map, p0.x - side2.x, p0.y - side2.y) + lift, p0.y - side2.y)
+				var r0 := Vector3(p0.x + side2.x, _height(ground, map, p0.x + side2.x, p0.y + side2.y) + lift, p0.y + side2.y)
+				var l1 := Vector3(p1.x - side2.x, _height(ground, map, p1.x - side2.x, p1.y - side2.y) + lift, p1.y - side2.y)
+				var r1 := Vector3(p1.x + side2.x, _height(ground, map, p1.x + side2.x, p1.y + side2.y) + lift, p1.y + side2.y)
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(0.0, t0))
+				st.add_vertex(l0)
+				st.set_uv(Vector2(1.0, t0))
+				st.add_vertex(r0)
+				st.set_uv(Vector2(0.0, t1))
+				st.add_vertex(l1)
+				st.set_uv(Vector2(1.0, t0))
+				st.add_vertex(r0)
+				st.set_uv(Vector2(1.0, t1))
+				st.add_vertex(r1)
+				st.set_uv(Vector2(0.0, t1))
+				st.add_vertex(l1)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.08, 0.06, 0.05, 0.96)
+	mat.emission_enabled = true
+	mat.emission = Color(0.55, 0.26, 0.08)
+	mat.emission_energy_multiplier = 0.22
+	mat.roughness = 0.92
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var view := MeshInstance3D.new()
+	view.name = "RunnerTrace"
+	view.mesh = st.commit()
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(view)
 
 
 static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
@@ -1283,6 +1538,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	var wheels: Array[Transform3D] = []
 	var frames: Array[Transform3D] = []
 	var ropes: Array[Transform3D] = []
+	var end_sills: Array[Transform3D] = []
+	var wall_skirts: Array[Transform3D] = []
 	var fallback_masts: Array[Transform3D] = []
 	var has_mast_glb := ResourceLoader.exists(HD_DIR + "hd_mast.glb")
 
@@ -1351,9 +1608,28 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				var p_hi: Vector2 = p2 + across * 9.0
 				var y_lo := _height(ground, map, p_lo.x, p_lo.y)
 				var y_hi := _height(ground, map, p_hi.x, p_hi.y)
-				var py := minf(_height(ground, map, p2.x, p2.y), (y_lo + y_hi) * 0.5) - 0.55
+				var py := minf(_height(ground, map, p2.x, p2.y), (y_lo + y_hi) * 0.5) - 1.15
 				var sloped_x := Vector3(tang_b.x * 18.0, y_hi - y_lo, tang_b.y * 18.0).normalized()
-				ends.append(_oriented_xf(Vector3(p2.x, py, p2.y), sloped_x, Vector3(back_out.x, 0.0, back_out.y)))
+				var end_xf := _oriented_xf(Vector3(p2.x, py, p2.y), sloped_x, Vector3(back_out.x, 0.0, back_out.y))
+				# Overlap adjacent tiles slightly along X to close gaps on the parabolic curve.
+				end_xf.basis = end_xf.basis.scaled_local(Vector3(1.12, 1.0, 1.0))
+				ends.append(end_xf)
+				# Continuous dark tarred backing sill sealing any remaining triangular shadow gap underneath.
+				var sill_xf := _oriented_xf(Vector3(p2.x, py + 0.1, p2.y) + Vector3(back_out.x, 0.0, back_out.y) * 0.9, sloped_x, Vector3(back_out.x, 0.0, back_out.y))
+				sill_xf.basis = sill_xf.basis.scaled_local(Vector3(w_step * 1.18, 2.8, 1.6))
+				end_sills.append(sill_xf)
+
+			# Deep dark weathered canvas skirt covering the sheer south drop-off face down into the clouds.
+			var skirt_tiles := maxi(1, int(floor(float(sz[2]) / 24.0)))
+			var skirt_step := float(sz[2]) / float(skirt_tiles)
+			for sj in skirt_tiles:
+				var sw := -half_w + (float(sj) + 0.5) * skirt_step
+				var sp2: Vector2 = at - along * (half_l + 1.15) + across * sw
+				var top_y := _height(ground, map, sp2.x, sp2.y) + 0.55
+				var drop_h := maxf(top_y - 2.0, 24.0)
+				var sk_xf := _oriented_xf(Vector3(sp2.x, top_y - drop_h * 0.5, sp2.y), Vector3(across.x, 0.0, across.y), Vector3(-along.x, 0.0, -along.y))
+				sk_xf.basis = sk_xf.basis.scaled_local(Vector3(skirt_step * 1.1, drop_h, 1.8))
+				wall_skirts.append(sk_xf)
 
 			# Landing aprons sloping down off the south drop-off shoulders (hides sheer heightfield cliff).
 			for w_off in [-68.0, -48.0, -28.0, 28.0, 48.0, 68.0]:
@@ -1451,6 +1727,25 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		cord_mat.albedo_color = ROPE_COLOUR
 		cord_mat.roughness = 0.92
 		_add_mm(parent, "CanopyRopes", cord, cord_mat, ropes)
+	if not end_sills.is_empty():
+		var sill_mesh := BoxMesh.new()
+		sill_mesh.size = Vector3.ONE
+		var sill_mat := StandardMaterial3D.new()
+		sill_mat.albedo_color = Color(0.18, 0.15, 0.14)
+		sill_mat.roughness = 0.92
+		_add_mm(parent, "CanopyEndSills", sill_mesh, sill_mat, end_sills)
+	if not wall_skirts.is_empty():
+		var skirt_mesh := BoxMesh.new()
+		skirt_mesh.size = Vector3.ONE
+		var skirt_mat := StandardMaterial3D.new()
+		skirt_mat.albedo_color = Color(0.24, 0.20, 0.22)
+		skirt_mat.roughness = 0.95
+		var rope_tex := load("res://assets/textures/pbr/w3_tarred_rope_albedo.png") as Texture2D
+		if rope_tex != null:
+			skirt_mat.albedo_texture = rope_tex
+			skirt_mat.uv1_triplanar = true
+			skirt_mat.uv1_scale = Vector3(0.08, 0.08, 0.08)
+		_add_mm(parent, "CanopyWallSkirts", skirt_mesh, skirt_mat, wall_skirts)
 
 
 static func _oriented_xf(origin: Vector3, x_axis: Vector3, z_axis: Vector3) -> Transform3D:
@@ -1997,6 +2292,11 @@ class Updater extends Node3D:
 	var fx: Node3D
 	var sky: Node3D
 	var valley_root: Node3D
+	var secret_lamp_mat: StandardMaterial3D
+	var shelter_hinge: Node3D
+	var shelter_clank: AudioStreamPlayer3D
+	var _secret_t := 0.0
+	var _shelter_was_closed := false
 	var _contraptions: Node
 	var _on_built: Callable
 
@@ -2050,6 +2350,19 @@ class Updater extends Node3D:
 			sky.position = Vector3(ball.x, sky.position.y, ball.z)
 		if fx != null:
 			fx.step(delta, ball)
+		_secret_t += delta
+		if secret_lamp_mat != null:
+			var pulse := 1.0 if FlashGuard.on else (0.15 if fposmod(_secret_t, 1.1) > 0.42 else 1.0)
+			secret_lamp_mat.emission_energy_multiplier = 4.4 * pulse
+		if shelter_hinge != null:
+			var gust := sin(_secret_t * 2.1) * 0.55 + sin(_secret_t * 5.3) * 0.22
+			var angle := clampf(gust, -0.05, 1.05)
+			shelter_hinge.rotation.y = -angle
+			var closed := angle <= 0.02
+			if closed and not _shelter_was_closed and shelter_clank != null and not shelter_clank.playing:
+				if ball != Vector3.INF and ball.distance_to(shelter_hinge.global_position) < 75.0:
+					shelter_clank.play()
+			_shelter_was_closed = closed
 
 	func _anchor_state(row: Dictionary, kit) -> String:
 		if kit == null:
