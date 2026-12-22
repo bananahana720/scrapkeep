@@ -27,6 +27,7 @@ const WALL_FROM := 0.45 * Shape.RIM_R
 const WALL_TO := 1.05 * Shape.RIM_R
 const AIR_WORD := 1.2
 const VENT_COOL := 1.2
+const LEAN_AFTER := 3
 const SPEED_WORDS := [30.0, 45.0, 60.0, 80.0, 100.0, 130.0]
 const FLARE_SECONDS := 2.2
 const WORD_SECONDS := 1.6
@@ -56,6 +57,9 @@ var records: Array = []
 var captions: Array = []
 var rescues := 0
 var vent_shots := 0
+# Throws in a row that nobody steered into or out of.
+var _untouched := 0
+var _touched := false
 var _vent_cool := 0.0
 var _turned := 0.0
 var _bearing := INF
@@ -167,6 +171,7 @@ func step(delta: float) -> bool:
 		_place(clampf(ctx.player.planar_velocity().length(), ctx.tuning.f("cruise") if ctx.tuning != null else 12.0, ENTRY_SPEED))
 		_bearing = INF
 		return false
+	_note_touch()
 	_vent(ball - vent_point(), delta)
 	_count_speed()
 	_count_air(delta)
@@ -197,7 +202,13 @@ func _vent(off: Vector3, delta: float) -> void:
 		_heading = Vector3(planar.x, 0.0, planar.z).normalized()
 	if _vent_cool > 0.0 or Vector2(off.x, off.z).length() > VENT_R or off.y > Shape.VENT_ABOVE:
 		return
-	ctx.player.set_velocity_now(Shape.throw_velocity(planar, _heading))
+	_untouched = 0 if _touched else _untouched + 1
+	_touched = false
+	# Nobody has steered for a while, so the vent leans them home.
+	if _untouched >= LEAN_AFTER:
+		ctx.player.set_velocity_now(Shape.lean_velocity(ctx.player.ball_position(), home_point()))
+	else:
+		ctx.player.set_velocity_now(Shape.throw_velocity(planar, _heading))
 	_vent_cool = VENT_COOL
 	vent_shots += 1
 	_air = 0.0
@@ -205,6 +216,12 @@ func _vent(off: Vector3, delta: float) -> void:
 		crater.open_way_home()
 	_show_word("FWOOM", Palette.AMBER, WORD_SECONDS, 56)
 	_flare(Palette.AMBER, vent_point() + Vector3.UP * 4.0)
+
+
+func _note_touch() -> void:
+	var intent = ctx.player.intent
+	if intent.move.length_squared() >= 0.02 or intent.jump_held or intent.shift_held or intent.brake_held or intent.movement_held:
+		_touched = true
 
 
 func _count_speed() -> void:

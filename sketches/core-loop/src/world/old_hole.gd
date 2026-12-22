@@ -5,26 +5,17 @@ extends Node3D
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Shape := preload("res://src/world/old_hole_shape.gd")
+const FarParks := preload("res://src/world/far_parks.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const STONE := "res://assets/materials/dig_stone/stone.tres"
-const PARK := "res://assets/models/park/"
 const CAMP := "res://assets/models/camp/"
 
-# The six parks in the order they were played, each on its own bearing (degrees from the way home).
-const FAR_PARKS := [
-	{"model": "landmark_dam_far", "bearing": 34.0, "scale": 0.55, "y": 0.0},
-	{"model": "landmark_penstock_tower_far", "bearing": 88.0, "scale": 1.15, "y": 0.0},
-	{"model": "landmark_headframe_far", "bearing": 142.0, "scale": 0.95, "y": 10.0},
-	{"model": "", "bearing": 196.0, "scale": 1.0, "y": 0.0},
-	{"model": "landmark_sky_island_far", "bearing": 262.0, "scale": 0.42, "y": 96.0},
-	{"model": "landmark_spire_far", "bearing": 320.0, "scale": 0.46, "y": 0.0},
-]
-const FAR_R := 430.0
-const FAR_SHADE := Color(0.17, 0.12, 0.20)
 const PLAIN_R := 900.0
 
+const LINE_FROM := 26.0
+const LINE_TO := 92.0
 const HOME_AT := Vector2(0.0, Shape.RIM_R - 2.0)
 const CAMP_AT := Vector2(0.0, Shape.RIM_R + 22.0)
 const LAMPS := 7
@@ -61,7 +52,10 @@ func build() -> bool:
 	_stone = _make_stone()
 	_build_ground()
 	_build_plain()
-	_build_far_parks()
+	var far := FarParks.new()
+	add_child(far)
+	far.build(Shape.PLAIN_Y)
+	_build_lines()
 	_build_vent_stones()
 	_build_track()
 	_build_tin()
@@ -113,8 +107,6 @@ func _make_stone() -> Material:
 	stone.set_shader_parameter("bed_tan", Color(0.47, 0.38, 0.30))
 	stone.set_shader_parameter("bed_cream", Color(0.66, 0.56, 0.43))
 	stone.set_shader_parameter("bed_rust", Color(0.36, 0.22, 0.18))
-	stone.set_shader_parameter("tile_tone", 16.0)
-	stone.set_shader_parameter("tile_grain", 11.0)
 	stone.set_shader_parameter("normal_strength", 0.5)
 	return stone
 
@@ -163,12 +155,6 @@ func _ground_colour(x: float, y: float, z: float) -> Color:
 	var r := Vector2(x, z).length()
 	var shade := 1.0 + 0.11 * signf(sin(y * 0.62)) * smoothstep(20.0, 40.0, r)
 	shade *= lerpf(1.3, 1.0, smoothstep(6.0, 44.0, r))
-	if r < Shape.RIM_R:
-		# Old ball lines polished down the four gullies and along the four crests.
-		var gully := minf(absf(x), absf(z))
-		shade *= 1.0 + 0.22 * (1.0 - smoothstep(1.0, 4.0, gully)) * smoothstep(14.0, 30.0, r)
-		var crest := absf(absf(x) - absf(z)) / sqrt(2.0)
-		shade *= 1.0 + 0.14 * (1.0 - smoothstep(0.5, 3.0, crest)) * smoothstep(30.0, 50.0, r)
 	shade *= 1.0 + 0.16 * (1.0 - smoothstep(1.0, 4.0, absf(r - Shape.RIM_R)))
 	var from_vent := Vector2(x, z).distance_to(Shape.VENT_AT)
 	shade *= lerpf(0.42, 1.0, smoothstep(Shape.VENT_R - 3.0, Shape.VENT_R + 3.0, from_vent))
@@ -192,6 +178,50 @@ func _add_surface(label: String, vertices: PackedVector3Array, normals: PackedVe
 	add_child(view)
 
 
+# The lines worth finding: each ridge rolled pale by everyone before, its gullies left in shadow,
+# and a lamp where the ridge line runs out under the rim.
+func _build_lines() -> void:
+	var post := _paint(Color(0.24, 0.15, 0.09), 0.8)
+	var glass := _glow(Color(1.0, 0.72, 0.34), 2.0)
+	for k in 4:
+		var ridge := TAU * (k + 0.5) / 4.0
+		_build_ribbon("RidgeTrack%d" % k, ridge, LINE_FROM, LINE_TO, 2.2, Color(0.93, 0.79, 0.60, 0.62))
+		_build_ribbon("GullyShade%d" % k, TAU * k / 4.0, LINE_FROM - 6.0, LINE_TO + 6.0, 9.0, Color(0.12, 0.06, 0.07, 0.42))
+		var at := Shape.floor_point(sin(ridge) * (LINE_TO + 3.0), cos(ridge) * (LINE_TO + 3.0))
+		_box(self, Vector3(0.45, 3.4, 0.45), post).position = at + Vector3.UP * 1.7
+		_box(self, Vector3(1.3, 1.5, 1.3), glass).position = at + Vector3.UP * 4.1
+
+
+# A soft stripe laid on the ground out from the low point: full in the middle, gone at its edges.
+func _build_ribbon(label: String, bearing: float, from: float, to: float, half: float, colour: Color) -> void:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colours := PackedColorArray()
+	var indices := PackedInt32Array()
+	var steps := int((to - from) / 1.5)
+	var out := Vector2(sin(bearing), cos(bearing))
+	var across := out.orthogonal()
+	for k in steps + 1:
+		var r := lerpf(from, to, float(k) / steps)
+		var ends := smoothstep(0.0, 0.12, float(k) / steps) * smoothstep(0.0, 0.12, 1.0 - float(k) / steps)
+		for edge in [-1.0, -0.4, 0.4, 1.0]:
+			var p: Vector2 = out * r + across * edge * half
+			vertices.append(Vector3(p.x, Shape.height(p.x, p.y) + 0.22, p.y))
+			normals.append(Shape.normal(p.x, p.y))
+			colours.append(Color(colour, colour.a * ends if absf(edge) < 1.0 else 0.0))
+		if k == steps:
+			break
+		for lane in 3:
+			var a := k * 4 + lane
+			indices.append_array(PackedInt32Array([a, a + 4, a + 1, a + 1, a + 4, a + 5]))
+	var material := _paint(Color.WHITE, 0.95)
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add_surface(label, vertices, normals, colours, indices, material)
+
+
 # The land the parks stand on, under and beyond the bowl's own ground.
 func _build_plain() -> void:
 	var vertices := PackedVector3Array()
@@ -212,57 +242,6 @@ func _build_plain() -> void:
 			var b: int = a + steps + 1
 			indices.append_array(PackedInt32Array([a, a + 1, b, a + 1, b + 1, b]))
 	_add_surface("Plain", vertices, normals, colours, indices, _stone)
-
-
-func _build_far_parks() -> void:
-	var far := Node3D.new()
-	far.name = "FarParks"
-	add_child(far)
-	# Dusk haze flattens a park to its outline, which is all that tells one from another out here.
-	var shade := StandardMaterial3D.new()
-	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shade.albedo_color = FAR_SHADE
-	for row in FAR_PARKS:
-		var bearing := deg_to_rad(float(row["bearing"]))
-		var spot := Node3D.new()
-		spot.position = Vector3(sin(bearing) * FAR_R, Shape.PLAIN_Y + float(row["y"]), cos(bearing) * FAR_R)
-		spot.rotation.y = bearing + PI
-		spot.scale = Vector3.ONE * float(row["scale"])
-		far.add_child(spot)
-		if String(row["model"]) == "":
-			_build_far_sinkhole(spot, shade)
-		else:
-			var park := _place(spot, PARK + String(row["model"]) + ".glb")
-			if park != null:
-				for mesh: GeometryInstance3D in park.find_children("*", "GeometryInstance3D", true, false):
-					mesh.material_override = shade
-
-
-# The sinkhole park is all below its ground, so from here it is a ring of broken rim around lamp light.
-func _build_far_sinkhole(spot: Node3D, shade: Material) -> void:
-	spot.name = "Sinkhole"
-	for k in 11:
-		var a := TAU * k / 12.0
-		var rock := _place(spot, PARK + "dam_pool_rock.glb")
-		if rock == null:
-			continue
-		rock.position = Vector3(sin(a) * 62.0, -1.0, cos(a) * 62.0)
-		rock.rotation.y = a * 2.3
-		rock.scale = Vector3(2.4, 2.2 + 1.9 * absf(sin(k * 2.7)), 2.4)
-		for mesh: GeometryInstance3D in rock.find_children("*", "GeometryInstance3D", true, false):
-			mesh.material_override = shade
-	var shaft := MeshInstance3D.new()
-	var column := CylinderMesh.new()
-	column.top_radius = 26.0
-	column.bottom_radius = 9.0
-	column.height = 80.0
-	column.cap_top = false
-	column.cap_bottom = false
-	shaft.mesh = column
-	shaft.material_override = _glow(Color(1.0, 0.72, 0.38, 0.22), 1.6)
-	shaft.position.y = 40.0
-	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spot.add_child(shaft)
 
 
 # A model used as scenery: nothing in it collides or throws a shadow.

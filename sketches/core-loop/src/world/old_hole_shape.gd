@@ -21,6 +21,9 @@ const THROW_UP := 108.0
 const THROW_CARRY := 0.26
 const THROW_FLAT_MIN := 10.0
 const THROW_FLAT_MAX := 14.0
+# The sideways push of a throw that leans at the way home: enough to put a ball nobody is steering
+# down on the gate's slope.
+const THROW_LEAN := 17.0
 
 static func height(x: float, z: float) -> float:
 	var r := Vector2(x, z).length()
@@ -57,3 +60,8 @@ static func throw_velocity(planar: Vector3, fallback: Vector3) -> Vector3:
 	var heading := flat.normalized() if flat.length() > 0.5 else fallback.normalized()
 	var carry := clampf(flat.length() * THROW_CARRY, THROW_FLAT_MIN, THROW_FLAT_MAX)
 	return heading * carry + Vector3.UP * THROW_UP
+
+
+static func lean_velocity(from: Vector3, to: Vector3) -> Vector3:
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	return flat.normalized() * THROW_LEAN + Vector3.UP * THROW_UP
