@@ -59,8 +59,8 @@ static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
 	var foot: float = row.y if row.get("y") != null else ground.call(row.at[0], row.at[1])
 	if row.get("y") == null and SUNK_M.has(row.kind):
 		var turn := deg_to_rad(row.yaw_deg)
-		var along := Vector2(sin(turn), cos(turn)) * row.size[2] * 0.5
-		var across := Vector2(cos(turn), -sin(turn)) * row.size[0] * 0.5
+		var along: Vector2 = Vector2(sin(turn), cos(turn)) * row.size[2] * 0.5
+		var across: Vector2 = Vector2(cos(turn), -sin(turn)) * row.size[0] * 0.5
 		var here := Vector2(row.at[0], row.at[1])
 		var rise := func(way: Vector2) -> float: return ground.call(here.x + way.x, here.y + way.y)
 		var climb := Vector3(along.x * 2.0, rise.call(along) - rise.call(-along), along.y * 2.0)

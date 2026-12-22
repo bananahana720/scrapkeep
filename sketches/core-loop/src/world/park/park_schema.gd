@@ -217,13 +217,13 @@ static var _registry_lock := Mutex.new()
 
 
 # Every known row of a stage table, the held ones too.
-static func _rows(stages) -> Array:
+static func _known_stages(stages) -> Array:
 	return stages.ALL if stages == ParkDefs else stages.DEFS
 
 
 static func map_stage(stages = ParkDefs) -> Dictionary:
 	var out := {}
-	for row in _rows(stages):
+	for row in _known_stages(stages):
 		out[String(row["map"])] = int(row["stage"])
 	out["park_test"] = 1
 	return out
@@ -233,7 +233,7 @@ static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
 	var stage := int(map_stage(stages).get(map_id, 0))
 	if stage == 0:
 		return {}
-	var rows := _rows(stages)
+	var rows := _known_stages(stages)
 	var world := int(rows[stage - 1]["world"])
 	var packs := []
 	for row in rows:
