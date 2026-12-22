@@ -53,12 +53,24 @@ func start(map: String, environment: Environment) -> void:
 	_map = map
 	_row = ROWS[map]
 	_environment = environment
-	var paths: Array[String] = [LAND, DIR + _row.land + ".glb", DIR + map + "_collar.glb"]
-	paths.append_array(_pictures())
-	paths.append_array([SKY, WATER, CLOUD, DIR + "sky/%s_light.hdr" % _row.sky])
-	for path in paths:
+	for path in files(map):
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
 			_waiting.append(path)
+
+
+# Every file a map's far land is made of, for whoever means to have them in hand early.
+static func files(map: String) -> Array[String]:
+	var row: Dictionary = ROWS[map]
+	var paths: Array[String] = [LAND, DIR + row.land + ".glb", DIR + map + "_collar.glb"]
+	paths.append_array(_picture_files(map))
+	paths.append_array([SKY, WATER, CLOUD, DIR + "sky/%s_light.hdr" % row.sky])
+	return paths
+
+
+static func _picture_files(map: String) -> Array[String]:
+	var row: Dictionary = ROWS[map]
+	return [DIR + row.land + "_wide.webp", DIR + row.land + "_near.webp", DIR + map + ".webp",
+		DIR + "sky/%s_fine.webp" % row.sky]
 
 
 func is_ready() -> bool:
@@ -66,8 +78,7 @@ func is_ready() -> bool:
 
 
 func _pictures() -> Array[String]:
-	return [DIR + _row.land + "_wide.webp", DIR + _row.land + "_near.webp", DIR + _map + ".webp",
-		DIR + "sky/%s_fine.webp" % _row.sky]
+	return _picture_files(_map)
 
 
 func _process(_delta: float) -> void:
