@@ -1,7 +1,7 @@
 extends "res://tools/capture_rig.gd"
 
 # Films shots landing in the Dam and writes down what each one moved.
-#   godot --path sketches/core-loop --fixed-fps 60 --resolution 1600x900 --write-movie <dir>/x.avi \
+#   godot --path sketches/core-loop --fixed-fps 60 --resolution 1280x720 --write-movie <dir>/x.avi \
 #     --script res://tools/shot_force_film.gd -- --out=<absolute dir> --weapon=bolt|bomb --target=light|heavy|wall
 # `--hits=10` how many, `--hz=90` physics rate, `--class=N` another pilot. Without a display it only measures.
 # HIT lines give the movie frame of each trigger press and of each contact. <weapon>_<target>.json holds the paths.
@@ -43,7 +43,7 @@ func _initialize() -> void:
 	drawn = DisplayServer.get_name() != "headless"
 	if not _require_out_dir(false):
 		return
-	root.size = Vector2i(1600, 900)
+	root.size = Vector2i(1280, 720)
 	_run.call_deferred()
 
 
