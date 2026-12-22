@@ -248,7 +248,7 @@ func setup(ctx_ref, staged := false) -> void:
 
 # A card for this part is up or in line, so nothing else needs to name it.
 func has_find_card(part_id: String) -> bool:
-	return ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
+	return ceremony != null and ceremony.has_card(part_id) or banner.has_queued(RewardCeremony.FIND_CARD + part_id)
 
 
 # The find's card or the trophy, and the codex card beside the play.
@@ -484,7 +484,8 @@ func _show_synergy_banner(id: String, category: String, first_time: bool) -> voi
 
 
 func _on_part(part_id: String, source: String) -> void:
-	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES or ceremony.has_card(part_id) or ceremony.full():
+	if not auto_banner or not banner.cards or source in EventKinds.CHOSEN_SOURCES \
+			or ceremony != null and (ceremony.has_card(part_id) or ceremony.full()):
 		return
 	var words := part_card(part_id)
 	banner.show_discovery(words["title"], "part", words["detail"], "Found", RewardCeremony.FIND_CARD + part_id, "part_gained")
