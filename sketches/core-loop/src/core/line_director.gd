@@ -29,6 +29,8 @@ const RESTS := 2
 # A line that rests this many runs is said once ever.
 const ONCE := 99
 const SOUND_GAP := 4.0
+# Two lines of a boss are at least this far apart.
+const BOSS_APART := 20.0
 # The rest after a line that was taken down before it could be read.
 const CUT_REST := 3.0
 const PAIR_ODDS := 3
@@ -51,6 +53,8 @@ var heard := {}
 var recent := {}
 # What the last row was picked over, for a written record of a run.
 var last_pick := {}
+# Says whether a scene has asked for quiet; a moment that comes then is let go at once.
+var quiet := Callable()
 
 var _rows_by_moment := {}
 var _run_seed := 0
@@ -62,6 +66,7 @@ var _since_hit := INF
 var _since_sound := INF
 var _place_age := INF
 var _since := {}
+var _since_boss := INF
 var _used_in_act := {}
 var _last_speaker := ""
 # The last line said, and the lines that have to come again.
@@ -94,6 +99,7 @@ func start_run(run_seed: int, run_no: int, heard_so_far: Dictionary) -> void:
 	_since_sound = INF
 	_place_age = INF
 	_since.clear()
+	_since_boss = INF
 	_used_in_act.clear()
 	_last_speaker = ""
 	_last = {}
@@ -110,7 +116,9 @@ func enter_place() -> void:
 
 
 func notice(moment: String, detail: Dictionary = {}) -> void:
-	if MOMENTS.has(moment):
+	if quiet.is_valid() and quiet.call():
+		dropped.emit(moment, "hush")
+	elif MOMENTS.has(moment):
 		_waiting[moment] = {"age": 0.0, "detail": detail, "why": "no free instant"}
 
 
@@ -131,6 +139,15 @@ func choose(moment: String, detail: Dictionary, scene: Dictionary) -> Dictionary
 	fitting.sort_custom(_before)
 	_waiting[moment].row = fitting[0].row
 	return fitting[0].row
+
+
+# A scene has begun: what waits, a cut line among it, is let go and not kept for later.
+func drop_all(why: String) -> void:
+	for moment in _waiting:
+		dropped.emit(moment, why)
+	_waiting.clear()
+	_again.clear()
+	_last = {}
 
 
 func forget(moment: String) -> void:
@@ -200,6 +217,7 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	_since_hit += delta
 	_since_sound += delta
 	_place_age += delta
+	_since_boss += delta
 	for moment in _since:
 		_since[moment] += delta
 	for moment in _waiting.keys():
@@ -211,6 +229,11 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 		return {}
 	var alone := _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
 	var blocker := _blocker(scene, not alone.is_empty())
+	# A boss does not sit out the rest after somebody's line, only its own gap.
+	if blocker == "resting after a line":
+		alone = _waiting.keys().filter(func(m): return MOMENTS[m].get("boss", false))
+		if not alone.is_empty():
+			blocker = _blocker(scene, true)
 	if blocker == "":
 		var again := _come_again(scene) if alone.is_empty() else {}
 		if not again.is_empty():
@@ -262,10 +285,12 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	var used := "%s/%d" % [moment, int(scene.get("act", 1))]
 	_used_in_act[used] = int(_used_in_act.get(used, 0)) + 1
 	_since[moment] = 0.0
+	if MOMENTS[moment].get("boss", false):
+		_since_boss = 0.0
 	_answered = _is_answer(MOMENTS[moment])
 
 
-# `alone` names the waiting moments that shut out every other one, if any.
+# `alone` names the only waiting moments that may be answered now, if not all of them may.
 func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	var pair_waits := _pair_waits(scene)
 	var owed := first_call_due(scene)
@@ -431,6 +456,8 @@ static func _carrying(rows: Array, mark: String) -> int:
 
 func _spent(moment: String, rule: Dictionary, scene: Dictionary) -> bool:
 	if rule.has("every") and float(_since.get(moment, INF)) < float(rule.every):
+		return true
+	if rule.get("boss", false) and _since_boss < BOSS_APART:
 		return true
 	return rule.has("per_act") and int(_used_in_act.get("%s/%d" % [moment, int(scene.get("act", 1))], 0)) >= int(rule.per_act)
 

@@ -2,6 +2,8 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/core/line_director.gd")
+const Hush := preload("res://src/core/hush.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
 const LineRows := preload("res://src/core/line_rows.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
@@ -28,6 +30,9 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-driver-only     whoever drives may speak at a cage, and a freed pilot may not
 #   --plant-rests-at-cage   the rest after a line holds back the freed one too
 #   --plant-picks-again     the line said is not the one the cage was told
+#   --plant-keeps-waiting   what waited before a scene is said after it
+#   --plant-never-ends      a death in mid-scene leaves everybody dumb
+#   --plant-no-boss-gap     the boss talks as often as it is hit
 
 const HZ := [60.0, 90.0, 120.0]
 const RUNS := 200
@@ -146,6 +151,27 @@ class PicksAgain extends Director:
 		return row
 
 
+class KeepsWaiting extends Director:
+	func drop_all(_why: String) -> void:
+		pass
+
+
+class NoBossGap extends Director:
+	func _spent(moment: String, rule: Dictionary, scene: Dictionary) -> bool:
+		_since_boss = INF
+		return super(moment, rule, scene)
+
+
+class NeverEnds extends Hush:
+	func end() -> void:
+		pass
+
+
+# The signal a scene reports itself through, where the game has it.
+class Scened extends GameEvents:
+	signal quiet_scene(on: bool)
+
+
 func _initialize() -> void:
 	_one_moment_one_line()
 	_late_is_gone()
@@ -154,6 +180,8 @@ func _initialize() -> void:
 	_specific_and_rested()
 	_who_may_speak()
 	_cage()
+	_boss()
+	_scenes()
 	_gates()
 	_turns()
 	_jokes_and_things()
@@ -175,7 +203,7 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-any-order": AnyOrder, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
-		"--plant-picks-again": PicksAgain}
+		"--plant-picks-again": PicksAgain, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap}
 	for plant in plants:
 		if T.plant_active(plant):
 			script = plants[plant]
@@ -388,6 +416,83 @@ func _cage() -> void:
 	_t.eq("and that line is the one said", _play(director, 0.2, _scene({"facts": {"runs": 3}})), ["judge"])
 	_t.eq("a cage with no line is told so", director.choose("cage_thanks", {"by": "rope_hand"}, _scene()), {})
 	_t.check("and nothing waits for it", not director.waiting())
+
+
+# A boss speaks in its fight, does not sit out the rest, and leaves 20 s between its lines.
+func _boss() -> void:
+	var rows := [_row("beat", "boss_beat", "waking", {"needs": ["phase=2"]}),
+		_row("hit", "boss_cue", "waking", {"needs": ["phase=1", "what=hit_big"]}),
+		_row("any", "boss_cue", "waking", {"needs": ["phase=1"]}),
+		_row("missed", "boss_cue", "waking", {"needs": ["phase=1", "what=missed"]}),
+		_row("crew", "near_miss")]
+	var fight := _scene({"boss": "waking", "fighting": true, "free": false, "free_fight": false})
+	var hit := {"who": "waking", "what": "hit_big", "phase": 1}
+	var director := _director(rows)
+	director.spoke()
+	director.notice("boss_cue", hit)
+	_t.eq("a cue is answered in a fight, rest or no rest", _play(director, 0.1, fight), ["hit"])
+	director.notice("boss_cue", hit)
+	director.notice("boss_beat", {"phase": 2})
+	_t.eq("a second line of the boss waits out its gap, of either kind", _play(director, 19.0, fight), [])
+	_play(director, 2.0, fight)
+	director.notice("boss_cue", hit)
+	_t.eq("and after it a cue may be any of its phase", _play(director, 0.1, fight), ["any"])
+	director.notice("near_miss")
+	_t.eq("nobody else skips the rest for it", _play(director, 2.0), [])
+	director = _director(rows)
+	director.notice("boss_cue", {"who": "waking", "what": "missed", "phase": 2})
+	director.notice("boss_beat", {"phase": 2})
+	_t.eq("the phase line comes before a cue", _play(director, 0.1, fight), ["beat"])
+	director = _director(rows)
+	director.notice("boss_cue", hit)
+	var late := _play(director, 1.7, fight.merged({"speaking": true}, true))
+	late.append_array(_play(director, 0.2, fight))
+	_t.eq("a cue a second and a half late is gone", late, [])
+
+
+# Everybody quiet for a scene (hush.gd), with the chooser as moment_watch.gd ties them.
+func _scenes() -> void:
+	for hz in HZ:
+		var delta: float = 1.0 / hz
+		var events := Scened.new()
+		var quiet: Hush = NeverEnds.new() if T.plant_active("--plant-never-ends") else Hush.new()
+		quiet.setup(events)
+		var director := _director([_row("a", "flight_long"), _row("b", "near_miss")])
+		director.quiet = quiet.hushed
+		quiet.began.connect(func(): director.drop_all("hush"))
+		var play := func(seconds: float, scene: Dictionary) -> Array:
+			var said: Array = []
+			for i in int(round(seconds / delta)):
+				quiet.step(delta)
+				said.append_array(_play(director, delta, scene, delta))
+			return said
+		director.notice("flight_long")
+		play.call(0.5, _scene({"aloft": true}))
+		events.quiet_scene.emit(true)
+		var said: Array = play.call(0.2, _scene())
+		director.notice("near_miss")
+		said.append_array(play.call(30.0, _scene()))
+		_t.eq("nothing sounds while a scene lasts at %d Hz" % int(hz), said, [])
+		events.quiet_scene.emit(false)
+		said = play.call(3.8, _scene())
+		director.notice("near_miss")
+		said.append_array(play.call(1.2, _scene()))
+		_t.eq("nor for four seconds after it at %d Hz" % int(hz), said, [])
+		director.notice("near_miss")
+		_t.eq("and five after it somebody speaks at %d Hz" % int(hz), play.call(0.2, _scene()), ["b"])
+		quiet.hush(10.0)
+		quiet.hush(2.0)
+		play.call(9.8, _scene())
+		var held := quiet.hushed()
+		play.call(0.4, _scene())
+		_t.eq("asked twice, the later end holds at %d Hz" % int(hz), [held, quiet.hushed()], [true, false])
+		for start in [func(): events.run_ended.emit(false), func(): events.run_started.emit("sable"),
+				func(): events.stage_entered.emit(1, true), func(): events.stage_content_cleared.emit("arena_retry")]:
+			events.quiet_scene.emit(true)
+			start.call()
+			_t.check("a new start ends a scene at %d Hz" % int(hz), not quiet.hushed())
+		quiet.free()
+		events.free()
 
 
 func _gates() -> void:

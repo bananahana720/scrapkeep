@@ -2,8 +2,8 @@ extends Node
 
 # Turns what happens in a run into moments for the line director, tells it what each instant is
 # like, and hands the line it picks to whoever shows lines. That "drawer" offers
-# open_for_line(urgent), say_line(speaker, words, urgent), showing(), in_combat() and the
-# signal said(mood). Other owners report what only they can know through notice().
+# open_for_line(urgent), say_line(speaker, words, urgent), showing(), in_combat(), stand_down()
+# and the signal said(mood). Other owners report what only they can know through notice().
 
 const Director := preload("res://src/core/line_director.gd")
 const MomentRows := preload("res://src/core/moment_rows.gd")
@@ -12,6 +12,7 @@ const LineMemory := preload("res://src/core/line_memory.gd")
 const RunFacts := preload("res://src/core/run_facts.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const Hush := preload("res://src/core/hush.gd")
 
 # The boss at the end of each world, by the id its lines speak under, and the place its arena
 # is to a line.
@@ -55,6 +56,9 @@ const PACK_M := 30.0
 var director: Director
 var memory := LineMemory.blank()
 
+var _quiet_scene := Hush.new()
+var _boss_phase := 1
+
 var _game
 var _drawer
 var _run_id := ""
@@ -84,6 +88,12 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	director = Director.new(rows)
 	drawer.said.connect(_on_said)
 	var events = game.events
+	# Set up first, so a new start has ended a scene before this hears of it.
+	add_child(_quiet_scene)
+	_quiet_scene.setup(events)
+	_quiet_scene.began.connect(_on_hush)
+	director.quiet = _quiet_scene.hushed
+	events.boss_arena_entered.connect(func(): _boss_phase = 1)
 	events.stage_entered.connect(_on_stage_entered)
 	events.beacon_unsealed.connect(func(_stage: int): _note_warden())
 	events.boss_defeated.connect(_on_boss_defeated)
@@ -106,6 +116,7 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 			RunFacts.bump(_run(), "kindness", _place()))
 	# The turn into the third phase answers to both names a line may use for it.
 	events.boss_phase_changed.connect(func(phase: int, _name: String):
+		_boss_phase = phase
 		notice("boss_beat", {"phase": ["3", "2_to_3"] if phase == 3 else phase}))
 	events.shot_fired.connect(func(_w: String, _from: Vector3, _to: Vector3): _pair("first_shot"))
 	events.enemy_struck.connect(func(_enemy: Node3D, kind: String, _force: float): _finisher = MOVES.get(kind, "shoot"))
@@ -121,6 +132,8 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if moment == "cage_thanks":
 		freed(String(detail.get("by", "")))
 		return
+	if moment == "boss_cue":
+		detail = {"phase": _boss_phase}.merged(detail, true)
 	if moment == "trace_seen":
 		detail = detail.merged({"things": [detail.get("by", ""), detail.get("beside", ""), detail.get("id", "")]})
 	director.notice(moment, detail)
@@ -140,6 +153,22 @@ func freed(who: String) -> String:
 		return ""
 	var detail := {"by": who, "neighbour_freed": LineMemory.thanked(memory, who)}
 	return String(director.choose("cage_thanks", detail, _scene()).get("id", ""))
+
+
+# Everybody quiet for `seconds`, for a scene: see hush.gd.
+func hush(seconds: float) -> void:
+	_quiet_scene.hush(seconds)
+
+
+func hushed() -> bool:
+	return _quiet_scene.hushed()
+
+
+func _on_hush() -> void:
+	# The line the scene takes down is not owed again.
+	_on_air = {}
+	director.drop_all("hush")
+	_drawer.stand_down()
 
 
 # For whoever plays a sound without words: false while somebody speaks or one has just been heard.
@@ -393,7 +422,7 @@ func _open(happened: String) -> void:
 func _watch_opening() -> void:
 	if _game.player.state.velocity.length() >= ROLLING_MPS:
 		_open("roll")
-	if _opening_ready == director.told_of("opening", _pilot()) + 1:
+	if not hushed() and _opening_ready == director.told_of("opening", _pilot()) + 1:
 		notice("opening")
 
 
