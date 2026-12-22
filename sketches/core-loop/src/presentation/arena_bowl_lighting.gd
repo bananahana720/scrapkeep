@@ -9,7 +9,7 @@ const Fx := preload("res://src/presentation/fx_library.gd")
 
 # Only the cupola, its doors and the nearby deck react to pressure. Preserve
 # the player's daylight, sky and fog throughout the entire fight.
-var _mouth: MeshInstance3D
+var _mouth: Node3D
 var _fire: StandardMaterial3D
 var _lamp: MeshInstance3D
 var _plates: Array[Node3D] = []
@@ -25,10 +25,21 @@ func bind(world: Node, _environment: Environment) -> void:
 	_audio = world.audio() if world.has_method("audio") else null
 
 
-func mount(mouth: MeshInstance3D) -> void:
+func mount(mouth: Node3D) -> void:
 	_mouth = mouth
 	_fire = Palette.solid(Color("ff9832"), 0.48)
-	_mouth.material_override = _fire
+	var core := SurfaceTool.new()
+	core.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 32:
+		for corner in [i, i + 1]:
+			var a := TAU * corner / 32.0
+			core.add_vertex(Vector3(cos(a) * 1.95, 0, sin(a) * 1.95))
+		core.add_vertex(Vector3(0, -0.7, 0))
+	core.generate_normals()
+	var crucible := MeshInstance3D.new()
+	crucible.mesh = core.commit()
+	crucible.material_override = _fire
+	mouth.add_child(crucible)
 	# Model faces -Z. The collision target is the centre of the throat,
 	# with its local Y facing out at the incoming armour.
 	var shell := Parts.mount(mouth, FURNACE)

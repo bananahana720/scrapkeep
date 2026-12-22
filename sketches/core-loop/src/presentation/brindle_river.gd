@@ -63,7 +63,12 @@ func build(arena: Node3D) -> void:
 		_river.append(arc)
 
 
-func fit(mouth: MeshInstance3D, vents: Array[Node3D]) -> void:
+func fit(mouth: Node3D, vents: Array[Node3D]) -> void:
+	# The swivel sits behind the mouth. Keep its foot on the deck as it turns.
+	var support := _strip(mouth.get_parent(), [Vector2(2.5, 4.5), Vector2(2.5, 5.3),
+		Vector2(1.6, 5.7), Vector2(1.6, 7.6), Vector2(2.1, 7.75), Vector2(2.1, 8.15),
+		Vector2(0.15, 8.15)], 0.0, TAU, _iron)
+	support.position.z = mouth.position.z + 1.42
 	_exhaust.reparent(mouth.get_parent(), false)
 	_exhaust.position = Vector3(0, 10.2, -3.4)
 	chair.build(get_parent(), mouth.get_parent(), _iron)

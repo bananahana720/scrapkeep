@@ -28,7 +28,7 @@ var reminders := 0
 var _burst: Callable
 var _idle := 0.0
 var _audio
-var _mouth: MeshInstance3D
+var _mouth: Node3D
 var _river
 var _lighting
 var _sight: View
@@ -60,14 +60,8 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		axis = axis.rotated(Vector3.UP, VALVE_SKEW[vents.size()])
 		vent.global_basis = Basis.looking_at(-axis) * Basis(Vector3.RIGHT, PI / 2)
 		vents.append(vent)
-	_mouth = MeshInstance3D.new()
+	_mouth = Node3D.new()
 	_mouth.name = "FurnaceThroat"
-	var lip := CylinderMesh.new()
-	lip.top_radius = 1.95
-	lip.bottom_radius = 1.95
-	lip.height = 0.08
-	_mouth.mesh = lip
-	_mouth.material_override = Palette.unshaded(Palette.HAZARD)
 	ship.add_child(_mouth)
 	_mouth.position = Vector3(0.0, 11.8, 3.0)
 	_lighting = arena.get_node_or_null("BowlLighting")
