@@ -112,6 +112,7 @@ water_datum={
 
 [threading]
 
-; Half the worker threads may run low priority jobs, not Godot's 0.3: an eight-thread computer gets
-; four places for background loads, shader compiles and the game's own worker jobs.
-worker_pool/low_priority_thread_ratio=0.5
+; Low priority jobs get three quarters of the worker threads, not Godot's 0.3. One background load
+; holds two places while it preloads a shader or scene, so a four-thread computer needs three for the
+; shader compile the main thread waits for to start.
+worker_pool/low_priority_thread_ratio=0.75

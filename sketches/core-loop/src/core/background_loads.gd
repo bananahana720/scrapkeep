@@ -119,6 +119,10 @@ static func _watch() -> void:
 	tree.root.tree_exiting.connect(settle)
 
 
+static func reset_for_tests() -> void:
+	_reset()
+
+
 static func _reset() -> void:
 	settle()
 	_asks.clear()

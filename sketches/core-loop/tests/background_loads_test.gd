@@ -13,6 +13,10 @@ const WAIT_FRAMES_MAX := 2000
 
 func _initialize() -> void:
 	var t := T.new("background_loads_test")
+	# One load holds two places while it preloads; the shader job the main thread waits for needs a third.
+	var share: float = ProjectSettings.get_setting("threading/worker_pool/low_priority_thread_ratio")
+	for threads in [4, 8]:
+		t.check("%d threads give low priority jobs three places or more" % threads, clampi(int(threads * share), 1, threads - 1) >= 3, str(share))
 	var paths := _fresh(30)
 	t.eq("there are thirty files no one has loaded yet", paths.size(), 30)
 
@@ -62,12 +66,12 @@ func _initialize() -> void:
 	var left := _fresh(3)
 	for path in left:
 		BackgroundLoads.request(path)
-	BackgroundLoads._reset()
-	t.check("_reset() forgets every file and leaves no load with the engine",
+	BackgroundLoads.reset_for_tests()
+	t.check("a reset forgets every file and leaves no load with the engine",
 		left.all(func(p): return BackgroundLoads.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE) and _with_the_engine(left).is_empty())
 	for i in 3:
 		await process_frame
-	t.check("nothing starts after _reset()", _with_the_engine(left).is_empty() and not ResourceLoader.has_cached(left[2]))
+	t.check("nothing starts after a reset", _with_the_engine(left).is_empty() and not ResourceLoader.has_cached(left[2]))
 	quit(t.verdict())
 
 
