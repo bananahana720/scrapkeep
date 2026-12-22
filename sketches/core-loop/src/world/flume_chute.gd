@@ -10,7 +10,7 @@ const DominoFall := preload("res://src/world/domino_fall.gd")
 const MODELS := "res://assets/models/world_one/"
 # What trough.gd asks for and only the ride uses: no mouth, no spans, no second way down.
 const STILL := {"mouth_m": -2.0, "mouth_len_m": 1.0, "stands_m": 0.0, "spans": 0, "lean_deg": 0.0,
-	"return_points": [], "return_width_m": 0.0}
+	"held_spans": 0}
 const CRADLE_EVERY_M := 12.0
 const CAP_BEAM_M := 1.62
 const LEG_KITS := [12, 24, 48]
@@ -33,6 +33,7 @@ var _water: StandardMaterial3D
 
 static func trough_of(row: Dictionary) -> Trough:
 	var full := row.merged(STILL)
+	full["low_wall_m"] = 2.0 * float(row["radius_m"])
 	full["ground_points"] = [row["points"][0], row["points"][-1]]
 	return Trough.from_row(full)
 

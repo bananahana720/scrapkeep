@@ -390,7 +390,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
-	_host_set_pieces(stage, m)
+	_host_set_pieces(m)
 	if "park" in m and m.park.get("event_rows", []).any(func(row): return row.effect.has("jars")):
 		_ensure_destructibles(m)
 	if "swaps" in m:
@@ -729,12 +729,12 @@ func _release_destructibles(immediate := false) -> void:
 
 
 # The troughs and slab runs a park lays out. A stage entered again builds them new, so a retry finds them standing.
-func _host_set_pieces(stage: int, map) -> void:
+func _host_set_pieces(map) -> void:
 	_release_set_pieces()
 	if not "park" in map:
 		return
 	var park: Dictionary = map.park
-	var ground: Callable = terrain.ground_callable(stage)
+	var ground: Callable = terrain.floor_height
 	var material_for := Callable()
 	if ParkTerrain.draw_regions and ctx.root.get("presentation") != null:
 		material_for = ctx.root.presentation.spillway_material
