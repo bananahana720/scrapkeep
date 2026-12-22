@@ -581,6 +581,28 @@ func _build_hoop(fab: Dictionary) -> void:
 	node.add_child(aura)
 	fab["aura"] = aura
 	fab["aura_mat"] = amat
+	# Thin steady lit line on the hoop's inner edge so unaffordable rings still read as a hoop at 80 m.
+	var edge_line := MeshInstance3D.new()
+	edge_line.name = "InnerEdgeLine"
+	var edge_torus := TorusMesh.new()
+	edge_torus.inner_radius = 3.92
+	edge_torus.outer_radius = 4.04
+	edge_torus.rings = 32
+	edge_torus.ring_segments = 6
+	edge_line.mesh = _array_mesh_from_primitive(edge_torus)
+	var emat := StandardMaterial3D.new()
+	emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	emat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	emat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	emat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	emat.albedo_color = Color(accent, FlashGuard.alpha(0.78))
+	edge_line.material_override = emat
+	edge_line.position = Vector3(0.0, RING - SINK, 0.0)
+	edge_line.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	edge_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(edge_line)
+	fab["edge_line"] = edge_line
+	fab["edge_line_mat"] = emat
 	# Sleek circular iris shutter disc (visual only, zero colliders, translucent brushed steel).
 	var shutter_mat := StandardMaterial3D.new()
 	shutter_mat.albedo_color = Color(0.36, 0.43, 0.49, 0.62)
@@ -795,6 +817,12 @@ func _apply_affordance_look(fab: Dictionary, ready: bool) -> void:
 	var aura: MeshInstance3D = fab.get("aura")
 	if is_instance_valid(aura):
 		aura.visible = lit
+	var edge_line: MeshInstance3D = fab.get("edge_line")
+	if is_instance_valid(edge_line):
+		edge_line.visible = not closed
+		var emat: StandardMaterial3D = fab.get("edge_line_mat")
+		if emat != null:
+			emat.albedo_color = Color(kind_color(kind), FlashGuard.alpha(0.78))
 	_paint_state(fab, lit)
 
 

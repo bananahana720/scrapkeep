@@ -93,13 +93,13 @@ const GOLDEN_HASHES := {
 	"event_kinds.ACTIVITY_ROWS": "24c6ab907f0ebebb0591f5ab134f7dac72002f2617c8dc541de7facf7cc89768",
 	"event_kinds.LOOT_ROWS": "b8994ab7c9c8120badb0585d58e11043533ce5fdc55ef45d6d9cea429d62d92c",
 	"event_kinds.UI_ROWS": "b74acb43d11edb7aceb1a4ed67e538be4ed51533f17e5fc2db1d3a44f882c609",
-	"event_kinds.WORLD_ROWS": "5625bfb2bbde40b9a2cd039346d7973b16c983d893b1627c15cd8c6776c5deb2",
+	"event_kinds.WORLD_ROWS": "47fdc0d35f5d37faadba7aa2c84b02d6a27bf96c71faac88ff6d91ee394ecdcf",
 	"event_kinds.THREAT_ROWS": "416e903fae944310bd492312f6fb7630c62b3f16f9f05f2789d7206019d431ad",
 	"event_kinds.ATTACK_ROWS": "a038dd726cd7a6352c5386c342036c7c8977aab25b5086adce81d85a86bd9b99",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "d69f61edda9075f25e0724226f87be0d35cb9688f1d840b76da4003371b92189",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "5e5b45acbb7c5bbd583c6c01268d268248558052f75a6f3240891f799b333f37",
+	"objectives.ROWS": "0a4f6f7d4deb8383237ba86cbaa713e19360c8164ed2e0a86dc739cd4889583a",
 	"lore_rows.ROWS": "04000143dc4b011ace3b301f8c998e8d379cb3bf3f7b83ed005c85550c899637",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
@@ -608,14 +608,14 @@ static func _objective_ids() -> Array:
 	var ids := []
 	for state in ["stage", "beacon", "gates", "launch", "boss"]:
 		for fight in ["plating", "posture"]:
-			for mask in 256:
+			for mask in 128:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
 							"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),
 							"distance": 5.0 if mask & 16 else 90.0, "card": bool(mask & 32), "lesson": lesson, "site_at_hand": bool(mask & 32),
-							"yard_locked": bool(mask & 64), "clamp_shut": bool(mask & 128)}
+							"yard_locked": bool(mask & 64)}
 						reading.merge(extra, true)
 						var id := Objectives.choose(reading)
 						if id != "" and not ids.has(id):

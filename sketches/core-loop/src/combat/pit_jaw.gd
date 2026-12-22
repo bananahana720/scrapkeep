@@ -87,7 +87,7 @@ func _build_tool() -> void:
 			mi.mesh = part.mesh
 			mi.transform = part.xform
 			if part.flash >= 0:
-				mi.set_surface_override_material(part.flash, _material)
+				Palette.override_surface(mi, part.flash, _material)
 			if part.name in ["PitJawA", "PitJawB"]:
 				_jaw.add_child(mi)
 				mi.position.y = 0.0

@@ -77,7 +77,7 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	match _phase:
 		0:
-			_test_park_camps("park_dam", ["culvert_chasers", "ledge_lobbers", "powerhouse_trappers", "outlet_brutes"], ["dropship_winches"])
+			_test_park_camps("park_dam")
 			_test_planted_faults()
 			_test_door_and_delivery()
 			_test_hit_math_and_ball_physics()
@@ -86,7 +86,7 @@ func _physics_process(_delta: float) -> bool:
 			_test_point4_global_shutdown_and_smoke_collapse()
 			_test_point5_o1_home_alive_tracking()
 			_test_crew_knockdown()
-			_test_dormant_activation("dropship_winches")
+			_activate_dormant_camps("park_dam")
 			_test_reinforce_and_pressure()
 			_test_retry_resets_camps()
 			_phase = 1
@@ -94,10 +94,10 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
 			return false
 		1:
-			_test_park_camps("park_flume", ["weir_lobbers", "trestle_drones", "wasteway_chasers", "forecourt_brutes", "weir_hookers"], ["dropship_trappers"])
+			_test_park_camps("park_flume")
 			_test_point3_activity_camp_in_park("park_flume", "siphon_camp")
 			_test_point3_all_six_parks_specs()
-			_test_dormant_activation("dropship_trappers")
+			_activate_dormant_camps("park_flume")
 			_test_flume_body_specs()
 			_test_surfaces_and_world2_rows()
 			_test_misses_and_spin_and_fx_pool()
@@ -150,19 +150,29 @@ func _check_ram(id: String, fast: bool, speed := 14.0) -> void:
 		_t.check("Jolt rebounds from damaged solid machine", hp > 0 and hp < 60 and v.z < 0 and dest.body_of(id).collision_layer == 1, detail)
 
 
-func _test_park_camps(map_id: String, expected_live: Array, expected_dormant: Array) -> void:
+func _test_park_camps(map_id: String) -> void:
 	var d = _game.world.director
 	var dest = _game.ctx.destructibles
 	var missing := _check_live_camp_bodies(d, dest, map_id)
 	_t.check("%s: every live camp has a solid body" % map_id, missing.is_empty(), str(missing))
-	for hid in expected_live:
-		var pid := "camp_" + String(hid)
-		_t.check("%s: %s live with body" % [map_id, hid], d.home_live(hid) and dest.has_piece(pid) and dest.body_of(pid) != null)
-	for hid in expected_dormant:
-		var pid := "camp_" + String(hid)
-		_t.check("%s: dormant %s has no body yet" % [map_id, hid], not d.home_live(hid) and not dest.has_piece(pid))
 	var schema_res := ParkSchema.load_park("res://src/world/park/%s.json" % map_id)
 	_t.check("%s: schema valid with posts" % map_id, schema_res["errors"].is_empty(), ParkSchema.describe(schema_res["errors"]))
+	var homes: Array = schema_res.data.home_rows
+	_t.check("%s has authored camps" % map_id, not homes.is_empty())
+	for home in homes:
+		var hid := String(home.id)
+		var pid := "camp_" + hid
+		if home.dormant:
+			_t.check("%s: dormant %s has no body yet" % [map_id, hid], not d.home_live(hid) and not dest.has_piece(pid))
+		else:
+			_t.check("%s: %s live with body" % [map_id, hid], d.home_live(hid) and dest.has_piece(pid) and dest.body_of(pid) != null)
+
+
+func _activate_dormant_camps(map_id: String) -> void:
+	var data := ParkSchema.read_file("res://src/world/park/%s.json" % map_id)
+	for home in data.data.home_rows:
+		if home.dormant:
+			_test_dormant_activation(home.id)
 
 
 func _test_planted_faults() -> void:
@@ -487,13 +497,11 @@ func _test_flume_body_specs() -> void:
 			probe.step_fx(0.1)
 		_t.check("GLB %s door opens towards the front" % k, _middle_z(door) > shut + 0.3, "z %.2f -> %.2f" % [shut, _middle_z(door)])
 		_t.check("%s holds its hinge" % k, door.global_position.is_equal_approx(hinge))
-		if EnemyCampBodies.world_for(k) == 2:
-			# The sloping auger runs between the low and high bearing centres.
-			var axis := Vector3.BACK
+		if EnemyCampBodies.world_for(k) == 2 or EnemyCampBodies.world_for(k) == 3:
+			# Check exact spin axle from SPECS (handles sloping auger & vertical capstan cleanly).
+			var axis := EnemyCampBodies.spin_axis_for(k).normalized()
 			if k == "burrower":
 				axis = (Vector3(0, 4.45, -2.55) - Vector3(0, 1.05, 2.55)).normalized()
-			elif k == "pit_jaw":
-				axis = Vector3.RIGHT
 			_t.check("%s turns on its bearings" % k, wheel != null and wheel.global_position.is_equal_approx(axle.origin)
 				and (wheel.global_basis * axis).distance_to(axle.basis * axis) < 0.001 and not wheel.global_basis.is_equal_approx(axle.basis))
 			var stack := (row.visual as Node3D).find_child("Smoke", true, false) as Node3D
@@ -549,11 +557,22 @@ func _test_surfaces_and_world2_rows() -> void:
 				m2 != null and m2.vertex_color_use_as_albedo, str(m2))
 	_t.check("W2 materials resolve with zero errors", CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
 
+	# World 3 material names resolve to Highdraft PBR StandardMaterial3D with vertex colors.
+	for mat_name in ["canvas", "deck", "rope", "bronze", "lamp"]:
+		_t.check("W3 surface table has %s" % mat_name, CampSurfaces.has_surface(3, mat_name))
+		if mat_name != "lamp":
+			var m3 := CampSurfaces.resolve(3, mat_name, true) as StandardMaterial3D
+			_t.check("W3 material '%s' resolves to StandardMaterial3D w/ vertex colors" % mat_name,
+				m3 != null and m3.vertex_color_use_as_albedo, str(m3))
+	_t.check("W3 materials resolve with zero errors", CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
+
 	# Planted fault: unmapped material name MUST fail and record an error.
 	CampSurfaces.clear_errors()
-	var bad_mat := CampSurfaces.resolve(1, "unmapped_banana_plastic", true)
+	var errors: Array[String] = []
+	var bad_mat := CampSurfaces.resolve(1, "unmapped_banana_plastic", true, errors.append)
 	_t.check("planted fault: unmapped material returns null and logs error",
-		bad_mat == null and not CampSurfaces.last_errors().is_empty(), str(CampSurfaces.last_errors()))
+		bad_mat == null and CampSurfaces.last_errors() == errors, str(CampSurfaces.last_errors()))
+	_t.eq("only the planted surface fails", errors, ["camp_surfaces: unmapped material 'unmapped_banana_plastic' for world 1"])
 	CampSurfaces.clear_errors()
 
 	# Verify intact visual AND remains AND flying parts get surfaces and darken on damage.
@@ -591,11 +610,17 @@ func _test_surfaces_and_world2_rows() -> void:
 	w2_mi.set_surface_override_material(0, null)
 	w2_dummy.free()
 
-	# Check each face in the box frame. A centred size check misses an offset origin.
+	# Check each face in the box frame for World 2 and World 3.
 	var ground := Vector3(8, 3, 12)
 	var yaw := 37.0
-	for k in ["burrower", "prop_crew", "drill_crew", "pit_jaw", "lamp_swarm"]:
-		_t.eq("%s uses Dig surfaces" % k, EnemyCampBodies.world_for(k), 2)
+	for pair in [
+		["burrower", 2, "Dig"], ["prop_crew", 2, "Dig"], ["drill_crew", 2, "Dig"], ["pit_jaw", 2, "Dig"], ["lamp_swarm", 2, "Dig"],
+		["line_cutter", 3, "Highdraft"], ["kite_drone", 3, "Highdraft"], ["anchor_crew", 3, "Highdraft"], ["ballast_heavy", 3, "Highdraft"], ["gap_net", 3, "Highdraft"],
+	]:
+		var k: String = pair[0]
+		var w_num: int = pair[1]
+		var w_label: String = pair[2]
+		_t.eq("%s uses %s surfaces" % [k, w_label], EnemyCampBodies.world_for(k), w_num)
 		var row := EnemyCampBodies.make_piece_row(k, k, ground, yaw, 60, "ram", 12, true)
 		var body := row.visual as Node3D
 		var remains := row.remains as Node3D
@@ -605,13 +630,13 @@ func _test_surfaces_and_world2_rows() -> void:
 		var drawn := model.transform * _drawn_box(model)
 		var size: Vector3 = row["size"]
 		var solid := AABB(-size * 0.5, size)
-		_t.check("W2 %s solid faces match the model" % k, _fits(drawn, solid), "drawn %s solid %s" % [drawn, solid])
-		_t.check("planted: W2 %s shifted box is caught" % k, not _fits(drawn, AABB(solid.position + Vector3.BACK * 0.2, size)))
-		_t.check("planted: W2 %s wide box is caught" % k, not _fits(drawn, AABB(solid.position, size + Vector3.RIGHT * 0.6)))
-		_t.check("W2 %s model and wreck stay on the post" % k,
+		_t.check("W%d %s solid faces match the model" % [w_num, k], _fits(drawn, solid), "drawn %s solid %s" % [drawn, solid])
+		_t.check("planted: W%d %s shifted box is caught" % [w_num, k], not _fits(drawn, AABB(solid.position + Vector3.BACK * 0.2, size)))
+		_t.check("planted: W%d %s wide box is caught" % [w_num, k], not _fits(drawn, AABB(solid.position, size + Vector3.RIGHT * 0.6)))
+		_t.check("W%d %s model and wreck stay on the post" % [w_num, k],
 			(frame * model.position).is_equal_approx(ground) and (frame * wreck.position).is_equal_approx(ground))
 		var heap := _drawn_box(wreck)
-		_t.check("W2 %s wreck touches ground and fits its height" % k,
+		_t.check("W%d %s wreck touches ground and fits its height" % [w_num, k],
 			heap.position.y <= 0.01 and absf(heap.end.y - EnemyCampBodies.remains_height(k)) < 0.02, str(heap))
 		_clear_test_overrides(body)
 		_clear_test_overrides(remains)

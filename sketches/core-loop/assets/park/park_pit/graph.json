@@ -1,38 +1,38 @@
 {
-  "bake_sha256": "f7d40e2f6467657bfecf552735a798f2b3250299b3c91d8c35c1334f226d1b3c",
+  "bake_sha256": "4f51f4001b02b05731e8cb57ac9fd7f770745108936ad32b20ee0baab06ef473",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1141027,
-  "edges": 312937,
+  "bytes": 794237,
+  "edges": 307270,
   "first_failed": "",
   "flags": {
     "deck": 16,
-    "door_ok": 39911,
-    "line": 335,
+    "door_ok": 40033,
+    "line": 289,
     "open": 40406,
-    "sight_ok": 10170,
+    "sight_ok": 6556,
     "under": 0
   },
-  "full_visit_m": 2241,
-  "full_visit_ratio": "1.756",
-  "graph_sha256": "af35c0d6e3ca9f3bc0c9c639d27bed5d76d4ba62bdee474328aa83d7e3837302",
+  "full_visit_m": 2061,
+  "full_visit_ratio": "2.283",
+  "graph_sha256": "6b10c1fab8a246e6046efb1661a7ae7c88e77f84adc001115f15ff35beb4b73c",
   "line_errors": [],
-  "line_path_nodes": 112,
-  "longest_est_m": 2891,
+  "line_path_nodes": 109,
+  "longest_est_m": 4093,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "c887c20634e705a9d35c2801254cb76b2c7d46dcff7db75b698a38eaeb0314cb",
+  "park_sha256": "ded7eadbf7a2aafa9d563f9ec8c8af8ebc11b6c701fe213cd6fd844a617d038b",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 716,
-      "d_spawn": 1057,
-      "detour_m": 239,
+      "d_landmark": 635,
+      "d_spawn": 549,
+      "detour_m": 224,
       "door_at": [
-        296,
-        -320
+        -232,
+        -248
       ],
-      "door_m": 239,
+      "door_m": 224,
       "flags": [
         "open",
         "door_ok",
@@ -40,26 +40,26 @@
       ],
       "id": "cache_lip",
       "kind": "cracked_cache",
-      "nearest_door": 228,
-      "nearest_door_id": "adit_valve",
+      "nearest_door": 277,
+      "nearest_door_id": "bench3_altar",
       "pay_named": "",
       "pay_rarities": [
         "rare"
       ],
       "role": "reward",
       "sight_ok": true,
-      "site": "spoil_heap_14"
+      "site": "pit"
     },
     {
       "clear_ring": [],
-      "d_landmark": 487,
-      "d_spawn": 1024,
-      "detour_m": 8,
+      "d_landmark": 503,
+      "d_spawn": 549,
+      "detour_m": 176,
       "door_at": [
         184,
         -160
       ],
-      "door_m": 8,
+      "door_m": 176,
       "flags": [
         "open",
         "door_ok",
@@ -79,14 +79,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 390,
-      "d_spawn": 888,
-      "detour_m": 216,
+      "d_landmark": 371,
+      "d_spawn": 716,
+      "detour_m": 210,
       "door_at": [
-        -112,
-        -80
+        -208,
+        -16
       ],
-      "door_m": 216,
+      "door_m": 210,
       "flags": [
         "open",
         "door_ok",
@@ -94,8 +94,8 @@
       ],
       "id": "bench3_altar",
       "kind": "ambush_altar",
-      "nearest_door": 398,
-      "nearest_door_id": "adit_valve",
+      "nearest_door": 277,
+      "nearest_door_id": "cache_lip",
       "pay_named": "",
       "pay_rarities": [
         "common",
@@ -107,14 +107,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 851,
-      "d_spawn": 702,
-      "detour_m": 147,
+      "d_landmark": 572,
+      "d_spawn": 448,
+      "detour_m": 120,
       "door_at": [
-        24,
-        -520
+        128,
+        -240
       ],
-      "door_m": 147,
+      "door_m": 120,
       "flags": [
         "open",
         "door_ok",
@@ -131,18 +131,18 @@
       ],
       "role": "event",
       "sight_ok": true,
-      "site": "leach_pads"
+      "site": "pit"
     },
     {
       "clear_ring": [],
-      "d_landmark": 439,
-      "d_spawn": 1154,
-      "detour_m": 136,
+      "d_landmark": 369,
+      "d_spawn": 721,
+      "detour_m": 242,
       "door_at": [
-        248,
-        -56
+        232,
+        8
       ],
-      "door_m": 136,
+      "door_m": 242,
       "flags": [
         "open",
         "door_ok",
@@ -162,14 +162,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 698,
-      "d_spawn": 829,
-      "detour_m": 57,
+      "d_landmark": 419,
+      "d_spawn": 630,
+      "detour_m": 196,
       "door_at": [
-        88,
-        -368
+        200,
+        -88
       ],
-      "door_m": 68,
+      "door_m": 196,
       "flags": [
         "open",
         "door_ok",
@@ -177,50 +177,38 @@
       ],
       "id": "adit_valve",
       "kind": "valve",
-      "nearest_door": 228,
-      "nearest_door_id": "cache_lip",
+      "nearest_door": 446,
+      "nearest_door_id": "bench3_altar",
       "pay_named": "",
       "pay_rarities": [],
       "role": "hidden",
       "sight_ok": true,
-      "site": "adit_back_door"
+      "site": "pit"
     }
   ],
-  "reward_ratio": "0.695",
-  "ride_edges": 25,
+  "reward_ratio": "0.698",
+  "ride_edges": 10,
   "routes": {
     "barge_ramp": [],
-    "bench_dive": [],
     "conveyor_line": [],
-    "deep_adit_floor": [],
     "east_benches": [],
-    "east_loop": [],
-    "eruption_lip": [],
     "floor_bowl": [],
     "headframe_legs": [],
     "hoist_roof_line": [],
     "hoist_yard": [],
     "main": [],
-    "north_dive": [],
-    "north_plateau": [],
-    "rim_zip_line": [],
-    "side_7a_east": [],
-    "side_7a_winze": [],
-    "south_loop": [],
-    "sump_floor": [],
     "tailings_slide": [],
-    "west_loop": [],
-    "west_swing": []
+    "west_climb": []
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1277,
-    "farther_share": "0.020",
+    "d_landmark": 903,
+    "farther_share": "0.215",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1277,
-  "spawn_beacon_share": "0.442",
+  "spawn_beacon_m": 903,
+  "spawn_beacon_share": "0.221",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -230,134 +218,22 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.756
+      "value": 2.283
     }
   ],
   "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
   "zones": {
     "anchors": [
       {
-        "cost": 2132.7,
-        "d_landmark": 799.1,
-        "name": "slickrock_1",
+        "cost": 1046.7,
+        "d_landmark": 366.5,
+        "name": "barge_apron",
         "on_route": false,
         "rank": 1,
         "viable": true
       },
       {
-        "cost": 2106.4,
-        "d_landmark": 625.7,
-        "name": "slickrock_10",
-        "on_route": false,
-        "rank": 2,
-        "viable": true
-      },
-      {
-        "cost": 1887.5,
-        "d_landmark": 691.6,
-        "name": "slickrock_7",
-        "on_route": false,
-        "rank": 3,
-        "viable": true
-      },
-      {
-        "cost": 1585.1,
-        "d_landmark": 640.7,
-        "name": "south_wash",
-        "on_route": false,
-        "rank": 4,
-        "viable": true
-      },
-      {
-        "cost": 1504.4,
-        "d_landmark": 435.1,
-        "name": "winze_east",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1492.7,
-        "d_landmark": 286.7,
-        "name": "deep_adit",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1469.1,
-        "d_landmark": 233.1,
-        "name": "eruption_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1451.8,
-        "d_landmark": 625.7,
-        "name": "slickrock_9",
-        "on_route": false,
-        "rank": 5,
-        "viable": true
-      },
-      {
-        "cost": 1346.8,
-        "d_landmark": 267.5,
-        "name": "east_dive_2_windrow_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1345.4,
-        "d_landmark": 306.0,
-        "name": "east_transfer_bin",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1318.0,
-        "d_landmark": 176.6,
-        "name": "east_dive_3_windrow_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1308.6,
-        "d_landmark": 215.5,
-        "name": "lower_transfer_bin",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1296.2,
-        "d_landmark": 92.7,
-        "name": "ore_pile_east",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1290.8,
-        "d_landmark": 299.8,
-        "name": "east_dive_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1274.7,
-        "d_landmark": 194.8,
-        "name": "east_dive_3",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1263.1,
+        "cost": 940.5,
         "d_landmark": 50.1,
         "name": "tipple_deck",
         "on_route": true,
@@ -365,31 +241,15 @@
         "viable": false
       },
       {
-        "cost": 1226.8,
-        "d_landmark": 316.5,
-        "name": "east_dive_2_windrow_2",
+        "cost": 916.3,
+        "d_landmark": 92.7,
+        "name": "ore_pile_east",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 1214.8,
-        "d_landmark": 99.9,
-        "name": "ore_pile_mid",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1206.0,
-        "d_landmark": 219.4,
-        "name": "east_dive_3_windrow_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1183.8,
+        "cost": 840.2,
         "d_landmark": 73.9,
         "name": "ore_pile_sw",
         "on_route": false,
@@ -397,167 +257,23 @@
         "viable": false
       },
       {
-        "cost": 1146.5,
-        "d_landmark": 252.8,
-        "name": "floor_dive_windrow_1",
+        "cost": 835.2,
+        "d_landmark": 99.9,
+        "name": "ore_pile_mid",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 1143.0,
-        "d_landmark": 121.6,
-        "name": "ore_pile_north",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1128.9,
-        "d_landmark": 520.5,
-        "name": "cut_bin",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1120.3,
-        "d_landmark": 231.5,
-        "name": "floor_dive",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1096.2,
-        "d_landmark": 366.5,
-        "name": "barge_apron",
-        "on_route": false,
-        "rank": 6,
-        "viable": true
-      },
-      {
-        "cost": 1092.2,
-        "d_landmark": 477.2,
-        "name": "bench3_dive_windrow_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1076.7,
-        "d_landmark": 202.5,
-        "name": "ore_pile_nw",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1070.1,
-        "d_landmark": 215.4,
-        "name": "floor_dive_windrow_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1069.6,
-        "d_landmark": 445.3,
-        "name": "bench3_dive",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1054.3,
-        "d_landmark": 558.2,
-        "name": "camp_dive_windrow_1",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1051.1,
-        "d_landmark": 309.1,
-        "name": "bench4_dive",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1020.4,
-        "d_landmark": 318.4,
-        "name": "bench4_dive_windrow_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1013.0,
-        "d_landmark": 476.1,
-        "name": "switchback_camp",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 991.3,
-        "d_landmark": 412.1,
-        "name": "bench3_dive_windrow_2",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 978.1,
-        "d_landmark": 290.8,
-        "name": "bench4_ore_bin",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 975.7,
-        "d_landmark": 544.3,
-        "name": "camp_ore_bin",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 970.5,
-        "d_landmark": 321.3,
+        "cost": 783.7,
+        "d_landmark": 335.9,
         "name": "conveyor_gallery_2",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 958.3,
-        "d_landmark": 510.4,
-        "name": "camp_dive",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 912.0,
-        "d_landmark": 664.4,
-        "name": "spoil_heap_14",
-        "on_route": false,
-        "rank": 7,
-        "viable": true
-      },
-      {
-        "cost": 879.2,
-        "d_landmark": 512.2,
-        "name": "camp_dive_windrow_2",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 874.5,
+        "cost": 694.3,
         "d_landmark": 381.5,
         "name": "conveyor_gallery",
         "on_route": false,
@@ -565,178 +281,66 @@
         "viable": false
       },
       {
-        "cost": 872.6,
-        "d_landmark": 379.1,
+        "cost": 638.5,
+        "d_landmark": 383.7,
         "name": "bench3_west_berm",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 865.0,
-        "d_landmark": 473.4,
-        "name": "winze_west",
+        "cost": 580.8,
+        "d_landmark": 493.7,
+        "name": "bench2_camp_lane",
+        "on_route": false,
+        "rank": 2,
+        "viable": true
+      },
+      {
+        "cost": 538.8,
+        "d_landmark": 468.3,
+        "name": "west_bench_pad",
+        "on_route": false,
+        "rank": 3,
+        "viable": true
+      },
+      {
+        "cost": 538.1,
+        "d_landmark": 495.1,
+        "name": "switchback_camp",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 835.8,
-        "d_landmark": 458.5,
-        "name": "bench2_north_lane",
-        "on_route": false,
-        "rank": 8,
-        "viable": true
-      },
-      {
-        "cost": 829.8,
-        "d_landmark": 446.7,
-        "name": "west_dive",
+        "cost": 387.9,
+        "d_landmark": 571.8,
+        "name": "fall_hill_shoulder_1_w_2",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 805.9,
-        "d_landmark": 460.9,
-        "name": "west_dive_windrow_2",
+        "cost": 387.6,
+        "d_landmark": 571.8,
+        "name": "fall_hill_shoulder_1_e_2",
         "on_route": false,
         "rank": 0,
         "viable": false
-      },
-      {
-        "cost": 754.0,
-        "d_landmark": 544.0,
-        "name": "bench1_haul_lane",
-        "on_route": false,
-        "rank": 9,
-        "viable": true
-      },
-      {
-        "cost": 748.8,
-        "d_landmark": 529.3,
-        "name": "north_dive",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 693.7,
-        "d_landmark": 732.3,
-        "name": "slickrock_2",
-        "on_route": false,
-        "rank": 10,
-        "viable": true
-      },
-      {
-        "cost": 668.9,
-        "d_landmark": 610.5,
-        "name": "chute_east_bin",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 639.1,
-        "d_landmark": 633.4,
-        "name": "chute_west_bin",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 608.0,
-        "d_landmark": 734.6,
-        "name": "spoil_heap_13",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 567.3,
-        "d_landmark": 839.4,
-        "name": "leach_pads",
-        "on_route": false,
-        "rank": 11,
-        "viable": true
-      },
-      {
-        "cost": 543.8,
-        "d_landmark": 738.3,
-        "name": "haul_head_bin",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 522.4,
-        "d_landmark": 719.5,
-        "name": "rim_bins",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 469.7,
-        "d_landmark": 811.8,
-        "name": "slickrock_11",
-        "on_route": false,
-        "rank": 12,
-        "viable": true
-      },
-      {
-        "cost": 448.9,
-        "d_landmark": 818.7,
-        "name": "slickrock_8",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
-      },
-      {
-        "cost": 422.6,
-        "d_landmark": 758.2,
-        "name": "slickrock_15",
-        "on_route": false,
-        "rank": 13,
-        "viable": true
-      },
-      {
-        "cost": 334.4,
-        "d_landmark": 969.3,
-        "name": "slickrock_21",
-        "on_route": false,
-        "rank": 14,
-        "viable": true
-      },
-      {
-        "cost": 254.5,
-        "d_landmark": 1019.2,
-        "name": "slickrock_4",
-        "on_route": false,
-        "rank": 15,
-        "viable": true
-      },
-      {
-        "cost": 165.7,
-        "d_landmark": 1178.1,
-        "name": "slickrock_20",
-        "on_route": false,
-        "rank": 16,
-        "viable": true
       }
     ],
-    "count": 155,
+    "count": 100,
     "crossings": {
-      "drop": 43,
-      "ride": 23,
-      "walk": 223
+      "drop": 74,
+      "ride": 8,
+      "walk": 163
     },
     "hidden": [
       {
         "count": 1,
         "id": "adit_valve",
         "zones": [
-          "adit_back_door"
+          "pit_bench_3.3"
         ]
       }
     ]

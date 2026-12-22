@@ -21,7 +21,6 @@ const BotLoops := preload("res://tools/bot_loops.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "hold_fire", "tap_fire", "traversal", "orbit", "terrain"]
-const GATE_HUNT := 140.0
 const PROFILES := {"brawler": "completionist", "camper": "camper", "skipper": "skipper"}
 const CAMP_RANGE := 30.0
 const CAMP_NEAR := 12.0
@@ -174,6 +173,7 @@ const CAP_REACH := 2.6
 const ACTIVITY_SECONDS := 40.0
 const SURGE_SECONDS := 80.0
 const SURGE_LEAD_M := 18.0
+const TROUGH_NEAR_M := 60.0
 const SURGE_GATE_AIM_M := 35.0
 const SURGE_RUNUP_M := 14.0
 const FIND_SECONDS := 60.0
@@ -762,23 +762,9 @@ func _stage_cap() -> float:
 
 
 func _lock_held_s() -> float:
-	var lock_at = _note.get("lock_s")
-	var engaged = _note.get("warden_engaged_s")
-	if lock_at == null and engaged == null:
-		return 0.0
-	var gate = game.flow.get("gate")
-	if gate == null:
-		return 0.0
-	var held := 0.0
-	if lock_at != null:
-		var unlock_at = _note.get("unlock_s")
-		var until := float(unlock_at) if unlock_at != null else float(game.run.stage_time)
-		held += clampf(until - float(lock_at), 0.0, float(gate.lock_row().get("max_s", 0.0)))
-	if engaged != null and gate.has_gate():
-		var open_at = _note.get("gate_open_s")
-		var until := float(open_at) if open_at != null else float(game.run.stage_time)
-		held += clampf(until - float(engaged), 0.0, float(gate.gate_row().get("max_s", 0.0)))
-	return held
+	var start = _note.get("lock_s")
+	var end = _note.get("unlock_s")
+	return float(end) - float(start) if start != null and end != null else 0.0
 
 
 static func fight_start_of(note: Dictionary):
@@ -1363,14 +1349,7 @@ func _gate_foe() -> Node3D:
 		_note_set("lock_s", snappedf(game.run.stage_time, 0.01))
 	if not gate.lock_active() and _note.get("lock_s") != null and _note.get("unlock_s") == null:
 		_note_set("unlock_s", snappedf(game.run.stage_time, 0.01))
-	if gate.has_gate() and not gate.locked() and _note.get("gate_open_s") == null:
-		_note_set("gate_open_s", snappedf(game.run.stage_time, 0.01))
-	var ball: Vector3 = game.player.ball_position()
-	if gate.lock_active():
-		return gate.foe_for(ball)
-	if gate.locked() and game.flow.engaged():
-		return gate.foe_for(ball, GATE_HUNT)
-	return null
+	return gate.yard_crew(game.player.shown_position())
 
 
 func _traverse(delta: float) -> void:
@@ -1800,14 +1779,23 @@ func _activity_goal(delta: float) -> bool:
 				_goal = "activity surge_run gate %d" % course.model.next_gate
 				var gate: Vector3 = course.next_gate_point()
 				var close := Vector2(gate.x - ball.x, gate.z - ball.z).length() < SURGE_GATE_AIM_M
-				_act(gate if close else course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+				if course.has_method("ride_wish"):
+					_ride_trough(course, ball, delta)
+				else:
+					_act(gate if close else course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+			elif s.started and course.has_method("ready_to_ride"):
+				_goal = "activity surge_run ride in"
+				_ride_trough(course, ball, delta)
 			elif s.started:
 				_goal = "activity surge_run head"
 				var head: Vector2 = course.model.route.points[0] - course.model.route.tangent(0.0) * SURGE_RUNUP_M
 				_act(Vector3(head.x, ball.y, head.y), _nearest_enemy(), delta)
 			else:
 				_goal = "activity surge_run ring"
-				_act(_approach(s, ball), _nearest_enemy(), delta)
+				if course.has_method("ready_to_ride") and _flat(ball, s.global_position) < TROUGH_NEAR_M:
+					_act(course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+				else:
+					_act(_approach(s, ball), _nearest_enemy(), delta)
 		"hauler_bounty":
 			if s.brute != null and is_instance_valid(s.brute) and not s.brute.is_dead():
 				_goal = "activity %s fight" % s.id
@@ -1821,6 +1809,13 @@ func _activity_goal(delta: float) -> bool:
 			_activity = ""
 			return false
 	return true
+
+
+func _ride_trough(course, ball: Vector3, delta: float) -> void:
+	_act(course.lead_point(ball, SURGE_LEAD_M), _nearest_enemy(), delta)
+	var wish: Vector3 = course.ride_wish(ball)
+	if wish != Vector3.ZERO:
+		source.hold["move"] = _world_to_stick(wish)
 
 
 func _site_has_authored_pack(s) -> bool:
@@ -2938,35 +2933,40 @@ func _harpoon_hand(target: Node3D, delta: float) -> void:
 	if game.player.abilities.casting != AbilityState.UNSTARTED:
 		swallowed = true
 	var weak_target: bool = _weak_go and is_instance_valid(_weak_warden) and target == _weak_warden
-	if not swallowed and kit.aim.get("body") == target and kit.rewind_left <= 0.0 and (game.player.state.grounded or weak_target) \
-			and (_off_line > DROP_MEMORY or (weak_target and _off_line > 0.15)) and _flat(game.player.ball_position(), target.global_position) <= HARPOON_FLOOR:
-		if _bite_passes(target) and not _chain_takeoff(target):
-			if _pass_bite_blocked(target):
-				return
-			_pass_bite_frame = Engine.get_physics_frames()
-		if not bank_shot and not weak_target:
-			_cast(3)
-		source.press["harpoon_pressed"] = true
-		_harpoon_held = true
-		if _chain_takeoff(target):
-			var second := _chain_partner(target)
-			if second != null:
-				_chain_phase = "takeoff"
-				_chain_first = target
-				_chain_second = second
-				_chain_rose = false
-				_chain_launch_y = game.player.ball_position().y
-				source.press.erase("harpoon_pressed")
-				_harpoon_held = false
-				source.press["jump_pressed"] = true
-		if source.press.get("harpoon_pressed", false):
-			_count("harpoon_bites")
+	if swallowed or kit.aim.get("body") != target or kit.rewind_left > 0.0 or not (game.player.state.grounded or weak_target) \
+			or _flat(game.player.ball_position(), target.global_position) > HARPOON_FLOOR:
+		return
+	if _try_chain_jump(target):
+		return
+	if _off_line <= DROP_MEMORY and not (weak_target and _off_line > 0.15):
+		return
+	if _bite_passes(target):
+		if _pass_bite_blocked(target):
+			return
+		_pass_bite_frame = Engine.get_physics_frames()
+	if not bank_shot and not weak_target:
+		_cast(3)
+	source.press["harpoon_pressed"] = true
+	_harpoon_held = true
+	_count("harpoon_bites")
 
 
-func _chain_takeoff(target: Node3D) -> bool:
-	return chain_hand_enabled and _kit("chain") and policy == "completionist" and not _in_boss() \
-			and target != game.flow.warden and target.is_in_group("enemy") and game.player.verb_ready("jump") \
-			and _chain_partner(target) != null
+# A pair in the sight can separate before the ordinary ram approach times out.
+# Take the jump window while both are in reach, before spending the line cast.
+func _try_chain_jump(target: Node3D) -> bool:
+	if not chain_hand_enabled or policy != "completionist" or not _kit("chain") or _in_boss() \
+			or target == game.flow.warden or not target.is_in_group("enemy") or not game.player.verb_ready("jump"):
+		return false
+	var second := _chain_partner(target)
+	if second == null:
+		return false
+	_chain_phase = "takeoff"
+	_chain_first = target
+	_chain_second = second
+	_chain_rose = false
+	_chain_launch_y = game.player.ball_position().y
+	source.press["jump_pressed"] = true
+	return true
 
 
 func _pass_bite_blocked(target: Node3D) -> bool:
@@ -3335,6 +3335,9 @@ func trace_snapshot() -> Dictionary:
 	return {
 		"boss": _boss(),
 		"boss_clock": _boss_clock,
+		"chain_phase": _chain_phase,
+		"chain_first": _chain_first,
+		"chain_second": _chain_second,
 		"goal": _goal,
 		"offers": _offers,
 		"gate_pick": _gate_pick,
@@ -4303,6 +4306,12 @@ func _is_mind_weak_boss() -> bool:
 
 func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true) -> void:
 	var player = game.player
+	if policy == "completionist" and chain_hand_enabled and _chain_phase == "" and fight == null and not player.kit.mounted \
+			and player.state.grounded and player.verb_ready("harpoon") and not player.kit.hooked and not player.frozen() \
+			and player.abilities.casting == AbilityState.UNSTARTED and _kit("harpoon"):
+		var locked = player.kit.aim.get("body")
+		if is_instance_valid(locked) and locked is Node3D and _flat(player.ball_position(), locked.global_position) <= HARPOON_FLOOR:
+			_try_chain_jump(locked)
 	if policy == "completionist" and _chain_phase != "":
 		_chain_drive(delta)
 		return

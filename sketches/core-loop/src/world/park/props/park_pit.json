@@ -14,7 +14,7 @@
       0
      ],
      "yaw_deg": 24,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -25,7 +25,7 @@
       1.4
      ],
      "yaw_deg": -70,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -36,7 +36,7 @@
       1.6
      ],
      "yaw_deg": 50,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -47,7 +47,7 @@
       -1.8
      ],
      "yaw_deg": -15,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -58,14 +58,14 @@
       -0.8
      ],
      "yaw_deg": 80,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "bursage",
      "v": "c",
      "at": [
-      1.0,
+      1,
       3.6
      ],
      "yaw_deg": 20,
@@ -107,7 +107,7 @@
       0
      ],
      "yaw_deg": 10,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -118,7 +118,7 @@
       -1.4
      ],
      "yaw_deg": -35,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -129,7 +129,7 @@
       0.8
      ],
      "yaw_deg": 65,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -140,7 +140,7 @@
       -1.6
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -151,7 +151,7 @@
       2.8
      ],
      "yaw_deg": 90,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -169,7 +169,7 @@
      "kind": "timber_lagging",
      "v": "b",
      "at": [
-      -1.0,
+      -1,
       -3.4
      ],
      "yaw_deg": 120,
@@ -200,7 +200,7 @@
       1.4
      ],
      "yaw_deg": 120,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -208,10 +208,10 @@
      "v": "c",
      "at": [
       -2.8,
-      1.0
+      1
      ],
      "yaw_deg": -40,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -251,11 +251,11 @@
      "kind": "bursage",
      "v": "c",
      "at": [
-      -1.0,
+      -1,
       3.8
      ],
      "yaw_deg": 160,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -271,7 +271,7 @@
       0
      ],
      "yaw_deg": 15,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -282,29 +282,29 @@
       0.8
      ],
      "yaw_deg": -30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "bursage",
      "v": "a",
      "at": [
-      -3.0,
-      1.0
+      -3,
+      1
      ],
      "yaw_deg": 55,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "core_trays",
      "v": "b",
      "at": [
-      1.0,
+      1,
       -3.2
      ],
      "yaw_deg": 90,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -315,18 +315,18 @@
       -1.6
      ],
      "yaw_deg": 20,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "cholla",
      "v": "c",
      "at": [
-      5.0,
+      5,
       -2.2
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -353,7 +353,7 @@
       1.5
      ],
      "yaw_deg": 8,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -364,7 +364,7 @@
       -0.8
      ],
      "yaw_deg": -25,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -397,7 +397,7 @@
       2.2
      ],
      "yaw_deg": 10,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -416,7 +416,7 @@
      "v": "b",
      "at": [
       5.5,
-      -2.0
+      -2
      ],
      "yaw_deg": -50,
      "scale": 0.85,
@@ -452,7 +452,7 @@
       -3.6
      ],
      "yaw_deg": -42,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -481,7 +481,7 @@
      "kind": "bursage",
      "v": "a",
      "at": [
-      5.0,
+      5,
       -3.4
      ],
      "yaw_deg": -111,
@@ -512,7 +512,7 @@
       2
      ],
      "yaw_deg": 12,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -523,7 +523,7 @@
       -2
      ],
      "yaw_deg": -25,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -534,7 +534,7 @@
       0
      ],
      "yaw_deg": -10,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -545,7 +545,7 @@
       -3
      ],
      "yaw_deg": 35,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -556,7 +556,7 @@
       2.5
      ],
      "yaw_deg": 60,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -578,7 +578,7 @@
       2.5
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -671,7 +671,7 @@
       4
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -682,7 +682,7 @@
       0.5
      ],
      "yaw_deg": -40,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -693,7 +693,7 @@
       -1.5
      ],
      "yaw_deg": 20,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -715,7 +715,7 @@
       2
      ],
      "yaw_deg": 50,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -726,7 +726,7 @@
       -4
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -770,7 +770,7 @@
       5.8
      ],
      "yaw_deg": -134,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -830,7 +830,7 @@
       3
      ],
      "yaw_deg": 25,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -863,7 +863,7 @@
       -1.5
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -874,7 +874,7 @@
       -3
      ],
      "yaw_deg": -35,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -907,7 +907,7 @@
       -1
      ],
      "yaw_deg": 50,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -915,7 +915,7 @@
      "v": "a",
      "at": [
       2.8,
-      5.0
+      5
      ],
      "yaw_deg": 129,
      "scale": 1.1,
@@ -948,7 +948,7 @@
      "v": "c",
      "at": [
       9.4,
-      -0.0
+      0
      ],
      "yaw_deg": -116,
      "scale": 1.14,
@@ -989,7 +989,7 @@
       3
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1000,7 +1000,7 @@
       -0.5
      ],
      "yaw_deg": -40,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1011,7 +1011,7 @@
       -1.5
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1033,7 +1033,7 @@
       2.5
      ],
      "yaw_deg": -20,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1066,7 +1066,7 @@
       5
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1118,7 +1118,7 @@
      "v": "b",
      "at": [
       1.9,
-      5.0
+      5
      ],
      "yaw_deg": -147,
      "scale": 1.08,
@@ -1148,7 +1148,7 @@
       3
      ],
      "yaw_deg": 8,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1159,7 +1159,7 @@
       5
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1170,7 +1170,7 @@
       0.5
      ],
      "yaw_deg": -20,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1192,7 +1192,7 @@
       3
      ],
      "yaw_deg": -70,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1214,7 +1214,7 @@
       1
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1222,7 +1222,7 @@
      "v": "a",
      "at": [
       8.4,
-      2.0
+      2
      ],
      "yaw_deg": -133,
      "scale": 0.97,
@@ -1255,7 +1255,7 @@
      "v": "c",
      "at": [
       -2.2,
-      7.0
+      7
      ],
      "yaw_deg": 61,
      "scale": 0.86,
@@ -1288,7 +1288,7 @@
      "v": "c",
      "at": [
       -0.9,
-      8.0
+      8
      ],
      "yaw_deg": 9,
      "scale": 0.89,
@@ -1307,7 +1307,7 @@
       6
      ],
      "yaw_deg": 22,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1318,7 +1318,7 @@
       -2
      ],
      "yaw_deg": -35,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1340,7 +1340,7 @@
       -1
      ],
      "yaw_deg": 10,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1362,7 +1362,7 @@
       8
      ],
      "yaw_deg": -15,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1384,7 +1384,7 @@
       3
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1435,7 +1435,7 @@
      "kind": "bursage",
      "v": "c",
      "at": [
-      6.0,
+      6,
       2.7
      ],
      "yaw_deg": -105,
@@ -1477,7 +1477,7 @@
       6
      ],
      "yaw_deg": -20,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1488,7 +1488,7 @@
       -2
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1510,7 +1510,7 @@
       -4
      ],
      "yaw_deg": -10,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1521,7 +1521,7 @@
       3
      ],
      "yaw_deg": 70,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1532,7 +1532,7 @@
       -5
      ],
      "yaw_deg": 20,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1636,7 +1636,7 @@
       6
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1647,7 +1647,7 @@
       0
      ],
      "yaw_deg": -30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1658,7 +1658,7 @@
       -4
      ],
      "yaw_deg": -75,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1680,7 +1680,7 @@
       5
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1765,7 +1765,7 @@
      "v": "b",
      "at": [
       3.8,
-      -2.0
+      -2
      ],
      "yaw_deg": -74,
      "scale": 0.89,
@@ -1795,7 +1795,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1806,7 +1806,7 @@
       3
      ],
      "yaw_deg": 40,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1817,7 +1817,7 @@
       4
      ],
      "yaw_deg": 120,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1828,7 +1828,7 @@
       -6
      ],
      "yaw_deg": 200,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1839,7 +1839,7 @@
       -3
      ],
      "yaw_deg": 10,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -1855,7 +1855,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1866,7 +1866,7 @@
       2
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1877,7 +1877,7 @@
       -6
      ],
      "yaw_deg": 60,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1888,7 +1888,7 @@
       3
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1899,7 +1899,7 @@
       -6
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -1915,7 +1915,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1926,7 +1926,7 @@
       -4
      ],
      "yaw_deg": 80,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1937,7 +1937,7 @@
       4
      ],
      "yaw_deg": 20,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1948,7 +1948,7 @@
       -5
      ],
      "yaw_deg": 140,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1959,7 +1959,7 @@
       4
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -1975,7 +1975,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1986,7 +1986,7 @@
       2.6
      ],
      "yaw_deg": 4,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -1997,7 +1997,7 @@
       -2
      ],
      "yaw_deg": 15,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2008,7 +2008,7 @@
       -3
      ],
      "yaw_deg": 190,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2019,7 +2019,7 @@
       3
      ],
      "yaw_deg": 60,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2035,7 +2035,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2046,7 +2046,7 @@
       -2
      ],
      "yaw_deg": 70,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2057,7 +2057,7 @@
       1.5
      ],
      "yaw_deg": 200,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2068,7 +2068,7 @@
       3
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2084,7 +2084,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2095,7 +2095,7 @@
       2.5
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2117,7 +2117,7 @@
       -2.5
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2133,7 +2133,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2144,7 +2144,7 @@
       -2
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2155,7 +2155,7 @@
       2
      ],
      "yaw_deg": 50,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2166,7 +2166,7 @@
       3
      ],
      "yaw_deg": 200,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2177,7 +2177,7 @@
       -3
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2193,7 +2193,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2204,7 +2204,7 @@
       4
      ],
      "yaw_deg": 140,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2215,7 +2215,7 @@
       5
      ],
      "yaw_deg": 250,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2226,7 +2226,7 @@
       -4
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2237,7 +2237,7 @@
       -3
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2253,7 +2253,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2264,7 +2264,7 @@
       2
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2275,7 +2275,7 @@
       1.5
      ],
      "yaw_deg": 80,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2291,7 +2291,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2302,7 +2302,7 @@
       -1.5
      ],
      "yaw_deg": 140,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2313,7 +2313,7 @@
       1
      ],
      "yaw_deg": 20,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2340,7 +2340,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2351,7 +2351,7 @@
       1.5
      ],
      "yaw_deg": 60,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2359,21 +2359,21 @@
      "v": "*",
      "at": [
       -3.5,
-      1.0
+      1
      ],
      "yaw_deg": 200,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "prickly_pear",
      "v": "*",
      "at": [
-      1.0,
+      1,
       -3.5
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2389,7 +2389,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2400,14 +2400,14 @@
       1.5
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "prickly_pear",
      "v": "*",
      "at": [
-      -3.0,
+      -3,
       2.5
      ],
      "yaw_deg": 0,
@@ -2418,11 +2418,11 @@
      "kind": "ore_heap",
      "v": "b",
      "at": [
-      2.0,
+      2,
       -3.5
      ],
      "yaw_deg": 40,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2438,7 +2438,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2449,7 +2449,7 @@
       2.5
      ],
      "yaw_deg": 70,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2457,21 +2457,21 @@
      "v": "b",
      "at": [
       -3.5,
-      -1.0
+      -1
      ],
      "yaw_deg": 15,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "hose_coil",
      "v": "*",
      "at": [
-      3.0,
+      3,
       -2.5
      ],
      "yaw_deg": 120,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2487,7 +2487,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2495,21 +2495,21 @@
      "v": "b",
      "at": [
       3.5,
-      1.0
+      1
      ],
      "yaw_deg": 50,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "ore_heap",
      "v": "c",
      "at": [
-      -3.0,
+      -3,
       2.5
      ],
      "yaw_deg": 120,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2517,10 +2517,10 @@
      "v": "*",
      "at": [
       1.5,
-      -3.0
+      -3
      ],
      "yaw_deg": 210,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2536,7 +2536,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2544,21 +2544,21 @@
      "v": "a",
      "at": [
       3.5,
-      1.0
+      1
      ],
      "yaw_deg": 30,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "tool_drop",
      "v": "a",
      "at": [
-      -3.0,
+      -3,
       1.5
      ],
      "yaw_deg": 160,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2574,7 +2574,7 @@
       0
      ],
      "yaw_deg": 0,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2585,7 +2585,7 @@
       1.5
      ],
      "yaw_deg": 25,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
@@ -2593,21 +2593,21 @@
      "v": "a",
      "at": [
       -3.5,
-      -1.0
+      -1
      ],
      "yaw_deg": 80,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     },
     {
      "kind": "tool_drop",
      "v": "*",
      "at": [
-      2.0,
-      -3.0
+      2,
+      -3
      ],
      "yaw_deg": 300,
-     "scale": 1.0,
+     "scale": 1,
      "tilt_deg": 0
     }
    ]
@@ -2638,21 +2638,11 @@
    "id": "pit_024",
    "template": "water_stop",
    "at": [
-    -290.0,
-    -396.0
+    -290,
+    -396
    ],
    "yaw_deg": -35.6,
    "near": "rim_haul_ramp, haul-road water stop"
-  },
-  {
-   "id": "pit_026",
-   "template": "drill_yard",
-   "at": [
-    -430,
-    -483
-   ],
-   "yaw_deg": -118,
-   "near": "wash_berm: Powder-cut drill rig left in its yard, steels and cuttings"
   },
   {
    "id": "pit_028",
@@ -2665,16 +2655,6 @@
    "near": "slickrock_15, where the last haul truck died"
   },
   {
-   "id": "pit_046",
-   "template": "low_scrub",
-   "at": [
-    -267.0,
-    -248.0
-   ],
-   "yaw_deg": -22.6,
-   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_055",
    "template": "lunch_spot",
    "at": [
@@ -2683,36 +2663,6 @@
    ],
    "yaw_deg": 166.3,
    "near": "haul_ramp_berm, crew lunch spot"
-  },
-  {
-   "id": "pit_060",
-   "template": "low_cores",
-   "at": [
-    -130,
-    -228
-   ],
-   "yaw_deg": -0.6,
-   "near": "north_dive_windrow_2: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_069",
-   "template": "low_scrub",
-   "at": [
-    36,
-    -256
-   ],
-   "yaw_deg": 179.4,
-   "near": "rim_road_lane_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
-   "id": "pit_071",
-   "template": "cart_overgrown",
-   "at": [
-    -114,
-    -262
-   ],
-   "yaw_deg": 179.4,
-   "near": "haul_ramp_berm, ore cart gone to bursage on its stub"
   },
   {
    "id": "pit_084",
@@ -2738,8 +2688,8 @@
    "id": "pit_095",
    "template": "low_marker",
    "at": [
-    182.0,
-    -207.0
+    182,
+    -207
    ],
    "yaw_deg": 159.2,
    "near": "camp_dive_windrow_3: Bench marker knocked flat, the old bell on its side, lagging"
@@ -2748,8 +2698,8 @@
    "id": "pit_098",
    "template": "low_bell_tail",
    "at": [
-    212.0,
-    -170.0
+    212,
+    -170
    ],
    "yaw_deg": 169.4,
    "near": "camp_dive_windrow_1: The fallen shift bell with its rope tail, a sign board"
@@ -2758,8 +2708,8 @@
    "id": "pit_101",
    "template": "low_scrub",
    "at": [
-    273.0,
-    -181.0
+    273,
+    -181
    ],
    "yaw_deg": 159.2,
    "near": "camp_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
@@ -2778,7 +2728,7 @@
    "id": "pit_1109",
    "template": "shift_corner",
    "at": [
-    -294.0,
+    -294,
     -313.1
    ],
    "yaw_deg": -83.3,
@@ -2788,21 +2738,11 @@
    "id": "pit_1116",
    "template": "low_cores",
    "at": [
-    -184.0,
-    -269.0
+    -184,
+    -269
    ],
    "yaw_deg": 166.3,
    "near": "haul_ramp_berm: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_113",
-   "template": "cart_overgrown",
-   "at": [
-    293,
-    -173
-   ],
-   "yaw_deg": 159.2,
-   "near": "camp_dive_windrow_1, ore cart gone to bursage on its stub"
   },
   {
    "id": "pit_115",
@@ -2825,16 +2765,6 @@
    "near": "camp_dive_windrow_1, where the last haul truck died"
   },
   {
-   "id": "pit_120",
-   "template": "drill_yard",
-   "at": [
-    294.0,
-    -121.0
-   ],
-   "yaw_deg": -5.1,
-   "near": "bench3_dive_windrow_1: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
    "id": "pit_121",
    "template": "low_cores",
    "at": [
@@ -2843,16 +2773,6 @@
    ],
    "yaw_deg": -119,
    "near": "camp_dive_windrow_1: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_1213",
-   "template": "drill_yard",
-   "at": [
-    56,
-    6
-   ],
-   "yaw_deg": -125.0,
-   "near": "bench4_dive_windrow_2: Powder-cut drill rig left in its yard, steels and cuttings"
   },
   {
    "id": "pit_122",
@@ -2875,36 +2795,6 @@
    "near": "ore_pile_north, ore cart gone to bursage on its stub"
   },
   {
-   "id": "pit_123",
-   "template": "low_bell_tail",
-   "at": [
-    346,
-    -141
-   ],
-   "yaw_deg": -6,
-   "near": "bench2_east_bank: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_125",
-   "template": "bench_survey",
-   "at": [
-    339.9,
-    -160.2
-   ],
-   "yaw_deg": -112,
-   "near": "camp_dive_windrow_1, bench survey station"
-  },
-  {
-   "id": "pit_129",
-   "template": "low_scrub",
-   "at": [
-    350,
-    -72
-   ],
-   "yaw_deg": 84.6,
-   "near": "bench2_east_bank: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_130",
    "template": "low_bell_tail",
    "at": [
@@ -2913,16 +2803,6 @@
    ],
    "yaw_deg": -95.4,
    "near": "bench2_east_bank: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_131",
-   "template": "lunch_spot",
-   "at": [
-    363,
-    -121
-   ],
-   "yaw_deg": 84.6,
-   "near": "bench2_east_bank, crew lunch spot"
   },
   {
    "id": "pit_132",
@@ -2941,28 +2821,8 @@
     323,
     -27
    ],
-   "yaw_deg": -90.0,
+   "yaw_deg": -90,
    "near": "bench2_east_bank: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
-   "id": "pit_139",
-   "template": "low_cores",
-   "at": [
-    349,
-    -7
-   ],
-   "yaw_deg": 90.0,
-   "near": "bench2_east_bank: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_177",
-   "template": "lunch_spot",
-   "at": [
-    199.0,
-    185.0
-   ],
-   "yaw_deg": 16.1,
-   "near": "east_dive_3_windrow_1, crew lunch spot"
   },
   {
    "id": "pit_211",
@@ -2995,34 +2855,14 @@
    "near": "haul_ramp_berm, crew lunch spot"
   },
   {
-   "id": "pit_239",
-   "template": "low_scrub",
-   "at": [
-    -73,
-    -315
-   ],
-   "yaw_deg": 179.0,
-   "near": "rim_road_lane_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
    "id": "pit_243",
    "template": "water_stop",
    "at": [
     -109,
     -325
    ],
-   "yaw_deg": 179.0,
+   "yaw_deg": 179,
    "near": "rim_road_lane_2, haul-road water stop"
-  },
-  {
-   "id": "pit_249",
-   "template": "rope_yard",
-   "at": [
-    -31,
-    -332
-   ],
-   "yaw_deg": 179.0,
-   "near": "rim_road_lane_2: Hoist-rope wagon parked by its bell, the long rope coiled"
   },
   {
    "id": "pit_253",
@@ -3045,64 +2885,14 @@
    "near": "rim_road_lane_2, haul-road water stop"
   },
   {
-   "id": "pit_265",
-   "template": "low_bell_tail",
-   "at": [
-    118,
-    -242
-   ],
-   "yaw_deg": 126.9,
-   "near": "camp_ore_bin: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_271",
-   "template": "bench_survey",
-   "at": [
-    101.6,
-    -289.7
-   ],
-   "yaw_deg": 126.9,
-   "near": "back_door_portal, bench survey station"
-  },
-  {
-   "id": "pit_317",
-   "template": "drill_yard",
-   "at": [
-    390,
-    -73
-   ],
-   "yaw_deg": 84.6,
-   "near": "bench2_east_bank: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
-   "id": "pit_329",
-   "template": "bench_survey",
-   "at": [
-    364.5,
-    -45
-   ],
-   "yaw_deg": 90.0,
-   "near": "bench2_east_bank, bench survey station"
-  },
-  {
    "id": "pit_330",
    "template": "lunch_spot",
    "at": [
     318,
     -5
    ],
-   "yaw_deg": -90.0,
+   "yaw_deg": -90,
    "near": "bench2_east_bank, crew lunch spot"
-  },
-  {
-   "id": "pit_361",
-   "template": "drill_yard",
-   "at": [
-    252,
-    202
-   ],
-   "yaw_deg": 13.1,
-   "near": "east_dive_2_windrow_1: Powder-cut drill rig left in its yard, steels and cuttings"
   },
   {
    "id": "pit_389",
@@ -3123,16 +2913,6 @@
    ],
    "yaw_deg": -56,
    "near": "slickrock_15, bench survey station"
-  },
-  {
-   "id": "pit_437",
-   "template": "low_scrub",
-   "at": [
-    -80,
-    -231
-   ],
-   "yaw_deg": -0.6,
-   "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
   },
   {
    "id": "pit_447",
@@ -3161,7 +2941,7 @@
     72,
     -135
    ],
-   "yaw_deg": -0.0,
+   "yaw_deg": 0,
    "near": "bench2_north_lane: Bench marker knocked flat, the old bell on its side, lagging"
   },
   {
@@ -3171,7 +2951,7 @@
     34,
     -135
    ],
-   "yaw_deg": -0.0,
+   "yaw_deg": 0,
    "near": "bench2_north_lane: Bursage and cholla thickening along the haul road's edge"
   },
   {
@@ -3181,17 +2961,17 @@
     -28,
     -136
    ],
-   "yaw_deg": -0.0,
+   "yaw_deg": 0,
    "near": "bench2_north_lane: Bursage and cholla thickening along the haul road's edge"
   },
   {
    "id": "pit_492",
    "template": "low_scrub",
    "at": [
-    -62.0,
-    -139.0
+    -62,
+    -139
    ],
-   "yaw_deg": -0.0,
+   "yaw_deg": 0,
    "near": "west_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
   },
   {
@@ -3201,7 +2981,7 @@
     16,
     -129
    ],
-   "yaw_deg": -0.0,
+   "yaw_deg": 0,
    "near": "bench2_north_lane, crew lunch spot"
   },
   {
@@ -3255,41 +3035,11 @@
    "near": "floor_sump: Spilled drill-core trays beside dropped lagging, scrub"
   },
   {
-   "id": "pit_550",
-   "template": "haul_graveyard",
-   "at": [
-    -111,
-    -5
-   ],
-   "yaw_deg": 104.4,
-   "near": "bench4_ore_bin, where the last haul truck died"
-  },
-  {
-   "id": "pit_557",
-   "template": "low_bell_tail",
-   "at": [
-    -28,
-    179
-   ],
-   "yaw_deg": 7.3,
-   "near": "ore_pile_sw: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
-   "id": "pit_558",
-   "template": "low_marker",
-   "at": [
-    -46,
-    148
-   ],
-   "yaw_deg": -172.7,
-   "near": "ore_pile_north: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
    "id": "pit_619",
    "template": "low_marker",
    "at": [
-    -128.0,
-    -218.0
+    -128,
+    -218
    ],
    "yaw_deg": -22.6,
    "near": "north_dive_windrow_2: Bench marker knocked flat, the old bell on its side, lagging"
@@ -3303,46 +3053,6 @@
    ],
    "yaw_deg": -65.6,
    "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
-  },
-  {
-   "id": "pit_623",
-   "template": "assay_post",
-   "at": [
-    -260.0,
-    -220.0
-   ],
-   "yaw_deg": -22.6,
-   "near": "north_dive_windrow_2, assay post at the bench face"
-  },
-  {
-   "id": "pit_648",
-   "template": "low_cores",
-   "at": [
-    -65,
-    -180
-   ],
-   "yaw_deg": -180.0,
-   "near": "bench2_north_lane: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_656",
-   "template": "low_cores",
-   "at": [
-    66,
-    -181
-   ],
-   "yaw_deg": -180.0,
-   "near": "bench2_north_lane: Spilled drill-core trays beside dropped lagging, scrub"
-  },
-  {
-   "id": "pit_658",
-   "template": "low_bell_tail",
-   "at": [
-    96,
-    -182
-   ],
-   "yaw_deg": -86.3,
-   "near": "bench3_dive_windrow_2: The fallen shift bell with its rope tail, a sign board"
   },
   {
    "id": "pit_675",
@@ -3373,16 +3083,6 @@
    ],
    "yaw_deg": -110.1,
    "near": "bench3_dive_windrow_2: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
-   "id": "pit_704",
-   "template": "haul_graveyard",
-   "at": [
-    184,
-    1
-   ],
-   "yaw_deg": 69.9,
-   "near": "bench4_dive_windrow_1, where the last haul truck died"
   },
   {
    "id": "pit_706",
@@ -3425,21 +3125,11 @@
    "near": "ore_pile_mid, ore cart gone to bursage on its stub"
   },
   {
-   "id": "pit_729",
-   "template": "drill_yard",
-   "at": [
-    26,
-    85
-   ],
-   "yaw_deg": -111.9,
-   "near": "floor_dive_windrow_2: Powder-cut drill rig left in its yard, steels and cuttings"
-  },
-  {
    "id": "pit_730",
    "template": "rope_yard",
    "at": [
-    83,
-    151
+    70,
+    146
    ],
    "yaw_deg": 68.1,
    "near": "ore_pile_mid: Hoist-rope wagon parked by its bell, the long rope coiled"
@@ -3453,16 +3143,6 @@
    ],
    "yaw_deg": 168.7,
    "near": "slickrock_8: Bench marker knocked flat, the old bell on its side, lagging"
-  },
-  {
-   "id": "pit_806",
-   "template": "low_scrub",
-   "at": [
-    75,
-    -304
-   ],
-   "yaw_deg": 126.9,
-   "near": "back_door_portal: Bursage and cholla thickening along the haul road's edge"
   },
   {
    "id": "pit_829",
@@ -3488,8 +3168,8 @@
    "id": "pit_922",
    "template": "rope_yard",
    "at": [
-    -203.0,
-    -332.0
+    -203,
+    -332
    ],
    "yaw_deg": -64.5,
    "near": "haul_ramp_berm: Hoist-rope wagon parked by its bell, the long rope coiled"
@@ -3498,28 +3178,18 @@
    "id": "pit_941",
    "template": "low_scrub",
    "at": [
-    -34.0,
-    -134.0
+    -34,
+    -134
    ],
    "yaw_deg": -9.1,
    "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
   },
   {
-   "id": "pit_946",
-   "template": "low_bell_tail",
-   "at": [
-    -95,
-    -183
-   ],
-   "yaw_deg": -180.0,
-   "near": "north_dive_windrow_2: The fallen shift bell with its rope tail, a sign board"
-  },
-  {
    "id": "pit_992",
    "template": "assay_post",
    "at": [
-    250.0,
-    -202.0
+    250,
+    -202
    ],
    "yaw_deg": 159.2,
    "near": "camp_dive_windrow_1, assay post at the bench face"
@@ -3528,41 +3198,11 @@
    "id": "pit_993",
    "template": "water_stop",
    "at": [
-    254.0,
-    -119.0
+    254,
+    -119
    ],
    "yaw_deg": -5.1,
    "near": "bench3_dive_windrow_1, haul-road water stop"
-  },
-  {
-   "id": "rim_bones",
-   "template": "saguaro_bones",
-   "at": [
-    -632,
-    -764
-   ],
-   "yaw_deg": 20,
-   "near": "spoil_dump"
-  },
-  {
-   "id": "dump_tyres",
-   "template": "tyre_yard",
-   "at": [
-    -510,
-    -720
-   ],
-   "yaw_deg": -30,
-   "near": "dump_berm_east"
-  },
-  {
-   "id": "arroyo_prospector",
-   "template": "prospector",
-   "at": [
-    -583,
-    -534
-   ],
-   "yaw_deg": 70,
-   "near": "dump_wash_1"
   },
   {
    "id": "dump_wash_bones",
@@ -3578,21 +3218,11 @@
    "id": "ramp_last_haul",
    "template": "last_haul",
    "at": [
-    -294.0,
-    -342.0
+    -294,
+    -342
    ],
    "yaw_deg": 160,
    "near": "rim_haul_ramp"
-  },
-  {
-   "id": "west_drill_pad",
-   "template": "drill_pad",
-   "at": [
-    -220,
-    -140
-   ],
-   "yaw_deg": 80,
-   "near": "west_dive_windrow_2"
   },
   {
    "id": "north_powder",
@@ -3605,16 +3235,6 @@
    "near": "north_dive_windrow_1"
   },
   {
-   "id": "rim_core_shed",
-   "template": "core_shed",
-   "at": [
-    -60,
-    -340
-   ],
-   "yaw_deg": 190,
-   "near": "rim_road_lane_2"
-  },
-  {
    "id": "portal_last_haul",
    "template": "last_haul",
    "at": [
@@ -3623,16 +3243,6 @@
    ],
    "yaw_deg": 250,
    "near": "back_door_portal"
-  },
-  {
-   "id": "bench2_change_shack",
-   "template": "change_shack",
-   "at": [
-    390,
-    -20
-   ],
-   "yaw_deg": 260,
-   "near": "bench2_east_bank"
   },
   {
    "id": "floor_drill_pad",
@@ -3668,37 +3278,17 @@
    "id": "west_windrow_cores",
    "template": "core_pallet",
    "at": [
-    -188.0,
-    -134.0
+    -188,
+    -134
    ],
    "yaw_deg": 30,
    "near": "west_dive_windrow_1"
   },
   {
-   "id": "dump_berm_west_1",
-   "template": "saguaro_bones",
-   "at": [
-    -614.0,
-    -704.0
-   ],
-   "yaw_deg": 99,
-   "near": "dump_berm_west"
-  },
-  {
-   "id": "wash_berm_1",
-   "template": "saguaro_bones",
-   "at": [
-    -488,
-    -486
-   ],
-   "yaw_deg": 305,
-   "near": "wash_berm"
-  },
-  {
    "id": "slickrock_8_1",
    "template": "saguaro_bones",
    "at": [
-    -258.0,
+    -258,
     -481.2
    ],
    "yaw_deg": 295,
@@ -3755,16 +3345,6 @@
    "near": "west_dive_windrow_1"
   },
   {
-   "id": "bench2_north_lane_1",
-   "template": "notice_board",
-   "at": [
-    -8.7,
-    -90.4
-   ],
-   "yaw_deg": 343,
-   "near": "bench2_north_lane"
-  },
-  {
    "id": "floor_dive_windrow_2_1",
    "template": "shift_break",
    "at": [
@@ -3785,40 +3365,10 @@
    "near": "rim_road_lane_2"
   },
   {
-   "id": "bench4_dive_windrow_2_1",
-   "template": "change_shack",
-   "at": [
-    52.4,
-    -88.5
-   ],
-   "yaw_deg": 191,
-   "near": "bench4_dive_windrow_2"
-  },
-  {
-   "id": "camp_dive_windrow_1_2",
-   "template": "shift_break",
-   "at": [
-    332.5,
-    -199.4
-   ],
-   "yaw_deg": 107,
-   "near": "camp_dive_windrow_1"
-  },
-  {
-   "id": "bench2_east_bank_1",
-   "template": "tyre_garden",
-   "at": [
-    401.0,
-    -149.8
-   ],
-   "yaw_deg": 163,
-   "near": "bench2_east_bank"
-  },
-  {
    "id": "east_dive_3_windrow_2_1",
    "template": "drill_pad",
    "at": [
-    171.9,
+    192,
     109.1
    ],
    "yaw_deg": 332,
@@ -3838,8 +3388,8 @@
    "id": "east_dive_3_windrow_2_2",
    "template": "core_shed",
    "at": [
-    108.5,
-    122.2
+    186,
+    145
    ],
    "yaw_deg": 186,
    "near": "east_dive_3_windrow_2"
@@ -3855,34 +3405,14 @@
    "near": "east_dive_3_windrow_1"
   },
   {
-   "id": "ore_pile_west_1",
-   "template": "shift_break",
-   "at": [
-    -40.4,
-    102.3
-   ],
-   "yaw_deg": 342,
-   "near": "ore_pile_west"
-  },
-  {
    "id": "rim_haul_ramp_2",
    "template": "tyre_garden",
    "at": [
-    -299.0,
+    -299,
     -307.8
    ],
    "yaw_deg": 336,
    "near": "rim_haul_ramp"
-  },
-  {
-   "id": "north_dive_windrow_2_2",
-   "template": "last_haul",
-   "at": [
-    -258.2,
-    -231.0
-   ],
-   "yaw_deg": 301,
-   "near": "north_dive_windrow_2"
   },
   {
    "id": "bench3_west_berm_1",
@@ -3895,34 +3425,14 @@
    "near": "bench3_west_berm"
   },
   {
-   "id": "bench3_dive_windrow_2_1",
-   "template": "drill_pad",
-   "at": [
-    102.3,
-    -89.2
-   ],
-   "yaw_deg": 338,
-   "near": "bench3_dive_windrow_2"
-  },
-  {
    "id": "bench4_ore_bin_3",
    "template": "core_shed",
    "at": [
     -161.1,
-    72.0
+    72
    ],
    "yaw_deg": 182,
    "near": "bench4_ore_bin"
-  },
-  {
-   "id": "west_dive_windrow_1_2",
-   "template": "spill_pile",
-   "at": [
-    -79.0,
-    -90.1
-   ],
-   "yaw_deg": 43,
-   "near": "west_dive_windrow_1"
   },
   {
    "id": "bench4_dive_windrow_2_3",
@@ -3953,16 +3463,6 @@
    ],
    "yaw_deg": 138,
    "near": "bench4_ore_bin"
-  },
-  {
-   "id": "dump_wash_1_1",
-   "template": "core_shed",
-   "at": [
-    -481.9,
-    -601.9
-   ],
-   "yaw_deg": 117,
-   "near": "dump_wash_1"
   },
   {
    "id": "slickrock_8_2",
@@ -4025,16 +3525,6 @@
    "near": "north_dive_windrow_1"
   },
   {
-   "id": "bench1_haul_lane_1",
-   "template": "shift_break",
-   "at": [
-    0.9,
-    -219.9
-   ],
-   "yaw_deg": 270,
-   "near": "bench1_haul_lane"
-  },
-  {
    "id": "bench4_dive_windrow_2_4",
    "template": "notice_board",
    "at": [
@@ -4045,20 +3535,10 @@
    "near": "bench4_dive_windrow_2"
   },
   {
-   "id": "bench4_dive_windrow_1_3",
-   "template": "tyre_yard",
-   "at": [
-    200.6,
-    -49.5
-   ],
-   "yaw_deg": 62,
-   "near": "bench4_dive_windrow_1"
-  },
-  {
    "id": "bench3_dive_windrow_1_2",
    "template": "shift_break",
    "at": [
-    231.0,
+    231,
     -130.3
    ],
    "yaw_deg": 250,
@@ -4105,26 +3585,6 @@
    "near": "bench3_west_berm"
   },
   {
-   "id": "back_door_portal_1",
-   "template": "core_shed",
-   "at": [
-    70.7,
-    -340.7
-   ],
-   "yaw_deg": 359,
-   "near": "back_door_portal"
-  },
-  {
-   "id": "bench3_dive_windrow_1_3",
-   "template": "spill_pile",
-   "at": [
-    228.0,
-    -62.4
-   ],
-   "yaw_deg": 148,
-   "near": "bench3_dive_windrow_1"
-  },
-  {
    "id": "floor_dive_windrow_2_3",
    "template": "tyre_garden",
    "at": [
@@ -4138,7 +3598,7 @@
    "id": "floor_dive_windrow_1_1",
    "template": "core_shed",
    "at": [
-    111.9,
+    185,
     77.6
    ],
    "yaw_deg": 142,
@@ -4158,7 +3618,7 @@
    "id": "rim_road_berm_3",
    "template": "core_shed",
    "at": [
-    -140.0,
+    -140,
     -262.2
    ],
    "yaw_deg": 104,
@@ -4175,26 +3635,6 @@
    "near": "bench2_north_lane"
   },
   {
-   "id": "ore_pile_north_2",
-   "template": "tyre_garden",
-   "at": [
-    -19.4,
-    121.6
-   ],
-   "yaw_deg": 350,
-   "near": "ore_pile_north"
-  },
-  {
-   "id": "dump_wash_1_3",
-   "template": "mat_stack",
-   "at": [
-    -468.0,
-    -560.6
-   ],
-   "yaw_deg": 48,
-   "near": "dump_wash_1"
-  },
-  {
    "id": "rim_haul_ramp_5",
    "template": "drill_steel",
    "at": [
@@ -4203,26 +3643,6 @@
    ],
    "yaw_deg": 29,
    "near": "rim_haul_ramp"
-  },
-  {
-   "id": "bench3_west_berm_3",
-   "template": "mat_stack",
-   "at": [
-    -171.5,
-    -51.5
-   ],
-   "yaw_deg": 316,
-   "near": "bench3_west_berm"
-  },
-  {
-   "id": "bench1_haul_lane_4",
-   "template": "mat_stack",
-   "at": [
-    -21.7,
-    -268.8
-   ],
-   "yaw_deg": 342,
-   "near": "bench1_haul_lane"
   },
   {
    "id": "haul_ramp_berm_4",
@@ -4258,8 +3678,8 @@
    "id": "ore_pile_east_2",
    "template": "core_pallet",
    "at": [
-    108.3,
-    208.9
+    186,
+    232
    ],
    "yaw_deg": 183,
    "near": "ore_pile_east"
@@ -4273,16 +3693,6 @@
    ],
    "yaw_deg": 27,
    "near": "headframe_leg_swing_e"
-  },
-  {
-   "id": "dump_berm_west_5",
-   "template": "mat_stack",
-   "at": [
-    -500,
-    -510
-   ],
-   "yaw_deg": 113,
-   "near": "dump_berm_west"
   }
  ],
  "litter": {
@@ -4316,7 +3726,7 @@
     "weight": 1
    }
   ],
-  "spacing_m": 16.0,
+  "spacing_m": 16,
   "band_m": [
    7,
    22

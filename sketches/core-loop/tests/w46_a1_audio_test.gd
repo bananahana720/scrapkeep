@@ -299,9 +299,9 @@ func _test_w46_own_sounds_and_foreman() -> void:
 	_t.check("sluice_valve_warning is a danger sound distinct from arena_wave_whistle",
 		"sluice_valve_warning" in SfxBank.DANGER_SOUNDS
 		and SfxBank.samples("sluice_valve_warning") != SfxBank.samples("arena_wave_whistle"))
-	_t.check("sluice_valve_open has slam gap parity and differs from arena_lock_slam",
+	_t.check("sluice_valve_open has slam gap parity and differs from yard_arrival",
 		MixRows.MIN_GAP_MS.has("sluice_valve_open") and "sluice_valve_open" in SfxBank.LANDINGS
-		and SfxBank.samples("sluice_valve_open") != SfxBank.samples("arena_lock_slam"))
+		and SfxBank.samples("sluice_valve_open") != SfxBank.samples("yard_arrival"))
 
 	# Foreman emits world_fact("quick_sync") on _snap_formation and world_fact("shift_over") on _die with standing crew.
 	var rig := _make_rig("synth", "form")

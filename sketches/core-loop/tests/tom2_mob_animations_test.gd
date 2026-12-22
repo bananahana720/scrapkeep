@@ -19,6 +19,38 @@ var _game
 var _t := T.new("tom2_mob_animations_test")
 
 
+class RenderErrors extends Logger:
+	var errors: Array[String] = []
+
+	func _log_error(function: String, _file: String, _line: int, code: String,
+			rationale: String, _editor_notify: bool, error_type: int,
+			_traces: Array[ScriptBacktrace]) -> void:
+		if error_type != Logger.ERROR_TYPE_WARNING:
+			errors.append("%s %s %s" % [function, code, rationale])
+
+
+func _check_surfaces(node: Node, tag: String) -> void:
+	var missing: Array[String] = []
+	var surfaces := 0
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or not view.is_visible_in_tree():
+			continue
+		for i in view.mesh.get_surface_count():
+			surfaces += 1
+			if view.get_active_material(i) == null:
+				missing.append("%s surface %d" % [node.get_path_to(view), i])
+	for batch: MultiMeshInstance3D in node.find_children("*", "MultiMeshInstance3D", true, false):
+		if not batch.is_visible_in_tree() or batch.multimesh == null or batch.multimesh.mesh == null:
+			continue
+		var mesh := batch.multimesh.mesh
+		for i in mesh.get_surface_count():
+			surfaces += 1
+			if batch.material_override == null and mesh.surface_get_material(i) == null:
+				missing.append("%s surface %d" % [node.get_path_to(batch), i])
+	_t.check("%s visible surfaces have materials" % tag, surfaces > 0 and missing.is_empty(),
+		"%d surfaces, missing %s" % [surfaces, missing])
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -166,6 +198,7 @@ func _check_w23_clips_and_death() -> void:
 		var kind: String = W23_KINDS[i]
 		var enemy = _spawn(kind, -100.0 + float(i) * 6.0)
 		await _frames(2)
+		_check_surfaces(enemy, kind)
 		var driver = enemy._clips
 		var joint := _driver_joint(driver)
 		_t.check("%s seats EnemyClips" % kind, driver != null and is_instance_valid(joint))
@@ -215,6 +248,8 @@ func _check_w23_clips_and_death() -> void:
 		var d_driver = holder.find_child("EnemyClips", true, false) if holder != null else null
 		_t.check("%s death plays mechanical collapse clip before scatter" % kind,
 			holder != null and d_driver != null and d_driver.clip == "death")
+		if holder != null:
+			_check_surfaces(holder, kind + " collapse")
 		var death_len: float = EnemyClips.PROCEDURAL_DEATH_LENGTH if (d_driver == null or d_driver._procedural) else float(d_driver.lib.anims.death.length)
 		await _frames(int(ceil(death_len * Engine.physics_ticks_per_second)) + 6)
 		# An earlier wreck may still be bouncing and own the unsuffixed name.
@@ -222,6 +257,8 @@ func _check_w23_clips_and_death() -> void:
 		await _frames(2)
 		_t.check("%s death collapse hands off to scatter and frees holder" % kind,
 			scattered.size() == 1 and not is_instance_valid(holder), "%d new wrecks" % scattered.size())
+		for wreck in scattered:
+			_check_surfaces(wreck, kind + " scatter")
 		await _frames(4)
 
 
@@ -525,8 +562,12 @@ func _run() -> void:
 	_check_coverage()
 	_check_gait_flinch()
 	await _boot()
+	var log := RenderErrors.new()
+	OS.add_logger(log)
 	await _check_w23_clips_and_death()
 	_check_articulated_parts()
 	await _check_planted_traps()
 	_game.free()
+	OS.remove_logger(log)
+	_t.check("mob animation and breakup without engine errors", log.errors.is_empty(), str(log.errors))
 	quit(_t.verdict())

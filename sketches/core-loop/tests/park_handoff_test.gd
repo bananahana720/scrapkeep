@@ -117,7 +117,7 @@ func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 		game.events.warden_engaged.emit(stage)
 		t.check(tag + "combat takes priority", gate.job_target().is_empty() and marker.call().is_empty())
 	game.events.activity_done.emit(other, initial)
-	t.eq(tag + "yard waits once combat starts", gate.yard_ahead(), first == 1)
+	t.eq(tag + "yard ends on completion or combat", gate.yard_ahead(), false)
 	t.check(tag + "no stale handoff", marker.call().is_empty() and not game.flow.objective_text().contains("2/2"))
 	t.eq(tag + "no change to motion or aim", [game.player.state.velocity, game.camera.yaw], [speed, yaw])
 
