@@ -274,6 +274,7 @@ func _after() -> void:
 	g.flow.unseal()
 	await _far_off()
 	var before: int = g.build.scrap.panel_count()
+	gained = 0
 	await _do("channel")
 	t.eq("after the fight the third job still counts", _work().finished.size(), 3)
 	t.check("and pays", g.build.scrap.panel_count() > before or gained > 0)
