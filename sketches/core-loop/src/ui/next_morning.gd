@@ -1,8 +1,10 @@
 extends CanvasLayer
 
 # From the last hit to rolling again. The picture of the hit holds, a card says it is the next morning, and
-# the new run is behind it. Any key goes on. One key opens the full page with the numbers instead, and the
-# same key closes it again: the morning goes on from its card.
+# the new run is behind it. Any key goes on. One key, or a click on it, opens the full page with the numbers
+# instead, and the same closes it again: the morning goes on from its card.
+# Left alone it goes on by itself, but only while somebody plays. It stands still while the window has no focus,
+# and after a run in which nobody touched the controls the card waits for a key.
 
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const LastHit := preload("res://src/ui/last_hit.gd")
@@ -28,6 +30,7 @@ const READY_MAX_S := 12.0
 const PICTURE_BIT := 1 << 19
 const ALL_LAYERS := 0xFFFFFFFF
 const STAMP_CUE := "fight_arm_stamp"
+const STICK_MIN := 0.2
 
 var game
 var enabled := false
@@ -41,6 +44,12 @@ var _rolling := false
 var _launch := Vector3.ZERO
 var _hud_was := true
 var _seen := 0
+var _deaf := 0.0
+var _away := false
+# Somebody touched the controls in this run.
+var _played := false
+var _run := ""
+var _waits := false
 
 
 func setup(game_ref) -> void:
@@ -78,12 +87,37 @@ func busy() -> bool:
 	return phase not in [OFF, PAGE]
 
 
+# The picture or the card is in front, so whatever plays behind it is not played by anybody yet.
+func covers() -> bool:
+	return phase == HELD or phase == CARD
+
+
 # The world stands still while the picture of the hit holds, and until the card hides it.
 func holding() -> bool:
 	return phase == HELD or (phase == CARD and not _rolling)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_away = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and _away:
+		_back()
+
+
+# What stood there is new to whoever comes back, so its time begins again. The click that gave the window its
+# focus is not an answer to it.
+func _back() -> void:
+	_away = false
+	_deaf = DEAF_S
+	_pressed = false
+	if covers():
+		_t = minf(_t, COVER_S) if phase == CARD else 0.0
+
+
 func _on_flow_changed(state: String) -> void:
+	if game.run != null and game.run.run_id != _run:
+		_run = game.run.run_id
+		_played = false
 	if tells(state) and phase == OFF:
 		_begin()
 	elif phase != OFF and state != "summary" and (phase == PAGE or not _rolling):
@@ -95,6 +129,8 @@ func _begin() -> void:
 	visible = true
 	_enter(HELD)
 	_rolling = false
+	_deaf = DEAF_S
+	_waits = not _played
 	_hud_was = game.hud.visible
 	_only_picture(true)
 	hit.show_hit(LastDay.last_hit(game.ctx.profile), game.combat.last_player_hit)
@@ -144,6 +180,9 @@ func _process(delta: float) -> void:
 
 
 func step(delta: float) -> void:
+	_deaf = maxf(0.0, _deaf - delta)
+	if _away and covers():
+		return
 	_t += delta
 	if busy():
 		KeyGate.hear_first(self)
@@ -156,7 +195,7 @@ func step(delta: float) -> void:
 			card.modulate.a = minf(1.0, _t / COVER_S)
 			card.step(delta)
 			if not _rolling:
-				if _t >= COVER_S and (_pressed or _t >= BUILD_AT_S) and (not game.ctx.terrain.under_way(1) or _t >= READY_MAX_S):
+				if _t >= COVER_S and (_pressed or (_t >= BUILD_AT_S and not _waits and not card.page_lit)) and (not game.ctx.terrain.under_way(1) or _t >= READY_MAX_S):
 					_start_run()
 			elif (_t >= CARD_S or _pressed) and (game.first_park_drawn() or _t >= READY_MAX_S):
 				_roll()
@@ -171,6 +210,8 @@ func _open_card(again := false) -> void:
 	card.modulate.a = 0.0
 	var profile = game.ctx.profile
 	card.open(LastDay.mornings(profile), MossMornings.line(LastDay.last_hit(profile)), game.reduced_motion_on(), again)
+	card.wait_for_key(_waits)
+	game.capture_mouse(false)
 
 
 # The ball waits at the gate while the card still covers it.
@@ -179,6 +220,8 @@ func _start_run() -> void:
 	_only_picture(false)
 	hit.clear()
 	card.offer_page(false)
+	card.wait_for_key(false)
+	game.capture_mouse(true)
 	game.flow.new_run()
 	_launch = game.player.state.velocity
 	game.player.set_frozen(true)
@@ -187,6 +230,7 @@ func _start_run() -> void:
 
 func _roll() -> void:
 	_enter(LIFT)
+	_played = false
 	if game.flow.in_play():
 		game.player.set_frozen(false)
 		game.player.reset_to(game.player.shown_position(), _launch)
@@ -209,7 +253,6 @@ func close_page() -> void:
 	_only_picture(true)
 	_open_card(true)
 	game.sync_holds()
-	game.capture_mouse(true)
 
 
 func _stamp() -> void:
@@ -218,7 +261,16 @@ func _stamp() -> void:
 		audio.play("menu_confirm", 0.0, 1.0, "UI", STAMP_CUE)
 
 
+# A key can only reach a window that has the focus.
+func _hear(event: InputEvent) -> void:
+	if event is InputEventKey and _away:
+		_back()
+	if event is InputEventMouseMotion or event.is_pressed() or (event is InputEventJoypadMotion and absf(event.axis_value) > STICK_MIN):
+		_played = true
+
+
 func _input(event: InputEvent) -> void:
+	_hear(event)
 	if phase == OFF or phase == LIFT:
 		return
 	if phase == PAGE:
@@ -228,6 +280,7 @@ func _input(event: InputEvent) -> void:
 			close_page()
 		return
 	if event is InputEventMouseMotion:
+		card.light_page(_on_page_key(event))
 		get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
@@ -239,13 +292,25 @@ func _input(event: InputEvent) -> void:
 
 
 func press(event: InputEvent) -> void:
+	if _away or (_deaf > 0.0 and not event is InputEventKey):
+		return
 	if _wants_page(event):
+		_waits = false
 		open_page()
-	elif phase != HELD or _t >= DEAF_S:
+	elif _deaf <= 0.0:
+		_waits = false
 		_pressed = true
+
+
+func _on_page_key(event: InputEventMouse) -> bool:
+	if phase == PAGE:
+		return MorningCard.on_page_key(event.position, page_key.size, "Back")
+	return phase == CARD and card.page_offered and MorningCard.on_page_key(event.position, card.size, "Page")
 
 
 func _wants_page(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		return event.physical_keycode == KEY_TAB
+	if event is InputEventMouseButton:
+		return event.button_index == MOUSE_BUTTON_LEFT and _on_page_key(event)
 	return event is InputEventJoypadButton and event.button_index == JOY_BUTTON_BACK

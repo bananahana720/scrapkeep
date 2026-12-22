@@ -1622,7 +1622,7 @@ func _on_player_died() -> void:
 	ctx.player.set_frozen(true)
 	ctx.run.end_ride()
 	if store != null:
-		if LastDay.note_death(ctx.profile, ctx.run.run_id, _last_hit_source, _landed_attack(), "" if in_arena else String(stage_def().get("map", "")), ctx.player.ball_position()):
+		if LastDay.note_death(ctx.profile, ctx.run.run_id, _last_hit_source, _landed_attack(), "" if in_arena else String(stage_def().get("map", "")), ctx.player.shown_position()):
 			_save_profile("profile_day_save")
 		_end_run(false)
 		return

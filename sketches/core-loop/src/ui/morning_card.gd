@@ -36,10 +36,18 @@ const LINE_AT := Vector2(56.0, 352.0)
 const LINE_SIZE := 38
 const LINE_LEAD := 52.0
 const TILT := -0.022
+const PAGE_KEY_AT := Vector2(1460.0, 846.0)
+const GO_KEY_AT := Vector2(800.0, 800.0)
+const KEY_H := 26.0
+const KEY_WORD := 18
 
 var holes := 1
 var line := ""
 var page_offered := true
+# The pointer is on the page key.
+var page_lit := false
+# Nobody was at the controls of the run before, so the card says that it waits for a key.
+var waits := false
 var _t := 0.0
 var _still := false
 var _rows := PackedStringArray()
@@ -59,6 +67,8 @@ func open(mornings: int, words: String, still: bool, again := false) -> void:
 	_rows = wrapped(words, CARD.size.x - LINE_AT.x * 2.0)
 	_still = still or again
 	page_offered = true
+	page_lit = false
+	waits = false
 	_t = UP_S if _still else 0.0
 	queue_redraw()
 	if still and not again:
@@ -78,6 +88,18 @@ func step(delta: float) -> void:
 func offer_page(on: bool) -> void:
 	if page_offered != on:
 		page_offered = on
+		queue_redraw()
+
+
+func light_page(on: bool) -> void:
+	if page_lit != on:
+		page_lit = on
+		queue_redraw()
+
+
+func wait_for_key(on: bool) -> void:
+	if waits != on:
+		waits = on
 		queue_redraw()
 
 
@@ -118,7 +140,9 @@ func _draw() -> void:
 	_draw_clock()
 	draw_set_transform_matrix(base)
 	if page_offered:
-		draw_page_key(self, "Page")
+		draw_page_key(self, "Page", page_lit)
+	if waits and _t >= UP_S:
+		_draw_go_key()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -128,11 +152,31 @@ static func frame(screen: Vector2) -> Transform2D:
 	return Transform2D(0.0, Vector2.ONE * fit, 0.0, (screen - Vector2(1600.0, 900.0) * fit) * 0.5)
 
 
-static func draw_page_key(on: CanvasItem, word: String) -> void:
+static func draw_page_key(on: CanvasItem, word: String, lit := false) -> void:
 	var key := Glyphs.notes()
-	var wide := Keycap.size_of(key, 26.0).x
-	Keycap.draw(on, Vector2(1460.0, 846.0), key, Palette.SAND, 26.0)
-	on.draw_string(UiFonts.bold(), Vector2(1468.0 + wide * 0.5, 853.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.SAND)
+	var wide := Keycap.size_of(key, KEY_H).x
+	var ink := Color.WHITE if lit else Palette.SAND
+	Keycap.draw(on, PAGE_KEY_AT, key, ink, KEY_H)
+	on.draw_string(UiFonts.bold(), PAGE_KEY_AT + Vector2(8.0 + wide * 0.5, 7.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_WORD, ink)
+	if lit:
+		var under := page_key_spot(word)
+		on.draw_line(Vector2(under.position.x, under.end.y), under.end, ink, 2.0)
+
+
+# Where the key and its word stand, with room around them for a pointer, in the 1600 by 900 of `frame`.
+static func page_key_spot(word: String) -> Rect2:
+	var wide := Keycap.size_of(Glyphs.notes(), KEY_H).x
+	var said := UiFonts.bold().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, KEY_WORD).x
+	return Rect2(PAGE_KEY_AT - Vector2(wide * 0.5, KEY_H * 0.5), Vector2(wide + 8.0 + said, KEY_H)).grow(12.0)
+
+
+static func on_page_key(at: Vector2, screen: Vector2, word: String) -> bool:
+	return page_key_spot(word).has_point(frame(screen).affine_inverse() * at)
+
+
+func _draw_go_key() -> void:
+	var key := "pad_a" if Glyphs.is_pad() else "key_space"
+	Keycap.draw(self, GO_KEY_AT, key, Palette.SAND, KEY_H * 1.4)
 
 
 func _draw_card() -> void:
