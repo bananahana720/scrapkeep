@@ -215,7 +215,7 @@ func _process(_delta: float) -> bool:
 			_game.camera._shake = 0.0
 			_juice.hook_log.clear()
 			_juice.squash(0.0, Vector3.FORWARD)
-			_game.events.player_hit.emit(10.0, "chaser")
+			_game.events.player_blow.emit({"amount": 10.0, "source": "chaser", "from": Vector3.INF, "marked": false})
 			_check("damage taken does not shake", _logged("edge_flash", "player_hit") and absf(_juice.squash_amount()) > 0.0 and _game.camera._shake == 0.0,
 				"a hit taken flashes the edge, squashes the shell by %.2f and leaves the camera shake at %.2f" % [_juice.squash_amount(), _game.camera._shake])
 			_next(200)

@@ -17,6 +17,7 @@ const DEAD_WAIT_S := 2.0
 const REFUSED_WAIT_S := 2.0
 const EYES_READ_S := 3.0
 
+var _render_errors := preload("res://tools/render_errors.gd").new()
 var game: Node
 var _driver
 var _goal_at := -1.0
@@ -81,6 +82,7 @@ var _next_stall_at := 0.0
 
 
 func _ready() -> void:
+	_render_errors.start()
 	process_physics_priority = -1
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var probe_file := ""
@@ -183,6 +185,7 @@ func _headless_sim() -> bool:
 
 
 func _exit_tree() -> void:
+	_render_errors.finish(get_tree())
 	if _probe != null:
 		_probe.write()
 

@@ -13,7 +13,6 @@ const AllyHusk := preload("res://src/combat/ally_husk.gd")
 
 const BOSS_ID := "mind"
 const ATTACK_PERIOD := 3.5
-const ATTACK_DAMAGE := 10.0
 const ISLAND_RADIUS := 4.0
 const ISLAND_HEIGHT := 6.0
 const DRAFT_RADIUS := 3.5
@@ -628,7 +627,7 @@ func _step_attacks(delta: float) -> void:
 			if h.is_live() and not attack["landed"] and h.contains(ball):
 				attack["landed"] = true
 				landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
-				ctx.run.damage(ChallengeDials.damage("mind", ATTACK_DAMAGE, phase), "mind_%s" % attack["family"])
+				ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
 			if not (h.is_done() and h.age >= h.warn_seconds + h.live_seconds + 0.5):
 				done = false
 		if done:
@@ -760,6 +759,7 @@ func _send_hand() -> void:
 	var hand = ctx.spawner.spawn_enemy("mind_hand", drop_point(center.x + flat.x, center.z + flat.z))
 	if hand != null:
 		hand.boss_phase = phase
+		hand.patrol_deck(center, PAD_RADIUS - HAND_EDGE)
 		hands.append(hand)
 		if weak.active():
 			_assign_slot(hand)

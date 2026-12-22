@@ -433,7 +433,7 @@ func _step_attacks(delta: float) -> void:
 				if state.grounded and not carving and not attack["landed"]:
 					attack["landed"] = true
 					landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
-					ctx.run.damage(ChallengeDials.damage("waking", float(WakingAttacks.DAMAGE[attack["family"]]), phase), "waking_%s" % attack["family"])
+					ctx.run.big_hit("waking_%s" % attack["family"], ChallengeDials.damage("waking", 1.0, phase))
 				elif carving:
 					_bank_ride(attack["family"], ball)
 			if h.is_live() and attack["family"] == "bore" and h.attack_id.begins_with("waking_bore_0"):
@@ -750,6 +750,15 @@ func _free_body(body) -> void:
 	if is_instance_valid(body):
 		body.collision_layer = 0
 		body.queue_free()
+
+
+# Sink through the floor as its warning advances. On the break frame
+# the new home takes over at the same height, including during a stagger.
+func mount_offset(body, elapsed: float) -> Vector3:
+	var offset := super(body, elapsed)
+	if _dropping != 0:
+		offset.y -= WakingFloors.SPACING * smoothstep(0.0, 1.0, floor_warning_fraction())
+	return offset
 
 
 func _seat_warden() -> void:
