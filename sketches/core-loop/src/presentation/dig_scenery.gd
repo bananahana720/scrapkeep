@@ -367,7 +367,7 @@ func _park_carts(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerat
 			return
 		for seat in sites.flank(row, 1, rng.randf_range(2.0, 4.0), rng):
 			var at: Vector2 = seat["at"]
-			var s := 2.2
+			var s := 1.2
 			var foot := _park_seat(sites, at, seat["inward"], 1.6 * s)
 			if foot.y > 1.5:
 				continue
