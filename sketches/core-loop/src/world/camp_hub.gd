@@ -555,7 +555,7 @@ func _physics_process(delta: float) -> void:
 	if gate.step(delta, here, game.player.planar_velocity(), _takes_station_input(), _motion_enabled()):
 		game.launch_from_gate()
 	fence.step(delta, here, game.player.planar_velocity())
-	if not land.is_on(here) or here.y < land.height(here.x, here.z) + FALL_BELOW:
+	if not gate.fired and not land.is_on(here) or here.y < land.height(here.x, here.z) + FALL_BELOW:
 		_place_ball()
 
 

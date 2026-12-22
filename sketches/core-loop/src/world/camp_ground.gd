@@ -13,6 +13,8 @@ const DIR := "res://assets/park/camp/"
 const MODEL := "res://assets/models/camp/camp_ground.glb"
 const SIDE := 385
 const SOLID_M := 192.0
+# The road runs on out of the canyon at both ends, but there is nothing there to roll to.
+const ROAD_END_M := 135.0
 
 var surface
 var _heights := PackedFloat32Array()
@@ -87,7 +89,7 @@ func slope(x: float, z: float, reach := 1.0) -> Vector3:
 
 
 func is_on(at: Vector3) -> bool:
-	return absf(at.x) < SOLID_M - 4.0 and absf(at.z) < SOLID_M - 4.0
+	return absf(at.x) < SOLID_M - 4.0 and absf(at.z) < ROAD_END_M
 
 
 func _read_heights() -> void:
