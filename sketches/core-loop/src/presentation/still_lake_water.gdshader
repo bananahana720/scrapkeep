@@ -15,6 +15,9 @@ uniform sampler2D lamp_map : repeat_disable, filter_linear_mipmap;
 uniform vec4 lamp_place;
 uniform float lamp_high = 8.6;
 uniform float roof_gain = 1.6;
+// How bright the lamps lie on the waves round the ball, and how much lamplight a wave must meet before it shows them.
+uniform float stroke_gain = 0.5;
+uniform vec2 stroke_from = vec2(0.05, 0.16);
 
 varying vec3 place;
 
@@ -35,7 +38,8 @@ vec4 mirrored(vec3 from, vec3 ray, float reach, mat4 projection) {
 void fragment() {
 	vec2 at = place.xz;
 	float pixel = max(length(dFdx(at)), length(dFdy(at)));
-	vec2 stir = lake_stir(at, min(pixel, 1.2));
+	vec3 stirring = lake_stir(at, min(pixel, 1.2));
+	vec2 stir = stirring.xy;
 	vec3 up = mat3(VIEW_MATRIX) * normalize(vec3(-stir.x, 1.0, -stir.y));
 	vec3 flat_up = VIEW_MATRIX[1].xyz;
 	float facing = clamp(dot(VIEW, up), 0.0, 1.0);
@@ -64,6 +68,10 @@ void fragment() {
 		// into it and shows as a line of its own, even where the picture is all gloom.
 		vec3 above = textureLod(lamp_map, uv, 0.6).rgb * (1.0 - picture.a) * shine;
 		glint = (above + textureLod(lamp_map, uv, 3.2).rgb * roof_gain * max(shine, 0.2)) * min(length(stir) * 3.0, 1.0) * edge.x * edge.y;
+		// Round the ball every side of a wave that leans to a lamp carries it as a long stroke. The mirror alone shows
+		// a lamp there no larger than it hangs above, and the waves would be black on black.
+		vec3 caught = textureLod(lamp_map, uv, 2.2).rgb;
+		glint += caught / max(caught.r, 0.001) * smoothstep(stroke_from.x, stroke_from.y, caught.r) * stroke_gain * max(shine, 0.3) * moved * stirring.z * edge.x * edge.y;
 	}
 
 	vec4 under = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(bed, SCREEN_UV, 0.0).r, 1.0);

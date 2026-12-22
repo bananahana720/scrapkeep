@@ -80,10 +80,14 @@ func _wake(hz: int) -> void:
 		in_order = in_order and way[i].z <= way[i - 1].z and way[i].x <= way[i - 1].x
 	t.check("the wake at %d Hz runs from new to old" % hz, in_order)
 	_roll(lake, ball, Vector3.ZERO, 1.0, hz)
+	var early: Vector4 = _told(lake, "stirred")
+	_roll(lake, ball, Vector3.ZERO, 1.0, hz)
+	var later: Vector4 = _told(lake, "stirred")
+	t.check("the water heals from the ball outwards at %d Hz" % hz, absf(early.w - StillLake.CALM_STEP) < 0.2 and absf(later.w - 2.0 * StillLake.CALM_STEP) < 0.2 and later.z > 0.5 and Vector2(later.x, later.y).distance_to(Vector2(ball.shown.x, 165)) < 0.01, "%s then %s" % [early, later])
 	way = _told(lake, "way")
-	t.check("a ball that stops lets its wave run on at %d Hz" % hz, absf(float(_told(lake, "clock")) - way[0].z - 1.0) < 0.05)
+	t.check("a ball that stops lets its wave run on at %d Hz" % hz, absf(float(_told(lake, "clock")) - way[0].z - 2.0) < 0.05)
 	_roll(lake, ball, Vector3.ZERO, 4.0, hz)
-	t.check("the wake is gone after four seconds at %d Hz" % hz, _told(lake, "way_count") == 0)
+	t.check("the wake is gone and all is calm after six seconds at %d Hz" % hz, _told(lake, "way_count") == 0 and _told(lake, "stirred").z == 0.0)
 	_roll(lake, ball, Vector3(30, 0, 0), 0.5, hz)
 	ball.shown = Vector3(40, level + 0.9, 150)
 	_roll(lake, ball, Vector3(30, 0, 0), 0.5, hz)
@@ -199,14 +203,18 @@ func _cave() -> void:
 		var arrays: Array = twins[0].mesh.surface_get_arrays(0)
 		var space: AABB = twins[0].get_aabb()
 		t.check("near rock, an open hole and its sky are in it, a shut hole, far rock and the land above are not", arrays[Mesh.ARRAY_INDEX].size() == 2 * 36 + 6 and space.position.is_equal_approx(Vector3(2.5, 19.5, 3.5)) and space.size.is_equal_approx(Vector3.ONE), "%d corners in %s" % [arrays[Mesh.ARRAY_INDEX].size(), space])
-	for i in 60:
-		lake._process(0.01)
+	# Without a screen the engine keeps no list of what stands where, so the lake is told.
+	var ids := PackedInt64Array(cave.find_children("*", "MeshInstance3D", true, false).map(func(part: Node) -> int: return part.get_instance_id()))
+	var ask := func() -> void:
+		for i in 5:
+			lake.mirror_standing(ids)
+	ask.call()
 	var stand := func(label: String) -> Array: return cave.find_children(label + "*", "MeshInstance3D", true, false).filter(func(part: MeshInstance3D) -> bool: return part.layers & StillLake.MIRROR_BIT)
 	var close: Array = stand.call("Close")
 	t.check("of what stands in the water the largest parts stand in the mirror, no more than it has room for", close.size() > 10 and close.size() + stand.call("Far").size() <= StillLake.STANDING_ROOM and close.has(cave.get_node("Close29")) and not close.has(cave.get_node("Close0")), "%d close, %d far" % [close.size(), stand.call("Far").size()])
 	eye.position.x = 60
-	for i in 60:
-		lake._process(0.01)
+	lake._process(0.01)
+	ask.call()
 	t.check("and the room goes to the others when the eye goes there", stand.call("Far").has(cave.get_node("Far29")) and stand.call("Close").size() < close.size(), "%d close, %d far" % [stand.call("Close").size(), stand.call("Far").size()])
 	t.check("the rock itself and the land above stay out of it", cave.get_node("Vault0_40").layers == 1 and cave.get_node("Land0_40").layers == 1)
 	cave.free()

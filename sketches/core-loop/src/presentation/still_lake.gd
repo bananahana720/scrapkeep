@@ -16,7 +16,6 @@ const CABLE := preload("res://assets/materials/dig_mechanical/elastomer.tres")
 const LAMP := preload("res://src/presentation/still_lake_lamp.gdshader")
 const ROCK := preload("res://src/presentation/still_lake_rock.gdshader")
 const EDGE := preload("res://src/presentation/still_lake_edge.gdshader")
-const UNDER := preload("res://src/presentation/still_lake_under.gdshader")
 
 const MIRROR_BIT := 1 << 19
 const MIRROR_SHARE := 0.5
@@ -46,6 +45,12 @@ const WAKE_SECONDS := 4.0
 const SPLASH_MPS := 5.0
 const STRIDE_M := 1.3
 const REST_MPS := 0.4
+# Below this speed the water calms from the ball outwards, so many metres a second. The stirred water round the ball
+# reaches STIR_M. How stirred it is fades in so many seconds, first while the ball rolls on, then while it stands.
+const CALM_MPS := 2.5
+const CALM_STEP := 3.6
+const STIR_M := 18.0
+const STIR_FADES := Vector2(2.5, 6.0)
 const LAMP_SIZES := [0.7, 1.1, 1.8]
 const POST_LAMP_M := 1.15
 # Metres a second, metres the swell is long, seconds to die away, how far it swings the lamps above (0 to 1).
@@ -68,6 +73,9 @@ var _last := Vector3.INF
 var _wet := false
 var _rested := false
 var _since_step := 0.0
+var _stir_at := Vector2.ZERO
+var _stirred := 0.0
+var _calm_m := 0.0
 var _view: SubViewport
 var _eye: Camera3D
 var _ball_wait := 0.0
@@ -77,7 +85,6 @@ var _least_px := STANDING_PX
 var _told_quiet := false
 var _skins: Array[ShaderMaterial] = []
 var _sheet: MeshInstance3D
-var _by := "camera"
 var _shore_task := -1
 var _shore_strip := {}
 var _roof_twins := Node3D.new()
@@ -197,8 +204,8 @@ func _process(delta: float) -> void:
 		_lay_shore()
 	_copy_cave()
 	var near := _near()
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near and _by == "camera" else SubViewport.UPDATE_DISABLED
-	_roof_twins.visible = near and _by == "camera"
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near else SubViewport.UPDATE_DISABLED
+	_roof_twins.visible = near
 	if not near:
 		return
 	_clock += delta
@@ -234,13 +241,27 @@ func _follow_ball(delta: float) -> void:
 			_way.push_front(Vector4(flat.x, flat.y, _clock, speed))
 		_way[0] = Vector4(flat.x, flat.y, _clock, speed)
 	_rested = speed <= REST_MPS
+	_stir(wet, speed, delta)
 	if wet:
+		_stir_at = flat
 		_since_step += delta
 		if speed > REST_MPS and speed < 7.0 and _since_step > 0.5:
 			_since_step = 0.0
 			_ring(flat, 0.1 + 0.01 * speed, RING_STEP)
 	while not _way.is_empty() and (_way.size() > WAY_ROOM or _clock - _way[-1].z > WAKE_SECONDS + 0.5):
 		_way.pop_back()
+
+
+func _stir(wet: bool, speed: float, delta: float) -> void:
+	if wet and speed > CALM_MPS:
+		_calm_m = maxf(_calm_m - 30.0 * delta, 0.0)
+		_stirred = maxf(_stirred * exp(-delta / STIR_FADES.x), smoothstep(1.0, 9.0, speed))
+	elif _stirred > 0.0:
+		_calm_m += CALM_STEP * delta
+		_stirred *= exp(-delta / STIR_FADES.y)
+		if _calm_m > STIR_M:
+			_stirred = 0.0
+			_calm_m = 0.0
 
 
 func _ring(at: Vector2, strength: float, kind: Vector4) -> void:
@@ -254,7 +275,7 @@ func _tell() -> void:
 	_rings = _rings.filter(func(ring: Dictionary) -> bool: return _clock - ring["at"].z < ring["kind"].z * 4.0)
 	for skin in _skins:
 		skin.set_shader_parameter("clock", _clock)
-	var quiet := _way.is_empty() and _rings.is_empty()
+	var quiet := _way.is_empty() and _rings.is_empty() and _stirred == 0.0
 	if quiet and _told_quiet:
 		return
 	_told_quiet = quiet
@@ -267,6 +288,7 @@ func _tell() -> void:
 	for skin in _skins:
 		skin.set_shader_parameter("way", way)
 		skin.set_shader_parameter("way_count", _way.size())
+		skin.set_shader_parameter("stirred", Vector4(_stir_at.x, _stir_at.y, _stirred, _calm_m))
 		skin.set_shader_parameter("rings", rings)
 		skin.set_shader_parameter("ring_kind", kinds)
 		skin.set_shader_parameter("ring_count", _rings.size())
@@ -295,25 +317,6 @@ func _open_mirror() -> void:
 	_eye.environment = air
 	_view.add_child(_eye)
 	_eye.current = true
-
-
-## For the side by side: "camera" mirrors with the second camera, "twice" draws the lamps again upside down.
-func mirror_by(kind: String) -> void:
-	_by = kind
-	var water := WATER if kind == "camera" else Shader.new()
-	if kind != "camera":
-		water.code = WATER.code.replace("render_mode unshaded", "stencil_mode write, compare_always, 1;\nrender_mode unshaded")
-	_sheet.material_override.shader = water
-	_sheet.material_override.set_shader_parameter("mirror_gain", 5.0 if kind == "camera" else 0.0)
-	_sheet.visible = kind != "off"
-	if kind == "twice" and get_node_or_null("Under") == null:
-		var view := _lamps(get_node("Lamps").multimesh, "Under", UNDER, 1)
-		view.material_override.set_shader_parameter("level", _level)
-		view.custom_aabb = AABB(Vector3(_box.position.x, _level - 20.0, _box.position.y), Vector3(_box.size.x, 40.0, _box.size.y))
-	if get_node_or_null("Under") != null:
-		get_node("Under").visible = kind == "twice"
-	get_node("Lamps").visible = kind != "bare"
-	get_node("Strings").visible = kind != "bare"
 
 
 func _follow_eye() -> void:
@@ -351,17 +354,27 @@ func _show_ball() -> void:
 # asked each frame, so no frame pays for all of them.
 func _show_standing() -> void:
 	if _asked.is_empty():
-		_least_px = _room_for_px()
-		var gone := _rise.keys()
 		var water := AABB(Vector3(_box.position.x, _level, _box.position.y), Vector3(_box.size.x, 1.0, _box.size.y))
-		for id in RenderingServer.instances_cull_aabb(water, get_world_3d().scenario):
-			_asked.append(id)
-			gone.erase(id)
-		for id: int in gone:
-			_mirror_part(id, false)
-			_rise.erase(id)
+		_ask_for(RenderingServer.instances_cull_aabb(water, get_world_3d().scenario))
 	for i in mini(STANDING_A_FRAME, _asked.size()):
 		_ask(_asked.pop_back())
+
+
+## Weighs these parts in one go: the largest of them stand in the mirror, everything else leaves it.
+func mirror_standing(ids: PackedInt64Array) -> void:
+	_ask_for(ids)
+	while not _asked.is_empty():
+		_ask(_asked.pop_back())
+
+
+# What has left the water leaves the mirror.
+func _ask_for(ids: PackedInt64Array) -> void:
+	_least_px = _room_for_px()
+	_asked.assign(ids)
+	for id: int in _rise.keys():
+		if not ids.has(id):
+			_mirror_part(id, false)
+			_rise.erase(id)
 
 
 # The height in pixels above which everything that stands in the water fits into STANDING_ROOM.
@@ -464,7 +477,7 @@ func _hang_lamps() -> void:
 	for i in hooks.size():
 		many.set_instance_transform(i, hooks[i])
 		many.set_instance_custom_data(i, notes[i])
-	_lamps(many, "Lamps", LAMP, 1 | MIRROR_BIT)
+	_lamps(many)
 	_map_lamps(hooks, notes)
 
 
@@ -485,18 +498,17 @@ func _map_lamps(hooks: Array[Transform3D], notes: Array[Color]) -> void:
 	water.set_shader_parameter("lamp_place", Vector4(_box.position.x, _box.position.y, 1.0 / _box.size.x, 1.0 / _box.size.y))
 
 
-func _lamps(many: MultiMesh, label: String, shader: Shader, seen_by: int) -> MultiMeshInstance3D:
+func _lamps(many: MultiMesh) -> void:
 	var skin := ShaderMaterial.new()
-	skin.shader = shader
+	skin.shader = LAMP
 	_skins.append(skin)
 	var view := MultiMeshInstance3D.new()
-	view.name = label
+	view.name = "Lamps"
 	view.multimesh = many
 	view.material_override = skin
-	view.layers = seen_by
+	view.layers = 1 | MIRROR_BIT
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
-	return view
 
 
 # Every post is one leaning timber with an arm, its lamp hanging from the arm, and stones that catch the light.

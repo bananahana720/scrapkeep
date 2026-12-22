@@ -591,6 +591,4 @@ func _console(line: String) -> String:
 		"time":
 			# "time 0" holds a wake or a ring still, so its cost can be measured.
 			Engine.time_scale = rest.to_float()
-		"mirror":
-			root.find_child("StillLake", true, false).mirror_by(rest)
 	return line
