@@ -30,7 +30,7 @@ const COUNT_BASELINED_RULES = [
   "L19",
   "L20",
   "L26",
-  "L39",
+  "L41",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";

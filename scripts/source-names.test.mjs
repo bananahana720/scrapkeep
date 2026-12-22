@@ -27,13 +27,13 @@ const found = (uniforms) =>
     ]),
   );
 
-test("L39 finds a local variable of an include that the shader also has as a uniform", () => {
+test("L41 finds a local variable of an include that the shader also has as a uniform", () => {
   assert.deepEqual(found("uniform float chop : hint_range(0.0, 1.5) = 0.35;"), [
     { file: "res://body.gdshaderinc", line: 8, name: "chop", shader: "res://pool.gdshader" },
   ]);
 });
 
-test("L39 finds global and instance uniforms", () => {
+test("L41 finds global and instance uniforms", () => {
   for (const kind of ["global uniform", "instance uniform"])
     assert.deepEqual(
       found(`${kind} vec3 chop;`).map((item) => item.line),
@@ -41,7 +41,7 @@ test("L39 finds global and instance uniforms", () => {
     );
 });
 
-test("L39 passes other names, arguments, struct members and comments", () => {
+test("L41 passes other names, arguments, struct members and comments", () => {
   assert.deepEqual(
     found("uniform float choppy;\nuniform float cover;\nuniform vec2 at;\n// uniform float chop;"),
     [],
