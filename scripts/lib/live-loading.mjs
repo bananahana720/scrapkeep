@@ -56,9 +56,18 @@ export function pictureGaps(changes, phases) {
 
 export function pipelineTotals(log) {
   const phases = {};
-  for (const [, phase, ...counts] of log.matchAll(/LIVE_TOTAL (\w+) canvas=(\d+) mesh=(\d+) surface=(\d+) draw=(\d+) background=(\d+)/g)) {
+  for (const [, phase, ...counts] of log.matchAll(
+    /LIVE_TOTAL (\w+) canvas=(\d+) mesh=(\d+) surface=(\d+) draw=(\d+) background=(\d+)/g,
+  )) {
     const [canvas, mesh, surface, draw, background] = counts.map(Number);
-    phases[phase] = { canvas, mesh, surface, draw, background, total: canvas + mesh + surface + draw + background };
+    phases[phase] = {
+      canvas,
+      mesh,
+      surface,
+      draw,
+      background,
+      total: canvas + mesh + surface + draw + background,
+    };
   }
   return phases;
 }

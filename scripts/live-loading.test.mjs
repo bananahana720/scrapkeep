@@ -32,13 +32,22 @@ test("the last loading draw can share the control marker's millisecond", () => {
   assert.equal(coldLaunch(probe + sameTick, 1000, 31000).passed, false);
 });
 
-test("a menu freeze crossing a phase boundary cannot disappear into two short waits",()=>{
-  const phases=[{name:"title",at:0,startup:true},{name:"pilot",at:600,startup:true},{name:"park",at:1200}];
-  assert.deepEqual(pictureGaps([100,200,1050,1150,1200,2100],phases),{startupStill:850, stillByPhase:{title:850,pilot:850,park:900}});
+test("a menu freeze crossing a phase boundary cannot disappear into two short waits", () => {
+  const phases = [
+    { name: "title", at: 0, startup: true },
+    { name: "pilot", at: 600, startup: true },
+    { name: "park", at: 1200 },
+  ];
+  assert.deepEqual(pictureGaps([100, 200, 1050, 1150, 1200, 2100], phases), {
+    startupStill: 850,
+    stillByPhase: { title: 850, pilot: 850, park: 900 },
+  });
 });
-test("pipeline snapshots are cumulative and never double count a reused material",()=>{
-  const counts="canvas=4 mesh=2 surface=11 draw=1 background=15";
-  const totals=pipelineTotals("LIVE_TOTAL pilot "+counts+"\nLIVE_TOTAL stage1 "+counts+"\n");
-  assert.equal(totals.stage1.total,33);
-  assert.deepEqual(totals.pilot,totals.stage1);
+test("pipeline snapshots are cumulative and never double count a reused material", () => {
+  const counts = "canvas=4 mesh=2 surface=11 draw=1 background=15";
+  const totals = pipelineTotals(
+    "LIVE_TOTAL pilot " + counts + "\nLIVE_TOTAL stage1 " + counts + "\n",
+  );
+  assert.equal(totals.stage1.total, 33);
+  assert.deepEqual(totals.pilot, totals.stage1);
 });

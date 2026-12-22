@@ -97,10 +97,15 @@ let output = "",
 const changes = [];
 const phases = [{ name: "title", at: 0, startup: true }];
 const markers = new Map([
-  ["LIVE_PILOT ms=", "pilot"], ["LIVE_PICK ms=", "launch"], ["SCRAPKEEP_FIRST_CONTROL ms=", "park"],
-  ["LIVE_CHANGE ms=", "change"], ["LIVE_ROLL stage=" + stage + " ms=", "nextPark"],
-  ["LIVE_BOSS ms=", "bossEntry"], ["LIVE_ARENA stage=", "boss"],
-  ["LIVE_RETRY ms=", "retry"], ["LIVE_RETURN ms=", "return"],
+  ["LIVE_PILOT ms=", "pilot"],
+  ["LIVE_PICK ms=", "launch"],
+  ["SCRAPKEEP_FIRST_CONTROL ms=", "park"],
+  ["LIVE_CHANGE ms=", "change"],
+  ["LIVE_ROLL stage=" + stage + " ms=", "nextPark"],
+  ["LIVE_BOSS ms=", "bossEntry"],
+  ["LIVE_ARENA stage=", "boss"],
+  ["LIVE_RETRY ms=", "retry"],
+  ["LIVE_RETURN ms=", "return"],
 ]);
 const elapsed = () => Math.round(performance.now() - started);
 function finishCapture() {
@@ -183,7 +188,7 @@ for (const stream of [child.stdout, child.stderr])
     const node = !video && /stream available on node ID: (\d+)/.exec(output);
     if (node) capture(node[1]);
     if (started) {
-      for (const [key,name] of markers) {
+      for (const [key, name] of markers) {
         if (!output.includes(key)) continue;
         phases.push({ name, at: elapsed(), startup: name === "pilot" || name === "launch" });
         markers.delete(key);
@@ -209,9 +214,12 @@ const cold = cold30 ? coldLaunch(output, control, change) : undefined;
 const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
   (m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }),
 );
-const {stillByPhase, startupStill} = pictureGaps(changes, phases);
+const { stillByPhase, startupStill } = pictureGaps(changes, phases);
 const compilations = pipelineTotals(output);
-writeFileSync(path.join(dir, "motion.json"),JSON.stringify({changes, phases, stillByPhase, compilations}));
+writeFileSync(
+  path.join(dir, "motion.json"),
+  JSON.stringify({ changes, phases, stillByPhase, compilations }),
+);
 console.log({
   dir,
   stillByPhase,
