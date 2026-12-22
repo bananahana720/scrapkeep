@@ -24,13 +24,16 @@ vec2 mine_rut(float d, float centre) {
 
 Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 	vec2 at = (p.xz - world_works_rect.xy) / world_works_rect.zw;
-	if (world_works_rect.z == 0.0 || any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) { return base; }
+	if (world_works_rect.z == 0.0) { return base; }
+	// Over its last metres the map fades into ground where nobody worked. The colour of the benches runs on past it.
+	vec2 from_rim = min(at, 1.0 - at) * world_works_rect.zw;
+	float mapped = smoothstep(0.0, 8.0, min(from_rim.x, from_rim.y));
 	vec2 dx = dFdx(p.xz);
 	vec2 dy = dFdy(p.xz);
 	float pixel = max(length(dx), length(dy));
 	float near = 1.0 - smoothstep(0.03, 0.20, pixel);
-	vec4 laid = texture(world_works, vec3(at, 0.0));
-	vec4 worn = texture(world_works, vec3(at, 1.0));
+	vec4 laid = mix(vec4(1.0, 1.0, 0.0, 0.0), texture(world_works, vec3(at, 0.0)), mapped);
+	vec4 worn = mix(vec4(0.0, 1.0, 0.0, 0.0), texture(world_works, vec3(at, 1.0)), mapped);
 	float grit = world_patch(p.xz * 2.3) - 0.5;
 	float clod = world_patch(p.xz * 0.71 + 4.1) - 0.5;
 	float drift = world_patch(p.xz * 0.17 + 9.3) - 0.5;
@@ -103,14 +106,14 @@ Surface mine_ground(Surface base, vec3 p, vec3 n, float grade) {
 		base.albedo *= 1.0 - 0.46 * damp;
 		base.roughness -= 0.17 * damp;
 
-		float sway = 0.34 * (world_patch(p.xz * 0.061 + 2.0) - 0.5) + 0.10 * clod;
-		vec2 a = mine_rut(d + sway, 1.28);
-		vec2 b = mine_rut(d - sway, 2.95);
+		float wander = 0.34 * (world_patch(p.xz * 0.061 + 2.0) - 0.5) + 0.10 * clod;
+		vec2 a = mine_rut(d + wander, 1.28);
+		vec2 b = mine_rut(d - wander, 2.95);
 		float kept = smoothstep(0.20, 0.44, world_patch(p.xz * 0.043 + 6.4)) * bed;
 		vec2 rut = a * bed * 0.85 + b * kept;
 		vec3 push = vec3(out_road.x, 0.0, out_road.y) * rut.y;
 		float gone = smoothstep(0.26, 0.48, world_patch(p.xz * 0.056 + 1.7) + 0.2 * grit) * flat_ground;
-		vec2 c = mine_rut(single + 0.6 * sway, 1.28) * gone * (1.0 - bed) * (1.0 - rim);
+		vec2 c = mine_rut(single + 0.6 * wander, 1.28) * gone * (1.0 - bed) * (1.0 - rim);
 		push += vec3(out_track.x, 0.0, out_track.y) * c.y;
 		float cut = rut.x + c.x;
 		base.normal = normalize(base.normal - push * near);
