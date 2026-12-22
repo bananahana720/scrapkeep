@@ -995,15 +995,15 @@ def _repaint_porcelain_surface(body):
         t = max(0.0, min(1.0, t))
         return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
 
-    C_PORCELAIN = (0.91, 0.87, 0.78)
-    C_GLAZE_POOL = (0.68, 0.73, 0.72)
-    C_CRAZE = (0.34, 0.31, 0.29)
-    C_CRACK = (0.11, 0.10, 0.10)
-    C_MELTED_AMBER = (0.48, 0.28, 0.14)
+    C_PORCELAIN = (0.96, 0.94, 0.89)
+    C_GLAZE_POOL = (0.83, 0.87, 0.86)
+    C_CRAZE = (0.42, 0.41, 0.39)
+    C_CRACK = (0.12, 0.11, 0.12)
+    C_MELTED_AMBER = (0.52, 0.32, 0.16)
     C_SOOT = (0.09, 0.08, 0.08)
-    C_COPPER = (0.82, 0.46, 0.24)
-    C_COPPER_BRIGHT = (0.93, 0.59, 0.34)
-    C_VERDIGRIS = (0.32, 0.54, 0.46)
+    C_COPPER = (0.86, 0.48, 0.24)
+    C_COPPER_BRIGHT = (0.96, 0.62, 0.35)
+    C_VERDIGRIS = (0.34, 0.56, 0.48)
 
     for poly in me.polygons:
         if poly.material_index != enamel_idx:
@@ -1021,19 +1021,19 @@ def _repaint_porcelain_surface(body):
             p = me.vertices[vi].co
             gx, gy, gz = p.x, p.z, -p.y
 
-            # Preserve existing baked AO/edge shading brightness as subtle multiplier
+            # Keep baked AO subtle so glazed porcelain stays bright & light under Crown's golden sun!
             old = col_attr.data[li].color
-            old_lum = max(0.35, min(1.15, (old[0] * 0.299 + old[1] * 0.587 + old[2] * 0.114) ** (1.0 / 2.2) * 1.18))
+            old_lum = max(0.86, min(1.06, (old[0] * 0.299 + old[1] * 0.587 + old[2] * 0.114) ** (1.0 / 2.2) * 1.18))
 
-            # Base glazed porcelain with soft pooling variation
+            # Base light glazed porcelain with soft celadon pooling variation
             wob = 0.5 + 0.5 * math.sin(gx * 1.7 + gy * 2.1 + gz * 1.4)
-            col = _mix(C_PORCELAIN, C_GLAZE_POOL, wob * 0.32)
+            col = _mix(C_PORCELAIN, C_GLAZE_POOL, wob * 0.22)
 
-            # Fine porcelain crazing hairline network (visible up close at 1-5 m)
+            # Fine porcelain crazing hairline network (visible up close at 1-10 m)
             c1 = abs(math.sin(gx * 13.5 + gy * 9.2 + math.sin(gz * 6.0) * 1.3))
             c2 = abs(math.sin(gz * 12.1 - gx * 8.4 + math.cos(gy * 7.2) * 1.2))
             if c1 < 0.045 or c2 < 0.045:
-                col = _mix(col, C_CRAZE, 0.55)
+                col = _mix(col, C_CRAZE, 0.52)
 
             # Big lightning cracks with copper staples straddling across them
             crack_a = abs(gx - 0.55 * math.sin(gz * 0.85 + gy * 0.5) - 0.9)
@@ -1043,43 +1043,40 @@ def _repaint_porcelain_surface(body):
                 col = _mix(col, C_CRACK, 0.90)
             elif (crack_a < 0.18 or crack_b < 0.16) and (gy > 2.2 or gz < -1.0):
                 # Periodic bright copper staples holding the crack closed
-                if abs(math.sin(gz * 5.2 + gy * 4.4)) > 0.86:
+                if abs(math.sin(gz * 5.2 + gy * 4.4)) > 0.84:
                     col = C_COPPER_BRIGHT
                 else:
-                    col = _mix(col, C_MELTED_AMBER, 0.30)
+                    col = _mix(col, C_MELTED_AMBER, 0.18)
 
-            # Bright copper joints: joint groove rings (proximal bevels) & wrist/stalk collars
+            # Bright copper strictly on narrow joint rings, knuckle seats & wrist collar
             if bname.startswith("Finger") and ("_0" in bname or "_1" in bname or "_2" in bname):
-                # Narrow bright copper band on dorsal/flex rings near joint seams
-                if bname.endswith("_0") and gz > -3.45:
-                    col = _mix(col, C_COPPER_BRIGHT, 0.88)
-                elif abs(math.sin(gz * 3.14159 / 2.6 + 0.35)) < 0.12:
-                    col = _mix(col, C_COPPER, 0.85)
+                if bname.endswith("_0") and gz > -3.30:
+                    col = _mix(col, C_COPPER_BRIGHT, 0.90)
+                elif abs(math.sin(gz * 3.14159 / 2.6 + 0.35)) < 0.09:
+                    col = _mix(col, C_COPPER, 0.88)
             elif bname == "Thumb_0" or bname.startswith("Knuckle"):
-                # Copper-bound knuckle seats with subtle verdigris
                 band = 0.5 + 0.5 * math.sin(gx * 4.0 + gz * 3.5)
-                col = _mix(C_COPPER, C_VERDIGRIS, 0.22 * band)
-            elif bname == "Palm" and gz > 1.0:
-                # Narrow bright copper cuff right at the wrist joint, leaving the palm glazed porcelain!
+                col = _mix(C_COPPER, C_VERDIGRIS, 0.18 * band)
+            elif bname == "Palm" and gz > 1.25:
                 band = 0.5 + 0.5 * math.sin(gx * 4.0 + gz * 3.5)
-                col = _mix(C_COPPER_BRIGHT, C_VERDIGRIS, 0.18 * band)
-            elif bname.startswith("Stalk") and (abs(gy - (-1.6)) < 0.24 or abs(gy - (-3.3)) < 0.24):
-                col = _mix(C_COPPER, C_VERDIGRIS, 0.28)
+                col = _mix(C_COPPER_BRIGHT, C_VERDIGRIS, 0.15 * band)
+            elif bname.startswith("Stalk") and (abs(gy - (-1.6)) < 0.18 or abs(gy - (-3.3)) < 0.18):
+                col = _mix(C_COPPER, C_VERDIGRIS, 0.22)
 
-            # Heavy soot & melted amber glaze on distal fingertips and thumb tip!
+            # Crisp soot & melted amber glaze strictly at the distal fingertips and thumb tip!
             if bname.endswith("_2") and (bname.startswith("Finger") or bname.startswith("Thumb")):
                 zmin = bone_z_min.get(bname, gz)
                 if bname.startswith("Finger"):
-                    t_tip = max(0.0, min(1.0, (1.6 - (gz - zmin)) / 1.6))
+                    t_tip = max(0.0, min(1.0, (1.15 - (gz - zmin)) / 1.15))
                 else:
                     ymax = bone_y_max.get(bname, gy)
-                    t_tip = max(0.0, min(1.0, (1.3 - (ymax - gy)) / 1.3))
-                if t_tip > 0.15:
-                    amber_t = min(1.0, (t_tip - 0.15) * 1.4)
-                    col = _mix(col, C_MELTED_AMBER, amber_t * 0.78)
-                if t_tip > 0.52:
-                    soot_t = min(1.0, (t_tip - 0.52) / 0.44)
-                    col = _mix(col, C_SOOT, soot_t * 0.94)
+                    t_tip = max(0.0, min(1.0, (0.95 - (ymax - gy)) / 0.95))
+                if t_tip > 0.20:
+                    amber_t = min(1.0, (t_tip - 0.20) * 1.45)
+                    col = _mix(col, C_MELTED_AMBER, amber_t * 0.65)
+                if t_tip > 0.56:
+                    soot_t = min(1.0, (t_tip - 0.56) / 0.40)
+                    col = _mix(col, C_SOOT, soot_t * 0.92)
 
             col = tuple(max(0.03, min(0.98, c * old_lum)) for c in col)
             lin = _srgb_lin(col)

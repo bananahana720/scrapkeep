@@ -44860,10 +44860,10 @@
     "recipe": "tools/blender/world_one/dw_timber.py",
     "solid_box": [
      15.0,
-     1.76,
-     1.72
+     1.77,
+     1.74
     ],
-    "note": "Pivot at centre (0,0,0). Squared log with two iron dogs at x=-5.4 and +5.4."
+    "note": "Pivot at centre (0,0,0). Canal-timber beam with two iron dogs at x=-5.4 and +5.4."
    }
   },
   {
@@ -44876,17 +44876,17 @@
     "recipe": "tools/blender/world_one/dw_timber.py",
     "solid_box": [
      15.0,
-     1.78,
-     1.78
+     2.27,
+     2.26
     ],
-    "note": "Nodes Third_1, Third_2, Third_3 (5 m each, own centre pivots, long splinters)."
+    "note": "Nodes Third_1, Third_2, Third_3 (5 m each, own centre pivots, 12 thick splinters per break, honey-brown wood inside, bent-open iron dog on Third_3)."
    },
    "exception": {
-    "tris": 800,
-    "verts": 1600,
-    "draws": 3
+    "tris": 2400,
+    "verts": 4800,
+    "draws": 6
    },
-   "exception_why": "Three required separate nodes (Third_1, Third_2, Third_3) require 3 draw surfaces minimum."
+   "exception_why": "Three broken log thirds (800 T / 2 D budget times three) with separate sluice_iron intact and bent-open dogs."
   },
   {
    "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
@@ -48956,9 +48956,9 @@
     "solid_box": [
      8.0,
      40.0,
-     15.02
+     15.0
     ],
-    "note": "Pivot at centre (0,0,0). Banded stone outside, strike_glass veins on +X, flat -Z road with flush ladder."
+    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on +X, flat -Z road hidden inside flanks with flush ladder."
    }
   },
   {
@@ -48983,9 +48983,9 @@
     "solid_box": [
      8.0,
      40.0,
-     15.02
+     15.0
     ],
-    "note": "Pivot at centre (0,0,0). Banded stone outside, strike_glass veins on -X, flat -Z road with flush ladder."
+    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on -X, flat -Z road hidden inside flanks with flush ladder."
    }
   },
   {
