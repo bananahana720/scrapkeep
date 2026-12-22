@@ -123,6 +123,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 	if classes.is_empty():
 		classes = ClassDef.all()
 	ctx.run.ride_out_hook = calm
+	ctx.run.won_hook = func() -> bool: return state == VICTORY
 	ctx.run.fight_scale_hook = func() -> float: return hit_scale()
 	ctx.run.fight_body_hook = fight_body
 	if start_card == null:

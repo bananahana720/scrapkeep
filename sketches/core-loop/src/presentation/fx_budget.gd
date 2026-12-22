@@ -17,7 +17,7 @@ const ROWS := {
 	"impact_spray": {"unit": "draws", "owner": "res://src/presentation/impact_spray.gd",
 		"const": "POOL", "worlds": "all", "what": "one MultiMesh of flying chips and sparks per heavy impact"},
 	"pickup_flight": {"unit": "draws", "owner": "res://src/presentation/pickup_flight.gd",
-		"const": "DRAWS", "worlds": "all", "what": "stamped scrap, brass gears and their return trails and glints"},
+		"const": "DRAWS", "worlds": "all", "what": "torn steel scrap and brass cogs flying back to the ball"},
 	"machines": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",
 		"const": "MACHINE_CEILING", "worlds": "all", "what": "what enemies and bosses throw off (owner machine)"},
 	"dig_pools": {"unit": "particles", "owner": "res://src/presentation/fx_library.gd",

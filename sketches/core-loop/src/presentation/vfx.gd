@@ -127,7 +127,9 @@ var might := 0.0
 const MIGHT_GLYPH := 0.15
 var heat := 0.0
 const HEAT_GLYPH := Color(1.0, 0.5, 0.12)
-var trails := true
+# The speed ribbons and the slivers along them. Off: beside a boosting or landing ball they read as two
+# feathers dropping seeds.
+var trails := false
 var pops := PopGate.new()
 var kill_mark: KillMark
 var hero_fx: HeroFx
@@ -262,10 +264,15 @@ func setup(ctx_ref, staged := false) -> void:
 	events.harpoon_bit.connect(func(_enemy: Node3D, at: Vector3):
 		glyph("harpoon_bit", at, 0.3, 1.0, 0.3, Vector3.ZERO, "", player.class_color())
 		play_fx("harpoon_bit", at, player.class_color(), "", player.shown_position() - at))
+	# A hook into smash draws no mark of its own: the struck metal throws its sparks and the
+	# floor gives up dust and grit, thicker the harder the ball came in.
 	events.harpoon_smashed.connect(func(_enemy: Node3D, at: Vector3, speed: float):
-		glyph("harpoon_smashed", at, 0.6, 2.0 + speed * 0.05, 0.4, Vector3.ZERO, "", player.class_color())
-		if speed >= SHOCKWAVE_MIN_SPEED:
-			impact_shockwave(at, speed, Vector3.UP, player.class_color(), "dunk_shockwave"))
+		if speed < SHOCKWAVE_MIN_SPEED:
+			return
+		var force := clampf(inverse_lerp(SHOCKWAVE_MIN_SPEED, SHOCKWAVE_FULL_SPEED, speed), 0.25, 1.0)
+		burst("dust", at + Vector3.UP * 0.2, Palette.SANDSTONE, int(round(lerpf(6.0, 12.0, force))))
+		if force >= 0.55:
+			burst("debris", at + Vector3.UP * 0.35, Palette.CHARCOAL, int(round(lerpf(6.0, 10.0, force)))))
 	events.shot_fired.connect(_on_shot)
 	events.enemy_struck.connect(_on_struck)
 	SignalWire.listen(events, "enemy_killed", _on_wreck)

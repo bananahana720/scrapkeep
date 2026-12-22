@@ -95,9 +95,11 @@ var death_save_hook := Callable()
 var death_save_spent := false
 var defend_hook := Callable()
 var ride_hook := Callable()
-# The road out of a cleared stage, where nothing hurts, how hard the
-# fight in front of the ball hits, and which machine it is. Flow answers all three.
+# The road out of a cleared stage, where nothing hurts; the time from a boss's
+# fall until the ball rolls on, where nothing at all takes health; how hard the
+# fight in front of the ball hits, and which machine it is. Flow answers all four.
 var ride_out_hook := Callable()
+var won_hook := Callable()
 var fight_scale_hook := Callable()
 var fight_body_hook := Callable()
 var taken_hook := Callable()
@@ -648,9 +650,14 @@ func consumable_grace_active() -> bool:
 	return consumable_grace_left > 0.0 and alive()
 
 
-# Nothing counts during a grace time or on the ride out.
+# A boss has fallen and the ball has not rolled on yet. The fight is won, so not even a scripted kill counts.
+func fight_won() -> bool:
+	return won_hook.is_valid() and bool(won_hook.call())
+
+
+# Nothing counts during a grace time, after a won fight or on the ride out.
 func shielded() -> bool:
-	return consumable_grace_active() or (ride_out_hook.is_valid() and bool(ride_out_hook.call()))
+	return consumable_grace_active() or fight_won() or (ride_out_hook.is_valid() and bool(ride_out_hook.call()))
 
 
 # What a big marked hit costs here. `harder` is a harder-run setting or a
@@ -766,7 +773,7 @@ func big_hit(source: String, harder := 1.0) -> bool:
 
 # `blow` is what is known about where it came from, for what the player is shown.
 func damage(amount: float, source: String, blow := {}) -> void:
-	if not alive() or amount <= 0.0:
+	if not alive() or amount <= 0.0 or fight_won():
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return

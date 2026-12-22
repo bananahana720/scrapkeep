@@ -643,16 +643,37 @@ export const ID_COMPARE_LEGACY = {
   "src/combat/kest_kit.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/combat/rivet_kit.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/combat/tarn_claw.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
-  "src/core/pilot_story.gd": { sites: 7, why: "pre-MG-16 pilot story branches" },
-  "src/movement/player_ball.gd": { sites: 4, why: "pre-MG-16 pilot/map branches" },
+  "src/core/pilot_story.gd": {
+    sites: 7,
+    why: "pre-MG-16 pilot story branches",
+  },
+  "src/movement/player_ball.gd": {
+    sites: 4,
+    why: "pre-MG-16 pilot/map branches",
+  },
   "src/presentation/audio.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
-  "src/presentation/dig_scenery.gd": { sites: 3, why: "pre-MG-16 dig map checks" },
-  "src/presentation/grapple_rig.gd": { sites: 2, why: "pre-MG-16 pilot match arms" },
+  "src/presentation/dig_scenery.gd": {
+    sites: 3,
+    why: "pre-MG-16 dig map checks",
+  },
+  "src/presentation/grapple_rig.gd": {
+    sites: 2,
+    why: "pre-MG-16 pilot match arms",
+  },
   "src/presentation/hero_assets.gd": { sites: 1, why: "pre-MG-16 pilot check" },
-  "src/presentation/park_props.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
+  "src/presentation/park_props.gd": {
+    sites: 1,
+    why: "pre-MG-16 park prefix check",
+  },
   "src/presentation/quiet_gun.gd": { sites: 1, why: "pre-MG-16 pilot check" },
-  "src/presentation/sfx_bank.gd": { sites: 3, why: "pre-MG-16 map check and pilot match arms" },
-  "src/presentation/world_look.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
+  "src/presentation/sfx_bank.gd": {
+    sites: 3,
+    why: "pre-MG-16 map check and pilot match arms",
+  },
+  "src/presentation/world_look.gd": {
+    sites: 1,
+    why: "pre-MG-16 park prefix check",
+  },
   "src/ui/class_preview.gd": { sites: 10, why: "pre-MG-16 pilot match arms" },
   "src/ui/ending_sequence.gd": {
     sites: 2,
@@ -1676,7 +1697,10 @@ function extractGdComment(line) {
     } else if (ch === '"' || ch === "'") {
       quote = ch;
     } else if (ch === "#") {
-      return { text: line.slice(i + 1).trim(), fullLine: line.slice(0, i).trim() === "" };
+      return {
+        text: line.slice(i + 1).trim(),
+        fullLine: line.slice(0, i).trim() === "",
+      };
     }
   }
   return null;
@@ -1818,7 +1842,11 @@ export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 
   const presetText = readFileSync(presetPath, "utf8");
   const results = [];
   for (const presetName of presets) {
-    const { problems } = checkPreset({ sketch: sketchDir, presetText, presetName });
+    const { problems } = checkPreset({
+      sketch: sketchDir,
+      presetText,
+      presetName,
+    });
     for (const problem of problems) {
       results.push(
         finding("L21", `${relative}/export_presets.cfg`, 1, `[${presetName}] ${problem}`),
@@ -2005,6 +2033,21 @@ export function lintL26(file, text) {
       "test script has no assertion or verdict call; add real assertions (_t.check/_t.eq/assert/verdict) so faults cannot pass silently",
     ),
   ];
+}
+
+const scriptNewAsValue = /\b[A-Z]\w*\.new\b(?!\s*\()/;
+
+export function lintL40(file, text) {
+  return codeLines(maskGdStringsAndComments(text))
+    .filter((line) => scriptNewAsValue.test(line.raw))
+    .map((line) =>
+      finding(
+        "L40",
+        file,
+        line.number,
+        'a script\'s .new passed as a value does not compile in the exported game (the editor accepts it); write Callable(Script, "new"), because a lambda kept in a static var crashes the game when it quits',
+      ),
+    );
 }
 
 export const CONTACT_OWNERS = {
@@ -2564,6 +2607,7 @@ export function lintSketch(sketch) {
     findings.push(...lintL38(file.path, rel, file.text));
     findings.push(...lintL39(file.path, rel, file.text));
     findings.push(...lintL50(file.path, rel, file.text));
+    findings.push(...lintL40(file.path, file.text));
   }
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
@@ -2587,10 +2631,16 @@ export function lintSketch(sketch) {
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") {
     const preloadedFiles = [
-      ...srcFiles.map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+      ...srcFiles.map((file) => ({
+        ...file,
+        rel: file.path.slice(relative.length + 1),
+      })),
       ...toolFiles
         .filter((file) => file.path.endsWith(".gd"))
-        .map((file) => ({ ...file, rel: file.path.slice(relative.length + 1) })),
+        .map((file) => ({
+          ...file,
+          rel: file.path.slice(relative.length + 1),
+        })),
       ...sources(path.join(directory, "src"), new Set([".tscn"])).map((file) => ({
         ...file,
         rel: file.path.slice(relative.length + 1),
@@ -2604,7 +2654,11 @@ export function lintSketch(sketch) {
         text: readFileSync(mainTscn, "utf8"),
       });
     }
-    const arch = lintArch({ sketchDir: directory, prefix: relative, preloadedFiles });
+    const arch = lintArch({
+      sketchDir: directory,
+      prefix: relative,
+      preloadedFiles,
+    });
     findings.push(...arch.findings);
   }
   if (sketch === "core-loop") {
