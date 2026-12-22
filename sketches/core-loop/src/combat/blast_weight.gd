@@ -91,10 +91,15 @@ func build() -> void:
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = Palette.CHARCOAL.lerp(Palette.SANDSTONE, 0.4)
 	stone.roughness = 1.0
+	# Opaque geometry would write depth in front of the ground warnings regardless of priority.
+	stone.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stone.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	stone.render_priority = PRIORITY + 1
 	_rubble = _many(chunk, stone, SLOTS * RUBBLE, false)
 	for slot in SLOTS:
 		_blasts.append({"t": LIFE + SCORCH_LIFE})
 		_hide(slot)
+	hide()
 	set_process(false)
 
 
@@ -116,6 +121,7 @@ func blast(at: Vector3, reach: float) -> void:
 			"size": _rng.randf_range(0.4, 0.9), "spin": Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0), 1.0).normalized()})
 	_blasts[slot] = {"t": 0.0, "at": at, "reach": reach, "ground": ground, "bits": bits, "rocks": rocks}
 	_draw_blast(slot)
+	show()
 	set_process(true)
 
 
@@ -151,6 +157,7 @@ func clear() -> void:
 	for slot in _blasts.size():
 		_blasts[slot]["t"] = LIFE + SCORCH_LIFE
 		_hide(slot)
+	hide()
 	set_process(false)
 
 
@@ -160,14 +167,19 @@ func _process(delta: float) -> void:
 		var b: Dictionary = _blasts[slot]
 		if b["t"] >= _length(b):
 			continue
+		var rising: bool = b["t"] < LIFE
 		b["t"] += delta
 		if b["t"] >= _length(b):
 			_hide(slot)
 			continue
 		live = true
-		_draw_blast(slot)
+		if rising:
+			_draw_blast(slot)
+		else:
+			_draw_scorch(slot, b)
 	if ball_at.is_valid():
 		_puff_look.set_shader_parameter("ball", ball_at.call())
+	visible = live
 	set_process(live)
 
 
@@ -218,19 +230,25 @@ func _draw_blast(slot: int) -> void:
 	b["light"] = lightest
 	for i in RUBBLE:
 		var rock: Dictionary = b["rocks"][i]
-		var size: float = rock["size"] * (1.0 - smoothstep(0.8, 1.2, t))
+		var size: float = rock["size"] * came * (1.0 - smoothstep(0.8, 1.2, t))
 		var where: Vector3 = foot + Vector3.UP * 0.3 + rock["move"] * t + Vector3.DOWN * 0.5 * FALL * t * t
 		if ground != null:
 			where.y = maxf(where.y, foot.y + size * 0.3)
 		_rubble.set_instance_transform(slot * RUBBLE + i, Transform3D(Basis(rock["spin"], t * 9.0).scaled(Vector3.ONE * size), where))
 	if ground != null:
-		var burnt := Palette.CHARCOAL.darkened(0.35)
-		burnt.a = FlashGuard.info(0.78 * came * (1.0 - smoothstep(SCORCH_LIFE * 0.6, SCORCH_LIFE, t)))
-		var up: Vector3 = ground["up"]
-		var lie := Basis(Quaternion(Vector3.UP, up))
-		_scorches.set_instance_transform(slot, Transform3D(lie.scaled(Vector3.ONE * reach * 1.7), foot + up * 0.07))
-		_scorches.set_instance_color(slot, burnt.srgb_to_linear())
-		_scorches.set_instance_custom_data(slot, Color(b["bits"][0]["seed"], 0.0, 0.0, 0.0))
+		_draw_scorch(slot, b)
+
+
+func _draw_scorch(slot: int, b: Dictionary) -> void:
+	var t: float = b["t"]
+	var came := clampf(t / RISE_IN, 0.0, 1.0)
+	var burnt := Palette.CHARCOAL.darkened(0.35)
+	burnt.a = FlashGuard.info(0.78 * came * (1.0 - smoothstep(SCORCH_LIFE * 0.6, SCORCH_LIFE, t)))
+	var up: Vector3 = b["ground"]["up"]
+	var lie := Basis(Quaternion(Vector3.UP, up))
+	_scorches.set_instance_transform(slot, Transform3D(lie.scaled(Vector3.ONE * b["reach"] * 1.7), b["ground"]["at"] + up * 0.07))
+	_scorches.set_instance_color(slot, burnt.srgb_to_linear())
+	_scorches.set_instance_custom_data(slot, Color(b["bits"][0]["seed"], 0.0, 0.0, 0.0))
 
 
 func _ground(at: Vector3) -> Variant:

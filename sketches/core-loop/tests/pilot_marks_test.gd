@@ -68,7 +68,9 @@ func _check_blast() -> void:
 	root.add_child(effects)
 	effects.setup()
 	var weight := _weight_of(effects)
+	_t.check("an unused blast submits no geometry", weight.get_children().all(func(v): return not v.is_visible_in_tree()))
 	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0)
+	_t.check("a live blast is visible", weight.get_children().all(func(v): return v.is_visible_in_tree()))
 	_t.eq("a charge raises one blast", weight.showing(), 1)
 	_t.eq("nothing is there on the frame it goes off", weight.drawn().x, 0.0)
 	weight._process(1.0 / 60.0)
@@ -82,8 +84,13 @@ func _check_blast() -> void:
 	_t.check("and it is dust and smoke, never light", peak.y < 0.6, "%.2f" % peak.y)
 	var drawn_under := weight.get_children().all(func(v): return v.material_override.render_priority < Threat.LINE_UNDER_PRIORITY)
 	_t.check("all of it drawn under the danger marks", drawn_under)
+	for view in weight.get_children():
+		var stone := view.material_override as BaseMaterial3D
+		if stone != null:
+			_t.check("rubble does not mask depth-tested warnings", stone.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_DISABLED)
 	effects.clear()
 	_t.eq("a cleared stage takes it away", weight.showing(), 0)
+	_t.check("a cleared stage hides the blast meshes", not weight.is_visible_in_tree())
 	FlashGuard.on = true
 	effects.blast(Vector3(0.0, 500.0, 0.0), 3.0)
 	for i in 12:
@@ -98,6 +105,7 @@ func _check_blast() -> void:
 			weight._process(1.0 / hz)
 			lasted += 1.0 / hz
 		_t.near("it is gone on time at %d Hz" % hz, lasted, BlastWeight.LIFE, 2.0 / hz)
+		_t.check("expired meshes are hidden at %d Hz" % hz, not weight.is_visible_in_tree())
 	effects.free()
 
 
@@ -138,6 +146,24 @@ func _check_plate(combat) -> void:
 	await _settle(Weapons.GATHER_SECONDS * 0.6)
 	_t.eq("and unmarked when it stops", fx.tally_plate_ids(), [])
 	combat.tally.run_gather(at, true)
+	combat.spawn_enemy("chaser", at + Vector3.RIGHT * 2.0)
+	for cancel in [true, false]:
+		_game.events.ultimate_started.emit("plate_flywheel", "line", at, at + Vector3.RIGHT, 2.75)
+		for beat in [1, 2]:
+			combat.tally.tech("plate_flywheel", beat, at, Vector3.RIGHT, 1.0)
+		_t.eq("two knots beside Gather", fx.tally_plate_ids().size(), 3)
+		if not combat.tally.fly_plates().is_empty():
+			combat.tally.fly_plates()[0]["until"] = combat.sim_clock()
+			combat.tally.step(0.0, [])
+			_t.eq("an expired knot loses its mark", fx.tally_plate_ids().size(), 2)
+			combat.tally.tech("plate_flywheel", 3, at, Vector3.RIGHT, 1.0)
+			_t.eq("the next knot keeps both active marks", fx.tally_plate_ids().size(), 3)
+		if cancel:
+			_game.events.ultimate_cancelled.emit("plate_flywheel", "test", false)
+			_t.eq("cancel removes only Flywheel marks", fx.tally_plate_ids(), ["gather"])
+		else:
+			combat.tally.landing("plate_flywheel", at, 1.0, 1.0)
+			_t.eq("landing removes only Flywheel marks", fx.tally_plate_ids(), ["gather"])
 	combat.tally.reset()
 	_t.eq("a reset takes the mark with the plate", fx.tally_plate_ids(), [])
 

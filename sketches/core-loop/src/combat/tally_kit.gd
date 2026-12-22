@@ -190,6 +190,7 @@ func _step_plate(delta: float) -> void:
 		return
 	if float(plate["until"]) <= combat.sim_clock():
 		plate = {}
+		_unmark_plate("gather")
 		return
 	_gather_tick += delta
 	while _gather_tick >= Weapons.GATHER_TICK:
@@ -269,6 +270,12 @@ func _mark_plate(id: String, at: Vector3, radius: float, seconds: float) -> void
 	var hfx = _hero_fx()
 	if hfx != null and hfx.has_method("set_tally_plate"):
 		hfx.set_tally_plate(id, at, radius, seconds)
+
+
+func _unmark_plate(id: String) -> void:
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("drop_tally_plate"):
+		hfx.drop_tally_plate(id)
 
 
 func run_gather(point: Vector3, valid: bool) -> bool:
@@ -580,6 +587,12 @@ func ledger_hit(enemy: Node3D, damage: float, from: Vector3, knock: float, sourc
 func _clear_tally_piece() -> void:
 	tally_piece = ""
 	ride_clips = {}
+	_clear_fly_plates()
+
+
+func _clear_fly_plates() -> void:
+	for p in _fly_plates:
+		_unmark_plate(p["mark"])
 	_fly_plates = []
 	_fly_pulled = false
 
@@ -607,7 +620,7 @@ func target(id: String, ball: Vector3, aim: Dictionary) -> Dictionary:
 	return {"path": "arc" if id == "plate_flywheel" else "line", "to": at, "target": null}
 
 
-func tech(id: String, _beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
+func tech(id: String, beat: int, ball: Vector3, aim: Vector3, heft: float) -> int:
 	var cap: int = Weapons.CLIP_CAP[combat.ultimate.heft_index()]
 	var made := 0
 	if id == "plate_audit":
@@ -624,8 +637,9 @@ func tech(id: String, _beat: int, ball: Vector3, aim: Vector3, heft: float) -> i
 		var knot = _densest_knot(ball)
 		if knot == null:
 			return 0
-		_fly_plates.append({"at": knot, "until": combat.sim_clock() + Weapons.FLY_PLATE_SECONDS, "tick": 0.0})
-		_mark_plate("fly%d" % _fly_plates.size(), knot, Weapons.GATHER_RADIUS, Weapons.FLY_PLATE_SECONDS)
+		var mark := "fly%d" % beat
+		_fly_plates.append({"at": knot, "until": combat.sim_clock() + Weapons.FLY_PLATE_SECONDS, "tick": 0.0, "mark": mark})
+		_mark_plate(mark, knot, Weapons.GATHER_RADIUS, Weapons.FLY_PLATE_SECONDS)
 		combat.effects.ring(knot, Weapons.GATHER_RADIUS, Palette.COPPER)
 		var near: Array = []
 		for enemy in _tally_enemies():
@@ -755,8 +769,7 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 	grant_pressure(ctx.player.abilities.slot(AbilityState.WEAPON).max_charges)
 	if combat.ally_husks != null and combat.ghost_shift_unlocked():
 		combat.ally_husks.command_charge(at)
-	_fly_plates = []
-	_fly_pulled = false
+	_clear_fly_plates()
 	tally_last_settle = {"at": at, "hits": hits, "settles": settled.size(), "ids": settled}
 	_run_settles += settled.size()
 	if settled.size() >= BOOKS_SETTLES:
@@ -769,6 +782,7 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 func _step_tally_piece(delta: float) -> void:
 	for p in _fly_plates.duplicate():
 		if float(p["until"]) <= combat.sim_clock():
+			_unmark_plate(p["mark"])
 			_fly_plates.erase(p)
 			continue
 		p["tick"] = float(p["tick"]) + delta

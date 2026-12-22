@@ -240,6 +240,11 @@ func set_tally_plate(id: String, at: Vector3, radius: float, seconds: float) -> 
 	set_process(true)
 
 
+func drop_tally_plate(id: String) -> void:
+	if _tally_plates.erase(id):
+		_update_processing()
+
+
 func drop_tally_plates() -> void:
 	_tally_plates.clear()
 	_update_processing()
