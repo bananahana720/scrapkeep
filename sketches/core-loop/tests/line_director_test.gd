@@ -460,7 +460,7 @@ func _scenes() -> void:
 		var events := Scened.new()
 		var quiet: Hush = NeverEnds.new() if T.plant_active("--plant-never-ends") else Hush.new()
 		quiet.setup(events)
-		var director := _director([_row("a", "flight_long"), _row("b", "near_miss")])
+		var director := _director([_row("a", "flight_long"), _row("b", "near_miss"), _row("cue", "boss_cue", "waking")])
 		director.quiet = quiet.hushed
 		quiet.began.connect(func(): director.drop_all("hush"))
 		var play := func(seconds: float, scene: Dictionary) -> Array:
@@ -474,7 +474,9 @@ func _scenes() -> void:
 		events.quiet_scene.emit(true)
 		var said: Array = play.call(0.2, _scene())
 		director.notice("near_miss")
-		said.append_array(play.call(30.0, _scene()))
+		var arena := _scene({"boss": "waking", "fighting": true})
+		director.notice("boss_cue", {"who": "waking", "what": "missed"})
+		said.append_array(play.call(30.0, arena))
 		_t.eq("nothing sounds while a scene lasts at %d Hz" % int(hz), said, [])
 		events.quiet_scene.emit(false)
 		said = play.call(3.8, _scene())
