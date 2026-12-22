@@ -5,7 +5,6 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const StationStrip := preload("res://src/ui/station_strip.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
-const WhyCallout := preload("res://src/ui/why_callout.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
@@ -41,7 +40,7 @@ var _bubble_hid := false
 var _pick_quiet := false
 var companion_panel
 var _offer_pending := false
-var _kit_on_stop := false
+var _kit_waits := false
 var _held := false
 var _brief_hush: Array = []
 var _paused := false
@@ -179,10 +178,12 @@ func open_pick() -> void:
 	var t = tree()
 	if t == null or not t.pending():
 		return
-	if WhyCallout.warden_fight_live(game.flow) or (_kit_on_stop and not game.flow.pulled_up()):
-		_kit_on_stop = true
+	var held: bool = not pick.is_open() and game.flow.in_play() \
+			and (not game.flow.choice_may_open() if _kit_waits else game.flow.choice_blocked())
+	if held:
+		_kit_waits = true
 		return
-	_kit_on_stop = false
+	_kit_waits = false
 	var depth: int = t.path().size() + 1
 	var nodes: Array = t.offered(t.class_id, depth)
 	var kind: String = t.offer_kind(depth)
@@ -224,7 +225,7 @@ func choose(index: int) -> void:
 
 
 func close_all() -> void:
-	_kit_on_stop = false
+	_kit_waits = false
 	if pick.is_open():
 		pick.close()
 	companion_panel.close()
@@ -307,7 +308,7 @@ func kit_pick_due() -> bool:
 	if not armed:
 		return false
 	var t = tree()
-	return pick.is_open() or ((_offer_pending or _kit_on_stop) and t != null and t.pending())
+	return pick.is_open() or ((_offer_pending or _kit_waits) and t != null and t.pending())
 
 
 func sync_briefing() -> void:
@@ -356,8 +357,8 @@ var _ws_accum := 0.0
 
 
 func _process(_delta: float) -> void:
-	if _kit_on_stop and game.flow.in_stage() and game.flow.pulled_up() and not WhyCallout.warden_fight_live(game.flow):
-		_kit_on_stop = false
+	if _kit_waits and game.flow.in_stage() and game.flow.choice_may_open():
+		_kit_waits = false
 		_sync_pick()
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null

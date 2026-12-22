@@ -13,6 +13,7 @@ enum Rank { NOTE, EVENT, FIND, LINE, TEACH, STAGE, STORY, BOSS, VICTORY }
 const SETTLE := 2.0
 const FIND_HOLD := WhyCallout.CALM_SECONDS
 const ASK_WINDOW := 0.3
+const RIDE_TAIL := 1.0
 
 # Told the moment a higher claim takes the card from `key`: its owner takes the words down then,
 # so no frame is ever drawn with both.
@@ -33,6 +34,7 @@ var _clock := 0.0
 var _asked := {}
 var _flow = null
 var _rides := {}
+var _ride_tail := 0.0
 
 
 func setup(ctx) -> void:
@@ -83,18 +85,23 @@ func calm_for(hold: float) -> bool:
 	return not fighting() and _combat_quiet >= hold
 
 
-# Something carries the player (a water tube, a trough, the ride out of a park): until it sets
-# them down only danger speaks. Cards wait and come afterwards, in the order they were asked for.
+# Something carries the player (a water tube, a trough, a line, the water over the dam): from the way
+# in until RIDE_TAIL after the way out only danger speaks. Cards wait and come afterwards, in the order
+# they were asked for.
 func ride(key: String, on: bool) -> void:
 	if on:
 		_rides[key] = true
 		_hush()
-	else:
-		_rides.erase(key)
+	elif _rides.erase(key):
+		_ride_tail = RIDE_TAIL
 
 
 func riding() -> bool:
-	return not _rides.is_empty() or _flow != null and _flow.has_method("riding_exit") and _flow.riding_exit()
+	return _carried() or _ride_tail > 0.0
+
+
+func _carried() -> bool:
+	return not _rides.is_empty() or _flow != null and _flow.has_method("ride_carrying") and _flow.ride_carrying()
 
 
 # A ride, or a big enemy still falling: nothing new comes up and what is up steps down.
@@ -237,6 +244,7 @@ func drop_all() -> void:
 	_asked.clear()
 	_firsts.clear()
 	_rides.clear()
+	_ride_tail = 0.0
 	_holder = ""
 
 
@@ -260,6 +268,7 @@ func _process(delta: float) -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
+	_ride_tail = RIDE_TAIL if _carried() else maxf(0.0, _ride_tail - delta)
 	if held_back():
 		_hush()
 	var tree := get_tree() if is_inside_tree() else null

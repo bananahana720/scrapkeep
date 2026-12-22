@@ -264,6 +264,27 @@ func _held_back(moment: String, hold: Callable, hushed: Array) -> void:
 	_t.check("%s: what waited comes afterwards" % moment, came, "waiting %s" % [_busy().waiting()])
 
 
+# No comic word on a ride or in the second after it; the next one comes once the ride is well over.
+func _check_ride_words() -> void:
+	var busy = _busy()
+	var fx = _game.presentation.player_fx
+	_game.player.reset_to(_game.ctx.terrain.drop_point(_game.player.shown_position().x, _game.player.shown_position().z, 1.0))
+	await _settle()
+	var ball: Vector3 = _game.player.shown_position()
+	var loose: bool = fx.word("rocket", ball)
+	for i in 120:
+		await process_frame
+	busy.ride("test", true)
+	var carried: bool = fx.word("smash", ball)
+	busy.ride("test", false)
+	busy.step(busy.RIDE_TAIL * 0.9)
+	var tail: bool = fx.word("slam", ball)
+	busy.step(busy.RIDE_TAIL * 0.2)
+	var after: bool = fx.word("landing", ball)
+	_t.check("a ride and the second after it raise no comic word", loose and not carried and not tail and after,
+		"loose %s, on the ride %s, just off it %s, later %s" % [loose, carried, tail, after])
+
+
 func _check_bar() -> void:
 	var bar := Rect2(600, 750, 400, 90)
 	var clear := Rect2(700, 500, 160, 160)
@@ -397,6 +418,7 @@ func _run() -> void:
 	_game.hud.clear_toasts()
 	flourish.stop_all()
 	await _held_back("a ride through a tube", func(on: bool): _busy().ride("test", on), ["job line", "key prompts", "radio chip"])
+	await _check_ride_words()
 	var faller := Faller.new()
 	_game.add_child(faller)
 	await _held_back("a big enemy falling", func(on: bool):

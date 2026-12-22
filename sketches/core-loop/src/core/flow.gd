@@ -36,7 +36,7 @@ const NET_DAMP := 0.5
 
 var ctx
 var start_card
-var _pick_on_stop := false
+var _pick_waits := false
 const START_CARD_TOP := 160.0
 const BRIEFING_CENTRE := 0.6
 var beacon
@@ -379,10 +379,10 @@ func show_start_card() -> void:
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
 			and not (host != null and host.kit_pick_due()) and not start_pick_waits()
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
-	_pick_on_stop = offered and (start_card.fight_live(self) or (needs_stop and not start_pick_open() and not pulled_up()))
+	_pick_waits = offered and (choice_blocked() or (needs_stop and not start_pick_open() and not choice_may_open()))
 	start_card.set_interactive(interactive)
 	start_card.set_briefing(briefing)
-	if offered and not _pick_on_stop:
+	if offered and not _pick_waits:
 		start_card.show_picks(ctx.run, ctx.profile)
 		var view := get_viewport().get_visible_rect().size
 		start_card.position = Vector2((view.x - start_card.size.x) * 0.5,
@@ -400,17 +400,24 @@ func start_pick_waits() -> bool:
 
 func wait_for_start_pick() -> void:
 	if start_pick_at_yard() and ctx.run.start_pick_pending() and not ctx.root.bot_driven:
-		_pick_on_stop = true
+		_pick_waits = true
 
 
-func pick_on_stop() -> bool:
-	return _pick_on_stop
+func pick_waiting() -> bool:
+	return _pick_waits
 
 
-func pulled_up() -> bool:
+# A Warden or a boss is up, or a ride or a big fall has the screen: no choice opens over it.
+func choice_blocked() -> bool:
+	var busy = ctx.get("screen_busy")
+	return state == BOSS or boss_active or start_card.fight_live(self) or (busy != null and busy.held_back())
+
+
+# A choice that had to wait opens by itself once nothing blocks it and the ball is down. No key that
+# drives the ball opens one.
+func choice_may_open() -> bool:
 	var player = ctx.player
-	return player.intent.brake_held and player.state.grounded and not player.kit.mounted \
-			and player.planar_velocity().length() <= Tuning.BANK_REST * player.tuning.tier_cruise()
+	return not choice_blocked() and player.state.grounded and not player.kit.mounted
 
 
 func start_pick_open() -> bool:
@@ -747,6 +754,11 @@ func riding_exit() -> bool:
 	return _exit_ride != null
 
 
+# The water over the dam has the ball right now.
+func ride_carrying() -> bool:
+	return riding_exit() and _exit_ride.carrying()
+
+
 func _clear_exit_ride() -> void:
 	if riding_exit():
 		_exit_ride.clear()
@@ -1070,7 +1082,7 @@ func physics_step(delta: float) -> void:
 		return
 	if not in_play():
 		return
-	if _pick_on_stop and pulled_up() and not start_card.fight_live(self):
+	if _pick_waits and choice_may_open():
 		show_start_card()
 		return
 	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE)
@@ -1539,7 +1551,7 @@ func objective_text() -> String:
 
 func _set_state(next: int) -> void:
 	if start_card != null and next not in [STAGE, BEACON, GATES, LAUNCH]:
-		_pick_on_stop = false
+		_pick_waits = false
 		start_card.hide_card()
 	if state == next:
 		return

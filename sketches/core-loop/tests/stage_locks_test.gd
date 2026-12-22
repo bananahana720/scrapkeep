@@ -319,11 +319,7 @@ func _breakaway() -> void:
 		game.player.reset_to(game.ctx.terrain.drop_point(c.x, c.z, 1.0))
 		for i in 9:
 			await physics_frame
-		_t.check("a landing alone never takes control", not paused and not game.flow.start_pick_open())
-		game.player.source.hold = {"brake_held": true}
-		for i in 5:
-			await physics_frame
-		_t.check("pulling up to choose opens the three offers", paused and game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
+		_t.check("landing opens the three offers by itself, with no key held", paused and game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
 	_t.check("taking the starter hands the game back", game.flow.take_start_pick(0) and not paused and not game.flow.start_pick_open())
 	game.free()
 	paused = false
@@ -348,11 +344,13 @@ func _skipped_when_engaged() -> void:
 	_t.check("a stop in combat cannot open or take the pick", not game.flow.start_pick_open() and not game.flow.take_start_pick(0) and not true in flashes)
 	game.player.intent.brake_held = false
 	game.flow.unseal()
+	game.player.state.grounded = false
 	game.flow.physics_step(1.0 / Engine.physics_ticks_per_second)
-	_t.check("a rolling exit keeps the pick pending", game.flow.pick_on_stop() and not game.flow.start_pick_open())
-	game.player.intent.brake_held = true
+	_t.check("an airborne exit keeps the pick waiting", game.flow.pick_waiting() and not game.flow.start_pick_open())
+	game.player.state.grounded = true
+	game.player.state.velocity = Vector3(12.0, 0.0, 0.0)
 	game.flow.physics_step(1.0 / Engine.physics_ticks_per_second)
-	_t.check("first stop after the fight shows three choices", game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
+	_t.check("rolling on the ground after the fight, the three choices open by themselves", game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
 	_t.check("choose once", game.flow.take_start_pick(0) and not game.flow.take_start_pick(0))
 	game.free()
 	paused = false

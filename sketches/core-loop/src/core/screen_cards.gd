@@ -14,3 +14,9 @@ static func rects(tree: SceneTree) -> Array[Rect2]:
 	for node in tree.get_nodes_in_group(GROUP):
 		out.append_array(node.card_rects())
 	return out
+
+
+# The player is on a ride: no comic word goes up over it.
+static func ridden(tree: SceneTree) -> bool:
+	var owner := tree.get_first_node_in_group(OWNER)
+	return owner != null and owner.riding()
