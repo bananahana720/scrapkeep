@@ -56,6 +56,7 @@ def _build_rail_profile(b, x, z0, z1):
 
 def _build_bed(root):
     b = ca.Builder("bed", (0.0, 0.0, 0.0))
+    b.flat_washer = True
 
     # 7 heavy salvaged steel sleepers / cross-ties buried -0.30 m below ground (top strictly <= 0.00 m).
     for i in range(7):
@@ -65,7 +66,8 @@ def _build_bed(root):
         # Anchor tie plates + hex rail bolts at each rail crossing
         for sx in (-1.0, 1.0):
             rx = sx * RAIL_X
-            b.box("camp_plate", (0.38, 0.04, 0.34), (rx, 0.00, sz + jit), ch=0.008)
+            # No chamfer: 8 mm on a 2 cm lip, and the cradle's 16,000 triangles are spent.
+            b.box("camp_plate", (0.38, 0.04, 0.34), (rx, 0.00, sz + jit))
             for bx in (-0.14, 0.14):
                 for bz in (-0.11, 0.11):
                     b.hex_bolt("camp_iron", (rx + bx, 0.02, sz + jit + bz), (0, 1, 0), r=0.024, h=0.026, washer_r=0.04)

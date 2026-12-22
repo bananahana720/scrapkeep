@@ -18,6 +18,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKETCH = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -26,6 +27,7 @@ OUT_DIR = os.path.join(SKETCH, "assets", "models", "camp")
 # Exact Camp material slot preview colours (Blender preview only; Camp replaces slots in game).
 SLOT_PREVIEW = {
     "camp_iron":     ((0.18, 0.19, 0.21), 0.62, 0.68),
+    "camp_gate":     ((0.18, 0.19, 0.21), 0.62, 0.68),
     "camp_plate":    ((0.40, 0.23, 0.16), 0.80, 0.28),
     "camp_worn":     ((0.68, 0.67, 0.63), 0.34, 0.88),
     "camp_timber":   ((0.30, 0.22, 0.15), 0.88, 0.02),
@@ -119,6 +121,9 @@ def get_mat(slot, image_path=None):
 
 class Builder:
     """Author geometry in Godot coordinates (x, y up, z front) with one COLOR_0 layer."""
+
+    # A hex bolt's washer as a flat disc on the plate: 4 triangles where the ring takes 28.
+    flat_washer = False
 
     def __init__(self, name, origin_g=(0.0, 0.0, 0.0)):
         self.name = name
@@ -290,7 +295,12 @@ class Builder:
         p = Vector(pos_g)
         n = Vector(normal_g).normalized()
         if washer_r > r:
-            self.cyl(slot, p - n * 0.003, p + n * 0.012, washer_r, washer_r, segs=8, smooth=False, wear=wear)
+            if self.flat_washer:
+                m, _ = self._basis_from_dir(p + n * 0.001, p + n * 0.003)
+                res = bmesh.ops.create_circle(self.bm, cap_ends=True, segments=6, radius=washer_r, matrix=m)
+                self._paint(list({f for v in res["verts"] for f in v.link_faces}), slot, wear)
+            else:
+                self.cyl(slot, p - n * 0.003, p + n * 0.012, washer_r, washer_r, segs=8, smooth=False, wear=wear)
         self.cyl(slot, p + n * 0.010, p + n * (0.010 + h), r, r * 0.96, segs=6, smooth=False, wear=wear)
 
     def pipe_flanged(self, slot, pts_g, radius=0.08, segs=10, flange_r=0.145, flange_t=0.045, bolts=6, wear=None):
@@ -446,7 +456,127 @@ def tri_count(root):
     return total
 
 
-def export_glb(root, path):
+# Each part of the gate draws once: its finishes share the material "camp_gate", and a point's finish is
+# its place along UV x, (index in FINISHES + 0.5) / len(FINISHES).
+FINISHES = ("camp_iron", "camp_plate", "camp_worn", "camp_concrete", "camp_brass")
+ONE_DRAW = ("gate_cradle", "gate_pylon", "gate_pylon_bent", "gate_gauge")
+# The gauge's body and dial are one draw. The body reads a white block the round dial never covers,
+# one corner of the dial's picture per finish (Blender UV, 32 px blocks of 1024).
+DIAL_CORNERS = {"camp_iron": (1 / 64, 63 / 64), "camp_brass": (1 / 64, 1 / 64)}
+# Directions a face is looked at from when asking whether anything can see it.
+_EYES = []
+for _i in range(96):
+    _z = 1 - (2 * _i + 1) / 96
+    _r = math.sqrt(1 - _z * _z)
+    _EYES.append(Vector((_r * math.cos(_i * 2.399963), _r * math.sin(_i * 2.399963), _z)))
+
+
+def _share_finishes(mesh):
+    names = [m.name for m in mesh.materials]
+    others = [m for m in mesh.materials if m.name not in FINISHES]
+    if len(others) == len(names):
+        return
+    shared = [get_mat("camp_gate")] + others
+    uv = mesh.uv_layers.active or mesh.uv_layers.new(name="UVMap")
+    index = []
+    for p in mesh.polygons:
+        name = names[p.material_index]
+        if name in FINISHES:
+            u = (FINISHES.index(name) + 0.5) / len(FINISHES)
+            for li in p.loop_indices:
+                uv.uv[li].vector = (u, 0.5)
+            index.append(0)
+        else:
+            index.append(1 + [m.name for m in others].index(name))
+    mesh.materials.clear()
+    for m in shared:
+        mesh.materials.append(m)
+    mesh.polygons.foreach_set("material_index", index)
+
+
+def _join_dial(body, dial):
+    """The body and the dial as one mesh in the dial's material."""
+    mesh = body.data.copy()
+    names = [m.name for m in mesh.materials]
+    uv = mesh.uv_layers.active or mesh.uv_layers.new(name=dial.data.uv_layers.active.name)
+    for p in mesh.polygons:
+        for li in p.loop_indices:
+            uv.uv[li].vector = DIAL_CORNERS[names[p.material_index]]
+    face = dial.data.copy()
+    face.transform(body.matrix_world.inverted() @ dial.matrix_world)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.from_mesh(face)
+    for f in bm.faces:
+        f.material_index = 0
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.clear()
+    mesh.materials.append(dial.data.materials[0])
+    bpy.data.meshes.remove(face)
+    return mesh
+
+
+def _cull_unseen(mesh):
+    """Drop the faces no eye can reach, every ray off them meeting their own part: bolt and rivet backs,
+    and what lies inside another piece. A face is asked at points 3 cm apart. Nothing is assumed about the
+    ground, as the cradle's sleepers and trough lie flush with it."""
+    verts = [v.co.copy() for v in mesh.vertices]
+    tree = BVHTree.FromPolygons(verts, [list(p.vertices) for p in mesh.polygons])
+
+    def points(p):
+        yield p.center
+        a = verts[p.vertices[0]]
+        for k in range(1, len(p.vertices) - 1):
+            b, c = verts[p.vertices[k]], verts[p.vertices[k + 1]]
+            steps = max(2, min(30, int(max((b - a).length, (c - a).length, (c - b).length) / 0.03)))
+            for u in range(steps + 1):
+                for w in range(steps + 1 - u):
+                    yield p.center.lerp(a + (b - a) * (u / steps) + (c - a) * (w / steps), 0.97)
+
+    def seen(p):
+        for q in points(p):
+            start = q + p.normal * 0.0006
+            for d in _EYES:
+                if d.dot(p.normal) > 0.02 and tree.ray_cast(start, d)[0] is None:
+                    return True
+        return False
+
+    unseen = [p.index for p in mesh.polygons if p.area <= 0.5 and not seen(p)]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in unseen], context="FACES")
+    # Flat neighbours become one face: the same surface in fewer triangles.
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.002, verts=bm.verts[:], edges=bm.edges[:], delimit={"MATERIAL"})
+    bm.to_mesh(mesh)
+    bm.free()
+
+
+def _as_drawn(root, cull):
+    """Swap in the meshes the game should draw; returns what puts the authored ones back. cull: drop the
+    cradle's unseen faces, for the near model only (the far ones are inside their budget without it)."""
+    saved = []
+    if root.name not in ONE_DRAW:
+        return saved
+    parts = {o.name: o for o in root.children_recursive if o.type == "MESH" and not o.name.endswith("-colonly")}
+    bpy.context.view_layer.update()
+    dial = parts.pop("gauge_face", None)
+    if dial is not None:
+        body = parts.pop("gauge_body")
+        saved.append((body, body.data))
+        body.data = _join_dial(body, dial)
+        dial.select_set(False)
+    for o in parts.values():
+        saved.append((o, o.data))
+        o.data = o.data.copy()
+        if cull and root.name == "gate_cradle":
+            _cull_unseen(o.data)
+        _share_finishes(o.data)
+    return saved
+
+
+def export_glb(root, path, cull=False):
     bpy.ops.object.select_all(action="DESELECT")
     for o in bpy.context.scene.objects:
         p = o
@@ -456,6 +586,8 @@ def export_glb(root, path):
                 break
             p = p.parent
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    authored = _as_drawn(root, cull)
+    tris = tri_count(root)
     bpy.ops.export_scene.gltf(
         filepath=path,
         export_format="GLB",
@@ -470,7 +602,10 @@ def export_glb(root, path):
         export_lights=False,
         export_cameras=False,
     )
-    print(f"EXPORT {path} ({os.path.getsize(path)} B, {tri_count(root)} tris)")
+    for o, mesh in authored:
+        drawn, o.data = o.data, mesh
+        bpy.data.meshes.remove(drawn)
+    print(f"EXPORT {path} ({os.path.getsize(path)} B, {tris} tris)")
 
 
 def _fix_winding_and_strip(mesh, min_diag=0.0):
@@ -537,7 +672,7 @@ def build_lods_and_export(name, root, near_cap, skip_decimate=(), lod2_min_diag=
     """Export near + _lod1 (~35%) + _lod2 (~22% after stripping tiny detail islands)."""
     near_tris = tri_count(root)
     print(f"BUDGET {name} near={near_tris} (cap {near_cap})")
-    export_glb(root, os.path.join(OUT_DIR, f"{name}.glb"))
+    export_glb(root, os.path.join(OUT_DIR, f"{name}.glb"), cull=True)
 
     for tag, ratio, min_d in (("lod1", 0.35, 0.0), ("lod2", lod2_ratio, lod2_min_diag)):
         saved = []

@@ -4112,7 +4112,11 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_cradle.py",
     "note": "Penstock launch cradle (9.0x6.4x7.0 m), bed, hinged arm_left/arm_right at (+-3.1, 0.5, 0), pistons, rods, breech, empties launch/steam_a/steam_b/steam_c/light, colonly, COLOR_0 wear mask (R=dust, G=oil, B=rust)."
-   }
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Eight parts move on their own nodes (bed, breech, two arms, two pistons, two rods), one draw each, so eight is the fewest. Measured from the model: 8 draws against 3 (22 before). One stands at the Camp gate."
   },
   {
    "id": "gate_cradle_lod1",
@@ -4123,7 +4127,11 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_cradle.py",
     "note": "LOD1 (~33% tris) for gate_cradle."
-   }
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Eight parts move on their own nodes (bed, breech, two arms, two pistons, two rods), one draw each, so eight is the fewest. Measured from the model: 8 draws against 3 (22 before). One stands at the Camp gate."
   },
   {
    "id": "gate_cradle_lod2",
@@ -4134,7 +4142,11 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_cradle.py",
     "note": "LOD2 (~8% tris) for gate_cradle."
-   }
+   },
+   "exception": {
+    "draws": 8
+   },
+   "exception_why": "Eight parts move on their own nodes (bed, breech, two arms, two pistons, two rods), one draw each, so eight is the fewest. Measured from the model: 8 draws against 3 (22 before). One stands at the Camp gate."
   },
   {
    "id": "gate_gauge",
