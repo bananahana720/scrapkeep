@@ -67,8 +67,11 @@ func _run() -> void:
 					if label != "WindCollectors" and Vector2(formation.position.x, formation.position.z).length() > RIM_M:
 						beyond.append(str(formation.position))
 					obstructions.append_array(_blocked(map, formation.transform * formation.mesh.get_aabb()))
-		var rotors := valley.get_node("WindCollectors").get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Rotor_"))
-		t.check(park + " loads spinning wind wheel rotors (not VehicleWheel3D)", rotors.size() >= 2, str(rotors.size()))
+		var harps := valley.get_node("WindCollectors").get_children().filter(func(n: Node) -> bool:
+			var view := n as MultiMeshInstance3D
+			return view != null and view.multimesh.use_custom_data and view.material_override.get_shader_parameter("spinning") == true
+				and _turning_and_still(view.multimesh.mesh))
+		t.check(park + " loads wind wheels that turn on towers that stand", harps.size() >= 2, str(harps.size()))
 		# Past the rim real land takes over (far_land.gd), so only spires over the park are left to group.
 		t.check(park + " groups its hanging spires", silhouettes >= 18 and batches * 3 <= silhouettes * 2, "%d spires in %d batches" % [silhouettes, batches])
 		t.check(park + " hangs no paper rock beyond its rim", beyond.is_empty(), ", ".join(beyond))
@@ -87,6 +90,18 @@ func _run() -> void:
 		_flight(scenery.get_node("WindEffects"), rider)
 		stage.free()
 	quit(t.verdict())
+
+
+# The wheel's vertices are marked with colour alpha 0 for the shader to turn; the tower's are not.
+func _turning_and_still(mesh: Mesh) -> bool:
+	var turning := 0
+	var still := 0
+	for colour: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		if colour.a < 0.5:
+			turning += 1
+		else:
+			still += 1
+	return turning > 0 and still > 0
 
 
 func _landing_clearance() -> void:

@@ -1175,6 +1175,12 @@ static func _airspace(root: Node3D, state: Node, light: Dictionary, gusts: Packe
 	var formations := _scene("wind_mesas.glb")
 	var horizon := _scene("wind_horizon.glb")
 	var fleet := _scene("wind_fleet.glb")
+	for file in ["wind_fleet_lod1.glb", "wind_salvager.glb"]:
+		var more := _scene(file)
+		if fleet != null and more != null:
+			fleet.add_child(more)
+		elif more != null:
+			more.free()
 	state.banks = Skyline.build(root, light, formations, horizon, gusts)
 	state.fleet = Skyline.fleet(root, light, fleet)
 	for source in [horizon, formations, fleet]:

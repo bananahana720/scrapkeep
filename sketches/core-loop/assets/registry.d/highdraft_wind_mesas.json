@@ -19,7 +19,29 @@
    "loader": "src/presentation/highdraft_scenery.gd",
    "provenance": {
     "recipe": "tools/blender/park/highdraft_fleet.py",
-    "source": "Original broken wind collector and circling salvage glider"
+    "source": "Original broken wind collectors"
+   }
+  },
+  {
+   "id": "highdraft_wind_fleet_lod1",
+   "path": "res://assets/models/highdraft/wind_fleet_lod1.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "The two broken wind collectors as seen from far off"
+   }
+  },
+  {
+   "id": "highdraft_wind_salvager",
+   "path": "res://assets/models/highdraft/wind_salvager.glb",
+   "class": "landmark",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/highdraft_fleet.py",
+    "source": "Original circling salvage glider"
    }
   },
   {

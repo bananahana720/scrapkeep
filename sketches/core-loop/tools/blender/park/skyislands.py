@@ -107,6 +107,8 @@ class Surf:
         self.v = []
         self.c = []
         self.t = []
+        # Index of the first vertex a shader turns (written as colour alpha 0); None turns nothing.
+        self.turns_from = None
 
     def poly(self, pts, color, up=None, inside=None):
         n = (0.0, 0.0, 0.0)
@@ -761,7 +763,11 @@ def to_object(surf, root, mat_name):
     for poly in mesh.polygons:
         poly.use_smooth = False
         for li in poly.loop_indices:
-            attr.data[li].color = common.rgba(surf.c[mesh.loops[li].vertex_index])
+            i = mesh.loops[li].vertex_index
+            colour = common.rgba(surf.c[i])
+            if surf.turns_from is not None and i >= surf.turns_from:
+                colour = (*colour[:3], 0.0)
+            attr.data[li].color = colour
     mesh.color_attributes.active_color = attr
     if mat_name:
         mesh.materials.append(material(mat_name))

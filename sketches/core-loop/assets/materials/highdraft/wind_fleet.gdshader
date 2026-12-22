@@ -2,8 +2,9 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 
 // A salvager follows the tangent of its own circuit. Both sides of the canvas
-// are visible from the valleys. Wind collectors turn slowly around their hub
-// using INSTANCE_CUSTOM (x: speed rad/s, y: phase, z: direction sign).
+// are visible from the valleys. A wind collector is one mesh: the wheel's vertices
+// (colour alpha 0) turn slowly around the hub, the tower's stand still, using
+// INSTANCE_CUSTOM (x: speed rad/s, y: phase, z: direction sign).
 uniform bool flying;
 uniform bool spinning;
 uniform float hub_y;
@@ -28,7 +29,7 @@ void vertex() {
 		vec3 path = vec3(offset.x, 3.0 * sin(angle * 3.0), offset.y);
 		VERTEX = attitude * VERTEX + path / length(MODEL_MATRIX[0].xyz);
 		normal = attitude * normal;
-	} else if (spinning) {
+	} else if (spinning && COLOR.a < 0.5) {
 		float angle = INSTANCE_CUSTOM.y + wind_seconds * INSTANCE_CUSTOM.x * INSTANCE_CUSTOM.z;
 		float cs = cos(angle);
 		float sn = sin(angle);

@@ -331,6 +331,9 @@ def harp_a_tower(far=False):
         # Rear raked timber back-leg buttress
         _beam(s, (0.0, 8.0, -14.5), (0.0, hy - 2.0, -4.6), 0.85, 0.85, TIMBER)
 
+    if far:
+        # A girt at drum height, leg to leg: the far tower has no braces for the drum's ties to reach.
+        _beam(s, (-7.6, 14.5, 5.54), (7.6, 14.5, 5.54), 0.5, 0.5, TIMBER_DK)
     # Winding drum with load cable dropping outward into rock/sky anchor (clear of stone pier)
     _drum_and_cable(s, (0.0, 14.5, 7.6), 1.65, 5.2, (-2.5, -14.0, 38.0), (18.0, -10.0, 22.0))
     # Tie drum axle back into the front tower legs
@@ -449,20 +452,26 @@ def harp_b_tower(far=False):
     return s
 
 
+def collector(name, tower, wheel):
+    """Tower and wheel as one surface, so one draw per harp: the wheel's vertices are marked to turn."""
+    s = Surf(name)
+    s.v = tower.v + wheel.v
+    s.c = tower.c + wheel.c
+    s.t = tower.t + [tuple(i + len(tower.v) for i in t) for t in wheel.t]
+    s.turns_from = len(tower.v)
+    return s
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[sys.argv.index("--")+1]) if "--" in sys.argv else MODELS.parent / "highdraft"
-    fleet_shapes = [
-        (kite(), "windwork"),
-        (harp_a_tower(False), "windwork"),
-        (harp_a_wheel(False), "windwork"),
-        (harp_a_tower(True), "windwork"),
-        (harp_a_wheel(True), "windwork"),
-        (harp_b_tower(False), "windwork"),
-        (harp_b_wheel(False), "windwork"),
-        (harp_b_tower(True), "windwork"),
-        (harp_b_wheel(True), "windwork"),
-    ]
-    for file, shapes, limit in (("wind_fleet", fleet_shapes, 9000), ("ferry_cradle", [(ferry(), "windwork")], 1000)):
+    # Each file is one landmark's budget: two harps near, the same two far, and the salvager.
+    near = [(collector("WindHarpA", harp_a_tower(False), harp_a_wheel(False)), "windwork"),
+            (collector("WindHarpB", harp_b_tower(False), harp_b_wheel(False)), "windwork")]
+    far = [(collector("WindHarpA_Far", harp_a_tower(True), harp_a_wheel(True)), "windwork"),
+           (collector("WindHarpB_Far", harp_b_tower(True), harp_b_wheel(True)), "windwork")]
+    for file, shapes, limit in (("wind_fleet", near, 4000), ("wind_fleet_lod1", far, 4000),
+                                ("wind_salvager", [(kite(), "windwork")], 4000),
+                                ("ferry_cradle", [(ferry(), "windwork")], 1000)):
         row = export(file, shapes, out)
         print(row["meshes"])
         assert sum(mesh["tris"] for mesh in row["meshes"].values()) <= limit
