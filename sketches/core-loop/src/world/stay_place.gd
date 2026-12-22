@@ -109,6 +109,9 @@ func raise() -> bool:
 	for group in _company + _calls:
 		if int(group.row.from_step) == step:
 			group.left = FIRST_COMPANY_S
+	for strike in _row.get("strikes", []):
+		if int(strike.from_step) == step and _world().strike_field() != null:
+			_world().strike_field().add_point(_ground(strike.at))
 	LoopTally.note(_ctx.run, "overtime")
 	_ctx.events.world_fact.emit("overtime_rung", _hit_at)
 	raised.emit(step)

@@ -43,6 +43,11 @@ func free_kites() -> void:
 	_rate = 2.0
 
 
+func add(point: Vector3) -> void:
+	if not _needles.has(point):
+		_needles.append(point)
+
+
 func fell(point: Vector3) -> void:
 	_needles.erase(point)
 	if _needle == point:
@@ -106,12 +111,14 @@ func tick_fuse(delta: float) -> bool:
 
 
 # True only on the tick the fuse runs out. Pickup measures to the shaft,
-# so a glider and a roller can take the very same strike.
-func step(delta: float, ball: Vector3, velocity: Vector3) -> bool:
+# so a glider and a roller can take the very same strike. A resting storm ends the strike it has begun and picks no other.
+func step(delta: float, ball: Vector3, velocity: Vector3, resting := false) -> bool:
 	if _left > 0.0:
 		return tick_fuse(delta)
 	_dry += delta
 	if not _needle.is_finite():
+		if resting:
+			return false
 		_needle = StormSeek.ahead(_needles, ball, velocity, _retry)
 		_age = 0.0
 		if not _needle.is_finite():

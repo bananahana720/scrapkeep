@@ -248,16 +248,95 @@ func _siren(rate: int, hits: int) -> float:
 
 
 func _storm() -> void:
+	var park: Dictionary = g.ctx.terrain.map().park
+	park.stay_rows[0].calls = [{"from_step": 1, "event": "needle_strikes", "every_s": 30}]
+	await _enter(6, true)
 	var place := _place()
 	if not t.check("the Crown has its place", place != null):
 		return
 	var storm := func() -> Dictionary:
 		return g.world.events.park_states().filter(func(s): return s.row.id == "needle_strikes")[0]
-	t.eq("the storm waits", int(storm.call().phase), 0)
+	t.eq("the event waits", int(storm.call().phase), 0)
 	place.raise()
 	var ticks := 0
 	while int(storm.call().phase) == 0 and ticks < 5 * Engine.physics_ticks_per_second:
 		await physics_frame
 		ticks += 1
-	t.check("a step calls the storm down", int(storm.call().phase) > 0 and ticks < 3 * Engine.physics_ticks_per_second,
+	t.check("a step can call an event row", int(storm.call().phase) > 0 and ticks < 3 * Engine.physics_ticks_per_second,
 		"phase %s after %d ticks" % [storm.call().phase, ticks])
+	park.stay_rows[0].calls = []
+	await _strikes(park)
+
+
+# The raised rod draws the storm's lightning, and the storm rests while a ball flies from the thrower its row names.
+func _strikes(park: Dictionary) -> void:
+	var bad: Dictionary = park.duplicate(true)
+	bad.event_rows.filter(func(row): return row.id == "needle_strikes")[0].effect.rests_on = ["nothing"]
+	t.check("a storm that rests on no thrower fails", ParkSchema.validate(bad).any(func(e): return e.id == "needle_strikes" and e.rule == "rests_on"))
+	await _enter(6, true)
+	var rod: Vector3 = _on_ground(park.stay_rows[0].strikes[0].at)
+	t.check("the rod draws no lightning before a step", not await _drawn(rod))
+	_place().raise()
+	t.check("and does once a section is up", await _drawn(rod))
+	for rests in [true, false]:
+		var row: Dictionary = park.event_rows.filter(func(r): return r.id == "needle_strikes")[0]
+		row.effect.rests_on = ["thrower_yard"] if rests else []
+		await _enter(6, true)
+		_place().raise()
+		var fresh: int = await _throw()
+		if rests:
+			t.eq("no new strike in the flight from the second thrower", fresh, 0)
+			t.check("and after the landing they go on", not g.world.strike_field().resting() and await _drawn(rod))
+		else:
+			t.check("without the field the same flight gets one, so the test can see it", fresh > 0)
+	var carry = preload("res://src/world/events/carried_strike.gd").new([Vector3(0, 0, 20)] as Array[Vector3])
+	carry.step(0.1, Vector3.ZERO, Vector3(0, 0, 14))
+	var seconds := 0.0
+	while carry.needle().is_finite() and seconds < 10.0:
+		carry.step(0.1, Vector3.ZERO, Vector3(0, 0, 14), true)
+		seconds += 0.1
+	t.check("a strike that has begun its warning ends as ever", absf(seconds - 4.0) < 0.25, "%.1f s" % seconds)
+
+
+func _on_ground(at: Array) -> Vector3:
+	return Vector3(at[0], g.ctx.terrain.height(at[0], at[1]), at[1])
+
+
+# Roll towards the rod from 40 m and say whether the storm picks it.
+func _drawn(rod: Vector3) -> bool:
+	var from := rod + Vector3(0, 0, 40)
+	from.y = g.ctx.terrain.height(from.x, from.z) + 1.5
+	g.player.reset_to(from, Vector3(0, 0, -14))
+	for i in 5 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if g.world.strike_field().carry.needle().is_equal_approx(rod):
+			return true
+	return false
+
+
+# Ride the second thrower with a strike in the shell. How many ticks of the flight began a new strike?
+func _throw() -> int:
+	var field = g.world.strike_field()
+	var mouth := Vector3(0, 0, -77)
+	mouth.y = g.ctx.terrain.height(mouth.x, mouth.z) + 1.3
+	g.player.reset_to(mouth + Vector3(0, 0, -20), Vector3.ZERO)
+	await physics_frame
+	field.carry.reset()
+	field.carry.take()
+	g.player.reset_to(mouth, Vector3(0, 0, 10))
+	var ticks := 0
+	while g.world.ride == null and ticks < 120:
+		await physics_frame
+		ticks += 1
+	t.check("the thrower throws", g.world.ride != null)
+	var fresh := 0
+	var had: bool = field.carry.needle().is_finite()
+	while (g.world.ride != null or not g.player.state.grounded) and ticks < 2400:
+		await physics_frame
+		ticks += 1
+		var has: bool = field.carry.needle().is_finite()
+		fresh += int(has and not had)
+		had = has
+	for i in 30:
+		await physics_frame
+	return fresh

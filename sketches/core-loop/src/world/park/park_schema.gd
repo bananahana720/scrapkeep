@@ -215,7 +215,8 @@ const CHUTE_FIELDS := {
 # who comes ("from" is the place they come from) and which event rows a step calls (every_s 0 calls once).
 # Optional: "stands", grey blocks that hold the pieces until a model does; "event", for a place that owns an event row:
 # the first step starts it, later ones push it back, and the pot is paid still_s after it begins. Its steps may leave
-# out the piece, and a step that only starts it pays "none" and needs no company.
+# out the piece, and a step that only starts it pays "none" and needs no company. "strikes": more places for the
+# storm's lightning from a step on, in a park whose storm has needles.
 const STAY_FIELDS := {"id": "s", "hit": "o", "steps": "a", "company": "a", "calls": "a"}
 const STAY_HIT_FIELDS := {"at": "v2", "yaw_deg": "n", "reach_m": "n", "model": "s", "scale": "n"}
 const STAY_STEP_FIELDS := {"find": ["none", "common", "rare", "relic"]}
@@ -223,6 +224,7 @@ const STAY_EVENT_FIELDS := {"id": "s", "still_s": "n"}
 const STAY_PIECE_FIELDS := {"move": ["rise", "unfurl"], "look": ["cloth", "steel"], "at": "v2", "size": "v3", "yaw_deg": "n", "low": "n", "high": "n"}
 const STAY_COMPANY_FIELDS := {"from_step": "n", "kind": "s", "count": "n", "from": "v2", "every_s": "n"}
 const STAY_CALL_FIELDS := {"from_step": "n", "event": "s", "every_s": "n"}
+const STAY_STRIKE_FIELDS := {"from_step": "n", "at": "v2"}
 const STAY_STAND_FIELDS := {"at": "v2", "size": "v3"}
 const STAY_MAX_STEPS := 3
 const STAY_MIN_EVERY_S := 10.0
@@ -441,6 +443,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 				_add(out, id, "needles", "needles require a lightning event and a list of ground positions")
 			else:
 				has_needles = true
+		for thrower in event.effect.get("rests_on", []):
+			if not event.effect.has("needles") or not contraptions.has(thrower) or contraptions[thrower]["kind"] != "launcher":
+				_add(out, id, "rests_on", "a storm with needles rests while a ball flies from a launcher, not %s" % str(thrower))
 	if landmark.get("warden") is Dictionary and landmark.warden.has("strike_relay"):
 		var hand: Dictionary = landmark.warden
 		var path = hand.get("path")
@@ -679,7 +684,10 @@ static func _stay_row(out: Array, id: String, row: Dictionary, events: Dictionar
 			_add(out, id, "reference", "calls %s, no event row" % call_row["event"])
 		if float(call_row["every_s"]) != 0.0 and float(call_row["every_s"]) < STAY_MIN_EVERY_S:
 			_add(out, id, "range", "a call comes once (0) or at least %d s apart" % int(STAY_MIN_EVERY_S))
-	for entry in row["company"] + row["calls"]:
+	for strike in row.get("strikes", []):
+		if _fields(out, id, strike, STAY_STRIKE_FIELDS) and not events.values().any(func(event): return event["effect"].has("needles")):
+			_add(out, id, "strikes", "no storm with needles in this park")
+	for entry in row["company"] + row["calls"] + row.get("strikes", []):
 		if entry is Dictionary and _is_num(entry.get("from_step")) and (int(entry["from_step"]) < 1 or int(entry["from_step"]) > steps):
 			_add(out, id, "range", "from_step %s is no step" % str(entry["from_step"]))
 
