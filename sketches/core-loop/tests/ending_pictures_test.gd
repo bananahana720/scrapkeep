@@ -7,6 +7,7 @@ extends SceneTree
 # The pilot the player drove is never also standing in a picture.
 
 const Game := preload("res://src/game.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -71,6 +72,7 @@ func _case(label: String, pilot: String, quests: Array, pictures: Array, table: 
 	_t.eq("%s: who sits down to supper" % label, seq.supper.people, _ids(table))
 	_faces_the_camera("%s: supper" % label, seq.supper)
 	_t.check("%s: the Mind came to supper" % label, seq.supper.find_child("MindAtTable", true, false) != null)
+	_sits_and_heeds(label, seq)
 	# The ball crosses every picture.
 	for i in 3:
 		seq.advance(i * Sequence.WORLD_SECONDS + 1.0 - seq.elapsed)
@@ -90,6 +92,23 @@ func _faces_the_camera(label: String, picture) -> void:
 		if (-person.basis.z).dot(Vector3(toward.x, 0.0, toward.z).normalized()) < 0.9:
 			turned.append(String(person.name))
 	_t.check("%s: everyone faces the camera" % label, turned.is_empty(), "turned away %s" % [turned])
+
+
+# Nobody is left in the cockpit's pose, and each line turns heads to something that is there.
+func _sits_and_heeds(label: String, seq) -> void:
+	for picture in seq.worlds + [seq.supper]:
+		for person: Node3D in picture.find_children("Person_*", "Node3D", true, false):
+			_t.check("%s: %s is sitting down" % [label, person.name],
+				not person.find_children("SeatedPose", "SkeletonModifier3D", true, false).is_empty())
+	for i in 3:
+		for subject: String in Worlds.ENDING.log_to[int(Worlds.ROWS[i].id)]:
+			_t.check("%s: world %d has the %s its line names" % [label, i + 1, subject],
+				subject == "" or seq.worlds[i].find_child(subject, true, false) != null)
+	var home = seq.home_pilots(_game)
+	for slot in Worlds.ending_close(home).size():
+		var subject := Worlds.ending_close_to(home, slot)
+		_t.check("%s: supper has the %s its line names" % [label, subject],
+			subject == "" or seq.supper.find_child(subject, true, false) != null)
 
 
 func _ids(list: Array) -> Array[String]:
