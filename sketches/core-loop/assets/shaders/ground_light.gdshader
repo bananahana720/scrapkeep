@@ -14,7 +14,8 @@ global uniform vec4 horde_sight_ball;
 // Up a wall (src/combat/reach.gd): metres above the floor the light reaches, how upright a wall
 // is, and metres it is filled.
 uniform vec3 climb = vec3(2.0, 0.766, 0.3);
-// Metres from the camera: closer than x the filling is faint, beyond y it is whole.
+// Up a wall only, metres from the camera: closer than x the filling is faint, beyond y it is
+// whole. What lies on the ground never fades: that is where the player stands in it.
 uniform vec2 near_fill = vec2(7.0, 14.0);
 // What is left of the filling up close.
 uniform float near_fill_left = 0.15;
@@ -91,14 +92,11 @@ void fragment() {
 		discard;
 	}
 	vec4 ball = horde_sight_ball;
-	if (ball.w > 0.0 && at.y > ball.y - 0.8 * ball.w && distance(at, ball.xyz) < 1.45 * ball.w) {
-		discard;
-	}
-	// Nor through the ball's glass: what lies behind it on screen is left unlit.
+	// Not on the ball itself: its hull, and what it carries above its middle. The ground under and
+	// beside it stays lit, and the glass is drawn over the mark (ball_looks.gd).
 	if (ball.w > 0.0) {
-		vec3 ray = at - CAMERA_POSITION_WORLD;
-		float past = dot(ball.xyz - CAMERA_POSITION_WORLD, ray) / dot(ray, ray);
-		if (past > 0.0 && past < 1.0 && distance(CAMERA_POSITION_WORLD + ray * past, ball.xyz) < 1.05 * ball.w) {
+		float out_m = distance(at, ball.xyz) / ball.w;
+		if ((at.y > ball.y - 0.9 * ball.w && out_m < 1.1) || (at.y > ball.y - 0.2 * ball.w && out_m < 1.5)) {
 			discard;
 		}
 	}
@@ -151,9 +149,10 @@ void fragment() {
 	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w);
 	float a = max(light.x, light.y);
 	float away = -v.z / v.w;
-	float lens = smoothstep(1.0, 3.0, away);
-	// Close to the camera the filling thins so a mark never fills the picture. What says where
-	// and when stays: the outline, the advancing front and a travelling ring or spoke.
+	// Only what stands up between the camera and the ball may thin: the mark up a wall. Its
+	// outline, advancing front and travelling ring or spoke stay.
+	bool standing = face.y < climb.y && (ball.w <= 0.0 || away < distance(CAMERA_POSITION_WORLD, ball.xyz));
+	float lens = standing ? smoothstep(1.0, 3.0, away) : 1.0;
 	float line_w = max(band.w, 1.6 * px);
 	float told = smoothstep(-line_w - 2.0 * px, -line_w, d);
 	if (u < 1.5 && fill.x > 0.0 && fill.x < 1.0) {
@@ -162,7 +161,9 @@ void fragment() {
 	if (kind == RING_FRONT || kind == SWEEP) {
 		told = max(told, 1.0 - smoothstep(-px, px, front));
 	}
-	a *= mix(mix(near_fill_left, 1.0, smoothstep(near_fill.x, near_fill.y, away)), 1.0, told);
+	if (standing) {
+		a *= mix(mix(near_fill_left, 1.0, smoothstep(near_fill.x, near_fill.y, away)), 1.0, told);
+	}
 	float inky = clamp((light.y - light.x) / max(max(light.x, light.y), 0.001), 0.0, 1.0);
 	// Above a hand's breadth up a wall: no filling, only the outline and a line where the reach
 	// ends, so the wall says "up to here". A travelling ring or spoke still shows where it is.
