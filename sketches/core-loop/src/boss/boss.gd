@@ -1166,9 +1166,11 @@ func _slag_hit(h, ball: Vector3, skim := false) -> void:
 	var out := Vector3(ball.x - arena.global_position.x, 0.0, ball.z - arena.global_position.z).normalized()
 	var toward := out if h.attack_id == "slag_ring_inner" or r >= (h.r_in + h.r_out) * 0.5 else -out
 	var across: Vector3 = Vector3.UP.cross(out)
-	var way := toward
+	# Throw the ball on, never back down the line it is rolling along.
+	var drift: Vector3 = ctx.player.planar_velocity()
+	var way := drift.normalized() if drift.length() > 2.0 else toward
 	for candidate in [toward, -toward, across, -across]:
-		if _clear_arc(ball, candidate * Rules.SLAG_BOUNCE_OUT + Vector3.UP * Rules.SLAG_BOUNCE_UP):
+		if candidate.dot(drift) >= -1.0 and _clear_arc(ball, candidate * Rules.SLAG_BOUNCE_OUT + Vector3.UP * Rules.SLAG_BOUNCE_UP):
 			way = candidate
 			break
 	var v: Vector3 = ctx.player.state.velocity
@@ -1375,7 +1377,9 @@ func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	_ghost_until = clock + Rules.CHARGE_GRACE
 	if skim:
 		return
-	var lateral: float = h.lane_lateral(ball)
+	# A ball already crossing the lane is thrown on across it. Straight back would stop it dead.
+	var crossing: float = ctx.player.planar_velocity().dot(h.side())
+	var lateral: float = crossing if absf(crossing) > 2.0 else h.lane_lateral(ball)
 	var away: Vector3 = h.side() * (1.0 if lateral >= 0.0 else -1.0)
 	var v: Vector3 = ctx.player.state.velocity
 	var up := maxf(0.0, Rules.CHARGE_SHOVE_UP - v.y)
