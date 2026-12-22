@@ -7,9 +7,10 @@ render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specul
 
 uniform sampler2D lit_a : filter_linear_mipmap, repeat_disable; // right, top, back, opacity
 uniform sampler2D lit_b : filter_linear_mipmap, repeat_disable; // left, bottom, front
-uniform vec3 body : source_color = vec3(0.37, 0.37, 0.37);
-uniform vec3 foot : source_color = vec3(0.15, 0.14, 0.14);
-uniform vec3 crown : source_color = vec3(0.62, 0.63, 0.65);
+// Cool of neutral: under the parks' low warm sun these come out grey-brown, not rust.
+uniform vec3 body : source_color = vec3(0.37, 0.41, 0.47);
+uniform vec3 foot : source_color = vec3(0.17, 0.19, 0.22);
+uniform vec3 crown : source_color = vec3(0.62, 0.69, 0.78);
 uniform vec3 haze : source_color = vec3(0.62, 0.69, 0.74);
 uniform vec3 fire : source_color = vec3(1.0, 0.45, 0.1);
 uniform float heat = 0.0;

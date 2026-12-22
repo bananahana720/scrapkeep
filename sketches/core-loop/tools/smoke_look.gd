@@ -6,9 +6,9 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Six := preload("res://src/presentation/smoke_six.gdshader")
-const ParkDefs := preload("res://src/core/park_defs.gd")
+const OldColumn := preload("res://src/presentation/smoke_column.gd")
 
-const SIZE := Vector2(240.0, 420.0)
+const SIZE := Vector2(320.0, 560.0)
 const RANGES := [600.0, 250.0, 60.0]
 const EYE_M := 7.0
 
@@ -73,8 +73,13 @@ func _run() -> void:
 		quit(1)
 		return
 	var home: Vector3 = old.home
-	old.process_mode = Node.PROCESS_MODE_DISABLED
-	old.visible = false
+	# Every old column goes, or its foot glow shows under the new one.
+	for node: Node in root.find_children("*", "Node3D", true, false):
+		if node.get_script() == OldColumn:
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+			for view: Node in node.find_children("*", "GeometryInstance3D", true, false):
+				(view as GeometryInstance3D).visible = false
+			print("LOOK hid %s" % node.get_path())
 	var material := ShaderMaterial.new()
 	material.shader = Six
 	material.set_shader_parameter("lit_a", _texture(_atlas + "/column_a.png"))
