@@ -50,6 +50,15 @@ func _run() -> void:
 	w = game.flow.warden
 	var next = w.mount_driver
 	t.check("death clears held water", next != d and not next.count.broken and not next.sheet_live() and w.chunks_left() == 3)
+	# Recorded diagonal entry from the yard. The ball crosses the seam
+	# between the left and middle lanes before it reaches the eye.
+	p.reset_to(game.ctx.terrain.drop_point(-15.24, 549.19, 1.05), Vector3(6.31, 3.22, 20.89))
+	game.ctx.spawner.strike(w, "ram", 400.0)
+	for i in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+		if w.chunks_left() == 2:
+			break
+	t.check("diagonal first ride follows the arrival", w.chunks_left() == 2, str(p.shown_position()))
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame
