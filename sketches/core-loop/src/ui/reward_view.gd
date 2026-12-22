@@ -20,11 +20,6 @@ const Synergies := preload("res://src/build/synergies.gd")
 const CARD := Vector2(360.0, 112.0)
 const MARGIN := 18.0
 const TOAST_COLUMN := 800.0
-const CEREMONY_SCALE := 1.25
-const CRATE := Vector2(220.0, 130.0)
-const CRATE_SCALE := 1.4
-const RAYS := 14
-const BITS := 32
 const FOCUS_SNAP_S := 0.105
 const STAMP_SNAP_S := 0.11
 const RIM_POP_S := 0.12
@@ -78,8 +73,6 @@ var card := {}:
 var ceremony := {}
 var flashes: Array = []
 
-var _cracks: Array = []
-var _bits: Array = []
 var _card_plate: StyleBoxTexture
 
 
@@ -93,28 +86,6 @@ func _init() -> void:
 
 func set_ceremony(state: Dictionary) -> void:
 	ceremony = state
-	_cracks.clear()
-	_bits.clear()
-	if state.is_empty() or card.get("crest", false):
-		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(state.get("seed", 1))
-	for k in 7:
-		var side := k % 4
-		var at := Vector2(rng.randf_range(-CRATE.x * 0.45, CRATE.x * 0.45), -CRATE.y * 0.5 if side == 0 else CRATE.y * 0.5)
-		if side >= 2:
-			at = Vector2(-CRATE.x * 0.5 if side == 2 else CRATE.x * 0.5, rng.randf_range(-CRATE.y * 0.4, CRATE.y * 0.4))
-		var heading := (-at).normalized().rotated(rng.randf_range(-0.6, 0.6))
-		var path := PackedVector2Array([at])
-		for s in 5:
-			heading = heading.rotated(rng.randf_range(-0.7, 0.7))
-			at += heading * rng.randf_range(12.0, 22.0)
-			path.append(at)
-		_cracks.append(path)
-	for b in BITS:
-		var angle := rng.randf_range(-PI, 0.0) if b % 3 != 0 else rng.randf_range(0.0, TAU)
-		_bits.append({"v": Vector2.from_angle(angle) * rng.randf_range(260.0, 620.0), "size": rng.randf_range(5.0, 11.0),
-			"spin": rng.randf_range(-9.0, 9.0), "class": b % 2 == 0})
 
 
 func drawn_words() -> PackedStringArray:
@@ -160,6 +131,11 @@ func _screen() -> Vector2:
 	return get_viewport_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
+# Where a crowned win's emblem stands, over the ball; INF when no win is crowned.
+func emblem_at(screen: Vector2) -> Vector2:
+	return CrestCeremony.crown_layout(screen, ceremony).centre if ceremony.has("victor") else Vector2.INF
+
+
 func card_rest(screen: Vector2) -> Vector2:
 	var band := ScreenRegions.rect("toasts", screen)
 	var beside := MARGIN + CARD.x + MARGIN <= (screen.x - TOAST_COLUMN) * 0.5 and CARD.y <= band.size.y
@@ -192,6 +168,11 @@ func _closing() -> float:
 	var t := _seconds(card.get("start_ms", now))
 	var out_from: float = float(card.get("in_s", 0.2)) + float(card.get("hold_s", 2.0))
 	return clampf((t - out_from) / maxf(float(card.get("out_s", 0.25)), 0.01), 0.0, 1.0)
+
+
+# How solid the card is this frame: 0 when there is none to read.
+func card_alpha() -> float:
+	return _card_alpha()
 
 
 func _card_alpha() -> float:
@@ -511,138 +492,8 @@ func _draw_ceremony(screen: Vector2) -> void:
 	var t := _seconds(ceremony["start_ms"])
 	var in_s := float(ceremony["in_s"])
 	var fade := 1.0 - _ceremony_out()
-	if card.get("crest", false):
-		var build := clampf(t / (in_s + float(ceremony["build_s"])), 0.0, 1.0)
-		CrestCeremony.draw(self, screen, card, build, _burst_seconds(), fade, rm, ceremony)
-		return
-	draw_rect(Rect2(Vector2.ZERO, screen), Color(Palette.CHARCOAL, 0.55 * (1.0 if rm else clampf(t / in_s, 0.0, 1.0)) * fade))
-	var centre := Vector2(screen.x * 0.5, screen.y * 0.46)
-	var bt := _burst_seconds()
-	if bt < 0.0:
-		_draw_crate(centre, t, clampf((t - in_s) / float(ceremony["build_s"]), 0.0, 1.0), 1.0 if rm else clampf(t / in_s, 0.0, 1.0), 1.0)
-		return
-	_draw_burst(centre, bt, fade)
-	var rise := 0.0 if rm else 60.0 * (1.0 - spring_snap(bt / FOCUS_SNAP_S, false))
-	var at := centre - CARD * CEREMONY_SCALE * 0.5 + Vector2(0.0, -40.0 + rise)
-	if not card.is_empty():
-		_draw_card(Transform2D(0.0, Vector2.ONE * CEREMONY_SCALE, 0.0, at), bt, _card_alpha())
-	_draw_hull(Vector2(centre.x, at.y + CARD.y * CEREMONY_SCALE + 44.0), bt, fade)
-
-
-func _draw_crate(centre: Vector2, t: float, p: float, landed: float, alpha: float) -> void:
-	var yours: Color = ceremony.get("class_color", Palette.SAND)
-	var tint: Color = ceremony.get("tint", Palette.AMBER)
-	var amp := (1.5 + 11.0 * p * p) * (0.0 if reduced_motion else 1.0)
-	if UiTokens.reduced_motion:
-		amp = 0.0
-	var w := 30.0 + 55.0 * p
-	var shake := Vector2(sin(t * w), cos(t * w * 1.37)) * amp
-	var origin := centre + shake + Vector2(0.0, 0.0 if is_reduced_motion() else -_screen().y * 0.35 * (1.0 - _ease(landed)))
-	for ring in 4:
-		draw_circle(centre, (150.0 + 70.0 * ring) * (0.6 + 0.6 * p), Color(yours, (0.16 - 0.035 * ring) * p * alpha))
-	var tilt := sin(t * w * 0.8) * 0.06 * p * (0.0 if reduced_motion else 1.0)
-	if UiTokens.reduced_motion:
-		tilt = 0.0
-	draw_set_transform(origin, tilt, Vector2.ONE * CRATE_SCALE)
-	var body := Rect2(-CRATE * 0.5, CRATE)
-	draw_rect(body.grow(4.0), _faded(Color(Palette.CHARCOAL, 0.8), alpha))
-	draw_rect(body, _faded(Palette.COPPER.darkened(0.4), alpha))
-	for k in 3:
-		var y := body.position.y + body.size.y * (k + 1) / 4.0
-		draw_line(Vector2(body.position.x, y), Vector2(body.end.x, y), _faded(Color(Palette.CHARCOAL, 0.7), alpha), 3.0)
-	for k in 5:
-		var gy := body.position.y + 10.0 + k * 25.0
-		draw_line(Vector2(body.position.x + 20.0 + k * 13.0, gy), Vector2(body.position.x + 60.0 + k * 13.0, gy + 1.0), _faded(Color(Palette.COPPER, 0.5), alpha), 1.5)
-	for corner in [body.position, Vector2(body.end.x, body.position.y), body.end, Vector2(body.position.x, body.end.y)]:
-		var sx := 1.0 if corner.x < 0.0 else -1.0
-		var sy := 1.0 if corner.y < 0.0 else -1.0
-		draw_colored_polygon(PackedVector2Array([corner, corner + Vector2(26.0 * sx, 0.0), corner + Vector2(26.0 * sx, 8.0 * sy),
-			corner + Vector2(8.0 * sx, 8.0 * sy), corner + Vector2(8.0 * sx, 26.0 * sy), corner + Vector2(0.0, 26.0 * sy)]), _faded(Palette.VERDIGRIS, alpha))
-		draw_circle(corner + Vector2(5.0 * sx, 5.0 * sy), 2.6, _faded(Palette.SAND, alpha))
-	draw_texture_rect(Icons.shape("diamond"), Rect2(Vector2(-20.0, -14.0), Vector2(40.0, 40.0)), false, _faded(Color(tint, 0.85), alpha))
-	var seam := Color(yours.lerp(Color.WHITE, 0.35), p * alpha)
-	draw_line(Vector2(body.position.x, body.position.y), Vector2(body.end.x, body.position.y), Color(seam, seam.a * 0.35), 3.0 + 10.0 * p)
-	var lid := Rect2(Vector2(-CRATE.x * 0.5 - 8.0, -CRATE.y * 0.5 - 26.0), Vector2(CRATE.x + 16.0, 24.0))
-	draw_rect(lid, _faded(Palette.COPPER.darkened(0.15), alpha))
-	draw_rect(lid, _faded(Palette.CHARCOAL, alpha), false, 2.0)
-	draw_rect(Rect2(Vector2(-9.0, lid.end.y - 6.0), Vector2(18.0, 16.0)), _faded(Palette.SAND.darkened(0.2), alpha))
-	var total := 0
-	for crack in _cracks:
-		total += (crack as PackedVector2Array).size() - 1
-	var budget := int(round(p * total))
-	for crack in _cracks:
-		if budget <= 0:
-			break
-		var shown := (crack as PackedVector2Array).slice(0, mini(budget + 1, crack.size()))
-		budget -= shown.size() - 1
-		draw_polyline(shown, Color(seam, 0.3 * seam.a), 7.0, true)
-		draw_polyline(shown, seam, 2.0, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_burst(centre: Vector2, bt: float, fade: float) -> void:
-	var rm := is_reduced_motion()
-	var yours: Color = ceremony.get("class_color", Palette.SAND)
-	var tint: Color = ceremony.get("tint", Palette.AMBER)
-	if rm:
-		draw_circle(centre, 210.0, Color(yours, FlashGuard.alpha(0.18) * fade))
-		return
-	var rays := clampf(1.0 - bt / (float(ceremony["hold_s"]) + 0.4), 0.0, 1.0) * fade
-	for k in RAYS:
-		var angle := k * TAU / RAYS + bt * 0.45
-		var tip := 520.0
-		draw_colored_polygon(PackedVector2Array([centre, centre + Vector2.from_angle(angle - 0.05) * tip, centre + Vector2.from_angle(angle + 0.05) * tip]),
-			Color(yours if k % 2 == 0 else tint, FlashGuard.alpha(0.26) * rays))
-	var f := clampf(bt / 0.3, 0.0, 1.0)
-	draw_circle(centre, 40.0 + 320.0 * f, Color(yours.lerp(Color.WHITE, FlashGuard.whiten(0.6)), FlashGuard.alpha(0.75) * (1.0 - f)))
-	if bt < 0.3:
-		_draw_crate(centre, 0.0, 1.0, 1.0, 1.0 - bt / 0.3)
-	if bt < 0.7:
-		var lid_at := centre + Vector2(140.0 * bt, -95.0 * CRATE_SCALE - 620.0 * bt + 900.0 * bt * bt)
-		draw_set_transform(lid_at, 3.0 * bt, Vector2.ONE * CRATE_SCALE)
-		var lid := Rect2(Vector2(-CRATE.x * 0.5 - 8.0, -12.0), Vector2(CRATE.x + 16.0, 24.0))
-		draw_rect(lid, Color(Palette.COPPER.darkened(0.15), 1.0 - bt / 0.7))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var life := 1.3
-	if bt < life:
-		for bit in _bits:
-			var at: Vector2 = centre + bit["v"] * bt + Vector2(0.0, 520.0 * bt * bt)
-			var s: float = bit["size"]
-			draw_set_transform(at, float(bit["spin"]) * bt, Vector2.ONE)
-			draw_rect(Rect2(Vector2(-s, -s) * 0.5, Vector2(s, s)), Color(yours if bit["class"] else tint, 1.0 - bt / life))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _draw_hull(centre: Vector2, bt: float, fade: float) -> void:
-	var hull: Array = ceremony.get("hull", [])
-	if hull.is_empty():
-		return
-	var rm := is_reduced_motion()
-	var yours: Color = ceremony.get("class_color", Palette.SAND)
-	var tint: Color = ceremony.get("tint", Palette.AMBER)
-	var gap := 42.0
-	var width := gap * hull.size() + 24.0
-	var alpha := (1.0 if rm else clampf((bt - 0.2) / 0.25, 0.0, 1.0)) * fade
-	if alpha <= 0.0:
-		return
-	_plate(Rect2(centre - Vector2(width * 0.5, 26.0), Vector2(width, 52.0)), Palette.VERDIGRIS, int(ceremony.get("seed", 1)) + 7, alpha)
-	var seat := 1.0 if rm else clampf((bt - 0.45) / 0.4, 0.0, 1.0)
-	for i in hull.size():
-		var slot := centre + Vector2(-width * 0.5 + 12.0 + gap * (i + 0.5), 0.0)
-		var last := i == hull.size() - 1
-		if not last:
-			_socket(slot, 16.0, String(hull[i]), Palette.SAND, alpha * 0.8)
-			continue
-		draw_circle(slot, 16.0, Color(Palette.CHARCOAL.darkened(0.35), alpha))
-		draw_arc(slot, 16.0, 0.0, TAU, 24, Color(yours, alpha * (0.4 + 0.6 * seat)), 2.5, true)
-		var from := centre + Vector2(-CARD.x * CEREMONY_SCALE * 0.5 + 48.0 * CEREMONY_SCALE, -120.0)
-		var glyph_at := slot if rm else from.lerp(slot, _ease(seat))
-		var side := 21.0 if rm else lerpf(48.0, 21.0, seat)
-		var icon := String(hull[i])
-		draw_texture_rect(Icons.texture(icon), Rect2(glyph_at - Vector2(side, side) * 0.5, Vector2(side, side)), false, _faded(Icons.tint(icon, tint), alpha))
-		if seat >= 1.0 and not rm:
-			var ring := clampf((bt - 0.85) / 0.4, 0.0, 1.0)
-			draw_arc(slot, 16.0 + 18.0 * ring, 0.0, TAU, 24, Color(yours, (1.0 - ring) * alpha), 3.0, true)
+	var build := clampf(t / (in_s + float(ceremony["build_s"])), 0.0, 1.0)
+	CrestCeremony.draw(self, screen, card, build, _burst_seconds(), fade, rm, ceremony)
 
 
 func _draw_flash(flash: Dictionary) -> void:

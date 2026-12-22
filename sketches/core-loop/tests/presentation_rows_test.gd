@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
@@ -138,12 +140,17 @@ func _process(_delta: float) -> bool:
 			var elements: Array = _audio.cue_log.filter(func(c: Array): return c[0] == "element_resolved").map(func(c: Array): return c[1])
 			_check("element voices", elements == ["ice_form", "zap_hum", "shatter"], "freeze, electrify and shatter pick %s" % [elements])
 			_check_overcharge(engine)
+			ClearScreen.now(_game)
 			events.emit_signal("synergy_discovered", "storm_lattice", "build", true)
 			events.emit_signal("beacon_unsealed", 1)
 			_next(600)
 		3:
 			var fanfare: Array = _audio.cue_log.filter(func(c: Array): return c[0] == "synergy_discovered" and c[1] == "synergy_fanfare" and c[2] == "beat")
 			var banner = _game.presentation.banner
+			# The banner waits for whoever holds the card; put them away and it takes its turn.
+			ClearScreen.now(_game)
+			_game.ctx.screen_busy.step(ScreenBusy.FIND_HOLD)
+			banner._process(0.0)
 			_check("discovery moment", fanfare.size() == 1 and banner.shown == 1 and _game.presentation.vfx.ring_count() == 1,
 				"the fanfare on the beat, the banner '%s', and one ring on the ball" % banner.last_title)
 			var unseal: Array = _audio.cue_log.filter(func(c: Array): return c[0] == "beacon_unsealed" and c[1] == "stinger_unseal" and c[2] == "beat")
