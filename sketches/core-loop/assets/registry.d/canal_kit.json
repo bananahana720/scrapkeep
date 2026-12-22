@@ -541,6 +541,95 @@
    "tris": 7192
   },
   {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      1.5,
+      0.01
+     ],
+     "name": "bricks",
+     "node": "LooseBricks",
+     "shape": "box",
+     "size": [
+      4.0,
+      3.0,
+      0.42
+     ]
+    },
+    {
+     "center": [
+      0.25,
+      2.77,
+      -0.29
+     ],
+     "name": "drip_stub",
+     "node": "LooseBricks",
+     "shape": "box",
+     "size": [
+      0.3,
+      0.34,
+      0.18
+     ]
+    }
+   ],
+   "draws": 3,
+   "id": "canal_loose_bricks",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "LooseBricks"
+   ],
+   "path": "res://assets/models/world_one/canal_loose_bricks.glb",
+   "pivot": "floor, middle; face towards -z",
+   "provenance": {
+    "note": "Eleven loose courses with two bricks missing, a dripping pipe stub, a dark stain with a lime crust and weed at its foot",
+    "recipe": "tools/blender/world_one/canal_secrets.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.0,
+    3.0,
+    0.68
+   ],
+   "tris": 4000
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 13,
+   "id": "canal_loose_bricks_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "BrickClump01",
+    "BrickClump02",
+    "BrickClump03",
+    "BrickClump04",
+    "BrickClump05",
+    "BrickClump06",
+    "BrickClump07",
+    "BrickClump08",
+    "BrickClump09",
+    "BrickClump10",
+    "BrickClump11",
+    "BrickClump12",
+    "DripStub"
+   ],
+   "path": "res://assets/models/world_one/canal_loose_bricks_broken.glb",
+   "pivot": "model origin as the whole patch; each clump's node sits at its own middle",
+   "provenance": {
+    "note": "The pipe stub (it stays) and twelve clumps of brick in place; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_secrets.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.04,
+    2.98,
+    0.61
+   ],
+   "tris": 4580
+  },
+  {
    "class": "landmark",
    "collision_boxes": [
     {
@@ -1407,6 +1496,73 @@
     3.64
    ],
    "tris": 464
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      -0.165,
+      0.0
+     ],
+     "name": "plate",
+     "node": "CrackedPlate",
+     "shape": "box",
+     "size": [
+      5.0,
+      0.39,
+      5.0
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "cracked_plate",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "CrackedPlate"
+   ],
+   "path": "res://assets/models/world_one/cracked_plate.glb",
+   "pivot": "middle of the top face; flush with the floor",
+   "provenance": {
+    "note": "Five wedges of concrete in a bolted iron frame: a star crack, a worn red ring and arrows into its eye",
+    "recipe": "tools/blender/world_one/canal_secrets.py"
+   },
+   "ships": true,
+   "size_m": [
+    5.0,
+    0.42,
+    5.0
+   ],
+   "tris": 1188
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 6,
+   "id": "cracked_plate_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "PlateFrame",
+    "PlateWedge1",
+    "PlateWedge2",
+    "PlateWedge3",
+    "PlateWedge4",
+    "PlateWedge5"
+   ],
+   "path": "res://assets/models/world_one/cracked_plate_broken.glb",
+   "pivot": "model origin as the whole plate; each wedge's node sits at its own middle",
+   "provenance": {
+    "note": "The frame (it stays, with the hole inside it) and the five wedges in place; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_secrets.py"
+   },
+   "ships": true,
+   "size_m": [
+    5.0,
+    0.42,
+    5.0
+   ],
+   "tris": 1176
   },
   {
    "class": "gate",
