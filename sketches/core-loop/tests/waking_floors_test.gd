@@ -11,7 +11,7 @@ const T := preload("res://tests/support/t.gd")
 # over 200 seeded chunk sequences the live set only shrinks and the ball's floor height
 # never rises; the floor count follows the phase names it is given.
 #
-# Evidence limit: the rule only. No map lays these overlays yet, and the fight's wiring
+# Evidence limit: the rule only. The fight's wiring
 # (waking.gd) is not exercised.
 
 const SEQUENCES := 200
@@ -28,6 +28,10 @@ func _initialize() -> void:
 	_never_rise()
 	_monotone()
 	_tracks_names()
+	for hz in [60, 90, 120]:
+		_sorter(hz)
+		_marks(hz)
+	_guide()
 	quit(_t.verdict())
 
 
@@ -144,3 +148,134 @@ func _ball_height(f) -> float:
 	for o in f.overlays():
 		h = maxf(h, f.overlay_height(o["id"], GROUND))
 	return h
+
+
+func _sorter(hz: int) -> void:
+	var f := Floors.new()
+	var dt := 1.0 / hz
+	var a := Floors.spoke(2) * 18.0
+	var counts := {}
+	var still := true
+	for tick in 25 * hz:
+		var before := f.hump
+		var frozen := f.bite_left > 0.0
+		var cue := f.tick(dt, a)
+		still = still and (not frozen or f.hump == before)
+		if cue != "":
+			counts[cue] = int(counts.get(cue, 0)) + 1
+	_t.eq("bites every six seconds", counts.get("bite", 0), 4)
+	_t.eq("one guide in an idle stretch at %d" % hz, counts.get("guide", 0), 1)
+	_t.check("time alone leaves every sieve intact", f.opening < 0 and f.shattered == 0)
+	_t.check("bite freezes the hump", still and counts.has("bite"))
+	_t.check("ram cracks the chosen leaf", f.strike(a, false, 18) and f.leaves[2] == Floors.CRACK)
+	_t.check("only a slam opens above the hump", not f.strike(a, false, 21) and f.strike(a, true, 0) and f.opening == 2)
+	f.descend(1)
+	for i in 2:
+		f.strike(a, true, 0)
+	for j in 12 * hz:
+		f.tick(dt, a)
+	_t.eq("first hole patched", f.leaves[2], Floors.PATCH)
+	f.tick(dt, -a)
+	_t.check("a patched leaf tears with one slow ram", f.strike(a, false, 9) and f.leaves[2] == Floors.TORN)
+	for i in [3, 4, 5, 0]:
+		for n in 2:
+			f.strike(Floors.spoke(i) * 18.0, true, 0)
+	_t.check("break faster than repairs", f.strike(a, true, 0) and f.opening == 2)
+	f.descend(2)
+	f.landed(a)
+	for j in hz:
+		f.tick(dt, a)
+	_t.check("drum stays under landing", f.back_at == a and f.back_left > 0.5)
+	for i in [1, 2, 3]:
+		f.strike(Floors.spoke(i) * 18.0, true, 0)
+	for j in 12 * hz:
+		f.tick(dt, a)
+	_t.check("broom knocks out three fitters", f.swept == 3 and f.brood.count(Vector3.ZERO) == 3)
+	_t.check("reverse pass changes direction and keeps the deck locked", f.direction < 0.0 and not f.ready(2))
+	for i in [4, 5]:
+		f.strike(Floors.spoke(i) * 18.0, true, 0)
+	for j in 13 * hz:
+		f.tick(dt, a)
+	_t.check("return pass feeds two more fitters to the chute", f.swept == 5)
+	_t.check("the broom cannot drop the player", f.opening < 0 and f.strike(a, true, 0))
+	var arm := Vector3.BACK.rotated(Vector3.UP, f.broom)
+	var run := arm.rotated(Vector3.UP, f.direction * PI * 0.5)
+	_t.check("brush catches slow roll", f.brush_hits(arm * 18, run * 13.5, 1.0))
+	_t.check("ride with or jump the brush", not f.brush_hits(arm * 18, run * 15.0, 1.0) and not f.brush_hits(arm * 18, Vector3.ZERO, 2.5))
+	f.descend(3)
+	_t.check("crest turns in from the wall", Floors.radius_at(Floors.RAMP_ARC) <= 13.0)
+	var crest := f.ramp_at(Floors.RAMP_ARC - 0.06) + Vector3.UP
+	_t.check("no shortcut at the crest", not f.ride(crest, true))
+	f.ride(f.ramp_at(0.1) + Vector3.UP, true)
+	f.ride(f.ramp_at(2.0) + Vector3.UP, true)
+	_t.check("a jump stays part of the climb", not f.ride(f.ramp_at(2.2) + Vector3.UP * 4.5, false) and f.riding)
+	f.ride(f.ramp_at(2.2) + Vector3.RIGHT.rotated(Vector3.UP, 2.2) * 40.0, false)
+	_t.check("off the planks is off the climb", not f.riding)
+	f.ride(f.ramp_at(3.0) + Vector3.UP, true)
+	_t.check("no way back in above the laid planks", not f.riding)
+	f.ride(f.ramp_at(1.9) + Vector3.UP, true)
+	_t.check("laid planks take the climb up again", f.riding)
+	f = _at_ramp()
+	for step in 1 + 8 * hz:
+		var angle := lerpf(0.1, Floors.RAMP_ARC - 0.21, step / float(8 * hz))
+		f.ride(f.ramp_at(angle) + Vector3.UP, true)
+	_t.check("a bottom-to-top ride lands the final hit", f.ride(crest, true))
+	var angle_at_hit := Floors.RAMP_ARC - Floors.STRIKE_ARC + 0.001
+	for edge in [-6.4, 0.0, 6.4]:
+		var side := f.ramp_line.rotated(Vector3.UP, angle_at_hit)
+		var rim: Vector3 = f.ramp_at(angle_at_hit) + side * edge
+		f.tick(dt, Vector3(rim.x, 0, rim.z))
+		var hit := f.ride(rim + Vector3.UP, true)
+		_t.check("bolt meets the ball across the crest", hit and f.bolt_at().distance_to(rim + Vector3.UP) < 2.2)
+		_t.check("press drives into the fixed seat", f.bolt_at(1.0).is_equal_approx(f.ramp_at(Floors.RAMP_ARC)))
+
+
+func _at_ramp() -> Floors:
+	var f := Floors.new()
+	f.ramp_line = Floors.spoke(2)
+	f.descend(3)
+	return f
+
+
+# After 20 idle seconds the arrow must name a leaf, not the drum that hangs on the ball.
+func _guide() -> void:
+	for k in [1, 2, 3]:
+		var f := Floors.new()
+		if k > 1:
+			f.descend(k - 1)
+		var ball := Floors.spoke(1) * 9.0
+		for tick in 21 * 60:
+			f.tick(1.0 / 60.0, ball)
+		_t.check("help comes on floor %d" % k, f.guided)
+		_t.eq("the arrow stands on the nearest leaf of floor %d" % k, f.guide_at(), Floors.spoke(1) * Floors.RING)
+		f.tick(1.0 / 60.0, Floors.spoke(2) * 9.0)
+		_t.eq("the arrow keeps its leaf on floor %d" % k, f.guide_at(), Floors.spoke(1) * Floors.RING)
+		f.leaves.fill(Floors.TORN if k > 1 else Floors.CRACK)
+		f.leaves[4] = Floors.WHOLE
+		_t.check("and never points at finished work on floor %d" % k,
+			f.guide_at() == Floors.spoke(4) * Floors.RING if k > 1 else f.guide_at() != Floors.spoke(4) * Floors.RING)
+
+
+func _marks(hz: int) -> void:
+	var f := Floors.new()
+	var dt := 1.0 / hz
+	var ball := Vector3.FORWARD * 16.0
+	var travel := Vector3.RIGHT * 15.0
+	for tick in 5 * hz:
+		f.tick(dt, ball, travel)
+	_t.check("jaws lead the ball but cruise clears the mark", f.hump.x > 4.0 and f.hump.distance_to(ball + travel) > 5.0)
+	f.descend(1)
+	var calls := 0
+	for tick in 21 * hz:
+		if f.tick(dt, ball) == "guide":
+			calls += 1
+	_t.eq("one Sort guide after the first 20 seconds", calls, 1)
+	for i in 4:
+		for tap in 2:
+			f.strike(f.target(i), true, 0)
+	var jobs := []
+	for tick in 48 * hz:
+		if f.tick(dt, ball, travel) == "loose":
+			jobs.append(f.repaired + 1)
+	_t.eq("only alternate repairs shake a slab loose", jobs, [2, 4])
+	_t.check("the slab leads a roll and leaves an exit", f.debris.x > 4.0 and f.debris.distance_to(ball + travel) > 5.0)

@@ -1,0 +1,315 @@
+# smoke: timeout=300s (ten climbs and roll-ins on the real ball; 90 s alone, twice that beside other jobs)
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const Floors := preload("res://src/boss/waking_floors.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const DeathTips := preload("res://src/core/death_tips.gd")
+const T := preload("res://tests/support/t.gd")
+
+# Every contact of the Waking on the real rigid ball: the drum, the slab and the broom hurt
+# but never slow, turn or aim; the bolt and the ramp keep the roll; the ramp's foot never
+# holds a ball; a jump does not void the climb; the rescue does not throw the ball out again.
+# --plant-stop=<bite|fall|broom|crack|land|ramp|bolt> stops the ball at that contact and must
+# turn this suite red.
+#
+# Evidence limit: contacts are staged (ball and tool set where they meet). No human play.
+
+const SPEEDS := [3.0, 8.0, 14.0, 24.0]
+const LOSS := 0.5
+const TURN := 1.0
+
+var t := T.new("waking_contacts_test")
+var game
+var boss
+var ball
+var f: Floors
+var _stops := ""
+
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--plant-stop="):
+			_stops = arg.trim_prefix("--plant-stop=")
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _roll()
+	await _gauge()
+	await _tools()
+	await _crack_and_land()
+	await _climb()
+	await _jump()
+	await _foot()
+	await _rescue()
+	game.free()
+	quit(t.verdict())
+
+
+func _boot() -> void:
+	game = Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	Harness.boot(game)
+	Harness.enter_world(game, 2)
+	boss = Harness.module(game, 2)
+	ball = game.player
+
+
+# A new fight in the same game. No ride here runs on into the victory.
+func _fresh(phase := 1, settle := 3.2) -> void:
+	if game == null:
+		await _boot()
+	else:
+		boss.exit_arena()
+		boss.enter_arena(Vector3.ZERO)
+	game.run.max_hp = 100000.0
+	game.run.hp = 100000.0
+	f = boss.floors
+	if phase > 1:
+		boss.jump_to_phase(phase)
+	ball.reset_to(_deck(Vector3.RIGHT * 6.0))
+	await _seconds(settle)
+
+
+func _seconds(s: float) -> void:
+	for i in ceili(s * Engine.physics_ticks_per_second):
+		await physics_frame
+
+
+func _deck(at: Vector3) -> Vector3:
+	var center: Vector3 = boss.arena_center()
+	return Vector3(center.x, boss.ground_height_at(center) + 1.0, center.z) + at
+
+
+func _rel() -> Vector3:
+	return ball.shown_position() - boss.arena_center()
+
+
+func _stop(kind: String) -> void:
+	if _stops == kind:
+		ball.set_velocity_now(Vector3.ZERO)
+
+
+# Largest one-tick loss of planar speed and largest one-tick turn while the ball rolls on.
+func _watch(kind: String, seconds: float) -> Dictionary:
+	var last: Vector3 = ball.planar_velocity()
+	var hp: float = game.run.hp
+	var out := {"loss": 0.0, "turn": 0.0, "hits": 0, "yaw": game.ctx.camera.yaw}
+	for i in ceili(seconds * Engine.physics_ticks_per_second):
+		await physics_frame
+		if game.run.hp < hp - 0.01:
+			hp = game.run.hp
+			out.hits += 1
+			_stop(kind)
+			await physics_frame
+		var now: Vector3 = ball.planar_velocity()
+		out.loss = maxf(out.loss, last.length() - now.length())
+		if now.length() > 1.0 and last.length() > 1.0:
+			out.turn = maxf(out.turn, rad_to_deg(last.angle_to(now)))
+		last = now
+	out.yaw = absf(angle_difference(out.yaw, game.ctx.camera.yaw))
+	return out
+
+
+func _keeps(kind: String, speed: float, seen: Dictionary) -> void:
+	t.check("%s at %.0f m/s hurts once and leaves speed, line and camera alone" % [kind, speed],
+		seen.hits == 1 and seen.loss < LOSS and seen.turn < TURN and seen.yaw < 0.001, str(seen))
+
+
+# Holding the stick alone must be enough to work a leaf. It never reaches the 14 m/s of cruise.
+func _roll() -> void:
+	await _fresh(1, 0.3)
+	var source := Intent.Scripted.new()
+	ball.source = source
+	game.ctx.camera.snap(Vector3.FORWARD)
+	ball.reset_to(_deck(Vector3.BACK * 25.0))
+	source.hold = {"move": Vector2(0, 1)}
+	var top := 0.0
+	for tick in 5 * Engine.physics_ticks_per_second:
+		await physics_frame
+		top = maxf(top, ball.planar_velocity().length())
+	source.hold = {}
+	t.check("a plain roll over a ring cracks its leaf", f.leaves[3] == Floors.CRACK, "leaves %s, top speed %.1f" % [f.leaves, top])
+
+
+# The hidden body has no bar to fill here. Its ring drew a dead gauge round the drum
+# and rebuilt a dozen meshes whenever the drum moved.
+func _gauge() -> void:
+	await _seconds(0.2)
+	t.check("no stagger gauge follows the drum", not boss.warden.has_node("WardenRing"))
+
+
+func _tools() -> void:
+	for speed: float in SPEEDS:
+		await _fresh(1, 0.5)
+		f.next_attack = f.age + 0.05
+		await _seconds(1.0)
+		t.check("the drum holds its mark", f.bite_left > 0.0, "left %.2f" % f.bite_left)
+		ball.reset_to(_deck(f.hump - Vector3.RIGHT * speed * f.bite_left), Vector3.RIGHT * speed)
+		_keeps("bite", speed, await _watch("bite", 0.6))
+	await _fresh(2)
+	for speed: float in SPEEDS:
+		f.debris = Vector3.BACK * 18.0
+		f.debris_left = 0.1
+		ball.reset_to(_deck(f.debris - Vector3.RIGHT * speed * 0.1), Vector3.RIGHT * speed)
+		_keeps("fall", speed, await _watch("fall", 0.6))
+	await _fresh(3, 3.6)
+	for speed: float in SPEEDS:
+		await _seconds(2.1)
+		var arm := Vector3.BACK.rotated(Vector3.UP, f.broom)
+		var against := -arm.rotated(Vector3.UP, f.direction * PI * 0.5)
+		ball.reset_to(_deck(arm * 16.0 - against * 6.0), against * speed)
+		_keeps("broom", speed, await _watch("broom", 0.8))
+
+
+func _crack_and_land() -> void:
+	await _fresh()
+	for speed: float in [14.5, 24.0]:
+		var i := 0 if speed < 20.0 else 3
+		var at := Floors.spoke(i) * Floors.RING
+		ball.reset_to(_deck(at - Vector3.RIGHT * 7.0), Vector3.RIGHT * speed)
+		var loss := 0.0
+		var last := speed
+		for tick in Engine.physics_ticks_per_second:
+			var whole: bool = f.leaves[i] == Floors.WHOLE
+			await physics_frame
+			if whole and f.leaves[i] == Floors.CRACK:
+				_stop("crack")
+				await physics_frame
+			var now: float = ball.planar_velocity().length()
+			loss = maxf(loss, last - now)
+			last = now
+			if _rel().x > 7.0:
+				break
+		t.check("a ram cracks a leaf at %.1f m/s and rolls on" % speed, f.leaves[i] == Floors.CRACK and loss < LOSS, "loss %.2f" % loss)
+	for speed: float in [8.0, 20.0]:
+		await _fresh(1, 0.2)
+		boss.jump_to_phase(2)
+		ball.reset_to(_deck(Vector3(-10.0, 8.0, 0.0)), Vector3.RIGHT * speed)
+		var grounded := 0
+		for tick in 3 * Engine.physics_ticks_per_second:
+			await physics_frame
+			if ball.state.grounded and ball.shown_position().y < _deck(Vector3.ZERO).y + 0.3:
+				grounded += 1
+				if grounded == 1:
+					_stop("land")
+			if grounded > 10:
+				break
+		var after: float = ball.planar_velocity().length()
+		t.check("a landing on the next floor keeps %.0f m/s" % speed, grounded > 10 and after > speed * 0.8, "%.2f m/s" % after)
+
+
+# Steer the ball along the middle of the climb at one speed. Returns what the ride saw.
+func _ride(speed: float, jump_at := -1.0) -> Dictionary:
+	await _fresh(4, 0.5)
+	var at := f.ramp_at(0.12)
+	ball.reset_to(boss.arena_center() + at + Vector3.UP, (f.ramp_at(0.14) - at).normalized() * speed)
+	var out := {"won": false, "seat": 0.0, "loss": 0.0, "lift": 0.0, "slowest": INF, "arrow": false}
+	var arrow: Node3D = boss.find_child("HelpArrow", true, false)
+	f.guided = jump_at < 0.0
+	var last := speed
+	var started := false
+	var jumped := false
+	for tick in ceili((116.0 / speed + 3.0) * Engine.physics_ticks_per_second):
+		await physics_frame
+		if boss.seating() > 0.0:
+			var now: float = ball.planar_velocity().length()
+			if not out.won:
+				out.won = true
+				_stop("bolt")
+				await physics_frame
+				now = ball.planar_velocity().length()
+				last = speed
+			out.loss = maxf(out.loss, last - now)
+			out.arrow = out.arrow or arrow.visible
+			last = now
+			out.seat = boss.seating()
+			if out.seat > 0.4:
+				break
+			continue
+		if not started and f.riding:
+			started = true
+			_stop("ramp")
+			await physics_frame
+			await physics_frame
+			out.slowest = ball.planar_velocity().length()
+		if started:
+			out.arrow = out.arrow or arrow.visible
+		var here := _rel()
+		var a := f.ramp_angle(here)
+		out.lift = maxf(out.lift, here.y - f.ramp_height(here)) if a < Floors.RAMP_ARC - 0.2 else out.lift
+		var ahead := f.ramp_at(minf(a + 0.16, Floors.RAMP_ARC + 0.05)) - here
+		ahead.y = 0.0
+		var flat := ahead.normalized() * speed
+		# Setting the velocity skips one tick of gravity in the air. Pay it here.
+		var rise: float = ball.state.velocity.y
+		if not ball.state.grounded:
+			rise -= game.ctx.tuning.f("gravity") / Engine.physics_ticks_per_second
+		if jump_at > 0.0 and a > jump_at and not jumped:
+			jumped = true
+			rise = game.ctx.tuning.f("jump_speed")
+		if started and _stops != "ramp":
+			ball.set_velocity_now(Vector3(flat.x, rise, flat.z))
+	return out
+
+
+func _climb() -> void:
+	for speed: float in [8.0, 14.0, 26.0]:
+		var ride: Dictionary = await _ride(speed)
+		t.check("the climb and the bolt keep %.0f m/s" % speed,
+			ride.won and ride.slowest > speed * 0.85 and ride.loss < 0.12 * speed, str(ride))
+		t.check("no help arrow on the climb or over the finish at %.0f m/s" % speed, not ride.arrow)
+
+
+func _jump() -> void:
+	var ride: Dictionary = await _ride(14.0, 2.0)
+	t.check("a jump half way up still seats the bolt", ride.won and ride.lift > 3.2, str(ride))
+
+
+# Roll under the planks from the high side. The foot must turn the ball aside, never keep it.
+func _foot() -> void:
+	for speed: float in [6.0, 14.0, 24.0, 36.0]:
+		await _fresh(4, 0.5)
+		for off: float in [-4.0, -1.0, 1.0, 4.0]:
+			var from := f.ramp_at(2.3)
+			from.y = 0.0
+			var to := f.ramp_at(1.3)
+			to.y = 0.0
+			from = from.normalized() * (Floors.ENTRY + off)
+			to = to.normalized() * (Floors.ENTRY + off)
+			ball.reset_to(_deck(from), (to - from).normalized() * speed)
+			var least := INF
+			var free := false
+			for tick in ceili((32.0 / speed + 3.0) * Engine.physics_ticks_per_second):
+				await physics_frame
+				least = minf(least, ball.state.velocity.length())
+				var here := _rel()
+				if absf(Vector2(here.x, here.z).length() - f.radius_at(f.ramp_angle(here))) > Floors.RAMP_WIDTH * 0.5 + 0.8:
+					free = true
+					break
+			t.check("the foot turns a ball aside at %.0f m/s, %+.0f m off the middle" % [speed, off],
+				free and least > (speed * 0.3 if speed > 10.0 else 1.0), "free %s, slowest %.2f, at %s" % [free, least, _rel()])
+
+
+func _rescue() -> void:
+	await _fresh()
+	ball.reset_to(_deck(Vector3.BACK * 37.5 + Vector3.UP * 8.0), Vector3.BACK * 26.0)
+	var back := false
+	var again := false
+	for tick in 8 * Engine.physics_ticks_per_second:
+		await physics_frame
+		var out := Vector2(_rel().x, _rel().z).length()
+		if not back:
+			back = out < 30.0
+		else:
+			again = again or out > boss.PAD_RADIUS + 0.5
+	for source in ["waking_bite", "waking_fall", "waking_broom"]:
+		var tip: String = DeathTips.line(source, "", {"who": "the Waking", "punch": 32.0, "plating": boss.live_plating()})
+		t.check("the death tip for %s speaks of the attack, not of punch" % source,
+			tip != "" and not tip.contains("Punch") and tip.length() <= DeathTips.MAX_CHARS, tip)
+	t.check("the rescue returns the ball once, still rolling", back and not again, "back %s, thrown out again %s" % [back, again])

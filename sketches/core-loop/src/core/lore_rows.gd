@@ -928,8 +928,8 @@ const WAKING_INTRO_CARD := {
 	"id": "lore.dig_depths.waking_card",
 	"zone": "2-2",
 	"title": "THE WAKING",
-	"subtitle": "COLLAPSING SHAFT EXCAVATOR",
-	"fallback_line": "Three floors down. Stay on the rim.",
+	"subtitle": "ORE SORTER",
+	"fallback_line": "Small bolts first. Then the washers.",
 	"skippable": true,
 	"duration_s": 2.4,
 }
