@@ -138,6 +138,19 @@ func _check_cover() -> void:
 	var meshes: Array = _falls().find_children("*", "MeshInstance3D", true, false)
 	var shut := meshes.filter(func(mesh: MeshInstance3D) -> bool: return mesh.mesh != null and not mesh.is_in_group(HordeCover.HULL_GROUP))
 	_t.check("every mesh of a load opens around the pilot", not meshes.is_empty() and shut.is_empty(), "%d of %d do not" % [shut.size(), meshes.size()])
+	var rock := 0
+	var painted := 0
+	for mesh: MeshInstance3D in meshes:
+		if not String(mesh.owner.scene_file_path if mesh.owner != null else mesh.scene_file_path).contains("pit_shored_brow"):
+			continue
+		for i in mesh.mesh.get_surface_count():
+			if mesh.mesh.surface_get_material(i).resource_name not in ["rock", "world_rock", "world_rock_loose"]:
+				continue
+			rock += 1
+			var drawn := mesh.get_active_material(i)
+			if drawn == null or drawn.resource_name not in ["world_rock", "world_rock_loose"]:
+				painted += 1
+	_t.check("the brow and what falls of it are the mine's own rock", rock > 0 and painted == 0, "%d of %d rock surfaces are not" % [painted, rock])
 
 
 # A crew that stands still where it is put, so the check is about what falls on it.

@@ -453,6 +453,10 @@ static func _cut(model: Node3D, pieces: int, slot_of: Callable) -> Array:
 			piece[Mesh.ARRAY_INDEX] = sorted[slot]
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, piece)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, source.get_active_material(s))
+	# The new meshes carry their materials; an override left on the old surface order would
+	# land on the wrong surface once one has been cut away whole.
+	for s in source.get_surface_override_material_count():
+		source.set_surface_override_material(s, null)
 	source.mesh = meshes[pieces]
 	for i in pieces:
 		var node := MeshInstance3D.new()
@@ -548,6 +552,10 @@ func _model(model: String, at: Vector3, facing: Basis, parent: Node) -> Node3D:
 	var node: Node3D = (_scenes[path] as PackedScene).instantiate()
 	if bool(_ctx.get("draw", true)):
 		EnemyCampBodies.dress(node, SURFACE_WORLD)
+		# The brow is the cliff's own rock. Its models paint it dark for a lamp-lit cave, which reads
+		# as flat black slabs beside the face in daylight, so it takes the mine's rock instead.
+		if model.begins_with("pit_shored_brow"):
+			EnemyCampBodies.dress_rock(node, "world_rock" if model == "pit_shored_brow" else "world_rock_loose")
 	parent.add_child(node)
 	node.transform = Transform3D(facing, at)
 	return node
