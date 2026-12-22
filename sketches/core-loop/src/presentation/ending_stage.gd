@@ -4,16 +4,19 @@ extends Node3D
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 
 const FIGURE_SCALE := 1.9
 const IDLE_CLIP := "idle_loop"
 const CHEER_CLIP := "big_cheer"
+const BELL_ENAMEL := Color(0.30, 0.43, 0.39)
+const MIND_ENAMEL := Color(0.47, 0.42, 0.55)
 const MODELS := "res://assets/models/"
 
 # Each picture is keyed by the world whose line it shows; "supper" is the one the credits roll over.
-# pieces: model, position, yaw, scale. ball: where it rolls from and to, over the whole picture or
+# pieces: model, position, yaw, scale, and for an old machine at rest the enamel it wears. ball: where it rolls from and to, over the whole picture or
 # in its first "arrives" seconds. camera: from, to, look, fov. pilot: who stands there if this run
 # got them out. subject: the point the picture is of.
 const ROWS := {
@@ -33,7 +36,7 @@ const ROWS := {
 		"light": {"top": Color("202c4a"), "horizon": Color("b67c5a"), "sun": Color("ffc894"), "sun_energy": 0.9,
 			"sun_rotation": Vector3(-30.0, -112.0, 0.0), "ambient": Color("6a78a8"), "ambient_energy": 0.55, "fog": Color("8a6a5c")},
 		"ground": Color(0.25, 0.22, 0.22),
-		"pieces": [["bosses/boss_waking_base", Vector3(4.0, -25.6, 32.0), 0.3, 1.3],
+		"pieces": [["bosses/boss_waking_base", Vector3(4.0, -25.6, 32.0), 0.3, 1.3, BELL_ENAMEL],
 			["park/ore_bin_row", Vector3(31.0, 0.0, 58.0), 1.2, 1.0],
 			["park/landmark_headframe_far", Vector3(-52.0, 0.0, 130.0), 0.4, 0.8],
 			["park/dam_pool_rock", Vector3(-15.0, -0.6, 36.0), 0.7, 0.32],
@@ -45,7 +48,7 @@ const ROWS := {
 		"light": {"top": Color("22417a"), "horizon": Color("f0a074"), "sun": Color("ffc08a"), "sun_energy": 1.1,
 			"sun_rotation": Vector3(-22.0, -132.0, 0.0), "ambient": Color("8c9cd8"), "ambient_energy": 0.66, "fog": Color("c49a94")},
 		"ground": null,
-		"pieces": [["bosses/boss_mind_base", Vector3(3.5, -13.6, 34.0), 0.0, 0.72],
+		"pieces": [["bosses/boss_mind_base", Vector3(3.5, -13.6, 34.0), 0.0, 0.72, MIND_ENAMEL],
 			["park/floating_island", Vector3(-96.0, 4.0, 210.0), 0.0, 0.32]],
 		"builders": ["deck", "resting_hand", "west_cable", "washer", "cloud_floor"]},
 	"supper": {"subject": Vector3(0.0, 1.5, 6.0), "arrives": 3.5,
@@ -94,7 +97,7 @@ func build(key, freed: Array[String], runner: String, ball: Node3D, radius: floa
 	if row["ground"] != null:
 		_slab(Vector3(700.0, 1.0, 700.0), Vector3(0.0, -0.5, 250.0), _paint(row["ground"], 0.95))
 	for piece in row["pieces"]:
-		_piece(piece[0], piece[1], piece[2], piece[3])
+		_piece(piece[0], piece[1], piece[2], piece[3], piece[4] if piece.size() > 4 else null)
 	for builder in row["builders"]:
 		call("_build_" + String(builder), freed, runner)
 	var pilot := String(row.get("pilot", ""))
@@ -123,7 +126,7 @@ func advance(t: float, p: float) -> void:
 			_roll.basis = Basis(axis.normalized(), travel.length() * eased / _radius)
 
 
-func _piece(model: String, at: Vector3, yaw: float, size: float) -> Node3D:
+func _piece(model: String, at: Vector3, yaw: float, size: float, enamel = null) -> Node3D:
 	var packed := load(MODELS + model + ".glb") as PackedScene
 	if packed == null:
 		return null
@@ -142,10 +145,24 @@ func _piece(model: String, at: Vector3, yaw: float, size: float) -> Node3D:
 			var slot := String(original.resource_name) if original != null else ""
 			if RecipeProps.is_slot_role(slot):
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(view.name)))
+			elif enamel != null and original is StandardMaterial3D and not "glass" in slot:
+				view.set_surface_override_material(i, _rested(original, slot, enamel))
 	piece.position = at
 	piece.rotation.y = yaw
 	piece.scale = Vector3.ONE * size
 	return piece
+
+
+# The fights paint these machines as they run; at rest they keep their texture, tinted, and no light.
+func _rested(original: StandardMaterial3D, slot: String, enamel: Color) -> StandardMaterial3D:
+	var material := original.duplicate() as StandardMaterial3D
+	material.albedo_color = enamel
+	if "signal" in slot:
+		material.albedo_color = Palette.ANCIENT.darkened(0.6)
+	elif "joint" in slot and not "enamel" in slot:
+		material.albedo_color = Color(0.13, 0.11, 0.12)
+	material.emission_enabled = false
+	return material
 
 
 # A person at at, facing yaw, standing on the ground (or on a seat that high).
@@ -364,7 +381,7 @@ func _build_deck(_freed: Array[String], _runner: String) -> void:
 
 # The Mind's hand, palm down on the boards, doing nothing at all.
 func _build_resting_hand(_freed: Array[String], _runner: String) -> void:
-	var hand := _piece("bosses/mind_hand", Vector3(-6.2, 1.9, 21.0), 0.6, 1.9)
+	var hand := _piece("bosses/mind_hand", Vector3(-6.2, 1.9, 21.0), 0.6, 1.9, MIND_ENAMEL)
 	if hand != null:
 		hand.rotation = Vector3(deg_to_rad(84.0), deg_to_rad(150.0), 0.0)
 
@@ -452,7 +469,7 @@ func _build_supper_guests(freed: Array[String], runner: String) -> void:
 		_figure(seats[k], Vector3(x, 0.86, TABLE_Z + 1.55), PI, IDLE_CLIP if k % 2 == 0 else CHEER_CLIP)
 		_bowl(x, TABLE_Z + 0.35)
 	# The Mind came to supper: one hand up at the end of the table, a glove by its bowl.
-	var hand := _piece("bosses/mind_hand", Vector3(6.8, 2.4, TABLE_Z + 0.7), 0.0, 1.35)
+	var hand := _piece("bosses/mind_hand", Vector3(6.8, 2.4, TABLE_Z + 0.7), 0.0, 1.35, MIND_ENAMEL)
 	if hand != null:
 		hand.name = "MindAtTable"
 		hand.rotation = Vector3(0.12, PI, 0.42)

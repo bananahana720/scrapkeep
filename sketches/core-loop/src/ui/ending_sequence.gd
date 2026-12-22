@@ -123,6 +123,8 @@ func _build_view() -> void:
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(view)
 	_scene = Node3D.new()
+	# The camera and everything in the picture move by the drawn frame, not by the physics tick.
+	_scene.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	viewport.add_child(_scene)
 	camera = Camera3D.new()
 	camera.fov = 48.0
