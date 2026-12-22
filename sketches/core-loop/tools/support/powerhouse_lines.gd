@@ -35,20 +35,35 @@ static func through(offset: float, speed: float) -> Dictionary:
 			[35.0, 563.0], [0.0, 590.0]]}
 
 
-static func all() -> Dictionary:
-	var out := {}
-	for x in OFFSETS:
-		for v in SPEEDS:
-			out["over %+.0f v%.0f" % [x, v]] = over(x, v)
-	for x in OFFSETS:
-		for v in SPEEDS:
-			out["through %+.0f v%.0f" % [x, v]] = through(x, v)
-	var boost := over(-3.0, 19.0)
-	boost["via"][6] = [112.0, 548.0, {"follow": true, "boost": true}]
-	out["skill boost"] = boost
-	var grate := _from_lip(-7.0, 19.0, [[126.0, 460.0], [125.0, 484.0, {"jump": true, "within": 10.0}],
-		[125.0, 513.0], [115.0, 519.0], [105.0, 527.0], [70.0, 551.0], [0.0, 590.0]])
-	out["skill grate"] = grate
-	out["skill high"] = _from_lip(-7.0, 19.0, [[121.0, 420.0], [121.0, 466.0], [121.0, 496.0],
+## The roof way with a boost pressed in the bend.
+static func boost(offset: float, speed: float) -> Dictionary:
+	var out := over(offset, speed)
+	out["via"][5] = [128.0, 530.0, {"follow": true, "boost": true}]
+	return out
+
+
+## A jump off the ramp's top and a slam down through the roof grate, then out along the slide.
+static func grate(offset: float, speed: float) -> Dictionary:
+	return _from_lip(offset, speed, [[126.0, 460.0], [125.0, 498.0, {"jump": true, "within": 10.0}],
+		[125.0, 514.0, {"slam": true, "within": 9.0}], [121.0, 521.0], [114.0, 534.0], [105.0, 543.0], [84.0, 554.0],
+		[0.0, 590.0]])
+
+
+## Up the kicker on the crest and along the high road.
+static func high(offset: float, speed: float) -> Dictionary:
+	return _from_lip(offset, speed, [[121.0, 420.0], [121.0, 466.0], [121.0, 496.0],
 		[121.0, 538.0, {"follow": true}], [110.0, 562.0], [85.0, 576.0], [0.0, 590.0]])
+
+
+## Every way from every lane, and the one line of each skill that a test can name.
+static func all() -> Dictionary:
+	var ways := {"over": over, "through": through, "boost": boost, "grate": grate, "high": high}
+	var out := {}
+	for way: String in ways:
+		for x in OFFSETS:
+			for v in SPEEDS:
+				out["%s %+.0f v%.0f" % [way, x, v]] = (ways[way] as Callable).call(x, v)
+	out["skill boost"] = boost(-3.0, 19.0)
+	out["skill grate"] = grate(-7.0, 19.0)
+	out["skill high"] = high(-7.0, 19.0)
 	return out

@@ -35,6 +35,7 @@ func _run() -> void:
 				continue
 			var d: Dictionary = await Drive.drive(self, game, lines[name])
 			print("LINE ", variant, " ", Drive.describe(name, d))
+			print("LINE    lost ", name, ": ", Drive.describe_loss(d))
 			if trace:
 				var from_z := float(OS.get_environment("PH_TRACE_Z").to_float() if OS.has_environment("PH_TRACE_Z") else 440.0)
 				for s: Array in d.trace.filter(func(s): return s[1].z > from_z and fmod(s[0] + 0.01, 0.5) < 0.17):

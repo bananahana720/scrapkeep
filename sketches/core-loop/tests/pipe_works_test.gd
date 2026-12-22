@@ -20,9 +20,11 @@ const T := preload("res://tests/support/t.gd")
 #    its kick the same keys stay low;
 #  - skill pays: a boost, the grate and the high road each leave faster than holding forward;
 #  - water carries only a ball in its channel, never one under it;
+#  - neither way stops the ball against something: the roof keeps its speed round the bend, and a slam
+#    through the grate is not anchored and leaves fast;
 #  - the ball is never hidden: every face of the building carries the see-through cut; planted, a
 #    plain mesh does not.
-# The harpoon also cannot take the gantry's hook, which no line may hang from.
+# The gantry's hook hangs beside the ways, clear of every driven line, and takes the harpoon.
 
 ## The roof stands at 20; a way out below this left by the hall's door.
 const HALL_EXIT_Y := 16.0
@@ -39,6 +41,14 @@ const ON_ROOF := Vector3(146.0, 21.0, 498.0)
 const IN_YARD := Vector3(146.0, 1.4, 498.0)
 ## How much higher the high road leaves the building than the roof way does.
 const HIGHER_M := 4.0
+## The most of its speed a ball may lose to the shape of a way.
+const MAY_LOSE := 0.25
+## A ball through the grate leaves at least this fast.
+const GRATE_MPS := 45.0
+## How far the crane's hook stands off the roof way.
+const HOOK_CLEAR_M := 12.0
+## The lanes that ride highest on the bend's outer wall.
+const BEND_LANES: Array[String] = ["over -3 v14", "over -3 v19", "over -7 v19", "over +4 v19"]
 
 var _t := T.new("pipe_works_test")
 var _game: Node
@@ -61,6 +71,7 @@ func _run() -> void:
 	_t.eq("a ball in the yard under the roof's edge is in no water", _game.world.pipe_works.channel_under(IN_YARD), "")
 	var over: Dictionary = await _drive("over -3 v19")
 	await _two_ways(over)
+	await _bend_keeps_speed()
 	await _overshoot()
 	await _grate(over)
 	await _high_road(over)
@@ -69,8 +80,12 @@ func _run() -> void:
 	await _past_the_outlet()
 	_ball_in_sight()
 	var hook: CollisionObject3D = _game.world.pipe_works.crane("gantry").hook
-	_t.check("the harpoon cannot take the crane's hook", hook.collision_layer == 0
-		and not hook.is_in_group(Augments.ANCHOR_GROUP) and not hook.is_in_group(Augments.WORLD_ANCHOR_GROUP))
+	_t.check("the harpoon takes the crane's hook", hook.collision_layer == Augments.WORLD_MASK
+		and hook.is_in_group(Augments.ANCHOR_GROUP))
+	var close := INF
+	for at: Array in over.trace:
+		close = minf(close, (at[1] as Vector3).distance_to(hook.global_position))
+	_t.check("the crane's hook hangs clear of the roof way", close >= HOOK_CLEAR_M, "%.0f m at the nearest" % close)
 	quit(_t.verdict())
 
 
@@ -96,6 +111,20 @@ func _two_ways(over: Dictionary) -> void:
 	_t.check("planted: a door that will not break keeps the ball from the hall's exit",
 		shut.exit_mps == 0.0 or shut.exit_y >= HALL_EXIT_Y, "%.0f m/s at y %.0f" % [shut.exit_mps, shut.exit_y])
 	door.erase("drop_mps")
+
+
+func _bend_keeps_speed() -> void:
+	for name in BEND_LANES:
+		var d: Dictionary = await _drive(name)
+		_t.check("%s keeps its speed round the roof's bend" % name,
+			d.exit_mps > 0.0 and d.lost.get("roof", {}).get("share", 0.0) <= MAY_LOSE, Drive.describe_loss(d))
+	var road := _row("pipe_rows", "high_road")
+	var legs: Array = road["legs"]
+	road["legs"] = [[30, 0, 0, 6, 1.5], [46, -85, 3, 6, 2], [10, 0, 2, 6, 1]]
+	var low: Dictionary = await _drive("over -3 v14")
+	road["legs"] = legs
+	_t.check("planted: a high road laid low over the bend pinches the ball",
+		low.lost.get("roof", {}).get("share", 0.0) > MAY_LOSE, Drive.describe_loss(low))
 
 
 func _overshoot() -> void:
@@ -131,6 +160,9 @@ func _grate(over: Dictionary) -> void:
 		"%.0f m/s at y %.0f" % [broke.exit_mps, broke.exit_y])
 	_t.check("the grate pays over holding forward", broke.exit_mps >= over.exit_mps + PAYS_MPS,
 		"%.0f against %.0f" % [broke.exit_mps, over.exit_mps])
+	_t.check("the slam through it is not anchored", broke.exit_mps >= GRATE_MPS, "%.0f m/s" % broke.exit_mps)
+	_t.check("the way out of the hall keeps its speed", broke.lost.get("out", {}).get("share", 1.0) <= MAY_LOSE,
+		Drive.describe_loss(broke))
 	await _roll_over_grate()
 	_t.eq("a ball only rolling over leaves it whole", _game.ctx.destructibles.state_of("powerhouse_grate"), "intact")
 	var row := _row("destructible_rows", "powerhouse_grate")

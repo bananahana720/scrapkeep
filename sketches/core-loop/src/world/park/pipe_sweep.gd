@@ -179,15 +179,19 @@ static func _ground_at(ground: Callable, p: Vector3) -> float:
 
 
 ## Vertical sides down to `floor_y` and a closed far end, so a ramp or a wedge has no underside to roll into.
-static func skirt(path: Array[Frame], floor_y: float) -> Array:
+## `closed_start` closes the near end too, for a chute that starts high in the air.
+static func skirt(path: Array[Frame], floor_y: float, closed_start := false) -> Array:
 	var out := []
 	for i in path.size() - 1:
 		for side: float in [-1.0, 1.0]:
 			var a := path[i].at + path[i].right * side * path[i].half
 			var b := path[i + 1].at + path[i + 1].right * side * path[i + 1].half
 			out.append_array(_drop(a, b, floor_y, path[i].run))
-	var last: Frame = path[path.size() - 1]
-	out.append_array(_drop(last.at - last.right * last.half, last.at + last.right * last.half, floor_y, last.run))
+	var ends := [path[path.size() - 1]]
+	if closed_start:
+		ends.append(path[0])
+	for end: Frame in ends:
+		out.append_array(_drop(end.at - end.right * end.half, end.at + end.right * end.half, floor_y, end.run))
 	return out
 
 

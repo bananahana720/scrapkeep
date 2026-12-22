@@ -115,6 +115,7 @@ var _chain_breaks := 0
 var _clock := 0.0
 var _prev := Vector3.ZERO
 var _have_prev := false
+var _floor_gave := false
 var _last_heft := 1
 var _swing_heft_bonus := 0
 var _cruise := 14.0
@@ -963,6 +964,14 @@ func _land_on(ball_pos: Vector3, velocity: Vector3, heft: int, dt: float) -> voi
 		var gap := local.y - p.half.y - BALL_RADIUS
 		if gap >= -BALL_RADIUS and gap <= fall and absf(local.x) <= p.half.x and absf(local.z) <= p.half.z:
 			_shatter(p, _closest(p, ball_pos), Vector3.DOWN, velocity.length(), false, "", heft)
+			_floor_gave = true
+
+
+## True once after a floor gave way under the ball.
+func take_floor_gave() -> bool:
+	var gave := _floor_gave
+	_floor_gave = false
+	return gave
 
 
 func _bar(tier: int) -> float:

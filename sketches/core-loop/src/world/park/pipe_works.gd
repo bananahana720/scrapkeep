@@ -48,9 +48,14 @@ class Flow:
 	var speed := 0.0
 	var push := 0.0
 	var carry := 0.0
+	## While a boost lasts, the water goes on pushing up to this speed.
+	var boost_speed := 0.0
+	var boost_push := 0.0
 
 
 var _flows: Array[Flow] = []
+## A channel's hole that a breakable covers: its id -> [the whole surface's shape, the holed one's].
+var _lids := {}
 var _channels := {}
 var _kickers: Array[Kicker] = []
 var _cranes := {}
@@ -144,6 +149,18 @@ func crane(id: String) -> Node3D:
 	return _cranes.get(id)
 
 
+## The breakables that still cover a hole in a channel.
+func lids() -> Array:
+	return _lids.keys()
+
+
+## A lid gave way: the channel under it is open.
+func open_lid(id: String) -> void:
+	_lids[id][0].set_deferred("disabled", true)
+	_lids[id][1].set_deferred("disabled", false)
+	_lids.erase(id)
+
+
 ## The ball it was built for.
 func rider() -> Node3D:
 	return _player
@@ -168,7 +185,7 @@ func _physics_process(_delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 	var ball: Vector3 = _player.ball_position()
-	_push_along(ball, _player.state.velocity)
+	_push_along(ball, _player.state.velocity, _player.state.boost_cooldown > 0.0)
 	for k in _kickers:
 		if not k.intact:
 			continue
@@ -181,21 +198,27 @@ func _physics_process(_delta: float) -> void:
 func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
 	_channels[String(row["id"])] = path
-	var tris := PipeSweep.surface(path)
+	var whole := PipeSweep.surface(path)
+	var tris := whole
 	for hole: Array in row.get("holes", []):
 		tris = _cut(tris, hole)
-	for other: String in row.get("merges", []):
-		tris = tris.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
-	if row.has("skirt_to"):
-		tris.append_array(PipeSweep.skirt(path, float(row["skirt_to"])))
 	var tint := String(row.get("tint", "plain"))
-	_solid(String(row["id"]), tris, tint)
+	var body := _solid(String(row["id"]), _closed(tris, row, paths), tint)
+	if row.has("lid"):
+		# While the lid holds, the ball rolls on the uncut surface: the seam round a hole throws it.
+		var under := _shape(_closed(whole, row, paths))
+		body.add_child(under)
+		var holed := body.get_child(0) as CollisionShape3D
+		holed.disabled = true
+		_lids[String(row["lid"])] = [under, holed]
 	if float(row.get("flow_mps", 0.0)) > 0.0:
 		var flow := Flow.new()
 		flow.path = path
 		flow.speed = float(row["flow_mps"])
 		flow.push = float(row.get("push", PUSH_MPS2))
 		flow.carry = float(row.get("carry", 0.0))
+		flow.boost_speed = float(row.get("boost_mps", 0.0))
+		flow.boost_push = float(row.get("boost_push", 0.0))
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
@@ -203,6 +226,17 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	for bent in PipeSweep.bents(path, _ground):
 		for k in [0, 2]:
 			_leg(legs, bent[k], bent[k + 1])
+
+
+## A channel's surface as it meets its neighbours: less what lies inside a channel it merges with, plus
+## its skirt.
+func _closed(tris: Array, row: Dictionary, paths: Dictionary) -> Array:
+	var out := tris.duplicate()
+	for other: String in row.get("merges", []):
+		out = out.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
+	if row.has("skirt_to"):
+		out.append_array(PipeSweep.skirt(paths[row["id"]], float(row["skirt_to"]), row.get("closed_start", false)))
+	return out
 
 
 func _legs_body(id: String) -> StaticBody3D:
@@ -301,6 +335,18 @@ func _build_post(row: Dictionary) -> void:
 	knob.position = at
 
 
+static func _shape(tris: Array) -> CollisionShape3D:
+	var faces := PackedVector3Array()
+	for t: Array in tris:
+		faces.append_array([t[0], t[1], t[2]])
+	var shape := CollisionShape3D.new()
+	var concave := ConcavePolygonShape3D.new()
+	concave.backface_collision = true
+	concave.set_faces(faces)
+	shape.shape = concave
+	return shape
+
+
 func _solid(id: String, tris: Array, tint: String) -> StaticBody3D:
 	var faces := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -317,12 +363,7 @@ func _solid(id: String, tris: Array, tint: String) -> StaticBody3D:
 	body.name = id
 	body.collision_layer = Augments.WORLD_MASK
 	body.collision_mask = 0
-	var shape := CollisionShape3D.new()
-	var concave := ConcavePolygonShape3D.new()
-	concave.backface_collision = true
-	concave.set_faces(faces)
-	shape.shape = concave
-	body.add_child(shape)
+	body.add_child(_shape(tris))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = faces
@@ -382,14 +423,17 @@ func _material(tint: String) -> StandardMaterial3D:
 ## force and only ever adds: a ball already faster than the water keeps all of its speed. A row with
 ## `carry` also swings the ball round the channel's bends. One channel at a time, so two that lap do
 ## not add up.
-func _push_along(ball: Vector3, velocity: Vector3) -> void:
+func _push_along(ball: Vector3, velocity: Vector3, boosting: bool) -> void:
 	for flow in _flows:
 		var near := _place_in(flow.path, ball)
 		if near == null:
 			continue
 		var accel := _round_the_bend(velocity, near.forward, flow.carry)
-		if velocity.dot(near.forward) < flow.speed:
+		var along := velocity.dot(near.forward)
+		if along < flow.speed:
 			accel += near.forward * flow.push
+		elif boosting and along < flow.boost_speed:
+			accel += near.forward * flow.boost_push
 		if accel == Vector3.ZERO:
 			continue
 		_player.add_external_accel(accel)

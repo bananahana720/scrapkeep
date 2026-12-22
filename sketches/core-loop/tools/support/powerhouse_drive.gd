@@ -19,6 +19,12 @@ const ARRIVED_M := 32.0
 ## The roll out of a landing is read this long after touching down.
 const ROLL_S := 0.5
 const BREAKABLE: Array[String] = ["hall_door_west", "hall_door_out", "powerhouse_grate"]
+## Speed lost is read on the roof from the bend's mouth on, and past the west wall as far as here. The
+## roof reads the whole velocity, so climbing the bank is not a loss; past the wall only the level part
+## counts, so coming down to land is not one either.
+const BEND_Z := 504.0
+const ROOF_Y := 12.0
+const PAST_X := 60.0
 
 
 static func boot(tree: SceneTree) -> Node:
@@ -62,7 +68,7 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	game.camera.snap(Vector3(toward.x, 0.0, toward.y))
 	var rate := Engine.physics_ticks_per_second
 	var out := {"exit_mps": 0.0, "exit_y": 0.0, "landing": Vector3.INF, "warden_s": -1.0, "warden_mps": 0.0,
-		"roll_mps": -1.0, "broke": [], "top_y": 0.0, "max_mps": 0.0, "min_mps": INF, "trace": [], "end": Vector3.ZERO, "stuck_s": 0.0}
+		"roll_mps": -1.0, "broke": [], "top_y": 0.0, "max_mps": 0.0, "min_mps": INF, "trace": [], "end": Vector3.ZERO, "stuck_s": 0.0, "lost": {}}
 	var next := 0
 	var ticks := 0
 	var still := 0
@@ -71,6 +77,7 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	var airborne := 0
 	var pressed := {}
 	var slam_wanted := false
+	var slam_flew := false
 	while ticks < int(float(line.get("seconds", 20.0)) * rate):
 		at = player.ball_position()
 		var velocity: Vector3 = player.state.velocity
@@ -103,8 +110,13 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 				hold["jump_pressed"] = true
 			slam_wanted = slam_wanted or keys.has("slam")
 		# A slam is the brake held in the air; the brake held on the ground only brakes.
+		# It is let go once the ball is down again.
 		if slam_wanted and not player.state.grounded:
 			hold["brake_held"] = true
+			slam_flew = true
+		elif slam_flew:
+			slam_wanted = false
+			slam_flew = false
 		player.source.hold = hold
 		await tree.physics_frame
 		ticks += 1
@@ -116,6 +128,14 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 			out.min_mps = minf(out.min_mps, mps)
 		if ticks % (rate / 6) == 0:
 			out.trace.append([snappedf(float(ticks) / rate, 0.01), at, mps, next, player.state.velocity])
+		var stretch := ""
+		if out.exit_mps == 0.0 and at.z >= BEND_Z and at.y > ROOF_Y:
+			stretch = "roof"
+		elif out.exit_mps > 0.0 and at.x > PAST_X:
+			stretch = "out"
+		if stretch != "":
+			var held: Vector3 = player.state.velocity
+			_read_loss(out.lost, stretch, held.length() if stretch == "roof" else Vector2(held.x, held.z).length(), at)
 		# Out of the building: the first time the ball is west of its wall, south of its doors.
 		if out.exit_mps == 0.0 and at.x < 99.0 and at.z > 484.0:
 			out.exit_mps = mps
@@ -147,6 +167,24 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	out.broke = BREAKABLE.filter(func(id): return game.ctx.destructibles.state_of(id) == "shattered")
 	out.end = player.ball_position()
 	return out
+
+
+## The deepest fall of the speed below its best so far: what share, from what, to what and where.
+static func _read_loss(lost: Dictionary, stretch: String, mps: float, at: Vector3) -> void:
+	var held: Dictionary = lost.get_or_add(stretch, {"best": 0.0, "share": 0.0, "from": 0.0, "to": 0.0, "at": at})
+	held.best = maxf(held.best, mps)
+	var share: float = 1.0 - mps / maxf(held.best, 0.1)
+	if share > held.share:
+		held.merge({"share": share, "from": held.best, "to": mps, "at": at}, true)
+
+
+static func describe_loss(d: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for stretch: String in d.lost:
+		var held: Dictionary = d.lost[stretch]
+		parts.append("%s -%.0f%% %.0f>%.0f at (%.0f, %.0f, %.0f)" % [stretch, held.share * 100.0, held.from, held.to,
+			held.at.x, held.at.y, held.at.z])
+	return "; ".join(parts)
 
 
 static func describe(name: String, d: Dictionary) -> String:
