@@ -1,0 +1,121 @@
+// A mark lying on whatever the camera sees (src/combat/ground_light.gd).
+// The box is only a window: each pixel finds the solid surface behind it in the depth buffer and
+// lights it if that point is inside the zone seen from above, which is where the blow hurts. So the
+// mark takes the shape of slopes, banks, decks and the inside of a pipe, a wall in front of it
+// hides it, and there is no coplanar geometry to flicker. The look is ground_paint.gdshaderinc.
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_front, shadows_disabled, fog_disabled;
+
+#include "res://assets/shaders/ground_paint.gdshaderinc"
+
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec3 ink : source_color = vec3(0.09, 0.07, 0.07);
+global uniform vec4 horde_sight_ball;
+
+// xyz the zone's origin; w 0 for a disc or slice, 1 for a street.
+instance uniform vec4 origin;
+// Disc or slice: inner radius, outer radius, middle angle, half angle. A sweep: inner radius, outer
+// radius, start angle, signed arc. Street: metres behind the origin, metres ahead, half width,
+// heading angle.
+instance uniform vec4 extent;
+// Lowest and highest metres from the ground plane lit; the moving front (metres or radians); the
+// edge width.
+instance uniform vec4 band;
+// The ground plane through the origin.
+instance uniform vec2 slope;
+instance uniform vec4 tone : source_color;
+// Share filled, fill kind, front half width, strength.
+instance uniform vec4 fill;
+// Ring segments left dark (hazard.gd RING_SEGMENTS), 24 bits to a word.
+instance uniform uvec2 open_bits;
+
+float wrap_angle(float a) {
+	return mod(a + PI, TAU) - PI;
+}
+
+void fragment() {
+	float depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+	vec3 at = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
+	vec2 p = at.xz - origin.xz;
+	int kind = int(fill.y + 0.5);
+
+	// Signed distance in metres to the zone's outline, seen from above; negative inside.
+	float d;
+	float r = length(p);
+	float along = 0.0;
+	float across = 0.0;
+	if (origin.w < 0.5) {
+		d = r - extent.y;
+		if (extent.x > 0.0) {
+			d = max(d, extent.x - r);
+		}
+		if (kind != SWEEP && extent.w < PI - 0.001) {
+			float over = abs(wrap_angle(atan(p.y, p.x) - extent.z)) - extent.w;
+			d = max(d, r * sin(clamp(over, -1.5707, 1.5707)));
+		}
+	} else {
+		vec2 h = vec2(cos(extent.w), sin(extent.w));
+		along = dot(p, h);
+		across = dot(p, vec2(-h.y, h.x));
+		d = max(max(-extent.x - along, along - extent.y), abs(across) - extent.z);
+	}
+	// Derivatives are taken before any discard: a neighbour pixel must still have run them.
+	vec3 face = cross(dFdx(at), dFdy(at));
+	float px = clamp(fwidth(d), 0.002, 0.6);
+
+	float height = at.y - origin.y - dot(slope, p);
+	if (depth <= 0.0 || height < band.x || height > band.y || d > 0.4) {
+		discard;
+	}
+	vec4 ball = horde_sight_ball;
+	if (ball.w > 0.0 && at.y > ball.y - 0.8 * ball.w && distance(at, ball.xyz) < 1.45 * ball.w) {
+		discard;
+	}
+	if ((open_bits.x | open_bits.y) != 0u && origin.w < 0.5) {
+		int segment = int(mod(atan(p.y, p.x), TAU) / TAU * 48.0) % 48;
+		uint word = segment < 24 ? open_bits.x : open_bits.y;
+		if ((word & (1u << uint(segment % 24))) != 0u) {
+			discard;
+		}
+	}
+	// Surfaces that face up, to about 78 degrees from level: floors, banks and pipe walls, never
+	// the side of a wall or a machine.
+	face = normalize(face);
+	if (dot(face, CAMERA_POSITION_WORLD - at) < 0.0) {
+		face = -face;
+	}
+	float lie = smoothstep(0.17, 0.27, face.y);
+
+	float u = 2.0;
+	float span = 1.0;
+	if (kind == AREA) {
+		span = max(extent.y - extent.x, 0.01);
+		u = (r - extent.x) / span;
+	} else if (kind == SHOT) {
+		span = max(extent.y, 0.01);
+		u = (extent.y - r) / span;
+	} else if (kind == LANE) {
+		span = max(extent.z, 0.01);
+		u = abs(across) / span;
+	} else if (kind == SHOVE) {
+		span = max(extent.x + extent.y, 0.01);
+		u = (along + extent.x) / span;
+	}
+	float front = 1.0;
+	float ahead = 0.0;
+	if (kind == RING_FRONT && band.z >= 0.0) {
+		front = abs(r - band.z) - fill.z;
+	} else if (kind == SWEEP) {
+		float a = mod((atan(p.y, p.x) - extent.z) * sign(extent.w), TAU);
+		ahead = step(max(band.z, 0.0), a) * step(a, abs(extent.w));
+		front = r * abs(sin(min(abs(a - max(band.z, 0.0)), 1.5707))) - fill.z;
+		d = max(d, r * sin(clamp(a - abs(extent.w), -1.5707, 1.5707)));
+	}
+
+	vec2 light = ground_paint(kind, p, at.xz, along, across, u, span, fill.x, d, px, front, ahead, band.w);
+	float a = max(light.x, light.y);
+	float lens = smoothstep(1.0, 3.0, -v.z / v.w);
+	ALBEDO = mix(tone.rgb, ink, clamp((light.y - light.x) / max(a, 0.001), 0.0, 1.0));
+	ALPHA = a * lie * tone.a * fill.w * lens;
+}

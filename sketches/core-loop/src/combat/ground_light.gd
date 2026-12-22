@@ -1,0 +1,211 @@
+extends MeshInstance3D
+# A mark on the ground as light: a zone described the way threat_grammar.gd describes one, lit on
+# whatever solid surface lies under it. One box per mark, nothing sampled per vertex.
+# Where it lies: assets/shaders/ground_light.gdshader. What is painted in it:
+# assets/shaders/ground_paint.gdshaderinc.
+
+const Threat := preload("res://src/combat/threat_grammar.gd")
+const Palette := preload("res://src/core/palette.gd")
+const SHADER_PATH := "res://assets/shaders/ground_light.gdshader"
+
+# What the light does with its share; the shader's numbers.
+const EDGE_ONLY := 0
+const AREA := 1
+const SHOT := 2
+const LANE := 3
+const SHOVE := 4
+const RING_FRONT := 5
+const SWEEP := 6
+const DASHED := 7
+
+const EDGE_M := 0.2
+# How far under and over the sampled ground a surface still takes the light.
+const BELOW_M := 0.8
+const ABOVE_M := 1.2
+const DISC_SIDES := 12
+
+static var _box: BoxMesh
+static var _drum: CylinderMesh
+static var _material: ShaderMaterial
+
+var _key := []
+# Lowest and highest metres from the tilted ground plane that take the light.
+var _span := Vector2.ZERO
+
+
+static func reset_for_tests() -> void:
+	_box = null
+	_drum = null
+	_material = null
+
+
+static func shared_material() -> ShaderMaterial:
+	if _material == null:
+		_material = ShaderMaterial.new()
+		_material.shader = load(SHADER_PATH)
+		_material.render_priority = Threat.PRIORITY
+	return _material
+
+
+func _init() -> void:
+	if _box == null:
+		_box = BoxMesh.new()
+		_box.size = Vector3.ONE
+		_drum = CylinderMesh.new()
+		_drum.radial_segments = DISC_SIDES
+		_drum.rings = 0
+		# Its flat sides stand one radius from the middle, so the disc fits inside.
+		_drum.top_radius = 1.0 / cos(PI / DISC_SIDES)
+		_drum.bottom_radius = _drum.top_radius
+		_drum.height = 1.0
+	material_override = shared_material()
+	top_level = true
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	set_instance_shader_parameter("open_bits", Vector2i.ZERO)
+
+
+# Which way a zone fills: toward where the blow goes.
+static func kind_of(d: Dictionary) -> int:
+	var type := int(d["type"])
+	if Threat.stance(d["tone"]) == "neutral":
+		return DASHED
+	if type == Threat.Type.WAVE:
+		return RING_FRONT if Threat.is_full(d) else SWEEP
+	if type == Threat.Type.PROJECTILE:
+		return SHOT
+	if d["form"] == "lane":
+		# A body comes down the street, or everything in it is hit at once.
+		return SHOVE if type == Threat.Type.LANE or d.has("body_m") or d.has("front_m") else LANE
+	return AREA
+
+
+# Draw the zone `d`. `ground` answers the height under a point; without it the zone is taken as
+# level at its centre.
+func show_zone(d: Dictionary, ground := Callable()) -> void:
+	var c: Vector3 = d["centre"]
+	var kind := kind_of(d)
+	var lane: bool = d["form"] == "lane"
+	var key: Array = [c, lane]
+	if lane:
+		key.append_array([d["dir"], d["back"], d["length"], d["half_width"]])
+	else:
+		key.append_array([d["r_in"], d["r_out"], d["a0"], d["a1"]])
+	if key != _key:
+		_key = key
+		_shape(d, ground)
+
+	var live: bool = d.get("live", false)
+	var share := 1.0 if live else clampf(float(d.get("progress", 0.0)), 0.0, 1.0)
+	var front_half := 0.0
+	var front := -1.0
+	if kind == RING_FRONT:
+		front = float(d["front"])
+		front_half = Threat.WAVE_EDGE
+	elif kind == SWEEP:
+		front = float(d["front"])
+		front_half = 0.35
+	if d.has("outline_only"):
+		share = 0.0
+	# A zone that stays dangerous stays full and its bars creep.
+	if live and float(d.get("live_age", 0.0)) > 0.15:
+		share = 2.0
+	var tone: Color = d["tone"]
+	if Threat.stance(tone) == "hostile":
+		tone = Palette.HAZARD
+	elif kind == DASHED:
+		tone = Palette.SAND
+	set_instance_shader_parameter("band", Vector4(_span.x, _span.y, front, EDGE_M))
+	set_instance_shader_parameter("tone", tone)
+	set_instance_shader_parameter("fill", Vector4(share, kind, front_half, 1.0))
+	var bits := Vector2i.ZERO
+	var open: Array = d.get("open", [])
+	for i in open.size():
+		if open[i]:
+			if i < 24:
+				bits.x |= 1 << i
+			else:
+				bits.y |= 1 << (i - 24)
+	set_instance_shader_parameter("open_bits", bits)
+
+
+# The volume the shader runs in: hugging the zone's outline, tilted with the ground under it.
+func _shape(d: Dictionary, ground: Callable) -> void:
+	var c: Vector3 = d["centre"]
+	var origin := Vector4(c.x, c.y, c.z, 0.0)
+	var extent: Vector4
+	var samples: Array[Vector3] = [c]
+	var along := Vector3.RIGHT
+	var middle := c
+	var half := Vector2.ZERO
+	if d["form"] == "lane":
+		along = d["dir"]
+		var side := Vector3(-along.z, 0.0, along.x)
+		var back: float = d["back"]
+		var length: float = d["length"]
+		var width: float = d["half_width"]
+		origin.w = 1.0
+		extent = Vector4(back, length, width, atan2(along.z, along.x))
+		middle = c + along * (length - back) * 0.5
+		half = Vector2((length + back) * 0.5, width)
+		for i in 7:
+			var at := c + along * lerpf(-back, length, i / 6.0)
+			for across: float in [-width, 0.0, width]:
+				samples.append(at + side * across)
+		mesh = _box
+	else:
+		var r_out: float = d["r_out"]
+		var a0: float = d["a0"]
+		var a1: float = d["a1"]
+		if int(d["type"]) == Threat.Type.WAVE and not Threat.is_full(d):
+			extent = Vector4(d["r_in"], r_out, a0, a1 - a0)
+		else:
+			extent = Vector4(d["r_in"], r_out, (a0 + a1) * 0.5, minf(absf(a1 - a0) * 0.5, PI))
+		half = Vector2(r_out, r_out)
+		for i in DISC_SIDES:
+			var out := Vector3(cos(TAU * i / DISC_SIDES), 0.0, sin(TAU * i / DISC_SIDES))
+			samples.append(c + out * r_out)
+			samples.append(c + out * r_out * 0.5)
+		mesh = _drum
+
+	# Least-squares slope of the ground, so a mark on a bank is a thin tilted slab.
+	var heights := PackedFloat64Array()
+	for at in samples:
+		heights.append(float(ground.call(at)) if ground.is_valid() else c.y)
+	var sxx := 0.0
+	var sxz := 0.0
+	var szz := 0.0
+	var sxy := 0.0
+	var szy := 0.0
+	for i in samples.size():
+		var dx := samples[i].x - middle.x
+		var dz := samples[i].z - middle.z
+		sxx += dx * dx
+		sxz += dx * dz
+		szz += dz * dz
+		sxy += dx * (heights[i] - c.y)
+		szy += dz * (heights[i] - c.y)
+	var det := sxx * szz - sxz * sxz
+	var slope := Vector2.ZERO
+	if absf(det) > 0.001:
+		slope = Vector2(szz * sxy - sxz * szy, sxx * szy - sxz * sxy) / det
+	var low := INF
+	var high := -INF
+	for i in samples.size():
+		var off := heights[i] - (c.y + slope.x * (samples[i].x - c.x) + slope.y * (samples[i].z - c.z))
+		low = minf(low, off)
+		high = maxf(high, off)
+	_span = Vector2(low - BELOW_M, high + ABOVE_M)
+	set_instance_shader_parameter("origin", origin)
+	set_instance_shader_parameter("extent", extent)
+	set_instance_shader_parameter("slope", slope)
+
+	# The rim's dark line lies just outside the zone.
+	half += Vector2(0.3, 0.3)
+	var across_axis := Vector3(-along.z, 0.0, along.x)
+	var x_axis := along * half.x * (2.0 if mesh == _box else 1.0)
+	var z_axis := across_axis * half.y * (2.0 if mesh == _box else 1.0)
+	x_axis.y = slope.x * x_axis.x + slope.y * x_axis.z
+	z_axis.y = slope.x * z_axis.x + slope.y * z_axis.z
+	middle.y = c.y + slope.x * (middle.x - c.x) + slope.y * (middle.z - c.z) + (_span.x + _span.y) * 0.5
+	transform = Transform3D(Basis(x_axis, Vector3.UP * (_span.y - _span.x), z_axis), middle)
