@@ -366,7 +366,7 @@ func _step_encounter(delta: float) -> void:
 	_hook("step", [self, delta])
 	var inside := _flat_to_ball().length() <= reach
 	_step_posture(delta)
-	if family == Roster.SWARM:
+	if family == Roster.SWARM and not _machine_runs():
 		_step_guard(delta)
 	_step_pulse(delta, inside)
 	_step_splash(delta, inside)
@@ -851,7 +851,7 @@ func _step_pulse(delta: float, inside: bool) -> void:
 
 
 func _step_counter(delta: float) -> void:
-	if spec.get("colossal", false) or counter_damage(stage) <= 0.0:
+	if spec.get("colossal", false) or counter_damage(stage) <= 0.0 or _machine_runs():
 		return
 	_stagger_time += delta
 	if is_instance_valid(_counter_ring):
@@ -1238,6 +1238,8 @@ func _apply_posture(result: Dictionary) -> void:
 		result["gain"] = 0.0
 		result["crack"] = false
 		result["shatter"] = false
+	if _machine_runs() and not _posture.staggered:
+		return
 	var before := _posture_signature()
 	var was_staggered := _posture.staggered
 	var chunks_before: int = _posture.chunks
@@ -1248,6 +1250,27 @@ func _apply_posture(result: Dictionary) -> void:
 		if fleet != null:
 			fleet.discover("warden_shatter", global_position)
 	if _posture.staggered and not was_staggered:
+		_begin_stagger()
+	_publish_posture(before)
+	_hook_posture()
+
+
+# True while the place's own machine decides when the guard opens. A blow on the body then only scratches.
+func _machine_runs() -> bool:
+	return mount_driver != null and mount_driver.has_method("machine_runs") and mount_driver.machine_runs()
+
+
+func show_guard(share: float) -> void:
+	var before := _posture_signature()
+	_posture.hold(share)
+	_publish_posture(before)
+
+
+func open_guard(seconds: float) -> void:
+	var before := _posture_signature()
+	var was_open := _posture.staggered
+	_posture.open(seconds, Engine.get_physics_frames())
+	if not was_open:
 		_begin_stagger()
 	_publish_posture(before)
 	_hook_posture()

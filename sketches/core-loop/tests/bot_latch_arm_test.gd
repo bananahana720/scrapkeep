@@ -39,7 +39,7 @@ const TURN_S := 30.0
 # the seconds did not: 2.7 / 38.47 = 0.070 (w18), 2.0 / 34.96 = 0.057 (#427), 1.6 / 27.1 = 0.059 (now);
 # seeds 1 and 2 ride 9.5 / 28.4 and 3.0 / 19.3. A fight that never breaks counts RUN_CAP_S.
 const RIDE_SHARE_MIN := 0.05
-const DRIVER_PATH := "res://src/combat/warden_swarm.gd"
+const DRIVER_PATH := "res://tests/support/hive_hoist.gd"
 
 var _child := false
 var _hoisted = null
