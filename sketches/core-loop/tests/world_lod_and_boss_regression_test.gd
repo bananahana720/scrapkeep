@@ -75,10 +75,25 @@ func _check_post_batches(park: String, landform: String) -> void:
 	t.check("%s splits into more than one post batch" % id, near.size() > 1 and lods.size() == near.size(), "near %d lod %d" % [near.size(), lods.size()])
 	t.eq("%s batches draw every post once" % id, drawn, int(node.get_meta("anchor_posts", -1)))
 	t.check("%s every post within %.0f m of the camera stays inside its batch's near range" % [id, NEAR_M], tight == "" and worst > NEAR_M, tight if tight != "" else "worst %.1f m" % worst)
-	var lod_never_vanishes := not lods.is_empty()
+	# Spires and cacti stop at the distance their row names, so no row of posts stands on the horizon. The range counts from
+	# the middle of a batch: every post must still be fully drawn from its own full_m.
+	var full_m := float(ParkRecipes.ROWS[row.recipe].get("field_lod", {}).get(landform, {}).get("end", 0.0))
+	var stays := not lods.is_empty()
 	for view: MultiMeshInstance3D in lods:
-		lod_never_vanishes = lod_never_vanishes and view.visibility_range_end == 0.0 and view.visibility_range_begin > 0.0
-	t.check("%s far posts never vanish while their colliders stay" % id, lod_never_vanishes)
+		stays = stays and view.visibility_range_begin > 0.0
+		if full_m == 0.0:
+			stays = stays and view.visibility_range_end == 0.0
+			continue
+		var box := AABB(view.multimesh.get_instance_transform(0).origin, Vector3.ZERO)
+		for k in view.multimesh.instance_count:
+			box = box.expand(view.multimesh.get_instance_transform(k).origin)
+		for k in view.multimesh.instance_count:
+			var out := view.multimesh.get_instance_transform(k).origin.distance_to(box.get_center())
+			stays = stays and view.visibility_range_end - view.visibility_range_end_margin >= full_m + out - 0.01
+		stays = stays and view.visibility_range_end < full_m + 160.0
+	t.check("%s far posts stay as long as their row says" % id, stays)
+	if landform in ["hoodoo_field", "saguaro_stand"]:
+		t.eq("%s posts are drawn to 250 m" % id, full_m, 250.0)
 	var source: Mesh = (near[0] as MultiMeshInstance3D).multimesh.mesh if not near.is_empty() else null
 	var lod: Mesh = (lods[0] as MultiMeshInstance3D).multimesh.mesh if not lods.is_empty() else null
 	if source != null and lod != null:
