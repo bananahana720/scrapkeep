@@ -165,7 +165,7 @@ func _check_fall(boss, hz: int, short: bool) -> void:
 	for point in parked + [fall.get_node("Admiral").global_position]:
 		apart = minf(apart, (point - book.global_position).slide(Vector3.UP).length())
 	var near := page.dot(toward)
-	var lies := camera.is_position_in_frustum(book.global_position) and book.global_position.y - boss.arena.ground(book.global_position) < 1.0
+	var lies: bool = camera.is_position_in_frustum(book.global_position) and book.global_position.y - boss.arena.ground(book.global_position) < 1.0
 	_report(tag + " the ledger lies open in the shot and faces the winner", book.visible and lies and near > 0.45 and apart > 1.5,
 		"facing %.2f, nearest thing %.1f m, in the shot and down %s" % [near, apart, lies])
 	if not short:
