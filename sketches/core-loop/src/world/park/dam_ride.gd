@@ -76,7 +76,9 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 				_run_up = false
 			_push_toward(player, to + gate.facing * (4.0 if _run_up else -10.0), v)
 		return false
-	if absf(pos.x) > width * 0.5 or pos.z < -100.0:
+	# The 84 m banks end at the crest. Past them the rider is already
+	# skimming the reservoir. Don't drop a diagonal exit through the lake.
+	if (not _climbed and absf(pos.x) > width * 0.5) or pos.z < -100.0:
 		if is_instance_valid(_spray):
 			_spray.material.set_shader_parameter("wash", 0.0)
 		if _collecting:

@@ -79,6 +79,10 @@ func lose_chunk() -> void:
 	_begin(1 if phase == 2 else 0, RESET)
 
 
+static func in_splash(relative: Vector3) -> bool:
+	return relative.y < 2.0 and Vector2(relative.x / 8.25, (relative.z - 5.0) / 4.5).length_squared() <= 1.0
+
+
 static func skims(speed: float) -> bool:
 	return speed >= SKIM
 

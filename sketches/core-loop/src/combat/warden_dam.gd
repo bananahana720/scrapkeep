@@ -114,6 +114,7 @@ func step(w, delta: float) -> void:
 	# The carriage can follow a rider across its gate. The ball keeps its line.
 	var across: float = clampf(ball.x - crest(w).x, -5.0, 5.0) if riding else 0.0
 	_reach = move_toward(_reach, across, 8.0 * delta)
+	var pouring := sheet_live()
 	var before := count.lamps()
 	var cycle := count.turns
 	count.advance(delta, ball.x - w.home.x)
@@ -141,11 +142,15 @@ func step(w, delta: float) -> void:
 		player.add_external_accel(Vector3(v.x, 0, v.z).normalized() * 38.0)
 	if not sheet_live():
 		return
+	# The breaking wave hits once, where the dashed ring was. The water
+	# behind it is the ride, not a lingering floor attack.
+	if not pouring and Count.in_splash(rel):
+		_hurt(w, "water")
 	if count.phase == 2 and timber and count.time < Count.COUNT + TIMBER_TIME:
 		var log_at := log_position(w)
 		if absf(ball.x - log_at.x) < 8.0 and absf(ball.z - log_at.z) < 2.0 and absf(ball.y - log_at.y) < 2.7:
 			timber = false
-			if Count.skims(speed):
+			if riding or Count.skims(speed):
 				ctx.run.add_scrap(12, ball)
 				_log(w, "smash")
 			elif not _struck:
@@ -153,8 +158,6 @@ func step(w, delta: float) -> void:
 	if rel.z < 0.0:
 		return
 	if not Count.skims(speed) and not riding:
-		if not _struck and absf(rel.x) <= Count.SPAN and absf(rel.z - 5.0) <= 5.0 and rel.y < 4.0:
-			_hurt(w, "water")
 		return
 	if v.z <= 0.0:
 		_leave(w)
@@ -211,9 +214,15 @@ func _leave(w) -> void:
 func _hurt(w, kind: String) -> void:
 	_struck = true
 	_source = kind
-	var forward: float = w.fleet.ctx.player.planar_velocity().z
-	var push := minf(9.0, forward * 0.45) if forward > 0.0 else 9.0
-	w.hit_player.emit(0.20 * w.fleet.ctx.run.max_hp, Vector3(0, 3, -push))
+	var shove := Vector3(0, 3, -9)
+	if w.has_method("deal_big_hit"):
+		w.deal_big_hit(shove, 1.0)
+	else:
+		# Remove this compatibility path when the shared hit rule lands.
+		var v: Vector3 = w.fleet.ctx.player.planar_velocity()
+		if v.length() > 6.0:
+			shove = v.normalized() * maxf(0.0, shove.dot(v.normalized()))
+		w.hit_player.emit(0.20 * w.fleet.ctx.run.max_hp, shove)
 	_source = ""
 
 

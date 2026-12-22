@@ -11,7 +11,12 @@ func _initialize() -> void:
 		for speed in [16.01, 24.0, 35.0]:
 			for lane in [-1, 0, 1]:
 				_rise(hz, lane, speed)
-	t.check("15.99 takes the wave", not Count.skims(15.99))
+	t.check("inside the splash", Count.in_splash(Vector3(0, 1, 5)))
+	t.check("jump over the splash", not Count.in_splash(Vector3(0, 3, 5)))
+	for i in 16:
+		var roll := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16) * 14.0 * 0.9
+		t.check("rolling straight clears the mark", not Count.in_splash(Vector3(0, 1, 5) + roll))
+	t.check("15.99 cannot lift", not Count.skims(15.99))
 	t.check("16.01 skims", Count.skims(16.01))
 	quit(t.verdict())
 
