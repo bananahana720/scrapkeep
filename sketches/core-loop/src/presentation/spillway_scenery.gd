@@ -222,6 +222,11 @@ const vec3 W1_INK = vec3(0.026, 0.032, 0.042);
 
 varying vec3 w_pos;
 varying vec3 w_nrm;
+#ifdef RIDES_PIECE
+varying vec3 t_pos;
+varying vec3 t_nrm;
+varying mat3 t_turn;
+#endif
 
 vec3 _sample_tri_rgb(sampler2D tex, vec3 p, vec3 w) {
 	vec3 acc = vec3(0.0);
@@ -259,6 +264,11 @@ vec3 _sample_tri_nrm_delta(sampler2D tex, vec3 p, vec3 w, vec3 sn) {
 void vertex() {
 	w_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	w_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+#ifdef RIDES_PIECE
+	t_pos = VERTEX + float(INSTANCE_ID) * vec3(3.7, 0.0, 1.9);
+	t_nrm = NORMAL;
+	t_turn = MODEL_NORMAL_MATRIX;
+#endif
 }
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
@@ -267,14 +277,21 @@ void fragment() {
 	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	vec3 wp = w_pos;
 	vec3 wn = normalize(w_nrm);
-	vec3 an = abs(wn);
+#ifdef RIDES_PIECE
+	vec3 tp = t_pos;
+	vec3 tn = normalize(t_nrm);
+#else
+	vec3 tp = wp;
+	vec3 tn = wn;
+#endif
+	vec3 an = abs(tn);
 	vec3 w = pow(an, vec3(5.0));
 	w /= max(w.x + w.y + w.z, 0.0001);
-	vec3 sn = vec3(wn.x >= 0.0 ? 1.0 : -1.0, wn.y >= 0.0 ? 1.0 : -1.0, wn.z >= 0.0 ? 1.0 : -1.0);
-	vec2 plane = w.y > 0.5 ? wp.xz : (w.x > w.z ? wp.zy : wp.xy);
-	float upright = clamp(1.0 - an.y, 0.0, 1.0);
+	vec3 sn = vec3(tn.x >= 0.0 ? 1.0 : -1.0, tn.y >= 0.0 ? 1.0 : -1.0, tn.z >= 0.0 ? 1.0 : -1.0);
+	vec2 plane = w.y > 0.5 ? tp.xz : (w.x > w.z ? tp.zy : tp.xy);
+	float upright = clamp(1.0 - abs(wn.y), 0.0, 1.0);
 	float inv_tile = 1.0 / max(tile_metres, 0.5);
-	vec3 sp = wp * inv_tile;
+	vec3 sp = tp * inv_tile;
 
 	if (kind_id == 5) {
 		float drift = TIME * max(water_flow_scale, 0.25) * 0.42;
@@ -300,6 +317,9 @@ void fragment() {
 		vec3 wn_lit = wn;
 		if (bump_fade > 0.04) {
 			vec3 bump = _sample_tri_nrm_delta(normal_tex, sp, w, sn) * (normal_strength * 0.34 * bump_fade);
+#ifdef RIDES_PIECE
+			bump = t_turn * bump;
+#endif
 			wn_lit = normalize(wn + bump);
 			NORMAL = normalize((VIEW_MATRIX * vec4(wn_lit, 0.0)).xyz);
 		}
@@ -309,7 +329,7 @@ void fragment() {
 			vc = env_compress_midtone(vc, 0.16, 0.42, 0.14);
 		}
 		vec3 alb = vc * tex_alb * tint_color.rgb;
-		float micro = env_micro_grain(wp, 1.6);
+		float micro = env_micro_grain(tp, 1.6);
 		float seam = 0.0;
 		float plume = 0.0;
 		float ao_val = 1.0;
@@ -499,6 +519,7 @@ static var _prop_materials := {}
 static var _w1_pbr_tex := {}
 static var _w1_park_mats := {}
 static var _w1_arch_shader_cache: Shader = null
+static var _w1_riding_shader_cache: Shader = null
 static var _w1_prop_pbr_shader_cache: Shader = null
 
 
@@ -508,6 +529,7 @@ static func reset_for_tests() -> void:
 	_w1_pbr_tex.clear()
 	_w1_park_mats.clear()
 	_w1_arch_shader_cache = null
+	_w1_riding_shader_cache = null
 	_w1_prop_pbr_shader_cache = null
 	set_water_calm(false)
 
@@ -517,6 +539,26 @@ static func _w1_arch_shader() -> Shader:
 		_w1_arch_shader_cache = Shader.new()
 		_w1_arch_shader_cache.code = W1_ARCH_SHADER_CODE
 	return _w1_arch_shader_cache
+
+
+# The same finish with its maps fixed to the piece, for what swings, rolls or flies. The other one fixes them to the world.
+static func _w1_riding_shader() -> Shader:
+	if _w1_riding_shader_cache == null:
+		_w1_riding_shader_cache = Shader.new()
+		_w1_riding_shader_cache.code = W1_ARCH_SHADER_CODE.replace("shader_type spatial;", "shader_type spatial;\n#define RIDES_PIECE")
+	return _w1_riding_shader_cache
+
+
+# The finish of one named surface on a moving piece, or null when World 1 has no set of that name.
+static func w1_riding_material(kind: String) -> ShaderMaterial:
+	if not W1_PBR_SETS.has(kind):
+		return null
+	var key := "riding:" + kind
+	if not _w1_park_mats.has(key):
+		var mat := w1_pbr_material(kind).duplicate() as ShaderMaterial
+		mat.shader = _w1_riding_shader()
+		_w1_park_mats[key] = mat
+	return _w1_park_mats[key]
 
 
 static func _w1_prop_pbr_shader() -> Shader:

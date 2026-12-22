@@ -175,6 +175,7 @@ const TROUGH_FIELDS := {
 	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "ground_points": "a", "return_points": "a", "return_width_m": "n",
 }
 const STOPLOG_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "bays": "n", "pond": "a", "level": "n", "run": "a", "wrecks": "a"}
+const RAKE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "rise": "n", "travel": "n", "period_s": "n", "scrap": "n", "crew": "s"}
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
 const ROUTE_FIELDS := {"id": "s", "from": "s", "to": "s", "via": "a"}
@@ -284,6 +285,10 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	var walls := _rows(out, park, "stoplog_rows", STOPLOG_FIELDS) if park.has("stoplog_rows") else {}
 	for id in walls:
 		_stoplog_row(out, id, walls[id], homes)
+	var rakes := _rows(out, park, "rake_rows", RAKE_FIELDS) if park.has("rake_rows") else {}
+	for id in rakes:
+		if float(rakes[id]["period_s"]) <= 0.0 or float(rakes[id]["travel"]) * 2.0 >= float(rakes[id]["span"]):
+			_add(out, id, "range", "the magnet needs a period above 0 and a beam longer than its travel")
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):

@@ -189,7 +189,7 @@
   {"id": "monsoon_buildup", "kind": "monsoon", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 20.0, "live_s": 90.0, "gap_s": 60.0, "fog": {"density": 0.0014, "color": "#7d8b99"}, "sky": "storm_build", "sound": "monsoon_far_thunder", "event_odds": {"west_wash_flash_flood": 2.5, "dome_lightning": 3.0, "plunge_pool_flood": 1.5}, "handling": "none"}
  ],
  "activity_rows": [
-  {"id": "domes_camp", "activity": "enemy_camp", "site": "headrace_step_1", "at": [115, -276], "pack": ["chaser", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["chaser", "mag_trapper", "chaser"]}]},
+  {"id": "domes_camp", "activity": "enemy_camp", "site": "headrace_step_1", "at": [114, -262], "pack": ["mag_trapper", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["mag_trapper", "chaser", "mag_trapper"]}]},
   {"id": "rim_cache", "activity": "cracked_cache", "site": "west_rim_bench", "at": [-210, 400], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_altar", "activity": "ambush_altar", "site": "corkscrew_slot", "at": [0, -176], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "hauler_bounty", "pack": []}]},
   {"id": "shelf_relay", "activity": "hold_the_relay", "site": "shelf_rise", "at": [-24, -312], "pack": [], "pay": {"rarities": ["common", "rare"]}},
@@ -318,6 +318,9 @@
   {"id": "shelf_yard", "form": "yard", "at": [44, -312]},
   {"id": "slot_yard", "form": "yard", "at": [24, 112]}
  ],
+ "rake_rows": [
+  {"id": "headrace_rake", "at": [128, -222], "yaw_deg": 0, "span": 50, "rise": 15.5, "travel": 14, "period_s": 7.5, "scrap": 10, "crew": "activity_camp_domes_camp"}
+ ],
  "stoplog_rows": [
   {"id": "headrace_stoplogs", "at": [128, 100], "yaw_deg": 0, "bays": 3, "pond": [105, 60, 46, 40], "level": 97.6, "run": [[128, 84, 17], [128, 150, 17], [128, 200, 18], [128, 225, 22], [126, 330, 26], [118, 415, 34], [104, 460, 40], [84, 495, 40]], "wrecks": ["outlet_brutes"]}
  ],
@@ -336,6 +339,12 @@
   {"id": "dam_altar_barricade", "tier": 2, "at": [-29.0, 120.61, -255.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 0.0},
   {"id": "dam_apron_jersey", "tier": 3, "at": [-186.0, 1.3, 591.0], "size": [3.6, 2.6, 1.1], "yaw_deg": -100},
   {"id": "dam_apron_housing", "tier": 4, "at": [-167.0, 1.5, 597.0], "size": [3.0, 3.0, 3.0], "yaw_deg": -115},
-  {"id": "dam_yard_wall", "tier": 2, "at": [219.0, 101.1, 574.0], "size": [50.0, 2.2, 0.9], "yaw_deg": 90.0, "shortcut": true}
+  {"id": "dam_yard_wall", "tier": 2, "at": [219.0, 101.1, 574.0], "size": [50.0, 2.2, 0.9], "yaw_deg": 90.0, "shortcut": true},
+  {"id": "headrace_bar_1", "tier": 1, "at": [113, 127.71, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
+  {"id": "headrace_bar_2", "tier": 1, "at": [115.4, 126.83, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
+  {"id": "headrace_bar_3", "tier": 1, "at": [117.8, 126.40, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
+  {"id": "headrace_bar_4", "tier": 1, "at": [138.2, 126.42, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
+  {"id": "headrace_bar_5", "tier": 1, "at": [140.6, 126.85, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"},
+  {"id": "headrace_bar_6", "tier": 1, "at": [143, 127.72, -213.0], "size": [0.8, 9.0, 2.5], "yaw_deg": 0.0, "model": "world_one/canal_trash_bar", "wreck": "world_one/canal_trash_bar_bent"}
  ]
 }

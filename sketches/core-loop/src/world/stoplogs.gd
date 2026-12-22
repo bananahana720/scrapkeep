@@ -5,9 +5,10 @@ extends Node3D
 # move that breaks timber breaks them; this node draws the logs, the frames and the water, and carries what floats.
 
 const Flood := preload("res://src/world/stoplog_flood.gd")
-const Palette := preload("res://src/core/palette.gd")
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
+const POND := preload("res://src/world/stoplog_pond.gdshader")
 const WATER := preload("res://src/world/stoplog_water.gdshader")
 const FRAME := preload("res://assets/models/world_one/canal_stoplog_frame.glb")
 const LOGS := [
@@ -26,6 +27,10 @@ const OPEN_M := 11.0 * STRETCH
 const FRAME_TALL_M := 11.0
 const PIER_Z := Vector2(-1.6, 1.2)
 const NOSE_M := 3.5
+# The tones of the pier model, and how high the old water stood on it.
+const NOSE_DRY := Color(0.84, 0.81, 0.72)
+const NOSE_WET := Color(0.39, 0.36, 0.30)
+const NOSE_TIDE_M := 3.4
 const BAY_SCRAP := 6
 
 const NEXT_BAY_S := 0.12
@@ -103,7 +108,7 @@ func setup(ctx_ref, row: Dictionary, draw: bool) -> void:
 	_build_frames(draw)
 	for bay in bays:
 		_pieces.add_piece({"id": bay_id(bay), "tier": 1, "at": _bay_foot(bay) + Vector3.UP * LOGS_HIGH * LOG_M * 0.5,
-			"size": Vector3(OPEN_M, LOGS_HIGH * LOG_M, LOG_M), "yaw_deg": float(row.yaw_deg), "family": "timber", "dust_kind": "timber",
+			"size": Vector3(OPEN_M, LOGS_HIGH * LOG_M, LOG_M), "yaw_deg": float(row.yaw_deg), "family": "timber",
 			"scrap_reward": BAY_SCRAP, "visual": Node3D.new() if draw else null, "on_break": _on_bay_broken.bind(bay)})
 	if draw:
 		_build_logs()
@@ -140,14 +145,13 @@ func _build_frames(draw: bool) -> void:
 	var solids := StaticBody3D.new()
 	solids.name = "Piers"
 	add_child(solids)
-	var concrete: Material = null
+	var concrete := PieceSurfaces.named("dam_concrete")
 	for bay in bays:
 		if draw:
 			var view: Node3D = FRAME.instantiate()
 			add_child(view)
 			view.transform = Transform3D(_yaw * Basis.from_scale(Vector3(STRETCH, 1.0, 1.0)), _bay_foot(bay))
-			if concrete == null:
-				concrete = _surface_named(view, "concrete")
+			PieceSurfaces.dress(view)
 		var girder := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(BAY_M, FRAME_TALL_M - LOGS_HIGH * LOG_M, PIER_Z.y - PIER_Z.x)
@@ -178,34 +182,25 @@ func _build_frames(draw: bool) -> void:
 			nose.transform = Transform3D(_yaw, foot)
 
 
-static func _surface_named(model: Node3D, part: String) -> Material:
-	for node: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		for s in node.mesh.get_surface_count():
-			var material := node.mesh.surface_get_material(s)
-			if material != null and part in material.resource_name:
-				return material
-	return null
-
-
-# The pointed upstream end of a pier, capped with a slope.
+# The pointed upstream end of a pier, capped with a slope and dark where the pond stood.
 static func _nose_mesh(half: float) -> ArrayMesh:
 	var tip := PIER_Z.x - NOSE_M
 	var tall := FRAME_TALL_M - LOGS_HIGH * LOG_M * 0.25
-	var left := Vector3(-half, -2.0, PIER_Z.x)
-	var right := Vector3(half, -2.0, PIER_Z.x)
-	var front := Vector3(0.0, -2.0, tip)
-	var up := Vector3.UP * (tall + 2.0)
+	var plan := [Vector3(-half, 0.0, PIER_Z.x), Vector3(0.0, 0.0, tip), Vector3(half, 0.0, PIER_Z.x)]
+	var rings := [[-2.0, NOSE_WET], [NOSE_TIDE_M, NOSE_WET], [NOSE_TIDE_M + 0.5, NOSE_DRY], [tall, NOSE_DRY]]
 	var made := SurfaceTool.new()
 	made.begin(Mesh.PRIMITIVE_TRIANGLES)
 	made.set_smooth_group(-1)
-	for tri in [[left, front, front + up], [left, front + up, left + up], [front, right, right + up], [front, right + up, front + up],
-			[left + up, front + up, right + up]]:
-		for p: Vector3 in tri:
-			made.set_color(Color.WHITE)
-			made.set_uv(Vector2(p.x + p.z, p.y) * 0.25)
-			made.add_vertex(p)
+	var put := func(corner: int, ring: int) -> void:
+		made.set_color(rings[ring][1])
+		made.add_vertex(plan[corner] + Vector3.UP * float(rings[ring][0]))
+	for ring in rings.size() - 1:
+		for side in 2:
+			for c in [[side, 0], [side + 1, 0], [side + 1, 1], [side, 0], [side + 1, 1], [side, 1]]:
+				put.call(c[0], ring + c[1])
+	for corner in 3:
+		put.call(corner, rings.size() - 1)
 	made.generate_normals()
-	made.generate_tangents()
 	return made.commit()
 
 
@@ -236,7 +231,7 @@ func _many(scene: PackedScene, part: String, count: int) -> MultiMeshInstance3D:
 	var source := model.find_child(part, true, false) as MeshInstance3D
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = source.mesh
+	many.mesh = PieceSurfaces.dressed(source.mesh)
 	many.instance_count = count
 	many.set_meta("offset", source.position)
 	model.free()
@@ -255,7 +250,9 @@ func _build_water() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = flood.pond.size
 	_pond_view.mesh = plane
-	_pond_view.material_override = Palette.water(Color(0.31, 0.23, 0.17))
+	var still := ShaderMaterial.new()
+	still.shader = POND
+	_pond_view.material_override = still
 	_pond_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_pond_view)
 	var middle := flood.pond.get_center()

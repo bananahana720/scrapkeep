@@ -34,6 +34,7 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Stoplogs := preload("res://src/world/stoplogs.gd")
+const CanalRake := preload("res://src/world/canal_rake.gd")
 const NeutralWorks := preload("res://src/world/neutral_works.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const WARDEN_FIGHT := "warden"
@@ -89,7 +90,7 @@ var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
 var _neutral_works_cache := {}
-var _stoplogs: Array[Node3D] = []
+var _park_works: Array[Node3D] = []
 var baited_kills := 0
 var baited_kill_log: Array[Dictionary] = []
 var on_baited_kill := Callable()
@@ -333,7 +334,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
-	_host_stoplogs(m)
+	_host_park_works(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
@@ -397,7 +398,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
-	_release_stoplogs()
+	_release_park_works()
 	_release_destructibles()
 	_release_neutral_works()
 	_home_alive.clear()
@@ -456,24 +457,26 @@ func _ensure_destructibles(map):
 	return pieces
 
 
-func _host_stoplogs(map) -> void:
-	_release_stoplogs()
+# Machines a park's own rows place on the breakable pieces: timber walls and rakes.
+func _host_park_works(map) -> void:
+	_release_park_works()
 	if not "park" in map:
 		return
-	for row in Stoplogs.rows_in(map.park):
-		_ensure_destructibles(map)
-		var wall := Stoplogs.new()
-		add_child(wall)
-		wall.setup(ctx, row, ParkTerrain.draw_regions)
-		_stoplogs.append(wall)
+	for kind in [Stoplogs, CanalRake]:
+		for row in kind.rows_in(map.park):
+			_ensure_destructibles(map)
+			var work: Node3D = kind.new()
+			add_child(work)
+			work.setup(ctx, row, ParkTerrain.draw_regions)
+			_park_works.append(work)
 
 
-func _release_stoplogs() -> void:
-	for wall in _stoplogs:
-		if is_instance_valid(wall):
-			remove_child(wall)
-			wall.queue_free()
-	_stoplogs.clear()
+func _release_park_works() -> void:
+	for work in _park_works:
+		if is_instance_valid(work):
+			remove_child(work)
+			work.queue_free()
+	_park_works.clear()
 
 
 func _host_camp_bodies() -> void:

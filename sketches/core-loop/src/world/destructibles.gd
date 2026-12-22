@@ -1,5 +1,6 @@
 extends Node3D
 
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Interact := preload("res://src/world/interact.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
@@ -45,6 +46,7 @@ const DUST_TINTS := {
 	"timber": Color("b98f5a"),
 }
 
+const MODEL_PATH := "res://assets/models/%s.glb"
 const TIER_MIN := 1
 const TIER_MAX := 5
 const SHARDS_LIGHT := 4
@@ -529,6 +531,21 @@ func intact_count() -> int:
 		if (piece as Piece).intact:
 			n += 1
 	return n
+
+
+# For a piece that something else carries about. A broken piece stays where it broke.
+func move_piece(id: String, centre: Vector3) -> void:
+	if not _pieces.has(id) or not (_pieces[id] as Piece).intact:
+		return
+	var p := _pieces[id] as Piece
+	_unfile(p)
+	p.bounds.position += centre - p.centre
+	p.centre = centre
+	_file(p)
+	p.body.position = centre
+	if p.visual != null and is_instance_valid(p.visual):
+		p.visual.position = centre
+		p.base_visual_pos = centre
 
 
 func body_of(id: String) -> StaticBody3D:
@@ -1206,6 +1223,33 @@ func _unfile(p: Piece) -> void:
 			(_grid[cell] as Array).erase(p)
 
 
+func _file(p: Piece) -> void:
+	for cell in _cells_of(p.bounds):
+		if not _grid.has(cell):
+			_grid[cell] = []
+		(_grid[cell] as Array).append(p)
+
+
+# A row's own model, standing so that its box fills the piece's box. The wreck keeps the whole model's foot.
+static func _model_view(model: String, foot: Vector3) -> Node3D:
+	var root := Node3D.new()
+	var view: Node3D = load(MODEL_PATH % model).instantiate()
+	PieceSurfaces.dress(view)
+	root.add_child(view)
+	view.position = foot
+	return root
+
+
+static func _model_foot(model: String) -> Vector3:
+	var view: Node3D = load(MODEL_PATH % model).instantiate()
+	var box := AABB()
+	for node: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
+		var part := node.transform * node.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	view.free()
+	return -box.get_center()
+
+
 func _register(row: Dictionary) -> Piece:
 	var p := Piece.new()
 	p.id = String(row["id"])
@@ -1226,6 +1270,11 @@ func _register(row: Dictionary) -> Piece:
 	p.visual = vis as Node3D if vis is Node3D else null
 	var rem: Variant = row.get("remains", null)
 	p.remains = rem as Node3D if rem is Node3D else null
+	if row.has("model") and not _no_visuals:
+		var foot := _model_foot(row["model"])
+		p.visual = _model_view(row["model"], foot)
+		if row.has("wreck"):
+			p.remains = _model_view(row["wreck"], foot)
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
 	p.door_axis = String(row.get("door_axis", "y"))
@@ -1250,10 +1299,7 @@ func _register(row: Dictionary) -> Piece:
 	p.bounds = box
 	_pieces[p.id] = p
 	_order.append(p.id)
-	for cell in _cells_of(box):
-		if not _grid.has(cell):
-			_grid[cell] = []
-		(_grid[cell] as Array).append(p)
+	_file(p)
 	_build_collider(p)
 	return p
 
