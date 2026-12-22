@@ -8,6 +8,9 @@ const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
+const PitProps := preload("res://src/world/pit_props.gd")
+const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
@@ -31,6 +34,7 @@ static func reset_for_tests() -> void:
 	stone_dir = STONE_DIR
 	mech_dir = MECH_DIR
 	cart_dir = CART_DIR
+	_shaft_shader = null
 const SLOTS := {
 	"stone": MaterialSlots.SLOTS["stone"]["path"],
 	"steel": MaterialSlots.SLOTS["steel"]["path"],
@@ -174,6 +178,7 @@ static func build_park(stage_root: Node3D, map, ground: Callable, stage: int) ->
 var _scenery: Node3D
 var _sites: ParkSites
 var _landmark_kind := ""
+var _vault: CaveVault
 var _rng: RandomNumberGenerator
 var _batches := {}
 var _rim_rows: Array = []
@@ -204,6 +209,15 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	_rng.seed = ("dig_scenery_" + String(map.park["map"])).hash()
 	_rim_rows = _park_rim_rows(_sites, _rng)
 	_tubes = _park_lamp_rows(_sites)
+	var cave: Dictionary = CaveVault.PARKS.get(map.title, {})
+	if not cave.is_empty():
+		var slabs: Array = map.park.get("fall_rows", []).filter(func(row: Dictionary) -> bool: return row["kind"] == "roof_slab") \
+				.map(func(row: Dictionary) -> Dictionary:
+					var at := Vector2(row["at"][0], row["at"][1])
+					return {"at": at, "foot": _sites.height(at), "high": float(row.get("top_m", PitProps.ROOF_H))})
+		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height, slabs)
+		_vault.start()
+		_fx.vault = _vault
 	return _scenery
 
 
@@ -240,7 +254,12 @@ func _park_step() -> bool:
 			_fit_volumes(_scenery)
 			_fx.finish_build()
 			_phase = 6
-	return _phase < 6
+		6:
+			if _vault == null or not _vault.build_next(_scenery):
+				if _vault != null:
+					_vault.sun(WorldLook.sun_way(WorldLook.MAP_LIGHT[_sites.map.title]))
+				_phase = 7
+	return _phase < 7
 
 
 const PARK_RIM_ROWS := {"bank": ["open_pit", "tailings_bench"], "terrace": ["open_pit", "tailings_bench"],
@@ -1854,6 +1873,33 @@ static func basalt_glance_material() -> PhysicsMaterial:
 	var mat := PhysicsMaterial.new()
 	mat.friction = 0.05
 	mat.bounce = 0.35
+	return mat
+
+
+static var _shaft_shader: Shader
+
+
+## A shaft of light in the dusty air: additive, soft at the foot, the head and the sides.
+static func shaft_material(colour: Color, alpha: float) -> ShaderMaterial:
+	if _shaft_shader == null:
+		_shaft_shader = Shader.new()
+		_shaft_shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
+uniform vec4 beam_color : source_color;
+uniform float alpha_scale = 0.20;
+void fragment() {
+	float v_fade = smoothstep(0.0, 0.28, UV.y) * smoothstep(1.0, 0.16, UV.y);
+	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.55);
+	float rays = 0.78 + 0.22 * sin(UV.x * 37.6991) * sin(UV.x * 18.8495 + 1.1);
+	ALBEDO = beam_color.rgb;
+	ALPHA = v_fade * edge * rays * alpha_scale;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _shaft_shader
+	mat.set_shader_parameter("beam_color", colour)
+	mat.set_shader_parameter("alpha_scale", alpha)
 	return mat
 
 
