@@ -231,7 +231,7 @@
     "sketches/core-loop/tools/hud_contrast_capture.gd": 1,
     "sketches/core-loop/tools/impact_frame_bench.gd": 7,
     "sketches/core-loop/tools/keyline_floor_capture.gd": 1,
-    "sketches/core-loop/tools/kinetic_sheet_capture.gd": 27,
+    "sketches/core-loop/tools/kinetic_sheet_capture.gd": 16,
     "sketches/core-loop/tools/lap_capture.gd": 1,
     "sketches/core-loop/tools/lens_fade_still.gd": 7,
     "sketches/core-loop/tools/look_capture.gd": 1,
