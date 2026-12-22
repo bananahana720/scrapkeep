@@ -865,6 +865,18 @@
    }
   },
   {
+   "id": "liner_wasteway_chute_detail1",
+   "path": "res://assets/models/park/liner_wasteway_chute_detail1.glb",
+   "class": "detail",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/wasteway_chute_coping.py",
+    "note": "Decoration only, conformed to the park_flume bake; rebuild after a re-bake. Detail shell 1 of liner_wasteway_chute (the detail class, 120 m range from centre covering the full 214 m chute): poured-concrete roll-over coping along both outer rims with riveted iron expansion-joint plates every 10 m and seven distinct broken-out bays with bent rusted rebar. No -col mesh, nothing inside the rolling surface."
+   }
+  },
+  {
    "id": "liner_weir_chute",
    "path": "res://assets/models/park/liner_weir_chute.glb",
    "class": "landform",
