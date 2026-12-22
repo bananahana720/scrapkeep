@@ -4,7 +4,7 @@ extends Control
 # stroke at the edge when it is out of the picture. The camera stays where the player left it.
 
 const Palette := preload("res://src/core/palette.gd")
-const DangerMark := preload("res://src/ui/danger_mark.gd")
+const StopRing := preload("res://src/ui/stop_ring.gd")
 
 const DRAW_S := 0.28
 const SHADE := Color(0.02, 0.03, 0.04, 0.42)
@@ -14,6 +14,8 @@ const ROOM := 1.35
 const LOOP_MIN := 44.0
 const LOOP_MAX_SHARE := 0.42
 const LOOP_STEPS := 56
+# A body this far over the edge, in shares of its loop, still counts as in the picture.
+const LOOP_OVER := 0.4
 # The pencil overshoots where it began, as a hand does.
 const LOOP_TURN := TAU * 1.08
 const EDGE := 96.0
@@ -62,11 +64,15 @@ func loop_on(cam: Camera3D, frame: Vector2) -> Dictionary:
 	if not at.is_finite() or cam.is_position_behind(at):
 		return {}
 	var centre := cam.unproject_position(at)
-	if not Rect2(Vector2.ZERO, frame).has_point(centre):
+	var px := (cam.unproject_position(at + cam.global_basis.x * _reach()) - centre).length()
+	var radius := clampf(px * ROOM, LOOP_MIN, frame.y * LOOP_MAX_SHARE)
+	if not Rect2(Vector2.ZERO, frame).grow(radius * LOOP_OVER).has_point(centre):
 		return {}
-	var reach := _reach()
-	var px := (cam.unproject_position(at + cam.global_basis.x * reach) - centre).length()
-	return {"centre": centre, "radius": clampf(px * ROOM, LOOP_MIN, frame.y * LOOP_MAX_SHARE)}
+	return {"centre": centre, "radius": radius}
+
+
+func arrow_way(cam: Camera3D) -> Vector2:
+	return StopRing.ground_dir(cam, _game.ctx.player.shown_position(), place())
 
 
 func _reach() -> float:
@@ -97,9 +103,7 @@ func _draw() -> void:
 	if not seen.is_empty():
 		_stroke(_loop(seen["centre"], seen["radius"]))
 		return
-	var way := DangerMark.screen_dir(cam, _game.ctx.player.shown_position(), place())
-	if way == Vector2.ZERO:
-		way = Vector2.DOWN
+	var way := arrow_way(cam)
 	var half := size * 0.5 - Vector2.ONE * EDGE
 	var tip := size * 0.5 + way * minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
 	_stroke(PackedVector2Array([tip - way * ARROW * 1.7, tip]))
