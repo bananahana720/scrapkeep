@@ -1,0 +1,264 @@
+extends RefCounted
+
+# What people tied to the high decks: landing curves of patched sailcloth (rows with the "catch" stamp), long cloths
+# that hang over the bare cliff below them, and rope and shackles along every edge a row calls "roped".
+# It follows the ground and carries no collision.
+
+const ParkStamps := preload("res://src/world/park/park_stamps.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const SAILCLOTH := preload("res://assets/materials/highdraft/sailcloth.gdshader")
+const WEAVE := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
+const KIT := "res://assets/models/world_three/"
+
+const WORLD := 3
+const TILE_M := 20.0
+const CELL_M := 2.0
+const STRIP_M := 5.0
+const LIFT_M := 0.14
+# The sheet runs on past its foot to the spar, and the ground falls away inside one cell there.
+const OVER_SPAR_M := 2.0
+const HANG_OUT_M := 2.7
+const HANG_M := Vector2(9.0, 25.0)
+const HANG_ROWS := 8
+const LANDING_SHARE := 0.62
+const MAST_OUT_M := 2.6
+const MAST_ROPE_M := 24.5
+const ROPE_M := 0.18
+const ROPE_COLOUR := Color("4a3b2e")
+
+
+static func build(parent: Node3D, map, ground: Callable) -> Node3D:
+	var root := Node3D.new()
+	root.name = "HighdraftCloth"
+	parent.add_child(root)
+	var kit := {}
+	var ropes: Array[Transform3D] = []
+	var rows: Array = map.park.get("park_rows", [])
+	for row: Dictionary in rows:
+		if String(row["stamp"]) == "catch":
+			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes)
+		if row.get("roped", false):
+			_rim(row, ground, kit)
+	for piece: String in kit:
+		_place(root, piece, kit[piece])
+	_ropes(root, ropes)
+	return root
+
+
+static func _y(ground: Callable, at: Vector2) -> float:
+	return (ground.call(at.x, at.y, 0.0) as Vector3).y
+
+
+# Where a worn track crosses the far edge of the curve, measured across it. That is where balls come in.
+static func _landing(row: Dictionary, tracks: Array) -> float:
+	var f := ParkStamps.frame(row)
+	var edge: Vector2 = f["at"] + f["along"] * f["length"] * 0.5
+	var best := 0.0
+	var near := 24.0
+	for track: Dictionary in tracks:
+		var p := Vector2(float(track["points"][0][0]), float(track["points"][0][1])) - edge
+		if absf(p.dot(f["along"])) < near:
+			near = absf(p.dot(f["along"]))
+			best = p.dot(f["across"])
+	return best
+
+
+static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, ropes: Array[Transform3D]) -> void:
+	var f := ParkStamps.frame(row)
+	var along: Vector2 = f["along"]
+	var across: Vector2 = f["across"]
+	var half: float = f["width"] * 0.5
+	var foot: Vector2 = f["at"] - along * f["length"] * 0.5
+	var material := _material(Vector4(landing, f["length"] * LANDING_SHARE, 7.0, f["length"] * 0.27), across, along)
+	var at := func(u: float, v: float) -> Vector3:
+		var p := foot + across * u + along * maxf(v, 0.0)
+		var y := _y(ground, p) + LIFT_M
+		if v < 0.0:
+			p += along * v
+			y += v * float(f["catch"]["foot_slope"])
+		return Vector3(p.x, y, p.y)
+
+	var sheet := SurfaceTool.new()
+	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var long_cells := int(ceilf((f["length"] + OVER_SPAR_M) / CELL_M))
+	var wide_cells := int(ceilf(f["width"] / CELL_M))
+	for j in long_cells + 1:
+		var v := minf(-OVER_SPAR_M + j * CELL_M, f["length"])
+		for i in wide_cells + 1:
+			var u := minf(-half + i * CELL_M, half)
+			sheet.set_uv(Vector2(u, v))
+			sheet.set_color(Color.BLACK)
+			sheet.add_vertex(at.call(u, v))
+	_weld(sheet, wide_cells, long_cells)
+	_show(root, "Sheet_" + String(row["id"]), sheet, material)
+
+	var out := -along
+	var hung := SurfaceTool.new()
+	hung.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var first := 0
+	var strips := int(floorf(f["width"] / STRIP_M))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(String(row["id"]))
+	var next := 0
+	while next < strips:
+		var wide := mini(rng.randi_range(1, 3), strips - next)
+		var left := -half + next * STRIP_M
+		var drop := rng.randf_range(HANG_M.x, HANG_M.y)
+		var tail := rng.randf_range(0.0, 0.5)
+		for j in HANG_ROWS + 1:
+			var down := float(j) / HANG_ROWS
+			for i in wide * 2 + 1:
+				var share := float(i) / (wide * 2)
+				var top: Vector3 = at.call(left + share * wide * STRIP_M, -HANG_OUT_M)
+				var ragged := 1.0 - tail * down * absf(share * 2.0 - 1.0)
+				var bulge := sin(down * PI) * 0.8 + down * 0.7
+				hung.set_uv(Vector2(left + share * wide * STRIP_M, -HANG_OUT_M - drop * down * ragged))
+				hung.set_color(Color(down, 0.0, 0.0))
+				hung.add_vertex(top + Vector3(out.x, 0.0, out.y) * bulge + Vector3.DOWN * drop * down * ragged)
+		_weld(hung, wide * 2, HANG_ROWS, first)
+		first += (wide * 2 + 1) * (HANG_ROWS + 1)
+		next += wide
+	_show(root, "Hung_" + String(row["id"]), hung, material)
+
+	for u in _tiles(f["width"]):
+		var low: Vector3 = at.call(u, -1.0)
+		var high: Vector3 = at.call(u, f["length"] - 1.0)
+		_add(kit, "hd_canvas_edge", _seat(low, across, out, -_pitch(at, u, -1.0)))
+		_add(kit, "hd_canvas_edge", _seat(high, across, along, _pitch(at, u, f["length"] - 2.0)))
+	for side: float in [-1.0, 1.0]:
+		var beside: Vector2 = foot + along * (f["length"] + 4.0) + across * side * (half - 1.0)
+		var base := _y(ground, beside) - 1.0
+		beside += across * side * (1.0 + MAST_OUT_M)
+		var mast := Vector3(beside.x, base, beside.y)
+		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, mast))
+		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, -1.0)))
+		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), -1.0)))
+
+
+static func _rim(row: Dictionary, ground: Callable, kit: Dictionary) -> void:
+	var f := ParkStamps.frame(row)
+	for side in [[f["along"], f["length"], f["width"]], [-f["along"], f["length"], f["width"]], [f["across"], f["width"], f["length"]], [-f["across"], f["width"], f["length"]]]:
+		var out: Vector2 = side[0]
+		var tangent := Vector2(out.y, -out.x)
+		for u in _tiles(side[2]):
+			var p: Vector2 = f["at"] + out * (float(side[1]) * 0.5 - 0.6) + tangent * u
+			var a := _y(ground, p - tangent * 8.0)
+			var b := _y(ground, p + tangent * 8.0)
+			_add(kit, "hd_deck_edge", _seat(Vector3(p.x, (a + b) * 0.5 + 0.06, p.y), tangent, out, 0.0, (b - a) / 16.0))
+
+
+static func _tiles(width: float) -> Array[float]:
+	var count := maxi(1, roundi(width / TILE_M))
+	var out: Array[float] = []
+	for i in count:
+		out.append(-width * 0.5 + (i + 0.5) * width / count)
+	return out
+
+
+static func _pitch(at: Callable, u: float, v: float) -> float:
+	return ((at.call(u, v + 1.0) as Vector3).y - (at.call(u, v) as Vector3).y)
+
+
+# x runs along the edge, z points out over it. `climb` is the slope the way it points, `lean` the slope along the edge.
+static func _seat(at: Vector3, tangent: Vector2, out: Vector2, climb := 0.0, lean := 0.0) -> Transform3D:
+	var x := Vector3(tangent.x, lean, tangent.y).normalized()
+	var z := Vector3(out.x, 0.0, out.y)
+	if z.cross(x).y < 0.0:
+		x = -x
+	z = (z + Vector3.UP * climb).normalized()
+	var y := z.cross(x).normalized()
+	return Transform3D(Basis(x, y, x.cross(y).normalized()), at)
+
+
+static func _add(kit: Dictionary, piece: String, at: Transform3D) -> void:
+	var rows: Array[Transform3D] = kit.get(piece, [] as Array[Transform3D])
+	rows.append(at)
+	kit[piece] = rows
+
+
+static func _weld(tool: SurfaceTool, wide: int, long: int, first := 0) -> void:
+	for j in long:
+		for i in wide:
+			var a := first + j * (wide + 1) + i
+			var b := a + wide + 1
+			for index in [a, b, a + 1, a + 1, b, b + 1]:
+				tool.add_index(index)
+
+
+static func _show(root: Node3D, label: String, tool: SurfaceTool, material: Material) -> void:
+	tool.generate_normals()
+	var view := MeshInstance3D.new()
+	view.name = label
+	view.mesh = tool.commit()
+	view.material_override = material
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.extra_cull_margin = 2.0
+	root.add_child(view)
+
+
+static func _material(dent: Vector4, across: Vector2, along: Vector2) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = SAILCLOTH
+	material.set_shader_parameter("weave", load(WEAVE))
+	material.set_shader_parameter("strip_m", STRIP_M)
+	material.set_shader_parameter("dent", dent)
+	material.set_shader_parameter("across", Vector3(across.x, 0.0, across.y))
+	material.set_shader_parameter("along", Vector3(along.x, 0.0, along.y))
+	return material
+
+
+static func _place(root: Node3D, piece: String, at: Array[Transform3D]) -> void:
+	var source: Node = (load(KIT + piece + ".glb") as PackedScene).instantiate()
+	for part: MeshInstance3D in source.find_children("*", "MeshInstance3D", true, false):
+		var seat := part.transform
+		var above := part.get_parent()
+		while above is Node3D and above != source:
+			seat = (above as Node3D).transform * seat
+			above = above.get_parent()
+		var mesh := part.mesh.duplicate() as Mesh
+		for s in mesh.get_surface_count():
+			var finish := CampSurfaces.resolve(WORLD, mesh.surface_get_material(s).resource_name)
+			if finish != null:
+				mesh.surface_set_material(s, finish)
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = mesh
+		many.instance_count = at.size()
+		for i in at.size():
+			many.set_instance_transform(i, at[i] * seat)
+		var view := MultiMeshInstance3D.new()
+		view.name = "%s_%s" % [piece, part.name]
+		view.multimesh = many
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(view)
+		GraphicsPreset.register_scenery(view)
+	source.free()
+
+
+static func _rope(a: Vector3, b: Vector3) -> Transform3D:
+	var z := b - a
+	var x := z.cross(Vector3.UP).normalized() * ROPE_M
+	var y := z.normalized().cross(x)
+	return Transform3D(Basis(x, y, z), (a + b) * 0.5)
+
+
+static func _ropes(root: Node3D, at: Array[Transform3D]) -> void:
+	if at.is_empty():
+		return
+	var cord := BoxMesh.new()
+	var tarred := StandardMaterial3D.new()
+	tarred.albedo_color = ROPE_COLOUR
+	tarred.roughness = 0.9
+	cord.material = tarred
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = cord
+	many.instance_count = at.size()
+	for i in at.size():
+		many.set_instance_transform(i, at[i])
+	var view := MultiMeshInstance3D.new()
+	view.name = "Stays"
+	view.multimesh = many
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(view)

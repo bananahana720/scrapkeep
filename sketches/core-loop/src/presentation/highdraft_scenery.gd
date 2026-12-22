@@ -12,6 +12,7 @@ const SkyNet := preload("res://src/presentation/sky_net.gd")
 const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
+const Cloth := preload("res://src/presentation/highdraft_cloth.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
@@ -262,6 +263,8 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	else:
 		state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
 	_valley(scenery, state, map, ground)
+	if "park" in map:
+		Cloth.build(scenery, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
 	Finishes.bind_fx_textures(state.fx)
 	if contraptions != null:
