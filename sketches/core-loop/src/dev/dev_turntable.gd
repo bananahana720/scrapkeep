@@ -23,7 +23,7 @@ const ItemGen := preload("res://src/build/item_gen.gd")
 
 const STUDIO_BG_SRGB := Color(0.50, 0.50, 0.50)
 const STUDIO_FLOOR_SRGB := Color(0.41, 0.41, 0.41)
-const STUDIO_HIDE_NAMES := ["Badge", "WardenRing", "Trail", "SpeedLines", "Indicator", "VelocityTrail", "BallTrail", "SynergyRing"]
+const STUDIO_HIDE_NAMES := ["Badge", "Trail", "SpeedLines", "Indicator", "VelocityTrail", "BallTrail", "SynergyRing"]
 const CRATER_MOUNT_POS := Vector3(0.0, 2000.0, 0.0)
 const CRATER_LOOK_OFFSET := Vector3(0.0, -18.0, 0.0)
 const CRATER_EYE_OFFSET := Vector3(0.0, 6.0, -14.0)
