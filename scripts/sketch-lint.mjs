@@ -1540,8 +1540,6 @@ export const L15_HZ_BASELINE = {
   "tests/w47_h1_heroes_test.gd": 1,
   "tests/w47_h2_heroes_test.gd": 1,
   "tests/w50_isaac_relics_test.gd": 1,
-  "tests/waking_attack_fight_test.gd": 1,
-  "tests/waking_fight_test.gd": 2,
   "tests/waking_mind_phase_preview_test.gd": 1,
   "tests/wall_grip_test.gd": 4,
   "tests/warden_counter_pulse_test.gd": 1,

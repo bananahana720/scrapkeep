@@ -1,7 +1,6 @@
 extends Node3D
 
 const HordeCover := preload("res://src/combat/horde_cover.gd")
-const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -71,10 +70,6 @@ var _crown_spin_rate := 0.35
 var _shroud_shutters: Array[Node3D] = []
 var _shroud_core_mat: StandardMaterial3D
 var _crown_base_y := 0.0
-var _retreat := 0.0
-var _framed: Camera3D
-var _original := Transform3D.IDENTITY
-var _original_fov := 0.0
 
 
 static func attach(owner_module):
@@ -104,7 +99,8 @@ static func _has_parts(scene: Node, parts: Array) -> bool:
 
 func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	process_priority = 10
-	get_tree().process_frame.connect(_restore_frame)
+	base_scene.visible = false
+	kit_scene.scale = Vector3.ONE * 0.38
 	WakingBurrow.prepare(self)
 	module.ctx.events.boss_attack_telegraphed.connect(_dress_lane)
 	base = base_scene
@@ -330,12 +326,6 @@ static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) 
 		st.add_vertex(v)
 
 
-func _exit_tree() -> void:
-	_restore_frame()
-	if get_tree().process_frame.is_connected(_restore_frame):
-		get_tree().process_frame.disconnect(_restore_frame)
-
-
 func _dress_lane(id: String, _warn: float) -> void:
 	# A combo can repeat the same attack id while the previous seam is cooling.
 	for i in range(module.attacks.size() - 1, -1, -1):
@@ -348,68 +338,6 @@ func _dress_lane(id: String, _warn: float) -> void:
 			return
 
 
-func _restore_frame() -> void:
-	if is_instance_valid(_framed):
-		_framed.transform = _original
-		_framed.fov = _original_fov
-	_framed = null
-
-
-# Dolly along the existing sightline. The arm keeps its own collision and aim targets.
-func _process(delta: float) -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null or cam.projection != Camera3D.PROJECTION_PERSPECTIVE or not is_instance_valid(kit):
-		return
-	var ball: Vector3 = module.ctx.player.shown_position()
-	var local_ball := cam.to_local(ball)
-	if local_ball.z > -6.0 or local_ball.z < -32.0 or MotionPrefs.reduced_motion:
-		return
-	var lift := _mantle.position.y if _mantle != null else 0.0
-	var hub := cam.to_local(kit.global_position + Vector3.UP * (8.0 + lift * 0.35))
-	var view := get_viewport().get_visible_rect().size
-	var aspect := view.x / maxf(view.y, 1.0)
-	var fov := maxf(cam.fov, 64.0)
-	var half := tan(deg_to_rad(fov) * 0.5)
-	# Reserve the lower HUD band for the feet and extra headroom so raised cutters never clip the top/left edge.
-	var vertical := maxf(hub.y + 11.8 + lift * 0.65, (10.5 - hub.y) / 0.74)
-	var depth := maxf((absf(hub.x) + 15.0) / aspect, vertical) / half
-	var wanted := clampf(depth + hub.z, 0.0, 44.0)
-	_retreat = lerpf(_retreat, wanted, 1.0 - exp(-delta * 6.0))
-	var back := cam.global_basis.z
-	var offset := cam.global_position - kit.global_position
-	# Stay inside the hanging hoists even when the ball rolls up the bank.
-	var flat := Vector2(offset.x, offset.z)
-	var travel := Vector2(back.x, back.z)
-	var along := flat.dot(travel.normalized())
-	var inside: float = module.BANK_IN - 0.5
-	var chord := sqrt(maxf(0.0, inside * inside - flat.length_squared() + along * along))
-	var room := maxf(0.0, chord - along) / maxf(travel.length(), 0.001)
-	# The dressing runs after the spring arm. Never dolly back through a
-	# bank or down through a floor the arm has just cleared.
-	if flat.length() >= inside:
-		return
-	_framed = cam
-	_original = cam.transform
-	_original_fov = cam.fov
-	cam.fov = fov
-	# The arena can have 40 m of spare room. Keep the ball at least
-	# as large as it is at full extension of the normal boss arm.
-	var distance := minf(minf(room, _retreat), maxf(0.0, 12.0 + local_ball.z))
-	# Spend spare headroom lowering the eye toward the horizon for monumental boss scale. Preserve the aim basis.
-	var headroom := (distance - hub.z) * half * 0.90 - hub.y - 10.5
-	var descent := minf(maxf(0.0, headroom), maxf(0.0, offset.y + distance * back.y - 9.0))
-	var motion := back * distance - Vector3.UP * (0.78 * descent)
-	if motion.is_zero_approx():
-		return
-	var space := cam.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + motion,
-		ChaseCamera.WORLD_BIT | ChaseCamera.CAMERA_BODY_BIT)
-	var hit := space.intersect_ray(query)
-	if not hit.is_empty():
-		motion = motion.limit_length(maxf(0.0, cam.global_position.distance_to(hit.position) - 0.45))
-	cam.global_position += motion
-
-
 func _physics_process(delta: float) -> void:
 	if module == null or not is_instance_valid(module):
 		queue_free()
@@ -417,6 +345,7 @@ func _physics_process(delta: float) -> void:
 	var warden = module.warden
 	if is_instance_valid(warden):
 		BossModel.hide_warden_body(warden)
+		kit.visible = module.phase == 4 or module.dropping_floor() != 0
 		var open: bool = warden.staggered()
 		if open != _open:
 			_open = open
