@@ -16,6 +16,11 @@ uniform float sky_energy = 0.4;
 uniform vec3 bounce_colour : source_color = vec3(0.75, 0.45, 0.30);
 uniform vec3 plant_colour : source_color = vec3(0.27, 0.26, 0.17);
 uniform float plant_share = 0.55;
+// The bed table of the near cliffs (src/core/rock_beds.gd): colour, and hardness in alpha.
+uniform sampler2D country_beds : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 country_dip = vec3(0.0, 0.0, 48.0);
+uniform float country_share = 0.0;
+uniform float lake_level = -10000.0;
 uniform float cloud_shade = 0.6;
 uniform vec2 cloud_wind = vec2(9.0, 4.0);
 #include "res://assets/shaders/far_air.gdshaderinc"
@@ -61,6 +66,13 @@ void fragment() {
 	float thick = world_patch(vec2(y / 23.0, 4.7));
 	float thin = mix(world_patch(vec2(y / 5.3, 19.3)), 0.5, smoothstep(1.5, 5.0, pixel));
 	float hard = smoothstep(0.30, 0.72, 0.66 * thick + 0.34 * thin);
+	// The same beds as near rock at the rim. Far away the dip levels out and the beds wander.
+	float far_out = dot(place.xz, place.xz) / (2500.0 * 2500.0);
+	float level = place.y + dot(place.xz, country_dip.xy) / sqrt(1.0 + far_out)
+			+ smoothstep(0.1, 0.6, far_out) * (9.0 * broad + 3.0 * world_patch(place.xz / 170.0));
+	vec4 bed = textureGrad(country_beds, vec2(0.5, level / country_dip.z), vec2(0.0, dFdx(level)) / country_dip.z,
+			vec2(0.0, dFdy(level)) / country_dip.z);
+	hard = mix(hard, bed.a, country_share);
 	vec2 side = pow(abs(n.xz) + 0.02, vec2(4.0));
 	side /= side.x + side.y;
 	vec3 q = vec3(place.x, y, place.z);
@@ -72,6 +84,10 @@ void fragment() {
 	wall.rgb = mix(wall.rgb, stone(world_beds.w, q, dx, dy, side, 57.0).rgb,
 			0.6 * smoothstep(0.5, 0.8, world_patch(vec2(dot(place.xz, vec2(0.021, -0.017)), y * 0.006))));
 	vec3 rock = wall.rgb * vec3(1.09, 0.81, 0.78) * (0.72 + 0.62 * thick) * (0.8 + 0.45 * thin);
+	// The scan gives the grain, the table the colour. Whole formations differ a little in tone.
+	vec3 grain = wall.rgb / max(mix(mean(world_beds.y), mean(world_beds.z), hard), vec3(0.02));
+	vec3 country = bed.rgb * clamp(grain, 0.35, 2.2) * (0.86 + 0.28 * world_patch(vec2(level / 92.0, 2.3)));
+	rock = mix(rock, country, country_share);
 	// Rubble skirts carry the rock's colour, bleached and mixed with soil.
 	vec3 soil = mean(world_floor_layers.x);
 	vec3 dust = mean(world_floor_layers.y);
@@ -83,8 +99,18 @@ void fragment() {
 	float brush = smoothstep(0.42, 0.72, 0.55 * world_patch(place.xz / 130.0 + 9.0) + 0.45 * world_patch(place.xz / 19.0));
 	floor_c = mix(floor_c, plant_colour, plant_share * brush * smoothstep(0.80, 0.95, n.y));
 	float skirt = smoothstep(0.985, 0.90, n.y);
-	floor_c = mix(floor_c, mean(world_beds.z) * vec3(1.09, 0.81, 0.78) * (0.75 + 0.5 * drift), 0.55 * skirt);
+	floor_c = mix(floor_c, mix(mean(world_beds.z) * vec3(1.09, 0.81, 0.78), textureLod(country_beds, vec2(0.5), 9.0).rgb, country_share)
+			* (0.75 + 0.5 * drift), 0.55 * skirt);
 	vec3 base = mix(floor_c, rock, face);
+	// A lake that rises and falls leaves a pale crust on its walls, and a dark wet line below it.
+	if (lake_level > -5000.0) {
+		float above = place.y - lake_level;
+		float shore = smoothstep(0.03, 0.09, texture(shape, vec3(at, shape_layer + 3.0)).r);
+		float ragged = 2.4 * world_patch(place.xz / 27.0) + 1.2 * world_patch(place.xz / 7.0);
+		float crust = shore * smoothstep(9.5, 7.6, above + ragged) * (0.55 + 0.45 * face);
+		base = mix(base, vec3(0.52, 0.45, 0.375) * (0.75 + 0.5 * wall.a), 0.8 * crust);
+		base *= 1.0 - 0.5 * shore * smoothstep(1.6, 0.4, above + 0.3 * ragged);
+	}
 	// Cracks and ledges too small for the map tip the light.
 	float relief = (wall.a - 0.5) * face;
 	float sun = smoothstep(0.40, 0.60, clearing) * max(dot(n, sun_way) + relief * 0.35, 0.0);

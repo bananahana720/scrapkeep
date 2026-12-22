@@ -5,6 +5,8 @@ extends Node3D
 # Everything loads and unpacks on worker threads with the park. No collision, no shadows,
 # three draws.
 
+const RockBeds := preload("res://src/core/rock_beds.gd")
+
 const NAME := "FarLand"
 const DIR := "res://assets/far/"
 const LAND := "res://assets/shaders/far_land.gdshader"
@@ -14,18 +16,18 @@ const CLOUD := "res://assets/shaders/far_cloud.gdshader"
 # The scans and where in their width the sun stands (tools/far_sky.py prints it).
 const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 0.6003, "golden": 0.6383, "dusk": 0.6012}
 # land: the world's shared rings, turned by quarter turns and set at a height to suit the park.
-# lake: height of the drowned valley's water on that land. sea: height of the cloud sea.
+# beds: the rock is the country of src/core/rock_beds.gd. lake: height of the drowned valley's water on that land. sea: height of the cloud sea.
 const ROWS := {
-	"park_dam": {"land": "plateau", "sky": "dawn", "lake": 124.0},
-	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "lake": 124.0},
+	"park_dam": {"land": "plateau", "sky": "dawn", "beds": true, "lake": 124.0},
+	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "beds": true, "lake": 124.0},
 	"park_pit": {"land": "mine", "sky": "noon"},
 	"park_sinkhole": {"land": "mine", "sky": "afternoon", "turn": 2, "y": -100.0},
 	"park_islands": {"land": "high", "sky": "golden", "sea": -330.0},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -300.0},
 }
-# Each ring's half width, its first layer of slopes and its layer in the park's own file:
-# sun over the wide ring, sun over the near ring, then three of slopes and the sun for the collar.
-const LEVELS := {"Collar": [1400.0, 2, 5], "Near": [3072.0, 0, 1], "Wide": [12288.0, 0, 0]}
+# Each ring's half width, its first layer of shape (slopes, open sky, shore) and its layer in the park's own file:
+# sun over the wide ring, sun over the near ring, then four of the collar's shape and its sun.
+const LEVELS := {"Collar": [1400.0, 2, 6], "Near": [3072.0, 0, 1], "Wide": [12288.0, 0, 0]}
 
 var _waiting: Array[String] = []
 var _maps := {}
@@ -119,6 +121,7 @@ func finish() -> void:
 			got[path] = ResourceLoader.load_threaded_get(path)
 	_waiting.clear()
 	_maps = {}
+	var beds := bed_strip() if _row.get("beds", false) else null
 	for file in [_row.land, _map + "_collar"]:
 		var scene: PackedScene = got.get(DIR + file + ".glb")
 		if scene == null:
@@ -135,6 +138,10 @@ func finish() -> void:
 			paint.set_shader_parameter("half_m", level[0])
 			paint.set_shader_parameter("shape_layer", level[1])
 			paint.set_shader_parameter("clear_layer", level[2])
+			if beds != null:
+				paint.set_shader_parameter("country_beds", beds)
+				paint.set_shader_parameter("country_dip", Vector3(RockBeds.DIP.x, RockBeds.DIP.y, RockBeds.PERIOD))
+				paint.set_shader_parameter("country_share", 1.0)
 			view.material_override = paint
 			_always_drawn(view)
 			_paints.append(paint)
@@ -142,7 +149,15 @@ func finish() -> void:
 			model.transform = _placed()
 		add_child(model)
 	if _row.has("lake"):
-		_sheet("Lake", got[WATER], Vector2(9000, 11500), Vector2i(11, 13), _placed() * Vector3(700, _row.lake, 6560))
+		const MIDDLE := Vector2(700, 6560)
+		var level := _placed() * Vector3(MIDDLE.x, _row.lake, MIDDLE.y)
+		for paint in _paints:
+			paint.set_shader_parameter("lake_level", level.y)
+		var water := _sheet("Lake", got[WATER], Vector2(9000, 11500), Vector2i(11, 13), level)
+		water.set_shader_parameter("sheet_at", MIDDLE)
+		water.set_shader_parameter("clear", got.get(DIR + _map + ".webp"))
+		for ring in ["near", "wide"]:
+			water.set_shader_parameter("shape_" + ring, got.get(DIR + "%s_%s.webp" % [_row.land, ring]))
 	if _row.has("sea"):
 		_sheet("CloudSea", got[CLOUD], Vector2(26000, 26000), Vector2i(150, 150), Vector3.ZERO)
 		for paint in _paints:
@@ -151,11 +166,22 @@ func finish() -> void:
 	follow_light()
 
 
+# The table as a strip one period high.
+static func bed_strip() -> ImageTexture:
+	const PIXELS := 256
+	var strip := Image.create_empty(1, PIXELS, false, Image.FORMAT_RGBAH)
+	for i in PIXELS:
+		var bed := RockBeds.at(Vector3(0.0, (i + 0.5) / PIXELS * RockBeds.PERIOD, 0.0))
+		strip.set_pixel(0, i, Color(bed.color, bed.hardness))
+	strip.generate_mipmaps()
+	return ImageTexture.create_from_image(strip)
+
+
 func _placed() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -0.5 * PI * _row.get("turn", 0)), Vector3(0, _row.get("y", 0.0), 0))
 
 
-func _sheet(label: String, shader: Shader, size: Vector2, cuts: Vector2i, at: Vector3) -> void:
+func _sheet(label: String, shader: Shader, size: Vector2, cuts: Vector2i, at: Vector3) -> ShaderMaterial:
 	var sheet := PlaneMesh.new()
 	sheet.size = size
 	sheet.subdivide_width = cuts.x
@@ -170,6 +196,7 @@ func _sheet(label: String, shader: Shader, size: Vector2, cuts: Vector2i, at: Ve
 	_always_drawn(view)
 	add_child(view)
 	_paints.append(paint)
+	return paint
 
 
 # These surround the lens and reach past its clip plane, so they are never culled.

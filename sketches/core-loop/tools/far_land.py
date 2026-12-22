@@ -14,6 +14,7 @@ collar per park that meets the park's own rim, and the maps the shader reads.
 
 import json
 import struct
+import re
 import sys
 import time
 from pathlib import Path
@@ -32,6 +33,8 @@ PARK = 800.0      # half width of a park's ground
 JOIN = 1400.0     # a collar reaches from the rim to here
 NEAR = 3072.0     # half width of the fine grid
 WIDE = 12288.0    # half width of the coarse grid
+LAKE_SEED = (300, 3000)  # a place in the middle of the drowned valley
+LEVEL = 2500.0    # beds dip less and less beyond this
 
 
 # ---------------------------------------------------------------- noise
@@ -70,11 +73,28 @@ def smooth(a, b, x):
 
 # ---------------------------------------------------------------- wear
 
-class Beds:
-    """Hardness against height above datum, with beds that bend and change along the land."""
+def country_beds():
+    """The bed table the near cliffs use, from src/core/rock_beds.gd: tops, hardness, dip and period."""
+    text = (HERE / "src/core/rock_beds.gd").read_text()
+    rows = re.findall(r'"height": ([\d.]+), "thickness": ([\d.]+), "hardness": ([\d.]+)', text)
+    dip = re.search(r"DIP := Vector2\(([-\d.]+), ([-\d.]+)\)", text)
+    period = re.search(r"PERIOD := ([\d.]+)", text)
+    return (np.array([float(r[0]) for r in rows]), np.array([float(r[2]) for r in rows], np.float32),
+            (float(dip[1]), float(dip[2])), float(period[1]))
 
-    def __init__(self, rows, seed):
-        self.rows, self.seed = rows, seed
+
+class Beds:
+    """Hardness against height above datum. Thick formations bend slowly along the land. The
+    thin beds inside them are the country's own table where a world has one."""
+
+    def __init__(self, rows, seed, country=None):
+        self.rows, self.seed, self.country, self.lean = rows, seed, country, None
+
+    def lie(self, x, z, up=0.0):
+        """Where this grid stands, in a park's own metres. The dip levels out far away, as far_land.gdshader has it."""
+        if self.country:
+            (a, b), flat = self.country[2], np.sqrt(1 + (x * x + z * z) / LEVEL ** 2)
+            self.lean = ((x * a + z * b) / flat + up).astype(np.float32)
 
     def hard(self, h, bend):
         z = h + bend
@@ -82,6 +102,10 @@ class Beds:
         value = np.array([r[1] for r in self.rows], np.float32)
         k = np.clip(np.searchsorted(edges, z.ravel(), side="right") - 1, 0, len(value) - 1)
         base = value[k].reshape(h.shape)
+        if self.country:
+            tops, value, _, period = self.country
+            own = value[np.searchsorted(tops, np.mod(h + self.lean, period).ravel(), side="right") - 1].reshape(h.shape)
+            return np.clip(0.55 * base + 0.5 * own, 0, 1)
         # Every thick bed is made of thin ones.
         thin = 0.5 + 0.5 * np.sin(z * 0.62 + 2.1 * np.sin(z * 0.171) + 1.3 * np.sin(z * 0.047))
         return np.clip(base + (thin - 0.5) * 0.5 * (0.35 + 0.65 * (1 - np.abs(2 * base - 1))), 0, 1)
@@ -204,7 +228,7 @@ class Plateau:
     parks = {"park_dam": {"sun": (-8.0, -100.0)}, "park_flume": {"sun": (-28.0, -70.0), "turn": 1, "y": -92.0}}
     # Bottom of each bed, hardness 0 to 1.
     beds = Beds([(-900, 0.9), (-70, 0.25), (-20, 0.95), (62, 0.1), (118, 0.9), (150, 0.35), (176, 0.05),
-                 (262, 0.95), (338, 0.1), (372, 0.7), (392, 0.08), (498, 1.0), (596, 0.15), (640, 0.85), (668, 0.2), (720, 0.9)], 5)
+                 (262, 0.95), (338, 0.1), (372, 0.7), (392, 0.08), (498, 1.0), (596, 0.15), (640, 0.85), (668, 0.2), (720, 0.9)], 5, country_beds())
     # The drowned valley behind the dam, and the canyon the river has below it.
     river = curve([(400, 13500), (900, 10200), (-300, 7600), (1400, 5200), (300, 3300), (900, 1900), (60, 1080)])
     below = curve([(-1420, 420), (-1650, -300), (-1250, -1500), (-2300, -2700), (-1500, -4300), (-3100, -6000),
@@ -430,6 +454,7 @@ def make_world(world, quick=False):
     fixed = world.base(h, to_river, x, z, dx)
     base = fixed | edge_mask(h.shape)
     bend = world.bend(x, z).astype(np.float32)
+    world.beds.lie(x, z)
     h, debris, area = wear(h, dx, world.beds, bend, base, fixed, 30, 1.0, 0.17, 1, tick=2)
     print(f"coarse {n}: {time.time() - t:.0f} s", flush=True)
     if not quick:
@@ -443,6 +468,7 @@ def make_world(world, quick=False):
         fixed = world.base(fine, to_river, x, z, dx)
         base = fixed | edge_mask(fine.shape)
         bend = world.bend(x, z).astype(np.float32)
+        world.beds.lie(x, z)
         h, debris, area = wear(fine, dx, world.beds, bend, base, fixed, 8, 0.6, 0.12, 2, spring=9000.0)
         print(f"wide {n2}: {time.time() - t:.0f} s", flush=True)
     wide = (h, debris, area)
@@ -454,6 +480,7 @@ def make_world(world, quick=False):
     fixed = world.base(near, to_river, x, z, dx)
     base = fixed | edge_mask(near.shape)
     bend = world.bend(x, z).astype(np.float32)
+    world.beds.lie(x, z)
     h3, d3, a3 = wear(near, dx, world.beds, bend, base, edge_mask(near.shape) | fixed, 8, 0.5, 0.10, 3, spring=3500.0)
     # Both grids hold the same height where the fine one ends.
     keep = smooth(NEAR - 40, NEAR - 260, np.maximum(abs(x), abs(z)))
@@ -506,9 +533,16 @@ def make_collar(world, near, park, n=1401):
     fixed = inside | (np.maximum(np.abs(x), np.abs(z)) > JOIN - 6)
     dx = 2 * JOIN / (n - 1)
     bend = np.zeros_like(h) + world.bend(x, z).astype(np.float32)
+    world.beds.lie(x, z, drop)
     h = h.astype(np.float32) - drop
     h, debris, _ = wear(h, dx, world.beds, bend, edge_mask(h.shape) | inside, fixed, 5, 0.35, 0.05, 4, tick=5, slides=22)
     h += drop
+    if getattr(world, "lake", None) is not None:
+        # The dam leans on a ridge at both ends, or the lake would run around it.
+        east, south = (np.rot90(a, -turn) for a in np.meshgrid(c, c))
+        ridge = smooth(PARK + 10, PARK + 130, np.abs(east)) * smooth(380, 640, south) * smooth(1180, 940, south)
+        crest = world.lake + drop + 16 + 9 * fbm(43, x, z, 190, 4, 0.55)
+        h = np.maximum(h, h + (crest - h) * ridge)
     # The park's old crumbled strip still lies there. The new land covers it.
     cover = (d > 0) & (d < 224)
     h = np.where(cover, np.maximum(h, own + 0.35 * smooth(0, 6, d)), h)
@@ -602,6 +636,22 @@ def shape_of(h, half):
     return [-gx * k * 0.5 + 0.5, -gz * k * 0.5 + 0.5, ao]
 
 
+def shore_of(h, half, lake):
+    """The lake and the strip it wets: 0.3 is the water's edge, one step of 0.01 is 0.6 m of depth. 0 is dry country."""
+    if lake is None:
+        return np.zeros_like(h)
+    near = h < lake + 14
+    c = np.linspace(-half, half, h.shape[0])
+    x, z = np.meshgrid(c, c)
+    near &= z > PARK - 20
+    spots, _ = ndimage.label(near)
+    deep = near & (np.hypot(x - LAKE_SEED[0], z - LAKE_SEED[1]) < 260)
+    if half < LAKE_SEED[1]:
+        deep = near & (z > half - 40) & (np.abs(x) < 700)
+    wet = np.isin(spots, np.unique(spots[deep]))
+    return np.where(wet, 0.3 + (lake - h) / 60.0, 0.0)
+
+
 def clearance(h, half, sun):
     """The sun's height over the land in its way: 0.5 is just hidden, the whole range is 12 degrees."""
     dx = 2 * half / (h.shape[0] - 1)
@@ -629,16 +679,21 @@ def dress(world, wide, near, quick=False):
     meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(30000 * scale), 0, 1e-4),
               "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(32000 * scale), 0, 1e-4)}
     write_glb(OUT / f"{world.name}.glb", meshes)
-    write_layers(OUT / f"{world.name}_wide.webp", shape_of(wide, WIDE), 1024 if quick else 2048)
-    write_layers(OUT / f"{world.name}_near.webp", shape_of(near, NEAR), 1024 if quick else 2048)
+    lake = getattr(world, "lake", None)
+    for name, h, half in (("wide", wide, WIDE), ("near", near, NEAR)):
+        write_layers(OUT / f"{world.name}_{name}.webp", shape_of(h, half) + [shore_of(h, half, lake)], 1024 if quick else 2048)
     for park, spec in world.parks.items():
         collar, land, _ = make_collar(world, near, park)
         ring = net(collar, JOIN, PARK, 8, 24 if not quick else 40, int(20000 * scale), 0, 1e-4)
         write_glb(OUT / f"{park}_collar.glb", {"Collar": ring})
         sun = sun_of(spec["sun"])
-        around = np.rot90(wide, -spec.get("turn", 0)).copy()
+        turn, up = spec.get("turn", 0), spec.get("y", 0.0)
+        around = np.rot90(wide, -turn).copy()
+        shore = shore_of(np.rot90(collar, turn) - up, JOIN, lake)
+        if lake is not None:  # the sun falls on the water, not on the drowned floor
+            around, land = np.maximum(around, lake), np.maximum(land, lake + up)
         write_layers(OUT / f"{park}.webp", [clearance(around, WIDE, sun), clearance(land, NEAR, sun)]
-                     + shape_of(collar, JOIN) + [clearance(collar, JOIN, sun)], 1024)
+                     + shape_of(collar, JOIN) + [np.rot90(shore, -turn), clearance(collar, JOIN, sun)], 1024)
 
 
 WORLDS = {"plateau": Plateau, "mine": Mine, "high": High}
