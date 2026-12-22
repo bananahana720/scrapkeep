@@ -1,6 +1,6 @@
 """The steel bulkhead across the rock slot, and the plank walk that leads to it.
 
-slot_bulkhead          10 x 8: riveted teal plate on five beams between two posts, rust opening it
+slot_bulkhead          10 x 8: riveted iron plate on five beams between two posts, rust opening it
 slot_bulkhead_broken   the posts and sill, which stay, and six torn panels
 slot_plank             6 long x 1.2: one thick plank with iron-strapped ends (the walk takes five)
 slot_plank_snap        the same plank in two splintered halves
@@ -18,7 +18,6 @@ import _canal_common as c  # noqa: E402
 from _canal_common import V, g, kit, mix, noise, shade  # noqa: E402
 
 RECIPE = "canal_bulkhead.py"
-TEAL_EDGE = (1.0, 1.0, 0.98)
 HAZARD_YELLOW = "d8a93a"
 # Panel joints: the torn pieces and the whole plate share them.
 XS = [-4.5, -1.6, 1.7, 4.5]
@@ -53,14 +52,14 @@ def plate(b, points, key):
     """A 22 cm steel plate with that outline."""
     front = [V(x, y, -0.02) for x, y in points]
     back = [V(x, y, 0.2) for x, y in points]
-    faces = b.poly_solid("teal_paint", front, back, kit.TEAL_DARK)
+    faces = b.poly_solid("sluice_iron", front, back, c.PLATE_DARK)
     c.solid(b, faces)
 
 
 def beam(b, x0, x1, y, key):
     """A stiffener across the face: web and flange, the flange paler, rivets along it."""
-    c.slab(b, "teal_paint", (x0, y - 0.09, -0.24), (x1, y + 0.09, 0.0), kit.TEAL_DARK, chamfer=0.02)
-    c.slab(b, "teal_paint", (x0, y - 0.24, -0.34), (x1, y + 0.24, -0.23), kit.TEAL, chamfer=0.035, edge=TEAL_EDGE)
+    c.slab(b, "sluice_iron", (x0, y - 0.09, -0.24), (x1, y + 0.09, 0.0), c.PLATE_DARK, chamfer=0.02)
+    c.slab(b, "sluice_iron", (x0, y - 0.24, -0.34), (x1, y + 0.24, -0.23), c.PLATE, chamfer=0.035, edge=c.IRON_EDGE)
     n = max(1, int((x1 - x0) / 0.55))
     for k in range(n):
         x = x0 + (x1 - x0) * (k + 0.5) / n
@@ -90,7 +89,7 @@ def frame(b, boxes):
         label = "neg_x" if side < 0 else "pos_x"
         x0, x1 = sorted((side * 4.45, side * 5.0))
         with boxes.around(b, "post_" + label):
-            c.slab(b, "teal_paint", (x0, 0.0, -0.42), (x1, 8.0, 0.38), kit.TEAL, chamfer=0.05, edge=TEAL_EDGE)
+            c.slab(b, "sluice_iron", (x0, 0.0, -0.42), (x1, 8.0, 0.38), c.PLATE, chamfer=0.05, edge=c.IRON_EDGE)
         for k in range(14):
             y = 0.45 + 0.55 * k
             b.bolt("sluice_iron", (side * 4.72, y, -0.42), (0, 0, -1), 0.1, c.IRON_EDGE, h=0.06,
@@ -114,16 +113,16 @@ def whole():
     boxes = c.Boxes()
     frame(b, boxes)
     with boxes.around(b, "plate"):
-        c.slab(b, "teal_paint", (XS[0], YS[0], -0.02), (XS[-1], YS[-1], 0.2), kit.TEAL_DARK, chamfer=0.03)
+        c.slab(b, "sluice_iron", (XS[0], YS[0], -0.02), (XS[-1], YS[-1], 0.2), c.PLATE_DARK, chamfer=0.03)
         for n, y in enumerate(BEAMS):
             beam(b, XS[0], XS[-1], y, ("beam", n))
     for x in (-2.4, 2.5):
-        c.slab(b, "teal_paint", (x - 0.11, YS[0], -0.2), (x + 0.11, YS[-1], 0.0), kit.TEAL, chamfer=0.025,
-               edge=TEAL_EDGE)
+        c.slab(b, "sluice_iron", (x - 0.11, YS[0], -0.2), (x + 0.11, YS[-1], 0.0), c.PLATE, chamfer=0.025,
+               edge=c.IRON_EDGE)
     split(b, XS[0], XS[-1], YS[0], YS[-1])
     b.done(parent=root)
     c.ship(root, "slot_bulkhead", "park_large", RECIPE,
-           "Riveted teal plate on five beams between two posts, sill with hazard paint, a rusted split with two "
+           "Riveted iron plate on five beams between two posts, sill with hazard paint, a rusted split with two "
            "branches where it will give", "floor, middle; face towards -z (the slot's approach)", boxes)
 
 

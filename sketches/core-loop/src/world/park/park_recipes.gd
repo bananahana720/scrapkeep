@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -641,7 +642,7 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 	if kind == "sky_island":
 		IsleRig.attach(node, null if node.has_meta("landmark_proxy") else _tip_shape(row))
 		node.add_to_group(MOVING_GROUP)
-	if kind == "dam" and not node.has_meta("landmark_proxy"):
+	if kind in ["dam", "penstock_tower"] and not node.has_meta("landmark_proxy"):
 		DamRig.attach(node, RecipeProps)
 	return node
 
@@ -2095,7 +2096,7 @@ class Placer extends Node3D:
 	func _exit_tree() -> void:
 		_wait_for_rows()
 		for path: String in _pending:
-			ResourceLoader.load_threaded_get(path)
+			BackgroundLoads.drop(path)
 		_pending.clear()
 		_requests.clear()
 		_held.clear()
@@ -2144,18 +2145,19 @@ class Placer extends Node3D:
 				var loaded := load(path)
 				if loaded != null:
 					_held.append(loaded)
-			elif ResourceLoader.load_threaded_request(path) == OK:
+			else:
+				BackgroundLoads.request(path)
 				_pending.append(path)
 				threaded_loads += 1
 			if not block and (_headless or Time.get_ticks_usec() >= deadline):
 				return
 		var still := []
 		for path: String in _pending:
-			var status := ResourceLoader.load_threaded_get_status(path)
+			var status := BackgroundLoads.status(path)
 			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not block:
 				still.append(path)
 				continue
-			var res := ResourceLoader.load_threaded_get(path)
+			var res := BackgroundLoads.take(path)
 			if res != null:
 				_held.append(res)
 		_pending = still

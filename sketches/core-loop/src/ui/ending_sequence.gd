@@ -2,6 +2,7 @@ extends Control
 
 signal finished
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -361,11 +362,8 @@ func _build_crater() -> void:
 		_crater_requests.append_array(_crater_paths())
 		return
 	for path in _crater_paths():
-		var error := ResourceLoader.load_threaded_request(path)
-		if error == OK:
-			_crater_requests.append(path)
-		else:
-			push_warning("ending_sequence: crater_ending GLB %s request failed (error %d)" % [path, error])
+		BackgroundLoads.request(path)
+		_crater_requests.append(path)
 
 
 func _crater_paths() -> Array:
@@ -389,17 +387,17 @@ func _place_crater() -> bool:
 		_crater_requests.clear()
 		return _lay_crater()
 	for path in _crater_requests:
-		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return false
 	_crater_placed = true
 	for path in _crater_requests:
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_crater_files.append(ResourceLoader.load_threaded_get(path))
+			_crater_files.append(BackgroundLoads.take(path))
 		else:
 			push_warning("ending_sequence: crater_ending GLB %s did not load (status %d)" % [path, status])
 			if status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				ResourceLoader.load_threaded_get(path)
+				BackgroundLoads.take(path)
 	_crater_requests.clear()
 	return _lay_crater()
 
@@ -418,8 +416,7 @@ func _lay_crater() -> bool:
 func _release_crater_requests() -> void:
 	if not _crater_serial:
 		for path in _crater_requests:
-			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				ResourceLoader.load_threaded_get(path)
+			BackgroundLoads.drop(path)
 	_crater_requests.clear()
 	_crater_files.clear()
 

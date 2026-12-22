@@ -1,5 +1,6 @@
 extends Node
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -992,10 +993,9 @@ func _prefetch_paths() -> void:
 static func _request_threaded(path: String) -> bool:
 	if _held.has(path) or _loading.has(path) or not ResourceLoader.exists(path):
 		return false
-	if ResourceLoader.load_threaded_request(path) == OK:
-		_loading.append(path)
-		return true
-	return false
+	BackgroundLoads.request(path)
+	_loading.append(path)
+	return true
 
 
 static func warm_wave_shaders(holder: Node3D) -> int:
@@ -1053,8 +1053,8 @@ func _exit_tree() -> void:
 
 static func settle() -> void:
 	for path: String in _loading:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_held[path] = ResourceLoader.load_threaded_get(path)
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_held[path] = BackgroundLoads.take(path)
 	_loading.clear()
 	ArenaMindDress.settle()
 	MindDress.settle()
@@ -1074,11 +1074,11 @@ func _process(_delta: float) -> void:
 	if live:
 		_prefetch_paths()
 	for path: String in _loading.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_held[path] = ResourceLoader.load_threaded_get(path)
+			_held[path] = BackgroundLoads.take(path)
 		_loading.erase(path)
 
 	_advance_shown(live, Engine.get_frames_drawn())

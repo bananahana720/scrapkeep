@@ -2,6 +2,7 @@
 extends SceneTree
 # 2026-10-11 (PC-CANNON): keep the existing ending checks and add the quiet-gun answer.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
@@ -211,7 +212,7 @@ func _crater_release_checks() -> void:
 		_t.check("KC10 %s before credits clears tracked requests" % action,
 			requests is Array and requests.is_empty())
 		for path in paths:
-			var status := ResourceLoader.load_threaded_get_status(path)
+			var status := BackgroundLoads.status(path)
 			_t.eq("KC10 %s leaves no threaded task for %s" % [action, path],
 				status, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE)
 		if action != "free":
