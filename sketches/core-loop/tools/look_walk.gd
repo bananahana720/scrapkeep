@@ -137,6 +137,8 @@ func _stop(spot: Vector3, terrain) -> void:
 
 
 func _draw_stop(index: int, terrain) -> void:
+	# The workshop's card for a new part stops the game until somebody picks, and nobody does here.
+	paused = false
 	var spot := Vector3(stops[index].at[0], stops[index].heading, stops[index].at[1])
 	var point := Vector3(spot.x, terrain.height(spot.x, spot.z) + 0.95, spot.z)
 	for turn in turns.size():
