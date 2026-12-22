@@ -260,6 +260,20 @@ static func wedge_faces(points: PackedVector3Array) -> ArrayMesh:
 	return st.commit()
 
 
+func line_shaft(radius: float) -> void:
+	# Back the irregular cut faces where the camera can see between ledges.
+	var lining := CylinderMesh.new()
+	lining.radial_segments = 64
+	lining.top_radius = radius
+	lining.bottom_radius = radius
+	lining.height = 88
+	lining.cap_bottom = false
+	lining.cap_top = false
+	lining.flip_faces = true
+	var stone := _mesh(self, lining, Vector3.UP * 16, _dark)
+	stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func build_tools() -> void:
 	_tools = Node3D.new()
 	add_child(_tools)

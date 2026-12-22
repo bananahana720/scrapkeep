@@ -67,5 +67,24 @@ func _run() -> void:
 		t.check("clean edge at %.0f m/s" % speed, passed and worst < 3.0 and boss.phase == 2,
 			"largest one-tick loss %.3f" % worst)
 		t.eq("music follows the descent", boss.music_state().phase, 2)
+		# Enter again from the other direction with a live dive. The broken
+		# leaf consumes the slam, so the deck below must not catch a plant.
+		boss.exit_arena()
+		boss.enter_arena(Vector3.ZERO)
+		f = boss.floors
+		f.strike(at, true, 0.0)
+		for i in Engine.physics_ticks_per_second * 16:
+			f.tick(1.0 / Engine.physics_ticks_per_second, at)
+		ball.reset_to(deck_at + at + Vector3.UP * 3.0, Vector3.LEFT * speed + Vector3.DOWN * 24.0)
+		ball.kit.slamming = true
+		var landed := false
+		for tick in 100:
+			await physics_frame
+			if boss.phase == 2 and ball.state.grounded and ball.shown_position().y < deck_at.y - 7.0:
+				landed = true
+				break
+		var exit_speed: float = ball.planar_velocity().length()
+		t.check("slam carries through landing at %.0f m/s" % speed,
+			landed and ball.kit.plant_time <= 0.0 and exit_speed >= speed * 0.8, "landed %s at %.2f" % [landed, exit_speed])
 	game.free()
 	quit(t.verdict())

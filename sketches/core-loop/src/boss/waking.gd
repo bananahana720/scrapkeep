@@ -73,6 +73,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 		_add_bank(body)
 		_sieve.build_floor(body, k, PAD_THICK * 0.5, PAD_RADIUS)
 		_floor_bodies[k] = body
+	_sieve.line_shaft(ArenaWakingDress.WALL_RADIUS + 1.0)
 	_sieve.build_tools()
 	_sieve.pose(floors, floors.floor_height(1))
 	warden.collision_layer = 0
@@ -149,8 +150,11 @@ func _physics_process(delta: float) -> void:
 		if not active():
 			return
 		if phase == 4:
+			var was_riding := floors.riding
 			if floors.ride(ball - _center, ctx.player.state.grounded):
 				_finish()
+			elif was_riding != floors.riding:
+				_trace("ramp" if floors.riding else "miss")
 		elif not _falling:
 			var slam := _slam.is_finite() and absf(_slam.y - _top()) < 2.5
 			# Clear a primed seam before the stock slam can plant the ball on it.
@@ -173,6 +177,14 @@ func _struck(at: Vector3) -> void:
 	_sound("breach_crack" if broken else "armor_crack", _deck() + at, 0.8 if broken else 1.1)
 	_sieve.scatter(at, _top() - _center.y, broken)
 	if broken:
+		# As on a swatter vault, the dive landed here. Holding the same
+		# press must not plant a second slam on the floor nine metres down.
+		var kit = ctx.player.kit
+		if kit.slamming:
+			kit.slamming = false
+			kit.slam_fall = 0.0
+			kit.slam_buffer = 0.0
+			kit.brake_from_ground = true
 		# Clear the rim and neighbouring edges too. A fast ball can cross
 		# a seam before its centre clears the underside of the chosen leaf.
 		_floor_bodies[phase].collision_layer = 0

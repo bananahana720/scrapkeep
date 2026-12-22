@@ -3352,12 +3352,17 @@ func _fight_sorter(boss, delta: float) -> void:
 	var slam := false
 	if boss.phase == 4:
 		var line: Vector3 = f.ramp_line
-		var lateral := absf(flat.dot(line.cross(Vector3.UP)))
+		var across := line.cross(Vector3.UP)
+		var lateral := absf(flat.dot(across))
 		if flat.dot(line) > 22 and lateral < 5:
 			_sieve_approach = true
-		if flat.dot(line) < 0 or lateral > 8:
+		if flat.dot(line) < -3.0 or lateral > 8:
 			_sieve_approach = false
 		target = line * (-24.0 if _sieve_approach or f.riding else 27.0)
+		if not _sieve_approach and not f.riding and flat.dot(line) < 18.0:
+			# Go around the raised end instead of driving beneath the ramp.
+			var side := -1.0 if flat.dot(across) < 0.0 else 1.0
+			target = across * side * 15.0 + line * (23.0 if lateral > 9.0 else 0.0)
 		_goal = "ride wreckage" if _sieve_approach else "line up ramp"
 	else:
 		if boss.phase == 1 and f.leaves.has(f.CRACK):
