@@ -1,14 +1,16 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, world_vertex_coords;
+render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled, specular_disabled, world_vertex_coords, fog_disabled;
 
 // The simulated column: two flipbook textures hold it lit from six sides, and each sun or fire
-// picks its share of those six by where it stands. Fog is on, so it fades into the haze.
+// picks its share of those six by where it stands. It takes its own cool haze with distance: the
+// parks' warm ground fog would paint the whole column red.
 
 uniform sampler2D lit_a : filter_linear_mipmap, repeat_disable; // right, top, back, opacity
 uniform sampler2D lit_b : filter_linear_mipmap, repeat_disable; // left, bottom, front
-uniform vec3 body : source_color = vec3(0.34, 0.30, 0.27);
-uniform vec3 foot : source_color = vec3(0.14, 0.12, 0.11);
-uniform vec3 crown : source_color = vec3(0.56, 0.53, 0.50);
+uniform vec3 body : source_color = vec3(0.37, 0.37, 0.37);
+uniform vec3 foot : source_color = vec3(0.15, 0.14, 0.14);
+uniform vec3 crown : source_color = vec3(0.62, 0.63, 0.65);
+uniform vec3 haze : source_color = vec3(0.62, 0.69, 0.74);
 uniform vec3 fire : source_color = vec3(1.0, 0.45, 0.1);
 uniform float heat = 0.0;
 uniform float density = 1.0;
@@ -27,6 +29,7 @@ varying vec3 face_dir;
 varying vec3 rtb;
 varying vec3 lbf;
 varying float rise;
+varying float away;
 
 void vertex() {
 	// A card that stands upright, turns to the eye about its own axis and leans with the wind.
@@ -38,6 +41,7 @@ void vertex() {
 	float lean = pow(rise, 1.7);
 	VERTEX = foot_at + right * (UV.x - 0.5) * size.x * (1.0 + lean * 0.35) + vec3(0.0, rise * size.y, 0.0)
 			+ wind * lean;
+	away = length(to_eye);
 	right_dir = mat3(VIEW_MATRIX) * right;
 	up_dir = mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0);
 	face_dir = mat3(VIEW_MATRIX) * face;
@@ -60,11 +64,13 @@ void fragment() {
 	rtb = mirror < 0.0 ? vec3(b.r, a.g, a.b) : a.rgb;
 	lbf = mirror < 0.0 ? vec3(a.r, b.g, b.b) : b;
 	vec3 tone = mix(mix(foot, body, smoothstep(0.02, 0.3, rise)), crown, smoothstep(0.45, 1.0, rise));
-	ALBEDO = tone;
+	float far = smoothstep(250.0, 1800.0, away) * 0.5;
+	ALBEDO = tone * (1.0 - far);
 	// The open sky reaches the thin outer smoke more than its buried core.
 	AO = dot(rtb + lbf, vec3(1.0 / 6.0));
 	AO_LIGHT_AFFECT = 0.0;
-	EMISSION = fire * heat * (1.0 - smoothstep(0.0, 0.16, rise)) * (1.0 - a.g) * 2.0;
+	// Firelight reaches only the underside of the lowest billows.
+	EMISSION = fire * heat * (1.0 - smoothstep(0.0, 0.055, rise)) * (1.0 - a.g) + haze * far * 0.55;
 	ALPHA = clamp(a.a * density, 0.0, 1.0) * (1.0 - smoothstep(0.86, 1.0, rise));
 }
 
