@@ -1159,6 +1159,8 @@ func _apply_posture(result: Dictionary) -> void:
 	var was_staggered := _posture.staggered
 	var chunks_before: int = _posture.chunks
 	_posture.apply(result, Engine.get_physics_frames())
+	if _posture.cracked and result.get("crack", false) and _is_mounted_flume():
+		_armed = float(result["dealt"])
 	if _posture.chunks < chunks_before:
 		_discharge.burst(CoreDischarge.Beat.BREAK)
 		_armed = float(result["dealt"])

@@ -4,6 +4,9 @@ const WARN := 1.05
 const LENGTH := 16.0
 const WIDTH := 12.0
 const WALL := 30.0
+const RISE := 1.5
+const FLOOD := 3.0
+const HotFloor := preload("res://src/combat/hot_floor.gd")
 
 enum Wash { CLEAR, LOW, HIGH }
 
@@ -16,6 +19,7 @@ var surge
 var _cool := 0.40
 var _count := 0
 var _met := false
+var _floor := HotFloor.new()
 var _opening := Vector3.ZERO
 
 
@@ -69,8 +73,21 @@ func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) 
 		heading = aim.normalized() if aim.length() > 0.1 else Vector3.RIGHT
 		jet = origin + heading * clampf(aim.length(), 8.0, 30.0)
 		warning = WARN
-		_cool = 0.85 if phase == 1 else 0.46
+		_cool = 1.4 if phase != 2 else 1.05
 	return false
+
+
+func flood_level() -> float:
+	if surge == null:
+		return 0.0
+	var t: float = surge.elapsed
+	if t < RISE:
+		return t / RISE
+	return 1.0 - smoothstep(RISE + FLOOD, RISE + FLOOD + 0.35, t)
+
+
+func flooded() -> bool:
+	return surge != null and surge.elapsed >= RISE and surge.elapsed < RISE + FLOOD
 
 
 func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
@@ -80,10 +97,13 @@ func step_surge(dt: float, ball: Vector3, v: Vector3) -> Wash:
 	if surge.front > surge.route.total:
 		surge.begin()
 		_met = false
-	if surge.front < 0.0 or _met or surge.push(ball, v).is_zero_approx():
-		return Wash.CLEAR
 	var radius := Vector2(ball.x - origin.x, ball.z - origin.z).length()
-	if radius < 16.0 or radius > 37.0:
+	var high := radius >= WALL or ball.y > origin.y + 2.8
+	if _floor.step(dt, flooded() and not high):
+		return Wash.LOW
+	if _met or surge.front < 0.0 or radius > 37.0 or not high:
 		return Wash.CLEAR
-	_met = true
-	return Wash.HIGH if radius >= WALL or ball.y > origin.y + 3.0 else Wash.LOW
+	if not surge.push(ball, v).is_zero_approx():
+		_met = true
+		return Wash.HIGH
+	return Wash.CLEAR

@@ -4,28 +4,32 @@ const Swing := preload("res://src/combat/flume_swing.gd")
 const Pressure := preload("res://src/combat/flume_pressure.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 
-# An impact through the eye takes a whole chunk. Sustained fire can do it
-# from the bank during the same opening. Never let a shot lift a shut lid.
+# One volley cracks a chunk. A later volley or a pass through the eye
+# finishes it. Reuse the posture crack so the plate shows the half hit.
 class PumpPosture extends "res://src/combat/boss_posture.gd":
 	var mounted_warden: WeakRef
 	var passing := false
-	var shots := 0.0
+	var fired_on := -1
 
 	func judge(hit: Dictionary) -> Dictionary:
 		var result := super.judge(hit)
 		result.merge({"gain": 0.0, "shatter": false, "crack": false, "dealt": 0.0, "take": 1}, true)
 		if not staggered or chunks <= 0 or hit.circuit:
 			return result
-		if not result.contact:
-			result["shot"] = hit.punch
-		if passing or shots + float(result.get("shot", 0.0)) >= 90.0:
-			result.merge({"shatter": true, "part": hit.point, "full": true, "glance": false, "dealt": float(hit.hp) / chunks}, true)
+		var shot: bool = not result.contact and hit.punch > 0 and fired_on != staggers
+		if passing or (shot and cracked):
+			result.merge({"shatter": true, "part": hit.point, "full": true, "glance": false,
+					"dealt": maxf(0.0, float(hit.hp) - float(hit.max_hp) * (chunks - 1) / 3.0)}, true)
+		elif shot:
+			result.merge({"crack": true, "part": hit.point, "full": true, "glance": false,
+					"dealt": float(hit.max_hp) / 6.0}, true)
 		return result
 
 	func apply(result: Dictionary, frame: int) -> void:
 		if not staggered and not result.get("lift", false):
 			return
-		shots += float(result.get("shot", 0.0))
+		if result.get("crack", false):
+			fired_on = staggers
 		super.apply(result, frame)
 
 
@@ -37,6 +41,7 @@ var _released := false
 var _help_dir := Vector3.ZERO
 var _grace := 0.0
 var _lift_left := 0.0
+var _bank_reach := true
 var _returning := false
 var _trace := OS.has_environment("PUMP_TRACE")
 var _source := ""
@@ -70,7 +75,7 @@ func grip_point() -> Vector3:
 
 
 func core_point() -> Vector3:
-	return pressure.origin + Vector3.UP * (4.5 if swing.phase == 3 else 2.4)
+	return pressure.origin + Vector3.UP * 2.4
 
 
 func mount_offset(w, _time: float) -> Vector3:
@@ -108,13 +113,19 @@ func step(w, dt: float) -> void:
 			_log(w, _after.pop_front().event)
 	_water(w, dt, ball, v, offset.length())
 	if w.staggered():
-		if ball.distance_to(core_point()) <= 5.0 and v.length() >= 8.0:
+		if ball.distance_to(core_point()) <= 5.0 and v.length() >= 14.0:
 			var posture: PumpPosture = w.posture_model()
 			posture.passing = true
+			_cue(w, "pass")
 			w.fleet.combat.strike(w, "ram", v.length() * pilot.heft(), w.family_point())
 			posture.passing = false
 		return
 	var attached := _line_on(w)
+	if swing.phase == 3 and not swing.hooked:
+		_bank_reach = offset.length() >= (Swing.TROUGH if _bank_reach else Swing.TROUGH + 1.0)
+		if attached and not _bank_reach:
+			pilot.cut_line("out_of_reach")
+			attached = false
 	if attached and not swing.hooked:
 		_log(w, "hook")
 	var gap: float = pilot.kit.rope - ball.distance_to(grip_point())
@@ -129,6 +140,7 @@ func step(w, dt: float) -> void:
 			_cue(w, "ram")
 		Swing.Beat.OPEN:
 			_cue(w, "release" if letting_go else "ram")
+			w.posture_model().stagger_seconds = swing.open_seconds() if letting_go else 3.0
 			w.apply_posture_hit({"gain": 100.0, "lift": true})
 			if not w.staggered():
 				swing.lift = 0.0
@@ -147,12 +159,18 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 		_hurt(w, "jet", pressure.heading * 9.0 + Vector3.UP * 3.0)
 	if before == 0.0 and pressure.warning > 0.0:
 		_cue(w, "jet")
-	match pressure.step_surge(dt, ball, v):
+	var warning: bool = pressure.surge != null and pressure.surge.elapsed == 0.0
+	var wash := pressure.step_surge(dt, ball, v)
+	if warning:
+		_cue(w, "rise")
+	match wash:
 		Pressure.Wash.LOW:
-			_hurt(w, "flood", pressure.surge.push(ball, v) + Vector3.UP * 4.0)
+			var out := ball - pressure.origin
+			out.y = 0.0
+			_hurt(w, "flood", out.normalized() * 8.0 + Vector3.UP * 4.0)
 		Pressure.Wash.HIGH:
 			_cue(w, "ride")
-			_lift_left = 0.22
+			_lift_left = 0.36
 	# Water fills the inner track after each break. Leave a crossing
 	# through the middle for a released shot or a run in from the wall.
 	if radius >= Pressure.WALL and radius <= Swing.RIM:
@@ -168,7 +186,11 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 	var rise := 0.0
 	if _lift_left > 0.0:
 		_lift_left -= dt
-		rise = 65.0
+		rise = 56.0
+		var to_core := pressure.origin - ball
+		to_core.y = 0.0
+		if v.dot(to_core) >= 0.0:
+			pilot.add_external_accel(to_core.normalized() * 20.0)
 	elif swing.phase == 3 and radius >= Pressure.WALL and radius <= Swing.RIM and v.length() >= 8.0:
 		var y: float = ball.y - pressure.origin.y
 		rise = clampf((4.0 - y) * 20.0 - pilot.body().linear_velocity.y * 6.0 + pilot.tuning.f("gravity"), 0.0, 78.0)
@@ -181,14 +203,15 @@ func _hurt(w, kind: String, push: Vector3) -> void:
 		return
 	_grace = 0.8
 	_source = kind
-	w.deal_big_hit(DamageRule.shove(w.fleet.ctx.player.planar_velocity(), push), 1.0)
+	w.deal_big_hit(DamageRule.shove(w.fleet.ctx.player.planar_velocity(), push))
 	_source = ""
 
 
 func on_stagger(w, opened: bool) -> void:
-	w.posture_model().shots = 0.0
 	if opened:
 		_cue(w, "open")
+		if _trace:
+			print("OPEN %.3f %d %.3f" % [clock, swing.phase, w.stagger_left()])
 	else:
 		swing.lift = 0.45
 
@@ -214,7 +237,7 @@ func on_exit(w) -> void:
 
 func _cue(w, event: String) -> void:
 	_log(w, event)
-	if _trace and event in ["ride", "ram", "release", "early", "vent", "chunk"]:
+	if _trace and event in ["ride", "ram", "release", "early", "vent", "chunk", "pass"]:
 		_after.append({"event": "after_" + event, "at": clock + 0.12})
 	if _view != null:
 		_view.cue(event, self)
@@ -250,6 +273,11 @@ func plate_reading(warden) -> Dictionary:
 func plate_targets(warden) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _is_flume(warden):
+		if swing.phase == 3 and not _bank_reach and not warden.staggered() and not swing.hooked:
+			var outward: Vector3 = warden.target.shown_position() - pressure.origin
+			outward.y = 0.0
+			out.append({"at": pressure.origin + outward.normalized() * Pressure.WALL, "what": "bank"})
+			return out
 		var what := "core" if warden.staggered() else "shoot" if _line_on(warden) else "latch"
 		out.append({"at": warden.global_position, "what": what})
 	return out

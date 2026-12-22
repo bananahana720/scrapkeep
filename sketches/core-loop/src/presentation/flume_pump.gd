@@ -25,6 +25,9 @@ var _heat := 0.0
 var _yaw := 0.0
 var _jet := Node3D.new()
 var _wave := Node3D.new()
+var _flood := Node3D.new()
+var _lip := Node3D.new()
+var _surface: ShaderMaterial
 var _ring: MeshInstance3D
 var _teeth: Array[MeshInstance3D] = []
 var _spans: Array[Node3D] = []
@@ -137,6 +140,35 @@ func _tower() -> void:
 		_steam.append(steam)
 
 
+func _boiling_water() -> void:
+	add_child(_flood)
+	add_child(_lip)
+	_surface = ShaderMaterial.new()
+	_surface.shader = Shader.new()
+	_surface.shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled;
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+uniform float roll;
+varying vec2 local;
+void vertex() {
+	local = VERTEX.xz;
+}
+void fragment() {
+	float d = length(local);
+	float crest = sin(d * 3.2 + roll + 0.6 * sin(local.y * 1.8 + roll * 0.5));
+	float foam = smoothstep(0.75, 1.0, crest);
+	ALBEDO = mix(vec3(0.08, 0.34, 0.42), vec3(1.0, 0.52, 0.14), foam);
+	ALPHA = (0.56 + foam * 0.28) * chase_coverage(VERTEX, VIEW_MATRIX);
+}"""
+	_drum(_flood, Pressure.WALL, 0.12, 0, _surface, false)
+	for i in 40:
+		var angle := TAU * i / 40.0
+		for j in 2:
+			var at := Vector3(0, j * 0.44, Pressure.WALL).rotated(Vector3.UP, angle)
+			var edge := _block(_lip, Vector3(4.4, 0.26, 0.36), at, _white if j else _water, false)
+			edge.rotation.y = angle
+
+
 func build(w) -> void:
 	name = "FlumePump"
 	top_level = true
@@ -147,6 +179,7 @@ func build(w) -> void:
 	_drum(self, 3.9, 0.32, 0.75, _brass)
 	_bell()
 	_tower()
+	_boiling_water()
 	_drum(_eye, 2.85, 3.4, 0, _cold, false)
 	for y in [-1.25, 0, 1.25]:
 		_drum(_eye, 3.05, 0.22, y, _white, false)
@@ -231,6 +264,12 @@ func pose(w, driver) -> void:
 		_jet.global_position = pressure.jet
 		_jet.rotation.y = atan2(pressure.heading.x, pressure.heading.z)
 		_jet.scale.y = 15.0 if pressure.spray > 0.0 else 1.0 + (1.0 - pressure.warning / Pressure.WARN) * 1.8
+	_lip.visible = pressure.surge != null
+	_flood.visible = pressure.flooded()
+	if _lip.visible:
+		_lip.position.y = 0.2 + 2.8 * pressure.flood_level()
+		_flood.position.y = 1.05
+		_surface.set_shader_parameter("roll", 0.0 if MotionPrefs.reduced_motion else driver.clock * 5.0)
 	_wave.visible = pressure.surge != null
 	if _wave.visible:
 		var point: Vector2 = pressure.surge.front_point()
@@ -266,6 +305,7 @@ func cue(event: String, driver) -> void:
 		"jet": _play("sluice_valve_warning", driver.pressure.jet)
 		"vent": _play("boiler_burst", _lid.global_position)
 		"open": _play("sluice_valve_open", _eye.global_position)
+		"rise": _play("sluice_gush_roar", global_position + Vector3(-26, 1, -22), 0.8)
 		"ride": _play("sluice_gush_roar", _eye.global_position)
 		"chunk", "win": _play("destructible_timber", _lid.global_position)
 		"ram", "offer": _play("warden_gate_clunk", _lid.global_position)
@@ -298,6 +338,8 @@ func break_span(phase: int, dropped: bool, root: Node3D) -> void:
 		steam.hide()
 	_eye.hide()
 	_wave.hide()
+	_lip.hide()
+	_flood.hide()
 	_jet.hide()
 	for track in _tracks:
 		track.hide()

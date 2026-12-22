@@ -71,6 +71,7 @@ const TAGS := {
 	"cockpit": "COCKPIT",
 	"scooter": "SCOOTER",
 	"latch": "HOOK",
+	"bank": "BANK",
 	"shoot": "SHOOT",
 	"core": "CORE",
 }
