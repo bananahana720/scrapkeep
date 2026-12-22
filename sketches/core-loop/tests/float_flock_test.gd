@@ -9,6 +9,7 @@ const FloatFlock := preload("res://src/presentation/float_flock.gd")
 const ROWS := [{"id": "puddle", "at": [6.0, 0.0], "count": [5, 5]}]
 const VIEW := Vector2(1600.0, 900.0)
 # What the display covers there: the skill row, and health with armour.
+const TOLD_PX := 22.0
 const COVERED := [Rect2(620.0, 735.0, 380.0, 165.0), Rect2(0.0, 785.0, 510.0, 115.0)]
 
 var _t := T.new("float_flock_test")
@@ -27,11 +28,13 @@ func _initialize() -> void:
 	_stays_in_the_picture_of_a_ball_going_sideways()
 	_hops_over_the_ball_in_a_canal()
 	_overruns_a_ball_that_brakes()
+	_overruns_a_ball_that_is_thrown_back()
 	_works_to_keep_up()
 	_keeps_off_marks_and_out_of_the_line()
 	_changes_sides_at_a_wall()
 	_climbs_a_stopped_ball()
 	_twenty_knocks()
+	_knocked_on_the_way()
 	_same_seed_same_group()
 	_never_ahead_where_the_way_teaches()
 	_swims_when_the_water_comes()
@@ -71,13 +74,15 @@ func _roll_until_beside(flock: FloatFlock, pace: float, hz := 60) -> void:
 
 
 # How many the chase camera sees behind a ball that rolls along +z, at its narrowest: 65 degrees high, 7.7 m behind
-# the ball, 4 m above it, 0.3 rad down.
-func _seen(flock: FloatFlock) -> int:
+# the ball, 4 m above it, 0.3 rad down. least_px: smaller than that
+# across does not count, because nobody could tell what it is.
+func _seen(flock: FloatFlock, least_px: float) -> int:
 	var eye := Transform3D(Basis.from_euler(Vector3(-0.3, PI, 0.0)), Vector3(_ball.x, 1.0, _ball.z) + Vector3(0.0, 4.0, -7.7))
 	var n := 0
 	for tin in flock.tins:
 		var at := eye.affine_inverse() * tin.pos
-		if at.z > -1.0 or at.z < -60.0:
+		var across := FloatFlock.RADIUS * VIEW.y / tan(deg_to_rad(32.5)) / -at.z
+		if at.z > -1.0 or at.z < -60.0 or across < least_px:
 			continue
 		var on := Vector2(at.x, -at.y) / -at.z / tan(deg_to_rad(32.5)) * VIEW.y * 0.5 + VIEW * 0.5
 		if Rect2(Vector2.ZERO, VIEW).has_point(on) and not COVERED.any(func(r: Rect2) -> bool: return r.has_point(on)):
@@ -86,10 +91,10 @@ func _seen(flock: FloatFlock) -> int:
 
 
 # The longest time without at least two of them in the picture.
-func _blind(flock: FloatFlock, hz: int, worst: Array) -> Callable:
+func _blind(flock: FloatFlock, hz: int, worst: Array, least_px := TOLD_PX) -> Callable:
 	var run := [0.0]
 	return func(_at: float) -> void:
-		run[0] = 0.0 if _seen(flock) >= 2 else run[0] + 1.0 / hz
+		run[0] = 0.0 if _seen(flock, least_px) >= 2 else run[0] + 1.0 / hz
 		worst[0] = maxf(worst[0], run[0])
 
 
@@ -100,10 +105,10 @@ func _joins_and_stays_in_the_picture(hz: int, pace: float) -> void:
 	_t.eq(what + ": nobody runs before the ball is near", flock.following(), 0)
 	_t.check(what + ": but all have seen it", flock.tins.all(func(tin) -> bool: return tin.awake))
 	var worst := [0.0]
-	var watch := _blind(flock, hz, worst)
-	_roll(flock, 40.0 / pace + 2.5, hz, pace, watch)
+	# They set off well ahead of the ball, so until they have joined they may be small.
+	_roll(flock, 40.0 / pace + 2.5, hz, pace, _blind(flock, hz, worst, 0.0))
 	_t.eq(what + ": all five run beside it", flock.beside().size(), 5)
-	_roll(flock, 12.0, hz, pace, watch)
+	_roll(flock, 12.0, hz, pace, _blind(flock, hz, worst))
 	_t.check(what + ": two are always in the picture", worst[0] == 0.0, "%.2f s without" % worst[0])
 
 
@@ -139,7 +144,7 @@ func _stays_in_the_picture_of_a_ball_going_sideways() -> void:
 			flock.step(1.0 / 60.0, _ball, velocity, true, PackedVector3Array(), Callable(), Vector3.BACK)
 			for tin in flock.tins:
 				nearest = minf(nearest, tin.pos.distance_to(_ball))
-			out += 1 if i > 60 and _seen(flock) < 2 else 0
+			out += 1 if i > 60 and _seen(flock, TOLD_PX) < 2 else 0
 		_t.eq("the ball goes %.1f rad off the view: two are still seen" % off, out, 0)
 		_t.check("the ball goes %.1f rad off the view: it touches nobody" % off, nearest > FloatFlock.BALL_M + FloatFlock.RADIUS, "%.2f m" % nearest)
 
@@ -161,7 +166,7 @@ func _hops_over_the_ball_in_a_canal() -> void:
 				var velocity := Vector3(cos(i * TAU / (hz * 6.0)) * 14.0 * TAU / 6.0, 0.0, pace)
 				_ball += velocity / hz
 				flock.step(1.0 / hz, _ball, velocity, true, PackedVector3Array(), Callable(), Vector3.BACK)
-				out += 1 if _seen(flock) < 2 else 0
+				out += 1 if _seen(flock, TOLD_PX) < 2 else 0
 				for tin in flock.tins:
 					nearest = minf(nearest, tin.pos.distance_to(_ball))
 					over += 1 if absf(tin.pos.x - _ball.x) < 1.0 and tin.pos.y > _ball.y + 1.0 else 0
@@ -229,6 +234,16 @@ func _scatters_and_returns_on_a_slope() -> void:
 		_t.check("slope %.2f: all are back within three seconds" % slope, back > 0.0 and back <= 3.0, "%.2f s" % back)
 
 
+func _overruns_a_ball_that_is_thrown_back() -> void:
+	var flock := _flock()
+	_roll_until_beside(flock, 24.0)
+	var worst := [0.0]
+	var watch := _blind(flock, 60, worst)
+	_roll(flock, 1.0, 60, 2.0, watch)
+	_roll(flock, 1.0, 60, -5.0, watch)
+	_t.check("a ball that is thrown back: two are still in the picture", worst[0] == 0.0, "%.2f s without" % worst[0])
+
+
 func _overruns_a_ball_that_brakes() -> void:
 	var flock := _flock()
 	_roll_until_beside(flock, 22.0)
@@ -242,7 +257,7 @@ func _overruns_a_ball_that_brakes() -> void:
 			ahead[0] = maxf(ahead[0], tin.pos.z - _ball.z)
 			nearest[0] = minf(nearest[0], tin.pos.distance_to(_ball)))
 	_t.check("they run past a ball that brakes", ahead[0] > 4.0, "%.1f m ahead" % ahead[0])
-	_t.check("but not out of sight", ahead[0] < 25.0 and worst[0] == 0.0, "%.1f m, %.2f s" % [ahead[0], worst[0]])
+	_t.check("but not out of sight", ahead[0] < 10.0 and worst[0] == 0.0, "%.1f m, %.2f s" % [ahead[0], worst[0]])
 	_t.check("and not through it", nearest[0] > FloatFlock.BALL_M + FloatFlock.RADIUS, "%.2f m" % nearest[0])
 	var looking := 0
 	for tin in flock.tins:
@@ -322,6 +337,26 @@ func _climbs_a_stopped_ball() -> void:
 	_roll(flock, 7.0, 60, 0.0, func(_at: float) -> void:
 		most[0] = maxi(most[0], flock.tins.filter(func(tin) -> bool: return tin.state == FloatFlock.PERCHED).size()))
 	_t.eq("one, and only one, climbs on a ball that stands", most[0], 1)
+
+
+# The ball swerves into one that runs beside it, on eight different runs.
+func _knocked_on_the_way() -> void:
+	var hit := 0
+	var slowest := 0.0
+	for group in 8:
+		var flock := _flock([{"id": "g", "at": [6.0, 0.0], "count": [4, 4]}], group)
+		_roll_until_beside(flock, 20.0)
+		var tin: FloatFlock.Tin = flock.beside()[0]
+		var knocks := tin.knocks
+		tin.pos = _ball + Vector3(signf(tin.pos.x - _ball.x) * 0.9, 0.0, 0.0)
+		var back := [0.0]
+		_roll(flock, 5.0, 60, 20.0, func(at: float) -> void:
+			if tin.pos.distance_to(_ball) > 12.0:
+				back[0] = at)
+		hit += int(tin.knocks > knocks)
+		slowest = maxf(slowest, back[0])
+	_t.eq("a ball that swerves hits one that runs along", hit, 8)
+	_t.check("and it is back within three seconds", slowest <= 3.0, "%.2f s" % slowest)
 
 
 func _twenty_knocks() -> void:
