@@ -53,7 +53,7 @@ float hash(float n) {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!IN_SHADOW_PASS && chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec2 p = UV;

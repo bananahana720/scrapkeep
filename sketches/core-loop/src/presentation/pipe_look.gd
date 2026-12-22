@@ -296,6 +296,7 @@ func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 			_rib(iron, path[last], others)
 		if row.has("skirt_to"):
 			for side: float in [-1.0, 1.0]:
+				bed.daylight = _daylight(_widest(path[first], side) + path[first].right * side)
 				_side_wall(bed, path[first], path[last], side, float(row["skirt_to"]), PROUD_M)
 		elif _over(others, path[first].at) or _over(others, path[last].at):
 			if first % PipeSweep.BAY == 0:

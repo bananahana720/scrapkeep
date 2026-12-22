@@ -98,7 +98,7 @@ vec3 rust_colour(float bloom, float fine) {
 }
 
 void fragment() {
-	if (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if (!IN_SHADOW_PASS && chase_cut_ridden(VERTEX, NORMAL, VIEW_MATRIX, FRAGCOORD.xy)) {
 		discard;
 	}
 	float pixel = max(length(dFdx(UV)), length(dFdy(UV)));
