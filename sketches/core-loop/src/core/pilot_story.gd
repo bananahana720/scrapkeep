@@ -954,7 +954,7 @@ const PATCH_TRAIL := {
 					"call": "Shimmed that governor with cardboard. Listen near the switchback camp."},
 			],
 			"park_sinkhole": [
-				{"site": "bore_apron", "at": [240, 150], "face": [-1, 0],
+				{"site": "bore_apron", "at": [135, 195], "face": [-1, 0],
 					"call": "Skip threw my switchboard clear across the bore apron. Still chirps."},
 				{"site": "west_cenote", "at": [-318, -205], "face": [1, 0],
 					"call": "Skip's quiet. Hear the echo by the west cenote?"},

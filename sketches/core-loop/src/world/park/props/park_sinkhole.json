@@ -1464,16 +1464,6 @@
    "near": "lava_channel_17: ferns in the cracks"
   },
   {
-   "id": "s047_lamp_wall",
-   "template": "lamp_wall",
-   "at": [
-    -131.28,
-    -384.19
-   ],
-   "yaw_deg": 14.5,
-   "near": "lava_channel_17: lamps facing the wrong way"
-  },
-  {
    "id": "s048_low_stones",
    "template": "low_stones",
    "at": [
@@ -2154,16 +2144,6 @@
    "near": "crosscut_drift: pumped dry, left parked"
   },
   {
-   "id": "s130_low_gear",
-   "template": "low_gear",
-   "at": [
-    150.8,
-    169.1
-   ],
-   "yaw_deg": -87.8,
-   "near": "east_haulage_6: dropped gear in the dust"
-  },
-  {
    "id": "s131_low_stones",
    "template": "low_stones",
    "at": [
@@ -2172,36 +2152,6 @@
    ],
    "yaw_deg": -26.0,
    "near": "main_tube_lower_5: rimstone and lichen"
-  },
-  {
-   "id": "s132_lamp_wall",
-   "template": "lamp_wall",
-   "at": [
-    118.89,
-    195.69
-   ],
-   "yaw_deg": 117.8,
-   "near": "main_tube_lower_8: lamps facing the wrong way"
-  },
-  {
-   "id": "s133_mid_tailings_cart",
-   "template": "mid_tailings_cart",
-   "at": [
-    150.0,
-    150.0
-   ],
-   "yaw_deg": -87.8,
-   "near": "east_haulage_kicker: carts of tailings left"
-  },
-  {
-   "id": "s134_mid_rimstone_pool",
-   "template": "mid_rimstone_pool",
-   "at": [
-    100.0,
-    160.0
-   ],
-   "yaw_deg": 117.8,
-   "near": "main_tube_lower_8: rimstone lips at the seep"
   },
   {
    "id": "s135_mid_skylight_garden",
@@ -2222,16 +2172,6 @@
    ],
    "yaw_deg": 157.0,
    "near": "main_tube_lower_7: ferns in the cracks"
-  },
-  {
-   "id": "s137_low_stones",
-   "template": "low_stones",
-   "at": [
-    114.7,
-    217.6
-   ],
-   "yaw_deg": -140.3,
-   "near": "main_tube_lower_9: rimstone and lichen"
   },
   {
    "id": "s138_mid_column_field",
@@ -2467,5 +2407,5 @@
  "low_ground_rows": [
   "great_room"
  ],
- "pin": 1349695500
+ "pin": 841937120
 }
