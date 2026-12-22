@@ -559,29 +559,36 @@ func _ride(row: PackedStringArray, terrain) -> String:
 	game.player.source = source
 	var goal := 1
 	var log := []
-	for frame in int(seconds * 60.0):
+	# The ball's own ticks are the clock, so a slow picture leaves a gap and never slows the ball in the notes.
+	var began := Engine.get_physics_frames()
+	var clock := 0.0
+	var pictures := 0
+	while clock < seconds:
+		var now := float(Engine.get_physics_frames() - began) / Engine.physics_ticks_per_second
+		var passed := now - clock
+		clock = now
 		var at: Vector3 = game.player.shown_position()
 		if goal < road.size() - 1 and Vector2(at.x, at.z).distance_to(road[goal]) < maxf(6.0, pace * 0.4):
 			goal += 1
 		var way := Vector3(road[goal].x - at.x, 0.0, road[goal].y - at.z).normalized()
 		var wanted := atan2(-way.x, -way.z)
-		game.camera.yaw = lerp_angle(game.camera.yaw, wanted, 0.05)
+		game.camera.yaw = lerp_angle(game.camera.yaw, wanted, 1.0 - exp(-3.0 * passed))
 		var side: Basis = game.camera.yaw_basis()
 		var speed: float = game.player.planar_velocity().length()
 		source.hold = {"move": Vector2(way.dot(side.x), -way.dot(side.z)) if speed < pace else Vector2.ZERO}
 		for cue in cues:
-			if cue[0] >= 0.0 and frame / 60.0 >= cue[0]:
+			if cue[0] >= 0.0 and clock >= cue[0]:
 				cue[0] = -1.0
 				_console(cue[1])
 		await RenderingServer.frame_post_draw
-		if frame % 2 == 0:
-			root.get_texture().get_image().save_jpg(out.path_join("%s/%04d.jpg" % [name, frame / 2]), 0.9)
-		if frame % 6 == 0:
-			log.append("%.1f s  %.1f %.1f %.1f  %.1f m/s" % [frame / 60.0, at.x, at.y, at.z, speed])
+		if clock * 30.0 >= pictures:
+			root.get_texture().get_image().save_jpg(out.path_join("%s/%04d.jpg" % [name, pictures]), 0.9)
+			log.append("%04d  %.2f s  %.1f %.1f %.1f  %.1f m/s" % [pictures, clock, at.x, at.y, at.z, speed])
+			pictures += 1
 	game.player.body().freeze = true
 	var file := FileAccess.open(out.path_join(name + ".txt"), FileAccess.WRITE)
 	file.store_string("\n".join(log))
-	return "%s: %d pictures" % [name, int(seconds * 30.0)]
+	return "%s: %d pictures" % [name, pictures]
 
 
 func _console(line: String) -> String:
