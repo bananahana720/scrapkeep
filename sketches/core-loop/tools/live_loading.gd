@@ -46,6 +46,11 @@ func _drawn() -> void:
 	_last_draw = now
 
 
+func _totals(phase: String) -> void:
+	print("LIVE_TOTAL %s canvas=%d mesh=%d surface=%d draw=%d background=%d" % [
+		phase, _pipes.x, _pipes.y, _pipes.z, _pipes.w, _specializations])
+
+
 func _press(key: Key) -> void:
 	for down in [true, false]:
 		var event := InputEventKey.new()
@@ -61,10 +66,17 @@ func _route() -> void:
 	await _press(KEY_SPACE)
 	while game.flow.state_name() != "class_select":
 		await get_tree().process_frame
+	_totals("pilot")
+	print("LIVE_PILOT ms=%d" % Time.get_ticks_msec())
 	while game.screens.prologue_showing():
 		await get_tree().create_timer(0.5).timeout
 		await _press(KEY_E)
 	await get_tree().create_timer(1.0).timeout
+	if "--plant-menu-stall" in OS.get_cmdline_user_args():
+		print("LIVE_MENU_PLANT ms=%d" % Time.get_ticks_msec())
+		OS.delay_msec(850)
+		await RenderingServer.frame_post_draw
+	_totals("pick")
 	print("LIVE_PICK ms=%d" % Time.get_ticks_msec())
 	await _press(KEY_1)
 	await _play(1)
@@ -72,6 +84,7 @@ func _route() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--live-stage="):
 			stage = int(arg.get_slice("=", 1))
+	_totals("first_park")
 	print("LIVE_CHANGE ms=%d" % Time.get_ticks_msec())
 	game.flow.enter_stage(stage, Vector3.ZERO, false)
 	await _play(stage)
@@ -79,6 +92,7 @@ func _route() -> void:
 		print("LIVE_BOSS ms=%d" % Time.get_ticks_msec())
 		game.flow.enter_boss(Vector3.ZERO)
 		await _play(stage, true)
+	_totals("before_retry")
 	print("LIVE_RETRY ms=%d" % Time.get_ticks_msec())
 	game.flow.retry_stage()
 	await RenderingServer.frame_post_draw
@@ -100,6 +114,7 @@ func _play(stage: int, boss := false) -> void:
 			await _press(KEY_1)
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	_totals("boss" if boss else "stage%d" % stage)
 	_playing_since = Time.get_ticks_usec()
 	_samples = 0
 	_worst = 0

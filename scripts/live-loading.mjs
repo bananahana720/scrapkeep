@@ -1,4 +1,4 @@
-import { coldLaunch } from "./lib/live-loading.mjs";
+import { coldLaunch, pictureGaps, pipelineTotals } from "./lib/live-loading.mjs";
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +13,7 @@ import {
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--plant-live-stall]",
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--plant-live-stall | --plant-menu-stall]",
   );
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
@@ -79,6 +79,7 @@ const spec = hardenGamescopeLaunch(
       "--live-stage=" + stage,
       ...(cold30 ? ["--cold-30"] : []),
       ...(boss ? ["--live-boss"] : []),
+      ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
     ],
   },
@@ -93,8 +94,17 @@ let output = "",
   lastMotion,
   still = 0,
   at = 0;
+const changes = [];
+const phases = [{ name: "title", at: 0, startup: true }];
+const markers = new Map([
+  ["LIVE_PILOT ms=", "pilot"], ["LIVE_PICK ms=", "launch"], ["SCRAPKEEP_FIRST_CONTROL ms=", "park"],
+  ["LIVE_CHANGE ms=", "change"], ["LIVE_ROLL stage=" + stage + " ms=", "nextPark"],
+  ["LIVE_BOSS ms=", "bossEntry"], ["LIVE_ARENA stage=", "boss"],
+  ["LIVE_RETRY ms=", "retry"], ["LIVE_RETURN ms=", "return"],
+]);
 const elapsed = () => Math.round(performance.now() - started);
 function finishCapture() {
+  if (changes.length) changes.push(elapsed());
   if (lastMotion && elapsed() - lastMotion > still) {
     still = elapsed() - lastMotion;
     at = lastMotion;
@@ -121,7 +131,7 @@ function capture(node) {
       "videorate",
       "drop-only=true",
       "!",
-      "video/x-raw,framerate=10/1",
+      "video/x-raw,framerate=20/1",
       "!",
       "videoconvertscale",
       "!",
@@ -143,7 +153,7 @@ function capture(node) {
     while (pending.length >= pixels) {
       const frame = pending.subarray(0, pixels);
       pending = pending.subarray(pixels);
-      if (!started || !output.includes("SCRAPKEEP_TITLE_INTERACTIVE")) continue;
+      if (!started || (!previous && !frame.some((v) => v > 25))) continue;
       const now = elapsed();
       if (previous) {
         let changed = 0;
@@ -153,11 +163,16 @@ function capture(node) {
             still = now - lastMotion;
             at = lastMotion;
           }
+          changes.push(now);
           firstMotion ??= now;
           lastMotion = now;
           previous = frame;
         }
-      } else previous = frame;
+      } else {
+        changes.push(now);
+        lastMotion = now;
+        previous = frame;
+      }
     }
   });
 }
@@ -167,6 +182,13 @@ for (const stream of [child.stdout, child.stderr])
     if (!started && output.includes("LIVE_START")) started = performance.now();
     const node = !video && /stream available on node ID: (\d+)/.exec(output);
     if (node) capture(node[1]);
+    if (started) {
+      for (const [key,name] of markers) {
+        if (!output.includes(key)) continue;
+        phases.push({ name, at: elapsed(), startup: name === "pilot" || name === "launch" });
+        markers.delete(key);
+      }
+    }
     if (data.includes("LIVE_DONE")) finishCapture();
   });
 const code = await new Promise((resolve) => child.on("close", resolve));
@@ -187,8 +209,14 @@ const cold = cold30 ? coldLaunch(output, control, change) : undefined;
 const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
   (m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }),
 );
+const {stillByPhase, startupStill} = pictureGaps(changes, phases);
+const compilations = pipelineTotals(output);
+writeFileSync(path.join(dir, "motion.json"),JSON.stringify({changes, phases, stillByPhase, compilations}));
 console.log({
   dir,
+  stillByPhase,
+  startupStill,
+  compilations,
   firstMotion,
   menu,
   firstControl: control,
@@ -215,6 +243,8 @@ if (
   (cold30 && !cold.passed) ||
   (warm && rolling - pick >= 3000) ||
   !(roll > change) ||
+  !compilations.stage1 ||
+  startupStill > 500 ||
   still > 1000 ||
   !(retry > 0 && title > 0) ||
   (boss && !(arena > 0)) ||

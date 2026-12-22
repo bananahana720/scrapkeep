@@ -36,3 +36,29 @@ export function coldLaunch(output, control, change) {
     passed: pipelines.draw === 0 && !longFrames.length,
   };
 }
+
+export function pictureGaps(changes, phases) {
+  const stillByPhase = {};
+  let startupStill = 0;
+  let index = 0;
+  for (let i = 1; i < changes.length; i++) {
+    const start = changes[i - 1];
+    const end = changes[i];
+    while (index + 1 < phases.length && phases[index + 1].at <= start) index++;
+    for (let j = index; j < phases.length && phases[j].at < end; j++) {
+      const { name, startup } = phases[j];
+      stillByPhase[name] = Math.max(stillByPhase[name] ?? 0, end - start);
+      if (startup) startupStill = Math.max(startupStill, end - start);
+    }
+  }
+  return { stillByPhase, startupStill };
+}
+
+export function pipelineTotals(log) {
+  const phases = {};
+  for (const [, phase, ...counts] of log.matchAll(/LIVE_TOTAL (\w+) canvas=(\d+) mesh=(\d+) surface=(\d+) draw=(\d+) background=(\d+)/g)) {
+    const [canvas, mesh, surface, draw, background] = counts.map(Number);
+    phases[phase] = { canvas, mesh, surface, draw, background, total: canvas + mesh + surface + draw + background };
+  }
+  return phases;
+}

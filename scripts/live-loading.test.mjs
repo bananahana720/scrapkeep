@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { coldLaunch } from "./lib/live-loading.mjs";
+import { coldLaunch, pictureGaps, pipelineTotals } from "./lib/live-loading.mjs";
 
 const probe = "LIVE_PIPELINES per_frame=1\nSCRAPKEEP_FIRST_CONTROL ms=1000\n";
 const frame = (end, gap, draw) =>
@@ -30,4 +30,15 @@ test("the last loading draw can share the control marker's millisecond", () => {
   const sameTick = frame(1000009, 889226, 1);
   assert.equal(coldLaunch(sameTick + probe, 1000, 31000).passed, true);
   assert.equal(coldLaunch(probe + sameTick, 1000, 31000).passed, false);
+});
+
+test("a menu freeze crossing a phase boundary cannot disappear into two short waits",()=>{
+  const phases=[{name:"title",at:0,startup:true},{name:"pilot",at:600,startup:true},{name:"park",at:1200}];
+  assert.deepEqual(pictureGaps([100,200,1050,1150,1200,2100],phases),{startupStill:850, stillByPhase:{title:850,pilot:850,park:900}});
+});
+test("pipeline snapshots are cumulative and never double count a reused material",()=>{
+  const counts="canvas=4 mesh=2 surface=11 draw=1 background=15";
+  const totals=pipelineTotals("LIVE_TOTAL pilot "+counts+"\nLIVE_TOTAL stage1 "+counts+"\n");
+  assert.equal(totals.stage1.total,33);
+  assert.deepEqual(totals.pilot,totals.stage1);
 });
