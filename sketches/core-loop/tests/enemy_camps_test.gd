@@ -576,15 +576,35 @@ func _test_surfaces_and_world2_rows() -> void:
 	w2_mi.set_surface_override_material(0, null)
 	w2_dummy.free()
 
+	# Check each face in the box frame. A centred size check misses an offset origin.
+	var ground := Vector3(8, 3, 12)
+	var yaw := 37.0
 	for k in ["burrower", "prop_crew", "drill_crew", "pit_jaw", "lamp_swarm"]:
-		var spec := EnemyCampBodies.spec_for(k)
-		var body := EnemyCampBodies.build_visual(k, false)
-		var drawn := _drawn_box(body.get_node("Model") as Node3D).size
-		var solid: Vector3 = spec["size"]
-		_t.check("W2 %s is as solid as it is drawn" % k, int(spec["world"]) == 2 and _worst(drawn - solid) < 0.3, "drawn %s solid %s" % [drawn, solid])
-		_t.check("planted: W2 %s with a box half a metre too wide is caught" % k, _worst(drawn - solid - Vector3(0.6, 0, 0)) >= 0.3)
+		var row := EnemyCampBodies.make_piece_row(k, k, ground, yaw, 60, "ram", 12, true)
+		var body := row.visual as Node3D
+		var remains := row.remains as Node3D
+		var model := body.get_node("Model") as Node3D
+		var wreck := remains.get_node("Remains") as Node3D
+		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), row.at)
+		var drawn := model.transform * _drawn_box(model)
+		var size: Vector3 = row["size"]
+		var solid := AABB(-size * 0.5, size)
+		_t.check("W2 %s solid faces match the model" % k, _fits(drawn, solid), "drawn %s solid %s" % [drawn, solid])
+		_t.check("planted: W2 %s shifted box is caught" % k, not _fits(drawn, AABB(solid.position + Vector3.BACK * 0.2, size)))
+		_t.check("planted: W2 %s wide box is caught" % k, not _fits(drawn, AABB(solid.position, size + Vector3.RIGHT * 0.6)))
+		_t.check("W2 %s model and wreck stay on the post" % k,
+			(frame * model.position).is_equal_approx(ground) and (frame * wreck.position).is_equal_approx(ground))
+		var heap := _drawn_box(wreck)
+		_t.check("W2 %s wreck touches ground and fits its height" % k,
+			heap.position.y <= 0.01 and absf(heap.end.y - EnemyCampBodies.remains_height(k)) < 0.02, str(heap))
 		_clear_test_overrides(body)
+		_clear_test_overrides(remains)
 		body.free()
+		remains.free()
+
+
+func _fits(drawn: AABB, solid: AABB) -> bool:
+	return _worst(drawn.position - solid.position) < 0.05 and _worst(drawn.end - solid.end) < 0.05
 
 
 func _worst(gap: Vector3) -> float:
