@@ -34,10 +34,12 @@ def _apply_xf(pt, cx, cy, cz, scale, hand, yaw):
     return Vector((cx + lx * cs - lz * sn, cy + ly, cz + lx * sn + lz * cs))
 
 
-def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, seed=1, segs=22, segs_f=10, sub_f=2):
+def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, seed=1,
+                       segs=22, segs_f=10, sub_f=2, post_pose=False):
     """Add one continuous collapsed worn leather work glove (hand=+1 left, hand=-1 right).
 
     Fingers point along -Z, open flared cuff faces +Z, real small left hand length ~0.23 m at scale=1.0.
+    If post_pose=True, widens palm/cuff slightly for pulling over a stave top and bends the index finger.
     """
     si_back = b._slot("glove_back")
     si_palm = b._slot("glove_palm")
@@ -58,16 +60,28 @@ def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, 
     # --- 1. Main body: continuous lofted cuff -> gathered wrist -> sagging palm -> knuckle arch ---
     # Slices: (z, half_w, half_h, center_y, gather_amp, tip_flat, x_shift)
     # Note: cuff mouth at z=+0.115 opens wide so interior is clearly visible!
-    slices = [
-        (+0.116, 0.056, 0.025, 0.024, 0.0018, 0.25, 0.000),  # open flared cuff mouth
-        (+0.095, 0.052, 0.022, 0.021, 0.0016, 0.22, 0.001),
-        (+0.072, 0.047, 0.017, 0.016, 0.0022, 0.18, 0.001),
-        (+0.050, 0.042, 0.014, 0.013, 0.0028, 0.12, 0.000),  # pinched gathered wrist crease
-        (+0.028, 0.046, 0.015, 0.014, 0.0010, 0.15, 0.000),
-        (+0.004, 0.049, 0.016, 0.014, 0.0008, 0.16, -0.001),  # wide palm swell
-        (-0.018, 0.048, 0.014, 0.013, 0.0012, 0.18, -0.001),  # knuckle ridge
-        (-0.030, 0.044, 0.009, 0.009, 0.0005, 0.10, -0.001),  # web base into fingers
-    ]
+    if post_pose:
+        slices = [
+            (+0.116, 0.056, 0.036, 0.034, 0.0018, 0.25, 0.000),  # wide open cuff around stave
+            (+0.095, 0.052, 0.034, 0.032, 0.0016, 0.22, 0.001),
+            (+0.072, 0.047, 0.031, 0.030, 0.0022, 0.18, 0.001),
+            (+0.050, 0.045, 0.029, 0.029, 0.0026, 0.12, 0.000),  # gathered wrist over stave neck
+            (+0.028, 0.049, 0.030, 0.029, 0.0010, 0.15, 0.000),
+            (+0.004, 0.051, 0.031, 0.029, 0.0008, 0.16, -0.001), # filled by stave top!
+            (-0.018, 0.048, 0.024, 0.024, 0.0012, 0.18, -0.001), # knuckle ridge
+            (-0.030, 0.044, 0.014, 0.016, 0.0005, 0.10, -0.001), # web base
+        ]
+    else:
+        slices = [
+            (+0.116, 0.056, 0.025, 0.024, 0.0018, 0.25, 0.000),  # open flared cuff mouth
+            (+0.095, 0.052, 0.022, 0.021, 0.0016, 0.22, 0.001),
+            (+0.072, 0.047, 0.017, 0.016, 0.0022, 0.18, 0.001),
+            (+0.050, 0.042, 0.014, 0.013, 0.0028, 0.12, 0.000),  # pinched gathered wrist crease
+            (+0.028, 0.046, 0.015, 0.014, 0.0010, 0.15, 0.000),
+            (+0.004, 0.049, 0.016, 0.014, 0.0008, 0.16, -0.001),  # wide palm swell
+            (-0.018, 0.048, 0.014, 0.013, 0.0012, 0.18, -0.001),  # knuckle ridge
+            (-0.030, 0.044, 0.009, 0.009, 0.0005, 0.10, -0.001),  # web base into fingers
+        ]
     segs = 22
     rings = []
     body_all = []
@@ -163,12 +177,14 @@ def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, 
     bmesh.ops.recalc_face_normals(b.bm, faces=body_all)
 
     # --- 3. Piped welt seam cord tracing the open cuff rim ---
+    cuff_ry = 0.034 if post_pose else 0.023
+    cuff_my = 0.034 if post_pose else 0.023
     cuff_pts = []
     for k in range(segs):
         a = k * math.tau / segs
         ca, sa = math.cos(a), math.sin(a)
-        y_off = sa * 0.023 * (0.55 if sa < 0 else 0.96)
-        p = _apply_xf((ca * 0.055, max(0.002, 0.023 + y_off), +0.116), cx, cy, cz, scale, hand, yaw)
+        y_off = sa * cuff_ry * (0.55 if sa < 0 else 0.96)
+        p = _apply_xf((ca * 0.055, max(0.002, cuff_my + y_off), +0.116), cx, cy, cz, scale, hand, yaw)
         cuff_pts.append((p.x, p.y, p.z))
     b.swept_tube("glove_seam", cuff_pts, radius=0.0022 * scale, segs=6, closed=True)
 
@@ -246,19 +262,33 @@ def add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=1.0, hand=1.0, yaw=0.0, 
             lp[b.uv].uv = (0.5, 0.65)
         bmesh.ops.recalc_face_normals(b.bm, faces=f_all)
 
-    # Distinct organic poses: pinky curls strongly inward, ring & middle relax down, index angled slightly out!
-    add_finger([(-0.032, 0.011, -0.020), (-0.042, 0.009, -0.048), (-0.049, 0.007, -0.072), (-0.044, 0.006, -0.088)],
-               [(0.011, 0.0085), (0.010, 0.0075), (0.0085, 0.0065), (0.0045, 0.0038)])  # pinky
-    add_finger([(-0.012, 0.013, -0.024), (-0.017, 0.010, -0.056), (-0.023, 0.007, -0.084), (-0.019, 0.006, -0.104)],
-               [(0.0125, 0.0095), (0.0115, 0.0082), (0.0095, 0.0070), (0.0050, 0.0042)])  # ring
-    add_finger([(+0.010, 0.014, -0.026), (+0.009, 0.011, -0.060), (+0.006, 0.008, -0.092), (+0.010, 0.006, -0.114)],
-               [(0.0132, 0.010), (0.0120, 0.0085), (0.010, 0.0072), (0.0052, 0.0042)])  # middle
-    add_finger([(+0.031, 0.013, -0.022), (+0.036, 0.012, -0.050), (+0.039, 0.009, -0.076), (+0.034, 0.008, -0.096)],
-               [(0.0128, 0.0096), (0.0112, 0.0080), (0.0092, 0.0068), (0.0048, 0.0040)])  # index
-
-    # --- 5. Thumb folded softly inward from inside palm wall (no exposed flat root cap!) ---
-    add_finger([(+0.024, 0.011, +0.032), (+0.050, 0.012, +0.004), (+0.050, 0.011, -0.022), (+0.036, 0.009, -0.044)],
-               [(0.0170, 0.0110), (0.0148, 0.0102), (0.0122, 0.0082), (0.0062, 0.0046)], uv_v0=0.55)
+    # Distinct organic poses: if post_pose, fingers point upward with index bent dramatically forward!
+    if post_pose:
+        fy0 = 0.022
+        add_finger([(-0.032, fy0, -0.020), (-0.044, fy0 - 0.002, -0.048), (-0.052, fy0 - 0.003, -0.072), (-0.049, fy0 - 0.004, -0.088)],
+                   [(0.0115, 0.0090), (0.0102, 0.0078), (0.0088, 0.0068), (0.0048, 0.0040)])  # pinky splayed out
+        add_finger([(-0.012, fy0 + 0.001, -0.024), (-0.018, fy0 + 0.001, -0.058), (-0.022, fy0 + 0.000, -0.088), (-0.020, fy0 - 0.001, -0.106)],
+                   [(0.0128, 0.0098), (0.0116, 0.0084), (0.0096, 0.0072), (0.0052, 0.0044)])  # ring straight up
+        add_finger([(+0.010, fy0 + 0.002, -0.026), (+0.008, fy0 + 0.003, -0.062), (+0.006, fy0 + 0.002, -0.095), (+0.009, fy0 + 0.001, -0.116)],
+                   [(0.0135, 0.0102), (0.0122, 0.0088), (0.0102, 0.0074), (0.0054, 0.0044)])  # middle tallest up
+        # INDEX FINGER BENT DISTINCTLY FORWARD (reads clearly against the sky at 15 m!)
+        add_finger([(+0.031, fy0 + 0.001, -0.022), (+0.036, fy0 + 0.014, -0.046), (+0.039, fy0 + 0.038, -0.048), (+0.038, fy0 + 0.058, -0.030)],
+                   [(0.0132, 0.0098), (0.0116, 0.0084), (0.0096, 0.0070), (0.0052, 0.0044)])
+        # Thumb flared cleanly to side so 5-digit hand silhouette pops against sky!
+        add_finger([(+0.028, fy0, +0.030), (+0.058, fy0 + 0.004, +0.006), (+0.072, fy0 + 0.006, -0.018), (+0.068, fy0 + 0.007, -0.040)],
+                   [(0.0172, 0.0115), (0.0150, 0.0104), (0.0126, 0.0086), (0.0066, 0.0050)], uv_v0=0.55)
+    else:
+        add_finger([(-0.032, 0.011, -0.020), (-0.042, 0.009, -0.048), (-0.049, 0.007, -0.072), (-0.044, 0.006, -0.088)],
+                   [(0.011, 0.0085), (0.010, 0.0075), (0.0085, 0.0065), (0.0045, 0.0038)])  # pinky
+        add_finger([(-0.012, 0.013, -0.024), (-0.017, 0.010, -0.056), (-0.023, 0.007, -0.084), (-0.019, 0.006, -0.104)],
+                   [(0.0125, 0.0095), (0.0115, 0.0082), (0.0095, 0.0070), (0.0050, 0.0042)])  # ring
+        add_finger([(+0.010, 0.014, -0.026), (+0.009, 0.011, -0.060), (+0.006, 0.008, -0.092), (+0.010, 0.006, -0.114)],
+                   [(0.0132, 0.010), (0.0120, 0.0085), (0.010, 0.0072), (0.0052, 0.0042)])  # middle
+        add_finger([(+0.031, 0.013, -0.022), (+0.036, 0.012, -0.050), (+0.039, 0.009, -0.076), (+0.034, 0.008, -0.096)],
+                   [(0.0128, 0.0096), (0.0112, 0.0080), (0.0092, 0.0068), (0.0048, 0.0040)])  # index
+        # Thumb folded softly inward from inside palm wall (no exposed flat root cap!)
+        add_finger([(+0.024, 0.011, +0.032), (+0.050, 0.012, +0.004), (+0.050, 0.011, -0.022), (+0.036, 0.009, -0.044)],
+                   [(0.0170, 0.0110), (0.0148, 0.0102), (0.0122, 0.0082), (0.0062, 0.0046)], uv_v0=0.55)
 
 
 def add_dandelion_head(bm_disc, uv_layer, col_layer, slot_idx, center_g, radius=0.019, stem_b=None, yaw=0.0):
