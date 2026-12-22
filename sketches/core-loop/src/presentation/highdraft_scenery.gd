@@ -111,6 +111,10 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	var dressed := root.get_node_or_null(NODE_NAME)
 	var world_ref = ctx.root.get("world") if ctx.root != null else null
 	var live_contraptions = world_ref.contraptions.get(stage) if world_ref != null and "contraptions" in world_ref else null
+	if dressed != null and park:
+		var rig := dressed.get_node_or_null("Presence") as Updater
+		if rig != null:
+			rig.reset_fronts(ctx.events)
 	if dressed != null and live_contraptions != null:
 		var presence := dressed.get_node_or_null("Presence")
 		if presence != null:
@@ -1296,14 +1300,14 @@ static func _crown_secrets_and_trace(parent: Node3D, state: Node, map, ground: C
 			break
 	if not has_bowl:
 		return
-	_build_deaf_needle(parent, map, ground)
+	_build_deaf_needle(parent, state, map, ground)
 	_build_under_edge_ledge(parent, state, map, ground)
 	_build_storm_shelter(parent, state, map, ground)
 	_build_runner_trace(parent, map, ground)
 
 
 # Secret 1: The Deaf Needle (54, -500) — silent leaning hollow needle with cracked amber seam.
-static func _build_deaf_needle(parent: Node3D, map, ground: Callable) -> void:
+static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Callable) -> void:
 	var at := Vector2(54.0, -500.0)
 	var by: float = _height(ground, map, at.x, at.y)
 	var holder := Node3D.new()
@@ -1318,7 +1322,8 @@ static func _build_deaf_needle(parent: Node3D, map, ground: Callable) -> void:
 		for m in sc.find_children("*", "GeometryInstance3D", true, false):
 			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(sc)
-	# Cracked hollow seam rising cleanly above the find crate (distinct from blue flickering live needles).
+	state.fronts[at] = holder
+	# A warm split distinguishes the silent mast from the blue live ones.
 	var seam := MeshInstance3D.new()
 	seam.name = "HollowCrackSeam"
 	var sm := BoxMesh.new()
@@ -1338,6 +1343,13 @@ static func _build_deaf_needle(parent: Node3D, map, ground: Callable) -> void:
 
 # Secret 2: Ledge Under the Edge (-20, -338) — blinking radio lamp visible beneath thrower 1's arc.
 static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Callable) -> void:
+	# The shelf hangs out of reach. Its relay on the lip takes the hit.
+	var at := Vector2(-20, -326)
+	var relay := (load(HD_DIR + "crown_meter_cabinet.glb") as PackedScene).instantiate() as Node3D
+	relay.name = "LedgeReceiver"
+	relay.position = Vector3(at.x, _height(ground, map, at.x, at.y) - 0.25, at.y)
+	parent.add_child(relay)
+	state.fronts[at] = relay
 	var lip_y: float = _height(ground, map, -20.0, -329.0)
 	var shelf_pos := Vector3(-20.0, lip_y - 11.5, -338.0)
 	var holder := Node3D.new()
@@ -1401,6 +1413,7 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	mount.add_child(lamp)
 	# Two suspension cables tying shelf to the Yard south lip.
 	var cables: Array[Transform3D] = [
+		_rope_xf(Vector3(0.0, 2.0, 0.0), relay.position - shelf_pos + Vector3.UP * 1.6, 0.1),
 		_rope_xf(Vector3(-3.8, 0.4, 2.8), Vector3(-3.8, 12.2, 8.8), 0.18),
 		_rope_xf(Vector3(3.8, 0.4, 2.8), Vector3(3.8, 12.2, 8.8), 0.18),
 	]
@@ -1420,9 +1433,10 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	var holder := Node3D.new()
 	holder.name = "SecretStormShelter"
 	var to_spire := Vector2(-at.x, 470.0 - at.y).normalized()
-	# Seat the hinged banging door proud (+7.2 m) on the spire-facing front of the shelter box so it reads from the summit bowl.
-	var front := at + to_spire * 7.2
-	holder.position = Vector3(front.x, by - 0.35, front.y)
+	# The recess extends 2.8 m behind the door. Centre it on the solid.
+	var front := at + to_spire * 1.4
+	holder.position = Vector3(front.x, by - 0.25, front.y)
+	state.fronts[at] = holder
 	holder.rotation.y = atan2(to_spire.x, to_spire.y)
 	parent.add_child(holder)
 	var frame_mat := StandardMaterial3D.new()
@@ -2349,6 +2363,7 @@ class Updater extends Node3D:
 	var sky: Node3D
 	var net: MeshInstance3D
 	var valley_root: Node3D
+	var fronts: Dictionary[Vector2, Node3D] = {}
 	var secret_lamp_mat: StandardMaterial3D
 	var shelter_hinge: Node3D
 	var shelter_clank: AudioStreamPlayer3D
@@ -2356,6 +2371,20 @@ class Updater extends Node3D:
 	var _shelter_was_closed := false
 	var _contraptions: Node
 	var _on_built: Callable
+
+	func reset_fronts(events) -> void:
+		if fronts.is_empty():
+			return
+		for front: Node3D in fronts.values():
+			front.show()
+		if not events.world_fact.is_connected(_open_front):
+			events.world_fact.connect(_open_front)
+
+	func _open_front(kind: String, at: Vector3) -> void:
+		if kind == "wall_crumbled" and is_visible_in_tree():
+			var front := fronts.get(Vector2(at.x, at.z)) as Node3D
+			if front != null:
+				front.hide()
 
 	func attach_contraptions(c: Node, handler: Callable) -> void:
 		if c == _contraptions and is_instance_valid(_contraptions):
@@ -2413,7 +2442,7 @@ class Updater extends Node3D:
 		if secret_lamp_mat != null:
 			var pulse := 0.15 if fposmod(_secret_t, 1.1) > 0.42 else 1.0
 			FlashGuard.set_emission(secret_lamp_mat, 0.85, 4.4 * pulse)
-		if shelter_hinge != null:
+		if shelter_hinge != null and shelter_hinge.is_visible_in_tree():
 			var gust := sin(_secret_t * 2.1) * 0.55 + sin(_secret_t * 5.3) * 0.22
 			var angle := clampf(gust, -0.05, 1.05)
 			shelter_hinge.rotation.y = -angle

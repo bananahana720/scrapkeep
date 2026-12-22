@@ -37,9 +37,25 @@ func _run() -> void:
 	elif T.plant_active("--route"):
 		await _raft()
 	else:
+		_check_fronts()
 		await _groups()
 	g.free()
 	quit(t.verdict())
+
+
+func _check_fronts() -> void:
+	for id in ["crown_meander_seep", "crown_apron_radio", "highdraft_storm_bunker"]:
+		var sites: Array = g.world.activities.sites.filter(func(s): return s.row_id == id)
+		t.check(id + " has no duplicate loot box", not g.world.interact.devices.any(
+			func(d): return is_instance_valid(d) and d.id == "find_" + id))
+		if not t.check(id + " has one breakable front", sites.size() == 1):
+			continue
+		var site = sites[0]
+		t.check(id + " is its own clue", site.get_meta("front", "") == "own"
+			and not site.view.visible and not site.view.ring.visible
+			and site.find_child("CacheShell", true, false) == null)
+		t.check(id + " holds back the log until the break", site.wall.name == "FrontWall"
+			and not site.get_node("FrontBoardMount").visible)
 
 
 class Target extends Node3D:

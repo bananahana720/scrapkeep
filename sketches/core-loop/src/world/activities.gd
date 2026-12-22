@@ -726,6 +726,10 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 		for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
 			out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
 		var finds := Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"]))
+		var world_seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
+		for spot in Secrets.find_sites(_graph_map, world_seed, Secrets.WORLD_FINDS):
+			if spot.has("front"):
+				finds.append(spot)
 		finds.append_array(_wire_sites())
 		for spec in finds:
 			out.append({"kind": "find", "id": spec.id, "at": spec.at, "spec": spec})
@@ -1365,7 +1369,7 @@ func _greybox_cache(s: Site) -> void:
 
 func _dress_find(s: Site) -> void:
 	var id := s.row_id
-	var f: Dictionary = Secrets.FINDS[id] if Secrets.FINDS.has(id) else PilotStory.PATCH_TRAIL[id]
+	var f: Dictionary = PilotStory.PATCH_TRAIL[id] if PilotStory.PATCH_TRAIL.has(id) else Secrets.find_entry(id)
 	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * WALL_DEPTH, ctx):
 		s.name = "Find_" + id
 		_wall_body(s, Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT + WALL_SINK, FindKit.BENCH_DEPTH),
@@ -1376,6 +1380,11 @@ func _dress_find(s: Site) -> void:
 	s.view.finish()
 	if f.has("codex") and ctx.get("codex") != null:
 		ctx.codex.declare(f.codex)
+	if s.get_meta("front", "") == SecretFronts.OWN:
+		if f.kind == "radio":
+			s.wall.add_child(_find_sound("find_radio", Secrets.RADIO_HEAR_M))
+		_range_tree(s, SITE_VIEW_END_M, s.view)
+		return
 	match f.kind:
 		"wire":
 			_radio_tell(s, "find_patch")
@@ -1471,8 +1480,9 @@ func _hang_room_log(s: Site, room_id: String) -> void:
 	var room: Dictionary = Secrets.room_by_id(room_id)
 	_hang_board(s, "Secret_" + room_id, String(room["name"]), String(room["log"]))
 	s.set_meta("room", room_id)
-	_chalk_tally(s.wall)
-	_hang_glove(s)
+	if s.get_meta("front", "") != SecretFronts.OWN:
+		_chalk_tally(s.wall)
+		_hang_glove(s)
 	_range_tree(s, SITE_VIEW_END_M, s.view)
 
 
@@ -2790,7 +2800,7 @@ func _found(s: Site) -> void:
 	WorldFx.fire("secret_found", s.pedestal + Vector3.UP)
 	var wire := PilotStory.is_wire(s.row_id)
 	if ctx.get("codex") != null:
-		ctx.codex.mark_discovered(s.row_id if wire else Secrets.FINDS[s.row_id].codex.id, s.pedestal)
+		ctx.codex.mark_discovered(s.row_id if wire else Secrets.find_entry(s.row_id).codex.id, s.pedestal)
 	if wire:
 		ctx.events.world_fact.emit(s.row_id, s.pedestal)
 

@@ -38,6 +38,7 @@ const STAGE_ROOMS := {
 		"log": "Bore log, deep shift: cut an alcove into the west cenote wall to cool the lamps. Left two chalk marks and a spare lamp wick.",
 	},
 	"highdraft_storm_bunker": {
+		"front": "own", "size": [4.6, 5.4, 2.8], "face": [-112, -50],
 		"world": 3, "map": "park_crown", "site": "crown_bowl", "at": [112, 520], "skill": "grapple",
 		"name": "Crown Storm Bunker",
 		"log": "Wind watch: storm shelter bolted under the crown apron when the anemometer snapped. Door latch still holds. Somebody left the thermos capped.",
@@ -192,6 +193,8 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 		if r["map"] == map_id:
 			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
+			if r.has("face"):
+				row["face"] = Vector2(r.face[0], r.face[1]).normalized()
 			if r.has("front"):
 				row["front"] = String(r["front"])
 			if r.has("size"):
@@ -210,6 +213,8 @@ static func stage_room_sites(map_id: String, profile, sitting := false) -> Array
 		if r["map"] == map_id:
 			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
+			if r.has("face"):
+				row["face"] = Vector2(r.face[0], r.face[1]).normalized()
 			if r.has("front"):
 				row["front"] = String(r["front"])
 			if r.has("size"):

@@ -193,6 +193,7 @@ const WORLD_FINDS := {
 			"text": "The roost watch bricked their spare storm wireless into the mooring anchorage."},
 	},
 	"crown_meander_seep": {
+		"front": "own", "size": [3.04, 5.0, 3.04],
 		"world": 3, "map": "park_crown", "kind": "crack",
 		"spots": [{"site": "landing", "at": [54, -500], "face": [-1, 0]}],
 		"name": "The Deaf Needle",
@@ -203,6 +204,7 @@ const WORLD_FINDS := {
 			"text": "Before the wind dried the Crown, storm crews cached spare rigging inside a hollow needle that never hums."},
 	},
 	"crown_apron_radio": {
+		"front": "own", "size": [1.42, 3.03, 0.98],
 		"world": 3, "map": "park_crown", "kind": "radio",
 		"spots": [{"site": "yard", "at": [-20, -326], "face": [0, 1]}],
 		"name": "Ledge Under the Edge",
