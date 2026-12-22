@@ -303,12 +303,22 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 
 	for id in rows:
 		_park_row(out, id, rows[id], homes, routes, events)
+	var has_needles := false
 	for id in events:
 		_event_row(out, id, events[id], rows, homes, routes, activities)
+		var event: Dictionary = events[id]
+		if event.effect.has("needles"):
+			var points = event.effect.needles
+			if event.kind != "lightning" or not points is Array or points.is_empty() or not points.all(func(point): return _is_vec(point, 2)):
+				_add(out, id, "needles", "needles require a lightning event and a list of ground positions")
+			else:
+				has_needles = true
 	for id in homes:
 		_home_row(out, id, homes[id], rows, ctx)
 	for id in contraptions:
 		var row: Dictionary = contraptions[id]
+		if row.has("wants") and (row.kind != "launcher" or row.wants not in ["strike", "strike_once"] or not has_needles):
+			_add(out, id, "wants", "a strike launcher needs a lightning event with needles")
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")

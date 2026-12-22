@@ -1,5 +1,7 @@
 extends Node3D
 
+const StrikeRig := preload("res://src/world/strike_rig.gd")
+
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -671,20 +673,15 @@ func _setup_caches() -> void:
 			_cache_rules.ctx.codex.declare(d["spec"]["codex"])
 
 
-func bind_strike(strike, throwers := []) -> void:
+func bind_strike(strike) -> void:
 	_strike = strike
-	var requests := {}
-	for row in throwers:
-		requests[row.id] = row.wants
-	for l in launchers:
-		l.wants = l.spec.get("wants", requests.get(l.spec.id, ""))
 
 
 func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
 	var next := {}
 	var distance := INF
 	for l in launchers:
-		if l.wants not in ["strike", "strike_once"]:
+		if l.spec.get("wants", "") not in ["strike", "strike_once"]:
 			continue
 		if dark_only and _strike.powered(l.spec.id):
 			continue
@@ -732,6 +729,8 @@ func reset() -> void:
 		l["cycle"].rise = l["spec"].get("rise_seconds", 0.85)
 		_place_lift(l)
 	for l in launchers:
+		if l.cradle != null:
+			l.cradle.reset()
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
@@ -916,11 +915,13 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var what: String = l["cycle"].step(delta)
 		if what == "charging":
 			facts.append({"kind": "fact", "fact": "launcher_charging", "at": l["mouth"]})
-		var wants := String(l.get("wants", ""))
+		var wants := String(l.spec.get("wants", ""))
 		var powered: bool = wants.is_empty() or (_strike != null and _strike.powered(l.spec.id))
 		_needle(l["needle"], l["cycle"].gauge() if powered else 0.0)
 		if not wants.is_empty():
 			l.ring.visible = powered
+			l.cradle.light(powered)
+			l.cradle.swing(delta, ball)
 		_launcher_pose(l)
 		if not powered:
 			continue
@@ -936,6 +937,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if l["cycle"].trigger():
 			if not wants.is_empty():
 				_strike.fire(l.spec.id, wants == "strike_once")
+				l.cradle.throw_ball()
 			if hooked_launcher and kit.has_method("drop_line"):
 				kit.drop_line("ride")
 			var spec: Dictionary = l["spec"]
@@ -1741,7 +1743,14 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var style: String = spec["style"]
 	var skin_xf := Transform3D(_aim_basis(aim), mouth)
 	var skinned := false
-	if STYLE_RECIPE.get(style, "") != "" and _recipe_of(spec) == STYLE_RECIPE[style]:
+	var cradle: StrikeRig
+	if spec.has("wants"):
+		cradle = StrikeRig.new()
+		root.add_child(cradle)
+		cradle.setup(StrikeRig.CRADLE, mouth - aim * 4.0 - Vector3.UP)
+		cradle.basis = _aim_basis(-aim)
+		skinned = true
+	elif STYLE_RECIPE.get(style, "") != "" and _recipe_of(spec) == STYLE_RECIPE[style]:
 		skinned = not _skin_views(spec, _recipe_of(spec), root, skin_xf).is_empty()
 	match spec["style"]:
 		"cannon" when skinned:
@@ -1821,7 +1830,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
 	if guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
-	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
+	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "cradle": cradle, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
 		"bite_body": bite_body, "bite_collar": collar}
 
 

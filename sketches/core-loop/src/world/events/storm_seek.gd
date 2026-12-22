@@ -109,7 +109,10 @@ static func ahead(points: Array[Vector3], ball: Vector3, velocity: Vector3, retr
 			distance = d
 		if d > 60.0 or (d > 8.0 and (direction == Vector2.ZERO or direction.dot(offset) <= 0.0)):
 			continue
-		var score := absf(direction.cross(offset)) + d * 0.2
+		# A fast roller will leave a nearby shaft before the hum ends.
+		# Keep it as a fallback when no other shaft is in reach.
+		var passing := velocity.length() > 8.0 and d <= 8.0
+		var score := absf(direction.cross(offset)) + d * 0.2 + (80.0 if passing else 0.0)
 		if score < rank:
 			best = point
 			rank = score

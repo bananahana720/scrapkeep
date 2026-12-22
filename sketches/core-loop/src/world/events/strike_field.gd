@@ -4,7 +4,7 @@ const Strike := preload("res://src/world/events/carried_strike.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
-const Rod := preload("res://assets/models/highdraft/w3_lightning_rod.glb")
+const StrikeRig := preload("res://src/world/strike_rig.gd")
 const Whine := preload("res://assets/audio/foley/zipline_whine.wav")
 
 const POP_M := 10.0
@@ -12,6 +12,12 @@ const MISS_SHARE := 0.05
 const SHOCK := 160.0
 const ARC_S := 0.36
 
+const HINGE := 0.95
+const RAM_M := 2.0
+const RAM_SPEED := 10.0
+
+var _standing := {}
+var _falling: Array[Dictionary] = []
 var carry: Strike
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
@@ -24,21 +30,20 @@ var bite_left := 0.0
 var _pops: Array[Vector3] = []
 
 
-func setup(world, needles: Array, jars := [], throwers := []) -> void:
+func setup(world, needles: Array, jars := []) -> void:
 	_world = world
 	var points: Array[Vector3] = []
 	for xz in needles:
 		var point := Vector3(xz[0], world.terrain.height(xz[0], xz[1]), xz[1])
 		points.append(point)
-		if not AppShell.headless():
-			var rod := Rod.instantiate() as Node3D
-			add_child(rod)
-			rod.global_position = point
-			rod.scale = Vector3.ONE * (Strike.HEIGHT_M / 31.5)
+		var rod := StrikeRig.new()
+		add_child(rod)
+		rod.setup(StrikeRig.NEEDLE, point)
+		_standing[point] = rod
 	carry = Strike.new(points)
 	_machines = world.contraptions.get(world.ctx.flow.stage())
 	if _machines != null:
-		_machines.bind_strike(carry, throwers)
+		_machines.bind_strike(carry)
 	var events = world.ctx.events
 	events.enemy_struck.connect(_contact)
 	events.player_died.connect(release)
@@ -104,6 +109,7 @@ func _physics_process(delta: float) -> void:
 		_pops = []
 		for at in batch:
 			_burst(at)
+	_lower_rails(delta, ball)
 	var rod := carry.needle()
 	var live := carry.live()
 	var held := carry.seconds_left() > 0.0
@@ -121,7 +127,49 @@ func _physics_process(delta: float) -> void:
 	elif not live and carry.live():
 		_arc(carry.needle() + Vector3.UP * 80.0, carry.needle())
 		_crack(carry.needle())
+	_needles(ball, ctx.player.planar_velocity())
 	_sound(ball)
+
+
+func _needles(ball: Vector3, velocity: Vector3) -> void:
+	for point: Vector3 in _standing.keys():
+		var rod: StrikeRig = _standing[point]
+		rod.light(carry.live() and carry.needle() == point)
+		if velocity.length() < RAM_SPEED or ball.distance_to(point + Vector3.UP) > RAM_M:
+			continue
+		_standing.erase(point)
+		carry.fell(point)
+		var base := point + Vector3.UP * HINGE
+		var tip := base + velocity.normalized() * (Strike.HEIGHT_M - HINGE)
+		tip.y = _world.terrain.height(tip.x, tip.z) + HINGE
+		var along := (tip - base).normalized()
+		rod.tip(along)
+		_falling.append({"rod": rod, "from": base, "to": base + along * (Strike.HEIGHT_M - HINGE)})
+		_crack(point)
+
+
+func _lower_rails(delta: float, ball: Vector3) -> void:
+	for i in range(_falling.size() - 1, -1, -1):
+		var rail := _falling[i]
+		if not rail.rod.fall(delta):
+			continue
+		var a: Vector3 = rail.from
+		var b: Vector3 = rail.to
+		# Never insert a collision shape under the ball that just toppled it.
+		if ball.distance_to(Geometry3D.get_closest_point_to_segment(ball, a, b)) < 2.5:
+			continue
+		var body := StaticBody3D.new()
+		var collider := CollisionShape3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = 0.44
+		shape.height = a.distance_to(b)
+		collider.shape = shape
+		body.add_child(collider)
+		rail.rod.add_child(body)
+		body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
+		_world.ctx.events.rail_fell.emit({"id": "needle_%d_%d" % [a.x, a.z], "kind": "rail",
+			"from": a, "to": b, "width": 1.0, "floor": 14.0})
+		_falling.remove_at(i)
 
 
 func _miss(ctx, ball: Vector3) -> void:

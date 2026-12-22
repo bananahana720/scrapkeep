@@ -2,6 +2,8 @@ extends RefCounted
 
 const StormSeek := preload("res://src/world/events/storm_seek.gd")
 
+signal launched(id: String, source: String)
+
 const FUSE_S := 9.0
 const JUMP_S := 1.5
 const HUM_S := 1.0
@@ -39,6 +41,12 @@ func reset() -> void:
 
 func free_kites() -> void:
 	_rate = 2.0
+
+
+func fell(point: Vector3) -> void:
+	_needles.erase(point)
+	if _needle == point:
+		_needle = Vector3.INF
 
 
 func needle() -> Vector3:
@@ -120,8 +128,9 @@ func powered(id: String) -> bool:
 
 func fire(id: String, once: bool) -> void:
 	if _latched.has(id):
+		launched.emit(id, "lit")
 		return
-	spend()
+	launched.emit(id, "carry" if spend() else "storm")
 	_dry = 0.0
 	_rescue = ""
 	if once:
