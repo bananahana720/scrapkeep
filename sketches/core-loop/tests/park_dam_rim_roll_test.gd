@@ -29,8 +29,9 @@ const T := preload("res://tests/support/t.gd")
 # The walls' feet and crests (the face rises 0.3 x 32 m from the foot), from the rows in park_dam.json.
 const FOOT := {"east": 255.0, "west": -230.0, "north": -480.0, "south": 765.0}
 # North of z 150 the west wall stands nearer (canyon_wall_west), with two blind cuts let into it (slot_cut_north and
-# slot_cut_south): each span is [from z, to z, foot x], and FOOT.west holds south of them all.
-const WEST_SPANS := [[-214.0, -178.0, -107.0], [-38.0, -2.0, -107.0], [-510.0, 150.0, -50.0]]
+# slot_cut_south): each span is [from z, to z, foot x], and FOOT.west holds south of them all. A cut's back wall is one
+# 2 m cell wide, so its foot is the last grid column on the cut's floor.
+const WEST_SPANS := [[-214.0, -178.0, -106.0], [-38.0, -2.0, -106.0], [-510.0, 150.0, -50.0]]
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
 # How far past a foot a held ball's centre may reach: it rests in the crease within its radius (0.03 to 0.52 m in the
