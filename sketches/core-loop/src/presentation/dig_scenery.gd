@@ -413,8 +413,8 @@ func _ground_beds(scenery: Node3D, stage_root: Node3D) -> void:
 
 
 const NB3_W2_PBR := {
-	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 6.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
-	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 5.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
+	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
+	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 17.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
 	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 4.5, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
 	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
@@ -962,49 +962,40 @@ void fragment() {
 		warm_halo.set_shader_parameter("intensity", 0.9)
 		warm_halo.set_shader_parameter("sharpness", 3.4)
 
-		var strip_mesh := BoxMesh.new()
-		strip_mesh.size = Vector3(22.0, 0.34, 2.6)
-		var pale_stone := StandardMaterial3D.new()
-		pale_stone.albedo_color = Color("ebe0c8")
-		pale_stone.roughness = 0.86
-		pale_stone.metallic = 0.0
-		pale_stone.emission_enabled = true
-		pale_stone.emission = Color("cbb996")
-		pale_stone.emission_energy_multiplier = 0.16
-
 		var posts := MultiMesh.new()
 		var bulbs := MultiMesh.new()
 		var halos := MultiMesh.new()
-		var strips := MultiMesh.new()
-		for mm in [posts, bulbs, halos, strips]:
+		for mm in [posts, bulbs, halos]:
 			mm.transform_format = MultiMesh.TRANSFORM_3D
+		bulbs.use_custom_data = true
 		posts.mesh = post_mesh
 		posts.instance_count = lips.size() * 2
 		bulbs.mesh = bulb_mesh
 		bulbs.instance_count = lips.size() * 2
 		halos.mesh = halo_mesh
 		halos.instance_count = lips.size() * 2
-		strips.mesh = strip_mesh
-		strips.instance_count = lips.size()
 
 		var idx := 0
 		for i in lips.size():
 			var lip := lips[i]
-			strips.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(lip.x, lip.y + 0.08, lip.z - 1.25)))
 			for side: float in [-1.0, 1.0]:
 				var lx := lip.x + side * 10.0
 				var lz := lip.z - 1.25
 				var ly := sites.height(Vector2(lx, lz))
+				var bulb_pos := Vector3(lx, ly + 4.9, lz)
 				posts.set_instance_transform(idx, Transform3D(Basis.IDENTITY, Vector3(lx, ly + 1.8, lz)))
-				bulbs.set_instance_transform(idx, Transform3D(Basis.IDENTITY, Vector3(lx, ly + 4.9, lz)))
-				halos.set_instance_transform(idx, Transform3D(Basis.IDENTITY, Vector3(lx, ly + 4.9, lz)))
+				bulbs.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_pos))
+				bulbs.set_instance_custom_data(idx, Color(0.0, float(idx) * 0.37, 0.0, 1.0))
+				halos.set_instance_transform(idx, Transform3D(Basis.IDENTITY, bulb_pos))
+				if _fx != null:
+					_fx.lamp_centres.append(bulb_pos)
 				idx += 1
 
+		var bulb_mat: Material = _fx.lamp_material("glass", warm_core) if _fx != null and _fx.available else warm_core
 		for spec in [
 			["PitLipPosts", posts, iron],
-			["PitLipBulbs", bulbs, warm_core],
+			["PitLipBulbs", bulbs, bulb_mat],
 			["PitLipHalos", halos, warm_halo],
-			["PitLipEdges", strips, pale_stone],
 		]:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = spec[0]
@@ -1012,6 +1003,8 @@ void fragment() {
 			mmi.material_override = spec[2]
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			scenery.add_child(mmi)
+			if spec[0] == "PitLipBulbs" and _fx != null and _fx.available:
+				_fx.lamp_views.append(mmi)
 
 	var st: Array = sites.map.park.get("landmark", {}).get("sight_top", [])
 	if st.size() >= 3:
@@ -1221,15 +1214,11 @@ func _place_moab_arches(batches: Dictionary, sites: ParkSites) -> void:
 
 func _place_copper_benches(batches: Dictionary, sites: ParkSites) -> void:
 	var face_path := _stone("copper_vein_face.glb")
+	# Keep only the recessed sump west wall panel; standalone bench slabs read as masonry walls.
 	var benches := [
-		{"center": Vector2(0.0, 175.0), "r": 438.0, "angles": [-145.0, -110.0, -65.0, -20.0, 35.0, 145.0], "scale": 2.1},
-		{"center": Vector2(0.0, 185.0), "r": 366.0, "angles": [-155.0, -120.0, -75.0, -30.0, 20.0, 130.0], "scale": 2.0},
-		{"center": Vector2(0.0, 195.0), "r": 292.0, "angles": [-140.0, -95.0, -45.0, 5.0, 55.0, 150.0], "scale": 1.95},
-		{"center": Vector2(0.0, 205.0), "r": 218.0, "angles": [-130.0, -80.0, -25.0, 35.0, 125.0], "scale": 1.85},
 		# The sump's west wall is straight. Sample the toe, then recess the panel
 		# behind it with the patinated (+Z) face looking into the wash.
 		{"center": Vector2(-150.0, 140.0), "r": 0.0, "angles": [0.0], "scale": 1.75, "inset": 1.5},
-		{"center": Vector2(0.0, 215.0), "r": 146.0, "angles": [-35.0, 30.0, 115.0], "scale": 1.75},
 	]
 	for b in benches:
 		var c: Vector2 = b["center"]
