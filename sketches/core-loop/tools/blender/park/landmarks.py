@@ -490,10 +490,10 @@ def dam_claim(e, d1):
     """The Fleet's stencil sprayed across the upper face, bone on an oxide band, and the crew's chalk under it."""
     y0, y1 = 85.4, 95.0
     half, tris, width = dam_band()
-    face_rect(e, -half, half, y0, y1, 0.12, col("oxide"), cuts=48)
+    face_rect(e, -half, half, y0, y1, 0.025, col("oxide"), cuts=48)
     ly = y0 + (y1 - y0) * 0.19
     for t in tris:
-        e.poly([on_face(-width / 2 + x, ly + y, 0.24) for x, y in t], col("bone"), up=(0.0, 0.0, 1.0))
+        e.poly([on_face(-width / 2 + x, ly + y, 0.05) for x, y in t], col("bone"), up=(0.0, 0.0, 1.0))
     words = DAM_CHALK.rsplit(" ", 1)
     _, w0, _, k = dam_letters(words[0], 3.6, size_x=13.0)
     chalk = col("calcite")
@@ -598,7 +598,7 @@ def dam_tower(e, st, cx, cz, half, y0, y1):
         ax, az = axis
         tx, tz = -az, ax
         for side in (-1.9, 0.0, 1.9):
-            f = half - 1.0 * k + 0.05
+            f = half - 1.0 * k + 0.02
             c = (cx + ax * f + tx * side * k, deck + 2.3 * k, cz + az * f + tz * side * k)
             e.poly([(c[0] - tx * 0.55 * k, c[1] - 1.8 * k, c[2] - tz * 0.55 * k), (c[0] + tx * 0.55 * k, c[1] - 1.8 * k, c[2] + tz * 0.55 * k),
                     (c[0] + tx * 0.55 * k, c[1] + 1.8 * k, c[2] + tz * 0.55 * k), (c[0] - tx * 0.55 * k, c[1] + 1.8 * k, c[2] - tz * 0.55 * k)],
@@ -637,7 +637,7 @@ def dam_crest(e, st, col_s):
         x, z = xs[k], dam_arch_z(xs[k])
         box(e, (x - 1.3, 99.0, z - 0.1), (x + 1.3, 120.9, z + 0.25), WHITE)
         box(e, (x - 0.9, top, z - 0.55), (x + 0.9, top + 2.0, z + 0.25), WHITE)
-        back = z - thick - 0.35
+        back = z - thick + 0.3
         tube(st, (x, top + 1.2, back), (x, top + 5.6, back), 0.16, 6, col("iron"))
         box(st, (x - 0.35, top + 5.6, back - 0.35), (x + 0.35, top + 6.4, back + 0.35), col("copper"))
     for sx in (-1, 1):
@@ -723,7 +723,7 @@ def build_dam():
         for y0, y1 in zip(cy, cy[1:]):
             colm.poly([(x, y0, back), on_face(x, y0), on_face(x, y1), (x, y1, back)], col("concrete"), up=(nx, 0.0, 0.0))
     for y0, y1 in zip(ys, ys[1:]):
-        for x, nx in ((-DAM_CANYON, 1.0), (DAM_CANYON, -1.0)):
+        for x, nx in ((-DAM_CANYON, -1.0), (DAM_CANYON, 1.0)):
             e.poly([(x, y0, fz - 2.5), on_face(x, y0), on_face(x, y1), (x, y1, fz - 2.5)], WHITE, up=(nx, 0.0, 0.0))
 
     for sx in (-1, 1):
@@ -825,7 +825,7 @@ def build_dam():
     mx = dam_columns((0.0,), 14.0)
     dam_face(me, mx, [DAM_FOOT, 50.0, 72.0, DAM_LIP])
     half = dam_band()[0]
-    face_rect(me, -half, half, 85.4, 95.0, 0.2, col("oxide"), cuts=24)
+    face_rect(me, -half, half, 85.4, 95.0, 0.025, col("oxide"), cuts=24)
     face_strip(me, mx, 98.8, 100.25, -0.2, 1.7, WHITE)
     for x, sill, width in DAM_OUTLETS:
         face_block(me, x - width / 2 - 3.0, x + width / 2 + 3.0, sill + 9.0, sill + 11.6, -0.2, 3.4, WHITE)
@@ -847,6 +847,7 @@ def build_dam():
         for s in (me, far["enamel"]):
             s.ring_solid(octagon(cx_t, cz_t, 6.0, 1.9, DAM_PLATEAU), octagon(cx_t, cz_t, 6.0, 1.9, 138.0), WHITE)
             s.ring_solid(octagon(sx * 70.0, -122.0, 9.0, 2.8, 92.0), octagon(sx * 70.0, -122.0, 8.4, 2.6, 162.0), WHITE)
+        box(me, (sx * 70.0 - 2.2, 119.6, -114.0), (sx * 70.0 + 2.2, DAM_CREST + 1.2, dam_arch_z(sx * 70.0) - 9.0), WHITE)
         for s in (ms, far["steel"]):
             s.ring_solid(octagon(cx_t, cz_t, 4.6, 1.5, 138.0), octagon(cx_t, cz_t, 2.4, 0.8, DAM_TOP - 0.01), col("copper_dk"))
             s.ring_solid(octagon(sx * 70.0, -122.0, 6.0, 1.8, 162.0), octagon(sx * 70.0, -122.0, 1.6, 0.5, 172.0), col("copper_dk"))
