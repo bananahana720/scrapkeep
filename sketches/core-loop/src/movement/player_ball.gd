@@ -140,6 +140,9 @@ var _speed_bank_rest_braked := false
 var _bow_check_queued := false
 var _crushing := {}
 var _crush_left := {}
+# Bodies a solid contact has just rammed, with the seconds left in which the bow, which looks
+# again a moment later, leaves them be: one contact is one ram.
+var _rammed := {}
 var exceptions
 var _destructibles: Node = null
 var _destructibles_class := Callable()
@@ -1482,6 +1485,10 @@ func _can_bowl(body: Node3D) -> bool:
 
 
 func _step_crush_timers(delta: float) -> void:
+	for id in _rammed.keys():
+		_rammed[id] -= delta
+		if _rammed[id] <= 0.0:
+			_rammed.erase(id)
 	if _crush_left.is_empty():
 		return
 	var done: Array = []
@@ -1498,7 +1505,7 @@ func _try_crush(body: Node3D) -> void:
 	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
-	if _crushing.has(id):
+	if _crushing.has(id) or _rammed.has(id):
 		return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
@@ -2172,6 +2179,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
 		shockwave.emit(enemy.global_position, 1.0)
+		_rammed[enemy.get_instance_id()] = CRUSH_PASS
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, shove)
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
