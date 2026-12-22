@@ -40,6 +40,7 @@ static func frame(row: Dictionary) -> Dictionary:
 		"ellipse": ELLIPSES.has(String(row["stamp"])),
 		"canopy": row.get("canopy", {}),
 		"catch": row.get("catch", {}),
+		"bank": row.get("bank", {}),
 		"round_m": maxf(float(row.get("round_m", 0.0)), 0.0),
 		"end_slope": maxf(float(row.get("end_slope", 0.0)), 0.0),
 		"side_slope": float(row.get("side_slope", 0.25)),
@@ -152,7 +153,7 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var n := maxi(1, roundi(h / TERRACE_STEP_M))
 			var s := minf(1.0 - absf(2.0 * u), 1.0 - absf(2.0 * v))
 			var k := mini(n, int(floor(s * 2.0 * n)) + 1)
-			return -h * float(k) / float(n)
+			return -h * float(k) / float(n) + bank_rise(f["bank"], u * length, v * width, h * float(k) / float(n))
 		"canopy":
 			var c: Dictionary = f["canopy"]
 			var y_end := float(c.get("y_end", h))
@@ -169,6 +170,25 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var end_lift := maxf(0.0, float(c.get("end_lip_m", 0.0)) - (0.5 - u) * length) * float(c.get("end_slope", 0.0))
 			return flat + sag * across_m * across_m * sag_ramp * gate + end_lift
 	return 0.0
+
+
+# A round bank inside a pit: level out to `flat_m` from the middle, then a curve of radius `round_m` up to `slope`, then
+# on at `shelf`, the gentler slope of the corners, never above `top`, the pit's edge. Between the two gap angles (degrees from the row's across side toward its along
+# side) the floor stays level, so a way out can start there.
+static func bank_rise(bank: Dictionary, along_m: float, across_m: float, top: float) -> float:
+	if bank.is_empty():
+		return 0.0
+	var out := sqrt(along_m * along_m + across_m * across_m) - float(bank["flat_m"])
+	if out <= 0.0:
+		return 0.0
+	var radius := float(bank["round_m"])
+	var slope := float(bank["slope"])
+	var bend := radius * slope / sqrt(1.0 + slope * slope)
+	var rise := radius - sqrt(radius * radius - minf(out, bend) * minf(out, bend)) + maxf(0.0, out - bend) * float(bank["shelf"])
+	var middle := deg_to_rad((float(bank["gap_from"]) + float(bank["gap_to"])) * 0.5)
+	var half := (float(bank["gap_to"]) - float(bank["gap_from"])) * 0.5
+	var beside := absf(rad_to_deg(angle_difference(middle, atan2(along_m, across_m)))) - half
+	return minf(rise, top) * smoothstep(0.0, float(bank["gap_ease"]), beside)
 
 
 # How far a butte's side reaches in from its foot. A landing curve can name its own "side_m".

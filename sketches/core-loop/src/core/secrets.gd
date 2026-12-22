@@ -107,12 +107,12 @@ const FINDS := {
 	},
 	"flume_crew_radio": {
 		"world": 1, "map": "park_flume", "kind": "radio", "front": "barred_window", "housing": "w1_pump_hut",
-		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0], "front": "gate_boards"}],
+		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "bluff_outcrop_3", "at": [168, 347], "face": [1, 1], "front": "gate_boards"}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
 		"codex": {"id": "spillway_crew_radio", "category": "world", "name": "Requests Taken",
 			"hint": "A dance tune from inside the rock, off the canal's lines.",
-			"clue": "A tune through a cracked wall by the weir pond or in the lone rock below the canal wash + a ram at speed",
+			"clue": "A tune through a cracked wall by the weir pond or in the rock beside the round hollow by the big flume + a ram at speed",
 			"text": "The flume crew listened while they worked. Their wireless is still behind the wall, still taking requests."},
 	},
 }
