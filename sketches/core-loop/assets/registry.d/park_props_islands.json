@@ -176,7 +176,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant c LOD0 (9704 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
+    "notes": "lookout_hut variant c LOD0 (7784 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -204,7 +204,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant c LOD1 (4852 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lookout_hut variant c LOD1 (3892 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -232,7 +232,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant c LOD2 (1452 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lookout_hut variant c LOD2 (1164 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -242,12 +242,12 @@
     ],
     "max": [
      2.1094,
-     3.6371,
+     3.6305,
      2.853
     ],
     "size": [
      4.2262,
-     3.6371,
+     3.6305,
      5.7102
     ]
    }
@@ -680,7 +680,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "tram_car_parked variant c LOD0 (13316 tris): A mining tram cabin set down on sleeper blocks, wheels off, never to hang again. Deterministic; polished and baked."
+    "notes": "tram_car_parked variant c LOD0 (11396 tris): A mining tram cabin set down on sleeper blocks, wheels off, never to hang again. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -690,12 +690,12 @@
     ],
     "max": [
      3.4799,
-     4.4245,
+     4.3802,
      2.8927
     ],
     "size": [
      6.9598,
-     4.4245,
+     4.3802,
      5.7854
     ]
    }
@@ -708,7 +708,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "tram_car_parked variant c LOD1 (6658 tris): A mining tram cabin set down on sleeper blocks, wheels off, never to hang again. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tram_car_parked variant c LOD1 (5698 tris): A mining tram cabin set down on sleeper blocks, wheels off, never to hang again. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -717,13 +717,13 @@
      -2.8934
     ],
     "max": [
-     3.4805,
-     4.4244,
+     3.4842,
+     4.3798,
      2.8927
     ],
     "size": [
-     6.9605,
-     4.4244,
+     6.9642,
+     4.3798,
      5.7861
     ]
    }
@@ -736,7 +736,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "tram_car_parked variant c LOD2 (1996 tris): A mining tram cabin set down on sleeper blocks, wheels off, never to hang again. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tram_car_parked variant c LOD2 (1708 tris): A mining tram cabin set down on sleeper blocks, wheels off, never to hang again. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -745,14 +745,14 @@
      -2.893
     ],
     "max": [
-     3.4841,
-     4.4146,
-     2.8905
+     3.4801,
+     4.3843,
+     2.8876
     ],
     "size": [
-     6.9725,
-     4.4146,
-     5.7835
+     6.9685,
+     4.3843,
+     5.7806
     ]
    }
   },
@@ -829,12 +829,12 @@
      -1.0785
     ],
     "max": [
-     1.1358,
+     1.1206,
      0.6185,
      1.0026
     ],
     "size": [
-     2.2595,
+     2.2443,
      0.6185,
      2.0811
     ]
@@ -932,23 +932,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "net_bundle variant c LOD0 (1836 tris): Coiled ochre nets with cork floats and a mending needle left in the knots. Deterministic; polished and baked."
+    "notes": "net_bundle variant c LOD0 (1052 tris): Coiled ochre nets with cork floats and a mending needle left in the knots. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -0.9029,
      0,
-     -0.8648
+     -0.7948
     ],
     "max": [
      0.9029,
-     0.8493,
-     0.8648
+     0.5553,
+     0.7948
     ],
     "size": [
      1.8058,
-     0.8493,
-     1.7296
+     0.5553,
+     1.5896
     ]
    }
   },
@@ -960,23 +960,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "net_bundle variant c LOD1 (918 tris): Coiled ochre nets with cork floats and a mending needle left in the knots. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "net_bundle variant c LOD1 (526 tris): Coiled ochre nets with cork floats and a mending needle left in the knots. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -0.9029,
      0,
-     -0.8641
+     -0.7913
     ],
     "max": [
-     0.9021,
-     0.8491,
-     0.8658
+     0.8986,
+     0.5553,
+     0.7913
     ],
     "size": [
-     1.805,
-     0.8491,
-     1.7299
+     1.8015,
+     0.5553,
+     1.5826
     ]
    }
   },
@@ -988,23 +988,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "net_bundle variant c LOD2 (333 tris): Coiled ochre nets with cork floats and a mending needle left in the knots. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "net_bundle variant c LOD2 (150 tris): Coiled ochre nets with cork floats and a mending needle left in the knots. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.908,
+     -0.9004,
      0,
-     -0.8881
+     -0.8105
     ],
     "max": [
-     0.9021,
-     0.8474,
-     0.8628
+     0.8986,
+     0.5113,
+     0.8105
     ],
     "size": [
-     1.8101,
-     0.8474,
-     1.7509
+     1.799,
+     0.5113,
+     1.621
     ]
    }
   },
@@ -1100,23 +1100,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "mender_stool variant b LOD0 (2172 tris): A three-legged stool and a knot board, the net-menders' spot, still a mug on the seat. Deterministic; polished and baked."
+    "notes": "mender_stool variant b LOD0 (2004 tris): A three-legged stool and a knot board, the net-menders' spot, still a mug on the seat. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -1.3326,
      0,
-     -0.8928
+     -0.7539
     ],
     "max": [
      1.3326,
      0.8263,
-     0.8928
+     0.7539
     ],
     "size": [
      2.6652,
      0.8263,
-     1.7856
+     1.5078
     ]
    }
   },
@@ -1128,23 +1128,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "mender_stool variant b LOD1 (1086 tris): A three-legged stool and a knot board, the net-menders' spot, still a mug on the seat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mender_stool variant b LOD1 (1002 tris): A three-legged stool and a knot board, the net-menders' spot, still a mug on the seat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.3308,
      0,
-     -0.8928
+     -0.7539
     ],
     "max": [
      1.3326,
-     0.8267,
-     0.8911
+     0.8263,
+     0.7522
     ],
     "size": [
      2.6634,
-     0.8267,
-     1.7839
+     0.8263,
+     1.5061
     ]
    }
   },
@@ -1156,23 +1156,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "mender_stool variant b LOD2 (317 tris): A three-legged stool and a knot board, the net-menders' spot, still a mug on the seat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mender_stool variant b LOD2 (291 tris): A three-legged stool and a knot board, the net-menders' spot, still a mug on the seat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.3321,
      0,
-     -0.8942
+     -0.7129
     ],
     "max": [
      1.2248,
-     0.8197,
-     0.8992
+     0.8188,
+     0.7602
     ],
     "size": [
      2.5569,
-     0.8197,
-     1.7934
+     0.8188,
+     1.4731
     ]
    }
   },
@@ -1436,23 +1436,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "chart_post variant c LOD0 (1492 tris): A pine-stump signpost with the roost chart painted on its flat top, nested ledges and arrows. Deterministic; polished and baked."
+    "notes": "chart_post variant c LOD0 (1324 tris): A pine-stump signpost with the roost chart painted on its flat top, nested ledges and arrows. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7217,
+     -0.6499,
      0,
-     -0.9305
+     -0.6909
     ],
     "max": [
-     0.7217,
-     0.835,
-     0.9305
+     0.6499,
+     0.7463,
+     0.6909
     ],
     "size": [
-     1.4434,
-     0.835,
-     1.861
+     1.2998,
+     0.7463,
+     1.3818
     ]
    }
   },
@@ -1464,23 +1464,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "chart_post variant c LOD1 (746 tris): A pine-stump signpost with the roost chart painted on its flat top, nested ledges and arrows. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "chart_post variant c LOD1 (662 tris): A pine-stump signpost with the roost chart painted on its flat top, nested ledges and arrows. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7209,
+     -0.6491,
      0,
-     -0.9305
+     -0.6909
     ],
     "max": [
-     0.7217,
-     0.835,
-     0.9319
+     0.6499,
+     0.7446,
+     0.6909
     ],
     "size": [
-     1.4426,
-     0.835,
-     1.8624
+     1.299,
+     0.7446,
+     1.3818
     ]
    }
   },
@@ -1492,23 +1492,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "chart_post variant c LOD2 (217 tris): A pine-stump signpost with the roost chart painted on its flat top, nested ledges and arrows. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "chart_post variant c LOD2 (193 tris): A pine-stump signpost with the roost chart painted on its flat top, nested ledges and arrows. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7211,
+     -0.6493,
      0,
-     -0.9325
+     -0.6845
     ],
     "max": [
-     0.7123,
-     0.8295,
-     0.9384
+     0.634,
+     0.7366,
+     0.6968
     ],
     "size": [
-     1.4334,
-     0.8295,
-     1.8709
+     1.2833,
+     0.7366,
+     1.3813
     ]
    }
   },
@@ -1688,23 +1688,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "ore_trolley variant c LOD0 (2804 tris): One parked ore bin on its stub axles, no rails anywhere, ore still heaped in it. Deterministic; polished and baked."
+    "notes": "ore_trolley variant c LOD0 (2452 tris): One parked ore bin on its stub axles, no rails anywhere, ore still heaped in it. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -1.4665,
      0,
-     -1.1493
+     -0.81
     ],
     "max": [
      1.4665,
-     1.5709,
-     1.1493
+     1.5666,
+     0.81
     ],
     "size": [
      2.933,
-     1.5709,
-     2.2986
+     1.5666,
+     1.62
     ]
    }
   },
@@ -1716,23 +1716,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "ore_trolley variant c LOD1 (1402 tris): One parked ore bin on its stub axles, no rails anywhere, ore still heaped in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_trolley variant c LOD1 (1226 tris): One parked ore bin on its stub axles, no rails anywhere, ore still heaped in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.4665,
      0,
-     -1.1475
+     -0.81
     ],
     "max": [
-     1.4653,
-     1.5714,
-     1.1493
+     1.4623,
+     1.5673,
+     0.81
     ],
     "size": [
-     2.9318,
-     1.5714,
-     2.2968
+     2.9288,
+     1.5673,
+     1.62
     ]
    }
   },
@@ -1744,23 +1744,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "ore_trolley variant c LOD2 (420 tris): One parked ore bin on its stub axles, no rails anywhere, ore still heaped in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "ore_trolley variant c LOD2 (368 tris): One parked ore bin on its stub axles, no rails anywhere, ore still heaped in it. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.4498,
      0,
-     -1.1475
+     -0.81
     ],
     "max": [
-     1.4464,
-     1.5799,
-     1.1493
+     1.4589,
+     1.575,
+     0.81
     ],
     "size": [
-     2.8962,
-     1.5799,
-     2.2968
+     2.9087,
+     1.575,
+     1.62
     ]
    }
   },
@@ -1940,23 +1940,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stair_stones variant c LOD0 (2200 tris): Flat marker stones with the hikers' stair counts scratched in, worn nearly smooth. Deterministic; polished and baked."
+    "notes": "stair_stones variant c LOD0 (1128 tris): Flat marker stones with the hikers' stair counts scratched in, worn nearly smooth. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.2741,
+     -1.2846,
      0,
-     -0.6364
+     -0.6201
     ],
     "max": [
-     1.2741,
-     0.4938,
-     0.6364
+     1.2846,
+     0.1937,
+     0.6201
     ],
     "size": [
-     2.5482,
-     0.4938,
-     1.2728
+     2.5692,
+     0.1937,
+     1.2402
     ]
    }
   },
@@ -1968,23 +1968,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stair_stones variant c LOD1 (1100 tris): Flat marker stones with the hikers' stair counts scratched in, worn nearly smooth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stair_stones variant c LOD1 (564 tris): Flat marker stones with the hikers' stair counts scratched in, worn nearly smooth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2741,
+     -1.2859,
      0,
-     -0.6345
+     -0.6193
     ],
     "max": [
-     1.2725,
-     0.4931,
-     0.6364
+     1.2852,
+     0.1937,
+     0.6221
     ],
     "size": [
-     2.5466,
-     0.4931,
-     1.2709
+     2.5711,
+     0.1937,
+     1.2414
     ]
    }
   },
@@ -1996,23 +1996,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stair_stones variant c LOD2 (324 tris): Flat marker stones with the hikers' stair counts scratched in, worn nearly smooth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stair_stones variant c LOD2 (162 tris): Flat marker stones with the hikers' stair counts scratched in, worn nearly smooth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2683,
+     -1.2892,
      0,
-     -0.6345
+     -0.6141
     ],
     "max": [
-     1.2724,
-     0.4928,
-     0.6326
+     1.289,
+     0.1946,
+     0.6209
     ],
     "size": [
-     2.5407,
-     0.4928,
-     1.2671
+     2.5782,
+     0.1946,
+     1.235
     ]
    }
   },
@@ -3368,21 +3368,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD0 (960 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
+    "notes": "patch_bolt variant c LOD0 (652 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7807,
+     -0.7776,
      0,
      -0.709
     ],
     "max": [
-     0.7807,
+     0.7776,
      0.3952,
      0.709
     ],
     "size": [
-     1.5614,
+     1.5552,
      0.3952,
      1.418
     ]
@@ -3396,22 +3396,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD1 (480 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant c LOD1 (326 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7788,
+     -0.7776,
      0,
      -0.7134
     ],
     "max": [
-     0.7784,
-     0.3952,
+     0.7753,
+     0.4031,
      0.704
     ],
     "size": [
-     1.5572,
-     0.3952,
+     1.5529,
+     0.4031,
      1.4174
     ]
    }
@@ -3424,22 +3424,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD2 (133 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant c LOD2 (94 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7788,
+     -0.7898,
      0,
      -0.714
     ],
     "max": [
-     0.7757,
-     0.4032,
+     0.7949,
+     0.3781,
      0.7012
     ],
     "size": [
-     1.5545,
-     0.4032,
+     1.5847,
+     0.3781,
      1.4152
     ]
    }
@@ -3620,23 +3620,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD0 (848 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "notes": "stone_scatter variant c LOD0 (352 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.2436,
+     -1.2028,
      0,
-     -0.993
+     -0.954
     ],
     "max": [
-     1.2436,
-     0.7581,
-     0.993
+     1.2028,
+     0.366,
+     0.954
     ],
     "size": [
-     2.4872,
-     0.7581,
-     1.986
+     2.4056,
+     0.366,
+     1.908
     ]
    }
   },
@@ -3648,23 +3648,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD1 (424 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant c LOD1 (176 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2436,
+     -1.2109,
      0,
-     -0.9912
+     -0.954
     ],
     "max": [
-     1.2418,
-     0.7574,
-     0.993
+     1.2028,
+     0.341,
+     0.9469
     ],
     "size": [
-     2.4854,
-     0.7574,
-     1.9842
+     2.4137,
+     0.341,
+     1.9009
     ]
    }
   },
@@ -3676,23 +3676,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD2 (119 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant c LOD2 (64 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2451,
+     -1.2043,
      0,
-     -0.9912
+     -0.9568
     ],
     "max": [
-     1.2418,
-     0.7407,
-     0.9894
+     1.2045,
+     0.3375,
+     0.9503
     ],
     "size": [
-     2.4869,
-     0.7407,
-     1.9806
+     2.4088,
+     0.3375,
+     1.9071
     ]
    }
   }

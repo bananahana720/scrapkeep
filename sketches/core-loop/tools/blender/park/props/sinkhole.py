@@ -122,7 +122,6 @@ def pump_engine(p, v, rng):
         p.ico(1.2, (2.6, -1.9, 0.6), C["canvas_dark"], scale=(1.8, 1.2, 0.35), rot=(0, 0, 0.5), subdiv=0, style="soft")
         p.rod((-0.2, -2.0, 0.65), (1.4, -1.9, 0.62), 0.11, C["rust"], segs=8)
         p.box((1.3, 0.5, 0.05), (-1.2, -1.2, 0.53), mix(C["concrete_light"], C["soil"], 0.5), style="flat")
-        fern_tuft(p, rng, (-3.9, -1.3, 0.0), 7, 1.6, FERN, 0.4)
 
 
 @K.kind("lamp_rack", hero=True, tags=["machine", "sign"],
@@ -156,7 +155,6 @@ def lamp_rack(p, v, rng):
     mug(p, (2.4, -0.8, 0.35))
     if run:
         p.box((1.6, 0.9, 0.12), (-2.2, -1.3, 0.1), C["timber_grey"], rot=(0.1, 0, 0.6))
-        fern_tuft(p, rng, (3.4, -1.0, 0.0), 6, 1.4, FERN_D, 0.4)
 
 
 @K.kind("gallery_collapse", hero=True, tags=["machine"],
@@ -193,7 +191,6 @@ def gallery_collapse(p, v, rng):
     p.ico(0.5, (2.8, -1.2, 0.4), C["canvas_dark"], scale=(1.2, 1.0, 0.5), subdiv=0, style="soft")
     p.cyl(0.25, 0.5, (3.4, -1.8, 0.28), C["iron_light"], segs=10, r2=0.2, style="hard_smooth")
     if full:
-        fern_tuft(p, rng, (-0.5, 1.7, 0.4), 8, 1.5, FERN, 0.4)
         p.ico(0.8, (1.8, 0.2, 0.9), LICHEN, scale=(1.6, 1.2, 0.3), subdiv=0, style="soft")
     else:
         p.ico(0.6, (0.2, 1.4, 0.7), LICHEN, scale=(1.4, 1.0, 0.25), subdiv=0, style="soft")
@@ -221,7 +218,6 @@ def echo_horn(p, v, rng):
         p.cyl(0.55, 1.4, (0.9, 1.5, 0.6), STEEL, segs=14, r2=0.25, rot=(FLAT, 0.0, 0.4), style="hard_smooth", jit=0.03)
         p.torus(0.57, 0.08, (1.1, 2.1, 0.62), C["bone"], rot=(FLAT, 0, 0.4), major=14, minor=5)
         p.cyl(0.22, 0.4, (0.4, 0.8, 0.5), STEEL_D, segs=10, rot=(FLAT, 0, 0.4), style="hard_smooth")
-        fern_tuft(p, rng, (-1.0, 1.2, 0.0), 6, 1.0, FERN_D, 0.4)
     p.ico(0.3, (-0.9, -0.9, 0.5), C["canvas"], scale=(1.1, 0.9, 0.55), subdiv=0, style="soft")
 
 
@@ -252,7 +248,6 @@ def tin_cart(p, v, rng):
         for k in range(3):
             p.box((0.04, 0.02, 0.2), (1.12 + k * 0.08, -0.49, 1.3), C["charcoal"], style="fine")
         if over:
-            fern_tuft(p, rng, (0, 0, 1.2), 6, 0.7, FERN, 0.4)
             p.ico(0.55, (-1.2, 0.6, 0.35), LICHEN, scale=(1.4, 1.0, 0.4), subdiv=0, style="soft")
         else:
             p.cyl(0.2, 0.34, (1.8, 0.8, 0.17), C["iron_light"], segs=6, r2=0.23, style="hard")
@@ -302,8 +297,6 @@ def granary_jars(p, v, rng):
             p.ico(r * 0.2, (x + s * r * 0.95, y, r * 1.5), shade(col, 0.9), subdiv=0, style="flat")
     if v == "a":
         p.ico(0.3, (-0.2, -0.6, 0.12), LICHEN, scale=(1.3, 1.0, 0.3), subdiv=0, style="soft")
-    if v == "c":
-        fern_tuft(p, rng, (-1.4, -0.3, 0.0), 6, 0.8, FERN_D, 0.4)
     p.box((0.3, 0.22, 0.16), (1.0, -0.7, 0.08), col, rot=(0, 0, 0.7), style="hard_smooth")
 
 
@@ -449,7 +442,6 @@ def coat_hooks(p, v, rng):
         p.box((0.52, 0.14, 0.08), (-0.72, -0.34, 0.06), shade(C["canvas_dark"], 0.85), rot=(0, 0, 0.85), style="soft")
         p.box((0.46, 0.13, 0.07), (-0.28, -0.84, 0.06), shade(C["canvas_dark"], 0.85), rot=(0, 0, 0.12), style="soft")
         lamp(p, (0.32, -0.88, 0.0), 2.4, s=0.8, sg=8)
-        fern_tuft(p, rng, (-0.9, 0.4, 0.0), 6, 0.8, FERN, 0.4)
 
 
 @K.kind("hose_reel", hero=False, tags=["machine"], polish_opts={"detail": 1},
@@ -569,8 +561,10 @@ def mist_rings(p, v, rng):
             a = 1.1 + k * 1.4
             p.ico(0.22, (2.2 * math.cos(a), 2.2 * math.sin(a), 0.14), tint(LIME, rng, 0.1), scale=(1.2, 1, 0.7), subdiv=0, style="round")
     else:
-        fern_tuft(p, rng, (-1.3, 0.9, 0.0), 7, 0.9, FERN, 0.4)
         p.box((0.9, 0.5, 0.22), (1.3, -1.7, 0.12), LIME_D, rot=(0, 0.1, 0.8), style="hard_smooth")
+
+# Their coarse levels lose the scraps the collapse leaves in the air.
+K.closed_lods |= {"granary_jars", "lamp_rack"}
 
 
 if __name__ == "__main__":
