@@ -28,6 +28,7 @@ const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
+const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -110,6 +111,7 @@ var cinder_heat := CinderHeat.new()
 var _on_cinder := false
 var _director_scan_tick := 0
 var _director_alive_cached := -1
+var crown_works: CrownWorks
 var _home_alive := {}
 var _home_enemy_map := {}
 var _home_alive_scans := 0
@@ -443,8 +445,10 @@ func _host_destructibles(map) -> void:
 		return
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
-	pieces.build({"destructible_rows": rows}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
+	var plain := rows.filter(func(row): return row.get("family") != "lacing_peg")
+	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
+	crown_works = CrownWorks.install(rows, pieces, self, ParkTerrain.draw_regions)
 	# A replay must add these visuals before the first pickup, even on a busy frame.
 	if not Terrain.worker_builds() and ctx.dev:
 		pieces.finish_build()
@@ -522,6 +526,8 @@ func _on_camp_broken(home_id: String, at: Vector3) -> void:
 		stops_kind = bool(home.get("stops_kind", false))
 		enemy_kind = String(home.get("enemy", ""))
 		director.break_home(home_id)
+	if crown_works != null:
+		crown_works.camp_broken(home_id)
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if is_inside_tree():
 		for enemy in get_tree().get_nodes_in_group("enemy"):
@@ -591,6 +597,7 @@ func _untrack_home_enemy_id(eid: int) -> void:
 
 
 func _release_destructibles(immediate := false) -> void:
+	crown_works = null
 	if ctx == null or ctx.get("destructibles") == null:
 		return
 	var pieces: Node = ctx.get("destructibles")
@@ -776,6 +783,8 @@ func _physics_process(delta: float) -> void:
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
+	if crown_works != null:
+		crown_works.step(delta)
 	var riding: bool = ride != null or launch.flying()
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)

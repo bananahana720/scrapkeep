@@ -704,111 +704,11 @@
   }
  ],
  "home_rows": [
-  {
-   "id": "mast_cutters",
-   "enemy": "line_cutter",
-   "site": "landing",
-   "landform": "sky_island",
-   "advantage": "Cutters work the east rigging on the Landing sheet while the storm wakes the middle row of needles.",
-   "counter": "Ram them off the edge into cloud, or carry a live strike through the crew on your way to the first thrower.",
-   "reinforce": {
-    "from_tier": 1,
-    "every_s": 30.0,
-    "max_alive": 3,
-    "pack": "crown_cut"
-   },
-   "break": {
-    "by": "ram",
-    "hp": 130.0,
-    "scrap": 30
-   },
-   "stops_kind": true,
-   "dormant": false
-  },
-  {
-   "id": "alcove_anchor_crew",
-   "enemy": "ballast_heavy",
-   "site": "yard",
-   "landform": "sky_island",
-   "advantage": "Mooring winch crew holds the Needle Yard west side above the undone lacing.",
-   "counter": "Break the winch to clear the side drop to the Kite Raft, or carry a strike right into them.",
-   "reinforce": {
-    "from_tier": 1,
-    "every_s": 40.0,
-    "max_alive": 2,
-    "pack": "crown_anchor"
-   },
-   "break": {
-    "by": "slam",
-    "hp": 150.0,
-    "scrap": 35
-   },
-   "stops_kind": false,
-   "dormant": false
-  },
-  {
-   "id": "needle_kites",
-   "enemy": "kite_drone",
-   "site": "kite_raft",
-   "landform": "sky_island",
-   "advantage": "Storm kites on the Kite Raft steal strikes before they can hit the main terraces.",
-   "counter": "Drop off the Yard's west edge onto the raft, break the winch, and ride the raft cable back to Drum Terrace.",
-   "reinforce": {
-    "from_tier": 1,
-    "every_s": 25.0,
-    "max_alive": 4,
-    "pack": "crown_kites"
-   },
-   "break": {
-    "by": "damage",
-    "hp": 170.0,
-    "scrap": 30
-   },
-   "stops_kind": true,
-   "dormant": false
-  },
-  {
-   "id": "gauntlet_anchor_crew",
-   "enemy": "ballast_heavy",
-   "site": "drum",
-   "landform": "sky_island",
-   "advantage": "Ballast crew anchors the east side of the Drum Terrace near the Meter House.",
-   "counter": "Drive through at speed to knock them off the terrace edge or discharge a carried strike.",
-   "reinforce": {
-    "from_tier": 0,
-    "every_s": 35.0,
-    "max_alive": 3,
-    "pack": "crown_anchor"
-   },
-   "break": {
-    "by": "slam",
-    "hp": 150.0,
-    "scrap": 35
-   },
-   "stops_kind": true,
-   "dormant": false
-  },
-  {
-   "id": "dropship_cutters",
-   "enemy": "line_cutter",
-   "site": "drum",
-   "landform": "sky_island",
-   "advantage": "The dropship's deck lands on the Drum Terrace ahead of the final thrower.",
-   "counter": "Carry the strike past them into the thrower, or use the ship ramp to cross the terrace at speed.",
-   "reinforce": {
-    "from_tier": 2,
-    "every_s": 30.0,
-    "max_alive": 3,
-    "pack": "crown_cut"
-   },
-   "break": {
-    "by": "smash",
-    "hp": 160.0,
-    "scrap": 40
-   },
-   "stops_kind": false,
-   "dormant": true
-  }
+  {"id": "mast_cutters", "enemy": "line_cutter", "site": "landing", "landform": "sky_island", "advantage": "Cutters work the east rigging on the Landing sheet while the storm wakes the middle row of needles.", "counter": "Ram them off the edge into cloud, or carry a live strike through the crew on your way to the first thrower.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_cut"}, "break": {"by": "ram", "hp": 130.0, "scrap": 30}, "stops_kind": true, "dormant": false},
+  {"id": "alcove_anchor_crew", "enemy": "anchor_crew", "site": "yard", "landform": "sky_island", "advantage": "Mooring winch crew holds the Needle Yard west side above the undone lacing.", "counter": "Ram the capstan or cut all four ties to lower the west corner onto the ledge.", "reinforce": {"from_tier": 1, "every_s": 40.0, "max_alive": 2, "pack": "crown_anchor"}, "break": {"by": "ram", "hp": 75, "scrap": 35}, "stops_kind": true, "dormant": false, "post": {"at": [-55, -172], "yaw_deg": 90}},
+  {"id": "needle_kites", "enemy": "kite_drone", "site": "kite_raft", "landform": "sky_island", "advantage": "Storm kites on the Kite Raft steal strikes before they can hit the main terraces.", "counter": "Drop off the Yard's west edge onto the raft, break the winch, and ride the raft cable back to Drum Terrace.", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 4, "pack": "crown_kites"}, "break": {"by": "damage", "hp": 170.0, "scrap": 30}, "stops_kind": true, "dormant": false},
+  {"id": "gauntlet_anchor_crew", "enemy": "ballast_heavy", "site": "drum", "landform": "sky_island", "advantage": "Ballast crew anchors the east side of the Drum Terrace near the Meter House.", "counter": "Drive through at speed to knock them off the terrace edge or discharge a carried strike.", "reinforce": {"from_tier": 0, "every_s": 35.0, "max_alive": 3, "pack": "crown_anchor"}, "break": {"by": "slam", "hp": 150.0, "scrap": 35}, "stops_kind": true, "dormant": false},
+  {"id": "dropship_cutters", "enemy": "line_cutter", "site": "drum", "landform": "sky_island", "advantage": "The dropship's deck lands on the Drum Terrace ahead of the final thrower.", "counter": "Carry the strike past them into the thrower, or use the ship ramp to cross the terrace at speed.", "reinforce": {"from_tier": 2, "every_s": 30.0, "max_alive": 3, "pack": "crown_cut"}, "break": {"by": "smash", "hp": 160.0, "scrap": 40}, "stops_kind": false, "dormant": true}
  ],
  "contraption_rows": [
   {
@@ -1044,5 +944,10 @@
   }
  ],
  "survival_rows": [],
- "destructible_rows": []
+ "destructible_rows": [
+  {"id": "yard_peg_1", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -198], "size": [1.6, 2.5, 1.6], "sheet": {"home": "alcove_anchor_crew", "hinge": [-88, -185], "length_m": 27, "width_m": 28, "drop_m": 8}},
+  {"id": "yard_peg_2", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -189], "size": [1.6, 2.5, 1.6]},
+  {"id": "yard_peg_3", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -180], "size": [1.6, 2.5, 1.6]},
+  {"id": "yard_peg_4", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -171], "size": [1.6, 2.5, 1.6]}
+ ]
 }
