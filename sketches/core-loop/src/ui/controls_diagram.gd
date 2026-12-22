@@ -33,7 +33,7 @@ const MENU_ROWS := [
 	{"keys": "- / =", "does": "music volume down / up (also in Settings > Sound)"},
 	{"keys": "[ / ]", "does": "effects volume down / up (also in Settings > Sound)"},
 	{"keys": "M", "does": "mute or unmute"},
-	{"keys": "P / Esc", "does": "opens the pause menu with resume, new run, field notes, settings, and quit with X (hold)", "caps": ["key_p"], "short": "pause"},
+	{"keys": "P / Esc", "does": "opens the pause menu with resume, new run, field notes, settings, and quit with X (twice)", "caps": ["key_p"], "short": "pause"},
 	{"keys": "F1", "does": "with --dev only, the tuning panel (frees the mouse)"},
 	{"keys": "F3", "does": "with --dev only, frame smoothing on or off for this session (Settings, Display keeps it)"},
 	{"keys": "F4", "does": "with --dev only, saves every tuning value to user://tuning-<time>.json"},

@@ -486,7 +486,8 @@ func _quit_key(event: InputEvent) -> bool:
 		return false
 	if event.echo:
 		return true
-	if event.pressed and _armed == "quit":
+	# A press asks, the next one quits; holding the key down quits too.
+	if event.pressed:
 		press("quit")
 		if _armed == "":
 			return true

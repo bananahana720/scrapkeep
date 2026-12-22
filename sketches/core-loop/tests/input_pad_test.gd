@@ -18,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 # retired verb (the special, F) has no key and no pad, so S1-1 skips it and checks it stays
 # padless; keys 1, 2, 3 pick on the D-pad left, up and right, and the ultimate (Q) is LB.
 
-const STEPS := ["title", "play", "die_a", "dead_a", "die_b", "dead_b", "summary", "hold_run", "hold_boss", "held", "done"]
+const STEPS := ["title", "play", "die_a", "dead_a", "die_b", "dead_b", "summary", "hold_run", "release", "hold_boss", "held", "done"]
 # How long R and the right shoulder stay down, seconds of game time.
 const HELD_S := 3.0
 
@@ -106,9 +106,10 @@ func _process(delta: float) -> bool:
 			_game.events.stage_content_cleared.connect(func(reason: String): _restarts.append(reason))
 			_run_id = _game.run.run_id
 			_hold_restart_keys(true)
-		"hold_boss":
+		"release":
 			_held_in.append("%s %s" % [flow.state_name(), _restarts])
 			_hold_restart_keys(false)
+		"hold_boss":
 			flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 			_restarts.clear()
 			_hold_restart_keys(true)
