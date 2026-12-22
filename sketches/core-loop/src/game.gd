@@ -391,7 +391,7 @@ func _ready() -> void:
 			# Use its timestamp only for installations predating our marker.
 			_cache_marker = path + ".ready"
 			var launched := floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
-			_first_start = not FileAccess.file_exists(path) or (not FileAccess.file_exists(_cache_marker) and FileAccess.get_modified_time(path) > launched)
+			_first_start = not FileAccess.file_exists(_cache_marker) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > launched)
 			_boot("first_start=%s" % _first_start)
 		var timeline := AppShell.flag_value("--film-timeline=", "", true)
 		if timeline != "" and OS.has_feature("editor"):
@@ -2145,9 +2145,12 @@ func _say_first_control() -> void:
 		return
 	_first_control_said = true
 	if not _cache_marker.is_empty() and not FileAccess.file_exists(_cache_marker):
+		DirAccess.make_dir_recursive_absolute(_cache_marker.get_base_dir())
 		var marker := FileAccess.open(_cache_marker, FileAccess.WRITE)
 		if marker != null:
 			marker.close()
+		else:
+			push_warning("Cannot remember first start: " + error_string(FileAccess.get_open_error()))
 	print("SCRAPKEEP_FIRST_CONTROL ms=%d" % Time.get_ticks_msec())
 
 
