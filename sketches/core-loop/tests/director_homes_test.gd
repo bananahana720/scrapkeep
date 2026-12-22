@@ -202,32 +202,28 @@ func _check_pack_spread() -> void:
 			for j in range(i + 1, points.size()):
 				separated = separated and points[i].distance_to(points[j]) >= Director.PACK_SPREAD - 0.0001
 	_check("home pack members preserve PACK_SPREAD", repeated > 0 and separated, str(_pack_positions))
-	var centre := _at(_sites[_home.site])
-	var heading := (centre - _ball).normalized()
-	var side := Vector2(-heading.y, heading.x)
-	var expected := []
-	var fits := true
-	for i in 3:
-		var spot := centre + side * Director.PACK_SPREAD * (i - 1.5)
-		expected.append(spot)
-		var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(spot)
-		fits = fits and ParkMap.footprint_contains(_sites[_home.site], spot)
-		fits = fits and ahead >= 60.0 and ahead <= 250.0 and spot.distance_to(_ball) >= 25.0
-		for line in _lines:
-			for j in range(1, line.size()):
-				fits = fits and Geometry2D.get_closest_point_to_segment(spot, line[j - 1], line[j]).distance_to(spot) > CLEARANCE
-	_check("fixture permits original side-by-side offsets", fits, str(expected))
-	var matches := false
-	for points in _pack_positions.values():
-		if points.size() != expected.size():
+	# The home stands in the canal, where a pilot's line runs through its centre, so the group is read wherever it
+	# formed: three abreast at the pack's own spacing, square to the ball, on ground every home rule allows.
+	var abreast := []
+	for points: Array in _pack_positions.values():
+		if points.size() != 3:
 			continue
-		var same := true
-		for i in expected.size():
-			var actual_offset: Vector2 = points[i] - points[0]
-			var expected_offset: Vector2 = expected[i] - expected[0]
-			same = same and actual_offset.distance_to(expected_offset) < 0.0001
-		matches = matches or same
-	_check("home group keeps original relative offsets when footprint permits", fits and matches)
+		var step: Vector2 = points[1] - points[0]
+		if step.distance_to(points[2] - points[1]) < 0.0001 and absf(step.length() - Director.PACK_SPREAD) < 0.0001:
+			abreast.append(points)
+	_check("home group keeps original relative offsets when footprint permits", not abreast.is_empty(), "%d groups abreast" % abreast.size())
+	var fits := not abreast.is_empty()
+	for points: Array in abreast:
+		var across: Vector2 = (points[1] - points[0]).normalized()
+		fits = fits and absf(across.dot((points[1] - _ball).normalized())) < sin(deg_to_rad(15.0))
+		for spot: Vector2 in points:
+			var ahead: float = _graph.d_landmark(_ball) - _graph.d_landmark(spot)
+			fits = fits and ParkMap.footprint_contains(_sites[_home.site], spot)
+			fits = fits and ahead >= 60.0 and ahead <= 250.0 and spot.distance_to(_ball) >= 25.0
+			for line in _lines:
+				for j in range(1, line.size()):
+					fits = fits and Geometry2D.get_closest_point_to_segment(spot, line[j - 1], line[j]).distance_to(spot) > CLEARANCE
+	_check("every group abreast faces the ball inside its home, ahead of it and off every pilot's line", fits, str(abreast))
 
 
 func _place_ball() -> void:
