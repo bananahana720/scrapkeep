@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "340989511f80072144c04d192f9dc6347f614d93ad4fff5980b748e50b547c27",
+  "bake_sha256": "04fe7a067fc82fdcfa59549ecfad171bcd41901ceee4fb92194b4e4132a01a05",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,23 +9,26 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1124758,
+  "bytes": 1125638,
   "edges": 307873,
+  "files": {
+    "deposits.bin": "d19f0987c67038be7586cbe6adfd9ac30075a7aa1f8eb97f667a8c246e494a1e"
+  },
   "first_failed": "",
   "flags": {
     "deck": 12,
     "door_ok": 40172,
     "line": 157,
     "open": 40413,
-    "sight_ok": 4061,
+    "sight_ok": 4064,
     "under": 0
   },
-  "full_visit_m": 1909,
-  "full_visit_ratio": "1.756",
-  "graph_sha256": "1fe2769fc35ad08aca215ff8b4f4cea8efa881ea57f12a4e28858d6e0a5e3bb0",
+  "full_visit_m": 1772,
+  "full_visit_ratio": "1.630",
+  "graph_sha256": "47d92cdd53f9b8b6a8685f2b871ab9929dd9c15144754c5a3a4911e834b852e8",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2434,
+  "longest_est_m": 2433,
   "map": "park_dam",
   "nodes": 40413,
   "park_sha256": "85d2c6ed347c0794dd994ee8f31bf197cd0bc8910d95cd022d5c31d2dc4a7468",
@@ -73,7 +76,7 @@
       ],
       "id": "rim_cache",
       "kind": "cracked_cache",
-      "nearest_door": 363,
+      "nearest_door": 226,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -183,7 +186,7 @@
       ],
       "id": "gallery_valve",
       "kind": "valve",
-      "nearest_door": 363,
+      "nearest_door": 226,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [],
@@ -230,10 +233,10 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.756
+      "value": 1.63
     }
   ],
-  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
+  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
   "zones": {
     "anchors": [
       {
@@ -245,7 +248,7 @@
         "viable": false
       },
       {
-        "cost": 1103.5,
+        "cost": 1103.4,
         "d_landmark": 195.7,
         "name": "service_ledge",
         "on_route": false,
@@ -278,7 +281,7 @@
       },
       {
         "cost": 763.8,
-        "d_landmark": 336.9,
+        "d_landmark": 345.5,
         "name": "lip_shelf_4",
         "on_route": false,
         "rank": 0,
@@ -302,7 +305,7 @@
       },
       {
         "cost": 42.9,
-        "d_landmark": 1036.6,
+        "d_landmark": 1036.4,
         "name": "intake_headworks",
         "on_route": true,
         "rank": 0,
@@ -310,7 +313,7 @@
       },
       {
         "cost": 0.0,
-        "d_landmark": 1072.8,
+        "d_landmark": 1072.6,
         "name": "intake_deck",
         "on_route": true,
         "rank": 0,
@@ -319,9 +322,9 @@
     ],
     "count": 111,
     "crossings": {
-      "drop": 70,
+      "drop": 64,
       "ride": 10,
-      "walk": 193
+      "walk": 199
     },
     "hidden": [
       {

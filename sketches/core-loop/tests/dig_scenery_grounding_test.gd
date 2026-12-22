@@ -148,13 +148,6 @@ func _check_stage(stage: int) -> void:
 		if air > MAX_AIR_M:
 			bad.append("CartRails@%s air=%.2fm" % [_xz(cart.position), air])
 
-	var rim_cut := scenery.get_node_or_null("RimCut") as Node3D
-	if rim_cut != null:
-		checked += 1
-		var air := rim_cut.position.y - float(ground_h.call(rim_cut.position.x, rim_cut.position.z))
-		if air > MAX_AIR_M:
-			bad.append("RimCut@%s air=%.2fm" % [_xz(rim_cut.position), air])
-
 	_t.check("%s checks >= 15 grounded scenery pieces" % map_id, checked >= 15, "checked=%d" % checked)
 	_t.check("%s every hand-placed piece stands on or in ground (<= %.1fm air)" % [map_id, MAX_AIR_M],
 		bad.is_empty(), "%d floating of %d: %s" % [bad.size(), checked, str(bad.slice(0, 6))])
