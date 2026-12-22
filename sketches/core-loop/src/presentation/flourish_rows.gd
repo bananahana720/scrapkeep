@@ -162,6 +162,15 @@ const ROWS := {
 			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["SWARM WARDEN", "Ore skip: slam it"]},
 			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "BZZ-CLACK", "anchor": "warden"},
 		]},
+	"brood_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2, "mounting": "sinkhole",
+		"full": [
+			{"kind": "card", "at": 0.0, "for": 3.0, "slot": "left_top", "accent": "ANCIENT",
+				"card": ["BROOD WARDEN", "Caisson tender", "Ram", "the iron plate", "Listen", "for the reply"]},
+		],
+		"short": [
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT",
+				"card": ["BROOD WARDEN", "Ram the iron plate"]},
+		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
 			{"kind": "sfx_word", "at": 0.0, "for": 1.2, "text": "WHUMP", "anchor": "cage"},
