@@ -18,6 +18,7 @@ export { lintL25File, stripGdLineComment };
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
+import { lintSignalRed } from "./signal-red.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
@@ -34,6 +35,7 @@ const COUNT_BASELINED_RULES = [
   "L41",
   "L42",
   "L43",
+  "L44",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -2508,6 +2510,7 @@ export function lintSketch(sketch) {
     for (const { rule, rel, line, message } of [
       ...lintNames(godotFiles, read),
       ...lintShaderText(godotFiles, read),
+      ...lintSignalRed(godotFiles, read),
     ])
       findings.push(finding(rule, `${relative}/${rel}`, line, message));
     findings.push(...lintL6Owners(lit, relative));

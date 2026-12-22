@@ -1242,6 +1242,10 @@
     "sketches/core-loop/src/world/trough_shell.gdshader": 1,
     "sketches/core-loop/src/world/trough_water.gdshader": 1
   },
+  "L44": {
+    "sketches/core-loop/src/presentation/arena_bowl_lighting.gd": 1,
+    "sketches/core-loop/src/presentation/player_fx.gd": 1
+  },
   "L43": {
     "sketches/core-loop/assets/materials/dig_mechanical/steel.gdshader": 1,
     "sketches/core-loop/assets/materials/gpw_workshop.gdshader": 1,
