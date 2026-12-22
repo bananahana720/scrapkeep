@@ -23,7 +23,8 @@ const OUT_DIR := "res://assets/park"
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const TILES := 40
-const NEAR_M := 70.0
+# A tile this close to a line a ball takes is of the first fineness, or of the second.
+const NEAR_M := [70.0, 210.0]
 const CONCRETE := 2
 const THREADS := 7
 const TOOL_FILES := [
@@ -70,17 +71,17 @@ static func bake(map_id: String, only := Rect2()) -> String:
 		var tile := Rect2(Vector2(index % TILES, index / TILES) * CliffMesher.TILE_M - Vector2.ONE * CliffShape.HALF, Vector2.ONE * CliffMesher.TILE_M)
 		if not only.has_area() or only.intersects(tile):
 			tiles.append(index)
-	var near := near_tiles(dir + "/graph.bin")
+	var level := fineness_of_tiles(dir + "/graph.bin")
 	var built: Array = []
 	built.resize(tiles.size())
 	var job := WorkerThreadPool.add_group_task(func(at: int) -> void:
 		var mesher := CliffMesher.new(ground, kind, map_id.hash() & 0xffff)
 		var x := tiles[at] % TILES
 		var z := tiles[at] / TILES
-		var fineness := 0 if near[tiles[at]] == 1 else 1
+		var fineness := level[tiles[at]]
 		var mixed := false
 		for side: Vector2i in [Vector2i(x - 1, z), Vector2i(x + 1, z), Vector2i(x, z - 1), Vector2i(x, z + 1)]:
-			if side.x >= 0 and side.y >= 0 and side.x < TILES and side.y < TILES and near[side.y * TILES + side.x] != near[tiles[at]]:
+			if side.x >= 0 and side.y >= 0 and side.x < TILES and side.y < TILES and level[side.y * TILES + side.x] != fineness:
 				mixed = true
 		if mesher.build(x, z, fineness, mixed):
 			built[at] = mesher
@@ -139,21 +140,21 @@ static func bake(map_id: String, only := Rect2()) -> String:
 	return ""
 
 
-# Tiles close to one of the lines the map is built around.
-static func near_tiles(path: String) -> PackedByteArray:
-	var out := PackedByteArray()
-	out.resize(TILES * TILES)
+static func fineness_of_tiles(path: String) -> PackedInt32Array:
+	var away := PackedFloat32Array()
+	away.resize(TILES * TILES)
+	away.fill(INF)
 	var graph = ParkGraph.read(path)
 	for node in graph.node_count():
 		if graph.node_flags[node] & ParkGraph.LINE == 0:
 			continue
-		var at: Vector3 = graph.position(node)
-		for dz: float in [-NEAR_M, 0.0, NEAR_M]:
-			for dx: float in [-NEAR_M, 0.0, NEAR_M]:
-				var x := floori((at.x + dx + CliffShape.HALF) / CliffMesher.TILE_M)
-				var z := floori((at.z + dz + CliffShape.HALF) / CliffMesher.TILE_M)
-				if x >= 0 and z >= 0 and x < TILES and z < TILES:
-					out[z * TILES + x] = 1
+		var at := Vector2(graph.px[node], graph.pz[node]) + Vector2.ONE * CliffShape.HALF
+		for tile in away.size():
+			var low := Vector2(tile % TILES, tile / TILES) * CliffMesher.TILE_M
+			away[tile] = minf(away[tile], at.distance_to(at.clamp(low, low + Vector2.ONE * CliffMesher.TILE_M)))
+	var out := PackedInt32Array()
+	for metres in away:
+		out.append(0 if metres < NEAR_M[0] else 1 if metres < NEAR_M[1] else 2)
 	return out
 
 

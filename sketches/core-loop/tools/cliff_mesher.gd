@@ -8,7 +8,7 @@ extends RefCounted
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const TILE_M := 40.0
 # Cells along a tile and how far a point may move when flat faces are thinned out.
-const FINENESS := [[50, 0.06], [25, 0.16]]
+const FINENESS := [[50, 0.08], [25, 0.25], [20, 0.6]]
 const SKIRT_M := 1.0
 const SKIRT := Color(0.3, 0.0, 1.0, 1.0)
 
@@ -384,7 +384,7 @@ func mesh() -> ArrayMesh:
 func _coarser(local: PackedVector3Array) -> Dictionary:
 	var out := {}
 	var last := faces.size()
-	for error: float in [0.25, 0.7, 1.8]:
+	for error: float in [0.4, 1.4]:
 		var list := _thin(local, faces, error)
 		if list.size() < last * 0.7:
 			out[error] = list

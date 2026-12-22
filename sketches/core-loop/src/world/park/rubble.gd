@@ -28,14 +28,14 @@ func start(map_id: String, threaded: bool) -> void:
 	name = "Rubble"
 	_path = "res://assets/park/%s/rubble.bin" % map_id
 	if not threaded:
-		_read()
+		_read(_path, _chunks)
 		while _next < _chunks.size():
 			_hang(_chunks[_next])
 			_next += 1
 		return
 	ResourceLoader.load_threaded_request(STONES)
 	ResourceLoader.load_threaded_request(NORMALS)
-	_task = WorkerThreadPool.add_task(_read, false, "park rubble")
+	_task = WorkerThreadPool.add_task(_read.bind(_path, _chunks), false, "park rubble")
 
 
 func is_ready() -> bool:
@@ -65,8 +65,8 @@ func _exit_tree() -> void:
 
 
 # Off the main thread: one buffer of places for every kind of stone in every chunk.
-func _read() -> void:
-	var file := FileAccess.open_compressed(_path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+static func _read(path: String, chunks: Array[Dictionary]) -> void:
+	var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if file == null:
 		return
 	var rng := RandomNumberGenerator.new()
@@ -89,7 +89,7 @@ func _read() -> void:
 			if not chunk.sets.has(set_id):
 				chunk.sets[set_id] = PackedFloat32Array()
 			chunk.sets[set_id].append_array([lie.x.x, lie.y.x, lie.z.x, x - middle.x, lie.x.y, lie.y.y, lie.z.y, y, lie.x.z, lie.y.z, lie.z.z, z - middle.z])
-		_chunks.append(chunk)
+		chunks.append(chunk)
 
 
 func _hang(chunk: Dictionary) -> void:
