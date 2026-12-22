@@ -8,6 +8,7 @@ const READ := 2.45
 const FOLD := 0.19
 
 var _line: Label
+var _width := 0.0
 var _badge := 0.0
 
 
@@ -16,6 +17,7 @@ func _init(line: Label, width: float, side: float) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	accessibility_name = "Pump Crew"
 	_badge = side
+	_width = width
 	_line = line
 	custom_minimum_size = Vector2.ONE * side
 	if line == null:
@@ -47,17 +49,20 @@ func fold() -> void:
 	queue_redraw()
 
 
-# The box goes with its words: it is never drawn without them.
 func advance(seconds: float, still: bool) -> void:
 	if _line == null or seconds <= READ:
 		return
 	if still or seconds >= READ + FOLD:
 		fold()
 		return
-	_line.modulate.a = 1.0 - (seconds - READ) / FOLD
+	var t := (seconds - READ) / FOLD
+	_line.modulate.a = 1.0 - smoothstep(0.0, 0.35, t)
+	custom_minimum_size.x = lerpf(_width, _badge, smoothstep(0.35, 1.0, t))
+	reset_size()
 	queue_redraw()
 
 
+# The plate goes with its words: it is never drawn without them.
 func box_alpha() -> float:
 	return _line.modulate.a if _line != null and _line.visible and _line.text.strip_edges() != "" else 0.0
 

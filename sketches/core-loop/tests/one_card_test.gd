@@ -446,7 +446,7 @@ func _check_empty_boxes() -> void:
 	var blank := CrewTicket.new(Label.new(), 424.0, 64.0)
 	root.add_child(ticket)
 	root.add_child(blank)
-	ticket.advance(CrewTicket.READ + CrewTicket.FOLD * 0.5, false)
+	ticket.advance(CrewTicket.READ + CrewTicket.FOLD * 0.2, false)
 	var half: float = ticket.box_alpha()
 	var same := is_equal_approx(half, line.modulate.a)
 	ticket.advance(CrewTicket.READ + CrewTicket.FOLD, false)

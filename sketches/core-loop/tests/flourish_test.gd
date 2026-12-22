@@ -220,6 +220,12 @@ func _caption_arrow(player, size: Vector2) -> void:
 func _live(player) -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
+	# A run opens with the ball falling in, and nothing new comes up in flight: these checks are about
+	# the card, so the ball is held at rest.
+	_game.player.set_frozen(true)
+	_game.player.set_physics_process(false)
+	_game.player.state.grounded = true
+	_game.player.state.velocity = Vector3.ZERO
 	await _frames(3)
 	_t.check("40 a fresh run's stage 1 entry plays cold_open", player.playing and player.id == "cold_open", "%s %s" % [player.playing, player.id])
 	_t.check("41 first play is the full form", not player.short, "short %s" % player.short)

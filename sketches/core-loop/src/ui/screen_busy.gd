@@ -295,7 +295,9 @@ func step(delta: float) -> void:
 	_ride_tail = RIDE_TAIL if _carried() else maxf(0.0, _ride_tail - delta)
 	_hit = maxf(0.0, _hit - delta)
 	var player = _ctx.get("player") if _ctx != null else null
-	var thrown: bool = is_instance_valid(player) and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
+	# Only a run has a ball in flight: one left mid-air behind the menus is not.
+	var thrown: bool = _flow != null and _flow.has_method("in_play") and _flow.in_play() and is_instance_valid(player) \
+		and not player.state.grounded and player.state.velocity.length() >= FLIGHT_MPS
 	_flying = _flying + delta if thrown else 0.0
 	if held_back():
 		_hush()
