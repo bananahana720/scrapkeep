@@ -5,27 +5,56 @@ extends Node3D
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
-const FAR_R := 430.0
-const STONE := Color(0.93, 0.76, 0.62)
-const SHADE := Color(0.83, 0.65, 0.55)
-const PALE := Color(0.98, 0.85, 0.70)
+const FAR_R := 680.0
+# Drawn this much larger than life, so that they still read from as far off as the horizon.
+const FAR_SIZE := 1.6
+const STONE := Color(0.76, 0.55, 0.41)
+const SHADE := Color(0.66, 0.47, 0.39)
+const PALE := Color(0.93, 0.71, 0.49)
 const WINDOW := Color(1.0, 0.82, 0.42)
 const RED := Color(1.0, 0.18, 0.10)
 # In the order they were played, each on its own bearing (degrees from the way home).
 const ROWS := [
 	{"park": "Dam", "bearing": 34.0},
-	{"park": "Flume", "bearing": 88.0},
+	{"park": "Flume", "bearing": 88.0, "size": 1.25},
 	{"park": "Yard", "bearing": 142.0},
 	{"park": "Pit", "bearing": 196.0},
-	{"park": "Isles", "bearing": 262.0},
+	{"park": "Isles", "bearing": 262.0, "size": 1.25},
 	{"park": "Crown", "bearing": 320.0},
 ]
 
+# Unshaded, so no face goes black, yet each still turns to or from the low sun and is laid in courses
+# like something built. The foot sits a little deeper, where the shape meets the land.
+const OUTLINE := """shader_type spatial;
+render_mode unshaded, shadows_disabled;
+uniform vec3 paint : source_color;
+uniform float ground_y;
+varying vec3 at;
+varying vec3 facing;
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+void fragment() {
+	float sun = smoothstep(0.2, 0.85, dot(facing, normalize(vec3(-0.64, 0.59, -0.50))) * 0.5 + 0.5);
+	float tall = at.y - ground_y;
+	float course = step(0.84, fract(tall / 7.0));
+	float joint = step(0.90, fract((at.x + at.z + floor(tall / 7.0) * 4.5) / 11.0));
+	vec3 col = paint * mix(vec3(0.88, 0.82, 0.84), vec3(1.14, 1.10, 1.02), sun);
+	col *= 1.0 - 0.13 * max(course, joint);
+	ALBEDO = col * mix(vec3(0.86, 0.80, 0.80), vec3(1.0), smoothstep(0.0, 30.0, tall));
+}
+"""
+
 var _paints := {}
+var _outline := Shader.new()
+var _ground := 0.0
 
 
 func build(ground_y: float) -> void:
 	name = "FarParks"
+	_outline.code = OUTLINE
+	_ground = ground_y
 	for row in ROWS:
 		var bearing := deg_to_rad(float(row["bearing"]))
 		var spot := Node3D.new()
@@ -34,6 +63,7 @@ func build(ground_y: float) -> void:
 		# Each shape's +Z looks back at the bowl.
 		spot.rotation.y = bearing + PI
 		add_child(spot)
+		spot.scale = Vector3.ONE * FAR_SIZE * float(row.get("size", 1.0))
 		call("_build_" + String(row["park"]).to_lower(), spot)
 
 
@@ -96,27 +126,21 @@ func _build_yard(spot: Node3D) -> void:
 	_lamp(spot, Vector3(5.0, 5.0, 5.0), Vector3(0.0, 95.0, 1.0), RED)
 
 
-# All of the Pit is below its ground, so from here it is a broken rim round a shaft of lamp light.
+# All of the Pit is below its ground, so from here it is spoil heaped round the shaft, with the
+# hoist leaning over it and lamps along the lip.
 func _build_pit(spot: Node3D) -> void:
-	for k in 14:
-		var a := TAU * k / 14.0
-		var tall := 14.0 + 22.0 * absf(sin(k * 2.7))
-		var tooth := _cone(spot, 13.0, 3.0, tall, Vector3(sin(a) * 58.0, tall * 0.5, cos(a) * 30.0), STONE if k % 2 == 0 else SHADE, 5)
-		tooth.rotation.z = 0.18 * sin(k * 1.9)
-		if k % 3 == 0:
-			_lamp(spot, Vector3(3.0, 3.0, 3.0), Vector3(sin(a) * 58.0, tall + 2.0, cos(a) * 30.0), WINDOW)
-	var column := CylinderMesh.new()
-	column.top_radius = 26.0
-	column.bottom_radius = 10.0
-	column.height = 90.0
-	column.cap_top = false
-	column.cap_bottom = false
-	var beam := StandardMaterial3D.new()
-	beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	beam.cull_mode = BaseMaterial3D.CULL_DISABLED
-	beam.albedo_color = Color(1.0, 0.76, 0.42, 0.24)
-	_part(spot, column, Vector3(0.0, 45.0, 0.0), beam)
+	for k in 9:
+		var a := TAU * k / 9.0
+		var tall := 10.0 + 16.0 * absf(sin(k * 2.7))
+		var at := Vector3(sin(a) * 60.0, tall * 0.5, cos(a) * 30.0)
+		_cone(spot, 20.0 + 6.0 * absf(sin(k * 1.3)), 6.0, tall, at, STONE if k % 2 == 0 else SHADE, 7)
+		_lamp(spot, Vector3(2.8, 2.8, 2.8), at + Vector3(0.0, tall * 0.5 + 2.0, 0.0), WINDOW)
+	for side in [-1.0, 1.0]:
+		_beam(spot, Vector3(side * 30.0, 0.0, 0.0), Vector3(0.0, 56.0, 0.0), 3.0, PALE)
+	_beam(spot, Vector3(0.0, 0.0, -20.0), Vector3(0.0, 56.0, 0.0), 2.4, SHADE)
+	_beam(spot, Vector3(0.0, 56.0, 0.0), Vector3(0.0, 30.0, 6.0), 0.8, PALE)
+	_box(spot, Vector3(22.0, 3.0, 3.0), Vector3(0.0, 38.0, 0.0), SHADE)
+	_lamp(spot, Vector3(5.0, 7.0, 5.0), Vector3(0.0, 27.0, 6.0), WINDOW)
 
 
 # Three islands riding at three heights, tied down to the rock under them.
@@ -151,11 +175,12 @@ func _build_crown(spot: Node3D) -> void:
 	_lamp(spot, Vector3(4.0, 4.0, 4.0), Vector3(0.0, 150.0, 0.0), WINDOW)
 
 
-func _paint(colour: Color) -> StandardMaterial3D:
+func _paint(colour: Color) -> ShaderMaterial:
 	if not _paints.has(colour):
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = colour
+		var material := ShaderMaterial.new()
+		material.shader = _outline
+		material.set_shader_parameter("paint", colour)
+		material.set_shader_parameter("ground_y", _ground)
 		_paints[colour] = material
 	return _paints[colour]
 

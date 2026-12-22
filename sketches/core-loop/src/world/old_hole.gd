@@ -108,6 +108,8 @@ func _make_stone() -> Material:
 	stone.set_shader_parameter("bed_cream", Color(0.66, 0.56, 0.43))
 	stone.set_shader_parameter("bed_rust", Color(0.36, 0.22, 0.18))
 	stone.set_shader_parameter("normal_strength", 0.5)
+	# This rock is all ground: opened along the chase view, a slope would show sky through it.
+	stone.set_shader_parameter("chase_opens", false)
 	return stone
 
 
@@ -158,7 +160,9 @@ func _ground_colour(x: float, y: float, z: float) -> Color:
 	shade *= 1.0 + 0.16 * (1.0 - smoothstep(1.0, 4.0, absf(r - Shape.RIM_R)))
 	var from_vent := Vector2(x, z).distance_to(Shape.VENT_AT)
 	shade *= lerpf(0.42, 1.0, smoothstep(Shape.VENT_R - 3.0, Shape.VENT_R + 3.0, from_vent))
-	return Color(shade, shade, shade)
+	# Past the rim the ground turns into the plain, so its square edge never shows from the air.
+	var out := smoothstep(Shape.RIM_R + Shape.BERM_W, Shape.HALF - 14.0, r)
+	return Color(shade, shade, shade).lerp(_plain_colour(x, z), out)
 
 
 func _add_surface(label: String, vertices: PackedVector3Array, normals: PackedVector3Array,
@@ -185,7 +189,7 @@ func _build_lines() -> void:
 	var glass := _glow(Color(1.0, 0.72, 0.34), 2.0)
 	for k in 4:
 		var ridge := TAU * (k + 0.5) / 4.0
-		_build_ribbon("RidgeTrack%d" % k, ridge, LINE_FROM, LINE_TO, 2.2, Color(0.93, 0.79, 0.60, 0.62))
+		_build_ribbon("RidgeTrack%d" % k, ridge, LINE_FROM, LINE_TO, 1.8, Color(1.0, 0.84, 0.58, 0.45))
 		_build_ribbon("GullyShade%d" % k, TAU * k / 4.0, LINE_FROM - 6.0, LINE_TO + 6.0, 9.0, Color(0.12, 0.06, 0.07, 0.42))
 		var at := Shape.floor_point(sin(ridge) * (LINE_TO + 3.0), cos(ridge) * (LINE_TO + 3.0))
 		_box(self, Vector3(0.45, 3.4, 0.45), post).position = at + Vector3.UP * 1.7
@@ -204,7 +208,7 @@ func _build_ribbon(label: String, bearing: float, from: float, to: float, half: 
 	for k in steps + 1:
 		var r := lerpf(from, to, float(k) / steps)
 		var ends := smoothstep(0.0, 0.12, float(k) / steps) * smoothstep(0.0, 0.12, 1.0 - float(k) / steps)
-		for edge in [-1.0, -0.4, 0.4, 1.0]:
+		for edge in [-1.0, -0.2, 0.2, 1.0]:
 			var p: Vector2 = out * r + across * edge * half
 			vertices.append(Vector3(p.x, Shape.height(p.x, p.y) + 0.22, p.y))
 			normals.append(Shape.normal(p.x, p.y))
@@ -214,7 +218,12 @@ func _build_ribbon(label: String, bearing: float, from: float, to: float, half: 
 		for lane in 3:
 			var a := k * 4 + lane
 			indices.append_array(PackedInt32Array([a, a + 4, a + 1, a + 1, a + 4, a + 5]))
-	var material := _paint(Color.WHITE, 0.95)
+	var material := _paint(Color(1.3, 1.22, 1.08), 0.95)
+	# The same rock as the floor, so a track reads as wear on it and not as a stripe over it.
+	material.albedo_texture = preload("res://assets/textures/pbr/nb3_w1_canyon_curb_albedo.png")
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3.ONE / 2.5
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -228,20 +237,32 @@ func _build_plain() -> void:
 	var normals := PackedVector3Array()
 	var colours := PackedColorArray()
 	var indices := PackedInt32Array()
-	var steps := 72
-	var radii := [Shape.HALF - 14.0, 260.0, 420.0, PLAIN_R]
+	var steps := 144
+	var radii: Array[float] = [Shape.HALF - 14.0]
+	while radii.back() < 520.0:
+		radii.append(radii.back() + 16.0)
+	radii.append(PLAIN_R)
 	for ring in radii.size():
 		for k in steps + 1:
 			var a := TAU * k / steps
-			vertices.append(Vector3(sin(a) * radii[ring], Shape.PLAIN_Y - 0.4, cos(a) * radii[ring]))
+			var at := Vector3(sin(a) * radii[ring], Shape.PLAIN_Y - 0.4, cos(a) * radii[ring])
+			vertices.append(at)
 			normals.append(Vector3.UP)
-			colours.append(Color(0.9, 0.9, 0.9))
+			colours.append(_plain_colour(at.x, at.z))
 	for ring in radii.size() - 1:
 		for k in steps:
 			var a: int = ring * (steps + 1) + k
 			var b: int = a + steps + 1
 			indices.append_array(PackedInt32Array([a, a + 1, b, a + 1, b + 1, b]))
 	_add_surface("Plain", vertices, normals, colours, indices, _stone)
+
+
+# Seen from the top of a throw: broad stains and the dry washes that run across the land.
+func _plain_colour(x: float, z: float) -> Color:
+	var stain := sin(x * 0.019 + z * 0.011) * sin(z * 0.023 - x * 0.009)
+	var wash := 1.0 - smoothstep(0.06, 0.2, absf(sin(x * 0.008 + 1.9 * sin(z * 0.011))))
+	var shade := 0.9 + 0.2 * stain - 0.22 * wash
+	return Color(shade, shade * (1.0 - 0.04 * stain), shade * (1.0 - 0.09 * stain))
 
 
 # A model used as scenery: nothing in it collides or throws a shadow.

@@ -23,7 +23,8 @@ const THROW_FLAT_MIN := 10.0
 const THROW_FLAT_MAX := 14.0
 # The sideways push of a throw that leans at the way home: enough to put a ball nobody is steering
 # down on the gate's slope.
-const THROW_LEAN := 17.0
+# Metres a leaning throw travels for each metre a second of flat speed, through the air's drag.
+const LEAN_CARRY := 4.4
 
 static func height(x: float, z: float) -> float:
 	var r := Vector2(x, z).length()
@@ -62,6 +63,7 @@ static func throw_velocity(planar: Vector3, fallback: Vector3) -> Vector3:
 	return heading * carry + Vector3.UP * THROW_UP
 
 
+# The throw that comes down at to, wherever over the vent it starts.
 static func lean_velocity(from: Vector3, to: Vector3) -> Vector3:
 	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
-	return flat.normalized() * THROW_LEAN + Vector3.UP * THROW_UP
+	return flat / LEAN_CARRY + Vector3.UP * THROW_UP

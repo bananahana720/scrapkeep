@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 # The ride in the very old hole, on the real ball and the real ground:
 #   the vent throws it clear of the rim and it comes down inside the bowl, at any entry speed;
 #   the walls can be driven up from rest, and the player can leave whenever they like;
-#   no clock ends it.
+#   no clock ends it, and a ride nobody touches is carried home by the third throw.
 
 const DIR := "user://old_hole_test/"
 const RATES := [60, 90, 120]
@@ -73,6 +73,8 @@ func _run() -> void:
 	for hz in RATES:
 		Engine.physics_ticks_per_second = hz
 		await _throws(hz)
+		await _hands_off(hz, [])
+		await _hands_off(hz, [Vector2(8.0, 22.0), Vector3(-6.0, 0.0, 0.0)])
 	Engine.physics_ticks_per_second = rate
 	await _drive_out_and_gate()
 	await _menu_leaves()
@@ -100,6 +102,8 @@ func _throws(hz: int) -> void:
 			# Past the vent's rest between throws.
 			await _seconds(1.4)
 			_game.player.reset_to(from, (ahead - from).normalized() * speed)
+			# A hand is on the controls, so no throw here leans for home.
+			lap.touch()
 			var shots: int = lap.vent_shots
 			var rescued: int = lap.rescues
 			var apex := -INF
@@ -124,15 +128,39 @@ func _throws(hz: int) -> void:
 	_leave_game()
 
 
+# Nobody at the controls. enter, when given, is a spot and speed the ball is put at after two throws,
+# so the leaning throw starts from another side of the vent.
+func _hands_off(hz: int, enter: Array) -> void:
+	await _to_the_hole()
+	var lap = _game.flow.lap
+	var centre: Vector3 = lap.centre()
+	var thrown := 0
+	var placed := enter.is_empty()
+	for i in 60 * hz:
+		if _game.flow.state_name() != "lap":
+			break
+		thrown = lap.vent_shots
+		if not placed and thrown == 2 and _game.player.state.grounded:
+			placed = true
+			var at: Vector2 = enter[0]
+			_game.player.reset_to(centre + Shape.floor_point(at.x, at.y) + Vector3.UP * 1.4, enter[1])
+		await physics_frame
+	_t.check("%d Hz: left alone%s, the third throw carries the ball home" % [hz, "" if enter.is_empty() else " from the side"],
+		_game.flow.state_name() == "summary" and thrown == 3, "%s after %d throws" % [_game.flow.state_name(), thrown])
+	_leave_game()
+
+
 # From rest on the floor the walls take the ball to the gate, and the gate is the way out.
 func _drive_out_and_gate() -> void:
 	await _to_the_hole()
 	var lap = _game.flow.lap
 	var driver := BotDriver.new(_game, "skipper", 1)
 	driver.wire(false)
-	# No clock: longer than the old sixty seconds with nobody touching anything.
-	await _seconds(65.0)
-	_t.eq("65 idle seconds later the ride is still the player's", _game.flow.state_name(), "lap")
+	# No clock: longer than the old sixty seconds, with a hand kept on so nothing leans for home.
+	for i in 65 * Engine.physics_ticks_per_second:
+		lap.touch()
+		await physics_frame
+	_t.eq("65 seconds later the ride is still the player's", _game.flow.state_name(), "lap")
 	_game.player.reset_to(lap.home_point() + Vector3.UP, Vector3.ZERO)
 	var shots: int = lap.vent_shots
 	lap.vent_shots = 0

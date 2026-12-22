@@ -221,7 +221,12 @@ func _vent(off: Vector3, delta: float) -> void:
 func _note_touch() -> void:
 	var intent = ctx.player.intent
 	if intent.move.length_squared() >= 0.02 or intent.jump_held or intent.shift_held or intent.brake_held or intent.movement_held:
-		_touched = true
+		touch()
+
+
+# A hand on the controls: the vent counts untouched throws from the next one.
+func touch() -> void:
+	_touched = true
 
 
 func _count_speed() -> void:
