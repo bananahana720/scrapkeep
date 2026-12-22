@@ -77,6 +77,11 @@ const DROP_JUMP_REACH := 8.0
 const DROP_REACH_UP := 6.0
 const LINE_FINISH := 80.0
 const LINE_FINISH_STANDOFF := 12.0
+const HOIST_START := 14.0
+const HOIST_LANE := 10.0
+const HOIST_HOP := 50.0
+const HOIST_SLAM := 41.0
+const HOIST_DONE := 24.0
 const RUNUP := 24.0
 const RUNUP_SECONDS := 3.2
 const RUNUP_EDGE := 6.0
@@ -359,6 +364,8 @@ var _rings := BrindleRings.new()
 var _ring_fight = null
 var _warden_hp_at := -1.0
 var _warden_kinds := {}
+var _hoist_run := false
+var _hoist_skip := 0
 var _harpoon_held := false
 var _line_hold_off := 0.0
 var _pass_bite_frame := -100000
@@ -2525,6 +2532,9 @@ func _fight(target: Node3D, delta: float) -> void:
 	if short:
 		_count("punch_short_s", delta)
 	_note_shred(target, delta)
+	if _hoist_warden(target):
+		_hoist_fight(target, delta)
+		return
 	if _anchor_warden(target) and (_kit("harpoon") or _sheet_warden(target)):
 		_anchor_fight(target, short, delta)
 		return
@@ -2539,6 +2549,49 @@ func _ground_fight(target: Node3D, short: bool, delta: float) -> void:
 		return
 	_goal = "fight %s %s%s" % [target.get("kind"), _fight_phase, " short" if short else ""]
 	_ram_laps(target, _aim_node(target, short), delta)
+
+
+func _hoist_warden(target) -> bool:
+	return target != null and is_instance_valid(target) and target.get("mount_driver") != null \
+			and target.mount_driver.has_method("machine_runs") and target.mount_driver.machine_runs()
+
+
+# The Pit: line up on a free skip's ramp, hop off its crest, slam the plate, and roll on through the middle.
+func _hoist_fight(target: Node3D, delta: float) -> void:
+	var pit = target.mount_driver.pit
+	var ball: Vector3 = game.player.ball_position()
+	var middle: Vector3 = pit.rig.global_position
+	var walls := _ignore_walls
+	if target.staggered() or pit.job(target) == "knock_prop":
+		_goal = "hoist %s" % pit.job(target)
+		_hoist_run = false
+		_boost_clock = maxf(_boost_clock, delta)
+		_act(middle, target, delta, target)
+		return
+	if not _hoist_run:
+		_hoist_skip = pit.best_skip(ball)
+	var out: Vector3 = pit.rig.bearings[_hoist_skip]
+	var local := ball - middle
+	var along := local.dot(out)
+	var off := absf(local.dot(out.cross(Vector3.UP)))
+	var start: Vector3 = pit.rig.run_up(_hoist_skip)
+	if _hoist_run and (along < HOIST_DONE or off > HOIST_LANE):
+		_hoist_run = false
+	elif not _hoist_run and _flat(ball, start) < HOIST_START:
+		_hoist_run = true
+	_goal = "hoist %s" % ("run" if _hoist_run else "line up")
+	if not _hoist_run:
+		_act(start, target, delta, target)
+		return
+	_ignore_walls = true
+	_boost_clock = maxf(_boost_clock, delta)
+	_act(middle + out * maxf(0.0, along - RUNUP), target, delta, target, false)
+	_ignore_walls = walls
+	var grounded: bool = game.player.state.grounded
+	if along < HOIST_HOP and along > HOIST_HOP - 6.0 and grounded and game.player.verb_ready("jump"):
+		source.press["jump_pressed"] = true
+	elif along < HOIST_SLAM and along > HOIST_DONE and not grounded:
+		source.hold["brake_held"] = true
 
 
 func _anchor_warden(target) -> bool:
