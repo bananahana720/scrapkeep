@@ -2516,6 +2516,176 @@
    "near": "east rim: a survey tent over the gorge",
    "template": "survey_station",
    "yaw_deg": 210
+  },
+  {
+   "at": [
+    -36,
+    -20
+   ],
+   "id": "low_cold_fire_quiet_2",
+   "near": "corkscrew_slot: a fire in the west lane",
+   "template": "low_cold_fire",
+   "yaw_deg": 34
+  },
+  {
+   "at": [
+    -44,
+    36
+   ],
+   "id": "low_lunch_rock_quiet_3",
+   "near": "corkscrew_slot: three pails in the shade",
+   "template": "low_lunch_rock",
+   "yaw_deg": 45
+  },
+  {
+   "at": [
+    60,
+    686
+   ],
+   "id": "low_tool_roll_quiet_7",
+   "near": "crest: a tripod left behind the crest road",
+   "template": "low_tool_roll",
+   "yaw_deg": 312
+  },
+  {
+   "at": [
+    -38,
+    62
+   ],
+   "id": "crew_camp_quiet_8",
+   "near": "corkscrew_slot: a cold camp out of the sun in the west lane",
+   "template": "crew_camp",
+   "yaw_deg": 100
+  },
+  {
+   "at": [
+    -36,
+    6
+   ],
+   "id": "mixer_graveyard_quiet_9",
+   "near": "corkscrew_slot: a truck that never got out of the lane",
+   "template": "mixer_graveyard",
+   "yaw_deg": 200
+  },
+  {
+   "at": [
+    -36,
+    -52
+   ],
+   "id": "tool_wall_quiet_10",
+   "near": "corkscrew_slot: hard hats hung on the lane wall",
+   "template": "tool_wall",
+   "yaw_deg": 256
+  },
+  {
+   "at": [
+    -94,
+    -196
+   ],
+   "id": "mid_overgrown_quiet_11",
+   "near": "slot_cut_north: a store the brush took back",
+   "template": "mid_overgrown",
+   "yaw_deg": 133
+  },
+  {
+   "at": [
+    -94,
+    -24
+   ],
+   "id": "bunk_collapse_quiet_12",
+   "near": "slot_cut_south: a bunk nobody came back to",
+   "template": "bunk_collapse",
+   "yaw_deg": 7
+  },
+  {
+   "at": [
+    -100,
+    696
+   ],
+   "id": "mixer_graveyard_quiet_13",
+   "near": "crest: a truck parked behind the crest road",
+   "template": "mixer_graveyard",
+   "yaw_deg": 155
+  },
+  {
+   "at": [
+    -40,
+    690
+   ],
+   "id": "fleet_docket_yard_quiet_14",
+   "near": "crest: the Fleet's lot behind the crest road",
+   "template": "fleet_docket_yard",
+   "yaw_deg": 29
+  },
+  {
+   "at": [
+    25,
+    692
+   ],
+   "id": "survey_station_quiet_15",
+   "near": "crest: a tent with a view of the lake",
+   "template": "survey_station",
+   "yaw_deg": 311
+  },
+  {
+   "at": [
+    -174,
+    670
+   ],
+   "id": "rebar_thicket_quiet_16",
+   "near": "crest: bars at the west end of the crest",
+   "template": "rebar_thicket",
+   "yaw_deg": 188
+  },
+  {
+   "at": [
+    72,
+    -300
+   ],
+   "id": "mid_overgrown_quiet_17",
+   "near": "headrace_bank_west: a cart the brush took",
+   "template": "mid_overgrown",
+   "yaw_deg": 244
+  },
+  {
+   "at": [
+    86,
+    -318
+   ],
+   "id": "rebar_thicket_quiet_18",
+   "near": "headrace_bank_west: bars for a wall that never came",
+   "template": "rebar_thicket",
+   "yaw_deg": 210
+  },
+  {
+   "at": [
+    -180,
+    604
+   ],
+   "id": "pour_site_quiet_19",
+   "near": "plunge_pool: a mixer sunk in the pool's corner",
+   "template": "pour_site",
+   "yaw_deg": 221
+  },
+  {
+   "at": [
+    -170,
+    576
+   ],
+   "id": "mid_tool_bench_quiet_20",
+   "near": "plunge_pool: a bench left on the dry floor",
+   "template": "mid_tool_bench",
+   "yaw_deg": 232
+  },
+  {
+   "at": [
+    44,
+    380
+   ],
+   "id": "mid_pour_edge_quiet_21",
+   "near": "east_haul_road: the edge of a pour",
+   "template": "mid_pour_edge",
+   "yaw_deg": 332
   }
  ],
  "litter": {
@@ -2544,5 +2714,5 @@
   ],
   "seed": 11
  },
- "pin": 1596117703
+ "pin": 2077362649
 }
