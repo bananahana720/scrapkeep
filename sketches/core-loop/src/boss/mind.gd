@@ -14,6 +14,7 @@ const MindRoom := preload("res://src/boss/mind_room.gd")
 const MindGloves := preload("res://src/boss/mind_gloves.gd")
 const MindRest := preload("res://src/boss/mind_rest.gd")
 const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
+const MindBells := preload("res://src/boss/mind_bells.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 const Habits := preload("res://src/combat/habits.gd")
@@ -29,6 +30,7 @@ const BANG := 4
 const OPEN_COUNTS := [4, 4, 3]
 const SLAP_LANDS := 6
 const JAM_COUNTS := 8.0
+const WALK_OUT_COUNTS := 10.0
 const TOWER_R := 2.4
 const TOWER_UP := 9.0
 const AXLE_CLEAR := 6.0
@@ -85,6 +87,7 @@ const FOOT_SECONDS := 0.5
 var beat := MindBeat.new()
 var guard := MindGuard.new()
 var rest := MindRest.new()
+var bells := MindBells.new()
 var room: MindRoom
 var gloves: MindGloves
 var hand: ClockHand
@@ -192,6 +195,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	AttackRupture.prepare(self)
 	_arena_dress = ArenaMindDress.attach(self)
 	_dress = MindDress.attach(self)
+	bells.hang(_hub(), _arena_dress, _sound())
 	_hide_stage_behind_arena()
 
 
@@ -307,6 +311,7 @@ func exit_arena() -> void:
 		_takeover_husk.clear_takeover()
 	_takeover_husk = null
 	_clear_attacks()
+	bells = MindBells.new()
 	_phases = null
 	beat.stop()
 	rest = MindRest.new()
@@ -474,6 +479,7 @@ func _step_clock(delta: float) -> void:
 		beat.arm()
 	for count in beat.step(delta):
 		_on_count(count)
+	bells.step(beat.position, beat.seconds)
 	if beat.running and beat.count() < MARK:
 		hand.track(ctx.player.ball_position(), delta)
 	elif beat.running and beat.count() < BANG:
@@ -564,6 +570,7 @@ func _commit_hand() -> void:
 	var warn := (BANG - MARK) * beat.seconds
 	var out := _way_ahead(center, warn) if phase >= 2 else way_ahead(center, ball, ball)
 	_aim = out if out != Vector3.ZERO else hand.heading
+	bells.mark(_aim, MARK, BANG)
 	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, MARK, BANG)
 
 
@@ -669,6 +676,7 @@ func _on_weight_fell(at: Vector3) -> void:
 	if phase != 3 or state != FIGHT or _in_transition():
 		return
 	_clear_attacks()
+	bells.quiet()
 	_struck = false
 	beat.jam(BANG, JAM_COUNTS - OPEN_COUNTS[phase - 1])
 	hand.slam()
@@ -680,6 +688,7 @@ func _step_loose(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var to := Vector3(ball.x - warden.global_position.x, 0.0, ball.z - warden.global_position.z)
 	_loose_since += delta
+	bells.step_lost(delta, not attacks.is_empty())
 	_slap_rest = maxf(0.0, _slap_rest - delta)
 	if to.length() < 0.5:
 		return
@@ -755,6 +764,7 @@ func _on_warden_died(at: Vector3, scrap: int) -> void:
 		if ctx.run.class_def != null and ctx.run.class_def.id == "remembered_cannon":
 			_discover("cannon_old_tune", at)
 	_clear_attacks()
+	bells.quiet()
 	_phases = null
 	beat.stop()
 	if state == FIGHT:
@@ -807,6 +817,7 @@ func jump_to_phase(next: int) -> void:
 func _enter_phase(next: int) -> void:
 	phase = clampi(next, 1, LAST_PHASE)
 	_clear_attacks()
+	bells.quiet()
 	_shut()
 	_struck = false
 	guard.start_piece()
@@ -834,6 +845,7 @@ func _enter_phase(next: int) -> void:
 		_step_off = -away.normalized() if away.length() > 0.5 else hand.heading
 		gloves.facing = -_step_off
 		hand.go_limp()
+		bells.lose_time(WALK_OUT_COUNTS * beat.seconds)
 	_music_phase_emitted = phase
 	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
 
