@@ -2128,7 +2128,7 @@
    "template": "low_ferns",
    "at": [
     31.3,
-    197.6
+    227.0
    ],
    "yaw_deg": -19.4,
    "near": "main_tube_lower_7: ferns in the cracks"
@@ -2147,8 +2147,8 @@
    "id": "s131_low_stones",
    "template": "low_stones",
    "at": [
-    -50.7,
-    166.7
+    -52.0,
+    227.0
    ],
    "yaw_deg": -26.0,
    "near": "main_tube_lower_5: rimstone and lichen"
@@ -2167,21 +2167,11 @@
    "id": "s136_low_ferns",
    "template": "low_ferns",
    "at": [
-    70.0,
-    147.7
+    118.0,
+    150.0
    ],
    "yaw_deg": 157.0,
    "near": "main_tube_lower_7: ferns in the cracks"
-  },
-  {
-   "id": "s138_mid_column_field",
-   "template": "mid_column_field",
-   "at": [
-    50.0,
-    120.0
-   ],
-   "yaw_deg": 157.0,
-   "near": "main_tube_lower_7: basalt stubs, lichen caps"
   },
   {
    "id": "s139_low_gear",
@@ -2237,31 +2227,11 @@
    "id": "s144_low_gear",
    "template": "low_gear",
    "at": [
-    -85.9,
-    216.2
+    -88.0,
+    229.0
    ],
    "yaw_deg": 142.4,
    "near": "crosscut_drift: dropped gear in the dust"
-  },
-  {
-   "id": "s145_mid_tailings_cart",
-   "template": "mid_tailings_cart",
-   "at": [
-    -10.0,
-    190.0
-   ],
-   "yaw_deg": -10.4,
-   "near": "main_tube_lower_kicker: carts of tailings left"
-  },
-  {
-   "id": "s146_mid_column_field",
-   "template": "mid_column_field",
-   "at": [
-    -50.0,
-    180.0
-   ],
-   "yaw_deg": -26.0,
-   "near": "main_tube_lower_5: basalt stubs, lichen caps"
   },
   {
    "id": "f10_low_gear",

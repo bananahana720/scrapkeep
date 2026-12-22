@@ -80,18 +80,6 @@ const SINKHOLE_CARTWAY := {
 		Vector3(-476, 0.12, -603), Vector3(-462, 0.12, -598),
 	],
 }
-# The Sinkhole's roof, see src/presentation/cave_vault.gd. A hole stands over the start, over each room and over
-# the bends, and the widest over the shaft at the end, so daylight marks the way.
-const SINKHOLE_VAULT := {
-	"bed": [Vector2(-640, -74), Vector2(395, -102)], "seed": Vector2(0, -20), "box": Rect2(-404, -664, 712, 1088),
-	"low": 27.0, "high": 43.0, "top": 66.0,
-	"domes": [{"at": Vector2(0, -10), "r": 150.0, "high": 60.0}, {"at": Vector2(0, 350), "r": 150.0, "high": 58.0},
-		{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0}],
-	"holes": [{"at": Vector2(-256, -582), "r": 50.0}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0},
-		{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
-		{"at": Vector2(68, -8), "r": 13.0}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
-		{"at": Vector2(-84, 128), "r": 13.0}, {"at": Vector2(74, 236), "r": 15.0}, {"at": Vector2(-4, 368), "r": 54.0}],
-}
 const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
 # The decks over open sky are cut from the red sandstone of the mesas around them.
 const DECK_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": SKY_GROUND.maps, "metres": SKY_GROUND.metres, "tint": Color(1.0, 0.90, 0.80)}
@@ -107,7 +95,7 @@ const FLOOR_PATCHES := {
 	"park_flume": {"slickrock": true, "banks": preload("res://assets/park/flume_canyon.gdshaderinc"), "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
 	"park_pit": {"ground": QUARRY_GROUND, "banks": preload("res://assets/park/pit_strata.gdshaderinc"),
 		"scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
-	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY, "vault": SINKHOLE_VAULT,
+	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
 		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
 	"park_islands": {"ground": DECK_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP,
 		"banks": preload("res://assets/park/highdraft_ground.gdshaderinc"), "scour": Color(0.84, 0.70, 0.58), "stain": Color(0.98, 0.88, 0.76), "scour_scale": 0.05, "stain_scale": 0.11},

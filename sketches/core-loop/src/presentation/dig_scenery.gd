@@ -9,6 +9,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const PitProps := preload("res://src/world/pit_props.gd")
 const CaveVault := preload("res://src/presentation/cave_vault.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
 const BASALT_COLUMN_SHADER := preload("res://assets/park/basalt_columns.gdshader")
@@ -209,9 +210,13 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	_rng.seed = ("dig_scenery_" + String(map.park["map"])).hash()
 	_rim_rows = _park_rim_rows(_sites, _rng)
 	_tubes = _park_lamp_rows(_sites)
-	var cave: Dictionary = ParkDefs.FLOOR_PATCHES.get(map.title, {}).get("vault", {})
+	var cave: Dictionary = CaveVault.PARKS.get(map.title, {})
 	if not cave.is_empty():
-		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height)
+		var slabs: Array = map.park.get("fall_rows", []).filter(func(row: Dictionary) -> bool: return row["kind"] == "roof_slab") \
+				.map(func(row: Dictionary) -> Dictionary:
+					var at := Vector2(row["at"][0], row["at"][1])
+					return {"at": at, "foot": _sites.height(at), "high": float(row.get("top_m", PitProps.ROOF_H))})
+		_vault = CaveVault.new(cave, map.park["park_rows"], _sites.height, slabs)
 		_vault.start()
 	return _scenery
 
