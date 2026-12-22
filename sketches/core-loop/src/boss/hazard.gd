@@ -304,10 +304,9 @@ func contains(point: Vector3) -> bool:
 			var dz := point.z - centre.z
 			var r2 := dx * dx + dz * dz
 			if r2 >= r_in * r_in and r2 <= r_out * r_out:
-				var r := sqrt(r2)
 				var u := sweep_offset(point)
-				var margin := _angle_margin(r)
-				in_shape = u >= -margin and u <= absf(a_to - a_from) + margin
+				# The ball's centre, as for rings and lanes: unpainted ground does not hurt.
+				in_shape = u >= 0.0 and u <= absf(a_to - a_from)
 		Shape.ANNULUS:
 			var dx := point.x - centre.x
 			var dz := point.z - centre.z
@@ -333,10 +332,6 @@ func sweep_offset(point: Vector3) -> float:
 	var angle := atan2(d.z, d.x)
 	var dir := signf(a_to - a_from) if a_to != a_from else 1.0
 	return wrapf((angle - a_from) * dir, -PI, PI)
-
-
-func _angle_margin(r: float) -> float:
-	return 1.0 / maxf(r, 1.0)
 
 
 func side() -> Vector3:
