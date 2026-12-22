@@ -12,6 +12,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const State := preload("res://src/movement/ball_state.gd")
 # The lens walks out of the rock instead of jumping: so long may a free place wait for it.
 const WAIT_S := 0.25
+# This bank ends in the lip of a short drop. Whoever looks up there has the lens in the lip, level with the ball.
+const LIP := "bowl 14.1"
 var t := T.new("camera_rock_test")
 var ground: ParkTerrain
 var probe := PhysicsShapeQueryParameters3D.new()
@@ -282,6 +284,8 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 	var missed := 0
 	var least := 1.0
 	var low := INF
+	var inside := 1.0
+	var steep := 1.0
 	var level := 0
 	var steered := 0
 	var frames := 0
@@ -309,7 +313,14 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 					var vertical := _bounds(local.y, -local.z, half)
 					var horizontal := _bounds(local.x, -local.z, half * 16.0 / 9.0)
 					var height := (vertical.y - vertical.x) * 0.5
-					low = minf(low, cam.global_position.y - float(bank.call(cam.global_position.x, cam.global_position.z)))
+					var over := cam.global_position.y - float(bank.call(cam.global_position.x, cam.global_position.z))
+					if label == LIP and pitch > 0 and over < 0.0:
+						if pitch <= 30:
+							inside = minf(inside, _share(cam, at))
+						elif pitch <= 45:
+							steep = minf(steep, _share(cam, at))
+					else:
+						low = minf(low, over)
 					if pitch <= 15:
 						least = minf(least, _share(cam, at))
 					if -local.z <= Tuning.RADIUS or vertical.x < -1 or vertical.y > 1 or horizontal.x < -1 or horizontal.y > 1:
@@ -331,6 +342,9 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 		t.check("flat ground shows the whole sphere up to 30 degrees up", level == 0, str(level))
 	if label != "60":
 		t.check(label + " bank never buries the lens", low >= 0.25, "%.2f m" % low)
+	if label == LIP:
+		t.check(label + " bank: a lens in the lip shows the whole sphere up to 30 degrees up", inside >= 1.0, "%.0f%%" % (inside * 100.0))
+		t.check(label + " bank: a lens in the lip shows half the sphere at 45 degrees up", steep >= 0.5, "%.0f%%" % (steep * 100.0))
 	rig.free()
 	body.free()
 
