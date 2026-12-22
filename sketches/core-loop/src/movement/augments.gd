@@ -81,6 +81,19 @@ const PLANT_SPIN_DAMP := 0.5
 const MOUNT_OFFSET := 2.2
 const MOUNT_HOOK_REACH := 6.0
 const MOUNT_COOLDOWN := 0.25
+# A direction key held this long rolls the ball off its mount. A key still down from before the mount
+# counts once it was let go, or after MOUNT_KEY_OLD_S.
+const MOUNT_KEY_S := 0.25
+const MOUNT_KEY_OLD_S := 0.5
+const MOUNT_ROLL_MIN := 8.0
+const MOUNT_ROOM_M := 12.0
+# How far ahead, and how far down, a ball looks for ground before a key from before the mount rolls it off.
+const MOUNT_AHEAD_M := 3.0
+const MOUNT_DROP_M := 8.0
+# How much of a stick's push must lie on an axis to press it, and to keep it pressed: 40 and 20 degrees off
+# the other axis. A thumb that wavers in between presses nothing new. Keys lie at 0 and 45 degrees.
+const MOUNT_STICK_DOWN := 0.643
+const MOUNT_STICK_KEEP := 0.342
 const MOUNT_REPEL_RADIUS := 8.0
 const MOUNT_REPEL_KNOCK := 20.0
 
@@ -671,6 +684,18 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 			kit.facts.append(["gauge_released", ["slingshot", gauge.fired_fraction]])
 			body_state.linear_velocity = kit.dismount_velocity
 			return false
+		var roll := Vector3.ZERO
+		if _rolls_off(kit, intent, gauge.charging, step):
+			roll = _roll_off(kit, tuning, intent, aim, body_state.get_space_state())
+			if kit.mount_keys == kit.mount_key_old and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
+				kit.mount_key_s = 0.0
+				roll = Vector3.ZERO
+		if roll != Vector3.ZERO:
+			# Nothing launches the ball here, so this counts as letting go, not as a slingshot.
+			_dismount(kit, Vector3.ZERO)
+			body_state.linear_velocity = roll
+			body_state.angular_velocity = Vector3.UP.cross(roll) / Tuning.RADIUS
+			return false
 		kit.slingshot_aim = {"dir": mount_exit_direction(kit.mount_normal, aim, kit.hemmed_in),
 			"speed": _slingshot_shown(kit, tuning, aim, gauge.fraction()), "fill": gauge.fraction()}
 		_pin(body_state, kit.mount_point)
@@ -694,6 +719,12 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	kit.mount_face = spot["point"]
 	kit.mount_normal = spot["normal"]
 	kit.mount_point = kit.mount_face + kit.mount_normal * MOUNT_OFFSET
+	kit.mount_rolls = true
+	kit.mount_age = 0.0
+	kit.mount_key_s = 0.0
+	kit.mount_keys = _keys(intent.move, Vector2.ZERO)
+	kit.mount_key_old = kit.mount_keys
+	kit.mount_along = body_state.linear_velocity
 	kit.mount_planted = true
 	kit.slamming = false
 	kit.slam_buffer = 0.0
@@ -742,6 +773,89 @@ static func _pass(kit, state, tuning, intent, aim: Basis, body_state) -> void:
 
 static func pass_speed(incoming: float, jump_speed: float) -> float:
 	return maxf(incoming, minf(LAUNCH_CEILING, maxf(jump_speed, incoming + PASS_PUSH)))
+
+
+# The direction keys that are down, one sign for each axis. `was` are those of the tick before.
+static func _keys(move: Vector2, was: Vector2) -> Vector2:
+	if move.length_squared() < 0.02:
+		return Vector2.ZERO
+	var way := move.normalized()
+	return Vector2(_key(way.x, was.x), _key(way.y, was.y))
+
+
+static func _key(part: float, was: float) -> float:
+	return signf(part) if absf(part) >= (MOUNT_STICK_KEEP if signf(part) == was else MOUNT_STICK_DOWN) else 0.0
+
+
+static func _rolls_off(kit, intent, charging: bool, step: float) -> bool:
+	kit.mount_age += step
+	var keys := _keys(intent.move, kit.mount_keys)
+	var old: Vector2 = kit.mount_key_old
+	var was_fresh: bool = kit.mount_keys != old
+	kit.mount_key_old = Vector2(old.x if keys.x == old.x else 0.0, old.y if keys.y == old.y else 0.0)
+	var fresh: bool = keys != kit.mount_key_old
+	if fresh and not was_fresh:
+		kit.mount_key_s = 0.0
+	kit.mount_keys = keys
+	# A winch held on a hooked line pulls the ball back on, so it keeps it on. Who holds a shot with the key
+	# from the way here still down is shooting, not leaving.
+	var stays: bool = charging or (kit.hooked and intent.winch_held)
+	var shooting: bool = intent.fire_held or intent.special_held or intent.line_held
+	if not kit.mount_rolls or keys == Vector2.ZERO or stays or (shooting and not fresh):
+		kit.mount_key_s = 0.0
+		return false
+	kit.mount_key_s += step
+	# Half a step of slack, so that every tick rate lets go on the tick nearest to the time.
+	var slack := step * 0.5
+	return kit.mount_key_s + slack >= MOUNT_KEY_S and (fresh or kit.mount_age + slack >= MOUNT_KEY_OLD_S)
+
+
+# Whether there is ground where the ball would roll to: ground that climbs in between, or ground below. A
+# leaning wall is no ground, so the look down starts as far out as the wall comes out on the way down.
+static func _ground_ahead(kit, way: Vector3, space: PhysicsDirectSpaceState3D) -> bool:
+	var normal: Vector3 = kit.mount_normal
+	var ahead := way * MOUNT_AHEAD_M
+	if normal.y > 0.0 and normal.y < WALKABLE_Y:
+		var out := Vector3(normal.x, 0.0, normal.z)
+		ahead += out * MOUNT_DROP_M * normal.y / out.length_squared()
+	var to: Vector3 = kit.mount_point + ahead
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(kit.mount_point, to, WORLD_MASK))
+	if not hit.is_empty():
+		if hit["normal"].y >= WALKABLE_Y:
+			return true
+		# Another wall: look down on this side of it.
+		to = kit.mount_point.lerp(hit["position"], 0.9)
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * MOUNT_DROP_M, WORLD_MASK)).is_empty()
+
+
+# The way the keys ask for as the camera sees it, or along the wall if they point into it. Speed the ball
+# already had that way stays whole. Speed it only had into the wall comes back up to cruise.
+static func _roll_off(kit, tuning, intent, aim: Basis, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var way := Rules.level_way(intent, aim).normalized()
+	var out := Vector3(kit.mount_normal.x, 0.0, kit.mount_normal.z).normalized()
+	var into := way.dot(out)
+	if kit.mount_normal.y < WALKABLE_Y and into < 0.0:
+		way -= out * into
+		if way.length() < 0.1:
+			way = _side_along(kit, aim, Vector3.UP.cross(out), space)
+		way = way.normalized()
+	var had: float = kit.mount_along.dot(way)
+	return way * maxf(maxf(had, minf(kit.mount_banked, tuning.f("cruise"))), MOUNT_ROLL_MIN)
+
+
+# With the keys straight into the wall the ball goes on the way it came along it. If it came in almost
+# square, it takes the side with more room, and with the same room on both the camera's right.
+static func _side_along(kit, aim: Basis, side: Vector3, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var came: float = kit.mount_along.dot(side)
+	if absf(came) > 0.2 * kit.mount_along.length():
+		return side * signf(came)
+	var right := side if side.dot(aim.x) >= 0.0 else -side
+	return right if _room(space, kit.mount_point, right) >= _room(space, kit.mount_point, -right) - Tuning.RADIUS else -right
+
+
+static func _room(space: PhysicsDirectSpaceState3D, from: Vector3, way: Vector3) -> float:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * MOUNT_ROOM_M, WORLD_MASK | ENEMY_MASK))
+	return MOUNT_ROOM_M if hit.is_empty() else from.distance_to(hit["position"])
 
 
 static func _dismount(kit, velocity: Vector3) -> void:
@@ -1052,6 +1166,7 @@ static func mount_exit_direction(normal: Vector3, aim: Basis, away := false) -> 
 
 static func mount_outpost(kit, state, at: Vector3, normal: Vector3, speed: float) -> void:
 	kit.mounted = true
+	kit.mount_rolls = false
 	kit.mount_banked = speed
 	kit.mount_normal = normal
 	kit.mount_face = at

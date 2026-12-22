@@ -128,8 +128,8 @@ func _check_pockets_secrets_and_variants() -> void:
 	_t.eq("Monsoon has 2 W2 caches", ShiftVariants.MONSOON_CACHES.size(), 2)
 	_t.eq("Eclipse has 2 W3 caches", ShiftVariants.ECLIPSE_CACHES.size(), 2)
 
-	# World-aware pocket draw smoke on W2 (stage 4, since the Pit has no outer rooms) and W3 (stage 5).
-	for stage in [4, 5]:
+	# A park draws outer rooms if and only if it says it has them; the Pit and the Islands have none.
+	for stage in range(1, ParkDefs.COUNT + 1):
 		var map_id := String(ParkDefs.of(stage)["map"])
 		var map := ParkMap.new("%s/%s.json" % [PARK_DIR, map_id])
 		var graph = ParkGraph.read("%s/%s/graph.bin" % [ASSET_DIR, map_id])
@@ -137,7 +137,8 @@ func _check_pockets_secrets_and_variants() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([78000, 1, stage, "w50_unified"])
 		var drawn := PocketDraw.draw_for_world(prepared, map, stage, rng)
-		_t.check("stage %d (%s) world-aware draw places pockets" % [stage, map_id], not drawn.sites.is_empty())
+		_t.eq("stage %d (%s) draws rooms if and only if its park has outer ones" % [stage, map_id],
+			drawn.sites.is_empty(), not StageModifier.has_far_rooms(map))
 
 
 func _check_isaac_ror2_stack() -> void:

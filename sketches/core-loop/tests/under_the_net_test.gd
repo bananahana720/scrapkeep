@@ -8,6 +8,7 @@ extends SceneTree
 #   - a park without a net keeps every plant and gets no such legs.
 
 const T := preload("res://tests/support/t.gd")
+const RadioCache := preload("res://src/world/radio_cache.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Flora := preload("res://src/world/flora.gd")
 const Parks := preload("res://src/core/park_defs.gd")
@@ -42,6 +43,8 @@ func _run() -> void:
 		_park(terrain, i + 1, map, stands)
 	_t.eq("both sky parks are looked at", netted, 2)
 	_no_legs_on_ground()
+	_t.eq("a cache over the cloud has its aerial down in it, one over land stands on the land",
+		[RadioCache.aerial_m(60.0, 0.0, 18.0) >= 60.0 - CLOUD_LOWEST_TOP, RadioCache.aerial_m(60.0, 50.0, 18.0), RadioCache.aerial_m(60.0, 0.0, -INF)], [true, 10.0, 60.0])
 	quit(_t.verdict())
 
 

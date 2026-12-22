@@ -30,6 +30,10 @@ var smash_left := 0.0
 var smash_floor := 0.0
 var line_closing := 0.0
 var lock_body: Node3D = null
+# Where the last look for a target went, what it weighed best, and which half of a crowd it took.
+var lock_look := Vector3.ZERO
+var lock_best: Array[Dictionary] = []
+var lock_half := false
 var grip := ""
 var pole_time := 0.0
 var rewind_left := 0.0
@@ -71,6 +75,14 @@ var leap_rest := 0.0
 var pass_faces: Array[String] = []
 var mount_planted := false
 var mount_banked := 0.0
+# For rolling off a wall: whether this mount allows it, how long it has lasted, how long a direction key
+# has been held on it, the keys down now, those still down from before it, and the way the ball came.
+var mount_rolls := false
+var mount_age := 0.0
+var mount_key_s := 0.0
+var mount_keys := Vector2.ZERO
+var mount_key_old := Vector2.ZERO
+var mount_along := Vector3.ZERO
 var dismount_fired := false
 var dismount_velocity := Vector3.ZERO
 var slingshot = AbilityState.Gauge.new(Augments.SLINGSHOT_CHARGE)
@@ -209,6 +221,9 @@ func clear_runtime() -> void:
 	slingshot_aim = {}
 	hemmed_in = false
 	lock_body = null
+	lock_look = Vector3.ZERO
+	lock_best = []
+	lock_half = false
 	rewind_left = 0.0
 	movement_buffer = 0.0
 	harpoon_buffer = 0.0
