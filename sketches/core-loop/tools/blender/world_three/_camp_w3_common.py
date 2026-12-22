@@ -83,6 +83,9 @@ def setup_w3_slots():
     common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.44, "metal": 0.78}
     common.SLOTS["lamp"] = {"color": C_LAMP_HEX, "emit": 0.90, "rough": 0.22}
     common.SLOTS["lightning"] = {"color": C_LIGHTNING_HEX, "emit": 1.65, "rough": 0.14}
+    common.SLOTS["glass"] = {"color": "c9dde8", "rough": 0.12, "metal": 0.05, "alpha": 0.48}
+    common.SLOTS["dye"] = {"color": "e6e2da", "rough": 0.18, "metal": 0.04}
+    common.SLOTS["scorch"] = {"vc": True, "rough": 0.96, "metal": 0.0}
 
 
 def g(x, y, z):
@@ -294,6 +297,7 @@ def spoked_wheel(p, slot, center_g, axis="x", r_out=1.2, rim_w=0.22, rim_d=0.18,
     r_slot = rim_slot or slot
     ring_g(p, r_slot, r_out - rim_w, r_out, rim_d, segs=18, at=center_g, rot=rot, color=rim_col)
     gcyl(p, r_slot, hub_r, hub_r, rim_d * 1.45, segs=12, at=center_g, rot=rot, color=C_BRONZE_DK)
+    spoke_slot = "deck" if slot in WOOD_SLOTS else slot
     for k in range(spokes):
         a = k * math.tau / spokes
         if axis == "x":
@@ -305,7 +309,7 @@ def spoked_wheel(p, slot, center_g, axis="x", r_out=1.2, rim_w=0.22, rim_d=0.18,
         else:
             p0 = (cx + math.cos(a) * (hub_r * 0.7), cy, cz + math.sin(a) * (hub_r * 0.7))
             p1 = (cx + math.cos(a) * (r_out - rim_w * 0.6), cy, cz + math.sin(a) * (r_out - rim_w * 0.6))
-        gbeam(p, slot, p0, p1, rim_w * 0.52, color)
+        gbeam(p, spoke_slot, p0, p1, rim_w * 0.52, color)
 
 
 def stone_basket(p, at_g, r_top=0.88, r_bot=0.66, h=1.05, seed=1, slot="ash_spar", hoop_slot="cast_bronze", stone_col=C_STONE):
@@ -325,7 +329,7 @@ def stone_basket(p, at_g, r_top=0.88, r_bot=0.66, h=1.05, seed=1, slot="ash_spar
     for v in bm_tmp.verts:
         j = 0.80 + 0.36 * hn(seed, round(v.co.x * 90), round(v.co.y * 90), round(v.co.z * 90))
         v.co = Vector((v.co.x * r_top * 0.78 * j, v.co.z * r_top * 0.78 * j, v.co.y * h * 0.42 * j))
-    m = Matrix.Translation(Vector(g(cx, cy + h * 0.62, cz)))
+    m = Matrix.Translation(Vector(g(cx, cy + h * 0.44, cz)))
     vmap = {v: p.bm.verts.new(m @ v.co) for v in bm_tmp.verts}
     faces = [p.bm.faces.new([vmap[v] for v in f.verts]) for f in bm_tmp.faces]
     bm_tmp.free()
@@ -422,7 +426,7 @@ def paint_w3_weather(p):
     col_layer = p.col
     for f in p.bm.faces:
         slot = p.slots[f.material_index]
-        if slot in ("lamp", "lightning"):
+        if slot in ("lamp", "lightning", "glass", "dye", "scorch"):
             continue
         cb = f.calc_center_median()
         gx, gy, gz = cb.x, cb.z, -cb.y

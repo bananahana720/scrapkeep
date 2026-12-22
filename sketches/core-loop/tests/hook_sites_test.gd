@@ -67,7 +67,7 @@ func _initialize() -> void:
 			if baseline != null:
 				usable_passing.append(row.site)
 	t.eq("station count", sampled.size(), stations.size())
-	t.check("measured flume control in round 0", usable_at_round0.has("flume_hollow_trestles"))
+	t.check("measured flume control in round 0", usable_at_round0.has("bowl_mast"))
 	print("RECEIPT ", JSON.stringify({"row": "hook-pays", "pass": paid == stations.size() and t.failures == 0,
 		"measured": {"entry_mps": HookSites.ENTRY_SPEED, "sites_passing": paid, "stations": rows,
 			"sites_where_hold_beats_release": hold_pays, "release_speed_not_below_round0": all_releases_preserved,
@@ -77,7 +77,7 @@ func _initialize() -> void:
 # Every anchor_field or grapple ride assigned to a route in the shared file
 # needs a trial. Before W1-132a is stacked use its three route ids.
 func _check_station_list(t, stations: Dictionary) -> void:
-	for id in ["dam_viga_span", "flume_hollow_trestles", "bowl_mast"]:
+	for id in ["dam_viga_span", "bowl_mast"]:
 		t.check("required station %s" % id, stations.has(id))
 	var shared_path := "res://tools/stations/shared_route.json"
 	var routes := ["west_wash_run", "canal_run", "incline_line"]

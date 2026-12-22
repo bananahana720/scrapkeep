@@ -14,6 +14,17 @@ const SLASH_LIFE := 0.34
 const SLASH_CAP := 12
 const LOCK_LIFE := 0.45
 const LOCK_CAP := 16
+# A laid plate keeps its mark for as long as it pulls.
+const PLATE_SIDES := 8
+const PLATE_STEPS := 4
+const PLATE_LIFT := 0.14
+const PLATE_IN := 0.12
+const PLATE_OUT := 0.4
+const PLATE_PACE := 1.1
+# A surface facing less up than this, or a step this much above the ring inside it, is a wall: the plate runs into it
+# and does not climb it.
+const PLATE_FLOOR := 0.7
+const PLATE_RISE := 1.2
 const BLAST_LIFE := 0.42
 const BLAST_CAP := 10
 const SPLICE_LIFE := 0.48
@@ -44,6 +55,7 @@ var _pylon_ring := {}
 var _kest_trace := {}
 var _tarn_slashes: Array = []
 var _tally_locks: Array = []
+var _tally_plates := {}
 var _cannon_blasts: Array = []
 var _patch_filaments: Array = []
 var _clock := 0.0
@@ -111,6 +123,7 @@ func clear() -> void:
 	_kest_trace = {}
 	_tarn_slashes.clear()
 	_tally_locks.clear()
+	_tally_plates.clear()
 	_cannon_blasts.clear()
 	_patch_filaments.clear()
 	if _mesh != null:
@@ -215,6 +228,102 @@ func add_tally_ledger_lock(at: Vector3, radius := 1.6, settled := false, links: 
 		"accent": Palette.BRASS if settled else Palette.AMBER,
 	})
 	set_process(true)
+
+
+# Where Tally's plate lies and how long it has left. Setting the same plate again only moves its clock.
+func set_tally_plate(id: String, at: Vector3, radius: float, seconds: float) -> void:
+	var plate: Dictionary = _tally_plates.get(id, {})
+	if plate.is_empty() or not (plate["at"] as Vector3).is_equal_approx(at) or not is_equal_approx(float(plate["radius"]), radius):
+		plate = {"at": at, "radius": radius, "age": 0.0, "lie": _lie_on_ground(at, radius)}
+		_tally_plates[id] = plate
+	plate["life"] = seconds
+	set_process(true)
+
+
+func drop_tally_plate(id: String) -> void:
+	if _tally_plates.erase(id):
+		_update_processing()
+
+
+func drop_tally_plates() -> void:
+	_tally_plates.clear()
+	_update_processing()
+
+
+func tally_plate_ids() -> Array:
+	return _tally_plates.keys()
+
+
+# How far above its middle the plate's mark reaches.
+func tally_plate_highest(id: String) -> float:
+	var highest := 0.0
+	for y in _tally_plates.get(id, {}).get("lie", PackedFloat32Array()):
+		highest = maxf(highest, y)
+	return highest
+
+
+# The ground's height under the plate, round each of its rings from the middle out.
+func _lie_on_ground(at: Vector3, radius: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var space := get_world_3d().direct_space_state if is_inside_tree() and get_world_3d() != null else null
+	for ring in 3:
+		for i in PLATE_SIDES * PLATE_STEPS:
+			var point: Vector3 = at + _plate_way(i) * radius * float([0.35, 0.75, 1.1][ring])
+			var y := at.y if ring == 0 else at.y + out[(ring - 1) * PLATE_SIDES * PLATE_STEPS + i]
+			if space != null:
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(point + Vector3.UP * 3.0, point + Vector3.DOWN * 10.0, 1))
+				if not hit.is_empty() and float(hit["normal"].y) >= PLATE_FLOOR and float(hit["position"].y) - y <= PLATE_RISE:
+					y = hit["position"].y
+			out.append(y - at.y)
+	return out
+
+
+# Point `i` of the eight-sided rim, with PLATE_STEPS points along each side.
+static func _plate_way(i: int) -> Vector3:
+	var side := i / PLATE_STEPS
+	var along := float(i % PLATE_STEPS) / PLATE_STEPS
+	var from := Vector3(cos(TAU * side / PLATE_SIDES), 0.0, sin(TAU * side / PLATE_SIDES))
+	var to := Vector3(cos(TAU * (side + 1) / PLATE_SIDES), 0.0, sin(TAU * (side + 1) / PLATE_SIDES))
+	return from.lerp(to, along)
+
+
+# The ground height at `share` of the radius, along point `i`.
+func _plate_rise(plate: Dictionary, i: int, share: float) -> float:
+	var lie: PackedFloat32Array = plate["lie"]
+	var n := PLATE_SIDES * PLATE_STEPS
+	var at_i := posmod(i, n)
+	if share <= 0.75:
+		return lerpf(lie[at_i], lie[n + at_i], clampf((share - 0.35) / 0.4, 0.0, 1.0))
+	return lerpf(lie[n + at_i], lie[2 * n + at_i], clampf((share - 0.75) / 0.35, 0.0, 1.0))
+
+
+func _plate_point(plate: Dictionary, i: int, share: float) -> Vector3:
+	var at: Vector3 = plate["at"]
+	return at + _plate_way(i) * float(plate["radius"]) * share + Vector3.UP * (PLATE_LIFT + _plate_rise(plate, i, share))
+
+
+# A pale band inside a dark one, so it reads on sand and on black rock, with four arrowheads walking inward.
+func _draw_tally_plate(plate: Dictionary) -> void:
+	var seen := minf(clampf(float(plate["age"]) / PLATE_IN, 0.0, 1.0), clampf(float(plate["life"]) / PLATE_OUT, 0.0, 1.0))
+	var dark := Color(Palette.CHARCOAL.darkened(0.5).srgb_to_linear(), FlashGuard.info(0.9 * seen))
+	var pale := Color(Palette.LEDGER_CREAM, FlashGuard.info(0.92 * seen))
+	var warm := Color(Palette.AMBER.srgb_to_linear(), FlashGuard.info(0.95 * seen))
+	for band in [[0.82, 1.1, dark], [0.9, 1.0, pale]]:
+		for i in PLATE_SIDES * PLATE_STEPS:
+			_quad(_plate_point(plate, i, band[0]), _plate_point(plate, i + 1, band[0]),
+				_plate_point(plate, i + 1, band[1]), _plate_point(plate, i, band[1]), band[2], band[2])
+	var walk := 0.0 if reduced_motion else fposmod(float(plate["age"]) * PLATE_PACE, 1.0)
+	var tip := 0.54 - 0.18 * walk
+	for side in 4:
+		var i := side * 2 * PLATE_STEPS + PLATE_STEPS / 2
+		# Each arrowhead: a dark one a little bigger, then the warm one on it.
+		for layer in [[0.05, 0.19, dark], [0.0, 0.13, warm]]:
+			var point := _plate_point(plate, i, tip - layer[0])
+			var heel := _plate_point(plate, i, tip + layer[1])
+			for wing in [-1, 1]:
+				var back := _plate_point(plate, i + wing * PLATE_STEPS / 2, tip + 0.22 + layer[0])
+				var back_in := _plate_point(plate, i + wing * PLATE_STEPS / 2, tip + 0.22 + layer[1])
+				_quad(point, back, back_in, heel, layer[2], layer[2])
 
 
 func add_cannon_breech_blast(at: Vector3, forward: Vector3, radius := 6.0, heavy := false) -> void:
@@ -391,7 +500,7 @@ static func _nearest_surface_anchor(wall_hits: Array, at: Vector3, max_span: flo
 
 func _has_active_fx() -> bool:
 	return not _tracers.is_empty() or not _pylon_ring.is_empty() or not _kest_trace.is_empty() \
-		or not _tarn_slashes.is_empty() or not _tally_locks.is_empty() \
+		or not _tarn_slashes.is_empty() or not _tally_locks.is_empty() or not _tally_plates.is_empty() \
 		or not _cannon_blasts.is_empty() or not _patch_filaments.is_empty()
 
 
@@ -427,6 +536,11 @@ func _process(delta: float) -> void:
 		_tarn_slashes = _decay(_tarn_slashes, delta)
 	if not _tally_locks.is_empty():
 		_tally_locks = _decay(_tally_locks, delta)
+	for id in _tally_plates.keys():
+		_tally_plates[id]["age"] += delta
+		_tally_plates[id]["life"] -= delta
+		if _tally_plates[id]["life"] <= 0.0:
+			_tally_plates.erase(id)
 	if not _cannon_blasts.is_empty():
 		_cannon_blasts = _decay(_cannon_blasts, delta)
 	if not _patch_filaments.is_empty():
@@ -455,6 +569,8 @@ func _process(delta: float) -> void:
 
 	if _ribbon_mesh != null:
 		_ribbon_open = false
+		for plate in _tally_plates.values():
+			_draw_tally_plate(plate)
 		for t in _tracers:
 			_draw_tracer_ribbons(t)
 		if not _pylon_ring.is_empty():
