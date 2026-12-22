@@ -428,7 +428,7 @@ func column_width() -> float:
 	var width := WIDTH
 	for id in _order:
 		width = maxf(width, _rows[id].get_combined_minimum_size().x)
-	return width + float(UiTokens.GAP_XXXL)
+	return width + _menu_frame.get_theme_stylebox("panel").get_minimum_size().x
 
 
 func read(id: String) -> Dictionary:

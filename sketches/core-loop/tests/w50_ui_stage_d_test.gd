@@ -23,6 +23,7 @@ const WorkOrdersPage := preload("res://src/ui/work_orders_page.gd")
 const LogbookPage := preload("res://src/ui/logbook_page.gd")
 const ClassKit := preload("res://src/ui/class_kit.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
+const Bindings := preload("res://src/core/bindings.gd")
 const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -215,6 +216,11 @@ func _check_w2_w3_shift_board_and_camp_stations() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 
+	_t.check("Esc returns from Work Orders to its parent Achievements", screens.achievements_open() and not screens.work_orders_open())
+	Push.key(root, KEY_ESCAPE)
+	await _frames(2)
+	_t.check("Esc closes Achievements before the Camp walk", not screens.achievements_open())
+
 	# Camp Hub walk: dispatch (camp_shift_board) and logbook (camp_tarp) stations reachable.
 	_game.screen_key(KEY_K)
 	await _frames(3)
@@ -390,8 +396,10 @@ func _check_hud_consumable_carousel() -> void:
 
 func _check_settings_and_callers_and_slop_guards() -> void:
 	_t.check("SettingsPages.VERBS includes active", "active" in SettingsPages.VERBS)
-	_t.check("SettingsPages.EXTRA_WORDS includes cl_consumable and drops redundant cl_active",
-		SettingsPages.EXTRA_WORDS.has("cl_consumable") and not SettingsPages.EXTRA_WORDS.has("cl_active"))
+	_t.check("Settings lists Item separately and resolves Special through its verb",
+		Bindings.EXTRA_ACTIONS.has("cl_consumable") and not Bindings.EXTRA_ACTIONS.has("cl_active")
+		and Bindings.display_name("cl_consumable") == "Item" and SettingsPages.action_of("active") == "cl_active"
+		and Bindings.display_name("cl_active") == "Special" and not Bindings.DISPLAY_NAMES.has("cl_active"))
 	var tile := CallerTile.new()
 	_t.check("CallerTile supports unsigned and patch callers",
 		not tile.look_of("unsigned").is_empty() and not tile.look_of("patch").is_empty()

@@ -8,6 +8,7 @@ import {
   applyModelBaseline,
   isChunkFile,
   isDetailOverlayFile,
+  loadInsidePoints,
   runModelCheck,
 } from "./model-check.mjs";
 
@@ -427,6 +428,7 @@ test("runModelCheck walks a temp directory cleanly", () => {
   try {
     const modelsDir = path.join(tmp, "assets", "models");
     mkdirSync(modelsDir, { recursive: true });
+    writeFileSync(path.join(tmp, "assets", "registry.json"), JSON.stringify({ assets: [] }));
     writeFileSync(
       path.join(modelsDir, "bad.glb"),
       makeGlb({
@@ -451,6 +453,7 @@ test("result cache hits unchanged GLBs, re-analyses changed GLBs, and rebuilds o
   try {
     const modelsDir = path.join(tmp, "assets", "models");
     mkdirSync(modelsDir, { recursive: true });
+    writeFileSync(path.join(tmp, "assets", "registry.json"), JSON.stringify({ assets: [] }));
     const goodPath = path.join(modelsDir, "good.glb");
     const targetPath = path.join(modelsDir, "target.glb");
     const goodGlb = makeGlb({
@@ -542,6 +545,219 @@ test("result cache hits unchanged GLBs, re-analyses changed GLBs, and rebuilds o
     assert.equal(afterCorrupt.cache.rebuilt, true);
     assert.equal(afterCorrupt.cache.hits, 0);
     assert.equal(afterCorrupt.cache.misses, 2);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+function makeGlbWithMaterials({ nodes, meshes, materials }) {
+  const bufParts = [];
+  const bufferViews = [];
+  const accessors = [];
+  let offset = 0;
+  const pushFloats = (arr, type) => {
+    const data = Buffer.alloc(arr.length * 4);
+    for (let i = 0; i < arr.length; i++) data.writeFloatLE(arr[i], i * 4);
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < arr.length; i += 3) {
+      for (let c = 0; c < 3; c++) {
+        if (arr[i + c] < min[c]) min[c] = arr[i + c];
+        if (arr[i + c] > max[c]) max[c] = arr[i + c];
+      }
+    }
+    const viewIndex = bufferViews.length;
+    bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: data.length });
+    bufParts.push(data);
+    offset += data.length;
+    const accIndex = accessors.length;
+    accessors.push({
+      bufferView: viewIndex,
+      componentType: 5126,
+      count: arr.length / 3,
+      type,
+      min,
+      max,
+    });
+    return accIndex;
+  };
+  const pushIndices = (arr) => {
+    const data = Buffer.alloc(arr.length * 2);
+    for (let i = 0; i < arr.length; i++) data.writeUInt16LE(arr[i], i * 2);
+    const pad = (4 - (data.length % 4)) % 4;
+    const padded = pad ? Buffer.concat([data, Buffer.alloc(pad)]) : data;
+    const viewIndex = bufferViews.length;
+    bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: data.length });
+    bufParts.push(padded);
+    offset += padded.length;
+    const accIndex = accessors.length;
+    accessors.push({
+      bufferView: viewIndex,
+      componentType: 5123,
+      count: arr.length,
+      type: "SCALAR",
+    });
+    return accIndex;
+  };
+  const gltfMeshes = meshes.map((m) => ({
+    name: m.name,
+    primitives: [
+      {
+        attributes: { POSITION: pushFloats(m.positions, "VEC3") },
+        indices: pushIndices(m.indices),
+        ...(m.material !== undefined ? { material: m.material } : {}),
+      },
+    ],
+  }));
+  const doc = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes,
+    meshes: gltfMeshes,
+    materials,
+    bufferViews,
+    accessors,
+    buffers: [{ byteLength: offset }],
+  };
+  const jsonRaw = Buffer.from(JSON.stringify(doc), "utf8");
+  const jsonPad = (4 - (jsonRaw.length % 4)) % 4;
+  const jsonChunk = jsonPad ? Buffer.concat([jsonRaw, Buffer.alloc(jsonPad, 0x20)]) : jsonRaw;
+  const binChunk = Buffer.concat(bufParts);
+  const total = 12 + 8 + jsonChunk.length + 8 + binChunk.length;
+  const out = Buffer.alloc(total);
+  out.writeUInt32LE(0x46546c67, 0);
+  out.writeUInt32LE(2, 4);
+  out.writeUInt32LE(total, 8);
+  out.writeUInt32LE(jsonChunk.length, 12);
+  out.writeUInt32LE(0x4e4f534a, 16);
+  jsonChunk.copy(out, 20);
+  const binAt = 20 + jsonChunk.length;
+  out.writeUInt32LE(binChunk.length, binAt);
+  out.writeUInt32LE(0x004e4942, binAt + 4);
+  binChunk.copy(out, binAt + 8);
+  return out;
+}
+
+test("L36 catches wood grain running across an elongated post or beam", () => {
+  const grainMap = {
+    1: { timber: "vertical" },
+    2: { timber_post: "vertical", timber_beam: "horizontal", timber: "horizontal" },
+  };
+  const badPost = makeGlbWithMaterials({
+    nodes: [{ name: "Post", mesh: 0 }],
+    meshes: [{ name: "Post", ...makeBox(0, 0, 0, 1, 4, 1), material: 0 }],
+    materials: [{ name: "timber" }],
+  });
+  const badPostRes = analyzeGlb(badPost, "assets/models/world_two/bad_post.glb", { grainMap });
+  assert.deepEqual(
+    badPostRes.findings.map((f) => f.rule),
+    ["L36"],
+  );
+
+  const badBeam = makeGlbWithMaterials({
+    nodes: [{ name: "Beam", mesh: 0 }],
+    meshes: [{ name: "Beam", ...makeBox(0, 0, 0, 4, 1, 1), material: 0 }],
+    materials: [{ name: "timber" }],
+  });
+  const badBeamRes = analyzeGlb(badBeam, "assets/models/world_one/bad_beam.glb", { grainMap });
+  assert.deepEqual(
+    badBeamRes.findings.map((f) => f.rule),
+    ["L36"],
+  );
+
+  const goodPost = makeGlbWithMaterials({
+    nodes: [{ name: "GoodPost", mesh: 0 }],
+    meshes: [{ name: "GoodPost", ...makeBox(0, 0, 0, 1, 4, 1), material: 0 }],
+    materials: [{ name: "timber_post" }],
+  });
+  assert.deepEqual(
+    analyzeGlb(goodPost, "assets/models/world_two/good_post.glb", { grainMap }).findings,
+    [],
+  );
+  const goodBeam = makeGlbWithMaterials({
+    nodes: [{ name: "GoodBeam", mesh: 0 }],
+    meshes: [{ name: "GoodBeam", ...makeBox(0, 0, 0, 4, 1, 1), material: 0 }],
+    materials: [{ name: "timber_beam" }],
+  });
+  assert.deepEqual(
+    analyzeGlb(goodBeam, "assets/models/world_two/good_beam.glb", { grainMap }).findings,
+    [],
+  );
+
+  const w3GrainMap = {
+    ...grainMap,
+    3: { ash_spar: "vertical", ash_beam: "horizontal" },
+  };
+  const badW3Post = makeGlbWithMaterials({
+    nodes: [{ name: "WrongW3Post", mesh: 0 }],
+    meshes: [{ name: "WrongW3Post", ...makeBox(0, 0, 0, 1, 4, 1), material: 0 }],
+    materials: [{ name: "ash_beam" }],
+  });
+  assert.deepEqual(
+    analyzeGlb(badW3Post, "assets/models/world_three/bad_post.glb", {
+      grainMap: w3GrainMap,
+    }).findings.map((f) => f.rule),
+    ["L36"],
+  );
+  const goodW3Post = makeGlbWithMaterials({
+    nodes: [{ name: "GoodW3Post", mesh: 0 }],
+    meshes: [{ name: "GoodW3Post", ...makeBox(0, 0, 0, 1, 4, 1), material: 0 }],
+    materials: [{ name: "ash_spar" }],
+  });
+  assert.deepEqual(
+    analyzeGlb(goodW3Post, "assets/models/world_three/good_post.glb", {
+      grainMap: w3GrainMap,
+    }).findings,
+    [],
+  );
+});
+
+test("L37 catches backfaces seen from a registry inside point", () => {
+  const outwardBox = makeGlb({
+    nodes: [{ name: "Room", mesh: 0 }],
+    meshes: [{ name: "Room", ...makeBox(-2, -2, -2, 2, 2, 2) }],
+  });
+  const badRes = analyzeGlb(outwardBox, "room.glb", { insidePoints: [[0, 0, 0]] });
+  assert.deepEqual(
+    badRes.findings.map((f) => f.rule),
+    ["L37"],
+  );
+
+  const outer = makeBox(-3, -3, -3, 3, 3, 3);
+  const inner = makeBox(-2, -2, -2, 2, 2, 2, { reverse: true });
+  const goodShell = makeGlb({
+    nodes: [{ name: "Hollow", mesh: 0 }],
+    meshes: [{ name: "Hollow", ...mergeMeshes([outer, inner]) }],
+  });
+  const goodRes = analyzeGlb(goodShell, "hollow.glb", { insidePoints: [[0, 0, 0]] });
+  assert.deepEqual(goodRes.findings, []);
+});
+
+test("loadInsidePoints fails loudly on missing, invalid JSON, or malformed inside registry", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "inside-reg-test-"));
+  try {
+    assert.throws(() => loadInsidePoints(tmp), /missing registry file/);
+    mkdirSync(path.join(tmp, "assets"), { recursive: true });
+    const regPath = path.join(tmp, "assets", "registry.json");
+    writeFileSync(regPath, "{bad json");
+    assert.throws(() => loadInsidePoints(tmp), /invalid JSON/);
+    writeFileSync(
+      regPath,
+      JSON.stringify({
+        assets: [{ id: "bad", path: "res://assets/models/a.glb", inside: [[0, 1]] }],
+      }),
+    );
+    assert.throws(() => loadInsidePoints(tmp), /invalid coordinate/);
+    writeFileSync(
+      regPath,
+      JSON.stringify({
+        assets: [{ id: "ok", path: "res://assets/models/a.glb", inside: [[0, 1, 2]] }],
+      }),
+    );
+    const loaded = loadInsidePoints(tmp);
+    assert.equal(Object.values(loaded).length, 1);
+    assert.deepEqual(Object.values(loaded)[0], [[0, 1, 2]]);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

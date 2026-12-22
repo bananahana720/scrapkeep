@@ -13143,6 +13143,7 @@
     },
     {
       "id": "lookout_cutters",
+      "post": {"at": [22.0, -700.0], "yaw_deg": -90.0},
       "enemy": "line_cutter",
       "site": "lookout_mesa",
       "landform": "sky_island",

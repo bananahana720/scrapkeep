@@ -7,7 +7,7 @@
  "atlas": {"origin": [460, 1600], "heading_deg": 0},
  "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken"},
  "approach": {"to": "slag_bowl", "smoke": [900, 480]},
- "arrives": {"kind": "land", "speed_cruise": 1.0, "from": "dam gate"},
+ "arrives": {"kind": "land", "speed_cruise": 1.0, "from": "dam gate", "drop_m": 26},
  "play_rect": [-780, -780, 1300, 1560],
  "district_rows": [
   {"id": "weir", "name": "Weir Bobsled", "rect": [-780, -780, 1300, 540], "grade": "flume_weir"},
