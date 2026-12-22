@@ -1,10 +1,11 @@
 extends "res://src/dev/heat_yard.gd"
 # Drives a park's ground before it is a park: `agent-play.mjs start --yard <name>` lays the heights (801 x 801, 2 m apart)
 # and what stands on them (<name>.json) in the sky above the first park. "round" and "climb" are kept in dev/grounds, packed;
-# others may lie as plain floats in artifacts/local/grounds. Key 8 goes on to the next ground.
+# others may lie as plain floats in artifacts/local/grounds. Key 8 goes on to the next ground, key 7 to the next phase of a fight.
 
 const GreatBall := preload("res://src/world/great_ball.gd")
 const GreatClimb := preload("res://src/world/great_climb.gd")
+const GreatBout := preload("res://src/world/great_bout.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 const KEPT := "res://src/dev/grounds/"
@@ -31,6 +32,11 @@ var land := PackedFloat32Array()
 var stone
 var climb
 var climb_turns := 0
+var bout
+var _phase := 0
+var _ring_view: MeshInstance3D
+var _mouth_views := []
+var _glow_light: OmniLight3D
 var _stone_view: MeshInstance3D
 var _follower: OmniLight3D
 var _grind_in := 0.0
@@ -55,6 +61,11 @@ func _lay() -> Array:
 	for z in range(0, N - 1, TILE):
 		for x in range(0, N - 1, TILE):
 			_tile(x, z)
+	return _stand(plan)
+
+
+# What stands and rolls on the ground, from its plan.
+func _stand(plan: Dictionary) -> Array:
 	starts = []
 	_rides = []
 	for id in plan.lines:
@@ -79,6 +90,8 @@ func _lay() -> Array:
 		_roll(plan.round)
 	if plan.has("climb"):
 		_heave(plan.climb, int(plan.climb_turns))
+	if plan.has("bout"):
+		_fight(plan.bout)
 	return rows
 
 
@@ -118,6 +131,9 @@ func _next_ground() -> void:
 	works = null
 	stone = null
 	climb = null
+	bout = null
+	_phase = 0
+	_mouth_views = []
 	lane = 0
 	_views = {}
 	name = all[at]
@@ -223,6 +239,160 @@ func _heave(rows: Array, turns: int) -> void:
 	_dress_stone(climb.body())
 
 
+# The bowl before the climb. The climb's own ball sleeps until this one has come down at its foot.
+func _fight(plan: Dictionary) -> void:
+	var climb_view := _stone_view
+	bout = GreatBout.new()
+	add_child(bout)
+	bout.setup(game.player, plan, height)
+	bout.glow = works.glow if works != null else null
+	bout.knocked.connect(func(kind, at): _knock(kind, to_global(at)))
+	bout.struck.connect(func(v):
+		print("[heat] STRUCK at ", to_local(game.player.shown_position()).round())
+		_throw(v))
+	bout.pushed.connect(_bout_pushed)
+	bout.opened.connect(_mouth_open)
+	bout.kindled.connect(func(at): _burst(to_global(at), FIRE, "HOT"))
+	bout.thrown.connect(func(at): _burst(to_global(at), Color(0.95, 0.97, 1.0), "UP"))
+	bout.landed.connect(_landed)
+	bout.band_burst.connect(_band)
+	bout.body().let_go.connect(_slung)
+	_dress_stone(bout.body())
+	bout.set_meta("view", _stone_view)
+	_glow_light = _light(0.0, GLOW_M)
+	bout.body().add_child(_glow_light)
+	_stone_view = climb_view
+	_ring_view = MeshInstance3D.new()
+	_ring_view.mesh = _ring_mesh(float(plan.ring))
+	_ring_view.material_override = _paint(Color(0.95, 0.66, 0.28), 1.1)
+	add_child(_ring_view)
+	for mouth in plan.mouths:
+		var door := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = 11.0
+		disc.bottom_radius = 11.0
+		disc.height = 3.0
+		door.mesh = disc
+		door.material_override = _paint(CLAY, 0.25)
+		add_child(door)
+		var at := Vector3(mouth[0], height(mouth[0], mouth[1]) + 9.0, mouth[1]) * Vector3(1.05, 1.0, 1.05)
+		door.look_at_from_position(to_global(at), to_global(Vector3(0, at.y, 0)))
+		door.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+		_mouth_views.append(door)
+
+
+# The worn ring on the floor, so the ball beside it says how far it is off.
+func _ring_mesh(ring: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 181:
+		var out := Vector3(sin(TAU * i / 180.0), 0.0, cos(TAU * i / 180.0))
+		for r in [ring - 2.6, ring + 2.6]:
+			var at: Vector3 = out * r
+			st.set_normal(Vector3.UP)
+			st.add_vertex(at + Vector3.UP * (height(at.x, at.z) + 0.25))
+	return st.commit()
+
+
+func _start_phase(phase: int) -> void:
+	_phase = phase
+	var fights := phase < GreatBout.THROWN
+	if fights:
+		bout.begin(phase)
+	_wake_ball(bout, fights)
+	_wake_ball(climb, not fights)
+	if not fights:
+		climb.reset(climb_turns)
+	_ring_view.visible = phase == GreatBout.GROOVE
+	bout.get_meta("view").material_override.set_shader_parameter("bands", 4 - phase)
+	for i in _mouth_views.size():
+		_mouth_views[i].visible = fights and bout.shut[i]
+	print("[heat] PHASE %d" % (phase + 1))
+
+
+# Four times a second where both balls are, for whoever drives this by orders.
+func _report() -> void:
+	if Engine.get_physics_frames() % 22 != 0 or not bout.visible:
+		return
+	var me: Vector3 = to_local(game.player.shown_position())
+	var v: Vector3 = game.player.state.velocity
+	print("[at] me %.0f,%.0f going %.0f,%.0f yaw %.0f heat %.1f | it %.0f,%.0f going %.0f,%.0f off %.1f%s" % [me.x, me.z, v.x, v.z, rad_to_deg(game.camera.yaw), works.glow.value,
+		bout.at.x, bout.at.z, bout.speed.x, bout.speed.z, bout.off, " HOT" if bout.hot else ""])
+
+
+func _wake_ball(which: Node3D, awake: bool) -> void:
+	which.visible = awake
+	which.process_mode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
+
+
+func _bout_pushed(strength: float, on_beat: bool, steamed: bool, v: Vector3) -> void:
+	print("[heat] PUSH %.2f%s%s, off %.1f, %.0f m/s" % [strength, " BEAT" if on_beat else "", " STEAM" if steamed else "", bout.off, bout.speed.length()])
+	var at: Vector3 = game.player.shown_position()
+	var into: Vector3 = at.direction_to(to_global(bout.centre()))
+	_throw(v)
+	game.camera.kick(into, 0.2 + 0.3 * strength)
+	game.camera.shake(0.12 + 0.25 * strength, 0.35)
+	_dust(at + into, 20 + int(40 * strength), 9.0, -into, 60.0)
+	_hear(at, 0.0 + 4.0 * strength, 1.1 if on_beat else 0.85, "rockfall_boom")
+	if steamed:
+		_cloud_from(at, 90, Vector2(3.5, 3.5), Color(0.95, 0.97, 1.0, 0.6), Color(0.8, 0.86, 0.95, 0.0), -into, 30.0, Vector2(16.0, 34.0), 0.9)
+		_hear(at, 5.0, 0.8, "steam_whistle_percussion_drop")
+
+
+func _mouth_open(mouth: int, at: Vector3) -> void:
+	print("[heat] MOUTH %d open" % (mouth + 1))
+	_mouth_views[mouth].visible = false
+	_burst(to_global(at), CLAY, "MOUTH")
+	_shards(to_global(at) + Vector3.UP * 8.0, 14, CLAY, Vector3(2.4, 1.6, 1.2))
+
+
+func _band(phase: int, at: Vector3) -> void:
+	print("[heat] BAND %d gone" % phase)
+	_phase = phase
+	_ring_view.visible = false
+	bout.get_meta("view").material_override.set_shader_parameter("bands", 4 - phase)
+	_shards(to_global(at) + Vector3.UP * 12.0, 10, Color(0.6, 0.4, 0.16), Vector3(3.4, 0.4, 1.4))
+	_burst(to_global(at), Color(0.9, 0.7, 0.4), "")
+
+
+func _landed(_at: Vector3) -> void:
+	print("[heat] DOWN at the foot of the climb")
+	game.camera.shake(0.8, 0.8)
+	_start_phase(GreatBout.THROWN)
+
+
+func _burst(at: Vector3, colour: Color, what: String) -> void:
+	if what != "":
+		print("[heat] ", what)
+	game.camera.shake(0.35, 0.5)
+	_cloud_from(at, 90, Vector2(6.0, 6.0), Color(colour, 0.6), Color(colour, 0.0), Vector3.UP, 80.0, Vector2(12.0, 30.0), 1.3)
+	_hear(at, 5.0, 0.8, "crater_crump_sub_boom")
+
+
+# Pieces that fall and stay.
+func _shards(at: Vector3, count: int, colour: Color, size: Vector3) -> void:
+	for i in count:
+		var bit := RigidBody3D.new()
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = size
+		shape.shape = box
+		bit.add_child(shape)
+		var view := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		view.mesh = mesh
+		view.material_override = _paint(colour, 0.15)
+		bit.add_child(view)
+		bit.mass = 0.2
+		bit.collision_layer = 0
+		add_child(bit)
+		var out := Vector3(sin(TAU * i / count), 0.6, cos(TAU * i / count))
+		bit.global_position = at + out * 4.0
+		bit.linear_velocity = out * 14.0
+		bit.angular_velocity = out * 5.0
+
+
 func _knock(kind: String, at: Vector3) -> void:
 	var near := clampf(1.0 - at.distance_to(game.player.shown_position()) / FELT_M, 0.0, 1.0)
 	var foot := at + Vector3.DOWN * GreatBall.RADIUS * 0.85
@@ -317,13 +487,15 @@ static func _worn_ball() -> ArrayMesh:
 static func _stone_look() -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = Shader.new()
-	look.shader.code = "shader_type spatial;\n#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nuniform float loose = 0.0;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() {\n\tif (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }\n\tfloat band = step(abs(p.x), 1.2) + step(abs(abs(p.x) - 5.0), 0.5) + step(abs(p.z), 0.5) * 0.7;\n\tfloat worn = smoothstep(-6.7, -7.0, p.y);\n\tALBEDO = mix(mix(vec3(0.42, 0.38, 0.33), vec3(0.55, 0.36, 0.16), clamp(band, 0.0, 1.0)), vec3(0.85, 0.8, 0.7), worn);\n\tROUGHNESS = mix(0.85, 0.3, max(worn, clamp(band, 0.0, 1.0) * 0.8));\n\tEMISSION = vec3(0.5, 0.42, 0.3) * loose * clamp(band, 0.0, 1.0);\n}"
+	look.shader.code = "shader_type spatial;\n#include \"res://assets/shaders/chase_clearance.gdshaderinc\"\nuniform float loose = 0.0;\nuniform float heat = 0.0;\nuniform float bands = 4.0;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() {\n\tif (!IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }\n\tfloat band = step(abs(p.x), 1.2) * step(0.5, bands) + step(abs(p.x - 5.0), 0.5) * step(1.5, bands) + step(abs(p.x + 5.0), 0.5) * step(2.5, bands) + step(abs(p.z), 0.5) * 0.7 * step(3.5, bands);\n\tfloat worn = smoothstep(-6.7, -7.0, p.y);\n\tALBEDO = mix(mix(vec3(0.42, 0.38, 0.33), vec3(0.55, 0.36, 0.16), clamp(band, 0.0, 1.0)), vec3(0.85, 0.8, 0.7), worn);\n\tROUGHNESS = mix(0.85, 0.3, max(worn, clamp(band, 0.0, 1.0) * 0.8));\n\tEMISSION = vec3(0.5, 0.42, 0.3) * loose * clamp(band, 0.0, 1.0) + vec3(1.6, 0.5, 0.1) * heat;\n}"
 	return look
 
 
 func place() -> void:
 	super()
-	if climb != null:
+	if bout != null:
+		_start_phase(_phase)
+	elif climb != null:
 		climb.reset(climb_turns)
 	if stone == null:
 		return
@@ -348,6 +520,12 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if works == null or land.is_empty():
 		return
+	if bout != null:
+		var down := Input.is_physical_key_pressed(KEY_7)
+		if down and not _was.get(KEY_7, false):
+			_start_phase((_phase + 1) % 4)
+		_was[KEY_7] = down
+		_report()
 	var at: Vector3 = to_local(game.player.shown_position())
 	var top := height(at.x, at.z)
 	if absf(at.x) < HALF and absf(at.z) < HALF and at.y < top - UNDER_M:
@@ -358,6 +536,10 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if bout != null:
+		bout.get_meta("view").material_override.set_shader_parameter("heat", 1.0 if bout.hot else 0.0)
+		_glow_light.light_energy = 7.0 if bout.hot else 0.0
+		_follower.visible = climb.visible
 	if climb != null:
 		_follower.position = climb.mate
 		_stone_view.material_override.set_shader_parameter("loose", 1.0 if climb.loose() else 0.0)

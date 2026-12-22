@@ -31,6 +31,9 @@ const WAKE_FAR := 56.0
 const WAKE_WIDE := 16.0
 const WAKE_GRIP := 1.4
 const WAKE_MOST := 30.0
+# Behind it you come up on it, by this much a second from WAKE_GAIN_M behind its back, and end beside it.
+const WAKE_GAIN := 5.0
+const WAKE_GAIN_M := 14.0
 # Well behind it the air also closes in, so the wake goes round a bend with you in it. Any steering beats it.
 const WAKE_CLOSE_FROM := 18.0
 const WAKE_CLOSE := 0.9
@@ -118,10 +121,7 @@ func _step_ball(delta: float) -> void:
 		_rest = THROW_REST_S
 		if held:
 			ball.release_grapple()
-		var side := Vector3.UP.cross(way).normalized()
-		if off.dot(side) < 0.0:
-			side = -side
-		struck.emit(way * now.speed * 0.6 + side * THROW_SIDE + Vector3.UP * THROW_UP)
+		struck.emit(throw_off(way, now.speed, off))
 		return
 	var behind := -off.dot(way)
 	# The air follows the way the ball has rolled, round the bends.
@@ -132,6 +132,14 @@ func _step_ball(delta: float) -> void:
 		ball.add_external_accel(pull)
 
 
+# What a ball in its way leaves with: aside, up, and along. `off` is where it is from the middle.
+static func throw_off(way: Vector3, speed: float, off: Vector3) -> Vector3:
+	var side := Vector3.UP.cross(way).normalized()
+	if off.dot(side) < 0.0:
+		side = -side
+	return way * speed * 0.6 + side * THROW_SIDE + Vector3.UP * THROW_UP
+
+
 # How the air beside and behind a rolling ball of this size pulls a small one, INF where there is none. `along` is the way
 # at that spot, `behind` how far back it is, `beside` how far off the way.
 static func wake(along: Vector3, speed: float, velocity: Vector3, behind: float, beside: Vector3) -> Vector3:
@@ -139,7 +147,8 @@ static func wake(along: Vector3, speed: float, velocity: Vector3, behind: float,
 	var out := Vector3(beside.x, 0.0, beside.z)
 	if behind < WAKE_NEAR or behind > WAKE_FAR or out.length() > WAKE_WIDE or beside.y > RADIUS * 2.0:
 		return Vector3.INF
-	var pull := along * clampf((speed - velocity.dot(along)) * WAKE_GRIP, 0.0, WAKE_MOST)
+	var fast := speed + WAKE_GAIN * clampf(behind / WAKE_GAIN_M, 0.0, 1.0)
+	var pull := along * clampf((fast - velocity.dot(along)) * WAKE_GRIP, 0.0, WAKE_MOST)
 	if behind > WAKE_CLOSE_FROM:
 		pull -= (out * WAKE_CLOSE).limit_length(WAKE_CLOSE_MOST)
 	return pull
