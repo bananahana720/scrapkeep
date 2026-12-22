@@ -69,6 +69,8 @@ const ThrowLine := preload("res://src/world/throw_line.gd")
 const FenderRows := preload("res://src/world/fender_rows.gd")
 const FenderRun := preload("res://src/world/fender_run.gd")
 const SceneSet := preload("res://src/world/scene_set.gd")
+const MooringYard := preload("res://src/world/mooring_yard.gd")
+const MooringView := preload("res://src/world/mooring_view.gd")
 const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
@@ -184,6 +186,7 @@ var neutral_works: Node3D
 var domino_runs: Array[DominoRun] = []
 var throw_lines: Array[ThrowLine] = []
 var fender_run: FenderRun
+var mooring_yards: Array[MooringYard] = []
 var _set_pieces: Array[Node3D] = []
 var blasts: PitBlast
 ## The air in the stage's open shafts.
@@ -1339,7 +1342,7 @@ func _release_destructibles(immediate := false) -> void:
 			pieces.queue_free()
 
 
-# The troughs and slab runs a park lays out. A stage entered again builds them new, so a retry finds them standing.
+# The troughs, slab runs and moorings a park lays out. A stage entered again builds them new, so a retry finds them standing.
 func _host_set_pieces(stage: int, map) -> void:
 	_release_set_pieces()
 	if not "park" in map:
@@ -1368,6 +1371,18 @@ func _host_set_pieces(stage: int, map) -> void:
 				presentation.dress_world_rock(run)
 			domino_runs.append(run)
 			_set_pieces.append(run))
+	for row in park.get("mooring_rows", []):
+		InPieces.then(func():
+			var yard := MooringYard.new()
+			ctx.root.add_child(yard)
+			var view: Node3D = null
+			if dress.is_valid():
+				view = MooringView.new()
+				view.dress = presentation.w1_piece
+				view.loop_sound = presentation.loop_player
+			yard.setup(ctx, row, ground, view)
+			mooring_yards.append(yard)
+			_set_pieces.append(yard))
 	for row in ThrowLine.rows_of(String(park.get("map", ""))):
 		InPieces.then(func():
 			var line := ThrowLine.new()
@@ -1402,6 +1417,7 @@ func _release_set_pieces() -> void:
 	domino_runs.clear()
 	throw_lines.clear()
 	fender_run = null
+	mooring_yards.clear()
 
 
 # The faces a player can blast. One that is down stays down until the stage is left for good.

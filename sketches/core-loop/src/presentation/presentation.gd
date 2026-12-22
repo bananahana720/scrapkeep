@@ -61,6 +61,7 @@ const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PitHoistLook := preload("res://src/combat/pit_hoist_look.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
@@ -738,6 +739,24 @@ func w1_material(kind: String) -> Material:
 # World 1 has no set for: the model's own finish stays.
 func w1_riding(kind: String) -> Material:
 	return SpillwayScenery.w1_riding_material(kind)
+
+
+# The material a World 1 model's surface takes by its name, or null where the model keeps its own.
+func w1_piece(slot: String) -> Material:
+	return SpillwayScenery.w1_piece_material(slot)
+
+
+# A looping sound a set piece can stand somewhere in the world, heard within `reach` metres.
+func loop_player(id: String, reach: float) -> AudioStreamPlayer3D:
+	var out := AudioStreamPlayer3D.new()
+	out.name = "Loop_" + id
+	out.stream = SfxBank.loop_stream(id)
+	out.bus = "SFX"
+	out.volume_db = SfxBank.trim_db(id)
+	out.unit_size = reach * 0.25
+	out.max_distance = reach
+	out.autoplay = true
+	return out
 
 
 func _piece_material(surface: String) -> Material:

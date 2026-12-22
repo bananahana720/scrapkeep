@@ -64,6 +64,8 @@ const WORN_CONE_DEG := 5.0
 # Between a worn part and what else the hook could take, the last choice stays until the other is this
 # much nearer to the aim.
 const WORN_HOLD_DEG := 1.0
+# A beckoning line this near the middle of the view is taken when nothing else is aimed at.
+const BECKON_DEG := 35.0
 const CABLE_EYES := {
 	"intake_headworks": {"centre": Vector3(0.0, 19.33, 0.0), "radius": 1.89, "barrel": 2.52, "hub": 2.98},
 }
@@ -72,7 +74,7 @@ const CABLE_EYES := {
 # What a press hooks now. When nothing is in reach, "beyond" names the enemy or hook point that is
 # too far: {"far": 0 at the end of the rope to 1, "point", "normal" and, for an enemy, "body"}.
 static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array, from: Vector3,
-		forward: Vector3, ball: Vector3) -> Dictionary:
+		forward: Vector3, ball: Vector3, tree: SceneTree = null) -> Dictionary:
 	var reach: float = tuning.f("rope_range")
 	var cone := deg_to_rad(tuning.f("harpoon_lock_deg"))
 	forward = forward.normalized()
@@ -130,7 +132,7 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 		return fresh
 	if not swing.is_empty():
 		return swing.aim
-	var world := _world(tuning, space, from, forward, ball, reach)
+	var world := _world(tuning, space, from, forward, ball, reach, tree)
 	if int(world.state) == Augments.AIM_NONE:
 		var far := _nearer(high.far, _first_free(space, found.far, from, ball), from)
 		var beyond := {}
@@ -364,9 +366,13 @@ static func _hook_point(space: PhysicsDirectSpaceState3D, from: Vector3, forward
 
 
 static func _world(tuning, space: PhysicsDirectSpaceState3D, from: Vector3, forward: Vector3,
-		ball: Vector3, reach: float) -> Dictionary:
+		ball: Vector3, reach: float, tree: SceneTree = null) -> Dictionary:
 	var world := Augments.grapple_target(space, from, forward, ball, reach, tuning.f("grapple_assist_deg"),
 		Augments.WORLD_MASK | Augments.ENEMY_MASK | Augments.STAKE_MASK, false)
+	if tree != null and not world.has("body"):
+		var line := _beckon(space, tree.get_nodes_in_group(Augments.BECKON_GROUP), from, forward, ball, reach)
+		if not line.is_empty():
+			return line
 	if int(world.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE:
 		var pt: Vector3 = world.get("point", Vector3.ZERO)
 		var through := pt if world.has("body") else pt + ball.direction_to(pt) * 0.04
@@ -393,6 +399,25 @@ static func _fresh_pole(kit, space: PhysicsDirectSpaceState3D, forward: Vector3,
 	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, head + ball.direction_to(head) * -0.1, Augments.WORLD_MASK)).is_empty():
 		return {}
 	return {"state": Augments.AIM_BODY, "point": head, "normal": Vector3.UP, "body": kit.fresh_pole}
+
+
+static func _beckon(space: PhysicsDirectSpaceState3D, lines: Array, from: Vector3, forward: Vector3,
+		ball: Vector3, reach: float) -> Dictionary:
+	var best := {}
+	var nearest := cos(deg_to_rad(BECKON_DEG))
+	for candidate in lines:
+		var line := candidate as Node3D
+		if line == null:
+			continue
+		var point: Vector3 = line.beckon_point(from, forward)
+		var seen := from.direction_to(point).dot(forward)
+		if seen <= nearest or ball.distance_to(point) > reach:
+			continue
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, point, Augments.WORLD_MASK)).is_empty():
+			continue
+		nearest = seen
+		best = {"state": Augments.AIM_ASSIST, "point": point, "normal": point.direction_to(ball), "body": line}
+	return best
 
 
 static func _centre_on_eye(world: Dictionary, hit: Dictionary, space: PhysicsDirectSpaceState3D,
