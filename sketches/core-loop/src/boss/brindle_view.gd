@@ -1,5 +1,9 @@
 extends Node
 
+# Brindle's hull with room for the near plane, in his own frame.
+const CHASSIS := AABB(Vector3(-5.1, -1.0, -7.6), Vector3(10.2, 7.0, 15.2))
+const CLOSE_UP := 5.5
+
 # Run after frame_pod and the victory dolly. An unobstructed spring end is
 # insufficient when the whole arm has crossed a plate, or starts inside one.
 var rout := false
@@ -7,6 +11,7 @@ var _props: Array[MeshInstance3D] = []
 var _arena
 var _player
 var _panels: Array[MeshInstance3D] = []
+var _ship: Node3D
 var _hidden := {}
 var _softened := {}
 
@@ -15,6 +20,7 @@ func bind(arena, player, ship: Node3D) -> void:
 	process_priority = 110
 	_arena = arena
 	_player = player
+	_ship = ship
 	var curve: Dictionary = arena.ground_curve()
 	_show_ground(curve.flat, curve.rise)
 	for child in arena.get_children():
@@ -112,6 +118,9 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		var framed := _bank_eye(camera, lens, ball)
 		camera.global_position += framed - lens
 		lens = framed
+		var outside := _out_of_hull(camera, lens, ball)
+		camera.global_position += outside - lens
+		lens = outside
 	# Solid scenery already has the shared per-pixel ball cutaway. Only
 	# soften the whole prop for the airborne rider during the rout.
 	if rout:
@@ -138,6 +147,27 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		elif faded:
 			mesh.layers = _hidden[mesh]
 			_hidden.erase(mesh)
+
+
+# The lens never sits inside his hull. It comes out on the ball's side while that leaves the ball
+# room in the picture, otherwise it backs out along its own axis and the hull before it is lifted away.
+func _out_of_hull(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:
+	if not is_instance_valid(_ship) or not _ship.is_inside_tree():
+		return lens
+	var pose := _ship.global_transform.orthonormalized()
+	var local := pose.affine_inverse() * lens
+	if not CHASSIS.has_point(local):
+		return lens
+	var ahead: Variant = CHASSIS.intersects_segment(pose.affine_inverse() * ball, local)
+	if ahead != null and (pose * (ahead as Vector3)).distance_to(ball) >= CLOSE_UP:
+		return pose * (ahead as Vector3)
+	var back := camera.global_basis.z
+	for step in 40:
+		lens += back * 0.5
+		lens.y = maxf(lens.y, _arena.ground(lens) + 0.42)
+		if not CHASSIS.has_point(pose.affine_inverse() * lens):
+			break
+	return lens
 
 
 func _bank_eye(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:

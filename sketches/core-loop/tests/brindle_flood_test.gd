@@ -97,7 +97,8 @@ func _shape() -> void:
 	h.step(0.1)
 	shown = shown and lamp.light_energy < hot
 	FlashGuard.reset_for_tests()
-	h.step(h.live_seconds - 1.6)
+	# Half way through the setting of the crust, just before the last burn.
+	h.step(h.live_seconds - 0.6 - Flood.CRUST_S - Flood.SET_S * 0.5)
 	var closing := float(mat.get_shader_parameter("open_heat"))
 	var inside := _bowl.point_at((h.a_from + h.a_to) * 0.5, MID, 1.0)
 	var burns := h.contains(inside)

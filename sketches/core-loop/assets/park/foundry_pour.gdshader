@@ -51,12 +51,14 @@ void fragment() {
 	float skin = grain(bowl * 0.71 + vec2(warp, -warp));
 	float seam = abs(skin - 0.5);
 	float split = 1.0 - smoothstep(0.005, 0.012 + open_heat * 0.049, seam);
-	float cut = (1.0 - open_heat) * 0.54 + smoothstep(0.2, 4.2, seconds) * 0.22;
+	float cut = (1.0 - open_heat) * 0.54;
 	float river = smoothstep(0.30 + cut, 0.56 + cut, furrow * 0.49 + ore * 0.51 + lip * 0.31);
 	float heat = max(split * 0.84, river) * pool * open_heat;
 	float white = max(front, lip * river) * open_heat;
 	vec3 scale = mix(vec3(0.009, 0.008, 0.012), vec3(0.075, 0.065, 0.07), skin);
 	vec3 iron = mix(vec3(0.58, 0.057, 0.004), vec3(1.45, 0.40, 0.015), ore);
 	iron = mix(iron, vec3(1.8, 1.24, 0.51), white);
-	ALBEDO = scale + brightness * iron * max(heat, white) + vec3(0.16, 0.036, 0.003) * open_heat * (1.0 - pool);
+	// While it burns, the skin between the channels glows too. Black iron is always safe.
+	float glow = open_heat * pool * (0.55 + 0.45 * ore);
+	ALBEDO = scale + brightness * (iron * max(heat, white) + vec3(0.62, 0.085, 0.004) * glow) + vec3(0.16, 0.036, 0.003) * open_heat * (1.0 - pool);
 }

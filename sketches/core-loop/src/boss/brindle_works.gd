@@ -21,6 +21,7 @@ const BANK_GAP := 3.1
 const BANK_LEAD := 1.5
 const BANK_SPAN := TAU / 3.0
 const PATIENCE := 45.0
+const VENT_NEAR := 8.0
 const QUOTAS := [0, 4, 4, 6]
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
@@ -30,6 +31,11 @@ var _lined_up: Node3D
 var _refused: Node3D
 var _loose := false
 var _hull: Node3D
+var brushes := 0
+var rebuffs := 0
+var _brushed: Node3D
+var _brush_gap := INF
+var _brush_told := false
 var hits := 0
 var reminders := 0
 var _burst: Callable
@@ -101,6 +107,7 @@ func enter(phase: int) -> void:
 	_loose = false
 	_refused = null
 	_lined_up = null
+	_brushed = null
 	if _river != null:
 		_river.chair.occupied(phase < 4)
 		_river.stoke(phase == 3)
@@ -192,7 +199,50 @@ func run_up(vent: Node3D, ball: Vector3) -> Vector3:
 	return at if _lined_up == vent else start
 
 
+# A ball that just misses a wheel strikes sparks off its rim, once each pass.
+func _brush(ball: Vector3, velocity: Vector3) -> void:
+	if _brushed != null:
+		var gap := ball.distance_to(_brushed.global_position)
+		if not _brushed.visible or gap > VENT_NEAR + 2.0:
+			_brushed = null
+		elif not _brush_told and gap > _brush_gap + 0.25 and velocity.length_squared() >= 16.0:
+			_brush_told = true
+			brushes += 1
+			var rim := _brushed.global_position.move_toward(ball, 2.2)
+			_burst.call(self, "brass_spark", rim, 18)
+			if _audio != null:
+				_audio.play_at("slammed", rim, -4.0, 1.5, "SFX", "smash_crack")
+			if _river != null:
+				_river.refuse(_brushed)
+		_brush_gap = minf(_brush_gap, gap)
+		return
+	for vent in vents:
+		if vent.visible and ball.distance_to(vent.global_position) < VENT_NEAR:
+			_brushed = vent
+			_brush_gap = INF
+			_brush_told = false
+			return
+
+
+# The closed hull shrugs a ram off. It still has to feel like tons of iron, and it sends the eye on
+# to what does count.
+func rebuff(ball: Vector3, hull: Vector3, phase: int) -> void:
+	rebuffs += 1
+	var at := ball + ball.direction_to(hull + Vector3.UP * 2.0)
+	_burst.call(self, "slam_ring", at, 20)
+	_burst.call(self, "brass_spark", at, 22)
+	if _audio != null:
+		_audio.play_at("slammed", at, 0.0, 0.58, "SFX", "womp")
+	var target := nearest(ball, phase) if phase < 3 else null
+	if target == null:
+		return
+	_burst.call(self, "brass_spark", target.global_position, 10)
+	if target is Load:
+		target.rattle()
+
+
 func open_vent(ball: Vector3, velocity: Vector3) -> bool:
+	_brush(ball, velocity)
 	if _refused != null and ball.distance_squared_to(_refused.global_position) > 36.0:
 		_refused = null
 	for i in vents.size():

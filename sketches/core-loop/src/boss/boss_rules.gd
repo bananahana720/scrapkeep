@@ -33,6 +33,7 @@ const WALL_STUN := 3.6
 # Slag keeps this far from him while he is open, and his next lane waits until he has shut.
 const OPEN_DRY_R := 14.0
 const SHUT_BEAT := 0.5
+const REBUFF_GAP := 0.8
 const CAP_MULT := 1.5
 const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const CAP_KINDS := ["stomp", "slam"]

@@ -63,6 +63,7 @@ var _delta := 1.0 / 90.0
 var _next_attack := 0.0
 var _unasked := 0.0
 var _last_open := -INF
+var _rebuffed_at := -INF
 var _crane_turn := 0
 var _braked_until := 0.0
 var _wave: Requisition.FurnacePressure.Wave
@@ -313,6 +314,7 @@ func exit_arena() -> void:
 	_reprise_preview = null
 	_last_commit_at = -INF
 	_last_open = -INF
+	_rebuffed_at = -INF
 	_was_reeling = false
 	_drones.clear()
 	_ghost_until = -1.0
@@ -2115,6 +2117,9 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 		return
 	if target.role == "hull" and kind in Rules.CONTACT_KINDS:
 		_reel_hit()
+		if not _cockpit_exposed() and clock - _rebuffed_at >= Rules.REBUFF_GAP:
+			_rebuffed_at = clock
+			works.rebuff(ctx.player.shown_position(), ship.hull.global_position, phase)
 	if target.role == "hull" and result.has("gain"):
 		_apply_posture(result)
 	elif target.role == "hull" and not part.begins_with("cap_"):
