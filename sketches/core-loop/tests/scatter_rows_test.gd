@@ -646,7 +646,7 @@ func _lane_scatter() -> void:
 	await _lane_threads()
 
 
-# A routed grind chord, a routed kicker's ends: park_dam's `canal_lips` and `shelf_lip` sit in the mask.
+# A routed grind chord, a routed kicker's ends: park_dam's `canal_lips` and `outlet_bucket` sit in the mask.
 func _lane_mask_shape(map, graph, mask: Dictionary) -> void:
 	var rows := {}
 	for row: Dictionary in map.park["park_rows"]:
@@ -657,13 +657,13 @@ func _lane_mask_shape(map, graph, mask: Dictionary) -> void:
 	var marked := 0
 	for a in ParkGraph.SIDE * ParkGraph.SIDE:
 		for e in range(graph.off[a], graph.off[a + 1]):
-			if graph.ride[e] >= 0 and graph.names[graph.ride[e]] == "shelf_lip":
+			if graph.ride[e] >= 0 and graph.names[graph.ride[e]] == "outlet_bucket":
 				for end in [a, graph.to[e]]:
 					if end < ParkGraph.SIDE * ParkGraph.SIDE:
 						ends += 1
 						if Scatter._in_lane(mask, graph.px[end], graph.pz[end]):
 							marked += 1
-	t.check("a routed kicker's ground ends are in the mask (dam shelf_lip)", ends > 0 and marked == ends, "%d of %d" % [marked, ends])
+	t.check("a routed kicker's ground ends are in the mask (dam outlet_bucket)", ends > 0 and marked == ends, "%d of %d" % [marked, ends])
 	# LINE alone may already cover those points, so the ride edges and chords must add cells of their own.
 	var bare: Dictionary = map.park.duplicate(false)
 	bare["routes"] = []
