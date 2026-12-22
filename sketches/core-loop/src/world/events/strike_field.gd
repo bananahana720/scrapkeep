@@ -3,7 +3,7 @@ extends Node3D
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
-const Jar := preload("res://assets/models/item_parts/part_pylon_capacitor_tripo.glb")
+const Parts := preload("res://src/world/crown_parts.gd")
 const Rod := preload("res://assets/models/highdraft/w3_lightning_rod.glb")
 const Whine := preload("res://assets/audio/foley/zipline_whine.wav")
 
@@ -61,16 +61,15 @@ func setup(world, needles: Array, jars := [], throwers := []) -> void:
 
 
 func _add_jar(pieces, at: Vector3) -> void:
-	var shell: Node3D
+	var row := {"id": "charge_jar_%d_%d" % [at.x, at.z], "family": "charge_jar", "tier": 1,
+		"at": at, "size": Vector3(2.06, 4, 2), "on_break": _pop}
 	if not AppShell.headless():
-		shell = Node3D.new()
-		var jar := Jar.instantiate() as Node3D
-		jar.name = "crown_charge_jar"
-		jar.scale = Vector3(3.35, 6.85, 3.35)
-		jar.position.y = -2.0
-		shell.add_child(jar)
-	pieces.add_piece({"id": "charge_jar_%d_%d" % [at.x, at.z], "family": "charge_jar", "tier": 1,
-		"at": at, "size": Vector3(2, 4, 2), "visual": shell, "on_break": _pop})
+		Parts.dress(row)
+		var burn := Parts.model("scorch")
+		burn.position.y = -1.97
+		burn.scale.z = 0.22
+		row.remains.add_child(burn)
+	pieces.add_piece(row)
 
 
 func release() -> void:

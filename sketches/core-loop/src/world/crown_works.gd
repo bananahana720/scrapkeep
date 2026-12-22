@@ -2,6 +2,7 @@ extends Node3D
 
 # These pieces live under the stage's destructible host. Its teardown
 # removes the ropes, both collision decks and all release state together.
+const Parts := preload("res://src/world/crown_parts.gd")
 const Cargo := preload("res://src/world/crown_cargo.gd")
 const Crews := preload("res://src/world/crown_crews.gd")
 const CANVAS := Color("317986")
@@ -47,7 +48,7 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 	_world = world
 	_crews.build(world, draw, self)
 	add_child(_cargo)
-	_cargo.build(rows, pieces, world, draw, _box)
+	_cargo.build(rows, pieces, world, draw)
 	_winch = sheet["home"]
 	var at := Vector3(sheet["hinge"][0], 0, sheet["hinge"][1])
 	var span := float(sheet["length_m"])
@@ -95,13 +96,9 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 		add_child(lines)
 		_ties[row.id] = lines
 		if draw:
-			var visual := Node3D.new()
-			visual.name = "crown_lacing_peg"
-			_box(visual, Vector3.ZERO, Vector3(0.85, 2.5, 0.85), IRON)
-			_box(visual, Vector3.UP * 0.72, Vector3(1.6, 0.8, 1.6), BRASS)
-			_box(visual, Vector3.UP * 0.26, Vector3(1.2, 0.18, 1.2), SEAM)
-			row.visual = visual
-			var knot := peg + Vector3.UP * 0.72
+			Parts.dress(row)
+			row.visual.find_child("RopeLoose", true, false).hide()
+			var knot := peg + Vector3.UP * 0.06
 			_rope(lines, drum, knot)
 			_rope(lines, knot, Vector3(at.x - span * cos(_angle), at.y + drop, knot.z))
 		pieces.add_piece(row)
