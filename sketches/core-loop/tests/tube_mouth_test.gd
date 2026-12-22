@@ -97,13 +97,15 @@ func _arrive(change: Dictionary, speeds: Array, lanes: Array) -> Array:
 			ride.ball.add_external_accel(tube.push(at, ride.ball.state.velocity))
 			if tube.course.locate(at).x > 0.0 and tube.contains(at):
 				ride.in_s = float(k) / hz
+				ride.ball.queue_free()
 			elif k > 4 and ride.ball.state.velocity.length() < ride.slowest:
 				ride.slowest = ride.ball.state.velocity.length()
 				ride.where = at.round()
 		if rides.all(func(r): return r.in_s >= 0.0):
 			break
 	for ride in rides:
-		ride.ball.queue_free()
+		if ride.in_s < 0.0:
+			ride.ball.queue_free()
 		ride.events.queue_free()
 		ride.erase("ball")
 		ride.erase("events")

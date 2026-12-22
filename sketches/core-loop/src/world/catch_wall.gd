@@ -9,6 +9,8 @@ extends Node3D
 #   height, foot, lean         face height, radius of the rounded foot, how far the top hangs over
 #   taper_m                    length over which the end sinks away, 0 where it stands against something
 #   end_share                  how much of the wall is left at that end, 0 to 1 (0 unless given)
+#   rise_m                     length over which the start grows out of the ground, as a bank a ball rides over
+#                              and never as a step it hits (0 unless given: the wall stands at once)
 #   grip                       the face's friction, 0 where a ball pressed against it must still slide on
 
 const SweptRock := preload("res://src/world/swept_rock.gd")
@@ -35,6 +37,7 @@ func build(spec: Dictionary, ground: Callable) -> void:
 	var steps := ceili(length / STEP_M)
 	var lead := Vector2(spec["lead"][0], spec["lead"][1])
 	var taper := maxf(float(spec.get("taper_m", TAPER_M)), 0.01)
+	var rise := float(spec.get("rise_m", 0.0))
 	var rock := SweptRock.new()
 	var last := PackedVector3Array()
 	for j in steps + 1:
@@ -42,7 +45,8 @@ func build(spec: Dictionary, ground: Callable) -> void:
 		var away := out.rotated(Vector3.UP, turn * j / steps)
 		var ease := smoothstep(0.0, 1.0, (length - s) / taper) if taper > 0.01 else 1.0
 		var wide := radius + lead.y * (1.0 - smoothstep(0.0, 1.0, s / lead.x))
-		var row := _outline(spec, middle, away, wide, lerpf(maxf(float(spec.get("end_share", 0.0)), 0.02), 1.0, ease), ground)
+		var row := _outline(spec, middle, away, wide, lerpf(maxf(float(spec.get("end_share", 0.0)), 0.02), 1.0, ease),
+				1.0 if rise <= 0.0 else clampf(s / rise, 0.01, 1.0), ground)
 		if last.is_empty():
 			rock.join(_shut(row), row, Vector2(-BACK_M, 0.0), turn > 0.0, false)
 		else:
@@ -60,20 +64,23 @@ static func _shut(row: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
-static func _outline(spec: Dictionary, middle: Vector3, away: Vector3, radius: float, ease: float, ground: Callable) -> PackedVector3Array:
+static func _outline(spec: Dictionary, middle: Vector3, away: Vector3, radius: float, ease: float, grown: float, ground: Callable) -> PackedVector3Array:
 	var foot := float(spec["foot"]) * ease
-	var height := float(spec["height"]) * ease
+	var height := float(spec["height"]) * ease * grown
+	# How far up the rounded foot this row reaches: all the way, but for a start that is still low.
+	var bend := acos(clampf(1.0 - height / foot, 0.0, 1.0))
 	var lean := float(spec["lean"]) * ease
 	var toe := middle + away * (radius - foot)
 	var floor_y: float = (ground.call(toe.x, toe.z, 0.0) as Vector3).y - SUNK_M
 	var points := PackedVector2Array([Vector2(radius - foot - 0.5, -0.5)])
 	for i in FOOT_STEPS + 1:
-		var a := PI * 0.5 * i / FOOT_STEPS
+		var a := bend * i / FOOT_STEPS
 		points.append(Vector2(radius - foot + sin(a) * foot, foot - cos(a) * foot))
+	var top := points[-1]
 	for i in range(1, FACE_STEPS + 1):
 		var u := float(i) / FACE_STEPS
-		points.append(Vector2(radius - lean * u * u, lerpf(foot, height, u)))
-	points.append(Vector2(radius + BACK_M * ease, height))
+		points.append(Vector2(top.x - lean * grown * u * u, lerpf(top.y, height, u)))
+	points.append(Vector2(top.x + BACK_M * ease, height))
 	var out := PackedVector3Array()
 	for p in points:
 		out.append(middle + away * p.x + Vector3.UP * (floor_y + p.y))

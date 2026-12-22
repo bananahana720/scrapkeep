@@ -1,8 +1,8 @@
 {
-  "bake_sha256": "425267722f4d6abc439432b9a5d897ddaaedaae93bc36c1cb37d6781d31e9567",
+  "bake_sha256": "d759b75364a4dbba446af6dec1a83eb44c861ecc09768ad3001d8aef1db58c6e",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 836250,
+  "bytes": 836334,
   "edges": 307265,
   "first_failed": "",
   "flags": {
@@ -15,13 +15,13 @@
   },
   "full_visit_m": 1721,
   "full_visit_ratio": "1.615",
-  "graph_sha256": "67fd2f0ff35870465fa2080512c25be419eb3726bb6f10a2c7eac7ff26e243fa",
+  "graph_sha256": "09839c2fb5147443650d6cfec1b1ecce1c836dbee4b76dc871f9fc29c0ab0bbf",
   "line_errors": [],
   "line_path_nodes": 93,
   "longest_est_m": 2448,
   "map": "park_sinkhole",
   "nodes": 40435,
-  "park_sha256": "b1225d7d1ba6413472abe7cf1665feeeab73f3c516d61765fd15f8b197af2553",
+  "park_sha256": "76998bb918c8815e1a8b73bada4e2de479190e24cb57d8759bae0b06d2bda3de",
   "pockets": [
     {
       "clear_ring": [],
@@ -274,7 +274,7 @@
       },
       {
         "cost": 580.2,
-        "d_landmark": 634.5,
+        "d_landmark": 633.9,
         "name": "skylight_2",
         "on_route": false,
         "rank": 0,
