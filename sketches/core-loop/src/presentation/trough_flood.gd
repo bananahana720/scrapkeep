@@ -16,9 +16,6 @@ const HEARD_FROM_M := 170.0
 const HEAD_UP_M := 2.5
 # The broken edge drips from the moment it breaks, and pours while the flood goes over it.
 const DRIP := 0.4
-const FALL_MPS := 7.0
-const FALL_GRAVITY := 14.0
-const FALL_STEPS := 14
 # How much faster than the ball the water has to run before it splashes past it.
 const SPLASH_SLIP_MPS := 6.0
 const SPLASH_AGAIN_S := 4.0
@@ -34,41 +31,6 @@ var _splash: Node3D
 var _flow := 0.0
 var _was_caught := false
 var _splash_wait := 0.0
-
-
-# The curtain off the broken edge: UV holds [-1 to 1 across, metres fallen], UV2.x how high over the floor it leaves.
-static func fall_sheet(of: Trough, drop_m: float) -> Array:
-	var d := of.spans[of.break_span].x
-	var edge := of.ring(d)
-	var along := of.line.tangent(d)
-	var flat := Vector3(along.x, 0.0, along.z).normalized()
-	var floor_y := of.line.at(d).y
-	var last := sqrt(2.0 * drop_m / FALL_GRAVITY)
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var heights := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for j in FALL_STEPS + 1:
-		var time := last * j / FALL_STEPS
-		var fallen := 0.5 * FALL_GRAVITY * time * time
-		for k in edge.size():
-			points.append(edge[k] + flat * FALL_MPS * time + Vector3.DOWN * fallen)
-			normals.append(flat)
-			uvs.append(Vector2(float(k) / (edge.size() - 1) * 2.0 - 1.0, fallen))
-			heights.append(Vector2(edge[k].y - floor_y, 0.0))
-			if j > 0 and k > 0:
-				var b := j * edge.size() + k
-				var a := b - edge.size()
-				indices.append_array([a - 1, b - 1, a, a, b - 1, b])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_TEX_UV2] = heights
-	arrays[Mesh.ARRAY_INDEX] = indices
-	return arrays
 
 
 # `sheets`: the water on the trough, then the water on the ground below it. `fall` may be null.
@@ -176,3 +138,23 @@ func _show_splash(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: flo
 	_was_caught = caught
 	_splash.transform = Transform3D(_facing(along), ball)
 	_splash.set_level(clampf(slip / TroughRide.FRONT_MPS, 0.0, 1.0), not caught or slip < SPLASH_SLIP_MPS)
+
+
+# Nothing sprays, pours or roars.
+func still() -> bool:
+	return ([_head, _splash] + _rims + ([_lip] if _lip != null else [])).all(func(a): return a.paused)
+
+
+# 0 to 1: how much of its roar and spray the head of the water has now.
+func roar() -> float:
+	return _head.level
+
+
+# Where the jets over the two rims stand.
+func jets() -> Array:
+	return _rims.map(func(a): return a.position)
+
+
+# 0 to 1: how much water leaves the broken edge.
+func pour() -> float:
+	return _flow

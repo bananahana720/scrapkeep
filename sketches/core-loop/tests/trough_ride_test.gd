@@ -12,12 +12,14 @@ extends SceneTree
 #     water still drains and the rest still falls;
 # (f) with the trestle down the next ride runs along the hollow, and it can be won;
 # (g) the shader draws the depth the rules use;
-# (h) no working machine stands in the trough, where the camera would fly through it.
+# (h) no working machine stands in the trough, where the camera would fly through it;
+# (i) the flood is announced: its roar and spray grow as it nears, jets go over both rims in front of it, the span that
+#     breaks groans first and pours afterwards, and a dry trough is still.
 
 const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const TroughCourse := preload("res://src/world/trough_course.gd")
-const TroughFlood := preload("res://src/world/trough_flood.gd")
+const TroughFlood := preload("res://src/presentation/trough_flood.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
@@ -43,6 +45,7 @@ func _initialize() -> void:
 	_again()
 	_shader()
 	_clear_of_machines()
+	_announced()
 	quit(t.verdict())
 
 
@@ -263,3 +266,58 @@ func _machine_gap(of: Dictionary) -> float:
 				var on := trough.line.points[i]
 				best = minf(best, Vector2(on.x, on.z).distance_to(corner) - trough.half_width(trough.line.runs[i]))
 	return best
+
+
+func _announced() -> void:
+	var trough := Trough.from_row(row)
+	var ride := TroughRide.new(trough)
+	var flood := TroughFlood.new()
+	root.add_child(flood)
+	var shell := ShaderMaterial.new()
+	shell.shader = TroughCourse.SHELL
+	flood.setup(trough, [_drawn(Trough.sheet(trough.line, 0.0, trough.lean)), _drawn(Trough.sheet(trough.ground_line, 0.0))],
+		_drawn(trough.fall_sheet(24.0)), shell)
+	t.check("(i) a dry trough is still", flood.still())
+	ride.begin()
+	var ball := _at(ride, 400.0)
+	var levels := []
+	for gap in [150.0, 80.0, 20.0]:
+		ride.front = 400.0 - gap
+		flood.show_ride(ride, ball, ride.line().tangent(400.0) * 26.0, 0.1)
+		levels.append(flood.roar())
+	t.check("(i) roar and spray grow as the water nears", levels[0] > 0.0 and levels[1] > levels[0] and levels[2] > levels[1] and not flood.still(), str(levels))
+	var over := []
+	for rim: Vector3 in flood.jets():
+		var at := trough.line.locate(rim)
+		over.append([at.x - ride.front, at.z])
+	t.check("(i) jets stand on both rims in front of the water", over.all(func(o): return o[0] > 15.0 and o[1] > 1.0), str(over))
+	t.eq("(i) nothing pours off a span that stands", flood.pour(), 0.0)
+	var span := trough.spans[trough.break_span]
+	var fast := ride.line().tangent(span.x) * 26.0
+	var groaned := -1.0
+	var broke := -1.0
+	for i in 400:
+		var d := span.x - 130.0 + i * 26.0 / 90.0
+		ride.front = d - 10.0
+		ride.trough_front = d - 10.0
+		ride.step(1.0 / 90.0, _at(ride, d), fast)
+		if groaned < 0.0 and ride.groans(_at(ride, d)):
+			groaned = i / 90.0
+		if ride.drop_span(1.0 / 90.0, _at(ride, d)) == trough.break_span:
+			broke = i / 90.0
+			break
+	t.check("(i) the span groans over half a second before it breaks", groaned >= 0.0 and broke - groaned > 0.5, "%.2f and %.2f s" % [groaned, broke])
+	for i in 30:
+		flood.show_ride(ride, ball, Vector3.ZERO, 0.1)
+	t.check("(i) and pours off its edge afterwards", flood.pour() > 0.3, str(flood.pour()))
+	ride.phase = TroughRide.DRAINED
+	for i in 30:
+		flood.show_ride(ride, ball, Vector3.ZERO, 0.1)
+	t.check("(i) and all is still when the water has gone", flood.still() and flood.pour() == 0.0)
+	flood.free()
+
+
+func _drawn(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

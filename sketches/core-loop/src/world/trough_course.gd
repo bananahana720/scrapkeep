@@ -8,7 +8,6 @@ const Trough := preload("res://src/world/trough.gd")
 const TroughRide := preload("res://src/world/trough_ride.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const SHELL := preload("res://src/world/trough_shell.gdshader")
-const TroughFlood := preload("res://src/world/trough_flood.gd")
 
 const BENT_EVERY_M := 12.0
 const LEG_M := 0.9
@@ -31,6 +30,9 @@ const LIFT_DROP_M := 2.5
 const ROUND_M := 14.0
 const RECOCK_S := 6.0
 
+# Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
+static var _flood_view := Callable()
+
 var model: TroughRide
 var trough: Trough
 
@@ -39,7 +41,7 @@ var _ground := Callable()
 var _spans: Array[Span] = []
 # One body carries the whole running surface. Between two bodies the physics keeps the edges of a joint, and a fast ball trips on them.
 var _deck: StaticBody3D
-var _flood: TroughFlood
+var _flood: Node3D
 var _task := -1
 var _baked := {}
 var _recock := 0.0
@@ -58,6 +60,14 @@ class Span extends Node3D:
 	var wrecks: Array[StaticBody3D] = []
 	var smashed: Array[bool] = []
 	var falling := -1.0
+
+
+static func reset_for_tests() -> void:
+	_flood_view = Callable()
+
+
+static func set_flood_view(make: Callable) -> void:
+	_flood_view = make
 
 
 func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
@@ -100,7 +110,7 @@ func _edge_drop() -> float:
 	if trough.break_span < 0:
 		return 0.0
 	var edge := trough.line.at(trough.spans[trough.break_span].x)
-	var foot := edge + trough.line.tangent(trough.spans[trough.break_span].x) * TroughFlood.FALL_MPS * 2.0
+	var foot := edge + trough.line.tangent(trough.spans[trough.break_span].x) * Trough.FALL_MPS * 2.0
 	return maxf(edge.y - float(_ground.call(foot.x, foot.z)), 4.0)
 
 
@@ -111,7 +121,7 @@ static func _bake(of: Trough, frames: Array, edge_drop: float, out: Dictionary) 
 	out["middles"] = of.spans.map(func(span: Vector2) -> Array:
 		var length := span.y - span.x
 		return _shape_and_mesh(of.piece(span.x + length * WRECK_SHARE, span.y - length * WRECK_SHARE)))
-	out["fall"] = _mesh(TroughFlood.fall_sheet(of, edge_drop)) if of.break_span >= 0 else null
+	out["fall"] = _mesh(of.fall_sheet(edge_drop)) if of.break_span >= 0 else null
 	out["water"] = [_mesh(Trough.sheet(of.line, 0.0, of.lean)), _mesh(Trough.sheet(of.ground_line, 0.0))]
 
 
@@ -146,9 +156,10 @@ func _attach() -> void:
 		deck.add_child(_spans[i].deck)
 	_deck = deck
 	add_child(_deck)
-	_flood = TroughFlood.new()
-	add_child(_flood)
-	_flood.setup(trough, _baked.water, _baked.fall, shell)
+	if _flood_view.is_valid():
+		_flood = _flood_view.call()
+		add_child(_flood)
+		_flood.setup(trough, _baked.water, _baked.fall, shell)
 	_baked.clear()
 
 

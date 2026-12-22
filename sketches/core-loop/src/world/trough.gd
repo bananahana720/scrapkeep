@@ -20,6 +20,10 @@ const INSIDE_SHARE := 0.5
 const HOOP_EVERY := 4
 # The inside wall of a bend drops as the outside one is needed: from this share of the full lean, down to low by that one.
 const LIP_RUN_M := 12.0
+# How the water leaves the broken edge.
+const FALL_MPS := 7.0
+const FALL_GRAVITY := 14.0
+const FALL_STEPS := 14
 const LOW_FROM_TO := Vector2(0.12, 0.45)
 const SHELL := [Color(0.62, 0.60, 0.57), Color(0.55, 0.53, 0.51)]
 const HOOP := Color(0.40, 0.38, 0.37)
@@ -383,5 +387,40 @@ static func sheet(over: Line, from: float, lean_at := Callable()) -> Array:
 	arrays[Mesh.ARRAY_NORMAL] = sides
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_TEX_UV2] = leans
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
+
+
+# The curtain off the broken edge: UV holds [-1 to 1 across, metres fallen], UV2.x how high over the floor it leaves.
+func fall_sheet(drop_m: float) -> Array:
+	var from := spans[break_span].x
+	var edge := ring(from)
+	var along := line.tangent(from)
+	var flat := Vector3(along.x, 0.0, along.z).normalized()
+	var floor_at := line.at(from).y
+	var last := sqrt(2.0 * drop_m / FALL_GRAVITY)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var heights := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for j in FALL_STEPS + 1:
+		var time := last * j / FALL_STEPS
+		var fallen := 0.5 * FALL_GRAVITY * time * time
+		for k in edge.size():
+			points.append(edge[k] + flat * FALL_MPS * time + Vector3.DOWN * fallen)
+			normals.append(flat)
+			uvs.append(Vector2(float(k) / (edge.size() - 1) * 2.0 - 1.0, fallen))
+			heights.append(Vector2(edge[k].y - floor_at, 0.0))
+			if j > 0 and k > 0:
+				var b := j * edge.size() + k
+				var a := b - edge.size()
+				indices.append_array([a - 1, b - 1, a, a, b - 1, b])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = heights
 	arrays[Mesh.ARRAY_INDEX] = indices
 	return arrays
