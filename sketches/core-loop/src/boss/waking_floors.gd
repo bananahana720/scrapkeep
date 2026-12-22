@@ -411,6 +411,11 @@ func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
 	return "loose"
 
 
+# Nobody is bitten by something they have not met yet.
+func hold_attack() -> void:
+	next_attack = maxf(next_attack, age + 2.0)
+
+
 # The drum under the first floor. It locks its jaws a full second ahead.
 func _stalk(dt: float, aim: Vector3) -> void:
 	if leaves.has(CRACK) and age < next_attack - 1.0:

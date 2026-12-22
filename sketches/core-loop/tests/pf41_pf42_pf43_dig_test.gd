@@ -16,10 +16,9 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const WardenSwarm := preload("res://src/combat/warden_swarm.gd")
-const BossPosture := preload("res://src/combat/boss_posture.gd")
+const Hoist := preload("res://src/combat/pit_hoist.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 
-const ROPE_RANGE := 45.0
 
 var t := T.new("pf41_pf42_pf43_dig_test")
 
@@ -91,46 +90,12 @@ func _check_pf42_and_pf43_runtime() -> void:
 	var terrain = game.ctx.terrain
 	var warden = game.flow.warden
 	if t.check("PF-42: stage 3 park_pit fields headframe Warden", is_instance_valid(warden) and warden.mounting == WardenSwarm.HEADFRAME):
-		var floor_y: float = terrain.height(warden.home.x, warden.home.z)
-		var low_above: float = warden.home.y - floor_y
-		t.check("PF-42: low-dwell hive sits in floor ram reach over collar_dish",
-			low_above <= WardenSwarm.HEADFRAME_FLOOR_REACH, "home.y=%.2f floor=%.2f above=%.2f m" % [warden.home.y, floor_y, low_above])
-		var worst_dist := 0.0
-		var vantage_points := [
-			Vector3(0.0, terrain.height(0.0, 255.0) + 1.0, 255.0),
-			Vector3(0.0, terrain.height(0.0, 233.0) + 1.0, 233.0),
-			Vector3(0.0, terrain.height(0.0, 225.0) + 1.0, 225.0),
-			Vector3(0.0, -59.0, 240.0),
-		]
-		for hp_offset in warden.hardpoints:
-			var high_hp: Vector3 = warden.home + Vector3.UP * WardenSwarm.RISE + (hp_offset as Vector3)
-			for vp in vantage_points:
-				worst_dist = maxf(worst_dist, vp.distance_to(high_hp))
-		t.check("PF-42: all headframe hardpoints at high dwell stay within 45 m rope range",
-			worst_dist <= ROPE_RANGE, "worst=%.2f m (limit %.1f m)" % [worst_dist, ROPE_RANGE])
-		# Posture drain pauses while hive is out of floor reach without an attached line (engaged inside reach),
-		# and resumes outside reach or at low dwell.
-		var driver = warden.mount_driver
-		warden._posture.posture = 50.0
-		warden._posture.idle = BossPosture.DRAIN_DELAY + 1.0
-		driver.clock = WardenSwarm.DWELL + WardenSwarm.MOVE + 1.0
-		driver.height = WardenSwarm.RISE
-		warden.global_position = warden.home + Vector3.UP * WardenSwarm.RISE
-		game.player.reset_to(Vector3(0.0, terrain.height(0.0, 240.0) + 1.0, 240.0))
-		driver.step(warden, 0.05)
-		var scale_in := float(warden._posture.drain_rate_scale)
-		warden._posture.step(0.5)
-		var held_posture := float(warden._posture.posture)
-		# Move ball far outside reach: drain must run normally so a remote camper cannot stall-abuse.
-		game.player.reset_to(Vector3(0.0, terrain.height(0.0, 150.0) + 1.0, 150.0))
-		driver.step(warden, 0.05)
-		var scale_far := float(warden._posture.drain_rate_scale)
-		warden._posture.step(0.5)
-		var drained_posture := float(warden._posture.posture)
-		t.check("PF-42: posture drain pauses while high-dwell hive is out of floor reach without a line (engaged)",
-			scale_in == 0.0 and absf(held_posture - 50.0) < 0.01, "scale_in=%.2f held=%.2f" % [scale_in, held_posture])
-		t.check("PF-42: posture drains normally outside engage reach",
-			scale_far == 1.0 and drained_posture < 49.0, "scale_far=%.2f drained=%.2f" % [scale_far, drained_posture])
+		var rig = warden.mount_driver.pit.rig
+		var deck: float = rig.global_position.y
+		var top: float = warden.home.y + warden.HALF_HEIGHT
+		t.check("PF-42: the resting hive lies under the deck and clear of the shaft floor", top < deck - 1.0
+			and warden.home.y - warden.HALF_HEIGHT > terrain.height(warden.home.x, warden.home.z), "top %.2f, deck %.2f, shaft floor %.2f" % [top, deck, terrain.height(warden.home.x, warden.home.z)])
+		t.near("PF-42: hauled level it stands on the deck", warden.home.y + Hoist.LEVEL - warden.HALF_HEIGHT, deck, 0.01)
 
 	# --- PF-41 terrain check + PF-43: Stage 4 park_sinkhole ---
 	game.flow.enter_stage(4, Vector3.ZERO, false)

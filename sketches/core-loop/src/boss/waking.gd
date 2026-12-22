@@ -7,6 +7,7 @@ const Finale := preload("res://src/boss/waking_finale.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 
@@ -78,6 +79,7 @@ static func settle_arena() -> void:
 
 
 func enter_arena(entry_velocity: Vector3) -> void:
+	_opening.reset()
 	super(entry_velocity)
 	_center = pad.global_position + Vector3.UP * PAD_THICK * 0.5
 	_add_bank(pad)
@@ -159,6 +161,8 @@ func _physics_process(delta: float) -> void:
 		_falling = false
 		_trace("land")
 	_step_blow(delta)
+	if phase == 1 and _opening.holding(ctx, warden, clock, BossRules.INTRO_SECONDS):
+		floors.hold_attack()
 	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
 	_seat()
 	if floors.opening >= 0:

@@ -1,0 +1,122 @@
+extends SceneTree
+
+# Every mark in a park stands on something: the lowest point of each sign, seal and shop hoop is
+# within reach of the ground or a solid under it, in all six parks. Nothing hangs in the sky.
+
+const Game := preload("res://src/game.gd")
+const CrewSign := preload("res://src/world/crew_sign.gd")
+const SalvageSignal := preload("res://src/world/salvage_signal.gd")
+const RadioCache := preload("res://src/world/radio_cache.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const T := preload("res://tests/support/t.gd")
+
+const REACH_M := 0.3
+const SETTLE_TICKS := 16
+const LOOK_DOWN_M := 80.0
+
+var _t := T.new("marks_stand_test")
+var _game
+var _ticks := 0
+var _stage := 1
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	_game.table = "park"
+	root.add_child(_game)
+
+
+func _physics_process(_delta: float) -> bool:
+	if _game.flow == null:
+		return false
+	if _ticks == 0:
+		_game.flow.press_start()
+		_game.flow.choose_class(0)
+	_ticks += 1
+	if _ticks < SETTLE_TICKS:
+		return false
+	var park := String(ParkDefs.of(_stage)["map"])
+	var marks := _marks()
+	_t.check("%s has marks to check" % park, marks.size() > 0, "%d" % marks.size())
+	var floating: Array[String] = []
+	for mark: Node3D in marks:
+		var gap := _gap(mark)
+		if gap > REACH_M:
+			floating.append("%s %.1f m over %s" % [mark.get_path(), gap, mark.global_position.round()])
+	_t.eq("%s: every mark stands on something" % park, floating, [] as Array[String])
+	var hung: Array[String] = []
+	for paint: Node in root.find_children("LandingMark_*", "MeshInstance3D", true, false):
+		var mesh := paint as MeshInstance3D
+		if mesh.is_visible_in_tree():
+			var gap := _paint_gap(mesh)
+			if gap > REACH_M:
+				hung.append("%s %.1f m over %s" % [mesh.name, gap, mesh.get_aabb().get_center().round()])
+	_t.eq("%s: launch paint lies on something" % park, hung, [] as Array[String])
+	if _stage == 1:
+		_planted_faults(marks[0])
+	if _stage == ParkDefs.COUNT:
+		quit(_t.verdict())
+		return true
+	_stage += 1
+	_ticks = 1
+	_game.flow.enter_stage(_stage, Vector3.ZERO, false)
+	return false
+
+
+# Signs and seals wherever they are built, radio caches, and the shop hoops that carry their own
+# sign.
+func _marks() -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for node: Node in root.find_children("*", "Node3D", true, false):
+		var script: Variant = node.get_script()
+		var hoop := node.has_node("PartGem")
+		var carried: bool = node.get_parent().get_script() == RadioCache
+		if not carried and (script == CrewSign or script == SalvageSignal or script == RadioCache or hoop) and (node as Node3D).is_visible_in_tree():
+			found.append(node)
+	return found
+
+
+func _gap(mark: Node3D) -> float:
+	var low := INF
+	for view: Node in mark.find_children("*", "MeshInstance3D", true, false):
+		var mesh := view as MeshInstance3D
+		if mesh.mesh == null or not mesh.is_visible_in_tree():
+			continue
+		low = minf(low, (mesh.global_transform * mesh.mesh.get_aabb()).position.y)
+	var at := mark.global_position
+	var ground: float = _game.world.terrain.height(at.x, at.z)
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, low + REACH_M, at.z), Vector3(at.x, low - REACH_M, at.z))
+	if not mark.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		return 0.0
+	return low - ground
+
+
+# Metres between the middle of a patch of paint and what is under it.
+func _paint_gap(paint: MeshInstance3D) -> float:
+	var at := (paint.global_transform * paint.mesh.get_aabb()).get_center()
+	var ground: float = _game.world.terrain.height(at.x, at.z)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * LOOK_DOWN_M)
+	var hit := paint.get_world_3d().direct_space_state.intersect_ray(ray)
+	var under := ground if hit.is_empty() else maxf(ground, (hit["position"] as Vector3).y)
+	return at.y - under
+
+
+func _planted_faults(standing: Node3D) -> void:
+	var sign: Node3D = CrewSign.make("cross", Color.WHITE)
+	_game.add_child(sign)
+	sign.global_position = standing.global_position + Vector3(0.0, 3.0, 6.0)
+	_t.check("planted: a sign lifted off the ground is caught", _gap(sign) > REACH_M, "%.2f" % _gap(sign))
+	sign.free()
+	var stand := Node3D.new()
+	_game.add_child(stand)
+	stand.global_position = standing.global_position + Vector3(0.0, 0.0, 6.0)
+	var bare: Node3D = SalvageSignal.mount(stand, Vector3.UP * 5.0, "cross", 1.0, 5.0)
+	_t.check("planted: a seal with no post is caught", _gap(bare) > REACH_M, "%.2f" % _gap(bare))
+	stand.free()
+	var sky := MeshInstance3D.new()
+	sky.mesh = PlaneMesh.new()
+	_game.add_child(sky)
+	sky.global_position = standing.global_position + Vector3(0.0, 9.0, 6.0)
+	_t.check("planted: paint hung in the air is caught", _paint_gap(sky) > REACH_M, "%.2f" % _paint_gap(sky))
+	sky.free()

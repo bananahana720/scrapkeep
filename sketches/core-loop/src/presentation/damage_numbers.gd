@@ -36,6 +36,8 @@ const CRIT_RIM_COLOUR := Palette.LEDGER_CREAM
 
 var project: Callable
 var keep_off: Callable
+# Screen space no number is drawn over, empty most of the time (an open boss core, hud.gd).
+var open_core := Callable()
 var reduced_motion := false
 
 var _numbers: Array = []
@@ -260,10 +262,18 @@ func _screen(number: Dictionary) -> Variant:
 	return at + number.get("shift", Vector2.ZERO) if at != null else null
 
 
+# The left edge a number is drawn at so it stands beside the middle, on the side it was nearer.
+static func beside_x(number: Rect2, middle: Rect2, gap: float) -> float:
+	if not number.grow(gap).intersects(middle):
+		return number.position.x
+	return middle.position.x - number.size.x - gap if number.get_center().x < middle.get_center().x else middle.end.x + gap
+
+
 func _draw() -> void:
 	if _numbers.is_empty():
 		return
 	var font := UiFonts.mono()
+	var middle: Rect2 = open_core.call() if open_core.is_valid() else Rect2()
 	var items: Array = []
 	for number in _numbers:
 		var p = _screen(number)
@@ -283,6 +293,8 @@ func _draw() -> void:
 		var lift := float(draw_size - base_size) * 0.35
 		var spot: Vector2 = p + Vector2(-_text_width(number, draw_size) * 0.5, -RISE * t + lift)
 		var style := crit_outline_style(draw_size, crit)
+		if middle.has_area():
+			spot.x = beside_x(Rect2(spot.x, spot.y - draw_size, _text_width(number, draw_size), draw_size), middle, float(outline_px(draw_size)))
 		items.append([spot, text, draw_size, style, colour])
 	for it in items:
 		var col: Color = it[4]

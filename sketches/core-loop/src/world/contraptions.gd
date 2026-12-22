@@ -1,7 +1,7 @@
 extends Node3D
 
 const StrikeRig := preload("res://src/world/strike_rig.gd")
-
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -11,6 +11,8 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
+const WaterTube := preload("res://src/world/water_tube.gd")
+const CatchWall := preload("res://src/world/catch_wall.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -91,6 +93,7 @@ const SURGE_ENEMY_DAMAGE := 25.0
 const SURGE_ENEMY_TOSS := 18.0
 const SURGE_BALL_DAMAGE := 16.0
 const SURGE_BALL_TOSS := 16.0
+const SURGE_ACCEL := 80.0
 const SURGE_BALL_LIFT := 8.0
 const SURGE_SOURCE := "works_surge"
 const DOOR_SINK := 6.5
@@ -129,8 +132,8 @@ static func reset_for_tests() -> void:
 
 static func settle_loads() -> void:
 	for path: String in _loading_glbs:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			var loaded := ResourceLoader.load_threaded_get(path) as PackedScene
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			var loaded := BackgroundLoads.take(path) as PackedScene
 			if loaded != null:
 				_store_loaded_glb(path, loaded)
 	_loading_glbs.clear()
@@ -142,15 +145,16 @@ static func _request_glb(path: String) -> void:
 	for lid in LANDMARK_MODELS:
 		if LANDMARK_MODELS[lid] == path and _landmark_scenes.has(lid):
 			return
-	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+	if ResourceLoader.exists(path):
+		BackgroundLoads.request(path)
 		_loading_glbs.append(path)
 
 
 static func _poll_glbs() -> void:
 	for path: String in _loading_glbs.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			var loaded := ResourceLoader.load_threaded_get(path) as PackedScene
+			var loaded := BackgroundLoads.take(path) as PackedScene
 			if loaded != null:
 				_store_loaded_glb(path, loaded)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -230,7 +234,7 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 	if not _landmark_scenes.has(landmark_id):
 		if _loading_glbs.has(path):
 			_loading_glbs.erase(path)
-			_landmark_scenes[landmark_id] = ResourceLoader.load_threaded_get(path) as PackedScene
+			_landmark_scenes[landmark_id] = BackgroundLoads.take(path) as PackedScene
 		else:
 			_landmark_scenes[landmark_id] = ResourceLoader.load(path) as PackedScene
 	var packed: PackedScene = _landmark_scenes.get(landmark_id)
@@ -329,6 +333,7 @@ var walls: Array[Dictionary] = []
 var thermals: Array[Dictionary] = []
 var cinders: Array[Dictionary] = []
 var glazes: Array[Dictionary] = []
+var tubes: Array[Dictionary] = []
 var test_no_warn := false
 var _cinder_mat: ShaderMaterial = null
 var _cinder_glow := 0.0
@@ -356,6 +361,9 @@ var _cache_rules
 var _puff_rng := RandomNumberGenerator.new()
 var _unbuilt: Array = []
 var _glaze_job: Dictionary = {}
+var _planned := {}
+var _lens_tube: Node3D
+var _tube_ball := Vector3.INF
 var _activated := false
 var _bite_collars: Array[Dictionary] = []
 var _fx_clock := 0.0
@@ -424,6 +432,13 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float, spawn_x
 		guide_marks.queue_free()
 		guide_marks = null
 	_unbuilt = map.contraptions.duplicate()
+	_planned.clear()
+	for spec in _unbuilt:
+		if spec["kind"] == WaterTube.KIND:
+			var tube := WaterTube.new()
+			add_child(tube)
+			tube.plan(spec, ground)
+			_planned[spec["id"]] = tube
 	if spawn_xz.is_finite():
 		_unbuilt.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return _spec_pos_xz(a).distance_squared_to(spawn_xz) < _spec_pos_xz(b).distance_squared_to(spawn_xz))
@@ -462,6 +477,8 @@ func activate_near(spawn_xz: Vector2, radius_m := 120.0) -> void:
 func next_ready() -> bool:
 	if not _glaze_job.is_empty():
 		return true
+	if not _unbuilt.is_empty() and _planned.has(_unbuilt[0]["id"]) and not _planned[_unbuilt[0]["id"]].planned():
+		return false
 	if _unbuilt.is_empty() or _loading_glbs.is_empty():
 		return true
 	_poll_glbs()
@@ -476,6 +493,8 @@ func build_next() -> void:
 		_step_glaze_job(Time.get_ticks_usec() + GLAZE_SLICE_USEC)
 		return
 	if _unbuilt.is_empty():
+		return
+	if _planned.has(_unbuilt[0]["id"]) and _planned[_unbuilt[0]["id"]].build_next():
 		return
 	var spec: Dictionary = _unbuilt.pop_front()
 	var kind := String(spec["kind"])
@@ -524,6 +543,14 @@ func _build_spec(spec: Dictionary, incremental := false) -> Dictionary:
 		"glaze":
 			item = _build_glaze(spec, incremental)
 			glazes.append(item)
+		WaterTube.KIND:
+			item = {"spec": spec, "tube": _planned[spec["id"]]}
+			item["tube"].build()
+			tubes.append(item)
+		CatchWall.KIND:
+			item = {"spec": spec, "wall": CatchWall.new()}
+			add_child(item["wall"])
+			item["wall"].build(spec, ground)
 	if spec.has("finish"):
 		_machine_frame(spec, item)
 	return item
@@ -782,7 +809,11 @@ func reset() -> void:
 			(w["bite_collar"] as Node3D).visible = true
 	for d in _sealed():
 		_seal_cache(d)
+	for t in tubes:
+		t["tube"].reset()
 	_slams.clear()
+	_lens_tube = null
+	_tube_ball = Vector3.INF
 	_pending_facts.clear()
 	for p in _puffs:
 		if is_instance_valid(p.get("node")):
@@ -905,7 +936,7 @@ func _delegated_to_grapple_sluice(id: String) -> bool:
 	return not (sv.valve_of(id) as Dictionary).is_empty()
 
 
-func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false) -> Array:
+func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, steering := false, held := Vector3.ZERO) -> Array:
 	_last_ball = ball
 	var facts := []
 	if not _pending_facts.is_empty():
@@ -1035,6 +1066,25 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			if _on_cinder(c, ball):
 				facts.append({"kind": "drag", "accel": -Vector3(velocity.x, 0.0, velocity.z) * float(c["spec"]["drag"])})
 				break
+	var lens: Node3D = null
+	for t in tubes:
+		t["tube"].light(ball, delta)
+		var found: Dictionary = t["tube"].takes(ball, velocity, delta)
+		if not found.is_empty():
+			facts.append(found.merged({"kind": "find", "id": t["spec"]["id"]}))
+	for t in tubes:
+		if _tube_ball.is_finite() and t["tube"].leaves(_tube_ball, ball):
+			facts.append({"kind": "off_water"})
+		var push: Vector3 = t["tube"].push(ball, velocity) + t["tube"].steer(ball, velocity, held)
+		if push != Vector3.ZERO:
+			facts.append({"kind": "water", "accel": push})
+		if t["tube"].has_lens(ball):
+			lens = t["tube"]
+			break
+	if lens != _lens_tube:
+		_lens_tube = lens
+		facts.append({"kind": "lens_room", "room": lens})
+	_tube_ball = ball
 	_slams.clear()
 	return facts
 
@@ -1326,7 +1376,7 @@ func _step_glaze_job(deadline: int) -> void:
 			band.material_override = mat
 		add_child(band)
 		# The machine frame can arrive first when the sheen spans several slices.
-		move_child(band, _glaze_job["child_index"])
+		move_child(band, mini(int(_glaze_job["child_index"]), get_child_count() - 1))
 	_glaze_job.clear()
 
 
@@ -1496,7 +1546,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 		if packed == null:
 			if _loading_glbs.has(glb_path):
 				_loading_glbs.erase(glb_path)
-				packed = ResourceLoader.load_threaded_get(glb_path) as PackedScene
+				packed = BackgroundLoads.take(glb_path) as PackedScene
 			else:
 				packed = load(glb_path) as PackedScene
 			if packed != null:
@@ -2281,7 +2331,7 @@ func _step_sluice_valve(s: Dictionary, delta: float, motion: Dictionary, facts: 
 					var spot := lane_from + lane_dir * (lane_len * float(frac)) + Vector3.UP * 0.9
 					FxLibrary.burst(self, "steam_puff", spot, 8, Color("e8efe9"))
 					FxLibrary.burst(self, "slam_dust", spot, 6)
-			_apply_surge(s, h, motion)
+			_apply_surge(s, h, motion, delta)
 			if h.is_done():
 				_enter_sluice_charge(s)
 		"surging":
@@ -2291,7 +2341,7 @@ func _step_sluice_valve(s: Dictionary, delta: float, motion: Dictionary, facts: 
 				return
 			h.step(delta)
 			if h.is_live():
-				_apply_surge(s, h, motion)
+				_apply_surge(s, h, motion, delta)
 			if h.is_done():
 				_enter_sluice_charge(s)
 		"charging":
@@ -2315,7 +2365,7 @@ func _enter_sluice_charge(s: Dictionary) -> void:
 	_needle(s["needle"], 0.0)
 
 
-func _apply_surge(s: Dictionary, h: Hazard, motion: Dictionary) -> void:
+func _apply_surge(s: Dictionary, h: Hazard, motion: Dictionary, delta: float) -> void:
 	var ball: Vector3 = motion["pos"]
 	var velocity: Vector3 = motion["vel"]
 	var planar: float = float(motion["planar"])
@@ -2330,9 +2380,13 @@ func _apply_surge(s: Dictionary, h: Hazard, motion: Dictionary) -> void:
 		var thrown := HazardHits.strike(tree, h.contains, SURGE_SOURCE, SURGE_ENEMY_DAMAGE, SURGE_ENEMY_TOSS,
 			s["struck_enemies"], func(_p: Vector3) -> Vector3: return push)
 		s["enemies_thrown"] = int(s["enemies_thrown"]) + thrown
-	if bool(s["ball_hit"]) or riding or bool(_ctx_field("calm", false)):
+	if riding or bool(_ctx_field("calm", false)) or not h.contains(ball):
 		return
-	if not h.contains(ball):
+	var player_ref = _ctx_field("player")
+	if bool(s["ball_hit"]):
+		# The water that caught a slow ball carries it until it is out of the lane.
+		if player_ref != null and player_ref.has_method("carry"):
+			player_ref.carry(dir, SURGE_BALL_TOSS, SURGE_ACCEL, delta)
 		return
 	if SpeedTier.of(planar, cruise) >= SpeedTier.CRUISE:
 		return
@@ -2341,11 +2395,10 @@ func _apply_surge(s: Dictionary, h: Hazard, motion: Dictionary) -> void:
 	var run_ref = _ctx_field("run")
 	if run_ref != null and run_ref.has_method("damage"):
 		run_ref.damage(SURGE_BALL_DAMAGE, SURGE_SOURCE)
-	var toss := dir * SURGE_BALL_TOSS + Vector3.UP * SURGE_BALL_LIFT
-	s["last_ball_toss"] = toss
-	var player_ref = _ctx_field("player")
-	if player_ref != null and player_ref.has_method("set_velocity_now"):
-		player_ref.set_velocity_now(velocity + toss, SURGE_SOURCE)
+	s["last_ball_toss"] = dir * SURGE_BALL_TOSS + Vector3.UP * SURGE_BALL_LIFT
+	if player_ref != null and player_ref.has_method("shove"):
+		player_ref.shove(Vector3.UP * maxf(0.0, SURGE_BALL_LIFT - velocity.y))
+		player_ref.carry(dir, SURGE_BALL_TOSS, SURGE_ACCEL, delta)
 
 
 func _break_lane_props(h: Hazard) -> int:
@@ -2759,12 +2812,6 @@ static func _world_for_map(stage_map) -> int:
 			if String(ParkDefs.PARKS[i].get("map", "")) == map_id:
 				return ParkDefs.world_of(i + 1)
 	return 1
-
-
-func sightline_pulse_phase(stream_idx := 0) -> float:
-	if guide_marks == null or not is_instance_valid(guide_marks):
-		return -1.0
-	return guide_marks.pulse_phase(stream_idx)
 
 
 func _dress_grapple_glb(model: Node3D) -> void:

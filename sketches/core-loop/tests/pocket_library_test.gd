@@ -1,5 +1,6 @@
 extends SceneTree
 
+const CrewSign := preload("res://src/world/crew_sign.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -121,7 +122,7 @@ func _built_stock(entries: Array) -> void:
 			built_entry.tell.record = "enemy_camp" if Rows.ACTIVITY_ROWS[entry.tell.record].shape == "diamond" else "cracked_cache"
 		var s = _build(built_entry)
 		var side: float = SIZES[entry.footprint]
-		t.check(entry.id + " built ring scale footprint and tell", s.rule.ring == entry.ring and s.difficulty == SCALE[int(entry.difficulty)] and s.footprint == Vector3(side, 8, side) and s.view.word.text.begins_with(entry.tell.word))
+		t.check(entry.id + " built ring scale footprint and tell", s.rule.ring == entry.ring and s.difficulty == SCALE[int(entry.difficulty)] and s.footprint == Vector3(side, 8, side) and s.view.text.begins_with(entry.tell.word))
 		var ring: ActivityView.Ring = s.view.ring
 		var floor_at := Callable(game.ctx.terrain, "height")
 		var seated := ring.multimesh.instance_count == ActivityView.RING_DASHES
@@ -171,27 +172,16 @@ func _tell_on_entry(entry: Dictionary, s) -> void:
 	var at: Vector3 = s.to_global(Vector3(entry.entry_spot[0], 0, entry.entry_spot[1]))
 	s.view.near(at)
 	var cues: Array = audio.cues_since(since).filter(func(c): return c[0] == "interaction_found")
-	t.check(entry.id + " authored word visible at transformed entry", s.view.word.visible and s.view.word.text.split(" — Tier ")[0] == entry.tell.word, "at=%s text=%s" % [at, s.view.word.text])
-	t.check(entry.id + " rendered entry glyph matches selected record", _glyph_matches(s.view.glyph, String(expected.shape)), "expected=%s" % expected.shape)
+	t.check(entry.id + " authored line spoken at transformed entry", s.view.speaking and s.view.text.split(" — Tier ")[0] == entry.tell.word, "at=%s text=%s" % [at, s.view.text])
+	t.check(entry.id + " rendered entry glyph matches selected record", _glyph_matches(s.view.sign_post, String(expected.shape)), "expected=%s" % expected.shape)
 	t.check(entry.id + " entry audio request matches selected record", cues.size() == 1 and cues[0][1] == expected.sound and cues[0][2] == "now", "cues=%s expected=%s" % [cues, expected.sound])
 	var after: int = audio.cue_log_total
 	s.view.near(at)
 	t.eq(entry.id + " entry cue sounds once", audio.cue_log_total, after)
 
-func _glyph_matches(glyph: Node3D, shape: String) -> bool:
-	if not glyph.visible or glyph.get_child_count() != 1 or not glyph.get_child(0) is MeshInstance3D:
-		return false
-	var mesh: Mesh = (glyph.get_child(0) as MeshInstance3D).mesh
-	if not mesh is ArrayMesh:
-		return false
-	var prop_meshes := preload("res://src/core/craft_prop_meshes.gd")
-	match shape:
-		"cross":
-			return mesh == prop_meshes.activity_glyph_cross(ActivityView.GLYPH_SIZE)
-		"diamond":
-			return mesh == prop_meshes.activity_glyph_diamond(ActivityView.GLYPH_SIZE)
-		_:
-			return shape == "square" and mesh == prop_meshes.activity_glyph_cube(ActivityView.GLYPH_SIZE)
+func _glyph_matches(sign_post: Node3D, shape: String) -> bool:
+	var sheet: MeshInstance3D = sign_post.get_node("Lean/Head/Hinge/Plate/Sheet0")
+	return sign_post.visible and sign_post.shape == shape and sheet.mesh == CrewSign.face(shape, CrewSign.WIDTH_M, sign_post.style)
 
 func _wiring(entries: Array) -> void:
 	var index: int = game.ctx.terrain.stage - 1
@@ -223,8 +213,8 @@ func _wiring(entries: Array) -> void:
 			var expected_word: String = entry.tell.word if authored_pack.is_empty() else Rows.ACTIVITY_ROWS[spec.id].word
 			if not authored_pack.is_empty():
 				t.eq(row_id + " stage-authored named pack survives library merge", s.rule.pack, authored_pack)
-				t.eq(row_id + " stage-authored pack keeps baseline word", s.view.word.text, expected_word)
-			t.check(row_id + " stage-entry merge reaches built pocket", s.interior.get("id", "") == entry.id and s.rule.ring == entry.ring and s.difficulty == SCALE[int(entry.difficulty)] and s.footprint == Vector3(side, 8, side) and s.view.word.text.begins_with(expected_word) and (expected_pack.is_empty() or s.rule.pack == expected_pack))
+				t.eq(row_id + " stage-authored pack keeps baseline word", s.view.text, expected_word)
+			t.check(row_id + " stage-entry merge reaches built pocket", s.interior.get("id", "") == entry.id and s.rule.ring == entry.ring and s.difficulty == SCALE[int(entry.difficulty)] and s.footprint == Vector3(side, 8, side) and s.view.text.begins_with(expected_word) and (expected_pack.is_empty() or s.rule.pack == expected_pack))
 			t.eq(row_id + " stage-entry hazard footprints", s.hazards.size(), entry.hazards.size())
 			var expected_at: Vector3 = game.ctx.terrain.drop_point(spec.at.x, spec.at.y, 0)
 			if spec.id == "cracked_cache":
@@ -254,7 +244,7 @@ func _unchanged() -> void:
 	t.eq("unassigned wash_camp keeps its named part and starter rewards", s.rule, want)
 	t.eq("unassigned wash_camp pays its named part as at c81cec4", acts.pay_table(s), {"named": "hot_rivets", "rarities": ["common"]})
 	t.check("unassigned wash_camp footprint equals c81cec4", s.footprint == Vector3(32, 8, 32) and s.fog._size == Vector3(32, 8, 32))
-	t.check("unassigned wash_camp keeps its initial state and shows Outpost", s.interior.is_empty() and s.difficulty == 1.0 and not s.started and not s.done and not s.failed and s.view.word.text == "Outpost" and s.hazards.size() == 1 and s.pack.is_empty())
+	t.check("unassigned wash_camp keeps its initial state and shows Outpost", s.interior.is_empty() and s.difficulty == 1.0 and not s.started and not s.done and not s.failed and s.view.text == "Outpost" and s.hazards.size() == 1 and s.pack.is_empty())
 	t.eq("unassigned camp location equals c81cec4", s.global_position, game.ctx.terrain.drop_point(-150, -300, 0))
 	print("unassigned wash_camp: ring=8; difficulty=1; pack=chaser/chaser/chaser; footprint=32x8x32; tell=Outpost; pay=180/named hot_rivets; at=(-150,-300); unstarted, unfinished, no enemies")
 	acts.clear()

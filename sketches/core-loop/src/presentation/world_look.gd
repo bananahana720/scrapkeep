@@ -40,7 +40,9 @@ const PARK_ROWS := {
 		"fill": 0.24, "fill_pitch": -48.0, "fill_color": Color("6a94c4"), "air": {},
 		"grade": {"top": Color("182d4a"), "horizon": Color("667c96"), "recolor": 0.72, "highlight": 1.18,
 			"glow": Color("b86e30"), "energy": 0.56},
-		"lamps": {"count": 6, "energy": 6.6, "range": 38.0, "attenuation": 0.90, "every": 0.25}},
+		# Rain leaves the park rock wet, so a lamp close over a ridge would mirror as a white patch: no more than a trace of shine.
+		"lamps": {"count": 6, "energy": 5.0, "range": 38.0, "attenuation": 0.90, "every": 0.25,
+			"specular": 0.03, "colour": Color("ffe3bf")}},
 	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("88a6ca"),
 		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
 }
@@ -81,18 +83,30 @@ const ARENAS := {
 }
 const BOWL_SCRIPT := "res://src/boss/arena.gd"
 const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
-	"ground_fill": 0.0, "sun_color": Color("ffe0a4"), "ambient": Color("e2d4b8"), "fog_tint": Color("e4cca0"),
-	"exposure": 1.05, "saturation": 1.20,
-	"grade": {"top": Color("e8e2d0"), "horizon": Color("ffdda4"), "recolor": 0.24, "highlight": 7.0,
-		"glow": Color("583414"), "energy": 1.05},
-	"fog": {"color": Color("b49a74"), "density": 0.0017, "aerial_perspective": 0.32}, "fill_color": Color("a6b8c8")}}}
-const CAMP := {"name": "camp", "sky": "hdri", "background": Color("15223e"),
-	"ambient": Color("7088b4"), "energy": 0.19, "ground_fill": 0.272, "horizon_fill": 0.20, "exposure": 1.10, "saturation": 1.30,
-	"fog": {"color": Color("476693"), "density": 0.0033, "light_energy": 0.54, "sun_scatter": 0.04}, "fog_sky_affect": 0.26,
-	"sun_color": Color("91b6ff"), "sun_energy": 1.10, "sun_rotation": Vector3(-37.0, -35.0, 0.0),
-	"sun_visible": true, "fill": 0.19, "fill_pitch": -45.0, "fill_color": Color("72bcd6"), "air": {},
+	"ground_fill": 0.0, "sun_rotation": Vector3(-28.0, -32.0, 0.0), "sun_color": Color("f6e8d4"), "sun_energy": 2.30,
+	"ambient": Color("96aec6"), "energy": 0.28, "fog_tint": Color("b8b8b8"),
+	"exposure": 1.06, "saturation": 1.12,
+	"grade": {"top": Color("9cb2c8"), "horizon": Color("e6dfd2"), "recolor": 0.24, "highlight": 6.0,
+		"glow": Color("48443e"), "energy": 1.02},
+	"fog": {"color": Color("9ea0a0"), "density": 0.0014, "aerial_perspective": 0.36}, "fill_color": Color("8daac8")}}}
+# Last light. The sun is behind the east rim, so what falls on Camp is the evening sky: `sun` is that
+# sky's bright side, broad and blue. `last_sun` still burns on the top of the wall, see camp_light.gdshaderinc.
+const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
+	"ambient": Color("7688c2"), "energy": 0.60, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
+	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
+	"sun_color": Color("aeb9dc"), "sun_energy": 0.30, "sun_rotation": Vector3(-52.0, 118.0, 0.0),
+	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
-		"glow": Color("b55231"), "energy": 0.48}}
+		"glow": Color("b55231"), "energy": 0.48},
+	"last_sun": {"last_sun_way": Vector3(0.937, 0.070, -0.341), "last_sun_colour": Color("ffa06c"), "last_sun_energy": 2.2, "shade_y": 27.0}}
+# The very old hole: late sun low over the rim, and a warm haze that the far parks stand in.
+const HOLE := {"name": "hole", "sky": "hdri", "background": Color("1c2a48"),
+	"ambient": Color("93a4d6"), "energy": 0.6, "exposure": 1.02, "saturation": 1.12,
+	"fog": {"color": Color("c99a80"), "density": 0.0007, "light_energy": 0.62, "sun_scatter": 0.08}, "fog_sky_affect": 0.2,
+	"sun_color": Color("ffb272"), "sun_energy": 1.55, "sun_rotation": Vector3(-36.0, -128.0, 0.0),
+	"sun_visible": true, "fill": 0.24, "fill_pitch": -45.0, "fill_color": Color("8aa6d8"), "air": {},
+	"time": "golden", "grade": {"top": Color("2c4a86"), "horizon": Color("f2a86e"), "recolor": 0.74, "highlight": 1.3,
+		"glow": Color("a8552f"), "energy": 0.6}}
 const TITLE := {"energy": 1.15, "saturation": 1.38, "sun_energy": 3.8, "sun_rotation": Vector3(-17.0, -134.0, 0.0),
 	"fill": 0.7, "background": Color("122b36"), "ambient": Color("499298"), "exposure": 1.1, "contrast": 1.32,
 	"sun_color": Color("ffa44c"), "fill_rotation": Vector3(-35.0, 26.0, 0.0), "fill_color": Color("75c4d8"),
@@ -599,7 +613,7 @@ class LampPool extends Node3D:
 		_spec = spec
 		_stage = stage_root
 		_player = player
-		var colour: Color = load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT
+		var colour: Color = spec.get("colour", load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT)
 		for i in int(spec.count):
 			var light := lamp()
 			light.name = "Lamp%d" % i
@@ -607,6 +621,7 @@ class LampPool extends Node3D:
 			light.light_energy = spec.energy
 			light.omni_range = spec.range
 			light.omni_attenuation = spec.attenuation
+			light.light_specular = spec.get("specular", 0.2)
 			light.visible = false
 			add_child(light)
 			_lights.append(light)

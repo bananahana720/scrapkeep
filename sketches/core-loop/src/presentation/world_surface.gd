@@ -13,6 +13,7 @@ const GRANITE_TOPS := "res://assets/textures/surfaces/granite_tops.webp"
 const PARKS := {
 	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
 	"park_flume": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
+	"camp": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
 	"park_pit": {
 		"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 2),
 		"rock_shader": "res://assets/park/spillway_wall.gdshader",
@@ -33,6 +34,8 @@ const PARKS := {
 		"rock_shader": "res://assets/park/highdraft_wall.gdshader", "tops": GRANITE_TOPS,
 		"canvas": ["yard", "drum", "storm_raft_ramp", "drum_raft_ramp", "kite_raft_ramp"],
 	},
+	# The very old hole. It has no baked ground maps: its own shader says where the gravel lies.
+	"hole": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY, "deposits": false},
 }
 const DEPOSIT_SIDE := 801
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
@@ -73,6 +76,11 @@ static func dress(root: Node) -> void:
 		dress(child)
 
 
+static func dress_secret(root: Node) -> void:
+	dress(root)
+	load("res://src/presentation/camp_surfaces.gd").dress_secret_slots(root)
+
+
 static func _rock_slot(source: Material) -> ShaderMaterial:
 	if source == null or source.resource_name not in ["world_rock", "world_rock_loose"]:
 		return null
@@ -95,6 +103,11 @@ static func rock_material(id: String) -> ShaderMaterial:
 	return rock
 
 
+# What load_park reads, for whoever reads it in beforehand.
+static func files(id: String) -> Array[String]:
+	return [STACK % [PARKS[id].stack, "ah"], STACK % [PARKS[id].stack, "nr"]]
+
+
 func load_park(id: String, rows: Array) -> void:
 	_row = PARKS.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
@@ -102,7 +115,7 @@ func load_park(id: String, rows: Array) -> void:
 	_ah = load(STACK % [_row.stack, "ah"])
 	_nr = load(STACK % [_row.stack, "nr"])
 	_bedding = _bed_texture()
-	_deposits = _read_deposits(id)
+	_deposits = _read_deposits(id) if _row.get("deposits", true) else null
 	if _row.has("column_m"):
 		_lava = _lava_field(rows)
 	if _row.has("tops"):
@@ -215,6 +228,11 @@ func activate() -> void:
 	RenderingServer.global_shader_parameter_set(&"world_column_m", _row.get("column_m", 0.0))
 	RenderingServer.global_shader_parameter_set(&"world_excavation", _row.get("excavation", Vector3.ZERO))
 	RenderingServer.global_shader_parameter_set(&"world_beds", _row.beds)
+
+
+# Whether this row's scans are the ones on the card.
+func is_active() -> bool:
+	return _active == self
 
 
 func release() -> void:

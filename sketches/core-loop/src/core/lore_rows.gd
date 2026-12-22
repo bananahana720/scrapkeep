@@ -969,18 +969,6 @@ const BOSS_LINES := {
 	"waking.downstairs": {"speaker": "waking", "text": "Oh. It was downstairs."},
 }
 
-const FOREMAN_CALL_IN := {
-	"id": "lore.crown.foreman_call_in",
-	"zone": "3-2",
-	"title": "THE FOREMAN",
-	"line": "Calling as scheduled. You are exactly on time.",
-	"stats": [["SHIFTS RUN", "all of them"], ["WASTE", "designed out"], ["HANDS", "four, for now"]],
-	"likes": ["LIKES", "YOU"],
-	"cue": "foreman_chime",
-	"skippable": true,
-	"duration_s": 3.2,
-}
-
 const HIRED_CEREMONY := {
 	"id": "lore.crown.hired",
 	"zone": "3-2",
