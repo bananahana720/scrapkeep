@@ -230,7 +230,7 @@ func _park_step() -> bool:
 		5:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
 			if patch.has("gallery"):
-				MineGallery.hang(_fx, patch.gallery)
+				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height)
 			_fit_volumes(_scenery)
 			_fx.finish_build()
 			_phase = 6
@@ -416,7 +416,11 @@ const NB3_W2_PBR := {
 	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 6.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
 	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 5.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
 	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 4.5, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
-	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false},
+	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 5.2, "normal": 1.05, "rough": 0.88, "metal": 0.02, "tint": Color(1.06, 1.08, 1.10), "world": true},
+	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 4.4, "normal": 1.08, "rough": 0.86, "metal": 0.02, "tint": Color(1.08, 1.08, 1.10), "world": true},
+	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false, "grain": "plank"},
+	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "vertical"},
+	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "horizontal"},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
 }
 
