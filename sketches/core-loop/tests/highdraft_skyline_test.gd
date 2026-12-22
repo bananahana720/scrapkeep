@@ -41,7 +41,14 @@ func _run() -> void:
 		if map.sky_below() > -INF:
 			var riding := scenery.get_node("Sky").get_children().map(func(piece: Node) -> String: return piece.name)
 			t.eq("%s has one sea of cloud, and it is far_land.gd's" % park, riding, [])
-		t.check("%s skyline has no collision" % park, valley.find_children("*", "CollisionObject3D", true, false).is_empty())
+		# Far scenery is never solid. Only the pieces built beside the road are, and those stand where the ball can roll.
+		var built := valley.get_node_or_null("World3BuiltExamples")
+		var area: Array = map.park.play_rect
+		var ground := Rect2(area[0], area[1], area[2], area[3])
+		var stray := valley.find_children("*", "CollisionObject3D", true, false).filter(func(body: Node3D) -> bool:
+			var at := body.global_position
+			return built == null or not built.is_ancestor_of(body) or not ground.has_point(Vector2(at.x, at.z)))
+		t.eq("%s has nothing solid in its far scenery" % park, stray.map(func(body: Node3D) -> String: return str(valley.get_path_to(body))), [])
 		# Stone stands with its feet in the cloud (far_land.gd). None hangs in the sky, and no dead wheel either.
 		for label in ["HangingMesas", "WindNeedles"]:
 			t.check("%s has no %s" % [park, label], valley.find_child(label, true, false) == null)
