@@ -2,6 +2,7 @@ extends Node3D
 
 signal struck(part: String, broken: bool)
 
+const Augments := preload("res://src/movement/augments.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
@@ -28,6 +29,7 @@ var opened := 0
 var _lined_up: Node3D
 var _refused: Node3D
 var _loose := false
+var _hull: Node3D
 var hits := 0
 var reminders := 0
 var _burst: Callable
@@ -58,7 +60,7 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		add_child(bundle)
 		bundle.build(ctx.events, _river.dress_part if _river != null else Callable())
 		loads.append(bundle)
-	ship.hull.set_meta("grapple_handles", loads)
+	_hull = ship.hull
 	for degrees in arena.VENT_ANGLES:
 		var vent := _mount(self, VALVE)
 		vent.name = "Quench"
@@ -92,6 +94,10 @@ func _mount(host: Node3D, scene: PackedScene) -> Node3D:
 
 func enter(phase: int) -> void:
 	hits = 0
+	if phase == 1:
+		_hull.set_meta(Augments.HANDLES, loads)
+	elif _hull.has_meta(Augments.HANDLES):
+		_hull.remove_meta(Augments.HANDLES)
 	_loose = false
 	_refused = null
 	_lined_up = null

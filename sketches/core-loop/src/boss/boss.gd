@@ -2128,14 +2128,19 @@ func charge_coming() -> bool:
 func plate_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if state == EJECT and is_instance_valid(scooter):
-		out.append({"at": scooter.global_position, "what": "scooter", "show_tag": scooter_landed()})
+		out.append({"at": _drawn_at(scooter), "what": "scooter", "show_tag": scooter_landed()})
 	elif state == FIGHT and phase == 3:
-		out.append({"at": ship.hull.global_position, "what": "cockpit", "show_tag": false})
+		out.append({"at": _drawn_at(ship.hull), "what": "cockpit", "show_tag": false})
 	elif state == FIGHT and phase < 3:
 		var target := works.nearest(ctx.player.shown_position(), phase)
 		if target != null:
-			out.append({"at": target.global_position, "what": "magnet" if phase == 1 else "cap", "show_tag": false})
+			out.append({"at": _drawn_at(target), "what": "magnet" if phase == 1 else "cap", "show_tag": false})
 	return out
+
+
+# Where the picture shows it this frame, not where the last physics step left it.
+static func _drawn_at(node: Node3D) -> Vector3:
+	return node.get_global_transform_interpolated().origin if node.is_inside_tree() else node.global_position
 
 
 func objective_text() -> String:
