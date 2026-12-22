@@ -490,7 +490,8 @@ func _marks() -> void:
 	_t.eq("any number of a theme", heard_of.call(two).size(), 2)
 	_t.eq("one from everybody together", heard_of.call([_row("p1", "quiet_long", "moss", {"family": "all1:thanks"}),
 		_row("p2", "quiet_long", "sable", {"family": "all1:thanks"})]).size(), 1)
-	var own: Array = range(3).map(func(i): return _row("g%d" % i, "quiet_long", "moss", {"family": "gap:self"}))
+	# The place makes these the first pick, so the other speaker comes between.
+	var own: Array = range(3).map(func(i): return _row("g%d" % i, "quiet_long", "moss", {"family": "gap:self", "place": "park_dam"}))
 	_t.eq("not twice in a row from one speaker", heard_of.call(own).size(), 1)
 	_t.eq("again after another", heard_of.call(own + [_row("between", "quiet_long", "sable")]).size(), 3)
 
@@ -522,12 +523,12 @@ func _marks() -> void:
 		_row("half", "quiet_long", "tarn", {"family": "after:turn"})]
 	var after_turn := func(director: Director) -> Array:
 		director.notice("turn")
-		var lines := _play(director, 0.1, _scene({"pilot": "tarn"}))
+		var spoken := _play(director, 0.1, _scene({"pilot": "tarn"}))
 		for i in 2:
 			_play(director, 90.0, _scene({"pilot": "tarn"}))
 			director.notice("quiet_long")
-			lines.append_array(_play(director, 0.1, _scene({"pilot": "tarn"})))
-		return lines
+			spoken.append_array(_play(director, 0.1, _scene({"pilot": "tarn"})))
+		return spoken
 	_t.eq("before and after the turn", after_turn.call(_director(turning)), ["t", "half"])
 	var next := _director(turning, 7, {"t": 1, "half": 1}, 2)
 	next.notice("quiet_long")
