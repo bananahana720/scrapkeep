@@ -3,6 +3,7 @@ extends Node3D
 # Key 0 puts the ball back at the start of the lane it is in, 9 changes the lane, 8 the ground where a yard has several.
 # Nothing here ships in a park.
 
+const BallLamp := preload("res://src/presentation/ball_lamp.gd")
 const HeatWorks := preload("res://src/world/heat_works.gd")
 
 const UP_M := 420.0
@@ -69,7 +70,7 @@ var lane := 0
 var starts: Array = STARTS
 var facts: Array[String] = []
 var _views := {}
-var _lamp: OmniLight3D
+var _lamp: BallLamp
 var _shell: MeshInstance3D
 var _shell_look: ShaderMaterial
 var _sparks: GPUParticles3D
@@ -400,11 +401,8 @@ func _puff(at: Vector3, heat: float) -> void:
 
 
 func _dress_ball() -> void:
-	_lamp = OmniLight3D.new()
-	_lamp.omni_range = 30.0
-	_lamp.shadow_enabled = true
+	_lamp = BallLamp.new()
 	add_child(_lamp)
-	_lamp.top_level = true
 	_shell = MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radius = 1.07
@@ -484,9 +482,7 @@ func _process(_delta: float) -> void:
 	_sky.global_position = game.camera.cam.global_position
 	var heat := works.glow.value
 	var colour := heat_colour(heat)
-	_lamp.global_position = at + Vector3.UP * 1.5
-	_lamp.light_color = Color(1.0, 0.9, 0.75).lerp(colour, clampf(heat * 4.0, 0.0, 1.0))
-	_lamp.light_energy = maxf(1.2, heat * 7.0)
+	_lamp.show_at(at, heat, colour)
 	_shell.global_position = at
 	_shell_look.set_shader_parameter("hot", Color(colour, minf(1.0, heat)))
 	_sparks.global_position = at

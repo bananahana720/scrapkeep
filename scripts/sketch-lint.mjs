@@ -258,7 +258,7 @@ export const LIGHT_OWNERS = {
     owner: "the light behind the round ball in a grey yard, dev only, kept until the game closes",
   },
   "src/dev/heat_yard.gd": {
-    sites: 4,
+    sites: 3,
     owner: "the grey heat yard under the game itself, dev only, kept until the game closes",
   },
   "src/presentation/graphics_preset.gd": {
