@@ -48,7 +48,7 @@ Surface quarry_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	breccia.ah.rgb /= vec3(0.294, 0.165, 0.110);
 	WorldScan stone = world_blend(strata, breccia, max(seam, fault));
 	stone.ah.rgb *= 1.0 - 0.42 * fault;
-	stone.ah.rgb *= quarry_tone(p, smoothstep(0.28, 0.76, seam));
+	stone.ah.rgb *= quarry_tone(shore, smoothstep(0.28, 0.76, seam));
 	float value = dot(stone.ah.rgb, vec3(0.23, 0.68, 0.09));
 	stone.ah.rgb = mix(stone.ah.rgb, vec3(value), 0.16);
 
