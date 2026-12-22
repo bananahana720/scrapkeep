@@ -431,7 +431,7 @@ func _broom(hz: int) -> void:
 			var meet := 0.4 + 0.5 * dt
 			var angle := 1.0 + Floors.BROOM_RATE * meet
 			var travel := Vector3.BACK.rotated(Vector3.UP, angle + PI * 0.5 + deg_to_rad(turn)) * speed
-			if speed * cos(deg_to_rad(turn)) >= Floors.BROOM_SPARES:
+			if speed * cos(deg_to_rad(turn)) >= Floors.BROOM_RATE * 16.0:
 				continue
 			f.broom = 1.0
 			var ball := Vector3.BACK.rotated(Vector3.UP, angle) * 16.0 - travel * meet

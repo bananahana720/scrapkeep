@@ -21,8 +21,6 @@ const BROOM_RATE := 14.0 / RING
 const BROOM_IN := 5.0
 const BROOM_OUT := 27.0
 const BROOM_HALF := 1.65
-# Rolling with the sweep this fast is the way to ride it out.
-const BROOM_SPARES := 12.0
 const BROOM_START := 3.0
 # The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
 const BROOM_LEAD := 1.2
@@ -49,6 +47,10 @@ const CLIMB_SLABS := [0.14, 0.42, 0.68]
 const CLIMB_REACH := 3.4
 # Two big blows never land closer together than this.
 const BLOW_GAP := 0.8
+# How long nothing may be struck before the arrow comes: sooner for whoever has struck nothing yet.
+const HELP_FIRST := 10.0
+const HELP_AFTER := 20.0
+const CALL_SECONDS := 8.0
 const BEND := 1.18
 const SEAT_RADIUS := 12.0
 const STRIKE_ARC := 0.115
@@ -94,6 +96,9 @@ var ramp_line := Vector3.BACK
 var riding := false
 var opening := -1
 var guided := false
+# A cracked leaf the ball struck again before the machine was there. The machine comes to it.
+var called := -1
+var called_left := 0.0
 var guide_leaf := -1
 var idle := 0.0
 var bite_left := 0.0
@@ -253,8 +258,33 @@ func descend(k: int) -> void:
 			brood.append(spoke(i) * RING)
 
 
+# A right blow too early. True when the machine will come and make it count.
+func call_machine(at: Vector3) -> bool:
+	var i := sector(at)
+	if current_floor() != 1 or opening >= 0 or at.length() > 29.5 or at.length() < 2.0 or leaves[i] != CRACK or ready(i):
+		return false
+	called = i
+	called_left = CALL_SECONDS
+	return true
+
+
+# How far the work on this floor has come, 0..1.
+func floor_share() -> float:
+	if opening >= 0:
+		return 1.0
+	match current_floor():
+		1:
+			return 0.5 if leaves.has(CRACK) else 0.0
+		2:
+			return minf(repairs.size() + (0.5 if leaves.has(CRACK) else 0.0), TEARS) / TEARS
+		3:
+			return float(mini(swept, THROWN)) / THROWN
+	return clampf(snappedf(ride_angle / RAMP_ARC, 0.1), 0.0, 1.0) if riding else 0.0
+
+
 func _progress() -> void:
 	idle = 0.0
+	called = -1
 	guided = false
 	guide_leaf = -1
 
@@ -336,7 +366,10 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		return ""
 	var cue := _owed
 	_owed = ""
-	if idle + 0.00001 >= 20.0 and not guided and (current_floor() != 1 or age + dt < next_attack):
+	called_left -= dt
+	if called_left <= 0.0:
+		called = -1
+	if idle + 0.00001 >= (HELP_FIRST if current_floor() == 1 and strikes.is_empty() else HELP_AFTER) and not guided and (current_floor() != 1 or age + dt < next_attack):
 		guided = true
 		cue = "guide"
 	var k := current_floor()
@@ -442,13 +475,15 @@ func hold_attack() -> void:
 
 # The drum under the first floor. It locks its jaws a full second ahead.
 func _stalk(dt: float, aim: Vector3) -> void:
-	if leaves.has(CRACK) and age < next_attack - 1.0:
+	if called >= 0:
+		aim = target(called)
+	elif leaves.has(CRACK) and age < next_attack - 1.0:
 		if leaves[sector(ball_at)] == CRACK:
 			aim = target(sector(ball_at))
 		elif guided:
 			aim = target(leaves.find(CRACK))
 	if bite_rise < 0.6:
-		hump = hump.move_toward(aim, dt * (34.0 if age > next_attack - 1.0 else (13.0 if guided else 4.4)))
+		hump = hump.move_toward(aim, dt * (34.0 if age > next_attack - 1.0 else (13.0 if guided or called >= 0 else 4.4)))
 
 
 # It keeps to the far side of the shaft, where the ball looks at it across the
@@ -478,7 +513,8 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	if age < BROOM_START or reversing > 0.0 or clearance >= 2.0:
 		return false
 	var along := Vector3(sin(broom), 0, cos(broom))
-	if travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) >= BROOM_SPARES:
+	# Whoever rolls ahead of it as fast as it sweeps there is never caught. Whoever it catches is hit.
+	if travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) >= absf(broom_rate()) * flat.length():
 		return false
 	var to := _by_arm(flat, broom)
 	var from := _by_arm(flat - _moved, _broom_was) if _moved.length() < 2.0 else to

@@ -708,6 +708,10 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 		_place_bolts(up)
 
 
+func face_at() -> Vector3:
+	return _machine.face_at()
+
+
 func finale_props() -> Array[Vector3]:
 	return _machine.finale_props()
 
@@ -736,13 +740,13 @@ func shot_meets(from: Vector3, to: Vector3) -> Vector3:
 
 
 # Dust off the armour, and the ring of the leaf that counts next lights up for a moment.
-func answer_shot(at: Vector3, leaf: int) -> void:
+func answer_shot(at: Vector3, leaf: int, seconds := 0.7) -> void:
 	var puff := _puffs[_puff % _puffs.size()]
 	_puff += 1
 	puff.global_position = at
 	puff.restart()
 	_answer = leaf
-	_answer_left = 0.7
+	_answer_left = seconds
 
 
 func scatter(at: Vector3, y: float, broken: bool) -> void:

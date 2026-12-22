@@ -1,0 +1,146 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
+const Floors := preload("res://src/boss/waking_floors.gd")
+const T := preload("res://tests/support/t.gd")
+
+# Nothing the player does to the Waking stays without an answer, and nobody loses it.
+# A right slam and a wrong one are both heard and seen at once; a slam that comes too early calls
+# the machine to that leaf; the bar fills with the work. When it leaves the picture an arrow says
+# where it is, without flicker, and its own sound comes from there.
+#
+# Evidence limit: sounds are the ones asked for, not heard; the arrow is read from the display's list.
+
+var t := T.new("waking_answers_test")
+var game
+var boss
+var ball
+var f: Floors
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await _boot()
+	await _slams()
+	await _help()
+	await _found()
+	game.free()
+	quit(t.verdict())
+
+
+func _boot() -> void:
+	game = Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	Harness.boot(game)
+	Harness.enter_world(game, 2)
+	boss = Harness.module(game, 2)
+	ball = game.player
+
+
+func _fresh(phase: int) -> void:
+	boss.exit_arena()
+	boss.enter_arena(Vector3.ZERO)
+	game.run.max_hp = 100000.0
+	game.run.hp = 100000.0
+	f = boss.floors
+	if phase > 1:
+		boss.jump_to_phase(phase)
+	await _ticks(3)
+
+
+func _ticks(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+# Slams there and returns the sounds of the next 0.2 s.
+func _slam(at: Vector3) -> Array:
+	var audio = game.presentation.audio
+	var mark: int = audio.cue_log_total
+	var there: Vector3 = boss.arena_center() + at
+	there.y = boss.ground_height_at(there)
+	game.events.slammed.emit(there, 1.0, 1.0)
+	await _ticks(ceili(0.2 * Engine.physics_ticks_per_second))
+	return audio.cues_since(mark).map(func(cue): return String(cue[1]))
+
+
+func _slams() -> void:
+	await _fresh(1)
+	var plate = game.hud.boss_plate
+	ball.reset_to(boss.arena_center() + Vector3.UP * (f.floor_height(1) + 1.0) + Floors.spoke(0) * 8.0, Vector3.ZERO)
+	f.hump = Floors.spoke(3) * 22.0
+	await _ticks(60)
+	var empty: float = plate.bar_fraction()
+	var wrong: Array = await _slam(Vector3.ZERO)
+	t.check("a slam on nothing gives a dull knock within 0.2 s", wrong.has("clank") and not wrong.has("armor_crack"), str(wrong))
+	f.hump = Floors.spoke(3) * 22.0
+	var right: Array = await _slam(f.target(0))
+	t.check("a right slam cracks the leaf and is heard within 0.2 s", right.has("armor_crack") and not right.has("clank"), str(right))
+	t.check("the bar moves with it", empty == 0.0 and plate.bar_fraction() > 0.3, "%.2f to %.2f" % [empty, plate.bar_fraction()])
+	await _ticks(60)
+	f.hump = Floors.spoke(3) * 22.0
+	var early: Array = await _slam(f.target(0))
+	t.check("a second slam before the machine is there is answered by the machine", early.has("clank") and early.has("scrap_rip") and f.called == 0, "%s, called %d" % [early, f.called])
+	var came := -1.0
+	for i in 6 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if f.ready(0):
+			came = float(i) / Engine.physics_ticks_per_second
+			break
+	t.check("and it is there within four seconds", came >= 0.0 and came < 4.0, "%.1f s" % came)
+	await _slam(f.target(0))
+	t.check("then the same slam breaks the floor", f.shattered > 0 or f.opening == 0 or boss.phase == 2, "phase %d" % boss.phase)
+
+
+func _help() -> void:
+	var g := Floors.new()
+	var seconds := 0.0
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	while not g.guided and seconds < 30.0:
+		g.tick(tick, Floors.spoke(1) * 9.0)
+		seconds += tick
+	t.check("whoever has struck nothing is shown a leaf after ten seconds", seconds < 11.5, "%.1f s" % seconds)
+
+
+func _arrows() -> int:
+	var size: Vector2 = root.get_visible_rect().size
+	return game.hud.edge_markers.markers(size).filter(func(mark): return mark.has("dir")).size()
+
+
+func _found() -> void:
+	for phase in [1, 2, 3]:
+		await _fresh(phase)
+		ball.reset_to(boss.arena_center() + Vector3.UP * (f.floor_height(phase) + 1.0) + Vector3.BACK * 24.0, Vector3.ZERO)
+		await _ticks(120)
+		var to: Vector3 = (boss.whereabouts() - ball.shown_position()) * Vector3(1, 0, 1)
+		game.ctx.camera.snap(to.normalized())
+		await _ticks(30)
+		var ahead := _arrows()
+		to = (boss.whereabouts() - ball.shown_position()) * Vector3(1, 0, 1)
+		game.ctx.camera.snap(-to.normalized())
+		await _ticks(2)
+		t.check("floor %d: no arrow while it is in the picture, one when it is behind" % phase, ahead == 0 and _arrows() == 1, "%d and %d" % [ahead, _arrows()])
+	# Turned slowly past it and trembling: the arrow comes once and stays.
+	var changes := 0
+	var last := _arrows()
+	var mark: int = game.presentation.audio.cue_log_total
+	boss.set_physics_process(false)
+	for i in 360:
+		game.ctx.camera.yaw += TAU / 360.0 + 0.006 * sin(i * 2.0)
+		await physics_frame
+		var now := _arrows()
+		changes += int(now != last)
+		last = now
+	boss.set_physics_process(true)
+	t.check("a full turn of the head switches the arrow twice, no flicker", changes == 2, "%d changes" % changes)
+	mark = game.presentation.audio.cue_log_total
+	await _ticks(4 * Engine.physics_ticks_per_second)
+	var heard: int = game.presentation.audio.cues_since(mark).filter(func(cue): return cue[1] == "seal_ratchet").size()
+	t.check("the machine is heard about every two seconds", heard >= 2, "%d in 4 s" % heard)
