@@ -3,6 +3,11 @@ render_mode cull_disabled, depth_prepass_alpha;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
+// Round the ball and the eye behind it the water stays this shallow, so the rider looks over it and never through it.
+const float NEAR_DEEP_M = 0.9;
+const float NEAR_M = 9.0;
+const float NEAR_OUT_M = 24.0;
+
 // VERTEX is the floor point, NORMAL the way across, UV [metres along, -1 to 1 across], UV2.x how far up the outside wall
 // of the bend the fast water leans. The crest climbs to there, and a thin tongue runs ahead of it where the push is strongest.
 // The depth curve is TroughRide.depth_behind; tests/trough_ride_test.gd holds the two together.
@@ -55,6 +60,10 @@ void vertex() {
 	float held = sqrt(max(radius_m * radius_m - pow(radius_m - min(deep_m, radius_m), 2.0), 0.0)) + flat_m * 0.5;
 	float wide = 1.0 - smoothstep(wide_until_m - 12.0, wide_until_m, UV.x);
 	float film = (1.0 - smoothstep(0.0, 3.0, back_m)) * (1.0 - wide);
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 sight = CAMERA_POSITION_WORLD - horde_sight_ball.xyz;
+	float share = clamp(dot(at - horde_sight_ball.xyz, sight) / max(dot(sight, sight), 0.01), 0.0, 1.0);
+	float open = step(0.001, horde_sight_ball.w) * (1.0 - smoothstep(NEAR_M, NEAR_OUT_M, distance(at, horde_sight_ball.xyz + sight * share)));
 	float half_m = max(max(held, wide_half_m * wide), FILM_HALF_M * film * smoothstep(-tongue_m, -tongue_m * 0.4, back_m));
 	float chop = sin(UV.x * 0.9 + TIME * 7.0 + UV.y * 3.0) * 0.18 + sin(UV.x * 0.37 - TIME * 5.0 - UV.y * 5.0) * 0.22;
 	// The head tumbles: its crest is never one straight line.
@@ -64,7 +73,9 @@ void vertex() {
 	float edge = 1.0 - UV.y * UV.y * 0.35;
 	float across = UV.y * half_m;
 	float bowl = radius_m - sqrt(max(radius_m * radius_m - across * across, 0.0));
-	float up = max(deep_m * edge + chop * step(0.4, deep_m) - 0.12, (bowl + FILM_M) * film);
+	float level = deep_m * edge + chop * step(0.4, deep_m) - 0.12;
+	level = mix(level, min(level, bowl + NEAR_DEEP_M + chop * 0.3), open);
+	float up = max(level, (bowl + FILM_M) * film);
 	float lean = UV2.x * (1.0 - wide) * mix(1.0, 0.2, smoothstep(8.0, 40.0, back_m));
 	vec2 off = vec2(across, up - radius_m);
 	off = vec2(off.x * cos(lean) - off.y * sin(lean), off.x * sin(lean) + off.y * cos(lean));

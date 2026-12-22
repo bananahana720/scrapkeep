@@ -332,6 +332,17 @@ func _reroll_rules() -> void:
 	t.check("stage 2 doc applies", loaded.from_entrance_doc(late_doc))
 	loaded.enter_stage(loaded.stage)
 	t.check("untaken pick refused after loading a stage 2 doc", not loaded.take_start_pick(0))
+	var owed := _fresh(36)
+	owed.begin(def)
+	owed.enter_stage(1)
+	owed.defer_start_pick()
+	owed.enter_stage(2)
+	var owed_doc = JSON.parse_string(JSON.stringify(owed.to_entrance_doc()))
+	var resumed := _fresh(37)
+	resumed.begin(def)
+	t.check("a deferred pick survives saving at the next park", resumed.from_entrance_doc(owed_doc))
+	resumed.enter_stage(resumed.stage)
+	t.check("only the pick carries over, never the tier", not resumed.run_tier_open() and resumed.take_start_pick(0) and not resumed.take_start_pick(1))
 	# Every core kind: taking the Bonus Core after the stage entry leaves exactly one core.
 	for d in ClassDef.all():
 		for id in StartPicks.ids_for(d.id):
