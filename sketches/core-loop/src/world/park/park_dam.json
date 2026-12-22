@@ -550,7 +550,7 @@
   {"id": "dam_camp_crates", "tier": 1, "at": [49.0, 123.94, -333.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
   {"id": "dam_camp_jersey", "tier": 3, "at": [34.0, 124.73, -333.0], "size": [3.6, 2.6, 1.1], "yaw_deg": 0.0},
   {"id": "dam_relay_drums", "tier": 1, "at": [44.0, 120.51, -264.0], "size": [1.2, 1.1, 1.2], "yaw_deg": 0.0},
-  {"id": "dam_relay_shanty", "tier": 2, "at": [-36.0, 107.75, 28.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
+  {"id": "dam_relay_shanty", "tier": 2, "at": [-36.0, 108.43, 12.0], "size": [2.8, 2.4, 2.4], "yaw_deg": 0.0},
   {"id": "dam_relay_wall", "tier": 3, "at": [-11.0, 124.62, -331.0], "size": [3.6, 2.6, 1.1], "yaw_deg": 0.0},
   {"id": "dam_shelf_yard_crates", "tier": 1, "at": [24.0, 123.26, -320.0], "size": [1.4, 1.0, 1.4], "yaw_deg": 0.0},
   {"id": "dam_shelf_yard_barricade", "tier": 2, "at": [92.0, 123.29, -308.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 90.0},
@@ -617,8 +617,8 @@
   {"id": "window_yard_box_3", "tier": 1, "at": [-21.0, -0.30, 514.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 84, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "window_yard_box_4", "tier": 1, "at": [8.0, -0.40, 501.0], "size": [4.0, 3.0, 3.0], "yaw_deg": 15, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
   {"id": "window_yard_box_5", "tier": 1, "at": [14.0, -0.40, 509.0], "size": [4.0, 3.0, 3.0], "yaw_deg": -6, "scrap_reward": 0, "model": "world_one/yard_box", "parts": "world_one/yard_box_dented"},
-  {"id": "hall_door_west", "tier": 1, "at": [114.0, 6.0, 484.4], "size": [11.0, 12.0, 0.8], "yaw_deg": 0, "tint": "#ff7a2f", "torn": true},
-  {"id": "hall_door_out", "tier": 1, "at": [99.4, 5.5, 541.25], "size": [0.8, 11.0, 30.5], "yaw_deg": 0, "tint": "#ff7a2f"},
-  {"id": "powerhouse_grate", "tier": 1, "at": [125.0, 19.83, 513.0], "size": [10.8, 0.3, 14.8], "yaw_deg": 0, "tint": "#ff7a2f", "drop_mps": 10}
+  {"id": "hall_door_west", "tier": 1, "at": [114.0, 6.0, 484.4], "size": [11.0, 12.0, 0.8], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "torn": true},
+  {"id": "hall_door_out", "tier": 1, "at": [99.4, 5.5, 541.25], "size": [0.8, 11.0, 30.5], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0},
+  {"id": "powerhouse_grate", "tier": 1, "at": [125.0, 19.83, 513.0], "size": [10.8, 0.3, 14.8], "yaw_deg": 0, "tint": "#ff7a2f", "scrap_reward": 0, "drop_mps": 10}
  ]
 }
