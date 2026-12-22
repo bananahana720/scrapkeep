@@ -1,3 +1,4 @@
+// Filter scan normals with UV gradients. Differentiating noisy relief for lighting flickers as pixel pairs change.
 #ifndef SCRAPKEEP_WORLD_SURFACE
 #define SCRAPKEEP_WORLD_SURFACE
 
@@ -178,13 +179,13 @@ WorldScan world_gravel(vec2 p, vec2 dx, vec2 dy, float foot) {
 #include "res://assets/shaders/quarry_surface.gdshaderinc"
 #include "res://assets/shaders/basalt_surface.gdshaderinc"
 
-// World metres in, world normal out. Cover settles only on upward faces.
-Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
+// Loose blocks carry their bedding frame through a fixed waterline.
+Surface world_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	if (world_column_m > 0.0) {
-		return basalt_rock(p, n, cover, wet);
+		return basalt_rock(p, n, cover, wet, shore);
 	}
 	if (world_excavation.z > 0.0) {
-		return quarry_rock(p, n, cover, wet);
+		return quarry_rock(p, n, cover, wet, shore);
 	}
 	float fold = world_patch(p.xz / 18.0);
 	if (world_beds.x == 0.0) {
@@ -259,7 +260,12 @@ Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
 		dust.ah.rgb *= vec3(1.45, 1.58, 1.64);
 		s = world_blend(s, dust, sand);
 	}
-	return world_finish(s, p, n, pixel, wet);
+	return world_finish(s, shore, n, pixel, wet);
+}
+
+// World metres in, world normal out. Cover settles only on upward faces.
+Surface world_rock(vec3 p, vec3 n, float cover, float wet) {
+	return world_rock(p, n, cover, wet, p);
 }
 
 // Soil under packed road, loose gravel, exposed slab and dried mud (RGBA).

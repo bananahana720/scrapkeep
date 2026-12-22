@@ -1,6 +1,6 @@
 // Column joints follow the cooling front. On neighbouring faces of a shaft
 // the short transverse breaks fall at different heights.
-Surface basalt_rock(vec3 p, vec3 n, float cover, float wet) {
+Surface basalt_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	vec3 facet = world_facet(p, n);
 	vec3 w = max(pow(abs(facet), vec3(6.0)) - 0.002, vec3(0.0));
 	w /= dot(w, vec3(1.0));
@@ -45,7 +45,7 @@ Surface basalt_rock(vec3 p, vec3 n, float cover, float wet) {
 		stone.ah.rgb *= 1.0 + weight * (0.62 * (key - 0.5) - 0.67 * shade);
 	}
 	stone.ah.rgb *= 1.0 + 0.34 * cover * smoothstep(0.52, 0.95, facet.y);
-	return world_finish(stone, p, n, pixel, wet);
+	return world_finish(stone, shore, n, pixel, wet);
 }
 
 Surface basalt_ground(vec3 p, vec3 n, vec4 masks, vec4 field, float wet) {
