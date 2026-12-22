@@ -1043,12 +1043,16 @@ func retry_stage() -> void:
 	_last_percent = -1
 	seed_stage_stream(ctx.run.stage)
 	ctx.given.begin()
+	if _progress != null:
+		_progress.drop()
 	ctx.events.stage_entered.emit(ctx.run.stage, true)
 	var velocity: Vector3 = ctx.run.snapshot_value("entry_velocity")
 	_place_ball(ctx.run.snapshot_value("entry_position"), velocity, velocity)
 	ctx.camera.yaw = ctx.run.snapshot_value("camera_yaw")
 	_place_beacon()
 	_set_state(STAGE)
+	# What the retry gave up must not come back from the disk.
+	keep_now()
 	show_start_card()
 
 
