@@ -190,8 +190,13 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 	for id in ROOMS:
 		var r: Dictionary = ROOMS[id]
 		if r["map"] == map_id:
-			out.append({"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
-				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)})
+			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
+				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
+			if r.has("front"):
+				row["front"] = String(r["front"])
+			if r.has("size"):
+				row["size"] = r["size"]
+			out.append(row)
 	return out
 
 
@@ -203,8 +208,13 @@ static func stage_room_sites(map_id: String, profile, sitting := false) -> Array
 	for id in combined:
 		var r: Dictionary = combined[id]
 		if r["map"] == map_id:
-			out.append({"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
-				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)})
+			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
+				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
+			if r.has("front"):
+				row["front"] = String(r["front"])
+			if r.has("size"):
+				row["size"] = r["size"]
+			out.append(row)
 	return out
 
 
@@ -226,10 +236,18 @@ static func open_for_sitting(profile) -> void:
 		profile.unlock_cosmetic(PAINTS[pilot])
 
 
-static func _find_site(id: String, kind: String, spot: Dictionary) -> Dictionary:
-	return {"id": "cracked_cache", "row": id, "site": spot.site, "find": id, "kind": kind,
+static func _find_site(id: String, kind: String, spot: Dictionary, parent: Dictionary = {}) -> Dictionary:
+	var out := {"id": "cracked_cache", "row": id, "site": spot.site, "find": id, "kind": kind,
 		"at": Vector2(spot.at[0], spot.at[1]), "pay": FIND_PAY.duplicate(true),
 		"face": Vector2(spot.face[0], spot.face[1]).normalized()}
+	var front := String(spot.get("front", parent.get("front", "")))
+	if front != "":
+		out["front"] = front
+		if spot.has("size"):
+			out["size"] = spot["size"]
+		elif parent.has("size"):
+			out["size"] = parent["size"]
+	return out
 
 
 static func find_sites(map_id: String, seed: int, rows := FINDS) -> Array:
@@ -237,7 +255,7 @@ static func find_sites(map_id: String, seed: int, rows := FINDS) -> Array:
 	for id in rows:
 		var f: Dictionary = rows[id]
 		if f.map == map_id:
-			out.append(_find_site(id, f.kind, find_spot(id, seed)))
+			out.append(_find_site(id, f.kind, find_spot(id, seed, rows), f))
 	return out
 
 
@@ -287,8 +305,8 @@ static func find_entry(id: String) -> Dictionary:
 	return WORLD_FINDS.get(id, {})
 
 
-static func find_spot(id: String, seed: int) -> Dictionary:
-	var entry := find_entry(id)
+static func find_spot(id: String, seed: int, rows := {}) -> Dictionary:
+	var entry: Dictionary = rows[id] if rows.has(id) else find_entry(id)
 	var spots: Array = entry["spots"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s:%d" % [id, seed])
@@ -330,11 +348,17 @@ static func door_open(profile) -> bool:
 
 
 static func door_sites(map_id: String, profile) -> Array:
-	if DOOR["map"] != map_id or not door_open(profile):
+	var door: Dictionary = DOOR
+	if door["map"] != map_id or not door_open(profile):
 		return []
-	return [{"id": "cracked_cache", "row": "timed_door", "site": DOOR["site"], "door": true,
-		"at": Vector2(float(DOOR["at"][0]), float(DOOR["at"][1])), "pay": FIND_PAY.duplicate(true),
-		"face": Vector2(float(DOOR["face"][0]), float(DOOR["face"][1])).normalized()}]
+	var out := {"id": "cracked_cache", "row": "timed_door", "site": door["site"], "door": true,
+		"at": Vector2(float(door["at"][0]), float(door["at"][1])), "pay": FIND_PAY.duplicate(true),
+		"face": Vector2(float(door["face"][0]), float(door["face"][1])).normalized()}
+	if door.has("front"):
+		out["front"] = String(door["front"])
+	if door.has("size"):
+		out["size"] = door["size"]
+	return [out]
 
 
 static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Array:
@@ -349,5 +373,5 @@ static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Arr
 		var spot := PilotStory.patch_spot(node_id, run_seed, map_id)
 		if spot.is_empty():
 			continue
-		out.append(_find_site(node_id, node.kind, spot))
+		out.append(_find_site(node_id, node.kind, spot, node))
 	return out
