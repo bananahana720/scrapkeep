@@ -24,6 +24,7 @@ const ROWS := {
 	"park_sinkhole": {"land": "mine", "sky": "afternoon", "turn": 2, "y": -100.0},
 	"park_islands": {"land": "high", "sky": "golden", "sea": -330.0},
 	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -300.0},
+	"hole": {"land": "plateau", "sky": "golden", "y": -162.0, "beds": true},
 }
 # Each ring's half width, its first layer of shape (slopes, open sky, shore) and its layer in the park's own file:
 # sun over the wide ring, sun over the near ring, then four of the collar's shape and its sun.
