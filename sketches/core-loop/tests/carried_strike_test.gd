@@ -1,5 +1,16 @@
 extends SceneTree
 
+const Strike := preload("res://src/world/events/carried_strike.gd")
+const Field := preload("res://src/world/events/strike_field.gd")
+const Machines := preload("res://src/world/contraptions.gd")
+const Pieces := preload("res://src/world/destructibles.gd")
+const Events := preload("res://src/core/game_events.gd")
+const Player := preload("res://src/movement/player_ball.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+
+var t := T.new("carried_strike_test")
+
 
 class Park:
 	var contraptions: Array
@@ -7,17 +18,8 @@ class Park:
 	func _init(row: Dictionary) -> void:
 		contraptions = [row]
 
-const Strike := preload("res://src/world/events/carried_strike.gd")
-const Field := preload("res://src/world/events/strike_field.gd")
-const Machines := preload("res://src/world/contraptions.gd")
-const Pieces := preload("res://src/world/destructibles.gd")
-const Events := preload("res://src/core/game_events.gd")
-const T := preload("res://tests/support/t.gd")
 
-var t := T.new("carried_strike_test")
-
-
-class Fixture:
+class Fixture extends Node:
 	var events := Events.new()
 	var destructibles := Pieces.new()
 	var contraptions := {}
@@ -26,6 +28,12 @@ class Fixture:
 	var run = self
 	var player = self
 	var terrain = self
+	var tuning = preload("res://src/movement/tuning.gd").new()
+	var max_hp := 200.0
+	var loss := 0.0
+
+	func damage(amount: float, _source: String) -> void:
+		loss += amount
 
 	func stage() -> int:
 		return 1
@@ -65,6 +73,7 @@ func _run() -> void:
 	_target()
 	_throw()
 	await _spend()
+	await _path()
 	quit(t.verdict())
 
 
@@ -89,9 +98,9 @@ func _clock(hz: int) -> void:
 	charge.reset()
 	for i in 20 * hz - 1:
 		charge.step(dt, Vector3(150, 1, 0), Vector3.RIGHT)
-	t.check("still dark before twenty at %d" % hz, not charge.powered("test"))
+	t.check("still dark before twenty at %d" % hz, not charge.rescue_due())
 	charge.step(dt, Vector3(150, 1, 0), Vector3.RIGHT)
-	t.check("storm rescue at %d" % hz, charge.powered("test"))
+	t.check("storm rescue at %d" % hz, charge.rescue_due())
 
 
 func _target() -> void:
@@ -123,7 +132,17 @@ func _throw() -> void:
 	charge.reset()
 	t.check("reset clears first lamp", not _ride(machines))
 	charge.step(20, Vector3.ZERO, Vector3.ZERO)
+	t.check("storm hits one mouth", machines.rescue_thrower(Vector3.UP).is_finite()
+		and charge.powered("first") and not charge.powered("second") and not charge.rescue_due())
 	t.check("storm fires an occupied thrower", _ride(machines))
+	charge = Strike.new([Vector3(0, 0, -30)])
+	machines.bind_strike(charge)
+	var approach := Vector3(0, 0, -66)
+	charge.step(1, approach, Vector3.BACK)
+	t.eq("skipper steers to live needle", machines.strike_target(approach), charge.needle())
+	charge.take()
+	t.eq("skipper delivers", machines.strike_target(approach), machines.launchers[0].mouth)
+	t.check("skipper passes thrower", not machines.strike_target(Vector3.BACK * 30).is_finite())
 	machines.free()
 
 
@@ -172,7 +191,85 @@ func _spend() -> void:
 	fixture.events.boss_arena_entered.emit()
 	t.check("gate clears fuse", not field.carry.spend())
 	field.free()
+	field = Field.new()
+	root.add_child(field)
+	field.setup(fixture, {"needles": []})
+	field.carry.take()
+	fixture.events.stage_cleared.emit(1)
+	t.check("stage clears fuse", not field.carry.spend())
+	field.free()
 	for foe in crew:
 		foe.free()
 	fixture.destructibles.free()
 	fixture.events.free()
+	fixture.free()
+
+
+func _path() -> void:
+	var body := StaticBody3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(800, 2, 800)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	body.position.y = -1
+	body.add_child(shape)
+	root.add_child(body)
+	var original := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		var valid_fuse := true
+		var path := PackedVector3Array()
+		var worst := 0.0
+		for charged in [false, true]:
+			var player := Player.new()
+			var fixture := Fixture.new()
+			root.add_child(fixture.events)
+			root.add_child(player)
+			player.setup(fixture.tuning, fixture.events, Vector3.UP * 1.2)
+			player.source = Intent.Scripted.new()
+			for i in 10:
+				await physics_frame
+			fixture.player = player
+			var field := Field.new()
+			root.add_child(field)
+			field.setup(fixture, {"needles": [[0, 0]] if charged else []})
+			var strike := field.carry
+			# Start driving on the pickup tick. The next tick after the last
+			# sample is the first one affected by the expiry impulse.
+			for i in hz - 1:
+				await physics_frame
+			for i in 9 * hz:
+				var seconds: float = float(i) / hz
+				player.source.hold = {"move": Vector2(sin(seconds * 1.4), 1).normalized()}
+				if i == 3 * hz:
+					player.source.press = {"jump_pressed": true}
+				await physics_frame
+				var at := player.shown_position()
+				if charged:
+					worst = maxf(worst, path[i].distance_to(at))
+				else:
+					path.append(at)
+				if charged != (strike.seconds_left() > 0.0):
+					valid_fuse = false
+			await physics_frame
+			valid_fuse = valid_fuse and strike.seconds_left() == 0.0
+			var start := path[-1]
+			var peak := 0.0
+			if charged:
+				for i in hz * 2:
+					await physics_frame
+					peak = maxf(peak, player.shown_position().y - start.y)
+				print("POP %d Hz %.3f m, loss %.1f/200" % [hz, peak, fixture.loss])
+				t.near("pop height %d" % hz, peak, 10.0, 1.0)
+				t.eq("five percent %d" % hz, fixture.loss, 10.0)
+			field.free()
+			fixture.events.free()
+			fixture.destructibles.free()
+			fixture.free()
+			player.free()
+			await physics_frame
+		print("PATH %d Hz %d samples worst %.8f m finish %s" % [hz, path.size(), worst, path[-1]])
+		t.check("fuse covers all samples at %d" % hz, valid_fuse)
+		t.check("same rolling path at %d" % hz, worst <= 0.01 and path[-1].length() > 20)
+	Engine.physics_ticks_per_second = original
+	body.free()

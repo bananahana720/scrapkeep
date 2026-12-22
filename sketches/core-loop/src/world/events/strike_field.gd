@@ -16,6 +16,7 @@ var carry: Strike
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
 var _world
+var _machines
 var _voice: AudioStreamPlayer3D
 var _pending := Vector3.INF
 var _jar := false
@@ -33,9 +34,9 @@ func setup(world, effect: Dictionary) -> void:
 			rod.global_position = point
 			rod.scale = Vector3.ONE * (Strike.HEIGHT_M / 31.5)
 	carry = Strike.new(points)
-	var machines = world.contraptions.get(world.ctx.flow.stage())
-	if machines != null:
-		machines.bind_strike(carry)
+	_machines = world.contraptions.get(world.ctx.flow.stage())
+	if _machines != null:
+		_machines.bind_strike(carry)
 	var events = world.ctx.events
 	events.enemy_struck.connect(_contact)
 	events.player_died.connect(release)
@@ -98,8 +99,13 @@ func _physics_process(delta: float) -> void:
 	if carry.step(delta, ball, ctx.player.planar_velocity()):
 		_miss(ctx, ball)
 		return
+	if carry.rescue_due() and _machines != null:
+		var mouth: Vector3 = _machines.rescue_thrower(ball)
+		if mouth.is_finite():
+			_arc(mouth + Vector3.UP * 80.0, mouth)
+			_crack(mouth)
 	if not held and carry.seconds_left() > 0.0:
-		_arc(rod + Vector3.UP * Strike.HEIGHT_M, ball)
+		_arc(rod + Vector3.UP * clampf(ball.y - rod.y + 3.0, 3.0, Strike.HEIGHT_M), ball)
 		_crack(ball)
 	elif not live and carry.live():
 		_arc(carry.needle() + Vector3.UP * 80.0, carry.needle())

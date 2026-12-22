@@ -17,6 +17,7 @@ var _age := 0.0
 var _left := 0.0
 var _dry := 0.0
 var _latched := {}
+var _rescue := ""
 var _retry := false
 
 
@@ -27,6 +28,7 @@ func _init(points: Array[Vector3] = []) -> void:
 func reset() -> void:
 	_left = 0.0
 	_dry = 0.0
+	_rescue = ""
 	_age = 0.0
 	_needle = Vector3.INF
 	_latched.clear()
@@ -51,6 +53,7 @@ func take() -> bool:
 	_needle = Vector3.INF
 	_left = FUSE_S
 	_dry = 0.0
+	_rescue = ""
 	_retry = false
 	return true
 
@@ -89,8 +92,16 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> bool:
 	return false
 
 
+func rescue_due() -> bool:
+	return _rescue.is_empty() and _dry + CLOCK_EPS >= RESCUE_S
+
+
+func rescue(id: String) -> void:
+	_rescue = id
+
+
 func powered(id: String) -> bool:
-	return _left > 0.0 or _latched.has(id) or _dry + CLOCK_EPS >= RESCUE_S
+	return _left > 0.0 or _latched.has(id) or _rescue == id
 
 
 func fire(id: String, once: bool) -> void:
@@ -98,5 +109,6 @@ func fire(id: String, once: bool) -> void:
 		return
 	spend()
 	_dry = 0.0
+	_rescue = ""
 	if once:
 		_latched[id] = true

@@ -670,18 +670,39 @@ func bind_strike(strike) -> void:
 	_strike = strike
 
 
+func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
+	var next := {}
+	var distance := INF
+	for l in launchers:
+		if l.spec.get("wants", "") not in ["strike", "strike_once"]:
+			continue
+		if dark_only and _strike.powered(l.spec.id):
+			continue
+		var ahead: float = (l.mouth - ball).dot(l.aim)
+		var d := ball.distance_squared_to(l.mouth)
+		if ahead < -float(l.spec.radius) or d >= distance:
+			continue
+		distance = d
+		next = l
+	return next
+
+
+func rescue_thrower(ball: Vector3) -> Vector3:
+	var next := _next_thrower(ball, true)
+	if next.is_empty():
+		return Vector3.INF
+	_strike.rescue(next.spec.id)
+	return next.mouth
+
+
 func strike_target(ball: Vector3) -> Vector3:
 	if _strike == null:
 		return Vector3.INF
-	var mouth := Vector3.INF
-	for l in launchers:
-		if not l.spec.has("wants"):
-			continue
-		var ahead: float = (l.mouth - ball).dot(l.aim)
-		if ahead < -float(l.spec.radius) or ball.distance_squared_to(l.mouth) >= ball.distance_squared_to(mouth):
-			continue
-		mouth = l.mouth
-	if not mouth.is_finite():
+	var next := _next_thrower(ball)
+	if next.is_empty():
+		return Vector3.INF
+	var mouth: Vector3 = next.mouth
+	if _strike.powered(next.spec.id):
 		return mouth
 	var needle: Vector3 = _strike.needle()
 	if needle.is_finite() and (needle - ball).dot(mouth - ball) > 0.0 and needle.distance_to(mouth) < ball.distance_to(mouth):
