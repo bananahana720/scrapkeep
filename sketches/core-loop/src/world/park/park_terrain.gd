@@ -325,18 +325,26 @@ func is_ready() -> bool:
 	return phase == Phase.READY
 
 
-static func make_render(parent: Node, label: String, id := "") -> Node3D:
+static func make_render(parent: Node, label: String, id := "", ahead := "") -> Node3D:
 	var node: Node3D = ClassDB.instantiate("Terrain3D")
 	node.name = label
 	node.mesh_lods = MESH_LODS
 	node.mesh_size = MESH_SIZE
 	node.visible = false
+	var material: Object = ClassDB.instantiate("Terrain3DMaterial")
+	material.auto_shader = true
+	# Terrain3D rewrites its live shader even for a disabled override.
+	# Attach the next floor's shader before the slot has any pipelines.
+	if not ahead.is_empty() and not _generated_shader_code.is_empty():
+		_prime_override(material, FLOOR_PATCHES.get(ahead, {}))
+	# Setting a material also creates an empty in-memory asset list.
+	# Terrain3D otherwise tries to reload that list from an empty path.
+	node.free_editor_textures = false
+	node.material = material
 	parent.add_child(node)
 	node.collision.mode = COLLISION_DISABLED
 	node.region_size = REGION_SIZE
 	node.vertex_spacing = VERTEX_SPACING
-	var material: Object = node.material
-	material.auto_shader = true
 	material.set_shader_param("auto_base_texture", GROUND_STRATA_ID)
 	material.set_shader_param("auto_overlay_texture", GROUND_FLOOR_ID)
 	material.set_shader_param("auto_slope", 1.0)
@@ -404,7 +412,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
 		var shader := _override_shader(material, slickrock, banks, true)
 		if material.shader_override != shader:
@@ -439,6 +447,22 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 	if shader == null:
 		shader = Shader.new()
 	var code := _generated_shader_code
+	# A concave bank can rise between a legal lens position and the pod,
+	# especially when looking up from below. Cut only rays through the
+	# sphere, only before the closest approach. Keep its floor and shadow.
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\n")
+	var fragment := code.find("{", code.find("void fragment()"))
+	code = code.insert(fragment + 1, """
+	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
+		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
+		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
+		float bank_dist_sq = dot(ray_to_bank, ray_to_bank);
+		if (dot(ray_to_bank, ray_to_ball) > bank_dist_sq) {
+			vec3 area = cross(ray_to_bank, ray_to_ball);
+			if (dot(area, area) < bank_dist_sq * horde_sight_ball.w * horde_sight_ball.w) { discard; }
+		}
+	}
+""")
 	if slickrock:
 		var vertex := code.find("void vertex()")
 		code = code.insert(code.find("\n}", vertex), "\n" + SCARP.code)
@@ -464,11 +488,14 @@ static func prewarm_render(render: Node3D, id: String) -> void:
 		var albedo: Texture2D = Palette.look_texture(key) if ground.is_empty() else load("res://assets/textures/pbr/nb3_%s_albedo.png" % key)
 		var normal: Texture2D = Palette.look_normal(key)
 		_warm_textures[key] = [albedo, normal]
-	var material: Object = render.material
+	_prime_override(render.material, row)
+
+
+static func _prime_override(material: Object, row: Dictionary) -> void:
 	if material == null or material.shader_override_enabled:
 		return
 	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
 		var shader := _override_shader(material, slickrock, banks, false)
 		if material.shader_override != shader:

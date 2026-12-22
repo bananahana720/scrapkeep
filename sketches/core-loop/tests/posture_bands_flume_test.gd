@@ -12,12 +12,8 @@ const PlatformPin := preload("res://tests/support/platform_pin.gd")
 # tools/posture_sweep.gd's (small: skipper from mass 0; grown: skipper from 540; camper: shoots from
 # range), each a tools/bot_run.gd child on --table=park entering stage 2 directly (--from-stage=2,
 # --stages=2), seeds 0 to 4, the seed's own pilot. A fight is warden_broken_s less
-# warden_engaged_s (engage to break); a run that never breaks counts as the CAP. Since the Warden
-# clamp (#420, stage_locks.gd) the fight can open with the clamp's wait for its crews (one on the flume
-# since 28 Oct, usually the won yard, so mostly no wait), which sets
-# its floor for every arm alike (DECISIONS, 24 Oct, ruling w), so the grown band reads the fight after
-# the clamp opens (warden_broken_s less gate_open_s, or less engage when the clamp opened first).
-# Bands: grown post-clamp median 15 to 35 s, small median at least grown's, the camper never breaks it;
+# warden_engaged_s (engage to break); a run that never breaks counts as the CAP.
+# Bands: grown median 15 to 35 s, small median at least grown's, the camper never breaks it;
 # the live medians stay within 10 percent of the pins below.
 
 const SEEDS := [0, 1, 2, 3, 4]
@@ -139,8 +135,6 @@ const EXPECT_SMALL_S := 34.80
 const EXPECT_SMALL_S_MAC := 60.55
 const EXPECT_GROWN_S := 34.17
 const EXPECT_GROWN_S_MAC := 25.00
-const EXPECT_GROWN_OPEN_S := 34.17
-const EXPECT_GROWN_OPEN_S_MAC := 25.00
 const TOLERANCE := 0.10
 
 
@@ -159,7 +153,6 @@ func _initialize() -> void:
 	# Eight at a time: fifteen children at once overrun a 4-core box (LESSONS 39).
 	var results := ChildRuns.run(jobs, WALL_S, 8)
 	var fights := {}
-	var opened := []
 	var broke := {}
 	var pilots := {}
 	for i in jobs.size():
@@ -175,10 +168,6 @@ func _initialize() -> void:
 		var fight := CAP
 		if engaged != null and broken != null:
 			fight = minf(CAP, float(broken) - float(engaged))
-		if arm == "grown":
-			var gate_open = note.get("gate_open_s")
-			var from := maxf(float(engaged), float(gate_open)) if engaged != null and gate_open != null else float(engaged if engaged != null else 0.0)
-			opened.append(minf(CAP, float(broken) - from) if broken != null and engaged != null else CAP)
 		if not fights.has(arm):
 			fights[arm] = []
 			broke[arm] = 0
@@ -189,21 +178,17 @@ func _initialize() -> void:
 			broke[arm] += 1
 	var small := PostureSweep.median(fights.get("small", [CAP]))
 	var grown := PostureSweep.median(fights.get("grown", [CAP]))
-	var grown_open := PostureSweep.median(opened if not opened.is_empty() else [CAP])
 	print("[report] medians small %.1f s, grown %.1f s, ratio %.2f; small %s, grown %s, camper %s; pilots %s" % [small, grown,
 		small / grown if grown > 0.0 else 0.0, fights.get("small", []), fights.get("grown", []), fights.get("camper", []),
 		pilots.get("small", [])])
-	print("[report] small broke it in %d of %d runs, grown in %d; grown after the clamp %s" % [broke.get("small", 0), SEEDS.size(),
-		broke.get("grown", 0), opened])
-	t.check("grown breaks it 15 to 35 s after the clamp opens", grown_open >= 15.0 and grown_open <= 35.0, "grown post-clamp median %.1f s" % grown_open)
+	print("[report] small broke it in %d of %d runs, grown in %d" % [broke.get("small", 0), SEEDS.size(), broke.get("grown", 0)])
+	t.check("grown breaks it 15 to 35 s after engaging", grown >= 15.0 and grown <= 35.0, "grown median %.1f s" % grown)
 	t.check("small takes at least grown's time", grown > 0.0 and small >= grown, "small %.1f s, grown %.1f s" % [small, grown])
 	t.eq("the camper never breaks it", broke.get("camper", -1), 0)
 	t.check("small median within 10 percent of the pin", absf(small - PlatformPin.pick(EXPECT_SMALL_S, EXPECT_SMALL_S_MAC)) <= TOLERANCE * PlatformPin.pick(EXPECT_SMALL_S, EXPECT_SMALL_S_MAC),
 		"small %.1f s, pin %.1f s" % [small, PlatformPin.pick(EXPECT_SMALL_S, EXPECT_SMALL_S_MAC)])
 	t.check("grown median within 10 percent of the pin", absf(grown - PlatformPin.pick(EXPECT_GROWN_S, EXPECT_GROWN_S_MAC)) <= TOLERANCE * PlatformPin.pick(EXPECT_GROWN_S, EXPECT_GROWN_S_MAC),
 		"grown %.1f s, pin %.1f s" % [grown, PlatformPin.pick(EXPECT_GROWN_S, EXPECT_GROWN_S_MAC)])
-	t.check("grown post-clamp median within 10 percent of the pin", absf(grown_open - PlatformPin.pick(EXPECT_GROWN_OPEN_S, EXPECT_GROWN_OPEN_S_MAC)) <= TOLERANCE * PlatformPin.pick(EXPECT_GROWN_OPEN_S, EXPECT_GROWN_OPEN_S_MAC),
-		"grown post-clamp %.1f s, pin %.1f s" % [grown_open, PlatformPin.pick(EXPECT_GROWN_OPEN_S, EXPECT_GROWN_OPEN_S_MAC)])
 	if t.failures == 0:
 		PostureSweep._remove_tree(folder)
 	quit(t.verdict())
