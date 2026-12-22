@@ -30,7 +30,10 @@ func timber() -> StandardMaterial3D:
 
 func spoil() -> StandardMaterial3D:
 	var ground := ParkDefs.QUARRY_GROUND
-	return _surface(ground.maps[0], ground.tint, ground.metres[0], true)
+	# The rig sits outside Terrain3D. Carry its basalt colour map and the
+	# copper multiplier from pit_strata across the seam at the foot.
+	var ore: Color = ground.tint * ground.basalt * Color(1.48, 1.18, 0.94)
+	return _surface(ground.maps[0], ore, ground.metres[0], true)
 
 
 func sleeper() -> StandardMaterial3D:
