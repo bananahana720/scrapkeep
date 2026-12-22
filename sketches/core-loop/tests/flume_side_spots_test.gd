@@ -67,7 +67,8 @@ func _run() -> void:
 		_t.eq("%s keeps clear of every line" % id, _on_lines(park, lines, spots[id]), [])
 	var tarn: Array = lines["pilots"]["tarn"]["waypoints"]
 	_t.check("planted: a spot on Tarn's line fails", not _on_lines(park, lines, _v(tarn[10])).is_empty())
-	_t.check("planted: a spot beside the bend cache is crowded", not _crowded(map, park, "trestle_cache", Vector2(42, -60)).is_empty())
+	var camp_at := _v(_row(park["activity_rows"], "siphon_camp")["at"])
+	_t.check("planted: a spot beside the siphon camp is crowded", not _crowded(map, park, "trestle_cache", camp_at).is_empty())
 
 	var game = Game.new()
 	game.test_mode = true
