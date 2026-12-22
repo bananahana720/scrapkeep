@@ -1,4 +1,5 @@
 import array
+import collections
 import contextlib
 import json
 import math
@@ -391,8 +392,67 @@ def max_radius(obj, center=(0, 0, 0)):
     return max(((mw @ v.co) - c).length for v in obj.data.vertices)
 
 
-def export(root, path):
+def ensure_outward_closed_normals(root, path):
+    """Recalculate winding to point outward on every closed manifold face island.
+    Open sheets (cloth, leaves, glass, flat cards) are left untouched."""
+    flipped = 0
+    closed_count = 0
+    open_count = 0
+    seen_meshes = set()
+    for o in tree(root):
+        if o.type != "MESH" or o.data is None or o.data.as_pointer() in seen_meshes:
+            continue
+        seen_meshes.add(o.data.as_pointer())
+        if len(o.data.polygons) == 0:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.faces.ensure_lookup_table()
+        bm.normal_update()
+        visited = set()
+        changed = False
+        for f0 in bm.faces:
+            if f0.index in visited:
+                continue
+            comp = []
+            q = collections.deque([f0])
+            visited.add(f0.index)
+            is_closed = True
+            while q:
+                f = q.popleft()
+                comp.append(f)
+                for e in f.edges:
+                    if len(e.link_faces) != 2:
+                        is_closed = False
+                    else:
+                        for nf in e.link_faces:
+                            if nf.index not in visited:
+                                visited.add(nf.index)
+                                q.append(nf)
+            if not is_closed:
+                open_count += 1
+                continue
+            closed_count += 1
+            old_n = [f.normal.copy() for f in comp]
+            bmesh.ops.recalc_face_normals(bm, faces=comp)
+            bm.normal_update()
+            for f, on in zip(comp, old_n):
+                if f.normal.dot(on) < -0.5:
+                    flipped += 1
+                    changed = True
+        if changed:
+            bm.to_mesh(o.data)
+            o.data.update()
+        bm.free()
+    print("NORMALS %s flipped=%d closed_islands=%d open_skipped=%d" % (
+        os.path.basename(str(path)), flipped, closed_count, open_count))
+    return flipped
+
+
+def export(root, path, recalc_closed=True):
     bpy.context.view_layer.update()
+    if recalc_closed:
+        ensure_outward_closed_normals(root, path)
     if POLISH is not None:
         import polish
         polish.bake(root, POLISH)

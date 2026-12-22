@@ -27,6 +27,8 @@ const FIXTURE_MAP := "park_dam"
 const MIN_KINDS := 12
 const SYNTHETIC_VIGNETTES := 60
 
+const ISLAND_ROW := {"element": "sky_island", "recipe": "scatter"}
+
 var _t := T.new("park_props_test")
 
 
@@ -355,11 +357,11 @@ func _check_file_bands(file: Dictionary, kit: Dictionary) -> void:
 	_t.eq("planted: litter band [6, 64] passes", ParkProps.file_errors(ok, kit), [])
 
 
-# ground_rows, the explicit surfaces: islands' loom_deck is a 314 m sky_island stamp, so ParkSites leaves it unbucketed; the
+# ground_rows, the explicit surfaces: islands' loom_deck, planted as a 314 m sky_island stamp, so ParkSites leaves it unbucketed; the
 # context indexes them itself. Listed rows are placement surfaces inset GROUND_ROW_INSET_M; every other rule still applies.
 func _check_ground_rows(kit: Dictionary) -> void:
 	var world := ParkProps.world_for("park_islands")
-	var map = world["map"]
+	var map = _planted_row(world["map"], "loom_deck", ISLAND_ROW)
 	var ground: Callable = world["ground"]
 	var c := ParkProps.context(map, ground, world["stage"])
 	var row := _park_row(map, "loom_deck")
@@ -447,7 +449,7 @@ func _check_low_ground(kit: Dictionary) -> void:
 
 	# Schema: narrow features and narrow area rows are file errors; a long home stamp and a big flow_line are not.
 	var islands := ParkProps.world_for("park_islands")
-	var imap = islands["map"]
+	var imap = _planted_row(islands["map"], "loom_deck", ISLAND_ROW)
 	var file := {"schema": ParkProps.FILE_SCHEMA, "map": "park_islands", "kit": "res://x", "templates": {"t": {"props": [{"kind": "fix_bench", "v": "*", "at": [0, 0]}]}}, "spots": [{"id": "s", "template": "t", "at": [0, 0]}]}
 	var rows_ok := func(ids: Array, map) -> bool:
 		var f := file.duplicate(true)
@@ -538,10 +540,10 @@ func _check_long_stamped(kit: Dictionary) -> void:
 		return d60.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(d60, inst, "upper_slot_60"))
 	_t.check("planted: a 2.5 m prop inside a STAMP_NARROW_M-wide long flow_line, past the mid tier, fails keepout alone", not in_60.is_empty())
 
-	# A scatter-dressed row (World's ridden scatter rows): islands' net_bowl keeps tall and hero props out, lower ones stay
+	# A scatter-dressed row (World's ridden scatter rows), planted on islands' net_bowl, keeps tall and hero props out, lower ones stay
 	# under the line tiers.
 	var islw := ParkProps.world_for("park_islands")
-	var islmap = islw["map"]
+	var islmap = _planted_row(islw["map"], "net_bowl", {"recipe": ParkProps.ParkRecipes.SCATTER_DRESSED})
 	var islc := ParkProps.context(islmap, islw["ground"], islw["stage"])
 	var net := _park_row(islmap, "net_bowl")
 	_t.check("islands net_bowl is a scatter-dressed row the context indexes", not net.is_empty() and String(net["recipe"]) == ParkProps.ParkRecipes.SCATTER_DRESSED \
@@ -633,6 +635,13 @@ func _copy(map):
 	copy.play_rect = map.play_rect
 	copy.spawn = map.spawn
 	copy.landmark = map.landmark
+	return copy
+
+
+# A copy of the map in which park row `id` has these fields.
+func _planted_row(map, id: String, fields: Dictionary):
+	var copy = _copy(map)
+	_park_row(copy, id).merge(fields, true)
 	return copy
 
 

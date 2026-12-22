@@ -2188,8 +2188,8 @@
       "id": "i030",
       "template": "tuft_cairn",
       "at": [
-        42.0,
-        -66.0
+        37.0,
+        -60.0
       ],
       "yaw_deg": 28.0,
       "near": "loom_deck"
@@ -2278,8 +2278,8 @@
       "id": "i041",
       "template": "chart_stones",
       "at": [
-        266.0,
-        -18.0
+        270.0,
+        -22.0
       ],
       "yaw_deg": 16.0,
       "near": "kite_roost"
@@ -2380,6 +2380,6 @@
     ],
     "seed": 5
   },
-  "pin": 228759929,
+  "pin": 211502226,
   "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props."
 }

@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "c35f15089311475df5a437e2048ff5431b11175bd8c8cb53a948aa602ba59870",
+  "bake_sha256": "ac552a1f51d4a0728bab2b0c2dcc0c2a65e031cdf18badcd926a687e90140bcb",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,26 +15,26 @@
       "rule": "sight"
     }
   ],
-  "bytes": 148083,
-  "edges": 32455,
+  "bytes": 147808,
+  "edges": 32431,
   "first_failed": "",
   "flags": {
     "deck": 0,
     "door_ok": 3725,
     "line": 181,
     "open": 4584,
-    "sight_ok": 5865,
+    "sight_ok": 5871,
     "under": 35817
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "cd592f50d86837324270a7a639b13177c61fca309d2224fac1d30e10d86f52cc",
+  "graph_sha256": "021f88a3dc2981947ed84872e6ae2a0e3b2099a942d99844ffb6b177cf91b13c",
   "line_errors": [],
   "line_path_nodes": 72,
   "longest_est_m": 1733,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "ac189a90cad5bc1d3f53d503a5e947b3343a8474a17e7b89aa95cf894ea4d00b",
+  "park_sha256": "96c0a41a526e921bacfa83ab7f3c32452cc9dafaa0a548f0c3390c9ee39ac068",
   "pockets": [
     {
       "clear_ring": [],
@@ -118,14 +118,42 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 448,
-      "d_spawn": 871,
-      "detour_m": 24,
+      "d_landmark": 565,
+      "d_spawn": 819,
+      "detour_m": 96,
       "door_at": [
-        32,
+        104,
+        8
+      ],
+      "door_m": 96,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "loom_relay",
+      "kind": "hold_the_relay",
+      "nearest_door": -1,
+      "nearest_door_id": "",
+      "pay_named": "",
+      "pay_rarities": [
+        "common",
+        "rare"
+      ],
+      "role": "event",
+      "sight_ok": true,
+      "site": "loom_deck"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 520,
+      "d_spawn": 901,
+      "detour_m": 96,
+      "door_at": [
+        104,
         104
       ],
-      "door_m": 24,
+      "door_m": 96,
       "flags": [
         "open",
         "door_ok",
@@ -258,14 +286,6 @@
         "viable": true
       },
       {
-        "cost": 785.7,
-        "d_landmark": 628.9,
-        "name": "loom_rim",
-        "on_route": false,
-        "rank": 3,
-        "viable": true
-      },
-      {
         "cost": 290.5,
         "d_landmark": 1025.0,
         "name": "tram_head",
@@ -292,7 +312,7 @@
     ],
     "count": 48,
     "crossings": {
-      "drop": 17,
+      "drop": 18,
       "ride": 19,
       "walk": 45
     },

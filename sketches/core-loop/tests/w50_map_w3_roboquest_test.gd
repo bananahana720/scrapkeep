@@ -30,7 +30,7 @@ const W3_SPECS := {
 		"min_cables": 12,
 		"survival_ids": [],
 		"destructibles": 8,
-		"activities": 4,
+		"activities": 5,
 		"far_to": "park_crown",
 		# The decks stand 64 to 112 m over the foot of the sky, and the fins reach 150.
 		"min_relief_m": 145.0,

@@ -267,6 +267,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 				_add(out, String(row.get("id", "ring_rows")), "ring_height", "a ring hangs in the air only in a park with an air row, at a number y")
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
+	if park.has("far_rooms"):
+		_fields(out, "park", park, {"far_rooms": "b"})
 	if park.has("wear_rows"):
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:

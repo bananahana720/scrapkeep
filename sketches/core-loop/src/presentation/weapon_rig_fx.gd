@@ -202,7 +202,7 @@ func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -
 							var ov := mi.get_surface_override_material(si)
 							var src := ov if ov != null else mi.mesh.surface_get_material(si)
 							if src != null and src.next_pass != null:
-								mi.set_surface_override_material(si, InkOutline.strip(src))
+								Palette.override_surface(mi, si, InkOutline.strip(src))
 	var dt := clampf(delta, 0.0, 0.08)
 	if not driver_snap.is_empty():
 		var seq := int(driver_snap.get("fire_seq", -1))
@@ -356,7 +356,7 @@ func _mesh_node(node_name: String, mesh: ArrayMesh, mat: Material, pos := Vector
 	if mat in _heat_materials:
 		mi.material_override = mat
 	else:
-		mi.set_surface_override_material(0, mat)
+		Palette.override_surface(mi, 0, mat)
 	mi.position = pos
 	mi.rotation = rot
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

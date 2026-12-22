@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-// quirk: Godot's open AVI has no index yet, and stdio may still hold the tail of the last audio packet, so its offset is kept.
+// quirk: Godot's open AVI has no index yet, and stdio may still hold the tail of the last picture or sound packet, so its offset is kept.
 export function frames(out, cursor = {}) {
   const fd = openSync(path.join(out, "play.avi"), "r");
   try {
@@ -29,13 +29,11 @@ export function frames(out, cursor = {}) {
       audio = [];
     while (pos + 8 <= end) {
       const chunk = read(pos, 8);
+      const id = chunk.toString("ascii", 0, 4);
       const n = chunk.readUInt32LE(4);
-      if (chunk.toString("ascii", 0, 4) === "01wb") {
-        if (pos + 8 + n > end) break;
-        audio.push(read(pos + 8, n));
-      } else if (chunk.toString("ascii", 0, 4) === "00db") {
-        offsets.push([pos + 8, n]);
-      } else break;
+      if ((id !== "01wb" && id !== "00db") || pos + 8 + n > end) break;
+      if (id === "01wb") audio.push(read(pos + 8, n));
+      else offsets.push([pos + 8, n]);
       pos += 8 + n + (n % 2);
     }
     if (!offsets.length) throw new Error("No rendered frames");

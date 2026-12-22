@@ -138,6 +138,8 @@ func _audit_park(map_id: String) -> Array[String]:
 				out.append("%s %s names no park row: %s" % [table, row["id"], row["site"]])
 				continue
 			var at: Array = row.get("post", rows[String(row["site"])])["at"]
+			if row.get("kind") == "collapse":
+				at = row["effect"]["face"]["at"]  # the fall itself makes the way up to its site
 			sites.append(["%s:%s" % [table, row["id"]], Vector2(float(at[0]), float(at[1]))])
 	for place in ParkDefs.PARK_PLACEMENTS.get(map_id, []):
 		sites.append(["placement:" + String(place["id"]), place["at"] as Vector2])

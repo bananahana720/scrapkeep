@@ -1,13 +1,12 @@
 extends SceneTree
 
-# The islands' rim collapse on the real stage: its ground drops by the depth its row names and comes back on the
-# revert, and nothing is left standing in the air over it. A post, prop or lip inside the dropped ground must carry
+# The islands' rim collapse on the real stage: the fallen face heaps a ramp up to the shelf it fell from, and nothing is
+# left standing in the air over it. A post, prop or lip inside the dropped ground must carry
 # `hide_on` for the collapse, so it goes down with it (ghost solid, #183).
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const EventGround := preload("res://src/world/events/event_ground.gd")
 
 const EVENT := "fin_rim_collapse"
 
@@ -47,13 +46,12 @@ func _run() -> void:
 	post["hide_on"] = EVENT
 	t.eq("a post that hides on the collapse may stand there", _hanging(park.park_rows + [post], site), [])
 
-	var at := Vector2(float(site.at[0]), float(site.at[1]))
-	var home: float = game.ctx.terrain.height(at.x, at.y)
-	EventGround.set_overlay(game.world, row, rec, true)
-	var fallen: float = home - game.ctx.terrain.height(at.x, at.y)
-	t.near("the rim drops as deep as its row says", fallen, float(row.effect.depth_m), 1.0)
-	EventGround.set_overlay(game.world, row, rec, false)
-	t.near("the revert brings the rim home", game.ctx.terrain.height(at.x, at.y), home, 0.01)
+	var swap: Dictionary = rec.overlay_map.swaps[rec.swap]
+	var highest := 0.0
+	for k in swap.baseline.vertices.size():
+		highest = maxf(highest, swap.target.vertices[k].y - swap.baseline.vertices[k].y)
+	# The last cell before the rim is the rim's own cliff, so the ramp shows a little less than the full height.
+	t.check("the fall heaps a ramp up to the rim", highest >= float(row.effect.depth_m) * 0.8, "%.1f m of %.1f" % [highest, row.effect.depth_m])
 	quit(t.verdict())
 
 

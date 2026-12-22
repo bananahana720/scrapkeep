@@ -1,6 +1,7 @@
 extends "res://src/world/stage_map.gd"
 
 
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -117,8 +118,12 @@ func fight_sites() -> Array:
 	return out
 
 
-func arrival_cruise() -> float:
-	return float(park.get("arrives", {}).get("speed_cruise", 0.0))
+func exit_ride(rows, cruise: float, heading: Vector3):
+	var exit: Dictionary = park.get("exit", {})
+	if not exit.has("river"):
+		return null
+	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
+	return DamRide.new(exit, cruise, rig, heading)
 
 
 func handover() -> Dictionary:
@@ -152,7 +157,7 @@ func _fill() -> void:
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
 	for slot in mark["gate_slots"]:
-		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"]))})
+		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"])), "one_way": slot.get("one_way", false)})
 
 	kickers = []
 	for row in park["park_rows"]:
