@@ -1,16 +1,16 @@
 {
-  "bake_json_sha256": "e7a3105989a33a14195e4e0e2656dd1fa873dfc5726f3061bba57cfe9d3b1ae6",
+  "bake_json_sha256": "8d1265b45d3d67f8d2b486c0c1b516ed3b0511ec40c520f7c952b7dbed5471e1",
   "bite_masked": 2105,
   "color_bytes": 5592404,
   "files": {
-    "region_col_0.bin": "6cfc1a83edd9197d4b3cd09a1cf7454e2bbdbb639bd8a1b7fc1e5dcf5fab7b17",
-    "region_col_1.bin": "00fd3f20ee8eba7709bbff0c8fdf66d0bd6fc2de7af5bd60cdcf7b52f479380b",
-    "region_col_2.bin": "6237b899fa781a044c941706a80e970a8f8a4796d53d26024d11596d92f956e3",
-    "region_col_3.bin": "305ebe3a112632d12708ba03e2f29ef848bdd597a962a5fab384147f64125ade",
-    "region_h_0.bin": "a6b3545391f99fa8ea2851643cafb8d22059615ed2d6b8b8199ea3c91a02a92e",
-    "region_h_1.bin": "65284b69895f8e7c1ab0ba72d7f8d96af10bb068f37b194c18dc9b56d20247e9",
-    "region_h_2.bin": "fbbbb3e91143ac0d78e831617c965fd939d0078adb26db0bedcd3b4d68e1137f",
-    "region_h_3.bin": "6ee63094535d3a9090acc6227df4d3b6bcc6003d9859a6130a5e30753b7c3657"
+    "region_col_0.bin": "553f7d03a715f5e516adb8c78f7b2bb3a3b4ea65196a806147213994f572b709",
+    "region_col_1.bin": "24a2ae7fbbc159271346758ae87b3946b9d612ba5ced85c34ac41c44717cd705",
+    "region_col_2.bin": "68d6024fb4bd4cf03613aeedfbfd14f0a681d2e068f69007909a9a22d56e89cc",
+    "region_col_3.bin": "8605644ab48eae54e50552deea7a37f3af51ae02b9955125a60eb3769473be7c",
+    "region_h_0.bin": "8bdf55be7aff047997f0689fb9feb96ab2f85aadc8cce1037731a4b47b883369",
+    "region_h_1.bin": "6b7c600c2828f1a900e304238a8c98cca7f138dff8031be3cf9c1d7336f8f068",
+    "region_h_2.bin": "de20ab83007bb4160717abc871ea8a53fa78a717282dd6b280924c27d120c6e0",
+    "region_h_3.bin": "8e335b056c71fe59f33d6fdabac84898f7177eada05182e4516e56435aaf3cfe"
   },
   "map": "park_pit",
   "park_sha256": "5807824f62ff0571be939fbd42a07a68497ac3da3c172084520f45be099ab69c",
@@ -70,5 +70,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "e54632d9472b2c9873663d6af3e1a8ffbba9f0f1bbf42a4de1e5f6462446750d"
+  "tool_sha256": "5b5b38df3765cb643ae67b49b3c649a47afa43ff164c3bebf74089bc280454f5"
 }

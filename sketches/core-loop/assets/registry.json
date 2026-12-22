@@ -453,6 +453,390 @@
    }
   },
   {
+   "id": "far_high",
+   "path": "res://assets/far/high.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py high: two rings of the tableland of mesas and fins below a cloud sea, 1.4 to 12 km out."
+   }
+  },
+  {
+   "id": "far_high_near.webp",
+   "path": "res://assets/far/high_near.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py high: slope east, slope south and open sky as grey tiles."
+   }
+  },
+  {
+   "id": "far_high_wide.webp",
+   "path": "res://assets/far/high_wide.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py high: slope east, slope south and open sky as grey tiles."
+   }
+  },
+  {
+   "id": "far_mine",
+   "path": "res://assets/far/mine.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py mine: two rings of the mining district with terraces, dumps and cinder cones, 1.4 to 12 km out."
+   }
+  },
+  {
+   "id": "far_mine_near.webp",
+   "path": "res://assets/far/mine_near.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py mine: slope east, slope south and open sky as grey tiles."
+   }
+  },
+  {
+   "id": "far_mine_wide.webp",
+   "path": "res://assets/far/mine_wide.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py mine: slope east, slope south and open sky as grey tiles."
+   }
+  },
+  {
+   "id": "far_park_crown.webp",
+   "path": "res://assets/far/park_crown.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py high: the stage sun's clearance over each ring, and the collar's slopes."
+   }
+  },
+  {
+   "id": "far_park_crown_collar",
+   "path": "res://assets/far/park_crown_collar.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py high: the strip from the park's own rim to the shared rings."
+   }
+  },
+  {
+   "id": "far_park_dam.webp",
+   "path": "res://assets/far/park_dam.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py plateau: the stage sun's clearance over each ring, and the collar's slopes."
+   }
+  },
+  {
+   "id": "far_park_dam_collar",
+   "path": "res://assets/far/park_dam_collar.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py plateau: the strip from the park's own rim to the shared rings."
+   }
+  },
+  {
+   "id": "far_park_flume.webp",
+   "path": "res://assets/far/park_flume.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py plateau: the stage sun's clearance over each ring, and the collar's slopes."
+   }
+  },
+  {
+   "id": "far_park_flume_collar",
+   "path": "res://assets/far/park_flume_collar.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py plateau: the strip from the park's own rim to the shared rings."
+   }
+  },
+  {
+   "id": "far_park_islands.webp",
+   "path": "res://assets/far/park_islands.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py high: the stage sun's clearance over each ring, and the collar's slopes."
+   }
+  },
+  {
+   "id": "far_park_islands_collar",
+   "path": "res://assets/far/park_islands_collar.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py high: the strip from the park's own rim to the shared rings."
+   }
+  },
+  {
+   "id": "far_park_pit.webp",
+   "path": "res://assets/far/park_pit.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py mine: the stage sun's clearance over each ring, and the collar's slopes."
+   }
+  },
+  {
+   "id": "far_park_pit_collar",
+   "path": "res://assets/far/park_pit_collar.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py mine: the strip from the park's own rim to the shared rings."
+   }
+  },
+  {
+   "id": "far_park_sinkhole.webp",
+   "path": "res://assets/far/park_sinkhole.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py mine: the stage sun's clearance over each ring, and the collar's slopes."
+   }
+  },
+  {
+   "id": "far_park_sinkhole_collar",
+   "path": "res://assets/far/park_sinkhole_collar.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py mine: the strip from the park's own rim to the shared rings."
+   }
+  },
+  {
+   "id": "far_plateau",
+   "path": "res://assets/far/plateau.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py plateau: two rings of the red plateau with a river canyon and a drowned valley, 1.4 to 12 km out."
+   }
+  },
+  {
+   "id": "far_plateau_near.webp",
+   "path": "res://assets/far/plateau_near.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py plateau: slope east, slope south and open sky as grey tiles."
+   }
+  },
+  {
+   "id": "far_plateau_wide.webp",
+   "path": "res://assets/far/plateau_wide.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py plateau: slope east, slope south and open sky as grey tiles."
+   }
+  },
+  {
+   "id": "far_sky_afternoon_fine.webp",
+   "path": "res://assets/far/sky/afternoon_fine.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_afternoon_light.hdr",
+   "path": "res://assets/far/sky/afternoon_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py afternoon sunflowers_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "colour and light"
+   }
+  },
+  {
+   "id": "far_sky_dawn_fine.webp",
+   "path": "res://assets/far/sky/dawn_fine.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_dawn_light.hdr",
+   "path": "res://assets/far/sky/dawn_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dawn kloppenheim_06_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "colour and light"
+   }
+  },
+  {
+   "id": "far_sky_dusk_fine.webp",
+   "path": "res://assets/far/sky/dusk_fine.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_dusk_light.hdr",
+   "path": "res://assets/far/sky/dusk_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py dusk industrial_sunset_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "colour and light"
+   }
+  },
+  {
+   "id": "far_sky_golden_fine.webp",
+   "path": "res://assets/far/sky/golden_fine.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_golden_light.hdr",
+   "path": "res://assets/far/sky/golden_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py golden table_mountain_2_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "colour and light"
+   }
+  },
+  {
+   "id": "far_sky_morning_fine.webp",
+   "path": "res://assets/far/sky/morning_fine.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_morning_light.hdr",
+   "path": "res://assets/far/sky/morning_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py morning rustig_koppie_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "colour and light"
+   }
+  },
+  {
+   "id": "far_sky_noon_fine.webp",
+   "path": "res://assets/far/sky/noon_fine.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_sky_noon_light.hdr",
+   "path": "res://assets/far/sky/noon_light.hdr",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
+    "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
+    "note": "colour and light"
+   }
+  },
+  {
    "id": "act_cutting_torch_nozzle",
    "path": "res://assets/models/actives/act_cutting_torch_nozzle.glb",
    "class": "prop",
@@ -989,6 +1373,28 @@
    "provenance": {
     "recipe": "tools/blender/bosses/waking.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D4/out/BUILD-SPEC.md"
+   }
+  },
+  {
+   "id": "boss_brindle_admiral",
+   "path": "res://assets/models/bosses/brindle_admiral.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "none yet: the Admiral figure for the Brindle fight and its ending, to stand where src/presentation/brindle_rider.gd builds him today",
+   "provenance": {
+    "recipe": "tools/blender/bosses/brindle_admiral.py",
+    "note": "Root Admiral, rider space (seat at the origin, -Z forward, shoulders at +-0.82, 0.83, 0). Nodes turn about their joints: Greatcoat; Head (0, 1.18, 0.12) with children Jaw (0, 1.45, -0.02; open: rotation.x -0.35), Brows (0, 2.07, -0.62; raise or frown: move in y), Lids (0, 1.90, -0.52; shut: rotation.x -0.6) and Hat (0, 2.18, 0.08; wobble); Port (-0.82, 0.83, 0; rest rotation 1.26, 0, -0.15) with child Clipboard at the paw; Starboard (0.82, 0.83, 0; rest rotation 1.26, 0, 0.15; one claw points); Tails (0, 0.34, 0.54; lift: negative rotation.x); Sash (the rope's free end). The pivots and rest rotations are the rider's own, so pose() carries over. Starboard's sleeve is 0.25 longer. To point, turn the arm to rotation (2.5, 0, +-0.95), which clears his chest: in signal_order() that is x 1.25 + 1.25 * wave and z side * (0.18 + 0.77 * wave). Anchor badge for the fall film: Head-local (0, 1.61, -0.47). Godot imports the surfaces with vertex colour off, so whoever loads him sets vertex_color_use_as_albedo, as the pilot loader does."
+   }
+  },
+  {
+   "id": "boss_brindle_admiral_detail1",
+   "path": "res://assets/models/bosses/brindle_admiral_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "none yet: close-up shell for boss_brindle_admiral; hang each node under the node of the same name",
+   "provenance": {
+    "recipe": "tools/blender/bosses/brindle_admiral.py",
+    "note": "Button holes and anchor stamps, coat seam stitches, ruled lines on the clipboard and its board screws."
    }
   },
   {
@@ -40578,18 +40984,6 @@
    }
   },
   {
-   "id": "spillway_escarpment",
-   "path": "res://assets/models/park/spillway_escarpment.glb",
-   "class": "landform",
-   "ships": true,
-   "loader": "src/presentation/spillway_scenery.gd",
-   "origin": "centre",
-   "provenance": {
-    "source": "Original Spillway canyon and watercourse relief",
-    "recipe": "Loft an unbroken canyon rim beyond the park boundary. Set staggered buttresses and spires in front of it, with sheared flanks, mineral bands and wind-undercut caps."
-   }
-  },
-  {
    "id": "spillway_exchanger",
    "path": "res://assets/models/park/spillway_exchanger.glb",
    "class": "park_large",
@@ -40646,7 +41040,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway relief and pressure works",
-    "recipe": "Turn copper housings around a nine-vane impeller. Recess an illuminated intake deep in the dam, frame it with angled ribs and a pressure header, then divide the chutes into staggered streams with flared impact crowns and receiving channels."
+    "recipe": "At each gate of the arch dam, wrap two aerated shells around a jet on a ballistic arc. Seat the runout on the baked bed. Place camera-facing mist puffs around each impact ring."
    }
   },
   {
@@ -40694,7 +41088,7 @@
    "origin": "centre",
    "provenance": {
     "source": "Original Spillway seep gardens and spray",
-    "recipe": "Group drooping leaves and flower spikes on the wet banks, prickly pear and straw on dry shelves, and fans of windblown spray around each impact."
+    "recipe": "Group drooping leaves and flower spikes on the wet banks, prickly pear and straw on dry shelves, and three wisps above the cool bank."
    }
   },
   {
@@ -45281,6 +45675,262 @@
    "exception_why": "A kit of four independently placed parts, one draw each; a field find draws at most three of them. Limits asserted by the recipe and activities_test."
   },
   {
+   "id": "flume_pump_arm",
+   "path": "res://assets/models/world_one/flume_pump_arm.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_arm.py",
+    "solid_box": [
+     9.52,
+     3.16,
+     3.05
+    ],
+    "note": "Yawing boom arm at root pin (0, 0, 0) (placed at Y=8.5). ArmExt lengthened +0.60 m at rest so hanger/handle rest reach is 5.40 m (clears shut bell waist by ~0.39 m); slides +1.60 m more to reach 7.0 m on offer. Beefed 1.6x-thick curved Hanger yoke (0.20 m cheek straps) pivoted at (5.40, 0, 0) with protruding hinge pin and hex nuts/washers on both sides. No yellow anywhere on arm or hanger. Three draws sharing hot_steel."
+   }
+  },
+  {
+   "id": "flume_pump_arm_lod60",
+   "path": "res://assets/models/world_one/flume_pump_arm_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [
+     9.52,
+     3.16,
+     3.05
+    ],
+    "note": "60 m LOD of flume_pump_arm.glb preserving Arm, ArmExt, and Hanger pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_bell",
+   "path": "res://assets/models/world_one/flume_pump_bell.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_bell.py",
+    "solid_box": [
+     10.53,
+     5.8,
+     10.48
+    ],
+    "note": "Hollow cast-iron pressure bell, Ø10.4 skirt, Ø5.4 crown, 5.2 m high, Ø3.0 bore, no crown hooks. Darker worn blue-grey iron, bare metal lip and teeth working faces, carved 0.088 m deep x 0.12 m wide V-groove crack bridged by 7 forged staples, unlettered dark bronze foundry plate, bolted waist patch, 12 separate chamfered antique-bronze teeth at R=4.85, bore rail rub marks, and ribbed heat-bright interior with soot around both vault openings. Pivot at centre of bottom lip. Reused as spent bell. Single draw (hot_steel)."
+   }
+  },
+  {
+   "id": "flume_pump_bell_lod60",
+   "path": "res://assets/models/world_one/flume_pump_bell_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [
+     10.53,
+     5.8,
+     10.48
+    ],
+    "note": "60 m LOD of flume_pump_bell.glb preserving Bell pivot and materials."
+   }
+  },
+  {
+   "id": "flume_pump_column",
+   "path": "res://assets/models/world_one/flume_pump_column.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_column.py",
+    "solid_box": [
+     9.34,
+     20.03,
+     9.34
+    ],
+    "note": "Racked Ø2.4 x 20 m pressure column with 9 x 0.7 m round foot, 12 dog-clutch rim stops, four curved diagonal arch legs leaving the bottom 4.5 m clear through the eye, four toothed rack rails with oil streaks, bolted collars, arm slew seat at Y=8.5, top whistle flange at Y=20.0, and separate unbaked emissive HeatRing node at Y=0.25..0.55 inside the tooth circle. Pivot at centre of foot. Two draws (hot_steel, lamp)."
+   }
+  },
+  {
+   "id": "flume_pump_column_lod60",
+   "path": "res://assets/models/world_one/flume_pump_column_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [
+     9.34,
+     20.03,
+     9.34
+    ],
+    "note": "60 m LOD of flume_pump_column.glb preserving Column and HeatRing pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_core",
+   "path": "res://assets/models/world_one/flume_pump_core.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_core.py",
+    "solid_box": [
+     6.19,
+     3.45,
+     6.18
+    ],
+    "note": "Core pressure drum Ø5.6 x 3.4 m high, centre pivot (placed at Y=2.4). Three Ø6.1 x 0.22 m flanged hoops at local Y=-1.25, 0, +1.25 with bolted splice plates, 8 vertical tie-rods, 4 brass bleed cocks, inner 16-flute depth cylinder with 4 dark spine ribs (leaves Ø4.60 clear for ball pass-through), and unbaked watertight hollow CoreGlass cylinder. Two draws (hot_steel, glass)."
+   }
+  },
+  {
+   "id": "flume_pump_core_lod60",
+   "path": "res://assets/models/world_one/flume_pump_core_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [
+     6.19,
+     3.45,
+     6.18
+    ],
+    "note": "60 m LOD of flume_pump_core.glb preserving Core and CoreGlass pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_handle",
+   "path": "res://assets/models/world_one/flume_pump_handle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_handle.py",
+    "solid_box": [
+     4.72,
+     4.7,
+     0.82
+    ],
+    "note": "Single thick yellow enamel oval ring, 4.72 x 4.72 x 0.81 m overall, clear opening Ø3.10 m, centre pivot, lies in XY facing +Z. Rest position (5.40, 6.00, 0.0) matching lengthened ArmExt. Worn bare steel/bronze grab arcs, rounded collar sleeves, top saddle. The only yellow part on the machine. Single draw (hot_steel)."
+   }
+  },
+  {
+   "id": "flume_pump_handle_lod60",
+   "path": "res://assets/models/world_one/flume_pump_handle_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [
+     4.72,
+     4.7,
+     0.82
+    ],
+    "note": "60 m LOD of flume_pump_handle.glb preserving Handle pivot and materials."
+   }
+  },
+  {
+   "id": "flume_pump_lamp",
+   "path": "res://assets/models/world_one/flume_pump_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lamp.py",
+    "solid_box": [
+     1.35,
+     0.73,
+     0.33
+    ],
+    "note": "Reusable 1.35 x 0.72 x 0.32 m caged W1 bulkhead heat lamp, back-centre pivot (0, 0, 0), face +Z. Separate Hood (hot_steel, 3 vertical + 1 horizontal cage bars, sloped brow) and unbaked emissive Lens (lamp). Placed at R=1.25 on 4 faces (heights 6.8..18.95 or telescoped 15.95..19.46). Two draws (hot_steel, lamp)."
+   }
+  },
+  {
+   "id": "flume_pump_lamp_lod60",
+   "path": "res://assets/models/world_one/flume_pump_lamp_lod60.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Flume Warden pump builder (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [
+     1.35,
+     0.73,
+     0.33
+    ],
+    "note": "60 m LOD of flume_pump_lamp.glb preserving Hood and Lens pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_outlet",
+   "path": "res://assets/models/world_one/flume_pump_outlet.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_outlet.py",
+    "solid_box": [
+     2.68,
+     2.68,
+     7.01
+    ],
+    "note": "Hollow Ø2.1 pipe, 7.0 m along local +Z, flange pivot (0, 0, 0) (placed at Y=5.0 rotated west). Two pieces meeting at a matching jagged split at Z=3.0 m: OutletShort (0..3 m, pivot (0,0,0)) and OutletLong (3..7 m, pivot (0,0,3.0) so it swings down about local X on second break). Two draws sharing hot_steel."
+   }
+  },
+  {
+   "id": "flume_pump_outlet_lod60",
+   "path": "res://assets/models/world_one/flume_pump_outlet_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [
+     2.68,
+     2.68,
+     7.01
+    ],
+    "note": "60 m LOD of flume_pump_outlet.glb preserving OutletShort and OutletLong pivots/materials."
+   }
+  },
+  {
+   "id": "flume_pump_whistle",
+   "path": "res://assets/models/world_one/flume_pump_whistle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_whistle.py",
+    "solid_box": [
+     2.2,
+     2.07,
+     2.2
+    ],
+    "note": "Steam whistle Ø2.2 x 2.0 m high, base pivot (0, 0, 0) (placed at Y=20.0 -> 22.0 m total). Flared mouth up, four open see-through steam notches around neck, internal bronze divider plug seated to base, separate WhistleCap node pivoted at (0, 1.85, 0) lifting 0.4 m on vent. Two draws sharing hot_steel."
+   }
+  },
+  {
+   "id": "flume_pump_whistle_lod60",
+   "path": "res://assets/models/world_one/flume_pump_whistle_lod60.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Flume Warden pump builder (60 m LOD)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pump_lod60.py",
+    "solid_box": [
+     2.2,
+     2.07,
+     2.2
+    ],
+    "note": "60 m LOD of flume_pump_whistle.glb preserving Whistle and WhistleCap pivots/materials."
+   }
+  },
+  {
    "class": "gate",
    "collision_boxes": [
     {
@@ -49496,6 +50146,185 @@
    "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
   },
   {
+   "id": "bc_floor_bulged",
+   "path": "res://assets/models/world_two/bc_floor_bulged.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge A)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant A: identical for r>14 m; inner planks heave up to 12 cm with pulled nails and glowing under-gap strips."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_bulged_b",
+   "path": "res://assets/models/world_two/bc_floor_bulged_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge B)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant B with cross-laid scab patch in course 2."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_bulged_c",
+   "path": "res://assets/models/world_two/bc_floor_bulged_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge C)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant C with cross-laid scab patch in course 3."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_whole",
+   "path": "res://assets/models/world_two/bc_floor_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge A)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant A (r=8..40 m): variable-width radial planks, staggered ends, 3 lighter cooler ring beams + sleepers (r=33,26,18), studs (r=26,18), oozing mud caulk. Origin floor center Y=0."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_whole_b",
+   "path": "res://assets/models/world_two/bc_floor_whole_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge B)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant B (r=8..40 m): distinct plank widths, staggered ends, cross-laid scab patch over old hole in course 2. Same ±11.25 deg seam & sleepers/studs."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_whole_c",
+   "path": "res://assets/models/world_two/bc_floor_whole_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge C)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant C (r=8..40 m): distinct plank widths, staggered ends, cross-laid scab patch over old hole in course 3. Same ±11.25 deg seam & sleepers/studs."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_gallery",
+   "path": "res://assets/models/world_two/bc_gallery.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden flooded gallery ring below floor)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_gallery.py",
+    "note": "Full Ø77 m dark flooded ring below floor: 16 timber bents every 22.5 deg, circular walkway & steel rails, ore tubs, crates, pickaxes, rope coils, buckets. Origin bottom center Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_dented",
+   "path": "res://assets/models/world_two/bc_knock_plate_dented.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate dented)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 m dented knock plate with concave hammered center crater, buckled ribs, popped bolts, twisted lifting eye, smeared chalk + extra slash. Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_torn",
+   "path": "res://assets/models/world_two/bc_knock_plate_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate torn)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 m torn knock plate: smooth bent uneven ~120 deg lid peeled upward, ribs & lifting eye on top face, bare rusty underside with hanging sheared bolts, dead-black abyss liner below. Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_whole",
+   "path": "res://assets/models/world_two/bc_knock_plate_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate whole)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 x 0.45 m horizontal iron manhole cover: gleaming worn hit ring, 16 locking teeth, 4 lifting eyes, thin 4 mm broken chalk tally marks + hand smear (rock slot). Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_run_lamp_low",
+   "path": "res://assets/models/world_two/bc_run_lamp_low.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden tube-approach run lamp low)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_run_lamp.py",
+    "note": "0.85 m tall hand-bent stake lamp (Ø <= 0.65 m), centre pivot, separate Lamp node, <300 tris, 2 draws."
+   }
+  },
+  {
+   "id": "bc_run_lamp_tall",
+   "path": "res://assets/models/world_two/bc_run_lamp_tall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden rim run lamp tall)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_run_lamp.py",
+    "note": "2.20 m tall hand-bent stake lamp with faded tied rag (Ø <= 0.65 m), centre pivot, separate Lamp node, <300 tris, 2 draws."
+   }
+  },
+  {
+   "id": "bc_warning_beam",
+   "path": "res://assets/models/world_two/bc_warning_beam.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden falling roof warning beam)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_warning_beam.py",
+    "note": "Fitted ~6.3 x 2.0 x 6.1 m snapped basalt roof columns strapped to square timber beam with yellow warning collar & bent bolts (replaces oversized 15 m sink_roof_slab for RoofSlab). Origin bottom center Y=0."
+   }
+  },
+  {
    "id": "camp_burrower",
    "path": "res://assets/models/world_two/camp_burrower.glb",
    "class": "park_large",
@@ -50423,14 +51252,15 @@
    }
   },
   {
-   "id": "spillway_canyon.png",
-   "path": "res://assets/park/spillway_canyon.png",
+   "id": "spillway_cloud.png",
+   "path": "res://assets/park/spillway_cloud.png",
    "class": "texture",
    "ships": true,
    "loader": "src/presentation/spillway_scenery.gd",
+   "origin": "centre",
    "provenance": {
-    "source": "Original procedural Spillway canyon panorama",
-    "recipe": "Three relief layers and a sunlit sky in four 2048 by 256 bands. Chisel mesa profiles using wind-cut ridges, shadowed gullies and stepped strata. Project each layer at a separate distance across the dam bays."
+    "source": "Original periodic turbulence fields",
+    "recipe": "Three independent channels of wrapped cubic noise. Sum six octaves starting at eight cells per tile with 0.61 persistence and encode a standard deviation of 44 levels around 127."
    }
   },
   {
@@ -52242,6 +53072,19 @@
   "barge_skin",
   "barge_skin_rusted-salvaged-plate.webp",
   "bay_kit",
+  "bc_floor_bulged",
+  "bc_floor_bulged_b",
+  "bc_floor_bulged_c",
+  "bc_floor_whole",
+  "bc_floor_whole_b",
+  "bc_floor_whole_c",
+  "bc_gallery",
+  "bc_knock_plate_dented",
+  "bc_knock_plate_torn",
+  "bc_knock_plate_whole",
+  "bc_run_lamp_low",
+  "bc_run_lamp_tall",
+  "bc_warning_beam",
   "bed_cut",
   "bed_floor",
   "bed_recess",
@@ -52257,6 +53100,8 @@
   "boom_log",
   "boom_tender_clips",
   "boss_brindle",
+  "boss_brindle_admiral",
+  "boss_brindle_admiral_detail1",
   "boss_brindle_scooter",
   "boss_mind_base",
   "boss_mind_base_MindCastWear.png",
@@ -53659,6 +54504,39 @@
   "fabricator_hoop",
   "fabricator_hoop_detail1",
   "fabricator_hoop_detail2",
+  "far_high",
+  "far_high_near.webp",
+  "far_high_wide.webp",
+  "far_mine",
+  "far_mine_near.webp",
+  "far_mine_wide.webp",
+  "far_park_crown.webp",
+  "far_park_crown_collar",
+  "far_park_dam.webp",
+  "far_park_dam_collar",
+  "far_park_flume.webp",
+  "far_park_flume_collar",
+  "far_park_islands.webp",
+  "far_park_islands_collar",
+  "far_park_pit.webp",
+  "far_park_pit_collar",
+  "far_park_sinkhole.webp",
+  "far_park_sinkhole_collar",
+  "far_plateau",
+  "far_plateau_near.webp",
+  "far_plateau_wide.webp",
+  "far_sky_afternoon_fine.webp",
+  "far_sky_afternoon_light.hdr",
+  "far_sky_dawn_fine.webp",
+  "far_sky_dawn_light.hdr",
+  "far_sky_dusk_fine.webp",
+  "far_sky_dusk_light.hdr",
+  "far_sky_golden_fine.webp",
+  "far_sky_golden_light.hdr",
+  "far_sky_morning_fine.webp",
+  "far_sky_morning_light.hdr",
+  "far_sky_noon_fine.webp",
+  "far_sky_noon_light.hdr",
   "fd_bridge_bay",
   "fd_bridge_end",
   "fd_bundle",
@@ -53688,6 +54566,22 @@
   "flume_pour_spout",
   "flume_pour_spout_detail1",
   "flume_pour_spout_detail2",
+  "flume_pump_arm",
+  "flume_pump_arm_lod60",
+  "flume_pump_bell",
+  "flume_pump_bell_lod60",
+  "flume_pump_column",
+  "flume_pump_column_lod60",
+  "flume_pump_core",
+  "flume_pump_core_lod60",
+  "flume_pump_handle",
+  "flume_pump_handle_lod60",
+  "flume_pump_lamp",
+  "flume_pump_lamp_lod60",
+  "flume_pump_outlet",
+  "flume_pump_outlet_lod60",
+  "flume_pump_whistle",
+  "flume_pump_whistle_lod60",
   "flume_reach_120",
   "flume_reach_120_detail1",
   "flume_reach_120_detail2",
@@ -54518,10 +55412,9 @@
   "spillway_apron_scree",
   "spillway_cableway",
   "spillway_canal_banks",
-  "spillway_canyon.png",
+  "spillway_cloud.png",
   "spillway_dome_gardens",
   "spillway_erosion.png",
-  "spillway_escarpment",
   "spillway_exchanger",
   "spillway_eye_shelves",
   "spillway_forecourt_scree",
