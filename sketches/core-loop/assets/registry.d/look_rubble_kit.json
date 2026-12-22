@@ -1,0 +1,540 @@
+{
+ "assets": [
+  {
+   "id": "w1_block_a",
+   "path": "res://assets/models/rubble/w1_block_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (5.03 x 1.90 x 3.50 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "World 1 rubble block LOD0 target is 3000 tris per brief (single draw, textureless world_rock)."
+  },
+  {
+   "id": "w1_block_a_lod1",
+   "path": "res://assets/models/rubble/w1_block_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (5.03 x 1.90 x 3.50 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_a_lod2",
+   "path": "res://assets/models/rubble/w1_block_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (5.03 x 1.90 x 3.50 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_a_solid",
+   "path": "res://assets/models/rubble/w1_block_a_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w1_block_a (within 0.2 m of LOD0). Derived from namaqualand_boulder_05 (CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_b",
+   "path": "res://assets/models/rubble/w1_block_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (4.33 x 2.46 x 3.89 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_03 (https://polyhaven.com/a/namaqualand_boulder_03, CC0 1.0)."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "World 1 rubble block LOD0 target is 3000 tris per brief (single draw, textureless world_rock)."
+  },
+  {
+   "id": "w1_block_b_lod1",
+   "path": "res://assets/models/rubble/w1_block_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (4.33 x 2.46 x 3.89 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_03 (https://polyhaven.com/a/namaqualand_boulder_03, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_b_lod2",
+   "path": "res://assets/models/rubble/w1_block_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (4.33 x 2.46 x 3.89 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_03 (https://polyhaven.com/a/namaqualand_boulder_03, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_b_solid",
+   "path": "res://assets/models/rubble/w1_block_b_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_03",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w1_block_b (within 0.2 m of LOD0). Derived from namaqualand_boulder_03 (CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_c",
+   "path": "res://assets/models/rubble/w1_block_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (3.55 x 2.04 x 3.07 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_04 (https://polyhaven.com/a/namaqualand_boulder_04, CC0 1.0)."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "World 1 rubble block LOD0 target is 3000 tris per brief (single draw, textureless world_rock)."
+  },
+  {
+   "id": "w1_block_c_lod1",
+   "path": "res://assets/models/rubble/w1_block_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (3.55 x 2.04 x 3.07 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_04 (https://polyhaven.com/a/namaqualand_boulder_04, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_c_lod2",
+   "path": "res://assets/models/rubble/w1_block_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (3.55 x 2.04 x 3.07 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_04 (https://polyhaven.com/a/namaqualand_boulder_04, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_c_solid",
+   "path": "res://assets/models/rubble/w1_block_c_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_04",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w1_block_c (within 0.2 m of LOD0). Derived from namaqualand_boulder_04 (CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_d",
+   "path": "res://assets/models/rubble/w1_block_d.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (5.28 x 2.34 x 3.86 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan boulder_01 (https://polyhaven.com/a/boulder_01, CC0 1.0)."
+   },
+   "exception": {
+    "tris": 3100,
+    "verts": 9300,
+    "draws": 1
+   },
+   "exception_why": "World 1 rubble block LOD0 target is 3000 tris per brief (single draw, textureless world_rock)."
+  },
+  {
+   "id": "w1_block_d_lod1",
+   "path": "res://assets/models/rubble/w1_block_d_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (5.28 x 2.34 x 3.86 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan boulder_01 (https://polyhaven.com/a/boulder_01, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_d_lod2",
+   "path": "res://assets/models/rubble/w1_block_d_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone block (5.28 x 2.34 x 3.86 m, flat beds, sharp fresh breaks B=0, old face B=high, textureless world_rock). Cut from Poly Haven CC0 scan boulder_01 (https://polyhaven.com/a/boulder_01, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_block_d_solid",
+   "path": "res://assets/models/rubble/w1_block_d_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/boulder_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w1_block_d (within 0.2 m of LOD0). Derived from boulder_01 (CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_a",
+   "path": "res://assets/models/rubble/w1_stone_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.58 x 0.77 x 1.12 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_a_lod1",
+   "path": "res://assets/models/rubble/w1_stone_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.58 x 0.77 x 1.12 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_a_lod2",
+   "path": "res://assets/models/rubble/w1_stone_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_05",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.58 x 0.77 x 1.12 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_05 (https://polyhaven.com/a/namaqualand_boulder_05, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_b",
+   "path": "res://assets/models/rubble/w1_stone_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_06",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.88 x 0.93 x 1.32 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_06 (https://polyhaven.com/a/namaqualand_boulder_06, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_b_lod1",
+   "path": "res://assets/models/rubble/w1_stone_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_06",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.88 x 0.93 x 1.32 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_06 (https://polyhaven.com/a/namaqualand_boulder_06, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_b_lod2",
+   "path": "res://assets/models/rubble/w1_stone_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_06",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.88 x 0.93 x 1.32 m, textureless world_rock). Cut from Poly Haven CC0 scan namaqualand_boulder_06 (https://polyhaven.com/a/namaqualand_boulder_06, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_b_solid",
+   "path": "res://assets/models/rubble/w1_stone_b_solid.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/namaqualand_boulder_06",
+    "licence": "CC0 1.0 Universal",
+    "note": "Closed collision solid for w1_stone_b (>1.5 m). Derived from namaqualand_boulder_06 (CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_c",
+   "path": "res://assets/models/rubble/w1_stone_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/rock_07",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.16 x 0.58 x 0.84 m, textureless world_rock). Cut from Poly Haven CC0 scan rock_07 (https://polyhaven.com/a/rock_07, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_c_lod1",
+   "path": "res://assets/models/rubble/w1_stone_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/rock_07",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.16 x 0.58 x 0.84 m, textureless world_rock). Cut from Poly Haven CC0 scan rock_07 (https://polyhaven.com/a/rock_07, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_c_lod2",
+   "path": "res://assets/models/rubble/w1_stone_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/rock_07",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (1.16 x 0.58 x 0.84 m, textureless world_rock). Cut from Poly Haven CC0 scan rock_07 (https://polyhaven.com/a/rock_07, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_d",
+   "path": "res://assets/models/rubble/w1_stone_d.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (0.92 x 0.49 x 0.72 m, textureless world_rock). Cut from Poly Haven CC0 scan stone_01 (https://polyhaven.com/a/stone_01, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_d_lod1",
+   "path": "res://assets/models/rubble/w1_stone_d_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (0.92 x 0.49 x 0.72 m, textureless world_rock). Cut from Poly Haven CC0 scan stone_01 (https://polyhaven.com/a/stone_01, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_stone_d_lod2",
+   "path": "res://assets/models/rubble/w1_stone_d_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0: https://polyhaven.com/a/stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 sandstone stone (0.92 x 0.49 x 0.72 m, textureless world_rock). Cut from Poly Haven CC0 scan stone_01 (https://polyhaven.com/a/stone_01, CC0 1.0)."
+   }
+  },
+  {
+   "id": "w1_scree_a",
+   "path": "res://assets/models/rubble/w1_scree_a.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (6.20 x 0.68 x 4.20 m, 46 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   },
+   "exception": {
+    "tris": 5100,
+    "verts": 15300,
+    "draws": 1
+   },
+   "exception_why": "World 1 scree heap LOD0 target is 5000 tris per brief (40-80 stones in one single-draw mesh)."
+  },
+  {
+   "id": "w1_scree_a_lod1",
+   "path": "res://assets/models/rubble/w1_scree_a_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (6.20 x 0.68 x 4.20 m, 46 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   }
+  },
+  {
+   "id": "w1_scree_a_lod2",
+   "path": "res://assets/models/rubble/w1_scree_a_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (6.20 x 0.68 x 4.20 m, 46 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   }
+  },
+  {
+   "id": "w1_scree_b",
+   "path": "res://assets/models/rubble/w1_scree_b.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (8.20 x 0.87 x 5.20 m, 62 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   },
+   "exception": {
+    "tris": 5100,
+    "verts": 15300,
+    "draws": 1
+   },
+   "exception_why": "World 1 scree heap LOD0 target is 5000 tris per brief (40-80 stones in one single-draw mesh)."
+  },
+  {
+   "id": "w1_scree_b_lod1",
+   "path": "res://assets/models/rubble/w1_scree_b_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (8.20 x 0.87 x 5.20 m, 62 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   }
+  },
+  {
+   "id": "w1_scree_b_lod2",
+   "path": "res://assets/models/rubble/w1_scree_b_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (8.20 x 0.87 x 5.20 m, 62 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   }
+  },
+  {
+   "id": "w1_scree_c",
+   "path": "res://assets/models/rubble/w1_scree_c.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (10.20 x 0.81 x 6.20 m, 78 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   },
+   "exception": {
+    "tris": 5100,
+    "verts": 15300,
+    "draws": 1
+   },
+   "exception_why": "World 1 scree heap LOD0 target is 5000 tris per brief (40-80 stones in one single-draw mesh)."
+  },
+  {
+   "id": "w1_scree_c_lod1",
+   "path": "res://assets/models/rubble/w1_scree_c_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (10.20 x 0.81 x 6.20 m, 78 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   }
+  },
+  {
+   "id": "w1_scree_c_lod2",
+   "path": "res://assets/models/rubble/w1_scree_c_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "rubble instancing kit (look-rubble-kit, placed by look-cliffs)",
+   "provenance": {
+    "recipe": "tools/blender/rubble/build_w1_rubble.py",
+    "source": "Poly Haven CC0 scans: namaqualand_stones_01, namaqualand_rocks_01, rock_07, rock_09, stone_01",
+    "licence": "CC0 1.0 Universal",
+    "note": "W1 scree heap (10.20 x 0.81 x 6.20 m, 78 stones in one mesh, flat below, thin at edges, no collider, textureless world_rock)."
+   }
+  }
+ ]
+}
