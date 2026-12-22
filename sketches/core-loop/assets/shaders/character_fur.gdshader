@@ -14,6 +14,7 @@ uniform vec3 lamp = vec3(0.0);
 varying flat float height;
 varying vec3 along;
 varying vec3 lamplight;
+varying float up;
 
 void vertex() {
 	height = UV2.x;
@@ -21,6 +22,7 @@ void vertex() {
 	ChrHair hair = chr_hair(flow, height, NORMAL, TANGENT, BINORMAL, drift);
 	VERTEX += hair.offset;
 	lamplight = chr_lamp(VERTEX, NORMAL, lamp_at, lamp);
+	up = NORMAL.y;
 	along = (MODELVIEW_MATRIX * vec4(hair.strand, 0.0)).xyz;
 }
 
@@ -32,7 +34,7 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALPHA_ANTIALIASING_EDGE = 0.3;
 	ALPHA_TEXTURE_COORDINATE = UV;
-	EMISSION = ALBEDO * lamplight * mix(0.45, 1.0, height) * flow.a;
+	EMISSION = ALBEDO * lamplight * (mix(0.45, 1.0, height) + 1.6 * height * chr_edge(NORMAL, VIEW, up)) * flow.a;
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.12;
 	AO = flow.a * mix(0.42, 1.0, height);

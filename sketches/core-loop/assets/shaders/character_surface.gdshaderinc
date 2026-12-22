@@ -28,6 +28,11 @@ vec3 chr_lamp(vec3 at, vec3 n, vec3 bulb, vec3 glow) {
 	return glow * clamp(dot(n, to) / sqrt(max(far, 0.0001)) * 0.8 + 0.2, 0.0, 1.0) / (1.0 + far * 2.5);
 }
 
+// The thin bright line the same bulb draws along whatever turns up towards it and away from the eye.
+float chr_edge(vec3 n, vec3 v, float up) {
+	return pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.5) * smoothstep(-0.1, 0.7, up);
+}
+
 // ---- fur ----------------------------------------------------------------
 // flow map: RG = comb direction in tangent space, B = hair length / CHR_FUR_MAX, A = open sky.
 const float CHR_FUR_MAX = 0.064;

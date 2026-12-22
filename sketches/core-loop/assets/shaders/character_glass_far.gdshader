@@ -25,5 +25,6 @@ void fragment() {
 	EMISSION = ALBEDO * lamplight;
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.35;
-	ALPHA = cover * mix(1.0, 0.82, wiped) * smoothstep(1.0, 0.80, UV.y);
+	float curve = smoothstep(0.92, 0.45, abs(dot(NORMAL, VIEW)));
+	ALPHA = cover * mix(0.45, 1.0, curve) * mix(1.0, 0.82, wiped) * smoothstep(1.0, 0.80, UV.y);
 }

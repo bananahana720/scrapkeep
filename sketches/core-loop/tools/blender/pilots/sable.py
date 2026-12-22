@@ -47,7 +47,7 @@ def head_clay():
     c.add(limb((0, 0.10, 0.158), (0, 0.325, 0.122), 0.074, 0.033), 0.07, "muzzle")
     c.add(limb((0, 0.09, 0.235), (0, 0.310, 0.148), 0.036, 0.019), 0.045, "muzzle")
     c.add(egg((0.025, 0.290, 0.112), (0.027, 0.050, 0.026)), 0.02, "muzzle")
-    c.add(limb((0.032, 0.142, 0.262), (0.125, 0.092, 0.290), 0.024, 0.018), 0.03)
+    c.add(limb((0.034, 0.140, 0.280), (0.122, 0.090, 0.284), 0.021, 0.016), 0.03)
     c.add(limb((0, -0.045, 0.10), (0, -0.03, -0.05), 0.105, 0.115), 0.06, "neck")
     c.cut(egg(EYE, (0.047, 0.047, 0.043)), 0.016)
     return c
@@ -102,7 +102,7 @@ def glove_clay():
 def ear(side):
     """A cupped leaf: a black back, a pale inside, a rolled rim."""
     s = side
-    base, tip = v3((0.098, -0.012, 0.318)), v3((0.172, -0.045, 0.588))
+    base, tip = v3((0.098, -0.012, 0.318)), v3((0.218, -0.045, 0.508))
     up = tip - base
     up = up / np.linalg.norm(up)
     look = v3((0.40, 0.90, 0.10))
@@ -113,7 +113,7 @@ def ear(side):
     back, front = [], []
     for i in range(rows):
         v = i / (rows - 1)
-        half = 0.074 * (1 - v ** 2.1) ** 0.80 * (0.90 + 0.35 * math.sin(math.pi * min(1, v * 1.3))) + 0.0015
+        half = 0.080 * (1 - v ** 2.1) ** 0.80 * (0.90 + 0.35 * math.sin(math.pi * min(1, v * 1.3))) + 0.0015
         bow = 0.018 * math.sin(math.pi * v)
         mid = base + (tip - base) * v - look * bow
         for j in range(cols):
@@ -146,9 +146,9 @@ def ear(side):
     return ob
 
 
-TAIL = [(0.0, -0.13, -0.335), (-0.10, -0.29, -0.395), (-0.27, -0.38, -0.370), (-0.375, -0.38, -0.235), (-0.400, -0.34, -0.045),
-        (-0.385, -0.31, 0.130), (-0.330, -0.29, 0.275)]
-TAIL_R = [0.045, 0.082, 0.118, 0.132, 0.122, 0.086, 0.016]
+TAIL = [(-0.02, -0.14, -0.330), (-0.19, -0.27, -0.300), (-0.315, -0.36, -0.185), (-0.365, -0.375, -0.010), (-0.370, -0.365, 0.165),
+        (-0.335, -0.355, 0.315), (-0.255, -0.350, 0.440)]
+TAIL_R = [0.050, 0.092, 0.128, 0.142, 0.132, 0.098, 0.018]
 
 
 def tail_mesh():
@@ -183,8 +183,8 @@ def lids(side):
     at = v3(EYE)
     arch = lambda u: 1 - abs(u) ** 2.2
     outer = 118
-    open_up = lambda u: -4 + 25 * arch(u) + 4 * u
-    open_low = lambda u: -4 - 21 * arch(u) + 4 * u
+    open_up = lambda u: -3 + 33 * arch(u) + 3 * u
+    open_low = lambda u: -4 - 23 * arch(u) + 3 * u
     shut = lambda u: -4 - 12 * arch(u) + 5 * u
     half_up, half_low = (lambda u: -4 + 8 * arch(u) + 5 * u), (lambda u: -4 - 9 * arch(u) + 5 * u)
     grow = lambda t: EYE_R + 0.0022 + 0.0035 * math.sin(min(t * 3, 1) * math.pi * 0.5) + 0.004 * t
@@ -306,7 +306,7 @@ def jacket_weights(p):
     return w
 
 
-HEAD_SIZE = 1.46  # the face has to read from behind the ball at 12 m
+HEAD_SIZE = 1.60  # the face has to read from behind the ball at 12 m
 
 # material numbers of the clothes and hard parts
 CANVAS, WOOLSHOW, STRAP, GLOVE, TROUSER, BOOT, SOLE, BRASS, STEEL, SKIN, NOSE, LINER, PATCH, TONGUE = range(1, 15)
@@ -366,7 +366,7 @@ def one_brow(p):
 FACE = {
     "blink": lambda p: brow(p, -0.004, -0.003),
     "wince_squint": lambda p: brow(p, -0.012, -0.012) + cheeks(p, 0.012),
-    "cheer_grin": lambda p: lips(p, 0.014, 0.016) + cheeks(p, 0.010) + brow(p, 0.006, 0.0),
+    "cheer_grin": lambda p: lips(p, 0.014, 0.026) + cheeks(p, 0.010) + brow(p, 0.008, 0.004),
     "brace_grimace": lambda p: lips(p, 0.010, 0.012) + brow(p, -0.010, -0.014),
     "shout_open": lambda p: brow(p, 0.012, 0.006) + lips(p, 0.004, 0.008),
     "species_quirk": one_brow,
@@ -394,7 +394,7 @@ tail.data.attributes["run"].data.foreach_get("value", run)
 keep(fur, tail, {"pelvis": ramp(run, 0.14, 0.0), "tail.01": ramp(run, 0.0, 0.14) * ramp(run, 0.60, 0.36), "tail.02": ramp(run, 0.36, 0.60)}, 4)
 
 
-def lock(root, way, long_, wide, bend, weights):
+def lock(root, way, long_, wide, bend, weights, on_tail=None):
     """A pointed lock of hair: a flat tapering body that carries short fur of its own."""
     way = v3(way) / np.linalg.norm(way)
     line = np.array([v3(root) + way * long_ * t + v3(bend) * long_ * t * t for t in (-0.12, 0.18, 0.48, 0.76, 1.0)], F)
@@ -402,22 +402,34 @@ def lock(root, way, long_, wide, bend, weights):
     run_ = np.gradient(line, axis=0)
     a = ob.data.attributes.new("way", "FLOAT_VECTOR", "POINT")
     a.data.foreach_set("vector", np.repeat(run_ / length(run_)[:, None], 6, 0).astype(F).ravel())
-    keep(fur, ob, weights, LOCK, FACE)
+    if on_tail is not None:
+        ob.data.attributes.new("run", "FLOAT", "POINT").data.foreach_set("value", np.full(len(ob.data.vertices), on_tail, F))
+    keep(fur, ob, weights, LOCK if on_tail is None else 4, FACE if on_tail is None else None)
 
 
 dice = np.random.default_rng(11)
 for s in (1, -1):
-    # the ruff: three rows from under the ear down to the jaw, the hind row longest
-    for row, (reach, y) in enumerate(((0.060, 0.020), (0.092, -0.022), (0.112, -0.066))):
-        for i in range(9):
-            t = (i + 0.5 * (row % 2)) / 8.5
-            want = v3((s * 0.24, y - 0.012 * t, 0.232 - 0.185 * t))[None]
+    # the ruff: two rows of big tufts from under the ear down to the jaw
+    for row, (reach, y) in enumerate(((0.100, 0.005), (0.135, -0.055))):
+        for i in range(5):
+            t = (i + 0.5 * row) / 4.5
+            want = v3((s * 0.24, y - 0.012 * t, 0.225 - 0.175 * t))[None]
             for _ in range(10):
                 n, slope = HEAD.grad(want)
                 want = want - n * np.clip(HEAD.dist(want) / np.maximum(slope, 0.3), -0.05, 0.05)[:, None]
             j = dice.uniform(-1, 1, 3)
-            lock(want[0] - n[0] * 0.004, v3((s * (0.95 + 0.30 * j[0]), -0.55 + 0.25 * j[2], -0.10 - 0.62 * t + 0.28 * j[1])), reach * (1 + 0.32 * j[2]) * (1.0 - 0.35 * abs(t - 0.55)), 0.027,
-                 (s * -0.10, -0.12, -0.22), {"head": 1.0})
+            lock(want[0] - n[0] * 0.012, v3((s * (0.98 + 0.12 * j[0]), -0.42 + 0.12 * j[2], -0.05 - 0.70 * t + 0.10 * j[1])),
+                 reach * (1 + 0.18 * j[2]) * (1.0 - 0.30 * abs(t - 0.55)), 0.046, (s * -0.10, -0.10, -0.25), {"head": 1.0})
+# the tail breaks into tufts too, so its outline is hair and not a sausage
+for i in range(13):
+    at = 0.24 + 0.60 * i / 12
+    k = min(int(at * (len(TAIL_LINE) - 1)), len(TAIL_LINE) - 2)
+    a = i * 2.4
+    m = body.frame(TAIL_WAY[k])
+    off = m[:, 0] * math.cos(a) + m[:, 1] * math.sin(a)
+    thick = float(np.interp(at * (len(TAIL_R) - 1), range(len(TAIL_R)), TAIL_R))
+    lock(TAIL_LINE[k] + off * thick * 0.72, TAIL_WAY[k] + off * 0.55, 0.150, 0.046, off * -0.25,
+         {"tail.01": float(ramp(np.array([at]), 0.60, 0.36)[0]), "tail.02": float(ramp(np.array([at]), 0.36, 0.60)[0])}, at)
 collar, COLLAR_LINE = collar_mesh()
 keep(fur, collar, {"spine_02": 1.0}, 5)
 say("fur bodies")
@@ -635,10 +647,10 @@ mix = lay(mix, WHITE, throat * ramp(p[:, 1], -0.05, 0.02))
 col[is_head] = mix[is_head]
 in_ear = is_lock & (p[:, 2] > 0.325) & (p[:, 1] > -0.02) & (q[:, 0] > 0.07) & (way_of[:, 2] > 0.8)
 ruff = lay(np.tile(RED, (len(p), 1)).astype(F), DEEP, noise(p, 0.02) * 0.5)
-ruff = lay(ruff, WHITE, ramp(p[:, 2] + rough_edge, 0.215, 0.165))
+ruff = lay(ruff, WHITE, ramp(p[:, 2] + rough_edge * 0.5, 0.235, 0.195))
 col[is_lock] = ruff[is_lock]
 col[in_ear] = lay(np.tile(WHITE, (len(p), 1)).astype(F), CREAM, noise(p, 0.012) * 0.6)[in_ear]
-ln[is_lock] = 0.024
+ln[is_lock] = 0.026
 L = 0.017 + 0.036 * near(q, (0.155, -0.040, 0.105), 0.120, 0.8) + 0.012 * throat + 0.006 * ramp(-p[:, 1], 0.02, 0.12)
 L *= 1 - 0.72 * ramp(p[:, 1], 0.10, 0.20)
 L *= 1 - near(q, EYE, EYE_R + 0.020, 0.40)
@@ -651,7 +663,7 @@ jawc = lay(np.tile(WHITE, (len(p), 1)).astype(F), SOOT, ramp(HEAD.dist(p), 0.004
 ln[is_jaw] = (0.012 * ramp(HEAD.dist(p), 0.0, 0.010) * (1 - 0.5 * ramp(p[:, 1], 0.12, 0.24)))[is_jaw]
 col[is_jaw] = jawc[is_jaw]
 
-up = ramp(p[:, 2] + rough_edge * 0.6, 0.490, 0.525)
+up = ramp(p[:, 2] + rough_edge * 0.6, 0.428, 0.458)
 back = lay(np.tile(RED, (len(p), 1)).astype(F), SOOT, up)
 front = lay(np.tile(CREAM, (len(p), 1)).astype(F), WHITE, noise(p, 0.02) * 0.7)
 front = lay(front, SOOT, ramp(p[:, 2], 0.50, 0.57) * 0.85)
@@ -841,10 +853,10 @@ PILOT, *OFF = body.split(body.join([GEAR, FUR, EYES, GLASS], "Pilot"), "worn", W
 co = clay.points(PILOT.data)
 lidded = np.zeros(len(co), F)
 PILOT.data.attributes["lid"].data.foreach_get("value", lidded)
-REST = 1 - 0.8 * lidded
+REST = 1 - lidded
 grin = np.empty(len(co) * 3, F)
 PILOT.data.attributes["m_cheer_grin"].data.foreach_get("vector", grin)
-co = co + grin.reshape(-1, 3) * (0.22 + 0.26 * ramp(co[:, 0], -0.03, 0.03))[:, None] * REST[:, None]
+co = co + grin.reshape(-1, 3) * (0.48 + 0.24 * ramp(co[:, 0], -0.03, 0.03))[:, None] * REST[:, None]
 put(PILOT.data, co)
 PILOT.shape_key_add(name="Basis")
 for k in FACES:

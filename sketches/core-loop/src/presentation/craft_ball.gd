@@ -6,6 +6,7 @@ extends Node3D
 # looks for them.
 
 const Surface := preload("res://src/presentation/character_surface.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const METAL := preload("res://assets/shaders/character_metal.gdshader")
 const GLASS := preload("res://assets/shaders/character_glass.gdshader")
 const FAR_GLASS := preload("res://assets/shaders/character_glass_far.gdshader")
@@ -52,6 +53,14 @@ var _last := Basis.IDENTITY
 
 static func worn(look: String, pilot: String) -> bool:
 	return look == LOOK and KITS.has(pilot) and ResourceLoader.exists(BALL % KITS[pilot])
+
+
+# For parts outside the ball that would repeat what it already carries, such as the bolted-on line launcher.
+static func worn_in(ctx) -> bool:
+	var tuning = ctx.get("tuning") if ctx != null else null
+	var player = ctx.get("player") if ctx != null else null
+	var class_def = player.get("class_def") if player != null else null
+	return tuning != null and class_def != null and worn(tuning.option(Tuning.BALL_LOOK_KEY), String(class_def.id))
 
 
 # Hides what the old shell draws and builds this ball in its place.

@@ -8,11 +8,13 @@ uniform vec3 lamp_at = vec3(0.0, 0.865, 0.02);
 uniform vec3 lamp = vec3(0.0);
 
 varying vec3 lamplight;
+varying float up;
 
 #include "res://assets/shaders/character_surface.gdshaderinc"
 
 void vertex() {
 	lamplight = chr_lamp(VERTEX, NORMAL, lamp_at, lamp);
+	up = NORMAL.y;
 }
 
 void fragment() {
@@ -22,7 +24,7 @@ void fragment() {
 	NORMAL_MAP_DEPTH = bump;
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.2;
-	EMISSION = ALBEDO * lamplight * orm.r;
+	EMISSION = ALBEDO * lamplight * orm.r * (1.0 + 1.6 * chr_edge(NORMAL, VIEW, up));
 	ROUGHNESS = orm.g;
 	METALLIC = orm.b;
 	// Cloth and suede catch light at a flat angle, metal and polished leather do not.

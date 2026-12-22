@@ -29,9 +29,10 @@ import clay
 from clay import F, length, noise, only, points, srgb, v3
 
 PAINT, STEEL, BRASS, GLAZE, HIDE, LAMP = 0.0, 0.125, 0.25, 0.375, 0.5, 0.625
-WIDE, TALL, ROUND = 0.975, 0.985, 2.35  # the ball is a little fuller at the shoulders than a sphere
+WIDE, TALL, ROUND = 0.975, 0.985, 2.15  # the ball is a little fuller at the shoulders than a sphere
 BELT_Z, RIM_X = -0.12, 0.50
-RING_R, RING_Z = 1.135, -0.15
+RING_R, RING_Z = 1.018, -0.165  # tight against the belt: this is a ball, not a saucer
+BUILT_R = 1.135  # the carriages below are drawn for a ring of this radius and moved in
 LAMP_AT = (0.0, -0.02, 0.865)
 # Where things bolt on later. The names are shared with everyone who builds a part; hook and gun need the ring's path free.
 MARKS = {"Lamp": LAMP_AT, "Tin1": (0.44, -0.16, -0.300), "Tin2": (0.36, 0.06, -0.300), "lunch": (0.36, 0.06, -0.300),
@@ -42,7 +43,7 @@ MARKS = {"Lamp": LAMP_AT, "Tin1": (0.44, -0.16, -0.300), "Tin2": (0.36, 0.06, -0
          "digits_l": (-0.76, -0.54, -0.44), "digits_r": (0.76, -0.54, -0.44)}
 
 LOOKS = {
-    "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "lining": "eadfc8", "yoke": "insulators"},
+    "sable": {"coat": "3f7a78", "trim": "ad8748", "hide": "6b3d22", "lining": "eadfc8", "yoke": "insulators", "vents": False},
 }
 
 
@@ -259,36 +260,36 @@ def level(look):
     loop = level_line(BELT_Z, 96)
     out = loop * v3((1, 1, 0))
     out /= length(out)[:, None]
-    prof = [(-0.030, 0.050), (0.014, 0.052), (0.020, 0.046), (0.020, 0.030), (0.034, 0.024), (0.038, 0.016), (0.038, -0.036), (0.030, -0.044), (0.008, -0.050), (-0.030, -0.050)]
+    prof = [(-0.034, 0.046), (-0.004, 0.048), (0.002, 0.042), (0.002, 0.026), (0.006, 0.020), (0.008, 0.014), (0.008, -0.034), (0.004, -0.042), (-0.006, -0.048), (-0.034, -0.048)]
     rows = np.array([p + o * a + v3((0, 0, b)) for p, o in zip(loop, out) for a, b in prof], F)
     k.put(body.outward(body.obj("belt", rows, body.net((96, len(prof)), close_u=True, close_v=True))), "77736c", STEEL, flat=30)
     for i in range(0, 96, 4):
         way = out[i]
         if abs(abs(loop[i][0]) - RIM_X) < 0.06:
             continue
-        k.put(hexbolt(loop[i] + way * 0.037 + v3((0, 0, -0.010)), way, 0.017, 0.013), "8d8a83", STEEL)
+        k.put(hexbolt(loop[i] + way * 0.007 + v3((0, 0, -0.010)), way, 0.017, 0.013), "8d8a83", STEEL)
         if i % 8 == 0:  # clamps on the edge of the glass
             t = clay.rot(z=math.degrees(math.atan2(way[1], way[0])))
-            k.put(box("clamp", loop[i] + way * 0.010 + v3((0, 0, 0.062)), (0.018, 0.034, 0.026), t), look["trim"], BRASS, bevel=0.005)
+            k.put(box("clamp", loop[i] - way * 0.006 + v3((0, 0, 0.054)), (0.014, 0.030, 0.020), t), look["trim"], BRASS, bevel=0.005)
     # where the rims run through the belt: a block with two rollers each
     R = round_at(RIM_X)
     for s in (1, -1):
         for fore in (1, -1):
-            y = fore * math.sqrt((R + 0.02) ** 2 - BELT_Z ** 2)
+            y = fore * math.sqrt((R - 0.01) ** 2 - BELT_Z ** 2)
             for side in (-1, 1):
-                k.put(box("guide", (s * RIM_X + side * 0.058, y, BELT_Z), (0.022, 0.070, 0.072)), look["coat"], PAINT, bevel=0.010)
+                k.put(box("guide", (s * RIM_X + side * 0.058, y, BELT_Z), (0.020, 0.052, 0.060)), look["coat"], PAINT, bevel=0.010)
                 k.put(hexbolt((s * RIM_X + side * 0.080, y, BELT_Z), (side, 0, 0), 0.026, 0.014), look["trim"], BRASS)
     # the weapon ring on six brackets
-    h, w = 0.028, 0.015
+    h, w = 0.022, 0.010
     k.put(ring("ring", [(RING_R - w, RING_Z - h), (RING_R + w * 0.4, RING_Z - h), (RING_R + w, RING_Z - h * 0.55), (RING_R + w, RING_Z + h * 0.55), (RING_R + w * 0.4, RING_Z + h),
                         (RING_R - w, RING_Z + h), (RING_R - w * 0.2, RING_Z + h * 0.45), (RING_R - w * 0.2, RING_Z - h * 0.45)], 96, "z"), "77736c", STEEL, flat=30)
     for i in range(48):
         a = math.tau * (i + 0.5) / 48
-        k.put(box("tooth", (RING_R * math.cos(a), RING_R * math.sin(a), RING_Z + h + 0.005), (0.010, 0.015, 0.008), clay.rot(z=math.degrees(a))), look["trim"], BRASS)
+        k.put(box("tooth", (RING_R * math.cos(a), RING_R * math.sin(a), RING_Z + h + 0.005), (0.007, 0.013, 0.006), clay.rot(z=math.degrees(a))), look["trim"], BRASS)
     for deg in (0, 62, 118, 180, 242, 298):
         a = math.radians(deg)
         way = v3((math.cos(a), math.sin(a), 0))
-        k.put(body.tube("bracket", [way * 1.00 + v3((0, 0, BELT_Z - 0.03)), way * 1.07 + v3((0, 0, RING_Z - 0.035)), way * 1.128 + v3((0, 0, RING_Z - 0.026))], [0.022, 0.020, 0.018], 8), "5e5a55", STEEL)
+        k.put(body.tube("bracket", [way * 0.955 + v3((0, 0, RING_Z - 0.055)), way * 0.990 + v3((0, 0, RING_Z - 0.045)), way * 1.014 + v3((0, 0, RING_Z - 0.018))], [0.016, 0.016, 0.014], 8), "5e5a55", STEEL)
     # inside: a pale canvas lining laced to the belt, a deck, the seat on its ring
     n_, m = 60, 10
     brim = level_line(BELT_Z + 0.030, n_) * v3((0.955, 0.955, 1.0))
@@ -347,7 +348,8 @@ def crown(k, look):
     k.put(body.tube("rod", [(0, 0, 0.98), (x, y, z + 0.075)], [0.012, 0.012], 8), "77736c", STEEL)
     k.put(body.lathe("shade", (x, y, z + 0.085), (0, 0, -1), [(0.0, 0.0), (0.030, 0.0), (0.034, 0.022), (0.085, 0.055), (0.120, 0.078), (0.123, 0.084), (0.116, 0.083), (0.080, 0.062), (0.028, 0.032), (0.0, 0.032)], 26), look["coat"], PAINT, flat=40)
     k.put(body.lathe("bulb", (x, y, z + 0.054), (0, 0, -1), [(0.016, 0.0), (0.030, 0.018), (0.036, 0.040), (0.028, 0.062), (0.012, 0.072), (0.0, 0.074)], 14), "ffe2b0", LAMP, flat=60)
-    vent_seats(k, look)
+    if look["vents"]:
+        vent_seats(k, look)
     if look["yoke"] == "insulators":
         lantern(k, look)
 
@@ -413,10 +415,10 @@ ARM_AT = (0.0, 1.150, -0.085)
 
 def carriage(k, look, up):
     """A block that clamps the ring with four rollers. up: +1 rides above it, -1 hangs below."""
-    k.put(box("block", (0, RING_R + 0.002, up * 0.058), (0.085, 0.050, 0.022)), "77736c", STEEL, bevel=0.008)
+    k.put(box("block", (0, BUILT_R + 0.002, up * 0.058), (0.085, 0.050, 0.022)), "77736c", STEEL, bevel=0.008)
     for x in (-0.055, 0.055):
         for y in (-0.046, 0.046):
-            k.put(body.lathe("roller", (x, RING_R + y, up * 0.040), (0, 0, -up), [(0.0, 0.0), (0.021, 0.0), (0.023, 0.004), (0.017, 0.018), (0.017, 0.030), (0.023, 0.044), (0.021, 0.048), (0.0, 0.048)], 14), look["trim"], BRASS, flat=35)
+            k.put(body.lathe("roller", (x, BUILT_R + y, up * 0.040), (0, 0, -up), [(0.0, 0.0), (0.021, 0.0), (0.023, 0.004), (0.017, 0.018), (0.017, 0.030), (0.023, 0.044), (0.021, 0.048), (0.0, 0.048)], 14), look["trim"], BRASS, flat=35)
 
 
 def hook(look):
@@ -484,7 +486,7 @@ def spark_gun(look):
     """Sable's arc caster: a wound coil behind three glazed skirts, a copper ball between two horns."""
     k = Kit("Gun")
     carriage(k, look, 1)
-    k.put(body.lathe("turntable", (0, RING_R, 0.078), (0, 0, 1), [(0.0, 0.0), (0.066, 0.0), (0.066, 0.014), (0.050, 0.022), (0.0, 0.022)], 24), look["trim"], BRASS, flat=35)
+    k.put(body.lathe("turntable", (0, BUILT_R, 0.078), (0, 0, 1), [(0.0, 0.0), (0.066, 0.0), (0.066, 0.014), (0.050, 0.022), (0.0, 0.022)], 24), look["trim"], BRASS, flat=35)
     for x in (-0.084, 0.084):
         k.put(sheet_plate([(1.090, 0.090), (1.180, 0.090), (1.160, 0.200), (1.110, 0.200)], x, 0.008), look["coat"], PAINT, bevel=0.003)
         k.put(hexbolt((x + math.copysign(0.008, x), 1.135, 0.175), (math.copysign(1, x), 0, 0), 0.020, 0.012), "8d8a83", STEEL)
@@ -574,10 +576,12 @@ def main():
     doors, hinges = hull(look)
     made = [finish(rims(look), []), finish(level(look), []), finish(doors, [])]
     for part, pivot, drop in ((keel(look), KEEL_AT, 0.0), (hook(look), (0, 0, 0), RING_Z), (spark_gun(look), (0, 0, 0), RING_Z), (hook_drum(look), DRUM_AT, RING_Z),
-                              (hook_arm(look), ARM_AT, RING_Z), (claw(look), ARM_AT, RING_Z), *((*vent(look, n), 0.0) for n in range(3))):
+                              (hook_arm(look), ARM_AT, RING_Z), (claw(look), ARM_AT, RING_Z), *((*vent(look, n), 0.0) for n in range(3) if look["vents"])):
         ob = finish(part, [])
-        ob.data.transform(Matrix.Translation(-Vector(pivot)))
-        ob.location = Vector(pivot) + Vector((0, 0, drop))
+        inward = Vector((0, RING_R - BUILT_R if drop else 0.0, 0))
+        on_axis = tuple(pivot) == (0, 0, 0)  # what runs round the ring turns about the ball's middle
+        ob.data.transform(Matrix.Translation((inward if on_axis else Vector()) - Vector(pivot)))
+        ob.location = Vector(pivot) + Vector((0, 0, drop)) + (Vector() if on_axis else inward)
         made.append(ob)
     for name, at in MARKS.items():
         mark = bpy.data.objects.new(name, None)

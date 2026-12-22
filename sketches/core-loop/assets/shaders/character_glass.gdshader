@@ -23,15 +23,17 @@ float scratches(vec2 p, float turn, float seed) {
 
 void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	// Straight ahead there is nothing between the eye and the pilot; the glass shows where it curves away.
+	float curve = smoothstep(0.72, 0.34, facing);
 	vec3 d = texture(detail, UV * vec2(5.0, 1.4)).rgb;
 	vec2 p = vec2(UV.x * 6.28, UV.y * 1.5);
 	float lines = scratches(p, 0.3, 1.0) + scratches(p, 1.2, 5.0) + scratches(p, 2.3, 9.0);
-	float dirt = smoothstep(0.20, 0.0, UV.y + (d.g - 0.5) * 0.16) * 0.55 + smoothstep(0.60, 0.95, d.b) * 0.02;
+	float dirt = smoothstep(0.20, 0.0, UV.y + (d.g - 0.5) * 0.16) * 0.55 + smoothstep(0.60, 0.95, d.b) * 0.02 * curve;
 	float inside = smoothstep(0.32, 0.04, facing);
 	ALPHA = clamp(dirt + inside * 0.62, 0.0, 0.9);
-	ALBEDO = dust * dirt + body * inside * 0.62 + vec3(0.75) * lines * 0.12;
-	ROUGHNESS = 0.035 + 0.22 * smoothstep(0.55, 0.8, d.g) * dirt + lines * 0.2;
-	SPECULAR = 0.35;
+	ALBEDO = dust * dirt + body * inside * 0.62 + vec3(0.75) * lines * 0.12 * curve;
+	ROUGHNESS = 0.035 + 0.22 * smoothstep(0.55, 0.8, d.g) * dirt + lines * 0.2 * curve;
+	SPECULAR = 0.42 * curve;
 	METALLIC = 0.0;
 	PREMUL_ALPHA_FACTOR = 1.0;
 }
