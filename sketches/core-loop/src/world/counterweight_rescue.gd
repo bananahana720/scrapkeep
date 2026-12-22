@@ -60,14 +60,15 @@ var quiet := true
 
 # The chute's slope from the lip backwards, one wedge each, once the skip is home: a curve that takes the
 # ball's fall at the back and lets it out at the lip.
-var chute_deg: Array = [15.0, 35.0, 50.0, 58.0, 62.0, 64.0, 66.0, 68.0, 70.0, 70.0, 70.0, 70.0]
+var chute_deg: Array = [25.0, 40.0, 52.0, 62.0, 68.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0]
 # The share of the travel over which the floor tips up.
 var tip_from := 0.35
 var tip_to := 1.0
 # Fast enough that the skip leaves the ball behind, so the ball lands on a stopped, tipped floor with its whole fall.
 var top_speed := 32.0
 var chute_friction := 1.0
-var chute_absorbs := false
+# The floor takes up the ball's own rebound: a ball that hops off the curve misses it and lands flat on the lip.
+var chute_absorbs := true
 
 var rise := 0.0
 var speed := 0.0
@@ -97,7 +98,7 @@ var _armed := true
 var _going := 0.0
 
 var _frame: AnimatableBody3D
-var _planks: Array[AnimatableBody3D] = []
+var _floor: AnimatableBody3D
 var _gate: AnimatableBody3D
 var _cage: AnimatableBody3D
 var _sill: StaticBody3D
@@ -191,8 +192,8 @@ func sill_body() -> StaticBody3D:
 	return _sill
 
 
-func planks() -> Array[AnimatableBody3D]:
-	return _planks
+func floor_body() -> AnimatableBody3D:
+	return _floor
 
 
 # Both drops and the half turn over the wheel.
@@ -336,12 +337,11 @@ func _pose() -> void:
 	var basis := Basis(_side, Vector3.UP, _forward)
 	var top := skip_top()
 	_frame.global_transform = Transform3D(basis, top)
+	_floor.global_transform = Transform3D(basis, top)
 	var corners := profile()
-	for i in _planks.size():
-		_planks[i].global_transform = Transform3D(basis, top)
-		if corners[-1].y != _tipped:
-			((_planks[i].get_child(0) as CollisionShape3D).shape as ConvexPolygonShape3D).points = wedge(corners[i], corners[i + 1])
-	_tipped = corners[-1].y
+	if corners[-1].y != _tipped:
+		_tipped = corners[-1].y
+		((_floor.get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).set_faces(chute(corners))
 	_gate.global_transform = Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5 * gate_open), top + _forward * SKIP_HALF)
 	_cage.global_transform = Transform3D(Basis(-_side, Vector3.UP, -_forward), cage_base())
 	_door_shape.disabled = spent
@@ -366,14 +366,23 @@ func _shape(body: Node3D, size: Vector3, at: Vector3) -> CollisionShape3D:
 	return shape
 
 
-# One length of the chute, solid down to the skip's floor, so there is no hollow under it to get into.
-# Across, up and along the skip; `front` and `back` are profile corners.
-static func wedge(front: Vector2, back: Vector2) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for x: float in [-PLANK_WIDE * 0.5, PLANK_WIDE * 0.5]:
-		out.append_array([Vector3(x, front.y, front.x), Vector3(x, back.y, back.x),
-			Vector3(x, -FLOOR_THICK, back.x), Vector3(x, -FLOOR_THICK, front.x)])
-	return out
+# The chute as one closed skin, solid down to the skip's floor, so there is no hollow under it to get into and
+# no seam on top for a falling ball to catch on. Across, up and along the skip; `corners` is the profile.
+static func chute(corners: Array[Vector2]) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var half := PLANK_WIDE * 0.5
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+		faces.append_array([a, b, c, a, c, d])
+	for i in corners.size() - 1:
+		var front := corners[i]
+		var back := corners[i + 1]
+		quad.call(Vector3(-half, front.y, front.x), Vector3(half, front.y, front.x), Vector3(half, back.y, back.x), Vector3(-half, back.y, back.x))
+		quad.call(Vector3(-half, -FLOOR_THICK, back.x), Vector3(half, -FLOOR_THICK, back.x), Vector3(half, -FLOOR_THICK, front.x), Vector3(-half, -FLOOR_THICK, front.x))
+		for x: float in [-half, half]:
+			quad.call(Vector3(x, front.y, front.x), Vector3(x, back.y, back.x), Vector3(x, -FLOOR_THICK, back.x), Vector3(x, -FLOOR_THICK, front.x))
+	for end in [corners[0], corners[-1]]:
+		quad.call(Vector3(-half, end.y, end.x), Vector3(-half, -FLOOR_THICK, end.x), Vector3(half, -FLOOR_THICK, end.x), Vector3(half, end.y, end.x))
+	return faces
 
 
 func _build_skip() -> void:
@@ -382,17 +391,17 @@ func _build_skip() -> void:
 	for hand in [-1.0, 1.0]:
 		_shape(_frame, Vector3(0.4, WALL_TOP + FLOOR_THICK, 2.0 * SKIP_HALF - 0.1), Vector3(hand * SKIP_WALL, (WALL_TOP - FLOOR_THICK) * 0.5, 0.0))
 	_shape(_gate, Vector3(GATE_WIDE, GATE_TALL, 0.24), Vector3(0.0, GATE_TALL * 0.5, 0.12))
-	for i in chute_deg.size():
-		var plank := _animated("SkipFloor%d" % i)
-		var steel := PhysicsMaterial.new()
-		steel.friction = chute_friction
-		steel.absorbent = chute_absorbs
-		steel.bounce = 0.25 if chute_absorbs else 0.0
-		plank.physics_material_override = steel
-		var shape := CollisionShape3D.new()
-		shape.shape = ConvexPolygonShape3D.new()
-		plank.add_child(shape)
-		_planks.append(plank)
+	_floor = _animated("SkipFloor")
+	var steel := PhysicsMaterial.new()
+	steel.friction = chute_friction
+	steel.absorbent = chute_absorbs
+	steel.bounce = 0.25 if chute_absorbs else 0.0
+	_floor.physics_material_override = steel
+	var skin := ConcavePolygonShape3D.new()
+	skin.backface_collision = true
+	var shape := CollisionShape3D.new()
+	shape.shape = skin
+	_floor.add_child(shape)
 
 
 # The corners of the iron apron from the bench out to the skip's back edge: nothing to fall down between them.

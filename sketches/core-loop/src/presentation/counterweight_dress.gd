@@ -56,7 +56,7 @@ var _flag: Node3D
 var _wheel: Node3D
 var _ropes: Array[MeshInstance3D] = []
 var _chevrons: MeshInstance3D
-var _wedge_views: Array[MeshInstance3D] = []
+var _grate_view: MeshInstance3D
 var _drawn_tip := -1.0
 var _pilot: Node3D
 var _animator: AnimationPlayer
@@ -145,10 +145,8 @@ func _dress_skip() -> void:
 	var gate := _rig.gate_body()
 	_box(gate, Vector3(Rescue.GATE_WIDE, Rescue.GATE_TALL, 0.24), Vector3(0.0, Rescue.GATE_TALL * 0.5, 0.12), steel)
 	_box(gate, Vector3(Rescue.GATE_WIDE, 0.24, 0.28), Vector3(0.0, Rescue.GATE_TALL - 0.12, 0.12), bright)
-	for plank in _rig.planks():
-		var solid := Look.view(null, steel)
-		plank.add_child(solid)
-		_wedge_views.append(solid)
+	_grate_view = Look.view(null, steel)
+	_rig.floor_body().add_child(_grate_view)
 	# The Warden's chevrons, pointing the way the chute throws.
 	_chevrons = Look.view(null, bright)
 	frame.add_child(_chevrons)
@@ -350,7 +348,7 @@ func _pose() -> void:
 	_wheel.global_transform = Transform3D(Basis(across, Vector3.UP, out) * Basis(Vector3.BACK, -_rig.rise / Rescue.WHEEL_RADIUS + _swing() * 3.0), wheel_at)
 	_flag.rotation.y = 0.0 if MotionPrefs.reduced_motion else (sin(_clock * 2.3) + sin(_clock * 5.1) * 0.3) * FLUTTER
 	_pose_ropes(wheel_at, across, out)
-	_pose_planks()
+	_pose_floor()
 	_pose_pilot()
 
 
@@ -374,13 +372,15 @@ func _pose_ropes(wheel_at: Vector3, across: Vector3, out: Vector3) -> void:
 		_ropes[4 + k].visible = _door_open < 0.5
 
 
-func _pose_planks() -> void:
+func _pose_floor() -> void:
 	var corners := _rig.profile()
 	if corners[-1].y == _drawn_tip:
 		return
 	_drawn_tip = corners[-1].y
-	for i in _wedge_views.size():
-		_wedge_views[i].mesh = Look.skin(_grate(corners[i], corners[i + 1]))
+	var grate := PackedVector3Array()
+	for i in corners.size() - 1:
+		grate.append_array(_grate(corners[i], corners[i + 1]))
+	_grate_view.mesh = Look.skin(grate)
 	var bands := PackedVector3Array()
 	for along: float in CHEVRONS:
 		bands.append_array(Look.stripe(Rescue.SKIP_WALL - 0.5, along, 0.55, -0.35, 8,
