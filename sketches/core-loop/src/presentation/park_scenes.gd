@@ -1,5 +1,7 @@
 extends RefCounted
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+
 # Loads real-size storytelling scenes declared under "scenes" in src/world/park/props/park_<name>.json.
 # Each scene preserves its Hit_<what> pivot child (origin on real hinge, local X axis) so touch/physics
 # code can swing, roll, spin, or snap it without rebuilding meshes, and maps named material slots to
@@ -25,11 +27,20 @@ const LOD_RANGES := [
 
 static var _mat_cache := {}
 static var _scene_cache := {}
+static var _lamp_pool: Node3D = null
+static var _lamps: Array[OmniLight3D] = []
 
 
 static func reset_cache() -> void:
 	_mat_cache.clear()
 	_scene_cache.clear()
+	for l in _lamps:
+		if is_instance_valid(l):
+			l.visible = false
+			l.light_energy = 0.0
+	if _lamp_pool != null and not is_instance_valid(_lamp_pool):
+		_lamp_pool = null
+		_lamps.clear()
 
 
 static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: Callable) -> Array[Node3D]:
@@ -55,6 +66,10 @@ static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: 
 		holder.set_meta("hit_node", String(row.get("hit_node", "")))
 		holder.set_meta("hit_kind", String(row.get("hit_kind", "")))
 		holder.set_meta("hit_axis", String(row.get("hit_axis", "x")))
+		if row.has("needle_full_deg"):
+			holder.set_meta("needle_full_deg", float(row.get("needle_full_deg", 0.0)))
+		if row.has("needle_empty_deg"):
+			holder.set_meta("needle_empty_deg", float(row.get("needle_empty_deg", 165.0)))
 		var added := 0
 		for lod in 3:
 			var suf := "_lod1" if lod == 1 else ("_lod2" if lod == 2 else "")
@@ -70,9 +85,84 @@ static func attach_for_map(parent: Node3D, map_id: String, rows: Array, ground: 
 		if added == 0:
 			holder.free()
 			continue
+		if row.get("lamp") is Dictionary:
+			_attach_lamp(parent, holder, row.get("lamp") as Dictionary)
 		parent.add_child(holder)
 		built.append(holder)
 	return built
+
+
+## Turns a gauge scene's Hit_needle child around its dial normal (hit_axis) from empty (0.0) to full (1.0).
+static func set_needle_level(holder: Node3D, level_01: float) -> bool:
+	var hit_name := String(holder.get_meta("hit_node", ""))
+	if hit_name.is_empty():
+		return false
+	var axis := String(holder.get_meta("hit_axis", "z"))
+	var full_deg := float(holder.get_meta("needle_full_deg", 0.0))
+	var empty_deg := float(holder.get_meta("needle_empty_deg", 165.0))
+	var ang := deg_to_rad(lerpf(empty_deg, full_deg, clampf(level_01, 0.0, 1.0)))
+	var found := false
+	for node: Node3D in holder.find_children(hit_name, "Node3D", true, false):
+		if axis == "x":
+			node.rotation.x = ang
+		elif axis == "y":
+			node.rotation.y = ang
+		else:
+			node.rotation.z = ang
+		found = true
+	return found
+
+
+static func _attach_lamp(pool_parent: Node3D, holder: Node3D, spec: Dictionary) -> void:
+	var at_arr = spec.get("at", [])
+	if not (at_arr is Array) or at_arr.size() < 3:
+		return
+	var pos := Vector3(float(at_arr[0]), float(at_arr[1]), float(at_arr[2]))
+	var col := Color.html(String(spec.get("color", "#ffcf8c")))
+	var bulb := MeshInstance3D.new()
+	bulb.name = "SceneLampBulb"
+	var sm := SphereMesh.new()
+	sm.radius = 0.068
+	sm.height = 0.16
+	sm.radial_segments = 12
+	sm.rings = 8
+	bulb.mesh = sm
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = col.lightened(0.28)
+	bmat.emission_enabled = true
+	bmat.emission = col
+	FlashGuard.set_emission(bmat, 1.0, 2.2)
+	bmat.roughness = 0.35
+	bulb.material_override = bmat
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bulb.position = pos
+	bulb.visibility_range_end = 140.0
+	holder.add_child(bulb)
+	if _lamp_pool == null or not is_instance_valid(_lamp_pool):
+		_lamp_pool = Node3D.new()
+		_lamp_pool.name = "SceneLampPool"
+		_lamps.clear()
+		pool_parent.add_child(_lamp_pool)
+	var light: OmniLight3D = null
+	for cand in _lamps:
+		if is_instance_valid(cand) and not cand.visible:
+			light = cand
+			break
+	if light == null:
+		light = OmniLight3D.new()
+		light.shadow_enabled = false
+		light.omni_attenuation = 1.5
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 60.0
+		light.distance_fade_length = 20.0
+		_lamp_pool.add_child(light)
+		_lamps.append(light)
+	light.name = "SceneLampLight_" + String(holder.get_meta("scene_id", ""))
+	light.position = holder.position + (Basis(Vector3.UP, holder.rotation.y) * (pos + Vector3(0.0, -0.06, 0.0)))
+	light.light_color = col
+	light.light_energy = float(spec.get("energy", 1.8))
+	light.omni_range = float(spec.get("range", 10.5))
+	light.visible = true
 
 
 static func _load_packed(path: String) -> PackedScene:

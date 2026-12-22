@@ -2545,9 +2545,9 @@
   "seed": 11
  },
  "scenes": [
-  {"id": "dam_gate_crew_break", "at": [138, -360], "yaw_deg": -145, "hit_node": "Hit_bell", "hit_kind": "ring", "hit_axis": "x"},
-  {"id": "dam_stoplog_rack", "at": [122, 104], "yaw_deg": 170, "hit_node": "Hit_top_log", "hit_kind": "roll", "hit_axis": "x"},
-  {"id": "dam_gauge_board", "at": [100, -56], "yaw_deg": 160, "hit_node": "Hit_needle", "hit_kind": "spin", "hit_axis": "x"},
+  {"id": "dam_gate_crew_break", "at": [154, -372], "yaw_deg": -65, "hit_node": "Hit_bell", "hit_kind": "ring", "hit_axis": "x"},
+  {"id": "dam_stoplog_rack", "at": [119, 76], "yaw_deg": 172, "hit_node": "Hit_top_log", "hit_kind": "roll", "hit_axis": "x", "lamp": {"at": [-0.68, 2.78, 0.26], "color": "#ffcf8c", "energy": 3.4, "range": 12.0}},
+  {"id": "dam_gauge_board", "at": [-148, 510], "yaw_deg": 86, "hit_node": "Hit_needle", "hit_kind": "spin", "hit_axis": "z", "needle_full_deg": 0.0, "needle_empty_deg": 165.0},
   {"id": "dam_wash_line", "at": [148, 498], "yaw_deg": -168, "hit_node": "Hit_laundry", "hit_kind": "snap", "hit_axis": "x"}
  ],
  "pin": 1313875502

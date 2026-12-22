@@ -457,6 +457,17 @@ def build_stoplog_rack():
     s.append(chamfer_box("hook_blk", (0.14, 0.10, 0.18), (0.36, 0.0, 1.48), (0, 0, 0), 0.004, "scene_red_lead"))
     s.append(cyl("pull_chain", 0.014, 1.92, 6, (0.58, 0.10, 2.00), slot="scene_steel_pipe", bevel=0.001))
 
+    # Hanging caged work lamp at the gantry head (front of I-beam, illuminates logs & trolley; warm bulb attached in park_scenes.gd).
+    lx, ly, lz = -0.68, -0.26, 2.90
+    s.append(chamfer_box("lamp_arm", (0.055, 0.28, 0.055), (lx, -0.14, 3.16), (0, 0, 0), 0.003, "scene_steel_pipe"))
+    s.append(cyl("lamp_drop", 0.022, 0.20, 8, (lx, ly, 3.06), slot="scene_steel_pipe", bevel=0.002))
+    s.append(cyl("lamp_shade", 0.21, 0.08, 14, (lx, ly, 2.95), slot="scene_red_lead", bevel=0.004))
+    s.append(cyl("lamp_rim", 0.12, 0.05, 12, (lx, ly, 2.89), slot="scene_steel_pipe", bevel=0.003))
+    s.append(cyl("lamp_bot", 0.085, 0.04, 10, (lx, ly, 2.66), slot="scene_steel_pipe", bevel=0.002))
+    for k in range(4):
+        ang = k * math.pi * 0.5 + 0.39
+        s.append(cyl("lamp_cage", 0.014, 0.24, 6, (lx + math.cos(ang) * 0.095, ly + math.sin(ang) * 0.095, 2.78), slot="scene_steel_pipe", bevel=0.001))
+
     # Lived-in details: lunch pail on the bunk ledge, leaning broom against right A-frame leg, coiled line
     s.append(chamfer_box("lunch_b", (0.26, 0.15, 0.13), (1.12, -0.68, 0.42), (0, 0, 0.32), 0.004, "scene_red_lead"))
     s.append(chamfer_box("lunch_l", (0.27, 0.16, 0.04), (1.12, -0.68, 0.50), (0, 0, 0.32), 0.004, "scene_wood_sawn"))

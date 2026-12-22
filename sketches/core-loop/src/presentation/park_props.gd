@@ -1785,14 +1785,27 @@ func _take() -> void:
 	var scene_rows: Array = []
 	for srow in pfile.get("scenes", []):
 		if srow is Dictionary:
-			scene_rows.append({
+			var clean := {
 				"id": String(srow.get("id", "")),
 				"at": srow.get("at", []),
 				"yaw_deg": float(srow.get("yaw_deg", 0.0)),
 				"hit_node": String(srow.get("hit_node", "")),
 				"hit_kind": String(srow.get("hit_kind", "")),
 				"hit_axis": String(srow.get("hit_axis", "x")),
-			})
+			}
+			if srow.has("needle_full_deg"):
+				clean["needle_full_deg"] = float(srow.get("needle_full_deg", 0.0))
+			if srow.has("needle_empty_deg"):
+				clean["needle_empty_deg"] = float(srow.get("needle_empty_deg", 165.0))
+			if srow.get("lamp") is Dictionary:
+				var ls: Dictionary = srow.get("lamp")
+				clean["lamp"] = {
+					"at": ls.get("at", []),
+					"color": String(ls.get("color", "#ffcf8c")),
+					"energy": float(ls.get("energy", 1.8)),
+					"range": float(ls.get("range", 10.5)),
+				}
+			scene_rows.append(clean)
 	ParkScenes.attach_for_map(self, map_id, scene_rows, ctx.terrain.ground_callable(stage))
 
 
