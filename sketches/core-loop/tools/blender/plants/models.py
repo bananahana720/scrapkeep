@@ -10,6 +10,7 @@ swaps for its plant shader. Vertex data the shader reads:
         its limb
   color rgb tint times 0.8, a how much sky reaches it
 """
+import functools
 import json
 import math
 import os
@@ -140,20 +141,37 @@ def tint_of(rng, spread=0.1, warm=0.05):
 
 # --- pinyon-juniper -------------------------------------------------------
 
-def juniper(seed, detail):
+# A juniper's living limbs, (azimuth, rise, length, thickness), and its deadwood,
+# (azimuth, rise, where up the trunk it leaves, length).
+UPRIGHT = {"lean": (0.0, 0.0), "stump": 0.0,
+           "leaders": [(0.5, 0.74, 2.5, 0.14), (2.55, 0.46, 2.6, 0.125), (4.35, 0.56, 2.4, 0.115), (5.5, 0.18, 2.0, 0.085),
+                       (1.55, 0.95, 1.8, 0.09)],
+           "snags": [(1.4, 1.2, 1.5, 2.3), (3.5, 0.2, 1.0, 1.2), (0.0, 0.1, 0.7, 0.8)]}
+# Pushed over by years of one wind: everything grows off to the same side.
+LEANING = {"lean": (0.85, 0.2), "stump": 0.0,
+           "leaders": [(0.15, 0.3, 2.7, 0.15), (5.6, 0.5, 2.2, 0.12), (0.95, 0.62, 2.0, 0.11), (0.5, 0.05, 1.7, 0.08)],
+           "snags": [(3.3, 0.55, 1.0, 1.7), (2.6, 0.1, 0.8, 1.0), (4.0, 0.3, 0.9, 0.7)]}
+# Its top snapped off long ago; two low limbs still live.
+BROKEN = {"lean": (-0.18, 0.1), "stump": 1.9,
+          "leaders": [(3.3, 0.16, 2.2, 0.13), (1.0, 0.04, 1.8, 0.11)],
+          "snags": [(0.3, 0.45, 1.0, 1.5), (2.3, 0.05, 0.7, 1.1), (4.6, 1.1, 0.9, 0.9)]}
+
+
+def juniper(seed, detail, form=UPRIGHT):
     rng = random.Random(seed)
     step = Step()
     sides = 22 if detail == 0 else 8
     trunk = [Vector((0.0, -0.22, 0.0))]
     for i in range(1, 8):
         y = i * 0.135
-        trunk.append(Vector((math.sin(y * 4.2) * 0.11 + 0.1 * y, y - 0.05, math.cos(y * 3.3) * 0.08 - 0.08)))
+        lean_x, lean_z = form["lean"]
+        trunk.append(Vector((math.sin(y * 4.2) * 0.11 + (0.1 + lean_x * y) * y, y - 0.05,
+                             math.cos(y * 3.3) * 0.08 - 0.08 + lean_z * y * y)))
     radii = [0.3, 0.27, 0.235, 0.21, 0.19, 0.18, 0.172, 0.165]
     tube(step.bark, trunk, radii, sides, flute=0.2, lobes=5, twist=2.4, flare=0.75, ao=(0.55, 0.85))
     split = trunk[-2]
     wood = []  # (points, phase) of everything that carries needles
-    leaders = [(0.5, 0.74, 2.5, 0.14), (2.55, 0.46, 2.6, 0.125), (4.35, 0.56, 2.4, 0.115), (5.5, 0.18, 2.0, 0.085), (1.55, 0.95, 1.8, 0.09)]
-    for k, (azimuth, rise, length, thick) in enumerate(leaders):
+    for k, (azimuth, rise, length, thick) in enumerate(form["leaders"]):
         d = Vector((math.cos(azimuth) * (1.0 - rise * 0.5), rise, math.sin(azimuth) * (1.0 - rise * 0.5)))
         pts = limb(rng, split + Vector((0, 0.02 * k, 0)), d, length, 9, 0.3, 0.06 if rise < 0.7 else 0.0)
         phase = rng.random()
@@ -172,7 +190,8 @@ def juniper(seed, detail):
                  wind=(0.05, 0.4), phase=sub_phase, ao=(0.62, 0.7))
             wood.append((sub, sub_phase, 0.3))
     # Deadwood: a bleached snag above the crown and two bare arms low down.
-    for azimuth, rise, start, length in ((1.4, 1.2, split + Vector((0, 0.5, 0)), 2.3), (3.5, 0.2, split, 1.2), (0.0, 0.1, split * 0.7, 0.8)):
+    for azimuth, rise, up_trunk, length in form["snags"]:
+        start = split * min(1.0, up_trunk) + Vector((0, max(0.0, up_trunk - 1.0), 0))
         d = Vector((math.cos(azimuth), rise, math.sin(azimuth)))
         pts = limb(rng, start, d, length, 7, 0.6, 0.13)
         grey = (1.25, 1.23, 1.19)
@@ -183,7 +202,16 @@ def juniper(seed, detail):
             twig = limb(rng, at, ahead + jitter(rng, 0.9), rng.uniform(0.25, 0.5), 4, 0.4, 0.03)
             tube(step.bark, twig, [0.016, 0.012, 0.009, 0.006, 0.003], 5 if detail == 0 else 3, tint=grey, wind=(0.02, 0.1))
 
-    crown = Vector((0.15, 1.75, 0.0))
+    if form["stump"] > 0.0:
+        # The snapped trunk: still thick where it ends, bleached, torn into splinters.
+        pts = limb(rng, split, Vector((0.12, 1.0, -0.08)), form["stump"], 6, 0.2, 0.0)
+        tube(step.bark, pts, [0.2, 0.19, 0.175, 0.165, 0.155, 0.14, 0.12], sides, tint=(1.18, 1.14, 1.08), flute=0.3, lobes=5,
+             twist=2.0, ao=(0.75, 0.95))
+        for k in range(5):
+            around = Vector((math.cos(k * 1.4), 0.0, math.sin(k * 1.4))) * 0.06
+            splinter = limb(rng, pts[-1] + around, around * 2.0 + UP, rng.uniform(0.14, 0.5), 3, 0.3, 0.0)
+            tube(step.bark, splinter, [0.05, 0.03, 0.015, 0.003], 4, tint=(1.3, 1.25, 1.16))
+    crown = Vector((0.15 + form["lean"][0] * 1.3, 1.75, form["lean"][1] * 1.3))
     reach = Vector((2.7, 1.6, 2.6))
     clumps = []
     for pts, phase, start in wood:
@@ -540,6 +568,8 @@ def write_glb(path, steps):
 
 PLANTS = {
     "w1_juniper_a": (juniper, 11, 2),
+    "w1_juniper_b": (functools.partial(juniper, form=LEANING), 31, 2),
+    "w1_juniper_c": (functools.partial(juniper, form=BROKEN), 47, 2),
     "w1_sagebrush_a": (sagebrush, 23, 2),
     "w1_bunchgrass_a": (bunchgrass, 37, 3),
     "w1_cottonwood_a": (cottonwood, 53, 2),
