@@ -1,6 +1,7 @@
 extends Node3D
 
 # The lamps count from the gallery down to the last shift on the floor.
+const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const WARN := 1.2
@@ -30,7 +31,10 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 	_glow.emission = WARM
 	_glow.emission_energy_multiplier = 1.0
 	_metal.albedo_color = IRON
+	Palette.fade_scenery(_glow)
+	Palette.fade_scenery(_metal)
 	plate = _disc(8.5, 0.45, _metal)
+	plate.position.y = 0.22
 	for i in 16:
 		var angle := TAU * i / 16
 		var ray := Vector3(sin(angle), 0, cos(angle))
@@ -44,10 +48,8 @@ func build(centre: Vector3, ways: Array, terrain) -> void:
 			_bar(p, Vector3(0.55, 0.35, 2.6), _metal).rotation.y = angle
 			if rung > 0:
 				_bar(p + Vector3.UP * 0.5, Vector3(0.5, 0.65, 0.5), _glow)
-	var wet := StandardMaterial3D.new()
-	wet.albedo_color = Color(0.06, 0.54, 0.79, 0.22)
-	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wet.roughness = 0.17
+	var wet := Palette.water(Color(0.06, 0.54, 0.79))
+	wet.albedo_color.a = 0.29
 	water = _disc(39.5, 0.06, wet)
 	water.position.y = 19.6
 	level = water.position.y

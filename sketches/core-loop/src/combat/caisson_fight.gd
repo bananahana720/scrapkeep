@@ -2,7 +2,6 @@ extends RefCounted
 
 const Rig := preload("res://src/combat/caisson_rig.gd")
 
-
 const KNOCK_REACH := 9.5
 const ANSWER := 0.65
 const ECHO := 0.36
@@ -12,6 +11,7 @@ const HELP := 20.0
 const TOUCH := 7.5
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
+const SLOW_RIDE := 9.0
 
 var ways := []
 var rig: Rig
@@ -60,6 +60,8 @@ func warning() -> bool:
 func job() -> String:
 	if not _called:
 		return ""
+	if riding >= 0 and _age >= SLOW_RIDE:
+		return "boost_tube"
 	if riding >= 0 or flying >= 0:
 		return "ram_warden"
 	return "ride_tube" if lit >= 0 else "knock_caisson"
