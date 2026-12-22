@@ -106,14 +106,16 @@ static func row(theme: String) -> Dictionary:
 	return (stand_in if not stand_in.is_empty() else ROWS).get(theme, {})
 
 
-static func own_db(form: Dictionary, section: String, stem: String) -> float:
-	return float((form.get("own", {}) as Dictionary).get(section, {}).get(stem, 0.0))
+# resumed: the band comes back into a running fight, so its pivot is as loud as the fight itself.
+static func own_db(form: Dictionary, section: String, stem: String, resumed := false) -> float:
+	var level_of := "build" if resumed and section == "pivot" else section
+	return float((form.get("own", {}) as Dictionary).get(level_of, {}).get(stem, 0.0))
 
 
 # The band's own swells as a section opens. The build has them only as the fight's entrance, never
-# when it comes back after a drop or a breath.
-static func swells(form: Dictionary, section: String, after: String) -> Dictionary:
-	if section == "build" and after != "pivot":
+# when it comes back after a drop, a breath or an ultimate.
+static func swells(form: Dictionary, section: String, after: String, resumed := false) -> Dictionary:
+	if (section == "build" and after != "pivot") or (resumed and section in ["pivot", "build"]):
 		return {}
 	return (form.get("swells", {}) as Dictionary).get(section, {})
 

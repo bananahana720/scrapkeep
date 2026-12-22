@@ -18,6 +18,7 @@ func _initialize() -> void:
 		AceStub.install()
 	_dam()
 	_every_park()
+	_back_in_fight()
 	_guests()
 	_breath()
 	WardenMusic.reset_for_tests()
@@ -101,6 +102,22 @@ func _dam() -> void:
 	_to(band, 3.0)
 	t.check("and its drums come after", is_equal_approx(_loud(band, "drums"), 1.0), "%.2f" % _loud(band, "drums"))
 	t.eq("no voice ran out", band.misses, 0)
+
+
+# An ultimate takes the music in the middle of a fight. The band comes back at the fight's level.
+func _back_in_fight() -> void:
+	WardenMusic.reset_for_tests()
+	for park in ["spillway", "highdraft"]:
+		var band := Ace.new("res://assets/music_ace/%s/manifest.json" % park)
+		band.native_mode = true
+		band.start_level(0, true, false, true)
+		for part in ["pivot", "build"]:
+			_to(band, 0.6)
+			t.check("%s comes back into a running fight without an entrance: %s" % [park, part], band.section == part and _loud(band, "other") > 0.5 and _loud(band, "other") < 0.65 and _loud(band, "drums") > 0.5, "%s other %.2f drums %.2f" % [band.section, _loud(band, "other"), _loud(band, "drums")])
+			_to(band, 0.6)
+		band.start_level(band.clock, true)
+		_to(band, 0.6)
+		t.check(park + " has its entrance again in the next fight", _loud(band, "drums") < 0.3, "%.2f" % _loud(band, "drums"))
 
 
 # Six parks, one shape: a quiet start, a fight with room above it, a breath with the park's tune

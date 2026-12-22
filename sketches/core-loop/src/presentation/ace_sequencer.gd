@@ -108,6 +108,8 @@ var manifest_source := ""
 var form := {}
 var guest_clips := {}
 var guests_opened := 0
+# The band comes back into a fight that already runs: no second entrance.
+var resumed := false
 var clips := {}
 var sections := {}
 var streams := {}
@@ -343,7 +345,8 @@ func sound_from() -> int:
 
 # A flat pack starts on its loop body, past its written build; with_build plays the build once
 # first.
-func start_level(at: int, fight := false, with_build := false) -> void:
+func start_level(at: int, fight := false, with_build := false, back_in_fight := false) -> void:
+	resumed = back_in_fight
 	var faded := _cancel_pending(STOP_RAMP)
 	actions.clear()
 	var earliest := clock
@@ -664,6 +667,7 @@ func commit_warden() -> void:
 	if flat or mode != "level":
 		return
 	mode = "warden"
+	resumed = false
 	_cancel_pending(GAP_RAMP, true)
 	_schedule("pivot", _landing("pivot", false))
 
@@ -1301,7 +1305,7 @@ func _schedule(name: String, at: int, join_from_edge := false, past_build := fal
 	var guests := _open_guests(name, clip, entry, at, begin, ramp)
 	var gains := _profile(name)
 	if guests.is_empty() or row["profile"] != "breath":
-		var swells := WardenMusic.swells(form, name, section)
+		var swells := WardenMusic.swells(form, name, section, resumed)
 		for stem in stems:
 			var v := _open(clip, stem, entry - (at - begin), gains[stem], ramp, name)
 			if swells.has(stem):
@@ -1458,7 +1462,7 @@ func _gain_of(stem_row: Dictionary, stem := "", at := "") -> float:
 	elif stem != "" and STEM_BALANCE_DB.has(theme):
 		db += float((STEM_BALANCE_DB[theme] as Dictionary).get(stem, 0.0))
 	elif not form.is_empty():
-		db += WardenMusic.own_db(form, section if at == "" else at, stem)
+		db += WardenMusic.own_db(form, section if at == "" else at, stem, resumed)
 		if db <= silent:
 			return 0.0
 	return db_to_linear(db) * parameter_gain(stem, at) * trim_of(stem, at)
