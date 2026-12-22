@@ -304,6 +304,13 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 				_add(out, id, "needles", "needles require a lightning event and a list of ground positions")
 			else:
 				has_needles = true
+	if landmark.get("warden") is Dictionary and landmark.warden.has("strike_relay"):
+		var hand: Dictionary = landmark.warden
+		var path = hand.get("path")
+		if not hand.strike_relay is bool or (hand.strike_relay and (not has_needles or hand.get("mounting") != "spires" \
+				or not hand.get("harpoon_anchor", false) or not path is Array or path.size() != 3 \
+				or not path.all(func(point): return _is_vec(point, 3)) or path[0] != hand.get("anchor"))):
+			_add(out, "landmark", "strike_relay", "a lightning relay needs needles and three perches starting at the anchor")
 	for id in homes:
 		_home_row(out, id, homes[id], rows, ctx)
 	for id in contraptions:

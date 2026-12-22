@@ -87,6 +87,7 @@
   "warden": {
    "family": "mind",
    "mounting": "spires",
+   "strike_relay": true,
    "harpoon_anchor": true,
    "anchor": [
     0,

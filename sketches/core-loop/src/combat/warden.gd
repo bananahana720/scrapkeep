@@ -1227,7 +1227,31 @@ func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
 
-func _apply_posture(result: Dictionary) -> void:
+# Use the normal stagger, chunk and death hooks. In flight the charge stays
+# on the hand until it has finished falling.
+func receive_strike() -> bool:
+	if not spec.get("strike_relay", false) or staggered() or chunks_left() == 0:
+		return false
+	_apply_posture({"gain": BossPosture.FULL}, true)
+	if not staggered():
+		return false
+	if mount_driver.phase != "knocked":
+		finish_strike()
+	return true
+
+
+func finish_strike() -> void:
+	if not spec.get("strike_relay", false) or not staggered():
+		return
+	var amount := hp - max_hp * (chunks_left() - 1) / BossPosture.CHUNKS
+	_apply_posture({"shatter": true, "take": 1, "dealt": amount}, true)
+	take_damage(amount)
+
+
+func _apply_posture(result: Dictionary, strike := false) -> void:
+	if not strike and spec.get("strike_relay", false):
+		# A ram can scratch the shell. Only the machine opens it.
+		result = {"glance": true, "gain": clampf(BossPosture.HOLD_CAP - posture(), 0.0, minf(2.0, result.get("gain", 0.0)))}
 	if spec.get("weak_judge_all", false) and _judged == 0 and not _posture.staggered:
 		var weak_judge = spec.get("weak_judge")
 		if weak_judge is Callable and weak_judge.is_valid():

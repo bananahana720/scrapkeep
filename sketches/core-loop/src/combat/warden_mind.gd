@@ -52,6 +52,8 @@ var _to := Vector3.ZERO
 var _target_perch := 0
 var _offset := Vector3.ZERO
 var _room := LENS_DROP
+var _waiting := false
+var _relay := false
 
 
 func mount_offset(warden, clock: float) -> Vector3:
@@ -69,7 +71,16 @@ func mount_offset(warden, clock: float) -> Vector3:
 	return _offset
 
 
-func charge_allowed(_warden) -> bool:
+func start_relay(warden) -> void:
+	if not _ready:
+		_read(warden)
+	_waiting = false
+	perch_clock = 0.0
+
+
+func charge_allowed(warden) -> bool:
+	if _relay:
+		return not _waiting and phase == "perched" and perch_clock + warden.pulse_telegraph(warden.stage) + 0.05 < _cycle
 	return _mounting != "spires" or phase == "perched"
 
 
@@ -124,6 +135,8 @@ func _read(warden) -> void:
 	_mounting = String(warden.mounting)
 	_cycle = float(warden.ADAPT_CYCLE)
 	var spec: Dictionary = warden.spec if warden.spec is Dictionary else {}
+	_relay = spec.get("strike_relay", false)
+	_waiting = _relay
 	var path = spec.get("path", [])
 	var first = null
 	if path is Array and path.size() >= 2:
@@ -198,13 +211,17 @@ func _knuckles(warden, lift: float) -> void:
 
 
 func _spires(warden, delta: float) -> Vector3:
+	if _waiting:
+		return perch_offsets[perch]
 	var staggered: bool = warden.staggered()
 	if not staggered and (phase == "perched" or phase == "flight"):
 		perch_clock += delta
 	match phase:
 		"perched":
-			if perch_clock >= _cycle and not _charging and not staggered:
-				var to := (perch + 1) % perch_offsets.size()
+			if perch_clock + 0.000001 >= _cycle and not _charging and not staggered:
+				# The broken hand doubles back for the second delivery.
+				var reverse: bool = _relay and warden.chunks_left() == 3
+				var to := posmod(perch + (-1 if reverse else 1), perch_offsets.size())
 				took_off.emit(perch, to)
 				_target_perch = to
 				perch_clock = 0.0

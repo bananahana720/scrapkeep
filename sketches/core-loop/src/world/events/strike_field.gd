@@ -1,5 +1,6 @@
 extends Node3D
 
+const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -18,6 +19,7 @@ const RAM_SPEED := 10.0
 
 var _standing := {}
 var _falling: Array[Dictionary] = []
+var relay: Relay
 var carry: Strike
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
@@ -43,6 +45,7 @@ func setup(world, needles: Array, jars := []) -> void:
 	if _machines != null:
 		_machines.bind_strike(carry)
 	var events = world.ctx.events
+	events.warden_engaged.connect(_engage)
 	events.enemy_struck.connect(_contact)
 	events.player_died.connect(release)
 	events.boss_arena_entered.connect(release)
@@ -77,7 +80,27 @@ func _add_jar(pieces, at: Vector3) -> void:
 		"at": at, "size": Vector3(2, 4, 2), "visual": shell})
 
 
+func _engage(stage: int) -> void:
+	var hand = _world.ctx.flow.warden
+	if not is_physics_processing() or not is_instance_valid(hand) or not hand.spec.get("strike_relay", false):
+		return
+	relay = Relay.new()
+	add_child(relay)
+	relay.bolt.connect(_relay_bolt)
+	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
+	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
+
+
+func _relay_bolt(from: Vector3, to: Vector3) -> void:
+	_arc(from, to)
+	_crack(to)
+
+
 func release() -> void:
+	if relay != null:
+		relay.restore()
+		relay.queue_free()
+		relay = null
 	carry.reset()
 	arcs.clear()
 	_pending = Vector3.INF
@@ -99,6 +122,13 @@ func _physics_process(delta: float) -> void:
 	if _pending.is_finite():
 		_discharge()
 	_lower_rails(delta, ball)
+	if relay != null:
+		if carry.tick_fuse(delta):
+			_miss(ctx, ball)
+		else:
+			relay.step(delta, ball)
+			_sound(ball)
+		return
 	var rod := carry.needle()
 	var live := carry.live()
 	var held := carry.seconds_left() > 0.0
@@ -173,6 +203,8 @@ func _miss(ctx, ball: Vector3) -> void:
 # enemy_struck precedes the ram's own damage. Reserve the charge once,
 # then resolve outside that transaction, even if the first target died.
 func _contact(enemy: Node3D, kind: String, _force: float) -> void:
+	if relay != null and enemy == _world.ctx.flow.warden:
+		return
 	if kind in ["ram", "stomp", "slam"] and carry.spend():
 		_pending = enemy.global_position
 		_jar = false

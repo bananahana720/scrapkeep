@@ -73,16 +73,29 @@ func spend() -> bool:
 	return true
 
 
+# The hand selects the source during the summit fight. A hop never
+# replaces a charge already riding on the ball.
+func mark_perch(point: Vector3) -> void:
+	_needle = point if _left == 0.0 else Vector3.INF
+	_age = HUM_S
+
+
+func tick_fuse(delta: float) -> bool:
+	if _left <= 0.0:
+		return false
+	_left -= delta
+	if _left > CLOCK_EPS:
+		return false
+	_left = 0.0
+	_retry = true
+	return true
+
+
 # True only on the tick the fuse runs out. Pickup measures to the shaft,
 # so a glider and a roller can take the very same strike.
 func step(delta: float, ball: Vector3, velocity: Vector3) -> bool:
 	if _left > 0.0:
-		_left -= delta
-		if _left <= CLOCK_EPS:
-			_left = 0.0
-			_retry = true
-			return true
-		return false
+		return tick_fuse(delta)
 	_dry += delta
 	if not _needle.is_finite():
 		_needle = StormSeek.ahead(_needles, ball, velocity, _retry)
