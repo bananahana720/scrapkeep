@@ -67,7 +67,7 @@ func _initialize() -> void:
 	var caught: bool = victim != "" and after.has(PLANT_ID) and not after[PLANT_ID].own and after_short.size() == short.size() + 1
 	var blip := int(0.12 * SfxBank.RATE)
 	# The default key has baked WAVs. Transpose to exercise the recipes even if their trim entries remain.
-	for id in ["lounge_flip", "lap_done_beeps"]:
+	for id in ["lounge_flip", "lap_done_beeps", "valve_womp_hiss"]:
 		var frames := SfxBank.samples_at(id, Harmony.STEP, 1).size()
 		_t.check("%s synthesizes more than the fallback blip" % id, frames > blip, str(frames))
 	var real_ok := true
