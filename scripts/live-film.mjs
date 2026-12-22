@@ -1,23 +1,35 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, closeSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  closeSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { copySave, savePath, userDir, launch } from "./lib/play-runtime.mjs";
 import { checkRenderLog } from "./lib/render-errors.mjs";
 import { privateSink } from "./lib/film-sink.mjs";
+import { STALL_SECONDS, stallWatch } from "./lib/film-stall.mjs";
 import { CORES, enterQueue } from "./lib/queue.mjs";
 
 function gamescopeNode(pid, env) {
-  const dump = JSON.parse(execFileSync("pw-dump", ["-N"], { env, maxBuffer: 1 << 28 }));
+  const dump = JSON.parse(
+    execFileSync("pw-dump", ["-N"], { env, maxBuffer: 1 << 28 }),
+  );
   const clients = new Set(
     dump
       .filter(
         (d) =>
           d.type?.endsWith(":Client") &&
           Number(
-            d.info?.props?.["pipewire.sec.pid"] ?? d.info?.props?.["application.process.id"],
+            d.info?.props?.["pipewire.sec.pid"] ??
+              d.info?.props?.["application.process.id"],
           ) === pid,
       )
       .map((d) => d.id),
@@ -86,6 +98,7 @@ async function record([folder, seconds, ...rest]) {
     console.log(`node scripts/live-film.mjs <new folder> <seconds> [--smooth] [--save=folder] [--size=1920x1080] [--fps=60] [--self-play ...]
 Live Linux recording includes loading and hitches. Needs gamescope, PipeWire, pactl, GStreamer with nvh264enc, ffmpeg and ffprobe.
 Use --self-play --self-play-keys=1 --self-play-eyes=1 to play from the title. The time limit includes menus.
+A recorder that takes no new picture for ${STALL_SECONDS} s ends the film with an error.
 Read motion.txt before judging motion. Any 30 s play window under 50 new pictures/s marks the MKV unfit.
 Smooth uses the bot, counts seconds in play, and writes 60 fps Ogg video with sound. Loading times and hitches are not real.
   node scripts/live-film.mjs artifacts/local/live 180 --save=stage1
@@ -100,14 +113,19 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   )
     throw new Error("Expected Linux and a positive duration");
   const opts = Object.fromEntries(
-    rest.filter((a) => /^--(size|fps|save)=/.test(a)).map((a) => a.slice(2).split("=")),
+    rest
+      .filter((a) => /^--(size|fps|save)=/.test(a))
+      .map((a) => a.slice(2).split("=")),
   );
-  const game = rest.filter((a) => a !== "--smooth" && !/^--(size|fps|save)=/.test(a));
+  const game = rest.filter(
+    (a) => a !== "--smooth" && !/^--(size|fps|save)=/.test(a),
+  );
   if (game.includes("--save")) throw new Error("Use --save=folder");
   const fps = Number(opts.fps ?? 60);
   if (!Number.isSafeInteger(fps) || fps <= 0) throw new Error("Invalid fps");
   const src = opts.save && savePath(opts.save);
-  if (src && !existsSync(path.join(src, "run.json"))) throw new Error("Missing run.json in " + src);
+  if (src && !existsSync(path.join(src, "run.json")))
+    throw new Error("Missing run.json in " + src);
   await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "film" });
   const out = path.resolve(folder);
   mkdirSync(path.dirname(out), { recursive: true });
@@ -116,7 +134,11 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   if (smooth || opts.save) {
     if (!game.includes("--self-play")) game.push("--self-play");
     for (const setting of ["keys=1", "eyes=1", "until=win"]) {
-      if (!game.some((arg) => arg.startsWith("--self-play-" + setting.split("=")[0] + "=")))
+      if (
+        !game.some((arg) =>
+          arg.startsWith("--self-play-" + setting.split("=")[0] + "="),
+        )
+      )
         game.push("--self-play-" + setting);
     }
   }
@@ -150,7 +172,8 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
   game.push("--film-timeline=0");
   const env = {
     ...process.env,
-    XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR || "/run/user/" + process.getuid(),
+    XDG_RUNTIME_DIR:
+      process.env.XDG_RUNTIME_DIR || "/run/user/" + process.getuid(),
   };
   let reason = "";
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
@@ -178,7 +201,8 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       node = gamescopeNode(child.pid, env);
     }
     if (failed) throw failed;
-    if (!node) throw new Error(reason || "Could not find the gamescope PipeWire node");
+    if (!node)
+      throw new Error(reason || "Could not find the gamescope PipeWire node");
     const log = openSync(logPath, "a");
     started = Date.now() / 1000;
     recorder = spawn("gst-launch-1.0", pipeline(node, sink.name, film, fps), {
@@ -192,14 +216,25 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       failed = e;
     });
     const deadline = Date.now() + seconds * 1000;
+    const stalled = stallWatch(fps);
     let ending;
     while (!stopped() && Date.now() < deadline) {
       if (recorder.exitCode !== null || recorder.signalCode)
         throw new Error("Recorder exited early. See " + logPath);
+      const text = readFileSync(logPath, "utf8");
+      const now = Date.now() / 1000;
+      if (stalled(now, text)) {
+        failed = new Error(
+          `The recorder took no new picture for ${STALL_SECONDS} s, so the film ends at ${(now - started).toFixed(0)} s. The game was still running.`,
+        );
+        appendFileSync(logPath, "live-film: " + failed.message + "\n");
+        reason = "recorder stalled";
+        break;
+      }
       if (
         !ending &&
         game.includes("--self-play") &&
-        /self-play: (run won|run ended|stalled|menus stalled)/.test(readFileSync(logPath, "utf8"))
+        /self-play: (run won|run ended|stalled|menus stalled)/.test(text)
       )
         ending = Date.now() + 75000;
       if (ending && Date.now() >= ending) {
@@ -220,7 +255,8 @@ Omit --save in smooth mode for a fresh run. Save names come from agent-play reac
       if (existsSync(logPath)) checkRenderLog(logPath);
     }
   }
-  if (recorder.exitCode !== 0) throw new Error("Film did not finalize. See " + logPath);
+  if (recorder.exitCode !== 0)
+    throw new Error("Film did not finalize. See " + logPath);
   writeFileSync(path.join(out, "done.txt"), (reason || "time limit") + "\n");
   const { reportMotion } = await import("./lib/film-motion.mjs");
   await reportMotion(film, logPath, started, fps);
