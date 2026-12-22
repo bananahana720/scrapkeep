@@ -48,10 +48,15 @@ static func lanes() -> int:
 
 
 static func request(path: String, type_hint := "", cache_mode := ResourceLoader.CACHE_MODE_REUSE) -> void:
-	if _asks.has(path):
-		_asks[path].askers += 1
-		return
-	_asks[path] = Ask.new(type_hint, cache_mode)
+	var ask: Ask = _asks.get(path)
+	if ask == null:
+		_asks[path] = Ask.new(type_hint, cache_mode)
+	else:
+		ask.askers += 1
+		# A failed load is tried again: an asker that never releases it would block the path for good.
+		if ask.status != ResourceLoader.THREAD_LOAD_FAILED:
+			return
+		ask.status = ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	_waiting.append(path)
 	_watch()
 	_start_next()
@@ -87,6 +92,24 @@ static func drop(path: String) -> void:
 		else:
 			_waiting.erase(path)
 	_leave(path)
+
+
+# take and drop release one ask, whoever calls them. An owner that may not be the only one to ask
+# for a path keeps its asks in claims, so it never releases another's.
+static func claim(claims: Dictionary, path: String) -> void:
+	if not claims.has(path):
+		claims[path] = true
+		request(path)
+
+
+static func take_claimed(claims: Dictionary, path: String) -> Resource:
+	return take(path) if claims.erase(path) else null
+
+
+static func drop_claims(claims: Dictionary) -> void:
+	for path: String in claims:
+		drop(path)
+	claims.clear()
 
 
 # Ends the running loads and forgets the waiting ones: the engine aborts when it quits mid-load.

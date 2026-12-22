@@ -41,7 +41,7 @@ const BANKS := [
 ]
 
 
-static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: Node, gusts := PackedVector3Array()) -> ShaderMaterial:
+static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: Node, gusts := PackedVector3Array(), high_banks := true) -> ShaderMaterial:
 	if formations != null:
 		var rock := ShaderMaterial.new()
 		rock.shader = SANDSTONE
@@ -76,7 +76,7 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 	cloud.set_shader_parameter("shadow", light.shadow)
 	cloud.set_shader_parameter("flight_line", light.get("flight_line", Vector4.ZERO))
 	cloud.set_shader_parameter("bend", light.get("bend", Vector3.ZERO))
-	_banks(parent, cloud, light, gusts)
+	_banks(parent, cloud, light, gusts, BANKS if high_banks else [])
 	return cloud
 
 
@@ -222,10 +222,10 @@ static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material
 		view.set_meta("placements", placements)
 
 
-static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:
+static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array, high: Array) -> void:
 	var drop_y := float(light.get("mist_y_shift", 0.0))
 	var rows := []
-	for r in _lowered(BANKS, float(light.get("lower_m", 0.0))):
+	for r in _lowered(high, float(light.get("lower_m", 0.0))):
 		if drop_y != 0.0:
 			rows.append([r[0] + Vector3(0.0, drop_y, 0.0), r[1], r[2], r[3]])
 		else:
@@ -238,7 +238,7 @@ static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts:
 		veil = rows.size()
 		rows.append([run[0].lerp(run[1], 0.5), 125, 1, 0.97])
 	var first_pool := rows.size()
-	rows.append_array(light.get("banks", []))
+	rows.append_array(light.get("banks", []) if light.get("pools", true) else [])
 	var first_shelf := rows.size()
 	var wisps: Array = light.get("wisps", []).duplicate()
 	# A shoulder below the lip, a broken upper collar and spindrift at
@@ -247,10 +247,11 @@ static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts:
 		var lip: Vector3 = ledge[0]
 		var across: float = ledge[1]
 		var fall: float = ledge[2]
-		var foot := lip + Vector3(across, -fall, 0)
-		rows.append([foot, 1.75 * absf(across), fall * 0.76, 0.85])
-		rows.append([foot + Vector3(-0.21 * across, fall * 0.62, -11), 1.32 * absf(across), fall * 0.29, 0.71])
-		rows.append([lip + Vector3(-across * 0.86, -fall * 0.61, 22), 1.54 * absf(across), fall * 0.85, 0.86])
+		if light.get("pools", true):
+			var foot := lip + Vector3(across, -fall, 0)
+			rows.append([foot, 1.75 * absf(across), fall * 0.76, 0.85])
+			rows.append([foot + Vector3(-0.21 * across, fall * 0.62, -11), 1.32 * absf(across), fall * 0.29, 0.71])
+			rows.append([lip + Vector3(-across * 0.86, -fall * 0.61, 22), 1.54 * absf(across), fall * 0.85, 0.86])
 		wisps.append([lip + Vector3(0, 3, 0), 32, 1.82, 0.73])
 		wisps.append([lip + Vector3(across * 0.61, -fall * 0.24, 5), 35, 2.4, 0.67])
 	for point in gusts:

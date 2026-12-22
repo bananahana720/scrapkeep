@@ -825,6 +825,18 @@
    }
   },
   {
+   "id": "far_high_wide_7",
+   "path": "res://assets/far/high/wide_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
    "id": "far_hole_collar_0",
    "path": "res://assets/far/hole/collar_0.glb",
    "class": "landform",
@@ -1631,6 +1643,382 @@
    }
   },
   {
+   "id": "far_pillars_blade.webp",
+   "path": "res://assets/far/pillars/blade.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_blade_0",
+   "path": "res://assets/far/pillars/blade_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_blade_1",
+   "path": "res://assets/far/pillars/blade_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_blade_2",
+   "path": "res://assets/far/pillars/blade_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle.webp",
+   "path": "res://assets/far/pillars/needle.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_needle_0",
+   "path": "res://assets/far/pillars/needle_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle_1",
+   "path": "res://assets/far/pillars/needle_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_needle_2",
+   "path": "res://assets/far/pillars/needle_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps.webp",
+   "path": "res://assets/far/pillars/steps.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_steps_0",
+   "path": "res://assets/far/pillars/steps_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps_1",
+   "path": "res://assets/far/pillars/steps_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_steps_2",
+   "path": "res://assets/far/pillars/steps_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub.webp",
+   "path": "res://assets/far/pillars/stub.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_stub_0",
+   "path": "res://assets/far/pillars/stub_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub_1",
+   "path": "res://assets/far/pillars/stub_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_stub_2",
+   "path": "res://assets/far/pillars/stub_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table.webp",
+   "path": "res://assets/far/pillars/table.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_table_0",
+   "path": "res://assets/far/pillars/table_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table_1",
+   "path": "res://assets/far/pillars/table_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_table_2",
+   "path": "res://assets/far/pillars/table_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower.webp",
+   "path": "res://assets/far/pillars/tower.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_tower_0",
+   "path": "res://assets/far/pillars/tower_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower_1",
+   "path": "res://assets/far/pillars/tower_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_tower_2",
+   "path": "res://assets/far/pillars/tower_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins.webp",
+   "path": "res://assets/far/pillars/twins.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_twins_0",
+   "path": "res://assets/far/pillars/twins_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins_1",
+   "path": "res://assets/far/pillars/twins_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_twins_2",
+   "path": "res://assets/far/pillars/twins_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall.webp",
+   "path": "res://assets/far/pillars/wall.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: distances to the surface, 256 layers of height in one grey picture."
+   }
+  },
+  {
+   "id": "far_pillars_wall_0",
+   "path": "res://assets/far/pillars/wall_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall_1",
+   "path": "res://assets/far/pillars/wall_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
+   "id": "far_pillars_wall_2",
+   "path": "res://assets/far/pillars/wall_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
+    "recipe": "python tools/far_pillar.py: stone and cliff pines, one of three levels of detail."
+   }
+  },
+  {
    "id": "far_plateau_near_0",
    "path": "res://assets/far/plateau/near_0.glb",
    "class": "landform",
@@ -2356,6 +2744,18 @@
     "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_towers_0",
+   "path": "res://assets/far/towers_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original dead clock towers of cut stone made in tools/far_tower.py",
+    "recipe": "python tools/far_tower.py."
    }
   },
   {
@@ -48085,6 +48485,156 @@
    "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
   },
   {
+   "id": "bridge_lean_left",
+   "path": "res://assets/models/world_one/bridge_lean_left.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, left 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [
+     8.0,
+     23.0,
+     4.9
+    ],
+    "note": "Left 8 m section of the 24 m leaning timber bridge frame (8 x 23 x 2.4 m core plus overhanging torn deck +1.3/-1.2 m). Torn on -X and bottom post splinters with pale fresh wood; flush at +X."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_left_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_left_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_left)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD1 of bridge_lean_left (1,248 tris)."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_left_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_left_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_left)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD2 of bridge_lean_left (528 tris)."
+   }
+  },
+  {
+   "id": "bridge_lean_middle",
+   "path": "res://assets/models/world_one/bridge_lean_middle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, middle 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [
+     8.0,
+     23.0,
+     4.9
+    ],
+    "note": "Middle 8 m section of the 24 m leaning timber bridge frame. Flush on both -X and +X seams; bottom post splinters with pale fresh wood."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_middle_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_middle_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_middle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD1 of bridge_lean_middle (912 tris)."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_middle_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_middle_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_middle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD2 of bridge_lean_middle (516 tris)."
+   }
+  },
+  {
+   "id": "bridge_lean_right",
+   "path": "res://assets/models/world_one/bridge_lean_right.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (World 1 Flume leaning torn timber bridge, right 8 m section)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "solid_box": [
+     8.0,
+     23.0,
+     4.9
+    ],
+    "note": "Right 8 m section of the 24 m leaning timber bridge frame. Flush at -X seam; torn on +X and bottom post splinters with pale fresh wood."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical posts), timber_beam (horizontal rails/deck), and sluice_iron (gussets/bolts) draws so wood grain follows beam length."
+  },
+  {
+   "id": "bridge_lean_right_lod1",
+   "path": "res://assets/models/world_one/bridge_lean_right_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD1 of bridge_lean_right)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD1 of bridge_lean_right (1,248 tris)."
+   },
+   "exception": {
+    "tris": 6000,
+    "verts": 12000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber, timber_beam, and sluice_iron slots match LOD0."
+  },
+  {
+   "id": "bridge_lean_right_lod2",
+   "path": "res://assets/models/world_one/bridge_lean_right_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough_bridge.gd (LOD2 of bridge_lean_right)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/bridge_lean.py",
+    "note": "LOD2 of bridge_lean_right (528 tris)."
+   }
+  },
+  {
    "id": "camp_chaser",
    "path": "res://assets/models/world_one/camp_chaser.glb",
    "class": "park_large",
@@ -51232,6 +51782,28 @@
     ],
     "note": "Buckled lattice crane boom with jagged torn near end (z=0) running -Z to bent tip and round scrap electromagnet hanging by slack chain. Pivot at near end."
    }
+  },
+  {
+   "id": "fd_ledger_open",
+   "path": "res://assets/models/world_one/fd_ledger_open.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/boss/brindle_works.gd (Brindle fight ending prop: 3 m open ledger book)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/fd_ledger_open.py",
+    "solid_box": [
+     3.08,
+     0.34,
+     2.08
+    ],
+    "note": "Massive worn oxblood leather ledger lying open (~3 m wide), raised spine cords, riveted aged brass corner guards and clasps, arched rag pages with ruled sepia/crimson lines (no text), ribbon bookmark, and a real through-cut 0.48 m punched hole in the right page and cover."
+   },
+   "exception": {
+    "tris": 5000,
+    "verts": 10000,
+    "draws": 2
+   },
+   "exception_why": "Separate flat_paint (matte rag paper, ruled ink, worn leather) and sluice_iron (aged brass corner protectors and hole grommet) draws."
   },
   {
    "id": "fd_rail_bay",
@@ -59733,6 +60305,15 @@
   "breach_wedge_c",
   "breach_wedge_c_12x12",
   "breach_wedge_c_14x10",
+  "bridge_lean_left",
+  "bridge_lean_left_lod1",
+  "bridge_lean_left_lod2",
+  "bridge_lean_middle",
+  "bridge_lean_middle_lod1",
+  "bridge_lean_middle_lod2",
+  "bridge_lean_right",
+  "bridge_lean_right_lod1",
+  "bridge_lean_right_lod2",
   "bridge_skin",
   "bridge_skin_rusted-salvaged-plate.webp",
   "burrower_clips",
@@ -61156,6 +61737,7 @@
   "far_high_wide_4.webp",
   "far_high_wide_5",
   "far_high_wide_6",
+  "far_high_wide_7",
   "far_hole_collar_0",
   "far_hole_collar_1",
   "far_hole_collar_2",
@@ -61225,6 +61807,38 @@
   "far_park_pit_own_0.webp",
   "far_park_pit_own_1.webp",
   "far_park_pit_works_0",
+  "far_pillars_blade.webp",
+  "far_pillars_blade_0",
+  "far_pillars_blade_1",
+  "far_pillars_blade_2",
+  "far_pillars_needle.webp",
+  "far_pillars_needle_0",
+  "far_pillars_needle_1",
+  "far_pillars_needle_2",
+  "far_pillars_steps.webp",
+  "far_pillars_steps_0",
+  "far_pillars_steps_1",
+  "far_pillars_steps_2",
+  "far_pillars_stub.webp",
+  "far_pillars_stub_0",
+  "far_pillars_stub_1",
+  "far_pillars_stub_2",
+  "far_pillars_table.webp",
+  "far_pillars_table_0",
+  "far_pillars_table_1",
+  "far_pillars_table_2",
+  "far_pillars_tower.webp",
+  "far_pillars_tower_0",
+  "far_pillars_tower_1",
+  "far_pillars_tower_2",
+  "far_pillars_twins.webp",
+  "far_pillars_twins_0",
+  "far_pillars_twins_1",
+  "far_pillars_twins_2",
+  "far_pillars_wall.webp",
+  "far_pillars_wall_0",
+  "far_pillars_wall_1",
+  "far_pillars_wall_2",
   "far_plateau_near_0",
   "far_plateau_near_0.webp",
   "far_plateau_near_1",
@@ -61287,12 +61901,14 @@
   "far_sky_noon_fine_2.webp",
   "far_sky_noon_fine_3.webp",
   "far_sky_noon_light.hdr",
+  "far_towers_0",
   "fd_bridge_bay",
   "fd_bridge_end",
   "fd_bundle",
   "fd_chair",
   "fd_furnace_mouth",
   "fd_jib_fallen",
+  "fd_ledger_open",
   "fd_rail_bay",
   "fd_scooter",
   "fd_trolley",
