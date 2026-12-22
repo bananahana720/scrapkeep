@@ -45,6 +45,8 @@ const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
 const VAULT_KIND := "vault"
 const TAILWIND := 0.7
+const SKY_SWEEP_S := 0.4
+const SKY_LOST_M := 6.0
 const SAIL_WIND := 0.5
 const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
 
@@ -79,6 +81,7 @@ var _entry_skip_frame := -1
 var terrain_view
 var ride
 var catch_net
+var _sky_sweep := 0.0
 var interact
 var locks
 var activities
@@ -797,7 +800,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
-	if catch_net == null or ctx.player.frozen():
+	if catch_net == null:
+		return
+	_sky_sweep -= delta
+	if _sky_sweep <= 0.0:
+		_sky_sweep = SKY_SWEEP_S
+		_lose_the_fallen(terrain.map().sky_below() - SKY_LOST_M)
+	if ctx.player.frozen():
 		return
 	if ride != null or launch.flying():
 		catch_net.reset()
@@ -809,6 +818,13 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		ctx.events.world_fact.emit(fact, ball)
 		if fact == CatchNet.THROW and not ctx.player.kit.gliding:
 			ctx.player.refresh_air()
+
+
+# A machine that went through the net does not come back, however it got there.
+func _lose_the_fallen(below: float) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is Node3D and enemy.global_position.y < below and enemy.has_method("ring_out") and enemy.ring_outs_here():
+			enemy.ring_out()
 
 
 var _cut_gov_air_refilled := false

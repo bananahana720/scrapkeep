@@ -1,8 +1,9 @@
 extends RefCounted
 
 # The net under a park with open sky. It takes a falling ball, slows it, and throws it back up
-# toward a deck it can land on. It only ever adds force: a ball that is already heading for a
-# deck keeps its whole flight line, and the camera is never touched.
+# toward a deck it can land on. It only ever adds force, and the camera is never touched. A ball
+# that is heading for a deck keeps its own way. If a cliff stands close ahead, the net holds the
+# ball's speed back until it is over the edge, and then gives all of it back.
 
 const CATCH := "net_catch"
 const THROW := "net_throw"
@@ -16,11 +17,15 @@ const CATCH_DEPTH_M := 16.0
 const CATCH_ACCEL := 90.0
 const THROW_ACCEL := 200.0
 const SEND_ACCEL := 60.0
+const HOLD_ACCEL := 140.0
 const RIM_CLEAR_M := 3.0
-const WALL_NEAR_M := 40.0
 const RAYS := 16
 const STEP_M := 12.0
 const REACH_M := 300.0
+const CLIFF_STEP_M := 3.0
+const CLIFF_REACH_M := 90.0
+const CLIFF_GAP_M := 6.0
+const NO_WAY_OVER_S := 3.0
 const OWN_WAY_DOT := 0.7
 const OWN_WAY_SPEED := 6.0
 
@@ -33,6 +38,9 @@ var _out := 0.0
 var _gravity := 0.0
 var _heights := Callable()
 var _stop_accel := 0.0
+var _own := Vector3.ZERO
+var _own_limit := INF
+var _send_speed := 0.0
 var _send_above := -INF
 
 
@@ -61,19 +69,18 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> Ve
 	if delta <= 0.0:
 		return Vector3.ZERO
 	if state == IDLE:
-		if ball.y >= _net_y or _ground(ball) >= _net_y:
+		if ball.y >= _net_y or float(_heights.call(PackedVector2Array([Vector2(ball.x, ball.z)]))[0]) >= _net_y:
 			return Vector3.ZERO
 		state = FALLING
 		_stop_accel = maxf(CATCH_ACCEL, velocity.y * velocity.y / (2.0 * CATCH_DEPTH_M))
 		_choose_way(ball, velocity, facing)
 		facts.append(CATCH)
-	var up := 0.0
 	if state == FALLING:
 		if velocity.y < 0.0:
-			up = minf(_stop_accel, -velocity.y / delta) + _gravity
-			return Vector3.UP * up
+			return Vector3.UP * (minf(_stop_accel, -velocity.y / delta) + _gravity) + _held(delta, velocity)
 		state = RISING
 		facts.append(THROW)
+	var up := 0.0
 	if state == RISING:
 		if velocity.y < _up - 0.5:
 			up = minf(THROW_ACCEL, (_up - velocity.y) / delta) + _gravity
@@ -82,18 +89,14 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> Ve
 	if state == SENDING and velocity.y <= 0.0:
 		state = IDLE
 		return Vector3.ZERO
-	return Vector3.UP * up + _send(delta, ball, velocity)
+	if ball.y < _send_above:
+		return Vector3.UP * up + _held(delta, velocity)
+	var short := _send_speed - velocity.dot(dir)
+	return Vector3.UP * up + dir * clampf(short / delta, 0.0, SEND_ACCEL)
 
 
-func _send(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
-	var short := _out - velocity.dot(dir)
-	if short <= 0.0 or ball.y < _send_above:
-		return Vector3.ZERO
-	return dir * minf(SEND_ACCEL, short / delta)
-
-
-func _ground(at: Vector3) -> float:
-	return float(_heights.call(PackedVector2Array([Vector2(at.x, at.z)]))[0])
+func _held(delta: float, velocity: Vector3) -> Vector3:
+	return -_own * clampf((velocity.dot(_own) - _own_limit) / delta, 0.0, HOLD_ACCEL)
 
 
 # Its own way if a deck lies ahead of it, else the nearest deck a throw can reach.
@@ -101,21 +104,27 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var face := Vector3(facing.x, 0.0, facing.z)
 	face = face.normalized() if face.length_squared() > 0.0001 else Vector3.FORWARD
-	var own := flat.normalized() if flat.length() >= OWN_WAY_SPEED else face
+	_own = flat.normalized() if flat.length() >= OWN_WAY_SPEED else face
 	var steps := int(REACH_M / STEP_M)
 	var points := PackedVector2Array()
 	for r in RAYS:
-		var way := own.rotated(Vector3.UP, TAU * r / RAYS)
+		var way := _own.rotated(Vector3.UP, TAU * r / RAYS)
 		for s in steps:
 			var p := ball + way * STEP_M * (s + 1)
 			points.append(Vector2(p.x, p.z))
+	var cliff_from := points.size()
+	for s in int(CLIFF_REACH_M / CLIFF_STEP_M):
+		var p := ball + _own * CLIFF_STEP_M * (s + 1)
+		points.append(Vector2(p.x, p.z))
 	var ground: Variant = _heights.call(points)
 	var top := _net_y + _up * _up / (2.0 * _gravity) - RIM_CLEAR_M * 2.0
 	var best := INF
-	dir = own
+	dir = _own
+	_send_speed = _out
 	_send_above = -INF
+	_own_limit = INF
 	for r in RAYS:
-		var way := own.rotated(Vector3.UP, TAU * r / RAYS)
+		var way := _own.rotated(Vector3.UP, TAU * r / RAYS)
 		for s in steps:
 			var h := float(ground[r * steps + s])
 			if h <= _net_y:
@@ -123,10 +132,30 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 			if h > top:
 				break
 			var far := STEP_M * (s + 1)
-			var ahead := own.dot(way) >= OWN_WAY_DOT
+			var ahead := _own.dot(way) >= OWN_WAY_DOT
 			var cost := far - (REACH_M if ahead else 0.0)
 			if cost < best:
 				best = cost
-				dir = own if ahead else way
-				_send_above = h + RIM_CLEAR_M if far <= WALL_NEAR_M else -INF
+				dir = _own if ahead else way
+				_send_speed = maxf(_out, flat.length()) if ahead else _out
+				_send_above = h + RIM_CLEAR_M if far <= CLIFF_REACH_M * 0.5 else -INF
 			break
+	for i in range(cliff_from, points.size()):
+		var h := float(ground[i])
+		if h > _net_y:
+			var gap := maxf(0.0, CLIFF_STEP_M * (i - cliff_from + 1) - CLIFF_GAP_M)
+			_own_limit = gap / _seconds_to(h + RIM_CLEAR_M, ball.y, velocity.y)
+			if flat.length() > _own_limit:
+				_send_above = maxf(_send_above, h + RIM_CLEAR_M)
+			break
+
+
+# How long a ball caught here takes to come back up past `height`.
+func _seconds_to(height: float, y: float, fall: float) -> float:
+	var sink := fall * fall / (2.0 * _stop_accel) if fall < 0.0 else 0.0
+	var thrown_from := y - sink + _up * _up / (2.0 * THROW_ACCEL)
+	var left := maxf(0.0, height - thrown_from)
+	var spare := _up * _up - 2.0 * _gravity * left
+	if spare < 0.0:
+		return NO_WAY_OVER_S
+	return absf(minf(fall, 0.0)) / _stop_accel + _up / THROW_ACCEL + (_up - sqrt(spare)) / _gravity

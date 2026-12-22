@@ -2,10 +2,12 @@ extends SceneTree
 
 # A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
 #   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
-#   - the net keeps a ball's own way: its speed along it never drops, and nothing sets its place;
+#   - far from any cliff the net never takes speed off the ball's own way, and nothing sets its place;
+#   - a fast ball that falls short, close under the next deck, clears the edge and has its speed back;
 #   - the sail opens for a pilot with no glide of their own, and stays open while it rises;
 #   - Kest climbs higher on a held sail than a pilot without a glide;
 #   - Space lets go of a cable;
+#   - a machine under the net is gone;
 #   - 60, 90 and 120 Hz give the same flight.
 # Each rate runs in its own child with isolated saves.
 
@@ -79,8 +81,10 @@ func _fly() -> void:
 	_g.run.set_max_hp(99999.0)
 	await _never_touches_space()
 	await _keeps_its_way()
+	await _clears_the_cliff()
 	await _sails()
 	await _lets_go()
+	await _loses_the_fallen()
 	print("OPEN_SKY " + JSON.stringify(_out))
 	quit(_t.verdict())
 
@@ -117,7 +121,7 @@ func _never_touches_space() -> void:
 
 
 func _keeps_its_way() -> void:
-	_start(Vector3(0.0, 60.0, -560.0), Vector3(6.0, 0.0, 34.0))
+	_start(Vector3(200.0, 60.0, -640.0), Vector3(6.0, 0.0, 34.0))
 	var way := Vector3(6.0, 0.0, 34.0).normalized()
 	var slowest := INF
 	var last := _ball()
@@ -135,6 +139,20 @@ func _keeps_its_way() -> void:
 	_t.check("the net never moves the ball by hand", jumped <= 0.5, "%.2f m" % jumped)
 	_t.check("the throw is the park's own number", absf(thrown - float(_g.ctx.terrain.map().air()["throw_up"])) < 3.0, "%.1f" % thrown)
 	_out["throw_up"] = thrown
+
+
+func _clears_the_cliff() -> void:
+	_start(Vector3(0.0, 60.0, -560.0), Vector3(0.0, 0.0, 34.0))
+	var backward := INF
+	var over := false
+	for i in 6 * _hz:
+		await physics_frame
+		backward = minf(backward, _speed().z)
+		if _g.player.state.grounded and NEXT_DECK.has_point(Vector2(_ball().x, _ball().z)):
+			over = true
+			break
+	_t.check("a ball caught close under a deck never bounces off its cliff", backward > -1.0, "slowest %.1f" % backward)
+	_t.check("and lands on that deck with its speed", over and _speed().z > 28.0, "%s at %s" % [_speed(), _ball()])
 
 
 # How far a held sail carries, and how high a throw takes it, for a pilot with and without a glide.
@@ -190,3 +208,13 @@ func _lets_go() -> void:
 	await physics_frame
 	_t.check("Space lets go of it", _g.world.ride == null)
 	_t.check("and keeps its speed", Vector2(_speed().x, _speed().z).length() > 18.0, str(_speed()))
+
+
+func _loses_the_fallen() -> void:
+	_start(Vector3(0.0, 82.0, -440.0), Vector3.ZERO)
+	_g.ctx.calm = false
+	var enemy = _g.ctx.spawner.spawn_enemy("line_cutter", Vector3(0.0, 20.0, -560.0))
+	_g.ctx.calm = true
+	for i in _hz:
+		await physics_frame
+	_t.check("a machine that fell through the net is gone", not is_instance_valid(enemy) or enemy.is_dead())
