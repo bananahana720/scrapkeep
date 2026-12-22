@@ -1,6 +1,8 @@
 extends Node3D
 
 const EventGround := preload("res://src/world/events/event_ground.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 
@@ -80,7 +82,15 @@ func _land(row: Dictionary, ctx: Dictionary) -> void:
 	var spawner = world.ctx.spawner
 	if kind == "" or world.ctx.calm or spawner == null or not spawner.has_method("spawn_enemy"):
 		return
-	spawner.spawn_enemy(kind, world.terrain.drop_point(ctx.at.x, ctx.at.z, 2.4))
+	var stage := int(world.ctx.run.stage)
+	for rank in crew_for(kind, int(world.ctx.stages.world_of(stage)), stage):
+		PackMuster.send(spawner, rank, world.terrain.drop_point(ctx.at.x, ctx.at.z, 2.4))
+
+
+static func crew_for(kind: String, home: int, stage: int) -> Array[Dictionary]:
+	if ParkSchema.WORLD_ANCIENTS.get(home) == kind:
+		return PackMuster.ranks([kind])
+	return PackMuster.form([kind], home, stage)
 
 
 func _end(row: Dictionary) -> void:

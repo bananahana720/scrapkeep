@@ -33,7 +33,7 @@ const PRIMARY_WARN := 1.1
 const PRIMARY_LIVE := SWEEP + PIN
 
 const BUOY_MIN_POPS := 2
-const BUOY_WARN := 0.75
+const BUOY_WARN := 0.9
 const BUOY_FLIGHT := 0.85
 const BUOY_RETURN_S := 0.35
 const BUOY_RANGE := 16.0
@@ -124,7 +124,7 @@ func _build_tool() -> void:
 
 
 func hull_reach() -> float:
-	return BUOY_OUT + 1.0
+	return (BUOY_OUT + 1.0) * body_size
 
 
 func _lay_boom(mesh: Mesh, at: Vector3, turn: Basis) -> void:
@@ -223,11 +223,15 @@ func _burst_count() -> int:
 func _wants_attack(to_ball: Vector3) -> bool:
 	if _burst_count() >= BUOY_MIN_POPS:
 		return to_ball.length() <= BUOY_RANGE and is_on_floor()
-	return super._wants_attack(to_ball)
+	return to_ball.length() <= attack_range * body_size and is_on_floor()
 
 
 func buoy_position() -> Vector3:
 	return _buoy_pos
+
+
+func attack_lead(_to_ball: Vector3) -> float:
+	return BUOY_WARN if _burst_count() >= BUOY_MIN_POPS else PRIMARY_WARN
 
 
 func _commit(to_ball: Vector3) -> Node3D:
@@ -254,7 +258,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 		_buoy_pos = global_position + _heading * 2.0 + Vector3.UP * 0.65
 		if world_root != null and is_inside_tree():
 			FxLibrary.burst(world_root, "brass_spark", global_position + Vector3.UP * 1.4, 8)
-	var lane_len := BUOY_RANGE if is_buoy else LANE_LENGTH
+	var lane_len := BUOY_RANGE if is_buoy else LANE_LENGTH * body_size
 	var lane_w := BUOY_WIDTH if is_buoy else LANE_WIDTH
 	return _commit_lane(Threat.Type.LANE, global_position, _heading, lane_len, lane_w)
 
@@ -323,12 +327,12 @@ func _live_buoy(delta: float) -> bool:
 	_buoy_pos = Vector3(flat_at.x, gy + 0.65, flat_at.z)
 	_place_buoy_visual(_buoy_pos, _t * 12.0)
 	if lane != null:
-		lane.run_body(along, BUOY_HIT_RADIUS)
+		lane.run_body(along, grown(BUOY_HIT_RADIUS))
 	if player != null:
 		var ball := _real_ball()
 		var d_flat := Vector2(ball.x - _buoy_pos.x, ball.z - _buoy_pos.z).length()
 		var d_y := absf(ball.y - _buoy_pos.y)
-		if d_flat <= BUOY_HIT_RADIUS and d_y <= 2.4:
+		if d_flat <= grown(BUOY_HIT_RADIUS) and d_y <= 2.4:
 			if player.speed_tier() >= SpeedTier.CRUISE:
 				_buoy_returned = true
 				_buoy_return_from = _buoy_pos
@@ -359,7 +363,7 @@ func _bowl_through(ball: Vector3) -> void:
 		if popped[i]:
 			continue
 		var at := float_position(i)
-		if Vector2(at.x - ball.x, at.z - ball.z).length() > POP_REACH:
+		if Vector2(at.x - ball.x, at.z - ball.z).length() > grown(POP_REACH):
 			continue
 		popped[i] = true
 		pops += 1
@@ -387,7 +391,7 @@ func _facing_yaw(to_ball: Vector3) -> float:
 
 
 func float_position(i: int) -> Vector3:
-	return _origin + _heading * float(FLOAT_OUT[i])
+	return _origin + _heading * float(FLOAT_OUT[i]) * body_size
 
 
 func pop_float_at(index: int, pay := true) -> bool:

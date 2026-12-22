@@ -43,6 +43,17 @@ const PARK_ROWS := {
 	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("88a6ca"),
 		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
 }
+# The open cut keeps the park's standing dust. Aim across the benches from
+# behind the player's left shoulder on the +Z approach.
+const MAP_LIGHT := {
+	"park_pit": {"sky": "hdri", "ambient": Color("c2c7d0"), "energy": 0.28, "exposure": 1.08,
+		"sun_rotation": Vector3(-48.0, 135.0, 0.0), "sun_color": Color("ffeac6"), "sun_energy": 2.0,
+		"fill_color": Color("b5c8dd"), "horizon_fill": 0.06, "ground_fill": 0.25,
+		"fog_tint": Color("dfd3bc"), "fog_sky_affect": 0.18, "bounce": {"adjustment_contrast": 1.02},
+		"grade": {"top": Color("80b6e4"), "horizon": Color("f8dfbd"), "recolor": 0.2, "highlight": 4.0,
+			"glow": Color("50361a"), "energy": 1.0},
+		"lamps": {"count": 6, "energy": 0.18, "range": 4.0, "attenuation": 1.4, "every": 0.25}},
+}
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
 const ARENAS := {
@@ -92,13 +103,17 @@ const NODE := "WorldLook"
 
 const TIME_ORDER := ["dawn", "morning", "noon", "afternoon", "golden", "dusk"]
 const STAGE_TIME := {1: "dawn", 2: "morning", 3: "noon", 4: "afternoon", 5: "golden", 6: "dusk"}
+# In the Spillway, ambient carries the cool sky. The light opposite the
+# sun stands in for warm sandstone across the cut, strongest on steep faces.
 const TIME_ROWS := {
 	"dawn": {"sun_rotation": Vector3(-8.0, -100.0, 0.0), "sun_color": Color("ffb878"), "sun_energy": 1.45,
-		"ambient": Color("8e8ec4"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
+		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+		"ambient": Color("9191a5"), "energy": 0.25, "ground_fill": 0.265, "fog_tint": Color("d8ccb8"),
 		"grade": {"top": Color("587ec4"), "horizon": Color("ffd09c"), "recolor": 0.44, "highlight": 1.6,
 			"glow": Color("c87638"), "energy": 0.84}},
 	"morning": {"sun_rotation": Vector3(-28.0, -70.0, 0.0), "sun_color": Color("ffd292"), "sun_energy": 2.05,
-		"ambient": Color("96d2cc"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
+		"fill_color": Color("c7ad92"), "fill": 0.51, "horizon_fill": 0.10, "contact_radius": 1.15,
+		"ambient": Color("b8cbc8"), "energy": 0.26, "ground_fill": 0.265, "fog_tint": Color("c6e6e2"),
 		"grade": {"top": Color("bfeaf0"), "horizon": Color("f6d4b4"), "recolor": 0.24, "highlight": 6.5,
 			"glow": Color("5a3818"), "energy": 1.0}},
 	"noon": {"sun_rotation": Vector3(-62.0, -40.0, 0.0), "sun_color": Color("fff1dc"), "sun_energy": 1.4,
@@ -131,40 +146,40 @@ const LOOK_ROWS := {
 			"glow": Color("152436"), "energy": 0.35},
 		"floods": {"model": "res://assets/models/camp/camp_lamp_post.glb", "socket": "light_0", "scale": 1.5,
 			"card_m": 2.2, "fade_m": 450.0,
-			"at": [[-30, -579, 0], [-184, -568, 11], [-117, -515, 79], [-33, -462, 247], [-114, -412, 146], [-117, -322, 79],
-				[-14, -298, 315], [-237, -475, 146], [97, -593, 315], [-24, 168, 79], [70, 30, 270], [-149, 8, 113]],
+			"at": [[76, -372, 89], [24, -320, 89], [-47, -265, 89], [158, -180, 270], [165, -240, 270], [180, -120, 270], [165, 40, 270],
+				[95, 99, 89], [162, 144, 270], [28, 170, 89], [203, 186, 270], [-207, 240, 89]],
 			"lamps": {"color": Palette.SODIUM, "count": 6, "energy": 6.0, "range": 36.0, "attenuation": 0.9, "drop": 0.4, "every": 0.25},
 			"dam": {"at": [[-70.0, 118.0, 632.0], [0.0, 124.0, 632.0], [70.0, 118.0, 632.0]], "aim_z": 470.0,
 				"color": Palette.SODIUM, "energy": 4.0, "range": 260.0, "angle": 24.0}},
 		"seams": {"energy": 6.0}},
 }
 const DISTRICT_GRADES := {
-	"dam_intake": {"time": "dawn", "ambient": Color("9494d4"), "fog_tint": Color("c8d4e0"),
+	"dam_intake": {"time": "dawn", "ambient": Color("9898b0"), "fog_tint": Color("c8d4e0"),
 		"grade": {"top": Color("4e74c4"), "horizon": Color("ffd8ae"), "glow": Color("b4703c")},
 		"exposure_add": -0.04, "saturation_add": -0.04},
-	"dam_apron": {"time": "dawn", "ambient": Color("9a9ac2"), "fog_tint": Color("e4cca8"),
+	"dam_apron": {"time": "dawn", "ambient": Color("9c9cab"), "fog_tint": Color("e4cca8"),
 		"grade": {"top": Color("6c88bc"), "horizon": Color("ffc084"), "glow": Color("d27c34")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"dam_pump": {"time": "dawn", "ambient": Color("7e7eb2"), "fog_tint": Color("b4c2ce"),
+	"dam_pump": {"time": "dawn", "ambient": Color("818194"), "fog_tint": Color("b4c2ce"),
 		"grade": {"top": Color("48629c"), "horizon": Color("e8b688"), "glow": Color("965a34")},
 		"exposure_add": -0.08, "saturation_add": -0.06},
-	"flume_weir": {"time": "morning", "ambient": Color("86c2d6"), "fog_tint": Color("b6d8e8"),
+	"flume_weir": {"time": "morning", "ambient": Color("aabcc3"), "fog_tint": Color("b6d8e8"),
 		"grade": {"top": Color("b4e8f4"), "horizon": Color("e8d2c2"), "glow": Color("382618")},
 		"exposure_add": -0.06, "saturation_add": -0.03},
-	"flume_trestle": {"time": "morning", "ambient": Color("a8d0c4"), "fog_tint": Color("dce8d8"),
+	"flume_trestle": {"time": "morning", "ambient": Color("becac6"), "fog_tint": Color("dce8d8"),
 		"grade": {"top": Color("d4eee6"), "horizon": Color("f8cca8"), "glow": Color("683e18")},
 		"exposure_add": -0.04, "saturation_add": -0.04},
-	"flume_headhouse": {"time": "morning", "ambient": Color("9cd2e0"), "fog_tint": Color("dcf0ec"),
+	"flume_headhouse": {"time": "morning", "ambient": Color("bcccd1"), "fog_tint": Color("dcf0ec"),
 		"grade": {"top": Color("98d2ee"), "horizon": Color("fae0b8"), "glow": Color("543616")},
 		"exposure_add": -0.03, "saturation_add": -0.02},
-	"pit_moab_rim": {"time": "noon", "ambient": Color("567498"), "fog_tint": Color("48627a"),
-		"grade": {"top": Color("2c4870"), "horizon": Color("d89254"), "glow": Color("b6682e")},
+	"pit_moab_rim": {"time": "noon", "ambient": Color("bed1de"), "fog_tint": Color("d8d7cb"),
+		"grade": {"top": Color("80b6e4"), "horizon": Color("f9e4c8"), "glow": Color("50361a")},
 		"exposure_add": -0.02, "saturation_add": -0.02},
-	"pit_copper_benches": {"time": "noon", "ambient": Color("6e6c88"), "fog_tint": Color("66585c"),
-		"grade": {"top": Color("324668"), "horizon": Color("e29c5a"), "glow": Color("c47430")},
+	"pit_copper_benches": {"time": "noon", "ambient": Color("cfc3b8"), "fog_tint": Color("e0c5a0"),
+		"grade": {"top": Color("90b0cc"), "horizon": Color("f5d1a2"), "glow": Color("76401a")},
 		"exposure_add": -0.04, "saturation_add": 0.02},
-	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("445e82"), "fog_tint": Color("344a64"),
-		"grade": {"top": Color("1c3250"), "horizon": Color("bc7c4a"), "glow": Color("925228")},
+	"pit_headframe_collar": {"time": "noon", "ground_add": 0.035, "ambient": Color("a8b9ce"), "fog_tint": Color("bcc1c2"),
+		"grade": {"top": Color("608dc0"), "horizon": Color("e1c9aa"), "glow": Color("413028")},
 		"exposure_add": -0.06, "saturation_add": -0.04},
 	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("3e5472"), "fog_tint": Color("2d4056"),
 		"grade": {"top": Color("1c2e48"), "horizon": Color("b87442"), "glow": Color("8e4822")},
@@ -338,6 +353,10 @@ static func park_fog(map: String, park_file := {}) -> Dictionary:
 
 
 static func stage_look(stage: int, world: int, map := "", park_file := {}, look_id := "") -> Dictionary:
+	return stage_look_proto(stage, world, map, park_file, w2_proto_variant, look_id)
+
+
+static func stage_look_proto(stage: int, world: int, map := "", park_file := {}, proto_id := "hdri_graded", look_id := "") -> Dictionary:
 	var base := row(world)
 	var look := base.duplicate()
 	var park: Dictionary = PARK_ROWS.get(world, {}) if map.begins_with("park_") else {}
@@ -358,31 +377,16 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 	if base.get("sky") == "dome":
 		look.energy = base.energy
 		look.sun_energy = base.sun_energy
+	if Worlds.park_proto_variants(world) and W2_PROTO_VARIANTS.has(proto_id):
+		look.merge(W2_PROTO_VARIANTS[proto_id], true)
+		look["w2_proto"] = proto_id
+	elif not park.is_empty():
+		look.merge(MAP_LIGHT.get(map, {}), true)
 	var variant: Dictionary = LOOK_ROWS.get(look_id, {})
 	if not variant.is_empty():
 		look.merge(variant, true)
 		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": variant.fog_color}
 		look["look_id"] = look_id
-	if Worlds.park_proto_variants(world) and not w2_proto_variant.is_empty() and W2_PROTO_VARIANTS.has(w2_proto_variant):
-		return stage_look_proto(stage, world, map, park_file, w2_proto_variant, look_id)
-	return look
-
-
-static func stage_look_proto(stage: int, world: int, map := "", park_file := {}, proto_id := "hdri_graded", look_id := "") -> Dictionary:
-	var saved := w2_proto_variant
-	w2_proto_variant = ""
-	var look := stage_look(stage, world, map, park_file, look_id)
-	w2_proto_variant = saved
-	if not Worlds.park_proto_variants(world) or not W2_PROTO_VARIANTS.has(proto_id):
-		return look
-	var proto: Dictionary = W2_PROTO_VARIANTS[proto_id]
-	look.merge(proto, true)
-	if not look_id.is_empty() and LOOK_ROWS.has(look_id):
-		var lv: Dictionary = LOOK_ROWS[look_id]
-		look.merge(lv, true)
-		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": lv.fog_color}
-		look["look_id"] = look_id
-	look["w2_proto"] = proto_id
 	return look
 
 
@@ -439,7 +443,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 	var grade_mod = load("res://src/presentation/world_grade.gd")
 	var values := {
 		"ambient_light_source": Environment.AMBIENT_SOURCE_COLOR,
-		"ssao_radius": 0.72, "ssao_intensity": 1.5, "ssao_detail": 0.52, "ssao_light_affect": 0.12,
+		"ssao_radius": look.get("contact_radius", 0.72), "ssao_intensity": 1.5, "ssao_detail": 0.52, "ssao_light_affect": 0.12,
 		"ambient_light_color": look.ambient, "ambient_light_energy": look.energy,
 		"tonemap_exposure": look.exposure, "adjustment_saturation": look.saturation,
 		"adjustment_contrast": grade_mod.contrast_for(look) if grade_mod != null else 1.05,

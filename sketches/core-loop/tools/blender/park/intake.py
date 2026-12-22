@@ -163,7 +163,7 @@ def intake():
                 )
             bearing(base, x, 20.7, face * 4.19, 2.35, face, close)
         outer = x + side * 3.32
-        shaft(col, INK, (outer, -2, 0), (outer, 27, 0), 1.28, 8, "col")
+        # The standpipe has no collider: it pinned a ball in the gap between the leg and the canal wall.
         shaft(base, RUST, (outer, -2, 0), (outer, 27, 0), 1.24, 12)
         for y in (3.8, 8.7, 13.6, 18.5, 23.4, 26.6):
             shaft(base, PAINT, (outer, y - 0.16, 0), (outer, y + 0.16, 0), 1.43, 12)

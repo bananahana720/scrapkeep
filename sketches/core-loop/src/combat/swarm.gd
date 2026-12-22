@@ -1,5 +1,6 @@
 extends RefCounted
 
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
@@ -141,7 +142,8 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 			centre = centre.move_toward(Vector3(want.x, centre.y, want.z), FORM_SPEED * delta)
 			if _rest <= 0.0 and to_ball.length() < STANDOFF * 1.8 and (t >= FORM_MAX or _in_slots()):
 				var first = lead()
-				if first != null and first.lod_tier == first.LodTier.NEAR:
+				if first != null and first.lod_tier == first.LodTier.NEAR \
+						and AttackBudget.ask_if_slow(first, LOCK_WARN + maxf(0.0, to_ball.length() - STANDOFF * 0.5) / DIVE_SPEED):
 					_lock(ball)
 		State.LOCKED:
 			var lane := lane()
@@ -169,6 +171,7 @@ func scatter(at: Vector3) -> void:
 	if state == State.SCATTERED:
 		return
 	state = State.SCATTERED
+	_stand_down()
 	t = 0.0
 	scatters += 1
 	last_scatter_at = at
@@ -191,6 +194,7 @@ func end_dive() -> void:
 func _reform() -> void:
 	recover_left = recovery_seconds if state == State.DIVING and home == null else 0.0
 	_clear_lane()
+	_stand_down()
 	state = State.FORMING
 	t = 0.0
 	_rest = REST
@@ -208,6 +212,12 @@ func _lock(ball: Vector3) -> void:
 	state = State.LOCKED
 	locks += 1
 	t = 0.0
+
+
+func _stand_down() -> void:
+	var first = lead()
+	if first != null:
+		AttackBudget.release(first)
 
 
 func _clear_lane() -> void:

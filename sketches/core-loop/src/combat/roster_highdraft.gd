@@ -33,11 +33,11 @@ const ROWS := {
 		"grown": "Stakes a cable behind it that reels it back from one ring-out; roll over the stake from the island side to cut it.",
 		"line": "A slab crew posted on the island rim that no damage wears down; ram it off the edge, hardest while it braces to slam."},
 	"gap_net": {"faction": "fleet", "role": "controller", "mechanic": "gap_sling", "telegraph": Threat.Type.LANE, "holds": false,
-		"breaks": ["speed", "smash"], "tag": "", "tests": "air", "script": "res://src/combat/gap_net.gd", "world": 3,
+		"breaks": ["speed", "smash"], "tag": "", "tests": "air", "script": "res://src/combat/gap_net.gd", "world": 3, "lead_size": 1.6, "crew_size": 1.1,
 		"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Live net crackling across the gap between two posts",
 		"secondary": "shock_net", "secondary_counter": "blazing_rip_3s_electric_aura",
 		"grown": "Strings a second net behind the first on a long gap.",
-		"line": "Strings a live net across a gap that slings a slow crossing back the way it came; cross faster than it can hold and you rip it."},
+		"line": "A slow crossing catches the net and lifts you. Cross fast enough and you tear straight through."},
 }
 
 

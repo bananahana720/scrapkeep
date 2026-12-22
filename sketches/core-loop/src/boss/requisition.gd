@@ -149,9 +149,31 @@ var _ignition_sparks: MeshInstance3D
 var _ignition_sparks_mat: ShaderMaterial
 var _ignition_t := -1.0
 var _cutaway_warmed := false
+var _geometry_step := 0
 
 
 func build(boss) -> void:
+	while not prepare_geometry_step(boss):
+		pass
+	_build_camera_bodies()
+	_trim_small_shadows()
+	HordeCover.register_hull(self)
+
+
+func prepare_geometry_step(boss) -> bool:
+	match _geometry_step:
+		0: _build_hull(boss)
+		1: _build_cranes(boss)
+		2: _dress()
+		3: _build_phase_assemblies()
+		4: _build_ignition_fx()
+		5: _finish_rigging()
+		_: return true
+	_geometry_step += 1
+	return false
+
+
+func _build_hull(boss) -> void:
 	name = "Requisition"
 	_boss = boss
 	_deck = Node3D.new()
@@ -187,6 +209,9 @@ func build(boss) -> void:
 		_cap_mats.append(mat)
 		_cap_meshes.append(_craft_part(cap, EnemyBossCraft.brindle_vent_cap(1.1, CAP_SIZE.y), mat, Vector3.ZERO, "BrindleCapCraft%d" % i))
 		caps.append(cap)
+
+
+func _build_cranes(boss) -> void:
 	for i in CRANE_PIVOTS.size():
 		_craft_part(self, EnemyBossCraft.brindle_crane_post(Vector3(0.8, 3.0, 0.8)), EnemyBossCraft.craft_shader_material("brindle_crane_post", "oxidized_hull_plating", Palette.COPPER, Palette.RUST, 0.64, 0.40), CRANE_PIVOTS[i] - Vector3.UP * 1.5, "BrindleCranePost%d" % i)
 		var magnet = Target.new()
@@ -223,8 +248,9 @@ func build(boss) -> void:
 		cable.material_override = cable_mat
 		add_child(cable)
 		_cables.append(cable)
-	_dress()
-	_build_phase_assemblies()
+
+
+func _finish_rigging() -> void:
 	if _model_hull != null:
 		_build_suspension()
 	_bind_magnet_rigs()
@@ -234,9 +260,6 @@ func build(boss) -> void:
 	plate.visible = false
 	plate.attach(self, Vector3.UP * PLATE_LIFT, PLATE_REACH)
 	add_child(plate)
-	_build_camera_bodies()
-	_trim_small_shadows()
-	HordeCover.register_hull(self)
 
 
 func _trim_small_shadows() -> void:
@@ -1150,7 +1173,6 @@ func _build_phase_assemblies() -> void:
 		petal.position = Vector3(0.12, 0.28, 0.0)
 		pivot.add_child(petal)
 		_exposed_petals.append(petal)
-	_build_ignition_fx()
 
 
 func _build_ignition_fx() -> void:
@@ -1588,7 +1610,7 @@ static var _dressing := {}
 
 
 # Godot's headless dummy rasterizer mesh RIDs are not thread-safe; keep loads on the main thread.
-static func warm() -> bool:
+static func warm(views_only := false) -> bool:
 	for path in [model_path, scooter_path]:
 		if _ahead.has(path):
 			continue
@@ -1608,17 +1630,25 @@ static func warm() -> bool:
 			return false
 		if not _dressing.has(path):
 			var scene := BossModel.load_scene(path, false)
-			_dressing[path] = [scene, scene.find_children("*", "MeshInstance3D", true, false) if scene != null else []]
+			var meshes := scene.find_children("*", "MeshInstance3D", true, false) if scene != null else []
+			_dressing[path] = {"scene": scene, "views": meshes, "step": 0}
 			return false
-		var views: Array = _dressing[path][1]
+		var pending: Dictionary = _dressing[path]
+		var views: Array = pending.views
 		if not views.is_empty():
-			var view: MeshInstance3D = views.pop_back()
-			BossModel.colour_view(view)
-			BakeLook.warm_view(view)
-			if view.mesh != null:
-				InkOutline.hull(BakeLook.tangent_safe(view.mesh))
+			var view: MeshInstance3D = views.back()
+			match pending.step:
+				0: BossModel.colour_view(view)
+				1: BakeLook.warm_view(view)
+				2:
+					if view.mesh != null:
+						InkOutline.hull(BakeLook.tangent_safe(view.mesh))
+					views.pop_back()
+			pending.step = (pending.step + 1) % 3
 			return false
-		_ahead[path] = _finish(_dressing[path][0])
+		if views_only:
+			continue
+		_ahead[path] = _finish(pending.scene)
 		_dressing.erase(path)
 		return false
 	return true
@@ -1631,8 +1661,8 @@ static func drop_ahead() -> void:
 	_ahead.clear()
 	_ahead_reads.clear()
 	for entry in _dressing.values():
-		if is_instance_valid(entry[0]):
-			entry[0].free()
+		if is_instance_valid(entry.scene):
+			entry.scene.free()
 	_dressing.clear()
 
 

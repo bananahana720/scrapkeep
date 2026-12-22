@@ -117,6 +117,8 @@ const HUM_FAR := 45.0
 const HUM_NEAR := 3.0
 const HUM_DB := 0.0
 const THREAT_RELEASE := {"threat_lane": "threat_tear"}
+const REV_SOUND := "stop_rev"
+const REV_SECONDS := SfxBank.REV_SECONDS
 const DANGER_SOUNDS := SfxBank.DANGER_SOUNDS
 const LANDING_FALLBACK_MS := 2000
 const LAUNCH_BUILD_SECONDS := 1.6
@@ -2483,7 +2485,9 @@ func _ace_named(id: String, at: int, boss := false, won := true, start := _START
 	var band_bar := _band_bar()
 	_select_ace_manifest(manifest)
 	if ace_ready():
-		if keep and not boss:
+		# A queued menu carries the gains it was scheduled with. Rebuild it
+		# if leaving play cleared the readings that shaped those gains.
+		if keep and not boss and ace.parameters == engine.parameter_committed_values:
 			return {}
 		_ace_flight = false
 		_handover_at = -1
@@ -3391,6 +3395,28 @@ func _warn_threat(node) -> void:
 		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
 
 
+# The engine of a hit booked on a slow ball, from where the attacker is. It is
+# pitched so its climb fills the warning, and stopped just before the hit.
+var rev_hums := {}
+
+
+func rev_start(id: int, at: Vector3, seconds: float) -> void:
+	var pitch := clampf(REV_SECONDS / maxf(seconds, 0.3), 0.7, 1.8)
+	if not play_at("threat_lane", at, 0.0, pitch, "SFX", REV_SOUND):
+		return
+	var voices: Array = _voices.get(REV_SOUND, [])
+	rev_hums[id] = _last_spatial_handle.duplicate() if not _last_spatial_handle.is_empty() \
+		else (voices.back() if not voices.is_empty() else -1)
+
+
+func rev_stop(id: int) -> void:
+	if not rev_hums.has(id):
+		return
+	_stop_held_voice(rev_hums[id])
+	rev_hums.erase(id)
+	_log_cue(["threat_lane", REV_SOUND, "stop", engine.clock, 1.0])
+
+
 func _release_threat(node: Node, kind: String) -> void:
 	_end_hum(node.get_instance_id())
 	if not is_instance_valid(node) or not node.is_inside_tree():
@@ -3406,8 +3432,13 @@ func _release_threat(node: Node, kind: String) -> void:
 func _end_hum(node_id: int) -> void:
 	if not lane_hums.has(node_id):
 		return
-	var entry: Variant = lane_hums[node_id]
+	_stop_held_voice(lane_hums[node_id])
 	lane_hums.erase(node_id)
+	_log_cue(["threat_lane", EventKinds.THREAT_ROWS["threat_lane"]["sound"], "stop", engine.clock, 1.0])
+
+
+# A voice is held as its pool slot's handle, or as a stream id on the flat player.
+func _stop_held_voice(entry: Variant) -> void:
 	if entry is Dictionary:
 		var idx := int(entry.get("slot", -1))
 		if idx >= 0 and idx < _spatial_slots.size():
@@ -3420,7 +3451,6 @@ func _end_hum(node_id: int) -> void:
 				_spatial_roomed.erase(idx)
 	elif entry is int and int(entry) >= 0 and _sfx != null and _sfx.is_stream_playing(int(entry)):
 		_sfx.stop_stream(int(entry))
-	_log_cue(["threat_lane", EventKinds.THREAT_ROWS["threat_lane"]["sound"], "stop", engine.clock, 1.0])
 
 
 func _threat_distance_db(node: Node) -> float:
@@ -3518,6 +3548,7 @@ func _connect_all(events) -> void:
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
 	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
+	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
@@ -4533,7 +4564,14 @@ func _on_beacon(fraction: float) -> void:
 	play("beacon_charge_changed", 2.0 if rung == 10 else 0.0, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
+# A marked blow cracks on top of whatever the hit sounds like.
+func _on_player_blow(blow: Dictionary) -> void:
+	if blow["marked"]:
+		play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+
+
 func _on_player_hit(amount: float, _source: String) -> void:
+	var run = ctx.get("run")
 	if _armor_on():
 		var hull := float(ctx.run.metrics.get("hull_damage", 0.0))
 		var took := hull if hull < _hull_seen else hull - _hull_seen

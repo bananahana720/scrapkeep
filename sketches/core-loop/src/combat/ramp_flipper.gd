@@ -14,7 +14,7 @@ const RIDE_TIER := SpeedTier.FAST
 const HP := 45.0
 
 const PRIMARY_WARN := 1.0
-const DOUBLE_SNAP_WARN := 0.65
+const DOUBLE_SNAP_WARN := 0.9
 const DOUBLE_SNAP_LEAD := 0.55
 const DOUBLE_SNAP_JUMP_GRACE := 0.25
 const DOUBLE_SNAP_RIDE_UP := 15.0
@@ -101,7 +101,7 @@ func _approaching_fast(to_ball: Vector3) -> bool:
 	if player == null or not player.has_method("speed_tier") or int(player.speed_tier()) < RIDE_TIER:
 		return false
 	var vel: Vector3 = target.planar_velocity() if target != null and target.has_method("planar_velocity") else player.planar_velocity()
-	if vel.length_squared() <= 1.0 or to_ball.length() <= PLATE_RADIUS * 1.5:
+	if vel.length_squared() <= 1.0 or to_ball.length() <= grown(PLATE_RADIUS) * 1.5:
 		return true
 	var to_unit := Vector3(-to_ball.x, 0.0, -to_ball.z)
 	return to_unit.length_squared() <= 0.01 or vel.normalized().dot(to_unit.normalized()) > 0.0
@@ -125,11 +125,11 @@ func _commit(_to_ball: Vector3) -> Node3D:
 		_kicker_dir = Vector3.FORWARD
 	if _double_snap:
 		double_snaps += 1
-	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, PLATE_RADIUS, 2.0, Palette.HAZARD, true))
+	var ring := _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PLATE_RADIUS), 2.0, Palette.HAZARD, true))
 	ring.warn_seconds = warn_seconds
 	_fold_t = 0.0
 	_plate.top_level = true
-	_plate.scale = Vector3.ONE
+	_plate.scale = Vector3.ONE * mark_size
 	_plate.global_position = ring.center + Vector3.UP * 0.1
 	if world_root != null and is_inside_tree():
 		FxLibrary.burst(world_root, "slam_dust", _plate.global_position, 10)
@@ -151,7 +151,7 @@ func _go_live() -> void:
 	if _double_snap:
 		var ball := _real_ball()
 		var flat := Vector2(ball.x - ring.center.x, ball.z - ring.center.z).length()
-		if flat > PLATE_RADIUS + 1.5:
+		if flat > grown(PLATE_RADIUS) + 1.5:
 			broken_by = "missed"
 			return
 		if ring.contains(ball) and player.state.on_floor():
@@ -197,7 +197,7 @@ func _on_player_jumped(_air: bool) -> void:
 		return
 	var ball := _real_ball()
 	var flat := Vector2(ball.x - ring.center.x, ball.z - ring.center.z).length()
-	if flat > PLATE_RADIUS + 1.5 or ball.y - ring.center.y > 4.5:
+	if flat > grown(PLATE_RADIUS) + 1.5 or ball.y - ring.center.y > 4.5:
 		return
 	if phase == Phase.LIVE or (phase == Phase.WARN and _t >= warn_seconds - DOUBLE_SNAP_JUMP_GRACE):
 		_turbo_launch()
@@ -283,7 +283,7 @@ func _pose() -> void:
 		if phase == Phase.WARN:
 			var d := clampf(_t / DEPLOY_S, 0.0, 1.0)
 			var settle := 1.0 - pow(1.0 - d, 3.0)
-			_plate.scale = Vector3.ONE * lerpf(0.65, 1.0, settle)
+			_plate.scale = Vector3.ONE * mark_size * lerpf(0.65, 1.0, settle)
 			var u := clampf(_t / maxf(warn_seconds, 0.001), 0.0, 1.0)
 			if u < 0.45:
 				var a := u / 0.45
@@ -297,7 +297,7 @@ func _pose() -> void:
 				var b := (u - 0.55) / 0.45
 				tilt = lerpf(0.26, 0.56, b * b * (3.0 - 2.0 * b))
 		elif phase == Phase.LIVE:
-			_plate.scale = Vector3.ONE
+			_plate.scale = Vector3.ONE * mark_size
 			var k := clampf(_t / KICK_S, 0.0, 1.0)
 			tilt = lerpf(0.56, 0.92, 1.0 - pow(1.0 - k, 3.0))
 		_plate.rotation = Vector3.ZERO
@@ -306,11 +306,11 @@ func _pose() -> void:
 	if phase == Phase.WARN:
 		var d := clampf(_t / DEPLOY_S, 0.0, 1.0)
 		var settle := 1.0 - pow(1.0 - d, 3.0)
-		_plate.scale = Vector3.ONE * lerpf(0.65, 1.0, settle)
+		_plate.scale = Vector3.ONE * mark_size * lerpf(0.65, 1.0, settle)
 		var u := clampf(_t / warn_seconds, 0.0, 1.0)
 		tilt = 0.28 * (u * u * (3.0 - 2.0 * u))
 	elif phase == Phase.LIVE:
-		_plate.scale = Vector3.ONE
+		_plate.scale = Vector3.ONE * mark_size
 		var k := clampf(_t / KICK_S, 0.0, 1.0)
 		tilt = lerpf(0.28, 0.65, 1.0 - pow(1.0 - k, 3.0))
 	_plate.rotation = Vector3(0.0, 0.0, 0.0)
