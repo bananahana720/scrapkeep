@@ -38,16 +38,17 @@ func _initialize() -> void:
 		"%s to %s" % [sheet["header"]["hull_min"], sheet["header"]["hull_max"]])
 	var brindle_damage := 0
 	var short_tells: Array = []
-	var tuned_seen := false
+	var off_rule: Array = []
 	for row in sheet["rows"]:
 		if row["group"] != "Brindle" or row["damage"] <= 0.0:
 			continue
 		brindle_damage += 1
-		tuned_seen = tuned_seen or row["damage"] > row["damage_base"] + 1e-6
+		if not is_equal_approx(row["damage"], row["damage_base"]):
+			off_rule.append("%s %s of %s" % [row["attack"], row["damage"], row["damage_base"]])
 		if row["tell_s"] == null or row["tell_s"] < Core.LETHAL_FLOOR - Core.EPS:
 			short_tells.append("%s tell %s" % [row["attack"], str(row["tell_s"])])
 	t.check("Brindle has damaging attacks on the sheet", brindle_damage >= 2, "%d" % brindle_damage)
-	t.check("the sheet carries the tuned Brindle damage (above the base)", tuned_seen)
+	t.eq("every damaging Brindle row is a marked blow at the shipped dials", off_rule, [])
 	t.eq("no Brindle attack that deals damage has a tell under 0.6 s at the tuned values", short_tells, [])
 	var boss_flagged: Array = []
 	for row in sheet["rows"]:
@@ -87,7 +88,7 @@ func _initialize() -> void:
 			chaser_x2 = float(row["stage_damage"]["1"]["damage"])
 	t.eq("every damaging row of a dialled group carries stage 1 only", undialled_groups.keys(), [])
 	t.eq("no Warden, Mind hand or boss row takes the mob dial", wrongly_dialled.keys(), [])
-	t.near("the chaser lunge at stage 1 x2 is 18 (base 9)", chaser_x2, 18.0, 1e-3)
+	t.near("the chaser lunge at stage 1 x2 is 20 (base 10)", chaser_x2, 20.0, 1e-3)
 	t.check("the markdown explains the stage dials", md.contains("Stage dials"))
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": ChallengeDials.ONES6})
 	var identity: Dictionary = Core.new().build()

@@ -6,17 +6,15 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const TELL_FLOOR := 0.6
 const WARN_GAP := 0.2
 
+const ONES4 := [1.0, 1.0, 1.0, 1.0]
 const ONES6 := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 const ZEROS6 := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-const PULSE_DAMAGE_W1 := [4.0, 4.5, 36.0, 34.0, 1.0, 1.0]
-const SLAG_DAMAGE_W1 := [1.0, 4.5, 1.0, 1.0, 1.0, 1.0]
 const PULSE_CYCLE_W1 := [1.0, 0.85, 0.78, 0.52, 1.0, 1.0]
 const PULSE_RATCHET_W1 := [1.0, 0.9, 0.85, 0.78, 1.0, 1.0]
 const SILT_W1 := [2.0, 2.0, 0.0, 0.0, 0.0, 0.0]
 const BOIL_BY_STAGE := [2.0, 2.0, 3.2, 3.3, 0.0, 0.0]
 const LEAD_W1 := [0.7, 0.5, 0.5, 0.5, 0.5, 0.5]
 const LEAD_CRUISE_W1 := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-const MOBS_DAMAGE_W1 := [2.6, 2.5, 11.2, 12.5, 1.0, 1.0]
 const CHASER_SPEED_W1 := [9.0, 9.0, 9.0, 9.0, 9.0, 9.0]
 const INTERVAL_W1 := [1.0, 0.7, 1.0, 1.0, 1.0, 1.0]
 const PACK_W1 := [1.0, 1.0, 0.0, 0.0, 0.0, 0.0]
@@ -30,18 +28,18 @@ const PACK_PRESSURE_PRESETS := {
 }
 
 const DEFAULTS := {
-	"brindle.damage_mult": 1.0, "brindle.damage_by_phase": [2.5, 3.2, 2.5, 1.0],
+	"brindle.damage_mult": 1.0, "brindle.damage_by_phase": ONES4,
 	"brindle.period_mult": 1.0, "brindle.period_by_phase": [0.6, 0.35, 0.5, 1.0],
 	"brindle.tell_mult": 1.0, "brindle.punish_mult": 1.0, "brindle.combo": 0.0,
 	"brindle.follow_ups_by_phase": [0.0, 1.0, 1.0, 0.0],
 	"brindle.transition_mult": 1.0,
-	"waking.damage_mult": 1.0, "waking.damage_by_phase": [2.2, 2.8, 3.2, 3.5],
+	"waking.damage_mult": 1.0, "waking.damage_by_phase": ONES4,
 	"waking.period_mult": 1.0, "waking.period_by_phase": [0.85, 0.75, 0.7, 0.7],
 	"waking.tell_mult": 1.0, "waking.punish_mult": 1.0, "waking.combo": 0.0,
 	"waking.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
 	"waking.transition_mult": 1.0,
 	"waking.weak_points": 1.0, "mind.weak_points": 1.0,
-	"mind.damage_mult": 1.0, "mind.damage_by_phase": [6.5, 9.5, 9.5, 9.5],
+	"mind.damage_mult": 1.0, "mind.damage_by_phase": ONES4,
 	"mind.period_mult": 1.0, "mind.period_by_phase": [1.0, 0.80, 0.74, 0.70],
 	"mind.tell_mult": 1.0, "mind.punish_mult": 1.0, "mind.combo": 0.0,
 	"mind.phase_min_by_phase": [1.0, 1.0, 1.0, 1.0],
@@ -50,14 +48,14 @@ const DEFAULTS := {
 	"mobs.lobber_lead_by_stage": [0.75, 0.75, 0.75, 0.75, 0.75, 0.75],
 	"mobs.lobber_share_step_by_stage": [0.07, 0.07, 0.07, 0.07, 0.07, 0.07],
 	"warden.pulse_damage_mult": 1.0, "warden.pulse_cycle_mult": 1.0, "warden.slag_damage_mult": 1.0,
-	"warden.pulse_damage_by_stage": PULSE_DAMAGE_W1, "warden.pulse_cycle_by_stage": PULSE_CYCLE_W1, "warden.slag_damage_by_stage": SLAG_DAMAGE_W1,
+	"warden.pulse_damage_by_stage": ONES6, "warden.pulse_cycle_by_stage": PULSE_CYCLE_W1, "warden.slag_damage_by_stage": ONES6,
 	"warden.pulse_ratchet_by_stage": PULSE_RATCHET_W1,
 	"warden.counter_damage_by_stage": ZEROS6,
 	"warden.counter_telegraph_by_stage": [0.8, 0.8, 0.8, 0.8, 0.8, 0.8],
 	"warden.counter_delay_by_stage": ONES6,
 	"mobs.clock_tiers_by_stage": [3.0, 3.0, 2.0, 2.0, 2.0, 2.0],
 	"mobs.damage_mult": 1.0, "mobs.pack_scale_mult": 1.0, "mobs.interval_scale_mult": 1.0, "mobs.elite_rate_mult": 1.0,
-	"mobs.damage_by_stage": MOBS_DAMAGE_W1, "mobs.pack_scale_by_stage": ONES6, "mobs.interval_scale_by_stage": INTERVAL_W1, "mobs.elite_rate_by_stage": ONES6,
+	"mobs.damage_by_stage": ONES6, "mobs.pack_scale_by_stage": ONES6, "mobs.interval_scale_by_stage": INTERVAL_W1, "mobs.elite_rate_by_stage": ONES6,
 	"mobs.chaser_speed_by_stage": CHASER_SPEED_W1,
 	"pack.lead_by_stage": LEAD_W1, "pack.lead_cruise_by_stage": LEAD_CRUISE_W1, "pack.crew_extra_by_stage": ZEROS6, "pack.rest_by_stage": ONES6,
 	"pack.flank_by_stage": ZEROS6, "ground.churn_by_stage": ZEROS6, "hazard.boil_by_stage": BOIL_BY_STAGE,

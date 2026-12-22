@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const Companion := preload("res://src/core/companion.gd")
 const Relics := preload("res://src/build/relics.gd")
@@ -15,7 +16,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
-const MAX_HP := 100.0
+const MAX_HP := DamageRule.STANDARD_HULL
 const CONSUMABLE_SLOTS_DEFAULT := 1
 const CONSUMABLE_SLOTS_MAX := 2
 const ONE_SHOT_GUARD := true
@@ -686,6 +687,12 @@ func heal(amount: float) -> void:
 		hp = minf(max_hp, hp + amount)
 
 
+# A boss's or machine's marked blow. `scale` is for a harder run or a glancing
+# touch; armour, parts and pilots still apply.
+func big_hit(source: String, scale := 1.0) -> void:
+	damage(DamageRule.marked(scale), source)
+
+
 func damage(amount: float, source: String) -> void:
 	if not alive() or amount <= 0.0:
 		return
@@ -727,7 +734,7 @@ func _damage_armored(amount: float, source: String) -> void:
 		events.player_hit.emit(amount, source)
 		return
 	var riding: bool = ride_hook.is_valid() and bool(ride_hook.call())
-	var absorbed := 0.0 if riding else minf(left, mass / scrap_per_hp)
+	var absorbed := 0.0 if riding else minf(left * DamageRule.ARMOUR_SHARE, mass / scrap_per_hp)
 	var removed := absorbed * scrap_per_hp
 	var overflow := left - absorbed
 	if removed > 0.0:

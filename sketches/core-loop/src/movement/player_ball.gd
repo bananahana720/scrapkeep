@@ -578,8 +578,6 @@ func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> b
 	if interrupts:
 		for id in abilities.cancel_gauges():
 			events.gauge_cancelled.emit(id, kind)
-		if kit.slingshot.cancel():
-			events.gauge_cancelled.emit("slingshot", kind)
 		indicator.collapse_all()
 	if shove != Vector3.ZERO:
 		add_external_accel(shove)

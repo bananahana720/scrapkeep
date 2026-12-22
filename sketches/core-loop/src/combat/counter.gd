@@ -3,6 +3,7 @@ extends "res://src/combat/enemy.gd"
 const Roster := preload("res://src/combat/roster.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
@@ -265,6 +266,11 @@ func _roam(to_ball: Vector3) -> Vector3:
 	return toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
 
 
+func break_attack() -> void:
+	if phase != Phase.ROAM:
+		_stagger()
+
+
 func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	if _dead:
 		return
@@ -323,6 +329,8 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_move(delta, Vector3.ZERO)
 			else:
 				var roam := Vector3.ZERO if open else _roam(seek)
+				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
+					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
 				if _lod_horde_active and lod_tier == LodTier.MID:
@@ -332,7 +340,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
 			if not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and _wants_attack(seek):
-				if AttackBudget.ask(self):
+				if AttackBudget.ask(self, attack_lead(seek)):
 					_warn(seek)
 			else:
 				AttackBudget.withdraw(self)
@@ -405,6 +413,11 @@ func _idle(delta: float) -> void:
 
 func _live_motion(_to_ball: Vector3) -> Vector3:
 	return Vector3.ZERO
+
+
+# Seconds from starting the next attack to the earliest it can hurt the ball.
+func attack_lead(_to_ball: Vector3) -> float:
+	return warn_seconds
 
 
 func _warn(to_ball: Vector3) -> void:

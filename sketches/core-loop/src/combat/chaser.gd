@@ -3,6 +3,7 @@ extends "res://src/combat/enemy.gd"
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -63,6 +64,9 @@ const LUNGE_SPEED := LUNGE_LENGTH / LUNGE_TIME
 const FLANK_AHEAD_S := 1.6
 const FLANK_SIDE := 5.0
 const FLANK_CALL_S := 1.1
+# Where a chaser waits its turn on a slow ball: far enough out that its lunge is
+# seen coming.
+const WAIT_RING := 5.5
 
 var state := State.CHASE:
 	set(v):
@@ -338,8 +342,10 @@ func _physics_process(delta: float) -> void:
 		return
 	match state:
 		State.CHASE:
-			var lead := PackPressure.lead_now(pressure, target)
-			if pressure.get("flanker", false):
+			# Flanking and cutting ahead are for a ball that is going somewhere.
+			var slow := LandingBook.slow()
+			var lead := 0.0 if slow else PackPressure.lead_now(pressure, target)
+			if pressure.get("flanker", false) and not slow:
 				_flank(step_dt, to_ball)
 			elif lead > 0.0:
 				_lead_chase(step_dt, to_ball, lead)
@@ -347,14 +353,16 @@ func _physics_process(delta: float) -> void:
 				var desired := Vector3.ZERO
 				var reach := radius + 1.4
 				var ball_sq := to_ball.length_squared()
-				if ball_sq > reach * reach:
+				if slow:
+					desired = _circle(to_ball)
+				elif ball_sq > reach * reach:
 					desired = to_ball.normalized() * _pace()
 				_move(step_dt, _pack_approach(desired))
 				if _rest <= 0.0 and _wants_vault(to_ball):
-					if AttackBudget.ask(self):
+					if AttackBudget.ask(self, VAULT_WINDUP + VAULT_FLIGHT):
 						_begin_vault()
 				elif _rest <= 0.0 and ball_sq < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
-					if AttackBudget.ask(self):
+					if AttackBudget.ask(self, _lunge_lead(to_ball)):
 						_begin_windup(to_ball)
 				else:
 					AttackBudget.withdraw(self)
@@ -492,12 +500,12 @@ func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 		AttackBudget.withdraw(self)
 		return
 	if _rest <= 0.0 and _wants_vault(to_ball):
-		if AttackBudget.ask(self):
+		if AttackBudget.ask(self, VAULT_WINDUP + VAULT_FLIGHT):
 			_begin_vault()
 		return
 	var aim := _led_aim(lead)
 	if _rest <= 0.0 and aim.length() < LUNGE_RANGE and is_on_floor() and _knocked_speed() < 1.0:
-		if AttackBudget.ask(self):
+		if AttackBudget.ask(self, _lunge_lead(aim)):
 			_begin_windup(aim)
 	else:
 		AttackBudget.withdraw(self)
@@ -508,12 +516,35 @@ func _flank(delta: float, to_ball: Vector3) -> void:
 	var ahead := _flat(PackPressure.predict(target, FLANK_CALL_S) - global_position)
 	var coming: bool = target.planar_velocity().dot(-to_ball) > 0.0
 	if _rest <= 0.0 and ahead.length() < LUNGE_RANGE and coming and is_on_floor() and _knocked_speed() < 1.0:
-		if AttackBudget.ask(self):
+		if AttackBudget.ask(self, PackPressure.PRESSURE_CUE_S + _lunge_lead(ahead)):
 			state = State.CALL
 			_clock = 0.0
 			pressure_cue.emit("flank_call", global_position, PackPressure.PRESSURE_CUE_S + WINDUP)
 	else:
 		AttackBudget.withdraw(self)
+
+
+func _lunge_lead(to_ball: Vector3) -> float:
+	return WINDUP + maxf(0.0, to_ball.length() - hit_reach()) / LUNGE_SPEED
+
+
+# Close to the waiting ring and go round it, leaving the way out open.
+func _circle(to_ball: Vector3) -> Vector3:
+	var far := to_ball.length()
+	# Right under a hanging ball there is no way round: walk out from the wall first.
+	if far < 1.0 and LandingBook.exit_open():
+		return Vector3(sin(LandingBook.exit_yaw()), 0.0, cos(LandingBook.exit_yaw())) * _pace()
+	if far < 0.1:
+		return Vector3.ZERO
+	var closing := to_ball / far * clampf((far - WAIT_RING) * 0.5, -0.6, 1.0)
+	var spin := 1.0 if _unit_serial % 2 == 0 else -1.0
+	var drift := LandingBook.around(global_position, spin) if far < LandingBook.EXIT_REACH else Vector3.ZERO
+	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
+
+
+func break_attack() -> void:
+	if state == State.WINDUP or state == State.LUNGE or state == State.CALL:
+		_end_attack(State.RECOVER)
 
 
 func _flank_point() -> Vector3:

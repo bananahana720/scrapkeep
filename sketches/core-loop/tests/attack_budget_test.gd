@@ -26,6 +26,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Counter := preload("res://src/combat/counter.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const Director := preload("res://src/world/director.gd")
 const Park := preload("res://src/core/park_defs.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
@@ -45,6 +46,9 @@ const LATE_HEFT := 5
 const LATE_WORLD := 3
 const EARLY_SEEDS := 5
 const EARLY_SECONDS := 8.0
+# These are the rolling ball's rules; the ball is held in place, so the booking
+# table is told it is moving. stop_threat_test owns the stopped ball's.
+const ROLLING_MPS := 14.0
 
 var _game
 var _test := T.new("attack_budget_test")
@@ -149,10 +153,10 @@ func _curve() -> void:
 
 func _structure() -> void:
 	var counter_src := FileAccess.get_file_as_string("res://src/combat/counter.gd")
-	_test.check("counter asks the budget before it warns", counter_src.contains("AttackBudget.ask(self)"))
+	_test.check("counter asks the budget before it warns", counter_src.contains("AttackBudget.ask(self,"))
 	_test.check("counter releases its slot when the attack ends", counter_src.contains("AttackBudget.release(self)"))
 	var chaser_src := FileAccess.get_file_as_string("res://src/combat/chaser.gd")
-	_test.check("chaser asks and releases", chaser_src.contains("AttackBudget.ask(self)") and chaser_src.contains("AttackBudget.release(self)"))
+	_test.check("chaser asks and releases", chaser_src.contains("AttackBudget.ask(self,") and chaser_src.contains("AttackBudget.release(self)"))
 	for path in ["res://src/combat/warden.gd", "res://src/combat/boss_posture.gd"]:
 		var src := FileAccess.get_file_as_string(path)
 		_test.check("%s is exempt" % path.get_file(), not src.contains("AttackBudget") and not src.contains("counter.gd"),
@@ -268,6 +272,7 @@ func _encounter(seed_value: int, count: int, budget: bool, heft: int, world: int
 	for i in ticks:
 		await physics_frame
 		_game.player.reset_to(_ball_at)
+		LandingBook.watch(_ball_at, ROLLING_MPS, false, stage)
 		var live := 0
 		for unit in units:
 			if _attacking(unit):

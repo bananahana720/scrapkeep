@@ -1,6 +1,7 @@
 extends "res://src/combat/enemy.gd"
 
 const SimClock := preload("res://src/core/sim_clock.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
@@ -326,6 +327,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 	attacks += 1
 	if _next_attack == 0:
 		# It lands as the ring fills, at the end of the crouch and the leap, on ground it can reach.
+		AttackBudget.claim(self, slam_crouch + SLAM_LEAP)
 		var at := _slam_spot(PackPressure.lead_aim(target, global_position, slam_crouch + SLAM_LEAP, 0.0, 0.0, BODY_CONTACT))
 		_leap_to = Vector3(at.x, terrain.height(at.x, at.z) + HALF_HEIGHT, at.z)
 		_commit_ring(Threat.Type.INSTANT, at, SLAM_RADIUS, 4.0)
@@ -333,6 +335,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 		telegraph().set_flight(global_position + Vector3.DOWN * HALF_HEIGHT, 4.0 * SLAM_HEIGHT)
 		_enter(State.SLAM_CROUCH)
 	else:
+		AttackBudget.claim(self, charge_brace + maxf(0.0, to_ball.length() - HIT_REACH) * CHARGE_TIME / CHARGE_LENGTH)
 		var aim := PackPressure.lead_aim(target, global_position, charge_brace, CHARGE_LENGTH / CHARGE_TIME, HIT_REACH, BODY_CONTACT) - global_position
 		aim.y = 0.0
 		var heading := aim if aim.length() > 0.5 else (to_ball if to_ball.length() > 0.5 else -global_basis.z)
@@ -379,7 +382,7 @@ func _land_slam() -> void:
 		var away := _flat_to_ball()
 		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
 		hits_landed += 1
-		hit_player.emit(SLAM_DAMAGE, away * SLAM_SHOVE + Vector3.UP * 5.0)
+		deal_big_hit(away * SLAM_SHOVE + Vector3.UP * 5.0)
 	_after_slam()
 
 
@@ -391,7 +394,7 @@ func _check_charge(lane: Node3D) -> void:
 		return
 	_landed = true
 	hits_landed += 1
-	hit_player.emit(CHARGE_DAMAGE, lane.dir * CHARGE_SHOVE + Vector3.UP * 3.0)
+	deal_big_hit(lane.dir * CHARGE_SHOVE + Vector3.UP * 3.0)
 
 
 func _open_weak_window() -> void:
