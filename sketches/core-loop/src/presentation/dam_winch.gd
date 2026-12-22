@@ -209,7 +209,8 @@ func pose(w, driver) -> void:
 	for i in 2:
 		var cable := _cables[i]
 		var spool := _drums[i].global_position
-		var swivel := _core.global_position + Vector3((i * 2 - 1) * 2.7, 3.1, 0.5)
+		# Anchor on the rear rim so the near cable clears oblique approaches.
+		var swivel := _core.global_position + Vector3((i * 2 - 1) * 2.7, 3.1, 2.7)
 		var wire := swivel - spool
 		cable.global_transform = Transform3D(Basis.looking_at(wire).scaled_local(Vector3(1, 1, wire.length())), spool + wire * 0.5)
 		_claws[i].visible = c.phase < 3
