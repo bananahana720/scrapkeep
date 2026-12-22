@@ -1096,8 +1096,6 @@
     "sketches/core-loop/tests/ui_lore_wiring_test.gd": 8,
     "sketches/core-loop/tests/ui_main_menu_test.gd": 23,
     "sketches/core-loop/tests/ui_objective_board_test.gd": 15,
-    "sketches/core-loop/tests/ui_objective_detour_hold_test.gd": 23,
-    "sketches/core-loop/tests/ui_objective_detour_test.gd": 3,
     "sketches/core-loop/tests/ui_redraw_gate_test.gd": 5,
     "sketches/core-loop/tests/ui_settings_paged_test.gd": 2,
     "sketches/core-loop/tests/ui_settings_pages_test.gd": 2,

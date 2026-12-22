@@ -1261,8 +1261,6 @@
     "tests/ui_mark_tag_clear_test.gd": 400,
     "tests/ui_menu_click_test.gd": 6700,
     "tests/ui_objective_board_test.gd": 22800,
-    "tests/ui_objective_detour_hold_test.gd": 15200,
-    "tests/ui_objective_detour_test.gd": 9800,
     "tests/ui_pause_menu_test.gd": 12100,
     "tests/ui_redraw_gate_test.gd": 6400,
     "tests/ui_reward_card_words_test.gd": 500,

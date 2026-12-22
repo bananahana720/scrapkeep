@@ -1512,7 +1512,6 @@ export const L15_HZ_BASELINE = {
   "tests/tree_bot_test.gd": 2,
   "tests/ui_edge_marker_pocket_test.gd": 1,
   "tests/ui_objective_board_test.gd": 1,
-  "tests/ui_objective_detour_hold_test.gd": 1,
   "tests/ultimate_set_piece_test.gd": 1,
   "tests/w1_stall_replay_test.gd": 1,
   "tests/w2_w3_kishotenketsu_test.gd": 2,
