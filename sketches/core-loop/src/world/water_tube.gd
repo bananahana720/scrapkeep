@@ -489,6 +489,13 @@ func _bank(ground: Callable) -> Array[PackedVector3Array]:
 			var y := (ground.call(point.x, point.z, 0.0) as Vector3).y - APRON_SINK
 			var rise := smoothstep(0.0, float(lip), j) * (1.0 - smoothstep(0.0, 1.0, distance))
 			point.y = lerpf(y, point.y, rise * smoothstep(foot, seam, s))
+			# A banked turn across the dry approach carries a sideways
+			# roll into the water instead of down the steep bowl.
+			if s < -course.mouth_m and course.open_m <= 0.0:
+				var depth := -course.mouth_m - s
+				var cross_slope := smoothstep(6.0, 10.0, absf((point - course.start).dot(course.first.x)))
+				var crown := smoothstep(0.0, 4.5, depth) * smoothstep(8.0, 4.5, depth)
+				point.y += 1.4 * crown * cross_slope * smoothstep(1.0, 0.4, distance)
 			# Round the outside of the bank back towards the water.
 			if course.open_m > 0.0 and distance > 0.0:
 				var shoulder := 4.0 * distance * (1.0 - distance)
