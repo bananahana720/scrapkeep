@@ -155,7 +155,10 @@ func _process(_delta: float) -> bool:
 			_next("fight")
 		"fight":
 			if _wait == SETTLE:
-				# A fight in progress: a hit word in the world, a synergy callout and Moss's line up.
+				# A fight in progress: a hit word in the world, a synergy callout and Moss's line up. The
+				# run's own opening card is over by then.
+				_game.presentation.flourish.stop_all()
+				_ws.bubble.stand_down()
 				_word = WordFxWord.stamp(_game, "KA-CHUNK", Vector3.ZERO)
 				var hand: Array = _game.run.parts.duplicate()
 				_game.run.parts.assign(["double_feed", "hot_rivets"])
@@ -170,7 +173,9 @@ func _process(_delta: float) -> bool:
 			if _wait == 10:
 				_report("the fight words are up before the pick", _ws.bubble.showing() and _word.is_visible_in_tree() and _game.hud.why_callout.is_visible_in_tree(),
 					"Moss's line %s, hit word %s, callout %s" % [_ws.bubble.showing(), _word.is_visible_in_tree(), _game.hud.why_callout.is_visible_in_tree()])
-				_report("the toast row is up before the pick", _game.hud._toast_row.is_visible_in_tree(), "toast row visible %s, launch card %s, toasts %s" % [_game.hud._toast_row.is_visible_in_tree(), _game.hud.launch_card.showing(), _game.hud.toast_texts()])
+				# One card at a time: the notice is queued behind the crew line, and comes after the pick.
+				_report("the notice waits while the crew line has the card", not _game.hud._toast_row.is_visible_in_tree() and _game.hud.toast_texts() == ["Test toast"],
+					"toast row visible %s, toasts %s" % [_game.hud._toast_row.is_visible_in_tree(), _game.hud.toast_texts()])
 				_game.player.tree.open_checkpoint()
 				_next("held")
 		"held":

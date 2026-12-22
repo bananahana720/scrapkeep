@@ -15,7 +15,7 @@ const SHEAVE_RADIUS := 7.0
 
 const BEAM_ROOT := {
 	"dam": Vector3(0, 22, 30),
-	"penstock_tower": Vector3(0, 90, 58.3),
+	"penstock_tower": Vector3(17.93, 90, 115.77),
 	"headframe": Vector3(0, AXLE_Y + SHEAVE_RADIUS, 0),
 	"sinkhole": Vector3(0, -99, 38),
 	"sky_island": Vector3(0, 200, 0),
@@ -216,7 +216,7 @@ static func _sinkhole(node: Node3D) -> void:
 		var a := lerpf(-0.9, 0.9, i / 4.0)
 		var pos := Vector3(sin(a) * 9.0, -99.0 + 6.0 * cos(a * 2.0), 38.0 + 9.0 + absf(a) * 2.0)
 		_view(node, "NestCell%d" % i, cell_mesh, pos, BASALT)
-		_box(node, "NestSeam%d" % i, Vector3(0.55, 4.8, 3.25), pos, Palette.ANCIENT, true)
+		_box(node, "NestSeam%d" % i, Vector3(0.55, 4.8, 3.25), pos, IRON)
 
 
 static func _isle(node: Node3D, anchor_y: float) -> void:

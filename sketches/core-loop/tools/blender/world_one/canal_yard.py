@@ -2,7 +2,7 @@
 
 mortar_crate          1.6 cube: slatted crate, iron corners, plugs standing proud, a red warning
 mortar_crate_burst    the floor and irons, six boards and five plugs, in place, to be thrown
-yard_box              4 wide x 3 high x 3 deep: a riveted teal site box on skids with a hasped lid
+yard_box              4 wide x 3 high x 3 deep: a riveted iron site box on skids with a hasped lid
 yard_box_dented       the same box stove in where it was struck
 
 Pivots on the floor at the middle; faces -z.
@@ -18,7 +18,6 @@ import _canal_common as c  # noqa: E402
 from _canal_common import TAU, V, g, kit, mix, noise, shade  # noqa: E402
 
 RECIPE = "canal_yard.py"
-TEAL_EDGE = (1.0, 1.0, 0.98)
 H = 0.775
 PLUG = "a8a096"
 PAPER = "d8cda8"
@@ -152,11 +151,11 @@ def wall(b, centre, normal, width, height, dented, key):
              for i in range(rows + 1)]
     inner = [[dent(p - n * 0.08, n, dented) for p in row] for row in outer]
     outer = [[dent(p, n, dented) for p in row] for row in outer]
-    faces = b.sheet("teal_paint", outer, inner, kit.TEAL, inner_color=kit.TEAL_DARK, edge_color=TEAL_EDGE,
+    faces = b.sheet("sluice_iron", outer, inner, c.PLATE, inner_color=c.PLATE_DARK, edge_color=c.IRON_EDGE,
                     smooth=False)
     for k, f in enumerate(faces[:rows * cols]):
         j, i = k % cols, k // cols
-        b.p.paint([f], "teal_paint", shade(kit.TEAL, 0.9 + 0.2 * noise(key, i // 2, j // 3)))
+        b.p.paint([f], "sluice_iron", shade(c.PLATE, 0.9 + 0.2 * noise(key, i // 2, j // 3)))
 
 
 def site_box(asset, name, dented):
@@ -179,7 +178,7 @@ def site_box(asset, name, dented):
     lid = [V(-BX - 0.14, 0, -BZ - 0.14), V(BX + 0.14, 0, -BZ - 0.14), V(BX + 0.14, 0, BZ + 0.14),
            V(-BX - 0.14, 0, BZ + 0.14)]
     rise = lambda p, y: V(p.x, y + tilt * max(0.0, p.x / BX) * (1.0 if p.z < 0 else 0.3), p.z)
-    faces = b.poly_solid("teal_paint", [rise(p, 2.92) for p in lid], [rise(p, 0.25 + BY) for p in lid], kit.TEAL_DARK)
+    faces = b.poly_solid("sluice_iron", [rise(p, 2.92) for p in lid], [rise(p, 0.25 + BY) for p in lid], c.PLATE_DARK)
     c.solid(b, faces)
     for x in (-1.2, 0.0, 1.2):
         y = 2.93 + tilt * max(0.0, x / BX) * 0.65
@@ -204,6 +203,7 @@ def site_box(asset, name, dented):
         for path in c.DIGITS[ch]:
             pts = [dent(V(-0.75 - j * 0.45 - x * 0.16, 1.15 + y * 0.16, -BZ), (0, 0, -1), dented) for x, y in path]
             c.stroke(b, "sluice_iron", pts, 0.09, (0, 0, -1), c.PAINT_WHITE, lift=0.02, key=("no", j))
+    c.stood_in_water(b, 1.1)
     b.done(parent=root)
     boxes = c.Boxes()
     boxes.add("box", [V(-2.0, 0.0, -1.5), V(2.0, 3.07 if dented else 3.0, 1.5)], name)

@@ -61,12 +61,18 @@ class FakeFlow extends Node:
 class FakePlayer extends RefCounted:
 	var velocity := Vector3.ZERO
 	var toss_count := 0
-	var last_cause := ""
+	var sets := 0
 
-	func set_velocity_now(v: Vector3, cause := "") -> void:
+	func set_velocity_now(v: Vector3, _cause := "") -> void:
 		velocity = v
+		sets += 1
+
+	func shove(push: Vector3) -> void:
+		velocity += push
 		toss_count += 1
-		last_cause = cause
+
+	func carry(dir: Vector3, top: float, accel: float, delta: float) -> void:
+		velocity += dir * clampf(top - velocity.dot(dir), 0.0, accel * delta)
 
 
 class NearbyDevice extends "res://src/world/device.gd":
@@ -404,7 +410,7 @@ func _check_ram_warn_crew_props_and_stopped_ball() -> void:
 	t.check("stopped ball in the lane lost hull", run.hp < hp_before and is_equal_approx(hp_before - run.hp, Contraptions.SURGE_BALL_DAMAGE), "%.1f -> %.1f" % [hp_before, run.hp])
 	t.eq("stopped ball was hit and tossed once (not every live tick)", player.toss_count, 1)
 	t.check("stopped ball was tossed down the lane and upward", player.velocity.z >= Contraptions.SURGE_BALL_TOSS - 0.1 and player.velocity.y >= Contraptions.SURGE_BALL_LIFT - 0.1, str(player.velocity))
-	t.eq("stopped ball toss cause is works_surge", player.last_cause, Contraptions.SURGE_SOURCE)
+	t.eq("the surge never sets the ball's velocity, so the line stays", player.sets, 0)
 	t.eq("valve moved into charging after the surge", st["state"], "charging")
 	t.eq("ground heightfield was never deformed (Q-P22)", _ground(0.0, 12.0).y, 0.0)
 	await process_frame

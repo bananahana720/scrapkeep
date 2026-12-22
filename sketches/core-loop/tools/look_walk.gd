@@ -11,6 +11,8 @@ const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const SHIFTS := [Vector2.ZERO, Vector2(0.25, 0.1), Vector2(0.5, 0.2), Vector2(0.75, 0.3), Vector2(1.0, 0.0),
 	Vector2(0.1, 0.25), Vector2(0.2, 0.5), Vector2(0.3, 0.75), Vector2(0.0, 1.0)]
 
+const ROLL_SPEED := 18.0
+
 var stage := 1
 var every := 90.0
 var turns := PackedFloat32Array([0.0, 115.0])
@@ -22,6 +24,7 @@ var stay := 0.0
 var later := PackedStringArray()
 var take := 1
 var views := 0
+var rolls := 0
 var picked: Array[Vector3] = []
 var stops: Array[Dictionary] = []
 
@@ -43,7 +46,7 @@ func _initialize() -> void:
 			"--travel": travel = value.to_int()
 			"--hud": hud = true
 			"--stay": stay = value.to_float()
-			"--after": later = arg.trim_prefix("--after=").split(";", false)
+			"--tour": later = arg.trim_prefix("--tour=").split(";", false)
 			"--size": size = Vector2i(value.get_slice("x", 0).to_int(), value.get_slice("x", 1).to_int())
 			"--at":
 				for spot in value.split(";"):
@@ -193,9 +196,14 @@ func _serve(terrain) -> void:
 # image <name> <absolute path>    set a global shader texture from a picture on disk
 # at <x> <z> [heading]            a new stop
 # snap [stop]...                  draw these stops again, or all of them
-# view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
-# roll, console, wait <seconds>, cost <label>   see _roll, _console and _cost
+# view <x> <y> <z> <heading> <pitch> [fov] [frames]   stills from a free camera, y above the ground there;
+#                              frames > 1 saves that many in a row, for what moves
+# ride, console, wait <seconds>   see _ride and _console
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
+# hide <node name>...             takes these nodes out of the picture until "show"
+# lens                            where the lens is, how deep in the solid, what cuts the rock, which sky
+# cost <node name>...             what these nodes cost at the last stop, drawn and hidden in turn
+# run <script path> [word]...     calls its static run(game, terrain, words)
 func _obey(order: PackedStringArray, terrain) -> String:
 	if order.is_empty():
 		return ""
@@ -233,6 +241,13 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return "take %d" % take
 		"view":
 			return await _view(order.slice(1), terrain)
+		"run":
+			# Compiled from the file as it is now: load() would hand back the first copy it read.
+			var script := GDScript.new()
+			script.source_code = FileAccess.get_file_as_string(order[1])
+			if script.source_code.is_empty() or script.reload() != OK:
+				return "failed: run %s" % order[1]
+			return str(await script.call("run", game, terrain, order.slice(2)))
 		"what":
 			var key := ""
 			if order.size() > 3:
@@ -242,16 +257,82 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return _what(Vector2(order[1].to_float(), order[2].to_float()), terrain, key)
 		"roll":
 			return await _roll(order.slice(1), terrain)
+		"ride":
+			return await _ride(order.slice(1), terrain)
 		"console":
 			return _console(" ".join(order.slice(1)))
 		"wait":
 			await _frames(int(order[1].to_float() * 60.0))
 			return "waited"
+		"hide", "show":
+			var count := 0
+			for name_of in order.slice(1):
+				for node: Node3D in root.find_children(name_of, "Node3D", true, false):
+					node.visible = order[0] == "show"
+					count += 1
+			return "%s %d" % [order[0], count]
+		"lens":
+			return _lens(terrain)
 		"cost":
-			return await _cost(order[1])
+			return await _cost(order.slice(1))
 		"quit":
 			return "bye"
 	return "failed: %s is not an order" % order[0]
+
+
+func _lens(terrain) -> String:
+	var lens: Camera3D = game.camera.cam
+	var eye := lens.global_position
+	var sky := root.world_3d.environment.sky if root.world_3d.environment != null else null
+	if lens.environment != null:
+		sky = lens.environment.sky
+	var paint: Material = sky.sky_material if sky != null else null
+	return "lens %.1v, %.2f over the solid, cut %s, sky %s" % [eye, eye.y - terrain.floor_height(eye.x, eye.z),
+		game.presentation.cliff_cut(),
+		paint.shader.resource_path if paint is ShaderMaterial else str(paint)]
+
+
+func _cost(names: PackedStringArray) -> String:
+	var parts: Array[Node] = []
+	for name_of in names:
+		parts.append_array(root.find_children(name_of, "Node3D", true, false).filter(func(node: Node) -> bool: return node.is_visible_in_tree()))
+	if parts.is_empty():
+		return "failed: nothing visible is called %s" % " or ".join(names)
+	# A part may draw a picture of its own, such as a mirror. That counts while it is being drawn.
+	var views: Array[Viewport] = [root]
+	for part in parts:
+		views.append_array(part.find_children("*", "SubViewport", true, false))
+	for view in views:
+		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(), true)
+	var found := [[[], []], [[], []]]
+	var draws := [0, 0]
+	for turn in 8:
+		var hidden := turn % 2
+		for part in parts:
+			part.visible = hidden == 0
+		await _frames(10)
+		for frame in 40:
+			await process_frame
+			var gpu := 0.0
+			var cpu := 0.0
+			for view in views:
+				if view is SubViewport and view.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+					continue
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(view.get_viewport_rid())
+				cpu += RenderingServer.viewport_get_measured_render_time_cpu(view.get_viewport_rid())
+			found[hidden][0].append(gpu)
+			found[hidden][1].append(cpu)
+		draws[hidden] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	for part in parts:
+		part.visible = true
+	for view in views:
+		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(), false)
+	var say := func(hidden: int) -> String:
+		var middle: Array = found[hidden].map(func(times: Array) -> float:
+			times.sort()
+			return times[times.size() / 2])
+		return "gpu %.2f ms, cpu %.2f ms, %d draws" % [middle[0], middle[1], draws[hidden]]
+	return "cost of %s: drawn %s | hidden %s" % [" ".join(names), say.call(0), say.call(1)]
 
 
 func _view(row: PackedStringArray, terrain) -> String:
@@ -272,10 +353,53 @@ func _view(row: PackedStringArray, terrain) -> String:
 	await RenderingServer.frame_post_draw
 	var id := "view%02d" % views
 	views += 1
-	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	rays[id] = [free.global_transform, free.fov]
+	var names := PackedStringArray()
+	var frames := int(number[6]) if number.size() > 6 else 1
+	for i in frames:
+		if i > 0:
+			await RenderingServer.frame_post_draw
+		var file := "%s.jpg" % id if frames == 1 else "%s-%d.jpg" % [id, i]
+		root.get_texture().get_image().save_jpg(out.path_join(file), 0.96)
+		names.append(file)
 	lens.current = true
 	free.queue_free()
-	return "%s.jpg" % id
+	return " ".join(names)
+
+
+# Rolls along the foot of a wall with the lens pressed into it, one picture for every 60th of a second.
+# side is 1 where the wall is on the left of the way, -1 on the right.
+func _roll(row: PackedStringArray, terrain) -> String:
+	var number := Array(row).map(func(text): return float(text))
+	var at := Vector2(number[0], number[1])
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(number[2]))
+	var side: float = number[3] if number.size() > 3 else 1.0
+	var to_wall := way.cross(Vector3.UP) * -side
+	var folder := out.path_join("roll%02d" % rolls)
+	rolls += 1
+	DirAccess.make_dir_absolute(folder)
+	await _place(Vector3(at.x, terrain.height(at.x, at.y) + 0.95, at.y), way, SETTLE, -0.2)
+	_hide_overlay()
+	# The place of the lens in every picture, how high it is over the solid ground,
+	# how far from the ball and how strongly the rock is cut open.
+	var lenses := []
+	for frame in int(number[4]) if number.size() > 4 else 240:
+		at += Vector2(way.x, way.z) * ROLL_SPEED / 60.0
+		var here: float = terrain.height(at.x, at.y)
+		var beside: float = terrain.height(at.x + to_wall.x * 2.0, at.y + to_wall.z * 2.0)
+		at += Vector2(to_wall.x, to_wall.z) * (0.12 if beside - here < 1.0 else -0.12)
+		game.player.reset_to(Vector3(at.x, terrain.height(at.x, at.y) + 0.95, at.y))
+		game.camera.snap((way - to_wall).normalized(), -0.2)
+		await RenderingServer.frame_post_draw
+		var picture := root.get_texture().get_image()
+		picture.resize(1280, 720, Image.INTERPOLATE_BILINEAR)
+		picture.save_jpg(folder.path_join("%04d.jpg" % frame), 0.9)
+		var eye: Vector3 = game.camera.cam.global_position
+		lenses.append([frame, snappedf(eye.x, 0.01), snappedf(eye.y, 0.01), snappedf(eye.z, 0.01),
+			snappedf(eye.y - terrain.floor_height(eye.x, eye.z), 0.01), snappedf(eye.distance_to(game.player.shown_position()), 0.01),
+			snappedf(game.presentation.cliff_cut().w, 0.01)])
+	_write_json(folder.path_join("lenses.json"), {"lenses": lenses})
+	return folder
 
 
 # A frustum offset moves every pixel by the same amount at every depth, so a
@@ -337,9 +461,13 @@ func _what(pixel: Vector2, terrain, key: String) -> String:
 		from = pose.origin
 		along = pose.basis * Vector3(offset.x, -offset.y, -1.0).normalized()
 	var found: Array[Array] = []
+	# A lens that is in the rock looks out of it first.
+	var outside: bool = from.y > terrain.height(from.x, from.z)
 	for metre in range(1, 1600):
 		var point := from + along * metre
-		if point.y < terrain.height(point.x, point.z):
+		if point.y >= terrain.height(point.x, point.z):
+			outside = true
+		elif outside:
 			found.append([float(metre), "the ground"])
 			break
 	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
@@ -384,8 +512,8 @@ func _what(pixel: Vector2, terrain, key: String) -> String:
 
 # Rolls the ball from one place through others at a steady pace and draws every second picture of 60 a second. `at`
 # strikes a console line at a second of the ride. The camera turns with the road the way a player turns it.
-#   roll <name> <seconds> <speed> <x> <z> <x> <z>... [at=<second>:<console command>]
-func _roll(row: PackedStringArray, terrain) -> String:
+#   ride <name> <seconds> <speed> <x> <z> <x> <z>... [at=<second>:<console command>]
+func _ride(row: PackedStringArray, terrain) -> String:
 	var name := row[0]
 	var seconds := row[1].to_float()
 	var pace := row[2].to_float()
@@ -445,26 +573,3 @@ func _console(line: String) -> String:
 		"mirror":
 			root.find_child("StillLake", true, false).mirror_by(rest)
 	return line
-
-
-# Milliseconds a frame takes at the last stop: the picture card's, the draw thread's, and the wall clock's with no cap.
-func _cost(label: String) -> String:
-	var view := root.get_viewport_rid()
-	var views: Array[RID] = [view]
-	for other: SubViewport in root.find_children("Mirror", "SubViewport", true, false):
-		views.append(other.get_viewport_rid())
-	for rid in views:
-		RenderingServer.viewport_set_measure_render_time(rid, true)
-	await _frames(20)
-	var gpu := []
-	var cpu := []
-	var wall := []
-	for i in 180:
-		var began := Time.get_ticks_usec()
-		await process_frame
-		wall.append((Time.get_ticks_usec() - began) / 1000.0)
-		gpu.append(views.reduce(func(sum: float, rid: RID) -> float: return sum + RenderingServer.viewport_get_measured_render_time_gpu(rid), 0.0))
-		cpu.append(views.reduce(func(sum: float, rid: RID) -> float: return sum + RenderingServer.viewport_get_measured_render_time_cpu(rid), 0.0))
-	for row: Array in [gpu, cpu, wall]:
-		row.sort()
-	return "cost %s: gpu %.2f ms, draw thread %.2f ms, wall %.2f ms (middle), %.2f ms (99 of 100)" % [label, gpu[90], cpu[90], wall[90], wall[178]]

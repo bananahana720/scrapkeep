@@ -1,0 +1,33 @@
+{
+ "assets": [
+  {
+   "id": "camp_ground",
+   "path": "res://assets/models/camp/camp_ground.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/camp_ground.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original side canyon worn by water and rockfall in tools/camp_land.py",
+    "recipe": "python tools/camp_land.py"
+   },
+   "exception": {
+    "tris": 180000,
+    "verts": 92000,
+    "draws": 1
+   },
+   "exception_why": "All of Camp's ground in one draw; the ball rolls on a height map of its own (assets/park/camp/solid.bin)."
+  },
+  {
+   "id": "camp_marks.png",
+   "path": "res://assets/park/camp/marks.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/camp_ground.gd",
+   "provenance": {
+    "source": "Tracks, gravel, damp and ruts worked out in tools/camp_land.py",
+    "recipe": "python tools/camp_land.py"
+   }
+  }
+ ]
+}

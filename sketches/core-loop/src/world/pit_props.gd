@@ -6,22 +6,25 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Palette := preload("res://src/core/palette.gd")
+const HordeCover := preload("res://src/combat/horde_cover.gd")
 
 const MODELS := "res://assets/models/world_two/%s.glb"
 const LOG_MODEL := "res://assets/models/world_two/camp_prop_crew_log.glb"
 const SURFACE_WORLD := 2
 const BALL_R := 1.0
 ## Half a second of creak and dust before anything moves.
-const WARN_S := {"ore_cart": 0.0, "drop_deck": 0.5, "ore_bin": 0.45, "shored_brow": 0.55, "log_rick": 0.2, "roof_slab": 0.5, "shoring_set": 0.3}
-const LAND_SOUND := {"ore_cart": "chain_crash", "drop_deck": "prop_crew_collapse", "ore_bin": "rockfall_boom",
+const WARN_S := {"rail_cart": 0.0, "ore_cart": 0.0, "drop_deck": 0.5, "ore_bin": 0.45, "shored_brow": 0.55, "log_rick": 0.2, "roof_slab": 0.5, "shoring_set": 0.3}
+const LAND_SOUND := {"rail_cart": "rockfall_boom", "ore_cart": "chain_crash", "drop_deck": "prop_crew_collapse", "ore_bin": "rockfall_boom",
 	"shored_brow": "rockfall_boom", "log_rick": "destructible_timber", "roof_slab": "rockfall_boom",
 	"shoring_set": "prop_crew_collapse"}
-const DUST := {"ore_cart": "iron", "drop_deck": "timber", "ore_bin": "rock", "shored_brow": "rock", "log_rick": "timber", "roof_slab": "rock", "shoring_set": "timber"}
+const DUST := {"rail_cart": "iron", "ore_cart": "iron", "drop_deck": "timber", "ore_bin": "rock", "shored_brow": "rock", "log_rick": "timber", "roof_slab": "rock", "shoring_set": "timber"}
 const CRUSH_FORCE := 240.0
 const LOG_FORCE := 90.0
 const SHAKE_REACH_M := 70.0
@@ -43,6 +46,9 @@ const POUR_S := 1.2
 const BROW_FALL_S := 0.5
 const BROW_POSTS := 8
 const BROW_POST_Z := 1.75
+# Open enough to pour, low enough that the chase camera passes over it.
+const GATE_OPEN_DEG := 60.0
+const BIN_LEGS := [Vector2i(-1, -1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(1, 1)]
 # The fallen wedge's side profile as [z, y], matching pit_shored_brow_fallen.glb.
 const WEDGE := [Vector2(-2.6, 0.0), Vector2(5.8, 0.0), Vector2(5.4, 0.18), Vector2(1.8, 1.85),
 	Vector2(-1.4, 3.35), Vector2(-2.6, 3.55)]
@@ -51,6 +57,13 @@ const CART_LIP_REACH_M := 14.0
 const CART_LIP_DROP_M := 2.0
 const CART_MAX_SPEED := 48.0
 const CART_MAX_LOFT := 6.0
+# A rail cart from behind the start draws level with a ball rolling down the dump about halfway.
+const RAIL_FROM_MPS := 24.0
+const RAIL_ACCEL := 2.5
+const RAIL_TOP_MPS := 36.0
+const RAIL_REACH_M := 2.5
+const RAIL_ORE_EVERY_S := 0.12
+const RAIL_GAUGE_M := 2.2
 const LOG_R := 0.275
 const LOG_LEN := 3.6
 const LOG_SEATS := [Vector2(-0.58, 0.575), Vector2(0.0, 0.575), Vector2(0.58, 0.575), Vector2(-0.29, 1.05), Vector2(0.29, 1.05)]
@@ -152,11 +165,15 @@ func build(fall_rows: Array, ctx: Dictionary, broken: Dictionary) -> void:
 		_loads.append(_make(row))
 	for l in _loads:
 		_restore(l)
+	# A load can land between the camera and the pilot: it opens a window there instead of hiding them.
+	HordeCover.register_hull(self)
 
 
 func step(delta: float) -> void:
 	_clock += delta
 	for l in _loads:
+		if l.state == "held" and l.row.has("leaves_s") and _clock >= float(l.row.leaves_s):
+			_leave(l)
 		match l.state:
 			"warn":
 				l.t += delta
@@ -252,6 +269,15 @@ func _make(row: Dictionary) -> Load:
 	match l.kind:
 		"ore_cart":
 			_make_cart(l)
+		"rail_cart":
+			# A track with a bend leaves its mouth on one line and runs the rest of the way on the row's yaw.
+			if row.has("via"):
+				l.data.bend = Vector3(float(row.via[0]), l.origin.y, float(row.via[1]))
+				l.data.onward = l.basis.z
+				var out: Vector3 = l.data.bend - l.origin
+				l.basis = Basis(Vector3.UP, atan2(out.x, out.z))
+			_make_cart(l)
+			_lay_rails(l)
 		"drop_deck":
 			_make_deck(l)
 		"ore_bin":
@@ -278,6 +304,49 @@ func _make_cart(l: Load) -> void:
 		l.data["chock%d" % int(side)] = chock
 		_part(l, "chock%d" % int(side), Vector3(side * 1.1, 0.25, 2.35), Vector3(0.6, 0.5, 0.9), 10.0)
 	_part(l, "cart", Vector3(0.0, CART_SIZE.y * 0.5, 0.0), CART_SIZE, 40.0)
+
+
+# One draw for the whole track: two rails following the ground, on sleepers.
+func _lay_rails(l: Load) -> void:
+	var at: Array[Transform3D] = []
+	var along := -8.0
+	var end := float(l.row.roll_m)
+	while along < end:
+		var a := _on_track(l, along)
+		var b := _on_track(l, minf(along + 4.0, end))
+		var run := Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5 + Vector3.UP * 0.14)
+		for side in [-0.5, 0.5]:
+			at.append(run * Transform3D(Basis.from_scale(Vector3(0.14, 0.12, a.distance_to(b))), Vector3(side * RAIL_GAUGE_M, 0.0, 0.0)))
+		for tie in 2:
+			at.append(run * Transform3D(Basis.from_scale(Vector3(RAIL_GAUGE_M + 0.8, 0.08, 0.3)), Vector3(0.0, -0.09, (float(tie) - 0.5) * 2.0)))
+		along += 4.0
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = BoxMesh.new()
+	multi.instance_count = at.size()
+	for i in at.size():
+		multi.set_instance_transform(i, at[i])
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Palette.CHARCOAL
+	iron.roughness = 0.6
+	var track := MultiMeshInstance3D.new()
+	track.multimesh = multi
+	track.material_override = iron
+	l.root.add_child(track)
+
+
+func _on_track(l: Load, along: float) -> Vector3:
+	var at := l.origin + l.fwd() * along
+	if l.data.has("bend"):
+		var out: float = l.origin.distance_to(l.data.bend)
+		if along > out:
+			at = l.data.bend + l.data.onward * (along - out)
+	at.y = _height(at)
+	return at
+
+
+func _track_facing(l: Load, along: float) -> Basis:
+	return Basis.looking_at(_on_track(l, along) - _on_track(l, along + 2.0), Vector3.UP)
 
 
 func _make_deck(l: Load) -> void:
@@ -336,9 +405,9 @@ func _make_bin(l: Load) -> void:
 	l.after = _model("pit_ore_bin_empty", l.origin, l.basis, l.root)
 	l.after.visible = false
 	_solid(l, Vector3(0.0, 9.5, 0.0), Vector3(9.4, 8.3, 9.4))
-	for x in [-3.85, 3.85]:
-		for z in [-3.85, 3.85]:
-			_part(l, "leg%d_%d" % [signi(int(x)), signi(int(z))], Vector3(x, 2.55, z), Vector3(0.95, 5.1, 0.95), 40.0)
+	l.data.legs = [_cut(l.whole, BIN_LEGS.size(), _leg_of), _cut(l.after, BIN_LEGS.size(), _leg_of)]
+	for leg: Vector2i in BIN_LEGS:
+		_part(l, "leg%d_%d" % [leg.x, leg.y], Vector3(3.85 * leg.x, 2.55, 3.85 * leg.y), Vector3(0.95, 5.1, 0.95), 40.0)
 	_part(l, "gate", Vector3(0.0, 3.4, 3.99), Vector3(3.4, 1.95, 0.4), 30.0)
 	var centre := l.world(Vector3(0.0, 0.0, HEAP_AHEAD_M))
 	centre.y = _height(centre)
@@ -366,11 +435,12 @@ func _make_bin(l: Load) -> void:
 func _make_brow(l: Load) -> void:
 	l.origin.y = _height(l.world(Vector3(0.0, 0.0, 2.0)))
 	l.whole = _model("pit_shored_brow", l.origin, l.basis, l.root)
-	l.data.posts = _cut_posts(l.whole)
+	l.data.posts = _cut(l.whole, BROW_POSTS, _post_of)
 	l.after = _model("pit_shored_brow_fallen", l.origin, l.basis, l.root)
 	l.after.visible = false
 	l.data.wall = [_solid(l, Vector3(0.0, 2.55, -1.35), Vector3(19.6, 5.1, 2.2)),
 		_solid(l, Vector3(0.0, 6.32, 0.0), Vector3(20.0, 3.25, 4.95))]
+	l.data.cap = _camera_block(l, Vector3(0.0, 6.32, 0.0), Vector3(20.0, 3.25, 4.95))
 	for i in BROW_POSTS:
 		_part(l, "post%d" % i, Vector3(_post_x(i), 2.4, BROW_POST_Z), Vector3(0.6, 4.8, 0.6), 30.0)
 	l.needs = 4
@@ -389,50 +459,73 @@ static func _post_x(i: int) -> float:
 	return -8.4 + 2.4 * i
 
 
-# The brow is one mesh. Its eight posts are cut out of it so each can be knocked away on its own.
-static func _cut_posts(brow: Node3D) -> Array:
-	var posts: Array = []
-	var source := brow.find_child("Base", true, false) as MeshInstance3D
+# The brow and the bin are one mesh each. The pieces the ball can knock away are cut out of it:
+# `slot_of` takes a triangle's middle and names the piece it belongs to, or -1 for what stays.
+static func _cut(model: Node3D, pieces: int, slot_of: Callable) -> Array:
+	var nodes: Array = []
+	var source := model.find_child("Base", true, false) as MeshInstance3D
 	if source == null:
-		return posts
-	var kept := ArrayMesh.new()
-	var cut: Array = []
-	for i in BROW_POSTS:
-		cut.append(ArrayMesh.new())
+		return nodes
+	var meshes: Array = []
+	for i in pieces + 1:
+		meshes.append(ArrayMesh.new())
 	for s in source.mesh.get_surface_count():
 		var arrays: Array = source.mesh.surface_get_arrays(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var sorted: Array = []
-		for i in BROW_POSTS + 1:
+		for i in pieces + 1:
 			sorted.append(PackedInt32Array())
 		for k in range(0, index.size(), 3):
-			var mid := (verts[index[k]] + verts[index[k + 1]] + verts[index[k + 2]]) / 3.0
-			var slot := BROW_POSTS
-			# The sill and the cap beam run the whole width and stay.
-			if absf(mid.z - BROW_POST_Z) < 0.4 and mid.y > 0.37 and mid.y < 4.5:
-				var i := roundi((mid.x + 8.4) / 2.4)
-				if i >= 0 and i < BROW_POSTS and absf(mid.x - _post_x(i)) < 0.4:
-					slot = i
+			var found: int = slot_of.call((verts[index[k]] + verts[index[k + 1]] + verts[index[k + 2]]) / 3.0)
+			var slot := pieces if found < 0 else found
 			var list: PackedInt32Array = sorted[slot]
 			list.append_array(PackedInt32Array([index[k], index[k + 1], index[k + 2]]))
 			sorted[slot] = list
-		for slot in BROW_POSTS + 1:
+		for slot in pieces + 1:
 			if (sorted[slot] as PackedInt32Array).is_empty():
 				continue
-			var mesh: ArrayMesh = kept if slot == BROW_POSTS else cut[slot]
+			var mesh: ArrayMesh = meshes[slot]
 			var piece := arrays.duplicate()
 			piece[Mesh.ARRAY_INDEX] = sorted[slot]
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, piece)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, source.get_active_material(s))
-	source.mesh = kept
-	for i in BROW_POSTS:
+	# The new meshes carry their materials; an override left on the old surface order would
+	# land on the wrong surface once one has been cut away whole.
+	for s in source.get_surface_override_material_count():
+		source.set_surface_override_material(s, null)
+	source.mesh = meshes[pieces]
+	for i in pieces:
 		var node := MeshInstance3D.new()
-		node.name = "Post%d" % i
-		node.mesh = cut[i]
+		node.name = "Cut%d" % i
+		node.mesh = meshes[i]
 		source.add_child(node)
-		posts.append(node)
-	return posts
+		nodes.append(node)
+	return nodes
+
+
+static func _post_of(mid: Vector3) -> int:
+	# The sill and the cap beam run the whole width and stay.
+	if absf(mid.z - BROW_POST_Z) >= 0.4 or mid.y <= 0.37 or mid.y >= 4.5:
+		return -1
+	var i := roundi((mid.x + 8.4) / 2.4)
+	return i if i >= 0 and i < BROW_POSTS and absf(mid.x - _post_x(i)) < 0.4 else -1
+
+
+# The four corner legs, in BIN_LEGS order. The beams over them stay.
+static func _leg_of(mid: Vector3) -> int:
+	if absf(mid.x) < 3.3 or absf(mid.z) < 3.3 or mid.y >= 4.9:
+		return -1
+	return BIN_LEGS.find(Vector2i(signi(int(mid.x * 10.0)), signi(int(mid.z * 10.0))))
+
+
+# Only the camera meets this: it keeps the view out of what is drawn and has no other solid.
+func _camera_block(l: Load, centre: Vector3, size: Vector3) -> AnimatableBody3D:
+	var body := ChaseCamera.camera_body()
+	body.add_child(_box_shape(size, Vector3.ZERO))
+	l.root.add_child(body)
+	body.transform = Transform3D(l.basis, l.world(centre))
+	return body
 
 
 func _make_rick(l: Load) -> void:
@@ -496,6 +589,10 @@ func _model(model: String, at: Vector3, facing: Basis, parent: Node) -> Node3D:
 	var node: Node3D = (_scenes[path] as PackedScene).instantiate()
 	if bool(_ctx.get("draw", true)):
 		EnemyCampBodies.dress(node, SURFACE_WORLD)
+		# The brow is the cliff's own rock. Its models paint it dark for a lamp-lit cave, which reads
+		# as flat black slabs beside the face in daylight, so it takes the mine's rock instead.
+		if model.begins_with("pit_shored_brow"):
+			EnemyCampBodies.dress_rock(node, "world_rock" if model == "pit_shored_brow" else "world_rock_loose")
 	parent.add_child(node)
 	node.transform = Transform3D(facing, at)
 	return node
@@ -532,6 +629,14 @@ func _dust(at: Vector3, half: Vector3, kind: String, dir: Vector3, speed := 10.0
 
 # --- knocked out, warned, falling ---
 
+# Nobody has to touch it: the mine is still working, and the cart goes when its time comes.
+func _leave(l: Load) -> void:
+	for part_id in l.parts:
+		_broken[part_id] = true
+	l.broken = l.needs
+	_trigger(l)
+
+
 func _knocked(part_id: String, at: Vector3) -> void:
 	var l: Load = _by_part.get(part_id)
 	if l == null:
@@ -562,6 +667,12 @@ func _show_broken(l: Load, part_id: String) -> void:
 	elif l.data.has("props") and l.data.props.has(part):
 		l.data.props[part][0].visible = false
 		l.data.props[part][1].visible = true
+	elif l.data.has("legs") and part.begins_with("leg"):
+		var sides := part.trim_prefix("leg").split("_")
+		var leg := BIN_LEGS.find(Vector2i(int(sides[0]), int(sides[1])))
+		for model: Array in l.data.legs:
+			if leg >= 0 and leg < model.size():
+				(model[leg] as Node3D).visible = false
 	elif part.begins_with("post"):
 		var i := int(part.trim_prefix("post"))
 		if i < (l.data.posts as Array).size():
@@ -578,7 +689,7 @@ func _trigger(l: Load) -> void:
 	_sound("cave_in_rumble", l.origin, 4.0)
 	_sound("prop_crew_strain", l.origin, 5.0, 0.8)
 	match l.kind:
-		"ore_cart":
+		"ore_cart", "rail_cart":
 			_sound("chain_crash", l.origin, 6.0, 1.2)
 			_dust(l.world(Vector3(0.0, 0.6, 2.0)), Vector3(1.5, 0.4, 1.0), "timber", l.fwd(), 6.0)
 			_release(l)
@@ -630,7 +741,7 @@ func _shudder(l: Load) -> void:
 	if l.kind == "ore_bin":
 		var gate := l.whole.find_child("Gate", true, false) as Node3D
 		if gate != null:
-			gate.rotation.x = -deg_to_rad(100.0) * clampf(l.t / float(WARN_S[l.kind]), 0.0, 1.0)
+			gate.rotation.x = -deg_to_rad(GATE_OPEN_DEG) * clampf(l.t / float(WARN_S[l.kind]), 0.0, 1.0)
 
 
 # The warning is over: the load starts to move.
@@ -639,6 +750,8 @@ func _release(l: Load) -> void:
 	match l.kind:
 		"ore_cart":
 			_plan_cart(l)
+		"rail_cart":
+			_plan_rail(l)
 		"ore_bin":
 			l.data.stream.visible = true
 			l.data.heap.visible = true
@@ -654,6 +767,8 @@ func _advance(l: Load) -> void:
 	match l.kind:
 		"ore_cart":
 			_fly_cart(l)
+		"rail_cart":
+			_run_cart(l)
 		"drop_deck":
 			var u := clampf(l.t / DECK_FALL_S, 0.0, 1.0)
 			_pose_deck(l, lerpf(DECK_SAG_DEG, l.data.tilt, u * u))
@@ -670,6 +785,7 @@ func _advance(l: Load) -> void:
 		"shored_brow":
 			var u := clampf(l.t / BROW_FALL_S, 0.0, 1.0)
 			l.whole.transform = Transform3D(l.basis * Basis(Vector3.RIGHT, 0.12 * u * u), l.origin + Vector3.DOWN * 4.6 * u * u)
+			(l.data.cap as AnimatableBody3D).transform = l.whole.transform.translated_local(Vector3(0.0, 6.32, 0.0))
 			if u >= 1.0:
 				_land(l)
 		"log_rick":
@@ -756,14 +872,46 @@ func _fly_cart(l: Load) -> void:
 		pitch = u * u * PI * 0.55
 	var facing := l.basis * Basis(Vector3.RIGHT, pitch)
 	l.whole.transform = Transform3D(facing, at + Vector3.UP * 1.2 - facing * Vector3(0.0, 1.2, 0.0))
-	# The chocks are kicked out sideways as the wheels climb them.
+	_kick_chocks(l, t)
+	if t >= plan.roll_s + plan.fly_s:
+		_land(l)
+
+
+# The chocks are kicked out sideways as the wheels climb them.
+func _kick_chocks(l: Load, t: float) -> void:
 	var kick := minf(t, 0.6)
 	for i in 2:
 		var way := -1.0 if i == 0 else 1.0
 		var chock: Node3D = l.data["chock%d" % int(way)]
-		chock.position = l.data.chock_from[i] + side * way * 5.0 * kick + Vector3.UP * (4.0 * kick - 8.0 * kick * kick)
+		chock.position = l.data.chock_from[i] + l.basis.x * way * 5.0 * kick + Vector3.UP * (4.0 * kick - 8.0 * kick * kick)
 		chock.rotation.z = way * kick * 9.0
-	if t >= plan.roll_s + plan.fly_s:
+
+
+func _plan_rail(l: Load) -> void:
+	var v: Vector3 = l.data.get("ball_velocity", Vector3.ZERO)
+	l.data.from_mps = clampf(v.dot(l.fwd()) + 3.0, RAIL_FROM_MPS, RAIL_TOP_MPS)
+	l.data.hit = {}
+	l.data.rest = _on_track(l, float(l.row.roll_m))
+	l.data.chock_from = [l.data["chock-1"].position, l.data["chock1"].position]
+
+
+# It has no solid: it passes through a ball and through what it hits, so it never takes speed.
+func _run_cart(l: Load) -> void:
+	var v0: float = l.data.from_mps
+	var climb := minf(l.t, (RAIL_TOP_MPS - v0) / RAIL_ACCEL)
+	var along := v0 * climb + 0.5 * RAIL_ACCEL * climb * climb + RAIL_TOP_MPS * (l.t - climb)
+	along = minf(along, float(l.row.roll_m))
+	var at := _on_track(l, along)
+	l.whole.transform = Transform3D(_track_facing(l, along), at)
+	_kick_chocks(l, l.t)
+	if int(l.t / RAIL_ORE_EVERY_S) != int((l.t - 1.0 / 60.0) / RAIL_ORE_EVERY_S):
+		_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0)
+	for enemy: Node3D in _living():
+		var away := _feet(enemy) - at
+		if not l.data.hit.has(enemy.get_instance_id()) and Vector2(away.x, away.z).length() < RAIL_REACH_M and absf(away.y) < 3.0:
+			l.data.hit[enemy.get_instance_id()] = true
+			_hit(l, enemy, CRUSH_FORCE, l.fwd())
+	if along >= float(l.row.roll_m):
 		_land(l)
 
 
@@ -802,6 +950,12 @@ func _settle_pose(l: Load) -> void:
 			var at: Vector3 = l.data.rest
 			l.after = _model("pit_ore_cart_broken", at, l.basis, l.root)
 			_solid(l, l.local(at + Vector3.UP * 0.7), Vector3(3.4, 1.4, 4.2))
+		"rail_cart":
+			l.whole.visible = false
+			for key in ["chock-1", "chock1"]:
+				l.data[key].visible = false
+			# Wreckage you roll through: it lies on the way down, where a solid would stop a ball.
+			l.after = _model("pit_ore_cart_broken", l.data.rest, _track_facing(l, float(l.row.roll_m) - 2.0), l.root)
 		"drop_deck":
 			var body: AnimatableBody3D = l.data.body
 			body.transform = Transform3D(l.basis * Basis(Vector3.RIGHT, deg_to_rad(l.data.tilt)), l.origin)
@@ -819,6 +973,7 @@ func _settle_pose(l: Load) -> void:
 			for wall: StaticBody3D in l.data.wall:
 				wall.collision_layer = 0
 			l.data.wedge_body.collision_layer = 1
+			(l.data.cap as AnimatableBody3D).collision_layer = 0
 		"log_rick":
 			l.whole.visible = false
 			l.after.visible = true
@@ -850,7 +1005,7 @@ func _landing_half(l: Load) -> Vector3:
 ## True when `point` (a pair of feet) is where this load comes down.
 func _under(l: Load, point: Vector3) -> bool:
 	match l.kind:
-		"ore_cart":
+		"ore_cart", "rail_cart":
 			var rest: Vector3 = l.data.rest
 			return Vector2(point.x - rest.x, point.z - rest.z).length() < 5.0 and absf(point.y - rest.y) < 4.0
 		"drop_deck":
@@ -1404,6 +1559,8 @@ func _restore(l: Load) -> void:
 	_let_go(l)
 	if l.kind == "ore_cart":
 		_plan_cart(l)
+	elif l.kind == "rail_cart":
+		_plan_rail(l)
 	_settle_pose(l)
 	_flatten(l, true)
 	if l.kind == "ore_bin":

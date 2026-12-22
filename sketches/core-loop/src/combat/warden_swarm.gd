@@ -4,18 +4,11 @@ const Palette := preload("res://src/core/palette.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const PitFight := preload("res://src/combat/pit_fight.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
 const HEADFRAME := "headframe"
 const SINKHOLE := "sinkhole"
-const DWELL := 4.0
-const MOVE := 2.0
-const CYCLE := 2.0 * (DWELL + MOVE)
-const RISE := 30.0
-const BRAKE_DROP := 0.9
-const RIDE_MIN := 1.0
-const HEADFRAME_FLOOR_REACH := 5.0
-const THROW_SPEED := 5.0
 const POOL_STEP := 5.0
 const POOL_BELOW_NEST := 21.0
 const POOL_OFFSET := Vector3(0.0, 0.0, -38.0)
@@ -26,20 +19,13 @@ const RISE_SECONDS := 3.0
 const HOLD_FALLBACK := 6.0
 const LIFT := 10.0
 const POOL_THICKNESS := 1.0
-const HOIST_FACT := "hoist_ride"
 const SWELL_FACT := "pool_swell"
 const LAMP_GUARD := "lamp_swarm"
 const LAMP_RAM_FRAMES := 3
 
-var clock := 0.0
-var height := 0.0
-var dropping := false
+var pit: PitFight
 var rides := 0
-var _drop_from := 0.0
-var _drop_time := 0.0
 var _last_mount := 0.0
-var _ride := 0.0
-var _prev_clock := 0.0
 
 var pool_centre := Vector3.ZERO
 var pool_radius := POOL_RADIUS
@@ -64,106 +50,40 @@ var _listening := false
 func mount_offset(warden, mount_clock: float) -> Vector3:
 	var dt := maxf(0.0, mount_clock - _last_mount)
 	_last_mount = mount_clock
-	if warden.mounting != HEADFRAME:
+	if pit == null and warden.mounting == HEADFRAME and PitFight.fits(warden):
+		pit = PitFight.new()
+		pit.open(warden)
+	if pit == null:
 		return Vector3.ZERO
-	_prev_clock = clock
-	# The brake can outlast the stagger. Finish its stroke before the
-	# bottom dwell takes over, or the collider snaps down the last metres.
-	if warden.staggered() or (dropping and height > 0.0):
-		if not dropping:
-			dropping = true
-			_drop_from = height
-			_drop_time = 0.0
-		_drop_time += dt
-		height = maxf(0.0, _drop_from * (1.0 - _drop_time / BRAKE_DROP))
-		clock = 0.0
-		_prev_clock = 0.0
-		return Vector3.UP * height
-	if dropping:
-		dropping = false
-		clock = 0.0
-		_prev_clock = 0.0
-	var next := clock + dt
-	if warden.state_name() == "charging":
-		for dwell_end in [DWELL, 2.0 * DWELL + MOVE]:
-			if clock <= dwell_end and next > dwell_end:
-				next = dwell_end
-	clock = fmod(next, CYCLE)
-	height = height_at(clock)
-	return Vector3.UP * height
+	var at := pit.offset(warden, dt)
+	rides = pit.arrivals
+	return at
 
 
-static func height_at(t: float) -> float:
-	if t < DWELL:
-		return 0.0
-	if t < DWELL + MOVE:
-		return RISE * (t - DWELL) / MOVE
-	if t < 2.0 * DWELL + MOVE:
-		return RISE
-	return RISE * maxf(0.0, 1.0 - (t - 2.0 * DWELL - MOVE) / MOVE)
+# In the Pit the hoist is the fight: no lift pulse, and only the hoist opens the guard.
+func machine_runs() -> bool:
+	return pit != null
 
 
-func charge_allowed(warden) -> bool:
-	if warden.mounting != HEADFRAME:
-		return true
-	if dropping:
-		return false
-	var tick := 1.0 / Engine.physics_ticks_per_second
-	for dwell_end in [DWELL, 2.0 * DWELL + MOVE]:
-		var late: float = warden.pulse_telegraph(warden.stage) - (dwell_end - clock)
-		if late >= -0.5 * tick and late <= 2.5 * tick:
-			return true
-	return false
+func charge_allowed(_warden) -> bool:
+	return pit == null
+
+
+func plate_reading(warden) -> Dictionary:
+	return {"mount": warden.mounting, "job": pit.job(warden)} if pit != null else {}
+
+
+func plate_targets(warden) -> Array:
+	return pit.targets(warden) if pit != null else []
 
 
 func step(warden, delta: float) -> void:
 	_listen(warden)
-	if warden.mounting == HEADFRAME:
-		_step_hoist(warden, delta)
+	if pit != null:
+		pit.step(warden, delta)
 	elif warden.mounting == SINKHOLE:
 		_step_pool(warden, delta)
 	_step_lamp(warden)
-
-
-func _step_hoist(warden, delta: float) -> void:
-	var lined: bool = warden.lined_hardpoint() >= 0
-	if warden.get("_posture") != null:
-		var engaged_in_reach: bool = warden.target != null and is_instance_valid(warden.target) and warden._flat_to_ball().length() <= warden.reach
-		var out_of_floor_reach := _headframe_out_of_floor_reach(warden)
-		warden._posture.drain_rate_scale = 0.0 if (out_of_floor_reach and not lined and engaged_in_reach) else 1.0
-	if dropping:
-		_ride = 0.0
-		return
-	if clock > DWELL and clock <= DWELL + MOVE and _prev_clock >= DWELL:
-		_ride = _ride + delta if lined else 0.0
-		return
-	var stopped := _prev_clock < DWELL + MOVE and clock >= DWELL + MOVE and clock < 2.0 * DWELL + MOVE
-	if stopped and lined and _ride >= RIDE_MIN:
-		_throw(warden)
-	_ride = 0.0
-
-
-func _headframe_out_of_floor_reach(warden) -> bool:
-	if height > HEADFRAME_FLOOR_REACH:
-		return true
-	var terrain = warden.get("terrain")
-	if terrain != null and terrain.has_method("height"):
-		var floor_y: float = terrain.height(warden.global_position.x, warden.global_position.z)
-		if warden.global_position.y - floor_y > HEADFRAME_FLOOR_REACH:
-			return true
-	return false
-
-
-func _throw(warden) -> void:
-	var target = warden.target
-	var valid_target: bool = target != null and is_instance_valid(target)
-	var body = target.body() if valid_target and target.has_method("body") else null
-	var rising: float = body.linear_velocity.y if body != null else 0.0
-	var at: Vector3 = target.ball_position() if valid_target and target.has_method("ball_position") else warden.global_position
-	if rising >= THROW_SPEED and valid_target and target.has_method("cut_line"):
-		target.cut_line("shrugged")
-	rides += 1
-	_fact(warden, HOIST_FACT, at)
 
 
 func set_pool(centre: Vector3, floor_y: float, radius := POOL_RADIUS) -> void:
@@ -284,6 +204,9 @@ func _persist_slab(warden, body: Node3D) -> void:
 
 
 func on_chunk_lost(warden, left: int) -> void:
+	if pit != null:
+		pit.on_chunk_lost(warden, left)
+		return
 	if warden.mounting != SINKHOLE:
 		return
 	_ready_pool(warden)

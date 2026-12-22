@@ -1,7 +1,6 @@
 extends RefCounted
 ## The rock roof of a park that lies under ground: high over the roads, domed where a room fell
-## in, low toward the walls, with holes the sun falls through. A row in ParkDefs.FLOOR_PATCHES
-## under "vault" says where:
+## in, low toward the walls, with holes the sun falls through. A row in PARKS says where:
 ##   bed     [z, floor height] at both ends of the park
 ##   seed    a point inside the cave
 ##   box     Rect2 the cave lies in
@@ -9,23 +8,48 @@ extends RefCounted
 ##   domes   {at, r, high}
 ##   holes   {at, r}
 ##   top     metres from the floor up to the land above
+## A slab of roof that can fall brings its own low piece of roof and its own opening, see SLAB_*.
 
 const VaultSkin := preload("res://src/presentation/cave_vault.gdshader")
 
+const PARKS := {
+	# A hole stands where the sun through it lands on the start, the lamp road, the tube's mouth, the
+	# rooms and the bends, and the widest over the shaft at the end, so daylight marks the way.
+	"park_sinkhole": {
+		"bed": [Vector2(-640, -74), Vector2(395, -102)], "seed": Vector2(0, -20), "box": Rect2(-404, -664, 712, 1088),
+		"low": 27.0, "high": 43.0, "top": 66.0,
+		"domes": [{"at": Vector2(0, -10), "r": 150.0, "high": 60.0}, {"at": Vector2(0, 350), "r": 150.0, "high": 58.0},
+			{"at": Vector2(-235, -590), "r": 120.0, "high": 56.0}],
+		"holes": [{"at": Vector2(-256, -582), "r": 50.0}, {"at": Vector2(-188, -440), "r": 11.0}, {"at": Vector2(-7, -336), "r": 17.0},
+			{"at": Vector2(-318, -190), "r": 20.0}, {"at": Vector2(205, -180), "r": 14.0}, {"at": Vector2(-12, 34), "r": 25.0},
+			{"at": Vector2(68, -8), "r": 13.0}, {"at": Vector2(172, 62), "r": 12.0}, {"at": Vector2(-226, 6), "r": 13.0},
+			{"at": Vector2(-84, 128), "r": 13.0}, {"at": Vector2(74, 236), "r": 15.0}, {"at": Vector2(-4, 368), "r": 54.0}]},
+}
 const CELL_M := 4.0
 const COARSE_M := 8.0
 const CHUNK := 40
 const WALL_RISE_M := 24.0
 const INTO_ROCK_M := 22.0
-const FOOT_AIR_M := 13.0
+const FOOT_AIR_M := 17.0
+## The last metres before the wall the roof hangs down like a curtain, steeper than the sun stands,
+## so neither the seam nor a line of sun along the top of the wall is ever seen.
+const CURTAIN_M := 12.0
+const CURTAIN_FROM_M := 15.0
+const CURTAIN_LOW_M := 7.0
 const LEDGE_M := 4.5
 const RIM_SIDES := 48
+## The opening a loose slab fills, hidden behind the slab's ragged rim, and how far the low roof round it reaches.
+const SLAB_HOLE_M := 8.6
+const SLAB_REACH_M := 36.0
+const SLAB_THICK_M := 1.8
 const SHAFT_ALPHA := 0.16
 ## Share of the hole's radius and metres above its edge, up the throat to the land above.
 const THROAT := [Vector2(1.05, 0.8), Vector2(0.99, 4.0), Vector2(1.10, 6.5), Vector2(1.03, 10.0), Vector2(1.17, 13.0)]
 const ROADS := ["tunnel", "half_pipe", "kicker"]
 
 var _row: Dictionary
+var _holes: Array = []
+var _slabs: Array = []
 var _rows: Array
 var _height: Callable
 var _task := -1
@@ -41,8 +65,13 @@ var _shafts: Array[Node3D] = []
 var _way := Vector3.DOWN
 
 
-func _init(row: Dictionary, park_rows: Array, height: Callable) -> void:
+## `slabs` are {at, foot, high}: where a loose slab hangs, the ground under it and how far over that.
+func _init(row: Dictionary, park_rows: Array, height: Callable, slabs := []) -> void:
 	_row = row
+	_slabs = slabs
+	_holes = (row["holes"] as Array).duplicate()
+	for slab: Dictionary in slabs:
+		_holes.append({"at": slab["at"], "r": SLAB_HOLE_M, "shut": true})
 	_rows = park_rows
 	_height = height
 	_big.seed = 41
@@ -130,7 +159,16 @@ func ceiling(x: float, z: float) -> float:
 	var beds := air / LEDGE_M
 	air = lerpf(air, LEDGE_M * (floorf(beds) + smoothstep(0.62, 1.0, beds - floorf(beds))), 0.8)
 	air += (_small.get_noise_2d(x, z) + 0.6) * -2.6 * (0.3 + 0.7 * open)
-	return floor_at(z) + air
+	if wall < CURTAIN_FROM_M:
+		air = maxf(air - CURTAIN_M * (1.0 - smoothstep(4.0, CURTAIN_FROM_M, wall)), minf(air, CURTAIN_LOW_M))
+	var y := floor_at(z) + air
+	for slab: Dictionary in _slabs:
+		var off := Vector2(x, z).distance_to(slab["at"])
+		if off < SLAB_REACH_M:
+			var held: float = float(slab["foot"]) + float(slab["high"]) + SLAB_THICK_M
+			var share := (off - 11.0) / (SLAB_REACH_M - 11.0) + 0.10 * _small.get_noise_2d(x, z)
+			y = lerpf(held, y, smoothstep(0.0, 1.0, share))
+	return y
 
 
 func floor_at(z: float) -> float:
@@ -147,9 +185,10 @@ func _plan() -> void:
 	_measure()
 	_sheet(false)
 	_sheet(true)
-	for i in _row["holes"].size():
+	for i in _holes.size():
 		_throat(i)
-		_shaft(i)
+		if not _holes[i].has("shut"):
+			_shaft(i)
 
 
 # How far every place is from the wall, from the nearest road and, outside, from the cave.
@@ -246,7 +285,7 @@ func _sheet(land: bool) -> void:
 			if _read(_out, at.x, at.y) > INTO_ROCK_M:
 				kind[k] = 2
 				continue
-			for hole: Dictionary in _row["holes"]:
+			for hole: Dictionary in _holes:
 				var off: Vector2 = at - hole["at"]
 				if off.length() < float(hole["r"]) * 1.4:
 					var reach := rim(hole, off.angle())
@@ -295,7 +334,7 @@ func _land(x: float, z: float) -> float:
 
 
 func _throat(index: int) -> void:
-	var hole: Dictionary = _row["holes"][index]
+	var hole: Dictionary = _holes[index]
 	var rings: Array[PackedVector3Array] = []
 	for k in THROAT.size() + 1:
 		var ring := PackedVector3Array()
@@ -330,7 +369,7 @@ func _throat(index: int) -> void:
 
 # The lit air under a hole, one metre tall and leaning along the light once it is placed.
 func _shaft(index: int) -> void:
-	var hole: Dictionary = _row["holes"][index]
+	var hole: Dictionary = _holes[index]
 	var top: float = ceiling(hole["at"].x, hole["at"].y)
 	var from := Vector3(hole["at"].x, top + 3.0, hole["at"].y)
 	var verts := PackedVector3Array()

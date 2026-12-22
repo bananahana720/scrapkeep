@@ -20,6 +20,7 @@ const RING_ROOM := 12
 const WAKE_SECONDS := 4.0
 const SPLASH_MPS := 5.0
 const STRIDE_M := 1.3
+const BLOW_AHEAD_M := 14.0
 # Metres a second, metres between crests, seconds to die away, seconds the water shivers behind the front.
 const RING_STEP := Vector4(2.4, 0.75, 1.1, 0.0)
 const RING_LANDING := Vector4(6.5, 1.7, 1.3, 0.35)
@@ -71,7 +72,9 @@ func bind(player, beat) -> void:
 func blow(which: int, _beat := {}) -> void:
 	if not _near():
 		return
-	var at := Vector2(_player.shown_position().x, _player.shown_position().z).clamp(_box.position, _box.end)
+	# It starts under the player's half of the lake, a little toward the middle, and never right at the ball.
+	var ball := Vector2(_player.shown_position().x, _player.shown_position().z)
+	var at := (ball + (_box.get_center() - ball + Vector2(0.0, 1.0)).normalized() * BLOW_AHEAD_M).clamp(_box.position, _box.end)
 	_ring(at, 0.26 if which == 2 else 0.32, RING_SECOND if which == 2 else RING_FIRST)
 
 

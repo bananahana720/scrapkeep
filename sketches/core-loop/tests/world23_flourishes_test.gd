@@ -20,9 +20,6 @@ const WORLD_TWO_THREE := [
 	"waking_phase_3",
 	"waking_rout",
 	"highdraft_clear",
-	"mind_arrival",
-	"mind_phase_2",
-	"mind_phase_3",
 	"mind_hired",
 ]
 
@@ -42,9 +39,8 @@ func _frames(count: int) -> void:
 func _run() -> void:
 	_row_contracts()
 	for rate in [60, 90, 120]:
-		for rout in ["waking_rout", "mind_hired"]:
-			for form in ["full", "short"]:
-				_check_landing(rout, rate, form)
+		for form in ["full", "short"]:
+			_check_landing("waking_rout", rate, form)
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -93,28 +89,29 @@ func _row_contracts() -> void:
 		var full_len := Rows.length(id, false)
 		var short_len := Rows.length(id, true)
 		_t.check("02 %s full form within %.1f s" % [id, Rows.MAX_SECONDS], full_len > 0.0 and full_len <= Rows.MAX_SECONDS, "%.2f s" % full_len)
-		_t.check("03 %s short form within %.1f s" % [id, Rows.MAX_SHORT_SECONDS], short_len > 0.0 and short_len <= Rows.MAX_SHORT_SECONDS, "%.2f s" % short_len)
+		var short_hold := Rows.short_hold(id)
+		_t.check("03 %s short form holds %.1f s at most" % [id, Rows.MAX_SHORT_SECONDS], short_hold > 0.0 and short_hold <= Rows.MAX_SHORT_SECONDS and short_len <= Rows.MAX_SECONDS, "%.2f of %.2f s" % [short_hold, short_len])
 		var long_lines: Array = Rows.lines(id).filter(func(line): return Rows.words(line) > Rows.LINE_WORD_CAP)
 		_t.eq("04 %s lines within %d words" % [id, Rows.LINE_WORD_CAP], long_lines, [])
 		var loud: Array = Rows.lines(id).filter(func(line): return String(line).contains("!"))
 		_t.eq("05 %s lines carry zero exclamation marks" % id, loud, [])
-	for id in ["waking_arrival", "mind_arrival"]:
+	for id in ["waking_arrival"]:
 		var full_len := Rows.length(id, false)
 		_t.check("06 %s fits inside boss intro" % id, full_len > 0.0 and full_len <= Rules.INTRO_SECONDS, "%.2f s" % full_len)
-		var slow: Array = Cues.world_beats(id, false).filter(func(b): return b.get("kind") == "slow")
-		var insets: Array = Rows.pieces(id, false).filter(func(p): return p.kind == "inset")
-		var short_clean: bool = not Cues.world_beats(id, true).any(func(b): return b.get("kind") == "slow") \
-			and not Rows.pieces(id, true).any(func(p): return p.kind == "inset")
-		_t.check("07 %s full has freeze-frame inset and slow beat; short has neither" % id,
-			slow.size() == 1 and insets.size() == 1 and short_clean, "slow=%s insets=%d" % [slow, insets.size()])
-	for id in ["waking_phase_2", "waking_phase_3", "mind_phase_2", "mind_phase_3"]:
+		for form in [false, true]:
+			var slow: Array = Cues.world_beats(id, form).filter(func(b): return b.get("kind") == "slow")
+			var insets: Array = Rows.pieces(id, form).filter(func(p): return p.kind == "inset")
+			_t.check("07 %s (%s) slows nothing and adds no second picture" % [id, "short" if form else "full"],
+				slow.is_empty() and insets.is_empty(), "slow=%s insets=%d" % [slow, insets.size()])
+	for id in ["waking_phase_2", "waking_phase_3"]:
 		var full_len := Rows.length(id, false)
 		_t.check("08 %s fits inside transition beat" % id, full_len > 0.0 and full_len < 2.0, "%.2f s" % full_len)
 		for form in ["full", "short"]:
 			var kinds := Rows.pieces(id, form == "short").map(func(p): return String(p.kind))
 			_t.check("09 %s %s uses caption only over combat" % [id, form],
 				kinds.has("caption") and not kinds.has("stamp") and not kinds.has("sfx_word"), str(kinds))
-	for id in ["waking_rout", "mind_hired"]:
+	_t.eq("06b nothing is written at the Mind's door or at its phase changes", Cues.matching("arrival", "mind") + Cues.matching("phase", "mind"), [])
+	for id in ["waking_rout"]:
 		_t.check("10 %s full fits inside victory window with zero hold" % id,
 			Rows.length(id, false) <= Flow.VICTORY_SECONDS, "%.2f s" % Rows.length(id, false))
 	var waking_title: Array = TitleIntros.row("waking").card
@@ -122,39 +119,31 @@ func _row_contracts() -> void:
 	var waking_shared := waking_card.slice(2).filter(func(field): return field in waking_title.slice(2))
 	_t.eq("11 waking_arrival card stats are fresh vs title reel", waking_shared, [])
 	for form in [false, true]:
-		var mind_card: Array = Rows.pieces("mind_arrival", form).filter(func(p): return p.kind == "card")[0].card
-		var has_likes_you := false
-		for i in range(2, mind_card.size() - 1, 2):
-			if String(mind_card[i]) == "Likes" and String(mind_card[i + 1]) == "you":
-				has_likes_you = true
-		_t.check("12 mind_arrival (%s) includes Likes -> you" % ("short" if form else "full"), has_likes_you, str(mind_card))
+		var written := Rows.pieces("mind_hired", form).map(func(p): return float(p.at))
+		_t.check("12 mind_hired (%s) writes nothing before its gloves are down, and is over in 4 to 6 s" % ("short" if form else "full"),
+			written.min() >= 4.0 and Rows.length("mind_hired", form) >= 4.0 and Rows.length("mind_hired", form) <= 6.0, "%s, %.2f s" % [written, Rows.length("mind_hired", form)])
 	var hired_stamps := Rows.pieces("mind_hired", false).filter(func(p): return p.kind == "stamp").map(func(p): return p.text)
 	_t.eq("13 mind_hired stamps HIRED", hired_stamps, ["HIRED"])
-	var hired_captions: Array = Rows.pieces("mind_hired", false).filter(func(p): return p.kind == "caption")[0].text
-	_t.check("14 mind_hired captions carry the deadpan humbled to announce wink",
-		hired_captions.size() >= 2 and hired_captions.all(func(line): return String(line).to_lower().contains("humbled to announce")),
-		str(hired_captions))
+	_t.eq("14 nothing competes with the HIRED stamp", Rows.pieces("mind_hired", false).map(func(p): return String(p.kind)), ["stamp"])
 	var waking_stamps := Rows.pieces("waking_rout", false).filter(func(p): return p.kind == "stamp").map(func(p): return p.text)
 	_t.eq("15 waking_rout stamps STILLED", waking_stamps, ["STILLED"])
-	var seen_dig := {}
-	var seen_hd := {}
-	for s in 16:
-		seen_dig[Rows.resolve("dig_clear", false, s)[2].text] = true
-		seen_hd[Rows.resolve("highdraft_clear", false, s)[2].text] = true
-	_t.check("16 clear panels vary across seeds", seen_dig.size() > 1 and seen_hd.size() > 1,
-		"dig=%d highdraft=%d" % [seen_dig.size(), seen_hd.size()])
+	for id in ["spillway_clear", "dig_clear", "highdraft_clear"]:
+		_t.eq("16 %s is the stamp alone" % id, Rows.pieces(id, false).map(func(p): return String(p.kind)), ["stamp"])
 
 
 func _crew_badges(player) -> void:
 	for pilot in ["rivet", "kest", "tally"]:
-		for form in ["full", "short"]:
-			player.play(pilot + "_freed", SEED, {}, form)
-			player.advance(2.0 if form == "full" else 0.3)
-			var badges: Array = player.live_nodes().filter(func(node): return node.get_meta("flourish_kind", "") == "stamp")
-			_t.check("%s %s earns a named rescue badge" % [pilot, form], badges.size() == 1
-				and badges[0].get_child_count() == 2
-				and badges[0].get_child(0).text == pilot.to_upper() and badges[0].get_child(1).text == "BACK ON SHIFT")
-			player.stop_all()
+		player.play(pilot + "_freed", SEED, {}, "full")
+		player.advance(2.0)
+		_t.eq("%s full is the comic strip alone" % pilot, player.live_kinds(), ["panels"])
+		player.stop_all()
+		player.play(pilot + "_freed", SEED, {}, "short")
+		player.advance(0.3)
+		var badges: Array = player.live_nodes().filter(func(node): return node.get_meta("flourish_kind", "") == "stamp")
+		_t.check("%s short earns a named rescue badge" % pilot, badges.size() == 1
+			and badges[0].get_child_count() == 2
+			and badges[0].get_child(0).text == pilot.to_upper() and badges[0].get_child(1).text == "BACK ON SHIFT")
+		player.stop_all()
 
 
 func _layout_sweep(player) -> void:
@@ -257,25 +246,22 @@ func _mind_live(player) -> void:
 	_t.check("41 highdraft_clear plays once per run", not player.playing, player.id)
 	Harness.enter_world(_game, 3)
 	var mod = Harness.module(_game, 3)
-	_t.check("42 Mind arena opens on mind_arrival in full",
-		player.playing and player.id == "mind_arrival" and not player.short, "%s short=%s" % [player.id, player.short])
+	_t.check("42 the Mind's door shows no card, picture or objective line", not player.playing and _game.hud.launch_card.title != "The Mind"
+		and _game.hud.objective_reading()["words"] == "" and not _game.presentation.names_boss(), "%s %s" % [player.id, _game.hud.objective_reading()])
 	var dress = mod._arena_dress
 	var inlays := dress.get_node_or_null("DeckInlays") as MeshInstance3D if dress != null else null
 	var inlay_mat := inlays.mesh.surface_get_material(0) as StandardMaterial3D if inlays != null else null
 	_t.check("43 Mind arena dressing carries heightened architectural inlays with zero emission",
 		inlay_mat != null and not inlay_mat.emission_enabled and inlay_mat.metallic >= 0.5,
 		"metallic=%.2f" % [inlay_mat.metallic if inlay_mat != null else 0.0])
-	player.advance(Rows.length("mind_arrival", false) + 0.01)
-	_game.events.boss_phase_changed.emit(2, "Adapt")
-	_t.eq("44 Mind phase 2 plays mind_phase_2", player.id, "mind_phase_2")
-	player.advance(Rows.length("mind_phase_2", false) + 0.01)
-	_game.events.boss_phase_changed.emit(3, "Finale")
-	_t.eq("45 Mind phase 3 plays mind_phase_3", player.id, "mind_phase_3")
 	_defeat(mod, "foremans_iris")
-	player.advance(Rows.LAND)
-	_t.check("46 Mind defeat plays mind_hired with HIRED stamp and zero victory hold",
+	_t.check("44 the Mind's fall starts with nothing written, and the ball stays with the player", player.playing and player.id == "mind_hired"
+		and player.live_kinds().is_empty() and _game.flow.hands_on(), "id=%s kinds=%s" % [player.id, player.live_kinds()])
+	player.advance(Rows.GLOVE_OUT + 0.01)
+	_t.check("46 HIRED is stamped once the glove is out, and the win waits for the whole row",
 		player.playing and player.id == "mind_hired" and player.live_kinds().has("stamp")
-		and is_equal_approx(_game.flow._victory_hold, 0.0),
+		and is_equal_approx(_game.flow._victory_hold, Rows.length("mind_hired", false) - Flow.VICTORY_SECONDS)
+		and is_equal_approx(_game.flow.victory_veil, Rows.length("mind_hired", false)),
 		"id=%s kinds=%s hold=%.2f" % [player.id, player.live_kinds(), _game.flow._victory_hold])
 	player.stop_all()
 	mod.exit_arena()
@@ -283,7 +269,7 @@ func _mind_live(player) -> void:
 
 func _skip_and_nonblocking(player) -> void:
 	player.stop_all()
-	player.play("mind_arrival", SEED, {}, "full")
+	player.play("waking_arrival", SEED, {}, "full")
 	player.advance(FlourishPlayer.SKIP_GRACE)
 	var steer := InputEventKey.new()
 	steer.keycode = KEY_W
@@ -298,4 +284,4 @@ func _skip_and_nonblocking(player) -> void:
 	skip_press.keycode = KEY_Q
 	skip_press.pressed = true
 	root.push_input(skip_press)
-	_t.check("51 non-verb press after grace skips mind_arrival cleanly", not player.playing and player.played.back().skipped, str(player.played.back()))
+	_t.check("51 non-verb press after grace skips waking_arrival cleanly", not player.playing and player.played.back().skipped, str(player.played.back()))

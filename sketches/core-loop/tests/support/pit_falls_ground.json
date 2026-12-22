@@ -323,6 +323,21 @@
     -205
    ],
    "yaw_deg": 0
+  },
+  {
+   "id": "rail",
+   "kind": "rail_cart",
+   "at": [
+    60,
+    60
+   ],
+   "yaw_deg": 0,
+   "roll_m": 160,
+   "via": [
+    66,
+    90
+   ],
+   "leaves_s": 3
   }
  ]
 }

@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -9,7 +10,6 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
-const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
@@ -92,7 +92,7 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
-	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
+	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5, "end": 250.0, "fade": 40.0}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
 	"anchor_saguaro": {"family": "anchors", "budget": "detail", "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
@@ -331,10 +331,14 @@ static func surface_lifts(rows: Array) -> Dictionary:
 	return out
 
 
+# The floor a row's box covers, along its own x and z. A row's size is length, height, width: the length runs along z.
+static func floor_of(row: Dictionary) -> Vector2:
+	return Vector2(row["size"][2], row["size"][0])
+
+
 static func _footprint(row: Dictionary, margin: float) -> Array:
-	var size: Array = row["size"]
 	var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
-	return [_v2(row["at"]), Vector2(float(size[2]) * 0.5 + margin, float(size[0]) * 0.5 + margin),
+	return [_v2(row["at"]), floor_of(row) * 0.5 + Vector2.ONE * margin,
 		Vector2(cos(yaw), -sin(yaw)), Vector2(sin(yaw), cos(yaw))]
 
 
@@ -360,6 +364,27 @@ static func _lift_drawn(node: Node, lift: float) -> void:
 
 static func fits_drape(row: Dictionary) -> bool:
 	return String(row.get("fit", "")) == FIT_DRAPE and String(row.get("stamp", "")) != ""
+
+
+# A natural ridge or spire of the height map that carries a rock model over it. Where
+# cliff_skin.gd draws the park's walls, the model would be the same wall a second time.
+static func rock_over_ground(row: Dictionary) -> bool:
+	return _is_ridge(row) and String(row.get("society", "")) == "none"
+
+
+# A wall somebody built. Its model is the wall, so no rock is drawn below it.
+static func wall_of_its_own(row: Dictionary) -> bool:
+	return _is_ridge(row) and String(row.get("society", "")) != "none"
+
+
+static func _is_ridge(row: Dictionary) -> bool:
+	return fits_drape(row) and String(row["stamp"]) in ["ridge", "spire"]
+
+
+# A model that lies on the ground like a skin. A stone on the ground below would stick out through it.
+static func lines_ground(row: Dictionary) -> bool:
+	return row["at"] is Array and String(row["recipe"]) != "" and not rock_over_ground(row) \
+		and (String(row.get("fit", "")) != "" or String(row["recipe"]).begins_with("liner_"))
 
 
 static func fits_tile(row: Dictionary) -> bool:
@@ -611,11 +636,8 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 	var kind := String(row.get("kind", ""))
 	var p := paths(String(row["recipe"]), String(row.get("budget", "hero_landmark")))
 	var node: Node3D = null
-	var root = null
 	if ResourceLoader.exists(p["base"]):
 		node = place(row, parent, ground)
-		if node.has_meta(RecipeProps.BEAM_ROOT):
-			root = node.get_meta(RecipeProps.BEAM_ROOT)
 	var warden: Dictionary = row.get("warden", {})
 	var anchor_y := float(warden["anchor"][1]) if warden.get("anchor") is Array else -INF
 	if node == null:
@@ -623,16 +645,13 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		LandmarkProxy.build(kind, node, node.transform, ground, anchor_y)
 		node.set_meta("landmark_proxy", true)
 		tag_cover(node, row)
-		root = LandmarkProxy.BEAM_ROOT.get(kind)
 	node.name = "Landmark_%s" % String(row.get("id", "landmark"))
 	node.set_meta("landmark_kind", kind)
 	RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
-	if String(row.get("light", "")) == ANCIENT_BEAM and root is Vector3:
-		LandmarkBeam.make(node, node.transform * (root as Vector3), float(row["sight_top"][1]), anchor_y)
 	if kind == "sky_island":
 		IsleRig.attach(node, null if node.has_meta("landmark_proxy") else _tip_shape(row))
 		node.add_to_group(MOVING_GROUP)
-	if kind == "dam" and not node.has_meta("landmark_proxy"):
+	if kind in ["dam", "penstock_tower"] and not node.has_meta("landmark_proxy"):
 		DamRig.attach(node, RecipeProps)
 	return node
 
@@ -867,6 +886,11 @@ static func _node(row: Dictionary, parent: Node3D, ground: Callable) -> Node3D:
 	return node
 
 
+# A still body under that node which the ball rolls on.
+static func solid_body(node: Node3D) -> StaticBody3D:
+	return _body(node)
+
+
 static func _body(node: Node3D) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "Collider"
@@ -1062,7 +1086,7 @@ static func clear_zones(park: Dictionary) -> Array:
 		ends[row["id"]] = [_v2(row["at"]) - half, _v2(row["at"]) + half]
 		if is_anchor_field(row):
 			fields[row.id] = _zone(row)
-		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park):
+		elif row["element"] != "ground" and row["element"] != "anchor_field" and not spans_park(row, park) and not is_deck(row):
 			out.append(_zone(row))
 	for row: Dictionary in park.get("activity_rows", []):
 		places[row["id"]] = [_v2(row["at"])]
@@ -1096,6 +1120,11 @@ static func clear_zones(park: Dictionary) -> Array:
 			if best > 0.001:
 				out.append({"a": leg[0], "b": leg[1], "half": ROUTE_LANE_HALF_M, "fields": fields})
 	return out
+
+
+# A canvas deck over open sky is the ground there, not a feature to keep clear.
+static func is_deck(row: Dictionary) -> bool:
+	return row["element"] == "sky_island" and String(row.get("stamp", "")) == "canopy"
 
 
 static func spans_park(row: Dictionary, park: Dictionary) -> bool:
@@ -1981,6 +2010,7 @@ class Placer extends Node3D:
 	const Self := preload("res://src/world/park/park_recipes.gd")
 	const BuildBudget := preload("res://src/core/build_budget.gd")
 	const Slots := preload("res://src/presentation/material_slots.gd")
+	const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 	const BUILD_BUDGET_USEC := 3000
 	const REQUEST_BUDGET_USEC := 340
 
@@ -2000,6 +2030,7 @@ class Placer extends Node3D:
 	var _rows: Array = []
 	var _landmark: Dictionary = {}
 	var _park: Dictionary = {}
+	var _skinned := false
 	var landmark: Node3D = null
 	var _layers: Array = []
 	var _zones: Array = []
@@ -2034,6 +2065,7 @@ class Placer extends Node3D:
 		_threaded = threaded
 		_landmark = Self.landmark_row(park)
 		_park = park
+		_skinned = CliffSkin.has_bake(String(park.get("map", "")))
 		if threaded:
 			_headless = AppShell.headless()
 			_task = WorkerThreadPool.add_task(_prepare_rows, false, "park layout and model paths")
@@ -2094,7 +2126,7 @@ class Placer extends Node3D:
 	func _exit_tree() -> void:
 		_wait_for_rows()
 		for path: String in _pending:
-			ResourceLoader.load_threaded_get(path)
+			BackgroundLoads.drop(path)
 		_pending.clear()
 		_requests.clear()
 		_held.clear()
@@ -2143,18 +2175,19 @@ class Placer extends Node3D:
 				var loaded := load(path)
 				if loaded != null:
 					_held.append(loaded)
-			elif ResourceLoader.load_threaded_request(path) == OK:
+			else:
+				BackgroundLoads.request(path)
 				_pending.append(path)
 				threaded_loads += 1
 			if not block and (_headless or Time.get_ticks_usec() >= deadline):
 				return
 		var still := []
 		for path: String in _pending:
-			var status := ResourceLoader.load_threaded_get_status(path)
+			var status := BackgroundLoads.status(path)
 			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not block:
 				still.append(path)
 				continue
-			var res := ResourceLoader.load_threaded_get(path)
+			var res := BackgroundLoads.take(path)
 			if res != null:
 				_held.append(res)
 		_pending = still
@@ -2183,6 +2216,10 @@ class Placer extends Node3D:
 			var holder := Node3D.new()
 			var row: Dictionary = _rows[_next]
 			var deck := Self.place_row(row, holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden)
+			if deck != null and _skinned and Self.rock_over_ground(row):
+				for view in deck.find_children("*", "GeometryInstance3D", true, false):
+					view.get_parent().remove_child(view)
+					view.free()
 			if deck != null and PIERS.has(row.recipe) and PIERS[row.recipe][3] == "wind":
 				_collect_trestles(deck)
 			for node: Node in holder.get_children():

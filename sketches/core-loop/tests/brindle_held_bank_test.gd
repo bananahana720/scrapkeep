@@ -55,13 +55,19 @@ func _stagger_by_rams(hull) -> int:
 	return rams
 
 
-# Breaks the live phase's chunk: a crack in one opening, the shatter in the next.
+# Two openings can scratch him. The machine still has to finish the phase.
 func _break_chunk(hull) -> void:
 	await _stagger_by_rams(hull)
 	await _hit(hull, "ram", RAM_FORCE)
 	_advance(BossPosture.STAGGER_SECONDS + 0.1)
 	await _stagger_by_rams(hull)
+	var phase: int = _boss.phase
 	await _hit(hull, "ram", RAM_FORCE)
+	_report("hull cannot take the machine's chunk", phase == _boss.phase, str(_boss.phase))
+	for i in _boss.works.QUOTAS[phase] - _boss.works.hits:
+		_boss.works.score(_boss.phase, _boss.ship.global_position)
+	_boss.advance(DT)
+	await physics_frame
 
 
 func _run() -> void:

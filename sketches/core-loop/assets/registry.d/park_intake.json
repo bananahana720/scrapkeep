@@ -8,23 +8,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -19.75,
-     -2,
-     -5.13
+     -19.5,
+     -8.0,
+     -5.0604
     ],
     "max": [
-     19.75,
+     19.5,
      43.6,
-     5.13
+     5.0
     ],
     "size": [
-     39.5,
-     45.6,
-     10.26
+     39.0,
+     51.6,
+     10.0604
     ]
    }
   },
@@ -36,23 +36,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -18.425,
-     5.545,
-     -4.61
+     -18.4395,
+     3.214,
+     -4.1683
     ],
     "max": [
-     18.425,
-     35.45,
-     4.61
+     18.4356,
+     34.6356,
+     4.0171
     ],
     "size": [
-     36.85,
-     29.905,
-     9.22
+     36.8751,
+     31.4216,
+     8.1854
     ]
    }
   },
@@ -64,23 +64,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -17.1996,
-     6.57,
-     -4.66
+     -11.0563,
+     21.255,
+     -1.93
     ],
     "max": [
-     17.1996,
-     22.8943,
-     4.66
+     11.0563,
+     25.545,
+     1.93
     ],
     "size": [
-     34.3992,
-     16.3243,
-     9.32
+     22.1126,
+     4.29,
+     3.86
     ]
    }
   }

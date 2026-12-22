@@ -9,9 +9,9 @@ const T := preload("res://tests/support/t.gd")
 # After Brindle falls, what the player reads takes turns (PF-19, W1-07). Two parts:
 #   rows   inside the shift log row, no two written pieces (card, caption, panels,
 #          stamp) are up at the same moment, in the full form and the short form
-#   live   world 2's entry after the rout: the world card, the shift log card, the SHIFT COMPLETE
-#          stamp, the shift log caption and a found B-side record card are each up alone, and every
-#          one of them shows (nothing is dropped)
+#   live   world 2's entry after the rout: the world card, the SHIFT COMPLETE stamp and the shift
+#          log caption are each up alone and every one of them shows; a found B-side's card waits
+#          for the run's end (an unlock note never comes up over play)
 # Evidence limit: headless frames and the nodes' visibility, not how the order reads at the sitting.
 
 const ROWS := ["spillway_clear", "cold_open", "dig_cold_open", "highdraft_cold_open"]
@@ -92,8 +92,10 @@ func _run() -> void:
 			worst = now
 	_t.check("03 ran frames", frames > 100, str(frames))
 	_t.eq("04 never two items in the same frame", worst, [])
-	for item in ["world card", "record card", "flourish card", "flourish stamp", "flourish caption"]:
+	for item in ["world card", "flourish stamp", "flourish caption"]:
 		_t.check("05 %s showed" % item, seen.has(item), str(seen.keys()))
+	_t.check("06 the found record's card is kept for the run's end", not seen.has("record card") and _game.hud.tune_waiting().size() >= 1,
+		"seen %s, waiting %s" % [seen.keys(), _game.hud.tune_waiting()])
 	_game.free()
 	await process_frame
 	quit(_t.verdict())

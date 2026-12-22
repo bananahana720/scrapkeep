@@ -7,22 +7,23 @@ extends Node3D
 #   share   where on the wall, as share of the way round from the bottom
 #   rarities  what it pays
 
-const ActivityView := preload("res://src/world/activity_view.gd")
+const CrackedCache := preload("res://src/world/cracked_cache.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
 
 const REACH := 4.0
 const AHEAD_S := 0.12
 const FOLD_S := 0.1
 const TRAY := Vector3(1.5, 0.8, 3.0)
 const IRON_M := 0.08
-const GEM := "cracked_cache"
-const GEM_SCALE := 0.62
-const GEM_UP := 0.42
-const SPIN := 2.4
+const PAY := "cracked_cache"
+const CHEST_SCALE := 0.4
+# The middle of the chest over the floor of the tray.
+const CHEST_UP := 0.42
 
 var rarities: Array
 var _tray: MeshInstance3D
-var _gem: Node3D
-var _gem_at: Vector3
+var _chest: Node3D
+var _chest_at: Vector3
 var _fold: Tween
 
 
@@ -36,10 +37,10 @@ func build(row: Dictionary, wall: Transform3D, iron: Material) -> void:
 	_tray.mesh = _tray_shape()
 	_tray.material_override = iron
 	add_child(_tray)
-	_gem = ActivityView.gem(GEM, false)
-	_gem.scale = Vector3.ONE * GEM_SCALE
-	_gem_at = Vector3(TRAY.x * 0.5, GEM_UP, 0.0)
-	add_child(_gem)
+	_chest = CrackedCache.painted_chest(self, EventKinds.activity_color(PAY))
+	_chest.name = "Pay"
+	_chest.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * CHEST_SCALE), Vector3(TRAY.x * 0.5, 0.0, 0.0))
+	_chest_at = Vector3(TRAY.x * 0.5, CHEST_UP, 0.0)
 	reset()
 
 
@@ -47,33 +48,25 @@ func reset() -> void:
 	if _fold != null:
 		_fold.kill()
 	_tray.rotation = Vector3.ZERO
-	_gem.visible = true
-	_place_gem()
+	_chest.visible = true
 
 
 func place() -> Vector3:
-	return global_transform * _gem_at
+	return global_transform * _chest_at
 
 
 # True once, in the step in which the ball reaches it.
-func step(ball: Vector3, velocity: Vector3, delta: float) -> bool:
-	if not _gem.visible:
+func step(ball: Vector3, velocity: Vector3, _delta: float) -> bool:
+	if not _chest.visible:
 		return false
-	_gem.rotate_y(SPIN * delta)
-	_place_gem()
 	var at := place()
 	var near := Geometry3D.get_closest_point_to_segment(at, ball, ball + velocity * AHEAD_S)
 	if near.distance_to(at) > REACH:
 		return false
-	_gem.visible = false
+	_chest.visible = false
 	_fold = create_tween()
 	_fold.tween_property(_tray, "rotation:z", PI * 0.5, FOLD_S)
 	return true
-
-
-func _place_gem() -> void:
-	var middle := ActivityView.GEM_UP_M * GEM_SCALE
-	_gem.position = _gem_at + Vector3.DOWN * middle
 
 
 # The tray's floor and its three rims, the wall being the fourth.

@@ -1,8 +1,11 @@
 """Highdraft kit piece: hd_canvas_edge (20.0 m long x 2.5 m deep, tiles along X).
 
-The laced edge of a hung sailcloth sheet: pale-ash edge spar, rolled canvas hem with
-real visible thickness, woven madder stripe, bronze grommet eyes every 2.0 m, and
-braided tarred lacing rope zig-zagging seamlessly from x = -10.0 to +10.0.
+Weathered sailcloth sheet perimeter edge:
+- Heavy sewn bolt-rope along the exposed +Z hem with visible whipping stitch wraps.
+- Brass/bronze grommet eyes every 1.5 m (13 per 20 m tile) laced diagonally to a heavy
+  load-bearing perimeter hawser/wire suspended by staggered timber outrigger blocks.
+- Iron corner gusset plates with forged shackles at x = +-9.5 m.
+- Scalloped rain-stained drop valance hanging beneath the edge (no red, no blue).
 
 Outputs:
   assets/models/world_three/hd_canvas_edge.glb
@@ -23,35 +26,46 @@ def build():
     root = common.empty("hd_canvas_edge")
     base = Part("Edge")
 
-    # Main hung canvas apron strip (x in [-10.0, +10.0], z in [-1.15, +0.95], top at y = 0.0)
-    w3.canvas_sheet(base, "canvas", (-10.0, -0.06, -1.15), (10.0, -0.06, -1.15), (10.0, -0.04, 0.72), (-10.0, -0.04, 0.72),
-                    thick=0.22, sag=0.14, nx=12, nz=4, stripe_v=1, stripe_col=w3.C_STRIPE, sag_dir=(0, -1, 0))
-    # Rolled outer canvas hem cylinder along the exposed +Z edge (x = -10..+10)
-    gcyl(base, "canvas", 0.19, 0.19, 20.0, segs=10, at=(0.0, -0.04, 0.72), rot=(0, math.pi / 2, 0), color=w3.C_CANVAS_DK)
+    # Main hung weathered canvas strip (x in [-10.0, +10.0], top flush around y = 0.0)
+    w3.canvas_sheet(base, "canvas", (-10.0, -0.06, -1.15), (10.0, -0.06, -1.15), (10.0, -0.05, 0.72), (-10.0, -0.05, 0.72),
+                    thick=0.20, sag=0.18, nx=12, nz=4, stripe_v=None, color=w3.C_HD_CANVAS, sag_dir=(0, -1, 0))
+    # Heavy sewn bolt-rope along exposed hem + periodic whipping stitch wraps every 0.45 m
+    w3.rope_poly(base, "tarred_rope", [(-10.0, -0.02, 0.76), (0.0, -0.05, 0.78), (10.0, -0.02, 0.76)],
+                 r=0.115, segs=6, color=w3.C_HD_ROPE_DK)
+    for si in range(36):
+        sx = -9.6 + si * 0.55
+        ring_g(base, "tarred_rope", 0.11, 0.15, 0.05, segs=6, at=(sx, -0.03, 0.77),
+               rot=(0, math.pi / 2, 0), color=w3.C_HD_ROPE_LT)
 
-    # Outer pale-ash bolt-rope / lacing spar running continuously at z = +1.12
-    gcyl(base, "deck", 0.15, 0.15, 20.0, segs=8, at=(0.0, -0.06, 1.12), rot=(0, math.pi / 2, 0), color=w3.C_DECK_LT)
-    # Periodic deck outrigger spacer blocks bridging the spar to the hem (tile cleanly at +-10)
-    for x in (-10.0, -5.0, 0.0, 5.0, 10.0):
-        bx = x * 0.96 if abs(x) == 10.0 else x
-        cbox(base, "deck", (0.34, 0.24, 0.56), (bx, -0.10, 0.90), w3.C_DECK_DK, ch=0.025)
-    # Underside pale-ash stiffener batten strip so the sheet edge has depth from below too
-    cbox(base, "deck", (20.0, 0.16, 0.30), (0.0, -0.24, -0.75), w3.C_DECK_DK, ch=0.02)
+    # Outer load-bearing perimeter wire/hawser running continuously at z = +1.18
+    w3.rope_poly(base, "tarred_rope", [(-10.0, -0.08, 1.18), (0.0, -0.10, 1.18), (10.0, -0.08, 1.18)],
+                 r=0.092, segs=6, color=w3.C_HD_ROPE_DK)
+    # Staggered weathered timber outrigger blocks + underside stiffener batten
+    cbox(base, "ash_beam", (20.0, 0.18, 0.32), (0.0, -0.24, -0.78), w3.C_HD_WOOD_DK, ch=0.025)
+    for idx, x in enumerate((-9.5, -5.1, -0.2, 4.9, 9.5)):
+        col = w3.C_HD_WOOD_NEW if idx == 2 else w3.C_HD_WOOD_DK
+        cbox(base, "ash_beam", (0.36, 0.24, 0.62), (x, -0.11, 0.94), col, ch=0.025)
 
-    # Bronze grommet eyes every 2.0 m (x = -9, -7, ..., +9) + zig-zag lacing rope to outer spar
-    lace_pts = [(-10.0, 0.05, 1.12)]
-    for i in range(10):
-        gx = -9.0 + i * 2.0
-        w3.grommet(base, (gx, 0.06, 0.58), rot=(0, 0, 0), r_out=0.18, thick=0.09, slot="bronze", color=w3.C_BRONZE)
-        lace_pts.append((gx, 0.10, 0.62))
-        lace_pts.append((gx + 1.0, 0.08, 1.12))
-    w3.rope_poly(base, "rope", lace_pts, r=0.062, segs=6, color=w3.C_ROPE)
-    # Continuous perimeter bolt-rope tucked cleanly beneath outer spar
-    w3.rope_poly(base, "rope", [(-10.0, -0.20, 1.12), (0.0, -0.22, 1.12), (10.0, -0.20, 1.12)], r=0.072, segs=6, color=w3.C_ROPE_DK)
+    # Corner iron gusset plates + forged shackles at both ends (x = +-9.5 m)
+    for sx in (-1.0, 1.0):
+        px = sx * 9.5
+        cbox(base, "cast_bronze", (0.72, 0.14, 0.68), (px, 0.03, 0.88), w3.C_HD_IRON, ch=0.015)
+        w3.shackle(base, (px, -0.10, 1.18), s=1.22, slot="cast_bronze", color=w3.C_HD_IRON_HI)
+        w3.hex_bolt(base, "cast_bronze", (px - 0.20, 0.10, 0.72), (0, 1, 0), r=0.04, color=w3.C_HD_IRON_HI)
+        w3.hex_bolt(base, "cast_bronze", (px + 0.20, 0.10, 0.72), (0, 1, 0), r=0.04, color=w3.C_HD_IRON_HI)
 
-    # Vertical canvas drop valance skirt hanging beneath outer edge to give strong 2.5 m profile
-    w3.canvas_sheet(base, "canvas", (-10.0, -2.35, 0.62), (10.0, -2.35, 0.62), (10.0, -0.10, 0.72), (-10.0, -0.10, 0.72),
-                    thick=0.14, sag=0.22, nx=10, nz=3, stripe_v=0, stripe_col=w3.C_STRIPE_DK, color=w3.C_CANVAS_DK, sag_dir=(0, 0, -1))
+    # Brass/bronze grommets every 1.5 m (13 eyes!) + taut zigzag lacing to perimeter hawser
+    lace_pts = [(-10.0, 0.03, 1.18)]
+    for i in range(13):
+        gx = -9.0 + i * 1.5
+        w3.grommet(base, (gx, 0.04, 0.56), rot=(0, 0, 0), r_out=0.17, thick=0.075, slot="cast_bronze", color=w3.C_BRONZE_LT)
+        lace_pts.append((gx, 0.07, 0.60))
+        lace_pts.append((gx + 0.75, 0.04, 1.18))
+    w3.rope_poly(base, "tarred_rope", lace_pts, r=0.052, segs=5, color=w3.C_HD_ROPE_LT)
+
+    # Rain-darkened scalloped valance skirt hanging beneath the exposed edge
+    w3.canvas_sheet(base, "canvas", (-10.0, -2.30, 0.62), (10.0, -2.30, 0.62), (10.0, -0.10, 0.70), (-10.0, -0.10, 0.70),
+                    thick=0.13, sag=0.28, nx=10, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_WET, sag_dir=(0, 0, -1))
 
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     return root
@@ -59,8 +73,8 @@ def build():
 
 def main():
     root = build()
-    w3.export_w3(root, "hd_canvas_edge", max_tris=12000, max_draws=8)
-    w3.make_lod1_copy(root, "hd_canvas_edge", ratio=0.40, max_tris=5000, max_draws=8)
+    w3.export_w3(root, "hd_canvas_edge", max_tris=12000, max_draws=4)
+    w3.make_lod1_copy(root, "hd_canvas_edge", ratio=0.55, max_tris=5500, max_draws=4)
 
 
 if __name__ == "__main__":

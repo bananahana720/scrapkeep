@@ -68,7 +68,8 @@ func equip(holder: Node3D, pilot: String, fade: float, ground: float) -> void:
 	step(pilot, 0.0)
 
 
-func step(pilot: String, clock: float, nearby := 0.0) -> void:
+# hands: where the pilot's cupped hands are, in the holder's space, if they are sitting with them up.
+func step(pilot: String, clock: float, nearby := 0.0, hands = null) -> void:
 	if not _props.has(pilot):
 		return
 	var prop: MeshInstance3D = _props[pilot][0]
@@ -86,6 +87,10 @@ func step(pilot: String, clock: float, nearby := 0.0) -> void:
 			var sip := smoothstep(-0.3, 0.92, wave)
 			prop.position = rest + (Vector3(0.49, 0.41, 0.12) * sip).lerp(Vector3(-0.23, 0.84 + 0.16 * wave, -0.46), nearby)
 			prop.rotation.x = 0.48 * sip * (1.0 - nearby)
+			# In cupped hands it goes where they go, until it floats up to greet a visitor.
+			if hands != null:
+				prop.position = (hands as Vector3).lerp(prop.position, nearby)
+				prop.rotation.x *= nearby
 		"Kickball":
 			prop.position = rest + Vector3(0, 0.97 + 0.7 * nearby, -1.5 * nearby) * absf(wave)
 			prop.rotation.z = phase

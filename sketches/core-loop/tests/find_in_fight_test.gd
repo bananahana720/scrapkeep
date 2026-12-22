@@ -10,6 +10,7 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 
 # A find never puts a card up during a fight (alpha R3, unit RV). A live slice game, a posture
 # Warden engaged by a real ram:
@@ -17,6 +18,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 #     calm no other way (a source scan);
 #   - a first find in the fight draws no ceremony card and no banner card for 300 physics
 #     frames, the part's name shows at the ball, and no hit-stop is asked for it;
+#   - a find has one card: the reveal card, never a codex card for the same part behind it;
 #   - a repeat find, common or relic, shows no card and no pop in the fight;
 #   - when the Warden dies the held card opens within 60 frames, once, and the part is seen in
 #     both records only then; a repeat out of the fight shows nothing either;
@@ -200,12 +202,12 @@ func _physics_process(_delta: float) -> bool:
 				return _finish()
 			if _wait == _hold_frames():
 				_report("a first find in a fight draws no card", _words_in_hold == 0 and _banner().cards_shown == _cards_before and _ceremony().view.card.is_empty()
-						and _banner().queued() == 1 and _name_up and _fight_on(),
+						and _banner().queued() == 0 and _ceremony()._cards.size() == 1 and _name_up and _fight_on(),
 					"%s held %d frames behind a live Warden: card words %d, banner queued %d, name at the ball %s" % [_first, _hold_frames(), _words_in_hold, _banner().queued(), _name_up])
 				_report("held and unseen", _unseen_both(_first), "%s unseen in the ceremony's record (%s) and the banner's (%s)" % [_first, _ceremony().seen(_first), _banner()._was_seen("part:" + _first)])
 				_report("no hit-stop while held", _rare_stops() == _stops, "reward_rare stops asked during the held find: %d" % (_rare_stops() - _stops))
 				_game.run.add_part(_first, "pickup")
-				_report("a second find of a held part queues nothing", _ceremony()._cards.size() == 1 and _ceremony().queued() == 0 and _banner().queued() == 1,
+				_report("a second find of a held part queues nothing", _ceremony()._cards.size() == 1 and _ceremony().queued() == 0 and _banner().queued() == 0,
 					"%s found again while its card is held: ceremony holds %d (queue %d), banner holds %d" % [_first, _ceremony()._cards.size(), _ceremony().queued(), _banner().queued()])
 				_prime_repeats()
 				_game.run.add_part(_repeat_common, "pickup")
@@ -217,7 +219,7 @@ func _physics_process(_delta: float) -> bool:
 				return _finish()
 			if _wait == _quiet_frames():
 				var presented: Array = _ceremony().presented.filter(func(p: Array): return p[0] in [_repeat_common, _repeat_rare])
-				_report("a repeat in a fight shows nothing", _banner().cards_shown == _cards_before and _banner().queued() == 1
+				_report("a repeat in a fight shows nothing", _banner().cards_shown == _cards_before and _banner().queued() == 0
 						and _ceremony()._cards.size() == 1 and _ceremony().queued() == 0 and _name_showing()
 						and presented.all(func(p: Array): return p[1] in ["common", "rare"]),
 					"common and relic repeats for %d frames in a fight: no card, no pop; tiers %s" % [_quiet_frames(), presented.map(func(p: Array): return p[1])])
@@ -244,7 +246,7 @@ func _physics_process(_delta: float) -> bool:
 				_report("opens within the quiet hold plus 1 s, once", _opened >= 0 and not _marked_early and not _fight_on(),
 					"opened at frame %d (bound %d: hold %d + %d, %d cards ahead), seen early %s" % [_opened, _first_by, _find_frames(), _next_within(), _ahead, _marked_early])
 			if _wait == _both_by or (_wait > _first_by and _seen_both(_first)):
-				_report("seen in both records, each when its own card shows", _seen_both(_first) and _banner().cards_shown == _cards_before + 1,
+				_report("seen in both records when its one card shows", _seen_both(_first) and _banner().cards_shown == _cards_before,
 					"%s seen in both records by frame %d of %d, banner cards %d (was %d)" % [_first, _wait, _both_by, _banner().cards_shown, _cards_before])
 				# The first find's cards would hide a regressed repeat card behind them: clear both.
 				_ceremony().view.card = {}
@@ -277,8 +279,9 @@ func _physics_process(_delta: float) -> bool:
 				for id in _held:
 					_game.run.add_part(id, "pickup")
 				var held_cards: int = _ceremony()._cards.size()
-				_report("at most three held", _fight_on() and held_cards == 3 and _banner().queued() == 3 and _unseen_both(_held[3]),
-					"four first finds in a fight: ceremony holds %d, banner holds %d, the fourth %s is unseen with its name only" % [held_cards, _banner().queued(), _held[3]])
+				var codex_cards: Array = _held.filter(func(id: String): return _banner().has_queued("part:" + id))
+				_report("at most three held", _fight_on() and held_cards == 3 and codex_cards.is_empty() and _unseen_both(_held[3]),
+					"four first finds in a fight: ceremony holds %d, codex cards for %s, the fourth %s is unseen with its name only" % [held_cards, codex_cards, _held[3]])
 				_banner().dismiss(true)
 				_banner().cards = false
 				_game.events.synergy_discovered.emit("wrecking_ball", "build", true)
@@ -358,14 +361,14 @@ func _physics_process(_delta: float) -> bool:
 			_calm_run = _calm_run + 1 if _ceremony().calm() else 0
 			if _calm_run >= _next_within():
 				_game.presentation.ceremony.set_process(false)
-				_game.presentation.ceremony.pause_armed = true
+				_game.presentation.ceremony.crest_armed = true
 				_game.presentation.ceremony.now_ms = func() -> int: return _clock_ms
 				# A card on screen holds even a boss's crate back (crate_slot_test); this checks the damage clock
 				# alone, so the HUD's cards are cleared as the ending clears them and the screen is free at the find.
 				_game.hud.clear_achievement_toasts()
 				_boss_holder = _game.ctx.screen_busy.showing()
 				_game.events.player_hit.emit(1.0, "test")
-				_game.run.add_part(_boss_part, "boss")
+				_game.run.add_part(BossRules.CREST_PART, "boss")
 				_report("a boss reward is queued", _ceremony().queued() == 1 and _ceremony().presented.back()[2] == "boss" and _ceremony().calm(),
 					"a boss-source ceremony 0.5 s after a hit: queued %d, calm %s" % [_ceremony().queued(), _ceremony().calm()])
 				_next("boss_wait")
@@ -457,7 +460,7 @@ func _name_showing() -> bool:
 func _prime_repeats() -> void:
 	for id in [_repeat_common, _repeat_rare]:
 		_ceremony()._mark_seen(id)
-		_banner()._mark_seen("part:" + id)
+		_banner().mark_seen("part:" + id)
 
 
 func _next(phase: String) -> void:
