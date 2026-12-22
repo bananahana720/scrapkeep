@@ -2150,5 +2150,11 @@
   ],
   "seed": 1021
  },
+ "scenes": [
+  {"id": "boom_crane_wreck", "at": [-405, -608], "yaw_deg": -130, "hit_node": "Hit_hook", "hit_kind": "swing", "hit_axis": "x"},
+  {"id": "skiff_on_blocks", "at": [-205, -260], "yaw_deg": 165, "hit_node": "Hit_net", "hit_kind": "snap", "hit_axis": "x"},
+  {"id": "flume_walker_post", "at": [-200, -205], "yaw_deg": -115, "hit_node": "Hit_plumb", "hit_kind": "swing", "hit_axis": "x"},
+  {"id": "tea_place", "at": [160, 392], "yaw_deg": 48, "hit_node": "Hit_kettle", "hit_kind": "swing", "hit_axis": "x"}
+ ],
  "pin": 1028214637
 }
