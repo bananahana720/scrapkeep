@@ -3,6 +3,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { queueRefusal } from "./queue-rule.mjs";
 
 const LIVE_SAVE_SEGMENT =
   /(?:\.local\/share\/godot|Library\/Application(?:\\|\s)+Support\/Godot)\/app_userdata\/core-loop(?:\b|\/|$)/i;
@@ -916,7 +917,15 @@ export function formatHookOutput(payload, result) {
   };
 }
 
-export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProjectGodot } = {}) {
+export function queueHere(env = process.env, home = os.homedir()) {
+  if (!existsSync(path.join(home, ".local", "bin", "cpuq"))) return null;
+  return { held: Boolean(env.CPUQ_HELD) };
+}
+
+export function evaluateHook(
+  payload,
+  { inspectProjectGodot = defaultInspectProjectGodot, queue = null } = {},
+) {
   const toolName = payload?.toolCall?.name ?? payload?.tool_name ?? "";
   const args = payload?.toolCall?.args ?? payload?.tool_input ?? {};
   const cwd = payload?.cwd ?? "";
@@ -1152,6 +1161,16 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
       }
     }
 
+    const refusal =
+      queue &&
+      queueRefusal(cmd, {
+        ...queue,
+        root: repoRoot,
+        isolation: SAVE_ISOLATION_VAR_RE,
+        isGodot: (token) => isGodotCommand(token, path.posix.basename(token)),
+      });
+    if (refusal) return deny(refusal);
+
     if (askReason) return ask(askReason);
     if (NPM_PKG_MUTATE.test(cmd)) {
       return ask(
@@ -1179,7 +1198,7 @@ function main() {
     );
     return;
   }
-  const result = evaluateHook(payload);
+  const result = evaluateHook(payload, { queue: queueHere() });
   const formatted = formatHookOutput(payload, result);
   if (formatted !== null) {
     process.stdout.write(JSON.stringify(formatted) + "\n");

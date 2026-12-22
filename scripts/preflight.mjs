@@ -302,13 +302,14 @@ export function checkSaves(root, env = process.env) {
   );
 }
 
-export function checkMaps(root, { sketch = DEFAULT_SKETCH } = {}) {
+export function checkMaps(root, { cpuq = null, sketch = DEFAULT_SKETCH } = {}) {
+  const bake = `${cpuq ? `~/.local/bin/cpuq --cores 2 --name ${path.basename(root).slice(0, 11)}-bake -- ` : ""}npm run park:bake`;
   const stale = staleMaps(path.join(root, sketch));
   return stale.length
     ? fail(
         "maps",
         `baked maps are out of date for ${[...new Set(stale.map(({ id }) => id))].join(", ")}, so a player gets ground that does not match the layout`,
-        "npm run park:bake",
+        bake,
       )
     : ok("maps", "baked maps are current");
 }
@@ -368,7 +369,7 @@ export async function preflight(root, { base: named, fetch = true, env = process
     await guarded("tools", () => checkModules(root)),
     await guarded("hooks", () => checkHooks(root)),
     await guarded("import", () => checkImport(root, programs)),
-    await guarded("maps", () => checkMaps(root)),
+    await guarded("maps", () => checkMaps(root, programs)),
     await guarded("saves", () => checkSaves(root, env)),
     await guarded("private", () => checkPrivate(root, { base, env })),
     await guarded("memory", () =>
