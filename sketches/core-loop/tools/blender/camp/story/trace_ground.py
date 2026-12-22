@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import _glove_mesh as gm  # noqa: E402
 import _story_common as sc  # noqa: E402
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
@@ -37,52 +38,48 @@ sc.MAT_DEF.setdefault("thread_dark",   ((0.14, 0.13, 0.12), 0.94, 0.00))
 sc.MAT_DEF.setdefault("chalk_nums",    ((0.92, 0.90, 0.84), 0.96, 0.00))
 
 
-def build_trace_glove():
-    """Single small LEFT leather work glove resting flat on ground (y = 0)."""
-    sc.reset()
-    root = sc.make_root("trace_glove")
-    b = sc.Builder("trace_glove_body", (0.0, 0.0, 0.0))
+def _make_dandelion_obj(root, bm_disc, name="dandelion_heads"):
+    bmesh.ops.recalc_face_normals(bm_disc, faces=bm_disc.faces[:])
+    m = bpy.data.meshes.new(name)
+    bm_disc.to_mesh(m)
+    bm_disc.free()
+    mat = sc.get_mat("dandelion_disc", gm.TEX_DANDELION, alpha=0.98)
+    m.materials.append(mat)
+    o = bpy.data.objects.new(name, m)
+    bpy.context.scene.collection.objects.link(o)
+    o.parent = root
+    return o
 
-    s = 0.88  # small glove (~0.21 m long total!)
-    # Cuff (+Z), palm (0), thumb splayed RIGHT (+X for a LEFT glove palm-down fingers pointing -Z!)
-    b.box("leather_cuff", (0.088 * s, 0.022 * s, 0.086 * s), (0.0, 0.011 * s, +0.068 * s), ch=0.004 * s)
-    b.box("leather_glove", (0.082 * s, 0.024 * s, 0.078 * s), (0.0, 0.012 * s, -0.004 * s), ch=0.005 * s)
-    # Separated thumb splayed +X (left hand palm down!)
-    b.cyl("leather_glove", (+0.036 * s, 0.011 * s, +0.010 * s), (+0.068 * s, 0.009 * s, -0.028 * s),
-          0.013 * s, 0.009 * s, segs=8)
-    # Four gently splayed tapered fingers pointing -Z
-    for fx, flen, dx in ((-0.029, 0.052, -0.008), (-0.010, 0.064, -0.002),
-                         (+0.010, 0.060, +0.003), (+0.029, 0.048, +0.009)):
-        b.cyl("leather_glove", (fx * s, 0.011 * s, -0.040 * s),
-              ((fx + dx) * s, 0.008 * s, (-0.040 - flen) * s), 0.0095 * s, 0.007 * s, segs=8)
-    b.to_object(parent=root)
-    print(f"BUDGET trace_glove near={sc.tri_count(root)}")
-    sc.export_glb(root, os.path.join(sc.OUT_DIR, "trace_glove.glb"))
+
+def build_trace_glove(name="trace_glove", scale=1.0):
+    """Single soft collapsed worn LEFT leather work glove resting flat on ground (y = 0)."""
+    sc.reset()
+    root = sc.make_root(name)
+    b = sc.Builder(f"{name}_body", (0.0, 0.0, 0.0))
+    gm.add_sculpted_glove(b, cx=0.0, cy=0.0, cz=0.0, scale=scale, hand=1.0, yaw=0.0, seed=1)
+    b.to_object(parent=root, image_map={"glove_back": gm.TEX_GLOVE, "glove_palm": gm.TEX_PALM})
+    print(f"BUDGET {name} near={sc.tri_count(root)}")
+    sc.export_glb(root, os.path.join(sc.OUT_DIR, f"{name}.glb"))
 
 
 def build_trace_crumbs():
-    """Scatter of dandelion heads and bread crumbs on a square of butcher paper."""
+    """Scatter of lush dandelion cushion heads on limp stems & bread crumbs on butcher paper."""
     sc.reset()
     root = sc.make_root("trace_crumbs")
     b = sc.Builder("trace_crumbs_body", (0.0, 0.0, 0.0))
 
     # Slightly curled butcher-paper square (~0.28 x 0.24 m, resting flat on ground y=0.002)
     b.box("butcher_paper", (0.28, 0.004, 0.24), (0.0, 0.002, 0.0), ch=0.001)
-    # Two slight folded edge flaps
     b.box("butcher_paper", (0.06, 0.003, 0.22), (-0.125, 0.007, 0.0), rot_g=(0.0, 0.0, -0.18))
     b.box("butcher_paper", (0.05, 0.003, 0.20), (+0.128, 0.006, 0.01), rot_g=(0.0, 0.0, +0.16))
 
-    # Four golden spiky dandelion heads scattered with short cut green stems
-    for fx, fz, yaw in ((-0.065, -0.035, 0.3), (+0.052, +0.028, 1.4),
-                        (+0.018, -0.064, -0.5), (-0.032, +0.062, 2.2)):
-        b.cyl("leaf_green", (fx, 0.007, fz),
-              (fx - math.cos(yaw) * 0.042, 0.006, fz - math.sin(yaw) * 0.042), 0.0035, 0.0028, segs=6)
-        b.cyl("flower_gold", (fx, 0.004, fz), (fx, 0.016, fz), 0.007, 0.009, segs=8)
-        for pk in range(10):
-            pa = pk * math.tau / 10.0 + yaw
-            b.box("flower_gold", (0.020, 0.003, 0.0055),
-                  (fx + math.cos(pa) * 0.011, 0.013 + (0.004 if pk % 2 else 0.0), fz + math.sin(pa) * 0.011),
-                  rot_g=(0.0, -pa, 0.22 if pk % 2 else 0.44))
+    # Four lush real-looking dandelion cushions (~3.6 cm across) on thin limp curved stems!
+    dbm = bmesh.new()
+    duv = dbm.loops.layers.uv.new("UVMap")
+    dcol = dbm.loops.layers.float_color.new("Color")
+    for fx, fz, rad, yaw in ((-0.065, -0.032, 0.019, 0.3), (+0.054, +0.026, 0.018, 1.45),
+                             (+0.018, -0.062, 0.017, -0.55), (-0.032, +0.060, 0.018, 2.25)):
+        gm.add_dandelion_head(dbm, duv, dcol, 0, (fx, 0.012, fz), radius=rad, stem_b=b, yaw=yaw)
 
     # Scatter of bread crumbs & small crust pieces across the paper
     crumbs = [
@@ -98,36 +95,60 @@ def build_trace_crumbs():
               rot_g=(0.15 * sc.hn(11, i), sc.hn(19, i) * math.tau, 0.1 * sc.hn(23, i)), ch=sz * 0.18)
 
     b.to_object(parent=root)
+    _make_dandelion_obj(root, dbm)
     print(f"BUDGET trace_crumbs near={sc.tri_count(root)}")
     sc.export_glb(root, os.path.join(sc.OUT_DIR, "trace_crumbs.glb"))
 
 
 def build_trace_button():
-    """Brass coat button (real size ~3.8 cm dia) with rim, 4 thread holes, and dark thread stub."""
+    """Brass coat button (~3.8 cm dia) with 4 TRUE bored-through holes & thin soft dark thread."""
     sc.reset()
     root = sc.make_root("trace_button")
     b = sc.Builder("trace_button_body", (0.0, 0.0, 0.0))
 
     r_out = 0.019
-    b.lathe("brass_aged", [
-        (0.001, 0.000),
-        (r_out * 0.90, 0.000),
-        (r_out, 0.003),
-        (r_out, 0.0075),
-        (r_out * 0.80, 0.0082),
-        (r_out * 0.68, 0.0052),
-        (0.001, 0.0050),
-    ], segs=24, smooth=True, close_caps=False)
-    # Four dark thread holes recessed into center well
-    for hx, hz in ((-0.0045, -0.0045), (+0.0045, -0.0045), (-0.0045, +0.0045), (+0.0045, +0.0045)):
-        b.cyl("thread_dark", (hx, 0.0048, hz), (hx, 0.0062, hz), 0.0022, 0.0022, segs=8)
-    # Broken dark cotton thread crossed through two holes with a short curled tail!
-    b.swept_tube("thread_dark", [
-        (-0.0045, 0.0056, -0.0045), (0.0, 0.0084, 0.0), (+0.0045, 0.0056, +0.0045),
-        (+0.014, 0.0088, +0.012), (+0.025, 0.0032, +0.020), (+0.032, 0.0022, +0.014),
-    ], radius=0.0011, segs=6)
+    r_well = 0.0125
+    thick = 0.0046
+    # Build 4 real-hole quadrants seamlessly covering the inner recessed well (zero grey pegs!).
+    hole_r = 0.0019
+    off = 0.0046
+    for qx in (-1.0, 1.0):
+        for qz in (-1.0, 1.0):
+            # Each quadrant is a clean watertight plate_with_round_hole covering [0..r_well]
+            qb = sc.Builder("_tmp", (0.0, 0.0, 0.0))
+            hx, hz = qx * off, qz * off
+            cx, cz = qx * (r_well * 0.50), qz * (r_well * 0.50)
+            b.plate_with_round_hole("brass_aged", r_well * 1.02, r_well * 1.02, thick,
+                                    hole_r=hole_r, hole_xy=(hx - cx, hz - cz),
+                                    segs=16, center_g=(cx, cz, thick * 0.5), rings=1)
+    # Rotate flat onto XZ plane so holes pierce straight vertically!
+    obj_well = b.to_object(parent=root)
+    obj_well.rotation_euler = (math.radians(90.0), 0.0, 0.0)
+    obj_well.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.objects.active = obj_well
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    b.to_object(parent=root)
+    # Outer domed brass rim torus cradling the 4-hole well cleanly (zero overlap over holes!)
+    rb = sc.Builder("trace_button_rim", (0.0, 0.0, 0.0))
+    rb.lathe("brass_aged", [
+        (r_well * 0.88, 0.000),
+        (r_out * 0.90, 0.000),
+        (r_out, 0.0032),
+        (r_out, 0.0074),
+        (r_out * 0.80, 0.0084),
+        (r_well * 0.90, 0.0056),
+        (r_well * 0.88, 0.000),
+    ], segs=28, smooth=True, close_caps=False)
+    bmesh.ops.remove_doubles(rb.bm, verts=rb.bm.verts[:], dist=1e-5)
+    bmesh.ops.recalc_face_normals(rb.bm, faces=rb.bm.faces[:])
+    # Short, thin, soft curved dark cotton thread looping cleanly through two holes and draping OVER the brass rim!
+    rb.swept_tube("thread_dark", [
+        (-off, 0.0018, -off), (-off, 0.0056, -off), (0.0, 0.0068, 0.0),
+        (+off, 0.0058, +off), (+0.008, 0.0084, +0.008), (+0.011, 0.0094, +0.011),
+        (+0.0145, 0.0080, +0.0145), (+0.0175, 0.0030, +0.0165), (+0.0215, 0.0009, +0.0155),
+        (+0.0265, 0.0008, +0.0115),
+    ], radius=0.00060, segs=6)
+    rb.to_object(parent=root)
     print(f"BUDGET trace_button near={sc.tri_count(root)}")
     sc.export_glb(root, os.path.join(sc.OUT_DIR, "trace_button.glb"))
 
@@ -255,10 +276,16 @@ def build_trace_planks():
 
 
 if __name__ == "__main__":
-    build_trace_glove()
-    build_trace_crumbs()
-    build_trace_button()
-    build_trace_board()
-    build_trace_washer()
-    build_trace_pencil()
-    build_trace_planks()
+    only = sys.argv[sys.argv.index("--only") + 1:] if "--only" in sys.argv else None
+    if not only or "glove" in only:
+        build_trace_glove("trace_glove", scale=1.0)
+        build_trace_glove("trace_glove_big", scale=1.6)
+    if not only or "crumbs" in only:
+        build_trace_crumbs()
+    if not only or "button" in only:
+        build_trace_button()
+    if not only:
+        build_trace_board()
+        build_trace_washer()
+        build_trace_pencil()
+        build_trace_planks()

@@ -3688,7 +3688,18 @@
    "loader": "Ground trace beside track",
    "provenance": {
     "recipe": "tools/blender/camp/story/trace_ground.py",
-    "note": "Single small left leather work glove, real size, origin on ground."
+    "note": "Single small sculpted collapsed left leather work glove, real size, origin on ground."
+   }
+  },
+  {
+   "id": "trace_glove_big",
+   "path": "res://assets/models/camp/story/trace_glove_big.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track (1.6x scale variant)",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "1.6x scale variant of trace_glove for visibility beside track, origin on ground."
    }
   },
   {
@@ -55156,6 +55167,39 @@
    }
   },
   {
+   "id": "dandelion_head",
+   "path": "res://assets/textures/camp/story/dandelion_head.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_crumbs & lunch_tin_open_full dandelions",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Procedural 512px RGBA dense layered dandelion cushion texture."
+   }
+  },
+  {
+   "id": "leather_glove",
+   "path": "res://assets/textures/camp/story/leather_glove.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_glove & glove_bench_a worn leather",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Procedural 512px worn cowhide glove leather with knuckle & fingertip darkening."
+   }
+  },
+  {
+   "id": "leather_glove_palm",
+   "path": "res://assets/textures/camp/story/leather_glove_palm.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_glove & glove_bench_a dark palm/interior",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_glove_mesh.py",
+    "note": "Darkened worn palm and open cuff interior leather."
+   }
+  },
+  {
    "id": "oak_end_grain",
    "path": "res://assets/textures/camp/story/oak_end_grain.png",
    "class": "texture",
@@ -57404,6 +57448,7 @@
   "dam_west_lane_fin",
   "dam_west_lane_fin_detail1",
   "dam_west_lane_fin_detail2",
+  "dandelion_head",
   "decal_atlas.png",
   "decal_curtain_call_mask.png",
   "decal_fern_mask.png",
@@ -58871,6 +58916,8 @@
   "lava_wash_short",
   "lava_wash_short_detail1",
   "lava_wash_short_detail2",
+  "leather_glove",
+  "leather_glove_palm",
   "leeward_mesa",
   "leeward_mesa_detail1",
   "leeward_mesa_detail2",
@@ -59611,6 +59658,7 @@
   "trace_button",
   "trace_crumbs",
   "trace_glove",
+  "trace_glove_big",
   "trace_pencil",
   "trace_planks",
   "trace_washer",

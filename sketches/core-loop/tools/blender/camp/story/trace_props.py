@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import _glove_mesh as gm  # noqa: E402
 import _story_common as sc  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
@@ -210,14 +211,15 @@ def build_glove_bench():
         (+0.36, 1.14, False),
         (+0.72, 1.28, False),
     ]
-    for sx, scale, is_missing in slots:
+    for idx, (sx, scale, is_missing) in enumerate(slots):
         if is_missing:
             _add_dust_outline(b, sx, SEAT_Y + 0.001, 0.0, scale)
         else:
-            _add_work_glove(b, sx - 0.088 * scale, SEAT_Y + 0.002, 0.0, scale, hand=1.0, yaw=0.05)
-            _add_work_glove(b, sx + 0.088 * scale, SEAT_Y + 0.002, 0.0, scale, hand=-1.0, yaw=-0.04)
+            gm.add_sculpted_glove(b, sx - 0.088 * scale, SEAT_Y + 0.002, 0.0, scale=0.82 * scale, hand=1.0, yaw=0.05, seed=idx * 2 + 1, segs=12, segs_f=6, sub_f=1)
+            gm.add_sculpted_glove(b, sx + 0.088 * scale, SEAT_Y + 0.002, 0.0, scale=0.82 * scale, hand=-1.0, yaw=-0.04, seed=idx * 2 + 2, segs=12, segs_f=6, sub_f=1)
 
-    b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK}, uv_scale=1.6)
+    b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK,
+                                        "glove_back": gm.TEX_GLOVE, "glove_palm": gm.TEX_PALM}, uv_scale=1.6)
     print(f"BUDGET glove_bench_a near={sc.tri_count(root)}")
     sc.export_glb(root, os.path.join(CROWN_PROPS_DIR, "glove_bench_a.glb"))
 
@@ -443,7 +445,10 @@ def build_ticket_desk():
 
 
 if __name__ == "__main__":
-    build_mine_lift_dismantled()
-    build_glove_bench()
-    build_signal_horns()
-    build_ticket_desk()
+    if "--glove-only" in sys.argv:
+        build_glove_bench()
+    else:
+        build_mine_lift_dismantled()
+        build_glove_bench()
+        build_signal_horns()
+        build_ticket_desk()
