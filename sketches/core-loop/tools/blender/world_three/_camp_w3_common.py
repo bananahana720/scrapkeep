@@ -62,6 +62,30 @@ C_SOOT = (0.14, 0.13, 0.12)        # charred soot at dead lightning needle tip
 C_LAMP_HEX = "d98816"              # deep warm amber beacon
 C_LIGHTNING_HEX = "eef0ff"         # crisp white-violet lightning needle core
 
+# Weathered rigging palette for rebuilt Highdraft kit (no blue, no red, no candy stripes)
+C_HD_WOOD = (0.62, 0.54, 0.44)       # weathered grey-brown spruce/ash
+C_HD_WOOD_LT = (0.76, 0.68, 0.56)    # dry sun-bleached / replaced board
+C_HD_WOOD_DK = (0.42, 0.36, 0.29)    # damp lower timber / shaded underside
+C_HD_WOOD_NEW = (0.88, 0.80, 0.65)   # single newer replacement plank
+C_HD_CANVAS = (0.82, 0.76, 0.64)     # unbleached off-white / ochre sailcloth
+C_HD_CANVAS_OCHRE = (0.72, 0.60, 0.42)  # aged ochre patch / reinforcement panel
+C_HD_CANVAS_DK = (0.52, 0.47, 0.39)  # rain-darkened fold / seam / valance bottom
+C_HD_CANVAS_WET = (0.42, 0.40, 0.36) # grey rain-streaked lower cloth
+C_HD_ORANGE_SIG = (0.76, 0.41, 0.15) # rare signal tab only
+C_HD_ROPE = (0.90, 0.82, 0.68)       # over dark tarred_rope texture (keeps strands readable)
+C_HD_ROPE_DK = (0.66, 0.58, 0.48)    # heavy tarred standing rigging
+C_HD_ROPE_LT = (1.00, 0.92, 0.76)    # chafed / dry running rigging & lanyards
+C_HD_IRON = (0.42, 0.37, 0.33)       # dark weathered brown-iron strap / shoe / chainplate
+C_HD_IRON_DK = (0.27, 0.24, 0.22)    # oily / soot-stained iron hardware
+C_HD_IRON_HI = (0.68, 0.62, 0.54)    # rubbed bolt head / pin / brake rim
+C_HD_RUST = (0.48, 0.26, 0.15)       # wet rust streak below iron bolts
+C_HD_LEATHER = (0.34, 0.22, 0.14)    # chafing leather / sling pocket / sheave liner
+C_HD_COPPER_GRN = (0.38, 0.54, 0.46) # verdigris-aged copper sheathing (hd_needle)
+C_HD_COPPER_SCAR = (0.92, 0.66, 0.38)# bright fresh lightning-scarred copper
+C_HD_GLASS_BRN = (0.30, 0.20, 0.13)  # ribbed brown glass insulator
+C_HD_GREASE = (0.16, 0.15, 0.13)     # dark grease at bearings / axles
+C_HD_STONE_WT = (0.46, 0.44, 0.41)   # loom counterweight stone
+
 WOOD_SLOTS = ("deck", "ash_spar", "ash_beam", "ash_planks")
 LEGACY_ALIAS = {
     "bronze": "cast_bronze",
@@ -142,16 +166,29 @@ def _tube_b(p, slot, pts, r=0.055, segs=6, color=C_ROPE):
     for i in range(1, len(pts)):
         arc_len.append(arc_len[-1] + (pts[i] - pts[i - 1]).length)
     v_pitch = max(r * 6.5, 0.36)
+    prev_side = None
     for i, pt in enumerate(pts):
         if i == 0:
             tan = (pts[1] - pts[0]).normalized()
         elif i == len(pts) - 1:
             tan = (pts[-1] - pts[-2]).normalized()
         else:
-            tan = (pts[i + 1] - pts[i - 1]).normalized()
-        up = Vector((0, 0, 1)) if abs(tan.z) < 0.9 else Vector((1, 0, 0))
-        side = tan.cross(up).normalized()
-        ortho = side.cross(tan).normalized()
+            t0 = (pts[i] - pts[i - 1])
+            t1 = (pts[i + 1] - pts[i])
+            tan = (t0.normalized() + t1.normalized()) if (t0.length > 1e-6 and t1.length > 1e-6) else (pts[i + 1] - pts[i - 1])
+            tan = tan.normalized() if tan.length > 1e-6 else (pts[i + 1] - pts[i - 1]).normalized()
+        if prev_side is None:
+            up = Vector((0, 0, 1)) if abs(tan.z) < 0.9 else Vector((1, 0, 0))
+            side = tan.cross(up).normalized()
+        else:
+            side = prev_side - tan * prev_side.dot(tan)
+            if side.length < 1e-5:
+                up = Vector((0, 0, 1)) if abs(tan.z) < 0.9 else Vector((1, 0, 0))
+                side = tan.cross(up).normalized()
+            else:
+                side.normalize()
+        prev_side = side
+        ortho = tan.cross(side).normalized()
         rings.append([p.bm.verts.new(pt + (side * math.cos(k * math.tau / segs) + ortho * math.sin(k * math.tau / segs)) * r) for k in range(segs)])
     cap0 = p.bm.faces.new(list(reversed(rings[0])))
     cap1 = p.bm.faces.new(rings[-1])
@@ -537,4 +574,10 @@ def make_lod1_copy(root, name, ratio=0.45, max_tris=None, max_draws=None):
         mod.ratio = ratio
         bpy.context.view_layer.objects.active = o
         bpy.ops.object.modifier_apply(modifier=mod.name)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
     return export_w3(root, name, max_tris=max_tris, max_draws=max_draws, out_name=name + "_lod1")

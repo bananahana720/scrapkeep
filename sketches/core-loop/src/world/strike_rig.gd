@@ -3,6 +3,7 @@ extends Node3D
 const AppShell := preload("res://src/core/app_shell.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Palette := preload("res://src/core/palette.gd")
+const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const CRADLE := preload("res://assets/models/world_three/hd_cradle.glb")
 const NEEDLE := preload("res://assets/models/world_three/hd_needle.glb")
 const FALL_S := 0.55
@@ -23,6 +24,7 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 	position = at
 	var model := piece.instantiate() as Node3D
 	add_child(model)
+	EnemyCampBodies.apply_surfaces(model, 3, piece == CRADLE)
 	if piece == NEEDLE and not AppShell.headless():
 		ClearViewProps.mark(model)
 		model.tree_exiting.connect(_retire.bind(model), CONNECT_ONE_SHOT)

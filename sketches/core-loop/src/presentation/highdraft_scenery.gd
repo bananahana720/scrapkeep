@@ -19,6 +19,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "HighdraftScenery"
@@ -1325,6 +1326,7 @@ static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Call
 	if ResourceLoader.exists(glb):
 		var sc := (load(glb) as PackedScene).instantiate() as Node3D
 		sc.name = "HollowNeedleBody"
+		CampSurfaces.apply_to_node(sc, 3, false)
 		for m in sc.find_children("*", "GeometryInstance3D", true, false):
 			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(sc)
@@ -1887,7 +1889,8 @@ static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, x
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return
-	var inst := packed.instantiate()
+	var inst := packed.instantiate() as Node3D
+	CampSurfaces.apply_to_node(inst, 3, false)
 	var holder := Node3D.new()
 	holder.name = group_name
 	parent.add_child(holder)
@@ -1901,9 +1904,14 @@ static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, x
 		baked.resize(xfs.size())
 		for i in xfs.size():
 			baked[i] = xfs[i] * local_xf
+		var mesh_copy := src.mesh.duplicate() as Mesh
+		for s in mesh_copy.get_surface_count():
+			var ov := src.get_surface_override_material(s)
+			if ov != null:
+				mesh_copy.surface_set_material(s, ov)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = src.mesh
+		mm.mesh = mesh_copy
 		mm.instance_count = baked.size()
 		for i in baked.size():
 			mm.set_instance_transform(i, baked[i])
