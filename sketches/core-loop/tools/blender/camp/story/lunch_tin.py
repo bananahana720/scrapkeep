@@ -118,21 +118,37 @@ def _add_lid(b, open_deg=0.0):
 def _add_paper_and_string(b):
     # Folded brown butcher-paper belly band wrapped ONLY around middle so domed lid & latches stay readable!
     band_w = 0.130
-    b.box("butcher_paper", (band_w, BASE_H + LID_H * 0.90, D + 0.018), (0.0, (BASE_H + LID_H * 0.90) * 0.5 + 0.001, 0.0), ch=0.003)
-    # Crossed twine string (along X around whole tin + along Z around band!) + tied bow on top!
-    hw, hh, hd = W * 0.5 + 0.010, BASE_H + LID_H + 0.007, D * 0.5 + 0.013
+    band_h = BASE_H + LID_H * 0.90
+    band_d = D + 0.018
+    b.box("butcher_paper", (band_w, band_h, band_d), (0.0, band_h * 0.5 + 0.001, 0.0), ch=0.003)
+    # Crossed twine string routed STRICTLY OUTSIDE the paper band & tin body (zero clipping/dark wedge!)
+    hw = W * 0.5 + 0.010
+    hd = band_d * 0.5 + 0.0035
+    y_bot = 0.004
+    y_top_band = band_h + 0.0045
+    y_ridge = BASE_H + LID_H + 0.0085
+    # Horizontal X-direction loop wrapping around ends & over the lid ridge
     b.swept_tube("twine_string", [
-        (-hw, 0.004, -0.002), (-hw, BASE_H + 0.010, -0.002), (-hw * 0.72, hh, -0.002),
-        (hw * 0.72, hh, -0.002), (hw, BASE_H + 0.010, -0.002), (hw, 0.004, -0.002), (-hw, 0.004, -0.002)
+        (-hw, y_bot, -0.002), (-hw, BASE_H + 0.010, -0.002), (-hw * 0.72, y_ridge, -0.002),
+        (hw * 0.72, y_ridge, -0.002), (hw, BASE_H + 0.010, -0.002), (hw, y_bot, -0.002), (-hw, y_bot, -0.002)
     ], radius=0.0024, segs=6)
+    # Vertical Z-direction loop hugging OUTSIDE the paper band's front, top, back, and bottom faces!
     b.swept_tube("twine_string", [
-        (0.0, 0.004, -hd), (0.0, hh + 0.002, -hd * 0.65), (0.0, hh + 0.002, hd * 0.65), (0.0, 0.004, hd), (0.0, 0.004, -hd)
-    ], radius=0.0024, segs=6)
+        (0.0, y_bot, -hd), (0.0, y_top_band, -hd), (0.0, y_ridge, -hd * 0.52),
+        (0.0, y_ridge, hd * 0.52), (0.0, y_top_band, hd), (0.0, y_bot, hd), (0.0, y_bot, -hd)
+    ], radius=0.0026, segs=6)
+    # Proper tight square knot perched right on top of the crossed twine!
+    b.cyl("twine_string", (-0.008, y_ridge + 0.002, 0.0), (0.008, y_ridge + 0.002, 0.0), 0.0052, 0.0052, segs=8)
     for sx in (-1.0, 1.0):
         b.swept_tube("twine_string", [
-            (0.0, hh + 0.004, 0.0), (sx * 0.022, hh + 0.014, 0.010),
-            (sx * 0.030, hh + 0.008, -0.006), (0.0, hh + 0.004, 0.0)
-        ], radius=0.0020, segs=5)
+            (0.0, y_ridge + 0.003, 0.0), (sx * 0.022, y_ridge + 0.013, 0.011),
+            (sx * 0.032, y_ridge + 0.007, -0.005), (0.0, y_ridge + 0.003, 0.0)
+        ], radius=0.0022, segs=6)
+        # Short dangling tail ends lying neatly on the ridge
+        b.swept_tube("twine_string", [
+            (0.0, y_ridge + 0.002, 0.0), (sx * 0.014, y_ridge + 0.003, 0.018),
+            (sx * 0.024, y_ridge + 0.002, 0.026)
+        ], radius=0.0018, segs=5)
 
 
 def _add_loaf_and_dandelions(b):

@@ -3648,6 +3648,83 @@
    }
   },
   {
+   "id": "trace_board",
+   "path": "res://assets/models/camp/story/trace_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Weathered oak board (0.60 x 0.40 m) with one clean 6 cm round through-hole, origin on ground."
+   }
+  },
+  {
+   "id": "trace_button",
+   "path": "res://assets/models/camp/story/trace_button.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Brass coat button with four thread holes and dark thread stub, origin on ground."
+   }
+  },
+  {
+   "id": "trace_crumbs",
+   "path": "res://assets/models/camp/story/trace_crumbs.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Dandelion heads and bread crumbs on butcher paper square, origin on ground."
+   }
+  },
+  {
+   "id": "trace_glove",
+   "path": "res://assets/models/camp/story/trace_glove.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Single small left leather work glove, real size, origin on ground."
+   }
+  },
+  {
+   "id": "trace_pencil",
+   "path": "res://assets/models/camp/story/trace_pencil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Stub of flat red carpenter's pencil with whittled pine tip, origin on ground."
+   }
+  },
+  {
+   "id": "trace_planks",
+   "path": "res://assets/models/camp/story/trace_planks.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace across path",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Eight separate 2.5 m weathered oak planks across a path with chalk numbers 53 to 60 in order."
+   }
+  },
+  {
+   "id": "trace_washer",
+   "path": "res://assets/models/camp/story/trace_washer.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Ground trace beside track",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Aged brass flat washer, real size, origin on ground."
+   }
+  },
+  {
    "id": "cannon_launcher_body",
    "path": "res://assets/models/cannon_launcher_body.glb",
    "class": "landmark",
@@ -55079,6 +55156,17 @@
    }
   },
   {
+   "id": "oak_end_grain",
+   "path": "res://assets/textures/camp/story/oak_end_grain.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop cut wood end faces",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/_story_common.py",
+    "note": "Procedural 256px end-grain growth rings for cut plank and beam ends."
+   }
+  },
+  {
    "id": "oak_wood",
    "path": "res://assets/textures/camp/story/oak_wood.png",
    "class": "texture",
@@ -55087,6 +55175,28 @@
    "provenance": {
     "recipe": "tools/blender/camp/story/time_clock.py",
     "note": "Procedural 512px aged oak wood grain."
+   }
+  },
+  {
+   "id": "pine_wood",
+   "path": "res://assets/textures/camp/story/pine_wood.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "Story prop structural wood surfaces",
+   "provenance": {
+    "recipe": "assets/textures/pbr/w1_timber_beam_albedo.png",
+    "note": "Downsampled 512px straight-grain weathered pine/oak beam (CC0 Poly Haven, see wood.LICENSE.txt)."
+   }
+  },
+  {
+   "id": "plank_numbers_atlas",
+   "path": "res://assets/textures/camp/story/plank_numbers_atlas.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "trace_planks.glb chalk numbers",
+   "provenance": {
+    "recipe": "tools/blender/camp/story/trace_ground.py",
+    "note": "Chalk number atlas 53 to 60 (digits only, no words)."
    }
   },
   {
@@ -58960,6 +59070,7 @@
   "net_shoe",
   "net_tile",
   "netcaster_clips",
+  "oak_end_grain",
   "oak_wood",
   "orbital_flywheel_sat",
   "ordnance_lobber_mortar",
@@ -59123,6 +59234,7 @@
   "pilot_tally_anim_tripo",
   "pilot_tarn_anim",
   "pilot_tarn_anim_tripo",
+  "pine_wood",
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
@@ -59157,6 +59269,7 @@
   "pit_pump_housing_broken",
   "pit_shored_brow",
   "pit_shored_brow_fallen",
+  "plank_numbers_atlas",
   "plant_w1_bark_grey_n_png",
   "plant_w1_bark_grey_png",
   "plant_w1_bark_n_png",
@@ -59494,6 +59607,13 @@
   "time_clock",
   "time_clock_dial",
   "tin_enamel",
+  "trace_board",
+  "trace_button",
+  "trace_crumbs",
+  "trace_glove",
+  "trace_pencil",
+  "trace_planks",
+  "trace_washer",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",

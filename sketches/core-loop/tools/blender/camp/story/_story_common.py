@@ -20,6 +20,14 @@ SKETCH = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
 OUT_DIR = os.path.join(SKETCH, "assets", "models", "camp", "story")
 TEX_DIR = os.path.join(SKETCH, "assets", "textures", "camp", "story")
 
+WOOD_SLOTS = ("oak_wood", "oak_dark", "wood_board")
+DEFAULT_TEX = {
+    "oak_wood":   os.path.join(TEX_DIR, "oak_wood.png"),
+    "oak_dark":   os.path.join(TEX_DIR, "pine_wood.png"),
+    "wood_board": os.path.join(TEX_DIR, "oak_wood.png"),
+    "oak_end":    os.path.join(TEX_DIR, "oak_end_grain.png"),
+}
+
 # Quiet film-prop PBR preview colours (solid values with roughness/metallic tuned for close-ups).
 MAT_DEF = {
     "tin_enamel":     ((0.40, 0.45, 0.42), 0.38, 0.35),
@@ -35,8 +43,9 @@ MAT_DEF = {
     "bread_crumb":    ((0.82, 0.71, 0.50), 0.92, 0.00),
     "flower_gold":    ((0.92, 0.72, 0.12), 0.72, 0.00),
     "leaf_green":     ((0.24, 0.38, 0.16), 0.78, 0.00),
-    "oak_wood":       ((0.34, 0.22, 0.13), 0.64, 0.00),
-    "oak_dark":       ((0.22, 0.14, 0.09), 0.68, 0.00),
+    "oak_wood":       ((0.46, 0.34, 0.22), 0.78, 0.00),
+    "oak_dark":       ((0.36, 0.30, 0.24), 0.82, 0.00),
+    "oak_end":        ((0.44, 0.33, 0.22), 0.86, 0.00),
     "brass_aged":     ((0.74, 0.56, 0.26), 0.32, 0.88),
     "cast_iron":      ((0.16, 0.16, 0.18), 0.52, 0.74),
     "clock_glass":    ((0.86, 0.88, 0.86), 0.10, 0.00),
@@ -91,6 +100,7 @@ class Builder:
         self.col = self.bm.loops.layers.float_color.new("Color")
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.slots = []
+        self._uv_counter = 0
 
     def _slot(self, name):
         if name not in self.slots:
@@ -144,14 +154,51 @@ class Builder:
 
     def box(self, slot, size_g, center_g, rot_g=(0.0, 0.0, 0.0), ch=0.0, wear=(0.12, 0.0, 0.14)):
         before = set(self.bm.faces)
-        bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._mtx(center_g, rot_g, size_g))
+        mtx_unit = self._mtx(center_g, rot_g, (1.0, 1.0, 1.0))
+        mtx_full = self._mtx(center_g, rot_g, size_g)
+        bmesh.ops.create_cube(self.bm, size=1.0, matrix=mtx_full)
         faces = [f for f in self.bm.faces if f not in before]
         if ch > 0.0:
             edges = list({e for f in faces for e in f.edges})
             bmesh.ops.bevel(self.bm, geom=edges, offset=ch, segments=1, affect="EDGES", clamp_overlap=True)
             faces = [f for f in self.bm.faces if f not in before]
         self._paint(faces, slot, wear)
+        if slot in WOOD_SLOTS:
+            self._uv_wood_box(faces, mtx_unit, size_g)
         return faces
+
+    def _uv_wood_box(self, faces, mtx_unit, size_g):
+        """Lay straight wood grain along the box's longest local axis; ring end-grain on cut ends."""
+        self.bm.normal_update()
+        inv = mtx_unit.inverted()
+        inv_rot = inv.to_3x3()
+        # inv_rot transforms Blender face normals BACK into un-swapped Godot local axes (X, Y, Z)!
+        dims = (max(1e-4, float(size_g[0])), max(1e-4, float(size_g[1])), max(1e-4, float(size_g[2])))
+        long_ax = max(range(3), key=lambda i: dims[i])
+        other_ax = [i for i in range(3) if i != long_ax]
+        self._uv_counter += 1
+        uo = hn(19, self._uv_counter)
+        vo = hn(37, self._uv_counter)
+        end_si = self._slot("oak_end")
+        uv_scale = 0.85 if dims[long_ax] >= 0.8 else 1.45
+        for f in faces:
+            ln = inv_rot @ f.normal
+            if abs(ln[long_ax]) > 0.72:
+                # Cut end face -> concentric growth rings centered on face!
+                f.material_index = end_si
+                du, dv = max(1e-3, dims[other_ax[0]]), max(1e-3, dims[other_ax[1]])
+                for lp in f.loops:
+                    lp_loc = inv @ lp.vert.co
+                    lp[self.uv].uv = (0.5 + lp_loc[other_ax[0]] / du * 0.82,
+                                      0.5 + lp_loc[other_ax[1]] / dv * 0.82)
+            else:
+                # Long side/bevel face -> straight grain strictly along long_ax!
+                an = (abs(ln[0]), abs(ln[1]), abs(ln[2]))
+                v_ax = other_ax[1] if an[other_ax[0]] >= an[other_ax[1]] else other_ax[0]
+                for lp in f.loops:
+                    lp_loc = inv @ lp.vert.co
+                    lp[self.uv].uv = (lp_loc[long_ax] * uv_scale + uo,
+                                      lp_loc[v_ax] * (uv_scale * 1.15) + vo)
 
     def cyl(self, slot, a_g, b_g, r1, r2=None, segs=16, smooth=True, wear=(0.10, 0.0, 0.12)):
         if r2 is None:
@@ -159,14 +206,34 @@ class Builder:
         m, ln = self._basis(a_g, b_g)
         if m is None:
             return []
-        res = bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=ln, matrix=m)
-        faces = list({f for v in res["verts"] for f in v.link_faces})
+        before = set(self.bm.faces)
+        bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=ln, matrix=m)
+        faces = [f for f in self.bm.faces if f not in before]
         self._paint(faces, slot, wear)
+        axis_b = (m.to_3x3() @ Vector((0, 0, 1))).normalized()
         if smooth:
-            axis_b = (m.to_3x3() @ Vector((0, 0, 1))).normalized()
             for f in faces:
                 if abs(f.normal.dot(axis_b)) < 0.85:
                     f.smooth = True
+        if slot in WOOD_SLOTS:
+            self.bm.normal_update()
+            inv = m.inverted()
+            self._uv_counter += 1
+            uo = hn(29, self._uv_counter)
+            vo = hn(53, self._uv_counter)
+            end_si = self._slot("oak_end")
+            rm = max(1e-3, max(r1, r2))
+            for f in faces:
+                if abs(f.normal.dot(axis_b)) >= 0.85:
+                    f.material_index = end_si
+                    for lp in f.loops:
+                        lp_loc = inv @ lp.vert.co
+                        lp[self.uv].uv = (0.5 + lp_loc.x / (rm * 2.4), 0.5 + lp_loc.y / (rm * 2.4))
+                else:
+                    for lp in f.loops:
+                        lp_loc = inv @ lp.vert.co
+                        ang = math.atan2(lp_loc.y, lp_loc.x) / math.tau
+                        lp[self.uv].uv = (lp_loc.z * 0.95 + uo, ang * 1.2 + vo)
         return faces
 
     def lathe(self, slot, profile_ry, center_g=(0.0, 0.0, 0.0), segs=24, smooth=True, close_caps=True, wear=(0.10, 0.0, 0.10)):
@@ -445,12 +512,17 @@ class Builder:
 
     def to_object(self, parent=None, image_map=None, alpha_map=None, uv_scale=2.5):
         _fix_winding_bm(self.bm)
-        # Preserve explicit uv_quad UVs if already non-zero; auto-project zeroed boxes/cyls!
-        if image_map:
+        # Auto-attach real straight-grain wood & end-grain textures whenever wood slots appear!
+        eff_map = dict(image_map) if image_map else {}
+        for ws, wp in DEFAULT_TEX.items():
+            if ws in self.slots and ws not in eff_map and os.path.exists(wp):
+                eff_map[ws] = wp
+        # Preserve explicit UVs from box/cyl wood grain & uv_quad; only auto-project zeroed faces!
+        if eff_map:
             self.bm.normal_update()
             for f in self.bm.faces:
                 slot = self.slots[f.material_index] if f.material_index < len(self.slots) else ""
-                if slot in image_map and all(lp[self.uv].uv.length < 1e-5 for lp in f.loops):
+                if slot in eff_map and all(lp[self.uv].uv.length < 1e-5 for lp in f.loops):
                     n = f.normal
                     ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
                     for lp in f.loops:
@@ -465,7 +537,7 @@ class Builder:
         self.bm.to_mesh(mesh)
         self.bm.free()
         for slot in self.slots:
-            img = image_map.get(slot) if image_map else None
+            img = eff_map.get(slot)
             alp = alpha_map.get(slot, 1.0) if alpha_map else 1.0
             mesh.materials.append(get_mat(slot, img, alp))
         while len(mesh.color_attributes) > 1:

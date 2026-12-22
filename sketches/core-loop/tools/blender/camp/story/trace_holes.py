@@ -146,6 +146,77 @@ def build_sailcloth(out_dir=None):
     return root
 
 
+def _add_clipped_card(b, cb, slot, x0, x1, y0, y1, z, thick, hx, hy, hr):
+    """Add a card clipped cleanly outside the circle (hx, hy, hr) so light pours clean through!"""
+    # Sample a compact 2D polygon by keeping rectangle corners outside the circle and arc pts where edges cross!
+    def inside(x, y):
+        return (x - hx) ** 2 + (y - hy) ** 2 < (hr - 1e-4) ** 2
+
+    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    n_in = sum(1 for cx, cy in corners if inside(cx, cy))
+    if n_in == 4:
+        return  # completely removed by hole!
+    if n_in == 0:
+        # Check if circle center falls inside card edges; if not, full untouched card
+        cx_c, cy_c = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+        if (abs(hx - cx_c) > (x1 - x0) * 0.5 + hr) or (abs(hy - cy_c) > (y1 - y0) * 0.5 + hr):
+            b.box(slot, (x1 - x0, y1 - y0, thick), (cx_c, cy_c, z))
+            if slot == "card_stock":
+                cb.uv_quad("card_face", (x1 - x0) - 0.004, (y1 - y0) - 0.004, (cx_c, cy_c, z + thick * 0.5 + 0.0008))
+            return
+
+    # Clipped card: subdivide into 6x6 mini-grid of quads, keeping cells outside hr and snapping boundary verts onto circle!
+    nx, ny = 6, 6
+    dx, dy = (x1 - x0) / nx, (y1 - y0) / ny
+    ht = thick * 0.5
+    verts = {}
+    kept = []
+    for i in range(nx):
+        for j in range(ny):
+            mx = x0 + (i + 0.5) * dx
+            my = y0 + (j + 0.5) * dy
+            if math.hypot(mx - hx, my - hy) >= hr * 0.99:
+                kept.append((i, j))
+    if not kept:
+        return
+    kept_set = set(kept)
+
+    def get_v(i, j):
+        if (i, j) in verts:
+            return verts[(i, j)]
+        px, py = x0 + i * dx, y0 + j * dy
+        if math.hypot(px - hx, py - hy) < hr * 1.01:
+            vx, vy = px - hx, py - hy
+            vl = max(1e-6, math.hypot(vx, vy))
+            px, py = hx + vx / vl * hr, hy + vy / vl * hr
+        vf = b.bm.verts.new(sc.g(px, py, z + ht))
+        vb = b.bm.verts.new(sc.g(px, py, z - ht))
+        verts[(i, j)] = (vf, vb)
+        return (vf, vb)
+
+    f_main = []
+    edges = {}
+    for i, j in kept:
+        vf00, vb00 = get_v(i, j)
+        vf10, vb10 = get_v(i + 1, j)
+        vf11, vb11 = get_v(i + 1, j + 1)
+        vf01, vb01 = get_v(i, j + 1)
+        f_main.append(b.bm.faces.new((vf00, vf10, vf11, vf01)))
+        f_main.append(b.bm.faces.new((vb01, vb11, vb10, vb00)))
+        for ea, eb in (((i, j), (i + 1, j)), ((i + 1, j), (i + 1, j + 1)),
+                       ((i + 1, j + 1), (i, j + 1)), ((i, j + 1), (i, j))):
+            key = (min(ea, eb), max(ea, eb))
+            edges[key] = edges.get(key, []) + [(ea, eb)]
+    for key, uses in edges.items():
+        if len(uses) != 1:
+            continue
+        ea, eb = uses[0]
+        fa, ba = verts[ea]
+        fb, bb = verts[eb]
+        f_main.append(b.bm.faces.new((fb, fa, ba, bb)))
+    b._paint(f_main, slot, (0.10, 0.0, 0.12))
+
+
 def build_card_wall(out_dir=None):
     sc.reset()
     root = sc.make_root("hole_card_wall")
@@ -157,31 +228,24 @@ def build_card_wall(out_dir=None):
     cw, rh = 3.76 / cols, 2.26 / rows
     hx = -1.88 + (12 + 0.5) * cw
     hy = -1.13 + (5 + 0.5) * rh
-    hr = 0.088
+    hr = 0.175  # EXACT 0.35 m wide round through-hole visible from a rolling ball!
     b.plate_with_round_hole("oak_dark", W, H, 0.06, hole_r=hr, hole_xy=(hx, hy),
-                            segs=28, rim_slot="brass_aged", rings=2, uv_scale=0.55)
+                            segs=36, rim_slot="brass_aged", rings=2, uv_scale=0.55)
     # Heavy outer timber frame (non-overlapping corners — zero Z-fighting!)
     for sy in (-H * 0.5, H * 0.5):
         b.box("oak_wood", (W + 0.14, 0.10, 0.16), (0.0, sy, 0.03), ch=0.01)
     for sx in (-W * 0.5, W * 0.5):
         b.box("oak_wood", (0.10, H - 0.10, 0.16), (sx, 0.0, 0.03), ch=0.01)
 
-    # 20 columns x 10 rows = 200 card slots; one card is mostly round through-hole!
+    # 20 columns x 10 rows = 200 cards; neighbouring cards cut by the EXACT same 0.35 m circle!
     for r in range(rows):
         py = -1.13 + (r + 0.5) * rh
         for c in range(cols):
             px = -1.88 + (c + 0.5) * cw
-            is_hole_card = (abs(px - hx) < cw * 0.55 and abs(py - hy) < rh * 0.55)
-            if not is_hole_card:
-                tilt = (sc.hn(17 + r, c) - 0.5) * 0.08
-                slot = "card_stock" if (sc.hn(31 + r, c) > 0.12) else "butcher_paper"
-                b.box(slot, (cw * 0.78, rh * 0.72, 0.008), (px, py + 0.01, 0.042), rot_g=(0.0, 0.0, tilt))
-                if slot == "card_stock":
-                    cb.uv_quad("card_face", cw * 0.76, rh * 0.70, (px, py + 0.01, 0.0468), rot_g=(0.0, 0.0, tilt))
-            else:
-                b.plate_with_round_hole("card_stock", cw * 0.92, rh * 0.88, 0.010, hole_r=hr * 0.94,
-                                        hole_xy=(0.0, 0.0), segs=24, center_g=(px, py, 0.048),
-                                        rim_slot="cast_iron", rings=1, uv_scale=4.0)
+            w_c, h_c = cw * 0.80, rh * 0.76
+            slot = "card_stock" if (sc.hn(31 + r, c) > 0.12) else "butcher_paper"
+            _add_clipped_card(b, cb, slot, px - w_c * 0.5, px + w_c * 0.5,
+                              py - h_c * 0.5, py + h_c * 0.5, 0.042, 0.009, hx, hy, hr)
 
     b.to_object(parent=root, image_map={"oak_wood": TEX_OAK, "oak_dark": TEX_OAK}, uv_scale=0.55)
     cb.to_object(parent=root, image_map={"card_face": TEX_CARD})
