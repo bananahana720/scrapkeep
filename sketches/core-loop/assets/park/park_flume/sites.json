@@ -3,4 +3,4 @@
   {"id": "flume_mb_early", "at": [-416, -496], "radius_m": 44, "near": "mesa_ramp", "third": "early", "miniboss": "miniboss"},
   {"id": "flume_mb_mid", "at": [-104, -96], "radius_m": 40, "near": "trestle_hollow", "third": "mid", "miniboss": "miniboss"}],
  "risk_rows": [
-  {"id": "flume_wasteway", "route": "canal_lower", "hazards": ["wasteway_flash_flood"], "reward": "wasteway_chute", "payload": {"kind": "double_core_cache", "cores": 2, "at": [110, 368]}}]}
+  {"id": "flume_wasteway", "route": "canal_lower", "hazards": ["wasteway_flash_flood"], "reward": "wasteway_chute", "payload": {"kind": "double_core_cache", "cores": 2, "at": [136, 455]}}]}

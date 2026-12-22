@@ -142,7 +142,8 @@ func _audit_cables() -> void:
 			else:
 				fresh.append("%s %s" % [label, blocked[label]])
 		t.check("%s: no stand, cache, parts rack or vent in the way of a zip line" % map_id, fresh.is_empty(), "\n".join(fresh))
-	t.check("every stand on the known list is still on a cable", listed.is_empty(), "take off: %s" % str(listed))
+	t.check("every stand on the known list is still on a cable", listed.is_empty(),
+		"clear of the cable now, so its name must go from ON_A_CABLE: %s" % ", ".join(listed))
 
 	var flume: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
 	for planted: Vector2 in [Vector2(124, 330), Vector2(140, 362)]:
