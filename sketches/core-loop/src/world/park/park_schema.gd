@@ -136,14 +136,15 @@ const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
 const HALL_FIELDS := {"id": "s", "shell": "a", "live_wall": "s", "live_walls": "a", "pieces": "a", "live_slide": "o", "turbine": "o",
-	"jet": "o", "boiler": "o"}
+	"jet": "o", "boiler": "o", "guides": "a", "open_ground": "a"}
 const SHELL_FIELDS := {"at": "v3", "size": "v3"}
 const LIVE_WALL_FIELDS := {"id": "s", "centre": "v2", "radius": "n", "foot_m": "n", "height_m": "n", "lead_m": "n", "flare_m": "n", "flare_run_m": "n",
 	"runout_m": "n", "runout_height_m": "v2", "runout_mps": "n", "runout_grip": "n", "still_grip": "n", "bands": "a"}
 const BAND_FIELDS := {"bottom": "v2", "top": "v2", "speed_mps": "n", "grip": "n"}
 const LIVE_SLIDE_FIELDS := {"at": "v2", "heading_deg": "n", "across_m": "n", "radius_m": "n", "steep_deg": "n", "flat_deg": "n",
-	"carry_deg": "n", "speed_mps": "n", "grip": "n", "curb": "o"}
+	"carry_deg": "n", "speed_mps": "n", "grip": "n", "side_mps": "n", "side_grip": "n", "curb": "o"}
 const CURB_FIELDS := {"at": "v2", "radius_m": "n", "turn_deg": "n", "height_m": "n", "speed_mps": "n", "grip": "n"}
+const GUIDE_FIELDS := {"from": "v2", "to": "v2", "corner": "v2", "height_m": "n", "back_m": "n", "speed_mps": "n", "grip": "n"}
 const TURBINE_FIELDS := {"at": "v2", "floor_m": "n", "across_m": "n", "height_m": "n", "shaft_m": "n", "shaft_height_m": "n",
 	"blades": "n", "spin_rad_s": "n"}
 const JET_FIELDS := {"at": "v3", "size": "v3", "every_s": "n", "warn_s": "n", "live_s": "n", "first_s": "n", "wake_m": "n",
@@ -445,6 +446,13 @@ static func _wear_row(out: Array, id: String, row: Dictionary) -> void:
 static func _hall_row(out: Array, id: String, row: Dictionary) -> void:
 	for part in row["shell"]:
 		_fields(out, id, part, SHELL_FIELDS)
+	for box in row["shell"] + row["pieces"]:
+		if box.has("carry") and not (_is_vec(box["carry"], 2) and _is_num(box.get("carry_grip"))):
+			_add(out, id, "carry", "carry must be [x, z] metres a second, with a carry_grip")
+	for part in row["guides"]:
+		_fields(out, id, part, GUIDE_FIELDS)
+	if not row["open_ground"].all(func(open): return _is_vec(open, 4) and float(open[2]) > 0.0 and float(open[3]) > 0.0):
+		_add(out, id, "open_ground", "open_ground must hold [x, z, width, depth] with sizes above 0")
 	if _fields(out, id, row["live_slide"], LIVE_SLIDE_FIELDS):
 		_fields(out, id, row["live_slide"]["curb"], CURB_FIELDS)
 	_fields(out, id, row["turbine"], TURBINE_FIELDS)

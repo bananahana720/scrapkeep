@@ -1,16 +1,18 @@
 extends Node3D
 
 # A building the ball drives through at speed (park file `hall_rows`): a grey shell, one live wall chosen by name from
-# the row's `live_walls`, a moving slide under the roof glass, a turbine on its shaft, a relief jet, and a boiler that throws the ball when it bursts. The
-# breakable parts (`pieces`) stand with the park's other destructibles; the hall only listens for its boiler.
+# the row's `live_walls`, a moving slide under the roof glass, moving wedges in the corners that would hold a ball, a
+# turbine on its shaft, a relief jet, and a boiler that throws the ball when it bursts. The breakable parts (`pieces`)
+# stand with the park's other destructibles; the hall only listens for its boiler.
 
 const LiveWall := preload("res://src/world/park/live_wall.gd")
 const LiveSlide := preload("res://src/world/park/live_slide.gd")
+const LiveGuide := preload("res://src/world/park/live_guide.gd")
 const ReliefJet := preload("res://src/world/park/relief_jet.gd")
 const View := preload("res://src/world/park/live_hall_view.gd")
 
 const WALL_GRIP := 0.05
-# How high the moving belt round the boiler's foot is drawn, and how far off its skin.
+# How high a moving belt round the foot of a carrying box is drawn, and how far off its skin.
 const BELT_M := 3.0
 const BELT_PROUD_M := 0.05
 
@@ -29,7 +31,8 @@ var _wall_view: Array[Node3D] = []
 var _boiler_view: Array[Node3D] = []
 
 
-# Whether a point of the park (x and z) is within `margin` of the building or of the lane its wall runs beside.
+# Whether a point of the park (x and z) is within `margin` of the building, of the lane its wall runs beside or of the
+# ground the row keeps open before its other ways in and out (`open_ground`: [x, z, width, depth]).
 static func covers(row: Dictionary, point: Vector2, margin := 0.0) -> bool:
 	var shell := Rect2()
 	for part: Dictionary in row.shell:
@@ -38,6 +41,9 @@ static func covers(row: Dictionary, point: Vector2, margin := 0.0) -> bool:
 		shell = shell.merge(box) if shell.has_area() else box
 	if shell.grow(margin).has_point(point):
 		return true
+	for open: Array in row.open_ground:
+		if Rect2(open[0], open[1], open[2], open[3]).grow(margin).has_point(point):
+			return true
 	return row.live_walls.any(func(wall: Dictionary) -> bool:
 		return LiveWall.lanes(wall).any(func(lane: Rect2) -> bool: return lane.grow(margin).has_point(point)))
 
@@ -46,7 +52,7 @@ func build(row: Dictionary, no_visuals := false) -> void:
 	_row = row
 	name = "Hall_" + String(row.id)
 	for part: Dictionary in row.shell:
-		_solid(_vec(part.at), _vec(part.size))
+		_solid(part)
 	var turbine: Dictionary = row.turbine
 	_drum(turbine, float(turbine.across_m), float(turbine.height_m), float(turbine.floor_m))
 	_drum(turbine, float(turbine.shaft_m), float(turbine.shaft_height_m), float(turbine.floor_m))
@@ -56,12 +62,22 @@ func build(row: Dictionary, no_visuals := false) -> void:
 	var slide := LiveSlide.new()
 	add_child(slide)
 	slide.build(row.live_slide)
+	var strips := slide.strips().duplicate()
+	for part: Dictionary in row.guides:
+		var guide := LiveGuide.new()
+		add_child(guide)
+		guide.build(part)
+		strips.append_array(guide.strips())
 	if not no_visuals:
 		_view = View.new()
 		add_child(_view)
 		_view.build(row, _jet)
-		_view.show_strips(slide.strips())
-		_boiler_view = _view.show_strips(_boiler_belt())
+		_view.show_strips(strips)
+		for part: Dictionary in row.shell:
+			_view.show_strips(_belts(part))
+		for piece: Dictionary in row.pieces:
+			if piece.id == row.boiler.piece:
+				_boiler_view = _view.show_strips(_belts(piece))
 	use_wall(String(row.live_wall))
 
 
@@ -128,23 +144,27 @@ func on_piece_shattered(id: String) -> void:
 	burst.emit(_vec(plate.at))
 
 
-# The side of the boiler that faces the door, as a strip for the view. Its piece row's `carry` moves it.
-func _boiler_belt() -> Array[Dictionary]:
+# The two sides of a box that travel along themselves, as strips for the view. A shell part or a piece says how fast in
+# `carry` (x and z), and holds a ball that leans on it with `carry_grip`.
+static func _belts(box: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for piece: Dictionary in _row.pieces:
-		if piece.id != _row.boiler.piece or not piece.has("carry"):
-			continue
-		var size := _vec(piece.size)
-		var ahead := signf(float(piece.carry[0]))
-		var corner := _vec(piece.at) - size * 0.5 - Vector3.BACK * BELT_PROUD_M
-		if ahead < 0.0:
-			corner.x += size.x
-		var uvs := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0.0), Vector2(size.x, BELT_M),
-			Vector2.ZERO, Vector2(size.x, BELT_M), Vector2(0.0, BELT_M)])
+	if not box.has("carry"):
+		return out
+	var carry := Vector3(float(box.carry[0]), 0.0, float(box.carry[1]))
+	var size := _vec(box.size)
+	var ahead := carry.normalized()
+	var side := Vector3.UP.cross(ahead)
+	var length := absf(size.dot(ahead))
+	var foot := _vec(box.at) + Vector3.DOWN * size.y * 0.5 - ahead * length * 0.5
+	var high := minf(size.y, BELT_M)
+	var uvs := PackedVector2Array([Vector2.ZERO, Vector2(length, 0.0), Vector2(length, high),
+		Vector2.ZERO, Vector2(length, high), Vector2(0.0, high)])
+	for way: float in [-1.0, 1.0]:
+		var skin := foot + side * way * (absf(size.dot(side)) * 0.5 + BELT_PROUD_M)
 		var faces := PackedVector3Array()
 		for uv in uvs:
-			faces.append(corner + Vector3(ahead * uv.x, uv.y, 0.0))
-		out.append({"faces": faces, "uvs": uvs, "speed_mps": absf(float(piece.carry[0]))})
+			faces.append(skin + ahead * uv.x + Vector3.UP * uv.y)
+		out.append({"faces": faces, "uvs": uvs, "speed_mps": carry.length()})
 	return out
 
 
@@ -165,7 +185,8 @@ func _plate_basis() -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(float(plate.pitch_deg)), 0.0, deg_to_rad(float(plate.roll_deg))))
 
 
-func _solid(at: Vector3, size: Vector3) -> void:
+func _solid(part: Dictionary) -> void:
+	var size := _vec(part.size)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -175,9 +196,11 @@ func _solid(at: Vector3, size: Vector3) -> void:
 	# An upright face turns a ball along it and takes no speed by rubbing. A floor keeps its grip.
 	if size.min_axis_index() != Vector3.AXIS_Y:
 		body.physics_material_override = PhysicsMaterial.new()
-		body.physics_material_override.friction = WALL_GRIP
+		body.physics_material_override.friction = float(part.get("carry_grip", WALL_GRIP))
+	if part.has("carry"):
+		body.constant_linear_velocity = Vector3(float(part.carry[0]), 0.0, float(part.carry[1]))
 	add_child(body)
-	body.position = at
+	body.position = _vec(part.at)
 
 
 func _drum(turbine: Dictionary, across: float, height: float, floor_m: float) -> void:

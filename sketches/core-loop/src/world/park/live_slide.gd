@@ -4,7 +4,8 @@ extends Node3D
 # middle of its high edge, `heading_deg` the way it runs (0 is +z, positive turns toward -x), and the face bends from
 # `steep_deg` to `flat_deg` round a drum of `radius_m`, ending on the floor. The surface travels down it at `speed_mps`
 # with `grip`, slantwise by `carry_deg` as slanted rollers carry a crate; a ball is moved by touching it and by nothing
-# else. Below the face it is solid.
+# else. Below the face it is solid, and its upright sides travel back towards the high edge at `side_mps` with
+# `side_grip`, so a ball that drives into one goes round behind.
 #
 # Its `curb` is a low upright face on the floor beyond, moving too: from `at` it runs the way the slide does, then bends
 # toward -x round `radius_m` for `turn_deg`, so a ball that lands long is turned instead of stopped.
@@ -12,7 +13,6 @@ extends Node3D
 const STEP_DEG := 2.0
 const CURB_LEAD_M := 14.0
 const ACROSS_STEPS := 6
-const SIDE_GRIP := 0.05
 
 var _strips: Array[Dictionary] = []
 
@@ -50,8 +50,12 @@ func build(row: Dictionary) -> void:
 	var belt := _body(face, axle, float(row.grip))
 	belt.constant_angular_velocity = ahead.cross(Vector3.UP) * speed * cos(slant) / radius
 	belt.constant_linear_velocity = ahead.cross(Vector3.UP) * speed * sin(slant)
-	_body(skirt, axle, SIDE_GRIP)
-	_strips = [{"faces": face, "uvs": uvs, "speed_mps": speed}, {"faces": skirt, "uvs": _blank(skirt.size()), "speed_mps": 0.0}]
+	var back := -ahead * float(row.side_mps)
+	_body(skirt, axle, float(row.side_grip)).constant_linear_velocity = back
+	var side_uvs := PackedVector2Array()
+	for p in skirt:
+		side_uvs.append(Vector2(p.dot(-ahead), p.y))
+	_strips = [{"faces": face, "uvs": uvs, "speed_mps": speed}, {"faces": skirt, "uvs": side_uvs, "speed_mps": back.length()}]
 	_curb(row.curb, ahead)
 
 
@@ -116,9 +120,3 @@ static func _quad(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d
 
 static func _floor(p: Vector3) -> Vector3:
 	return Vector3(p.x, 0.0, p.z)
-
-
-static func _blank(count: int) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	out.resize(count)
-	return out

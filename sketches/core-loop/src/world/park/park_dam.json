@@ -295,7 +295,7 @@
     {"at": [140.6, 10.0, 521.0], "size": [1.2, 20, 72]},
     {"at": [120.0, 10.0, 557.6], "size": [42.4, 20, 1.2]},
     {"at": [99.4, 12.0, 493.0], "size": [1.2, 16, 16]},
-    {"at": [99.4, 2.0, 507.0], "size": [1.2, 4, 12]},
+    {"at": [99.4, 2.0, 507.0], "size": [1.2, 4, 12], "carry": [0, 24], "carry_grip": 0.5},
     {"at": [99.4, 18.0, 507.0], "size": [1.2, 4, 12]},
     {"at": [99.4, 12.0, 527.0], "size": [1.2, 16, 28]},
     {"at": [99.4, 17.0, 547.0], "size": [1.2, 6, 12], "way_out": true},
@@ -318,7 +318,7 @@
      ]}
    ],
    "pieces": [
-    {"id": "hall_bricks_east", "tier": 1, "at": [133.5, 4.0, 484.5], "size": [9, 8, 0.6], "yaw_deg": 0, "tint": "#ff7a2f"},
+    {"id": "hall_bricks_east", "tier": 1, "at": [133.5, 4.0, 484.5], "size": [9, 8, 0.6], "yaw_deg": 0, "tint": "#ff7a2f", "bar_mps": 2},
     {"id": "hall_bricks_hot", "tier": 1, "at": [107.0, 4.0, 484.5], "size": [8, 8, 0.6], "yaw_deg": 0, "tint": "#ff7a2f", "bar_mps": 12},
     {"id": "hall_glass_00", "tier": 1, "at": [116.0, 19.85, 489.0], "size": [4, 0.3, 4], "yaw_deg": 0, "tint": "#ff7a2f99", "drops": true},
     {"id": "hall_glass_01", "tier": 1, "at": [116.0, 19.85, 493.0], "size": [4, 0.3, 4], "yaw_deg": 0, "tint": "#ff7a2f99", "drops": true},
@@ -340,11 +340,16 @@
     {"id": "hall_tide_panel", "tier": 1, "at": [99.9, 2.0, 516.0], "size": [0.6, 4, 6], "yaw_deg": 0, "tint": "#ff7a2f"},
     {"id": "hall_boiler", "tier": 1, "at": [107.0, 5.5, 503.0], "size": [11.0, 11, 11.0], "yaw_deg": 0, "tint": "#ff7a2f", "bar_mps": 27, "carry": [-24, 0], "carry_grip": 0.5}
    ],
-   "live_slide": {"at": [120, 494], "heading_deg": 0, "across_m": 14, "radius_m": 36, "steep_deg": 52, "flat_deg": 4, "carry_deg": 25, "speed_mps": 40, "grip": 0.8,
+   "live_slide": {"at": [120, 494], "heading_deg": 0, "across_m": 14, "radius_m": 36, "steep_deg": 52, "flat_deg": 4, "carry_deg": 25, "speed_mps": 40, "grip": 0.8, "side_mps": 24, "side_grip": 0.5,
     "curb": {"at": [127, 509.5], "radius_m": 38, "turn_deg": 62, "height_m": 2.6, "speed_mps": 48, "grip": 0.8}},
    "turbine": {"at": [120, 535], "floor_m": 3, "across_m": 18, "height_m": 8, "shaft_m": 8, "shaft_height_m": 16, "blades": 12, "spin_rad_s": 1.2},
    "jet": {"at": [125.5, 4, 507.5], "size": [25, 8, 5], "every_s": 12, "warn_s": 3, "live_s": 2, "first_s": 4, "wake_m": 130, "harmless_mps": 16, "damage": 6, "enemy_damage": 25, "enemy_toss": 14},
-   "boiler": {"piece": "hall_boiler", "plate": {"at": [110, -3.5, 501], "size": [9, 0.8, 14], "pitch_deg": 0, "roll_deg": 45, "speed_mps": 40, "fuse_m": 5.4, "stroke_s": 0.18, "rest_s": 0.6}}}
+   "boiler": {"piece": "hall_boiler", "plate": {"at": [110, -3.5, 501], "size": [9, 0.8, 14], "pitch_deg": 0, "roll_deg": 45, "speed_mps": 40, "fuse_m": 5.4, "stroke_s": 0.18, "rest_s": 0.6}},
+   "guides": [{"from": [125, 472], "to": [129.6, 485], "corner": [125, 485], "height_m": 3, "back_m": 7, "speed_mps": 24, "grip": 0.5},
+    {"from": [142.3, 464.5], "to": [142.6, 487], "corner": [138.8, 485], "height_m": 12, "back_m": 12, "speed_mps": 24, "grip": 0.5},
+    {"from": [36, 564], "to": [58.2, 553.1], "corner": [58.2, 564], "height_m": 4, "back_m": 8, "speed_mps": 24, "grip": 0.5},
+    {"from": [101.6, 497.5], "to": [98.6, 501.2], "corner": [101.6, 501.2], "height_m": 4, "back_m": 5, "speed_mps": 24, "grip": 0.5}],
+   "open_ground": [[70, 470, 30, 50], [98, 425, 14, 60]]}
  ],
  "destructible_rows": [
   {"id": "dam_camp_crates", "tier": 1, "at": [-23.0, 127.2, -396.0], "size": [1.4, 1.0, 1.4], "yaw_deg": -90},

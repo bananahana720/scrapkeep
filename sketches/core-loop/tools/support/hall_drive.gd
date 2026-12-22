@@ -14,6 +14,9 @@ const LIP_SPEED := 14.0
 const PLAYER_TURN_DEG_S := 180.0
 const HARD_HIT_MPS := 6.0
 const REACH_M := 1.6
+# The inside of the building, and how far beyond it a ball counts as gone.
+const FOOTPRINT := Rect2(101.0, 486.0, 38.0, 70.0)
+const LEFT_M := 6.0
 
 var game
 var hall
@@ -61,6 +64,14 @@ func from_stair(tree: SceneTree, x: float, speed: float, hands: String, o := {})
 	return await _go(tree, Vector3(x, game.ctx.terrain.height(x, STAIR_Z) + 1.1, STAIR_Z), Vector3(0.0, 0.0, speed), hands, o)
 
 
+# From any place in the yard towards another, until the ball has been in the building and left it by whatever side.
+func through(tree: SceneTree, from: Vector2, toward: Vector2, speed: float, hands: String, o := {}) -> Dictionary:
+	var ground: float = game.ctx.terrain.height(from.x, from.y)
+	var into := (toward - from).normalized() * speed
+	o["until_left"] = true
+	return await _go(tree, Vector3(from.x, ground + 1.1, from.y), Vector3(into.x, 0.0, into.y), hands, o)
+
+
 # `hands` is what the driver does once inside: forward, climb, inside, follow, brake, jump, boost. The camera turns after
 # the ball at the rate a player's hand would, never faster.
 func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dictionary) -> Dictionary:
@@ -69,7 +80,7 @@ func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dict
 	player.reset_to(at, velocity)
 	game.camera.snap(velocity.normalized())
 	var out := {"in": 0.0, "turn": 0.0, "mouth": 0.0, "way_out": 0.0, "way_out_m": 0.0, "centre": 0.0, "centre_z": 0.0, "ride_m": 0.0, "slowest": 999.0,
-		"seconds": 0.0, "arm_m": 99.0, "top_mps": 0.0, "mouth_m": 0.0, "end": Vector3.ZERO, "track": [], "hits": []}
+		"seconds": 0.0, "arm_m": 99.0, "top_mps": 0.0, "mouth_m": 0.0, "went_in": 0.0, "left": 0.0, "end": Vector3.ZERO, "track": [], "hits": []}
 	var pressed := false
 	var last_speed := velocity.length()
 	var t := 0.0
@@ -116,6 +127,12 @@ func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dict
 				player.state.contact_normal.x, player.state.contact_normal.y, player.state.contact_normal.z] if ball.x < float(o.get("trace_x", 999.0)) else "")
 		out.end = ball
 		out.seconds = t
+		var ground := Vector2(ball.x, ball.z)
+		if out.went_in == 0.0 and FOOTPRINT.has_point(ground):
+			out.went_in = speed
+		if o.has("until_left") and out.went_in > 0.0 and not FOOTPRINT.grow(LEFT_M).has_point(ground):
+			out.left = speed
+			break
 		if ball.x <= float(o.get("stop_x", -INF)):
 			break
 		if ball.x <= 0.0:

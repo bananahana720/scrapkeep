@@ -15,6 +15,7 @@ const ROW_M := 0.9
 const FULL_TURN_DEG := 90.0
 const THIN_M := 0.01
 # Past the flare the curved foot grows out of the floor over this distance. A foot inside the flare throws the ball up.
+# It sinks back over the last of the runout, so a ball that comes the other way meets no edge.
 const FOOT_GROWS_M := 12.0
 # Physics catches a fast ball on the open edge of the next section, which kicks it off the wall. So each section runs on
 # behind the one after it, and the turn starts a little behind the lead's face.
@@ -180,7 +181,8 @@ func _patch(section: String, low: Array, high: Array) -> PackedVector2Array:
 
 
 func _foot_at(along: float) -> float:
-	return maxf(THIN_M, _foot * smoothstep(_flare_run_m, _flare_run_m + FOOT_GROWS_M, along))
+	var end := _live_m + _runout_m
+	return maxf(THIN_M, _foot * smoothstep(_flare_run_m, _flare_run_m + FOOT_GROWS_M, along) * smoothstep(end, end - FOOT_GROWS_M, along))
 
 
 # Distance up the wall's face from the floor to a height, where the curved foot is `foot` metres.
