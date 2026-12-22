@@ -5,8 +5,8 @@ canal_loose_bricks_broken   the stub and twelve clumps of brick, in place
 cracked_plate               5 x 5: a concrete plate in an iron frame, a star crack and a worn red ring
 cracked_plate_broken        the frame and five wedges
 
-The bricks stand on the floor, face -z. The plate's pivot is the middle of its top face: set it
-flush with the floor it lies in.
+The bricks stand on the floor, face -z. The plate's pivot is at floor level: place it on the floor
+and its concrete stands 2.5 cm proud.
 
   blender -b --threads 2 --python-exit-code 1 -P sketches/core-loop/tools/blender/world_one/canal_secrets.py
 """
@@ -41,13 +41,13 @@ def bricks():
             push = -0.05 * noise("push", r, k) if loose > 0.72 else (noise("set", r, k) - 0.5) * 0.02
             sag = -0.025 if loose > 0.85 and r else 0.0
             colour = c.pick(("red", r, k), *RED)
-            # The leak runs down from the stub: dark and green in the middle, a lime crust at its edges.
+            # The leak runs down from the stub: wet and near black in the middle, damp at its edges.
             off = abs(cx - 0.25 - 0.25 * math.sin(cy * 2.1))
             below = cy < 2.72
-            if below and off < 0.34:
-                colour = mix(colour, "3f4a30" if cy < 1.1 else "4a2f28", 0.72)
-            elif below and off < 0.62:
-                colour = mix(colour, c.CONCRETE_SILT, 0.45 + 0.4 * noise("crust", r, k))
+            if below and off < 0.4:
+                colour = mix(colour, "120f0c", 0.82)
+            elif below and off < 0.7:
+                colour = mix(colour, "231813", 0.4 + 0.25 * noise("damp", r, k))
             elif cy < 0.3:
                 colour = mix(colour, c.CONCRETE_WET, 0.45)
             out.append(((r, k), V(cx, cy + sag, -0.02 + push), V(x1 - x0, BRICK, 0.3), colour))
@@ -67,15 +67,14 @@ def stub(b):
     b.cyl("sluice_iron", (0.25, 2.755, -0.342), (0.25, 2.722, -0.384), 0.095, 9, "2c2723", smooth=False)
 
 
-def streaks(b):
-    """The lime the leak leaves down the face: the pale lines that give the patch away."""
-    for k, (side, foot, width) in enumerate(((-0.3, 0.15, 0.11), (0.02, 0.95, 0.06), (0.32, 0.55, 0.08))):
-        path = []
-        for i in range(8):
-            y = 2.66 - (2.66 - foot) * i / 7.0
-            x = 0.25 + side * min(1.0, i / 2.0) + 0.07 * (noise("lime", k, i) - 0.5)
-            path.append(V(x, y, -0.19))
-        c.stroke(b, "flat_paint", path, width, (0, 0, -1), "d9bd80", key=("streak", k), wear=0.55)
+def running_line(b):
+    """The water still running: one thin pale line down the middle of the wet stain."""
+    path = []
+    for i in range(10):
+        y = 2.66 - (2.66 - 0.12) * i / 9.0
+        x = 0.25 + 0.25 * math.sin(y * 2.1) * min(1.0, i / 3.0) + 0.05 * (noise("run", i) - 0.5)
+        path.append(V(x, y, -0.19))
+    c.stroke(b, "flat_paint", path, 0.032, (0, 0, -1), "c3d0d0", key="run")
 
 
 def bed(b):
@@ -89,7 +88,7 @@ def whole_bricks():
     for _key, centre, size, colour in bricks():
         brick(b, centre, size, colour)
     stub(b)
-    streaks(b)
+    running_line(b)
     for k, x in enumerate((-0.25, 0.35, 0.72)):
         for n in range(4):
             a = (n - 1.5) * 0.45
@@ -217,15 +216,15 @@ def ring_paint(b, n):
 
 
 def plate_frame(b, boxes=None):
-    for k, (lo, hi) in enumerate((((-HALF, -THICK, INNER), (HALF, 0.03, HALF)),
-                                  ((-HALF, -THICK, -HALF), (HALF, 0.03, -INNER)),
-                                  ((INNER, -THICK, -INNER), (HALF, 0.03, INNER)),
-                                  ((-HALF, -THICK, -INNER), (-INNER, 0.03, INNER)))):
+    for k, (lo, hi) in enumerate((((-HALF, -THICK, INNER), (HALF, 0.01, HALF)),
+                                  ((-HALF, -THICK, -HALF), (HALF, 0.01, -INNER)),
+                                  ((INNER, -THICK, -INNER), (HALF, 0.01, INNER)),
+                                  ((-HALF, -THICK, -INNER), (-INNER, 0.01, INNER)))):
         c.slab(b, "sluice_iron", lo, hi, c.IRON, chamfer=0.025, edge=c.IRON_EDGE)
     for k in range(7):
         t = -2.1 + 0.7 * k
         for x, z in ((t, HALF - 0.07), (t, -HALF + 0.07), (HALF - 0.07, t), (-HALF + 0.07, t)):
-            b.bolt("sluice_iron", (x, 0.03, z), (0, 1, 0), 0.05, c.IRON_EDGE, h=0.025)
+            b.bolt("sluice_iron", (x, 0.01, z), (0, 1, 0), 0.05, c.IRON_EDGE, h=0.018)
 
 
 def whole_plate():
@@ -236,13 +235,14 @@ def whole_plate():
         concrete_wedge(b, n, 0.045)
         ring_paint(b, n)
     # The dark under the crack.
-    c.slab(b, "dam_concrete", (-INNER, -THICK, -INNER), (INNER, -0.02, INNER), "2a2724", chamfer=0.0)
+    c.slab(b, "dam_concrete", (-INNER, -THICK, -INNER), (INNER, -0.01, INNER), "2a2724", chamfer=0.0)
     b.done(parent=root)
     boxes = c.Boxes()
-    boxes.add("plate", [V(-HALF, -THICK, -HALF), V(HALF, 0.03, HALF)], "CrackedPlate")
+    boxes.add("plate", [V(-HALF, -THICK, -HALF), V(HALF, 0.0, HALF)], "CrackedPlate")
     c.ship(root, "cracked_plate", "prop", RECIPE,
            "Five wedges of concrete in a bolted iron frame: a star crack, a worn red ring and arrows into its eye",
-           "middle of the top face; flush with the floor", boxes)
+           "floor level, middle; the concrete stands 2.5 cm above it, so it can lie on the floor without "
+           "flickering", boxes, lift=c.PROUD)
 
 
 def broken_plate():
@@ -259,7 +259,7 @@ def broken_plate():
                        sum(p[1] for p in points) / len(points)), parent=root)
     c.ship(root, "cracked_plate_broken", "chunk", RECIPE,
            "The frame (it stays, with the hole inside it) and the five wedges in place; visual chunks, no collision",
-           "model origin as the whole plate; each wedge's node sits at its own middle")
+           "model origin as the whole plate; each wedge's node sits at its own middle", lift=c.PROUD)
 
 
 whole_bricks()

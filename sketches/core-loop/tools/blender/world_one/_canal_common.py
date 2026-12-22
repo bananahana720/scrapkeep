@@ -224,13 +224,24 @@ class Boxes:
         self.rows.append({"name": name, "node": node, **fields})
 
 
+# How far the pieces that lie against the floor stand above their pivot.
+PROUD = 0.025
 FRAGMENT = os.path.join(common.SKETCH, "assets", "registry.d", "canal_kit.json")
 BUDGETS = os.path.join(common.SKETCH, "assets", "asset_budgets.json")
 
 
-def ship(root, asset, cls, recipe, note, pivot, boxes=None, exception=None, why=None):
-    """Checks the budget, writes the .glb and upserts its registry row."""
+def ship(root, asset, cls, recipe, note, pivot, boxes=None, exception=None, why=None, lift=0.0):
+    """Checks the budget, writes the .glb and upserts its registry row. lift stands the whole model
+    (shapes included) that far above its pivot, for faces that would flicker flush with the floor."""
     import bpy
+    if lift:
+        for child in root.children:
+            child.location.z += lift
+        for row in (boxes.rows if boxes else []):
+            if "center" in row:
+                row["center"][1] = round(row["center"][1] + lift, 3)
+            for point in row.get("points", []):
+                point[1] = round(point[1] + lift, 3)
     bpy.context.view_layer.update()
     meshes = [o for o in common.tree(root) if o.type == "MESH"]
     points = [o.matrix_world @ v.co for o in meshes for v in o.data.vertices]

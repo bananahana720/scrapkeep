@@ -4,7 +4,7 @@ gallery_shutter        4 x 5: ShutterFrame (guides, head box), ShutterCurtain (s
                        origin at its top so it can roll up), ShutterWheel (origin at its hub)
 gallery_shutter_torn   the frame and wheel, the slats still hanging, a bent flap and five loose slats
 
-Pivot on the floor at the middle; face -z, and the ball goes through towards +z.
+Pivot on the floor at the middle, the model 2.5 cm above it; face -z, and the ball goes through towards +z.
 
   blender -b --threads 2 --python-exit-code 1 -P sketches/core-loop/tools/blender/world_one/canal_gallery_shutter.py
 """
@@ -132,7 +132,7 @@ def whole():
     wheel(root, boxes)
     c.ship(root, "gallery_shutter", "gate", RECIPE,
            "Roller shutter in two iron guides under a riveted head box; red hand wheel and shaft on the -x side; "
-           "hazard paint on the bottom bar", "floor, middle; face towards -z (the approach)", boxes)
+           "hazard paint on the bottom bar", "floor level, middle; face towards -z (the approach). The model stands 2.5 cm above it, so place the pivot on the floor", boxes, lift=c.PROUD)
 
 
 def torn():
@@ -158,8 +158,8 @@ def torn():
             slat(b, i, -HALF + reach * k / 4, -HALF + reach * min(1.0, (k + 1.08) / 4), bend=curl,
                  ragged=1 if k == 3 else None, n=1)
     b.done(origin=(-HALF, FOOT, 0.0), parent=root)
-    spots = [(0.5, 0.03, 1.4, 4), (-0.3, 0.03, 2.3, -17), (1.0, 0.03, 2.9, 23), (0.2, 0.03, 3.6, -38),
-             (-0.9, 0.03, 3.2, 61)]
+    spots = [(0.5, 0.005, 1.4, 4), (-0.3, 0.005, 2.3, -17), (1.0, 0.005, 2.9, 23), (0.2, 0.005, 3.6, -38),
+             (-0.9, 0.005, 3.2, 61)]
     for n, (x, y, z, yaw) in enumerate(spots):
         b = c.Build("ShutterSlat%d" % (n + 1))
         length = 1.0 + 0.9 * noise("loose", n)
@@ -179,7 +179,7 @@ def torn():
     c.ship(root, "gallery_shutter_torn", "gate", RECIPE,
            "The frame and wheel as before; the top slats and ragged stubs still in the guides, the lower left "
            "peeled inward, five slats thrown through. Flap and slats are visual only",
-           "floor, middle, as gallery_shutter", boxes)
+           "floor level, middle, as gallery_shutter", boxes, lift=c.PROUD)
 
 
 whole()

@@ -592,7 +592,7 @@
     3.0,
     0.68
    ],
-   "tris": 4000
+   "tris": 3916
   },
   {
    "class": "chunk",
@@ -1657,7 +1657,7 @@
     {
      "center": [
       0.0,
-      -0.165,
+      -0.155,
       0.0
      ],
      "name": "plate",
@@ -1665,7 +1665,7 @@
      "shape": "box",
      "size": [
       5.0,
-      0.39,
+      0.36,
       5.0
      ]
     }
@@ -1677,7 +1677,7 @@
     "CrackedPlate"
    ],
    "path": "res://assets/models/world_one/cracked_plate.glb",
-   "pivot": "middle of the top face; flush with the floor",
+   "pivot": "floor level, middle; the concrete stands 2.5 cm above it, so it can lie on the floor without flickering",
    "provenance": {
     "note": "Five wedges of concrete in a bolted iron frame: a star crack, a worn red ring and arrows into its eye",
     "recipe": "tools/blender/world_one/canal_secrets.py"
@@ -1685,7 +1685,7 @@
    "ships": true,
    "size_m": [
     5.0,
-    0.42,
+    0.39,
     5.0
    ],
    "tris": 1188
@@ -1713,7 +1713,7 @@
    "ships": true,
    "size_m": [
     5.0,
-    0.42,
+    0.39,
     5.0
    ],
    "tris": 1176
@@ -1724,7 +1724,7 @@
     {
      "center": [
       -1.83,
-      2.225,
+      2.25,
       0.0
      ],
      "name": "guide_neg_x",
@@ -1739,7 +1739,7 @@
     {
      "center": [
       1.83,
-      2.225,
+      2.25,
       0.0
      ],
      "name": "guide_pos_x",
@@ -1754,7 +1754,7 @@
     {
      "center": [
       0.0,
-      4.67,
+      4.695,
       0.0
      ],
      "name": "head_box",
@@ -1769,7 +1769,7 @@
     {
      "center": [
       0.0,
-      2.262,
+      2.287,
       -0.087
      ],
      "name": "curtain",
@@ -1784,7 +1784,7 @@
     {
      "center": [
       -1.56,
-      1.45,
+      1.475,
       -0.48
      ],
      "name": "wheel",
@@ -1806,7 +1806,7 @@
     "ShutterWheel"
    ],
    "path": "res://assets/models/world_one/gallery_shutter.glb",
-   "pivot": "floor, middle; face towards -z (the approach)",
+   "pivot": "floor level, middle; face towards -z (the approach). The model stands 2.5 cm above it, so place the pivot on the floor",
    "provenance": {
     "note": "Roller shutter in two iron guides under a riveted head box; red hand wheel and shaft on the -x side; hazard paint on the bottom bar",
     "recipe": "tools/blender/world_one/canal_gallery_shutter.py"
@@ -1825,7 +1825,7 @@
     {
      "center": [
       -1.83,
-      2.225,
+      2.25,
       0.0
      ],
      "name": "guide_neg_x",
@@ -1840,7 +1840,7 @@
     {
      "center": [
       1.83,
-      2.225,
+      2.25,
       0.0
      ],
      "name": "guide_pos_x",
@@ -1855,7 +1855,7 @@
     {
      "center": [
       0.0,
-      4.67,
+      4.695,
       0.0
      ],
      "name": "head_box",
@@ -1870,7 +1870,7 @@
     {
      "center": [
       -1.56,
-      1.45,
+      1.475,
       -0.48
      ],
      "name": "wheel",
@@ -1898,7 +1898,7 @@
     "ShutterWheel"
    ],
    "path": "res://assets/models/world_one/gallery_shutter_torn.glb",
-   "pivot": "floor, middle, as gallery_shutter",
+   "pivot": "floor level, middle, as gallery_shutter",
    "provenance": {
     "note": "The frame and wheel as before; the top slats and ragged stubs still in the guides, the lower left peeled inward, five slats thrown through. Flap and slats are visual only",
     "recipe": "tools/blender/world_one/canal_gallery_shutter.py"
@@ -1906,7 +1906,7 @@
    "ships": true,
    "size_m": [
     4.03,
-    5.0,
+    5.02,
     4.77
    ],
    "tris": 3206
