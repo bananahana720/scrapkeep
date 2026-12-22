@@ -77,7 +77,7 @@ func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dict
 	while t < float(o.get("limit_s", 7.0)):
 		var ball: Vector3 = player.shown_position()
 		var v: Vector3 = player.state.velocity
-		if Vector2(v.x, v.z).length() > 2.0:
+		if not o.get("still_view", false) and Vector2(v.x, v.z).length() > 2.0:
 			game.camera.yaw = rotate_toward(game.camera.yaw, atan2(-v.x, -v.z), deg_to_rad(PLAYER_TURN_DEG_S) * tick)
 		player.source.hold = _hands(hands, ball, v, float(o.get("aim_x", INF)))
 		if not pressed and ball.z > 530.0 and hands in ["jump", "boost"]:
@@ -90,7 +90,7 @@ func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dict
 		v = player.state.velocity
 		var speed := v.length()
 		if speed < last_speed - HARD_HIT_MPS:
-			out.hits.append("%.0f lost at %s on %s" % [last_speed - speed, ball.round(), ", ".join(_touching(ball))])
+			out.hits.append("%.0f lost at %s on %s | near: %s" % [last_speed - speed, ball.round(), ", ".join(_touching(ball)), ", ".join(enemies_near(tree, ball, 14.0))])
 		last_speed = speed
 		out.slowest = minf(out.slowest, speed)
 		out.top_mps = maxf(out.top_mps, speed)
@@ -121,6 +121,14 @@ func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dict
 			out.centre = speed
 			out.centre_z = ball.z
 			break
+	return out
+
+
+func enemies_near(tree: SceneTree, at: Vector3, reach: float) -> Array[String]:
+	var out: Array[String] = []
+	for enemy in tree.get_nodes_in_group("enemy"):
+		if enemy is Node3D and enemy.is_inside_tree() and enemy.global_position.distance_to(at) <= reach:
+			out.append("%s %s" % [String(enemy.get_script().resource_path).get_file().get_basename(), enemy.global_position.round()])
 	return out
 
 
