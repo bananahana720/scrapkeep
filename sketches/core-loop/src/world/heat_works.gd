@@ -7,7 +7,8 @@ extends Node3D
 #   pool   a glowing ball is thrown out by its own steam
 #   melt   solid for a cold ball, gone for a hot one, and set again after "back_s" (0: never)
 #   gate   solid until the fuse that names it has burnt down
-#   draught  air drawn along its +z with "push" metres a second squared, the pull of a kiln
+#   draught  air drawn along its +z with "push" metres a second squared, the pull of a kiln. In a park "pitch_deg" tips it
+#            up from its foot, so 90 is a flue
 #   lamp   lights when a glowing ball passes
 #   fuse   "points" instead of a place, "opens" the id of a gate. Catches from a hot ball anywhere along it.
 
@@ -57,6 +58,12 @@ static func on_ground(row: Dictionary, ground: Callable) -> Dictionary:
 		return out
 	var up := Vector3.UP
 	var foot: float = row.y if row.get("y") != null else ground.call(row.at[0], row.at[1])
+	if row.has("pitch_deg"):
+		var frame := Basis(Vector3.UP, deg_to_rad(row.yaw_deg)) * Basis(Vector3.RIGHT, -deg_to_rad(row.pitch_deg))
+		var middle: Vector3 = Vector3(row.at[0], foot, row.at[1]) + frame.z * row.size[2] * 0.5
+		out["up"] = frame.y
+		out["at"] = [middle.x, middle.y, middle.z]
+		return out
 	if row.get("y") == null and SUNK_M.has(row.kind):
 		var turn := deg_to_rad(row.yaw_deg)
 		var along: Vector2 = Vector2(sin(turn), cos(turn)) * row.size[2] * 0.5

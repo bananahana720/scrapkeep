@@ -76,7 +76,6 @@ func _view(r: Dictionary) -> Node3D:
 	var view := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = r.size
-	view.visible = r.kind != "draught"
 	var color := GREY
 	var glow := 0.0
 	var up := 0.0
@@ -95,12 +94,15 @@ func _view(r: Dictionary) -> Node3D:
 		"melt":
 			color = GLAZE if r.row.get("form", "") == "glass" else WAX
 			glow = 0.12
+		"draught":
+			view.add_child(_embers(r.size))
 		"gate":
 			color = SOOT if r.row.get("form", "") == "post" else CLAY
 		"lamp":
 			mesh.size = Vector3(1.2, 3.5, 1.2)
 			color = CLAY
-	view.mesh = mesh
+	if r.kind != "draught":
+		view.mesh = mesh
 	view.material_override = paint(color, glow)
 	view.top_level = true
 	_on.add_child(view)
@@ -190,6 +192,21 @@ static func _flames(size: Vector3, blue: bool) -> GPUParticles3D:
 	way.initial_velocity_min = 2.5
 	way.initial_velocity_max = 6.0
 	way.gravity = Vector3.ZERO
+	return out
+
+
+# Air is seen by what it carries: sparks along the whole draught, faster than a ball rolls.
+static func _embers(size: Vector3) -> GPUParticles3D:
+	var out := _cloud(int(clampf(size.x * size.z * 0.06, 40.0, 320.0)), 1.5, Vector2(0.4, 0.4), Color(1.0, 0.7, 0.3, 0.9), Color(1.0, 0.25, 0.05, 0.0))
+	var way: ParticleProcessMaterial = out.process_material
+	way.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	way.emission_box_extents = Vector3(size.x * 0.5, minf(size.y, 16.0) * 0.5, size.z * 0.5)
+	way.direction = Vector3.BACK
+	way.spread = 4.0
+	way.initial_velocity_min = 22.0
+	way.initial_velocity_max = 38.0
+	way.gravity = Vector3.ZERO
+	out.visibility_aabb = AABB(size * -0.5, size).grow(40.0)
 	return out
 
 

@@ -4,6 +4,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Glow := preload("res://src/movement/ball_glow.gd")
+const Works := preload("res://src/world/heat_works.gd")
 
 # How hot the ball is (movement/ball_glow.gd), at 60, 90 and 120 physics ticks a second: fire fills it in 0.55 s, a white
 # ball burns after 1.6 s more in fire and then every 1.2 s, and water turns the heat into a throw that never costs speed.
@@ -56,4 +57,12 @@ func _initialize() -> void:
 	var still := Glow.new()
 	still.value = 1.0
 	t.check("a ball that stands goes straight up", still.quench(Vector3.ZERO).x == 0.0)
+	# A tipped draught stands on its foot, blows up its own length, and leans the way its yaw points.
+	var works := Works.new()
+	var flue: Dictionary = works._build(Works.on_ground({"kind": "draught", "at": [100, -50], "y": 9, "size": [18, 18, 26], "yaw_deg": 134, "pitch_deg": 80, "push": 40}, func(_x, _z): return 0.0))
+	var blow: Vector3 = flue.frame.basis.z
+	var foot: Vector3 = flue.frame * Vector3(0, 0, -13)
+	works.free()
+	t.check("a flue stands on its foot", foot.distance_to(Vector3(100, 9, -50)) < 0.01, str(foot))
+	t.check("and blows up, leaning its own way", absf(blow.y - sin(deg_to_rad(80))) < 0.001 and Vector2(blow.x, blow.z).normalized().dot(Vector2(sin(deg_to_rad(134)), cos(deg_to_rad(134)))) > 0.999, str(blow))
 	quit(t.verdict())

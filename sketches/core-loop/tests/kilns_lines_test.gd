@@ -2,7 +2,7 @@ extends SceneTree
 
 # Every way down and up the held park, rolled in the real game at a cruising and a fast start: it arrives, no hollow keeps
 # the ball, and a cold ball gets everywhere. The ways are read from the park file. Nobody steers but the camera, and
-# forward is held. --full rolls three lanes 4 to 12 m apart, --line=<id> only one way, --trace prints where a ball is.
+# forward is held. --full rolls three lanes 4 to 12 m apart, --line=<id>,<id> only these ways, --trace prints where a ball is.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -17,24 +17,28 @@ const STUCK_S := 4.0
 const STUCK_MPS := 1.5
 const AHEAD_M := 18.0
 # via: places [x, z], or a park row whose own path is followed. steam: this many throws at least. cold: no fire burns.
+# back: the way rolled from its end. top_m: how high the ball stands at least when it arrives.
 const LINES := {
 	"middle": {"via": [[0, -585], [0, -330], [0, -90], [0, 60]], "lane_m": 12.0, "secs": 45.0, "steam": 1},
 	"middle_cold": {"via": [[0, -585], [0, -330], [0, -90], [0, 60]], "lane_m": 12.0, "secs": 45.0, "cold": true},
 	"salt": {"via": [[0, -585], [0, -470], "salt_gully", "west_pan_5", "west_pan_11", "box_yard", [-62, 26]], "lane_m": 8.0, "secs": 60.0},
 	"roof_cold": {"via": [[0, -585], [0, -400], [165, -286], [172, -187], [148, -143], [75, -72], [20, -20]], "lane_m": 6.0, "secs": 60.0, "cold": true},
 	"hall_hot": {"via": [[0, -585], [0, -400], [165, -286], [172, -187], [148, -143], [75, -72], [20, -20]], "lane_m": 6.0, "secs": 60.0},
+	"hall_up": {"via": [[84.9, -82.0], [113.6, -109.7], [158.3, -152.8]], "lane_m": 5.0, "secs": 20.0, "top_m": 34.0},
 	"great_hot": {"via": [[0, 20], [0, 200], [0, 440]], "lane_m": 4.0, "secs": 45.0},
 	"great_cold": {"via": [[0, 20], [0, 200], [0, 440]], "lane_m": 0.0, "secs": 60.0, "cold": true},
 	"ash": {"via": ["ash_road", [0, 440]], "lane_m": 4.0, "secs": 70.0, "cold": true},
 	"blue": {"via": ["blue_run", "blue_ledge_1", "blue_ledge_2", "blue_ledge_3", [20, 430]], "lane_m": 6.0, "secs": 45.0, "steam": 3},
 	"ring": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "cold": true},
+	"ring_hot": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "steam": 3},
+	"ring_hot_back": {"ring_m": 215.0, "lane_m": 4.0, "secs": 120.0, "steam": 3, "back": true},
 }
 
 var _t := T.new("kilns_lines_test")
 var _g
 var _full := false
 var _trace := false
-var _only := ""
+var _only := PackedStringArray()
 var _throws := 0
 
 
@@ -45,7 +49,7 @@ func _initialize() -> void:
 		elif arg == "--trace":
 			_trace = true
 		elif arg.begins_with("--line="):
-			_only = arg.trim_prefix("--line=")
+			_only = arg.trim_prefix("--line=").split(",")
 	_roll_all.call_deferred()
 
 
@@ -71,7 +75,7 @@ func _roll_all() -> void:
 	_t.check("the park has its fires", is_instance_valid(_g.world.heat_works))
 	_g.world.heat_works.thrown.connect(func(_at, _heat, _v): _throws += 1)
 	for id: String in LINES:
-		if _only not in ["", id]:
+		if not _only.is_empty() and id not in _only:
 			continue
 		var line: Dictionary = LINES[id]
 		for speed: float in SPEEDS:
@@ -100,6 +104,8 @@ func _points(line: Dictionary) -> PackedVector2Array:
 
 func _roll(line: Dictionary, speed: float, lane: float) -> Dictionary:
 	var points := _points(line)
+	if line.get("back", false):
+		points.reverse()
 	var way := (points[1] - points[0]).normalized()
 	var from := points[0] + Vector2(-way.y, way.x) * lane
 	var works = _g.world.heat_works
@@ -132,7 +138,7 @@ func _roll(line: Dictionary, speed: float, lane: float) -> Dictionary:
 		if _trace and int(out.secs * HZ) % HZ == 0:
 			print("  %4.0f s (%4.0f, %4.0f) y %3.0f  %2.0f m/s  heat %.2f  point %d" % [out.secs, at.x, at.y, ball.y, flat, works.glow.value, next])
 		out.why = "too late at point %d of %d (%d, %d)" % [next, points.size() - 1, at.x, at.y]
-		if next == points.size() - 1 and at.distance_to(points[-1]) < 24.0:
+		if next == points.size() - 1 and at.distance_to(points[-1]) < 24.0 and ball.y >= line.get("top_m", -INF):
 			out.why = ""
 			break
 		still = still + 1.0 / HZ if flat < STUCK_MPS else 0.0
