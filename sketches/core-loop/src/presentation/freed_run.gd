@@ -12,7 +12,7 @@ const OUT_M := 4.0
 const CLEAR_M := 2.4
 const RUN_MPS := 18.0
 const GO_MPS := 8.0
-const ACT_AFTER_S := 0.25
+const ACT_AFTER_S := 0.35
 const ACT_S := 1.0
 const SHOW_S := 3.0
 const GONE_M := 45.0
@@ -121,8 +121,9 @@ func _run(dt: float, ball: Vector3, level: Vector3) -> void:
 	if out < CLEAR_M:
 		want = (want - _across() * want.dot(_across()) + _across() * side * 14.0).limit_length(RUN_MPS)
 	_walk(dt, want, 70.0)
-	if level.length() < 3.0 or act >= 0.0 and act < 1.0:
-		_face(ball - pos, 9.0, dt)
+	# To the ball first, then the one thing they do, then ahead again.
+	if level.length() < 3.0 or act < 1.0:
+		_face(ball - pos, 14.0, dt)
 	else:
 		_face(_flat(vel), 9.0, dt)
 	if t > SHOW_S or (pos - ball).dot(_way) < -6.0:

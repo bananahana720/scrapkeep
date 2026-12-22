@@ -53,6 +53,7 @@ func _is_seen(hz: int, pace: float, cage_x: float, turn: float) -> void:
 	var seen := 0.0
 	var act_seen := 0.0
 	var nearest := INF
+	var off := -1.0
 	for i in roundi(FreedRun.SHOW_S * hz):
 		heading += turn * dt
 		var v := Basis(Vector3.UP, heading) * Vector3(0.0, 0.0, pace)
@@ -60,12 +61,16 @@ func _is_seen(hz: int, pace: float, cage_x: float, turn: float) -> void:
 		run.step(dt, ball, v)
 		var on := _seen(run.pos, ball, heading)
 		seen += dt if on else 0.0
+		if off < 0.0 and run.act > 0.0:
+			var to := ball - run.pos
+			off = absf(angle_difference(run.yaw, atan2(to.x, to.z)))
 		act_seen += dt if on and run.act > 0.0 and run.act < 1.0 else 0.0
 		if run.state == FreedRun.RUN:
 			nearest = minf(nearest, absf((Basis(Vector3.UP, heading).inverse() * (run.pos - ball)).x))
 	var what := "%d Hz, %d m/s, cage at %.1f, turning %.1f" % [hz, pace, cage_x, turn]
 	_t.check(what + ": seen", seen > (2.5 if pace <= 25.0 else 1.9), "%.2f s" % seen)
 	_t.check(what + ": and what they do", act_seen > (0.9 if pace <= 15.0 else 0.6), "%.2f s" % act_seen)
+	_t.check(what + ": they look at the ball before they do it", off >= 0.0 and off < 0.35, "%.2f rad" % off)
 	if pace > 0.0:
 		_t.check(what + ": never on the ball's line", nearest > 1.7, "%.2f m" % nearest)
 
