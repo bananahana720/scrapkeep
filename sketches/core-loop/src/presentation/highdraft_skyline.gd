@@ -179,6 +179,7 @@ static func _collector_batch(parent: Node3D, models: Node, tower_name: String, w
 		for i in placements.size():
 			tb.set_instance_transform(i, placements[i])
 		var tv := _draw(parent, "Tower_%s" % tag, tb, tower_mat)
+		tv.extra_cull_margin = 64.0
 		tv.set_meta("placements", placements)
 	if wheel_src != null:
 		var wb := MultiMesh.new()
@@ -194,7 +195,7 @@ static func _collector_batch(parent: Node3D, models: Node, tower_name: String, w
 			wb.set_instance_transform(i, placements[i])
 			wb.set_instance_custom_data(i, Color(speed, phase, dir_sign, 1.0))
 		var wv := _draw(parent, "Wheel_%s" % tag, wb, wheel_mat)
-		wv.extra_cull_margin = 36.0
+		wv.extra_cull_margin = 64.0
 		wv.set_meta("placements", placements)
 
 

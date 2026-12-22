@@ -221,16 +221,16 @@ def harp_a_wheel(far=False):
             rim_col = TIMBER_LT if i % 4 == 0 else (TIMBER_DK if i % 3 == 0 else TIMBER)
             p_a = (math.cos(a) * (ri + ro) * 0.5, hy + math.sin(a) * (ri + ro) * 0.5, zp)
             p_b = (math.cos(b) * (ri + ro) * 0.5, hy + math.sin(b) * (ri + ro) * 0.5, zp)
-            _beam(s, p_a, p_b, 0.95, 0.55 if not far else 0.72, rim_col)
+            _beam(s, p_a, p_b, 1.85 if not far else 2.15, 1.25 if not far else 1.45, rim_col)
             if not far and i % 2 == 0:
                 # Radial iron splice strap hugging adjacent short planks cleanly
-                p_m0 = (math.cos(a) * (ri - 0.15), hy + math.sin(a) * (ri - 0.15), zp + (0.62 if zp > 0 else -0.62))
-                p_m1 = (math.cos(a) * (ro + 0.15), hy + math.sin(a) * (ro + 0.15), zp + (0.62 if zp > 0 else -0.62))
-                _beam(s, p_m0, p_m1, 0.30, 0.16, RUST if i % 6 == 0 else IRON)
+                p_m0 = (math.cos(a) * (ri - 0.35), hy + math.sin(a) * (ri - 0.35), zp + (1.35 if zp > 0 else -1.35))
+                p_m1 = (math.cos(a) * (ro + 0.35), hy + math.sin(a) * (ro + 0.35), zp + (1.35 if zp > 0 else -1.35))
+                _beam(s, p_m0, p_m1, 0.52, 0.28, RUST if i % 6 == 0 else IRON)
             if not far and i % 2 == 1:
                 # Transverse rim strut joining front & back wooden rims
                 _beam(s, (math.cos(a) * r_in, hy + math.sin(a) * r_in, -1.85),
-                      (math.cos(a) * r_in, hy + math.sin(a) * r_in, 1.85), 0.36, 0.36, TIMBER_DK)
+                      (math.cos(a) * r_in, hy + math.sin(a) * r_in, 1.85), 0.62, 0.62, TIMBER_DK)
 
     # Hama paired crossing timber spokes: parallel pairs straddling the hub on front & back planes
     pair_angles = (0.0, math.pi * 0.5) if far else (0.0, math.pi * 0.5, math.pi * 0.25, math.pi * 0.75)
@@ -243,14 +243,14 @@ def harp_a_wheel(far=False):
             off = off_s * (1.85 + _jitter(k, int(off_s) + 3, 0.16))
             a0 = (px * off - ca * r_out, hy + py * off - sa * r_out, zp)
             a1 = (px * off + ca * r_out, hy + py * off + sa * r_out, zp)
-            _beam(s, a0, a1, 0.52 if far else 0.44, 0.44 if far else 0.36, TIMBER if k % 2 == 0 else TIMBER_LT)
+            _beam(s, a0, a1, 1.12 if far else 0.92, 0.85 if far else 0.68, TIMBER if k % 2 == 0 else TIMBER_LT)
         # Short rung ties between the twin beams near rim & mid-span
         if not far:
             for frac in (-0.72, -0.38, 0.38, 0.72):
                 d = r_out * frac
                 r0 = (ca * d - px * 1.9, hy + sa * d - py * 1.9, zp)
                 r1 = (ca * d + px * 1.9, hy + sa * d + py * 1.9, zp)
-                _beam(s, r0, r1, 0.28, 0.26, TIMBER_DK)
+                _beam(s, r0, r1, 0.48, 0.44, TIMBER_DK)
 
     # Canvas vanes: mix of full, half-reefed (rolled bundle + short strip), and bare frame
     vane_states = (0, 2, 1, 0, 1, 0, 2, 1)  # 0=full, 1=half-reefed, 2=bare lattice
@@ -289,8 +289,9 @@ def harp_a_tower(far=False):
     """Standing slim braced timber tower on a stone pier, with rope drum, load cable, and one warm lamp."""
     s = Surf("WindHarpA_Far_Tower" if far else "WindHarpA_Tower")
     hy = HARP_A_HUB_Y
-    # Stepped rough masonry pier footing (Hama noria buttresses, never a smooth cone)
-    s.cone((0.0, -18.0, 0.0), 14.0, 14.0, 7, STONE_DK, r_top=12.4, base=True)
+    # Stepped rough masonry pier footing on a deep sandstone crag plunging into the clouds (never floats!)
+    s.cone((0.0, -96.0, 0.0), 6.2, 82.0, 7, STONE_DK, r_top=14.0, base=True)
+    s.cone((0.0, -14.0, 0.0), 14.2, 10.5, 7, STONE, r_top=12.6, base=True)
     s.box((0.0, -3.5, 0.0), (19.6, 8.2, 13.8), STONE, yaw=0.04)
     s.box((0.0, 3.2, 0.0), (17.2, 6.2, 12.2), STONE_DK, yaw=-0.03)
     s.box((0.0, 7.6, 0.0), (18.4, 2.8, 13.0), STONE, yaw=0.0)
@@ -306,29 +307,29 @@ def harp_a_tower(far=False):
         ((8.8, 9.2, 5.8), (2.2, hy, 4.4)),
     ]
     for bot, top in legs:
-        _beam(s, bot, top, 0.65 if far else 0.56, 0.65 if far else 0.56, TIMBER)
+        _beam(s, bot, top, 1.05 if far else 0.88, 1.05 if far else 0.88, TIMBER)
     # Axle cradle sill beams & iron pillow blocks
     for zs in (-4.4, 4.4):
-        _beam(s, (-3.6, hy - 1.2, zs), (3.6, hy - 1.2, zs), 0.68, 0.72, TIMBER_DK)
-        s.box((0.0, hy - 0.8, zs), (3.4, 2.2, 1.8), IRON)
+        _beam(s, (-3.6, hy - 1.2, zs), (3.6, hy - 1.2, zs), 0.92, 0.92, TIMBER_DK)
+        s.box((0.0, hy - 0.8, zs), (3.8, 2.6, 2.2), IRON)
     # Horizontal girts & X-bracing
     tiers = (17.0, 27.5) if far else (16.5, 25.0, 32.5)
     for ty in tiers:
         t = (ty - 9.2) / (hy - 9.2)
         wx = 8.8 * (1.0 - t) + 2.2 * t
         wz = 5.8 * (1.0 - t) + 4.4 * t
-        _beam(s, (-wx, ty, -wz), (wx, ty, -wz), 0.38, 0.38, TIMBER_DK)
-        _beam(s, (-wx, ty, wz), (wx, ty, wz), 0.38, 0.38, TIMBER_DK)
-        _beam(s, (-wx, ty, -wz), (-wx, ty, wz), 0.36, 0.36, TIMBER_DK)
-        _beam(s, (wx, ty, -wz), (wx, ty, wz), 0.36, 0.36, TIMBER_DK)
+        _beam(s, (-wx, ty, -wz), (wx, ty, -wz), 0.62, 0.62, TIMBER_DK)
+        _beam(s, (-wx, ty, wz), (wx, ty, wz), 0.62, 0.62, TIMBER_DK)
+        _beam(s, (-wx, ty, -wz), (-wx, ty, wz), 0.58, 0.58, TIMBER_DK)
+        _beam(s, (wx, ty, -wz), (wx, ty, wz), 0.58, 0.58, TIMBER_DK)
     if not far:
         # Diagonal X braces between lower & mid tiers
-        _beam(s, (-8.5, 10.0, 5.6), (6.5, 25.0, 4.9), 0.28, 0.28, TIMBER_LT)
-        _beam(s, (8.5, 10.0, 5.6), (-6.5, 25.0, 4.9), 0.28, 0.28, TIMBER_LT)
-        _beam(s, (-8.5, 10.0, -5.6), (6.5, 25.0, -4.9), 0.28, 0.28, TIMBER_LT)
-        _beam(s, (8.5, 10.0, -5.6), (-6.5, 25.0, -4.9), 0.28, 0.28, TIMBER_LT)
+        _beam(s, (-8.5, 10.0, 5.6), (6.5, 25.0, 4.9), 0.48, 0.48, TIMBER_LT)
+        _beam(s, (8.5, 10.0, 5.6), (-6.5, 25.0, 4.9), 0.48, 0.48, TIMBER_LT)
+        _beam(s, (-8.5, 10.0, -5.6), (6.5, 25.0, -4.9), 0.48, 0.48, TIMBER_LT)
+        _beam(s, (8.5, 10.0, -5.6), (-6.5, 25.0, -4.9), 0.48, 0.48, TIMBER_LT)
         # Rear raked timber back-leg buttress
-        _beam(s, (0.0, 8.0, -14.5), (0.0, hy - 2.0, -4.6), 0.58, 0.58, TIMBER)
+        _beam(s, (0.0, 8.0, -14.5), (0.0, hy - 2.0, -4.6), 0.85, 0.85, TIMBER)
 
     # Winding drum with load cable dropping outward into rock/sky anchor (clear of stone pier)
     _drum_and_cable(s, (0.0, 14.5, 7.6), 1.65, 5.2, (-2.5, -14.0, 38.0), (18.0, -10.0, 22.0))
@@ -361,19 +362,19 @@ def harp_b_wheel(far=False):
         ca, sa = math.cos(ang), math.sin(ang)
         px, py = -sa, ca
         # Main tapered timber stock
-        _beam(s, (ca * 2.2, hy + sa * 2.2, 0.0), (ca * r_tip, hy + sa * r_tip, 0.0), 0.58, 0.52, TIMBER)
+        _beam(s, (ca * 2.2, hy + sa * 2.2, 0.0), (ca * r_tip, hy + sa * r_tip, 0.0), 1.15, 0.96, TIMBER)
         # Side lattice stringers (pitched slightly into the wind like Consuegra!)
-        half_w = 2.65
+        half_w = 3.15
         for side_s in (-1.0, 1.0):
-            z_off = side_s * 0.68
+            z_off = side_s * 0.85
             p_in = (ca * 7.5 + px * side_s * half_w, hy + sa * 7.5 + py * side_s * half_w, z_off)
             p_out = (ca * r_tip + px * side_s * half_w, hy + sa * r_tip + py * side_s * half_w, z_off)
-            _beam(s, p_in, p_out, 0.24, 0.24, TIMBER_LT if side_s > 0 else TIMBER_DK)
+            _beam(s, p_in, p_out, 0.62, 0.52, TIMBER_LT if side_s > 0 else TIMBER_DK)
         # Transverse lattice rungs (sky shows through!)
         rungs = (11.0, 19.5, 27.2) if far else (8.0, 12.2, 16.4, 20.6, 24.4, 27.6)
         for rr in rungs:
-            _beam(s, (ca * rr - px * half_w, hy + sa * rr - py * half_w, -0.68),
-                  (ca * rr + px * half_w, hy + sa * rr + py * half_w, 0.68), 0.20, 0.20, TIMBER_DK)
+            _beam(s, (ca * rr - px * half_w, hy + sa * rr - py * half_w, -0.85),
+                  (ca * rr + px * half_w, hy + sa * rr + py * half_w, 0.85), 0.50, 0.45, TIMBER_DK)
         # Canvas sail cloth: full / half-reefed / bare open lattice
         st = sail_states[i]
         if st == 0:
@@ -397,7 +398,7 @@ def harp_b_wheel(far=False):
                   (ca * 27.0 + px * 0.6, hy + sa * 27.0 + py * 0.6, 0.55), 0.52, 0.52, SAIL_DK)
 
     # Outer & inner polygonal guy-wire tension rings linking arm tips
-    for rr, thick, rcol in ((r_tip - 0.6, 0.28, ROPE), (r_mid, 0.22, ROPE)):
+    for rr, thick, rcol in ((r_tip - 0.6, 0.72, ROPE), (r_mid, 0.52, ROPE)):
         if far and rr < r_tip - 1.0:
             continue
         for i in range(arm_n):
@@ -427,13 +428,13 @@ def harp_b_tower(far=False):
     _beam(s, (-9.4, 53.5, -5.2), (9.4, 53.5, -5.2), 0.58, 0.58, TIMBER_LT)
     for sx in (-2.6, 2.6):
         _beam(s, (sx, 53.5, -3.6), (sx, 53.5, -5.2), 0.44, 0.44, IRON)
-    # Four visible taut suspension cables flaring out behind the wheel plane (zero blade collision!)
+    # Four visible taut suspension cables flaring deep into clouds behind the wheel plane (zero blade collision!)
     for sx in (-1.0, 1.0):
-        _beam(s, (sx * 8.8, 53.5, -5.2), (sx * 33.0, -14.0, -24.0), 0.28, 0.28, ROPE)
-        _beam(s, (sx * 8.8, 53.5, -5.2), (sx * 36.0, 8.0, -10.0), 0.28, 0.28, ROPE)
+        _beam(s, (sx * 8.8, 53.5, -5.2), (sx * 38.0, -55.0, -28.0), 0.52, 0.52, ROPE)
+        _beam(s, (sx * 8.8, 53.5, -5.2), (sx * 44.0, -42.0, -14.0), 0.48, 0.48, ROPE)
         # Lower front/back anchor cables below the wheel sweep (wheel bottom is y=14)
-        _beam(s, (sx * 2.6, 12.0, -3.6), (sx * 22.0, -18.0, -20.0), 0.24, 0.24, ROPE)
-        _beam(s, (sx * 2.6, 12.0, 3.6), (sx * 22.0, -18.0, 20.0), 0.24, 0.24, ROPE)
+        _beam(s, (sx * 2.6, 12.0, -3.6), (sx * 28.0, -58.0, -24.0), 0.46, 0.46, ROPE)
+        _beam(s, (sx * 2.6, 12.0, 3.6), (sx * 28.0, -58.0, 24.0), 0.46, 0.46, ROPE)
     # Suspended timber-and-stone ballast counterweight box underneath
     s.box((0.0, 5.5, 0.0), (6.4, 6.2, 5.8), TIMBER_DK)
     s.box((0.0, 9.2, 0.0), (6.8, 0.85, 6.2), IRON)

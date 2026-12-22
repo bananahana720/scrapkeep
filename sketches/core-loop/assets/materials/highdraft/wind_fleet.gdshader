@@ -47,9 +47,9 @@ void vertex() {
 	} else {
 		// Collectors stay rich weathered timber/ochre/iron against sky (no pastel washout).
 		float is_lamp = step(0.85, COLOR.r) * step(0.28, COLOR.g) * step(COLOR.b, 0.08);
-		float haze = 0.48 * smoothstep(260.0, 1380.0, dist);
-		vec3 lit = COLOR.rgb * (mix(vec3(0.42), shadow, 0.45) + sunlight * (0.30 + 0.92 * light));
-		vec3 haze_col = mix(shadow * 0.82, sunlight * 0.72, 0.35);
+		float haze = 0.30 * smoothstep(420.0, 1480.0, dist);
+		vec3 lit = COLOR.rgb * (mix(vec3(0.46), shadow, 0.38) + sunlight * (0.34 + 0.96 * light));
+		vec3 haze_col = mix(shadow * 0.78, sunlight * 0.70, 0.35);
 		paint = mix(mix(lit, haze_col, haze), vec3(1.55, 0.72, 0.16), is_lamp);
 	}
 }
