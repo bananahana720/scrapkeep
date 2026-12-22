@@ -12,9 +12,9 @@ const ROWS := {
 			{"way": [Vector2(-34, 130), Vector2(4, 137), Vector2(46, 148), Vector2(88, 170)], "high": 9.8, "sag": 2.0, "span": 24.0, "every": 3.0},
 			{"way": [Vector2(-80, 160), Vector2(-42, 184), Vector2(8, 197), Vector2(58, 204)], "high": 9.6, "sag": 1.9, "span": 23.0, "every": 3.0},
 		],
-		# The shore round (-20, 206) stays empty: a short way to the shaft starts there.
+		# Two mouths stay free: the short way to the shaft round (-20, 206) and the crosscut round (-12, 133).
 		"posts": [
-			Vector2(-18, 133), Vector2(24, 133), Vector2(62, 135), Vector2(92, 152), Vector2(93, 180),
+			Vector2(24, 133), Vector2(62, 135), Vector2(92, 152), Vector2(93, 180),
 			Vector2(42, 203), Vector2(6, 203), Vector2(-52, 200), Vector2(-84, 170),
 		],
 	},
