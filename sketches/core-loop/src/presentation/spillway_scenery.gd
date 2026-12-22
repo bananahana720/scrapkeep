@@ -25,8 +25,11 @@ const W1_PBR_SETS := {
 	"brick_infill": {"tex": "brick", "dir": "res://assets/textures/pbr/w1_", "kind_id": 6, "scale": 6.38, "normal_scale": 0.95, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.12, 1.08, 1.04)},
 	"window_glass": {"tex": "window_glass", "dir": "res://assets/textures/pbr/w1_", "kind_id": 7, "scale": 3.0, "normal_scale": 0.65, "roughness": 0.18, "metallic": 0.16, "tint": Color(1.04, 1.08, 1.10)},
 	"teal_paint": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.88, "roughness": 0.60, "metallic": 0.28, "tint": Color(1.10, 1.12, 1.10)},
-	"timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92)},
-	"trough_staves": {"tex": "trough_staves", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 3.5, "normal_scale": 1.12, "roughness": 0.84, "metallic": 0.0, "tint": Color(1.02, 1.00, 0.98)},
+	"timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92), "grain": "vertical"},
+	"timber_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92), "grain": "horizontal"},
+	"trough_staves": {"tex": "trough_staves", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 3.5, "normal_scale": 1.12, "roughness": 0.84, "metallic": 0.0, "tint": Color(1.02, 1.00, 0.98), "grain": "vertical"},
+	"concrete": {"tex": "concrete", "dir": "res://assets/textures/pbr/w1_", "kind_id": 0, "scale": 10.0, "normal_scale": 0.90, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.06, 1.04, 1.00)},
+	"signal_orange": {"tex": "signal_orange", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.65, "roughness": 0.54, "metallic": 0.08, "tint": Color(1.12, 1.04, 0.98)},
 }
 const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
