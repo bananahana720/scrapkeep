@@ -260,6 +260,7 @@ def blades(root):
         for f in list(part.bm.faces)[-6:]:
             part.paint([f], "ancient_enamel", common.srgb(IRON))
         socket(root, node, (x, 0, 0))
+    fit(part, ((-12.0, 12.0), (-1.5, 1.5), (0.0, 80.0)))
     socket(root, "blade_l", (-8, 0, 0))
     socket(root, "blade_r", (8, 0, 0))
     return part.to_object(parent=root)

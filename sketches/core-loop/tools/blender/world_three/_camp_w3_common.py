@@ -62,29 +62,30 @@ C_SOOT = (0.14, 0.13, 0.12)        # charred soot at dead lightning needle tip
 C_LAMP_HEX = "d98816"              # deep warm amber beacon
 C_LIGHTNING_HEX = "eef0ff"         # crisp white-violet lightning needle core
 
-# Weathered rigging palette for rebuilt Highdraft kit (no blue, no red, no candy stripes)
-C_HD_WOOD = (0.62, 0.54, 0.44)       # weathered grey-brown spruce/ash
-C_HD_WOOD_LT = (0.76, 0.68, 0.56)    # dry sun-bleached / replaced board
-C_HD_WOOD_DK = (0.42, 0.36, 0.29)    # damp lower timber / shaded underside
-C_HD_WOOD_NEW = (0.88, 0.80, 0.65)   # single newer replacement plank
-C_HD_CANVAS = (0.82, 0.76, 0.64)     # unbleached off-white / ochre sailcloth
-C_HD_CANVAS_OCHRE = (0.72, 0.60, 0.42)  # aged ochre patch / reinforcement panel
-C_HD_CANVAS_DK = (0.52, 0.47, 0.39)  # rain-darkened fold / seam / valance bottom
-C_HD_CANVAS_WET = (0.42, 0.40, 0.36) # grey rain-streaked lower cloth
-C_HD_ORANGE_SIG = (0.76, 0.41, 0.15) # rare signal tab only
-C_HD_ROPE = (0.90, 0.82, 0.68)       # over dark tarred_rope texture (keeps strands readable)
-C_HD_ROPE_DK = (0.66, 0.58, 0.48)    # heavy tarred standing rigging
-C_HD_ROPE_LT = (1.00, 0.92, 0.76)    # chafed / dry running rigging & lanyards
-C_HD_IRON = (0.42, 0.37, 0.33)       # dark weathered brown-iron strap / shoe / chainplate
-C_HD_IRON_DK = (0.27, 0.24, 0.22)    # oily / soot-stained iron hardware
-C_HD_IRON_HI = (0.68, 0.62, 0.54)    # rubbed bolt head / pin / brake rim
-C_HD_RUST = (0.48, 0.26, 0.15)       # wet rust streak below iron bolts
-C_HD_LEATHER = (0.34, 0.22, 0.14)    # chafing leather / sling pocket / sheave liner
-C_HD_COPPER_GRN = (0.38, 0.54, 0.46) # verdigris-aged copper sheathing (hd_needle)
-C_HD_COPPER_SCAR = (0.92, 0.66, 0.38)# bright fresh lightning-scarred copper
-C_HD_GLASS_BRN = (0.30, 0.20, 0.13)  # ribbed brown glass insulator
-C_HD_GREASE = (0.16, 0.15, 0.13)     # dark grease at bearings / axles
-C_HD_STONE_WT = (0.46, 0.44, 0.41)   # loom counterweight stone
+# Weathered rigging palette for rebuilt Highdraft kit (no blue, no red, no candy stripes).
+# Values sit mid-high so storm shadows over PBR wood/iron/rope tiles never crush to black.
+C_HD_WOOD = (0.84, 0.78, 0.68)       # weathered grey-brown spruce/ash
+C_HD_WOOD_LT = (0.94, 0.88, 0.78)    # dry sun-bleached / replaced board
+C_HD_WOOD_DK = (0.68, 0.61, 0.52)    # damp lower timber / shaded underside
+C_HD_WOOD_NEW = (1.00, 0.94, 0.82)   # single newer replacement plank
+C_HD_CANVAS = (0.92, 0.87, 0.77)     # unbleached off-white / ochre sailcloth
+C_HD_CANVAS_OCHRE = (0.86, 0.74, 0.56)  # aged ochre patch / reinforcement panel
+C_HD_CANVAS_DK = (0.68, 0.62, 0.53)  # rain-darkened fold / seam / valance bottom
+C_HD_CANVAS_WET = (0.58, 0.55, 0.50) # grey rain-streaked lower cloth
+C_HD_ORANGE_SIG = (0.84, 0.48, 0.20) # rare signal tab only
+C_HD_ROPE = (1.00, 0.96, 0.88)       # over already-dark tarred_rope texture (keeps strands readable)
+C_HD_ROPE_DK = (0.92, 0.86, 0.76)    # heavy tarred standing rigging
+C_HD_ROPE_LT = (1.00, 0.98, 0.90)    # chafed / dry running rigging & lanyards
+C_HD_IRON = (0.76, 0.70, 0.64)       # weathered brown-iron strap / shoe / chainplate
+C_HD_IRON_DK = (0.58, 0.54, 0.49)    # oily / soot-stained iron hardware
+C_HD_IRON_HI = (0.92, 0.86, 0.78)    # rubbed bolt head / pin / brake rim
+C_HD_RUST = (0.64, 0.36, 0.22)       # wet rust streak below iron bolts
+C_HD_LEATHER = (0.64, 0.46, 0.30)    # chafing leather / sling pocket / sheave liner
+C_HD_COPPER_GRN = (0.54, 0.74, 0.64) # verdigris-aged copper sheathing (hd_needle)
+C_HD_COPPER_SCAR = (1.00, 0.76, 0.46)# bright fresh lightning-scarred copper
+C_HD_GLASS_BRN = (0.54, 0.38, 0.25)  # ribbed brown glass insulator
+C_HD_GREASE = (0.34, 0.32, 0.29)     # dark grease at bearings / axles
+C_HD_STONE_WT = (0.66, 0.63, 0.59)   # loom counterweight stone
 
 WOOD_SLOTS = ("deck", "ash_spar", "ash_beam", "ash_planks")
 LEGACY_ALIAS = {
@@ -458,7 +459,7 @@ def auto_assign_w3_slots(p):
 
 
 def paint_w3_weather(p):
-    """Subtle Highdraft wind-and-salt weathering; keeps dark faces lifted for Crown storm readability."""
+    """Subtle Highdraft wind-and-salt weathering; keeps dark faces lifted and preserves per-loop gradients."""
     p.bm.faces.ensure_lookup_table()
     col_layer = p.col
     for f in p.bm.faces:
@@ -468,26 +469,25 @@ def paint_w3_weather(p):
         cb = f.calc_center_median()
         gx, gy, gz = cb.x, cb.z, -cb.y
         ny = f.normal.z
-        lin = f.loops[0][col_layer]
-        srgb = tuple(max(0.0, min(1.0, lin[i] ** (1.0 / 2.2))) for i in range(3))
         n = hn(round(gx * 2.2), round(gy * 2.2), round(gz * 2.2))
-        if slot == "canvas":
-            srgb = mix3(srgb, C_CANVAS_DK, 0.14 * n)
-            if gy < 0.5:
-                srgb = mix3(srgb, C_DECK_DK, 0.18 * (1.0 - max(0.0, gy) / 0.5))
-        elif slot in WOOD_SLOTS:
-            srgb = mul3(srgb, 0.92 + 0.14 * n)
-        elif slot in ("rope", "tarred_rope", "net"):
-            srgb = mul3(srgb, 0.90 + 0.18 * n)
-        elif slot in ("bronze", "cast_bronze"):
-            if n > 0.80:
-                srgb = mix3(srgb, C_VERDIGRIS, (n - 0.80) * 0.85)
-        if ny > 0.55 and slot not in ("tarred_rope", "rope"):
-            srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.10)
-        srgb = tuple(max(0.20, min(1.0, c)) for c in srgb)
-        out = common.rgba(srgb)
         for loop in f.loops:
-            loop[col_layer] = out
+            lin = loop[col_layer]
+            srgb = tuple(max(0.0, min(1.0, lin[i] ** (1.0 / 2.2))) for i in range(3))
+            if slot == "canvas":
+                srgb = mix3(srgb, C_CANVAS_DK, 0.12 * n)
+                if loop.vert.co.z < 0.5:
+                    srgb = mix3(srgb, C_DECK_DK, 0.16 * (1.0 - max(0.0, loop.vert.co.z) / 0.5))
+            elif slot in WOOD_SLOTS:
+                srgb = mul3(srgb, 0.92 + 0.14 * n)
+            elif slot in ("rope", "tarred_rope", "net"):
+                srgb = mul3(srgb, 0.90 + 0.18 * n)
+            elif slot in ("bronze", "cast_bronze"):
+                if n > 0.80:
+                    srgb = mix3(srgb, C_VERDIGRIS, (n - 0.80) * 0.85)
+            if ny > 0.55 and slot not in ("tarred_rope", "rope"):
+                srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.10)
+            srgb = tuple(max(0.20, min(1.0, c)) for c in srgb)
+            loop[col_layer] = common.rgba(srgb)
 
 
 def center_of_mass_g(p):

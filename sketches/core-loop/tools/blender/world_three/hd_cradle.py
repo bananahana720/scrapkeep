@@ -73,7 +73,7 @@ def _toothed_quadrant(p, cx, cy, cz, r_in=2.85, r_out=3.35, teeth=9, thick=0.26)
     pawl_pivot = (cx, py + 0.65, pz + 1.05)
     gbeam(p, "cast_bronze", pawl_pivot, (cx, py + 0.02, pz + 0.02), 0.16, w3.C_HD_IRON_HI)
     gcyl(p, "cast_bronze", 0.15, 0.15, 0.44, segs=8, at=pawl_pivot, rot=(0, math.pi / 2, 0), color=w3.C_HD_IRON)
-    gbeam(p, "cast_bronze", (cx, 0.50, pz + 1.25), pawl_pivot, 0.22, w3.C_HD_IRON)
+    gbeam(p, "cast_bronze", (cx, 0.06, pz + 0.95), pawl_pivot, 0.22, w3.C_HD_IRON)
 
 
 def _insulator_stack(p, at_g, rot=(0, 0, 0), sheds=4, s=1.0):
@@ -217,9 +217,11 @@ def build():
     gbeam(base, "cast_bronze", (7.65, 1.52, -2.15), (7.65, 2.05, -2.55), 0.10, w3.C_HD_IRON_HI)
     gbeam(base, "ash_beam", (7.65, 2.05, -2.55), (8.25, 2.05, -2.55), 0.08, w3.C_HD_WOOD_NEW)
 
-    # Weathered sailcloth wind-guide banner laced between rear gantry struts (no red candy stripe!)
-    w3.canvas_sheet(base, "canvas", (-6.2, 5.9, -1.78), (6.2, 5.9, -1.78), (6.2, 8.15, -1.48), (-6.2, 8.15, -1.48),
-                    thick=0.14, sag=-0.26, nx=8, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 0, 1))
+    # Weathered sailcloth wind-guide banner laced between rear gantry struts (smooth shaded, no facets!)
+    banner_fs = w3.canvas_sheet(base, "canvas", (-6.2, 5.9, -1.78), (6.2, 5.9, -1.78), (6.2, 8.15, -1.48), (-6.2, 8.15, -1.48),
+                                thick=0.14, sag=-0.26, nx=8, nz=3, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 0, 1))
+    for bf in banner_fs:
+        bf.smooth = True
     for sx in (-1.0, 1.0):
         w3.rope_poly(base, "tarred_rope", [(sx * 6.2, 8.15, -1.48), (sx * 8.1, 8.1, -0.55)], r=0.06, segs=5, color=w3.C_HD_ROPE_DK)
         w3.rope_poly(base, "tarred_rope", [(sx * 6.2, 5.9, -1.78), (sx * 9.5, 5.9, -1.15)], r=0.06, segs=5, color=w3.C_HD_ROPE_DK)

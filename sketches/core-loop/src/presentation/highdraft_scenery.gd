@@ -1788,9 +1788,9 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 					fallback_masts.append(Transform3D(Basis.from_scale(Vector3(1.1, mast_h, 1.1)), base + Vector3(0.0, mast_h * 0.5, 0.0)))
 				var top := Vector3(p2.x, base_y + 24.5, p2.y)
 				var tie := Vector3(p2.x - across.x * side * 14.0, base_y + 0.5, p2.y - across.y * side * 14.0)
-				ropes.append(_rope_xf(top, tie, 0.20))
+				ropes.append(_rope_xf(top, tie, 0.10))
 				if prev_top != Vector3.INF:
-					ropes.append(_rope_xf(prev_top, top, 0.20))
+					ropes.append(_rope_xf(prev_top, top, 0.10))
 				prev_top = top
 
 	# Bullwheels flanking cable start & end anchors (only if clear of main line).
@@ -1831,7 +1831,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		var cord := BoxMesh.new()
 		cord.size = Vector3(1.0, 1.0, 1.0)
 		var cord_mat := StandardMaterial3D.new()
-		cord_mat.albedo_color = ROPE_COLOUR
+		cord_mat.albedo_color = Color(0.24, 0.19, 0.14)
 		cord_mat.roughness = 0.92
 		_add_mm(parent, "CanopyRopes", cord, cord_mat, ropes)
 	if not end_sills.is_empty():
