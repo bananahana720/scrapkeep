@@ -58,7 +58,7 @@ func _wall() -> Dictionary:
 
 
 func _face(toward: Vector3, pitch: float) -> void:
-	var way := toward - _game.player.shown_position()
+	var way: Vector3 = toward - _game.player.shown_position()
 	_game.camera.yaw = atan2(-way.x, -way.z)
 	_game.camera.pitch = pitch
 
