@@ -4,7 +4,7 @@ extends SceneTree
 # park stands on ground that stays (inside play_rect, not on a hole cell) and can be reached by
 # rolling (an open node in graph.bin within REACH_RADIUS_M with finite distance from spawn), in all
 # six parks, and that every ward names a row of a park in its own world.
-# In a park with open sky a ball reaches most places on its sail, so the graph's glide edges must be flights a ball can
+# In a park with a sail a ball reaches most places on its sail, so the graph's glide edges must be flights a ball can
 # make: a glide row starts on a deck's lip or at the end of a cable, and its far end is a deck no higher than the sail
 # still holds there (SAIL_SINK measured over 71, 145 and 237 m from a 20 m/s start; AIR_JUMP_M is the jump that opens it).
 # Planted too: glides no ball can make. Such a park is asked at the ground's own height, and for its homes, events and
@@ -19,8 +19,6 @@ extends SceneTree
 # parks: its start must be met by a ball without a hook, in plan and in height. A ball meets a start when it
 #   - rolls or jumps into it from ground or a row the graph reaches, or drops onto it from reached ground above;
 #   - is handed to it by a lift, a launcher's landing, an updraft or a cable's end that is itself met.
-# UNMET names the starts no ball meets today, each with who fixes it. It is printed on every run and can only
-# shrink: a start that is not on it fails, and so does a name on it that is met again.
 
 const T := preload("res://tests/support/t.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
@@ -43,20 +41,6 @@ const BALL_R := 1.0
 const NODE_GAP_M := 6.0
 const DROP_FROM_M := 12.0
 const DROP_MAX_M := 14.0
-const UNMET := {
-	"park_dam/intake_domes_zip": "the Dam's builder",
-	"park_islands/roost_thermal": "the Islands' builder",
-	"park_islands/roost_line": "the Islands' builder",
-	"park_islands/fin_thermal_tram": "the Islands' builder",
-	"park_islands/mooring_anvil_tram": "the Islands' builder",
-	"park_islands/lens_dunk_cable": "the Islands' builder",
-	"park_islands/west_wing_signal_cable": "the Islands' builder",
-	"park_crown/gauntlet_updraft": "the Crown's builder",
-	"park_crown/signal_wire": "the Crown's builder",
-	"park_crown/hoodoo_thermal_wire": "the Crown's builder",
-	"park_crown/needle_thermal_wire": "the Crown's builder",
-	"park_crown/gauntlet_dunk_wire": "the Crown's builder",
-}
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const SAIL_SINK := 0.135
 const AIR_JUMP_M := 4.0
@@ -114,20 +98,10 @@ func _run() -> void:
 
 
 func _audit_starts() -> void:
-	var listed := UNMET.keys()
 	for map_id in PARKS:
 		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
 		var unmet := unmet_starts(park, map_id)
-		var fresh := []
-		for id: String in unmet:
-			var key := "%s/%s" % [map_id, id]
-			if UNMET.has(key):
-				listed.erase(key)
-				print("park_sites_reachable_test: known, %s: %s (%s)" % [UNMET[key], key, unmet[id]])
-			else:
-				fresh.append("%s %s" % [id, unmet[id]])
-		t.check("%s: a ball meets the start of every contraption" % map_id, fresh.is_empty(), "\n".join(fresh))
-	t.check("every name on the known list is still unmet", listed.is_empty(), "take off: %s" % str(listed))
+		t.check("%s: a ball meets the start of every contraption" % map_id, unmet.is_empty(), str(unmet))
 
 	var sink: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_sinkhole.json"))
 	var rows: Array = sink["contraption_rows"]
@@ -227,11 +201,15 @@ static func _how_far(graph, start: Vector3) -> String:
 			near = at
 	return "starts at %s, no reached ground within %.0f m" % [start, REACH_RADIUS_M] if best == INF \
 		else "starts at %s, %.1f m over the nearest reached ground, %.1f m to the side" % [start, start.y - near.y, Vector2(near.x - start.x, near.z - start.z).length()]
+
+
 func _glides(map_id: String) -> void:
 	var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
 	var ground := ParkGround.ground(map_id)
 	var glides: Array = map.park["park_rows"].filter(func(row: Dictionary) -> bool: return row["verb"] == "glide")
-	t.check("%s: its open sky has glides" % map_id, not glides.is_empty())
+	t.eq("%s: glide routes agree with sail availability" % map_id, not glides.is_empty(), map.air().get("sail", false))
+	if glides.is_empty():
+		return
 	for row: Dictionary in glides:
 		var why := _glide_error(row, map, ground)
 		t.check("%s: %s is a flight a ball can make" % [map_id, row["id"]], why == "", why)
