@@ -146,12 +146,6 @@ func _aim(view: Node3D) -> void:
 	view.basis = Basis(Vector3.RIGHT, -fall, Vector3.BACK)
 
 
-## One row for each shaft, for whoever lets the light in them breathe.
-func shafts() -> Array:
-	return range(_shafts.size()).map(func(i: int) -> Dictionary:
-		return {"node": _shafts[i], "phase": i * 0.9, "base_alpha": SHAFT_ALPHA})
-
-
 ## The lowest rock over a place, in world height.
 func ceiling(x: float, z: float) -> float:
 	var wall := _read(_wall, x, z)

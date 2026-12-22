@@ -8,7 +8,6 @@ const T := preload("res://tests/support/t.gd")
 const PARK := "park_sinkhole"
 # Steepest the lookup may climb, so a camera under it rises and does not jump.
 const CLIMB := 2.0
-const READS := 100000
 
 
 func _initialize() -> void:
@@ -49,8 +48,5 @@ func _initialize() -> void:
 	for hole: Dictionary in row["holes"]:
 		var at: Vector2 = hole["at"]
 		t.check("hole at %s is %s" % [at, "open" if hole.has("open") else "shut"], is_inf(vault.roof_at(at.x, at.y)) == hole.has("open"))
-	var from := Time.get_ticks_usec()
-	for i in READS:
-		vault.roof_at(float(i % 300), -200.0)
-	print("MEASURE roof_at %.2f us a read, %.1f m under the rock on average, steepest %.2f" % [float(Time.get_ticks_usec() - from) / READS, under / reads, climb])
+	print("MEASURE roof_at %.1f m under the rock on average, steepest %.2f" % [under / reads, climb])
 	quit(t.verdict())
