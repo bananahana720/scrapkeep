@@ -149,6 +149,35 @@ func _crash(hz: int) -> void:
 	await _wait(1.6)
 	_t.check("and hits just as hard at %d Hz" % hz, hurt - next.hp > Weapons.TIE_DAMAGE * 0.9, "%.1f" % (hurt - next.hp))
 	_t.check("then it is gone at %d Hz" % hz, _combat.patch.bales().is_empty())
+	await _target_breaks_first(hz)
+
+
+# The target breaks while the other one is still in the air: it comes down there and hangs nowhere.
+func _target_breaks_first(hz: int) -> void:
+	for whole in [true, false]:
+		await _take(CRASH)
+		await _roll(0.0)
+		var first := _machine(START + Vector3(12.0, -0.5, -10.0))
+		var next := _machine(START + Vector3(-12.0, -0.5, -40.0))
+		var beside := _machine(START + Vector3(-14.5, -0.5, -40.0))
+		await _wait(0.05)
+		_hook(first)
+		await _wait(0.05)
+		if not whole:
+			first.hp = 1.0
+			_combat.apply_kit_hit(first, "arc", 50.0, Vector3.UP, {"knock": 0.0, "source": "line", "impact": "arc"})
+			await _wait(0.05)
+		_player.release_grapple()
+		_hook(next)
+		await _wait(0.05)
+		_player.release_grapple()
+		var what := "machine" if whole else "bale"
+		_t.eq("the %s is in the air at %d Hz" % [what, hz], _combat.patch.flying().size() + _combat.patch.bales().size(), 1)
+		next.remove_from_group("enemy")
+		next.free()
+		await _wait(1.6)
+		_t.check("its target gone, the %s still hits what stands there at %d Hz" % [what, hz], beside.hp < beside.max_hp)
+		_t.check("and hangs nowhere at %d Hz" % hz, _combat.patch.pinned().is_empty() and _combat.patch.bales().is_empty())
 
 
 func _pin(hz: int) -> void:

@@ -82,7 +82,7 @@ func _on_line_tied(now: Node3D, at: Vector3) -> void:
 		return
 	_flights = _flights.filter(func(f): return f["body"] != last)
 	_pins = _pins.filter(func(p): return p["body"] != last)
-	_flights.append({"body": last, "into": now if into_machine else null, "at": at, "left": Weapons.TIE_SECONDS, "bale": false})
+	_flights.append({"body": last, "into": now if into_machine else null, "at": at, "left": Weapons.TIE_SECONDS, "bale": false, "pin": not into_machine})
 	combat.effects.arc(last.global_position, at, ctx.player.class_color())
 	ctx.player.keep_chain()
 
@@ -99,7 +99,7 @@ func _throw_bale(from: Vector3, into: Node3D) -> void:
 		bale.add_child(band)
 	ctx.root.add_child(bale)
 	bale.global_position = from + Vector3.UP * Weapons.BALE_SIZE * 0.5
-	_flights.append({"body": bale, "into": into, "at": into.global_position, "left": Weapons.TIE_SECONDS, "bale": true})
+	_flights.append({"body": bale, "into": into, "at": into.global_position, "left": Weapons.TIE_SECONDS, "bale": true, "pin": false})
 	combat.effects.arc(from, into.global_position, ctx.player.class_color())
 	ctx.player.keep_chain()
 
@@ -175,7 +175,8 @@ func _arrive(f: Dictionary) -> void:
 	var at: Vector3 = body.global_position
 	var damage: float = Weapons.TIE_DAMAGE * combat.damage_mod(Weapons.ARC_CASTER)
 	combat.effects.ring(at, Weapons.TIE_RADIUS, ctx.player.class_color())
-	if f["into"] == null:
+	# A target that breaks meanwhile is gone too, so only the throw itself knows it was at a wall.
+	if f["pin"]:
 		body.knockdown(Weapons.PIN_SECONDS, Vector3.UP, 0.0)
 		_pins.append({"body": body, "at": at, "left": Weapons.PIN_SECONDS})
 	for other in combat.nearest_enemies(at, Weapons.TIE_RADIUS, 16):
@@ -185,7 +186,7 @@ func _arrive(f: Dictionary) -> void:
 			combat.strike(other, "arc", damage, "", "line")
 			continue
 		var aside: Vector3 = other.global_position - at
-		var still: bool = f["into"] == null or other == f["into"]
+		var still: bool = f["pin"] or other == f["into"]
 		combat.apply_kit_hit(other, "arc", damage, Vector3(aside.x, 0.0, aside.z).normalized() + Vector3.UP * 0.3,
 			{"knock": 0.0 if still else Weapons.TIE_KNOCK, "source": "line", "impact": "arc"})
 	ctx.player.keep_chain()
