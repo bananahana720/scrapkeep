@@ -10,7 +10,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 # Slot -> [normal_rough_stem, albedo_stem ("" = solid tint), albedo_color, roughness, metallic, uv_scale, cull_disabled]
 const PBR_SLOTS := {
 	"scene_timber_long": ["w1_timber_beam", "w1_timber_beam", Color(0.95, 0.88, 0.78), 0.88, 0.0, Vector3(0.75, 0.75, 1.0), false],
-	"scene_timber_grey": ["w1_timber_beam", "w1_timber_beam", Color(0.68, 0.67, 0.63), 0.94, 0.0, Vector3(0.75, 0.75, 1.0), false],
+	"scene_timber_grey": ["w1_timber_beam", "scenes/timber_silver", Color(1.0, 1.0, 1.0), 0.94, 0.0, Vector3(0.75, 0.75, 1.0), false],
 	"scene_wood_sawn": ["w1_timber_beam", "w1_timber_beam", Color(1.48, 1.34, 1.06), 0.90, 0.0, Vector3(1.1, 1.1, 1.0), false],
 	"scene_steel_pipe": ["nb3_w1_hot_steel", "nb3_w1_hot_steel", Color(0.46, 0.43, 0.41), 0.62, 0.78, Vector3(0.9, 0.9, 1.0), false],
 	"scene_paint_teal": ["nb3_w1_hot_steel", "", Color(0.24, 0.41, 0.40), 0.68, 0.14, Vector3(0.8, 0.8, 1.0), false],
