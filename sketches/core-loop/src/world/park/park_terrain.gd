@@ -371,6 +371,7 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 
 const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
 const SCARP := preload("res://assets/park/spillway_scarp.gdshaderinc")
+const SINKHOLE_STRATA := preload("res://assets/park/sinkhole_strata.gdshaderinc")
 const PIT_STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
@@ -477,7 +478,7 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 		}
 	}
 """)
-	if banks == SLICKROCK or banks == PIT_STRATA:
+	if banks in [SLICKROCK, PIT_STRATA, SINKHOLE_STRATA]:
 		code = code.insert(code.find("void vertex()"), '#include "res://assets/shaders/world_surface.gdshaderinc"\n')
 	if slickrock:
 		var vertex := code.find("void vertex()")
@@ -758,7 +759,8 @@ static func _load_state(state: BuildState) -> void:
 	if state.cancel.is_stopped():
 		return
 	if state.surface != null:
-		state.surface.load_park(state.map_id)
+		var rows: Array = state.map.park.get("park_rows", []) if state.map != null and "park" in state.map else []
+		state.surface.load_park(state.map_id, rows)
 	var dir := bake_dir(state.map_id)
 	if state.baked:
 		state.heights = _read_zstd(dir + "/ground.bin", SIDE * SIDE * 4).to_float32_array()
