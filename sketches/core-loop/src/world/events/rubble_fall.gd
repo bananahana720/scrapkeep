@@ -2,6 +2,7 @@ extends Node3D
 
 
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
@@ -44,6 +45,7 @@ var _impact_shader: Shader
 var _land_age := 0.0
 var _done := false
 var _landed := false
+var _harmless := false
 
 
 func configure(fall_id: String, at: Vector3, disc_radius: float, warn: float, terrain_ref, player_ref, ball_hit: Callable,
@@ -63,6 +65,23 @@ func configure(fall_id: String, at: Vector3, disc_radius: float, warn: float, te
 		_slab_from = slab.global_position.y if slab.is_inside_tree() else slab.position.y
 
 
+# A leader's wreck can crush enemies. It has no claim on the player's
+# warning gap, even when every slot is already taken by incoming attacks.
+func spare_player() -> void:
+	on_ball = Callable()
+	_harmless = true
+	if hazard != null:
+		_disarm()
+
+
+func _disarm() -> void:
+	hazard.color = Palette.ARC
+	# A roof can already be mid-drop when the killing hit lands.
+	if hazard.is_in_group(Threat.GROUP):
+		hazard.remove_from_group(Threat.GROUP)
+		hazard.visible = false
+
+
 func committed() -> bool:
 	return hazard != null
 
@@ -71,7 +90,7 @@ func _physics_process(delta: float) -> void:
 	if _done:
 		return
 	if hazard == null:
-		if not WarningGap.open(get_tree()):
+		if not _harmless and not WarningGap.open(get_tree()):
 			waited += 1
 			return
 		_commit()
@@ -102,8 +121,11 @@ func _commit() -> void:
 	hazard.commit_annulus(id, Threat.Type.INSTANT, centre, Vector2(0.0, radius), REACH_M, warn_s, LIVE_S)
 	hazard.owner_voice = voice
 	hazard.mechanic_tag = tag
+	if _harmless:
+		_disarm()
 	add_child(hazard)
-	WarningGap.stamp(get_tree(), self)
+	if not _harmless:
+		WarningGap.stamp(get_tree(), self)
 	if warn_sound != "":
 		FoleyAudio.one_shot(warn_sound, get_parent(), centre)
 	if _slab != null:

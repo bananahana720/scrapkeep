@@ -56,14 +56,19 @@ static func of(kind: String) -> String:
 
 
 static func leave(leader: Node3D, kind: String, away: Vector3, threat: float, combat_ref, terrain_ref) -> Node3D:
-	if leader.has_method("knock_prop"):
-		return leader.knock_prop()
 	var what := of(kind)
-	if what == "tank":
-		return _roll_tank(leader, away, combat_ref, terrain_ref, threat)
-	if FALLS.has(what):
-		return _drop(leader, FALLS[what], away, combat_ref, terrain_ref, threat)
-	return null
+	var debris: Node3D
+	if leader.has_method("leave_roof"):
+		debris = leader.leave_roof()
+	elif what == "tank":
+		debris = _roll_tank(leader, away, combat_ref, terrain_ref, threat)
+	elif FALLS.has(what):
+		debris = _drop(leader, FALLS[what], away, combat_ref, terrain_ref, threat)
+	if debris is RubbleFall:
+		debris.spare_player()
+	if debris != null:
+		debris.add_to_group("leader_debris")
+	return debris
 
 
 static func _flat(dir: Vector3) -> Vector3:
