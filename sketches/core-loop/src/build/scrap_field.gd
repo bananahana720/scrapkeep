@@ -452,6 +452,42 @@ func laid_gone() -> Array:
 	return _laid_gone.duplicate()
 
 
+# What fell and was not picked up: scrap and cogs with their amount, plates with their name. A spill that fades by itself
+# is not among it, nor what the stage lays out again.
+func lying() -> Array:
+	var out := []
+	for item in _items:
+		if not is_instance_valid(item) or _value.has(item) or _caches.has(item):
+			continue
+		var at: Vector3 = item.position
+		if _panels.has(item):
+			out.append(["plate", at.x, at.y, at.z, _panels[item]["id"], bool(_panels[item]["jackpot"])])
+		elif _cogs.has(item):
+			out.append(["cogs", at.x, at.y, at.z, int(_cogs[item])])
+		else:
+			var amount: int = int(_units.get(item, 0)) + (0 if _laid.has(item) else 1)
+			if amount > 0:
+				out.append(["scrap", at.x, at.y, at.z, amount])
+	return out
+
+
+func lay_again(left: Array) -> void:
+	begin_batch()
+	for row in left:
+		var at := Vector3(row[1], row[2], row[3])
+		match row[0]:
+			"plate":
+				if Panels.ROWS.has(row[4]):
+					drop_panel(at + Vector3.DOWN * 1.2, row[4], bool(row[5]))
+			"cogs":
+				_add_cog(at, int(row[4]))
+			"scrap":
+				var piece := _add(at)
+				if int(row[4]) > 1:
+					_units[piece] = int(row[4]) - 1
+	_finish_drop()
+
+
 # Where the trail's pieces still on the field float, in the order laid.
 func trail_points() -> Array[Vector3]:
 	var out: Array[Vector3] = []

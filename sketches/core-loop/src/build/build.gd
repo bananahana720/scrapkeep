@@ -95,6 +95,7 @@ var chain_rng := RandomNumberGenerator.new()
 const GATE_CARDS := "gate_cards"
 const LOOT := "loot"
 const LAID := "laid_scrap"
+const LYING := "lying"
 const RINGS := "rings"
 var _vaults_paid := 0
 var _overtimes_paid := 0
@@ -268,6 +269,7 @@ func setup(ctx_ref) -> void:
 		ctx.given.keep(GATE_CARDS, func() -> Array: return gates.offers.map(func(offer): return offer["part_id"]))
 		ctx.given.keep(LOOT, _loot_now)
 		ctx.given.keep(LAID, scrap.laid_gone)
+		ctx.given.keep(LYING, scrap.lying)
 		ctx.given.keep(RINGS, fabricators.sales)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
@@ -1363,7 +1365,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_speed_tier = ctx.player.speed_tier()
 	scrap.lay_out(ctx.terrain, ctx.terrain.scrap_lines(stage), ctx.flow.stage_def()["scrap_density"], ctx.rng)
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
-	scrap.note_laid(_kept(LAID, []) if _kept(LAID) is Array else [])
+	scrap.note_laid(_kept(LAID, []))
+	scrap.lay_again(_kept(LYING, []))
 	scrap.set_deferred_sync(true)
 	fabricators.lay_out(ctx.terrain, stage, _class_id(), ctx.rng, ctx.run.parts)
 	fabricators.stand_sold(_kept(RINGS))
