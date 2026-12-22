@@ -58,14 +58,14 @@ def _add_swivel(root):
         a = math.tau * k / 12.0 + math.pi / 12.0
         bx, bz = math.cos(a) * 1.66, math.sin(a) * 1.66
         hex_bolt(p, "sluice_iron", (bx, 0.24, bz), (0, 1, 0), r=0.075, h=0.09, color=fc.C_IRON_BRIGHT)
-    # Twin cast-iron cradle yoke arms rising from swivel top into the cupola shell (y=1.10..2.45)
+    # Twin cast-iron cradle yoke arms rising from swivel top into the lower cupola shell (below brick throat!)
     for sx in (-1.0, 1.0):
-        gbox_rot(p, "sluice_iron", (0.68, 1.48, 1.85), (sx * 1.24, 1.78, 0.12), (0.0, 0.0, -sx * 0.16), fc.C_IRON)
+        gbox_rot(p, "sluice_iron", (0.68, 0.84, 1.85), (sx * 1.24, 1.50, 0.12), (0.0, 0.0, -sx * 0.16), fc.C_IRON_MID)
         # Gusset stiffening ribs on front/back of each yoke arm
         for sz in (-1.0, 1.0):
-            gbeam(p, "sluice_iron", (sx * 1.44, 1.16, sz * 0.92), (sx * 1.52, 2.24, sz * 0.68), 0.18, fc.C_IRON_DK)
+            gbeam(p, "sluice_iron", (sx * 1.44, 1.16, sz * 0.92), (sx * 1.48, 1.82, sz * 0.68), 0.18, fc.C_IRON_DK)
         # Stolen forged manhole cap bolted as bearing cover on yoke side
-        gcyl_rot(p, "sluice_iron", 0.34, 0.34, 0.14, (sx * 1.60, 1.82, 0.12), (0, 0, math.pi * 0.5), fc.C_BRASS_DK, segs=12)
+        gcyl_rot(p, "sluice_iron", 0.34, 0.34, 0.14, (sx * 1.60, 1.56, 0.12), (0, 0, math.pi * 0.5), fc.C_BRASS_DK, segs=12)
     # Central saddle bolster cleanly supporting lower cupola belly
     cbox(p, "sluice_iron", (2.65, 0.72, 2.15), (0.0, 1.38, 0.15), fc.C_IRON_DK, ch=0.05)
     # Grease fitting / brass inspection plate on front of swivel
@@ -93,7 +93,7 @@ def _add_throat(root):
         (0.08, 1.28),
         (OPEN_R + 0.04, 1.24),    # inside back wall behind bricks
         (OPEN_R + 0.04, -1.36),
-    ], segs=24, loc_g=(0.0, CY, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=fc.C_IRON)
+    ], segs=24, loc_g=(0.0, CY, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=fc.C_IRON_MID)
 
     # Thick refractory BRICK lining inside the 3.9 m throat (brick_infill slot!)
     # Ring of staggered arch brick voussoirs inside opening radius OPEN_R (1.95..2.16)
@@ -122,20 +122,20 @@ def _add_throat(root):
             (OPEN_R + 0.88, bz - 0.14),
             (OPEN_R + 0.88, bz + 0.14),
             (OPEN_R + 0.68, bz + 0.14),
-        ], segs=24, loc_g=(0.0, CY, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=fc.C_IRON_DK)
+        ], segs=24, loc_g=(0.0, CY, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=fc.C_IRON_MID if bz == -0.82 else fc.C_IRON_DK)
         for k in range(12):
             a = math.tau * k / 12.0 + (0.12 if bz == -0.05 else 0.0)
             rx, ry = math.cos(a) * (OPEN_R + 0.88), CY + math.sin(a) * (OPEN_R + 0.88)
             hex_bolt(p, "sluice_iron", (rx, ry, bz), (math.cos(a), math.sin(a), 0),
                      r=0.055, h=0.07, color=fc.C_IRON_BRIGHT)
 
-    # Heavy cast-iron mouth bezel & eyebrow soot hood (peaks at y=6.80 m!)
+    # Heavy cast-iron mouth bezel with worn bare-metal rim edge so silhouette reads cleanly at 40 m
     gpipe_shell(p, "sluice_iron", [
         (OPEN_R + 0.16, -1.52),
         (OPEN_R + 0.54, -1.52),
         (OPEN_R + 0.62, -1.36),
         (OPEN_R + 0.16, -1.36),
-    ], segs=24, loc_g=(0.0, CY, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=fc.C_HEAT_BLUE)
+    ], segs=24, loc_g=(0.0, CY, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=fc.C_IRON_BRIGHT)
     # Soot eyebrow hood projecting slightly forward over upper arc (reaches z=-1.86)
     gpipe_shell(p, "penstock_iron", [
         (OPEN_R + 0.42, -1.86),
@@ -143,7 +143,7 @@ def _add_throat(root):
         (OPEN_R + 0.86, -1.36),
         (OPEN_R + 0.52, -1.36),
     ], segs=12, a0=math.radians(28.0), a1=math.radians(152.0),
-        loc_g=(0.0, CY, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=fc.C_SOOT)
+        loc_g=(0.0, CY, 0.0), rot_g=(math.pi * 0.5, 0.0, 0.0), color=fc.C_IRON_MID)
 
     # Top forged lifting/flue crown reaching exact height y=6.80 m
     gbox_rot(p, "sluice_iron", (2.10, 0.56, 1.45), (0.0, 6.52, 0.35), (0, 0, 0), fc.C_IRON_DK)
@@ -208,18 +208,19 @@ def _add_door_left(root):
     dx = -1.04
     dw = 1.94
     dh = 3.74
-    # Solid inner wooden core
-    cbox(p, "timber", (dw - 0.16, dh - 0.16, 0.16), (dx, hy, hz), fc.C_DOOR_RED, ch=0.015)
+    # Solid inner wooden core (brighter weathered vermilion so Door_L reads red even in bowl shadow!)
+    door_red = (0.95, 0.28, 0.18)
+    cbox(p, "timber", (dw - 0.16, dh - 0.16, 0.16), (dx, hy, hz), door_red, ch=0.015)
     # Outer perimeter stiles & rails (proud 3D relief; rails tucked cleanly between stiles so no bevels overlap)
     for sx in (-1, 1):
-        cbox(p, "timber", (0.24, dh, 0.24), (dx + sx * (dw * 0.5 - 0.12), hy, hz), fc.C_DOOR_RED, ch=0.02)
+        cbox(p, "timber", (0.24, dh, 0.24), (dx + sx * (dw * 0.5 - 0.12), hy, hz), door_red, ch=0.02)
     for ry, rh in ((hy + dh * 0.5 - 0.14, 0.28), (hy + 0.08, 0.26), (hy - dh * 0.5 + 0.16, 0.32)):
-        cbox(p, "timber_beam", (dw - 0.48, rh, 0.22), (dx, ry, hz), fc.C_DOOR_RED, ch=0.018)
+        cbox(p, "timber_beam", (dw - 0.48, rh, 0.22), (dx, ry, hz), door_red, ch=0.018)
     # Recessed cream-trimmed Victorian door panels (upper + lower pairs!)
     for py, ph in ((hy + 0.96, 1.18), (hy - 0.96, 1.24)):
         for px in (dx - 0.38, dx + 0.38):
             cbox(p, "timber", (0.58, ph, 0.20), (px, py, hz - 0.015), fc.C_DOOR_TRIM, ch=0.012)
-            cbox(p, "timber", (0.40, ph - 0.22, 0.22), (px, py, hz - 0.028), fc.C_DOOR_RED, ch=0.014)
+            cbox(p, "timber", (0.40, ph - 0.22, 0.22), (px, py, hz - 0.028), door_red, ch=0.014)
     # Scorched iron drip kick-plate riveted across bottom edge against furnace heat
     cbox(p, "sluice_iron", (dw + 0.02, 0.44, 0.26), (dx, hy - dh * 0.5 + 0.22, hz - 0.01), fc.C_SOOT, ch=0.015)
     # Forged iron strap hinges connecting directly to Throat hinge barrels at x=-2.08
