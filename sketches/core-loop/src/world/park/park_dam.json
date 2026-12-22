@@ -484,8 +484,8 @@
   {"id": "ring_repair", "kind": "repair", "at": [131, 378], "heading_deg": 3}
  ],
  "trace_rows": [
-  {"id": "dam_first", "kind": "track", "points": [[128, 292], [134, 316], [139, 340], [140, 362], [137, 382], [131, 400]]},
-  {"id": "dam_drop_skid", "kind": "skid", "at": [136, 42], "yaw_deg": 0},
+  {"id": "dam_first", "kind": "track", "points": [[124, 281], [127, 293], [131, 304], [136, 321], [140, 342], [140, 362], [137, 382], [131, 400]]},
+  {"id": "dam_drop_skid", "kind": "skid", "at": [134.3, 33], "yaw_deg": 0},
   {"id": "dam_slot_track", "kind": "track", "points": [[18, -92], [18, -12]]},
   {"id": "dam_yard_stop", "kind": "stop", "at": [150, 566], "yaw_deg": -90}
  ],
