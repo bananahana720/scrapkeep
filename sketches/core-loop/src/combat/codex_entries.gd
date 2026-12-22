@@ -217,8 +217,8 @@ const ENTRIES := [
 	{
 		"id": "warden_shatter", "name": "Crack the Clamp",
 		"hint": "Every guard has a breaking point.",
-		"clue": "a Warden's full posture bar + a hit on the open core",
-		"text": "Hit a Warden until its guard bar fills and it staggers open, then smash the core before it seals.",
+		"clue": "a Warden's open core + a hit before it seals",
+		"text": "Every Warden opens its own way. Find it, then hit the core before it seals.",
 	},
 	{
 		"id": "slag_hop", "name": "Over the Slag",
@@ -266,7 +266,7 @@ const ENTRIES := [
 		"id": "set_piece_core", "name": "Curtain Call",
 		"hint": "An open core is an open door.",
 		"clue": "a Warden's open core + an ultimate landing",
-		"text": "Stagger a Warden until its core opens, then land an ultimate on it. The core shatters.",
+		"text": "Stagger a Warden until its core opens, then land an ultimate on it.",
 	},
 	{
 		"id": "set_piece_cash_in", "name": "Cash In",
@@ -343,7 +343,7 @@ const ENTRIES := [
 	{"id": "cannon_recital", "name": "Recital", "hint": "The gun hums four notes when it is happy.", "clue": "lane, split, rush, plate", "text": "Land the four families in the order the Cannon hums them and the tune plays whole."},
 	{"id": "cannon_time_on_target", "name": "Time on Target", "hint": "Everything at once.", "clue": "Fire Mission + a crowd", "text": "Every shell you called landed on the same beat, on eight machines."},
 	{"id": "cannon_old_tune", "name": "Old Tune", "hint": "It got your tune wrong all fight.", "clue": "the Mind + its own gun", "text": "The Mind played your tune back wrong. Its own gun played it right."},
-	{"id": "mind_quiet_gun", "name": "The Quiet Gun", "hint": "One of its guns never fired.", "clue": "the Mind's rim, listening", "text": "A gun on the rim never fired. It learned one note each time the Mind showed a new attack."},
+	{"id": "mind_quiet_gun", "name": "The Quiet Gun", "hint": "One of its guns never fired.", "clue": "the Mind's rim, listening", "text": "A gun on the rim never fired. It learned one note each time the Mind changed its fight."},
 	# --- end Cannon ---
 ]
 

@@ -20,6 +20,7 @@ const CodexWorld := preload("res://src/world/codex_world.gd")
 # has one, the miniboss when the row has timed events, and the world bosses' summons. A
 # detector reference is a DETECTORS row naming a script whose source fires the entry's id. An id in
 # DETECTOR_PENDING is the reverse: nothing fires it, or it has to come off that list.
+# PLANT --plant-silent-boss-trick -> [boss detector brindle_crane_drop]
 
 # Spawns written into code rather than a table, each cited where it happens.
 const WARDEN_GUARD := "swarm_remnant"  # combat/warden.gd guard_kind(); brood's lamp_swarm is in its packs
@@ -28,6 +29,8 @@ const BOSS_SUMMONS := {
 	"waking": [],
 	"mind": ["mind_hand"],  # boss/mind.gd: ctx.spawner.spawn_enemy("mind_hand", ...)
 }
+
+const FIRED_BY_ATTACK := ["mind_lane"]  # boss/mind.gd: a dodged attack fires "mind_" and its family
 
 # Roster kinds no table, site or summon reaches today. Each keeps its script and gets no
 # new entry (ST4 ruling 1); the test fails if one becomes reachable, so its entry is written then.
@@ -161,5 +164,12 @@ func _check_world(t) -> void:
 
 
 func _check_bosses(t) -> void:
+	var names: Dictionary = (BossCodex as Script).get_script_constant_map()
 	for boss in Worlds.BOSSES:
 		t.check("boss rows " + boss, not BossCodex.for_boss(boss).is_empty())
+		var source := FileAccess.get_file_as_string(Worlds.BOSSES[boss]["script"])
+		for row in BossCodex.for_boss(boss):
+			var id: String = row["id"]
+			var fires: bool = id in FIRED_BY_ATTACK or source.contains("_discover(CodexEntries.%s," % names.find_key(id))
+			var pending: bool = id in BossCodex.DETECTOR_PENDING and not T.plant_active("--plant-silent-boss-trick")
+			t.check("boss detector " + id, fires != pending, "fires %s, pending %s" % [fires, pending])

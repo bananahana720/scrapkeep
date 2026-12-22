@@ -618,7 +618,7 @@ const PAIRS := {
 				{"speaker": "tally", "text": "Clipped a copper bypass over your receiver. Zero Foreman telemetry now."},
 				{"speaker": "cannon", "text": "Thank you. Changing tools mid-bar feels easier off the wire."},
 			],
-			"codex_text": "Tally stripped the Foreman's telemetry jumper from the Cannon's sight ring. When a Mind plate braces one move, another contact verb opens it clean.",
+			"codex_text": "Tally stripped the Foreman's telemetry jumper from the Cannon's sight ring. When the Mind's gloves cover one way in, another opens it clean.",
 			"links_to": "mind_plate",
 			"margin_note": "Switch to a second contact verb when the Mind braces your habit.",
 		},
