@@ -142,7 +142,7 @@ var arm: ChaseArm
 var cam: ChaseView
 
 # A channel the ball rides in takes the eye, the ball and where the eye looks, and gives the eye back inside its walls.
-var room := Callable()
+var channel := Callable()
 
 var _roll := 0.0
 var _bank_kick := 0.0
@@ -954,9 +954,9 @@ func _frame_ball(ball: Vector3, floor_at: Callable, cut_rock: Callable, previous
 
 
 # A channel's wall is a skin too: a lens wholly behind it touches nothing. Moves the eye only, never the aim.
-func stay_in_room() -> void:
-	if room.is_valid() and target != null and cam != null and cam.current:
-		cam.global_position = room.call(cam.global_position, target.shown_position(), -cam.global_basis.z)
+func stay_in_channel() -> void:
+	if channel.is_valid() and target != null and cam != null and cam.current:
+		cam.global_position = channel.call(cam.global_position, target.shown_position(), -cam.global_basis.z)
 
 
 # A height map is a skin. The spring sphere can be wholly behind it and
