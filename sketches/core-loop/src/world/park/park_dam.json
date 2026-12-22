@@ -197,7 +197,6 @@
   {"id": "domes_camp", "activity": "enemy_camp", "site": "headrace_step_1", "at": [114, -262], "pack": ["mag_trapper", "chaser", "chaser"], "pay": {"rarities": ["common"]}, "alts": [{"activity": "enemy_camp", "pack": ["mag_trapper", "chaser", "mag_trapper"]}]},
   {"id": "rim_cache", "activity": "cracked_cache", "site": "west_rim_bench", "at": [-210, 400], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "bench_altar", "activity": "ambush_altar", "site": "corkscrew_slot", "at": [0, -176], "pack": [], "pay": {"rarities": ["common", "rare"]}, "alts": [{"activity": "hauler_bounty", "pack": []}]},
-  {"id": "shelf_relay", "activity": "hold_the_relay", "site": "shelf_rise", "at": [-24, -312], "pack": [], "pay": {"rarities": ["common", "rare"]}},
   {"id": "incline_cache", "activity": "cracked_cache", "site": "construction_incline", "at": [-44, 255], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
@@ -472,7 +471,6 @@
  "wear_rows": [
   {"id": "west_rim_exit", "points": [[-7.0, 205.0], [-7.7, 215.2], [-10.9, 225.5], [-16.6, 235.8], [-24.8, 246.0], [-35.4, 256.2], [-48.4, 266.5], [-64.0, 276.8], [-82.0, 287.0]], "width_m": 5.6},
   {"id": "headrace_lane", "points": [[128, -455], [128, -400], [128, -330], [128, -262], [128, -180], [128, -105], [128, 0], [128, 55], [128, 150], [128, 215]], "width_m": 7.2},
-  {"id": "shelf_relay_spur", "points": [[72, -272], [36, -292], [-4, -306], [-24, -312]], "width_m": 5.5},
   {"id": "lip_powerhouse_lane", "points": [[128, 215], [130, 262], [132, 320], [133, 378], [133, 450]], "width_m": 6.5},
   {"id": "corkscrew_slot_lane", "points": [[126, -330], [112, -275], [84, -256], [46, -251], [14, -205], [10.0, -155.0], [18.0, -65.0], [18.0, 25.0], [14.0, 100.0], [4.0, 150.0]], "width_m": 6.0},
   {"id": "incline_apron_lane", "points": [[0.0, 205.0], [-10.0, 255.0], [-24.0, 305.0], [-32.0, 355.0], [-24.0, 405.0], [-8.0, 455.0], [0.0, 505.0], [0.0, 555.0]], "width_m": 7.5},
