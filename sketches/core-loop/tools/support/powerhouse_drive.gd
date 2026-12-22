@@ -1,8 +1,9 @@
 extends RefCounted
 ## Drives the Dam's powerhouse the way a keyboard does: the view turns toward the next point of a
-## line at a player's rate, forward is held and the ball strafes toward the point, with boost, jump or a slam pressed at named points.
-## It reads what a driver would care about: speed on the way out, where the ball comes down and how
-## long it takes to reach the Warden.
+## line at a player's rate, forward is held and the ball strafes toward the point, with boost, jump or a
+## slam pressed at named points.
+## It reads what a driver would care about: speed on the way out, where the ball comes down, how
+## fast it then rolls at the Warden, how long it takes to reach them and what broke on the way.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -15,6 +16,9 @@ const STRAFE_ABOVE_DEG := 2.0
 ## The Warden hangs on the dam face here; a ball this near it has arrived.
 const WARDEN := Vector2(0.0, 590.0)
 const ARRIVED_M := 32.0
+## The roll out of a landing is read this long after touching down.
+const ROLL_S := 0.5
+const BREAKABLE: Array[String] = ["hall_door_west", "hall_door_out", "powerhouse_grate"]
 
 
 static func boot(tree: SceneTree) -> Node:
@@ -41,6 +45,8 @@ static func boot(tree: SceneTree) -> Node:
 static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	game.world.rebuild_pipe_works()
 	game.world.rebuild_destructibles()
+	# Hits add up across drives, and a dead ball is held where it is put.
+	game.run.heal(game.run.max_hp)
 	for i in 3:
 		await tree.physics_frame
 	var player = game.player
@@ -56,12 +62,15 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	game.camera.snap(Vector3(toward.x, 0.0, toward.y))
 	var rate := Engine.physics_ticks_per_second
 	var out := {"exit_mps": 0.0, "exit_y": 0.0, "landing": Vector3.INF, "warden_s": -1.0, "warden_mps": 0.0,
-		"top_y": 0.0, "max_mps": 0.0, "min_mps": INF, "trace": [], "end": Vector3.ZERO, "stuck_s": 0.0}
+		"roll_mps": -1.0, "broke": [], "top_y": 0.0, "max_mps": 0.0, "min_mps": INF, "trace": [], "end": Vector3.ZERO, "stuck_s": 0.0}
 	var next := 0
 	var ticks := 0
 	var still := 0
+	var landed_at := 0
+	var arrived_at := 0
 	var airborne := 0
 	var pressed := {}
+	var slam_wanted := false
 	while ticks < int(float(line.get("seconds", 20.0)) * rate):
 		at = player.ball_position()
 		var velocity: Vector3 = player.state.velocity
@@ -92,8 +101,10 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 				hold["shift_pressed"] = true
 			if keys.has("jump"):
 				hold["jump_pressed"] = true
-			if keys.has("slam"):
-				hold["ctrl_pressed"] = true
+			slam_wanted = slam_wanted or keys.has("slam")
+		# A slam is the brake held in the air; the brake held on the ground only brakes.
+		if slam_wanted and not player.state.grounded:
+			hold["brake_held"] = true
 		player.source.hold = hold
 		await tree.physics_frame
 		ticks += 1
@@ -117,19 +128,29 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 				out["flew"] = true
 			elif not out.has("flew") and at.x < 70.0:
 				out.landing = at
+		if out.landing != Vector3.INF and landed_at == 0:
+			landed_at = ticks
+		if landed_at > 0 and ticks == landed_at + int(ROLL_S * rate):
+			var aim := (WARDEN - Vector2(at.x, at.z)).normalized()
+			out.roll_mps = aim.dot(Vector2(player.state.velocity.x, player.state.velocity.z))
 		if out.warden_s < 0.0 and Vector2(at.x, at.z).distance_to(WARDEN) <= ARRIVED_M:
 			out.warden_s = float(ticks) / rate
 			out.warden_mps = mps
+			arrived_at = ticks
+		# A ball that arrives in the air is followed until it has come down and rolled.
+		if arrived_at > 0 and (out.roll_mps >= 0.0 or ticks - arrived_at > 2 * rate):
 			break
 		still = still + 1 if mps < 3.0 and ticks > rate else 0
 		if still > rate:
 			break
 	out.stuck_s = float(still) / rate
+	out.broke = BREAKABLE.filter(func(id): return game.ctx.destructibles.state_of(id) == "shattered")
 	out.end = player.ball_position()
 	return out
 
 
 static func describe(name: String, d: Dictionary) -> String:
 	var land: String = "-" if d.landing == Vector3.INF else "(%.0f, %.0f, %.0f)" % [d.landing.x, d.landing.y, d.landing.z]
-	return "%-18s out %4.0f at y %4.0f | down %-16s | Warden %5.1f s at %3.0f m/s | top y %3.0f max %3.0f | end (%.0f, %.0f, %.0f)" % [
-		name, d.exit_mps, d.exit_y, land, d.warden_s, d.warden_mps, d.top_y, d.max_mps, d.end.x, d.end.y, d.end.z]
+	return "%-18s out %4.0f at y %4.0f | down %-16s roll %3.0f | Warden %5.1f s at %3.0f m/s | max %3.0f | end (%.0f, %.0f, %.0f) | broke %s" % [
+		name, d.exit_mps, d.exit_y, land, d.roll_mps, d.warden_s, d.warden_mps, d.max_mps, d.end.x, d.end.y, d.end.z,
+		", ".join(d.broke)]

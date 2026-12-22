@@ -24,6 +24,9 @@ const REFUSED_FLOOR := 0.4
 const REFUSED_GAP_S := 3.0
 const CONTACT_M := BALL_RADIUS + 0.5
 const DROP_GAP_M := 0.35
+## A floor gives way this many ticks before the ball would touch it: a slam that touches it first is
+## anchored there, above the hole.
+const DROP_LEAD_TICKS := 4.0
 const HEADING_COS := 0.5
 const JUMP_RESET_M := 20.0
 const CAMP_BASE_HIT := 90.0
@@ -952,7 +955,7 @@ func _live_cruise() -> float:
 # that speed or faster goes through. A slam reaches it as any blast does.
 func _land_on(ball_pos: Vector3, velocity: Vector3, heft: int, dt: float) -> void:
 	var down := -velocity.y
-	var fall := maxf(0.0, down) * dt * 2.0 + DROP_GAP_M
+	var fall := maxf(0.0, down) * dt * DROP_LEAD_TICKS + DROP_GAP_M
 	for p in _near(ball_pos, ball_pos, BALL_RADIUS + fall):
 		if not p.intact or p.drop_mps <= 0.0 or down < p.drop_mps:
 			continue

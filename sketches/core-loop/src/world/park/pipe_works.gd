@@ -20,6 +20,8 @@ const STILT_EVERY_M := 16.0
 ## Water drags a ball whose underside is this close to the channel's surface.
 const WET_M := 1.8
 const PUSH_MPS2 := 14.0
+## How fast water in a bend brings the ball's travel round to the channel's heading, per second.
+const CARRY_RATE := 4.0
 const SHARDS := 14
 const SHARD_LIFE_S := 1.1
 const HOOK_R := 1.4
@@ -39,6 +41,7 @@ class Flow:
 	var path: Array
 	var speed := 0.0
 	var push := 0.0
+	var carry := 0.0
 
 
 var _flows: Array[Flow] = []
@@ -164,6 +167,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		flow.path = path
 		flow.speed = float(row["flow_mps"])
 		flow.push = float(row.get("push", PUSH_MPS2))
+		flow.carry = float(row.get("carry", 0.0))
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
@@ -322,8 +326,9 @@ func _material(tint: String) -> StandardMaterial3D:
 
 
 ## Water runs down a channel and pushes whatever sits in it, up to the water's own speed. It is a
-## force and only ever adds: a ball already faster than the water keeps all of its speed. One push at
-## a time, so two channels that lap do not add up.
+## force and only ever adds: a ball already faster than the water keeps all of its speed. A row with
+## `carry` also swings the ball round the channel's bends. One channel at a time, so two that lap do
+## not add up.
 func _push_along(ball: Vector3, velocity: Vector3) -> void:
 	for flow in _flows:
 		var near: PipeSweep.Frame = flow.path[0]
@@ -334,10 +339,27 @@ func _push_along(ball: Vector3, velocity: Vector3) -> void:
 		var across := rel.dot(near.right)
 		if absf(rel.dot(near.forward)) > PipeSweep.STEP_M * 2.0 or absf(across) > near.half + 1.0:
 			continue
-		if rel.dot(near.up) - PipeSweep.rise(near, across) > WET_M or velocity.dot(near.forward) >= flow.speed:
+		if rel.dot(near.up) - PipeSweep.rise(near, across) > WET_M:
 			continue
-		_player.add_external_accel(near.forward * flow.push)
+		var accel := _round_the_bend(velocity, near.forward, flow.carry)
+		if velocity.dot(near.forward) < flow.speed:
+			accel += near.forward * flow.push
+		if accel == Vector3.ZERO:
+			continue
+		_player.add_external_accel(accel)
 		return
+
+
+## A sideways force, at right angles to the travel, so it turns a ball without spending its speed. No
+## stronger than `most`, which a driver's strafe can still beat, and none on a ball running upstream.
+static func _round_the_bend(velocity: Vector3, forward: Vector3, most: float) -> Vector3:
+	var travel := Vector3(velocity.x, 0.0, velocity.z)
+	var ahead := Vector3(forward.x, 0.0, forward.z).normalized()
+	var speed := travel.length()
+	if most <= 0.0 or speed < 1.0 or travel.dot(ahead) <= 0.0:
+		return Vector3.ZERO
+	var along := travel / speed
+	return ((ahead - along * ahead.dot(along)) * speed * CARRY_RATE).limit_length(most)
 
 
 static func _inside(hole: Array, p: Vector3) -> bool:

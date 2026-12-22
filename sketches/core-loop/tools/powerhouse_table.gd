@@ -36,7 +36,8 @@ func _run() -> void:
 			var d: Dictionary = await Drive.drive(self, game, lines[name])
 			print("LINE ", variant, " ", Drive.describe(name, d))
 			if trace:
-				for s: Array in d.trace.filter(func(s): return s[1].z > 440.0 and fmod(s[0] + 0.01, 0.5) < 0.17):
+				var from_z := float(OS.get_environment("PH_TRACE_Z").to_float() if OS.has_environment("PH_TRACE_Z") else 440.0)
+				for s: Array in d.trace.filter(func(s): return s[1].z > from_z and fmod(s[0] + 0.01, 0.5) < 0.17):
 					print("LINE    t %4.1f at (%5.1f, %5.1f, %5.1f) %3.0f m/s heading %4.0f up %4.0f -> %d" % [s[0], s[1].x, s[1].y,
 						s[1].z, s[2], rad_to_deg(atan2(s[4].x, s[4].z)), s[4].y, s[3]])
 	quit(0)
