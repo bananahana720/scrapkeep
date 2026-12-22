@@ -146,6 +146,7 @@ var t := T.new("park_warden_wiring_test")
 
 class PulseTarget extends RefCounted:
 	var kit = null
+	var state := {"velocity": Vector3.ZERO}
 	var at := Vector3.ZERO
 	var lifts := 0
 

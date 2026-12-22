@@ -1,3 +1,4 @@
+# smoke: timeout=600s fixed-fps=90
 extends SceneTree
 # The rules hits on the ball share. Every script that lands a marked blow is
 # found by reading the source, and each one that pushes is fired at a ball
@@ -36,12 +37,12 @@ const PACK_SPEED := 12.0
 # The usual full health of a player in each stage and boss fight, over 100.
 const STAGE_SCALES := [1.0, 1.35, 1.4, 1.6, 1.6, 1.6]
 const BOSS_SCALES := {"brindle": 1.5, "waking": 1.6, "mind": 1.6}
-# Every script that takes pieces off a Warden or boss, and so gives health back.
-const MENDERS := ["boss/boss.gd", "boss/colossal_boss.gd", "boss/mind.gd", "combat/warden.gd"]
 # How this test drives each machine that pushes with a marked blow, and the ones
 # whose blows are damage alone. A machine in neither fails the test.
 const FIRED := ["boss/boss.gd", "combat/miniboss.gd", "combat/rogue.gd", "combat/warden.gd"]
 const DAMAGE_ONLY := ["boss/mind.gd", "boss/waking.gd"]
+# Out in his charge's reach and still on the flat floor, where no slope takes speed.
+const CHARGE_SPOT_R := 36.0
 const PUSHES := ["crowd_control(", "set_velocity", "apply_central", "add_external_accel", "shove_ball("]
 
 var _t := T.new("big_hit_test")
@@ -133,8 +134,8 @@ func _check_no_fight_sets_its_own_cost() -> void:
 			own.append("%s: sets big_scale" % file)
 	_t.check("there are big hits to read", calls >= 8, "%d calls" % calls)
 	_t.check("no fight passes its own scale", own.is_empty(), "; ".join(own))
-	var mending: Array = MENDERS.filter(func(file: String) -> bool: return String(sources.get(file, "")).contains("mend_piece()"))
-	_t.eq("every fight with pieces gives health back for one", mending, MENDERS)
+	var payers: Array = sources.keys().filter(func(file: String) -> bool: return file != "core/run_state.gd" and String(sources[file]).contains("mend_piece()"))
+	_t.eq("pieces are paid for in one place", payers, ["core/flow.gd"])
 
 
 func _read(dir: String, into: Dictionary) -> void:
@@ -349,7 +350,7 @@ func _check_brindle() -> void:
 				spot = boss.arena.point_at(PI, (Arena.RING_A.x + Arena.RING_A.y) * 0.5, 1.0)
 				line = Arena.tangent(PI)
 			else:
-				spot = boss.arena.point_at(boss.arena.angle_of(boss.ship.global_position), 54.0, 1.2)
+				spot = boss.arena.point_at(boss.arena.angle_of(boss.ship.global_position), CHARGE_SPOT_R, 1.2)
 				line = _flat(spot - boss.ship.global_position).normalized()
 			_game.run.advance(1.0)
 			_game.run.hp = 100000.0

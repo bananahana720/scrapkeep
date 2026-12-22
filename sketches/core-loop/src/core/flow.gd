@@ -1430,6 +1430,9 @@ func _next_drawn() -> bool:
 
 
 func _on_enemy_killed(kind: String, at: Vector3, _scrap_value: int) -> void:
+	# The last piece goes with the Warden, so it is paid for before it is gone.
+	if kind == "warden":
+		_pay_for_pieces()
 	if kind != "warden" or not sealed or not (state == STAGE or state == BEACON):
 		return
 	if not _is_this_warden(at):
