@@ -14,7 +14,6 @@ const BENT_EVERY_M := 12.0
 const LEG_M := 0.9
 const LEG_SPLAY := 0.16
 const TIMBER := Color(0.50, 0.47, 0.44)
-const DECK := Color(0.58, 0.56, 0.52)
 # A dropped span breaks in two, and the stretch between the halves is gone, so the hollow can still be crossed.
 const WRECK_SHARE := 0.40
 const FALL_GRAVITY := 16.0
@@ -25,6 +24,10 @@ const RIDE_LEAD_M := Vector2(13.0, 28.0)
 const RIDE_LOOK_S := 0.5
 const RIDE_TURN := 1.4
 const MISSED_M := 80.0
+# The lift throws this far ahead of itself, or this far into the mouth when there is no trough left to throw to.
+const LIFT_AHEAD_M := 70.0
+const LIFT_MOUTH_M := 16.0
+const LIFT_DROP_M := 2.5
 const ROUND_M := 14.0
 const RECOCK_S := 6.0
 
@@ -41,6 +44,10 @@ var _water_views: Array[MeshInstance3D] = []
 var _task := -1
 var _baked := {}
 var _recock := 0.0
+var _lift := Vector3.INF
+var _lift_armed := false
+# How far along the trough and along the ground below it the lift stands.
+var _lift_past := Vector2.ZERO
 
 
 class Span extends Node3D:
@@ -129,7 +136,6 @@ func _attach() -> void:
 		deck.add_child(_spans[i].deck)
 	_deck = deck
 	add_child(_deck)
-	_build_return()
 	_water = ShaderMaterial.new()
 	_water.shader = WATER
 	_water.set_shader_parameter("radius_m", trough.radius)
@@ -280,23 +286,6 @@ static func _beam(a: Vector3, b: Vector3, thick: float) -> Transform3D:
 	return Transform3D(Basis(across * thick, b - a, across.cross(up) * thick), (a + b) * 0.5)
 
 
-# The way back to the mouth for a ball that fell: a plank ramp from the top of the hollow's lift.
-func _build_return() -> void:
-	for i in range(1, trough.return_points.size()):
-		var a: Vector3 = trough.return_points[i - 1]
-		var b: Vector3 = trough.return_points[i]
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(trough.return_width, 0.6, a.distance_to(b) + 0.5)
-		var body := _solid("ReturnRamp%d" % i, shape)
-		body.transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5 + Vector3.DOWN * 0.3)
-		var box := BoxMesh.new()
-		box.size = shape.size
-		var material := StandardMaterial3D.new()
-		material.albedo_color = DECK
-		body.add_child(_view(box, material))
-		add_child(body)
-
-
 func settle() -> void:
 	pass
 
@@ -324,6 +313,8 @@ func lead_point(ball: Vector3, ahead: float) -> Vector3:
 	if not model.on_ground_line and at.x > trough.mouth_m - 4.0 and at.x < trough.mouth_m + MISSED_M and absf(at.y) > trough.inside_half(at.x):
 		return over.at(trough.mouth_m - ROUND_M)
 	var d := at.x + minf(ahead, clampf(speed * RIDE_LEAD_S, RIDE_LEAD_M.x, RIDE_LEAD_M.y))
+	if model.on_ground_line and _lift_armed and at.x < _lift_past.y:
+		return _lift
 	if model.on_ground_line or d < trough.mouth_m + trough.mouth_len_m:
 		return over.at(d)
 	return trough.on_wall(d, trough.lean(d))
@@ -363,6 +354,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_step_falls(delta)
 	var ball: Vector3 = _ctx.player.ball_position()
+	_aim_lift()
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
@@ -378,6 +370,29 @@ func _physics_process(delta: float) -> void:
 		if _recock >= RECOCK_S:
 			_recock = 0.0
 			model.ready_again()
+
+
+# Onto the trough ahead while a fallen ball rides below it, into the mouth between rides, and nowhere otherwise:
+# nobody who is on the way down gets thrown back.
+func _aim_lift() -> void:
+	var to := Vector3.ZERO
+	var heading := Vector3.ZERO
+	if model.phase == TroughRide.DRY:
+		to = trough.line.at(trough.mouth_m + LIFT_MOUTH_M)
+		heading = trough.line.tangent(trough.mouth_m + LIFT_MOUTH_M)
+	elif model.on_ground_line and not model.finished() and _lift_past != Vector2.ZERO:
+		var d := _lift_past.x + LIFT_AHEAD_M
+		var span := model.span_at(d)
+		if span >= 0 and model.fallen[span] == 0:
+			to = trough.line.at(d)
+			heading = trough.line.tangent(d)
+	var world = _ctx.get("world")
+	if trough.lift_id == "" or world == null:
+		return
+	_lift_armed = heading != Vector3.ZERO
+	_lift = world.aim_lift(trough.lift_id, to + Vector3.UP * LIFT_DROP_M, heading)
+	if _lift_past == Vector2.ZERO and _lift != Vector3.INF:
+		_lift_past = Vector2(trough.line.locate(_lift).x, trough.ground_line.locate(_lift).x)
 
 
 func _process(_delta: float) -> void:

@@ -5,8 +5,8 @@ extends SceneTree
 # row on Contraptions/hollow_lift at (-209.0, 19.85, -55.7), 13.8 m/s down to 3.7, left undecided because the sweep met
 # the moving plate at one unknown point of its cycle). A lift is an AnimatableBody3D (contraptions.gd _build_lift) on a
 # periodic SteamCycle: it fires up `rise` m, holds, sinks back to rest with its top 0.05 m over the ground, then charges.
-# This file reads the flume's hollow_lift at every place; park_service_lift_roll_test.gd extends it and reads the dam's
-# service_lift at the PHASES even places. One lift per process: a second Game built in the same process met the lift at
+# This file reads the flume's hollow_lift; park_service_lift_roll_test.gd extends it and reads the dam's
+# service_lift. One lift per process: a second Game built in the same process met the lift at
 # a different physics state run to run, and a table that changes between runs is no receipt.
 #
 # Phase method: time is stepped, nothing is set. The test reads the lift's cycle (its public phase and clock, read
@@ -38,6 +38,10 @@ extends SceneTree
 # Controls: synthetic ball places read top, side and under against the flume plate's own profile (the under reader can
 # fire); on flat open ground near the flume lift the same roll with nothing in its way keeps at least OPEN_KEEP, and a
 # planted vertical 0.5 m step reads as a loss or a catch, so a clean table is the lift's and not a blind measure.
+#
+# A lift that waits (hollow_lift, "waits": true) has no such cycle: it rests until a ball rolls onto it, and it throws only
+# while the ride aims it. _waiting_table reads it both ways: aimed nowhere, a ball at cruise crosses it on both lanes and
+# keeps CLEAN of its speed; aimed at the mouth, a ball at a crawl and one at cruise both land inside the trough, rolling on.
 #
 # Red on wave 36 by finding: at 2.5 to 3.4 s after firing the sinking plate lands on a ball that rolled under it while
 # raised, on both lanes. The fix is the shape (wave 37 lift-drum): a solid drum fills the space under the plate.
@@ -129,13 +133,17 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 		if l["body"] == lift:
 			cycle = l["cycle"]
 			radius = float(l["spec"]["radius"])
-	t.check("%s runs a periodic cycle" % lift_id, cycle != null and cycle.mode == SteamCycle.PERIODIC, "")
+	t.check("%s runs a cycle" % lift_id, cycle != null and cycle.mode in [SteamCycle.PERIODIC, SteamCycle.WAITING], "")
 	if cycle == null:
 		await _drop_game()
 		return
 	hull = _plate_hull()
 	t.check("%s has a plate collider to read" % lift_id, hull.size() >= 3, "%d hull points" % hull.size())
 	exclude = [game.player.body().get_rid(), lift.get_rid()]
+	if cycle.mode == SteamCycle.WAITING:
+		await _waiting_table(lift_id)
+		await _drop_game()
+		return
 	var period: float = cycle.rise + cycle.hold + cycle.sink + cycle.charge
 	var cruise: float = game.player.tuning.f("cruise")
 	var centre := lift.global_position
@@ -189,6 +197,57 @@ func _lift_table(lift_id: String, stage: int, title: String, fine: bool) -> void
 	if fine:
 		await _ground_controls(centre, cruise, period)
 	await _drop_game()
+
+
+func _waiting_table(lift_id: String) -> void:
+	_reader_controls(lift_id)
+	var cruise: float = game.player.tuning.f("cruise")
+	var course = game.world.activities.site("surge_run").course
+	while not course.ready_to_ride():
+		await physics_frame
+	for i in roundi((cycle.charge + 0.5) * Engine.physics_ticks_per_second):
+		await physics_frame
+	var flat := Vector3(lift.global_position.x, 0.0, lift.global_position.z)
+	var lanes := {"-z": Vector3.FORWARD, "+z": Vector3.BACK, "+x": Vector3.RIGHT}
+	course.trough.lift_id = ""
+	lift.get_parent().aim_lift(lift_id, Vector3.ZERO, Vector3.ZERO)
+	for lane: String in lanes:
+		var roll := await _roll(flat - lanes[lane] * radius, lanes[lane], radius * 2.0, cruise, 0.0, 1.0, false)
+		print("  aimed nowhere, lane %s: kept %.2f, touched %s" % [lane, roll["kept"], ",".join(roll["touched"])])
+		t.check("%s aimed nowhere rests under a ball on lane %s" % [lift_id, lane], cycle.phase == SteamCycle.READY and not roll["lifted"]
+			and not roll["touched"].has("under"), "phase %d, %s" % [cycle.phase, roll["touched"]])
+		t.check("%s aimed nowhere costs lane %s no more than %.0f%%" % [lift_id, lane, (1.0 - CLEAN) * 100.0], _read(roll) == "clean", "%s, kept %.2f" % [_read(roll), roll["kept"]])
+	course.trough.lift_id = lift_id
+	for speed: float in [4.0, cruise, 26.0]:
+		var thrown := await _thrown(flat, speed)
+		t.check("%s aimed at the mouth throws a ball at %.0f m/s into the trough, rolling on" % [lift_id, speed], thrown.ok, thrown.text)
+
+
+# Rolls a ball onto the aimed lift and says where the throw left it.
+func _thrown(centre: Vector3, speed: float) -> Dictionary:
+	var course = game.world.activities.site("surge_run").course
+	for i in 10 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if cycle.phase == SteamCycle.READY and course.model.phase == course.model.DRY:
+			break
+	var start := centre + Vector3.BACK * (radius + 4.0)
+	game.player.reset_to(Vector3(start.x, _ground(start) + Tuning.RADIUS + 0.05, start.z), Vector3.FORWARD * speed)
+	source.hold = {"move": Vector2(0.0, 1.0)}
+	game.camera.yaw = 0.0
+	var flew := false
+	for i in 12 * Engine.physics_ticks_per_second:
+		game.player.grant_immunity(1.0)
+		await physics_frame
+		flew = flew or game.world.ride != null
+		if flew and game.world.ride == null:
+			break
+	source.hold = {}
+	for i in 12:
+		await physics_frame
+	var at: Vector3 = course.trough.line.locate(game.player.ball_position())
+	var along: float = game.player.state.velocity.dot(course.trough.line.tangent(at.x))
+	return {"ok": flew and course.model.in_trough(at) and at.x >= course.trough.mouth_m and at.x <= course.trough.mouth_m + 50.0 and along > 6.0,
+		"text": "flew %s, %.0f m along, %.1f across, %.1f up, %.1f m/s on" % [flew, at.x, at.y, at.z, along]}
 
 
 func _drop_game() -> void:

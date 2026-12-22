@@ -1,32 +1,45 @@
 {
-  "bake_sha256": "79d73214329526980cada67e3aa17f9e67f4f73eddb9345cf588f363f68f25c7",
+  "bake_sha256": "bd104c1d17e6c0c116b853022f8b1ac9a372cbb83be3baecc459cb583aa11b4f",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 861510,
-  "edges": 308817,
+  "breaches": [
+    {
+      "action": "log",
+      "detail": "reward detour 208 m is not larger than the risk's 231 m",
+      "pocket": "bend_cache",
+      "rule": "detour_order"
+    },
+    {
+      "action": "fix",
+      "detail": "the larger detour (231 m) pays common, rare, want rare only",
+      "pocket": "bench_bounty",
+      "rule": "pay"
+    }
+  ],
+  "bytes": 865020,
+  "edges": 308709,
   "first_failed": "",
   "flags": {
     "deck": 327,
-    "door_ok": 40066,
-    "line": 220,
+    "door_ok": 39959,
+    "line": 327,
     "open": 40613,
-    "sight_ok": 7307,
+    "sight_ok": 7346,
     "under": 0
   },
-  "full_visit_m": 2024,
-  "full_visit_ratio": "1.454",
-  "graph_sha256": "385e932aaf9719a158d179584a25a0f69c2181d848c068fd2a36719d18d768df",
+  "full_visit_m": 2004,
+  "full_visit_ratio": "1.423",
+  "graph_sha256": "498e0320d2cc0d66f62d29323c7f66242f7bfa89d8a3d47cdd1a46360cce20fd",
   "line_errors": [],
-  "line_path_nodes": 66,
-  "longest_est_m": 2995,
+  "line_path_nodes": 111,
+  "longest_est_m": 3029,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "c9deda9ab0393f668045018b53f7b3f4420f1a82eed6f4be2d6a00367822647d",
+  "park_sha256": "32cdd16d162e314725ff28a2f7ee2903340694ff8fba015a5474aca2650ec9fe",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 417,
-      "d_spawn": 976,
+      "d_landmark": 402,
+      "d_spawn": 1007,
       "detour_m": 0,
       "door_at": [
         -24,
@@ -79,7 +92,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 1102,
+      "d_landmark": 1111,
       "d_spawn": 327,
       "detour_m": 165,
       "door_at": [
@@ -109,12 +122,12 @@
       "clear_ring": [],
       "d_landmark": 545,
       "d_spawn": 907,
-      "detour_m": 183,
+      "detour_m": 231,
       "door_at": [
         72,
         0
       ],
-      "door_m": 183,
+      "door_m": 231,
       "flags": [
         "open",
         "door_ok",
@@ -137,12 +150,12 @@
       "clear_ring": [],
       "d_landmark": 874,
       "d_spawn": 536,
-      "detour_m": 16,
+      "detour_m": 19,
       "door_at": [
         -232,
         -200
       ],
-      "door_m": 16,
+      "door_m": 19,
       "flags": [
         "open",
         "door_ok",
@@ -165,12 +178,12 @@
       "clear_ring": [],
       "d_landmark": 767,
       "d_spawn": 756,
-      "detour_m": 241,
+      "detour_m": 233,
       "door_at": [
         8,
         -192
       ],
-      "door_m": 241,
+      "door_m": 233,
       "flags": [
         "open",
         "door_ok",
@@ -192,7 +205,7 @@
     {
       "clear_ring": [],
       "d_landmark": 348,
-      "d_spawn": 1076,
+      "d_spawn": 1095,
       "detour_m": 53,
       "door_at": [
         -24,
@@ -206,7 +219,7 @@
       ],
       "id": "weir_valve",
       "kind": "valve",
-      "nearest_door": 312,
+      "nearest_door": 311,
       "nearest_door_id": "bench_bounty",
       "pay_named": "",
       "pay_rarities": [],
@@ -215,8 +228,8 @@
       "site": "butte_gap"
     }
   ],
-  "reward_ratio": "0.652",
-  "ride_edges": 88,
+  "reward_ratio": "0.645",
+  "ride_edges": 84,
   "routes": {
     "annex_ramp_line": [],
     "bench_run": [],
@@ -239,13 +252,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1391,
-    "farther_share": "0.135",
+    "d_landmark": 1408,
+    "farther_share": "0.124",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1391,
-  "spawn_beacon_share": "0.464",
+  "spawn_beacon_m": 1408,
+  "spawn_beacon_share": "0.465",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -255,14 +268,14 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.454
+      "value": 1.423
     }
   ],
   "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
   "zones": {
     "anchors": [
       {
-        "cost": 1452.6,
+        "cost": 1468.9,
         "d_landmark": 64.6,
         "name": "head_house_trusses",
         "on_route": false,
@@ -270,7 +283,7 @@
         "viable": true
       },
       {
-        "cost": 1345.6,
+        "cost": 1361.9,
         "d_landmark": 49.2,
         "name": "pour_channel",
         "on_route": false,
@@ -278,7 +291,7 @@
         "viable": false
       },
       {
-        "cost": 1019.2,
+        "cost": 1013.9,
         "d_landmark": 386.2,
         "name": "siphon_ride_pier_1",
         "on_route": false,
@@ -286,15 +299,7 @@
         "viable": false
       },
       {
-        "cost": 994.0,
-        "d_landmark": 441.3,
-        "name": "siphon_return_pier",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 990.5,
+        "cost": 997.9,
         "d_landmark": 411.6,
         "name": "siphon_cover_bastion",
         "on_route": false,
@@ -302,17 +307,17 @@
         "viable": false
       },
       {
-        "cost": 947.5,
-        "d_landmark": 467.6,
-        "name": "siphon_turn_bank",
+        "cost": 995.9,
+        "d_landmark": 441.3,
+        "name": "siphon_return_pier",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 923.2,
-        "d_landmark": 487.6,
-        "name": "siphon_turn_coping",
+        "cost": 949.4,
+        "d_landmark": 467.6,
+        "name": "siphon_turn_bank",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -327,7 +332,7 @@
       },
       {
         "cost": 493.5,
-        "d_landmark": 947.5,
+        "d_landmark": 947.1,
         "name": "flume_ride_pier_32",
         "on_route": false,
         "rank": 0,
@@ -335,7 +340,7 @@
       },
       {
         "cost": 465.5,
-        "d_landmark": 972.9,
+        "d_landmark": 972.5,
         "name": "flume_ride_pier_30",
         "on_route": false,
         "rank": 0,
@@ -343,7 +348,7 @@
       },
       {
         "cost": 461.3,
-        "d_landmark": 963.5,
+        "d_landmark": 981.6,
         "name": "flume_ride_pier_33",
         "on_route": false,
         "rank": 0,
@@ -351,7 +356,7 @@
       },
       {
         "cost": 443.9,
-        "d_landmark": 981.0,
+        "d_landmark": 999.0,
         "name": "flume_ride_pier_31",
         "on_route": false,
         "rank": 0,
@@ -359,7 +364,7 @@
       },
       {
         "cost": 443.4,
-        "d_landmark": 1008.7,
+        "d_landmark": 1002.4,
         "name": "main_canal_kicker",
         "on_route": false,
         "rank": 0,
@@ -367,7 +372,7 @@
       },
       {
         "cost": 428.9,
-        "d_landmark": 1101.7,
+        "d_landmark": 1101.3,
         "name": "flume_ride_pier_22",
         "on_route": false,
         "rank": 0,
@@ -375,7 +380,7 @@
       },
       {
         "cost": 418.1,
-        "d_landmark": 1075.8,
+        "d_landmark": 1075.4,
         "name": "flume_ride_pier_24",
         "on_route": false,
         "rank": 0,
@@ -383,7 +388,7 @@
       },
       {
         "cost": 410.8,
-        "d_landmark": 1007.1,
+        "d_landmark": 1025.2,
         "name": "gap_table",
         "on_route": false,
         "rank": 0,
@@ -391,7 +396,7 @@
       },
       {
         "cost": 405.7,
-        "d_landmark": 1037.5,
+        "d_landmark": 1037.2,
         "name": "flume_ride_pier_27",
         "on_route": false,
         "rank": 0,
@@ -399,7 +404,7 @@
       },
       {
         "cost": 358.1,
-        "d_landmark": 1110.1,
+        "d_landmark": 1109.8,
         "name": "flume_ride_pier_21",
         "on_route": false,
         "rank": 0,
@@ -407,7 +412,7 @@
       },
       {
         "cost": 353.4,
-        "d_landmark": 1137.0,
+        "d_landmark": 1136.6,
         "name": "flume_ride_pier_19",
         "on_route": false,
         "rank": 0,
@@ -415,7 +420,7 @@
       },
       {
         "cost": 337.3,
-        "d_landmark": 1133.9,
+        "d_landmark": 1133.5,
         "name": "flume_ride_pier_15",
         "on_route": false,
         "rank": 0,
@@ -423,7 +428,7 @@
       },
       {
         "cost": 312.8,
-        "d_landmark": 1149.3,
+        "d_landmark": 1148.9,
         "name": "flume_ride_pier_13",
         "on_route": false,
         "rank": 0,
@@ -431,7 +436,7 @@
       },
       {
         "cost": 285.7,
-        "d_landmark": 1158.4,
+        "d_landmark": 1166.9,
         "name": "flume_ride_pier_11",
         "on_route": false,
         "rank": 0,
@@ -439,7 +444,7 @@
       },
       {
         "cost": 247.0,
-        "d_landmark": 1182.9,
+        "d_landmark": 1196.1,
         "name": "flume_ride_pier_9",
         "on_route": false,
         "rank": 0,
@@ -447,7 +452,7 @@
       },
       {
         "cost": 245.3,
-        "d_landmark": 1222.7,
+        "d_landmark": 1234.2,
         "name": "flume_ride_pier_10",
         "on_route": false,
         "rank": 0,
@@ -455,7 +460,7 @@
       },
       {
         "cost": 224.0,
-        "d_landmark": 1200.8,
+        "d_landmark": 1214.1,
         "name": "flume_ride_pier_7",
         "on_route": false,
         "rank": 0,
@@ -463,7 +468,7 @@
       },
       {
         "cost": 200.4,
-        "d_landmark": 1277.9,
+        "d_landmark": 1291.1,
         "name": "flume_ride_pier_8",
         "on_route": false,
         "rank": 0,
@@ -471,7 +476,7 @@
       },
       {
         "cost": 180.4,
-        "d_landmark": 1290.9,
+        "d_landmark": 1304.2,
         "name": "flume_ride_pier_6",
         "on_route": false,
         "rank": 0,
@@ -479,7 +484,7 @@
       },
       {
         "cost": 149.8,
-        "d_landmark": 1254.8,
+        "d_landmark": 1271.3,
         "name": "weir_head_watch",
         "on_route": false,
         "rank": 0,
@@ -487,7 +492,7 @@
       },
       {
         "cost": 147.1,
-        "d_landmark": 1247.4,
+        "d_landmark": 1263.9,
         "name": "mesa_entry_kicker",
         "on_route": false,
         "rank": 0,
@@ -495,7 +500,7 @@
       },
       {
         "cost": 135.2,
-        "d_landmark": 1256.2,
+        "d_landmark": 1272.6,
         "name": "flume_ride_pier_1",
         "on_route": false,
         "rank": 0,
@@ -503,7 +508,7 @@
       },
       {
         "cost": 75.9,
-        "d_landmark": 1416.2,
+        "d_landmark": 1432.6,
         "name": "spill_leap_kicker",
         "on_route": false,
         "rank": 0,
@@ -511,7 +516,7 @@
       },
       {
         "cost": 41.9,
-        "d_landmark": 1380.6,
+        "d_landmark": 1397.1,
         "name": "weir_gatehouse",
         "on_route": false,
         "rank": 0,
@@ -519,18 +524,18 @@
       },
       {
         "cost": 0.0,
-        "d_landmark": 1375.4,
+        "d_landmark": 1391.8,
         "name": "weir_deck",
         "on_route": true,
         "rank": 0,
         "viable": false
       }
     ],
-    "count": 108,
+    "count": 109,
     "crossings": {
-      "drop": 74,
-      "ride": 58,
-      "walk": 156
+      "drop": 73,
+      "ride": 55,
+      "walk": 164
     },
     "hidden": [
       {

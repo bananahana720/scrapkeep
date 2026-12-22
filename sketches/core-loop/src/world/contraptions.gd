@@ -281,6 +281,9 @@ const LIFT_PROFILE := [Vector2(0.0, 0.5), Vector2(2.7, 0.5), Vector2(4.5, 0.2)]
 const LIFT_SIDES := 32
 const LIFT_PLATE_FLOOR := -0.5
 const LIFT_REST_SINK := 0.45
+const LIFT_CATCH_M := 3.0
+const LIFT_THROW_MPS := 18.0
+const LIFT_MIN_FLIGHT_S := 2.2
 const LIFT_DRUM_BELOW := 2.5
 const LIFT_BAND := 0.35
 const LIFT_BAND_EVERY := 2.5
@@ -579,7 +582,8 @@ func _reset_built_item(kind: String, d: Dictionary) -> void:
 			d["velocity"] = Vector3.ZERO
 			_place_barge(d, Vector3.INF)
 		"lift":
-			d["cycle"] = SteamCycle.new(SteamCycle.PERIODIC, d["spec"]["charge"], d["spec"]["offset"])
+			d["cycle"] = SteamCycle.new(SteamCycle.WAITING if d["spec"].get("waits", false) else SteamCycle.PERIODIC, d["spec"]["charge"], d["spec"]["offset"])
+			d["aim"] = {}
 			d["cycle"].rise = d["spec"].get("rise_seconds", 0.85)
 			_place_lift(d)
 		"launcher":
@@ -858,7 +862,16 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 			var top: Vector3 = l["home"]
 			facts.append({"kind": "fact", "fact": "lift_fired", "at": top})
 			_puff(top + Vector3.UP * 0.5, 4.0)
-		_needle(l["needle"], l["cycle"].gauge())
+		_needle(l["needle"], l["cycle"].gauge() if not l["spec"].get("waits", false) or not l["aim"].is_empty() else 0.0)
+		if riding or l["aim"].is_empty() or not _at_mouth(ball, l["home"] + Vector3.UP * LIFT_REST_SINK, float(l["spec"]["radius"]), LIFT_CATCH_M):
+			continue
+		if l["cycle"].trigger():
+			var ride = RideRail.arc("lift", ball, l["aim"]["to"], Vector2(velocity.x, velocity.z).length(), LIFT_THROW_MPS, LIFT_MIN_FLIGHT_S, gravity,
+				{"release_heading": l["aim"]["heading"]})
+			facts.append({"kind": "ride", "ride": ride})
+			facts.append({"kind": "fact", "fact": "lift_fired", "at": l["home"]})
+			_puff(l["home"] + Vector3.UP * 1.5, 6.0)
+			riding = true
 	var planar := Vector2(velocity.x, velocity.z).length()
 	for l in launchers:
 		var what: String = l["cycle"].step(delta)
@@ -1655,6 +1668,16 @@ func _place_lift(l: Dictionary) -> void:
 	var ext: float = l["cycle"].extension() if l["cycle"] != null else 0.0
 	var body: AnimatableBody3D = l["body"]
 	body.transform = Transform3D(Basis.IDENTITY, (l["home"] as Vector3) + Vector3.UP * float(l["spec"]["rise"]) * ext)
+
+
+# Where a waiting lift throws whoever rolls onto it, and which way they land rolling. An empty heading disarms it.
+# Says where its plate is, or INF when this map has no such lift.
+func aim_lift(id: String, to: Vector3, heading: Vector3) -> Vector3:
+	for l in lifts:
+		if String(l["spec"]["id"]) == id:
+			l["aim"] = {} if heading == Vector3.ZERO else {"to": to, "heading": heading}
+			return (l["home"] as Vector3) + Vector3.UP * LIFT_REST_SINK
+	return Vector3.INF
 
 
 func lift_top(index: int) -> float:
