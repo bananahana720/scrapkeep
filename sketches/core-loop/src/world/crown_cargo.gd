@@ -1,5 +1,6 @@
 extends Node3D
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/world/crown_parts.gd")
@@ -15,6 +16,10 @@ class Load:
 var _world
 var _draw := false
 var _bell_view: Node3D
+var _wire_start: Vector3
+var _wire_span: Vector3
+var _bead: MeshInstance3D
+var _announced := false
 var _needles: Array[Node3D] = []
 var _swing := 0.0
 var _rolling: Array[Load] = []
@@ -59,6 +64,8 @@ func build(destructible_rows: Array, pieces, world, draw: bool) -> void:
 			else:
 				Parts.dress(row)
 				if row.family == "meter_cabinet":
+					ClearViewProps.mark(row.visual)
+					ClearViewProps.mark(row.remains)
 					_needles.append(row.visual.find_child("Needle", true, false))
 		pieces.add_piece(row)
 	world.ctx.events.world_fact.connect(_bell)
@@ -78,11 +85,38 @@ func _bell(fact: String, _at: Vector3) -> void:
 	if fact != "lightning_mark_landed" or not _draw:
 		return
 	_pulse = 0.0
-	if not meter_silenced():
-		_swing = 0.8
-		var audio = _world.ctx.root.audio()
-		if is_instance_valid(audio):
-			audio.play_at("meter_bell", _house + Vector3.UP * 6, 4.0, 0.8, "SFX", "bay_bell_ring")
+	_ring()
+
+
+func _ring() -> void:
+	if meter_silenced() or _bell_view == null:
+		return
+	_swing = 0.8
+	var audio = _world.ctx.root.audio()
+	if is_instance_valid(audio):
+		audio.play_at("meter_bell", _bell_view.global_position, 4.0, 0.8, "SFX", "bay_bell_ring")
+
+
+func _bell_wire(end: Vector3) -> void:
+	_wire_start = _world.terrain.drop_point(4, 69, 0.18)
+	_wire_span = end - _wire_start
+	var wire := _strand("BellWire", 0.16, _wire_span.length(), Color("ffb848"))
+	wire.position = _wire_start + _wire_span * 0.5
+	_bead = _strand("BellPulse", 0.64, 4.0, Color("9affff"))
+	_bead.hide()
+
+
+func _strand(label: String, width: float, length_m: float, tint: Color) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.name = label
+	var line := BoxMesh.new()
+	line.size = Vector3(width, width, length_m)
+	line.material = ClearViewProps.material(Palette.unshaded(tint))
+	view.mesh = line
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	view.basis = Basis.looking_at(_wire_span)
+	add_child(view)
+	return view
 
 
 # The ferrules stay on the raft. Four sails ride the same wind into the
@@ -152,8 +186,15 @@ func step(delta: float) -> void:
 		rig.sail.rotation.z = 0.24 * sin(phase + 0.8)
 		rig.spark.visible = _pulse < 1.0
 		rig.spark.position = rig.reach * (1.0 - _pulse)
+	# A charged landing can skip every nearby lightning mark.
+	if _bead != null and not _announced and _world.ctx.player.shown_position().distance_squared_to(_wire_start) < 24.0 * 24.0:
+		_announced = true
+		if _swing == 0.0:
+			_ring()
 	if _swing > 0.0:
 		_swing = maxf(_swing - delta, 0.0)
+		_bead.visible = _swing > 0.0 and not meter_silenced()
+		_bead.position = _wire_start + _wire_span * (1.0 - _swing / 0.8)
 		_bell_view.rotation.x = sin(_swing * TAU * 2.5) * _swing
 		for needle in _needles:
 			needle.rotation.z = -2.0 * _swing
@@ -203,8 +244,10 @@ func _shelter() -> void:
 	if _draw:
 		var house := Parts.model("meter_house")
 		shed.add_child(house)
+		ClearViewProps.mark(house)
 		_lamp = house.find_child("Lamp", true, false)
 		_bell_view = house.find_child("Bell", true, false)
+		_bell_wire(shed.transform * _bell_view.position)
 
 
 func _wall(shed: StaticBody3D, at: Vector3, size: Vector3, pitch := 0.0) -> void:

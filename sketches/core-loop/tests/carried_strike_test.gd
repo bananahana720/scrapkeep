@@ -323,8 +323,8 @@ func _spend() -> void:
 	fixture.destructibles.hit_piece("charge_jar_0_0", "ram", 50, Vector3.ZERO, Vector3.RIGHT, 20)
 	await physics_frame
 	await physics_frame
-	t.check("jar spends and bursts its neighbour", not field.carry.spend() and fixture.destructibles.intact_count() == 0)
-	field.carry.take()
+	t.check("jar refreshes a spent fuse and bursts its neighbour", field.carry.seconds_left() > 8.9
+		and field.bite_left == 0.0 and fixture.destructibles.intact_count() == 0)
 	crew[3].kind = "warden"
 	fixture.events.enemy_struck.emit(crew[3], "ram", 20)
 	t.eq("warden takes all remaining charge", field.carry.seconds_left(), 0.0)

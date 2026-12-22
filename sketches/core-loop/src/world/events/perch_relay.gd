@@ -23,6 +23,8 @@ var _arrows: Array[Node3D] = []
 var _center := Vector3.ZERO
 var _idle := 0.0
 var _split := false
+var _mouth := 0.0
+var _lined_up := false
 var _crashing := false
 var _hand
 var _carry
@@ -117,6 +119,13 @@ func step(delta: float, ball: Vector3) -> void:
 			_hand.finish_strike()
 			_after_hit()
 		return
+	if _split:
+		# Hold the chosen end around the midline and keep pointing into
+		# the slot until the roller has actually drifted out of it.
+		var d := ball - _center
+		if _mouth == 0.0 or d.z * _mouth < -7.5:
+			_mouth = 1.0 if d.z > 0.0 else -1.0
+		_lined_up = absf(d.x) <= (GAP - 1.0 if _lined_up else GAP - 2.5)
 	_idle += delta
 	if not destination.is_finite():
 		return
@@ -181,6 +190,33 @@ func target() -> Vector3:
 		return Vector3.INF
 	# A crew can take the charge between hops. The old pickup is then dark.
 	return destination if _carry.seconds_left() > 0.0 else _carry.needle()
+
+
+func seeking_gap() -> bool:
+	return _split and target() == _center
+
+
+# The electrical contact stays at the centre. The visible marker leads
+# around the near corner first, including a landing outside a side post.
+func guide(ball: Vector3) -> Vector3:
+	if not seeking_gap():
+		return target()
+	var d := ball - _center
+	var x := absf(d.x)
+	if _lined_up or x <= GAP - 2.5:
+		return _center
+	var side := signf(d.x)
+	for foot in _feet:
+		var post := foot - _center
+		if post.x * side < GAP or d.z >= post.z + 14.0:
+			continue
+		if x > absf(post.x) + 3.0 and d.z < post.z + 7.5:
+			return foot + Vector3(side * 9, 0, 10.5)
+		if x > absf(post.x) - 6.0:
+			return foot + Vector3(-side * 12, 0, 10.5)
+	var end := _mouth if _mouth != 0.0 else (1.0 if d.z > 0.0 else -1.0)
+	var corner := side * maxf(GAP + 11.0, x) if absf(d.z) < 11.5 and x > GAP else 0.0
+	return _center + Vector3(corner, 0, end * 17.5)
 
 
 func _ring(at: Vector3) -> MeshInstance3D:

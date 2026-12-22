@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -1339,6 +1340,7 @@ static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Call
 	seam.material_override = seam_mat
 	seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(seam)
+	ClearViewProps.mark(holder)
 
 
 # Secret 2: Ledge Under the Edge (-20, -338) — blinking radio lamp visible beneath thrower 1's arc.

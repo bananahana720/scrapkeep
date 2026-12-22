@@ -153,9 +153,12 @@ func _groups() -> void:
 			pops.append(at))
 	if not _plant("jar"):
 		_hit("charge_jar_41_137")
+	t.eq("the ram gives a full bolt immediately", field.carry.seconds_left(), field.carry.FUSE_S)
+	field.carry.spend()
 	for i in 4:
 		await physics_frame
 	t.check("one uncharged jar fires all four", pops.size() == 4 and pieces.state_of("charge_jar_45_143") == "shattered", str(pops))
+	t.eq("chained jars cannot refill a spent bolt", field.carry.seconds_left(), 0.0)
 	t.check("other bank stays live", pieces.state_of("charge_jar_-52_202") == "intact")
 	for i in 6:
 		if i != 5 or not _plant("meter"):

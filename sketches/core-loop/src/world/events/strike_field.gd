@@ -262,8 +262,12 @@ func _pop(_id: String, at: Vector3) -> void:
 
 
 func _smash(at: Vector3) -> void:
-	if carry.spend():
-		_arc(_world.ctx.player.shown_position(), at)
+	# Only direct impacts emit jar_smashed. The other jars in the
+	# chain discharge into nearby enemies without extending the fuse.
+	carry.spend()
+	carry.take()
+	bite_left = 0.0
+	_arc(at, _world.ctx.player.shown_position())
 
 
 func _burst(at: Vector3) -> void:

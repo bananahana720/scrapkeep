@@ -1343,6 +1343,9 @@ func _roam(delta: float) -> void:
 			if target.is_finite():
 				_goal = "carry lightning"
 				var field = game.world.strike_field()
+				if field != null and field.relay != null and field.relay.seeking_gap():
+					_drive(target, null, delta, true)
+					return
 				var distance: float = game.player.shown_position().distance_to(target)
 				var approach: float = game.player.planar_velocity().length()
 				# A 46 m/s landing takes much more room to brake than a rolling start.
@@ -5007,7 +5010,7 @@ func _inside_thermal(ball: Vector3) -> bool:
 	return false
 
 
-func _drive(steer: Vector3, aim, delta: float) -> void:
+func _drive(steer: Vector3, aim, delta: float, cornering := false) -> void:
 	var player = game.player
 	var ball: Vector3 = player.ball_position()
 	_plate_hand = _plate_shortcut(steer, ball)
@@ -5053,7 +5056,12 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 		var v: Vector3 = player.planar_velocity()
 		v.y = 0.0
 		var change := dir * maxf(v.length(), 12.0) - v
-		if _cruise_hold:
+		if cornering:
+			# A boost aimed at the mouth carries right past the turn.
+			change = dir * 19.0 - v
+			if speed > 12.0 and dir.dot(v.normalized()) < 0.4:
+				hold["brake_held"] = true
+		elif _cruise_hold:
 			change = dir * player.tuning.f("cruise") - v
 		var want := dir if change.length() < 0.5 else change.normalized()
 		hold["move"] = Vector2(want.dot(right), want.dot(forward)).normalized()
@@ -5067,7 +5075,7 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 		var to_look := Vector3(look_at.x - ball.x, 0.0, look_at.z - ball.z)
 		var waking_aim_dash: bool = game.flow != null and game.flow.state_name() == "boss" and _boss() != null and String(_boss().name) == "WakingBoss" and (player.kit.on("recoil") or player.kit.on("blink"))
 		var pull_back: bool = (player.kit.on("claw_pull") or waking_aim_dash) and aiming and to_look.length() > 0.5 and to_look.normalized().dot(dir) < 0.5
-		if _boost_clock <= 0.0 and lined > 0.9 and not pull_back and player.state.grounded and player.verb_ready("boost") and not _cruise_hold:
+		if not cornering and _boost_clock <= 0.0 and lined > 0.9 and not pull_back and player.state.grounded and player.verb_ready("boost") and not _cruise_hold:
 			_boost_clock = BOOST_GAP
 			_shift_left = SHIFT_HOLD
 			source.press["shift_pressed"] = true

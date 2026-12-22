@@ -1,5 +1,7 @@
 extends Node3D
 
+const AppShell := preload("res://src/core/app_shell.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CRADLE := preload("res://assets/models/world_three/hd_cradle.glb")
 const NEEDLE := preload("res://assets/models/world_three/hd_needle.glb")
@@ -21,6 +23,9 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 	position = at
 	var model := piece.instantiate() as Node3D
 	add_child(model)
+	if piece == NEEDLE and not AppShell.headless():
+		ClearViewProps.mark(model)
+		model.tree_exiting.connect(_retire.bind(model), CONNECT_ONE_SHOT)
 	_lamp = model.find_child("Lamp", true, false)
 	_pivot = model.find_child("Arm" if piece == CRADLE else "Bend", true, false)
 	if piece == CRADLE:
@@ -82,3 +87,10 @@ func fall(delta: float) -> bool:
 	_time = minf(FALL_S, _time + delta)
 	_pivot.basis = Basis(_axis, _angle * pow(_time / FALL_S, 2.0))
 	return _time >= FALL_S
+
+
+func _retire(model: Node3D) -> void:
+	# Release per-surface paints while the shaft mesh is still live.
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in part.get_surface_override_material_count():
+			part.set_surface_override_material(i, null)

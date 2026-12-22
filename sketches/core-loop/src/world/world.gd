@@ -322,7 +322,7 @@ func strike_field():
 func strike_target() -> Vector3:
 	var field = strike_field()
 	if field != null and field.relay != null:
-		return field.relay.target()
+		return field.relay.guide(ctx.player.shown_position())
 	var machines = contraptions.get(ctx.flow.stage())
 	if machines == null or ride != null or launch.flying():
 		return Vector3.INF

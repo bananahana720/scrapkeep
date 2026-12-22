@@ -33,7 +33,8 @@ func track(cam: Camera3D, ball: Vector3, field) -> void:
 	if cam == null:
 		return
 	if carry.needle().is_finite():
-		var at: Vector3 = carry.needle() + Vector3.UP * 4.0
+		var mark: Vector3 = field.relay.guide(ball) if field.relay != null else carry.needle()
+		var at := mark + Vector3.UP * 4.0
 		if not cam.is_position_behind(at):
 			_target = cam.unproject_position(at) - position
 			_live = carry.live()
