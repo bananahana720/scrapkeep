@@ -42,11 +42,13 @@ MODELS = HERE.parents[2] / "assets/models/park"
 # ends: from which x on the foot falls back to the cliff, and by how much a metre.
 # The solid lies this far inside the slant of the stumps, halfway between their corners and the notches.
 FOOT_IN_M = 0.46
+# Mark, in place of the dust, on a side deep in a slit: it stays although no light reaches it.
+BEHIND = -1.0
 
 PIECES = {
     "basalt_cliff_a": {
         "seed": 41, "half": 10.6, "rim": (11.3, 0.5), "crest_max": 12.8, "spacing": 1.04,
-        "front": 2.7, "bow": 0.006, "ends": ((-7.0, 0.8), (8.6, 0.6)), "foot_m": 2.5, "foot_high": 4.2,
+        "front": 2.7, "bow": 0.006, "ends": ((-7.0, 0.8), (7.6, 1.0)), "foot_m": 2.5, "foot_high": 4.2,
     },
 }
 
@@ -179,7 +181,9 @@ class Piece:
         return -0.55 + min(0.55, 1.35 * wave(x, 9.0, 2, 3.0))
 
     def crest(self, x):
-        return min(self.rim(x) - 1.3 + 1.1 * wave(x, 0.0, 3, 3.1), self.row["crest_max"] + 0.7 * wave(x, 4.0, 5, 2.4))
+        # At the western end it comes down to the foot, and the cap with it.
+        return min(self.rim(x) - 1.3 + 1.1 * wave(x, 0.0, 3, 3.1), self.row["crest_max"] + 0.7 * wave(x, 4.0, 5, 2.4),
+                   1.2 + 1.35 * (self.row["half"] + x))
 
     def slope(self, x, z):
         """Height of the slant the stumps climb: a rolling ball meets this, so it is even along the cliff."""
@@ -330,18 +334,37 @@ class Piece:
                 buried = way.normalized().y < -0.35 and col.site[1] < self.front(col.site[0]) + 0.6
                 beside.append((-9.0, 99.0) if buried else spans.get(other))
             draw_column(soup, col, beside, 0.3 if near else 0.6)
+            if near:
+                self.close_slits(soup, col, beside)
         self.cap(soup, near)
         self.rubble(soup, cols, near)
         soup.points = [self.bend(p) for p in soup.points]
         return soup, len(cols)
+
+    def close_slits(self, soup, col, beside):
+        """The sides that look out of the cliff but have a neighbour before them, plain. Without them the cliff behind shines
+        through the finger-wide slits between the columns."""
+        n = len(col.poly)
+        for i in range(n):
+            a, b = Vector(col.poly[i]), Vector(col.poly[(i + 1) % n])
+            way = Vector((b.y - a.y, a.x - b.x)).normalized()
+            if way.dot((a + b) * 0.5 - Vector(col.site)) < 0.0:
+                way = -way
+            if beside[i] is None or way.y < 0.15:
+                continue
+            low, high = max(col.low, beside[i][0]), min(col.high, beside[i][1])
+            if high - low > 0.3:
+                back = way * 0.02
+                a, b = a - back, b - back
+                soup.quad(Vector((a.x, low, a.y)), Vector((a.x, high, a.y)), Vector((b.x, high, b.y)), Vector((b.x, low, b.y)),
+                          ((0.0, 1.0),) * 4, (4.0, 4.0), col.tone, BEHIND)
 
     def foot_hull(self):
         """The slant of the stumps as one smooth convex solid, without a seam for a ball to catch on."""
         half, out = self.row["half"], []
         for k in range(17):
             x = -half + 2 * half * k / 16
-            # At its two ends the stair is thinner and lower, so the solid draws back with it.
-            f = self.front(x) - FOOT_IN_M - 0.2 * min(1.0, max(0.0, x - 6.0) / 1.5)
+            f = self.front(x) - FOOT_IN_M
             out_m, full = self.row["foot_m"], self.row["foot_high"]
             high = min(full, 0.7 + 0.9 * (half + x))
             for y, z in ((-0.6, f + out_m + 0.2), (0.5, f + out_m), (high, f + 0.3 + (out_m - 0.3) * (1.0 - high / full)), (high, -4.0), (-0.6, -4.0)):
@@ -424,7 +447,7 @@ def open_sky(soups, rays=40, reach=7.0):
 
 def drop_unseen(soup, sky, dark):
     """Leaves out faces no light reaches: they lie inside the bundle."""
-    keep = [i for i, free in enumerate(sky) if max(free) > dark]
+    keep = [i for i, free in enumerate(sky) if max(free) > dark or soup.faces[i][4] == BEHIND]
     soup.faces = [soup.faces[i] for i in keep]
     return [sky[i] for i in keep]
 

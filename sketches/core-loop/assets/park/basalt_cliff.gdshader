@@ -12,9 +12,13 @@ varying vec3 at;
 varying vec3 side;
 
 // The warm shade of the cave takes most of the blue out again: this comes out as dark blue-grey.
-const vec3 FRESH = vec3(0.112, 0.140, 0.178);
-const vec3 BROKEN = vec3(0.215, 0.228, 0.236);
+const vec3 FRESH = vec3(0.150, 0.200, 0.268);
+const vec3 BROKEN = vec3(0.310, 0.340, 0.365);
 const vec3 RUST = vec3(0.235, 0.128, 0.066);
+// The cliff stands in even shade, where every side of a column would come out alike. The great room opens to this side,
+// so the sides that look there are paler.
+const vec3 OPEN = vec3(0.78, 0.36, 0.51);
+const float FORM = 0.42;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -39,10 +43,11 @@ void fragment() {
 
 	float up = smoothstep(0.45, 0.85, n.y);
 	float dust = clamp(COLOR.r * (0.35 + up) + 0.42 * up, 0.0, 1.0);
-	float run = world_patch(vec2((at.x + at.z) * 1.1, at.y * 0.11));
-	float rust = smoothstep(0.60, 0.82, run * (0.62 + 0.62 * broad)) * (1.0 - up);
-	vec3 rock = mix(mix(FRESH, RUST, 0.62 * rust), BROKEN, 0.85 * dust);
-	rock *= grain * (0.62 + 0.76 * COLOR.g);
+	// Water ran down here and there: a streak is a hand wide, never a whole column.
+	float run = world_patch(vec2((at.x + at.z) * 4.3, at.y * 0.17));
+	float rust = smoothstep(0.62, 0.86, run) * smoothstep(0.45, 0.75, broad) * (1.0 - up);
+	vec3 rock = mix(mix(FRESH, RUST, 0.45 * rust), BROKEN, 0.85 * dust);
+	rock *= grain * (0.55 + 0.90 * COLOR.g) * (1.0 + FORM * dot(n, OPEN));
 
 	vec3 lean = vec3(0.0);
 	if (UV2.x > 0.0) {
