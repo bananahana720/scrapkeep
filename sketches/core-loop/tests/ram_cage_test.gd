@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const RescueSites := preload("res://src/world/rescue_site.gd")
 
 # A hit opens what E opens. On the launch table, at 60, 90 and 120 Hz, a ball set coasting at the
 # Dam's cage:
@@ -101,10 +102,10 @@ func _run() -> void:
 			var wall := StaticBody3D.new()
 			var shape := CollisionShape3D.new()
 			var box := BoxShape3D.new()
-			box.size = cage.SOLID_HALF * 2.0
+			box.size = RescueSites.SOLID_HALF * 2.0
 			shape.shape = box
 			wall.add_child(shape)
-			wall.position = Vector3.UP * cage.SOLID_HALF.y
+			wall.position = Vector3.UP * RescueSites.SOLID_HALF.y
 			cage.add_child(wall)
 		_rescued.clear()
 
