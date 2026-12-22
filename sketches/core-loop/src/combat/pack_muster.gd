@@ -137,4 +137,3 @@ static func send(spawner, rank: Dictionary, at: Vector3, health := 1.0) -> Node3
 
 static func form(kinds: Array, world: int, stage := 0) -> Array[Dictionary]:
 	return ranks(cast(kinds, world, stage), kinds.size())
-

@@ -232,7 +232,7 @@ func _director(stage: int, world: int) -> void:
 					packs[key] = []
 				packs[key].append(spawn)
 	_t.check("stage %d requested reinforcements arrive within the pack limit" % stage,
-		singles.max() > 0 and singles.max() <= PackMuster.MAX_PACK, str(singles))
+		singles.min() > 0 and singles.max() <= PackMuster.MAX_PACK, str(singles))
 	var strangers := {}
 	var crowds := []
 	var headless := []
