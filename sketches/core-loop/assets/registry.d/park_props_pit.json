@@ -1408,7 +1408,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "water_tank variant a LOD2 (312 tris): Round haul-road water tank on timber cribs with a hose reel, bled dry at shift end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "water_tank variant a LOD2 (395 tris): Round haul-road water tank on timber cribs with a hose reel, bled dry at shift end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1417,14 +1417,14 @@
      -1.5302
     ],
     "max": [
-     2.2337,
+     2.1483,
      2.8874,
-     1.5324
+     1.5441
     ],
     "size": [
-     4.3909,
+     4.3055,
      2.8874,
-     3.0626
+     3.0743
     ]
    }
   },
@@ -1744,7 +1744,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "timber_lagging variant a LOD2 (106 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "timber_lagging variant a LOD2 (132 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1754,12 +1754,12 @@
     ],
     "max": [
      1.9456,
-     0.3148,
+     0.3068,
      1.208
     ],
     "size": [
      3.9117,
-     0.3148,
+     0.3068,
      2.4304
     ]
    }
@@ -1828,7 +1828,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "timber_lagging variant b LOD2 (148 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "timber_lagging variant b LOD2 (184 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1912,7 +1912,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "timber_lagging variant c LOD2 (286 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "timber_lagging variant c LOD2 (358 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1923,12 +1923,12 @@
     "max": [
      1.7883,
      1.2862,
-     1.3955
+     1.3696
     ],
     "size": [
      3.6049,
      1.2862,
-     2.7884
+     2.7625
     ]
    }
   },
@@ -2332,7 +2332,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "core_trays variant a LOD2 (185 tris): Drill-core trays on low trestles; the grey-green cores carry thin copper-carbonate veins. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "core_trays variant a LOD2 (232 tris): Drill-core trays on low trestles; the grey-green cores carry thin copper-carbonate veins. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2342,12 +2342,12 @@
     ],
     "max": [
      1.6694,
-     0.9906,
+     0.9875,
      1.5132
     ],
     "size": [
      3.3388,
-     0.9906,
+     0.9875,
      3.0264
     ]
    }
@@ -2416,7 +2416,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "core_trays variant b LOD2 (172 tris): Drill-core trays on low trestles; the grey-green cores carry thin copper-carbonate veins. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "core_trays variant b LOD2 (272 tris): Drill-core trays on low trestles; the grey-green cores carry thin copper-carbonate veins. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2425,12 +2425,12 @@
      -1.5132
     ],
     "max": [
-     1.6766,
+     1.6789,
      0.9001,
      1.5132
     ],
     "size": [
-     3.3565,
+     3.3588,
      0.9001,
      3.0264
     ]
@@ -2444,23 +2444,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant a LOD0 (908 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
+    "notes": "bursage variant a LOD0 (2480 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.0485,
+     -1.0381,
      0,
-     -0.8611
+     -0.8347
     ],
     "max": [
-     1.0485,
-     1.0538,
-     0.8611
+     1.0381,
+     0.8615,
+     0.8347
     ],
     "size": [
-     2.097,
-     1.0538,
-     1.7222
+     2.0762,
+     0.8615,
+     1.6694
     ]
    }
   },
@@ -2472,23 +2472,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant a LOD1 (448 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant a LOD1 (1226 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0544,
+     -1.0395,
      0,
-     -0.8584
+     -0.8418
     ],
     "max": [
-     1.0551,
-     1.0526,
-     0.8646
+     1.034,
+     0.853,
+     0.8362
     ],
     "size": [
-     2.1095,
-     1.0526,
-     1.723
+     2.0735,
+     0.853,
+     1.678
     ]
    }
   },
@@ -2500,23 +2500,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant a LOD2 (130 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant a LOD2 (354 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0423,
+     -1.0577,
      0,
-     -0.8342
+     -0.8418
     ],
     "max": [
-     1.0416,
-     1.0199,
-     0.8583
+     1.034,
+     0.853,
+     0.8362
     ],
     "size": [
-     2.0839,
-     1.0199,
-     1.6925
+     2.0917,
+     0.853,
+     1.678
     ]
    }
   },
@@ -2528,23 +2528,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant b LOD0 (816 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
+    "notes": "bursage variant b LOD0 (1888 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.9977,
+     -0.9141,
      0,
-     -0.8485
+     -0.8594
     ],
     "max": [
-     0.9977,
-     1.3769,
-     0.8485
+     0.9141,
+     1.3231,
+     0.8594
     ],
     "size": [
-     1.9954,
-     1.3769,
-     1.697
+     1.8282,
+     1.3231,
+     1.7188
     ]
    }
   },
@@ -2556,23 +2556,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant b LOD1 (403 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant b LOD1 (938 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.005,
+     -0.9112,
      0,
-     -0.8485
+     -0.8594
     ],
     "max": [
-     0.9977,
-     1.3709,
-     0.8485
+     0.908,
+     1.3193,
+     0.8587
     ],
     "size": [
-     2.0027,
-     1.3709,
-     1.697
+     1.8192,
+     1.3193,
+     1.7181
     ]
    }
   },
@@ -2584,23 +2584,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant b LOD2 (115 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant b LOD2 (267 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.9902,
+     -0.9112,
      0,
-     -0.8432
+     -0.8497
     ],
     "max": [
-     0.9867,
-     1.3336,
-     0.8449
+     0.908,
+     1.319,
+     0.8344
     ],
     "size": [
-     1.9769,
-     1.3336,
-     1.6881
+     1.8192,
+     1.319,
+     1.6841
     ]
    }
   },
@@ -2612,23 +2612,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant c LOD0 (1356 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
+    "notes": "bursage variant c LOD0 (2920 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.1967,
+     -1.1539,
      0,
-     -1.0369
+     -0.9868
     ],
     "max": [
-     1.1967,
-     0.8431,
-     1.0369
+     1.1539,
+     0.6948,
+     0.9868
     ],
     "size": [
-     2.3934,
-     0.8431,
-     2.0738
+     2.3078,
+     0.6948,
+     1.9736
     ]
    }
   },
@@ -2640,23 +2640,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant c LOD1 (674 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant c LOD1 (1448 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.1967,
+     -1.1558,
      0,
-     -1.0447
+     -0.9908
     ],
     "max": [
-     1.1967,
-     0.8379,
-     1.0369
+     1.1489,
+     0.6929,
+     0.9897
     ],
     "size": [
-     2.3934,
-     0.8379,
-     2.0816
+     2.3047,
+     0.6929,
+     1.9805
     ]
    }
   },
@@ -2668,23 +2668,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant c LOD2 (195 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant c LOD2 (419 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2263,
+     -1.1502,
      0,
-     -1.0428
+     -0.9943
     ],
     "max": [
-     1.1885,
-     0.8322,
-     1.0333
+     1.1489,
+     0.6948,
+     0.9897
     ],
     "size": [
-     2.4148,
-     0.8322,
-     2.0761
+     2.2991,
+     0.6948,
+     1.984
     ]
    }
   },
@@ -2696,23 +2696,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant a LOD0 (680 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
+    "notes": "cholla variant a LOD0 (784 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.5903,
+     -0.5728,
      0,
-     -0.5781
+     -0.5635
     ],
     "max": [
-     0.5903,
-     2.1202,
-     0.5781
+     0.5728,
+     1.915,
+     0.5635
     ],
     "size": [
-     1.1806,
-     2.1202,
-     1.1562
+     1.1456,
+     1.915,
+     1.127
     ]
    }
   },
@@ -2724,23 +2724,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant a LOD1 (340 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant a LOD1 (392 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.5903,
+     -0.5781,
      0,
-     -0.5781
+     -0.5589
     ],
     "max": [
-     0.5903,
-     2.1194,
-     0.5781
+     0.5781,
+     1.9155,
+     0.5599
     ],
     "size": [
-     1.1806,
-     2.1194,
-     1.1562
+     1.1562,
+     1.9155,
+     1.1188
     ]
    }
   },
@@ -2752,23 +2752,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant a LOD2 (102 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant a LOD2 (118 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.5939,
+     -0.5781,
      0,
-     -0.5506
+     -0.5318
     ],
     "max": [
-     0.5858,
-     2.0886,
-     0.5957
+     0.5781,
+     1.8889,
+     0.5696
     ],
     "size": [
-     1.1797,
-     2.0886,
-     1.1463
+     1.1562,
+     1.8889,
+     1.1014
     ]
    }
   },
@@ -2780,23 +2780,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant b LOD0 (1368 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
+    "notes": "cholla variant b LOD0 (1452 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7025,
+     -0.703,
      0,
-     -0.7083
+     -0.7113
     ],
     "max": [
-     0.7025,
-     1.6815,
-     0.7083
+     0.703,
+     1.4773,
+     0.7113
     ],
     "size": [
-     1.405,
-     1.6815,
-     1.4166
+     1.406,
+     1.4773,
+     1.4226
     ]
    }
   },
@@ -2808,23 +2808,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant b LOD1 (684 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant b LOD1 (726 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7025,
+     -0.696,
      0,
-     -0.7083
+     -0.7082
     ],
     "max": [
-     0.705,
-     1.6808,
-     0.7083
+     0.7065,
+     1.4775,
+     0.707
     ],
     "size": [
-     1.4075,
-     1.6808,
-     1.4166
+     1.4025,
+     1.4775,
+     1.4152
     ]
    }
   },
@@ -2836,23 +2836,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant b LOD2 (204 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant b LOD2 (214 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.6987,
+     -0.6946,
      0,
-     -0.706
+     -0.6902
     ],
     "max": [
-     0.7075,
-     1.667,
-     0.7021
+     0.7065,
+     1.4559,
+     0.7265
     ],
     "size": [
-     1.4062,
-     1.667,
-     1.4081
+     1.4011,
+     1.4559,
+     1.4167
     ]
    }
   },
@@ -2864,7 +2864,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant c LOD0 (1516 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
+    "notes": "cholla variant c LOD0 (1500 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2874,12 +2874,12 @@
     ],
     "max": [
      0.7828,
-     1.1641,
+     1.0257,
      0.7269
     ],
     "size": [
      1.5656,
-     1.1641,
+     1.0257,
      1.4538
     ]
    }
@@ -2892,7 +2892,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant c LOD1 (758 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant c LOD1 (750 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2902,12 +2902,12 @@
     ],
     "max": [
      0.7844,
-     1.1636,
+     1.0257,
      0.7269
     ],
     "size": [
      1.5672,
-     1.1636,
+     1.0257,
      1.4573
     ]
    }
@@ -2920,22 +2920,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant c LOD2 (226 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant c LOD2 (223 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7926,
+     -0.7801,
      0,
      -0.7319
     ],
     "max": [
      0.787,
-     1.1451,
+     1.0199,
      0.7246
     ],
     "size": [
-     1.5796,
-     1.1451,
+     1.5671,
+     1.0199,
      1.4565
     ]
    }
@@ -3126,12 +3126,12 @@
     ],
     "max": [
      2.4338,
-     3.1818,
+     3.1863,
      2.1875
     ],
     "size": [
      4.8676,
-     3.1818,
+     3.1863,
      4.375
     ]
    }
@@ -3154,12 +3154,12 @@
     ],
     "max": [
      2.4327,
-     3.1818,
+     3.1863,
      2.1875
     ],
     "size": [
      4.8665,
-     3.1818,
+     3.1863,
      4.375
     ]
    }
@@ -3182,12 +3182,12 @@
     ],
     "max": [
      2.4344,
-     3.1672,
+     3.1717,
      2.1798
     ],
     "size": [
      4.8682,
-     3.1672,
+     3.1717,
      4.3649
     ]
    }
@@ -4096,7 +4096,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "hose_coil variant a LOD2 (251 tris): A driller's air hose coiled down by habit, and the jackhammer dropped beside it at the whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "hose_coil variant a LOD2 (320 tris): A driller's air hose coiled down by habit, and the jackhammer dropped beside it at the whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -4107,12 +4107,12 @@
     "max": [
      1.7027,
      0.5546,
-     0.6211
+     0.6066
     ],
     "size": [
      3.4018,
      0.5546,
-     1.2242
+     1.2097
     ]
    }
   },
@@ -4264,23 +4264,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "blast_mat variant a LOD2 (235 tris): A woven blasting mat dragged off the last shot and left slumped over the rubble it was meant to hold down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "blast_mat variant a LOD2 (644 tris): A woven blasting mat dragged off the last shot and left slumped over the rubble it was meant to hold down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6912,
+     -1.7015,
      0,
-     -0.8631
+     -0.91
     ],
     "max": [
      1.6991,
-     0.6928,
-     0.986
+     0.7546,
+     0.8918
     ],
     "size": [
-     3.3903,
-     0.6928,
-     1.8491
+     3.4006,
+     0.7546,
+     1.8018
     ]
    }
   },
@@ -4348,23 +4348,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "blast_mat variant b LOD2 (158 tris): A woven blasting mat dragged off the last shot and left slumped over the rubble it was meant to hold down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "blast_mat variant b LOD2 (530 tris): A woven blasting mat dragged off the last shot and left slumped over the rubble it was meant to hold down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.5619,
+     -1.5521,
      0,
      -0.8612
     ],
     "max": [
-     1.5342,
-     0.7115,
-     0.8709
+     1.5407,
+     0.7171,
+     0.8847
     ],
     "size": [
-     3.0961,
-     0.7115,
-     1.7321
+     3.0928,
+     0.7171,
+     1.7459
     ]
    }
   },
@@ -4684,23 +4684,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "notice_post variant a LOD2 (86 tris): A bench notice post: shift times and a blasting schedule, sun-bleached to blank boards. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "notice_post variant a LOD2 (264 tris): A bench notice post: shift times and a blasting schedule, sun-bleached to blank boards. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.5522,
+     -0.5501,
      0,
-     -0.4747
+     -0.4453
     ],
     "max": [
-     0.5522,
-     2.2463,
-     0.4584
+     0.5501,
+     2.2429,
+     0.4534
     ],
     "size": [
-     1.1044,
-     2.2463,
-     0.9331
+     1.1002,
+     2.2429,
+     0.8987
     ]
    }
   },
@@ -4852,23 +4852,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "saguaro_bones variant a LOD2 (60 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saguaro_bones variant a LOD2 (242 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.5013,
+     -2.4961,
      0,
-     -1.1007
+     -1.0969
     ],
     "max": [
      2.4941,
-     0.693,
-     1.1113
+     0.7035,
+     1.0999
     ],
     "size": [
-     4.9954,
-     0.693,
-     2.212
+     4.9902,
+     0.7035,
+     2.1968
     ]
    }
   },
@@ -4936,23 +4936,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "saguaro_bones variant b LOD2 (44 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saguaro_bones variant b LOD2 (174 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6212,
+     -1.5916,
      0,
      -0.6112
     ],
     "max": [
      1.5928,
-     1.0871,
-     0.5918
+     1.09,
+     0.6055
     ],
     "size": [
-     3.214,
-     1.0871,
-     1.203
+     3.1844,
+     1.09,
+     1.2167
     ]
    }
   },
@@ -5020,23 +5020,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "saguaro_bones variant c LOD2 (96 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saguaro_bones variant c LOD2 (268 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.9683,
      0,
-     -1.0346
+     -1.0453
     ],
     "max": [
      1.9643,
-     0.9237,
+     0.9223,
      1.0518
     ],
     "size": [
      3.9326,
-     0.9237,
-     2.0864
+     0.9223,
+     2.0971
     ]
    }
   },

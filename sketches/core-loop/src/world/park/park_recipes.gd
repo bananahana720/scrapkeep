@@ -610,7 +610,7 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		IsleRig.attach(node, null if node.has_meta("landmark_proxy") else _tip_shape(row))
 		node.add_to_group(MOVING_GROUP)
 	if kind == "dam" and not node.has_meta("landmark_proxy"):
-		DamRig.attach(node)
+		DamRig.attach(node, RecipeProps)
 	return node
 
 

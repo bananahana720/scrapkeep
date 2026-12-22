@@ -103,9 +103,9 @@ func _run() -> void:
 	_red("missing sites file turns red", RiskSites.validate(RiskSites.read("park_no_such")["data"], park, graph), true, "missing file")
 
 	var pit_park: Dictionary = parks["park_pit"]
-	var pit_row := {"id": "pit_sump_floor", "route": "sump_floor", "hazards": ["sump_flood"], "reward": "floor_sump"}
-	_red("risk row with no alternative route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [pit_row]), pit_park, null), true, "has no alternative from pit to landmark")
-	var pit_good: Dictionary = sites["park_pit"]["risk_rows"][0]
+	var pit_row := {"id": "pit_east_benches", "route": "east_benches", "hazards": ["bench3_drill_barge"], "reward": "switchback_camp"}
+	_red("risk row with no alternative route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [pit_row]), pit_park, null), true, "has no alternative from spoil_dump to landmark")
+	var pit_good: Dictionary = sites["park_pit"]["risk_rows"][1]
 	_red("unknown route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"route": "no_route"})]), pit_park, null), true, "is no route")
 	_red("hazard off the route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"hazards": ["sump_flood"]})]), pit_park, null), true, "hazard sump_flood is not on route")
 	_red("reward off the route turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"reward": "cache_lip"})]), pit_park, null), true, "reward cache_lip is not on route")

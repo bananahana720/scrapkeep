@@ -72,13 +72,13 @@ static func place(parent: Node3D, sites, drive_advanced: Signal) -> void:
 	cut._connect_pump(drive_advanced)
 
 
-static func rail_loop(pins: Array[Node]) -> Curve3D:
+static func rail_loop(pins: Array[Node], lift_y := 0.0) -> Curve3D:
 	var curve := Curve3D.new()
 	pins.sort_custom(func(a, b): return String(a.name) < String(b.name))
 	var points := PackedVector3Array()
 	# The gallery is authored in the cut's local frame. Parks may be built off-tree.
 	for pin: Node3D in pins:
-		points.append(pin.position)
+		points.append(pin.position + Vector3.UP * lift_y)
 	# The rail is a closed Catmull-Rom spline. Convert the tangents to cubic Bezier handles.
 	for i in points.size() + 1:
 		var handle := (points[(i + 1) % points.size()] - points[i - 1]) / 6.0

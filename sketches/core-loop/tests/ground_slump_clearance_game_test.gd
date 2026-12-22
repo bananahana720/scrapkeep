@@ -13,14 +13,15 @@ func _geometry(state: Dictionary) -> void:
 	for predicted in [false, true]:
 		var vertices: PackedVector3Array = state.overlay.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var shape = state.overlay.get_child(1).shape
-		var height: float = game.ctx.terrain.height(366, 110)
+		var test_x := (face_x_low + face_x_high) * 0.5 + 1.0
+		var height: float = game.ctx.terrain.height(test_x, face_z_mid)
 		var elapsed: float = state.elapsed_s
 		var margin := float(dstate.row.hold_clear_m)
-		var at := Vector3(366, low_tread + collapse_depth + 10, 110)
+		var at := Vector3(test_x, low_tread + collapse_depth + 10, face_z_mid)
 		var velocity := Vector3.ZERO
 		if predicted:
-			at.x = 354.0 - margin - 10.0
-			velocity.x = (366.0 - at.x) / Director.PARK_TRAVEL_S
+			at.x = face_x_low - margin - 10.0
+			velocity.x = (test_x - at.x) / Director.PARK_TRAVEL_S
 		game.player._rigid.global_position = at
 		game.player.state.velocity = velocity
 		await physics_frame
@@ -31,7 +32,7 @@ func _geometry(state: Dictionary) -> void:
 		t.near("unsafe collapse pauses transformation time case %s" % predicted, float(state.elapsed_s), elapsed)
 		t.check("unsafe collapse keeps rendered vertices case %s" % predicted, state.overlay.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == vertices)
 		t.check("unsafe collapse retains collider object case %s" % predicted, state.overlay.get_child(1).shape == shape)
-		t.near("unsafe collapse retains height query case %s" % predicted, game.ctx.terrain.height(366, 110), height)
+		t.near("unsafe collapse retains height query case %s" % predicted, game.ctx.terrain.height(test_x, face_z_mid), height)
 		t.check("unsafe permanent collapse retains capacity case %s" % predicted, not _capacity_available(dstate))
 		game.player._rigid.global_position = safe_position
 		game.player.state.velocity = Vector3.ZERO

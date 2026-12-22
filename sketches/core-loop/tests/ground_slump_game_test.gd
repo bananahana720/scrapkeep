@@ -16,9 +16,14 @@ var landing_grid := {}
 var warning_samples := []
 var forms := []
 var geometry_samples := []
-var low_tread := -40.0
+var low_tread := -100.0
 var fill_s := 4.0
 var collapse_depth := 20.0
+var face_x_low := 128.0
+var face_x_high := 150.0
+var face_z_min := 80.0
+var face_z_max := 190.0
+var face_z_mid := 135.0
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -60,6 +65,12 @@ func _run() -> void:
 	var authored: Dictionary = states.filter(func(state): return state.row.id == "tailings_slump")[0].row
 	fill_s = float(authored.effect.fill_s)
 	collapse_depth = float(authored.effect.depth_m)
+	var face: Dictionary = authored.effect.face
+	face_x_low = float(face.at[0]) - float(face.size[2]) * 0.5
+	face_x_high = float(face.at[0]) + float(face.size[2]) * 0.5
+	face_z_mid = float(face.at[1])
+	face_z_min = face_z_mid - float(face.size[0]) * 0.5
+	face_z_max = face_z_mid + float(face.size[0]) * 0.5
 	t.eq("authored lead remains six seconds", authored.telegraph.lead_s, 6.0)
 	t.check("authored landing remains on bar", authored.telegraph.on_bar)
 	t.eq("authored slump riser is preserved", authored.music_cue.telegraph, "riser_natural")
@@ -123,12 +134,18 @@ func _warning(state: Dictionary) -> void:
 
 
 func _ramp_height(x: float, progress: float) -> float:
-	var original := clampf((x - 374.0) / 2.0, 0.0, 1.0)
-	return low_tread + collapse_depth * lerpf(original, (x - 354.0) / 22.0, progress)
+	var original := clampf((x - (face_x_high - 2.0)) / 2.0, 0.0, 1.0)
+	return low_tread + collapse_depth * lerpf(original, (x - face_x_low) / (face_x_high - face_x_low), progress)
 
 
 func _sample_geometry(state: Dictionary, label: String, elapsed: float) -> void:
-	var points := [Vector2(354, 110), Vector2(360, 110), Vector2(366, 110), Vector2(372, 110), Vector2(376, 110)]
+	var points := [
+		Vector2(face_x_low, face_z_mid),
+		Vector2(face_x_low + 6.0, face_z_mid),
+		Vector2(face_x_low + 12.0, face_z_mid),
+		Vector2(face_x_low + 18.0, face_z_mid),
+		Vector2(face_x_high, face_z_mid),
+	]
 	var vertices: PackedVector3Array = state.overlay.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var progress := clampf(elapsed / fill_s, 0.0, 1.0)
 	for point in points:
@@ -141,8 +158,8 @@ func _sample_geometry(state: Dictionary, label: String, elapsed: float) -> void:
 				matching.append(p.y)
 		t.check(label + " mesh at " + str(point), not matching.is_empty() and matching.all(func(y): return absf(y - expected) < 0.0001), str(matching))
 		t.near(label + " collider triangles at " + str(point), _collider_y(state.overlay, point), expected, 0.001)
-	t.near(label + " lower tread outside footprint", game.ctx.terrain.height(352, 110), low_tread)
-	t.near(label + " upper tread outside footprint", game.ctx.terrain.height(378, 110), low_tread + collapse_depth)
+	t.near(label + " lower tread outside footprint", game.ctx.terrain.height(face_x_low - 2.0, face_z_mid), low_tread)
+	t.near(label + " upper tread outside footprint", game.ctx.terrain.height(face_x_high + 2.0, face_z_mid), low_tread + collapse_depth)
 
 func _collider_y(body: Node3D, point: Vector2) -> float:
 	var vertices: PackedVector3Array = body.get_child(1).shape.get_faces()
@@ -165,9 +182,9 @@ func _real_ray(label: String, progress: float) -> void:
 	await physics_frame
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
 	var misses := []
-	for x in range(355, 376):
+	for x in range(int(face_x_low) + 1, int(face_x_high)):
 		var expected := _ramp_height(x, progress)
-		for z in range(41, 180):
+		for z in range(int(face_z_min) + 1, int(face_z_max)):
 			var ray := PhysicsRayQueryParameters3D.create(Vector3(x, low_tread + collapse_depth + 10, z), Vector3(x, low_tread - 10, z))
 			var hit := space.intersect_ray(ray)
 			if hit.is_empty() or absf(hit.position.y - expected) > 0.001:
