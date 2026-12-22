@@ -30,7 +30,7 @@ const ROWS := {
 	],
 	"park_islands": [
 		{"id": "opening", "after_s": 2.2, "always": true},
-		{"id": "tram_halt", "at": Vector2(0, -430)},
+		{"id": "tram_halt", "at": Vector2(0, -430), "until_seen": true},
 	],
 	"park_crown": [
 		{"id": "opening", "after_s": 2.2, "always": true},
