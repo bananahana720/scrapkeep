@@ -137,6 +137,9 @@ const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
+# A face the player blasts: "at" is the middle of its back edge, "size" how deep, high and wide it is.
+# The slope it leaves is baked under it by park rows of its own.
+const BLAST_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "size": "v3", "post": "v2", "siren_s": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -266,6 +269,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_rows(out, park, "survival_rows", SURVIVAL_FIELDS)
 	if park.has("ring_rows"):
 		_rows(out, park, "ring_rows", RING_FIELDS)
+	if park.has("blast_rows"):
+		_rows(out, park, "blast_rows", BLAST_FIELDS)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
 	if park.has("outer_places"):

@@ -32,6 +32,7 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const PitBlast := preload("res://src/world/pit_blast.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
@@ -89,6 +90,8 @@ var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
+var blasts: PitBlast
+var _blasted := {}
 var _neutral_works_cache := {}
 var baited_kills := 0
 var baited_kill_log: Array[Dictionary] = []
@@ -391,6 +394,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	director.play_rect = map.play_rect
 	director.terrain = terrain
 	_host_camp_bodies()
+	if not retry:
+		_blasted.clear()
+	_host_blasts(map)
 	flood.cycle = events.flood
 	var basin: Dictionary = map.basin
 	if not basin.is_empty():
@@ -421,6 +427,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
+	_release_blasts()
 	_release_destructibles()
 	_release_neutral_works()
 	_home_alive.clear()
@@ -620,6 +627,37 @@ func _release_destructibles(immediate := false) -> void:
 			pieces.queue_free()
 
 
+# The faces a player can blast. One that is down stays down until the stage is left for good.
+func _host_blasts(map) -> void:
+	_release_blasts()
+	var rows: Array = map.park.get("blast_rows", []) if "park" in map else []
+	if rows.is_empty():
+		return
+	blasts = PitBlast.new()
+	blasts.name = "Blasts"
+	ctx.root.add_child(blasts)
+	blasts.build(rows, {
+		"height": Callable(terrain, "height"),
+		"lid": Callable(terrain, "set_lid"),
+		"pieces": _ensure_destructibles(map),
+		"player": ctx.player,
+		"seed": _stage_seed,
+		"draw": ParkTerrain.draw_regions,
+		"hurt": func(amount: float, source: String) -> void:
+			if not ctx.calm:
+				ctx.run.damage(amount, source),
+	}, _blasted)
+
+
+func _release_blasts() -> void:
+	if blasts == null:
+		return
+	if is_instance_valid(blasts):
+		blasts.teardown()
+		blasts.queue_free()
+	blasts = null
+
+
 func _host_neutral_works(stage: int, map) -> void:
 	_release_neutral_works()
 	var works := NeutralWorks.new()
@@ -663,6 +701,7 @@ func _release_neutral_works(immediate := false) -> void:
 func _exit_tree() -> void:
 	if _map_reader != null and _map_reader.is_started():
 		_map_reader.wait_to_finish()
+	_release_blasts()
 	_release_destructibles(true)
 	_release_neutral_works(true)
 	StageReaper.flush(self)
@@ -793,6 +832,8 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
 	var riding: bool = ride != null or launch.flying()
+	if blasts != null:
+		blasts.step(delta)
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
 		neutral_works.step(delta, ball, velocity, ctx.tuning.f("cruise"))
