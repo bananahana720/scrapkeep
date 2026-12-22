@@ -284,7 +284,7 @@ func _probe(id: String, shifts: bool, steps: bool, point: Vector3, terrain) -> v
 			eye.y = terrain.height(eye.x, eye.z) + clearance
 			probe.position = eye
 			var key := "%s-step%d" % [id, i]
-			rays[key] = [probe.global_transform, probe.fov]
+			rays[key] = [probe.global_transform, lens.fov]
 			await _save_probe(key)
 	lens.current = true
 	probe.queue_free()
