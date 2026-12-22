@@ -1122,15 +1122,15 @@ func _step_furnace(delta: float) -> void:
 	_step_reprise()
 	_step_crates(delta)
 	if clock >= _next_attack and not _in_transition() and not (reeling() and _reel_plant == "stop"):
-		var ball: Vector3 = ctx.player.shown_position()
+		var slot := _pick_slag_slot(Works.ahead(arena, ctx.player.shown_position(), ctx.player.planar_velocity(), Rules.SLAG_WARN), _slag_turn)
+		if _crate_in_way(slot):
+			return
 		if reeling():
-			var slot := _pick_slag_slot(Works.ahead(arena, ball, ctx.player.planar_velocity(), Rules.SLAG_WARN), _slag_turn)
 			_commit_slag(slot, false, Rules.REEL_SLAG_LIVE)
 			_slag_turn += 1
 			_combo_left = -1
 			_next_attack = clock + Rules.REEL_SLAG_PERIOD
 		else:
-			var slot := _pick_slag_slot(Works.ahead(arena, ball, ctx.player.planar_velocity(), Rules.SLAG_WARN), _slag_turn)
 			var lead_live := Rules.REEL_SLAG_LIVE if slot == 2 else Rules.SLAG_LIVE
 			var slag_warn := _commit_slag(slot, false, lead_live)
 			_slag_turn += 1
@@ -1152,8 +1152,14 @@ func _step_crates(delta: float) -> void:
 		_crate_down(at)
 	if _in_transition() or not works.toss.due(clock):
 		return
+	works.toss.forget()
+	var spot := _crate_spot(Toss.WARN)
+	if spot == Vector3.INF:
+		works.toss.skip(clock)
+		return
+	works.toss.begin(arena, ctx.player.shown_position(), spot, _iron(), works.cooled)
 	var h = _new_hazard()
-	_aim_crate(h)
+	_mark_crate(h, spot)
 	h.take_aim(Rules.aim_of(h.warn_seconds), _aim_crate)
 	_aim_crate(h)
 	_add_hazard(h)
@@ -1162,16 +1168,54 @@ func _step_crates(delta: float) -> void:
 
 
 func _aim_crate(h) -> void:
-	var left: float = h.seconds_until_live() if h.is_inside_tree() else Toss.WARN
-	var at := Works.ahead(arena, ctx.player.shown_position(), ctx.player.planar_velocity(), left)
-	# The empty ring slips out from under the ball and runs ahead of it.
-	if h.aim_seconds > 0.0:
-		at = ctx.player.shown_position().lerp(at, smoothstep(0.0, 1.0, (h.age + _delta) / h.aim_seconds))
-	var off: Vector3 = (at - ship.global_position).slide(Vector3.UP)
-	if off.length() < CRATE_CLEAR:
-		at = ship.global_position + (off.normalized() if off.length() > 0.1 else ship.heading) * CRATE_CLEAR
+	var spot := _crate_spot(h.seconds_until_live() if h.is_inside_tree() else Toss.WARN)
+	if spot != Vector3.INF:
+		_mark_crate(h, works.toss.slide(arena, ctx.player.shown_position(), spot, (h.age + _delta) / h.aim_seconds))
+
+
+func _mark_crate(h, at: Vector3) -> void:
 	h.commit_annulus(Toss.ATTACK, Hazard.Threat.Type.INSTANT, Vector3(at.x, arena.ground(at), at.z), Vector2(0.0, Toss.RADIUS),
 		Toss.REACH, Toss.WARN, Toss.LIVE)
+
+
+# Where the ball will be, or the next dry place to it.
+func _crate_spot(left: float) -> Vector3:
+	var at := Works.ahead(arena, ctx.player.shown_position(), ctx.player.planar_velocity(), left)
+	var off: Vector3 = (at - ship.global_position).slide(Vector3.UP)
+	if off.length() < CRATE_CLEAR:
+		at = ship.global_position + (off.normalized() if off.length() > 0.1 else ship.heading) * (CRATE_CLEAR + 0.01)
+	return works.toss.place(arena, at, _crate_clears_him, _iron(), works.cooled)
+
+
+func _crate_clears_him(at: Vector3) -> bool:
+	return (at - ship.global_position).slide(Vector3.UP).length() >= CRATE_CLEAR
+
+
+# Every band where iron lies or is marked, and the one he announces before a crate thrown now is down.
+func _iron() -> Array[Vector2]:
+	var bands: Array[Vector2] = []
+	for turn in 3:
+		var due: bool = not _reprise.is_empty() and int(_reprise.turn) % 3 == turn and _reprise.cue_at <= clock + Toss.WARN + Toss.LIVE
+		if due or _slag_lies(turn):
+			bands.append(_slag_band(turn))
+	return bands
+
+
+func _slag_lies(turn: int) -> bool:
+	return _lying(_slag_id(turn)).size() > 0
+
+
+# He pours nothing over the ring of a crate that is still in the air, and nothing while a ring still slides.
+func _crate_in_way(turn: int) -> bool:
+	var band: Array[Vector2] = [_slag_band(turn)]
+	for h in _lying(Toss.ATTACK):
+		if h.aiming() or not Toss.dry(arena, h.centre, band, works.cooled):
+			return true
+	return false
+
+
+func _lying(id: String) -> Array:
+	return hazards.filter(func(h): return is_instance_valid(h) and not h.is_done() and h.attack_id == id)
 
 
 # A crate that comes down open. What was in it was the ball's in the first place.
@@ -1204,13 +1248,7 @@ func _pick_slag_slot(ball: Vector3, turn: int) -> int:
 	var slot := _ball_slag_slot(ball)
 	for offset in 3:
 		var cand := (slot + offset) % 3
-		var id := _slag_id(cand)
-		var busy := false
-		for h in hazards:
-			if is_instance_valid(h) and not h.is_done() and h.attack_id == id:
-				busy = true
-				break
-		if not busy:
+		if not _slag_lies(cand) and not _crate_in_way(cand):
 			return cand
 	return slot
 
@@ -1990,7 +2028,9 @@ func _catch_scooter(kind: String) -> void:
 		return
 	if _rush.aiming():
 		_rush.stop()
-	if kind != "stomp" and not _from_above(scooter):
+	if ctx.player.smash_landing == scooter:
+		ctx.player.roll_through(scooter, Works.smash_way(arena, ctx.player.shown_position(), ctx.player.pre_contact_velocity(), _eject.get("dir", 1.0)))
+	elif kind != "stomp" and not _from_above(scooter):
 		ctx.player.roll_through(scooter)
 	if works.shed_case(scooter.global_position):
 		_eject["flee"] = maxf(Works.FLEE_SPEED, ctx.player.planar_velocity().length() + FLEE_LEAD)
