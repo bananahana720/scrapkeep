@@ -73,6 +73,10 @@ func _show_turns() -> void:
 				_jaw()
 			"grapnel":
 				_grapnel()
+			"tag_plate":
+				_tag_plate()
+			"circuit_ring":
+				_circuit_ring()
 
 
 func _pole_rack() -> void:
@@ -172,6 +176,24 @@ func _grapnel() -> void:
 	_bar(Vector3(-0.85, 0.35, 0.42), Vector3(-0.85, 0.65, 0.42), brass)
 	for side in [-1.0, 1.0]:
 		_bar(Vector3(-0.85, 0.64, 0.42), Vector3(-0.85 + side * 0.20, 0.50, 0.42), brass)
+
+
+func _tag_plate() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_bar(Vector3(-0.74, 0.35, 0.42), Vector3(-0.74, 0.67, 0.42), brass)
+	_box(Vector3(-0.90, 0.56, 0.42), Vector3(0.30, 0.20, 0.05), brass)
+
+
+func _circuit_ring() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.10
+	hoop.outer_radius = 0.165
+	hoop.rings = 20
+	hoop.ring_segments = 8
+	_part(self, hoop, brass, Vector3(-0.85, 0.51, 0.42)).rotation.x = PI * 0.5
 
 
 func _bar(from: Vector3, to: Vector3, material: Material) -> void:

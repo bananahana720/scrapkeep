@@ -609,6 +609,14 @@ func keep_chain() -> void:
 	chain.let_go()
 
 
+# Throws the ball on along its own way, up to the launch ceiling. It never takes speed.
+func push_on(gain: float) -> void:
+	var flat := planar_velocity()
+	var room := clampf(Augments.LAUNCH_CEILING - flat.length(), 0.0, gain)
+	add_external_accel(flat.normalized() * room / get_physics_process_delta_time())
+	keep_chain()
+
+
 # While the sprint goes through machines the gun is silent.
 func gun_silent() -> bool:
 	return kit.sprinting and tree.knob("sprint_through")

@@ -178,6 +178,16 @@ const GATHER_RADIUS := 4.0
 const GATHER_SECONDS := 4.0
 const GATHER_TICK := 0.2
 const GATHER_KNOCK := 6.0
+# A tag looks this far for its machine, gathers wider than a beacon on the floor, and jumps this far on.
+const TAG_REACH := 6.0
+const TAG_RADIUS := 9.0
+const TAG_JUMP := 18.0
+# A circuit: how many beacons stay, how near counts as over one, what it gives, how long it rests.
+const TRACK_LIVE := 4
+const TRACK_RADIUS := 4.5
+const TRACK_HEIGHT := 6.0
+const TRACK_PUSH := 9.0
+const TRACK_REST := 1.5
 const LINK_NEIGHBOUR_REACH := 9.0
 const LINK_NEIGHBOURS := 2
 const LINK_SECONDS := 4.0

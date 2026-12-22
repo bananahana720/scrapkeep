@@ -50,6 +50,16 @@ const ROWS := {
 				"rig": "grapnel", "knob": {"claw_leap": true}, "dead": ["t_stalker", "t_vice_grip", "t_aftershock", "t_unbroken"]},
 		]},
 	],
+	"tally": [
+		{"after_world": 1, "pair": [
+			{"id": "turn_l_tag", "name": "Tag One", "effect": "Tag a machine. The others gather on it.",
+				"key": "special", "icon": "ab_tally_gather", "tags": ["traps", "burst"],
+				"rig": "tag_plate", "knob": {"plate_ride": true}, "dead": ["tl_plate_rack", "tl_plate_stack"]},
+			{"id": "turn_l_circuit", "name": "Own Circuit", "effect": "Beacons stay. Each one throws you onward.",
+				"key": "special", "icon": "ab_tally_move", "tags": ["mobility", "traps"],
+				"rig": "circuit_ring", "knob": {"plate_track": true}, "charges": {"special": 1}, "cooldown": {"special": 0.5}, "dead": []},
+		]},
+	],
 }
 
 

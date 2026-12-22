@@ -16,6 +16,8 @@ const CARDS := {
 	"turn_k_wait": [Art.BANK, ["Stick charges. Blow all at once"], ["Nothing goes off alone"]],
 	"turn_t_carry": [Art.GRIP, ["Ram with it. Fire throws it"], ["No sweeps while holding"]],
 	"turn_t_leap": [Art.LONG_CLAW, ["Each machine gives the claw back"], ["No machine, no pull"]],
+	"turn_l_tag": [Art.MAGNET, ["Broken? The tag jumps on"], ["Sticks to machines only"]],
+	"turn_l_circuit": [Art.SURGE, ["4", "stay. Lap them, faster"], ["They no longer pull"]],
 	"s_cannonball": [Art.VAULT_ARC, ["Kick off a wall"], ["Zap nearby machines"]],
 	"s_face_runner": [Art.AIR_STEP, ["Kick off a wall"], ["Jump again"]],
 	"s_beachhead": [Art.REACH, ["2×", "wall reach"], ["Plant a pylon from afar"]],
