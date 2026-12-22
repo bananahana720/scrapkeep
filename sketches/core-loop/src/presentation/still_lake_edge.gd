@@ -7,7 +7,7 @@ const CELL := 2.0
 const ROWS: Array[float] = [-0.2, 0.0, 0.15, 0.6, 1.5]
 const SPAN := 1.5
 # The banks' grid, how far they reach past the lake, and the wall of gloom that shuts them off behind.
-const BANK_CELL := 10.0
+const BANK_CELL := 5.0
 const BANK_REACH := 200.0
 const BANK_WALL := 70.0
 
@@ -22,7 +22,11 @@ static func _banks(height: Callable, box: Rect2) -> PackedVector3Array:
 	var deep := int(box.size.y / BANK_CELL) + 1
 	var at := func(i: int, j: int) -> Vector3:
 		var flat := box.position + Vector2(i, j) * BANK_CELL
-		return Vector3(flat.x, float(height.call(flat)), flat.y)
+		# Never lower than the real ground beside it, or the mirror would look out below the shore.
+		var top := float(height.call(flat))
+		for step: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+			top = maxf(top, float(height.call(flat + step * BANK_CELL)))
+		return Vector3(flat.x, top, flat.y)
 	var points := PackedVector3Array()
 	for j in deep:
 		for i in wide:

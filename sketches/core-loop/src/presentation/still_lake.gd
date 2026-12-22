@@ -19,6 +19,8 @@ const UNDER := preload("res://src/presentation/still_lake_under.gdshader")
 const MIRROR_BIT := 1 << 19
 const MIRROR_SHARE := 0.5
 const NEAR_M := 90.0
+# How far past the lake its mirror still shows the cave. Farther rock only stands in the haze.
+const CAVE_M := 240.0
 # What of the cave stands in the water: its lit air as it is, its rock in a plain dress.
 const LIT_AIR := ["SkylightShaft_*", "LightShafts", "GantryLight", "BucketLight"]
 const ROOF := {"BrokenArch": 1.0, "PendantStone": 1.0, "Vault*": 0.0}
@@ -59,6 +61,8 @@ var _since_step := 0.0
 var _view: SubViewport
 var _eye: Camera3D
 var _ball_wait := 0.0
+var _ball_turn := false
+var _told_quiet := false
 var _skins: Array[ShaderMaterial] = []
 var _sheet: MeshInstance3D
 var _by := "camera"
@@ -93,18 +97,24 @@ func mirror_cave(scenery: Node3D) -> void:
 			air.layers |= MIRROR_BIT
 	for label: String in ROOF:
 		for rock: MeshInstance3D in scenery.find_children(label, "MeshInstance3D", true, false):
-			_twin(rock.mesh, rock.global_transform, ROOF[label])
+			if _stands_near(rock):
+				_twin(rock.mesh, rock.global_transform, ROOF[label])
 	# Where a shaft comes in, its hole is as bright as the day outside. A hole without a shaft is shut.
 	for hole: MeshInstance3D in scenery.find_children("Throat*", "MeshInstance3D", true, false):
-		if scenery.find_child("SkylightShaft_" + String(hole.name).trim_prefix("Throat"), true, false) == null:
+		if not _stands_near(hole) or scenery.find_child("SkylightShaft_" + String(hole.name).trim_prefix("Throat"), true, false) == null:
 			continue
 		var space := hole.global_transform * hole.get_aabb()
-		_twin(hole.mesh, hole.global_transform, 0.0, Vector2(space.position.y, space.get_center().y))
+		_twin(hole.mesh, hole.global_transform, 0.0, Vector2(space.position.y, space.end.y))
 		var sky := PlaneMesh.new()
 		sky.size = Vector2(space.size.x, space.size.z)
 		sky.orientation = PlaneMesh.FACE_Y
 		sky.flip_faces = true
 		_twin(sky, Transform3D(Basis.IDENTITY, Vector3(space.get_center().x, space.end.y, space.get_center().z)), 0.0, Vector2(-1e6, -1e5))
+
+
+func _stands_near(rock: MeshInstance3D) -> bool:
+	var space := rock.global_transform * rock.get_aabb()
+	return Rect2(space.position.x, space.position.z, space.size.x, space.size.z).intersects(_box.grow(CAVE_M))
 
 
 func _twin(mesh: Mesh, stands: Transform3D, baked: float, day := Vector2(1e6, 2e6)) -> MeshInstance3D:
@@ -113,6 +123,7 @@ func _twin(mesh: Mesh, stands: Transform3D, baked: float, day := Vector2(1e6, 2e
 	skin.set_shader_parameter("level", _level)
 	skin.set_shader_parameter("baked", baked)
 	skin.set_shader_parameter("day", day)
+	skin.set_shader_parameter("near", Vector4(_box.get_center().x, _box.get_center().y, _box.grow(CAVE_M).size.length() * 0.5, 0.0))
 	var twin := MeshInstance3D.new()
 	twin.mesh = mesh
 	twin.material_override = skin
@@ -155,9 +166,12 @@ func _process(delta: float) -> void:
 	_follow_eye()
 	_ball_wait -= delta
 	if _ball_wait <= 0.0:
-		_ball_wait = 0.5
-		_show_ball()
-		_show_standing()
+		_ball_wait = 0.25
+		_ball_turn = not _ball_turn
+		if _ball_turn:
+			_show_ball()
+		else:
+			_show_standing()
 	_tell()
 
 
@@ -201,6 +215,12 @@ func _ring(at: Vector2, strength: float, kind: Vector4) -> void:
 
 func _tell() -> void:
 	_rings = _rings.filter(func(ring: Dictionary) -> bool: return _clock - ring["at"].z < ring["kind"].z * 4.0)
+	for skin in _skins:
+		skin.set_shader_parameter("clock", _clock)
+	var quiet := _way.is_empty() and _rings.is_empty()
+	if quiet and _told_quiet:
+		return
+	_told_quiet = quiet
 	var way := PackedVector4Array(_way)
 	way.resize(WAY_ROOM)
 	var rings := PackedVector4Array(_rings.map(func(ring: Dictionary) -> Vector4: return ring["at"]))
@@ -208,7 +228,6 @@ func _tell() -> void:
 	var kinds := PackedVector4Array(_rings.map(func(ring: Dictionary) -> Vector4: return ring["kind"]))
 	kinds.resize(RING_ROOM)
 	for skin in _skins:
-		skin.set_shader_parameter("clock", _clock)
 		skin.set_shader_parameter("way", way)
 		skin.set_shader_parameter("way_count", _way.size())
 		skin.set_shader_parameter("rings", rings)

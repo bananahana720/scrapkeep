@@ -9,6 +9,8 @@ uniform vec3 stone = vec3(0.024, 0.0185, 0.0135);
 uniform float baked = 0.0;
 // The heights between which the wall of a hole goes from gloom to the day outside.
 uniform vec2 day = vec2(1e6, 2e6);
+// The lake's middle and how far round it the rock is drawn. Some of these meshes run on for a kilometre.
+uniform vec4 near = vec4(0.0, 0.0, 1e6, 0.0);
 varying vec3 place;
 
 void vertex() {
@@ -18,13 +20,15 @@ void vertex() {
 }
 
 void fragment() {
-	if (place.y < level) {
+	if (place.y < level || distance(place.xz, near.xy) > near.z) {
 		discard;
 	}
 	float beds = world_patch(vec2(place.x - place.z, place.y * 2.6) / 7.0);
 	float broad = world_patch(place.xz / 17.0);
-	vec3 lamps = vec3(2.6, 1.48, 0.69) * UV.x + vec3(1.07, 0.93, 0.82) * UV.y;
+	vec2 lamp = min(UV, vec2(1.5));
+	vec3 lamps = vec3(2.6, 1.48, 0.69) * lamp.x + vec3(1.07, 0.93, 0.82) * lamp.y;
 	vec3 lit = stone * (0.55 + 0.5 * beds + 0.4 * broad) * (1.0 + baked * lamps * 3.4);
-	lit = mix(lit, vec3(0.50, 0.45, 0.36), smoothstep(day.x, day.y, place.y));
+	float open = smoothstep(day.x, day.y, place.y);
+	lit = mix(lit, vec3(0.50, 0.45, 0.36) * mix(0.30 + 1.1 * beds, 1.0, open * open), open);
 	ALBEDO = mix(lit, vec3(0.028, 0.025, 0.026), smoothstep(42.0, 443.0, length(VERTEX)) * 0.48);
 }

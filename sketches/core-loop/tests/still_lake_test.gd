@@ -162,16 +162,16 @@ func _cave() -> void:
 	var lake := _lake(ball)
 	var cave := Node3D.new()
 	root.add_child(cave)
-	for label: String in ["SkylightShaft_3", "Vault0_40", "Land0_40", "Throat3", "Throat4"]:
+	for label: String in ["SkylightShaft_3", "Vault0_40", "Vault9_9", "Land0_40", "Throat3", "Throat4"]:
 		var part := MeshInstance3D.new()
 		part.name = label
 		part.mesh = BoxMesh.new()
-		part.position = Vector3(3, 20, 4)
+		part.position = Vector3(3, 20, 4 if label != "Vault9_9" else -500)
 		cave.add_child(part)
 	lake.mirror_cave(cave)
 	var twins := lake.get_node("Roof").get_children()
 	t.check("a shaft of light stands in the mirror", cave.get_node("SkylightShaft_3").layers == 1 | StillLake.MIRROR_BIT)
-	t.check("the roof stands in it as one plain twin, an open hole with its sky, a shut one not", twins.size() == 3 and twins[0].layers == StillLake.MIRROR_BIT and twins[0].global_position == Vector3(3, 20, 4))
+	t.check("the roof near the lake stands in it as one plain twin, an open hole with its sky, a shut hole and far rock do not", twins.size() == 3 and twins[0].layers == StillLake.MIRROR_BIT and twins[0].global_position == Vector3(3, 20, 4))
 	t.check("the rock itself and the land above stay out of it", cave.get_node("Vault0_40").layers == 1 and cave.get_node("Land0_40").layers == 1)
 	cave.free()
 	_drop(lake, ball)
