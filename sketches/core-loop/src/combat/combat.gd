@@ -5742,7 +5742,7 @@ func _on_player_hit(amount: float, shove: Vector3, source: String) -> void:
 		_charge_assist("hull")
 	if ctx.calm or riding:
 		return
-	if big > 0.0:
+	if amount > 0.0:
 		shove = DamageRule.shove(ctx.player.state.velocity, shove)
 	ctx.player.crowd_control("knock", shove / get_physics_process_delta_time())
 
