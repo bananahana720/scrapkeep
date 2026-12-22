@@ -138,7 +138,7 @@ func _place(i: int, count: int) -> Vector2:
 
 func _watch() -> void:
 	for enemy in pack:
-		if not is_instance_valid(enemy) or not enemy.has_method("state_name"):
+		if not is_instance_valid(enemy) or enemy.is_dead() or not enemy.has_method("state_name"):
 			continue
 		var id := enemy.get_instance_id()
 		var state: String = enemy.state_name()

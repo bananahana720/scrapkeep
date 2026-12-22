@@ -106,7 +106,7 @@ static var _vault_ground_y := 0.0
 const INTERRUPT_SHOWN := 0.9
 var body_cue_enabled := true
 var _interrupted_left := 0.0
-var _aside := SideStep.new()
+var aside := SideStep.new()
 var _cue_clock := 0.0
 var _cue_painted := false
 
@@ -130,7 +130,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_vaulting = false
 	_vault_parried = false
 	_interrupted_left = 0.0
-	_aside.reset()
+	aside.reset()
 	_cue_clock = 0.0
 	_cue_painted = false
 	_parts_off_rest = false
@@ -192,7 +192,7 @@ func reset_for_pool() -> void:
 	_vaulting = false
 	_vault_parried = false
 	_interrupted_left = 0.0
-	_aside.reset()
+	aside.reset()
 	_cue_clock = 0.0
 	_cue_painted = false
 	_parts_off_rest = false
@@ -314,7 +314,7 @@ func knockdown(seconds: float, direction := Vector3.UP, force := 14.0) -> void:
 	_rest = maxf(_rest, seconds)
 	_interrupted_left = maxf(_interrupted_left, seconds)
 	_vaulting = false
-	_aside.stop()
+	aside.stop()
 	super(seconds, direction, force)
 
 
@@ -339,11 +339,11 @@ func _physics_process(delta: float) -> void:
 	_age += step_dt
 	_rest = maxf(0.0, _rest - step_dt)
 	_vault_cd = maxf(0.0, _vault_cd - step_dt)
-	_aside.rest(step_dt)
+	aside.rest(step_dt)
 	var to_ball := _flat_to_ball()
 	if lod_tier == LodTier.FAR:
 		if state != State.CHASE:
-			_aside.stop()
+			aside.stop()
 			_end_attack(State.CHASE)
 		var far_desired := Vector3.ZERO
 		var far_reach := radius + 1.4
@@ -357,9 +357,9 @@ func _physics_process(delta: float) -> void:
 		_pose()
 		_paint_cue()
 		return
-	if state == State.CHASE and lod_tier == LodTier.NEAR and is_on_floor() and _knocked_speed() < 1.0 and _aside.watches(self, target, radius):
+	if state == State.CHASE and lod_tier == LodTier.NEAR and is_on_floor() and _knocked_speed() < 1.0 and aside.watches(self, target, radius):
 		AttackBudget.withdraw(self)
-		if _aside.phase == SideStep.Phase.NONE:
+		if aside.phase == SideStep.Phase.NONE:
 			_move(step_dt, Vector3.ZERO)
 			_pose()
 			_paint_cue()
@@ -580,45 +580,37 @@ func _circle(to_ball: Vector3) -> Vector3:
 # Lean, hop, stand there off balance. A hit or something in the way ends it early.
 func _step_aside(delta: float) -> void:
 	if _knocked_speed() >= 1.0:
-		_aside.stop()
+		aside.stop()
 		_end_attack(State.RECOVER)
 		return
-	var hopping := _aside.phase == SideStep.Phase.HOP
-	_move(delta, _aside.way * _aside.speed() if hopping else Vector3.ZERO)
+	var hopping := aside.phase == SideStep.Phase.HOP
+	_move(delta, aside.way * aside.speed() if hopping else Vector3.ZERO)
 	if hopping and _bumped():
-		_aside.land(true)
+		aside.land(true)
 		_show_interrupted()
-	elif _aside.step(self, target, radius, delta):
-		match _aside.phase:
+	elif aside.step(self, target, radius, delta):
+		match aside.phase:
 			SideStep.Phase.HOP:
 				velocity.y = GRAVITY * SideStep.HOP_S * 0.5
 			SideStep.Phase.OPEN:
-				if _aside.stumbled():
+				if aside.stumbled():
 					_show_interrupted()
 			_:
 				state = State.CHASE
 				_clock = 0.0
 
 
-func aside_phase() -> int:
-	return _aside.phase
-
-
-func aside_way() -> Vector3:
-	return _aside.way
-
-
 func _bumped() -> bool:
 	for i in get_slide_collision_count():
 		var normal := get_slide_collision(i).get_normal()
-		if normal.y < 0.5 and normal.dot(_aside.way) < -0.5:
+		if normal.y < 0.5 and normal.dot(aside.way) < -0.5:
 			return true
 	return false
 
 
 func break_attack() -> void:
 	if state == State.ASIDE:
-		_aside.stop()
+		aside.stop()
 		_end_attack(State.RECOVER)
 	elif state == State.WINDUP or state == State.LUNGE or state == State.CALL:
 		_end_attack(State.RECOVER)
@@ -889,7 +881,7 @@ func _pose() -> void:
 	var dt := get_physics_process_delta_time()
 	var tele := telegraph() if state == State.WINDUP or state == State.LUNGE else null
 	var face: Vector3 = _flat(_vault_to - global_position) if _vaulting and tele != null else (tele.dir if tele != null else _flat_to_ball())
-	if face.length_squared() > 0.0001 and not (state == State.ASIDE and _aside.phase == SideStep.Phase.HOP):
+	if face.length_squared() > 0.0001 and not (state == State.ASIDE and aside.phase == SideStep.Phase.HOP):
 		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-14.0 * dt))
 	var shift := Vector3.ZERO
 	var pitch := 0.0
@@ -956,22 +948,23 @@ func _pose() -> void:
 
 
 # The head tilts to the side it will jump to and one leg takes the weight. In
-# the air it turns once round. After that it sways on its back foot.
+# the air it turns once round. After that it sways, and stays low on its back foot.
 func _aside_pose() -> Dictionary:
-	var u := _aside.share()
-	var beside := _aside.way.dot(_mesh.global_basis.x)
-	match _aside.phase:
+	var u := aside.share()
+	var beside := aside.way.dot(_mesh.global_basis.x)
+	match aside.phase:
 		SideStep.Phase.LEAN:
 			var t := smoothstep(0.0, 0.7, u)
 			return {"shift": Vector3(0.45 * beside, -0.38, 0.0) * t, "pitch": deg_to_rad(-8.0) * t, "flare": deg_to_rad(36.0) * t,
 				"bank": deg_to_rad(-34.0) * beside * t}
 		SideStep.Phase.HOP:
-			_mesh.rotation.y += _aside.spin * TAU / SideStep.HOP_S * get_physics_process_delta_time()
+			_mesh.rotation.y += aside.spin * TAU / SideStep.HOP_S * get_physics_process_delta_time()
 			return {"shift": Vector3(0.0, 0.25 * sin(PI * u), 0.0), "pitch": deg_to_rad(-14.0), "flare": deg_to_rad(20.0), "bank": 0.0}
 		_:
 			var sway := sin(TAU * 2.0 * u) * (1.0 - u)
-			return {"shift": Vector3(0.22 * sway, -0.1 * (1.0 - u), 0.3 * (1.0 - u)), "pitch": deg_to_rad(22.0) * (1.0 - u),
-				"flare": deg_to_rad(28.0) * (1.0 - u), "bank": deg_to_rad(26.0) * sway}
+			var low := aside.crouch()
+			return {"shift": Vector3(0.22 * sway, -0.1 * low, 0.3 * low), "pitch": deg_to_rad(22.0) * low,
+				"flare": deg_to_rad(28.0) * low, "bank": deg_to_rad(26.0) * sway}
 
 
 func cue_state() -> String:

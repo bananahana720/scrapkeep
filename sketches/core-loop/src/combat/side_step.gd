@@ -2,7 +2,8 @@ extends RefCounted
 
 # How one machine jumps out of a charging ball's way. It leans first, and the
 # lean shows which way it will go. Then it hops, turning once round to keep the
-# ball in sight, and lands off balance: whoever turns at once gets it for free.
+# ball in sight, and lands off balance. It stays open until the ball has come at
+# it once more: whoever turns round gets it for free.
 # A slow ball is never dodged. This only decides, the machine moves itself.
 const BallSense := preload("res://src/combat/ball_sense.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -12,8 +13,14 @@ enum Phase { NONE, LEAN, HOP, OPEN }
 const FAST_MPS := 11.0
 const LEAN_S := 0.4
 const HOP_S := 0.36
-const OFF_BALANCE_S := 0.8
-const STUMBLE_S := 1.0
+const OPEN_S := 2.5
+# A ball already on its way when that is over still gets its chance.
+const OPEN_MORE_S := 1.0
+const SWAY_S := 0.8
+const RISE_S := 0.4
+# This near and this soon counts as coming at it.
+const CAME_M := 3.0
+const CAME_S := 1.0
 # Air between the ball and the machine below which the jump was too close to land well.
 const CLOSE_M := 1.0
 # A ball that would pass this near still counts as coming.
@@ -26,13 +33,15 @@ const PACK_REST_S := 9.0
 const DROP_M := 2.0
 # From here on it lets its own attack be and watches the ball come.
 const WATCH_S := 2.2
-# Seconds before the ball arrives that it starts to lean, and the metres it hops.
-# Early leaves the player time to follow, short lands close and stumbles.
+# Air it wants between itself and a ball that rolls straight on.
+const CLEAR_M := 0.25
+# Seconds it is out of the way before the ball would touch it, and the metres it
+# hops. Early leaves the player time to follow, short lands close and stumbles.
 const WAYS := [
-	{"notice": 1.2, "metres": 4.2},
-	{"notice": 1.15, "metres": 3.0},
-	{"notice": 0.85, "metres": 4.0},
-	{"notice": 0.8, "metres": 2.7},
+	{"spare": 0.45, "metres": 4.2},
+	{"spare": 0.4, "metres": 3.0},
+	{"spare": 0.12, "metres": 4.0},
+	{"spare": 0.12, "metres": 2.7},
 ]
 
 static var _rng := RandomNumberGenerator.new()
@@ -48,6 +57,8 @@ var _left := 0.0
 var _rest := 0.0
 var _next := -1
 var _last := -1
+var _gone := false
+var _came := false
 
 
 static func begin_stage(run_seed: int, stage: int) -> void:
@@ -81,12 +92,15 @@ func watches(unit: Node3D, target, radius: float) -> bool:
 	var ball := BallSense.of(target, unit.global_position, radius)
 	if not ball.coming() or ball.gap > GRAZE_M or ball.above > OVERHEAD_M or ball.seconds > WATCH_S:
 		return false
-	# Too late to get off the ground: a ball from round the corner simply hits.
-	if ball.seconds < LEAN_S + HOP_S * 0.5:
-		return false
 	if _next < 0:
 		_next = next_way()
-	if ball.seconds <= float(WAYS[_next].notice):
+	var way_out: Dictionary = WAYS[_next]
+	var arrives := ball.touch if ball.hits() else ball.seconds
+	var clear := LEAN_S + HOP_S * clampf((CLEAR_M - ball.gap) / float(way_out.metres), 0.0, 1.0)
+	# Too late to get out of the way: a ball from round the corner simply hits.
+	if arrives < clear:
+		return false
+	if arrives <= clear + float(way_out.spare):
 		_start(unit, ball)
 	return true
 
@@ -110,6 +124,8 @@ func step(unit: Node3D, target, radius: float, delta: float) -> bool:
 	if phase != Phase.LEAN:
 		nearest = minf(nearest, (target.ball_position() - unit.global_position).length() - radius - BallSense.Tuning.RADIUS)
 	_left -= delta
+	if phase == Phase.OPEN:
+		return _stands_open(target, ball)
 	if _left > 0.0:
 		return false
 	if phase == Phase.LEAN:
@@ -120,15 +136,25 @@ func step(unit: Node3D, target, radius: float, delta: float) -> bool:
 		if ball.coming():
 			nearest = minf(nearest, ball.gap)
 		land()
-	else:
-		phase = Phase.NONE
+	return true
+
+
+func _stands_open(target, ball: BallSense.Pass) -> bool:
+	var coming := ball.coming() and target.planar_velocity().length() > BallSense.STILL
+	_gone = _gone or not coming
+	_came = _came or (_gone and coming and ball.gap < CAME_M and ball.seconds < CAME_S)
+	var over := _left <= 0.0 and not (_came and coming and _left > -OPEN_MORE_S)
+	if not over and not (_came and not coming):
+		return false
+	stop()
 	return true
 
 
 func land(bumped := false) -> void:
 	phase = Phase.OPEN
-	_left = STUMBLE_S if bumped or stumbled() else OFF_BALANCE_S
-	_rest = REST_S
+	_left = OPEN_S
+	_gone = false
+	_came = false
 	if bumped:
 		nearest = 0.0
 
@@ -143,24 +169,33 @@ func stumbled() -> bool:
 	return nearest < CLOSE_M
 
 
-func open_seconds() -> float:
-	return STUMBLE_S if stumbled() else OFF_BALANCE_S
-
-
 func speed() -> float:
 	return metres / HOP_S
 
 
-# 0 to 1 through the phase it is in.
+# 0 to 1 through the lean, the hop, and the sway after landing.
 func share() -> float:
-	var whole: float = {Phase.LEAN: LEAN_S, Phase.HOP: HOP_S, Phase.OPEN: open_seconds()}.get(phase, 1.0)
-	return clampf(1.0 - _left / whole, 0.0, 1.0)
+	match phase:
+		Phase.LEAN:
+			return clampf(1.0 - _left / LEAN_S, 0.0, 1.0)
+		Phase.HOP:
+			return clampf(1.0 - _left / HOP_S, 0.0, 1.0)
+	return clampf((OPEN_S - _left) / SWAY_S, 0.0, 1.0)
+
+
+# 1 while it crouches there open, down to 0 as it gets up again.
+func crouch() -> float:
+	return clampf(_left / RISE_S, 0.0, 1.0)
 
 
 # The same way twice in a row reads as a machine, not as somebody.
 func next_way() -> int:
 	var pick := _rng.randi_range(0, WAYS.size() - 1 if _last < 0 else WAYS.size() - 2)
 	return pick + 1 if _last >= 0 and pick >= _last else pick
+
+
+func plan(pick: int) -> void:
+	_next = pick
 
 
 func take(pick: int) -> void:

@@ -2,8 +2,10 @@
 extends SceneTree
 
 # A chaser that sees a fast ball coming leans, hops out of the way and lands off
-# balance. The lean shows where it will go, a slow ball is never dodged, the hook
-# beats it, and in a pack most rams still hit.
+# balance. The lean shows where it will go and a ball that keeps straight on
+# always misses. It stays open until the ball has come back once. A slow ball is
+# never dodged, the hook beats it, and in a pack most rams still hit.
+# --only=60, 90, 120 or rest runs one part.
 # PLANT --plant-timid -> [it lets a slow ball come]
 # PLANT --plant-all-at-once -> [a pack of four: three of four straight rams hit]
 # PLANT --plant-same-way -> [never the same way twice in a row]
@@ -46,17 +48,27 @@ func _run() -> void:
 	_base = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
 	_ways()
 	for hz in [60, 90, 120]:
+		if not _asked(str(hz)):
+			continue
 		Engine.physics_ticks_per_second = hz
-		for speed in [13.0, 20.0, 30.0]:
-			await _straight(hz, speed)
+		for pick in SideStep.WAYS.size():
+			for speed in [13.0, 20.0, 30.0]:
+				await _straight(hz, speed, pick)
 		await _slow(hz)
-	Engine.physics_ticks_per_second = 90
-	await _followed()
-	await _hooked()
-	await _pack()
 	Engine.physics_ticks_per_second = hz_before
+	if _asked("rest"):
+		await _followed()
+		await _comes_back()
+		await _waits()
+		await _hooked()
+		await _pack()
 	_game.free()
 	quit(_t.verdict())
+
+
+func _asked(part: String) -> bool:
+	var only := OS.get_cmdline_user_args().filter(func(arg): return arg.begins_with("--only="))
+	return only.is_empty() or only[0] == "--only=" + part
 
 
 func _ways() -> void:
@@ -77,11 +89,12 @@ func _ways() -> void:
 
 
 # Rolls straight at one chaser and hands back what it did.
-func _roll(speed: float, more := Callable(), hold_s := 3.0) -> Dictionary:
+func _roll(speed: float, more := Callable(), hold_s := 3.0, pick := 0) -> Dictionary:
 	await _clear()
 	var enemy: Node3D = _spawn(Vector3.ZERO)
 	for i in 20:
 		await physics_frame
+	enemy.aside.plan(pick)
 	return await _ram(enemy, speed, more, hold_s)
 
 
@@ -106,11 +119,11 @@ func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dic
 		out.nearest = minf(out.nearest, _flat(enemy.global_position - _player.ball_position()).length())
 		if out.did.is_empty() or out.did.back() != enemy.state_name():
 			out.did.append(enemy.state_name())
-		var phase: int = enemy.aside_phase()
+		var phase: int = enemy.aside.phase
 		if phase != SideStep.Phase.NONE and (out.states.is_empty() or out.states.back() != phase):
 			out.states.append(phase)
 			if phase == SideStep.Phase.LEAN:
-				out.way = enemy.aside_way()
+				out.way = enemy.aside.way
 				leaned = enemy.global_position
 			elif phase == SideStep.Phase.OPEN:
 				out.moved = enemy.global_position - leaned
@@ -119,14 +132,13 @@ func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dic
 	return out
 
 
-func _straight(hz: int, speed: float) -> void:
-	var did := await _roll(speed)
-	var label := "%d Hz, %.0f m/s" % [hz, speed]
-	print("side_step %s: %s, nearest %.1f m, rams %d, open %.2f s" % [label, did.did, did.nearest, did.rams, did.open])
+func _straight(hz: int, speed: float, pick: int) -> void:
+	var did := await _roll(speed, Callable(), LINE_M / speed + 0.6, pick)
+	var label := "%d Hz, %.0f m/s, way %d" % [hz, speed, pick]
+	print("side_step %s: %s, nearest %.2f m, moved %.1f m, rams %d" % [label, did.did, did.nearest, did.moved.length(), did.rams])
 	_t.eq("%s: it leans, hops and stands open" % label, did.states, [SideStep.Phase.LEAN, SideStep.Phase.HOP, SideStep.Phase.OPEN])
 	_t.eq("%s: a ball that keeps straight on misses it" % label, did.rams, 0)
 	_t.check("%s: it hops the way it leaned" % label, did.moved.length() > 2.0 and did.moved.normalized().dot(did.way) > 0.9, "%s after %s" % [did.moved, did.way])
-	_t.check("%s: it stands open for 0.8 s or longer" % label, did.open >= 0.75, "%.2f s" % did.open)
 
 
 func _slow(hz: int) -> void:
@@ -141,12 +153,33 @@ func _followed() -> void:
 	for i in 4:
 		var did := await _roll(16.0, func(enemy: Node3D, _tick: int) -> Vector3:
 			var to: Vector3 = enemy.global_position - _player.ball_position()
-			if enemy.aside_phase() == SideStep.Phase.LEAN:
-				to += enemy.aside_way() * 3.4
+			if enemy.aside.phase == SideStep.Phase.LEAN:
+				to += enemy.aside.way * 3.4
 			return Vector3(to.x, 0.0, to.z).normalized())
 		print("side_step followed: %s, nearest %.1f m, rams %d" % [did.did, did.nearest, did.rams])
 		hits += mini(did.rams, 1)
 	_t.check("who follows the lean rams it", hits >= 3, "%d of 4" % hits)
+
+
+# The ball shoots past, turns at once and comes back: it still finds it open.
+func _comes_back() -> void:
+	var passed := [0]
+	var did := await _roll(15.0, func(enemy: Node3D, _tick: int) -> Vector3:
+		var to := _flat(enemy.global_position - _player.ball_position())
+		if enemy.aside.phase == SideStep.Phase.NONE and passed[0] == 0:
+			return to.normalized()
+		passed[0] += 1
+		# Straight on past it and a half turn, two seconds together.
+		if passed[0] < roundi(1.6 * Engine.physics_ticks_per_second):
+			return Vector3.RIGHT if to.x > -4.0 else Vector3.RIGHT.rotated(Vector3.UP, PI * clampf((passed[0] / float(Engine.physics_ticks_per_second) - 0.9) / 0.7, 0.0, 1.0))
+		return to.normalized(), 6.0)
+	print("side_step comes back: %s, nearest %.1f m, rams %d, open %.2f s" % [did.did, did.nearest, did.rams, did.open])
+	_t.check("who turns round finds it open", did.rams > 0 and did.did.slice(-1)[0] in ["aside", "recover"] and not "windup" in did.did, str(did.did))
+
+
+func _waits() -> void:
+	var did := await _roll(20.0, Callable(), 6.5)
+	_t.check("it stands open for two and a half seconds when nobody comes back", absf(did.open - SideStep.OPEN_S) < 0.1, "%.2f s" % did.open)
 
 
 func _hooked() -> void:
