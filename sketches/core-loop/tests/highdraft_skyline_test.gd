@@ -69,8 +69,8 @@ func _run() -> void:
 					obstructions.append_array(_blocked(map, formation.transform * formation.mesh.get_aabb()))
 		var harps := valley.get_node("WindCollectors").get_children().filter(func(n: Node) -> bool:
 			var view := n as MultiMeshInstance3D
-			return view != null and view.multimesh.use_custom_data and view.material_override.get_shader_parameter("spinning") == true
-				and _turning_and_still(view.multimesh.mesh))
+			return (view != null and view.multimesh.use_custom_data and view.material_override.get_shader_parameter("spinning") == true
+				and _turning_and_still(view.multimesh.mesh)))
 		t.check(park + " loads wind wheels that turn on towers that stand", harps.size() >= 2, str(harps.size()))
 		# Past the rim real land takes over (far_land.gd), so only spires over the park are left to group.
 		t.check(park + " groups its hanging spires", silhouettes >= 18 and batches * 3 <= silhouettes * 2, "%d spires in %d batches" % [silhouettes, batches])
