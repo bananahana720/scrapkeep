@@ -3,6 +3,12 @@ extends Node
 # Brindle's hull with room for the near plane, in his own frame.
 const CHASSIS := AABB(Vector3(-5.1, -1.0, -7.6), Vector3(10.2, 7.0, 15.2))
 const CLOSE_UP := 5.5
+# Metres over the rim's lip, and how low in the picture the ball may sink to get there.
+const LIP_ROOM := 0.35
+const LIP_LOW := 0.8
+# The lens counts as outside the bowl past the first radius, and inside again below the second.
+const OUT_AT := 59.9
+const IN_AT := 59.5
 
 # Run after frame_pod and the victory dolly. An unobstructed spring end is
 # insufficient when the whole arm has crossed a plate, or starts inside one.
@@ -14,6 +20,9 @@ var _panels: Array[MeshInstance3D] = []
 var _ship: Node3D
 var _hidden := {}
 var _softened := {}
+var _flat := Vector4.ZERO
+var _rise := 0.0
+var _outside := false
 
 
 func bind(arena, player, ship: Node3D) -> void:
@@ -22,7 +31,9 @@ func bind(arena, player, ship: Node3D) -> void:
 	_player = player
 	_ship = ship
 	var curve: Dictionary = arena.ground_curve()
-	_show_ground(curve.flat, curve.rise)
+	_flat = curve.flat
+	_rise = curve.rise
+	_show_ground(_flat, _rise)
 	for child in arena.get_children():
 		if child is MeshInstance3D and child.get_meta("bowl_surface", "") in ["Ramp", "Kicker", "Mast", "Crossbar"]:
 			guard(child)
@@ -121,6 +132,10 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		var outside := _out_of_hull(camera, lens, ball)
 		camera.global_position += outside - lens
 		lens = outside
+		var over := _over_lip(camera, lens, ball)
+		camera.global_position += over - lens
+		lens = over
+	_look_in(_arena.radius_of(lens))
 	# Solid scenery already has the shared per-pixel ball cutaway. Only
 	# soften the whole prop for the airborne rider during the rout.
 	if rout:
@@ -168,6 +183,42 @@ func _out_of_hull(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:
 		if not CHASSIS.has_point(pose.affine_inverse() * lens):
 			break
 	return lens
+
+
+# Behind a ball at the rim there is no room inside the bowl. Out there the lens looks in over the lip.
+func _over_lip(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:
+	var out: float = _arena.radius_of(lens)
+	var rim: float = _arena.BANK_R
+	if out <= rim or _arena.radius_of(ball) >= rim:
+		return lens
+	var from := Vector2(ball.x - _arena.global_position.x, ball.z - _arena.global_position.z)
+	var toward := Vector2(lens.x - ball.x, lens.z - ball.z)
+	var a := toward.length_squared()
+	var b := from.dot(toward)
+	var share := (-b + sqrt(maxf(b * b - a * (from.length_squared() - rim * rim), 0.0))) / maxf(a, 0.001)
+	var lip: float = _arena.global_position.y + _arena.surface_height(rim) + LIP_ROOM
+	var need := ball.y + (lip - ball.y) / clampf(share, 0.05, 1.0) - lens.y
+	if need <= 0.0:
+		return lens
+	var half := tan(deg_to_rad(camera.fov * 0.5))
+	var framed := camera.global_basis.inverse() * (ball - lens)
+	var up := camera.global_basis.inverse() * Vector3.UP
+	# Solve framed.y - h * up.y = -LIP_LOW * half * depth, with the depth moving along.
+	var room := (framed.y - LIP_LOW * half * framed.z) / maxf(up.y - LIP_LOW * half * up.z, 0.05)
+	return lens + Vector3.UP * clampf(need, 0.0, maxf(room, 0.0))
+
+
+# From outside, the lip and the wall stand before the ball like a mast does, so the hole opens them too.
+func _look_in(radius: float) -> void:
+	var out := radius > (IN_AT if _outside else OUT_AT)
+	if out == _outside:
+		return
+	_outside = out
+	_show_ground(Vector4.ZERO if out else _flat, 0.0 if out else _rise)
+
+
+func looking_in() -> bool:
+	return _outside
 
 
 func _bank_eye(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:

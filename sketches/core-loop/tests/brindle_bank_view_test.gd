@@ -3,6 +3,7 @@ extends SceneTree
 # by the same curve the ball rides on, and the lens always ends on the playing side of the bank.
 # PLANT --plant-flat-curve -> [the shader's bowl is the bowl the ball rides on]
 # PLANT --plant-sunk-lens -> [the lens stays above the bank]
+# PLANT --plant-shut-lip -> [the bank never hides a ball at the rim]
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -41,6 +42,7 @@ func _run() -> void:
 		off = maxf(off, absf(curve.flat.y + curve.rise * run * run - arena.ground(at)))
 	_t.check("the shader's bowl is the bowl the ball rides on", off < 0.05, "worst %.3f m" % off)
 	_lens(boss)
+	_rim(boss)
 	_game.free()
 	quit(_t.verdict())
 
@@ -69,4 +71,40 @@ func _lens(boss) -> void:
 					worst = gap
 					where = "r %.0f turn %d pitch %.0f" % [r, turn, pitch]
 	_t.check("the lens stays above the bank", worst > 0.3, "%d views, lowest %.2f m at %s" % [views, worst, where])
+	lens.free()
+
+
+# High on the bank there is no room behind the ball. The lens may stand outside the rim there, and
+# then the lip opens like a mast; from inside, no bank lies between the lens and the ball.
+func _rim(boss) -> void:
+	var view = boss.works.get_node("Sightline")
+	var arena = boss.arena
+	var bank: MeshInstance3D = arena.find_child("Bank", true, false)
+	var mesh: TriangleMesh = bank.mesh.generate_triangle_mesh()
+	var to_bank := bank.global_transform.affine_inverse()
+	var lens := Camera3D.new()
+	lens.fov = 65.0
+	root.add_child(lens)
+	var hidden := 0
+	var opened := 0
+	var views := 0
+	for r in [50.0, 54.0, 56.0, 58.0, 59.0]:
+		var ball: Vector3 = arena.point_at(2.0, r, 1.05)
+		for turn in range(0, 360, 20):
+			for pitch in [-25.0, -12.0, 0.0]:
+				lens.global_basis = Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(turn), 0.0))
+				lens.global_position = ball + lens.global_basis.z * 8.5
+				view.clear_view(lens, ball)
+				views += 1
+				var crossed: bool = not mesh.intersect_segment(to_bank * lens.global_position,
+					to_bank * ball.lerp(lens.global_position, 0.15)).is_empty()
+				if crossed and view.looking_in() and not T.plant_active("--plant-shut-lip"):
+					opened += 1
+				elif crossed:
+					hidden += 1
+	_t.check("the bank never hides a ball at the rim", hidden == 0 and opened > 0,
+		"%d views, %d hidden, %d through the open lip" % [views, hidden, opened])
+	lens.global_position = arena.point_at(2.0, 40.0, 6.0)
+	view.clear_view(lens, arena.point_at(2.0, 34.0, 1.05))
+	_t.check("the bank is whole again once the lens is back inside", not view.looking_in(), "")
 	lens.free()
