@@ -36,6 +36,9 @@ const SHOULDER_SIDE := 1.5
 const SHOULDER_UP := 0.7
 const SHOULDER_RATE := 12.0
 const KICK_RETURN := 14.0
+# The hardest single blow moves the lens this far, and many kicks together move it no farther.
+const KICK_MOST := 0.76
+const KICK_SPEED := 4.5
 const MAX_PUNCH := 20.0
 const FOV_CAP := 88.0
 const FOV_REST := 65.0
@@ -659,9 +662,24 @@ func punch_fov(amount: float, time: float) -> void:
 
 func kick(direction: Vector3, amount: float) -> void:
 	var impulse := direction.normalized() * amount * _comfort_scale() if direction.length_squared() > 0.0001 else Vector3.ZERO
-	_kick += impulse
+	_kick = _kicks_together(_kick, impulse, KICK_MOST)
 	if float(FEEL_PRESETS[feel_mode]["kick_spring"]) > 0.0:
-		_kick_vel += impulse * 4.5
+		_kick_vel = _kicks_together(_kick_vel, impulse * KICK_SPEED, KICK_MOST * KICK_SPEED)
+
+
+# Two kicks at once. The stronger one is felt whole, and the weaker adds only what is left up to `most`.
+static func _kicks_together(running: Vector3, new: Vector3, most: float) -> Vector3:
+	if (running + new).length() <= most:
+		return running + new
+	var strong := new if new.length() >= running.length() else running
+	var weak := running + new - strong
+	var spare := most * most - strong.length_squared()
+	if spare <= 0.0:
+		return strong
+	# How much of the weaker one fits: the length of strong + weak * share is just `most`.
+	var a := weak.length_squared()
+	var b := strong.dot(weak)
+	return strong + weak * ((sqrt(b * b + a * spare) - b) / a)
 
 
 func shake(amount: float, time := 0.4) -> void:
