@@ -16,6 +16,8 @@ func _initialize() -> void:
 		_entrance(hz)
 		_pressure(hz)
 		_help(hz)
+		_reverse(hz)
+		_stamp(hz)
 	_tracks()
 	quit(t.verdict())
 
@@ -137,16 +139,16 @@ func _entrance(hz: int) -> void:
 				if i == hz and track > 0.0:
 					p.change(null)
 				elapsed += dt
-				p.step_jet(dt, 2 if track > 0.0 else 1, start + v * elapsed, v, false)
+				p.step_strike(dt, 2 if track > 0.0 else 1, start + v * elapsed, v, false)
 				if p.warning > 0.0:
 					break
 			t.check("wait two seconds before the first mark", elapsed >= 2.0 - 0.00001 and elapsed <= 2.0 + dt + 0.00001)
-			t.check("whole first mark clear of the entry", absf((p.jet - start).dot(side)) >= 23.99)
+			t.check("whole first mark clear of the entry", absf((p.strike - start).dot(side)) >= 23.99)
 			t.near("mark runs across the entry direction", p.heading.dot(forward), 0.0, 0.001)
 			var hit := false
 			for i in hz * 2:
 				elapsed += dt
-				hit = p.step_jet(dt, 1, start + v * elapsed, v, false) or hit
+				hit = p.step_strike(dt, 1, start + v * elapsed, v, false) or hit
 				if p.spray > 0.0:
 					break
 			t.check("straight arrival clears the first blast", not hit and p.spray > 0.0)
@@ -160,19 +162,19 @@ func _pressure(hz: int) -> void:
 			var v := Vector3.RIGHT * float(speed)
 			var at := Vector3(28.0, 1, 0) - v * Pressure.WARN
 			for i in hz:
-				p.step_jet(dt, 2, at, v, false)
+				p.step_strike(dt, 2, at, v, false)
 				if p.warning > 0.0:
 					break
 			t.check("jet warns at least 0.9 s", p.warning >= 0.9)
 			var hit := false
-			var stop := p.jet + Vector3.UP
+			var stop := p.strike + Vector3.UP
 			match dodge:
 				"jump": stop.y += 3.0
 				"brake": stop = at
 				"turn": stop.z += 9.0
 				"from centre": stop += Vector3.RIGHT * 14.0 * Pressure.WARN
 			for i in hz * 2:
-				hit = p.step_jet(dt, 2, stop, v, false) or hit
+				hit = p.step_strike(dt, 2, stop, v, false) or hit
 				if p.spray > 0.0:
 					break
 			t.eq("%d Hz %d m/s %s" % [hz, speed, dodge], hit, dodge == "straight")
@@ -186,7 +188,7 @@ func _pressure(hz: int) -> void:
 		var first_jet := INF
 		var first := 0.0
 		for i in hz * 6:
-			p.step_jet(1.0 / hz, 3, Vector3.ZERO, Vector3.ZERO, false)
+			p.step_strike(1.0 / hz, 3, Vector3.ZERO, Vector3.ZERO, false)
 			if p.warning > 0.0:
 				first_jet = minf(first_jet, float(i + 1) / hz)
 			var beat := p.step_surge(1.0 / hz, Vector3(point.x, 1, point.y), Vector3.ZERO)
@@ -201,3 +203,51 @@ func _pressure(hz: int) -> void:
 			t.near("rise then half a second to escape", first, 2.0, 1.01 / hz)
 			t.eq("three burns, then a dry crossing", beats, [Pressure.Wash.LOW, Pressure.Wash.LOW, Pressure.Wash.LOW])
 			t.check("floor dries between pulses", not p.flooded())
+
+
+func _reverse(hz: int) -> void:
+	var s := Swing.new()
+	var dt := 1.0 / hz
+	_turn(s, hz, 24.0, 1.7)
+	s.step(dt, Vector2.ZERO, Vector2.ZERO, false, 0.0, true)
+	s.advance()
+	t.eq("arrows reverse the first spin", s.turn, -1.0)
+	_turn(s, hz, 24.0, 1.4)
+	t.near("handle lifted during reversal", s.answer_height(), 9.0, 0.03)
+	_turn(s, hz, 24.0, 1.8)
+	t.eq("old direction no longer winds", s.lift, 0.0)
+	s.step(dt, Vector2.ZERO, Vector2.ZERO, false, 0.0, false)
+	for i in hz:
+		var ray := Vector2.RIGHT.rotated(-i * dt)
+		s.step(dt, ray * 24.0, -ray.orthogonal() * 24.0, true, 0.0, false)
+	t.near("opposite arc winds the bell", s.lift, 2.0 / PI, 0.02)
+	s.advance()
+	t.eq("either way on the last crest", s.turn, 0.0)
+	t.eq("crest before the final hook", s.return_left, Pressure.RISE + Pressure.FLOOD)
+	_turn(s, hz, 24.0, 4.4)
+	t.eq("first boil keeps the handle up", s.lift, 0.0)
+	_turn(s, hz, 24.0, 0.7)
+	t.check("first dry crossing gives back the handle", s.lift > 0.25)
+
+
+func _stamp(hz: int) -> void:
+	var dt := 1.0 / hz
+	for dodge in [false, true]:
+		var p := Pressure.new()
+		var v := Vector3.RIGHT * 18.0
+		var at := Vector3(-8.0, 1.0, 11.0)
+		p.approach(at, v)
+		for i in 6 * hz:
+			p.step_strike(dt, 1, at, v, false)
+			if p.warning > 0.0 and p.stamp:
+				break
+		t.check("a round warning follows the jet", p.stamp and p.warning >= 1.0)
+		var predicted := at + v * Pressure.WARN
+		t.near("stamp leads the rider", p.strike.distance_to(predicted - Vector3.UP), 0.0)
+		var hit := false
+		for i in 2 * hz:
+			var path := predicted + Vector3.BACK * (9.0 if dodge else 0.0)
+			hit = p.step_strike(dt, 1, path, v, false) or hit
+			if p.spray > 0.0:
+				break
+		t.eq("turn out of the marked circle", hit, not dodge)

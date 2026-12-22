@@ -3,6 +3,7 @@ extends RefCounted
 const WARN := 1.05
 const LENGTH := 16.0
 const WIDTH := 12.0
+const STAMP_RADIUS := 7.0
 const WALL := 30.0
 const RISE := 1.5
 const FLOOD := 3.0
@@ -11,7 +12,8 @@ const HotFloor := preload("res://src/combat/hot_floor.gd")
 enum Wash { CLEAR, LOW, HIGH }
 
 var origin := Vector3.ZERO
-var jet := Vector3.ZERO
+var strike := Vector3.ZERO
+var stamp := false
 var heading := Vector3.ZERO
 var warning := 0.0
 var spray := 0.0
@@ -45,14 +47,16 @@ func change(next_surge) -> void:
 	surge = next_surge
 
 
-func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) -> bool:
+func step_strike(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) -> bool:
 	spray = maxf(0.0, spray - dt)
 	if warning > 0.0:
 		warning = maxf(0.0, warning - dt)
 		if warning > 0.0:
 			return false
 		spray = 0.32
-		var offset := ball - jet
+		var offset := ball - strike
+		if stamp:
+			return Vector2(offset.x, offset.z).length() <= STAMP_RADIUS and absf(offset.y) < 2.5
 		return absf(offset.dot(heading)) <= LENGTH * 0.5 and absf(offset.cross(heading).y) <= WIDTH * 0.5 \
 				and absf(offset.y) < 2.5
 	# Once the pipe breaks the surge owns the wet floor. Give the
@@ -62,20 +66,24 @@ func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) 
 	_cool -= dt
 	if _cool <= 0.0:
 		_count += 1
+		# The broken pipe vents through the floor. Mark the predicted
+		# landing once, then leave it there for the rider to dodge.
+		stamp = _opening.is_zero_approx() and _count % 4 != 1
 		var aim := ball - origin
 		if not _opening.is_zero_approx():
 			aim = _opening
 			_opening = Vector3.ZERO
-		elif phase >= 2 and _count % 3 != 0:
+		elif stamp or phase >= 2:
 			if swinging:
+				aim.y = 0.0
 				var radius := maxf(aim.length(), 6.0)
 				var spin := aim.cross(v).y / (radius * radius)
-				aim = aim.rotated(Vector3.UP, spin * WARN).limit_length(12.0)
+				aim = aim.rotated(Vector3.UP, spin * WARN).limit_length(16.0)
 			else:
 				aim += v * WARN
 		aim.y = 0.0
 		heading = aim.normalized() if aim.length() > 0.1 else Vector3.RIGHT
-		jet = origin + heading * clampf(aim.length(), 8.0, 30.0)
+		strike = origin + (aim.limit_length(33.0) if stamp else heading * clampf(aim.length(), 8.0, 30.0))
 		warning = WARN
 		_cool = 1.4 if phase != 2 else 1.05
 	return false

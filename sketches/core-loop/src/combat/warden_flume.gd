@@ -59,6 +59,8 @@ func install(w) -> void:
 		if child is CollisionShape3D:
 			child.disabled = true
 	w.fit_camera_shell()
+	if w.fleet != null and is_instance_valid(w.fleet.ctx.camera):
+		w.fleet.ctx.camera.frame_above_ball(w)
 
 
 func bind_pump(view) -> void:
@@ -71,7 +73,7 @@ func line_fuse() -> Swing:
 
 func grip_point() -> Vector3:
 	var reach := sin(PI * swing.help_left / 2.0)
-	return pressure.origin + Vector3.UP * (6.0 + swing.lift * 4.0 - reach * 2.5) + _help_dir * reach * 7.0
+	return pressure.origin + Vector3.UP * (6.0 + swing.answer_height() + swing.lift * 4.0 - reach * 2.5) + _help_dir * reach * 7.0
 
 
 func core_point() -> Vector3:
@@ -120,6 +122,9 @@ func step(w, dt: float) -> void:
 			posture.passing = false
 		return
 	var attached := _line_on(w)
+	if not swing.hooked and swing.return_left > 0.0 and attached:
+		pilot.cut_line("out_of_reach")
+		attached = false
 	if swing.phase == 3 and not swing.hooked:
 		_bank_reach = offset.length() >= (Swing.TROUGH if _bank_reach else Swing.TROUGH + 1.0)
 		if attached and not _bank_reach:
@@ -128,9 +133,13 @@ func step(w, dt: float) -> void:
 	if attached and not swing.hooked:
 		_log(w, "hook")
 	var gap: float = pilot.kit.rope - ball.distance_to(grip_point())
+	var returning := swing.return_left > 0.0
 	var letting_go := _released
 	var beat := swing.step(dt, offset, Vector2(v.x, v.z), attached, gap, _released)
 	_released = false
+	if returning and swing.return_left <= 0.0:
+		w.set_harpoon_anchor(true)
+		_cue(w, "offer")
 	match beat:
 		Swing.Beat.HELPING:
 			_help_dir = Vector3(rel.x, 0, rel.z).normalized()
@@ -154,10 +163,16 @@ func step(w, dt: float) -> void:
 func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 	var pilot = w.fleet.ctx.player
 	var before := pressure.warning
-	if pressure.step_jet(dt, swing.phase, ball, v, swing.hooked):
-		_hurt(w, "jet", pressure.heading * 9.0 + Vector3.UP * 3.0)
+	var spray := pressure.spray
+	if pressure.step_strike(dt, swing.phase, ball, v, swing.hooked):
+		if pressure.stamp:
+			_hurt(w, "stamp", Vector3.UP * 7.0)
+		else:
+			_hurt(w, "jet", pressure.heading * 9.0 + Vector3.UP * 3.0)
 	if before == 0.0 and pressure.warning > 0.0:
-		_cue(w, "jet")
+		_cue(w, "stamp" if pressure.stamp else "jet")
+	if pressure.stamp and spray <= 0.0 and pressure.spray > 0.0:
+		_cue(w, "burst")
 	var warning: bool = pressure.surge != null and pressure.surge.elapsed == 0.0
 	var wash := pressure.step_surge(dt, ball, v)
 	if warning:
@@ -228,6 +243,7 @@ func on_chunk_lost(w, left: int) -> void:
 		_view.break_span(swing.phase, dropped, w.world_root)
 	if left > 0:
 		swing.advance()
+		w.set_harpoon_anchor(false)
 		pressure.change(activities.pump_loop(pressure.origin) if swing.phase == 3 else null)
 
 
@@ -282,9 +298,13 @@ func plate_reading(warden) -> Dictionary:
 func plate_targets(warden) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _is_flume(warden):
-		if swing.phase == 3 and not _bank_reach and not warden.staggered() and not swing.hooked:
-			var outward: Vector3 = warden.target.shown_position() - pressure.origin
-			outward.y = 0.0
+		var outward: Vector3 = warden.target.shown_position() - pressure.origin
+		outward.y = 0.0
+		if swing.phase == 2 and swing.return_left > 0.0 and not warden.staggered():
+			var next := outward.normalized().rotated(Vector3.UP, -swing.turn * 0.8)
+			out.append({"at": pressure.origin + next * Pressure.WALL, "what": "bank"})
+			return out
+		if swing.phase == 3 and (not _bank_reach or swing.return_left > 0.0) and not warden.staggered() and not swing.hooked:
 			out.append({"at": pressure.origin + outward.normalized() * Pressure.WALL, "what": "bank"})
 			return out
 		var what := "core" if warden.staggered() else "shoot" if _line_on(warden) else "latch"

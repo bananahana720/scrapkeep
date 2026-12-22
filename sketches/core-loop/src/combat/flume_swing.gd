@@ -10,10 +10,15 @@ const TROUGH := 23.0
 const RIM := 37.0
 const RAM_RADIUS := 5.0
 const HELP := 20.0
+const REVERSE := 2.8
+const CREST := 4.5
 
 enum Beat { NONE, OPEN, EARLY, VENT, RAM, HELPING }
 
 var phase := 1
+var turn := 0.0
+var return_left := 0.0
+var _last_spin := 0.0
 var lift := 0.0
 var taut := false
 var hooked := false
@@ -40,8 +45,18 @@ func minimum_radius() -> float:
 	return [0.0, BANK, TROUGH][phase - 1]
 
 
+func answer_height() -> float:
+	if phase == 1:
+		return 0.0
+	var duration := REVERSE if phase == 2 else CREST
+	return 9.0 * sin(PI * return_left / duration)
+
+
 func advance() -> void:
 	phase += 1
+	turn = -_last_spin if phase == 2 else 0.0
+	return_left = REVERSE if phase == 2 else CREST
+	help_left = 0.0
 	lift = 0.0
 	_banked = false
 	_wait = 0.0
@@ -63,6 +78,7 @@ func ready() -> bool:
 
 
 func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: float, released: bool) -> Beat:
+	return_left = maxf(0.0, return_left - dt)
 	help_left = maxf(0.0, help_left - dt)
 	var radius := offset.length()
 	if not attached:
@@ -97,10 +113,13 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 	if radius >= minimum_radius() and radius <= RIM:
 		_caught = true
 	# Once caught, follow the tightening spiral all the way in.
-	var across := absf(motion.cross(offset.normalized()))
-	taut = _caught and gap <= SLACK and across >= MIN_ACROSS and radius > 3.0
+	var spin := offset.normalized().cross(motion)
+	var across := absf(spin)
+	var winds := turn == 0.0 or signf(spin) == turn
+	taut = _caught and gap <= SLACK and across >= MIN_ACROSS and radius > 3.0 and winds and return_left <= 0.0
 	var paid := 0.0
 	if taut:
+		_last_spin = signf(spin)
 		paid = minf(absf(_previous.angle_to(offset)), across * dt / radius * 1.5)
 		paid = minf(paid, dt * PI)
 	if ready():
