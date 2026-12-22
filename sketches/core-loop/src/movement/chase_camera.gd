@@ -926,7 +926,7 @@ func frame_pod(floor_at := Callable(), cut_rock := Callable(), previous := Vecto
 			_lens_lags = _lens_lags or way != _lens_way
 			_follow_lens(ball, floor_at, way)
 		if not _in_rock:
-			cam.global_position = _over_ground(cam.global_position, ball, floor_at)
+			cam.global_position = _over_ground(cam.global_position, ball, floor_at) if floor_at.is_valid() else _over_slab(cam.global_position, ball)
 		var over := _over(cam.global_position, floor_at)
 		_lens_low = over < CAM_FLOOR_CLEARANCE - 0.01
 		_in_rock = over < 0.0 or _in_rock and _lens_low
@@ -995,7 +995,8 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 		return
 	var frame := yaw_basis() if way == LensWay.LAND else cam.global_basis
 	var last := _land_eye if way == LensWay.LAND else _room_eye
-	var at := cam.global_position
+	# In an arena a ramp's top is part of the way too, or the lens would be on it in one picture.
+	var at := cam.global_position if floor_at.is_valid() else _over_ground(cam.global_position, ball, floor_at)
 	var goal := frame.inverse() * (at - ball)
 	var most := FOLLOW_PACE * _picture_step()
 	if way == LensWay.FREE and not _lens_lags:
@@ -1003,6 +1004,7 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 	_lens_lags = last.is_finite() and last.distance_to(goal) > most
 	# A place in the ground is left the same way whether the lens lags or not, or it would hop between the two.
 	if not _lens_lags and (way != LensWay.LAND or at.y >= _ground_under(at, ball, floor_at) + CAM_FLOOR_CLEARANCE):
+		cam.global_position = at
 		return
 	# A wall the ball rolls towards pushes the lens before it. The lens goes on to its place with the pace that leaves.
 	var stay := ball + frame * (last if last.is_finite() else goal)
@@ -1013,6 +1015,14 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 	var next := _out_of_ground(pushed.move_toward(at, left * _picture_step()), ball, floor_at)
 	# In the rock of a wall the ball is seen through it, and nothing stands in the way.
 	cam.global_position = next if _over(next, floor_at) < 0.0 or _over(at, floor_at) < 0.0 else _slide(next, at, ball, floor_at)
+	if not floor_at.is_valid():
+		cam.global_position = _no_farther(stay, cam.global_position)
+
+
+# In an arena the next place that sees the ball can lie metres off, past a ramp or a beam. The lens goes there and
+# never jumps.
+func _no_farther(stay: Vector3, to: Vector3) -> Vector3:
+	return stay.move_toward(to, PUSH_PACE * _picture_step())
 
 
 func _over(at: Vector3, floor_at: Callable) -> float:
@@ -1068,6 +1078,11 @@ func _over_ground(at: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
 	if floor_at.is_valid() and float(floor_at.call(ball.x, ball.z)) < ball.y:
 		low = maxf(low, _ground_under(at, ball, floor_at))
 	return Vector3(at.x, maxf(at.y, low + CAM_FLOOR_CLEARANCE), at.z)
+
+
+# `at`, lifted over the built floor the ball is on or above. What stands higher is a ramp, and the lens glides up it.
+func _over_slab(at: Vector3, ball: Vector3) -> Vector3:
+	return Vector3(at.x, maxf(at.y, minf(_slab(at, ball), ball.y - ROOM_BALL_R) + CAM_FLOOR_CLEARANCE), at.z)
 
 
 # Opens the picture as far as the ball's lower edge asks for. It starts early and opens slower than the
