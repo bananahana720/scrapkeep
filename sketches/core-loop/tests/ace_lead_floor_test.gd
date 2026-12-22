@@ -124,9 +124,11 @@ func _through_the_break() -> void:
 	var entered_home := _pump_until(audio, func() -> bool: return ace.section == "home", phrase * 4)
 	t.check("the walk home keeps it whole", entered_home and ace.parameter_gain("other") == 1.0 and _lead(ace) > shelf,
 		"section %s, lead gain %.2f, live lead target %.3f" % [ace.section, ace.parameter_gain("other"), _lead(ace)])
-	var back := _pump_until(audio, func() -> bool: return ace.mode == "level" and ace.section in ["calm", "travel"], phrase * 6)
+	var back := _pump_until(audio, func() -> bool: return audio.ace.mode == "level" and audio.ace.section in ["calm", "travel"], phrase * 6)
 	# Two phrases on the shelf: the engine's commits still carry the release and must not land.
 	_pump(audio, phrase * 2 + 1)
+	# The exploration pack can take over after the home section releases.
+	ace = audio.ace
 	t.check("back on the shelf the lead stays", back and engine.parameter_committed_released and not ace.parameter_released and ace.parameter_gain("other") >= Ace.LEAD_FLOOR - 0.001 and _lead(ace) > 0.0,
 		"mode %s, section %s, released %s, lead gain %.2f, live lead target %.3f" % [ace.mode, ace.section, ace.parameter_released, ace.parameter_gain("other"), _lead(ace)])
 	# A tune moment, a find or a shop restarts the level's band from the engine's committed state.

@@ -27,6 +27,7 @@ var reach_m := 0.0
 var time_of_day := ""
 var rescue_sites: Array = []
 var survival_sites: Array = []
+var ring_spots: Array = []
 var approach := {}
 var _ride_lines = null
 
@@ -181,6 +182,10 @@ func _fill() -> void:
 	survival_sites = []
 	for row in park.get("survival_rows", []):
 		survival_sites.append({"row": row["id"], "form": row["form"], "at": _v2(row["at"])})
+
+	ring_spots = []
+	for row in park.get("ring_rows", []):
+		ring_spots.append({"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))})
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 

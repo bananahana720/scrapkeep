@@ -653,7 +653,8 @@ func ensure_built() -> void:
 	for feature in FEATURES:
 		feature.attach(self)
 	var trial := root.get_node("CampTrial")
-	trial.lap_started.connect(_lap_bell)
+	trial.lap_started.connect(_lap_bell.bind("lap_started"))
+	trial.lap_finished.connect(_lap_bell.bind("lap_finished"))
 	trial.active_changed.connect(_camp_activity.bind("movement_course"))
 	trial.lap_finished.connect(func(): game.events.activity_done.emit("movement_course", socket("camp_trial_track", "start").origin))
 	var ring := root.get_node_or_null("CampRing")
@@ -667,10 +668,10 @@ func _camp_activity(active: bool, id: String) -> void:
 		audio.camp_activity(id, active)
 
 
-func _lap_bell() -> void:
+func _lap_bell(kind: String) -> void:
 	var audio = game.audio()
 	if audio != null:
-		audio.play_at("lap_started", socket("camp_trial_track", "start").origin)
+		audio.play_at(kind, socket("camp_trial_track", "start").origin)
 
 
 func to_global_spawn() -> Vector3:
