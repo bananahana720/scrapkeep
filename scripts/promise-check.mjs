@@ -182,6 +182,7 @@ const PARK_TABLE_ALIASES = {
   wear_rows: ["wear_rows"],
   cable_rows: ["cable_rows"],
   district_rows: ["district_rows", "DistrictGrade"],
+  pipe_rows: ["pipe_rows", "PipeWorks", "PipeSweep", "GantryCrane", "pipe_works", "gantry_crane", "pipe_sweep"],
   approach: ["approach", "far_card"],
 };
 const CORE_ROW_TABLES = {
