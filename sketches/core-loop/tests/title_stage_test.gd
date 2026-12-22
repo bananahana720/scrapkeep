@@ -55,6 +55,7 @@ func _run() -> void:
 		func(view): return view.is_visible_in_tree() and view.layers != 0 and view.mesh is PrimitiveMesh and not display.camp.is_ancestor_of(view))
 	_t.eq("no guest is a stand-in shape", built.map(func(view): return String(view.name)), [])
 	_check_view(display)
+	_only_who_is_home(game, display)
 	for pilot in ["SableShell", "RivetShell", "KestShell"]:
 		var shell: Node = display.stage.get_node_or_null(pilot)
 		_t.check(pilot + " has real core, pod and seated pilot", shell != null and shell.find_child("Core", true, false) != null
@@ -127,6 +128,18 @@ func _run() -> void:
 	root.disable_3d = was_disabled
 	await process_frame
 	quit(_t.verdict())
+
+
+# On a fresh save the player's ball is the only one. Everybody freed has theirs in the yard from then on.
+func _only_who_is_home(game: Node, display: Node) -> void:
+	var standing := func() -> Array: return display.PILOTS.map(func(row): return String(row.name)).filter(func(label): return display.stage.get_node(label).visible)
+	_t.eq("a fresh save shows one ball", standing.call(), ["SableShell"])
+	game.ctx.profile.unlock_pilot("runner_gunner")
+	game.flow.press_start()
+	game.flow.show_title()
+	_t.eq("a freed pilot stands in the yard", standing.call(), ["SableShell", "RivetShell"])
+	game.ctx.profile.unlock_pilot("demolitions_caster")
+	display.cast_hero()
 
 
 func _check_grip(display: Node) -> void:
@@ -203,8 +216,16 @@ func _on_ground(display: Node, shell: Node3D) -> void:
 	var at: Vector2 = Vector2(seen.x, -seen.y) / -seen.z / camp.half_view * 0.5 + Vector2(0.5, 0.5)
 	if not _t.check(String(shell.name) + " stands in the picture", Rect2(0, 0, 1, 1).has_point(at), str(at)):
 		return
-	var pack := reach.get_pixelv(Vector2i(at * Vector2(reach.get_size())))
-	var far := pow(2.0, (pack.r * 255.0 + pack.g) / 255.0 * 13.0) - 1.0
+	# Something nearer, like the table, may hide the foot itself: then the ground shows beside it at the same height.
+	var wide: float = 1.5 * camp.BALL_R / -seen.z / camp.half_view.x * 0.5
+	var far := INF
+	for k in range(-10, 11):
+		var pack := reach.get_pixelv(Vector2i(Vector2(clampf(at.x + wide * k / 10.0, 0.0, 0.999), at.y) * Vector2(reach.get_size())))
+		var there := pow(2.0, (pack.r * 255.0 + pack.g) / 255.0 * 13.0) - 1.0
+		if k == 0:
+			_t.check(String(shell.name) + " has nothing but ground behind its foot", there < seen.length() * 1.06 + 0.6, "%.1f" % there)
+		if absf(there - seen.length()) < absf(far - seen.length()):
+			far = there
 	_t.near(String(shell.name) + " rests on the ground in the picture", far, seen.length(), 0.6 + seen.length() * 0.06)
 
 

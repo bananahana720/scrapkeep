@@ -606,11 +606,12 @@ func looking() -> bool:
 	return _look_dragging or _look_idle < LOOK_HOLD
 
 
+# The balls in the yard, the cradle's among them.
 func _balls() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for row in PILOTS:
 		var holder: Node3D = stage.get_node_or_null(String(row.name))
-		if holder != null:
+		if holder != null and holder.visible:
 			out.append(holder)
 	var spare: Node3D = stage.get_node_or_null("HeroShell")
 	if spare != null:
@@ -839,7 +840,9 @@ func cast_hero(id := "") -> void:
 			continue
 		if row_pilot.id == id:
 			_hero = holder
+			holder.show()
 			continue
+		holder.visible = _is_home(String(row_pilot.id))
 		holder.position = camp.parked(crew) + Vector3.UP * SEAT_UP
 		holder.set_meta(&"turn", 0.6 if crew != 1 else -0.7)
 		crew += 1
@@ -858,6 +861,12 @@ func cast_hero(id := "") -> void:
 	_seat_ball()
 	_turn_crew()
 	_shade()
+
+
+# Whoever is not freed yet is not in the yard either.
+func _is_home(id: String) -> bool:
+	var root = _ctx.root if _ctx != null else null
+	return root == null or not root.has_method("pilot_unlocked") or root.pilot_unlocked(ClassDef.by_id(id))
 
 
 func _turn_crew() -> void:

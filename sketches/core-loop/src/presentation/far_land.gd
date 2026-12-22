@@ -291,6 +291,11 @@ func _exit_tree() -> void:
 	elif not _bundle.is_empty():
 		BackgroundLoads.drop(_bundle)
 	_bundle = ""
+	# Guests that never came in belong to nobody else.
+	for view in _guests:
+		if is_instance_valid(view) and view.get_parent() == null:
+			view.free()
+	_guests = []
 
 
 # The far land takes the park's own sun, sky and fog, so weather and districts reach it too.

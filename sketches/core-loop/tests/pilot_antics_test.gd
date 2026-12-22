@@ -40,6 +40,9 @@ func _run() -> void:
 	await process_frame
 	await physics_frame
 	var display = game.presentation.title_stage
+	for freed in display.PILOTS:
+		game.ctx.profile.unlock_pilot(freed.id)
+	display.cast_hero()
 	var bodies := _bodies(root)
 	await _openings(display)
 	await _deck(game, display)
