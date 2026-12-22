@@ -26,6 +26,7 @@ const WARY_M := 1.2
 const TURN_RATE := 5.0
 # Beside means beside in the picture: they go by the way the camera looks, as long as the ball goes roughly there too.
 const LOOK_MOST := 0.8
+const BACK_FROM := 1.9
 const WALL_UP_M := 2.0
 const WALL_SOON_S := 0.35
 # To the other side they go over the ball, one after the other, high enough to clear it.
@@ -40,6 +41,7 @@ const SPRINT := 3
 const STOP_MPS := 1.5
 const STOP_S := 0.9
 const RING_M := 2.5
+const RING_FROM_M := 6.0
 const PERCH_S := Vector2(1.5, 2.6)
 const BRAKE_LOSS := 7.0
 # How far past a braking ball they slide. Further on nobody could tell what they are.
@@ -234,7 +236,9 @@ func _follow_ball(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, l
 	if pace > STOP_MPS:
 		var to := level
 		if look.length() > 0.1:
-			to = level.rotated(Vector3.UP, clampf(level.signed_angle_to(look, Vector3.UP), -LOOK_MOST, LOOK_MOST))
+			var off := level.signed_angle_to(look, Vector3.UP)
+			# A ball that rolls towards the camera, thrown back by a hit: the picture has not turned, so neither do they.
+			to = look if absf(off) > BACK_FROM else level.rotated(Vector3.UP, clampf(off, -LOOK_MOST, LOOK_MOST))
 		var turn := _way.signed_angle_to(to, Vector3.UP)
 		_way = _way.rotated(Vector3.UP, turn * (1.0 - exp(-TURN_RATE * dt))).normalized()
 	_was_fast = maxf(pace, _was_fast - 9.0 * dt)
@@ -414,6 +418,7 @@ func _step_tin(tin: Tin, dt: float, ball: Vector3, velocity: Vector3) -> void:
 				tin.wait = _rng.randf_range(0.0, 0.5)
 		SCATTERED:
 			_fly(tin, dt)
+			_stay_near(tin, dt, velocity)
 			if (tin.landed and tin.t > tin.wait) or tin.t > SCATTER_S or (tin.t > 0.45 and absf((tin.pos - _foot).dot(_across())) > SCATTER_FAR_M):
 				tin.spin_v = Vector3.ZERO
 				_start(tin, 0.0)
@@ -421,6 +426,8 @@ func _step_tin(tin: Tin, dt: float, ball: Vector3, velocity: Vector3) -> void:
 			_overrun(tin, dt, ball, velocity)
 		KNOCKED:
 			_knocked(tin, dt)
+			if tin.along:
+				_stay_near(tin, dt, velocity)
 		RING:
 			_ring(tin, dt, ball, pace)
 		PERCHED:
@@ -498,7 +505,7 @@ func _join(tin: Tin, dt: float, velocity: Vector3) -> void:
 		return
 	if tin.wait > 0.0:
 		return
-	if _still > STOP_S:
+	if _still > STOP_S and _flat(tin.pos - _foot).length() < RING_FROM_M:
 		_turn_to(tin, RING)
 		return
 	var ahead := -to.dot(_way)
@@ -610,16 +617,28 @@ func _out_of_line(at: Vector3) -> bool:
 	return true
 
 
+# However it got ahead of the ball, it comes to rest no further on than past. Returns how fast it still slides.
+func _slow_down(tin: Tin, dt: float, velocity: Vector3, past: float, least_drag: float) -> float:
+	var with := _way * maxf(0.0, velocity.dot(_way))
+	var slide := _flat(tin.vel) - with
+	var left := maxf(past - (tin.pos - _foot).dot(_way), 0.3)
+	var drag := clampf(slide.length_squared() / (2.0 * left), least_drag, SLIDE_DRAG.y)
+	slide = slide.move_toward(Vector3.ZERO, drag * dt)
+	tin.vel = Vector3(slide.x + with.x, tin.vel.y, slide.z + with.z)
+	return slide.length()
+
+
+# Only what carries it away from the ball: on its way back it is as fast as it likes.
+func _stay_near(tin: Tin, dt: float, velocity: Vector3) -> void:
+	var ahead := (tin.pos - _foot).dot(_way)
+	if ahead > 0.0 and (_flat(tin.vel) - _way * maxf(0.0, velocity.dot(_way))).dot(_way) > 0.0:
+		_slow_down(tin, dt, velocity, PAST_M.y, 0.0)
+
+
 # The ball braked and they did not. They slide past, turn round and look at it.
 func _overrun(tin: Tin, dt: float, ball: Vector3, velocity: Vector3) -> void:
 	_fly(tin, dt)
-	var with := _way * maxf(0.0, velocity.dot(_way))
-	var slide := _flat(tin.vel) - with
-	var left := maxf(tin.past - (tin.pos - _foot).dot(_way), 0.3)
-	var drag := clampf(slide.length_squared() / (2.0 * left), SLIDE_DRAG.x if tin.landed else 0.0, SLIDE_DRAG.y)
-	slide = slide.move_toward(Vector3.ZERO, drag * dt)
-	tin.vel = Vector3(slide.x + with.x, tin.vel.y, slide.z + with.z)
-	if slide.length() > 3.0:
+	if _slow_down(tin, dt, velocity, tin.past, SLIDE_DRAG.x if tin.landed else 0.0) > 3.0:
 		tin.wait = maxf(tin.wait, tin.t + LOOK_ROUND_S) if tin.t < 1.5 else tin.wait
 		return
 	var look := ball - tin.pos

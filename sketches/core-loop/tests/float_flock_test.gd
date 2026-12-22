@@ -29,6 +29,7 @@ func _initialize() -> void:
 	_hops_over_the_ball_in_a_canal()
 	_overruns_a_ball_that_brakes()
 	_overruns_a_ball_that_is_thrown_back()
+	_keeps_its_side_when_the_ball_rolls_back()
 	_works_to_keep_up()
 	_keeps_off_marks_and_out_of_the_line()
 	_changes_sides_at_a_wall()
@@ -53,7 +54,7 @@ func _flock(rows := ROWS, group := 7) -> FloatFlock:
 	return flock
 
 
-func _roll(flock: FloatFlock, seconds: float, hz: int, pace: float, each := Callable(), enemies := PackedVector3Array(), marked := Callable()) -> void:
+func _roll(flock: FloatFlock, seconds: float, hz: int, pace: float, each := Callable(), enemies := PackedVector3Array(), marked := Callable(), look := Vector3.ZERO) -> void:
 	var dt := 1.0 / hz
 	for i in roundi(seconds * hz):
 		var grounded := _ball.y <= 1.0 and _fall <= 0.0
@@ -64,7 +65,7 @@ func _roll(flock: FloatFlock, seconds: float, hz: int, pace: float, each := Call
 			_ball.y = 1.0
 			_fall = 0.0
 			grounded = true
-		flock.step(dt, _ball, Vector3(0.0, _fall, pace), grounded, enemies, marked)
+		flock.step(dt, _ball, Vector3(0.0, _fall, pace), grounded, enemies, marked, look)
 		if each.is_valid():
 			each.call(i * dt)
 
@@ -234,14 +235,35 @@ func _scatters_and_returns_on_a_slope() -> void:
 		_t.check("slope %.2f: all are back within three seconds" % slope, back > 0.0 and back <= 3.0, "%.2f s" % back)
 
 
+# It rolls back towards the camera and sets off again. Also when something breaks right before it, so that they are
+# still flying apart. Three of them, all on one side.
 func _overruns_a_ball_that_is_thrown_back() -> void:
-	var flock := _flock()
-	_roll_until_beside(flock, 24.0)
-	var worst := [0.0]
-	var watch := _blind(flock, 60, worst)
-	_roll(flock, 1.0, 60, 2.0, watch)
-	_roll(flock, 1.0, 60, -5.0, watch)
-	_t.check("a ball that is thrown back: two are still in the picture", worst[0] == 0.0, "%.2f s without" % worst[0])
+	for smash_s: float in [-1.0, 0.1, 0.4, 0.8]:
+		var flock := _flock([{"id": "g", "at": [6.0, 0.0], "count": [3, 3]}], 3)
+		_roll_until_beside(flock, 24.0)
+		var worst := [0.0]
+		var watch := _blind(flock, 60, worst)
+		if smash_s >= 0.0:
+			flock.scare(_ball)
+			_roll(flock, smash_s, 60, 24.0, watch)
+		_roll(flock, 1.0, 60, 2.0, watch)
+		_roll(flock, 1.5, 60, -5.0, watch, PackedVector3Array(), Callable(), Vector3.BACK)
+		_roll(flock, 1.0, 60, 6.0, watch, PackedVector3Array(), Callable(), Vector3.BACK)
+		_roll(flock, 1.5, 60, 16.0, watch, PackedVector3Array(), Callable(), Vector3.BACK)
+		_t.check("thrown back, smash %.1f s before: two are still in the picture" % smash_s, worst[0] == 0.0, "%.2f s without" % worst[0])
+
+
+# The picture does not turn round with a ball that rolls back, so nobody changes sides for it.
+func _keeps_its_side_when_the_ball_rolls_back() -> void:
+	var flock := _flock([{"id": "g", "at": [6.0, 0.0], "count": [3, 3]}], 3)
+	_roll_until_beside(flock, 12.0)
+	var sides := flock.beside().map(func(tin) -> float: return signf(tin.pos.x - _ball.x))
+	var crossed := [0]
+	_roll(flock, 2.5, 60, -7.0, func(_at: float) -> void:
+		for i in flock.beside().size():
+			crossed[0] += int(signf(flock.beside()[i].pos.x - _ball.x) != sides[i]),
+		PackedVector3Array(), Callable(), Vector3.BACK)
+	_t.eq("nobody changes sides when the ball rolls back", crossed[0], 0)
 
 
 func _overruns_a_ball_that_brakes() -> void:
