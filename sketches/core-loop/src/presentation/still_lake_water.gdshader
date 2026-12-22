@@ -16,7 +16,7 @@ uniform vec4 lamp_place;
 uniform float lamp_high = 8.6;
 uniform float roof_gain = 1.6;
 // How bright the lamps lie on the waves round the ball, and how much lamplight a wave must meet before it shows them.
-uniform float stroke_gain = 0.5;
+uniform float stroke_gain = 0.75;
 uniform vec2 stroke_from = vec2(0.05, 0.16);
 
 varying vec3 place;

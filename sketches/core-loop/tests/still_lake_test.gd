@@ -156,10 +156,7 @@ func _edge() -> void:
 		t.check("it runs along the shore and nowhere else", points.size() > 1000 and off == 0, "%d of %d off" % [off, points.size()])
 		var banks := lake.get_node("Roof/Banks") as MeshInstance3D
 		t.check("the mirror has the banks, and no other eye", banks != null and banks.layers == StillLake.MIRROR_BIT)
-		if banks != null:
-			var corners: PackedVector3Array = banks.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-			t.check("a lid shuts them from above", Array(corners.slice(-6)).all(func(corner: Vector3) -> bool: return is_equal_approx(corner.y, banks.get_aabb().end.y)))
-		t.check("they stand all round behind the lake, higher than the roof", banks != null and banks.get_aabb().encloses(AABB(Vector3(-160, level + 1.0, 50), Vector3(330, 40, 230))))
+		t.check("they reach far behind the lake all round", banks != null and banks.get_aabb().encloses(AABB(Vector3(-160, level + 3.0, 50), Vector3(330, 0, 230))))
 	_drop(lake, ball)
 
 
@@ -185,9 +182,18 @@ func _cave() -> void:
 			part.scale = Vector3.ONE * (1.0 + i * 0.1)
 			part.position = at + Vector3(0, level + 0.9, 0)
 			cave.add_child(part)
+	# A mark on the ground beside it, and the sky, which the engine names wherever it is.
+	for sort: Array in [["Paint", Vector3(0, level + 0.8, 152), Vector3(9, 1, 9)], ["Sky", Vector3(0, level + 90.0, 150), Vector3(2, 2, 2)]]:
+		var part := MeshInstance3D.new()
+		part.name = sort[0]
+		part.mesh = BoxMesh.new()
+		part.position = sort[1]
+		part.scale = sort[2]
+		cave.add_child(part)
 	var eye := Camera3D.new()
 	cave.add_child(eye)
 	eye.position = Vector3(0, level + 5.0, 156)
+	eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	eye.current = true
 	lake.mirror_cave(cave)
 	await process_frame
@@ -216,6 +222,8 @@ func _cave() -> void:
 	lake._process(0.01)
 	ask.call()
 	t.check("and the room goes to the others when the eye goes there", stand.call("Far").has(cave.get_node("Far29")) and stand.call("Close").size() < close.size(), "%d close, %d far" % [stand.call("Close").size(), stand.call("Far").size()])
+	for label: String in ["Sky", "Paint"]:
+		t.check("%s is no part that stands in the water" % label.to_lower(), stand.call(label).is_empty())
 	t.check("the rock itself and the land above stay out of it", cave.get_node("Vault0_40").layers == 1 and cave.get_node("Land0_40").layers == 1)
 	cave.free()
 	_drop(lake, ball)

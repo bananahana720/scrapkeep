@@ -101,7 +101,7 @@ vec3 lake_stir(vec2 at, float pixel) {
 		float since = clock - way[0].z;
 		vec2 ahead = way_count > 1 ? way[0].xy - way[1].xy : off;
 		float front = dot(off / far, ahead / max(length(ahead), 0.01));
-		float strong = smoothstep(0.4, 9.0, way[0].w) * exp(-since * 1.3) * mix(0.35, 1.0, smoothstep(-0.7, 0.5, front));
+		float strong = smoothstep(0.4, 9.0, way[0].w) * exp(-since * 1.3) * mix(0.35, 1.0, smoothstep(-0.7, 0.5, front)) * (1.0 - calm);
 		float out_m = max(far - 1.0 - since * 2.6, 0.0);
 		float k = 6.2832 / (0.75 + 0.12 * far);
 		slope += off / far * sin(k * (far - since * 2.6)) * exp(-out_m / 3.6) * exp(-0.5 * k * k * pixel * pixel * 0.35) * 0.30 * strong;

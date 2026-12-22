@@ -6,10 +6,9 @@ extends RefCounted
 const CELL := 2.0
 const ROWS: Array[float] = [-0.2, 0.0, 0.15, 0.6, 1.5]
 const SPAN := 1.5
-# The banks' grid, how far they reach past the lake, and how high over them the wall of gloom behind and its lid rise.
+# The banks' grid and how far they reach past the lake.
 const BANK_CELL := 5.0
 const BANK_REACH := 200.0
-const BANK_WALL := 70.0
 
 
 static func read(height: Callable, box: Rect2, level: float, out: Dictionary) -> void:
@@ -37,20 +36,6 @@ static func _banks(height: Callable, box: Rect2) -> PackedVector3Array:
 			var k := j * wide + i
 			for n: int in [k, k + 1, k + wide, k + 1, k + wide + 1, k + wide]:
 				out.append(points[n])
-	var rim: Array[int] = []
-	rim.append_array(range(0, wide))
-	rim.append_array(range(2 * wide - 1, deep * wide, wide))
-	rim.append_array(range(deep * wide - 2, (deep - 1) * wide - 1, -1))
-	rim.append_array(range((deep - 2) * wide, -1, -wide))
-	var top: float = BANK_WALL + Array(points).reduce(func(most: float, point: Vector3) -> float: return maxf(most, point.y), -INF)
-	for i in range(1, rim.size()):
-		var a := points[rim[i - 1]] + Vector3.DOWN * BANK_WALL * 0.5
-		var b := points[rim[i]] + Vector3.DOWN * BANK_WALL * 0.5
-		var over_a := Vector3(a.x, top, a.z)
-		var over_b := Vector3(b.x, top, b.z)
-		out.append_array(PackedVector3Array([a, over_a, b, b, over_a, over_b]))
-	for k: int in [0, (deep - 1) * wide, wide - 1, wide - 1, (deep - 1) * wide, deep * wide - 1]:
-		out.append(Vector3(points[k].x, top, points[k].z))
 	return out
 
 

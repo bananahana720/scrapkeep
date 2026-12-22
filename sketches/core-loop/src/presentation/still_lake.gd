@@ -23,19 +23,21 @@ const NEAR_M := 90.0
 # How far past the lake its mirror still shows the cave. Farther rock only stands in the haze.
 const CAVE_M := 140.0
 # What of the cave stands in the water: its lit air as it is, its rock in a plain dress.
-# The pools of light under the lamps stay out: along the top of a bank they leave a row of bright dashes one pixel high.
 const LIT_AIR := ["SkylightShaft_*", "LightShafts"]
 const ROOF := {"BrokenArch": true, "PendantStone": true, "Vault*": false}
-const GLOOM := Color(0.016, 0.0135, 0.0135)
-const BALL_PART_M := 0.6
+# What the haze makes of rock far away, in linear light.
+const GLOOM := Color(0.022, 0.0185, 0.018)
+const BALL_PART_M := 1.0
 const STANDING_TALL_M := 0.8
 const STANDING_WIDE_M := 14.0
+# Marks painted on the ground are flatter than this share of their width.
+const STANDING_FLAT := 0.2
 const STANDING_BATCH_M := 3.0
 # What stands in the water is in the mirror while it rises this many of the mirror's pixels, the largest first, until
 # STANDING_ROOM surfaces are drawn. A part that is in counts for a little more, so none comes and goes at the border.
 const STANDING_PX := 6.0
 const STANDING_STAYS := 1.33
-const STANDING_ROOM := 20
+const STANDING_ROOM := 12
 const STANDING_A_FRAME := 6
 const MAP_PER_M := 2.0
 const BALL_R := 1.0
@@ -245,7 +247,7 @@ func _follow_ball(delta: float) -> void:
 	if wet:
 		_stir_at = flat
 		_since_step += delta
-		if speed > REST_MPS and speed < 7.0 and _since_step > 0.5:
+		if speed > REST_MPS and speed < 7.0 and _since_step > 0.5 and _calm_m == 0.0:
 			_since_step = 0.0
 			_ring(flat, 0.1 + 0.01 * speed, RING_STEP)
 	while not _way.is_empty() and (_way.size() > WAY_ROOM or _clock - _way[-1].z > WAKE_SECONDS + 0.5):
@@ -299,7 +301,9 @@ func _open_mirror() -> void:
 	_view = SubViewport.new()
 	_view.name = "Mirror"
 	_view.use_hdr_2d = true
-	_view.msaa_3d = Viewport.MSAA_2X
+	# The beams of the lamps read how far away the rock behind them is. Smoothed edges mix near and far rock into a
+	# place in between, and the beams light it up as a row of dashes.
+	_view.msaa_3d = Viewport.MSAA_DISABLED
 	_view.positional_shadow_atlas_size = 0
 	_view.gui_disable_input = true
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -310,7 +314,7 @@ func _open_mirror() -> void:
 	_eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var air := Environment.new()
 	air.background_mode = Environment.BG_COLOR
-	air.background_color = GLOOM
+	air.background_color = GLOOM.linear_to_srgb()
 	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	air.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	air.tonemap_exposure = 0.2
@@ -354,8 +358,7 @@ func _show_ball() -> void:
 # asked each frame, so no frame pays for all of them.
 func _show_standing() -> void:
 	if _asked.is_empty():
-		var water := AABB(Vector3(_box.position.x, _level, _box.position.y), Vector3(_box.size.x, 1.0, _box.size.y))
-		_ask_for(RenderingServer.instances_cull_aabb(water, get_world_3d().scenario))
+		_ask_for(RenderingServer.instances_cull_aabb(_wading_room(), get_world_3d().scenario))
 	for i in mini(STANDING_A_FRAME, _asked.size()):
 		_ask(_asked.pop_back())
 
@@ -365,6 +368,10 @@ func mirror_standing(ids: PackedInt64Array) -> void:
 	_ask_for(ids)
 	while not _asked.is_empty():
 		_ask(_asked.pop_back())
+
+
+func _wading_room() -> AABB:
+	return AABB(Vector3(_box.position.x, _level, _box.position.y), Vector3(_box.size.x, 1.0, _box.size.y))
 
 
 # What has left the water leaves the mirror.
@@ -394,7 +401,11 @@ func _ask(id: int) -> void:
 	if part == null or not part.layers & 1 or not (part is MeshInstance3D or part is MultiMeshInstance3D) or is_ancestor_of(part) or _player.is_ancestor_of(part):
 		return
 	var space: AABB = part.global_transform * part.get_aabb()
-	var single := part is MeshInstance3D and maxf(space.size.x, space.size.z) < STANDING_WIDE_M
+	# The engine names some parts wherever they are, the sky above the park among them.
+	if not space.intersects(_wading_room()):
+		return
+	var wide := maxf(space.size.x, space.size.z)
+	var single := part is MeshInstance3D and wide < STANDING_WIDE_M and space.size.y > wide * STANDING_FLAT
 	if space.end.y < _level + STANDING_TALL_M or space.position.y < _level - 3.0 or not (single or space.size.y < STANDING_BATCH_M):
 		return
 	var from := _eye.global_position
@@ -559,7 +570,6 @@ func _raise_posts(hooks: Array[Transform3D], notes: Array[Color]) -> void:
 
 # A strip of wet stone and a thin line of light along the water's edge.
 func _lay_shore() -> void:
-	# The banks shut the mirror in all round. Where nothing is drawn it can show a bright sky.
 	var banks := []
 	banks.resize(Mesh.ARRAY_MAX)
 	banks[Mesh.ARRAY_VERTEX] = _shore_strip["banks"]
