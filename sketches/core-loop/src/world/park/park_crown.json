@@ -2,7 +2,7 @@
  "schema": "scrapkeep-park/1",
  "map": "park_crown",
  "size_m": 1600,
- "air": {"sail": false, "net_y": 18.0, "throw_up": 84.0, "throw_out": 26.0},
+ "air": {"sail": false, "net_y": 18.0, "throw_up": 98.0, "throw_out": 26.0},
  "time_of_day": "dusk",
  "spawn": {
   "at": [
@@ -545,9 +545,9 @@
    ],
    "y": null,
    "size": [
-    320,
+    272,
     136,
-    320
+    272
    ],
    "yaw_deg": 0,
    "verb": "roll",
@@ -555,6 +555,7 @@
    "home": "",
    "recipe": "",
    "stamp": "butte",
+   "side_slope": 0.0,
    "hole": false,
    "budget": "landform",
    "routes": [],

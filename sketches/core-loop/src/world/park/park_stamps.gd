@@ -78,6 +78,9 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			return 0.0
 		match f["stamp"]:
 			"butte":
+				# A floating deck ends at the lip. The catch net takes the drop.
+				if f.get("side_slope", 0.25) == 0.0:
+					return h
 				return h * clampf((1.0 - r) / 0.15, 0.0, 1.0)
 			"spire":
 				return h * smoothstep(1.0, 0.4, r)

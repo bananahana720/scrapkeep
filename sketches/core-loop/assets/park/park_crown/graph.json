@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "bae85a89c4551563f57b26639410ceee512d81181d3c39f84b1878d5d17ec52d",
+  "bake_sha256": "e42e1253d1ec280b5836f45600d485c48b3b259f00fc3c9dbc73d83acc26cabb",
   "beacon_ok": false,
   "breaches": [
     {
@@ -75,26 +75,26 @@
       "rule": "pay"
     }
   ],
-  "bytes": 764168,
-  "edges": 316300,
+  "bytes": 758287,
+  "edges": 317568,
   "first_failed": "beacon_ok",
   "flags": {
     "deck": 0,
     "door_ok": 39590,
     "line": 127,
     "open": 40401,
-    "sight_ok": 3852,
+    "sight_ok": 4191,
     "under": 0
   },
   "full_visit_m": 1626,
   "full_visit_ratio": "1.357",
-  "graph_sha256": "fe965730a8e8b7c5b50e79a709bf449dbceeb6ba97bcec97125c7be9538ec8f4",
+  "graph_sha256": "a0abb2f31be9071c897da39aa175cdb2ed6468ee8a0578b461596c5cb6dce4eb",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2319,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "de713d41f522ff8725e2d5d4ffe8dcb0939fe60d380d10a3fc185b4bc0b745af",
+  "park_sha256": "77a0781aeef5758115e0a0e037143cfba655944b5e30c5b4f50a611bb55901c8",
   "pockets": [
     {
       "clear_ring": [
@@ -253,6 +253,14 @@
         "viable": false
       },
       {
+        "cost": 1221.7,
+        "d_landmark": 146.8,
+        "name": "crown_bowl_rim",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 977.3,
         "d_landmark": 404.6,
         "name": "drum_raft",
@@ -295,9 +303,9 @@
     ],
     "count": 13,
     "crossings": {
-      "drop": 10,
+      "drop": 12,
       "ride": 4,
-      "walk": 8
+      "walk": 7
     },
     "hidden": []
   }

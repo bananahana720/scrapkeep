@@ -282,3 +282,17 @@ func _fall() -> void:
 				landed = true
 				break
 		t.check("net returns a fall at %d Hz" % hz, low < 18.0 and high > 50.0 and landed)
+
+		# An ordinary Landing recovery can peak below the 136 m rim.
+		g.player.reset_to(g.ctx.terrain.drop_point(112, 520, 1.15), Vector3.RIGHT * 20.0)
+		g.camera.snap(Vector3.RIGHT)
+		low = INF
+		landed = false
+		for tick in 12 * hz:
+			await physics_frame
+			var at: Vector3 = g.player.shown_position()
+			low = minf(low, at.y)
+			if low < 18.0 and g.player.state.grounded and at.y > 128.0:
+				landed = true
+				break
+		t.check("net returns to the bowl rolling at %d Hz" % hz, landed and g.player.planar_velocity().length() > 15.0)
