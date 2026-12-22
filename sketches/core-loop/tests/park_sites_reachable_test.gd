@@ -33,9 +33,6 @@ const DROP_FROM_M := 12.0
 const DROP_MAX_M := 14.0
 const UNMET := {
 	"park_dam/intake_domes_zip": "the Dam's builder",
-	"park_flume/bend_zip": "the Flume's builder",
-	"park_flume/salvage_overlook_zip": "the Flume's builder",
-	"park_flume/penstock_sky_zip": "the Flume's builder",
 	"park_islands/roost_thermal": "the Islands' builder",
 	"park_islands/roost_line": "the Islands' builder",
 	"park_islands/fin_thermal_tram": "the Islands' builder",
