@@ -45,6 +45,7 @@ var _waiting := 0.0
 var _hazards: Array[Dictionary] = []
 var _reload := 2.0
 var _stamp_next := false
+var _follow_up := false
 var _stamp := 0.0
 var _on_foot := false
 var _lift := false
@@ -170,6 +171,7 @@ func _strike(w, speed: float) -> void:
 	_sound(w, "smash_crack", w.global_position, 0.85)
 	cleared += 1
 	_stamp_next = cleared == 2
+	_follow_up = true
 	_reload = 2.0
 	_inbound = false
 	_at_winch = false
@@ -222,9 +224,13 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		return
 	# Wait for a landing. The ring stays where it was drawn, so a turn or a
 	# jump during the warning still clears the strike.
-	if at.y > 58.0 and (v.y >= 0.0 or at.y + v.y * IMPACT_TIME > 52.0):
+	if at.y < FEET[cleared].y - 3.0 or v.y > 4.0:
 		return
-	_reload = 4.2
+	if at.y > 58.0 and at.y + v.y * IMPACT_TIME > 52.0:
+		return
+	# Two beats on the way out of the eye, then room to line up a winch.
+	_reload = 2.4 if _follow_up else 6.6
+	_follow_up = false
 	var stamp := _stamp_next and not open
 	_stamp_next = cleared == 2 and not stamp
 	if stamp:
@@ -303,7 +309,7 @@ func plate_reading(w) -> Dictionary:
 		goal = "smash_core"
 	elif _inbound:
 		goal = "cut_rope"
-	elif turns > 0 or (cleared == 0 and at.z > 250.0) or _at_winch:
+	elif turns > 0 or (cleared == 0 and at.z > 205.0) or _at_winch:
 		goal = "ram_winch"
 	return {"mount": "under_island", "rope_goal": goal}
 

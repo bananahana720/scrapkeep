@@ -430,6 +430,7 @@ class RopeApproach:
 	var timing: float
 	var aim: float
 	var wait := 0.0
+	var banking := false
 
 	func _init(run_seed: int, knot: int) -> void:
 		var draw := RandomNumberGenerator.new()
@@ -1419,24 +1420,31 @@ func _ride_to_rope(warden, ropes: Dictionary, delta: float) -> void:
 	elif _rope_approach.winches or knot == 0 or ropes.turns > 0 or _wheel_time > 36.0 or _sailed_from == knot:
 		_goal = "ram winch"
 		target = ropes.foot
-		if ropes.turns > 0 and _flat(ball, target) < 17.0:
-			target = ball + v.normalized() * 25.0
+		# Run out far enough to take another tooth at speed. Switching straight
+		# back on clearing the drum leaves the pilot rocking at the rim.
+		var drum_gap := _flat(ball, target)
+		if drum_gap < 13.0 and (ropes.turns > 0 or v.length() < 8.0):
+			_rope_approach.banking = true
+		elif drum_gap > 42.0:
+			_rope_approach.banking = false
+		if _rope_approach.banking:
+			target = warden.home
 	else:
 		target = ropes.ride
+	if _sailed_from == knot and not ropes.done and not player.state.grounded:
+		target = ball + (target - ball).rotated(Vector3.UP, _rope_approach.aim)
 	if ride == null:
 		var gap := (target - ball).slide(Vector3.UP)
 		var correction := gap - v * 0.42
 		stick = correction.normalized()
 		if sail:
-			stick = Vector3.ZERO if ball.z > 135.0 else gap.normalized()
+			stick = gap.normalized()
 			if player.state.air_actions > 0 and player.state.velocity.y < 1.0:
 				source.press["jump_pressed"] = true
 		# Braking toward the gate in midair would slam the ball into the bowl.
 		slow = player.state.grounded and not ropes.done and not sail and v.length() > 14.0 and v.dot(gap) < 0.0
 		if ball.z < -600.0 and ball.z > -646.0 and player.state.grounded and v.length() > 15.0:
 			source.press["jump_pressed"] = true
-	if _sailed_from == knot and not ropes.done and not player.state.grounded:
-		target = ball + (target - ball).rotated(Vector3.UP, _rope_approach.aim)
 	_look(ball, target, true, delta)
 	source.hold = {"move": _world_to_stick(stick), "jump_held": sail, "brake_held": slow}
 
