@@ -35,12 +35,12 @@ const T := preload("res://tests/support/t.gd")
 #       wears brackets and, where there is room, its tag; one out of view goes to the edge;
 #   P7  a thing behind a wall or Brindle's wreck keeps faint brackets and no tag; a comic panel over a thing takes no mark;
 #   R1  the pause build read with all twelve panels held (a long list) sits on screen, left of
-#       the pause column and clear of it, at 1280x720 and 1920x1080, and so does the empty read;
+#       the pause column and clear of it, from 1280x720 through 2560x1440, and so does the empty read;
 #       on a short screen the turning view shrinks (to VIEW_MIN at least) and the read stays on screen.
 #   R2  the read's turning view wears the pilot's own shell, not the grey stand-in sphere (W1-46).
 # The plate's clock is stepped by hand, never read from the wall.
 
-const SIZES := [Vector2(1280.0, 720.0), Vector2(1920.0, 1080.0)]
+const SIZES := [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080), Vector2(2560, 1440)]
 # A short screen the twelve-panel list cannot fit at full view height, so the view shrinks.
 # Sized for PR-20's KEEPER 9-patch padding (BuildRead.layout 542px at VIEW_MIN + 24px margins).
 const SHORT := Vector2(1280.0, 590.0)
