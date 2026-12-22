@@ -13,7 +13,7 @@ import {
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--ride] [--plant-live-stall | --plant-menu-stall]",
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--ride] [--early-play] [--plant-live-stall | --plant-menu-stall]",
   );
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
@@ -21,6 +21,7 @@ if (args.includes("--help")) {
 const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
 const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
 const ride = args.includes("--ride");
+const earlyPlay = args.includes("--early-play");
 if (ride && stage !== 2) throw new Error("--ride follows the Dam into stage 2.");
 const boss = args.includes("--boss");
 if (![2, 3, 4, 5, 6].includes(stage) || (boss && stage % 2))
@@ -81,6 +82,7 @@ const spec = hardenGamescopeLaunch(
       "--live-stage=" + stage,
       ...(cold30 ? ["--cold-30"] : []),
       ...(ride ? ["--live-ride"] : []),
+      ...(earlyPlay ? ["--live-early-play"] : []),
       ...(boss ? ["--live-boss"] : []),
       ...(args.includes("--plant-menu-stall") ? ["--plant-menu-stall"] : []),
       ...(args.includes("--plant-live-stall") ? ["--plant-live-stall"] : []),
@@ -206,6 +208,8 @@ video?.kill();
 writeFileSync(path.join(dir, "play.log"), output);
 const ms = (name) => Number(new RegExp(name + " ms=(\\d+)").exec(output)?.[1]);
 const menu = ms("SCRAPKEEP_MENU_READY"),
+  press = ms("LIVE_PRESS"),
+  accepted = ms("LIVE_ACCEPTED"),
   control = ms("SCRAPKEEP_FIRST_CONTROL"),
   pick = ms("LIVE_PICK"),
   rolling = ms("LIVE_ROLL stage=1"),
@@ -231,6 +235,9 @@ console.log({
   compilations,
   firstMotion,
   menu,
+  playPressed: press,
+  playResponse: accepted - press,
+  playToPilot: ms("LIVE_PILOT") - press,
   firstControl: control,
   ...cold,
   pilotToControl: control - pick,
@@ -250,6 +257,9 @@ if (
   !firstMotion ||
   firstMotion > 2000 ||
   !(menu <= 5000) ||
+  (earlyPlay &&
+    (!/LIVE_PRESS ms=\d+ pending_load=1/.test(output) ||
+      !(accepted >= press && accepted <= 5000))) ||
   !(control > pick) ||
   !(rolling >= control) ||
   (cold30 && !cold.passed) ||

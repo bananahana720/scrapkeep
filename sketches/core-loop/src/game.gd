@@ -511,6 +511,8 @@ func _prepare_menu_title() -> void:
 		_profile_first_frames()
 	_begin_gameplay_bg_load()
 	_start_menu_music()
+	if not test_mode and _launch_flag("--self-play") and _launch_flag("--live-early-play"):
+		_start_self_play()
 
 
 # Let the audio driver loop the calm stem while the main thread builds the full band.
@@ -826,7 +828,7 @@ func _finish_gameplay_ready() -> void:
 		_prepare_chase_view()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
-	if _launch_flag("--self-play") and not test_mode:
+	if _launch_flag("--self-play") and not test_mode and not _launch_flag("--live-early-play"):
 		_start_self_play()
 	if _launch_flag(SITTING_NOTES_FLAG) and not test_mode:
 		var sitting_notes: Node = load(SITTING_NOTES_PATH).new()

@@ -62,10 +62,15 @@ func _press(key: Key) -> void:
 
 
 func _route() -> void:
-	game.run.run_seed_override = 1
+	while game.has_meta(&"intro_hold"):
+		await get_tree().process_frame
+	print("LIVE_PRESS ms=%d pending_load=%d" % [Time.get_ticks_msec(), int(not game.gameplay_ready())])
 	await _press(KEY_SPACE)
+	if game.play_pending() or game.flow.state_name() == "class_select":
+		print("LIVE_ACCEPTED ms=%d" % Time.get_ticks_msec())
 	while game.flow.state_name() != "class_select":
 		await get_tree().process_frame
+	game.run.run_seed_override = 1
 	_totals("pilot")
 	print("LIVE_PILOT ms=%d" % Time.get_ticks_msec())
 	while game.screens.prologue_showing():
