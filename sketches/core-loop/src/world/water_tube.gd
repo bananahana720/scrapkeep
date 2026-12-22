@@ -130,6 +130,10 @@ class Course extends RefCounted:
 		return Transform3D(bent, bend_at - bend_axis.cross(bent.z) * bend_r + bent.z * past)
 
 	func half(s: float) -> Vector2:
+		# Leave the whole open run wide enough to catch a jump across the
+		# bank. Narrow inside the closed tube, finishing before the twist.
+		if return_m > 0.0 and s < lead:
+			return mouth.lerp(bore, smoothstep(throat(), lead, s))
 		if s < 0.0:
 			return bore.lerp(mouth, smoothstep(0.0, 1.0, minf(-s / maxf(mouth_m, 0.01), 1.0)))
 		return bore.lerp(lip, smoothstep(0.0, 1.0, clampf((s - total + lip_m) / maxf(lip_m, 0.01), 0.0, 1.0)))
@@ -140,7 +144,7 @@ class Course extends RefCounted:
 		return half(s).y - bore.y - rise
 
 	func throat() -> float:
-		return -mouth_m * 0.5
+		return (lead - mouth_m) * 0.5
 
 	func ring(s: float, grow := 0.0) -> PackedVector3Array:
 		var out := PackedVector3Array()

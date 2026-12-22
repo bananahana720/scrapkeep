@@ -45,6 +45,7 @@ func _run() -> void:
 		await _side_entry(tube)
 		await _ride(tube)
 		await _slip(tube)
+	await _bank_jump(tubes[1])
 	quit(t.verdict())
 
 
@@ -86,6 +87,25 @@ func _side_entry(tube: WaterTube) -> void:
 		t.check("%s rolls in from side %d" % [tube.name, side], entered, str(way.locate(p)))
 		ball.queue_free()
 		await physics_frame
+
+
+# A jump that cleared the east shoulder and sailed along the outside of the tube.
+func _bank_jump(tube: WaterTube) -> void:
+	var way := tube.course
+	var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
+	ball.reset_to(Vector3(44.87, -95.12, 334.80), Vector3(17.42, 7.86, -23.65))
+	var at := Vector3.ZERO
+	var caught := false
+	for tick in 4 * Engine.physics_ticks_per_second:
+		await physics_frame
+		var p := ball.shown_position()
+		at = way.locate(p)
+		if at.x >= way.lead and way.contains(p):
+			caught = true
+			break
+	t.check("a jump wide of the east mouth lands inside the bore", caught, str(at))
+	ball.queue_free()
+	await physics_frame
 
 
 func _ride(tube: WaterTube) -> void:
