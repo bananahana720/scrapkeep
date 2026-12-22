@@ -11,10 +11,13 @@ import {
 import { load, page, placeTable } from "./danger-table.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const usage = `Usage: node scripts/danger-runs.mjs <folder> [--full] [--extras] [--no-check]
-The recording check, then seven seeded bot runs one after another: to the end of the first park, or whole
-with --full. <folder>/results gets the tables after every run, so a job cut short still leaves them, and a
-run that is there already is not played again. --extras then measures steering and lead_aim.`;
+const usage = `Usage: node scripts/danger-runs.mjs <folder> [--park=dam|flume|pit] [--full] [--minutes=<n>] [--extras] [--no-check]
+The recording check, then seven seeded bot runs one after another: from the start to the end of --park
+(dam when left out), or whole with --full. <folder>/results gets that park's table and the full page after
+every run, and a run that is there already is not played again. With --minutes no run is started that would
+likely end later than that, so the command ends by itself. --extras then measures steering and lead_aim.`;
+
+export const PARKS = { dam: 1, flume: 2, pit: 3 };
 
 export const RUNS = [
   ["completionist", 1],
@@ -28,12 +31,12 @@ export const RUNS = [
 
 export const runName = ([policy, seed, weave]) => `${policy}-${seed}${weave ? "-w" : ""}`;
 
-export function runArgs(folder, [policy, seed, weave], full) {
+export function runArgs(folder, [policy, seed, weave], stage) {
   return [
     folder,
     `--policy=${policy}`,
     `--seed=${seed}`,
-    ...(full ? [] : ["--self-play-until=exit1"]),
+    ...(stage ? [`--self-play-until=exit${stage}`] : []),
     ...(weave ? ["--self-play-weave"] : []),
   ];
 }
@@ -58,23 +61,31 @@ function measure(folder, script, wanted) {
   return `${lines.join("\n")}\n`;
 }
 
-function tables(results) {
+export const fits = (spentMin, longestMin, budgetMin) =>
+  !budgetMin || spentMin + longestMin <= budgetMin;
+
+function tables(results, park) {
   const done = RUNS.filter((run) => existsSync(path.join(results, runName(run), "arc.ndjson")));
   if (!done.length) return;
   const rows = done.map((run) => load(path.join(results, runName(run))));
-  const dam = placeTable(
+  const place = park[0].toUpperCase() + park.slice(1);
+  const one = placeTable(
     rows,
-    "Dam",
+    place,
     done.map((run) => run[2]),
   );
-  writeFileSync(path.join(results, "dam.txt"), `${dam}\n`);
+  writeFileSync(path.join(results, `${park}.txt`), `${one}\n`);
   writeFileSync(path.join(results, "table.txt"), `${page(rows)}\n`);
-  console.log(dam);
+  console.log(one);
 }
 
 function main(argv) {
   const [folder, ...flags] = argv;
   if (!folder || folder.startsWith("--")) throw new Error(usage);
+  const value = (name) => flags.find((f) => f.startsWith(`--${name}=`))?.slice(name.length + 3);
+  const park = value("park") ?? "dam";
+  const budget = Number(value("minutes") ?? 0);
+  if (!PARKS[park] || !(budget >= 0)) throw new Error(usage);
   const out = path.resolve(folder);
   const results = path.join(out, "results");
   mkdirSync(results, { recursive: true });
@@ -96,13 +107,23 @@ function main(argv) {
     writeFileSync(check, `${said}\nexit ${ran.status}\n`);
     console.log(said);
   }
+  const started = Date.now();
+  const minutes = (since) => (Date.now() - since) / 60_000;
+  let longest = 0;
   for (const run of RUNS) {
     const name = runName(run);
     const kept = path.join(results, name);
     if (existsSync(path.join(kept, "arc.ndjson"))) continue;
+    if (!fits(minutes(started), longest, budget)) {
+      console.log(`${name}: not played, no time left`);
+      continue;
+    }
+    const began = Date.now();
     const played = path.join(out, name);
     rmSync(played, { recursive: true, force: true });
-    const ran = node("run-arc.mjs", runArgs(played, run, flags.includes("--full")));
+    const stage = flags.includes("--full") ? 0 : PARKS[park];
+    const ran = node("run-arc.mjs", runArgs(played, run, stage));
+    longest = Math.max(longest, minutes(began));
     console.log(`${name}: ${ran.stdout.trim()}${ran.stderr.trim()}`);
     if (!existsSync(path.join(played, "arc.ndjson"))) continue;
     mkdirSync(kept, { recursive: true });
@@ -114,9 +135,9 @@ function main(argv) {
     if (errors.length)
       writeFileSync(path.join(kept, "errors.txt"), `${errors.slice(0, 20).join("\n")}\n`);
     copyFileSync(path.join(played, "arc.ndjson"), path.join(kept, "arc.ndjson"));
-    tables(results);
+    tables(results, park);
   }
-  tables(results);
+  tables(results, park);
   if (flags.includes("--extras")) {
     writeFileSync(
       path.join(results, "steer.txt"),
