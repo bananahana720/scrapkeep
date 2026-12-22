@@ -1,6 +1,7 @@
 extends Node3D
 # The burst a machine wears when it is hit: a ring around it, open in the middle, so the machine is
-# seen while it breaks or flies. Its strength is its width and thickness (ImpactLook.CONTACT).
+# seen while it breaks or flies. Its strength is its width and thickness (ImpactLook.CONTACT). A gun
+# round's ring is a small one at the point of impact.
 # There is one ring. While it lives only a harder hit takes it over, so a flurry never piles up.
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -60,6 +61,7 @@ var _rank := -1
 var _outer_m := 0.0
 var _peak := 1.0
 var _follow: WeakRef
+var _offset := Vector3.ZERO
 
 
 static var _shader_cache: Shader
@@ -124,8 +126,9 @@ func _ready() -> void:
 	set_process(false)
 
 
-## `beat` is an ImpactLook.CONTACT row. Returns false while a ring at least as hard is still up.
-func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.0) -> bool:
+## `beat` is an ImpactLook.CONTACT row, `at` the point struck. Returns false while a ring at least as
+## hard is still up.
+func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.0, at := Vector3.INF) -> bool:
 	var rank := int(beat.rank)
 	if live() and rank <= _rank:
 		return false
@@ -138,7 +141,8 @@ func show_on(target: Node3D, beat: Dictionary, tint: Color, governed_alpha := 1.
 	_mat.set_shader_parameter("tint", Color(tint, 1.0))
 	_mat.set_shader_parameter("band", float(beat.band))
 	_mat.set_shader_parameter("pull", half * 1.4)
-	_node.global_position = target.global_position
+	_offset = at - target.global_position if beat.get("at_contact", false) and at.is_finite() else Vector3.ZERO
+	_node.global_position = target.global_position + _offset
 	_node.visible = true
 	set_process(true)
 	_draw()
@@ -187,7 +191,7 @@ func step(delta: float) -> void:
 		return
 	var target: Node3D = _follow.get_ref() if _follow != null else null
 	if target != null and target.is_inside_tree() and target.visible:
-		_node.global_position = target.global_position
+		_node.global_position = target.global_position + _offset
 	_draw()
 
 

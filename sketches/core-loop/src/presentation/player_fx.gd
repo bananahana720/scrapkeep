@@ -2,6 +2,7 @@ extends Node
 
 const Vanes := preload("res://src/presentation/active_fx.gd")
 const Relay := preload("res://src/presentation/active_fx_relay.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -495,14 +496,15 @@ func _on_pinned(victim: Node3D, _damage: float) -> void:
 		impact_frame(victim.global_position, 0.8)
 
 
-func on_beat_hit(enemy: Node3D, _kind: String) -> void:
-	_beat_burst.call_deferred(enemy)
+func on_beat_hit(enemy: Node3D, kind: String) -> void:
+	_beat_burst.call_deferred(enemy, kind)
 
 
 # Untyped: Godot rejects a freed instance for a typed parameter before is_instance_valid() runs.
-func _beat_burst(enemy) -> void:
+func _beat_burst(enemy, kind: String) -> void:
 	spawned["on_beat"] = spawned.get("on_beat", 0) + 1
-	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or rout_owns_hit(enemy) or _clock - _last_beat < BEAT_GAP_S:
+	if (not is_instance_valid(enemy) or not enemy.is_inside_tree() or rout_owns_hit(enemy) or _clock - _last_beat < BEAT_GAP_S
+			or EventKinds.is_light_hit(kind)):
 		return
 	_last_beat = _clock
 	spawned["beat_burst"] = spawned.get("beat_burst", 0) + 1

@@ -7,9 +7,10 @@ const Palette := preload("res://src/core/palette.gd")
 # One row per strength of hit. `hold` is seconds of sampled artwork held on the struck pose,
 # independent of the combat stop timer. The rest shapes the ring round the machine (hit_ring.gd):
 # `rank` decides which of two hits takes it, `width` is in machine widths, `band` is how much of
-# the ring's radius is painted.
+# the ring's radius is painted. A gun round or a blocked blow gets a small ring `at_contact`: it
+# says where it landed and leaves the machine to be seen.
 const CONTACT := {
-	"none": {"hold": 0.0, "rank": 0, "width": 1.15, "band": 0.07},
+	"none": {"hold": 0.0, "rank": 0, "width": 0.6, "band": 0.14, "at_contact": true},
 	"hit": {"hold": 0.062, "rank": 1, "width": 1.35, "band": 0.12},
 	"heavy": {"hold": 0.082, "rank": 2, "width": 1.5, "band": 0.18},
 	"wreck": {"hold": 0.082, "rank": 3, "width": 2.0, "band": 0.18},

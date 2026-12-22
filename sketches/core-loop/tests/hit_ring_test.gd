@@ -36,7 +36,7 @@ func _run() -> void:
 		painted.append(ring.outer_m() * float(beat.band))
 	t.check("no hit's ring is wider than one and a half machines, the hardest two",
 		outer.slice(0, 3).all(func(m): return m <= wide * 1.5 + 0.001) and outer[3] <= wide * 2.0 + 0.001, str(outer))
-	t.check("the machine fits inside every ring's open middle", range(4).all(func(i):
+	t.check("the machine fits inside every blow's open middle", range(1, 4).all(func(i):
 		return outer[i] * (1.0 - float(beats[i].band)) >= wide), str(outer))
 	t.check("a harder hit is wider and thicker, step by step", range(1, 4).all(func(i):
 		return outer[i] > outer[i - 1] and painted[i] > painted[i - 1]), "%s %s" % [outer, painted])
@@ -69,6 +69,18 @@ func _run() -> void:
 	for i in 31:
 		ring.step(0.01)
 	t.check("once it is gone a light hit shows again", ring.show_on(machine, ImpactLook.CONTACT.none, Palette.LEDGER_CREAM))
+
+	ring.clear()
+	var struck := machine.global_position + Vector3(-0.6, 0.2, 0.4)
+	ring.show_on(machine, ImpactLook.CONTACT.none, Palette.LEDGER_CREAM, 1.0, struck)
+	t.check("a gun round's ring is smaller than its machine and sits where it landed",
+		ring.outer_m() < wide and ring.centre().is_equal_approx(struck), "%.2f of %.2f" % [ring.outer_m(), wide])
+	machine.global_position += Vector3(1.0, 0.0, 0.0)
+	ring.step(0.02)
+	t.check("and rides the machine from there", ring.centre().is_equal_approx(struck + Vector3(1.0, 0.0, 0.0)))
+	ring.clear()
+	ring.show_on(machine, ImpactLook.CONTACT.hit, Palette.LEDGER_CREAM, 1.0, struck)
+	t.check("a blow's ring is round the machine, not at the point struck", ring.centre().is_equal_approx(machine.global_position))
 
 	machine.global_position += Vector3(2.0, 0.5, 0.0)
 	ring.step(0.02)

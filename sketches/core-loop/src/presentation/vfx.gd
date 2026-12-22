@@ -1236,7 +1236,7 @@ func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 	elif tint.a <= 0.0:
 		tint = Palette.LEDGER_CREAM
 	hit_ring.reduced_motion = camera != null and camera.get("reduced_motion") == true
-	if hit_ring.show_on(enemy, beat, tint, _govern_fx("enemy_struck").x):
+	if hit_ring.show_on(enemy, beat, tint, _govern_fx("enemy_struck").x, look.get("at", Vector3.INF)):
 		spawned["enemy_struck"] = spawned.get("enemy_struck", 0) + 1
 
 
