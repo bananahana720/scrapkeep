@@ -65,6 +65,8 @@ const CONTRAPTION_KEYS := {
 		"rise_deg", "yaw_deg", "bend_r", "water", "grip"],
 	"catch_wall": ["from", "heading_deg", "radius", "turn_deg", "lead", "height", "foot", "lean"],
 }
+# A rope drawn lower than this leaves the ball riding on thin air.
+const ROPE_SAG_M := 2.0
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal", "cinder", "glaze", "sluice_valve", "water_tube", "catch_wall"]
 const CONTRAPTION_RECIPES := ["", "gauge", "geyser_vent", "cannon", "trebuchet", "lift_platform", "barge"]
 
@@ -215,8 +217,20 @@ const TROUGH_FIELDS := {
 	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "held_spans": "n", "ground_points": "a", "low_wall_m": "n",
 }
 const STOPLOG_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "bays": "n", "pond": "a", "level": "n", "run": "a", "wrecks": "a"}
+const CARRY_FIELDS := {"from": "v2", "lip": "v2", "mps": "n", "toss_mps": "n"}
 const RAKE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "rise": "n", "travel": "n", "period_s": "n", "scrap": "n", "crew": "s"}
 const PIG_FIELDS := {"id": "s", "muzzle": "v2", "period_s": "n", "crew": "s", "run": "a", "rack": "v2", "rack_yaw_deg": "n"}
+# A ball must neither ram a hung machine from the road nor meet the beam after it.
+const HUNG_LOW_M := 7.0
+const HUNG_ROOM_M := 8.0
+const HUNG_SPAN_M := 24.0
+# Or it hangs in the ball's way on purpose, with its feet just off the ground, and slides to where the ball comes.
+const HUNG_IN_WAY_M := 2.6
+const HUNG_FIELDS := {"kind": "s", "up_m": "n"}
+const HUNG_LINE_FIELDS := {"id": "s", "at": "v2", "yaw_deg": "n", "span": "n", "kind": "s", "up_m": "n", "beat": "n"}
+# Machines at their work, seen by whoever rolls up to them: far enough apart that one does not stand in another.
+const CREW_FIELDS := {"id": "s", "kind": "s", "yaw_deg": "n", "stand": "a"}
+const CREW_APART_M := 4.0
 const TANK_FIELDS := {"id": "s", "run": "a"}
 const DRESSING_FIELDS := {"id": "s", "model": "s", "from": "v2", "to": "v2", "lean_deg": "n"}
 const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "sags_m": "n", "sag_m": "n", "lip_m": "n", "open_wall_m": "n"}
@@ -359,11 +373,38 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	for id in rakes:
 		if float(rakes[id]["period_s"]) <= 0.0 or float(rakes[id]["travel"]) * 2.0 >= float(rakes[id]["span"]):
 			_add(out, id, "range", "the magnet needs a period above 0 and a beam longer than its travel")
+		if rakes[id].has("hangs") and _fields(out, id, rakes[id]["hangs"], HUNG_FIELDS) \
+				and (float(rakes[id]["hangs"]["up_m"]) < HUNG_LOW_M or float(rakes[id]["hangs"]["up_m"]) > float(rakes[id]["rise"]) - HUNG_ROOM_M):
+			_add(out, id, "range", "the machine hangs %d m up or more, and %d m or more under the beam" % [HUNG_LOW_M, HUNG_ROOM_M])
 	var pigs := _rows(out, park, "pig_rows", PIG_FIELDS) if park.has("pig_rows") else {}
 	for id in pigs:
 		if float(pigs[id]["period_s"]) <= 0.0:
 			_add(out, id, "range", "the machine needs a period above 0")
+		if pigs[id].has("perch"):
+			_fields(out, id, pigs[id]["perch"], HUNG_FIELDS)
 		_run_points(out, id, pigs[id]["run"])
+	var lines := _rows(out, park, "hung_rows", HUNG_LINE_FIELDS) if park.has("hung_rows") else {}
+	for id in lines:
+		var slides = lines[id].get("slides", 0.0)
+		if not _is_num(slides) or float(slides) < 0.0 or float(slides) * 2.0 + HUNG_ROOM_M > float(lines[id]["span"]):
+			_add(out, id, "range", "slides is how far the machine runs to either side, %d m clear of both posts together" % HUNG_ROOM_M)
+		elif float(slides) > 0.0 and float(lines[id]["up_m"]) > HUNG_IN_WAY_M:
+			_add(out, id, "range", "a machine that slides into the ball's way hangs %.1f m up or less" % HUNG_IN_WAY_M)
+		elif (float(slides) <= 0.0 and float(lines[id]["up_m"]) < HUNG_LOW_M) or float(lines[id]["span"]) < HUNG_SPAN_M:
+			_add(out, id, "range", "the machine hangs %d m up or more, between posts %d m apart or more" % [HUNG_LOW_M, HUNG_SPAN_M])
+	var crews := _rows(out, park, "crew_rows", CREW_FIELDS) if park.has("crew_rows") else {}
+	for id in crews:
+		var stand: Array = crews[id]["stand"]
+		if stand.is_empty() or not stand.all(func(p): return _is_vec(p, 2)):
+			_add(out, id, "points", "stand must be one or more [x, z] points")
+			continue
+		for i in range(1, stand.size()):
+			if Vector2(stand[i][0], stand[i][1]).distance_to(Vector2(stand[i - 1][0], stand[i - 1][1])) < CREW_APART_M:
+				_add(out, id, "range", "the machines stand %d m apart or more" % CREW_APART_M)
+	for id in rescues:
+		var holder := String(rescues[id].get("quiet_until", ""))
+		if holder != "" and not (rakes.has(holder) and rakes[holder].has("hangs")) and not (pigs.has(holder) and pigs[holder].has("perch")) and not lines.has(holder):
+			_add(out, id, "refs", "quiet_until %s holds no machine in the air" % holder)
 	var dressings := _rows(out, park, "dressing_rows", DRESSING_FIELDS) if park.has("dressing_rows") else {}
 	for id in dressings:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % String(dressings[id]["model"])):
@@ -439,6 +480,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")
+		if row.has("sag_m") and not (row["kind"] == "cable" and _is_num(row["sag_m"]) and float(row["sag_m"]) >= 0.0 and float(row["sag_m"]) <= ROPE_SAG_M):
+			_add(out, id, "sag", "sag_m draws a cable as a steel rope that hangs 0 to %s m" % ROPE_SAG_M)
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
@@ -629,6 +672,8 @@ static func _stoplog_row(out: Array, id: String, row: Dictionary, homes: Diction
 	if not _is_vec(row["pond"], 4) or float(row["pond"][2]) <= 0.0 or float(row["pond"][3]) <= 0.0:
 		_add(out, id, "points", "pond must be [x, z, width, length]")
 	_run_points(out, id, row["run"])
+	if row.has("carry") and _fields(out, id, row["carry"], CARRY_FIELDS) and float(row["carry"]["mps"]) <= 0.0:
+		_add(out, id, "range", "a carry needs a speed above 0")
 	for home in row["wrecks"]:
 		if not homes.has(home):
 			_add(out, id, "reference", "wrecks %s is no home row" % str(home))
