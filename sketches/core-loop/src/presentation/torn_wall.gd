@@ -151,7 +151,9 @@ static func _steel_window(iron: Iron, glass: Iron, foot: Vector3, along: Vector3
 			var cell := along * wide / across
 			iron.strap(corner, corner + cell, out, 0.13, Iron.Paint.TEAL)
 			if y + PANE_M.y <= least + 0.05 and dice.randf() < 0.34:
-				glass.flat(corner, cell, Vector3.UP * PANE_M.y, out, glass.pane(false))
+				var pane := glass.pane(false)
+				for way: float in [-1.0, 1.0]:
+					glass.flat(corner, cell, Vector3.UP * PANE_M.y, out * way, pane)
 		if not any:
 			break
 		j += 1

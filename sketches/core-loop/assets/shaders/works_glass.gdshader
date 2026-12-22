@@ -10,6 +10,7 @@ uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat vec2 size;
 varying flat float seed;
 varying flat float lit;
+varying vec3 outward;
 uniform vec3 day : source_color = vec3(0.80, 0.86, 0.88);
 uniform vec3 horizon : source_color = vec3(0.86, 0.80, 0.70);
 uniform vec3 zenith : source_color = vec3(0.42, 0.62, 0.78);
@@ -21,13 +22,29 @@ void vertex() {
 	size = UV2;
 	seed = COLOR.r;
 	lit = COLOR.g;
+	outward = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	// No two panes sit quite the same in their putty, so each mirrors another piece of sky.
 	NORMAL = normalize(NORMAL + (vec3(fract(seed * 17.3), fract(seed * 41.7), fract(seed * 73.1)) - 0.5) * 0.09);
 }
 
+// How far the glass still stands out of the putty: uneven teeth along a bar, most of them low.
+float teeth(float along, float bar) {
+	float at = along / 0.31 + 0.35 * sin(along * 5.1 + seed * 40.0 + bar);
+	float k = floor(at);
+	float own = fract(sin((k + bar * 7.0 + seed * 90.0) * 12.9) * 4375.5);
+	float peak = 0.15 + 0.7 * fract(own * 17.0);
+	float f = at - k;
+	return 0.62 * own * own * own * min(f / peak, (1.0 - f) / (1.0 - peak)) + 0.012;
+}
+
 void fragment() {
-	// A stone went through some panes: a star of cracks with teeth left in the putty.
-	float broken = step(lit > 0.5 ? 0.72 : 0.80, fract(seed * 53.9));
+	// Each side of a window is drawn by its own pane.
+	if (dot(outward, VERTEX) > 0.0) {
+		discard;
+	}
+	// A stone went through some panes and left a star. Of others only the teeth in the putty are left.
+	float broken = step(0.74, fract(seed * 53.9));
+	float emptied = broken * step(0.45, fract(seed * 19.7));
 	vec2 from_hit = UV - size * (0.35 + 0.3 * vec2(fract(seed * 11.3), fract(seed * 29.1)));
 	// Straight cuts between points that lie at any distance, at uneven angles.
 	const float RAYS = 9.0;
@@ -41,7 +58,11 @@ void fragment() {
 	float past = fract(turn) * step_angle;
 	float jag = sin(step_angle) / (sin(step_angle - past) / tips.x + sin(past) / tips.y);
 	float gone = min(size.x, size.y) * (0.38 + 0.4 * fract(seed * 87.1)) * jag * broken - length(from_hit);
-	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || (gone > 0.0 && lit < 0.5)) {
+	vec4 to_bar = vec4(UV, size - UV);
+	vec4 tooth = vec4(teeth(UV.y, 1.0), teeth(UV.x, 2.0), teeth(UV.y, 3.0), teeth(UV.x, 4.0));
+	vec4 past_tooth = to_bar - tooth;
+	gone = mix(gone, min(min(past_tooth.x, past_tooth.y), min(past_tooth.z, past_tooth.w)), emptied);
+	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy) || gone > 0.0) {
 		discard;
 	}
 	vec4 wear = texture(wear_tex, UV / 2.3 + seed * vec2(31.0, 17.0));
@@ -69,6 +90,5 @@ void fragment() {
 	EMISSION += lit * day * mix(vec3(0.62, 0.86, 0.74), vec3(0.92, 0.66, 0.42), dust) * (1.0 - 0.55 * dust) * (1.0 - wire * 0.45) * 1.35;
 	float cut = broken * (1.0 - smoothstep(0.0, 0.018, -gone));
 	EMISSION += cut * vec3(0.12, 0.19, 0.17);
-	EMISSION = mix(EMISSION, day * 1.6, step(0.0, gone));
 	ALPHA = clamp(lit + 0.62 + dust * 0.4 + wire * 0.1 + grazing * 0.4, 0.0, 1.0);
 }

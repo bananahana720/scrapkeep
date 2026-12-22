@@ -87,8 +87,8 @@ func pour(scan: Scan, open := 1.0, deck := false) -> Color:
 
 
 ## A pane of glass. `lit` when the day stands behind it.
-func pane(lit: bool) -> Color:
-	return Color(_dice.randf(), 1.0 if lit else 0.0, 1.0, 1.0)
+func pane(lit: bool, number := _dice.randf()) -> Color:
+	return Color(number, 1.0 if lit else 0.0, 1.0, 1.0)
 
 
 ## A new plate's colour: its own number, its rivets, how open it lies and its paint.

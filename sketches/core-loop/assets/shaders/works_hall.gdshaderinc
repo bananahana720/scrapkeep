@@ -9,6 +9,8 @@ uniform vec4 hall_windows = vec4(8.0, 3.2, 9.0, 17.2);
 uniform vec4 hall_bulks[4];
 // Fires that light the room: place and reach.
 uniform vec4 hall_fires[4];
+// The way each fire door looks.
+uniform vec3 hall_fire_ways[4];
 uniform vec3 hall_fire : source_color = vec3(1.0, 0.46, 0.16);
 
 // How much of the day a face gets: little when it looks into the room from its rim, as the back of a door does.
@@ -24,12 +26,19 @@ float hall_shade(vec3 at, vec3 normal) {
 vec3 hall_firelight(vec3 at, vec3 normal) {
 	float lit = 0.0;
 	for (int k = 0; k < 4; k++) {
-		vec3 to = hall_fires[k].xyz - at;
+		// Light through a door: it falls ahead of it and widens on the way.
+		vec3 to = at - hall_fires[k].xyz;
+		float ahead = dot(to, hall_fire_ways[k]);
+		if (ahead < 0.05) {
+			continue;
+		}
 		float far = max(length(to), 0.6);
+		vec2 off = vec2(length(to.xz - hall_fire_ways[k].xz * ahead), abs(to.y)) - 0.7;
+		vec2 beam = 1.0 - smoothstep(vec2(0.45, 0.8), vec2(0.75, 1.5), off / ahead);
 		float edge = max(1.0 - pow(far / max(hall_fires[k].w, 0.01), 4.0), 0.0);
-		lit += max(dot(normal, to / far), 0.0) * edge * edge / far;
+		lit += max(dot(normal, -to / far), 0.0) * edge * edge * beam.x * beam.y / (far + 1.0);
 	}
-	return hall_fire * lit * 1.9;
+	return hall_fire * lit * 3.0;
 }
 
 vec3 hall_mirror(vec3 at, vec3 normal, vec3 from_eye, float rough) {

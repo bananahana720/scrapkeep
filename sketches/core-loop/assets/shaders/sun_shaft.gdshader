@@ -43,8 +43,11 @@ void fragment() {
 		vec3 p = eye + ray * t;
 		vec3 at = CAMERA_POSITION_WORLD + way * t;
 		vec2 edge = smoothstep(vec2(0.0), vec2(0.16), p.xy) * smoothstep(vec2(0.0), vec2(0.16), 1.0 - p.xy);
+		// Bars and dirt cut the beam into blades that run along the light.
+		float blade = texture(dust_tex, p.xy * vec2(0.83, 0.31) + 0.17 * MODEL_MATRIX[3].xz).b;
+		blade = smoothstep(0.38, 0.72, blade);
 		float dust = texture(dust_tex, at.xz / 19.0 + vec2(at.y / 23.0 + TIME * 0.006, TIME * 0.004)).r;
-		lit += edge.x * edge.y * (0.45 + 1.1 * dust) * (1.0 - 0.55 * p.z) * smoothstep(0.6, 5.0, t);
+		lit += edge.x * edge.y * blade * (0.25 + 1.4 * dust) * (1.0 - 0.75 * p.z) * smoothstep(0.6, 5.0, t);
 	}
 	ALBEDO = sunlight;
 	ALPHA = 1.0 - exp(-haze * through * lit / float(STEPS));

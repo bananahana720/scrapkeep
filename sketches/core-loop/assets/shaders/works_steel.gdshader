@@ -25,6 +25,8 @@ uniform float water_mps = 15.0;
 uniform vec3 ground_light : source_color = vec3(0.62, 0.40, 0.27);
 uniform vec3 sky_light : source_color = vec3(0.46, 0.55, 0.66);
 uniform float shade_fill = 0.34;
+// What the walls of the hall give back in the sky's place.
+uniform vec3 hall_light : source_color = vec3(0.56, 0.53, 0.47);
 global uniform float water_flow_scale;
 
 const float TILE = 4.0;
@@ -250,8 +252,8 @@ void fragment() {
 	float open = plate.b;
 	open = min(open, hall_shade((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	if (lane.w > 0.05) {
-		col *= mix(1.0, 0.58, damp);
-		rough = mix(rough, 0.24, damp * 0.75);
+		col *= mix(1.0, 0.46, damp);
+		rough = mix(rough, 0.16, damp * 0.8);
 		vec3 sheet = mix(col, vec3(0.170, 0.300, 0.285), 0.34);
 		col = mix(col, sheet, film);
 		metal *= 1.0 - film * 0.85;
@@ -269,7 +271,8 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = 0.5;
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
-	EMISSION = col * (1.0 - metal * 0.6) * mix(ground_light, sky_light, skyward) * shade_fill * open;
+	vec3 above = mix(hall_light, sky_light, smoothstep(0.42, 0.54, plate.b));
+	EMISSION = col * (1.0 - metal * 0.6) * mix(ground_light, above, skyward) * shade_fill * open;
 	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	EMISSION += col * (1.0 - metal * 0.6) * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(calm, 0.0)).xyz,

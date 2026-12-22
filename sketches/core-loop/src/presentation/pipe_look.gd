@@ -41,8 +41,8 @@ const WALL_IN_M := 1.4
 ## A prop taller than this hides windows in the puddles.
 const BULK_M := 6.0
 ## The light through a fire door: how far before the door it hangs, and how far it carries.
-const FIRE_OUT_M := 2.6
-const FIRE_REACH_M := 11.0
+const FIRE_OUT_M := 0.2
+const FIRE_REACH_M := 15.0
 const HALL_DAYLIGHT := 0.42
 const BAY_M := 7.4
 const PIER_WIDE_M := 1.1
@@ -52,6 +52,8 @@ const HEAD := 0.86
 const INSET_M := 0.22
 const PANES := 4
 const SHARDS := 34
+## Panes that fell out whole.
+const MISSING := 0.07
 const FLOOR_M := 3.0
 const MODELS := "res://assets/models/world_one/"
 ## What the walls of the hall throw back at each other, in place of the open sky.
@@ -89,7 +91,8 @@ var _stripe := Iron.Paint.CREAM
 var _hall := AABB()
 ## Openings where the sun may fall in, as SunShafts.open takes them.
 var _sunlit := []
-var _fires: Array[Vector3] = []
+## Where a fire door stands and the way it looks.
+var _fires: Array[Array] = []
 
 
 ## Dresses what `works` built from `rows` and hides the grey faces it stands in for. Each row is a part of its own,
@@ -158,16 +161,20 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 	var shafts := SunShafts.new()
 	shafts.floor_y = hall.position.y
 	var fires := PackedVector4Array()
+	var ways := PackedVector3Array()
 	for part in parts:
 		for hole: Array in part._sunlit:
 			shafts.open.callv(hole)
-		for fire: Vector3 in part._fires:
-			fires.append(Vector4(fire.x, fire.y, fire.z, FIRE_REACH_M))
+		for fire: Array in part._fires:
+			fires.append(Vector4(fire[0].x, fire[0].y, fire[0].z, FIRE_REACH_M))
+			ways.append(fire[1])
 		whole.add_child(part)
 	whole.add_child(shafts)
 	fires.resize(4)
+	ways.resize(4)
 	for near: ShaderMaterial in [Iron.steel(), Iron.concrete()]:
 		near.set_shader_parameter("hall_fires", fires)
+		near.set_shader_parameter("hall_fire_ways", ways)
 	if hall.size != Vector3.ZERO:
 		whole.add_child(_indoors(hall))
 	var sound := WorksSound.new()
@@ -325,7 +332,7 @@ func prop(row: Dictionary) -> void:
 	add_child(model)
 	var fire := model.find_child("FireGlow", true, false) as Node3D
 	if fire != null:
-		_fires.append(model.transform * (fire.position + Vector3.FORWARD * FIRE_OUT_M))
+		_fires.append([model.transform * (fire.position + Vector3.FORWARD * FIRE_OUT_M), model.basis * Vector3.FORWARD])
 
 
 ## A lattice mast with a cast ball on top for the harpoon.
@@ -821,7 +828,8 @@ func slab(row: Dictionary) -> void:
 		var long := turn.x * size.x if size.x >= size.z else turn.z * size.z
 		var thin := turn.z * size.z if size.x >= size.z else turn.x * size.x
 		for way: float in [-1.0, 1.0]:
-			_wall(stone, iron, glass, middle - long * 0.5 - Vector3.UP * size.y * 0.5 + thin * way * 0.5, long, size.y, thin.normalized() * way)
+			_wall(stone, iron, glass, middle - long * 0.5 - Vector3.UP * size.y * 0.5 + thin * way * 0.5, long, size.y, thin.normalized() * way,
+				thin.length() * 0.5)
 			var end := middle + long * way * 0.5 - thin * 0.5 - Vector3.UP * size.y * 0.5
 			stone.flat(end, thin, Vector3.UP * size.y, long * way, stone.pour(Iron.Scan.BOARDS))
 			stone.flat(middle - long * 0.5 - thin * 0.5 + Vector3.UP * way * size.y * 0.5, long, thin, Vector3.UP * way, stone.pour(Iron.Scan.STAINED))
@@ -831,8 +839,9 @@ func slab(row: Dictionary) -> void:
 
 
 ## One face of a wall from its lower corner: piers flush with the solid face, bays set back between them, and a tall
-## steel window in every bay that has the height for one.
-func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3, tall: float, out: Vector3) -> void:
+## steel window in every bay that has the height for one. The window stands `core` behind the face, in the middle of
+## the wall, where the other face has its side of the same one.
+func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3, tall: float, out: Vector3, core: float) -> void:
 	var along := long.normalized()
 	var length := long.length()
 	var up := Vector3.UP
@@ -864,22 +873,27 @@ func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3,
 		var head := tall * HEAD
 		stone.flat(at, along * wide, up * sill, out, stone.pour(Iron.Scan.LAYERS, 0.9))
 		stone.flat(at + up * head, along * wide, up * (tall - head), out, stone.pour(Iron.Scan.LAYERS, 0.8))
-		stone.flat(at + up * sill, along * wide, out * INSET_M, Vector3.UP, stone.pour(Iron.Scan.STAINED))
+		var deep := out * (core - INSET_M)
+		stone.flat(at - deep + up * sill, along * wide, out * core, Vector3.UP, stone.pour(Iron.Scan.STAINED))
+		stone.flat(at - deep + up * head, along * wide, deep, Vector3.DOWN, stone.pour(Iron.Scan.STAINED, 0.7))
+		for side: float in [0.0, 1.0]:
+			stone.flat(at - deep + up * sill + along * wide * side, deep, up * (head - sill), along * (1.0 - 2.0 * side), stone.pour(Iron.Scan.BOARDS, 0.8))
 		if daylight < 1.0:
 			_sunlit.append([at + up * sill, along * wide, up * (head - sill), -out])
-		_window(iron, glass, daylight < 1.0, at + up * sill, along * wide, up * (head - sill), out)
+		_window(iron, glass, daylight < 1.0, at - deep + up * sill, along * wide, up * (head - sill), out, k)
 
 
-## Small panes in a steel grid over a dark room. Some are gone.
-func _window(iron: Iron, glass: Iron, lit: bool, corner: Vector3, wide: Vector3, tall: Vector3, out: Vector3) -> void:
-	iron.flat(corner - out * 0.03, wide, tall, out, iron.tone(Iron.Rivets.NONE, Iron.Paint.IRON, 0.0))
+## One side of a window: small panes in a steel grid. A pane's number comes from its place, so both sides of the wall
+## agree which are broken and one sees through.
+func _window(iron: Iron, glass: Iron, lit: bool, corner: Vector3, wide: Vector3, tall: Vector3, out: Vector3, bay: int) -> void:
 	var across := maxi(2, roundi(wide.length() / 1.25))
 	var high := maxi(2, roundi(tall.length() / 1.45))
 	for i in across:
 		for j in high:
-			if _dice.randf() < 0.07 and not lit:
+			var number := float(hash("%s %d %d %d" % [name, bay, i, j]) % 9973) / 9973.0
+			if number < MISSING:
 				continue
-			glass.flat(corner + wide * i / across + tall * j / high + out * 0.02, wide / across, tall / high, out, glass.pane(lit))
+			glass.flat(corner + wide * i / across + tall * j / high + out * 0.02, wide / across, tall / high, out, glass.pane(lit, number))
 	for i in across + 1:
 		var thick := 0.26 if i in [0, across] else 0.12
 		iron.strap(corner + wide * i / across + out * 0.05, corner + wide * i / across + tall + out * 0.05, out, thick, Iron.Paint.TEAL)
