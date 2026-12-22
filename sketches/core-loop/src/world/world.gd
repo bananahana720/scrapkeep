@@ -198,6 +198,7 @@ func setup(ctx_ref) -> void:
 	locks = StageLocks.new()
 	ctx.root.add_child(locks)
 	locks.setup(ctx)
+	activities.job_pays = locks.job_pays
 
 
 func _setup_gorge() -> void:
@@ -344,7 +345,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if contraptions.has(stage):
 		contraptions[stage].reset()
 	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"))
-	ctx.player.kit.open_sky = m.has_method("air") and bool(m.air().get("sail", false))
+	_open_the_sky()
 	layer = ""
 	var drawn: int = ctx.rng.randi()
 	if not retry or _stage_seed == 0:
@@ -766,7 +767,16 @@ func mark_arrival(entry: Vector3, velocity: Vector3, height: Callable) -> void:
 	launch.mark_landing(entry, velocity, height, ctx.tuning)
 
 
+# Every pilot has a sail over open sky, and only while a park with one is being played.
+func _open_the_sky() -> void:
+	if ctx == null or ctx.player == null:
+		return
+	var m = terrain.map() if terrain != null and ctx.flow.in_stage() else null
+	ctx.player.kit.open_sky = m != null and m.has_method("air") and bool(m.air().get("sail", false))
+
+
 func _physics_process(delta: float) -> void:
+	_open_the_sky()
 	if ctx == null or events == null or not ctx.flow.in_stage():
 		return
 	var player = ctx.player
@@ -798,7 +808,7 @@ func _physics_process(delta: float) -> void:
 		"grounded": player.state.grounded, "ball_radius_m": player.Tuning.RADIUS,
 		"field": _element_field(),
 	}.merged(ctx.root.presentation.audio.park_transport(events.stage_time + delta)
-		if ctx.root.get("presentation") != null else {})))
+		if ctx.root.get("presentation") != null else {}).merged(_awake_warden())))
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
@@ -809,7 +819,7 @@ func _physics_process(delta: float) -> void:
 	if smash_groups != null:
 		smash_groups.step(delta)
 	_watch_ground(delta, ball)
-	_step_net(delta, ball, velocity)
+	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
 		_watch_rogue(ball)
 	_watch_layer(delta, ball)
@@ -899,6 +909,10 @@ func _warden_phase_to(phase: int) -> void:
 		_warden_phase += 1
 		assert(_warden_phase <= BossPosture.CHUNKS)
 		ctx.events.fight_phase_changed.emit(WARDEN_FIGHT, _warden_phase, BossPosture.CHUNKS)
+
+
+func _awake_warden() -> Dictionary:
+	return {"warden_at": ctx.flow.warden.global_position} if WhyCallout.warden_fight_live(ctx.flow) else {}
 
 
 func _on_park_warden_broken(_stage: int) -> void:
@@ -1197,7 +1211,6 @@ func _step_director(delta: float) -> void:
 				if spawn.has("forward"):
 					var forward2: Vector2 = spawn.forward
 					enemy.rally_to(point + Vector3(forward2.x, 0.0, forward2.y) * 4.0, 0.65)
-			locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 		if spawn.get("elite", false) and enemy != null:
 			enemy.set_meta("elite_pack", true)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
@@ -1223,7 +1236,7 @@ func _on_reward_chosen(_part_id: String) -> void:
 func _hold_ride(delta: float) -> void:
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
-	if ride.jammed(ctx.player.ball_position()):
+	if ride.jammed(ctx.player.shown_position()):
 		ride = null
 		return
 	var v = ride.step(delta)
@@ -1370,7 +1383,7 @@ func _pick_calm() -> bool:
 
 
 func _deliver_waiting_picks() -> void:
-	if _picks_waiting.is_empty() or not _pick_calm():
+	if _picks_waiting.is_empty() or not _pick_calm() or WhyCallout.warden_fight_live(ctx.flow):
 		return
 	var tree = ctx.player.tree
 	for stage in _picks_waiting:

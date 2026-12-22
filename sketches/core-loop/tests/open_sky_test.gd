@@ -17,10 +17,12 @@ const Game := preload("res://src/game.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const RideRail := preload("res://src/world/ride_rail.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
 
 const RATES := [60, 90, 120]
+const TICK := 0.0125
 const STAGE := 5
 const NEXT_DECK := Rect2(-70.0, -514.0, 140.0, 130.0)
 const LIP := Vector3(0.0, 100.6, -640.0)
@@ -45,6 +47,7 @@ func _initialize() -> void:
 
 func _compare() -> void:
 	_decks_behind(CatchNet)
+	_tram_keeps_a_wish()
 	var base := OS.get_user_data_dir().path_join("open-sky-%d" % OS.get_process_id())
 	var jobs := RATES.map(func(hz: int) -> Dictionary:
 		return {"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(hz)), "args": ["--hz=%d" % hz]})
@@ -67,6 +70,18 @@ func _compare() -> void:
 	quit(_t.verdict())
 
 
+func _tram_keeps_a_wish() -> void:
+	var ride = RideRail.line("tram", Vector3.ZERO, Vector3(0.0, 0.0, 200.0), 25.0, 25.0)
+	var clock := 0.0
+	while ride.step(0.01) != null and clock < 2.0:
+		clock += 0.01
+		if absf(clock - 0.1) < 0.005:
+			ride.let_go()
+	_t.check("a tram lets go as soon as it may after an early press", absf(clock - RideRail.HOLD_ON_S) < 0.03, "%.2f s" % clock)
+	var stood = RideRail.line("tram", Vector3.ZERO, Vector3(0.0, 0.0, 200.0), 0.0, 0.0)
+	_t.check("a tram that stands still lets go at once", stood.jammed(Vector3.ZERO))
+
+
 # One deck somewhere behind a ball, 300 times over. No push may point against the ball's own way.
 func _decks_behind(net_script: GDScript) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -84,11 +99,13 @@ func _decks_behind(net_script: GDScript) -> void:
 		var velocity := Vector3(0.0, -40.0, rng.randf_range(8.0, 55.0))
 		var looks := Vector3.BACK.rotated(Vector3.UP, rng.randf() * TAU)
 		var pushed := false
-		for i in 120:
-			var push: Vector3 = net.step(1.0 / 60.0, ball, velocity, looks)
+		var clock := 0.0
+		while clock < 2.0:
+			clock += TICK
+			var push: Vector3 = net.step(TICK, ball, velocity, looks)
 			pushed = pushed or push.z < -0.01
-			velocity += (push + Vector3.DOWN * 50.0) / 60.0
-			ball += velocity / 60.0
+			velocity += (push + Vector3.DOWN * 50.0) * TICK
+			ball += velocity * TICK
 		against += int(pushed)
 	_t.check("the net never pushes a ball back toward a deck behind it", against == 0, "%d of 300" % against)
 
@@ -119,6 +136,7 @@ func _fly() -> void:
 	await _lets_go()
 	await _loses_the_fallen()
 	await _passes_a_deck()
+	await _leaves_the_sky()
 	print("OPEN_SKY " + JSON.stringify(_out))
 	quit(_t.verdict())
 
@@ -184,8 +202,9 @@ func _against_a_free_fall(at: Vector3, from: Vector3, who: String) -> void:
 		last = _ball()
 	_t.check("%s never takes speed off the ball's own way" % who, taken < 0.3, "%.2f less than a free fall" % taken)
 	_t.check("%s never moves the ball by hand" % who, jumped <= 0.5, "%.2f m" % jumped)
-	_t.check("%s throws with the park's own number" % who, absf(thrown - float(_g.ctx.terrain.map().air()["throw_up"])) < 3.0, "%.1f" % thrown)
-	_out["throw_up"] = thrown
+	var own_number := float(_g.ctx.terrain.map().air()["throw_up"])
+	_t.check("%s throws with the park's own number, or a little more for a high deck" % who, thrown > own_number - 1.0 and thrown < own_number * CatchNet.RISE_MOST + 3.5, "%.1f" % thrown)
+	_out["throw_up"] = maxf(thrown, _out.get("throw_up", 0.0))
 
 
 func _clears_the_cliff() -> void:
@@ -195,6 +214,36 @@ func _clears_the_cliff() -> void:
 	var struck := await _onto_the_deck(Vector3(0.0, 60.0, -560.0))
 	_t.check("a ball that struck the cliff first", struck.backward < -4.0, str(struck))
 	_t.check("is still thrown onto the deck", struck.over and struck.speed > 15.0, str(struck))
+
+
+	_start(Vector3(0.0, 29.9, -590.0), Vector3(0.0, -40.0, -50.0))
+	var back := 0.0
+	for i in 5 * _hz:
+		await physics_frame
+		back = maxf(back, -_speed().z) if _ball().y > 98.0 else back
+	_t.check("held under a high deck, a ball gets back all the speed it fell with", back > 48.0, "%.1f of 50 m/s" % back)
+	_out["paid_back"] = back
+
+
+# The sail belongs to a park with open sky, and only while it is played.
+func _leaves_the_sky() -> void:
+	var kit = _g.player.kit
+	_t.check("the sail is there in the park", kit.open_sky)
+	_g.flow.show_title()
+	await physics_frame
+	await physics_frame
+	_t.check("the title takes it away", not kit.open_sky)
+	_g.flow.press_start()
+	_g.flow.choose_class(0)
+	_g.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	for i in 30:
+		await physics_frame
+	_t.check("the park gives it back", kit.open_sky)
+	_g.ctx.calm = false
+	_g.run.damage(999999.0, "test")
+	await physics_frame
+	await physics_frame
+	_t.check("and so does a death take it away", not _g.flow.in_stage() and not kit.open_sky)
 
 
 func _onto_the_deck(from: Vector3) -> Dictionary:
@@ -234,7 +283,13 @@ func _sails() -> void:
 	_t.check("it sinks slower than a fall", plain.y > 60.0, str(plain))
 	_g.player.kit.set_on("glide", true)
 	var own := await _sail()
+	# The same pilot in a park whose air holds no sail.
+	var air: Dictionary = _g.ctx.terrain.map().air()
+	air["sail"] = false
+	var elsewhere := await _sail()
+	air["sail"] = true
 	_g.player.kit.set_on("glide", false)
+	_t.check("away from open sky that glide ends when the ball rises", elsewhere.gliding > 0.5 and elsewhere.rising < 0.05, str(elsewhere))
 	_t.check("a pilot who brings a glide climbs higher on it", own.top > plain.top + 4.0, "%.1f against %.1f" % [own.top, plain.top])
 	_out["sail_y"] = plain.y
 	_out["sail_z"] = plain.z
@@ -315,12 +370,11 @@ func _pays_for_a_fall(how: String, at: Vector3, near: bool) -> void:
 		await physics_frame
 	_g.ctx.calm = false
 	_t.check("a machine that %s is gone" % how, not is_instance_valid(enemy) or enemy.is_dead())
-	var pieces: Array = _g.build.scrap._items.filter(func(item): return is_instance_valid(item))
+	var pieces: Array[Vector3] = _g.build.scrap.resting_places()
 	_t.check("a machine that %s leaves scrap or has paid it" % how, not pieces.is_empty(), str(pieces.size()))
 	var sky: float = _g.ctx.terrain.map().sky_below()
 	var lost := []
-	for item in pieces:
-		var spot: Vector3 = item.global_position
+	for spot in pieces:
 		if _g.ctx.terrain.height(spot.x, spot.z) < sky or spot.y < sky or (near and spot.distance_to(_ball()) > 60.0):
 			lost.append(spot)
 	_t.check("and all of it lies where a player can roll", lost.is_empty(), str(lost))

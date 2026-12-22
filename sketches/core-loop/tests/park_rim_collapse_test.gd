@@ -66,6 +66,11 @@ func _run() -> void:
 	t.check("the solid ground has tilted into a ramp up to the rim", _is_ramp(before, after, row), "%s, before %s" % [after, before])
 	var top: float = await _roll_up(row)
 	t.check("and a ball rolls up it onto the rim", top > before[0] + float(row.effect.depth_m) * 0.8, "%.1f m up" % (top - before[0]))
+	game.flow.enter_stage(5, Vector3.ZERO, true)
+	for i in 90:
+		await physics_frame
+	var again := _solid(row)
+	t.check("a retry finds the ground whole again", again == before, "%s, before %s" % [again, before])
 	quit(t.verdict())
 
 

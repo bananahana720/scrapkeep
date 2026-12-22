@@ -11,6 +11,7 @@ const T := preload("res://tests/support/t.gd")
 
 const Table := preload("res://src/core/park_defs.gd")
 const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
+const FLUME_CANYON := preload("res://assets/park/flume_canyon.gdshaderinc")
 const BASALT := preload("res://assets/park/sinkhole_strata.gdshaderinc")
 const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
 const DECKS := preload("res://assets/park/highdraft_strata.gdshaderinc")
@@ -87,7 +88,9 @@ func _run() -> void:
 			var shader: Shader = material.shader_override
 			var active: bool = shader != null and material.shader_override_enabled
 			var passes := shader.code.count(SLICKROCK.code) if active else 0
-			t.eq(label + " applies slickrock once in the Spillway", passes, 1 if loaded.has(node) and world == 1 else 0)
+			t.eq(label + " applies slickrock once in the Dam", passes, 1 if loaded.get(node) == 1 else 0)
+			var canyon := shader.code.count(FLUME_CANYON.code) if active else 0
+			t.eq(label + " applies flume canyon sandstone only in the Flume", canyon, 1 if loaded.get(node) == 2 else 0)
 			var beds := shader.code.count(STRATA.code) if active else 0
 			t.eq(label + " exposes ironstone only in the pit", beds, 1 if loaded.get(node) == 3 else 0)
 			var basalt := shader.code.count(BASALT.code) if active else 0

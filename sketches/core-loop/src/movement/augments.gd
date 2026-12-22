@@ -459,7 +459,7 @@ static func _can_hook(hit: Dictionary, walkable: bool) -> bool:
 
 static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> void:
 	var v: Vector3 = body_state.linear_velocity
-	var opens: bool = v.y < 0.0 or kit.gliding or kit.climbs_on_sail()
+	var opens: bool = v.y < 0.0 or (kit.open_sky and kit.gliding) or kit.climbs_on_sail()
 	kit.gliding = kit.can_glide() and intent.jump_held and not state.grounded \
 		and state.air_actions <= 0 and opens and not kit.slamming
 	if not kit.gliding:

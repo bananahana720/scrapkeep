@@ -23,17 +23,20 @@ def build_whole():
     root = common.empty("isle_deck_kite")
     base = Part("Base")
 
-    w3.canvas_sheet(base, "canvas", (-2.42, 0.18, -0.25), (0.0, 0.58, -1.72), (0.0, 0.90, 1.72), (-2.42, 0.18, -0.25),
-                    thick=0.085, sag=0.12, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
-    w3.canvas_sheet(base, "canvas", (0.0, 0.58, -1.72), (2.42, 0.18, -0.25), (2.42, 0.18, -0.25), (0.0, 0.90, 1.72),
-                    thick=0.085, sag=0.12, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_BLUE_STRIPE, sag_dir=(0, 1, 0))
-    gbeam(base, "ash_beam", (0.0, 0.58, -1.72), (0.0, 0.90, 1.72), 0.12, w3.C_DECK_LT)
-    gbeam(base, "ash_beam", (-2.46, 0.18, -0.25), (0.0, 0.72, -0.25), 0.11, w3.C_DECK)
-    gbeam(base, "ash_beam", (0.0, 0.72, -0.25), (2.46, 0.18, -0.25), 0.11, w3.C_DECK)
+    w3.canvas_sheet(base, "canvas", (-2.42, 0.56, -0.25), (0.0, 0.96, -1.72), (0.0, 1.28, 1.72), (-2.42, 0.56, -0.25),
+                    thick=0.09, sag=0.30, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
+    w3.canvas_sheet(base, "canvas", (0.0, 0.96, -1.72), (2.42, 0.56, -0.25), (2.42, 0.56, -0.25), (0.0, 1.28, 1.72),
+                    thick=0.09, sag=0.30, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_BLUE_STRIPE, sag_dir=(0, 1, 0))
+    # Deep 0.8 m cloth keel fin underneath spine so kite reads clearly from below and side
+    w3.canvas_sheet(base, "canvas", (0.0, 0.22, -1.42), (0.0, 0.06, 0.42), (0.0, 1.18, 1.52), (0.0, 0.94, -1.62),
+                    thick=0.085, sag=0.06, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_BLUE_STRIPE, sag_dir=(1, 0, 0))
+    gbeam(base, "ash_beam", (0.0, 0.96, -1.72), (0.0, 1.28, 1.72), 0.12, w3.C_DECK_LT)
+    gbeam(base, "ash_beam", (-2.46, 0.56, -0.25), (0.0, 1.10, -0.25), 0.11, w3.C_DECK)
+    gbeam(base, "ash_beam", (0.0, 1.10, -0.25), (2.46, 0.56, -0.25), 0.11, w3.C_DECK)
     for sx in (-1.0, 1.0):
-        gcyl(base, "cast_bronze", 0.09, 0.09, 0.22, segs=8, at=(sx * 2.40, 0.11, -0.25), color=w3.C_BRONZE_DK)
-    w3.rope_poly(base, "tarred_rope", [(0.0, 0.58, -1.72), (0.06, 0.26, -0.95), (0.0, 0.07, 0.0)], r=0.05, segs=6, color=w3.C_ROPE_DK)
-    w3.shackle(base, (0.0, 0.94, 1.66), s=0.75, slot="cast_bronze")
+        gcyl(base, "cast_bronze", 0.09, 0.09, 0.60, segs=8, at=(sx * 2.40, 0.30, -0.25), color=w3.C_BRONZE_DK)
+    w3.rope_poly(base, "tarred_rope", [(0.0, 0.96, -1.72), (0.06, 0.42, -0.95), (0.0, 0.07, 0.0)], r=0.05, segs=6, color=w3.C_ROPE_DK)
+    w3.shackle(base, (0.0, 1.32, 1.66), s=0.75, slot="cast_bronze")
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     return root
 

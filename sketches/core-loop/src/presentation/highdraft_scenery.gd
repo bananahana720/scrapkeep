@@ -9,6 +9,7 @@ const Augments := preload("res://src/movement/augments.gd")
 const HighdraftMap := preload("res://src/world/map_highdraft.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const SkyNet := preload("res://src/presentation/sky_net.gd")
+const IsleCrown := preload("res://src/presentation/isle_crown.gd")
 const Skyline := preload("res://src/presentation/highdraft_skyline.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
@@ -1231,9 +1232,13 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 		_airspace(root, state, dress.skyline, _park_gusts(map, ground))
 	if dress.has("keel_banks"):
 		var stage_root: Node = parent.get_parent()
+		var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
+		var on_the_isle := func(rig: Node) -> void:
+			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+			IsleCrown.dress(rig.landmark, spawn)
 		var rig := stage_root.find_child("IsleRig", true, false)
 		if rig != null:
-			rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+			on_the_isle.call(rig)
 		else:
 			var rows := stage_root.get_node_or_null("ParkRows")
 			if rows != null and rows.has_signal("built") and (not rows.has_method("is_ready") or not rows.is_ready()):
@@ -1242,7 +1247,7 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 						return
 					var deferred_rig := stage_root.find_child("IsleRig", true, false)
 					if deferred_rig != null:
-						deferred_rig.carry_at_tip(Skyline.keel_mist(state.banks, dress.keel_banks))
+						on_the_isle.call(deferred_rig)
 				rows.built.connect(attach_keel, CONNECT_ONE_SHOT)
 	_seated(root, "ShiprockDikes", _mesh("w3_shiprock_dike.glb", "ShiprockDike"), dress.get("dikes", []), map, ground)
 	_seated(root, "BalancedHoodoos", _mesh("w3_balanced_hoodoo.glb", "BalancedHoodoo"), dress.get("hoodoos", []), map, ground)
