@@ -393,7 +393,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_sinkhole.note.monsoon", "kind": "field_note", "zone": "2-2", "fragment": "lava_cone_note",
-		"text": "Monsoon card: rain poured into the sinkhole all afternoon. Pool level unchanged. Gauge noted it was busy.",
+		"text": "Dust card: dust settled on everything in the sinkhole. Nothing on the pool. Gauge noted it was busy.",
 	},
 	{
 		"id": "lore.park_sinkhole.note.rack", "kind": "field_note", "zone": "2-2", "fragment": "mining_pump_ticket",
@@ -882,6 +882,8 @@ const WORLD_CALLS := [
 		"text": ["Six lamps out in this dust. Don't count seven.", "Dust got six. Don't tell the one below."]},
 	{"id": "call.draft.cloudburst", "on": "event_started", "arg": [0, "cloudburst"], "world": 3, "speaker": "crown_watch",
 		"text": ["Rain on every cable. The Foreman's counting drops now.", "Storm broke. The Foreman just ordered the rain to stop."]},
+	{"id": "call.draft.gauntlet", "on": "event_started", "arg": [0, "gauntlet_dropship"], "world": 3, "speaker": "crown_watch",
+		"text": ["Five to. Dropship. Nobody wiped their feet.", "Quarter past. Company. Not enough cups."]},
 	{"id": "call.spillway.ambush", "on": "activity_done", "arg": [0, "ambush_altar"], "world": 1, "speaker": "flume_crew",
 		"text": ["Ambush over. Their boots are coming down the flume.", "We heard the trap spring. Then we heard you."]},
 	{"id": "call.spillway.plunge_pool", "on": "event_started", "arg": [0, "plunge_pool_flood"], "world": 1, "speaker": "pump_crew",
