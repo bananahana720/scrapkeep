@@ -25,6 +25,7 @@ const BUILD_AT_S := MorningCard.UP_S
 const LIFT_S := 0.28
 # A park that never reports ready must not keep the player on the card.
 const READY_MAX_S := 12.0
+const FRAME_MAX_S := 0.4
 # While the picture stands the screen draws only what carries this bit. Signs, notices and flashes of the last
 # fight sit on many layers, and all of them stand still with the world.
 const PICTURE_BIT := 1 << 19
@@ -169,14 +170,15 @@ func _close() -> void:
 	page_key.visible = false
 
 
-# The run is built in one long frame, and the engine counts that as eight physics ticks at most. So the rest of
-# the card goes by the clock on the wall.
-func _process(delta: float) -> void:
+# The parks and the run are built in long frames, and the engine counts each as eight physics ticks at most. So
+# all this goes by the clock on the wall. Before the run is there one frame counts for FRAME_MAX_S at most, or a
+# long one would swallow the picture.
+func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var passed := (now - _seen) / 1000000.0
 	_seen = now
 	if phase != OFF:
-		step(passed if phase == CARD and _rolling else delta / maxf(Engine.time_scale, 0.01))
+		step(passed if phase == CARD and _rolling else minf(passed, FRAME_MAX_S))
 
 
 func step(delta: float) -> void:
