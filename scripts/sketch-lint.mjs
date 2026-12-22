@@ -2258,8 +2258,6 @@ export function lintL30(file, rel, text) {
     );
 }
 
-// One reason per direct velocity replacement. A second call in an approved function
-// needs its own entry too. Hits and sustained forces should preserve the roll.
 const velocitySites = new Map(
   Object.entries({
     "src/boss/boss.gd:_shove_ball": ["Existing boss shove after crowd-control immunity"],
