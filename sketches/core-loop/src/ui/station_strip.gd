@@ -33,8 +33,19 @@ var _purse := ""
 var _pad := false
 
 
+# Where the ball is drawn (hud.gd). Read again after the camera has moved, so the panel is never
+# left on the ball for the frame in which the view jumps.
+var ball := Callable()
+
+
 func _ready() -> void:
 	add_to_group(ScreenCards.GROUP)
+	process_priority = 100
+
+
+func _process(_delta: float) -> void:
+	if visible and ball.is_valid():
+		clear_of(ball.call(), get_viewport_rect().size)
 
 
 func card_rects() -> Array[Rect2]:

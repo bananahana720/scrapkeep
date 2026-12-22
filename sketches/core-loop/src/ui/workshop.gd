@@ -412,6 +412,7 @@ func _sync_station() -> void:
 		_vent_visit = visit
 	if station_prompt.visible:
 		station_prompt.sync(terminal, ACTIONS, screen_size())
+		station_prompt.ball = game.hud.ball_rect
 		station_prompt.clear_of(game.hud.ball_rect(), screen_size())
 
 

@@ -325,6 +325,8 @@ func _check_plate() -> void:
 	flourish.in_the_way = func(_plates, _waiting): return covered[0]
 	# A danger warning outranks the plate, so none may be up when it plays.
 	_game.world.set_physics_process(false)
+	for id in hud.edge_markers.held_ids():
+		hud.edge_markers.note_incoming(id, 0.0, Vector3.INF)
 	hud.clear_toasts()
 	_busy().drop_all()
 	flourish.play("flume_warden_reveal")
@@ -338,8 +340,8 @@ func _check_plate() -> void:
 		await process_frame
 	var frozen := paused
 	_t.check("a covered Warden plate waits and comes once there is room", wired and hidden and stood < 0.1 and not flourish.keep_clear_rects().is_empty() and flourish.clock > stood,
-		"wired %s, hidden %s, clock %.2f then %.2f, shown %s, last %s, holder '%s', settling %s, paused %s" % [wired, hidden, stood, flourish.clock, flourish.keep_clear_rects(),
-			flourish.played.back() if not flourish.playing and not flourish.played.is_empty() else "playing", _busy().showing(), _busy().settling(), frozen])
+		"wired %s, hidden %s, clock %.2f then %.2f, shown %s, last %s, holder '%s', settling %s, paused %s, message '%s'" % [wired, hidden, stood, flourish.clock, flourish.keep_clear_rects(),
+			flourish.played.back() if not flourish.playing and not flourish.played.is_empty() else "playing", _busy().showing(), _busy().settling(), frozen, hud.toast_on_screen()])
 	flourish.in_the_way = hud.plate_in_the_way
 	flourish.stop_all()
 	_game.world.set_physics_process(true)
