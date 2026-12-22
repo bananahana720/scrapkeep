@@ -48,7 +48,8 @@ var destructibles: Node
 var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node
-# Who speaks when (moment_watch.gd): notice() a moment, claim_sound() before a wordless sound.
+# Who speaks when (moment_watch.gd): notice() a moment, claim_sound() before a wordless sound,
+# freed() when a cage opens.
 var lines: Node
 var dev := false
 

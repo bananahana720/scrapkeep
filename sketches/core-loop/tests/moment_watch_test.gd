@@ -138,6 +138,7 @@ static func _rows() -> Array:
 			rows.append({"id": "%s.%d" % [moment, i], "speaker": "brindle" if moment == "boss_beat" else "moss",
 				"moment": moment, "text": moment, "words": 1})
 	rows.append({"id": "morning", "speaker": "moss", "moment": "first_words", "text": "first_words", "words": 1})
+	rows.append({"id": "let_out", "speaker": "rivet", "moment": "cage_thanks", "text": "let_out", "words": 1})
 	rows.append({"id": "back", "speaker": "moss", "moment": "back_again", "text": "back_again", "words": 1,
 		"needs": ["last_freed=rivet"]})
 	rows.append({"id": "wall", "speaker": "moss", "moment": "turn", "text": "turn", "words": 1, "thing": "knocks"})
@@ -282,6 +283,13 @@ func _other_moments() -> void:
 	odd[0].events.moment_seen.emit("rolled_past", {"by": "cage"})
 	_play(odd, 0.2)
 	_t.eq("a moment only its owner sees needs one emit", odd[2].lines, ["rolled_past"])
+
+	var cage := _game(_profile("cage"))
+	_settle(cage)
+	_t.eq("a cage hands back its line's id at once", cage[1].freed("rivet"), "let_out")
+	_play(cage, 0.2)
+	_t.eq("and that line is said", cage[2].lines, ["let_out"])
+	_t.eq("nobody to say one, no id", cage[1].freed("tally"), "")
 
 	var habit := _game(_profile("habit"))
 	_settle(habit)

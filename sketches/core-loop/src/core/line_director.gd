@@ -114,6 +114,25 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 		_waiting[moment] = {"age": 0.0, "detail": detail, "why": "no free instant"}
 
 
+# Chooses a moment's line as it happens, for an owner that has to act on it, and keeps it for the
+# first free instant. An empty row when nobody has one.
+func choose(moment: String, detail: Dictionary, scene: Dictionary) -> Dictionary:
+	notice(moment, detail)
+	if not _waiting.has(moment):
+		return {}
+	var rule: Dictionary = MOMENTS[moment]
+	var facts := _facts_of(moment, scene)
+	var fitting := _in_turn(moment, rule, scene).filter(func(row): return _fits(row, rule, facts, scene)) \
+		.map(func(row): return _ranked(row, moment, rule))
+	if fitting.is_empty():
+		dropped.emit(moment, "no line fits")
+		_waiting.erase(moment)
+		return {}
+	fitting.sort_custom(_before)
+	_waiting[moment].row = fitting[0].row
+	return fitting[0].row
+
+
 func forget(moment: String) -> void:
 	_waiting.erase(moment)
 
@@ -190,20 +209,21 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 			_waiting.erase(moment)
 	if not waiting():
 		return {}
-	var blocker := _blocker(scene)
+	var alone := _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
+	var blocker := _blocker(scene, not alone.is_empty())
 	if blocker == "":
-		var again := _come_again(scene)
+		var again := _come_again(scene) if alone.is_empty() else {}
 		if not again.is_empty():
 			return again
-		return _pick(scene) if not _waiting.is_empty() else {}
+		return _pick(scene, alone) if not _waiting.is_empty() else {}
 	for moment in _waiting:
 		_waiting[moment].why = blocker
 	return {}
 
 
 # What stands in the way of any line at all, or "".
-func _blocker(scene: Dictionary) -> String:
-	if _rest > 0.0:
+func _blocker(scene: Dictionary, past_rest: bool) -> String:
+	if _rest > 0.0 and not past_rest:
 		return "resting after a line"
 	if _since_hit < HIT_QUIET:
 		return "just hit"
@@ -245,12 +265,12 @@ func _said_now(row: Dictionary, moment: String, scene: Dictionary) -> void:
 	_answered = _is_answer(MOMENTS[moment])
 
 
-func _pick(scene: Dictionary) -> Dictionary:
+# `alone` names the waiting moments that shut out every other one, if any.
+func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 	var pair_waits := _pair_waits(scene)
 	var owed := first_call_due(scene)
-	var counts := _counts()
 	var candidates: Array = []
-	for moment in _waiting:
+	for moment in (alone if not alone.is_empty() else _waiting.keys()):
 		var rule: Dictionary = MOMENTS[moment]
 		var why := ""
 		if _spent(moment, rule, scene):
@@ -264,9 +284,9 @@ func _pick(scene: Dictionary) -> Dictionary:
 		_waiting[moment].why = why if why != "" else "no line fits"
 		if why != "":
 			continue
-		var facts: Dictionary = (scene.get("facts", {}) as Dictionary).merged(_waiting[moment].detail, true)
-		facts.merge(counts, true)
-		for row in _in_turn(moment, rule, scene):
+		var chosen = _waiting[moment].get("row")
+		var facts := _facts_of(moment, scene)
+		for row in ([chosen] if chosen != null else _in_turn(moment, rule, scene)):
 			var speaker := String(row.speaker)
 			if pair_waits and moment != "pair_setup" and not _leads(rule) and speaker == scene.get("pilot", ""):
 				continue
@@ -354,6 +374,13 @@ func _in_turn(moment: String, rule: Dictionary, scene: Dictionary) -> Array:
 	return []
 
 
+# What a waiting moment's rows are checked against.
+func _facts_of(moment: String, scene: Dictionary) -> Dictionary:
+	var facts: Dictionary = (scene.get("facts", {}) as Dictionary).merged(_waiting[moment].detail, true)
+	facts.merge(_counts(), true)
+	return facts
+
+
 func _counts() -> Dictionary:
 	var counts := {}
 	for fact in COUNTED:
@@ -419,7 +446,10 @@ func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictiona
 		return false
 	var speaker := String(row.speaker)
 	var pilot := String(scene.get("pilot", ""))
-	if speaker in PILOTS and speaker != pilot:
+	if rule.get("named_only", false):
+		if speaker != String(facts.get("by", "")):
+			return false
+	elif speaker in PILOTS and speaker != pilot:
 		return false
 	if speaker in CREWS and speaker != scene.get("crew", ""):
 		return false
@@ -490,7 +520,8 @@ func _ranked(row: Dictionary, moment: String, rule: Dictionary) -> Dictionary:
 	if "after:turn" in String(row.get("family", "")).split(";", false):
 		specific += 1
 	for key in ["place", "pilot", "follows", "thing"]:
-		if String(row.get(key, "")) != "" and not (key == "pilot" and row.speaker in PILOTS):
+		# A pilot's own name in the pilot column says nothing more than who speaks.
+		if String(row.get(key, "")) != "" and not (key == "pilot" and row.pilot == row.speaker):
 			specific += 1
 	return {"row": row, "moment": moment, "first": _leads(rule), "specific": specific, "rank": int(rule.rank), "last": last,
 		"fresh": last < 0 or _run_no - last > int(row.get("rests", RESTS)),

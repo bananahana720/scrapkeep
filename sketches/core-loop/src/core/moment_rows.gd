@@ -4,7 +4,8 @@ extends RefCounted
 #   "barrel_rolled": {"rank": 25, "wait": 1.5},                              (a row in ROWS)
 #   events.moment_seen.emit("barrel_rolled", {"by": "hooker"})               (the deed's owner)
 #   moment "barrel_rolled" in a line sheet, then node scripts/import-lines.mjs
-# A line's needs may name what the emit carries, such as "by=hooker". trace_seen carries
+# (A cage is the one exception: its owner calls ctx.lines.freed(who), which answers with the
+# line's id.) A line's needs may name what the emit carries, such as "by=hooker". trace_seen carries
 # "by" (the kind of mark), "beside" (a thing next to it, or "") and "id" (the one place).
 #
 # rank settles a tie between moments that are equally specific. wait: seconds a moment holds
@@ -18,7 +19,10 @@ extends RefCounted
 # pilot's first run, later in one run out of three. words: the longest line it takes, 12 where
 # it says nothing. earlier_park: crews and neighbours answer only what happened in another park.
 # hush: speaker -> seconds of rest after their line of it. must_read: a line of it that is taken
-# down before it could be read counts as not said, and comes again.
+# down before it could be read counts as not said, and comes again. alone: it is owed its line as
+# it happens, so the rest after another line does not hold it back, and nothing else is picked
+# while it waits. named_only: only the speaker the emit names as "by" answers it, and may be a
+# pilot who is not driving.
 
 const ROWS := {
 	"turn": {"rank": 99, "wait": 60.0, "first": true, "set_piece": true, "fixed": true, "odds": true, "must_read": true,
@@ -32,7 +36,7 @@ const ROWS := {
 	"same_hole": {"rank": 65, "wait": 4.0},
 	"odd_win": {"rank": 60, "wait": 4.0, "words": 8},
 	"gave_away": {"rank": 55, "wait": 20.0, "earlier_park": true},
-	"cage_thanks": {"rank": 75, "wait": 3.0, "set_piece": true},
+	"cage_thanks": {"rank": 75, "wait": 8.0, "set_piece": true, "alone": true, "named_only": true},
 	"bell_answer": {"rank": 72, "wait": 8.0, "set_piece": true},
 	"supper": {"rank": 71, "wait": 30.0, "set_piece": true},
 	"radio_back": {"rank": 76, "wait": 4.0, "set_piece": true},

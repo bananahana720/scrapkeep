@@ -119,7 +119,8 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 	if director == null or not _playing():
 		return
 	if moment == "cage_thanks":
-		detail = detail.merged({"neighbour_freed": LineMemory.thanked(memory, String(detail.get("by", "")))})
+		freed(String(detail.get("by", "")))
+		return
 	if moment == "trace_seen":
 		detail = detail.merged({"things": [detail.get("by", ""), detail.get("beside", ""), detail.get("id", "")]})
 	director.notice(moment, detail)
@@ -130,6 +131,15 @@ func notice(moment: String, detail: Dictionary = {}) -> void:
 		_pair("first_trace")
 		if "knocks" in detail.things:
 			director.notice("turn", {"things": detail.things})
+
+
+# A cage has just opened and `who` is out of it, a pilot or a neighbour. Returns at once the id
+# of the line they will say, so a gesture and a plate can match it, or "" when they have none.
+func freed(who: String) -> String:
+	if director == null or not _playing():
+		return ""
+	var detail := {"by": who, "neighbour_freed": LineMemory.thanked(memory, who)}
+	return String(director.choose("cage_thanks", detail, _scene()).get("id", ""))
 
 
 # For whoever plays a sound without words: false while somebody speaks or one has just been heard.

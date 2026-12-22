@@ -25,6 +25,9 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-any-park        a crew remarks on a choice made where it stands
 #   --plant-no-lead         a leading line waits its turn like any other
 #   --plant-old-ties        a line changed by the turn is no more specific for it
+#   --plant-driver-only     whoever drives may speak at a cage, and a freed pilot may not
+#   --plant-rests-at-cage   the rest after a line holds back the freed one too
+#   --plant-picks-again     the line said is not the one the cage was told
 
 const HZ := [60.0, 90.0, 120.0]
 const RUNS := 200
@@ -35,9 +38,9 @@ var _t := T.new("line_director_test")
 
 
 class SavesMoments extends Director:
-	func _pick(scene: Dictionary) -> Dictionary:
+	func _pick(scene: Dictionary, alone: Array) -> Dictionary:
 		var kept := _waiting.duplicate(true)
-		var row := super(scene)
+		var row := super(scene, alone)
 		if not row.is_empty():
 			_waiting = kept
 			_waiting.erase(row.moment)
@@ -123,6 +126,26 @@ class OldTies extends Director:
 		return out
 
 
+class DriverOnly extends Director:
+	func _fits(row: Dictionary, rule: Dictionary, facts: Dictionary, scene: Dictionary) -> bool:
+		var plain := rule.duplicate()
+		plain.erase("named_only")
+		return super(row, plain, facts, scene)
+
+
+class RestsAtCage extends Director:
+	func _blocker(scene: Dictionary, _past_rest: bool) -> String:
+		return super(scene, false)
+
+
+class PicksAgain extends Director:
+	func choose(moment: String, detail: Dictionary, scene: Dictionary) -> Dictionary:
+		var row := super(moment, detail, scene)
+		if not row.is_empty():
+			_waiting[moment].erase("row")
+		return row
+
+
 func _initialize() -> void:
 	_one_moment_one_line()
 	_late_is_gone()
@@ -130,6 +153,7 @@ func _initialize() -> void:
 	_same_run_same_lines()
 	_specific_and_rested()
 	_who_may_speak()
+	_cage()
 	_gates()
 	_turns()
 	_jokes_and_things()
@@ -149,7 +173,9 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-no-rest": NoRest, "--plant-forgets": Forgets, "--plant-deaf-to-hits": DeafToHits,
 		"--plant-loose-draw": LooseDraw, "--plant-answers-back": AnswersBack, "--plant-any-thing": AnyThing,
 		"--plant-any-order": AnyOrder, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
-		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies}
+		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
+		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
+		"--plant-picks-again": PicksAgain}
 	for plant in plants:
 		if T.plant_active(plant):
 			script = plants[plant]
@@ -329,6 +355,39 @@ func _who_may_speak() -> void:
 	_t.eq("Moss may", said.call(_row("m", "gave_away", "moss", {"needs": ["bell_rung"]}), "gave_away",
 		rung.merged({"here": ["bell_rung"]}, true)), 1)
 	_t.eq("a line for another act stays out", said.call(_row("a", "quiet_long", "moss", {"act": [2]}), "quiet_long", _scene()), 0)
+
+
+# Whoever is let out of a cage speaks, though somebody else drives, and nobody else does.
+func _cage() -> void:
+	var rows := [_row("any", "cage_thanks", "rivet", {"needs": ["by=rivet"]}),
+		_row("to_tarn", "cage_thanks", "rivet", {"needs": ["by=rivet"], "pilot": "tarn"}),
+		_row("judge", "cage_thanks", "dam_judge"), _row("other", "near_miss")]
+	var said_to := func(pilot: String, by: String) -> Array:
+		var director := _director(rows)
+		director.notice("cage_thanks", {"by": by})
+		return _play(director, 0.2, _scene({"pilot": pilot}))
+	_t.eq("the freed one has a line for this driver", said_to.call("tarn", "rivet"), ["to_tarn"])
+	_t.eq("and one for any other", said_to.call("cannon", "rivet"), ["any"])
+	_t.eq("a neighbour's cage is the neighbour's", said_to.call("rivet", "dam_judge"), ["judge"])
+	_t.eq("and nobody speaks for one with no line", said_to.call("rivet", "rope_hand"), [])
+
+	var director := _director(rows)
+	director.spoke()
+	director.notice("cage_thanks", {"by": "rivet"})
+	_t.eq("a cage is not held back by the rest", _play(director, 0.1), ["any"])
+	director = _director(rows)
+	director.notice("cage_thanks", {"by": "rivet"})
+	director.notice("near_miss")
+	var busy := _play(director, 5.5, _scene({"speaking": true}))
+	busy.append_array(_play(director, 0.2))
+	_t.eq("it waits out the cutaway and nothing else comes with it", busy, ["any"])
+
+	director = _director(rows + [_row("later", "cage_thanks", "dam_judge", {"needs": ["runs>=1"]})])
+	var told := director.choose("cage_thanks", {"by": "dam_judge"}, _scene({"speaking": true, "facts": {"runs": 0}}))
+	_t.eq("the cage is told its line at once", told.get("id", ""), "judge")
+	_t.eq("and that line is the one said", _play(director, 0.2, _scene({"facts": {"runs": 3}})), ["judge"])
+	_t.eq("a cage with no line is told so", director.choose("cage_thanks", {"by": "rope_hand"}, _scene()), {})
+	_t.check("and nothing waits for it", not director.waiting())
 
 
 func _gates() -> void:
