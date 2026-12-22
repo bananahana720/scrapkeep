@@ -49,27 +49,202 @@ MID_RING_R = 3.25
 INNER_RING_R = 1.85
 TWIST_TURNS = 0.5       # 180 deg twist over 24 m (~31 deg lay angle)
 
-# Rope color palettes (tuned for dark warm w3_tarred_rope & golden w3_cast_bronze textures!)
-C_TAR = (0.64, 0.60, 0.56)
-C_TAR_DK = (0.50, 0.47, 0.46)
-C_HEMP = (0.94, 0.90, 0.80)
-C_HEMP_PALE = (1.00, 0.98, 0.92)
-C_CABLE = (0.78, 0.86, 0.96)
-C_OXBLOOD = (0.92, 0.52, 0.46)
-C_IRON = (0.58, 0.64, 0.72)        # cool slate neutralizes bronze texture warmth -> forged iron
-C_IRON_LT = (0.76, 0.81, 0.88)
-C_RUST = (0.90, 0.36, 0.24)
-C_CANVAS = (0.98, 0.96, 0.90)
-C_STRIPE = (0.88, 0.30, 0.22)
-C_PLANK = (0.92, 0.85, 0.72)
+# Rope color palettes (honest material color only -- NO painted shadows in vertex colors!)
+C_TAR = (0.58, 0.54, 0.50)
+C_TAR_DK = (0.48, 0.45, 0.43)
+C_HEMP = (0.94, 0.88, 0.72)
+C_HEMP_PALE = (0.98, 0.94, 0.84)
+C_HEMP_FRESH = (0.98, 0.82, 0.44)  # fresh golden fibre inside parted broom core
+C_WEATHERED_GREY = (0.72, 0.71, 0.68)  # weathered silvery-grey outer frayed fibres
+C_CABLE = (0.74, 0.78, 0.84)
+C_OXBLOOD = (0.86, 0.48, 0.42)
+C_IRON = (0.62, 0.66, 0.72)
+C_IRON_LT = (0.78, 0.82, 0.88)
+C_RUST = (0.88, 0.34, 0.22)
+C_CANVAS = (0.94, 0.92, 0.86)
+C_STRIPE = (0.86, 0.30, 0.22)
+C_PLANK = (0.90, 0.83, 0.70)
 C_PLANK_DK = (0.72, 0.65, 0.54)
 
 
 def _setup_slots():
     w3.setup_w3_slots()
     common.SLOTS["tarred_rope"] = {"vc": True, "rough": 0.90, "metal": 0.02}
-    common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.66, "metal": 0.42}
+    common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.64, "metal": 0.44}
     common.SLOTS["ash_planks"] = {"vc": True, "rough": 0.84, "metal": 0.02}
+    common.SLOTS["rope_fray"] = {"vc": True, "rough": 0.92, "metal": 0.0}
+
+
+def build_rope_fray_material():
+    """Packed 256x256 RGBA alpha-masked broom-fibre card material (`rope_fray`, double-sided MASK)."""
+    import bpy
+    if "rope_fray" in bpy.data.materials:
+        return bpy.data.materials["rope_fray"]
+    w, h = 256, 256
+    img = bpy.data.images.new("rope_fray_tex", width=w, height=h, alpha=True)
+    pixels = [0.0] * (w * h * 4)
+    n_fibres = 68
+    for fi in range(n_fibres):
+        base_x = 0.08 + 0.84 * (fi + 0.5) / float(n_fibres) + (hn(fi, 1, 7) - 0.5) * 0.018
+        drift = (hn(fi, 2, 13) - 0.5) * 0.08
+        bend = (hn(fi, 3, 19) - 0.5) * 0.05
+        length = 0.58 + 0.40 * hn(fi, 4, 23)
+        half_w_px = 1.4 + 2.1 * hn(fi, 5, 29)
+        is_inner = hn(fi, 6, 31) < 0.55
+        c_root = (0.94, 0.78, 0.40) if is_inner else (0.76, 0.71, 0.60)
+        c_tip = (0.80, 0.74, 0.58) if is_inner else (0.64, 0.63, 0.60)
+        for py in range(int(h * length)):
+            t = py / float(h * length)
+            u_c = base_x + drift * t + bend * (t * t)
+            cx = u_c * w
+            hw = half_w_px * (1.0 - 0.68 * (t ** 1.6))
+            x0 = max(0, int(cx - hw - 1))
+            x1 = min(w - 1, int(cx + hw + 1))
+            r = c_root[0] + (c_tip[0] - c_root[0]) * t
+            g_c = c_root[1] + (c_tip[1] - c_root[1]) * t
+            b = c_root[2] + (c_tip[2] - c_root[2]) * t
+            for px in range(x0, x1 + 1):
+                d = abs(px - cx)
+                if d <= hw:
+                    a = min(1.0, (1.0 - d / max(0.5, hw)) * 1.45) * (1.0 - 0.55 * (t ** 2.6))
+                    idx = (py * w + px) * 4
+                    if a > pixels[idx + 3]:
+                        pixels[idx] = r
+                        pixels[idx + 1] = g_c
+                        pixels[idx + 2] = b
+                        pixels[idx + 3] = a
+    # Solid root fringe band (bottom 8% so card joins rope neck cleanly)
+    for py in range(int(h * 0.08)):
+        for px in range(int(w * 0.14), int(w * 0.86)):
+            idx = (py * w + px) * 4
+            if pixels[idx + 3] < 0.85:
+                pixels[idx] = 0.86
+                pixels[idx + 1] = 0.74
+                pixels[idx + 2] = 0.46
+                pixels[idx + 3] = 0.92
+    img.pixels.foreach_set(pixels)
+    img.pack()
+
+    mat = bpy.data.materials.new("rope_fray")
+    mat.use_nodes = True
+    mat.use_backface_culling = False
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.92
+    bsdf.inputs["Metallic"].default_value = 0.0
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    vc = nt.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Col"
+    mul = nt.nodes.new("ShaderNodeMix")
+    mul.data_type = "RGBA"
+    mul.blend_type = "MULTIPLY"
+    mul.inputs["Factor"].default_value = 1.0
+    nt.links.new(tex.outputs["Color"], mul.inputs[6])
+    nt.links.new(vc.outputs["Color"], mul.inputs[7])
+    nt.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
+    clip = nt.nodes.new("ShaderNodeMath")
+    clip.operation = "GREATER_THAN"
+    clip.inputs[1].default_value = 0.35
+    nt.links.new(tex.outputs["Alpha"], clip.inputs[0])
+    nt.links.new(clip.outputs["Value"], bsdf.inputs["Alpha"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def add_broom_fray(part, uv_layer, tip_g, dir_g, rope_r, n_cards=14, n_yarns=34,
+                   broom_len=2.1, seed=0, is_cable=False, card_slot="rope_fray"):
+    """Build a broom-like parted rope end: curved alpha fibre cards + real thin 3-sided yarns.
+    All roughly aligned along dir_g with a few bent out; golden fresh inside, weathered grey outside.
+    """
+    tip = Vector(g(*tip_g))
+    tdir = Vector(g(*dir_g)).normalized()
+    ref = Vector((1, 0, 0)) if abs(tdir.x) < 0.8 else Vector((0, 1, 0))
+    s1 = tdir.cross(ref).normalized()
+    s2 = s1.cross(tdir).normalized()
+
+    # 1. Curved alpha-masked fibre cards (2-segment slightly flared ribbon fanning smoothly around tip)
+    s_idx = part._slot(card_slot)
+    for ci in range(n_cards):
+        ring_frac = ci / float(n_cards)
+        a = ring_frac * math.tau + hn(seed, ci, 3) * 0.25
+        layer = 0.30 + 0.60 * hn(seed, ci, 5)
+        rad = s1 * math.cos(a) + s2 * math.sin(a)
+        tan = (-s1 * math.sin(a) + s2 * math.cos(a))
+        is_wild = hn(seed, ci, 7) < 0.14
+        splay = (0.38 + 0.28 * hn(seed, ci, 11)) if is_wild else (0.14 + 0.22 * layer)
+        clen = broom_len * (0.78 + 0.36 * hn(seed, ci, 13))
+        cw0 = rope_r * (0.68 + 0.28 * layer)
+        cw1 = cw0 * (1.28 + 0.30 * layer)
+        cw2 = cw0 * (1.42 + 0.35 * layer)
+        base_c = tip - tdir * (rope_r * 0.55) + rad * (rope_r * 0.32 * layer)
+        mid_c = base_c + (tdir + rad * (splay * 0.65)).normalized() * (clen * 0.52)
+        end_c = mid_c + (tdir + rad * (splay * 1.15) - Vector((0, 0, 0.22 if is_wild else 0.06))).normalized() * (clen * 0.52)
+        v0l = part.bm.verts.new(base_c - tan * cw0)
+        v0r = part.bm.verts.new(base_c + tan * cw0)
+        v1l = part.bm.verts.new(mid_c - tan * cw1)
+        v1r = part.bm.verts.new(mid_c + tan * cw1)
+        v2l = part.bm.verts.new(end_c - tan * cw2)
+        v2r = part.bm.verts.new(end_c + tan * cw2)
+        col_c = (C_CABLE if is_cable else mix3(C_HEMP_FRESH, C_WEATHERED_GREY, layer * 0.72))
+        for va, vb, vc_, vd, v_lo, v_hi in (
+            (v0l, v0r, v1r, v1l, 0.0, 0.52),
+            (v1l, v1r, v2r, v2l, 0.52, 1.0),
+        ):
+            f = part.bm.faces.new((va, vb, vc_, vd))
+            f.material_index = s_idx
+            f.smooth = True
+            f.loops[0][uv_layer].uv = (0.0, v_lo)
+            f.loops[1][uv_layer].uv = (1.0, v_lo)
+            f.loops[2][uv_layer].uv = (1.0, v_hi)
+            f.loops[3][uv_layer].uv = (0.0, v_hi)
+            for lp in f.loops:
+                lp[part.col] = common.rgba(col_c)
+
+    # 2. Real thin 3-sided yarns (1.2 to 2.8 cm radius), 2-seg gentle sweep, golden inside / grey outside
+    r_slot = part._slot("tarred_rope")
+    for yi in range(n_yarns):
+        a = hn(seed, yi, 17) * math.tau
+        layer = math.sqrt(hn(seed, yi, 19))       # 0 = core (fresh golden), 1 = rim (weathered grey)
+        rad = s1 * math.cos(a) + s2 * math.sin(a)
+        is_wild = hn(seed, yi, 23) < 0.12
+        splay = (0.45 + 0.35 * hn(seed, yi, 29)) if is_wild else (0.06 + 0.24 * layer)
+        ylen = broom_len * (0.68 + 0.42 * hn(seed, yi, 31))
+        yr = 0.012 + 0.016 * hn(seed, yi, 37)     # 1.2 .. 2.8 cm!
+        p0 = tip - tdir * (rope_r * 0.45) + rad * (rope_r * 0.85 * layer)
+        d1 = (tdir + rad * (splay * 0.55)).normalized()
+        p1 = p0 + d1 * (ylen * 0.54)
+        d2 = (tdir + rad * (splay * 1.12) - Vector((0, 0, 0.24 if is_wild else 0.05))).normalized()
+        p2 = p1 + d2 * (ylen * 0.48)
+        col_y = C_CABLE if is_cable else mix3(C_HEMP_FRESH, C_WEATHERED_GREY, layer * 0.90)
+        # Build lightweight closed 3-sided 2-segment tapered yarn (10 tris!)
+        rings_y = []
+        for pt, rr_y in ((p0, yr), (p1, yr * 0.78), (p2, yr * 0.36)):
+            row = []
+            for k in range(3):
+                ang = k * (math.tau / 3.0) + a
+                d = s1 * math.cos(ang) + s2 * math.sin(ang)
+                row.append(part.bm.verts.new(pt + d * rr_y))
+            rings_y.append(row)
+        c_end = part.bm.faces.new(tuple(rings_y[-1]))
+        c_start = part.bm.faces.new(tuple(reversed(rings_y[0])))
+        for ff in (c_start, c_end):
+            ff.material_index = r_slot
+            for lp in ff.loops:
+                lp[uv_layer].uv = (0.35, 0.55)
+                lp[part.col] = common.rgba(col_y)
+        for ri in range(2):
+            ra, rb = rings_y[ri], rings_y[ri + 1]
+            for k in range(3):
+                kn = (k + 1) % 3
+                f = part.bm.faces.new((ra[k], ra[kn], rb[kn], rb[k]))
+                f.material_index = r_slot
+                f.smooth = True
+                for lp in f.loops:
+                    lp[uv_layer].uv = (0.25 + 0.5 * (k / 3.0), 0.25 + 0.5 * (ri / 2.0))
+                    lp[part.col] = common.rgba(col_y)
 
 
 def _ensure_positive_volume(bm):
@@ -99,7 +274,7 @@ def _ensure_positive_volume(bm):
 
 
 def _rope_tube_uv(part, slot, pts_g, radii, segs, col_base, groove_shade=True, twist_uv=1.0,
-                  taper_cap=False, uv_pitch=2.2, col_end=None):
+                  taper_cap=False, uv_pitch=2.2, col_end=None, flat_start=False):
     """Closed manifold tube with seamless length-aligned UVs and weather/groove vertex coloring."""
     uv_layer = part.bm.loops.layers.uv.verify()
     pts = [Vector(g(*p)) for p in pts_g]
@@ -118,7 +293,7 @@ def _rope_tube_uv(part, slot, pts_g, radii, segs, col_base, groove_shade=True, t
         else:
             tan = (pts[i + 1] - pts[i - 1]).normalized()
         # Keep vertex normal frame helical while projecting periodic end caps strictly flat on Y=0/24!
-        frame_tan = Vector((0, 0, 1)) if (not taper_cap and (i == 0 or i == n_rings - 1)) else tan
+        frame_tan = Vector((0, 0, 1)) if ((not taper_cap and (i == 0 or i == n_rings - 1)) or (flat_start and i == 0)) else tan
         ref = Vector((1, 0, 0)) if abs(frame_tan.x) < 0.8 else Vector((0, 1, 0))
         side = frame_tan.cross(ref).normalized()
         ortho = side.cross(frame_tan).normalized()
@@ -179,17 +354,12 @@ def _rope_tube_uv(part, slot, pts_g, radii, segs, col_base, groove_shade=True, t
                     # Smoothly blend bottom/top 18% to shared seam palette so _a/_b/_c never hard-cut!
                     end_w = max(0.0, 1.0 - min(t_y, 1.0 - t_y) / 0.18)
                     col = mix3(col, col_end, end_w * end_w * (3.0 - 2.0 * end_w))
+                # No painted shadows in vertex colours -- real scene light shades the grooves!
                 if groove_shade and rad_out.length > 0.1:
                     out_dot = nd.dot(rad_out)
-                    if out_dot < 0.0:
-                        # Deep groove tar (lifted above pure black!)
-                        col = mix3(col, C_TAR_DK, min(0.62, -out_dot * 0.58))
-                    else:
-                        # Weather-bleached outer face
-                        col = mix3(col, C_HEMP_PALE, min(0.36, out_dot * 0.32))
-                # Salt dust on slight upward faces
-                if nd.z > 0.35:
-                    col = mix3(col, (0.96, 0.94, 0.88), (nd.z - 0.35) * 0.35)
+                    if out_dot > 0.15:
+                        # Subtle sun-bleached outer weather tone only (zero shadow darkening)
+                        col = mix3(col, C_HEMP_PALE, min(0.18, (out_dot - 0.15) * 0.20))
                 lp[col_layer] = common.rgba(col)
 
 
@@ -579,30 +749,37 @@ def build_strand(variant="a", lod=0):
 
 
 def build_strand_torn():
-    """Last 24 m after the cut: lower end matches iw_strand, upper ropes burst open like a flower!"""
+    """Last 24 m after the cut: lower end matches iw_strand, upper ropes open like a broom!"""
     _setup_slots()
+    uv_layer_init = None
     root = common.empty("IWStrandTorn")
     part = Part("StrandTorn")
+    uv_layer = part.bm.loops.layers.uv.verify()
 
-    y_segs = 18
-    # Core bursts slightly and snaps shorter (~14 m)
-    core_pts = [(0.0, 0.0, 0.0), (0.0, 5.2, 0.0), (0.3, 10.5, -0.2), (1.1, 14.8, -0.6)]
-    _rope_tube_uv(part, "tarred_rope", core_pts, [1.45, 1.38, 1.10, 0.65], 6, C_TAR_DK,
+    y_segs = 16
+    # Core snaps shorter (~14.5 m) with a tight golden fibre broom head
+    core_pts = [(0.0, 0.0, 0.0), (0.0, 5.2, 0.0), (0.2, 10.2, -0.15), (0.6, 14.5, -0.35)]
+    _rope_tube_uv(part, "tarred_rope", core_pts, [1.45, 1.38, 1.15, 0.92], 8, C_HEMP_FRESH,
                   groove_shade=False, taper_cap=True)
+    add_broom_fray(part, uv_layer, core_pts[-1],
+                   tuple(Vector(core_pts[-1]) - Vector(core_pts[-2])),
+                   0.92, n_cards=14, n_yarns=32, broom_len=2.6, seed=901, is_cable=False)
 
-    # All 18 outer + 12 mid + 6 inner burst open outward at distinct lengths and curl angles
+    # All 36 surrounding ropes open cohesively upward like a broom (a few wild/bent out, zero tree forks!)
     for ring_name, count, ring_r, base_r, len_lo, len_hi in (
-        ("inner", 6, INNER_RING_R, 0.72, 12.0, 18.5),
-        ("mid", 12, MID_RING_R, 0.68, 13.5, 21.5),
-        ("outer", 18, OUTER_RING_R, 0.66, 15.0, 23.8),
+        ("inner", 6, INNER_RING_R, 0.72, 13.5, 18.0),
+        ("mid", 12, MID_RING_R, 0.68, 15.0, 20.5),
+        ("outer", 18, OUTER_RING_R, 0.66, 16.5, 22.8),
     ):
         for k in range(count):
             th0 = k * (math.tau / count) + (0.14 if ring_name == "mid" else 0.0)
             rr = _outer_rope_radius(k) if ring_name == "outer" else base_r
             is_cable = (ring_name == "outer" and k % 4 == 1)
+            is_wild = (ring_name == "outer" and k in (3, 11, 15))
             total_y = len_lo + (len_hi - len_lo) * hn(k, len(ring_name), 13)
-            flare_max = (2.8 + 2.4 * hn(k, len(ring_name), 29)) if is_cable else (5.2 + 5.8 * hn(k, len(ring_name), 31))
-            curl_drop = 0.0 if is_cable else (2.4 + 4.8 * hn(k, len(ring_name), 47))
+            # Cohesive upward broom cone (1.6..4.4 m flare; only 3 wild outer ropes kick wider!)
+            flare_max = (5.2 + 1.8 * hn(k, len(ring_name), 29)) if is_wild else (1.4 + 2.8 * hn(k, len(ring_name), 31))
+            curl_drop = (1.6 + 1.4 * hn(k, len(ring_name), 47)) if is_wild else (0.15 + 0.55 * hn(k, len(ring_name), 47))
             col = C_CABLE if is_cable else _rope_palette("a" if k % 2 == 0 else "b", ring_name, k)
 
             pts = []
@@ -610,53 +787,48 @@ def build_strand_torn():
             for i in range(y_segs + 1):
                 t = i / float(y_segs)
                 y = total_y * t
-                # Tightly held below y = 5.5 m (matches iw_strand!), flares smoothly above!
                 if y <= 5.5:
                     ang = th0 + TWIST_TURNS * math.tau * (y / STRAND_H)
                     rad = ring_r
                     yy = y
                 else:
                     u = (y - 5.5) / max(1.0, total_y - 5.5)
-                    ang = th0 + TWIST_TURNS * math.tau * (5.5 / STRAND_H) + (u * 0.45 * (1 if k % 2 == 0 else -1))
-                    rad = ring_r + flare_max * (u ** 1.35)
-                    yy = y - curl_drop * (u ** 2.4)
+                    ang = th0 + TWIST_TURNS * math.tau * (5.5 / STRAND_H) + (u * 0.22 * (1 if k % 2 == 0 else -1))
+                    rad = ring_r + flare_max * (u ** 1.45)
+                    yy = y - curl_drop * (u ** 2.2)
                 pts.append((math.sin(ang) * rad, yy, math.cos(ang) * rad))
-                radii.append(rr * (1.0 - 0.35 * max(0.0, (y - 10.0) / 14.0)))
-            _rope_tube_uv(part, "tarred_rope", pts, radii, 5, col, groove_shade=True, taper_cap=True)
+                radii.append(rr * (1.0 - 0.18 * max(0.0, (y - 11.0) / 12.0)))
+            _rope_tube_uv(part, "tarred_rope", pts, radii, 7 if ring_name == "outer" else 5,
+                          col, groove_shade=False, taper_cap=True, flat_start=True)
 
-            # Curved splayed frayed hemp/steel sub-strands curling out from each parted tip!
-            if ring_name in ("outer", "mid"):
-                tip = Vector(pts[-1])
-                prev = Vector(pts[-2])
-                tdir = (tip - prev).normalized()
-                n_tufts = 5 if ring_name == "outer" else 3
-                ref = Vector((1, 0, 0)) if abs(tdir.x) < 0.8 else Vector((0, 1, 0))
-                s1 = tdir.cross(ref).normalized()
-                s2 = s1.cross(tdir).normalized()
-                for ti in range(n_tufts):
-                    ta = ti * (math.tau / n_tufts) + k * 0.7
-                    radial = (s1 * math.cos(ta) + s2 * math.sin(ta))
-                    flen = 1.9 + 2.0 * hn(k, ti, 19)
-                    curl = 0.55 + 0.85 * hn(k, ti, 23)
-                    t_pts = [
-                        tuple(tip - tdir * 0.55 + radial * (rr * 0.34)),
-                        tuple(tip + tdir * (flen * 0.35) + radial * (rr * 0.45 + curl * 0.25)),
-                        tuple(tip + tdir * (flen * 0.72) + radial * (rr * 0.55 + curl * 0.80) - Vector((0, 0.35, 0))),
-                        tuple(tip + tdir * flen + radial * (rr * 0.45 + curl * 1.45) - Vector((0, 0.95 if not is_cable else 0.15, 0))),
-                    ]
-                    _rope_tube_uv(part, "tarred_rope", t_pts,
-                                  [rr * 0.26, rr * 0.20, rr * 0.12, 0.04],
-                                  4, C_CABLE if is_cable else C_HEMP_PALE,
-                                  groove_shade=False, taper_cap=True, uv_pitch=1.8)
+            # Broom head: alpha fibre cards + real thin 3-sided yarns (NO twig forks!)
+            tdir = tuple(Vector(pts[-1]) - Vector(pts[-2]))
+            if ring_name == "outer":
+                add_broom_fray(part, uv_layer, pts[-1], tdir, radii[-1],
+                               n_cards=14, n_yarns=34, broom_len=2.25 + 0.7 * hn(k, 2, 17),
+                               seed=k * 37 + 11, is_cable=is_cable)
+            elif ring_name == "mid":
+                add_broom_fray(part, uv_layer, pts[-1], tdir, radii[-1],
+                               n_cards=12, n_yarns=22, broom_len=2.0 + 0.5 * hn(k, 3, 23),
+                               seed=k * 53 + 29, is_cable=False)
+            else:
+                add_broom_fray(part, uv_layer, pts[-1], tdir, radii[-1],
+                               n_cards=12, n_yarns=16, broom_len=1.8,
+                               seed=k * 71 + 41, is_cable=False)
 
-    # Lower band intact-but-strained at Y = 5.2 m, upper band ripped open & skewed at Y = 11.4 m
+    # Lower band intact-but-strained at Y = 5.2 m, upper band ripped open & skewed at Y = 10.6 m
     _add_lashing_band(part, 5.2, segs=24, col_band=C_IRON, add_bolts=True, add_canvas=True)
-    _add_lashing_band(part, 11.4, r_in=5.95, r_out=6.62, segs=18, open_arc=True,
+    _add_lashing_band(part, 10.6, r_in=5.95, r_out=6.62, segs=18, open_arc=True,
                       tilt=(0.24, -0.18), col_band=C_RUST, add_bolts=True, add_canvas=False)
 
     bmesh.ops.recalc_face_normals(part.bm, faces=part.bm.faces[:])
-    _ensure_positive_volume(part.bm)
-    part.to_object(origin=g(0.0, 0.0, 0.0), parent=root)
+    # Assign packed double-sided alpha-masked broom fibre material on `rope_fray` slot!
+    import bpy
+    fray_mat = build_rope_fray_material()
+    part_obj = part.to_object(origin=g(0.0, 0.0, 0.0), parent=root)
+    for idx, slot in enumerate(part_obj.material_slots):
+        if slot.name == "rope_fray":
+            slot.material = fray_mat
 
     tris = common.tri_total(root)
     draws = sum(len(o.data.materials) for o in common.tree(root) if o.type == "MESH")

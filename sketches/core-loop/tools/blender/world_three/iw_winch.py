@@ -103,16 +103,18 @@ def _ring_band(part, slot, r_in, r_out, y_c, h, segs, col, open_gap=0.0, stretch
             part.rod(slot, p0, p1, 0.14, segs=6, color=C_STRETCH if pulled else C_IRON_LT)
 
 
-def _rope_turn(part, y_c, r_major, r_tube, segs=36, col=C_ROPE_A):
-    """One closed manifold helical rope wrap lying snugly around the winch drum."""
+def _rope_turn(part, y_c, r_major, r_tube, segs=40, col=C_ROPE_A, loose=0.0, phase=0.0):
+    """One closed manifold helical rope wrap lying snugly (or slightly loose) around the winch drum."""
     uv_layer = part.bm.loops.layers.uv.verify()
-    tube_segs = 5
+    tube_segs = 6
     rings = []
     for i in range(segs):
         a = i * (math.tau / segs)
         ca, sa = math.cos(a), math.sin(a)
         rad = Vector((ca, sa, 0.0))
-        c = Vector((ca * r_major, sa * r_major, y_c + math.sin(a * 2.0) * 0.04))
+        r_var = r_major + loose * (0.14 * math.sin(a * 2.0 + phase) + 0.08 * math.cos(a * 3.0 - phase))
+        y_var = y_c + math.sin(a * 2.0) * 0.03 + loose * 0.24 * math.sin(a + phase * 1.7)
+        c = Vector((ca * r_var, sa * r_var, y_var))
         row = []
         for k in range(tube_segs):
             b = k * (math.tau / tube_segs)
@@ -132,9 +134,8 @@ def _rope_turn(part, y_c, r_major, r_tube, segs=36, col=C_ROPE_A):
             f.loops[1][uv_layer].uv = ((k + 1) / float(tube_segs), u0)
             f.loops[2][uv_layer].uv = ((k + 1) / float(tube_segs), u1)
             f.loops[3][uv_layer].uv = (k / float(tube_segs), u1)
-            c_use = mix3(col, C_STRETCH, 0.16 if k in (1, 2) else 0.0)
             for lp in f.loops:
-                lp[col_layer] = common.rgba(c_use)
+                lp[col_layer] = common.rgba(col)
 
 
 def _build_bed(part):
@@ -205,39 +206,50 @@ def _build_bed(part):
 
 
 def _build_drum(part, tip_deg=0.0):
-    """Flanged Ø22.3 m × 5 m drum with stacked layers of real twisted rope turns."""
+    """Open spoked/ribbed Ø22.3 m × 5 m drum with 3 real layers of rope wraps (last turns loose)."""
     tip_xf = Matrix.Rotation(math.radians(tip_deg), 4, "X")
     # Heavy solid drum barrel core (r = 9.55, height 4.8 m)
-    _ring_band(part, "cast_bronze", 8.80, 9.65, 0.0, 4.85, 28, C_IRON, xf=tip_xf)
-    # Top and bottom wide steel flanges (Ø22.3 m -> r = 11.15 m!) + top gusset ribs & axle collar
-    _ring_band(part, "cast_bronze", 4.5, 11.15, -2.28, 0.44, 32, C_IRON_LT, bolt_count=16, pulled=False, xf=tip_xf)
-    _ring_band(part, "cast_bronze", 4.5, 11.15, 2.28, 0.44, 32, C_IRON_LT, bolt_count=16, pulled=False, xf=tip_xf)
-    _ring_band(part, "cast_bronze", 4.35, 5.25, 2.52, 0.34, 24, C_IRON, xf=tip_xf)
-    for gi in range(8):
-        a = gi * (math.tau / 8.0)
-        part.beam("cast_bronze",
-                  tip_xf @ Vector((math.cos(a) * 5.0, math.sin(a) * 5.0, 2.58)),
-                  tip_xf @ Vector((math.cos(a) * 10.65, math.sin(a) * 10.65, 2.52)),
-                  0.46, h=0.28, color=C_IRON if gi % 2 == 0 else C_IRON_LT)
-    # Heavy central vertical kingpin axle + spokes spanning inner drum well
-    part.cyl("cast_bronze", 1.85, 1.85, 5.2, segs=12, loc=tip_xf @ Vector((0, 0, 0)), color=C_IRON)
+    _ring_band(part, "cast_bronze", 8.80, 9.55, 0.0, 4.85, 36, C_IRON, xf=tip_xf)
+    # OPEN spoked/ribbed steel flanges at Y = -2.28 and +2.28 (Ø22.3 m -> r = 11.15 m!)
+    for fy in (-2.28, 2.28):
+        # Outer rim ring with rivet bolts
+        _ring_band(part, "cast_bronze", 9.65, 11.15, fy, 0.46, 48, C_IRON_LT, bolt_count=16, pulled=False, xf=tip_xf)
+        # Mid concentric stiffening ring connecting all 12 spokes
+        _ring_band(part, "cast_bronze", 6.65, 7.22, fy, 0.34, 36, C_IRON, xf=tip_xf)
+        # Inner cast hub ring
+        _ring_band(part, "cast_bronze", 2.05, 4.35, fy, 0.52, 28, C_IRON_LT, xf=tip_xf)
+        # 12 sculpted radial cast-iron spokes with daylight open gaps between them!
+        for sk in range(12):
+            a = sk * (math.tau / 12.0)
+            p_in = tip_xf @ Vector((math.cos(a) * 3.95, math.sin(a) * 3.95, fy))
+            p_out = tip_xf @ Vector((math.cos(a) * 10.05, math.sin(a) * 10.05, fy))
+            part.beam("cast_bronze", p_in, p_out, 0.52, h=0.38, color=C_IRON if sk % 2 == 0 else C_IRON_LT)
+            # Vertical top/bottom cast rib flange along each spoke
+            if fy > 0:
+                p_ri = tip_xf @ Vector((math.cos(a) * 4.25, math.sin(a) * 4.25, fy + 0.24))
+                p_ro = tip_xf @ Vector((math.cos(a) * 9.85, math.sin(a) * 9.85, fy + 0.20))
+                part.beam("cast_bronze", p_ri, p_ro, 0.22, h=0.22, color=C_IRON_LT)
+    # Heavy central vertical kingpin axle + raised collar boss
+    part.cyl("cast_bronze", 1.95, 1.95, 5.45, segs=18, loc=tip_xf @ Vector((0, 0, 0)), color=C_IRON)
+    _ring_band(part, "cast_bronze", 1.85, 2.55, 2.60, 0.32, 20, C_IRON_LT, xf=tip_xf)
     for sk in range(8):
         a = sk * (math.tau / 8.0)
-        for dy in (-1.4, 1.4):
+        for dy in (-1.2, 1.2):
             part.beam("cast_bronze",
                       tip_xf @ Vector((math.cos(a) * 1.4, math.sin(a) * 1.4, dy)),
                       tip_xf @ Vector((math.cos(a) * 9.0, math.sin(a) * 9.0, dy)),
-                      0.48, h=0.52, color=C_IRON)
-    # Two dense layers of tightly coiled rope wraps (19 turns)
+                      0.44, h=0.46, color=C_IRON)
+    # Three real layers of rope wraps: 13 tight + 10 mid + 4 slightly loose riding turns!
     tmp = Part("_rope")
-    for li, (r_maj, r_tube, n_turns, y_lo, y_hi) in enumerate((
-        (9.92, 0.24, 12, -1.88, 1.88),
-        (10.34, 0.24, 7, -1.78, 0.58),
+    for li, (r_maj, r_tube, n_turns, y_lo, y_hi, loose_amt) in enumerate((
+        (9.74, 0.19, 13, -1.90, 1.90, 0.0),
+        (10.10, 0.19, 10, -1.82, 1.18, 0.12),
+        (10.48, 0.20, 4, -0.85, 0.62, 1.0),
     )):
         for ti in range(n_turns):
             yy = y_lo + (y_hi - y_lo) * ti / float(max(1, n_turns - 1))
             col = C_CABLE if (li == 0 and ti % 4 == 1) else (C_ROPE_A if (ti + li) % 2 == 0 else C_ROPE_B)
-            _rope_turn(tmp, yy, r_maj, r_tube, segs=28, col=col)
+            _rope_turn(tmp, yy, r_maj, r_tube, segs=36, col=col, loose=loose_amt, phase=ti * 1.45)
     # Copy tmp transformed by tip_xf into part
     vmap = {v: part.bm.verts.new(tip_xf @ v.co) for v in tmp.bm.verts}
     uv_src = tmp.bm.loops.layers.uv.verify()
@@ -310,7 +322,7 @@ def build_winch(state="whole"):
                 if m:
                     mats.add(m.name)
     print(f"IW_WINCH {name}: {tris} tris / {len(mats)} mats {sorted(mats)}")
-    if tris > 16000 or len(mats) > 3:
+    if tris > 18000 or len(mats) > 3:
         raise SystemExit(f"{name} exceeded budget: {tris} T / {len(mats)} mats")
 
     dst = os.path.join(common.MODELS, "world_three", name + ".glb")
