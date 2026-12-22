@@ -75,9 +75,9 @@ def weed(b, root_at, length, key):
             w = 0.085 * (1.0 - u) + 0.012
             d = 0.028 * (1.0 - u) + 0.008
             rings.append([p + V(-w, 0, 0), p + V(0, 0, -d), p + V(w, 0, 0), p + V(0, 0, d)])
-        c.loft(b, "paint", rings, shade(c.WEED, 0.8 + 0.6 * noise(key, t, "c")))
+        c.loft(b, "flat_paint", rings, shade(c.WEED, 0.8 + 0.6 * noise(key, t, "c")))
     # The mat where they are wrapped round the steel.
-    b.lump("paint", V(root_at) + V(0, 0, 0.02), (0.5, 0.24, 0.16), key, c.WEED)
+    b.lump("flat_paint", V(root_at) + V(0, 0, 0.02), (0.5, 0.24, 0.16), key, c.WEED)
 
 
 def coil(b, centre, key, turns=2.3):

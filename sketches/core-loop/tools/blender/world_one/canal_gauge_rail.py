@@ -46,7 +46,7 @@ def plate(b, text, x0, x1, left=None, right=None):
             return shade(ENAMEL, 0.9 + 0.12 * noise("enamel", seg, round(x0, 1)))
         return c.IRON if side == 2 else mix(ENAMEL, c.RUST, 0.6)
 
-    c.loft(b, "paint", [ring(y) for y in ys], paint)
+    c.loft(b, "flat_paint", [ring(y) for y in ys], paint)
     inside = lambda x: x0 + 0.03 < x < x1 - 0.03
     # The frame: an iron strip top and bottom, and its sides where the plate is whole.
     for y in (Y0 + 0.04, Y1 - 0.04):
@@ -67,12 +67,12 @@ def plate(b, text, x0, x1, left=None, right=None):
         length = 0.4 if i % 4 == 0 else 0.22
         a, d = 1.28 - length, 1.28
         if inside(a) and inside(d):
-            c.stroke(b, "paint", [(d, y, -0.06), (a, y, -0.06)], 0.06 if i % 4 else 0.085, (0, 0, -1),
+            c.stroke(b, "flat_paint", [(d, y, -0.06), (a, y, -0.06)], 0.06 if i % 4 else 0.085, (0, 0, -1),
                      c.PAINT_BLACK, key=("tick", i), wear=0.2)
     # The high water mark: a red bar and pointer at the old tide.
     for seg in ((0.8, 0.62), (0.62, 0.45)):
         if inside(seg[0]) and inside(seg[1]):
-            c.stroke(b, "paint", [(seg[0], Y1 - 0.4, -0.06), (seg[1], Y1 - 0.4, -0.06)], 0.13, (0, 0, -1),
+            c.stroke(b, "flat_paint", [(seg[0], Y1 - 0.4, -0.06), (seg[1], Y1 - 0.4, -0.06)], 0.13, (0, 0, -1),
                      c.PAINT_RED, key=("mark", seg), wear=0.2)
     # The number, big, painted stroke by stroke so a torn plate keeps its own part of it.
     unit = 0.27
@@ -82,7 +82,7 @@ def plate(b, text, x0, x1, left=None, right=None):
         for p, q in zip(pts, pts[1:]):
             mid = (p[0] + q[0]) / 2.0
             if x0 <= mid < x1:
-                c.stroke(b, "paint", [(p[0], p[1], -0.06), (q[0], q[1], -0.06)], 0.17, (0, 0, -1),
+                c.stroke(b, "flat_paint", [(p[0], p[1], -0.06), (q[0], q[1], -0.06)], 0.17, (0, 0, -1),
                          c.PAINT_BLACK, lift=0.016 + 0.001 * (j % 3), key=(text, p, q), wear=0.18)
 
 

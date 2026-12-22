@@ -157,11 +157,11 @@ def gauge(b, x0, x1, kind):
     paint = c.PAINT_WHITE if kind == "dry" else shade(mix(c.PAINT_WHITE, "8a785c", 0.25), 0.95)
     if not x0 < GAUGE_X < x1:
         return
-    c.stroke(b, "paint", [(GAUGE_X, -0.6, z), (GAUGE_X, 0.6, z)], 0.09, (0, 0, -1), paint, key=("spine", kind),
+    c.stroke(b, "flat_paint", [(GAUGE_X, -0.6, z), (GAUGE_X, 0.6, z)], 0.09, (0, 0, -1), paint, key=("spine", kind),
              wear=0.3)
     for i, y in enumerate((-0.45, -0.15, 0.15, 0.45)):
         length = 0.75 if i == 0 else 0.36
-        c.stroke(b, "paint", [(GAUGE_X - length, y, z), (GAUGE_X, y, z)], 0.11, (0, 0, -1), paint,
+        c.stroke(b, "flat_paint", [(GAUGE_X - length, y, z), (GAUGE_X, y, z)], 0.11, (0, 0, -1), paint,
                  key=("tick", kind, i), wear=0.3)
 
 

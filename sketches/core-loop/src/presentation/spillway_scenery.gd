@@ -30,8 +30,8 @@ const W1_PBR_SETS := {
 	# The canal kit's hewn timber: the timber maps lifted to dry weathered wood. Vertex colour is a shade
 	# multiplier (dry, wet, fresh split), so each piece paints its own water line.
 	"canal_timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 16, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(2.06, 2.02, 1.86)},
-	# Flat vertex colour with no maps, for what has no material of its own: weed, grass, enamel.
-	"paint": {"tex": "", "kind_id": 15, "scale": 1.0, "normal_scale": 0.0, "roughness": 0.8, "metallic": 0.0, "tint": Color(1, 1, 1)},
+	# Flat vertex colour with no maps, for what has no material of its own: enamel, brass, wood trim, weed.
+	"flat_paint": {"tex": "", "kind_id": 15, "scale": 1.0, "normal_scale": 0.0, "roughness": 0.8, "metallic": 0.0, "tint": Color(1, 1, 1)},
 }
 const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
@@ -206,7 +206,7 @@ uniform float base_roughness = 0.92;
 uniform float base_metallic = 0.0;
 // 0 dam_concrete, 1 dam_landmark, 2 sluice_iron, 3 penstock_iron, 4 canyon_curb, 5 spillway_water,
 // 6 brick_infill, 7 window_glass, 8 teal_paint, 14 timber,
-// 15 paint, 16 canal_timber.
+// 15 flat_paint, 16 canal_timber.
 uniform int kind_id = 0;
 
 const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
@@ -601,6 +601,25 @@ static func _apply_w1_pbr(mat: StandardMaterial3D, kind: String, metres: float, 
 			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 
 
+## A surface named after a World 1 set takes that set. Park rows do this as they arrive; anything that
+## stands a kit piece up another way calls this on it.
+static func dress_w1_slots(root: Node) -> void:
+	for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		for i in view.mesh.get_surface_count():
+			var mat := view.mesh.surface_get_material(i)
+			if mat != null:
+				_dress_w1_slot(view, i, mat.resource_name)
+
+
+static func _dress_w1_slot(view: MeshInstance3D, surface: int, slot: String) -> bool:
+	if not W1_PBR_SETS.has(slot):
+		return false
+	view.set_surface_override_material(surface, w1_glass_material() if slot == "window_glass" else w1_pbr_material(slot))
+	return true
+
+
 static func dress_park_architecture(stage_root: Node3D) -> void:
 	if stage_root == null or not is_instance_valid(stage_root):
 		return
@@ -674,6 +693,8 @@ static func _dress_park_row_node(row_node: Node) -> void:
 					view.set_instance_shader_parameter(&"half_m", maxf(1.0, view.mesh.get_aabb().size.x * 0.5))
 				elif face == CHANNEL or face == LINER:
 					view.set_instance_shader_parameter(&"bank_m", maxf(3.0, view.mesh.get_aabb().size.x * 0.5 - 2.5))
+				continue
+			if _dress_w1_slot(view, i, slot):
 				continue
 			if slot not in ["enamel", "steel", "elastomer", "water"]:
 				continue

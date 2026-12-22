@@ -83,7 +83,7 @@ def grass(b, at, key, size=1.0):
         rings = []
         for p, w in ((base, 0.04), (mid, 0.028), (tip, 0.005)):
             rings.append([p + V(-w, 0, 0), p + V(0, 0, -w * 0.45), p + V(w, 0, 0), p + V(0, 0, w * 0.45)])
-        c.loft(b, "paint", rings, shade(mix("70763a", "b09a52", noise(key, k, "c")), 1.0))
+        c.loft(b, "flat_paint", rings, shade(mix("70763a", "b09a52", noise(key, k, "c")), 1.0))
 
 
 def weep(b, x, y, key):

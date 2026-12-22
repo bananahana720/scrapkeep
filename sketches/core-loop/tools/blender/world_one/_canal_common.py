@@ -5,7 +5,7 @@ first is -z, and it is placed unrotated in a canal that runs towards +z. Pivots 
 at the middle of the piece unless a recipe says otherwise.
 
 Built on ph_kit (Build, noise, finish). Surfaces are the World 1 sets: canal_timber, dam_concrete,
-brick_infill, teal_paint, sluice_iron, paint. The colour painted on the corners multiplies the
+brick_infill, teal_paint, sluice_iron, flat_paint. The colour painted on the corners multiplies the
 texture, so paint and stains are colours on those slots. Edges, straps and bolts are painted lighter than
 the faces behind them, which is what reads in the Dam's shade.
 
@@ -46,7 +46,7 @@ TIMBER_END = "e2d6c4"
 TIMBER_FRESH = "fff8ea"
 SILT = "f6f0e0"
 WEED_STAIN = "8ea866"
-# Weed and grass, on the paint set.
+# Weed and grass, on the flat_paint set.
 WEED = "77854a"
 # Iron and paint.
 IRON = "8b837a"
