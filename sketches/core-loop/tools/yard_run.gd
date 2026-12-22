@@ -5,6 +5,7 @@ extends SceneTree
 # "circle" round the pack, "still" not at all.
 
 const Game := preload("res://src/game.gd")
+const Yard := preload("res://src/dev/yard.gd")
 const YardMap := preload("res://src/dev/yard_map.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -37,7 +38,6 @@ func _initialize() -> void:
 		printerr("yard: no drive '%s'. There are: %s" % [_drive, ", ".join(DRIVES)])
 		quit(2)
 		return
-	seed(int(asked.get("yard-seed", 1)))
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -45,8 +45,7 @@ func _initialize() -> void:
 
 func _physics_process(delta: float) -> bool:
 	if _yard == null:
-		# The game puts the yard in once it is ready to be played.
-		_yard = _game.get_node_or_null("Yard") if _game != null else null
+		_yard = Yard.open(_game)
 		if _yard != null:
 			_game.player.source = _source
 		return false

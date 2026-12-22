@@ -4,6 +4,7 @@ extends Node
 # Everything else is the real game: ball, camera, tools, combat, display.
 
 const YardTable := preload("res://src/dev/yard_table.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 
@@ -38,6 +39,13 @@ static func hook(game_ref, id: String, seed_value := 1) -> Node:
 	game_ref.add_child(yard)
 	yard._start(game_ref)
 	return yard
+
+
+# For runs without a picture: the yard once the game can be played, null until then.
+static func open(game_ref) -> Node:
+	if game_ref == null or game_ref.flow == null or game_ref.camera == null or game_ref.presentation == null:
+		return null
+	return hook(game_ref, game_ref.yard_row(), int(AppShell.flag_value("--yard-seed=", "1", true)))
 
 
 func _start(game_ref) -> void:
@@ -137,7 +145,7 @@ func _watch() -> void:
 		if _states.get(id, "") != state:
 			_states[id] = state
 			_note(state, _who(enemy))
-	var v: Vector3 = game.player.state.velocity
+	var v: Vector3 = game.player.planar_velocity()
 	if _due < 0.0 and (v - _speed).length() > JOLT:
 		_note("ball jolted", "%.0f to %.0f m/s" % [_speed.length(), v.length()])
 	_speed = v

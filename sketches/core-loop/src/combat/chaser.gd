@@ -4,6 +4,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
+const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -342,6 +343,12 @@ func _physics_process(delta: float) -> void:
 		if to_ball.length_squared() > far_reach * far_reach:
 			far_desired = to_ball.normalized() * _pace()
 		_move(step_dt, _pack_approach(far_desired))
+		return
+	if state == State.CHASE and OnTheHook.holds(self):
+		AttackBudget.withdraw(self)
+		_move(step_dt, Vector3.ZERO)
+		_pose()
+		_paint_cue()
 		return
 	match state:
 		State.CHASE:
