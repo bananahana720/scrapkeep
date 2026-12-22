@@ -60,6 +60,7 @@ var authored := true
 var _ring_material: StandardMaterial3D
 var _core_material: StandardMaterial3D
 var _ring: MeshInstance3D
+var _ring_retired := false
 var _core: MeshInstance3D
 var _collar: MeshInstance3D
 var _mast_proxy: MeshInstance3D
@@ -377,6 +378,7 @@ func place(at: Vector3, seconds: float, ring_radius: float, terrain = null) -> v
 	sealed = true
 	_last_tint = Color(-1.0, -1.0, -1.0, -1.0)
 	_last_f = -1.0
+	_ring_retired = false
 	_ring.scale = Vector3(radius, 1.0, radius)
 	_ring.position = Vector3.UP * 0.09
 	_ring.mesh = _ground_ring(terrain) if terrain != null else _torus_mesh()
@@ -421,6 +423,13 @@ func advance(delta: float, ball: Vector3, is_sealed := false) -> bool:
 	return false
 
 
+# A machine with its own floor warnings takes over once the rider arrives.
+# Keep the lantern and the capture volume working until the exit opens.
+func retire_ring() -> void:
+	_ring_retired = true
+	_ring.hide()
+
+
 func show_progress(value: float) -> void:
 	progress = clampf(value, 0.0, duration)
 	_refresh()
@@ -435,7 +444,7 @@ func open() -> void:
 func _refresh() -> void:
 	if _core_material == null:
 		return
-	_ring.visible = phase != READY
+	_ring.visible = phase != READY and not _ring_retired
 	var f := fraction()
 	var tint := tint_color()
 	var tint_changed := tint != _last_tint

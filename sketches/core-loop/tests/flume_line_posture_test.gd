@@ -45,6 +45,10 @@ func _run() -> void:
 	await _enter()
 	var w = game.flow.warden
 	var prior = w.mount_driver
+	var readiness := game.flow.beacon.get_node("ReadinessRing") as MeshInstance3D
+	game.flow.beacon.show_progress(0.5)
+	t.check("the drum owns the floor even after a charge update", not readiness.visible)
+	t.check("no second ring round the eye", not w.has_node("WardenRing"))
 	t.eq("three tracks", w.chunk_count(), 3)
 	t.eq("one hook", prior.plate_targets(w), [{"at": w.global_position, "what": "latch"}])
 	for i in 60:
@@ -62,6 +66,7 @@ func _run() -> void:
 	w.mount_driver.swing.lift = 0.6
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(3)
+	t.check("the next park has its readiness ring", readiness.visible)
 	t.check("no pump on the Dam", not game.flow.warden.mount_driver is Pump)
 	var all := ClassDef.all()
 	t.eq("pilot roster", all.size(), 7)

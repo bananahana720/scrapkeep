@@ -16,6 +16,8 @@ func _init() -> void:
 	add_child(_front)
 	var deck := PlaneMesh.new()
 	deck.size = Vector2.ONE * Pressure.WALL * 2.0
+	deck.subdivide_width = 159
+	deck.subdivide_depth = 159
 	_water.shader = preload("res://src/presentation/flume_pool.gdshader")
 	_water.set_shader_parameter("erosion", EROSION)
 	_water.set_shader_parameter("radius", Pressure.WALL)
@@ -55,8 +57,11 @@ func pose(pressure: Pressure, elapsed: float) -> void:
 	var drain: float = surge.elapsed - Pressure.RISE - Pressure.FLOOD
 	var fill := pressure.flood_level()
 	var wet := clampf(1.0 - drain / DRYING, 0.0, 1.0) if drain >= 0.0 else 0.0
+	var advancing: bool = surge.elapsed < Pressure.RISE
 	_pool.visible = wet > 0.0 or fill > 0.0
-	_pool.position.y = maxf(0.045, Pressure.WATER_TOP * fill)
+	_pool.position.y = Pressure.WATER_TOP if advancing else maxf(0.045, Pressure.WATER_TOP * fill)
+	_water.set_shader_parameter("advancing", advancing)
+	_water.set_shader_parameter("top", Pressure.WATER_TOP)
 	_water.set_shader_parameter("clock", clock)
 	_water.set_shader_parameter("fill", fill)
 	_water.set_shader_parameter("wet", wet)
