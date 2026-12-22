@@ -42,8 +42,8 @@ const CHORD_TIP := 0.08
 const SCALLOP_DEPTH := 0.26
 const BATTEN_DROP := 0.030
 const ROPE_DROP := 0.012
-const SEGS_SPAN := 18
-const SEGS_CHORD := 7
+const SEGS_SPAN := 24
+const SEGS_CHORD := 8
 
 const OPEN_DURATION := 0.25
 const MAX_BANK_RAD := 0.4363 # 25 degrees
@@ -225,6 +225,15 @@ static func _ease_out_back(t: float) -> float:
 	return 1.0 + C3 * p * p * p + C1 * p * p
 
 
+# Tiny off-frame probes so stage-start warm compiles glide_sail.gdshader and both
+# wing materials before the player's first jump.
+static func warm_views() -> Array[Node3D]:
+	var sail := new()
+	sail.visible = true
+	var out: Array[Node3D] = [sail]
+	return out
+
+
 func _build_wing(side: float, cloth_mat: ShaderMaterial) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = "SailL" if side < 0.0 else "SailR"
@@ -242,8 +251,10 @@ func _build_wing(side: float, cloth_mat: ShaderMaterial) -> Node3D:
 		var row: Array = []
 		for j in SEGS_CHORD + 1:
 			var v := float(j) / float(SEGS_CHORD)
-			var belly := sin(v * PI) * (0.09 + 0.14 * sin(u * PI))
-			var droop_v := v * v * (0.05 + 0.07 * u)
+			var cell_billow := absf(sin(u * PI * 3.0))
+			# Under wind load each bay between ribs billows UP cleanly while ribs hold it flat.
+			var belly := sin(v * PI) * (0.09 + 0.14 * sin(u * PI) + 0.15 * cell_billow)
+			var droop_v := v * v * (0.04 + 0.05 * u)
 			var pt := lead + Vector3(0.0, belly - droop_v, v * maxf(chord - scallop, 0.05))
 			row.append([pt, Vector2(u, v)])
 		grid.append(row)

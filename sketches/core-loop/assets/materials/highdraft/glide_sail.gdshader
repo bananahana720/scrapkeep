@@ -54,29 +54,38 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 uv_w = v_uv * vec2(2.6, 1.8);
+	// Fine, quiet canvas weave (4x finer than initial pass so it never reads like wood grain).
+	vec2 uv_w = v_uv * vec2(10.4, 7.2);
 	vec3 w_alb = texture(weave_albedo, uv_w).rgb;
 	float w_luma = dot(w_alb, vec3(0.299, 0.587, 0.114));
-	float w_tex = mix(1.0, clamp(w_luma * 1.18, 0.78, 1.14), 0.72);
+	float w_tex = mix(1.0, clamp(w_luma * 1.12, 0.88, 1.08), 0.40);
 
 	vec3 col = cloth_color * w_tex;
 
 	// One narrow ochre reinforcing strip along the leading edge (UV.y < 0.17)
 	float lead = 1.0 - smoothstep(0.162, 0.174, v_uv.y);
-	col = mix(col, ochre_strip * mix(0.90, 1.08, w_tex - 0.1), lead);
+	col = mix(col, ochre_strip * mix(0.94, 1.04, w_tex - 0.05), lead);
 	float hem_shadow = 1.0 - smoothstep(0.005, 0.018, abs(v_uv.y - 0.172));
-	col = mix(col, col * 0.68, hem_shadow * 0.65);
-	float hem_stitch = stitch_mask(v_uv, vec2(0.0, 0.188), vec2(1.0, 0.188), 0.009, 28.0);
-	col = mix(col, thread_col, hem_stitch * 0.80);
+	col = mix(col, col * 0.70, hem_shadow * 0.58);
+	float hem_stitch = stitch_mask(v_uv, vec2(0.0, 0.188), vec2(1.0, 0.188), 0.008, 32.0);
+	col = mix(col, thread_col, hem_stitch * 0.75);
 
-	// Subtle chordwise panel seams aligned near the two inner battens
+	// Subtle chordwise panel seams + dark shadow of the two inner ash ribs shimmering through cloth
+	float rib_trans = 1.0;
 	for (int s = 0; s < 2; s++) {
-		float sx = (s == 0) ? 0.34 : 0.67;
-		float seam = 1.0 - smoothstep(0.005, 0.015, abs(v_uv.x - sx));
-		col = mix(col, col * 0.74, seam * 0.55);
-		float s_stitch = stitch_mask(v_uv, vec2(sx + 0.012, 0.15), vec2(sx + 0.012, 0.98), 0.008, 16.0);
-		col = mix(col, thread_col, s_stitch * 0.65);
+		float sx = (s == 0) ? 0.333 : 0.667;
+		float d_rib = abs(v_uv.x - sx);
+		float rib_shade = 1.0 - smoothstep(0.006, 0.030, d_rib);
+		rib_trans *= (1.0 - rib_shade * 0.72);
+		col *= (1.0 - rib_shade * 0.10);
+		float seam = 1.0 - smoothstep(0.004, 0.013, d_rib);
+		col = mix(col, col * 0.76, seam * 0.50);
+		float s_stitch = stitch_mask(v_uv, vec2(sx + 0.012, 0.17), vec2(sx + 0.012, 0.98), 0.007, 18.0);
+		col = mix(col, thread_col, s_stitch * 0.60);
 	}
+	// Spar shadow right behind the leading edge
+	float spar_shade = 1.0 - smoothstep(0.015, 0.055, v_uv.y);
+	rib_trans *= (1.0 - spar_shade * 0.55);
 
 	// Asymmetric older-linen stitched patches (2 on left wing, 3 on right wing)
 	float st1 = 0.0;
@@ -98,14 +107,16 @@ void fragment() {
 	col = mix(col, thread_col, clamp(st1 + st2 + st3, 0.0, 1.0) * 0.78);
 
 	// Light edge weathering along trailing margin (stays clean, no dark mud)
-	float wear = smoothstep(0.72, 1.0, v_uv.y);
-	col *= mix(1.0, 0.90, wear * (0.55 + 0.45 * w_luma));
+	float wear = smoothstep(0.74, 1.0, v_uv.y);
+	col *= mix(1.0, 0.92, wear * (0.55 + 0.45 * w_luma));
 
+	// Patches are double thickness, so slightly less sunlight shines through them.
+	float patch_dim = 1.0 - 0.38 * clamp(st1 + st2 + st3, 0.0, 1.0);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.84, 0.96, texture(weave_rough, uv_w).r);
-	SPECULAR = 0.12;
+	ROUGHNESS = mix(0.88, 0.97, texture(weave_rough, uv_w).r);
+	SPECULAR = 0.08;
 	NORMAL_MAP = texture(weave_normal, uv_w).rgb;
-	NORMAL_MAP_DEPTH = 0.85;
-	// Sunlight passes warmly through linen without glowing on its own.
-	BACKLIGHT = col * vec3(0.48, 0.38, 0.24);
+	NORMAL_MAP_DEPTH = 0.38;
+	// Warm sunlight pours through taut canvas; ribs and spar shimmer faintly dark through it.
+	BACKLIGHT = col * vec3(0.92, 0.75, 0.46) * rib_trans * patch_dim;
 }

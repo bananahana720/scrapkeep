@@ -17,6 +17,7 @@ const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const GlideSail := preload("res://src/movement/glide_sail.gd")
 const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
@@ -846,6 +847,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			_add_warm_views(holder, Consumables.warm_views())
 		"fx_player_0":
 			_add_warm_views(holder, PlayerFx.warm_views_part(0))
+			_add_warm_views(holder, GlideSail.warm_views())
 		"fx_player_1":
 			_add_warm_views(holder, PlayerFx.warm_views_part(1))
 		"fx_player_2":
