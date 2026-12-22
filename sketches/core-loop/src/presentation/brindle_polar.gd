@@ -2,6 +2,11 @@ extends Node3D
 
 # A diametral bridge can turn either end towards the job. The hoist
 # crosses the centre on a signed track instead of spinning half a turn.
+const Parts := preload("res://src/presentation/brindle_parts.gd")
+const TRACK := preload("res://assets/models/world_one/fd_rail_bay.glb")
+const BAY := preload("res://assets/models/world_one/fd_bridge_bay.glb")
+const BOGIE := preload("res://assets/models/world_one/fd_bridge_end.glb")
+const TRUCK := preload("res://assets/models/world_one/fd_trolley.glb")
 const Motion := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
 const RAIL := 60.0
@@ -12,55 +17,46 @@ const RUN := 42.0
 var _span := Node3D.new()
 var _truck := Node3D.new()
 var _lines: Array[MeshInstance3D] = []
+var _wheels: Array[Node3D] = []
+var _drums: Array[Node3D] = []
 var _slew := 0.0
 var _run := 0.0
 var _cool := 0.0
 var _started := false
 
 
-func build(origin: Vector3, iron: Material, brass: Material) -> void:
+func build(origin: Vector3, iron: Material) -> void:
 	name = "PolarCrane"
 	top_level = true
 	global_transform = Transform3D(Basis.IDENTITY, origin)
 	var rail: Array[Transform3D] = []
-	for i in 96:
-		var angle := TAU * i / 96
-		var turn := Basis(Vector3.UP, angle)
-		var rim := turn.x * RAIL
-		rail.append(Transform3D(turn.scaled_local(Vector3(1.25, 0.68, 4.0)), rim + Vector3.UP * (HEIGHT - 1.1)))
-		if i % 6 == 0:
-			rail.append(Transform3D(turn.scaled_local(Vector3(1.0, 12, 1.4)), rim + Vector3.UP * 15.0))
-	_boxes(self, rail, iron)
+	var pillars: Array[Transform3D] = []
+	for i in 48:
+		var turn := Basis(Vector3.UP, TAU * i / 48.0)
+		var rim := turn.z * RAIL
+		rail.append(Transform3D(turn, rim + Vector3.UP * (HEIGHT - 0.75)))
+		if i % 3 == 0:
+			pillars.append(Transform3D(turn.scaled_local(Vector3(1.4, 12, 1.0)), rim + Vector3.UP * 15.0))
+	Parts.repeat_bay(self, TRACK, rail)
+	_boxes(self, pillars, iron)
 	_span.name = "Bridge"
 	add_child(_span)
 	_span.position.y = HEIGHT
 	var truss: Array[Transform3D] = []
-	var cabs: Array[Transform3D] = []
-	for side in [-1.0, 1.0]:
-		for h in [0.0, 2.8]:
-			truss.append(Transform3D(Basis.from_scale(Vector3(120, 0.55, 0.6)), Vector3(0, h, side * 1.65)))
-		for i in 24:
-			var lean := 0.51 if i % 2 == 0 else -0.51
-			var brace := Basis(Vector3.BACK, lean).scaled_local(Vector3(5.8, 0.28, 0.31))
-			truss.append(Transform3D(brace, Vector3(i * 5 - 57.5, 1.4, side * 1.65)))
-		cabs.append(Transform3D(Basis.from_scale(Vector3(2.6, 1.2, 5.6)), Vector3(side * RAIL, 0.1, 0)))
-		for z in [-1.7, 1.7]:
-			var wheel := MeshInstance3D.new()
-			var roller := CylinderMesh.new()
-			roller.top_radius = 0.5
-			roller.bottom_radius = 0.5
-			roller.height = 1.5
-			wheel.mesh = roller
-			wheel.rotation.z = PI * 0.5
-			wheel.material_override = iron
-			wheel.position = Vector3(side * RAIL, -0.25, z)
-			_span.add_child(wheel)
-	_boxes(_span, truss, iron)
-	_boxes(_span, cabs, brass)
+	for i in 12:
+		truss.append(Transform3D(Basis.IDENTITY, Vector3(10 * i - 55, 0, 0)))
+	Parts.repeat_bay(_span, BAY, truss)
+	for end in [-1, 1]:
+		var bogie := Parts.mount(_span, BOGIE)
+		bogie.position.x = end * RAIL
+		bogie.rotation.y = PI if end < 0 else 0.0
+		for id in ["Wheel_1", "Wheel_2"]:
+			_wheels.append(bogie.find_child(id, true, false))
 	_truck.name = "Trolley"
 	_span.add_child(_truck)
-	var blocks: Array[Transform3D] = [Transform3D(Basis.from_scale(Vector3(4.5, 1.65, 4.1)), Vector3.DOWN * 0.56)]
-	_boxes(_truck, blocks, brass)
+	var hoist := Parts.mount(_truck, TRUCK)
+	for id in ["Drum_1", "Drum_2"]:
+		_drums.append(hoist.find_child(id, true, false))
 	for side in [-1, 1]:
 		var cable := MeshInstance3D.new()
 		var line := BoxMesh.new()
@@ -100,6 +96,9 @@ func follow(destination: Vector3, dt: float, empty: bool) -> Vector3:
 		_run = move_toward(_run, 0.0 if empty else clampf(gap * 10.0, -RUN, RUN), 190.0 * dt)
 		_truck.position.x = clampf(_truck.position.x + _run * dt, -TRAVEL, TRAVEL)
 	_truck.rotation.z = 0.0 if Motion.reduced_motion else -0.12 * _run / RUN
+	if not Motion.reduced_motion:
+		for wheel in _wheels:
+			wheel.rotate_x(_slew * RAIL * dt / 0.5)
 	_cool -= dt
 	if not Motion.reduced_motion and absf(_slew) > 0.8 and _cool <= 0.0:
 		_cool = 0.21
@@ -113,6 +112,8 @@ func rig(seat: Node3D) -> void:
 		var foot := seat.to_global(Vector3(side * 1.56, 1.45, 0.97))
 		var top := _truck.to_global(Vector3(side * 1.6, -0.58, 0))
 		var link := top - foot
+		if not Motion.reduced_motion:
+			_drums[i].rotation.x = side * link.length() / 0.45
 		var axis := link.normalized()
 		var right := axis.cross(Vector3.FORWARD).normalized()
 		_lines[i].global_transform = Transform3D(Basis(right, link, right.cross(axis)), foot.lerp(top, 0.5))

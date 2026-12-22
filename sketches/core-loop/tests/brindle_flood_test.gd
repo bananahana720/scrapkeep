@@ -73,7 +73,7 @@ func _shape() -> void:
 	var iron := h.get_node("MoltenIron") as MeshInstance3D
 	var lamp := root.get_node("BrindlePour") as OmniLight3D
 	var mat := iron.material_override as ShaderMaterial
-	var shown := h.painter().visible and not iron.visible
+	var shown: bool = h.painter().visible and not iron.visible
 	h.step(h.warn_seconds + 0.5)
 	h.light_near(_player.shown_position())
 	var hot := lamp.light_energy

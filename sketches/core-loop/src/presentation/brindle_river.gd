@@ -9,7 +9,6 @@ const Perch := preload("res://src/presentation/brindle_perch.gd")
 var chair := Perch.new()
 var _river: Array[MeshInstance3D] = []
 var _iron: Material
-var _teal: Material
 var _water: Material
 var _exhaust: GPUParticles3D
 
@@ -35,7 +34,6 @@ func build(arena: Node3D) -> void:
 	name = "RiverIntake"
 	arena.add_child(self)
 	_iron = Spillway.w1_pbr_material("sluice_iron")
-	_teal = Spillway.w1_pbr_material("teal_paint")
 	_water = Spillway.w1_pbr_material("spillway_water")
 	# Leave a widening trail over the tracks. The plume stays in world
 	# space when the carriage rushes forward.
@@ -73,23 +71,12 @@ func fit(mouth: MeshInstance3D, vents: Array[Node3D]) -> void:
 	swivel.position.z = mouth.position.z
 	_disc(swivel, 2.1, 0.65, 1.68, _teal)
 	for vent in vents:
-		_disc(vent, 0.73, 0.92, 0.0, _iron)
-		_disc(vent, 0.48, 1.04, 0.0, _teal)
 		# The feeder's raised chevrons point at the side that releases the pawl.
 		for j in 7:
 			for side in [-1.0, 1.0]:
 				var arrow := _box(vent, Vector3(0.38, 2.6, 0.11), Palette.unshaded(Palette.ARC))
 				arrow.position = Vector3(side * 0.9, -5.0 - j * 4.0, 2.28)
 				arrow.rotation.z = side * 0.85
-		var hub := Node3D.new()
-		hub.name = "Spokes"
-		vent.add_child(hub)
-		for i in 4:
-			var spoke := _box(hub, Vector3(0.34, 0.44, 4.25), _teal)
-			spoke.rotation.y = i * PI / 4.0
-			var handle := _box(hub, Vector3(0.54, 1.12, 0.52), _iron)
-			handle.rotation.y = i * PI / 2.0
-			handle.position = handle.basis.z * 2.19
 
 
 func stoke(charging: bool) -> void:
@@ -103,16 +90,6 @@ func flood(index: int) -> void:
 	if not MotionPrefs.reduced_motion:
 		arc.position.y = -0.1
 		arc.create_tween().tween_property(arc, "position:y", 0.0, 0.38)
-
-
-func _disc(parent: Node3D, radius: float, depth: float, height: float, mat: Material) -> MeshInstance3D:
-	var shape := CylinderMesh.new()
-	shape.top_radius = radius
-	shape.bottom_radius = radius
-	shape.height = depth
-	var view := _mount(parent, shape, mat)
-	view.position.y = height
-	return view
 
 
 func _box(parent: Node3D, size: Vector3, mat: Material) -> MeshInstance3D:

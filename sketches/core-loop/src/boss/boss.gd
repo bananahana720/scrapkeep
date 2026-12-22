@@ -1495,8 +1495,8 @@ func _step_scooter(delta: float) -> void:
 			if _eject["dir"] == 0.0:
 				_eject["dir"] = 1.0
 		return
-	works.settle_seat(scooter, phase_clock - Rules.EJECT_FLIGHT)
 	var speed := scooter_speed()
+	works.settle_seat(scooter, phase_clock - Rules.EJECT_FLIGHT, speed * delta)
 	_eject["angle"] += _eject["dir"] * speed / Rules.SCOOTER_RING * delta
 	var at: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
 	var ahead: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]

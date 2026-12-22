@@ -36,11 +36,10 @@ func build(arena, ship: Node3D, iron: Material) -> void:
 	_man.name = "Signalman"
 	_man.position = Vector3.DOWN * 0.2
 	_man.scale = Vector3.ONE * SIZE
-	var brass := Palette.solid(Palette.BRASS)
 	Parts.mount(self, CHAIR, _lamp)
 	Cover.register_hull(self)
 	add_child(_crane)
-	_crane.build(arena.global_position, iron, brass)
+	_crane.build(arena.global_position, iron)
 
 
 func warn(seconds: float) -> void:

@@ -4,6 +4,10 @@ signal struck(part: String, broken: bool)
 
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
+const Parts := preload("res://src/presentation/brindle_parts.gd")
+const JIB := preload("res://assets/models/world_one/fd_jib_fallen.glb")
+const VALVE := preload("res://assets/models/world_one/fd_valve_wheel.glb")
+const SCOOTER := preload("res://assets/models/world_one/fd_scooter.glb")
 const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -28,12 +32,13 @@ var _mouth: MeshInstance3D
 var _river
 var _lighting
 var _sight: View
-var _jibs: Array[MeshInstance3D] = []
+var _jibs: Array[Node3D] = []
 var _mist := 0.0
 var _jet := 0
 var _cases: Array[Node3D] = []
 var _stool: MeshInstance3D
 var _spar: MeshInstance3D
+var _wheels: Array[Node3D] = []
 
 
 func build(arena, ship, ctx, burst: Callable) -> void:
@@ -48,14 +53,8 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		bundle.build(ctx.events)
 		loads.append(bundle)
 	for degrees in arena.VENT_ANGLES:
-		var vent := MeshInstance3D.new()
+		var vent := Parts.mount(self, VALVE)
 		vent.name = "Quench"
-		var wheel := TorusMesh.new()
-		wheel.outer_radius = 2.5
-		wheel.inner_radius = 1.8
-		vent.mesh = wheel
-		vent.material_override = Palette.unshaded(Palette.ARC)
-		add_child(vent)
 		vent.global_position = arena.point_at(deg_to_rad(degrees), arena.VENT_R, 2.5)
 		var axis := (vent.global_position - global_position).slide(Vector3.UP).normalized()
 		axis = axis.rotated(Vector3.UP, VALVE_SKEW[vents.size()])
@@ -205,81 +204,52 @@ func nudge(dt: float, target: Node3D) -> void:
 			for vent in vents:
 				if vent.visible:
 					vent.create_tween().tween_property(vent, "scale", Vector3(1.28, 1.0, 1.28), 0.4)
-		var wheel := target.get_node_or_null("Spokes")
+		var wheel := target.find_child("Wheel", true, false)
 		if wheel != null:
 			wheel.create_tween().tween_property(wheel, "rotation:y", PI * 0.5, 0.5).as_relative()
 
 
 func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
-	var body := MeshInstance3D.new()
-	body.name = "ScooterHullCraft"
-	body.mesh = craft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
-	body.material_override = craft.craft_shader_material("brindle_scooter_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.44, 0.68, Palette.AMBER, 0.8)
-	scooter.add_child(body)
 	var anim := Requisition.dress_scooter(scooter)
+	var carrier := scooter
 	if anim != null:
-		BossModel.hide_primitive(body)
+		# Keep the original ejection and chase tracks on the sprung chassis.
+		carrier = scooter.find_child("ScooterSeat", true, false)
+		scooter.find_child("ScooterBody", true, false).hide()
+		scooter.find_child("Drums", true, false).hide()
 		BossModel.play(anim, "eject")
-	for child in scooter.get_children():
-		if child is Node3D and not child is CollisionShape3D:
-			child.scale *= 1.5
-	var stool := MeshInstance3D.new()
-	var seat := BoxMesh.new()
-	seat.size = Vector3(3.26, 0.46, 2.0)
-	stool.mesh = seat
-	stool.position = Vector3(-2.75, 3.03, 1.2)
-	stool.material_override = Palette.solid(Palette.BRASS)
-	scooter.add_child(stool)
-	_stool = stool
+	else:
+		var body := MeshInstance3D.new()
+		body.name = "ScooterHullCraft"
+		body.mesh = craft.brindle_scooter_hull(Vector3(2.0, 1.0, 2.8))
+		body.material_override = Palette.solid(Palette.BRASS)
+		scooter.add_child(body)
+	var model := Parts.mount(carrier, SCOOTER)
+	model.position.y = -0.7
+	for id in ["Wheel_F", "Wheel_R"]:
+		_wheels.append(model.find_child(id, true, false))
+	_stool = model.find_child("Seat", true, false)
 	var brace := MeshInstance3D.new()
 	var spar := BoxMesh.new()
-	spar.size = Vector3(0.86, 3.75, 0.89)
+	spar.size = Vector3(0.38, 1.0, 0.41)
 	brace.mesh = spar
-	brace.position = Vector3(-1.56, 1.6, 1.2)
-	brace.rotation.z = 0.68
 	brace.material_override = Palette.solid(Palette.CHARCOAL)
+	brace.hide()
 	scooter.add_child(brace)
 	_spar = brace
-	# Keep the pennant above the shell but below the rider's face.
-	var mast := MeshInstance3D.new()
-	var pole := CylinderMesh.new()
-	pole.top_radius = 0.055
-	pole.bottom_radius = 0.105
-	pole.height = 3.6
-	mast.mesh = pole
-	mast.material_override = Palette.solid(Palette.BRASS)
-	mast.position = Vector3(1.55, 1.65, 1.2)
-	scooter.add_child(mast)
-	for side in [-1.0, 1.0]:
-		var flag := MeshInstance3D.new()
-		var tail := BoxMesh.new()
-		tail.size = Vector3(0.12, 0.49, 2.7)
-		flag.mesh = tail
-		flag.material_override = Palette.unshaded(Palette.AMBER)
-		flag.position = Vector3(0, 1.15 + side * 0.42, 1.25)
-		flag.rotation.x = -side * 0.15
-		mast.add_child(flag)
 	for i in loads.size():
-		if loads[i].stolen == 0:
-			continue
-		var cache := MeshInstance3D.new()
-		cache.name = "SalvageCase%d" % i
-		var drum := CylinderMesh.new()
-		drum.top_radius = 0.76
-		drum.bottom_radius = 0.66
-		drum.height = 2.2
-		cache.mesh = drum
-		cache.material_override = Palette.solid(Palette.BRASS)
-		cache.position = Vector3(-1.55 if i == 0 else 1.55, 0.45, 0.48)
-		cache.rotation.x = PI * 0.5
-		scooter.add_child(cache)
-		_cases.append(cache)
+		var cache := model.find_child("Case_%d" % (i + 1), true, false) as Node3D
+		cache.visible = loads[i].stolen > 0
+		if cache.visible:
+			_cases.append(cache)
 	return anim
 
 
 # The rider pitches forward on a sprung arm when the wheels land.
 # Keep the deck and the collision body on their committed path.
-func settle_seat(scooter: Node3D, elapsed: float) -> void:
+func settle_seat(scooter: Node3D, elapsed: float, distance: float) -> void:
+	for wheel in _wheels:
+		wheel.rotate_x(-distance / 0.68)
 	if elapsed > 2.5:
 		return
 	var rider = scooter.get_node_or_null("Admiral")
@@ -287,11 +257,15 @@ func settle_seat(scooter: Node3D, elapsed: float) -> void:
 		return
 	var travel := smoothstep(0.0, 0.22, elapsed) * (1.0 - smoothstep(1.15, 2.4, elapsed))
 	rider.absorb_landing(travel)
-	_stool.position = rider.position - Vector3.UP * 0.75
-	var foot := Vector3(-0.38, 0.14, 1.2)
-	var arm := _stool.position - foot
+	var foot := scooter.to_local(_stool.get_parent_node_3d().to_global(Vector3(-2.75, 3.03, 1.2)))
+	var seat: Vector3 = rider.position - Vector3.UP * 0.75
+	_stool.global_position = scooter.to_global(seat)
+	var arm := seat - foot
+	_spar.visible = arm.length_squared() > 0.001
+	if not _spar.visible:
+		return
 	_spar.position = foot + arm * 0.5
-	_spar.basis = Basis(Quaternion(Vector3.UP, arm.normalized())).scaled_local(Vector3(1, arm.length() / 3.75, 1))
+	_spar.basis = Basis(Quaternion(Vector3.UP, arm.normalized())).scaled_local(Vector3(1, arm.length(), 1))
 
 
 func shed_case(at: Vector3) -> bool:
@@ -404,11 +378,7 @@ func drop_booms(ship: Node3D) -> void:
 	for i in loads.size():
 		if loads[i].stolen == 0:
 			continue
-		var original := ship.get_node("Boom%d" % i) as MeshInstance3D
-		var jib := MeshInstance3D.new()
-		jib.mesh = original.mesh
-		jib.material_override = original.material_override
-		add_child(jib)
+		var jib := Parts.mount(self, JIB)
 		var at: Vector3 = ship.magnets[i].global_position
 		var out := ship.global_position.direction_to(at).slide(Vector3.UP).normalized()
 		jib.global_transform = Transform3D(Basis.looking_at(out), at)
@@ -417,7 +387,7 @@ func drop_booms(ship: Node3D) -> void:
 		var fall := jib.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		fall.tween_property(jib, "global_position", bank, 0.75)
 		_jibs.append(jib)
-		_sight.guard(jib)
+		_sight.guard(jib.find_child("FallenJib", true, false))
 
 
 # Sweep the bow along the committed lane against each shoe and lattice.
