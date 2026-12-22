@@ -61,6 +61,7 @@ var _room := LENS_DROP
 var _waiting := false
 var _relay := false
 var _departed := -1
+var _hub := Vector3.ZERO
 
 
 func mount_offset(warden, clock: float) -> Vector3:
@@ -78,29 +79,24 @@ func mount_offset(warden, clock: float) -> Vector3:
 	return _offset
 
 
-func start_relay(warden) -> void:
+func start_relay(warden, center: Vector3) -> void:
+	_hub = _flat(center)
 	if not _ready:
 		_read(warden)
 	_waiting = false
 	perch_clock = 0.0
 
 
-func _hub(hand) -> Vector3:
-	var at: Vector2 = hand.terrain.map().beacon
-	return Vector3(at.x, 0, at.y)
-
-
 # Commit once. The rings never pursue a change of line after the tell.
 func aim(hand) -> Vector3:
-	var hub := _hub(hand)
 	var mark := _flat(hand.target.shown_position())
 	if hand.chunks_left() < 4:
 		mark += hand.target.planar_velocity() * MARK_S
-	mark = hub + (mark - hub).limit_length(RIM_M)
+	mark = _hub + (mark - _hub).limit_length(RIM_M)
 	var post := _flat(hand.home + perch_offsets[perch])
 	mark = _clear(mark, post, FOOT_M)
 	if hand.chunks_left() <= 2:
-		mark = _clear(mark, hub, GAP_M)
+		mark = _clear(mark, _hub, GAP_M)
 	elif _departed >= 0:
 		mark = _clear(mark, _flat(hand.home + perch_offsets[_departed]), FOOT_M)
 	return mark
@@ -118,8 +114,7 @@ func crossing(hand) -> Vector3:
 		return Vector3.INF
 	# The gap and the post are 45 m apart. A second nine-metre disk
 	# leaves two metres clear at both ends of the straight route.
-	var hub := _hub(hand)
-	return hub + (_flat(hand.home + perch_offsets[perch]) - hub).normalized() * 19.5
+	return _hub + (_flat(hand.home + perch_offsets[perch]) - _hub).normalized() * 19.5
 
 
 func strike_ground(hand, ring, scale: float, cross_mark = null) -> void:

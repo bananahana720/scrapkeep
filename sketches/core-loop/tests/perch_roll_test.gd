@@ -15,8 +15,6 @@ var t := T.new("perch_roll_test")
 class Hand extends Node:
 	var home := Vector3(0, 30, 0)
 	var target
-	var terrain = self
-	var beacon := Vector2(0, -45)
 	var hits := 0
 
 	func chunks_left() -> int:
@@ -24,9 +22,6 @@ class Hand extends Node:
 
 	func height(_x, _z) -> float:
 		return 0.0
-
-	func map():
-		return self
 
 	func deal_big_hit(_shove, _scale) -> void:
 		hits += 1

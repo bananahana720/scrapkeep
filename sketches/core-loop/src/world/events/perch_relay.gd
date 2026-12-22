@@ -49,7 +49,6 @@ func start(hand, carry, terrain, rows) -> void:
 		_landmark_scale = _rows.landmark.scale
 		_rows.landmark.scale = _landmark_scale * STONE_SCALE
 	var mind = hand.mount_driver
-	mind.start_relay(hand)
 	for offset: Vector3 in mind.perch_offsets:
 		var at: Vector3 = hand.home + offset
 		at.y = terrain.height(at.x, at.z)
@@ -58,6 +57,7 @@ func start(hand, carry, terrain, rows) -> void:
 		_arrows.append(_arrow(at))
 	var mark: Vector2 = terrain.map().beacon
 	_center = Vector3(mark.x, terrain.height(mark.x, mark.y), mark.y)
+	mind.start_relay(hand, _center)
 	_rig = Rig.new()
 	add_child(_rig)
 	_rig.setup(_feet, hand.home)
