@@ -15,6 +15,8 @@ const WIND := Vector2(0.82, 0.57)
 const DIR := "res://assets/plants/"
 const FADE_M := 4.0
 const PATCH_CELLS := 14
+const CELL_M := 128.0		# plants this near share their draws, so far ledges cull
+const CELL_PAD_M := 8.0		# how far a plant stands out from its foot
 const LITTER_TILE := Rect2(0.5, 0.5, 0.25, 0.25)
 
 var _materials: Array[ShaderMaterial] = []
@@ -33,6 +35,17 @@ static func build(parent: Node3D, stands: Array, ground: Callable) -> Node3D:
 	holder.name = "Flora"
 	parent.add_child(holder)
 	holder._plant(stands, ground)
+	return holder
+
+
+# For whoever has its own spots: { species: [Transform3D] }, each the foot of one
+# plant. No ground is asked, so no litter is draped and no leaves fall.
+static func perch(parent: Node3D, placed: Dictionary) -> Node3D:
+	var holder := new()
+	holder.name = "Flora"
+	parent.add_child(holder)
+	for species: String in placed:
+		holder._batch(species, placed[species])
 	return holder
 
 
@@ -120,20 +133,37 @@ static func plant_mesh(species: String, step: int) -> ArrayMesh:
 
 
 func _batch(species: String, xfs: Array) -> void:
-	for step in (Rows.SPECIES[species].reach as Array).size():
+	var cells := {}
+	for xf: Transform3D in xfs:
+		var key := Vector2i((Vector2(xf.origin.x, xf.origin.z) / CELL_M).floor())
+		if not cells.has(key):
+			cells[key] = [] as Array[Transform3D]
+		cells[key].append(xf)
+	var reach: Array = Rows.SPECIES[species].reach
+	for step in reach.size():
 		var mesh := plant_mesh(species, step)
 		for i in mesh.get_surface_count():
 			_materials.append(mesh.surface_get_material(i) as ShaderMaterial)
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = mesh
-		multi.instance_count = xfs.size()
-		for i in xfs.size():
-			multi.set_instance_transform(i, xfs[i])
-		var view := MultiMeshInstance3D.new()
-		view.name = "%s_%d" % [species, step]
-		view.multimesh = multi
-		add_child(view)
+		for key: Vector2i in cells:
+			var feet: Array = cells[key]
+			var multi := MultiMesh.new()
+			multi.transform_format = MultiMesh.TRANSFORM_3D
+			multi.mesh = mesh
+			multi.instance_count = feet.size()
+			var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
+			for i in feet.size():
+				multi.set_instance_transform(i, feet[i])
+				box = box.expand((feet[i] as Transform3D).origin)
+			var view := MultiMeshInstance3D.new()
+			view.name = "%s_%d_%d_%d" % [species, step, key.x, key.y]
+			view.multimesh = multi
+			# The shader hands each plant from step to step; this only drops the
+			# draws of a cell that has no plant in a step's band.
+			var across := box.size.length() * 0.5 + CELL_PAD_M
+			view.visibility_range_end = float(reach[step]) + across
+			if step > 0:
+				view.visibility_range_begin = maxf(0.0, float(reach[step - 1]) - FADE_M - across)
+			add_child(view)
 
 
 # Leaves in the air under the trees that shed, all of a park's in one batch.

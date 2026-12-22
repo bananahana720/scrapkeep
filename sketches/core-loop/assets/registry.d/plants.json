@@ -287,6 +287,47 @@
     "recipe": "tools/blender/plants/textures.py",
     "note": "Built from nothing, deterministic."
    }
+  },
+  {
+   "id": "plant_w3_pine_a",
+   "path": "res://assets/plants/w3_pine_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w3_pine_b",
+   "path": "res://assets/plants/w3_pine_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w3_cushion_a",
+   "path": "res://assets/plants/w3_cushion_a.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
   }
  ]
 }

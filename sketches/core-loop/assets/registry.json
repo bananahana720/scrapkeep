@@ -51585,6 +51585,47 @@
    "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
   {
+   "id": "plant_w3_cushion_a",
+   "path": "res://assets/plants/w3_cushion_a.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w3_pine_a",
+   "path": "res://assets/plants/w3_pine_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w3_pine_b",
+   "path": "res://assets/plants/w3_pine_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
    "id": "kloofendal_48d_partly_cloudy_puresky_2k.hdr",
    "path": "res://assets/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
    "class": "texture",
@@ -55487,6 +55528,9 @@
   "plant_w2_root_n_png",
   "plant_w2_root_png",
   "plant_w2_roots_a",
+  "plant_w3_cushion_a",
+  "plant_w3_pine_a",
+  "plant_w3_pine_b",
   "plate_kicker_10x3x8",
   "plate_kicker_10x3x8_detail1",
   "plate_kicker_10x3x8_detail2",
