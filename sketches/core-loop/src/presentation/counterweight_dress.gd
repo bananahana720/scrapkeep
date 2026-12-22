@@ -186,7 +186,7 @@ func _build_frame() -> void:
 	var lip := _rig.ledge().y
 	var head := wheel_at - out * (11.0 / maxf(0.2, out.z))
 	var top := Vector3(head.x, wheel_at.y, head.z)
-	for hand in [-1.0, 1.0]:
+	for hand: float in [-1.0, 1.0]:
 		var foot := head + across * hand * 3.2
 		foot.y = lip
 		_strut(self, foot, top + across * hand * 0.6, 0.9, post)
