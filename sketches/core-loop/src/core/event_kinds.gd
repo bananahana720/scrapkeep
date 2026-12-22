@@ -166,9 +166,10 @@ const JUICE := {
 		"near_m": 6.0, "near_kick": 0.6},
 	"rocket_jumped": {"kick": 0.8, "punch_fov": 8.0, "squash": 0.35},
 	"near_miss": {"punch_fov": -5.0, "grace_ms": 250},
-	"player_hit": {"edge_s": 0.4, "edge_alpha": 0.65, "squash": 0.18, "color": Palette.HAZARD,
-		# A big marked hit: a wider, longer flash, a knock from its side and armour flying off.
-		"big_edge_s": 0.8, "big_edge_alpha": 0.95, "big_band": 0.26, "big_kick": 0.8, "big_shards": 18},
+	"player_hit": {"edge_s": 0.2, "edge_alpha": 0.33, "edge_band": 0.08, "squash": 0.18, "color": Palette.HAZARD,
+		# A big marked hit: a wider, stronger flash that is gone before the next mark has to be read, a larger notch on
+		# the side it came from, a knock from there and armour flying off.
+		"big_edge_s": 0.25, "big_edge_alpha": 0.48, "big_band": 0.13, "big_notch": 1.6, "big_kick": 0.8, "big_shards": 18},
 	"scrap_lost": {"pulse": -0.22},
 	"beacon_unsealed": {"punch_fov": 9.0},
 	"quick_break": {"fountain": 28, "rise": 7.0},
@@ -950,6 +951,11 @@ const WORLD_ROWS := {
 	"ride_ledge": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "boost_whoosh", "sound_next": "ride_ledge_scuff", "hud": "", "objective": "", "priority": 1},
 	"ride_hop": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "dash_whoosh", "sound_next": "ride_hop_lift", "hud": "", "objective": "", "priority": 1},
 	"ride_sheet": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "ride_sheet_swell", "hud": "", "objective": "", "priority": 1},
+	"mind_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "core_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"mind_shut": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "anchor_clunk", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"mind_blocked": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "bat_return_clang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"mind_cards": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"mind_weight": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},
 	"pool_swell": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "boost_whoosh", "sound_next": "pool_low_swell", "hud": "", "objective": "", "priority": 1},
 	"landmark_hum": {"group": "event", "color": ANCIENT_LIGHT, "shape": "wave", "sound": "beacon_hum", "sound_next": "landmark_sub_pulse", "hud": "", "objective": "", "priority": 0},

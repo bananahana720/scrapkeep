@@ -34,7 +34,7 @@ const BOSSES := {
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
 		"obj_closed": "Break the Mind's guard", "obj_open": "Smash the Mind's core",
-		"victory": "The Mind is quiet.", "stamp": "HIRED", "finale_lift_semitones": 2,
+		"victory": "The Mind is quiet.", "stamp": "HIRED", "quiet_hits": true, "finale_lift_semitones": 2, "quiet_phase": 4,
 		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
 }
 
@@ -76,6 +76,11 @@ const LOOK_CONTRAST := {
 	"waking": 1.10,
 	"mind": 1.08,
 }
+
+
+# The phase in which a boss's band leaves the stage, or 0.
+static func boss_quiet_phase(boss_id: String) -> int:
+	return int(BOSSES.get(boss_id, {}).get("quiet_phase", 0))
 
 
 static func boss_finale_lift(boss_id: String) -> int:

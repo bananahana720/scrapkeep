@@ -12,6 +12,7 @@ const SpecialCues := preload("res://src/combat/special_cues.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 
 
@@ -620,7 +621,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var heavy := force >= 30.0
 	var crack: bool = not look.is_empty() and look.split and not look.weight.is_empty()
 	fire(MOMENTS[family]["heavy" if heavy or crack else "hit"], at)
-	if heavy and not PlayerFx.rout_owns_hit(enemy):
+	if heavy and not PlayerFx.rout_owns_hit(enemy) and not enemy.has_meta(BossRules.QUIET_HITS):
 		var top := enemy.global_position + Vector3.UP * (_lift(enemy) + WORD_HEIGHT * 0.6)
 		word(WORDS[family + "_heavy"], top, WORD_TINT[family], false, HIT_WORD_LIFE, 0.82)
 
@@ -708,7 +709,8 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 		var vent := follow(key, enemy, int(spec[key]), _lift(enemy), seconds)
 		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + 1.0, seconds, Color.TRANSPARENT, DAZE_SPIN)
 		_dazes[id] = {"until": _clock + seconds, "emitters": [vent, halo]}
-		word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
+		if not enemy.has_meta(BossRules.QUIET_HITS):
+			word(WORDS["stagger"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
 		_note("stagger", family, at)
 	elif not staggered and _dazes.has(id):
 		for p in _dazes[id]["emitters"]:

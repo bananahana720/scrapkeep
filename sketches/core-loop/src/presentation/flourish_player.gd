@@ -221,15 +221,15 @@ func _sync_layer() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if skippable() and not get_tree().paused and skips(event) and not _play_verb(event):
+	if skippable() and not get_tree().paused and skips(event) and not play_verb(event):
 		skip()
 
 
 func skippable() -> bool:
-	return playing and _wall >= SKIP_GRACE
+	return playing and _wall >= SKIP_GRACE and not bool(Rows.row(id).get("play_out", false))
 
 
-func _play_verb(event: InputEvent) -> bool:
+static func play_verb(event: InputEvent) -> bool:
 	for action in PLAY_ACTIONS:
 		if InputMap.has_action(action) and InputMap.event_is_action(event, action):
 			return true

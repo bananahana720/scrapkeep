@@ -417,6 +417,7 @@ static func _apply_pbr(mat: BaseMaterial3D, alb_path: String, nrm_path: String, 
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 
 
+# Aerial deck plates for a floor whose UVs are already laid in metres.
 static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 	if mesh_name == "net_deck":
 		return catch_floor_material(0.0, 1.25)
