@@ -41,8 +41,14 @@ const SHUTTERS := ["Shutter0", "Shutter1", "Shutter2", "Shutter3", "Shutter4", "
 const LENS_SETTLE := 8.0
 const WARN_SPEED_MIN := 0.5
 const WARN_SPEED_MAX := 2.0
-const CALL_IN_NODE := "ForemanCallIn"
 const HIRED_NODE := "HiredStamp"
+# The two gold hands, turns a second: a clock that has lost its time.
+const RACE_RATE := 7.0
+const RACE_SLOW := 0.083
+const REST_SINK := 0.7
+const REST_LEAN := 0.09
+const REST_DIAL_SINK := 0.6
+const REST_DIAL_RATE := 5.0
 const TAKEOVER_NODE := "TakeoverPanel"
 const CARD_LAYER := 40
 const SEE_PAST := 34.0
@@ -71,9 +77,11 @@ var _dial: MindDial
 var _parts: Array = []
 var _defeated := false
 var _lens_placed := false
-var _call_in: CanvasLayer
-var _call_in_left := 0.0
 var _hired: CanvasLayer
+var _life := 1.0
+var _race := 0.0
+var _stood := Vector3.ZERO
+var _axle := Vector3.ZERO
 var _hired_left := 0.0
 var _clock := 0.0
 var _hands: Array[Node3D] = []
@@ -190,7 +198,6 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_dial.position.y = module.warden.family_point_at().y - global_position.y
 	_build_clock_charge()
 	_parts = base.find_children("*", "MeshInstance3D", true, false) + kit.find_children("*", "MeshInstance3D", true, false)
-	show_call_in()
 
 
 func _process(_delta: float) -> void:
@@ -213,7 +220,9 @@ func _physics_process(delta: float) -> void:
 		# The three sockets orbit the mast. The clock turns on its own fixed axle.
 		var axle: Vector3 = warden.global_position
 		axle.y = _lens.global_position.y
-		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase)
+		if module.phase == PHASE_SPIN.size() and not MotionPrefs.reduced_motion:
+			_race += RACE_RATE * delta
+		_dial.pose(delta, axle, module.ctx.player.shown_position(), _attack_motion, open, module.phase, _race)
 		if open != _open:
 			_open = open
 			BossModel.play(_lens_anim, "stagger_open", not open)
@@ -232,12 +241,29 @@ func _physics_process(delta: float) -> void:
 	_step_attack()
 	if module.state == module.DEFEATED and not _defeated:
 		_defeated = true
-		_dial.hide()
 		if not BossModel.play(_base_anim, DEFEAT_CLIP):
 			BossModel.play(_base_anim, "final_quiet")
 		BossModel.play(_kit_anim, "final_quiet")
 		if not module.ctx.flow.victory_plan.is_valid():
 			show_hired()
+
+
+# The machine stops where it stands: its shell stays on the floor when the Warden is gone.
+func lay_down() -> void:
+	kit.reparent(module.pad, true)
+	_stood = kit.position
+	_axle = _dial.global_position
+
+
+# `red` is how much of its light is left, `turning` how fast its hands still go round.
+func show_rest(delta: float, red: float, turning: float) -> void:
+	_life = red
+	_race += RACE_RATE * turning * delta
+	var gone := 1.0 - red
+	kit.position = _stood + Vector3.DOWN * REST_SINK * gone
+	kit.rotation.z = REST_LEAN * gone
+	_axle = _axle.move_toward(Vector3(_axle.x, _lens.global_position.y - REST_DIAL_SINK * gone, _axle.z), REST_DIAL_RATE * delta)
+	_dial.rest(_axle, red, _race)
 
 
 func _step_lens(warden, delta: float) -> void:
@@ -464,6 +490,8 @@ func _step_phase_visuals(delta: float) -> void:
 	_cadence_scale = 0.40 if _open else (1.0 if calm else float(PHASE_CADENCE[idx]))
 	if _kit_anim != null and _kit_anim.assigned_animation == "attention":
 		_kit_anim.speed_scale = _cadence_scale
+	if _defeated:
+		_cadence_scale *= _life
 	if not calm:
 		_clock += delta * _cadence_scale
 	var wave := 0.0 if calm else sin(_clock * TAU * 1.35)
@@ -478,13 +506,13 @@ func _step_phase_visuals(delta: float) -> void:
 		_pulse_ring.visible = winding and radial
 		_pulse_ring.scale = Vector3.ONE * (1.1 if calm else 1.8 - 0.8 * focus)
 	for i in _hands.size():
-		_hands[i].visible = winding and not radial
-		_hands[i].rotation.z = (1.0 if i == 0 else -1.0) * (0.38 if calm else 1.45 - 1.39 * focus)
+		_hands[i].visible = (winding and not radial) or _phase == PHASE_SPIN.size()
+		_hands[i].rotation.z = (1.0 if i == 0 else -1.0) * (0.38 if calm else 1.45 - 1.39 * focus) if winding else -_race * (1.0 if i == 0 else RACE_SLOW)
 	var wind_angle := 18.0 if radial else -18.0
 	var vane_rad := deg_to_rad(_vane_deg + wind_angle * focus - 12.0 * recoil + 2.5 * wave)
 	_break_age = minf(1.0, _break_age + delta)
 	if not calm:
-		_wheel_angle += delta * (2.15 if _phase == 4 else _cadence_scale * 0.43)
+		_wheel_angle += delta * (2.15 * _life if _phase == 4 else _cadence_scale * 0.43)
 	for i in _gears.size():
 		var t := clampf((_break_age - 0.16 * i) / 0.58, 0.0, 1.0)
 		var kick := 0.0 if calm else sin(PI * t) * (1.0 - t) * 2.0
@@ -503,7 +531,7 @@ func _step_phase_visuals(delta: float) -> void:
 			vane.scale.y = 1.38 if _phase == 4 else 1.0
 	if _crown_halo != null and is_instance_valid(_crown_halo) and not calm:
 		var spin := 0.08 if _open else float(PHASE_SPIN[idx])
-		_crown_halo.rotation.y -= spin * delta
+		_crown_halo.rotation.y -= spin * _life * delta
 		_crown_halo.position.y = -0.35 if _open else 0.25 * float(idx) + 1.25 * focus - 0.65 * recoil
 	var iris_rad := deg_to_rad(_iris_deg - 14.0 * focus + 25.0 * recoil + 3.0 * wave)
 	for blade in _iris_blades:
@@ -514,14 +542,14 @@ func _step_phase_visuals(delta: float) -> void:
 		var e := FlashGuard.spike(2.0, 2.8) if _open else (0.85 if idx == 0 else (2.0 if idx == 1 else FlashGuard.spike(2.0, 2.9)))
 		_crown_conduit_mat.albedo_color = col
 		_crown_conduit_mat.emission = col
-		_crown_conduit_mat.emission_energy_multiplier = FlashGuard.spike(e, e * (1.0 + amp * wave))
+		_crown_conduit_mat.emission_energy_multiplier = FlashGuard.spike(e, e * (1.0 + amp * wave)) * _life
 	if _iris_core_mat != null:
 		var icol := Palette.ANCIENT if _open else Palette.ANCIENT.lerp(Palette.AMBER, 0.30 * float(idx))
 		var ie := FlashGuard.spike(2.0, 3.2) if _open else (1.0 + 0.75 * float(idx) if idx < 2 else FlashGuard.spike(1.5, 1.0 + 0.75 * float(idx)))
 		_iris_core_mat.albedo_color = icol
 		_iris_core_mat.emission = icol
 		ie = FlashGuard.spike(ie, ie * (1.0 + 0.85 * focus + 1.2 * recoil))
-		_iris_core_mat.emission_energy_multiplier = FlashGuard.spike(ie, ie * (1.0 + amp * wave))
+		_iris_core_mat.emission_energy_multiplier = FlashGuard.spike(ie, ie * (1.0 + amp * wave)) * _life
 
 
 func phase_visual_state() -> Dictionary:
@@ -590,42 +618,6 @@ static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) 
 		st.add_vertex(v)
 
 
-func show_call_in() -> void:
-	dismiss_call_in()
-	var card := LoreRows.FOREMAN_CALL_IN
-	var words := UiFonts.face(UiTokens.Hand.OLD_WORKS)
-	_call_in = _card_layer(CALL_IN_NODE)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -378.0
-	panel.offset_right = -18.0
-	panel.offset_top = 132.0
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(Palette.CHARCOAL, 0.9)
-	style.border_color = Palette.SLATE_INK
-	style.border_width_left = 6
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
-	style.content_margin_top = 12.0
-	style.content_margin_bottom = 12.0
-	panel.add_theme_stylebox_override("panel", style)
-	_call_in.get_child(0).add_child(panel)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(box)
-	box.add_child(_label(String(card["title"]), words, 26, Palette.LEDGER_CREAM))
-	var line := _label(String(card["line"]), words, 16, Palette.SAND)
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(line)
-	for stat in card["stats"] + [card["likes"]]:
-		box.add_child(_label("%s: %s" % [stat[0], stat[1]], words, 15, Palette.SLATE_INK))
-	_call_in_left = float(card["duration_s"])
-
-
 func show_hired() -> void:
 	dismiss_hired()
 	var card := LoreRows.HIRED_CEREMONY
@@ -657,13 +649,6 @@ func show_hired() -> void:
 	_hired_left = float(card["duration_s"])
 
 
-func dismiss_call_in() -> void:
-	_call_in_left = 0.0
-	if is_instance_valid(_call_in):
-		_call_in.queue_free()
-	_call_in = null
-
-
 func dismiss_hired() -> void:
 	_hired_left = 0.0
 	if is_instance_valid(_hired):
@@ -672,28 +657,20 @@ func dismiss_hired() -> void:
 
 
 func _exit_tree() -> void:
-	dismiss_call_in()
 	dismiss_hired()
 
 
 func _input(event: InputEvent) -> void:
-	if _call_in_left <= 0.0 and _hired_left <= 0.0:
+	if _hired_left <= 0.0:
 		return
 	var accept := InputMap.has_action("ui_accept") and event.is_action_pressed("ui_accept")
 	var cancel := InputMap.has_action("ui_cancel") and event.is_action_pressed("ui_cancel")
 	var jump := InputMap.has_action("cl_jump") and event.is_action_pressed("cl_jump")
 	if accept or cancel or jump:
-		dismiss_call_in()
 		dismiss_hired()
 
 
 func _step_cards(delta: float) -> void:
-	if _call_in_left > 0.0:
-		_call_in_left -= delta
-		if _call_in_left <= 0.0:
-			dismiss_call_in()
-		else:
-			_fade(_call_in, _call_in_left)
 	if _hired_left > 0.0:
 		_hired_left -= delta
 		if _hired_left <= 0.0:

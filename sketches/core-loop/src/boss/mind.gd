@@ -12,6 +12,7 @@ const MindBeat := preload("res://src/boss/mind_beat.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
 const MindGloves := preload("res://src/boss/mind_gloves.gd")
+const MindRest := preload("res://src/boss/mind_rest.gd")
 const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
@@ -54,6 +55,17 @@ const OFFER_AHEAD := 5.0
 const OFFER_ASIDE := 5.0
 const OFFER_REACH := 32.0
 const OFFER_TICK := 0.9
+# After a blow in the last phase the glove whips round to the ball before the machine can be hit again.
+const WHIP_RATE := 5.0
+const WHIP_SECONDS := 1.2
+const QUIET_DOOR := 5.0
+# Where the gloves come down: ahead of the ball, by turns left and right of its way.
+const REST_AHEAD := 13.0
+const REST_ASIDE := 6.5
+const REST_APART := 2.5
+const REST_REACH := 31.0
+const REST_CLEAR := 7.0
+const REST_SOUNDS := ["drop_thud", "drop_thud", "drop_thud", "arena_lock_slam"]
 # A ball that leans on its foot is too slow to hit it, and is told to back up.
 const FOOT_R := 7.0
 const FOOT_CLEAR := 9.0
@@ -61,6 +73,7 @@ const FOOT_SECONDS := 0.5
 
 var beat := MindBeat.new()
 var guard := MindGuard.new()
+var rest := MindRest.new()
 var room: MindRoom
 var gloves: MindGloves
 var hand: ClockHand
@@ -89,6 +102,7 @@ var _step_off := Vector3.FORWARD
 var _slap_rest := 0.0
 var _behind := false
 var _leaning := 0.0
+var _whip := 0.0
 
 
 func setup(ctx_ref) -> void:
@@ -156,6 +170,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_behind = false
 	_leaning = 0.0
 	guard = MindGuard.new()
+	rest = MindRest.new()
 	beat = MindBeat.new()
 	beat.tempo(1)
 	beat.stop()
@@ -280,6 +295,7 @@ func exit_arena() -> void:
 	_clear_attacks()
 	_phases = null
 	beat.stop()
+	rest = MindRest.new()
 	super()
 
 
@@ -287,6 +303,8 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if is_instance_valid(room) and ctx.player != null:
 		_step_room(delta)
+		if rest.on() and is_instance_valid(pad):
+			_step_rest(delta)
 	if not active() or not is_instance_valid(warden):
 		return
 	if _phases != null:
@@ -318,9 +336,10 @@ func _step_room(delta: float) -> void:
 	hand.step(delta, ball)
 	room.stand_axle(phase == LAST_PHASE and _travel.length() > AXLE_CLEAR, ball)
 	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
-	if gloves.held_out() != null and is_instance_valid(pad):
+	if rest.offering():
 		gloves.offer(delta, _offer_at(ball), ball)
 	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
+	gloves.nudge(ball, ctx.player.state.velocity)
 	if beat.running:
 		room.show_beat(_rings_lit(), guard_open(), 1.0 - beat.within())
 	else:
@@ -329,13 +348,55 @@ func _step_room(delta: float) -> void:
 
 # In front of the player's eyes, beside the ball, on the floor of the room.
 func _offer_at(ball: Vector3) -> Vector3:
-	var eye := get_viewport().get_camera_3d()
-	var ahead := -eye.global_basis.z if eye != null else ctx.player.state.velocity as Vector3
-	ahead.y = 0.0
-	ahead = ahead.normalized() if ahead.length() > 0.1 else Vector3.FORWARD
+	var ahead := looking()
 	var at := ball + ahead * OFFER_AHEAD + ahead.cross(Vector3.UP) * OFFER_ASIDE - _hub()
 	at.y = 0.0
 	return _hub() + at.limit_length(OFFER_REACH)
+
+
+# The win is played through: nothing holds the ball, and what falls stays out of its way.
+func _step_rest(delta: float) -> void:
+	hold_ball_in()
+	for k in rest.step(delta):
+		if k < MindRest.GLOVES - 1:
+			gloves.drop(_rest_at(k), MindRest.FALL)
+		else:
+			gloves.let_go(MindRest.FALL)
+	if is_instance_valid(_dress):
+		_dress.show_rest(delta, rest.red(), rest.turning())
+	if is_instance_valid(_arena_dress):
+		_arena_dress.show_rest(lerpf(MindRest.DARK, 1.0, rest.red()), rest.sky())
+
+
+func _rest_at(k: int) -> Vector3:
+	var ball: Vector3 = ctx.player.ball_position()
+	var hub := _hub()
+	var ahead := looking()
+	var aside := ahead.cross(Vector3.UP) * (1.0 if k % 2 == 0 else -1.0)
+	var at: Vector3 = ball + ctx.player.planar_velocity() * MindRest.FALL + ahead * (REST_AHEAD + REST_APART * k) + aside * REST_ASIDE - hub
+	at.y = 0.0
+	at = at.limit_length(REST_REACH)
+	for post: Vector3 in [Vector3.ZERO, room.wreck_at() - hub]:
+		var off := Vector3(at.x - post.x, 0.0, at.z - post.z)
+		if off.length() < REST_CLEAR:
+			at = post + (off.normalized() if off.length() > 0.1 else aside) * REST_CLEAR
+	return Vector3(hub.x + at.x, room.surface(hub.x + at.x, hub.z + at.z), hub.z + at.z)
+
+
+# Where the player looks, on the flat.
+func looking() -> Vector3:
+	var eye := get_viewport().get_camera_3d()
+	var out := -eye.global_basis.z if eye != null else ctx.player.state.velocity as Vector3
+	out.y = 0.0
+	return out.normalized() if out.length() > 0.1 else Vector3.FORWARD
+
+
+func rout_anchor() -> Node3D:
+	return gloves.held_out() if is_instance_valid(gloves) else null
+
+
+func door_quiet() -> bool:
+	return active() and clock < QUIET_DOOR
 
 
 # How bright each floor ring is: they fill outward as the hand winds, and empty inward while the guard is open.
@@ -526,6 +587,7 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 			_show_habit()
 	ctx.events.world_fact.emit("mind_struck", ball)
 	if phase == LAST_PHASE:
+		_whip = WHIP_SECONDS
 		_discover(CodexEntries.MIND_RUSH, ball)
 	if answer == "broken":
 		out["shatter"] = true
@@ -569,10 +631,12 @@ func _step_loose(delta: float) -> void:
 		return
 	var turn: float = gloves.facing.signed_angle_to(to.normalized(), Vector3.UP)
 	if attacks.is_empty():
-		var rate := FACE_RATE_TIRED if _loose_since >= TIRED_SECONDS else FACE_RATE
+		var rate := WHIP_RATE if _struck else FACE_RATE_TIRED if _loose_since >= TIRED_SECONDS else FACE_RATE
 		gloves.facing = gloves.facing.rotated(Vector3.UP, clampf(turn, -rate * delta, rate * delta))
 	_behind = absf(turn) > (IN_FRONT if _behind else BEHIND)
-	if _behind:
+	_whip = maxf(0.0, _whip - delta)
+	_struck = _struck and _whip > 0.0 and absf(turn) > SLAP_AT
+	if _behind and not _struck:
 		warden.open_guard(GUARD_PAD)
 	elif guard_open():
 		warden.close_guard()
@@ -628,11 +692,25 @@ func _on_warden_died(at: Vector3, scrap: int) -> void:
 	_clear_attacks()
 	_phases = null
 	beat.stop()
-	gloves.hold_out()
-	var sound = _sound()
-	if sound != null:
-		sound.book_on_beat("lock_tick", OFFER_TICK)
+	if state == FIGHT:
+		_begin_rest()
 	super(at, scrap)
+
+
+func _begin_rest() -> void:
+	var sound = _sound()
+	var stops: Array[float] = []
+	if sound != null:
+		stops = sound.band_plays_off()
+	rest.begin(stops)
+	gloves.hold_out()
+	room.leave_wreck(warden.global_position)
+	if is_instance_valid(_dress):
+		_dress.lay_down()
+	if sound != null:
+		for k in MindRest.GLOVES:
+			sound.book_on_beat(REST_SOUNDS[k], rest.lands[k], 3.0)
+		sound.book_on_beat("lock_tick", rest.lands[-1] + OFFER_TICK)
 
 
 func _publish_posture() -> void:
@@ -683,7 +761,7 @@ func _enter_phase(next: int) -> void:
 	if phase == LAST_PHASE:
 		_loose_since = 0.0
 		_slap_rest = SLAP_REST
-		guard.blows = MindGuard.BLOWS - 1
+		guard.blows = MindGuard.BLOWS - MindGuard.LAST_BLOWS
 		var away: Vector3 = ctx.player.ball_position() - _hub()
 		away.y = 0.0
 		_step_off = -away.normalized() if away.length() > 0.5 else hand.heading
@@ -752,7 +830,7 @@ func music_state() -> Dictionary:
 
 # The one thing to do now.
 func plate_reading(_warden = null) -> Dictionary:
-	return {"phase": phase if active() else 0, "open": guard_open(), "job": job()}
+	return {"phase": phase if active() else 0, "open": guard_open(), "job": job(), "quiet": door_quiet()}
 
 
 func job() -> String:

@@ -5,6 +5,7 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const DIR := "res://assets/models/highdraft/"
@@ -32,6 +33,7 @@ const INLAY_COPPER := Color("84603e")
 const POST_COUNT := 32
 const POST_OUT := 1.05
 const DECK_ROUGHNESS := 0.46
+const DIMMED := ["ambient_light_energy", "background_energy_multiplier", "fog_light_energy"]
 
 static var dir := DIR
 static var _sky_material: ShaderMaterial
@@ -41,6 +43,11 @@ static var _kit_ahead := {}
 static var _boss_ceramic_cache := {}
 
 var _saved := {}
+var _env: Environment
+var _values := {}
+var _lamps := []
+var _full := {}
+var _sky_back := false
 var _greybox: Array[Dictionary] = []
 var _module
 var _edge_posts: MultiMeshInstance3D
@@ -125,7 +132,7 @@ static func attach(module):
 			dress._greybox.append({"view": child, "visible": child.visible})
 			child.visible = false
 	dress._apply_environment(module.ctx.terrain, module.ctx.root)
-	module.ctx.events.boss_defeated.connect(dress.restore_environment)
+	module.gloves.landed.connect(func(at: Vector3): FxLibrary.burst(module.pad, "slam_dust", at))
 	dress._align_boss_ceramic.call_deferred()
 	return dress
 
@@ -532,7 +539,46 @@ func _apply_environment(terrain, root: Node) -> void:
 	sky.sky_material = _sky_material
 	var values := WorldLook.environment(look, GraphicsPreset.PRESETS[GraphicsPreset.current].air)
 	values["sky"] = sky
-	_saved = GraphicsPreset.set_lighting(self, env, values, WorldLook.lights(look, sun), "arena", look)
+	_env = env
+	_values = values
+	_lamps = WorldLook.lights(look, sun)
+	_saved = GraphicsPreset.set_lighting(self, env, values, _lamps, "arena", look)
+
+
+# The fight is over: its light goes down to `left` of itself, then the sky's own comes up from there by `back`.
+func show_rest(left: float, back: float) -> void:
+	if _env == null:
+		return
+	if back <= 0.0:
+		_light(left)
+		return
+	if not _sky_back:
+		_sky_back = true
+		restore_environment()
+		_values = {}
+		for lamp in _lamps:
+			lamp["values"] = {"light_energy": lamp["object"].light_energy}
+	if back >= 1.0:
+		restore_environment()
+		_env = null
+	else:
+		_light(lerpf(left, 1.0, back))
+
+
+func _light(share: float) -> void:
+	if _full.is_empty() or _full["back"] != _sky_back:
+		_full = {"back": _sky_back}
+		for key in DIMMED:
+			_full[key] = _env.get(key)
+	var values := _values.duplicate()
+	for key in DIMMED:
+		values[key] = float(_full[key]) * share
+	var lamps := []
+	for lamp in _lamps:
+		var dimmed: Dictionary = lamp["values"].duplicate()
+		dimmed["light_energy"] = float(dimmed["light_energy"]) * share
+		lamps.append({"object": lamp["object"], "values": dimmed})
+	GraphicsPreset.set_lighting(self, _env, values, lamps, "arena", {}, true)
 
 
 func restore_environment() -> void:

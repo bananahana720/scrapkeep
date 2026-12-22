@@ -652,6 +652,8 @@ func setup(game_ref) -> void:
 	game.events.stage_entered.connect(_on_stage_entered)
 	game.events.threat_rose.connect(func(tier: int): _threat = maxi(_threat, tier))
 	game.events.boss_arena_entered.connect(func():
+		if game.flow.door_quiet():
+			return
 		var presentation = game.get("presentation")
 		if presentation == null or not presentation.names_boss():
 			var row: Dictionary = game.flow.boss_row(game.ctx.stages.world_of(game.run.stage))

@@ -86,7 +86,7 @@ const TAGS := {
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false, "clamp_shut": false,
-	"mount": "", "job": "", "phase": 0, "open": false}
+	"mount": "", "job": "", "phase": 0, "open": false, "quiet": false}
 
 
 static func glyph(id: String) -> String:
@@ -212,6 +212,8 @@ static func choose(reading: Dictionary) -> String:
 		"launch":
 			return "" if r["card"] else "hold_line"
 		"boss":
+			if r["quiet"]:
+				return ""
 			if r["job"] != "":
 				return r["job"]
 			match int(r["phase"]):

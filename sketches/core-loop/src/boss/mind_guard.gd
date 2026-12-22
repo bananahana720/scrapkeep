@@ -3,6 +3,7 @@ extends RefCounted
 # What it takes to break one piece of the Mind: which way its gloves cover, which blows count, and how many are left.
 
 const BLOWS := 3
+const LAST_BLOWS := 2
 const HEAVY := 2
 const GLOVES := 4
 const SIDES := "sides"

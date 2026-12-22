@@ -70,6 +70,12 @@ func _run() -> void:
 	mod.jump_to_phase(4)
 	var fight: Dictionary = await Harness.fight(_game, mod, 2000, seen)
 	_t.check("the dressed real fight reaches defeat", fight["defeated"])
+	var darkest := INF
+	while _game.flow.state_name() == "victory" and mod.rest.sky() < 1.0:
+		darkest = minf(darkest, _sun().light_energy)
+		await physics_frame
+	await physics_frame
+	_t.check("the light goes down before the sky's own comes back", darkest < 0.7 * WorldLook.ARENAS.mind.sun_energy, "%.2f" % darkest)
 	_assert_environment("defeat restores", saved)
 	mod.exit_arena()
 	_assert_environment("exit after defeat stays restored", saved)

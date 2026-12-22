@@ -152,6 +152,7 @@ func _walk() -> void:
 		for cycle in cycles:
 			once[cycle] = true
 		_t.check("phase %d takes at most one blow to a turn of the clock" % phase, cycles.size() == once.size() and cycles.size() >= 2, "%s" % [cycles])
+	_t.eq("the last phase takes two blows", blows.filter(func(b): return b["phase"] == 4).size(), 2)
 	_t.eq("only the glove phase raises the ramps", rooms.keys().map(func(p): return rooms[p]["kickers"]), [false, true, false, false])
 	_t.eq("only the weight phase lets a weight down", rooms.keys().map(func(p): return rooms[p]["weight"]), [false, false, true, false])
 	_t.eq("the count stops in the last phase", rooms.keys().map(func(p): return rooms[p]["counting"]), [true, true, true, false])

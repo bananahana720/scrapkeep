@@ -5170,6 +5170,9 @@ func _on_boss_defeated() -> void:
 	_boss_arena_track = ""
 	_boss_phase = 1
 	_phase_music_done = 0
+	if _played_off:
+		_played_off = false
+		return
 	on_beat("boss_defeated", 0.0, true)
 	engine.victory()
 
@@ -5805,6 +5808,13 @@ func book_on_beat(sound: String, ahead: float, db := 0.0) -> int:
 	return at
 
 
+const PLAY_OFF_LEAD_S := 0.9
+const PLAY_OFF: Array[Dictionary] = [{"drums": 0.0}, {"drums": 0.0, "bass": 0.0}, {"drums": 0.0, "bass": 0.0, "other": 0.4},
+	{"drums": 0.0, "bass": 0.0, "other": 0.0}]
+
+var _played_off := false
+
+
 # The band leaves a bar at a time: the drums, then the bass, then the rest over two bars. Nothing is cut short.
 func band_walks_out() -> void:
 	if not ace_playing():
@@ -5815,6 +5825,27 @@ func band_walks_out() -> void:
 	ace.trim_at(at + bar, {"drums": 0.0, "bass": 0.0}, bar / 2)
 	ace.trim_at(at + 2 * bar, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 2 * bar)
 	_log_cue(["boss_phase_music", "walks_out", "bar", at, 1.0])
+
+
+# A band that had walked out plays its boss off: it is back at once, and on each of the next half bars a part of it
+# stops, the last of it on the last one. Returns when each stop is heard, in seconds from now; nothing without a band.
+func band_plays_off() -> Array[float]:
+	var stops: Array[float] = []
+	if not ace_playing() or radio_hold != "":
+		return stops
+	var half := _bar_len() / 2
+	var heard := _heard_sample(engine.clock)
+	var at := engine.next_bar() - 2 * half
+	while at < maxi(heard + roundi(PLAY_OFF_LEAD_S * Harmony.RATE), engine.clock + grid_unit(1)):
+		at += half
+	ace.invalidate_trims(grid_unit(4))
+	for left: Dictionary in PLAY_OFF:
+		ace.trim_at(at, left, grid_unit(2))
+		stops.append(float(at - heard) / Harmony.RATE)
+		at += half
+	_played_off = true
+	_log_cue(["boss_defeated", "plays_off", "bar", at - half, 1.0])
+	return stops
 
 
 func beat_offset_s() -> float:

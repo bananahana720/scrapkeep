@@ -27,11 +27,25 @@ const ARROW_BOB := 0.7
 const OFFER_UP := 2.2
 const OFFER_SETTLE := 5.0
 const OFFER_FOLLOWS := 1.4
+const KNOCK_OUT := 10.0
+const KNOCK_UP := 46.0
+const KNOCK_SECONDS := 2.2
+const DROP_FROM := 26.0
+const STANDS_UP := 1.75
+const LIES_UP := 1.05
+const TOPPLE := 0.55
+const NUDGE_R := 2.6
+const NUDGE_SHARE := 0.6
+const PULL := 22.0
+
+signal landed(at)
 
 var facing := Vector3.FORWARD
 
 var _hands: Array[Node3D] = []
 var _flying: Array[Dictionary] = []
+var _spent: Array[Node3D] = []
+var _down: Array[Dictionary] = []
 var _from_above: Node3D
 var _from_sides: Node3D
 var _near: Array = []
@@ -173,9 +187,10 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	_from_sides.visible = open and cover == MindGuard.TOP and not lone
 	_from_sides.scale = Vector3.ONE + Vector3(1.0, 0.0, 1.0) * 0.12 * bob
 	_step_flying(delta)
+	_step_down(delta)
 
 
-# The fight is over: the last glove puts its sign away and is held out, palm up.
+# The fight is over: the last glove is the one it will hold out, palm up.
 func hold_out() -> void:
 	for hand in _hands:
 		if hand.visible and _offer == null:
@@ -185,8 +200,70 @@ func hold_out() -> void:
 	_from_above.visible = false
 	_from_sides.visible = false
 	_hands.erase(_offer)
+
+
+# A spent glove comes back out of the sky and is on the floor at `at` in `seconds`.
+func drop(at: Vector3, seconds: float) -> void:
+	if _spent.is_empty():
+		return
+	var glove: Node3D = _spent.pop_back()
+	glove.visible = true
+	_fall(glove, at + Vector3.UP * DROP_FROM, at, seconds)
+
+
+# The last glove puts its sign away and lets go of the machine.
+func let_go(seconds: float) -> void:
+	if _offer == null:
+		return
+	_unsign(_offer)
+	var from := _offer.global_position
+	_fall(_offer, from, Vector3(from.x, global_position.y, from.z), seconds)
+
+
+func _fall(glove: Node3D, from: Vector3, at: Vector3, seconds: float) -> void:
+	glove.global_position = from
+	_down.append({"node": glove, "from": from, "at": at, "seconds": seconds, "age": 0.0, "landed": false,
+		"yaw": Basis(Vector3.UP, 2.4 * _down.size()), "hop": Vector3.ZERO})
+
+
+static func _unsign(glove: Node3D) -> void:
 	for part in ["mind_glove_stop", "mind_glove_bar"]:
-		(_offer.get_node(part) as Node3D).visible = false
+		(glove.get_node(part) as Node3D).visible = false
+
+
+# It comes down palm first, stands on the floor for a moment and falls over.
+func _step_down(delta: float) -> void:
+	for piece in _down:
+		var glove: Node3D = piece["node"]
+		if glove == _offer and _offered > 0.0:
+			continue
+		piece["age"] += delta
+		var share := minf(1.0, piece["age"] / piece["seconds"])
+		var over := 0.0
+		if piece["landed"]:
+			var t: float = clampf((piece["age"] - piece["seconds"]) / TOPPLE, 0.0, 1.0)
+			over = t * t - 0.12 * sin(PI * clampf((piece["age"] - piece["seconds"] - TOPPLE) / 0.3, 0.0, 1.0))
+			piece["hop"] += Vector3.DOWN * PULL * delta
+			piece["at"] += piece["hop"] * delta
+			if piece["at"].y <= global_position.y:
+				piece["at"].y = global_position.y
+				piece["hop"] = Vector3(piece["hop"].x, maxf(0.0, -0.35 * piece["hop"].y), piece["hop"].z) * exp(-3.0 * delta)
+		elif share >= 1.0:
+			piece["landed"] = true
+			landed.emit(piece["at"])
+		var stands: Vector3 = piece["at"] + Vector3.UP * lerpf(STANDS_UP, LIES_UP, over)
+		glove.global_position = (piece["from"] as Vector3).lerp(stands, share * share)
+		var palm: Basis = piece["yaw"] * Basis(Vector3.RIGHT, -PI * 0.5 * (1.0 - over))
+		glove.global_basis = glove.global_basis.orthonormalized().slerp(palm.orthonormalized(), 1.0 - exp(-14.0 * delta))
+
+
+# A glove on the floor gives way to the ball, and never slows it.
+func nudge(ball: Vector3, velocity: Vector3) -> void:
+	for piece in _down:
+		var off: Vector3 = piece["at"] - ball
+		if piece["landed"] and Vector2(off.x, off.z).length() < NUDGE_R and off.y > -4.0 and piece["hop"].length() < 2.0 and velocity.length() > 2.0:
+			var way := Vector3(velocity.x, 0.0, velocity.z) * NUDGE_SHARE + Vector3(off.x, 0.0, off.z).normalized() * 5.0
+			piece["hop"] = way + Vector3.UP * 7.0
 
 
 func held_out() -> Node3D:
@@ -219,20 +296,27 @@ func knock_off(away: Vector3) -> void:
 	if best == null:
 		return
 	_hands.erase(best)
-	_flying.append({"node": best, "velocity": away.normalized() * 16.0 + Vector3.UP * 12.0, "left": 2.2})
+	_flying.append({"node": best, "velocity": away.normalized() * KNOCK_OUT + Vector3.UP * KNOCK_UP, "left": KNOCK_SECONDS})
 
 
 func keep_one() -> void:
 	while _hands.size() > 1:
-		(_hands.pop_back() as Node3D).queue_free()
+		_spend(_hands.pop_back())
+
+
+# Out of the fight, and out of sight until the end of it.
+func _spend(glove: Node3D) -> void:
+	glove.visible = false
+	_unsign(glove)
+	_spent.append(glove)
 
 
 func _step_flying(delta: float) -> void:
 	for piece in _flying.duplicate():
 		piece["left"] -= delta
-		piece["velocity"] += Vector3.DOWN * 22.0 * delta
+		piece["velocity"] += Vector3.DOWN * PULL * delta
 		piece["node"].position += piece["velocity"] * delta
 		piece["node"].rotate_x(5.0 * delta)
 		if piece["left"] <= 0.0:
-			piece["node"].queue_free()
+			_spend(piece["node"])
 			_flying.erase(piece)

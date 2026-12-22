@@ -48,6 +48,8 @@ var _kick := 0.0
 var _kick_want := 0.0
 var _cards: Array[Dictionary] = []
 var _axle: StaticBody3D
+var _wreck: StaticBody3D
+var _wrecked := false
 
 
 static func rim_r() -> float:
@@ -85,26 +87,46 @@ func build() -> void:
 	for k in KICKERS:
 		_kickers.append(_kicker(TAU * (k + 0.5) / KICKERS))
 	_pose_kickers()
-	_axle = StaticBody3D.new()
-	_axle.name = "Axle"
-	_axle.collision_layer = 0
-	_axle.collision_mask = 0
+	_axle = _post("Axle")
+	_wreck = _post("Wreck")
+
+
+func _post(label: String) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = label
+	body.collision_layer = 0
+	body.collision_mask = 0
 	var shape := CollisionShape3D.new()
 	var post := CylinderShape3D.new()
 	post.radius = AXLE_R
 	post.height = AXLE_UP
 	shape.shape = post
 	shape.position.y = AXLE_UP * 0.5
-	_axle.add_child(shape)
-	add_child(_axle)
+	body.add_child(shape)
+	add_child(body)
+	return body
 
 
 # The post the machine leaves behind is solid once the machine is off it and the ball is clear.
 func stand_axle(bare: bool, ball: Vector3) -> void:
-	if not bare:
-		_axle.collision_layer = 0
-	elif Vector2(ball.x - global_position.x, ball.z - global_position.z).length() > AXLE_R + 1.5:
-		_axle.collision_layer = 1
+	_stand(_axle, bare, ball)
+
+
+static func _stand(post: StaticBody3D, up: bool, ball: Vector3) -> void:
+	if not up:
+		post.collision_layer = 0
+	elif Vector2(ball.x - post.global_position.x, ball.z - post.global_position.z).length() > AXLE_R + 1.5:
+		post.collision_layer = 1
+
+
+# The machine stays where it stopped.
+func leave_wreck(at: Vector3) -> void:
+	_wreck.global_position = Vector3(at.x, global_position.y, at.z)
+	_wrecked = true
+
+
+func wreck_at() -> Vector3:
+	return _wreck.global_position
 
 
 # Seen from the floor only. A ball thrown up the bank takes the camera behind it, and from there it must not be in the way.
@@ -382,6 +404,7 @@ func surface(x: float, z: float) -> float:
 
 
 func step(delta: float, ball: Vector3, held_body) -> void:
+	_stand(_wreck, _wrecked, ball)
 	_kick = move_toward(_kick, _kick_want, delta / KICK_SECONDS)
 	_pose_kickers()
 	for body in _kickers:

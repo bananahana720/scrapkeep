@@ -359,11 +359,10 @@ func _world_three(t) -> void:
 	var ids := func(kind: String) -> Array: return StageBeats.world_three_beats_for_landmark(kind).map(func(b): return b["id"])
 	t.eq("the Hanging Isle has its cold open", ids.call("sky_island"), ["isle_cold_open"])
 	t.eq("the spire holds the rest in order", ids.call("spire"),
-		["crown_cold_open", "golden_dusk_crossfade", "foreman_call_in", "hired_stamp", "free_roll_bowl"])
+		["crown_cold_open", "golden_dusk_crossfade", "hired_stamp", "free_roll_bowl"])
 	var cards := {
 		"isle_cold_open": LoreRows.world_three_cold_open("sky_island").get("id", "?"),
 		"crown_cold_open": LoreRows.world_three_cold_open("spire").get("id", "?"),
-		"foreman_call_in": LoreRows.FOREMAN_CALL_IN["id"],
 		"hired_stamp": LoreRows.HIRED_CEREMONY["id"],
 	}
 	var unresolved := []

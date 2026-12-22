@@ -110,17 +110,21 @@ func exit_arena() -> void:
 func _physics_process(delta: float) -> void:
 	if active():
 		clock += delta
-		if is_instance_valid(pad) and ctx != null and ctx.player != null:
-			var ball_p: Vector3 = ctx.player.ball_position()
-			var set_piece: bool = ctx.player.in_set_piece()
-			if not set_piece and Vector2(ball_p.x - pad.global_position.x, ball_p.z - pad.global_position.z).length() > bound_r():
-				var vel: Vector3 = ctx.player.state.velocity
-				ctx.player.reset_to(rescue_point(ball_p), Vector3(vel.x, 0.0, vel.z))
+		hold_ball_in()
 		weak.step(clock)
 		if weak.active():
 			_step_parts()
 		ctx.flow.boss_plating = live_plating()
 		_publish_posture()
+
+
+func hold_ball_in() -> void:
+	if not is_instance_valid(pad) or ctx == null or ctx.player == null or ctx.player.in_set_piece():
+		return
+	var ball: Vector3 = ctx.player.ball_position()
+	if Vector2(ball.x - pad.global_position.x, ball.z - pad.global_position.z).length() > bound_r():
+		var vel: Vector3 = ctx.player.state.velocity
+		ctx.player.reset_to(rescue_point(ball), Vector3(vel.x, 0.0, vel.z))
 
 
 # How far out a ball may go before it is set back in the arena.
