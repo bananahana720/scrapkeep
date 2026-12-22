@@ -160,10 +160,16 @@ func _serve(terrain) -> void:
 	var orders := out.path_join("do.txt")
 	var last := Time.get_ticks_msec()
 	print("look_walk: ready for orders")
+	var pace := Engine.max_fps
 	while Time.get_ticks_msec() - last < stay * 1000.0:
+		# Several sessions share one machine, so an idle one stands still and hardly draws.
+		paused = true
+		Engine.max_fps = 8
 		await process_frame
 		if not FileAccess.file_exists(orders):
 			continue
+		paused = false
+		Engine.max_fps = pace
 		var lines := FileAccess.get_file_as_string(orders).split("\n", false)
 		DirAccess.remove_absolute(orders)
 		var answers := PackedStringArray()
