@@ -323,12 +323,16 @@ func _what(pixel: Vector2, terrain, key: String) -> String:
 		if node is MultiMeshInstance3D and node.multimesh != null:
 			mesh = node.multimesh.mesh
 			places.clear()
-			for i in node.multimesh.instance_count:
+			var visible := node.multimesh.visible_instance_count
+			for i in (node.multimesh.instance_count if visible < 0 else visible):
 				places.append(node.global_transform * node.multimesh.get_instance_transform(i))
 		if mesh == null:
 			continue
 		var solid: TriangleMesh
 		for place in places:
+			# Pools also hide spare instances by scaling them to zero.
+			if place.basis.determinant() == 0.0:
+				continue
 			var back := place.affine_inverse()
 			var start := back * from
 			var aim := (back.basis * along).normalized()
