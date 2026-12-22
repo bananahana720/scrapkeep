@@ -80,6 +80,7 @@ function tables(results, park) {
 }
 
 function main(argv) {
+  const started = Date.now();
   const [folder, ...flags] = argv;
   if (!folder || folder.startsWith("--")) throw new Error(usage);
   const value = (name) => flags.find((f) => f.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -107,7 +108,6 @@ function main(argv) {
     writeFileSync(check, `${said}\nexit ${ran.status}\n`);
     console.log(said);
   }
-  const started = Date.now();
   const minutes = (since) => (Date.now() - since) / 60_000;
   let longest = 0;
   for (const run of RUNS) {
