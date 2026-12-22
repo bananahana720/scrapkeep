@@ -161,6 +161,7 @@ func _sorter(hz: int) -> void:
 		still = still and (not frozen or f.hump == before)
 		if cue != "":
 			counts[cue] = int(counts.get(cue, 0)) + 1
+	_t.eq("bites every six seconds", counts.get("bite", 0), 4)
 	_t.eq("one guide in an idle stretch at %d" % hz, counts.get("guide", 0), 1)
 	_t.check("time alone leaves every sieve intact", f.opening < 0 and f.shattered == 0)
 	_t.check("bite freezes the hump", still and counts.has("bite"))
@@ -179,6 +180,10 @@ func _sorter(hz: int) -> void:
 			f.strike(Floors.spoke(i) * 18.0, true, 0)
 	_t.check("break faster than repairs", f.strike(a, true, 0) and f.opening == 2)
 	f.descend(2)
+	f.landed(a)
+	for j in hz:
+		f.tick(dt, a)
+	_t.check("drum stays under landing", f.back_at == a and f.back_left > 0.5)
 	for i in [1, 2, 3]:
 		f.strike(Floors.spoke(i) * 18.0, true, 0)
 	for j in 12 * hz:
@@ -191,7 +196,12 @@ func _sorter(hz: int) -> void:
 		f.tick(dt, a)
 	_t.check("return pass feeds two more fitters to the chute", f.swept == 5)
 	_t.check("the broom cannot drop the player", f.opening < 0 and f.strike(a, true, 0))
+	var arm := Vector3.BACK.rotated(Vector3.UP, f.broom)
+	var run := arm.rotated(Vector3.UP, f.direction * PI * 0.5)
+	_t.check("brush catches slow roll", f.brush_hits(arm * 18, run * 13.5, 1.0))
+	_t.check("ride with or jump the brush", not f.brush_hits(arm * 18, run * 15.0, 1.0) and not f.brush_hits(arm * 18, Vector3.ZERO, 2.5))
 	f.descend(3)
+	_t.check("crest turns in from the wall", Floors.radius_at(Floors.RAMP_ARC) <= 13.0)
 	var crest := f.ramp_at(Floors.RAMP_ARC - 0.06) + Vector3.UP
 	_t.check("no shortcut at the crest", not f.ride(crest, true))
 	for step in 1 + 8 * hz:

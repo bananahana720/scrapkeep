@@ -377,7 +377,6 @@ func build_tools() -> void:
 	_ramp.hide()
 	var faces := PackedVector3Array()
 	var step := Floors.RAMP_ARC / Floors.RAMP_STEPS
-	var pitch := atan2(Floors.RAMP_HEIGHT, Floors.ENTRY * Floors.RAMP_ARC)
 	for j in Floors.RAMP_STEPS:
 		var a := j * step
 		var b := a + step
@@ -387,7 +386,10 @@ func build_tools() -> void:
 		var lo_next := _edge(b, -1)
 		var hi_next := _edge(b, 1)
 		faces.append_array([lo, lo_next, hi, hi, lo_next, hi_next])
-		var frame := Basis(Vector3.UP, middle) * Basis(Vector3.BACK, pitch)
+		var frame := Basis(Vector3.UP, middle)
+		# Shear the last castings inward. Keep the plank ends on the
+		# exact same radial seams as the continuous collision surface.
+		frame.x = (_edge(b, 0) - _edge(a, 0)) / (step * Floors.ENTRY)
 		var at := _edge(middle, 0)
 		var plank := _planks if j % 3 else _dark
 		var size := Vector3(step * Floors.ENTRY, Floors.THICKNESS, Floors.RAMP_WIDTH)
@@ -418,7 +420,7 @@ func build_tools() -> void:
 
 static func _edge(angle: float, side: int) -> Vector3:
 	var radial := Vector3(sin(angle), 0, cos(angle))
-	return radial * (Floors.ENTRY + side * Floors.RAMP_WIDTH * 0.5) + Vector3.UP * Floors.RAMP_HEIGHT * angle / Floors.RAMP_ARC
+	return radial * (Floors.radius_at(angle) + side * Floors.RAMP_WIDTH * 0.5) + Vector3.UP * Floors.RAMP_HEIGHT * angle / Floors.RAMP_ARC
 
 
 func raise_ramp(line: Vector3) -> void:

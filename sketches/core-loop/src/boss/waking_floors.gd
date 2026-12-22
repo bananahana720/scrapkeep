@@ -13,7 +13,11 @@ const LEAVES := 6
 const RING := 18.0
 const ARC := TAU / LEAVES
 const WARN := 1.0
-const BROOM_RATE := TAU / 14.0
+const BROOM_RATE := 14.0 / RING
+const BITE_INTERVAL := 6.0
+const BACK_TIME := 1.8
+const BEND := 1.18
+const SEAT_RADIUS := 12.0
 const REVERSE_TIME := 1.5
 const TEARS := 5
 const FIRST_PASS := 3
@@ -48,7 +52,12 @@ var debris := Vector3.ZERO
 var debris_left := 0.0
 var next_attack := 5.0
 var age := 0.0
-var blows := 0
+var ball_at := Vector3.ZERO
+var bite_rise := 0.0
+var repaired := 0
+var back_at := Vector3.ZERO
+var back_left := 0.0
+var built_angle := 0.0
 var last_struck := -1
 var lockout := 0.0
 
@@ -159,6 +168,9 @@ func descend(k: int) -> void:
 	bite_left = 0.0
 	debris_left = 0.0
 	next_attack = 5.0
+	bite_rise = 0.0
+	back_left = 0.0
+	repaired = 0
 	opening = -1
 	last_struck = -1
 	lockout = 0.0
@@ -220,7 +232,10 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 
 
 # Advance mechanical work only. Time cannot open a leaf or finish the ride.
-func tick(dt: float, ball: Vector3) -> String:
+func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
+	ball_at = ball
+	bite_rise = maxf(0.0, bite_rise - dt)
+	back_left = maxf(0.0, back_left - dt)
 	age += dt
 	idle += dt
 	lockout -= dt
@@ -241,6 +256,7 @@ func tick(dt: float, ball: Vector3) -> String:
 		if fitted + 0.00001 >= PATCH_SECONDS:
 			leaves[repairs.pop_front()] = PATCH
 			fitted = 0.0
+			repaired += 1
 			cue = "patch"
 	if k == 3 and age >= 2.0:
 		if reversing > 0.0:
@@ -264,30 +280,49 @@ func tick(dt: float, ball: Vector3) -> String:
 		bite_left -= dt
 		if bite_left < 0.00001:
 			bite_left = 0.0
+			bite_rise = 1.0
 			return "bite"
-	elif debris_left > 0.0:
+		return cue
+	if debris_left > 0.0:
 		debris_left -= dt
 		if debris_left < 0.00001:
 			debris_left = 0.0
 			return "fall"
-	else:
-		var aim := ball.limit_length(25.0)
-		if k == 1 and leaves.has(CRACK):
-			if leaves[sector(ball)] == CRACK:
-				aim = target(sector(ball))
-			elif guided:
-				aim = target(leaves.find(CRACK))
-		hump = hump.move_toward(aim, dt * (12.0 if guided else (3.2 if k == 1 else 6.0)))
-		if age >= next_attack:
-			blows += 1
-			next_attack += 5.0
-			if blows % 2 == 1:
-				bite_left = WARN
-				return "rattle"
-			debris = ball.limit_length(28.0)
-			debris_left = WARN
-			return "loose"
+		return cue
+	# Lock the jaws a full second ahead. A steady cruise clears the
+	# leading edge, while a player who stops on a bolt stays in reach.
+	var aim := (ball + travel * 0.48).limit_length(26.0)
+	if k == 1 and leaves.has(CRACK) and age < next_attack - 1.0:
+		if leaves[sector(ball)] == CRACK:
+			aim = target(sector(ball))
+		elif guided:
+			aim = target(leaves.find(CRACK))
+	if bite_rise < 0.6:
+		var pace := 13.0 if guided or age > next_attack - 1.0 else 4.4
+		hump = hump.move_toward(aim, dt * pace)
+	if k == 1 and age + 0.00001 >= next_attack:
+		next_attack += BITE_INTERVAL
+		bite_left = WARN
+		return "rattle"
+	# The second, fourth, ... job shakes a slab loose overhead.
+	if k == 2 and repaired % 2 == 1 and not repairs.is_empty() and fitted < dt * 1.5:
+		debris = (ball + travel * 0.48).limit_length(28.0)
+		debris_left = WARN
+		return "loose"
 	return cue
+
+
+func landed(at: Vector3) -> void:
+	back_at = at
+	back_left = BACK_TIME
+
+
+func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
+	if age < 3.0 or reversing > 0.0 or clearance >= 2.0:
+		return false
+	var along := Vector3(sin(broom), 0, cos(broom))
+	var reach := clampf(flat.dot(along), 9.0, 27.0)
+	return flat.distance_to(along * reach) < 1.65 and travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) < 14.0
 
 
 func work_at() -> Vector3:
@@ -304,8 +339,14 @@ func broom_rate() -> float:
 	return BROOM_RATE if direction > 0.0 else -BROOM_RATE * 1.3
 
 
+# The far end bends away from the rim so the run-out faces the pit.
+static func radius_at(angle: float) -> float:
+	var turn := clampf((angle - RAMP_ARC + BEND) / BEND, 0.0, 1.0)
+	return lerpf(ENTRY, SEAT_RADIUS, turn * turn)
+
+
 func ramp_at(angle: float) -> Vector3:
-	return ramp_line.rotated(Vector3.UP, angle) * ENTRY + Vector3.UP * RAMP_HEIGHT * angle / RAMP_ARC
+	return ramp_line.rotated(Vector3.UP, angle) * radius_at(angle) + Vector3.UP * RAMP_HEIGHT * angle / RAMP_ARC
 
 
 func ramp_angle(p: Vector3) -> float:
@@ -314,7 +355,7 @@ func ramp_angle(p: Vector3) -> float:
 
 func ramp_height(p: Vector3) -> float:
 	var a := ramp_angle(p)
-	if absf(Vector2(p.x, p.z).length() - ENTRY) > RAMP_WIDTH * 0.5 or a > RAMP_ARC:
+	if absf(Vector2(p.x, p.z).length() - radius_at(a)) > RAMP_WIDTH * 0.5 or a > RAMP_ARC:
 		return 0.0
 	return RAMP_HEIGHT * a / RAMP_ARC
 
@@ -327,4 +368,5 @@ func ride(p: Vector3, grounded: bool) -> bool:
 		riding = true
 	if riding:
 		ride_angle = ramp_angle(p)
-	return riding and ride_angle > RAMP_ARC - 0.17
+		built_angle = maxf(built_angle, ride_angle)
+	return riding and ride_angle > RAMP_ARC - 0.115

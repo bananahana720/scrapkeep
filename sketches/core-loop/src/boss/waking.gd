@@ -17,7 +17,7 @@ const BANK_RISE := PAD_RADIUS - BANK_IN
 const BANK_PROFILE_STEPS := 8
 const BANK_SEGMENTS := 48
 const BANK_COLOR := Color(0.56, 0.50, 0.40)
-const LAST_BOLT := 1.25
+const LAST_BOLT := 0.85
 
 var floors: WakingFloors
 var _floor_bodies := {}
@@ -143,8 +143,12 @@ func _physics_process(delta: float) -> void:
 		return
 	if _falling and clearance < 2.0 and ctx.player.state.grounded:
 		_falling = false
+		floors.landed(flat)
 		_trace("land")
-	var cue := floors.tick(delta, flat)
+	var back := floors.back_left
+	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
+	if back > 0.42 and floors.back_left <= 0.42:
+		_sound("grown_rattle", _deck() + floors.back_at, 0.51)
 	_seat()
 	if floors.opening >= 0:
 		if clearance < -1.0:
@@ -217,13 +221,11 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_sound("grown_rattle", at + floors.work_at(), 0.75)
 	if phase == 3 and floors.age >= 3.0 and floors.reversing <= 0.0:
 		var along := Vector3(sin(floors.broom), 0, cos(floors.broom))
-		var near := flat.distance_to(along * clampf(flat.dot(along), 9, 27)) < 1.65
 		var turn := floori(floors.broom / TAU)
 		if turn != _swing_pass:
 			_swing_pass = turn
 			_sound("scrap_rip", at + along * WakingFloors.RING, 0.7)
-		var riding_with: bool = ctx.player.planar_velocity().dot(along.rotated(Vector3.UP, floors.direction * PI * 0.5)) >= 12.0
-		if near and not riding_with and clearance < 2.0 and clock - _last_broom > 2.0:
+		if clock - _last_broom > 2.0 and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
 			_last_broom = clock
 			_hurt("broom")
 
@@ -253,6 +255,8 @@ func _sound(sound: String, at: Vector3, pitch: float) -> void:
 
 func _finish() -> void:
 	_trace("crest")
+	_sieve.seat_bolt(0.0)
+	_sound("slam_boom", ctx.player.shown_position(), 0.85)
 	_finishing = 0.001
 	var audio = _audio()
 	if audio != null and not audio.radio_silenced:
@@ -277,7 +281,9 @@ func _restore_music() -> void:
 
 
 func _seat() -> void:
-	var offset := floors.hump if phase < 4 else floors.ramp_at(WakingFloors.RAMP_ARC)
+	var offset := floors.hump if phase < 3 else Vector3.ZERO
+	if phase == 4:
+		offset = floors.ramp_at(WakingFloors.RAMP_ARC)
 	warden.global_position = _deck() + offset + Vector3.UP * (-6.0 if phase < 4 else -2.0)
 
 
