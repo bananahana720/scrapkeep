@@ -1,6 +1,7 @@
 extends Node
 
 const SimClock := preload("res://src/core/sim_clock.gd")
+const AppShell := preload("res://src/core/app_shell.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const BUTTONS := {"LMB": MOUSE_BUTTON_LEFT, "RMB": MOUSE_BUTTON_RIGHT, "MMB": MOUSE_BUTTON_MIDDLE}
 
@@ -21,6 +22,11 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("out"))
 	_reply = inbox.path_join("ready.json")
+	var yard := AppShell.flag_value("--yard=", "", true)
+	if yard != "":
+		var node = load("res://src/dev/%s_yard.gd" % yard.get_file()).new()
+		node.game = get_parent()
+		get_parent().add_child.call_deferred(node)
 
 
 func _exit_tree() -> void:

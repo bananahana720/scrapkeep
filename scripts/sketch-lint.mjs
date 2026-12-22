@@ -253,6 +253,10 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 }
 
 export const LIGHT_OWNERS = {
+  "src/dev/heat_yard.gd": {
+    sites: 4,
+    owner: "the grey heat yard under the game itself, dev only, kept until the game closes",
+  },
   "src/presentation/graphics_preset.gd": {
     sites: 2,
     owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
@@ -2294,6 +2298,7 @@ const velocitySites = new Map(
     "src/combat/warden_reactor.gd:_ride": ["Reactor updraft ride"],
     "src/dev/dev_fight.gd:_cmd_vel": ["Developer velocity command"],
     "src/dev/dev_fight.gd:_cmd_speed": ["Developer speed command"],
+    "src/dev/heat_yard.gd:_on_steam": ["Steam throws the ball on the grey heat yard"],
     "src/experimental/live_world_actors.gd:_hull_hazard": ["Existing experimental hull hit"],
     "src/game.gd:_fire_gate": ["Gate launches the next stage"],
     "src/movement/player_ball.gd:set_velocity_now": ["Player API forwards to Jolt"],
