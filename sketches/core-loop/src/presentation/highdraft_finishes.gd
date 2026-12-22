@@ -414,6 +414,7 @@ static func hung_sailcloth() -> StandardMaterial3D:
 	return cloth
 
 
+# Aerial deck plates for a floor whose UVs are already laid in metres.
 static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 	if mesh_name == "net_deck":
 		return catch_floor_material(0.0, 1.25)

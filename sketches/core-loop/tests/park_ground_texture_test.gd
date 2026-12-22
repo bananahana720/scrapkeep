@@ -14,10 +14,11 @@ const SLICKROCK := preload("res://assets/park/spillway_slickrock.gdshaderinc")
 const FLUME_CANYON := preload("res://assets/park/flume_canyon.gdshaderinc")
 const BASALT := preload("res://assets/park/sinkhole_strata.gdshaderinc")
 const STRATA := preload("res://assets/park/pit_strata.gdshaderinc")
-const DECKS := preload("res://assets/park/highdraft_strata.gdshaderinc")
+const GRANITE := preload("res://assets/park/highdraft_ground.gdshaderinc")
 const EROSION_TILE := preload("res://assets/park/spillway_erosion.png")
 const QUARRY := ["w2_cinder_slag", "w2_basalt_strata"]
 const SKY := ["w3_aerial_deck", "w3_cloud_stone"]
+const CANVAS := ["w3_braided_net", "w3_sailcloth_canopy"]
 
 class World:
 	extends Node3D
@@ -47,7 +48,9 @@ func _run() -> void:
 	t.check("sandstone.gdshader declares floor_metres", found != null)
 	if found != null:
 		t.near("park floor tile = sandstone floor_metres", floor_metres, float(found.get_string(1)), 0.0001)
-	var worlds := {1: [sand, [floor_metres, float(row.triplanar_scale)]], 2: [QUARRY, [10.0, 8.0]], 3: [SKY, [24.0, 12.0]]}
+	var dam := [sand, [floor_metres, float(row.triplanar_scale)]]
+	var quarry := [QUARRY, [10.0, 8.0]]
+	var grounds := {1: dam, 2: dam, 3: quarry, 4: quarry, 5: [SKY, [24.0, 12.0]], 6: [CANVAS, [5.0, 22.0]]}
 	var loaded := {}
 	await process_frame
 	var nodes: Array = w.get_children().filter(func(n): return n.name.begins_with("ParkRender"))
@@ -81,9 +84,9 @@ func _run() -> void:
 					and data.get_control_blend(Vector3(5, 0, -670)) > 0.8)
 			t.check("stage %d leaves the shoulder clear" % stage, data.get_control_base_id(Vector3(530.0, 0.0, 430.0)) == 1 and data.get_control_blend(Vector3(530.0, 0.0, 430.0)) == 0.0)
 		for node in nodes:
-			var world: int = Table.world_of(loaded.get(node, 1))
 			var label := "stage %d %s" % [stage, node.name]
-			_check_node(node, worlds[world][0], worlds[world][1], label)
+			var ground: Array = grounds[loaded.get(node, 1)]
+			_check_node(node, ground[0], ground[1], label)
 			var material: Object = node.material
 			var shader: Shader = material.shader_override
 			var active: bool = shader != null and material.shader_override_enabled
@@ -95,8 +98,8 @@ func _run() -> void:
 			t.eq(label + " exposes ironstone only in the pit", beds, 1 if loaded.get(node) == 3 else 0)
 			var basalt := shader.code.count(BASALT.code) if active else 0
 			t.eq(label + " exposes vesicular basalt only in the sinkhole", basalt, 1 if loaded.get(node) == 4 else 0)
-			var decks := shader.code.count(DECKS.code) if active else 0
-			t.eq(label + " cuts red sandstone only on the islands", decks, 1 if loaded.get(node) == 5 else 0)
+			var granite := shader.code.count(GRANITE.code) if active else 0
+			t.eq(label + " lays granite only on the islands and the crown", granite, 1 if loaded.get(node) in [5, 6] else 0)
 			if active:
 				t.check(label + " has a compiled terrain shader", not shader.get_shader_uniform_list().is_empty())
 	t.eq("both terrain slots take a turn", loaded.size(), 2)
@@ -181,7 +184,7 @@ func _check_node(node: Node, want: Array, metres: Array, label: String) -> void:
 	for i in mini(2, assets.get_texture_count()):
 		var tex: Object = assets.get_texture(i)
 		var id: String = want[i]
-		var path := "res://assets/textures/pbr/nb3_%s_albedo.png" % id if want in [QUARRY, SKY] else Palette.look_texture(id).resource_path
+		var path := "res://assets/textures/pbr/nb3_%s_albedo.png" % id if want in [QUARRY, SKY, CANVAS] else Palette.look_texture(id).resource_path
 		t.eq(label + " texture %d path" % i, tex.albedo_texture.resource_path if tex.albedo_texture else "", path)
 		t.eq(label + " texture %d matched normal" % i, tex.normal_texture, Palette.look_normal(id))
 		t.check(label + " has a mipmapped normal", tex.normal_texture != null and tex.normal_texture.get_image().has_mipmaps())

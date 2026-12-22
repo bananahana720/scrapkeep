@@ -2,7 +2,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
-const SwarmDriver := preload("res://src/combat/warden_swarm.gd")
+const SwarmDriver := preload("res://tests/support/hive_hoist.gd")
 const HOLDS := [0.0, 0.02, 0.09]
 const RATES := [60, 90, 120]
 

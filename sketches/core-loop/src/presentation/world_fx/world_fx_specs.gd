@@ -22,7 +22,6 @@ const KIT := {
 	"CLOUD": Color("f3f1ea"),
 	"ICE": Color("e9f6ff"),
 	"EMBER": Color("ffb35a"),
-	"FIREFLY": Color("f4e7a1"),
 	"CONFETTI_RED": Color("c8553d"),
 	"CONFETTI_TEAL": Color("4f8f8a"),
 	"RAIN": Color("aab8c4"),
@@ -266,19 +265,14 @@ const SPECS := {
 
 	"camp_fire_embers": {"attach": "anchor", "shape": "dot", "blend": "add",
 		"max": 40, "life": 2.4, "speed": [1.0, 2.2], "spread": 18.0, "gravity": 0.8, "turb": [1.2, 0.8],
-		"size": [0.05, 0.11], "emit": {"sphere": 0.5}, "colour": ["EMBER", "AMBER", "RUST"], "alpha": 1.0, "glow": 1.6,
+		"size": [0.018, 0.042], "emit": {"sphere": 0.5}, "colour": ["EMBER", "RUST", "EMBER"], "alpha": 1.0, "glow": 1.6,
 		"lod_m": 120.0, "low": 0.5},
-	"camp_fire_smoke": {"attach": "anchor", "shape": "dot", "blend": "mix",
-		"max": 10, "life": 3.4, "speed": [0.9, 1.5], "spread": 9.0, "gravity": Vector3(0.22, 0.25, 0.05), "turb": [0.55, 0.35],
-		"size": [0.45, 1.45], "emit": {"sphere": 0.28}, "offset": Vector3(0, 1.35, 0), "colour": ["STEAM", "SMOKE"],
-		"alpha": 0.16, "grow": "grow", "lod_m": 200.0, "low": 0.5},
-	"camp_fireflies": {"attach": "anchor", "shape": "dot", "blend": "add",
-		"max": 20, "life": 5.0, "speed": [0.1, 0.4], "spread": 180.0, "turb": [1.5, 1.5],
-		"size": [0.08, 0.13], "emit": {"box": Vector3(9, 1.5, 9)}, "offset": Vector3(0, 1.2, 0), "colour": "FIREFLY",
-		"alpha": 1.0, "glow": 1.5, "grow": "puff", "lod_m": 80.0, "low": 0.5},
-	"camp_kettle_steam": {"attach": "anchor", "shape": "dot", "blend": "mix", "pulse": [4.0, 1.2],
-		"max": 8, "life": 1.6, "speed": [0.75, 1.25], "dir": Vector3(0.25, 1, 0), "spread": 10.0, "gravity": 0.2, "turb": [0.45, 0.45],
-		"size": [0.12, 0.38], "colour": "STEAM", "alpha": 0.32, "grow": "grow", "near_m": 1.0, "lod_m": 50.0, "low": 0.5},
+	"camp_generator_soot": {"attach": "anchor", "shape": "dot", "blend": "mix",
+		"max": 5, "life": 1.6, "speed": [0.9, 1.6], "dir": Vector3(0.3, 1, 0), "spread": 10.0, "gravity": Vector3(0.3, -0.2, 0.0), "turb": [0.5, 0.4],
+		"size": [0.012, 0.03], "colour": "SMOKE", "alpha": 0.45, "lod_m": 70.0, "low": 0.5},
+	"camp_wrench_grit": {"attach": "anchor", "shape": "dot", "blend": "mix", "pulse": [9.0, 2.0],
+		"max": 4, "life": 0.7, "speed": [0.2, 0.5], "spread": 60.0, "gravity": -2.0, "size": [0.02, 0.05],
+		"colour": "SMOKE", "alpha": 0.25, "lod_m": 45.0, "low": 0.5},
 
 	"title_shaft_dust": {"attach": "anchor", "shape": "dot", "blend": "add",
 		"max": 80, "life": 9.0, "speed": [0.05, 0.15], "spread": 180.0, "turb": [0.3, 0.3],
@@ -346,15 +340,13 @@ const SETS := {
 	"landmark_spire": ["lm_spire_ribbons"],
 	"relay": ["relay_charge_motes", "relay_charge_column"],
 	"secret": ["secret_glint"],
-	"camp": ["camp_fire_embers", "camp_fire_smoke", "camp_fireflies", "camp_kettle_steam"],
+	"camp": ["camp_fire_embers"],
+	"camp_generator": ["camp_generator_soot"],
+	"camp_wrench": ["camp_wrench_grit"],
 	"title": ["title_shaft_dust"],
 	"summary_win": ["summary_win_confetti"],
 	"summary_loss": ["summary_loss_ledger", "summary_loss_cloud", "summary_loss_rain"],
 	"mod_far": ["mod_far_flare"],
-}
-
-const EXTRAS := {
-	"landmark_dam": [{"shape": "arc", "size": Vector2(70, 70), "colour": "MIST", "alpha": 0.3, "at": Vector3(0, -26, 22)}],
 }
 
 const DRESSING := {
@@ -387,6 +379,7 @@ const HOOKS := {
 	"relay_full": {"effects": ["relay_full_burst", "relay_full_ring"], "word": "KA-CHUNK"},
 	"modifier_shown": {"effects": ["mod_announce_burst"], "word": ""},
 	"secret_found": {"effects": ["secret_found_confetti", "secret_found_glints"], "word": "OOH"},
+	"find_taken": {"effects": ["secret_found_confetti", "secret_found_glints"], "word": ""},
 	"title_slam": {"effects": ["title_slam_lines", "title_slam_puffs"], "word": ""},
 	"summary_win": {"effects": ["summary_win_popper", "summary_win_sparks"], "word": "PAID"},
 }
@@ -419,6 +412,9 @@ const SOUNDS := {
 		"unit_m": 10.0, "reach_m": 90.0},
 	"landmark_penstock_tower": {"file": "penstock_vent", "play": "pulse", "pulse_of": "lm_penstock_vent", "db": -2.0,
 		"unit_m": 30.0, "reach_m": 260.0},
+	"camp": {"file": "camp_fire", "play": "loop", "db": 4.5, "unit_m": 7.0, "reach_m": 60.0},
+	"camp_generator": {"file": "camp_generator", "play": "loop", "db": -0.5, "unit_m": 6.0, "reach_m": 55.0},
+	"camp_wrench": {"file": "camp_wrench", "play": "pulse", "pulse_of": "camp_wrench_grit", "db": -4.0, "unit_m": 7.0, "reach_m": 60.0},
 	"spill_flood": {"file": "flood_foam", "play": "loop", "db": 0.0, "quiet_db": -10.0, "unit_m": 14.0, "reach_m": 100.0},
 	"spill_surge_head": {"file": "dam_curtain", "play": "loop", "db": 3.0, "quiet_db": -12.0, "unit_m": 34.0, "reach_m": 300.0},
 	"spill_surge_lip": {"file": "spill_falls", "play": "loop", "db": 0.0, "quiet_db": -8.0, "unit_m": 14.0, "reach_m": 120.0},

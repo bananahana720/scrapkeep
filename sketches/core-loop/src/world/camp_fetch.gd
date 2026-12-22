@@ -108,7 +108,9 @@ func step(delta: float, clock: float, visitor: Vector3, motion: bool) -> void:
 
 
 func _invite(distance: float, clock: float) -> void:
-	_invitation.visible = not fetching() and distance <= (13.0 if _invitation.visible else 11.0)
+	# Whoever is close enough to throw reads the prompt instead, and sees the ball and not a bubble before it.
+	var near := 5.5 if _invitation.visible else 6.5
+	_invitation.visible = not fetching() and distance > near and distance <= (15.0 if _invitation.visible else 13.0)
 	if _invitation.visible:
 		_invitation.position = _dog.position + _pen.basis.x * (_side * 1.12) + Vector3.UP * (2.59 + 0.055 * sin(clock * 4.0))
 
