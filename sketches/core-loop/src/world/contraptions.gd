@@ -571,6 +571,8 @@ func _machine_frame(spec: Dictionary, item: Dictionary) -> void:
 		offset = Vector3(width, 0, 0.28)
 	var scale := 0.58 if recipe == "gauge" else 0.42
 	_skin_views(spec, recipe, frame, Transform3D(Basis.from_scale(Vector3.ONE * scale), offset), "base", false)
+	if spec.kind == "cable":
+		ClearViewProps.mark(frame)
 	if spec.kind in ["thermal", "cable"]:
 		RecipeProps.place_effect(self, map.title, "contraption", spec.id, spec.from if spec.kind == "cable" else item.base)
 

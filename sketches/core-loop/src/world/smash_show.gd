@@ -4,6 +4,7 @@ extends Node3D
 # way you roll, cloths the wind takes, dye that runs over the deck in your colour, a lid that swings down, a veil
 # that falls. Pictures only, no collision.
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Bodies := preload("res://src/world/enemy_camp_bodies.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const NET := preload("res://assets/materials/highdraft/sky_net.gdshader")
@@ -232,6 +233,8 @@ func _model(file: String, half_height: float) -> Node3D:
 	low.set_meta("half", half_height)
 	pivot.add_child(low)
 	Bodies.apply_surfaces(low, WORLD, false)
+	if file == WHEEL:
+		ClearViewProps.mark(low)
 	for part: GeometryInstance3D in low.find_children("*", "GeometryInstance3D", true, false):
 		part.visibility_range_end = SEEN_M
 		part.visibility_range_end_margin = 20.0
