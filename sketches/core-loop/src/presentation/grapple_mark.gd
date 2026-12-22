@@ -31,6 +31,8 @@ var thin := false
 var _halves: Array[MeshInstance3D] = []
 var _full: ArrayMesh
 var _fine: ArrayMesh
+var _steel: StandardMaterial3D
+var _bright: StandardMaterial3D
 var _bead: MeshInstance3D
 var _glow: MeshInstance3D
 var _point := Vector3.ZERO
@@ -48,6 +50,14 @@ func _init() -> void:
 	steel.roughness = 0.34
 	steel.rim_enabled = true
 	steel.rim = 0.6
+	_steel = steel
+	# The thin form is drawn over whatever is in front of the wall, so it is never lost.
+	_bright = steel.duplicate()
+	_bright.no_depth_test = true
+	_bright.render_priority = 4
+	_bright.albedo_color = Color(1.35, 1.35, 1.35)
+	_bright.emission_enabled = true
+	_bright.emission = Color(0.22, 0.23, 0.24)
 	_full = _half_mesh(BAR)
 	_fine = _half_mesh(THIN_BAR)
 	_halves = [_piece("Starboard", _full, steel), _piece("Port", _full, steel)]
@@ -57,6 +67,7 @@ func _init() -> void:
 	lit.emission_enabled = true
 	lit.emission = Palette.ARC
 	lit.emission_energy_multiplier = FlashGuard.info(1.6)
+	lit.render_priority = 5
 	var bead := SphereMesh.new()
 	bead.radius = 0.36
 	bead.height = 0.72
@@ -116,10 +127,12 @@ func _pose(ball: Vector3, still: bool) -> void:
 	for index in _halves.size():
 		var hand := 1.0 if index == 0 else -1.0
 		_halves[index].mesh = _fine if thin else _full
+		_halves[index].material_override = _bright if thin else _steel
 		_halves[index].position = Vector3(hand * apart, 0.0, lift)
 	# The lamp names the exact spot while aiming, and moves to the rim once the hook sits there.
 	_bead.position = Vector3(0.0, (1.0 - spread) * RING, lift)
 	_bead.scale = Vector3.ONE * (0.6 if thin else 1.0)
+	(_bead.material_override as StandardMaterial3D).no_depth_test = thin
 	_glow.position = _bead.position
 	_glow.visible = not thin
 	var lamp := OwnFx.lamp(FlashGuard.info(0.55), depth) if cam != null else 0.0
