@@ -100,7 +100,6 @@ var ride_hook := Callable()
 var ride_out_hook := Callable()
 var fight_scale_hook := Callable()
 var fight_at_hook := Callable()
-var taken_hook := Callable()
 var _wear_accum := 0.0
 var metrics := {}
 
@@ -769,8 +768,6 @@ func damage(amount: float, source: String, blow := {}) -> void:
 		return
 	if shielded() and amount < SCRIPTED_KILL and source != "foreman_memo":
 		return
-	if taken_hook.is_valid():
-		amount *= float(taken_hook.call(source))
 	if defend_hook.is_valid():
 		amount = float(defend_hook.call(amount, hp))
 	if armor_mode:

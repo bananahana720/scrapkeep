@@ -8,7 +8,6 @@ const FILL_SKIM := 25.0
 const DRAIN_PER_S := 20.0
 const HOT_AT := 50.0
 const WARM_AT := MAX * 0.25
-const HOT_DAMAGE_TAKEN := 1.5
 const BLAST_RADIUS := 7.0
 const BLAST_FORCE := 2.0
 const COOK_OFF_S := 4.0
@@ -38,7 +37,6 @@ var blazing_s := 0.0
 var skims := 0
 var detonations := 0
 var cook_offs := 0
-var hits_hot := 0
 
 signal changed(value: float, band: int)
 signal redlined
@@ -161,10 +159,6 @@ func kettle_pulse() -> float:
 	return 0.5 + 0.5 * cos(TAU * phase)
 
 
-func taken_scale() -> float:
-	return HOT_DAMAGE_TAKEN if hot() else 1.0
-
-
 func tick(delta: float, tier: int, at := Vector3.ZERO, force := 0.0) -> void:
 	if mode == OFF:
 		return
@@ -210,11 +204,6 @@ func spend(kind: String, at: Vector3, force: float) -> float:
 	return blast
 
 
-func note_hit() -> void:
-	if hot():
-		hits_hot += 1
-
-
 func clear() -> void:
 	waited = 0.0
 	if value != 0.0:
@@ -227,12 +216,11 @@ func reset_counts() -> void:
 	skims = 0
 	detonations = 0
 	cook_offs = 0
-	hits_hot = 0
 
 
 func summary() -> Dictionary:
 	return {"mode": mode, "rolled_s": snappedf(rolled_s, 0.01), "blazing_s": snappedf(blazing_s, 0.01),
-		"skims": skims, "detonations": detonations, "cook_offs": cook_offs, "hits_hot": hits_hot}
+		"skims": skims, "detonations": detonations, "cook_offs": cook_offs}
 
 
 func payoff_tier() -> String:
@@ -253,7 +241,6 @@ func risk_reward_snapshot() -> Dictionary:
 		"tier": payoff_tier(),
 		"heat_ratio": heat_ratio(),
 		"spend_mult": spend_bonus_mult(),
-		"taken_scale": taken_scale(),
 		"fuse_left": fuse_left(),
 		"kettle_live": kettle_live(),
 		"boost_refund_s": skim_boost_refund(),
