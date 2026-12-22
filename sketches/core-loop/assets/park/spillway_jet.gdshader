@@ -2,31 +2,46 @@ shader_type spatial;
 render_mode cull_disabled, depth_draw_never;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
-#include "res://assets/shaders/world_water.gdshaderinc"
 global uniform float water_flow_scale;
 uniform sampler2D cloud : repeat_enable, filter_linear_mipmap;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 
-// The outfall mesh packs the jet, impact, suspended mist and flooded bed
-// in descending order of vertex red. Green decorrelates adjacent outlets.
+// Outfall vertex red distinguishes three nested jets, windborne mist and
+// a runout draped over the bed. Jet UV.y is elapsed fraction of flight.
+varying vec2 spray;
+varying float crest;
+
 void vertex() {
 	float t = TIME * water_flow_scale;
-	if (COLOR.r > 0.8) {
+	spray = vec2(0.0);
+	crest = 0.0;
+	if (COLOR.r > 0.7) {
+		float layer = floor((1.0 - COLOR.r) * 8.0 + 0.5);
 		float drop = UV.y * UV.y;
-		float launch = UV.y * (4.0 * COLOR.b) - t;
-		vec2 sample_at = vec2(UV.x * 0.23 + COLOR.g, launch * 0.39);
-		vec3 swell = textureLod(cloud, sample_at, 2.0).rgb - 0.5;
-		VERTEX += NORMAL * (0.11 + 2.7 * drop) * swell.r;
-		VERTEX.xz += swell.gb * (0.09 + 2.8 * drop);
-	} else if (COLOR.r > 0.5) {
-		vec2 spread = textureLod(cloud, vec2(UV.x * 2.0, UV.y * 0.35 - t * 0.66), 2.0).rg;
-		VERTEX.y -= sin(UV.y * PI) * (2.65 - 2.24 * spread.r);
-		VERTEX.xz += NORMAL.xz * 2.3 * (spread.g - 0.48) * UV.y;
+		float launch = UV.y * (4.0 * COLOR.b) - t * (1.0 + 0.017 * layer);
+		spray = vec2(UV.x + COLOR.g + 0.38 * layer, launch);
+		vec3 swell = textureLod(cloud, spray * vec2(0.29, 0.36), 2.0).rgb - 0.5;
+		VERTEX += NORMAL * (0.07 + drop * (1.6 + layer)) * swell.r;
+		VERTEX.xz += swell.gb * (0.05 + drop * (1.4 + layer));
 	} else if (COLOR.r > 0.2) {
-		VERTEX.x += UV.y * 1.9 * sin(t * 0.72 + TAU * COLOR.a);
+		// The outfall is translated without rotation or scale. Recover
+		// each puff's centre, then orient its corners toward the camera.
+		vec2 corner = UV - 0.5;
+		float age = fract(COLOR.g + t * (0.26 + 0.21 * COLOR.a));
+		float size = mix(2.0 + COLOR.b, 5.0 + COLOR.a, age);
+		vec3 drift = vec3(1.7 + 3.4 * COLOR.b, 3.8 + 4.6 * COLOR.a, -2.8);
+		vec3 offset = mat3(INV_VIEW_MATRIX) * vec3(corner * size, 0.0) + drift * age;
+		VERTEX += offset - vec3(corner.x, 2.0 * corner.y, 0.0);
+		spray = vec2(offset.y, age);
 	} else {
-		float lip = length(UV / vec2(10.0 * COLOR.b, 3.1));
-		float boil = smoothstep(0.0, 1.0, lip) * (1.0 - smoothstep(1.0, 2.1, lip));
-		VERTEX.y += boil * (0.30 + 0.22 * sin(4.0 * lip - t * 7.0 + UV.x));
+		// UV in metres from impact. The front runs outwards, then trails
+		// downstream along -Z. Keep the troughs above the baked floor.
+		vec2 p = UV / COLOR.a;
+		float distance_m = length(p);
+		float amplitude = 1.0 - smoothstep(15.0, 40.0, distance_m);
+		crest = 0.50 + 0.29 * sin(1.36 * distance_m - 5.4 * t + COLOR.g * TAU)
+			+ 0.21 * sin(1.84 * p.y + 0.95 * p.x + 6.3 * t);
+		VERTEX.y += COLOR.a * amplitude * (0.12 + 0.58 * crest);
 	}
 }
 
@@ -34,94 +49,68 @@ void fragment() {
 	if (chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) { discard; }
 	float t = TIME * water_flow_scale;
 	vec3 up = VIEW_MATRIX[1].xyz;
-	vec3 foam = vec3(1.32, 1.31, 1.24);
-	vec3 water = vec3(0.042, 0.147, 0.112);
-	vec3 n = NORMAL;
-	float air;
+	vec3 foam = vec3(1.33, 1.35, 1.32);
 	float opacity;
-	float transmit;
-	if (COLOR.r > 0.8) {
-		// Row spacing grows with flight time. A parcel at distance h below
-		// the lip has been in flight for sqrt(2h/g) seconds.
+	if (COLOR.r > 0.7) {
+		if (!FRONT_FACING) { discard; }
+		float layer = floor((1.0 - COLOR.r) * 8.0 + 0.5);
 		float drop = UV.y * UV.y;
-		float launch = UV.y * (4.0 * COLOR.b) - t;
-		vec2 parcel = vec2(UV.x * 0.26 + COLOR.g, launch * 0.41);
-		vec3 billow = texture(cloud, parcel).rgb - 0.5;
-		vec2 folded = parcel + billow.rg * (0.021 + 0.10 * drop);
-		vec3 froth = texture(cloud, folded * vec2(3.7, 2.95) + COLOR.a * 0.074).rgb - 0.5;
-		vec3 spray = texture(cloud, folded * vec2(11.7, 7.62) + froth.rg * 0.048).rgb - 0.5;
-		float density = 0.50 + 0.74 * billow.g + 0.49 * froth.r + 0.34 * spray.r;
-		float side = smoothstep(0.38, 1.0, abs(UV.x));
-		float tear = smoothstep(0.09, 0.86, drop);
-		float threshold = mix(-0.14 + 0.26 * side, 0.45 + 0.25 * side, tear);
-		float body = smoothstep(threshold - 0.10, threshold + 0.10, density);
-		float bubbles = smoothstep(0.072, 0.48, drop + 0.39 * billow.r + 0.13 * froth.g);
-		air = mix(0.08, 1.0, bubbles) * smoothstep(0.005, 0.10, drop);
-		opacity = body * mix(0.54, 0.99, air);
-		opacity *= FRONT_FACING ? 1.0 : 0.28;
-		opacity *= 1.0 - smoothstep(0.96, 1.01, UV.y + 0.043 * froth.g);
-		vec3 scatter = normalize(up * 0.92 + vec3(billow.br + 0.93 * froth.rg, 0.02));
-		n = normalize(mix(n, scatter, 0.57 * air) + vec3(spray.gb * 0.21, 0.0));
-		foam *= (0.84 + 0.25 * COLOR.a) * (1.0 + 0.43 * billow.b + 0.64 * froth.g + 0.40 * spray.g);
-		transmit = 0.4 + 0.44 * side + 0.31 * (1.0 - body);
-	} else if (COLOR.r > 0.5) {
-		vec2 p = vec2(UV.x * 2.0, UV.y * 0.35 - t * 0.66);
-		vec3 swell = texture(cloud, p).rgb;
-		vec3 drops = texture(cloud, p * 4.0 + swell.rg * 0.13).rgb;
-		vec3 spray = texture(cloud, p * 11.1 + 0.1 * drops.rb).rgb;
-		float density = swell.r * 0.41 + drops.g * 0.44 + spray.b * 0.32 - 1.15 * UV.y;
-		opacity = smoothstep(0.12, 0.44, density) * (1.0 - smoothstep(0.04, 0.62, UV.y));
-		opacity *= smoothstep(0.0, 0.22, UV.y + 0.11 * (drops.r - 0.5));
-		n = normalize(0.33 * n + up + (drops - 0.5) * 1.4);
-		air = 0.92;
-		foam *= 0.85 + drops.r * 0.60;
-		transmit = 0.7;
+		// Flight time stretches the fibres as the jet accelerates.
+		vec3 tuft = texture(cloud, spray * vec2(0.54, 0.72)).rgb - 0.5;
+		vec3 fibre = texture(cloud, spray * vec2(4.3, 0.51)).rgb - 0.5;
+		vec3 fine = texture(cloud, spray * vec2(12.4, 1.5)).rgb - 0.5;
+		float density = 0.5 + 0.75 * tuft.g + 0.52 * fibre.r + 0.29 * fine.b;
+		float fringe = 1.0 - smoothstep(0.04, 0.42, abs(dot(NORMAL, VIEW)));
+		float breakup = smoothstep(0.60, 1.0, drop);
+		float loose = smoothstep(0.12, 0.89, density - 0.12 * layer - 0.18 * breakup);
+		opacity = layer < 0.5 ? mix(1.0, loose, breakup) : loose;
+		opacity *= (1.0 - fringe) * (1.0 - smoothstep(0.95, 1.0, UV.y));
+		float lit = smoothstep(0.1, 0.95, COLOR.a);
+		vec3 shade = mix(vec3(0.32, 0.45, 0.56), foam, lit);
+		ALBEDO = shade * (0.95 + 0.38 * tuft.r + 0.46 * fibre.g + 0.31 * fine.r);
+		NORMAL = normalize(NORMAL * 0.49 + up * 0.78 + 0.23 * fibre + 0.18 * tuft);
+		BACKLIGHT = ALBEDO * (0.24 + 0.14 * layer);
+		ROUGHNESS = 0.68;
 	} else if (COLOR.r > 0.2) {
-		vec2 drift = UV * 0.55 + COLOR.a - t * vec2(0.052, 0.081);
-		vec3 puff = texture(cloud, drift).rgb - 0.5;
-		vec3 haze = texture(cloud, drift * 2.7 + 0.15 * puff.rg).rgb - 0.5;
-		float r = length((UV - vec2(0.50, 0.28)) * vec2(2.0, 1.68));
-		float shape = 1.0 - smoothstep(0.11, 0.99, r + 0.57 * puff.r + 0.31 * haze.g);
-		float fade = smoothstep(1.8, 8.0, length(VERTEX));
-		fade *= smoothstep(0.0, 0.12, min(UV.x, 1.0 - UV.x));
-		fade *= 1.0 - smoothstep(0.75, 0.97, UV.y);
-		opacity = shape * (0.25 + puff.g * 0.39 + haze.b * 0.22) * fade * smoothstep(0.03, 0.16, UV.y);
-		n = normalize(up + puff * 0.54);
-		air = 1.0;
-		transmit = 0.60;
+		vec2 centred = UV - 0.5;
+		float radius2 = dot(centred, centred);
+		if (radius2 > 0.21 || spray.x <= 0.0) { discard; }
+		float depth = texture(scene_depth, SCREEN_UV).r;
+		vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+		float gap = -scene.z / max(scene.w, 0.00001) + VERTEX.z;
+		float fade = smoothstep(0.0, 1.6, min(gap, spray.x - 0.26));
+		fade *= smoothstep(0.4, 2.6, -VERTEX.z) * (1.0 - smoothstep(0.26, 1.0, spray.y));
+		vec3 puff = texture(cloud, UV * 0.38 + COLOR.a - spray.y * vec2(0.17, 0.24)).rgb;
+		opacity = fade * (1.0 - smoothstep(0.0, 0.21, radius2)) * (0.09 + 0.72 * puff.g);
+		ALBEDO = foam * (0.78 + 0.4 * puff.r);
+		NORMAL = up;
+		BACKLIGHT = ALBEDO * 0.5;
+		ROUGHNESS = 0.9;
 	} else {
-		// UV is measured from the point of impact in metres on the bed.
 		float span = COLOR.a;
-		vec2 q = UV / vec2(COLOR.b * 10.0 + 2.7 * span, 5.2 * span);
-		float radial = length(q);
-		vec3 shore = texture(cloud, UV * 0.054 + COLOR.g).rgb - 0.5;
 		float run = -UV.y / span;
-		float channel = abs(UV.x / span - 2.5 * sin(run * 0.32 + COLOR.g) - 2.0 * shore.x);
-		float stream = channel - 3.12 + run * 0.102 + max(0.0, -run);
-		float bank = min((radial - 1.35) * 5.4, stream) + 1.64 * shore.g;
-		float wet = 1.0 - smoothstep(0.0, 4.2, bank);
-		wet *= 1.0 - smoothstep(21.0, 31.0, run + 4.0 * shore.b);
-		// Fade before the end of the drape, even on the short feeder outlets.
 		vec2 extent = span > 0.9 ? vec2(18.0, 12.0) : vec2(8.0, 6.0);
-		wet *= 1.0 - smoothstep(0.82, 1.0, max(abs(UV.x) / extent.x, UV.y / extent.y));
-		if (wet < 0.005) { discard; }
-		float surface = 1.0 - smoothstep(-0.32, 0.47, bank);
-		vec3 current = water_current(cloud, vec2(run, UV.x - shore.x), 3.6 * t);
-		vec3 churn = texture(cloud, UV * 0.12 + 0.14 * current.xy - 0.16 * t).rgb;
-		float energy = 1.0 - smoothstep(0.44, 1.68, radial + churn.r * 0.37);
-		vec3 bubbles = texture(cloud, UV * 0.51 + 0.2 * churn.rg - 0.35 * t).rgb;
-		air = smoothstep(0.56, 0.85, energy * 0.52 + current.z + 0.46 * (churn.g - 0.5) + 0.44 * (bubbles.r - 0.5));
-		foam *= 0.88 + 0.32 * bubbles.g;
-		air *= surface;
-		opacity = wet * mix(0.47, 0.92, surface);
-		water = mix(vec3(0.017, 0.008, 0.004), water, surface);
-		n = mat3(VIEW_MATRIX) * normalize(vec3(current.x, 1.0, current.y) + (churn - 0.5) * energy);
-		transmit = 0.0;
+		float border = max(abs(UV.x) / extent.x, UV.y / extent.y);
+		border = max(border, -UV.y / (span > 0.9 ? 42.0 : 8.0));
+		float radius = length(UV / vec2(10.0 * COLOR.b + 2.7 * span, 5.2 * span));
+		float channel = abs(UV.x / span - 2.3 * sin(run * 0.29 + COLOR.g)) + 0.13 * run + max(0.0, -run);
+		float bank = min((radius - 1.52) * 5.4, channel - 3.9);
+		opacity = (1.0 - smoothstep(0.0, 2.9, bank)) * (1.0 - smoothstep(0.83, 1.0, border));
+		if (opacity < 0.004) { discard; }
+		vec2 flow = UV + vec2(COLOR.g, 3.5 * t);
+		vec3 streak = texture(cloud, flow * vec2(0.14, 0.043)).rgb;
+		vec3 lace = texture(cloud, flow * vec2(0.46, 0.28)).rgb;
+		vec3 bubbles = texture(cloud, flow * 1.45).rgb;
+		float energy = 1.0 - smoothstep(0.68, 2.28, radius);
+		float white = 0.52 * streak.g + 0.34 * lace.r + 0.24 * bubbles.g;
+		white += 0.47 * energy + 0.36 * crest - 0.006 * max(0.0, run);
+		float air = smoothstep(0.76, 1.01, white);
+		vec3 chop = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		if (dot(chop, up) < 0.0) { chop = -chop; }
+		NORMAL = normalize(chop + 0.36 * (lace - 0.5) + 0.22 * (bubbles - 0.5));
+		ALBEDO = mix(vec3(0.044, 0.143, 0.11), foam * (0.7 + 0.48 * bubbles.r), air);
+		ROUGHNESS = mix(0.22, 0.74, air);
 	}
-	ALBEDO = mix(water, foam, air);
-	NORMAL = n;
-	BACKLIGHT = ALBEDO * transmit;
-	ROUGHNESS = mix(0.16, 0.68, air);
-	SPECULAR = 0.3;
-	ALPHA = clamp(opacity, 0.0, 1.0);
+	SPECULAR = 0.28;
+	ALPHA = opacity;
 }
