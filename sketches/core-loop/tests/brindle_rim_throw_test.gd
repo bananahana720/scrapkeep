@@ -31,6 +31,7 @@ const MAX_Y_REL := 20.0
 const MAX_R := Arena.BANK_R + 1.5
 const PRESS := 25.0
 
+# PLANT --plant-late-paint -> [90 Hz crane clears the entire strip at 14 m/s]
 # PLANT --plant-early-bank -> [90 Hz overlapping bank burns wait for landing and share one hit]
 var _t := T.new("brindle_rim_throw_test")
 var _game
@@ -280,11 +281,11 @@ func _check_slag_hitstop_end() -> void:
 	var max_y_rel := 0.0
 	var escaped := false
 	_arm_hit_flip("brindle_slag", 1.0)
-	for tick in 90 * 12:
+	for tick in 90 * 18:
 		if hit_tick < 0:
 			Harness.put_ball(_game, spot)
 			for h in _boss.active_hazards():
-				if h.attack_id == "slag_ring_a" and h.age >= h.warn_seconds - 0.04:
+				if h.attack_id == "slag_ring_a" and h.age >= h.warn_seconds + 0.46:
 					Engine.time_scale = HIT_STOP_SCALE
 		await process_frame
 		if hit_tick < 0 and _hits.any(func(h): return h["source"] == "brindle_slag"):
@@ -357,12 +358,12 @@ func _run() -> void:
 			and r_end["max_y_rel"] <= MAX_Y_REL and r_end["max_r"] <= MAX_R,
 		"hit=%s hit_delta=%.5f max_spd=%.1f (<= %.0f) max_y=%.1f (<= %.0f) max_r=%.1f escaped=%s"
 			% [r_end["ok"], r_end["hit_delta"], r_end["max_spd"], MAX_SPEED, r_end["max_y_rel"], MAX_Y_REL, r_end["max_r"], r_end["escaped"]])
-	_t.check("charge hit across hit-stop end still deals full damage, shoves out of lane, and clears exception",
+	_t.check("charge hit across hit-stop end deals full damage, limits the moving shove and clears the exception",
 		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= DamageRule.marked() - 0.01
-			and r_end["post_lat_v"] >= Rules.CHARGE_SHOVE_SIDE * 0.75
-			and r_end["post_up_v"] >= Rules.CHARGE_SHOVE_UP * 0.75 and r_end["end_lat"] > r_end["lane_half"]
+			and r_end["post_lat_v"] > 0.5 and r_end["post_lat_v"] <= DamageRule.KEEP_SIDE * 10.0 + 0.2
+			and r_end["post_up_v"] > 0.5 and r_end["post_up_v"] <= DamageRule.KEEP_LIFT + 0.2
 			and r_end["exc_on_hit"] and r_end["exc_cleared"],
-		"hit_delta=%.5f dmg=%.1f lat_v=%.1f up_v=%.1f end_lat=%.1f (> %.1f) exc=%s->cleared=%s"
+		"hit_delta=%.5f dmg=%.1f lat_v=%.1f up_v=%.1f end_lat=%.1f (lane half %.1f) exc=%s->cleared=%s"
 			% [r_end["hit_delta"], r_end["dmg"], r_end["post_lat_v"], r_end["post_up_v"], r_end["end_lat"], r_end["lane_half"],
 				r_end["exc_on_hit"], r_end["exc_cleared"]])
 
@@ -454,12 +455,13 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 	var cost: float = _game.run.max_hp - _game.run.hp - missing
 	var landed: bool = not _hits.is_empty() and _hits[0].source == source
 	var valid: bool = mark != null and mark.warn_seconds >= 0.9
-	if cruise:
-		valid = valid and _hits.is_empty() and mark.is_done() and is_zero_approx(cost)
-	else:
-		valid = valid and landed and is_equal_approx(cost, _game.run.max_hp * (0.1 if armored else 0.2))
-	var verdict := "halves damage through armour" if armored else "takes a fifth from a stopped bare ball"
-	_t.check("%d Hz %s %s" % [hz, source, "spares a cruising ball" if cruise else verdict],
+	var share := 1.0 - DamageRule.ARMOUR_SHARE if armored else 1.0
+	var expected: float = DamageRule.marked() * share * (1.0 - _game.run.mitigation if _game.run.armor_mode else 1.0)
+	valid = valid and landed and is_equal_approx(cost, expected)
+	if cruise and mark != null and phase != 2:
+		_cross(hz, mark, source)
+	var verdict := "halves damage through armour" if armored else "lands on a stopped bare ball"
+	_t.check("%d Hz %s %s" % [hz, source, "lands at cruise in the mark" if cruise else verdict],
 		valid, "at %s, hits %s, lost %.1f of %.1f" % [at, _hits, cost, _game.run.max_hp])
 
 
@@ -486,5 +488,28 @@ func _check_bank(hz: int) -> void:
 		if first < 0.0 and not _hits.is_empty():
 			first = (tick + 1) * tick_seconds
 	_t.check("%d Hz overlapping bank burns wait for landing and share one hit" % hz,
-		doubled and first + tick_seconds >= Rules.EJECT_FLIGHT + Rules.SLAG_WARN and _hits.size() == 1
+		doubled and absf(first - Rules.EJECT_FLIGHT - Rules.SLAG_WARN - 0.5) <= 3 * tick_seconds and _hits.size() == 1
 			and _hits[0].source == "brindle_slag", "first %.3f, hits %s" % [first, _hits])
+
+
+# Cross straight through the entire width, from either far edge as well
+# as the middle. Include the shortest cued charge and round down a tick.
+func _cross(hz: int, mark: Hazard, source: String) -> void:
+	var sector := mark.shape == Hazard.Shape.SECTOR
+	var warn := mark.warn_seconds if sector else minf(0.9, mark.warn_seconds)
+	if hz == 90 and T.plant_active("--plant-late-paint"):
+		warn = 0.3
+	var distance := 14.0 * floorf(warn * hz - 1.0) / hz
+	var width := mark.r_out - mark.r_in if sector else 2.0 * mark.half_width
+	var safe := true
+	for i in 17:
+		var f := i / 16.0
+		var way := Arena.dir(lerpf(mark.a_from, mark.a_to, f)) if sector else mark.side()
+		var mid := mark.centre + (way * (mark.r_in + mark.r_out) * 0.5 if sector else mark.heading * mark.length * f)
+		for sign_x in [-1.0, 1.0]:
+			for offset in [0.0, width * 0.5]:
+				var finish: Vector3 = mid + way * sign_x * (distance - offset)
+				finish.y = mark.ground_at(finish) + Tuning.RADIUS
+				safe = safe and not mark.contains(finish)
+	_t.check("%d Hz %s clears the entire strip at 14 m/s" % [hz, source], safe,
+		"%.2f m travel across %.2f m in %.2f s of warning" % [distance, width, warn])
