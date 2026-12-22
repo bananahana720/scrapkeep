@@ -168,7 +168,7 @@ class Recorder:
 	func play_fx(_kind: String, _at: Vector3, tint := Color.TRANSPARENT, _variant := "", _toward := Vector3.ZERO) -> void:
 		fx_tint.append(tint)
 
-	func edge_hurt(_lost: float, _direction: Vector2, color: Color, _strength: float, _seconds: float, _band := 0.0, _notch := 1.0) -> void:
+	func edge_flash(_direction: Vector2, color: Color, _strength: float, _seconds: float, _band := 0.0, _notch := 1.0) -> void:
 		flash_tint.append(color)
 
 	func burst(_kind: String, _at: Vector3, _color: Color, _count: int) -> void:

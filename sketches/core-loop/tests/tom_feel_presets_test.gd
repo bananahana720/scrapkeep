@@ -264,7 +264,7 @@ func _run() -> void:
 	_juice.set_comfort("shake", 1.0)
 	_reset_motion()
 	FlashGuard.on = true
-	_juice._rim_flash(1.0)
+	_juice._rim_flash(Color.WHITE, 1.0)
 	var guarded_alpha: float = _juice.vfx.edge.alpha if _juice.vfx != null and _juice.vfx.edge != null else 0.0
 	FlashGuard.on = false
 	_t.check("FlashGuard caps peripheral rim flash alpha", guarded_alpha <= FlashGuard.info(1.0) + 0.0001 and guarded_alpha > 0.0,
