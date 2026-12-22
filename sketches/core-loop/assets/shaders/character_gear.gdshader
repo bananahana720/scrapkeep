@@ -1,0 +1,20 @@
+shader_type spatial;
+
+uniform sampler2D gear_colour : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D gear_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D gear_orm : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_white;
+uniform float bump = 1.0;
+
+void fragment() {
+	vec3 orm = texture(gear_orm, UV).rgb;
+	ALBEDO = texture(gear_colour, UV).rgb;
+	NORMAL_MAP = texture(gear_normal, UV).rgb;
+	NORMAL_MAP_DEPTH = bump;
+	AO = orm.r;
+	AO_LIGHT_AFFECT = 0.2;
+	ROUGHNESS = orm.g;
+	METALLIC = orm.b;
+	// Cloth and suede catch light at a flat angle, metal and polished leather do not.
+	RIM = smoothstep(0.62, 0.9, orm.g) * (1.0 - orm.b) * 0.22;
+	RIM_TINT = 0.6;
+}
