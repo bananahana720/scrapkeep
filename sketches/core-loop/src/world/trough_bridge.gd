@@ -38,6 +38,10 @@ const EDGE_SPLINTERS := 16
 const SPLINTER_GRAVITY := 18.0
 const GONE_M := 60.0
 
+# Asked for a half that comes down: its stretch, where it stood, where it is now, and whether it lands in this step.
+# True when it has gone to pieces over the ball.
+var bursts := func(_reach: Vector2, _stands: Transform3D, _now: Transform3D, _lands: bool) -> bool: return false
+
 var _trough: Trough
 var _ground: Callable
 var _say: Callable
@@ -56,6 +60,7 @@ var _side := 1
 # A half of the bridge: its deck, what it lies on when it has come down, and how long it has been falling.
 class Piece extends RefCounted:
 	var node: Node3D
+	var reach: Vector2
 	var shell: MeshInstance3D
 	var deck: CollisionShape3D
 	var wreck: StaticBody3D
@@ -221,6 +226,7 @@ func _build_piece(i: int, baked: Dictionary, deck: StaticBody3D, shell: ShaderMa
 	var out := Piece.new()
 	var reach := _trough.spans[_trough.break_span - 1 + i]
 	out.stands = baked.stands
+	out.reach = reach
 	out.node = Node3D.new()
 	out.node.name = ["NearHalf", "FarHalf"][i]
 	add_child(out.node)
@@ -377,7 +383,9 @@ func step(delta: float, ride: TroughRide) -> void:
 		_step_bent(bent)
 	for hoop in _hoops:
 		if _clock < hoop.at_s:
-			hoop.node.transform = _pieces[hoop.node.get_meta("piece")].moved() * _lifted(hoop.from)
+			var on := _pieces[hoop.node.get_meta("piece")]
+			hoop.node.transform = on.moved() * _lifted(hoop.from)
+			hoop.node.visible = on.node.visible
 		else:
 			_fly(hoop, GRAVITY)
 	for splinter in _splinters:
@@ -415,7 +423,10 @@ func _step_piece(piece: Piece, delta: float) -> void:
 	piece.falling += delta
 	piece.node.transform = piece.pose(piece.falling)
 	var lands := HINGE_S + piece.lands_s
-	if before < lands and piece.falling >= lands:
+	if piece.node.visible and before < lands and bursts.call(piece.reach, piece.stands, piece.node.transform, piece.falling >= lands):
+		piece.node.visible = false
+		_say.call("trestle_wrecked", piece.node.transform * piece.middle + Vector3.UP * 2.0)
+	elif piece.node.visible and before < lands and piece.falling >= lands:
 		(piece.wreck.get_child(0) as CollisionShape3D).disabled = false
 		_say.call("trestle_wrecked", piece.rests.origin + Vector3.UP * 2.0)
 
@@ -432,6 +443,7 @@ func _step_bent(bent: Bent) -> void:
 	var piece := _pieces[bent.piece]
 	var moved := piece.moved() * _lifted(bent.frame)
 	bent.cradle.transform = moved
+	bent.cradle.visible = piece.node.visible
 	var down := piece.falling >= HINGE_S + piece.lands_s
 	for side in 2:
 		var late := _clock - bent.snaps[side]
@@ -452,7 +464,7 @@ func _step_bent(bent: Bent) -> void:
 		var after := maxf(late - KNEE_S, 0.0) if not bent.holds[side] else 0.0
 		var hangs := out * lerpf(1.0, cos(after * TAU * SWING_HZ), minf(after, 1.0)) * exp(-after * 0.5)
 		upper.transform = moved * _turned_about(top, hangs * way)
-		upper.visible = not down
+		upper.visible = not down and piece.node.visible
 		var tilt := out + TOPPLE.x * after + 0.5 * TOPPLE.y * after * after
 		lower.transform = bent.frame * _turned_about(_leg_point(side, -bent.tall), -minf(tilt, FLAT_RAD) * way)
 		lower.visible = tilt < FLAT_RAD

@@ -627,6 +627,11 @@ func steer(ball: Vector3, velocity: Vector3, held: Vector3) -> Vector3:
 	return round * hold * STEER * maxf(wants - has, 0.0)
 
 
+# True while steer() turns the ball. The ball's own steering at speed stands back then.
+func steers(ball: Vector3) -> bool:
+	return _at_wall(ball)
+
+
 func _at_wall(ball: Vector3) -> bool:
 	if not course.contains(ball):
 		return false

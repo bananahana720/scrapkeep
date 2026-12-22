@@ -13,9 +13,9 @@ float water_basin_radius(vec2 q) {
 // Also used by the surface. Height limits the depth on the uphill side,
 // the footprint limits it on the dry flat. Both slopes are in metres.
 float water_bank_depth(vec3 p, vec2 q, float width_m, float level_m) {
-	float stain = 0.055 * sin(1.6 * p.x + 0.8 * p.z) + 0.034 * sin(4.8 * p.z - 3.1 * p.x);
+	float tide_line = 0.055 * sin(1.6 * p.x + 0.8 * p.z) + 0.034 * sin(4.8 * p.z - 3.1 * p.x);
 	float shelf = (0.85 - water_basin_radius(q)) * width_m * 0.33;
-	return min(level_m - p.y, shelf) - stain;
+	return min(level_m - p.y, shelf) - tide_line;
 }
 
 // Wet rock and the pale deposit above it. Only the visible park owns the datum.
