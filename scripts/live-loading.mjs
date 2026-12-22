@@ -249,7 +249,7 @@ if (
   !(control > pick) ||
   !(rolling >= control) ||
   (cold30 && !cold.passed) ||
-  (warm && rolling - pick >= 3000) ||
+  (warm && (rolling - pick >= 3000 || output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
   !(roll > change) ||
   !compilations.stage1 ||
   startupStill > 500 ||

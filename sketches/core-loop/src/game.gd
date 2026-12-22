@@ -173,6 +173,7 @@ var table := ""
 var ground_behind_menu := false
 var _park_covered := false
 var _first_start := false
+var _cache_marker := ""
 var _chase_mask := 0
 var dev := false:
 	set(value):
@@ -366,7 +367,11 @@ func _ready() -> void:
 		if not AppShell.headless() and use_staged_boot() and RenderingServer.get_rendering_device() != null:
 			var adapter := RenderingServer.get_video_adapter_name().validate_filename().replace(" ", "_").to_lower()
 			var path := "user://vulkan/pipelines.%s.%s.cache" % [RenderingServer.get_current_rendering_method(), adapter]
-			_first_start = not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
+			# The driver can rewrite a warm cache before the menu is ready.
+			# Use its timestamp only for installations predating our marker.
+			_cache_marker = path + ".ready"
+			var launched := floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
+			_first_start = not FileAccess.file_exists(path) or (not FileAccess.file_exists(_cache_marker) and FileAccess.get_modified_time(path) > launched)
 			_boot("first_start=%s" % _first_start)
 		var timeline := AppShell.flag_value("--film-timeline=", "", true)
 		if timeline != "" and OS.has_feature("editor"):
@@ -2075,6 +2080,10 @@ func _say_first_control() -> void:
 	if get_tree().paused or player.frozen() or launch_take.busy() or not keyboard.enabled or keyboard.held:
 		return
 	_first_control_said = true
+	if not _cache_marker.is_empty() and not FileAccess.file_exists(_cache_marker):
+		var marker := FileAccess.open(_cache_marker, FileAccess.WRITE)
+		if marker != null:
+			marker.close()
 	print("SCRAPKEEP_FIRST_CONTROL ms=%d" % Time.get_ticks_msec())
 
 
