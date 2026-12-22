@@ -50545,11 +50545,11 @@
    "provenance": {
     "recipe": "tools/blender/world_one/dam_level_board.py",
     "solid_box": [
-     5.1,
-     9.5,
-     1.8
+     5.6,
+     14.3,
+     2.3
     ],
-    "note": "Origin on floor at base, gauge face looks along -Z, collider dam_level_board-col. Nodes Board (3 thick ash marks + 8 thin ticks, zero digits/letters, side float guide cage) and Needle (worn cream only on Needle, moves along Y from FULL=8.00 m to EMPTY=1.60 m)."
+    "note": "Origin on floor at base, gauge face looks along -Z, collider dam_level_board-col. Nodes Board (14 m tall x 5 m wide, pale weathered back, 3 thick dark marks + 4 thin ticks, zero digits/letters, roof & heavy feet) and Needle (1.2 m high horizontal cream float drum with dark iron end rings, no arrowhead, moves along Y from FULL=12.40 m, MID=7.40 m, to EMPTY=2.40 m)."
    }
   },
   {

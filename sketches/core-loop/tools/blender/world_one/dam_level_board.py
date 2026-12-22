@@ -1,16 +1,22 @@
-"""Dam plunge pool hero #2: dam_level_board{,_lod1,_lod2}.glb.
+"""Dam plunge pool hero #2 (R2): dam_level_board{,_lod1,_lod2}.glb.
 
 Exact spec (Godot Y-up, metres, origin on floor at base, gauge face looks along -Z):
-  - Tall ~9.4 m old-kind level gauge board: pale old weathered timber frame, dark iron face,
-    NO digits and NO letters (3 thick horizontal marks + 8 thin marks between them).
-  - Side float in a dark-iron guide cage at X=+1.90 m.
-  - Node `Needle`: big worn cream iron pointer arrow moving strictly along Y:
-      FULL  -> Needle.position.y = 8.00 m (top thick mark)
-      EMPTY -> Needle.position.y = 1.60 m (bottom thick mark)
-  - Worn cream strictly on Needle ("look here"); rest is dark iron and pale old timber.
+  - Tall ~14.4 m x ~5.6 m old-kind level gauge board (5.0 m upright frame + footing/eaves):
+      * Pale weathered ash/slate backing behind the drum's track so the board separates cleanly
+        from the dark rock wall at 110+ m.
+      * Heavy dark-iron roof cap at top, heavy bolted feet + rear timber struts at bottom.
+      * ZERO digits, ZERO letters: 3 thick dark horizontal marks (EMPTY, MID, FULL) + 4 calm thin ticks.
+      * Side red float drum REMOVED so ONLY ONE thing moves (`Needle`).
+  - Node `Needle`: thick ~1.2 m high horizontal WORN CREAM float drum (~3.8 m wide) lying across
+    the front between twin vertical dark-iron guide rails, with bold dark-iron end rings,
+    guide shoes, and shadow gap (NO arrowhead, NO point, NO direction!).
+    Moves strictly along Y:
+      FULL  -> Needle.position.y = 12.40 m (top thick mark)
+      MID   -> Needle.position.y =  7.40 m (middle thick mark)
+      EMPTY -> Needle.position.y =  2.40 m (bottom thick mark)
   - Solid box collider: dam_level_board-col-col -> dam_level_board-col.
-  - Existing materials (`sluice_iron`, `timber_beam`, vertex colour, 0 new shaders,
-    0 extra textures, no glow, no red, no teal). Budget <= 3,500 tris, <= 3 draws.
+  - Existing materials (`sluice_iron`, `timber`, `timber_beam`, vertex colour, 0 new shaders,
+    0 extra textures, no glow, no red, no teal). Budget <= 3,500 tris, <= 4 draws.
 
 Run:
   nice -n 10 blender -b --threads 2 --python-exit-code 1 \
@@ -22,116 +28,126 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _dw_common as dw  # noqa: E402
-from _dw_common import Part, cbox, g, gbeam, hex_bolt_g  # noqa: E402
+from _dw_common import Part, cbox, cyl_x, g, gbeam, hex_bolt_g  # noqa: E402
 import common  # noqa: E402
 
-C_IRON = (0.28, 0.30, 0.31)
-C_IRON_DK = (0.18, 0.20, 0.21)
-C_IRON_LT = (0.40, 0.42, 0.43)
-C_TIMBER_PALE = (0.64, 0.58, 0.49)   # Pale old weathered timber (NOT cream!)
-C_TIMBER_DK = (0.44, 0.40, 0.34)
-C_MARK_ASH = (0.70, 0.67, 0.61)      # Crisp pale-ash gauge bars (distinct from worn cream Needle!)
-C_RUST = (0.48, 0.23, 0.14)
-C_CREAM_NEEDLE = (0.95, 0.90, 0.76)  # Worn cream STRICTLY on moving Needle!
+C_IRON = (0.30, 0.32, 0.33)
+C_IRON_DK = (0.14, 0.16, 0.17)       # Bold dark iron rails, roof, feet, drum end rings
+C_IRON_LT = (0.44, 0.46, 0.47)
+C_TIMBER_PALE = (0.64, 0.59, 0.50)   # Pale old weathered timber (vertical uprights/struts)
+C_TIMBER_DK = (0.46, 0.42, 0.36)
+C_BACK_PALE = (0.62, 0.58, 0.53)     # Pale weathered back behind drum track (stands out vs dark cliff!)
+C_BACK_RECESS = (0.40, 0.38, 0.35)   # Subtle darker vertical channel shadow behind the drum
+C_MARK_DK = (0.18, 0.20, 0.21)       # Crisp dark horizontal bars on pale back (zero digits/letters!)
+C_CREAM_DRUM = (0.97, 0.93, 0.80)    # Bright worn cream STRICTLY on moving horizontal float drum!
 
-NEEDLE_EMPTY_Y = 1.60
-NEEDLE_MID_Y = 4.80
-NEEDLE_FULL_Y = 8.00
-
-
-def _cyl_y(p, slot, r_bot, r_top, height, segs, at_g, color):
-    return p.cyl(slot, r_bot, r_top, height, segs=segs, loc=g(*at_g), color=color)
+NEEDLE_EMPTY_Y = 2.40
+NEEDLE_MID_Y = 7.40
+NEEDLE_FULL_Y = 12.40
+RAIL_X = 2.08
+BOARD_H = 14.00
+DRUM_Z = -0.78                       # Offset forward so drum casts a crisp shadow gap on pale back!
+DRUM_R = 0.60                        # Exact 1.20 m tall horizontal float drum!
 
 
 def _build_board(lod):
     p = Part("Board")
-    ch = 1.0 if lod == 0 else (0.0 if lod >= 1 else 1.0)
-    # Heavy bolted concrete/iron footing pads (exact ground contact y=0.0)
-    cbox(p, "sluice_iron", (5.10, 0.36, 1.40), (0.45, 0.18, 0.0), C_IRON_DK, ch=0.03 * ch)
-    # Two tall pale old timber uprights flanking the gauge panel (y = 0.28 .. 9.40)
-    for sx in (-1.52, 1.52):
-        cbox(p, "timber", (0.42, 9.12, 0.42), (sx, 4.84, 0.16), C_TIMBER_PALE, ch=0.02 * ch)
-        # Dark iron base shoes
-        cbox(p, "sluice_iron", (0.54, 0.88, 0.54), (sx, 0.66, 0.16), C_IRON_DK, ch=0.02 * ch)
-    # Top cap timber beam & sloped dark-iron rain hood
-    cbox(p, "timber_beam", (4.50, 0.38, 0.58), (0.45, 9.26, 0.16), C_TIMBER_DK, ch=0.02 * ch)
-    cbox(p, "sluice_iron", (4.78, 0.18, 1.02), (0.45, 9.52, -0.06), C_IRON_DK, ch=0.02 * ch)
-    # Horizontal timber cross-braces on back (+Z)
-    for cy in (1.40, 4.80, 8.20):
-        cbox(p, "timber_beam", (3.20, 0.28, 0.22), (0.0, cy, 0.46), C_TIMBER_DK, ch=0.015 * ch)
+    ch = 1.0 if lod == 0 else 0.0
 
-    # Rear diagonal struts bracing the 9.4 m board cleanly into the ground footing (no lollipop!)
+    # Heavy bolted footing plinth (exact ground contact y=0.0, 5.6 m wide)
+    cbox(p, "sluice_iron", (5.60, 0.52, 1.90), (0.0, 0.26, 0.10), C_IRON_DK, ch=0.04 * ch)
+    cbox(p, "sluice_iron", (5.10, 0.38, 1.24), (0.0, 0.68, 0.10), C_IRON, ch=0.03 * ch)
+
+    # Two tall pale old timber outer uprights (vertical grain `timber`, exact 5.0 m span +-2.30 +- 0.26 = +-2.56 m)
+    for sx in (-2.30, 2.30):
+        cbox(p, "timber", (0.52, 13.00, 0.56), (sx, 7.12, 0.18), C_TIMBER_PALE, ch=0.03 * ch)
+        # Heavy dark-iron base shoes anchoring uprights into footing
+        cbox(p, "sluice_iron", (0.68, 1.32, 0.72), (sx, 1.14, 0.18), C_IRON_DK, ch=0.03 * ch)
+
+    # Small sloped dark-iron rain roof & heavy timber eaves beam (y = 13.50 .. 14.36 m)
+    cbox(p, "timber_beam", (5.48, 0.48, 0.88), (0.0, 13.66, 0.12), C_TIMBER_DK, ch=0.03 * ch)
+    cbox(p, "sluice_iron", (5.92, 0.24, 1.72), (0.0, 14.00, -0.22), C_IRON_DK, ch=0.03 * ch)
+    cbox(p, "sluice_iron", (5.56, 0.22, 1.02), (0.0, 14.22, -0.02), C_IRON, ch=0.02 * ch)
+
+    # Rear horizontal timber cross-braces (horizontal grain `timber_beam`)
+    for cy in (2.20, 6.40, 10.60, 13.00):
+        cbox(p, "timber_beam", (4.86, 0.36, 0.28), (0.0, cy, 0.58), C_TIMBER_DK, ch=0.02 * ch)
+
+    # Rear diagonal struts bracing the 14 m board solidly to the ground footing (no lollipop!)
     if lod <= 1:
-        for sx in (-1.52, 1.52):
-            gbeam(p, "timber", (sx, 0.24, 1.35), (sx, 5.40, 0.28), 0.24, C_TIMBER_PALE)
-            cbox(p, "sluice_iron", (0.44, 0.28, 0.44), (sx, 0.14, 1.35), C_IRON_DK, ch=0.02 * ch)
+        for sx in (-2.30, 2.30):
+            gbeam(p, "timber", (sx, 0.36, 2.25), (sx, 8.20, 0.38), 0.34, C_TIMBER_PALE)
+            cbox(p, "sluice_iron", (0.64, 0.40, 0.64), (sx, 0.20, 2.25), C_IRON_DK, ch=0.025 * ch)
 
-    # Tall dark-iron gauge panel (2.68 m wide x 8.40 m high, y = 0.60 .. 9.00)
-    cbox(p, "sluice_iron", (2.68, 8.40, 0.24), (0.0, 4.80, 0.0), C_IRON_DK, ch=0.02 * ch)
-    # Side iron trim rails framing the board
-    for sx in (-1.34, 1.34):
-        cbox(p, "sluice_iron", (0.14, 8.44, 0.34), (sx, 4.80, -0.04), C_IRON, ch=0.01 * ch)
+    # Pale weathered backing panel behind the drum's track (4.20 m wide x 12.60 m high, y = 0.82 .. 13.42 m)
+    cbox(p, "sluice_iron", (4.20, 12.60, 0.32), (0.0, 7.12, 0.06), C_BACK_PALE, ch=0.03 * ch)
+    # Subtle darker outer trim frame along top & bottom edges of pale panel
+    cbox(p, "sluice_iron", (4.36, 0.26, 0.40), (0.0, 13.34, 0.04), C_IRON_DK, ch=0.02 * ch)
+    cbox(p, "sluice_iron", (4.36, 0.28, 0.42), (0.0, 0.90, 0.04), C_IRON_DK, ch=0.02 * ch)
+    # Twin subtle darker recess strips tucked behind the rails to deepen the track shadow!
+    for sx in (-RAIL_X + 0.16, RAIL_X - 0.16):
+        cbox(p, "sluice_iron", (0.28, 12.20, 0.12), (sx, 7.12, -0.10), C_BACK_RECESS, ch=0.01 * ch)
 
-    # Painted level marks — ZERO digits, ZERO letters!
-    # 3 THICK bars (EMPTY 1.60, MID 4.80, FULL 8.00), bold from 100+ m!
+    # Calm dark horizontal gauge marks on the pale back — ZERO digits, ZERO letters!
+    # 3 THICK bars (EMPTY 2.40, MID 7.40, FULL 12.40) + 4 calm thin ticks between them.
     for ty in (NEEDLE_EMPTY_Y, NEEDLE_MID_Y, NEEDLE_FULL_Y):
-        cbox(p, "sluice_iron", (2.26, 0.40, 0.08), (0.0, ty, -0.14), C_MARK_ASH, ch=0.01 * ch)
-    # 8 THIN minor ticks evenly spaced between the 3 thick marks!
-    for ty in (2.24, 2.88, 3.52, 4.16, 5.44, 6.08, 6.72, 7.36):
-        cbox(p, "sluice_iron", (1.28, 0.14, 0.06), (-0.40, ty, -0.13), C_MARK_ASH, ch=0.005 * ch)
+        cbox(p, "sluice_iron", (3.60, 0.46, 0.10), (0.0, ty, -0.13), C_MARK_DK, ch=0.01 * ch)
+    for ty in (4.07, 5.73, 9.07, 10.73):
+        cbox(p, "sluice_iron", (2.10, 0.16, 0.07), (0.0, ty, -0.12), C_MARK_DK, ch=0.005 * ch)
 
-    # Side float guide cage at X = +2.22 m (twin vertical dark-iron rails + bolted cross ties + float drum)
-    cage_x = 2.22
-    for dx in (-0.34, 0.34):
-        gbeam(p, "sluice_iron", (cage_x + dx, 0.32, -0.05), (cage_x + dx, 9.10, -0.05), 0.12, C_IRON)
-    for ty in (1.20, 3.60, 6.00, 8.40):
-        cbox(p, "sluice_iron", (0.94, 0.16, 0.22), (cage_x, ty, -0.05), C_IRON_DK, ch=0.01 * ch)
-    # Heavy dark-iron cylindrical float sitting in the lower guide cage (connects story to rising water!)
-    _cyl_y(p, "sluice_iron", 0.28, 0.28, 1.04, 12 if lod == 0 else 8, (cage_x, 2.10, -0.05), C_RUST)
-    _cyl_y(p, "sluice_iron", 0.31, 0.31, 0.14, 12 if lod == 0 else 8, (cage_x, 2.60, -0.05), C_IRON_DK)
-    _cyl_y(p, "sluice_iron", 0.31, 0.31, 0.14, 12 if lod == 0 else 8, (cage_x, 1.60, -0.05), C_IRON_DK)
-    # Vertical guide cable wire running up the float guide
-    if lod <= 1:
-        gbeam(p, "sluice_iron", (cage_x, 2.65, -0.05), (cage_x, 9.10, -0.05), 0.04, C_IRON_LT)
+    # Twin heavy dark-iron vertical guide rails flanking the drum's track (drum slides cleanly between them!)
+    for sx in (-RAIL_X, RAIL_X):
+        cbox(p, "sluice_iron", (0.28, 12.76, 0.54), (sx, 7.16, -0.34), C_IRON_DK, ch=0.02 * ch)
+        # Front flange lip of each I-rail so drum clearly sits inside a real machine channel
+        cbox(p, "sluice_iron", (0.34, 12.70, 0.14), (sx, 7.16, -0.60), C_IRON, ch=0.01 * ch)
+        # Heavy bracket ties bolting rails back into the timber uprights every 3 m
+        for ty in (1.60, 4.90, 8.20, 11.50):
+            cbox(p, "sluice_iron", (0.48, 0.24, 0.52), (sx * 1.04, ty, -0.08), C_IRON_DK, ch=0.01 * ch)
 
-    # Corner iron bolts along gauge panel border (LOD0 only)
+    # Anchor bolts on base footing & upright shoes (LOD0 only)
     if lod == 0:
-        for sx in (-1.22, 1.22):
-            for ty in (0.95, 2.80, 4.80, 6.80, 8.65):
-                hex_bolt_g(p, "sluice_iron", (sx, ty, -0.15), (0.0, 0.0, -1.0), r=0.06, h=0.06, color=C_IRON_LT)
+        for bx in (-2.30, -1.10, 1.10, 2.30):
+            hex_bolt_g(p, "sluice_iron", (bx, 0.54, -0.68), (0.0, 1.0, 0.0), r=0.10, h=0.10, color=C_IRON_LT)
+        for sx in (-RAIL_X, RAIL_X):
+            for ty in (2.40, 5.73, 9.07, 12.40):
+                hex_bolt_g(p, "sluice_iron", (sx, ty, -0.68), (0.0, 0.0, -1.0), r=0.06, h=0.06, color=C_IRON_LT)
     return p
 
 
 def _build_needle(lod):
-    """Big bold WORN CREAM iron pointer arrow moving along Y from EMPTY (1.60) to FULL (8.00)!"""
+    """Big horizontal WORN CREAM float drum (~1.2 m high, ~3.8 m wide) with bold dark-iron end rings
+    and rail guide shoes. NO arrowhead, NO point, NO direction! Only moving part on the board."""
     p = Part("Needle")
     ch = 1.0 if lod == 0 else 0.0
-    # Origin at (0, 0, 0) so setting Needle.position.y = 1.60..8.00 places the arrow tip dead-on the marks!
-    # Wide collar riding on the side float guide rail (x = +2.22)
-    cbox(p, "sluice_iron", (0.88, 0.56, 0.42), (2.22, 0.0, -0.05), C_IRON_DK, ch=0.02 * ch)
-    # Thick worn-cream horizontal pointer bar spanning left across the dark gauge board
-    cbox(p, "sluice_iron", (3.10, 0.36, 0.16), (0.55, 0.0, -0.28), C_CREAM_NEEDLE, ch=0.02 * ch)
-    # Bold arrowhead chevron pointing LEFT across the thick gauge bar (unmistakable at 100+ m!)
-    pts = [
-        (-1.45, 0.0),
-        (-0.55, 0.52),
-        (-0.55, -0.52),
-    ]
-    m = common.mtx(g(0.0, 0.0, -0.32), (math.pi * 0.5, 0.0, 0.0))
-    p.prism("sluice_iron", pts, depth=0.18, matrix=m, color=C_CREAM_NEEDLE,
-            side_slot="sluice_iron", side_color=C_CREAM_NEEDLE)
+    segs = 20 if lod == 0 else (12 if lod == 1 else 8)
+
+    # Main bright worn-cream cylindrical float drum lying horizontally across the front (r=0.60 -> 1.20 m high!)
+    cyl_x(p, "sluice_iron", DRUM_R, DRUM_R, 3.68, segs, (0.0, 0.0, DRUM_Z), C_CREAM_DRUM)
+    # Two subtle slim dark-iron stiffening hoops near the inner thirds for cylindrical shading/readability
+    if lod <= 1:
+        for hx in (-1.12, 1.12):
+            cyl_x(p, "sluice_iron", DRUM_R + 0.035, DRUM_R + 0.035, 0.14, segs, (hx, 0.0, DRUM_Z), C_IRON_DK)
+
+    # Bold heavy dark-iron end rings / cheek collars framing the cream drum (high contrast NOT color alone!)
+    for sx in (-1.0, 1.0):
+        cyl_x(p, "sluice_iron", DRUM_R + 0.13, DRUM_R + 0.13, 0.30, segs, (sx * 1.84, 0.0, DRUM_Z), C_IRON_DK)
+        # End axle boss cap
+        cyl_x(p, "sluice_iron", 0.24, 0.20, 0.42, max(8, segs // 2), (sx * 1.98, 0.0, DRUM_Z), C_IRON_LT)
+        # Heavy guide carriage shoe wrapping backward around the vertical I-rail at x = +-RAIL_X (no floating gap!)
+        cbox(p, "sluice_iron", (0.48, 0.92, 0.78), (sx * RAIL_X, 0.0, -0.46), C_IRON_DK, ch=0.02 * ch)
+        # Connecting dark-iron arm bridging drum end ring solidly to guide shoe
+        cbox(p, "sluice_iron", (0.36, 0.56, 0.54), (sx * 1.94, 0.0, -0.62), C_IRON, ch=0.02 * ch)
     return p
 
 
 def _build_collider():
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=g(0.45, 4.75, 0.25))
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=g(0.0, 7.15, 0.25))
     co = bpy.context.active_object
     co.name = "dam_level_board-col-col"
-    co.scale = (5.10, 1.80, 9.50)
+    co.scale = (5.60, 2.30, 14.30)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     return co
 
@@ -142,9 +158,9 @@ def export_lod(suf, lod):
     root = common.empty("dam_level_board")
     board = _build_board(lod)
     needle = _build_needle(lod)
-    dw.finish_dw(board, (0.0, 0.0, 0.0), parent=root, rust_strength=0.16)
-    # Place Needle at FULL (8.00 m) by default in exported rest pose; moves along Y to EMPTY (1.60 m).
-    dw.finish_dw(needle, (0.0, 0.0, 0.0), parent=root, rust_strength=0.04)
+    dw.finish_dw(board, (0.0, 0.0, 0.0), parent=root, rust_strength=0.14)
+    # Place Needle at FULL (12.40 m) by default; moves along Y to MID (7.40 m) and EMPTY (2.40 m).
+    dw.finish_dw(needle, (0.0, 0.0, 0.0), parent=root, rust_strength=0.03)
     bpy.data.objects["Needle"].location = g(0.0, NEEDLE_FULL_Y, 0.0)
     if lod == 0:
         col = _build_collider()
