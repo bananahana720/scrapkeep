@@ -40,7 +40,7 @@ func _planar() -> float:
 
 # A fresh Dam with its cage locked.
 func _fresh():
-	_game.world.rescue._done.clear()
+	_game.world.rescue.forget()
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
 	await _frames(Engine.physics_ticks_per_second)
 	return _game.world.rescue.cage("rivet")

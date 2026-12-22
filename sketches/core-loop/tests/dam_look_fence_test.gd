@@ -4,17 +4,17 @@ extends SceneTree
 # landmark_dam-col-col mesh), its two radial gate leaves and every named empty (sight_top, beam_root, warden_anchor,
 # hp_0 to hp_2, the gate hinges) stay exactly as the 10 Nov build placed them, so no route, line or posture band moves.
 # The gate and empty pins are the 10 Nov build's numbers, read from assets/models/park/landmark_dam.glb on stage/alpha-w40
-# 20c3c03f. The collider pin is the swept wall's: the face within 60 m of the centre stands where it did, the wings sweep
-# toward the apron, and the outlet houses, towers and abutments stand out of it. A change that means to move one of them
-# is a layout change: it re-measures stage 1 and re-pins here.
+# 20c3c03f. The collider pin is the curved wall's: its foot runs straight along the top of the apron, the face within
+# 60 m of the centre stands upright, the wings' upper courses lean out, and the outlet houses, towers and abutments stand
+# out of it. A change that means to move one of them is a layout change: it re-measures stage 1 and re-pins here.
 # The collider node and both gate leaves are pinned by their own geometry digest too, so a gate of a new radius or width
 # with the same corner count still fails.
 # The face stays drawn: the base keeps its six draws and at least the 10 Nov triangle count.
 
 const T := preload("res://tests/support/t.gd")
 const PATH := "res://assets/models/park/landmark_dam.glb"
-const COL_POINTS := 4452
-const COL_HASH := "3c96a0a4"
+const COL_POINTS := 5556
+const COL_HASH := "fb445e42"
 const GATE_POINTS := 1740
 const GATE_HASH := "65f9b27c"
 const EMPTIES := {

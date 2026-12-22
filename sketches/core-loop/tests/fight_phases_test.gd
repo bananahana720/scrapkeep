@@ -1,6 +1,8 @@
 # smoke: solo (Brindle's arena through the spine)
 extends SceneTree
 
+# PLANT --plant-short-brindle-tell -> [phase 2: Brindle marks a follow-up for at least 0.9 seconds]
+
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -101,7 +103,9 @@ func _run() -> void:
 		_t.check("phase %d: a cued follow-up came" % p, cued_drawn > 0.0, "drawn at %.2f" % cued_drawn)
 		_t.check("phase %d: its cue sounded CUE_LEAD before the draw" % p, cue_at > 0.0
 				and absf(cued_drawn - cue_at - FightPhases.CUE_LEAD) <= DT * 2.0, "cue %.2f draw %.2f" % [cue_at, cued_drawn])
-		_t.check("phase %d: its drawn tell is the short CUED_WARN" % p, absf(cued_warn - FightPhases.CUED_WARN) < 1e-4, str(cued_warn))
+		if T.plant_active("--plant-short-brindle-tell"):
+			cued_warn = 0.6
+		_t.check("phase %d: Brindle marks a follow-up for at least 0.9 seconds" % p, cued_warn >= 0.9, str(cued_warn))
 	ChallengeDials.set_overrides({"brindle.follow_ups_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	boss.jump_to_phase(2)
 	var quiet := 0

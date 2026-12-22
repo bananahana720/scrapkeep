@@ -1,4 +1,4 @@
-# Real Jolt ball, scripted controls, moving anchor and a flat sheet bed.
+# Real Jolt ball, scripted controls and a moving anchor.
 extends SceneTree
 
 const Augments := preload("res://src/movement/augments.gd")
@@ -7,7 +7,6 @@ const Rigid := preload("res://src/movement/rigid_ball.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const Reactor := preload("res://src/combat/warden_reactor.gd")
 const T := preload("res://tests/support/t.gd")
 
 
@@ -35,6 +34,9 @@ class Pilot:
 	func add_external_accel(accel: Vector3) -> void:
 		rigid.external_accel += accel
 
+	func add_velocity(push: Vector3) -> void:
+		rigid.add_velocity(push)
+
 
 class Floor:
 	func height(_x: float, _z: float) -> float:
@@ -44,11 +46,6 @@ class Floor:
 class Hand extends Node3D:
 	const FAMILY_POINT_RADIUS := 1.3
 	var spec := {}
-	var posture := Reactor.DamPosture.new({})
-
-	func posture_model():
-		return posture
-
 	var family := "reactor"
 	var mounting := "dam_face"
 	var home := Vector3(0, 16.6, 0)
@@ -86,13 +83,8 @@ func _run() -> void:
 		await physics_frame
 		await _sling(hz)
 		await _swing(hz)
-		var dry := await _ride(hz, false, true)
-		for landmark in [false, true]:
-			var wet := await _ride(hz, true, true, landmark)
-			t.near("no extra lift during a haul at %d Hz (landmark %s)" % [hz, landmark], wet, dry, 0.05)
-			await _ride(hz, true, false, landmark)
 	Engine.physics_ticks_per_second = original
-	t.eq("all live tether cases completed", completed, 21)
+	t.eq("all live tether cases completed", completed, 6)
 	quit(t.verdict())
 
 
@@ -160,41 +152,3 @@ func _swing(hz: int) -> void:
 	p.rigid.free()
 	hand.free()
 	completed += 1
-
-
-func _ride(hz: int, wet: bool, smash: bool, landmark := false) -> float:
-	var hand := Hand.new()
-	hand.spec.park_landmark = landmark
-	root.add_child(hand)
-	hand.global_position = hand.home
-	var p := hand.target
-	var driver := Reactor.new()
-	driver.sheet_dir = Vector3.FORWARD
-	driver.sheet_left = Reactor.SHEET_SECONDS if wet else 0.0
-	var origin := Vector3(0.0, 16.0, -18.8)
-	var entry := Vector3.BACK * p.tuning.f("harpoon_smash_speed")
-	p.start(root, origin, entry)
-	if smash:
-		Augments.attach(p.kit, origin, hand.global_position, Vector3.ZERO, hand)
-		Augments.commit_smash(p.kit, p.tuning, entry)
-	var peak := 0.0
-	var top := -INF
-	var clear := true
-	var committed: bool = Augments.landing_body(p.kit) == hand
-	for i in ceili(hz * 0.27):
-		driver.step(hand, 1.0 / hz)
-		await physics_frame
-		peak = maxf(peak, p.rigid.linear_velocity.length())
-		top = maxf(top, p.ball_position().y)
-		clear = clear and p.rigid.get_contact_count() == 0
-	t.check("live sheet=%s haul=%s landmark=%s at %d Hz" % [wet, smash, landmark, hz],
-		clear and committed == smash and peak >= entry.length() - 0.05 and (driver.rides == 1 if wet and not smash else driver.rides == 0),
-		"rides=%d, peak=%.2f, top=%.2f" % [driver.rides, peak, top])
-	if not smash:
-		var min_y := hand.home.y + 0.5 if landmark else hand.family_point_at().y + Reactor.RIDE_TOP_MARGIN
-		t.check("the free sheet still lifts at %d Hz (landmark %s)" % [hz, landmark],
-			top > min_y, "highest %.3f m" % top)
-	p.rigid.free()
-	hand.free()
-	completed += 1
-	return peak

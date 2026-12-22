@@ -141,28 +141,19 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The word flies beside its column, never across it: centred, the amber column covered the
-# middle letters of an amber word, and a sentence ran the width of the screen.
+# Nothing is written in the world: a site keeps its line for the HUD, and only what has changed.
 func _word() -> void:
 	var view := ActivityView.new()
 	root.add_child(view)
 	view.build("ambush_altar", 8.0)
+	view.near(Vector3(100.0, 0.0, 0.0))
+	_t.check("an activity draws no text in the world", view.find_children("*", "Label3D", true, false).is_empty())
+	view.say("Head gate: wheel turning.")
+	_t.eq("a far ball hears nothing from a site", view.status(), "")
 	view.near(Vector3.ZERO)
-	# A billboard's box covers every facing; flat, the box is the laid-out letters.
-	view.word.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	await _frames(2)
-	# Corner-on the column reaches 0.99 m; the outline's reach is taken off the word's side as well,
-	# whether or not the box counts it.
-	var corner := ActivityView.COLUMN_WIDTH * 0.5 * sqrt(2.0) + ActivityView.WORD_OUTLINE * view.word.pixel_size
-	var one: AABB = view.word.get_aabb()
-	_t.check("an activity's word starts clear of its column, seen corner-on", view.word.visible and one.position.x > corner,
-		"word from %.2f m, column to %.2f m" % [one.position.x, corner])
-	view.word.text = "Head gate: wheel turning. Stay ahead of the water."
-	await _frames(2)
-	var long: AABB = view.word.get_aabb()
-	var reach := (ActivityView.WORD_GAP + ActivityView.WORD_WIDTH) * view.word.pixel_size
-	_t.check("a sentence folds into a block beside the column", long.position.x > corner and long.end.x <= reach + 0.2 and long.size.y > one.size.y * 1.8,
-		"from %.2f to %.2f m (reach %.2f), %.2f m tall against %.2f" % [long.position.x, long.end.x, reach, long.size.y, one.size.y])
+	_t.eq("near the site its changed line is what the HUD shows", view.status(), "Head gate: wheel turning.")
+	view.say("Ambush")
+	_t.eq("its bare name is left to the card", view.status(), "")
 	view.free()
 
 
@@ -183,16 +174,12 @@ func _lit() -> void:
 			want = _game.ctx.terrain.drop_point(spec["at"].x + lane.x, spec["at"].y + lane.z, 0.0)
 		_t.check("%s stands on the site's ground" % id, s.global_position.distance_to(want) < 0.01, "at %s, want %s" % [s.global_position, want])
 		var color: Color = EventKinds.activity_color(id)
-		_t.check("%s is lit" % id, s.view.lit(), "column %s, glyph %s, ring %s" % [s.view.column.visible, s.view.glyph.visible, s.view.ring.visible])
-		_t.check("%s's column is the row's amber" % id, _rgb(s.view.column.material_override.albedo_color) == _rgb(color),
-			"column %s, row %s" % [s.view.column.material_override.albedo_color, color])
-		var veil: StandardMaterial3D = s.view.column.material_override
-		_t.check("%s's column thins to nothing at the lens" % id, veil.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-			and veil.distance_fade_min_distance > 0.0 and veil.distance_fade_max_distance > veil.distance_fade_min_distance,
-			"fade mode %d, %.1f to %.1f m" % [veil.distance_fade_mode, veil.distance_fade_min_distance, veil.distance_fade_max_distance])
-		_t.check("%s's glyph is the row's amber" % id, _rgb(_first_mesh(s.view.glyph).material_override.albedo_color) == _rgb(color), "glyph colour")
+		var sign_post: Node3D = s.view.sign_post
+		_t.check("%s is lit" % id, s.view.lit(), "sign %s, lamp %s, ring %s" % [sign_post.visible, sign_post.lamp_lit(), s.view.ring.visible])
+		var plate: Color = sign_post.get_node("Lean/Head/Hinge/Plate/Sheet0").material_override.get_shader_parameter("paint")
+		_t.check("%s's sign is the row's amber" % id, _rgb(plate) == _rgb(color), "plate %s, row %s" % [plate, color])
 		_t.check("%s's ring is the row's amber" % id, _rgb(s.view.ring.material_override.albedo_color) == _rgb(color), "ring colour")
-		_t.check("%s's word waits until the ball is near" % id, not s.view.word.visible, "word visible at the spawn")
+		_t.check("%s says nothing until the ball is near" % id, not s.view.speaking, "speaking at the spawn")
 	var cap = _site("ambush_altar").cap
 	_t.check("the altar cap is brass", cap != null and _rgb(cap.material_override.albedo_color) == _rgb(Palette.BRASS),
 		"cap %s" % [cap.material_override.albedo_color if cap != null else null])
@@ -203,13 +190,14 @@ func _lit() -> void:
 	var view_b := ActivityView.new()
 	view_a.build("cracked_cache", 6.0)
 	view_b.build("cracked_cache", 6.0)
-	_t.check("two views of one row share the column's mesh and material", view_a.column.mesh == view_b.column.mesh
-		and view_a.column.material_override == view_b.column.material_override)
+	var sheet := func(view) -> MeshInstance3D: return view.sign_post.get_node("Lean/Head/Hinge/Plate/Sheet0")
+	_t.check("two views of one row share the sign's mesh and material", sheet.call(view_a).mesh == sheet.call(view_b).mesh
+		and sheet.call(view_a).material_override == sheet.call(view_b).material_override)
 	_t.check("and the ring's dash mesh", view_a.ring.multimesh.mesh == view_b.ring.multimesh.mesh and view_a.ring.multimesh.instance_count == ActivityView.RING_DASHES)
+	var plain: float = view_b.sign_post.top_height()
 	view_a.set_sight(1.5)
-	_t.check("a sight scale stretches only its own column",
-		is_equal_approx(view_b.column.mesh.get_aabb().size.y * view_b.column.scale.y, ActivityView.COLUMN_HEIGHT)
-		and is_equal_approx(view_a.column.mesh.get_aabb().size.y * view_a.column.scale.y, ActivityView.COLUMN_HEIGHT * 1.5))
+	_t.check("a sight scale raises only its own sign",
+		is_equal_approx(view_b.sign_post.top_height(), plain) and view_a.sign_post.top_height() > plain + 2.0)
 	view_a.free()
 	view_b.free()
 	var altar := AmbushAltar.new()

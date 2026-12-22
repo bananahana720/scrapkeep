@@ -103,7 +103,7 @@ func _physics_process(delta: float) -> void:
 		meet("active")
 	if abilities.casting != AbilityState.UNSTARTED:
 		meet("cast")
-	if fight_live(game.flow) or game.flow.calm():
+	if fight_live(game.flow) or game.flow.calm() or shut_in(game):
 		_withdraw()
 		return
 	var ult_ready: bool = AbilitySlots.ultimate_of(game)["state"] == AbilityState.READY
@@ -121,6 +121,12 @@ func _physics_process(delta: float) -> void:
 
 static func fight_live(flow) -> bool:
 	return (flow.engaged() and flow.sealed) or flow.state_name() == "boss"
+
+
+# In a closed tube nothing is told. What was met there is told outside.
+static func shut_in(game_ref) -> bool:
+	var camera = game_ref.get("camera")
+	return camera != null and camera.room() != null
 
 
 static func start_card_up(game_ref) -> bool:
@@ -170,13 +176,16 @@ func _put_up(id: String) -> void:
 	if seen(id):
 		return
 	showing = id
-	if id == "radio":
-		var deck = game.get("radio_deck")
-		if deck != null and deck.dial != null:
-			deck.dial.teach()
 	_shown_for = 0.0
 	_told = false
 	hud.toast(TIPS[id], Palette.SAND, "diamond", 3)
+
+
+# The keys light under the dial while the words about them are on screen.
+func _light_dial_keys() -> void:
+	var deck = game.get("radio_deck")
+	if deck != null and deck.dial != null:
+		deck.dial.teach()
 
 
 func _step_showing(delta: float) -> void:
@@ -184,6 +193,8 @@ func _step_showing(delta: float) -> void:
 		return
 	var words: String = TIPS[showing]
 	if hud.toast_on_screen() == words:
+		if showing == "radio" and _shown_for == 0.0:
+			_light_dial_keys()
 		_shown_for += delta
 		if not _told and _shown_for >= MIN_SHOWN:
 			_told = true

@@ -4,6 +4,8 @@ extends RefCounted
 enum { CHARGING, READY, FIRING, HOLDING, RETURNING }
 const PERIODIC := "periodic"
 const ON_DEMAND := "on_demand"
+# Rests until it is triggered, then goes up, holds and sinks like a periodic one.
+const WAITING := "waiting"
 const COOL := 0.5
 
 var mode := PERIODIC
@@ -27,7 +29,7 @@ func step(delta: float) -> String:
 		CHARGING:
 			if t >= charge:
 				t = 0.0
-				if mode == ON_DEMAND:
+				if mode != PERIODIC:
 					phase = READY
 					return "ready"
 				phase = FIRING
@@ -54,7 +56,7 @@ func step(delta: float) -> String:
 
 
 func trigger() -> bool:
-	if mode != ON_DEMAND or phase != READY:
+	if mode == PERIODIC or phase != READY:
 		return false
 	phase = FIRING
 	t = 0.0

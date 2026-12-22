@@ -65,7 +65,7 @@ func _run() -> void:
 		var columns := 0
 		if map.park.landmark.kind == "sinkhole":
 			columns = _check_basalt(scenery, sites)
-		_t.check("stage %d has no collision in decorative scenery" % stage, _bodies(scenery) == 2 * columns
+		_t.check("stage %d has no collision in decorative scenery" % stage, _bodies(scenery) == columns
 			and _bodies(stage_root.get_node_or_null("Cottonwoods")) == 0)
 		var blocked := []
 		var count := 0
@@ -88,7 +88,7 @@ func _run() -> void:
 					_clear_view_checks(trees, terrain.map().park["park_rows"])
 				var planted: int = 0 if trees == null else trees.get_child(0).multimesh.instance_count
 				_t.check("stage %d plants cottonwoods by its water" % stage, planted >= 8 and planted <= Spillway.PARK_TREES_MAX, "%d trees" % planted)
-				_t.check("stage %d mists its drops" % stage, scenery.get_node_or_null("WaterMist") != null)
+				_check_spray(stage, scenery.get_node_or_null("WaterMist"), sites)
 			2:
 				var fx = scenery.get_node("DigFx")
 				_t.check("stage %d hangs lamp lines the lamp pool lights" % stage, fx.lamp_views.size() > 0, "%d lamp views" % fx.lamp_views.size())
@@ -128,26 +128,29 @@ func _run() -> void:
 
 
 func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
-	var view := scenery.get_node_or_null("BasaltHexBundles") as MultiMeshInstance3D
+	var walls := scenery.get_node_or_null("BasaltColumnWalls") as Node3D
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt rib has one body", count == 24 and view != null and view.multimesh != null
-			and view.multimesh.instance_count == count and bodies != null and bodies.get_child_count() == count):
+	if not _t.check("each Sinkhole basalt wall has one body", count >= 12 and walls != null
+			and walls.get_child_count() == count and bodies != null and bodies.get_child_count() == count):
 		return 0
+	var collision_nodes := 0
 	for i in count:
 		var body := bodies.get_child(i) as StaticBody3D
-		var shape := body.get_child(0) as CollisionShape3D if body != null and body.get_child_count() == 1 else null
-		var cylinder := shape.shape as CylinderShape3D if shape != null else null
 		var drawn := DigScenery.basalt_column_transform(specs[i], sites.height(specs[i].at))
-		if DisplayServer.get_name() != "headless":
-			_t.check("basalt rib %d is drawn at its mark" % i, view.multimesh.get_instance_transform(i).is_equal_approx(drawn))
-		var scale := float(specs[i].scale)
-		_t.check("basalt rib %d has its own matching solid cylinder" % i, cylinder != null and not shape.disabled
-			and body.collision_layer == 1 and body.transform.is_equal_approx(drawn.orthonormalized())
-			and shape.position.is_equal_approx(Vector3.UP * 5.2 * scale)
-			and is_equal_approx(cylinder.radius, 1.65 * scale) and is_equal_approx(cylinder.height, 11.2 * scale))
-	return count
+		var wall := walls.get_child(i) as Node3D
+		_t.check("basalt wall %d is drawn at its mark" % i, wall != null and wall.transform.is_equal_approx(drawn))
+		var shapes := body.get_child_count() if body != null else 0
+		var has_box := body != null and body.collision_layer == 1 and shapes >= 1
+		if has_box:
+			for ci in shapes:
+				var sh := body.get_child(ci) as CollisionShape3D
+				has_box = has_box and sh != null and not sh.disabled and sh.shape is BoxShape3D
+		_t.check("basalt wall %d has matching closed box collider(s)" % i,
+			has_box and body.transform.is_equal_approx(drawn.orthonormalized()))
+		collision_nodes += 1 + shapes
+	return collision_nodes
 
 
 # A park that lays marked stone or net decks draws them, each with its own finish. Returns how many it draws.
@@ -202,6 +205,29 @@ func _bodies(node: Node) -> int:
 # Every row with a clear_view keeps trees out of its strip, and trees still stand just outside it, so the check cannot
 # pass on an empty bank. The strip is worked out here from the row's own frame: along its run from the rear edge back
 # depth_m, across its centre line half_width_m.
+# Every puff of spray hangs low over the foot of a row that water falls over; a park with none has none.
+func _check_spray(stage: int, mist: MeshInstance3D, sites) -> void:
+	var falls: Array = sites.rows([], Spillway.PARK_WET).filter(func(row): return row.get("water_falls", false))
+	if falls.is_empty():
+		_t.check("stage %d hangs no spray where no water falls" % stage, mist == null)
+		return
+	if not _t.check("stage %d hangs spray at its falls" % stage, mist != null):
+		return
+	var stray := []
+	for at: Vector3 in mist.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if not falls.any(func(row) -> bool: return _at_foot(row, at, sites)):
+			stray.append(at)
+	_t.check("stage %d: every puff hangs at the foot of falling water" % stage, stray.is_empty(), "%d corners stray, first %s" % [stray.size(), str(stray.slice(0, 2))])
+
+
+static func _at_foot(row: Dictionary, at: Vector3, sites) -> bool:
+	var f := ParkSites.frame(row)
+	var foot: Vector2 = f["at"] + f["run"] * float(f["half_length"])
+	var off := Vector2(at.x, at.z) - foot
+	return absf(off.dot(f["run"])) <= 8.0 and absf(off.dot(f["run"].orthogonal())) <= float(f["half_width"]) + 6.0 \
+		and at.y <= sites.height(foot) + 8.0
+
+
 func _clear_view_checks(trees: Node3D, rows: Array) -> void:
 	var feet: Array[Vector2] = []
 	for shell: Node3D in trees.find_children("Cottonwood*", "Node3D", false, false):

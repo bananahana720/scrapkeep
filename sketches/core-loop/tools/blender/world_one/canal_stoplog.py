@@ -4,7 +4,7 @@ canal_stoplog        11 x 1.2 x 1.2, dry (stacked 5th to 8th), pivot at the midd
 canal_stoplog_line   the 4th log: the old water line runs along it
 canal_stoplog_wet    1st to 3rd: below the water line, dark and weedy
 *_snap               the same log in two halves, StoplogHalfNegX and StoplogHalfPosX
-canal_stoplog_frame  14 x 11 x 2.2, concrete piers with teal steel slots and a head girder
+canal_stoplog_frame  14 x 11 x 2.2, concrete piers with iron slots and a head girder
 
 The painted gauge repeats every 0.3 m, so eight stacked logs carry one unbroken ruler; the numbers
 for it are on the +x pier. Logs sit at y = 0.6 + 1.2 i.
@@ -218,8 +218,8 @@ def frame():
             with boxes.around(b, "slot_%s_%s" % (label, "front" if face < 0 else "back")):
                 x0, x1 = span(4.95, 5.6)
                 z0, z1 = sorted((face * 0.64, face * 0.8))
-                c.slab(b, "teal_paint", (x0, 0.0, z0), (x1, 10.2, z1), kit.TEAL, chamfer=0.035,
-                       edge=(1.0, 1.0, 0.98))
+                c.slab(b, "sluice_iron", (x0, 0.0, z0), (x1, 10.2, z1), c.PLATE, chamfer=0.035,
+                       edge=c.IRON_EDGE)
             z = face * 0.8
             for i in range(20):
                 y = 0.35 + 0.5 * i
@@ -244,11 +244,11 @@ def frame():
     # Head girder, seating on both piers.
     with boxes.around(b, "head_girder"):
         for y0, y1, depth in ((10.2, 10.34, 1.5), (10.34, 10.86, 0.3), (10.86, 11.0, 1.5)):
-            c.slab(b, "teal_paint", (-7.0, y0, -depth / 2), (7.0, y1, depth / 2), kit.TEAL, chamfer=0.03,
-                   edge=(1.0, 1.0, 0.98))
+            c.slab(b, "sluice_iron", (-7.0, y0, -depth / 2), (7.0, y1, depth / 2), c.PLATE, chamfer=0.03,
+                   edge=c.IRON_EDGE)
     for i in range(9):
         x = -6.4 + 1.6 * i
-        c.slab(b, "teal_paint", (x - 0.05, 10.3, -0.66), (x + 0.05, 10.9, 0.66), kit.TEAL_DARK, chamfer=0.02)
+        c.slab(b, "sluice_iron", (x - 0.05, 10.3, -0.66), (x + 0.05, 10.9, 0.66), c.PLATE_DARK, chamfer=0.02)
         for face in (-1.0, 1.0):
             b.bolt("sluice_iron", (x + 0.32, 10.27, face * 0.75), (0, 0, face), 0.055, c.IRON_EDGE)
             b.bolt("sluice_iron", (x - 0.32, 10.93, face * 0.75), (0, 0, face), 0.055, c.IRON_EDGE)
@@ -282,9 +282,10 @@ def frame():
     for i in range(8):
         c.number(b, "dam_concrete", str(i + 1), (6.28, 0.6 + 1.2 * i, -1.14), 0.62, (0, 0, -1), (-1, 0, 0),
                  c.PAINT_RED if i < 3 else c.PAINT_BLACK, key=i)
+    c.stood_in_water(b)
     b.done(parent=root)
     c.ship(root, "canal_stoplog_frame", "park_large", RECIPE,
-           "Two three-pour concrete piers with teal steel log slots, a riveted head girder, hand winch and chain; "
+           "Two three-pour concrete piers with iron log slots, a riveted head girder, hand winch and chain; "
            "numbers 1 to 8 for the gauge. Stays when the logs go",
            "floor, middle of the opening; unrotated, front towards -z (upstream)", boxes)
 

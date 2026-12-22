@@ -1,0 +1,20 @@
+extends RefCounted
+
+# A run's first seconds hold the screen with the stage card, the crew's opening and the driving
+# lesson, and only one card is up at a time (screen_busy.gd). A test that raises a card of its
+# own puts those away first. Call it after choose_class.
+
+
+static func now(game) -> void:
+	var lessons = game.hud.first_steps
+	while not lessons.retired("roll"):
+		lessons.profile.add_use("roll")
+	lessons.new_run()
+	game.presentation.flourish.stop_all()
+	var crew = game.get_node_or_null("Workshop")
+	if crew != null:
+		crew.bubble.stand_down()
+	game.hud.launch_card.hide()
+	# drop_all forgets who holds the card without telling them, so a find card comes down here.
+	game.presentation.ceremony.view.card = {}
+	game.ctx.screen_busy.drop_all()

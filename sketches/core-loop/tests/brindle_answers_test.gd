@@ -1,0 +1,139 @@
+extends SceneTree
+# The small answers of the fight: a wheel just missed strikes a spark, a ram on the shut hull lands
+# like iron, metal that looks dead is dead, the lens stays out of his hull and the wedge that points
+# at a hit never covers a panel the player is reading.
+# PLANT --plant-silent-wheel -> [90 Hz a wheel just missed answers once]
+# PLANT --plant-soft-hull -> [a ram on the shut hull is answered]
+# PLANT --plant-black-burn -> [90 Hz the bank burns only while it glows]
+# PLANT --plant-inside -> [the lens stays out of his hull]
+# PLANT --plant-old-wedge -> [the hit wedge leaves the panels free]
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
+const BankFlood := preload("res://src/boss/bank_flood.gd")
+const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
+const View := preload("res://src/boss/brindle_view.gd")
+const T := preload("res://tests/support/t.gd")
+
+var _t := T.new("brindle_answers_test")
+var _game
+var _boss
+
+
+func _initialize() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	_run()
+
+
+func _run() -> void:
+	while _game.flow == null:
+		await physics_frame
+	await physics_frame
+	_game.player.source = Intent.Scripted.new()
+	_game.ctx.calm = true
+	Harness.start_run(_game)
+	Harness.enter(_game, Vector3.RIGHT * 18.0)
+	_boss = _game.boss
+	_boss.set_physics_process(false)
+	await physics_frame
+	_hull()
+	_lens()
+	_wedge()
+	for hz in [60, 90, 120]:
+		_wheel(hz)
+		_crust(hz)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _wheel(hz: int) -> void:
+	var told := []
+	for miss in [0.0, 6.0, 11.0]:
+		_boss.works.enter(2)
+		_boss.works.brushes = 0
+		var vent: Node3D = _boss.works.vents[0]
+		var out: Vector3 = (vent.global_position - _boss.arena.global_position).slide(Vector3.UP).normalized()
+		var way := out.cross(Vector3.UP)
+		var speed := 14.0
+		for i in roundi(3.0 * hz):
+			var at: Vector3 = vent.global_position - out * miss + way * (speed * i / hz - 21.0)
+			if hz == 90 and T.plant_active("--plant-silent-wheel") and miss == 6.0:
+				at -= out * 6.0
+			_boss.works.open_vent(at, way * speed)
+		told.append(_boss.works.brushes)
+	_t.check("%d Hz a wheel just missed answers once" % hz, told == [0, 1, 0], "hit, miss by 6 m, by 11 m: %s" % [told])
+
+
+func _hull() -> void:
+	_boss.works.rebuffs = 0
+	Harness.put_ball(_game, _boss.ship.to_global(Vector3(0.0, 1.0, -9.0)))
+	if not T.plant_active("--plant-soft-hull"):
+		_boss.on_struck(_boss.ship.hull, "ram", "", {"gain": 0.0})
+		_boss.on_struck(_boss.ship.hull, "ram", "", {"gain": 0.0})
+	_t.eq("a ram on the shut hull is answered", _boss.works.rebuffs, 1)
+
+
+func _crust(hz: int) -> void:
+	_boss.jump_to_phase(3)
+	var mark = BankFlood.new()
+	mark.ground = _boss.arena.ground
+	var ball: Vector3 = _boss.arena.point_at(0.7, 50.0, 1.05)
+	Works.heat_bank(mark, _boss.arena, ball, Vector3.ZERO)
+	_boss.arena.add_child(mark)
+	var wrong := 0
+	var burnt := 0
+	for i in roundi(9.0 * hz):
+		mark.step(1.0 / hz)
+		var burns: bool = mark.is_live() and mark.contains(ball)
+		var glows: bool = mark.heat() > 0.0
+		if hz == 90 and T.plant_active("--plant-black-burn") and mark.age > mark.warn_seconds + 3.0:
+			glows = false
+		burnt += int(burns)
+		wrong += int(burns != glows)
+	_t.check("%d Hz the bank burns only while it glows" % hz, burnt > 3 * hz and wrong == 0, "%d steps hot, %d wrong" % [burnt, wrong])
+	mark.free()
+
+
+func _lens() -> void:
+	var view = _boss.works.get_node("Sightline")
+	var lens := Camera3D.new()
+	lens.fov = 65.0
+	root.add_child(lens)
+	var ship: Node3D = _boss.ship
+	var inside := 0
+	var views := 0
+	for side in range(0, 360, 20):
+		for gap in [7.0, 10.0, 14.0]:
+			var ball: Vector3 = ship.to_global(Vector3.BACK.rotated(Vector3.UP, deg_to_rad(side)) * gap)
+			ball.y = _boss.arena.ground(ball) + 1.05
+			for turn in range(0, 360, 20):
+				lens.global_basis = Basis.from_euler(Vector3(-0.2, deg_to_rad(turn), 0.0))
+				lens.global_position = ball + lens.global_basis.z * 8.5
+				if not T.plant_active("--plant-inside"):
+					view.clear_view(lens, ball)
+				views += 1
+				inside += int(View.CHASSIS.grow(-0.05).has_point(ship.global_transform.orthonormalized().affine_inverse() * lens.global_position))
+	_t.check("the lens stays out of his hull", inside == 0, "%d of %d views inside" % [inside, views])
+	lens.free()
+
+
+func _wedge() -> void:
+	var view := root.get_visible_rect().size
+	var keep: Array = _game.presentation.vfx.edge.keep_off.call()
+	var bad := []
+	for step in 48:
+		for big in [1.0, 1.8]:
+			var wedge := EdgeFlash.notch_points(Vector2.from_angle(TAU * step / 48.0), view, big)
+			if not T.plant_active("--plant-old-wedge"):
+				wedge = EdgeFlash.step_clear(wedge, keep)
+			var box := Rect2(wedge[0], Vector2.ZERO).expand(wedge[1]).expand(wedge[2])
+			for rect: Rect2 in keep:
+				if box.intersects(rect):
+					bad.append(step * 7.5)
+			if not Rect2(Vector2.ZERO, view).encloses(box):
+				bad.append(-step * 7.5)
+	_t.check("the hit wedge leaves the panels free", keep.size() >= 3 and bad.is_empty(), "%d panels, bad angles %s" % [keep.size(), bad])
