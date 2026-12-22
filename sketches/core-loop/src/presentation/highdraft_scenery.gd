@@ -1317,7 +1317,7 @@ static func _build_deaf_needle(parent: Node3D, map, ground: Callable) -> void:
 	seam_mat.albedo_color = Color(0.95, 0.58, 0.18)
 	seam_mat.emission_enabled = true
 	seam_mat.emission = Color(1.0, 0.62, 0.18)
-	seam_mat.emission_energy_multiplier = 2.0
+	FlashGuard.set_emission(seam_mat, 1.0, 2.0)
 	seam_mat.roughness = 0.65
 	seam.material_override = seam_mat
 	seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1377,7 +1377,7 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	lmat.albedo_color = Color(1.0, 0.32, 0.14)
 	lmat.emission_enabled = true
 	lmat.emission = Color(1.0, 0.35, 0.12)
-	lmat.emission_energy_multiplier = 4.2
+	FlashGuard.set_emission(lmat, 1.0, 4.2)
 	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lamp.material_override = lmat
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1431,7 +1431,7 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	gmat.albedo_color = Color(1.0, 0.72, 0.32)
 	gmat.emission_enabled = true
 	gmat.emission = Color(1.0, 0.68, 0.22)
-	gmat.emission_energy_multiplier = 3.2
+	FlashGuard.set_emission(gmat, 1.0, 3.2)
 	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.material_override = gmat
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2352,8 +2352,8 @@ class Updater extends Node3D:
 			fx.step(delta, ball)
 		_secret_t += delta
 		if secret_lamp_mat != null:
-			var pulse := 1.0 if FlashGuard.on else (0.15 if fposmod(_secret_t, 1.1) > 0.42 else 1.0)
-			secret_lamp_mat.emission_energy_multiplier = 4.4 * pulse
+			var pulse := 0.15 if fposmod(_secret_t, 1.1) > 0.42 else 1.0
+			FlashGuard.set_emission(secret_lamp_mat, 0.85, 4.4 * pulse)
 		if shelter_hinge != null:
 			var gust := sin(_secret_t * 2.1) * 0.55 + sin(_secret_t * 5.3) * 0.22
 			var angle := clampf(gust, -0.05, 1.05)
