@@ -1,5 +1,6 @@
 extends Node
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
@@ -78,6 +79,7 @@ var _intro_tried := false
 var intro_hold := false
 var _intro_idle := 0.0
 var _ctx
+var _deck_job := -1
 var deck_antics: Array = []
 var _deck_pilots: Array = []
 var look_target := 1
@@ -118,7 +120,8 @@ void fragment() {
 const THUMP_DECAY := 0.11
 
 
-func setup(ctx) -> void:
+func setup(ctx, staged := false) -> void:
+	set_process(false)
 	name = "TitleStage"
 	_ctx = ctx
 	intro_hold = ctx.root != null and ctx.root.has_meta(&"intro_hold")
@@ -135,18 +138,53 @@ func setup(ctx) -> void:
 	stage.name = "SpillwayServiceDeck"
 	viewport.add_child(stage)
 	_build_lights()
-	_build_deck()
-	_build_motes()
-	_build_heroes()
-	_build_companion()
 	camera = Camera3D.new()
 	camera.name = "TitleCamera"
 	camera.fov = 48.0
 	camera.environment = _environment
 	stage.add_child(camera)
 	camera.current = true
+	var mask := camera.cull_mask
+	var cold: bool = staged and ctx.root.first_start()
+	if cold:
+		camera.cull_mask = 0
+		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
+		if warm != null:
+			warm.prepare_first_park()
+	if staged:
+		# Draw each addition behind the menu. A disabled viewport would
+		# defer every surface until the frame that reveals the full deck.
+		_configure_view()
+		camera.position = CAMERA_AT
+		camera.look_at(LOOK)
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	await _build_deck(staged)
+	if staged:
+		await get_tree().process_frame
+	_build_motes()
+	for row in PILOTS:
+		if staged:
+			await get_tree().process_frame
+		deck_antics.append(_build_shell(row))
+	if staged:
+		await get_tree().process_frame
+	_build_companion()
+	if staged:
+		await get_tree().process_frame
 	_build_sun()
+	if staged:
+		await get_tree().process_frame
 	cast_hero()
+	if cold:
+		await RenderingServer.frame_post_draw
+		# Surface compiles share Godot's worker queue. Let queued jobs
+		# start before the first draw that will wait for their results.
+		_deck_job = WorkerThreadPool.add_task(_queued)
+		while _deck_job >= 0 and not WorkerThreadPool.is_task_completed(_deck_job):
+			await get_tree().process_frame
+		_settle_deck()
+		camera.cull_mask = mask
+		await RenderingServer.frame_post_draw
 	_layer = CanvasLayer.new()
 	_layer.name = "TitleBackdrop"
 	_layer.layer = 4
@@ -169,6 +207,20 @@ func setup(ctx) -> void:
 	ctx.events.boss_arena_entered.connect(_boss_met)
 	GraphicsPreset.register_dressing_host(self)
 	show_flow(ctx.flow.state_name())
+
+
+func _exit_tree() -> void:
+	_settle_deck()
+
+
+func _settle_deck() -> void:
+	if _deck_job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_deck_job)
+		_deck_job = -1
+
+
+static func _queued() -> void:
+	pass
 
 
 func show_flow(state: String) -> void:
@@ -285,7 +337,7 @@ func set_camp_walk(on: bool) -> void:
 	show_flow(_flow_state)
 
 
-func _sync_dressing() -> void:
+func _configure_view() -> void:
 	var spec: Dictionary = GraphicsPreset.PRESETS[GraphicsPreset.current]
 	var low := GraphicsPreset.current == "low"
 	viewport.msaa_3d = spec.msaa
@@ -298,6 +350,11 @@ func _sync_dressing() -> void:
 	_sun.shadow_enabled = not low
 	_fill.light_energy = WorldLook.TITLE.fill
 	_resize()
+
+
+func _sync_dressing() -> void:
+	_configure_view()
+	var low := GraphicsPreset.current == "low"
 	if intro_playing():
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active and _layer.visible else SubViewport.UPDATE_DISABLED
 		return
@@ -343,7 +400,8 @@ func advance(delta: float) -> void:
 		_disc_ink.set_shader_parameter("swell", thump())
 	var live_ambience := not _reduced_motion()
 	if _lamp != null:
-		_lamp.light_energy = WorldLook.TITLE.lamp_energy * (1.0 + (0.24 * sin(_clock * 1.45) if live_ambience else 0.0))
+		var glow: float = WorldLook.TITLE.lamp_energy
+		_lamp.light_energy = FlashGuard.spike(glow, glow * (1.0 + (0.24 * sin(_clock * 1.45) if live_ambience else 0.0)))
 	if _crane != null:
 		_crane.rotation.y = _crane_yaw + (sin(_clock * 0.48) * 0.14 if live_ambience else 0.0)
 	_step_motes(live_ambience)
@@ -653,7 +711,7 @@ func _build_lights() -> void:
 	_environment.tonemap_exposure = WorldLook.TITLE.exposure
 	_environment.tonemap_agx_contrast = WorldLook.TITLE.contrast
 	_environment.adjustment_enabled = true
-	_environment.adjustment_saturation = 1.38
+	_environment.adjustment_saturation = WorldLook.TITLE.saturation
 	_environment.glow_intensity = WorldGrade.BASE.glow_intensity
 	_environment.glow_hdr_threshold = WorldGrade.BASE.glow_hdr_threshold
 	_environment.ssao_radius = 0.45
@@ -691,8 +749,10 @@ const DECK := [
 ]
 
 
-func _build_deck() -> void:
+func _build_deck(staged: bool) -> void:
 	for row in DECK:
+		if staged:
+			await get_tree().process_frame
 		var model := visual_scene(row[1])
 		if model == null:
 			warn_missing(row[1])
@@ -900,11 +960,6 @@ func _step_beacons(live: bool) -> void:
 		var tint := Color(1.0, 0.72, 0.32) if bool(d.amber) else Color(0.54, 0.94, 0.86)
 		multi.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * float(d.scale)), pos))
 		multi.set_instance_color(i, Color(tint, 0.55 * edge * open_w))
-
-
-func _build_heroes() -> void:
-	for row in PILOTS:
-		deck_antics.append(_build_shell(row))
 
 
 const PILOT_ALIASES := {"patch": "line_splicer"}

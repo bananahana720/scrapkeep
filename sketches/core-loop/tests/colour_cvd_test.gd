@@ -33,6 +33,11 @@ var _t := T.new("colour_cvd_test")
 
 
 func _initialize() -> void:
+	# Telegraph builds world bounds. The root enters the tree after initialization.
+	_check_colours.call_deferred()
+
+
+func _check_colours() -> void:
 	var palette: Dictionary = (Palette as GDScript).get_script_constant_map()
 	var facts := {}
 	for table in [Meanings.MEANINGS, Meanings.REWARD_RUNGS]:

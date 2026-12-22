@@ -41,16 +41,13 @@ func _run() -> void:
 	terrain.geometry_root(2).add_child(b)
 	a.setup(Gorge.new(), terrain.ground_callable(2), 14.0, 26.0)
 	b.setup(Gorge.new(), terrain.ground_callable(2), 14.0, 26.0)
-	var groups := {}
-	_collect(a, groups)
+	var info := {"untextured": 0, "pbr_std": 0, "pbr_ring": 0}
+	_collect_pbr(a, info)
 	_check(attributes_ok, "all solid surfaces retain authored attributes")
-	# Swap-wave 12-F retired AMBER 0.6 when barges moved to GLB recipes, and zip_shackle_ring.glb retired
-	# AMBER 1.2 (_hook_mat) on cable rings; five of the seven VARIANTS remain in use.
-	_check(groups.size() == 5, "five exact solid color/emission variants")
-	var shared := true
-	for ids in groups.values():
-		shared = shared and ids.size() == 1
-	_check(shared, "matching immutable solids share one resource per owner")
+	# All five launcher/contraption owner materials now use world-lit textured PBR (zero plain untextured solids).
+	_check(int(info["untextured"]) == 0, "zero plain untextured solid materials remain on contraptions")
+	_check(int(info["pbr_std"]) >= 4, "world-lit PBR textured StandardMaterial3D surfaces present on contraptions")
+	_check(int(info["pbr_ring"]) >= 1, "world-lit PBR launcher mouth ring shader with albedo_tex present")
 	_check(a._gauge_mat != b._gauge_mat and a._needle_mat != b._needle_mat, "owners have independent materials")
 	var fresh := Palette.solid(Palette.SAND)
 	var other := Palette.solid(Palette.SAND)
@@ -83,22 +80,21 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-func _collect(node: Node, groups: Dictionary) -> void:
+func _collect_pbr(node: Node, info: Dictionary) -> void:
 	if node is MeshInstance3D:
-		var mat: StandardMaterial3D = node.material_override
-		if mat != null and mat.albedo_texture == null and mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL:
-			var energy := mat.emission_energy_multiplier if mat.emission_enabled else 0.0
-			var key := -1
-			for i in VARIANTS.size():
-				if mat.albedo_color == VARIANTS[i][0] and is_equal_approx(energy, VARIANTS[i][1]):
-					key = i
-			attributes_ok = attributes_ok and key >= 0 and is_equal_approx(mat.roughness, 0.8) and mat.metallic == 0.0
-			attributes_ok = attributes_ok and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
-			if not groups.has(key):
-				groups[key] = {}
-			groups[key][mat.get_instance_id()] = true
+		var raw: Material = node.material_override
+		if raw is StandardMaterial3D:
+			var mat := raw as StandardMaterial3D
+			if mat.albedo_texture == null and mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL:
+				info["untextured"] = int(info["untextured"]) + 1
+			elif mat.albedo_texture != null and mat.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL:
+				info["pbr_std"] = int(info["pbr_std"]) + 1
+		elif raw is ShaderMaterial:
+			var smat := raw as ShaderMaterial
+			if smat.shader != null and smat.shader.resource_path.ends_with("guide_mouth_ring.gdshader") and smat.get_shader_parameter("albedo_tex") != null:
+				info["pbr_ring"] = int(info["pbr_ring"]) + 1
 	for child in node.get_children():
-		_collect(child, groups)
+		_collect_pbr(child, info)
 
 
 func _poses(node: Node) -> Array:
@@ -121,8 +117,12 @@ func _state(node: Node) -> Array:
 	# keeps its node but no mesh, so a mesh-less view is skipped.
 	if node is MeshInstance3D and node.mesh != null:
 		result.append(hash(node.mesh.get_faces()))
-		var mat: StandardMaterial3D = node.material_override
-		if mat == null:
+		var raw_mat: Material = node.material_override
+		var mat := raw_mat as StandardMaterial3D
+		if raw_mat is ShaderMaterial:
+			var smat := raw_mat as ShaderMaterial
+			result.append([smat.shader.resource_path if smat.shader != null else ""])
+		elif mat == null:
 			result.append(range(node.mesh.get_surface_count()).map(func(i): return node.get_surface_override_material(i)))
 		else:
 			result.append([mat.albedo_color, mat.roughness, mat.metallic, mat.emission_enabled, mat.emission,

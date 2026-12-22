@@ -5,7 +5,7 @@
  "time_of_day": "dawn",
  "spawn": {"at": [-150, -690], "heading_deg": 35},
  "atlas": {"origin": [0, 0], "heading_deg": 0},
- "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken"},
+ "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken", "river": {"foot": [0, 0, 581], "width_m": 84, "bend_m": 26, "rise_m": 147, "run_m": 122, "lift_mps": 38, "spill_mps": 19, "pickup_s": 20}},
  "arrives": {"kind": "land", "speed_cruise": 0.8, "from": "camp gate"},
  "play_rect": [-760, -780, 1520, 1540],
  "approach": {"to": "slag_bowl", "smoke": [1100, 2000], "far_card": {"at": [-820, 1300], "to": "park_flume", "size": [360, 130], "yaw_deg": 150}},
@@ -18,10 +18,10 @@
   {"id": "culvert_cable", "pip": 1, "to": "culvert_chasers", "via": [[-12, 566], [-46, 534], [-90, 486], [-99, 448], [-108, 412], [-134, 389], [-127, 322], [-100, 311], [-64, 281], [-16, 246], [-5, 200], [0, 150], [-10, 128], [-31, 60], [-54, -20], [-70, -44], [-90, -68]]},
   {"id": "outlet_cable", "pip": 2, "to": "outlet_brutes", "via": [[-10, 569], [-44, 536], [-88, 488], [-97, 450], [-106, 414], [-132, 391], [-146, 396]]},
   {"id": "ledge_cable", "pip": 3, "to": "ledge_lobbers", "via": [[-8, 572], [-42, 538], [-86, 490], [-95, 452], [-128, 458], [-163, 462]]},
-  {"id": "bench_cable", "pip": 4, "to": "dropship_winches", "via": [[10, 569], [48, 552], [100, 549], [150, 553], [172, 520], [184, 498]]},
+  {"id": "bench_cable", "pip": 4, "to": "dropship_winches", "via": [[10, 569], [48, 552], [100, 549], [150, 553], [172, 520], [184, 498], [181, 474]]},
   {"id": "powerhouse_cable", "pip": 5, "to": "powerhouse_trappers", "via": [[12, 566], [46, 548], [76, 540]]}
  ],
- "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.85, "beacon": [0, 575], "reach_m": 30, "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 528], "facing_deg": 0}, {"at": [0, 528], "facing_deg": 0}, {"at": [16, 528], "facing_deg": 0}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},
+ "landmark": {"id": "spillway_dam", "kind": "dam", "at": [0, 620], "size": [120, 120, 320], "yaw_deg": 180, "recipe": "landmark_dam", "budget": "hero_landmark", "sight_top": [0, 141, 640], "sight_share": 0.85, "beacon": [0, 575], "reach_m": 30, "warden": {"family": "reactor", "mounting": "dam_face", "anchor": [0, 22, 590], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-10, 0, 0], [10, 0, 0]], "harpoon_anchor": true}, "bay_dock": {"at": [0, 467], "facing_deg": 0}, "gate_slots": [{"at": [-16, 562], "facing_deg": 0, "one_way": true}, {"at": [0, 562], "facing_deg": 0, "one_way": true}, {"at": [16, 562], "facing_deg": 0, "one_way": true}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "dam_dedication_plaque"},
  "waymarks": ["drop_in", "domes_camp", "the_eye", "landmark"],
  "routes": [
   {"id": "shelf", "from": "drop_in", "to": "shelf_lip", "via": ["top_shelf_deck", "slickrock_domes"]},
@@ -230,11 +230,11 @@
   {"id": "powerhouse_boiler", "kind": "boiler_burst", "family": "industrial", "site": "powerhouse", "trigger": {"on": "warden_phase", "value": "chunk_2"}, "weight": 1.0, "telegraph": {"lead_s": 5.0, "form": "boiler_pressure", "on_bar": true}, "live_s": 8.0, "effect": {"hazard": "steam_cone", "hazard_m": [24, 10], "damage": 6.0, "swap": "powerhouse_roof_ramp"}, "route_change": {"closes": ["powerhouse_floor"], "opens": ["roof_ramp_line"]}, "hold_clear_m": 14.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_industrial", "land": "drop_spill_boiler"}}
  ],
  "home_rows": [
-  {"id": "culvert_chasers", "enemy": "chaser", "site": "west_wash", "landform": "arroyo", "advantage": "A chaser's lunge lane is a straight 11 m strip (chaser.gd:14), and the wash floor is the shelf's longest straight.", "counter": "Pump the wash wall: the lane lies on the floor, and dropping back off the wall lands a ram on the wind-up.", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 5, "pack": "run_down"}, "break": {"by": "ram", "hp": 60.0, "scrap": 12}, "stops_kind": true, "dormant": false},
-  {"id": "ledge_lobbers", "enemy": "lobber", "site": "lobber_ledge", "landform": "mesa_rim", "advantage": "From the west wall's ledge, a lobber leads every held line across the plunge pool and the west toe (75 m range, lobber.gd:12).", "counter": "Change line under the shell, or ride the ledge itself and slam them off it.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 4, "pack": "grounded"}, "break": {"by": "slam", "hp": 80.0, "scrap": 14}, "stops_kind": true, "dormant": false},
+  {"id": "culvert_chasers", "enemy": "chaser", "site": "west_wash", "landform": "arroyo", "advantage": "A chaser's lunge lane is a straight 11 m strip (chaser.gd:14), and the wash floor is the shelf's longest straight.", "counter": "Pump the wash wall: the lane lies on the floor, and dropping back off the wall lands a ram on the wind-up.", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 5, "pack": "run_down"}, "break": {"by": "ram", "hp": 60.0, "scrap": 12}, "stops_kind": true, "dormant": false, "post": {"at": [-95.0, -58.0], "yaw_deg": -163.2}},
+  {"id": "ledge_lobbers", "enemy": "lobber", "site": "lobber_ledge", "landform": "mesa_rim", "advantage": "From the west wall's ledge, a lobber leads every held line across the plunge pool and the west toe (75 m range, lobber.gd:12).", "counter": "Change line under the shell, or ride the ledge itself and slam them off it.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 4, "pack": "grounded"}, "break": {"by": "slam", "hp": 80.0, "scrap": 14}, "stops_kind": true, "dormant": false, "post": {"at": [-188, 456], "yaw_deg": 180}},
   {"id": "powerhouse_trappers", "enemy": "mag_trapper", "site": "powerhouse", "landform": "dam_face", "advantage": "The toe apron is flat and a ball off a drop arrives light; a pit there bends a light line toward the plunge pool.", "counter": "Grow past the pit's rating and roll straight through, or jump the disc and shatter it (mag_trapper.gd:6-9).", "reinforce": {"from_tier": 2, "every_s": 35.0, "max_alive": 3, "pack": "grounded"}, "break": {"by": "smash", "hp": 90.0, "scrap": 16}, "stops_kind": true, "dormant": false},
-  {"id": "outlet_brutes", "enemy": "plated_brute", "site": "spillway_tunnel", "landform": "spillway_tunnel", "advantage": "The tunnel puts every ball on one landing spot, and a brute's 6 m slam ring (plated_brute.gd:12) covers it.", "counter": "Take the flip bucket's launch over the ring and come down on the brute from above.", "reinforce": {"from_tier": 2, "every_s": 45.0, "max_alive": 2, "pack": "elite"}, "break": {"by": "damage", "hp": 140.0, "scrap": 20}, "stops_kind": true, "dormant": false},
-  {"id": "dropship_winches", "enemy": "winch_drone", "site": "east_bench_flats", "landform": "slickrock", "advantage": "The dropship's drones hover 5.5 m over bare bench rock (winch_drone.gd:13), out of ram reach, and winch a ball crossing to the canal lips toward the crew.", "counter": "Hold 19 m/s across the bench and the cable snaps (winch_drone.gd:20); the canal lips' grind carries that speed, and a jump snaps it too.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "elite"}, "break": {"by": "damage", "hp": 70.0, "scrap": 14}, "stops_kind": true, "dormant": true}
+  {"id": "outlet_brutes", "enemy": "plated_brute", "site": "spillway_tunnel", "landform": "spillway_tunnel", "advantage": "The tunnel puts every ball on one landing spot, and a brute's 6 m slam ring (plated_brute.gd:12) covers it.", "counter": "Take the flip bucket's launch over the ring and come down on the brute from above.", "reinforce": {"from_tier": 2, "every_s": 45.0, "max_alive": 2, "pack": "elite"}, "break": {"by": "damage", "hp": 140.0, "scrap": 20}, "stops_kind": true, "dormant": false, "post": {"at": [-146, 412], "yaw_deg": 180}},
+  {"id": "dropship_winches", "enemy": "winch_drone", "site": "east_bench_flats", "landform": "slickrock", "advantage": "The dropship's drones hover 5.5 m over bare bench rock (winch_drone.gd:13), out of ram reach, and winch a ball crossing to the canal lips toward the crew.", "counter": "Hold 19 m/s across the bench and the cable snaps (winch_drone.gd:20); the canal lips' grind carries that speed, and a jump snaps it too.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "elite"}, "break": {"by": "damage", "hp": 70.0, "scrap": 14}, "stops_kind": true, "dormant": true, "post": {"at": [181, 461], "yaw_deg": -90}}
  ],
  "contraption_rows": [
   {"id": "rim_zip", "kind": "cable", "site": "east_haul_road", "recipe": "gauge", "finish": "sluice", "from": [110, 53.2, 300], "to": [60, 19.5, 533], "radius": 4.0, "floor": 18.0},
@@ -280,6 +280,10 @@
   {"id": "east_haul_bench_lane", "points": [[8.0, 205.0], [38.0, 248.0], [82.0, 276.0], [132.0, 278.0], [176.0, 264.0], [206.0, 250.0]], "width_m": 5.8},
   {"id": "east_haul_drop_lane", "points": [[120.0, 285.0], [136.0, 338.0], [148.0, 398.0], [154.0, 458.0], [142.0, 515.0], [92.0, 545.0], [32.0, 560.0]], "width_m": 6.2}
  ],
+ "ring_rows": [
+  {"id": "ring_line", "kind": "line", "at": [19, 45], "heading_deg": -1.3},
+  {"id": "ring_repair", "kind": "repair", "at": [-95, 462.5], "heading_deg": 16}
+ ],
  "survival_rows": [
   {"id": "shelf_yard", "form": "yard", "at": [-260, -620]},
   {"id": "slot_yard", "form": "yard", "at": [120, 80]}
@@ -314,7 +318,7 @@
   {"id": "dam_slot_yard_shanty", "tier": 2, "at": [144.0, 105.67, 80.0], "size": [2.8, 2.4, 2.4], "yaw_deg": -90},
   {"id": "dam_slot_yard_tank", "tier": 3, "at": [96.0, 105.81, 80.0], "size": [2.6, 2.8, 2.6], "yaw_deg": 90},
   {"id": "dam_slot_yard_barricade", "tier": 2, "at": [120.0, 106.45, 58.0], "size": [3.2, 2.2, 0.9], "yaw_deg": 0},
-  {"id": "dam_altar_drums", "tier": 1, "at": [231.0, 96.69, 250.0], "size": [1.2, 1.1, 1.2], "yaw_deg": -90},
+  {"id": "dam_altar_drums", "tier": 1, "at": [234.0, 96.62, 250.0], "size": [1.2, 1.1, 1.2], "yaw_deg": -90},
   {"id": "dam_altar_barricade", "tier": 2, "at": [232.0, 97.18, 268.0], "size": [3.2, 2.2, 0.9], "yaw_deg": -125},
   {"id": "dam_apron_jersey", "tier": 3, "at": [-186.0, 1.3, 591.0], "size": [3.6, 2.6, 1.1], "yaw_deg": -100},
   {"id": "dam_apron_housing", "tier": 4, "at": [-167.0, 1.5, 597.0], "size": [3.0, 3.0, 3.0], "yaw_deg": -115},

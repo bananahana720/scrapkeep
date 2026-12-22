@@ -17,6 +17,7 @@ const ModelKit := preload("res://src/world/model_kit.gd")
 const YARD_KIT := "res://assets/models/world_one/bay_kit.glb"
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const PreviewStage := preload("res://src/ui/preview_stage.gd")
 
 
 const LOOP := 3.6
@@ -31,11 +32,19 @@ const NEAR_OFFSET := Vector3(0.46, 0.39, 1.83)
 const SHELL_PORTRAITS := {"remembered_cannon": Vector3(-1.65, 0.76, 3.45)}
 const NEAR_LOOK := Vector3(0.0, 0.19, 0.0)
 const NEAR_FOV := 33.0
-const FOLLOW_OFFSET := Vector3(-0.4, 1.0, 5.9)
-const FOLLOW_LOOK := Vector3(0.0, -0.2, 0.0)
-const FOLLOW_FOV := 44.0
+# A card showing less width over height than this steps the close view back, so the pilot's face and paws stay in it.
+const NEAR_SHAPE := 0.95
+const FOLLOW_OFFSET := Vector3(-0.4, 0.95, 7.3)
+const FOLLOW_LOOK := Vector3(0.0, 0.25, 0.0)
+# How far ahead of the ball each move lands, so the camera holds both.
+const LEAD := {"pylon_engineer": -0.4, "runner_gunner": 0.7, "demolitions_caster": 0.8, "tarn": 0.8, "tally": 0.4,
+	"remembered_cannon": 0.8}
+# How much of the ball's climb the camera takes, so the ground it acts on stays in frame. A swing on a cable is the
+# move itself, so the camera goes further up with it.
+const FOLLOW_CLIMB := 0.6
+const CLIMB := {"pylon_engineer": 0.85}
+const FOLLOW_FOV := 41.0
 const FOLLOW_RATE := 5.0
-const FLOOR := 6.0
 const WALL_X := -2.8
 const ANCHOR := Vector3(-2.45, 3.4, 0.0)
 const TETHER := 2.7
@@ -49,10 +58,14 @@ var clock := 0.0
 var ball: Node3D
 var paint_id := "":
 	set(value):
+		var changed := paint_id != value
 		paint_id = value
 		if _core != null:
+			var previous := variant
 			_sync_variant()
-			_paint_shell()
+			# A variant change already repaints the replacement shell.
+			if changed and previous == variant:
+				_paint_shell()
 var variant := "":
 	set(value):
 		if value == variant:
@@ -74,12 +87,17 @@ var _pod: Node3D
 var _pilot: Node3D
 var _props := {}
 var _locked := false
+var _sun: DirectionalLight3D
+var _stage: PreviewStage
 var _last := Vector3.ZERO
 var _heading := 0.0
 var _follow := Vector3.ZERO
 var _time := 0.0
 var _painter
 var _animator: AnimationPlayer
+var _hold_at := 0.0
+# How much of the picture's width the card is showing.
+var _window_w := 0.0
 var _focused := false
 var _watch := 0.0
 var last_focus_clip := ""
@@ -133,7 +151,10 @@ static func _has_shell(id: String) -> bool:
 	return HeroAssets.SHELLS.has(key)
 
 
-func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false) -> void:
+var _preparing := 0
+
+
+func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false, staged := false) -> void:
 	def = class_def
 	stretch = true
 	custom_minimum_size = size_hint
@@ -144,28 +165,63 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 	_viewport.msaa_3d = Viewport.MSAA_4X
 	_viewport.size = Vector2i(size_hint)
 	add_child(_viewport)
+	if staged:
+		set_process(false)
+		_preparing = 1
+		return
 	_build_stage(portrait)
 	if portrait and def != null and not SHELL_PORTRAITS.has(def.id):
 		_painter = HeroAssets.previewing()
 		_pod = Node3D.new()
 		_viewport.add_child(_pod)
 		_fit_pilot()
-		_camera.fov = 33.0
+		# A card narrower than it is tall keeps the pilot's whole width.
+		if size_hint.x < size_hint.y:
+			_camera.keep_aspect = Camera3D.KEEP_WIDTH
+		_camera.fov = 39.0 if size_hint.x < size_hint.y else 33.0
 		_camera.transform = Transform3D(Basis(), Vector3(-0.58, 0.39, -1.50)).looking_at(Vector3(0.0, 0.15, 0.0))
 		return
 	if def != null and _has_shell(def.id):
 		_build_shell()
-		_build_props()
-		clock = _rest_phase() * LOOP
-		_pose(_rest_phase() - 0.01)
-		_pose(_rest_phase())
-		_follow = ball.position
-		_frame(0.0)
+		_finish_preview()
+
+
+func prepared() -> bool:
+	return _preparing == 0
+
+
+func prepare_next() -> void:
+	match _preparing:
+		1:
+			_build_stage(false)
+			_preparing = 2
+		2:
+			_sync_variant()
+			_build_shell()
+			_preparing = 3
+		3:
+			_finish_preview()
+			_preparing = 0
+			set_process(true)
+
+
+func _finish_preview() -> void:
+	_build_props()
+	clock = _rest_phase() * LOOP
+	_pose(_rest_phase() - 0.01)
+	_pose(_rest_phase())
+	_follow = ball.position
+	_frame(0.0)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _painter != null:
 		_painter.free()
+
+
+# The card may show only the middle of the picture. The close view steps back until the whole ball is in it.
+func set_window(width: float) -> void:
+	_window_w = width
 
 
 func set_locked(value: bool) -> void:
@@ -216,11 +272,15 @@ func _build_stage(portrait: bool) -> void:
 	WorldGrade.menu(env, MENU_EXPOSURE)
 	_camera.environment = env
 	_viewport.add_child(_camera)
-	preview_lights(_viewport, tint, true)
+	var lights := preview_lights(_viewport, tint, true)
 	if portrait:
 		return
-	_mesh(_turntable_floor(), _mat(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.2), 0.0, 1.0, false), Vector3(0.0, -0.05, 0.0)).name = "TurntableFloor"
-	_mesh(_torus(FLOOR - 0.06, FLOOR + 0.02), _mat(tint, 1.0), Vector3.ZERO).name = "TurntableRim"
+	_sun = lights[0]
+	_stage = PreviewStage.new()
+	_viewport.add_child(_stage)
+	_viewport.transparent_bg = false
+	_stage.dress(env)
+	_stage.light(_sun)
 
 
 static func preview_lights(viewport: Node, tint: Color, rim_light: bool) -> Array:
@@ -353,6 +413,19 @@ func seat_pilot() -> String:
 	return PilotReactions.seat_idle(_animator, _pilot)
 
 
+# Plays one of the pilot's reactions up to its fullest beat, halfway, and stays there. A finished clip would fall back
+# to the rest pose, so the card steps it by hand.
+func react(clip: String) -> void:
+	if _pilot == null:
+		return
+	if _animator != null and _animator.has_animation(clip):
+		_animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_animator.play(clip)
+		_hold_at = _animator.get_animation(clip).length * 0.5
+		_animator.advance(_hold_at if _is_reduced_motion() else 0.0)
+	PilotReactions.drive_reaction(_pilot, clip, _shell_id(def.id))
+
+
 func focus_clip() -> String:
 	if _animator == null or _pilot == null or def == null or not _animator.has_animation(UNLOCK_CLIP) or not _unlock_due():
 		return ""
@@ -451,10 +524,17 @@ func _build_props() -> void:
 				call(builder)
 
 
+func _target(id: String, height: float) -> void:
+	var node := PreviewStage.target(_viewport, height)
+	node.visible = false
+	_props[id] = node
+
+
 func _build_sable_props() -> void:
-	var wall := _yard_piece("BayYardWall", Vector3(4.0, 6.0, 1.2), CraftPropMeshes.cracked_wall_slab(Vector3(4.0, 6.0, 1.2)), Palette.SANDSTONE)
-	wall.position = Vector3(WALL_X - 0.6, 3.0, 0.0)
-	wall.rotation.y = PI * 0.5
+	for i in 2:
+		_target("foe%d" % i, 1.15)
+	if _stage != null:
+		_stage.outcrop(Vector3(WALL_X - 0.9, 0.0, -0.4), Vector3(1.9, 4.6, 2.2))
 	_props["post"] = _yard_piece("BayPost", Vector3(0.48, 0.9, 0.48), CraftPropMeshes.bevel_prop_post(Vector3(0.48, 0.9, 0.48)), Palette.VERDIGRIS)
 	_prop("cap", _torus(0.26, 0.4), def.color, 1.8)
 	_prop("tether", _stick(0.05), Palette.SAND.darkened(0.3), 0.0, false)
@@ -466,8 +546,8 @@ func _build_sable_props() -> void:
 
 func _build_rivet_props() -> void:
 	for i in 3:
-		_props["dummy%d" % i] = _yard_piece("BayPin", Vector3(0.55, 1.2, 0.55), CraftPropMeshes.bay_pin_mesh(), Palette.RUST)
-		_prop("bolt%d" % i, _stick(0.07), def.color, 2.6)
+		_target("dummy%d" % i, 1.2)
+		_prop("bolt%d" % i, _stick(0.085), def.color.lightened(0.55), 2.6)
 		_prop("dust%d" % i, _puff(0.5), Palette.SANDSTONE, 0.0)
 	for i in 4:
 		_prop("chevron%d" % i, _chevron(), def.color, 1.6)
@@ -475,11 +555,11 @@ func _build_rivet_props() -> void:
 
 
 func _build_tarn_props() -> void:
-	_props["brawl_target"] = _yard_piece("BayPin", Vector3(0.72, 1.35, 0.72), CraftPropMeshes.bay_pin_mesh(), Palette.STEEL)
+	_target("brawl_target", 1.35)
 	for i in 2:
-		_props["scrap%d" % i] = _yard_piece("BayPin", Vector3(0.52, 1.05, 0.52), CraftPropMeshes.bay_pin_mesh(), Palette.COPPER)
+		_target("scrap%d" % i, 1.05)
 		_prop("slash%d" % i, _slash_arc(), def.color, 2.2)
-	_prop("claw_line", _stick(0.06), Palette.SAND.darkened(0.22), 0.0, false)
+	_prop("claw_line", _stick(0.09), Palette.STEEL, 0.0, false)
 	_prop("claw_head", _claw_head(), def.color, 1.4)
 	_prop("clamp_ring", _torus(0.72, 0.92), Palette.AMBER, 1.8)
 	_prop("rend_slam", _torus(0.95, 1.15), def.color, 2.0)
@@ -489,14 +569,17 @@ func _build_tarn_props() -> void:
 
 func _build_kest_props() -> void:
 	for i in 3:
+		_target("foe%d" % i, 1.1)
 		_prop("charge%d" % i, _orb(0.24), def.color, 2.0)
-		_prop("boom%d" % i, _burst(), def.color, 2.2)
+		_prop("boom%d" % i, _burst(), def.color.lightened(0.6), 2.6)
 	for i in 5:
 		_prop("smoke%d" % i, _puff(0.6), Palette.SAND.darkened(0.25), 0.0)
 	_prop("lane", _bevel_lane(Vector3(1.0, 0.06, 0.9)), def.color, 1.2)
 
 
 func _build_cannon_props() -> void:
+	for i in 2:
+		_target("foe%d" % i, 1.2)
 	_prop("lane", _bevel_lane(Vector3(1.0, 0.06, 1.1)), def.color, 1.2)
 	for i in 2:
 		_prop("split%d" % i, _bevel_lane(Vector3(1.0, 0.06, 0.5)), def.color, 1.0)
@@ -506,14 +589,22 @@ func _build_cannon_props() -> void:
 
 
 func _build_tally_props() -> void:
+	for i in 2:
+		_target("foe%d" % i, 1.15)
 	for i in 3:
 		_prop("plate%d" % i, _tally_card(Vector3(1.3, 0.14, 1.1)), Palette.COPPER, 0.0)
+		# A pale lip over a dark underside, and its own shadow on the sand, so the step stands off the ground.
+		var plate: MeshInstance3D = _props["plate%d" % i]
+		_rim(plate, Vector3(1.46, 0.09, 1.24), Vector3(0.0, -0.1, 0.0), Palette.CHARCOAL)
+		_rim(plate, Vector3(1.34, 0.045, 0.06), Vector3(0.0, 0.06, 0.57), Palette.LEDGER_CREAM)
+		_prop("shade%d" % i, _puff(0.62), Palette.CHARCOAL, 0.0)
 	_prop("surge", _torus(1.1, 1.25), Palette.AMBER, 1.8)
 	_prop("stamp", _torus(0.75, 0.92), Palette.COPPER, 1.2)
 	_prop("slam", _torus(0.9, 1.05), Palette.AMBER, 1.8)
 
 
 func _build_patch_props() -> void:
+	_target("foe0", 1.15)
 	for i in 2:
 		_props["splice_post%d" % i] = _yard_piece("BayPost", Vector3(0.5, 1.15, 0.5), CraftPropMeshes.bevel_prop_post(Vector3(0.5, 1.15, 0.5)), Palette.VERDIGRIS)
 		_prop("cable%d" % i, _stick(0.055), Palette.TURQUOISE, 1.6)
@@ -525,7 +616,13 @@ func _build_patch_props() -> void:
 
 
 func _process(delta: float) -> void:
-	if ball == null:
+	if not prepared():
+		return
+	if ball == null or _hold_at > 0.0:
+		if _hold_at > 0.0:
+			_animator.advance(clampf(_hold_at - _animator.current_animation_position, 0.0, delta))
+		if _pilot != null and is_instance_valid(_pilot):
+			PilotReactions.step_driver(_pilot, delta)
 		return
 	if freeze_idle_for_capture:
 		if _liveliness != null and is_instance_valid(_liveliness):
@@ -536,6 +633,8 @@ func _process(delta: float) -> void:
 		_frame(0.0)
 		return
 	_time += delta
+	if _sun != null:
+		_sun.shadow_enabled = playing()
 	_step_antic()
 	_step_liveliness(delta)
 	track_focus()
@@ -567,9 +666,14 @@ func _process(delta: float) -> void:
 
 func _frame(k: float) -> void:
 	var near: Vector3 = SHELL_PORTRAITS.get(def.id, NEAR_OFFSET)
-	var at := (ball.position + near).lerp(_follow + FOLLOW_OFFSET, k)
+	var ahead := Vector3(_follow.x + float(LEAD.get(def.id, 0.0)), 1.0 + (_follow.y - 1.0) * float(CLIMB.get(def.id, FOLLOW_CLIMB)), _follow.z)
+	# A card wider than it is tall holds the move from closer in, so the pilot reads larger.
+	var reach := clampf(float(_viewport.size.y) / maxf(1.0, _viewport.size.x), 0.8, 1.0)
+	var shown := _window_w if _window_w > 0.0 else float(_viewport.size.x)
+	var back := 1.0 if shown >= _viewport.size.x else clampf(NEAR_SHAPE * _viewport.size.y / maxf(1.0, shown), 1.0, 1.45)
+	var at := (ball.position + near * back).lerp(ahead + FOLLOW_OFFSET * reach, k)
 	_camera.fov = lerpf(NEAR_FOV, FOLLOW_FOV, k)
-	_camera.transform = Transform3D(Basis.looking_at((ball.position + NEAR_LOOK).lerp(_follow + FOLLOW_LOOK, k) - at), at)
+	_camera.transform = Transform3D(Basis.looking_at((ball.position + NEAR_LOOK).lerp(ahead + FOLLOW_LOOK, k) - at), at)
 	if look_weight > 0.001:
 		var centre := ball.position + Vector3(0.0, 0.3, 0.0)
 		var dir := Vector3(sin(_look.yaw) * cos(_look.pitch), sin(_look.pitch), cos(_look.yaw) * cos(_look.pitch))
@@ -657,7 +761,22 @@ func _pose(t: float) -> void:
 	_roll()
 
 
+# A target standing at home until the beat hit_at, then thrown along fling, back again before the loop ends.
+func _knock(id: String, home: Vector3, t: float, hit_at: float, fling: Vector3) -> void:
+	var since := t - hit_at
+	if since < 0.0:
+		_show(id, home, Vector3.ONE, 1.0, Vector3(0.0, -PI * 0.5, 0.0))
+	elif since < 0.3:
+		var f := since / 0.3
+		_show(id, home + Vector3(fling.x * f, fling.y * 4.0 * f * (1.0 - f), fling.z * f), Vector3.ONE, 1.0,
+			Vector3(f * 7.0, f * 5.0 - PI * 0.5, f * 3.0 * signf(fling.z)))
+	elif t > 0.88:
+		_show(id, home, Vector3.ONE * maxf(_span(t, 0.88, 0.97), 0.01), 1.0, Vector3(0.0, -PI * 0.5, 0.0))
+
+
 func _sable(t: float) -> void:
+	_knock("foe0", Vector3(-0.6, 0.58, -1.3), t, 0.45, Vector3(2.6, 2.4, -1.4))
+	_knock("foe1", Vector3(0.5, 0.58, 1.3), t, 0.5, Vector3(2.8, 2.8, 1.2))
 	var start := Vector3(3.6, 1.0, 0.6)
 	var land := Vector3(4.2, 1.0, 0.9)
 	var plant := _span(t, 0.18, 0.24)
@@ -666,7 +785,7 @@ func _sable(t: float) -> void:
 		_show("cap", ANCHOR + Vector3(0.35 * plant, 0.0, 0.0), Vector3.ONE * (1.0 + (0.0 if reduced_motion else 0.25 * sin(t * 40.0))), 1.0, Vector3(0.0, 0.0, PI * 0.5))
 	var burst := _span(t, 0.2, 0.34)
 	if burst > 0.0 and burst < 1.0:
-		_show("discharge", ANCHOR + Vector3(0.1, 0.0, 0.0), Vector3.ONE * lerpf(0.5, 4.0, burst), 1.0 - burst, Vector3(0.0, 0.0, PI * 0.5))
+		_show("discharge", ANCHOR + Vector3(0.1, 0.0, 0.0), Vector3.ONE * lerpf(0.5, 2.6, burst), 1.0 - burst, Vector3(PI * 0.5, 0.0, 0.0))
 		for i in 3:
 			var drift := Vector3(0.5 + 0.4 * i, (float(i) - 1.0) * 0.8, (float(i) - 1.0) * 0.6) * burst * 1.6
 			_show("dust%d" % i, ANCHOR + drift, Vector3.ONE * lerpf(0.4, 1.3, burst), 0.7 * (1.0 - burst))
@@ -704,16 +823,8 @@ func _rivet(t: float) -> void:
 			_line("bolt%d" % i, muzzle + Vector3(6.0 * f, 0.0, 0.0), muzzle + Vector3(6.0 * f + 1.3, 0.0, 0.0))
 	for i in 3:
 		var home: Vector3 = dummies[i]
-		var since := t - lerpf(0.1, 0.5, sqrt(_span(home.x, start.x, stop.x)))
-		if since < 0.0:
-			_show("dummy%d" % i, home)
-		elif since < 0.3:
-			var f := since / 0.3
-			var side := 1.0 if i % 2 == 0 else -1.0
-			_show("dummy%d" % i, home + Vector3(2.4 * f, 3.2 * 4.0 * f * (1.0 - f), side * 2.0 * f), Vector3.ONE,
-				1.0, Vector3(f * 7.0, f * 5.0, f * 3.0 * side))
-		elif t > 0.86:
-			_show("dummy%d" % i, home, Vector3.ONE * maxf(_span(t, 0.86, 0.96), 0.01))
+		_knock("dummy%d" % i, home, t, lerpf(0.1, 0.5, sqrt(_span(home.x, start.x, stop.x))),
+			Vector3(2.4, 3.2, 2.0 if i % 2 == 0 else -2.0))
 	if t >= 0.1 and t < 0.55:
 		for i in 4:
 			_show("chevron%d" % i, ball.position - Vector3(1.1 + 0.8 * i, 0.9, 0.0), Vector3.ONE * (1.0 - 0.15 * i), 1.0 - 0.22 * i)
@@ -733,8 +844,9 @@ func _kest(t: float) -> void:
 	var blinked := Vector3(0.1, 1.0, 1.0)
 	var apex := Vector3(1.2, 5.6, 0.6)
 	var land := Vector3(-2.6, 1.0, 1.2)
-	var spots := [Vector3(0.4, 0.24, -0.2), Vector3(1.8, 0.24, -0.2), Vector3(3.2, 0.24, -0.2)]
+	var spots := [Vector3(-1.5, 0.24, -0.2), Vector3(-0.3, 0.24, -0.2), Vector3(0.9, 0.24, -0.2)]
 	for i in 3:
+		_knock("foe%d" % i, Vector3(spots[i].x, 0.55, -1.1), t, 0.57 + 0.05 * i, Vector3(0.6 + 0.5 * i, 2.6, -1.6))
 		var thrown := _span(t, 0.03 + 0.07 * i, 0.1 + 0.07 * i)
 		var fired := _span(t, 0.56 + 0.05 * i, 0.68 + 0.05 * i)
 		if thrown > 0.0 and fired <= 0.0:
@@ -791,6 +903,8 @@ func _cannon(t: float) -> void:
 		ball.position = landing
 	else:
 		ball.position = landing.lerp(start, _span(t, 0.96, 1.0))
+	for i in 2:
+		_knock("foe%d" % i, Vector3(-1.2 + 1.1 * i, 0.6, 0.4), t, 0.23 + 0.03 * i, Vector3(3.0, 2.2, 1.6 if i == 0 else -1.6))
 	if t > 0.05 and t < 0.5:
 		var length := 7.0 * _span(t, 0.05, 0.2)
 		_show("lane", start + Vector3(length * 0.5, -0.95, 0.0), Vector3(maxf(length, 0.01), 1.0, 1.0), 0.6)
@@ -819,8 +933,9 @@ func _tally(t: float) -> void:
 		var stroke := _span(t, 0.04 + 0.1 * i, 0.08 + 0.1 * i)
 		if stroke > 0.0 and t < 0.8:
 			var top: Vector3 = tops[i]
-			_show("plate%d" % i, top - Vector3(0.0, 0.07, 0.0), Vector3(1.0, maxf(_ease_out(stroke), 0.01), 1.0),
-				1.0 - _span(t, 0.7, 0.8))
+			var fade := 1.0 - _span(t, 0.7, 0.8)
+			_show("plate%d" % i, top - Vector3(0.0, 0.07, 0.0), Vector3(1.0, maxf(_ease_out(stroke), 0.01), 1.0), fade)
+			_show("shade%d" % i, Vector3(top.x, 0.02, top.z), Vector3(1.2, 0.04, 1.0) * _ease_out(stroke), 0.45 * fade)
 	var standing := start
 	for i in 3:
 		var hop := _span(t, 0.08 + 0.1 * i, 0.14 + 0.1 * i)
@@ -835,6 +950,9 @@ func _tally(t: float) -> void:
 		ball.position = slam + Vector3(0.0, 0.5 * sin(_span(t, 0.72, 0.82) * PI), 0.0)
 	else:
 		ball.position = slam.lerp(start, _span(t, 0.82, 1.0))
+	for i in 2:
+		var side := 1.0 if i == 0 else -1.0
+		_knock("foe%d" % i, slam + Vector3(0.9, -0.42, side * 1.2), t, 0.73, Vector3(1.8, 2.6, side * 1.6))
 	var surge := _span(t, 0.4, 0.6)
 	if surge > 0.0 and surge < 1.0:
 		_pod.rotation.y += TAU * 2.0 * _ease_in(surge)
@@ -846,10 +964,10 @@ func _tally(t: float) -> void:
 
 
 func _tarn(t: float) -> void:
-	var start := Vector3(-3.8, 1.0, 0.4)
-	var engage := Vector3(0.2, 1.0, 0.3)
-	var target_home := Vector3(1.5, 0.68, 0.3)
-	var scraps := [Vector3(0.9, 0.52, -0.85), Vector3(1.1, 0.52, 1.35)]
+	var start := Vector3(-3.0, 1.0, 0.4)
+	var engage := Vector3(-0.3, 1.0, 0.3)
+	var target_home := Vector3(1.0, 0.68, 0.3)
+	var scraps := [Vector3(0.4, 0.52, -0.85), Vector3(0.6, 0.52, 1.35)]
 	if t < 0.22:
 		ball.position = start
 		var cast := _ease_out(_span(t, 0.04, 0.22))
@@ -921,6 +1039,7 @@ func _patch(t: float) -> void:
 	var post_a := Vector3(-2.6, 0.58, -0.35)
 	var junction_at := Vector3(0.0, 0.34, 0.15)
 	var post_b := Vector3(2.7, 0.58, -0.25)
+	_knock("foe0", junction_at + Vector3(0.75, 0.24, -0.55), t, 0.30, Vector3(2.3, 2.1, -1.2))
 	var start := Vector3(-3.3, 1.0, 0.65)
 	var mid := Vector3(-0.35, 1.0, 0.65)
 	var far := Vector3(2.4, 1.0, 0.65)
@@ -987,6 +1106,8 @@ func _show(id: String, at: Vector3, scale_by := Vector3.ONE, alpha := 1.0, spin 
 	prop.scale = scale_by
 	if prop is MeshInstance3D:
 		(prop.material_override as StandardMaterial3D).albedo_color.a = alpha
+		for part in prop.get_children():
+			(part.material_override as StandardMaterial3D).albedo_color.a = alpha
 
 
 func _line(id: String, a: Vector3, b: Vector3) -> void:
@@ -1025,6 +1146,17 @@ func _prop(id: String, mesh: Mesh, color: Color, emit: float, fade := true) -> v
 	prop.name = id
 	prop.visible = false
 	_props[id] = prop
+
+
+# A slab fixed to a prop: it moves, grows and fades with it.
+func _rim(prop: MeshInstance3D, size: Vector3, at: Vector3, color: Color) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_box(st, Vector3.ZERO, size, 0.015, 0.8)
+	st.generate_tangents()
+	var part := _mesh(st.commit(), _mat(color, 0.0), at)
+	_viewport.remove_child(part)
+	prop.add_child(part)
 
 
 func _mesh(mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:
@@ -1067,15 +1199,6 @@ static func _torus(inner: float, outer: float) -> ArrayMesh:
 		var a := TAU * float(i) / float(segs)
 		var xf := Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * mid, 0.0, sin(a) * mid))
 		CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(thickness, h, seg_len), minf(0.018, h * 0.3), 0.8, xf)
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _turntable_floor() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, FLOOR, FLOOR * 0.992, 0.12, 32, 0.03, 0.25)
-	CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.04, 0.0), FLOOR * 0.95, FLOOR * 0.94, 0.04, 32, 0.012, 0.35)
 	st.generate_tangents()
 	return st.commit()
 
@@ -1213,3 +1336,25 @@ static func _ease_out(f: float) -> float:
 
 static func _ease_in(f: float) -> float:
 	return f * f
+
+
+# A fixed seated pose for the build-time portrait. No idle joke or move can take the pilot out of frame.
+func pose_for_portrait() -> bool:
+	if _pilot == null or _shell_rec.is_empty():
+		return false
+	process_mode = Node.PROCESS_MODE_DISABLED
+	for prop in _props.values():
+		prop.hide()
+	seat_pilot()
+	if _animator != null:
+		_animator.advance(0.0)
+	_pod.rotation.y = PI
+	var centre := ball.position + Vector3.UP * 0.12
+	var eye := ball.position + Vector3(0.12, 0.35, 2.84)
+	_camera.transform = Transform3D(Basis.looking_at(centre - eye), eye)
+	_camera.fov = NEAR_FOV
+	return true
+
+
+func portrait_image() -> Image:
+	return _viewport.get_texture().get_image()

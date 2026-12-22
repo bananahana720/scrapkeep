@@ -141,6 +141,7 @@ func enter_world(world_index: int, set_id := "") -> void:
 func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	_ctx = ctx
 	var next_world: int = ctx.stages.world_of(stage)
+	preload("res://src/presentation/smoke_column.gd").enter_stage(ctx, stage)
 	if is_instance_valid(_shallows):
 		_shallows.clear()
 	_shallows = null
@@ -357,6 +358,22 @@ func _sync() -> void:
 
 
 var _wfx_accum := 0.0
+
+
+func prepare_view() -> void:
+	_follow()
+	_rank()
+	# Paused emitters otherwise submit their first particles only after
+	# control. Advance the active visual effects by one render tick.
+	for p in ambient + overlay:
+		if p.emitting and p.is_visible_in_tree():
+			p.request_particles_process(1.0 / 60.0)
+	for ref in Anchor.live:
+		var anchor = ref.get_ref()
+		if is_instance_valid(anchor) and anchor.is_visible_in_tree():
+			for p in anchor.emitters:
+				if p.emitting:
+					p.request_particles_process(1.0 / 60.0)
 
 
 func _process(delta: float) -> void:

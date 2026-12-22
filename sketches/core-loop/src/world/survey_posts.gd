@@ -36,7 +36,6 @@ var _rng := RandomNumberGenerator.new()
 func setup(context) -> void:
 	ctx = context
 	name = "SurveyPosts"
-	ctx.events.stage_entered.connect(func(stage: int, _retry: bool): _build(stage))
 	ctx.events.stage_content_cleared.connect(func(_reason: String): _clear())
 	set_physics_process(false)
 
@@ -111,7 +110,7 @@ func _on() -> bool:
 	return tuning != null and tuning.option("posts") == "on" and not ctx.calm
 
 
-func _build(stage: int) -> void:
+func build(stage: int, reserved: Array) -> void:
 	_clear()
 	if not _on():
 		return
@@ -122,11 +121,7 @@ func _build(stage: int) -> void:
 	_rng.seed = hash([ctx.rng.seed, ctx.run.run_seed, stage, "survey_posts"])
 	var ground := func(x: float, z: float) -> float: return ctx.terrain.height(x, z)
 	var clear := keep_clear(map)
-	var approach = load("res://src/world/bowl_approach.gd")
-	if approach.on(ctx):
-		var planned: Dictionary = approach.plan_for(map, ground)
-		if not planned.is_empty():
-			clear.append_array(approach.taken(planned))
+	clear.append_array(reserved)
 	for row in rows(trail["points"], float(trail["spacing_m"]), trail.get("gaps", []), clear, ground, _rng.seed):
 		var nodes := []
 		var yaw: float = atan2(row["heading"].x, row["heading"].y)

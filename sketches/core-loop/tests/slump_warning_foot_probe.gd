@@ -26,7 +26,7 @@ func _warning(state: Dictionary) -> void:
 	var park: Dictionary = game.world.event_families.natural._original_map.park
 	var row: Dictionary = park.event_rows.filter(func(r): return r.id == "tailings_slump")[0]
 	var width := float(Kinds.world_row(row.telegraph.form).crack_width_m)
-	var bench: Dictionary = park.park_rows.filter(func(r): return r.id == "pit_bench_2")[0]
+	var bench: Dictionary = park.park_rows.filter(func(r): return r.id == "pit_floor")[0]
 	var foot := float(bench.at[0]) + float(bench.size[2]) * 0.5 - ParkTerrain.STEP * 0.5
 	print("SLUMP_CRACK_BOUNDS low=%s high=%s; original foot x=%s y=%s; width=%s" % [low, high, foot, low_tread, width])
 	t.check("crawling crack intersects original bench face foot band %s" % band, low.x <= foot + width and high.x >= foot - width, str([low, high]))

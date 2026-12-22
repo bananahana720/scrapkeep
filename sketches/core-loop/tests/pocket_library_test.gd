@@ -254,9 +254,9 @@ func _unchanged() -> void:
 	t.eq("unassigned wash_camp keeps its named part and starter rewards", s.rule, want)
 	t.eq("unassigned wash_camp pays its named part as at c81cec4", acts.pay_table(s), {"named": "hot_rivets", "rarities": ["common"]})
 	t.check("unassigned wash_camp footprint equals c81cec4", s.footprint == Vector3(32, 8, 32) and s.fog._size == Vector3(32, 8, 32))
-	t.check("unassigned wash_camp state and view equal c81cec4", s.interior.is_empty() and s.difficulty == 1.0 and not s.started and not s.done and not s.failed and s.view.word.text == "Camp" and s.hazards.size() == 1 and s.pack.is_empty())
+	t.check("unassigned wash_camp keeps its initial state and shows Outpost", s.interior.is_empty() and s.difficulty == 1.0 and not s.started and not s.done and not s.failed and s.view.word.text == "Outpost" and s.hazards.size() == 1 and s.pack.is_empty())
 	t.eq("unassigned camp location equals c81cec4", s.global_position, game.ctx.terrain.drop_point(-150, -300, 0))
-	print("unchanged-site c81cec4 wash_camp: ring=8; difficulty=1; pack=chaser/chaser/chaser; footprint=32x8x32; tell=Camp; pay=180/named hot_rivets; at=(-150,-300); unstarted, unfinished, no enemies")
+	print("unassigned wash_camp: ring=8; difficulty=1; pack=chaser/chaser/chaser; footprint=32x8x32; tell=Outpost; pay=180/named hot_rivets; at=(-150,-300); unstarted, unfinished, no enemies")
 	acts.clear()
 	await physics_frame
 	game.ctx.terrain.maps[index] = previous

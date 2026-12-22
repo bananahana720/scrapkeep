@@ -22,8 +22,8 @@
       8294,
       2488
      ],
-     "radius": 5.376,
-     "height": 5.716
+     "radius": 5.368,
+     "height": 5.595
     },
     "b": {
      "lod": [
@@ -36,8 +36,8 @@
       8760,
       2628
      ],
-     "radius": 5.32,
-     "height": 5.679
+     "radius": 5.309,
+     "height": 5.558
     }
    }
   },
@@ -93,12 +93,12 @@
       "res://assets/models/park/props/dam/mixer_wreck_a_lod2.glb"
      ],
      "tris": [
-      12740,
-      6370,
-      1904
+      12784,
+      6392,
+      1910
      ],
-     "radius": 5.766,
-     "height": 5.891
+     "radius": 5.61,
+     "height": 5.855
     },
     "b": {
      "lod": [
@@ -107,12 +107,12 @@
       "res://assets/models/park/props/dam/mixer_wreck_b_lod2.glb"
      ],
      "tris": [
-      17204,
-      8596,
-      2548
+      17248,
+      8618,
+      2555
      ],
-     "radius": 5.81,
-     "height": 5.901
+     "radius": 5.824,
+     "height": 5.865
     },
     "c": {
      "lod": [
@@ -121,12 +121,12 @@
       "res://assets/models/park/props/dam/mixer_wreck_c_lod2.glb"
      ],
      "tris": [
-      14564,
-      7280,
-      2168
+      14608,
+      7302,
+      2174
      ],
-     "radius": 6.33,
-     "height": 5.891
+     "radius": 6.175,
+     "height": 5.855
     }
    }
   },
@@ -282,12 +282,12 @@
       "res://assets/models/park/props/dam/lunch_pail_a_lod2.glb"
      ],
      "tris": [
-      1012,
-      506,
-      151
+      1380,
+      690,
+      197
      ],
-     "radius": 1.333,
-     "height": 1.184
+     "radius": 1.479,
+     "height": 1.182
     },
     "b": {
      "lod": [
@@ -296,12 +296,12 @@
       "res://assets/models/park/props/dam/lunch_pail_b_lod2.glb"
      ],
      "tris": [
-      1192,
-      591,
-      172
+      1296,
+      647,
+      187
      ],
-     "radius": 1.473,
-     "height": 0.901
+     "radius": 1.614,
+     "height": 0.95
     },
     "c": {
      "lod": [
@@ -310,12 +310,12 @@
       "res://assets/models/park/props/dam/lunch_pail_c_lod2.glb"
      ],
      "tris": [
-      1988,
-      986,
-      280
+      1620,
+      810,
+      231
      ],
-     "radius": 1.993,
-     "height": 1.174
+     "radius": 1.542,
+     "height": 1.171
     }
    }
   },

@@ -451,6 +451,7 @@ func setup(ctx_ref) -> void:
 	effects = Effects.new()
 	ctx.root.add_child(effects)
 	effects.setup()
+	effects.watch_ball(func(): return ctx.player.shown_position() if ctx.player != null else Vector3.DOWN * 100000.0)
 	bolts = Bolts.new()
 	ctx.root.add_child(bolts)
 	bolts.setup()
@@ -461,6 +462,12 @@ func setup(ctx_ref) -> void:
 		if _last_flight_breaks_props:
 			_last_flight_breaks_props = false
 			ctx.break_props(at, _last_flight_break_radius, _last_flight_weapon)
+	bolts.on_world_hit = func(bolt: Dictionary, collider: Object, at: Vector3, _normal: Vector3):
+		if ctx != null and ctx.destructibles != null and is_instance_valid(ctx.destructibles) \
+				and collider is Node and (collider as Node).has_meta("destructible_id") \
+				and ctx.destructibles.has_method("on_damage"):
+			ctx.destructibles.on_damage(at, float(bolt.get("radius", 0.4)) + 0.6, float(bolt.get("damage", 0.0)),
+				String(bolt.get("weapon", "damage")), bolt.get("dir", Vector3.FORWARD))
 	bolts.on_bounce = _on_bolt_bounce
 	bolts.on_flight = _on_bolt_flight
 	sticky = Sticky.new()
@@ -5169,6 +5176,9 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 		effects.ring(at, radius, Palette.AMBER)
 	else:
 		effects.ring(at, radius, ClassDef.KEST_COLOR)
+	# An item's borrowed spark stays light.
+	if charge_src != "item_proc":
+		effects.blast(at, radius)
 	ctx.break_props(at, radius, "sticky")
 	ctx.events.sticky_detonated.emit(at, charge["crit"])
 	if charge_src != "item_proc" and _synergy_live("pack_relay"):
@@ -5757,8 +5767,6 @@ func _spec_for(kind: String) -> Dictionary:
 					w.merge(map.warden_spec(), true)
 					w["reach"] = map.reach_m
 					w["park_landmark"] = true
-					if ctx.flow.gate != null and ctx.flow.gate.has_gate():
-						w["posture_gate"] = Callable(ctx.flow.gate, "locked")
 			return w
 		"miniboss":
 			return {"plating": float(roundi(MINIBOSS_PLATING_SCALE * warden_spec(stage)["plating"]))}

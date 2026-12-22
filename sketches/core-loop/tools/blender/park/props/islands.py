@@ -143,11 +143,12 @@ def lookout_hut(p, v, rng):
     p.box((0.9, 0.1, 0.7), (-1.55, -D / 2 - 0.35, z0 + 1.1), TIMBER_D, rot=(0, 0.04, 0.04))
     for k in range(4):
         p.box((0.6 - 0.1 * (k % 2), 0.02, 0.05), (-1.55, -D / 2 - 0.42, z0 + 1.28 - k * 0.14), C["canvas"], style="flat")
-    p.beam((-1.95, -D / 2 - 0.35, z0), (-1.95, -D / 2 - 0.35, z0 + 0.8), 0.1, TIMBER_D)
-    p.beam((-1.15, -D / 2 - 0.35, z0), (-1.15, -D / 2 - 0.35, z0 + 0.8), 0.1, TIMBER_D)
+    p.beam((-1.95, -D / 2 - 0.35, z0), (-1.95, -D / 2 - 0.35, z0 + 1.08), 0.1, TIMBER_D)
+    p.beam((-1.15, -D / 2 - 0.35, z0), (-1.15, -D / 2 - 0.35, z0 + 1.08), 0.1, TIMBER_D)
     top = z0 + ch
     rise, half, rows = 1.2, 2.05, 8
     theta = math.atan2(rise, half)
+    nx_n, nz_n = math.sin(theta), math.cos(theta)
     for s in (-1, 1):
         for r in range(rows):
             t = (r + 0.5) / rows
@@ -156,20 +157,23 @@ def lookout_hut(p, v, rng):
             if v == "c" and (s == 1 or r >= 4):
                 continue
             segs = 3
+            sh_lift = 0.026 * (r % 2)
             for j in range(segs):
                 x = -W / 2 - 0.25 + (j + 0.5) * (W + 0.5) / segs
-                p.box(((W + 0.5) / segs + 0.02, 0.62, 0.08), (x, s * half * (1 - t) * 0.98, top + 0.12 + rise * t),
+                off = sh_lift + 0.022 * (j % 2)
+                p.box(((W + 0.5) / segs + 0.02, 0.62, 0.08),
+                      (x, s * (half * (1 - t) * 0.98 + nx_n * off), top - 0.26 + rise * t + nz_n * off),
                       tint(C["timber_grey"] if (r + j) % 3 else TIMBER_D, rng, 0.07),
-                      rot=(-s * theta, 0, 0), jit=0.005)
+                      rot=(-s * (theta + 0.045), 0, 0), jit=0.005)
     for x in (-1.7, -0.6, 0.6, 1.7):
         for s in (-1, 1):
             if v == "c" and s == 1:
                 continue
-            p.beam((x, s * half, top + 0.05), (x, 0, top + rise + 0.12), 0.12, TIMBER_D, h=0.1)
+            p.beam((x, s * half, top - 0.28), (x, 0, top + rise - 0.24), 0.12, TIMBER_D, h=0.1)
     if v != "c":
-        p.beam((-W / 2 - 0.3, 0, top + rise + 0.1), (W / 2 + 0.3, 0, top + rise + 0.1), 0.2, TIMBER_D)
+        p.beam((-W / 2 - 0.3, 0, top + rise - 0.24), (W / 2 + 0.3, 0, top + rise - 0.24), 0.2, TIMBER_D)
     if v == "b":
-        p.ico(0.8, (0.6, 0.9, top + 0.5), C["canvas_dark"], scale=(1.6, 1.1, 0.25), rot=(0.4, 0, 0.1))
+        p.ico(0.8, (0.6, 0.9, top + 0.16), C["canvas_dark"], scale=(1.6, 1.1, 0.25), rot=(0.4, 0, 0.1))
         rock(p, (3.0, 1.0, 0.3), 0.55, SLICK_D, rng, 0.6)
     if v == "c":
         for k in range(6):
@@ -549,42 +553,69 @@ def grass_tufts(p, v, rng):
 @K.kind("patch_bolt", tags=["crew", "ground"],
         story="A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons.", variants="abc")
 def patch_bolt(p, v, rng):
-    rock(p, (0, 0, 0.08), 0.75, SLICK, rng, 0.25, sub=1)
-    zr = 0.2
+    # Layered angular sandstone work slab seated firmly into z=0
+    p.cyl(0.76, 0.20, (0, 0, 0.10), SLICK, segs=9, r2=0.66, style="hard", jit=0.04)
+    p.box((0.68, 0.48, 0.14), (-0.34, 0.22, 0.07), SLICK_D, rot=(0.03, -0.02, 0.4), style="hard")
+    p.box((0.36, 0.26, 0.10), (0.58, -0.32, 0.05), SAND_D, rot=(0, 0.04, -0.5), style="hard")
+    zr = 0.20
     if v != "c":
         p.cyl(0.17, 0.75, (-0.15, 0.05, zr + 0.17), PATCH_A, segs=10, rot=(0, math.pi / 2, 0.2), style="round")
         p.cyl(0.06, 0.78, (-0.15, 0.05, zr + 0.17), TIMBER, segs=6, rot=(0, math.pi / 2, 0.2), style="round")
         p.box((0.7, 0.55, 0.025), (0.45, -0.1, zr + 0.015), PATCH_B if v == "a" else PATCH_C, rot=(0, 0, 0.3), style="soft", jit=0.01)
     if v == "b":
         blob(p, 0.3, (0.1, 0.4, zr + 0.07), PATCH_C, scale=(1.5, 1.2, 0.3), style="soft")
-    p.cyl(0.17, 0.12, (0.4, 0.35, zr + 0.06), C["iron_light"], segs=10, style="hard")
-    p.cyl(0.19, 0.04, (0.7, 0.45, zr + 0.02), C["iron"], segs=10, rot=(0.1, 0, 0), style="hard")
-    p.cyl(0.06, 0.1, (0.25, 0.12, zr + 0.05), ROPE_D, segs=8, style="round")
-    p.uv(0.09, (0.45, 0.35, zr + 0.13), C["rust"] if v == "a" else C["canvas_stain"], scale=(1, 1, 0.7), style="soft")
-    p.rod((-0.55, 0.3, zr + 0.02), (-0.3, 0.38, zr + 0.02), 0.012, C["bone"], segs=4)
+    # Open rolled-rim tin sewing kit + tilted lid + wooden spool + spare button ring + sail needle
+    p.cyl(0.18, 0.11, (0.36, 0.30, zr + 0.055), C["iron_light"], segs=10, style="hard")
+    p.cyl(0.155, 0.025, (0.36, 0.30, zr + 0.105), C["charcoal"], segs=10, style="flat")
+    p.cyl(0.19, 0.035, (0.64, 0.42, zr + 0.035), C["iron"], segs=10, rot=(0.24, -0.18, 0), style="hard")
+    # Wooden thread spool with wound rope band
+    p.cyl(0.065, 0.11, (0.16, 0.10, zr + 0.055), ROPE_D, segs=8, style="hard")
+    p.cyl(0.082, 0.02, (0.16, 0.10, zr + 0.11), TIMBER_D, segs=8, style="hard")
+    p.cyl(0.082, 0.02, (0.16, 0.10, zr + 0.01), TIMBER_D, segs=8, style="hard")
+    p.rod((-0.52, 0.28, zr + 0.02), (-0.22, 0.38, zr + 0.02), 0.014, C["bone"], segs=5)
     if v == "c":
-        blob(p, 0.3, (-0.2, 0.0, zr + 0.05), PATCH_B, scale=(1.5, 1.0, 0.25), style="soft")
-        tuft_clump(p, (-0.5, -0.4, 0), rng, 0.45)
+        # Folded patch-canvas swatch with stitched dark border, brass corner grommet & rolled offcut
+        p.box((0.68, 0.48, 0.04), (-0.18, -0.02, zr + 0.02), PATCH_B, rot=(0, 0, 0.22), style="hard")
+        p.box((0.52, 0.36, 0.035), (-0.12, 0.03, zr + 0.05), PATCH_C, rot=(0.04, -0.03, -0.18), style="hard")
+        p.cyl(0.045, 0.042, (-0.42, -0.16, zr + 0.035), COPPER, segs=8, style="hard")
+        p.cyl(0.09, 0.44, (-0.34, 0.26, zr + 0.09), PATCH_A, segs=8, rot=(0, math.pi / 2, 0.35), style="hard")
+        tuft_clump(p, (-0.54, -0.44, 0), rng, 0.45)
 
 
 @K.kind("stone_scatter", tags=["rock", "ground"],
         story="Slickrock cobbles and a cairn kicked half over; the mesa is always shedding.", variants="abc")
 def stone_scatter(p, v, rng):
+    # Fractured angular slickrock slabs & scree (never smooth soap-bar eggs)
+    def slab(x, y, z, w, d, h, col, rot=(0, 0, 0)):
+        p.box((w, d, h), (x, y, z), tint(col, rng, 0.07), rot=rot, style="hard", jit=min(w, h) * 0.10)
     n = {"a": 6, "b": 8, "c": 5}[v]
     for k in range(n):
         a = rng.uniform(0, math.tau)
-        d = rng.uniform(0.0, 1.3)
-        r = rng.uniform(0.15, 0.4) if v != "c" else rng.uniform(0.2, 0.5)
+        d = rng.uniform(0.25, 1.30)
+        w = rng.uniform(0.32, 0.72) if v != "c" else rng.uniform(0.40, 0.85)
+        dd = w * rng.uniform(0.62, 0.92)
+        hh = rng.uniform(0.14, 0.30)
         col = rng.choice([SLICK, SLICK_D, SAND, SAND_D])
-        rock(p, (d * math.cos(a), d * math.sin(a), r * 0.25), r, col, rng, 0.55)
+        slab(d * math.cos(a), d * math.sin(a), hh * 0.25, w, dd, hh, col,
+             rot=(rng.uniform(-0.14, 0.14), rng.uniform(-0.14, 0.14), rng.uniform(0, math.tau)))
+        # Small spall chip beside larger slabs for natural talus grounding
+        if k % 2 == 0:
+            ca = a + rng.uniform(-0.35, 0.35)
+            slab((d + w * 0.48) * math.cos(ca), (d + w * 0.48) * math.sin(ca), 0.035, w * 0.32, dd * 0.28, 0.11, SLICK_D,
+                 rot=(0.1, -0.08, rng.uniform(0, math.tau)))
     if v == "a":
-        for k, (r, z) in enumerate(((0.3, 0.12), (0.22, 0.34), (0.15, 0.52))):
-            rock(p, (0.0, 0.0, z), r, SLICK if k != 1 else SAND_P, rng, 0.7)
+        # Grounded 3-tier weathered sandstone trail cairn with angular flat plates
+        for k, (w, d, h, z, col, rz) in enumerate((
+            (0.66, 0.56, 0.24, 0.11, SLICK_D, 0.18),
+            (0.46, 0.40, 0.20, 0.26, SAND_P, -0.28),
+            (0.30, 0.24, 0.14, 0.38, SLICK, 0.42),
+        )):
+            slab(0.0, 0.0, z, w, d, h, col, rot=(0.04 * (k - 1), -0.03 * k, rz))
     if v == "b":
         for k in range(3):
-            blob(p, 0.18, (1.1 + 0.2 * k, -0.6 - 0.15 * k, 0.1), SLICK_D, scale=(1.3, 1.0, 0.6), style="round")
+            slab(1.1 + 0.2 * k, -0.6 - 0.15 * k, 0.06, 0.34, 0.26, 0.18, SLICK_D, rot=(0.06, -0.05, 0.5 * k))
     if v == "c":
-        tuft_clump(p, (0.6, 0.6, 0), rng, 0.8)
+        tuft_clump(p, (0.55, 0.45, 0), rng, 0.72)
 
 
 if __name__ == "__main__":

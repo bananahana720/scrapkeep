@@ -1617,6 +1617,10 @@ var _kick_accum := 0.0
 var _entry_skip_frame := -1
 
 
+func prepare_frame() -> void:
+	_process(0.0)
+
+
 func _process(_delta: float) -> void:
 	var started := Time.get_ticks_usec()
 	last_steps = PackedStringArray()

@@ -85,6 +85,8 @@ func _run() -> void:
 	while ahead.get("built", []).size() < plan_size and _game.flow.state_name() == "launch" and ticks < 200:
 		await physics_frame
 		ticks += 1
+	var siphon := "activity_camp_siphon_camp"
+	_t.check("Siphon stays out of the departing Dam", not _game.ctx.destructibles.has_piece(siphon))
 	holder = ahead.get("holder")
 	print("flight_sites_test: the flight's builds [%s]" % ", ".join(activities.last_ahead_steps))
 	_t.check("the flight built every planned site before the entry", plan_size > 0 and ahead.built.size() == plan_size
@@ -116,6 +118,8 @@ func _run() -> void:
 			armed = armed and interact.devices.has(s.stake_post)
 			devices += 1
 	_t.check("Interact knows the taken sites' devices and posts", armed and devices > 0, "%d devices" % devices)
+	_t.check("Siphon has a solid body on Flume adoption", _game.ctx.destructibles.has_piece(siphon)
+		and _game.ctx.destructibles.body_of(siphon).collision_layer == 1)
 	var taken := _signature(activities.sites)
 	await _ticks(2)
 	_t.check("the taken sites' bodies are in the physics space", _bodies_in_space(holder) > 0, "%d" % _bodies_in_space(holder))
@@ -128,6 +132,7 @@ func _run() -> void:
 		retry2_wait += 1
 	await _ticks(2)
 	_t.check("the stage 2 retry built its own sites", _game.flow.stage() == 2 and activities.last_entry_adopted == 0, "adopted %d" % activities.last_entry_adopted)
+	_t.check("Siphon also exists on Flume retry", _game.ctx.destructibles.has_piece(siphon))
 	var built := _signature(activities.sites)
 	_t.check("the taken sites equal the entry's own build node for node", taken == built and taken.size() > plan_size,
 		"%d vs %d nodes, first difference %s" % [taken.size(), built.size(), _first_difference(taken, built)])
@@ -144,9 +149,11 @@ func _run() -> void:
 
 
 func _launch() -> void:
-	_game.player.reset_to(_game.ctx.terrain.spawn_point(_game.flow.stage()) + Vector3.UP * 2.0, Vector3(0.0, 0.0, 6.0))
-	_game.flow._set_state(_game.flow.GATES)
-	_game.ctx.events.launched.emit(Vector3(0.0, 8.0, 12.0))
+	var player = _game.player
+	player.reset_to(_game.ctx.terrain.drop_point(0.0, 581.0, player.tuning.RADIUS + 0.05), Vector3.BACK * 30)
+	_game.flow.unseal()
+	_game.build.gates.close()
+	_game.events.reward_chosen.emit("")
 
 
 func _bodies_in_space(node: Node) -> int:

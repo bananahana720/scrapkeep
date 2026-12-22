@@ -106,7 +106,10 @@ for name, full in (("CupFull", True), ("CupEmpty", False)):
     box(p, (1.6, 0.4, 0.1), (0, -0.05 * flip, -0.42), PETROL_DARK)
     if full:
         p.cyl(SLOT, 0.62, 0.15, 0.45, segs=8, loc=g(0, 0.2, 0), color=GRAVEL_LIGHT)
-    finish(p, parent=root)
+    obj = finish(p, parent=root)
+    # Seat parked cup mesh copies above the ground plane so they never hang below Base.
+    # work_machines.gd hides CupFull/CupEmpty and copies only cup.mesh into its MultiMesh belt.
+    obj.location = g(0.0, 0.11, 0.0)
 
 bpy.context.view_layer.update()
 tris = common.tri_total(root)

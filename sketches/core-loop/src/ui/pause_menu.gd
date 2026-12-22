@@ -26,7 +26,7 @@ const ROWS := [
 	{"id": "notes", "key": "key_tab", "words": "Field notes"},
 	{"id": "radio", "key": "key_v", "words": "Radio"},
 	{"id": "breath", "key": "key_b", "words": "Music dynamics"},
-	{"id": "settings", "key": "key_o", "words": "Settings"},
+	{"id": "settings", "key": "key_g", "words": "Settings"},
 	{"id": "quit", "key": "key_x", "words": "Quit"},
 ]
 const VALUE_ROWS := ["radio", "breath"]
@@ -415,7 +415,7 @@ func column_width() -> float:
 	var width := WIDTH
 	for id in _order:
 		width = maxf(width, _rows[id].get_combined_minimum_size().x)
-	return width + float(UiTokens.GAP_XXXL)
+	return width + _menu_frame.get_theme_stylebox("panel").get_minimum_size().x
 
 
 func read(id: String) -> Dictionary:
@@ -434,7 +434,7 @@ func _show_breath() -> void:
 func _show_radio() -> void:
 	var deck = game.get("radio_deck")
 	var off: bool = deck != null and deck.radio.station == "off"
-	_rows["radio"].show_row("Radio", "", SettingRow.OFF if off else SettingRow.ON)
+	_rows["radio"].show_row("Radio", "Off" if off else "On", SettingRow.OFF if off else SettingRow.ON)
 
 
 func _input(event: InputEvent) -> void:
@@ -543,7 +543,7 @@ func _menu_key(event: InputEvent) -> bool:
 			KEY_N:
 				press("restart")
 				return true
-			KEY_O:
+			KEY_G:
 				press("settings")
 				return true
 			KEY_V:

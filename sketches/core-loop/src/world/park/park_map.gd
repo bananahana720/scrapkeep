@@ -1,6 +1,7 @@
 extends "res://src/world/stage_map.gd"
 
 
+const DamRide := preload("res://src/world/park/dam_ride.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -27,6 +28,7 @@ var reach_m := 0.0
 var time_of_day := ""
 var rescue_sites: Array = []
 var survival_sites: Array = []
+var ring_spots: Array = []
 var approach := {}
 var _ride_lines = null
 
@@ -104,12 +106,18 @@ func fight_sites() -> Array:
 	var lock: Dictionary = LockRows.row(title).get("lock", {})
 	if not lock.is_empty():
 		var radius := float(lock.get("radius_m", 26.0))
-		var ahead := minf(float(lock.get("ahead_m", 0.0)), radius * 0.5)
-		var within := float(lock.get("within_m", 0.0))
-		var share: float = load("res://src/world/stage_locks.gd").LOCK_ANY_SLOPE_SHARE
+		var within := float(lock["within_m"])
 		out.append({"id": String(lock["id"]), "kind": "yard", "at": beacon,
-			"ring": Vector2(maxf(0.0, within * share - ahead - radius), within - ahead + radius)})
+			"ring": Vector2(0.0, within + radius)})
 	return out
+
+
+func exit_ride(rows, cruise: float, heading: Vector3):
+	var exit: Dictionary = park.get("exit", {})
+	if not exit.has("river"):
+		return null
+	var rig = rows.landmark.get_node_or_null("DamRig") if rows != null and rows.landmark != null else null
+	return DamRide.new(exit, cruise, rig, heading)
 
 
 func handover() -> Dictionary:
@@ -143,7 +151,7 @@ func _fill() -> void:
 	bay_dock = {"at": _v2(mark["bay_dock"]["at"]), "facing": facing(float(mark["bay_dock"]["facing_deg"]))}
 	gate_slots = []
 	for slot in mark["gate_slots"]:
-		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"]))})
+		gate_slots.append({"at": _v2(slot["at"]), "facing": facing(float(slot["facing_deg"])), "one_way": slot.get("one_way", false)})
 
 	kickers = []
 	for row in park["park_rows"]:
@@ -161,6 +169,8 @@ func _fill() -> void:
 		site.merge({"row": row["id"], "site": row["site"], "at": _v2(row["at"])})
 		if row.has("route"):
 			site["route"] = String(row["route"])
+		if row.has("trough"):
+			site["trough"] = String(row["trough"])
 		if row.has("face"):
 			site["face"] = _v2(row["face"]).normalized()
 		if row.has("bar"):
@@ -179,6 +189,10 @@ func _fill() -> void:
 	survival_sites = []
 	for row in park.get("survival_rows", []):
 		survival_sites.append({"row": row["id"], "form": row["form"], "at": _v2(row["at"])})
+
+	ring_spots = []
+	for row in park.get("ring_rows", []):
+		ring_spots.append({"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))})
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 

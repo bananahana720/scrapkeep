@@ -1,5 +1,6 @@
 extends SceneTree
 
+const PilotPortraits := preload("res://tests/pilot_portraits_test.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
@@ -18,6 +19,8 @@ var _t := T.new("release_gate_placeholder_test")
 
 func _initialize() -> void:
 	var enforce := OS.get_environment("SCRAPKEEP_RELEASE_GATE") == "1"
+	if enforce:
+		PilotPortraits.confirm_portraits(_t)
 	var terrain = Terrain.new(StageDefs)
 	var rows: Array = StageDefs.DEFS
 	_t.check("maps built", terrain.maps.size() == rows.size(), "%d maps, %d rows" % [terrain.maps.size(), rows.size()])

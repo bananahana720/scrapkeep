@@ -31,6 +31,8 @@ const Game := preload("res://src/game.gd")
 
 const MODELS := "res://assets/models/"
 const SHELL_TRIS := Vector2i(3000, 6500)
+# The plain weapon band stops at 1.08 m: anything past this is hardware a player can see outside the ball.
+const RING_BAND_REACH := 1.15
 const PILOT_TRIS := Vector2i(400, 4800)
 const CHUNK_TRIS := {"small": Vector2i(60, 120), "medium": Vector2i(150, 300), "large": Vector2i(400, 800)}
 const GATE_TRIS := Vector2i(1500, 3700)  # 2026-10-18 polish: was 2500 (tools/blender/POLISH.md)
@@ -364,8 +366,10 @@ func _check_stub() -> void:
 			and pod != null and pod.get_parent() == stub._juice and stub._mesh.layers == 0
 			and pod.find_child("Pilot", true, false) != null,
 			"shell fitted: core under the rolling mesh, pod on the juice node, placeholder hidden")
-		var weapon := pod.find_child(HeroAssets.WEAPON_NODE, true, false)
-		_report("mounted weapon " + def.id, weapon != null and (weapon is MeshInstance3D or not weapon.find_children("*", "MeshInstance3D", true, false).is_empty()), def.weapon_id)
+		var reach := _ring_reach(pod)
+		_report("weapon hardware " + def.id, reach > RING_BAND_REACH, "%s reaches %.2f m from the ball's middle, the bare band %.2f" % [def.weapon_id, reach, RING_BAND_REACH])
+		if not HeroAssets.WEAPONS.has(def.id):
+			_report("no stand-in weapon " + def.id, pod.find_child(HeroAssets.WEAPON_NODE, true, false) == null, "its shell already carries the weapon")
 		var accent := _accent_color(pod)
 		_report("stub " + def.id + " accent", accent.is_equal_approx(def.color), "class_accent wears the class row colour")
 		if pod != null and pod.has_node("Gyro/GyroInner"):
@@ -393,6 +397,29 @@ func _check_stub() -> void:
 	_report("stub vane", vane != null and absf(vane.rotation.z - PI * 0.5) < 0.01, "Kest's vane opens while gliding")
 	stub.free()
 	hook.free()
+
+
+# The furthest any mesh riding the weapon ring gets from the ball's middle, in metres.
+func _ring_reach(pod: Node3D) -> float:
+	var ring := pod.get_node_or_null("WeaponRing") as Node3D if pod != null else null
+	if ring == null:
+		return 0.0
+	var views := ring.find_children("*", "MeshInstance3D", true, false)
+	views.append(ring)
+	var reach := 0.0
+	for view in views:
+		var mi := view as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var xf := Transform3D.IDENTITY
+		var at: Node = mi
+		while at != pod:
+			xf = (at as Node3D).transform * xf
+			at = at.get_parent()
+		for s in mi.mesh.get_surface_count():
+			for v: Vector3 in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				reach = maxf(reach, (xf * v).length())
+	return reach
 
 
 static func _accent_color(pod: Node) -> Color:

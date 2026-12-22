@@ -16,6 +16,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
@@ -39,6 +40,8 @@ const BASALT_RENDERED_LAB := [Vector3(52.49, 7.1, 12.2), Vector3(52.27, 7.2, 12.
 const BASALT_BOARD := Vector3(101, 93, 93)
 # The literal before the correction, board_multiplier() alone: the planted control.
 const BASALT_UNCORRECTED := Color(0.579, 0.668, 1.0, 0.5)
+const DIG_FLOOR_MEAN := Color(0.663, 0.611, 0.540)
+const DIG_PARKS := ["park_pit", "park_sinkhole"]
 # L* of the corrected basalt multiplier times the floor mean (the uncorrected one was 47.0).
 const BASALT_CORRECTED_LSTAR := 36.1
 # Tailings, darkened for the noon pit's ground-over-horizon gap: scale 0.65 in linear light, the multiplier
@@ -77,12 +80,30 @@ func _run() -> void:
 		ground.start(id, null, false, render)
 		await process_frame
 		_check_park(id, render, ground)
+		_check_camera_cut(id, render, camera)
 		ground.queue_free()
 		render.queue_free()
 		await process_frame
 	_check_planted()
+	_check_dig_warmth()
 	t.check("some park checked has hole cells", _hole_cells_seen > 0, str(_hole_cells_seen))
 	quit(t.verdict())
+
+
+func _check_camera_cut(id: String, render: Node3D, camera: Camera3D) -> void:
+	var before: Vector3 = render.get_snapped_position()
+	camera.global_position = Vector3(-154, 170, -695)
+	RenderingServer.frame_pre_draw.emit()
+	t.eq(id + " hidden ground stays parked", render.get_snapped_position(), before)
+	render.show()
+	var tick := Engine.get_physics_frames()
+	for at: Vector3 in [Vector3(-154, 170, -695), Vector3(-2, 3, 557), Vector3(-464, 129, -656)]:
+		camera.global_position = at
+		RenderingServer.frame_pre_draw.emit()
+		t.eq(id + " ground follows the camera before the next draw", render.get_snapped_position(), at)
+	t.eq(id + " camera cuts do not advance physics", Engine.get_physics_frames(), tick)
+	render.hide()
+	camera.global_position = Vector3.ZERO
 
 
 # GROUND_FLOOR_MEAN is the true mean of the floor texture's base level, recomputed here over every pixel.
@@ -225,11 +246,29 @@ func _near_color(label: String, got: Color, want: Color) -> void:
 	t.check(label, absf(got.r - want.r) <= BYTE and absf(got.g - want.g) <= BYTE and absf(got.b - want.b) <= BYTE, "got %s, want %s" % [got, want])
 
 
-# What the colour map should hold for a surface slot: its multiplier, white where untinted.
-func _tint(slot: int) -> Color:
+# What the colour map should hold for a surface slot in a park: its multiplier, white where untinted.
+func _tint(slot: int, map_id := "") -> Color:
+	if not map_id.is_empty():
+		var m := ParkTerrain.slot_tint(slot, map_id)
+		return m
 	if not _mults.has(slot):
 		return Color(1.0, 1.0, 1.0, 0.5)
 	return _mults[slot]
+
+
+func _check_dig_warmth() -> void:
+	for id in DIG_PARKS:
+		var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(id, {}).get("ground", {})
+		var gt: Color = ground.get("tint", Color.WHITE)
+		for slot in 5:
+			var m := ParkTerrain.slot_tint(slot, id)
+			var out := Color(DIG_FLOOR_MEAN.r * gt.r * m.r, DIG_FLOOR_MEAN.g * gt.g * m.g, DIG_FLOOR_MEAN.b * gt.b * m.b)
+			t.check("%s slot %d is not bluer than red (r=%.3f >= b=%.3f)" % [id, slot, out.r, out.b],
+				out.r >= out.b - 0.001, "got %s" % out)
+		var old_m: Color = ParkTerrain.MULT_BASALT
+		var planted := Color(DIG_FLOOR_MEAN.r * gt.r * old_m.r, DIG_FLOOR_MEAN.g * gt.g * old_m.g, DIG_FLOOR_MEAN.b * gt.b * old_m.b)
+		t.check("planted: old world-1 MULT_BASALT makes %s bluer than red (r=%.3f < b=%.3f)" % [id, planted.r, planted.b],
+			planted.r < planted.b, "got %s" % planted)
 
 
 func _near(a: Color, b: Color, tol: float) -> bool:
@@ -325,7 +364,7 @@ func _check_park(id: String, render: Node3D, ground: ParkTerrain) -> void:
 				# Cells near another slot or the edge are feathered: the bound check below covers them.
 				if deep[((z + CELLS) >> 1) * CELLS + ((x + CELLS) >> 1)] == 0:
 					continue
-				want = _tint(slot)
+				want = _tint(slot, id)
 			elif x > -CELLS - MARGIN and x < CELLS + MARGIN - 1 and z > -CELLS - MARGIN and z < CELLS + MARGIN - 1:
 				# Inside the feathered image's margin (vertices -808 to 807) but past the square: _check_blit.
 				continue
@@ -421,7 +460,7 @@ func _check_cells(id: String, render: Node3D, surface: PackedByteArray, deep: Pa
 			for dz in 2:
 				for dx in 2:
 					var v := _vertex(render, -CELLS + 2 * (k % CELLS) + dx, -CELLS + 2 * (k / CELLS) + dz)
-					if not _near(v[1], _tint(slot), TOL):
+					if not _near(v[1], _tint(slot, id), TOL):
 						bad += 1
 		counts[slot] = n
 		t.eq("%s slot %d cells (%d in the bake, %d deep) wear their multiplier on all four vertices" % [id, slot, by_slot[slot].size(), pool.size()], bad, 0)
@@ -437,7 +476,7 @@ func _check_cells(id: String, render: Node3D, surface: PackedByteArray, deep: Pa
 		var lo := Color(1, 1, 1)
 		var hi := Color(0, 0, 0)
 		for other in by_slot:
-			var m := _tint(other)
+			var m := _tint(other, id)
 			lo = Color(minf(lo.r, m.r), minf(lo.g, m.g), minf(lo.b, m.b))
 			hi = Color(maxf(hi.r, m.r), maxf(hi.g, m.g), maxf(hi.b, m.b))
 		for s in near_n:
@@ -451,12 +490,12 @@ func _check_cells(id: String, render: Node3D, surface: PackedByteArray, deep: Pa
 
 
 # The largest per-channel difference between the multipliers of any two slots in a set.
-func _full_diff(slots: Array) -> Array:
+func _full_diff(slots: Array, map_id := "") -> Array:
 	var diff := [0.0, 0.0, 0.0]
 	for a in slots:
 		for b in slots:
-			var ca := _tint(a)
-			var cb := _tint(b)
+			var ca := _tint(a, map_id)
+			var cb := _tint(b, map_id)
 			diff[0] = maxf(diff[0], absf(ca.r - cb.r))
 			diff[1] = maxf(diff[1], absf(ca.g - cb.g))
 			diff[2] = maxf(diff[2], absf(ca.b - cb.b))
@@ -523,7 +562,7 @@ func _check_boundaries(id: String, render: Node3D, surface: PackedByteArray, rng
 		if biting:
 			continue
 		done += 1
-		var diff := _full_diff(present.keys())
+		var diff := _full_diff(present.keys(), id)
 		var step := _max_step(read, cx - 24, cz - 24, 48, 48)
 		for c in 3:
 			t.check("%s border near vertex (%d, %d) channel %d: max step %.4f <= diff %.4f / 8 + 2/255" % [id, cx, cz, c, step[c], diff[c]], step[c] <= diff[c] / 8.0 + 2.0 / 255.0 + 0.0001)
@@ -547,7 +586,7 @@ func _check_blit(id: String, render: Node3D, surface: PackedByteArray, rng: Rand
 	var bytes := PackedByteArray()
 	bytes.resize(CELLS * CELLS * 4)
 	for k in surface.size():
-		var m := ParkTerrain.slot_tint(surface[k])
+		var m := ParkTerrain.slot_tint(surface[k], id)
 		bytes[k * 4] = roundi(m.r * 255.0)
 		bytes[k * 4 + 1] = roundi(m.g * 255.0)
 		bytes[k * 4 + 2] = roundi(m.b * 255.0)

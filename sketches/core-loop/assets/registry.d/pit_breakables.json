@@ -1,0 +1,262 @@
+{
+ "assets": [
+  {
+   "id": "pit_ore_cart",
+   "path": "res://assets/models/world_two/pit_ore_cart.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit breakable ore cart)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_cart.py",
+    "note": "3.0 x 2.4 x 4.0 m steel ore cart on flanged wheels filled with copper ore chunks (2 draws)."
+   }
+  },
+  {
+   "id": "pit_ore_chock",
+   "path": "res://assets/models/world_two/pit_ore_chock.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit ore cart chock wedge)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_cart.py",
+    "note": "0.55 x 0.38 x 0.90 m tapered wooden wedge chock (52 tris, 1 draw)."
+   }
+  },
+  {
+   "id": "pit_ore_cart_broken",
+   "path": "res://assets/models/world_two/pit_ore_cart_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit broken ore cart)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_cart.py",
+    "note": "Tipped ore cart body on its side, two loose flanged wheels, and spilled copper ore (2 draws)."
+   }
+  },
+  {
+   "id": "pit_drop_deck",
+   "path": "res://assets/models/world_two/pit_drop_deck.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit hinged drop deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_drop_deck.py",
+    "note": "16 x 24 m plank deck with 0.24 m light gaps, cross-braced stringers, and origin at uphill hinge edge (0,0,0), axis +X (2 draws)."
+   }
+  },
+  {
+   "id": "pit_deck_prop",
+   "path": "res://assets/models/world_two/pit_deck_prop.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit drop deck prop)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_drop_deck.py",
+    "note": "0.6 x 0.6 x 6.0 m square timber mine prop with iron shoe, cap, straps, and brace ears (3 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws alongside steel hardware so L36 grain direction matches every timber axis."
+  },
+  {
+   "id": "pit_deck_prop_snapped",
+   "path": "res://assets/models/world_two/pit_deck_prop_snapped.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit snapped drop deck prop)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_drop_deck.py",
+    "note": "Splintered lower stump with fallen upper broken shaft beside it (2 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
+  },
+  {
+   "id": "pit_ore_bin",
+   "path": "res://assets/models/world_two/pit_ore_bin.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit ore chute bin)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_bin.py",
+    "note": "10 x 14 x 10 m timber and iron-banded ore bin on four braced legs with separate top-hinged Gate node at (0, 4.35, 3.85) axis +X."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 6
+   },
+   "exception_why": "Destructible ore bin with separate timber_post, timber_beam, timber_strut, steel, and rock slots plus separate hinged steel Gate node (6 draws total)."
+  },
+  {
+   "id": "pit_ore_bin_empty",
+   "path": "res://assets/models/world_two/pit_ore_bin_empty.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit emptied ore bin)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_bin.py",
+    "note": "Emptied ore bin frame with gate lifted open (508 tris, 2 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
+  },
+  {
+   "id": "pit_ore_stream",
+   "path": "res://assets/models/world_two/pit_ore_stream.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit falling ore stream)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_bin.py",
+    "note": "Falling column of copper ore chunks from chute mouth (180 tris, 1 draw)."
+   }
+  },
+  {
+   "id": "pit_ore_heap",
+   "path": "res://assets/models/world_two/pit_ore_heap.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit poured ore heap)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_bin.py",
+    "note": "12.4 m wide x 3.25 m tall poured copper ore heap, max slope ~27.6 deg < 30 deg (176 tris, 1 draw)."
+   }
+  },
+  {
+   "id": "pit_shored_brow",
+   "path": "res://assets/models/world_two/pit_shored_brow.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit shored rock brow)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_shored_brow.py",
+    "note": "20 x 8 x 5 m rock overhang held up by eight square timber props with wedges and iron straps (5 draws)."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 5
+   },
+   "exception_why": "Separate timber_post, timber_beam, timber_strut, rock, and steel draws so L36 grain direction matches every timber axis."
+  },
+  {
+   "id": "pit_shored_brow_fallen",
+   "path": "res://assets/models/world_two/pit_shored_brow_fallen.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit collapsed brow rubble slope)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_shored_brow.py",
+    "note": "Collapsed 20 m wide rubble slope (< 26 deg) with broken timber prop lengths on flanks (276 tris, 2 draws)."
+   }
+  },
+  {
+   "id": "pit_log_rick",
+   "path": "res://assets/models/world_two/pit_log_rick.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit log rick)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_log_rick.py",
+    "note": "5 stacked logs (matching camp_prop_crew_log 0.55 x 3.6 m along X) between two pairs of chained stakes (4 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 4
+   },
+   "exception_why": "Separate timber_post (vertical stakes), timber_beam (horizontal skids/logs), and timber_strut draws alongside steel chain so L36 grain direction matches every timber axis."
+  },
+  {
+   "id": "pit_log_rick_broken",
+   "path": "res://assets/models/world_two/pit_log_rick_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit broken log rick)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_log_rick.py",
+    "note": "Splayed broken stakes on skids with snapped chain resting on ground (2 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
+  },
+  {
+   "id": "pit_pump_housing",
+   "path": "res://assets/models/world_two/pit_pump_housing.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit sump pump housing)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_pump_housing.py",
+    "note": "3 x 3 x 3 m sump pump housing with separate 1.6 m round iron knock-out Plug node at (0, 1.52, 1.40) (3 draws)."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 3
+   },
+   "exception_why": "Destructible pump housing with 2-material static body (steel+timber) and separate Plug node (3 draws total)."
+  },
+  {
+   "id": "pit_pump_housing_broken",
+   "path": "res://assets/models/world_two/pit_pump_housing_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit blown sump pump housing)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_pump_housing.py",
+    "note": "Gaping recessed circular mouth with the blown-out 1.6 m round iron plug lying in front (2 draws)."
+   }
+  },
+  {
+   "id": "pit_lamp_rack",
+   "path": "res://assets/models/world_two/pit_lamp_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit drop-edge lamp rack stilt)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_lamp_rack.py",
+    "note": "6.0 m tall braced timber stilt with yellow mast band and 3 oversized caged amber cap-lamps (3 draws)."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 4
+   },
+   "exception_why": "Drop-edge beacon with separate timber_post, timber_beam, steel, and emissive lamp slots so L36 grain direction matches every timber axis (4 draws total)."
+  },
+  {
+   "id": "pit_lamp_rack_broken",
+   "path": "res://assets/models/world_two/pit_lamp_rack_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit smashed lamp rack stilt)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_lamp_rack.py",
+    "note": "Snapped leaning stump with fallen dark crossarm lamp head beside it (2 draws)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 3000,
+    "draws": 3
+   },
+   "exception_why": "Separate timber_post (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis."
+  }
+ ]
+}

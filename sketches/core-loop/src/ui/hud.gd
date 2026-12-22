@@ -34,6 +34,7 @@ const WhyCallout := preload("res://src/ui/why_callout.gd")
 const FieldTools := preload("res://src/core/field_tools.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
+const Radio := preload("res://src/core/radio.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
@@ -125,6 +126,7 @@ const ACHIEVEMENT_MARK := {"shape": "star", "tint": Palette.AMBER, "word": ""}
 const LORE_TOTAL := 3.0
 const LORE_TOP := 66.0
 const CORNER_GAP := float(UiTokens.GAP_S)
+const PROMPT_HOLD_S := 0.25
 const CORNER_SLIDE := 480.0
 const OBJECTIVE_WORDS := Objectives.MAX_WORDS
 const TOAST_ICON := 26.0
@@ -135,13 +137,13 @@ const RETIRED_TOASTS := ["part_gained", "reward_chosen", "heft_class_changed", "
 const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_engaged", "smash_core": "warden_engaged",
 	"grow_return": "warden_engaged", "break_warden": "warden_engaged", "charge_beacon": "beacon_charge_changed",
 	"find_activity": "activity_done", "roll_gate": "reward_offered", "hold_line": "launched", "break_brindle": "boss_arena_entered",
-	"break_yard_crew": "pack_arrived", "break_clamp_crews": "pack_arrived",
+	"break_yard_crew": "pack_arrived",
 	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
 	"ride_sheet", "line_fight"]
-const DONE_FACTS := {"arena_unlocked": "yard", "warden_gate_opened": "clamp"}
+const DONE_FACTS := {"yard_won": "yard"}
 const NOTE_KEY := "hud:note"
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
 const PLATE_TOP := 6.0
@@ -193,6 +195,8 @@ var _after_kit: Array[Dictionary] = []
 var _ach_panel: PanelContainer
 var _ach_name: Label
 var _ach_detail: Label
+var _held_key_prompt: Label
+var _held_key_prompt_left := 0.0
 var _cards := {}
 var _card_count := 0
 var _busy = null
@@ -449,12 +453,12 @@ var _hud_setup := false
 var layout_runs := 0
 
 
-func setup(game_ref) -> void:
+func setup(game_ref, menu_profile = null) -> void:
 	game = game_ref
 	layer = 1
 	Icons.warm_common()
 	add_to_group(PlayerFx.KEEP_GROUP)
-	profile = UiProfile.new(game.storage_dir)
+	profile = menu_profile if menu_profile != null else UiProfile.new(game.storage_dir)
 
 	var instruments := Control.new()
 	_instruments = instruments
@@ -628,7 +632,7 @@ func setup(game_ref) -> void:
 			_note_detour(id, false))
 	game.events.beacon_unsealed.connect(func(_stage: int): _done.note(Objectives.done_words("warden")))
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
-		if DONE_FACTS.has(kind) and (kind != "warden_gate_opened" or _engaged):
+		if DONE_FACTS.has(kind):
 			_done.note(Objectives.done_words(DONE_FACTS[kind]), true, true))
 	game.events.posture_changed.connect(_on_posture)
 	game.events.launched.connect(_on_launched)
@@ -847,7 +851,34 @@ func _card_room(height: float) -> bool:
 func _corner_under(above: Control, top: float) -> float:
 	if above == null or not above.visible:
 		return top
-	return above.position.y + above.size.y + CORNER_GAP
+	var h := above.size.y
+	if above.has_method("target_size"):
+		h = maxf(h, float(above.target_size().y))
+	return above.position.y + h + CORNER_GAP
+
+
+func _radio_off() -> bool:
+	var deck = game.get("radio_deck") if game != null else null
+	return deck != null and deck.get("radio") != null and String(deck.radio.station) == Radio.OFF
+
+
+func _screens_covers_top() -> bool:
+	return game != null and game.get("screens") != null and game.screens.visible and game.get("flow") != null \
+		and String(game.flow.state_name()) == "class_select"
+
+
+func _drop_tune_cards() -> void:
+	var dropped: Array[String] = []
+	for key in _cards:
+		if bool(_cards[key].get("tune", false)):
+			dropped.append(key)
+	for key in dropped:
+		_cards.erase(key)
+		_free_slot(key)
+	if not _ach_entry.is_empty() and bool(_ach_entry.get("tune", false)):
+		_free_slot(_ach_entry["key"])
+		_ach_entry = {}
+		_ach_panel.visible = false
 
 
 func corner_rects() -> Array[Dictionary]:
@@ -894,6 +925,8 @@ func _on_story_chapter_punched(cast_id: String, num: int, ch_id: String) -> void
 
 
 func tune_found(tune_name: String, credit := "") -> void:
+	if _radio_off():
+		return
 	_raise_card("%s\nOn Moss's jukebox at camp" % tune_name + _credit_tail(credit), true)
 
 
@@ -928,6 +961,8 @@ func _free_slot(key: String) -> void:
 
 
 func take_found(take_name: String, station_name: String, tier := "take", credit := "") -> void:
+	if _radio_off():
+		return
 	var text := "%s\nOn the radio at %s" % [take_name, station_name] + _credit_tail(credit)
 	_take_tiers[text] = tier
 	_raise_card(text, true)
@@ -978,6 +1013,12 @@ func clear_toasts() -> void:
 func _step_ach(delta: float) -> void:
 	if game.screens != null and game.screens.ending_open():
 		clear_achievement_toasts()
+		return
+	if _radio_off():
+		_drop_tune_cards()
+	if _screens_covers_top():
+		if not _ach_entry.is_empty():
+			_yield_card()
 		return
 	var head := _head_card()
 	if head != "" and not _ach_entry.is_empty():
@@ -1593,7 +1634,7 @@ func wallet_cogs() -> int:
 static func row_color(id: String) -> Color:
 	if id == "charge_beacon":
 		return EventKinds.state_color("beacon_open")
-	if id in ["break_yard_crew", "break_clamp_crews"]:
+	if id == "break_yard_crew":
 		return Palette.SLATE_INK
 	return EventKinds.color(ROW_COLOR[id])
 
@@ -1692,7 +1733,6 @@ func objective_reading() -> Dictionary:
 		"card": launch_card.showing(),
 		"site_at_hand": site != null,
 		"yard_locked": gate != null and gate.lock_active(),
-		"clamp_shut": gate != null and gate.locked(),
 	}
 	var driver = warden.get("mount_driver") if warden != null else null
 	if driver != null and driver.has_method("plate_reading"):
@@ -1708,6 +1748,8 @@ func objective_reading() -> Dictionary:
 	if id == "":
 		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
+	if id == "hold_line" and flow.riding_exit():
+		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	if id == "find_activity":
@@ -1723,7 +1765,7 @@ func objective_reading() -> Dictionary:
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
 	return {"id": id, "icon": icon, "words": words, "color": color,
-		"progress": _clamp_fraction(gate) if id == "break_clamp_crews" else gate.yard_fraction() if id == "break_yard_crew" \
+		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		"step": Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
@@ -1736,7 +1778,7 @@ func detour_reading(goal: Dictionary) -> Dictionary:
 	var held_run: bool = is_instance_valid(_detour_site) and _detour_site == _site
 	if (held_run or _detour_done.showing()) and goal_id in ["find_warden", "find_activity"]:
 		return _held_detour(held_run)
-	if game.flow.pick_on_stop() and goal_id in ["find_warden", "find_activity", "break_clamp_crews"]:
+	if game.flow.pick_on_stop() and goal_id in ["find_warden", "find_activity", "roll_gate"]:
 		return {"what": "start_pick", "icon": "obj_scrapper", "color": Palette.AMBER,
 			"words": "%s  Brake for gear" % Keycap.label(Glyphs.of("haul")), "distance": -1}
 	if not Objectives.detour_shown(goal_id):
@@ -1834,10 +1876,6 @@ func plate_shown(reading := {}) -> Dictionary:
 		"progress": -1.0, "distance": -1, "step": 0, "done": "won" if _done.won else "lost"}
 
 
-static func _clamp_fraction(gate) -> float:
-	return clampf(float(gate.cleared) / float(gate.packs_wanted()), 0.0, 1.0) if gate.packs_wanted() > 0 else 0.0
-
-
 func place_prompts(size: Vector2, playing: bool) -> void:
 	var previous := prompt_rects.keys()
 	prompt_rects.clear()
@@ -1863,10 +1901,30 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		taken.append(pickups)
 	var band_placed := 0
 	var brief_offers: bool = kit_confirming() or first_steps.drive_leads()
+	_held_key_prompt_left = maxf(0.0, _held_key_prompt_left - (get_process_delta_time() if is_inside_tree() else 0.0))
+	var key_prompt_shown := false
+	var chosen_key_prompt: Label = null
+	for entry in near:
+		var candidate: Label = entry[1]
+		if candidate is WorldPrompt and candidate.keycap != "":
+			if is_instance_valid(_held_key_prompt) and candidate == _held_key_prompt and _held_key_prompt_left > 0.0:
+				chosen_key_prompt = candidate
+				break
+			if chosen_key_prompt == null:
+				chosen_key_prompt = candidate
+	if chosen_key_prompt != null and chosen_key_prompt != _held_key_prompt:
+		_held_key_prompt = chosen_key_prompt
+		_held_key_prompt_left = PROMPT_HOLD_S
+	elif chosen_key_prompt == null and _held_key_prompt_left <= 0.0:
+		_held_key_prompt = null
 	for entry in near:
 		if band_placed >= ScreenRegions.MAX_PROMPTS:
 			break
 		var prompt: Label = entry[1]
+		var is_key_prompt: bool = prompt is WorldPrompt and prompt.keycap != ""
+		if is_key_prompt:
+			if key_prompt_shown or prompt != chosen_key_prompt:
+				continue
 		prompt.near = entry[0] <= prompt.detail_range + (1.5 if prompt.near and prompt.visible else 0.0)
 		if prompt is WorldPrompt and not prompt.limit_offer(brief_offers):
 			continue
@@ -1877,6 +1935,8 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		prompt.size = spot.size
 		prompt.visible = true
 		band_placed += 1
+		if is_key_prompt:
+			key_prompt_shown = true
 		taken.append(spot)
 		prompt_rects[prompt] = spot
 	for prompt in previous:

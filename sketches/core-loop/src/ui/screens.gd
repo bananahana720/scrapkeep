@@ -34,6 +34,7 @@ const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const CHASE_PLATE_PATH := "res://src/ui/chase_plate.gd"
 const PageShell := preload("res://src/ui/page_shell.gd")
+const RESULTS_PILOT_PATH := "res://src/ui/results_pilot.gd"
 const VICTORY_SEAL_PATH := "res://src/ui/victory_seal.gd"
 const REWARD_CEREMONY_PATH := "res://src/presentation/reward_ceremony.gd"
 const KEEP_CLEAR_GROUP := "word_keep_clear"
@@ -49,6 +50,7 @@ const CLICK_GUARD := 0.5
 const CARD_GAP := 24.0
 const CARD_GAP_TIGHT := 12.0
 const CARD_MAX := 420.0
+const ClassRow := preload("res://src/ui/class_row.gd")
 const SIDE := 60.0
 const LEVEL_TRIES := 6
 const ACTION_GAP := UiTokens.GAP_M
@@ -84,10 +86,14 @@ var game
 var _victory_boss := {}
 var _victory_trophy := ""
 var _seal: Control
+var _results_pilot: Control
 var _veil_wait := 0.0
 var _still_wait := false
 
 var _dawn_backdrop: Control
+var _dawn_sparks: Wordmark.Sparks
+var _dawn_yard: TextureRect
+var _dawn_time := 0.0
 var _veil: ColorRect
 var _content: VBoxContainer
 var _title: Label
@@ -107,7 +113,7 @@ var _latch_glyph := ""
 var _results: HBoxContainer
 var _stats: HBoxContainer
 var _recap: PanelContainer
-var _choices: Control
+var _choices: ClassRow
 var _comic_row: HBoxContainer
 var _actions: HFlowContainer
 var _refusal: Label
@@ -146,6 +152,7 @@ var _radio:
 var _walking := false
 var _walk_page: Control
 var _walk_on_close := Callable()
+var _page_stack: Array[String] = []
 var _companion_hooked := false
 var _screen_busy_hooked := false
 var _hud_hooked := false
@@ -168,6 +175,11 @@ var _prologue_line := -1
 var _level_tries := 0
 var _deck: Array = []
 var _deck_for: Array = []
+var ui_profile
+var _preview_script: Script
+var _presenting: Control
+var _boarding := -1
+var _shot: TextureRect
 var _deck_lock := {}
 var _deal_wait := 0.0
 const DEAL_AFTER := 0.6
@@ -176,6 +188,7 @@ var _glyph_device := ""
 
 func setup(game_ref) -> void:
 	game = game_ref
+	ui_profile = game.hud.profile if game.hud != null else preload("res://src/ui/ui_profile.gd").new(game.storage_dir)
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(KEEP_CLEAR_GROUP)
@@ -223,7 +236,7 @@ func setup(game_ref) -> void:
 	_results.add_child(_recap)
 	_comic_row = _row(TIP_GAP)
 	_content.add_child(_comic_row)
-	_choices = Control.new()
+	_choices = ClassRow.new()
 	_choices.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_choices.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_choices)
@@ -311,6 +324,7 @@ func _build_dawn_backdrop() -> void:
 		yard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		yard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(yard)
+		_dawn_yard = yard
 	if ResourceLoader.exists(DAWN_PILOT_PATH):
 		var pilot := TextureRect.new()
 		pilot.texture = load(DAWN_PILOT_PATH)
@@ -322,6 +336,8 @@ func _build_dawn_backdrop() -> void:
 		pilot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		pilot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(pilot)
+	_dawn_sparks = Wordmark.Sparks.new()
+	_dawn_backdrop.add_child(_dawn_sparks)
 
 
 func _build_play_status() -> void:
@@ -333,7 +349,7 @@ func _build_play_status() -> void:
 	_play_status_box.visible = false
 	_play_status_label = _label(UiTokens.BODY)
 	_play_status_label.add_theme_color_override("font_color", Palette.SAND)
-	_play_status_label.text = "Preparing Spillway"
+	_play_status_label.text = "Loading"
 	_play_status_box.add_child(_play_status_label)
 	_play_status_bar = ProgressBar.new()
 	_play_status_bar.show_percentage = false
@@ -375,22 +391,21 @@ func bind_run_moments() -> void:
 
 
 func on_title_stage_ready() -> void:
-	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = false
+	_layout_backdrop()
 
 
 func sync_play_waiting(waiting: bool, progress: float, label := "") -> void:
 	if _play_status_box == null:
 		return
-	var show := waiting and _state == "title" and _actions.visible
+	var show := waiting and ((_state == "title" and _actions.visible) or _boarding >= 0)
 	_play_status_box.visible = show
 	if show:
-		_play_status_label.text = label if label != "" else "Preparing Spillway"
+		_play_status_label.text = label if label != "" else "Loading"
 		_play_status_bar.value = clampf(progress, 0.0, 1.0) * 100.0
 	var primary := _primary_title_button()
 	if primary != null:
 		if waiting:
-			primary.text = "Preparing"
+			primary.text = "Starting"
 			primary.disabled = true
 		elif _primary_action_text != "":
 			primary.text = _primary_action_text
@@ -403,6 +418,14 @@ func _primary_title_button() -> Button:
 		return null
 	var cont := button_for("continue")
 	return cont if cont != null else button_for("start")
+
+
+func _focus_title_primary() -> void:
+	if _state != "title" or _walking or not _actions.visible or overlay_open():
+		return
+	var primary := _primary_title_button()
+	if primary != null and is_instance_valid(primary) and not primary.disabled:
+		primary.grab_focus()
 
 
 func _page_visible(node) -> bool:
@@ -419,7 +442,7 @@ func _ensure_help():
 		_help_node = (load(HELP_PAGE_PATH) as Script).new()
 		_help_node.tuning = game.tuning
 		_help_node.visible = false
-		_help_node.back.pressed.connect(_press.bind("key_h"))
+		_help_node.back.pressed.connect(_back_from_help)
 		_content.add_child(_help_node)
 	return _help_node
 
@@ -473,7 +496,7 @@ func _ensure_camp():
 		_camp_node.button_for("work_orders").pressed.connect(toggle_work_orders)
 		_camp_node.button_for("logbook").pressed.connect(toggle_logbook)
 		_camp_node.button_for("achievements").pressed.connect(_press.bind("key_a"))
-		_camp_node.button_for("settings").pressed.connect(_press.bind("key_s"))
+		_camp_node.button_for("settings").pressed.connect(toggle_settings)
 		_camp_node.back.pressed.connect(_press.bind("key_k"))
 		_camp_node.companion_button().pressed.connect(walk_companion)
 		_camp_node.button_for("jukebox").pressed.connect(_press.bind("key_j"))
@@ -599,6 +622,7 @@ func _row(separation: int) -> HBoxContainer:
 
 
 func _on_flow_changed(state: String) -> void:
+	_page_stack.clear()
 	var carry := _seal != null and _state == "victory" and _seal.is_visible_in_tree()
 	if _seal != null:
 		_seal.hide()
@@ -606,6 +630,9 @@ func _on_flow_changed(state: String) -> void:
 		_seal = null
 		_title.add_theme_font_override("font", UiFonts.bold())
 		_body.remove_theme_constant_override("outline_size")
+	if _results_pilot != null:
+		_results_pilot.queue_free()
+		_results_pilot = null
 	if _walking:
 		_stop_walk()
 	if is_instance_valid(ending_sequence):
@@ -615,6 +642,11 @@ func _on_flow_changed(state: String) -> void:
 	_content.visible = true
 	_veil.visible = true
 	_state = state
+	_boarding = -1
+	if _shot != null:
+		_content.remove_child(_shot)
+		_shot.queue_free()
+		_shot = null
 	_recap.visible = state in END_STATES
 	PageShell.clear_children(_recap)
 	_play_plate = null
@@ -669,7 +701,7 @@ func _on_flow_changed(state: String) -> void:
 			else:
 				_action("start", "key_space", "New run" if game.flow.saved_run_cause != "" else "Play")
 			_action("camp", "key_k", "Camp")
-			_action("settings", "key_s", "Settings")
+			_action("settings", "key_g", "Settings")
 			_action("help", "key_h", "Help")
 			_action("achievements", "key_a", "Achievements")
 			if game.ctx.profile != null and not game.ctx.profile.companion().is_empty():
@@ -691,8 +723,9 @@ func _on_flow_changed(state: String) -> void:
 			while _deal_card():
 				pass
 			var previous: Control
+			_choices.rest()
 			for card in _deck:
-				_choices.add_child(card)
+				_choices.seat(card)
 				card.bind_profile(game.ctx.profile, game.tuning != null and game.tuning.sitting())
 				_lock_card(card)
 				if card.locked:
@@ -704,7 +737,7 @@ func _on_flow_changed(state: String) -> void:
 			_sync_class_select_glyphs()
 			_pilot_controls.visible = true
 			if _prologue_due():
-				game.hud.profile.mark_seen(PrologueRows.ID)
+				ui_profile.mark_seen(PrologueRows.ID)
 				_prologue_line = 0
 				_show_prologue_line()
 			_open_first_pilot()
@@ -776,6 +809,7 @@ func _on_flow_changed(state: String) -> void:
 				_show_tip(game.flow.death_tip)
 			_show_chase()
 			_summary_stats()
+			_show_results_pilot()
 			_action("again", "key_n", "New run")
 			_action("class", "key_c", "Choose pilot")
 			if not game.run.companion.is_empty():
@@ -790,6 +824,14 @@ func _on_flow_changed(state: String) -> void:
 	else:
 		_fade(true)
 	_update_enabled()
+
+
+func _show_results_pilot() -> void:
+	for def in game.flow.classes:
+		if def.id == game.run.class_id():
+			_results_pilot = (load(RESULTS_PILOT_PATH) as Script).new(def, game.flow.run_won)
+			_veil.add_child(_results_pilot)
+			return
 
 
 func _hide_menu() -> void:
@@ -846,8 +888,7 @@ func fade_for_launch() -> void:
 func _prologue_due() -> bool:
 	if not prologue_enabled:
 		return false
-	var profile = game.hud.profile if game.hud != null else null
-	return profile != null and not profile.seen(PrologueRows.ID)
+	return ui_profile != null and not ui_profile.seen(PrologueRows.ID)
 
 
 func prologue_showing() -> bool:
@@ -907,10 +948,16 @@ func toggle_help() -> void:
 		_hide_page(_help_node)
 		_actions.visible = true
 		_show(TITLE, Palette.AMBER, TITLE_OBJECTIVE)
-		var help_button = button_for("help")
-		if help_button != null:
-			help_button.grab_focus()
+		_focus_title_primary()
 	_fade(true)
+
+
+func _back_from_help() -> void:
+	if _page_visible(_help_node) and _help_node.page > 0:
+		_help_node.show_page(0)
+		_help_node.page_button.grab_focus()
+		return
+	toggle_help()
 
 
 func help_open() -> bool:
@@ -933,6 +980,7 @@ func toggle_achievements() -> void:
 		_hide_page(_achievements_node)
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -951,8 +999,13 @@ func toggle_work_orders() -> void:
 		_work_orders.focus_first()
 	else:
 		_hide_page(_work_orders_node)
+		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
+			_page_stack.pop_back()
+			toggle_achievements()
+			return
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -973,17 +1026,24 @@ func toggle_logbook() -> void:
 		_logbook.focus_first()
 	else:
 		_hide_page(_logbook_node)
+		if not _page_stack.is_empty() and _page_stack[-1] == "achievements":
+			_page_stack.pop_back()
+			toggle_achievements()
+			return
 		_actions.visible = true
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
 func _open_work_orders_from_achievements() -> void:
+	_page_stack.append("achievements")
 	_hide_page(_achievements_node)
 	toggle_work_orders()
 
 
 func _open_logbook_from_achievements() -> void:
+	_page_stack.append("achievements")
 	_hide_page(_achievements_node)
 	toggle_logbook()
 
@@ -1013,6 +1073,7 @@ func toggle_settings() -> void:
 		_actions.visible = true
 		_breath_row.visible = false
 		_back_to_base()
+		_focus_title_primary()
 	_fade(true)
 
 
@@ -1567,6 +1628,11 @@ func _input(event: InputEvent) -> void:
 				if enter:
 					get_viewport().set_input_as_handled()
 					return
+	if _boarding >= 0:
+		if _backs(event):
+			game.flow.show_title()
+		get_viewport().set_input_as_handled()
+		return
 	if game.launch_take != null and game.launch_take.busy():
 		get_viewport().set_input_as_handled()
 		return
@@ -1620,7 +1686,7 @@ func _input(event: InputEvent) -> void:
 				return
 		if event.button_index == JOY_BUTTON_B:
 			if _page_visible(_help_node):
-				toggle_help()
+				_back_from_help()
 			else:
 				toggle_achievements()
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_B:
@@ -1642,7 +1708,7 @@ func _input(event: InputEvent) -> void:
 		toggle_logbook()
 	elif code == KEY_ESCAPE and (_page_visible(_help_node) or _page_visible(_achievements_node)):
 		if _page_visible(_help_node):
-			toggle_help()
+			_back_from_help()
 		else:
 			toggle_achievements()
 	elif code == KEY_ESCAPE and _state == "title" and quit != null:
@@ -1929,7 +1995,9 @@ func _run_ledger() -> void:
 	var fitted := HFlowContainer.new()
 	fitted.add_theme_constant_override("h_separation", UiTokens.GAP_S)
 	column.add_child(fitted)
-	fitted.add_child(UiDraw.label(UiTokens.CAPTION, Palette.SAND, "Parts    None fitted" if build.parts.is_empty() else "Parts"))
+	var panels_list: Array = Array(run.panels) if run != null else []
+	var nothing_fitted: bool = build.parts.is_empty() and panels_list.is_empty()
+	fitted.add_child(UiDraw.label(UiTokens.CAPTION, Palette.SAND, "Parts    None fitted" if nothing_fitted else "Parts"))
 	for item in build.parts:
 		var chip := _row(UiTokens.GAP_XS)
 		var icon := TextureRect.new()
@@ -1941,6 +2009,29 @@ func _run_ledger() -> void:
 		icon.custom_minimum_size = Vector2(20, 20)
 		chip.add_child(icon)
 		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, item.title))
+		fitted.add_child(chip)
+	var panels_script := preload("res://src/build/panels.gd")
+	var marks_script := preload("res://src/ui/equipment_marks.gd")
+	var seen_panels := {}
+	for pid in panels_list:
+		var pkey := String(pid)
+		seen_panels[pkey] = int(seen_panels.get(pkey, 0)) + 1
+	for pkey in seen_panels:
+		var prow: Dictionary = panels_script.ROWS.get(pkey, {})
+		if prow.is_empty():
+			continue
+		var chip := _row(UiTokens.GAP_XS)
+		var mark_tex: Texture2D = marks_script.for_id(pkey)
+		if mark_tex != null:
+			var picon := TextureRect.new()
+			picon.texture = mark_tex
+			picon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picon.custom_minimum_size = Vector2(20, 20)
+			chip.add_child(picon)
+		var count: int = seen_panels[pkey]
+		var pname := String(prow.get("name", pkey)) + (" ×%d" % count if count > 1 else "")
+		chip.add_child(UiDraw.label(UiTokens.CAPTION, Palette.LEDGER_CREAM, pname))
 		fitted.add_child(chip)
 	var joined := "◆ " + "   ◆ ".join(links) if not links.is_empty() else "◇ None triggered"
 	var text := UiDraw.label(UiTokens.CAPTION, Palette.AMBER, "Synergies    " + joined, HORIZONTAL_ALIGNMENT_LEFT)
@@ -2068,16 +2159,17 @@ func _fade(show: bool) -> void:
 
 func _layout_backdrop() -> void:
 	var title := _state == "title" and _actions.visible and not _walking
+	var title_menu := _state == "title" and not _walking
 	var stage_live: bool = game.presentation != null and game.presentation.get("title_stage") != null
 	if _dawn_backdrop != null:
-		_dawn_backdrop.visible = title and not stage_live
+		_dawn_backdrop.visible = _boarding >= 0 or ((title_menu or _state == "class_select") and not stage_live)
 	if not title and _title_more.visible:
 		_set_compact_title(false)
 	_title_shade.set_shader_parameter("compact", _title_more.visible)
 	_title_sparks.visible = _title_more.visible
 	var width := Wordmark.POSTER_WIDTH if _title_more.visible else Wordmark.COLUMN
 	_veil.anchor_right = width if title else 1.0
-	_veil.color = Wordmark.BACKDROP if title else Color(Palette.CHARCOAL, 0.84)
+	_veil.color = Wordmark.BACKDROP if title else (Color(Palette.CHARCOAL, 0.72) if title_menu else Color(Palette.CHARCOAL, 0.84))
 	if _state == "dead":
 		_veil.color = Color(Palette.CHARCOAL.darkened(0.42), 0.90)
 	_veil.material = _title_shade if title else null
@@ -2151,19 +2243,42 @@ func _process(delta: float) -> void:
 	if not visible and not (_state in MENU_STATES):
 		return
 	_deal_cards(delta)
+	if _state == "class_select":
+		if _preview_script == null and (not game.has_method("gameplay_ready") or game.gameplay_ready()):
+			_preview_script = load("res://src/ui/class_preview.gd")
+		if _preview_script != null:
+			_prepare_chosen()
 	if _glyph_device != Glyphs.device:
 		_sync_class_select_glyphs()
 	_step_title(delta)
 	_update_enabled()
 
 
+func _step_dawn(delta: float, reduced: bool) -> void:
+	if _dawn_backdrop.visible:
+		if _dawn_yard != null:
+			_dawn_time += delta
+			var pan := 0.0 if reduced else 0.03 * _dawn_backdrop.size.x
+			_dawn_yard.offset_left = -pan * (1.0 + sin(_dawn_time * 0.78))
+			_dawn_yard.offset_right = 2.0 * pan + _dawn_yard.offset_left
+		_dawn_sparks.visible = not reduced
+		if not reduced:
+			_dawn_sparks.advance(delta)
+
+
 func _step_title(delta: float) -> void:
+	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
+	if _state == "class_select":
+		_step_dawn(delta, reduced)
+		return
 	if _state != "title" or _play_plate == null:
 		return
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
-	var reduced: bool = game.reduced_motion_on() if game.has_method("reduced_motion_on") else (game.camera != null and game.camera.reduced_motion)
 	Wordmark.thump(_wordmark, stage.thump() if _wordmark.visible and stage != null else 0.0, _title_more.visible)
 	_play_plate.breathe(delta, reduced)
+	if game.has_method("gameplay_load_progress"):
+		_play_plate.show_progress(game.gameplay_load_progress())
+	_step_dawn(delta, reduced)
 	if _title_more.visible and reduced:
 		_set_compact_title(false)
 		_layout_backdrop()
@@ -2305,6 +2420,73 @@ func _card_width(count: int) -> float:
 	return minf(CARD_MAX, (_screen().x - 2.0 * SIDE - (count - 1) * _card_gap(count)) / maxf(1.0, count))
 
 
+func roster_ready() -> bool:
+	return not _deck.is_empty() and _deck.size() == game.flow.classes.size()
+
+
+func roster_visible() -> bool:
+	return roster_ready() and _choices.is_visible_in_tree() and _content.modulate.a >= 0.5 and _deck[0].size.x > 0.0
+
+
+func prepare_card() -> void:
+	_deal_card()
+
+
+func prepare_preview(script: Script) -> void:
+	_preview_script = script
+	if _state == "title" and not _deck.is_empty():
+		_present(_deck[0])
+
+
+func _present(card: Control) -> void:
+	if is_instance_valid(_presenting) and _presenting != card:
+		_presenting.retire_preview()
+	_presenting = card
+	card.prepare_preview(_preview_script)
+
+
+func _prepare_chosen() -> void:
+	if _boarding >= 0:
+		if _shot.get_child_count() == 0:
+			var chosen: Control = _deck[_boarding]
+			_present(chosen)
+			chosen.move_to_shot(_shot)
+		return
+	if not _choices.visible:
+		return
+	for card in _deck:
+		if card.is_open():
+			_present(card)
+			return
+
+
+func release_cockpit() -> Control:
+	var shot := _shot
+	_shot = null
+	_boarding = -1
+	return shot
+
+
+func wait_for_park(index: int) -> void:
+	_boarding = index
+	end_prologue()
+	_choices.hide()
+	_shot = Boarding.new()
+	_shot.name = "Boarding"
+	_shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_shot.texture = _deck[index].portrait_texture()
+	_shot.custom_minimum_size = Vector2(760, 500)
+	_shot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.add_child(_shot)
+	_shot.set_process(not game.reduced_motion_on())
+	_content.move_child(_shot, _choices.get_index())
+	_body.hide()
+	_dawn_backdrop.show()
+	_footer.setup([{"cap": "key_esc", "say": "Esc"}, {"say": "back"}])
+
+
 func _deal_card() -> bool:
 	var classes: Array = game.flow.classes
 	var pilots: Array = classes.filter(game.pilot_unlocked)
@@ -2316,6 +2498,7 @@ func _deal_card() -> bool:
 	if wanted != _deck_for:
 		_drop_deck()
 		_deck_for = wanted
+		_choices.configure(columns, width, _card_gap(columns))
 	if _deck.size() >= classes.size():
 		return false
 	var class_card := load(CLASS_CARD_PATH) as Script
@@ -2332,7 +2515,9 @@ func _deal_card() -> bool:
 		column = pilots.size() + seat % seats
 		row = int(seat >= seats)
 	_choices.custom_minimum_size = Vector2(columns * (width + gap) - gap, card_height)
+	card.column = column
 	card.size = card.custom_minimum_size
+	card.span(_choices.closed_width(), _choices.open_width())
 	card.position = Vector2(column * (width + gap), row * (height + CARD_GAP_TIGHT))
 	card.pressed.connect(_press.bind(card.key))
 	_deck.append(card)
@@ -2426,3 +2611,22 @@ func body_text() -> String:
 		lines.append("")
 		lines.append(refusal_text())
 	return "\n".join(lines)
+
+
+# Lamps run down both launch rails even while the 3D cockpit is being fitted.
+class Boarding extends TextureRect:
+	var travel := 0.0
+
+	func _process(delta: float) -> void:
+		travel = fmod(travel + delta * 7.0, 12.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(-5, -5, size.x + 10, size.y + 10), Palette.AMBER, false, 4.0)
+		for side in [-1.0, 1.0]:
+			var x: float = -28.0 if side < 0 else size.x + 28.0
+			for i in 12:
+				var at := Vector2(x, size.y * (i + 0.5) / 12.0)
+				var glow := clampf(1.0 - fposmod(travel - i, 12.0) / 4.0, 0.0, 1.0)
+				var tint := Color(Palette.AMBER, 0.25 + glow * 0.75)
+				draw_polyline(PackedVector2Array([at + Vector2(-11, -7), at + Vector2(0, 5), at + Vector2(11, -7)]), tint, 5.0, true)

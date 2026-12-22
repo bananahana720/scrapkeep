@@ -169,7 +169,7 @@ SINK = {
 }
 
 SANDSTONE = ("a04e33", "c87d48", "893c2f", "794040", "a76348", "ca7042")
-BASALT = ("545079", "547394", "57577e", "6c6070", "796189", "397883")
+BASALT = ("3c3f44", "46494e", "35383d", "4f5155", "42454a", "383b40")
 
 
 def high(floor, x, z, radius):
@@ -294,17 +294,17 @@ def seam(rock, floor, ceiling, rng, roots, beds, glows, holder):
             side = site((-1 if k else 1) * 0.79, rng.uniform(-0.5, 0.52), 0.12) * w
             a = cap.lerp(foot, 0.33) + side * 0.54
             b = foot + side + UP * rng.uniform(7, 19)
-            tooth(rock, rng, a, b, w * rng.uniform(0.46, 0.74), broad=True)
+            tooth(rock, rng, a, b, w * rng.uniform(0.46, 0.74), broad=True, beds=beds)
         for k in range(7):
             delta = site(rng.uniform(-0.51, 0.52), rng.uniform(-0.39, 0.34), 0) * w
             point = foot + delta
             point.z = max(foot.z - rng.uniform(4, 22), high(floor, point.x, -point.y, 6) + 18)
-            tooth(rock, rng, foot + delta * 0.8 + UP * 12, point, rng.uniform(1.6, 5.1))
+            tooth(rock, rng, foot + delta * 0.8 + UP * 12, point, rng.uniform(1.6, 5.1), beds=beds)
         n = foot + site(-0.07, -0.35, 0.06) * w
         for j in range(5):
             t = n + site(rng.uniform(-0.55, 0.55), rng.uniform(-0.61, 0.03), -rng.uniform(0.21, 0.82)) * w
             t.z = max(t.z, high(floor, t.x, -t.y, 5) + 18)
-            tooth(rock, rng, foot + UP * 9, t, rng.uniform(1.23, 3.9), gem=True)
+            tooth(rock, rng, foot + UP * 9, t, rng.uniform(1.23, 3.9), gem=(beds != BASALT), gem_shape=(beds == BASALT), beds=beds)
         glows.append((n + site(-2, -6, -6), w * 2.4))
         if i % 3 != 2:
             common.empty("OreLode_%02d" % i, n - UP * 6, holder)
@@ -320,9 +320,10 @@ def spline(points, divisions):
     return out
 
 
-def track(steel, path, normals, loop):
+def track(steel, path, normals, loop, blue_bus=True):
     sections = []
-    # The paired lips carry the trolley. A blue bus runs along each outside edge.
+    # The paired lips carry the trolley. In the Pit a blue bus runs along each outside edge;
+    # in the Sinkhole it stays plain weathered iron (F162).
     cross = [
         (-1.28, -0.69),
         (1.28, -0.69),
@@ -344,12 +345,18 @@ def track(steel, path, normals, loop):
         prev = sections[i - 1]
         for j, v in enumerate(row):
             bright = j in (0, 2)
+            if blue_bus:
+                col_hex = "308ffe" if bright else ("b86838" if j in (4, 10) else "542f30")
+                alpha = 0.35 if bright else 1
+            else:
+                col_hex = "4a4c50" if bright else ("7a5236" if j in (4, 10) else "3e3836")
+                alpha = 1
             face(
                 steel,
                 [prev[j - 1], prev[j], v, row[j - 1]],
-                common.rgba("308ffe" if bright else ("b86838" if j in (4, 10) else "542f30")),
+                common.rgba(col_hex),
                 1,
-                0.35 if bright else 1,
+                alpha,
             )
 
 
@@ -372,7 +379,7 @@ def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, coo
         forward = (b - a).normalized()
         side = UP.cross(forward).normalized()
         run = [a - forward * 13, b + forward * 13]
-        track(steel, run, [side, side], loop=False)
+        track(steel, run, [side, side], loop=False, blue_bus=(beds != BASALT))
         for j, point in enumerate([a, b]):
             common.empty("Spur%d_%02d" % (j, i), point, holder)
             out = forward * (2 * j - 1)
@@ -391,13 +398,13 @@ def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, coo
             buttress(rock, rng, root, toe, width, beds)
             # A separate, higher wedge breaks up the contour of the opening.
             knee = toe + side * sign * width * .83 + UP * rng.uniform(13, 30)
-            tooth(rock, rng, root.lerp(toe, .18), knee, width * .86, broad=True)
+            tooth(rock, rng, root.lerp(toe, .18), knee, width * .86, broad=True, beds=beds)
             shoulder = toe - side * sign * width * .94 + UP * split.uniform(17, 36)
             buttress(rock, split, root + side * sign * 8, shoulder, width * .81, beds)
             for k in range(2):
                 tip = toe + side * (k - .5) * 17 + out * rng.uniform(-9, 5)
                 tip.z = max(toe.z - rng.uniform(6, 18), high(floor, tip.x, -tip.y, 5) + 19)
-                tooth(rock, rng, tip + UP * 29, tip, rng.uniform(3.3, 6.6))
+                tooth(rock, rng, tip + UP * 29, tip, rng.uniform(3.3, 6.6), beds=beds)
             # The fractured blue fan grows on one end. Hooded sodium lamps rake
             # across the other end and the cradle between them.
             if sign < 0:
@@ -405,7 +412,7 @@ def side_galleries(rock, steel, floor, shell, crossings, beds, holder, warm, coo
                 for k in range(5):
                     tip = vein + side * (k - 2) * 4 + out * rng.uniform(-6, 4)
                     tip.z = max(vein.z - rng.uniform(9, 22), high(floor, tip.x, -tip.y, 6) + 19)
-                    tooth(rock, rng, vein + UP * 12, tip, rng.uniform(1.9, 4.6), gem=True)
+                    tooth(rock, rng, vein + UP * 12, tip, rng.uniform(1.9, 4.6), gem=(beds != BASALT), gem_shape=(beds == BASALT), beds=beds)
                 source = vein - UP * 12
                 spill_socket("OreLode_Spur%02d" % i, source, holder, floor)
                 cool.append((source, 67))
@@ -455,7 +462,7 @@ def rail(steel, floor, rooms, design, root, lamps, veins):
         common.empty("ChainPin_%03d" % i, p, root)
     path = spline(guides, 3)
     normals = [UP.cross(path[(i + 1) % len(path)] - path[i - 1]).normalized() for i in range(len(path))]
-    track(steel, path, normals, loop=True)
+    track(steel, path, normals, loop=True, blue_bus=(design is not SINK))
     for i in range(0, len(path), 6):
         p, n = path[i], normals[i]
         mid = p + UP * 1.31
@@ -514,7 +521,7 @@ def working_lights(steel, floor, ceiling, cradles, holder, warm):
         warm.append((source - UP, 88))
 
 
-def car(trolley, body):
+def car(trolley, body, blue_accents=True):
     """A wheel carriage and two steel straps holding a tapered bin below the rail."""
     for side in (-1, 1):
         hub = site(side * 1.67, 0, -1.29)
@@ -532,8 +539,8 @@ def car(trolley, body):
             hub + site(side * 0.75, 0, 0),
             0.32,
             8,
-            "5fbaff",
-            alpha=0.12,
+            "5fbaff" if blue_accents else "3e4044",
+            alpha=0.12 if blue_accents else 1.0,
         )
         body.box(
             "paint", (4.53, 0.4, 3.7), site(0, side * 2.31, -5.14), rot=(-side * 0.25, 0, 0), color="8c4129"
@@ -561,7 +568,7 @@ def car(trolley, body):
             loc=site(1.22 * cos(i), 1.62 * sin(i), -3.52),
             rot=(i * 0.47, i, 0.31 * i),
             scale=(0.76, 1, 0.77),
-            color="4b6779" if i % 2 else "453745",
+            color=("4b6779" if blue_accents else "3b3d42") if i % 2 else "453745",
         )
 
 
@@ -638,18 +645,57 @@ def winder(frame, cage, rock, floor, plan, root):
             foot * 1.7 - UP * 5.6,
             foot * 3.72 + UP * rng.uniform(1.6, 5.44),
             rng.uniform(1.61, 2.53),
-            gem=True,
+            gem=(plan is not SINK),
+            gem_shape=(plan is SINK),
+            beds=BASALT if plan is SINK else None,
         )
     cage.rod("paint", -UP * 7.2, -UP * 7.8, 3.93, 8, "fba449", alpha=0.1)
 
 
+def _ensure_signed_outward(bm):
+    """Orient every closed manifold component strictly outward by exact signed volume."""
+    import collections
+    bm.faces.ensure_lookup_table()
+    visited = set()
+    for f0 in bm.faces:
+        if f0.index in visited:
+            continue
+        comp = []
+        q = collections.deque([f0])
+        visited.add(f0.index)
+        closed = True
+        while q:
+            f = q.popleft()
+            comp.append(f)
+            for e in f.edges:
+                if len(e.link_faces) != 2:
+                    closed = False
+                else:
+                    for nf in e.link_faces:
+                        if nf.index not in visited:
+                            visited.add(nf.index)
+                            q.append(nf)
+        if not closed:
+            continue
+        bmesh.ops.recalc_face_normals(bm, faces=comp)
+        vol = 0.0
+        for f in comp:
+            vs = [v.co for v in f.verts]
+            for i in range(1, len(vs) - 1):
+                vol += vs[0].dot(vs[i].cross(vs[i + 1])) / 6.0
+        if vol < 0.0:
+            bmesh.ops.reverse_faces(bm, faces=comp)
+
+
 def exports(out, label, items, parent):
     for part in items:
+        if label == "sinkhole_vault":
+            _ensure_signed_outward(part.bm)
         part.to_object(parent=parent)
     count = common.tri_total(parent)
     print("TRIS", label, count)
     assert count <= 16000 and len(items) <= 3, (label, count, len(items))
-    common.export(parent, str(out / (label + ".glb")))
+    common.export(parent, str(out / (label + ".glb")), recalc_closed=(label != "sinkhole_vault"))
 
 
 def build(out, key, design, beds):
@@ -673,7 +719,7 @@ def build(out, key, design, beds):
     seam(minerals, floor, shell, rng, design["keys"], beds, veins, root)
     rail(steel, floor, shell, design, root, lamps, veins)
     working_lights(steel, floor, shell, design["bays"], root, lamps)
-    car(trolley, bucket)
+    car(trolley, bucket, blue_accents=(design is not SINK))
     winder(bridge, cage, shell, floor, design, root)
     for i, (x, z, w, d) in enumerate(design["vents"]):
         at = site(x, z, floor.h(x, z))
@@ -699,6 +745,10 @@ def build(out, key, design, beds):
 
 
 if __name__ == "__main__":
-    folder = Path(common.args()["out"] or Path(common.MODELS) / "dig")
-    build(folder, "pit", PIT, SANDSTONE)
-    build(folder, "sinkhole", SINK, BASALT)
+    a = common.args()
+    folder = Path(a["out"] or Path(common.MODELS) / "dig")
+    only = a.get("only", "")
+    if not only or only == "pit":
+        build(folder, "pit", PIT, SANDSTONE)
+    if not only or only == "sinkhole":
+        build(folder, "sinkhole", SINK, BASALT)

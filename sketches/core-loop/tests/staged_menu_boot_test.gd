@@ -3,7 +3,7 @@ extends SceneTree
 
 # Verifies Question C: main.tscn loads only the minimal title+menu script graph before
 # SCRAPKEEP_MENU_READY, Settings/Help/Quit work immediately while gameplay scripts compile in
-# the background, an early Play press is held cleanly and fires the instant gameplay finishes,
+# the background, early Play opens portraits and a pending pilot pick can be cancelled,
 # and full pilot select -> Stage 1 entry completes with zero errors.
 
 const T := preload("res://tests/support/t.gd")
@@ -61,6 +61,7 @@ func _run() -> void:
 	_t.check("hud.gd is still uncached at MENU_READY", not ResourceLoader.has_cached("res://src/ui/hud.gd"))
 
 	var start_btn: Button = game.screens.button_for("start")
+	_t.eq("the button says Play while the game still loads", start_btn.text, "Play")
 	var settings_btn: Button = game.screens.button_for("settings")
 	var help_btn: Button = game.screens.button_for("help")
 	_t.check("title Play, Settings, Help buttons are visible at MENU_READY",
@@ -69,7 +70,7 @@ func _run() -> void:
 		and help_btn != null and help_btn.visible)
 
 	# 3. Settings and Help work immediately while gameplay is still loading.
-	game.screen_key(KEY_S)
+	game.screen_key(KEY_G)
 	_t.check("Settings opens immediately before gameplay is ready", game.screens.settings_open())
 	game.screens.toggle_settings()
 	_t.check("Settings closes cleanly", not game.screens.settings_open())
@@ -82,22 +83,44 @@ func _run() -> void:
 	# 4. Pressing Play before gameplay is ready holds Play cleanly and shows player-facing status.
 	var pressed_early: bool = not game.gameplay_ready()
 	_t.check("gameplay still loading when early Play is pressed", pressed_early)
+	var resting: Rect2 = game.screens.button_for("start").get_global_rect()
 	game.screen_key(KEY_SPACE)
 	await process_frame
 	_t.check("early Play stays on title and queues play_pending",
 		game.flow.state_name() == "title" and game.play_pending(),
 		"state=%s pending=%s" % [game.flow.state_name(), str(game.play_pending())])
 	start_btn = game.screens.button_for("start")
-	_t.check("early Play disables button with player-facing preparing label",
-		start_btn != null and start_btn.disabled and start_btn.text.contains("Preparing"),
+	_t.check("early Play answers the press and cannot be pressed twice",
+		start_btn != null and start_btn.disabled and start_btn.text == "Starting",
 		start_btn.text if start_btn != null else "null")
+	_t.eq("the pressed button keeps its width", start_btn.get_global_rect().size.x, resting.size.x)
 
-	# 5. Background loader + incremental setup completes and automatically honours the queued Play.
+	# 5. Play opens a real roster while the world is absent. Back must drop a pending pick.
 	var frames := 0
+	while game.flow.state_name() != "class_select" and frames < FRAMES_MAX:
+		await process_frame
+		frames += 1
+	_t.check("pilots appear before the run is wired", not game.gameplay_ready() and game.world == null)
+	_t.check("every seat has its portrait", game.screens.roster_ready() and game.screens.class_cards().all(
+		func(card): return card.preview is TextureRect and card.preview.texture != null))
+	game.pick_pilot(0)
+	_t.check("confirm waits for the world", game.play_pending() and game.flow.state_name() == "class_select")
+	game.flow.show_title()
+	_t.check("Back cancels confirmation", not game.play_pending())
+	game.request_play()
+	_t.eq("Play reopens the roster", game.flow.state_name(), "class_select")
+	game.screen_key(KEY_1)
+	game.screen_key(KEY_2)
+	var got_shot := false
+	frames = 0
 	while not game.gameplay_ready() and frames < FRAMES_MAX:
 		await process_frame
 		frames += 1
+		var shot = game.screens.find_child("Boarding", true, false)
+		if shot != null and shot.is_visible_in_tree() and shot.get_child_count() == 1:
+			got_shot = shot.get_child(0).prepared() and shot.get_child(0).def.id == game.flow.classes[0].id
 	await process_frame
+	_t.check("one live cockpit takes over the waiting shot", got_shot)
 
 	_t.check("background gameplay loader finishes within frame limit", game.gameplay_ready(), "%d frames" % frames)
 	_t.check("every core gameplay module is wired after background load",
@@ -105,18 +128,21 @@ func _run() -> void:
 		and game.presentation != null and game.hud != null
 		and game.player != null and game.camera != null
 		and game.ctx != null and game.ctx.terrain != null and game.ctx.spawner != null)
-	_t.check("queued early Play automatically enters class_select once ready",
-		game.flow.state_name() == "class_select" and not game.play_pending(),
+	_t.check("one confirmed pilot starts when the world is ready",
+		game.flow.in_stage() and not game.play_pending() and game.run.class_id() == game.flow.classes[0].id,
 		"state=%s pending=%s" % [game.flow.state_name(), str(game.play_pending())])
 
-	# 6. Picking a pilot after staged boot enters Stage 1 cleanly.
+	# 6. Picking a pilot during staged boot enters Stage 1 cleanly.
 	game.ctx.calm = true
-	game.flow.choose_class(0)
 	for _i in 4:
 		await physics_frame
 	_t.eq("pilot pick after staged boot enters stage", game.flow.state_name(), "stage")
 	_t.eq("stage 1 is active", int(game.run.stage), 1)
 	_t.check("player ball is unfrozen in stage 1", not game.player.frozen())
+	_t.check("quick launch skips the unused deck", game.presentation.title_stage == null)
+	game.flow.show_title()
+	await process_frame
+	_t.check("return builds the live title", game.presentation.title_stage != null and game.presentation.title_stage.active)
 
 	# 7. Constant-sync guard for copied lightweight menu strings.
 	var screens_script: Script = load("res://src/ui/screens.gd") as Script

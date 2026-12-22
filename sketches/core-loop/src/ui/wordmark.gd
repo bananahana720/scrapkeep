@@ -229,12 +229,18 @@ class MoreChoices extends Button:
 class PlayPlate extends Node2D:
 	const PASS_S := 2.4
 	var host: Button
+	var _ready_fraction := 1.0
 	var _clock := 0.0
 
 	func _init(button: Button) -> void:
 		host = button
 		show_behind_parent = true
 		host.draw.connect(queue_redraw)
+
+	func show_progress(amount: float) -> void:
+		if _ready_fraction != amount:
+			_ready_fraction = amount
+			queue_redraw()
 
 	func breathe(delta: float, still: bool) -> void:
 		var previous := _clock
@@ -298,6 +304,8 @@ class PlayPlate extends Node2D:
 			Vector2(width - 84, height), Vector2(width - 60, height * 0.5)]), ink)
 		draw_polyline(points, edge, 3.2 if lit else 1.5, true)
 		draw_line(Vector2(3, height - 4), Vector2(width - 82, height - 4), Color(ink, 0.27), 5.0)
+		if _ready_fraction < 1.0:
+			draw_line(Vector2(4, height - 4), Vector2(4 + (width - 86) * _ready_fraction, height - 4), edge, 5.0)
 		for index in 2:
 			var flash := 1.0 - smoothstep(0.0, 0.23, absf(_clock - 0.80 + index * 0.16))
 			var tip := Vector2(width - 21.0 - index * 19.0 + 6.0 * pulse + 3.0 * flash, height * 0.5)
