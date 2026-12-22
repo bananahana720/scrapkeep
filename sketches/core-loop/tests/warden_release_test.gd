@@ -9,6 +9,7 @@ extends SceneTree
 # its Warden as ever.
 # Evidence limit: the rules and the wiring, on grey stand-ins. How it reads from far off is for a drawn run.
 
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -23,7 +24,6 @@ const EARLY_MPS := 48.0
 var t := T.new("warden_release_test")
 var g
 var hurt := 0
-var gained := 0
 
 
 func _initialize() -> void:
@@ -45,7 +45,6 @@ func _run() -> void:
 	g.flow.press_start()
 	g.flow.choose_class(0)
 	g.events.player_hit.connect(func(_amount: float, _source: String): hurt += 1)
-	g.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool): gained += 1)
 	await physics_frame
 	await _enter(1)
 	t.check("a park without the row has its Warden in the fight", _work() == null and not g.flow.warden_held() and not g.world.warden_asleep()
@@ -137,7 +136,23 @@ func _early() -> void:
 	t.eq("the Warden hangs where the row says", warden.global_position, Vector3(0, 92, 590))
 	t.check("and is no part of the fight", not warden.is_in_group("enemy") and warden.collision_layer == 0
 		and g.ctx.spawner.nearest_enemy(warden.global_position, 5.0) == null)
+	_shell(warden)
 	t.check("nothing of the outlets is solid", _work().find_children("*", "CollisionObject3D", true, false).is_empty())
+
+
+# A body the Warden carries, as the one that keeps the camera out of it, goes aside and comes back with it.
+func _shell(warden: Node3D) -> void:
+	var left := warden.find_children("*", "CollisionObject3D", true, false).filter(func(body): return body.collision_layer != 0)
+	t.eq("no body it carries is left standing for the camera", left.size(), 0)
+	g.ctx.spawner.bring_back(warden)
+	var shell := ChaseCamera.camera_body()
+	warden.add_child(shell)
+	g.ctx.spawner.set_aside(warden)
+	t.eq("a sleeping Warden does not hold the camera off", shell.collision_layer, 0)
+	g.ctx.spawner.bring_back(warden)
+	t.eq("a waking one does again", shell.collision_layer, ChaseCamera.CAMERA_BODY_BIT)
+	g.ctx.spawner.set_aside(warden)
+	shell.free()
 
 
 func _smash(piece: String) -> void:
@@ -273,11 +288,19 @@ func _after() -> void:
 	await _do("wheel")
 	g.flow.unseal()
 	await _far_off()
-	var before: int = g.build.scrap.panel_count()
-	gained = 0
+	# Counted between the two signals its pay stands between, so no other panel in the park can be taken for it.
+	var panels: Array[int] = []
+	var count := func(): panels.append(g.build.scrap.panel_value())
+	var on_fact := func(kind: String, _at: Vector3):
+		if kind == "route_opened":
+			count.call()
+	var on_done := func(_id: String): count.call()
+	g.events.world_fact.connect(on_fact)
+	_work().job_finished.connect(on_done)
 	await _do("channel")
+	g.events.world_fact.disconnect(on_fact)
 	t.eq("after the fight the third job still counts", _work().finished.size(), 3)
-	t.check("and pays", g.build.scrap.panel_count() > before or gained > 0)
+	t.check("and pays", panels.size() == 2 and panels[1] == panels[0] + 1, "panels in the park before and after its pay: %s" % str(panels))
 	for i in 150:
 		await physics_frame
 	t.eq("and all three outlets run", ["drums", "channel", "wheel"].map(func(id): return _work().running(id)), [1.0, 1.0, 1.0])
@@ -325,9 +348,38 @@ func _under() -> void:
 	for i in 300:
 		g.player.reset_to(Vector3(spot.x, g.ctx.terrain.height(spot.x, spot.z) + 1.2, spot.z), Vector3.ZERO)
 		await physics_frame
-	t.check("it does not come down on a ball", g.flow.warden_held() and g.flow.warden.global_position.y > spot.y + 10.0,
-		str(g.flow.warden.global_position))
+	var over: float = g.flow.warden.global_position.y - g.ctx.terrain.height(spot.x, spot.z)
+	t.check("it does not come down on a ball", g.flow.warden_held() and over > g.flow.warden.half_height + 4.0,
+		"%.1f m over the ground there, its stand at %.1f" % [over, spot.y])
 	await _far_off()
-	for i in 120:
+	for i in 210:
 		await physics_frame
 	t.check("and lands when the ball has gone", not g.flow.warden_held())
+	var hz := Engine.physics_ticks_per_second
+	for rate in [60, 90, 120]:
+		Engine.physics_ticks_per_second = rate
+		for case in [["half way down, level with it", 0.5], ["over it", 1.2]]:
+			await _in_the_air(rate, case[0], case[1])
+	Engine.physics_ticks_per_second = hz
+
+
+# A ball held in the air on the Warden's way down, for longer than the whole way takes.
+func _in_the_air(rate: int, label: String, share: float) -> void:
+	await _enter(STAGE)
+	await _do("drums")
+	await _do("wheel")
+	var warden = g.flow.warden
+	var at: Vector3 = warden.home.lerp(warden.global_position, share)
+	var gap := INF
+	for i in 5 * rate:
+		g.player.reset_to(at, Vector3.ZERO)
+		await physics_frame
+		gap = minf(gap, absf(warden.global_position.y - at.y))
+	t.check("it waits for a ball %s at %d Hz" % [label, rate], g.flow.warden_held() and gap > warden.half_height + 2.0,
+		"%.1f m between them, Warden at %.1f" % [gap, warden.global_position.y])
+	_to_corner()
+	var ticks := 0
+	while g.flow.warden_held() and ticks < 5 * rate:
+		await physics_frame
+		ticks += 1
+	t.check("and comes down once that ball is clear at %d Hz" % rate, not g.flow.warden_held())

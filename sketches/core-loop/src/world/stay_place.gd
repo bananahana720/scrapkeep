@@ -6,8 +6,9 @@ extends Node3D
 # so it can be counted from anywhere without a word. Leaving it alone is always fine.
 # It takes hits until the Warden fight begins: a step has to stand through the park, not just the last blow.
 # A row can own an event instead. Then the first step starts that event and always may; each later one, while the event
-# still waits, gives it its whole warning again; and the pot is paid when what came down lies still, not when the
-# Warden falls. Whoever stops hitting gets the event. The event shows the steps itself, so its row needs no pieces.
+# still waits, gives it its whole warning again; and the pot is paid when what came down lies still, or when the Warden
+# falls before it began. Whoever stops hitting gets the event. The event shows the steps itself, so its row needs no
+# pieces.
 # It has no body and never touches the ball. Nothing here is saved: a stage entered again starts at step 0.
 
 const Activities := preload("res://src/world/activities.gd")
@@ -197,7 +198,10 @@ func _on_job_done(_id: String, _at: Vector3) -> void:
 
 
 func _on_warden_down(_stage: int) -> void:
-	if step > 0 and not _row.has("event"):
+	# A fight near by holds an event of its own back. If it has not begun by now, the stay is paid here and is over; the
+	# event still comes. One that has begun is paid when it lies still.
+	if step > 0 and not _over:
+		_over = _row.has("event")
 		_pay()
 
 

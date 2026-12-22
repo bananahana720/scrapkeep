@@ -14,8 +14,7 @@ const POUR_S := 1.8
 const PASS_DOWN_M := 2.0
 # A step longer than this in one tick is a ball that was placed, not one that rolled.
 const PLACED_MPS := 300.0
-# The Warden takes its last metres only when no ball is under it, so it never lands on one.
-const WAIT_UP_M := 14.0
+# On its way down the Warden waits while a ball is this close to its side, so it never lands on one.
 const CLEAR_M := 5.0
 const DRY := 0.001
 const LIGHT_S := 0.8
@@ -200,9 +199,9 @@ func _way_done(way: Dictionary, ball: Vector3, rolled: bool) -> bool:
 func _finish(id: String, job: Dictionary) -> void:
 	finished.append(id)
 	_ctx.events.world_fact.emit("route_opened", _v3(job.row.outlet.at))
-	job_finished.emit(id)
 	if String(job.row.pays) == "panel":
 		_ctx.build.job_paid(_ctx.player.shown_position())
+	job_finished.emit(id)
 	if finished.size() == _need:
 		woke.emit()
 
@@ -217,8 +216,8 @@ func _place_warden(ball: Vector3, delta: float) -> void:
 	var stand: Vector3 = warden.stand_point()
 	var next := minf(1.0, _fall + delta / _down_s)
 	var at := _hang.lerp(stand, smoothstep(0.0, 1.0, next))
-	var under := Vector2(ball.x - at.x, ball.z - at.z).length() < float(warden.radius) + CLEAR_M
-	if under and ball.y < at.y and at.y < stand.y + WAIT_UP_M:
+	# At any height: the ground can lie far over or under its stand, and a ball can fly. It never pushes a ball.
+	if Vector2(ball.x - at.x, ball.z - at.z).length() < float(warden.radius) + CLEAR_M:
 		return
 	_fall = next
 	warden.global_position = at
