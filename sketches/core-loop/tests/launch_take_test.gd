@@ -76,6 +76,10 @@ func _run() -> void:
 	_take.advance(1.0)
 	_take.show_preparation(1, 6)
 	_t.check("short launches have no preparation line", _take.find_child("FirstStartProgress", true, false) == null)
+	var shot := TextureRect.new()
+	_game.add_child(shot)
+	_take.carry_cockpit(shot)
+	_t.check("the cockpit survives the covered menu", _take.is_ancestor_of(shot) and shot.is_visible_in_tree())
 	_take.observe_draw(1, LaunchTake.COLD_DRAW_US + 1)
 	_take.advance(3.0)
 	_t.check("cold cover suspends the simulation past the normal timeout", _take.covering() and paused)
@@ -97,6 +101,7 @@ func _run() -> void:
 		_take.observe_draw(2, 1000)
 	_take.advance(STEP)
 	_t.check("settled draws hand back simulation", _take.phase == LaunchTake.REVEAL and not paused)
+	_t.check("release retires the cockpit", shot.is_queued_for_deletion() and not shot.visible)
 	_t.check("the preparation mark is retired before the reveal", mark == null or mark.is_queued_for_deletion())
 	_take.advance(1.0)
 

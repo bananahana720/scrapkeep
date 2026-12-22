@@ -879,7 +879,13 @@ func _finish_gameplay_ready() -> void:
 
 
 func _restore_title() -> void:
-	await presentation.prepare_title(not test_mode and not AppShell.headless())
+	var staged := not test_mode and not AppShell.headless()
+	if staged:
+		# Show the dawn menu before asking the renderer for a new 3D viewport.
+		await RenderingServer.frame_post_draw
+		if flow.state_name() != "title":
+			return
+	await presentation.prepare_title(staged)
 	if presentation.title_stage != null:
 		presentation.title_stage.set_reduced_motion(reduced_motion_on())
 		screens.on_title_stage_ready()
@@ -2006,6 +2012,7 @@ func pick_pilot(index: int) -> void:
 		if flow.state_name() == "class_select":
 			_begin_opening()
 		flow.choose_class(index), func():
+		launch_take.carry_cockpit(screens.release_cockpit())
 		screens.fade_for_launch()
 		_launch_whoosh()
 		var title_stage = presentation.get("title_stage") if presentation != null else null

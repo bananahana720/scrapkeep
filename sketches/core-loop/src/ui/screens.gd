@@ -2452,17 +2452,26 @@ func _prepare_chosen() -> void:
 			_present(chosen)
 			chosen.move_to_shot(_shot)
 		return
+	if not _choices.visible:
+		return
 	for card in _deck:
 		if card.is_open():
 			_present(card)
 			return
 
 
+func release_cockpit() -> Control:
+	var shot := _shot
+	_shot = null
+	_boarding = -1
+	return shot
+
+
 func wait_for_park(index: int) -> void:
 	_boarding = index
 	end_prologue()
 	_choices.hide()
-	_shot = TextureRect.new()
+	_shot = Boarding.new()
 	_shot.name = "Boarding"
 	_shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -2471,6 +2480,7 @@ func wait_for_park(index: int) -> void:
 	_shot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_shot)
+	_shot.set_process(not game.reduced_motion_on())
 	_content.move_child(_shot, _choices.get_index())
 	_body.hide()
 	_dawn_backdrop.show()
@@ -2601,3 +2611,22 @@ func body_text() -> String:
 		lines.append("")
 		lines.append(refusal_text())
 	return "\n".join(lines)
+
+
+# Lamps run down both launch rails even while the 3D cockpit is being fitted.
+class Boarding extends TextureRect:
+	var travel := 0.0
+
+	func _process(delta: float) -> void:
+		travel = fmod(travel + delta * 7.0, 12.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(-5, -5, size.x + 10, size.y + 10), Palette.AMBER, false, 4.0)
+		for side in [-1.0, 1.0]:
+			var x: float = -28.0 if side < 0 else size.x + 28.0
+			for i in 12:
+				var at := Vector2(x, size.y * (i + 0.5) / 12.0)
+				var glow := clampf(1.0 - fposmod(travel - i, 12.0) / 4.0, 0.0, 1.0)
+				var tint := Color(Palette.AMBER, 0.25 + glow * 0.75)
+				draw_polyline(PackedVector2Array([at + Vector2(-11, -7), at + Vector2(0, 5), at + Vector2(11, -7)]), tint, 5.0, true)

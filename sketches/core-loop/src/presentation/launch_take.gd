@@ -53,6 +53,7 @@ var _word: Label
 var _glyph: TextureRect
 var _material: ShaderMaterial
 var _preparation: Preparation
+var _cockpit: Control
 
 
 func _ready() -> void:
@@ -194,22 +195,40 @@ func observe_draw(count: int, elapsed_us: int) -> void:
 		settling_changed.emit()
 
 
+# Hold the same moving camera over the first park until the renderer settles.
+func carry_cockpit(shot: Control) -> void:
+	if shot != null:
+		_cockpit = shot
+		_cockpit.reparent(_layer, false)
+		_cockpit.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+		_wordless = true
+	if _cold:
+		_start_preparation()
+
+
 func show_preparation(done: int, total: int) -> void:
 	if not settling or _t < 0.4:
 		return
+	_start_preparation()
+	_preparation.done = maxi(_preparation.done, done)
+	_preparation.total = total
+	_preparation.queue_redraw()
+
+
+func _start_preparation() -> void:
 	if _preparation == null:
 		_preparation = Preparation.new()
 		_preparation.name = "FirstStartProgress"
 		_preparation.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_layer.add_child(_preparation)
 		_preparation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_preparation.done = maxi(_preparation.done, done)
-	_preparation.total = total
-	_preparation.angle = 0.0 if reduced_motion else _t * TAU
-	_preparation.queue_redraw()
 
 
 func _stop_monitoring() -> void:
+	if _cockpit != null:
+		_cockpit.hide()
+		_cockpit.queue_free()
+		_cockpit = null
 	if _preparation != null:
 		_preparation.queue_free()
 		_preparation = null
@@ -265,6 +284,9 @@ func advance(delta: float) -> void:
 	_material.set_shader_parameter("aspect", vp_size.x / maxf(1.0, vp_size.y))
 	if not reduced_motion:
 		_material.set_shader_parameter("spin", _t * SPIN_RATE)
+		if _preparation != null:
+			_preparation.angle += delta * TAU
+			_preparation.queue_redraw()
 	match phase:
 		WIND:
 			if _t >= _wind_s:
@@ -340,14 +362,14 @@ func progress() -> float:
 
 
 class Preparation extends Control:
-	var done := 0
+	var done := -1
 	var total := 1
 	var angle := 0.0
 
 	func _draw() -> void:
 		var face := UiFonts.bold()
 		var message := "First start on this computer. Getting the yard ready."
-		var count := "%d / %d" % [done, total]
+		var count := "%d / %d" % [done, total] if done >= 0 else ""
 		var width := face.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 172.0
 		var origin := Vector2((size.x - width) * 0.5, size.y - 70.0)
 		draw_rect(Rect2(origin, Vector2(width, 48)), Palette.CHARCOAL)
@@ -357,4 +379,4 @@ class Preparation extends Control:
 			draw_line(hub, hub + Vector2.from_angle(angle + TAU * spoke / 3.0) * 12, Palette.AMBER, 3, true)
 		draw_string(face, origin + Vector2(52, 29), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Palette.SAND)
 		draw_string(face, origin + Vector2(width - 112, 29), count, HORIZONTAL_ALIGNMENT_RIGHT, 96, 19, Palette.AMBER)
-		draw_rect(Rect2(origin + Vector2(0, 44), Vector2(width * done / total, 4)), Palette.AMBER)
+		draw_rect(Rect2(origin + Vector2(0, 44), Vector2(width * maxi(0, done) / total, 4)), Palette.AMBER)
