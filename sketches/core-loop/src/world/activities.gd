@@ -224,6 +224,8 @@ var last_ahead_steps := PackedStringArray()
 var last_entry_adopted := 0
 var _holders: Array = []
 var wards: Array = []
+# The jobs of this park that were built and found their state.
+var _stood := {}
 var plates: Array = []
 var _pending_entries: Array = []
 var _housing_props: Array[Node3D] = []
@@ -618,6 +620,12 @@ func _remember(s: Site, won: bool, at: Vector3) -> void:
 # What is half done, read whenever the list is written.
 func _under_way() -> Dictionary:
 	var out := {}
+	# Jobs that are not built yet are as they were when the run was closed.
+	var before: Variant = _given().kept("jobs")
+	if before is Dictionary:
+		for id in before:
+			if not _stood.has(id):
+				out[id] = before[id]
 	for s in sites:
 		if not is_instance_valid(s) or s.given_id == "":
 			continue
@@ -645,6 +653,7 @@ func _under_way() -> Dictionary:
 func _stand_as_left(s: Site) -> void:
 	if _given() == null:
 		return
+	_stood[s.given_id] = true
 	var under_way: Variant = _given().kept("jobs", {})
 	var left: Variant = under_way.get(s.given_id, {}) if under_way is Dictionary else {}
 	if left is Dictionary:
@@ -1129,6 +1138,7 @@ func _free_holder(ahead: Dictionary) -> void:
 
 func clear() -> void:
 	_wire_waiting = {}
+	_stood = {}
 	_pending_entries.clear()
 	_pending_wards.clear()
 	_pending_plates.clear()
