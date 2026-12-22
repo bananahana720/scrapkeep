@@ -1540,6 +1540,8 @@ func _contraption_fact(fact: Dictionary) -> void:
 			_mark(fact["id"], fact["at"])
 		"water":
 			ctx.player.add_external_accel(fact["accel"])
+		"steered":
+			ctx.player.steered_by_ground()
 		"off_water":
 			ctx.player.match_roll()
 		"find":
