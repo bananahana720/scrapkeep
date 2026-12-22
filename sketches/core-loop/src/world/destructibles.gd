@@ -179,6 +179,7 @@ class Piece extends RefCounted:
 	var passable := false
 	var refused_at := -1000.0
 	var tint := ""
+	var torn := false
 	var drop_mps := 0.0
 	var body: StaticBody3D = null
 	var shape: CollisionShape3D = null
@@ -1392,6 +1393,7 @@ func _register(row: Dictionary) -> Piece:
 	p.half = _vec(row["size"]) * 0.5
 	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(row.get("pitch_deg", 0.0))))
 	p.tint = String(row.get("tint", ""))
+	p.torn = bool(row.get("torn", false))
 	p.family = String(row.get("family", "steel" if p.tint != "" else FAMILY_BY_TIER.get(p.tier, "scrap")))
 	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
 	p.hp = p.max_hp
@@ -1536,9 +1538,9 @@ func _make_mesh(p: Piece) -> void:
 		var node := MeshInstance3D.new()
 		node.name = "Intact_" + p.id
 		var size := p.half * 2.0
-		var key := "%d:%.3f:%.3f:%.3f:%s" % [p.tier, size.x, size.y, size.z, p.tint]
+		var key := "%d:%.3f:%.3f:%.3f:%s:%s" % [p.tier, size.x, size.y, size.z, p.tint, p.torn]
 		if not _piece_meshes.has(key):
-			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.braced_mesh(size)
+			_piece_meshes[key] = Kit.piece_mesh(p.tier, size) if p.tint == "" else Kit.braced_mesh(size, p.torn)
 		node.mesh = _piece_meshes[key]
 		node.material_override = _material if p.tint == "" else null
 		node.transform = Transform3D(p.basis, p.centre)

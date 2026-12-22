@@ -61,6 +61,7 @@ func _run() -> void:
 	_sounds()
 	_module_sounds()
 	_braced()
+	_torn()
 	_build_warmth()
 	_tick_cost()
 	_break_frame()
@@ -395,6 +396,26 @@ func _braced() -> void:
 		t.check("G: the plate goes and the frame stays", not leaf.visible and frame.visible, "")
 		t.check("G: pieces of it fly", mod.get_child_count() > before + 10, "%d more" % (mod.get_child_count() - before))
 		mod.queue_free()
+
+
+# A `torn` leaf shows what lies behind it from far off, and keeps enough of itself to be worth the hit.
+func _torn() -> void:
+	var size := Vector3(11.0, 12.0, 0.8)
+	var open := {}
+	for torn: bool in [false, true]:
+		var mod := _make([{"id": "leaf", "tier": 1, "at": [0.0, size.y * 0.5, 0.0], "size": [size.x, size.y, size.z], "tint": "#ff7a2f", "torn": torn}])
+		var sheet := (mod.get_node("Intact_leaf") as MeshInstance3D).mesh.generate_triangle_mesh()
+		var through := 0
+		for i in 22:
+			for j in 24:
+				var at := Vector3((i + 0.5) / 22.0 - 0.5, (j + 0.5) / 24.0 - 0.5, 0.0) * size
+				through += int(sheet.intersect_segment(at + Vector3.FORWARD * 3.0, at + Vector3.BACK * 3.0).is_empty())
+		open[torn] = through / 528.0
+		mod.on_blast(Vector3(0.0, size.y * 0.5, 0.0), 6.0, "test", 1, 5)
+		t.eq("G: a leaf with torn %s breaks at one hit" % torn, mod.state_of("leaf"), "shattered")
+		mod.queue_free()
+	t.check("G: a torn leaf stands open by a fifth to a third", open[true] > 0.2 and open[true] < 0.34, "%.2f open" % open[true])
+	t.check("G: a whole one does not", open[false] < 0.12, "%.2f open" % open[false])
 
 
 # ---- build: everything warm before the first break ------------------------------------------------

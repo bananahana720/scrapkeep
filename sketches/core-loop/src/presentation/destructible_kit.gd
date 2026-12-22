@@ -134,9 +134,9 @@ static func piece_mesh(tier: int, size: Vector3) -> ArrayMesh:
 	return mesh
 
 
-## A door or a hatch that says it breaks: orange plates under a crossed brace.
-static func braced_mesh(size: Vector3) -> ArrayMesh:
-	return BracedPlate.whole(size)
+## A door or a hatch that says it breaks: orange plates under a crossed brace. A `torn` one shows what lies behind it.
+static func braced_mesh(size: Vector3, torn := false) -> ArrayMesh:
+	return BracedPlate.whole(size, torn)
 
 
 ## The iron round it, which stays.
