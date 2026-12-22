@@ -80,16 +80,29 @@ const CAM_FLOOR_NORMAL_MIN := 0.35
 const OPEN_FOV := 80.0
 const OPEN_GAIN := 0.65
 const LAND_STEPS := 8
-const LAND_NEAR_M := 2.2
-const LAND_WAYS := 6
+const LAND_NEAR_M := 1.9
+const LAND_WAYS := 9
 const LAND_STEEP := 1.4
 const LAND_MISS_COST := 3.0
 const LAND_NEAR_COST := 0.6
 const LAND_COVER_COST := 2.0
+const LAND_SHORT_COST := 6.0
 const LAND_SOFT := 0.06
 const LAND_GIVE := 0.6
+const LAND_FAR := 1.2
+const LAND_CLOSE_M := 1.45
+const LAND_ASIDE_UP := 0.45
+const LAND_WALL := 2.2
+const LAND_WALL_REACH := 1.6
+const LAND_WALL_FAR_M := 5.0
+const LAND_LOST_COST := 2.5
+const LAND_WALL_LOST_COST := 8.0
 const FOLLOW_PACE := 11.0
+const PUSH_PACE := 17.0
 const STEP_PACE := 16.0
+const SLIDE_STEPS := 6
+const PUSH_TRIES := 5
+const PUSH_FEEL_M := 0.1
 const SHAKE_M := 0.63  # The farthest two pictures of a full shake lie apart.
 const LIFT_GAIN := 0.3
 const CONTACT_RANGE := 40.0
@@ -197,6 +210,7 @@ var _land_eye := Vector3.INF
 var _lens_way := LensWay.FREE
 var _lens_lags := false
 var _lens_roofed := false
+var _lens_aside := 1.0  # Which way the lens steps where a wall leaves no room behind the ball.
 var _room_seam := Vector3.ZERO
 var _room_settle := 0.0
 var _query := PhysicsShapeQueryParameters3D.new()
@@ -352,6 +366,7 @@ func forget_lens() -> void:
 	_lens_way = LensWay.FREE
 	_lens_lags = false
 	_lens_roofed = false
+	_lens_aside = 1.0
 	_room_seam = Vector3.ZERO
 	_room_settle = 0.0
 
@@ -965,17 +980,56 @@ func _follow_lens(ball: Vector3, floor_at: Callable, way: LensWay) -> void:
 	_lens_lags = last.is_finite() and last.distance_to(goal) > most
 	if not _lens_lags:
 		return
-	var eased := _over_ground(ball + frame * last.move_toward(goal, FOLLOW_PACE * _picture_step()), ball, floor_at)
-	# A lens that touches a wall cannot sweep away from it, so a place the ball sees needs no sweep.
-	var space := get_world_3d().direct_space_state
+	# A wall the ball rolls towards pushes the lens before it. The lens goes on to its place with the pace that leaves.
+	var stay := ball + frame * last
+	var pushed := _out_of_ground(stay, ball, floor_at)
+	var spent := (pushed - stay) / _picture_step()
+	var on := spent.dot(pushed.direction_to(at))
+	var left := clampf(sqrt(maxf(on * on + PUSH_PACE * PUSH_PACE - spent.length_squared(), 0.0)) - on, 0.0, FOLLOW_PACE)
+	cam.global_position = _slide(_out_of_ground(pushed.move_toward(at, left * _picture_step()), ball, floor_at), at, ball, floor_at)
+
+
+# The nearest place over the ground: straight up from level ground and straight out of a wall.
+func _out_of_ground(at: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
+	if not floor_at.is_valid() or float(floor_at.call(ball.x, ball.z)) > ball.y:
+		return at
+	for i in PUSH_TRIES:
+		var ground := float(floor_at.call(at.x, at.z))
+		var under := ground + CAM_FLOOR_CLEARANCE - at.y
+		if under <= 0.001:
+			break
+		var falls := Vector2(ground - float(floor_at.call(at.x + PUSH_FEEL_M, at.z)), ground - float(floor_at.call(at.x, at.z + PUSH_FEEL_M)))
+		var out := Vector3(falls.x / PUSH_FEEL_M, 1.0, falls.y / PUSH_FEEL_M)
+		at += out * (under / out.length_squared())
+	# Never into the ball.
+	var from := at - ball
+	var flat := Vector2(from.x, from.z).length()
+	return at if from.length() >= LAND_CLOSE_M else Vector3(at.x, ball.y + sqrt(maxf(LAND_CLOSE_M * LAND_CLOSE_M - flat * flat, 0.0)), at.z)
+
+
+# The first place on the way from `from` to `to` that the ball sees and that needs no more lift than one step of the
+# lens. A ball that rolls towards a wall carries the lens into it, and a lift would throw the lens up the wall.
+func _slide(from: Vector3, to: Vector3, ball: Vector3, floor_at: Callable) -> Vector3:
+	var most := FOLLOW_PACE * _picture_step()
+	var first := _over_ground(from, ball, floor_at)
+	if _free_place(first, from, ball, most):
+		return first
+	var taken := 0.0
+	var free := 1.0
+	for i in SLIDE_STEPS:
+		var middle := (taken + free) * 0.5
+		var raw := from.lerp(to, middle)
+		if _free_place(_over_ground(raw, ball, floor_at), raw, ball, most):
+			free = middle
+		else:
+			taken = middle
+	return _over_ground(from.lerp(to, free), ball, floor_at)
+
+
+func _free_place(at: Vector3, raw: Vector3, ball: Vector3, most: float) -> bool:
 	_floor_ray.from = ball
-	_floor_ray.to = eased
-	if not space.intersect_ray(_floor_ray).is_empty():
-		_query.transform = Transform3D(Basis.IDENTITY, at)
-		_query.motion = eased - at
-		eased = at.lerp(eased, space.cast_motion(_query)[0])
-		_query.motion = Vector3.ZERO
-	cam.global_position = eased
+	_floor_ray.to = at
+	return at.y - raw.y <= most and get_world_3d().direct_space_state.intersect_ray(_floor_ray).is_empty()
 
 
 # `at`, lifted over the ground and any built floor there.
@@ -1044,28 +1098,42 @@ func _raised(offset: Vector3, land: PackedFloat64Array) -> Vector3:
 # The best place where the ball cannot stay whole. From the ball outward the lens may go as far as the
 # ground leaves the sight free, farther the steeper it looks down. The good ways are mixed by how good
 # they are, so the lens glides from one to the next as the ground rolls by.
-func _give_way(offset: Vector3, land: PackedFloat64Array) -> Vector3:
+func _give_way(ball: Vector3, offset: Vector3, land: PackedFloat64Array, floor_at: Callable) -> Vector3:
 	var raised := _raised(offset, land)
 	var limit := deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5
 	var miss := _low_edge(raised) - limit
-	if miss <= 0.0:
+	# A steep wall would send the raised lens up far away from the ball. That lens gives way sooner.
+	var far := smoothstep(LAND_FAR, 1.7, raised.length() / maxf(offset.length(), 0.01))
+	if miss <= 0.0 and far <= 0.0:
 		return raised
 	var out := Vector3(offset.x, 0.0, offset.z)
 	var reach := maxf(out.length(), 0.01)
+	# Where the ground climbs behind the ball, a nearer lens keeps more of the ball than a higher one. There the
+	# share that is lost counts, on level ground the angle.
+	var climbs := smoothstep(0.05, 0.25, atan2(raised.y, reach))
+	var lost := clampf(miss / (2.0 * asin(minf(ROOM_BALL_R / raised.length(), 1.0))), 0.0, 1.0)
 	out = out / reach if reach > 0.05 else yaw_basis().z
 	var lowest := clampf(atan2(offset.y, reach), -0.1, LAND_STEEP)
 	var places: Array[Vector2] = []
 	var costs := PackedFloat64Array()
 	var least := INF
+	# Close to a wall a high lens loses the ball. There the arm gets shorter, and what counts is how much of the ball stays.
+	var longest := maxf(_sight_reach(LAND_WALL, land, reach) * LAND_WALL_REACH, LAND_NEAR_M)
+	var wall := 1.0 - smoothstep(LAND_NEAR_M, LAND_WALL_FAR_M, longest)
+	var shortest := lerpf(LAND_NEAR_M, LAND_CLOSE_M, maxf(wall, climbs))
+	longest = lerpf(maxf(reach, LAND_NEAR_M), minf(longest, maxf(reach, LAND_NEAR_M)), wall)
 	for k in LAND_WAYS:
 		var rise := lerpf(lowest, LAND_STEEP, float(k) / (LAND_WAYS - 1))
 		var free := _sight_reach(tan(rise), land, reach)
-		var length := clampf(free / cos(rise), LAND_NEAR_M, maxf(reach, LAND_NEAR_M))
+		var length := maxf(minf(free / cos(rise), longest), 0.1)
 		var lens := out * cos(rise) * length + Vector3.UP * sin(rise) * length
 		var edge := _low_edge(lens)
-		var ball_wide := asin(minf(ROOM_BALL_R / length, 1.0))
-		var cost := maxf(0.0, edge - limit) * LAND_MISS_COST + maxf(0.0, 1.0 - free / cos(rise) / reach) * LAND_NEAR_COST \
-			+ maxf(0.0, ball_wide * 2.0 - edge) * LAND_COVER_COST
+		var ball_wide := asin(minf(ROOM_BALL_R / maxf(length, 0.01), 1.0))
+		var over := maxf(0.0, edge - limit)
+		var cost := over * lerpf(LAND_MISS_COST, 0.5, climbs)
+		cost += clampf(over / (2.0 * ball_wide), 0.0, 1.0) * (LAND_LOST_COST * climbs + LAND_WALL_LOST_COST * wall)
+		cost += maxf(0.0, 1.0 - free / cos(rise) / reach) * LAND_NEAR_COST + maxf(0.0, ball_wide * 2.0 - edge) * LAND_COVER_COST
+		cost += maxf(0.0, 1.0 - length / shortest) * LAND_SHORT_COST * (1.0 + wall)
 		places.append(Vector2(rise, length))
 		costs.append(cost)
 		least = minf(least, cost)
@@ -1076,11 +1144,40 @@ func _give_way(offset: Vector3, land: PackedFloat64Array) -> Vector3:
 		mean += places[k] * weight
 		total += weight
 	mean /= total
-	var length := maxf(minf(mean.y, _sight_reach(tan(mean.x), land, reach) / cos(mean.x)), LAND_NEAR_M)
-	var best := out * cos(mean.x) * length + Vector3.UP * sin(mean.x) * length
-	# A steep wall would send the raised lens up far away from the ball. That lens gives way sooner.
-	var far := smoothstep(1.2, 1.7, raised.length() / maxf(offset.length(), 0.01))
-	return raised.lerp(best, maxf(smoothstep(0.0, LAND_GIVE, miss), far))
+	# With a wall close behind, the arm stands up as far as it must to keep its shortest length.
+	var rise := mean.x
+	if _arm_free(rise, land, reach) < shortest:
+		var steep := PI * 0.5
+		for i in SLIDE_STEPS:
+			var middle := (rise + steep) * 0.5
+			if _arm_free(middle, land, reach) < shortest:
+				rise = middle
+			else:
+				steep = middle
+		rise = steep
+	var length := maxf(minf(mean.y, _arm_free(rise, land, reach)), shortest)
+	var best := out * cos(rise) * length + Vector3.UP * sin(rise) * length
+	# With no room behind the ball, the lens steps aside along the wall and the ball stands at the picture's edge.
+	var gone := clampf((_low_edge(best) - limit) / (2.0 * asin(minf(ROOM_BALL_R / length, 1.0))), 0.0, 1.0)
+	var aside := smoothstep(0.5, 0.9, gone) * smoothstep(0.5, 1.0, wall)
+	if aside > 0.0 and floor_at.is_valid():
+		var along := Vector3.UP.cross(out)
+		var right := ball + out * LAND_CLOSE_M + along
+		var left := ball + out * LAND_CLOSE_M - along
+		var leans := float(floor_at.call(right.x, right.z)) - float(floor_at.call(left.x, left.z))
+		if absf(leans) > 1.0:
+			_lens_aside = -signf(leans)
+		var behind := clampf(_sight_reach(LAND_ASIDE_UP, land, reach), 0.0, 1.2)
+		var beside := out * behind + Vector3.UP * LAND_ASIDE_UP
+		beside += along * _lens_aside * sqrt(maxf(LAND_CLOSE_M * LAND_CLOSE_M * 1.05 - beside.length_squared(), 0.0))
+		best = best.lerp(beside, aside)
+		best *= maxf(1.0, LAND_CLOSE_M / maxf(best.length(), 0.01))
+	return raised.lerp(best, maxf(maxf(maxf(smoothstep(0.0, LAND_GIVE, miss), far), wall), smoothstep(0.0, 0.5, lost) * climbs))
+
+
+# How long an arm that climbs at `rise` can be before it meets the ground.
+func _arm_free(rise: float, land: PackedFloat64Array, reach: float) -> float:
+	return _sight_reach(tan(minf(rise, 1.55)), land, reach) / maxf(cos(rise), 0.02)
 
 
 # How far along the ground a sight line climbing by `climb` metres a metre stays free, `reach` at most.
@@ -1134,12 +1231,12 @@ func _frame_ball(ball: Vector3, floor_at: Callable, previous: Vector3) -> LensWa
 	var buried := floor_at.is_valid() and desired.y < float(floor_at.call(desired.x, desired.z))
 	if not land.is_empty():
 		var raised := _raised(desired - ball, land)
-		if _low_edge(raised) <= deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5:
+		if _low_edge(raised) <= deg_to_rad(maxf(OPEN_FOV, cam.fov)) * 0.5 and raised.length() <= LAND_FAR * desired.distance_to(ball):
 			lifted = raised.y > desired.y - ball.y + 0.001
 			desired = ball + raised
 			buried = false
 		else:
-			gives = ball + _give_way(desired - ball, land)
+			gives = ball + _give_way(ball, desired - ball, land, floor_at)
 			buried = buried or not floor_at.is_valid()
 	cam.global_position = desired
 	var space := get_world_3d().direct_space_state

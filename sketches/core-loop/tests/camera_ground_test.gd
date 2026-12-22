@@ -4,7 +4,9 @@ extends SceneTree
 # up, first on made-up ground with a slope or a wall behind the ball, then in every park: where a run starts, at
 # the landmark's foot, before its dock, below two sheer walls and at places players reported.
 # PLANT --plant-whole-ball -> [flat ground: the lens stays over the ground]
+# PLANT --plant-high-ground -> [half the ball stays in sight up to 20 degrees up]
 # PLANT --plant-no-ease -> [flat ground: the picture never steps]
+# PLANT --plant-no-ground -> [84 degrees, the ball rolls to the wall: the lens stays over the ground]
 
 const T := preload("res://tests/support/t.gd")
 const Walk := preload("res://tools/support/camera_walk.gd")
@@ -16,6 +18,8 @@ const RATES := [60, 90, 120]
 const OVER_M := 0.3
 # Metres a second the picture may move against the ball, as in camera_rock_test.
 const PACE := 18.0
+# A ball that rolls to a wall at 16 m/s brings the wall to the lens as fast.
+const ROLL_PACE := 20.0
 # What a degree of looking up may move the lens and open the picture on level ground, and move it on a slope.
 # At top speed the arm is 8.4 m long, and its plain swing alone is 0.147 m a degree.
 const LIFT_M := 0.17
@@ -38,6 +42,10 @@ func _run() -> void:
 	root.add_child(world)
 	for steep: float in [0.0, 15.0, 25.0, 35.0, 45.0, 60.0, 84.0]:
 		await _made_up(steep)
+	# How high over the ball the lens may go, looking 17 degrees down at the most.
+	for wall: Array in [[45.0, 4.0], [60.0, 5.8], [84.0, 4.8]]:
+		await _rolled_to(wall[0], wall[1])
+	await _at_wall()
 	await _out_of_cave()
 	var drawn := ParkTerrain.draw_regions
 	ParkTerrain.draw_regions = false
@@ -74,6 +82,59 @@ func _made_up(steep: float) -> void:
 	t.check("%s: the picture opens evenly" % label, all.wide_rate <= OPEN_DEG, "%.2f of a degree" % all.wide_rate)
 	if steep == 0.0:
 		t.check("flat ground: the whole ball stays until 40 degrees", all.whole >= 1.0, "%.0f%%" % (all.whole * 100.0))
+	rock.body.free()
+
+
+# Knocked back, the ball rolls towards the camera and up to a wall.
+func _rolled_to(steep: float, highest: float) -> void:
+	var rock := Walk.valley(world, 40.0, steep, 2.0)
+	await physics_frame
+	await physics_frame
+	var low := INF
+	var high := 0.0
+	var pace := 0.0
+	var least := 1.0
+	var note := ""
+	for speed: float in [4.0, 8.0, 16.0]:
+		for hz: int in RATES:
+			for degrees: float in [-17.0, 0.0, 17.0]:
+				var walk := _walk(rock.ground)
+				var out := walk.roll(Vector3(2.0, 1.0, 0.0), Vector3(18.0, 1.0, 0.0), speed, Vector3.LEFT, deg_to_rad(degrees), hz)
+				walk.rig.free()
+				low = minf(low, out.low)
+				high = maxf(high, out.high)
+				least = minf(least, out.least)
+				if out.pace > pace:
+					pace = out.pace
+					note = "%d m/s, %d Hz, %d up, %s" % [speed, hz, degrees, out.fast]
+	var label := "%d degrees, the ball rolls to the wall" % steep
+	t.check("%s: the lens stays over the ground" % label, low >= OVER_M, "lowest %.2f m" % low)
+	t.check("%s: the lens is not thrown up the wall" % label, high <= highest, "%.1f m over the ball" % high)
+	t.check("%s: half the ball stays in sight" % label, least >= 0.5, "%.0f%%" % (least * 100.0))
+	t.check("%s: the picture never steps" % label, pace <= ROLL_PACE, "%.1f m/s, %s" % [pace, note])
+	rock.body.free()
+
+
+# At a sheer wall with the view away from it: the ball rests there, or touches it and rolls off.
+func _at_wall() -> void:
+	var rock := Walk.valley(world, 40.0, 84.0, 0.1)
+	await physics_frame
+	await physics_frame
+	var least := 1.0
+	var gone := 0.0
+	for degrees: float in [-17.0, 0.0, 17.0]:
+		for gap: float in [1.0, 1.5, 2.0, 4.0]:
+			for bearing: float in [0.0, 30.0, 60.0, 90.0]:
+				var walk := _walk(rock.ground)
+				var at := Vector3(19.0 - gap, 1.0, 0.0)
+				least = minf(least, walk.roll(at, at, 0.0, Vector3.LEFT.rotated(Vector3.UP, deg_to_rad(bearing)), deg_to_rad(degrees), 60).least)
+				walk.rig.free()
+		for speed: float in [4.0, 8.0, 16.0]:
+			var walk := _walk(rock.ground)
+			gone = maxf(gone, walk.roll(Vector3(18.95, 1.0, 0.0), Vector3(2.0, 1.0, 0.0), speed, Vector3.LEFT, deg_to_rad(degrees), 60).lost_s)
+			walk.rig.free()
+	t.check("a metre from a sheer wall half the ball stays in sight", least >= 0.5, "%.0f%%" % (least * 100.0))
+	t.check("half the ball is back soon after it leaves the wall", gone <= 0.3, "%.2f s" % gone)
 	rock.body.free()
 
 
@@ -122,8 +183,30 @@ func _park(row: Dictionary) -> void:
 				_add(all, walk.rise(ball, Vector3.RIGHT, TAU * bearing / 8.0, RATES[turn % 3], speed, -60.0, 85.0, 90.0, false),
 					"%d m/s, %d Hz, bearing %d" % [speed, RATES[turn % 3], bearing * 45])
 		walk.rig.free()
+	if REPORTED.has(row.map):
+		_in_sight(row.map, REPORTED[row.map], height)
 	_over_ground(row.map, all)
 	ground.free()
+
+
+# An ordinary look up on a falling road, with the ground climbing right behind the ball.
+func _in_sight(label: String, drops: Array, height: Callable) -> void:
+	var least := 1.0
+	var note := ""
+	for at: Vector2 in drops:
+		for degrees: float in [0.0, 10.0, 17.0, 20.0]:
+			for speed: float in [0.0, 14.0, 24.0]:
+				var walk := _walk(height)
+				if T.plant_active("--plant-high-ground"):
+					walk.told_up = 0.9
+				var out := Walk.tally()
+				var ball := walk.rest_on(Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y))
+				walk.pass_by(ball, Vector3.RIGHT, PI * 0.5, deg_to_rad(degrees), RATES[absi(int(at.y + degrees)) % 3], speed, out)
+				walk.rig.free()
+				if out.least < least:
+					least = out.least
+					note = "z %.0f, %.0f degrees up, %d m/s" % [at.y, degrees, speed]
+	t.check("%s: half the ball stays in sight up to 20 degrees up" % label, least >= 0.5, "%.0f%% at %s" % [least * 100.0, note])
 
 
 func _places(row: Dictionary, ground: ParkTerrain) -> Array[Vector2]:
@@ -147,6 +230,7 @@ func _walk(ground: Callable) -> Walk:
 	var walk := Walk.new(world, ground)
 	walk.whole_ball = T.plant_active("--plant-whole-ball")
 	walk.no_ease = T.plant_active("--plant-no-ease")
+	walk.told_up = -INF if T.plant_active("--plant-no-ground") else 0.0
 	return walk
 
 
