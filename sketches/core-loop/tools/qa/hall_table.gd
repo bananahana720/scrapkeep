@@ -80,4 +80,6 @@ func _run() -> void:
 		print("HALL %-4s %-6s x%5.1f%s v%2d %-10s in %2.0f turn %2.0f mouth %2.0f at %4.1f m | x60 %2.0f | centre %2.0f z%3.0f | %4.1f s ride %4.1f m top %2.0f slowest %2.0f arm %3.1f end %s broke %s %s" % [
 			c[0], c[1], c[2], ">%3.0f" % c[5] if c.size() > 5 and is_finite(c[5]) else "    ", c[3], c[4], r["in"], r.turn, r.mouth, r.mouth_m, r.way_out, r.centre, r.centre_z, r.seconds, r.ride_m,
 			r.top_mps, r.slowest, r.arm_m, (r.end as Vector3).round(), drive.game.ctx.destructibles.break_order(), " ".join(r.track)])
+		for hit: String in r.hits:
+			print("  HIT ", hit)
 	quit(0)

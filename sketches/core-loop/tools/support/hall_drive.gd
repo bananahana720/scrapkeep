@@ -12,6 +12,8 @@ const LIP_Z := 215.0
 const STAIR_Z := 404.0
 const LIP_SPEED := 14.0
 const PLAYER_TURN_DEG_S := 180.0
+const HARD_HIT_MPS := 6.0
+const REACH_M := 1.6
 
 var game
 var hall
@@ -66,8 +68,9 @@ func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dict
 	player.reset_to(at, velocity)
 	game.camera.snap(velocity.normalized())
 	var out := {"in": 0.0, "turn": 0.0, "mouth": 0.0, "way_out": 0.0, "way_out_m": 0.0, "centre": 0.0, "centre_z": 0.0, "ride_m": 0.0, "slowest": 999.0,
-		"seconds": 0.0, "arm_m": 99.0, "top_mps": 0.0, "mouth_m": 0.0, "end": Vector3.ZERO, "track": []}
+		"seconds": 0.0, "arm_m": 99.0, "top_mps": 0.0, "mouth_m": 0.0, "end": Vector3.ZERO, "track": [], "hits": []}
 	var pressed := false
+	var last_speed := velocity.length()
 	var t := 0.0
 	var tick := 1.0 / float(Engine.physics_ticks_per_second)
 	var ticks := 0
@@ -86,6 +89,9 @@ func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dict
 		ball = player.shown_position()
 		v = player.state.velocity
 		var speed := v.length()
+		if speed < last_speed - HARD_HIT_MPS:
+			out.hits.append("%.0f lost at %s on %s" % [last_speed - speed, ball.round(), ", ".join(_touching(ball))])
+		last_speed = speed
 		out.slowest = minf(out.slowest, speed)
 		out.top_mps = maxf(out.top_mps, speed)
 		if ball.x > 100.0 and ball.z > 520.0:
@@ -115,6 +121,20 @@ func _go(tree: SceneTree, at: Vector3, velocity: Vector3, hands: String, o: Dict
 			out.centre = speed
 			out.centre_z = ball.z
 			break
+	return out
+
+
+# What stands against the ball, by name, so a drive that dies says what killed it.
+func _touching(ball: Vector3) -> Array[String]:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var reach := SphereShape3D.new()
+	reach.radius = REACH_M
+	ask.shape = reach
+	ask.transform.origin = ball
+	ask.exclude = [game.player.body().get_rid()]
+	var out: Array[String] = []
+	for hit: Dictionary in game.player.body().get_world_3d().direct_space_state.intersect_shape(ask, 8):
+		out.append(String(hit.collider.get_path()).right(60))
 	return out
 
 

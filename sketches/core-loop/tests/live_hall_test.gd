@@ -103,10 +103,20 @@ func _hands() -> void:
 		_t.check("wide wall, hands %s: drive finished" % hands, wide[hands]["in"] > 30.0, _line(wide[hands]))
 	_t.check("riding higher on the wide wall leaves it faster", wide["late climb"].mouth >= wide.forward.mouth + 5.0)
 	_t.check("the brake works on the wall", wide.brake.mouth < wide.forward.mouth - 15.0)
-	var loose := await _door("narrow", 134.0, 40.0, "forward")
-	var steered := await _door("narrow", 134.0, 40.0, "follow")
-	_t.check("steering to stay on the narrow strip pays 10 m/s or more", steered.mouth >= loose.mouth + 10.0,
-		"%s | %s" % [_line(loose), _line(steered)])
+	# With no steering the ball leaves the strip on a knife edge, at one speed or another some 7 m/s apart, so three lanes count.
+	var loose := 0.0
+	var steered := 0.0
+	var lines := []
+	for x in [133.0, 134.0, 135.0]:
+		for hands in ["forward", "follow"]:
+			var r := await _door("narrow", x, 40.0, hands)
+			lines.append(_line(r))
+			if hands == "follow":
+				steered += r.mouth / 3.0
+			else:
+				loose += r.mouth / 3.0
+	_t.check("steering to stay on the narrow strip pays 10 m/s or more over three lanes", steered >= loose + 10.0,
+		"steered %.1f, loose %.1f: %s" % [steered, loose, " | ".join(lines)])
 
 
 func _contact() -> void:
