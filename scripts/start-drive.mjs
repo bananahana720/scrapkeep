@@ -16,8 +16,8 @@ import { launch, local, root } from "./lib/play-runtime.mjs";
 
 export const STARTS = {
   lip: { from: [135, 215] },
-  west: { from: [40, 505], toward: [100, 507] },
-  warden: { from: [40, 575], toward: [100, 547] },
+  west: { from: [40, 535], toward: [100, 530] },
+  warden: { from: [20, 552], toward: [100, 547] },
 };
 
 const help = `Start one drive at the Spillway powerhouse in the ordinary game.
