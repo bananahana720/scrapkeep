@@ -116,39 +116,39 @@ def build_seat_tally():
     p.box("camp_timber", (0.44, 0.38, 0.48), loc=(-0.48, 0.06, 0.24), rgb=(0.28, 0.0, 0.16))
     p.box("camp_plank", (0.48, 0.42, 0.048), loc=(-0.48, 0.06, 0.49), rgb=(0.10, 0.0, 0.12))
 
-    # Compact tilted steel & timber switchboard box resting on short iron legs!
-    bx, by, bz = 0.26, 0.0, 0.72
+    # Compact tilted steel & timber switchboard box raised cleanly so all 12 lamps clear the base!
+    bx, by, bz = 0.26, 0.0, 0.82
     p.box("camp_timber", (0.82, 0.46, 0.42), loc=(bx, by, 0.21), rgb=(0.36, 0.0, 0.18))
     # Tilted riveted switchboard face plate angled slightly upward toward the viewer (-Y)
-    p.box("camp_iron", (0.78, 0.18, 0.56), loc=(bx, by + 0.04, bz), rot=(0.24, 0.0, 0.0), rgb=(0.12, 0.0, 0.46))
-    p.box("camp_plate", (0.82, 0.22, 0.045), loc=(bx, by + 0.02, bz + 0.28), rot=(0.24, 0.0, 0.0), rgb=(0.18, 0.0, 0.52))
+    p.box("camp_iron", (0.78, 0.18, 0.68), loc=(bx, by + 0.04, bz), rot=(0.20, 0.0, 0.0), rgb=(0.12, 0.0, 0.46))
+    p.box("camp_plate", (0.82, 0.22, 0.045), loc=(bx, by + 0.02, bz + 0.34), rot=(0.20, 0.0, 0.0), rgb=(0.18, 0.0, 0.52))
 
     # Twelve brass-rimmed indicator lamps (4 x 3 grid): ELEVEN glowing warm, ONE dark & polished!
-    dark_idx = 9  # bottom-left-ish memorable spot
+    dark_idx = 9  # bottom-second-from-left memorable spot
     for r in range(3):
         for c in range(4):
             idx = r * 4 + c
             lx = bx - 0.24 + c * 0.16
-            lz = bz + 0.16 - r * 0.145
-            # Shift Y along the 0.24 rad tilted plate face
-            ly = by - 0.055 + (lz - bz) * math.sin(0.24)
-            p.ring("camp_brass", 0.028, 0.038, 0.022, segs=10, loc=(lx, ly, lz), rot=(math.pi * 0.5 + 0.24, 0.0, 0.0), rgb=(0.0, 0.0, 0.03))
+            lz = bz + 0.18 - r * 0.14
+            # Shift Y along the 0.20 rad tilted plate face
+            ly = by - 0.055 + (lz - bz) * math.sin(0.20)
+            p.ring("camp_brass", 0.028, 0.038, 0.022, segs=10, loc=(lx, ly, lz), rot=(math.pi * 0.5 + 0.20, 0.0, 0.0), rgb=(0.0, 0.0, 0.03))
             if idx == dark_idx:
                 # The ONE dark and carefully polished lamp!
-                p.ico("prop_lamp_dark", 0.028, subdiv=1, loc=(lx, ly - 0.012, lz), rgb=(0.0, 0.0, 0.0))
+                p.ico("prop_lamp_dark", 0.028, subdiv=1, loc=(lx, ly - 0.012, lz), rgb=(1.0, 1.0, 1.0))
             else:
                 p.ico("camp_lamp", 0.025, subdiv=1, loc=(lx, ly - 0.010, lz), rgb=(0.0, 0.0, 0.0))
 
     # Brass jack plugs + hanging coiled wire cord beneath the lamp grid!
     for j in range(4):
         jx = bx - 0.24 + j * 0.16
-        p.cyl("camp_brass", 0.014, 0.014, 0.042, segs=6, loc=(jx, by - 0.10, bz - 0.22), rot=(math.pi * 0.5, 0.0, 0.0), rgb=(0.0, 0.0, 0.05))
+        p.cyl("camp_brass", 0.014, 0.014, 0.042, segs=6, loc=(jx, by - 0.10, bz - 0.25), rot=(math.pi * 0.5, 0.0, 0.0), rgb=(0.0, 0.0, 0.05))
     # One curved patch cord looped between jack 0 and jack 2
     cord = [
-        (bx - 0.24, by - 0.13, bz - 0.22),
-        (bx - 0.16, by - 0.18, bz - 0.34),
-        (bx + 0.00, by - 0.18, bz - 0.34),
-        (bx + 0.08, by - 0.13, bz - 0.22),
+        (bx - 0.24, by - 0.13, bz - 0.25),
+        (bx - 0.16, by - 0.18, bz - 0.36),
+        (bx + 0.00, by - 0.18, bz - 0.36),
+        (bx + 0.08, by - 0.13, bz - 0.25),
     ]
     for i in range(len(cord) - 1):
         p.rod("camp_iron", cord[i], cord[i + 1], 0.009, segs=4, rgb=(0.06, 0.0, 0.42))

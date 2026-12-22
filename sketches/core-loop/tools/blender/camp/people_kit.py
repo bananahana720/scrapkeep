@@ -40,7 +40,15 @@ pk.CAMP_SLOTS.update(DETAIL_SLOTS)
 import bmesh
 from mathutils import Euler, Matrix, Vector
 
-# Add icosphere helper onto CampPart without mutating parts_kit.py.
+# Add icosphere helper and force white COLOR_0 on prop_* slots (Godot multiplies
+# StandardMaterial3D albedo by COLOR_0 when COLOR_0 is present in glTF!).
+_ORIG_PAINT = pk.CampPart.paint
+def _paint_people(self, faces, slot, rgb=(0.0, 0.0, 0.0)):
+    if slot.startswith("prop_") and rgb == (0.0, 0.0, 0.0):
+        rgb = (1.0, 1.0, 1.0)
+    return _ORIG_PAINT(self, faces, slot, rgb)
+pk.CampPart.paint = _paint_people
+
 if not hasattr(pk.CampPart, "ico"):
     def _ico(self, slot, radius, subdiv=1, loc=(0, 0, 0), scale=(1, 1, 1), rot=(0, 0, 0), rgb=(0, 0, 0)):
         m = Matrix.LocRotScale(Vector(loc), Euler(rot).to_quaternion(), Vector(scale))

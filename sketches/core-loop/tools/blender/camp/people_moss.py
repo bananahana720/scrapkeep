@@ -49,8 +49,11 @@ def _add_stove(part, sx, sy):
         part.box("camp_iron", (wall_t, d, h), loc=(sx + side * (w * 0.5 - wall_t * 0.5), sy, z_bot + h * 0.5), rgb=(0.14, 0.0, 0.66))
     # Front lintel above door opening
     part.box("camp_iron", (w, wall_t, 0.14), loc=(sx, sy - d * 0.5 + wall_t * 0.5, z_top - 0.07), rgb=(0.12, 0.0, 0.70))
-    # Warm ember bed glowing inside the open firebox mouth!
-    part.box("camp_ember", (w - 0.18, d - 0.20, 0.09), loc=(sx, sy + 0.04, z_bot + 0.11), rgb=(0.0, 0.0, 0.0))
+    # Warm ember bed glowing inside the open firebox mouth behind 3 iron grate bars!
+    part.box("camp_ember", (w - 0.18, d - 0.22, 0.14), loc=(sx, sy + 0.06, z_bot + 0.13), rgb=(0.0, 0.0, 0.0))
+    for i in range(4):
+        gx = sx - 0.21 + i * 0.14
+        part.rod("camp_iron", (gx, sy - d * 0.5 + 0.05, z_bot + 0.06), (gx, sy - d * 0.5 + 0.05, z_bot + 0.24), 0.015, segs=5, rgb=(0.08, 0.0, 0.80))
 
     # Heavy overhanging cast-iron cooktop with two burner lids.
     part.box("camp_iron", (w + 0.10, d + 0.10, 0.06), loc=(sx, sy, z_top + 0.03), rgb=(0.18, 0.0, 0.76))
