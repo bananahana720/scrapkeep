@@ -538,7 +538,8 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 	if row.has("edge_kit"):
 		var line := _node(row, parent, ground)
 		var terminal := IndustrialKit.new().line(line, row, ground)
-		for scene: Node in _load(GLB_DIR + recipe + ".glb"):
+		var term_dir := "res://assets/models/world_three/" if recipe.begins_with("hd_") else GLB_DIR
+		for scene: Node in _load(term_dir + recipe + ".glb"):
 			for view in _views(scene, line, null, terminal):
 				_range(view, 0, 260, 22)
 			scene.free()
