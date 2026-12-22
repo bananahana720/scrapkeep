@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b7okwbeyji8uv"
+path.bptc="res://.godot/imported/w3_cast_bronze_roughness.png-37282ff4f489aa6d3fbe84aa083254b2.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_cast_bronze_roughness.png"
+dest_files=["res://.godot/imported/w3_cast_bronze_roughness.png-37282ff4f489aa6d3fbe84aa083254b2.bptc.ctex"]
 
 [params]
 

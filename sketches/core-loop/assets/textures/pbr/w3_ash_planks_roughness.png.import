@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dpvyqpju6fwew"
+path.bptc="res://.godot/imported/w3_ash_planks_roughness.png-380e3de376d55e0cd3805e30c6a08452.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_ash_planks_roughness.png"
+dest_files=["res://.godot/imported/w3_ash_planks_roughness.png-380e3de376d55e0cd3805e30c6a08452.bptc.ctex"]
 
 [params]
 

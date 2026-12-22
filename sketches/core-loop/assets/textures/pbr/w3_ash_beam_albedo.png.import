@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d0jweudy3sp5o"
+path.bptc="res://.godot/imported/w3_ash_beam_albedo.png-5bd291e84aefc5b534bddd0b7a910761.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_ash_beam_albedo.png"
+dest_files=["res://.godot/imported/w3_ash_beam_albedo.png-5bd291e84aefc5b534bddd0b7a910761.bptc.ctex"]
 
 [params]
 

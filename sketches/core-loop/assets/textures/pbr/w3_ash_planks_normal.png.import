@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bumvdcr8o30v"
+path.s3tc="res://.godot/imported/w3_ash_planks_normal.png-962b272d09504b3a6ba163d5ade21cee.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_ash_planks_normal.png"
+dest_files=["res://.godot/imported/w3_ash_planks_normal.png-962b272d09504b3a6ba163d5ade21cee.s3tc.ctex"]
 
 [params]
 

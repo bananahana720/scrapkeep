@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://j0y21xinhmou"
+path.bptc="res://.godot/imported/w3_cast_bronze_albedo.png-f8f77b04721c0897dd003e7cb988b550.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_cast_bronze_albedo.png"
+dest_files=["res://.godot/imported/w3_cast_bronze_albedo.png-f8f77b04721c0897dd003e7cb988b550.bptc.ctex"]
 
 [params]
 

@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cyaveg0owc77j"
+path.s3tc="res://.godot/imported/w3_tarred_rope_normal.png-dad8aff8a282a69eea358cb8e8d78a2e.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_tarred_rope_normal.png"
+dest_files=["res://.godot/imported/w3_tarred_rope_normal.png-dad8aff8a282a69eea358cb8e8d78a2e.s3tc.ctex"]
 
 [params]
 

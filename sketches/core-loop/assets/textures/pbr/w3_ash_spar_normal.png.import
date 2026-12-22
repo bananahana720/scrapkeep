@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bb2bf3c54unu0"
+path.s3tc="res://.godot/imported/w3_ash_spar_normal.png-9c2af9787c42d71916851f870d74d0e3.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_ash_spar_normal.png"
+dest_files=["res://.godot/imported/w3_ash_spar_normal.png-9c2af9787c42d71916851f870d74d0e3.s3tc.ctex"]
 
 [params]
 

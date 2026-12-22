@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dmb4mie7n7v4c"
+path.bptc="res://.godot/imported/w3_ash_spar_roughness.png-b8994ea06a417bb05bd0ef2eb504017e.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_ash_spar_roughness.png"
+dest_files=["res://.godot/imported/w3_ash_spar_roughness.png-b8994ea06a417bb05bd0ef2eb504017e.bptc.ctex"]
 
 [params]
 

@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dyg0np256yaxy"
+path.s3tc="res://.godot/imported/w3_ash_beam_normal.png-2055db498016a90ca410b564c363830d.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_ash_beam_normal.png"
+dest_files=["res://.godot/imported/w3_ash_beam_normal.png-2055db498016a90ca410b564c363830d.s3tc.ctex"]
 
 [params]
 

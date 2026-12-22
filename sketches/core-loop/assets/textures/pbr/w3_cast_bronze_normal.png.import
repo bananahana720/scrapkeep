@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://w25iw4a7bbiv"
+path.s3tc="res://.godot/imported/w3_cast_bronze_normal.png-995396cb174dc7a1eb2590b401b01d1f.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_cast_bronze_normal.png"
+dest_files=["res://.godot/imported/w3_cast_bronze_normal.png-995396cb174dc7a1eb2590b401b01d1f.s3tc.ctex"]
 
 [params]
 

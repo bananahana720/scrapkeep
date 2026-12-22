@@ -2,10 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://450d54kjvo8u"
+path.bptc="res://.godot/imported/w3_tarred_rope_roughness.png-68591aab1376b05a33d21b5933c838c4.bptc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 
 [deps]
 
 source_file="res://assets/textures/pbr/w3_tarred_rope_roughness.png"
+dest_files=["res://.godot/imported/w3_tarred_rope_roughness.png-68591aab1376b05a33d21b5933c838c4.bptc.ctex"]
 
 [params]
 
