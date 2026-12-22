@@ -165,6 +165,8 @@ class Piece extends RefCounted:
 	var family := ""
 	var order := 0
 	var intact := true
+	# No body: it is broken through, never run into.
+	var passable := false
 	var refused_at := -1000.0
 	var body: StaticBody3D = null
 	var shape: CollisionShape3D = null
@@ -721,6 +723,11 @@ func on_ball(ball_pos: Vector3, velocity: Vector3, heft_class: int, dt: float = 
 			continue
 		if flat < 0.01:
 			continue
+		if p.passable:
+			var touch := _sweep(p, from, to)
+			if float(touch["dist"]) <= CONTACT_M:
+				_shatter(p, touch["at"], heading, flat, false, "", effective_heft)
+			continue
 		var seen := _sweep(p, from, to)
 		var dir: Vector3 = seen["dir"]
 		var dist: float = seen["dist"]
@@ -1217,6 +1224,7 @@ func _register(row: Dictionary) -> Piece:
 	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
 	p.hp = p.max_hp
 	p.break_by = String(row.get("break_by", ""))
+	p.passable = bool(row.get("passable", false))
 	p.scrap_reward = int(row.get("scrap_reward", -1))
 	var cb_break: Variant = row.get("on_break", Callable())
 	p.on_break = cb_break if cb_break is Callable else Callable()
@@ -1254,7 +1262,8 @@ func _register(row: Dictionary) -> Piece:
 		if not _grid.has(cell):
 			_grid[cell] = []
 		(_grid[cell] as Array).append(p)
-	_build_collider(p)
+	if not p.passable:
+		_build_collider(p)
 	return p
 
 

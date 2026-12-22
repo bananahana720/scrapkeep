@@ -29,6 +29,8 @@ const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const FlumeChute := preload("res://src/world/flume_chute.gd")
+const DominoRun := preload("res://src/world/domino_run.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -90,6 +92,8 @@ var layer := ""
 var swap_log: Array[Dictionary] = []
 var breach
 var neutral_works: Node3D
+var domino_runs: Array[DominoRun] = []
+var _set_pieces: Array[Node3D] = []
 var _neutral_works_cache := {}
 var baited_kills := 0
 var baited_kill_log: Array[Dictionary] = []
@@ -336,6 +340,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	var m = terrain.map()
 	_host_destructibles(m)
 	_host_pipe_works(m)
+	_host_set_pieces(stage, m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
@@ -399,6 +404,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
+	_release_set_pieces()
 	_release_destructibles()
 	_release_pipe_works()
 	_release_neutral_works()
@@ -617,6 +623,35 @@ func _release_destructibles(immediate := false) -> void:
 		else:
 			pieces.teardown()
 			pieces.queue_free()
+
+
+# The troughs and slab runs a park lays out. A stage entered again builds them new, so a retry finds them standing.
+func _host_set_pieces(stage: int, map) -> void:
+	_release_set_pieces()
+	if not "park" in map:
+		return
+	var park: Dictionary = map.park
+	var ground: Callable = terrain.ground_callable(stage)
+	for row in park.get("chute_rows", []):
+		var chute := FlumeChute.new()
+		ctx.root.add_child(chute)
+		chute.setup(row, ground, _ensure_destructibles(map), ParkTerrain.draw_regions)
+		_set_pieces.append(chute)
+	for row in park.get("domino_rows", []):
+		var run := DominoRun.new()
+		ctx.root.add_child(run)
+		run.setup(ctx, row, ground, ParkTerrain.draw_regions)
+		domino_runs.append(run)
+		_set_pieces.append(run)
+
+
+func _release_set_pieces() -> void:
+	for piece in _set_pieces:
+		if is_instance_valid(piece):
+			piece.get_parent().remove_child(piece)
+			piece.queue_free()
+	_set_pieces.clear()
+	domino_runs.clear()
 
 
 func _host_neutral_works(stage: int, map) -> void:

@@ -175,6 +175,16 @@ const TROUGH_FIELDS := {
 	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "held_spans": "n", "ground_points": "a", "low_wall_m": "n",
 }
 const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "lip_m": "n"}
+# A still trough (flume_chute.gd) and a run of slabs that goes over (domino_run.gd).
+const CHUTE_FIELDS := {
+	"id": "s", "points": "a", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "bend_radius_m": "n", "ease_m": "n",
+	"boards": "v2", "rails": "a", "logs": "a",
+}
+const DOMINO_FIELDS := {
+	"id": "s", "slabs": "a", "first_s": "n", "quicken": "n", "ram_mps": "v2", "pace": "v2", "ramp_deg": "n",
+	"wedge": "v3", "wedge_reach_m": "v2", "stay_m": "n",
+}
+const RAMP_MAX_DEG := 22.0
 const FOG_FIELDS := {"density": "n", "color": "s"}
 const ACTIVITY_FIELDS := {"id": "s", "activity": ACTIVITY_KINDS, "site": "s", "at": "v2", "pack": "a", "pay": "o"}
 const ROUTE_FIELDS := {"id": "s", "from": "s", "to": "s", "via": "a"}
@@ -281,6 +291,14 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	var troughs := _rows(out, park, "trough_rows", TROUGH_FIELDS) if park.has("trough_rows") else {}
 	for id in troughs:
 		_trough_row(out, id, troughs[id])
+	if park.has("chute_rows"):
+		var chutes := _rows(out, park, "chute_rows", CHUTE_FIELDS)
+		for id in chutes:
+			_chute_row(out, id, chutes[id])
+	if park.has("domino_rows"):
+		var dominoes := _rows(out, park, "domino_rows", DOMINO_FIELDS)
+		for id in dominoes:
+			_domino_row(out, id, dominoes[id], homes)
 	if park.has("approach"):
 		_approach(out, park["approach"], park["play_rect"])
 	if park.has("cable_rows"):
@@ -471,6 +489,30 @@ static func _trough_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "range", "the span that breaks stands behind the first one")
 	if float(row["held_spans"]) > 0.0 and not row.has("gap"):
 		_add(out, id, "range", "held spans are the ones behind the span that breaks, so there must be one")
+
+
+static func _chute_row(out: Array, id: String, row: Dictionary) -> void:
+	var points: Array = row["points"]
+	if points.size() < 2 or not points.all(func(p): return _is_vec(p, 3)):
+		_add(out, id, "points", "points must be two or more [x, y, z] points")
+	if not (row["rails"] as Array).all(func(p): return _is_vec(p, 3)):
+		_add(out, id, "points", "a rail is [x, z, degrees up the wall]")
+	if not (row["logs"] as Array).all(func(p): return _is_vec(p, 4)):
+		_add(out, id, "points", "a log is [x, z, metres off the middle, degrees turned]")
+
+
+static func _domino_row(out: Array, id: String, row: Dictionary, homes: Dictionary) -> void:
+	var slabs: Array = row["slabs"]
+	if slabs.size() < 2 or not slabs.all(func(p): return _is_vec(p, 2)):
+		_add(out, id, "points", "slabs must be two or more [x, z] points")
+	if float(row["ramp_deg"]) <= 0.0 or float(row["ramp_deg"]) > RAMP_MAX_DEG:
+		_add(out, id, "range", "the last slab is a ramp a ball can climb: over 0 and at most %d degrees" % RAMP_MAX_DEG)
+	if float(row["first_s"]) <= 0.0 or float(row["quicken"]) <= 0.0 or float(row["quicken"]) > 1.0:
+		_add(out, id, "range", "each slab is struck no later after the last than that one was")
+	for smash in row.get("smash", []):
+		if not smash is Dictionary or int(smash.get("slab", 0)) < 1 or int(smash.get("slab", 0)) > slabs.size() \
+				or not homes.has(String(smash.get("piece", "")).trim_prefix("camp_")):
+			_add(out, id, "reference", "smash names a slab by number and a home's machine as camp_<home>")
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:
