@@ -15,6 +15,8 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
 const Ore := preload("res://src/combat/pit_ore_fall.gd")
+const Fight := preload("res://src/combat/pit_fight.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
 
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
@@ -42,6 +44,7 @@ const SLOW := 6.0
 const SLAM_PIN := 0.55
 const RUN_SECONDS := 8.0
 const HEFT := 3.0
+const CREW_OUT := 85.0
 const KEPT := 0.9
 const SLOWEST_OUT := 15.0
 
@@ -209,13 +212,41 @@ func _misses() -> void:
 
 
 # The first blow on a skip is the fight begun, so nothing that waits for the Warden cuts in after it.
+# The Warden wakes when the ramps are first called, and a crew already on them walks away.
 func _wakes() -> void:
 	var rig = pit.rig
-	var asleep: bool = not game.flow.engaged()
-	game.events.slammed.emit(rig.crest_mark(0) + Vector3.DOWN * 1.5, 1.0, 1.0)
+	var locks = game.flow.gate
+	var out: Vector3 = rig.bearings[0]
+	var far: Vector3 = rig.global_position + out * (Fight.CALL_REACH + 30.0)
+	far.y = game.ctx.terrain.height(far.x, far.z) + 1.05
+	player.source.hold = {}
+	player.reset_to(far)
 	await physics_frame
-	t.check("a slam on a skip wakes the Warden", asleep and game.flow.engaged() and pit.slams == 1,
-		"asleep before %s, awake after %s, slams %d" % [asleep, game.flow.engaged(), pit.slams])
+	var asleep: bool = not game.flow.engaged() and pit.job(warden) == ""
+	game.ctx.calm = false
+	locks.row = LockRows.row("park_pit")
+	locks.call_wave(0, rig.global_position + out * CREW_OUT)
+	locks.lock_state = "fighting"
+	var crew: Array = locks.crew_alive()
+	var before := crew.map(func(e): return Vector2(e.global_position.x - rig.global_position.x, e.global_position.z - rig.global_position.z).length())
+	var near: Vector3 = rig.global_position + out * (Fight.CALL_REACH - 5.0)
+	near.y = game.ctx.terrain.height(near.x, near.z) + 1.05
+	player.reset_to(near)
+	for i in 4:
+		await physics_frame
+	t.check("the Warden wakes when the job is first said",
+		asleep and game.flow.engaged() and pit.job(warden) == "slam_skip" and pit.slams == 0,
+		"asleep before %s, awake %s, job %s" % [asleep, game.flow.engaged(), pit.job(warden)])
+	t.check("the crew stands down and is still there", not crew.is_empty() and not locks.yard_ahead() and locks.leaving().size() == crew.size(),
+		"%d landed, %d leaving, lock %s" % [crew.size(), locks.leaving().size(), locks.lock_state])
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+	var gained := []
+	for i in crew.size():
+		if is_instance_valid(crew[i]):
+			gained.append(snappedf(Vector2(crew[i].global_position.x - rig.global_position.x, crew[i].global_position.z - rig.global_position.z).length() - before[i], 0.1))
+	t.check("and rolls off, away from the Warden", gained.size() == crew.size() and gained.all(func(m): return m > 8.0), "metres further out %s" % str(gained))
+	game.ctx.calm = true
 
 
 # Low on a skip with the camera behind, its usual place is inside the ramp.

@@ -19,6 +19,10 @@ const CLOCK_EPS := 0.00000001
 const CREW_RING := 0.6
 const CREW_SPREAD := 0.45 * PI
 const WAVE_TURN := 0.6 * PI
+const WALK_MPS := 12.0
+const WALK_ORDER_S := 0.3
+const UNSEEN_M := 60.0
+const GONE_M := 160.0
 
 
 class CrewClock:
@@ -45,6 +49,8 @@ var _job_left: Array = []
 var _first_stop := ""
 var _clock := CrewClock.new()
 var _tunnels: Array = []
+var _leaving: Array = []
+var _leave_from := Vector3.ZERO
 var overtime: Node3D
 
 
@@ -75,6 +81,11 @@ func yard_ahead() -> bool:
 
 func crew_alive() -> Array:
 	return _crew.filter(_alive)
+
+
+# Crew and sentry that stood down and are still on their way out.
+func leaving() -> Array:
+	return _leaving.filter(_alive)
 
 
 func yard_fraction() -> float:
@@ -168,6 +179,7 @@ func _on_stage_entered(_stage: int, _retry: bool) -> void:
 
 func _clear() -> void:
 	_retire_crew()
+	_leaving.clear()
 	lock_state = ""
 	lock_won = false
 	_sentry_landed = false
@@ -183,7 +195,42 @@ func _on_warden_engaged(_stage: int) -> void:
 	_job_left.clear()
 	_first_stop = ""
 	if yard_ahead():
+		if bool(lock_row().get("walks_off", false)) and is_instance_valid(ctx.flow.warden):
+			_walk_off(ctx.flow.warden.global_position)
 		_retire_crew()
+
+
+# A place that needs its ground for the fight sends the crew away from it, in view, on foot.
+func _walk_off(from: Vector3) -> void:
+	_leave_from = from
+	_leaving = crew_alive()
+	var sentry = _sentry.get_ref() if _sentry != null else null
+	_sentry = null
+	if _alive(sentry):
+		_leaving.append(sentry)
+
+
+func _step_leaving(ball: Vector3) -> void:
+	var camera = ctx.get("camera")
+	for i in range(_leaving.size() - 1, -1, -1):
+		var enemy = _leaving[i]
+		if not _alive(enemy):
+			_leaving.remove_at(i)
+			continue
+		var away := Vector3(enemy.global_position.x - _leave_from.x, 0.0, enemy.global_position.z - _leave_from.z)
+		away = Vector3.FORWARD if away.length() < 0.1 else away.normalized()
+		var spot: Vector3 = enemy.global_position + away * WALK_MPS * WALK_ORDER_S
+		enemy.break_attack()
+		if enemy.has_method("work_at"):
+			enemy.work_at(spot, spot)
+		else:
+			enemy.rally_to(spot, WALK_ORDER_S)
+		var unseen: bool = camera == null or not camera.shows(enemy.global_position)
+		if _flat(enemy.global_position, _leave_from) > GONE_M or (unseen and _flat(enemy.global_position, ball) > UNSEEN_M):
+			_leaving.remove_at(i)
+			enemy.remove_from_group("enemy")
+			enemy.remove_from_group("enemy_shot")
+			enemy.queue_free()
 
 
 func _on_flow_changed(state: String) -> void:
@@ -210,6 +257,8 @@ func _on_activity_done(id: String, _at: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not _leaving.is_empty():
+		_step_leaving(ctx.player.shown_position())
 	if not yard_ahead() or not ctx.flow.in_stage():
 		return
 	if not ctx.flow.sealed or not is_instance_valid(ctx.flow.warden):

@@ -21,6 +21,8 @@ const SINK := 3.0
 const OPEN_SECONDS := 4.5
 const OPEN_PER_SPARE := 0.12
 const OPEN_MAX := 6.0
+# The window's own clock waits for the ball to be moving again, this long after the blow at the most.
+const HOLD_MOST := 3.0
 const SKIP_RETURN := 5.0
 const SKIP_TRAVEL := 15.0
 const IDLE_SECONDS := 20.0
@@ -46,11 +48,13 @@ var phase := Phase.SKIP
 var height := 0.0
 var speed := 0.0
 var open_left := 0.0
+var hold_left := 0.0
 var chips := 0
 var idle := 0.0
 var drops: Array[float] = []
 
 var _hang := 0.0
+var _since_blow := INF
 var last_skip := 0
 var _events: Array = []
 
@@ -91,6 +95,7 @@ func strike(skip: int, punch: float, heft: float, guarded := false, at_least := 
 	speed = before + thrown
 	_hang = 0.0
 	idle = 0.0
+	_since_blow = 0.0
 	_events.append({"kind": STRUCK, "skip": skip, "thrown": thrown, "guarded": guarded})
 	return thrown
 
@@ -105,6 +110,11 @@ func is_open() -> bool:
 	return open_left > 0.0
 
 
+# The ball is away: the open window's clock runs from now.
+func release() -> void:
+	hold_left = 0.0
+
+
 func hanging() -> bool:
 	return phase == Phase.PROP and speed == 0.0
 
@@ -117,6 +127,7 @@ func settled() -> bool:
 func lose_chunk(left: int) -> void:
 	idle = 0.0
 	open_left = 0.0
+	hold_left = 0.0
 	_hang = 0.0
 	if left <= 0:
 		if phase < Phase.FALLING:
@@ -150,6 +161,7 @@ func drain() -> Array:
 
 
 func step(delta: float) -> void:
+	_since_blow += delta
 	match phase:
 		Phase.SKIP, Phase.SWARM:
 			var before := height
@@ -168,6 +180,9 @@ func step(delta: float) -> void:
 
 func _step_cage(delta: float) -> void:
 	if is_open():
+		if hold_left > 0.0:
+			hold_left = maxf(0.0, hold_left - delta)
+			return
 		open_left = maxf(0.0, open_left - delta)
 		if not is_open():
 			_events.append({"kind": SANK})
@@ -190,6 +205,7 @@ func _arrive() -> void:
 	height = LEVEL
 	speed = 0.0
 	idle = 0.0
+	hold_left = maxf(0.0, HOLD_MOST - _since_blow)
 	_events.append({"kind": ARRIVED, "open": open_left})
 
 

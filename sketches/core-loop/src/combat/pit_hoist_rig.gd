@@ -47,6 +47,10 @@ const BAIL_OFF := HALF_WIDTH + 0.7
 # High enough to stand well clear of the crest, so the skip is seen from the foot of its ramp.
 const BAIL_UP := 13.0
 const BAIL_THICK := 0.55
+# Iron splices on a skip's ropes. They run down past the ball this many metres for each metre the skip drops.
+const SPLICES := 8
+const SPLICE_GAP := 3.5
+const SPLICE_RUN := 6.0
 const PLANKS := 15
 # A slam counts on the skip and down the ramp under it as far as this from the shaft.
 const SLAM_REACH := (CREST + FOOT) * 0.5
@@ -80,6 +84,7 @@ var _armed: Array[bool] = []
 var _last_velocity := Vector3.ZERO
 var _prop_clear := 0.0
 var _ropes: Array[Array] = []
+var _splices: Array[Array] = []
 var _cage_rope: MeshInstance3D
 var _leaves: Array[MeshInstance3D] = []
 var _pieces: Array = []
@@ -244,6 +249,12 @@ func _build_lane(deg: float) -> void:
 		add_child(rope)
 		ropes.append(rope)
 	_ropes.append(ropes)
+	var splices := []
+	for k in SPLICES * 2:
+		var splice := Look.view(Look.drum(Look.ROPE_RADIUS * 2.6, 0.9, 8), _look.bright_iron())
+		add_child(splice)
+		splices.append(splice)
+	_splices.append(splices)
 
 
 # This is the thing to hit: a cream floor with chevrons that say which way it throws you, hung from a tall cream
@@ -337,19 +348,45 @@ func pose() -> void:
 	var sheave := Vector3.UP * Look.SHEAVE_UP
 	var tied := _hoist.phase < Hoist.Phase.PROP
 	for i in skips.size():
-		skips[i].position.y = -_hoist.drops[i]
+		skips[i].transform = _tipped(i)
 		for hand in 2:
 			_ropes[i][hand].visible = tied
-			var eye := bail_top(bearings[i], hand * 2.0 - 1.0) + skips[i].position
+			var eye := skips[i].transform * bail_top(bearings[i], hand * 2.0 - 1.0)
 			Look.span(_ropes[i][hand], eye, sheave + bearings[i] * 2.0)
+			_run_splices(i, hand, eye, sheave + bearings[i] * 2.0)
 	_cage_rope.visible = tied
 	Look.span(_cage_rope, Vector3.UP * (_hoist.height + Hoist.LEVEL), sheave)
+
+
+func _run_splices(i: int, hand: int, eye: Vector3, top: Vector3) -> void:
+	var along := (top - eye).normalized()
+	for k in SPLICES:
+		var splice: Node3D = _splices[i][hand * SPLICES + k]
+		splice.visible = _ropes[i][hand].visible
+		var up := fposmod(k * SPLICE_GAP - _hoist.drops[i] * SPLICE_RUN, SPLICES * SPLICE_GAP)
+		splice.transform = Transform3D(Basis(Quaternion(Vector3.UP, along)), eye + along * (up + 1.0))
+
+
+# A struck skip tips: its lip stays where the dish meets it and its far end goes down by the hoist's drop. A ball
+# on it stands on a slope that still leads to the shaft, with no step to climb out of.
+func _tipped(i: int) -> Transform3D:
+	var out := bearings[i]
+	var long := CREST - LIP
+	var slope := (profile(CREST) - profile(LIP)) / long
+	var turn := Basis(out.cross(Vector3.UP), atan(slope - _hoist.drops[i] / long) - atan(slope))
+	var lip := out * LIP + Vector3.UP * (dish_depth + profile(LIP))
+	return Transform3D(turn, lip - turn * lip)
+
+
+# How far the tipped plate stands under its place at rest, `r` metres out.
+func drop_at(i: int, r: float) -> float:
+	return _hoist.drops[i] * clampf((r - LIP) / (CREST - LIP), 0.0, 1.0)
 
 
 # Where to put a mark or a crew: the middle of the plate, where it is now.
 func skip_mark(i: int) -> Vector3:
 	var r := (LIP + CREST) * 0.5
-	return global_position + bearings[i] * r + Vector3.UP * (dish_depth + profile(r) + skips[i].position.y)
+	return global_position + bearings[i] * r + Vector3.UP * (dish_depth + profile(r) - drop_at(i, r))
 
 
 # The skip a slam landing here is a blow on, or -1: the plate itself and the upper half of its ramp.
@@ -360,7 +397,7 @@ func slammed_skip(at: Vector3) -> int:
 		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
 		if r < LIP - 1.0 or r > SLAM_REACH or off > half_width(r) + 0.5:
 			continue
-		var above := local.y - dish_depth - lane_height(r, off) - (skips[i].position.y if r < CREST else 0.0)
+		var above := local.y - dish_depth - lane_height(r, off) - (-drop_at(i, r) if r < CREST else 0.0)
 		if above > -2.5 and above < SLAM_HIGH:
 			return i
 	return -1
@@ -368,7 +405,7 @@ func slammed_skip(at: Vector3) -> int:
 
 # Where the mark for a skip hangs: on the crest, which a ball at the foot of the ramp can see.
 func crest_mark(i: int) -> Vector3:
-	return global_position + bearings[i] * CREST + Vector3.UP * (dish_depth + profile(CREST) + 1.5 + skips[i].position.y)
+	return global_position + bearings[i] * CREST + Vector3.UP * (dish_depth + profile(CREST) + 1.5 - drop_at(i, CREST))
 
 
 # A slam that did not count: a dull puff of spoil where it landed.
@@ -397,7 +434,7 @@ func surface(x: float, z: float) -> float:
 		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
 		if r < LIP or r > FOOT:
 			continue
-		var up := lane_height(r, off) + (skips[i].position.y if r < CREST else 0.0)
+		var up := lane_height(r, off) - (drop_at(i, r) if r < CREST else 0.0)
 		if up > land(local.length()):
 			best = maxf(best, dish_depth + up)
 	return global_position.y + best
@@ -430,7 +467,7 @@ func touches(i: int, ball: Vector3) -> bool:
 	var off := local.dot(out.cross(Vector3.UP))
 	if r < LIP or r > CREST or absf(off) > HALF_WIDTH + 0.5:
 		return false
-	var above: float = local.y - dish_depth - lane_height(r, off) - skips[i].position.y
+	var above: float = local.y - dish_depth - lane_height(r, off) + drop_at(i, r)
 	return above * normal_at(r, out).y <= TOUCH and above > -2.0
 
 
