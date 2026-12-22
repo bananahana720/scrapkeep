@@ -155,6 +155,11 @@ func _use_flash_beam() -> bool:
 	return blooms > flash_beams
 
 
+# The bloom only lures; the flash beam burns.
+func attack_hurts() -> bool:
+	return _use_flash_beam()
+
+
 func beam_apex() -> Vector3:
 	return _beam_apex
 

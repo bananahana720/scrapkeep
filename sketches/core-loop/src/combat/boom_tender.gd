@@ -230,6 +230,10 @@ func buoy_position() -> Vector3:
 	return _buoy_pos
 
 
+func attack_lead(_to_ball: Vector3) -> float:
+	return BUOY_WARN if _burst_count() >= BUOY_MIN_POPS else PRIMARY_WARN
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	var is_buoy := _burst_count() >= BUOY_MIN_POPS
 	_buoy_throw = is_buoy

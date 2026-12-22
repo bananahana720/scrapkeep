@@ -1,12 +1,13 @@
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The Warden's dials (warden.gd) on a meltdown Warden: the pulse hit on a ball under the core ring and
-# the slag burn on a ball in a filled lane scale with warden.pulse_damage_mult and slag_damage_mult;
+# the slag burn on a ball in a filled lane: the pulse scales with warden.pulse_damage_mult;
 # pulse_cycle_mult moves the pulse's start (cycle minus telegraph) and never under the 0.6 s floor.
 #
 # Evidence limit: the Warden is stepped by hand with a parked ball, as warden_meltdown_slag_test does.
@@ -84,10 +85,9 @@ func _check(mult: float) -> void:
 		_place_ball(warden.global_position + Vector3(0.0, 1.0, 0.5))
 		warden._step_pulse(DT, true)
 		guard += 1
-	# This Warden stands on stage 1, where the pulse ships at x4.0 (W46-S1); the multiplier under test
-	# multiplies on top of it.
-	_t.check("x%.0f: the pulse landed on the core ring at the dam's x4.0" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), Warden.PULSE_DAMAGE * 4.0 * mult), str(_hits))
-	# Slag: a filled lane burns a ball inside it for SLAG_DAMAGE per second.
+	_t.check("x%.0f: the pulse landed on the core ring as one marked blow x mult" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), DamageRule.marked(mult)), str(_hits))
+	# Slag: a filled lane burns a ball inside it. Combat's door sizes the hit and takes slag_damage_mult
+	# (challenge_dials_stage_test drives it).
 	var lane: Dictionary = warden.slag_lanes[0] if warden.slag_lanes.size() == 1 else {}
 	var node = lane.get("node")
 	if node != null:
@@ -98,7 +98,7 @@ func _check(mult: float) -> void:
 		while t < Warden.SLAG_WARN + 1.5 and _hits.is_empty() and not warden.slag_lanes.is_empty():
 			warden._step_slag(DT)
 			t += DT
-		_t.check("x%.0f: the slag burn hits for SLAG_DAMAGE x mult" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), Warden.SLAG_DAMAGE * mult), str(_hits))
+		_t.check("x%.0f: the filled lane burns the ball" % mult, not _hits.is_empty() and is_equal_approx(float(_hits[0]), Warden.SLAG_DAMAGE), str(_hits))
 	else:
 		_t.check("x%.0f: a slag lane was laid" % mult, false)
 	warden.free()
