@@ -59315,6 +59315,30 @@
    }
   },
   {
+   "id": "granite_plain.webp",
+   "path": "res://assets/textures/surfaces/granite_plain.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_plain.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "marble_cliff_05 in the grey of World 3's granite, for the title, where no park's scans are loaded"
+   }
+  },
+  {
+   "id": "granite_plain_n.webp",
+   "path": "res://assets/textures/surfaces/granite_plain_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_plain.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "OpenGL normal of the same scan"
+   }
+  },
+  {
    "id": "granite_tops.webp",
    "path": "res://assets/textures/surfaces/granite_tops.webp",
    "class": "texture",
@@ -61439,6 +61463,8 @@
   "geyser_launcher_drum",
   "geyser_launcher_fittings",
   "geyser_launcher_grate",
+  "granite_plain.webp",
+  "granite_plain_n.webp",
   "granite_tops.webp",
   "grapple_cannon_drive",
   "grapple_cannon_head",

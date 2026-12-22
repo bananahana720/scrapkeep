@@ -3,6 +3,7 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 const DISTANT := ["sky_mesa.glb", "sky_loom.glb", "sky_blades.glb", "sky_cradle.glb"]
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 const LOOK := {
 	"key": WorldLook.ROWS[3]["sun_color"],
 	"key_rotation": WorldLook.ROWS[3]["sun_rotation"],
@@ -425,17 +426,12 @@ static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
 		return source
 	var cliff := mesh_name.begins_with("landmark_")
 	var key := "park_net" if rope else ("park_cliff" if cliff else "park_stone")
+	if cliff and not _pieces.has(key):
+		_pieces[key] = WorldSurface.unpainted_rock()
 	if not _pieces.has(key):
 		var mat := source.duplicate() as BaseMaterial3D
 		mat.uv1_world_triplanar = true
-		if cliff:
-			# Local mapping follows the hanging isle through a tilt. Stretch
-			# the stone grain vertically down the exposed faces of both towers.
-			mat.uv1_world_triplanar = false
-			_apply_pbr(mat, TEX_CLOUD_STONE_ALBEDO, "res://assets/textures/pbr/nb3_sandstone_strata_normal.png", TEX_CLOUD_STONE_ROUGHNESS, 0.06, 1.18)
-			mat.uv1_scale = Vector3(0.114, 0.026, 0.114)
-			mat.albedo_color = Color(1.32, 0.91, 0.75)
-		elif rope:
+		if rope:
 			_apply_pbr(mat, TEX_BRAIDED_NET_ALBEDO, TEX_BRAIDED_NET_NORMAL, TEX_BRAIDED_NET_ROUGHNESS, 0.10, 0.86)
 		else:
 			_apply_pbr(mat, TEX_CLOUD_STONE_ALBEDO, TEX_CLOUD_STONE_NORMAL, TEX_CLOUD_STONE_ROUGHNESS, 0.06, 1.0)
