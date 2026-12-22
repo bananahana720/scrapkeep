@@ -122,7 +122,8 @@ class Outline extends RefCounted:
 		for j in range(1, SIDE - 1):
 			for i in range(1, SIDE - 1):
 				var k := j * SIDE + i
-				if cloth[k] == 0 or absf(off[k]) > BEHIND_M:
+				# A sail slung steeply is no wall, however far from the rim.
+				if cloth_at[k] == 0 and (cloth[k] == 0 or absf(off[k]) > BEHIND_M):
 					continue
 				for near: int in [k, k - 1, k + 1, k - SIDE, k + SIDE, k - SIDE - 1, k - SIDE + 1, k + SIDE - 1, k + SIDE + 1]:
 					if off[near] <= STEP * 1.5:
@@ -139,6 +140,7 @@ var sheer := false
 var _off: PackedFloat32Array
 var _rim: PackedFloat32Array
 var _cloth: PackedByteArray
+var _cloth_at: PackedByteArray
 var _slopes: PackedByteArray
 
 
@@ -148,6 +150,7 @@ func _init(on: Ground, kind: Dictionary, seed_value: int, around: Outline) -> vo
 	_off = around.off
 	_rim = around.rim
 	_cloth = around.cloth
+	_cloth_at = around.cloth_at
 	_slopes = around.slopes
 
 
@@ -168,9 +171,15 @@ func stand_at(at_x: float, at_z: float) -> void:
 	if sheer:
 		rim_y = lerpf(lerpf(_rim[k], _rim[k + 1], u), lerpf(_rim[k + SIDE], _rim[k + SIDE + 1], u), v)
 		if _cloth[k] + _cloth[k + 1] + _cloth[k + SIDE] + _cloth[k + SIDE + 1] > 0:
-			sheer = false
-			beside_wall = false
-			off = FAR
+			_no_rock()
+	elif _cloth_at[k] + _cloth_at[k + 1] + _cloth_at[k + SIDE] + _cloth_at[k + SIDE + 1] > 0:
+		_no_rock()
+
+
+func _no_rock() -> void:
+	sheer = false
+	beside_wall = false
+	off = FAR
 
 
 func is_near_wall(rings: int) -> bool:

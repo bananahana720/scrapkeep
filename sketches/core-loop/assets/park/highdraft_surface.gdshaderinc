@@ -75,6 +75,8 @@ Surface high_ground(vec3 p, vec3 n) {
 	float soil = tops.a + 0.30 * (broad - 0.5) + 0.07 * (fine - 0.5) - 0.30 * bare - 0.17 * walked - 0.8 * smoothstep(0.35, 0.75, field.b);
 	float chips = smoothstep(0.415, 0.47, soil + 0.05 * (grit - 0.5) + 0.30 * smoothstep(0.35, 0.05, tops.b) * (1.0 - bare));
 	chips = max(chips, 0.9 * (1.0 - smoothstep(1.0, 5.0, field.g)) * smoothstep(0.3, 0.6, fine));
+	// Loose stone does not stay on a bank.
+	chips *= 1.0 - smoothstep(0.22, 0.52, field.b);
 	if (chips > 0.0) {
 		WorldScan scree = high_flat(HIGH_CHIPS, p.xz, dx, dy, 3.0, mid);
 		scree.ah.rgb *= vec3(1.55, 1.48, 1.40);

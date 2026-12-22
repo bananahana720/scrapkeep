@@ -568,7 +568,7 @@ def deck(heights, land, seed, net_y, slopes, way):
     h = np.where(o < -0.2, slope(pos, outline[1]), h)
     sink = 0.12 * np.clip((-o - 2.2) / 1.6, 0, 1) * (1 - slope(pos, slopes))
     # What is left of the flat top lies on the ground again, wherever thinning the faces has moved it.
-    lies = (o < -0.8) & (pos[:, 1] > h - 1.2) & (dress(field, xs, ys, zs, pos)[0][:, 1] > 0.8)
+    lies = (o < -0.8) & (pos[:, 1] > h - 1.2) & (dress(field, xs, ys, zs, pos)[0][:, 1] > 0.55)
     pos[:, 1] = np.where(o < -0.2, np.where(lies, h - sink, np.minimum(pos[:, 1], h - sink)), pos[:, 1])
     n, shade = dress(field, xs, ys, zs, pos)
     # The engine draws the side from which a face runs clockwise.
