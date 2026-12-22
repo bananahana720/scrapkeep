@@ -27,6 +27,7 @@ var _collecting := false
 var _climbed := false
 var _entered := false
 var _run_up := false
+var _carrying := false
 var _rig
 var _spray: ColorRect
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -95,8 +96,19 @@ func clear() -> void:
 		_rig.reset_gates()
 
 
+# Where the water leaves the park.
+func way_out() -> Vector3:
+	return foot + (Vector3.RIGHT if axis == "x" else Vector3.BACK) * run + Vector3.UP * (rise - fall)
+
+
+# Whether the water had the ball on the last step, not just whether this ride is set up.
+func carrying() -> bool:
+	return _carrying
+
+
 func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	reveal_in = maxf(0.0, reveal_in - delta)
+	_carrying = false
 	var pos: Vector3 = player.shown_position() - foot
 	var v: Vector3 = player.state.velocity
 	var gravity: float = player.tuning.f("gravity")
@@ -144,6 +156,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
 		return false
 	_collecting = false
+	_carrying = _entered or pos.z >= 0.0
 	if wet and not _entered:
 		spill = maxf(spill, v.z)
 	if not _entered and pos.z >= 0.0:
@@ -188,6 +201,7 @@ func _step_channel(pos: Vector3, v: Vector3, player) -> bool:
 			_push_toward(player, push_in, v)
 		return false
 	_collecting = false
+	_carrying = true
 	if not _entered:
 		_entered = true
 		spill = maxf(spill, v_along)

@@ -167,9 +167,9 @@ const JUICE := {
 		"near_m": 6.0, "near_kick": 0.6},
 	"rocket_jumped": {"kick": 0.8, "punch_fov": 8.0, "squash": 0.35},
 	"near_miss": {"punch_fov": -5.0, "grace_ms": 250},
-	"player_hit": {"edge_s": 0.4, "edge_alpha": 0.65, "squash": 0.18, "color": Palette.HAZARD,
-		# A big marked hit: a wider, longer flash, a knock from its side and armour flying off.
-		"big_edge_s": 0.8, "big_edge_alpha": 0.95, "big_band": 0.26, "big_kick": 0.8, "big_shards": 18},
+	"player_hit": {"squash": 0.18, "color": Palette.HAZARD,
+		# A big marked hit: a knock from the side it came from and armour flying off.
+		"big_kick": 0.8, "big_shards": 18},
 	"scrap_lost": {"pulse": -0.22},
 	"beacon_unsealed": {"punch_fov": 9.0},
 	"quick_break": {"fountain": 28, "rise": 7.0},
@@ -330,7 +330,7 @@ const WEIGHT_EXEMPT := {
 	"pack_arrived": "Threat, windup and floor cues keep their committed geometry and sound; impact must not restyle them.",
 	"part_gained": "Reward and economy ladders own the cue; rewards never stop time.",
 	"panel_gained": "Reward and economy ladders own the cue; rewards never stop time.",
-	"player_blow": "A big hit's edge flash and arrow; the damage of the same hit is weighted through player_hit.",
+	"player_blow": "The scrape on the ball's rim toward the blow; the damage of the same hit is weighted through player_hit.",
 	"pressure_changed": "Run and stage lifecycle owns music and cleanup, not an impact.",
 	"rescue_completed": "Reward and economy ladders own the cue; rewards never stop time.",
 	"reward_chosen": "Reward and economy ladders own the cue; rewards never stop time.",
@@ -725,12 +725,12 @@ const TAG_GLYPHS := {
 
 const ACTIVITY_FIELDS := ["color", "motion", "shape", "sound", "word"]
 const ACTIVITY_ROWS := {
-	"enemy_camp": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Outpost"},
-	"surge_run": {"color": "amber", "motion": "steady", "shape": "chevron", "sound": "found_chime", "word": "Surge"},
-	"ambush_altar": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Ambush"},
-	"cracked_cache": {"color": "amber", "motion": "steady", "shape": "diamond", "sound": "found_chime", "word": "Cache"},
-	"hauler_bounty": {"color": "amber", "motion": "steady", "shape": "square", "sound": "found_chime", "word": "Bounty"},
-	"hold_the_relay": {"color": "amber", "motion": "steady", "shape": "cross", "sound": "found_chime", "word": "Relay"},
+	"enemy_camp": {"color": "amber", "motion": "steady", "shape": "machine", "sound": "found_chime", "word": "Outpost"},
+	"surge_run": {"color": "amber", "motion": "steady", "shape": "flood", "sound": "found_chime", "word": "Surge"},
+	"ambush_altar": {"color": "amber", "motion": "steady", "shape": "trap", "sound": "found_chime", "word": "Ambush"},
+	"cracked_cache": {"color": "amber", "motion": "steady", "shape": "crate", "sound": "found_chime", "word": "Cache"},
+	"hauler_bounty": {"color": "amber", "motion": "steady", "shape": "prize", "sound": "found_chime", "word": "Bounty"},
+	"hold_the_relay": {"color": "amber", "motion": "steady", "shape": "mast", "sound": "found_chime", "word": "Relay"},
 }
 
 
@@ -742,6 +742,8 @@ static func role_color(role: String) -> Color:
 			return Palette.live()
 		"amber":
 			return Palette.AMBER
+		"cream":
+			return Palette.LEDGER_CREAM
 		"slate":
 			return Palette.SLATE
 		"rust":
@@ -876,7 +878,7 @@ const LOOT_ROWS := {
 		"stamps": {"common": "FIELD KIT", "rare": "FLEET GRADE", "relic": "RELIC", "evolved": "EVOLVED", "evolution": "EVOLVED", "first": "NEW"}},
 	"reward_ceremony": {"group": "economy", "color": Palette.AMBER, "shape": "star", "sound": "ceremony_build", "sound_burst": "ceremony_resolve", "hud": "", "objective": "", "priority": 3,
 		"tier": "ceremony", "pause": "calm", "burst_role": "class", "in_s": 0.25, "build_s": 1.4, "hold_s": 1.8, "out_s": 0.25,
-		"calm_hold_s": 0.4, "threat_m": 30.0, "enemy_m": 24.0, "fall_speed": 4.0, "hull_slots": 8},
+		"calm_hold_s": 0.4, "threat_m": 30.0, "enemy_m": 24.0, "fall_speed": 4.0},
 	"reward_payoff": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "rarity_bell", "hud": "", "objective": "", "priority": 1,
 		"tier": "payoff", "pause": "never", "flash_s": 0.7},
 	"armor_hit": {"group": "combat", "color": Palette.AMBER, "shape": "burst", "sound": "armor_shed", "hud": "", "objective": "", "priority": 1},
@@ -887,6 +889,8 @@ const LOOT_ROWS := {
 const REWARD_TIERS := ["common", "rare", "reveal", "ceremony"]
 const REWARD_TIER_BY_RARITY := {"common": "common", "rare": "rare", "relic": "reveal", "evolved": "ceremony", "evolution": "ceremony"}
 const CEREMONY_SOURCES := ["gate", "boss", "vault", "cache", "cage", "warden", "evolution"]
+# The player picked these themselves seconds ago, so nothing comes up to tell them what they took.
+const CHOSEN_SOURCES := ["start_pick", "gate", "shop", "station", "tri_terminal", "fabricator", "part_press", "alt_loadout"]
 const REWARD_RUNGS := {"common": 0, "rare": 4, "relic": 5, "evolved": 7, "evolution": 7}
 const REWARD_RUNG_CUES := {"rare": "rung_coil"}
 
@@ -969,7 +973,21 @@ const WORLD_ROWS := {
 	"ride_ledge": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "boost_whoosh", "sound_next": "ride_ledge_scuff", "hud": "", "objective": "", "priority": 1},
 	"ride_hop": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "dash_whoosh", "sound_next": "ride_hop_lift", "hud": "", "objective": "", "priority": 1},
 	"ride_sheet": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "ride_sheet_swell", "hud": "", "objective": "", "priority": 1},
+	"mind_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "core_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"mind_shut": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "anchor_clunk", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"mind_blocked": {"group": "event", "color": Palette.SANDSTONE, "shape": "bar", "sound": "bat_return_clang", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"mind_cards": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"mind_weight": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"hoist_ride": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "boost_whoosh", "sound_next": "hoist_winch_g5", "hud": "", "objective": "", "priority": 1},
+	"hoist_struck": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "fleet_anvil", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_level": {"group": "event", "color": Palette.SANDSTONE, "shape": "ring", "sound": "arena_lock_slam", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_nudge": {"group": "event", "color": Palette.SANDSTONE, "shape": "chevron", "sound": "warn_winch", "sound_next": "", "hud": "", "objective": "", "priority": 1},
+	"hoist_creak": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "guard_creak", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_ore": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "rockfall_boom", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_snap": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "chain_crash", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_prop_crack": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "breach_crack", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_prop_out": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "drop_collapse", "sound_next": "", "hud": "", "objective": "", "priority": 2},
+	"hoist_through": {"group": "event", "color": Palette.SANDSTONE, "shape": "burst", "sound": "cave_in_rumble", "sound_next": "", "hud": "", "objective": "", "priority": 2},
 	"pool_swell": {"group": "event", "color": Palette.SANDSTONE, "shape": "wave", "sound": "boost_whoosh", "sound_next": "pool_low_swell", "hud": "", "objective": "", "priority": 1},
 	"landmark_hum": {"group": "event", "color": ANCIENT_LIGHT, "shape": "wave", "sound": "beacon_hum", "sound_next": "landmark_sub_pulse", "hud": "", "objective": "", "priority": 0},
 	"thermal_ride": {"group": "event", "color": Palette.SAND, "shape": "wave", "sound": "boost_whoosh", "sound_next": "thermal_updraft_swell", "hud": "", "objective": "", "priority": 1},

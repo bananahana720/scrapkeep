@@ -9,7 +9,10 @@ uniform float shape_layer = 0.0;
 uniform float clear_layer = 0.0;
 uniform float mark_layer = 4.0;
 uniform float mined = 0.0;
+uniform float granite = 0.0;
 uniform float half_m = 3072.0;
+// Where the middle of the place lies that this land surrounds.
+uniform vec3 home = vec3(0.0);
 uniform vec3 sun_way = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_colour : source_color = vec3(1.0, 0.85, 0.65);
 uniform float sun_energy = 1.5;
@@ -38,7 +41,7 @@ varying vec2 own;
 
 void vertex() {
 	own = VERTEX.xz;
-	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - home;
 	POSITION = far_place(MODELVIEW_MATRIX * vec4(VERTEX, 1.0), PROJECTION_MATRIX);
 }
 
@@ -179,6 +182,12 @@ void fragment() {
 	vec3 base = mix(floor_c, rock, face);
 	base = mix(base, tip * clamp(grain, 0.6, 1.5), spoil);
 	base = mix(base, vec3(0.075, 0.068, 0.064) * (0.7 + 0.8 * drift), lava);
+	// High country: pale granite with turf on every bench, as highdraft_surface.gdshaderinc has it near by.
+	if (granite > 0.0) {
+		vec3 grey = vec3(0.330, 0.308, 0.276) * clamp(dot(grain, vec3(0.33)), 0.45, 1.7) * (0.72 + 0.55 * thick) * (0.88 + 0.24 * joint);
+		vec3 turf = mix(vec3(0.225, 0.190, 0.075), vec3(0.098, 0.122, 0.036), drift);
+		base = mix(turf, grey, smoothstep(0.10, 0.34, 1.0 - n.y + 0.12 * (drift - 0.5)));
+	}
 	// A lake that rises and falls leaves a pale crust on its walls, and a dark wet line below it.
 	if (lake_level > -5000.0) {
 		float above = place.y - lake_level;
@@ -199,8 +208,8 @@ void fragment() {
 	vec3 light = sun_colour * sun_energy * sun + sky_colour * sky_energy * open
 			+ fill_colour * fill_energy * max(dot(n, fill_way), 0.0) * open_sky
 			+ bounce_colour * sun_colour * sun_energy * 0.26 * (0.35 + 0.65 * open_sky) * (1.0 - 0.85 * n.y);
-	vec3 toward = normalize(place - CAMERA_POSITION_WORLD);
-	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
+	vec3 toward = normalize(place - (CAMERA_POSITION_WORLD - home));
+	vec3 through = air_through((CAMERA_POSITION_WORLD - home), place);
 	vec3 seen = base * light;
 	if (sea_level > -5000.0) {
 		// Cloud laps against the rock and thins out above its own top.
@@ -209,5 +218,5 @@ void fragment() {
 		vec3 mist = cloud_light(sun_colour * sun_energy, sky_colour * sky_energy, 0.30);
 		seen = mix(mist, seen, 1.0 - exp(-max(over, 0.0) / 30.0));
 	}
-	ALBEDO = under_park_fog(seen * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
+	ALBEDO = under_park_fog(seen * through + air_light(toward) * (1.0 - through), toward, distance((CAMERA_POSITION_WORLD - home), place));
 }

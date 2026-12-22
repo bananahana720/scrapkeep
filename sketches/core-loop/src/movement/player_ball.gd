@@ -293,10 +293,20 @@ func drive_heading() -> Vector3:
 	return Rules.wish_direction(intent, drive_basis, state)
 
 
+# The level way the player holds, whatever the ball rolls on: up to length 1, zero with no key held.
+func held_heading() -> Vector3:
+	return Rules.level_way(intent, drive_basis)
+
+
 func add_external_accel(accel: Vector3) -> void:
 	if _frozen:
 		return
 	_rigid.external_accel += accel
+
+
+# For this tick the ground turns the ball by its own rule, as a water tube does, so W+D does not add its own.
+func steered_by_ground() -> void:
+	_rigid.ground_steers = not _frozen
 
 
 func set_frozen(frozen: bool) -> void:
@@ -842,6 +852,15 @@ func carry(dir: Vector3, top: float, accel: float, delta: float) -> void:
 		add_external_accel(DamageRule.shove(state.velocity, dir * gain) / delta)
 
 
+# A surface that moves with the ball leaves it hardly spinning, and the next still ground then
+# takes over a quarter of its speed to turn it. This gives it the spin of a ball rolling at the
+# speed it has. Its velocity is not touched.
+func match_roll() -> void:
+	if _frozen:
+		return
+	_rigid.angular_velocity = Rules.roll_axis(state.velocity, Vector3.UP) / Tuning.RADIUS
+
+
 func _on_boosted(dir: Vector3) -> void:
 	if kit.movement_id == "wire_skip":
 		var lift := Vector3.UP * 4.0
@@ -1287,9 +1306,14 @@ func mobility_started() -> bool:
 
 
 func face_in_reach() -> bool:
+	return mount_spot().is_finite()
+
+
+# The place on the wall that a mount would grip now. INF: none.
+func mount_spot() -> Vector3:
 	if not is_inside_tree():
-		return false
-	return not Augments.mount_face(kit, get_world_3d().direct_space_state, ball_position()).is_empty()
+		return Vector3.INF
+	return Augments.mount_face(kit, get_world_3d().direct_space_state, ball_position()).get("point", Vector3.INF)
 
 
 func _read_mass() -> void:
@@ -2062,6 +2086,11 @@ func touch_body(body, normal := Vector3.ZERO) -> void:
 # Strikes are synchronous. Keep the approach available only while resolving this contact.
 func resolving_contact(enemy: Node3D, kind: String) -> bool:
 	return _strike_target == enemy and _strike_kind == kind
+
+
+# Does the ball meet this body now? The solver's own contacts, or the strike it is resolving.
+func touches(other: Node3D) -> bool:
+	return _rigid.touching(other) or (is_instance_valid(other) and _strike_target == other)
 
 
 func contact_speed_for(enemy: Node3D, kind: String) -> float:

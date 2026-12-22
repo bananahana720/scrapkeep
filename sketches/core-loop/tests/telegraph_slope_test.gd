@@ -56,4 +56,17 @@ func _run() -> void:
 	for z in [0.0, 20.0]:
 		var gap := _drawn_gap(painter, lane, z)
 		_check("slope z=%.0f" % z, absf(gap) <= TOLERANCE, "highest drawn mark vs contains top: %.2f" % gap)
+	_dust_outlives_its_mark(world)
 	quit(_t.verdict())
+
+
+# The strike's dust is still drawn when the mark that asked for it is freed.
+func _dust_outlives_its_mark(world: Node3D) -> void:
+	var ring = Telegraph.ring(world, Slope.new(), Threat.Type.INSTANT, Vector3(0.0, 2.0, 10.0), 6.0)
+	ring.land()
+	var dust = world.get_child(-1)
+	_check("a landed ring leaves its dust behind", dust != ring and dust is Threat.Flash, str(dust))
+	ring.free()
+	var knows: bool = dust.ground.is_valid()
+	_check("dust still knows the ground once its mark is gone", knows and is_equal_approx(dust.ground.call(Vector3(0.0, 0.0, 10.0)), 2.0),
+		"ground callable valid: %s" % knows)

@@ -25,7 +25,6 @@ var lamp_centres: Array[Vector3] = []
 var lamp_views: Array[MultiMeshInstance3D] = []
 var faces: Array[Vector3] = []
 var cable_pulses: Array = []
-var skylight_shafts: Array = []
 var ruptures: Array = []
 var bursts: Array = []
 var grit: Array[GPUParticles3D] = []
@@ -281,15 +280,6 @@ func _tick_wayfinding_fx() -> void:
 			var wave := 0.5 + 0.5 * sin(_clock * 3.8 - float(row["phase"]))
 			s *= (0.86 + 0.28 * wave)
 		node.scale = Vector3(s, s, s)
-	for row in skylight_shafts:
-		var node: MeshInstance3D = row["node"]
-		if not is_instance_valid(node):
-			continue
-		var shimmer := 1.0 if calm else (0.85 + 0.15 * sin(_clock * 1.4 + float(row["phase"])))
-		if node.material_override is ShaderMaterial:
-			(node.material_override as ShaderMaterial).set_shader_parameter("alpha_scale", float(row["base_alpha"]) * shimmer)
-		elif node.material_override is StandardMaterial3D:
-			(node.material_override as StandardMaterial3D).albedo_color.a = float(row["base_alpha"]) * shimmer
 
 
 func _spawn_strut_dust(at: Vector3) -> void:

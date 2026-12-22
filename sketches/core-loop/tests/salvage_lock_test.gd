@@ -379,18 +379,15 @@ func _activity() -> void:
 	var view := ActivityView.new()
 	root.add_child(view)
 	view.build("cracked_cache", 6.0)
-	view.mount_signal(Vector3.UP * 5.4, 1.05)
-	var face := view.get_node("SalvageSignal").get_child(0) as MeshInstance3D
-	var top := 5.4 + face.mesh.get_aabb().end.y * 1.05
-	t.check("a raised seal clears the caption", view.word.position.y >= top + 1.2)
-	var visibility := []
+	view.spill_on_win(Vector3.UP * 5.4, 1.05)
+	var speaking := []
 	for distance in [32.0, 29.9, 32.0, 34.1, 32.0]:
 		view.near(Vector3(distance, 0.0, 0.0))
-		visibility.append(view.word.visible)
-	t.eq("the caption holds through the return band", visibility, [false, true, true, false, false])
+		speaking.append(view.speaking)
+	t.eq("the line holds through the return band", speaking, [false, true, true, false, false])
 	view.finish(true)
 	view.near(Vector3.ZERO)
-	t.check("finished activity hides the signal and caption", not view.word.visible and not view.get_node("SalvageSignal").visible)
+	t.check("finished activity puts its lamp out and falls silent", not view.speaking and not view.lit() and not view.sign_post.lamp_lit())
 	t.check("successful activity releases its shower", view.has_node("SalvageShower"))
 	view.free()
 
@@ -413,8 +410,8 @@ func _sites() -> void:
 	var offer := {"id": model.id, "model": model, "phase": Director.WAITING}
 	director.offers.append(offer)
 	view.rebuild(director)
-	var emblem := view.find_child("Seal_cross", true, false) as MeshInstance3D
-	if not t.check("relay has a cross", emblem != null):
+	var emblem := view.find_child("Seal_radio", true, false) as MeshInstance3D
+	if not t.check("relay has the radio waves of its mast", emblem != null):
 		view.free()
 		return
 	t.check("waiting events do not advertise", not emblem.is_visible_in_tree())

@@ -128,8 +128,8 @@
    "ships": true,
    "loader": "assets/materials/dig_mechanical/enamel.tres (Camp Hub and Dig enamel)",
    "provenance": {
-    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -139,8 +139,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_normal()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {
@@ -150,8 +150,8 @@
    "ships": true,
    "loader": "src/core/palette.gd look_roughness()",
    "provenance": {
-    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
-    "model": "gemini-nano-banana-3"
+    "recipe": "tools/build_materials.py",
+    "source": "Original surface built in tools/material_surfaces.py"
    }
   },
   {

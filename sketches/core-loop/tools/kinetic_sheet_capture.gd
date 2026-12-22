@@ -9,7 +9,6 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
-const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
@@ -123,17 +122,6 @@ class DummyCacheCtx extends RefCounted:
 	var stages := DummyStages.new()
 
 
-class DummyWarden extends Node3D:
-	var home := Vector3.ZERO
-	var world_root: Node3D
-	var terrain := DummyTerrain.new()
-	var target := DummyTarget.new()
-	var fleet = null
-	var spec := {}
-	func family_point_at() -> Vector3:
-		return home + Vector3(0.0, 4.5, 0.0)
-
-
 var _opts := {}
 
 
@@ -197,7 +185,7 @@ static func _split_csv(text: String) -> Array:
 
 static func validate_options(opts: Dictionary) -> String:
 	var cat := String(opts.get("category", ""))
-	if not (cat in ["enemy", "boss", "warden", "setpiece"]):
+	if not (cat in ["enemy", "boss", "setpiece"]):
 		return "unsupported --category=%s" % cat
 	if (opts.get("assets", []) as Array).is_empty():
 		return "--assets must list at least one asset id"
@@ -550,16 +538,6 @@ func _setup_subject(cat: String, asset_id: String, holder: Node3D) -> Dictionary
 				await process_frame
 				raw_box = box_of(enemy)
 			return {"enemy": enemy, "box": raw_box, "margin": 1.38}
-		"warden":
-			var w := DummyWarden.new()
-			w.world_root = holder
-			holder.add_child(w)
-			var driver := WardenReactor.new()
-			driver.sheet_dir = Vector3(0.0, 0.0, 1.0)
-			driver._show_sheet(w, WardenReactor.LANE_TELL_ALPHA)
-			await process_frame
-			var box := AABB(Vector3(-12.0, 0.0, 10.0), Vector3(24.0, 4.0, 22.0))
-			return {"warden": w, "driver": driver, "box": box, "margin": 1.25}
 		"boss":
 			var scooter := Node3D.new()
 			scooter.name = "BrindleScooter"
@@ -675,32 +653,6 @@ func _pose_subject(cat: String, asset_id: String, beat: String, ctx: Dictionary,
 					await physics_frame
 				var expect_clip := asset_id in ["catch_trap", "chaser", "swatter", "ramp_flipper", "jolt_layer", "netcaster", "boom_tender"]
 				return {"death_ok": has_clip or not expect_clip}
-		"warden":
-			var w = ctx["warden"]
-			var d: WardenReactor = ctx["driver"]
-			match beat:
-				"idle":
-					d._show_sheet(w, WardenReactor.LANE_TELL_ALPHA)
-				"windup":
-					d._show_sheet(w, WardenReactor.SHEET_ALPHA)
-					if is_instance_valid(d._sheet_view):
-						d._sheet_view.scale = Vector3(1.0, 1.0, 0.52)
-				"attack":
-					d._show_sheet(w, WardenReactor.SHEET_ALPHA)
-					if is_instance_valid(d._sheet_view):
-						d._sheet_view.scale = Vector3.ONE
-					if vfx_on:
-						FxLibrary.burst(holder, "steam_puff", Vector3(0.0, 0.8, 30.0), 14, Color("e8efe9"))
-						FxLibrary.burst(holder, "slam_dust", Vector3(0.0, 0.6, 28.0), 10)
-				"death":
-					d._show_sheet(w, WardenReactor.SHEET_ALPHA)
-					if is_instance_valid(d._sheet_view):
-						d._sheet_view.scale = Vector3(1.0, 1.0, 1.0)
-					if vfx_on:
-						FxLibrary.burst(holder, "steam_puff", Vector3(0.0, 1.4, 22.0), 16, Color("e8efe9"))
-						FxLibrary.burst(holder, "brass_spark", Vector3(0.0, 1.6, 16.0), 12)
-			await process_frame
-			return {"death_ok": true}
 		"boss":
 			var sc: Node3D = ctx["scooter"]
 			var anim: AnimationPlayer = ctx["anim"]

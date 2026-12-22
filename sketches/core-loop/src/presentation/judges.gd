@@ -204,8 +204,11 @@ static func _painted(number: String, colour: Color) -> MeshInstance3D:
 			for i in range(1, stroke.size()):
 				_dab(tool, _at(stroke[i - 1], middle, size), _at(stroke[i], middle, size), PAINT_M * (0.5 + 0.06 * sin(i * 2.7 + place)))
 	var view := PlainShapes.piece(tool.commit(), colour, Vector3(0.0, 0.0, -0.095))
-	(view.material_override as StandardMaterial3D).metallic = 0.0
-	(view.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	# A copy: pieces of one colour share their surface.
+	var paint := view.material_override.duplicate() as StandardMaterial3D
+	paint.metallic = 0.0
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	view.material_override = paint
 	return view
 
 

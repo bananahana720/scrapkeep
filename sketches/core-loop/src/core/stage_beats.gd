@@ -270,16 +270,6 @@ const WORLD_THREE_BEATS := [
 		"blocking": false,
 	},
 	{
-		"id": "foreman_call_in",
-		"landmark": "spire",
-		"zone": "3-2",
-		"trigger": "boss_intro",
-		"owner": "res://src/boss/mind_dress.gd",
-		"lore_id": "lore.crown.foreman_call_in",
-		"skippable": true,
-		"blocking": false,
-	},
-	{
 		"id": "hired_stamp",
 		"landmark": "spire",
 		"zone": "3-2",

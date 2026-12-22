@@ -148,7 +148,7 @@ func _check_planted_traps() -> void:
 	_t.check("20 trap A 15-word line rejected", not res_a.is_empty(), str(res_a))
 
 	var bad_tone := Rows.row("waking_handoff").duplicate(true)
-	bad_tone["full"][1]["text"] = "Next stop the sinkhole!"
+	bad_tone["full"][0]["text"] = "Next stop the sinkhole!"
 	var res_b := _validate_row_data("trap_tone", bad_tone)
 	_t.check("21 trap B exclamation mark rejected", not res_b.is_empty(), str(res_b))
 

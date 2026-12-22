@@ -2,6 +2,8 @@ extends RefCounted
 
 # Things made of plain round and square pieces, for what neighbours hold and stand beside.
 
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+
 
 static func rod(radius: float, height: float) -> CylinderMesh:
 	var mesh := CylinderMesh.new()
@@ -29,12 +31,8 @@ static func box(x: float, y: float, z: float) -> BoxMesh:
 
 static func piece(mesh: Mesh, colour: Color, at: Vector3, turn := Vector3.ZERO) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = colour
-	skin.metallic = 0.3
-	skin.roughness = 0.45
 	view.mesh = mesh
-	view.material_override = skin
+	view.material_override = PropMeshes.weathered_material(colour, 0.45, 0.3, 0.0, "", false)
 	view.position = at
 	view.rotation = turn
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

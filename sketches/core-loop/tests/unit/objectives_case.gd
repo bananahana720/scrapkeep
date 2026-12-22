@@ -35,6 +35,17 @@ const CASES := {
 	"break_yard_crew": {"state": "stage", "sealed": true, "yard_locked": true, "site_at_hand": true, "fight": "posture"},
 	"ride_sheet": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "open": true},
 	"line_fight": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "flume"},
+	"slam_skip": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "slam_skip"},
+	"clear_skip": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "clear_skip"},
+	"ram_warden": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "staggered": true, "job": "ram_warden"},
+	"knock_prop": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "job": "knock_prop"},
+	"mind_dodge": {"state": "boss", "job": "mind_dodge"},
+	"mind_strike": {"state": "boss", "job": "mind_strike"},
+	"mind_run_up": {"state": "boss", "job": "mind_run_up"},
+	"mind_over": {"state": "boss", "job": "mind_over"},
+	"mind_side": {"state": "boss", "job": "mind_side"},
+	"mind_weight": {"state": "boss", "job": "mind_weight"},
+	"mind_behind": {"state": "boss", "job": "mind_behind"},
 	"shoot_magnets": {"state": "boss", "phase": 1},
 	"slam_caps": {"state": "boss", "phase": 2},
 	"bait_charge": {"state": "boss", "phase": 3},
@@ -45,11 +56,15 @@ const CASES := {
 const MOUNTS := [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"mount": "plain"}]
 const PHASES := [{}, {"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 1, "open": true}, {"phase": 3, "open": true}, {"phase": 4}, {"phase": 9}, {"open": true}]
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
+const JOBS := [{"job": "slam_skip"}, {"job": "clear_skip"}, {"job": "ram_warden"}, {"job": "knock_prop"},
+	{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"},
+	{"job": "mind_weight"}, {"job": "mind_behind"}]
 const PHASE_ROWS := ["shoot_magnets", "slam_caps", "bait_charge", "ram_scooter"]
 
 
 # Stand-ins for what the reactor's mounting reads off a Warden: its spec, family and
-# mounting, where it hangs, whether it is staggered, and through its target the ball's line.
+# mounting, where it hangs, whether it is staggered, and through its target the ball's line
+# and place.
 class FakeKit extends RefCounted:
 	var hooked := false
 	var on_body := false
@@ -58,6 +73,9 @@ class FakeKit extends RefCounted:
 
 class FakeBall extends RefCounted:
 	var kit := FakeKit.new()
+
+	func shown_position() -> Vector3:
+		return Vector3(10.0, 2.0, -80.0)
 
 
 class FakeWarden extends RefCounted:
@@ -81,7 +99,7 @@ func run(t) -> void:
 	_fights(t)
 	_mount_reading(t)
 	_struggle(t)
-	_detour(t)
+	_stuck_line(t)
 
 
 class FlatYard extends RefCounted:
@@ -209,7 +227,7 @@ func _reached_once(t) -> void:
 	for id in CASES:
 		t.eq("reading reaches " + id, Objectives.choose(CASES[id]), id)
 	var reached := {}
-	var extras := MOUNTS + PHASES
+	var extras := MOUNTS + PHASES + JOBS
 	var reading := {"state": "", "sealed": false, "fight": "", "engaged": false,
 		"staggered": false, "struggling": false, "lesson": "", "distance": 0.0,
 		"site_at_hand": false, "yard_locked": false}
@@ -308,6 +326,9 @@ func _mounts(t) -> void:
 	t.eq("an unknown mounting keeps the guard row", Objectives.choose(CASES["break_guard"].merged({"mount": "plain"}, true)), "break_guard")
 	t.eq("the Dam still points to the water with struggling", Objectives.choose(CASES["ride_sheet"].merged({"struggling": true}, true)), "ride_sheet")
 	t.eq("the Dam still points to the water with staggered", Objectives.choose(CASES["ride_sheet"].merged({"staggered": true}, true)), "ride_sheet")
+	t.eq("a machine's job shows before its Warden wakes", Objectives.choose(CASES["slam_skip"].merged({"engaged": false}, true)), "slam_skip")
+	t.eq("a machine's job holds through a struggle", Objectives.choose(CASES["slam_skip"].merged({"struggling": true}, true)), "slam_skip")
+	t.eq("a job nobody wrote a row for keeps the guard row", Objectives.choose(CASES["break_guard"].merged({"job": "dance"}, true)), "break_guard")
 	t.eq("the flume's stagger keeps the line fight's row", Objectives.choose(CASES["line_fight"].merged({"staggered": true}, true)), "line_fight")
 	t.eq("the flume's struggle still says to grow", Objectives.choose(CASES["line_fight"].merged({"struggling": true}, true)), "grow_return")
 	t.eq("and a stagger beats the struggle there too", Objectives.choose(CASES["line_fight"].merged({"struggling": true, "staggered": true}, true)), "line_fight")
@@ -357,6 +378,35 @@ func _feed(tally, seconds: float, gap := 1.0) -> void:
 		tally.step(DT)
 		until_gain -= DT
 		elapsed += DT
+
+
+func _stuck_line(t) -> void:
+	for hz in [60, 90, 120]:
+		var line := Objectives.StuckLine.new()
+		var up := 0.0
+		for i in hz * 20:
+			line.step(1.0 / hz, true, false)
+			up += 1.0 / hz if line.saying else 0.0
+		t.near("the stuck line is up once, for its seconds, at %d Hz" % hz, up, Objectives.StuckLine.SECONDS, 1.5 / hz)
+	var line := Objectives.StuckLine.new()
+	line.step(DT, true, true)
+	t.eq("never while a mark is on the ground", line.saying, false)
+	line.step(DT, true, false)
+	t.eq("it comes when the mark is gone", line.saying, true)
+	line.step(DT, true, true)
+	t.eq("and leaves with the next mark", line.saying, false)
+	line.step(DT, true, false)
+	t.eq("cut off before it could be read, it comes back", line.saying, true)
+	for i in ceili(Objectives.StuckLine.READ_SECONDS / DT) + 1:
+		line.step(DT, true, false)
+	line.step(DT, true, true)
+	line.step(DT, true, false)
+	t.eq("once read, not again in this fight", line.saying, false)
+	line.begin()
+	line.step(DT, true, false)
+	t.eq("a new fight may say it again", line.saying, true)
+	line.step(DT, false, false)
+	t.eq("a player who gets on has no line", line.saying, false)
 
 
 func _struggle(t) -> void:
@@ -415,33 +465,3 @@ func _struggle(t) -> void:
 	t.eq("seconds with no gain at all never count", [tally.struggling, tally.tally], [false, 0.0])
 	tally.begin()
 	t.eq("a retry clears a standing struggle", tally.struggling, false)
-
-
-# The detour row (Objectives.detour_shown): it stands under "Find the Warden" and nothing else, so
-# it is up on the road from the drop and gone once the Warden is engaged, a lock holds or a side
-# site has the row. The cage's row is its own prompt, capitalised, within the plate's word cap.
-func _detour(t) -> void:
-	var under := []
-	for id in CASES:
-		if Objectives.detour_shown(Objectives.choose(CASES[id])):
-			under.append(id)
-	t.eq("the detour row stands only under the road to the Warden", under, ["find_warden"])
-	var road: Dictionary = CASES["find_warden"]
-	for key in ["engaged", "yard_locked", "site_at_hand"]:
-		var reading := road.duplicate()
-		reading[key] = true
-		t.eq("the detour row goes once %s" % key, Objectives.detour_shown(Objectives.choose(reading)), false)
-	t.eq("the cage's row is its prompt, capitalised", Objectives.cage_words("free the runner"), "Free the runner")
-	t.eq("a cage with no prompt is the caged pilot", Objectives.cage_words(""), Objectives.CAGE_WORDS)
-	t.eq("a prompt over the word cap falls back", Objectives.cage_words("free the one runner in the cage"), Objectives.CAGE_WORDS)
-	t.eq("the fallback fits the plate", Objectives.CAGE_WORDS.split(" ").size() <= Objectives.MAX_WORDS, true)
-	var site_a := Node3D.new()
-	site_a.set_script(preload("res://src/world/activities.gd").Site)
-	site_a.id = "cracked_cache"
-	site_a.done = false
-	t.eq("uncracked named cache rejects another cache's done event", Objectives.detour_site_matches(site_a, "cracked_cache", true), false)
-	site_a.done = true
-	t.eq("cracked named cache matches its own done event", Objectives.detour_site_matches(site_a, "cracked_cache", true), true)
-	t.eq("already-ticked named cache rejects a duplicate done event", Objectives.detour_site_matches(site_a, "cracked_cache", true, site_a), false)
-	t.eq("different id never matches", Objectives.detour_site_matches(site_a, "enemy_camp", true), false)
-	site_a.free()

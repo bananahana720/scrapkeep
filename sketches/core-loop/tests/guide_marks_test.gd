@@ -2,10 +2,10 @@ extends SceneTree
 
 # Regression guard for diegetic guide marks across all six shipped parks:
 # - Every landing mark and mouth mark conforms tightly to ground (<= MAX_FLOAT_M above terrain).
-# - Every flight mote stream fades completely before reaching the camera lens (near_fade_end >= MIN_CAM_CLEAR_M).
+# - Nothing of a launcher's guide hangs in the air: it is paint on the ground.
 # - World looks differentiate all three worlds cleanly from data rows (no map-name switches).
-# - Planted faults (floating +0.35 m landing mark, zero near_fade_end) fail the exact same checks.
-# - Motion freezes under MotionPrefs.reduced_motion and stays inside FlashGuard.
+# - Planted faults (floating +0.35 m landing mark, a mote hung at 20 m) fail the exact same checks.
+# - Lamp chases freeze under MotionPrefs.reduced_motion and stay inside FlashGuard.
 
 const T := preload("res://tests/support/t.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
@@ -16,7 +16,6 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const PARK_IDS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 const MAX_FLOAT_M := 0.14
-const MIN_CAM_CLEAR_M := 8.0
 
 var t := T.new("guide_marks_test")
 
@@ -36,12 +35,17 @@ static func _max_lift_above(mesh: ArrayMesh, ground_fn: Callable) -> float:
 	return worst
 
 
-static func _near_fade_ok(mat: ShaderMaterial) -> bool:
-	if mat == null:
-		return false
-	var start_m := float(mat.get_shader_parameter("near_fade_start"))
-	var end_m := float(mat.get_shader_parameter("near_fade_end"))
-	return end_m >= MIN_CAM_CLEAR_M and start_m > end_m
+# The meshes of a guide whose lowest point is above the ground under them.
+func _hanging(guide: Node3D, ground_fn: Callable) -> Array[String]:
+	var out: Array[String] = []
+	var parts: Array = guide.find_children("*", "GeometryInstance3D", true, false)
+	for part: GeometryInstance3D in parts:
+		var box: AABB = part.global_transform * part.get_aabb()
+		var foot := box.get_center()
+		var under: float = float((ground_fn.call(foot.x, foot.z, 0.0) as Vector3).y)
+		if box.position.y - under > box.size.y * 0.5 + MAX_FLOAT_M:
+			out.append("%s %.1f m up" % [part.name, box.position.y - under])
+	return out
 
 
 func _initialize() -> void:
@@ -61,7 +65,7 @@ func _run() -> void:
 		marks.setup(slope, world_id)
 		var map := ParkMap.new("res://src/world/park/%s.json" % park_id)
 		var max_lift := 0.0
-		var bad_near := []
+		var hung: Array[String] = []
 		for spec: Dictionary in map.contraptions:
 			var kind := String(spec.get("kind", ""))
 			if kind == "launcher":
@@ -77,12 +81,7 @@ func _run() -> void:
 				var mmark := node.get_node_or_null(String(spec["id"]) + "_MouthMark") as MeshInstance3D
 				max_lift = maxf(max_lift, _max_lift_above(land.mesh as ArrayMesh, slope))
 				max_lift = maxf(max_lift, _max_lift_above(mmark.mesh as ArrayMesh, slope))
-				var mote_mmi := node.get_node_or_null("FlightMoteStream") as MultiMeshInstance3D
-				if mote_mmi == null or not _near_fade_ok(mote_mmi.material_override as ShaderMaterial):
-					bad_near.append(String(spec["id"]))
-				var debris_mmi := node.get_node_or_null("FlightDebrisStream") as MultiMeshInstance3D
-				if debris_mmi == null or not _near_fade_ok(debris_mmi.material_override as ShaderMaterial):
-					bad_near.append(String(spec["id"]) + "_debris")
+				hung.append_array(_hanging(node, slope))
 			elif kind == "cable":
 				var node := marks.cable(String(spec["id"]), spec["from"], spec["to"], spec)
 				if node != null:
@@ -92,27 +91,14 @@ func _run() -> void:
 						node.get_node_or_null("CableWorkLamps") != null and node.get_node_or_null("CableArrivalFitting") != null)
 		t.check("%s landing/mouth marks conform to sloped terrain (<= %.2f m)" % [park_id, MAX_FLOAT_M],
 			max_lift <= MAX_FLOAT_M, "max_lift=%.3f m" % max_lift)
-		t.check("%s flight motes fade completely before camera lens (>= %.1f m)" % [park_id, MIN_CAM_CLEAR_M],
-			bad_near.is_empty(), str(bad_near))
+		t.eq("%s nothing of a launch guide hangs in the air" % park_id, hung, [] as Array[String])
 	t.check("all six parks build launchers and cables with marks", built_count > 0 and total_launchers > 0 and total_cables > 0,
 		"%d marks (%d launchers, %d cables)" % [built_count, total_launchers, total_cables])
 
-	# Distinct per-world looks from data table + greyscale sky contrast for wind-carried solid debris.
-	var looks := [GuideMarks.WORLD_LOOKS[1]["mote_tint"], GuideMarks.WORLD_LOOKS[2]["mote_tint"], GuideMarks.WORLD_LOOKS[3]["mote_tint"]]
-	t.check("three distinct world mote looks configured in data",
+	# Distinct per-world paint, from the data table.
+	var looks := [GuideMarks.WORLD_LOOKS[1]["chalk"], GuideMarks.WORLD_LOOKS[2]["chalk"], GuideMarks.WORLD_LOOKS[3]["chalk"]]
+	t.check("three distinct world paints configured in data",
 		looks[0] != looks[1] and looks[1] != looks[2] and looks[0] != looks[2], str(looks))
-	for w_id in [1, 2, 3]:
-		var c := GuideMarks.debris_sky_contrast(w_id)
-		t.check("world %d solid debris meets greyscale sky contrast (>= %.2f)" % [w_id, GuideMarks.MIN_SKY_CONTRAST],
-			c >= GuideMarks.MIN_SKY_CONTRAST, "contrast=%.3f" % c)
-	# Planted fault: pale white strip over pale white cloud fails the greyscale contrast rule.
-	for w_id in [1, 2, 3]:
-		var longest := GuideMarks.debris_max_m(w_id)
-		t.check("world %d arc debris is no bigger than a leaf (<= %.2f m)" % [w_id, GuideMarks.MAX_DEBRIS_M],
-			longest <= GuideMarks.MAX_DEBRIS_M, "longest=%.3f m" % longest)
-	var bad_c := GuideMarks.color_contrast(Color("f5f7f9"), Color("eef2f6"))
-	t.check("planted: white debris on white cloud fails greyscale contrast check",
-		bad_c < GuideMarks.MIN_SKY_CONTRAST, "contrast=%.3f" % bad_c)
 	# Forged steel shackle geometry is smooth (high segment count) and uses the enamel shader.
 	var shackle := GuideMarks.shackle_mesh()
 	var s_verts: int = (shackle.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
@@ -130,11 +116,15 @@ func _run() -> void:
 	st.commit(planted_float)
 	t.check("planted: +0.35 m floating landing mark fails terrain conformance",
 		_max_lift_above(planted_float, slope) > MAX_FLOAT_M)
-	var bad_mat := ShaderMaterial.new()
-	bad_mat.set_shader_parameter("near_fade_start", 4.0)
-	bad_mat.set_shader_parameter("near_fade_end", 0.0)
-	t.check("planted: mote shader with near_fade_end=0 fails camera clearance check",
-		not _near_fade_ok(bad_mat))
+	var mote := MeshInstance3D.new()
+	mote.name = "Mote"
+	mote.mesh = BoxMesh.new()
+	var holder := Node3D.new()
+	holder.add_child(mote)
+	root.add_child(holder)
+	mote.position = Vector3(0.0, 20.0, 0.0)
+	t.check("planted: a mote hung 20 m up counts as hanging", _hanging(holder, slope).size() == 1)
+	holder.free()
 
 	# Elevated deck/platform target stays seated on the authored deck instead of sinking to the pit floor.
 	var deck_target := _sloped_ground(10.0, 10.0, 8.0)
@@ -146,16 +136,17 @@ func _run() -> void:
 	t.check("elevated platform target seats cleanly on deck surface", deck_err <= 0.02, "max_err=%.3f m" % deck_err)
 	deck_mark.free()
 
-	# Reduced motion freezes mote drift; normal motion advances nearby stream motes.
-	var near_pos: Vector3 = marks.mote_positions(0)[0]
+	# Reduced motion stills the cable lamps' chase; without it they run.
+	var lamps := marks.cable("chase", Vector3(0, 20, 0), Vector3(60, 20, 0))
+	var chase := (lamps.get_node("CableWorkLamps") as MultiMeshInstance3D).material_override as ShaderMaterial
 	var prev_rm: bool = MotionPrefs.reduced_motion
 	MotionPrefs.reduced_motion = true
-	var p0 := marks.pulse_phase(0)
-	marks.update(near_pos, null, 0.5)
-	t.check("reduced_motion freezes guide mark motion", is_equal_approx(marks.pulse_phase(0), p0))
+	marks.update(Vector3.ZERO, null, 0.5)
+	t.check("reduced_motion stills the cable lamps", is_zero_approx(float(chase.get_shader_parameter("pulse_amp"))))
 	MotionPrefs.reduced_motion = false
-	marks.update(near_pos, null, 0.5)
-	t.check("normal motion advances guide mark motes", not is_equal_approx(marks.pulse_phase(0), p0))
+	marks.update(Vector3.ZERO, null, 0.5)
+	t.check("normal motion runs the cable lamps", float(chase.get_shader_parameter("pulse_amp")) > 0.0
+		and float(chase.get_shader_parameter("run_phase")) > 0.0)
 	MotionPrefs.reduced_motion = prev_rm
 
 	marks.free()

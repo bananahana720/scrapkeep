@@ -10,6 +10,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const T := preload("res://tests/support/t.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 var _t := T.new("stage_locks_test")
 var _facts: Array = []
@@ -27,6 +28,7 @@ func _run() -> void:
 	await _sentry()
 	await _breakaway()
 	await _skipped_when_engaged()
+	await _vent_card()
 	await _off()
 	quit(_t.verdict())
 
@@ -319,11 +321,7 @@ func _breakaway() -> void:
 		game.player.reset_to(game.ctx.terrain.drop_point(c.x, c.z, 1.0))
 		for i in 9:
 			await physics_frame
-		_t.check("a landing alone never takes control", not paused and not game.flow.start_pick_open())
-		game.player.source.hold = {"brake_held": true}
-		for i in 5:
-			await physics_frame
-		_t.check("pulling up to choose opens the three offers", paused and game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
+		_t.check("landing opens the three offers by itself, with no key held", paused and game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
 	_t.check("taking the starter hands the game back", game.flow.take_start_pick(0) and not paused and not game.flow.start_pick_open())
 	game.free()
 	paused = false
@@ -339,7 +337,12 @@ func _skipped_when_engaged() -> void:
 	var flashes := []
 	game.flow.start_card.visibility_changed.connect(func(): flashes.append(game.flow.start_pick_open()))
 	game.ctx.spawner.strike(warden, "ram", 400.0)
-	_t.check("first ram can damage the guard without a crew", warden.posture() > before or warden.staggered())
+	_t.check("a ram without the water starts the fight and takes nothing", warden.chunks_left() == 3 and warden.posture() == before)
+	var guard = warden.posture_model()
+	guard.contact = true
+	game.ctx.spawner.strike(warden, "ram", 400.0)
+	guard.contact = false
+	_t.check("the first ride's ram takes a piece without a crew", warden.chunks_left() == 2)
 	_t.check("the Warden wakes without a yard or a card", game.flow.engaged() and not game.flow.gate.yard_ahead() and not game.flow.start_pick_open())
 	game.player.intent.brake_held = true
 	game.player.state.grounded = true
@@ -348,11 +351,13 @@ func _skipped_when_engaged() -> void:
 	_t.check("a stop in combat cannot open or take the pick", not game.flow.start_pick_open() and not game.flow.take_start_pick(0) and not true in flashes)
 	game.player.intent.brake_held = false
 	game.flow.unseal()
+	game.player.state.grounded = false
 	game.flow.physics_step(1.0 / Engine.physics_ticks_per_second)
-	_t.check("a rolling exit keeps the pick pending", game.flow.pick_on_stop() and not game.flow.start_pick_open())
-	game.player.intent.brake_held = true
+	_t.check("an airborne exit keeps the pick waiting", game.flow.pick_waiting() and not game.flow.start_pick_open())
+	game.player.state.grounded = true
+	game.player.state.velocity = Vector3(12.0, 0.0, 0.0)
 	game.flow.physics_step(1.0 / Engine.physics_ticks_per_second)
-	_t.check("first stop after the fight shows three choices", game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
+	_t.check("rolling on the ground after the fight, the three choices open by themselves", game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
 	_t.check("choose once", game.flow.take_start_pick(0) and not game.flow.take_start_pick(0))
 	game.free()
 	paused = false
@@ -363,6 +368,70 @@ func _skipped_when_engaged() -> void:
 	_t.check("a rung-holder's start pick (and tier) comes at the drop", game.flow.gate.yard_ahead() and not game.flow.start_pick_waits() and not game.flow.start_pick_at_yard())
 	game.free()
 	await process_frame
+
+
+# The vent's card never opens over a Warden, and once per visit rather than on every pass at speed.
+func _vent_card() -> void:
+	var game = await _game()
+	game.bot_driven = false
+	var shop = game.workshop()
+	shop.armed = true
+	var panel = shop.station_prompt
+	var beacon: Vector3 = game.flow.beacon.global_position
+	var by_vent := func(speed: float):
+		game.player.reset_to(beacon + Vector3.UP, Vector3(speed, 0.0, 0.0))
+	var away: Vector3 = beacon + Vector3(game.flow.beacon.radius + 40.0, 6.0, 0.0)
+	var look := func(speed: float) -> bool:
+		by_vent.call(speed)
+		game.ctx.screen_busy.drop_all()
+		for i in 3:
+			await physics_frame
+		await process_frame
+		return panel.visible
+	ClearScreen.now(game)
+	game.run.hp = game.run.max_hp * 0.5
+	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
+	var fought: bool = await look.call(0.0)
+	_t.check("the vent sells nothing and shows no card while the Warden is awake", game.flow.engaged() and not game.build.economy.can_repair() and not fought,
+		"engaged %s, can repair %s, card %s" % [game.flow.engaged(), game.build.economy.can_repair(), fought])
+	game.flow.unseal()
+	# The exit gates stand by this beacon; without them the card at the vent is the vent's own.
+	game.build.gates.close()
+	# The pick that waited for the fight opens now; take it, so nothing else holds the screen.
+	for i in 30:
+		if game.flow.start_pick_open():
+			break
+		await physics_frame
+	game.flow.take_start_pick(0)
+	_t.check("the waiting pick was taken", not paused and not game.flow.start_pick_open())
+	var first: bool = await look.call(12.0)
+	var stays: bool = await look.call(12.0)
+	game.player.reset_to(away)
+	# Frames, not physics steps: a slow machine runs several steps in one, and the workshop must see
+	# the ball gone.
+	for i in 3:
+		await process_frame
+		game.player.reset_to(away)
+	var passing: bool = await look.call(12.0)
+	var stopped: bool = await look.call(0.0)
+	_t.check("after it, the vent card opens once, stays while there, and returns only to a ball that stops",
+		first and stays and not passing and stopped, "first %s, still there %s, passing again %s, stopped %s" % [first, stays, passing, stopped])
+	# The same as a player has it: nothing is cleared off the screen by hand, and the ball stays at the vent.
+	var hz := Engine.physics_ticks_per_second
+	var rode := 0
+	var held := 0
+	var shut := 0
+	for i in 4 * hz:
+		by_vent.call(0.0)
+		await physics_frame
+		if i >= 2 * hz:
+			rode += int(game.flow.ride_carrying())
+			held += int(game.ctx.screen_busy.held_back())
+			shut += int(not panel.visible)
+	_t.check("a ball at the vent is no ride and nothing big is still falling, so its card stays up",
+		rode == 0 and held == 0 and shut == 0, "of %d ticks: riding %d, held back %d, card down %d" % [2 * hz, rode, held, shut])
+	game.free()
+	paused = false
 
 
 func _off() -> void:

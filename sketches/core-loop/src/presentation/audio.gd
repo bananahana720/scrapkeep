@@ -261,6 +261,8 @@ var _voices := {}
 var _sfx_budget := SfxBudget.new()
 var _melody_lease := MelodyLease.new()
 var music_dsp := MusicDsp.new()
+# How far a tube shuts the ball in, 0 to 1 (tube_sound.gd).
+var closed_in := 0.0
 var _boss_arena_track := ""
 var _last_start := {}
 var clock := 0.0
@@ -449,6 +451,8 @@ func setup(ctx_ref) -> void:
 	_make_overlay()
 	_configure_voice_from_args()
 	_connect_all(ctx.events)
+	if ctx.get("deep_beat") != null:
+		ctx.deep_beat.next_beat = next_beat
 	_wire_rail()
 	ace_manifest = MusicRows.resolve(title_now())["ace_manifest"]
 	_ace_row_manifest = ace_manifest
@@ -993,6 +997,7 @@ func _dsp_state() -> Dictionary:
 		"focus": clock < _focus_until,
 		"slowed": _slowed,
 		"low_hull": low_hull,
+		"closed": closed_in,
 		"build_tension": tension,
 	}
 
@@ -4285,7 +4290,10 @@ func _on_flow_changed(state: String) -> void:
 		_last_run_won = false
 		_title_visits += 1
 		title_theme("A")
+		set_weather("")
 	_flow_state = state
+	if engine != null:
+		engine.landmark_hum_held = state in ["boss", "victory"]
 	if state != "title" and radio_hold == "":
 		_release_spin()
 	if state in MENU_STATES:
@@ -4304,6 +4312,15 @@ func mix_state() -> String:
 	_combat = MixRows.combat_after(_combat, _pressure)
 	var lounge := engine != null and engine.lounge
 	return MixRows.resolve(_flow_state, camp_open, engine.track if engine != null else "level", _boss_phase, lounge, _combat, _last_run_won)
+
+
+# Builds a bed on a worker, so that it can start at once later.
+func prepare_weather(sound_id: String) -> void:
+	_queue_weather_bake(sound_id)
+
+
+func weather_bed() -> String:
+	return _weather_bed_id
 
 
 func set_weather(sound_id: String) -> void:
@@ -4823,6 +4840,10 @@ func _set_boss_phase_section(phase: int) -> void:
 
 func _trigger_boss_phase(phase: int) -> void:
 	_set_boss_phase_section(phase)
+	if phase == Worlds.boss_quiet_phase(engine.track if engine.track in MusicEngine.BOSS_TRACKS else _active_boss_track()):
+		_phase_music_done = maxi(_phase_music_done, phase)
+		band_walks_out()
+		return
 	if engine != null and (MusicRows.phase_rockfall(engine.track) or MusicRows.phase_rockfall(_boss_arena_track)):
 		_duck(0.45, 0.85)
 		play("boss_phase_changed", 2.0, 0.86, "SFX", "rockfall_boom")
@@ -5174,6 +5195,9 @@ func _on_boss_defeated() -> void:
 	_boss_arena_track = ""
 	_boss_phase = 1
 	_phase_music_done = 0
+	if _played_off:
+		_played_off = false
+		return
 	on_beat("boss_defeated", 0.0, true)
 	engine.victory()
 
@@ -5296,6 +5320,19 @@ func next_grid(per_beat: int, from := -1) -> int:
 	var phase := posmod(at - origin, beat)
 	var division := ceili(float(phase * per_beat) / beat)
 	return at - phase + division * beat / per_beat
+
+
+# The next beat of the music at least lead_s away: in how many seconds it is heard, and its place
+# in the stinger lane (-1 while there is no sound). In silence nobody hears a beat to wait for, so
+# it is lead_s itself, always the same.
+func next_beat(lead_s: float) -> Dictionary:
+	if not sound_ready or engine == null:
+		return {"in_s": lead_s, "at": -1}
+	var heard := _heard_sample(engine.clock)
+	var at := heard + ceili(lead_s * Harmony.RATE)
+	if _playing_beat() != 0 and music_heard():
+		at = next_grid(1, at)
+	return {"in_s": float(at - heard) / Harmony.RATE, "at": at}
 
 
 func _bar_len() -> int:
@@ -5787,6 +5824,71 @@ func bar_since_s() -> float:
 	if engine.band_muted and not _on_ace_grid():
 		return INF
 	return float(posmod(_heard_grid_offset(), _bar_len())) / Harmony.RATE
+
+
+# The bar the player hears: {"bar": its seconds, "at": seconds into it}, or empty when no music is heard.
+func heard_bar() -> Dictionary:
+	var at := bar_since_s()
+	return {} if at == INF else {"bar": float(_bar_len()) / Harmony.RATE, "at": at}
+
+
+# A band that has walked out or played its boss off still counts its bars, but nobody hears it.
+func music_heard() -> bool:
+	return bar_since_s() != INF and (not _on_ace_grid() or ace.is_heard())
+
+
+# Books an unpitched sound `ahead` seconds from now, on the nearest beat of whatever music is heard.
+func book_on_beat(sound: String, ahead: float, db := 0.0) -> int:
+	if not sound_ready or engine == null:
+		return -1
+	var at := _heard_sample(engine.clock) + roundi(ahead * Harmony.RATE)
+	if bar_since_s() != INF:
+		var beat := grid_unit(1)
+		var origin: int = ace.origin_at(at) if _on_ace_grid() else engine.synth_next_bar()
+		at = origin + roundi(float(at - origin) / beat) * beat
+	at = maxi(at, engine.clock)
+	engine.schedule_stinger_at(sound, at, db, true)
+	return at
+
+
+const PLAY_OFF_LEAD_S := 0.9
+const PLAY_OFF: Array[Dictionary] = [{"drums": 0.0}, {"drums": 0.0, "bass": 0.0}, {"drums": 0.0, "bass": 0.0, "other": 0.4},
+	{"drums": 0.0, "bass": 0.0, "other": 0.0}]
+
+var _played_off := false
+
+
+# The band leaves a bar at a time: the drums, then the bass, then the rest over two bars. Nothing is cut short.
+func band_walks_out() -> void:
+	if not ace_playing():
+		return
+	var bar := _bar_len()
+	var at := engine.next_bar()
+	ace.trim_at(at, {"drums": 0.0}, bar / 8)
+	ace.trim_at(at + bar, {"drums": 0.0, "bass": 0.0}, bar / 2)
+	ace.trim_at(at + 2 * bar, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 2 * bar)
+	_log_cue(["boss_phase_music", "walks_out", "bar", at, 1.0])
+
+
+# A band that had walked out plays its boss off: it is back at once, and on each of the next half bars a part of it
+# stops, the last of it on the last one. Returns when each stop is heard, in seconds from now; nothing without a band.
+func band_plays_off() -> Array[float]:
+	var stops: Array[float] = []
+	if not ace_playing() or radio_hold != "":
+		return stops
+	var half := _bar_len() / 2
+	var heard := _heard_sample(engine.clock)
+	var at := engine.next_bar() - 2 * half
+	while at < maxi(heard + roundi(PLAY_OFF_LEAD_S * Harmony.RATE), engine.clock + grid_unit(1)):
+		at += half
+	ace.invalidate_trims(grid_unit(4))
+	for left: Dictionary in PLAY_OFF:
+		ace.trim_at(at, left, grid_unit(2))
+		stops.append(float(at - heard) / Harmony.RATE)
+		at += half
+	_played_off = true
+	_log_cue(["boss_defeated", "plays_off", "bar", at - half, 1.0])
+	return stops
 
 
 func beat_offset_s() -> float:

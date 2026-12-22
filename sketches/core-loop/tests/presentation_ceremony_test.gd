@@ -51,10 +51,10 @@ var _since := 0
 var _enemy: Node3D
 var _started := ""
 var _revealed := ""
-var _v0 := Vector3.ZERO
-var _s0 := Vector3.ZERO
+var _at0 := Vector3.ZERO
 var _clock_ms := 0.0
 var _card_after := false
+var _armed_on_landing := false
 
 
 func _initialize() -> void:
@@ -101,8 +101,8 @@ func _check_crest() -> void:
 		"the complete crest stays still through reveal")
 	var headroom_ok := true
 	for screen in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
-		var low := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.55), "victor_top": screen * Vector2(0.5, 0.37)}, 1.0)
-		var high := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.25), "victor_top": screen * Vector2(0.5, 0.08)}, 1.0)
+		var low := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.55), "victor_top": screen * Vector2(0.5, 0.37)})
+		var high := CrestCeremony.crown_layout(screen, {"victor": screen * Vector2(0.5, 0.25), "victor_top": screen * Vector2(0.5, 0.08)})
 		var half_h: float = 220.0 * float(low.crown_size) * float(low.scale)
 		headroom_ok = headroom_ok and low.centre.y - half_h >= 20.0 * float(low.scale) and high.centre.y - half_h >= 20.0 * float(high.scale)
 		headroom_ok = headroom_ok and is_equal_approx(low.crown_size, CrestCeremony.CROWN_SCALE) and low.centre.y < low.top.y
@@ -175,7 +175,7 @@ func _check_unlocks() -> void:
 		var card := probe.card_state(probe.find_of(part, "vault"), 0, true)
 		_report("relic mark: " + part, (card.milestone == "relic") == (part != "hot_rivets") and not card.crest,
 			"the jewel is reserved for relics, distinct from the boss trophy")
-	probe.pause_armed = true
+	probe.crest_armed = true
 	var repeat := probe.find_of(BossRules.CREST_PART, "boss")
 	repeat.first = false
 	probe.present(repeat)
@@ -275,11 +275,14 @@ func _physics_process(_delta: float) -> bool:
 			_game.player.source = Intent.Scripted.new()
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
+			# The run's opening story runs on the wall clock and takes the card from a find while it
+			# speaks; this test times cards on its own clock, so the story is put away first.
+			_game.presentation.flourish.stop_all()
 			_ceremony = _game.presentation.ceremony
 			_check_unlocks()
 			_ceremony.set_process(false)
 			_ceremony.now_ms = func() -> int: return int(_clock_ms)
-			_ceremony.pause_armed = true
+			_ceremony.crest_armed = true
 			_ceremony.started.connect(func(part: String): _on_started(part))
 			_ceremony.revealed.connect(func(part: String): _revealed = part)
 			_next("settle")
@@ -287,17 +290,34 @@ func _physics_process(_delta: float) -> bool:
 			if _elapsed() > SETTLE_MS:
 				var ball: Vector3 = _game.player.ball_position()
 				_enemy = _game.ctx.spawner.spawn_enemy("chaser", _game.ctx.terrain.drop_point(ball.x + 6.0, ball.z + 6.0, 1.0))
+				# A boss card is up, so the drop has to wait its turn.
+				_game.ctx.screen_busy.claim("test:card", ScreenBusy.Rank.BOSS)
 				_game.run.add_part("gatling_heart", "vault")
 				_game.ctx.spawner.strike(_enemy, "shell", 1.0)
 				_next("near")
 		"near":
 			if _elapsed() > 900:
-				_report("queued while not calm", _ceremony.queued() == 1 and not _ceremony.active() and not paused and not _ceremony.calm(),
-					"an enemy %.1f m off: queued %d, active %s, paused %s" % [_enemy.global_position.distance_to(_game.player.ball_position()),
-						_ceremony.queued(), _ceremony.active(), paused])
 				_report("no payoff before it lands", _ceremony.payoffs.filter(func(p: Array): return p[0] == "gatling_heart").is_empty()
 						and not _ceremony.armed().has("gatling_heart"),
 					"a strike while the vault find waits: payoffs %s, armed %s" % [_ceremony.payoffs, _ceremony.armed()])
+				_game.ctx.spawner.strike(_enemy, "ram", 9999.0)
+				_game.ctx.screen_busy.done("test:card")
+				_next("landing")
+		"landing":
+			if _ceremony.view.card.get("part", "") == "gatling_heart":
+				_armed_on_landing = _ceremony.armed().has("gatling_heart")
+				var ball: Vector3 = _game.player.ball_position()
+				_enemy = _game.ctx.spawner.spawn_enemy("chaser", _game.ctx.terrain.drop_point(ball.x + 6.0, ball.z + 6.0, 1.0))
+				_ceremony.present(_ceremony.find_of(BossRules.CREST_PART, "boss"))
+				_next("fighting")
+			elif _elapsed() > 8000:
+				_report("the waiting find takes its turn", false, "gatling_heart never came up once the boss card cleared")
+				return _finish()
+		"fighting":
+			if _elapsed() > 700:
+				_report("queued while not calm", _ceremony.queued() == 1 and not _ceremony.active() and not paused and not _ceremony.calm(),
+					"an enemy %.1f m off: queued %d, active %s, paused %s" % [_enemy.global_position.distance_to(_game.player.ball_position()),
+						_ceremony.queued(), _ceremony.active(), paused])
 				_game.ctx.spawner.strike(_enemy, "ram", 9999.0)
 				_game.run.add_part("tempest_core", "milestone")
 				_game.player.set_velocity_now(Vector3(4.0, 0.0, 3.0))
@@ -306,23 +326,19 @@ func _physics_process(_delta: float) -> bool:
 			if _started != "":
 				_next("build")
 			elif _elapsed() > 8000:
-				_report("pauses when calm", false, "no ceremony began within 8 s of the enemy's death (calm %s)" % _ceremony.calm())
+				_report("begins when calm", false, "no ceremony began within 8 s of the enemy's death (calm %s)" % _ceremony.calm())
 				return _finish()
 		"build":
 			if _elapsed() > 300:
-				var body: RigidBody3D = _game.player.body()
-				_report("paused mid-build", paused and _ceremony.phase() == "build" and body.linear_velocity == _v0,
-					"paused %s, phase %s, velocity %s (held %s)" % [paused, _ceremony.phase(), body.linear_velocity, _v0])
+				var moved: float = _game.player.shown_position().distance_to(_at0)
+				_report("the world runs on behind the trophy", not paused and _ceremony.phase() == "build" and moved > 0.3,
+					"paused %s, phase %s, the ball has rolled %.2f m since it began" % [paused, _ceremony.phase(), moved])
 				Push.key(root, KEY_TAB)
-				_report("skip to the reveal", _ceremony.phase() == "reveal" and _revealed == "gatling_heart" and paused and not _game.notes_held(),
-					"press and release Tab in the build: phase %s, revealed %s, still paused %s" % [_ceremony.phase(), _revealed, paused])
+				_report("skip to the reveal", _ceremony.phase() == "reveal" and _revealed == BossRules.CREST_PART and not paused and not _game.notes_held(),
+					"press and release Tab in the build: phase %s, revealed %s, paused %s" % [_ceremony.phase(), _revealed, paused])
 				Push.pad(root, JOY_BUTTON_BACK)
-				var v1: Vector3 = body.linear_velocity
-				var s1: Vector3 = _game.player.state.velocity
 				_report("closes", not paused and _ceremony.phase() == "out", "press and release Back: paused %s, phase %s" % [paused, _ceremony.phase()])
 				_card_after = true
-				_report("velocity kept", v1 == _v0 and s1 == _s0 and _v0.length() > 0.5,
-					"body %s -> %s, state %s -> %s" % [_v0, v1, _s0, s1])
 				# The HUD's own cards (a note, an achievement) go first, ACH_TOTAL each; one more for a note raised meanwhile.
 				var hud = _game.hud
 				_ahead_ms = int((hud.ach_waiting().size() + hud.tune_waiting().size() + (1 if hud._lore_due or hud._lore_left > 0.0 else 0) + (0 if hud._ach_entry.is_empty() else 1) + 1) * Hud.ACH_TOTAL * 1000.0)
@@ -332,20 +348,19 @@ func _physics_process(_delta: float) -> bool:
 			# frame (its life is short) and failed at the bound.
 			if _card_after:
 				var shown: Dictionary = _ceremony.view.card
-				var back: bool = shown.get("part", "") == "tempest_core" and not shown.get("ceremony", true)
+				var back: bool = shown.get("part", "") == "gatling_heart" and not shown.get("ceremony", true)
 				if back or _elapsed() > FIND_MS + OUT_MS + _ahead_ms:
 					_card_after = false
 					_report("a card the crate interrupted comes back", back, "after the ceremony the card shows %s (bound %d ms)" % [shown.get("part", "nothing"), FIND_MS + OUT_MS + _ahead_ms])
 			if _elapsed() > FIND_MS + OUT_MS + _ahead_ms and not _card_after:
-				var armed: Array = _ceremony.armed()
 				var ball: Vector3 = _game.player.ball_position()
 				var target: Node3D = _game.ctx.spawner.spawn_enemy("chaser", _game.ctx.terrain.drop_point(ball.x + 5.0, ball.z - 5.0, 1.0))
 				_game.ctx.spawner.strike(target, "shell", 1.0)
 				_game.ctx.spawner.strike(target, "shell", 1.0)
 				var paid: Array = _ceremony.payoffs.filter(func(p: Array): return p[0] == "gatling_heart")
-				_report("payoff once", armed.has("gatling_heart") and paid.size() == 1 and paid[0][1] == "enemy_struck"
+				_report("payoff once", _armed_on_landing and paid.size() == 1 and paid[0][1] == "enemy_struck"
 						and _ceremony.view.flashes.size() >= 1,
-					"armed after landing %s; two strikes paid %s; flashes %d" % [armed, paid, _ceremony.view.flashes.size()])
+					"armed on landing %s; every strike since paid %s; flashes %d" % [_armed_on_landing, paid, _ceremony.view.flashes.size()])
 				_game.ctx.spawner.strike(target, "ram", 9999.0)
 				_next("synergy")
 		"synergy":
@@ -377,13 +392,13 @@ func _physics_process(_delta: float) -> bool:
 				_ceremony.short = true
 				_game.presentation.juice.reset_stops()
 				var before: int = _game.presentation.juice.hit_stop_log.size()
-				_game.run.add_part("tempest_core", "gate")
+				_game.run.add_part("tempest_core", "vault")
 				var last: Array = _ceremony.presented.back()
 				var stops: Array = _game.presentation.juice.hit_stop_log.slice(before).filter(func(s: Array): return s[2] == "reward_rare")
 				var row := EventKinds.reward_row("rare")
 				_report("short is rare", last[1] == "rare" and _ceremony.queued() == 0 and not _ceremony.active() and not paused
 						and stops.size() == 1 and float(stops[0][1]) <= float(row["stop_ms"]) / 1000.0 + 0.0001,
-					"a gate find with short on: tier %s, queued %d, paused %s, stop asked %s" % [last[1], _ceremony.queued(), paused, stops])
+					"a vault find with short on: tier %s, queued %d, paused %s, stop asked %s" % [last[1], _ceremony.queued(), paused, stops])
 				_ceremony.short = false
 				_next("wait")
 		"wait":
@@ -394,14 +409,14 @@ func _physics_process(_delta: float) -> bool:
 			if _elapsed() > 300 and _ceremony._cards.is_empty():
 				var ball: Vector3 = _game.player.ball_position()
 				_enemy = _game.ctx.spawner.spawn_enemy("chaser", _game.ctx.terrain.drop_point(ball.x - 6.0, ball.z + 6.0, 1.0))
-				_game.run.add_part("rime_heart", "cache")
+				_ceremony.present(_ceremony.find_of(BossRules.CREST_PART, "boss"))
 				_ceremony.now_ms = func() -> int: return int(_clock_ms) + 11000
 				_next("demoted")
 		"demoted":
 			if _elapsed() > 200:
 				var last: Array = _ceremony.presented.back()
-				_report("never calm keeps waiting", last[0] == "rime_heart" and last[1] == "ceremony" and _ceremony.queued() == 1
-						and not _ceremony.active() and not paused and _ceremony.view.card.get("part", "") != "rime_heart",
+				_report("never calm keeps waiting", last[0] == BossRules.CREST_PART and last[1] == "ceremony" and _ceremony.queued() == 1
+						and not _ceremony.active() and not paused and _ceremony.view.card.get("part", "") != BossRules.CREST_PART,
 					"11 s with an enemy near: last %s, queued %d, paused %s, card shows %s"
 						% [last, _ceremony.queued(), paused, _ceremony.view.card.get("part", "nothing")])
 				return _finish()
@@ -410,10 +425,9 @@ func _physics_process(_delta: float) -> bool:
 
 func _on_started(part: String) -> void:
 	_started = part
-	_v0 = _game.player.body().linear_velocity
-	_s0 = _game.player.state.velocity
-	_report("pauses when calm", part == "gatling_heart" and paused and _ceremony.queued() == 0,
-		"the enemy gone: began %s, paused %s, queued %d, velocity %s" % [part, paused, _ceremony.queued(), _v0])
+	_at0 = _game.player.shown_position()
+	_report("begins when calm", part == BossRules.CREST_PART and not paused and _ceremony.queued() == 0,
+		"the enemy gone: began %s, paused %s, queued %d" % [part, paused, _ceremony.queued()])
 
 
 func _finish() -> bool:

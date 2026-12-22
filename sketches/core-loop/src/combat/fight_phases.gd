@@ -19,10 +19,6 @@ const BOSS_PREVIEWS := {
 		2: {"id": "preview_cave_in", "shape": "annulus", "form": "radial", "r_in": 0.0, "r_out": 4.0},
 		3: {"id": "preview_bore", "shape": "annulus", "form": "radial", "r_in": 0.0, "r_out": 6.0},
 	},
-	"mind": {
-		2: {"id": "preview_split_lane", "shape": "lane", "form": "lane", "behind": 0.0, "half": 1.6},
-		3: {"id": "preview_rush", "shape": "annulus", "form": "radial", "r_in": 8.0, "r_out": 16.0},
-	},
 }
 
 var fight_id := ""

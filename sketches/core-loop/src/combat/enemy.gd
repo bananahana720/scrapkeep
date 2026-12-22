@@ -182,6 +182,8 @@ const CROWD_HITS := [
 var _hit_profile := SOLO_HIT
 var _flash := 0.0
 var _strike_frames := 0
+# How long the strike's red light still burns after its blow cost the ball something.
+var _strike_held := 0.0
 var _dead := false
 var _material: StandardMaterial3D
 var _base_color := Palette.RUST
@@ -1548,7 +1550,7 @@ func _move_distant(delta: float, horizontal: Vector3) -> void:
 	var next_velocity := Vector3(horizontal.x, velocity.y, horizontal.z)
 	pos.x += next_velocity.x * delta
 	pos.z += next_velocity.z * delta
-	var floor_y: float = terrain.height(pos.x, pos.z) + half_height if terrain != null else pos.y
+	var floor_y: float = _ground_below(pos) + half_height if terrain != null else pos.y
 	if next_velocity.y > 0.0 or pos.y > floor_y + 0.05:
 		next_velocity.y -= GRAVITY * delta
 		pos.y += next_velocity.y * delta
@@ -1661,6 +1663,11 @@ var _rescue_ground := -INF
 var _rescue_terrain_id := 0
 
 
+# In a closed tube the ground is the tube's own wall, not the rock over it.
+func _ground_below(point: Vector3) -> float:
+	return terrain.ground_below(point) if terrain.has_method("ground_below") else terrain.height(point.x, point.z)
+
+
 func _rescue() -> void:
 	if terrain == null:
 		return
@@ -1669,7 +1676,7 @@ func _rescue() -> void:
 	if is_on_floor() and terrain_id == _rescue_terrain_id and cell == _rescue_cell \
 			and global_position.y >= _rescue_ground - FLOOR_RESCUE * 0.5:
 		return
-	var ground: float = terrain.height(global_position.x, global_position.z)
+	var ground: float = _ground_below(global_position)
 	_rescue_terrain_id = terrain_id
 	_rescue_cell = cell
 	_rescue_ground = ground
@@ -1823,7 +1830,15 @@ func _update_flash(delta: float) -> void:
 		sync_shader_instances()
 	if _material == null and _shader_instances.is_empty():
 		return
-	if _strike_frames > 0:
+	if _strike_held > 0.0:
+		_strike_held -= delta
+		_strike_frames = 0
+		if _flash <= 0.0:
+			if _strike_held > 0.0:
+				_show_strike()
+			else:
+				_apply_rest_look()
+	elif _strike_frames > 0:
 		_strike_frames -= 1
 		if _flash <= 0.0:
 			_show_strike()
@@ -1833,6 +1848,13 @@ func _update_flash(delta: float) -> void:
 		_strike_frames = 0
 		if _flash <= 0.0:
 			_apply_rest_look()
+
+
+# Its blow cost the ball something: the red light of the strike stays, so the eye finds who it was.
+func hold_strike_light(seconds: float) -> void:
+	_strike_held = seconds
+	if _flash <= 0.0 and not is_proxy_rendered():
+		_show_strike()
 
 
 func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
@@ -1855,11 +1877,12 @@ func flash_amount() -> float:
 
 
 func strike_flashing() -> bool:
-	return _flash <= 0.0 and (_strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
+	return _flash <= 0.0 and (_strike_held > 0.0 or _strike_frames == STRIKE_DONE or (_strike_frames > 0 and _strike_frames < STRIKE_FRAMES))
 
 
 func _settle_look() -> void:
 	_flash = 0.0
+	_strike_held = 0.0
 	_strike_frames = STRIKE_DONE
 	_update_flash(0.0)
 

@@ -7,6 +7,7 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const FloatFlock := preload("res://src/presentation/float_flock.gd")
 const FreedShow := preload("res://src/presentation/freed_show.gd")
+const PlainShapes := preload("res://src/presentation/plain_shapes.gd")
 
 const LOOK_EVERY_S := 0.15
 const SMASH_MPS := 15.0
@@ -214,7 +215,9 @@ func _block() -> Node3D:
 	var ball := SphereMesh.new()
 	ball.radius = FloatFlock.RADIUS
 	ball.height = FloatFlock.RADIUS * 2.0
-	root.add_child(_piece(ball, COPPER, Vector3.ZERO))
+	var shell := PlainShapes.piece(ball, COPPER, Vector3.ZERO)
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(shell)
 	var arm := Node3D.new()
 	arm.position = Vector3.UP * FloatFlock.RADIUS * 0.6
 	root.add_child(arm)
@@ -222,25 +225,13 @@ func _block() -> Node3D:
 	rod.top_radius = 0.022
 	rod.bottom_radius = 0.022
 	rod.height = ROD_M
-	arm.add_child(_piece(rod, BRASS, Vector3.UP * ROD_M * 0.5))
+	arm.add_child(PlainShapes.piece(rod, BRASS, Vector3.UP * ROD_M * 0.5))
 	var valve := BoxMesh.new()
 	valve.size = Vector3(0.2, 0.09, 0.09)
-	arm.add_child(_piece(valve, BRASS, Vector3.UP * (ROD_M + 0.03)))
+	arm.add_child(PlainShapes.piece(valve, BRASS, Vector3.UP * (ROD_M + 0.03)))
 	var seam := CylinderMesh.new()
 	seam.top_radius = FloatFlock.RADIUS + 0.012
 	seam.bottom_radius = FloatFlock.RADIUS + 0.012
 	seam.height = 0.1
-	root.add_child(_piece(seam, BAND, Vector3.ZERO))
+	root.add_child(PlainShapes.piece(seam, BAND, Vector3.ZERO))
 	return root
-
-
-func _piece(mesh: Mesh, colour: Color, at: Vector3) -> MeshInstance3D:
-	var view := MeshInstance3D.new()
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = colour
-	skin.metallic = 0.25
-	skin.roughness = 0.45
-	view.mesh = mesh
-	view.material_override = skin
-	view.position = at
-	return view

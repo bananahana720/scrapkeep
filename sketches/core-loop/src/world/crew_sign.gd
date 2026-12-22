@@ -1,0 +1,424 @@
+extends Node3D
+
+# A crew's sign: a picture of what waits here, built the way its world's crews build. Steel: the
+# picture in cream enamel on a dark plate that turns on its pipe to face the ball, one caged lamp
+# over it. Boards: a three-sided box of painted
+# planks on a square timber, the shape sawn out, oiled paper behind the cut and a lantern inside. Pennant: the shape sewn on a
+# streaming cloth from a stayed mast, a caged lamp on top. All read from any side.
+# Lamp on: something waits here. Lamp blinking: it is running. Lamp out and the sign hanging by a
+# bolt: done.
+# The post has no collision; a ball that brushes it lays it down.
+
+const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Pennant := preload("res://assets/shaders/crew_pennant.gdshader")
+
+enum {WAITING, RUNNING, DONE}
+
+# Wide enough that the picture is told apart from 90 m, before the road has gone past it.
+const WIDTH_M := 3.2
+const CENTRE_M := 6.6
+# Smaller than this it is a stake beside a pickup, seen from close by on every side.
+const FACING_M := 1.5
+const BACKING := 1.3
+const ENAMEL := Color("20272a")
+const TURN_SHARE := 0.06
+const BLINK_HZ := 0.8
+# Swung about its one remaining bolt until the shape's middle hangs under it.
+const HANG_RAD := 0.95
+const BOLT := 0.36
+const FALL_SECONDS := 0.8
+const FALL_RAD := 1.5
+const KNOCK_M := Tuning.RADIUS + SignMeshes.PIPE_RADIUS_M + 0.1
+const LAMP_COLOR := Palette.LEDGER_CREAM
+const LAMP_ENERGY := 2.2
+# The lit paper in the boards is far wider than a bulb, so it burns lower or the shape blooms away.
+const LANTERN_ENERGY := 0.7
+const PENNANT_HANG_RAD := -1.35
+const TIMBER := Color("6e4c32")
+const CLOTH := Color("4a4238")
+
+var state := WAITING
+var shape := "disc"
+var style := "steel"
+var fallen := false
+
+var _width := WIDTH_M
+var _centre := CENTRE_M
+var _lean: Node3D
+var _post: MeshInstance3D
+var _head: Node3D
+var _hinge: Node3D
+var _plates: Node3D
+var _lamp: MeshInstance3D
+var _bulb: StandardMaterial3D
+var _glow := LAMP_COLOR
+var _flag: Node3D
+var _fall := 0.0
+var _fall_axis := Vector3.RIGHT
+var _blink := 0.0
+var _wind := Vector3.RIGHT
+var _spar: Node3D
+var _stays: Array[Node3D] = []
+var _collar: Node3D
+
+
+# `how` is the world's row: its "sign" names the build, its "wind" turns a pennant.
+static func make(glyph: String, tint: Color, width := WIDTH_M, centre := CENTRE_M, how := {}) -> Node3D:
+	var made := new()
+	made.shape = glyph
+	made.style = String(how.get("sign", "steel"))
+	made._wind = how.get("wind", Vector3.RIGHT)
+	made._width = width
+	made._build(tint)
+	made.set_height(centre)
+	return made
+
+
+# The mesh that carries the shape, for a sign of that style and width.
+static func face(glyph: String, width: float, how: String) -> ArrayMesh:
+	match how:
+		"boards":
+			return SignMeshes.board(glyph, width)
+		"pennant":
+			return SignMeshes.plate(glyph, width * 0.85)
+	return SignMeshes.plate(glyph, width)
+
+
+func _build(tint: Color) -> void:
+	_lean = Node3D.new()
+	_lean.name = "Lean"
+	add_child(_lean)
+	_post = _timber() if style == "boards" else post_piece(1.0)
+	_post.name = "Post"
+	_lean.add_child(_post)
+	_head = Node3D.new()
+	_head.name = "Head"
+	_lean.add_child(_head)
+	_hinge = Node3D.new()
+	_hinge.name = "Hinge"
+	_hinge.position = Vector3(0.0, _width * 0.45, 0.0) if style == "pennant" else Vector3(BOLT, BOLT, 0.0) * _width
+	_head.add_child(_hinge)
+	_bulb = StandardMaterial3D.new()
+	if style == "boards":
+		_glow = tint.lerp(LAMP_COLOR, 0.3)
+	_bulb.emission_enabled = true
+	_bulb.emission = _glow
+	match style:
+		"boards":
+			_plates = _lantern_box(tint)
+		"pennant":
+			_plates = _pennant(tint)
+			_rig_mast()
+		_:
+			_plates = _enamel(tint) if _width > FACING_M else _plate_pair("Plate", shape, tint, _width)
+			_weld()
+	_plates.position = -_hinge.position
+	_hinge.add_child(_plates)
+	if style != "boards":
+		_cage_lamp()
+	_light(true)
+	set_process(false)
+
+
+func _ready() -> void:
+	if style == "pennant":
+		global_rotation = Vector3(0.0, atan2(-_wind.z, _wind.x), 0.0)
+
+
+func _cage_lamp() -> void:
+	var lamp_size := _width * 0.13
+	var cage := _part("Cage", SignMeshes.cage(lamp_size), _iron())
+	cage.position.y = _width * 0.5 * (BACKING if _turns() else 1.0) + lamp_size * 1.4
+	_head.add_child(cage)
+	_lamp = _part("Lamp", SignMeshes.bulb(lamp_size), _bulb)
+	_lamp.position.y = cage.position.y
+	_head.add_child(_lamp)
+
+
+# The picture on both faces of one dark plate with a cream edge.
+func _enamel(tint: Color) -> Node3D:
+	var plate := Node3D.new()
+	plate.name = "Plate"
+	var paint := _cut_away(PropMeshes.weathered_material(tint, 0.6, 0.0))
+	var mesh := face(shape, _width, style)
+	for turn in 2:
+		var view := _part("Sheet%d" % turn, mesh, paint)
+		view.basis = Basis(Vector3.UP, turn * PI)
+		view.position.z = 0.045 - turn * 0.09
+		plate.add_child(view)
+	var side := _width * BACKING
+	plate.add_child(_part("Edge", PropMeshes.cached_mesh("crew_sign_edge:%.2f" % side, _backing_mesh.bind(side + 0.2, 0.05)), paint))
+	plate.add_child(_part("Backing", PropMeshes.cached_mesh("crew_sign_backing:%.2f" % side, _backing_mesh.bind(side, 0.09)),
+			_cut_away(PropMeshes.weathered_material(ENAMEL, 0.5, 0.1))))
+	return plate
+
+
+# Rust bleeds where the plates are welded to the pipe, and at the pipe's foot.
+func _weld() -> void:
+	var rust := _cut_away(PropMeshes.weathered_material(Palette.RUST, 0.9, 0.25))
+	var mesh := PropMeshes.cached_mesh("crew_sign_collar", _collar_mesh)
+	_collar = _part("Collar", mesh, rust)
+	_head.add_child(_collar)
+	_collar.position.y = -_width * 0.5 * (BACKING if _turns() else 1.0)
+	_lean.add_child(_part("Foot", mesh, rust))
+
+
+# Three planked faces, the shape sawn out of each, around one lantern. It reads from every side.
+func _lantern_box(tint: Color) -> Node3D:
+	var box := Node3D.new()
+	box.name = "Plate"
+	var side := _width * SignMeshes.BOARD_MARGIN
+	var inset := side / (2.0 * sqrt(3.0))
+	# Old paint, dark enough that the lit cut stands out of it.
+	var paint := _cut_away(PropMeshes.weathered_material(ENAMEL, 0.85, 0.0, 0.0, "", false))
+	var mesh := face(shape, _width, style)
+	for turn in 3:
+		var view := _part("Sheet%d" % turn, mesh, paint)
+		view.basis = Basis(Vector3.UP, turn * TAU / 3.0)
+		view.position = view.basis.z * inset
+		box.add_child(view)
+	var wood := _cut_away(PropMeshes.weathered_material(TIMBER, 0.9, 0.0, 0.0, "", false))
+	var lid := PropMeshes.cached_mesh("crew_sign_lid:%.2f" % side, _lid_mesh.bind(side))
+	for end: float in [-0.5, 0.5]:
+		var cap := _part("Lid", lid, wood)
+		cap.position.y = end * side
+		box.add_child(cap)
+	_lamp = _part("Lamp", PropMeshes.cached_mesh("crew_sign_screens:%s:%.2f" % [shape, _width], _screens_mesh.bind(shape, _width)), _bulb)
+	box.add_child(_lamp)
+	for turn in 2:
+		var wedge := _part("Wedge%d" % turn, PropMeshes.cached_mesh("crew_sign_wedge", _wedge_mesh), wood)
+		wedge.basis = Basis(Vector3.UP, turn * PI) * Basis(Vector3.BACK, -0.5)
+		wedge.position = Basis(Vector3.UP, turn * PI) * Vector3(0.24, 0.12, 0.0)
+		_lean.add_child(wedge)
+	return box
+
+
+func _pennant(tint: Color) -> Node3D:
+	var flag_cloth := Node3D.new()
+	flag_cloth.name = "Plate"
+	var length := _width * 1.65
+	var along := SignMeshes.PIPE_RADIUS_M + _width * 0.47
+	var emblem := _part("Sheet0", face(shape, _width, style), _stirring(tint, along, length))
+	emblem.position.x = along
+	flag_cloth.add_child(emblem)
+	var cloth := _part("Cloth", SignMeshes.cloth(length, _width * 0.95), _stirring(CLOTH, SignMeshes.PIPE_RADIUS_M, length))
+	cloth.position.x = SignMeshes.PIPE_RADIUS_M
+	flag_cloth.add_child(cloth)
+	return flag_cloth
+
+
+func _stirring(tint: Color, along: float, length: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = Pennant
+	mat.set_shader_parameter("paint", tint)
+	mat.set_shader_parameter("along_m", along)
+	mat.set_shader_parameter("length_m", length)
+	mat.set_shader_parameter("stir", 0.33 if MotionPrefs.reduced_motion else 1.0)
+	return mat
+
+
+# The spar at the head of the hoist, and two stays to the ground upwind of the cloth.
+func _rig_mast() -> void:
+	_spar = post_piece(1.0)
+	_spar.name = "Spar"
+	_spar.basis = Basis(Vector3.BACK, -PI * 0.5).scaled_local(Vector3(0.6, _width * 0.55, 0.6))
+	_lean.add_child(_spar)
+	for turn in 2:
+		var stay := post_piece(1.0)
+		stay.name = "Stay%d" % turn
+		_lean.add_child(stay)
+		_stays.append(stay)
+
+
+# A length of the sign's own pipe, centred on its middle, for whatever else must stand or be strapped.
+static func post_piece(length: float) -> MeshInstance3D:
+	var view := _part("Pipe", SignMeshes.pipe(), _cut_away(_iron()))
+	view.scale.y = length
+	return view
+
+
+func set_height(centre: float) -> void:
+	_centre = centre
+	_head.position.y = centre
+	var top := centre + _width * 0.5
+	match style:
+		"boards":
+			top = centre - _width * SignMeshes.BOARD_MARGIN * 0.5
+		"pennant":
+			top = centre + _width * 0.45 + 0.4
+			_spar.position = Vector3(_width * 0.27, centre + _width * 0.45 + 0.06, 0.0)
+			for turn in _stays.size():
+				var foot := Vector3(-top * 0.3, 0.0, (turn * 2 - 1) * top * 0.22)
+				var run := Vector3.UP * top - foot
+				_stays[turn].basis = Basis(Quaternion(Vector3.UP, run.normalized())).scaled_local(Vector3(0.22, run.length(), 0.22))
+				_stays[turn].position = foot + run * 0.5
+	_post.position.y = top * 0.5
+	_post.scale.y = top
+
+
+func top_height() -> float:
+	return _centre + _width * 0.5 * (BACKING if _turns() else 1.0) + _width * 0.3
+
+
+func set_state(next: int) -> void:
+	if next == state:
+		return
+	state = next
+	_blink = 0.0
+	_light(state != DONE)
+	_hinge.rotation.z = (PENNANT_HANG_RAD if style == "pennant" else HANG_RAD) if state == DONE else 0.0
+	set_process(state == RUNNING or (fallen and _fall < FALL_SECONDS))
+
+
+# A second, smaller plate lower on the post: the phase a running site is in.
+func flag(glyph: String, tint := Color.WHITE) -> void:
+	if _flag != null:
+		_flag.free()
+		_flag = null
+	if glyph == "":
+		return
+	_flag = _plate_pair("Flag", glyph, tint, _width * 0.5)
+	_flag.position.y = _centre * 0.45
+	_lean.add_child(_flag)
+
+
+func lamp_lit() -> bool:
+	return state != DONE
+
+
+func _turns() -> bool:
+	return style == "steel" and _width > FACING_M
+
+
+# The plate comes round to whoever is rolling up, and stops turning when the place is done.
+func turn_to(ball: Vector3) -> void:
+	if not _turns() or fallen or state == DONE or not is_inside_tree():
+		return
+	var way := ball - global_position
+	if Vector2(way.x, way.z).length_squared() < 16.0:
+		return
+	_head.global_rotation.y = lerp_angle(_head.global_rotation.y, atan2(way.x, way.z), TURN_SHARE)
+
+
+# The ball lays the post down, away from itself. No body, so nothing slows it.
+func brush(ball: Vector3) -> void:
+	if fallen or not is_inside_tree():
+		return
+	var from := global_position - ball
+	var aside := Vector2(from.x, from.z)
+	if aside.length() > KNOCK_M or ball.y - global_position.y > _centre or ball.y < global_position.y - Tuning.RADIUS:
+		return
+	var way := Vector3(from.x, 0.0, from.z).normalized() if aside.length() > 0.05 else Vector3.FORWARD
+	_fall_axis = (global_basis.inverse() * Vector3.UP.cross(way)).normalized()
+	fallen = true
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if fallen and _fall < FALL_SECONDS:
+		_fall = minf(FALL_SECONDS, _fall + delta)
+		var share := _fall / FALL_SECONDS
+		_lean.transform.basis = Basis(_fall_axis, FALL_RAD * share * share)
+	if state == RUNNING:
+		_blink = fmod(_blink + delta * FlashGuard.rate(BLINK_HZ), 1.0)
+		_light(FlashGuard.blink(_blink < 0.6))
+	elif not fallen or _fall >= FALL_SECONDS:
+		set_process(false)
+
+
+func _light(lit: bool) -> void:
+	_bulb.emission_energy_multiplier = FlashGuard.emit(LANTERN_ENERGY if style == "boards" else LAMP_ENERGY) if lit else 0.0
+	_bulb.albedo_color = _glow if lit else Palette.CHARCOAL
+
+
+func _plate_pair(part_name: String, glyph: String, tint: Color, width: float) -> Node3D:
+	var pair := Node3D.new()
+	pair.name = part_name
+	var mesh := SignMeshes.plate(glyph, width)
+	# The camera cuts through a plate that comes between it and the ball.
+	var paint := _cut_away(PropMeshes.weathered_material(tint, 0.7, 0.0))
+	for turn in 2:
+		var view := _part("Sheet%d" % turn, mesh, paint)
+		view.rotation.y = turn * PI * 0.5
+		pair.add_child(view)
+	return pair
+
+
+static func _part(part_name: String, mesh: Mesh, material: Material) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.name = part_name
+	view.mesh = mesh
+	view.material_override = material
+	return view
+
+
+static func _iron() -> Material:
+	return PropMeshes.weathered_material(Palette.CHARCOAL, 0.55, 0.55)
+
+
+# One cut-away copy of each paint, kept on the paint itself so it dies with it.
+static func _cut_away(paint: Material) -> Material:
+	if not paint.has_meta("cut_away"):
+		paint.set_meta("cut_away", ClearViewProps.material(paint))
+	return paint.get_meta("cut_away")
+
+
+static func _timber() -> MeshInstance3D:
+	return _part("Pipe", PropMeshes.cached_mesh("crew_sign_timber", _timber_mesh),
+			_cut_away(PropMeshes.weathered_material(TIMBER, 0.9, 0.0, 0.0, "", false)))
+
+
+# One metre of square timber, centred on its middle.
+static func _timber_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.24, 1.0, 0.24), 0.0)
+	return st.commit()
+
+
+static func _wedge_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.14, 0.46, 0.2), 0.02)
+	return st.commit()
+
+
+# A triangle of planks closing the box, its sides flush with the three faces.
+static func _lid_mesh(side: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var around := side / sqrt(3.0)
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, around, around, 0.09, 3, 0.0, 0.5, Transform3D(Basis(Vector3.UP, -PI / 6.0)))
+	return st.commit()
+
+
+# The paper behind each sawn face, just wider than its cut.
+static func _screens_mesh(glyph: String, width: float) -> ArrayMesh:
+	var side := width * SignMeshes.BOARD_MARGIN
+	var paper := SignMeshes.plate(glyph, side * SignMeshes.SAWN * 1.04)
+	var st := SurfaceTool.new()
+	for turn in 3:
+		var facing := Basis(Vector3.UP, turn * TAU / 3.0)
+		st.append_from(paper, 0, Transform3D(facing, facing.z * (side / (2.0 * sqrt(3.0)) - SignMeshes.BOARD_M)))
+	return st.commit()
+
+
+static func _backing_mesh(side: float, thick: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(side, side, thick), 0.02)
+	return st.commit()
+
+
+static func _collar_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var radius := SignMeshes.PIPE_RADIUS_M
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, radius * 2.1, radius * 1.35, 0.24, 8, 0.02)
+	return st.commit()

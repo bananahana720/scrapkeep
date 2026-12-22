@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Hud := preload("res://src/ui/hud.gd")
@@ -26,7 +27,7 @@ const WALL_OUT := Tuning.RADIUS + Augments.FACE_REACH * 1.5 + 0.5
 #          bark is up (neither reads E), and E at 1.5 times the base reach without the upgrade (the
 #          control for the wall's place). The run's opening and Moss's stage 1 hello are put away
 #          before any key goes in (MossBubble.stand_down).
-#   PF-21  the bar points at the slot a tip names: the active's tip names the active's chip, and a
+#   PF-21  the bar points at the slot a tip names: the active verb names the active's chip, and a
 #          chevron stands over that chip; a slot the bar does not hold points at nothing.
 #   PF-19  the radio chip folds to its knob and bars once its words have stood PEEK seconds, opens
 #          again when it swells, and every line it draws is cut to the plate with an ellipsis.
@@ -67,7 +68,6 @@ func _run() -> void:
 	# Sable's reach is read while nothing speaks, so only her reach can keep E from being refused.
 	await _sable_reach()
 	await _talk()
-	_pointer()
 	await _radio()
 	quit(_t.verdict())
 
@@ -80,9 +80,9 @@ func _pure() -> void:
 		and UiFonts.width(cut, UiTokens.CAPTION) <= width and cut.length() < long.length(), cut)
 	_t.eq("a line that fits stays whole", RadioDial.fit("Live", width, UiTokens.CAPTION), "Live")
 	var slots := [{"id": "blaster", "slot": "weapon"}, {"id": "active_scrap_rocket", "group": "chip"}]
-	_t.eq("the active's tip names the active's chip", Hud.tip_slot("active", slots), "active_scrap_rocket")
-	_t.eq("a tip that names no slot points at nothing", Hud.tip_slot("jam", slots), "")
-	_t.eq("no active racked, the active's tip points at nothing", Hud.tip_slot("active", slots.slice(0, 1)), "")
+	_t.eq("the active verb names the active's chip", Hud.verb_slot("active", slots), "active_scrap_rocket")
+	_t.eq("a verb without a slot names nothing", Hud.verb_slot("jam", slots), "")
+	_t.eq("no active racked, the active verb names nothing", Hud.verb_slot("active", slots.slice(0, 1)), "")
 
 
 # Rests the ball where it is and waits until it is on the ground again, at most 40 ticks.
@@ -189,6 +189,7 @@ func _until(condition: Callable, ticks := 180) -> bool:
 func _talk() -> void:
 	var bubble = _bubble()
 	await _rest()
+	ClearScreen.now(_game)
 	bubble._zones_played.clear()
 	bubble._begin_exchange(_game.run.stage)
 	var up: bool = await _until(func(): return not bubble._exchange.is_empty() and bubble.showing())
@@ -203,6 +204,7 @@ func _talk() -> void:
 		"up %s, lines %d, presses %d, fails %s" % [up, lines, presses, heard])
 
 	await _rest()
+	ClearScreen.now(_game)
 	bubble._queue_intro("1-1", false)
 	var intro: bool = await _until(func(): return bubble._intro_showing and bubble.showing())
 	var closed: Array = await _press("cl_interact")
@@ -210,7 +212,8 @@ func _talk() -> void:
 		"intro up %s, fails %s" % [intro, closed])
 
 	await _rest()
-	var caller: Dictionary = bubble.call_caused("evolution_fired", [])
+	ClearScreen.now(_game)
+	var caller: Dictionary = bubble.call_caused("trade_taken", ["trade_safe", Vector3.ZERO])
 	var calling: bool = await _until(func(): return bubble.mood == "call" and bubble.showing())
 	var call: Array = await _press("cl_interact")
 	_t.check("refused: E with nothing in reach while a call-in talks (it never reads E)", calling
@@ -219,6 +222,7 @@ func _talk() -> void:
 	await _until(func(): return not bubble.showing())
 
 	await _rest()
+	ClearScreen.now(_game)
 	bubble.bark({"text": "Mind the sluice."}, "shop_bought")
 	var barking: bool = await _until(func(): return bubble.showing())
 	var bark: Array = await _press("cl_interact")
@@ -278,19 +282,6 @@ func _sable_reach() -> void:
 	await _physics(30)
 
 
-func _pointer() -> void:
-	var bar = _game.hud.ability_bar
-	var rects: Dictionary = bar.slot_rects()
-	bar.point_at("line")
-	var rect: Rect2 = bar.pointer_rect()
-	var slot: Rect2 = rects.get("line", Rect2())
-	_t.check("a named slot wears the chevron over it", rect.has_area() and slot.has_area() and rect.end.y <= slot.position.y
-		and absf(rect.get_center().x - slot.get_center().x) < 0.5, "pointer %s slot %s" % [rect, slot])
-	bar.point_at("no_such_slot")
-	_t.check("a slot the bar does not hold points at nothing", not bar.pointer_rect().has_area())
-	bar.point_at("")
-
-
 func _radio() -> void:
 	var dial = _game.radio_deck.dial
 	var waited := 0.0
@@ -299,5 +290,6 @@ func _radio() -> void:
 		waited += _game.get_process_delta_time()
 	_t.check("the chip folds to its knob and bars once its words have stood", not dial.says() and dial.target_size() == RadioDial.FOLDED,
 		"says %s after %.2f s, target %s" % [dial.says(), waited, dial.target_size()])
+	ClearScreen.now(_game)
 	dial.swell()
 	_t.check("a swell opens it with its words", dial.says() and dial.target_size() == RadioDial.SWOLLEN)

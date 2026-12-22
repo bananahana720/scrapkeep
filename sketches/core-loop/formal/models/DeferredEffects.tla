@@ -132,7 +132,7 @@ Step(name) == last' = name
 
 (* ---- The run flow's boundaries ---- *)
 
-\* flow.enter_stage (the next stage's entrance, a Continue's entrance) or retry_stage (a held R, the dead screen's
+\* flow.enter_stage (the next stage's entrance, a Continue's entrance) or retry_stage (the dead screen's
 \* key): stage_entered.
 EnterStage ==
   /\ flow \in {"play", "dead"} /\ att < MaxAtt

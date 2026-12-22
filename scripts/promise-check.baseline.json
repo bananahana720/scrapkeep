@@ -211,13 +211,6 @@
       "reason": "ending free_roll.blocking is never read by ending_sequence.gd or victory_lap.gd"
     },
     {
-      "id": "core:src/core/worlds.gd:ENDING.free_roll.seconds",
-      "kind": "unread-key",
-      "path": "sketches/core-loop/src/core/worlds.gd",
-      "key": "ENDING.free_roll.seconds",
-      "reason": "ending free_roll.seconds is never read by ending_sequence.gd or victory_lap.gd"
-    },
-    {
       "id": "core:src/core/worlds.gd:ENDING.free_roll.skippable",
       "kind": "unread-key",
       "path": "sketches/core-loop/src/core/worlds.gd",

@@ -34,7 +34,7 @@ func _run() -> void:
 	_game.presentation.flourish.stop_all()
 	for i in 30:
 		await process_frame
-	_radio()
+	await _radio()
 	quit(_t.verdict())
 
 
@@ -60,6 +60,11 @@ func _radio() -> void:
 	_t.check("the take is filed in the fight", filed and profile.has_tune(picks[0]), "filed %s" % filed)
 	_t.check("a boss fight holds the station and the chip still", deck.radio.station == before and not deck.dial.swollen(), "station %s -> %s, swollen %s" % [before, deck.radio.station, deck.dial.swollen()])
 	_game.flow._unseal()
+	# The chip does not open over another card: the stage's card and the crew's line finish first.
+	for i in 3000:
+		if _game.ctx.screen_busy.showing() == "":
+			break
+		await process_frame
 	_game.hud.clear_toasts()
 	deck.find(picks[1])
 	_t.check("outside a fight the take moves the dial", deck.radio.station == RadioTakes.station_of(picks[1]), "station %s" % deck.radio.station)

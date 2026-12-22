@@ -9,7 +9,8 @@ const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 # SR6 damage numbers (W13-INTEGRATION-3). A number and a hit effect take one colour per
 # damage type and team from one table, every colour is a Palette row (no new meaning colour),
 # numbers on one target merge inside a short window, and at 20 hits per second the visible
-# numbers stay under the declared cap. The HUD layer is fed by the real events.
+# numbers stay under the declared cap. The game itself writes no number for a hit: the thing struck
+# shows it. The rules below hold for whoever plugs the layer in, as this test does.
 # Comps note: ror2/characters-and-feel (damage numbers coloured by type and team; the merge
 # window is not in the code searched, so MERGE_WINDOW_S is this unit's start value).
 
@@ -72,6 +73,10 @@ func _pure_checks() -> void:
 			layer.free()
 	_report("colour agreement", pairs == DamageNumbers.TYPES.size() * DamageNumbers.TEAMS.size() and pairs >= 9 and mismatches == 0,
 		"%d type x team pairs, %d number/effect colour mismatches" % [pairs, mismatches])
+	var nothing := DamageNumbers.new()
+	nothing.add("t", 0.0, Vector2.ZERO, "kinetic", "player")
+	_report("a hit worth nothing shows no number", nothing.shown().is_empty(), str(nothing.shown()))
+	nothing.free()
 	_report("palette rows only", off_palette == 0, "%d pair colours outside palette.gd rows" % off_palette)
 	_report("today's strike effect", EventKinds.color("enemy_struck") == DamageNumbers.effect_colour("kinetic", "player"),
 		"enemy_struck burst colour equals the kinetic/player number colour")
@@ -138,7 +143,16 @@ func _physics_process(_delta: float) -> bool:
 func _hud_checks() -> void:
 	var layer = _game.hud.damage_numbers
 	_report("hud layer", layer != null and layer.get_parent() == _game.hud and layer.visible_count() == 0, "the HUD mounts one damage-number layer, empty at rest")
-	_game.events.player_hit.emit(7.0, "cutter")
+	var plain := Node3D.new()
+	_game.add_child(plain)
+	plain.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, -4.0)
+	_game.events.player_blow.emit(_blow("cutter"))
+	_game.events.enemy_struck.emit(plain, "arc", 30.0)
+	_game.presentation.juice.flush()
+	_report("no numbers in the game", layer.visible_count() == 0, "a hit taken and a hit dealt write %d" % layer.visible_count())
+	plain.free()
+	_game.presentation.juice.number_sink = Callable(layer, "add")
+	_game.events.player_blow.emit(_blow("cutter"))
 	var taken: Array = layer.shown()
 	_report("hit taken", taken.size() == 1 and taken[0]["color"] == DamageNumbers.effect_colour("kinetic", "monster"),
 		"player_hit shows %d number in the monster/kinetic colour" % taken.size())
@@ -157,19 +171,25 @@ func _hud_checks() -> void:
 	_live_colour_checks(layer)
 
 
+func _blow(source: String) -> Dictionary:
+	var from: Vector3 = _game.player.shown_position() + Vector3(3.0, 0.0, 0.0)
+	return {"amount": 7.0, "source": source, "from": from, "side": from, "attack": "", "by": null, "marked": false, "shove": Vector3.ZERO, "frame": 0}
+
+
 # The colour juice.gd actually hands the effect layer (a recorder in place of vfx) against the
 # colour of the number the same event leaves on the HUD layer. Neither side reads the table
 # the other one does, so a change to either colour shows here.
 class Recorder:
 	extends RefCounted
 	var fx_tint := []
-	var flash_tint := []
+	var scrapes := 0
 
 	func play_fx(_kind: String, _at: Vector3, tint := Color.TRANSPARENT, _variant := "", _toward := Vector3.ZERO) -> void:
 		fx_tint.append(tint)
 
-	func edge_flash(_direction: Vector2, color: Color, _strength: float, _seconds: float) -> void:
-		flash_tint.append(color)
+	func hit_scrape(_way: Vector3, _amount: float, _big: bool) -> bool:
+		scrapes += 1
+		return false
 
 	func burst(_kind: String, _at: Vector3, _color: Color, _count: int) -> void:
 		pass
@@ -208,19 +228,19 @@ func _live_colour_checks(layer) -> void:
 			target.queue_free()
 	for source in ["cutter", ""]:
 		layer.clear()
-		rec.flash_tint.clear()
-		_game.events.player_hit.emit(7.0, source)
+		rec.scrapes = 0
+		_game.events.player_blow.emit(_blow(source))
 		cases += 1
 		var shown_taken: Array = layer.shown()
-		if shown_taken.size() != 1 or rec.flash_tint.size() != 1 or shown_taken[0]["color"] != rec.flash_tint[0]:
+		if shown_taken.size() != 1 or rec.scrapes != 1:
 			mismatches += 1
 			detail += " taken/%s" % source
-		if shown_taken.size() != 1 or rec.flash_tint.size() != 1 or shown_taken[0]["color"] != EventKinds.juice("player_hit")["color"] or rec.flash_tint[0] != EventKinds.juice("player_hit")["color"]:
+		if shown_taken.size() != 1 or shown_taken[0]["color"] != EventKinds.juice("player_hit")["color"]:
 			taken_row_mismatches += 1
 	juice.vfx = real_vfx
 	juice.resolve_of = real_resolve
 	juice.plating_of = real_plating
 	_report("live colour agreement", cases == 11 and mismatches == 0,
-		"%d live events (3 strike kinds x plain, size crit, weak-point crit, 2 hits taken): %d number/effect colour mismatches%s" % [cases, mismatches, detail])
+		"%d live events (3 strike kinds x plain, size crit, weak-point crit, 2 hits taken): %d number/effect mismatches%s" % [cases, mismatches, detail])
 	_report("live hit-taken row", taken_row_mismatches == 0,
-		"2 recorded hit-taken events: %d number/flash mismatches against the player_hit juice colour" % taken_row_mismatches)
+		"2 recorded hit-taken events: %d number mismatches against the player_hit juice colour" % taken_row_mismatches)
