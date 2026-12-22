@@ -5,7 +5,8 @@ const Rig := preload("res://src/combat/caisson_rig.gd")
 const KNOCK_REACH := 9.5
 const ANSWER := 0.65
 const ECHO := 0.36
-const RELAY := 0.35
+const RELAY := 0.12
+const WAIT_FOR_LINE := 0.62
 const LONG := 2
 const TOUCH := 7.5
 const WINDOW := 4.5
@@ -74,13 +75,24 @@ func mouth(i: int) -> Vector3:
 	return ways[i].frame(-ways[i].mouth_m).origin
 
 
+# Outside the flare a ball can be directly above the target, or caught behind
+# the sleeve. Show the open side first so the player can turn back into it.
+func approach(i: int, ball: Vector3) -> Vector3:
+	var lip := mouth(i)
+	var axis: Vector3 = ways[i].first.z
+	var depth := (ball - lip).dot(axis)
+	var side: float = absf((ball - lip).dot(ways[i].first.x))
+	var outside := maxf(smoothstep(9.0, 14.0, side), smoothstep(7.0, 10.0, ball.y - lip.y))
+	return lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth)
+
+
 func targets(warden) -> Array:
 	match job():
 		"knock_caisson": return [{"what": "plate", "at": centre + Vector3.UP}]
 		"ride_tube", "pick_tube":
-			var choices := [{"what": "short" if alternate >= 0 else "tube", "at": mouth(lit)}]
+			var choices := [{"what": "short" if alternate >= 0 else "tube", "at": approach(lit, warden.target.shown_position())}]
 			if alternate >= 0:
-				choices.append({"what": "high", "at": mouth(alternate)})
+				choices.append({"what": "high", "at": approach(alternate, warden.target.shown_position())})
 			return choices
 		"ram_warden": return [{"what": "ram", "at": warden.global_position}]
 	return []
@@ -94,7 +106,8 @@ func offset(warden, delta: float) -> Vector3:
 		look += Vector3.BACK * 6.0
 	elif lit >= 0:
 		look += ways[lit].first.z * 6.0
-	if _called and _left > 1 and flying < 0 and riding < 0:
+	# At the bottom it waits by the seventh lamp until the last reply.
+	if _called and (_left > 1 or lit >= 0) and flying < 0 and riding < 0:
 		# The tender comes up beside the route, leaving the line to the mouth clear.
 		var p: Vector3 = warden.target.shown_position()
 		var side: Vector3 = ways[lit].first.x if lit >= 0 else Vector3.RIGHT
@@ -140,7 +153,10 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	if _reply >= 0.0:
 		_reply -= delta
 		if _reply <= 0.0:
-			_answer(warden, ball)
+			if _left in [2, 3] and _age < WAIT_FOR_LINE and not _on_line(ball, warden.target.planar_velocity()):
+				_reply = 0.0
+			else:
+				_answer(warden, ball)
 	elif _echo >= 0.0:
 		_echo -= delta
 		if _echo <= 0.0:
@@ -150,8 +166,7 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		return
 	_roof -= delta
 	if _roof <= 0.0 and (_left > 1 or lit >= 0) and distance < 43.0:
-		if _mark(warden, ball) and _left > 1 and _echo < 0.0:
-			_sound(warden, warden.global_position, 20.0)
+		_mark(warden, ball)
 	if speed < 7.0:
 		_nest += delta
 		if _nest >= 1.5 and (_brood == null or _brood.alive().is_empty()):
@@ -161,16 +176,24 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		_nest = 0.0
 
 
-func _mark(warden, ball: Vector3) -> bool:
+# On a glancing hit the bank can turn the roll during the fall. Give it
+# a moment if neither short mouth is within four seconds at cruise.
+func _on_line(ball: Vector3, speed: Vector3) -> bool:
+	var line := (mouth(ahead(ball, speed)) - ball) * Vector3(1, 0, 1)
+	return line.length() <= 64.0 and line.dot(speed) >= 0.5 * line.length() * speed.length()
+
+
+func _mark(warden, ball: Vector3) -> void:
 	var at := ball
 	if _predict:
 		at += warden.target.planar_velocity() * Rig.WARN
 	if not rig.loosen(warden.terrain, at):
-		return false
+		return
+	if lit >= 0 or _roofs > 0:
+		warden.fleet.events().caisson_roof.emit(at + Vector3.UP * 23.0)
 	_roofs += 1
 	_predict = _left < 4 and not _predict
-	_roof = 3.2 if _left == 4 else maxf(0.95, 1.6 - 0.15 * _roofs)
-	return true
+	_roof = 3.2 if _left == 4 else maxf(0.65, 1.1 - 0.12 * _roofs)
 
 
 func _answer(warden, ball: Vector3) -> void:
@@ -272,6 +295,6 @@ func lose(left: int) -> void:
 	_echo = -1.0
 	_reply = RELAY if left in [2, 3] else -1.0
 	_inside = left == 1 and _last.distance_to(centre) < KNOCK_REACH + 2.5
-	_roof = 6.0 if left == 4 else 0.9
+	_roof = 6.0 if left == 4 else 0.72
 	_roofs = 0
 	_predict = false

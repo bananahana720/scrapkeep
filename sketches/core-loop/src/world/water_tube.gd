@@ -388,7 +388,9 @@ func build_next() -> bool:
 		"rock":
 			add_child(made.body())
 		"bore_mesh":
-			add_child(SweptRock.view("Bore", made, true))
+			var bore := SweptRock.view("Bore", made, true)
+			bore.material_override.set_shader_parameter("cut_bore", cuts_foreground())
+			add_child(bore)
 		"rock_mesh":
 			add_child(SweptRock.view("Rock", [made], false))
 	return not _made.is_empty()
@@ -409,13 +411,20 @@ func contains(point: Vector3) -> bool:
 	return course.contains(point)
 
 
+# In a half turn the player can be looking straight into the outer wall.
+# Only these tubes need a cutaway when the lens runs out of room.
+func cuts_foreground() -> bool:
+	return course.return_m > 0.0
+
+
 # True while the lens needs the tube: from where the lens, which trails the ball, is through the
 # mouth until it is out over the lip.
 func has_lens(ball: Vector3) -> bool:
 	var at := course.locate(ball)
 	if at.x > course.total:
 		return at.x < course.total + LENS_BEHIND_M and Vector2(at.y, at.z).length() < LENS_BESIDE_M
-	return at.x > LENS_IN_M - course.mouth_m and course.contains(ball, 0.5)
+	var enter := 0.0 if cuts_foreground() else LENS_IN_M
+	return at.x > enter - course.mouth_m and course.contains(ball, 0.5)
 
 
 # True for the step in which the ball rolls or flies out over the lip.

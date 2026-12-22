@@ -2577,7 +2577,7 @@ func _caisson_fight(fight, target: Node3D, delta: float) -> void:
 		source.hold = {}
 		_look(ball, target.global_position, true, delta)
 		return
-	var at: Vector3 = fight.mouth(fight.lit) if fight.lit >= 0 else fight.centre
+	var at: Vector3 = fight.approach(fight.lit, ball) if fight.lit >= 0 else fight.centre
 	if fight.waiting_for_plate():
 		at += fight.ways[0].first.z * 17.0
 	var wish: Vector3 = at - ball

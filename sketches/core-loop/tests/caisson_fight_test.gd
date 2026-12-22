@@ -50,6 +50,9 @@ func _run() -> void:
 			Engine.physics_ticks_per_second = hz
 			await _knock(hz)
 		Engine.physics_ticks_per_second = rate
+		var roof := Vector3(-43.36, -80.9, 357.64)
+		t.check("a missed launch points off the roof", fight.approach(0, roof).distance_to(fight.centre) < fight.mouth(0).distance_to(fight.centre))
+		t.eq("from the bowl the marker stays at the entrance", fight.approach(0, fight.centre), fight.mouth(0))
 		await _wrong_tube()
 		await _fall(false)
 		await _fall(true)

@@ -2,13 +2,13 @@ shader_type spatial;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
 
-// 1 inside the bore. The bore is never cut open: the lens is kept inside it, and a hole there
-// would show the player rock instead of a tube.
+// Keep ordinary bores closed. A return bend can fold between the lens and the ball.
+uniform bool cut_bore = false;
 uniform float wet = 0.0;
 uniform vec3 stone : source_color = vec3(0.42, 0.43, 0.45);
 
 void fragment() {
-	if (wet < 0.5 && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
+	if ((wet < 0.5 || cut_bore) && !IN_SHADOW_PASS && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
 		discard;
 	}
 	float hoop = fract(UV.x / 6.0);
