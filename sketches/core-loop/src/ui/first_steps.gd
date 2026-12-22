@@ -20,6 +20,9 @@ const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
 const SKIP_LESSON_REACH := 45.0
+# A plate that only a slam breaks: its key stands at the far edge, for a ball in the air above it.
+const PLATE_REACH := 16.0
+const PLATE_EDGE := Vector3(0.0, 1.2, 0.0)
 const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 34.0, -2.0)
 const KEY_H := 28.0
 const GAP := 6.0
@@ -44,6 +47,7 @@ var _was_drawn := {}
 var _glance := {}
 var _contact := {}
 var _plate_shown := false
+var _plate_at := Vector3.INF
 var _plate_retired := false
 
 
@@ -55,7 +59,7 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.run_started.connect(func(_class_id: String): new_run())
 	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
-		if game.flow.in_play() and not game.player.harpoon_landing() and _slam_spots().any(func(spot): return at.distance_to(spot) <= SLAM_REACH):
+		if game.flow.in_play() and not game.player.harpoon_landing() and (_slam_spots() + [_plate_at]).any(func(spot): return at.distance_to(spot) <= SLAM_REACH):
 			profile.add_use("slam"))
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
@@ -71,6 +75,7 @@ func new_run() -> void:
 	_was_drawn = {}
 	_glance = {}
 	_plate_retired = false
+	_plate_at = Vector3.INF
 
 
 func retired(id: String) -> bool:
@@ -138,6 +143,23 @@ func step(delta: float, stage_card := false) -> void:
 	_was_drawn = drawn_now
 
 
+# The far edge of a whole plate that only a slam breaks, under a ball in the air. INF: none.
+func _plate_below(ball: Vector3) -> Vector3:
+	var pieces = game.ctx.get("destructibles") if game.get("ctx") != null else null
+	if pieces == null or not pieces.has_method("break_by_of"):
+		return Vector3.INF
+	for id: String in pieces.ids():
+		if pieces.break_by_of(id) != "slam" or pieces.state_of(id) != "intact":
+			continue
+		var box: AABB = pieces.bounds_of(id)
+		var mid := box.get_center()
+		var over := Vector3(mid.x - ball.x, 0.0, mid.z - ball.z)
+		if ball.y > box.end.y and over.length() <= PLATE_REACH:
+			var way: Vector3 = over.normalized() if over.length() > 1.0 else Vector3(game.player.planar_velocity()).normalized()
+			return mid + way * (maxf(box.size.x, box.size.z) * 0.5 + 1.0) + PLATE_EDGE
+	return Vector3.INF
+
+
 func _teach_slam(player) -> void:
 	var parts: Array = [{"key": Glyphs.of("haul")}]
 	if player.state.grounded:
@@ -146,6 +168,11 @@ func _teach_slam(player) -> void:
 		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
 		return
 	var ball: Vector3 = player.shown_position()
+	var plate := _plate_below(ball) if not player.state.grounded else Vector3.INF
+	if plate.is_finite():
+		_plate_at = plate
+		_add("slam", plate, Vector2.ZERO, "centre", parts)
+		return
 	var hub: Vector3 = game.flow.warden.global_position if is_instance_valid(game.flow.warden) else ball
 	if _slam_spots().any(func(spot): return ball.distance_to(spot) <= SKIP_LESSON_REACH and hub.distance_to(ball) > hub.distance_to(spot)):
 		_add("slam", ball, BALL_OFFSET, "end", parts)

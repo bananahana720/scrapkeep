@@ -70,7 +70,6 @@ func _run() -> void:
 	_check_ability_reasons(hud)
 	await _check_timed_objective_expiry(hud)
 	await _check_mend_ward_refusal(hud)
-	_check_stocktake_waiting_line(hud)
 	await _check_retiring_cues(hud)
 
 	Glyphs.device = _saved_device
@@ -171,33 +170,6 @@ func _check_mend_ward_refusal(hud) -> void:
 		ward.refusal_reason(_game.player.ball_position()) == "" and ward.sign_words() != "")
 	interact.devices.erase(ward)
 	ward.queue_free()
-
-
-func _check_stocktake_waiting_line(hud) -> void:
-	_dismiss_launch_card(hud)
-	hud.edge_markers._incoming.clear()
-	_game.events.event_announced.emit("stocktake_muster", 1.5, Vector3.INF)
-	_t.check("W1-153: stocktake_muster waiting banner appears and tracks waiting state",
-		hud.toast_on_screen() == "Stocktake incoming" and hud._waiting_incoming.has("stocktake_muster"),
-		hud.toast_on_screen())
-	_t.eq("W1-153: Vector3.INF muster keeps EdgeMarkers incoming clear", hud.edge_markers.incoming_targets().size(), 0)
-
-	hud.toast("Core banked", Palette.SAND, "diamond", 2, 0.5)
-	_t.eq("W1-153: transient generic toast may take the row", hud.toast_on_screen(), "Core banked")
-	_step_hud(hud, 2.2)
-	_t.eq("W1-153: waiting muster banner restores after transient toast and initial siren",
-		hud.toast_on_screen(), "Stocktake incoming")
-
-	_game.events.event_ended.emit("stocktake_muster", "canceled")
-	_step_hud(hud, 0.6)
-	_t.eq("W1-153: muster abort clears waiting banner cleanly", hud.toast_on_screen(), "")
-
-	# Planted non-muster Vector3.INF event still expires after its lead (preserves ui_event_line_test).
-	_game.events.event_announced.emit("dome_lightning", 2.0, Vector3.INF)
-	_t.check("planted W1-153 trap: dome_lightning INF does not enter persistent waiting dictionary",
-		not hud._waiting_incoming.has("dome_lightning"))
-	_step_hud(hud, 2.5)
-	_t.eq("planted W1-153 trap: dome_lightning INF still expires normally", hud.toast_on_screen(), "")
 
 
 func _check_retiring_cues(hud) -> void:

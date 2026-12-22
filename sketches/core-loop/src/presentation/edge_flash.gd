@@ -4,10 +4,11 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 
-const BAND := 0.16
-const ACCENT_BAND := 0.11
-const SIDE_FLOOR := 0.15
-const NOTCH_S := 0.4
+# A share of the shorter side. The rim says that a hit came and from where, and never hides ground or marks.
+const BAND := 0.1
+const ACCENT_BAND := 0.08
+const SIDE_FLOOR := 0.0
+const LONGEST_S := 0.4
 const NOTCH_WIDE := UiTokens.GAP_XXXL
 const NOTCH_DEEP := UiTokens.GAP_XL
 const NOTCH_INSET := UiTokens.GAP_S
@@ -33,17 +34,17 @@ func _init() -> void:
 	set_process(false)
 
 
-# `notch` scales the wedge on the side it came from, and how long that stays.
+# `notch` scales the wedge on the side it came from.
 func flash(toward: Vector2, tint: Color, strength: float, seconds: float, band := BAND, notch := 1.0) -> void:
 	direction = toward.normalized() if toward.length() > 0.01 else Vector2.ZERO
 	color = tint
-	_band = band
+	_band = minf(band, BAND)
 	_notch_scale = notch
 	_peak = clampf(strength * minf(flash_scale, FlashGuard.info(1.0)), 0.0, 1.0)
-	_life = maxf(0.05, seconds)
+	_life = clampf(seconds, 0.05, LONGEST_S)
 	_left = _life
 	alpha = _peak
-	_notch_left = NOTCH_S * _notch_scale if direction != Vector2.ZERO else 0.0
+	_notch_left = LONGEST_S if direction != Vector2.ZERO else 0.0
 	set_process(true)
 	queue_redraw()
 

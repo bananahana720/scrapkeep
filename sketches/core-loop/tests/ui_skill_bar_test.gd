@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
+const MetTools := preload("res://src/ui/met_tools.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
@@ -30,18 +31,14 @@ const Keycap := preload("res://src/ui/keycap.gd")
 #     Headless it prints a SKIP line for the pixel case and the data checks above stand;
 #   - a refused pick shakes the slot 3 px and flashes slate, and the glyph stays put; a loaded
 #     line skill wears the hook badge on slot 3;
-#   - the meter arc sits 10 px outside the gauge ring, sweeps 270 degrees clockwise round a gap
-#     at six o'clock, fills in the class colour (sand-light bare metal where the class colour is
-#     the live mint), closes with a mint rim at full and breathes at 1 Hz; it reads 0 with no
-#     meter (B3 builds it);
+#   - the ring round the sight sweeps 270 degrees clockwise round a gap at six o'clock and shows only
+#     how long the big one still runs; whether it is ready stands on its disc in the row;
 #   - the Q prompt follows LEGIBILITY's rules: first full meter of a run, retired after 3 uses,
 #     back after a refused press and after 90 s unused;
 #   - during the set piece the bar dims to 40 percent;
 #   - Q does nothing on the pause menu and X held 0.6 s quits;
 #   - the field notes retire the special row and add select and ultimate;
-#   - with a full meter in a fight the HUD reads 25 words or fewer and draws Q exactly once
-#     (re-pinned 2026-10-11, gate finding 1: was "at least once"); with the Q prompt live the
-#     reticle leaves its Q off, with the prompt retired the reticle draws it.
+#   - with a full meter in a fight the HUD reads 25 words or fewer.
 
 const FIGHT_BUDGET := 25
 const PIXEL_SIZE := Vector2i(1920, 1080)
@@ -273,32 +270,36 @@ func _check_meter_static() -> void:
 	var mint := Palette.live()
 	var fill_rivet: Color = AimReticle.meter_fill_color(rivet)
 	var fill_sable: Color = AimReticle.meter_fill_color(mint)
-	_report("arc colours", fill_rivet == rivet and fill_sable != mint and fill_sable == Palette.SAND.lightened(0.25)
-			and AimReticle.meter_rim(true) == mint and AimReticle.meter_rim(false) != mint,
-		"fill %s for copper, %s for the mint class; rim %s at full, %s below"
-			% [fill_rivet.to_html(false), fill_sable.to_html(false), AimReticle.meter_rim(true).to_html(false), AimReticle.meter_rim(false).to_html(false)])
-	var b0: float = AimReticle.breathe(0.25)
-	var b1: float = AimReticle.breathe(1.25)
-	var b2: float = AimReticle.breathe(0.75)
-	_report("breathes at 1 Hz", absf(b0 - b1) < 0.0001 and absf(b0 - b2) > 0.05, "breath %.3f at 0.25 s, %.3f at 1.25 s, %.3f at 0.75 s" % [b0, b1, b2])
+	_report("arc colours", fill_rivet == rivet and fill_sable != mint and fill_sable == Palette.SAND.lightened(0.25),
+		"fill %s for copper, %s for the mint class" % [fill_rivet.to_html(false), fill_sable.to_html(false)])
 
 
+# The big one is a tool of the row: dark while it fills, cream when it is ready, and the ring round the
+# sight runs only while it works.
 func _check_meter_live() -> void:
 	var reticle = _game.hud.reticle
-	var empty: Dictionary = AbilitySlots.ultimate_of(_game)
-	_report("no meter reads 0", AbilitySlots.meter_fill(_game) == 0.0 and empty["state"] == "charging" and reticle.meter == 0.0 and not reticle.q_shown(),
-		"fill %.2f, state %s, reticle %.2f, Q %s" % [AbilitySlots.meter_fill(_game), empty["state"], reticle.meter, reticle.q_shown()])
+	var profile = _game.hud.key_glyphs.profile
+	_refresh()
+	_report("a big one nobody has met is not on the row", _big() == {}, "%s" % [_big()])
+	profile.mark_discovered(MetTools.KEY + "ultimate")
 	var meter := FakeMeter.new()
 	meter.value = 0.4
 	_game.player.abilities.meter = meter
 	_refresh()
-	var part: float = reticle.meter
-	var part_q: bool = reticle.q_shown()
+	var part := _big()
 	meter.value = 1.0
 	_refresh()
-	_report("arc fills", is_equal_approx(part, 0.4) and not part_q and is_equal_approx(reticle.meter, 1.0) and reticle.meter_full
-			and reticle.meter_color == AimReticle.meter_fill_color(_game.run.class_def.color),
-		"0.4 reads %.2f (Q %s); full reads %.2f, full %s, colour %s" % [part, part_q, reticle.meter, reticle.meter_full, reticle.meter_color.to_html(false)])
+	var full := _big()
+	_report("the disc fills", part.get("state") == "cooling" and is_equal_approx(_bar().charge_sections(part)[0], 0.4) and full.get("state") == "ready",
+		"at 0.4: %s; full: %s" % [part, full])
+	_report("no ring round the sight while it fills or waits", reticle.meter == 0.0 and not reticle.meter_active, "ring %.2f" % reticle.meter)
+
+
+func _big() -> Dictionary:
+	for entry in _bar().slots:
+		if AbilityBar.slot_name(entry) == "ultimate":
+			return entry
+	return {}
 
 
 func _check_prompt() -> void:
@@ -349,53 +350,7 @@ func _check_fight_words() -> void:
 	_refresh()
 	var seen: Dictionary = WordBudget.count(_game.hud)
 	print("  fight words: %s" % " | ".join(seen["items"].map(func(i): return "%s %d \"%s\"" % [i["node"], i["words"], i["text"]])))
-	# Q is drawn exactly once: the words the HUD draws hold one Q, by the reticle or the prompt.
-	var q_words: int = _q_drawn(seen)
-	_report("fight budget", seen["hud"] <= FIGHT_BUDGET and q_words == 1, "%d HUD words with a full meter (budget %d); Q drawn %d times" % [seen["hud"], FIGHT_BUDGET, q_words])
-	_check_q_handoff()
-
-
-# The handoff between the reticle's Q and the prompt's Q (hud._step_ultimate sets hide_q from
-# key_glyphs.shown_glyphs): with the prompt live the reticle leaves its Q off; with the prompt
-# retired the reticle draws it. Either way the HUD draws one Q.
-func _check_q_handoff() -> void:
-	var glyphs = _game.hud.key_glyphs
-	var reticle = _game.hud.reticle
-	var profile = glyphs.profile
-	glyphs.new_run()
-	glyphs.step(0.016, KeyGlyphs.view_of(_game.player))
-	_refresh()
-	var live_prompt: bool = "ultimate" in glyphs.shown_verbs()
-	var live_reticle: bool = reticle.q_shown()
-	var live_q: int = _q_drawn(WordBudget.count(_game.hud))
-	# Retire the prompt: the profile has used Q RETIRE_AFTER times, and no first, forced or
-	# revived showing is owed this run.
-	while profile.uses("ultimate") < KeyGlyphs.RETIRE_AFTER["ultimate"]:
-		profile.add_use("ultimate")
-	glyphs._first["ultimate"] = false
-	glyphs._forced["ultimate"] = 0.0
-	glyphs._revived["ultimate"] = false
-	glyphs._unused["ultimate"] = 0.0
-	glyphs.step(0.016, KeyGlyphs.view_of(_game.player))
-	_refresh()
-	var retired_prompt: bool = "ultimate" in glyphs.shown_verbs()
-	var retired_reticle: bool = reticle.q_shown()
-	var retired_q: int = _q_drawn(WordBudget.count(_game.hud))
-	_report("Q handoff", live_prompt and not live_reticle and live_q == 1 and not retired_prompt and retired_reticle and retired_q == 1,
-		"prompt live: prompt %s, reticle Q %s, Q drawn %d; prompt retired: prompt %s, reticle Q %s, Q drawn %d"
-			% [live_prompt, live_reticle, live_q, retired_prompt, retired_reticle, retired_q])
-	glyphs.new_run()
-
-
-# How many times the HUD draws the Q key's label, read off the words it draws.
-func _q_drawn(seen: Dictionary) -> int:
-	var q: String = Keycap.label("key_q")
-	var n := 0
-	for item in seen["items"]:
-		for token in String(item["text"]).replace(" / ", " ").split(" ", false):
-			if token == q:
-				n += 1
-	return n
+	_report("fight budget", seen["hud"] <= FIGHT_BUDGET, "%d HUD words with a full meter (budget %d)" % [seen["hud"], FIGHT_BUDGET])
 
 
 func _check_set_piece() -> void:
@@ -472,9 +427,8 @@ func _build_pixel_view() -> void:
 	reticle.gauge = 1.0
 	reticle.gauge_color = tint
 	reticle.meter = 1.0
-	reticle.meter_full = true
+	reticle.meter_active = true
 	reticle.meter_color = AimReticle.meter_fill_color(tint)
-	reticle.hide_q = false
 
 
 func _check_pixels() -> void:

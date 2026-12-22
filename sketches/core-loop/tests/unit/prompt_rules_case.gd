@@ -195,6 +195,24 @@ static func _words(t, glyphs, profile, game) -> void:
 	glyphs.step(DT, far)
 	t.eq("one shot and it never comes back", glyphs.shown_prompts(), [])
 
+	_fresh(glyphs, profile)
+	var hump := _view(["boost"])
+	hump["fast"] = true
+	glyphs.step(DT, hump)
+	t.eq("a rolling ball is shown no boost key", glyphs.shown_verbs(), [])
+	hump["hump"] = Vector3(7.0, 1.6, -5.0)
+	glyphs.step(DT, hump)
+	t.eq("at the foot of a hump it is, on the hump and without a word", [glyphs.shown_verbs(), glyphs.prompt_point("boost"), glyphs.on_thing("boost")],
+		[["boost"], Vector3(7.0, 1.6, -5.0), true])
+	hump["hump"] = Vector3.INF
+	glyphs.step(DT, hump)
+	t.eq("past the hump it goes, and does not move to the ball", glyphs.shown_verbs(), [])
+	var wall := _view(["interact"])
+	wall["face"] = Vector3(3.0, 2.0, 0.0)
+	glyphs.step(DT, wall)
+	t.eq("the mount key stands on the wall it grips", [glyphs.shown_verbs(), glyphs.prompt_point("interact"), glyphs.on_thing("interact")],
+		[["interact"], Vector3(3.0, 2.0, 0.0), true])
+
 	# E and Space say what the key does where the ball is, before and after the prompt first retires (PF-03).
 	_fresh(glyphs, profile)
 	t.eq("E says MOUNT off the pylon", glyphs.word_for("interact", "", Bindings.ball_state("", false, false, false)), "MOUNT")

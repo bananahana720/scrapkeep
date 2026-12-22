@@ -139,7 +139,6 @@ func _check_bottom_apart(size: Vector2) -> void:
 	for i in 4:
 		tubes.append({"id": "t%d" % i, "filament": "heat", "seconds_left": 8.0, "seconds_total": 12.0})
 	for crowded in [false, true]:
-		_hud._armor.visible = crowded
 		_hud._companion.visible = crowded
 		_hud._cogs.set_hook(3 if crowded else 0)
 		_hud.chain_counter.visible = crowded
@@ -153,7 +152,7 @@ func _check_bottom_apart(size: Vector2) -> void:
 					clash.append([pieces[i], pieces[j]])
 		var listed: bool = pieces.has(Hud._rect_of(_hud._cogs)) and pieces.has(Hud._rect_of(_hud.chain_counter))
 		_report("bottom pieces apart at %dx%d%s" % [size.x, size.y, ", every gauge, hook pinned, four tubes" if crowded else ""], clash.is_empty() and listed
-			and pieces.size() == (8 if crowded else 5), "%d pieces, wallet and chain counter listed %s; overlaps %s" % [pieces.size(), listed, clash])
+			and pieces.size() == (6 if crowded else 4), "%d pieces, wallet and chain counter listed %s; overlaps %s" % [pieces.size(), listed, clash])
 	_hud.nixie_rail.clear()
 	_hud._cogs.set_hook(0)
 	_hud._companion.visible = false

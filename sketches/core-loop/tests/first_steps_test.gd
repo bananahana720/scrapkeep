@@ -30,6 +30,25 @@ class OpenCore:
 		return true
 
 
+class PlateStub:
+	extends Node
+
+	var at := Vector3.ZERO
+	var state := "intact"
+
+	func ids() -> Array[String]:
+		return ["crate", "plate"]
+
+	func break_by_of(id: String) -> String:
+		return "slam" if id == "plate" else "any"
+
+	func state_of(_id: String) -> String:
+		return state
+
+	func bounds_of(_id: String) -> AABB:
+		return AABB(at - Vector3(2.5, 0.12, 2.5), Vector3(5.0, 0.24, 5.0))
+
+
 class HoistStub:
 	extends RefCounted
 
@@ -198,6 +217,7 @@ func _physics_process(_delta: float) -> bool:
 	lessons.step(0.016)
 	_report("three slams on the core retire it", far_uses == 0 and lessons.retired("slam") and not "slam" in lessons.shown_ids(),
 		"a slam %.0f m off counted %d; slam uses %d, shown %s" % [lessons.SLAM_REACH + 1.0, far_uses, profile.uses("slam"), lessons.shown_ids()])
+	_plate_lesson(lessons)
 	_game.flow.warden = real_warden
 	core.queue_free()
 	_game.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
@@ -208,6 +228,37 @@ func _physics_process(_delta: float) -> bool:
 	print("first_steps_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 	return true
+
+
+# A plate only a slam breaks: its key stands at the far edge, and only for a ball in the air above it.
+func _plate_lesson(lessons) -> void:
+	var kept: Dictionary = lessons.profile.glyph_uses.duplicate()
+	var pieces = _game.ctx.destructibles
+	lessons.profile.glyph_uses["slam"] = 0
+	_game.flow.warden = null
+	var stub := PlateStub.new()
+	var ball: Vector3 = _game.player.shown_position()
+	var ahead: Vector3 = (-_game.camera.cam.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
+	stub.at = ball + ahead * 8.0 + Vector3.DOWN * 3.0
+	_game.ctx.destructibles = stub
+	_game.player.state.grounded = false
+	lessons.step(0.016)
+	var key: Vector3 = lessons.shown[0]["world"] if "slam" in lessons.shown_ids() else Vector3.INF
+	_report("the slam key stands past the cracked plate, for a ball in the air", key.is_finite()
+		and (key - stub.at).dot(ahead) > 2.4 and _words(lessons) == ["Ctrl"], "plate %s, key %s, words %s" % [stub.at, key, _words(lessons)])
+	_game.player.state.grounded = true
+	lessons.step(0.016)
+	var rolling: bool = "slam" in lessons.shown_ids()
+	_game.player.state.grounded = false
+	stub.state = "shattered"
+	lessons.step(0.016)
+	_report("not on the ground, and not once the plate is broken", not rolling and not "slam" in lessons.shown_ids(), "rolling %s, broken %s" % [rolling, lessons.shown_ids()])
+	_game.events.slammed.emit(stub.at, 1.0, 1.0)
+	_report("a slam on it counts", lessons.profile.uses("slam") == 1, "%d" % lessons.profile.uses("slam"))
+	_game.ctx.destructibles = pieces
+	stub.free()
+	lessons.profile.glyph_uses.clear()
+	lessons.profile.glyph_uses.merge(kept)
 
 
 func _starting_part(lessons) -> void:

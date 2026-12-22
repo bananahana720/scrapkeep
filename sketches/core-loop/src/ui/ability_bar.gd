@@ -21,7 +21,7 @@ const PULSE_SECONDS := 0.18
 const PULSE_SCALE := 0.12
 const FIT_SECONDS := 0.48
 const NUMBERED := 3
-const CHIP_SCALE := 0.75
+const CHIP_SCALE := 0.86
 const CHIP_GAP := float(UiTokens.GAP_XL)
 const GLYPH_SLIDE := 0.12
 const GLYPH_H := 28.0
@@ -34,9 +34,12 @@ const SHAKE_HZ := 40.0
 const STAY_S := 1.5
 # A tool that has something to say stands a little larger than the row it belongs to.
 const CALL_SCALE := 1.22
-# While the ball rolls the row is small lamps on a panel: filled is ready, hollow is not.
-const REST_SCALE := 0.58
-const FACE := 0.76
+# While the ball rolls the row is lamps on a panel, large enough to count from the corner of the eye:
+# a full cream disc is ready, a dark one is not.
+const REST_SCALE := 0.8
+const FACE := 0.94
+const FACE_IN_RIM := 0.76
+const PICTURE := 0.58
 const PLACE_RATE := 14.0
 const COME_S := 0.10
 const LEAVE_S := 0.35
@@ -573,15 +576,15 @@ func _draw_disc(entry: Dictionary, rect: Rect2) -> void:
 	draw_texture_rect(DISC, rect.grow(r * 0.12), false, Color(1.0, 1.0, 1.0, there))
 	var usable := state in ["ready", "active"] or state == "cooling" and int(entry["charges"]) > 0 and reason != "empty"
 	if usable:
-		draw_circle(mid, r * FACE, Palette.LEDGER_CREAM, true, -1.0, true)
-	var light := 1.0 if usable else (0.5 if state == "cooling" else 0.3)
+		draw_circle(mid, r * (FACE if charge_sections(entry).is_empty() else FACE_IN_RIM), Palette.LEDGER_CREAM, true, -1.0, true)
+	var light := 1.0 if usable else (0.45 if state == "cooling" else 0.25)
 	var ink := UiTokens.INK if usable else Color(Palette.LEDGER_CREAM, light)
-	var face := Rect2(mid - Vector2.ONE * r * 0.7, Vector2.ONE * r * 1.4)
+	var face := Rect2(mid - Vector2.ONE * r * PICTURE, Vector2.ONE * r * PICTURE * 2.0)
 	if entry.has("gear_mark"):
 		draw_texture_rect(entry.gear_mark, face, false, Color(1.0, 1.0, 1.0, light * there))
 	else:
 		# The bold shape, not the painted picture: that one brings a dark ground, and dark means not ready.
-		draw_texture_rect(Icons.shape(Icons.glyph_of(entry["icon"])), face, false, ink)
+		draw_texture_rect(Icons.shape(entry.get("shape", Icons.glyph_of(entry["icon"]))), face, false, ink)
 	var rim := r * 0.93
 	if state == "active":
 		draw_arc(mid, rim, 0.0, TAU, 40, Color(Palette.ARC, there), 3.5, true)

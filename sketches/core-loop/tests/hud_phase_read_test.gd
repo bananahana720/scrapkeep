@@ -16,18 +16,18 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Unit 20, the phase read and the panel read (world 1 plan, 23 Oct):
-#   P1  a plate bound without phases sets no diamonds and keeps its size, so a stage
+#   P1  a plate bound without phases counts nothing and keeps its size, so a stage
 #       Warden's plate is unchanged;
-#   P2  a three-phase fight sets three diamonds in the rim (live, ahead, ahead) and the
-#       plate grows by the drop; the first phase lighting at the fight's start is no crack;
-#   P3  each turn cracks the spent diamond for CRACK_SECONDS of stepped time, then it rests
+#   P2  a three-phase fight counts three parts of the machine (live, ahead, ahead) and
+#       the plate keeps its size; the first phase lighting at the fight's start is no crack;
+#   P3  each turn cracks the spent part for CRACK_SECONDS of stepped time, then it rests
 #       cracked; the last phase reads spent, spent, live;
 #   P4  in the real Slag Bowl the HUD binds Brindle's own FightPhases: the plate follows
 #       jump_to_phase with a crack, and at 1280x720 and 1920x1080 it sits top-centre inside
-#       the top band, the diamonds clear of the objective plate under it;
-#   P5  the objective plate under it names each phase's loop, one row a phase: the crane magnets
+#       the top band, clear of the objective plate under it;
+#   P5  each phase has its own row for the marks, and none writes a word: the crane magnets
 #       then the cockpit, the vent caps then the cockpit, the baited charge, and the scooter on the
-#       eject. An open cockpit (a stagger, or a stun in the Scuttle) keeps the row's words, turns
+#       eject. An open cockpit (a stagger, or a stun in the Scuttle) keeps the row, turns
 #       its glyph to the cockpit's and makes the row's second step the live one; while a Scuttle
 #       charge is committed the cockpit is not open, even through a stagger;
 #   P6  the markers point at the next move: each crane magnet, each vent cap, the cockpit while it
@@ -108,11 +108,11 @@ func _unit_checks() -> void:
 	var plate := BossPlate.new()
 	plate.set_process(false)
 	plate.bind(warden)
-	_t.check("P1 no phases: no diamonds, plate size unchanged", plate.phase_pips().is_empty() and plate.size == plate.rest_size(), "%s %s" % [plate.phase_pips(), plate.size])
+	_t.check("P1 no phases: nothing counted, plate size unchanged", plate.phase_pips().is_empty() and plate.size == plate.rest_size(), "%s %s" % [plate.phase_pips(), plate.size])
 	var phases := FakePhases.new()
 	plate.bind(warden, phases)
 	_t.eq("P2 phase 0 before the fight: nothing lit", plate.phase_pips(), ["ahead", "ahead", "ahead"])
-	_t.eq("P2 the plate grows by the drop", plate.size, plate.rest_size() + Vector2(0.0, BossPlate.PHASE_DROP))
+	_t.eq("P2 the plate keeps its size", plate.size, plate.rest_size())
 	phases.phase = 1
 	plate.advance(0.016)
 	_t.eq("P2 phase one lit", plate.phase_pips(), ["live", "ahead", "ahead"])
@@ -122,11 +122,6 @@ func _unit_checks() -> void:
 	_t.eq("P3 turn to two: spent, live, ahead", plate.phase_pips(), ["spent", "live", "ahead"])
 	_t.check("P3 the crack starts at the turn", plate.turn_age() >= 0.0 and plate.turn_age() < 0.05, "turn age %s" % plate.turn_age())
 	plate.advance(0.1)
-	_t.check("P3 mid-crack the spent diamond pops and the lit one grows in", plate.diamond_scale(0) > 1.05 and plate.diamond_scale(1) < 1.0 and plate.diamond_scale(2) == 1.0,
-		"%s %s %s" % [plate.diamond_scale(0), plate.diamond_scale(1), plate.diamond_scale(2)])
-	BossPlate.reduced_motion = true
-	_t.check("P3 reduced motion: no pop, no grow", plate.diamond_scale(0) == 1.0 and plate.diamond_scale(1) == 1.0)
-	BossPlate.reduced_motion = false
 	for i in int(ceil(BossPlate.CRACK_SECONDS / 0.1)) + 1:
 		plate.advance(0.1)
 	_t.check("P3 the crack ends after CRACK_SECONDS", plate.turn_age() < 0.0, "turn age %s" % plate.turn_age())
@@ -134,7 +129,7 @@ func _unit_checks() -> void:
 	plate.advance(0.016)
 	_t.eq("P3 the last phase: spent, spent, live", plate.phase_pips(), ["spent", "spent", "live"])
 	plate.unbind()
-	_t.check("P3 unbound: no diamonds, size back", plate.phase_pips().is_empty() and plate.size == BossPlate.SIZE, str(plate.size))
+	_t.check("P3 unbound: nothing counted, size back", plate.phase_pips().is_empty() and plate.size == BossPlate.SIZE, str(plate.size))
 	plate.free()
 	warden.free()
 
@@ -161,12 +156,12 @@ func _arena_checks() -> void:
 	var boss = _game.boss
 	_t.check("P4 the plate reads Brindle's own phases", plate._phases == boss._phases and plate.phase_count() == 3, "%s" % plate.phase_count())
 	_t.eq("P4 phase one lit, no crack", [plate.phase_pips(), plate.turn_age() < 0.0], [["live", "ahead", "ahead"], true])
-	_t.eq("P5 phase one: the plate names the crane magnets, then the cockpit", _plate_row(), ["shoot_magnets", "Shoot magnets, then cockpit", Objectives.glyph("shoot_magnets")])
+	_t.eq("P5 phase one: the row is the crane magnets, without a word", _plate_row(), ["shoot_magnets", "", Objectives.glyph("shoot_magnets")])
 	_t.eq("P6 phase one: a marker for each crane magnet, tagged", _marks(),
 		[boss.ship.magnets.map(func(m): return m.global_position), "MAGNET", Objectives.glyph("shoot_magnets")])
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger in phase one keeps the row's words and turns its glyph", [boss.staggered(), _plate_row()],
-		[true, ["shoot_magnets", "Shoot magnets, then cockpit", Objectives.COCKPIT_GLYPH]])
+	_t.eq("P5 a stagger in phase one keeps the row and turns its glyph", [boss.staggered(), _plate_row()],
+		[true, ["shoot_magnets", "", Objectives.COCKPIT_GLYPH]])
 	_t.eq("P6 and the one marker moves to the cockpit", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
 	_game.hud._process(0.0)
 	_t.eq("P5 the row's second step is live, on the reading and on the plate", [_game.hud.objective_reading()["step"], _game.hud._objective.step], [1, 1])
@@ -176,18 +171,18 @@ func _arena_checks() -> void:
 	_marker_checks(boss.ship.magnets[0].global_position)
 	await _sight_checks(boss.ship.magnets[0].global_position)
 	boss.jump_to_phase(2)
-	_t.eq("P5 phase two: the vent caps, then the cockpit", _plate_row(), ["slam_caps", "Slam caps, then cockpit", Objectives.glyph("slam_caps")])
+	_t.eq("P5 phase two: the vent caps", _plate_row(), ["slam_caps", "", Objectives.glyph("slam_caps")])
 	_t.eq("P6 phase two: a marker for each vent cap, tagged", [_marks(), boss.ship.caps.size()],
 		[[boss.ship.caps.map(func(c): return c.global_position), "VENT CAP", Objectives.glyph("slam_caps")], 3])
 	# A stagger opens the cockpit in any phase, and the weak points pay nothing through it.
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger in phase two keeps the row's words and turns its glyph", [boss.staggered(), _plate_row()],
-		[true, ["slam_caps", "Slam caps, then cockpit", Objectives.COCKPIT_GLYPH]])
+	_t.eq("P5 a stagger in phase two keeps the row and turns its glyph", [boss.staggered(), _plate_row()],
+		[true, ["slam_caps", "", Objectives.COCKPIT_GLYPH]])
 	_t.eq("P6 and the one marker moves to the cockpit", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
 	boss._posture.staggered = false
-	_t.eq("P5 and the caps' glyph comes back when it ends", _plate_row(), ["slam_caps", "Slam caps, then cockpit", Objectives.glyph("slam_caps")])
+	_t.eq("P5 and the caps' glyph comes back when it ends", _plate_row(), ["slam_caps", "", Objectives.glyph("slam_caps")])
 	plate.advance(0.016)
-	_t.eq("P4 jump_to_phase(2) turns the diamonds", plate.phase_pips(), ["spent", "live", "ahead"])
+	_t.eq("P4 jump_to_phase(2) turns the parts", plate.phase_pips(), ["spent", "live", "ahead"])
 	_t.check("P4 and cracks the spent one", plate.turn_age() >= 0.0)
 	for size in SIZES:
 		hud.layout(size)
@@ -195,7 +190,7 @@ func _arena_checks() -> void:
 		var rect := Rect2(plate.position, plate.size)
 		var objective: Rect2 = hud.piece_rects()["top"][0]
 		_t.check("P4 %s plate top-centre, inside the screen" % tag, absf(rect.get_center().x - size.x * 0.5) < 2.0 and rect.position.y >= 0.0 and rect.end.y < size.y * 0.5, str(rect))
-		_t.check("P4 %s diamonds clear of the objective plate" % tag, not rect.intersects(objective), "plate %s objective %s" % [rect, objective])
+		_t.check("P4 %s plate clear of the objective plate" % tag, not rect.intersects(objective), "plate %s objective %s" % [rect, objective])
 	hud.layout(hud._screen_size())
 
 
@@ -355,26 +350,26 @@ func _late_phase_rows() -> void:
 	if not _t.check("P5 the fight is still live", boss.active(), "state %s" % boss.state):
 		return
 	boss.jump_to_phase(3)
-	_t.eq("P5 phase three: bait the charge", _plate_row(), ["bait_charge", "Bait into walls, then cockpit", Objectives.glyph("bait_charge")])
+	_t.eq("P5 phase three: bait the charge", _plate_row(), ["bait_charge", "", Objectives.glyph("bait_charge")])
 	_t.eq("P6 a baited charge names no one place, so nothing is marked", _marks(), [[], "", ""])
 	boss._posture.staggered = true
-	_t.eq("P5 a stagger between charges keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "Bait into walls, then cockpit", Objectives.COCKPIT_GLYPH]])
+	_t.eq("P5 a stagger between charges keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "", Objectives.COCKPIT_GLYPH]])
 	# A stagger does not hold a Scuttle charge back. From the commit (the lane's tell) to the end of
 	# the run the plate keeps the charge's row, and no marker sends the player at the cockpit.
 	boss._commit_charge()
 	_t.eq("P5 a charge committed through the stagger keeps the charge's row", [boss.staggered(), boss.charge_coming(), _plate_row()],
-		[true, true, ["bait_charge", "Bait into walls, then cockpit", Objectives.glyph("bait_charge")]])
+		[true, true, ["bait_charge", "", Objectives.glyph("bait_charge")]])
 	_t.eq("P6 and marks nothing", _marks(), [[], "", ""])
 	boss._charge["state"] = boss.CHARGE_RUN
-	_t.eq("P5 and through the run", [boss.charging(), _plate_row()], [true, ["bait_charge", "Bait into walls, then cockpit", Objectives.glyph("bait_charge")]])
+	_t.eq("P5 and through the run", [boss.charging(), _plate_row()], [true, ["bait_charge", "", Objectives.glyph("bait_charge")]])
 	_t.eq("P5 with the row's first step live", _game.hud.objective_reading()["step"], 0)
 	boss._posture.staggered = false
 	boss._stun(2.0)
-	_t.eq("P5 a stun keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "Bait into walls, then cockpit", Objectives.COCKPIT_GLYPH]])
+	_t.eq("P5 a stun keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "", Objectives.COCKPIT_GLYPH]])
 	_t.eq("P6 with its marker", _marks(), [[boss.ship.cockpit_point()], "COCKPIT", Objectives.COCKPIT_GLYPH])
 	_t.eq("P5 and the row's second step live", _game.hud.objective_reading()["step"], 1)
 	boss._begin_eject()
-	_t.eq("P5 the eject names the scooter", _plate_row(), ["ram_scooter", "Ram the Admiral's scooter", Objectives.glyph("ram_scooter")])
+	_t.eq("P5 the eject: the scooter", _plate_row(), ["ram_scooter", "", Objectives.glyph("ram_scooter")])
 	_t.eq("P6 and the marker follows the scooter", _marks(), [[boss.scooter.global_position], "SCOOTER", Objectives.glyph("ram_scooter")])
 	# The scooter lands across the arena from the ball, often with the wreck between: the wreck is
 	# world from the eject on and hides what is behind it like any wall.

@@ -10,8 +10,8 @@ const WordBudget := preload("res://src/ui/word_budget.gd")
 
 # The objective board on the slice table (design-v3/LEGIBILITY.md, "A goal exists" and the
 # Warden fight). The plate and the edge marker read one row of objectives.gd in each state:
-# before the Warden "Find the Warden" with the metres, engaged "Break its guard", after ten
-# seconds of weak rams "Get heavy, then return", staggered "Smash the core" and at the gates
+# before the Warden "Find the Warden", engaged and staggered no word (the marks on the Warden say
+# it), after ten seconds of weak rams "Get heavy, then return" and at the gates
 # "Roll through a gate". The staggered Warden is driven through combat.strike(), the real
 # contact path, so the rule's own state moves. The HUD then carries no heft dial, bars, core
 # pips, clock or first-run callout and no part or heft toast; a part name rides the ball for
@@ -121,7 +121,7 @@ func _before_the_warden() -> void:
 	var state := _plate_state()
 	var metres := int(_game.player.ball_position().distance_to(_warden.global_position))
 	_report("O1-3 find", state["words"] == "Find the Warden" and state["metres"] == metres and metres > 0
-			and state["drawn"] == PackedStringArray(["Find the Warden", "%dm" % metres]) and state["marker"] == state["icon"] and state["icon"] != "",
+			and state["drawn"] == PackedStringArray(["Find the Warden"]) and state["marker"] == state["icon"] and state["icon"] != "",
 		"the plate reads \"%s\" with %d m (the ball is %d m out), glyph %s, edge marker glyph %s" % [state["words"], state["metres"], metres, state["icon"], state["marker"]])
 
 
@@ -131,7 +131,7 @@ func _weak_rams() -> void:
 	_combat.strike(_warden, "ram", WEAK_FORCE)
 	await physics_frame
 	var first := _plate_state()
-	_report("O1-3 engaged", first["words"] == "Break its guard" and first["metres"] == -1 and first["marker"] == first["icon"],
+	_report("O1-3 engaged", first["words"] == "" and first["metres"] == -1 and first["marker"] == first["icon"],
 		"after the first strike the plate reads \"%s\" with no distance, glyph %s, edge marker glyph %s" % [first["words"], first["icon"], first["marker"]])
 	var guard_icon: String = first["icon"]
 	for i in 3:
@@ -139,7 +139,7 @@ func _weak_rams() -> void:
 		_combat.strike(_warden, "ram", WEAK_FORCE)
 	await _seconds(1.1)
 	var early := _plate_state()
-	_report("struggling waits", early["words"] == "Break its guard" and _warden.posture() < 50.0,
+	_report("struggling waits", early["words"] == "" and _warden.posture() < 50.0,
 		"9.5 s into weak rams the posture is %.0f and the plate still reads \"%s\"" % [_warden.posture(), early["words"]])
 	await _seconds(1.0)
 	var struggling := _plate_state()
@@ -155,11 +155,11 @@ func _stagger() -> void:
 		await physics_frame
 		guard += 1
 	var state := _plate_state()
-	_report("O1-3 staggered", _warden.staggered() and state["words"] == "Smash the core" and state["marker"] == state["icon"],
+	_report("O1-3 staggered", _warden.staggered() and state["words"] == "" and state["marker"] == state["icon"],
 		"driven through combat.strike(): staggered %s, the plate reads \"%s\", glyph %s, edge marker glyph %s" % [_warden.staggered(), state["words"], state["icon"], state["marker"]])
 	await _seconds(4.6)
 	var after := _plate_state()
-	_report("a stagger clears the struggle", not _warden.staggered() and after["words"] == "Break its guard",
+	_report("a stagger clears the struggle", not _warden.staggered() and after["words"] == "",
 		"the stagger ran out and the plate reads \"%s\"" % after["words"])
 
 

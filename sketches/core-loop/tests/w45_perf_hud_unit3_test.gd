@@ -203,22 +203,6 @@ func _reticle() -> void:
 	_t.eq("reticle: still once the shake ends", draws.n - before, 0)
 	_t.eq("reticle: the shake leaves the reticle centred", reticle.rect().get_center(), reticle.get_viewport_rect().size * 0.5)
 
-	reticle.meter = 1.0
-	reticle.meter_full = true
-	reticle.hide_q = false
-	await _frames(2)
-	before = draws.n
-	await _frames(5)
-	_t.check("reticle: a full meter breathes every frame", draws.n - before >= 5, "%d draws in 5 frames" % (draws.n - before))
-	_t.check("reticle: the Q keycap shows on a full meter", reticle.q_shown() and not reticle.drawn_words().is_empty())
-	reticle.hide_q = true
-	_t.check("reticle: the Q prompt hides the keycap", not reticle.q_shown())
-	reticle.meter_full = false
-	reticle.meter = 0.0
-	await _frames(3)
-	before = draws.n
-	await _frames(3)
-	_t.eq("reticle: still after the breath stops", draws.n - before, 0)
 	var r := AimReticle.GAUGE_RING + AimReticle.METER_GAP + AimReticle.METER_WIDTH
 	_t.eq("reticle: rect is the meter's outer ring", reticle.rect().size, Vector2(r, r) * 2.0)
 	reticle.queue_free()

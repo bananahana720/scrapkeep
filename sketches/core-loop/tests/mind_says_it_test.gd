@@ -1,7 +1,6 @@
 extends SceneTree
 
-# The Mind shows what to do by itself. Its lines are written the first time a player meets each one and come back only
-# for a player who is stuck, and no number or sound word is written over it when it opens or is hit.
+# The Mind shows what to do by itself. Its lines are written only for a player who is stuck, and no number or sound word is written over it when it opens or is hit.
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
@@ -44,19 +43,12 @@ func _words(game) -> String:
 
 func _lines(game, mod) -> void:
 	var id: String = mod.job()
-	game.hud.note_said({"id": ""}, 0)
-	_t.eq("the first time, the line is written", _words(game), Objectives.words(id))
-	game.hud.note_said({"id": id}, 1000)
-	game.hud.note_said({"id": ""}, 1000 + game.hud.SAID_MS - 1)
-	_t.eq("a line that only flashed by was not read, so it is written again", _words(game), Objectives.words(id))
-	game.hud.note_said({"id": id}, 5000)
-	game.hud.note_said({"id": ""}, 5000 + game.hud.SAID_MS)
-	_t.eq("once read, it stays away", _words(game), "")
+	_t.eq("in the fight nothing is written", _words(game), "")
 	_t.eq("and the row is still known by its id", game.hud.objective_reading()["id"], id)
 	mod.guard.idle_cycles = 3
-	_t.eq("a player who is stuck is told again", _words(game), Objectives.words(id))
+	_t.eq("a player who is stuck is told", _words(game), Objectives.words(id))
 	mod.guard.idle_cycles = 0
-	_t.check("lines of other fights are never put away", not Objectives.once("smash_core") and not Objectives.once("break_guard"))
+	_t.eq("and the line goes with the next hit", _words(game), "")
 
 
 # A blow on the open machine, first as it is, then with its mark taken off to prove that this would be seen.

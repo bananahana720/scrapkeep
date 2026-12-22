@@ -127,7 +127,6 @@ const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
 const TOAST_HOLD := {3: 2.4, 2: 1.6}
 const TOAST_MIN_CONTRAST := 6.5
-const EVENT_LINE_CAP := 12.0
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
 const TOAST_WORDS := 4
 const CORE_WORDS := ["", "Gates may offer rares", "Gates offer rares, relics", "Gates at their best"]
@@ -205,8 +204,6 @@ const FIELD_ARGS := {
 var game
 var reticle
 var profile
-var _said := ""
-var _said_at := 0
 var ability_bar
 var _instruments: Control
 var key_glyphs
@@ -262,7 +259,6 @@ var _lore_left := 0.0
 var _lore_due := false
 var _lore_age := 0.0
 var _lore_cap: KeycapView
-var _waiting_incoming: Dictionary = {}
 var _called_shot_row: HBoxContainer
 var _called_shot_cap: KeycapView
 var _glyph_device := ""
@@ -282,8 +278,6 @@ var _struggle := Objectives.Struggle.new()
 var _done := Objectives.Done.new()
 var _site = null
 # Shorter than this on screen, a line that is only said once has not been read.
-const SAID_MS := 1200
-const SAID_PREFIX := "said_"
 const ARMOR_PEAK_FLOOR := 100.0
 class ConsumableSlot:
 	extends Control
@@ -659,10 +653,6 @@ func setup(game_ref, menu_profile = null) -> void:
 			progress.story_chapter_punched.connect(_on_story_chapter_punched)
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
-	game.events.event_ended.connect(_on_event_ended)
-	game.events.event_started.connect(_end_event_line)
-	game.events.event_announced.connect(_on_event_announced)
-	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		if not source in EventKinds.CHOSEN_SOURCES:
 			_name_part(part_id)
@@ -1077,7 +1067,6 @@ func clear_toasts() -> void:
 	_after_kit.clear()
 	_toast = {}
 	_held_toast = {}
-	_waiting_incoming.clear()
 	_toast_row.visible = false
 	_sync_called_shot_cue(false)
 
@@ -1253,60 +1242,6 @@ func _exit_tree() -> void:
 func _on_posture(enemy: Node3D, posture: float, staggered: bool) -> void:
 	if enemy == game.flow.warden:
 		_struggle.note_posture(posture, staggered)
-
-
-func _on_event_announced(event_id: String, seconds_until: float, at: Vector3) -> void:
-	if seconds_until > 0.0:
-		if event_id == "stocktake_muster":
-			_waiting_incoming[event_id] = true
-		var called := _call_of(event_id)
-		# What comes at a place has its mark there (edge_markers.gd). Words are for the weather, that has none.
-		if called == "" or at.is_finite():
-			return
-		var life := minf(seconds_until, EVENT_LINE_CAP)
-		_on_field_fact(called, "event_announced", maxf(life - TOAST_IN - TOAST_OUT, 0.0), Palette.SLATE_INK)
-		var line := _held_toast if launch_card.showing() else _toast
-		if not line.is_empty():
-			line["event"] = event_id
-	else:
-		_waiting_incoming.erase(event_id)
-
-
-func _call_of(event_id: String) -> String:
-	var called: String = game.world.activities.called(event_id)
-	if called != "":
-		return called
-	return event_id.replace("_", " ").capitalize() if game.world.events == null else game.world.events.call_of(event_id)
-
-
-func _keep_event_line(delta: float) -> void:
-	if edge_markers == null:
-		return
-	var held: Array = edge_markers.held_ids()
-	for id in _waiting_incoming:
-		if not id in held:
-			held.append(id)
-	if held.is_empty():
-		return
-	if _toast.is_empty():
-		if _held_toast.is_empty() and not launch_card.showing():
-			_on_event_announced(String(held[0]), TOAST_IN + TOAST_OUT, Vector3.INF)
-	elif String(_toast.get("event", "")) in held:
-		_toast["left"] = maxf(_toast["left"], TOAST_OUT + delta)
-
-
-func _end_event_line(event_id: String) -> void:
-	if event_id == "":
-		return
-	_waiting_incoming.erase(event_id)
-	for entry in [_toast, _held_toast]:
-		if entry.has("event") and entry["event"] == event_id:
-			entry["left"] = minf(entry["left"], TOAST_OUT)
-			entry["event"] = ""
-
-
-func _on_event_ended(event_id: String, _outcome: String) -> void:
-	_end_event_line(event_id)
 
 
 func toast_kind(kind: String, fields := {}, hold := -1.0, tint := Color(0, 0, 0, 0)) -> void:
@@ -1546,7 +1481,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		profile.flush_pending()
 	part_name.clear()
 	_threat = 0
-	_waiting_incoming.clear()
 	_sync_called_shot_cue(false)
 	_begin_engagement(false)
 	_done.clear()
@@ -1955,7 +1889,8 @@ func objective_reading() -> Dictionary:
 		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
-	var known: bool = Objectives.once(id) and not reading.get("stuck", false) and profile.seen(SAID_PREFIX + id)
+	# In a fight the lamp and the mark on the machine say it. Words come only for one who is stuck.
+	var shown: bool = KeyGlyphs.fight_live(flow) and not (reading.get("stuck", false) or _struggle.struggling)
 	if id == "find_activity":
 		words = Objectives.activity_words(String(site.id), activities.called(String(site.id)))
 		# What is written nowhere in the world: a stake, a count, a surge's state.
@@ -1972,21 +1907,11 @@ func objective_reading() -> Dictionary:
 			words = String(boss_row["obj_open"]) if boss_open else String(boss_row["obj_closed"])
 			icon = "cat_damage" if boss_open else "obj_warden"
 			color = EventKinds.state_color("open") if boss_open else Palette.ANCIENT
-	return {"id": id, "icon": icon, "words": "" if known else words, "color": color, "known": known,
+	return {"id": id, "icon": icon, "words": "" if shown else words, "color": color,
 		"progress": gate.yard_fraction() if id == "break_yard_crew" \
 			else game.beacon.fraction() if id in RING_ROWS else -1.0,
 		"distance": int(distance) if id == "find_warden" and distance < INF else -1,
 		"step": Objectives.live_step(id, String(asked[0]["what"]) if not asked.is_empty() else "")}
-
-
-# A row that is said once counts as said when it goes after being up long enough to read.
-func note_said(goal: Dictionary, now_ms: int) -> void:
-	if goal["id"] == _said:
-		return
-	if Objectives.once(_said) and now_ms - _said_at >= SAID_MS:
-		profile.mark_seen(SAID_PREFIX + _said)
-	_said = goal["id"]
-	_said_at = now_ms
 
 
 func plate_shown(reading := {}) -> Dictionary:
@@ -2282,9 +2207,8 @@ func _process(delta: float) -> void:
 		consumable_slot.set_armed(Consumables.duplicator_left(run), Consumables.overload_armed(run))
 
 		var goal := objective_reading()
-		note_said(goal, SimClock.msec())
 		var reading := plate_shown(goal)
-		_objective.set_objective("" if reading.get("known", false) else reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
+		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
 		# Kit confirmations hide the objective, so align notices when the goal changes.
 		if edge_markers.objective_id != goal["id"]:
 			_toast_row.alignment = BoxContainer.ALIGNMENT_BEGIN if goal["id"] in OPEN_ROWS else BoxContainer.ALIGNMENT_CENTER
@@ -2325,7 +2249,10 @@ func _process(delta: float) -> void:
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	if hud_mid:
 		_step_rest(mid_delta)
-		var slots: Array = _met.known(_slots.slots(game, _kit_arriving))
+		var slots: Array = _slots.slots(game, _kit_arriving)
+		if not slots.is_empty():
+			slots.append(AbilitySlots.ultimate_slot(game))
+		slots = _met.known(slots)
 		ability_bar.update_slots(slots, tint, shape)
 		if hud_slow:
 			ability_bar.hide_keys(key_glyphs.shown_glyphs())
@@ -2378,10 +2305,8 @@ func _step_ultimate(tint: Color) -> void:
 	var ult: Dictionary = AbilitySlots.ultimate_of(game)
 	var active: bool = ult["state"] == "active"
 	reticle.meter_active = active
-	reticle.meter_full = ult["state"] == "ready"
-	reticle.meter = _set_piece_left(float(ult["fill"])) if active else float(ult["fill"])
+	reticle.meter = _set_piece_left(float(ult["fill"])) if active else 0.0
 	reticle.meter_color = AimReticle.meter_fill_color(tint)
-	reticle.hide_q = key_glyphs.shown_glyphs().has(reticle.q_glyph())
 	ability_bar.set_piece = active
 	var combat = game.get("combat")
 	ability_bar.line_loaded = combat != null and combat.has_method("line_load") and not (combat.line_load() as Dictionary).is_empty()
@@ -2415,12 +2340,8 @@ func _build_called_shot_cue() -> void:
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", UiTokens.GAP_S)
 	badge.add_child(line)
-	_called_shot_cap = KeycapView.new(Glyphs.of("interact"), Palette.SAND, 24.0)
+	_called_shot_cap = KeycapView.new(Glyphs.of("interact"), Palette.LEDGER_CREAM, 28.0)
 	line.add_child(_called_shot_cap)
-	var label := _label(UiTokens.BODY)
-	label.text = "Press to call shot"
-	label.add_theme_color_override("font_color", Palette.SAND)
-	line.add_child(label)
 
 
 func _on_called_shot_changed(state: String, _call: String) -> void:
@@ -2621,7 +2542,6 @@ func _step_toast(delta: float) -> void:
 		_held_toast = {}
 	if not _after_kit.is_empty() and _toast.is_empty() and not kit_confirming() and not launch_card.showing():
 		_show_toast(_after_kit.pop_front())
-	_keep_event_line(delta)
 	_toast_row.visible = not _toast.is_empty() and not launch_card.showing() and not _quiet
 	if _toast_row.visible and not _take_toast_slot():
 		_toast_row.visible = false

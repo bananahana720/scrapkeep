@@ -14,6 +14,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const PigRun := preload("res://src/world/pig_run.gd")
 const BOOST_WAIT_MAX := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
@@ -25,6 +26,12 @@ const ULTIMATE_EXITS := {
 }
 const LETGO := "letgo"
 const LETGO_WORD := "LET GO"
+# The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
+const WORDED := [LETGO, "recall", "bail"]
+const PICTURES := {LETGO: "arrow", "ultimate": "star"}
+# The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
+const HUMP_FROM := 50.0
+const HUMP_CONE := 0.5
 # The trigger, on the first machine far enough away that rolling is the slower answer. Once.
 const SHOOT := "fire"
 const SHOOT_FROM := 25.0
@@ -71,6 +78,8 @@ var _left_of_anchor := {}
 var _was_drawn := {}
 var _boost_wait := 0.0
 var _prey: Node3D
+var _hump := Vector3.INF
+var _face := Vector3.INF
 var _look_left := 0.0
 
 
@@ -248,7 +257,9 @@ func step(delta: float, view: Dictionary) -> void:
 	if view.get("fight", false) and profile.uses("ultimate") == 0:
 		ready["ultimate"] = false
 	_boost_wait = BOOST_WAIT_MAX if view.get("fast", true) else _boost_wait + delta
-	if _boost_wait < BOOST_WAIT_MAX or view.get("learning_drive", false) or view["line"] != "":
+	_hump = view.get("hump", Vector3.INF)
+	_face = view.get("face", Vector3.INF)
+	if (_boost_wait < BOOST_WAIT_MAX and not _hump.is_finite()) or view.get("learning_drive", false) or view["line"] != "":
 		ready["boost"] = false
 	# Keep the first steer legible. A deliberate attempt, a mount or a live
 	# line still gets its own prompt, and hidden hints keep their first turn.
@@ -279,6 +290,10 @@ func step(delta: float, view: Dictionary) -> void:
 	_points = view["points"].duplicate()
 	if _vault != Vector3.INF:
 		_points["jump"] = _vault
+	if _hump.is_finite():
+		_points["boost"] = _hump
+	if _face.is_finite():
+		_points["interact"] = _face
 	_line = line
 	var teach_pull: bool = line == "world" and ready["winch"] and (
 		(_winch_held and not _release_cued) or (profile.uses("winch") == 0 and _stood < LINE_STAND))
@@ -340,12 +355,14 @@ func vault_anchor() -> Vector3:
 	return Vector3.INF
 
 
-# A key on the thing it works on needs no word: the thing says the rest. Beside the ball it keeps one.
+# A key on the thing it works on needs no picture either: the thing says the rest.
 func on_thing(verb: String) -> bool:
 	match verb:
 		"harpoon", SHOOT: return true
 		"winch": return _line == "body"
 		"jump": return _vault != Vector3.INF
+		"boost": return _hump.is_finite()
+		"interact": return _face.is_finite()
 	return false
 
 
@@ -365,6 +382,16 @@ func _far_machine(delta: float) -> Vector3:
 				nearest = far
 				_prey = enemy
 	return _prey.global_position if is_instance_valid(_prey) else Vector3.INF
+
+
+func _hump_ahead() -> Vector3:
+	var ball: Vector3 = game.player.shown_position()
+	var way: Vector3 = game.player.planar_velocity()
+	for run in get_tree().get_nodes_in_group(PigRun.HUMP_GROUP):
+		var at: Vector3 = run.sign_place()
+		if at.distance_to(ball) <= HUMP_FROM and run.before_hump(ball) and (way.length() < 1.0 or way.normalized().dot(ball.direction_to(at)) > HUMP_CONE):
+			return at
+	return Vector3.INF
 
 
 func prompt_point(verb: String) -> Vector3:
@@ -430,7 +457,7 @@ func drawn_words() -> PackedStringArray:
 		if not _drawn(prompt):
 			continue
 		out.append_array(Keycap.words(glyph_of(prompt["verb"])))
-		if prompt["word"] != "" and not on_thing(prompt["verb"]):
+		if prompt["word"] != "" and prompt["verb"] in WORDED:
 			out.append(prompt["word"])
 	return out
 
@@ -455,7 +482,7 @@ static func _bounds(item: Dictionary) -> Rect2:
 	var at: Vector2 = item["at"]
 	var size := Keycap.size_of(item["glyph"], KEY_H)
 	var left := at - size * 0.5
-	if item["verb"] == LETGO or item["icon"] != "":
+	if PICTURES.has(item["verb"]) or item["icon"] != "":
 		size.x += 5.0 + KEY_H * 0.9
 	if item["word"] != "":
 		size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
@@ -534,6 +561,9 @@ func _physics_process(delta: float) -> void:
 	var prey := _far_machine(delta)
 	if prey.is_finite():
 		view["prey"] = prey
+	view["hump"] = _hump_ahead()
+	if view["ready"]["interact"]:
+		view["face"] = game.player.mount_spot()
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
@@ -550,10 +580,10 @@ func _placements() -> Array:
 			continue
 		if prompt["verb"] in RETICLE_VERBS:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
-			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"], "glyph": glyph_of(prompt["verb"]), "icon": ""})
+			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"] if prompt["verb"] in WORDED else "", "glyph": glyph_of(prompt["verb"]), "icon": ""})
 			continue
 		var verb: String = prompt.verb
-		var by_ball := (verb in BALL_VERBS and not (verb == "jump" and _vault != Vector3.INF)) \
+		var by_ball := (verb in BALL_VERBS and not on_thing(verb)) \
 			or (_line == "world" and verb in ["winch", LETGO])
 		var at := cam.unproject_position(ball if by_ball else prompt_point(verb)).round()
 		var anchor_x := at.x
@@ -563,8 +593,8 @@ func _placements() -> Array:
 		else:
 			at += THING_OFFSET
 		var alone := on_thing(verb)
-		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": "" if alone else prompt["word"],
-			"glyph": glyph_of(verb), "icon": "" if alone or verb == LETGO else icon_of(verb, _line)})
+		out.append({"verb": verb, "at": at, "anchor_x": anchor_x, "word": prompt["word"] if verb in WORDED else "",
+			"glyph": glyph_of(verb), "icon": "" if alone or PICTURES.has(verb) else icon_of(verb, _line)})
 	if not out.is_empty():
 		_clear_sight(cam, ball, out)
 	return out
@@ -606,17 +636,17 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 	if index >= _placed.size():
 		return
 	var placed: Dictionary = _placed[index]
-	# One plate: the key in cream enamel. Beside the ball also the picture and the one word of what it does.
+	# One plate: the key in cream enamel. Beside the ball also the picture of what it does.
 	var cream := Palette.LEDGER_CREAM
 	var bounds := _bounds(placed)
 	bounds.position -= placed.at
 	UiDraw.steel_plate(canvas, bounds.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD if placed.word == "" else PLATE_PAD + 3.0, PLATE_PAD * 0.7))
 	var cap := Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cream if Keycap.is_mouse(placed.glyph) else UiTokens.INK, KEY_H, cream, cream.darkened(0.35))
 	var edge := cap.end.x + 5.0
-	if placed.verb == LETGO or placed.icon != "":
+	if PICTURES.has(placed.verb) or placed.icon != "":
 		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
-		if placed.verb == LETGO:
-			canvas.draw_texture_rect(Icons.shape("arrow"), box, false, cream)
+		if PICTURES.has(placed.verb):
+			canvas.draw_texture_rect(Icons.shape(PICTURES[placed.verb]), box, false, cream)
 		else:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0

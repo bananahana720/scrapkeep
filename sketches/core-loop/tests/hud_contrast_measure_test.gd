@@ -16,7 +16,6 @@ const Gauge := preload("res://src/ui/gauge.gd")
 const RestartMeter := preload("res://src/ui/restart_meter.gd")
 const AbilityBar := preload("res://src/ui/ability_bar.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
-const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -297,12 +296,6 @@ func _initialize() -> void:
 	_t.check("W1-118: WhyCallout.Piece word_colors matches lightened color",
 		Capture._word_colors(piece)[0].is_equal_approx(Palette.ARC.lightened(0.35)))
 	piece.free()
-
-	var ar := AimReticle.new()
-	ar.meter_full = true
-	_t.check("W1-118: AimReticle word_colors matches meter_rim(true)",
-		Capture._word_colors(ar)[0].is_equal_approx(AimReticle.meter_rim(true)))
-	ar.free()
 
 	var fs := FirstSteps.new()
 	var kg := KeyGlyphs.new()

@@ -3,38 +3,18 @@ extends Control
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const Icons := preload("res://src/ui/icons.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Palette := preload("res://src/core/palette.gd")
-const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 
 
 const SIZE := Vector2(236.0, 66.0)
 const GLANCE_SECONDS := 0.6
-const TICKS := [0.25, 0.5, 0.75]
 const FONT := UiTokens.LABEL
 const HEALTH_H := 14.0
 const MARGIN := float(UiTokens.GAP_L)
-const NAME_WIDTH := 138.0
-const PIP := 16.0
-const PIP_GAP := 6.0
-const BAR_HEIGHT := 12.0
-const BANK_POST := 4.0
-const GLYPH := 26.0
-const GAP := 10.0
-const EMPTY_ALPHA := 0.35
-const PHASE := 18.0
-const PHASE_GAP := 16.0
-const PHASE_OFFSET_Y := 14.0
-const PHASE_DROP := PHASE * 0.5 + PHASE_OFFSET_Y + 2.0
 const CRACK_SECONDS := 0.9
-const CRACK_POP := 0.5
-const LIGHT_SECONDS := 0.4
 const NO_HAND := -1
-const SERIAL := 46
-const STENCIL := UiTokens.LABEL
 static var reduced_motion := false
 
 var _warden: Node3D
@@ -43,8 +23,6 @@ var _glance_left := 0.0
 var _phases
 var _seen_phase := 0
 var _turn_age := -1.0
-var _frame: StyleBox
-var _frame_hand := NO_HAND
 var _was_active := false
 var _poll_accum := 0.0
 var _sig_hand := -1
@@ -85,8 +63,6 @@ func unbind() -> void:
 	_phases = null
 	_seen_phase = 0
 	_turn_age = -1.0
-	_frame = null
-	_frame_hand = NO_HAND
 	_was_active = false
 	_poll_accum = 0.0
 	_sig_hand = -1
@@ -127,10 +103,9 @@ func drawn_words() -> Array:
 
 
 func word_colors() -> Array[Color]:
-	var which := hand()
-	if not active() or which == NO_HAND:
+	if not active():
 		return []
-	return [UiTokens.HANDS[which].ink]
+	return [Palette.LEDGER_CREAM]
 
 
 func drawn_number() -> String:
@@ -226,11 +201,6 @@ static func bar_color_for(open: bool) -> Color:
 	return EventKinds.state_color("open") if open else EventKinds.role_color("neutral")
 
 
-static func pip_color(filled: bool) -> Color:
-	var neutral := EventKinds.role_color("neutral")
-	return neutral if filled else _fade(neutral, EMPTY_ALPHA)
-
-
 static func crack_backing() -> Color:
 	return UiDraw.OUTLINE
 
@@ -293,15 +263,11 @@ func rogue_label() -> String:
 
 
 func name_width() -> float:
-	if rogue():
-		return _stencil_face().get_string_size(rogue_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, STENCIL).x + GAP
-	if not is_instance_valid(_warden):
-		return NAME_WIDTH
-	return maxf(NAME_WIDTH, UiFonts.face(hand()).get_string_size(_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x + GAP)
+	return UiDraw.width(_label(), FONT) if is_instance_valid(_warden) else 0.0
 
 
-static func _stencil_face() -> Font:
-	return UiFonts.face(UiTokens.Hand.ROGUE, true)
+func _label() -> String:
+	return rogue_label() if rogue() else _name()
 
 
 func shows_guard() -> bool:
@@ -366,19 +332,13 @@ func _exit_tree() -> void:
 	unbind()
 
 
-static func _fade(color: Color, alpha: float) -> Color:
-	var out := color
-	out.a = alpha
-	return out
-
-
 # The name, and one bar in as many parts as the boss has: what is left of it, and nothing else.
 func _draw() -> void:
 	if not active():
 		return
-	UiDraw.steel_plate(self, Rect2(Vector2.ZERO, SIZE if size.x < SIZE.x else Vector2(size.x, SIZE.y)))
+	UiDraw.steel_plate(self, Rect2(Vector2.ZERO, size))
 	var mid := size.x * 0.5
-	var words := rogue_label() if rogue() else plate_name()
+	var words := _label()
 	UiDraw.text(self, mid - UiDraw.width(words, FONT) * 0.5, 19.0, words, FONT, Palette.LEDGER_CREAM)
 	var line := Rect2(MARGIN, 38.0, size.x - MARGIN * 2.0, HEALTH_H)
 	draw_rect(line.grow(2.0), UiDraw.OUTLINE)
@@ -427,91 +387,5 @@ func body() -> Node3D:
 	return _warden if active() else null
 
 
-func frame_box() -> StyleBox:
-	var which := hand()
-	if which == NO_HAND:
-		_frame = null
-		_frame_hand = NO_HAND
-		return null
-	if _frame == null or _frame_hand != which:
-		_frame = ScrapFrame.hand_plate(which, SERIAL)
-		_frame_hand = which
-	return _frame
-
-
-func _hand_text(which: int, x: float, y: float, value: String) -> void:
-	var stencil := which == UiTokens.Hand.ROGUE
-	var font := _stencil_face() if stencil else UiFonts.face(which)
-	var font_size := STENCIL if stencil else FONT
-	var color: Color = UiTokens.HANDS[which].ink
-	var at := Vector2(x, y + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
-	draw_string_outline(font, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 6, UiDraw.OUTLINE)
-	draw_string(font, at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
-
-
 static func phase_color() -> Color:
 	return EventKinds.color("boss_phase_changed")
-
-
-func diamond_scale(i: int) -> float:
-	if reduced_motion or _turn_age < 0.0:
-		return 1.0
-	if i == phase() - 2:
-		return 1.0 + CRACK_POP * sin(PI * clampf(_turn_age / CRACK_SECONDS * 3.0, 0.0, 1.0))
-	if i == phase() - 1:
-		return clampf(_turn_age / LIGHT_SECONDS, 0.25, 1.0)
-	return 1.0
-
-
-func _draw_phases() -> void:
-	var pips := phase_pips()
-	if pips.is_empty():
-		return
-	var span := pips.size() * PHASE + (pips.size() - 1) * PHASE_GAP
-	var x := (size.x - span) * 0.5 + PHASE * 0.5
-	var neutral := EventKinds.role_color("neutral")
-	var cracking := _turn_age >= 0.0
-	var t := _turn_age / CRACK_SECONDS if cracking else 1.0
-	for i in pips.size():
-		var c := Vector2(x + i * (PHASE + PHASE_GAP), SIZE.y + PHASE_OFFSET_Y)
-		var state: String = pips[i]
-		var just_spent := cracking and i == phase() - 2
-		var half := PHASE * 0.5 * diamond_scale(i)
-		var shape := PackedVector2Array([c + Vector2(0.0, -half), c + Vector2(half, 0.0), c + Vector2(0.0, half), c + Vector2(-half, 0.0)])
-		var ring := shape.duplicate()
-		ring.append(shape[0])
-		match state:
-			"live":
-				draw_colored_polygon(shape, phase_color())
-				draw_polyline(ring, crack_backing(), 2.0)
-			"spent":
-				draw_colored_polygon(shape, crack_backing())
-				draw_polyline(ring, _fade(neutral, EMPTY_ALPHA), 2.0)
-				var crack := PackedVector2Array([c + Vector2(-1.5, -half), c + Vector2(1.5, -1.0), c + Vector2(-1.5, 1.0), c + Vector2(1.5, half)])
-				draw_polyline(crack, crack_backing(), 3.5)
-				draw_polyline(crack, phase_color() if just_spent else neutral, 1.5)
-			_:
-				draw_colored_polygon(shape, crack_backing())
-				draw_polyline(ring, neutral, 2.0)
-		if just_spent and not reduced_motion:
-			var shard_color := _fade(phase_color(), 1.0 - t)
-			for side in [-1.0, 1.0]:
-				var at := c + Vector2(side * (half + 10.0 * t), -6.0 * t + 14.0 * t * t)
-				draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, -3.0), at + Vector2(side * 3.0, 1.0), at + Vector2(-side * 1.0, 2.0)]), shard_color)
-
-
-func _draw_pip(rect: Rect2, pip: Dictionary, _color: Color) -> void:
-	draw_rect(rect.grow(1.5), UiDraw.OUTLINE)
-	if pip["filled"]:
-		var fill := pip_color(true)
-		draw_rect(rect, fill)
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 3.0)), fill.lightened(0.28))
-		draw_rect(Rect2(Vector2(rect.position.x, rect.end.y - 2.0), Vector2(rect.size.x, 2.0)), fill.darkened(0.28))
-	else:
-		draw_rect(rect, UiDraw.TRACK)
-		draw_rect(rect, pip_color(false), false, 2.0)
-	if pip["cracked"]:
-		var c := rect.get_center()
-		var line := PackedVector2Array([c + Vector2(-3.0, -PIP * 0.5), c + Vector2(2.0, -2.0), c + Vector2(-2.0, 2.0), c + Vector2(3.0, PIP * 0.5)])
-		draw_polyline(line, crack_backing(), 4.5)
-		draw_polyline(line, crack_color(), 2.5)

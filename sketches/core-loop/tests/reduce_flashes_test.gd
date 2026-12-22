@@ -171,7 +171,7 @@ func _finish() -> void:
 
 
 # RF-4b (FX-06): the flash dims, but a hit from a known side also gets a steady ink notch on that
-# edge, the same NOTCH_S in every mode, inside the screen with its tip on the edge toward the
+# edge, the same LONGEST_S in every mode, inside the screen with its tip on the edge toward the
 # source. An unknown source flashes every edge and draws no notch.
 func _notch(edge) -> void:
 	var shown := []
@@ -179,13 +179,13 @@ func _notch(edge) -> void:
 		_game.set_reduce_flashes(mode[0])
 		_game.set_reduced_motion(mode[1])
 		edge.flash(Vector2.LEFT, Color.RED, 0.3, 0.4)
-		edge._process(EdgeFlash.NOTCH_S - 0.05)
+		edge._process(EdgeFlash.LONGEST_S - 0.05)
 		var held: bool = edge.notch_shown()
 		edge._process(0.06)
 		shown.append([held, edge.notch_shown()])
 	_game.set_reduce_flashes(false)
 	_game.set_reduced_motion(false)
-	_t.eq("RF-4b the notch holds NOTCH_S in every mode, then clears", shown, [[true, false], [true, false], [true, false], [true, false]])
+	_t.eq("RF-4b the notch holds LONGEST_S in every mode, then clears", shown, [[true, false], [true, false], [true, false], [true, false]])
 	edge.flash(Vector2.ZERO, Color.RED, 0.3, 0.4)
 	_t.check("RF-4b an unknown source draws no notch", not edge.notch_shown())
 	var view := Vector2(1600, 900)

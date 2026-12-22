@@ -8,8 +8,6 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Harpoon := preload("res://src/movement/harpoon.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
-const Keycap := preload("res://src/ui/keycap.gd")
-const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -34,9 +32,6 @@ const BACKING_ALPHA := 0.55
 const METER_GAP := float(UiTokens.GAP_M)
 const METER_WIDTH := 4.0
 const METER_SWEEP := TAU * 0.75
-const METER_Q_H := 20.0
-const BREATH_HZ := 1.0
-const BREATH_DEPTH := 0.12
 const BACK_OVER := 0.2
 const LINE_OVER := 0.6
 const PILOT_SHARE := 0.65
@@ -89,10 +84,8 @@ var gauge := 0.0
 var gauge_color := Color.WHITE
 var harpoon_fill := 1.0
 var meter := 0.0
-var meter_full := false
 var meter_active := false
 var meter_color := Color.WHITE
-var hide_q := false
 var cadence := {}
 var cadence_color := Color.WHITE
 var _hit_seen := []
@@ -106,7 +99,6 @@ var _hit_tick_left := 0.0
 var _hit_tick_kill := false
 var _hit_tick_strength := 1.0
 var _deflect_pip_left := 0.0
-var _breath_clock := 0.0
 var _cover := 0.0
 var _reticle_poll_accum := 0.0
 const OUT_OF_RANGE_FRAMES := 6
@@ -133,19 +125,15 @@ var _d_harpoon_fill := 0.0
 var _d_gauge := 0.0
 var _d_gauge_color := Color.WHITE
 var _d_meter := 0.0
-var _d_meter_full := false
 var _d_meter_active := false
 var _d_meter_color := Color.WHITE
-var _d_hide_q := false
 var _d_cover := 0.0
 var _d_view := Vector2.ZERO
-var _d_glyph := ""
 var _d_snap_point := Vector3.INF
 var _d_cam_xform := Transform3D()
 var _d_cam_fov := 0.0
 var _d_cadence := []
 var _d_cadence_color := Color.WHITE
-var _d_pulse_bucket := -1
 var _was_animating := false
 var _anim_redraw_ms := -1000
 var _redraws := 0
@@ -222,10 +210,8 @@ func _process(delta: float) -> void:
 	var snap_point: Vector3 = aim.get("point", Vector3.INF) if has_snap and aim.get("point") is Vector3 else Vector3.INF
 	var cam_xform := camera.global_transform if has_snap and camera != null else Transform3D()
 	var cam_fov := camera.fov if has_snap and camera != null else 0.0
-	var glyph := q_glyph() if q_shown() else ""
 	var horde_on := horde_active
-	var pulse_bucket := int(SimClock.display_msec() / 66) if (meter_full and not reduced_motion and horde_on) else -1
-	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0 or (meter_full and (not horde_on or pulse_bucket != _d_pulse_bucket))
+	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0
 	var cover_val := snappedf(_cover, 0.05)
 	var harpoon_q := snappedf(harpoon_fill, 0.04)
 	var gauge_q := snappedf(gauge, 0.03)
@@ -255,14 +241,14 @@ func _process(delta: float) -> void:
 		or grip != _d_grip or warden_guarded != _d_warden_guarded \
 		or pole_bracing != _d_pole_bracing \
 		or hooked != _d_hooked or grapple != _d_grapple \
-		or meter_full != _d_meter_full or meter_active != _d_meter_active \
+		or meter_active != _d_meter_active \
 		or meter_color != _d_meter_color or gauge_color != _d_gauge_color \
-		or view != _d_view or glyph != _d_glyph or centre.round() != _drawn_centre.round() \
+		or view != _d_view or centre.round() != _drawn_centre.round() \
 		or cadence_inst_diff or cadence_color != _d_cadence_color \
 		or (has_snap and cam_fov != _d_cam_fov)
 	var smooth_dirty := grace_q != _d_grace_frac or pole_q != _d_pole_frac \
 		or harpoon_q != _d_harpoon_fill or gauge_q != _d_gauge \
-		or meter_q != _d_meter or hide_q != _d_hide_q \
+		or meter_q != _d_meter \
 		or cover_val != _d_cover or cadence_smooth_diff \
 		or (has_snap and (snap_point != _d_snap_point or cam_xform != _d_cam_xform))
 	var now_ms := SimClock.display_msec()
@@ -287,19 +273,15 @@ func _process(delta: float) -> void:
 		_d_gauge = gauge_q
 		_d_gauge_color = gauge_color
 		_d_meter = meter_q
-		_d_meter_full = meter_full
 		_d_meter_active = meter_active
 		_d_meter_color = meter_color
-		_d_hide_q = hide_q
 		_d_cover = cover_val
 		_d_view = view
-		_d_glyph = glyph
 		_d_snap_point = snap_point
 		_d_cam_xform = cam_xform
 		_d_cam_fov = cam_fov
 		_d_cadence = cadence_now
 		_d_cadence_color = cadence_color
-		_d_pulse_bucket = pulse_bucket
 		_redraws += 1
 		queue_redraw()
 	_drawn_centre = centre
@@ -356,7 +338,6 @@ func step(delta: float) -> void:
 	if _hit_tick_left <= 0.0:
 		_hit_tick_kill = false
 	_deflect_pip_left = maxf(0.0, _deflect_pip_left - delta)
-	_breath_clock = _breath_clock + delta if meter_full else 0.0
 	harpoon_fill = harpoon_readiness()
 	var hit := cadence_hit(cadence)
 	if hit.is_empty():
@@ -384,14 +365,6 @@ static func meter_fill_color(class_color: Color) -> Color:
 	return class_color
 
 
-static func meter_rim(full: bool) -> Color:
-	return EventKinds.role_color("live") if full else Color(UiTokens.INK, BACKING_ALPHA)
-
-
-static func breathe(t: float) -> float:
-	return 1.0 + BREATH_DEPTH * sin(TAU * BREATH_HZ * t)
-
-
 static func over_pilot(apart: float, pilot_px: float) -> float:
 	if pilot_px <= 0.0:
 		return 0.0
@@ -407,22 +380,6 @@ func cover(centre: Vector2) -> float:
 	var ball := camera.unproject_position(at)
 	var edge := camera.unproject_position(at + camera.global_basis.x * Tuning.RADIUS * PILOT_SHARE)
 	return over_pilot(centre.distance_to(ball), ball.distance_to(edge))
-
-
-func q_shown() -> bool:
-	return meter_full and not meter_active and not hide_q
-
-
-func q_glyph() -> String:
-	return Glyphs.of("ultimate")
-
-
-func drawn_words() -> PackedStringArray:
-	return Keycap.words(q_glyph()) if q_shown() else PackedStringArray()
-
-
-func word_colors() -> Array[Color]:
-	return [meter_rim(true)] if q_shown() else []
 
 
 func _on_line_state(state: String, _target: Node3D, _at: Vector3, _cause: String) -> void:
@@ -552,8 +509,12 @@ func _draw() -> void:
 		draw_arc(centre, GAUGE_RING, 0.0, TAU, 24, ink, GAUGE_WIDTH + UiTokens.EDGE + 1.0, false)
 		draw_arc(centre, GAUGE_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(gauge, 0.0, 1.0), 24, _thin(gauge_color),
 			GAUGE_WIDTH + (1.5 if gauge >= 1.0 else 0.0), false)
-	if meter_full or meter_active:
-		_draw_meter(centre)
+	# How long the big one still runs. Whether it is ready stands with the other tools, beside the gauge.
+	if meter_active and meter > 0.0:
+		var whole := meter_span(1.0)
+		var left := meter_span(meter)
+		draw_arc(centre, meter_radius(), whole.x, whole.y, 48, _back(Color(UiTokens.INK, BACKING_ALPHA)), METER_WIDTH + 2.0)
+		draw_arc(centre, meter_radius(), left.x, left.y, 48, _thin(meter_color), METER_WIDTH)
 	match drawn_shape(style):
 		"dot":
 			draw_circle(centre, 4.2, ink)
@@ -685,24 +646,6 @@ func _thin(c: Color) -> Color:
 
 func _back(c: Color) -> Color:
 	return Color(c, c.a * lerpf(1.0, BACK_OVER, _cover))
-
-
-func _draw_meter(centre: Vector2) -> void:
-	if meter <= 0.0 and not meter_full:
-		return
-	var r := meter_radius()
-	var whole := meter_span(1.0)
-	var span := meter_span(meter)
-	draw_arc(centre, r, whole.x, whole.y, 48, _back(meter_rim(false)), METER_WIDTH + 2.0)
-	var width := METER_WIDTH * (breathe(_breath_clock) if meter_full else 1.0)
-	if span.y > span.x:
-		draw_arc(centre, r, span.x, span.y, 48, _thin(meter_color), width)
-	if meter_full:
-		var rim := _thin(meter_rim(true))
-		draw_arc(centre, r + width * 0.5 + 1.0, whole.x, whole.y, 48, rim, 1.5)
-		draw_arc(centre, r - width * 0.5 - 1.0, whole.x, whole.y, 48, rim, 1.5)
-	if q_shown():
-		Keycap.draw(self, centre + Vector2(0.0, r), q_glyph(), meter_rim(true), METER_Q_H)
 
 
 static func cadence_key(snap: Dictionary, hit_age := 0.0) -> Array:
