@@ -237,7 +237,8 @@ func _open_river(delta: float) -> void:
 			openness = 1.0
 			if is_instance_valid(sound):
 				sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
-			_races[0].visible = true
+			if not _races.is_empty():
+				_races[0].visible = true
 		if is_instance_valid(_pour):
 			_pour.material_override.set_shader_parameter("flow", smoothstep(QUIET, QUIET + 1.2, _elapsed))
 		if _swell != null:
