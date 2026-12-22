@@ -112,7 +112,7 @@ func _bake_rock(ground: CliffShape.Ground, pack: Resource, row: Dictionary) -> V
 		if mesher == null:
 			continue
 		triangles += mesher.faces.size() / 3
-		meshes.append(mesher.mesh())
+		meshes.append(CliffMesher.mesh_of([mesher], mesher.corner))
 		places.append(mesher.corner)
 	pack.set_meta(&"tiles", meshes)
 	pack.set_meta(&"places", places)

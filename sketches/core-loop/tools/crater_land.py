@@ -2,7 +2,7 @@
 
   python crater_land.py
 
-Writes assets/far/hole_collar.glb and hole.webp, the same pair far_land.py writes for a park.
+Writes assets/far/hole/, the same slices and maps far_land.py writes for a park. Run tools/far_bundle.py after it.
 Run `python far_land.py plateau --shape` and tools/wall_bake.gd first: the first leaves the
 shared land in artifacts/local/far/, the second the crater's ground in artifacts/local/crater/.
 """
@@ -37,13 +37,13 @@ def crater_heights(_name):
 
 def main():
     kept = np.load(LOCAL / "far" / "plateau.npz")
-    wide, near = kept["wide"].astype(np.float32), kept["near"].astype(np.float32)
+    wide, near, near_mark = kept["wide"].astype(np.float32), kept["near"].astype(np.float32), kept["near_m"]
     world = fl.Plateau()
     world.parks = {"hole": {"sun": SUN, "y": DROP}}
     world.lake = None
     fl.PARK = EDGE
     fl.park_heights = crater_heights
-    collar, land, _ = fl.make_collar(world, near, "hole")
+    collar, land, mark = fl.make_collar(world, near, near_mark, "hole")
     c = np.linspace(-fl.JOIN, fl.JOIN, collar.shape[0], dtype=np.float32)
     far = np.maximum(np.abs(c[None, :]), np.abs(c[:, None]))
     # Its triangles are wide: under the crater's ground it follows the low points, not the buttes.
@@ -51,11 +51,11 @@ def main():
     under = (collar + (np.minimum(low, collar) - SUNK - collar) * fl.smooth(EDGE, EDGE - 12.0, far)).astype(np.float32)
     # Its maps are of the lowered land too, or a butte's shadow would lie blue across the flat.
     ring = fl.net(under, fl.JOIN, UNDER, 8, 24, 20000, 0, 1e-4)
-    fl.write_glb(fl.OUT / "hole_collar.glb", {"Collar": ring})
+    fl.write_wedges(fl.OUT / "hole", "Collar", ring)
     sun = fl.sun_of(SUN)
-    fl.write_layers(fl.OUT / "hole.webp", [fl.clearance(wide, fl.WIDE, sun), fl.clearance(land, fl.NEAR, sun)]
-                    + fl.shape_of(under, fl.JOIN) + [fl.shore_of(under - DROP, fl.JOIN, None), fl.clearance(under, fl.JOIN, sun)],
-                    1024)
+    fl.write_layers(fl.OUT / "hole", "own", [fl.clearance(wide, fl.WIDE, sun), fl.clearance(land, fl.NEAR, sun)]
+                    + fl.shape_of(under, fl.JOIN) + [fl.shore_of(under - DROP, fl.JOIN, None), fl.clearance(under, fl.JOIN, sun), mark],
+                    1024, 2)
 
 
 if __name__ == "__main__":

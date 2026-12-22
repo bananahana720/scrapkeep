@@ -726,7 +726,7 @@ def make_collar(world, near, near_mark, park, n=1401):
     mark = ndimage.map_coordinates(np.rot90(near_mark, -turn), [gz, gx], order=1).astype(np.float32)
     h = h + (slumps(h, x, z, d, dx, 121) - h) * ~fixed
     if world.name != "mine":
-        low = (world.lake if hasattr(world, "lake") else -600.0) - 6
+        low = (-600.0 if getattr(world, "lake", None) is None else world.lake) - 6
         cut, own_mark = washes(h, x, z, dx, 81, low)
         near_rim = smooth(JOIN - 80, JOIN - 240, np.maximum(np.abs(x), np.abs(z)))
         # Water that gathers along the straight edge itself leaves no bed.
