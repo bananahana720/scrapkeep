@@ -351,18 +351,18 @@ def _build_iris_rings(root):
     inner_grp = common.empty("EyeIrisInner", loc=g(0.0, 0.0, 5.42), parent=root)
 
     for grp, prefix, count, cz, r_piv, r_in, r_out, ang_step, col_a, col_b, edge_col in (
-        (outer_grp, "IrisOuter", 8, 5.15, 2.02, 1.38, 2.16, 0.62, C_OIL, C_CAST, C_RUST),
-        (inner_grp, "IrisInner", 8, 5.42, 1.98, 1.18, 2.10, -0.58, C_CAST, C_MINT_DK, C_BARE),
+        (outer_grp, "IrisOuter", 8, 5.15, 2.02, 1.44, 2.16, 0.44, C_OIL, C_CAST, C_RUST),
+        (inner_grp, "IrisInner", 8, 5.42, 1.98, 1.32, 2.10, -0.44, C_CAST, C_MINT_DK, C_BARE),
     ):
         phase = 0.0 if ang_step > 0 else math.pi / count
         for i in range(count):
             a = math.tau * i / count + phase
             px, py = math.cos(a) * r_piv, math.sin(a) * r_piv
             blade = Part(f"{prefix}_{i}")
-            a0 = a - 0.16
+            a0 = a - 0.14 if ang_step > 0 else a + 0.14
             a1 = a + ang_step
             p0 = (math.cos(a0) * r_in, math.sin(a0) * r_in, cz + 0.02)
-            p1 = (math.cos(a1) * (r_in + 0.24), math.sin(a1) * (r_in + 0.24), cz - 0.02)
+            p1 = (math.cos(a1) * r_in, math.sin(a1) * r_in, cz + 0.02)
             p2 = (math.cos(a1) * r_out, math.sin(a1) * r_out, cz + 0.02)
             p3 = (math.cos(a0) * r_out, math.sin(a0) * r_out, cz + 0.05)
             col = col_a if i % 2 == 0 else col_b
@@ -370,7 +370,7 @@ def _build_iris_rings(root):
             # Pivot boss seated cleanly into barrel wall
             mcyl(blade, "steel", 0.16, 0.16, 0.18, 8, (px, py, cz + 0.02), rot=(math.pi / 2, 0, 0), color=C_OIL)
             # Bright inner leading edge lip catching filament glow
-            gbeam(blade, "steel", (p0[0], p0[1], cz + 0.06), (p1[0], p1[1], cz + 0.04), 0.045, edge_col)
+            gbeam(blade, "steel", (p0[0], p0[1], cz + 0.055), (p1[0], p1[1], cz + 0.055), 0.04, edge_col)
             bmesh.ops.recalc_face_normals(blade.bm, faces=blade.bm.faces[:])
             blade.to_object(origin=g(px, py, cz), parent=grp)
 
