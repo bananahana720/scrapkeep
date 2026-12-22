@@ -771,7 +771,7 @@ func _physics_process(delta: float) -> void:
 		"grounded": player.state.grounded, "ball_radius_m": player.Tuning.RADIUS,
 		"field": _element_field(),
 	}.merged(ctx.root.presentation.audio.park_transport(events.stage_time + delta)
-		if ctx.root.get("presentation") != null else {})))
+		if ctx.root.get("presentation") != null else {}).merged(_awake_warden())))
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
@@ -839,6 +839,10 @@ func _warden_phase_to(phase: int) -> void:
 		_warden_phase += 1
 		assert(_warden_phase <= BossPosture.CHUNKS)
 		ctx.events.fight_phase_changed.emit(WARDEN_FIGHT, _warden_phase, BossPosture.CHUNKS)
+
+
+func _awake_warden() -> Dictionary:
+	return {"warden_at": ctx.flow.warden.global_position} if WhyCallout.warden_fight_live(ctx.flow) else {}
 
 
 func _on_park_warden_broken(_stage: int) -> void:
