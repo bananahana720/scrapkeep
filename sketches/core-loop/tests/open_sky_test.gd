@@ -6,13 +6,14 @@ extends SceneTree
 #   - a fast ball that falls short, close under the next deck, clears the edge and has its speed back;
 #   - the sail opens for a pilot with no glide of their own, and stays open while it rises;
 #   - Kest climbs higher on a held sail than a pilot without a glide;
-#   - Space lets go of a cable;
+#   - Space lets go of a cable, and so does a wall across it;
 #   - a machine under the net is gone;
 #   - 60, 90 and 120 Hz give the same flight.
 # Each rate runs in its own child with isolated saves.
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const T := preload("res://tests/support/t.gd")
@@ -218,6 +219,23 @@ func _lets_go() -> void:
 	await physics_frame
 	_t.check("Space lets go of it", _g.world.ride == null)
 	_t.check("and keeps its speed", Vector2(_speed().x, _speed().z).length() > 18.0, str(_speed()))
+	var wall := StaticBody3D.new()
+	var box := CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	box.shape.size = Vector3(30.0, 30.0, 2.0)
+	wall.add_child(box)
+	wall.collision_layer = Augments.WORLD_MASK
+	wall.position = from.lerp(line["to"], 0.6)
+	_g.world.add_child(wall)
+	_start(from + Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 20.0))
+	var held := 0.0
+	var rode := false
+	for i in 4 * _hz:
+		await physics_frame
+		rode = rode or _g.world.ride != null
+		held += float(_g.world.ride != null and _speed().z > 0.0 and _ball().z > wall.position.z - 4.0) / _hz
+	wall.free()
+	_t.check("a blocked tram lets go of the ball", rode and held < 0.6, "held %.2f s against the wall" % held)
 
 
 func _loses_the_fallen() -> void:

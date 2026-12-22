@@ -30,6 +30,7 @@ const SIDE_RAYS := 3
 const SIDE_SHARE := 0.25
 const OWN_WAY_DOT := 0.7
 const OWN_WAY_SPEED := 6.0
+const BOUNCE_SPEED := 26.0
 
 var state := IDLE
 var dir := Vector3.ZERO
@@ -106,7 +107,9 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var face := Vector3(facing.x, 0.0, facing.z)
 	face = face.normalized() if face.length_squared() > 0.0001 else Vector3.FORWARD
-	_own = flat.normalized() if flat.length() >= OWN_WAY_SPEED else face
+	# A slow ball moving away from where it looks has just come off a wall: it wants to go on, not back.
+	var bounced := flat.length() < BOUNCE_SPEED and flat.dot(face) < 0.0
+	_own = flat.normalized() if flat.length() >= OWN_WAY_SPEED and not bounced else face
 	var steps := int(REACH_M / STEP_M)
 	var points := PackedVector2Array()
 	for r in RAYS:
@@ -149,7 +152,7 @@ func _choose_way(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 		if cost < best:
 			best = cost
 			dir = _own if ahead else way
-			_send_speed = maxf(_out, flat.length()) if ahead else _out
+			_send_speed = maxf(_out, flat.dot(_own)) if ahead else _out
 			_send_above = high[r] + RIM_CLEAR_M if far[r] <= CLIFF_REACH_M * 0.5 else -INF
 	for i in range(cliff_from, points.size()):
 		var h := float(ground[i])

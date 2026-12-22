@@ -119,6 +119,22 @@ func let_go() -> bool:
 	return true
 
 
+# True once something solid has kept the rider JAM_S behind where the line should have carried it.
+const JAM_S := 0.3
+var _boarded_at := Vector3.INF
+var _boarded_time := 0.0
+
+
+func jammed(rider: Vector3) -> bool:
+	if mode != LINE:
+		return false
+	if _boarded_at == Vector3.INF:
+		_boarded_at = rider
+		_boarded_time = time
+	var speed := velocity.length()
+	return speed * (time - _boarded_time) - (rider - _boarded_at).dot(velocity / speed) > speed * JAM_S
+
+
 const SET_DOWN := 10.0
 
 

@@ -1199,6 +1199,9 @@ func _on_reward_chosen(_part_id: String) -> void:
 func _hold_ride(delta: float) -> void:
 	if ctx.player.intent.jump_pressed:
 		ride.let_go()
+	if ride.jammed(ctx.player.ball_position()):
+		ride = null
+		return
 	var v = ride.step(delta)
 	if v != null:
 		ctx.player.set_velocity_now(v)
