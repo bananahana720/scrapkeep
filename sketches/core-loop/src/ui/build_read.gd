@@ -285,11 +285,13 @@ func _fit_rows() -> void:
 		chrome += pages
 		room -= pages
 	var view_h := clampf(room - list_h, VIEW.y * VIEW_MIN, VIEW.y)
-	_frame.custom_minimum_size = Vector2(VIEW.x, view_h)
+	# On narrow screens the two plate borders take up more than the usual gutters.
+	var width := clampf(_column_left - 2.0 * UiTokens.GAP_M, custom_minimum_size.x, VIEW.x + trim.x)
+	_frame.custom_minimum_size = Vector2(width - trim.x, view_h)
 	_scroll.custom_minimum_size.y = clampf(room - view_h, 0.0, list_h)
-	var want := Vector2(maxf(custom_minimum_size.x, VIEW.x + trim.x), view_h + chrome + _scroll.custom_minimum_size.y)
+	var want := Vector2(width, view_h + chrome + _scroll.custom_minimum_size.y)
 	size = want
-	var x := clampf((_column_left - want.x) * 0.5, MARGIN, maxf(MARGIN, _column_left - MARGIN - want.x))
+	var x := maxf(0.0, floorf((_column_left - size.x) * 0.5))
 	var centered_y := (_screen.y - want.y) * 0.5
 	var max_y := maxf(0.0, _screen.y - want.y)
 	var min_y := minf(MARGIN, max_y * 0.5)

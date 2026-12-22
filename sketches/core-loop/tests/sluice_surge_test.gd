@@ -1,13 +1,15 @@
 extends SceneTree
 
-# The flume's surge course (activities.gd surge_run, surge_course.gd) and its sluice (the park's sluice_surge event row).
-# (a) the flume park carries the course row and the sluice row and validates, and the schema names a
-#     sluice that opens on anything but its activity, a trigger naming no activity row, and a course with no route;
+# The flume's ride (activities.gd surge_run, on a trough row) and its sluice (the park's sluice_surge event row), and
+# the gate course (surge_course.gd) other parks run down a named route.
+# (a) the flume park carries the ride row and the sluice row and validates, and the schema names a sluice that opens
+#     on anything but its activity, a trigger naming no activity row, a course with neither route nor trough, and a
+#     ride on a trough the park does not have;
 # (b) the sluice's two forms have WORLD_ROWS records in the water colour, never the hazard one, and the land fact maps;
 # (c) the director never opens the sluice unasked; notify_activity announces it on the bar after its lead, it lands
 #     with sluice_landed and goes live, and finish_activity ends it early, or before it lands when the course ends first;
-# (d) the course runs down flume_upper's grind rows from the head nearest the ring, six gates on their own rows' tops
-#     (the weir reach's deck above the gap reach's);
+# (d) a gate course runs down a route's grind rows from the head nearest the ring, six gates on their own rows' tops.
+#     The flume's own ride does not use it any more; its two upper reaches are simply the steepest decks to try it on;
 # (e) a ball on the ground under the deck takes no gate and gets no push; on the deck it takes the gate, and the front
 #     only ever pushes it on.
 
@@ -25,7 +27,7 @@ const BAR_S := 240.0 / 172.0
 const RING := Vector2(-427.0, -563.0)
 # The weir reach's top (its y 104.4 plus its 5 m height); the gap reach's top stands well below it.
 const UPPER_Y := 109.4
-const EXPECTED_CHECKS := 20
+const EXPECTED_CHECKS := 21
 
 var _t := preload("res://tests/support/t.gd").new("sluice_surge_test")
 var _checks := 0
@@ -89,8 +91,10 @@ func _schema(park: Dictionary) -> void:
 	stray.trigger = {"on": "activity", "value": "no_such_course"}
 	_check("(a) a trigger naming no activity row is named", not _errors_for(_with(park, _course_row, stray), ["head_gate_sluice"]).is_empty())
 	var lost := _course_row.duplicate(true)
-	lost.erase("route")
-	_check("(a) a course with no route is named", not _errors_for(_with(park, lost, _sluice_row), ["weir_surge"]).is_empty())
+	lost.erase("trough")
+	_check("(a) a course with neither route nor trough is named", not _errors_for(_with(park, lost, _sluice_row), ["weir_surge"]).is_empty())
+	lost.trough = "no_such_trough"
+	_check("(a) a ride on a trough the park lacks is named", not _errors_for(_with(park, lost, _sluice_row), ["weir_surge"]).is_empty())
 
 
 func _records() -> void:

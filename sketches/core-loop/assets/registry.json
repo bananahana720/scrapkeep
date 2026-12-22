@@ -44119,6 +44119,28 @@
    "exception_why": "One riveted gate panel, one draw, readable from both faces at 10 to 12 m wide. Limits asserted by the recipe."
   },
   {
+   "id": "wasteway_log",
+   "path": "res://assets/models/world_one/wasteway_log.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard damming stop-log)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/wasteway_log.py",
+    "solid_box": [
+     10.92,
+     1.21,
+     1.26
+    ],
+    "note": "Squared 11 m dam stop-log, wet/black below, lifting eyes at ends, hanging weed. Nodes: Half_L, Half_R meeting along interlocking splintered cut."
+   },
+   "exception": {
+    "tris": 500,
+    "verts": 1000,
+    "draws": 4
+   },
+   "exception_why": "Two independent breakable halves (Half_L, Half_R), each with timber_beam + forged sluice_iron end eye (4 draws)."
+  },
+  {
    "path": "res://assets/models/world_one/water_edges.glb",
    "class": "scenery",
    "ships": true,
@@ -44178,6 +44200,266 @@
    "provenance": {
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
+   }
+  },
+  {
+   "id": "yard_bank_rib",
+   "path": "res://assets/models/world_one/yard_bank_rib.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard curved bank buttress rib)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bank_rib.py",
+    "solid_box": [
+     7.68,
+     7.03,
+     0.78
+    ],
+    "note": "Curved saddle touching outside of R_IN=7.0, SHELL=0.35 (R_OUT=7.35) arc up to 75 deg, two raking props, mudsill. Origin on floor line of wall; ball from +X."
+   },
+   "exception": {
+    "tris": 1200,
+    "verts": 2400,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical grain) and timber_beam (horizontal grain) draws so L36 grain direction matches every timber axis, plus sluice_iron."
+  },
+  {
+   "id": "yard_bank_rib_detail1",
+   "path": "res://assets/models/world_one/yard_bank_rib_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard bank rib bolts overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bank_rib.py",
+    "solid_box": [
+     3.61,
+     5.79,
+     0.85
+    ],
+    "note": "Hex bolt heads on gusset straps (culled past 150 m)."
+   }
+  },
+  {
+   "id": "yard_barge_lit",
+   "path": "res://assets/models/world_one/yard_barge_lit.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard lived-in lit barge)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [
+     15.39,
+     12.57,
+     15.46
+    ],
+    "note": "barge.py hull profile with plank house, warm Light through gaps, ajar door with boot on sill, stove pipe, bent Aerial with lead-in wire. Nodes: Hull, House, Light, Aerial. Origin like barge.glb (deck y=1.0, keel y=-3.6)."
+   },
+   "exception": {
+    "tris": 7000,
+    "verts": 8000,
+    "draws": 5
+   },
+   "exception_why": "Hull (sluice_iron) + House (timber, timber_beam) + Light (lamp) + Aerial (sluice_iron) = 5 draws."
+  },
+  {
+   "id": "yard_barge_lit_detail1",
+   "path": "res://assets/models/world_one/yard_barge_lit_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard lit barge close-up bolts overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [
+     6.3,
+     2.16,
+     15.49
+    ],
+    "note": "Latch hex bolts and side window mullion bars (culled past 150 m)."
+   }
+  },
+  {
+   "id": "yard_barge_split",
+   "path": "res://assets/models/world_one/yard_barge_split.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard split open barge wreck)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_barge.py",
+    "solid_box": [
+     22.52,
+     6.0,
+     14.7
+    ],
+    "note": "Same hull split along keel rolled outward 22 deg; clear 4.30 m entrance on -Z into open Room (cot, stove, shelf, lit radio dial). Nodes: Half_A, Half_B (keel pivots at ground y=0), Room, Light."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 10000,
+    "draws": 6
+   },
+   "exception_why": "Half_A + Half_B (sluice_iron) + Room (timber, timber_beam, sluice_iron) + Light (lamp) = 6 draws."
+  },
+  {
+   "id": "yard_bollard",
+   "path": "res://assets/models/world_one/yard_bollard.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard mooring bollard)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_bollard.py",
+    "solid_box": [
+     1.68,
+     3.0,
+     2.28
+    ],
+    "note": "One-trunk grooved bollard, iron cap/shoe, raking backstay strut (+Z). Origin on ground. Hideable RopeTurns node; Empty RopeOut at (0, 2.20, -0.58)."
+   },
+   "exception": {
+    "tris": 1500,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Base (timber, sluice_iron) + hideable RopeTurns (mooring_rope) = 3 draws."
+  },
+  {
+   "id": "yard_crate",
+   "path": "res://assets/models/world_one/yard_crate.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard slatted rope crate)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     2.2,
+     1.98,
+     2.2
+    ],
+    "note": "Slatted timber crate with warning corners and coiled pale mooring_rope visible inside."
+   },
+   "exception": {
+    "tris": 500,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Separate timber (vertical posts) and timber_beam (horizontal slats) for L36 grain direction, plus mooring_rope coil (3 draws)."
+  },
+  {
+   "id": "yard_crate_broken",
+   "path": "res://assets/models/world_one/yard_crate_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard smashed rope crate remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     3.35,
+     0.27,
+     3.13
+    ],
+    "note": "Flat plank splinters under 0.5 m high, 1 draw."
+   }
+  },
+  {
+   "id": "yard_drum",
+   "path": "res://assets/models/world_one/yard_drum.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard ribbed steel tar drum)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     1.7,
+     2.32,
+     1.7
+    ],
+    "note": "Ribbed steel tar drum with signal_orange hazard band and bung caps."
+   },
+   "exception": {
+    "tris": 500,
+    "verts": 1000,
+    "draws": 2
+   },
+   "exception_why": "Uses sluice_iron and signal_orange (2 draws)."
+  },
+  {
+   "id": "yard_drum_broken",
+   "path": "res://assets/models/world_one/yard_drum_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard crushed tar drum remains)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_stores.py",
+    "solid_box": [
+     3.02,
+     0.39,
+     3.1
+    ],
+    "note": "Crushed steel drum over tar spill under 0.5 m high, 1 draw."
+   }
+  },
+  {
+   "id": "yard_mooring_eye",
+   "path": "res://assets/models/world_one/yard_mooring_eye.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard iron bow mooring eye)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_mooring_eye.py",
+    "solid_box": [
+     2.0,
+     1.56,
+     1.19
+    ],
+    "note": "Bolted iron bow plate and horizontal forged ring. Origin on plate back (z=0), ring toward -Z."
+   }
+  },
+  {
+   "id": "yard_rope",
+   "path": "res://assets/models/world_one/yard_rope.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard straight tight mooring rope)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [
+     0.55,
+     0.55,
+     4.0
+    ],
+    "note": "0.55 m thick x 4.0 m straight tight 3-strand rope with flat ends for end-to-end tiling and 10% stretch. Origin at one end, runs -Z."
+   }
+  },
+  {
+   "id": "yard_rope_end",
+   "path": "res://assets/models/world_one/yard_rope_end.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard snapped mooring rope brush end)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [
+     1.18,
+     1.25,
+     1.97
+    ],
+    "note": "0.55 m rope end with 7 sprung-open brush strands. Origin at whole end, runs -Z."
+   }
+  },
+  {
+   "id": "yard_rope_heap",
+   "path": "res://assets/models/world_one/yard_rope_heap.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd (World 1 barge yard coiled loose rope heap)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/yard_rope.py",
+    "solid_box": [
+     4.16,
+     0.76,
+     3.58
+    ],
+    "note": "Flat loose coils under 0.9 m so ball rolls cleanly over. Origin on ground."
    }
   },
   {
@@ -44328,9 +44610,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 20
+    "draws": 21
    },
-   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (20 draws total)."
+   "exception_why": "Destructible World 3 camp machine using separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (21 draws total)."
   },
   {
    "id": "camp_kite_drone_remains",
@@ -44362,9 +44644,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 22
+    "draws": 23
    },
-   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning spool, lamp, and separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (22 draws total)."
+   "exception_why": "Destructible World 3 camp machine with 5 flying parts, hinged door, spinning spool, lamp, and separate wood-grain (ash_spar/ash_beam/ash_planks), cast_bronze, tarred_rope, and canvas surfaces (23 draws total)."
   },
   {
    "id": "camp_line_cutter_remains",
@@ -44437,6 +44719,271 @@
     "recipe": "tools/blender/world_three/highdraft_field_motion.py",
     "build_spec": "Wave-3 Forge Track 2: Highdraft (World 3) skeletal enemy clip libraries"
    }
+  },
+  {
+   "id": "crown_charge_jar",
+   "path": "res://assets/models/world_three/crown_charge_jar.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm charge jar)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_charge_jar.py",
+    "solid_box": [
+     2.06,
+     4.0,
+     2.0
+    ],
+    "note": "Glass belly in woven rope net sling, cast-bronze cap & foot, separate Glow lightning core node."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 4600,
+    "draws": 4
+   },
+   "exception_why": "Base (cast_bronze, glass, net) + separate Glow node (lightning) = 4 draws."
+  },
+  {
+   "id": "crown_charge_jar_broken",
+   "path": "res://assets/models/world_three/crown_charge_jar_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown broken charge jar foot)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_charge_jar.py",
+    "solid_box": [
+     1.99,
+     0.6,
+     1.92
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Bronze foot, ragged glass collar, and net ends (3 draws)."
+  },
+  {
+   "id": "crown_freight_bale",
+   "path": "res://assets/models/world_three/crown_freight_bale.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown rolling freight bale)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_freight_bale.py",
+    "solid_box": [
+     2.28,
+     2.24,
+     3.08
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Canvas bale, tarred_rope straps, and cast_bronze buckles (3 draws)."
+  },
+  {
+   "id": "crown_freight_barrel",
+   "path": "res://assets/models/world_three/crown_freight_barrel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown rolling water butt)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_freight_barrel.py",
+    "solid_box": [
+     2.08,
+     2.04,
+     2.75
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 4
+   },
+   "exception_why": "Ash staves (ash_beam, ash_planks), cast_bronze hoops, and tarred_rope handles (4 draws)."
+  },
+  {
+   "id": "crown_lacing_peg",
+   "path": "res://assets/models/world_three/crown_lacing_peg.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown lacing peg)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_lacing_peg.py",
+    "solid_box": [
+     1.16,
+     2.57,
+     1.2
+    ],
+    "note": "Fat ash peg in cast-bronze grommet with RopeTight and RopeLoose nodes (show one)."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 4600,
+    "draws": 5
+   },
+   "exception_why": "Base (ash_spar, cast_bronze, tarred_rope) + mutually-exclusive RopeTight and RopeLoose nodes (5 draws)."
+  },
+  {
+   "id": "crown_lacing_peg_broken",
+   "path": "res://assets/models/world_three/crown_lacing_peg_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown broken lacing peg stump)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_lacing_peg.py",
+    "solid_box": [
+     1.16,
+     0.77,
+     1.13
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Uses ash_spar, cast_bronze, and tarred_rope (3 draws)."
+  },
+  {
+   "id": "crown_meter_cabinet",
+   "path": "res://assets/models/world_three/crown_meter_cabinet.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown meter cabinet)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_meter_cabinet.py",
+    "solid_box": [
+     1.42,
+     3.03,
+     0.98
+    ],
+    "note": "Glass-front cabinet with dial, Needle pivoted at (0, 2.02, 0.34) axis +Z, and separate Glass pane."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 4600,
+    "draws": 7
+   },
+   "exception_why": "Base (ash_spar/ash_beam/ash_planks/canvas/cast_bronze) + Needle + Glass (7 draws)."
+  },
+  {
+   "id": "crown_meter_cabinet_broken",
+   "path": "res://assets/models/world_three/crown_meter_cabinet_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown broken meter cabinet)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_meter_cabinet.py",
+    "solid_box": [
+     2.08,
+     2.76,
+     1.53
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 5
+   },
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas papers, and cast_bronze (5 draws)."
+  },
+  {
+   "id": "crown_meter_house",
+   "path": "res://assets/models/world_three/crown_meter_house.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm clerk meter house)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_meter_house.py",
+    "solid_box": [
+     14.0,
+     9.9,
+     8.67
+    ],
+    "note": "Open +Z long side for ball roll-through, separate Bell node pivoted at (0, 8.38, 3.85) axis +X, and caged Lamp."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 8
+   },
+   "exception_why": "Base (6 Highdraft surfaces) + swinging Bell (cast_bronze) + Lamp (8 draws)."
+  },
+  {
+   "id": "crown_scorch",
+   "path": "res://assets/models/world_three/crown_scorch.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown scorch strip with three-tongue tapered ends)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_scorch.py",
+    "solid_box": [
+     2.06,
+     0.05,
+     12.0
+    ]
+   }
+  },
+  {
+   "id": "crown_scorch_tile",
+   "path": "res://assets/models/world_three/crown_scorch_tile.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown flat tileable scorch strip)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_scorch.py",
+    "solid_box": [
+     2.06,
+     0.05,
+     12.0
+    ]
+   }
+  },
+  {
+   "id": "crown_storm_kite",
+   "path": "res://assets/models/world_three/crown_storm_kite.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown storm kite)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_storm_kite.py",
+    "solid_box": [
+     6.0,
+     1.16,
+     3.98
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 5
+   },
+   "exception_why": "Canvas wings, ash_beam spars, cast_bronze wire, scorch tip, and tarred_rope tail (5 draws)."
+  },
+  {
+   "id": "crown_storm_kite_broken",
+   "path": "res://assets/models/world_three/crown_storm_kite_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown folded storm kite)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_storm_kite.py",
+    "solid_box": [
+     2.18,
+     1.04,
+     3.85
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 4
+   },
+   "exception_why": "Folded canvas wings, ash_beam spars, cast_bronze wire, and scorch tip (4 draws)."
   },
   {
    "id": "enemy_anchor_crew",
@@ -44755,9 +45302,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 4
+    "draws": 5
    },
-   "exception_why": "Separate Base (deck+bronze), hinged Bend (bronze), and switchable Lamp (lamp) = 4 draws."
+   "exception_why": "Separate Base (ash_beam+cast_bronze), hinged Bend (cast_bronze), soot-switchable upper Collar (cast_bronze), and switchable Lamp (lightning) = 5 draws."
   },
   {
    "id": "hd_needle_lod1",
@@ -44772,9 +45319,9 @@
    "exception": {
     "tris": 16000,
     "verts": 48000,
-    "draws": 4
+    "draws": 5
    },
-   "exception_why": "Separate Base (deck+bronze), hinged Bend (bronze), and switchable Lamp (lamp) = 4 draws."
+   "exception_why": "Separate Base (ash_beam+cast_bronze), hinged Bend (cast_bronze), soot-switchable upper Collar (cast_bronze), and switchable Lamp (lightning) = 5 draws."
   },
   {
    "id": "hd_warp_frame",
@@ -44809,6 +45356,422 @@
     "draws": 7
    },
    "exception_why": "Base (5 mats: ash_spar/ash_beam/ash_planks/cast_bronze/canvas) + separate Threads node (canvas + ash_beam lease rods) = 7 draws."
+  },
+  {
+   "id": "isle_cage_rope",
+   "path": "res://assets/models/world_three/isle_cage_rope.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands hanging cage rope)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_cage_rope.py",
+    "solid_box": [
+     0.62,
+     8.0,
+     0.6
+    ],
+    "note": "Mutually-exclusive Taut, Frayed, and Cut nodes (show one)."
+   },
+   "exception": {
+    "tris": 3000,
+    "verts": 6000,
+    "draws": 6
+   },
+   "exception_why": "Three state nodes (Taut, Frayed, Cut) each using tarred_rope + cast_bronze thimbles (6 draws)."
+  },
+  {
+   "id": "isle_cloth_line",
+   "path": "res://assets/models/world_three/isle_cloth_line.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands drying cloth line)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_cloth_line.py",
+    "solid_box": [
+     14.18,
+     4.03,
+     0.68
+    ],
+    "note": "Two ash poles + sagging rope + five independent Cloth_1..Cloth_5 nodes."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 14
+   },
+   "exception_why": "Base (4 mats) + 5 separate Cloth_1..Cloth_5 nodes (canvas + cast_bronze clips = 10 draws) = 14 draws."
+  },
+  {
+   "id": "isle_deck_kite",
+   "path": "res://assets/models/world_three/isle_deck_kite.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands painted weather kite)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_deck_kite.py",
+    "solid_box": [
+     4.98,
+     0.97,
+     3.49
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 4
+   },
+   "exception_why": "Canvas wings, ash_beam spars, cast_bronze ferrules, and tarred_rope bridle (4 draws)."
+  },
+  {
+   "id": "isle_deck_kite_broken",
+   "path": "res://assets/models/world_three/isle_deck_kite_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands folded weather kite)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_deck_kite.py",
+    "solid_box": [
+     1.91,
+     0.89,
+     3.24
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Folded canvas wings, ash_beam spars, and tarred_rope bridle (3 draws)."
+  },
+  {
+   "id": "isle_dye_vat",
+   "path": "res://assets/models/world_three/isle_dye_vat.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands dye vat)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_dye_vat.py",
+    "solid_box": [
+     3.38,
+     2.5,
+     3.38
+    ],
+    "note": "Stave vat with separate Dye surface node (takes player colour)."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 4
+   },
+   "exception_why": "Base (ash_planks, ash_spar, cast_bronze) + Dye liquid node (4 draws)."
+  },
+  {
+   "id": "isle_dye_vat_broken",
+   "path": "res://assets/models/world_three/isle_dye_vat_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands broken dye vat flower staves)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_dye_vat.py",
+    "solid_box": [
+     5.16,
+     0.96,
+     5.2
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 4
+   },
+   "exception_why": "Opened ash staves, floor, popped hoop, and spilled Dye puddle node (4 draws)."
+  },
+  {
+   "id": "isle_mooring_rope",
+   "path": "res://assets/models/world_three/isle_mooring_rope.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands tileable 40m mooring hawser)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_mooring_rope.py",
+    "solid_box": [
+     2.58,
+     1.86,
+     40.0
+    ],
+    "note": "Mutually-exclusive Taut and Frayed nodes (show one); tiles end-to-end along Z."
+   },
+   "exception": {
+    "tris": 16000,
+    "verts": 48000,
+    "draws": 4
+   },
+   "exception_why": "Taut and Frayed nodes each using tarred_rope + cast_bronze whipping bands (4 draws)."
+  },
+  {
+   "id": "isle_rope_spool",
+   "path": "res://assets/models/world_three/isle_rope_spool.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands rolling rope spool)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_rope_spool.py",
+    "solid_box": [
+     2.06,
+     3.0,
+     2.95
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 5
+   },
+   "exception_why": "Uses ash_beam, ash_planks, ash_spar (upright spokes), cast_bronze, and tarred_rope (5 draws)."
+  },
+  {
+   "id": "isle_stone_basket",
+   "path": "res://assets/models/world_three/isle_stone_basket.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands hanging stone basket)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_stone_basket.py",
+    "solid_box": [
+     2.88,
+     3.5,
+     2.86
+    ],
+    "note": "Hanging basket with separate forged Hook node pivoted at (0, 3.05, 0)."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 6
+   },
+   "exception_why": "Base (ash_planks, ash_spar, canvas stones, cast_bronze, tarred_rope) + Hook node (6 draws)."
+  },
+  {
+   "id": "isle_stone_basket_empty",
+   "path": "res://assets/models/world_three/isle_stone_basket_empty.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands overturned empty basket)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_stone_basket.py",
+    "solid_box": [
+     3.7,
+     1.75,
+     3.15
+    ]
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 4
+   },
+   "exception_why": "Inverted basket (ash_planks, ash_spar, cast_bronze) + spilled stones (canvas) = 4 draws."
+  },
+  {
+   "id": "isle_wind_screen",
+   "path": "res://assets/models/world_three/isle_wind_screen.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Islands hinged wind screen)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/isle_wind_screen.py",
+    "solid_box": [
+     4.98,
+     4.03,
+     0.56
+    ],
+    "note": "Base bronze hinge shoes + Foot node pivoted at (0, 0.14, 0) axis +X."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 6
+   },
+   "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
+  },
+  {
+   "id": "bc_floor_bulged",
+   "path": "res://assets/models/world_two/bc_floor_bulged.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge A)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant A: identical for r>14 m; inner planks heave up to 12 cm with pulled nails and glowing under-gap strips."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_bulged_b",
+   "path": "res://assets/models/world_two/bc_floor_bulged_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge B)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant B with cross-laid scab patch in course 2."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_bulged_c",
+   "path": "res://assets/models/world_two/bc_floor_bulged_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden bulged caisson floor wedge C)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg bulged wedge variant C with cross-laid scab patch in course 3."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, rock, and lamp shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_whole",
+   "path": "res://assets/models/world_two/bc_floor_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge A)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant A (r=8..40 m): variable-width radial planks, staggered ends, 3 lighter cooler ring beams + sleepers (r=33,26,18), studs (r=26,18), oozing mud caulk. Origin floor center Y=0."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_whole_b",
+   "path": "res://assets/models/world_two/bc_floor_whole_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge B)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant B (r=8..40 m): distinct plank widths, staggered ends, cross-laid scab patch over old hole in course 2. Same ±11.25 deg seam & sleepers/studs."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_floor_whole_c",
+   "path": "res://assets/models/world_two/bc_floor_whole_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden sealed caisson floor wedge C)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_floor.py",
+    "note": "22.5 deg wedge variant C (r=8..40 m): distinct plank widths, staggered ends, cross-laid scab patch over old hole in course 3. Same ±11.25 deg seam & sleepers/studs."
+   },
+   "exception": {
+    "tris": 2812,
+    "verts": 8436,
+    "draws": 6
+   },
+   "exception_why": "Separate timber, timber_beam, timber_post, steel, and rock shared across 16 wedges (<=45k T / 6 D total)."
+  },
+  {
+   "id": "bc_gallery",
+   "path": "res://assets/models/world_two/bc_gallery.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden flooded gallery ring below floor)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_gallery.py",
+    "note": "Full Ø77 m dark flooded ring below floor: 16 timber bents every 22.5 deg, circular walkway & steel rails, ore tubs, crates, pickaxes, rope coils, buckets. Origin bottom center Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_dented",
+   "path": "res://assets/models/world_two/bc_knock_plate_dented.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate dented)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 m dented knock plate with concave hammered center crater, buckled ribs, popped bolts, twisted lifting eye, smeared chalk + extra slash. Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_torn",
+   "path": "res://assets/models/world_two/bc_knock_plate_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate torn)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 m torn knock plate: smooth bent uneven ~120 deg lid peeled upward, ribs & lifting eye on top face, bare rusty underside with hanging sheared bolts, dead-black abyss liner below. Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_knock_plate_whole",
+   "path": "res://assets/models/world_two/bc_knock_plate_whole.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden horizontal knock plate whole)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_knock_plate.py",
+    "note": "Ø17 x 0.45 m horizontal iron manhole cover: gleaming worn hit ring, 16 locking teeth, 4 lifting eyes, thin 4 mm broken chalk tally marks + hand smear (rock slot). Origin center ground Y=0."
+   }
+  },
+  {
+   "id": "bc_run_lamp_low",
+   "path": "res://assets/models/world_two/bc_run_lamp_low.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden tube-approach run lamp low)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_run_lamp.py",
+    "note": "0.85 m tall hand-bent stake lamp (Ø <= 0.65 m), centre pivot, separate Lamp node, <300 tris, 2 draws."
+   }
+  },
+  {
+   "id": "bc_run_lamp_tall",
+   "path": "res://assets/models/world_two/bc_run_lamp_tall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden rim run lamp tall)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_run_lamp.py",
+    "note": "2.20 m tall hand-bent stake lamp with faded tied rag (Ø <= 0.65 m), centre pivot, separate Lamp node, <300 tris, 2 draws."
+   }
+  },
+  {
+   "id": "bc_warning_beam",
+   "path": "res://assets/models/world_two/bc_warning_beam.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/combat/warden_swarm.gd (Sinkhole Warden falling roof warning beam)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/bc_warning_beam.py",
+    "note": "Fitted ~6.3 x 2.0 x 6.1 m snapped basalt roof columns strapped to square timber beam with yellow warning collar & bent bolts (replaces oversized 15 m sink_roof_slab for RoofSlab). Origin bottom center Y=0."
+   }
   },
   {
    "id": "camp_burrower",
@@ -46548,6 +47511,39 @@
    }
   },
   {
+   "id": "w1_mooring_rope_albedo.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless pale dry 3-strand helical manila/hemp rope albedo (runs along V, wraps U)."
+   }
+  },
+  {
+   "id": "w1_mooring_rope_normal.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless tangent-space normal map (+Y up) for mooring rope."
+   }
+  },
+  {
+   "id": "w1_mooring_rope_roughness.png",
+   "path": "res://assets/textures/pbr/w1_mooring_rope_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[mooring_rope]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/mooring_rope_pbr_bake.py",
+    "note": "512x512 seamless roughness map for mooring rope."
+   }
+  },
+  {
    "id": "w1_signal_orange_albedo.png",
    "path": "res://assets/textures/pbr/w1_signal_orange_albedo.png",
    "class": "texture",
@@ -47278,6 +48274,19 @@
   "barge_skin",
   "barge_skin_rusted-salvaged-plate.webp",
   "bay_kit",
+  "bc_floor_bulged",
+  "bc_floor_bulged_b",
+  "bc_floor_bulged_c",
+  "bc_floor_whole",
+  "bc_floor_whole_b",
+  "bc_floor_whole_c",
+  "bc_gallery",
+  "bc_knock_plate_dented",
+  "bc_knock_plate_torn",
+  "bc_knock_plate_whole",
+  "bc_run_lamp_low",
+  "bc_run_lamp_tall",
+  "bc_warning_beam",
   "bed_cut",
   "bed_floor",
   "bed_recess",
@@ -47463,6 +48472,19 @@
   "crib_wall_60x24x6",
   "crib_wall_60x24x6_detail1",
   "crib_wall_60x24x6_detail2",
+  "crown_charge_jar",
+  "crown_charge_jar_broken",
+  "crown_freight_bale",
+  "crown_freight_barrel",
+  "crown_lacing_peg",
+  "crown_lacing_peg_broken",
+  "crown_meter_cabinet",
+  "crown_meter_cabinet_broken",
+  "crown_meter_house",
+  "crown_scorch",
+  "crown_scorch_tile",
+  "crown_storm_kite",
+  "crown_storm_kite_broken",
   "cut_face_long",
   "cut_face_scoop",
   "dam_apron_kicker",
@@ -48772,10 +49794,21 @@
   "island_small",
   "island_small_sandstone-strata.webp",
   "isle_adit_portal",
+  "isle_cage_rope",
+  "isle_cloth_line",
+  "isle_deck_kite",
+  "isle_deck_kite_broken",
+  "isle_dye_vat",
+  "isle_dye_vat_broken",
   "isle_keel_rib",
+  "isle_mooring_rope",
   "isle_ride_fin_chute",
   "isle_ride_wash_west",
+  "isle_rope_spool",
+  "isle_stone_basket",
+  "isle_stone_basket_empty",
   "isle_tram_head",
+  "isle_wind_screen",
   "jolt_layer_clips",
   "keeper_flag",
   "kicker_wedge",
@@ -49539,6 +50572,9 @@
   "w1_concrete_albedo.png",
   "w1_concrete_normal.png",
   "w1_concrete_roughness.png",
+  "w1_mooring_rope_albedo.png",
+  "w1_mooring_rope_normal.png",
+  "w1_mooring_rope_roughness.png",
   "w1_signal_orange_albedo.png",
   "w1_signal_orange_normal.png",
   "w1_signal_orange_roughness.png",
@@ -49601,6 +50637,7 @@
   "wash_dropin_lip",
   "wash_dropin_lip_detail1",
   "wash_dropin_lip_detail2",
+  "wasteway_log",
   "weir_apron",
   "weir_apron_detail1",
   "weir_apron_detail2",
@@ -49616,6 +50653,20 @@
   "works_derrick",
   "works_sluice",
   "workshop-enamel-painted.webp",
+  "yard_bank_rib",
+  "yard_bank_rib_detail1",
+  "yard_barge_lit",
+  "yard_barge_lit_detail1",
+  "yard_barge_split",
+  "yard_bollard",
+  "yard_crate",
+  "yard_crate_broken",
+  "yard_drum",
+  "yard_drum_broken",
+  "yard_mooring_eye",
+  "yard_rope",
+  "yard_rope_end",
+  "yard_rope_heap",
   "zip_anchor_mast",
   "zip_shackle_ring"
  ]

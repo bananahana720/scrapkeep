@@ -13,6 +13,7 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const Screens := preload("res://src/ui/screens.gd")
+const ClassRow := preload("res://src/ui/class_row.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -134,6 +135,8 @@ func _check_fit(cards: Array) -> void:
 	_t.check("R6 seven cards", cards.size() == ROSTER.size(), "%d cards" % cards.size())
 	var screen := Rect2(Vector2.ZERO, SCREEN).grow(0.5)
 	var widest := (SCREEN.x - 120.0 - 6.0 * 12.0) / 7.0 + 1.0
+	var taken := 0.0
+	var chosen := 0
 	var inside := true
 	var apart := true
 	var narrow := true
@@ -145,23 +148,15 @@ func _check_fit(cards: Array) -> void:
 		var card = cards[i]
 		var rect: Rect2 = card.get_global_rect()
 		inside = inside and screen.encloses(rect)
-		narrow = narrow and card.size.x <= widest
+		taken += card.size.x
+		if card.size.x > widest:
+			chosen += 1
+			narrow = narrow and is_equal_approx(card.size.x, ClassRow.OPEN_WIDTH)
 		for j in range(i + 1, cards.size()):
 			apart = apart and not rect.grow(-0.5).intersects(cards[j].get_global_rect().grow(-0.5))
 		var room := rect.grow(0.5)
 		if card.key_cells().is_empty() or not card.key_cells().all(func(c): return room.encloses(c.get_global_rect())):
 			cells_out.append("%s card %s cells %s" % [card.def.id, rect, card.key_cells().map(func(c): return c.get_global_rect())])
-		var skills := 0
-		for cell in card.key_cells():
-			for caption: Label in cell.find_children("*", "Label", true, false):
-				skills += 1
-				var px := caption.get_theme_font_size("font_size")
-				var width := caption.get_theme_font("font").get_multiline_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-				_t.check("%s %s fits at caption size" % [card.def.id, caption.text.replace("\n", " ")],
-					px >= WordBudget.CAPTION_MIN_PX and caption.get_line_count() == caption.get_visible_line_count()
-					and width <= caption.size.x + 0.5 and room.encloses(caption.get_global_rect()),
-					"%d px, needs %.1f of %.1f, shows %d of %d lines" % [px, width, caption.size.x, caption.get_visible_line_count(), caption.get_line_count()])
-		_t.eq("%s shows four labelled moves" % card.def.id, skills, 4)
 		var label: Label = card.name_label()
 		if label == null or not room.encloses(label.get_global_rect()):
 			names_out.append("%s %s" % [card.def.id, label.get_global_rect() if label != null else null])
@@ -172,7 +167,8 @@ func _check_fit(cards: Array) -> void:
 		detail.append("%s %.1f px, name %d px" % [card.def.id, card.size.x, label.get_theme_font_size("font_size") if label != null else 0])
 	_t.check("R6 every card inside the screen", inside, ", ".join(detail))
 	_t.check("R6 no two cards overlap", apart, ", ".join(detail))
-	_t.check("R6 every card at most the seven-card width", narrow, "limit %.1f px: %s" % [widest, ", ".join(detail)])
+	_t.check("R6 one card is wide and the rest are at most the seven-card width", narrow and chosen == 1
+		and taken <= 7.0 * widest, "limit %.1f px: %s" % [widest, ", ".join(detail)])
 	_t.check("R6 every key cell inside its card", cells_out.is_empty(), "outside: %s" % [cells_out])
 	_t.check("R6 every name inside its card", names_out.is_empty(), "outside: %s" % [names_out])
 	_t.check("R6 every role tag inside its card", roles_out.is_empty(), "outside: %s" % [roles_out])
@@ -216,11 +212,28 @@ func _check_rows(cards: Array, tag: String, label: String) -> void:
 	_t.check("%s one preview height in [%d, %d]" % [tag, int(ClassCard.PREVIEW_MIN), int(ClassCard.PREVIEW_H)], m["preview"], "%s: %s" % [label, m["detail"]])
 
 
+# The move names show on the open card only, so that is where they have to fit.
+func _check_moves(card) -> void:
+	var room: Rect2 = card.get_global_rect().grow(0.5)
+	var skills := 0
+	for cell in card.key_cells():
+		for caption: Label in cell.find_children("*", "Label", true, false):
+			skills += 1
+			var px := caption.get_theme_font_size("font_size")
+			var width := caption.get_theme_font("font").get_multiline_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			_t.check("%s %s fits at caption size" % [card.def.id, caption.text],
+				caption.is_visible_in_tree() and px >= WordBudget.CAPTION_MIN_PX and caption.get_line_count() == 1
+				and caption.get_visible_line_count() == 1 and width <= caption.size.x + 0.5 and room.encloses(caption.get_global_rect()),
+				"%d px, needs %.1f of %.1f, %d lines" % [px, width, caption.size.x, caption.get_line_count()])
+	_t.eq("%s shows four labelled moves" % card.def.id, skills, 4)
+
+
 func _check_tradeoffs(cards: Array) -> void:
 	for card in cards:
 		card.grab_focus()
 		await _settle(0.7)
 		var label := card.find_child("Tradeoff", true, false) as Label
+		_check_moves(card)
 		if not _t.check("%s open card has Tradeoff" % card.def.id, card.is_open() and label != null):
 			continue
 		var slot := label.get_parent() as Control

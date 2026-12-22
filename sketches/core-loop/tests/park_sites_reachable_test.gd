@@ -2,10 +2,9 @@ extends SceneTree
 
 # Verifies that every cache, relay, ward, crate, risk site (relic spot), activity and secret in a
 # park stands on ground that stays (inside play_rect, not on a hole cell) and can be reached by
-# rolling (an open node in graph.bin within REACH_RADIUS_M with finite distance from spawn).
-# Fails on planted buried/outside and cut-off points. Asserts park_sinkhole strictly and prints
-# any failures in the other five parks.
-#
+# rolling (an open node in graph.bin within REACH_RADIUS_M with finite distance from spawn), in all
+# six parks, and that every ward names a row of a park in its own world.
+# Planted: a point outside the play area and a point under a rim wall.
 # Every contraption a ball has to get to (KINDS, and each strip of a glaze) is held to more, in all six parks: its start must be met by a ball
 # without a hook, in plan and in height. A ball meets a start when it
 #   - rolls or jumps into it from ground or a row the graph reaches, or drops onto it from reached ground above;
@@ -17,6 +16,8 @@ const T := preload("res://tests/support/t.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Secrets := preload("res://src/core/secrets.gd")
+const PilotStory := preload("res://src/core/pilot_story.gd")
+const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const GraphLoader := preload("res://src/world/park/park_graph.gd")
 
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
@@ -48,7 +49,10 @@ const UNMET := {
 	"park_crown/gauntlet_dunk_wire": "the Crown's builder",
 }
 
+const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
+
 var t := T.new("park_sites_reachable_test")
+var _wards_placed := {}
 
 
 func _initialize() -> void:
@@ -58,16 +62,10 @@ func _initialize() -> void:
 func _run() -> void:
 	for map_id in PARKS:
 		var issues := _audit_park(map_id)
-		if map_id == "park_sinkhole":
-			t.check("park_sinkhole: every cache/relay/ward/crate/relic/secret stands on reachable ground",
-				issues.is_empty(), "\n".join(issues))
-		else:
-			if issues.is_empty():
-				print("park_sites_reachable_test: %s OK (0 issues)" % map_id)
-			else:
-				print("park_sites_reachable_test: %s HAS %d ISSUES (listed only):" % [map_id, issues.size()])
-				for line in issues:
-					print("  - " + line)
+		t.check("%s: every cache/relay/ward/crate/relic/secret stands on reachable ground" % map_id,
+			issues.is_empty(), "\n".join(issues))
+	for wid in Secrets.WARDS:
+		t.check("ward %s stands at a row of its world" % wid, _wards_placed.has(wid), str(Secrets.WARDS[wid]["site"]))
 
 	# Planted faults on park_sinkhole: one outside/buried point and one cut-off point must fail.
 	var sink_park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_sinkhole.json"))
@@ -230,24 +228,22 @@ func _audit_park(map_id: String) -> Array[String]:
 			for i in (f.get("spots", []) as Array).size():
 				var sp: Dictionary = f["spots"][i]
 				sites.append(["find:%s[%d]" % [fid, i], Vector2(float(sp["at"][0]), float(sp["at"][1]))])
-	for rid in Secrets.STAGE_ROOMS:
-		var rm: Dictionary = Secrets.STAGE_ROOMS[rid]
+	var rooms := Secrets.all_rooms()
+	rooms["clock_door"] = Secrets.DOOR
+	for rid in rooms:
+		var rm: Dictionary = rooms[rid]
 		if rm.get("map") == map_id:
 			sites.append(["secret_room:" + rid, Vector2(float(rm["at"][0]), float(rm["at"][1]))])
-	for wid in Secrets.WARDS:
-		var w: Dictionary = Secrets.WARDS[wid]
-		var world_for := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
-		if int(w.get("world", 0)) == int(world_for.get(map_id, -1)):
-			# Check only if its site belongs to this park.
-			var has_site := false
-			for pr in park.get("park_rows", []):
-				if String(pr["id"]) == String(w["site"]):
-					has_site = true
-					break
-			if has_site:
-				sites.append(["ward:" + wid, Vector2(float(w["at"][0]), float(w["at"][1]))])
-			elif map_id == "park_sinkhole" and wid == "sinkhole_cone_ward":
-				out.append("ward:%s references missing site %s" % [wid, w["site"]])
+	for node: Dictionary in PilotStory.PATCH_TRAIL.values():
+		var trail: Array = node["spots"].get(map_id, []) if node.has("spots") else []
+		for i in trail.size():
+			sites.append(["trail:%s[%d]" % [node["id"], i], Vector2(float(trail[i]["at"][0]), float(trail[i]["at"][1]))])
+	for payload: Dictionary in RiskSites.risk_payloads(map_id, park):
+		sites.append(["risk:" + String(payload["id"]), payload["at"]])
+	for ward: Dictionary in Secrets.ward_sites(park):
+		if ward["world"] == WORLD_OF[map_id]:
+			_wards_placed[ward["id"]] = true
+			sites.append(["ward:" + String(ward["id"]), ward["at"]])
 
 	for item in sites:
 		var err := _check_point(item[0], item[1], park, graph, holes)

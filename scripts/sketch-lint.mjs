@@ -254,8 +254,8 @@ export function lintL5(text, tests, file = "sketches/core-loop/tests/QUARANTINE.
 
 export const LIGHT_OWNERS = {
   "src/presentation/graphics_preset.gd": {
-    sites: 1,
-    owner: "sibling of the world sun, session-lived",
+    sites: 2,
+    owner: "SkyFill beside the world sun and GroundBounce under it, both session-lived",
   },
   "src/presentation/world_look.gd": {
     sites: 3,

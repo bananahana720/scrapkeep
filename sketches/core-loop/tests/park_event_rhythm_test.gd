@@ -6,7 +6,7 @@ const RunState := preload("res://src/core/run_state.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/event_director.gd")
 const FAR := Vector3(3000, 1, 3000)
-const OPENERS := ["plunge_pool_flood", "hollow_trestle_collapse", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
+const OPENERS := ["plunge_pool_flood", "wasteway_flash_flood", "tailings_slump", "cenote_drain", "fin_rim_collapse", "needle_strikes"]
 
 var t := T.new("park_event_rhythm_test")
 
@@ -95,7 +95,10 @@ func _timeline(stage: int, def: Dictionary, map: Map, hz: int, seed_n := 7) -> A
 		var kinds := {}
 		for row in map.park.event_rows:
 			kinds[row.id] = row.kind
-		t.check(label + "changes the opening hazard", kinds.has(opening) and kinds[opening] != kinds[primary])
+		if opening != primary:
+			t.check(label + "changes the opening hazard", kinds.has(opening) and kinds[opening] != kinds[primary])
+		else:
+			t.check(label + "uses the sole clock-tier hazard", kinds.has(opening))
 	var front: String = map.park.weather_rows[1].id
 	var dt := 1.0 / hz
 	for frame in 100 * hz:
@@ -110,7 +113,14 @@ func _timeline(stage: int, def: Dictionary, map: Map, hz: int, seed_n := 7) -> A
 			elif fact.kind == "started":
 				started[fact.id] = true
 	t.check(label + " opens with the park's own warning", not warnings.is_empty() and warnings[0][0] == opening and started.has(opening), str(warnings))
-	t.check(label + " clock warnings are spaced and keep full lead", warnings.size() >= 3 and spaced and lead_ok)
+	var clock_rows := 0
+	for row in map.park.event_rows:
+		if row.trigger.on == "clock_tier":
+			clock_rows += 1
+	for row in map.park.weather_rows:
+		if row.trigger.on == "clock_tier":
+			clock_rows += 1
+	t.check(label + " clock warnings are spaced and keep full lead", warnings.size() >= mini(3, clock_rows) and spaced and lead_ok)
 	t.check(label + " the passing front lands over the local sky", started.has(front), str(started.keys()))
 	return warnings
 
