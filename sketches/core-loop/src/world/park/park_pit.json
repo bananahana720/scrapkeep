@@ -830,7 +830,7 @@
  ],
  "fall_rows": [
   {"id": "moab_tip_cart_1", "kind": "rail_cart", "at": [0, -676], "yaw_deg": 0.5, "via": [3.5, -605], "roll_m": 351, "leaves_s": 0.5},
-  {"id": "moab_tip_cart_2", "kind": "rail_cart", "at": [0, -682], "yaw_deg": 2.4, "via": [4.5, -605], "roll_m": 357, "leaves_s": 1.6},
+  {"id": "moab_tip_cart_2", "kind": "rail_cart", "at": [-0.3, -682], "yaw_deg": 2.4, "via": [3.5, -605], "roll_m": 357, "leaves_s": 1.6},
   {"id": "moab_cart_rim", "kind": "ore_cart", "at": [0, -280], "yaw_deg": 25.8, "falls_on": "tailings_burrowers"},
   {"id": "moab_cart_b1", "kind": "ore_cart", "at": [24, -195], "yaw_deg": 19.2},
   {"id": "moab_cart_b2", "kind": "ore_cart", "at": [-24, -110], "yaw_deg": 0},
