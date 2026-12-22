@@ -120,10 +120,10 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 				rows_b_far.append(entry)
 			else:
 				rows_b_near.append(entry)
-	_collector_batch(mills, models, "WindHarpA", spin_a, rows_a_near, "A_Near")
-	_collector_batch(mills, models, "WindHarpA_Far", spin_a, rows_a_far, "A_Far")
-	_collector_batch(mills, models, "WindHarpB", spin_b, rows_b_near, "B_Near")
-	_collector_batch(mills, models, "WindHarpB_Far", spin_b, rows_b_far, "B_Far")
+	_collector_batch(mills, models, "WindHarpA_Tower", "WindHarpA_Rotor", paint, spin_a, rows_a_near, "A_Near")
+	_collector_batch(mills, models, "WindHarpA_Far_Tower", "WindHarpA_Far_Rotor", paint, spin_a, rows_a_far, "A_Far")
+	_collector_batch(mills, models, "WindHarpB_Tower", "WindHarpB_Rotor", paint, spin_b, rows_b_near, "B_Near")
+	_collector_batch(mills, models, "WindHarpB_Far_Tower", "WindHarpB_Far_Rotor", paint, spin_b, rows_b_far, "B_Far")
 	var tug := models.find_child("Salvager", true, false) as MeshInstance3D
 	if tug == null:
 		return null
@@ -147,29 +147,42 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 	return canvas
 
 
-static func _collector_batch(parent: Node3D, models: Node, harp_name: String, material: Material, entries: Array, tag: String) -> void:
-	var source := models.find_child(harp_name, true, false) as MeshInstance3D
-	if entries.is_empty() or source == null:
+static func _collector_batch(parent: Node3D, models: Node, tower_name: String, wheel_name: String, tower_mat: Material, wheel_mat: Material, entries: Array, tag: String) -> void:
+	if entries.is_empty():
 		return
+	var tower_src := models.find_child(tower_name, true, false) as MeshInstance3D
+	var wheel_src := models.find_child(wheel_name, true, false) as MeshInstance3D
 	var placements: Array = []
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.use_custom_data = true
-	batch.mesh = source.mesh
-	batch.instance_count = entries.size()
-	for i in entries.size():
-		var row: Array = entries[i][0]
-		var idx: int = entry_idx(entries[i])
-		var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3(row[1], row[2], row[1])), row[0])
-		var speed := 0.055 + 0.022 * float(idx % 5)
-		var phase := 0.9 * float(idx)
-		var dir_sign := 1.0 if idx % 2 == 0 else -1.0
-		placements.append(pose)
-		batch.set_instance_transform(i, pose)
-		batch.set_instance_custom_data(i, Color(speed, phase, dir_sign, 1.0))
-	var view := _draw(parent, "Harp_%s" % tag, batch, material)
-	view.extra_cull_margin = 64.0
-	view.set_meta("placements", placements)
+	for entry in entries:
+		var row: Array = entry[0]
+		var basis := Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3(row[1], row[2], row[1]))
+		placements.append(Transform3D(basis, row[0]))
+	if tower_src != null:
+		var tb := MultiMesh.new()
+		tb.transform_format = MultiMesh.TRANSFORM_3D
+		tb.mesh = tower_src.mesh
+		tb.instance_count = placements.size()
+		for i in placements.size():
+			tb.set_instance_transform(i, placements[i])
+		var tv := _draw(parent, "Tower_%s" % tag, tb, tower_mat)
+		tv.extra_cull_margin = 64.0
+		tv.set_meta("placements", placements)
+	if wheel_src != null:
+		var wb := MultiMesh.new()
+		wb.transform_format = MultiMesh.TRANSFORM_3D
+		wb.use_custom_data = true
+		wb.mesh = wheel_src.mesh
+		wb.instance_count = placements.size()
+		for i in placements.size():
+			var idx: int = entry_idx(entries[i])
+			var speed := 0.055 + 0.022 * float(idx % 5)
+			var phase := 0.9 * float(idx)
+			var dir_sign := 1.0 if idx % 2 == 0 else -1.0
+			wb.set_instance_transform(i, placements[i])
+			wb.set_instance_custom_data(i, Color(speed, phase, dir_sign, 1.0))
+		var wv := _draw(parent, "Rotor_%s" % tag, wb, wheel_mat)
+		wv.extra_cull_margin = 64.0
+		wv.set_meta("placements", placements)
 
 
 static func entry_idx(entry: Array) -> int:
