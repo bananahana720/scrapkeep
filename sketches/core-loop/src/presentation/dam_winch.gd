@@ -7,28 +7,43 @@ const Ground := preload("res://src/presentation/dam_ground.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")
 
+const MODELS := "res://assets/models/world_one/"
+const Eye := preload(MODELS + "dw_eye_drum.glb")
+const Rail := preload(MODELS + "dw_rail.glb")
+const Carriage := preload(MODELS + "dw_carriage.glb")
+const CableDrum := preload(MODELS + "dw_cable_drum.glb")
+const Hook := preload(MODELS + "dw_hook_arm.glb")
+const Gate := preload(MODELS + "dw_gate_leaf.glb")
+const Jamb := preload(MODELS + "dw_gate_jamb.glb")
+const SignalBox := preload(MODELS + "dw_count_box.glb")
+const Timber := preload(MODELS + "dw_timber.glb")
+const Broken := preload(MODELS + "dw_timber_broken.glb")
+
 var _iron := _paint("283943")
-var _enamel := _paint("14706e")
-var _brass := _paint("cc763f")
-var _lamp := _paint("ffb740", 1.6)
-var _lens := _paint("d7ff68", 1.8)
+var _warm := _paint("bc6c27", 0.14)
+var _lamp := _paint("ffbd38", 1.05)
+var _lens := _paint("d7ff68", 0.86)
+var _eyes: Array[MeshInstance3D] = []
+var _wood: Node3D
+var _broken: Node3D
 var _frame := Node3D.new()
 var _core := Node3D.new()
 var _hoist := Node3D.new()
 var _rack := Node3D.new()
 var _bar := Node3D.new()
 var _ground := Ground.new()
-var _drums: Array[MeshInstance3D] = []
+var _drums: Array[Node3D] = []
 var _cables: Array[MeshInstance3D] = []
 var _slats: Array[Node3D] = []
 var _split := 0.0
+var _split_angle := 0.0
 var _runaway := false
 var _ratchet := 0.0
 var _last_turn := 0
 var _trace := OS.has_environment("DAM_TRACE")
 var _claws: Array[Node3D] = []
 var _gates: Array[Node3D] = []
-var _signals: Array[Node3D] = []
+var _stripes: Array[MeshInstance3D] = []
 var _bulbs: Array[MeshInstance3D] = []
 var _chutes: Array[MeshInstance3D] = []
 var _spray := 0.0
@@ -60,21 +75,14 @@ func _part(parent: Node3D, mesh: Mesh, at: Vector3, mat: Material) -> MeshInstan
 	return view
 
 
-func _box(parent: Node3D, at: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = size
-	return _part(parent, box, at, mat)
-
-
-func _wheel(parent: Node3D, at: Vector3, radius: float, depth: float, mat: Material) -> MeshInstance3D:
-	var wheel := CylinderMesh.new()
-	wheel.radial_segments = 24
-	wheel.top_radius = radius
-	wheel.bottom_radius = radius
-	wheel.height = depth
-	var face := _part(parent, wheel, at, mat)
-	face.rotation.x = PI * 0.5
-	return face
+func _mount(parent: Node3D, scene: PackedScene, at := Vector3.ZERO) -> Node3D:
+	var item := scene.instantiate() as Node3D
+	parent.add_child(item)
+	item.position = at
+	if _trace and parent != _core:
+		for mesh in item.find_children("*", "MeshInstance3D", true, false):
+			_rigid.append(mesh)
+	return item
 
 
 func build(w) -> void:
@@ -83,89 +91,41 @@ func build(w) -> void:
 	global_position = Vector3(w.home.x, 0, w.home.z)
 	for node in [_core, _frame, _rack, _ground]:
 		add_child(node)
-	_ground.build(w, _lamp, _iron)
+	_ground.build(w, _lamp, _warm)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
-	# The rail, drums and closed gates stay behind the impact plane.
-	_box(_frame, Vector3(0, 24, 19), Vector3(80, 2, 3), _iron)
-	_box(_frame, Vector3(0, 24, 17.4), Vector3(80, 0.65, 0.4), _brass)
+	_mount(_frame, Rail, Vector3(0, 24, 19))
 	for lane in [-1, 0, 1]:
-		_gate(lane * Count.PITCH)
-	_box(_hoist, Vector3(0, 23, 0), Vector3(15, 5, 4), _enamel)
-	for side in [-1.0, 1.0]:
-		_wheel(_hoist, Vector3(side * 5.0, 24, -2), 2.3, 1.6, _iron)
-		var drum := _wheel(_hoist, Vector3(side * 5.0, 24, -3), 1.2, 0.6, _brass)
-		_drums.append(drum)
-		_cables.append(_box(self, Vector3.ZERO, Vector3(0.26, 0.26, 1.0), _iron))
-		_box(drum, Vector3(0.0, -0.35, 0.0), Vector3(3.9, 0.3, 0.65), _lamp)
-		var jaw := Node3D.new()
-		_hoist.add_child(jaw)
-		jaw.position = Vector3(side * 5.0, 22, 0)
-		_claws.append(jaw)
-		_wheel(jaw, Vector3(0, -9, -1.1), 1.15, 0.55, _iron)
-		_wheel(jaw, Vector3(0, -9, -1.4), 0.49, 0.45, _brass)
-		_box(jaw, Vector3(0, -6, 0), Vector3(1.5, 13, 1.5), _iron)
-		_box(jaw, Vector3(-side, -12, 0), Vector3(4.2, 2, 2.1), _brass)
-	# Concentric pressure gauge. The only rigid-looking part in the flight path.
-	_wheel(_core, Vector3.ZERO, 4.6, 2.7, _iron)
-	_wheel(_core, Vector3.FORWARD * 1.4, 4.3, 0.65, _brass)
-	_wheel(_core, Vector3.FORWARD * 1.8, 3.6, 0.5, _iron)
-	_wheel(_core, Vector3.FORWARD * 2.2, 2.9, 0.8, _lens)
-	_wheel(_core, Vector3.FORWARD * 2.7, 1.55, 0.4, _iron)
-	_wheel(_core, Vector3.FORWARD * 3.0, 0.77, 0.4, _lens)
-	# A missed ride turns the camera back to the same target.
-	_wheel(_core, Vector3.BACK * 1.4, 4.3, 0.65, _brass)
-	_wheel(_core, Vector3.BACK * 1.8, 3.6, 0.5, _iron)
-	_wheel(_core, Vector3.BACK * 2.2, 2.9, 0.8, _lens)
-	_wheel(_core, Vector3.BACK * 2.7, 1.55, 0.4, _iron)
-	_wheel(_core, Vector3.BACK * 3.0, 0.77, 0.4, _lens)
-	for i in 16:
-		var a := i * TAU / 16.0
-		_wheel(_core, Vector3(3.35 * cos(a), 3.35 * sin(a), -2.1), 0.14, 0.26, _brass)
-		if i % 2 != 0:
-			continue
-		_box(_core, Vector3(3.88 * cos(a), 3.88 * sin(a), -1.8), Vector3(1.0, 0.55, 0.5), _lamp).rotation.z = a
-	for i in 3:
-		var bulb := _wheel(_bar, Vector3(4.2 * (i - 1), 0, 0), 1.7, 0.75, _lamp)
-		_bulbs.append(bulb)
-	_box(_bar, Vector3(0, 0, 0.8), Vector3(14, 4.0, 1), _iron)
-	var wood := _paint("a95529")
-	var bark := _paint("60381e")
-	for i in 3:
-		var slat := Node3D.new()
-		_slats.append(slat)
-		_rack.add_child(slat)
-		slat.position.x = (i - 1) * 5.0
-		_box(slat, Vector3.ZERO, Vector3(4.98, 1.55, 1.55), wood)
+		var x: float = lane * Count.PITCH
+		var leaf := _mount(_frame, Gate, Vector3(x, 0, 19))
+		_gates.append(leaf)
+		_stripes.append(leaf.find_child("GateStripe", true, false))
 		for side in [-1, 1]:
-			_box(slat, Vector3(0.4 * side, 0.4 * side, -0.79), Vector3(3.7, 0.1, 0.04), bark)
-		if i != 1:
-			_box(slat, Vector3((i - 1) * 0.4, 0, 0), Vector3(0.8, 1.8, 1.8), _iron)
-			_wheel(slat, Vector3((i - 1) * 0.4, 0, -0.93), 0.26, 0.15, _brass)
+			_mount(_frame, Jamb, Vector3(x + side * 9.5, 0, 19))
+	_mount(_hoist, Carriage, Vector3(0, 23, 0))
+	var wire := BoxMesh.new()
+	wire.size = Vector3(0.26, 0.26, 1.0)
+	for side in [-1.0, 1.0]:
+		_drums.append(_mount(_hoist, CableDrum, Vector3(side * 5.0, 24, -2.8)))
+		_cables.append(_part(self, wire, Vector3.ZERO, _iron))
+		var pin := Node3D.new()
+		_hoist.add_child(pin)
+		pin.position = Vector3(side * 5.0, 22, 0)
+		_claws.append(pin)
+		_mount(pin, Hook).scale.x = side
+	var clock := _mount(_core, Eye)
+	for face in ["Lens_Front", "Lens_Back"]:
+		_eyes.append(clock.find_child(face, true, false))
+	var signals := _mount(_bar, SignalBox)
+	for i in 3:
+		_bulbs.append(signals.find_child("Lens_%d" % (i + 1), true, false))
+	_wood = _mount(_rack, Timber)
+	_broken = _mount(_rack, Broken)
+	for i in 3:
+		_slats.append(_broken.find_child("Third_%d" % (i + 1), true, false))
 	for width in [Count.SPAN * 2, 84.0]:
 		_chutes.append(_flume(width))
 	pose(w, w.mount_driver)
-
-
-func _gate(x: float) -> void:
-	var gate := Node3D.new()
-	_frame.add_child(gate)
-	gate.position = Vector3(x, 0, 19)
-	_gates.append(gate)
-	_box(_frame, Vector3(x, 10, 21), Vector3(20, 21, 1), _iron)
-	_box(gate, Vector3(0, 10, 0), Vector3(18, 21, 1), _enamel)
-	for side in [-1, 1]:
-		var brace := _box(gate, Vector3(4.15 * side, 10.0, -0.88), Vector3(0.64, 21, 0.5), _brass)
-		brace.rotation.z = side * 0.38
-	for i in 5:
-		_box(gate, Vector3(0, 2 + i * 4, -0.8), Vector3(18, 0.65, 0.8), _iron)
-	var signal_frame := Node3D.new()
-	_frame.add_child(signal_frame)
-	signal_frame.position = Vector3(x, 0, 17)
-	_signals.append(signal_frame)
-	for side in [-1, 1]:
-		_box(signal_frame, Vector3(side * 9, 10, 0), Vector3(0.85, 20, 1), _lamp)
-		_box(signal_frame, Vector3(side * 6, 16, 0), Vector3(6, 1.25, 1), _lamp).rotation.z = side * 0.52
 
 
 func _flume(width: float) -> MeshInstance3D:
@@ -219,7 +179,7 @@ func pose(w, driver) -> void:
 	var spin := 15.0 if c.jammed else (6.0 if open else 0.7)
 	for drum in _drums:
 		if not MotionPrefs.reduced_motion:
-			drum.rotate_object_local(Vector3.UP, spin * get_physics_process_delta_time())
+			drum.rotate_object_local(Vector3.BACK, spin * get_physics_process_delta_time())
 	if c.jammed and not _runaway:
 		_play("boiler_burst", point + global_position, 0.87)
 	if c.jammed:
@@ -236,11 +196,14 @@ func pose(w, driver) -> void:
 	if w.fleet != null:
 		var runner: Vector3 = w.fleet.ctx.player.shown_position()
 		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, runner.z - w.home.z)
+	var counting := c.time > 0.0 and not open
+	for eye in _eyes:
+		eye.material_override = _lens if open else (_lamp if counting else _warm)
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
-		_signals[i].visible = active
+		_stripes[i].material_override = _lamp if active and counting else null
 		_gates[i].position.y = -22.0 * smoothstep(3.0, 3.38, c.time) if open and active else 0.0
-		_bulbs[i].visible = i < c.lamps()
+		_bulbs[i].material_override = (_lamp if counting else _warm) if i < c.lamps() else _iron
 	for i in 2:
 		var cable := _cables[i]
 		var spool := _drums[i].global_position
@@ -251,9 +214,16 @@ func pose(w, driver) -> void:
 		_claws[i].rotation.z = (i * 2 - 1) * (0.27 + 1.0 * smoothstep(2.5, 3.1, c.time))
 		_chutes[i].visible = open and i == int(c.jammed)
 		_chutes[i].position = base + Vector3.UP * 0.3
+		if i == 0 and c.phase == 1:
+			_chutes[i].position.x = point.x
+			_chutes[i].scale.x = 12.0 / Count.SPAN
+		else:
+			_chutes[i].scale.x = 1.0
 		_chutes[i].scale.y = (driver.crest(w).y - base.y - 1.2) / (Count.RISE - 1.0)
 	var dt := get_physics_process_delta_time()
 	_rack.visible = driver.timber and c.time > 1.0 and c.time < Count.COUNT + driver.TIMBER_TIME
+	_wood.visible = _split <= 0.0
+	_broken.visible = _split > 0.0
 	if _split > 0.0:
 		_split = maxf(0.0, _split - dt)
 		_rack.visible = _split > 0.0
@@ -261,12 +231,14 @@ func pose(w, driver) -> void:
 		for i in 3:
 			var side := i - 1
 			_slats[i].position = Vector3(side * (5.0 + 10.0 * u), 3.0 * sin(PI * u) - 4.0 * u, 12.0 * u)
-			_slats[i].rotation = Vector3(2.4, 0.9 * side, 1.2 * side) * u
+			_slats[i].rotation = Vector3(_split_angle + 2.4 * u, 0.9 * side * u, 1.2 * side * u)
 	elif _rack.visible:
 		_rack.global_position = driver.log_position(w)
-		for i in 3:
-			_slats[i].position = Vector3((i - 1) * 5.0, 0, 0)
-			_slats[i].rotation = Vector3.RIGHT * (c.time - Count.COUNT) * 3.2
+		_wood.rotation.x = (c.time - Count.COUNT) * 3.2
+	# An oblique ride can put the chase lens beside the end of the beam.
+	# The bow wave holds the rack uphill and the splinters fly on from it.
+	if driver.riding and _rack.visible and camera != null:
+		_rack.global_position.z = maxf(_rack.global_position.z, camera.global_position.z + 12.0)
 	if _trace and w.fleet != null and w.fleet.ctx.flow.engaged():
 		_clearance(driver, w)
 	if open and not _live:
@@ -299,6 +271,7 @@ func _splash(at: Vector3, side: int) -> void:
 
 func break_timber(at: Vector3) -> void:
 	_split = 0.38
+	_split_angle = _wood.rotation.x
 	_play("destructible_timber", at)
 	Fx.burst(self, "brass_spark", at, 12, Color("ffc078"), Vector3.UP, true)
 

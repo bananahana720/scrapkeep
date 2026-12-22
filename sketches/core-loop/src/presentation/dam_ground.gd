@@ -4,11 +4,13 @@ const Water := preload("res://src/world/park/dam_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Lamp := preload("res://assets/models/world_one/dw_ground_lamp.glb")
 const ROWS := 16
 const COLS := 18
 
 var _pool := MeshInstance3D.new()
 var _lanes: Array[Node3D] = []
+var _glass: Array[MeshInstance3D] = []
 var _boil := MeshInstance3D.new()
 var _lip := MeshInstance3D.new()
 var _on: Material
@@ -21,16 +23,14 @@ var _warning := Vector3.INF
 func build(w, lamp: Material, iron: Material) -> void:
 	_on = lamp
 	_off = iron
-	var pair := _arrows()
 	for lane in 3:
 		var row := Node3D.new()
 		add_child(row)
 		_lanes.append(row)
 		for k in 3:
-			var light := MeshInstance3D.new()
-			light.mesh = pair
-			light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var light := Lamp.instantiate() as Node3D
 			row.add_child(light)
+			_glass.append(light.find_child("Chevron", true, false))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in ROWS + 1:
@@ -69,19 +69,6 @@ func _drape(w, at: Vector3, above: float) -> Vector3:
 	return at
 
 
-func _arrows() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for z in [-0.62, 0.62]:
-		for side in [-1.0, 1.0]:
-			var points := [Vector3(0, 0, z + 0.16), Vector3(0, 0, z + 0.9),
-				Vector3(side * 2.4, 0, z - 1.1), Vector3(side * 2.4, 0, z - 0.36)]
-			for k in ([0, 1, 2, 2, 1, 3] if side < 0 else [0, 2, 1, 2, 3, 1]):
-				st.add_vertex(points[k])
-	st.generate_normals()
-	return st.commit()
-
-
 # Project the rim and its inward teeth onto the actual ground. No standing
 # billboard, and no pole of steam to hide the approaching drum.
 func _rim(w, centre: Vector3, size: Vector2) -> ArrayMesh:
@@ -112,11 +99,11 @@ func pose(w, driver, base: Vector3) -> void:
 			continue
 		var x: float = (i - 1) * Count.PITCH if count.jammed else line.x
 		for k in 3:
-			var light := strip.get_child(k) as MeshInstance3D
+			var light := strip.get_child(k) as Node3D
 			if moved or not is_equal_approx(light.position.x, x) or light.position.z == 0.0:
 				var at := Vector3(x, 0.0, base.z - Count.LAMP_RUN + k * 7.0)
 				light.position = _drape(w, at, 0.38)
-			light.material_override = _on if k < count.lit_steps() else _off
+			_glass[i * 3 + k].material_override = _on if k < count.lit_steps() else _off
 	_lip.visible = count.phase > 1 and count.time >= 0.0 and not count.live()
 	if _lip.visible and base != _last_lip:
 		_last_lip = base
