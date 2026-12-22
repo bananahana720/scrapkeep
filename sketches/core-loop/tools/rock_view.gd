@@ -38,7 +38,7 @@ func _run() -> void:
 	seed(16427)
 	game.flow.press_start()
 	game.flow.choose_class(0)
-	for stage in [1, 2, 3, 4, 5, 6]:
+	for stage in range(1, Parks.COUNT + 1):
 		if stage != 1:
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 		var terrain = game.ctx.terrain
@@ -70,7 +70,7 @@ func _run() -> void:
 			await _track(id)
 		game.player.body().freeze = false
 	print("rock_view: %d failures, %d samples" % [failures, saved])
-	quit(1 if failures or saved < Parks.COUNT else 0)
+	quit(1 if failures or saved != Parks.COUNT * 3 else 0)
 
 
 func _place(at: Vector3) -> Vector3:
@@ -81,6 +81,9 @@ func _place(at: Vector3) -> Vector3:
 func _track(id: String) -> void:
 	game.ctx.calm = false
 	game.player.body().freeze = false
+	var previous := Vector3.ZERO
+	var peak := 0.0
+	var worst := 0
 	for tick in range(-20, 300):
 		var u := maxf(tick / 299.0, 0.0)
 		# Same Pit bench as the cable-run film, then the sloping eastern
@@ -105,11 +108,20 @@ func _track(id: String) -> void:
 		game.player.source.hold.move = Vector2(local.x, -local.z).limit_length()
 		await process_frame
 		await RenderingServer.frame_post_draw
-		if tick >= 0 and out != "":
-			var n := tick + (300 if id == "park_flume" else 0)
+		if tick < 0:
+			continue
+		var n := tick + (300 if id == "park_flume" else 0)
+		var eye: Vector3 = game.camera.cam.global_position
+		var ball: Vector3 = game.player.shown_position()
+		var offset := eye - ball
+		if tick > 0 and offset.distance_to(previous) > peak:
+			peak = offset.distance_to(previous)
+			worst = n
+		previous = offset
+		if out != "":
 			root.get_texture().get_image().save_jpg(out.path_join("%04d.jpg" % n), 0.93)
-			var eye: Vector3 = game.camera.cam.global_position
-			print("TRACK ", n, " ", game.player.shown_position(), " ", eye, " ", game.ctx.terrain.floor_height(eye.x, eye.z) - eye.y)
+			print("TRACK ", n, " ", ball, " ", eye, " ", game.ctx.terrain.floor_height(eye.x, eye.z) - eye.y)
+	print("PAN ", id, " peak=%.3f m frame=%d" % [peak, worst])
 	game.player.source.hold.clear()
 	game.ctx.calm = true
 

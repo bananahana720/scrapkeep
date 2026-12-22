@@ -13,6 +13,8 @@ var t := T.new("camera_rock_test")
 var ground: ParkTerrain
 var probe := PhysicsShapeQueryParameters3D.new()
 var rig: Chase
+var reads := 0
+var cut := false
 
 
 class Target:
@@ -33,6 +35,7 @@ func _run() -> void:
 	var missed := 0
 	var framing := 0
 	var altered := 0
+	var uncovered := 0
 	for row in ParkDefs.DEFS:
 		ground = ParkTerrain.new()
 		root.add_child(ground)
@@ -40,7 +43,7 @@ func _run() -> void:
 		await physics_frame
 		var sites := Sites.find(ground)
 		t.check("%s finds six tall steep walls" % row.map, sites.size() == 6, str(sites.size()))
-		var counts := {"below": 0, "avoidable": 0, "seconds": 0.0, "frames": 0, "framing": 0, "altered": 0}
+		var counts := {"below": 0, "avoidable": 0, "seconds": 0.0, "frames": 0, "reads": 0, "peak_reads": 0, "framing": 0, "altered": 0, "uncovered": 0}
 		for site in sites:
 			for hz: int in [60, 90, 120]:
 				for speed in [0.0, 14.0, 24.0]:
@@ -50,16 +53,23 @@ func _run() -> void:
 		missed += counts.avoidable
 		framing += counts.framing
 		altered += counts.altered
+		uncovered += counts.uncovered
 		ground.free()
 	ParkTerrain.draw_regions = original
 	await _turn()
 	t.check("a free camera position is used whenever the wall permits one", missed == 0, str(missed))
 	t.check("the whole shell fits", framing == 0, str(framing))
 	t.check("neither arm nor aim was steered", altered == 0, str(altered))
+	t.check("only a buried lens calls for shadow", uncovered == 0, str(uncovered))
 	quit(t.verdict())
 
 
+func _cut_rock(_eye: Vector3, _ball: Vector3, depth: float) -> void:
+	cut = depth > 0.0
+
+
 func _height(x: float, z: float) -> float:
+	reads += 1
 	return Terrain.grid_height(ground.heights, x, z, ground.holes, ground.under)
 
 
@@ -94,7 +104,11 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 		probe.motion = Vector3.ZERO
 		var arm := rig.arm.global_transform
 		var sight := cam.sight.global_transform
-		rig.frame_pod(sample)
+		reads = 0
+		cut = false
+		rig.frame_pod(sample, _cut_rock)
+		counts.reads += reads
+		counts.peak_reads = maxi(counts.peak_reads, reads)
 		counts.frames += 1
 		var eye := cam.global_position
 		var local := cam.to_local(ball.at)
@@ -103,7 +117,10 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 			counts.framing += 1
 		if not basis.is_equal_approx(cam.global_basis) or arm != rig.arm.global_transform or sight != cam.sight.global_transform:
 			counts.altered += 1
-		if eye.y < _height(eye.x, eye.z):
+		var buried := eye.y < _height(eye.x, eye.z)
+		if sample.is_valid() and cut != buried:
+			counts.uncovered += 1
+		if buried:
 			counts.below += 1
 			counts.seconds += 1.0 / hz
 			if _has_exit(ball.at, basis, cam.fov):

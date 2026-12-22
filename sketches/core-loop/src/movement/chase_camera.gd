@@ -703,7 +703,7 @@ static func _seeded_shake_rng() -> RandomNumberGenerator:
 # Final picture pass, after shake and any boss dolly. Only the presentation
 # with foreground cutaways can pull back through an obstruction. Leave the
 # spring arms (including the shot origin) and both aim bases alone.
-func frame_pod(floor_at := Callable()) -> void:
+func frame_pod(floor_at := Callable(), cut_rock := Callable()) -> void:
 	if target == null or cam == null or not cam.current:
 		return
 	var ball: Vector3 = target.shown_position()
@@ -725,7 +725,7 @@ func frame_pod(floor_at := Callable()) -> void:
 	var clear := space.intersect_shape(_query, 1).is_empty()
 	var buried := floor_at.is_valid() and desired.y < float(floor_at.call(desired.x, desired.z))
 	if floor_at.is_valid() and (not clear or buried):
-		var exit := _cliff_exit(ball, desired, half, floor_at, buried)
+		var exit := _cliff_exit(ball, desired, half, floor_at, buried, cut_rock)
 		if exit.is_finite():
 			cam.global_position = exit
 			return
@@ -742,6 +742,8 @@ func frame_pod(floor_at := Callable()) -> void:
 				continue
 			_query.transform.origin = probe
 			if space.intersect_shape(_query, 1).is_empty():
+				if floor_at.is_valid() and probe.y < float(floor_at.call(probe.x, probe.z)):
+					probe = _cliff_exit(ball, probe, half, floor_at, true, cut_rock)
 				cam.global_position = probe
 				return
 	# In a completely enclosed space, retain the arm's last resolved position.
@@ -751,7 +753,7 @@ func frame_pod(floor_at := Callable()) -> void:
 # A height map is a skin. The spring sphere can be wholly behind it and
 # report no overlap. Work in camera space so every point between a safe
 # corner and the requested picture still fits the pod at the same bearing.
-func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callable, buried: bool) -> Vector3:
+func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callable, buried: bool, cut_rock: Callable) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var axes := cam.global_basis
 	# The sphere touches a grazing wall before the centre ray does.
@@ -770,25 +772,38 @@ func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callabl
 	var across := axes.x * (0.85 * side)
 	var near := ball + high * 3.5
 	var edge := near + across * 3.5
-	# On a plane the uphill corner furthest in the direction of the
-	# normal is the last viable point. Check the other side of bends
-	# and the far lip too, since a spur can be thinner than this box.
-	for point: Vector3 in [edge, near, near - across * 3.5, near + across * 1.75, near - across * 1.75,
+	# When facing away from the wall try the centre first. Sweeping
+	# from a shoulder can stop on a different rib of the same wall.
+	# For a glancing hit start at the edge to avoid a long sweep
+	# nearly parallel to the face.
+	var oblique := smoothstep(0.55, 0.9, absf(normal.dot(axes.x)))
+	var first := near if oblique == 0.0 else edge
+	var second := edge if oblique == 0.0 else near
+	for point: Vector3 in [first, second, near - across * 3.5, near + across * 1.75, near - across * 1.75,
 			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6]:
 		if point.y < float(floor_at.call(point.x, point.z)) + CAM_FLOOR_CLEARANCE:
 			continue
 		_query.transform.origin = point
 		if not space.intersect_shape(_query, 1).is_empty():
 			continue
-		# Walk back from the free point until the probe touches the
-		# actual face. This spends only the framing room the wall needs.
-		_query.motion = desired - point
+		# Leave only the lateral shift needed to clear the face. Neighbouring
+		# triangles can have opposite normals even on a straight canyon.
+		var start := point
+		if point != near and oblique < 1.0:
+			_query.motion = near - point
+			start = point.lerp(near, clampf(space.cast_motion(_query)[0] - 0.01, 0.0, 1.0 - oblique))
+			_query.transform.origin = start
+		_query.motion = desired - start
 		var fraction := space.cast_motion(_query)[0]
 		_query.motion = Vector3.ZERO
-		var stop := point.lerp(desired, fraction)
+		var stop := start.lerp(desired, fraction)
 		return stop if stop.y >= float(floor_at.call(stop.x, stop.z)) else point
 	# Straight out from a sheer wall there may be no viable picture.
 	# Ease across the blocked arc instead of snapping between shoulders.
 	var clearance := normal.dot(edge - face)
-	var lean := smoothstep(-1.8, PROBE_RADIUS, clearance) * smoothstep(0.0, 0.32, absf(normal.dot(axes.x)))
-	return (ball + (back + axes.y * 0.25) * 4.6).lerp(edge, lean)
+	var lean := smoothstep(0.0, 0.32, absf(normal.dot(axes.x)))
+	var centre := ball + (back + axes.y * 0.25) * 4.6
+	var eye := centre.lerp(near.lerp(edge, lean), smoothstep(-2.1, PROBE_RADIUS, clearance))
+	if cut_rock.is_valid():
+		cut_rock.call(eye, ball, float(floor_at.call(eye.x, eye.z)) - eye.y)
+	return eye
