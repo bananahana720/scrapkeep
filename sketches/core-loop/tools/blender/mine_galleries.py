@@ -12,6 +12,7 @@ import sys
 
 import bmesh
 from mathutils import Vector
+from mathutils.geometry import intersect_point_quad_2d
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common
@@ -119,6 +120,10 @@ SINK = {
         (-425, -569, 92, 56),
         (484, 22, 72, 78),
         (-362, 319, 72, 63),
+        # Narrow chimneys (no width: the one plate overhead) light the drop, the lamp road and the tube mouth.
+        (-246, -614, 0, 0),
+        (-188, -456, 0, 0),
+        (0, -355, 0, 0),
     ],
     "drifts": [
         (-634, -704),
@@ -186,6 +191,7 @@ def salt(rock, rng, points, tint, gain=1):
 def vault(rock, floor, vents, beds, rng):
     """Broken plies around open skylights, with a wall of slumped beds beyond the arena."""
     rows = []
+    chimneys = {}
     for j in range(43):
         row = []
         for i in range(43):
@@ -202,7 +208,16 @@ def vault(rock, floor, vents, beds, rng):
             if i and j:
                 corners = [rows[-1][i - 1], rows[-1][i], row[i], row[i - 1]]
                 mid = sum((v.co for v in corners), Vector()) * 0.25
-                if not any(((mid.x - a) / w) ** 2 + ((mid.y + b) / d) ** 2 < 1 for a, b, w, d in vents):
+                flat = [c.co.xy for c in corners]
+                over = [
+                    (a, b)
+                    for a, b, w, _ in vents
+                    if w == 0 and intersect_point_quad_2d(Vector((a, -b)), *flat)
+                ]
+                if over:
+                    chimneys.update(dict.fromkeys(corners, over[0]))
+                    rng.choice(beds), rng.uniform(0.79, 1.03)  # keep the draws of the plate that is not laid
+                elif not any(w and ((mid.x - a) / w) ** 2 + ((mid.y + b) / d) ** 2 < 1 for a, b, w, d in vents):
                     salt(rock, rng, corners, rng.choice(beds))
         rows.append(row)
     # Build a separate succession of shelves down the outer wall and up the chimneys.
@@ -211,6 +226,7 @@ def vault(rock, floor, vents, beds, rng):
             rock.bm.verts.remove(v)
     edges = [e.link_loops[0] for e in rock.bm.edges if e.is_boundary]
     profile = {}
+    spare = Random(355)  # chimney walls draw apart, so cutting one moves nothing else in the gallery
     for e in edges:
         v = e.vert
         x, y, h = v.co
@@ -230,16 +246,22 @@ def vault(rock, floor, vents, beds, rng):
         else:
             offsets = [(0, 0), (-6, 0.11), (-8, 0.24), (9, 0.29), (16, 0.68), (31, 1.0)]
             a, b, _, _ = min(vents, key=lambda u: hypot(x - u[0], y + u[1]))
+            if v in chimneys:
+                # A chimney is seen only from far below: three rock courses, inside the vault's triangle budget.
+                offsets = [(0, 0), (5, 0.11), (12, 0.29), (31, 1.0)]  # never leans in over the daylight
+                a, b = chimneys[v]
             outward = Vector((x - a, y + b, 0)).normalized()
             drop = 87
+        draw = spare if v in chimneys else rng
         profile[v] = [v]
         for inset, frac in offsets[1:]:
-            p = v.co + outward * (inset + rng.uniform(-5, 5)) + UP * (drop * frac + rng.uniform(-5, 6))
+            p = v.co + outward * (inset + draw.uniform(-5, 5)) + UP * (drop * frac + draw.uniform(-5, 6))
             profile[v].append(rock.bm.verts.new(p))
     for e in edges:
         a, b = profile[e.vert], profile[e.link_loop_next.vert]
+        draw = spare if e.vert in chimneys else rng
         for i in range(1, len(a)):
-            salt(rock, rng, [b[i - 1], a[i - 1], a[i], b[i]], beds[(3 * i + rng.randrange(3)) % len(beds)])
+            salt(rock, draw, [b[i - 1], a[i - 1], a[i], b[i]], beds[(3 * i + draw.randrange(3)) % len(beds)])
     bmesh.ops.triangulate(rock.bm, faces=rock.bm.faces[:], quad_method="FIXED")
 
 
