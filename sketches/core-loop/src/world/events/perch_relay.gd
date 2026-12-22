@@ -76,6 +76,7 @@ func _hop(previous: int, next: int) -> void:
 	if not active:
 		return
 	var mind = _hand.mount_driver
+	_rig.light_post(next)
 	_rig.jump(_hand.home + mind.perch_offsets[previous], _hand.home + mind.perch_offsets[next], mind.ARC_RISE)
 	destination = _feet[next]
 	source = _center if _split else _feet[previous]
@@ -185,18 +186,7 @@ func _arrow(at: Vector3) -> Node3D:
 	add_child(marker)
 	marker.global_position = at
 	marker.visible = false
-	# Four pairs of sloping bars point down to the delivery ring.
-	for face in 4:
-		var axis := Vector3.RIGHT.rotated(Vector3.UP, face * PI / 2.0)
-		for side in [-1, 1]:
-			var bar := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(1.0, 5.0, 1.0)
-			bar.mesh = box
-			bar.material_override = Rig.paint(SINK)
-			bar.position = axis * 10.0 + Vector3.UP * 6.0 + axis.cross(Vector3.UP) * side * 1.5
-			bar.rotate(axis, side * 0.7)
-			marker.add_child(bar)
+	Rig.arrows(marker, SINK)
 	return marker
 
 
@@ -223,12 +213,6 @@ func _open_gap() -> void:
 
 func _block(size: Vector3, at: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = Rig.paint(Color("b85b38"), true)
-	body.add_child(mesh)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size

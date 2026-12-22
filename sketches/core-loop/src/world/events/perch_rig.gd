@@ -4,18 +4,34 @@ const ARC_S := 2.0
 const SPANS := 18
 const BOLT := Color(1.45, 2.0, 2.4)
 const ION := Color("75e6ff")
-const BRASS := Color("e29548")
-const STEEL := Color("3b5265")
+const CAGE := preload("res://assets/models/world_three/crown_perch_cage.glb")
+const ARROW := preload("res://assets/models/world_three/crown_post_arrow.glb")
+const LEFT := preload("res://assets/models/world_three/crown_spire_left.glb")
+const RIGHT := preload("res://assets/models/world_three/crown_spire_right.glb")
+const LEFT_BOLTS := preload("res://assets/models/world_three/crown_spire_left_detail1.glb")
+const RIGHT_BOLTS := preload("res://assets/models/world_three/crown_spire_right_detail1.glb")
 
 var _trail: Array[MeshInstance3D] = []
 var _left := 0.0
+var _lamps: Array[MeshInstance3D] = []
+var _lit := paint(ION)
+var _dark := paint(Color("334558"))
 
 
 func setup(posts: Array[Vector3], top: Vector3) -> void:
 	for foot in posts:
-		_cage(Vector3(foot.x, top.y - 6.0, foot.z))
+		var cage := _part(CAGE, self)
+		cage.global_position = Vector3(foot.x, top.y - 6.0, foot.z)
+		_lamps.append(cage.find_child("Lamp", true, false))
+	light_post(0)
+	var mesh := BoxMesh.new()
+	var white := paint(BOLT)
 	for i in SPANS:
-		var link := _bar(self, Vector3.ONE, BOLT if i % 3 else ION)
+		var link := MeshInstance3D.new()
+		link.mesh = mesh
+		link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		link.material_override = white if i % 3 else _lit
+		add_child(link)
 		link.visible = false
 		_trail.append(link)
 
@@ -45,55 +61,47 @@ func step(delta: float) -> void:
 				link.hide()
 
 
-func _cage(at: Vector3) -> void:
-	var cage := Node3D.new()
-	add_child(cage)
-	cage.global_position = at
-	for i in 8:
-		var rib := Node3D.new()
-		cage.add_child(rib)
-		rib.rotation.y = i * TAU / 8
-		_bar(rib, Vector3(4.5, 0.64, 0.75), BRASS, true).position = Vector3(0, 0.32, 5.0)
-		var upright := _bar(rib, Vector3(0.66, 3.8, 0.66), STEEL, true)
-		upright.position = Vector3(2.0, 2.0, 5.0)
-		upright.rotation.x = 0.16
-		_bar(rib, Vector3(4.85, 0.36, 0.42), ION).position = Vector3(0, 3.6, 5.5)
+func light_post(post: int) -> void:
+	for i in _lamps.size():
+		_lamps[i].material_override = _lit if i == post else _dark
+
+
+static func arrows(marker: Node3D, tint: Color) -> void:
+	var bulbs := paint(tint)
+	for i in 4:
+		var arrow := _part(ARROW, marker)
+		arrow.rotation.y = i * PI / 2.0
+		arrow.position = arrow.basis.z * 10.0 + Vector3.UP * 6.0
+		arrow.find_child("Bulbs", true, false).material_override = bulbs
 
 
 static func dress(half: StaticBody3D, side: int) -> void:
-	# Raised seams stay off the -Z face that will carry the ball.
-	for end in [-1, 1]:
-		var band := _bar(half, Vector3(8.18, 1.4, 15.0), STEEL, true)
-		band.position.y = end * 16.8
-		var rim := _bar(half, Vector3(8.24, 0.32, 15.0), BRASS, true)
-		rim.position.y = end * 15.8
-	for i in 5:
-		var strip := _bar(half, Vector3(0.16, 6.7, 0.45), ION)
-		strip.position = Vector3(-4.05 * side, (i - 2) * 6, 0)
-		strip.rotation.x = 0.41 if i % 2 else -0.41
-		var tread := _bar(half, Vector3(1.0, 5.0, 0.04), BRASS)
-		tread.position = Vector3(side * 3.3, (i - 2) * 7.0, -7.50)
+	_part(LEFT if side < 0 else RIGHT, half)
+	_part(LEFT_BOLTS if side < 0 else RIGHT_BOLTS, half)
 
 
-static func _bar(parent: Node3D, size: Vector3, tint: Color, lit := false) -> MeshInstance3D:
-	var link := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	link.mesh = box
-	link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	link.material_override = paint(tint, lit)
-	parent.add_child(link)
-	return link
+# Keep the model's separate materials. Only the lamp lenses change colour.
+static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
+	var piece := scene.instantiate() as Node3D
+	parent.add_child(piece)
+	for part: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count():
+			var mat := part.get_active_material(i).duplicate() as BaseMaterial3D
+			_fade(mat)
+			part.set_surface_override_material(i, mat)
+	return piece
 
 
-# A ground ring can pass directly through the chase view on a fast turn.
-# Discard its near pixels rather than hiding an entire distant marker.
-static func paint(tint: Color, lit := false) -> StandardMaterial3D:
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = tint
-	if not lit:
-		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-	paint.distance_fade_min_distance = 5.0
-	paint.distance_fade_max_distance = 10.0
-	return paint
+static func paint(tint: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_fade(mat)
+	return mat
+
+
+# Discard pixels close to the chase camera without hiding distant markers.
+static func _fade(mat: BaseMaterial3D) -> void:
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	mat.distance_fade_min_distance = 5.0
+	mat.distance_fade_max_distance = 10.0

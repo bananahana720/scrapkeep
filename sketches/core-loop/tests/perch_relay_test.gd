@@ -93,6 +93,17 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("no early strike", not relay.source.is_finite())
 	mind.mount_offset(hand, 38.0)
 	t.check("eight second hop %d" % hz, relay.source == a and relay.destination == b)
+	var lamps := relay.find_children("Lamp", "MeshInstance3D", true, false)
+	var signals := relay.find_children("Bulbs", "MeshInstance3D", true, false)
+	var trail := relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is BoxMesh)
+	var receiving := signals.filter(func(piece): return piece.is_visible_in_tree())
+	t.check("light only the receiving post", lamps.size() == 3 and lamps[1].material_override.albedo_color == relay.Rig.ION \
+			and lamps[0].material_override.albedo_color != relay.Rig.ION and receiving.size() == 4)
+	for tick in 2 * hz - 1:
+		relay.step(dt, a + Vector3.RIGHT * 20)
+	t.check("lightning spans the hop for two seconds", trail.size() == relay.Rig.SPANS and trail.all(func(link): return link.visible))
+	relay.step(dt, a + Vector3.RIGHT * 20)
+	t.check("the old arc clears", trail.all(func(link): return not link.visible))
 	hand.apply_posture_hit({"gain": 1000.0})
 	t.check("ordinary hit scratches", hand.posture() > 0 and not hand.staggered())
 	relay.step(dt, a + Vector3.RIGHT * 14.1)
@@ -145,10 +156,17 @@ func _fight(row: Dictionary, hz: int) -> void:
 	relay.step(dt, relay.source)
 	var safe := true
 	var pieces := relay.find_children("*", "MeshInstance3D", true, false)
+	var counts := {}
 	for piece: MeshInstance3D in pieces:
-		var paint := piece.material_override as StandardMaterial3D
-		safe = safe and paint != null and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
-				and paint.distance_fade_min_distance >= 5.0
+		counts[piece.name] = counts.get(piece.name, 0) + 1
+		safe = safe and piece.mesh.get_surface_count() > 0
+		for i in piece.mesh.get_surface_count():
+			var paint := piece.get_active_material(i) as BaseMaterial3D
+			safe = safe and paint != null and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
+					and paint.distance_fade_min_distance >= 5.0
+	t.check("three copper cages and lamps", counts.get(&"Cage") == 3 and counts.get(&"Lamp") == 3)
+	t.check("four sails per foot", counts.get(&"Sail") == 12 and counts.get(&"Bulbs") == 12 and counts.get(&"Frame") == 12)
+	t.check("two stone halves with road fasteners", counts.get(&"Spire") == 2 and counts.get(&"Detail") == 2)
 	t.check("rings and spire clear the near view", safe and pieces.size() >= 5)
 	var hits := []
 	hand.hit_player.connect(func(_amount, shove): hits.append([shove, hand.big_scale]))
