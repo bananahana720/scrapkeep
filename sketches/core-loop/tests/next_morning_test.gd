@@ -9,6 +9,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const NextMorning := preload("res://src/ui/next_morning.gd")
 const MorningCard := preload("res://src/ui/morning_card.gd")
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const T := preload("res://tests/support/t.gd")
 
 # From the last hit to rolling again.
@@ -21,6 +22,8 @@ const T := preload("res://tests/support/t.gd")
 #   M7 Moss has a line for everything that hits, and it fits the card.
 #   M9 the ball bursts and its plates come to rest while the world stands still; nothing lies over the picture
 #      but the loop, which has the whole screen; the next run has a whole ball and its hud again.
+#   M10 after a death in a later park the first one is built behind the picture, while that park still stands
+#      in it. A press before it is there leaves the card moving and does not start the run.
 #   M8 the thing that did it is the nearest of its kind, and what is off screen has no loop.
 
 const DIR := "user://next_morning_test/"
@@ -128,6 +131,7 @@ func _run() -> void:
 	print("TIMING last hit to rolling, left alone %.2f s" % alone)
 	_t.check("M3 left alone it rolls within 5 s", alone <= 5.0 and _game.flow.in_stage() and _game.run.run_id != first, "%.2f s" % alone)
 	_t.check("M4 and the world moves", not paused)
+	_t.check("M9 and everything draws again", root.canvas_cull_mask == NextMorning.ALL_LAYERS)
 	_t.check("M9 the next run has a whole ball and its hud", not _game.presentation.ball_break.broken() and _shell().visible and _game.hud.visible)
 	await physics_frame
 	await physics_frame
@@ -165,17 +169,45 @@ func _run() -> void:
 	_game.screen_key(KEY_N)
 	_t.check("M4 and the page still starts a run", _game.flow.in_stage())
 	_culprit()
+	await _from_a_later_park()
 	_game.flow.end_run_summary(true)
-	_t.check("M1 a won day is followed by a morning too, and leaves no killer", LastDay.mornings(profile) == 5 and LastDay.deaths(profile).size() == 4)
+	_t.check("M1 a won day is followed by a morning too, and leaves no killer", LastDay.mornings(profile) == 6 and LastDay.deaths(profile).size() == 5)
 
 	await _boot()
-	_t.eq("M1 the mornings are there after a new launch", LastDay.mornings(_game.ctx.profile), 5)
+	_t.eq("M1 the mornings are there after a new launch", LastDay.mornings(_game.ctx.profile), 6)
 	BackgroundLoads.settle()
 	_game.free()
 	_profiles()
 	_lines()
 	_wipe()
 	quit(_t.verdict())
+
+
+func _from_a_later_park() -> void:
+	var terrain = _game.ctx.terrain
+	SimClock.ticks = false
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	_t.check("M10 the first park is gone in the second", not terrain.is_ready(1) and terrain.is_ready(2))
+	await _die("lobber")
+	_t.check("M10 it is on its way at once, and the park of the picture stands", terrain.under_way(1) and terrain.is_ready(2) and terrain.geometry_root(2).visible)
+	_morning.step(NextMorning.DEAF_S)
+	_morning.press(_key(KEY_SPACE))
+	_morning.step(DT)
+	_morning.step(NextMorning.COVER_S)
+	_morning.press(_key(KEY_SPACE))
+	_morning.step(DT)
+	_t.check("M10 a press before it is there starts no run", _morning.phase == NextMorning.CARD and _game.flow.state_name() == "summary")
+	for i in 6000:
+		if not terrain.under_way(1):
+			break
+		await process_frame
+	_t.check("M10 it gets ready while the world stands still", terrain.is_ready(1) and paused and _game.flow.state_name() == "summary")
+	_morning.step(DT)
+	_t.check("M10 and then the run starts in it", _game.flow.in_stage() and _game.run.stage == 1 and terrain.geometry_root(1).visible)
+	_to_rolling(true)
+	while _morning.busy():
+		_morning.step(DT)
+	SimClock.ticks = true
 
 
 func _shell() -> Node3D:
@@ -186,6 +218,11 @@ func _broken() -> void:
 	var shown: Vector2 = root.get_visible_rect().size
 	_t.check("M9 the loop has the whole screen", _morning.hit.is_visible_in_tree() and _morning.hit.size.is_equal_approx(shown), "%s of %s" % [_morning.hit.size, shown])
 	_t.check("M9 the hud is out of the picture", not _game.hud.visible)
+	var notice := Label.new()
+	_game.add_child(notice)
+	var drawn := func(item: CanvasItem) -> bool: return item.visibility_layer & root.canvas_cull_mask != 0
+	_t.check("M9 no notice or sign draws over it, the loop does", not drawn.call(notice) and drawn.call(_morning.hit) and drawn.call(_morning.card))
+	notice.free()
 	var fall = _game.presentation.ball_break
 	_t.check("M9 the shell is gone and lies about in plates", fall.broken() and not _shell().visible and fall.plates().size() >= 12)
 	for i in 220:

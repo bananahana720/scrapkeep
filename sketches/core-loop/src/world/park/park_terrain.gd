@@ -63,6 +63,8 @@ const MESH_LODS := 7
 const MESH_SIZE := 48
 const MAP_TYPES := [2, 0, 1]
 const MAP_GAP_FRAMES := 10
+# Nobody rolls behind a held picture, so an upload may follow the last one sooner.
+const HELD_MAP_GAP_FRAMES := 2
 static var build_tasks := maxi(1, OS.get_processor_count() / 2)
 
 
@@ -162,6 +164,7 @@ var _group := -1
 var _next_region := 0
 var _next_map := 0
 var _map_wait := 0
+var _map_gap := MAP_GAP_FRAMES
 var _next_tile := 0
 var _tiles_root: Node3D
 var _holders: Array = []
@@ -637,6 +640,15 @@ func _start_build(tasks: int) -> void:
 	phase = Phase.BUILDING
 	var workers := mini(2, tasks) if tasks > 0 else tasks
 	_group = WorkerThreadPool.add_group_task(_build_piece_state.bind(_build), PIECES, workers, tasks < 0, "park_terrain build %s" % map_id)
+
+
+# The game stands still behind a picture: this ground goes on building, and faster than beside a rolling ball.
+func build_while_held() -> void:
+	if phase == Phase.READY:
+		return
+	_map_gap = HELD_MAP_GAP_FRAMES
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	built.connect(func(): process_mode = Node.PROCESS_MODE_INHERIT, CONNECT_ONE_SHOT)
 
 
 func hang_rock(map_id: String, threaded: bool) -> CliffSkin:
@@ -1456,7 +1468,7 @@ func _attach_step(deadline: int) -> void:
 	if _next_region < _regions.size():
 		return
 	if _next_map < MAP_TYPES.size():
-		if deadline >= 0 and _map_wait < MAP_GAP_FRAMES:
+		if deadline >= 0 and _map_wait < _map_gap:
 			_map_wait += 1
 			_shapes_ahead(deadline)
 			return
