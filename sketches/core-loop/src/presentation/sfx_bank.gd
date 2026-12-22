@@ -117,7 +117,7 @@ const TRIM_DB := {
 	"ice_form": -7.0, "zap_hum": -8.0, "shatter": -5.0, "slag_sizzle": -6.0, "armor_crack": -5.0, "bat_return_clang": -4.0, "warden_theme_in": -6.0, "class_down": -6.0,
 	"boss_arena_in": -3.0, "boss_phase": -4.0, "boss_telegraph": -4.0, "ratchet_cue": -4.0, "boss_weak_hit": -7.0,
 	"stinger_boss_defeated": -1.0,
-	"womp": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
+	"womp": -8.0, "valve_womp_hiss": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
 	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -7.0, "threat_tear": -7.0, "stop_rev": -5.0,
@@ -1235,6 +1235,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _warden_in()
 		"womp":
 			return _womp()
+		"valve_womp_hiss":
+			return _mix([[_womp(), 0, 0.85], [_noise(0.72, 4300.0, 760.0, 4.5, 0.012), Synth.seconds(0.055), 0.65]], true)
 		"build_riser":
 			return _build_riser()
 		"ice_form":
