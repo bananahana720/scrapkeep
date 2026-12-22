@@ -129,7 +129,7 @@ func _drive_out_and_gate() -> void:
 	await _to_the_hole()
 	var lap = _game.flow.lap
 	var driver := BotDriver.new(_game, "skipper", 1)
-	_game.player.source = driver.source
+	driver.wire(false)
 	# No clock: longer than the old sixty seconds with nobody touching anything.
 	await _seconds(65.0)
 	_t.eq("65 idle seconds later the ride is still the player's", _game.flow.state_name(), "lap")
