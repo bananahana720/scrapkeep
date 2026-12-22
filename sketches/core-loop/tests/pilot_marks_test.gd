@@ -105,8 +105,34 @@ func _check_blast() -> void:
 			weight._process(1.0 / hz)
 			lasted += 1.0 / hz
 		_t.near("it is gone on time at %d Hz" % hz, lasted, BlastWeight.LIFE, 2.0 / hz)
+		_check_clears(weight, effects, hz)
 		_t.check("expired meshes are hidden at %d Hz" % hz, not weight.is_visible_in_tree())
 	effects.free()
+
+
+# In a fight the machine wins over the smoke, so whatever the charge hit is seen flying or reeling.
+func _check_clears(weight: BlastWeight, effects: Node3D, hz: int) -> void:
+	for reach: float in [2.0, 3.0, 6.0]:
+		effects.clear()
+		effects.blast(Vector3(0.0, 500.0, 0.0), reach)
+		var burst := 0.0
+		var chest := 0.0
+		var feet := 0.0
+		var head := 0.0
+		for i in ceili(BlastWeight.LIFE * hz) - 1:
+			weight._process(1.0 / hz)
+			var t := (i + 1.0) / hz
+			if t <= BlastWeight.BURST_HOLD + 0.02:
+				burst = maxf(burst, weight.covers(0.0, 2.0))
+			if t >= BlastWeight.CLEAR_AT:
+				chest = maxf(chest, weight.covers(1.6, BlastWeight.CLEAR_UP))
+				head = maxf(head, weight.covers(BlastWeight.CLEAR_UP, 40.0))
+			if t >= 0.5:
+				feet = maxf(feet, weight.covers(0.0, BlastWeight.CLEAR_UP))
+		var said := "burst %.2f, chest %.2f, feet %.2f, head %.2f" % [burst, chest, feet, head]
+		_t.check("a %.0f m charge blows hard and then shows what it hit at %d Hz" % [reach, hz],
+			burst > 0.8 and chest < 0.02 and feet < 0.02 and head > 0.35, said)
+	effects.clear()
 
 
 func _check_charges(combat) -> void:
