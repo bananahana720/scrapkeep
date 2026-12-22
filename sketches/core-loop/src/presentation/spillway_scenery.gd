@@ -26,9 +26,11 @@ const W1_PBR_SETS := {
 	"window_glass": {"tex": "window_glass", "dir": "res://assets/textures/pbr/w1_", "kind_id": 7, "scale": 3.0, "normal_scale": 0.65, "roughness": 0.18, "metallic": 0.16, "tint": Color(1.04, 1.08, 1.10)},
 	"teal_paint": {"tex": "teal_paint", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.88, "roughness": 0.60, "metallic": 0.28, "tint": Color(1.10, 1.12, 1.10)},
 	"timber": {"tex": "timber", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92), "grain": "vertical"},
+	"timber_beam": {"tex": "timber_beam", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 4.8, "normal_scale": 1.05, "roughness": 0.86, "metallic": 0.0, "tint": Color(0.96, 0.94, 0.92), "grain": "horizontal"},
 	"trough_staves": {"tex": "trough_staves", "dir": "res://assets/textures/pbr/w1_", "kind_id": 14, "scale": 3.5, "normal_scale": 1.12, "roughness": 0.84, "metallic": 0.0, "tint": Color(1.02, 1.00, 0.98), "grain": "vertical"},
 	"concrete": {"tex": "concrete", "dir": "res://assets/textures/pbr/w1_", "kind_id": 0, "scale": 10.0, "normal_scale": 0.90, "roughness": 0.90, "metallic": 0.0, "tint": Color(1.06, 1.04, 1.00)},
 	"signal_orange": {"tex": "signal_orange", "dir": "res://assets/textures/pbr/w1_", "kind_id": 8, "scale": 4.2, "normal_scale": 0.65, "roughness": 0.54, "metallic": 0.08, "tint": Color(1.12, 1.04, 0.98)},
+	"mooring_rope": {"tex": "mooring_rope", "dir": "res://assets/textures/pbr/w1_", "kind_id": 15, "scale": 1.2, "normal_scale": 0.92, "roughness": 0.88, "metallic": 0.0, "tint": Color(1.04, 1.02, 0.98)},
 }
 const W1_CONCRETE_ROWS := ["gatehouse", "annex", "powerhouse", "west_wash", "half_pipe_concrete", "wasteway_chute", "weir_chute", "weir_apron", "main_canal", "lateral_canal", "butte_gap", "plunge_pool", "training_wall", "abutment", "service_ledge", "lobber_ledge", "dam_spillway_tunnel", "spillway_tunnel", "anchor_block"]
 const W1_IRON_ROWS := ["kicker", "mast", "pylon", "crane", "bridge", "rail", "truss", "intake", "spout", "reach", "siphon_span", "crib", "valve", "survey", "flume_ride_pier", "bend_zip_pier", "bluff_ride_pier", "siphon_ride_pier", "gap_work_deck", "crew_ledges"]
@@ -354,6 +356,12 @@ void fragment() {
 			alb = env_cool_shadow_tint(alb, wn_lit, W1_KEY_DIR, W1_COOL_SHADOW, 0.42);
 			ao_val = clamp(0.84 + 0.16 * env_luma(tex_alb) - low_wet * 0.22, 0.48, 1.0);
 			plume = low_wet * 2.4;
+		} else if (kind_id == 15) {
+			// Pale dry 3-strand mooring rope: helical UV-mapped strands (zero world-space curb seams).
+			alb = COLOR.rgb * texture(albedo_tex, UV).rgb * tint_color.rgb;
+			tex_r = texture(rough_tex, UV).r;
+			alb = env_cool_shadow_tint(alb, wn, W1_KEY_DIR, W1_COOL_SHADOW, 0.34);
+			ao_val = clamp(0.82 + 0.18 * env_luma(alb), 0.58, 1.0);
 		} else {
 			// Inked sandstone canyon curbing & slot walls: horizontal strata on upright faces, curb joints on top.
 			vec2 cell = w.y > 0.5 ? vec2(plane.x * 0.22, plane.y * 0.22) : vec2(plane.x * 0.14 + floor(plane.y * 0.38) * 0.5, plane.y * 0.38);
@@ -562,6 +570,36 @@ static func w1_glass_material() -> StandardMaterial3D:
 		mat.normal_texture = norm
 		mat.normal_scale = float(spec["normal_scale"])
 	var rough := w1_pbr_texture("window_glass", "roughness", tex_dir)
+	if rough != null:
+		mat.roughness_texture = rough
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	_w1_park_mats[key] = mat
+	return mat
+
+
+static func w1_rope_material() -> StandardMaterial3D:
+	var key := "__w1_mooring_rope_uv"
+	if _w1_park_mats.has(key):
+		return _w1_park_mats[key]
+	var spec: Dictionary = W1_PBR_SETS["mooring_rope"]
+	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "w1_mooring_rope"
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = spec["tint"]
+	mat.roughness = float(spec["roughness"])
+	mat.metallic = float(spec["metallic"])
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.uv1_triplanar = false
+	var albedo := w1_pbr_texture("mooring_rope", "albedo", tex_dir)
+	if albedo != null:
+		mat.albedo_texture = albedo
+	var norm := w1_pbr_texture("mooring_rope", "normal", tex_dir)
+	if norm != null:
+		mat.normal_enabled = true
+		mat.normal_texture = norm
+		mat.normal_scale = float(spec["normal_scale"])
+	var rough := w1_pbr_texture("mooring_rope", "roughness", tex_dir)
 	if rough != null:
 		mat.roughness_texture = rough
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED

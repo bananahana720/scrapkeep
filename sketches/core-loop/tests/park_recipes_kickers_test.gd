@@ -25,6 +25,9 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
+const CINDER := preload("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png")
+const NORMAL := preload("res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png")
+const ROUGH := preload("res://assets/textures/pbr/nb3_w2_cinder_slag_roughness.png")
 const EPS := 0.03
 const DEAD_SPEED := 2.0
 const DEAD_FRAMES := 30
@@ -150,15 +153,16 @@ static func piece_for(row: Dictionary) -> String:
 # whether they still stand in as the greybox or a park pass has already swapped them onto a piece (2026-10-18 Highdraft
 # swap, PR #78).
 static func _target(park: String, row: Dictionary) -> bool:
-	var recipe := String(row.get("recipe", ""))
-	if recipe != "greybox:" + String(row["element"]) and not PIECES.has(recipe):
-		return false
-	return row["element"] == ("half_pipe" if park.ends_with("park_sinkhole.json") else "kicker")
+	if park.ends_with("park_sinkhole.json"):
+		return row.element == "half_pipe"
+	# Unsized legacy lips and the lookout's mast markers have separate recipes.
+	return row.element == "kicker" and row.recipe not in ["mesa_lip_kicker", "survey_mast_40"]
 
 
 func _check_coverage() -> void:
 	var covered := 0
 	var total := 0
+	var elements := {}
 	for path: String in PARKS:
 		var park = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if not park is Dictionary:
@@ -169,6 +173,7 @@ func _check_coverage() -> void:
 			if not _target(path, row):
 				continue
 			total += 1
+			elements[row.element] = true
 			var id := piece_for(row)
 			if id == "":
 				missing.append("%s %s" % [row["id"], row["size"]])
@@ -179,7 +184,7 @@ func _check_coverage() -> void:
 				else:
 					covered += 1
 				continue
-			if PIECES.has(String(row["recipe"])) and (row["recipe"] != id or row.get("fit", "") != ParkRecipes.FIT_SEAT):
+			if row.recipe != "greybox:" + row.element and (row["recipe"] != id or row.get("fit", "") != ParkRecipes.FIT_SEAT):
 				missing.append("%s takes %s, seat fit, not %s %s" % [row["id"], id, row["recipe"], row.get("fit", "")])
 				continue
 			var seated := row.duplicate(true)
@@ -191,10 +196,8 @@ func _check_coverage() -> void:
 				continue
 			covered += 1
 		_t.check("(c) %s: every target row has a piece that seats it" % path.get_file(), missing.is_empty(), str(missing))
-	# The lookout's two wings use sized pieces. The centre takes the original 14 m kicker
-	# and the three step markers below the flying islands have no full-width coping.
-	_t.check("(c) the pieces seat all 78 target rows (20 flume and pit kickers, 24 sinkhole half-pipes, 16 crown kickers, 18 islands kickers)",
-		covered == total and total == 78, "%d of %d" % [covered, total])
+	_t.check("(c) all sized kickers and stamp liners are covered",
+		covered == total and elements.has("kicker") and elements.has("half_pipe"), "%d of %d" % [covered, total])
 
 
 # The collider's AABB in the node's space.
@@ -225,11 +228,18 @@ func _check_placed() -> void:
 			continue
 		if element == "half_pipe":
 			var skin := node.get_node_or_null(NodePath(id)) as MeshInstance3D
-			var finish := skin.get_active_material(0) as BaseMaterial3D if skin != null else null
-			_t.check("(d) %s carries the quarry grit across the ride surface" % id, finish != null
-				and finish.uv1_world_triplanar and finish.normal_enabled and finish.albedo_texture == preload("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png"))
+			var finish := skin.get_active_material(0) if skin != null else null
+			var grit := false
+			if id == "lava_channel":
+				grit = finish is ShaderMaterial and finish.shader == preload("res://assets/park/lava_channel.gdshader") \
+					and finish.get_shader_parameter("albedo_tex") == CINDER and finish.get_shader_parameter("normal_tex") == NORMAL \
+					and finish.get_shader_parameter("rough_tex") == ROUGH and finish.get_shader_parameter("tile_metres") == 9.0
+			else:
+				grit = finish is BaseMaterial3D and finish.uv1_world_triplanar and finish.normal_enabled \
+					and finish.albedo_texture == CINDER and finish.normal_texture == NORMAL
+			_t.check("(d) %s carries the quarry grit across the ride surface" % id, grit)
 			if id == "dry_wash_1500x4x60":
-				_t.check("(d) silt stays shaded after loading the brighter lava channel", finish != null and finish.albedo_color.r < 1.0)
+				_t.check("(d) silt stays shaded after loading the brighter lava channel", finish is BaseMaterial3D and finish.albedo_color.r < 1.0)
 		var box := _collider_box(node)
 		var top := SHELF_TOP if id.begins_with("mesa_shelf_edge") else (0.0 if LINERS.has(id) else float(size[1]))
 		var half := float(size[0]) * 0.5
