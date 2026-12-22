@@ -381,8 +381,9 @@ DAM_BATTER = 3.0
 DAM_FOOT = 29.9
 DAM_LIP = DAM_PLATEAU + 0.3
 WHITE = (1.0, 1.0, 1.0)
-# Outlet houses behind the four falls of spillway_outfall: centre x, sill height, opening width.
-DAM_OUTLETS = ((-91.0, 42.0, 12.0), (-25.5, 32.0, 15.0), (31.0, 34.0, 26.0), (117.5, 47.0, 20.0))
+# Outlet houses behind the four falls of spillway_outfall: centre x, sill height, opening width. The row is
+# turned about, so local x is the negative of world x.
+DAM_OUTLETS = ((91.0, 42.0, 12.0), (25.5, 32.0, 15.0), (-31.0, 34.0, 26.0), (-117.5, 47.0, 20.0))
 DAM_OUTLET_REACH = 2.4
 # Scupper pipes that drain the lifts; assets/park/dam_concrete.gdshader rusts the wall under each.
 DAM_SCUPPER_Y = 72.0
@@ -489,14 +490,14 @@ def dam_claim(e, d1):
     """The Fleet's stencil sprayed across the upper face, bone on an oxide band, and the crew's chalk under it."""
     y0, y1 = 85.4, 95.0
     half, tris, width = dam_band()
-    face_rect(e, -half, half, y0, y1, 0.05, col("oxide"), cuts=48)
+    face_rect(e, -half, half, y0, y1, 0.12, col("oxide"), cuts=48)
     ly = y0 + (y1 - y0) * 0.19
     for t in tris:
-        e.poly([on_face(-width / 2 + x, ly + y, 0.11) for x, y in t], col("bone"), up=(0.0, 0.0, 1.0))
+        e.poly([on_face(-width / 2 + x, ly + y, 0.24) for x, y in t], col("bone"), up=(0.0, 0.0, 1.0))
     words = DAM_CHALK.rsplit(" ", 1)
     _, w0, _, k = dam_letters(words[0], 3.6, size_x=13.0)
     chalk = col("calcite")
-    x0, y0 = -58.0, 33.0
+    x0, y0 = -63.0, 33.0
     lines = [(words[1], 1.6, 0.0), (words[0], 0.0, 4.6)]
     right, top = x0, y0
     for text, dx, dy in lines:
@@ -506,7 +507,7 @@ def dam_claim(e, d1):
                     up=(0.0, 0.0, 1.0))
         right = max(right, x0 + dx + w + 0.18 * h)
         top = max(top, y0 + dy + h + 0.035 * (w + dx))
-    assert right + 1.4 < DAM_OUTLETS[1][0] - DAM_OUTLETS[1][2] / 2 - 1.6, right
+    assert right + 0.8 < DAM_OUTLETS[2][0] - DAM_OUTLETS[2][2] / 2 - 1.6, right
 
 
 def dam_cornice(e, xs):
@@ -535,29 +536,36 @@ def dam_posts(e, st, pitch):
 
 
 def dam_outlet(e, st, col_s, x, sill, width):
-    """A spillway mouth: a concrete house with a sill, piers and a hood around a dark throat and its raised gate. The
-    water of spillway_outfall leaves from the sill."""
-    h = 7.0
+    """A spillway mouth: an outlet house standing out of the wall with a sill and lip, deep piers, a hood under a
+    stepped parapet, and the dark throat with its raised gate. The water of spillway_outfall leaves from the sill."""
+    h = 9.0
     x0, x1 = x - width / 2, x + width / 2
     reach = DAM_OUTLET_REACH
-    solids = [(x0 - 1.6, x1 + 1.6, sill - 1.8, sill - 0.2, reach - 0.4), (x0 - 1.6, x0, sill - 0.2, sill + h, reach),
-              (x1, x1 + 1.6, sill - 0.2, sill + h, reach), (x0 - 2.2, x1 + 2.2, sill + h, sill + h + 1.8, reach + 0.6)]
+    solids = [(x0 - 2.4, x1 + 2.4, sill - 2.0, sill - 0.2, reach - 0.3), (x0 - 2.4, x0, sill - 0.2, sill + h, reach),
+              (x1, x1 + 2.4, sill - 0.2, sill + h, reach), (x0 - 2.4, x1 + 2.4, sill + h, sill + h + 1.6, reach + 0.3)]
     bays = 2 if width > 14.0 else 1
     if bays == 2:
-        solids.append((x - 0.8, x + 0.8, sill - 0.2, sill + h, reach + 0.3))
+        solids.append((x - 0.9, x + 0.9, sill - 0.2, sill + h, reach + 0.2))
     for xa, xb, ya, yb, out in solids:
         face_block(e, xa, xb, ya, yb, -0.2, out, WHITE)
         face_block(col_s, xa, xb, ya, yb, -0.2, out, col("concrete"))
-    face_block(e, x0 - 2.5, x1 + 2.5, sill + h + 1.8, sill + h + 2.3, -0.2, reach + 0.9, WHITE)
-    face_rect(e, x0, x1, sill - 0.2, sill + h, 0.08, col("varnish"), cuts=2)
+    # Hood, its drip mould and two steps of parapet; a lip under the sill to throw the water clear.
+    face_block(e, x0 - 3.2, x1 + 3.2, sill + h + 1.6, sill + h + 2.3, -0.2, reach + 1.0, WHITE)
+    face_block(e, x0 - 1.4, x1 + 1.4, sill + h + 2.3, sill + h + 3.5, -0.2, reach - 0.6, WHITE)
+    face_block(e, x - width * 0.22, x + width * 0.22, sill + h + 3.5, sill + h + 4.6, -0.2, reach - 1.2, WHITE)
+    face_block(e, x0 - 0.3, x1 + 0.3, sill - 0.9, sill - 0.2, reach - 0.3, reach + 0.5, WHITE)
+    for xx in (x0 - 1.2, x1 + 1.2):
+        face_block(e, xx - 0.6, xx + 0.6, sill - 4.2, sill - 2.0, -0.2, reach - 1.0, WHITE)
+        face_block(e, xx - 0.45, xx + 0.45, sill + 0.4, sill + h - 0.5, reach, reach + 0.3, WHITE)
+    face_rect(e, x0, x1, sill - 0.2, sill + h, 0.1, col("varnish"), cuts=2)
     bay = width / bays
     for b in range(bays):
-        a, c = x0 + bay * b + (0.0 if b == 0 else 0.8), x0 + bay * (b + 1) - (0.0 if b == bays - 1 else 0.8)
-        face_rect(st, a, c, sill + 3.6, sill + h - 0.1, 0.9, col("iron_hi"))
-        for y in (sill + 3.6, sill + 4.7, sill + 5.8):
-            beam(st, on_face(a, y, 1.05), on_face(c, y, 1.05), 0.28, 0.3, col("iron"))
-        for xx in (a + 1.0, c - 1.0):
-            beam(st, on_face(xx, sill + 3.6, 1.2), on_face(xx, sill + h, 1.2), 0.22, 0.22, col("iron"), caps=False)
+        a, c = x0 + bay * b + (0.0 if b == 0 else 0.9), x0 + bay * (b + 1) - (0.0 if b == bays - 1 else 0.9)
+        face_rect(st, a, c, sill + 4.8, sill + h - 0.1, 0.9, col("iron_hi"))
+        for y in (sill + 4.8, sill + 6.2, sill + 7.6):
+            beam(st, on_face(a, y, 1.05), on_face(c, y, 1.05), 0.3, 0.34, col("iron"))
+        for xx in (a + 0.9, c - 0.9):
+            beam(st, on_face(xx, sill + 4.8, 1.25), on_face(xx, sill + h, 1.25), 0.26, 0.26, col("iron"), caps=False)
 
 
 def octagon(cx, cz, half, cut, y):
@@ -820,10 +828,10 @@ def build_dam():
     face_rect(me, -half, half, 85.4, 95.0, 0.2, col("oxide"), cuts=24)
     face_strip(me, mx, 98.8, 100.25, -0.2, 1.7, WHITE)
     for x, sill, width in DAM_OUTLETS:
-        face_block(me, x - width / 2 - 2.0, x + width / 2 + 2.0, sill + 7.0, sill + 9.3, -0.2, 3.0, WHITE)
-        for xa, xb in ((x - width / 2 - 1.6, x - width / 2), (x + width / 2, x + width / 2 + 1.6)):
-            face_block(me, xa, xb, sill - 1.8, sill + 7.0, -0.2, DAM_OUTLET_REACH, WHITE)
-        face_rect(me, x - width / 2, x + width / 2, sill, sill + 7.0, 0.2, col("varnish"))
+        face_block(me, x - width / 2 - 3.0, x + width / 2 + 3.0, sill + 9.0, sill + 11.6, -0.2, 3.4, WHITE)
+        for xa, xb in ((x - width / 2 - 2.4, x - width / 2), (x + width / 2, x + width / 2 + 2.4)):
+            face_block(me, xa, xb, sill - 2.0, sill + 9.0, -0.2, DAM_OUTLET_REACH, WHITE)
+        face_rect(me, x - width / 2, x + width / 2, sill, sill + 9.0, 0.2, col("varnish"))
     n = 16
     xs_c = [-DAM_CHORD + 2 * DAM_CHORD * k / n for k in range(n + 1)]
     thick = 9.0
@@ -866,7 +874,7 @@ def build_dam():
     dam_face(fe, fx, [DAM_FOOT, DAM_LIP])
     face_rect(fe, -half, half, 85.4, 95.0, 0.3, col("oxide"), cuts=10)
     for x, sill, width in DAM_OUTLETS:
-        face_rect(fe, x - width / 2, x + width / 2, sill, sill + 7.0, 0.3, col("varnish"))
+        face_rect(fe, x - width / 2, x + width / 2, sill, sill + 9.0, 0.3, col("varnish"))
     for k in range(10):
         xa, xb = -DAM_CHORD + 2 * DAM_CHORD * k / 10, -DAM_CHORD + 2 * DAM_CHORD * (k + 1) / 10
         za, zb = dam_arch_z(xa), dam_arch_z(xb)
@@ -2420,11 +2428,10 @@ def export_glb(path, nodes, empties, soft=False):
     root = common.empty(Path(path).stem + "_root")
     drawn_nodes = [n for n in nodes if soft and n[1] and all(slot is not None for _, slot in n[1])]
     o = soft_options(drawn_nodes) if drawn_nodes else None
-    if o is not None and isinstance(soft, dict):
-        o.update(soft)
+    base_options = dict(o, **soft) if o is not None and isinstance(soft, dict) else o  # the named node alone
     for name, parts, origin in nodes:
         if soft and parts and all(slot is not None for _, slot in parts):
-            make_mesh(name, parts, root, origin, soft=o)
+            make_mesh(name, parts, root, origin, soft=base_options if name == Path(path).stem else o)
     if o is not None:
         bpy.context.view_layer.update()
         polish.bake(root, o)
