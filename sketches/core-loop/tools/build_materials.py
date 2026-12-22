@@ -29,7 +29,7 @@ SCANS = {
     "old_planks_02": 2.0,
     "wood_planks_grey": 1.5,
     "rough_wood": 0.5,
-    "rusty_metal_04": 2.0,
+    "weathered_brown_planks": 1.8,
     "rusty_metal_sheet": 2.0,
     "rust_coarse_01": 2.2,
 }
