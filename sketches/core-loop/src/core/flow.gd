@@ -1565,6 +1565,12 @@ func _read_sighting(ball: Vector3) -> void:
 		ctx.events.warden_sighted.emit(ctx.run.stage)
 
 
+# A fight can open without a blow on the Warden: its own machinery was struck against it.
+func wake_warden() -> void:
+	if sealed and state in [STAGE, BEACON] and is_instance_valid(warden):
+		_engage()
+
+
 func _engage() -> void:
 	if _engaged:
 		return

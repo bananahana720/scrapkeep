@@ -75,6 +75,8 @@ func _initialize() -> void:
 	await _open()
 	if t.check("the Pit's Warden rides the hoist", pit != null):
 		var parts := OS.get_cmdline_user_args()
+		if parts.is_empty() or "wake" in parts:
+			await _wakes()
 		for skip in pit.rig.skips.size():
 			if parts.is_empty() or "skip%d" % skip in parts:
 				await _table(skip)
@@ -204,6 +206,16 @@ func _misses() -> void:
 			free_lift.append(str(row))
 	t.eq("a mistimed roll is never slow for longer than the slam's own landing", stuck, [])
 	t.eq("rolling through without a slam never brings the Warden level", free_lift, [])
+
+
+# The first blow on a skip is the fight begun, so nothing that waits for the Warden cuts in after it.
+func _wakes() -> void:
+	var rig = pit.rig
+	var asleep: bool = not game.flow.engaged()
+	game.events.slammed.emit(rig.crest_mark(0) + Vector3.DOWN * 1.5, 1.0, 1.0)
+	await physics_frame
+	t.check("a slam on a skip wakes the Warden", asleep and game.flow.engaged() and pit.slams == 1,
+		"asleep before %s, awake after %s, slams %d" % [asleep, game.flow.engaged(), pit.slams])
 
 
 # Low on a skip with the camera behind, its usual place is inside the ramp.

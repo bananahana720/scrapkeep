@@ -160,6 +160,7 @@ func _read_ball(warden, delta: float) -> void:
 		var i: int = blow["skip"]
 		var held := guarded(i)
 		if hoist.strike(i, blow["punch"], target.heft(), held) > 0.0:
+			_wake(warden)
 			slams += 1
 			last_punch = blow["punch"]
 			_since_blow = 0.0
@@ -182,6 +183,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 			rig.puff(at)
 			warden.fleet.events().world_fact.emit(MISS_FACT, at)
 		return
+	_wake(warden)
 	var fresh := _since_blow > ONE_BLOW
 	_since_blow = 0.0
 	if not fresh:
@@ -190,6 +192,13 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float, warden) -> voi
 	hoist.strike(i, 0.0, warden.target.heft(), false, hoist.slam_speed())
 	slams += 1
 	ore.shake()
+
+
+# A blow on a skip is the fight begun. A crew that was waiting for the Warden to wake stands down,
+# and does not arrive in the middle of it with another job.
+func _wake(warden) -> void:
+	if warden.fleet != null and warden.fleet.ctx.flow != null:
+		warden.fleet.ctx.flow.wake_warden()
 
 
 # The guard bar is the cage's height, so a player sees every blow count.
