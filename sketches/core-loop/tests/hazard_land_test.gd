@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Flood := preload("res://src/boss/bank_flood.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Warden := preload("res://src/combat/warden.gd")
@@ -76,6 +77,7 @@ func _brindle() -> void:
 	var seen := {}
 	var rings := 0
 	var lanes := 0
+	var pours := 0
 	var bad_place := 0
 	var wrong_count := 0
 	var waves_with_flash := 0
@@ -97,6 +99,19 @@ func _brindle() -> void:
 				if h.type == Threat.Type.WAVE:
 					waves_with_flash += mine.size()
 					continue
+				if h is Flood:
+					# The bank lands with its own molten front, never a second flash.
+					var iron := h.get_node("MoltenIron") as MeshInstance3D
+					if not mine.is_empty() or not iron.visible or h.painter().visible:
+						wrong_count += 1
+					var box := iron.get_aabb().grow(0.2)
+					for fraction in [0.1, 0.5, 0.9]:
+						var angle := lerpf(h.a_from, h.a_to, fraction)
+						for r in [h.r_in + 0.4, h.r_out - 0.4]:
+							if not box.has_point(iron.to_local(arena.point_at(angle, r, Hazard.DRAW_LIFT))):
+								bad_place += 1
+					pours += 1
+					continue
 				if h.is_hostile():
 					if mine.size() != 1:
 						wrong_count += 1
@@ -106,6 +121,7 @@ func _brindle() -> void:
 						rings += 1
 					elif h.shape == Hazard.Shape.LANE:
 						lanes += 1
+	t.check("brindle bank pours landed", pours >= 2, "%d pours went live" % pours)
 	t.check("brindle slag rings landed", rings >= 2, "%d rings went live" % rings)
 	t.check("brindle charge lanes landed", lanes >= 2, "%d lanes went live" % lanes)
 	t.check("brindle one landing per strike", wrong_count == 0, "%d strikes with other than one landing" % wrong_count)

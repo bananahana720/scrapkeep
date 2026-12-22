@@ -292,7 +292,7 @@ func _check_pad_interact_in_camp(game) -> void:
 	_t.check("K starts the camp walk", game.screens.walk_live())
 	_t.eq("pad interact outside a station presses nothing", game.pad_screen_key(pad_interact), KEY_NONE)
 	var hub = game.camp_hub
-	var centre: Vector3 = hub.zone_position("settings")
+	var centre: Vector3 = hub.zone_position("radio")
 	var toward: Vector3 = hub.root.global_position - centre
 	toward.y = 0.0
 	var at: Vector3 = centre + toward.normalized() * 1.5
@@ -301,7 +301,7 @@ func _check_pad_interact_in_camp(game) -> void:
 	game.player.body().global_position = at
 	await _physics(4)
 	_t.eq("pad interact at a station presses that station", game.pad_screen_key(pad_interact), hub.confirm_key())
-	_t.eq("the settings station's key is S", hub.confirm_key(), KEY_S)
+	_t.eq("the radio's key is R", hub.confirm_key(), KEY_R)
 	game.screen_key(KEY_K)
 	await _physics(2)
 	_t.check("K ends the camp walk on the title", not game.screens.walk_live() and game.flow.state_name() == "title")

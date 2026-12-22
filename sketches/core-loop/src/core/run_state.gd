@@ -29,6 +29,7 @@ const HEFT_PER_MASS := 1.0 / 450.0
 const HEFT_PER_PART := 0.2
 const HEFT_CLASS_AT := [1.0, 1.5, 2.2, 3.2, 4.6]
 const CORE_TIER_CAP := 2
+const FREED_KEY := "freed"
 const SCRAP_PER_HP := 10.0
 const SPILL_SHARE := 0.75
 const SPILL_CLUSTERS := 6
@@ -162,6 +163,24 @@ func _init(events_ref = null, session_seed = null) -> void:
 		events.enemy_killed.connect(func(_kind: String, _at: Vector3, _scrap: int): _tallies["kills"] += 1)
 		events.player_died.connect(func(): _tallies["deaths"] += 1)
 		events.warden_engaged.connect(_on_warden_engaged)
+		events.rescue_completed.connect(_on_rescue_completed)
+
+
+# Who this run got out of a cage, by quest, in the order they got out. It rides in the run save.
+func freed() -> Array:
+	return Array(extra.get(FREED_KEY, []))
+
+
+# A run that has recorded from its first stage answers for itself, even when it freed nobody.
+func records_freed() -> bool:
+	return extra.has(FREED_KEY)
+
+
+func _on_rescue_completed(quest: String) -> void:
+	var held := freed()
+	if not quest in held:
+		held.append(quest)
+		extra[FREED_KEY] = held
 
 
 func _on_warden_engaged(index: int) -> void:
@@ -852,6 +871,8 @@ func _on_stage_entered(_index: int, retry: bool) -> void:
 	consumable_grace_left = 0.0
 	if retry:
 		return
+	if world == 0 and stage == 1 and not records_freed():
+		extra[FREED_KEY] = []
 	var model := Companion.new()
 	if model.from_dict(companion):
 		model.reset_escape()

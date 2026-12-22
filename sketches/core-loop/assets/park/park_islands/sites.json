@@ -1,8 +1,8 @@
 {"schema": "scrapkeep-sites/1", "map": "park_islands",
  "miniboss_sites": [
-  {"id": "islands_mb_early", "at": [-80, -328], "radius_m": 20, "near": "twin_fins", "third": "early", "miniboss": "rogue_tender"},
-  {"id": "islands_mb_mid", "at": [0, -72], "radius_m": 20, "near": "fin_nose_kicker", "third": "mid", "miniboss": "rogue_tender"},
-  {"id": "islands_mb_late", "at": [-168, 464], "radius_m": 40, "near": "knuckle_w", "third": "late", "miniboss": "rogue_tender"}],
+  {"id": "islands_mb_early", "at": [-34, -440], "radius_m": 20, "near": "tram_halt", "third": "early", "miniboss": "rogue_tender"},
+  {"id": "islands_mb_mid", "at": [-110, 40], "radius_m": 24, "near": "loom_deck", "third": "mid", "miniboss": "rogue_tender"},
+  {"id": "islands_mb_late", "at": [130, 482], "radius_m": 30, "near": "net_bowl", "third": "late", "miniboss": "rogue_tender"}],
  "risk_rows": [
-  {"id": "islands_west_mooring", "route": "west", "hazards": ["mooring_burner_blow"], "reward": "knuckle_w",
-   "payload": {"kind": "relic_vault", "cores": 1, "at": [-145, 524]}}]}
+  {"id": "islands_west_mooring", "route": "west", "hazards": ["mooring_dropship"], "reward": "mooring_mesa",
+   "payload": {"kind": "relic_vault", "cores": 1, "at": [-300, 100]}}]}

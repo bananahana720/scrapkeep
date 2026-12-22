@@ -76,7 +76,7 @@ func _die_to(how: String) -> void:
 	game.run.hp = 1.0
 	_log.errors.clear()
 	_log.engine.clear()
-	var ball: Vector3 = game.player.ball_position()
+	var ball: Vector3 = game.player.shown_position()
 	match how:
 		"drone":
 			boss._drop_drone(Harness.ground_spot(boss, 2.0, Arena.FLOOR_R * 0.5, 0.0))
@@ -97,11 +97,16 @@ func _die_to(how: String) -> void:
 			var at: Vector3 = lane["from"] + lane["heading"] * Requisition.HULL.z * 0.5
 			Harness.put_ball(game, Vector3(at.x, boss.arena.ground(at) + 1.0, at.z))
 			boss._charge["state"] = "run"
-			boss._run_charge(1.0 / 90.0, game.player.ball_position())
+			boss._run_charge(1.0 / 90.0, game.player.shown_position())
 		"ring":
 			var warn: float = maxf(boss._commit_slag(0, false), boss._commit_slag(1, false))
 			var spot: Vector3 = Harness.ground_spot(boss, 0.0, (Arena.RING_A.x + Arena.RING_A.y) * 0.5, 0.5)
-			boss._step_hazards(warn + 0.01, spot)
+			Harness.put_ball(game, spot)
+			var dt := 1.0 / Engine.physics_ticks_per_second
+			for tick in ceili((warn + 0.55) / dt):
+				if not game.ctx.flow.in_play():
+					break
+				boss._step_hazards(dt, spot)
 	await physics_frame
 	await physics_frame
 	_t.eq("%s: the run is over" % how, game.flow.state_name(), "summary")

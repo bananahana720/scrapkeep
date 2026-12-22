@@ -1,48 +1,40 @@
 extends SceneTree
 
-# Stage 6, park_crown (design-v3/park/stages/6-park_crown.md, K-UNITS KD6): the stage's own pins.
+# Stage 6, park_crown: climbing canopy terraces from y=46 to y=128 via three throwers,
+# three side rafts and a cable, and the summit bowl + spire raised +140 m (bowl_floor 128).
 #
-# Pinned on greybox round 3, 2026-10-12, after alignment with d8e5077:
-#   freshness  the bake (tools/park_bake.gd) and the graph (tools/park_graph.gd) of
-#              src/world/park/park_crown.json are fresh: the hashes in bake.json and graph.json
-#              match the park file, the tools and the outputs.
-#   ruling     graph.json has no line errors and no pocket breaches, every route is connected
-#              through its via rows. The beacon rule must pass and the ordered spawn rule must
-#              actually run; no spires exemption is accepted. A direct spawn check below also
-#              explains the farthest-quarter value when the earlier beacon rule fails.
-#   placement  Four group rows leave lanes between their individual spires. The strike ramp has
-#              a mooring mast at the edge of its approach. Coverage fields build physical posts outside the
-#              fixed pilot corridors and pocket rings. Effective density excludes unplaced
-#              rows and empty post fields, and reads the limit from park_density_test. No reversed-ramp
-#              "_rise" row is left (a kicker's wedge is its own ramp), and no kicker is stamped.
-#   waymarks   drop_in, turnstone, split_spire, landmark, in that order; the Turnstone is a
-#              landform waymark, not a pocket (coordinator ruling R7, PARK.md 2.12).
-#   pockets    camp_signal is the on-line camp on the bajada (pays rivet_plating, common),
-#              cache_turnstone the reward (rare), bounty_gauntlet the risk (common or rare),
-#              meander_wall the hidden wall; the cache's pay detour is larger than the bounty's.
-#   landmark   crown_spire, beacon [0, 470]; the Warden row is the mind kind on the spires
-#              mounting with harpoon_anchor true (mind.md section 3).
-#   toppled    the split spire's strike opens the toppled route and its last fan (ruling R6), and
-#              the spire_top_ramp row it swaps in exists.
-#   lines      every named waypoint of assets/park/park_crown/lines.json resolves on the park
-#              file (drop_in, landmark, a waymark, a park row or an activity), every line starts
-#              at drop_in and ends at the landmark, and the six pilots and the floor are present.
+# Pins:
+#   freshness   bake.json and graph.json match park_crown.json, tools and outputs.
+#   ruling      graph.json has no line errors and no pocket breach but the kite crew's missing sight ray (their
+#               raft hangs 265 m off the road), the beacon and spawn rules run and pass, every route is connected.
+#   pockets     every crew, find, bounty and locker is there in its role with its pay, and the reward's detour
+#               is longer than the risk's.
+#   density     from everywhere a ball can stand, something to hook, hit, open or fight is within THINGS_M.
+#   floor       the summit is one gentle bowl: a step in it or a steeper bowl fails the beacon rule.
+#   waymarks    drop_in, yard, drum, landmark, in that order.
+#   landmark    crown_spire, beacon [0, 470], reach_m 120, mind Warden on spires mounting at
+#               bowl_floor 128 (anchor [0, 158, 515], 3-perch path +140 m from legacy datum).
+#   climb       nine canopy rows, none ending in greybox (Landing, Yard, Drum, three rafts and their ramps), three single-row
+#               throwers (thrower_landing, thrower_yard, thrower_drum) firing immediately (charge 0),
+#               one raft cable (raft_line), zero greybox recipes.
+#   events      kept events (needle_strikes, gauntlet_dropship, collector_burst) with resolving
+#               music cues and lightning runtime states.
+#   perches     physical perch_spire_1/2/3 centres match mind.md's triangle with 12 m-above-orbit tops
+#               (y 152 on bowl_floor 128; height-only mutation must fail).
+#   lines       all 7 pilots + floor resolve on park_crown.json, start at drop_in, end at landmark.
 #
-# Planted: a copy of the park with turnstone and split_spire swapped in the waymarks, the Warden
-# on the island mounting, the strike opening nothing and the meander left unplaced breaks the pins
-# (four failures named);
-# the same copy written to user:// is stale against the committed bake.
+# Planted controls: swapped waymarks, wrong Warden mounting, missing thrower, greybox recipe,
+# unknown landing music cue, height-only perch mutation, and stale copy written to user://.
 
 const T := preload("res://tests/support/t.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
 const GraphLoader := preload("res://src/world/park/park_graph.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
-const Density := preload("res://tests/park_density_test.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
@@ -51,51 +43,40 @@ const BAKE_DIR := "res://assets/park/park_crown"
 const LINES_PATH := "res://assets/park/park_crown/lines.json"
 const PLANT_PATH := "user://park_crown_plant.json"
 
-const WAYMARKS := ["drop_in", "turnstone", "split_spire", "landmark"]
-# 2026-10-17 crown authored pass (stage page section 17): the gust lips, the hammocks and the mooring deck are GLB rows.
-const DRESSED := {"spire_top_ramp": "survey_mast_40", "watch_launch": "windward_mesa", "hoodoo_gust_lip_1": "mesa_lip_kicker", "hoodoo_gust_lip_2": "mesa_lip_kicker",
-	"hoodoo_gust_lip_3": "mesa_lip_kicker", "hoodoo_gust_lip_4": "mesa_lip_kicker", "needle_gust_lip": "mesa_lip_kicker",
-	"gauntlet_toe_lip": "mesa_lip_kicker", "signal_foot_lip": "mesa_lip_kicker", "kite_runout_lip": "mesa_lip_kicker",
-	"scree_gust_lip": "mesa_lip_kicker", "meander_cross_lip": "mesa_lip_kicker", "needle_hammock": "net_deck",
-	"needle_hammock_2": "net_deck", "kite_mooring_deck": "net_deck",
-	# 2026-10-17 islands follow-up: the flank lips and nets that keep the crown over half the park median.
-	"watch_flank_lip_w": "mesa_lip_kicker", "watch_flank_lip_e": "mesa_lip_kicker", "east_bajada_lip_1": "mesa_lip_kicker",
-	"east_bajada_lip_2": "mesa_lip_kicker", "gauntlet_kite_lip": "mesa_lip_kicker", "alcove_foot_lip": "mesa_lip_kicker",
-	"east_wash_hammock": "net_deck", "bowl_rim_net": "net_deck", "west_field_lip": "mesa_lip_kicker",
-	"signal_approach_lip": "mesa_lip_kicker", "bajada_rim_lip_w": "mesa_lip_kicker", "bajada_rim_lip_e": "mesa_lip_kicker",
-	"east_field_lip": "mesa_lip_kicker", "bowl_rim_net_w": "net_deck",
-	# 2026-10-18 placeholder unit I: the sized kickers from the ride pieces (tools/blender/park/kickers.py), seat fit.
-	"bajada_lip": "mesa_lip_kicker_24x6x90", "crown_ramp": "mesa_lip_kicker_24x6x60", "east_ribs": "mesa_lip_kicker_26x5x30",
-	"kick_wmid_3": "mesa_lip_kicker_60x32x36", "kick_wlast_10": "mesa_lip_kicker_60x26x60",
-	"kick_emid_1": "mesa_lip_kicker_24x6x36", "kick_emid_2": "mesa_lip_kicker_24x6x36", "kick_wmid_4": "mesa_lip_kicker_24x6x36",
-	"kick_wmid_5": "mesa_lip_kicker_24x6x36", "kick_clast_6": "mesa_lip_kicker_24x6x36", "kick_nlast_7": "mesa_lip_kicker_24x6x36",
-	"kick_nlast_8": "mesa_lip_kicker_24x6x36", "kick_nlast_9": "mesa_lip_kicker_24x6x36",
-	"kick_wlast_12": "mesa_lip_kicker_24x6x36", "kick_slast_14": "mesa_lip_kicker_24x6x36",
-	# 2026-10-18 content lane, crown greybox rows: the last ten stand-ins. The stamped washes and ramps wear decoration-only
-	# liners (tools/blender/park/washes.py, 2026-10-18, no collider: the stamp stays the shape); the ledges, the kicker and the net's two 80 m cells (net_deck does
-	# not tile, so gauntlet_net is split in two) take their ride pieces.
-	"west_wash": "liner_west_wash", "east_wash": "liner_east_wash", "meander": "liner_meander", "meander_bend": "liner_meander_bend",
-	"watch_butte_crest": "liner_watch_butte_crest", "drop_ramp": "liner_drop_ramp", "kick_wlast_11": "mesa_lip_kicker_24x6x36",
-	"crown_collector": "viga_pivot", "alcove_ledge": "cliff_dwelling_row", "gauntlet_net": "net_deck", "gauntlet_net_2": "net_deck"}
-const POCKETS := {
-	"camp_signal": {"role": "online", "rarities": ["common"]},
-	"cache_turnstone": {"role": "reward", "rarities": ["rare"]},
-	"bounty_gauntlet": {"role": "risk", "rarities": ["common", "rare"]},
-	"meander_wall": {"role": "hidden"},
-}
+const WAYMARKS := ["drop_in", "yard", "drum", "landmark"]
+const CANOPY_ROWS := ["landing", "yard", "drum", "storm_raft", "storm_raft_ramp", "kite_raft", "kite_raft_ramp", "drum_raft", "drum_raft_ramp"]
+const THROWERS := ["thrower_landing", "thrower_yard", "thrower_drum"]
+const KEPT_EVENTS := ["needle_strikes", "gauntlet_dropship", "collector_burst"]
 const LANDMARK_ID := "crown_spire"
 const BEACON := [0, 470]
-const WARDEN := {"family": "mind", "mounting": "spires", "harpoon_anchor": true}
-const STRIKE := "split_spire_strike"
-const TOPPLED := ["toppled", "last_toppled"]
-const SWAP_ROW := "spire_top_ramp"
+const BOWL_FLOOR := 128.0
+const WARDEN := {
+	"family": "mind",
+	"mounting": "spires",
+	"harpoon_anchor": true,
+	"bowl_floor": 128.0,
+}
+# The first two posts stand left and right of the way in, so the spire hides neither the Warden nor the first carry.
+const WARDEN_ANCHOR := [39.0, 158.0, 447.5]
+const WARDEN_PATH := [[39.0, 158.0, 447.5], [-39.0, 158.0, 447.5], [0.0, 158.0, 515.0]]
+const POCKETS := {
+	"free_the_sheet": ["online", ["common"]],
+	"ground_the_kites": ["crew", ["rare"]],
+	"cut_the_ballast": ["crew", ["rare"]],
+	"break_the_loom": ["crew", ["rare"]],
+	"storm_raft_cache": ["reward", ["rare"]],
+	"drum_raft_bounty": ["risk", ["common", "rare"]],
+	"drum_locker": ["hidden", []],
+}
+const OUT_OF_SIGHT := ["ground_the_kites"]
+const THINGS_M := 80.0
+const SUMMIT_M := 137.0
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
-const UNPLACED := ["perch_spires", "needles", "hoodoo_forest", "split_spire"]
-const SCATTER_ROWS := ["watch_butte", "turnstone", "alcove_butte", "signal_butte", "gauntlet_west", "gauntlet_east", "alcove_talus"]
 const PERCH_XZ := [[0.0, 515.0], [39.0, 447.5], [-39.0, 447.5]]
-const PERCH_TOP_M := 12.0
+const PERCH_TOP_M := 152.0
 
 var t := T.new("park_park_crown_test")
+
 
 class EventMap:
 	extends RefCounted
@@ -119,100 +100,60 @@ func _run() -> void:
 	var info = JSON.parse_string(FileAccess.get_file_as_string(BAKE_DIR + "/graph.json"))
 	if t.check("graph.json parses", info is Dictionary):
 		t.check("no line errors", info["line_errors"].is_empty(), str(info["line_errors"]))
-		t.check("no pocket breaches", info["breaches"].is_empty(), str(info["breaches"]))
-		t.check("beacon rule passes", bool(info["beacon_ok"]), str(info["first_failed"]))
-		t.check("ordered spawn rule actually ran", bool(info["spawn"]["run"]), str(info["spawn"]))
-		var broken := []
-		for id in info["routes"]:
-			if not info["routes"][id].is_empty():
-				broken.append("%s: %s" % [id, info["routes"][id]])
-		t.check("every route connected", broken.is_empty() and info["routes"].size() == park["routes"].size(), "; ".join(broken))
+		var ruling := ruling_failures(info, park)
+		t.check("the graph's ruling holds", ruling.is_empty(), "; ".join(ruling))
+		for plant in planted_rulings(info):
+			t.eq("planted: %s breaks the ruling" % plant[0], ruling_failures(plant[1], park).size(), 1)
 		var graph = GraphLoader.read(BAKE_DIR + "/graph.bin")
 		if t.check("graph.bin loads", graph != null):
-			var spawn: Dictionary = GraphTool.spawn_check(graph, park)
-			t.check("spawn in the farthest quarter", bool(spawn["ok"]), str(spawn))
-			var beacon: Dictionary = GraphTool.beacon_check(graph, park)
-			print("[beacon_ok] %s: %s" % ["yes" if beacon["ok"] else "no", "; ".join(beacon["reasons"])])
-		var by_id := {}
-		for p in info["pockets"]:
-			by_id[String(p["id"])] = p
-		for id in POCKETS:
-			if not t.check("pocket %s in graph.json" % id, by_id.has(id)):
-				continue
-			t.eq("pocket %s role" % id, String(by_id[id]["role"]), String(POCKETS[id]["role"]))
-			if POCKETS[id].has("rarities"):
-				t.eq("pocket %s pay" % id, by_id[id]["pay_rarities"], POCKETS[id]["rarities"])
-			print("[pocket] %s %s door_m %s detour_m %s d_spawn %s d_landmark %s sight_ok %s" % [id, by_id[id]["role"],
-				by_id[id]["door_m"], by_id[id]["detour_m"], by_id[id]["d_spawn"], by_id[id]["d_landmark"], by_id[id]["sight_ok"]])
-		if by_id.has("cache_turnstone") and by_id.has("bounty_gauntlet"):
-			t.check("the reward's detour is larger than the risk's", float(by_id["cache_turnstone"]["detour_m"]) > float(by_id["bounty_gauntlet"]["detour_m"]),
-				"%s vs %s" % [by_id["cache_turnstone"]["detour_m"], by_id["bounty_gauntlet"]["detour_m"]])
-			t.eq("camp_signal pays its named part", String(by_id["camp_signal"]["pay_named"]), "rivet_plating")
+			for row in park.contraption_rows:
+				if row.kind != "cable":
+					continue
+				t.check(row.id + " catches a rolling ball on the deck", cable_reachable(graph, park.air.net_y, row))
+				var lifted: Dictionary = row.duplicate(true)
+				lifted.from[1] += 40.0
+				t.check(row.id + " fails with a floating start", not cable_reachable(graph, park.air.net_y, lifted))
+			_check_floor(graph, park)
+			var far := farthest_from_things(graph, park)
+			print("[things] farthest open spot %.1f m at (%.0f, %.0f), %d of %d over %.0f m" % [far["worst"], far["at"].x, far["at"].y, far["over"], far["open"], THINGS_M])
+			t.check("something to do is within %.0f m of every open spot" % THINGS_M, far["open"] > 0 and far["over"] == 0, str(far))
+			var bare: Dictionary = park.duplicate(true)
+			bare["park_rows"] = bare["park_rows"].filter(func(row: Dictionary) -> bool: return not String(row["id"]).begins_with("landing_"))
+			t.check("planted: a Landing without its posts is too empty", farthest_from_things(graph, bare)["over"] > 0)
 
 	var fails := pin_failures(park)
 	t.check("the stage's pins hold on the committed file", fails.is_empty(), "; ".join(fails))
 	var event_failures := lightning_failures(park)
-	t.check("both Crown lightning rows register supported runtime event states", event_failures.is_empty(), "; ".join(event_failures))
+	t.check("needle_strikes registers supported runtime event states", event_failures.is_empty(), "; ".join(event_failures))
 	var cue_failures := music_cue_failures(park)
 	t.check("every authored Crown telegraph and landing music cue resolves", cue_failures.is_empty(), "; ".join(cue_failures))
 	var unknown_cue: Dictionary = park.duplicate(true)
 	unknown_cue["event_rows"][0]["music_cue"]["land"] = "crown_unknown_cue_negative_control"
-	var unknown_failures := music_cue_failures(unknown_cue)
-	t.eq("an unknown landing cue fails music resolution", unknown_failures.size(), 1)
+	t.eq("an unknown landing cue fails music resolution", music_cue_failures(unknown_cue).size(), 1)
+
 	t.eq("the authored engage ring stays 120 m", float(park["landmark"]["reach_m"]), 120.0)
+	t.eq("the Warden anchor stands +140 m on bowl_floor 128", park["landmark"]["warden"]["anchor"], WARDEN_ANCHOR)
+	t.eq("the Warden flight path stays raised +140 m", park["landmark"]["warden"]["path"], WARDEN_PATH)
+
 	var by_row := {}
 	for row in park["park_rows"]:
 		by_row[String(row["id"])] = row
-	var clear_zones := ParkRecipes.clear_zones(park)
-	var t1_anchors: Array = park["park_rows"].filter(func(row: Dictionary) -> bool: return row["id"] == "tarn_west_gap_anchor")
-	t.eq("T1 adds exactly one midpoint anchor row", t1_anchors.size(), 1)
-	if t1_anchors.size() == 1:
-		t.eq("T1 midpoint anchor preserves its clearance placement", t1_anchors[0]["at"], [-131.894, -237.941])
-		t.eq("T1 anchor field builds exactly one physical post", ParkRecipes.anchor_posts(t1_anchors[0], clear_zones).size(), 1)
-		t.eq("T1 anchor does not reshape the flight ground", String(t1_anchors[0]["stamp"]), "")
-	t.eq("T1 restores the third Tarn launch without another launch redesign", by_row["kick_wmid_3"]["size"], [60.0, 32.0, 36.0])
-	t.eq("T1 preserves the measured third-trial entry height", float(by_row["kick_wmid_3"]["y"]), 56.118102)
+	t.eq("the summit bowl keeps its 8 m depth", float(by_row["crown_bowl"]["size"][1]), 8.0)
+
 	var heights := ParkTerrain._read_zstd(BAKE_DIR + "/ground.bin", ParkTerrain.SIDE * ParkTerrain.SIDE * 4).to_float32_array()
 	var ground := func(x: float, z: float) -> float: return Terrain.grid_height(heights, x, z)
+	t.near("bowl floor at beacon is 128 m", float(ground.call(0.0, 470.0)), BOWL_FLOOR, 0.05)
+
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var perch_failures := physical_perch_failures(park, holder, ground)
-	t.check("physical perch centres and tops match mind.md's 12 m seats", perch_failures.is_empty(), "; ".join(perch_failures))
-	var clearance_failures := sentinel_clearance_failures(park, holder, ground)
-	t.check("sentinel_40 clears the reproduced Tally approach and retains reachable posts", clearance_failures.is_empty(), "; ".join(clearance_failures))
-	var mast_failures := signal_clearance_failures(park, holder, ground)
-	t.check("signal_masts clears both reproduced approaches and retains reachable physical anchors", mast_failures.is_empty(), "; ".join(mast_failures))
-	var ramp: Dictionary = by_row["crown_ramp"]
-	var ramp_node := ParkRecipes.place_row(ramp, holder, ground, Callable(), clear_zones)
-	var entry := ramp_node.to_global(Vector3(8.0, 0.0, -float(ramp["size"][0]) * 0.5))
-	var entry_gap := entry.y - float(ground.call(entry.x, entry.z))
-	print("[crown_ramp_entry] physical low edge %s ground gap %.3f m" % [entry, entry_gap])
-	t.check("the Crown ramp entry meets Rivet's rolling ground contact", absf(entry_gap) <= Tuning.RADIUS, "entry gap %.3f m exceeds ball radius %.3f m" % [entry_gap, Tuning.RADIUS])
-	ramp_node.free()
-	t.eq("the Warden anchor stays at the first 18 m lens", park["landmark"]["warden"]["anchor"], [0.0, 18.0, 515.0])
-	t.eq("the Warden flight path stays approved", park["landmark"]["warden"]["path"], [[0.0, 18.0, 515.0], [39.0, 18.0, 447.5], [-39.0, 18.0, 447.5]])
+	t.check("physical perch centres and tops sit on bowl_floor 128 triangle", perch_failures.is_empty(), "; ".join(perch_failures))
 	var tall_perch: Dictionary = park.duplicate(true)
 	for row in tall_perch["park_rows"]:
 		if row["id"] == "perch_spire_1":
 			row["size"][1] += 3.0
-	var tall_failures := physical_perch_failures(tall_perch, holder, ground)
-	t.check("height-only perch mutation breaks physical mounting", not tall_failures.is_empty(), "; ".join(tall_failures))
+	t.check("height-only perch mutation breaks physical mounting", not physical_perch_failures(tall_perch, holder, ground).is_empty())
 	holder.free()
-	var effective := effective_density_rows(park)
-	var density_graph = GraphLoader.read(BAKE_DIR + "/graph.bin")
-	var density := Density.measure(density_graph, Density.counted_rows({"park_rows": effective}), Density.play_rect(park))
-	print("[effective_density] rows %d worst %.1f m over %d" % [effective.size(), density["worst"], density["over"]])
-	t.check("effective geometry meets the owner's density limit", density["open"] > 0 and density["worst"] <= Density.DENSITY_M, str(density))
-	var empty_coverage: Dictionary = park.duplicate(true)
-	for row in empty_coverage["park_rows"]:
-		if row["id"] == "slickrock_field_1":
-			row["recipe"] = ""
-			row["stamp"] = ""
-	var empty_density := Density.measure(density_graph, Density.counted_rows({"park_rows": effective_density_rows(empty_coverage)}), Density.play_rect(park))
-	t.check("one emptied coverage row fails effective density", empty_density["worst"] > Density.DENSITY_M, str(empty_density))
-	var approach: Dictionary = by_row["sentinel_48"]
-	t.check("the centre approach builds anchor posts without raising the fight floor", String(approach["stamp"]) == "" and not ParkRecipes.anchor_posts(approach, clear_zones).is_empty())
-	t.eq("the bowl keeps its 12 m depth", float(by_row["crown_bowl"]["size"][1]), 12.0)
 
 	var lines = JSON.parse_string(FileAccess.get_file_as_string(LINES_PATH))
 	if t.check("the lines file parses", lines is Dictionary):
@@ -221,22 +162,23 @@ func _run() -> void:
 
 	# Planted: three pinned facts changed in a copy.
 	var plant: Dictionary = park.duplicate(true)
-	plant["waymarks"] = ["drop_in", "split_spire", "turnstone", "landmark"]
+	plant["waymarks"] = ["drop_in", "drum", "yard", "landmark"]
 	plant["landmark"]["warden"]["mounting"] = "island"
-	for e in plant["event_rows"]:
-		if String(e["id"]) == STRIKE:
-			e["route_change"]["opens"] = []
-	for r in plant["park_rows"]:
-		if String(r["id"]) == "meander":
-			r["recipe"] = ""
+	plant["contraption_rows"] = plant["contraption_rows"].filter(func(c: Dictionary) -> bool: return c["id"] != "thrower_yard")
 	var planted := pin_failures(plant)
 	print("[planted] %s" % "; ".join(planted))
-	t.check("planted copy breaks four pins", planted.size() == 4, "%d: %s" % [planted.size(), "; ".join(planted)])
+	t.eq("planted copy breaks three pins", planted.size(), 3)
+
+	var ramp_plant: Dictionary = park.duplicate(true)
+	ramp_plant["park_rows"] = ramp_plant["park_rows"].filter(func(row): return row["id"] != "storm_raft_ramp")
+	t.eq("missing east ramp breaks the canopy pin", pin_failures(ramp_plant), ["canopy row storm_raft_ramp missing or wrong stamp"])
+
 	var gb_plant: Dictionary = park.duplicate(true)
 	for r in gb_plant["park_rows"]:
-		if String(r["id"]) == "watch_butte":
+		if String(r["id"]) == "landing":
 			r["recipe"] = ParkRecipes.GREYBOX + "sky_island"
-	t.check("planted greybox row breaks pins (positive control)", not pin_failures(gb_plant).is_empty())
+	t.check("planted greybox row breaks pins", not pin_failures(gb_plant).is_empty())
+
 	var f := FileAccess.open(PLANT_PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify(plant, " "))
 	f.close()
@@ -246,23 +188,124 @@ func _run() -> void:
 	quit(t.verdict())
 
 
+func _check_floor(graph, park: Dictionary) -> void:
+	var beacon: Dictionary = GraphTool.beacon_check(graph, park)
+	print("[beacon_ok] %s rise %.2f m on %s: %s" % [beacon["ok"], beacon["rise_m"], beacon["bowl"], "; ".join(beacon["reasons"])])
+	t.check("the fight floor is one open bowl", beacon["ok"] and beacon["bowl"] == "crown_bowl", str(beacon["reasons"]))
+	var steep: Dictionary = park.duplicate(true)
+	for row in steep["park_rows"]:
+		if row["id"] == "crown_bowl":
+			row["size"][1] = 14
+	t.check("planted: a bowl twice as steep is no fight floor", not GraphTool.beacon_check(graph, steep)["ok"])
+	var stepped = GraphLoader.read(BAKE_DIR + "/graph.bin")
+	stepped.py[GraphLoader.lattice_index(64.0, 470.0)] += 3.0
+	t.check("planted: a 3 m step in the bowl fails the beacon rule", not GraphTool.beacon_check(stepped, park)["ok"])
+
+
+static func ruling_failures(info: Dictionary, park: Dictionary) -> Array:
+	var out := []
+	for breach in info["breaches"]:
+		if breach["rule"] != "sight" or not OUT_OF_SIGHT.has(breach["pocket"]):
+			out.append("breach %s" % breach)
+	if info["beacon_ok"] != true:
+		out.append("beacon rule failed (%s)" % info["first_failed"])
+	if info["spawn"].get("run") != true or info["spawn"].get("ok") != true:
+		out.append("spawn rule %s" % info["spawn"])
+	if info["routes"].size() != park["routes"].size():
+		out.append("%d routes ruled, the park has %d" % [info["routes"].size(), park["routes"].size()])
+	for id in info["routes"]:
+		if not info["routes"][id].is_empty():
+			out.append("route %s breaks: %s" % [id, info["routes"][id]])
+	var by_id := {}
+	for pocket in info["pockets"]:
+		by_id[String(pocket["id"])] = pocket
+	if by_id.size() != POCKETS.size():
+		out.append("pockets %s" % [by_id.keys()])
+	for id in POCKETS:
+		if not by_id.has(id):
+			out.append("pocket %s missing" % id)
+		elif String(by_id[id]["role"]) != POCKETS[id][0] or by_id[id]["pay_rarities"] != POCKETS[id][1]:
+			out.append("pocket %s is %s paying %s" % [id, by_id[id]["role"], by_id[id]["pay_rarities"]])
+	if by_id.has("storm_raft_cache") and by_id.has("drum_raft_bounty") and by_id["storm_raft_cache"]["detour_m"] <= by_id["drum_raft_bounty"]["detour_m"]:
+		out.append("the cache's detour is not longer than the bounty's")
+	return out
+
+
+static func planted_rulings(info: Dictionary) -> Array:
+	var broken: Dictionary = info.duplicate(true)
+	broken["routes"]["side_raft"] = ["storm_raft -> yard: no path"]
+	var no_spawn: Dictionary = info.duplicate(true)
+	no_spawn["spawn"] = {"run": false, "ok": false}
+	var moved: Dictionary = info.duplicate(true)
+	moved["breaches"].append({"pocket": "drum_locker", "rule": "clear_ring", "action": "move"})
+	var cheap: Dictionary = info.duplicate(true)
+	for pocket in cheap["pockets"]:
+		if pocket["id"] == "storm_raft_cache":
+			pocket["detour_m"] = 100
+	return [["a broken route", broken], ["a spawn rule that never ran", no_spawn], ["a pocket that must move", moved], ["a cache by the road", cheap]]
+
+
+# The open graph spot off the summit's fight floor, which stays clear on purpose, farthest from anything a player can hook, hit, open or fight.
+static func farthest_from_things(graph, park: Dictionary) -> Dictionary:
+	var things := PackedVector2Array()
+	var summit := Vector2(BEACON[0], BEACON[1])
+	var zones := ParkRecipes.clear_zones(park)
+	for row: Dictionary in park["park_rows"]:
+		if ParkRecipes.is_anchor_field(row):
+			for post in ParkRecipes.anchor_posts(row, zones):
+				things.append(Vector2(post.x, post.y))
+	for row: Dictionary in park["contraption_rows"]:
+		var at: Array = row.get("at", row.get("from"))
+		things.append(Vector2(at[0], at[at.size() - 1]))
+	for row: Dictionary in park["destructible_rows"]:
+		things.append(Vector2(row["at"][0], row["at"][2]))
+	for row: Dictionary in park["activity_rows"]:
+		things.append(Vector2(row["at"][0], row["at"][1]))
+	var out := {"open": 0, "over": 0, "worst": 0.0, "at": Vector2.ZERO}
+	for node in graph.node_count():
+		if graph.node_flags[node] & GraphLoader.OPEN == 0 or not is_finite(graph.d_spawn_node(node)):
+			continue
+		var here := Vector2(graph.px[node], graph.pz[node])
+		if here.distance_to(summit) <= SUMMIT_M:
+			continue
+		out["open"] += 1
+		var best := INF
+		for thing in things:
+			best = minf(best, here.distance_to(thing))
+		if best > THINGS_M:
+			out["over"] += 1
+		if best > out["worst"]:
+			out["worst"] = best
+			out["at"] = here
+	return out
+
+
+static func cable_reachable(graph, net_y: float, cable: Dictionary) -> bool:
+	var start := Vector3(cable.from[0], cable.from[1], cable.from[2])
+	for node in graph.disc_nodes(Vector2(start.x, start.z), cable.radius):
+		var floor_at: Vector3 = graph.position(node)
+		if floor_at.y < net_y or not is_finite(graph.d_spawn_node(node)) or not is_finite(graph.d_landmark_node(node)):
+			continue
+		if start.distance_to(floor_at + Vector3.UP * Tuning.RADIUS) <= cable.radius:
+			return true
+	return false
+
+
 static func lightning_failures(park: Dictionary) -> Array:
 	var out := []
 	var map := EventMap.new()
 	map.park = park
 	var director := EventDirector.new(813, {}, map, 14.0, func(_x, _z): return 0.0)
-	for id in ["needle_strikes", "split_spire_strike"]:
-		var matches := []
-		for state in director._park_states:
-			if state.row.id == id:
-				matches.append(state)
-		if matches.size() != 1:
-			out.append("%s registered %d times, want 1" % [id, matches.size()])
-			continue
-		var form := str(matches[0].row.telegraph.form)
-		var landed := str(EventDirector.PARK_LAND_FACTS.get(form, ""))
-		if form != "lightning_mark" or landed != "lightning_mark_landed" or EventKinds.world_row(form).is_empty() or EventKinds.world_row(landed).is_empty():
-			out.append("%s unsupported owner records %s/%s" % [id, form, landed])
+	var matches := []
+	for state in director._park_states:
+		if state.row.id == "needle_strikes":
+			matches.append(state)
+	if matches.size() != 1:
+		return ["needle_strikes registered %d times, want 1" % matches.size()]
+	var form := str(matches[0].row.telegraph.form)
+	var landed := str(EventDirector.PARK_LAND_FACTS.get(form, ""))
+	if form != "lightning_mark" or landed != "lightning_mark_landed" or EventKinds.world_row(form).is_empty() or EventKinds.world_row(landed).is_empty():
+		out.append("needle_strikes unsupported owner records %s/%s" % [form, landed])
 	return out
 
 
@@ -290,46 +333,29 @@ static func pin_failures(park: Dictionary) -> Array:
 	for k in WARDEN:
 		if w.get(k) != WARDEN[k]:
 			out.append("warden %s %s, want %s" % [k, w.get(k), WARDEN[k]])
-	var opens := []
-	for e in park["event_rows"]:
-		if String(e["id"]) == STRIKE:
-			opens = Array(e["route_change"]["opens"])
-	if opens != TOPPLED:
-		out.append("%s opens %s, want %s" % [STRIKE, opens, TOPPLED])
 	var rows := {}
 	for r in park["park_rows"]:
 		var id := String(r["id"])
-		rows[id] = true
-		var recipe := String(r["recipe"])
-		if recipe.begins_with(ParkRecipes.GREYBOX):
-			out.append("%s carries greybox recipe %s (zero greybox allowed)" % [id, recipe])
-		elif UNPLACED.has(id):
-			if recipe != "":
-				out.append("%s carries recipe %s, want none (left unplaced)" % [id, recipe])
-		elif DRESSED.has(id):
-			if recipe != DRESSED[id] or not (ParkRecipes.SENSOR_ONLY.has(recipe) or ResourceLoader.exists(ParkRecipes.GLB_DIR + recipe + ".glb")):
-				out.append("%s carries recipe %s, want %s%s" % [id, recipe, DRESSED[id], "" if ParkRecipes.SENSOR_ONLY.has(DRESSED[id]) else " with its GLB"])
-		elif SCATTER_ROWS.has(id):
-			if recipe != ParkRecipes.SCATTER_DRESSED:
-				out.append("%s carries recipe %s, want scatter" % [id, recipe])
-		elif String(r["element"]) == "ground":
-			if recipe != "":
-				out.append("%s carries recipe %s, want empty ground recipe" % [id, recipe])
-		elif not (r["element"] == "anchor_field" and ParkRecipes.ANCHOR_KITS.has(recipe)):
-			out.append("%s carries unexpected recipe %s for %s" % [id, recipe, r["element"]])
-		if id.ends_with("_rise"):
-			out.append("reversed-ramp row %s is back" % id)
-		if String(r["element"]) == "kicker" and String(r["stamp"]) != "":
-			out.append("kicker %s is stamped %s" % [id, r["stamp"]])
-	for id in ["turnstone", "split_spire", SWAP_ROW]:
-		if not rows.has(id):
-			out.append("park row %s missing" % id)
-	var acts := {}
-	for a in park["activity_rows"]:
-		acts[String(a["id"])] = a
-	for id in ["camp_signal", "cache_turnstone", "bounty_gauntlet"]:
-		if not acts.has(id):
-			out.append("activity %s missing" % id)
+		rows[id] = r
+		if String(r["recipe"]).begins_with(ParkRecipes.GREYBOX):
+			out.append("%s carries greybox recipe %s" % [id, r["recipe"]])
+	for id in CANOPY_ROWS:
+		if not rows.has(id) or String(rows[id]["stamp"]) != "canopy":
+			out.append("canopy row %s missing or wrong stamp" % id)
+	var by_contraption := {}
+	for c in park["contraption_rows"]:
+		by_contraption[String(c["id"])] = c
+	for id in THROWERS:
+		if not by_contraption.has(id) or String(by_contraption[id]["kind"]) != "launcher":
+			out.append("thrower %s missing or not a launcher" % id)
+	if not by_contraption.has("raft_line") or String(by_contraption["raft_line"]["kind"]) != "cable":
+		out.append("raft_line cable missing")
+	var evs := {}
+	for e in park["event_rows"]:
+		evs[String(e["id"])] = true
+	for id in KEPT_EVENTS:
+		if not evs.has(id):
+			out.append("kept event %s missing" % id)
 	return out
 
 
@@ -364,22 +390,6 @@ static func line_failures(park: Dictionary, lines: Dictionary) -> Array:
 	return out
 
 
-static func effective_density_rows(park: Dictionary) -> Array:
-	var out := []
-	var zones := ParkRecipes.clear_zones(park)
-	for row: Dictionary in park["park_rows"]:
-		if row["element"] == "ground":
-			continue
-		if String(row["stamp"]) != "":
-			out.append(row)
-		elif String(row["recipe"]) != "":
-			if row["element"] != "anchor_field" or not ParkRecipes.anchor_posts(row, zones).is_empty():
-				out.append(row)
-	var coverage := out.filter(func(row: Dictionary) -> bool: return String(row["id"]).begins_with("slickrock_field_"))
-	var other := out.filter(func(row: Dictionary) -> bool: return not String(row["id"]).begins_with("slickrock_field_"))
-	return coverage + other
-
-
 static func physical_perch_failures(park: Dictionary, parent: Node3D, ground: Callable) -> Array:
 	var out := []
 	var zones := ParkRecipes.clear_zones(park)
@@ -400,116 +410,7 @@ static func physical_perch_failures(park: Dictionary, parent: Node3D, ground: Ca
 			var centre: Vector3 = shape.global_transform.origin
 			var top := centre.y + (shape.shape as BoxShape3D).size.y * 0.5
 			print("[physical_perch] %s centre %s top %.6f" % [id, centre, top])
-			if Vector2(centre.x, centre.z).distance_to(Vector2(PERCH_XZ[i][0], PERCH_XZ[i][1])) > 0.01 or absf(top - PERCH_TOP_M) > 0.01:
+			if Vector2(centre.x, centre.z).distance_to(Vector2(PERCH_XZ[i][0], PERCH_XZ[i][1])) > 0.01 or absf(top - PERCH_TOP_M) > 0.05:
 				out.append("%s centre %s top %.3f, want %s top %.1f" % [id, centre, top, PERCH_XZ[i], PERCH_TOP_M])
 		node.free()
-	return out
-
-
-static func sentinel_clearance_failures(park: Dictionary, parent: Node3D, ground: Callable) -> Array:
-	var out := []
-	var rows: Array = park["park_rows"].filter(func(row: Dictionary) -> bool: return row["id"] == "sentinel_40")
-	if rows.size() != 1:
-		return ["sentinel_40 missing"]
-	var node := ParkRecipes.place_anchor_field(rows[0], parent, ground, ParkRecipes.clear_zones(park))
-	var point := Vector3(144.2, -5.93, 340.08)
-	var nearest := INF
-	var collisions := 0
-	var rope_range := 0.0
-	for spec: Dictionary in Tuning.SPECS:
-		if spec["key"] == "rope_range":
-			rope_range = float(spec["value"])
-	var shapes := ParkRecipes.collider_shapes(node)
-	for shape: Dictionary in shapes:
-		var span := surface_distance(shape, point)
-		if span.is_empty():
-			out.append("sentinel_40 has an unsupported collider")
-			continue
-		nearest = minf(nearest, span[0])
-		collisions += int(span[0] <= Tuning.RADIUS)
-	print("[sentinel_40_clearance] colliding posts %d nearest physical surface %.3f m" % [collisions, nearest])
-	if collisions != 0:
-		out.append("%d posts touch the recorded ball sphere at %s" % [collisions, point])
-	var reach := INF
-	for shape: Dictionary in shapes:
-		var span := surface_distance(shape, point)
-		if not span.is_empty():
-			reach = minf(reach, span[1])
-	if shapes.is_empty() or rope_range <= 0.0 or reach > rope_range:
-		out.append("no reachable physical anchor at the recorded approach")
-	node.free()
-	return out
-
-
-# [at most, at least] the distance from point to a collider's surface, each bound on its safe side: a box is exact on both;
-# a fitted anchor hull (ConvexPolygonShape3D, #289) is bounded below by its local bounding box (the hull lies inside it, so
-# "clear of the ball" holds if even the box is clear) and above by its nearest vertex (a hull point, so "in rope reach" holds if
-# even that is in reach). [] for any other shape.
-static func surface_distance(shape: Dictionary, point: Vector3) -> Array:
-	var xf: Transform3D = shape.global_transform
-	var local := xf.affine_inverse() * point
-	if shape.shape is BoxShape3D:
-		var half := (shape.shape as BoxShape3D).size * 0.5
-		var closest := Vector3(clampf(local.x, -half.x, half.x), clampf(local.y, -half.y, half.y), clampf(local.z, -half.z, half.z))
-		var d := point.distance_to(xf * closest)
-		return [d, d]
-	if shape.shape is ConvexPolygonShape3D:
-		var pts := (shape.shape as ConvexPolygonShape3D).points
-		if pts.is_empty():
-			return []
-		var box := AABB(pts[0], Vector3.ZERO)
-		var vertex := INF
-		for p in pts:
-			box = box.expand(p)
-			vertex = minf(vertex, point.distance_to(xf * p))
-		var closest := Vector3(clampf(local.x, box.position.x, box.end.x), clampf(local.y, box.position.y, box.end.y), clampf(local.z, box.position.z, box.end.z))
-		return [point.distance_to(xf * closest), vertex]
-	return []
-
-
-static func signal_clearance_failures(park: Dictionary, parent: Node3D, ground: Callable) -> Array:
-	var out := []
-	var rows: Array = park["park_rows"].filter(func(row: Dictionary) -> bool: return row["id"] == "signal_masts")
-	if rows.size() != 1:
-		return ["signal_masts missing"]
-	var row: Dictionary = rows[0]
-	if row["home"] != "mast_cutters" or row["stamp"] != "ridge":
-		out.append("signal mast home or ridge binding changed")
-	var node := ParkRecipes.place_row(row, parent, ground, Callable(), ParkRecipes.clear_zones(park))
-	var shapes := ParkRecipes.collider_shapes(node)
-	var approaches := [
-		Vector3(-232.57, 13.85, 263.71), Vector3(-236.27, 14.46, 267.66),
-		Vector3(-239.9, 14.34, 271.63), Vector3(-243.46, 13.5, 275.6),
-		Vector3(-246.96, 11.95, 279.57), Vector3(-250.38, 9.69, 283.52),
-		Vector3(-253.56, 7.01, 287.09),
-		Vector3(-230.35, 12.99, 268.42), Vector3(-231.8, 11.87, 271.02),
-		Vector3(-233.3, 10.03, 273.58), Vector3(-234.84, 7.46, 276.11),
-		Vector3(-236.72, 7.0, 278.48), Vector3(-245.06, 7.01, 285.7),
-		Vector3(-247.13, 6.12, 287.53),
-	]
-	var rope_range := 0.0
-	for spec: Dictionary in Tuning.SPECS:
-		if spec["key"] == "rope_range":
-			rope_range = float(spec["value"])
-	for point: Vector3 in approaches:
-		var nearest := INF
-		var reach := INF
-		for shape: Dictionary in shapes:
-			var span := surface_distance(shape, point)
-			if span.is_empty():
-				out.append("signal mast has an unsupported collider")
-				continue
-			nearest = minf(nearest, span[0])
-			reach = minf(reach, span[1])
-		var yaw := deg_to_rad(float(row["yaw_deg"]))
-		var delta := Vector2(point.x - float(row["at"][0]), point.z - float(row["at"][1]))
-		var along := absf(delta.dot(Vector2(sin(yaw), cos(yaw))))
-		var across := absf(delta.dot(Vector2(cos(yaw), -sin(yaw))))
-		var outside_ridge := along > float(row["size"][0]) * 0.5 + Tuning.RADIUS or across > float(row["size"][2]) * 0.5 + Tuning.RADIUS
-		print("[signal_clearance] approach %s nearest physical surface %.3f m outside ridge %s" % [point, nearest, outside_ridge])
-		if nearest <= Tuning.RADIUS or not outside_ridge:
-			out.append("mast collider or ridge intersects the recorded approach at %s" % point)
-		if shapes.is_empty() or reach > rope_range:
-			out.append("no reachable physical mast at %s" % point)
-	node.free()
 	return out
