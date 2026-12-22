@@ -306,7 +306,7 @@ func _press_menus(state: String) -> void:
 	match state:
 		"title":
 			if not _continue or _died:
-				_press(KEY_SPACE)
+				_press(_new_run_key())
 			elif _c_at < 0.0:
 				_c_at = _now()
 				_offered = game.flow.continue_ready
@@ -332,6 +332,15 @@ func _press_menus(state: String) -> void:
 			if _now() - _menu_at >= DEAD_WAIT_S:
 				print("self-play: new run pressed on '%s' at %.2f s" % [state, _now()])
 				_press(KEY_N)
+
+
+# Play starts with the pilot of last time. Another pilot, or a new run beside a saved one, goes by the pilot page.
+func _new_run_key() -> Key:
+	var flow = game.flow
+	var usual = game.gate_pilot()
+	if flow.continue_ready or usual == null or flow.classes.find(usual) != _driver.class_index:
+		return KEY_P
+	return KEY_SPACE
 
 
 func _press(key: Key) -> void:
