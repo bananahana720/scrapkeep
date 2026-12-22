@@ -7,6 +7,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const BeatRows := preload("res://src/world/beat_rows.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const WorkTick := preload("res://src/core/work_tick.gd")
 const T := preload("res://tests/support/t.gd")
@@ -45,6 +46,8 @@ func _run() -> void:
 	t.check("the next park ticks again", g.ctx.work_tick.going())
 	await _machines("the Crown")
 	_needles()
+	_beat_places("park_crown")
+	_beat_comes_first()
 	g.ctx.events.beacon_unsealed.emit(CROWN)
 	t.check("the Crown's Warden does not end the tick", g.ctx.work_tick.going())
 	g.ctx.work_tick.stop()
@@ -126,6 +129,37 @@ func _machines(place: String) -> void:
 	tick.struck.disconnect(on_tick)
 	t.eq(place + ": the ball is where it was", g.player.ball_position(), ball)
 	t.eq(place + ": nothing solid moved", _shapes(), shapes)
+
+
+# Wherever the beat's own rows put it, a ball on its way there keeps the tick from coming late.
+func _beat_places(map_id: String) -> void:
+	var places := BeatRows.of(map_id).filter(func(row): return row.has("at"))
+	t.check("the beat has a place in " + map_id, not places.is_empty())
+	for row: Dictionary in places:
+		for way: float in [1.0, -1.0]:
+			g.player.reset_to(g.world.terrain.drop_point(row["at"].x, row["at"].y - 30.0, 2.0))
+			g.player.set_velocity_now(Vector3(0, 0, 18.0 * way))
+			t.eq("%s, %s" % [row["id"], "rolling to it" if way > 0.0 else "rolling away"], g.world.tick_watch.beat_may_come(), way > 0.0)
+
+
+# A beat asked for in the middle of a late tick ends it, and the tick goes on without a hurry.
+func _beat_comes_first() -> void:
+	var tick: WorkTick = g.ctx.work_tick
+	var i := 0
+	while not tick.holding() and i < 9000:
+		tick.step(1.0 / 30.0)
+		i += 1
+	var ticked := [0]
+	var on_tick := func(_turn: int, _late: bool): ticked[0] += 1
+	tick.struck.connect(on_tick)
+	t.check("a late tick is under way when the beat is asked for", tick.holding() and g.ctx.deep_beat.fall("test"))
+	g.world.tick_watch._physics_process(1.0 / HZ)
+	t.check("the beat ends it at once", not tick.holding() and ticked[0] == 1)
+	var before := tick.work()
+	g.world.tick_watch._physics_process(0.1)
+	t.near("and nothing hurries under the beat", (tick.work() - before) * WorkTick.PERIOD_S, 0.1, 0.001)
+	tick.struck.disconnect(on_tick)
+	g.ctx.deep_beat.drop()
 
 
 func _shapes() -> Array:

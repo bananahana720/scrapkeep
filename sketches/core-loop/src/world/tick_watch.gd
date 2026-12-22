@@ -3,12 +3,15 @@ extends Node
 # Keeps the park's tick (ctx.work_tick, src/core/work_tick.gd) going. A park has one when its stage row says
 # `"tick"`. With `"ends_with": "warden"` in it, the tick falls silent when that park's Warden does.
 # The double beat always has the right of way: nothing comes late while it falls or when it may be close.
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const BeatRows := preload("res://src/world/beat_rows.gd")
 
 # How far ahead a beat is looked for: the whole late tick, two seconds of peace and the beat's own lead.
 const BEAT_AHEAD_S := 4.5
 const BEAT_NEAR_M := 40.0
 const HEARD_M := 70.0
+# The share of a turn in which the cloth takes up the blow.
+const CRACK_RISE := 0.08
 const SOUND := "dry_tick"
 const LOUD_DB := 13.0
 const LATE_DB := 4.0
@@ -16,6 +19,7 @@ const LATE_DB := 4.0
 var ctx
 var _row := {}
 var _beat_rows: Array = []
+var _crack := Vector2.ZERO
 
 
 func setup(ctx_ref) -> void:
@@ -42,14 +46,29 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if ctx == null or not ctx.work_tick.going():
 		return
-	if _beat_may_come():
+	if beat_may_come():
 		ctx.work_tick.put_off(delta * 2.0)
 	ctx.work_tick.step(delta, ctx.deep_beat.falling() or ctx.deep_beat.is_loose())
 
 
+func _process(_delta: float) -> void:
+	if ctx == null:
+		return
+	var crack := crack_of(ctx.work_tick.drawn_work()) if ctx.work_tick.kept() and not MotionPrefs.reduced_motion else Vector2.ZERO
+	if crack != _crack:
+		_crack = crack
+		RenderingServer.global_shader_parameter_set(&"tick_crack", crack)
+
+
+# Nothing on the whole turn, so a late tick finds the cloth at rest.
+static func crack_of(work: float) -> Vector2:
+	var share := fposmod(work, 1.0)
+	return Vector2(share, minf(share / CRACK_RISE, 1.0) * pow(1.0 - share, 2.0))
+
+
 # A beat waits at a place and falls when the ball gets there, so nobody knows it early. Any such place that
 # the ball is closing in on counts.
-func _beat_may_come() -> bool:
+func beat_may_come() -> bool:
 	if ctx.player == null:
 		return false
 	var at: Vector3 = ctx.player.shown_position()
