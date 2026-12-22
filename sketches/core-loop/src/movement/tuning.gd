@@ -86,6 +86,8 @@ const SLAM_BUFFER_S := 0.10
 const MAX_SLOPE_DOT := 0.45
 const STICK_ACCEL := 22.0
 const STICK_SPEED := 18.0
+# From this speed on a rolling ball can be heard (m/s).
+const ROLL_NOISE_SPEED := 20.0
 const QUAD_DRAG := 0.0045
 const RADIUS := 1.0
 const ANCHOR_MIN_ROPE := 6.0
