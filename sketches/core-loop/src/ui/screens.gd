@@ -40,8 +40,7 @@ const REWARD_CEREMONY_PATH := "res://src/presentation/reward_ceremony.gd"
 const KEEP_CLEAR_GROUP := "word_keep_clear"
 const TITLE_OBJECTIVE := "A machine runs your world \"perfectly\". Take it back. Get heavy, break the Wardens, smash their cores."
 const CAMP_LINE_GROUP := "camp_line"
-const DAWN_YARD_PATH := "res://assets/ui/yard_dawn.svg"
-const DAWN_PILOT_PATH := "res://assets/ui/rivet_dawn.svg"
+const DAWN_YARD_PATH := "res://assets/ui/title/card.webp"
 
 
 const FADE_IN := 0.3
@@ -92,8 +91,6 @@ var _still_wait := false
 
 var _dawn_backdrop: Control
 var _dawn_sparks: Wordmark.Sparks
-var _dawn_yard: TextureRect
-var _dawn_time := 0.0
 var _veil: ColorRect
 var _content: VBoxContainer
 var _title: Label
@@ -325,18 +322,6 @@ func _build_dawn_backdrop() -> void:
 		yard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		yard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_dawn_backdrop.add_child(yard)
-		_dawn_yard = yard
-	if ResourceLoader.exists(DAWN_PILOT_PATH):
-		var pilot := TextureRect.new()
-		pilot.texture = load(DAWN_PILOT_PATH)
-		pilot.anchor_left = 0.375
-		pilot.anchor_right = 1.0
-		pilot.anchor_top = 0.0
-		pilot.anchor_bottom = 1.0
-		pilot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pilot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		pilot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_dawn_backdrop.add_child(pilot)
 	_dawn_sparks = Wordmark.Sparks.new()
 	_dawn_backdrop.add_child(_dawn_sparks)
 
@@ -2282,11 +2267,6 @@ func _process(delta: float) -> void:
 
 func _step_dawn(delta: float, reduced: bool) -> void:
 	if _dawn_backdrop.visible:
-		if _dawn_yard != null:
-			_dawn_time += delta
-			var pan := 0.0 if reduced else 0.03 * _dawn_backdrop.size.x
-			_dawn_yard.offset_left = -pan * (1.0 + sin(_dawn_time * 0.78))
-			_dawn_yard.offset_right = 2.0 * pan + _dawn_yard.offset_left
 		_dawn_sparks.visible = not reduced
 		if not reduced:
 			_dawn_sparks.advance(delta)

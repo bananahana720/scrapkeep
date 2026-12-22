@@ -6,6 +6,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const Ground := preload("res://src/world/camp_ground.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
+const Lamps := preload("res://src/world/camp_lamps.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
 const Breath := preload("res://src/world/camp_breath.gd")
 const Horizon := preload("res://src/world/camp_horizon.gd")
@@ -45,16 +46,6 @@ const HUB_ORIGIN := Vector3(3000.0, 0.0, 3000.0)
 const ZONE_RADIUS := 2.5
 const SHOP_ZONES := ["lockers", "spil9", "jukebox", "dispatch", "logbook", "radio"]
 const FALL_BELOW := -12.0
-# Every lamp in Camp and why it burns: place, socket, colour, energy, reach, throws shadows, and
-# for a lamp that points somewhere the point it lights and how wide.
-const LIGHTS := [
-	{"place": "fire", "at": Vector3(0.0, 2.3, 0.0), "color": Color("ff8a3a"), "energy": 7.0, "range": 26.0, "shadow": true, "flicker": 0.16},
-	{"place": "gate", "at": Vector3(4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 20.0, "range": 34.0, "shadow": true, "to": Vector3(-1.0, 0.0, 5.0), "angle": 48.0},
-	{"place": "gate", "at": Vector3(-4.5, 7.3, 1.9), "color": Color("ffc98a"), "energy": 26.0, "range": 42.0, "to": Vector3(0.5, 0.0, 17.0), "angle": 40.0},
-	{"place": "table", "at": Vector3(-2.6, 4.3, 0.0), "color": Color("ffb765"), "energy": 3.6, "range": 14.0},
-	{"place": "table", "at": Vector3(2.8, 4.3, 0.0), "color": Color("ffb765"), "energy": 3.6, "range": 14.0},
-	{"place": "moss", "at": Vector3(0.2, 2.7, 0.9), "color": Color("ffa850"), "energy": 5.0, "range": 13.0},
-]
 
 const CREW_ZONE_M := 6.0
 const CREW_SCALE := 1.6
@@ -96,7 +87,7 @@ var built := false
 var walking := false
 var pet_reactions := 0
 var crew_reactions := 0
-var light_count := 0
+var lamps := Lamps.new()
 var walks := 0
 
 var _pieces := {}
@@ -120,7 +111,6 @@ var horizon: Horizon
 var _to_build: Array[Callable] = []
 var _read: Array[Resource] = []
 var _pieces_of_it := 0
-var _flames: Array[Light3D] = []
 var _spawn := Vector3.ZERO
 var _crew := {}
 var _react_cooldowns := {}
@@ -352,19 +342,11 @@ func enter_walk() -> void:
 		return
 	ensure_built()
 	walking = true
-	root.visible = true
 	_set_zones_monitoring(true)
 	var stage = _title_stage()
 	if stage != null:
 		stage.set_camp_walk(true)
-	_look_owner = Node3D.new()
-	_look_owner.name = "CampLook"
-	add_child(_look_owner)
-	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
-	game.ctx.terrain.veil(true)
-	land.surface.activate()
-	_far_land().visible = true
-	horizon.light(Progress.worlds_beaten(game.ctx.profile))
+	light_yard()
 	_place_ball()
 	if game.has_method("gate_label"):
 		set_label("gate", game.gate_label())
@@ -382,6 +364,31 @@ func enter_walk() -> void:
 	walk_entered.emit()
 
 
+# Shows the yard in its own light, sky and far land, for the walk or for a scene that is set here. The
+# rock on the card belongs to one land at a time, so darken_yard() must follow before another is shown.
+func light_yard() -> void:
+	ensure_built()
+	root.visible = true
+	_look_owner = Node3D.new()
+	_look_owner.name = "CampLook"
+	add_child(_look_owner)
+	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
+	game.ctx.terrain.veil(true)
+	land.surface.activate()
+	_far_land().visible = true
+	horizon.light(Progress.worlds_beaten(game.ctx.profile))
+
+
+func darken_yard() -> void:
+	root.visible = false
+	_far_land().visible = false
+	GraphicsPreset.clear_lighting(game.ctx.terrain.environment, "camp")
+	game.ctx.terrain.veil(false)
+	land.surface.release()
+	if is_instance_valid(_look_owner):
+		_look_owner.queue_free()
+
+
 func leave_walk() -> void:
 	if not walking:
 		return
@@ -395,14 +402,8 @@ func leave_walk() -> void:
 	_end_quip(true)
 	_near_shop = false
 	_set_zones_monitoring(false)
-	root.visible = false
-	_far_land().visible = false
 	_prompts.visible = false
-	GraphicsPreset.clear_lighting(game.ctx.terrain.environment, "camp")
-	game.ctx.terrain.veil(false)
-	land.surface.release()
-	if is_instance_valid(_look_owner):
-		_look_owner.queue_free()
+	darken_yard()
 	var player = game.player
 	player.set_frozen(true)
 	var home: Vector3 = game.ctx.terrain.spawn_point(1)
@@ -462,9 +463,7 @@ func _step_camp_life(delta: float) -> void:
 	var motion_on := _motion_enabled()
 	var ball_pos: Vector3 = ball.shown_position() if ball != null else Vector3.INF
 	var visitor := to_local_point(ball_pos)
-	for flame in _flames:
-		var flare := sin(_life_clock * 11.3) * 0.45 + sin(_life_clock * 17.9 + 1.0) * 0.35 + sin(_life_clock * 5.1) * 0.2 if motion_on else 0.0
-		flame.light_energy = float(flame.get_meta("energy")) * (1.0 + float(flame.get_meta("flicker")) * flare)
+	lamps.flicker(_life_clock, motion_on)
 	var ball_speed: float = float(ball.planar_velocity().length()) if ball != null and ball.has_method("planar_velocity") else 0.0
 	var boost_now: bool = ball_speed >= BOOST_REACT_SPEED
 
@@ -659,7 +658,7 @@ func _furnish() -> void:
 	fence.setup(Layout.pose("fence", land.height(Layout.spot("fence").x, Layout.spot("fence").y)), land, camp_store)
 	fence.broke.connect(_on_fence_broke)
 	_spawn = to_global_spawn()
-	_build_lights()
+	lamps.hang(yard.places)
 	_build_stations()
 	for id in SHOP_ZONES:
 		if _zones.has(id):
@@ -757,38 +756,6 @@ func plaza_top(at: Vector2) -> float:
 
 func to_local_point(global_point: Vector3) -> Vector3:
 	return global_point - HUB_ORIGIN
-
-
-func _build_lights() -> void:
-	for row: Dictionary in LIGHTS:
-		var place: Node3D = yard.places[row.place]
-		var light: Light3D
-		if row.has("to"):
-			var spot := SpotLight3D.new()
-			spot.spot_range = row.range
-			spot.spot_angle = row.angle
-			spot.spot_attenuation = 0.9
-			spot.basis = Basis.looking_at(row.to - row.at)
-			light = spot
-		else:
-			var omni := OmniLight3D.new()
-			omni.omni_range = row.range
-			omni.omni_attenuation = 1.3
-			# Two pictures instead of six: the crew and all their things stand round the fire.
-			omni.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
-			light = omni
-		light.name = "Light_%d" % light_count
-		light.light_color = row.color
-		light.light_energy = row.energy
-		light.shadow_enabled = row.get("shadow", false)
-		light.shadow_caster_mask &= ~Ground.LAND_LAYER
-		light.position = row.at
-		light.set_meta("energy", row.energy)
-		light.set_meta("flicker", row.get("flicker", 0.0))
-		if row.has("flicker"):
-			_flames.append(light)
-		place.add_child(light)
-		light_count += 1
 
 
 func _build_stations() -> void:

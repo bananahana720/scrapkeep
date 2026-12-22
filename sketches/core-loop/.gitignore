@@ -20,6 +20,8 @@ assets/music_ace/.gdignore
 !assets/models/park/props/*/*.glb.import
 # Plants: leaf sheets need mipmaps and BPTC, and their GLBs carry their own detail steps (automatic mesh LOD off).
 !assets/plants/*.import
+# The title's view of Camp: light close to the original, and distances that must never be compressed.
+!assets/ui/title/*.import
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/

@@ -165,7 +165,7 @@ func _run() -> void:
 	_t.check("every place stands", missing.is_empty(), str(missing))
 	_t.check("each solid place has a world collider", not _hub.piece("camp_launch_gate").find_children("*", "CollisionShape3D", true, false).is_empty()
 		and not _hub.piece("camp_lockers").find_children("*", "CollisionShape3D", true, false).is_empty(), "")
-	_t.check("the lamps stay inside the budget of six", _hub.light_count > 0 and _hub.light_count <= 6, str(_hub.light_count))
+	_t.check("the lamps stay inside the budget of six", _hub.lamps.lights.size() > 0 and _hub.lamps.lights.size() <= 6, str(_hub.lamps.lights.size()))
 	# The small machine's ball lies on the ground, not over it or in it.
 	var toy: Node3D = _hub.piece("camp_toy_ball")
 	var foot := INF

@@ -43,10 +43,11 @@ var boots: Array[Node3D] = []
 func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
-	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _flatcar, _stools, _bulb_string,
-		_leaves, _dust]
+	var out: Array[Callable] = []
 	for key: String in Kit.MATERIALS:
-		out.push_front(Kit.material.bind(key))
+		out.append(Kit.material.bind(key))
+	out.append_array([_cradle, _table, _fire, _bulb_string, _wagon, _gate, _lockers, _moss, _generator, _music, _radio, _trophies,
+		_book, _board, _pen, _lane, _slab, _flatcar, _stools, _leaves, _dust])
 	out.append_array(Scrap.pieces(root, ground))
 	var stands := {}
 	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
@@ -328,6 +329,32 @@ func _gauge(holder: Node3D, at: Vector3, across: float, radius: float) -> void:
 	kit.bar(Vector3(-radius * 0.16, 0, 0.08), Vector3(radius * 0.7, 0, 0.08), 0.04, 0.02, "iron")
 	var needle := kit.finish(face, "Needle", Transform3D.IDENTITY, false)
 	needles.append(needle)
+
+
+# Where the ball stands overnight: two worn rails with a saddle bent into them, low enough to roll out of,
+# under a lamp on a bracket.
+func _cradle() -> void:
+	var kit := Kit.new()
+	for z: float in [-1.25, 0.0, 1.25]:
+		kit.box(Vector3(2.9, 0.16, 0.3), Transform3D(Basis(Vector3.UP, 0.05 * z), Vector3(0.04 * z, 0.02, z)), "timber")
+	for side: float in [-1.0, 1.0]:
+		kit.bar(Vector3(side * 1.12, 0.10, -1.5), Vector3(side * 1.12, 0.10, 1.5), 0.17, 0.03, "iron")
+		kit.bar(Vector3(side * 1.12, 0.16, -1.5), Vector3(side * 1.12, 0.16, 1.5), 0.04, 0.12, "iron")
+		kit.bar(Vector3(side * 1.12, 0.235, -1.5), Vector3(side * 1.12, 0.235, 1.5), 0.085, 0.045, "iron")
+		for z: float in [-0.62, 0.62]:
+			kit.arc(Vector3(0.0, 1.12, z), Vector3.RIGHT, Vector3.UP, 1.18, 270.0 + side * 24.0 - 18.0, 270.0 + side * 24.0 + 18.0, 0.2, 0.05, "iron", false, 9)
+			kit.bar(Vector3(side * 0.82, 0.08, z), Vector3(side * 0.98, 0.5, z), 0.13, 0.13, "iron")
+		kit.box(Vector3(0.34, 0.3, 0.3), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(side * 0.5, 0.12, -1.02)), "timber")
+	# The lamp's arm comes from the pole of the bulbs beside it, stayed with a wire.
+	var pole := Vector3(1.75, 0.0, 0.77)
+	var tip := Vector3(0.0, 4.2, 0.0)
+	kit.rod(pole + Vector3.UP * 3.95, tip, 0.04, "iron", 8)
+	kit.rod(pole + Vector3.UP * 4.55, tip, 0.012, "iron", 5)
+	kit.rod(tip, tip + Vector3.DOWN * 0.28, 0.016, "iron", 5)
+	kit.rod(Vector3(0.0, 3.92, 0.0), Vector3(0.0, 3.80, 0.0), 0.07, "iron", 14, 0.12)
+	kit.cup(Vector3(0.0, 3.82, 0.0), Vector3(0.0, 3.62, 0.0), 0.12, 0.42, "plate", 20)
+	kit.rod(Vector3(0.0, 3.80, 0.0), Vector3(0.0, 3.62, 0.0), 0.05, "bulb", 12, 0.075)
+	_hold(kit, "cradle", {"ball": Vector3.ZERO, "lamp": Vector3(0.0, 3.55, 0.0)})
 
 
 func _table() -> void:

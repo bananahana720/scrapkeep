@@ -263,7 +263,7 @@ export const LIGHT_OWNERS = {
       "the Dig's LampPool under its stage geometry root, kept across stage changes; Night Shift's NightLights under the stage roots' parent, session-lived and darkened when the day returns",
   },
   "src/presentation/title_stage.gd": {
-    sites: 3,
+    sites: 2,
     owner: "presentation's title stage, session-lived",
   },
   "src/ui/class_preview.gd": {
@@ -300,9 +300,14 @@ export const LIGHT_OWNERS = {
     owner: "landmark under its stage geometry root, kept across stage changes",
   },
   "src/world/terrain.gd": { sites: 1, owner: "the world sun, session-lived" },
-  "src/world/camp_hub.gd": {
+  "src/world/camp_lamps.gd": {
     sites: 2,
-    owner: "the camp hub's root under the game node, session-lived and hidden outside the walk",
+    owner:
+      "Camp's places under the camp hub's root, session-lived and hidden outside the walk",
+  },
+  "src/presentation/title_view.gd": {
+    sites: 1,
+    owner: "the sun over the title's view of Camp, in the title stage's own world, session-lived",
   },
   "src/presentation/arena_waking_dress.gd": {
     sites: 4,
