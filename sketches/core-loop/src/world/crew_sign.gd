@@ -303,7 +303,7 @@ func _plate_pair(part_name: String, glyph: String, tint: Color, width: float) ->
 	pair.name = part_name
 	var mesh := SignMeshes.plate(glyph, width)
 	# The camera cuts through a plate that comes between it and the ball.
-	var paint := _cut_away(PropMeshes.weathered_material(tint, 0.62, 0.35))
+	var paint := _cut_away(PropMeshes.weathered_material(tint, 0.7, 0.0))
 	for turn in 2:
 		var view := _part("Sheet%d" % turn, mesh, paint)
 		view.rotation.y = turn * PI * 0.5
