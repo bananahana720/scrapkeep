@@ -9,6 +9,7 @@ const Shape := preload("res://src/world/old_hole_shape.gd")
 const FarParks := preload("res://src/world/far_parks.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const WasherMesh := preload("res://src/core/washer_mesh.gd")
 
 const STONE := "res://assets/materials/dig_stone/stone.tres"
 const CAMP := "res://assets/models/camp/"
@@ -363,12 +364,8 @@ func _build_washer() -> void:
 	_washer.name = "Washer"
 	add_child(_washer)
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = WASHER_R * 0.48
-	torus.outer_radius = WASHER_R
-	ring.mesh = torus
-	ring.material_override = _paint(Color(0.72, 0.66, 0.52), 0.28, 0.9)
-	# A torus lies flat; stood on its edge it rolls about the holder's X.
+	ring.mesh = WasherMesh.build(WASHER_R * 0.42, WASHER_R, WASHER_R * 0.3)
+	# It lies flat; stood on its edge it rolls about the holder's X.
 	ring.rotation.z = PI * 0.5
 	_washer.add_child(ring)
 	_roll_washer(0.0)

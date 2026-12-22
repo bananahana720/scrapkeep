@@ -9,10 +9,15 @@ const Palette := preload("res://src/core/palette.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+const SeatedPose := preload("res://src/presentation/seated_pose.gd")
+const WasherMesh := preload("res://src/core/washer_mesh.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const FIGURE_SCALE := 2.4
-const IDLE_CLIP := "idle_loop"
-const CHEER_CLIP := "big_cheer"
+# How far below its own origin a pilot's seat is, at unit scale: what a crate or stool meets.
+const SIT_DEPTH := 0.43
+# Where on a seated person a neighbour looks.
+const FACE_HIGH := 1.6
 const BELL_ENAMEL := Color(0.30, 0.43, 0.39)
 const MIND_ENAMEL := Color(0.47, 0.42, 0.55)
 const MODELS := "res://assets/models/"
@@ -108,6 +113,9 @@ var camera_look := Vector3.ZERO
 var fov := 40.0
 # Who stands in this picture, by pilot id. The sequence reads it; nothing else writes it.
 var people: Array[String] = []
+var _sitters: Array = []
+var _heeded: Node3D
+var _seen_s := 0.0
 var _movers: Array[Callable] = []
 var _ball: Node3D
 var _ball_shadow: Node3D
@@ -138,7 +146,7 @@ func build(key, freed: Array[String], runner: String, ball: Node3D, radius: floa
 		call("_build_" + String(builder), freed, runner)
 	var pilot := String(row.get("pilot", ""))
 	if pilot != runner and pilot in freed:
-		_figure(pilot, row["freed_at"], CHEER_CLIP)
+		_figure(pilot, row["freed_at"])
 	if _ball != null:
 		_ball_shadow = _shadow(Vector3.ZERO, Vector2.ONE * radius * 2.6)
 	var rider := _ball.get_node_or_null("Pod") as Node3D if _ball != null else null
@@ -153,6 +161,8 @@ func build(key, freed: Array[String], runner: String, ball: Node3D, radius: floa
 func advance(t: float, p: float) -> void:
 	for mover in _movers:
 		mover.call(t, p)
+	_sit(maxf(0.0, t - _seen_s))
+	_seen_s = t
 	if _ball == null:
 		return
 	var path: Array = row["ball"]
@@ -167,6 +177,31 @@ func advance(t: float, p: float) -> void:
 		var axis := Vector3.UP.cross(travel.normalized())
 		if axis.length() > 0.5:
 			_roll.basis = Basis(axis.normalized(), travel.length() * p / _radius)
+
+
+# Everyone turns to what the words are about, by its node's name; "" lets them look ahead.
+func heed(subject: String) -> void:
+	_heeded = find_child(subject, true, false) as Node3D if subject != "" else null
+
+
+func _sit(delta: float) -> void:
+	for sitter in _sitters:
+		var at = null
+		# Whoever the line is about does not stare at themselves.
+		if _heeded != null and not _heeded.is_ancestor_of(sitter):
+			at = _heeded.global_position + Vector3.UP * FACE_HIGH if _heeded.name.begins_with("Person_") else _middle(_heeded)
+		sitter.look_to(at)
+		sitter.step(delta, MotionPrefs.reduced_motion)
+
+
+func _middle(thing: Node3D) -> Vector3:
+	var box := AABB()
+	var found := false
+	for view: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+		var part := view.global_transform * view.mesh.get_aabb()
+		box = part if not found else box.merge(part)
+		found = true
+	return box.get_center() if found else thing.global_position
 
 
 # The one in the ball looks out of the picture, whichever way the run left them heading.
@@ -266,8 +301,8 @@ func _rested(original: StandardMaterial3D, slot: String, enamel: Color) -> Stand
 	return material
 
 
-# A person at at, turned to the camera, standing on the ground (or on a seat that high).
-func _figure(pilot_id: String, at: Vector3, clip: String) -> Node3D:
+# A person turned to the camera, sitting on a stool at at, or on a crate if at is on the ground.
+func _figure(pilot_id: String, at: Vector3) -> Node3D:
 	var def = ClassDef.by_id(pilot_id)
 	if def == null:
 		return null
@@ -283,25 +318,22 @@ func _figure(pilot_id: String, at: Vector3, clip: String) -> Node3D:
 		holder.free()
 		return null
 	add_child(holder)
-	holder.position = at
+	var on_crate := at.y < 0.1
+	holder.position = at + Vector3.UP * (SEAT_HIGH if on_crate else 0.0)
+	pod.position.y = SIT_DEPTH * FIGURE_SCALE
 	holder.rotation.y = atan2(at.x - camera_to.x, at.z - camera_to.z)
 	var animator := fitted.animator as AnimationPlayer
 	if animator != null:
-		var wanted := clip if animator.has_animation(clip) else IDLE_CLIP
-		if animator.has_animation(wanted):
-			animator.get_animation(wanted).loop_mode = Animation.LOOP_LINEAR
-			animator.play(wanted)
-			animator.seek(0.6 * people.size(), true)
-	var foot := INF
-	for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
-		if view.mesh != null and view.visible:
-			foot = minf(foot, (holder.global_transform.affine_inverse() * view.global_transform * view.mesh.get_aabb()).position.y)
-	if foot < INF:
-		pod.position.y -= foot
-	if at.y < 0.1:
+		animator.stop()
+		for skeleton: Skeleton3D in fitted.pilot.find_children("*", "Skeleton3D", true, false):
+			skeleton.reset_bone_poses()
+	var sitter = SeatedPose.seat(fitted.pilot, pilot_id, people.size())
+	if sitter != null:
+		_sitters.append(sitter)
+	if on_crate:
 		# Wider than whoever sits on it, or their legs hide it and they seem to hang in the air.
 		var seat: Material = _surface(row["seat"])
-		var mid := at + Vector3(0.0, 0.0, 0.42)
+		var mid := at + Vector3(0.0, 0.0, 0.05)
 		var iron := _surface("iron")
 		_slab(Vector3(2.7, SEAT_HIGH, 1.1), mid + Vector3.UP * SEAT_HIGH * 0.5, seat)
 		for y in [0.05, SEAT_HIGH - 0.04]:
@@ -637,10 +669,7 @@ func _build_washer(_freed: Array[String], _runner: String) -> void:
 	var washer := Node3D.new()
 	washer.name = "Washer"
 	add_child(washer)
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.28
-	torus.outer_radius = 0.62
-	var ring := _mesh(torus, Vector3.ZERO, _textured("nb3_riveted_gyro_metal", Color(0.88, 0.74, 0.46), 1.0, 0.5, 0.85), washer)
+	var ring := _mesh(WasherMesh.build(0.26, 0.62, 0.18), Vector3.ZERO, null, washer)
 	ring.rotation.x = PI * 0.5
 	var shadow := _shadow(Vector3.ZERO, Vector2(1.6, 0.8))
 	_movers.append(func(t: float, p: float):
@@ -664,6 +693,8 @@ func _build_cloud_floor(_freed: Array[String], _runner: String) -> void:
 
 const TABLE_TOP := 1.5
 const TABLE_Z := 6.0
+# High enough that hands and bowls show above the table.
+const SUPPER_SEAT := 1.14
 
 
 # Supper: beaten earth under the Camp, the plaza's inlay round the table, the hills the parks sit in.
@@ -701,12 +732,12 @@ func _bowl(x: float, z: float) -> void:
 	_rod(0.27, Vector3(x, TABLE_TOP + 0.18, z), Vector3(x, TABLE_TOP + 0.19, z), _paint(Color(0.70, 0.34, 0.12), 0.25))
 
 
-func _stool(x: float, z: float) -> void:
+func _stool(x: float, z: float, high := 0.86) -> void:
 	var wood := _surface("timber")
-	_rod(0.55, Vector3(x, 0.72, z), Vector3(x, 0.86, z), wood)
+	_rod(0.55, Vector3(x, high - 0.14, z), Vector3(x, high, z), wood)
 	for k in 3:
 		var out := Vector3(sin(TAU * k / 3.0), 0.0, cos(TAU * k / 3.0))
-		_rod(0.08, Vector3(x, 0.72, z) + out * 0.22, Vector3(x, 0.0, z) + out * 0.44, wood)
+		_rod(0.08, Vector3(x, high - 0.14, z) + out * 0.22, Vector3(x, 0.0, z) + out * 0.44, wood)
 	_shadow(Vector3(x, 0.07, z), Vector2(1.7, 1.7))
 
 
@@ -720,8 +751,8 @@ func _build_supper_guests(freed: Array[String], runner: String) -> void:
 	var places := [1.4] if alone else [-0.1, 1.8, -1.9, 3.5]
 	for k in mini(seats.size(), places.size()):
 		var x: float = places[k]
-		_stool(x, TABLE_Z + 1.55)
-		_figure(seats[k], Vector3(x, 0.86, TABLE_Z + 1.55), IDLE_CLIP if k % 2 == 0 else CHEER_CLIP)
+		_stool(x, TABLE_Z + 1.55, SUPPER_SEAT)
+		_figure(seats[k], Vector3(x, SUPPER_SEAT, TABLE_Z + 1.55))
 		_bowl(x, TABLE_Z + 0.25)
 	var leaves_from := String(row["leaves_from"])
 	if leaves_from != runner and leaves_from in freed:
@@ -812,24 +843,27 @@ func _mind_at_table(x: float) -> void:
 # The one who is still out: a stool pulled back, a shut tin at the place, and a glove set by it.
 func _empty_place(x: float) -> void:
 	_stool(x, TABLE_Z - 1.9)
+	var left := Node3D.new()
+	left.name = "EmptyPlace"
+	add_child(left)
 	var enamel := _textured("nb3_workshop_enamel_painted", Color(0.60, 0.13, 0.09), 1.0, 0.6, 0.4)
 	var bare := _textured("nb3_riveted_gyro_metal", Color(0.70, 0.68, 0.62), 0.8, 0.5, 0.8)
-	_slab(Vector3(1.0, 0.44, 0.62), Vector3(x, TABLE_TOP + 0.22, TABLE_Z - 0.3), enamel)
-	_slab(Vector3(1.04, 0.07, 0.66), Vector3(x, TABLE_TOP + 0.47, TABLE_Z - 0.3), bare)
-	_rod(0.035, Vector3(x - 0.2, TABLE_TOP + 0.58, TABLE_Z - 0.3), Vector3(x + 0.2, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare)
+	_slab(Vector3(1.0, 0.44, 0.62), Vector3(x, TABLE_TOP + 0.22, TABLE_Z - 0.3), enamel, left)
+	_slab(Vector3(1.04, 0.07, 0.66), Vector3(x, TABLE_TOP + 0.47, TABLE_Z - 0.3), bare, left)
+	_rod(0.035, Vector3(x - 0.2, TABLE_TOP + 0.58, TABLE_Z - 0.3), Vector3(x + 0.2, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare, left)
 	for end in [-0.2, 0.2]:
-		_rod(0.03, Vector3(x + end, TABLE_TOP + 0.48, TABLE_Z - 0.3), Vector3(x + end, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare)
+		_rod(0.03, Vector3(x + end, TABLE_TOP + 0.48, TABLE_Z - 0.3), Vector3(x + end, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare, left)
 	# The glove leans against the front of the tin, upright, where its five fingers read.
 	var leather := _textured("nb3_pilot_illustrated_fabric", Color(0.86, 0.62, 0.30), 0.8)
 	var cuff := _textured("nb3_pilot_illustrated_fabric", Color(0.14, 0.30, 0.34), 0.8)
 	var at := Vector3(x + 0.12, TABLE_TOP, TABLE_Z - 0.72)
-	_slab(Vector3(0.4, 0.16, 0.14), at + Vector3(0.0, 0.08, 0.0), cuff)
-	_slab(Vector3(0.36, 0.3, 0.1), at + Vector3(0.0, 0.31, 0.02), leather)
+	_slab(Vector3(0.4, 0.16, 0.14), at + Vector3(0.0, 0.08, 0.0), cuff, left)
+	_slab(Vector3(0.36, 0.3, 0.1), at + Vector3(0.0, 0.31, 0.02), leather, left)
 	for k in 4:
 		var root := at + Vector3(-0.132 + k * 0.088, 0.44, 0.03)
 		var tip := root + Vector3((k - 1.5) * 0.025, 0.24 if k == 1 or k == 2 else 0.19, 0.04)
-		_rod(0.04, root, tip, leather)
-	_rod(0.052, at + Vector3(0.15, 0.24, 0.0), at + Vector3(0.34, 0.45, 0.0), leather)
+		_rod(0.04, root, tip, leather, left)
+	_rod(0.052, at + Vector3(0.15, 0.24, 0.0), at + Vector3(0.34, 0.45, 0.0), leather, left)
 
 
 func _build_lantern_string(_freed: Array[String], _runner: String) -> void:

@@ -88,9 +88,23 @@ const ENDING := {
 	],
 	# The pilot who has to be home for each closing line to be true, or "" for any run.
 	"close_about": ["", "tally"],
+	# What the table turns to as each line is read, by node name; "" for nothing in particular. "empty"
+	# is for the line about the place nobody filled.
+	"log_to": {1: ["Drum", "FloodMarks"], 2: ["", "LampRack"], 3: ["Washer", ""]},
+	"close_to": ["MindAtTable", "Person_tally"],
+	"empty_to": "EmptyPlace",
 	"sign": "Return trip entered. We filled in the time ourselves. Filed by the bay crew.",
 	"free_roll": {"skippable": true, "blocking": false},
 }
+
+# What the line in that place of ending_close(home) is about, as a node of the supper.
+static func ending_close_to(home: Array, slot: int) -> String:
+	var lines := ending_close(home)
+	if slot < 0 or slot >= lines.size():
+		return ""
+	var at: int = ENDING.close.find(lines[slot])
+	return String(ENDING.close_to[at]) if at >= 0 else String(ENDING.empty_to)
+
 
 # The closing lines that match the table. A run that brought nobody home has an empty place to show.
 static func ending_close(home: Array) -> Array[String]:

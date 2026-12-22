@@ -445,6 +445,8 @@ func advance(delta: float) -> void:
 	var line := mini(int(maxf(0.0, local - ESTABLISH_SECONDS) / LINE_SECONDS), lines.size() - 1)
 	_copy.text = "" if phase == "flyover" else String(lines[line])
 	_copy.modulate.a = 1.0 if UiTokens.reduced_motion else clampf(fmod(maxf(0.0, local - ESTABLISH_SECONDS), LINE_SECONDS) / 0.4, 0.0, 1.0)
+	var about: Array = Worlds.ENDING.log_to[int(Worlds.ROWS[world_index].id)]
+	worlds[world_index].heed("" if phase == "flyover" else String(about[line]))
 	_frame(worlds[world_index], local, local / WORLD_SECONDS)
 	if UiTokens.reduced_motion:
 		_cut.color.a = 0.0
@@ -474,6 +476,7 @@ func _advance_supper(at: float) -> void:
 	_credits_clip.visible = rolling
 	_world_label.visible = false
 	_set_credits_copy(at)
+	supper.heed(Worlds.ending_close_to(home_pilots(game), int(at / CREDITS_LINE_SECONDS)))
 	if rolling:
 		_roll_credits(clampf(at / CREDITS_SECONDS, 0.0, 1.0))
 	_cut.color.a = 0.0 if UiTokens.reduced_motion else clampf(1.0 - at / 0.8, 0.0, 1.0)

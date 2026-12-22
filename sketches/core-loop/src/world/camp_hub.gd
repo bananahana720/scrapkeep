@@ -504,7 +504,13 @@ func _step_camp_life(delta: float) -> void:
 		if not is_instance_valid(figure) or not figure.visible:
 			continue
 		var nearby := 1.0 - smoothstep(2.5, 7.5, figure.position.distance_to(visitor)) if motion_on else 0.0
-		_pastimes.step(cid, _life_clock if motion_on else 0.0, nearby)
+		var sitter = figure.get_meta("sitter") if figure.has_meta("sitter") else null
+		var cupped = null
+		if sitter != null and is_instance_valid(sitter):
+			sitter.step(delta, not motion_on)
+			if sitter.held_at() != null:
+				cupped = figure.to_local(sitter.held_at())
+		_pastimes.step(cid, _life_clock if motion_on else 0.0, nearby, cupped)
 		var hop_tw = _crew_hop_tweens.get(cid)
 		var hopping := hop_tw is Tween and (hop_tw as Tween).is_valid()
 		var pod := figure.get_node_or_null("Pod") as Node3D
@@ -1132,6 +1138,13 @@ func _build_figure(def, index: int) -> Node3D:
 	var glance = glance_script.seat(fitted.pilot, String(def.id)) if glance_script != null else null
 	if glance != null:
 		holder.set_meta("glance", glance)
+	var sitter = HeroAssets.sit(fitted.pilot, String(def.id), index)
+	if sitter != null:
+		# The rigs seated above already breathe and glance on top of the pose.
+		sitter.alive = false
+		# Their teacup pastime is the thing in their hands here.
+		sitter.lend("bowl")
+		holder.set_meta("sitter", sitter)
 	for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
 		view.visibility_range_end = CREW_FADE_M
 		view.visibility_range_end_margin = CREW_FADE_MARGIN_M
