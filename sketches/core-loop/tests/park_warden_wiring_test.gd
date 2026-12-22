@@ -363,12 +363,15 @@ func _check_alone(game, label: String) -> void:
 	var w = game.flow.warden
 	game.ctx.events.enemy_struck.emit(w, "ram", 1.0)
 	t.check(label + " wakes its Warden when struck", game.flow.engaged())
-	game.player.reset_to(w.global_position + Vector3(0, 2, 40))
+	# A Warden may hang in a shaft, and a ball put into the rock is sent back to the start.
+	game.player.reset_to(_on_ground(game, w.global_position + Vector3(0, 0, 40)))
 	game.world.events.stage_time += 300.0
 	for tick in 4:
 		await physics_frame
+	t.check(label + " leaves the ball beside its Warden", game.player.ball_position().distance_to(w.global_position) < 150.0,
+		"%.0f m away" % game.player.ball_position().distance_to(w.global_position))
 	t.eq(label + " calls nothing into the fight", called, [])
-	game.player.reset_to(w.global_position + Vector3(0, 2, -400))
+	game.player.reset_to(_on_ground(game, w.global_position + Vector3(0, 0, -400)))
 	# The park looks at its clock once a second.
 	for tick in 2 * Engine.physics_ticks_per_second:
 		if not called.is_empty():
@@ -376,6 +379,10 @@ func _check_alone(game, label: String) -> void:
 		await physics_frame
 	t.check(label + " calls again for a ball that ran off", not called.is_empty())
 	game.ctx.events.event_announced.disconnect(note)
+
+
+func _on_ground(game, at: Vector3) -> Vector3:
+	return Vector3(at.x, game.ctx.terrain.height(at.x, at.z) + 2.0, at.z)
 
 
 func _check_pulse(w, label: String, radius: float, engage: float) -> void:
