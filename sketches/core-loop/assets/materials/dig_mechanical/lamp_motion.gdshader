@@ -4,6 +4,8 @@ render_mode diffuse_burley;
 uniform bool lens = false;
 uniform bool spent = false;
 uniform vec4 spent_tint : source_color = vec4(0.380392, 0.454902, 0.505882, 1.0);
+uniform vec4 lens_color : source_color = vec4(0.94, 0.97, 0.96, 1.0);
+uniform float lens_emission = 0.12;
 instance uniform float fx_time = 0.0;
 instance uniform bool motion_enabled = true;
 varying float lamp_energy;
@@ -21,9 +23,9 @@ void vertex() {
 }
 
 void fragment() {
-    vec3 paint = lens ? vec3(0.94, 0.97, 0.96) : (spent ? spent_tint.rgb * mix(0.75, 1.0, COLOR.r) : COLOR.rgb);
+    vec3 paint = lens ? lens_color.rgb : (spent ? spent_tint.rgb * mix(0.75, 1.0, COLOR.r) : COLOR.rgb);
     ALBEDO = paint * (lens ? lamp_energy : 1.0);
     METALLIC = lens ? 0.0 : 0.22;
     ROUGHNESS = lens ? 0.38 : 0.82;
-    EMISSION = lens ? vec3(1.0) * 0.12 * lamp_energy : vec3(0.0);
+    EMISSION = lens ? lens_color.rgb * lens_emission * lamp_energy : vec3(0.0);
 }

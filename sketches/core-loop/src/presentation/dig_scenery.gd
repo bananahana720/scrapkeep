@@ -259,6 +259,8 @@ const PARK_RIM_HALVES := {"long": 4.0, "scoop": 3.0}
 
 
 func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerator, row: Dictionary) -> void:
+	if absf(float(row.get("size", [0.0, 0.0, 0.0])[1])) < 1.0:
+		return
 	for seat in sites.flank(row, PARK_RIM_SEATS, rng.randf_range(2.0, 6.0), rng):
 		var at: Vector2 = seat["at"]
 		var yaw := ParkSites.yaw_toward(seat["inward"])
@@ -421,6 +423,7 @@ const NB3_W2_PBR := {
 	"basalt_columns": {"prefix": "w2_basalt_columns", "tile": 2.4, "normal": 1.05, "rough": 0.90, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
 	"basalt_hex": {"prefix": "w2_basalt_hex", "tile": 2.6, "normal": 0.96, "rough": 0.88, "metal": 0.02, "tint": Color(0.92, 0.96, 1.04), "world": false},
 	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false, "grain": "plank"},
+	"timber_rock_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.82, "metal": 0.12, "tint": Color(1.08, 0.96, 0.84), "world": false, "vcol": false, "grain": "plank"},
 	"timber_post": {"prefix": "w2_timber_post", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "vertical"},
 	"timber_beam": {"prefix": "w2_timber_beam", "tile": 3.0, "normal": 0.96, "rough": 0.84, "metal": 0.04, "tint": Color(1.08, 1.04, 1.00), "world": false, "grain": "horizontal"},
 	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
@@ -434,7 +437,7 @@ func _slot_material(slot: String) -> Material:
 		var cfg: Dictionary = NB3_W2_PBR[slot]
 		var vc := StandardMaterial3D.new()
 		vc.resource_name = slot
-		vc.vertex_color_use_as_albedo = true
+		vc.vertex_color_use_as_albedo = bool(cfg.get("vcol", true))
 		vc.albedo_color = cfg["tint"]
 		vc.roughness = float(cfg["rough"])
 		vc.metallic = float(cfg["metal"])
@@ -526,7 +529,7 @@ func _parts(path: String) -> Array:
 				if source != null:
 					slot = String(source.resource_name)
 				if path.ends_with("timber_rock_strut.glb"):
-					slot = "timber_strut"
+					slot = "timber_rock_strut"
 				elif (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
 						or path.ends_with("shell_crescent.glb") or path.ends_with("shell_saddle.glb")) and slot in ["steel", "enamel"]:
 					slot = "quarry_iron"
@@ -967,17 +970,17 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 				lamp_mesh = l_node.mesh
 				lamp_local = RecipeProps.relative_transform(l_node, inst)
 			inst.free()
-	var halo_mesh := _halo_sphere_mesh(2.6, 12, 8)
+	var halo_mesh := _halo_sphere_mesh(1.35, 12, 8)
 	if not lips.is_empty() and base_mesh != null and lamp_mesh != null:
 		var warm_core := StandardMaterial3D.new()
 		warm_core.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		warm_core.albedo_color = Color(1.0, 0.86, 0.56)
+		warm_core.albedo_color = Color(1.0, 0.88, 0.56)
 
 		var warm_halo := ShaderMaterial.new()
 		warm_halo.shader = LAMP_HALO_SHADER
-		warm_halo.set_shader_parameter("glow_color", Color(1.0, 0.64, 0.20))
-		warm_halo.set_shader_parameter("intensity", 0.9)
-		warm_halo.set_shader_parameter("sharpness", 3.4)
+		warm_halo.set_shader_parameter("glow_color", Color(1.0, 0.66, 0.22))
+		warm_halo.set_shader_parameter("intensity", 0.95)
+		warm_halo.set_shader_parameter("sharpness", 4.6)
 
 		var post_scale := 1.5
 		var posts := MultiMesh.new()
@@ -1015,6 +1018,11 @@ func _build_pit_waylamps(scenery: Node3D, sites: ParkSites) -> void:
 				idx += 1
 
 		var bulb_mat: Material = _fx.lamp_material("glass", warm_core) if _fx != null and _fx.available else warm_core
+		if bulb_mat is ShaderMaterial:
+			var warm_bulb := (bulb_mat as ShaderMaterial).duplicate() as ShaderMaterial
+			warm_bulb.set_shader_parameter("lens_color", Color(1.0, 0.90, 0.58))
+			warm_bulb.set_shader_parameter("lens_emission", 2.4)
+			bulb_mat = warm_bulb
 		for spec in [
 			["PitLipPosts", posts, null],
 			["PitLipBulbs", bulbs, bulb_mat],
@@ -1104,7 +1112,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var frames := [
 		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
 		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_floor_approach", "at": Vector2(102.0, 118.0), "yaw_deg": -36.5, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_floor_approach", "at": Vector2(107.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
 	]
 	var stage_root := scenery.get_parent() as Node3D
 	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null

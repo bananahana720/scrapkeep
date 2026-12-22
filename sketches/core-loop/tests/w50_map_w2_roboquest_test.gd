@@ -284,7 +284,7 @@ func _planted_controls(pit: Dictionary, sink: Dictionary) -> void:
 	ok_cables["cable_rows"] = [
 		{"id": "c1", "pip": 1, "to": "tailings_burrowers", "via": [[10, 200]]},
 		{"id": "c2", "pip": 2, "to": "adit_drill_crews", "via": [[20, 210]]},
-		{"id": "c3", "pip": 3, "to": "winze_lamps", "via": [[-20, 210]]},
+		{"id": "c3", "pip": 3, "to": "undercut_lamps", "via": [[-20, 210]]},
 	]
 	errs = ParkSchema.validate(ok_cables, ctx3)
 	t.check("control: 3 valid command cables pass with synthetic gate_packs=3", errs.is_empty(), ParkSchema.describe(errs))
