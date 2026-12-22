@@ -843,7 +843,8 @@ func _step_veil_wait(delta: float) -> void:
 	_veil_wait -= delta
 	# "World reclaimed" is the last beat of a win: it follows the trophy and the new crew member.
 	if _state == "victory" and game.flow.win_still_telling():
-		_veil_wait = maxf(_veil_wait, delta)
+		# Held just short of due, so it comes on the first frame after the telling ends.
+		_veil_wait = maxf(_veil_wait, 0.001)
 		return
 	if _veil_wait <= 0.0 or game.flow.victory_veil <= 0.0 or _state != "victory":
 		_veil_wait = 0.0
