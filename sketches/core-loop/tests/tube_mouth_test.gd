@@ -7,7 +7,9 @@ extends SceneTree
 # - every ball finds the mouth, whichever way the stick is held
 # - a ball that lets the walls do the work is never brought to a stop
 # - each wall ends inside the opening, so none hands its ball to the flat of the rim
-# Plant: with the walls ending at the rim's edge, balls stick between wall and rim.
+# - at 60, 90 and 120 ticks a second a ball from anywhere in front, from 5 to 60 m/s, comes in
+# Plants: with the walls ending at the rim's edge, balls stick between wall and rim. With a west wall that
+# starts nearer and leans over, slow and fast balls rest between it and the apron's slope.
 
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -21,12 +23,16 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
 
 const FROM_Z := -340.0
-const LANES := [-27.0, -23.0, -19.0, -15.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0]
+const LANES := [-30.0, -29.0, -27.0, -25.0, -23.0, -19.0, -15.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0]
 const SPEEDS := [14.0, 24.0, 34.0]
 const STICKS := [Vector2(0, 1), Vector2(-0.7, 0.7), Vector2(0.7, 0.7)]
 const IN_S := 10.0
 const ROLLING := 7.0
-const AT_THE_RIM := {"mouth_wing_east": {"from": [11, -383], "grip": -1}, "mouth_wing_west": {"from": [-26, -326], "grip": -1}}
+const WIDE_SPEEDS := [5.0, 14.0, 34.0, 60.0]
+const RATES := [60, 90, 120]
+const NEAR_WALL := {"from": [-23, -326], "heading_deg": 0, "radius": 60, "turn_deg": 32, "lead": [20, 8], "lean": 1.5, "end_share": 0.3}
+const AT_THE_RIM := {"mouth_wing_east": {"from": [11, -383], "lean": 1, "end_share": 0.3, "grip": -1},
+	"mouth_wing_west": {"from": [-26, -326], "heading_deg": 0, "radius": 60, "turn_deg": 32, "lead": [20, 8], "lean": 1.5, "end_share": 0.3, "grip": -1}}
 
 var t := T.new()
 var world: Node3D
@@ -45,19 +51,28 @@ func _run() -> void:
 	terrain = Terrain.new({"DEFS": Parks.DEFS.filter(func(d): return d["map"] == "park_sinkhole")})
 	terrain.build(world)
 	terrain.use(1)
-	var rides := await _arrive({}, SPEEDS)
+	var rides := await _arrive({}, SPEEDS, LANES)
 	var out := rides.filter(func(r): return r.in_s < 0.0)
 	t.check("every ball finds the mouth", out.is_empty(), str(out))
 	var ahead := rides.filter(func(r): return r.stick == Vector2(0, 1) and r.slowest < ROLLING)
 	t.check("no ball that just rolls ahead is stopped by a wall", ahead.is_empty(), str(ahead))
-	var old := await _arrive(AT_THE_RIM, [24.0])
+	var usual := Engine.physics_ticks_per_second
+	for rate: int in RATES:
+		Engine.physics_ticks_per_second = rate
+		var wide := await _arrive({}, WIDE_SPEEDS, range(-30, 31, 5))
+		var lost := wide.filter(func(r): return r.in_s < 0.0)
+		t.check("at %d a second a ball from anywhere in front comes in" % rate, wide.size() == 156 and lost.is_empty(), str(lost))
+	Engine.physics_ticks_per_second = usual
+	var held := await _arrive({"mouth_wing_west": NEAR_WALL}, WIDE_SPEEDS, [-30.0])
+	t.check("plant: a wall that starts near and leans over traps balls", held.any(func(r): return r.in_s < 0.0 and r.slowest < 0.5), "none rested")
+	var old := await _arrive(AT_THE_RIM, [24.0], LANES)
 	t.check("plant: walls that end at the rim stop a ball", old.any(func(r): return r.in_s < 0.0), "all came in")
 	t.check("plant: and slow one that just rolls ahead", old.any(func(r): return r.stick == Vector2(0, 1) and r.slowest < ROLLING))
 	quit(t.verdict())
 
 
 # Sends one ball down every lane; `change` holds the fields to change per wall row.
-func _arrive(change: Dictionary, speeds: Array) -> Array:
+func _arrive(change: Dictionary, speeds: Array, lanes: Array) -> Array:
 	var rows: Array = terrain.map().contraptions
 	var kept := rows.duplicate(true)
 	for row in rows:
@@ -66,14 +81,14 @@ func _arrive(change: Dictionary, speeds: Array) -> Array:
 	world.add_child(rig)
 	rig.setup(terrain.map(), terrain.ground_callable(1), 14.0, 26.0)
 	var tube = rig.tubes[0]["tube"]
-	if change.is_empty():
+	if change.is_empty() and lanes == LANES:
 		_ends(rows, tube.course)
 	await physics_frame
 	var rides := []
 	for stick: Vector2 in STICKS:
 		for speed: float in speeds:
-			for x: float in LANES:
-				rides.append(_ball(x, speed, stick, rides))
+			for x: float in lanes:
+				rides.append(_ball(x, speed, stick))
 	var hz := Engine.physics_ticks_per_second
 	for k in int(IN_S * hz):
 		await physics_frame
@@ -99,7 +114,7 @@ func _arrive(change: Dictionary, speeds: Array) -> Array:
 	return rides
 
 
-func _ball(x: float, speed: float, stick: Vector2, others: Array) -> Dictionary:
+func _ball(x: float, speed: float, stick: Vector2) -> Dictionary:
 	var events := Events.new()
 	world.add_child(events)
 	var ball := Player.new()
@@ -111,8 +126,7 @@ func _ball(x: float, speed: float, stick: Vector2, others: Array) -> Dictionary:
 	ball.drive_basis = Basis(Vector3.UP, PI)
 	ball.set_process(false)
 	ball.reset_to(at, Vector3(0, 0, speed))
-	for other in others:
-		ball.body().add_collision_exception_with(other.ball.body())
+	ball.body().collision_layer = 0
 	return {"ball": ball, "events": events, "x": x, "speed": speed, "stick": stick, "in_s": -1.0, "slowest": INF, "where": Vector3.ZERO}
 
 

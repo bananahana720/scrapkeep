@@ -43,6 +43,10 @@ const ROOF_SIDE_M := 5.0
 const FOOT_AHEAD_M := 6.0
 const APRON_SPAN := 32
 const APRON_FLANK_M := 11.0
+# Beside the opening the apron keeps rising outward for APRON_CATCH_M, up to the walls that stand there,
+# so all of it leans toward the middle and no ball can come to rest between wall and slope.
+const APRON_CATCH_M := 6.0
+const APRON_CATCH_RISE := 0.8
 const APRON_SINK := 0.3
 # Running water starts a resting ball moving. Friction alone only spins it on the spot.
 const PUSH := 16.0
@@ -268,14 +272,15 @@ class Course extends RefCounted:
 		var middle := start + first.z * ahead
 		return back_y(crest(s), float(ground.call(middle.x + side.x, middle.z + side.z)), u)
 
-	# The shaped ground in front of the mouth, `x` to the side: the rim's own curve, then a flank
-	# down to the open ground. `up` runs from 0 out on the ground to 1 at the rim.
+	# The shaped ground in front of the mouth, `x` to the side: the rim's own curve, rising on past its
+	# edge, then a flank down to the open ground. `up` runs from 0 out on the ground to 1 at the rim.
 	func apron(x: float, ground: float, up: float) -> float:
 		var middle := start.y + mouth.y - bore.y
 		var edge := mouth.x - 1.0
 		var shape := middle - mouth.y * sqrt(1.0 - pow(minf(x, edge) / mouth.x, 2.0))
 		if x > edge:
-			shape = lerpf(shape, ground, smoothstep(0.0, 1.0, (x - edge) / APRON_FLANK_M))
+			shape = lerpf(shape + minf(x - edge, APRON_CATCH_M) * APRON_CATCH_RISE, ground,
+				smoothstep(APRON_CATCH_M, APRON_FLANK_M, x - edge))
 		return lerpf(ground, shape, smoothstep(0.0, 1.0, up))
 
 	# The rectangle on the map that holds all of the rock.

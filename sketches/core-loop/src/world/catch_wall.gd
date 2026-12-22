@@ -43,14 +43,21 @@ func build(spec: Dictionary, ground: Callable) -> void:
 		var ease := smoothstep(0.0, 1.0, (length - s) / taper) if taper > 0.01 else 1.0
 		var wide := radius + lead.y * (1.0 - smoothstep(0.0, 1.0, s / lead.x))
 		var row := _outline(spec, middle, away, wide, lerpf(maxf(float(spec.get("end_share", 0.0)), 0.02), 1.0, ease), ground)
-		if not last.is_empty():
+		if last.is_empty():
+			rock.join(_shut(row), row, Vector2(-BACK_M, 0.0), turn > 0.0, false)
+		else:
 			rock.join(last, row, Vector2(s - length / steps, s), turn > 0.0, false)
 		last = row
-	var shut := last.duplicate()
-	shut.fill((last[1] + last[-1]) * 0.5)
-	rock.join(last, shut, Vector2(length, length + BACK_M), turn > 0.0, false)
+	rock.join(last, _shut(last), Vector2(length, length + BACK_M), turn > 0.0, false)
 	add_child(rock.body(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, float(spec.get("grip", -1.0))))
 	add_child(SweptRock.view("Face", [rock.arrays()]))
+
+
+# An end is closed toward the middle of its foot: the wall is a shell and a ball could roll into it.
+static func _shut(row: PackedVector3Array) -> PackedVector3Array:
+	var out := row.duplicate()
+	out.fill((row[1] + row[-1]) * 0.5)
+	return out
 
 
 static func _outline(spec: Dictionary, middle: Vector3, away: Vector3, radius: float, ease: float, ground: Callable) -> PackedVector3Array:
