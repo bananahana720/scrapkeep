@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { explain, parseSamples, standstills, threadLook } from "./lib/standstill.mjs";
+import {
+  explain,
+  firstStartVerdict,
+  parseSamples,
+  standstills,
+  threadLook,
+} from "./lib/standstill.mjs";
 
 test("only gaps longer than the limit are standstills", () => {
   assert.deepEqual(standstills([0, 300, 601, 700], 300), [{ from: 300, to: 601 }]);
@@ -66,4 +72,45 @@ test("a game name with spaces and brackets does not shift the thread's fields", 
     }),
     null,
   );
+});
+
+const run = (over = {}) => ({
+  changes: [900, 1500, 2400, 3300],
+  phases: [
+    { name: "title", at: 0 },
+    { name: "pilot", at: 1400 },
+    { name: "change", at: 3000 },
+  ],
+  goal: "change",
+  errors: 0,
+  machines: [
+    { load: 4, freeGb: 30 },
+    { load: 5, freeGb: 30 },
+  ],
+  threads: 32,
+  ...over,
+});
+
+test("a first start passes only when no picture stands longer than a second", () => {
+  assert.equal(firstStartVerdict(run()).verdict, "PASS");
+  const slow = firstStartVerdict(run({ changes: [900, 1500, 2501, 3300] }));
+  assert.equal(slow.verdict, "FAIL");
+  assert.deepEqual(slow.reasons, ["pilot: picture stood still 1001 ms at 1500 ms"]);
+});
+
+test("a run that never arrives, logs errors or shows nothing is no pass", () => {
+  for (const over of [{ goal: "retry" }, { errors: 1 }, { changes: [] }, { changes: [5001] }])
+    assert.equal(firstStartVerdict(run(over)).verdict, "FAIL");
+});
+
+test("a full machine excuses a slow run but still accepts a fast one", () => {
+  const changes = [900, 1500, 3300];
+  for (const full of [
+    { load: 33, freeGb: 30 },
+    { load: 4, freeGb: 11 },
+  ]) {
+    const machines = [{ load: 4, freeGb: 30 }, full];
+    assert.equal(firstStartVerdict(run({ changes, machines })).verdict, "NOT MEASURABLE NOW");
+    assert.equal(firstStartVerdict(run({ machines })).verdict, "PASS");
+  }
 });
