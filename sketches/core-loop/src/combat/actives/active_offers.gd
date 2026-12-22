@@ -59,5 +59,5 @@ static func gate_record(id: String, row: Dictionary) -> Dictionary:
 	}
 
 
-static func price(row: Dictionary, parts_held: int) -> int:
-	return Fabricators.off_shelf_price(int(ItemGen.RARITY[rarity_of(row)]["tier"]), parts_held)
+static func price(row: Dictionary, stage: int) -> int:
+	return Fabricators.off_shelf_price(int(ItemGen.RARITY[rarity_of(row)]["tier"]), stage)

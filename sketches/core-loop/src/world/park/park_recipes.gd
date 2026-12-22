@@ -110,6 +110,8 @@ const ROWS := {
 }
 
 const DRAPED := ["lava_channel", "lava_wash", "lava_wash_short", "gallery_wash", "drift_wash"]
+# The channel's cooling lava marks the line, so its painted road edge stays off.
+const SHELLS_LEFT_OUT := ["lava_channel_detail2"]
 
 const ELEMENT_FACTS := {
 	"half_pipe": "ride_chute", "flow_line": "ride_chute", "tunnel": "ride_chute",
@@ -195,8 +197,10 @@ static func ride_frame(row: Dictionary) -> Dictionary:
 
 
 static func paths(recipe: String, budget: String) -> Dictionary:
-	var out := {"base": GLB_DIR + recipe + ".glb",
-		"shells": [GLB_DIR + recipe + "_detail1.glb", GLB_DIR + recipe + "_detail2.glb"]}
+	var out := {"base": GLB_DIR + recipe + ".glb", "shells": []}
+	for shell in [recipe + "_detail1", recipe + "_detail2"]:
+		if not SHELLS_LEFT_OUT.has(shell):
+			out["shells"].append(GLB_DIR + shell + ".glb")
 	if budget == "hero_landmark":
 		out["mid"] = GLB_DIR + recipe + "_mid.glb"
 		out["far"] = GLB_DIR + recipe + "_far.glb"

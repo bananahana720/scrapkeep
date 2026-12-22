@@ -36,6 +36,11 @@ const SUMP_RAYS := {
 	177: [Vector3(-113.2404, -95.32761, 124.103), Vector3(-111.472, -99.0, 130.4879)],
 }
 
+# From the drop-in to the first big drop in both parks.
+const APPROACH_M := 420
+# A thin rail may cross the view for a quarter of a second at cruise speed.
+const RAIL_BLINK_M := 5
+
 var t := T.new("dig_gallery_test")
 
 
@@ -204,13 +209,42 @@ func _check_space(id: String, room: Node3D, ground: Callable, map: ParkMap) -> v
 				covered += 1
 	t.check(id + " both banks and distant chambers have jump clearance", low.is_empty(), str(low.slice(0, 4)))
 	t.check(id + " the vault spans at least four fifths of the park", covered >= 353, str(covered))
-	var misses := 0
-	for s in 253:
-		var point := map.spawn + Vector2(map.heading.x, map.heading.z) * s
+	var approach := _approach(map)
+	var hidden := _longest_hidden(approach, ground, map.landmark, cliff)
+	t.check(id + " the approach keeps the shaft in sight", hidden <= RAIL_BLINK_M, "%d m" % hidden)
+	var halfway := approach.sample_baked(APPROACH_M * .5)
+	var wall := BoxMesh.new()
+	wall.size = Vector3(30, 200, 30)
+	var plug := TriangleMesh.new()
+	var ahead := (Vector2(map.landmark.x, map.landmark.z) - halfway).normalized() * 40.0
+	plug.create_from_faces(Transform3D(Basis.IDENTITY, Vector3(halfway.x + ahead.x, map.landmark.y - 100.0, halfway.y + ahead.y)) * wall.get_faces())
+	t.check(id + " planted: a rock beside the approach hides the shaft", _longest_hidden(approach, ground, map.landmark, plug) > RAIL_BLINK_M)
+
+
+static func _approach(map: ParkMap) -> Curve2D:
+	# The main line a ball follows from the drop-in, straight from place to place.
+	var places := {}
+	for row: Dictionary in map.park.park_rows:
+		places[row.id] = Vector2(row.at[0], row.at[1])
+	var line := Curve2D.new()
+	line.add_point(map.spawn)
+	for route: Dictionary in map.park.routes:
+		if route.id == "main":
+			for stop: String in route.via:
+				if places.has(stop):
+					line.add_point(places[stop])
+	return line
+
+
+static func _longest_hidden(line: Curve2D, ground: Callable, sight: Vector3, rock: TriangleMesh) -> int:
+	var longest := 0
+	var run := 0
+	for s in APPROACH_M:
+		var point := line.sample_baked(s)
 		var eye: Vector3 = ground.call(point.x, point.y, 2.0)
-		if not cliff.intersect_segment(eye, map.landmark).is_empty():
-			misses += 1
-	t.check(id + " the approach keeps the shaft in sight", misses == 0, str(misses))
+		run = 0 if rock.intersect_segment(eye, sight).is_empty() else run + 1
+		longest = maxi(longest, run)
+	return longest
 
 
 func _check_tram(id: String, room: Node3D, fx: Node, ground: Callable) -> void:

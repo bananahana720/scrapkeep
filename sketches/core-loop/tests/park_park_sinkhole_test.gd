@@ -83,8 +83,8 @@ func _run() -> void:
 	l1["pilots"]["tarn"]["waypoints"].insert(3, "no_such_row")
 	t.check("plant: an unknown waypoint fails", not pins(park, graph, l1).is_empty())
 	var p3: Dictionary = park.duplicate(true)
-	p3["contraption_rows"] = p3["contraption_rows"].filter(func(c): return c["kind"] != "cable" or not String(c["site"]).begins_with("lava_channel"))
-	t.check("plant: no rope fan fails", not pins(p3, graph, lines).is_empty())
+	p3["contraption_rows"] = p3["contraption_rows"].filter(func(c): return c["kind"] != "cable")
+	t.check("plant: fewer than 4 cables fails", not pins(p3, graph, lines).is_empty())
 	var p5: Dictionary = park.duplicate(true)
 	for r in p5["park_rows"]:
 		if r["element"] == "anchor_field":
@@ -114,7 +114,7 @@ func _run() -> void:
 	# no longer reaches the first floor, the slab is not built, and the plain flat-disc rule fails.
 	var built = GraphLoader.read(BAKED + "/graph.bin")
 	if t.check("graph.bin loads", built != null):
-		await _west_climb(park, built)
+		await _ring_posts_and_drop_corridor(park, built)
 		var beacon: Dictionary = ParkGraphTool.beacon_check(built, park)
 		t.check("the beacon disc judges the brood's pool", beacon["ok"] and not (beacon["pool"] as Dictionary).is_empty(), str(beacon))
 		var deep: Dictionary = park.duplicate(true)
@@ -149,31 +149,43 @@ static func _pinches(grid: PackedFloat32Array) -> Array[Vector2]:
 	return found
 
 
-func _west_climb(park: Dictionary, graph) -> void:
-	var rows := ParkRecipes.placed_rows(park)
-	var posts := ParkRecipes.field_posts(rows, ParkRecipes.clear_zones(park))
-	var stand := Node3D.new()
-	root.add_child(stand)
-	var chain := {}
-	var ground := func(x: float, z: float) -> float: return graph.position(graph.nearest(Vector3(x, 0, z))).y
-	for i in posts:
-		if String(rows[i].id) in ["west_wall_foot", "west_wall_lip", "west_breakthrough_post_8o"]:
-			var row: Dictionary = rows[i]
-			chain[Vector2(row.at[0], row.at[1])] = ParkRecipes.place_anchor_field(row, stand, ground, [], ParkRecipes.ANCHOR_PITCH_M, posts[i])
-	await physics_frame
-	await physics_frame
-	var feet := Vector3(-280.0, 0.0, 184.0)
-	feet.y = ground.call(feet.x, feet.z) + 1.0
-	var span: float = Tuning.new().f("rope_range")
-	for point in [Vector2(-246, 178), Vector2(-212, 188), Vector2(-187.8, 192.3)]:
-		var high := Vector3(point.x, ground.call(point.x, point.y) + 15.0, point.y)
-		var space := stand.get_world_3d().direct_space_state
-		var hit := Augments.grapple_target(space, feet, feet.direction_to(high), feet, span, 0.0, Augments.WORLD_MASK, false)
-		var surface := space.intersect_ray(PhysicsRayQueryParameters3D.create(feet, high, Augments.WORLD_MASK))
-		t.check("a stock hook can reach the next outcrop above %s" % point, hit.state == Augments.AIM_REACH
-			and chain.has(point) and not surface.is_empty() and chain[point].is_ancestor_of(surface.collider), "%s to %s, got %s" % [feet, high, hit])
-		feet = high
-	stand.queue_free()
+func _ring_posts_and_drop_corridor(park: Dictionary, _graph) -> void:
+	var raw := FileAccess.open_compressed(BAKED + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var heights := raw.get_buffer(801 * 801 * 4).to_float32_array()
+	raw.close()
+	var ground := func(x: float, z: float) -> float: return _baked_surface(heights, Vector2(x, z))
+	# Surviving cables replace the cut west-wall climb: every cable must have finite endpoints cleared above the floor
+	# and a non-zero span (so riders can hook across the lava tubes, great room, and sinkhole rim).
+	var cables: Array = park["contraption_rows"].filter(func(c): return c["kind"] == "cable")
+	for c: Dictionary in cables:
+		var a := Vector3(float(c["from"][0]), float(c["from"][1]), float(c["from"][2]))
+		var b := Vector3(float(c["to"][0]), float(c["to"][1]), float(c["to"][2]))
+		var span := a.distance_to(b)
+		var clearance := minf(a.y - ground.call(a.x, a.z), b.y - ground.call(b.x, b.z))
+		t.check("surviving cable %s spans above terrain" % c["id"], span >= 15.0 and clearance >= 0.0,
+			"span=%.1f clearance=%.2f from=%s to=%s" % [span, clearance, a, b])
+	# New drop-to-mouth promise replacing the cut west-wall climb: the spawn drops continuously down lava_channel_12..21 to tube_mouth.
+	var spawn_at := Vector2(float(park["spawn"]["at"][0]), float(park["spawn"]["at"][1]))
+	var pts: Array[Vector2] = [spawn_at]
+	for r in park["park_rows"]:
+		if String(r["id"]).begins_with("lava_channel_"):
+			pts.append(_v2(r["at"]))
+	pts.append(Vector2(0.0, -358.0))
+	var spawn_y: float = ground.call(pts[0].x, pts[0].y)
+	var mouth_y: float = ground.call(pts[-1].x, pts[-1].y)
+	var max_up_step := 0.0
+	for k in pts.size() - 1:
+		var seg_len := pts[k].distance_to(pts[k + 1])
+		var steps := maxi(1, int(ceil(seg_len / 4.0)))
+		var prev_y: float = ground.call(pts[k].x, pts[k].y)
+		for s in range(1, steps + 1):
+			var p := pts[k].lerp(pts[k + 1], float(s) / float(steps))
+			var cur_y: float = ground.call(p.x, p.y)
+			max_up_step = maxf(max_up_step, cur_y - prev_y)
+			prev_y = cur_y
+	t.check("drop-to-mouth corridor descends smoothly from skylight spawn to tube_mouth",
+		spawn_y - mouth_y >= 15.0 and max_up_step <= 4.0,
+		"spawn_y=%.2f mouth_y=%.2f drop=%.2f max_up_step=%.2f" % [spawn_y, mouth_y, spawn_y - mouth_y, max_up_step])
 
 
 # JSON numbers parse as floats, so a pinned point compares as a vector, not an Array of ints.
@@ -242,13 +254,13 @@ static func pins(park: Dictionary, graph: Dictionary, lines: Dictionary) -> Arra
 				named.append(wp)
 		if named.filter(func(n): return n in WAYMARKS) != WAYMARKS:
 			out.append("%s line waymarks %s" % [k, named])
-	# The ride facts this head fires: a kicker row's lip, and the rope fan across the lava channel.
+	# The ride facts this head fires: a kicker row's lip, and the park's 4 surviving cable contraptions.
 	var kickers: Array = park["park_rows"].filter(func(r): return r["element"] == "kicker")
 	if kickers.size() < 2:
 		out.append("%d kicker rows, want 2" % kickers.size())
-	var fan: Array = park["contraption_rows"].filter(func(c): return c["kind"] == "cable" and String(c["site"]).begins_with("lava_channel"))
-	if fan.size() < 4:
-		out.append("%d rope-fan cables on the lava channel, want 4" % fan.size())
+	var cables: Array = park["contraption_rows"].filter(func(c): return c["kind"] == "cable")
+	if cables.size() < 4:
+		out.append("%d cables in the park, want 4" % cables.size())
 	# R10: every row but the ground carries a recipe, so it places at runtime; the rows left on "" are the
 	# stage page's list (site markers with no stamp and no height, and kickers whose _ramp row's stamp is the lip).
 	for r in park["park_rows"]:

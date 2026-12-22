@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Natural := preload("res://src/world/events/natural.gd")
 const Director := preload("res://src/world/event_director.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
@@ -235,6 +236,9 @@ func _water_lifecycle() -> void:
 	var handler = fixture[1]
 	handler.prepare_water_views()
 	var previews: Array = handler.get_children()
+	for preview in previews:
+		if preview is Natural.WaterView:
+			t.check("runoff can dress the first water draw", preview.geometry.has("yaw") and preview.geometry.has("half") and preview.geometry.has("at"))
 	t.check("preparing flood visuals leaves the basin dry", not w.terrain.flood.in_basin(Vector3.ZERO) and handler.active.is_empty())
 	for i in 53:
 		w.events.advance(0.1, FAR, Vector3.ZERO, {"clock_tier": 1, "grounded": true})

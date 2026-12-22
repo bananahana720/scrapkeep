@@ -525,26 +525,38 @@ func _check_long_stamped(kit: Dictionary) -> void:
 		return dc.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(dc, inst, "upper_slot"))
 	_t.check("planted: a 2.5 m prop inside upper_slot, beyond the mid tier, fails keepout alone", not tall_slot.is_empty())
 
-	# The boundary: sinkhole's south_flats is exactly 60 m on its short axis, so it still blocks.
-	var flats := _park_row(smap, "south_flats")
-	_t.check("sinkhole south_flats is a long half_pipe exactly STAMP_NARROW_M wide in the context", not flats.is_empty() and flats["element"] == "half_pipe" \
-		and absf(float(flats["size"][2])) == ParkProps.STAMP_NARROW_M and float(flats["size"][0]) > ParkProps.ParkSites.STAMP_KEEP_M \
-		and plain.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "south_flats"))
-	var in_flats := _first_low(["keepout"], _row_grid(flats, 6, 4), kit, plain, sground, 2.5, func(inst: Dictionary) -> bool:
-		return plain.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(plain, inst, "south_flats"))
-	_t.check("planted: a 2.5 m prop inside south_flats, past the mid tier, fails keepout alone", not in_flats.is_empty())
+	# The boundary: a copy of dam's long flow_line upper_slot widened to exactly STAMP_NARROW_M (60 m) still blocks.
+	var wide_slot: Dictionary = slot.duplicate(true)
+	wide_slot["id"] = "upper_slot_60"
+	wide_slot["size"][2] = ParkProps.STAMP_NARROW_M
+	var dmap_copy := ParkMap.new()
+	dmap_copy.park = dmap.park.duplicate(false)
+	dmap_copy.park["park_rows"] = (dmap.park["park_rows"] as Array).duplicate()
+	dmap_copy.park["park_rows"].append(wide_slot)
+	dmap_copy.play_rect = dmap.play_rect
+	dmap_copy.spawn = dmap.spawn
+	dmap_copy.landmark = dmap.landmark
+	var d60 := ParkProps.context(dmap_copy, dground, dam["stage"])
+	_t.check("planted boundary: a long flow_line exactly STAMP_NARROW_M wide stays indexed in the context",
+		d60.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "upper_slot_60"))
+	var in_60 := _first_low(["keepout"], _row_grid(wide_slot, 6, 4), kit, d60, dground, 2.5, func(inst: Dictionary) -> bool:
+		return d60.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(d60, inst, "upper_slot_60"))
+	_t.check("planted: a 2.5 m prop inside a STAMP_NARROW_M-wide long flow_line, past the mid tier, fails keepout alone", not in_60.is_empty())
 
-	# A scatter-dressed row (World's ridden scatter rows): sinkhole's 800 m cinder_cone keeps tall and hero props out, lower ones stay
+	# A scatter-dressed row (World's ridden scatter rows): islands' net_bowl keeps tall and hero props out, lower ones stay
 	# under the line tiers.
-	var cone := _park_row(smap, "cinder_cone")
-	_t.check("sinkhole cinder_cone is a scatter-dressed row the context indexes", not cone.is_empty() and String(cone["recipe"]) == ParkProps.ParkRecipes.SCATTER_DRESSED \
-		and plain.scatter_rows.any(func(r: Dictionary) -> bool: return r["id"] == "cinder_cone"))
-	var cgrid := _row_grid(cone, 40, 20)
-	var cone_tall := _first_low(["scatter_row"], cgrid, kit, plain, sground, 5.0)
-	_t.check("planted: a 5 m (tall) prop inside cinder_cone, clear of every other rule, fails scatter_row alone", not cone_tall.is_empty(), "%d candidates" % cgrid.size())
-	if not cone_tall.is_empty():
-		_t.eq("planted: a 2.5 m prop at the same point passes", _rules(_with(cone_tall, "height", 2.5), plain), [])
-		_t.eq("planted: a hero at the same point fails scatter_row alone", _rules(_with(_with(cone_tall, "height", 2.5), "class", ParkProps.HERO), plain), ["scatter_row"])
+	var islw := ParkProps.world_for("park_islands")
+	var islmap = islw["map"]
+	var islc := ParkProps.context(islmap, islw["ground"], islw["stage"])
+	var net := _park_row(islmap, "net_bowl")
+	_t.check("islands net_bowl is a scatter-dressed row the context indexes", not net.is_empty() and String(net["recipe"]) == ParkProps.ParkRecipes.SCATTER_DRESSED \
+		and islc.scatter_rows.any(func(r: Dictionary) -> bool: return r["id"] == "net_bowl"))
+	var ngrid := _row_grid(net, 24, 16)
+	var net_tall := _first_low(["scatter_row"], ngrid, kit, islc, islw["ground"], 5.0)
+	_t.check("planted: a 5 m (tall) prop inside net_bowl, clear of every other rule, fails scatter_row alone", not net_tall.is_empty(), "%d candidates" % ngrid.size())
+	if not net_tall.is_empty():
+		_t.eq("planted: a 2.5 m prop at the same point passes", _rules(_with(net_tall, "height", 2.5), islc), [])
+		_t.eq("planted: a hero at the same point fails scatter_row alone", _rules(_with(_with(net_tall, "height", 2.5), "class", ParkProps.HERO), islc), ["scatter_row"])
 
 	# A wide long stamp is landform: pit's 900 by 900 m bowl admits mid and tall props that clear the lines.
 	var pit := ParkProps.world_for("park_pit")
