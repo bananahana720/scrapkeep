@@ -32,12 +32,16 @@ func frame(subject: Node3D, home: Vector3, toward: Vector3, extent: Vector2, bor
 	custom_minimum_size = extent
 	size = extent
 	var holder := SubViewportContainer.new()
+	holder.size = extent
 	holder.stretch = true
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
 	var view := SubViewport.new()
 	view.name = "InsetView"
 	view.size = Vector2i(extent)
+	# The holder entered the tree before this child. Request a draw even
+	# while the panel is transparent and nobody samples the texture yet.
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var screen := get_viewport()
 	view.world_3d = screen.find_world_3d()
 	view.msaa_3d = screen.msaa_3d
