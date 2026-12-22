@@ -54,7 +54,7 @@ void fragment() {
 	float wrap = clamp((dot(n, sun_way) + 0.35) / 1.35, 0.0, 1.0);
 	float glow = pow(max(dot(toward, sun_way), 0.0), 5.0) * pow(1.0 - max(dot(n, -toward), 0.0), 2.0);
 	vec3 c = cloud_light(sun_colour * sun_energy, sky_colour * sky_energy * (0.45 + 0.65 * here.w),
-			(0.62 * wrap + 0.35 * glow) * lit + 0.10 * here.w);
+			(0.72 * wrap + 0.40 * glow) * lit + 0.10 * here.w);
 	vec3 through = air_through(CAMERA_POSITION_WORLD, place);
 	ALBEDO = under_park_fog(c * through + air_light(toward) * (1.0 - through), toward, distance(CAMERA_POSITION_WORLD, place));
 	float through_m = behind_m(SCREEN_UV, (VIEW_MATRIX * vec4(place, 1.0)).xyz, PROJECTION_MATRIX, INV_PROJECTION_MATRIX) - distance(CAMERA_POSITION_WORLD, place);

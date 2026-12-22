@@ -50,6 +50,7 @@ def write(park, row, lake, sea):
     if sea:
         add("sea_maps", [FAR / "sea.webp"])
         add("pillar_shader", [shaders / "far_pillar.gdshader"], True)
+        add("pine_shader", [shaders / "far_pine.gdshader"], True)
         add("pillars", [PILLARS / f"{kind}_{level}.glb" for kind in far_stand.KINDS for level in range(3)])
         add("pillar_solids", [PILLARS / f"{kind}.webp" for kind in far_stand.KINDS])
         parts["stand"] = "PackedFloat32Array(" + ", ".join(f"{v:.6g}" for v in far_stand.stand(park, far_stand.PARKS[park]).ravel()) + ")"
@@ -78,7 +79,7 @@ def registry():
             row["provenance"] = skies[p.name.split("_")[0]]
         elif p.parent == PILLARS:
             row["provenance"] = {"source": "Original granite carved out of a solid block along its joints and beds in tools/far_pillar.py",
-                                 "recipe": "python tools/far_pillar.py: " + ("one of three levels of detail." if glb else "distances to the surface, 256 layers of height in one grey picture.")}
+                                 "recipe": "python tools/far_pillar.py: " + ("stone and cliff pines, one of three levels of detail." if glb else "distances to the surface, 256 layers of height in one grey picture.")}
         elif p.stem == "sea":
             row["provenance"] = {"source": "Original cloud tops made of domes upon domes in tools/far_sea.py",
                                  "recipe": "python tools/far_sea.py: slope east, slope south, height and open sky, four grey tiles."}

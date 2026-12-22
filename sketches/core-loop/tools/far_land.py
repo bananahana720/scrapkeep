@@ -799,11 +799,14 @@ def write_glb(path, meshes):
         access.append({"bufferView": len(views) - 1, "componentType": 5125 if target == 34963 else 5126, "count": data.size if kind == "SCALAR" else len(data), "type": kind, **more})
         blob += data.tobytes()
         return len(access) - 1
-    for name, (pos, nor, tri) in meshes.items():
+    for name, (pos, nor, tri, *more) in meshes.items():
         p = add(pos, "VEC3", 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist())
         q = add(nor, "VEC3", 34962)
+        given = {"POSITION": p, "NORMAL": q}
+        if more:
+            given["TEXCOORD_0"] = add(more[0], "VEC2", 34962)
         i = add(tri.ravel(), "SCALAR", 34963)
-        out.append({"name": name, "primitives": [{"attributes": {"POSITION": p, "NORMAL": q}, "indices": i, "material": 0}]})
+        out.append({"name": name, "primitives": [{"attributes": given, "indices": i, "material": 0}]})
         nodes.append({"name": name, "mesh": len(out) - 1})
     head = json.dumps({"asset": {"version": "2.0", "generator": "far_land.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}],
                        "nodes": nodes, "meshes": out, "materials": [{"name": "FarLand"}], "bufferViews": views, "accessors": access,

@@ -9,8 +9,13 @@ const float SEA_TILE = 4096.0;
 const float SEA_HIGH = 340.0;
 const float SEA_PIXELS = 1024.0;
 
-// Near the parks the sea lies calm: the same heads at a quarter of their size, from 24 m under its level to 21 m over it.
+// Near the parks the sea lies calm: the same heads at under half their size, from 22 m under its level to 22 m over it.
 const vec2 SEA_CALM = vec2(950.0, 3400.0);
+const float SEA_CALM_M = 22.0;
+// Cloud drifts against the pillars and climbs their windward side. far_land.gd draws where, over this many metres.
+uniform sampler2D sea_banks : filter_linear, repeat_disable, hint_default_black;
+const float SEA_BANKS_M = 5200.0;
+const float SEA_BANK_HIGH = 26.0;
 
 // How wide a cell of the sheet is out there. far_land.gd cuts it so.
 float sea_cell(vec2 at) {
@@ -37,12 +42,23 @@ vec4 sea_at(vec2 at, float t, float metres) {
 	float wild = smoothstep(SEA_CALM.x, SEA_CALM.y, length(at));
 	vec4 c = vec4(0.0);
 	if (wild < 1.0) {
-		vec4 calm = sea_rolling(at * 4.0, t, metres * 4.0);
+		vec4 calm = sea_rolling(at * 2.6, t, metres * 2.6);
 		float over = clamp((calm.z + 20.0) / 150.0, -1.0, 1.0);
-		c += vec4(calm.xy * 0.62, 22.0 * over * (1.5 - 0.5 * over * over) , calm.w) * (1.0 - wild);
+		c += vec4(calm.xy * 0.62, SEA_CALM_M * over * (1.5 - 0.5 * over * over), calm.w) * (1.0 - wild);
 	}
 	if (wild > 0.0) {
 		c += sea_rolling(at, t, metres) * wild;
+	}
+	vec2 spot = at / SEA_BANKS_M + 0.5;
+	float bank = SEA_BANK_HIGH * textureLod(sea_banks, spot, 0.0).r;
+	if (bank > 0.0) {
+		const float STEP = 24.0;
+		vec2 rise = SEA_BANK_HIGH / STEP * vec2(textureLod(sea_banks, spot + vec2(STEP, 0.0) / SEA_BANKS_M, 0.0).r,
+				textureLod(sea_banks, spot + vec2(0.0, STEP) / SEA_BANKS_M, 0.0).r) - bank / STEP;
+		c.xy -= 0.5 * rise / sqrt(1.0 + dot(rise, rise));
+		c.xy *= min(1.0, 0.49 / max(length(c.xy), 0.001));
+		// By the parks it never climbs over the calm's own top.
+		c.z = mix(min(c.z + bank, max(c.z, SEA_CALM_M)), c.z + bank, smoothstep(900.0, 1200.0, length(at)));
 	}
 	return c;
 }

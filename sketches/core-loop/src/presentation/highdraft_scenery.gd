@@ -1037,8 +1037,8 @@ static func _keepouts(map) -> Array:
 const VALLEY := {
 	"sky_island": {
 		"skyline": {
-			"sunlight": Color("fff8e5"), "shadow": Color("789ac6"),
-			# Cloud washing off each deck's edges: the lip, how far to the side, how far down.
+			"sunlight": Color("fff8e5"), "shadow": Color("789ac6"), "pools": false,
+			# Wind washing over each deck\'s edges: the lip, how far to the side, how far down.
 			"shelves": [
 				[Vector3(-60, 98, -640), -52, 26], [Vector3(60, 98, -640), 55, 26],
 				[Vector3(-70, 78, -430), -65, 24], [Vector3(70, 78, -430), 62, 22],
@@ -1058,14 +1058,6 @@ const VALLEY := {
 				[Vector3(278, 84, 232), 1.46, Vector4(136, 69, 3.5, 0.11)],
 				[Vector3(0, 49, 712), 1.27, Vector4(131, 49, 2.1, 0.084)],
 			],
-			# Low pools of mist beside the gaps. Each row gives the centre, width, height and peak opacity.
-			"banks": [
-				[Vector3(-118, 44, -560), 66, 17, 0.93], [Vector3(122, 42, -540), 62, 17, 0.93],
-				[Vector3(-132, 46, -300), 78, 19, 0.92], [Vector3(138, 44, -260), 74, 17, 0.93],
-				[Vector3(-128, 40, -165), 70, 14, 0.91], [Vector3(170, 40, -140), 64, 13, 0.94],
-				[Vector3(-205, 42, 230), 82, 18, 0.92], [Vector3(196, 42, 250), 84, 18, 0.92],
-				[Vector3(-300, 38, 330), 96, 21, 0.93], [Vector3(292, 38, 380), 96, 21, 0.93],
-			],
 			"wisps": [
 				[Vector3(26, 112, -594), 23, 1.8, 0.73], [Vector3(-30, 108, -570), 23, 2.1, 0.64],
 				[Vector3(34, 100, -540), 29, 1.6, 0.63], [Vector3(-26, 94, -512), 25, 1.5, 0.71],
@@ -1073,8 +1065,6 @@ const VALLEY := {
 				[Vector3(28, 86, 190), 31, 2.3, 0.70], [Vector3(-34, 78, 250), 22, 2.1, 0.70],
 			],
 			"flight_line": Vector4(0, 100, -606, -0.053),
-			# The far rock and cloud every sky park shares was hung for decks this much higher.
-			"lower_m": 100.0,
 		},
 		"keel_banks": [
 			[Vector3(-21, 35, -20), 48, 13, 0.66], [Vector3(26, 43, 6), 43, 9, 0.72],
@@ -1082,15 +1072,12 @@ const VALLEY := {
 			[Vector3(-39, 123, -41), 76, 17, 0.78], [Vector3(54, 186, 39), 99, 23, 0.86],
 			[Vector3(60, 209, -53), 87, 14, 0.76], [Vector3(-67, 262, -48), 117, 22, 0.84],
 		],
-		"dikes": [[-668.0, -210.0, 90.0, 1.6], [-700.0, 170.0, 96.0, 1.1], [672.0, 40.0, 86.0, 1.7], [700.0, 420.0, 80.0, 1.0]],
 		"tram_ends": [["tramway", 0], ["long_tram", 0], ["roost_line", 0], ["kite_string", 0]],
 		"haul_line": [[625.0, -720.0], [625.0, -480.0], [625.0, -240.0], [625.0, 0.0], [625.0, 240.0], [625.0, 470.0]],
-		"gypsum": {"reach": 840.0, "count": 44, "y": 18.0, "rise": 4.0},
 	},
 	"spire": {
 		"skyline": {
-			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "mist_level": 14.0,
-			"clear_corridor_x": 380.0, "mist_y_shift": -110.0,
+			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "pools": false,
 			"shelves": [
 				# Cloud collars hugging terrace undersides and hiding the sheer south drop-offs.
 				[Vector3(-75, 44, -710), -95, 30], [Vector3(75, 44, -710), 95, 30],

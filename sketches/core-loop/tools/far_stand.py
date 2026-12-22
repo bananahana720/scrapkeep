@@ -13,9 +13,11 @@ KINDS = ["tower", "blade", "table", "needle", "twins", "steps", "stub", "wall"]
 ROAD_M = 300.0
 CLOUD = -34.0  # the calm top of the cloud under the parks
 # from, to, groups, in a group, scale from, to
-ROWS = [(560, 900, 9, (1, 3), 0.62, 0.95), (1050, 1500, 9, (2, 4), 0.85, 1.25), (1800, 2500, 9, (2, 5), 1.15, 1.65),
-        (2900, 3800, 8, (2, 4), 1.6, 2.2), (4500, 6200, 8, (2, 4), 2.3, 3.2)]
+ROWS = [(560, 900, 8, (1, 3), 0.62, 0.95), (1050, 1500, 8, (2, 4), 0.85, 1.25), (1800, 2500, 8, (2, 5), 1.1, 1.55),
+        (2900, 3800, 7, (2, 5), 1.4, 1.9), (4500, 6200, 7, (2, 5), 1.9, 2.6)]
 PARKS = {"park_islands": 41, "park_crown": 87}
+# Seen from a place, a stretch of sky stays empty: x, z, heading as the game counts it (0 looks to +z), degrees to either side.
+CALM = {"park_crown": (0, -650, 0, 18.5)}
 
 
 def unpacked(path):
@@ -49,7 +51,13 @@ def stand(park, seed):
     def free(x, z, scale):
         if np.hypot(road[:, 0] - x, road[:, 1] - z).min() < ROAD_M + 45 * scale:
             return False
-        return all(np.hypot(x - o[1], z - o[3]) > 46 * (scale + o[5]) for o in out)
+        return calm(x, z) and all(np.hypot(x - o[1], z - o[3]) > 46 * (scale + o[5]) for o in out)
+    def calm(x, z):
+        if park not in CALM:
+            return True
+        x0, z0, way, side = CALM[park]
+        off = np.degrees(np.arctan2(x - x0, z - z0)) - way
+        return abs((off + 180) % 360 - 180) > side
     def kind_for(x, z, scale, choice):
         near = {o[0] for o in out if np.hypot(x - o[1], z - o[3]) < 420 * scale}
         left = [k for k in choice if k not in near] or choice
@@ -73,8 +81,8 @@ def stand(park, seed):
                     a, r = rng.uniform(0, 2 * np.pi), 0 if i == 0 else rng.uniform(75, 150) * scale
                     x, z = cx + np.sin(a) * r, cz + np.cos(a) * r
                     if free(x, z, s):
-                        kind = kind_for(x, z, s, list(range(8)) if i == 0 else [0, 3, 5, 6, 6, 7])
-                        out.append((kind, x, CLOUD - rng.uniform(0, 26) * s, z, rng.uniform(0, 360), s, rng.uniform(0.88, 1.14)))
+                        kind = kind_for(x, z, s, [0, 1, 2, 4, 5, 7, 2, 5, 7] if i == 0 else [0, 3, 5, 6, 6, 7])
+                        out.append((kind, x, CLOUD - rng.uniform(0, 26) * s, z, rng.uniform(0, 360), s, rng.uniform(0.72, 1.04)))
                         break
     return np.array(out, np.float32)
 
