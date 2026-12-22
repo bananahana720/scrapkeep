@@ -38,13 +38,6 @@ const BOSSES := {
 		"epitaph": "The Mind, quieted in the Highdraft. Glove set by the empty place."},
 }
 
-const ENDING_PARK_SPOTS := {
-	"park_dam": {"spot": Vector2(0.0, 445.0), "fwd": Vector3(0.0, 0.0, 1.0)},
-	"park_flume": {"spot": Vector2(180.0, 460.0), "fwd": Vector3(90.0, 0.0, 50.0)},
-	"park_pit": {"spot": Vector2(0.0, 145.0), "fwd": Vector3(0.0, 0.0, 1.0)},
-	"park_sinkhole": {"spot": Vector2(0.0, 210.0), "fwd": Vector3(0.0, 0.0, 1.0)},
-}
-
 const DEFAULT_LOOK_KEY := "spillway"
 
 # World-aware cool sky-rim & crisp bevel profiles anchored to the PR-01 3-world color script.
@@ -93,9 +86,23 @@ const ENDING := {
 		"Moss has a needle through my glove. Says supper won't mend it.",
 		"Tally laid the three leaves beside the repair sheet. The torn edges fit.",
 	],
+	# The pilot who has to be home for each closing line to be true, or "" for any run.
+	"close_about": ["", "tally"],
 	"sign": "Return trip entered. We filled in the time ourselves. Filed by the bay crew.",
-	"free_roll": {"seconds": 60.0, "skippable": true, "blocking": false},
+	"free_roll": {"skippable": true, "blocking": false},
 }
+
+# The closing lines that match the table. A run that brought nobody home has an empty place to show.
+static func ending_close(home: Array) -> Array[String]:
+	var lines: Array[String] = []
+	for i in ENDING.close.size():
+		var about := String(ENDING.close_about[i])
+		if about == "" or about in home:
+			lines.append(String(ENDING.close[i]))
+	if home.is_empty():
+		lines.append(String(BOSSES["mind"]["epitaph"]))
+	return lines
+
 
 static func row(world: int) -> Dictionary:
 	for r in ROWS:
