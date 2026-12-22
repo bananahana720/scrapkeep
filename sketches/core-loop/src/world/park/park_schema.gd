@@ -289,8 +289,14 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		places[id] = true
 
 	_waymarks(out, park["waymarks"], places)
+	var roads := {}
 	for id in routes:
 		var route: Dictionary = routes[id]
+		var road := [route["from"], route["to"], route["via"]]
+		if roads.has(road):
+			_add(out, id, "same_road", "route %s runs the same road as %s" % [id, roads[road]])
+		else:
+			roads[road] = id
 		for end in ["from", "to"]:
 			if not places.has(route[end]):
 				_add(out, id, "reference", "route %s %s does not resolve" % [end, route[end]])

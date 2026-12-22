@@ -383,7 +383,7 @@ func _live_game_stage_and_camp() -> void:
 			owned_ids.append(String(d.id))
 	_t.check("W2 park_pit spawns bet_crate", "pit_bet_crate" in owned_ids, str(owned_ids))
 	_t.check("W2 park_pit spawns relic_cache", "relic_cache" in owned_ids, str(owned_ids))
-	_t.check("W2 park_pit spawns risk payloads", "risk_pit_east_benches" in owned_ids and "risk_pit_eruption_lip" in owned_ids, str(owned_ids))
+	_t.check("W2 park_pit spawns risk payloads", "risk_pit_floor_sump" in owned_ids and "risk_pit_barge_apron" in owned_ids, str(owned_ids))
 	_t.check("W2 park_pit spawns W2 healing ward & finds", "ward_pit_wash_ward" in owned_ids and "find_pit_drill_seep" in owned_ids, str(owned_ids))
 	_t.check("W2 park_pit spawns vertical grapple caches", owned_ids.any(func(x): return x.begins_with("vertical_")), str(owned_ids))
 

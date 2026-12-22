@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "63b3f87ef1929cd0e633e5143b32bb07eed5c371d55461ee74d7c7972b72e2a8",
+  "bake_sha256": "4b818704f6f0508a229cb256ecd924afa5d6ed632bd771f9292fee721a5d49d5",
   "beacon_ok": true,
   "breaches": [],
   "bytes": 979405,
@@ -21,7 +21,7 @@
   "longest_est_m": 4017,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "45e365799d646c208799b065ec7b6995d86c5f57466d62a9653cac1cbcfb42d7",
+  "park_sha256": "f81618909e4f59e9495b0e17dc8ceead2921f2e2ad0b348494c1f3133db229c3",
   "pockets": [
     {
       "clear_ring": [],
@@ -190,10 +190,7 @@
   "ride_edges": 78,
   "routes": {
     "annex_ramp_line": [],
-    "bench_run": [],
-    "camp_rim": [],
     "canal_lower": [],
-    "canal_mid": [],
     "canal_upper": [],
     "drum_service_exit": [],
     "flume_lower": [],
@@ -201,10 +198,8 @@
     "flume_upper": [],
     "flume_whole": [],
     "forecourt_entry": [],
-    "hollow_run": [],
     "rim_lower": [],
     "rim_table": [],
-    "trestle_ramp_line": [],
     "warden_exit": [],
     "wasteway_wall": []
   },

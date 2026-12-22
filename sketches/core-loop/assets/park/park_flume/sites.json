@@ -1,6 +1,6 @@
 {"schema": "scrapkeep-sites/1", "map": "park_flume",
  "miniboss_sites": [
   {"id": "flume_mb_early", "at": [-416, -496], "radius_m": 44, "near": "mesa_ramp", "third": "early", "miniboss": "miniboss"},
-  {"id": "flume_mb_mid", "at": [-104, -96], "radius_m": 40, "near": "rim_road", "third": "mid", "miniboss": "miniboss"}],
+  {"id": "flume_mb_mid", "at": [-104, -96], "radius_m": 40, "near": "trestle_hollow", "third": "mid", "miniboss": "miniboss"}],
  "risk_rows": [
-  {"id": "flume_rim_bend", "route": "flume_mid", "hazards": ["head_gate_sluice"], "reward": "trestle_hollow", "payload": {"kind": "double_core_cache", "cores": 2, "at": [-40, 20]}}]}
+  {"id": "flume_wasteway", "route": "canal_lower", "hazards": ["wasteway_flash_flood"], "reward": "wasteway_chute", "payload": {"kind": "double_core_cache", "cores": 2, "at": [124, 330]}}]}
