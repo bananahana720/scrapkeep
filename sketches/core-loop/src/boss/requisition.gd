@@ -51,6 +51,7 @@ static func reset_for_tests() -> void:
 	scooter_path = SCOOTER_MODEL
 	_phase_mesh_cache.clear()
 	_cutaway_mat = null
+	_claims.clear()
 
 
 static func _cutaway_material() -> StandardMaterial3D:

@@ -90,6 +90,7 @@ static func reset_for_tests() -> void:
 	dir = DIR
 	_sky_material = null
 	_boss_ceramic_cache.clear()
+	_claims.clear()
 
 
 static func warm_kit() -> bool:

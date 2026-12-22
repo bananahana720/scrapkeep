@@ -1154,7 +1154,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/presentation/ambient_life.gd:_painted",
   "src/presentation/arena_bowl_dress.gd:_ahead",
   "src/presentation/arena_bowl_dress.gd:_reading",
-  "src/presentation/arena_bowl_dress.gd:_requested",
   "src/presentation/arena_mind_dress.gd:_kit_ahead",
   "src/presentation/arena_mind_dress.gd:_panorama_out",
   "src/presentation/arena_mind_dress.gd:_panorama_task",

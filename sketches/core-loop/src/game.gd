@@ -630,8 +630,7 @@ func _begin_gameplay_bg_load() -> void:
 	# Asked all at once: the player waits for these, and asked one by one each would queue behind
 	# every load the world starts meanwhile.
 	for path in _gameplay_bg_queue:
-		# Every file in the queue is asked for, one already held too: the queue drops or takes each.
-		if ResourceLoader.exists(path):
+		if not _bg_loaded.has(path) and ResourceLoader.exists(path):
 			BackgroundLoads.request(path)
 
 

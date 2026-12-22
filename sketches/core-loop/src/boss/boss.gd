@@ -175,7 +175,7 @@ func _process(_delta: float) -> void:
 		return
 	# A short run through the Flume may end before the last ship sample.
 	if _pickup_mesh == null and BackgroundLoads.status(PICKUP_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		_ensure_pickup_assets()
+		ensure_pickup_assets()
 		return
 	if ctx.stages.is_world_last(ctx.run.stage):
 		prepare_arena_frame()
@@ -266,7 +266,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_place_ball(entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.flow.boss_plating = Rules.HULL_PLATING
-	_ensure_pickup_assets()
+	ensure_pickup_assets()
 	_warm_pickup_views()
 	_publish("boss_arena_entered")
 	_enter_phase(1)
@@ -875,7 +875,7 @@ func _place_pickup(at: Vector3, value: int, source: String) -> void:
 	_spawn_pickup(_clear_of_hull(at, source in ["shed", "reel"]), value, source)
 
 
-func _ensure_pickup_assets() -> void:
+func ensure_pickup_assets() -> void:
 	if _pickup_mesh == null:
 		var packed := BackgroundLoads.take_claimed(_claims, PICKUP_PATH) as PackedScene
 		if packed == null and ResourceLoader.exists(PICKUP_PATH):
@@ -980,7 +980,7 @@ func _drop_warm_pickup_later(holder: Node3D) -> void:
 func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	var node := Node3D.new()
 	node.name = "BrindleReward"
-	_ensure_pickup_assets()
+	ensure_pickup_assets()
 	var reward_material: ShaderMaterial = _pickup_materials["reward"]
 	var core := MeshInstance3D.new()
 	core.name = "ScrapCore"

@@ -32,6 +32,7 @@ static func reset_for_tests() -> void:
 	base_path = BASE
 	kit_path = KIT
 	_mesh_cache.clear()
+	_claims.clear()
 const BASE_PARTS := ["CombatSeat", "CrownFrame", "Mantle0", "Mantle5"]
 const KIT_PARTS := ["CombatSeat", "LensRoot", "Shutter0", "PulseLip", "FamilyRecoil", "EmitterL", "BracePlate", "RushCollar"]
 const FAMILY_CLIPS := {"lane": "lane_warn", "plate": "plate_warn"}

@@ -60,6 +60,7 @@ static func reset_for_tests() -> void:
 	asset_dir = ASSET_DIR
 	spillway_dir = SPILLWAY_DIR
 	_rim_mesh_cache.clear()
+	_claims.clear()
 
 
 static var _ahead := {}
