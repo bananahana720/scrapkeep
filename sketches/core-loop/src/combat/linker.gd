@@ -97,7 +97,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 	var to_partner: Vector3 = partner.global_position - global_position
 	to_partner.y = 0.0
 	if to_partner.length() > 0.1:
-		rotation.y = atan2(-to_partner.z, to_partner.x)
+		_turn_body(atan2(-to_partner.z, to_partner.x), LINK_WARN)
 	_turn_dish(delta)
 	var off_seat := absf(to_partner.length() - BOOM)
 	if _bracing:

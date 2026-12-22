@@ -1385,6 +1385,13 @@ func _rally_velocity(delta: float, desired: Vector3) -> Vector3:
 	return to_slot / dist * speed
 
 
+# Jolt assigns the whole change of basis to one physics tick, even
+# when the steering decision covers several ticks at a distance.
+func _turn_body(yaw: float, half_turn_seconds: float) -> void:
+	var step := get_physics_process_delta_time()
+	rotation.y = rotate_toward(rotation.y, yaw, PI * step / half_turn_seconds)
+
+
 func _move(delta: float, desired: Vector3) -> void:
 	if lod_tier != LodTier.FAR:
 		_lod_steer = desired

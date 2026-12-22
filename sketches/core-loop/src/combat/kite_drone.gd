@@ -242,7 +242,6 @@ func _commit(to_ball: Vector3) -> Node3D:
 	live_seconds = PRIMARY_LIVE
 	var landing: Vector3 = _ball() + target.planar_velocity() * (DIVE + warn_seconds)
 	_facing(to_ball)
-	_dive_from = global_position
 	var swing: Vector3 = SwingArc.forecast(_player(), DIVE + warn_seconds)
 	if swing != Vector3.INF:
 		landing = swing
@@ -265,10 +264,18 @@ func _go_live() -> void:
 		_start_slipstream(_swoop_from, _swoop_dir)
 		return
 	dives += 1
+	# The hover keeps tracking altitude throughout the warning.
+	_dive_from = global_position
 	_landed = false
 
 
-func _live(_delta: float) -> bool:
+func _fly_to(goal: Vector3, delta: float) -> void:
+	# A blocked dive must not make up the missing distance in one tick.
+	var stride := attack_range / DIVE * minf(delta, get_physics_process_delta_time())
+	global_position = flight_endpoint(global_position, global_position.move_toward(goal, stride))
+
+
+func _live(delta: float) -> bool:
 	var ring := telegraph()
 	if ring == null:
 		return false
@@ -276,7 +283,7 @@ func _live(_delta: float) -> bool:
 		var frac := clampf(_t / maxf(SWOOP_LIVE, 0.05), 0.0, 1.0)
 		var pos := _swoop_from.lerp(_swoop_to, frac)
 		pos.y -= sin(frac * PI) * 2.5
-		global_position = flight_endpoint(global_position, pos)
+		_fly_to(pos, delta)
 		var player = _player()
 		var ball := _real_ball()
 		if not _swoop_hit and player != null and player.state.grounded \
@@ -286,10 +293,10 @@ func _live(_delta: float) -> bool:
 			hit_player.emit(SWOOP_DAMAGE, _swoop_dir * 4.0 + Vector3.UP * 5.0)
 		return _t < SWOOP_LIVE
 	if _t < DIVE:
-		global_position = flight_endpoint(global_position, _dive_from.lerp(_dive_goal(ring), _t / DIVE))
+		_fly_to(_dive_from.lerp(_dive_goal(ring), _t / DIVE), delta)
 		return true
 	if not _landed:
-		global_position = flight_endpoint(global_position, _dive_goal(ring))
+		_fly_to(_dive_goal(ring), delta)
 		_landed = true
 		var ball := _real_ball()
 		if ring.contains(ball):
@@ -542,7 +549,8 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		var ground: float = terrain.height(global_position.x, global_position.z) if terrain != null else 0.0
 		var ball_y := _ball().y if target != null else ground
 		var height := maxf(ground + 2.0, ball_y + HOVER) if ride_y == INF else ride_y
-		velocity = Vector3(horizontal.x, (height - global_position.y) * CLIMB, horizontal.z)
+		var ascent := clampf((height - global_position.y) * CLIMB, -attack_range / DIVE, attack_range / DIVE)
+		velocity = Vector3(horizontal.x, ascent, horizontal.z)
 		if _knock.y > 0.0:
 			velocity.y = _knock.y
 			climb = 0.0
