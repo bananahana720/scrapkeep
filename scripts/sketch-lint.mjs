@@ -301,7 +301,8 @@ export const LIGHT_OWNERS = {
   },
   "src/presentation/arena_bowl_lighting.gd": {
     sites: 1,
-    owner: "BrindlePour under ctx.root, session-lived and darkened when the pour ends or leaves the tree",
+    owner:
+      "BrindlePour under ctx.root, session-lived and darkened when the pour ends or leaves the tree",
   },
   "src/presentation/arena_waking_dress.gd": {
     sites: 4,
