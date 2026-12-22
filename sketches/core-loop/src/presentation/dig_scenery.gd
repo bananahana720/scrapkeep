@@ -1112,7 +1112,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var frames := [
 		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
 		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_floor_approach", "at": Vector2(107.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_floor_approach", "at": Vector2(98.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
 	]
 	var stage_root := scenery.get_parent() as Node3D
 	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null
