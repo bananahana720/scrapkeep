@@ -237,6 +237,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_prepared_ship = null
 	_drop_preparation()
 	arena.add_child(ship)
+	# Register the solids in their starting pose, including on retry.
+	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
+	_move_ship_on_circle(0.0)
 	ship.build(self)
 	works = Works.new()
 	works.build(arena, ship, ctx, FxLibrary.burst)
@@ -251,8 +254,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	stuns = 0
 	clashes = 0
 	catches = 0
-	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
-	_move_ship_on_circle(0.0)
 	_place_ball(entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.flow.boss_plating = Rules.HULL_PLATING
@@ -1558,7 +1559,10 @@ func _step_scooter(delta: float) -> void:
 		var f := clampf(_eject["t"] / Rules.EJECT_FLIGHT, 0.0, 1.0)
 		var to: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
 		var at: Vector3 = Works.flight(arena, _eject["from"], to, f)
-		scooter.move_to(at, Works.steer(arena, _eject, ctx.player.shown_position(), f))
+		var angle: float = arena.angle_of(ctx.player.shown_position())
+		_eject.dir = -1.0 if angle_difference(_eject.angle, angle) > 0.0 else 1.0
+		var tangent: Vector3 = Arena.tangent(_eject.angle) * _eject.dir
+		scooter.move_to(at, Works.scooter_facing(scooter.rotation.y, tangent, delta))
 		if f >= 1.0:
 			_eject["landed"] = true
 			_eject["puff_t"] = 0.0
@@ -1579,7 +1583,7 @@ func _step_scooter(delta: float) -> void:
 	var ahead: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
-	scooter.move_to(at, Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.FORWARD, roll))
+	scooter.move_to(at, Works.scooter_facing(scooter.rotation.y, ahead, delta) * Basis(Vector3.FORWARD, roll))
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
 		_eject["puff_t"] = 0.0

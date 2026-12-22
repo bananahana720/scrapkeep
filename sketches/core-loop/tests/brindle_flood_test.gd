@@ -167,7 +167,7 @@ func _flight(hz: int, speed: int) -> void:
 		if hz == 90 and speed == 28 and T.plant_active("--plant-stale-landing"):
 			angle = side * 0.34
 		var to := _bowl.point_at(angle, radius, 0.7)
-		var eject := {"angle": angle}
+		var facing := Basis.IDENTITY
 		for frame in roundi(Rules.EJECT_FLIGHT * hz) + 1:
 			var seconds := float(frame) / hz
 			var bearing: float = side * speed * seconds / radius
@@ -175,7 +175,9 @@ func _flight(hz: int, speed: int) -> void:
 			camera.global_position = ball + Vector3.UP * 4.0 - Arena.tangent(bearing) * side * 12.0
 			camera.look_at(ball + Vector3.UP * 1.7)
 			var fraction := seconds / Rules.EJECT_FLIGHT
-			var feet := Works.flight(_bowl, from, to, fraction) + Works.steer(_bowl, eject, ball, fraction) * seat
+			var dir := -1.0 if angle_difference(angle, bearing) > 0.0 else 1.0
+			facing = Works.scooter_facing(facing.get_euler().y, Arena.tangent(angle) * dir, 1.0 / hz)
+			var feet := Works.flight(_bowl, from, to, fraction) + facing * seat
 			for p in [feet, feet + Vector3.UP * (3.04 * Rider.SEATED_SCALE)]:
 				if camera.is_position_behind(p) or not root.get_visible_rect().has_point(camera.unproject_position(p)):
 					missed += 1

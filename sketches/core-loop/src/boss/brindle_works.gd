@@ -382,15 +382,11 @@ func board_scooter(fallback: Vector3) -> Vector3:
 	return _river.chair.global_position - (_stool.position + Vector3.UP * 0.75)
 
 
-# Turning a solid box in one tick can launch a ball under the rear wheel.
-# Commit on descent and finish steering before the collider wakes up.
-static func steer(arena, eject: Dictionary, ball: Vector3, fraction: float) -> Basis:
-	if fraction < 0.65:
-		return Basis.IDENTITY
-	if not eject.has("facing"):
-		eject.dir = -1.0 if angle_difference(eject.angle, arena.angle_of(ball)) > 0.0 else 1.0
-		eject.facing = Basis.looking_at(arena.tangent(eject.angle) * eject.dir)
-	return Basis.IDENTITY.slerp(eject.facing, smoothstep(0.65, 0.97, fraction))
+# Steer during the ejection arc. If the ball crosses the landing line
+# at the last moment, finish the turn on the ring at the same rate.
+static func scooter_facing(current: float, ahead: Vector3, delta: float) -> Basis:
+	var yaw := atan2(-ahead.x, -ahead.z)
+	return Basis(Vector3.UP, rotate_toward(current, yaw, TAU * delta / Rules.EJECT_FLIGHT))
 
 
 # A rolling catch can hold the rear wheel at matching speed without
