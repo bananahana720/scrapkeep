@@ -1046,9 +1046,7 @@ def build_tile(name, cache, out, widths, scan_path, shrink=1):
     else:
         Image.fromarray(quantise(srgb)).save(albedo_path, optimize=True)
     Image.fromarray(quantise(normal * 0.5 + 0.5)).save(normal_path, optimize=True)
-    rough = Image.fromarray(quantise(canvas.rough))
-    if canvas.n >= 2048:
-        rough = rough.resize((canvas.n // 2, canvas.n // 2), Image.BOX)
+    rough = Image.fromarray(quantise(canvas.rough)).resize((canvas.n // 2, canvas.n // 2), Image.BOX)
     rough.save(rough_path, optimize=True)
 
     mean = srgb.reshape(-1, 3).mean(0) * 255
