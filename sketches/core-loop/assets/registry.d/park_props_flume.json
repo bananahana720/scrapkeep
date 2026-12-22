@@ -764,23 +764,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD0 (1356 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "notes": "bunk_cots variant a LOD0 (2702 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.62,
      0,
-     -0.8364
+     -1.3118
     ],
     "max": [
-     1.6,
-     1.61,
-     0.8364
+     1.62,
+     1.66,
+     1.3118
     ],
     "size": [
-     3.2,
-     1.61,
-     1.6728
+     3.24,
+     1.66,
+     2.6236
     ]
    }
   },
@@ -792,23 +792,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD1 (678 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant a LOD1 (1350 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.62,
      0,
-     -0.8334
+     -1.3082
     ],
     "max": [
-     1.6,
-     1.61,
-     0.838
+     1.62,
+     1.6593,
+     1.3082
     ],
     "size": [
-     3.2,
-     1.61,
-     1.6714
+     3.24,
+     1.6593,
+     2.6164
     ]
    }
   },
@@ -820,23 +820,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD2 (200 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant a LOD2 (400 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.6065,
      0,
-     -0.8177
+     -1.318
     ],
     "max": [
-     1.6,
-     1.61,
-     0.8372
+     1.6065,
+     1.6607,
+     1.318
     ],
     "size": [
-     3.2,
-     1.61,
-     1.6549
+     3.213,
+     1.6607,
+     2.636
     ]
    }
   },
@@ -848,23 +848,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD0 (1236 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "notes": "bunk_cots variant b LOD0 (2510 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.62,
      0,
-     -0.7092
+     -1.199
     ],
     "max": [
-     1.6,
-     1.9516,
-     0.7092
+     1.62,
+     1.66,
+     1.199
     ],
     "size": [
-     3.2,
-     1.9516,
-     1.4184
+     3.24,
+     1.66,
+     2.398
     ]
    }
   },
@@ -876,23 +876,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD1 (618 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant b LOD1 (1254 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.62,
      0,
-     -0.7031
+     -1.1961
     ],
     "max": [
-     1.6,
-     1.9494,
-     0.7118
+     1.62,
+     1.6593,
+     1.1953
     ],
     "size": [
-     3.2,
-     1.9494,
-     1.4149
+     3.24,
+     1.6593,
+     2.3914
     ]
    }
   },
@@ -904,23 +904,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD2 (184 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant b LOD2 (372 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.6065,
      0,
-     -0.6856
+     -1.2051
     ],
     "max": [
-     1.6,
-     1.9559,
-     0.7077
+     1.6065,
+     1.6607,
+     1.1953
     ],
     "size": [
-     3.2,
-     1.9559,
-     1.3933
+     3.213,
+     1.6607,
+     2.4004
     ]
    }
   },
@@ -932,23 +932,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD0 (1624 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "notes": "bunk_cots variant c LOD0 (2254 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.7058,
+     -1.53,
      0,
-     -0.8566
+     -1.2847
     ],
     "max": [
-     1.7058,
-     1.0493,
-     0.8566
+     1.53,
+     1.083,
+     1.2847
     ],
     "size": [
-     3.4116,
-     1.0493,
-     1.7132
+     3.06,
+     1.083,
+     2.5694
     ]
    }
   },
@@ -960,23 +960,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD1 (812 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant c LOD1 (1126 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.7025,
+     -1.53,
      0,
-     -0.8566
+     -1.2847
     ],
     "max": [
-     1.7025,
-     1.0493,
-     0.8592
+     1.53,
+     1.081,
+     1.2824
     ],
     "size": [
-     3.405,
-     1.0493,
-     1.7158
+     3.06,
+     1.081,
+     2.5671
     ]
    }
   },
@@ -988,23 +988,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD2 (244 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant c LOD2 (316 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6975,
+     -1.54,
      0,
-     -0.8749
+     -1.291
     ],
     "max": [
-     1.6975,
-     1.0435,
-     0.8549
+     1.54,
+     1.0669,
+     1.2824
     ],
     "size": [
-     3.395,
-     1.0435,
-     1.7298
+     3.08,
+     1.0669,
+     2.5734
     ]
    }
   },
@@ -3032,23 +3032,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant a LOD0 (2232 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
+    "notes": "reed_clump variant a LOD0 (1656 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -1.2265,
      0,
-     -1.0091
+     -1.0131
     ],
     "max": [
      1.2265,
-     2.6572,
-     1.0091
+     1.8923,
+     1.0131
     ],
     "size": [
      2.453,
-     2.6572,
-     2.0182
+     1.8923,
+     2.0262
     ]
    }
   },
@@ -3060,23 +3060,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant a LOD1 (1116 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant a LOD1 (828 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.2265,
      0,
-     -1.0085
+     -1.0124
     ],
     "max": [
      1.2265,
-     2.6572,
-     1.0091
+     1.8927,
+     1.013
     ],
     "size": [
      2.453,
-     2.6572,
-     2.0176
+     1.8927,
+     2.0254
     ]
    }
   },
@@ -3088,23 +3088,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant a LOD2 (334 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant a LOD2 (248 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2355,
+     -1.2265,
      0,
-     -0.9973
+     -1.0137
     ],
     "max": [
-     1.2151,
-     2.5792,
-     0.9992
+     1.2265,
+     1.8936,
+     1.0127
     ],
     "size": [
-     2.4506,
-     2.5792,
-     1.9965
+     2.453,
+     1.8936,
+     2.0264
     ]
    }
   },
@@ -3116,7 +3116,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant b LOD0 (1704 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
+    "notes": "reed_clump variant b LOD0 (1272 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -3126,12 +3126,12 @@
     ],
     "max": [
      1.2265,
-     1.6986,
+     1.3659,
      1.0205
     ],
     "size": [
      2.453,
-     1.6986,
+     1.3659,
      2.041
     ]
    }
@@ -3144,7 +3144,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant b LOD1 (852 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant b LOD1 (636 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3154,12 +3154,12 @@
     ],
     "max": [
      1.2265,
-     1.6986,
+     1.3663,
      1.0205
     ],
     "size": [
      2.453,
-     1.6986,
+     1.3663,
      2.0404
     ]
    }
@@ -3172,7 +3172,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant b LOD2 (256 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant b LOD2 (190 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3181,13 +3181,13 @@
      -1.0125
     ],
     "max": [
-     1.2151,
-     1.6615,
+     1.2265,
+     1.3628,
      1.0106
     ],
     "size": [
-     2.4506,
-     1.6615,
+     2.462,
+     1.3628,
      2.0231
     ]
    }
@@ -3200,7 +3200,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant c LOD0 (2304 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
+    "notes": "reed_clump variant c LOD0 (1632 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -3210,12 +3210,12 @@
     ],
     "max": [
      1.2265,
-     1.4373,
+     1.0945,
      0.9952
     ],
     "size": [
      2.453,
-     1.4373,
+     1.0945,
      1.9904
     ]
    }
@@ -3228,7 +3228,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant c LOD1 (1152 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant c LOD1 (816 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -3238,12 +3238,12 @@
     ],
     "max": [
      1.2265,
-     1.4398,
+     1.0938,
      0.9952
     ],
     "size": [
      2.453,
-     1.4398,
+     1.0938,
      1.9904
     ]
    }
@@ -3256,23 +3256,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant c LOD2 (346 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant c LOD2 (244 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2151,
+     -1.2265,
      0,
-     -0.9753
+     -0.9854
     ],
     "max": [
-     1.2355,
-     1.4328,
+     1.2265,
+     1.0986,
      0.9854
     ],
     "size": [
-     2.4506,
-     1.4328,
-     1.9607
+     2.453,
+     1.0986,
+     1.9708
     ]
    }
   },

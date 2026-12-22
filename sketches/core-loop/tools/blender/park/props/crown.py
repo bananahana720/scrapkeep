@@ -728,25 +728,72 @@ def tally_slab(p, v, rng):
 @K.kind("rabbitbrush", tags=["plant"], variants="abc",
         story="Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel.")
 def rabbitbrush(p, v, rng):
-    n = {"a": 12, "b": 9, "c": 9}[v]
-    leaf = C["sage"] if v != "b" else C["dry_grass"]
+    dry = v == "b"
+    n = {"a": 7, "b": 6, "c": 6}[v]
+    bark = mix(C["timber_dark"], C["timber_grey"], 0.45 if dry else 0.15)
+    leaf = mix(C["dry_grass"], C["sage_dark"], 0.32) if dry else C["sage"]
+    leaf_hi = mix(C["ochre_pale"], C["sage"], 0.35) if dry else C["sage_pale"]
+    # Dusty root collar & wedged stones anchor the shrub flat to z=0.
+    p.ico(0.28, (0, 0, 0.04), mix(C["timber_grey"], C["ochre_dark"], 0.35),
+          scale=(1.45, 1.35, 0.28), subdiv=0, style="flat", jit=0.025)
+    for k in range(3):
+        a = TAU * k / 3 + rng.uniform(-0.3, 0.3)
+        r = rng.uniform(0.26, 0.42)
+        p.box((rng.uniform(0.14, 0.24), rng.uniform(0.12, 0.2), rng.uniform(0.06, 0.1)),
+              (r * math.cos(a), r * math.sin(a), 0.03),
+              tint(C["timber_grey"], rng, 0.12), rot=(0.08, -0.06, a), style="flat", jit=0.012)
     if v == "c":
-        p.ring(0.5, 0.95, 0.12, (0, 0, 0.08), C["iron"], segs=14, style="hard")
-        p.cyl(0.3, 0.2, (0, 0, 0.1), C["rust"], segs=10, style="hard")
+        p.ring(0.5, 0.95, 0.12, (0, 0, 0.06), C["iron"], segs=12, style="flat")
+        p.cyl(0.28, 0.18, (0, 0, 0.09), C["rust"], segs=8, style="flat")
         for k in range(6):
             a = TAU * k / 6
-            p.beam((0.3 * math.cos(a), 0.3 * math.sin(a), 0.1), (0.9 * math.cos(a), 0.9 * math.sin(a), 0.1), 0.1, C["iron"], h=0.07)
+            p.beam((0.28 * math.cos(a), 0.28 * math.sin(a), 0.08),
+                   (0.9 * math.cos(a), 0.9 * math.sin(a), 0.08), 0.09, C["iron"], h=0.065, style="flat")
+    # Dense low inner skirt lobes seated directly over the root collar.
+    for k in range(4 if not dry else 3):
+        a = TAU * k / (4 if not dry else 3) + rng.uniform(-0.25, 0.25)
+        r = rng.uniform(0.12, 0.22)
+        p.ico(rng.uniform(0.24, 0.30), (r * math.cos(a), r * math.sin(a), rng.uniform(0.18, 0.28)),
+              tint(C["sage_dark"] if not dry else mix(C["timber_grey"], C["sage_dark"], 0.4), rng, 0.1),
+              scale=(1.3, 1.1, 0.68), rot=(0.1, -0.06, a), subdiv=0, style="round", jit=0.022)
+    # Crooked two-segment woody branches carrying layered foliage tufts and seated flower plumes.
+    wind_x = 0.16 if dry else 0.05
     for k in range(n):
-        a = TAU * k / n + rng.uniform(-0.2, 0.2)
-        lean = rng.uniform(0.2, 0.7)
-        hh = rng.uniform(0.8, 1.4) if v != "b" else rng.uniform(0.4, 0.8)
-        base = (0.1 * math.cos(a), 0.1 * math.sin(a), 0.05)
-        tipp = (base[0] + lean * math.cos(a), base[1] + lean * math.sin(a), hh)
-        p.rod(base, tipp, 0.045, tint(C["sage_dark"] if v != "b" else C["timber"], rng), r2=0.02, segs=4, style="flat")
-        p.ico(0.17, (tipp[0], tipp[1], tipp[2]), tint(leaf, rng, 0.1), scale=(1, 1, 1.4), subdiv=0, style="round")
-        if v != "b" and k % 3 == 0:
-            p.ico(0.2, (tipp[0], tipp[1], tipp[2] + 0.2), tint(C["flower"], rng, 0.08), scale=(1, 1, 1.3), subdiv=0, style="round")
-    p.ico(0.5, (0, 0, 0.3), C["leaf_dark"] if v != "b" else C["timber_grey"], scale=(1.1, 1.1, 0.7), subdiv=2)
+        a = TAU * k / n + rng.uniform(-0.22, 0.22)
+        r0 = rng.uniform(0.05, 0.11)
+        lean1 = rng.uniform(0.16, 0.30)
+        lean2 = lean1 + rng.uniform(0.12, 0.26)
+        h1 = rng.uniform(0.24, 0.36) if dry else rng.uniform(0.32, 0.54)
+        h2 = h1 + (rng.uniform(0.18, 0.30) if dry else rng.uniform(0.32, 0.54))
+        base = (r0 * math.cos(a), r0 * math.sin(a), 0.04)
+        elbow = (base[0] + lean1 * math.cos(a) + wind_x * 0.3,
+                 base[1] + lean1 * math.sin(a), h1)
+        tip = (base[0] + lean2 * math.cos(a) + wind_x,
+               base[1] + lean2 * math.sin(a), h2)
+        p.rod(base, elbow, 0.036, tint(bark, rng, 0.08), r2=0.024, segs=4, style="flat")
+        p.rod(elbow, tip, 0.024, tint(bark, rng, 0.08), r2=0.012, segs=4, style="flat")
+        # Mid-branch soft overlapping tuft anchored on the elbow so the clump reads leafy from any side.
+        if k % 2 == 0:
+            p.ico(rng.uniform(0.21, 0.27),
+                  (elbow[0] * 0.9, elbow[1] * 0.9, elbow[2] + 0.05),
+                  tint(leaf if k % 3 else C["sage_dark"], rng, 0.1),
+                  scale=(1.25, 1.05, 0.72), rot=(rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), a),
+                  subdiv=0, style="round", jit=0.02)
+        # Upper foliage clump enveloping the twig tip.
+        p.ico(rng.uniform(0.16, 0.22), (tip[0], tip[1], tip[2] - 0.03),
+              tint(leaf_hi if k % 3 == 0 else leaf, rng, 0.1),
+              scale=(1.18, 0.95, 0.74), rot=(0.08, 0.15 if dry else 0.0, a),
+              subdiv=0, style="round", jit=0.02)
+        # Flower panicles (seated directly atop upper foliage, leaning slightly with the wind).
+        if dry:
+            if k % 2 == 0:
+                p.ico(0.12, (tip[0] + 0.03, tip[1], tip[2] + 0.07),
+                      tint(mix(C["ochre_dark"], C["dry_grass"], 0.45), rng, 0.1),
+                      scale=(1.15, 0.9, 0.62), rot=(0, 0.24, a), subdiv=0, style="round", jit=0.015)
+        elif k % 2 == 0:
+            p.ico(0.16, (tip[0] + 0.02, tip[1], tip[2] + 0.09),
+                  tint(C["flower"], rng, 0.09),
+                  scale=(1.15, 0.95, 0.76), rot=(0, 0.1, a), subdiv=0, style="round", jit=0.018)
 
 
 @K.kind("yucca", tags=["plant"], variants="abc",
