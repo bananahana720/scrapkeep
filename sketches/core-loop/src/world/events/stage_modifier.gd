@@ -44,7 +44,7 @@ const OFFICE := [
 ]
 const NOMINAL := OFFICE + [
 	LockRows.CAMP.memo, LockRows.RELAY.memo, LockRows.SURGE.memo, LockRows.AMBUSH.memo,
-	LockRows.HAULER.memo, LockRows.SIGNAL.memo, LockRows.FREIGHT.memo, LockRows.STORM.memo,
+	LockRows.HAULER.memo, LockRows.SIGNAL.memo,
 ]
 
 

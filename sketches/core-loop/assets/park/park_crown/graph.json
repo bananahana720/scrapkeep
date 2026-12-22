@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "f28899049d89f10da2cb65f8a8334639ccebf666b39bca2d28a4136d4b90e05a",
+  "bake_sha256": "071dd6299415746c6d4b58e67bc91ff03b267a1133599f3133d1d2ccc74861ac",
   "beacon_ok": false,
   "breaches": [
     {
@@ -33,6 +33,12 @@
       "rule": "count"
     },
     {
+      "action": "fix",
+      "detail": "a enemy_camp is none of on-line, reward or risk",
+      "pocket": "break_the_loom",
+      "rule": "count"
+    },
+    {
       "action": "move",
       "detail": "within 40 m of the door: home alcove_anchor_crew (site yard)",
       "pocket": "free_the_sheet",
@@ -54,6 +60,12 @@
       "action": "move",
       "detail": "within 40 m of the door: home gauntlet_anchor_crew (site drum), home drum_nets (site drum)",
       "pocket": "cut_the_ballast",
+      "rule": "clear_ring"
+    },
+    {
+      "action": "move",
+      "detail": "within 40 m of the door: home gauntlet_anchor_crew (site drum), home drum_nets (site drum)",
+      "pocket": "break_the_loom",
       "rule": "clear_ring"
     },
     {
@@ -82,7 +94,7 @@
   "longest_est_m": 2319,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "6e5d2fcc0c98d15a08142d96a31d0185e8b9ce6d817e9c407b97cb41a6f9d8e4",
+  "park_sha256": "4343e85d1adff0776eb1fbbc6ff29e45c1132772fd66d929555314cf931ad979",
   "pockets": [
     {
       "clear_ring": [
@@ -160,6 +172,36 @@
         "sight_ok"
       ],
       "id": "cut_the_ballast",
+      "kind": "enemy_camp",
+      "nearest_door": -1,
+      "nearest_door_id": "",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "extra",
+      "sight_ok": true,
+      "site": "drum"
+    },
+    {
+      "clear_ring": [
+        "home gauntlet_anchor_crew (site drum)",
+        "home drum_nets (site drum)"
+      ],
+      "d_landmark": 325,
+      "d_spawn": 954,
+      "detour_m": 67,
+      "door_at": [
+        -64,
+        208
+      ],
+      "door_m": 67,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "break_the_loom",
       "kind": "enemy_camp",
       "nearest_door": -1,
       "nearest_door_id": "",

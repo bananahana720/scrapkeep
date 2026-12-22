@@ -247,16 +247,28 @@ static func _perches(prepared: Dictionary, seed_value: int, placed_sites: Array,
 		var size: float = Library.FOOTPRINTS[site.get("interior", {}).get("footprint", "small")]
 		rooms.append(Rect2(site.at - Vector2.ONE * size * 0.5, Vector2.ONE * size))
 	var out := []
+	var nearby := []
 	while not order.is_empty() and out.size() + placed_sites.size() < slots:
 		var index := rng.randi_range(0, order.size() - 1)
 		var c: Dictionary = order[index]
 		order[index] = order.back()
 		order.pop_back()
-		if out.any(func(p): return p.at.distance_to(c.at) < VERTICAL_CACHE_GAP_M):
-			continue
 		if rooms.any(func(room): return _box_distance(room, c.at) <= Placement.RING_M + CACHE_HALF):
 			continue
+		if out.any(func(p): return p.at.distance_to(c.at) < VERTICAL_CACHE_GAP_M):
+			if prepared.anchors.is_empty():
+				nearby.append(c)
+			continue
 		out.append(c)
+	# Narrow terraces have no room anchors. Keep the widely spaced picks
+	# first, then fill spare slots from the same safe hook sites. Even at
+	# the closest spacing, two cache footprints cannot overlap.
+	for gap in [VERTICAL_CACHE_GAP_M * 0.5, CACHE_HALF * 2.0]:
+		for candidate in nearby:
+			if out.size() >= slots:
+				return out
+			if out.all(func(p): return p.at.distance_to(candidate.at) >= gap):
+				out.append(candidate)
 	return out
 
 

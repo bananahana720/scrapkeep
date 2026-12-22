@@ -8,7 +8,7 @@ const RED := Color("c63d24")
 
 class Load:
 	var at: Vector3
-	var velocity := Vector3.BACK * 13.0
+	var velocity: Vector3
 	var struck := {}
 	var view: Node3D
 	var left := 4.0
@@ -83,6 +83,10 @@ func _cut(_id: String, _at: Vector3) -> void:
 func _roll(_id: String, at: Vector3, family: String) -> void:
 	var bale := Load.new()
 	bale.at = at
+	# Fire the load out in front of the roller. Gravity then draws it
+	# towards the trough rather than letting it coast along the bank.
+	var speed: float = _world.ctx.player.planar_velocity().length()
+	bale.velocity = Vector3.BACK * maxf(18.0, speed * 1.15)
 	if _draw:
 		bale.view = _model(family)
 		add_child(bale.view)

@@ -93,8 +93,8 @@ func _run() -> void:
 			t.eq("draw cache document validates", model.validate_doc(doc, stage), "")
 			var restored: Dictionary = model.from_doc(doc)
 			t.check("JSON cache round trip", restored.get(str(stage), {}).get("sites", []) == run.pocket_draw_cache.get(str(stage), {}).get("sites", []))
-			if stage == 6 and seed_value == 0:
-				_failure(model, prepared, map, graph)
+			if stage == 5 and seed_value == 0:
+				_failure(model, prepared, map, graph, stage)
 				var bad: Dictionary = doc.duplicate(true)
 				if not bad[str(stage)].sites.is_empty():
 					bad[str(stage)].sites[0].at = ["bad", 0]
@@ -209,12 +209,12 @@ func _audit(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat3
 func model_tidy() -> Array:
 	return load(MODEL).TIDY
 
-func _failure(model, prepared: Dictionary, map, graph) -> void:
+func _failure(model, prepared: Dictionary, map, graph, stage: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23003
 	var anchors: Array = prepared.anchors.duplicate(true)
 	anchors.push_front({"node": graph.spawn_node, "at": map.spawn})
-	var drawn: Dictionary = model.draw(prepared, map, 6, rng, {}, anchors)
+	var drawn: Dictionary = model.draw(prepared, map, stage, rng, {}, anchors)
 	var spent := 0
 	for spec in drawn.sites:
 		var side: float = Library.FOOTPRINTS[spec.interior.footprint]
