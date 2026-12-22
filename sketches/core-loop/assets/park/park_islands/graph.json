@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "c006c2ecb98f52accd6b2a5ea020f3ee0604711cc2a94d989bcb3f5473dd8b3a",
+  "bake_sha256": "ed907512a710aa73cbf084b202b464cfc94a8c4b19ffb207cf326b3a466ded69",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,10 +15,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 169027,
-  "edges": 37775,
+  "bytes": 169759,
+  "edges": 37766,
   "files": {
-    "deposits.bin": "441318b12a1eb397a9b87c904483e3a876b0b856965b869d18d72a5a575e143f"
+    "deposits.bin": "267caceeb784af66c0f1004cb76e67418676a03bb649fec23a3d6bb2d17bad2c"
   },
   "first_failed": "",
   "flags": {
@@ -26,18 +26,18 @@
     "door_ok": 4185,
     "line": 185,
     "open": 5048,
-    "sight_ok": 5710,
+    "sight_ok": 5736,
     "under": 35353
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "38292f1c5e1b056feddabf2997f1a7ddccc308ee528028acf8647ad9a7c55a54",
+  "graph_sha256": "81878e550121ae0db3cc9b37c0344f358427cad3d4ec5bf93b0ed9df6a792c86",
   "line_errors": [],
   "line_path_nodes": 75,
   "longest_est_m": 1733,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "27171f1ebdca6ebb8155a35f713784ba7d14a2e0a4e1bc865bff32f7887094ae",
+  "park_sha256": "2add65046078b1fadfa21c4b63e027a908cbab20df84a058b8a55a72a1fef4c8",
   "pockets": [
     {
       "clear_ring": [],
@@ -201,7 +201,7 @@
     }
   ],
   "reward_ratio": "0.786",
-  "ride_edges": 23,
+  "ride_edges": 24,
   "routes": {
     "east": [],
     "long": [],
@@ -211,7 +211,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1285,
-    "farther_share": "0.031",
+    "farther_share": "0.030",
     "ok": true,
     "run": true
   },
@@ -229,7 +229,7 @@
       "value": -1.0
     }
   ],
-  "tool_sha256": "30c3de48c6e66403ba49dfb3f6294ed98411026ee491d3732effa9f356119fad",
+  "tool_sha256": "6ce594c7ffcde41f9e282d8f7a5d0abbbeef16310680a604f3c6aca2df810909",
   "zones": {
     "anchors": [
       {
@@ -321,11 +321,11 @@
         "viable": true
       }
     ],
-    "count": 47,
+    "count": 49,
     "crossings": {
-      "drop": 9,
-      "ride": 20,
-      "walk": 50
+      "drop": 11,
+      "ride": 21,
+      "walk": 52
     },
     "hidden": [
       {

@@ -733,9 +733,8 @@ func _strike_ball(row: Dictionary, ball: Vector3) -> void:
 	var amount := maxi(0, ceili(float(row.effect.get("damage", 0.0))))
 	var taken: int = world.ctx.run.lose_scrap(amount, ball, row.kind)
 	if taken < amount or amount == 0:
-		var velocity: Vector3 = world.ctx.player.state.velocity
-		velocity.y = maxf(velocity.y, float(KINDS[row.kind].lift_mps))
-		world.ctx.player.set_velocity_now(velocity, "natural_event")
+		var rise: float = world.ctx.player.state.velocity.y
+		world.ctx.player.shove(Vector3.UP * maxf(0.0, float(KINDS[row.kind].lift_mps) - rise))
 
 
 func _seek(row: Dictionary, state: Dictionary, ctx: Dictionary) -> void:

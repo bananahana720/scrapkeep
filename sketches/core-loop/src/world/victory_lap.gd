@@ -1,45 +1,38 @@
 extends Node3D
 
-const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
-const ENDING_SEQUENCE_PATH := "res://src/ui/ending_sequence.gd"
+const ENDING_HOLE_PATH := "res://src/world/old_hole.gd"
+const Shape := preload("res://src/world/old_hole_shape.gd")
 const Crest := preload("res://src/core/crest_mark.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
-const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
-const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 
 signal finished
 
 
-static func reset_for_tests() -> void:
-	PropMeshes.reset_for_tests()
-
-const SECONDS := 60.0
-const F := 235.0
-const DEPTH := 60.0
-const BOWL_R := 0.8 * F
-const CREST_R := 0.85 * F
-const EDGE_R := 1.42 * F
-const FALL_Y := -DEPTH - 30.0
-const ENTRY_LIFT := 14.0
-const WALL_FROM := 0.35 * F
-const WALL_TO := 1.0 * F
+const DEPTH := -Shape.FLOOR_Y
+const VENT_R := Shape.VENT_R
+const ENTRY_UP := 40.0
+const ENTRY_R := 0.78 * Shape.RIM_R
+const ENTRY_SPEED := 24.0
+const LOST_R := Shape.RIM_R + Shape.BERM_W + 6.0
+const LOST_Y := 8.0
+const WALL_FROM := 0.45 * Shape.RIM_R
+const WALL_TO := 1.05 * Shape.RIM_R
 const AIR_WORD := 1.2
-const VENT_R := 16.0
-const VENT_ABOVE := 8.0
-const VENT_LIFT := 26.0
-const VENT_PER_SPEED := 0.45
 const VENT_COOL := 1.2
+const LEAN_AFTER := 3
 const SPEED_WORDS := [30.0, 45.0, 60.0, 80.0, 100.0, 130.0]
-const CRASH_AT := 50.0
-const COUNT_FROM := 3
 const FLARE_SECONDS := 2.2
 const WORD_SECONDS := 1.6
 const CAPTION_FIRST := 10.0
 const CAPTION_EVERY := 10.0
+const CAPTION_HOLD := 7.0
+const HOME_R := 8.0
+const HOME_Y := 7.0
+const LEAVE_SECONDS := 2.4
 const OPENER := "Meanwhile, at a very old hole."
 const CRASH := "This is the sad part."
 const LOG := [
@@ -60,19 +53,23 @@ var records: Array = []
 var captions: Array = []
 var rescues := 0
 var vent_shots := 0
+# Throws in a row that nobody steered into or out of.
+var _untouched := 0
+var _touched := false
 var _vent_cool := 0.0
 var _turned := 0.0
 var _bearing := INF
 var _air := 0.0
 var _speed_word := 0
+var _heading := Vector3.BACK
 var _done := false
+var _leaving := -1.0
 var _layer: CanvasLayer
-var _clock_label: Label
+var _fade: ColorRect
 var _caption: Label
 var _word: Label
 var _seal: Control
 var _shine_at := 0.0
-var _count: Label
 var _word_left := 0.0
 var _flares: Array = []
 
@@ -80,15 +77,17 @@ var _flares: Array = []
 func build(ctx_ref) -> bool:
 	ctx = ctx_ref
 	name = "VictoryLap"
-	var ending_script := load(ENDING_SEQUENCE_PATH) as Script
-	if ending_script == null:
+	var hole_script := load(ENDING_HOLE_PATH) as Script
+	if hole_script == null:
 		return false
-	crater = ParkRecipes.place(ending_script.get("CRATER_ROW"), self)
-	if crater == null or crater.find_children("Collider", "StaticBody3D", true, false).is_empty():
+	crater = hole_script.new()
+	add_child(crater)
+	if not crater.build():
 		return false
 	captions = _caption_rows()
-	_build_vent()
-	_build_impact_ring()
+	var presentation = ctx.root.get("presentation") if ctx.root != null else null
+	if presentation != null and presentation.has_method("dress_hole"):
+		presentation.dress_hole(crater)
 	return true
 
 
@@ -98,47 +97,94 @@ func centre() -> Vector3:
 
 func begin(carried: Vector3) -> void:
 	var cruise: float = ctx.tuning.f("cruise") if ctx.tuning != null else 12.0
-	var speed := maxf(Vector2(carried.x, carried.z).length(), cruise)
+	var speed := clampf(Vector2(carried.x, carried.z).length(), cruise, ENTRY_SPEED)
 	_build_overlay()
+	_set_the_scene(true)
 	_place(speed)
 	_show_word(BANNER, Palette.AMBER, 2.4, 64)
 
 
 func _place(speed: float) -> void:
-	var at := entry_point()
 	ctx.player.set_frozen(false)
-	ctx.player.reset_to(at, Vector3.BACK * speed)
+	ctx.player.reset_to(entry_point(), Vector3.BACK * speed)
 	ctx.camera.snap(Vector3.BACK)
 
 
+# The hole has its own evening light and nothing to fight, so the fight's HUD and the lantern step out.
+func _set_the_scene(on: bool) -> void:
+	var presentation = ctx.root.get("presentation") if ctx.root != null else null
+	if presentation != null and presentation.has_method("light_hole"):
+		presentation.light_hole(self, on)
+	for part in ["hud", "beacon"]:
+		var node = ctx.root.get(part) if ctx.root != null else null
+		if node != null:
+			node.visible = not on
+
+
+func _exit_tree() -> void:
+	if ctx != null and _layer != null:
+		_set_the_scene(false)
+
+
+func vent_point() -> Vector3:
+	return centre() + Shape.floor_point(Shape.VENT_AT.x, Shape.VENT_AT.y)
+
+
 func entry_point() -> Vector3:
-	return centre() + Vector3(0.0, DEPTH * 0.2 + ENTRY_LIFT, -CREST_R)
+	return centre() + Vector3(0.0, ENTRY_UP, -ENTRY_R)
 
 
-func seconds_left() -> float:
-	return maxf(0.0, SECONDS - clock)
+# Where the way out of the bowl is, and whether it has opened yet.
+func home_point() -> Vector3:
+	return centre() + crater.home_point()
+
+
+func way_home_open() -> bool:
+	return vent_shots > 0
+
+
+func leaving() -> bool:
+	return _leaving >= 0.0
+
+
+# The player's own choice to go: the gate calls it, and so does the pause menu's row.
+func leave() -> void:
+	if _leaving >= 0.0 or _done:
+		return
+	_leaving = 0.0
+	if _caption != null:
+		_caption.text = CRASH
 
 
 func step(delta: float) -> bool:
 	if _done:
 		return true
 	clock += delta
+	crater.animate(delta)
 	var ball: Vector3 = ctx.player.ball_position()
-	var flat := Vector2(ball.x - centre().x, ball.z - centre().z)
-	if flat.length() > EDGE_R or ball.y < centre().y + FALL_Y:
+	var at := ball - centre()
+	var flat := Vector2(at.x, at.z)
+	if (flat.length() > LOST_R and at.y < LOST_Y) or at.y < Shape.FLOOR_Y - 30.0:
 		rescues += 1
-		_place(maxf(ctx.player.planar_velocity().length(), ctx.tuning.f("cruise") if ctx.tuning != null else 12.0))
+		_place(clampf(ctx.player.planar_velocity().length(), ctx.tuning.f("cruise") if ctx.tuning != null else 12.0, ENTRY_SPEED))
 		_bearing = INF
 		return false
-	_vent(ball, flat, delta)
+	_note_touch()
+	_vent(ball - vent_point(), delta)
 	_count_speed()
 	_count_air(delta)
 	_count_laps(flat)
 	_step_overlay(delta)
 	_step_flares(delta)
-	if clock >= SECONDS:
-		_done = true
-		finished.emit()
+	if way_home_open() and ball.distance_to(home_point()) < HOME_R + HOME_Y \
+			and Vector2(ball.x - home_point().x, ball.z - home_point().z).length() < HOME_R and absf(ball.y - home_point().y) < HOME_Y:
+		leave()
+	if _leaving >= 0.0:
+		_leaving += delta
+		_fade.color.a = smoothstep(0.0, 1.0, _leaving / LEAVE_SECONDS)
+		if _leaving >= LEAVE_SECONDS:
+			_done = true
+			finished.emit()
 	return _done
 
 
@@ -147,17 +193,36 @@ func stats() -> Dictionary:
 		"records": records.size(), "rescues": rescues}
 
 
-func _vent(ball: Vector3, flat: Vector2, delta: float) -> void:
+func _vent(off: Vector3, delta: float) -> void:
 	_vent_cool = maxf(0.0, _vent_cool - delta)
-	if _vent_cool > 0.0 or flat.length() > VENT_R or ball.y > centre().y - DEPTH + VENT_ABOVE:
-		return
 	var planar: Vector3 = ctx.player.planar_velocity()
-	ctx.player.set_velocity_now(planar + Vector3.UP * (VENT_LIFT + VENT_PER_SPEED * planar.length()))
+	if Vector2(planar.x, planar.z).length() > 0.5:
+		_heading = Vector3(planar.x, 0.0, planar.z).normalized()
+	if _vent_cool > 0.0 or Vector2(off.x, off.z).length() > VENT_R or off.y > Shape.VENT_ABOVE:
+		return
+	_untouched = 0 if _touched else _untouched + 1
+	_touched = false
+	# Nobody has steered for a while, so the vent leans them home.
+	ctx.player.set_velocity_now(Shape.lean_velocity(ctx.player.ball_position(), home_point())
+		if _untouched >= LEAN_AFTER else Shape.throw_velocity(planar, _heading))
 	_vent_cool = VENT_COOL
 	vent_shots += 1
 	_air = 0.0
+	if vent_shots == 1:
+		crater.open_way_home()
 	_show_word("FWOOM", Palette.AMBER, WORD_SECONDS, 56)
-	_flare(Palette.AMBER, centre() + Vector3(0.0, -DEPTH + 4.0, 0.0))
+	_flare(Palette.AMBER, vent_point() + Vector3.UP * 4.0)
+
+
+func _note_touch() -> void:
+	var intent = ctx.player.intent
+	if intent.move.length_squared() >= 0.02 or intent.jump_held or intent.shift_held or intent.brake_held or intent.movement_held:
+		touch()
+
+
+# A hand on the controls: the vent counts untouched throws from the next one.
+func touch() -> void:
+	_touched = true
 
 
 func _count_speed() -> void:
@@ -222,8 +287,11 @@ func _caption_rows() -> Array:
 	var rows: Array = [{"at": 0.6, "text": OPENER}]
 	for k in LOG.size():
 		rows.append({"at": CAPTION_FIRST + CAPTION_EVERY * k, "text": LOG[k]})
-	rows.append({"at": CRASH_AT, "text": CRASH})
 	return rows
+
+
+const CAPTION_UP := 150.0
+const CAPTION_HEIGHT := 80.0
 
 
 func _build_overlay() -> void:
@@ -231,17 +299,18 @@ func _build_overlay() -> void:
 	_layer.layer = 4
 	add_child(_layer)
 	_word = _label(64, Palette.AMBER, Control.PRESET_CENTER_TOP, 90.0)
-	_clock_label = _label(34, Palette.SAND, Control.PRESET_TOP_RIGHT, 24.0)
-	_clock_label.offset_left = -220.0
-	_clock_label.offset_right = -32.0
-	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_caption = _label(26, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -150.0)
+	# The crew's lines under the ball. The lap shows no skill slots.
+	_caption = _label(26, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -CAPTION_UP)
 	_caption.offset_left = 120.0
 	_caption.offset_right = -120.0
-	_caption.offset_bottom = -70.0
+	_caption.offset_bottom = -CAPTION_UP + CAPTION_HEIGHT
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_count = _label(150, Palette.AMBER, Control.PRESET_CENTER, -110.0)
-	_count.visible = false
+	_fade = ColorRect.new()
+	_fade.color = Color(Palette.CHARCOAL, 0.0)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_fade)
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_layer.move_child(_fade, _caption.get_index())
 
 
 func _label(size_px: int, color: Color, preset: int, top: float) -> Label:
@@ -255,7 +324,7 @@ func _label(size_px: int, color: Color, preset: int, top: float) -> Label:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(label)
 	label.set_anchors_and_offsets_preset(preset)
-	if preset == Control.PRESET_CENTER_TOP or preset == Control.PRESET_CENTER:
+	if preset == Control.PRESET_CENTER_TOP:
 		label.offset_left = -700.0
 		label.offset_right = 700.0
 	label.offset_top = top
@@ -275,112 +344,24 @@ func _show_word(word: String, color: Color, seconds: float, size_px: int, record
 
 
 func _step_overlay(delta: float) -> void:
-	var left := seconds_left()
-	_clock_label.text = "LAP  0:%02d" % int(ceilf(left))
 	_word_left = maxf(0.0, _word_left - delta)
 	_word.modulate.a = clampf(_word_left / 0.4, 0.0, 1.0)
 	if _seal != null and _seal.visible and not MotionPrefs.reduced_motion and clock - _shine_at <= Crest.SHINE_SECONDS + delta:
 		_seal.queue_redraw()
+	if _leaving >= 0.0:
+		return
 	var line := ""
 	for row in captions:
-		if clock >= float(row["at"]):
+		if clock >= float(row["at"]) and clock < float(row["at"]) + CAPTION_HOLD:
 			line = String(row["text"])
 	_caption.text = line
-	var count := int(ceilf(left))
-	_count.visible = left > 0.0 and count <= COUNT_FROM
-	if _count.visible:
-		_count.text = str(count)
-		_count.modulate.a = clampf(fmod(left, 1.0) / 0.3, 0.0, 1.0)
 
 
 func _over_rim() -> Vector3:
 	var ball: Vector3 = ctx.player.ball_position()
 	var out := Vector2(ball.x - centre().x, ball.z - centre().z)
 	out = out.normalized() if out.length() > 1.0 else Vector2(0.0, 1.0)
-	return centre() + Vector3(out.x * CREST_R, DEPTH * 0.2 + 6.0, out.y * CREST_R)
-
-
-func _build_impact_ring() -> void:
-	var ring := IndustrialKit.new()
-	for i in 18:
-		var radial := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 18.0)
-		var across := radial.cross(Vector3.UP)
-		var base := radial * (VENT_R * 0.84) - Vector3.UP * DEPTH
-		var height := 2.2 + 1.3 * cos(i * TAU / 3)
-		var tip := base + radial * 1.8 + Vector3.UP * height
-		IndustrialKit.beam(ring.steel, base - Vector3.UP, tip, 1.3)
-		IndustrialKit.beam(ring.paint, tip - across * 1.5, tip + across * 1.5, 0.65)
-		var next := radial.rotated(Vector3.UP, TAU / 18) * (VENT_R * 0.84) - Vector3.UP * DEPTH
-		IndustrialKit.beam(ring.steel, base + Vector3.UP * 0.45, next + Vector3.UP * 0.45, 0.85)
-	var remains := ring.mount(crater, "ImpactCrown", "bore")
-	remains.visibility_range_end = 0
-
-
-func _build_vent() -> void:
-	var vent := Node3D.new()
-	vent.name = "Vent"
-	add_child(vent)
-	vent.position = Vector3(0.0, -DEPTH + 0.4, 0.0)
-	var ring := MeshInstance3D.new()
-	ring.name = "VentExhaustRing"
-	ring.mesh = _vent_ring_mesh()
-	ring.material_override = _glow(Palette.AMBER, 3.0, 1.0)
-	vent.add_child(ring)
-	var column := MeshInstance3D.new()
-	column.name = "VentPlume"
-	column.mesh = _vent_plume_mesh()
-	column.material_override = _glow(Palette.AMBER, 1.2, 0.16)
-	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	column.position.y = DEPTH * 0.8
-	vent.add_child(column)
-
-
-static func _vent_ring_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 24
-	var r_mid := VENT_R - 0.9
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var am := (a0 + a1) * 0.5
-		var arc_len := (a1 - a0) * r_mid
-		var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * r_mid, 0.0, sin(am) * r_mid))
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(1.85, 0.95, arc_len * 0.92), 0.16, 0.25, xf)
-		var inner_r := VENT_R - 3.0
-		var inner_xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * inner_r, 0.55, sin(am) * inner_r))
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.75, 0.48, (a1 - a0) * inner_r * 0.86), 0.08, 0.25, inner_xf)
-	for k in 16:
-		var a := TAU * float(k) / 16.0
-		var vane_r := VENT_R - 1.95
-		var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.35), Vector3(cos(a) * vane_r, 0.38, sin(a) * vane_r))
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.1, 0.22, 0.52), 0.04, 0.3, xf)
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _vent_plume_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var h := DEPTH * 1.6
-	var hh := h * 0.5
-	for k in 12:
-		var a := TAU * float(k) / 12.0
-		var r_mid := VENT_R * 0.8
-		var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.08), Vector3(cos(a) * r_mid, 0.0, sin(a) * r_mid))
-		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.42, h, 1.35), 0.06, 0.15, xf)
-	for band in [-0.65, -0.2, 0.25, 0.7]:
-		var y := hh * float(band)
-		var r := lerpf(VENT_R * 0.9, VENT_R * 0.7, (float(band) + 1.0) * 0.5)
-		var segs := 16
-		for i in segs:
-			var a0 := TAU * float(i) / float(segs)
-			var a1 := TAU * float(i + 1) / float(segs)
-			var am := (a0 + a1) * 0.5
-			var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * r, y, sin(am) * r))
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.6, 0.55, (a1 - a0) * r * 0.88), 0.08, 0.2, xf)
-	st.generate_tangents()
-	return st.commit()
+	return centre() + Vector3(out.x * Shape.RIM_R, 18.0, out.y * Shape.RIM_R)
 
 
 static func _add_star_spike(st: SurfaceTool, dir: Vector3, length: float, base_r: float) -> void:

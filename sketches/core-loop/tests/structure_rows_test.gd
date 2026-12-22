@@ -7,9 +7,11 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
+const Harness := preload("res://tests/doubles/module_harness.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const TICK_LIMIT := 1200
+# The Mind opens only by its own clock, so its fight takes about 55 s of ticks.
+const TICK_LIMIT := 9000
 
 class TwoWorldGame extends "res://src/game.gd":
 	func _chosen_table():
@@ -141,15 +143,14 @@ func _fight() -> void:
 	if module == _game.boss:
 		module._defeat("ram", _game.player.ball_position())
 		return
+	# The stand-in ball never dodges; this test pins the order of the run, not the ball's survival.
+	_game.run.hp = _game.run.max_hp
 	# The built world-two row selects the real stub module. Break its posture body
 	# through its hit seam; the module emits the boss defeat, then flow advances.
 	var warden = module.warden
 	if not is_instance_valid(warden) or warden.is_dead():
 		return
-	var result: Dictionary = warden.judge_hit("slam", 9999.0, true, 3)
-	warden.on_struck("slam", String(result.get("part", "")), result)
-	if bool(result.get("shatter", false)):
-		warden.take_damage(float(result.get("dealt", 0.0)))
+	Harness.hit(module)
 
 
 func _physics_process(_delta: float) -> bool:
