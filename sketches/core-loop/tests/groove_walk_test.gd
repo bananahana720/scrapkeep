@@ -21,8 +21,10 @@ const FAST := 48.0
 # The part of the lap they work on, and one that takes in the slow top.
 const STRETCH := Vector2(0.26, 0.74)
 const STRETCH_TOO_SLOW := Vector2(0.02, 0.5)
-const STARTS := 8
-const LAPS := 2.0
+const STARTS := 16
+# From so long before the great ball reaches where they start, to well after it has gone.
+const BEFORE_S := 15.0
+const WATCHED_S := 34.0
 # A quarter of a metre of air beside the great ball, at least.
 const AIR := 0.25
 const SEEN_S := 0.9
@@ -50,11 +52,11 @@ func _initialize() -> void:
 		t.check("nobody stands in the groove when the great ball passes, %d Hz" % rate, least > AIR, "nearest %.2f m" % least)
 		t.check("the great ball did come by, %d Hz" % rate, passes >= STARTS, "%d times" % passes)
 		t.check("they are off the groove %.1f s before it, %d Hz" % [SEEN_S, rate], early >= SEEN_S - 0.05, "%.2f s" % early)
-		t.check("one step for one pass, %d Hz" % rate, absi(steps - passes) <= STARTS, "%d steps, %d passes" % [steps, passes])
+		t.check("one step for one pass, %d Hz" % rate, steps == passes, "%d steps, %d passes" % [steps, passes])
 	var worst := 0.0
 	for start in STARTS:
 		worst = maxf(worst, maxf(absf(ends[60][start] - ends[90][start]), absf(ends[90][start] - ends[120][start])))
-	t.check("60, 90 and 120 Hz work the same stretch", worst < 1.5, "%.2f m apart after %.0f laps" % [worst, LAPS])
+	t.check("60, 90 and 120 Hz work the same stretch", worst < 1.5, "%.2f m apart after %.0f s" % [worst, WATCHED_S])
 	for stretch: Vector2 in [STRETCH, STRETCH_TOO_SLOW]:
 		var walk := GrooveWalk.new()
 		walk.setup(path, CrewDefs.SWEEPERS.walk, stretch.x * path.lap_m(), stretch.y * path.lap_m(), 0.0, 1, 1)
@@ -81,13 +83,13 @@ func _walk(path: GreatPath, rate: int, start: int) -> Dictionary:
 	var to := path.lap_m() * STRETCH.y
 	walk.setup(path, row, from, to, lerpf(from, to, float(start) / STARTS), 1 if start % 2 == 0 else -1, 1 if start % 3 == 0 else -1)
 	var told := {"least": INF, "early": INF, "passes": 0, "steps": 0, "end": 0.0}
-	var began := path.lap_s() * 0.5 + path.wait_for(path.along(walk.gone).at, 0.0)
+	var began := path.lap_s() - BEFORE_S + path.wait_for(path.along(walk.gone).at, 0.0)
 	var clock := began
 	var was_off := false
 	var off_at := 0.0
 	var near_before := INF
 	var nearer := false
-	for i in int(path.lap_s() * LAPS * rate):
+	for i in int(WATCHED_S * rate):
 		clock = began + (i + 1) / float(rate)
 		walk.step(1.0 / rate, clock)
 		var stone: Vector3 = path.where(clock).at
