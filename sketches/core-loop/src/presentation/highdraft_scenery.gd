@@ -1645,7 +1645,6 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	var wheels: Array[Transform3D] = []
 	var frames: Array[Transform3D] = []
 	var ropes: Array[Transform3D] = []
-	var end_sills: Array[Transform3D] = []
 	var wall_skirts: Array[Transform3D] = []
 	var fallback_masts: Array[Transform3D] = []
 	var has_mast_glb := ResourceLoader.exists(HD_DIR + "hd_mast.glb")
@@ -1721,10 +1720,6 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				# Overlap adjacent tiles slightly along X to close gaps on the parabolic curve.
 				end_xf.basis = end_xf.basis.scaled_local(Vector3(1.12, 1.0, 1.0))
 				ends.append(end_xf)
-				# Continuous dark tarred backing sill sealing any remaining triangular shadow gap underneath.
-				var sill_xf := _oriented_xf(Vector3(p2.x, py + 0.1, p2.y) + Vector3(back_out.x, 0.0, back_out.y) * 0.9, sloped_x, Vector3(back_out.x, 0.0, back_out.y))
-				sill_xf.basis = sill_xf.basis.scaled_local(Vector3(w_step * 1.18, 2.8, 1.6))
-				end_sills.append(sill_xf)
 
 			# Deep dark weathered canvas skirt covering the sheer south drop-off face down into the clouds.
 			var skirt_tiles := maxi(1, int(floor(float(sz[2]) / 24.0)))
@@ -1831,16 +1826,9 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 		var cord := BoxMesh.new()
 		cord.size = Vector3(1.0, 1.0, 1.0)
 		var cord_mat := StandardMaterial3D.new()
-		cord_mat.albedo_color = Color(0.24, 0.19, 0.14)
+		cord_mat.albedo_color = Color(0.42, 0.36, 0.30)
 		cord_mat.roughness = 0.92
 		_add_mm(parent, "CanopyRopes", cord, cord_mat, ropes)
-	if not end_sills.is_empty():
-		var sill_mesh := BoxMesh.new()
-		sill_mesh.size = Vector3.ONE
-		var sill_mat := StandardMaterial3D.new()
-		sill_mat.albedo_color = Color(0.18, 0.15, 0.14)
-		sill_mat.roughness = 0.92
-		_add_mm(parent, "CanopyEndSills", sill_mesh, sill_mat, end_sills)
 	if not wall_skirts.is_empty():
 		var skirt_mesh := BoxMesh.new()
 		skirt_mesh.size = Vector3.ONE

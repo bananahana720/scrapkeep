@@ -177,8 +177,8 @@ def build():
         (9.25,  1.50,  9.52, 10.60, -1.70, 0.55),
     ]
 
-    # Heavy bolted ground sill timber running along front base (y = 0) + rear anchor beam (z = -4.85)
-    cbox(base, "ash_beam", (20.2, 0.44, 0.72), (0.0, 0.22, 1.58), w3.C_HD_WOOD_DK, ch=0.035)
+    # Heavy bolted ground sill timber running along front base (extended below y=0 to seal curved canopy seams).
+    cbox(base, "ash_beam", (20.8, 1.08, 0.88), (0.0, -0.02, 1.56), w3.C_HD_WOOD, ch=0.04)
     cbox(base, "ash_planks", (20.0, 0.26, 1.15), (0.0, 0.13, -4.75), w3.C_HD_WOOD_DK, ch=0.03)
     # Rear inspection catwalk planks (human-scale working platform between backstay anchors)
     for k, pz in enumerate((-3.85, -3.38)):
@@ -198,8 +198,12 @@ def build():
             col = w3.C_HD_WOOD_NEW  # one visibly newer replaced spar
         # Main leaning spar (round tapered trunk-spar, 0.52-0.66 m thick)
         w3.rod_g(base, "ash_spar", tuple(vb), tuple(vt), r=thick * 0.50, r2=thick * 0.37, segs=10, color=col)
-        # Iron deck shoe with twin cheek straps & wedges at spar foot
+        # Iron deck shoe with twin cheek straps & wedges at spar foot + strap binding the ground sill
         cbox(base, "cast_bronze", (thick * 1.18, 0.56, thick * 1.32), (xb, 0.28, zb), w3.C_HD_IRON, ch=0.025)
+        cbox(base, "cast_bronze", (0.28, 1.14, 0.96), (xb, -0.02, 1.56), w3.C_HD_IRON_HI, ch=0.015)
+        cbox(base, "canvas", (0.14, 0.34, 0.04), (xb + 0.06, 0.12, 2.02), w3.C_HD_RUST, ch=0.004)
+        w3.hex_bolt(base, "cast_bronze", (xb, 0.28, 2.05), (0, 0, 1), r=0.055, color=w3.C_HD_IRON_HI)
+        w3.hex_bolt(base, "cast_bronze", (xb, -0.18, 2.05), (0, 0, 1), r=0.055, color=w3.C_HD_IRON_HI)
         w3.hex_bolt(base, "cast_bronze", (xb - thick * 0.58, 0.38, zb + 0.18), (-1, 0, 0), r=0.055, color=w3.C_HD_IRON_HI)
         w3.hex_bolt(base, "cast_bronze", (xb + thick * 0.58, 0.38, zb + 0.18), (1, 0, 0), r=0.055, color=w3.C_HD_IRON_HI)
         # Iron bands (wooldings) clamping each spar

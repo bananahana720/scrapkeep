@@ -63,29 +63,29 @@ C_LAMP_HEX = "d98816"              # deep warm amber beacon
 C_LIGHTNING_HEX = "eef0ff"         # crisp white-violet lightning needle core
 
 # Weathered rigging palette for rebuilt Highdraft kit (no blue, no red, no candy stripes).
-# Values sit mid-high so storm shadows over PBR wood/iron/rope tiles never crush to black.
-C_HD_WOOD = (0.84, 0.78, 0.68)       # weathered grey-brown spruce/ash
-C_HD_WOOD_LT = (0.94, 0.88, 0.78)    # dry sun-bleached / replaced board
-C_HD_WOOD_DK = (0.68, 0.61, 0.52)    # damp lower timber / shaded underside
-C_HD_WOOD_NEW = (1.00, 0.94, 0.82)   # single newer replacement plank
-C_HD_CANVAS = (0.92, 0.87, 0.77)     # unbleached off-white / ochre sailcloth
-C_HD_CANVAS_OCHRE = (0.86, 0.74, 0.56)  # aged ochre patch / reinforcement panel
-C_HD_CANVAS_DK = (0.68, 0.62, 0.53)  # rain-darkened fold / seam / valance bottom
-C_HD_CANVAS_WET = (0.58, 0.55, 0.50) # grey rain-streaked lower cloth
-C_HD_ORANGE_SIG = (0.84, 0.48, 0.20) # rare signal tab only
-C_HD_ROPE = (1.00, 0.96, 0.88)       # over already-dark tarred_rope texture (keeps strands readable)
-C_HD_ROPE_DK = (0.92, 0.86, 0.76)    # heavy tarred standing rigging
-C_HD_ROPE_LT = (1.00, 0.98, 0.90)    # chafed / dry running rigging & lanyards
-C_HD_IRON = (0.76, 0.70, 0.64)       # weathered brown-iron strap / shoe / chainplate
-C_HD_IRON_DK = (0.58, 0.54, 0.49)    # oily / soot-stained iron hardware
-C_HD_IRON_HI = (0.92, 0.86, 0.78)    # rubbed bolt head / pin / brake rim
-C_HD_RUST = (0.64, 0.36, 0.22)       # wet rust streak below iron bolts
-C_HD_LEATHER = (0.64, 0.46, 0.30)    # chafing leather / sling pocket / sheave liner
-C_HD_COPPER_GRN = (0.54, 0.74, 0.64) # verdigris-aged copper sheathing (hd_needle)
-C_HD_COPPER_SCAR = (1.00, 0.76, 0.46)# bright fresh lightning-scarred copper
-C_HD_GLASS_BRN = (0.54, 0.38, 0.25)  # ribbed brown glass insulator
-C_HD_GREASE = (0.34, 0.32, 0.29)     # dark grease at bearings / axles
-C_HD_STONE_WT = (0.66, 0.63, 0.59)   # loom counterweight stone
+# Lifted so sun-bleached spruce sits at ~0.35-0.45, tarred rope >= 0.10, wrought iron >= 0.12 in shade.
+C_HD_WOOD = (0.90, 0.85, 0.76)       # weathered grey-brown spruce/ash
+C_HD_WOOD_LT = (0.98, 0.94, 0.86)    # dry sun-bleached / replaced board
+C_HD_WOOD_DK = (0.80, 0.74, 0.66)    # damp lower timber / shaded underside
+C_HD_WOOD_NEW = (1.00, 0.96, 0.86)   # single newer replacement plank
+C_HD_CANVAS = (0.94, 0.89, 0.79)     # unbleached off-white / ochre sailcloth
+C_HD_CANVAS_OCHRE = (0.88, 0.76, 0.58)  # aged ochre patch / reinforcement panel
+C_HD_CANVAS_DK = (0.72, 0.66, 0.57)  # rain-darkened fold / seam / valance bottom
+C_HD_CANVAS_WET = (0.62, 0.59, 0.54) # grey rain-streaked lower cloth
+C_HD_ORANGE_SIG = (0.86, 0.50, 0.22) # rare signal tab only
+C_HD_ROPE = (1.00, 0.98, 0.92)       # over lifted tarred_rope texture (keeps strands readable)
+C_HD_ROPE_DK = (0.96, 0.91, 0.83)    # heavy tarred standing rigging
+C_HD_ROPE_LT = (1.00, 0.99, 0.94)    # chafed / dry running rigging & lanyards
+C_HD_IRON = (0.92, 0.87, 0.80)       # weathered wrought-iron strap / shoe / chainplate
+C_HD_IRON_DK = (0.80, 0.76, 0.70)    # oily / soot-stained iron hardware (never < 0.12)
+C_HD_IRON_HI = (1.00, 0.96, 0.90)    # rubbed bolt head / pin / brake rim
+C_HD_RUST = (0.80, 0.46, 0.28)       # wet rust streak below iron bolts
+C_HD_LEATHER = (0.72, 0.54, 0.36)    # chafing leather / sling pocket / sheave liner
+C_HD_COPPER_GRN = (0.60, 0.78, 0.68) # verdigris-aged copper sheathing (hd_needle)
+C_HD_COPPER_SCAR = (1.00, 0.80, 0.50)# bright fresh lightning-scarred copper
+C_HD_GLASS_BRN = (0.62, 0.46, 0.32)  # ribbed brown glass insulator
+C_HD_GREASE = (0.58, 0.55, 0.51)     # dark grease at bearings / axles (readable in shade)
+C_HD_STONE_WT = (0.74, 0.71, 0.67)   # loom counterweight stone
 
 WOOD_SLOTS = ("deck", "ash_spar", "ash_beam", "ash_planks")
 LEGACY_ALIAS = {
@@ -104,8 +104,8 @@ def setup_w3_slots():
     common.SLOTS["rope"] = {"vc": True, "rough": 0.88, "metal": 0.0}
     common.SLOTS["tarred_rope"] = {"vc": True, "rough": 0.88, "metal": 0.0}
     common.SLOTS["net"] = {"vc": True, "rough": 0.92, "metal": 0.0}
-    common.SLOTS["bronze"] = {"vc": True, "rough": 0.44, "metal": 0.78}
-    common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.44, "metal": 0.78}
+    common.SLOTS["bronze"] = {"vc": True, "rough": 0.58, "metal": 0.28}
+    common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.58, "metal": 0.28}
     common.SLOTS["lamp"] = {"color": C_LAMP_HEX, "emit": 0.90, "rough": 0.22}
     common.SLOTS["lightning"] = {"color": C_LIGHTNING_HEX, "emit": 1.65, "rough": 0.14}
     common.SLOTS["glass"] = {"color": "c9dde8", "rough": 0.12, "metal": 0.05, "alpha": 0.48}
@@ -485,8 +485,9 @@ def paint_w3_weather(p):
                 if n > 0.80:
                     srgb = mix3(srgb, C_VERDIGRIS, (n - 0.80) * 0.85)
             if ny > 0.55 and slot not in ("tarred_rope", "rope"):
-                srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.10)
-            srgb = tuple(max(0.20, min(1.0, c)) for c in srgb)
+                srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.12)
+            floor_v = 0.44 if slot in ("bronze", "cast_bronze", "tarred_rope", "rope") else 0.38
+            srgb = tuple(max(floor_v, min(1.0, c)) for c in srgb)
             loop[col_layer] = common.rgba(srgb)
 
 
