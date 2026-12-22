@@ -48,6 +48,7 @@ func _run() -> void:
 	before = _c.held()
 	_t.check("Continue with the relic", await _c.again_at_once())
 	game = _c.game
+	await _c.ticks(4)
 	_t.eq("the relic ring is found again", _c.rings("dear").size(), 1)
 	await _c.through(_c.rings("dear")[0])
 	_t.check("it stays sold", _c.rings("dear")[0].closed and _c.rings("dear")[0].part_id == relic)

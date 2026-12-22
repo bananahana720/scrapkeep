@@ -5,10 +5,11 @@ extends RefCounted
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
+const RunProgress := preload("res://src/core/run_progress.gd")
 const T := preload("res://tests/support/t.gd")
 
 # These may differ by what passes between two reads, or by design.
-const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "hp"]
+const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "hp", "wear_accum"]
 
 var tree: SceneTree
 var path := ""
@@ -84,7 +85,8 @@ func _plant() -> void:
 func change_progress(change: Callable) -> void:
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path + ".park"))
 	change.call(doc)
-	put_file(path + ".park", JSON.stringify(doc, "", true, true).to_utf8_buffer())
+	doc.erase("seal")
+	put_file(path + ".park", RunProgress.sealed(doc).to_utf8_buffer())
 
 
 func put_file(at: String, bytes: PackedByteArray) -> void:

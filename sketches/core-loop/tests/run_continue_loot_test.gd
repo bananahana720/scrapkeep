@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Continued := preload("res://tests/support/continued_run.gd")
+const Panels := preload("res://src/build/panels.gd")
 const T := preload("res://tests/support/t.gd")
 
 # What lies about in a park, stands to be smashed or is sold in a ring: after Continue none of it pays twice, and the
@@ -19,6 +20,15 @@ func _streams(build) -> Array:
 	return [build.loot_rng, build.panel_rng, build.scrap_rng, build.chain_rng].map(func(rng): return rng.state)
 
 
+# By kind, amount and the metre they lie on: they bob.
+func _lying(game) -> Array:
+	var out: Array = game.build.scrap.lying().map(func(row): return "%s %s %d %d" % [row[0], row[4], roundi(row[1]), roundi(row[3])])
+	for drop in game.combat.consumables.live_drops():
+		out.append("%s %d %d" % [drop.consumable_id, roundi(drop.global_position.x), roundi(drop.global_position.z)])
+	out.sort()
+	return out
+
+
 func _run() -> void:
 	await _c.start(1)
 	var game = _c.game
@@ -33,6 +43,14 @@ func _run() -> void:
 	game.player.reset_to(game.ctx.terrain.spawn_point(1) + Vector3.UP * 2.0)
 	await _c.ticks(20)
 	var gone: Array = game.build.scrap.laid_gone()
+
+	# Some things fall and are not picked up.
+	var aside: Vector3 = laid[laid.size() - 1] + Vector3(0.0, 0.0, 40.0)
+	game.build.scrap.drop(aside, 5, game.build.scrap_rng)
+	game.build.scrap.drop_cogs(aside, 4)
+	game.build.scrap.drop_panel(aside, Panels.ROWS.keys()[0])
+	game.ctx.spawner.drop_consumable("consumable_nitro_siphon", aside)
+	await _c.ticks(2)
 
 	# Smash the best paying piece.
 	var pieces = game.ctx.destructibles
@@ -67,6 +85,8 @@ func _run() -> void:
 	var active: String = game.combat.actives.active_id if game.combat.get("actives") != null else ""
 	game.flow.keep_now()
 	var streams := _streams(game.build)
+	var lying := _lying(game)
+	_t.check("things lie about", lying.size() >= 11, str(lying))
 	var before: Dictionary = _c.held()
 	_t.check("Continue goes on", await _c.again_at_once())
 	game = _c.game
@@ -83,6 +103,7 @@ func _run() -> void:
 		for fab in game.build.fabricators.records():
 			if fab.at.is_equal_approx(ring_at):
 				_t.eq("the ring asks its new price", game.build.fabricators.price_of(fab, game.run.parts), price)
+	_t.eq("what lay about lies there", _lying(game), lying)
 	await _c.built()
 	pieces = game.ctx.destructibles
 	_t.eq("the piles have paid what they paid", pieces.loot(), paid)

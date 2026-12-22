@@ -62,7 +62,7 @@ func _run() -> void:
 	# In the middle of the Warden fight.
 	game.events.enemy_struck.emit(game.flow.warden, "ram", 10.0)
 	game.run.add_cogs(100)
-	game.ctx.spawner.strike(game.flow.warden, "slam", 400.0)
+	game.flow.warden.hp *= 0.5
 	_t.check("the Warden is awake and hurt", game.flow.engaged() and game.flow.warden_integrity() < 0.999, "%.3f" % game.flow.warden_integrity())
 	game.flow.keep_now()
 	before = _c.held()
@@ -83,6 +83,25 @@ func _run() -> void:
 	await _c.frames(2)
 	game = _c.game
 	_t.check("a damaged file does not refuse the run", game.flow.resume_run() and game.run.cogs == 0, "%d cogs" % game.run.cogs)
+
+	# So does one where a value has the wrong kind but the text still reads.
+	_c.close()
+	var text := kept.get_string_from_utf8()
+	_t.check("the file says what is lying about", text.contains("\"lying\":["))
+	_c.put_file(_c.path + ".park", text.replace("\"lying\":[", "\"lying\":[7,").to_utf8_buffer())
+	_c.boot()
+	await _c.frames(2)
+	game = _c.game
+	_t.check("a wrong kind of value does not refuse the run", game.flow.resume_run() and game.run.cogs == 0, "%d cogs" % game.run.cogs)
+
+	# A retry gives up what the park gave, on the disk as well.
+	game.run.add_cogs(77)
+	game.flow.keep_now()
+	game.flow.retry_stage()
+	_t.eq("a retry gives the cogs up", game.run.cogs, 0)
+	_t.check("Continue right after a retry", await _c.again())
+	game = _c.game
+	_t.eq("they do not come back", game.run.cogs, 0)
 
 	# Death ends it, whatever lies on the disk.
 	var alive: PackedByteArray = FileAccess.get_file_as_bytes(_c.path)

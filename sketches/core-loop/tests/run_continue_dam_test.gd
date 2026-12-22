@@ -77,6 +77,11 @@ func _run() -> void:
 		await _c.through(rings[0])
 		_t.eq("the %s ring sold once" % kind, _c.rings(kind)[0].purchases, 1)
 
+	# Out of everything's way, so that only the clock runs.
+	game.player.reset_to(game.ctx.terrain.spawn_point(1) + Vector3.UP * 2.0)
+	game.player.set_frozen(true)
+	await _c.ticks(20)
+
 	# The last write is at most two seconds old. Nothing says goodbye to the game.
 	var costs := []
 	for i in 7:
