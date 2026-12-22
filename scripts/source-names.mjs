@@ -17,7 +17,7 @@ L39  a shader function has a variable with the name of a uniform. Godot writes t
      An argument may have the name of a uniform: Godot keeps the two apart.
 L40  a script declares the same function twice, so it does not load.
 
-Old L39 findings are counted in scripts/sketch-lint.baseline.json.`;
+Old L39 findings are counted in scripts/sketch-lint.baseline.json. What only a graphics card can tell is asked by scripts/shader-check.mjs.`;
 
 const TYPE = "(?:float|u?int|bool|[biu]?vec[234]|mat[234]|sampler\\w+)";
 
