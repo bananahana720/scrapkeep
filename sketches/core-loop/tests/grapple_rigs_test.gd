@@ -499,6 +499,10 @@ func _check_cast(rate: int) -> void:
 	var lip := (cable[-6] + cable[-5]) * 0.5 - socket
 	t.check("%d Hz side load clears the jaw and ends at the socket" % rate, lip.dot(outward) > 0.5 and lip.y < -2.68 \
 		and ((cable[-2] + cable[-1]) * 0.5).is_equal_approx(socket) and stub.kit.anchor == contact)
+	for frame in rate / 2:
+		view.step(delta)
+		rig.step(delta)
+	t.check("%d Hz once held, the closed ring alone marks the anchor" % rate, not view.post_ring.visible and sockets.holding())
 	stub.pos = start
 	events.grapple_fired.emit(contact)
 	view.step(delta)

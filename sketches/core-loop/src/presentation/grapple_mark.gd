@@ -84,6 +84,10 @@ func seat(point: Vector3, normal: Vector3) -> void:
 	_facing = Basis.looking_at(-normal, Vector3.UP if absf(normal.y) < 0.99 else Vector3.FORWARD)
 
 
+func holding() -> bool:
+	return visible and _seated
+
+
 # `wanted` while there is a mark to show, `holding` once the hook has bitten.
 func step(delta: float, wanted: bool, holding: bool, ball: Vector3, still: bool) -> void:
 	if wanted:

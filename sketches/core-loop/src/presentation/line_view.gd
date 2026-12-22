@@ -130,6 +130,8 @@ var collar_radius := 0.0
 var collar_scale := 1.0
 var collar_rings := 0
 var post_ring: MeshInstance3D
+# Set by the rig while the forged ring holds the anchor: the post ring is then only the bite's flash.
+var ring_marks := false
 var pop: MeshInstance3D
 var cable_solver: HarpoonPhysicsRig.CableSolver
 var fairlead_spool: HarpoonPhysicsRig.FairleadSpool
@@ -1154,7 +1156,7 @@ func _draw_latch(kit, ball: Vector3, delta: float, snap := {}) -> void:
 		_seat_barb(kit, ball, delta)
 	else:
 		_free_barb()
-	post_ring.visible = on_world
+	post_ring.visible = on_world and (not ring_marks or _bite_spark_age >= 0.0)
 	var ring: ImmediateMesh = post_ring.mesh
 	ring.clear_surfaces()
 	var ring_ink := post_ring.get_node_or_null("PostRingInk") as MeshInstance3D

@@ -264,6 +264,11 @@ func _step_jaws(face: Socket, delta: float, active: bool, caught: bool, opening:
 	face.pose()
 
 
+# Whether the forged ring is closed on the anchor, so nothing else needs to say so.
+func holding() -> bool:
+	return _field != null and _field.holding()
+
+
 func _drop_field() -> void:
 	if _field != null:
 		_field.free()
