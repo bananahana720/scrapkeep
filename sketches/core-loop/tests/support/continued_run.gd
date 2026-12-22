@@ -34,9 +34,11 @@ func boot():
 	return game
 
 
-func start(stage := 1, pilot := 1) -> void:
+# `draw` fixes what the run draws, such as the jobs a yard asks for.
+func start(stage := 1, pilot := 1, draw: Variant = null) -> void:
 	boot()
 	await frames(2)
+	game.run.run_seed_override = draw
 	game.flow.press_start()
 	game.flow.choose_class(pilot)
 	await frames(3)

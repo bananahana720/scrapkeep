@@ -112,6 +112,8 @@ const COG_LINE_SIDE := 1.5
 const COG_RING := 1.8
 var cog_values: Array[int] = []
 var _panels := {}
+var _laid := {}
+var _laid_gone: Array[String] = []
 var _panel_stacks := {}
 var panel_takes: Array[Dictionary] = []
 var _panel_mesh: Mesh
@@ -421,6 +423,33 @@ func lay_trail(terrain, trail: Dictionary) -> void:
 		_trail[_add(spot + Vector3.UP * TRAIL_OVER_GROUND)] = true
 	_batch_depth -= 1
 	_sync_multimeshes()
+
+
+# Names what the stage laid out, each piece by the spot it lies on, and takes away what was picked up before.
+func note_laid(gone: Array) -> void:
+	_laid.clear()
+	_laid_gone.clear()
+	var before := {}
+	for spot in gone:
+		before[String(spot)] = true
+	_batch_depth += 1
+	for item in _items.duplicate():
+		var spot := "%d_%d" % [roundi(item.position.x * 10.0), roundi(item.position.z * 10.0)]
+		_laid[item] = spot
+		if before.has(spot):
+			_forget(item)
+			_spatial_remove(item)
+			_items_remove(item)
+			if item is PickupItem:
+				_bucket_remove(item)
+			_recycle(item)
+	_batch_depth -= 1
+	_sync_multimeshes()
+
+
+# The spots of the laid pieces that are gone.
+func laid_gone() -> Array:
+	return _laid_gone.duplicate()
 
 
 # Where the trail's pieces still on the field float, in the order laid.
@@ -880,6 +909,8 @@ func clear() -> void:
 	_age.clear()
 	_cogs.clear()
 	_units.clear()
+	_laid.clear()
+	_laid_gone.clear()
 	_panels.clear()
 	_panel_stacks.clear()
 	_caches.clear()
@@ -1492,6 +1523,9 @@ func _forget(item) -> void:
 		_phase.erase(item)
 	if not _base_y.is_empty():
 		_base_y.erase(item)
+	if _laid.has(item):
+		_laid_gone.append(_laid[item])
+		_laid.erase(item)
 
 
 # Loose scrap pieces: no recovery cluster, no gear.

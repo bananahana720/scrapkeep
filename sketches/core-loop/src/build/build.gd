@@ -30,6 +30,7 @@ const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Panels := preload("res://src/build/panels.gd")
+const ParkGiven := preload("res://src/core/park_given.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Consumables := preload("res://src/build/consumables.gd")
@@ -92,6 +93,9 @@ var panel_rng := RandomNumberGenerator.new()
 var scrap_rng := RandomNumberGenerator.new()
 var chain_rng := RandomNumberGenerator.new()
 const GATE_CARDS := "gate_cards"
+const LOOT := "loot"
+const LAID := "laid_scrap"
+const RINGS := "rings"
 var _vaults_paid := 0
 var _overtimes_paid := 0
 var called_shot: Node3D
@@ -262,6 +266,9 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	if ctx.get("given") != null:
 		ctx.given.keep(GATE_CARDS, func() -> Array: return gates.offers.map(func(offer): return offer["part_id"]))
+		ctx.given.keep(LOOT, _loot_now)
+		ctx.given.keep(LAID, scrap.laid_gone)
+		ctx.given.keep(RINGS, fabricators.sales)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
 	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool):
@@ -1356,9 +1363,38 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_speed_tier = ctx.player.speed_tier()
 	scrap.lay_out(ctx.terrain, ctx.terrain.scrap_lines(stage), ctx.flow.stage_def()["scrap_density"], ctx.rng)
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
+	scrap.note_laid(_kept(LAID, []) if _kept(LAID) is Array else [])
 	scrap.set_deferred_sync(true)
 	fabricators.lay_out(ctx.terrain, stage, _class_id(), ctx.rng, ctx.run.parts)
+	fabricators.stand_sold(_kept(RINGS))
+	_loot_as_left(_kept(LOOT))
 	recompute(true)
+
+
+func _kept(id: String, fallback: Variant = null) -> Variant:
+	return ctx.given.kept(id, fallback) if ctx.get("given") != null else fallback
+
+
+# The luck of the park's drops goes on where it stood: leaving never draws again. A stream's state needs all 64 bits,
+# more than a JSON number holds.
+func _loot_now() -> Dictionary:
+	return {"vaults": _vaults_paid, "overtimes": _overtimes_paid, "dry": dropper.dry,
+		"streams": [loot_rng, panel_rng, scrap_rng, chain_rng].map(func(rng): return str(rng.state)),
+		"caches": null if _caches_pending else scrap.caches().map(func(cache): return ParkGiven.spot(cache["foot"]))}
+
+
+func _loot_as_left(left: Variant) -> void:
+	if not left is Dictionary:
+		return
+	_vaults_paid = int(left.get("vaults", 0))
+	_overtimes_paid = int(left.get("overtimes", 0))
+	dropper.dry = int(left.get("dry", 0))
+	var streams: Variant = left.get("streams")
+	if streams is Array and streams.size() == 4 and streams.all(func(state): return state is String and state.is_valid_int()):
+		var i := 0
+		for rng in [loot_rng, panel_rng, scrap_rng, chain_rng]:
+			rng.state = String(streams[i]).to_int()
+			i += 1
 
 
 func _on_stage_content_cleared(reason: String) -> void:
@@ -1556,10 +1592,15 @@ func _place_rib_caches() -> void:
 			return
 		spots.append(at if ground == null else ground)
 	_caches_pending = false
+	var loot: Variant = _kept(LOOT)
+	var waiting: Variant = loot.get("caches") if loot is Dictionary else null
 	for at in spots:
-		scrap.drop_panel(at, Panels.draw(rng, _class_id()), false, true)
+		var panel := Panels.draw(rng, _class_id())
+		if not waiting is Array or waiting.any(func(foot): return ParkGiven.at_spot(foot, Vector3.INF).distance_to(at) < CACHE_SAME_M):
+			scrap.drop_panel(at, panel, false, true)
 
 
+const CACHE_SAME_M := 1.0
 const CACHE_RAY_UP := 2.0
 const CACHE_RAY_DOWN := 1.0
 const CACHE_WAIT_TICKS := 30

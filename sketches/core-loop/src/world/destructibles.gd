@@ -106,6 +106,7 @@ var _order: Array[String] = []
 var _grid := {}
 var _refused: Array[Dictionary] = []
 var _breaks: Array[String] = []
+var _paid_before := {}
 var _scrap_paid := 0
 var _cogs_paid := 0
 var _consumables_paid := 0
@@ -426,6 +427,7 @@ func teardown() -> void:
 	_dust_mesh = null
 	_dust_mat = null
 	_material = null
+	_paid_before = {}
 	_scrap_paid = 0
 	_cogs_paid = 0
 	_consumables_paid = 0
@@ -613,6 +615,24 @@ func contains_point(id: String, point: Vector3, margin: float = 0.0) -> bool:
 
 func refusals() -> Array[Dictionary]:
 	return _refused.duplicate()
+
+
+# What this park's pieces have paid. A piece may stand again after Continue, but it never pays a second time.
+func paid() -> Dictionary:
+	var ids := _paid_before.duplicate()
+	for id in _breaks:
+		ids[id] = true
+	return {"ids": ids.keys(), "scrap": _scrap_paid, "cogs": _cogs_paid, "consumables": _consumables_paid}
+
+
+func paid_before(left: Variant) -> void:
+	if not left is Dictionary or not left.get("ids") is Array:
+		return
+	for id in left.ids:
+		_paid_before[String(id)] = true
+	_scrap_paid = int(left.get("scrap", 0))
+	_cogs_paid = int(left.get("cogs", 0))
+	_consumables_paid = int(left.get("consumables", 0))
 
 
 func break_order() -> Array[String]:
@@ -1213,7 +1233,7 @@ func _damage_feedback(p: Piece, at: Vector3, dir: Vector3, speed: float) -> void
 
 
 func _pay(p: Piece) -> void:
-	if _is_scrapless():
+	if _is_scrapless() or _paid_before.has(p.id):
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Interact.luck_seed(_seed, _run_id, _stage, "destructible:" + p.id)

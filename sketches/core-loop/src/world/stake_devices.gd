@@ -114,6 +114,11 @@ static func stack_challenge(run, at := Vector3.ZERO) -> Dictionary:
 	return challenge_modifiers(run).merged({"ok": true, "reason": "ok", "at": at}, true)
 
 
+static func take_back_challenge(run, stacks: int) -> void:
+	if stacks > 0:
+		challenge_state(run)["stacks"] = mini(stacks, CHALLENGE_STAKE_CAP)
+
+
 static func reset_challenge_stakes(run) -> void:
 	if run == null:
 		return

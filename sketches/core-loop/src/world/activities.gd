@@ -3296,6 +3296,10 @@ func _luck_id(s: Site) -> String:
 
 # Pays for a thing found out in the park that has no site of its own.
 func pay_find(id: String, at: Vector3, rarities: Array) -> void:
+	if _given() != null:
+		if _given().taken("find/" + id):
+			return
+		_given().take("find/" + id)
 	var part := _roll(id, rarities)
 	if part != "":
 		ctx.run.add_part(part, "activity_cache")

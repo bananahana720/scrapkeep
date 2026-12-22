@@ -491,6 +491,38 @@ func step(ball: Vector3, delta: float, cogs: int, held: Array, hp := 1.0, max_hp
 	return crossings
 
 
+static func _sale_key(fab: Dictionary) -> String:
+	if fab["kind"] == KIND_DEAR:
+		return KIND_DEAR
+	return "%s/%d_%d" % [fab["kind"], roundi(fab["at"].x), roundi(fab["at"].z)]
+
+
+# What each ring has sold, by its kind and its place.
+func sales() -> Dictionary:
+	var out := {}
+	for fab in _fabs:
+		if int(fab["purchases"]) > 0:
+			out[_sale_key(fab)] = {"purchases": fab["purchases"], "closed": fab["closed"], "restock": fab["restock"], "part_id": fab["part_id"]}
+	return out
+
+
+# Rings that sold something before the run was closed stand as they stood.
+func stand_sold(before: Variant) -> void:
+	if not before is Dictionary:
+		return
+	for fab in _fabs:
+		var left: Variant = before.get(_sale_key(fab))
+		if not left is Dictionary or int(fab["purchases"]) > 0:
+			continue
+		fab["purchases"] = int(left.get("purchases", 0))
+		fab["closed"] = bool(left.get("closed", false))
+		fab["restock"] = float(left.get("restock", 0.0))
+		if fab["part_id"] != "" and Parts.def(String(left.get("part_id", ""))) != null:
+			fab["part_id"] = String(left.part_id)
+		fab["shutter_target"] = 1.0 if fab["closed"] or fab["restock"] > 0.0 else 0.0
+		_refresh_glyph(fab)
+
+
 func sold(fab: Dictionary) -> void:
 	var kind := String(fab.get("kind", KIND_LINE))
 	fab["purchases"] = int(fab.get("purchases", 0)) + 1
