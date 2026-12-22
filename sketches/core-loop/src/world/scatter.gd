@@ -162,6 +162,7 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 	var clear: Dictionary = map.scatter["clear"]
 	var keeps := [[map.spawn, float(clear["spawn"])], [map.beacon, float(clear["beacon"])], [map.vault, float(clear["vault"])]]
 	var keep_out: Array = map.scatter.get("keep_out", [])
+	var sky_below: float = map.sky_below() if map.has_method("sky_below") else -INF
 	var tall := is_tall(row, aabb)
 	var lane_mask: Dictionary = (lane if not lane.is_empty() else map.scatter.get("lane_mask", {})) if tall else {}
 	var rng := RandomNumberGenerator.new()
@@ -184,6 +185,8 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 		if field != null and rng.randf() > _clump_keep(clump, field, x, z):
 			continue
 		if _kept_clear(keeps, Vector2(x, z)) or _kept_out(keep_out, Vector2(x, z)):
+			continue
+		if sky_below > -INF and (ground.call(x, z, 0.0) as Vector3).y < sky_below:
 			continue
 		var placed := out.size()
 		_stand(row, ground, aabb, x, z, yaw, s, tilt, out, grounds)

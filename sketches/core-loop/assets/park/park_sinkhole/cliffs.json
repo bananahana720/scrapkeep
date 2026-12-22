@@ -1,0 +1,16 @@
+{
+  "bake_json_sha256": "2348b0ab4f2b4732c4571015d0cad50ee3de7de859561a7f37186740bb74d153",
+  "files": {
+    "cliff_mask.bin": "e0148aa9600d28a295fb79947923ae0c23377ae7c6f78f68f472db9aee817e8b",
+    "cliffs.res": "194a89d4b6f5633897a50e4004f14e2b09258ae8ce9b827637f1dc948aa70fee",
+    "rubble.bin": "2e090537625d9870ff33200edddfd138867ba2452fa671ee9cdb86f4f91703dd"
+  },
+  "map": "park_sinkhole",
+  "park_sha256": "4da0e4220ccec567416a2b36707ed78c4da195eae68424a7726f7e6a7a3d8d77",
+  "schema": "scrapkeep-cliff-bake/1",
+  "stones": 29701,
+  "tiles": 161,
+  "tool_sha256": "2d2fa28e74605c6184381c1e14a7e1917b7d3dbd778c39b5b48669970ef9be10",
+  "triangles": 302209,
+  "vertices": 176663
+}

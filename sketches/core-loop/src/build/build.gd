@@ -1423,6 +1423,8 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 	if cur_stage != _stage_pay_stage:
 		_stage_pay_stage = cur_stage
 		_stage_pay_cached = float(ctx.flow.stage_def().get("kill_scrap", 1.0))
+	if ctx.terrain != null and ctx.terrain.has_method("loot_point"):
+		at = ctx.terrain.loot_point(at, ctx.player.ball_position())
 	var amount := int(round(scrap_value * sheet.kill_scrap * _stage_pay_cached)) if not scrapless() else 0
 	if ctx.run.override_on("double_packs_scrap") and kind not in ["warden", "vault"]:
 		amount *= 2

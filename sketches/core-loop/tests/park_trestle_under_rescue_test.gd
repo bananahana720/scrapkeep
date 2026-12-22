@@ -61,7 +61,8 @@ func _run() -> void:
 	for i in 3:
 		await physics_frame
 	var after: Vector3 = game.player.ball_position()
-	t.check("a ball under the floor is still rescued", after.y > floor_y, "ball %s, floor %.1f" % [after, floor_y])
+	floor_y = game.ctx.terrain.floor_height(after.x, after.z)
+	t.check("a ball under the floor is still rescued", after.y > floor_y, "ball %s, floor there %.1f" % [after, floor_y])
 	quit(t.verdict())
 
 

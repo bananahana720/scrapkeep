@@ -12,7 +12,7 @@ const ROWS := {
 		{"id": "cenote_rim_breather", "at": Vector2(-8.0, -184.0), "radius_m": 60.0},
 	],
 	"park_islands": [
-		{"id": "lee_span_breather", "at": Vector2(-16.0, 208.0), "radius_m": 60.0},
+		{"id": "lee_span_breather", "at": Vector2(-120.0, 70.0), "radius_m": 40.0},
 	],
 }
 

@@ -1,0 +1,333 @@
+{
+ "assets": [
+  {
+   "id": "plant_w1_bunchgrass_a",
+   "path": "res://assets/plants/w1_bunchgrass_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_cottonwood_a",
+   "path": "res://assets/plants/w1_cottonwood_a.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "tris": 26000
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w1_juniper_a",
+   "path": "res://assets/plants/w1_juniper_a.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "tris": 26000
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w1_juniper_b",
+   "path": "res://assets/plants/w1_juniper_b.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_juniper_c",
+   "path": "res://assets/plants/w1_juniper_c.glb",
+   "class": "hero_landmark",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_rabbitbrush_a",
+   "path": "res://assets/plants/w1_rabbitbrush_a.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 3
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w1_sagebrush_a",
+   "path": "res://assets/plants/w1_sagebrush_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w2_deadbrush_a",
+   "path": "res://assets/plants/w2_deadbrush_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w2_fern_a",
+   "path": "res://assets/plants/w2_fern_a.glb",
+   "class": "scenery",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w2_fern_b",
+   "path": "res://assets/plants/w2_fern_b.glb",
+   "class": "scenery",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w2_moss_a",
+   "path": "res://assets/plants/w2_moss_a.glb",
+   "class": "scenery",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w2_roots_a",
+   "path": "res://assets/plants/w2_roots_a.glb",
+   "class": "scenery",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w1_bark_png",
+   "path": "res://assets/plants/w1_bark.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_bark_grey_png",
+   "path": "res://assets/plants/w1_bark_grey.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_bark_grey_n_png",
+   "path": "res://assets/plants/w1_bark_grey_n.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_bark_n_png",
+   "path": "res://assets/plants/w1_bark_n.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_broad_png",
+   "path": "res://assets/plants/w1_broad.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_broad_n_png",
+   "path": "res://assets/plants/w1_broad_n.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_leaf_png",
+   "path": "res://assets/plants/w1_leaf.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w1_leaf_n_png",
+   "path": "res://assets/plants/w1_leaf_n.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w2_cave_png",
+   "path": "res://assets/plants/w2_cave.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w2_cave_n_png",
+   "path": "res://assets/plants/w2_cave_n.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w2_root_png",
+   "path": "res://assets/plants/w2_root.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w2_root_n_png",
+   "path": "res://assets/plants/w2_root_n.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/textures.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w3_pine_a",
+   "path": "res://assets/plants/w3_pine_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w3_pine_b",
+   "path": "res://assets/plants/w3_pine_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w3_cushion_a",
+   "path": "res://assets/plants/w3_cushion_a.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  }
+ ]
+}

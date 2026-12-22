@@ -93,12 +93,12 @@
       "res://assets/models/park/props/dam/mixer_wreck_a_lod2.glb"
      ],
      "tris": [
-      12784,
-      6392,
-      1910
+      12712,
+      6356,
+      1906
      ],
-     "radius": 5.61,
-     "height": 5.855
+     "radius": 5.445,
+     "height": 5.833
     },
     "b": {
      "lod": [
@@ -107,11 +107,11 @@
       "res://assets/models/park/props/dam/mixer_wreck_b_lod2.glb"
      ],
      "tris": [
-      17248,
-      8618,
-      2555
+      12676,
+      6338,
+      1900
      ],
-     "radius": 5.824,
+     "radius": 5.975,
      "height": 5.865
     },
     "c": {
@@ -121,11 +121,11 @@
       "res://assets/models/park/props/dam/mixer_wreck_c_lod2.glb"
      ],
      "tris": [
-      14608,
-      7302,
-      2174
+      14416,
+      7208,
+      2162
      ],
-     "radius": 6.175,
+     "radius": 5.443,
      "height": 5.855
     }
    }
@@ -159,12 +159,12 @@
       "res://assets/models/park/props/dam/survey_tent_b_lod2.glb"
      ],
      "tris": [
-      6620,
-      3310,
-      978
+      8596,
+      4298,
+      1288
      ],
-     "radius": 5.732,
-     "height": 2.599
+     "radius": 5.643,
+     "height": 2.673
     }
    }
   },
@@ -196,11 +196,11 @@
       "res://assets/models/park/props/dam/flood_staff_b_lod2.glb"
      ],
      "tris": [
-      800,
-      394,
-      108
+      728,
+      364,
+      102
      ],
-     "radius": 1.344,
+     "radius": 1.297,
      "height": 2.6
     },
     "c": {
@@ -210,11 +210,11 @@
       "res://assets/models/park/props/dam/flood_staff_c_lod2.glb"
      ],
      "tris": [
-      2240,
-      1115,
-      326
+      1240,
+      620,
+      183
      ],
-     "radius": 4.884,
+     "radius": 4.874,
      "height": 1.732
     }
    }
@@ -261,11 +261,11 @@
       "res://assets/models/park/props/dam/stencil_post_c_lod2.glb"
      ],
      "tris": [
-      556,
-      273,
-      88
+      496,
+      248,
+      80
      ],
-     "radius": 3.007,
+     "radius": 2.904,
      "height": 1.6
     }
    }
@@ -282,11 +282,11 @@
       "res://assets/models/park/props/dam/lunch_pail_a_lod2.glb"
      ],
      "tris": [
-      1380,
-      690,
-      197
+      1320,
+      660,
+      194
      ],
-     "radius": 1.479,
+     "radius": 1.374,
      "height": 1.182
     },
     "b": {
@@ -296,11 +296,11 @@
       "res://assets/models/park/props/dam/lunch_pail_b_lod2.glb"
      ],
      "tris": [
-      1296,
-      647,
-      187
+      1236,
+      618,
+      182
      ],
-     "radius": 1.614,
+     "radius": 1.349,
      "height": 0.95
     },
     "c": {
@@ -310,11 +310,11 @@
       "res://assets/models/park/props/dam/lunch_pail_c_lod2.glb"
      ],
      "tris": [
-      1620,
-      810,
-      231
+      1536,
+      768,
+      226
      ],
-     "radius": 1.542,
+     "radius": 1.356,
      "height": 1.171
     }
    }
@@ -447,12 +447,12 @@
       "res://assets/models/park/props/dam/compressor_cart_b_lod2.glb"
      ],
      "tris": [
-      1524,
-      757,
-      280
+      1464,
+      732,
+      273
      ],
-     "radius": 3.396,
-     "height": 2.698
+     "radius": 3.108,
+     "height": 2.693
     },
     "c": {
      "lod": [
@@ -461,12 +461,12 @@
       "res://assets/models/park/props/dam/compressor_cart_c_lod2.glb"
      ],
      "tris": [
-      2328,
-      1154,
-      332
+      1268,
+      634,
+      186
      ],
-     "radius": 2.924,
-     "height": 2.505
+     "radius": 2.172,
+     "height": 2.501
     }
    }
   },
@@ -510,12 +510,12 @@
       "res://assets/models/park/props/dam/cold_campfire_c_lod2.glb"
      ],
      "tris": [
-      2900,
-      1435,
-      524
+      2140,
+      1070,
+      320
      ],
-     "radius": 3.929,
-     "height": 1.23
+     "radius": 3.789,
+     "height": 0.833
     }
    }
   },
@@ -547,12 +547,12 @@
       "res://assets/models/park/props/dam/laundry_line_b_lod2.glb"
      ],
      "tris": [
-      1340,
-      670,
-      181
+      1280,
+      640,
+      178
      ],
-     "radius": 2.532,
-     "height": 1.857
+     "radius": 2.355,
+     "height": 1.856
     },
     "c": {
      "lod": [
@@ -561,11 +561,11 @@
       "res://assets/models/park/props/dam/laundry_line_c_lod2.glb"
      ],
      "tris": [
-      2016,
-      997,
-      911
+      944,
+      472,
+      348
      ],
-     "radius": 2.578,
+     "radius": 2.618,
      "height": 1.9
     }
    },
@@ -599,11 +599,11 @@
       "res://assets/models/park/props/dam/sandbags_b_lod2.glb"
      ],
      "tris": [
-      1632,
-      810,
-      238
+      1560,
+      780,
+      234
      ],
-     "radius": 3.894,
+     "radius": 2.666,
      "height": 1.025
     },
     "c": {
@@ -613,12 +613,12 @@
       "res://assets/models/park/props/dam/sandbags_c_lod2.glb"
      ],
      "tris": [
-      2428,
-      1200,
-      435
+      1440,
+      720,
+      216
      ],
-     "radius": 3.945,
-     "height": 1.122
+     "radius": 2.689,
+     "height": 0.62
     }
    }
   },

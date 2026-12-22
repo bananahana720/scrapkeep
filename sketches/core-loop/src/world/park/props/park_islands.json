@@ -1935,586 +1935,402 @@
   },
   "spots": [
     {
-      "id": "l018",
-      "template": "stone_nook",
-      "at": [
-        -25.0,
-        15.0
-      ],
-      "yaw_deg": 142.0,
-      "near": "anvil_step_2, fallen cairn in a crack"
-    },
-    {
-      "id": "l023",
-      "template": "stool_rest",
-      "at": [
-        -50.0,
-        20.0
-      ],
-      "yaw_deg": -38.0,
-      "near": "anvil_step_2, A mender's stool tipped aside"
-    },
-    {
-      "id": "l024",
-      "template": "pine_cairn",
-      "at": [
-        20.0,
-        25.0
-      ],
-      "yaw_deg": -152.0,
-      "near": "anvil_step_2, A small pine at a cairn"
-    },
-    {
-      "id": "l029",
-      "template": "net_scrap",
-      "at": [
-        -35.0,
-        55.0
-      ],
-      "yaw_deg": -148.0,
-      "near": "anvil_rock, folded net caught against the rock"
-    },
-    {
-      "id": "l032",
-      "template": "stone_nook",
-      "at": [
-        -15.0,
-        65.0
-      ],
-      "yaw_deg": 32.0,
-      "near": "anvil_step_3, kicked cairn facing the anvil camp (0,104)"
-    },
-    {
-      "id": "l035",
-      "template": "cobble_pair",
-      "at": [
-        15.0,
-        70.0
-      ],
-      "yaw_deg": -24.0,
-      "near": "anvil_step_3, cobbles facing the anvil camp (0,104)"
-    },
-    {
-      "id": "l042",
-      "template": "cobble_pair",
-      "at": [
-        -30.0,
-        90.0
-      ],
-      "yaw_deg": 65.0,
-      "near": "anvil_step_4, cobbles facing the anvil camp (0,104)"
-    },
-    {
-      "id": "l044",
-      "template": "stool_rest",
-      "at": [
-        50.0,
-        110.0
-      ],
-      "yaw_deg": -80.0,
-      "near": "anvil_step_4, a stool facing the anvil camp (0,104)"
-    },
-    {
-      "id": "l050",
-      "template": "net_scrap",
-      "at": [
-        248.0,
-        134.0
-      ],
-      "yaw_deg": -86.0,
-      "near": "wing_gust_lip_e, a folded net dropped at the lookout cab (235,135)"
-    },
-    {
-      "id": "w016",
-      "template": "rope_basket_rest",
-      "at": [
-        138.0,
-        108.0
-      ],
-      "yaw_deg": 40.0,
-      "near": "ore_chute, basket and stool of the menders' corner, facing the hut"
-    },
-    {
-      "id": "w038",
-      "template": "tuft_cairn",
-      "at": [
-        233.0,
-        296.0
-      ],
-      "yaw_deg": 68.0,
-      "near": "east_wing, pine seedling at the east cairn"
-    },
-    {
-      "id": "h301",
-      "template": "balloon_landing",
-      "at": [
-        160.0,
-        20.0
-      ],
-      "yaw_deg": 27.0,
-      "near": "ore_chute, net repair crew beside the downed balloon"
-    },
-    {
-      "id": "h302",
-      "template": "tram_halt",
-      "at": [
-        160.0,
-        60.0
-      ],
-      "yaw_deg": 153.0,
-      "near": "ore_chute, A mining tram cabin set down on blocks"
-    },
-    {
-      "id": "h303",
-      "template": "balloon_graveyard",
-      "at": [
-        245.0,
-        95.0
-      ],
-      "yaw_deg": 150.0,
-      "near": "wing_gust_lip_e, pine through the old gondola"
-    },
-    {
-      "id": "h304",
-      "template": "lookout_post",
-      "at": [
-        235.0,
-        135.0
-      ],
-      "yaw_deg": 133.0,
-      "near": "wing_gust_lip_e, A fire crew's stilted log cab"
-    },
-    {
-      "id": "m305",
-      "template": "net_crew_corner",
-      "at": [
-        -212.0,
-        -372.0
-      ],
-      "yaw_deg": -118.0,
-      "near": "saddle_step_2, menders' corner facing saddle_gust_lip_w (-300,-420)"
-    },
-    {
-      "id": "m306",
-      "template": "patchwork_rock",
-      "at": [
-        -196.0,
-        -366.0
-      ],
-      "yaw_deg": 130.0,
-      "near": "saddle_step_2, sewing rock facing saddle_cairn_w (-150,-400)"
-    },
-    {
-      "id": "m308",
-      "template": "pine_ledge",
-      "at": [
-        -150.0,
-        -374.0
-      ],
-      "yaw_deg": 176.0,
-      "near": "saddle_step_2, relict pines on the west ledge, facing back up the tread to the ride line start"
-    },
-    {
-      "id": "m314",
-      "template": "pine_ledge",
-      "at": [
-        55.0,
-        30.0
-      ],
-      "yaw_deg": 52.0,
-      "near": "anvil_step_2, cairn between the pines"
-    },
-    {
-      "id": "m315",
-      "template": "ore_spill",
-      "at": [
-        55.0,
-        60.0
-      ],
-      "yaw_deg": 137.0,
-      "near": "anvil_step_3, ore bin tipped, facing the ore chute (110,0)"
-    },
-    {
-      "id": "m316",
-      "template": "net_crew_corner",
-      "at": [
-        150.0,
-        92.0
-      ],
-      "yaw_deg": 63.0,
-      "near": "ore_chute, menders' corner facing the lookout hut (235,135)"
-    },
-    {
-      "id": "m317",
-      "template": "patchwork_rock",
-      "at": [
-        170.0,
-        -370.0
-      ],
-      "yaw_deg": 137.0,
-      "near": "tram_head, A flat rock used as a sewing table; the bolt"
-    },
-    {
-      "id": "m318",
-      "template": "stair_marker",
-      "at": [
-        185.0,
-        90.0
-      ],
-      "yaw_deg": -140.0,
-      "near": "ore_chute, numbered stones facing the tram cabin (160,60)"
-    },
-    {
-      "id": "m319",
-      "template": "pine_ledge",
-      "at": [
-        254.0,
-        377.0
-      ],
-      "yaw_deg": -165.0,
-      "near": "east_wing, relict pines crowding the slickrock, facing the cairn (233,296)"
-    },
-    {
-      "id": "w320",
+      "id": "i002",
       "template": "net_mending",
       "at": [
-        10.0,
-        -760.0
+        16.0,
+        -752.0
       ],
       "yaw_deg": 166.0,
-      "near": "lookout_step_1, Net-crew mending spot"
+      "near": "lookout_mesa"
     },
     {
-      "id": "w321",
+      "id": "i003",
+      "template": "dropped_bolt",
+      "at": [
+        -26.0,
+        -722.0
+      ],
+      "yaw_deg": 90.0,
+      "near": "lookout_mesa"
+    },
+    {
+      "id": "i004",
       "template": "chart_stones",
       "at": [
-        8.0,
-        -670.0
+        34.0,
+        -700.0
       ],
       "yaw_deg": -51.0,
-      "near": "lookout_step_3, chart stones facing the step lip (0,-646)"
+      "near": "lookout_mesa"
     },
     {
-      "id": "w322",
-      "template": "dropped_bolt",
-      "at": [
-        38.0,
-        -671.0
-      ],
-      "yaw_deg": -83.0,
-      "near": "lookout_step_3, a bolt of cloth that rolled toward the lip, facing the ride line"
-    },
-    {
-      "id": "w323",
+      "id": "i005",
       "template": "rope_basket_rest",
       "at": [
-        70.0,
-        15.0
-      ],
-      "yaw_deg": 43.0,
-      "near": "ore_chute, tea break at the basket"
-    },
-    {
-      "id": "w324",
-      "template": "tuft_cairn",
-      "at": [
-        35.0,
-        40.0
-      ],
-      "yaw_deg": 28.0,
-      "near": "anvil_rock, a pine at the foot of the cairn"
-    },
-    {
-      "id": "w331",
-      "template": "chart_stones",
-      "at": [
-        -48.0,
-        104.0
-      ],
-      "yaw_deg": 10.0,
-      "near": "anvil_step_4, chart stones facing the anvil face drop edge (z 123)"
-    },
-    {
-      "id": "w333",
-      "template": "rope_basket_rest",
-      "at": [
-        -86.0,
-        -377.0
-      ],
-      "yaw_deg": 72.0,
-      "near": "saddle_step_2, rope basket and stool by the drying nets west of the bend"
-    },
-    {
-      "id": "w335",
-      "template": "net_drying",
-      "at": [
-        182.0,
-        110.0
-      ],
-      "yaw_deg": 103.0,
-      "near": "ore_chute, nets drying toward the balloon graveyard (245,95)"
-    },
-    {
-      "id": "w336",
-      "template": "stone_nook",
-      "at": [
-        185.0,
-        215.0
-      ],
-      "yaw_deg": -74.0,
-      "near": "east_wing, loose stones from a kicked cairn"
-    },
-    {
-      "id": "w337",
-      "template": "rope_heap",
-      "at": [
-        170.0,
-        295.0
-      ],
-      "yaw_deg": -120.0,
-      "near": "east_wing, rope bale and spare nets"
-    },
-    {
-      "id": "w338",
-      "template": "cobble_pair",
-      "at": [
-        35.0,
-        -750.0
-      ],
-      "yaw_deg": 150.0,
-      "near": "lookout_step_1, grass between two cobbles"
-    },
-    {
-      "id": "w340",
-      "template": "net_mending",
-      "at": [
-        118.0,
-        -668.0
-      ],
-      "yaw_deg": 140.0,
-      "near": "lookout_step_3, mending spot facing the fire lookout (150,-700)"
-    },
-    {
-      "id": "w341",
-      "template": "chart_stones",
-      "at": [
-        148.0,
-        -671.0
-      ],
-      "yaw_deg": 106.0,
-      "near": "lookout_step_3, chart stones facing the east spill lip (250,-680)"
-    },
-    {
-      "id": "w342",
-      "template": "dropped_bolt",
-      "at": [
-        -25.0,
-        -760.0
-      ],
-      "yaw_deg": 90.0,
-      "near": "lookout_step_1, a dropped bolt of patch cloth rolled toward the mending spot (10,-760)"
-    },
-    {
-      "id": "w343",
-      "template": "rope_basket_rest",
-      "at": [
-        -55.0,
-        -755.0
+        46.0,
+        -742.0
       ],
       "yaw_deg": -168.0,
-      "near": "lookout_step_1, a stool by the rope basket"
+      "near": "lookout_mesa"
     },
     {
-      "id": "w344",
-      "template": "tuft_cairn",
-      "at": [
-        -205.0,
-        -668.0
-      ],
-      "yaw_deg": -112.0,
-      "near": "lookout_step_3, tuft cairn marking the west spill lip, facing lookout_spill_lip_w"
-    },
-    {
-      "id": "w345",
+      "id": "i006",
       "template": "net_drying",
       "at": [
-        -180.0,
-        -671.0
-      ],
-      "yaw_deg": 88.0,
-      "near": "lookout_step_3, nets spread to dry, facing the ride line (x 0)"
-    },
-    {
-      "id": "w349",
-      "template": "net_scrap",
-      "at": [
-        -72.0,
-        -671.0
-      ],
-      "yaw_deg": 66.0,
-      "near": "lookout_step_3, scrap net beside the mending spot, facing the ride line"
-    },
-    {
-      "id": "w350",
-      "template": "net_mending",
-      "at": [
-        -58.0,
-        -667.0
-      ],
-      "yaw_deg": 96.0,
-      "near": "lookout_step_3, net-crew mending spot, facing the ride line (x 0)"
-    },
-    {
-      "id": "w351",
-      "template": "chart_stones",
-      "at": [
-        23.0,
-        -373.0
-      ],
-      "yaw_deg": -30.0,
-      "near": "saddle_step_2, chart stones facing the drop edge (z -350)"
-    },
-    {
-      "id": "w352",
-      "template": "dropped_bolt",
-      "at": [
-        33.0,
-        -373.0
-      ],
-      "yaw_deg": 15.0,
-      "near": "saddle_step_2, a dropped bolt of cloth by the chart stones, facing the drop edge (z -350)"
-    },
-    {
-      "id": "w355",
-      "template": "net_drying",
-      "at": [
-        -110.0,
-        -375.0
-      ],
-      "yaw_deg": 90.0,
-      "near": "saddle_step_2, nets drying, facing the ride line (x 0)"
-    },
-    {
-      "id": "h300",
-      "template": "lookout_post",
-      "at": [
-        -310.0,
-        100.0
-      ],
-      "yaw_deg": -142.0,
-      "near": "manifest_lip, moved out of a telegraph zone"
-    },
-    {
-      "id": "m310",
-      "template": "mooring_spares",
-      "at": [
-        -109.4,
-        74.4
-      ],
-      "yaw_deg": -153.0,
-      "near": "mooring_pad_ramp, Fleet spares facing the mooring ramp (-130,30)"
-    },
-    {
-      "id": "w327",
-      "template": "rope_heap",
-      "at": [
-        -116.0,
-        87.8
-      ],
-      "yaw_deg": -118.0,
-      "near": "ledger_lip, spare rope by the mooring ramp, moved out of a telegraph zone"
-    },
-    {
-      "id": "w332",
-      "template": "dropped_bolt",
-      "at": [
-        -327.8,
-        137.2
-      ],
-      "yaw_deg": -93.0,
-      "near": "west_wing, moved out of a telegraph zone"
-    },
-    {
-      "id": "w353",
-      "template": "rope_basket_rest",
-      "at": [
-        48.0,
-        -371.0
-      ],
-      "yaw_deg": -104.0,
-      "near": "saddle_step_2, a stool left facing the ride line from the east"
-    },
-    {
-      "id": "m500",
-      "template": "stair_marker",
-      "at": [
-        -80.0,
-        70.0
-      ],
-      "yaw_deg": 78.0,
-      "near": "mooring_pad_ramp, numbered stones facing the ride line"
-    },
-    {
-      "id": "f450",
-      "template": "net_mending",
-      "at": [
-        -98.8,
-        -326.2
-      ],
-      "yaw_deg": -160.0,
-      "near": "fan_step_1, menders mending a net between the west hoodoo posts, facing back up the tread toward saddle_cairn_w (-150,-400)"
-    },
-    {
-      "id": "f600",
-      "template": "net_mending",
-      "at": [
-        171.2,
-        -326.2
+        42.0,
+        -650.0
       ],
       "yaw_deg": -100.0,
-      "near": "fan_step_1, menders by the tram head, facing the ride line (x 0)"
+      "near": "lookout_mesa"
+    },
+    {
+      "id": "i007",
+      "template": "tuft_cairn",
+      "at": [
+        -48.0,
+        -698.0
+      ],
+      "yaw_deg": 100.0,
+      "near": "lookout_mesa"
+    },
+    {
+      "id": "i008",
+      "template": "pine_ledge",
+      "at": [
+        44.0,
+        -676.0
+      ],
+      "yaw_deg": -120.0,
+      "near": "lookout_mesa"
+    },
+    {
+      "id": "i009",
+      "template": "stone_nook",
+      "at": [
+        -30.0,
+        -698.0
+      ],
+      "yaw_deg": 60.0,
+      "near": "lookout_mesa"
+    },
+    {
+      "id": "i010",
+      "template": "cobble_pair",
+      "at": [
+        28.0,
+        -636.0
+      ],
+      "yaw_deg": 150.0,
+      "near": "lookout_mesa"
+    },
+    {
+      "id": "i012",
+      "template": "net_crew_corner",
+      "at": [
+        -16.0,
+        -462.0
+      ],
+      "yaw_deg": -118.0,
+      "near": "tram_halt"
+    },
+    {
+      "id": "i013",
+      "template": "rope_heap",
+      "at": [
+        -34.0,
+        -402.0
+      ],
+      "yaw_deg": 60.0,
+      "near": "tram_halt"
+    },
+    {
+      "id": "i014",
+      "template": "patchwork_rock",
+      "at": [-28.0, -446.0],
+      "yaw_deg": -140.0,
+      "near": "tram_halt"
+    },
+    {
+      "id": "i015",
+      "template": "stool_rest",
+      "at": [
+        -10.0,
+        -402.0
+      ],
+      "yaw_deg": -38.0,
+      "near": "tram_halt"
+    },
+    {
+      "id": "i016",
+      "template": "mooring_spares",
+      "at": [
+        -52.0,
+        -456.0
+      ],
+      "yaw_deg": 75.0,
+      "near": "tram_halt"
+    },
+    {
+      "id": "i017",
+      "template": "net_scrap",
+      "at": [
+        -10.0,
+        -420.0
+      ],
+      "yaw_deg": -148.0,
+      "near": "tram_halt"
+    },
+    {
+      "id": "i018",
+      "template": "stair_marker",
+      "at": [
+        -150.0,
+        -60.0
+      ],
+      "yaw_deg": 78.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i019",
+      "template": "net_crew_corner",
+      "at": [
+        -150.0,
+        36.0
+      ],
+      "yaw_deg": 140.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i020",
+      "template": "patchwork_rock",
+      "at": [
+        -110.0,
+        -52.0
+      ],
+      "yaw_deg": 40.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i021",
+      "template": "net_drying",
+      "at": [
+        -84.0,
+        102.0
+      ],
+      "yaw_deg": 103.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i024",
+      "template": "dropped_bolt",
+      "at": [
+        -44.0,
+        92.0
+      ],
+      "yaw_deg": 15.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i025",
+      "template": "stone_nook",
+      "at": [
+        24.0,
+        -62.0
+      ],
+      "yaw_deg": 142.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i026",
+      "template": "pine_cairn",
+      "at": [
+        -90.0,
+        -70.0
+      ],
+      "yaw_deg": -152.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i027",
+      "template": "rope_heap",
+      "at": [
+        -84.0,
+        84.0
+      ],
+      "yaw_deg": -118.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i028",
+      "template": "cobble_pair",
+      "at": [
+        -44.0,
+        -60.0
+      ],
+      "yaw_deg": -24.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i029",
+      "template": "stool_rest",
+      "at": [
+        -36.0,
+        106.0
+      ],
+      "yaw_deg": -80.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i030",
+      "template": "tuft_cairn",
+      "at": [
+        37.0,
+        -60.0
+      ],
+      "yaw_deg": 28.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i031",
+      "template": "chart_stones",
+      "at": [
+        -160.0,
+        20.0
+      ],
+      "yaw_deg": 10.0,
+      "near": "loom_deck"
+    },
+    {
+      "id": "i032",
+      "template": "mooring_spares",
+      "at": [
+        -250.0,
+        -66.0
+      ],
+      "yaw_deg": -153.0,
+      "near": "mooring_mesa"
+    },
+    {
+      "id": "i034",
+      "template": "rope_basket_rest",
+      "at": [
+        -256.0,
+        96.0
+      ],
+      "yaw_deg": 40.0,
+      "near": "mooring_mesa"
+    },
+    {
+      "id": "i035",
+      "template": "pine_ledge",
+      "at": [
+        -262.0,
+        60.0
+      ],
+      "yaw_deg": 70.0,
+      "near": "mooring_mesa"
+    },
+    {
+      "id": "i036",
+      "template": "net_mending",
+      "at": [
+        -290.0,
+        126.0
+      ],
+      "yaw_deg": -60.0,
+      "near": "mooring_mesa"
+    },
+    {
+      "id": "i038",
+      "template": "rope_heap",
+      "at": [
+        252.0,
+        -74.0
+      ],
+      "yaw_deg": 30.0,
+      "near": "kite_roost"
+    },
+    {
+      "id": "i039",
+      "template": "net_scrap",
+      "at": [
+        316.0,
+        -34.0
+      ],
+      "yaw_deg": -86.0,
+      "near": "kite_roost"
+    },
+    {
+      "id": "i040",
+      "template": "stone_nook",
+      "at": [
+        302.0,
+        18.0
+      ],
+      "yaw_deg": -74.0,
+      "near": "kite_roost"
+    },
+    {
+      "id": "i041",
+      "template": "chart_stones",
+      "at": [300.0, -46.0],
+      "yaw_deg": 16.0,
+      "near": "kite_roost"
+    },
+    {
+      "id": "i042",
+      "template": "tuft_cairn",
+      "at": [
+        -92.0,
+        380.0
+      ],
+      "yaw_deg": 40.0,
+      "near": "net_bowl"
+    },
+    {
+      "id": "i043",
+      "template": "net_drying",
+      "at": [
+        89.0,
+        375.0
+      ],
+      "yaw_deg": -100.0,
+      "near": "net_bowl"
+    },
+    {
+      "id": "i044",
+      "template": "rope_heap",
+      "at": [
+        -61.0,
+        681.0
+      ],
+      "yaw_deg": -40.0,
+      "near": "net_bowl"
+    },
+    {
+      "id": "i045",
+      "template": "cobble_pair",
+      "at": [
+        59.0,
+        681.0
+      ],
+      "yaw_deg": -150.0,
+      "near": "net_bowl"
     }
   ],
   "ground_rows": [
-    "anvil_rock",
-    "west_wing",
-    "east_wing",
-    "west_shelf",
-    "ore_bench",
-    "keel_bench",
-    "lookout_step_1",
-    "lookout_step_2",
-    "lookout_step_3",
-    "lookout_step_4",
-    "run_step_1",
-    "run_step_2",
-    "run_step_3",
-    "run_step_4",
-    "run_step_5",
-    "saddle_step_1",
-    "saddle_step_2",
-    "fan_step_1",
-    "fan_step_2",
-    "fan_step_3",
-    "fan_step_4",
-    "fan_step_5",
-    "fan_step_6",
-    "landing_step_1",
-    "anvil_step_1",
-    "anvil_step_2",
-    "anvil_step_3",
-    "anvil_step_4",
-    "carve_step_1",
-    "carve_step_2",
-    "carve_step_3",
-    "carve_step_4",
-    "carve_step_5",
-    "carve_step_6",
-    "carve_step_7"
-  ],
-  "low_ground_rows": [
-    "lookout_mesa",
-    "twin_fins"
+    "tram_halt",
+    "tram_halt_fall",
+    "loom_deck",
+    "loom_deck_fall",
+    "lookout_mesa_fall",
+    "kite_roost_fall",
+    "mooring_mesa_fall",
+    "net_bowl_deck",
+    "mooring_mesa",
+    "kite_roost",
+    "lookout_mesa"
   ],
   "litter": {
     "kinds": [
@@ -2558,6 +2374,6 @@
     ],
     "seed": 5
   },
-  "pin": 938267222,
-  "notes": "ground_rows steps (lookout_step_1, lookout_step_2, lookout_step_3, lookout_step_4, run_step_1, run_step_2, run_step_3, run_step_4, run_step_5, saddle_step_1, saddle_step_2, fan_step_1, fan_step_2, fan_step_3, fan_step_4, fan_step_5, fan_step_6, landing_step_1, anvil_step_1, anvil_step_2, anvil_step_3, anvil_step_4, carve_step_1, carve_step_2, carve_step_3, carve_step_4, carve_step_5, carve_step_6, carve_step_7): terrace treads, each a 32 to 50 m deep step-down of 2 to 4 m between kicker lips (park_islands.json row sizes); the tiers and kicker capsules govern them. anvil_face (a 2 m face) is never listed."
+  "pin": 211502226,
+  "notes": "ground_rows are the flat decks and the slope row each one sits on (park_islands.json); the open sky between them takes no props."
 }
