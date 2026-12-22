@@ -156,12 +156,13 @@ class Flow:
 
 	var stage := true
 	var boss := false
+	var won := false
 
 	func in_stage() -> bool:
 		return stage
 
-	func in_play() -> bool:
-		return stage or boss
+	func hands_on() -> bool:
+		return stage or boss or won
 
 
 class Ball:
@@ -451,6 +452,7 @@ func _leaving_the_stage() -> void:
 			_end(ctx, watch)
 	_asked_for_outside()
 	_asked_for_at_a_boss()
+	_asked_for_after_the_win()
 	_nothing_left()
 
 
@@ -464,6 +466,34 @@ func _asked_for_outside() -> void:
 	for i in roundi(1.0 / tick):
 		watch._physics_process(tick)
 	t.check("asked for outside a stage: taken back at once", asked.off.is_empty() and asked.dropped == ["at the title"] and not ctx.deep_beat.falling())
+	_end(ctx, watch)
+
+
+# A win that is played through: the boss lies, the ball still rolls, and the beat goes on below.
+func _asked_for_after_the_win() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	ctx.flow.stage = false
+	ctx.flow.won = true
+	ctx.events.flow_changed.emit("victory")
+	var booker := Booker.new(ctx.deep_beat)
+	watch.clock_s = 0.0
+	ctx.deep_beat.fall("hall", Vector3.ONE, 0.7)
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("asked for while the win is played through: it falls whole, with its free second", booker.off.size() == 2 and booker.dropped.is_empty()
+		and ctx.deep_beat.is_loose(), "%d blows, dropped %s" % [booker.off.size(), booker.dropped])
+	t.check("nothing falls there by itself", watch.clock_s == 0.0 and watch.fallen.is_empty())
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	ctx.deep_beat.fall("hall")
+	for i in roundi(0.4 / tick):
+		watch._physics_process(tick)
+	ctx.flow.won = false
+	for i in roundi(1.0 / tick):
+		watch._physics_process(tick)
+	t.check("once the ball is no longer the player's it ends early", booker.off.size() == 3 and booker.dropped == ["hall"], "%d blows, dropped %s" % [booker.off.size(), booker.dropped])
 	_end(ctx, watch)
 
 

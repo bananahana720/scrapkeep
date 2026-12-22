@@ -80,11 +80,12 @@ static func roll(map_id: String, run_seed: int, stage: int, still_owed := Callab
 func _physics_process(delta: float) -> void:
 	if ctx == null:
 		return
-	if not ctx.flow.in_play():
+	# A win that is played through still belongs to the player.
+	if not ctx.flow.hands_on():
 		ctx.deep_beat.drop()
 		return
 	ctx.deep_beat.step(delta, Engine.time_scale)
-	# At a boss nothing falls by itself, but the boss may ask for it.
+	# At a boss, and after it, nothing falls by itself, but the boss may ask for it.
 	if not ctx.flow.in_stage() or ctx.player == null or ctx.player.frozen():
 		return
 	clock_s += delta
