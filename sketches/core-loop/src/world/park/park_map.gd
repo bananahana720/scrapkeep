@@ -223,6 +223,8 @@ func _fill() -> void:
 			spot["y"] = float(row["y"])
 		if row.has("always"):
 			spot["always"] = String(row["always"])
+		if row.has("side"):
+			spot["side"] = float(row["side"])
 		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}

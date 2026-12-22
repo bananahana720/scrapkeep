@@ -13,22 +13,35 @@ const Accretion := preload("res://src/build/accretion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const BuildSheet := preload("res://src/build/build_sheet.gd")
 
 const BUILD_M := 130.0
-const SHOULDER_M := [10.5, -10.5, 13.0, -13.0]
+const SHOULDER_M := [12.0, -12.0, 14.5, -14.5]
 const ALONG_M := [0.0, 8.0, -8.0, 16.0, -16.0]
-const HOOK_GAP := 5.4
-const POST_ROOM := 2.6
-const BEAM_Y := 5.8
-const ROPE := 4.1
-const PART_REACH := 1.2
-# Every part hangs equally big, whatever its size on the ball.
-const PART_M := 2.4
+const HOOK_GAP := 6.0
+const POST_ROOM := 2.9
+const BEAM_Y := 8.2
+const ROPE := 5.8
+const PART_REACH := 1.9
+# Every part hangs equally big, whatever its size on the ball. Part and tag must read 1.5 s before a hit at 25 m/s.
+const PART_M := 4.4
 const SHOW_YAW := 0.9
 const PLATE_SHARE := 0.6
-const FIT_M := 0.62
-const TAG_Y := -1.75
+const TAG_Y := -2.0
+const TAG := Vector2(4.2, 2.7)
+const HOLE_ROW_M := 1.05
+const HOLE_R := 0.34
+const HOLE_STEP := 0.78
+const SIGN_M := 1.35
+const SIGN_Z := 0.16
 const HOLES := 5
+# The signs on a tag, one unit high: the way out for the part that makes room, and health going a step down.
+const OUT_ARROW := [Vector2(-0.6, -0.14), Vector2(0.1, -0.14), Vector2(0.1, -0.42), Vector2(0.6, 0.0), Vector2(0.1, 0.42), Vector2(0.1, 0.14), Vector2(-0.6, 0.14)]
+const STEP_DOWN := [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, -0.2), Vector2(0.17, -0.2), Vector2(0.17, 0.12), Vector2(-0.17, 0.12), Vector2(-0.17, 0.45), Vector2(-0.5, 0.45)]
+# The red of the health bar.
+const HEART := Color("f34846")
+const HEART_SHAPE := [Vector2(0.0, -0.5), Vector2(0.5, 0.08), Vector2(0.5, 0.3), Vector2(0.38, 0.45), Vector2(0.2, 0.45), Vector2(0.0, 0.25),
+	Vector2(-0.2, 0.45), Vector2(-0.38, 0.45), Vector2(-0.5, 0.3), Vector2(-0.5, 0.08)]
 const HIT_SPEED := 7.0
 const SWEEP_MAX_M := 8.0
 const SWING_G := 22.0
@@ -39,7 +52,7 @@ const SIDE_KICK := 9.0
 # The spring gives every real hit a little more than the roll loses, bought or not, along the ball's own way.
 const SPRING_PUSH := 1.0
 # A swinging part never fills the picture of the player who hit it.
-const LENS_M := 6.5
+const LENS_M := 7.5
 # Too poor: the empty holes stand out and shiver for this long.
 const NAG_S := 0.9
 const HOLE_EMPTY := Vector3(0.4, 1.0, 0.4)
@@ -51,6 +64,7 @@ const OLD_AHEAD_S := 1.1
 const OLD_UP_M := 7.0
 const OLD_ASIDE_M := 7.0
 const LEVEL_M := 1.6
+const STEEL := {"metallic": 0.72, "roughness": 0.46, "tile_m": 2.4}
 const PART := "part"
 const REPAIR := "repair"
 const DEAR := "dear"
@@ -76,6 +90,12 @@ class Hook extends Node3D:
 	var fly := -1.0
 	var fly_from := Vector3.ZERO
 	var fly_over := Vector3.ZERO
+	# What this piece would do to the ball as it is now.
+	var signs: Node3D
+	var signs_for := 0
+	var old := ""
+	var health := 0.0
+	var poorer := false
 
 	func at() -> Vector3:
 		return part.global_position if part != null else to_global(Vector3.DOWN * ROPE)
@@ -114,6 +134,8 @@ var _cream: StandardMaterial3D
 var _dull: StandardMaterial3D
 var _frame: StandardMaterial3D
 var _mint: StandardMaterial3D
+var _red: StandardMaterial3D
+var _steels := {}
 
 
 func setup(ctx_ref) -> void:
@@ -124,6 +146,7 @@ func setup(ctx_ref) -> void:
 	_cream = Palette.solid(Palette.LEDGER_CREAM, 0.35, false)
 	_frame = Palette.solid(Palette.VERDIGRIS)
 	_mint = Palette.solid(Fabricators.COLOR_REPAIR, 0.6, false)
+	_red = Palette.solid(HEART, 0.5, false)
 
 
 func clear() -> void:
@@ -224,7 +247,7 @@ func _raise_spot(at: Vector2, spot: Dictionary) -> void:
 		if gift:
 			hang_gift(ctx.terrain.drop_point(at.x, at.y, 0.0), facing, _stage)
 		return
-	var foot := _glide(at, spot["y"], facing) if spot.has("y") else _shoulder(at, facing)
+	var foot := _glide(at, spot["y"], facing) if spot.has("y") else _shoulder(at, facing, spot.get("side", 1.0))
 	if gift:
 		hang_gift(foot, facing, _stage).sells_next = true
 	else:
@@ -247,9 +270,9 @@ func _glide(line: Vector2, foot: float, facing: Vector3) -> Vector3:
 
 
 # Beside the driving line, never on it: rolling past costs nothing.
-func _shoulder(road: Vector2, facing: Vector3) -> Vector3:
+func _shoulder(road: Vector2, facing: Vector3, first := 1.0) -> Vector3:
 	var space := get_world_3d().direct_space_state
-	var side := facing.cross(Vector3.UP).normalized()
+	var side := facing.cross(Vector3.UP).normalized() * first
 	var half := HOOK_GAP + POST_ROOM
 	var query := PhysicsShapeQueryParameters3D.new()
 	var shape := BoxShape3D.new()
@@ -279,9 +302,11 @@ func _stock(stage: int) -> Array:
 	var pool: Array = Parts.offer_pool(run.class_id(), rarities).filter(func(id: String) -> bool:
 		return id not in run.parts and not Parts.stacked_out(id, run.parts))
 	pool.sort()
+	var poor := pool.filter(func(id: String) -> bool: return _poorer(id, _in_its_place(id)))
+	pool = pool.filter(func(id: String) -> bool: return id not in poor)
 	var fits := pool.filter(func(id: String) -> bool: return _fit_of(id) != "")
 	var ids: Array = [fits[rng.randi_range(0, fits.size() - 1)]] if not fits.is_empty() else []
-	ids.append_array(Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 2 - ids.size(), stage, ids))
+	ids.append_array(Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 2 - ids.size(), stage, ids + poor))
 	var rows := ids.map(func(id: String) -> Dictionary:
 		return {"kind": PART, "id": id, "tier": Fabricators.tier_of(id), "fits": _fit_of(id)})
 	rows.append({"kind": REPAIR, "id": "", "tier": 1, "fits": ""})
@@ -308,19 +333,19 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 	rack.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
 	var half := float(rows.size() - 1) * 0.5 * HOOK_GAP + POST_ROOM
 	for s: float in [-1.0, 1.0]:
-		_box(rack, Vector3(0.4, BEAM_Y + 1.5, 0.4), Vector3(s * half, (BEAM_Y - 1.5) * 0.5, 0.0), _frame)
-		var brace := _box(rack, Vector3(0.22, 2.6, 0.22), Vector3(s * (half - 0.8), BEAM_Y - 0.9, 0.0), _frame)
+		_box(rack, Vector3(0.55, BEAM_Y + 1.5, 0.55), Vector3(s * half, (BEAM_Y - 1.5) * 0.5, 0.0), _frame)
+		var brace := _box(rack, Vector3(0.3, 3.2, 0.3), Vector3(s * (half - 1.0), BEAM_Y - 1.1, 0.0), _frame)
 		brace.rotation.z = -s * 0.75
 	rack.beam = Node3D.new()
 	rack.beam.position.y = BEAM_Y
 	rack.add_child(rack.beam)
-	_box(rack.beam, Vector3(half * 2.0 + 0.8, 0.4, 0.4), Vector3.ZERO, _frame)
+	_box(rack.beam, Vector3(half * 2.0 + 1.0, 0.55, 0.55), Vector3.ZERO, _frame)
 	for i in rows.size():
 		var hook := Hook.new()
 		hook.row = rows[i]
 		hook.position.x = (float(i) - float(rows.size() - 1) * 0.5) * HOOK_GAP
 		rack.beam.add_child(hook)
-		_box(hook, Vector3(0.08, ROPE, 0.08), Vector3.DOWN * ROPE * 0.5, _dark)
+		_box(hook, Vector3(0.12, ROPE, 0.12), Vector3.DOWN * ROPE * 0.5, _dark)
 		hook.part = _shape(hook.row)
 		hook.part.position.y = -ROPE
 		hook.add_child(hook.part)
@@ -332,8 +357,9 @@ func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int)
 
 # On the ball a part points outward. On a hook it hangs three quarters on, so its outline tells it from the next one.
 # Its tier plate stays behind it and smaller than the part.
-static func _show_piece(id: String, size: float) -> Node3D:
+func _show_piece(id: String, size: float) -> Node3D:
 	var piece := Accretion.piece(id)
+	_steel(piece)
 	piece.basis = Basis(Vector3.UP, SHOW_YAW) * Basis(Vector3.RIGHT, PI * 0.5)
 	for plate: Node3D in piece.get_children():
 		if plate.name.begins_with("Foot_"):
@@ -368,29 +394,116 @@ func _shape(row: Dictionary) -> Node3D:
 		return _show_piece(row["id"], PART_M)
 	var patch := Node3D.new()
 	if row["kind"] != REPAIR:
-		var coin := _disc(0.85, 0.35, 8 if row["id"] == "cogs" else 24)
+		var coin := _disc(1.55, 0.6, 8 if row["id"] == "cogs" else 24)
 		coin.material_override = _gold
 		patch.add_child(coin)
 		return patch
-	_box(patch, Vector3(1.5, 0.5, 0.35), Vector3.ZERO, _mint)
-	_box(patch, Vector3(0.5, 1.5, 0.35), Vector3.ZERO, _mint)
+	_box(patch, Vector3(3.2, 1.1, 0.7), Vector3.ZERO, _mint)
+	_box(patch, Vector3(1.1, 3.2, 0.7), Vector3.ZERO, _mint)
 	return patch
+
+
+# On the ball a part is a hand wide and its paint reads as metal. Hung this large it needs the worn plate and no glow.
+func _steel(piece: Node3D) -> void:
+	for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.mesh.get_surface_count():
+			var paint := mesh.get_active_material(i) as StandardMaterial3D
+			if paint == null or paint.albedo_texture != null:
+				continue
+			if not _steels.has(paint):
+				var steel := paint.duplicate() as StandardMaterial3D
+				steel.emission_enabled = false
+				steel.metallic = STEEL["metallic"]
+				steel.roughness = STEEL["roughness"]
+				steel.albedo_texture = Palette.look_texture("rusted-salvaged-plate-worn", true)
+				steel.uv1_triplanar = true
+				steel.uv1_world_triplanar = false
+				steel.uv1_scale = Vector3.ONE / STEEL["tile_m"]
+				_steels[paint] = steel
+			mesh.material_override = null
+			mesh.set_surface_override_material(i, _steels[paint])
 
 
 # Five cog holes are the whole price. A hole shines for every fifth the purse already covers, so all five shine on a gift.
 func _hang_tag(hook: Hook) -> void:
-	_box(hook, Vector3(2.1, 1.25, 0.1), Vector3(0.0, TAG_Y, 0.0), _dark)
-	_box(hook, Vector3(1.96, 1.11, 0.14), Vector3(0.0, TAG_Y, 0.0), _cream)
-	_box(hook, Vector3(1.96, 0.5, 0.18), Vector3(0.0, TAG_Y + 0.28, 0.0), _dark)
+	var row_y := TAG_Y + (TAG.y - HOLE_ROW_M) * 0.5 - 0.07
+	_box(hook, Vector3(TAG.x + 0.16, TAG.y + 0.16, 0.12), Vector3(0.0, TAG_Y, 0.0), _dark)
+	_box(hook, Vector3(TAG.x, TAG.y, 0.18), Vector3(0.0, TAG_Y, 0.0), _cream)
+	_box(hook, Vector3(TAG.x, HOLE_ROW_M, 0.24), Vector3(0.0, row_y, 0.0), _dark)
 	for i in HOLES:
-		var hole := _disc(0.18, 0.24, 8)
-		hole.position = Vector3((float(i) - float(HOLES - 1) * 0.5) * 0.37, TAG_Y + 0.28, 0.0)
+		var hole := _disc(HOLE_R, 0.34, 8)
+		hole.position = Vector3((float(i) - float(HOLES - 1) * 0.5) * HOLE_STEP, row_y, 0.0)
 		hook.add_child(hole)
 		hook.holes.append(hole)
-	if hook.row["fits"] != "":
-		var twin := _show_piece(hook.row["fits"], FIT_M)
-		twin.position = Vector3(0.0, TAG_Y - 0.25, 0.12)
-		hook.add_child(twin)
+
+
+# The lower half of a tag is about the ball as it is now. The place is full: the part that flies out, and its way out.
+# Less health than before: a heart and a step down. Neither: the twin on the ball this piece fits.
+func _read_out(hook: Hook) -> void:
+	var held: Array = ctx.run.parts
+	hook.signs_for = held.hash()
+	if hook.signs != null:
+		hook.signs.queue_free()
+		hook.signs = null
+	if hook.row["kind"] == REPAIR or not Parts.has(hook.row["id"]):
+		return
+	hook.old = _in_its_place(hook.row["id"])
+	hook.health = _health_change(hook.row["id"], hook.old)
+	hook.poorer = hook.row["kind"] == PART and _poorer(hook.row["id"], hook.old)
+	var signs: Array[Node3D] = []
+	if hook.old != "":
+		signs.append(_show_piece(hook.old, SIGN_M))
+		signs.append(_cut(OUT_ARROW, _dark))
+	if hook.health < -0.5:
+		signs.append(_cut(HEART_SHAPE, _red))
+		signs.append(_cut(STEP_DOWN, _dark))
+	if signs.is_empty() and hook.row["fits"] != "":
+		signs.append(_show_piece(hook.row["fits"], SIGN_M))
+	hook.signs = Node3D.new()
+	hook.signs.position = Vector3(0.0, TAG_Y - HOLE_ROW_M * 0.5, SIGN_Z)
+	hook.add_child(hook.signs)
+	var step := minf(TAG.x / maxf(1.0, signs.size()), SIGN_M)
+	for i in signs.size():
+		signs[i].position.x = (float(i) - float(signs.size() - 1) * 0.5) * step
+		signs[i].scale *= minf(1.0, step / SIGN_M)
+		hook.signs.add_child(signs[i])
+
+
+func _cut(points: Array, mat: Material) -> MeshInstance3D:
+	var flat := PackedVector2Array(points)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.BACK)
+	var order := Geometry2D.triangulate_polygon(flat)
+	for i in range(0, order.size(), 3):
+		var corners := [flat[order[i]], flat[order[i + 1]], flat[order[i + 2]]]
+		if (corners[1] - corners[0]).cross(corners[2] - corners[0]) > 0.0:
+			corners.reverse()
+		for corner: Vector2 in corners:
+			tool.add_vertex(Vector3(corner.x, corner.y, 0.0) * SIGN_M)
+	var node := MeshInstance3D.new()
+	node.mesh = tool.commit()
+	node.material_override = mat
+	return node
+
+
+func _after(id: String, old: String) -> Array:
+	var after: Array = ctx.run.parts.duplicate()
+	after.erase(old)
+	after.append(id)
+	return after
+
+
+func _health_change(id: String, old: String) -> float:
+	return BuildSheet.from_parts(_after(id, old)).max_hp_bonus - BuildSheet.from_parts(ctx.run.parts).max_hp_bonus
+
+
+# Nothing hangs for sale that takes a better part's place and gives nothing for it.
+func _poorer(id: String, old: String) -> bool:
+	if old == "" or _health_change(id, old) > 0.0:
+		return false
+	var step := Fabricators.tier_of(id) - Fabricators.tier_of(old)
+	return step < 0 or (step == 0 and _health_change(id, old) < 0.0 and Parts.grapple_mutation_id_of(id) == Parts.grapple_mutation_id_of(old))
 
 
 func _disc(radius: float, depth: float, sides: int) -> MeshInstance3D:
@@ -409,7 +522,9 @@ func _disc(radius: float, depth: float, sides: int) -> MeshInstance3D:
 # A shut hook winds up out of reach, so nobody rams a thing that is not for sale.
 func _sync(rack: Rack) -> void:
 	for hook in rack.hooks:
-		hook.open = hook.part != null and not hook.spent
+		if hook.signs_for != ctx.run.parts.hash() and hook.part != null and not hook.spent:
+			_read_out(hook)
+		hook.open = hook.part != null and not hook.spent and not hook.poorer
 		if hook.row["kind"] == REPAIR:
 			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
 		elif hook.row["kind"] == GIFT:
@@ -487,6 +602,9 @@ func _hang_old(hook: Hook, old: String, ball: Vector3, way: Vector3) -> void:
 	hook.add_child(hook.part)
 	hook.spent = true
 	hook.keeps = true
+	if hook.signs != null:
+		hook.signs.queue_free()
+		hook.signs = null
 	hook.fly = 0.0
 	hook.fly_from = ball
 	hook.fly_over = ball + way * OLD_AHEAD_S + Vector3.UP * OLD_UP_M + way.cross(Vector3.UP).normalized() * OLD_ASIDE_M

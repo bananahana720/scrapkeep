@@ -12,7 +12,8 @@ const Terrain := preload("res://src/world/terrain.gd")
 #   - faces along the route within 20 degrees, or, further than FAR_FROM_ROAD_M from it, toward the nearest way out;
 #   - not within 40 m of a reward gate, a spawn, or another ring;
 #   - repair rings sit 100 to 250 m before the Warden arena (beacon);
-#   - a line ring stands beside the route, never on it: a ring is bought by choice (ON_THE_ROAD names the parks still to move);
+#   - a line spot lies on the driving line, because its rack hangs on the shoulder within NEAR_ROAD_M of it. Only a spot
+#     further than FAR_FROM_ROAD_M, on another way in, may leave it. That the line itself buys nothing is hook_rack_test's "past";
 #   - not within 12 m of an activity, a contraption or the start of a cable, because both would answer the same roll.
 # A ring with its own height hangs in the air, in a park with open sky. The first two promises cannot hold there, so it
 # keeps these instead:
@@ -39,13 +40,8 @@ const RideRail := preload("res://src/world/ride_rail.gd")
 const FAST_RIDE := 45.0
 const PAST_CABLE_M := 30.0
 const GRAVITY := 26.0
-const ROAD_CLEAR_M := 20.0
+const NEAR_ROAD_M := 20.0
 const FAR_FROM_ROAD_M := 40.0
-# Parks whose line ring still stands on the road, with whoever builds the park. It may only shrink.
-const ON_THE_ROAD := {
-	"park_flume": "the Flume's builder", "park_pit": "the Pit's builder",
-	"park_islands": "the Islands' builder",
-}
 
 var _failures := 0
 
@@ -105,6 +101,16 @@ func _run() -> void:
 			turned["facing"] = (turned["facing"] as Vector3).rotated(Vector3.UP, PI * 0.5)
 			var turned_errs := _check_row(turned, park, terrain, space, exclude, segs, siblings)
 			_report("planted rack turned away from the way out rejected", turned_errs.any(func(e: String): return e.begins_with("facing")), "; ".join(turned_errs))
+			var sided: Dictionary = park.park.duplicate(true)
+			var line_row: Dictionary = sided["ring_rows"].filter(func(spot: Dictionary) -> bool: return spot["kind"] == "line")[0]
+			for side in [-1.0, 1, 0.5, "left"]:
+				line_row["side"] = side
+				var refused := ParkSchema.validate(sided).any(func(found: Dictionary) -> bool: return found["rule"] == "ring_side")
+				_report("a rack on side %s" % side, refused == (side is String or side is float and side == 0.5), "refused" if refused else "accepted")
+			var beside: Dictionary = siblings.filter(func(spot: Dictionary) -> bool: return spot.kind == "line")[0].duplicate()
+			beside["at"] = Vector2(180.0, 470.0)
+			var beside_errs := _check_row(beside, park, terrain, space, exclude, segs, siblings)
+			_report("planted rack beside the driving line rejected", beside_errs.any(func(e: String): return e.begins_with("lies")), "; ".join(beside_errs))
 			var on_site := {"kind": "line", "at": Vector2(site[0], site[1]), "facing": Vector3.BACK}
 			var site_errs := _check_row(on_site, park, terrain, space, exclude, segs, siblings)
 			_report("planted ring on an activity rejected", site_errs.any(func(e: String): return e.begins_with("stands on")), "; ".join(site_errs))
@@ -130,7 +136,6 @@ func _run() -> void:
 			_report("planted air ring in a park without open sky rejected",
 				not _check_row(airborne, park, terrain, space, exclude, segs, []).is_empty(), "")
 
-	print("line rings still on the road, to be moved by their builders: %s" % str(ON_THE_ROAD))
 	holder.queue_free()
 	await process_frame
 	print("ring_spots_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -205,9 +210,8 @@ func _check_row(row: Dictionary, park, terrain, space: PhysicsDirectSpaceState3D
 		if best_ang > MAX_ROUTE_ANGLE_DEG:
 			errs.append("facing %.1f deg off route (max %.0f, dist %.1f m)" % [best_ang, MAX_ROUTE_ANGLE_DEG, best_dist])
 
-		var on_road := kind == "line" and best_dist < ROAD_CLEAR_M
-		if on_road != ON_THE_ROAD.has(String(park.title)) and kind == "line":
-			errs.append("stands %.1f m from the middle of the road, wants %.0f" % [best_dist, ROAD_CLEAR_M] if on_road else "is off the road now: take it out of ON_THE_ROAD")
+		if kind == "line" and best_dist > NEAR_ROAD_M and best_dist <= FAR_FROM_ROAD_M:
+			errs.append("lies %.1f m beside the driving line, wants at most %.0f: nobody rolls past its rack" % [best_dist, NEAR_ROAD_M])
 
 	# 4. At least 40 m from spawn, reward gates, and other rings.
 	var ds := at2.distance_to(park.spawn)

@@ -481,7 +481,7 @@
  ],
  "ring_rows": [
   {"id": "gift_canal", "kind": "gift", "at": [128, 15], "heading_deg": 0, "always": "double_feed"},
-  {"id": "ring_line", "kind": "line", "at": [0, 500], "heading_deg": 0}
+  {"id": "ring_line", "kind": "line", "at": [5, 520], "heading_deg": 0, "side": -1}
  ],
  "survival_rows": [
   {"id": "shelf_yard", "form": "yard", "at": [44, -312]},

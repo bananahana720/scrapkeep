@@ -23,6 +23,8 @@ const SETTLE_S := 0.10
 const PAST_SLACK := 0.05
 const TURN_SLACK_DEG := 0.5
 const OLD := "grapple_mut:hot_wire"
+# Sits on the head of the hook and carries 15 health.
+const STURDY := "ram_plow"
 
 var _game
 var _racks
@@ -101,6 +103,7 @@ func _physics_process(_delta: float) -> bool:
 			_wait += 1
 			if _wait == Engine.physics_ticks_per_second * 2:
 				_judge_turn()
+				_judge_tags()
 				return _finish()
 	return false
 
@@ -208,6 +211,56 @@ func _judge_turn() -> void:
 	_report("the held part is on the ball", "double_feed" in _game.run.parts, str(_game.run.parts))
 	var down: bool = not kinds.is_empty() and _racks.racks[0].hooks.all(func(hook) -> bool: return not hook.open or hook.hoist <= 0.0)
 	_report("then the paid pieces come down on the same rack", kinds == ["part", "part", "repair"] and down and _racks.sells() and not _racks.gift_waits(), str(kinds))
+
+
+# A tag says before the hit what the hit does to the ball: which part flies out, and that health goes down. Never the reverse.
+func _judge_tags() -> void:
+	var parts = HookRacks.Parts
+	var run = _game.run
+	for id in run.parts.duplicate():
+		run.remove_part(id)
+	run.add_part(OLD, "test")
+	var ids: Array = parts.GRAPPLE_MUTATIONS.values().map(func(row: Dictionary) -> String: return row["part_id"])
+	ids.append_array(parts.offer_pool(run.class_id(), ["common", "rare"]))
+	var stout: Array = ids.filter(func(id: String) -> bool: return parts.def(id).max_hp_bonus > 0.0)
+	var cases := {"a full place shows the part that flies out": _swap, "a free place shows none": _other}
+	cases["more health shows no heart"] = stout[0]
+	cases["less health shows a heart and a step down"] = "grapple_mut:dragnet_siphon"
+	for name: String in cases:
+		if name.begins_with("less"):
+			run.remove_part(OLD)
+			run.add_part(STURDY, "test")
+		var full: String = run.parts[0]
+		_game.build.recompute()
+		_racks.clear()
+		var rack = _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1)
+		var hook = rack.hooks[0]
+		hook.row = {"kind": HookRacks.PART, "id": cases[name], "tier": 1, "fits": ""}
+		_racks.step(rack.global_position + Vector3(0.0, 1.05, 30.0), Vector3.ZERO, 0.0)
+		var held: float = run.max_hp
+		var signs: int = hook.signs.get_child_count()
+		var want := (2 if hook.old != "" else 0) + (2 if hook.health < -0.5 else 0)
+		if hook.old != "":
+			run.remove_part(hook.old)
+		run.add_part(cases[name], "test")
+		_game.build.recompute()
+		var true_change: float = run.max_hp - held
+		_report(name, signs == want and (hook.old == full) == (cases[name] == _swap or name.begins_with("less")) and absf(true_change - hook.health) < 0.5 and name.begins_with("less") == (hook.health < 0.0),
+			"%s: flies out '%s', health %+.0f promised, %+.0f true, %d signs" % [cases[name], hook.old, hook.health, true_change, signs])
+		run.remove_part(cases[name])
+		if OLD not in run.parts:
+			run.add_part(OLD, "test")
+	_game.build.recompute()
+	var tier := func(id: String) -> int: return HookRacks.Fabricators.tier_of(id)
+	var hung: Array = []
+	for seed_step in 60:
+		_game.run.run_seed += 1
+		_racks.clear()
+		for hook in _racks.hang_shop(_game.ctx.terrain.drop_point(AT.x, AT.y, 0.0), Vector3(0.0, 0.0, 1.0), 1 + seed_step % 6).hooks:
+			_racks.step(hook.global_position + Vector3(0.0, 0.0, 30.0), Vector3.ZERO, 0.0)
+			if hook.old != "":
+				hung.append([hook.row["id"], tier.call(hook.row["id"]) >= tier.call(hook.old) or hook.health > 0.0])
+	_report("nothing worse hangs for a full place", not hung.is_empty() and hung.all(func(row: Array) -> bool: return row[1]), "%d swaps in 60 racks: %s" % [hung.size(), str(hung.slice(0, 4))])
 
 
 func _judge() -> void:

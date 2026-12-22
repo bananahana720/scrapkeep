@@ -161,6 +161,7 @@ const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 # "y" is optional: the foot of a ring that hangs in the air on a glide, instead of standing on the ground.
 # "always" is optional on a gift: the part one of its three hooks holds for every pilot.
+# "side" is optional on a line: -1 hangs the rack left of the road first, where a current pushes the ball right.
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair", "gift"], "at": "v2", "heading_deg": "n"}
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
@@ -322,6 +323,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 				_add(out, String(row.get("id", "ring_rows")), "ring_height", "a ring hangs in the air only in a park with an air row, at a number y")
 			if row is Dictionary and row.has("always") and not (row.get("kind") == "gift" and row["always"] is String):
 				_add(out, String(row.get("id", "ring_rows")), "ring_always", "only a gift names a part it always holds")
+			if row is Dictionary and row.has("side") and not (row.get("kind") == "line" and (row["side"] is int or row["side"] is float) and absf(row["side"]) == 1.0):
+				_add(out, String(row.get("id", "ring_rows")), "ring_side", "only a line names the side its rack hangs on, 1 or -1")
 	if park.has("trace_rows"):
 		_rows(out, park, "trace_rows", TRACE_FIELDS)
 	if park.has("smash_rows"):
