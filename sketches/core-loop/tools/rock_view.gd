@@ -2,6 +2,7 @@ extends SceneTree
 
 # Drawn companion to camera_rock_test.gd. Pass --rock-out=/absolute/path
 # for stills, plus --rock-film at --fixed-fps 30 for the two 10 s tracks.
+const Highdraft := preload("res://src/presentation/highdraft_scenery.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Sites := preload("res://tools/support/cliff_sites.gd")
@@ -33,6 +34,9 @@ func _run() -> void:
 	root.add_child(game)
 	while game.flow == null:
 		await process_frame
+	# Jumping straight from stage four to five skips the normal gate
+	# warmup. Start the cloud worker ahead of the synchronous build.
+	Highdraft.hook(game.ctx, false)
 	game.player.source = Intent.Scripted.new()
 	game.ctx.calm = true
 	seed(16427)
@@ -40,6 +44,7 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	for stage in range(1, Parks.COUNT + 1):
 		if stage != 1:
+			await process_frame
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 		var terrain = game.ctx.terrain
 		var waited := 0
