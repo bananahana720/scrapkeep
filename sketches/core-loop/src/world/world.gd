@@ -956,7 +956,7 @@ func _physics_process(delta: float) -> void:
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
 		var steering: bool = player.intent.move.length() > 0.1 or player.intent.jump_pressed
 		_on_cinder = false
-		for fact in contraptions[ctx.flow.stage()].step(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering):
+		for fact in contraptions[ctx.flow.stage()].step(delta, ball, velocity, player.kit, ride != null or launch.flying(), steering, player.held_heading()):
 			_contraption_fact(fact)
 		_step_cinder(delta, ball)
 	_show_ride()
@@ -1425,6 +1425,15 @@ func _contraption_fact(fact: Dictionary) -> void:
 			ctx.events.world_fact.emit(fact["fact"], fact["at"])
 		"codex":
 			_mark(fact["id"], fact["at"])
+		"water":
+			ctx.player.add_external_accel(fact["accel"])
+		"off_water":
+			ctx.player.match_roll()
+		"find":
+			activities.pay_find(fact["id"], fact["at"], fact["rarities"])
+		"lens_room":
+			if ctx.camera != null:
+				ctx.camera.set_room(fact["room"])
 		"accel":
 			if not ctx.calm:
 				ctx.player.add_external_accel(fact["accel"])

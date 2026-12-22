@@ -15,6 +15,7 @@ const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 
 
 const STONE_DIR := "res://assets/models/dig_stone/"
@@ -210,7 +211,7 @@ func _park_step() -> bool:
 			if _rim_rows.is_empty():
 				_phase = 1
 			else:
-				_park_rim_row(_batches, _sites, _rng, _rim_rows.pop_front())
+				_park_rim_row(_batches, _sites, _rng, _rim_rows.pop_front(), _landmark_kind == "sinkhole")
 		1:
 			_park_carts(_batches, _sites, _rng)
 			_park_valley_canon(_batches, _sites, _landmark_kind)
@@ -259,7 +260,7 @@ const PARK_RIM_KINDS := {"long": "cut_face_long.glb", "scoop": "cut_face_scoop.g
 const PARK_RIM_HALVES := {"long": 4.0, "scoop": 3.0}
 
 
-func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerator, row: Dictionary) -> void:
+func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerator, row: Dictionary, sinkhole := false) -> void:
 	if absf(float(row.get("size", [0.0, 0.0, 0.0])[1])) < 1.0:
 		return
 	for seat in sites.flank(row, PARK_RIM_SEATS, rng.randf_range(2.0, 6.0), rng):
@@ -286,7 +287,7 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 			path = _mech("strut_tall.glb" if rng.randf() < 0.55 else "strut_bent.glb")
 			s = rng.randf_range(2.0, 3.0)
 			any_yaw = false
-		elif roll < 0.85:
+		elif roll < 0.85 and not sinkhole:
 			path = _mech("shell_crescent.glb" if rng.randf() < 0.5 else "shell_saddle.glb")
 			s = rng.randf_range(2.2, 3.2)
 			bury = 0.05
@@ -1566,39 +1567,96 @@ func _place_moab_struts(batches: Dictionary, sites: ParkSites) -> void:
 		_put(batches, strut_path, xf)
 
 
+const BASALT_COLUMN_DIR := "res://assets/models/park/"
+const BASALT_COLUMN_BOUNDS := {
+	"wall_a": {"size": Vector3(16.4, 14.4, 6.2), "offset": Vector3(0.14, 5.6, 0.05)},
+	"wall_b": {"size": Vector3(20.7, 16.6, 6.5), "offset": Vector3(0.03, 6.7, -0.04)},
+	"wall_c": {"size": Vector3(14.5, 11.2, 5.9), "offset": Vector3(-0.15, 4.0, 0.03)},
+	"corner_a": {"size": Vector3(14.2, 16.4, 14.0), "offset": Vector3(3.7, 6.6, 3.7)},
+	"end_a": {"size": Vector3(13.4, 12.1, 5.9), "offset": Vector3(-0.07, 4.4, 0.0)},
+	"end_b": {"size": Vector3(15.2, 11.6, 6.2), "offset": Vector3(0.15, 4.2, -0.02)},
+}
+
+
 static func malpais_basalt_specs() -> Array:
-	# 24 basalt column ribs arranged in 5 lava-flow stands (5+5+4+5+5). Each stand leans the same way
-	# and frames the view or gives a line to weave without standing in the main driving line.
+	# 22 packed columnar basalt wall/corner/end sections arranged in 7 cohesive lava-flow stands
+	# (drop_west, drop_east, bend_mouth, west_outer, lower_bend_west, lower_bend_east, tube_exit).
+	# Every stand leans one way with the cooling flow, faces its stepped front (+Z local) toward the road,
+	# and clears every driving line, corkscrew hill, mouth, great-room landing, curved catch wall, lift, zip, and crosscut.
 	return [
-		# Stand A (5): skylight drop west frame, leaning SE with the cooling flow
-		{"stand": "drop_west", "at": Vector2(-262.0, -578.0), "yaw": 0.42, "scale": 1.65, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		{"stand": "drop_west", "at": Vector2(-250.0, -560.0), "yaw": 0.48, "scale": 1.85, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		{"stand": "drop_west", "at": Vector2(-241.0, -541.0), "yaw": 0.36, "scale": 1.60, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		{"stand": "drop_west", "at": Vector2(-235.0, -520.0), "yaw": 0.50, "scale": 1.75, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		{"stand": "drop_west", "at": Vector2(-228.0, -500.0), "yaw": 0.40, "scale": 1.50, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		# Stand B (5): skylight drop east shoulder, matching Stand A's SE lean
-		{"stand": "drop_east", "at": Vector2(-150.0, -574.0), "yaw": -0.35, "scale": 1.60, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		{"stand": "drop_east", "at": Vector2(-143.0, -554.0), "yaw": -0.28, "scale": 1.90, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		{"stand": "drop_east", "at": Vector2(-145.0, -532.0), "yaw": -0.40, "scale": 1.70, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		{"stand": "drop_east", "at": Vector2(-151.0, -510.0), "yaw": -0.30, "scale": 1.65, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		{"stand": "drop_east", "at": Vector2(-154.0, -488.0), "yaw": -0.38, "scale": 1.50, "lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.13},
-		# Stand C (4): lamp road left bend toward the mouth, leaning E
-		{"stand": "bend_mouth", "at": Vector2(-146.0, -394.0), "yaw": 0.92, "scale": 1.55, "lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.11},
-		{"stand": "bend_mouth", "at": Vector2(-118.0, -390.0), "yaw": 0.86, "scale": 1.75, "lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.11},
-		{"stand": "bend_mouth", "at": Vector2(-86.0, -392.0), "yaw": 0.95, "scale": 1.60, "lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.11},
-		{"stand": "bend_mouth", "at": Vector2(-50.0, -374.0), "yaw": 0.88, "scale": 1.80, "lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.11},
-		# Stand D (5): great room outer flanks framing the cavern, leaning S
-		{"stand": "great_room", "at": Vector2(-60.0, -52.0), "yaw": 0.22, "scale": 2.00, "lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.10},
-		{"stand": "great_room", "at": Vector2(-66.0, -32.0), "yaw": 0.18, "scale": 2.20, "lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.10},
-		{"stand": "great_room", "at": Vector2(-62.0, -10.0), "yaw": 0.25, "scale": 1.85, "lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.10},
-		{"stand": "great_room", "at": Vector2(60.0, -48.0), "yaw": -0.20, "scale": 2.10, "lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.10},
-		{"stand": "great_room", "at": Vector2(64.0, -24.0), "yaw": -0.24, "scale": 1.95, "lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.10},
-		# Stand E (5): lower bend outer walls leading to the caisson, leaning SSW
-		{"stand": "lower_bend", "at": Vector2(-114.0, 62.0), "yaw": 1.15, "scale": 1.80, "lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.12},
-		{"stand": "lower_bend", "at": Vector2(-110.0, 88.0), "yaw": 1.10, "scale": 1.95, "lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.12},
-		{"stand": "lower_bend", "at": Vector2(-106.0, 118.0), "yaw": 1.20, "scale": 1.75, "lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.12},
-		{"stand": "lower_bend", "at": Vector2(108.0, 184.0), "yaw": -1.12, "scale": 1.90, "lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.12},
-		{"stand": "lower_bend", "at": Vector2(110.0, 214.0), "yaw": -1.08, "scale": 1.70, "lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.12},
+		# Stand A (3): skylight drop west cliff face, facing east toward spawn channel, leaning SE
+		{"stand": "drop_west", "kind": "end_a", "at": Vector2(-262.0, -578.0), "yaw": 1.24, "scale": 1.0,
+			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
+			"fallen": [[Vector2(4.2, 1.5), 0.7, "fallen_a"], [Vector2(5.1, -3.6), 2.1, "fallen_c"]]},
+		{"stand": "drop_west", "kind": "wall_b", "at": Vector2(-249.0, -552.0), "yaw": 1.20, "scale": 1.0,
+			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
+			"fallen": [[Vector2(4.6, 2.2), 1.4, "fallen_b"], [Vector2(4.8, -5.0), 0.3, "fallen_a"]]},
+		{"stand": "drop_west", "kind": "wall_a", "at": Vector2(-239.0, -526.0), "yaw": 1.26, "scale": 1.0,
+			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
+			"fallen": [[Vector2(4.4, -1.2), 2.6, "fallen_c"]]},
+		# Stand B (3): skylight drop east shoulder, facing west across the channel, matching SE lean
+		{"stand": "drop_east", "kind": "wall_c", "at": Vector2(-144.0, -562.0), "yaw": -1.48, "scale": 1.0,
+			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
+			"fallen": [[Vector2(-4.5, 1.2), 1.1, "fallen_b"]]},
+		{"stand": "drop_east", "kind": "wall_b", "at": Vector2(-141.0, -534.0), "yaw": -1.62, "scale": 1.0,
+			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
+			"fallen": [[Vector2(-4.8, -2.5), 0.5, "fallen_a"], [Vector2(-4.4, 4.1), 2.3, "fallen_c"]]},
+		{"stand": "drop_east", "kind": "end_b", "at": Vector2(-146.0, -506.0), "yaw": -1.80, "scale": 1.0,
+			"lean_axis": Vector3(0.62, 0.0, -0.78), "lean_rad": 0.08,
+			"fallen": [[Vector2(-4.2, 2.0), 1.9, "fallen_c"]]},
+		# Stand C (3): lamp road north bend toward mouth (strictly x < -45, z < -385), facing south
+		{"stand": "bend_mouth", "kind": "end_a", "at": Vector2(-146.0, -393.0), "yaw": 0.05, "scale": 1.0,
+			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
+			"fallen": [[Vector2(1.0, 4.5), 0.9, "fallen_a"]]},
+		{"stand": "bend_mouth", "kind": "wall_b", "at": Vector2(-118.0, -392.0), "yaw": -0.06, "scale": 1.0,
+			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
+			"fallen": [[Vector2(-3.2, 4.6), 1.7, "fallen_b"], [Vector2(4.0, 4.4), 0.2, "fallen_c"]]},
+		{"stand": "bend_mouth", "kind": "wall_c", "at": Vector2(-86.0, -394.0), "yaw": -0.14, "scale": 1.0,
+			"lean_axis": Vector3(0.0, 0.0, -1.0), "lean_rad": 0.07,
+			"fallen": [[Vector2(0.4, 4.3), 2.4, "fallen_c"]]},
+		# Stand D (3): west outer rock flank (clear of great room landing x -45..62, z -96..75 & west_gallery)
+		{"stand": "west_outer", "kind": "wall_b", "at": Vector2(-118.0, -22.0), "yaw": 1.48, "scale": 1.0,
+			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
+			"fallen": [[Vector2(4.6, 1.0), 0.6, "fallen_b"]]},
+		{"stand": "west_outer", "kind": "corner_a", "at": Vector2(-110.0, 6.0), "yaw": 0.92, "scale": 1.0,
+			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
+			"fallen": [[Vector2(5.2, 3.0), 1.8, "fallen_a"]]},
+		{"stand": "west_outer", "kind": "end_a", "at": Vector2(-118.0, 28.0), "yaw": 1.54, "scale": 1.0,
+			"lean_axis": Vector3(1.0, 0.0, 0.0), "lean_rad": 0.06,
+			"fallen": [[Vector2(4.2, -1.4), 2.2, "fallen_c"]]},
+		# Stand E (3): lower bend west outer wall (clear of main_tube_lower & crosscut_drift)
+		{"stand": "lower_bend_west", "kind": "wall_a", "at": Vector2(-114.0, 62.0), "yaw": 1.65, "scale": 1.0,
+			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
+			"fallen": [[Vector2(4.5, 0.8), 1.2, "fallen_a"]]},
+		{"stand": "lower_bend_west", "kind": "wall_b", "at": Vector2(-111.0, 90.0), "yaw": 1.45, "scale": 1.0,
+			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
+			"fallen": [[Vector2(4.8, -2.2), 2.5, "fallen_b"]]},
+		{"stand": "lower_bend_west", "kind": "end_b", "at": Vector2(-107.0, 118.0), "yaw": 1.32, "scale": 1.0,
+			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
+			"fallen": [[Vector2(4.2, 1.4), 0.4, "fallen_c"]]},
+		# Stand F (3): lower bend east outer wall (clear of main_tube_lower_8/9, lift, and zip corridor)
+		{"stand": "lower_bend_east", "kind": "wall_a", "at": Vector2(112.0, 184.0), "yaw": -1.52, "scale": 1.0,
+			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
+			"fallen": [[Vector2(-4.5, 1.2), 1.6, "fallen_a"]]},
+		{"stand": "lower_bend_east", "kind": "wall_b", "at": Vector2(115.0, 212.0), "yaw": -1.60, "scale": 1.0,
+			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
+			"fallen": [[Vector2(-4.8, -1.6), 0.8, "fallen_b"]]},
+		{"stand": "lower_bend_east", "kind": "end_a", "at": Vector2(110.0, 238.0), "yaw": -1.80, "scale": 1.0,
+			"lean_axis": Vector3(0.92, 0.0, 0.39), "lean_rad": 0.07,
+			"fallen": [[Vector2(-4.2, 0.8), 2.1, "fallen_c"]]},
+		# Stand G (4): the cut face of the corkscrew's hill, two either side of the way out, leaning back on the hill
+		{"stand": "tube_exit", "kind": "wall_b", "at": Vector2(-35.5, -99.5), "yaw": 0.08, "scale": 1.0,
+			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
+			"fallen": [[Vector2(-3.0, 4.6), 0.8, "fallen_a"]]},
+		{"stand": "tube_exit", "kind": "end_a", "at": Vector2(-53.0, -102.5), "yaw": 0.22, "scale": 1.0,
+			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
+			"fallen": [[Vector2(-1.0, 4.4), 1.9, "fallen_c"]]},
+		{"stand": "tube_exit", "kind": "wall_a", "at": Vector2(33.5, -99.5), "yaw": -0.08, "scale": 1.0,
+			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
+			"fallen": [[Vector2(3.2, 4.5), 2.4, "fallen_b"]]},
+		{"stand": "tube_exit", "kind": "end_b", "at": Vector2(49.5, -102.0), "yaw": -0.2, "scale": 1.0,
+			"lean_axis": Vector3(-1.0, 0.0, 0.0), "lean_rad": 0.07,
+			"fallen": [[Vector2(1.5, 4.4), 0.5, "fallen_c"]]},
 	]
 
 
@@ -1607,58 +1665,112 @@ static func basalt_column_transform(spec: Dictionary, ground_y: float) -> Transf
 	var s: float = float(spec["scale"])
 	var axis: Vector3 = (spec["lean_axis"] as Vector3).normalized()
 	var basis := Basis(axis, float(spec["lean_rad"])) * Basis(Vector3.UP, float(spec["yaw"]))
-	return Transform3D(basis.scaled(Vector3.ONE * s), Vector3(at.x, ground_y - 0.8 * s, at.y))
+	return Transform3D(basis.scaled(Vector3.ONE * s), Vector3(at.x, ground_y - 0.15 * s, at.y))
 
 
-static func _add_hex_column(st: SurfaceTool, cx: float, cz: float, radius: float, height: float, tilt_top_x: float, tilt_top_z: float, face_col: Color, edge_col: Color, cap_col: Color, base_y := 0.0) -> void:
-	# 6-sided basalt prism with lighter worn bevel strips along every vertical corner and broken top edge
-	# so warm lamp light and rim light trace every pencil edge in the dark.
-	var rib_frac := 0.20
-	var corners_b: Array[Vector3] = []
-	var corners_t: Array[Vector3] = []
-	for k in 6:
-		var ang := (float(k) + 0.5) * TAU / 6.0
-		var ox := cos(ang) * radius
-		var oz := sin(ang) * radius
-		var top_y := base_y + height + (ox * tilt_top_x + oz * tilt_top_z)
-		corners_b.append(Vector3(cx + ox, base_y, cz + oz))
-		corners_t.append(Vector3(cx + ox, top_y, cz + oz))
-	var top_center := Vector3(cx, base_y + height, cz)
-	for k in 6:
-		var k2 := (k + 1) % 6
-		var b0 := corners_b[k]
-		var b1 := corners_b[k2]
-		var t0 := corners_t[k]
-		var t1 := corners_t[k2]
-		var n := (b1 - b0).cross(t0 - b0).normalized()
-		var n_prev := (corners_b[k] - corners_b[(k + 5) % 6]).cross(Vector3.UP).normalized()
-		var n_next := (corners_b[(k + 2) % 6] - b1).cross(Vector3.UP).normalized()
-		var nl := (n + n_prev).normalized()
-		var nr := (n + n_next).normalized()
-		# Split each flat face into left bevel edge, dark middle face, and right bevel edge.
-		var bl := b0.lerp(b1, rib_frac)
-		var br := b0.lerp(b1, 1.0 - rib_frac)
-		var tl := t0.lerp(t1, rib_frac)
-		var tr := t0.lerp(t1, 1.0 - rib_frac)
-		# Left worn corner strip
-		_push_quad(st, b0, bl, tl, t0, nl, n, n, nl, edge_col, face_col, face_col, edge_col)
-		# Flat recessed dark face
-		_push_quad(st, bl, br, tr, tl, n, n, n, n, face_col, face_col, face_col, face_col)
-		# Right worn corner strip
-		_push_quad(st, br, b1, t1, tr, n, nr, nr, n, face_col, edge_col, edge_col, face_col)
-		# Broken top cap with lighter worn perimeter rim
-		var cap_n := (t0 - top_center).cross(t1 - top_center).normalized()
-		if cap_n.y < 0.0:
-			cap_n = -cap_n
-		st.set_color(cap_col)
-		st.set_normal(cap_n)
-		st.add_vertex(top_center)
-		st.set_color(edge_col.lerp(cap_col, 0.35))
-		st.set_normal((cap_n + nl * 0.45).normalized())
-		st.add_vertex(t0)
-		st.set_color(edge_col.lerp(cap_col, 0.35))
-		st.set_normal((cap_n + nr * 0.45).normalized())
-		st.add_vertex(t1)
+static func basalt_column_collider_spec(spec: Dictionary) -> Dictionary:
+	var kind := String(spec.get("kind", "wall_a"))
+	var bounds: Dictionary = BASALT_COLUMN_BOUNDS.get(kind, BASALT_COLUMN_BOUNDS["wall_a"])
+	return bounds
+
+
+func _place_malpais_basalt(sites: ParkSites) -> void:
+	var specs := malpais_basalt_specs()
+	var wall_holder := Node3D.new()
+	wall_holder.name = "BasaltColumnWalls"
+	_scenery.add_child(wall_holder)
+
+	var fallen_holder := Node3D.new()
+	fallen_holder.name = "BasaltFootRubble"
+	_scenery.add_child(fallen_holder)
+
+	var col_holder := Node3D.new()
+	col_holder.name = "BasaltColumnColliders"
+	_scenery.add_child(col_holder)
+
+	var glance_mat := basalt_glance_material()
+	var packed_cache := {}
+	var load_col := func(kind: String) -> PackedScene:
+		if not packed_cache.has(kind):
+			var p := BASALT_COLUMN_DIR + "sk_columns_" + kind + ".glb"
+			packed_cache[kind] = load(p) as PackedScene if ResourceLoader.exists(p) else null
+		return packed_cache[kind]
+
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
+		var at: Vector2 = spec["at"]
+		var s: float = float(spec["scale"])
+		var kind := String(spec["kind"])
+		var gy: float = sites.height(at)
+		var xf := basalt_column_transform(spec, gy)
+
+		var scene: PackedScene = load_col.call(kind)
+		if scene != null:
+			var inst := scene.instantiate() as Node3D
+			inst.name = "BasaltWall_%d_%s" % [i, kind]
+			inst.transform = xf
+			WorldSurface.dress(inst)
+			for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = 560.0
+				mi.visibility_range_end_margin = 40.0
+				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				GraphicsPreset.register_scenery(mi)
+			wall_holder.add_child(inst)
+
+		# Fallen basalt prisms seated tightly at the wall foot (visual only, world_rock_loose).
+		var fallen_list: Array = spec.get("fallen", [])
+		for fi in fallen_list.size():
+			var f_entry: Array = fallen_list[fi]
+			var off: Vector2 = f_entry[0]
+			var f_yaw: float = float(f_entry[1])
+			var f_kind := String(f_entry[2])
+			var f_scene: PackedScene = load_col.call(f_kind)
+			if f_scene == null:
+				continue
+			var f_at := at + off * s
+			var f_inst := f_scene.instantiate() as Node3D
+			f_inst.name = "BasaltFallen_%d_%d" % [i, fi]
+			f_inst.transform = Transform3D(Basis(Vector3.UP, f_yaw).scaled(Vector3.ONE * s), Vector3(f_at.x, sites.height(f_at) - 0.12, f_at.y))
+			WorldSurface.dress(f_inst)
+			for mi: MeshInstance3D in f_inst.find_children("*", "MeshInstance3D", true, false):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = 340.0
+				mi.visibility_range_end_margin = 25.0
+				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				GraphicsPreset.register_scenery(mi)
+			fallen_holder.add_child(f_inst)
+
+		# Closed box collider(s) matching the drawn column wall within 0.3 m (low friction/moderate bounce to glance cleanly).
+		var body := StaticBody3D.new()
+		body.name = "BasaltCol_%d" % i
+		body.collision_layer = 1
+		body.physics_material_override = glance_mat
+		var axis: Vector3 = (spec["lean_axis"] as Vector3).normalized()
+		var col_basis := Basis(axis, float(spec["lean_rad"])) * Basis(Vector3.UP, float(spec["yaw"]))
+		body.transform = Transform3D(col_basis, xf.origin)
+		if kind == "corner_a":
+			for arm in [
+				{"size": Vector3(13.6, 15.2, 4.4) * s, "pos": Vector3(3.8, 6.2, -0.4) * s},
+				{"size": Vector3(4.4, 15.2, 13.6) * s, "pos": Vector3(-0.4, 6.2, 3.8) * s},
+			]:
+				var sh := CollisionShape3D.new()
+				var bx := BoxShape3D.new()
+				bx.size = arm["size"]
+				sh.shape = bx
+				sh.position = arm["pos"]
+				body.add_child(sh)
+		else:
+			var bounds := basalt_column_collider_spec(spec)
+			var sh := CollisionShape3D.new()
+			var bx := BoxShape3D.new()
+			# Slightly inset by 0.15 m so glancing never hits empty air between stepped ends.
+			var sz: Vector3 = bounds["size"]
+			bx.size = Vector3(maxf(1.0, sz.x - 0.3), sz.y, maxf(1.0, sz.z - 0.3)) * s
+			sh.shape = bx
+			sh.position = (bounds["offset"] as Vector3) * s
+			body.add_child(sh)
+		col_holder.add_child(body)
 
 
 static func _push_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
@@ -1668,130 +1780,6 @@ static func _push_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: V
 	st.set_color(ca); st.set_normal(na); st.add_vertex(a)
 	st.set_color(cc); st.set_normal(nc); st.add_vertex(c)
 	st.set_color(cd); st.set_normal(nd); st.add_vertex(d)
-
-
-static func _build_basalt_bundle_mesh() -> ArrayMesh:
-	# Tightly packed honeycomb bundle of 16 hexagonal basalt columns (pencil pack).
-	# Heights vary from 0.40x to 1.0x (> 1/3 variation) inside every stand.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r := 0.56
-	var dx := r * sqrt(3.0) * 0.99
-	var dz := r * 1.5 * 0.99
-	var cells := [
-		# Inner tall core (7)
-		[0.0, 0.0, 11.4, 0.14, -0.09],
-		[dx, 0.0, 10.1, -0.10, 0.15],
-		[-dx, 0.0, 9.2, 0.16, 0.11],
-		[dx * 0.5, dz, 10.8, 0.08, -0.18],
-		[-dx * 0.5, dz, 8.6, -0.15, -0.10],
-		[dx * 0.5, -dz, 9.6, 0.12, 0.14],
-		[-dx * 0.5, -dz, 10.4, -0.14, 0.08],
-		# Outer broken shelf ring (9)
-		[dx * 1.5, dz, 6.8, 0.22, -0.14],
-		[dx * 1.5, -dz, 7.6, -0.18, 0.20],
-		[-dx * 1.5, dz, 5.9, 0.16, 0.22],
-		[-dx * 1.5, -dz, 6.4, -0.20, -0.16],
-		[0.0, dz * 2.0, 5.2, 0.24, 0.10],
-		[0.0, -dz * 2.0, 6.9, -0.12, -0.22],
-		[dx * 2.0, 0.0, 4.8, 0.18, 0.16],
-		[-dx * 2.0, 0.0, 5.4, -0.22, 0.12],
-		[dx * 1.0, dz * 2.0, 4.5, 0.14, -0.24],
-	]
-	for i in cells.size():
-		var c: Array = cells[i]
-		var shade := float(i % 4) * 0.018
-		var face_c := Color(0.11 + shade, 0.115 + shade, 0.135 + shade)
-		var edge_c := Color(0.50 + shade, 0.51 + shade, 0.54 + shade)
-		var cap_c := Color(0.29 + shade, 0.28 + shade, 0.29 + shade)
-		_add_hex_column(st, float(c[0]), float(c[1]), r, float(c[2]), float(c[3]), float(c[4]), face_c, edge_c, cap_c, -0.6)
-	return st.commit()
-
-
-static func _build_basalt_rubble_mesh() -> ArrayMesh:
-	# Broken hexagonal column sections lying at the foot of each basalt stand.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var chunks := [
-		[Vector3(1.9, 0.45, 1.3), Vector3(0.4, 0.8, 1.15), 2.35, 0.50],
-		[Vector3(-1.7, 0.42, 1.5), Vector3(-0.3, 1.9, 1.25), 1.95, 0.48],
-		[Vector3(0.6, 0.36, 2.2), Vector3(1.2, 2.6, 1.38), 1.65, 0.44],
-		[Vector3(-2.1, 0.38, -1.1), Vector3(0.9, 0.4, 1.32), 2.10, 0.46],
-		[Vector3(2.2, 0.35, -0.9), Vector3(-0.6, 2.2, 1.42), 1.45, 0.42],
-	]
-	for i in chunks.size():
-		var ch: Array = chunks[i]
-		var tmp := SurfaceTool.new()
-		tmp.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_add_hex_column(tmp, 0.0, 0.0, float(ch[3]), float(ch[2]), 0.14, -0.10,
-			Color(0.12, 0.125, 0.145), Color(0.48, 0.49, 0.52), Color(0.28, 0.27, 0.28), -float(ch[2]) * 0.5)
-		var rot: Vector3 = ch[1]
-		var b := Basis.from_euler(Vector3(rot.z, rot.y, rot.x))
-		st.append_from(tmp.commit(), 0, Transform3D(b, ch[0]))
-	return st.commit()
-
-
-func _place_malpais_basalt(sites: ParkSites) -> void:
-	var specs := malpais_basalt_specs()
-	var bundle_mat := _slot_material("basalt_stone")
-
-	var bundle_mm := MultiMesh.new()
-	bundle_mm.transform_format = MultiMesh.TRANSFORM_3D
-	bundle_mm.instance_count = specs.size()
-	bundle_mm.mesh = _build_basalt_bundle_mesh()
-
-	var rubble_mm := MultiMesh.new()
-	rubble_mm.transform_format = MultiMesh.TRANSFORM_3D
-	rubble_mm.instance_count = specs.size()
-	rubble_mm.mesh = _build_basalt_rubble_mesh()
-
-	var col_holder := Node3D.new()
-	col_holder.name = "BasaltColumnColliders"
-	_scenery.add_child(col_holder)
-	var glance_mat := basalt_glance_material()
-	for i in specs.size():
-		var spec: Dictionary = specs[i]
-		var at: Vector2 = spec["at"]
-		var s: float = float(spec["scale"])
-		var gy: float = sites.height(at)
-		var xf := basalt_column_transform(spec, gy)
-		bundle_mm.set_instance_transform(i, xf)
-		var rub_basis := Basis(Vector3.UP, float(spec["yaw"]) * 1.7 + float(i) * 0.9).scaled(Vector3.ONE * s)
-		rubble_mm.set_instance_transform(i, Transform3D(rub_basis, Vector3(at.x, gy - 0.12, at.y)))
-		# Smooth low-friction cylindrical collider so a ball clipping a column at 30 m/s glances cleanly off.
-		var body := StaticBody3D.new()
-		body.name = "BasaltCol_%d" % i
-		body.collision_layer = 1
-		body.physics_material_override = glance_mat
-		var shape_node := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = 1.65 * s
-		cyl.height = 11.2 * s
-		shape_node.shape = cyl
-		shape_node.position = Vector3(0.0, 5.2 * s, 0.0)
-		var axis: Vector3 = (spec["lean_axis"] as Vector3).normalized()
-		var col_basis := Basis(axis, float(spec["lean_rad"])) * Basis(Vector3.UP, float(spec["yaw"]))
-		body.transform = Transform3D(col_basis, xf.origin)
-		body.add_child(shape_node)
-		col_holder.add_child(body)
-
-	var bundles_view := MultiMeshInstance3D.new()
-	bundles_view.name = "BasaltHexBundles"
-	bundles_view.multimesh = bundle_mm
-	bundles_view.material_override = bundle_mat
-	bundles_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bundles_view.visibility_range_end = 520.0
-	_scenery.add_child(bundles_view)
-	GraphicsPreset.register_scenery(bundles_view)
-
-	var rubble_view := MultiMeshInstance3D.new()
-	rubble_view.name = "BasaltFootRubble"
-	rubble_view.multimesh = rubble_mm
-	rubble_view.material_override = bundle_mat
-	rubble_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	rubble_view.visibility_range_end = 340.0
-	_scenery.add_child(rubble_view)
-	GraphicsPreset.register_scenery(rubble_view)
 
 
 static func basalt_glance_material() -> PhysicsMaterial:

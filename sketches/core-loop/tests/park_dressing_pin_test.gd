@@ -66,6 +66,8 @@ const PinHash := preload("res://tests/support/pin_hash.gd")
 # unchanged.
 # 2026-12-21 flume ride re-pin: stage 2 park_dressing_2 re-recorded, because the old hollow trestle rows left the map and
 # their scatter keep-outs went with them. The others unchanged.
+# 2026-12-22 stage 4 re-recorded after the corkscrew hill and approach replaced the upper wash
+# and its keep-outs. All 13 Sinkhole batches remain. The other five pins are unchanged.
 const PINS := {
 	1: ["park_dam", 13],
 	2: ["park_flume", 13],
