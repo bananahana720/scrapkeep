@@ -1,4 +1,4 @@
-# smoke: solo (plays the Mind's arena, the 60 s victory lap and the credits in simulated time)
+# smoke: solo (plays the Mind's arena, the ride in the old hole and the credits in simulated time)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -8,18 +8,18 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Rule (src/world/victory_lap.gd, src/core/flow.gd _begin_ending; Andrew's design answer Q16 "60 s free roll"): after
-# the Mind falls and the crew's fly-over hands over (the bot skips it, as screens.gd lets a bot), a bot-driven ball
-# rolls Meteor Crater with no damage source anywhere (no fight group node, no arena,
-# hit points never fall) and the credits roll over the bowl within 60 s of the lap starting. The run is won and the
-# save cleared before the fly-over; any key skips the credits to the summary.
+# Rule (src/world/victory_lap.gd, src/core/flow.gd _begin_ending): after the Mind falls and the pictures hand over
+# (the bot skips them, as screens.gd lets a bot), a bot-driven ball rides the old hole with no damage source anywhere
+# (no fight group node, no arena, hit points never fall) until it drives itself out the way home. The run is won and
+# the save cleared before the pictures. The ride ends on the run's numbers, which lead on to supper under the
+# credits and from there to the title.
 #
 # Evidence limit: one seed and one pilot (Rivet, the skipper's seed 1), the bot driver's lap policy, simulated time.
 # It says nothing about feel or frame time on Andrew's 4080.
 
 const SEED := 1
 const FIGHT_SECONDS := 4.0
-const TICK_LIMIT := 120 * 60
+const TICK_LIMIT := 180 * 60
 
 var _game
 var _driver
@@ -30,7 +30,7 @@ var _clock := 0.0
 var _hazards_before := 0
 var _hp := 0.0
 var _lap_ticks := 0
-var _credits_at := -1.0
+var _left_at := -1.0
 var _worst_fight := 0
 var _hp_low := INF
 var _arena_seen := false
@@ -82,6 +82,7 @@ func _physics_process(delta: float) -> bool:
 			if is_instance_valid(seq) and seq.active and seq.prelude and not _prelude_seen:
 				_prelude_seen = true
 				_t.eq("the crew's fly-over opens the ending", seq.phase, "flyover")
+				_t.check("the player sees the fly-over", seq.is_visible_in_tree())
 				_t.check("the win is recorded before the fly-over", _game.flow.run_won and _game.run.over)
 				_t.check("the ball waits frozen through the fly-over", _game.player.frozen())
 			if _game.flow.state_name() == "lap":
@@ -89,6 +90,8 @@ func _physics_process(delta: float) -> bool:
 				_phase = "lap"
 		"lap":
 			_lap_tick()
+		"summary":
+			_summary_tick()
 		"credits":
 			_credits_tick()
 	return false
@@ -102,12 +105,16 @@ func _lap_begins() -> void:
 	_t.check("the fly-over played before the lap", _prelude_seen)
 	_t.check("the fly-over is gone", not is_instance_valid(_game.screens.ending_sequence))
 	print("victory_lap_test: %d fight nodes before the win" % _hazards_before)
-	_t.check("the lap has its bowl", is_instance_valid(_lap) and _lap.crater != null)
+	_t.check("the ride has its hole", is_instance_valid(_lap) and _lap.crater != null)
+	# The pictures before the lap load other worlds' scans; without its own the floor draws as snow.
+	var dressing: Node = _lap.find_child("Dressing", true, false)
+	_t.check("the hole is drawn in its own scans as the ride starts",
+		dressing != null and dressing.holds_surface())
 	_t.check("the arena and its Warden are gone", not _arena_live())
 	_t.check("the run is won when the lap starts", _game.flow.run_won and _game.run.over)
 	_t.check("no Continue survives the win", _game.flow.saved_run().is_empty())
 	_t.check("the ball is live", not _game.player.frozen())
-	_t.check("the ball starts over the rim", _game.player.ball_position().distance_to(_lap.entry_point()) < 4.0,
+	_t.check("the ball starts over the hole", _game.player.ball_position().distance_to(_lap.entry_point()) < 4.0,
 		"%s vs %s" % [_game.player.ball_position(), _lap.entry_point()])
 
 
@@ -120,22 +127,36 @@ func _lap_tick() -> void:
 		if is_instance_valid(_lap):
 			_stats = _lap.stats()
 		return
-	var seq = _game.screens.ending_sequence
-	_credits_at = float(_lap_ticks) / float(Engine.physics_ticks_per_second)
+	_left_at = float(_lap_ticks) / float(Engine.physics_ticks_per_second)
 	_t.eq("the lap closes on the summary", _game.flow.state_name(), "summary")
 	var seal = _game.screens.find_child("VictorySeal", true, false)
 	_t.check("the iris returns on the completed run", seal != null and seal.trophy == "foremans_iris")
-	_t.check("the credits roll", is_instance_valid(seq) and seq.active and seq.phase == "credits",
-		"sequence %s" % (seq.phase if is_instance_valid(seq) else "missing"))
-	_t.check("credits within 60 s of the lap starting", _credits_at <= VictoryLap.SECONDS + 0.05, "%.2f s" % _credits_at)
 	_t.check("no fight node during the lap (Mind's arena had %d)" % _hazards_before, _worst_fight == 0, "%d" % _worst_fight)
 	_t.check("hit points never fell during the lap", _hp_low >= _hp, "%.1f from %.1f" % [_hp_low, _hp])
 	_t.check("the lap is freed", not is_instance_valid(_lap))
 	_t.check("the bot carried speed in the bowl", float(_stats.get("top_speed", 0.0)) >= 20.0, "%s" % [_stats])
 	_t.check("the vent threw the bot into the air", int(_stats.get("vent_shots", 0)) >= 1 and float(_stats.get("best_air", 0.0)) >= VictoryLap.AIR_WORD,
 		"%s" % [_stats])
+	_t.check("nothing covers the numbers yet", not _game.screens.ending_open())
+	_t.check("the numbers lead on to supper and nowhere else", _game.screens.button_for("supper") != null
+		and _game.screens.button_for("again") == null and _game.screens.button_for("camp") == null)
+	_game.screen_key(KEY_N)
+	_t.eq("a new-run key does not skip supper", _game.flow.state_name(), "summary")
+	print("victory_lap_test: left at %.2f s; lap stats %s" % [_left_at, _stats])
+	_clock = 0.0
+	_phase = "summary"
+
+
+func _summary_tick() -> void:
+	_clock += 1.0 / Engine.physics_ticks_per_second
+	if _clock < 0.5:
+		return
+	_game.step_summary_latch()
+	_game.screen_key(KEY_SPACE)
+	var seq = _game.screens.ending_sequence
+	_t.check("supper and the credits follow", is_instance_valid(seq) and seq.active and seq.phase == "credits",
+		"sequence %s" % (seq.phase if is_instance_valid(seq) else "missing"))
 	_t.check("the credits carry the lap", is_instance_valid(seq) and seq._credits.text.contains("Victory lap"))
-	print("victory_lap_test: credits at %.2f s; lap stats %s" % [_credits_at, _stats])
 	_clock = 0.0
 	_phase = "credits"
 
@@ -150,7 +171,7 @@ func _credits_tick() -> void:
 	key.pressed = true
 	_game.screens._input(key)
 	_t.check("any key skips the credits", not is_instance_valid(seq) or not seq.active)
-	_t.eq("the summary stays", _game.flow.state_name(), "summary")
+	_t.eq("supper ends at the title", _game.flow.state_name(), "title")
 	_finish()
 
 

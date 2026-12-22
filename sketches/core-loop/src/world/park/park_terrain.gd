@@ -23,6 +23,8 @@ const STEP := 2.0
 const CELLS := 800
 const SIDE := 801
 const REGION_SIZE := 1024
+# So deep that a deck's wall stays upright where the far-off ground is drawn in coarse cells.
+const SKY_FLOOR_Y := -600.0
 const VERTEX_SPACING := 1.0
 const REGIONS: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]
 const APRON_HALF := 1024
@@ -104,6 +106,7 @@ var _apron_rows := PackedInt32Array()
 var _hole_cells := PackedInt32Array()
 var _tints: Image
 var _sunk := []
+var _open_sky := -INF
 var _surface_slots := PackedByteArray()
 var _deck: Dictionary
 var _regions: Array = []
@@ -147,6 +150,7 @@ class BuildState extends RefCounted:
 	var surface_slots := PackedByteArray()
 	var tints: Image
 	var sunk := []  # [Rect2i, metres] pairs, see sink_drawn
+	var open_sky := -INF  # see sink_under
 	var deck: Dictionary = {}
 	var bite_masked := 0
 	var bite_mask := PackedByteArray()
@@ -408,6 +412,14 @@ static func patch_noise() -> Texture2D:
 	return _patch_noise
 
 
+static func dress_rock(root: Node) -> void:
+	MaterialSlots.row("ground").park_surface.dress(root)
+
+
+static func dress_secret(root: Node) -> void:
+	MaterialSlots.row("ground").park_surface.dress_secret(root)
+
+
 static func dress_floor(render: Node3D, id: String) -> void:
 	var row: Dictionary = FLOOR_PATCHES.get(id, {})
 	var ground: Dictionary = row.get("ground", {})
@@ -610,6 +622,7 @@ func _adopt_load(state: BuildState) -> void:
 	_hole_cells = state.hole_cells
 	_tints = state.tints
 	_sunk = state.sunk
+	_open_sky = state.open_sky
 	_surface_slots = state.surface_slots
 	_deck = state.deck
 
@@ -881,6 +894,7 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 			state.deck = wear
 		for row: Dictionary in state.map.park.get("sunk_rows", []):
 			state.sunk.append([Rect2i(int(row.rect[0]), int(row.rect[1]), int(row.rect[2]) + 1, int(row.rect[3]) + 1), row.drop_m])
+		state.open_sky = state.map.sky_below()
 
 
 static func paint_wear(tints: Image, rows: Array, cancel: BuildCancel = null, brighten := false) -> Dictionary:
@@ -1167,6 +1181,7 @@ func _build_region(location: Vector2i) -> Array:
 	state.hole_cells = _hole_cells
 	state.tints = _tints
 	state.sunk = _sunk
+	state.open_sky = _open_sky
 	state.deck = _deck
 	return _build_region_state(state, location)
 
@@ -1244,6 +1259,8 @@ static func _build_region_state(state: BuildState, location: Vector2i) -> Array:
 			if v > high:
 				high = v
 	low = minf(low, sink_drawn(data, x0, z0, state.sunk))
+	if state.open_sky > -INF:
+		low = minf(low, sink_under(data, state.open_sky))
 	var control := PackedInt32Array()
 	control.resize(REGION_SIZE * REGION_SIZE)
 	if state.deck.is_empty():
@@ -1281,6 +1298,18 @@ static func sink_drawn(data: PackedFloat32Array, x0: int, z0: int, sunk: Array) 
 			for x in range(rect.position.x, rect.end.x):
 				data[z * REGION_SIZE + x] -= float(spot[1])
 				low = minf(low, data[z * REGION_SIZE + x])
+	return low
+
+
+# Land under a park's net is sky (stage_map.gd sky_below()), so no plain is drawn there: from the net on down, the walls of
+# the decks go on into the cloud, and land at 0 m lies at SKY_FLOOR_Y, below all of it.
+static func sink_under(data: PackedFloat32Array, net: float) -> float:
+	var low := INF
+	var steep := (net - SKY_FLOOR_Y) / net
+	for i in data.size():
+		if data[i] < net:
+			data[i] = net - (net - data[i]) * steep
+			low = minf(low, data[i])
 	return low
 
 

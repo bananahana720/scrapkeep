@@ -2,6 +2,7 @@ extends Node
 
 # Packages in assets/park/<map>/warm_<pack>.json contain arrays of res:// paths.
 # Hold the active and upcoming park only. The resource cache shares their dependencies.
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 
 var _stages
@@ -72,8 +73,8 @@ func _process(_delta: float) -> void:
 	if _sample != null:
 		_sample.queue_free()
 		_sample = null
-	if not _reading.is_empty() and ResourceLoader.load_threaded_get_status(_reading) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		var asset := ResourceLoader.load_threaded_get(_reading)
+	if not _reading.is_empty() and BackgroundLoads.status(_reading) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		var asset := BackgroundLoads.take(_reading)
 		if asset == null:
 			push_error("Could not prepare " + _reading)
 		elif _wanted.has(_reading):
@@ -82,10 +83,8 @@ func _process(_delta: float) -> void:
 		_reading = ""
 	if _reading.is_empty() and not _pending.is_empty():
 		var path := _pending.pop_front() as String
-		if ResourceLoader.load_threaded_request(path) == OK:
-			_reading = path
-		else:
-			push_error("Could not request " + path)
+		BackgroundLoads.request(path)
+		_reading = path
 	if not _samples.is_empty() and not get_viewport().disable_3d and BuildBudget.has_room():
 		var began := Time.get_ticks_usec()
 		_sample = MeshInstance3D.new()
@@ -123,5 +122,5 @@ func _collect(asset: Resource) -> void:
 
 func _exit_tree() -> void:
 	if not _reading.is_empty():
-		ResourceLoader.load_threaded_get(_reading)
+		BackgroundLoads.drop(_reading)
 		_reading = ""

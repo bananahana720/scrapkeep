@@ -119,9 +119,9 @@ func _ticket_timing(player) -> void:
 
 func _rows() -> void:
 	for id in Rows.ROWS:
-		_t.check("01 %s full form within %s s" % [id, Rows.MAX_SECONDS], Rows.length(id, false) > 0.0 and Rows.length(id, false) <= Rows.MAX_SECONDS,
+		_t.check("01 %s full form within %s s" % [id, Rows.cap(id, false)], Rows.length(id, false) > 0.0 and Rows.length(id, false) <= Rows.cap(id, false),
 			"%.2f s" % Rows.length(id, false))
-		_t.check("02 %s short form within %s s" % [id, Rows.MAX_SHORT_SECONDS], Rows.length(id, true) > 0.0 and Rows.length(id, true) <= Rows.MAX_SHORT_SECONDS,
+		_t.check("02 %s short form within %s s" % [id, Rows.cap(id, true)], Rows.length(id, true) > 0.0 and Rows.length(id, true) <= Rows.cap(id, true),
 			"%.2f s" % Rows.length(id, true))
 		var bad: Array = []
 		for form in ["full", "short"]:

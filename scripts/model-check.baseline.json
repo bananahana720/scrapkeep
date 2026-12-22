@@ -148,12 +148,7 @@
       "L35": 2
     },
     "sketches/core-loop/assets/models/highdraft/wind_fleet.glb": {
-      "L34": 3,
       "L35": 1
-    },
-    "sketches/core-loop/assets/models/highdraft/wind_mesas.glb": {
-      "L33": 1,
-      "L35": 7
     },
     "sketches/core-loop/assets/models/item_parts/part_bladestorm_rotor_tripo.glb": {
       "L34": 2
@@ -206,16 +201,7 @@
     "sketches/core-loop/assets/models/park/canal_lip.glb": {
       "L35": 5
     },
-    "sketches/core-loop/assets/models/park/dam_apron_kicker.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/dam_corkscrew_step.glb": {
-      "L35": 3
-    },
     "sketches/core-loop/assets/models/park/dam_domes_kicker.glb": {
-      "L35": 3
-    },
-    "sketches/core-loop/assets/models/park/dam_east_abutment.glb": {
       "L35": 3
     },
     "sketches/core-loop/assets/models/park/dam_eye_fall_spire_east.glb": {
@@ -226,12 +212,6 @@
     },
     "sketches/core-loop/assets/models/park/dam_headrace_step_2.glb": {
       "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/dam_lobber_ledge.glb": {
-      "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/dam_outlet_bucket.glb": {
-      "L35": 3
     },
     "sketches/core-loop/assets/models/park/dam_plunge_pool.glb": {
       "L35": 1
@@ -248,9 +228,6 @@
     "sketches/core-loop/assets/models/park/dam_the_eye.glb": {
       "L35": 7
     },
-    "sketches/core-loop/assets/models/park/dam_toe_vent_pits.glb": {
-      "L35": 1
-    },
     "sketches/core-loop/assets/models/park/dam_upper_slot_step.glb": {
       "L35": 2
     },
@@ -258,22 +235,34 @@
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/drift_wash.glb": {
-      "L35": 24
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/drift_wash_v1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/drift_wash_v2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/drift_wash_v3.glb": {
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/floating_island.glb": {
       "L35": 162
-    },
-    "sketches/core-loop/assets/models/park/floating_island_detail1.glb": {
-      "L34": 2
-    },
-    "sketches/core-loop/assets/models/park/floating_island_detail2.glb": {
-      "L34": 2
     },
     "sketches/core-loop/assets/models/park/flooded_shaft.glb": {
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/gallery_wash.glb": {
-      "L35": 24
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/gallery_wash_v1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/gallery_wash_v2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/gallery_wash_v3.glb": {
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/half_pipe_concrete_detail1.glb": {
       "L34": 1
@@ -297,13 +286,10 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/landmark_penstock_tower.glb": {
-      "L35": 5
-    },
-    "sketches/core-loop/assets/models/park/landmark_penstock_tower_far.glb": {
-      "L35": 1
+      "L35": 4
     },
     "sketches/core-loop/assets/models/park/landmark_penstock_tower_mid.glb": {
-      "L35": 2
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/landmark_sinkhole.glb": {
       "L35": 132
@@ -329,23 +315,23 @@
     "sketches/core-loop/assets/models/park/landmark_sky_island_mid.glb": {
       "L35": 47
     },
-    "sketches/core-loop/assets/models/park/landmark_spire.glb": {
-      "L35": 15
-    },
     "sketches/core-loop/assets/models/park/lava_channel.glb": {
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/lava_wash.glb": {
-      "L35": 24
+      "L35": 3
     },
     "sketches/core-loop/assets/models/park/lava_wash_short.glb": {
-      "L35": 12
+      "L35": 3
     },
-    "sketches/core-loop/assets/models/park/leeward_mesa.glb": {
-      "L35": 10
+    "sketches/core-loop/assets/models/park/lava_wash_v1.glb": {
+      "L35": 2
     },
-    "sketches/core-loop/assets/models/park/leeward_mesa_detail1.glb": {
-      "L34": 65
+    "sketches/core-loop/assets/models/park/lava_wash_v2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/lava_wash_v3.glb": {
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/liner_drop_ramp.glb": {
       "L33": 3,
@@ -374,42 +360,6 @@
       "L33": 1,
       "L34": 3,
       "L35": 17
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_12x4x300_detail1.glb": {
-      "L34": 12
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_12x4x56_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x36_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x60_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x90_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_26x5x30_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_60x26x60_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_60x32x36_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_detail1.glb": {
-      "L34": 7
-    },
-    "sketches/core-loop/assets/models/park/mesa_shelf_edge_12x0p01x720_detail2.glb": {
-      "L34": 33
-    },
-    "sketches/core-loop/assets/models/park/mesa_shelf_edge_12x0p01x840_detail2.glb": {
-      "L34": 34
-    },
-    "sketches/core-loop/assets/models/park/mesa_shelf_edge_detail2.glb": {
-      "L34": 30
     },
     "sketches/core-loop/assets/models/park/net_deck.glb": {
       "L35": 20
@@ -1947,7 +1897,7 @@
     },
     "sketches/core-loop/assets/models/park/spillway_canal_banks.glb": {
       "L33": 43,
-      "L35": 114
+      "L35": 111
     },
     "sketches/core-loop/assets/models/park/spillway_dome_gardens.glb": {
       "L35": 28
@@ -1974,11 +1924,11 @@
     },
     "sketches/core-loop/assets/models/park/spillway_penstock_banks.glb": {
       "L33": 22,
-      "L35": 86
+      "L35": 85
     },
     "sketches/core-loop/assets/models/park/spillway_seep.glb": {
       "L33": 54,
-      "L35": 46
+      "L35": 44
     },
     "sketches/core-loop/assets/models/park/spillway_shingle.glb": {
       "L35": 71
@@ -2005,14 +1955,11 @@
     },
     "sketches/core-loop/assets/models/park/spillway_weir_marsh.glb": {
       "L33": 22,
-      "L35": 54
+      "L35": 52
     },
     "sketches/core-loop/assets/models/park/spillway_weir_reach.glb": {
       "L34": 3,
       "L35": 4
-    },
-    "sketches/core-loop/assets/models/park/sunwheel_bend_detail1.glb": {
-      "L34": 58
     },
     "sketches/core-loop/assets/models/park/surge_pylon_28.glb": {
       "L35": 4
@@ -2025,9 +1972,6 @@
     },
     "sketches/core-loop/assets/models/park/weir_gatehouse.glb": {
       "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/windward_mesa_detail1.glb": {
-      "L34": 48
     },
     "sketches/core-loop/assets/models/pilot_cannon_anim.glb": {
       "L34": 28
@@ -2382,9 +2326,6 @@
     "sketches/core-loop/assets/models/world_one/shell_tarn_redjaw_teeth.glb": {
       "L34": 4,
       "L35": 7
-    },
-    "sketches/core-loop/assets/models/world_one/slag_bowl_kit.glb": {
-      "L35": 19
     },
     "sketches/core-loop/assets/models/world_one/water_edges.glb": {
       "L35": 4

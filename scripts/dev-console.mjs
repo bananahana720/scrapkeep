@@ -23,6 +23,7 @@ import { inflateSync } from "node:zlib";
 
 import { formatLedgerAudit, runLedgerAudit } from "./ledger-audit.mjs";
 import { configuredGodotBin, isolatedXdgStateEnv } from "./lib/godot-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 import { ensureStems } from "./stems-sync.mjs";
 import { buildVisualQaPack } from "./visual-qa-pack.mjs";
 import { materializeSandbox, releaseSlotLock, validateSlotName } from "./worktree-sandbox.mjs";
@@ -2227,7 +2228,25 @@ function isMain() {
   }
 }
 
+export function queueJob(argv) {
+  let parsed;
+  try {
+    parsed = parseArgs(argv);
+  } catch {
+    return null;
+  }
+  const { command, flags, positionals } = parsed;
+  const captures = command === "visual-qa-pack" && flags.capture;
+  const recipe =
+    command === "recipe" ? RECIPES[positionals[0]] : captures ? RECIPES["visual-qa-pack"] : null;
+  if (!recipe && !["run", "serve", "bench"].includes(command)) return null;
+  const kind = (flags.mode ?? recipe?.mode ?? "headless") === "headless" ? "headless" : "drawn";
+  return { cores: CORES[kind], kind, label: command };
+}
+
 if (isMain()) {
+  const job = queueJob(process.argv.slice(2));
+  if (job) await enterQueue(job);
   main()
     .then((code) => {
       process.exitCode = code;

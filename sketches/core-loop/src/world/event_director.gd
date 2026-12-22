@@ -28,12 +28,12 @@ const RETRY_COOLDOWN := 12.0
 # What a banner calls a park event, by the sign its telegraph draws. A sign with no entry has
 # nothing on the ground to point at, so it arrives with its sound and marks and no words.
 const CALLS := {
-	"flood_rising": "Flood", "sluice_siren": "Flood", "drain_gurgle": "Water draining",
+	"flood_rising": "Flood", "sluice_siren": "Flood", "drain_gurgle": "Low water",
 	"lightning_charge": "Lightning", "lightning_mark": "Lightning", "impact_incoming": "Strike",
 	"fleet_inbound": "Dropship", "zipline_inbound": "Raiders",
 	"boiler_pressure": "Boiler blast", "reactor_overload": "Reactor blast",
-	"cave_in_crumble": "Cave-in", "trestle_groan": "Collapse", "ground_slump": "Landslip",
-	"crust_crack": "Floor cracking", "cage_rising": "Cage",
+	"cave_in_crumble": "Rim collapse", "trestle_groan": "Collapse", "ground_slump": "Landslip",
+	"crust_crack": "Cave-in", "cage_rising": "Cage",
 }
 const SQUALL_LEAD := 6.0
 const SQUALL_SECONDS := 16.0
@@ -403,6 +403,17 @@ func notify_activity(row_id: String) -> void:
 			state.pending += 1
 
 
+func trigger_event(row_id: String) -> bool:
+	for state in _park_states:
+		if state.row.id == row_id and not state.weather:
+			if state.phase in [WAITING, COOLDOWN]:
+				state.pending = maxi(1, int(state.pending) + 1)
+				state.ready_s = stage_time
+				_park_next_s = minf(_park_next_s, stage_time)
+				return true
+	return false
+
+
 func finish_activity(row_id: String) -> Array:
 	var facts := []
 	for state in _park_states:
@@ -480,6 +491,14 @@ func _build_park(park: Dictionary, height: Callable, mix: Dictionary, opening: S
 	_park_read_lines()
 
 
+# The player's own activity has called an event. Until it is over the clock calls no other.
+func _park_called() -> bool:
+	for state in _park_states:
+		if state.row.trigger.get("on") == "activity" and (state.phase in [ANNOUNCED, LIVE] or state.phase == WAITING and state.pending > 0):
+			return true
+	return false
+
+
 func _park_state(row: Dictionary, weather: bool) -> Dictionary:
 	return {"row": row, "weather": weather, "phase": WAITING, "ready_s": 0.0,
 		"due_s": 0.0, "holding": false, "pending": 0, "live_elapsed_s": 0.0,
@@ -531,8 +550,11 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 		return
 	var candidates := []
 	var total := 0.0
+	var called := _park_called()
 	for state in _park_states:
 		if state.phase not in [WAITING, COOLDOWN] or now < state.ready_s or not _park_triggered(state):
+			continue
+		if called and not state.weather and state.row.trigger.on == "clock_tier":
 			continue
 		var weight := _park_weight(state)
 		if weight > 0.0:
@@ -575,6 +597,8 @@ func _park_triggered(state: Dictionary) -> bool:
 		"clock_tier":
 			if _park_fight:
 				return false
+			if int(state.pending) > 0:
+				return true
 			# Warnings already due on entry share the opening music bar.
 			var tier := int(state.row.trigger.value)
 			var tier_ready := _park_tier >= tier

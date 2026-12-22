@@ -11,6 +11,7 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const ScreenCards := preload("res://src/core/screen_cards.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 
 
 static func reset_for_tests() -> void:
@@ -19,6 +20,10 @@ static func reset_for_tests() -> void:
 
 const RING := 5.0
 const SINK := 1.5
+# Top of the hoop model, where the ring's sign is bolted.
+const HOOP_CROWN := 9.0
+const TOPPER_M := 2.6
+const TOPPER_SHAPES := {KIND_LINE: "diamond", KIND_REPAIR: "cross", KIND_DEAR: "star"}
 const WIDTH := 8.0
 const COG_PRICES := {
 	"reroll_base": 30, "reroll_growth": 1.5, "cell_base": 40, "cell_growth": 1.6, "sell_share": 0.5,
@@ -629,48 +634,25 @@ func _build_hoop(fab: Dictionary) -> void:
 	shutter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(shutter)
 	fab["shutter_iris"] = shutter
-	# Distinct bold 3D silhouette topper on top of the ring (readable at 120 m without colour).
+	# The ring's sign: its kind cut from plate and strapped to the crown of the hoop.
 	var topper := Node3D.new()
 	topper.name = "PartGem"
-	topper.position = Vector3(0.0, RING * 2.0 - SINK + (2.3 if kind == KIND_DEAR else 1.85), 0.0)
+	topper.position = Vector3(0.0, HOOP_CROWN + TOPPER_M * 0.5 - 0.15, 0.0)
 	node.add_child(topper)
-	var topper_meshes: Array[MeshInstance3D] = []
-	match kind:
-		KIND_REPAIR:
-			var cross := MeshInstance3D.new()
-			cross.name = "RepairCross"
-			cross.mesh = _crafted_cross_mesh()
-			cross.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(cross)
-			topper_meshes.append(cross)
-		KIND_DEAR:
-			var spire := MeshInstance3D.new()
-			spire.name = "RelicSpire"
-			spire.mesh = _crafted_relic_spire_mesh()
-			spire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(spire)
-			topper_meshes.append(spire)
-			var halo_a := MeshInstance3D.new()
-			halo_a.name = "RelicHaloA"
-			halo_a.mesh = _crafted_halo_mesh(1.55)
-			halo_a.rotation = Vector3(0.45, 0.0, 0.35)
-			halo_a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(halo_a)
-			topper_meshes.append(halo_a)
-			var halo_b := MeshInstance3D.new()
-			halo_b.name = "RelicHaloB"
-			halo_b.mesh = _crafted_halo_mesh(1.9)
-			halo_b.rotation = Vector3(-0.55, 0.8, -0.3)
-			halo_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(halo_b)
-			topper_meshes.append(halo_b)
-		_:
-			var gem := MeshInstance3D.new()
-			gem.name = "LineHexNut"
-			gem.mesh = _crafted_gem_mesh()
-			gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			topper.add_child(gem)
-			topper_meshes.append(gem)
+	var plate := MeshInstance3D.new()
+	plate.name = "SignPlate"
+	plate.mesh = SignMeshes.plate(TOPPER_SHAPES[kind], TOPPER_M)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	topper.add_child(plate)
+	for side in [-1.0, 1.0]:
+		var strap := MeshInstance3D.new()
+		strap.name = "Strap%d" % int(side + 1.0)
+		strap.mesh = SignMeshes.pipe()
+		strap.scale.y = TOPPER_M * 0.5
+		strap.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.55, 0.55)
+		strap.position = Vector3(side * TOPPER_M * 0.14, HOOP_CROWN + TOPPER_M * 0.1, 0.0)
+		node.add_child(strap)
+	var topper_meshes: Array[MeshInstance3D] = [plate]
 	fab["glyph"] = topper
 	fab["topper_meshes"] = topper_meshes
 	_paint_state(fab, false)
@@ -691,50 +673,6 @@ static func _crafted_chevron_mesh() -> ArrayMesh:
 			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(arm_len, 0.28, 0.14), 0.035, 0.6, xf)
 	st.generate_tangents()
 	return st.commit()
-
-
-static func _crafted_gem_mesh() -> ArrayMesh:
-	# Bold hex-prism diamond with caliper collar for Line (part) rings.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_cyl(st, Vector3(0.0, 0.72, 0.0), 1.1, 0.08, 1.15, 6, 0.05, 0.85)
-	PropMeshes.bevel_cyl(st, Vector3.ZERO, 1.25, 1.25, 0.34, 6, 0.06, 0.85)
-	PropMeshes.bevel_cyl(st, Vector3(0.0, -0.72, 0.0), 0.08, 1.1, 1.15, 6, 0.05, 0.85)
-	for sx in [-1.52, 1.52]:
-		PropMeshes.bevel_box(st, Vector3(sx, 0.0, 0.0), Vector3(0.28, 1.35, 0.38), 0.04, 0.8)
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _crafted_cross_mesh() -> ArrayMesh:
-	# Oversized bold 3D Cross (+) for Repair rings (unmistakable at 120 m without colour).
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.88, 2.85, 0.56), 0.07, 0.85)
-	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.85, 0.88, 0.56), 0.07, 0.85)
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _crafted_relic_spire_mesh() -> ArrayMesh:
-	# Tall crowned relic star/spire for Dear rings.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_cyl(st, Vector3(0.0, 1.05, 0.0), 0.58, 0.06, 1.75, 4, 0.04, 0.9)
-	PropMeshes.bevel_cyl(st, Vector3(0.0, -0.95, 0.0), 0.06, 0.58, 1.55, 4, 0.04, 0.9)
-	PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(1.15, 1.15, 1.15), 0.16, 0.9,
-		Transform3D(Basis(Vector3.BACK, PI * 0.25) * Basis(Vector3.RIGHT, PI * 0.25), Vector3.ZERO))
-	st.generate_tangents()
-	return st.commit()
-
-
-static func _crafted_halo_mesh(radius: float) -> ArrayMesh:
-	var torus := TorusMesh.new()
-	torus.inner_radius = radius - 0.13
-	torus.outer_radius = radius + 0.13
-	torus.rings = 24
-	torus.ring_segments = 8
-	return _array_mesh_from_primitive(torus)
 
 
 func _refresh_glyph(fab: Dictionary) -> void:
@@ -804,9 +742,10 @@ func _apply_affordance_look(fab: Dictionary, ready: bool) -> void:
 		mat.metallic = 0.25
 		mat.roughness = 0.28
 	else:
-		mat.albedo_color = COLOR_DIM
+		# Old paint, not a black hole, when the ring will not sell.
+		mat.albedo_color = accent.lerp(COLOR_DIM, 0.55)
 		mat.emission_enabled = false
-		mat.metallic = 0.5
+		mat.metallic = 0.2
 		mat.roughness = 0.72
 	for mi: MeshInstance3D in fab.get("topper_meshes", []):
 		if is_instance_valid(mi):
@@ -876,22 +815,7 @@ static func short_item_label(fab: Dictionary) -> String:
 
 
 func _process(delta: float) -> void:
-	var motion_on := not MotionPrefs.reduced_motion
 	for fab in _fabs:
-		var kind := String(fab.get("kind", KIND_LINE))
-		var ready := bool(fab.get("affordable", false))
-		var closed := bool(fab.get("closed", false)) or float(fab["restock"]) > 0.0
-		var topper: Node3D = fab["glyph"]
-		if is_instance_valid(topper) and ready and not closed and motion_on:
-			if kind == KIND_DEAR:
-				topper.rotate_y(delta * 1.45)
-				var meshes: Array = fab.get("topper_meshes", [])
-				if meshes.size() > 1 and is_instance_valid(meshes[1]):
-					meshes[1].rotate_z(delta * 1.1)
-				if meshes.size() > 2 and is_instance_valid(meshes[2]):
-					meshes[2].rotate_x(-delta * 0.9)
-			else:
-				topper.rotate_y(delta * 2.2)
 		# Animate visual-only circular iris shutter after a brief delay so the camera clears the arch first.
 		var cur := float(fab.get("shutter_pos", 0.0))
 		var tgt := float(fab.get("shutter_target", 0.0))

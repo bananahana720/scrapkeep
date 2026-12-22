@@ -60,11 +60,14 @@ func setup(ctx) -> void:
 	events.fight_phase_changed.connect(func(id: String, _phase: int, _phases: int): _fights[id] = true)
 	events.boss_arena_entered.connect(func(): _fights["boss"] = true)
 	events.enemy_killed.connect(func(kind: String, _at: Vector3, _scrap: int): _fights.erase(kind))
-	events.boss_defeated.connect(func(): _fights.erase("boss"))
+	# A boss has the arena to itself and names its phases after itself: its fall ends every fight.
+	events.boss_defeated.connect(func(): _fights.clear())
 	events.beacon_unsealed.connect(func(_stage: int): fight_over())
 	events.run_started.connect(func(_class_id: String): fight_over(); drop_all(); _combat_quiet = INF)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): fight_over(); _combat_quiet = INF; _rides.clear())
 	events.stage_content_cleared.connect(func(reason: String):
+		# The park goes, and whatever carried the ball in it goes too, without saying so.
+		_rides.clear()
 		if reason != "arena_retry":
 			_fights.clear())
 	events.run_ended.connect(func(_won: bool): drop_all())

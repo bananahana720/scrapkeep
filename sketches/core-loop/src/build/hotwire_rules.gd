@@ -1,6 +1,10 @@
 extends RefCounted
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
+
+# With the Riveted Shell a scrap saves twice the health, and armour takes this much of a hit.
 const RIVETED_ARMOUR := 2.0
+const RIVETED_SHARE := 0.75
 const RIVETED_AIR_FACTOR := 0.75
 
 
@@ -30,12 +34,15 @@ static func bonus_damage(punch: float) -> float:
 
 
 static func fill(text: String) -> String:
-	var mult_text := _times(RIVETED_ARMOUR)
 	var wear_text := _times(WEAR_SCALE)
-	return text.replace("{armor}", "Double" if is_equal_approx(RIVETED_ARMOUR, 2.0) else mult_text + "x") \
-		.replace("{armor_x}", mult_text).replace("{steer}", str(int(round((1.0 - RIVETED_AIR_FACTOR) * 100.0)))) \
+	return text.replace("{armor}", _percent(RIVETED_SHARE)).replace("{armor_bare}", _percent(DamageRule.ARMOUR_SHARE)) \
+		.replace("{steer}", str(int(round((1.0 - RIVETED_AIR_FACTOR) * 100.0)))) \
 		.replace("{wear}", "Double" if is_equal_approx(WEAR_SCALE, 2.0) else wear_text + "x") \
 		.replace("{wear_x}", wear_text).replace("{bonus}", str(int(round(BONUS * 100.0))))
+
+
+static func _percent(share: float) -> String:
+	return "%d%%" % int(round(share * 100.0))
 
 
 static func _times(value: float) -> String:

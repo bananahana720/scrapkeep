@@ -97,6 +97,30 @@
    }
   },
   {
+   "id": "trough_staves_ah.webp",
+   "path": "res://assets/textures/surfaces/trough_staves_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/trough_timber.gd",
+   "provenance": {
+    "recipe": "tools/pack_staves.py",
+    "source": "assets/textures/surfaces/trough_staves.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of single scanned boards for the Flume's trough and its trestles"
+   }
+  },
+  {
+   "id": "trough_staves_nr.webp",
+   "path": "res://assets/textures/surfaces/trough_staves_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/trough_timber.gd",
+   "provenance": {
+    "recipe": "tools/pack_staves.py",
+    "source": "assets/textures/surfaces/trough_staves.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of single scanned boards for the Flume's trough and its trestles"
+   }
+  },
+  {
    "id": "granite_tops.webp",
    "path": "res://assets/textures/surfaces/granite_tops.webp",
    "class": "texture",
@@ -107,6 +131,30 @@
     "source": "drawn by the recipe",
     "licence": "CC0 1.0 Universal",
     "note": "slabs, joints and hollows of the Highdraft's granite table tops, 128 m wide"
+   }
+  },
+  {
+   "id": "granite_plain.webp",
+   "path": "res://assets/textures/surfaces/granite_plain.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_plain.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "marble_cliff_05 in the grey of World 3's granite, for the title, where no park's scans are loaded"
+   }
+  },
+  {
+   "id": "granite_plain_n.webp",
+   "path": "res://assets/textures/surfaces/granite_plain_n.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_plain.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "OpenGL normal of the same scan"
    }
   }
  ]

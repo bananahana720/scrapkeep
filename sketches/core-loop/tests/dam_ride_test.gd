@@ -44,7 +44,7 @@ func _run() -> void:
 	for hz in rates:
 		Engine.physics_ticks_per_second = hz
 		if "--matrix" in args:
-			await _ride(hz, 0, 0, false, true)
+			await _ride(hz, 0, 8, false, true)
 			if hz == 90:
 				await _ride(hz, 0, 0, true)
 		else:
@@ -62,7 +62,7 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 		game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
 	await physics_frame
-	var z := 540.0 if idle else (530.0 if matrix else 581.0)
+	var z := 540.0 if idle else (544.0 if matrix else 581.0)
 	var at: Vector3 = terrain.drop_point(lane, z, player.tuning.RADIUS + 0.05)
 	player.reset_to(at, Vector3.BACK * speed)
 	game.flow.unseal()
@@ -71,7 +71,7 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 	writes = 0
 	crest = Vector3.ZERO
 	crest_at = Vector3.ZERO
-	if not idle:
+	if not idle and not matrix:
 		game.build.gates.close()
 		game.events.reward_chosen.emit("")
 	if T.plant_active("--plant-velocity"):
@@ -81,6 +81,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 	var peak := 0.0
 	var high := 0.0
 	var ticks := 0
+	var climbing := 0
+	var held := 0
 	while game.run.stage == 1 and ticks < hz * (44 if idle else 14):
 		if matrix:
 			_step_lanes(hz)
@@ -88,6 +90,9 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 		ticks += 1
 		peak = maxf(peak, player.state.velocity.y)
 		high = maxf(high, player.shown_position().y)
+		if game.run.stage == 1 and player.shown_position().y > at.y + 10.0:
+			climbing += 1
+			held += int(game.flow.ride_carrying() and game.ctx.screen_busy.held_back())
 		if idle and ticks == 18 * hz and T.plant_active("--plant-early"):
 			game.build.gates.close()
 			game.events.reward_chosen.emit("")
@@ -100,6 +105,8 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 			t.check("still choosing before pickup", game.flow.state == game.flow.GATES and player.shown_position().distance_to(at) < 2.0)
 		if T.plant_active("--trace") and ticks % (hz / 2) == 0:
 			print("ride ", game.flow.state_name(), " ", player.shown_position(), " ", player.state.velocity)
+	if idle:
+		t.check("dry yard waits for idle pickup", ticks >= hz * 20)
 	if matrix:
 		_finish_lanes(hz)
 	if T.plant_active("--plant-cut"):
@@ -111,6 +118,7 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 		player.reset_to(player.shown_position())
 		arrived = player.state.velocity.length()
 	print("RIVER %d %d %d %.2f %.2f %.2f %.2f %s" % [hz, lane, speed, peak, crest.length(), arrived, float(ticks) / hz, crest_at])
+	t.check(label + " is a ride all the way up, so no card opens on it", climbing > 0 and held == climbing, "%d of %d ticks" % [held, climbing])
 	t.check(label + " force only", writes == 0, str(writes))
 	t.check(label + " clears the parapet", game.run.stage == 2 and high > 141.0 and crest_at.z >= 701.0 and peak >= 35.0,
 		str([player.shown_position(), high, peak, game.flow.state_name()]))
@@ -124,13 +132,15 @@ func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> vo
 # The balls share a single baked Dam and stage swap. Layer 2 never hits
 # layer 2. The regular player starts behind them and trips the real join.
 func _seed_lanes(terrain) -> void:
-	for lane in [-39, -23, -8, 8, 23, 39]:
-		for speed in [0, 10, 30]:
+	for lane in [-40, -35, -30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30, 35, 40]:
+		for speed in [8, 14, 34, 0, 10, 30]:
+			if speed in [0, 10, 30] and lane not in [-40, -25, -10, 10, 25, 40]:
+				continue
 			var ball := PlayerBall.new()
 			root.add_child(ball)
 			var events := Events.new()
 			ball.add_child(events)
-			var at: Vector3 = terrain.drop_point(lane, 581.0, game.player.tuning.RADIUS + 0.05)
+			var at: Vector3 = terrain.drop_point(lane, 581.0 if speed in [0, 10, 30] else 554.0, game.player.tuning.RADIUS + 0.05)
 			ball.setup(game.player.tuning, events, at)
 			ball.reset_to(at, Vector3.BACK * speed)
 			ball.body().velocity_setting.connect(func(): writes += 1)
@@ -144,7 +154,7 @@ func _step_lanes(hz: int) -> void:
 			continue
 		var ball = trial.ball
 		trial.peak = maxf(trial.peak, ball.state.velocity.y)
-		if trial.ride.step(1.0 / hz, ball, [], true):
+		if trial.ride.step(1.0 / hz, ball, [], false):
 			trial.crest = ball.state.velocity
 			trial.at = ball.shown_position()
 			ball.set_frozen(true)

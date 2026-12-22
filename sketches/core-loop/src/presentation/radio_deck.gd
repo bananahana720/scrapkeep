@@ -145,7 +145,8 @@ func _place_caches() -> void:
 	var root = game.ctx.get("root")
 	if terrain == null or root == null or not terrain.has_method("map") or terrain.map() == null:
 		return
-	RadioCache.spawn_for(String(terrain.map().title), _found, root, self, game.ctx.player)
+	var map = terrain.map()
+	RadioCache.spawn_for(String(map.title), _found, root, self, game.ctx.player, map.sky_below() if map.has_method("sky_below") else -INF)
 
 
 func _found(id: String) -> bool:
@@ -344,4 +345,5 @@ func reading() -> Dictionary:
 			line = String(row.get("name", ""))
 	return {"station": station, "call": Radio.call_sign(station), "name": Radio.station_name(station),
 		"dial": String(st.get("dial", "")), "color": String(st.get("color", "SLATE")), "line": line,
-		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF}
+		"track": on_air, "pinned": radio.pinned and on_air != "", "off": station == Radio.OFF,
+		"quiet": is_live() and game.flow.door_quiet()}

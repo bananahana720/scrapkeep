@@ -77,6 +77,7 @@ func _planted_rows() -> void:
 	# A landing curve round a butte may name how far it reaches in, up to the middle.
 	_plant("landing curve longer than its butte", "deck", "catch", func(p): _row(p, "park_rows", "deck").merge(
 		{"stamp": "butte", "catch": {"side_m": 4000, "drop": 7, "foot_slope": 0.3, "edge_slope": 0.05}}, true))
+	_plant("water_falls not a flag", "deck", "type", func(p): _row(p, "park_rows", "deck")["water_falls"] = "yes")
 	# A field is missing, or an enum value is not in its list.
 	_plant("missing verb", "run_wash", "missing", func(p): _row(p, "park_rows", "run_wash").erase("verb"))
 	_plant("unknown element", "deck", "enum", func(p): _row(p, "park_rows", "deck")["element"] = "skate_ramp")

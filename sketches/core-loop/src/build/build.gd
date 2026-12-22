@@ -24,6 +24,7 @@ const RunClock := preload("res://src/build/run_clock.gd")
 const Shop := preload("res://src/build/shop.gd")
 const Lanes := preload("res://src/build/lanes.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Relics := preload("res://src/build/relics.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
@@ -41,6 +42,7 @@ const SHELL_SCRAP_PER_HP := 5.0
 const SHELL_AIR_FACTOR := 0.75
 const RIVETED_SHELL := "riveted_shell"
 const RIVETED_ARMOUR := HotwireRules.RIVETED_ARMOUR
+const RIVETED_SHARE := HotwireRules.RIVETED_SHARE
 const RIVETED_AIR_FACTOR := HotwireRules.RIVETED_AIR_FACTOR
 const SHELL_VAULT_WINDOW := 2.0
 const SHELL_AIR_FACTOR_VAULT := 1.25
@@ -961,6 +963,10 @@ func shell_scrap_per_hp() -> float:
 	return SHELL_SCRAP_PER_HP / (RIVETED_ARMOUR if shell_held() else 1.0)
 
 
+func shell_armour_share() -> float:
+	return RIVETED_SHARE if shell_held() else DamageRule.ARMOUR_SHARE
+
+
 func _on_warden_broken_hotwire(_stage: int) -> void:
 	var world := maxi(ctx.run.world, 1)
 	if world != _hotwire_world:
@@ -1061,6 +1067,7 @@ func _step_tread(delta: float) -> void:
 
 func _apply_shell() -> void:
 	ctx.run.scrap_per_hp = shell_scrap_per_hp()
+	ctx.run.armour_share = shell_armour_share()
 	if shell_fitted():
 		ctx.tuning.set_mod("air_control", ctx.tuning.mod("air_control") * shell_air_factor())
 	_note_air_factor()
@@ -1676,8 +1683,11 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
-	_open_dear_ring(offers, stage)
-	ctx.events.reward_offered.emit(offers)
+	# Arm the crossings immediately, even for a very fast last hit.
+	gates.visible = ctx.flow.presenting_gates()
+	if gates.visible:
+		_open_dear_ring(offers, stage)
+		ctx.events.reward_offered.emit(offers)
 	for offer in offers:
 		if offer["part_id"] in quick:
 			ctx.events.quick_break.emit(stage, clock.fight_seconds(), offer["at"])
@@ -1963,6 +1973,10 @@ func _physics_process(delta: float) -> void:
 		var out_dt := delta * 6.0 if horde_out else delta
 		if ctx.run.armor_mode:
 			_step_armor(ball, out_dt)
+		if gates.is_open() and not gates.visible and ctx.flow.presenting_gates():
+			gates.visible = true
+			_open_dear_ring(gates.offers, ctx.flow.stage())
+			ctx.events.reward_offered.emit(gates.offers)
 		if gates.step(ball, _heading()):
 			ctx.events.reward_offered.emit(gates.offers)
 	_step_elements(ball, delta)

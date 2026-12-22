@@ -22,24 +22,20 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
-func _check_post_batches(park: String, landform: String) -> void:
-	var path := "res://src/world/park/%s.json" % park
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var row := {}
-	var most := 0
-	for field: Dictionary in data.park_rows:
-		if field.element == "anchor_field" and field.landform == landform:
-			var count := ParkRecipes.anchor_posts(field).size()
-			if count > most:
-				most = count
-				row = field
-	if not t.check("%s has a dense %s field" % [park, landform], most > 24, "%d posts" % most):
+# No park draws more than 24 posts in one field now, so the field is grown here from the same row a park would hold.
+func _check_post_batches(landform: String, recipe: String) -> void:
+	var row := {"id": "dense_%s" % landform, "element": "anchor_field", "landform": landform, "recipe": recipe,
+		"at": [0.0, 0.0], "y": 0.0, "size": [210.0, 14.0, 210.0], "yaw_deg": 0.0}
+	var most := ParkRecipes.anchor_posts(row).size()
+	if not t.check("a dense %s field" % landform, most > 24, "%d posts" % most):
 		return
 	var id := String(row.id)
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var node: Node3D = ParkRecipes.place_row(row, holder, flat)
+	if not t.check("%s is drawn" % id, node != null):
+		return
 	var near: Array = []
 	var lods: Array = []
 	for child in node.get_children():
@@ -237,9 +233,9 @@ func _check_field_grid() -> void:
 
 func _run() -> void:
 	_check_field_grid()
-	_check_post_batches("park_islands", "sky_island")
-	_check_post_batches("park_islands", "slickrock")
-	_check_post_batches("park_crown", "slickrock")
+	_check_post_batches("sky_island", "anchor_cairn")
+	_check_post_batches("slickrock", "anchor_hoodoo")
+	_check_post_batches("saguaro_stand", "anchor_saguaro")
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "park"
