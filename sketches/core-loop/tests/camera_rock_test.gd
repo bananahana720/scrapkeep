@@ -2,6 +2,10 @@ extends SceneTree
 
 # PLANT --plant-thin-ground -> [a free camera position is used whenever the wall permits one]
 # PLANT --plant-near-lens -> [0 bank shows the whole sphere wherever a free place does]
+# PLANT --plant-big-ball -> [30 bank never fills the picture with the ball]
+# PLANT --plant-dot -> [30 bank keeps the ball off the crosshair]
+# PLANT --plant-aside -> [90 Hz pan past the wall shows the whole sphere from side to side]
+# PLANT --plant-late-cut -> [the cut in the rock begins before the lens is in it]
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -12,6 +16,12 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const State := preload("res://src/movement/ball_state.gd")
 # The lens walks out of the rock instead of jumping: so long may a free place wait for it.
 const WAIT_S := 0.25
+const FADE_M := 0.29
+# The ball's angle over half the picture's height, up to 15 degrees up and at any angle. On a bank that climbs behind
+# the ball the lens comes near. These are the sizes it has there now, and it must not come nearer.
+const BIG := {"15": Vector2(0.3, 0.55), "30": Vector2(0.5, 0.95), "45": Vector2(0.9, 1.1)}
+# How far the ball may reach over the crosshair, looking 30 degrees down or higher. Behind level ground it does so too.
+const DOT_DEG := 3.6
 # This bank ends in the lip of a short drop. Whoever looks up there has the lens in the lip, level with the ball.
 const LIP := "bowl 14.1"
 var t := T.new("camera_rock_test")
@@ -20,6 +30,7 @@ var probe := PhysicsShapeQueryParameters3D.new()
 var rig: Chase
 var reads := 0
 var cut := false
+var told := false
 
 
 class Target:
@@ -41,6 +52,7 @@ func _run() -> void:
 	var framing := 0
 	var altered := 0
 	var uncovered := 0
+	var sudden := 0
 	for row in ParkDefs.DEFS:
 		ground = ParkTerrain.new()
 		root.add_child(ground)
@@ -48,7 +60,7 @@ func _run() -> void:
 		await physics_frame
 		var sites := Sites.find(ground)
 		t.check("%s finds six tall steep walls" % row.map, sites.size() == 6, str(sites.size()))
-		var counts := {"below": 0, "avoidable": 0, "seconds": 0.0, "frames": 0, "reads": 0, "peak_reads": 0, "framing": 0, "altered": 0, "uncovered": 0, "late": 0}
+		var counts := {"below": 0, "avoidable": 0, "seconds": 0.0, "frames": 0, "reads": 0, "peak_reads": 0, "framing": 0, "altered": 0, "uncovered": 0, "sudden": 0, "late": 0}
 		for site in sites:
 			for hz: int in [60, 90, 120]:
 				for speed in [0.0, 14.0, 24.0]:
@@ -59,6 +71,7 @@ func _run() -> void:
 		framing += counts.framing
 		altered += counts.altered
 		uncovered += counts.uncovered
+		sudden += counts.sudden
 		ground.free()
 	ParkTerrain.draw_regions = original
 	await _turn()
@@ -68,11 +81,13 @@ func _run() -> void:
 	t.check("the whole shell fits", framing == 0, str(framing))
 	t.check("neither arm nor aim was steered", altered == 0, str(altered))
 	t.check("only a buried lens calls for shadow", uncovered == 0, str(uncovered))
+	t.check("the cut in the rock begins before the lens is in it", sudden == 0, str(sudden))
 	quit(t.verdict())
 
 
 func _cut_rock(_eye: Vector3, _ball: Vector3, depth: float) -> void:
 	cut = depth > 0.0
+	told = cut or not T.plant_active("--plant-late-cut")
 
 
 func _height(x: float, z: float) -> float:
@@ -119,6 +134,7 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 		var sight := cam.sight.global_transform
 		reads = 0
 		cut = false
+		told = false
 		rig.frame_pod(sample, _cut_rock)
 		counts.reads += reads
 		counts.peak_reads = maxi(counts.peak_reads, reads)
@@ -135,6 +151,8 @@ func _track(at: Vector3, wall: Vector3, angle: float, hz: int, speed: float, cou
 		var buried := eye.y < _height(eye.x, eye.z)
 		if sample.is_valid() and cut != buried:
 			counts.uncovered += 1
+		if sample.is_valid() and not told and eye.y < _height(eye.x, eye.z) + FADE_M:
+			counts.sudden += 1
 		if buried:
 			counts.below += 1
 			counts.seconds += 1.0 / hz
@@ -197,6 +215,7 @@ func _turn() -> void:
 		var peak := 0.0
 		var when := 0.0
 		var hidden := 0
+		var aside := 0.0
 		rig.snap(Vector3.FORWARD)
 		for tick in 4 * hz + 1:
 			var angle := -90.0 + 45.0 * tick / hz
@@ -212,9 +231,12 @@ func _turn() -> void:
 			var local := rig.cam.to_local(ball.at)
 			var bounds := _bounds(local.y, -local.z, tan(deg_to_rad(rig.cam.fov) * 0.5))
 			hidden += int(-local.z <= Tuning.RADIUS or bounds.x < -1.0 or bounds.y > 1.0)
+			var sides := _bounds(local.x + (8.0 if T.plant_active("--plant-aside") else 0.0), -local.z, tan(deg_to_rad(rig.cam.fov) * 0.5) * 16.0 / 9.0)
+			aside = maxf(aside, maxf(-sides.x, sides.y))
 		t.check("%d Hz pan past the wall stays continuous" % hz, peak * hz <= 18.0,
 			"peak %.3f m at %.2f degrees" % [peak, when])
 		t.check("%d Hz pan past the wall shows the whole sphere" % hz, hidden == 0, str(hidden))
+		t.check("%d Hz pan past the wall shows the whole sphere from side to side" % hz, aside <= 1.0, "%.2f of half the picture" % aside)
 	rig.free()
 	wall.free()
 
@@ -286,6 +308,8 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 	var low := INF
 	var inside := 1.0
 	var steep := 1.0
+	var big := Vector2.ZERO
+	var covers := -INF
 	var level := 0
 	var steered := 0
 	var frames := 0
@@ -304,8 +328,10 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 					var shot := cam.sight.global_transform
 					var axes := cam.global_basis
 					rig.frame_pod(bank)
-					if T.plant_active("--plant-near-lens"):
+					if T.plant_active("--plant-near-lens") or T.plant_active("--plant-big-ball") and pitch == 30:
 						cam.global_position = at + (cam.global_position - at) * 0.3
+					if T.plant_active("--plant-dot") and pitch == 30:
+						cam.global_position = at + cam.global_basis.z * at.distance_to(cam.global_position)
 					if arm != rig.arm.global_transform or shot != cam.sight.global_transform or not axes.is_equal_approx(cam.global_basis):
 						steered += 1
 					var local := cam.to_local(at)
@@ -332,12 +358,21 @@ func _bank(label: String, bank: Callable, at: Vector3, heading: float) -> void:
 					elif pitch <= 15:
 						lo = minf(lo, height)
 						hi = maxf(hi, height)
+					var far := cam.global_position.distance_to(at)
+					var wide := asin(minf(Tuning.RADIUS / far, 1.0))
+					var fills := wide / deg_to_rad(cam.fov * 0.5)
+					big = Vector2(maxf(big.x, fills) if pitch <= 15 else big.x, maxf(big.y, fills))
+					if pitch >= -30:
+						covers = maxf(covers, rad_to_deg(wide - (-axes.z).angle_to(at - cam.global_position)))
 					frames += 1
 	print("BANK ", label, " frames=%d clipped=%d missed=%d least=%.2f height=%.4f..%.4f low=%.2f steered=%d" % [frames, clipped, missed, least, lo, hi, low, steered])
 	t.check(label + " bank shows the whole sphere wherever a free place does", missed == 0, str(missed))
 	t.check(label + " bank shows half the sphere up to 15 degrees up", least >= 0.5, "%.0f%%" % (least * 100.0))
 	t.check(label + " bank shows a whole sphere at 4 to 25 percent", lo >= 0.04 and hi <= 0.25, "%.3f to %.3f" % [lo, hi])
 	t.check(label + " bank leaves arm and aim alone", steered == 0, str(steered))
+	if BIG.has(label):
+		t.check(label + " bank never fills the picture with the ball", big.x <= BIG[label].x and big.y <= BIG[label].y, "%.2f up to 15 degrees up, %.2f at any angle" % [big.x, big.y])
+		t.check(label + " bank keeps the ball off the crosshair", covers <= DOT_DEG, "%.1f degrees over it" % covers)
 	if label == "0":
 		t.check("flat ground shows the whole sphere up to 30 degrees up", level == 0, str(level))
 	if label != "60":
