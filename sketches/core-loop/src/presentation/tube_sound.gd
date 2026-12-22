@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 func step(delta: float, tubes: Array, ball: Vector3, speed: float) -> void:
 	var tube: WaterTube = null
 	for one: WaterTube in tubes:
-		if one.visible and one.is_inside_tree() and (tube == null or one.away(ball) < tube.away(ball)):
+		if one.is_visible_in_tree() and (tube == null or one.away(ball) < tube.away(ball)):
 			tube = one
 	var share := tube.closed(ball) if tube != null else 0.0
 	closed = move_toward(closed, share, delta / CLOSE_S)
