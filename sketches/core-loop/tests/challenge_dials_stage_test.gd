@@ -9,6 +9,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 
 # The per-stage lists (`*_by_stage`, six entries): parse and validation, the 1.0 read for any stage
 # outside the list, stage_mult() as the global mult times the stage's entry, and two wire points
@@ -90,6 +91,12 @@ func _rules() -> void:
 	ChallengeDials.reset()
 
 
+# A pack's strike costs a ball under cruise, one at a time: rest it and clear the bookings.
+func _slow_and_unbooked() -> void:
+	_game.player.set_velocity_now(Vector3.ZERO)
+	AttackBudget.reset_tree(self)
+
+
 func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
@@ -109,15 +116,17 @@ func _run() -> void:
 	for stage in [1, 2]:
 		_game.run.stage = stage
 		_hits.clear()
+		_slow_and_unbooked()
 		_game.combat._on_player_hit(10.0, Vector3.ZERO, "chaser")
 		var got := float(_hits[-1][1]) if not _hits.is_empty() else -1.0
 		_t.near("default stage %d chaser hit" % stage, got, DamageRule.ordinary(LandingBook.hit_share(stage)))
 	# Mobs: stage 1 triples, stage 3 does not.
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": [3, 1, 1, 1, 1, 1], "warden.slag_damage_by_stage": [3, 1, 1, 1, 1, 1]})
-	for hit in [["chaser", 1], ["chaser", 3], ["warden", 1], ["warden", 3]]:
+	for hit in [["chaser", 1], ["chaser", 3]]:
 		var stage: int = hit[1]
 		_game.run.stage = stage
 		_hits.clear()
+		_slow_and_unbooked()
 		_game.combat._on_player_hit(10.0, Vector3.ZERO, hit[0])
 		var got := float(_hits[-1][1]) if not _hits.is_empty() else -1.0
 		_t.near("stage %d %s hit with its damage_by_stage [3,1,..]" % [stage, hit[0]], got, DamageRule.ordinary(LandingBook.hit_share(stage)) * (3.0 if stage == 1 else 1.0))

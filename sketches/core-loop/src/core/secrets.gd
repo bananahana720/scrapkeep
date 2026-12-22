@@ -75,22 +75,22 @@ const FIND_PAY := {"rarities": ["rare"]}
 const FINDS := {
 	"dam_turbine_hall": {
 		"world": 1, "map": "park_dam", "kind": "crack",
-		"spots": [{"site": "service_ledge", "at": [-176, 494], "face": [-1, -1]}, {"site": "eye_fin_east", "at": [20, 140], "face": [1, -3]}],
+		"spots": [{"site": "service_ledge", "at": [-176, 494], "face": [-1, -1]}, {"site": "headrace_bank_west", "at": [80, 176], "face": [1, 0]}],
 		"name": "Turbine Hall Seep",
 		"log": "Maintenance note: the old turbine hall was bricked up after the flood. The bricks were not asked. Water found the way first.",
 		"codex": {"id": "spillway_turbine_seep", "category": "world", "name": "Where the Water Got In",
 			"hint": "A wet streak on dry rock. Water knows where the walls are thin.",
-			"clue": "A seeping, dripping cracked face on the service ledge or the east eye fin + a ram at speed",
+			"clue": "A seeping, dripping cracked face on the service ledge or above the end of the canal + a ram at speed",
 			"text": "Follow the seep. Behind the dam's cracked faces the crew walled up rooms the flood had already found."},
 	},
 	"dam_shift_radio": {
 		"world": 1, "map": "park_dam", "kind": "radio",
-		"spots": [{"site": "dome_18", "at": [-156, -524], "face": [1, -1]}, {"site": "slot_fin_far", "at": [44, -244], "face": [-1, -1]}],
+		"spots": [{"site": "slot_cut_north", "at": [-78, -196], "face": [1, 0]}, {"site": "slot_cut_south", "at": [-78, -20], "face": [1, 0]}],
 		"name": "Night Shift Radio",
 		"log": "Night shift: radio left on in the spare room so the dam has company. Station went off air years ago. Radio did not.",
 		"codex": {"id": "spillway_shift_radio", "category": "world", "name": "Still On Air",
 			"hint": "Music where nobody works any more. Roll toward it.",
-			"clue": "A tune through a cracked wall among the shelf domes or at the north tip of the far slot fin + a ram at speed",
+			"clue": "A tune through a cracked wall in one of the two blind cuts in the slot's west wall + a ram at speed",
 			"text": "The pump crews walled their radios in with the spares. Some of them are still playing the lost tape."},
 	},
 	"flume_trestle_seep": {
@@ -117,8 +117,8 @@ const FINDS := {
 # W2/W3 field finds live in WORLD_FINDS so W1 FINDS contracts (spillway_finds_test) remain isolated.
 const WORLD_FINDS := ParkDefs.WORLD_FINDS
 const DOOR := {
-	"boss": "brindle", "under_s": 720.0, "world": 1, "map": "park_dam", "site": "top_shelf_deck",
-	"at": [-208, -720], "face": [2, 1],
+	"boss": "brindle", "under_s": 720.0, "world": 1, "map": "park_dam", "site": "intake_chute",
+	"at": [92, -352], "face": [1, -1],
 	"name": "Shift Clock Door",
 	"log": "Shift note: crews who clock Brindle out before the whistle get the side door. Do not tell the slow shift.",
 	"codex": {"id": "spillway_clock_door", "category": "world", "name": "Before the Whistle",
@@ -139,7 +139,7 @@ const WARDS := {
 }
 
 const PLATE_NUDGES := {
-	"dam_era_gate_flags": [-4, 3],
+	"dam_era_gate_flags": [-4, 9],
 	"dam_dedication_plaque": [0, 10],
 	"ancient_eye_marks": [1.5, 0],
 }

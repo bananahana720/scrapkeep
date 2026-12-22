@@ -2485,7 +2485,9 @@ func _ace_named(id: String, at: int, boss := false, won := true, start := _START
 	var band_bar := _band_bar()
 	_select_ace_manifest(manifest)
 	if ace_ready():
-		if keep and not boss:
+		# A queued menu carries the gains it was scheduled with. Rebuild it
+		# if leaving play cleared the readings that shaped those gains.
+		if keep and not boss and ace.parameters == engine.parameter_committed_values:
 			return {}
 		_ace_flight = false
 		_handover_at = -1
@@ -3546,6 +3548,7 @@ func _connect_all(events) -> void:
 		play("rescue_completed")
 		_play_site_flip("cage:" + quest))
 	events.part_gained.connect(func(_part: String, _source: String): play("part_gained"))
+	events.player_blow.connect(_on_player_blow)
 	events.player_hit.connect(_on_player_hit)
 	events.player_died.connect(_on_died)
 	events.enemy_killed.connect(_on_kill)
@@ -4563,7 +4566,14 @@ func _on_beacon(fraction: float) -> void:
 	play("beacon_charge_changed", 2.0 if rung == 10 else 0.0, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
+# A marked blow cracks on top of whatever the hit sounds like.
+func _on_player_blow(blow: Dictionary) -> void:
+	if blow["marked"]:
+		play("slammed", 0.0, Harmony.ratio(-5.0), "SFX", "smash_crack")
+
+
 func _on_player_hit(amount: float, _source: String) -> void:
+	var run = ctx.get("run")
 	if _armor_on():
 		var hull := float(ctx.run.metrics.get("hull_damage", 0.0))
 		var took := hull if hull < _hull_seen else hull - _hull_seen

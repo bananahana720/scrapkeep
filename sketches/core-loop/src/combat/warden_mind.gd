@@ -18,6 +18,7 @@ const FALTER_SECONDS := 0.5
 const FLIGHT_SECONDS := 3.0
 const ARC_RISE := 9.0
 const KNOCK_SECONDS := 1.0
+const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
 const BOWL_DROP := 30.0
 const MARK_M := 9.0
@@ -290,7 +291,11 @@ func _spires(warden, delta: float) -> Vector3:
 				knocked_down.emit(warden.home + _to)
 				attack_landed.emit("knock_down")
 				return _to
-			return _from.lerp(_to, s * s)
+			# Accelerate for the first 60%, then fall at terminal speed.
+			# Even the 39 m drop from the apex lands at 55.7 m/s.
+			var ramp := minf(s, FALL_ACCEL_FRACTION)
+			var distance := 0.5 * ramp * ramp / FALL_ACCEL_FRACTION + (s - ramp)
+			return _from.lerp(_to, distance / (1.0 - 0.5 * FALL_ACCEL_FRACTION))
 		"down":
 			return _to
 		"climb":

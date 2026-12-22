@@ -915,7 +915,7 @@ const PATCH_TRAIL := {
 			"park_dam": [
 				{"site": "powerhouse", "at": [120, 530], "face": [0, -1],
 					"call": "Snipped that leash with kitchen shears. Check the powerhouse."},
-				{"site": "west_rim_bench", "at": [-236, 192], "face": [-1, -1],
+				{"site": "west_rim_bench", "at": [-224, 304], "face": [1, 0],
 					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
 			],
 			"park_flume": [

@@ -1,19 +1,19 @@
 {
-  "bake_json_sha256": "646fdfc60f8f4b63b033b4cea972acf92448bc1f227b7f1bc858342648cae894",
+  "bake_json_sha256": "3dc3d92ae6961b674bed8368441ee266593e4325fa6047363bae53ef46cecc28",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
-    "region_col_0.bin": "ab653d9b07486e54f7befe8de47c42b286b9b5be99ad4002ce491d2a4b51a5a5",
-    "region_col_1.bin": "c661be3dd9ae546d02ba1cf154d205896a28d2c67602fc0cf902d9a51c013065",
-    "region_col_2.bin": "6ead597a7bbd22ed9de304ef6c0ac65f531f7eae8efc8d61aee6ff717c12ee48",
-    "region_col_3.bin": "14f0d06e1cdc60f39574f337b417f828bb14d3682c399ed453d9c4b5e2c3ac05",
-    "region_h_0.bin": "9554d585e6cb22f7e40d2edeaddec83cb2ce95676db5572fd94c3ded27ce3d37",
-    "region_h_1.bin": "6655a928b8db00d9532030b18b0d76db7c592fc339f62ccd4996a5b03b5cca4e",
-    "region_h_2.bin": "cd13a1e618b154c73451794f29fa80b61b9c7abba501d43b1ac9f57ce996b68e",
-    "region_h_3.bin": "8400c634a30c05bacbb2a3a94e9df4ca3310fb108965d1d2e9cc8279b6a8213c"
+    "region_col_0.bin": "1bbebbefefaeb1ebc95218ae7526b4bfe933f283d8f9dffdfa82d4cae58665dc",
+    "region_col_1.bin": "91eddf8b0e22329ea95ea575075d2ab9115875ed77c4a11c2925886d84edd517",
+    "region_col_2.bin": "00b7ab0fef4d2a511e00eedddd2a897e5c9ae258c5c5dfcbf274693ec406609f",
+    "region_col_3.bin": "4934db82a3ed448393a6e44ea6aaed1010cc603c603a40a0094f410dfdbe2098",
+    "region_h_0.bin": "086d3bd0df1c26e5484968f99ec1971fc5cb9e082f15f11141467ff06d28a4e7",
+    "region_h_1.bin": "5f17fac88f70a1a3bbddc37ee4793f94ee713ce123a68e9775807b2468aaaeff",
+    "region_h_2.bin": "eb58a543f9220a566f20d7cfc77b33dd37c955d82f434f3be10a92c8cd3eb7ba",
+    "region_h_3.bin": "d1b55769628000df634ce6a8ea3c5492f4cf5ea7404f4d567a89445fd5d919e6"
   },
   "map": "park_flume",
-  "park_sha256": "549046888aa81c82d46282da414fb1cfbd190abb5a949f7addb68f15e5e59aa7",
+  "park_sha256": "2af11e8e0c60646c9879940ebda766044deed70f5c16af6f79453d184b68316b",
   "region_size": 1024,
   "regions": [
     {
@@ -70,5 +70,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "973abf29ce5ed32ab8380bce54d11f96d547f9011c94ccf42c832fa7211e9d15"
+  "tool_sha256": "5b5b38df3765cb643ae67b49b3c649a47afa43ff164c3bebf74089bc280454f5"
 }

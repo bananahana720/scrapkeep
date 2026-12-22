@@ -8,6 +8,12 @@ const STANDARD_HULL := 100.0
 const BIG_HIT_SHARE := 0.2
 # While armour lasts it takes this much of a hit, so health moves from the first.
 const ARMOUR_SHARE := 0.5
+# One strike, one hit: no two big hits land on the ball closer than this.
+const BIG_HIT_GAP_S := 0.8
+# While a Warden or boss is awake health mends at this share of the usual rate,
+# and every piece knocked off it gives this much of full health back at once.
+const FIGHT_MEND_SHARE := 0.5
+const PIECE_MEND_SHARE := 0.15
 
 
 static func ordinary(share: float) -> float:
@@ -31,11 +37,11 @@ const KEEP_LIFT := 4.0
 static func shove(velocity: Vector3, push: Vector3) -> Vector3:
 	var motion := Vector3(velocity.x, 0.0, velocity.z)
 	var speed := motion.length()
-	if speed <= KEEP_SPEED:
+	if speed <= KEEP_SPEED - KEEP_BAND:
 		return push
 	var heading := motion / speed
 	var flat := Vector3(push.x, 0.0, push.z)
 	var along := flat.dot(heading)
 	var kept := heading * maxf(along, 0.0) + (flat - heading * along).limit_length(KEEP_SIDE * speed)
 	kept.y = minf(push.y, KEEP_LIFT)
-	return push.lerp(kept, clampf((speed - KEEP_SPEED) / KEEP_BAND, 0.0, 1.0))
+	return push.lerp(kept, clampf((speed - KEEP_SPEED + KEEP_BAND) / KEEP_BAND, 0.0, 1.0))

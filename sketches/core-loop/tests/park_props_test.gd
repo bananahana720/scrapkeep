@@ -515,16 +515,19 @@ func _check_long_stamped(kit: Dictionary) -> void:
 	var dam := ParkProps.world_for("park_dam")
 	var dmap = dam["map"]
 	var dground: Callable = dam["ground"]
-	var slot := _park_row(dmap, "upper_slot")
-	_t.check("dam upper_slot is a narrow long stamped flow_line", not slot.is_empty() and slot["element"] == "flow_line" and float(slot["size"][0]) > ParkProps.ParkSites.STAMP_KEEP_M and float(slot["size"][2]) < ParkProps.STAMP_NARROW_M)
+	# the slot also holds a flood, whose own rule would answer first
+	dmap.park = dmap.park.duplicate()
+	dmap.park["event_rows"] = []
+	var slot := _park_row(dmap, "corkscrew_slot")
+	_t.check("dam corkscrew_slot is a narrow long stamped flow_line", not slot.is_empty() and slot["element"] == "flow_line" and float(slot["size"][0]) > ParkProps.ParkSites.STAMP_KEEP_M and float(slot["size"][2]) < ParkProps.STAMP_NARROW_M)
 	var dc := ParkProps.context(dmap, dground, dam["stage"])
-	_t.check("the context indexes the long flow_line upper_slot", dc.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "upper_slot"))
+	_t.check("the context indexes the long flow_line corkscrew_slot", dc.stamped.any(func(r: Dictionary) -> bool: return r["id"] == "corkscrew_slot"))
 	var in_slot := _first_low(["keepout"], _row_grid(slot, 4, 2), kit, dc, dground, low, func(inst: Dictionary) -> bool:
-		return dc.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_LOW_M and _blocked_by(dc, inst, "upper_slot"))
-	_t.check("planted: a 0.8 m prop inside the unlisted long flow_line upper_slot, beyond the line tiers, fails keepout alone", not in_slot.is_empty())
+		return dc.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_LOW_M and _blocked_by(dc, inst, "corkscrew_slot"))
+	_t.check("planted: a 0.8 m prop inside the unlisted long flow_line corkscrew_slot, beyond the line tiers, fails keepout alone", not in_slot.is_empty())
 	var tall_slot := _first_low(["keepout"], _row_grid(slot, 4, 2), kit, dc, dground, 2.5, func(inst: Dictionary) -> bool:
-		return dc.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(dc, inst, "upper_slot"))
-	_t.check("planted: a 2.5 m prop inside upper_slot, beyond the mid tier, fails keepout alone", not tall_slot.is_empty())
+		return dc.line_distance(Vector2(inst["pos"].x, inst["pos"].z)) - float(inst["radius"]) > ParkProps.LINE_CLEAR_MID_M and _blocked_by(dc, inst, "corkscrew_slot"))
+	_t.check("planted: a 2.5 m prop inside corkscrew_slot, beyond the mid tier, fails keepout alone", not tall_slot.is_empty())
 
 	# The boundary: a copy of dam's long flow_line upper_slot widened to exactly STAMP_NARROW_M (60 m) still blocks.
 	var wide_slot: Dictionary = slot.duplicate(true)

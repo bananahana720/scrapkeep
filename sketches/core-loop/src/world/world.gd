@@ -3,6 +3,8 @@ extends Node
 signal rogue_changed
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const DeathLeavings := preload("res://src/world/death_leavings.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Flood := preload("res://src/world/flood.gd")
@@ -153,6 +155,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(flood)
 	flood.setup()
 	terrain.flood = flood
+	if staged:
+		await get_tree().process_frame
 	view = EventView.new()
 	view.name = "StageEvents"
 	ctx.root.add_child(view)
@@ -162,6 +166,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(launch)
 	launch.setup()
 	_setup_gorge()
+	if staged:
+		await get_tree().process_frame
 	interact = Interact.new()
 	ctx.root.add_child(interact)
 	interact.setup(ctx)
@@ -1184,11 +1190,23 @@ static func arrival_sites(wave: Array, double_shift: bool) -> Array:
 			site = member.duplicate()
 			site.at = member.exit
 		sites.append(site)
-		if double_shift and Director.KIND_NAMES[site.kind] != "dispatcher":
+		var rank: Dictionary = site.get("rank", {})
+		var twinned: bool = double_shift and Director.KIND_NAMES[site.kind] != "dispatcher"
+		if twinned and not rank.is_empty():
+			twinned = not bool(rank["lead"]) and int(rank["nth"]) < PackMuster.MAX_PACK - int(rank["of"])
+		if twinned:
+			if not site.has("exit"):
+				site = site.duplicate()
+				sites[-1] = site
+			site.half = true
 			var twin := site.duplicate()
-			twin.at += Vector2(-site.forward.y, site.forward.x) * 1.6 if site.has("forward") else Vector2(2.6, 0.0)
+			twin.at += Vector2(-site.forward.y, site.forward.x) * 1.6 if site.has("forward") else Vector2(-2.6 if rank.get("twin_left", false) else 2.6, 0.0)
 			sites.append(twin)
 	return sites
+
+
+func leader_fell(leader: Node3D, kind: String, away: Vector3, threat: float) -> Node3D:
+	return DeathLeavings.leave(leader, kind, away, threat, ctx.spawner, terrain)
 
 
 func _step_director(delta: float) -> void:
@@ -1224,7 +1242,6 @@ func _step_director(delta: float) -> void:
 			break
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	view.show_arrivals(arrival_sites(warnings, double_shift))
-	var hp_mult := 0.5 if double_shift else 1.0
 	for spawn in arrival_sites(due, double_shift):
 		if ctx.spawner == null or (ctx.calm and not spawn.get("requested", false)):
 			continue
@@ -1237,8 +1254,11 @@ func _step_director(delta: float) -> void:
 		var point: Vector3 = terrain.drop_point(at.x, at.y, 1.0 if spawn.has("forward") else 2.4)
 		if Vector2(point.x - ball.x, point.z - ball.z).length() < Director.MIN_GAP:
 			continue
+		var hp_mult := 0.5 if spawn.get("half", false) else 1.0
 		var enemy: Node3D
-		if affix != "":
+		if spawn.has("rank") and ctx.spawner.has_method("muster"):
+			enemy = ctx.spawner.muster(spawn["rank"], point, affix, perch, hp_mult, director.world if affix != "" else 0)
+		elif affix != "":
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult, director.world)
 		else:
 			enemy = ctx.spawner.spawn_enemy(kind_name, point, affix, perch, hp_mult)

@@ -1,31 +1,34 @@
 {
-  "bake_sha256": "82dab7e78eb66370b346d71ba23e7ec01b99420a46ef0e43b0c8cf339d4201d5",
+  "bake_sha256": "8d1265b45d3d67f8d2b486c0c1b516ed3b0511ec40c520f7c952b7dbed5471e1",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 794237,
-  "edges": 307270,
+  "bytes": 782478,
+  "edges": 306281,
+  "files": {
+    "deposits.bin": "f2764834bbff6b8fb5d0fed4863a375c8b992b00da8f5396fd399115d334cd57"
+  },
   "first_failed": "",
   "flags": {
     "deck": 16,
     "door_ok": 40033,
     "line": 289,
     "open": 40406,
-    "sight_ok": 6556,
+    "sight_ok": 5825,
     "under": 0
   },
   "full_visit_m": 2061,
   "full_visit_ratio": "2.283",
-  "graph_sha256": "6b10c1fab8a246e6046efb1661a7ae7c88e77f84adc001115f15ff35beb4b73c",
+  "graph_sha256": "99e1b163003489b76bf0a95511ab04fda35184f5c09fde3fa31b443d1a87c582",
   "line_errors": [],
   "line_path_nodes": 109,
-  "longest_est_m": 4093,
+  "longest_est_m": 3203,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "ded7eadbf7a2aafa9d563f9ec8c8af8ebc11b6c701fe213cd6fd844a617d038b",
+  "park_sha256": "5807824f62ff0571be939fbd42a07a68497ac3da3c172084520f45be099ab69c",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 635,
+      "d_landmark": 633,
       "d_spawn": 549,
       "detour_m": 224,
       "door_at": [
@@ -203,12 +206,12 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 903,
-    "farther_share": "0.215",
+    "farther_share": "0.221",
     "ok": true,
     "run": true
   },
   "spawn_beacon_m": 903,
-  "spawn_beacon_share": "0.221",
+  "spawn_beacon_share": "0.282",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -221,7 +224,7 @@
       "value": 2.283
     }
   ],
-  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
+  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
   "zones": {
     "anchors": [
       {
@@ -329,11 +332,11 @@
         "viable": false
       }
     ],
-    "count": 100,
+    "count": 105,
     "crossings": {
-      "drop": 74,
+      "drop": 76,
       "ride": 8,
-      "walk": 163
+      "walk": 175
     },
     "hidden": [
       {

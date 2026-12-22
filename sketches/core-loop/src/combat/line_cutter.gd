@@ -15,9 +15,9 @@ const HEIGHT := 2.2
 const STING := 4.0
 const HP := 38.0
 const SPIN_RATE := 0.9
-const PRIMARY_WARN := 0.75
+const PRIMARY_WARN := 0.9
 const PRIMARY_LIVE := FLIGHT + 0.2
-const BOOMERANG_WARN := 0.85
+const BOOMERANG_WARN := 0.9
 const BOOMERANG_OUT := 0.65
 const BOOMERANG_RETURN := 0.65
 const BOOMERANG_LENGTH := 22.0
@@ -228,7 +228,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 		var flat := Vector3(to_ball.x, 0.0, to_ball.z)
 		_boom_dir = flat.normalized() if flat.length() > 0.1 else Vector3.FORWARD
 		_facing(_boom_dir)
-		_launch = global_position + Vector3.UP * HEIGHT
+		_launch = global_position + Vector3.UP * HEIGHT * body_size
 		_boom_apex = _launch + _boom_dir * BOOMERANG_LENGTH
 		_boom_cut_done = false
 		_boom_batted = false
@@ -243,7 +243,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 		_target.y = terrain.height(landing.x, landing.z)
 	_facing(landing - global_position)
 	var ring := _commit_ring(Threat.Type.PROJECTILE, landing, RING_RADIUS, RING_REACH)
-	_launch = global_position + Vector3.UP * HEIGHT
+	_launch = global_position + Vector3.UP * HEIGHT * body_size
 	_bump = Threat.lob_bump(GRAVITY, FLIGHT)
 	ring.set_flight(_launch, _bump)
 	return ring
@@ -339,7 +339,7 @@ func _live_boomerang(lane: Node3D) -> bool:
 		return true
 	returning_disc = true
 	var rfrac := clampf((_t - BOOMERANG_OUT) / BOOMERANG_RETURN, 0.0, 1.0)
-	var home := global_position + Vector3.UP * HEIGHT
+	var home := global_position + Vector3.UP * HEIGHT * body_size
 	var rside := _boom_dir.cross(Vector3.UP).normalized()
 	_disc.global_position = _boom_apex.lerp(home, rfrac) - rside * sin(rfrac * PI) * 1.6
 	if player != null and ball.distance_to(_disc.global_position) <= BAT_DISC_RADIUS \

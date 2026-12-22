@@ -1,5 +1,6 @@
 extends Node
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -235,6 +236,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_prepared_ship = null
 	_drop_preparation()
 	arena.add_child(ship)
+	# Register the solids in their starting pose, including on retry.
+	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
+	_move_ship_on_circle(0.0)
 	ship.build(self)
 	ctx.camera.set_contact_subject(ship)
 	state = FIGHT
@@ -246,8 +250,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	stuns = 0
 	clashes = 0
 	catches = 0
-	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
-	_move_ship_on_circle(0.0)
 	_place_ball(entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.flow.boss_plating = Rules.HULL_PLATING
@@ -785,6 +787,11 @@ func _tug(ball: Vector3, magnet_at: Vector3) -> void:
 	pull = pull.normalized() if pull.length() > 0.1 else Vector3.ZERO
 	var step := maxf(_delta, 1.0 / float(Engine.physics_ticks_per_second))
 	ctx.player.crowd_control("brindle_tug", (Vector3.UP * Rules.TUG_LIFT + pull * Rules.TUG_PULL) / step, false)
+
+
+# What one of his blows does to the ball, never costing it speed.
+func shove_ball(kind: String, dv: Vector3) -> void:
+	_shove_ball(kind, DamageRule.shove(ctx.player.state.velocity, dv))
 
 
 # Keep Engine.time_scale transitions from skewing knockback (dividing by _delta during hit-stop scales by 1/HIT_STOP_SCALE).
@@ -1332,7 +1339,7 @@ func _slag_hit(h, ball: Vector3, skim := false) -> void:
 			break
 	var v: Vector3 = ctx.player.state.velocity
 	var up := maxf(0.0, Rules.SLAG_BOUNCE_UP - v.y)
-	_shove_ball("brindle_slag", Vector3.UP * up + way * Rules.SLAG_BOUNCE_OUT)
+	shove_ball("brindle_slag", Vector3.UP * up + way * Rules.SLAG_BOUNCE_OUT)
 
 
 func _clear_arc(from: Vector3, launch: Vector3) -> bool:
@@ -1526,7 +1533,7 @@ func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var along: float = v.dot(h.heading)
 	var up := maxf(0.0, Rules.CHARGE_SHOVE_UP - v.y)
-	_shove_ball("brindle_charge", away * Rules.CHARGE_SHOVE_SIDE + Vector3.UP * up - h.heading * minf(0.0, along))
+	shove_ball("brindle_charge", away * Rules.CHARGE_SHOVE_SIDE + Vector3.UP * up - h.heading * minf(0.0, along))
 	ship.hull.add_collision_exception_with(ctx.player.body())
 	ship.follow_shoved_rider(ctx.player.body())
 	_ghost_until = clock + Rules.CHARGE_GRACE
@@ -1652,6 +1659,13 @@ func _step_eject_mark(delta: float) -> void:
 		_eject.erase("mark")
 
 
+# Steer during the ejection arc. If the ball crosses the landing line
+# at the last moment, finish the turn on the ring at the same rate.
+func _scooter_facing(ahead: Vector3, delta: float) -> Basis:
+	var yaw := atan2(-ahead.x, -ahead.z)
+	return Basis(Vector3.UP, rotate_toward(scooter.rotation.y, yaw, TAU * delta / Rules.EJECT_FLIGHT))
+
+
 func _step_scooter(delta: float) -> void:
 	_step_eject_mark(delta)
 	if not is_instance_valid(scooter):
@@ -1661,7 +1675,12 @@ func _step_scooter(delta: float) -> void:
 		var f := clampf(_eject["t"] / Rules.EJECT_FLIGHT, 0.0, 1.0)
 		var to: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
 		var at: Vector3 = (_eject["from"] as Vector3).lerp(to, f) + Vector3.UP * 14.0 * 4.0 * f * (1.0 - f)
-		scooter.move_to(at)
+		var ball_angle: float = arena.angle_of(ctx.player.ball_position())
+		_eject["dir"] = -signf(angle_difference(_eject["angle"], ball_angle))
+		if _eject["dir"] == 0.0:
+			_eject["dir"] = 1.0
+		var tangent: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
+		scooter.move_to(at, _scooter_facing(tangent, delta))
 		if f >= 1.0:
 			_eject["landed"] = true
 			_eject["puff_t"] = 0.0
@@ -1670,10 +1689,6 @@ func _step_scooter(delta: float) -> void:
 			if is_instance_valid(arena):
 				FxLibrary.burst(arena, "slam_dust", to, 14)
 				FxLibrary.burst(arena, "brass_spark", to + Vector3.UP * 0.4, 10)
-			var ball_angle: float = arena.angle_of(ctx.player.ball_position())
-			_eject["dir"] = -signf(angle_difference(_eject["angle"], ball_angle))
-			if _eject["dir"] == 0.0:
-				_eject["dir"] = 1.0
 		return
 	var speed := scooter_speed()
 	_eject["angle"] += _eject["dir"] * speed / Rules.SCOOTER_RING * delta
@@ -1681,7 +1696,7 @@ func _step_scooter(delta: float) -> void:
 	var ahead: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
-	scooter.move_to(at, Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.FORWARD, roll))
+	scooter.move_to(at, _scooter_facing(ahead, delta) * Basis(Vector3.FORWARD, roll))
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
 		_eject["puff_t"] = 0.0
