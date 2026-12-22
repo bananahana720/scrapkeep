@@ -512,6 +512,10 @@ func _test_session() -> void:
 		session.exec("pick 1")
 	session.exec("warp ahead 116; vel 0 0 0")
 	await session.tick(4)
+	# This checks calm filtering, so keep the pilot at the warning origin. Rolling into
+	# the director's safety gap cancels that arrival even when explicitly requested.
+	var ball = session.game.player.body()
+	ball.freeze = true
 	var queued: Dictionary = session.exec("spawn chaser 2 stamp arrive; spawn lobb arrive")
 	_t.check("an affixed wave and a single enemy can announce themselves", queued.ok, queued.text)
 	_t.check("director-only arrivals refuse a boss", not session.exec("spawn warden arrive").ok, "")
@@ -528,6 +532,7 @@ func _test_session() -> void:
 	_t.check("calm waits for the whole arrival warning", session.exec("assert enemies 0").ok, "")
 	await session.tick(6)
 	_t.check("explicit arrivals survive calm", session.exec("assert enemies 3").ok, "")
+	ball.freeze = false
 	_t.check("plain spawn still adds bodies immediately", session.exec("spawn chaser 2; assert enemies 5").ok, "")
 	session.exec("spawn plated_brute")
 	var fighters: Dictionary = session.inspect("enemies")
