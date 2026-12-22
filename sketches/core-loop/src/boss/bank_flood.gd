@@ -39,6 +39,8 @@ func _ready() -> void:
 
 # Clear the renderer's light overlaps before it releases the bowl meshes.
 func _cool() -> void:
+	if not is_instance_valid(_glow) or not _glow.is_inside_tree():
+		return
 	_glow.light_energy = 0.0
 	_glow.global_position = centre + Vector3.DOWN * 100.0
 	_glow.hide()

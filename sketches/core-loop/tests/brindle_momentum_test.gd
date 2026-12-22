@@ -117,7 +117,7 @@ func _roll(id: String, roll: Dictionary, touch: bool) -> Array:
 	await physics_frame
 	_met = false
 	_boss.catches = 0
-	var line: Vector3 = call("_stage_" + id, roll, touch)
+	var line: Vector3 = await call("_stage_" + id, roll, touch)
 	var out := []
 	_hit = false
 	for i in ceili((0.75 if id == "slag" else WATCH) * Engine.physics_ticks_per_second):
@@ -183,7 +183,12 @@ func _stage_charge(roll: Dictionary, touch: bool) -> Vector3:
 	at.y = _boss.arena.ground(at) + 1.02
 	if not touch:
 		_boss.jump_to_phase(3)
-		_boss.ship.move_to(h.centre - h.heading * 20.0, h.heading)
+	# _live_mark compresses the entire wind-up into one tick. Let Jolt
+	# finish that placement with the ball clear before starting either roll.
+	_boss.set_physics_process(false)
+	Harness.put_ball(_game, at + Vector3.UP * 40.0)
+	await physics_frame
+	_boss.set_physics_process(true)
 	return _send(at, side, roll.speed)
 
 
