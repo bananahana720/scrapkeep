@@ -126,7 +126,7 @@ func _release() -> void:
 	if _lowered:
 		return
 	_lowered = true
-	_fall = -0.20
+	_fall = -0.30
 
 
 func ledge_open() -> bool:

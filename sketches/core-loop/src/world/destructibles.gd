@@ -198,6 +198,7 @@ class Piece extends RefCounted:
 	var spin_rate := 0.0
 	var spin_stopping := false
 	var dust_kind := ""
+	var spark_scale := 1.0
 	var lamp_lit := true
 
 
@@ -689,12 +690,12 @@ func break_surface_gap(id: String) -> float:
 	return float(_break_gaps.get(id, INF))
 
 
-func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0, secondary := true) -> void:
+func spawn_sparks(at: Vector3, _count := 8, dir := Vector3.UP, speed := 14.0, secondary := true, spread := 1.0) -> void:
 	if _no_visuals or MotionPrefs.reduced_motion:
 		return
 	_spray_calls += 1
 	if _spray.is_valid():
-		var power := clampf(speed / 16.0, 0.75, 1.4)
+		var power := clampf(speed / 16.0, 0.75, 1.4) * spread
 		_spray.call(at, dir, power, {"form": 1, "color": Color("ffd27a"), "idle_only": secondary})
 
 
@@ -1009,7 +1010,8 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 		if is_heavy:
 			_ensure_camp_fx_pools()
 			_spawn_camp_dust(p.centre.y - p.half.y, p.half, _dust_kind_of(p), at, dir, speed)
-			spawn_sparks(at + Vector3.UP * 0.9, 12, dir, speed, false)
+			var flash := p.centre if p.spark_scale < 1.0 else at + Vector3.UP * 0.9
+			spawn_sparks(flash, 12, dir, speed, false, p.spark_scale)
 		var n := SHARDS_LIGHT if p.tier <= 2 else SHARDS_HEAVY
 		for i in n:
 			_throw(_shards, p, at, dir, speed, FAMILY_BY_TIER.get(p.tier, "scrap"))
@@ -1274,6 +1276,7 @@ func _register(row: Dictionary) -> Piece:
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
 	p.dust_kind = String(row.get("dust_kind", ""))
+	p.spark_scale = float(row.get("spark_scale", 1.0))
 	if p.visual != null and is_instance_valid(p.visual):
 		p.door_node = p.visual.find_child("Door", true, false) as Node3D
 		p.spin_node = p.visual.find_child("Spin", true, false) as Node3D

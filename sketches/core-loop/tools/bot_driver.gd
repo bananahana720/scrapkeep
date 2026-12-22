@@ -1590,6 +1590,18 @@ func _camper(target: Node3D, delta: float) -> void:
 
 
 func _completionist(warden: Node3D, delta: float) -> void:
+	# Walk local jobs on each deck, then take its thrower. A straight
+	# line to a job on a higher deck leads under a vertical cliff.
+	if game.world.strike_field() != null:
+		if not _activity_rushed() and _activity_goal(delta, true):
+			return
+		var target: Vector3 = game.world.strike_target()
+		if target.is_finite():
+			_goal = "carry lightning"
+			_drive(target, null, delta)
+		else:
+			_fight(warden, delta)
+		return
 	if _activity_rushed():
 		if engage_by > ENGAGE_BY and _note.get("warden_fight_s") == null:
 			_note["explore_clock_hit"] = true
@@ -1692,7 +1704,7 @@ func _relay_arm(delta: float) -> bool:
 	return false
 
 
-func _activity_goal(delta: float) -> bool:
+func _activity_goal(delta: float, local_only := false) -> bool:
 	_ignore_walls = false
 	var world = game.world
 	if world == null or world.activities == null or world.activities.sites.is_empty():
@@ -1723,6 +1735,8 @@ func _activity_goal(delta: float) -> bool:
 			if not is_instance_valid(c) or not _activity_open(c):
 				continue
 			if c.rule.has("bar_tier"):
+				continue
+			if local_only and (_flat(ball, c.global_position) > FIND_NEAR_M or absf(ball.y - c.global_position.y) > LEVEL_BAND * 2.0):
 				continue
 			var level := roundf(c.global_position.y / LEVEL_BAND)
 			if _site_has_authored_pack(c):

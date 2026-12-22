@@ -532,6 +532,8 @@ func host_home_body(home_id: String) -> bool:
 			"on_break": func(_id: String, at: Vector3) -> void: _on_camp_broken(home_id, at),
 		})
 	if crown_works != null:
+		# Keep the flash on the mechanism so its ropes remain visible.
+		row.spark_scale = 0.25
 		for part in row.fly_parts:
 			part.fwd = 0.18
 			part.side *= 7.0
@@ -567,7 +569,7 @@ func _on_camp_broken(home_id: String, at: Vector3) -> void:
 				enemy.knockdown(3.0, dir + Vector3.UP * 0.35, 16.0)
 			elif enemy.has_method("knock"):
 				enemy.knock(dir + Vector3.UP * 0.35, 16.0)
-			if pieces != null and is_instance_valid(pieces) and pieces.has_method("spawn_sparks"):
+			if crown_works == null and is_instance_valid(pieces) and pieces.has_method("spawn_sparks"):
 				pieces.spawn_sparks(enemy.global_position + Vector3.UP * 0.9, 8, Vector3.UP, 12.0)
 	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
 		ctx.events.world_fact.emit("camp_broken", at)

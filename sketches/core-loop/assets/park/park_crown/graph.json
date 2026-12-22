@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "9fa598696ec72541bbc57b883706ee29dc6757c421e25e095d190c0d00246b4f",
+  "bake_sha256": "e87198b8a9c9dc736a85d8aeff486d90efdff1b1b639921251b1e0d05d6861a5",
   "beacon_ok": false,
   "breaches": [
     {
@@ -94,7 +94,7 @@
   "longest_est_m": 2319,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "af85885fd07bc5f4389e865d794c0945192ff503a9d8cc9c7c9b70f6baf576f0",
+  "park_sha256": "8ddfdd8315ee1ceb209537dd6772d6aeade1fcc46df6967ac7d12a4c4f65235a",
   "pockets": [
     {
       "clear_ring": [
@@ -158,17 +158,17 @@
         "home gauntlet_anchor_crew (site drum)",
         "home drum_nets (site drum)"
       ],
-      "d_landmark": 362,
-      "d_spawn": 886,
-      "detour_m": 58,
+      "d_landmark": 296,
+      "d_spawn": 902,
+      "detour_m": 0,
       "door_at": [
-        56,
-        144
+        0,
+        184
       ],
-      "door_m": 58,
+      "door_m": 0,
       "flags": [
         "open",
-        "door_ok",
+        "line",
         "sight_ok"
       ],
       "id": "cut_the_ballast",

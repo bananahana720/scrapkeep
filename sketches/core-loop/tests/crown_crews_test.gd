@@ -32,6 +32,8 @@ func _run() -> void:
 	await physics_frame
 	if T.plant_active("--matrix"):
 		await _matrix()
+	elif T.plant_active("--fall"):
+		await _fall()
 	elif T.plant_active("--route"):
 		await _raft()
 	else:
@@ -101,7 +103,7 @@ func _groups() -> void:
 	var foe := Target.new()
 	root.add_child(foe)
 	foe.add_to_group("enemy")
-	foe.position = g.ctx.terrain.drop_point(22, -649, 0)
+	foe.position = g.ctx.terrain.drop_point(0, -651, 0)
 	if not _plant("freight"):
 		_hit("freight_bale_1")
 	for i in 55:
@@ -220,3 +222,25 @@ func _raft() -> void:
 	t.eq("west capstan across live canvas", pieces.state_of("camp_alcove_anchor_crew"), "shattered")
 	t.eq("kite winch from Yard without a warp", pieces.state_of("camp_needle_kites"), "shattered")
 	print("RAFT ", g.player.shown_position(), " ", g.player.state.velocity)
+
+
+# Start where a roller missed the Landing while lining up a cache.
+# Leave the controls alone all the way back onto canvas.
+func _fall() -> void:
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		g.player.reset_to(Vector3(92, 19, -637), Vector3(10, -36, 0))
+		var low := INF
+		var high := -INF
+		var landed := false
+		for tick in 10 * hz:
+			await physics_frame
+			var at: Vector3 = g.player.shown_position()
+			low = minf(low, at.y)
+			high = maxf(high, at.y)
+			if tick % (hz / 2) == 0:
+				print("FALL ", hz, " ", tick, " ", at, " ", g.player.state.velocity)
+			if tick > hz and g.player.state.grounded and at.y > 20:
+				landed = true
+				break
+		t.check("net returns a fall at %d Hz" % hz, low < 18.0 and high > 50.0 and landed)

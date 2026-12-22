@@ -3,6 +3,7 @@
  "map": "park_crown",
  "size_m": 1600,
  "far_rooms": false,
+ "air": {"sail": false, "net_y": 18.0, "throw_up": 84.0, "throw_out": 26.0},
  "time_of_day": "dusk",
  "spawn": {
   "at": [
@@ -589,10 +590,10 @@
   {"id": "raft_drop", "kind": "zipline_drop", "family": "fleet", "site": "kite_raft", "trigger": {"on": "clock_tier", "value": 1}, "weight": 1.0, "telegraph": {"lead_s": 10.0, "form": "zipline_inbound", "on_bar": true}, "live_s": 0.0, "effect": {"trolley": "barge_zipline", "home": "needle_kites", "footprint_m": [20, 16], "anchor_m": [-34, 12], "anchor_up_m": 35.0}, "route_change": {"closes": [], "opens": []}, "hold_clear_m": 25.0, "cooldown_s": 0.0, "once": true, "music_cue": {"telegraph": "riser_fleet", "land": "drop_fleet_anvil"}}
  ],
  "home_rows": [
-  {"id": "mast_cutters", "enemy": "line_cutter", "site": "landing", "landform": "sky_island", "advantage": "Cutters work the east rigging on the Landing sheet while the storm wakes the middle row of needles.", "counter": "Ram them off the edge into cloud, or carry a live strike through the crew on your way to the first thrower.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_cut"}, "break": {"by": "ram", "hp": 65, "scrap": 30}, "stops_kind": true, "dormant": false, "post": {"at": [44, -635], "yaw_deg": 0}},
+  {"id": "mast_cutters", "enemy": "line_cutter", "site": "landing", "landform": "sky_island", "advantage": "Cutters work the rigging across the Landing run below the loose freight.", "counter": "Send the bales through the crew and ram the shears.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_cut"}, "break": {"by": "ram", "hp": 65, "scrap": 30}, "stops_kind": true, "dormant": false, "post": {"at": [0, -608], "yaw_deg": 0}},
   {"id": "alcove_anchor_crew", "enemy": "anchor_crew", "site": "yard", "landform": "sky_island", "advantage": "Mooring winch crew holds the Needle Yard west side above the undone lacing.", "counter": "Ram the capstan or cut all four ties to lower the west corner onto the ledge.", "reinforce": {"from_tier": 1, "every_s": 40.0, "max_alive": 2, "pack": "crown_anchor"}, "break": {"by": "ram", "hp": 75, "scrap": 35}, "stops_kind": true, "dormant": false, "post": {"at": [-55, -172], "yaw_deg": 90}},
   {"id": "needle_kites", "enemy": "kite_drone", "site": "kite_raft", "landform": "sky_island", "advantage": "Storm kites on the Kite Raft steal strikes before they can hit the main terraces.", "counter": "Drop off the Yard's west edge onto the raft, break the winch, and ride the raft cable back to Drum Terrace.", "reinforce": {"from_tier": 1, "every_s": 25.0, "max_alive": 4, "pack": "crown_kites"}, "break": {"by": "ram", "hp": 55, "scrap": 30}, "stops_kind": true, "dormant": false, "post": {"at": [-265, -150], "yaw_deg": 120}},
-  {"id": "gauntlet_anchor_crew", "enemy": "ballast_heavy", "site": "drum", "landform": "sky_island", "advantage": "Ballast crew anchors the east side of the Drum Terrace near the Meter House.", "counter": "Drive through at speed to knock them off the terrace edge or discharge a carried strike.", "reinforce": {"from_tier": 1, "every_s": 35.0, "max_alive": 3, "pack": "crown_guard"}, "break": {"by": "ram", "hp": 80, "scrap": 35}, "stops_kind": true, "dormant": false, "post": {"at": [55, 140], "yaw_deg": -95}},
+  {"id": "gauntlet_anchor_crew", "enemy": "ballast_heavy", "site": "drum", "landform": "sky_island", "advantage": "Ballast hangs over the last run to the Drum thrower.", "counter": "Drive through the crane at speed to drop the weights.", "reinforce": {"from_tier": 1, "every_s": 35.0, "max_alive": 3, "pack": "crown_guard"}, "break": {"by": "ram", "hp": 80, "scrap": 35}, "stops_kind": true, "dormant": false, "post": {"at": [2, 181], "yaw_deg": 180}},
   {"id": "drum_nets", "enemy": "gap_net", "site": "drum", "landform": "sky_island", "advantage": "The net crew weaves catch nets at the west rim of Drum Terrace.", "counter": "Drive through the threads to jam the loom.", "reinforce": {"from_tier": 1, "every_s": 30.0, "max_alive": 3, "pack": "crown_shift"}, "break": {"by": "ram", "hp": 85, "scrap": 40}, "stops_kind": true, "dormant": false, "post": {"at": [-62, 205], "yaw_deg": 145}}
  ],
  "contraption_rows": [
@@ -720,7 +721,7 @@
  "activity_rows": [
   {"id": "free_the_sheet", "activity": "enemy_camp", "site": "yard", "at": [-55, -172], "home": "alcove_anchor_crew", "pack": ["anchor_crew", "anchor_crew", "anchor_crew"], "pay": {"rarities": ["rare"]}},
   {"id": "ground_the_kites", "activity": "enemy_camp", "site": "kite_raft", "at": [-265, -150], "home": "needle_kites", "pack": ["kite_drone", "kite_drone", "kite_drone"], "pay": {"rarities": ["rare"]}},
-  {"id": "cut_the_ballast", "activity": "enemy_camp", "site": "drum", "at": [55, 140], "home": "gauntlet_anchor_crew", "pack": ["ballast_heavy", "ballast_heavy", "ballast_heavy"], "pay": {"rarities": ["rare"]}},
+  {"id": "cut_the_ballast", "activity": "enemy_camp", "site": "drum", "at": [2, 181], "home": "gauntlet_anchor_crew", "pack": ["ballast_heavy", "ballast_heavy", "ballast_heavy"], "pay": {"rarities": ["rare"]}},
   {"id": "break_the_loom", "activity": "enemy_camp", "site": "drum", "at": [-62, 205], "home": "drum_nets", "pack": ["gap_net", "gap_net", "gap_net"], "pay": {"rarities": ["rare"]}}
  ],
  "wear_rows": [
@@ -839,12 +840,12 @@
   {"id": "yard_peg_2", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -189], "size": [1.16, 2.58, 1.14]},
   {"id": "yard_peg_3", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -180], "size": [1.16, 2.58, 1.14]},
   {"id": "yard_peg_4", "tier": 1, "family": "lacing_peg", "at": [-76, 0, -171], "size": [1.16, 2.58, 1.14]},
-  {"id": "freight_bale_1", "tier": 1, "family": "freight_bale", "at": [22, 0, -656], "size": [2.3, 2.24, 3.08], "yaw_deg": 90},
-  {"id": "freight_bale_2", "tier": 1, "family": "freight_bale", "at": [35, 0, -656], "size": [2.3, 2.24, 3.08], "yaw_deg": 90},
-  {"id": "freight_bale_3", "tier": 1, "family": "freight_bale", "at": [48, 0, -656], "size": [2.3, 2.24, 3.08], "yaw_deg": 90},
-  {"id": "freight_barrel_1", "tier": 1, "family": "freight_barrel", "at": [17, 0, -646], "size": [2.08, 2.06, 2.74], "yaw_deg": 90},
-  {"id": "freight_barrel_2", "tier": 1, "family": "freight_barrel", "at": [30, 0, -646], "size": [2.08, 2.06, 2.74], "yaw_deg": 90},
-  {"id": "freight_barrel_3", "tier": 1, "family": "freight_barrel", "at": [43, 0, -646], "size": [2.08, 2.06, 2.74], "yaw_deg": 90},
+  {"id": "freight_bale_1", "tier": 1, "family": "freight_bale", "at": [0, 0, -658], "size": [2.3, 2.24, 3.08], "yaw_deg": 90},
+  {"id": "freight_bale_2", "tier": 1, "family": "freight_bale", "at": [-6, 0, -646], "size": [2.3, 2.24, 3.08], "yaw_deg": 90},
+  {"id": "freight_bale_3", "tier": 1, "family": "freight_bale", "at": [-11, 0, -205], "size": [2.3, 2.24, 3.08], "yaw_deg": 90},
+  {"id": "freight_barrel_1", "tier": 1, "family": "freight_barrel", "at": [5, 0, -646], "size": [2.08, 2.06, 2.74], "yaw_deg": 90},
+  {"id": "freight_barrel_2", "tier": 1, "family": "freight_barrel", "at": [12, 0, -659], "size": [2.08, 2.06, 2.74], "yaw_deg": 90},
+  {"id": "freight_barrel_3", "tier": 1, "family": "freight_barrel", "at": [-21, 0, -197], "size": [2.08, 2.06, 2.74], "yaw_deg": 90},
   {"id": "storm_kite_1", "tier": 1, "family": "storm_kite", "at": [-252, 0, -169], "size": [6, 1.16, 4]},
   {"id": "storm_kite_2", "tier": 1, "family": "storm_kite", "at": [-258, 0, -169], "size": [6, 1.16, 4]},
   {"id": "storm_kite_3", "tier": 1, "family": "storm_kite", "at": [-264, 0, -169], "size": [6, 1.16, 4]},
