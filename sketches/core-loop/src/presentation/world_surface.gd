@@ -58,18 +58,18 @@ var _cover: Texture2D
 # instance, never the imported mesh shared with other scenes.
 static func dress(root: Node) -> void:
 	if root is GeometryInstance3D and root.material_override != null:
-		var whole := rock_slot(root.material_override)
+		var whole := model_rock(root.material_override)
 		if whole != null:
 			root.material_override = whole
 	elif root is MeshInstance3D and root.mesh != null:
 		for i in root.mesh.get_surface_count():
-			var rock := rock_slot(root.get_active_material(i))
+			var rock := model_rock(root.get_active_material(i))
 			if rock != null:
 				root.set_surface_override_material(i, rock)
 	elif root is MultiMeshInstance3D and root.multimesh != null:
 		var mesh: Mesh = root.multimesh.mesh
 		if mesh != null and mesh.get_surface_count() == 1:
-			var batch := rock_slot(mesh.surface_get_material(0))
+			var batch := model_rock(mesh.surface_get_material(0))
 			if batch != null:
 				root.material_override = batch
 	for child in root.get_children():
@@ -81,8 +81,7 @@ static func dress_secret(root: Node) -> void:
 	load("res://src/presentation/camp_surfaces.gd").dress_secret_slots(root)
 
 
-# The one shared stone for a model's rock slot, null for any other slot. Its vertex colours are masks, not paint.
-static func rock_slot(source: Material) -> ShaderMaterial:
+static func model_rock(source: Material) -> ShaderMaterial:
 	if source == null or source.resource_name not in ["world_rock", "world_rock_loose"]:
 		return null
 	var slot := source.resource_name

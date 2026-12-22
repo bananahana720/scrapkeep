@@ -8,6 +8,7 @@ extends SceneTree
 # PLANT --plant-stalled-wave -> [60 Hz the pressure wave leaves the wheels and reaches the marked rim]
 # PLANT --plant-flat-bank -> [the outer arc follows the rising bank and flattens on return]
 
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -114,7 +115,8 @@ func _break_crane(hz: int) -> void:
 	var roof := drive.get_node("WindingHouse") as MeshInstance3D
 	var height := roof.get_aabb().end.y + drive.position.y
 	var sweep
-	for tick in 6 * hz:
+	# His first attack waits until he is introduced and in view, or for the opening's cap.
+	for tick in ceili((6.0 + OpeningBeat.CAP_SECONDS) * hz):
 		_advance(_dt)
 		for h in _boss.active_hazards():
 			if h.attack_id == "crane_0" and h.warn_fraction() >= 0.67:

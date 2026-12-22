@@ -212,8 +212,10 @@ static func _rebuild_mesh(source: Mesh) -> ArrayMesh:
 		var original := source.surface_get_material(surface) as BaseMaterial3D
 		if original == null:
 			return null
-		var rock := WorldSurface.rock_slot(original)
-		var material: Material = rock if rock != null else _slot_material(String(original.resource_name), original.albedo_texture)
+		# World rock's vertex colours are a mask for its shader, not a colour.
+		var material: Material = WorldSurface.model_rock(original)
+		if material == null:
+			material = _slot_material(String(original.resource_name), original.albedo_texture)
 		if material == null:
 			return null
 		var arrays := source.surface_get_arrays(surface)
@@ -223,7 +225,7 @@ static func _rebuild_mesh(source: Mesh) -> ArrayMesh:
 		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 		if vertices.is_empty() or normals.size() != vertices.size() or indices.is_empty() or indices.size() % 3 != 0 \
 			or source.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES \
-			or (colors.size() != vertices.size() and (rock != null or original.albedo_texture == null)):
+			or (colors.size() != vertices.size() and original.albedo_texture == null):
 			return null
 		for index in indices:
 			if index < 0 or index >= vertices.size():

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Events := preload("res://src/core/game_events.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const T := preload("res://tests/support/t.gd")
 var t := T.new("park_reactor_sheet_test")
 
@@ -39,8 +40,9 @@ class Yard extends Node:
 	func events(): return facts
 	func family_point_at() -> Vector3: return home
 	func add_external_accel(a: Vector3) -> void: lift += a.y
+	# The game turns every marked blow's push by the ball's own roll before it lands.
 	func deal_big_hit(push: Vector3) -> bool:
-		shoves.append(push)
+		shoves.append(DamageRule.shove(linear_velocity, push))
 		return true
 
 
