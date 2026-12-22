@@ -70,8 +70,6 @@ const TAGS := {
 	"cap": "VENT CAP",
 	"cockpit": "COCKPIT",
 	"scooter": "SCOOTER",
-	"sheet": "RIDE UP",
-	"sheet_soon": "WATER SOON",
 	"latch": "HOOK",
 	"shoot": "SHOOT",
 	"core": "CORE",

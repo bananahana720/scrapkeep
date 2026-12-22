@@ -14,7 +14,7 @@ const REACTOR := "res://src/combat/warden_reactor.gd"
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
-const QUIET := 0.5
+const QUIET := 0.8
 const STAGGER := 0.32
 
 const SPAN := "res://assets/models/park/flume_span.glb"
@@ -63,7 +63,7 @@ static func attach(node: Node3D, recipe_props) -> Node:
 func _ready() -> void:
 	if AppShell.headless():
 		return
-	_surface = _water_material()
+	_surface = preload("res://src/presentation/dam_water.gd").river_material()
 	_edge = load(REACTOR).sheet_material()
 	_reservoir()
 	for i in 3:
@@ -317,48 +317,6 @@ func _river_sheet(ride) -> MeshInstance3D:
 	landmark.add_child(view)
 	view.global_transform = Transform3D(Basis.IDENTITY, ride.foot)
 	return view
-
-
-func _water_material() -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = """shader_type spatial;
-render_mode cull_disabled, unshaded;
-#include "res://assets/shaders/chase_clearance.gdshaderinc"
-uniform float motion = 1.0;
-uniform float front = 0.0;
-uniform float breadth;
-uniform float roll_over;
-varying float run;
-void vertex() {
-	run = VERTEX.z;
-}
-uniform vec3 deep : source_color = vec3(0.07, 0.31, 0.35);
-uniform vec3 crest : source_color = vec3(0.82, 0.94, 0.90);
-void fragment() {
-	float s = UV.y;
-	float x = (UV.x - 0.5) * breadth;
-	float t = TIME * motion;
-	float h = s - t * 16.0;
-	float w = sin(x * 1.35 + sin(h * 0.15 - t) * 0.45);
-	float runnel = sin(x * 3.1 + w + 0.55 * sin(h * 0.31));
-	float ripple = sin(x * 0.65 + h * 0.54 + 1.65 * runnel);
-	float cap = sin(h * 1.55 + runnel + w * 2.0);
-	float lip = smoothstep(0.38, 0.50, abs(UV.x - 0.5));
-	float froth = smoothstep(1.22, 1.58, ripple * 0.80 + cap * 0.4 + runnel * 0.6 + w * 0.4 + lip);
-	float white = sin(x * 7.2 + h * 1.15 + runnel * 2.3) * sin(h * 3.2 - 3.0 * w);
-	float glint = smoothstep(0.84, 0.99, runnel) * smoothstep(-0.1, 0.6, white + ripple * 0.48);
-	froth = smoothstep(0.30, 0.85, froth + white * 0.41);
-	vec3 water = mix(deep, vec3(0.12, 0.47, 0.48), 0.45 + w * 0.25 + ripple * 0.20);
-	ALBEDO = mix(water, crest, min(1.0, froth + glint * 0.54 + lip * 0.24));
-	float flow = 1.0 - smoothstep(front - 5.0, front + 1.0, abs(s) + 2.0 * w + runnel);
-	// The race fans out into the reservoir. Leave a broken ribbon of foam.
-	float pool = smoothstep(roll_over, roll_over + 30.0, run);
-	float body = mix(0.61, 0.08, pool);
-	ALPHA = flow * (body + froth * 0.32) * chase_coverage(VERTEX, VIEW_MATRIX);
-}"""
-	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion or FlashGuard.on else 1.0)
-	return mat
 
 
 # Beyond the crown only the timber deck is visible. Reuse the Flume's

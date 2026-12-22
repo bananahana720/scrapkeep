@@ -98,9 +98,9 @@ func _mount_reading(t) -> void:
 	warden.mounting = "dam_face"
 	t.eq("the dam's mounting names the dam", driver.plate_reading(warden), {"mount": "dam_face"})
 	var foot := Vector3(10.0, 0.0, -66.0)
-	t.eq("before first count", driver.plate_targets(warden), [{"at": foot, "what": "sheet_soon"}])
+	t.eq("before first count", driver.foot(warden), foot)
 	driver.count.lose_chunk()
-	t.eq("next gate is on the player's left", driver.plate_targets(warden), [{"at": foot + Vector3.RIGHT * 22.0, "what": "sheet_soon"}])
+	t.eq("next gate is on the player's left", driver.foot(warden), foot + Vector3.RIGHT * 22.0)
 	driver = WardenReactor.new()
 	warden.mounting = "flume"
 	t.eq("the flume's mounting names the flume", driver.plate_reading(warden), {"mount": "flume"})
