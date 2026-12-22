@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
@@ -20,9 +20,13 @@ import { lintNames, sketchSources } from "./source-names.mjs";
 import { lintShaderText } from "./shader-text.mjs";
 import { lintSignalRed } from "./signal-red.mjs";
 import { lintOldLook } from "./old-look.mjs";
+import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
+const REAL_SIZES = JSON.parse(
+  readFileSync(path.join(root, "scripts", "prop-real-sizes.json"), "utf8"),
+).kinds;
 const NAMES_DATA_FILE = path.join(root, "scripts", "sketch-lint-names.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
@@ -40,6 +44,7 @@ const COUNT_BASELINED_RULES = [
   "L45",
   "L46",
   "L47",
+  "L48",
 ];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
@@ -2430,6 +2435,15 @@ function sources(directory, extensions) {
     }));
 }
 
+function parkFiles(directory) {
+  const folder = path.join(directory, PARK_FOLDER);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.startsWith("park_") && name.endsWith(".json"))
+    .sort()
+    .map((name) => `${PARK_FOLDER}/${name}`);
+}
+
 export function lintSketch(sketch) {
   const directory = path.join(root, "sketches", sketch);
   const relative = `sketches/${sketch}`;
@@ -2511,13 +2525,14 @@ export function lintSketch(sketch) {
     findings.push(...lintL21(directory, relative));
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
     const godotFiles = sketchSources(directory);
-    for (const { rule, rel, line, message } of [
+    for (const { rule, rel, line, message, unconditional } of [
       ...lintNames(godotFiles, read),
       ...lintShaderText(godotFiles, read),
       ...lintSignalRed(godotFiles, read),
       ...lintOldLook(godotFiles, read),
+      ...lintPropSizes(parkFiles(directory), read, REAL_SIZES),
     ])
-      findings.push(finding(rule, `${relative}/${rel}`, line, message));
+      findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }
