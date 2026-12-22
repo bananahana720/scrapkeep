@@ -175,7 +175,8 @@ func _meet_cart(here: Vector3, velocity: Vector3, speed: float) -> void:
 	var closing := -(_flat(velocity) - cart_way * speed).dot(off.normalized())
 	if closing <= 0.0 or gap.length() > Tuning.RADIUS + 0.15 + closing * 0.03:
 		return
-	if closing >= row.tips_at:
+	# The ball's own run tips it. Whoever stands in its way is only pushed aside.
+	if -_flat(velocity).dot(off.normalized()) >= row.tips_at:
 		_tip(velocity, closing)
 	elif _rest <= 0.0:
 		_rest = row.shove.rest_s

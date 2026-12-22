@@ -59,8 +59,8 @@ const STOKERS := {
 	"fire": {"across": 5.0, "tall": 3.0, "burns_s": 6.0},
 	# The coals of a cart that was hit, along the way the ball went, in pieces so that they lie on a slope.
 	"hearth": {"across": 5.0, "long": 24.0, "pieces": 4, "tall": 3.0, "burns_s": 9.0, "from_m": 3.0},
+	# So fast the ball itself has to run into the cart. Slower than that the cart moves you aside.
 	"tips_at": 6.0,
-	# Slower than that the cart moves you aside.
 	"shove": {"side": 9.0, "up": 2.5, "over_s": 0.12, "rest_s": 0.5},
 	"down_s": 1.7,
 	"up_s": 0.6,
