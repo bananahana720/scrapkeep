@@ -3401,18 +3401,18 @@ var rev_hums := {}
 
 func rev_start(id: int, at: Vector3, seconds: float) -> void:
 	var pitch := clampf(REV_SECONDS / maxf(seconds, 0.3), 0.7, 1.8)
-	if play_at("threat_lane", at, 0.0, pitch, "SFX", REV_SOUND):
-		var voices: Array = _voices.get(REV_SOUND, [])
-		rev_hums[id] = voices.back() if not voices.is_empty() else -1
+	if not play_at("threat_lane", at, 0.0, pitch, "SFX", REV_SOUND):
+		return
+	var voices: Array = _voices.get(REV_SOUND, [])
+	rev_hums[id] = _last_spatial_handle.duplicate() if not _last_spatial_handle.is_empty() \
+		else (voices.back() if not voices.is_empty() else -1)
 
 
 func rev_stop(id: int) -> void:
 	if not rev_hums.has(id):
 		return
-	var voice: int = rev_hums[id]
+	_stop_held_voice(rev_hums[id])
 	rev_hums.erase(id)
-	if voice >= 0 and _sfx != null and _sfx.is_stream_playing(voice):
-		_sfx.stop_stream(voice)
 	_log_cue(["threat_lane", REV_SOUND, "stop", engine.clock, 1.0])
 
 
@@ -3431,8 +3431,13 @@ func _release_threat(node: Node, kind: String) -> void:
 func _end_hum(node_id: int) -> void:
 	if not lane_hums.has(node_id):
 		return
-	var entry: Variant = lane_hums[node_id]
+	_stop_held_voice(lane_hums[node_id])
 	lane_hums.erase(node_id)
+	_log_cue(["threat_lane", EventKinds.THREAT_ROWS["threat_lane"]["sound"], "stop", engine.clock, 1.0])
+
+
+# A voice is held as its pool slot's handle, or as a stream id on the flat player.
+func _stop_held_voice(entry: Variant) -> void:
 	if entry is Dictionary:
 		var idx := int(entry.get("slot", -1))
 		if idx >= 0 and idx < _spatial_slots.size():
@@ -3445,7 +3450,6 @@ func _end_hum(node_id: int) -> void:
 				_spatial_roomed.erase(idx)
 	elif entry is int and int(entry) >= 0 and _sfx != null and _sfx.is_stream_playing(int(entry)):
 		_sfx.stop_stream(int(entry))
-	_log_cue(["threat_lane", EventKinds.THREAT_ROWS["threat_lane"]["sound"], "stop", engine.clock, 1.0])
 
 
 func _threat_distance_db(node: Node) -> float:
