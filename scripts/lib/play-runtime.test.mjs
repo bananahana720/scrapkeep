@@ -20,9 +20,10 @@ test("two sessions share compiled shaders, and a copied save leaves them behind"
       readFileSync(path.join(userDir(second), "shader_cache", "a.cache"), "utf8"),
       "compiled",
     );
-    assert.equal(env.__GL_SHADER_DISK_CACHE_PATH, path.join(store, "driver-16g"));
+    const given = new Map(Object.entries(env));
+    assert.equal(given.get("__GL_SHADER_DISK_CACHE_PATH"), path.join(store, "driver-16g"));
     assert.equal(
-      env.__GL_SHADER_DISK_CACHE_SIZE,
+      given.get("__GL_SHADER_DISK_CACHE_SIZE"),
       String(16 * 1024 ** 3),
       "the folder is named after its limit",
     );
