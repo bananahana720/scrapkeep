@@ -9,6 +9,7 @@ const T := preload("res://tests/support/t.gd")
 const MAGNET := Vector3(0, 5, 0)
 const THROAT := Vector3(14, 7, 0)
 const AWAY := Vector3(0, 1, -10)
+# PLANT --plant-rigid-hook -> [90 Hz a minute pinned behind a ramp cannot wind up the grapple spring]
 # PLANT --plant-short-ram -> [90 Hz a ram at first surface contact releases the handle]
 var _t := T.new("brindle_load_test")
 
@@ -19,6 +20,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for hz in [60, 90, 120]:
+		_snag(hz)
 		_fling(hz, true)
 		_fling(hz, false)
 	var works := Works.new()
@@ -98,4 +100,38 @@ func _fling(hz: int, hooked: bool) -> void:
 		contacts == 1 and absf(arrival - expected) < dt * 1.1 and bundle.global_position.is_equal_approx(THROAT)
 		and bundle.stolen == 37 and bundle.collision_layer == 0, str([arrival, contacts]))
 	bundle.free()
+	events.free()
+
+
+# Keep the ball against the ramp face while the magnet crosses it
+# repeatedly. The real grapple stays attached and its winch stays put.
+func _snag(hz: int) -> void:
+	var events := Events.new()
+	root.add_child(events)
+	var cargo := Load.new()
+	root.add_child(cargo)
+	cargo.build(events)
+	var kit := Kit.new()
+	var dt := 1.0 / hz
+	cargo.lift(AWAY, 37)
+	for i in hz:
+		cargo.step(dt, MAGNET, THROAT, AWAY, Vector3.ZERO, kit)
+	var stuck := cargo.global_position + Vector3.BACK * 6.0
+	Augments.attach(kit, stuck, cargo.global_position, Vector3.ZERO, cargo)
+	var rope: float = kit.rope
+	var peak := 0.0
+	var recovery := INF
+	for i in hz * 60:
+		var sweep := 0.5 - 0.5 * cos(TAU * i / (hz * 10.0))
+		var head := MAGNET + Vector3.FORWARD * sweep * 12.0
+		cargo.step(dt, head, THROAT, stuck, Vector3.ZERO, kit)
+		if hz == 90 and T.plant_active("--plant-rigid-hook"):
+			cargo.global_position = head
+		peak = maxf(peak, stuck.distance_to(cargo.global_position) - rope)
+		if i % (hz * 10) == hz * 10 - 1:
+			recovery = head.distance_to(cargo.global_position)
+	_t.check("%d Hz a minute pinned behind a ramp cannot wind up the grapple spring" % hz,
+		kit.hooked and cargo.hooked and kit.rope == rope and peak < 0.31 and recovery < 4.0,
+		"peak extension %.3f m, cable after recovery %.2f m" % [peak, recovery])
+	cargo.free()
 	events.free()

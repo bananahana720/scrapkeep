@@ -8,6 +8,7 @@ const HANDLE_RADIUS := 2.05
 const RAM_REACH := HANDLE_RADIUS + Tuning.RADIUS
 const SURGE := 0.75
 const SWING := 3.4
+const CLUTCH_TRAVEL := 0.3
 const FLIGHT := 1.05
 enum { EMPTY, LIFT, HANG, FLUNG, SPENT }
 
@@ -23,6 +24,7 @@ var _turn := 0.0
 var _start := Vector3.ZERO
 var _duration := FLIGHT
 var _bearing := Vector3.ZERO
+var _slack := Vector3.ZERO
 var _lash: MeshInstance3D
 var _bundle: Node3D
 
@@ -121,6 +123,7 @@ func lift(ball: Vector3, amount: int) -> void:
 	stolen += amount
 	_start = ball
 	_bearing = Vector3.ZERO
+	_slack = Vector3.ZERO
 	_swing = 0.0
 	_turn = 0.0
 	_state = LIFT
@@ -150,6 +153,17 @@ func step(dt: float, magnet: Vector3, mouth: Vector3, ball: Vector3, velocity: V
 		_swing += _turn * dt
 		var angle := clampf(_swing + 0.24 * sin(1.7 * _time), -1.0, 1.0)
 		var hang := magnet + (across * sin(angle) + Vector3.DOWN * cos(angle)) * SWING
+		# The ramp can trap the ball while the crane crosses to the far
+		# side. Let the winch pay out cable under tension, then wind it
+		# back at walking speed. A rigid hook stores the whole crossing
+		# in the grapple spring and launches the ball off the ramp.
+		_slack = _slack.move_toward(Vector3.ZERO, 3.0 * dt)
+		if attached:
+			var line := hang + _slack - ball
+			var stretch: float = line.length() - kit.rope - CLUTCH_TRAVEL
+			if stretch > 0.0:
+				_slack -= line.normalized() * stretch
+		hang += _slack
 		var f := smoothstep(0.0, SURGE, _time)
 		global_position = _start.lerp(hang, f) + Vector3.UP * 6.0 * f * (1.0 - f)
 		_bundle.scale = Vector3.ONE * lerpf(0.18, 1.0, f)
