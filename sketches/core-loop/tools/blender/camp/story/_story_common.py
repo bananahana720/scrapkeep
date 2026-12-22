@@ -276,11 +276,10 @@ class Builder:
         """Flat +Z-facing textured quad with clean [0..1] UV map."""
         m = self._mtx(center_g, rot_g, (1.0, 1.0, 1.0))
         hw, hh = width * 0.5, height * 0.5
-        # Local Godot XY -> Blender XZ
-        v0 = self.bm.verts.new(m @ g(-hw, -hh, 0.0))
-        v1 = self.bm.verts.new(m @ g(+hw, -hh, 0.0))
-        v2 = self.bm.verts.new(m @ g(+hw, +hh, 0.0))
-        v3 = self.bm.verts.new(m @ g(-hw, +hh, 0.0))
+        v0 = self.bm.verts.new(m @ Vector((-hw, -hh, 0.0)))
+        v1 = self.bm.verts.new(m @ Vector((+hw, -hh, 0.0)))
+        v2 = self.bm.verts.new(m @ Vector((+hw, +hh, 0.0)))
+        v3 = self.bm.verts.new(m @ Vector((-hw, +hh, 0.0)))
         fc = self.bm.faces.new((v0, v1, v2, v3))
         for lp, uv in zip(fc.loops, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
             lp[self.uv].uv = uv
