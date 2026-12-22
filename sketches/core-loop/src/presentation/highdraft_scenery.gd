@@ -1439,6 +1439,18 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 		state.secret_lamp_mat = lmat
 
 
+static func _shelter_panel(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
+	var panel := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	panel.mesh = mesh
+	panel.position = at
+	panel.material_override = mat
+	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(panel)
+	return panel
+
+
 # Secret 3: Storm Shelter — 4x5 m bolted shelter frame + wind-banging door + warm interior lamp.
 static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	var room: Dictionary = Secrets.STAGE_ROOMS.highdraft_storm_bunker
@@ -1457,46 +1469,36 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 	frame_mat.albedo_color = Color(0.24, 0.27, 0.28)
 	frame_mat.roughness = 0.72
 	frame_mat.metallic = 0.45
-	# Back box / shelter recess (4 m wide x 5 m tall).
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	body.mesh = bm
-	body.position = Vector3(0.0, size.y * 0.5, -size.z * 0.5)
-	body.material_override = frame_mat
-	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(body)
-	# Warm glowing amber doorway revealed every time the wind bangs the door open.
-	var glow := MeshInstance3D.new()
-	var gm := BoxMesh.new()
-	gm.size = Vector3(3.6, 4.6, 0.2)
-	glow.mesh = gm
-	glow.position = Vector3(0.0, 2.35, 0.02)
+	_shelter_panel(holder, size, Vector3(0.0, size.y * 0.5, -size.z * 0.5), frame_mat)
 	var gmat := StandardMaterial3D.new()
 	gmat.albedo_color = Color(1.0, 0.72, 0.32)
 	gmat.emission_enabled = true
 	gmat.emission = Color(1.0, 0.68, 0.22)
 	FlashGuard.set_emission(gmat, 1.0, 3.2)
 	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.material_override = gmat
-	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(glow)
+	_shelter_panel(holder, Vector3(3.6, 4.6, 0.2), Vector3(0.0, 2.35, 0.02), gmat)
 	# Hinged door pivoting along the left jamb.
 	var hinge := Node3D.new()
 	hinge.name = "ShelterDoorHinge"
 	hinge.position = Vector3(-1.95, 0.0, 0.14)
 	holder.add_child(hinge)
-	var door := MeshInstance3D.new()
-	var dm := BoxMesh.new()
-	dm.size = Vector3(3.9, 4.9, 0.28)
-	door.mesh = dm
-	door.position = Vector3(1.95, 2.45, 0.0)
 	var dmat := StandardMaterial3D.new()
 	dmat.albedo_color = Color(0.56, 0.34, 0.20)
 	dmat.roughness = 0.78
-	door.material_override = dmat
-	door.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hinge.add_child(door)
+	var door := _shelter_panel(hinge, Vector3(3.9, 4.9, 0.28), Vector3(1.95, 2.45, 0.0), dmat)
+	# Keep a sliver of the warm interior visible when the wind shuts the door.
+	_shelter_panel(door, Vector3(2.45, 1.04, 0.18), Vector3(0, 1.26, 0.18), frame_mat)
+	_shelter_panel(door, Vector3(2.1, 0.72, 0.08), Vector3(0, 1.26, 0.29), gmat)
+	for x in [-0.36, 0.36]:
+		_shelter_panel(door, Vector3(0.1, 0.78, 0.12), Vector3(x, 1.26, 0.35), frame_mat)
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color("e9a750")
+	brass.roughness = 0.55
+	for y in [-1.49, 1.49]:
+		_shelter_panel(door, Vector3(0.33, 0.68, 0.35), Vector3(-1.94, y, 0.17), brass)
+		_shelter_panel(door, Vector3(0.93, 0.26, 0.14), Vector3(-1.39, y, 0.18), frame_mat)
+	_shelter_panel(door, Vector3(0.42, 1.0, 0.16), Vector3(1.42, -0.22, 0.18), frame_mat)
+	_shelter_panel(door, Vector3(1.0, 0.18, 0.23), Vector3(1.09, -0.1, 0.34), brass)
 	ClearViewProps.mark(holder)
 	# Soft spatial clank sound when door bangs shut (reuse SfxBank synthesized stream).
 	var stream: AudioStreamWAV = SfxBank.stream("dock_click")
