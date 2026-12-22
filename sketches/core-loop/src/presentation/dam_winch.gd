@@ -34,6 +34,10 @@ const BEAM := 2.2
 # The wreck comes down this far to the side of the ball, a little ahead of it, and lies there until the river takes it.
 const FALL_SIDE := 15.0
 const FALL_AHEAD := 9.0
+# The gates stand nineteen metres behind its home. The drum lies clear of them.
+const FALL_LAST := 6.0
+# Nearer than this it would fill a third of the picture.
+const WRECK_NEAR := 9.0
 const FALL_SECONDS := 0.9
 const LIES := preload("res://src/world/park/dam_ride.gd").STILL
 
@@ -427,26 +431,37 @@ func burst(at: Vector3) -> void:
 		_splash(at + Vector3.RIGHT * 4.0 * side, side)
 
 
-# The last blow tears the drum off the face. It lands beside the ball, never between the ball and its camera,
-# and its lamps go out one after the other. What is left of the machine goes when the river breaks through.
-func release(root: Node3D, ball: Vector3) -> void:
+# The last blow tears the drum off the face. It comes down beside the ball wherever the ball rolls meanwhile,
+# and its lamps go out one after the other. What is left of the machine goes when the river breaks through,
+# or with the park if the player leaves before.
+func release(root: Node3D, player, events) -> void:
+	events.stage_entered.connect(queue_free.unbind(2))
+	events.stage_content_cleared.connect(queue_free.unbind(1))
+	events.run_ended.connect(queue_free.unbind(1))
+	events.flow_changed.connect(_on_flow_changed)
 	reparent(root, true)
-	for sheet in _chutes:
-		sheet.visible = false
-	_ground.visible = false
-	_rack.visible = false
-	for cable in _cables:
-		cable.visible = false
+	for gone: Node3D in _chutes + _cables + [_ground, _rack]:
+		gone.visible = false
+	# Whoever rolls up to the wreck looks through it.
+	for piece: MeshInstance3D in _core.find_children("*", "MeshInstance3D", true, false):
+		piece.visibility_range_begin = WRECK_NEAR
+		piece.visibility_range_begin_margin = 1.0
+		piece.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	_play("boiler_burst", _core.global_position, 0.6)
 	Fx.burst(self, "brass_spark", _core.global_position, 24, Color("ffc078"), Vector3.UP, true)
 	_heads.reparent(_core, true)
 	var from := _core.position
-	var side := signf(from.x - to_local(ball).x)
-	var rest := Vector3(to_local(ball).x + (side if side != 0.0 else 1.0) * FALL_SIDE, 0.0, minf(to_local(ball).z + FALL_AHEAD, 6.0))
-	rest.y = _floor_under(to_global(rest)) + 3.2
+	var ball := to_local(player.shown_position())
+	var side := signf(from.x - ball.x) if absf(ball.x) < FALL_SIDE else -signf(ball.x)
+	if side == 0.0:
+		side = 1.0
 	var fall := create_tween()
 	fall.tween_method(func(u: float):
-		_core.position = Vector3(lerpf(from.x, rest.x, u), lerpf(from.y, rest.y, u * u) + 5.0 * u * (1.0 - u), lerpf(from.z, rest.z, u))
+		if is_instance_valid(player):
+			ball = to_local(player.shown_position())
+		var rest := Vector3(ball.x + side * FALL_SIDE, 0.0, minf(ball.z + FALL_AHEAD, FALL_LAST))
+		rest.y = _floor_under(to_global(rest)) + 3.2
+		_core.position = Vector3(lerpf(from.x, rest.x, sqrt(u)), lerpf(from.y, rest.y, u * u) + 5.0 * u * (1.0 - u), lerpf(from.z, rest.z, u))
 		_core.rotation = Vector3(-0.9 * u, _core.rotation.y, -side * 1.9 * u), 0.0, 1.0, FALL_SECONDS)
 	fall.tween_callback(func():
 		_play("destructible_timber", _core.global_position, 0.6)
@@ -458,10 +473,19 @@ func release(root: Node3D, ball: Vector3) -> void:
 		dark.tween_callback(_put_out.bind([_shells[i]], _cones[i]))
 		dark.tween_interval(0.35)
 	dark.tween_callback(_put_out.bind(_eyes, null))
-	var gone := create_tween()
-	gone.tween_interval(LIES)
-	gone.tween_property(self, "position:y", position.y - 40.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	gone.tween_callback(queue_free)
+	var swept := create_tween()
+	swept.tween_interval(LIES)
+	swept.tween_property(self, "position:y", position.y - 40.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	swept.tween_callback(queue_free)
+
+
+func wreck_at() -> Vector3:
+	return _core.global_position
+
+
+func _on_flow_changed(state: String) -> void:
+	if state == "title":
+		queue_free()
 
 
 func _put_out(panes: Array, cone) -> void:

@@ -77,6 +77,12 @@ func approach(distance: float, across: float, velocity: Vector3) -> void:
 	time = clampf(COUNT + 1.0 - eta, maxf(0.01, time), COUNT)
 
 
+# Nobody is looking: the lamps an approaching ball had started go out again.
+func rest() -> void:
+	time = 0.0
+	from_x = travel()
+
+
 func advance(dt: float, across: float) -> void:
 	idle += dt
 	time += dt

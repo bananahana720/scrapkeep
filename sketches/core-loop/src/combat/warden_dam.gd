@@ -80,6 +80,10 @@ func bind_winch(view) -> void:
 func in_sight_of(w, ball: Vector3) -> bool:
 	if absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
 		return false
+	return _in_picture(w)
+
+
+static func _in_picture(w) -> bool:
 	var camera: Camera3D = w.get_viewport().get_camera_3d()
 	return camera == null or camera.is_position_in_frustum(w.family_point_at())
 
@@ -127,8 +131,14 @@ func step(w, delta: float) -> void:
 	var v: Vector3 = player.body().linear_velocity
 	var pouring := sheet_live()
 	var before := count.lamps()
-	count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
-	if not ctx.flow.engaged() or w.hp <= 0.0:
+	var asleep: bool = not ctx.flow.engaged()
+	if not asleep or _in_picture(w):
+		count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
+	else:
+		count.rest()
+	if asleep and w.hp > 0.0 and ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:
+		w.fleet.combat.strike(w, "ram", v.length() * player.heft(), w.family_point())
+	if asleep or w.hp <= 0.0:
 		if _view != null:
 			_view.pose(w, self)
 			if count.lamps() < before:
@@ -244,7 +254,7 @@ func on_chunk_lost(w, left: int) -> void:
 	if left == 0:
 		_clear_yard(w)
 		if _view != null:
-			_view.release(w.world_root, w.fleet.ctx.player.shown_position())
+			_view.release(w.world_root, w.fleet.ctx.player, w.fleet.events())
 		return
 	_recoil = 1.0
 	count.lose_chunk()
