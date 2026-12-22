@@ -21,9 +21,10 @@ extends SceneTree
 
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
+const ParkSpill := preload("res://tools/support/park_spill.gd")
 
 const BAKE_SCHEMA := "scrapkeep-park-bake/1"
-const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd"]
+const TOOL_FILES := ["res://tools/park_bake.gd", "res://src/world/park/park_stamps.gd", "res://tools/support/park_spill.gd"]
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 
@@ -95,6 +96,7 @@ static func bake(park_path: String, out_dir: String) -> Dictionary:
 		var box := Stamps.bounds(f)
 		_stamp_ground(ground, f, box)
 		_stamp_apron(apron, f, box)
+	ParkSpill.lay(ground, park.get("spill_rows", []))
 	if APRON_RIMS.has(String(park["map"])):
 		_rim_apron(apron, ground, APRON_RIMS[String(park["map"])])
 

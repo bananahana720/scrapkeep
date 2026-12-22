@@ -131,6 +131,7 @@ const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
 const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
+const SPILL_FIELDS := {"id": "s", "at": "v2", "up_deg": "n", "wall_m": "n", "notch_m": "n", "wide_m": "n", "cone_m": "n"}
 const SUNK_FIELDS := {"id": "s", "rect": "a", "drop_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
@@ -273,6 +274,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
 			_wear_row(out, id, lanes[id])
+	if park.has("spill_rows"):
+		_rows(out, park, "spill_rows", SPILL_FIELDS)
 	if park.has("sunk_rows"):
 		var sunk := _rows(out, park, "sunk_rows", SUNK_FIELDS)
 		for id in sunk:

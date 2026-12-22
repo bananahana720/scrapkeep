@@ -378,6 +378,19 @@ func stand_at(at_x: float, at_z: float) -> void:
 	dip = -RockBeds.dip(x, z)
 
 
+# Whether a wall or its hem is in this cell of the ground, or in one of the cells around it for 2 rings.
+func is_near_wall(rings: int) -> bool:
+	if beside_wall or rings < 2:
+		return beside_wall
+	var i := int(clampf((x + HALF) / STEP, 1.0, SIDE - 3.001))
+	var j := int(clampf((z + HALF) / STEP, 1.0, SIDE - 3.001))
+	for dj in range(-1, 3):
+		for di in range(-1, 3):
+			if _hem[(j + dj) * SIDE + i + di] > 0:
+				return true
+	return false
+
+
 # How far the drawn rock may leave the solid ground at this height.
 func reach_at(y: float) -> float:
 	var loose := smoothstep(TIGHT_TOP_M, LOOSE_TOP_M, y - floor_y)
