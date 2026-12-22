@@ -703,7 +703,7 @@ static func _seeded_shake_rng() -> RandomNumberGenerator:
 # Final picture pass, after shake and any boss dolly. Only the presentation
 # with foreground cutaways can pull back through an obstruction. Leave the
 # spring arms (including the shot origin) and both aim bases alone.
-func frame_pod() -> void:
+func frame_pod(floor_at := Callable()) -> void:
 	if target == null or cam == null or not cam.current:
 		return
 	var ball: Vector3 = target.shown_position()
@@ -722,7 +722,14 @@ func frame_pod() -> void:
 	var space := get_world_3d().direct_space_state
 	_query.motion = Vector3.ZERO
 	_query.transform = Transform3D(Basis.IDENTITY, desired)
-	if space.intersect_shape(_query, 1).is_empty():
+	var clear := space.intersect_shape(_query, 1).is_empty()
+	var buried := floor_at.is_valid() and desired.y < float(floor_at.call(desired.x, desired.z))
+	if floor_at.is_valid() and (not clear or buried):
+		var exit := _cliff_exit(ball, desired, half, floor_at, buried)
+		if exit.is_finite():
+			cam.global_position = exit
+			return
+	if clear:
 		return
 	# A sphere cast ignores initial overlaps. Check the destination itself,
 	# including a moving hull arriving between physics and presentation.
@@ -739,3 +746,49 @@ func frame_pod() -> void:
 				return
 	# In a completely enclosed space, retain the arm's last resolved position.
 	cam.global_position = rest
+
+
+# A height map is a skin. The spring sphere can be wholly behind it and
+# report no overlap. Work in camera space so every point between a safe
+# corner and the requested picture still fits the pod at the same bearing.
+func _cliff_exit(ball: Vector3, desired: Vector3, half: float, floor_at: Callable, buried: bool) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var axes := cam.global_basis
+	# The sphere touches a grazing wall before the centre ray does.
+	var hit := {} if buried else space.get_rest_info(_query)
+	if hit.is_empty():
+		_floor_ray.from = ball
+		_floor_ray.to = desired
+		hit = space.intersect_ray(_floor_ray)
+	var normal: Vector3 = hit.get("normal", Vector3.UP)
+	var face: Vector3 = hit.get("point", hit.get("position", desired))
+	if not buried and face.y > float(floor_at.call(face.x, face.z)) + CAM_FLOOR_CLEARANCE:
+		return Vector3.INF  # Leave non-terrain solids to the regular overlap probes.
+	var side := 1.0 if normal.dot(axes.x) >= 0.0 else -1.0
+	var back := axes.z / half
+	var high := back + axes.y * 0.62
+	var across := axes.x * (0.85 * side)
+	var near := ball + high * 3.5
+	var edge := near + across * 3.5
+	# On a plane the uphill corner furthest in the direction of the
+	# normal is the last viable point. Check the other side of bends
+	# and the far lip too, since a spur can be thinner than this box.
+	for point: Vector3 in [edge, near, near - across * 3.5, near + across * 1.75, near - across * 1.75,
+			ball + (high + across) * 4.6, ball + (high - across) * 4.6, ball + high * 4.6]:
+		if point.y < float(floor_at.call(point.x, point.z)) + CAM_FLOOR_CLEARANCE:
+			continue
+		_query.transform.origin = point
+		if not space.intersect_shape(_query, 1).is_empty():
+			continue
+		# Walk back from the free point until the probe touches the
+		# actual face. This spends only the framing room the wall needs.
+		_query.motion = desired - point
+		var fraction := space.cast_motion(_query)[0]
+		_query.motion = Vector3.ZERO
+		var stop := point.lerp(desired, fraction)
+		return stop if stop.y >= float(floor_at.call(stop.x, stop.z)) else point
+	# Straight out from a sheer wall there may be no viable picture.
+	# Ease across the blocked arc instead of snapping between shoulders.
+	var clearance := normal.dot(edge - face)
+	var lean := smoothstep(-1.8, PROBE_RADIUS, clearance) * smoothstep(0.0, 0.32, absf(normal.dot(axes.x)))
+	return (ball + (back + axes.y * 0.25) * 4.6).lerp(edge, lean)
