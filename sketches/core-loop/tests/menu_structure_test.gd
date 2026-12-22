@@ -17,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 # A planted heading must fail the heading check, so a zero from the scan is not a blind scan.
 
 const PAUSE_COLUMN := ["resume", "restart", "notes", "radio", "settings", "quit"]
-const FEEL_ROWS := ["music", "effects", "shake", "hitstop", "punch", "ceremony"]
+const FEEL_ROWS := ["shake", "hitstop", "punch", "ceremony"]
 const HEADINGS := ["SETTINGS", "Choose your pilot", "HOW TO PLAY", "ACHIEVEMENTS", "CAMP"]
 # The camp-walk path sets screens._walking directly (the 3D camp is not built here), as camp_hub_test's
 # feature page does, then opens a page through the real open_walk_page and toggle_achievements.
@@ -174,16 +174,16 @@ func _run() -> void:
 	_t.eq("the pause column is exactly six entries, in order", visible_ids, PAUSE_COLUMN)
 	_t.eq("the pause column's start-over row reads New run", menu.row("restart").text, "New run")
 	_t.check("no volume row stays in the pause column", not menu._order.has("music") and not menu._order.has("effects"))
-	_t.check("the Feel tab is the fourth settings page", SettingsPages.PAGES.size() == 4 and SettingsPages.PAGES.back() == "feel"
-		and SettingsPages.PAGE_WORDS.get("feel") == "Feel")
+	_t.check("the Sound tab is the fourth settings page and Feel the fifth", SettingsPages.PAGES.size() == 5 and SettingsPages.PAGES[3] == "sound" and SettingsPages.PAGES.back() == "feel"
+		and SettingsPages.PAGE_WORDS.get("sound") == "Sound" and SettingsPages.PAGE_WORDS.get("feel") == "Feel")
 	var hosts := {"pause": menu.settings_page(), "title": screens._settings}
 	for host in hosts:
 		var pages = hosts[host]
 		for id in FEEL_ROWS:
 			_t.check("%s's settings hold the %s row" % [host, id], pages.row(id) != null)
-		pages.show_page(3)
-		_t.eq("%s's Feel tab walks the five rows then Back" % host, pages.page_ids(), FEEL_ROWS + ["back"])
-		_t.eq("%s's ceremonies row is worded Find cards" % host, pages.row("ceremony").text.begins_with("Find cards"), true)
+		pages.show_page(4)
+		_t.eq("%s's Feel tab walks the four rows then Back" % host, pages.page_ids(), FEEL_ROWS + ["back"])
+		_t.eq("%s's ceremonies row is worded Reward cards" % host, pages.row("ceremony").text.begins_with("Reward cards"), true)
 	# Music from the title's Settings changes the stored value the pause menu used to change.
 	var title_pages = screens._settings
 	screens._on_flow_changed("title")
@@ -203,7 +203,7 @@ func _run() -> void:
 		if text == "Jump":
 			jump_name += 1
 	_t.eq("the Controls tab names Jump once", jump_name, 1)
-	_t.check("the pick rows read Pick 1, not Slot 1", _holds(title_pages, "Pick 1") and not _holds(title_pages, "Slot 1"))
+	_t.check("the pick rows read Slot 1, not Pick 1", _holds(title_pages, "Slot 1") and not _holds(title_pages, "Pick 1"))
 	title_pages.show_page(0)
 	_t.check("Display wording: Less motion, Fewer flashes, lower-case quality",
 		_holds(title_pages, "Less motion") and _holds(title_pages, "Fewer flashes") and title_pages.read("quality")["value"] == "high"

@@ -584,7 +584,7 @@ func _build_trail() -> void:
 		_focus_ring.append(btn)
 	var who := "Patch" if _patch_revealed() else "Unsigned"
 	_discovery(logged, visible_nodes.size())
-	_summary_label.text = "%s trail   %d of %d nodes logged" % [who, logged, visible_nodes.size()]
+	_summary_label.text = "%s trail   %d of %d nodes logged" % [who, logged, visible_nodes.size()] if not visible_nodes.is_empty() else "%s trail   No leads logged yet" % who
 	if visible_nodes.is_empty():
 		detail.text = "No unsigned signals logged yet. Watch for rogue machines on the line."
 	else:

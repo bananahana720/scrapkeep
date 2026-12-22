@@ -1334,166 +1334,6 @@
  },
  "spots": [
   {
-   "id": "s001_mid_cart_horn",
-   "template": "mid_cart_horn",
-   "at": [
-    -620.0,
-    -770.0
-   ],
-   "yaw_deg": 165.3,
-   "near": "lava_channel_1: cart and fallen horn at the bank"
-  },
-  {
-   "id": "s002_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -589.8,
-    -598.08
-   ],
-   "yaw_deg": -55.5,
-   "near": "cinder_cone: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
-   "id": "s003_mid_tailings_cart",
-   "template": "mid_tailings_cart",
-   "at": [
-    -640.0,
-    -650.0
-   ],
-   "yaw_deg": -40.6,
-   "near": "cinder_cone: carts of tailings left"
-  },
-  {
-   "id": "s004_mid_cart_stub",
-   "template": "mid_cart_stub",
-   "at": [
-    -560.0,
-    -750.0
-   ],
-   "yaw_deg": 137.2,
-   "near": "lava_channel_2: ore cart and a stub at the bank"
-  },
-  {
-   "id": "s005_low_gear",
-   "template": "low_gear",
-   "at": [
-    -593.6,
-    -631.9
-   ],
-   "yaw_deg": -55.5,
-   "near": "lava_channel_4: dropped gear in the dust"
-  },
-  {
-   "id": "s006_mid_rimstone_pool",
-   "template": "mid_rimstone_pool",
-   "at": [
-    -560.0,
-    -710.0
-   ],
-   "yaw_deg": 128.9,
-   "near": "lava_channel_3: rimstone lips at the seep"
-  },
-  {
-   "id": "s007_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    -541.6,
-    -666.9
-   ],
-   "yaw_deg": 120.3,
-   "near": "lava_channel_4: ferns in the cracks"
-  },
-  {
-   "id": "s009_mid_tailings_cart",
-   "template": "mid_tailings_cart",
-   "at": [
-    -604.04,
-    -628.57
-   ],
-   "yaw_deg": 129.0,
-   "near": "lava_channel_4: carts of tailings left"
-  },
-  {
-   "id": "s010_mid_column_field",
-   "template": "mid_column_field",
-   "at": [
-    -530.0,
-    -660.0
-   ],
-   "yaw_deg": 124.5,
-   "near": "lava_channel_4: basalt stubs, lichen caps"
-  },
-  {
-   "id": "s012_mid_skylight_garden",
-   "template": "mid_skylight_garden",
-   "at": [
-    -570.0,
-    -560.0
-   ],
-   "yaw_deg": -44.6,
-   "near": "lava_channel_5: ferns under the skylight"
-  },
-  {
-   "id": "s014_low_stones",
-   "template": "low_stones",
-   "at": [
-    -487.2,
-    -538.2
-   ],
-   "yaw_deg": -21.7,
-   "near": "lava_channel_6: rimstone and lichen"
-  },
-  {
-   "id": "s015_mid_cart_horn",
-   "template": "mid_cart_horn",
-   "at": [
-    -529.57,
-    -542.33
-   ],
-   "yaw_deg": -21.7,
-   "near": "lava_channel_5: cart and fallen horn at the bank"
-  },
-  {
-   "id": "s016_mid_skylight_garden",
-   "template": "mid_skylight_garden",
-   "at": [
-    -490.0,
-    -610.0
-   ],
-   "yaw_deg": 159.6,
-   "near": "lava_channel_6: ferns under the skylight"
-  },
-  {
-   "id": "s017_mid_column_field",
-   "template": "mid_column_field",
-   "at": [
-    -520.0,
-    -520.0
-   ],
-   "yaw_deg": -21.7,
-   "near": "lava_channel_6: basalt stubs, lichen caps"
-  },
-  {
-   "id": "s020_mid_tailings_cart",
-   "template": "mid_tailings_cart",
-   "at": [
-    -440.0,
-    -610.0
-   ],
-   "yaw_deg": -176.6,
-   "near": "lava_channel_7: carts of tailings left"
-  },
-  {
-   "id": "s021_mid_rimstone_pool",
-   "template": "mid_rimstone_pool",
-   "at": [
-    -390.0,
-    -520.0
-   ],
-   "yaw_deg": 18.2,
-   "near": "lava_channel_8: rimstone lips at the seep"
-  },
-  {
    "id": "s022_low_gear",
    "template": "low_gear",
    "at": [
@@ -1512,56 +1352,6 @@
    ],
    "yaw_deg": 20.2,
    "near": "lava_channel_10: ferns in the cracks"
-  },
-  {
-   "id": "s024_mid_column_field",
-   "template": "mid_column_field",
-   "at": [
-    -350.0,
-    -640.0
-   ],
-   "yaw_deg": -160.3,
-   "near": "lava_channel_10: basalt stubs, lichen caps"
-  },
-  {
-   "id": "s027_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -303.29,
-    -645.04
-   ],
-   "yaw_deg": -178.5,
-   "near": "lava_channel_11: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
-   "id": "s028_low_ferns",
-   "template": "low_ferns",
-   "at": [
-    -198.2,
-    -613.9
-   ],
-   "yaw_deg": -56.0,
-   "near": "lava_channel_13: ferns in the cracks"
-  },
-  {
-   "id": "s029_mid_tailings_cart",
-   "template": "mid_tailings_cart",
-   "at": [
-    -220.0,
-    -650.0
-   ],
-   "yaw_deg": 158.7,
-   "near": "lava_channel_12: carts of tailings left"
-  },
-  {
-   "id": "s030_gallery_fall",
-   "template": "gallery_fall",
-   "at": [
-    -184.57,
-    -621.74
-   ],
-   "yaw_deg": -50.0,
-   "near": "lava_channel_13: timbers down, water mark"
   },
   {
    "id": "s031_low_stones",
@@ -1584,16 +1374,6 @@
    "near": "lava_channel_13: ferns under the skylight"
   },
   {
-   "id": "s033_low_gear",
-   "template": "low_gear",
-   "at": [
-    -156.1,
-    -528.4
-   ],
-   "yaw_deg": 100.3,
-   "near": "lava_channel_14: dropped gear in the dust"
-  },
-  {
    "id": "s034_lamp_wall",
    "template": "lamp_wall",
    "at": [
@@ -1604,16 +1384,6 @@
    "near": "crater_breach: lamps facing the wrong way"
   },
   {
-   "id": "s035_mid_rimstone_pool",
-   "template": "mid_rimstone_pool",
-   "at": [
-    -230.0,
-    -510.0
-   ],
-   "yaw_deg": -115.8,
-   "near": "lava_channel_15: rimstone lips at the seep"
-  },
-  {
    "id": "s036_mid_column_field",
    "template": "mid_column_field",
    "at": [
@@ -1622,36 +1392,6 @@
    ],
    "yaw_deg": 100.3,
    "near": "lava_channel_14: basalt stubs, lichen caps"
-  },
-  {
-   "id": "s037_pump_station",
-   "template": "pump_station",
-   "at": [
-    -142.21,
-    -529.05
-   ],
-   "yaw_deg": 100.3,
-   "near": "lava_channel_15: pumped dry, left parked"
-  },
-  {
-   "id": "s038_lamp_wall",
-   "template": "lamp_wall",
-   "at": [
-    -224.13,
-    -447.84
-   ],
-   "yaw_deg": -69.7,
-   "near": "lava_channel_16: lamps facing the wrong way"
-  },
-  {
-   "id": "s039_low_stones",
-   "template": "low_stones",
-   "at": [
-    -157.7,
-    -466.6
-   ],
-   "yaw_deg": 110.2,
-   "near": "lava_channel_16: rimstone and lichen"
   },
   {
    "id": "s040_low_gear",
@@ -1794,16 +1534,6 @@
    "near": "cannon_tube_kicker: rimstone lips at the seep"
   },
   {
-   "id": "s054_pump_station",
-   "template": "pump_station",
-   "at": [
-    -54.37,
-    -466.37
-   ],
-   "yaw_deg": 176.9,
-   "near": "lava_channel_20: pumped dry, left parked"
-  },
-  {
    "id": "s055_low_ferns",
    "template": "low_ferns",
    "at": [
@@ -1812,16 +1542,6 @@
    ],
    "yaw_deg": 141.4,
    "near": "lava_channel_20: ferns in the cracks"
-  },
-  {
-   "id": "s056_lamp_wall",
-   "template": "lamp_wall",
-   "at": [
-    -123.25,
-    -464.29
-   ],
-   "yaw_deg": -165.6,
-   "near": "lava_channel_19: lamps facing the wrong way"
   },
   {
    "id": "s058_mid_shift_board",
@@ -2164,16 +1884,6 @@
    "near": "main_tube_upper_8: rimstone and lichen"
   },
   {
-   "id": "s092_lamp_wall",
-   "template": "lamp_wall",
-   "at": [
-    280.0,
-    -260.0
-   ],
-   "yaw_deg": 105.7,
-   "near": "east_drift_6: lamps facing the wrong way"
-  },
-  {
    "id": "s093_gallery_fall",
    "template": "gallery_fall",
    "at": [
@@ -2447,7 +2157,7 @@
    "id": "s120_low_gear",
    "template": "low_gear",
    "at": [
-    89.0,
+    90.0,
     -11.0
    ],
    "yaw_deg": 21.5,
@@ -2764,76 +2474,6 @@
    "near": "west_chamber verge: ferns"
   },
   {
-   "id": "g01_granary_ledge",
-   "template": "granary_ledge",
-   "at": [
-    -660,
-    -40
-   ],
-   "yaw_deg": 0,
-   "near": "trench_granaries: seed jars, nobody home"
-  },
-  {
-   "id": "g02_granary_ledge",
-   "template": "granary_ledge",
-   "at": [
-    -660,
-    -82
-   ],
-   "yaw_deg": 180,
-   "near": "trench_granaries: seed jars, nobody home"
-  },
-  {
-   "id": "g03_granary_ledge",
-   "template": "granary_ledge",
-   "at": [
-    -635,
-    -40
-   ],
-   "yaw_deg": 0,
-   "near": "trench_granaries: seed jars, nobody home"
-  },
-  {
-   "id": "m13_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -186.29,
-    -594.71
-   ],
-   "yaw_deg": -62.0,
-   "near": "lava_channel_13: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
-   "id": "m14_mid_cart_stub",
-   "template": "mid_cart_stub",
-   "at": [
-    -210.04,
-    -545.18
-   ],
-   "yaw_deg": -79.7,
-   "near": "lava_channel_14: ore cart and a stub at the bank"
-  },
-  {
-   "id": "m15_mid_cart_horn",
-   "template": "mid_cart_horn",
-   "at": [
-    -210.51,
-    -508.29
-   ],
-   "yaw_deg": -115.8,
-   "near": "lava_channel_15: cart and fallen horn at the bank"
-  },
-  {
-   "id": "m16_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -220.38,
-    -473.51
-   ],
-   "yaw_deg": -69.7,
-   "near": "lava_channel_16: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
    "id": "m17_mid_cart_stub",
    "template": "mid_cart_stub",
    "at": [
@@ -2922,106 +2562,6 @@
    ],
    "yaw_deg": 41.9,
    "near": "great_room: ferns at the foot of the rim"
-  },
-  {
-   "id": "m02_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -610.48,
-    -663.35
-   ],
-   "yaw_deg": 108.0,
-   "near": "lava_channel_2: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
-   "id": "m03_mid_cart_stub",
-   "template": "mid_cart_stub",
-   "at": [
-    -614.78,
-    -646.94
-   ],
-   "yaw_deg": 123.0,
-   "near": "lava_channel_3: ore cart and a stub at the bank"
-  },
-  {
-   "id": "m04_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -566.97,
-    -591.97
-   ],
-   "yaw_deg": -50.6,
-   "near": "lava_channel_4: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
-   "id": "m05_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -525.47,
-    -556.02
-   ],
-   "yaw_deg": -21.7,
-   "near": "lava_channel_5: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
-   "id": "m06_mid_cart_stub",
-   "template": "mid_cart_stub",
-   "at": [
-    -485.55,
-    -591.37
-   ],
-   "yaw_deg": 159.6,
-   "near": "lava_channel_6: ore cart and a stub at the bank"
-  },
-  {
-   "id": "m07_mid_cart_horn",
-   "template": "mid_cart_horn",
-   "at": [
-    -452.76,
-    -591.77
-   ],
-   "yaw_deg": -176.6,
-   "near": "lava_channel_7: cart and fallen horn at the bank"
-  },
-  {
-   "id": "m08_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -417.22,
-    -598.22
-   ],
-   "yaw_deg": -162.0,
-   "near": "lava_channel_8: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
-   "id": "m09_mid_horn_stubs",
-   "template": "mid_horn_stubs",
-   "at": [
-    -397.04,
-    -604.94
-   ],
-   "yaw_deg": -155.3,
-   "near": "lava_channel_9: signal horn on a cradle, stub and hose at the bank"
-  },
-  {
-   "id": "m11_mid_cart_stub",
-   "template": "mid_cart_stub",
-   "at": [
-    -267.76,
-    -635.33
-   ],
-   "yaw_deg": -178.5,
-   "near": "lava_channel_11: ore cart and a stub at the bank"
-  },
-  {
-   "id": "m12_mid_cart_horn",
-   "template": "mid_cart_horn",
-   "at": [
-    -247.32,
-    -582.74
-   ],
-   "yaw_deg": -21.3,
-   "near": "lava_channel_12: cart and fallen horn at the bank"
   }
  ],
  "litter": {
@@ -3057,5 +2597,5 @@
  "low_ground_rows": [
   "great_room"
  ],
- "pin": 2930368025
+ "pin": 177635707
 }

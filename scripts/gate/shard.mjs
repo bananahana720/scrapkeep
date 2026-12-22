@@ -1040,7 +1040,10 @@ async function run(options) {
       lines,
       linesFrom: soloLog ? "alone" : "in its first run",
       ...(missing.includes(test)
-        ? { note: `no verdict line in the first run (killed or never started); ${failure.note}` }
+        ? {
+            soloPassed: solo.get(test).some(Boolean),
+            note: `no verdict line in the first run (killed or never started); ${failure.note}`,
+          }
         : {}),
     };
   });

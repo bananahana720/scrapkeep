@@ -3,5 +3,4 @@
   {"id": "flume_mb_early", "at": [-416, -496], "radius_m": 44, "near": "mesa_ramp", "third": "early", "miniboss": "miniboss"},
   {"id": "flume_mb_mid", "at": [-104, -96], "radius_m": 40, "near": "rim_road", "third": "mid", "miniboss": "miniboss"}],
  "risk_rows": [
-  {"id": "flume_rim_bend", "route": "rim_mid", "hazards": ["bend_relic_wakes"], "reward": "rim_flow_drop",
-   "payload": {"kind": "double_core_cache", "cores": 2, "at": [-64, -80]}}]}
+  {"id": "flume_rim_bend", "route": "flume_mid", "hazards": ["bend_relic_wakes"], "reward": "trestle_hollow", "payload": {"kind": "double_core_cache", "cores": 2, "at": [-40, 20]}}]}

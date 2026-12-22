@@ -135,7 +135,7 @@ func _run() -> void:
 	screens._input(pad)
 	_t.check("one pad step reaches Camp", screens.button_for("camp").has_focus())
 	game.flow.show_title()
-	game.screen_key(KEY_S)
+	game.screen_key(KEY_G)
 	_t.check("settings shortcut opens without a disclosure over it", screens.settings_open() and not screens.find_child("MoreChoices", true, false).visible)
 	screens.toggle_settings()
 	_t.check("closing settings restores the full menu", screens.button_for("quit").visible)

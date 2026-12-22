@@ -2,13 +2,13 @@ extends RefCounted
 
 # An empty choice keeps the ordinary breach. Each other route uses sites present
 # in every layout of its park, including when an authored pack rolls an alternate.
-const CAMP := {"needs": ["enemy_camp"], "memo": "Clear the camp. Yard opens."}
+const CAMP := {"needs": ["enemy_camp"], "memo": "Clear the outpost. Yard opens."}
 const RELAY := {"needs": ["hold_the_relay"], "memo": "Hold the relay. Yard opens."}
 const SURGE := {"needs": ["surge_run"], "memo": "Outrun the surge. Yard opens."}
 const AMBUSH := {"needs": ["ambush_altar"], "memo": "Break the ambush. Yard opens."}
 const HAULER := {"needs": ["hauler_bounty"], "memo": "Stop the hauler. Yard opens."}
-const SIGNAL := {"needs": ["hold_the_relay", "enemy_camp"], "memo": "Relay and camp. Yard opens."}
-const FREIGHT := {"needs": ["enemy_camp", "hauler_bounty"], "memo": "Camp and hauler. Yard opens."}
+const SIGNAL := {"needs": ["hold_the_relay", "enemy_camp"], "memo": "Relay and outpost. Yard opens."}
+const FREIGHT := {"needs": ["enemy_camp", "hauler_bounty"], "memo": "Outpost and hauler. Yard opens."}
 const STORM := {"needs": ["hold_the_relay", "hauler_bounty"], "memo": "Relay and hauler. Yard opens."}
 
 const ROWS := {

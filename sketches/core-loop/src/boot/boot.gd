@@ -342,7 +342,7 @@ func _on_play() -> void:
 	if _start_wanted:
 		return
 	_start_wanted = true
-	_play.text = "Play queued"
+	_play.text = "Starting"
 	_play.modulate.a = 1.0
 	_play.disabled = true
 	_play.focus_mode = Control.FOCUS_NONE
@@ -378,7 +378,7 @@ func _build_card() -> void:
 	box.add_child(_play)
 	_status = Label.new()
 	_status.name = "Loading"
-	_status.text = "Loading Spillway"
+	_status.text = "Loading"
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_font_size_override("font_size", 21)
 	_status.add_theme_color_override("font_color", Color("fff2d1"))

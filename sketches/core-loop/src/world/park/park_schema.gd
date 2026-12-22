@@ -132,6 +132,7 @@ const MUSIC_LAYER_PREFIX := "layer_"
 const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest": "s", "pilot": "s", "prompt": "s"}
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
+const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -162,6 +163,7 @@ const HOME_FIELDS := {
 }
 const REINFORCE_FIELDS := {"from_tier": "n", "every_s": "n", "max_alive": "n", "pack": "s"}
 const BREAK_FIELDS := {"by": HOME_BREAK, "hp": "n", "scrap": "n"}
+const POST_FIELDS := {"at": "v2", "yaw_deg": "n"}
 const CONTRAPTION_FIELDS := {"id": "s", "kind": CONTRAPTION_KINDS, "site": "s", "recipe": CONTRAPTION_RECIPES}
 const WEATHER_FIELDS := {
 	"id": "s", "kind": WEATHER_KINDS, "trigger": "o", "lead_s": "n", "live_s": "n", "gap_s": "n",
@@ -258,6 +260,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	var rescues := _rows(out, park, "rescue_rows", RESCUE_FIELDS) if park.has("rescue_rows") else {}
 	if park.has("survival_rows"):
 		_rows(out, park, "survival_rows", SURVIVAL_FIELDS)
+	if park.has("ring_rows"):
+		_rows(out, park, "ring_rows", RING_FIELDS)
 	if park.has("wear_rows"):
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
@@ -692,6 +696,8 @@ static func _home_row(out: Array, id: String, row: Dictionary, rows: Dictionary,
 		if not ctx["packs"].has(row["reinforce"]["pack"]):
 			_add(out, id, "pack", "pack %s is not one of world %s's packs %s" % [row["reinforce"]["pack"], ctx["world"], str(ctx["packs"])])
 	_fields(out, id, row["break"], BREAK_FIELDS)
+	if row.has("post"):
+		_fields(out, id, row["post"], POST_FIELDS)
 
 
 static func _weather_row(out: Array, id: String, row: Dictionary, events: Dictionary) -> void:

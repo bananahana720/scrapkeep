@@ -174,10 +174,10 @@ static func nine_patch(which: int, width := EDGE, fill := true) -> StyleBoxTextu
 	box.texture_margin_bottom = NINE_PATCH_MARGIN
 	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	box.content_margin_left = GAP_XL
-	box.content_margin_right = GAP_XL
-	box.content_margin_top = GAP_L
-	box.content_margin_bottom = GAP_L
+	box.content_margin_left = GAP_XXL
+	box.content_margin_right = GAP_XXL
+	box.content_margin_top = GAP_XL
+	box.content_margin_bottom = GAP_XL
 	var extra := maxf(0.0, float(width - EDGE))
 	if extra > 0.0:
 		box.set_expand_margin_all(extra)
