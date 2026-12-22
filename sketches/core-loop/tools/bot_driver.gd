@@ -1418,7 +1418,8 @@ func _ride_to_rope(warden, ropes: Dictionary, delta: float) -> void:
 			stick = Vector3.ZERO if ball.z > 135.0 else gap.normalized()
 			if player.state.air_actions > 0 and player.state.velocity.y < 1.0:
 				source.press["jump_pressed"] = true
-		slow = not sail and v.length() > 14.0 and v.dot(gap) < 0.0
+		# Braking toward the gate in midair would slam the ball into the bowl.
+		slow = not ropes.done and not sail and v.length() > 14.0 and v.dot(gap) < 0.0
 		if ball.z < -600.0 and ball.z > -646.0 and player.state.grounded and v.length() > 15.0:
 			source.press["jump_pressed"] = true
 	_look(ball, target, true, delta)
