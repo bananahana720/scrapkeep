@@ -18,6 +18,7 @@ const PBR_SLOTS := {
 	"scene_canvas_cream": ["nb3_w3_sailcloth_canopy", "", Color(0.95, 0.92, 0.84), 0.94, 0.0, Vector3(0.65, 0.65, 1.0), true],
 	"scene_canvas_blue": ["nb3_w3_sailcloth_canopy", "", Color(0.44, 0.56, 0.70), 0.94, 0.0, Vector3(0.65, 0.65, 1.0), true],
 	"scene_brass": ["w3_cast_bronze", "w3_cast_bronze", Color(1.15, 0.96, 0.62), 0.40, 0.86, Vector3(1.4, 1.4, 1.0), false],
+	"scene_bronze_patina": ["w3_cast_bronze", "scenes/bronze_patina", Color(1.0, 1.0, 1.0), 0.72, 0.58, Vector3(1.6, 1.6, 1.0), false],
 	"scene_net_mesh": ["", "scenes/net_mesh", Color(1.0, 1.0, 1.0), 0.95, 0.0, Vector3(2.2, 1.4, 1.0), true],
 	"scene_walker_chalk": ["", "scenes/walker_chalk", Color(1.0, 1.0, 1.0), 0.96, 0.0, Vector3(1.0, 1.0, 1.0), true],
 }
