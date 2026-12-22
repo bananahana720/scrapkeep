@@ -174,14 +174,27 @@ func _fight(row: Dictionary, hz: int) -> void:
 		if carry.tick_fuse(dt):
 			relay.expire()
 	t.check("fuse counts once as marked damage", hits == [[Vector3.UP * 4, 1.0]])
+	mind.mount_offset(hand, 70.5)
+	mind.mount_offset(hand, 74.5)
+	relay.step(dt, relay.source)
+	mind.mount_offset(hand, 78.5)
+	relay.step(dt, relay.destination)
+	t.check("one chunk for the airborne finish", hand.chunks_left() == 1)
+	mind.mount_offset(hand, 82.5)
+	relay.step(dt, relay.source)
+	mind.mount_offset(hand, 85.0)
 	roller.at = relay.destination - Vector3.BACK * 14
 	roller.travel = Vector3.BACK * 20
-	var stump := Node3D.new()
+	var stump := StaticBody3D.new()
+	var post_shape := CollisionShape3D.new()
+	var post_box := BoxShape3D.new()
+	post_box.size = Vector3(10, 24, 10)
+	post_shape.shape = post_box
+	stump.add_child(post_shape)
 	stump.set_meta("park_recipe", "anchor_hoodoo")
 	rows.add_child(stump)
 	stump.position = relay.destination
-	await _approach(roller.at, hand, relay, arena, hz)
-	hand.target = roller
+	await _approach(roller.at, hand, relay, arena, hz, post_shape)
 	var road := relay.find_children("*", "StaticBody3D", true, false)
 	var open := road.size() == 2 and not stump.visible
 	for half: StaticBody3D in road:
@@ -192,6 +205,8 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("unseal clears the storm", not relay.active and carry.seconds_left() == 0)
 	relay.restore()
 	t.check("restore clears road and returns post", rows.landmark.visible and rows.landmark.scale == Vector3.ONE and stump.visible)
+	await physics_frame
+	t.check("restore returns the post collider", not post_shape.disabled)
 	relay.free()
 	arena.free()
 
@@ -219,7 +234,7 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	t.check("overlap only hits once", hits.size() == 1)
 
 
-func _approach(at: Vector3, hand, relay, arena, hz: int) -> void:
+func _approach(at: Vector3, hand, relay, arena, hz: int, post_shape: CollisionShape3D) -> void:
 	var floor_body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -244,10 +259,16 @@ func _approach(at: Vector3, hand, relay, arena, hz: int) -> void:
 	tuning.reset()
 	hand.target = player
 	var speed := player.planar_velocity().z
-	relay.won()
+	var mind = hand.mount_driver
+	hand.died.connect(func(_at, _value): relay.won())
+	relay.step(1.0 / hz, player.shown_position())
 	var peak := 0.0
 	var climb := INF
 	for tick in hz * 5:
+		if tick == 1:
+			t.check("winning post clears before impact", mind.phase == "knocked" and post_shape.disabled)
+		if tick < hz:
+			mind.mount_offset(hand, 85.0 + float(tick + 1) / hz)
 		relay.step(1.0 / hz, player.shown_position())
 		await physics_frame
 		peak = maxf(peak, player.shown_position().y - at.y - 1.0)
