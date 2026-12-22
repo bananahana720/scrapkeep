@@ -30,12 +30,19 @@ static func has_surface(world_num: int, mat_name: String) -> bool:
 	return table.has(mat_name)
 
 
-static func resolve(world_num: int, mat_name: String, unique := false) -> Material:
+static func _report(message: String, error_sink: Callable) -> void:
+	_errors.append(message)
+	if error_sink.is_valid():
+		error_sink.call(message)
+	else:
+		push_error(message)
+
+
+static func resolve(world_num: int, mat_name: String, unique := false, error_sink := Callable()) -> Material:
 	var table: Dictionary = EnemyCampBodies.MATERIAL_SURFACES.get(world_num, {})
 	if not table.has(mat_name):
 		var msg := "camp_surfaces: unmapped material '%s' for world %d" % [mat_name, world_num]
-		_errors.append(msg)
-		push_error(msg)
+		_report(msg, error_sink)
 		return null
 	var spec: Dictionary = table[mat_name]
 	var source := String(spec.get("source", ""))
@@ -46,8 +53,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 		var base := SpillwayScenery.w1_pbr_material(kind)
 		if base == null:
 			var msg := "camp_surfaces: missing w1_pbr_material('%s') for '%s'" % [kind, mat_name]
-			_errors.append(msg)
-			push_error(msg)
+			_report(msg, error_sink)
 			return null
 		if unique:
 			var copy := base.duplicate() as ShaderMaterial
@@ -72,8 +78,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 		var base_w2 := _w2_pbr_material(kind)
 		if base_w2 == null:
 			var msg := "camp_surfaces: missing NB3_W2_PBR['%s'] for '%s'" % [kind, mat_name]
-			_errors.append(msg)
-			push_error(msg)
+			_report(msg, error_sink)
 			return null
 		if unique:
 			var copy_w2 := base_w2.duplicate() as StandardMaterial3D
@@ -86,8 +91,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 			return copy_w2
 		return base_w2
 	var err := "camp_surfaces: unknown source '%s' for '%s'" % [source, mat_name]
-	_errors.append(err)
-	push_error(err)
+	_report(err, error_sink)
 	return null
 
 
