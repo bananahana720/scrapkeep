@@ -110,7 +110,8 @@ void fragment() {
 	// Soil behind a slab that has slid out of a side slope.
 	float ragged = world_patch(face * 1.6) - 0.5 + 0.4 * (world_patch(face * 5.0) - 0.5);
 	float inside = min(from_joint.x, from_joint.y) - 0.12 - 0.9 * max(ragged, -0.1);
-	bool lost = plain > 0.5 && lum > 0.12 && other > 0.95 && abs(world.x - canal_x) > floor_half;
+	// Only off a slope: on the flat a missing slab reads as a sticker.
+	bool lost = plain > 0.5 && lum > 0.12 && other > 0.965 && abs(world.x - canal_x) > floor_half && n.y < 0.93;
 	float hole = lost ? clamp(inside / pixel + 0.5, 0.0, 1.0) : 0.0;
 
 	// Joints: a dark sealed gap between two worn arrises.
@@ -138,6 +139,30 @@ void fragment() {
 		normal.x += 0.4 * crack * sign(m.x - line);
 	}
 
+	// The holes the forms' tie rods left up the sides, in a loose grid; a few weep rust.
+	if (steep && plain > 0.5) {
+		vec2 pitch = vec2(1.7, 2.2);
+		vec2 tie = face / pitch + vec2(0.17, 0.31);
+		// This cell and the one above, whose weep hangs into it.
+		for (int i = 0; i < 2; i++) {
+			vec2 at_cell = floor(tie) + vec2(float(i), 0.0);
+			float pick = world_grain(at_cell + 61.0);
+			vec2 jitter = vec2(world_grain(at_cell + 5.0), world_grain(at_cell + 29.0)) - 0.5;
+			// x is down the wall's height here, as face is: up, then along.
+			vec2 from = (tie - at_cell - 0.5 - 0.22 * jitter) * pitch;
+			float punched = step(0.18, pick);
+			float weeps = step(0.86, pick);
+			float hole_cover = 1.0 - smoothstep(0.06 - pixel, 0.06 + pixel, length(from));
+			float rim = concrete_line(abs(length(from) - 0.095), 0.035, pixel);
+			albedo *= 1.0 - punched * (0.7 * hole_cover - 0.12 * rim);
+			float below = -from.x;
+			float weep = weeps * step(0.0, below) * (1.0 - smoothstep(0.2, 0.5 + 1.4 * world_grain(at_cell + 3.0), below));
+			weep *= concrete_line(abs(from.y + 0.04 * (world_patch(vec2(below * 3.0, at_cell.y)) - 0.5)), 0.07 + 0.05 * below, pixel);
+			albedo = mix(albedo, vec3(0.17, 0.075, 0.035), 0.75 * weep);
+			occlusion *= 1.0 - 0.5 * punched * hole_cover;
+		}
+	}
+
 	// Stains a puddle leaves: a tide ring around a paler middle.
 	float pool = world_patch(face / 6.5 + 11.0) + 0.18 * (world_patch(face * 0.8) - 0.5);
 	float ring = 1.0 - smoothstep(0.0, 0.03, abs(pool - 0.68));
@@ -160,18 +185,21 @@ void fragment() {
 	// Red sand blown against the sides in fans, and caught in the joints. Close by, its edge breaks into grains.
 	float fan = smoothstep(0.4, 0.8, world_patch(vec2(world.z / 8.0, sign(world.x - canal_x) * 5.0)));
 	float ripple = world_patch(world.xz * 0.9) - 0.5;
-	float edge = 12.6 - 4.5 * fan + 1.6 * ripple;
-	float sand = smoothstep(edge - 1.6, edge + 3.0, off_centre) * (1.0 - smoothstep(0.5 + fan, 1.1 + 1.4 * fan, above + 0.4 * ripple));
+	float edge = 13.4 - 3.4 * fan + 1.6 * ripple;
+	float sand = smoothstep(edge - 1.0, edge + 1.8, off_centre) * (1.0 - smoothstep(0.5 + fan, 1.1 + 1.4 * fan, above + 0.4 * ripple));
 	float caught = (1.0 - smoothstep(0.06, 0.45, min(from_joint.x, from_joint.y))) * smoothstep(0.48, 0.7, world_patch(face / 4.0 + 8.0));
 	sand = max(sand, 0.6 * caught * floor_face * (1.0 - 0.8 * track));
 	float thin = smoothstep(0.62, 0.86, world_patch(face / vec2(7.0, 13.0)) + 0.3 * ripple) * floor_face * (1.0 - track);
 	sand = max(sand * smoothstep(0.7, 0.86, n.y), thin * 0.55) * plain;
+	// Wind leaves it in tongues with bare concrete between, not as one even coat.
+	float tongue = smoothstep(0.25, 0.6, world_patch(vec2(world.z * 0.22, off_centre * 0.9 + world.z * 0.09)) + 0.25 * fan);
+	sand *= 0.12 + 0.88 * tongue;
 	float fine = 1.0 - smoothstep(0.02, 0.12, pixel);
 	float grains = world_patch(face * 9.0) * 0.6 + world_patch(face * 31.0) * 0.4;
 	// Thin at its reach, where grains lie apart, and a solid drift at the toe.
 	sand = mix(sand, smoothstep(0.1, 0.9, sand + 0.6 * (grains - 0.5)), fine * smoothstep(0.05, 0.5, sand));
-	vec3 red = vec3(0.34, 0.205, 0.125) * (0.82 + 0.36 * world_patch(face * 6.0)) * (1.0 + 0.5 * fine * (world_patch(face * 24.0 + 5.0) - 0.5));
-	albedo = mix(albedo, red, sand * 0.9);
+	vec3 red = vec3(0.39, 0.255, 0.165) * (0.82 + 0.36 * world_patch(face * 6.0)) * (1.0 + 0.5 * fine * (world_patch(face * 24.0 + 5.0) - 0.5));
+	albedo = mix(albedo, red, sand * 0.85);
 	roughness = mix(roughness, 0.98, sand);
 	// The last water's mark, dry, a little way up the sides: the foot below it is a shade darker, and its edge
 	// shows only in stretches. A hard unbroken line there reads as a pipe.
