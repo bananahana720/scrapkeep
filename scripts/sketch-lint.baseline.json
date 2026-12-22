@@ -1201,7 +1201,7 @@
     "sketches/core-loop/assets/shaders/break_dust.gdshader": 2,
     "sketches/core-loop/assets/shaders/craft_triplanar_detail.gdshaderinc": 11,
     "sketches/core-loop/assets/shaders/crater_steam.gdshader": 1,
-    "sketches/core-loop/assets/shaders/edge_lift.gdshader": 8,
+    "sketches/core-loop/assets/shaders/edge_lift.gdshader": 7,
     "sketches/core-loop/assets/shaders/env_weathering.gdshaderinc": 6,
     "sketches/core-loop/assets/shaders/target_surface.gdshaderinc": 2,
     "sketches/core-loop/src/presentation/site_markers.gdshader": 1,
