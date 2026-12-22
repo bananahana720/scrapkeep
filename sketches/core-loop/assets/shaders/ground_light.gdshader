@@ -92,6 +92,14 @@ void fragment() {
 	if (ball.w > 0.0 && at.y > ball.y - 0.8 * ball.w && distance(at, ball.xyz) < 1.45 * ball.w) {
 		discard;
 	}
+	// Nor through the ball's glass: what lies behind it on screen is left unlit.
+	if (ball.w > 0.0) {
+		vec3 ray = at - CAMERA_POSITION_WORLD;
+		float past = dot(ball.xyz - CAMERA_POSITION_WORLD, ray) / dot(ray, ray);
+		if (past > 0.0 && past < 1.0 && distance(CAMERA_POSITION_WORLD + ray * past, ball.xyz) < 1.05 * ball.w) {
+			discard;
+		}
+	}
 	if ((open_bits.x | open_bits.y) != 0u && origin.w < 0.5) {
 		int segment = int(mod(atan(p.y, p.x), TAU) / TAU * 48.0) % 48;
 		uint word = segment < 24 ? open_bits.x : open_bits.y;
