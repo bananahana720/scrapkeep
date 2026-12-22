@@ -1,5 +1,6 @@
 extends Node3D
 
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
 const Interact := preload("res://src/world/interact.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 const Kit := preload("res://src/presentation/destructible_kit.gd")
@@ -46,6 +47,7 @@ const DUST_TINTS := {
 	"timber": Color("b98f5a"),
 }
 
+const MODEL_PATH := "res://assets/models/%s.glb"
 const TIER_MIN := 1
 const TIER_MAX := 5
 const SHARDS_LIGHT := 4
@@ -201,6 +203,8 @@ class Piece extends RefCounted:
 	var spin_stopping := false
 	var dust_kind := ""
 	var spark_scale := 1.0
+	# Pieces that go up with this one.
+	var sets_off: Array = []
 	var lamp_lit := true
 
 
@@ -565,6 +569,27 @@ func intact_count() -> int:
 		if (piece as Piece).intact:
 			n += 1
 	return n
+
+
+# Whether the piece's own model is on screen, whole.
+func shows_model(id: String) -> bool:
+	var view: Node3D = (_pieces[id] as Piece).visual if _pieces.has(id) else null
+	return view != null and view.is_visible_in_tree()
+
+
+# For a piece that something else carries about. A broken piece stays where it broke.
+func move_piece(id: String, centre: Vector3) -> void:
+	if not _pieces.has(id) or not (_pieces[id] as Piece).intact:
+		return
+	var p := _pieces[id] as Piece
+	_unfile(p)
+	p.bounds.position += centre - p.centre
+	p.centre = centre
+	_file(p)
+	p.body.position = centre
+	if p.visual != null and is_instance_valid(p.visual):
+		p.visual.position = centre
+		p.base_visual_pos = centre
 
 
 func body_of(id: String) -> StaticBody3D:
@@ -998,6 +1023,9 @@ func _is_high_energy(speed: float, heft: int) -> bool:
 func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, source: String = "", heft: int = -1, chain_depth: int = 0) -> void:
 	if not p.intact:
 		return
+	# Without hit points there is no half damage: a piece that names its move opens to that move alone.
+	if p.max_hp <= 0.0 and p.break_by != "" and source != p.break_by:
+		return
 	p.intact = false
 	if p.max_hp > 0.0:
 		_moving.erase(p)
@@ -1011,7 +1039,7 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 		p.lamp_lit = false
 		p.spin_stopping = true
 		_set_lamp_state(p.visual, false)
-	if is_camp and not _no_visuals and not p.fly_parts.is_empty():
+	if not _no_visuals and not p.fly_parts.is_empty():
 		_ensure_camp_fx_pools()
 		_launch_camp_parts(p, at, dir, speed)
 	_show_remains(p)
@@ -1044,6 +1072,8 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 		p.on_break.call(p.id, p.centre)
 	if p.family == "charge_jar" and not radial and chain_depth == 0 and source in ["", "smash", "ram"]:
 		jar_smashed.emit(p.centre)
+	for id in p.sets_off:
+		hit_piece(id, "blast", INF, p.centre, (_pieces[id] as Piece).centre - p.centre if _pieces.has(id) else Vector3.UP, speed, false, "blast")
 	piece_shattered.emit(p.bounds)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
 		_events.emit_signal("world_fact", "piece_shattered", at)
@@ -1261,13 +1291,58 @@ func _unfile(p: Piece) -> void:
 			(_grid[cell] as Array).erase(p)
 
 
+func _file(p: Piece) -> void:
+	for cell in _cells_of(p.bounds):
+		if not _grid.has(cell):
+			_grid[cell] = []
+		(_grid[cell] as Array).append(p)
+
+
+# A row's own model, standing so that its box fills the piece's box. The wreck keeps the whole model's foot.
+static func _model_view(model: String, foot: Vector3) -> Node3D:
+	var root := Node3D.new()
+	var view: Node3D = load(MODEL_PATH % model).instantiate()
+	PieceSurfaces.dress(view)
+	root.add_child(view)
+	view.position = foot
+	return root
+
+
+# The same model in the pieces it breaks into, hidden in place until the hit throws them.
+static func _hang_parts(visual: Node3D, model: String, foot: Vector3, stays: Array) -> Array:
+	var loose := _model_view(model, foot)
+	loose.visible = false
+	visual.add_child(loose)
+	return loose.find_children("*", "MeshInstance3D", true, false).map(func(part: Node) -> Dictionary: return {"node": String(part.name)}).filter(
+		func(part: Dictionary) -> bool: return part.node not in stays)
+
+
+# What of the broken model is left standing.
+static func _model_stump(model: String, foot: Vector3, stays: Array) -> Node3D:
+	var stump := _model_view(model, foot)
+	for part: Node in stump.find_children("*", "MeshInstance3D", true, false):
+		if String(part.name) not in stays:
+			part.free()
+	return stump
+
+
+static func _model_foot(model: String) -> Vector3:
+	var view: Node3D = load(MODEL_PATH % model).instantiate()
+	var box := AABB()
+	for node: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
+		var part := node.transform * node.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	view.free()
+	return -box.get_center()
+
+
 func _register(row: Dictionary) -> Piece:
 	var p := Piece.new()
 	p.id = String(row["id"])
 	p.tier = int(row["tier"])
 	p.centre = _vec(row["at"])
 	p.half = _vec(row["size"]) * 0.5
-	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0))))
+	p.basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) * Basis(Vector3.RIGHT, deg_to_rad(float(row.get("pitch_deg", 0.0))))
 	p.family = String(row.get("family", FAMILY_BY_TIER.get(p.tier, "scrap")))
 	p.max_hp = maxf(0.0, float(row.get("hp", 0.0)))
 	p.hp = p.max_hp
@@ -1284,8 +1359,22 @@ func _register(row: Dictionary) -> Piece:
 	p.visual = vis as Node3D if vis is Node3D else null
 	var rem: Variant = row.get("remains", null)
 	p.remains = rem as Node3D if rem is Node3D else null
+	if row.has("model") and not _no_visuals:
+		var foot := _model_foot(row["model"])
+		p.visual = _model_view(row["model"], foot)
+		add_child(p.visual)
+		if row.has("wreck"):
+			p.remains = _model_view(row["wreck"], foot)
+		elif row.has("stays"):
+			p.remains = _model_stump(row["parts"], foot, row["stays"])
+		if p.remains != null:
+			add_child(p.remains)
+		_attach_custom_nodes(p)
 	var fly: Variant = row.get("fly_parts", [])
 	p.fly_parts = (fly as Array).duplicate(true) if fly is Array else []
+	if row.has("parts") and p.visual != null:
+		p.fly_parts = _hang_parts(p.visual, row["parts"], _model_foot(row["model"]), row.get("stays", []))
+	p.sets_off = row.get("sets_off", [])
 	p.door_axis = String(row.get("door_axis", "y"))
 	p.spin_axis = (row.get("spin_axis", Vector3.UP) as Vector3).normalized()
 	p.dust_kind = String(row.get("dust_kind", ""))
@@ -1309,10 +1398,7 @@ func _register(row: Dictionary) -> Piece:
 	p.bounds = box
 	_pieces[p.id] = p
 	_order.append(p.id)
-	for cell in _cells_of(box):
-		if not _grid.has(cell):
-			_grid[cell] = []
-		(_grid[cell] as Array).append(p)
+	_file(p)
 	if p.solid:
 		_build_collider(p)
 	return p
