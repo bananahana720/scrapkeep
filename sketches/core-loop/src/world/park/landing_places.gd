@@ -27,7 +27,7 @@ func _init(graph, above: float, landmark: Vector2, way_out: Vector2) -> void:
 			var node: int = z * ParkGraph.SIDE + x
 			if graph.node_flags[node] & ParkGraph.OPEN and graph.py[node] > above and is_finite(graph.d_land[node]) and _roomy(graph, node):
 				at.append(graph.position(node))
-				onward.append(gate if last >= 0 and graph.zone_of(node) == last else _road(graph, node))
+				onward.append(_road(graph, node, last))
 
 
 static func _roomy(graph, node: int) -> bool:
@@ -37,12 +37,19 @@ static func _roomy(graph, node: int) -> bool:
 	return true
 
 
-static func _road(graph, from: int) -> Vector2:
+# From the landmark's deck the way goes on to the gate, and so it does from a rim that rolls straight onto that deck.
+func _road(graph, from: int, last: int) -> Vector2:
 	var node := from
+	var rolls := last >= 0
 	for hop in ROAD_HOPS:
+		if rolls and graph.zone_of(node) == last:
+			return gate
 		var next := node
+		var ride := -1
 		for e in range(graph.off[node], graph.off[node + 1]):
 			if graph.d_land[graph.to[e]] < graph.d_land[next]:
 				next = graph.to[e]
+				ride = graph.ride[e]
+		rolls = rolls and ride < 0
 		node = next
 	return Vector2(graph.px[node], graph.pz[node])
