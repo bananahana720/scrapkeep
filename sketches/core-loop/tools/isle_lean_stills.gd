@@ -2,7 +2,7 @@ extends SceneTree
 
 # Does somebody who cuts a rope see the mountain tip over? Draws the ball's own camera at each of the three cuts and in
 # the seconds after it. Nothing turns the camera for the picture: the pilot looks where the ball flies.
-#   OUT_DIR=/abs/dir CASES=/abs/cases.json godot --embedded --rendering-driver metal --debug --skip-breakpoints \
+#   OUT_DIR=/abs/dir [CASES=/abs/cases.json] godot --embedded --rendering-driver metal --debug --skip-breakpoints \
 #     --ignore-error-breaks --audio-driver Dummy --resolution 1600x900 --fixed-fps 60 \
 #     --path sketches/core-loop --script res://tools/isle_lean_stills.gd
 # A case: {"name", "at": [x, y, z], "way": degrees, "speed", "climb", "press": seconds or null, "look": [x, y, z] or null,
@@ -14,6 +14,12 @@ const StageLocks := preload("res://src/world/stage_locks.gd")
 const STAGE := 5
 # Seconds after the cut. The strip runs on for the Warden's swing.
 const LOOKS := [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0]
+const CASES := [
+	{"name": "1_lip", "at": [-14, 0, 170], "way": 0, "speed": 22, "climb": 13, "press": 0.6, "look": [-18, 75, 320]},
+	{"name": "1_tram", "at": [-46, 106.7, 193], "way": 8, "speed": 28, "climb": 5.4, "press": 0.3},
+	{"name": "2_net_e", "at": [150, 0, 630], "way": 54, "speed": 24, "press": 0, "net": true, "look": [125, 85, 590], "seconds": 20},
+	{"name": "3_net_w", "at": [-150, 0, 630], "way": -54, "speed": 24, "press": 0, "net": true, "look": [-125, 85, 590], "seconds": 20},
+]
 const TURN_RATE := 3.2
 const PITCH := -0.30
 
@@ -29,7 +35,9 @@ func _initialize() -> void:
 func _run() -> void:
 	_out = OS.get_environment("OUT_DIR")
 	DirAccess.make_dir_recursive_absolute(_out)
-	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("CASES")))
+	var cases: Array = CASES
+	if OS.has_environment("CASES"):
+		cases = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("CASES")))
 	StageLocks.active = false
 	seed(1)
 	_g = Game.new()
@@ -116,8 +124,10 @@ func _fly(row: Dictionary, driver) -> void:
 
 
 func _save(name: String, driver) -> void:
-	await RenderingServer.frame_post_draw
-	root.get_viewport().get_texture().get_image().save_png(_out.path_join(name + ".png"))
+	# A headless run draws nothing and still tells where everything is.
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_viewport().get_texture().get_image().save_png(_out.path_join(name + ".png"))
 	var p: Vector3 = _g.player.shown_position()
 	var cam := root.get_viewport().get_camera_3d()
 	print("STILL %s ball=%s speed=%.1f lean=%.1f warden=%s to_warden=%.0f hits=%d fov=%.0f pitch=%.2f" % [name, p, _g.player.state.velocity.length(),

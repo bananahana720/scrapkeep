@@ -6,8 +6,9 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # Each rope runs from a foot to the mountain, in the plane a ball flies in. So it meets every height of that flight.
-const FEET: Array[Vector3] = [Vector3(-23, 46, 359), Vector3(158, 46, 562), Vector3(-144, 46, 603)]
-const TOPS: Array[Vector3] = [Vector3(-11, 140, 441), Vector3(79, 140, 541), Vector3(-72, 154, 562)]
+# The first one comes up out of the cloud before the bowl, on the line off the last deck.
+const FEET: Array[Vector3] = [Vector3(-16, 20, 228), Vector3(158, 46, 562), Vector3(-144, 46, 603)]
+const TOPS: Array[Vector3] = [Vector3(-26, 140, 441), Vector3(79, 140, 541), Vector3(-72, 154, 562)]
 const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0

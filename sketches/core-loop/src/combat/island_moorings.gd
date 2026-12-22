@@ -60,7 +60,10 @@ func build(terrain, feet: Array, tops: Array) -> void:
 			_shape("strand_" + cord + suffix)
 	for i in feet.size():
 		var foot: Vector3 = feet[i]
-		foot.y = terrain.height(foot.x, foot.z)
+		var deck: float = terrain.height(foot.x, foot.z)
+		var on_deck := deck > foot.y - 8.0
+		if on_deck:
+			foot.y = deck
 		var rope := Node3D.new()
 		rope.name = "Braid%d" % (i + 1)
 		add_child(rope)
@@ -75,6 +78,8 @@ func build(terrain, feet: Array, tops: Array) -> void:
 		drum.name = "Winch"
 		rope.add_child(drum)
 		drum.position = foot + Vector3.UP * 2.0
+		# A rope that comes up out of the cloud is tied somewhere below it.
+		drum.visible = on_deck
 		_winches.append(drum)
 	_lash = _mesh(self, _shape("whip"), _iron, "Whip")
 	_lash.visible = false
@@ -130,6 +135,7 @@ func _swap_winch(index: int, key: String) -> void:
 	var old := _winches[index]
 	var drum := _hardware(key)
 	drum.position = old.position
+	drum.visible = old.visible
 	old.free()
 	drum.name = "Winch"
 	_ropes[index].add_child(drum)
