@@ -1219,5 +1219,10 @@
   "L26": {
     "sketches/core-loop/tests/ui_word_budget_first_find_test.gd": 1,
     "sketches/core-loop/tests/ui_word_budget_test.gd": 1
+  },
+  "L39": {
+    "sketches/core-loop/assets/shaders/basalt_surface.gdshaderinc": 1,
+    "sketches/core-loop/assets/shaders/quarry_surface.gdshaderinc": 1,
+    "sketches/core-loop/assets/shaders/world_surface.gdshaderinc": 1
   }
 }

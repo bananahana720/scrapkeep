@@ -16,13 +16,22 @@ import {
 } from "./sketch-lint-arch.mjs";
 export { lintL25File, stripGdLineComment };
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
+import { lintNames, sketchSources } from "./source-names.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
 const NAMES_DATA_FILE = path.join(root, "scripts", "sketch-lint-names.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
-const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES, "L18", "L19", "L20", "L26"];
+const COUNT_BASELINED_RULES = [
+  ...WORD_RULES,
+  ...ARCH_COUNT_RULES,
+  "L18",
+  "L19",
+  "L20",
+  "L26",
+  "L39",
+];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
 const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
@@ -2485,6 +2494,9 @@ export function lintSketch(sketch) {
       findings.push(...lintL31(file.path, file.text));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
+    const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
+    for (const { rule, rel, line, message } of lintNames(sketchSources(directory), read))
+      findings.push(finding(rule, `${relative}/${rel}`, line, message));
     findings.push(...lintL6Owners(lit, relative));
     findings.push(...lintL27Owners(contacted, relative));
   }

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Scripts and shaders that cannot load stay out of the history. Takes under a second, and nothing when none is staged.
+set -eu
+repo_root="$(git rev-parse --show-toplevel)"
+exec node "$repo_root/scripts/source-names.mjs" --staged
