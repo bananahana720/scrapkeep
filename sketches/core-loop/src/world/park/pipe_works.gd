@@ -19,6 +19,8 @@ const BAND_M := 4.0
 const STILT_EVERY_M := 16.0
 ## Water drags a ball whose underside is this close to the channel's surface.
 const WET_M := 1.8
+## The longest edge of a triangle left beside a hole.
+const CUT_EDGE_M := 1.2
 const PUSH_MPS2 := 14.0
 ## How fast water in a bend brings the ball's travel round to the channel's heading, per second.
 const CARRY_RATE := 4.0
@@ -155,7 +157,7 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 	var path: Array[PipeSweep.Frame] = paths[row["id"]]
 	var tris := PipeSweep.surface(path)
 	for hole: Array in row.get("holes", []):
-		tris = tris.filter(func(t): return not _inside(hole, (t[0] + t[1] + t[2]) / 3.0))
+		tris = _cut(tris, hole)
 	for other: String in row.get("merges", []):
 		tris = tris.filter(func(t): return not PipeSweep.holds(paths[other], (t[0] + t[1] + t[2]) / 3.0))
 	if row.has("skirt_to"):
@@ -360,6 +362,33 @@ static func _round_the_bend(velocity: Vector3, forward: Vector3, most: float) ->
 		return Vector3.ZERO
 	var along := travel / speed
 	return ((ahead - along * ahead.dot(along)) * speed * CARRY_RATE).limit_length(most)
+
+
+## The triangles with the hole cut out of them. A channel's floor is far wider than a hole in it, so
+## a triangle that reaches the hole is quartered until its edges are short before any is dropped.
+static func _cut(tris: Array, hole: Array) -> Array:
+	var out: Array = []
+	var waiting: Array = tris.duplicate()
+	while not waiting.is_empty():
+		var t: Array = waiting.pop_back()
+		var a: Vector3 = t[0]
+		var b: Vector3 = t[1]
+		var c: Vector3 = t[2]
+		var reaches := minf(a.x, minf(b.x, c.x)) < float(hole[0]) + float(hole[2]) \
+			and maxf(a.x, maxf(b.x, c.x)) > float(hole[0]) - float(hole[2]) \
+			and minf(a.z, minf(b.z, c.z)) < float(hole[1]) + float(hole[3]) \
+			and maxf(a.z, maxf(b.z, c.z)) > float(hole[1]) - float(hole[3])
+		if not reaches:
+			out.append(t)
+		elif maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) > CUT_EDGE_M:
+			var ab := a.lerp(b, 0.5)
+			var bc := b.lerp(c, 0.5)
+			var ca := c.lerp(a, 0.5)
+			for part: Array in [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]:
+				waiting.append(part + t.slice(3))
+		elif not _inside(hole, (a + b + c) / 3.0):
+			out.append(t)
+	return out
 
 
 static func _inside(hole: Array, p: Vector3) -> bool:
