@@ -1,0 +1,4 @@
+#!/bin/sh
+# A merge commit carries an address too, and it skips pre-commit.
+set -eu
+exec node "$(git rev-parse --show-toplevel)/scripts/commit-identity.mjs"
