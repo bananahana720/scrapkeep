@@ -86,6 +86,8 @@ var anomalies: Array[Dictionary] = []
 
 var armor_mode := false
 var scrap_per_hp := SCRAP_PER_HP
+# How much of a hit armour takes. The build sets it, like the scrap it costs.
+var armour_share := DamageRule.ARMOUR_SHARE
 var wear_on := false
 var mitigation := 0.0
 var brace_hook := Callable()
@@ -820,7 +822,7 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 		events.player_hit.emit(amount, source)
 		return
 	var riding: bool = ride_hook.is_valid() and bool(ride_hook.call())
-	var absorbed := 0.0 if riding else minf(left * DamageRule.ARMOUR_SHARE, mass / scrap_per_hp)
+	var absorbed := 0.0 if riding else minf(left * armour_share, mass / scrap_per_hp)
 	var removed := absorbed * scrap_per_hp
 	var overflow := left - absorbed
 	if removed > 0.0:
