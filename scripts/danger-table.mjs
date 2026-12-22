@@ -76,10 +76,6 @@ export function lows(rows) {
   return places;
 }
 
-/**
- * Plays a run's recorded blows and healing back under other healing rules. The run itself
- * is not played again: the ball takes the same blows at the same moments.
- */
 export function replay(rows, rule = {}) {
   const places = {};
   const events = rows
