@@ -1,6 +1,7 @@
 extends Node3D
 
 # The lamps count from the gallery down to the last shift on the floor.
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Deck := preload("res://src/combat/caisson_deck.gd")
 const Paint := preload("res://src/core/craft_prop_meshes.gd")
 const LOW := preload("res://assets/models/world_two/bc_run_lamp_low.glb")
@@ -21,6 +22,7 @@ var spills := []
 var puffs := []
 var kicks := []
 var _dust := QuadMesh.new()
+var _spray := QuadMesh.new()
 var deck := Deck.new()
 var flash := 0.0
 var level := 0.0
@@ -157,6 +159,12 @@ func _make_dust() -> void:
 	mat.albedo_texture = haze
 	_dust.material = mat
 	_dust.size = Vector2(0.85, 0.85)
+	var spray := mat.duplicate() as StandardMaterial3D
+	spray.albedo_texture = haze.duplicate()
+	spray.albedo_texture.gradient = Gradient.new()
+	spray.albedo_texture.gradient.colors = PackedColorArray([Color(0.58, 0.92, 1.0, 0.92), Color(0.28, 0.8, 0.97, 0.0)])
+	_spray.material = spray
+	_spray.size = Vector2(1.0, 2.4)
 
 
 func _mote(holder: Node3D, at: Vector3) -> MeshInstance3D:
@@ -245,7 +253,7 @@ func pose(delta: float, lit: int, age: float, alternate := -1) -> void:
 			lamps[i].visible = dark < (i + 1) * 0.24
 
 
-func loosen(terrain, at: Vector3) -> bool:
+func loosen(terrain, at: Vector3, vent := false) -> bool:
 	if falls.size() >= 2:
 		return false
 	for fall in falls:
@@ -255,15 +263,19 @@ func loosen(terrain, at: Vector3) -> bool:
 	holder.name = "RoofFall"
 	add_child(holder, true)
 	var ring := Telegraph.ring(holder, terrain, Threat.Type.INSTANT, at, DANGER, 2.1)
-	var stone := BEAM.instantiate() as Node3D
-	holder.add_child(stone)
-	Paint.apply_paint(stone)
-	stone.global_position = ring.center + Vector3.UP * 22.0
+	var stone: Node3D
+	if not vent:
+		stone = BEAM.instantiate() as Node3D
+		holder.add_child(stone)
+		Paint.apply_paint(stone)
+		stone.global_position = ring.center + Vector3.UP * 22.0
 	var dust := []
 	for i in 18:
 		var p: Vector3 = ring.center + Vector3.BACK.rotated(Vector3.UP, TAU * i / 18) * DANGER
 		p.y = terrain.height(p.x, p.z)
 		var grit := _mote(holder, p)
+		if vent:
+			grit.mesh = _spray
 		dust.append([grit, p.y])
 	falls.append({"holder": holder, "ring": ring, "stone": stone, "dust": dust, "age": 0.0})
 	return true
@@ -276,12 +288,18 @@ func drop(delta: float, warden, brood) -> void:
 		fall.ring.set_progress(share)
 		for i in fall.dust.size():
 			var grit: Array = fall.dust[i]
-			grit[0].global_position.y = grit[1] + 6.0 * fposmod(i * 0.37 - share * 2.5, 1.0)
-		fall.stone.global_position.y = fall.ring.center.y + 22.0 * (1.0 - pow(share, 4))
+			if fall.stone == null:
+				grit[0].global_position.y = grit[1] + 4.0 * share * fposmod(i * 0.37 + share * 2.5, 1.0)
+			else:
+				grit[0].global_position.y = grit[1] + 6.0 * fposmod(i * 0.37 - share * 2.5, 1.0)
+		if fall.stone != null:
+			fall.stone.global_position.y = fall.ring.center.y + 22.0 * (1.0 - pow(share, 4))
 		if share < 1.0:
 			continue
 		var ball: Vector3 = warden.target.shown_position()
-		if fall.ring.contains(ball):
+		if fall.stone == null:
+			_erupt(warden, fall, ball)
+		elif fall.ring.contains(ball):
 			var away: Vector3 = (ball - fall.ring.center) * Vector3(1, 0, 1)
 			if away.is_zero_approx():
 				away = Vector3.BACK
@@ -290,6 +308,27 @@ func drop(delta: float, warden, brood) -> void:
 			for drone in brood.alive():
 				if fall.ring.contains(drone.global_position):
 					warden.fleet.combat.strike(drone, "slam", 1000.0)
-		warden.fleet.events().world_fact.emit("hoist_ore", fall.ring.center)
+		if fall.stone != null:
+			warden.fleet.events().world_fact.emit("hoist_ore", fall.ring.center)
 		fall.holder.queue_free()
 		falls.erase(fall)
+
+
+func _erupt(warden, fall: Dictionary, ball: Vector3) -> void:
+	var at: Vector3 = fall.ring.center
+	warden.fleet.events().world_fact.emit("pool_swell", at)
+	var plume := Node3D.new()
+	add_child(plume)
+	var tween := plume.create_tween().set_parallel()
+	for i in 12:
+		var foot := at + Vector3.BACK.rotated(Vector3.UP, TAU * i / 12) * (1 + i % 5)
+		foot.y = warden.terrain.height(foot.x, foot.z)
+		var spray := _mote(plume, foot)
+		spray.mesh = _spray
+		spray.scale = Vector3.ONE * 2.0
+		tween.tween_property(spray, "global_position:y", foot.y + 5.0 + i % 4, 0.32)
+		tween.tween_property(spray, "scale", Vector3.ZERO, 0.32)
+	tween.chain().tween_callback(plume.queue_free)
+	if fall.ring.contains(ball) and warden.fleet.ctx.run.big_hit("caisson_jet"):
+		var lift := DamageRule.shove(warden.target.state.velocity, Vector3.UP * 4.0)
+		warden.target.crowd_control("knock", lift / get_physics_process_delta_time())

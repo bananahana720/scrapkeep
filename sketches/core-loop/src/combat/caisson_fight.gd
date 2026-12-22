@@ -10,12 +10,12 @@ const ANSWER := 0.65
 const ECHO := 0.36
 const RELAY := 0.12
 const WAIT_FOR_LINE := 0.62
-const SLAB_GAP := 0.82
+const ANSWER_GAP := 0.94
 const LONG := 2
 const TOUCH := 7.5
 const WINDOW := 4.5
 const STEP_SPEED := 28.0
-const SLOW_RIDE := 9.0
+const SLOW_BEND := 1.0
 
 var ways := []
 var rig: Rig
@@ -27,10 +27,12 @@ var alternate := -1
 var _age := 0.0
 var _reply := -1.0
 var _echo := -1.0
+var _echo_below := Vector3.INF
+var _below_delay := 0.0
 var _left := 4
-var _predict := false
-var _roofs := 0
-var _roof := 6.0
+var _vent := false
+var _next_mark := 6.0
+var _slow_bend := 0.0
 var _nest := 0.0
 var _brood
 var _called := false
@@ -64,7 +66,7 @@ func warning() -> bool:
 func job() -> String:
 	if not _called:
 		return ""
-	if riding >= 0 and _age >= SLOW_RIDE:
+	if riding >= 0 and _slow_bend + 0.000001 >= SLOW_BEND:
 		return "boost_tube"
 	if riding >= 0 or flying >= 0:
 		return "ram_warden"
@@ -133,11 +135,10 @@ func step(warden, delta: float) -> void:
 		_called = ball.distance_to(centre) < 72.0
 		if not _called:
 			return
-	if _left == 1:
-		_clear_bank()
+	_clear_bank()
 	_age += delta
 	rig.drop(delta, warden, _brood)
-	_ride(warden, ball)
+	_ride(warden, ball, delta)
 	_last = ball
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
@@ -154,11 +155,12 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 	var distance := ball.distance_to(centre)
 	var contact := distance < KNOCK_REACH and ball.y < centre.y + 4.5
 	if not _inside and contact and speed > 2.0 and lit < 0 and _reply < 0.0 and _left in [4, 1]:
+		_echo = -1.0
 		_reply = ANSWER
 		rig.flash = 0.18
 		_sound(warden, centre, speed)
-		if rig.falls.is_empty():
-			_mark(warden, ball)
+		if rig.falls.is_empty() and (_left == 4 or _age > 1.5):
+			rig.loosen(warden.terrain, ball)
 	_inside = contact or (_inside and distance < KNOCK_REACH + 2.5)
 	if _reply >= 0.0:
 		_reply -= delta
@@ -172,10 +174,16 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		if _echo <= 0.0:
 			_echo = -1.0
 			_knock(warden, alternate if alternate >= 0 else lit)
+	# An immediate ram can start the last answer during the two return knocks.
+	if _echo_below.is_finite():
+		_below_delay -= delta
+		if _below_delay <= 0.0:
+			_sound(warden, _echo_below, 22.0)
+			_echo_below = Vector3.INF
 	if distance > 60.0:
 		return
-	_roof -= delta
-	if _roof <= 0.0 and (_left > 1 or lit >= 0) and distance < 43.0:
+	_next_mark -= delta
+	if _next_mark <= 0.0 and distance < 47.0 and (_left < 4 or lit >= 0):
 		_mark(warden, ball)
 	if _left > 1 and speed < 7.0:
 		_nest += delta
@@ -193,30 +201,55 @@ func _on_line(ball: Vector3, speed: Vector3) -> bool:
 	return line.length() <= 64.0 and line.dot(speed) >= 0.5 * line.length() * speed.length()
 
 
+# The first answer splits the climb. Read the vent, jump it or take
+# either side. After a break the tender leads the roll with the next
+# blow. At the bottom the roof also comes down on the line behind it.
 func _mark(warden, ball: Vector3) -> void:
-	var at := ball
-	if _predict:
-		at += warden.target.planar_velocity() * Rig.WARN
-	if not rig.loosen(warden.terrain, at):
+	var travel: Vector3 = warden.target.planar_velocity()
+	var aim := ball + travel.limit_length(18.0) * Rig.WARN
+	if _left == 4 and _vent:
+		aim = centre + ways[lit].first.z * 24.0
+	elif travel.length() < 5.0:
+		aim = ball
+	var stride := ((aim - centre) * Vector3(1, 0, 1)).limit_length(36.0)
+	aim = centre + stride
+	if not rig.loosen(warden.terrain, aim, _vent):
 		return
-	if lit >= 0 or _roofs > 0:
+	var at: Vector3 = rig.falls.back().ring.center
+	if _vent:
+		warden.fleet.events().world_fact.emit("pool_swell", at)
+	else:
 		warden.fleet.events().caisson_roof.emit(at + Vector3.UP * 23.0)
-	_roofs += 1
-	_predict = _left < 4 and not _predict
-	_roof = 3.2 if _left == 4 else maxf(SLAB_GAP, 1.1 - 0.12 * _roofs)
+	if _left == 1 and _vent:
+		# Two distinct places, even if the ball stopped after landing.
+		var other := ball
+		if ((ball - aim) * Vector3(1, 0, 1)).length() < 18.0:
+			var inward := (centre - aim).normalized() if aim != centre else Vector3.BACK
+			other = aim + inward * 19.0
+		if rig.loosen(warden.terrain, other):
+			var roof: Vector3 = rig.falls.back().ring.center
+			warden.fleet.events().caisson_roof.emit(roof + Vector3.UP * 23.0)
+			if lit < 0 and _age < 1.5:
+				_sound(warden, at, 22.0)
+				_echo_below = roof
+				_below_delay = ECHO
+	_vent = not _vent
+	_next_mark = ANSWER_GAP if _left < 4 else 2.4
 
 
 func _answer(warden, ball: Vector3) -> void:
 	_reply = -1.0
 	_age = 0.0
-	lit = 0
+	lit = ahead(ball, warden.target.planar_velocity())
+	if _left == 4:
+		_vent = true
+		_next_mark = 0.80
 	if _left == 1:
 		lit = LONG
 		rig.answer_below(lit)
 		_sound(warden, centre + Vector3.DOWN * 4.0, 35.0)
 		return
 	if _left in [2, 3]:
-		lit = ahead(ball, warden.target.planar_velocity())
 		alternate = LONG
 		var home: Vector3 = mouth(lit) + ways[lit].first.z * 9.0 - Vector3.UP * 6.0
 		if _brood == null or _brood.alive().is_empty():
@@ -241,7 +274,7 @@ func _sound(warden, at: Vector3, speed: float) -> void:
 	warden.fleet.events().caisson_knock.emit(at, speed)
 
 
-func _ride(warden, ball: Vector3) -> void:
+func _ride(warden, ball: Vector3, delta: float) -> void:
 	if flying >= 0:
 		if _age <= 0.55:
 			_meet = landing(centre, ball, warden.target.body().linear_velocity, warden.chunks_left() == 1)
@@ -254,12 +287,15 @@ func _ride(warden, ball: Vector3) -> void:
 		for i in ways.size():
 			if ways[i].contains(ball) and ways[i].locate(ball).x >= 1.0 - ways[i].mouth_m:
 				riding = i
+				_slow_bend = 0.0
 				_age = 0.0
 				break
 	if riding < 0:
 		return
 	var way = ways[riding]
 	var s: float = way.locate(ball).x
+	var along: float = warden.target.body().linear_velocity.dot(way.frame(s).basis.z)
+	_slow_bend = bend_time(way, s, along, _slow_bend, delta)
 	if _last.is_finite() and way.leaves(_last, ball):
 		if riding != lit and riding != alternate:
 			riding = -1
@@ -271,6 +307,13 @@ func _ride(warden, ball: Vector3) -> void:
 		warden.open_guard(WINDOW)
 	elif s < -way.mouth_m - 1.0 or not way.contains(ball, 2.0):
 		riding = -1
+
+
+# Only a sustained loss of forward speed on the climbing bend asks for boost.
+static func bend_time(way, station: float, along: float, elapsed: float, delta: float) -> float:
+	if station < way.straight or station >= way.total - way.return_m or along >= way.water * 0.5:
+		return 0.0
+	return elapsed + delta
 
 
 # The tender steps into the descending arc. The ball is free to steer past it.
@@ -302,7 +345,13 @@ func _clear_bank() -> void:
 		if not foe is Enemy or not Enemy.is_ordinary_kind(foe.kind) or foe.is_dead():
 			continue
 		var offset: Vector3 = foe.global_position - centre
-		if offset.x * offset.x + offset.z * offset.z > BANK_RADIUS * BANK_RADIUS:
+		var on_bank := offset.x * offset.x + offset.z * offset.z <= BANK_RADIUS * BANK_RADIUS
+		# A fixed drill cannot plant its feet on a moving bank or inside
+		# a twist. Leave the crews on the dry gallery in service.
+		if foe.kind == "drill_crew" and (on_bank or ways.any(func(way): return way.contains(foe.global_position, 4.0))):
+			foe.withdraw()
+			continue
+		if _left != 1 or not on_bank:
 			continue
 		if guards >= LAST_GUARDS or foe.kind in ["splitter", "dispatcher"]:
 			foe.withdraw()
@@ -323,6 +372,6 @@ func lose(left: int) -> void:
 	_echo = -1.0
 	_reply = RELAY if left in [2, 3] else -1.0
 	_inside = left == 1 and _last.distance_to(centre) < KNOCK_REACH + 2.5
-	_roof = 6.0 if left == 4 else 0.72
-	_roofs = 0
-	_predict = false
+	_echo_below = Vector3.INF
+	_next_mark = 6.0 if left == 4 else 0.48
+	_vent = left != 2

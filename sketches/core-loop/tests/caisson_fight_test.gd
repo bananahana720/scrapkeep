@@ -51,21 +51,26 @@ func _run() -> void:
 		for hz in [60, 90, 120]:
 			Engine.physics_ticks_per_second = hz
 			await _knock(hz)
+			_bend(hz)
+			await _counter(hz)
 		Engine.physics_ticks_per_second = rate
 		var roof := Vector3(-43.36, -80.9, 357.64)
 		t.check("a missed launch points off the roof", fight.approach(0, roof).distance_to(fight.centre) < fight.mouth(0).distance_to(fight.centre))
 		t.eq("from the bowl the marker stays at the entrance", fight.approach(0, fight.centre), fight.mouth(0))
 		await _wrong_tube()
+		await _fast_ram()
 		await _fall(false)
 		await _fall(true)
 		await _still_hit()
 		await _relay()
 		_roof_limits()
+		_deck(2, 1)
 	StageLocks.active = locks
 	quit(t.verdict())
 
 
 func _knock(hz: int) -> void:
+	fight.rig.drain(0)
 	fight.lose(4)
 	knocks.clear()
 	var centre: Vector3 = fight.centre
@@ -83,13 +88,75 @@ func _knock(hz: int) -> void:
 	t.near("silence before the answer", knocks[1][0] - knocks[0][0], Fight.ANSWER, 2.0 / hz)
 	t.near("one extra knock", knocks[2][0] - knocks[1][0], Fight.ECHO, 2.0 / hz)
 	t.check("the dust lasts until the slab lands", not fight.rig.falls.is_empty())
+	for tick in hz / 2:
+		await physics_frame
+	t.check("a jet warns on the first climb", fight.rig.falls.any(func(mark): return mark.stone == null))
+	fight.rig.drain(0)
 	player.reset_to(centre + Vector3(0, 13, 26), Vector3.FORWARD * 4)
 	for tick in hz / 2:
 		await physics_frame
 
 
+func _bend(hz: int) -> void:
+	var way = fight.ways[0]
+	var station: float = way.straight + 1.0
+	var delay := 0.0
+	for i in hz - 1:
+		delay = Fight.bend_time(way, station, 4.0, delay, 1.0 / hz)
+	t.check("%d Hz: no early boost request" % hz, delay < Fight.SLOW_BEND)
+	delay = Fight.bend_time(way, station, 4.0, delay, 1.0 / hz)
+	t.near("one second slow on the bend", delay, Fight.SLOW_BEND, 0.00001)
+	t.eq("a recovery cancels the hint", Fight.bend_time(way, station, 22.0, delay, 1.0 / hz), 0.0)
+	t.eq("no hint on the upper return", Fight.bend_time(way, way.total - 5.0, 2.0, delay, 1.0 / hz), 0.0)
+
+
+func _counter(hz: int) -> void:
+	for left in [3, 2, 1]:
+		fight.rig.drain(0)
+		fight.lose(left)
+		knocks.clear()
+		var start: Vector3 = fight.centre + (Vector3(0, 5.5, 16) if left == 1 else Vector3.UP * 2.0)
+		var velocity: Vector3 = fight.ways[0].first.z * 16.0
+		player.reset_to(start, velocity)
+		for tick in hz:
+			clock = float(tick) / hz
+			await physics_frame
+		var marks: Array = fight.rig.falls
+		t.eq("%d Hz, %d left: marks in the first second" % [hz, left], marks.size(), 2 if left == 1 else 1)
+		if not marks.is_empty():
+			var reach: Vector3 = marks[0].ring.center - start
+			t.check("the first mark leads a rolling ball", reach.dot(velocity.normalized()) > Rig.DANGER, str(reach))
+		if t.check("two replies inside 1.5 seconds", knocks.size() == 2, str(knocks)):
+			t.check("separate places", knocks[0][1].distance_to(knocks[1][1]) > Rig.DANGER * 2.0)
+	fight.rig.drain(0)
+	fight.lose(3)
+	for i in hz:
+		await physics_frame
+
+
+func _fast_ram() -> void:
+	fight.rig.drain(0)
+	fight.lose(1)
+	var combat = warden.fleet.combat
+	var bank = combat.spawn_enemy("drill_crew", fight.centre + Vector3(-26, 14, 2))
+	var tube = combat.spawn_enemy("drill_crew", fight.ways[1].frame(8.0).origin)
+	var gallery = combat.spawn_enemy("drill_crew", fight.centre + Vector3.RIGHT * 70.0)
+	knocks.clear()
+	player.reset_to(fight.centre + Vector3(0, 3, -14), Vector3.BACK * 20)
+	await physics_frame
+	await physics_frame
+	t.check("fixed drills leave the bank and bore", not is_instance_valid(bank) and not is_instance_valid(tube))
+	t.check("a dry drill keeps its post", is_instance_valid(gallery))
+	for tick in Engine.physics_ticks_per_second:
+		await physics_frame
+	var pair := knocks.filter(func(k): return k[2] == 22.0)
+	t.check("a fast ram still gets two warning knocks", pair.size() == 2 and knocks.size() == 4 and fight.lit == Fight.LONG, str(knocks))
+	fight.rig.drain(0)
+	fight.lose(3)
+
+
 func _wrong_tube() -> void:
-	var way = fight.ways[(fight.lit + 1) % 3]
+	var way = fight.ways[1 - fight.lit]
 	var lip: Transform3D = way.frame(way.total - 3.0)
 	player.reset_to(lip.origin + lip.basis.y * way.lift(way.total - 3.0), lip.basis.z * 30.0)
 	var seen := false
@@ -136,6 +203,11 @@ func _deck(plate: int, boards: int) -> void:
 		and models.filter(func(node): return node.visible).size() == 1)
 	t.check("sixteen wedges cover the lift", wedges.size() == 32 and wedges[16 * boards].is_visible_in_tree()
 		and wedges.filter(func(node): return node.is_visible_in_tree()).size() == 16)
+	if plate == 2:
+		var torn := preload("res://assets/models/world_two/bc_knock_plate_torn.glb").instantiate()
+		CraftPropMeshes.apply_paint(torn)
+		t.check("the torn model is on the lift", models[plate].mesh == torn.find_child("KnockPlate", true, false).mesh)
+		torn.free()
 	var peak := 0.0
 	for wedge in wedges:
 		var bounds: AABB = wedge.global_transform * wedge.mesh.get_aabb()
@@ -163,12 +235,14 @@ func _relay() -> void:
 		t.eq("two knocks within a second", knocks.size(), 2)
 		var line: Vector3 = fight.mouth(i) - start
 		t.check("entry inside four seconds and sixty degrees", line.length() <= 64.0 and line.angle_to(speed) <= PI / 3.0)
+	fight.rig.drain(2)
 	await _last_guards()
 	knocks.clear()
 	player.reset_to(fight.centre + Vector3.UP * 13.0 + Vector3.BACK * 27.0, Vector3.ZERO)
 	for tick in Engine.physics_ticks_per_second:
 		await physics_frame
-	t.check("no last answer before the ram", knocks.is_empty() and fight.lit == -1)
+	t.check("the last tube waits for a ram", fight.lit == -1)
+	knocks.clear()
 	player.reset_to(fight.centre + Vector3(0, 4, -13), Vector3.BACK * 16)
 	for tick in Engine.physics_ticks_per_second * 2:
 		await physics_frame

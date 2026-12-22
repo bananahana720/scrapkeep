@@ -42,6 +42,16 @@ func _run() -> void:
 	t.eq("three mouths at the caisson", tubes.size(), 3)
 	for tube in tubes:
 		tube.build()
+	var rate := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await _courses()
+	Engine.physics_ticks_per_second = rate
+	quit(t.verdict())
+
+
+func _courses() -> void:
+	print("Caisson ground at %d Hz" % Engine.physics_ticks_per_second)
 	for tube in tubes:
 		await _side_entry(tube)
 		await _ride(tube)
@@ -57,7 +67,6 @@ func _run() -> void:
 	await _west_bank(tubes[0])
 	await _climb(tubes[0], Vector3(-28.63, -106.66, 355.48), Vector3(-1.33, -0.8, -9.49))
 	await _climb(tubes[0], Vector3(-29.84, -105.54, 352.34), Vector3(-0.84, 2.88, -3.64))
-	quit(t.verdict())
 
 
 func _start(way: WaterTube.Course, lane: float, speed: float, mass: float) -> Dictionary:
