@@ -1,0 +1,70 @@
+extends RefCounted
+
+# What a profile remembers of its days. A run is a day: it ends when the ball breaks, and then it is the
+# next morning. Everything here reads an older or damaged save as "did not happen".
+
+const KEPT := 10
+
+
+# Books the end of a day once, however often the same run reports it. `at` is the ball's place in the park.
+static func note_death(profile, run_id: String, source: String, attack: String, map: String, at: Vector3) -> bool:
+	if profile == null or run_id == "" or _doc(profile).get("run", "") == run_id:
+		return false
+	var doc := _doc(profile)
+	var ends := deaths(profile)
+	for row in ends:
+		row.erase("place")
+	ends.append({"by": source, "attack": attack, "map": map, "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]})
+	doc["ends"] = ends.slice(-KEPT)
+	doc["mornings"] = mornings(profile) + 1
+	doc["run"] = run_id
+	profile.set_days(doc)
+	return true
+
+
+# How many mornings followed a death.
+static func mornings(profile) -> int:
+	var count = _doc(profile).get("mornings", 0)
+	return maxi(0, int(count)) if (count is int or count is float) and is_finite(float(count)) else 0
+
+
+# The last deaths, oldest first. Every row has `by`, `attack`, `map` and a Vector3 `place`.
+static func deaths(profile) -> Array:
+	var out := []
+	var kept = _doc(profile).get("ends", [])
+	for row in kept if kept is Array else []:
+		if not (row is Dictionary) or not (row.get("by") is String) or not (row.get("map") is String):
+			continue
+		var at = row.get("at")
+		if not (at is Array) or at.size() != 3 or not at.all(func(v): return (v is float or v is int) and is_finite(float(v))):
+			continue
+		var whole: Dictionary = row.duplicate()
+		whole["attack"] = String(row["attack"]) if row.get("attack") is String else ""
+		whole["place"] = Vector3(at[0], at[1], at[2])
+		out.append(whole)
+	return out
+
+
+# The last row of `deaths`, or an empty one.
+static func last_hit(profile) -> Dictionary:
+	var ends := deaths(profile)
+	return ends[-1] if not ends.is_empty() else {}
+
+
+static func last_killer(profile) -> String:
+	return String(last_hit(profile).get("by", ""))
+
+
+# The park and the point where the ball last broke: {map, at}, or an empty one. `map` is "" for a boss arena.
+static func last_place(profile) -> Dictionary:
+	var row := last_hit(profile)
+	return {"map": row["map"], "at": row["place"]} if not row.is_empty() else {}
+
+
+# Where the ball broke in this park, oldest first.
+static func places(profile, map: String) -> Array:
+	return deaths(profile).filter(func(row): return row["map"] == map).map(func(row): return row["place"])
+
+
+static func _doc(profile) -> Dictionary:
+	return profile.days() if profile != null and profile.has_method("days") else {}

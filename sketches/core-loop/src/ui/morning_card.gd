@@ -1,0 +1,179 @@
+extends Control
+
+# The next morning on a plain dark ground: a time clock comes down on the runner's card and leaves one
+# more round hole than yesterday, two lunch tins stand ready, and one line is written on the card by hand.
+
+signal punched
+
+const Palette := preload("res://src/core/palette.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
+
+const NIGHT := Color("0d1217")
+const TABLE := Color("171d20")
+const PAPER := Color("e9dcbd")
+const PAPER_EDGE := Color("b7a47c")
+const RULE := Color("bfae88")
+const PENCIL := Color("33302a")
+const IRON := Color("39423f")
+const IRON_LIT := Color("5b6661")
+const TIN := Color("7f8b87")
+const TIN_LIT := Color("b4bcb4")
+
+const DOWN_S := 0.45
+const PUNCH_S := 0.62
+const UP_S := 1.05
+const HOLES_PER_ROW := 8
+const ROWS := 4
+const CARD := Rect2(430.0, 190.0, 740.0, 520.0)
+const HOLES_AT := Vector2(74.0, 74.0)
+const HOLE_STEP := Vector2(84.0, 62.0)
+const HOLE_R := 15.0
+const LINE_AT := Vector2(56.0, 352.0)
+const LINE_SIZE := 38
+const LINE_LEAD := 52.0
+const TILT := -0.022
+
+var holes := 1
+var line := ""
+var page_offered := true
+var _t := 0.0
+var _still := false
+var _rows := PackedStringArray()
+
+
+func _init() -> void:
+	name = "MorningCard"
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+
+
+# `mornings` is how many came before today's hole. Reduced motion shows the finished card.
+func open(mornings: int, words: String, still: bool) -> void:
+	holes = maxi(1, mornings) + 1
+	line = words
+	_rows = wrapped(words, CARD.size.x - LINE_AT.x * 2.0)
+	_still = still
+	page_offered = true
+	_t = UP_S if still else 0.0
+	queue_redraw()
+	if still:
+		punched.emit()
+
+
+func step(delta: float) -> void:
+	if _t >= UP_S:
+		return
+	var before := _t
+	_t = minf(UP_S, _t + delta)
+	if before < PUNCH_S and _t >= PUNCH_S:
+		punched.emit()
+	queue_redraw()
+
+
+func offer_page(on: bool) -> void:
+	if page_offered != on:
+		page_offered = on
+		queue_redraw()
+
+
+# The holes on today's card. A full card is followed by a fresh one.
+static func holes_shown(count: int) -> int:
+	return (count - 1) % (HOLES_PER_ROW * ROWS) + 1
+
+
+static func hole_at(index: int) -> Vector2:
+	return HOLES_AT + Vector2(index % HOLES_PER_ROW, index / HOLES_PER_ROW) * HOLE_STEP
+
+
+static func wrapped(words: String, widest: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	var row := ""
+	for word in words.split(" ", false):
+		var next := word if row == "" else row + " " + word
+		if row != "" and UiFonts.handwriting().get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE).x > widest:
+			out.append(row)
+			next = word
+		row = next
+	if row != "":
+		out.append(row)
+	return out
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), NIGHT)
+	var fit := minf(size.x / 1600.0, size.y / 900.0)
+	var origin := (size - Vector2(1600.0, 900.0) * fit) * 0.5
+	var base := Transform2D(0.0, Vector2.ONE * fit, 0.0, origin)
+	draw_rect(Rect2(0.0, origin.y + 640.0 * fit, size.x, size.y), TABLE)
+	draw_set_transform_matrix(base)
+	_draw_tin(Vector2(1250.0, 660.0))
+	_draw_tin(Vector2(1392.0, 676.0))
+	var middle := CARD.get_center()
+	draw_set_transform_matrix(base * Transform2D(TILT, middle) * Transform2D(0.0, CARD.size * -0.5))
+	_draw_card()
+	draw_set_transform_matrix(base * Transform2D(TILT, middle) * Transform2D(0.0, CARD.size * -0.5 + hole_at(holes_shown(holes) - 1)))
+	_draw_clock()
+	draw_set_transform_matrix(base)
+	if page_offered:
+		var key := Glyphs.notes()
+		var wide := Keycap.size_of(key, 26.0).x
+		Keycap.draw(self, Vector2(1460.0, 846.0), key, Palette.SAND, 26.0)
+		draw_string(UiFonts.bold(), Vector2(1468.0 + wide * 0.5, 853.0), "Page", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.SAND)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _draw_card() -> void:
+	draw_rect(Rect2(Vector2(10.0, 14.0), CARD.size), Color(0.0, 0.0, 0.0, 0.45))
+	draw_rect(Rect2(Vector2.ZERO, CARD.size), PAPER)
+	draw_rect(Rect2(Vector2.ZERO, CARD.size), PAPER_EDGE, false, 2.0)
+	for row in ROWS + 1:
+		var y := HOLES_AT.y + (row - 0.5) * HOLE_STEP.y
+		draw_line(Vector2(34.0, y), Vector2(CARD.size.x - 34.0, y), RULE, 1.5)
+	var shown := holes_shown(holes)
+	for i in HOLES_PER_ROW * ROWS:
+		var at := hole_at(i)
+		if i < shown - 1 or (i == shown - 1 and _t >= PUNCH_S):
+			draw_circle(at, HOLE_R, NIGHT, true, -1.0, true)
+			draw_arc(at, HOLE_R + 0.5, 0.0, TAU, 32, PAPER_EDGE, 1.5, true)
+		else:
+			draw_circle(at, 2.0, RULE)
+	for i in _rows.size():
+		draw_string(UiFonts.handwriting(), LINE_AT + Vector2(0.0, 30.0 + LINE_LEAD * i), _rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, LINE_SIZE, PENCIL)
+
+
+# The clock's arm, drawn over the hole it is about to make.
+func _draw_clock() -> void:
+	var lift := 0.0
+	if _t < DOWN_S:
+		lift = 1.0
+	elif _t < PUNCH_S:
+		lift = 1.0 - ease((_t - DOWN_S) / (PUNCH_S - DOWN_S), 2.6)
+	else:
+		lift = ease((_t - PUNCH_S) / (UP_S - PUNCH_S), 0.6)
+	var up := Vector2(0.0, -HOLE_R - lift * 420.0)
+	if lift >= 1.0 and _t > PUNCH_S:
+		return
+	draw_rect(Rect2(up + Vector2(-13.0, -70.0), Vector2(26.0, 84.0)), IRON_LIT)
+	draw_rect(Rect2(up + Vector2(-13.0, -70.0), Vector2(8.0, 84.0)), TIN_LIT)
+	draw_rect(Rect2(up + Vector2(-74.0, -330.0), Vector2(148.0, 262.0)), IRON)
+	draw_rect(Rect2(up + Vector2(-74.0, -330.0), Vector2(148.0, 10.0)), IRON_LIT)
+	var face := up + Vector2(0.0, -210.0)
+	draw_circle(face, 56.0, Palette.BRASS, true, -1.0, true)
+	draw_circle(face, 49.0, PAPER, true, -1.0, true)
+	for hour in 12:
+		var way := Vector2.from_angle(TAU * hour / 12.0)
+		draw_line(face + way * 40.0, face + way * 46.0, PENCIL, 2.5, true)
+	draw_line(face, face + Vector2.from_angle(TAU * (5.5 / 12.0) - PI * 0.5) * 26.0, PENCIL, 5.0, true)
+	draw_line(face, face + Vector2.from_angle(PI * 0.5) * 38.0, PENCIL, 3.5, true)
+
+
+func _draw_tin(foot: Vector2) -> void:
+	var box := Rect2(foot + Vector2(-58.0, -92.0), Vector2(116.0, 92.0))
+	draw_rect(Rect2(foot + Vector2(-54.0, -4.0), Vector2(124.0, 14.0)), Color(0.0, 0.0, 0.0, 0.4))
+	draw_rect(box, TIN)
+	draw_rect(Rect2(box.position, Vector2(14.0, box.size.y)), TIN_LIT)
+	draw_rect(Rect2(box.position + Vector2(-4.0, 22.0), Vector2(box.size.x + 8.0, 7.0)), IRON_LIT)
+	draw_arc(box.position + Vector2(box.size.x * 0.5, 2.0), 24.0, PI, TAU, 20, IRON_LIT, 6.0, true)
+	draw_rect(Rect2(box.position + Vector2(box.size.x * 0.5 - 9.0, 16.0), Vector2(18.0, 22.0)), Palette.BRASS)

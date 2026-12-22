@@ -11,6 +11,7 @@ const RunStore := preload("res://src/core/run_store.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const SHIFT_VARIANTS_PATH := "res://src/core/shift_variants.gd"
 const DEATH_CAUSE_PATH := "res://src/core/death_cause.gd"
+const LastDay := preload("res://src/core/last_day.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const DEATH_TIPS_PATH := "res://src/core/death_tips.gd"
 const UPGRADE_TREE_PATH := "res://src/core/upgrade_tree.gd"
@@ -1559,6 +1560,8 @@ func _on_player_died() -> void:
 	ctx.player.set_frozen(true)
 	ctx.run.end_ride()
 	if store != null:
+		if LastDay.note_death(ctx.profile, ctx.run.run_id, _last_hit_source, _landed_attack(), "" if in_arena else String(stage_def().get("map", "")), ctx.player.ball_position()):
+			_save_profile("profile_day_save")
 		_end_run(false)
 		return
 	_set_state(DEAD)

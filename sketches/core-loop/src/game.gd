@@ -155,6 +155,7 @@ const MENU_MODULES_FRAMES_APART := 2
 
 
 const RESTART_HOLD := 0.5
+const NEXT_MORNING_PATH := "res://src/ui/next_morning.gd"
 const GATE_OUT := 9.0
 const GATE_UP := 15.0
 const HIT_STOP_MIN := 0.035
@@ -215,6 +216,7 @@ var screens
 var radio_deck
 var launch_take
 var opening
+var next_morning
 var _first_control_said := false
 var camp_hub:
 	get:
@@ -822,6 +824,7 @@ func _setup_gameplay_controls() -> void:
 		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(sync_holds)
+	_add_next_morning(_take_script(NEXT_MORNING_PATH))
 	notes = _take_script(FIELD_NOTES_PATH).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1086,6 +1089,7 @@ func _prepare_controls() -> void:
 	add_child(launch_take)
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(sync_holds)
+	_add_next_morning(load(NEXT_MORNING_PATH))
 	notes = (load(FIELD_NOTES_PATH) as Script).new()
 	notes.name = "FieldNotes"
 	add_child(notes)
@@ -1934,7 +1938,8 @@ func notes_blocked() -> bool:
 
 
 func pause_wanted() -> bool:
-	return _pause_toggled or _notes_held or notes_blocked() or (launch_take != null and launch_take.settling)
+	return _pause_toggled or _notes_held or notes_blocked() or (launch_take != null and launch_take.settling) \
+			or (next_morning != null and next_morning.holding())
 
 
 # A counter takes controls without stopping time. A start card can take just the pointer.
@@ -2167,6 +2172,17 @@ func _say_first_control() -> void:
 		else:
 			push_warning("Cannot remember first start: " + error_string(FileAccess.get_open_error()))
 	print("SCRAPKEEP_FIRST_CONTROL ms=%d" % Time.get_ticks_msec())
+
+
+func first_park_drawn() -> bool:
+	return _dam_drawn()
+
+
+func _add_next_morning(script: Script) -> void:
+	next_morning = script.new()
+	next_morning.enabled = not test_mode and not AppShell.headless()
+	add_child(next_morning)
+	next_morning.setup(self)
 
 
 func _begin_opening() -> void:

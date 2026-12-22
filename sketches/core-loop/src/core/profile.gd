@@ -32,6 +32,7 @@ const SHAPE := {
 	"radio": SafeStore.DICT,
 	"camp": SafeStore.DICT,
 	"kits": SafeStore.STRING_MAP,
+	"days": SafeStore.DICT,
 }
 
 const LOCK_WAIT_MS := 250
@@ -278,6 +279,11 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 	var kits: Dictionary = out.get("kits", {})
 	kits.merge(theirs.get("kits", {}))
 	out["kits"] = kits
+	var days: Dictionary = theirs.get("days", {})
+	var their_mornings = days.get("mornings", 0)
+	var our_mornings = out.get("days", {}).get("mornings", 0)
+	if SafeStore.is_count(their_mornings) and (not SafeStore.is_count(our_mornings) or int(their_mornings) > int(our_mornings)):
+		out["days"] = days.duplicate(true)
 	for key in theirs:
 		if not out.has(key):
 			out[key] = theirs[key]
@@ -515,6 +521,15 @@ func kept_kit(pilot: String) -> String:
 
 func keep_kit(pilot: String, node_id: String) -> void:
 	_doc["kits"][pilot] = node_id
+
+
+# Read it through core/last_day.gd.
+func days() -> Dictionary:
+	return _doc["days"].duplicate(true)
+
+
+func set_days(doc: Dictionary) -> void:
+	_doc["days"] = doc.duplicate(true)
 
 
 func companion() -> Dictionary:
@@ -773,6 +788,7 @@ func _defaults() -> Dictionary:
 		"stats": {},
 		"last_pilot": "",
 		"kits": {},
+		"days": {},
 		"settled": [],
 		"companion": {},
 		"rewards_settled": false,

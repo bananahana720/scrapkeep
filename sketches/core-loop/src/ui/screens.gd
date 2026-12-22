@@ -821,7 +821,7 @@ func _on_flow_changed(state: String) -> void:
 				_open_ending()
 	_veil_wait = game.flow.victory_veil if state == "victory" and "victory_veil" in game.flow else 0.0
 	_still_wait = state in END_STATES and game.run_moments != null and game.run_moments.still_pending()
-	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES:
+	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES or _morning_tells():
 		_hide_menu()
 	else:
 		_fade(true)
@@ -848,8 +848,21 @@ func _step_still_wait() -> void:
 	if not _still_wait or game.run_moments.still_pending():
 		return
 	_still_wait = false
-	if _state in END_STATES:
+	if _state in END_STATES and not _morning_tells():
 		_fade(true)
+
+
+func _morning_tells() -> bool:
+	var morning = game.get("next_morning")
+	return morning != null and morning.tells(_state)
+
+
+# The page with the numbers, which a lost run shows only when it is asked for.
+func show_end_page() -> void:
+	if _state in END_STATES:
+		_still_wait = false
+		_fade(true)
+		_update_enabled()
 
 
 func _step_veil_wait(delta: float) -> void:

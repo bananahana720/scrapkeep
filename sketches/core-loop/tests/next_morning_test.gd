@@ -1,0 +1,220 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Profile := preload("res://src/core/profile.gd")
+const LastDay := preload("res://src/core/last_day.gd")
+const MossMornings := preload("res://src/core/moss_mornings.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const NextMorning := preload("res://src/ui/next_morning.gd")
+const MorningCard := preload("res://src/ui/morning_card.gd")
+const T := preload("res://tests/support/t.gd")
+
+# From the last hit to rolling again.
+#   M1 a death is one more morning, however often it is reported, and it survives a launch.
+#   M2 what did it and where is kept; ten days at most; a damaged or older profile reads as "never".
+#   M3 left alone the new run rolls within 5 s of the last hit, pressed at once within 3 s.
+#   M4 the world stands still behind the picture; the page with the numbers stays away until it is asked for.
+#   M5 a key still held or hammered from the fight does not skip the picture.
+#   M6 the ball leaves the gate as a fresh run does, and does not move behind the card.
+#   M7 Moss has a line for everything that hits, and it fits the card.
+#   M8 the thing that did it is the nearest of its kind, and what is off screen has no loop.
+
+const DIR := "user://next_morning_test/"
+const PATH := DIR + "run.json"
+const DT := 0.02
+
+var _t := T.new("next_morning_test")
+var _game
+var _morning
+
+
+func _initialize() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+	_wipe()
+	_run.call_deferred()
+
+
+func _wipe() -> void:
+	for name in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR + name)
+
+
+func _boot() -> void:
+	if _game != null:
+		_game.free()
+	_game = Game.new()
+	_game.test_mode = true
+	_game.run_store_path = PATH
+	root.add_child(_game)
+	_game.ctx.calm = true
+	_game.player.source = Intent.Scripted.new()
+	_morning = _game.next_morning
+	_morning.enabled = true
+	_morning.set_process(false)
+	await _frames(3)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _die(source: String) -> void:
+	_game.run.damage(9999.0, source)
+	await _frames(1)
+
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = true
+	return event
+
+
+# Steps the way back until the ball is free. Presses a key on every step when `eager`.
+func _to_rolling(eager: bool) -> float:
+	var spent := 0.0
+	while spent < 20.0 and not (_game.flow.in_play() and not _game.player.frozen() and _morning.phase != NextMorning.HELD):
+		if eager:
+			_morning.press(_key(KEY_SPACE))
+		_morning.step(DT)
+		spent += DT
+	return spent
+
+
+func _run() -> void:
+	await _boot()
+	_game.flow.launch_from_title(_game.flow.classes[0])
+	await _frames(3)
+	var profile = _game.ctx.profile
+	_t.eq("M1 a fresh save has no morning", LastDay.mornings(profile), 0)
+	_t.check("M2 and nothing is known of a day before", LastDay.last_killer(profile) == "" and LastDay.last_place(profile).is_empty())
+	var first: String = _game.run.run_id
+	var spot: Vector3 = _game.player.ball_position()
+	await _die("chaser")
+	_t.eq("M1 a death makes one", LastDay.mornings(profile), 1)
+	_t.check("M1 the same run is not counted again", not LastDay.note_death(profile, first, "lobber", "", "x", Vector3.ZERO) and LastDay.mornings(profile) == 1)
+	_t.eq("M2 what did it is kept", LastDay.last_killer(profile), "chaser")
+	var place: Dictionary = LastDay.last_place(profile)
+	_t.check("M2 and where", place["map"] == String(_game.flow.stage_def().get("map", "")) and place["map"] != "" and place["at"].distance_to(spot) < 0.5,
+		"%s, ball %s" % [place, spot])
+
+	_t.check("M4 the world stands still", paused and _morning.holding())
+	_t.check("M4 the page is away", not _game.screens.visible)
+	_morning.press(_key(KEY_SPACE))
+	_morning.step(DT)
+	_t.eq("M5 a key from the fight does not skip the picture", _morning.phase, NextMorning.HELD)
+	var alone := DT + _to_rolling(false)
+	print("TIMING last hit to rolling, left alone %.2f s" % alone)
+	_t.check("M3 left alone it rolls within 5 s", alone <= 5.0 and _game.flow.in_stage() and _game.run.run_id != first, "%.2f s" % alone)
+	_t.check("M4 and the world moves", not paused)
+	await physics_frame
+	await physics_frame
+	_t.check("M6 the ball leaves the gate rolling", _game.player.state.velocity.length() > 1.0, str(_game.player.state.velocity))
+	while _morning.busy():
+		_morning.step(DT)
+
+	await _die("lobber")
+	var eager := _to_rolling(true)
+	print("TIMING last hit to rolling, pressed at once %.2f s" % eager)
+	_t.check("M3 pressed at once within 3 s", eager <= 3.0 and _game.flow.in_stage(), "%.2f s" % eager)
+	while _morning.busy():
+		_morning.step(DT)
+
+	await _die("hooker")
+	_morning.step(NextMorning.HOLD_S)
+	_morning.step(NextMorning.COVER_S)
+	_morning.step(NextMorning.BUILD_AT_S)
+	var waits: Vector3 = _game.player.ball_position()
+	for i in 5:
+		await physics_frame
+	_t.check("M6 the ball waits while the card covers it", _game.flow.in_stage() and _game.player.frozen() and _game.player.ball_position().is_equal_approx(waits))
+	_to_rolling(true)
+	while _morning.busy():
+		_morning.step(DT)
+
+	await _die("chaser")
+	_morning.step(DT)
+	_morning.press(_key(KEY_TAB))
+	_t.check("M4 one key opens the page with the numbers", _game.screens.visible and not _morning.busy() and _game.flow.state_name() == "summary")
+	_t.eq("M1 four deaths are four mornings", LastDay.mornings(profile), 4)
+	_game.summary_latched = false
+	_game.screen_key(KEY_N)
+	_t.check("M4 and the page still starts a run", _game.flow.in_stage())
+	_culprit()
+
+	await _boot()
+	_t.eq("M1 the mornings are there after a new launch", LastDay.mornings(_game.ctx.profile), 4)
+	_game.free()
+	_profiles()
+	_lines()
+	_wipe()
+	quit(_t.verdict())
+
+
+func _culprit() -> void:
+	var made := []
+	var ball: Vector3 = _game.player.shown_position()
+	for far in [30.0, 6.0]:
+		var body = _game.combat.spawn_enemy("chaser", ball + Vector3(far, 2.0, 0.0))
+		made.append(body)
+	var hit = _morning.hit
+	hit.show_hit({"by": "chaser"}, {})
+	_t.check("M8 the nearest of its kind did it", made[1] != null and hit.place().is_equal_approx(made[1].global_position), str(hit.place()))
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	var frame := Vector2(root.get_visible_rect().size)
+	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 2.0, 14.0), made[1].global_position)
+	_t.check("M8 in the picture it gets a loop", not hit.loop_on(cam, frame).is_empty())
+	cam.look_at_from_position(made[1].global_position + Vector3(0.0, 2.0, 14.0), made[1].global_position + Vector3(0.0, 0.0, 40.0))
+	_t.check("M8 behind the camera it gets none", hit.loop_on(cam, frame).is_empty())
+	hit.clear()
+	_t.check("M8 nothing is pointed at when nothing is known", not hit.place().is_finite())
+	cam.free()
+
+
+func _profiles() -> void:
+	var path := DIR + "old-profile.json"
+	var profile = Profile.new(path)
+	profile.load_profile()
+	profile.save()
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	doc.erase("days")
+	_write(path, doc)
+	var old = Profile.new(path)
+	_t.check("M2 a profile from before days loads", old.load_profile() and LastDay.mornings(old) == 0, old.last_error)
+	for i in LastDay.KEPT + 3:
+		LastDay.note_death(old, "run-%d" % i, "chaser", "E01", "dam", Vector3(i, 0.0, 0.0))
+	_t.check("M2 ten days are kept and every morning counted", LastDay.deaths(old).size() == LastDay.KEPT and LastDay.mornings(old) == LastDay.KEPT + 3)
+	_t.eq("M2 the last one is the latest", LastDay.last_place(old)["at"], Vector3(LastDay.KEPT + 2, 0.0, 0.0))
+	old.save()
+	var again = Profile.new(path)
+	again.load_profile()
+	_t.check("M2 and they come back from the file", LastDay.mornings(again) == LastDay.KEPT + 3 and LastDay.places(again, "dam").size() == LastDay.KEPT)
+	again.set_days({"mornings": "many", "ends": [1, {"by": 3}, {"by": "chaser", "map": "dam", "at": ["x", 0, 0]}], "run": 7})
+	_t.check("M2 a damaged one reads as never", LastDay.mornings(again) == 0 and LastDay.deaths(again).is_empty() and LastDay.last_killer(again) == "")
+
+
+func _write(path: String, doc: Dictionary) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(doc))
+	file.close()
+
+
+func _lines() -> void:
+	var plain := []
+	for id in EventKinds.attack_ids():
+		var row := EventKinds.attack_row(id)
+		if row["allegiance"] == "hostile" and row["owner_kind"] in ["roster", "rogue"] and MossMornings.line({"by": row["owner"], "attack": id}) == MossMornings.PLAIN:
+			plain.append(id)
+	_t.eq("M7 everything that hits has its line", plain, [])
+	var long := []
+	for table in [MossMornings.ROWS, MossMornings.BY_THREAT, MossMornings.BY_OWNER, {"": MossMornings.PLAIN}]:
+		for key in table:
+			var words: String = table[key]
+			if words.length() > MossMornings.LONGEST or MorningCard.wrapped(words, MorningCard.CARD.size.x - MorningCard.LINE_AT.x * 2.0).size() > 3:
+				long.append(key)
+	_t.eq("M7 every line fits the card", long, [])
+	_t.eq("M7 nothing known is said plainly", MossMornings.line({}), MossMornings.PLAIN)
+	_t.check("M7 a card of thirty-two holes is followed by a fresh one", MorningCard.holes_shown(32) == 32 and MorningCard.holes_shown(33) == 1)
