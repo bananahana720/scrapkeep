@@ -329,18 +329,18 @@ func line_shaft(radius: float) -> void:
 	stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-# The broom can fling a fitter straight through the chase camera.
-func _brood_finish(source: StandardMaterial3D) -> StandardMaterial3D:
+# A falling slab or flung fitter can pass through the chase camera.
+func _debris_finish(source: StandardMaterial3D) -> StandardMaterial3D:
 	var mat := source.duplicate() as StandardMaterial3D
 	Palette.fade_scenery(mat)
 	return mat
 
 
 func _build_brood() -> void:
-	var iron := _brood_finish(_iron)
-	var mint := _brood_finish(_mint)
-	var gold := _brood_finish(_gold)
-	var dark := _brood_finish(_dark)
+	var iron := _debris_finish(_iron)
+	var mint := _debris_finish(_mint)
+	var gold := _debris_finish(_gold)
+	var dark := _debris_finish(_dark)
 	for i in Floors.LEAVES:
 		var bug := _nut(_tools, 1.1, Vector3.ZERO, dark)
 		_nut(bug, 0.42 + 0.2 * (i % 3), Vector3.UP * 0.65, mint)
@@ -365,7 +365,7 @@ func build_tools() -> void:
 	_build_brood()
 	_mark = _ring(_tools, 5, Vector3.ZERO, _danger)
 	_tool_detail()
-	_slab = _box(_tools, Vector3(6, 0.6, 5), Vector3.ZERO, _iron)
+	_slab = _box(_tools, Vector3(6, 0.6, 5), Vector3.ZERO, _debris_finish(_iron))
 	for i in 18:
 		var chip := _box(self, Vector3(0.24, 0.27, 1.3), Vector3.ZERO, _gold if i % 3 == 0 else _iron)
 		chip.hide()
