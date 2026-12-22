@@ -263,5 +263,5 @@ void fragment() {
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
 	EMISSION = col * (1.0 - metal * 0.6) * mix(ground_light, sky_light, skyward) * shade_fill * open;
 	AO = open * (1.0 - grime * 0.3);
-	AO_LIGHT_AFFECT = 0.25;
+	AO_LIGHT_AFFECT = mix(0.95, 0.25, smoothstep(0.2, 0.55, open));
 }

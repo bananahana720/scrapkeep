@@ -34,6 +34,9 @@ var way := PackedFloat32Array()
 var lane := PackedFloat32Array()
 var index := PackedInt32Array()
 
+## How much daylight reaches this pile: 1 outdoors, little in a closed hall.
+var daylight := 1.0
+
 var _dice: RandomNumberGenerator
 
 
@@ -80,12 +83,17 @@ static func glass() -> ShaderMaterial:
 
 ## A new concrete panel's colour: its own number, its scan, how open it lies, and whether it is a painted deck.
 func pour(scan: Scan, open := 1.0, deck := false) -> Color:
-	return Color(_dice.randf(), scan / 8.0, open, 0.125 if deck else 0.0)
+	return Color(_dice.randf(), scan / 8.0, open * daylight, 0.125 if deck else 0.0)
+
+
+## A pane of glass. `lit` when the day stands behind it.
+func pane(lit: bool) -> Color:
+	return Color(_dice.randf(), 1.0 if lit else 0.0, 1.0, 1.0)
 
 
 ## A new plate's colour: its own number, its rivets, how open it lies and its paint.
 func tone(rivets: Rivets, paint: Paint, open := 1.0) -> Color:
-	return Color(_dice.randf(), rivets / 8.0, open, paint / 8.0)
+	return Color(_dice.randf(), rivets / 8.0, open * daylight, paint / 8.0)
 
 
 func point(p: Vector3, n: Vector3, along: Vector3, across: Vector3, uv: Vector2, of: Vector2, look: Color) -> int:

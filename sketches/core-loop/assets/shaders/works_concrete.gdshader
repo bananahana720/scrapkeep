@@ -79,7 +79,7 @@ void fragment() {
 	float rough = mix(0.72, 1.0, nr.a);
 	// Warm cream grey of this dam, whatever stone the scan was cast from.
 	float grey = dot(col, vec3(0.3, 0.55, 0.15));
-	col = mix(col, grey * vec3(1.28, 1.0, 0.72), 0.85) * (deck ? 1.15 : 2.0);
+	col = mix(col, grey * vec3(1.17, 1.0, 0.78), 0.85) * (deck ? 1.15 : 2.0);
 
 	vec2 rim = min(p, size - p);
 	float edge = min(rim.x, rim.y);
@@ -107,8 +107,8 @@ void fragment() {
 		float down = size.y - p.y;
 		float runs = texture(wear_tex, vec2(p.x / 5.0 + seed * 9.0, p.y / 26.0)).a;
 		float fine = texture(wear_tex, vec2(p.x / 1.7 + seed * 5.0, p.y / 11.0)).a;
-		float streak = smoothstep(0.45, 0.95, runs * 0.7 + fine * 0.4) * (0.25 + 0.75 * exp(-down / 4.5)) * steep;
-		col = mix(col, col * vec3(0.34, 0.32, 0.30), streak * 0.85);
+		float streak = smoothstep(0.42, 0.86, runs * 0.65 + fine * 0.42) * (0.16 + 0.84 * exp(-down / 6.0)) * steep;
+		col = mix(col, col * vec3(0.34, 0.32, 0.30), streak);
 		float lime = smoothstep(0.90, 1.0, fine) * smoothstep(0.55, 0.8, broad.r) * steep;
 		col = mix(col, vec3(0.70, 0.68, 0.62), lime * 0.4);
 		float splash = 1.0 - smoothstep(0.2, 2.6 + 2.0 * broad.g, world.y - foot_y + mid.r);
@@ -149,7 +149,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
 	AO = panel.b * mix(0.75, 1.0, ah.a);
-	AO_LIGHT_AFFECT = 0.2;
+	AO_LIGHT_AFFECT = mix(0.95, 0.2, smoothstep(0.2, 0.7, panel.b));
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
 	EMISSION = col * mix(ground_light, sky_light, skyward) * shade_fill * panel.b;
 }

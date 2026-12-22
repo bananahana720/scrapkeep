@@ -25,6 +25,7 @@ const WATER_MPS := 17.0
 const IRON_RANGE_M := 420.0
 ## A thin board whose foot is higher than this stands on towers.
 const HANGS_M := 24.0
+const HALL_DAYLIGHT := 0.3
 const BAY_M := 7.4
 const PIER_WIDE_M := 1.1
 const INSET_M := 0.22
@@ -57,6 +58,8 @@ class Shard extends Node3D:
 
 var _dice := RandomNumberGenerator.new()
 var _skylights := {}
+## The room the boards close in. Nothing in there sees the sky.
+var _hall := AABB()
 
 
 ## Dresses what `works` built from `rows` and hides the grey faces it stands in for.
@@ -64,6 +67,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 	var look := (load("res://src/presentation/pipe_look.gd") as GDScript).new() as Node3D
 	look.name = "PipeLook"
 	works.add_child(look)
+	look._hall = _hall_of(rows)
 	works.kicker_broke.connect(look.shatter)
 	for row: Dictionary in rows:
 		var id := String(row.get("id", ""))
@@ -78,7 +82,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 				look.channel(row, ground, _others(row, rows))
 			"board":
 				_clear(works.get_node(id))
-				if float(row["at"][1]) - float(row["size"][1]) * 0.5 > HANGS_M and float(row["size"][2]) < 3.0:
+				if _hangs(row):
 					look.screen(row, ground)
 				else:
 					look.slab(row)
@@ -109,6 +113,25 @@ static func _joins(row: Dictionary, rows: Array, ground: Callable) -> bool:
 	return false
 
 
+static func _hall_of(rows: Array) -> AABB:
+	var out := AABB()
+	for row: Dictionary in rows:
+		if row.get("kind", "") != "board" or _hangs(row):
+			continue
+		var size := Vector3(row["size"][0], row["size"][1], row["size"][2])
+		var part := AABB(Vector3(row["at"][0], row["at"][1], row["at"][2]) - size * 0.5, size)
+		out = part if out.size == Vector3.ZERO else out.merge(part)
+	return out.grow(-1.4) if out.size != Vector3.ZERO else out
+
+
+static func _hangs(row: Dictionary) -> bool:
+	return float(row["at"][1]) - float(row["size"][1]) * 0.5 > HANGS_M and float(row["size"][2]) < 3.0
+
+
+func _daylight(p: Vector3) -> float:
+	return HALL_DAYLIGHT if _hall.has_point(p) else 1.0
+
+
 static func _clear(built: Node) -> void:
 	for grey: MeshInstance3D in built.find_children("*", "MeshInstance3D", true, false):
 		grey.visible = false
@@ -125,6 +148,8 @@ func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 	for c in courses:
 		var first := c * COURSE
 		var last := path.size() - 1 if c == courses - 1 else first + COURSE
+		for pile: Iron in [skin, iron, bed]:
+			pile.daylight = _daylight(path[first].at + Vector3.UP)
 		_course(skin, iron, path, lanes, c, first, last, func(p: Vector3) -> bool: return _open(row, others, p))
 		_rib(iron, path[first])
 		if c == courses - 1:
@@ -484,6 +509,9 @@ func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3,
 	var up := Vector3.UP
 	var bays := maxi(1, roundi(length / BAY_M))
 	var step := length / bays
+	var daylight := _daylight(corner + long * 0.5 + up * tall * 0.5 + out * 2.0)
+	stone.daylight = daylight
+	iron.daylight = daylight
 	if step < PIER_WIDE_M * 3.0:
 		stone.flat(corner, long, up * tall, out, stone.pour(Iron.Scan.LAYERS))
 		return
@@ -493,6 +521,10 @@ func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3,
 		stone.flat(corner + along * from, along * (to - from), up * tall, out, stone.pour(Iron.Scan.BOARDS))
 		for edge: float in ([to] if k == 0 else [from] if k == bays else [from, to]):
 			stone.flat(corner + along * edge, -out * INSET_M, up * tall, along * (1.0 if edge == to else -1.0), stone.pour(Iron.Scan.BOARDS, 0.7))
+	for band: Vector2 in ([Vector2(tall - 0.95, 0.95), Vector2(0.0, 0.7)] if tall > 14.0 else []):
+		var deep := out * 0.1
+		stone.flat(corner + deep + up * band.x, long, up * band.y, out, stone.pour(Iron.Scan.STAINED))
+		stone.flat(corner + up * (band.x if band.x > 1.0 else band.y), long, deep, Vector3.DOWN if band.x > 1.0 else Vector3.UP, stone.pour(Iron.Scan.STAINED, 0.7))
 	for k in bays:
 		var at := corner + along * (step * k + PIER_WIDE_M * 0.5) - out * INSET_M
 		var wide := step - PIER_WIDE_M
@@ -504,24 +536,24 @@ func _wall(stone: Iron, iron: Iron, glass: Iron, corner: Vector3, long: Vector3,
 		stone.flat(at, along * wide, up * sill, out, stone.pour(Iron.Scan.LAYERS, 0.9))
 		stone.flat(at + up * head, along * wide, up * (tall - head), out, stone.pour(Iron.Scan.LAYERS, 0.8))
 		stone.flat(at + up * sill, along * wide, out * INSET_M, Vector3.UP, stone.pour(Iron.Scan.STAINED))
-		_window(iron, glass, at + up * sill, along * wide, up * (head - sill), out)
+		_window(iron, glass, daylight < 1.0, at + up * sill, along * wide, up * (head - sill), out)
 
 
 ## Small panes in a steel grid over a dark room. Some are gone.
-func _window(iron: Iron, glass: Iron, corner: Vector3, wide: Vector3, tall: Vector3, out: Vector3) -> void:
+func _window(iron: Iron, glass: Iron, lit: bool, corner: Vector3, wide: Vector3, tall: Vector3, out: Vector3) -> void:
 	iron.flat(corner - out * 0.03, wide, tall, out, iron.tone(Iron.Rivets.NONE, Iron.Paint.IRON, 0.0))
-	var across := maxi(2, roundi(wide.length() / 0.9))
-	var high := maxi(2, roundi(tall.length() / 1.1))
+	var across := maxi(2, roundi(wide.length() / 1.25))
+	var high := maxi(2, roundi(tall.length() / 1.45))
 	for i in across:
 		for j in high:
-			if _dice.randf() < 0.14:
+			if _dice.randf() < 0.12 and not lit:
 				continue
-			glass.flat(corner + wide * i / across + tall * j / high + out * 0.02, wide / across, tall / high, out, glass.tone(Iron.Rivets.NONE, Iron.Paint.IRON))
+			glass.flat(corner + wide * i / across + tall * j / high + out * 0.02, wide / across, tall / high, out, glass.pane(lit))
 	for i in across + 1:
-		var thick := 0.14 if i % 3 == 0 else 0.06
+		var thick := 0.26 if i in [0, across] else 0.12
 		iron.strap(corner + wide * i / across + out * 0.05, corner + wide * i / across + tall + out * 0.05, out, thick, Iron.Paint.TEAL)
 	for j in high + 1:
-		iron.strap(corner + tall * j / high + out * 0.055, corner + tall * j / high + wide + out * 0.055, out, 0.12 if j in [0, high] else 0.06, Iron.Paint.TEAL)
+		iron.strap(corner + tall * j / high + out * 0.055, corner + tall * j / high + wide + out * 0.055, out, 0.24 if j in [0, high] else 0.12, Iron.Paint.TEAL)
 
 
 func _roof(stone: Iron, iron: Iron, middle: Vector3, size: Vector3, turn: Basis) -> void:
@@ -530,11 +562,12 @@ func _roof(stone: Iron, iron: Iron, middle: Vector3, size: Vector3, turn: Basis)
 	var x := turn.x * size.x / across
 	var z := turn.z * size.z / down
 	var corner := middle - turn * (size * 0.5)
+	iron.daylight = _daylight(middle - Vector3.UP * 3.0)
 	for i in across:
 		for j in down:
 			var at := corner + x * i + z * j
 			stone.flat(at + Vector3.UP * size.y, x, z, Vector3.UP, stone.pour(Iron.Scan.CRACKED if _dice.randf() < 0.3 else Iron.Scan.STAINED))
-			stone.flat(at, x, z, Vector3.DOWN, stone.pour(Iron.Scan.BOARDS, 0.35))
+			stone.flat(at, x, z, Vector3.DOWN, stone.pour(Iron.Scan.BOARDS, 0.8 * iron.daylight))
 	for way: float in [-1.0, 1.0]:
 		var side := turn.x * way
 		stone.flat(middle + side * size.x * 0.5 - turn.z * size.z * 0.5 - Vector3.UP * size.y * 0.5, turn.z * size.z, Vector3.UP * size.y, side, stone.pour(Iron.Scan.BOARDS))
@@ -542,7 +575,7 @@ func _roof(stone: Iron, iron: Iron, middle: Vector3, size: Vector3, turn: Basis)
 		stone.flat(middle + side * size.z * 0.5 - turn.x * size.x * 0.5 - Vector3.UP * size.y * 0.5, turn.x * size.x, Vector3.UP * size.y, side, stone.pour(Iron.Scan.BOARDS))
 	for j in down + 1:
 		var at := corner + z * clampf(j, 0.04, down - 0.04) - Vector3.UP * 0.3
-		iron.bar(at, at + turn.x * size.x, Vector3.UP, 0.32, 0.6, Iron.Paint.IRON, 0.4)
+		iron.bar(at, at + turn.x * size.x, Vector3.UP, 0.32, 0.6)
 
 
 ## A concrete splash wall: smooth towards the water, ribbed behind, on lattice towers.
