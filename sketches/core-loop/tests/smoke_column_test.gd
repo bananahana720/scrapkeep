@@ -14,6 +14,14 @@ extends SceneTree
 # Planted: the column hidden, the same measure falls under SIGHT_SHARE, so the measure can fail.
 # Evidence limit: the ground the ray reads is the stage's height(); past the 1.6 km square that is the square's edge.
 
+# PLANT --plant-sleep -> [the Warden starts asleep]
+# PLANT --plant-wake -> [engagement thickens and speeds up the column]
+# PLANT --plant-clear -> [the sky clears in six seconds]
+# PLANT --plant-retry -> [retry restores a fresh sleeping column]
+# PLANT --plant-palette -> [every park draws its world colours]
+
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -103,10 +111,88 @@ func _run() -> void:
 	var hidden := _share(column, eyes, height)
 	t.check("planted: the column hidden falls under the share", hidden["share"] < SIGHT_SHARE, "%.3f" % hidden["share"])
 	column.show()
-	t.eq("expected check count", t.checks + 1, 12)
+	t.eq("approach check count", t.checks + 1, 12)
+	_fight(game, stage_root, stage)
+	_parks(game)
 	game.queue_free()
 	await process_frame
 	quit(t.verdict())
+
+
+func _fight(game, stage_root: Node3D, stage: int) -> void:
+	var column = stage_root.get_node_or_null("WardenSmoke")
+	if not t.check("the tower has its own smoke", column != null):
+		return
+	var mat: ShaderMaterial = column.view.material_override
+	var start: float = mat.get_shader_parameter("travel")
+	game.events.warden_engaged.emit(stage if T.plant_active("--plant-sleep") else stage + 1)
+	column.advance(1.0)
+	var idle_speed: float = mat.get_shader_parameter("travel") - start
+	t.check("the Warden starts asleep", column.view.visible and idle_speed > 0.0 and mat.get_shader_parameter("pressure") == 0.0)
+	if not T.plant_active("--plant-wake"):
+		game.events.warden_engaged.emit(stage)
+	column.advance(1.5)
+	var awake: float = mat.get_shader_parameter("travel")
+	column.advance(1.0)
+	t.check("engagement thickens and speeds up the column", mat.get_shader_parameter("pressure") > 0.9
+		and mat.get_shader_parameter("travel") - awake > 2.0 * idle_speed)
+	var fast: float = mat.get_shader_parameter("travel")
+	var previous := MotionPrefs.reduced_motion
+	MotionPrefs.reduced_motion = true
+	column.advance(1.0)
+	MotionPrefs.reduced_motion = previous
+	t.check("reduced motion holds the plume nearly still", mat.get_shader_parameter("travel") - fast < idle_speed * 0.1)
+	game.events.beacon_unsealed.emit(stage)
+	column.advance(3.0)
+	t.check("steam lifts away before it vanishes", column.view.visible and is_equal_approx(mat.get_shader_parameter("release"), 0.5))
+	column.advance(3.0)
+	if T.plant_active("--plant-clear"):
+		column.view.show()
+	t.check("the sky clears in six seconds", not column.view.visible)
+	if not T.plant_active("--plant-retry"):
+		game.flow.enter_stage(stage, Vector3.ZERO, true)
+	column = game.ctx.terrain.geometry_root(stage).get_node("WardenSmoke")
+	mat = column.view.material_override
+	t.check("retry restores a fresh sleeping column", column.view.visible and mat.get_shader_parameter("pressure") == 0.0
+		and mat.get_shader_parameter("travel") == 0.0 and mat.get_shader_parameter("release") == 0.0)
+
+
+func _parks(game) -> void:
+	var feet := ["cf6937", "cf6937", "ff651b", "ff651b", "739ebb", "739ebb"]
+	var seen := []
+	for stage in range(1, feet.size() + 1):
+		game.flow.enter_stage(stage, Vector3.ZERO, false)
+		var column = game.ctx.terrain.geometry_root(stage).get_node_or_null("WardenSmoke")
+		if column == null:
+			continue
+		var mat: ShaderMaterial = column.view.material_override
+		if T.plant_active("--plant-palette") and stage == 3:
+			mat.set_shader_parameter("foot", Color.BLACK)
+		var foot: Color = mat.get_shader_parameter("foot")
+		seen.append(foot.to_html(false))
+		var top: Array = game.ctx.terrain.map_for(stage).park.landmark.sight_top
+		t.check("park %d marks the Warden's landmark" % stage, Vector2(column.home.x, column.home.z) == Vector2(top[0], top[2])
+			and column.view.visible and mat.get_shader_parameter("pressure") == 0.0)
+	t.eq("every park draws its world colours", seen, feet)
+	var column = game.ctx.terrain.geometry_root(6).get_node("WardenSmoke")
+	var mat: ShaderMaterial = column.view.material_override
+	var saved := FlashGuard.on
+	FlashGuard.on = false
+	column.advance(0.10 / 0.017)
+	var peak: float = mat.get_shader_parameter("lightning")
+	FlashGuard.on = true
+	column.advance(0.0)
+	FlashGuard.on = saved
+	t.check("storm light respects reduced flashes", peak > 0.0 and mat.get_shader_parameter("lightning") < peak)
+	for hz in [60, 90, 120]:
+		game.flow.enter_stage(6, Vector3.ZERO, true)
+		column = game.ctx.terrain.geometry_root(6).get_node("WardenSmoke")
+		game.events.beacon_unsealed.emit(6)
+		for frame in 6 * hz - 1:
+			column.advance(1.0 / hz)
+		var lifting: bool = column.view.visible
+		column.advance(1.0 / hz)
+		t.check("six-second release at %d Hz" % hz, lifting and not column.view.visible)
 
 
 func _row(park: Dictionary, id: String) -> Dictionary:

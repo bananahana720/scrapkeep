@@ -3,18 +3,25 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const Impostor := preload("res://src/presentation/landmark_impostor.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const Billows := preload("res://src/presentation/smoke_column.gdshader")
 
+enum Phase { SLEEPING, AWAKE, CLEARING }
 
-const RIBBONS := 3
-const ROWS := 14
+const PALETTES := {
+	1: {"shade": Color("66798d"), "light_side": Color("fff0d0"), "foot": Color("cf6937"), "storm": 0.0},
+	2: {"shade": Color("171b2d"), "light_side": Color("877e80"), "foot": Color("ff651b"), "storm": 0.0},
+	3: {"shade": Color("323752"), "light_side": Color("b1c4dd"), "foot": Color("739ebb"), "storm": 1.0},
+}
+const BILLOWS := 18
+const CLEAR_S := 6.0
 const RISE_M := 330.0
-const FOOT_W := 34.0
-const TOP_W := 120.0
 const LEAN := Vector3(110.0, 0.0, -30.0)
-const GLOW_SHARE := 0.16
 const SIGHT_M := 150.0
 const EDGE_IN_M := 10.0
-const DRIFT_S := 30.0
 const CARD_SIZE := Vector2(420.0, 120.0)
 const CARD_SINK := 0.12
 const CARD_COLS := 24
@@ -43,30 +50,94 @@ void fragment() {
 const CARD_PRIORITY := -2
 const COLUMN_PRIORITY := -1
 
-const SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-uniform float drift_s = 30.0;
-void vertex() {
-	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	POSITION.z = POSITION.w * 0.999999;
-#else
-	POSITION.z = 0.0;
-#endif
-}
-void fragment() {
-	float edge = 1.0 - abs(UV.x * 2.0 - 1.0);
-	float puff = 0.82 + 0.18 * sin(UV.y * 19.0 - TIME * 6.2831 / drift_s + UV.x * 5.0);
-	ALBEDO = COLOR.rgb * (0.9 + 0.1 * puff);
-	ALPHA = COLOR.a * smoothstep(0.0, 0.55, edge) * puff;
-}
-"""
-
-const COLUMN_SHADER_META := "_smoke_column_shader"
 const CARD_SHADER_META := "_smoke_card_shader"
 
 var home := Vector3.ZERO
+var radius := 0.0
+var view: MeshInstance3D
+var card: MeshInstance3D
+var card_home := Transform3D.IDENTITY
+var card_radius := 0.0
+var _material: ShaderMaterial
+var _stage: int
+var _phase := Phase.SLEEPING
+var _pressure := 0.0
+var _travel := 0.0
+var _release := 0.0
+var _storm := 0.0
+
+
+static func enter_stage(ctx, stage: int) -> void:
+	if ctx.get("terrain") == null or not ctx.terrain.has_method("map_for"):
+		return
+	var map = ctx.terrain.map_for(stage)
+	if map == null or not "park" in map or map.park.is_empty():
+		return
+	var root: Node3D = ctx.terrain.geometry_root(stage)
+	var column = root.get_node_or_null("WardenSmoke")
+	if column == null:
+		# The approach points to the next destination. The fight is at the landmark.
+		var top: Array = map.park.landmark.sight_top
+		column = new()
+		column.name = "WardenSmoke"
+		column.home = Vector3(top[0], top[1] - 16.0, top[2])
+		column._build()
+		root.add_child(column)
+	var world: int = ctx.stages.world_of(stage)
+	var look := WorldLook.stage_look(stage, world, map.park.map, map.park, ctx.flow.stage_look_id())
+	var angles: Vector3 = look.sun_rotation
+	var sun := Basis.from_euler(angles * (PI / 180.0)).z
+	column.start(ctx.events, stage, PALETTES[world], sun)
+	var approach = root.get_node_or_null("SpillwayScenery/SmokeColumn")
+	if approach != null:
+		approach.start(ctx.events, stage, PALETTES[world], sun)
+
+
+func start(events, stage: int, colours: Dictionary, sun: Vector3) -> void:
+	_stage = stage
+	_phase = Phase.SLEEPING
+	_pressure = 0.0
+	_travel = 0.0
+	_release = 0.0
+	_storm = colours.storm
+	view.show()
+	for key in ["shade", "light_side", "foot"]:
+		_material.set_shader_parameter(key, colours[key])
+	_material.set_shader_parameter("to_sun", sun)
+	if not events.warden_engaged.is_connected(_engage):
+		events.warden_engaged.connect(_engage)
+		events.beacon_unsealed.connect(_clear)
+	advance(0.0)
+
+
+func _engage(stage: int) -> void:
+	if stage == _stage and _phase == Phase.SLEEPING:
+		_phase = Phase.AWAKE
+
+
+func _clear(stage: int) -> void:
+	if stage == _stage:
+		_phase = Phase.CLEARING
+
+
+func advance(delta: float) -> void:
+	if _release >= 1.0:
+		return
+	var motion := 0.025 if MotionPrefs.reduced_motion else 1.0
+	if _phase == Phase.AWAKE:
+		_pressure = move_toward(_pressure, 1.0, delta / 1.25)
+	elif _phase == Phase.CLEARING:
+		_release = minf(1.0, _release + delta / CLEAR_S)
+		if is_equal_approx(_release, 1.0):
+			_release = 1.0
+			view.hide()
+	_travel = fmod(_travel + delta * motion * lerpf(0.017, 0.045, _pressure), 1.0)
+	var glow := maxf(0.0, 1.0 - absf(fmod(_travel * 5.0, 1.0) - 0.5) * 14.0)
+	_material.set_shader_parameter("lightning", FlashGuard.spike(0.0, _storm * glow * glow * motion))
+	_material.set_shader_parameter("motion", motion)
+	_material.set_shader_parameter("travel", _travel)
+	_material.set_shader_parameter("pressure", _pressure)
+	_material.set_shader_parameter("release", _release)
 
 
 static func _cached_shader(meta_key: String, source: String) -> Shader:
@@ -80,11 +151,6 @@ static func _cached_shader(meta_key: String, source: String) -> Shader:
 	if loop != null:
 		loop.set_meta(meta_key, shader)
 	return shader
-var radius := 0.0
-var view: MeshInstance3D
-var card: MeshInstance3D
-var card_home := Transform3D.IDENTITY
-var card_radius := 0.0
 
 
 static func place(parent: Node3D, map, height: Callable) -> Node3D:
@@ -95,7 +161,7 @@ static func place(parent: Node3D, map, height: Callable) -> Node3D:
 	var column := new()
 	column.name = "SmokeColumn"
 	column.home = Vector3(smoke.x, float(height.call(Vector2(clampf(smoke.x, -edge, edge), clampf(smoke.y, -edge, edge)))), smoke.y)
-	column._build()
+	column._build(0.32)
 	column._build_card(map, height, edge)
 	parent.add_child(column)
 	return column
@@ -105,20 +171,24 @@ func sight_point() -> Vector3:
 	return home + Vector3.UP * SIGHT_M + LEAN * pow(SIGHT_M / RISE_M, 2.0)
 
 
-func _build() -> void:
+func _build(strength := 1.0) -> void:
 	view = MeshInstance3D.new()
 	view.name = "Column"
 	view.top_level = true
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.mesh = column_mesh()
-	var material := ShaderMaterial.new()
-	material.shader = _cached_shader(COLUMN_SHADER_META, SHADER)
-	material.set_shader_parameter("drift_s", DRIFT_S)
-	material.render_priority = COLUMN_PRIORITY
-	view.material_override = material
+	_material = ShaderMaterial.new()
+	_material.shader = Billows
+	_material.set_shader_parameter("erosion", FxLibrary.erosion_atlas())
+	_material.set_shader_parameter("height_m", RISE_M)
+	_material.set_shader_parameter("wind", LEAN)
+	_material.set_shader_parameter("strength", strength)
+	_material.render_priority = COLUMN_PRIORITY
+	view.material_override = _material
+	# The shader expands the quads and carries the last steam downwind.
+	view.custom_aabb = AABB(Vector3(-130, -80, -190), Vector3(460, 600, 320))
+	radius = view.custom_aabb.end.length()
 	add_child(view)
-	for v: Vector3 in view.mesh.get_faces():
-		radius = maxf(radius, v.length())
 	view.transform = Transform3D(Basis.IDENTITY, home)
 
 
@@ -213,32 +283,20 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 static func column_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var glow := Palette.AMBER.lightened(0.15)
-	var smoke := Palette.CHARCOAL.lightened(0.28)
-	for r in RIBBONS:
-		var yaw := PI * float(r) / RIBBONS
-		var across := Vector3(cos(yaw), 0.0, sin(yaw))
-		for k in ROWS:
-			var quad := []
-			for corner: Vector2 in [Vector2(0, k), Vector2(1, k), Vector2(1, k + 1), Vector2(0, k + 1)]:
-				var t: float = corner.y / ROWS
-				var width := lerpf(FOOT_W, TOP_W, pow(t, 0.8))
-				var centre := Vector3.UP * RISE_M * t + LEAN * t * t
-				var colour: Color = glow.lerp(smoke, smoothstep(GLOW_SHARE * 0.5, GLOW_SHARE * 1.6, t))
-				colour.a = lerpf(0.95, 0.8, t) * (1.0 - smoothstep(0.7, 1.0, t))
-				colour = Color(colour.srgb_to_linear(), colour.a)
-				quad.append([centre + across * width * (corner.x - 0.5), Vector2(corner.x, t), colour])
-			for tri: Array in [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]:
-				for corner: Array in tri:
-					st.set_color(corner[2])
-					st.set_uv(corner[1])
-					st.add_vertex(corner[0])
+	for i in BILLOWS:
+		var h := float(i) / BILLOWS
+		var seed := Vector2(fmod(i * 2.4, TAU), fmod(i * 0.618, 1.0))
+		for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+			st.set_uv(uv)
+			st.set_uv2(seed)
+			st.add_vertex(Vector3(uv.x - 0.5, h, uv.y - 0.5))
 	return st.commit()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	advance(delta)
 	var viewport := get_viewport()
 	var camera := viewport.get_camera_3d() if viewport != null else null
 	if camera != null:

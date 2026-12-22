@@ -1,0 +1,64 @@
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+
+uniform sampler2D erosion : filter_linear_mipmap, repeat_enable;
+uniform vec4 shade : source_color;
+uniform vec4 light_side : source_color;
+uniform vec4 foot : source_color;
+uniform vec3 to_sun;
+uniform vec3 wind;
+uniform float height_m;
+uniform float travel;
+uniform float pressure;
+uniform float release;
+uniform float lightning;
+uniform float strength = 1.0;
+uniform float motion = 1.0;
+
+varying vec2 offset;
+varying vec3 light_dir;
+varying float opacity;
+varying float warmth;
+varying float charged;
+
+void vertex() {
+	// Each quad rides the same bent centreline. Face the whole eye, including from below.
+	float h = fract(VERTEX.y + travel);
+	float seed = UV2.x;
+	float growth = sqrt(h);
+	float spread = (14.0 + growth * 51.0) * (1.0 + pressure * 0.23);
+	vec3 centre = wind * h * h + vec3(0.0, height_m * h, 0.0);
+	centre.xz += vec2(sin(h * 14.0 + seed), cos(h * 11.0 - seed)) * spread * 0.34;
+	centre += (wind * (0.38 + 0.36 * h) + vec3(0.0, 72.0, 0.0)) * motion * release;
+	float radius = spread * (0.74 + 0.43 * UV2.y);
+	vec4 eye = MODELVIEW_MATRIX * vec4(centre, 1.0);
+	eye.xy += VERTEX.xz * 2.0 * radius * length(MODEL_MATRIX[0].xyz);
+	POSITION = PROJECTION_MATRIX * eye;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	POSITION.z = POSITION.w * 0.999999;
+#else
+	POSITION.z = 0.0;
+#endif
+	light_dir = mat3(VIEW_MATRIX) * to_sun;
+	offset = vec2(seed + sin(h * 6.0 + seed) * 0.09, UV2.y - h * 0.43);
+	warmth = 1.0 - smoothstep(0.02, 0.26, h);
+	charged = smoothstep(0.18, 0.5, h) * (1.0 - smoothstep(0.5, 0.85, h));
+	opacity = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.47, 1.0, h));
+	opacity *= smoothstep(release * 0.75 - 0.12, release * 0.75 + 0.08, h);
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	vec2 uv = UV * 0.41 + offset;
+	float mass = texture(erosion, uv).r;
+	float curl = texture(erosion, uv * 2.43 - offset * 1.6).r;
+	float edge = length(p) + (mass - 0.5) * 0.34 + (curl - 0.5) * 0.17;
+	float body = 1.0 - smoothstep(0.35, 0.97, edge);
+	vec3 normal = normalize(vec3(p + vec2(mass, curl) * 0.36 - 0.18, max(0.1, 1.0 - dot(p, p))));
+	float lighting = smoothstep(-0.58, 0.84, dot(normal, light_dir) + (0.5 - mass) * 0.46);
+	vec3 smoke = mix(shade.rgb, light_side.rgb, lighting);
+	smoke = mix(smoke, foot.rgb * (0.65 + 0.5 * lighting), warmth);
+	smoke += vec3(0.48, 0.74, 1.0) * lightning * body * charged;
+	ALBEDO = mix(smoke, mix(vec3(0.53, 0.62, 0.7), vec3(1.3, 1.34, 1.4), lighting), smoothstep(0.0, 0.2, release));
+	ALPHA = body * opacity * strength * (0.79 + 0.19 * pressure) * (1.0 - smoothstep(0.25, 1.0, release));
+}
