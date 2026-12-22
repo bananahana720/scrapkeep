@@ -50549,7 +50549,7 @@
      14.3,
      2.3
     ],
-    "note": "Origin on floor at base, gauge face looks along -Z, collider dam_level_board-col. Nodes Board (14 m tall x 5 m wide, pale weathered back, 3 thick dark marks + 4 thin ticks, zero digits/letters, roof & heavy feet) and Needle (1.2 m high horizontal cream float drum with dark iron end rings, no arrowhead, moves along Y from FULL=12.40 m, MID=7.40 m, to EMPTY=2.40 m)."
+    "note": "Origin on floor at base, gauge face looks along -Z, collider dam_level_board-col. Nodes Board (14 m tall x 5 m wide, dark weathered timber back, 3 thin pale marks + 4 finer ticks, zero digits/letters, roof & heavy feet) and Needle (1.2 m high horizontal cream float drum with dark iron end rings, no arrowhead, moves along Y from FULL=12.40 m, MID=7.40 m, to EMPTY=2.40 m)."
    }
   },
   {

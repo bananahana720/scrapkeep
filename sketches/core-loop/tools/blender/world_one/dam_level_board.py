@@ -39,9 +39,9 @@ C_IRON_DK = (0.14, 0.16, 0.17)       # Bold dark iron rails, roof, feet, drum en
 C_IRON_LT = (0.44, 0.46, 0.47)
 C_TIMBER_PALE = (0.64, 0.59, 0.50)   # Pale old weathered timber (vertical uprights/struts)
 C_TIMBER_DK = (0.46, 0.42, 0.36)
-C_BACK_PALE = (0.62, 0.58, 0.53)     # Pale weathered back behind drum track (stands out vs dark cliff!)
-C_BACK_RECESS = (0.40, 0.38, 0.35)   # Subtle darker vertical channel shadow behind the drum
-C_MARK_DK = (0.18, 0.20, 0.21)       # Crisp dark horizontal bars on pale back (zero digits/letters!)
+C_BACK_DARK = (0.16, 0.14, 0.12)     # Dark weathered timber back behind drum track (cream drum pops!)
+C_BACK_RECESS = (0.10, 0.09, 0.08)   # Deeper vertical channel shadow behind the rails
+C_MARK_PALE = (0.62, 0.59, 0.54)     # Pale, few and thin marks (muted vs bright cream drum!)
 C_CREAM_DRUM = (0.97, 0.93, 0.80)    # Bright worn cream STRICTLY on moving horizontal float drum!
 
 NEEDLE_EMPTY_Y = 2.40
@@ -82,21 +82,21 @@ def _build_board(lod):
             gbeam(p, "timber", (sx, 0.36, 2.25), (sx, 8.20, 0.38), 0.34, C_TIMBER_PALE)
             cbox(p, "sluice_iron", (0.64, 0.40, 0.64), (sx, 0.20, 2.25), C_IRON_DK, ch=0.025 * ch)
 
-    # Pale weathered backing panel behind the drum's track (4.20 m wide x 12.60 m high, y = 0.82 .. 13.42 m)
-    cbox(p, "sluice_iron", (4.20, 12.60, 0.32), (0.0, 7.12, 0.06), C_BACK_PALE, ch=0.03 * ch)
-    # Subtle darker outer trim frame along top & bottom edges of pale panel
+    # Dark weathered timber backing panel behind the drum's track (4.20 m wide x 12.60 m high, vertical grain)
+    cbox(p, "timber", (4.20, 12.60, 0.32), (0.0, 7.12, 0.06), C_BACK_DARK, ch=0.03 * ch)
+    # Subtle darker outer trim frame along top & bottom edges of panel
     cbox(p, "sluice_iron", (4.36, 0.26, 0.40), (0.0, 13.34, 0.04), C_IRON_DK, ch=0.02 * ch)
     cbox(p, "sluice_iron", (4.36, 0.28, 0.42), (0.0, 0.90, 0.04), C_IRON_DK, ch=0.02 * ch)
-    # Twin subtle darker recess strips tucked behind the rails to deepen the track shadow!
+    # Twin darker recess strips tucked behind the rails to deepen the track shadow!
     for sx in (-RAIL_X + 0.16, RAIL_X - 0.16):
         cbox(p, "sluice_iron", (0.28, 12.20, 0.12), (sx, 7.12, -0.10), C_BACK_RECESS, ch=0.01 * ch)
 
-    # Calm dark horizontal gauge marks on the pale back — ZERO digits, ZERO letters!
-    # 3 THICK bars (EMPTY 2.40, MID 7.40, FULL 12.40) + 4 calm thin ticks between them.
+    # Pale, few and thin gauge marks on the dark weathered timber back — ZERO digits, ZERO letters!
+    # 3 thin main ticks (EMPTY 2.40, MID 7.40, FULL 12.40) + 4 finer minor ticks between them.
     for ty in (NEEDLE_EMPTY_Y, NEEDLE_MID_Y, NEEDLE_FULL_Y):
-        cbox(p, "sluice_iron", (3.60, 0.46, 0.10), (0.0, ty, -0.13), C_MARK_DK, ch=0.01 * ch)
+        cbox(p, "sluice_iron", (3.20, 0.18, 0.08), (0.0, ty, -0.13), C_MARK_PALE, ch=0.01 * ch)
     for ty in (4.07, 5.73, 9.07, 10.73):
-        cbox(p, "sluice_iron", (2.10, 0.16, 0.07), (0.0, ty, -0.12), C_MARK_DK, ch=0.005 * ch)
+        cbox(p, "sluice_iron", (1.60, 0.09, 0.06), (0.0, ty, -0.12), C_MARK_PALE, ch=0.005 * ch)
 
     # Twin heavy dark-iron vertical guide rails flanking the drum's track (drum slides cleanly between them!)
     for sx in (-RAIL_X, RAIL_X):
