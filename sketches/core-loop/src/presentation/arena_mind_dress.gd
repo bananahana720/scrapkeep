@@ -44,6 +44,7 @@ var _env: Environment
 var _values := {}
 var _lamps := []
 var _full := {}
+var _far_dark := false
 var _rest_shown := Vector3.INF
 var _distance: Node3D
 var _stage_root: WeakRef
@@ -490,9 +491,10 @@ func take_distance(stage_root: Node3D, environment: Environment) -> void:
 	_distance = FarLand.lend(stage_root, self, DISTANCE_MAP, environment)
 
 
-# The fight is won: all lights out there go down one notch.
+# The fight is won: all lights out there go down one notch. Asked again it does nothing: a fade that starts over never ends.
 func lights_down() -> void:
-	if is_instance_valid(_distance):
+	if is_instance_valid(_distance) and not _far_dark:
+		_far_dark = true
 		_distance.lights_down()
 
 
