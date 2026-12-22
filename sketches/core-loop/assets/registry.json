@@ -42315,10 +42315,10 @@
     "recipe": "tools/blender/world_one/dw_timber.py",
     "solid_box": [
      15.0,
-     1.76,
-     1.72
+     1.77,
+     1.74
     ],
-    "note": "Pivot at centre (0,0,0). Squared log with two iron dogs at x=-5.4 and +5.4."
+    "note": "Pivot at centre (0,0,0). Canal-timber beam with two iron dogs at x=-5.4 and +5.4."
    }
   },
   {
@@ -42331,10 +42331,10 @@
     "recipe": "tools/blender/world_one/dw_timber.py",
     "solid_box": [
      15.0,
-     2.2,
-     2.0
+     2.27,
+     2.26
     ],
-    "note": "Nodes Third_1, Third_2, Third_3 (5 m each, own centre pivots, 0.6-1.8 m fresh-wood splinters, bent-open iron dog on Third_3)."
+    "note": "Nodes Third_1, Third_2, Third_3 (5 m each, own centre pivots, 12 thick splinters per break, honey-brown wood inside, bent-open iron dog on Third_3)."
    },
    "exception": {
     "tris": 2400,
@@ -45235,9 +45235,9 @@
     "solid_box": [
      8.0,
      40.0,
-     15.02
+     15.0
     ],
-    "note": "Pivot at centre (0,0,0). Banded stone outside, strike_glass veins on +X, flat -Z road with flush ladder."
+    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on +X, flat -Z road hidden inside flanks with flush ladder."
    }
   },
   {
@@ -45252,39 +45252,6 @@
    }
   },
   {
-   "id": "crown_spire_left_nb3_sandstone_strata_normal",
-   "path": "res://assets/models/world_three/crown_spire_left_nb3_sandstone_strata_normal.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "extracted by Godot from crown_spire_left.glb",
-   "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
-    "note": "Highdraft sandstone strata normal packed into crown_spire_left."
-   }
-  },
-  {
-   "id": "crown_spire_left_nb3_w3_cloud_stone_albedo",
-   "path": "res://assets/models/world_three/crown_spire_left_nb3_w3_cloud_stone_albedo.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "extracted by Godot from crown_spire_left.glb",
-   "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
-    "note": "Highdraft cloud stone albedo packed into crown_spire_left."
-   }
-  },
-  {
-   "id": "crown_spire_left_nb3_w3_cloud_stone_roughness",
-   "path": "res://assets/models/world_three/crown_spire_left_nb3_w3_cloud_stone_roughness.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "extracted by Godot from crown_spire_left.glb",
-   "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
-    "note": "Highdraft cloud stone roughness packed into crown_spire_left."
-   }
-  },
-  {
    "id": "crown_spire_right",
    "path": "res://assets/models/world_three/crown_spire_right.glb",
    "class": "park_large",
@@ -45295,9 +45262,9 @@
     "solid_box": [
      8.0,
      40.0,
-     15.02
+     15.0
     ],
-    "note": "Pivot at centre (0,0,0). Banded stone outside, strike_glass veins on -X, flat -Z road with flush ladder."
+    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on -X, flat -Z road hidden inside flanks with flush ladder."
    }
   },
   {
@@ -45309,39 +45276,6 @@
    "provenance": {
     "recipe": "tools/blender/world_three/crown_spire_halves.py",
     "note": "Flush cable clamp bolts along the -Z road face of crown_spire_right."
-   }
-  },
-  {
-   "id": "crown_spire_right_nb3_sandstone_strata_normal",
-   "path": "res://assets/models/world_three/crown_spire_right_nb3_sandstone_strata_normal.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "extracted by Godot from crown_spire_right.glb",
-   "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
-    "note": "Highdraft sandstone strata normal packed into crown_spire_right."
-   }
-  },
-  {
-   "id": "crown_spire_right_nb3_w3_cloud_stone_albedo",
-   "path": "res://assets/models/world_three/crown_spire_right_nb3_w3_cloud_stone_albedo.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "extracted by Godot from crown_spire_right.glb",
-   "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
-    "note": "Highdraft cloud stone albedo packed into crown_spire_right."
-   }
-  },
-  {
-   "id": "crown_spire_right_nb3_w3_cloud_stone_roughness",
-   "path": "res://assets/models/world_three/crown_spire_right_nb3_w3_cloud_stone_roughness.png",
-   "class": "texture",
-   "ships": true,
-   "loader": "extracted by Godot from crown_spire_right.glb",
-   "provenance": {
-    "recipe": "tools/blender/world_three/crown_spire_halves.py",
-    "note": "Highdraft cloud stone roughness packed into crown_spire_right."
    }
   },
   {
@@ -48696,14 +48630,8 @@
   "crown_scorch_tile",
   "crown_spire_left",
   "crown_spire_left_detail1",
-  "crown_spire_left_nb3_sandstone_strata_normal",
-  "crown_spire_left_nb3_w3_cloud_stone_albedo",
-  "crown_spire_left_nb3_w3_cloud_stone_roughness",
   "crown_spire_right",
   "crown_spire_right_detail1",
-  "crown_spire_right_nb3_sandstone_strata_normal",
-  "crown_spire_right_nb3_w3_cloud_stone_albedo",
-  "crown_spire_right_nb3_w3_cloud_stone_roughness",
   "crown_storm_kite",
   "crown_storm_kite_broken",
   "cut_face_long",
