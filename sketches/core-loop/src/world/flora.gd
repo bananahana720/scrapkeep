@@ -183,13 +183,15 @@ func _shed(stands: Array, ground: Callable) -> void:
 
 # A square of ground-hugging mesh. COLOR.r is the distance from the foot, 0..1.
 func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float) -> void:
+	# A tuft needs no finer net than a tree.
+	var cells := clampi(ceili(radius * 6.0), 4, PATCH_CELLS)
 	var points: Array[Vector3] = []
 	var reach: Array[float] = []
 	var uvs: Array[Vector2] = []
-	for j in PATCH_CELLS + 1:
-		for i in PATCH_CELLS + 1:
-			var u := float(i) / PATCH_CELLS
-			var v := float(j) / PATCH_CELLS
+	for j in cells + 1:
+		for i in cells + 1:
+			var u := float(i) / cells
+			var v := float(j) / cells
 			var off := Vector2(u - 0.5, v - 0.5) * 2.0
 			var world := off.rotated(turn) * radius + Vector2(at.x, at.z)
 			var y: float = (ground.call(world.x, world.y, 0.0) as Vector3).y
@@ -197,10 +199,10 @@ func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn:
 			points.append(Vector3(world.x, y + 0.02 + minf(0.12, 0.07 * radius) * exp(-off.length_squared() * 9.0), world.y))
 			reach.append(minf(1.0, off.length()))
 			uvs.append(LITTER_TILE.position + Vector2(u, v) * LITTER_TILE.size)
-	for j in PATCH_CELLS:
-		for i in PATCH_CELLS:
-			var a := j * (PATCH_CELLS + 1) + i
-			var b := a + PATCH_CELLS + 1
+	for j in cells:
+		for i in cells:
+			var a := j * (cells + 1) + i
+			var b := a + cells + 1
 			for k: int in [a, a + 1, b, a + 1, b + 1, b]:
 				st.set_color(Color(reach[k], 0, 0, 1))
 				st.set_uv(uvs[k])

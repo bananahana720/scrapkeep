@@ -44,8 +44,10 @@ var boots: Array[Node3D] = []
 func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
-	return [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _stools, _bulb_string,
-		Scrap.strew.bind(root, ground), _grow, _leaves]
+	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _stools, _bulb_string,
+		_grow, _leaves]
+	out.append_array(Scrap.pieces(root, ground))
+	return out
 
 
 func _grow() -> void:
