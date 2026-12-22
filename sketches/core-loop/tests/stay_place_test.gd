@@ -6,6 +6,7 @@ extends SceneTree
 # the Warden falls; a stage entered again starts clean; and the waits are the same at 60, 90 and 120 Hz.
 # Evidence limit: the rules and the wiring. Whether staying tempts a player is for a played run.
 
+const EventDirector := preload("res://src/world/event_director.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -202,6 +203,8 @@ func _event() -> void:
 		["a later step for nothing", "find", func(r): r.steps[2].find = "none"],
 		["a first step for nothing and no event", "find", func(r): r.erase("event")],
 		["a paid step nobody comes with", "company", func(r): r.company.pop_back()],
+		["an event that is off", "off", func(r): r.event.id = "bench3_drill_barge"],
+		["a call for an event that is off", "off", func(r): r.calls = [{"from_step": 2, "event": "hoist_boiler", "every_s": 0}]],
 	]:
 		var bad: Dictionary = park.duplicate(true)
 		plant[2].call(bad.stay_rows[0])
@@ -225,10 +228,88 @@ func _event() -> void:
 	var paid := gained.size()
 	g.flow.unseal()
 	t.eq("and the Warden pays them no second time", gained.filter(func(row): return row[1] == "overtime").size(), paid)
+	for rate in [60, 90, 120]:
+		Engine.physics_ticks_per_second = rate
+		await _taken(rate)
+		await _fought(rate)
+	Engine.physics_ticks_per_second = hz
 	await _enter(3, true)
 	g.events.enemy_struck.emit(g.flow.warden, "ram", 1.0)
 	t.check("the way opens even in the Warden fight, and nobody can stay then", _place().raise() and not _place().raise())
 	park.erase("stay_rows")
+
+
+func _finds() -> int:
+	return gained.filter(func(row): return row[1] == "overtime").size()
+
+
+# Keep the ball at a spot until a thing is so, and say how long that took. -1 when it never was.
+func _hold(at: Vector3, rate: int, most_s: float, until: Callable) -> float:
+	for i in int(most_s * rate):
+		if until.call():
+			return float(i) / rate
+		g.run.hp = 1000.0
+		g.player.reset_to(at, Vector3.ZERO)
+		await physics_frame
+	return -1.0
+
+
+func _slump() -> Dictionary:
+	return g.world.events.park_states().filter(func(s): return s.row.id == BLAST.event.id)[0]
+
+
+# A ball that stays where the rock will fall. A hit during the wait gives the whole warning and the whole wait again;
+# when the event gives up, the steps, their finds and the call are still there, and all come once the ball has gone.
+func _taken(rate: int) -> void:
+	await _enter(3, true)
+	var place := _place()
+	var slump := _slump()
+	var under := _on_ground([132, 136]) + Vector3.UP * 1.5
+	gained.clear()
+	place.raise()
+	var held := await _hold(under, rate, 16.0, func(): return slump.waited_s >= 4.0)
+	t.check("the event waits while the ball is in its place at %d Hz" % rate, held > 0.0 and slump.holding and not place.is_over())
+	t.check("and a hit still counts then at %d Hz" % rate, place.raise() and place.raise() and place.step == 3)
+	var risk: int = g.world.director.risk_beacons
+	var gave_up := await _hold(under, rate, 20.0, func(): return slump.phase != EventDirector.ANNOUNCED)
+	t.check("the hit gave it the whole warning and the whole wait again at %d Hz" % rate, gave_up >= 11.9 and not place.is_over(),
+		"%.2f s" % gave_up)
+	t.eq("it gives up and keeps the steps, the finds, the risk and the call at %d Hz" % rate,
+		[place.step, place.pot.size(), g.world.director.risk_beacons, slump.phase, slump.pending], [3, 2, risk, EventDirector.WAITING, 1])
+	# Its half minute until the next try is the director's own and is timed in park_events_test.
+	slump.ready_s = g.world.events.stage_time
+	var clear: Vector3 = place.hit_at() + Vector3(-12, 1.5, 0)
+	var began := await _hold(clear, rate, 12.0, func(): return place.is_over())
+	t.check("it comes with a whole new warning once the ball has gone at %d Hz" % rate, began >= 6.0 and _finds() == 0, "%.2f s" % began)
+	await _hold(clear, rate, 6.0, func(): return _finds() > 0)
+	t.check("and pays what was raised at %d Hz" % rate, _finds() > 0 and place.step == 0)
+
+
+# A fight close to the Warden before the warning ends holds the event back. The Warden's fall then pays the stay, once,
+# and the way still opens after it.
+func _fought(rate: int) -> void:
+	await _enter(3, true)
+	var place := _place()
+	var slump := _slump()
+	var near := _on_ground([0, 215]) + Vector3.UP * 1.5
+	for i in 3:
+		place.raise()
+	var told := await _hold(near, rate, 3.0, func(): return slump.phase == EventDirector.ANNOUNCED)
+	t.check("three hits and the event is announced at %d Hz" % rate, told >= 0.0 and place.step == 3)
+	g.events.enemy_struck.emit(g.flow.warden, "ram", 1.0)
+	await _hold(near, rate, 8.0, func(): return place.is_over())
+	t.eq("the fight holds it back, and the steps, the finds and the call stay at %d Hz" % rate,
+		[place.is_over(), place.step, place.pot.size(), slump.phase, slump.pending], [false, 3, 2, EventDirector.WAITING, 1])
+	gained.clear()
+	g.flow.unseal()
+	var paid := _finds()
+	t.check("the Warden's fall pays it at %d Hz" % rate, paid > 0, str(gained))
+	t.eq("then the stay is over at %d Hz" % rate, [place.step, place.pot.size(), g.world.director.risk_beacons, place.raise()], [0, 0, 0, false])
+	var clear: Vector3 = place.hit_at() + Vector3(-12, 1.5, 0)
+	var after := await _hold(clear, rate, 32.0, func(): return slump.phase == EventDirector.LIVE)
+	t.check("the way still opens, after the quiet, at %d Hz" % rate, after >= EventDirector.PARK_QUIET_S, "%.2f s" % after)
+	await _hold(clear, rate, 4.0, func(): return false)
+	t.eq("and pays nothing more at %d Hz" % rate, _finds(), paid)
 
 
 # Start the event, hit again every 4 s until that many hits are in, and time it to its start.
