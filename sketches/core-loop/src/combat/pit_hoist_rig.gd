@@ -19,18 +19,17 @@ const FOOT := 76.0
 const CREST := 40.0
 const LIP := 26.0
 const CREST_UP := 5.5
+# The skip's plate falls this steeply at most, and its lip stands this far clear of the ground.
 const CHUTE := 0.7
-const LIP_UP := -4.4
+const LIP_CLEAR := 0.08
 const BANK := 1.6
 const SHELL := 0.6
 const DECK_RADIUS := 13.0
 const SHAFT_RADIUS := 9.0
 const DECK_RINGS := 8
 const DECK_SIDES := 40
-const DISH_RADIUS := 35.0
 const HATCH := 3.4
 const LEAVES := 8
-const DISH_DEPTH := 10.0
 const TOUCH := 1.25
 const CLEAR_SECONDS := 0.2
 const RAIL := Vector2(0.45, 0.893)
@@ -62,6 +61,12 @@ var deck: StaticBody3D
 var cage: Node3D
 var props: Array[MeshInstance3D] = []
 var ground: Ground
+# The dish the deck sits in. The layout's own bowl row sets it, so iron and ground cannot disagree.
+var dish_depth := 10.0
+var dish_radius := 35.0
+
+var _lip_up := -4.4
+var _chute := CHUTE
 
 var _hoist: Hoist
 var _look := Look.new()
@@ -93,13 +98,13 @@ class Ground:
 
 
 # Height of the running surface above the pit floor, `r` metres out from the shaft, with the skip up.
-static func profile(r: float) -> float:
+func profile(r: float) -> float:
 	if r >= FOOT:
 		return 0.0
 	if r >= CREST:
 		var t := (FOOT - r) / (FOOT - CREST)
 		return CREST_UP * t * t * (3.0 - 2.0 * t)
-	return maxf(LIP_UP, CREST_UP - (CREST - r) * CHUTE)
+	return maxf(_lip_up, CREST_UP - (CREST - r) * _chute)
 
 
 # The lane is wide at its mouth and a shallow trough at its top, so a ball that drifts is carried back to the middle.
@@ -109,23 +114,23 @@ static func half_width(r: float) -> float:
 
 # Height above the pit floor at `off` metres to the side of the lane's middle. Past the edge it is a bank down to the
 # ground on both sides: solid all round, so a ball from the side rolls over it and none can get underneath.
-static func lane_height(r: float, off: float) -> float:
+func lane_height(r: float, off: float) -> float:
 	var half := half_width(r)
 	var u := minf(1.0, absf(off) / half)
 	var rim := TROUGH * (1.0 - smoothstep(TROUGH_FULL, TROUGH_NONE, r))
 	return profile(r) + rim * u * u - maxf(0.0, absf(off) - half) / BANK
 
 
-static func land(r: float) -> float:
-	return dished(r) - DISH_DEPTH if r < DISH_RADIUS else 0.0
+func land(r: float) -> float:
+	return dished(r) - dish_depth if r < dish_radius else 0.0
 
 
 # The deck keeps the dish's own curve, so a ball rolls over it as over the ground.
-static func dished(r: float) -> float:
-	return DISH_DEPTH * (r / DISH_RADIUS) * (r / DISH_RADIUS)
+func dished(r: float) -> float:
+	return dish_depth * (r / dish_radius) * (r / dish_radius)
 
 
-static func normal_at(r: float, bearing: Vector3) -> Vector3:
+func normal_at(r: float, bearing: Vector3) -> Vector3:
 	var slope := (profile(r + 0.25) - profile(r - 0.25)) / 0.5
 	return (Vector3.UP - bearing * slope).normalized()
 
@@ -136,11 +141,25 @@ func build(at: Vector3, bearings_deg: Array, terrain, hoist: Hoist) -> void:
 	global_position = at
 	_hoist = hoist
 	ground = Ground.new(terrain, self)
+	_read_dish(terrain, at)
+	_lip_up = land(LIP) + LIP_CLEAR
+	_chute = minf(CHUTE, (CREST_UP - _lip_up) / (CREST - LIP))
 	for deg in bearings_deg:
 		_build_lane(float(deg))
 	_build_deck()
 	_build_cage()
 	pose()
+
+
+func _read_dish(terrain, at: Vector3) -> void:
+	var map = terrain.map() if terrain.has_method("map") else null
+	if map == null or not map.has_method("warden_spec") or not map.ok:
+		return
+	for row in map.park["park_rows"]:
+		var size: Array = row["size"]
+		if row["element"] == "bowl" and Vector2(at.x - row["at"][0], at.z - row["at"][1]).length() < float(size[0]) * 0.5:
+			dish_radius = float(size[0]) * 0.5
+			dish_depth = float(size[1])
 
 
 func _build_lane(deg: float) -> void:
@@ -176,7 +195,7 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.dark_iron()))
 	var side := out.cross(Vector3.UP)
 	for hand in [-1.0, 1.0]:
-		var foot: float = DISH_DEPTH + profile(BAIL_R) - 1.0
+		var foot: float = dish_depth + profile(BAIL_R) - 1.0
 		var post := CylinderShape3D.new()
 		post.radius = BAIL_THICK
 		post.height = BAIL_UP + 1.0
@@ -192,8 +211,8 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 
 
 # Where a rope is made fast, with the skip up: the top of one post, or the middle of the bar.
-static func bail_top(out: Vector3, hand: float) -> Vector3:
-	return out * BAIL_R + out.cross(Vector3.UP) * BAIL_OFF * hand + Vector3.UP * (DISH_DEPTH + profile(BAIL_R) + BAIL_UP - 1.0)
+func bail_top(out: Vector3, hand: float) -> Vector3:
+	return out * BAIL_R + out.cross(Vector3.UP) * BAIL_OFF * hand + Vector3.UP * (dish_depth + profile(BAIL_R) + BAIL_UP - 1.0)
 
 
 # A band painted across the lane at `r`, lying on its curve.
@@ -203,7 +222,7 @@ func _stripe(out: Vector3, r: float, wide: float, sweep: float) -> PackedVector3
 
 
 func _lane_point(out: Vector3, r: float, off: float) -> Vector3:
-	return out * r + out.cross(Vector3.UP) * off + Vector3.UP * (DISH_DEPTH + lane_height(r, off))
+	return out * r + out.cross(Vector3.UP) * off + Vector3.UP * (dish_depth + lane_height(r, off))
 
 
 func _build_deck() -> void:
@@ -268,7 +287,7 @@ func pose() -> void:
 # Where to put a mark or a crew: the middle of the plate, where it is now.
 func skip_mark(i: int) -> Vector3:
 	var r := (LIP + CREST) * 0.5
-	return global_position + bearings[i] * r + Vector3.UP * (DISH_DEPTH + profile(r) + skips[i].position.y)
+	return global_position + bearings[i] * r + Vector3.UP * (dish_depth + profile(r) + skips[i].position.y)
 
 
 # The skip a slam landing here is a blow on, or -1: the plate itself and the upper half of its ramp.
@@ -279,7 +298,7 @@ func slammed_skip(at: Vector3) -> int:
 		var off := absf(local.dot(bearings[i].cross(Vector3.UP)))
 		if r < LIP - 1.0 or r > SLAM_REACH or off > half_width(r) + 0.5:
 			continue
-		var above := local.y - DISH_DEPTH - lane_height(r, off) - (skips[i].position.y if r < CREST else 0.0)
+		var above := local.y - dish_depth - lane_height(r, off) - (skips[i].position.y if r < CREST else 0.0)
 		if above > -2.5 and above < SLAM_HIGH:
 			return i
 	return -1
@@ -287,7 +306,7 @@ func slammed_skip(at: Vector3) -> int:
 
 # Where the mark for a skip hangs: on the crest, which a ball at the foot of the ramp can see.
 func crest_mark(i: int) -> Vector3:
-	return global_position + bearings[i] * CREST + Vector3.UP * (DISH_DEPTH + profile(CREST) + 1.5 + skips[i].position.y)
+	return global_position + bearings[i] * CREST + Vector3.UP * (dish_depth + profile(CREST) + 1.5 + skips[i].position.y)
 
 
 # A slam that did not count: a dull puff of spoil where it landed.
@@ -302,7 +321,7 @@ func puff(at: Vector3) -> void:
 
 # Where a straight run at a skip begins.
 func run_up(i: int) -> Vector3:
-	return global_position + bearings[i] * (FOOT + 16.0) + Vector3.UP * DISH_DEPTH
+	return global_position + bearings[i] * (FOOT + 16.0) + Vector3.UP * dish_depth
 
 
 # World height of the iron over a point, or -INF where there is none.
@@ -318,7 +337,7 @@ func surface(x: float, z: float) -> float:
 			continue
 		var up := lane_height(r, off) + (skips[i].position.y if r < CREST else 0.0)
 		if up > land(local.length()):
-			best = maxf(best, DISH_DEPTH + up)
+			best = maxf(best, dish_depth + up)
 	return global_position.y + best
 
 
@@ -349,7 +368,7 @@ func touches(i: int, ball: Vector3) -> bool:
 	var off := local.dot(out.cross(Vector3.UP))
 	if r < LIP or r > CREST or absf(off) > HALF_WIDTH + 0.5:
 		return false
-	var above: float = local.y - DISH_DEPTH - lane_height(r, off) - skips[i].position.y
+	var above: float = local.y - dish_depth - lane_height(r, off) - skips[i].position.y
 	return above * normal_at(r, out).y <= TOUCH and above > -2.0
 
 

@@ -446,4 +446,4 @@ func _whole_fight() -> void:
 		lowest = minf(lowest, up)
 		if lowest < -3.0:
 			highest = maxf(highest, up)
-	t.check("the open shaft drops a ball and blows it back out", lowest < -3.0 and highest > Rig.DISH_DEPTH, "down to %.1f, back up to %.1f" % [lowest, highest])
+	t.check("the open shaft drops a ball and blows it back out", lowest < -3.0 and highest > rig.dish_depth, "down to %.1f, back up to %.1f" % [lowest, highest])
