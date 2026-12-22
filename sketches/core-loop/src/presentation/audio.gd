@@ -352,6 +352,7 @@ var _spin_replaced := false
 var radio_hold := ""
 var radio_pinned := false
 var radio_silenced := false
+var stillness := false
 var _radio_args := []
 var _radio_respin_due := false
 var radio_finale := false
@@ -2401,6 +2402,14 @@ func set_radio_silenced(on: bool) -> void:
 	if radio_silenced == on:
 		return
 	radio_silenced = on
+	_apply_volumes()
+
+
+# Holds music and room tone at nothing, whatever the radio plans, until it is let go.
+func set_stillness(on: bool) -> void:
+	if stillness == on:
+		return
+	stillness = on
 	_apply_volumes()
 
 
@@ -6441,7 +6450,7 @@ func _apply_volumes() -> void:
 			continue
 		var level := float(volumes.get(bus, volumes["SFX"]))
 		AudioServer.set_bus_volume_linear(index, level * db_to_linear(BUSES[bus] + float(mix_db.get(bus, 0.0))))
-		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music"))
+		AudioServer.set_bus_mute(index, muted or (radio_silenced and bus == "Music") or (stillness and bus in ["Music", "Ambient"]))
 
 
 func set_muted(on: bool) -> void:

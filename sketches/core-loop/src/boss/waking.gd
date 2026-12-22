@@ -3,6 +3,7 @@ extends "res://src/boss/colossal_boss.gd"
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
+const Finale := preload("res://src/boss/waking_finale.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
@@ -12,12 +13,13 @@ const BOSS_ID := "waking"
 const FLOOR_NAMES := ["Sweep", "Sort", "Throw out"]
 const CALLS := ["Slam a leaf", "Beat repairs", "Feed the broom", "Ride the ramp"]
 const FLOOR_WARN := WakingFloors.WARN
+const BLOW_HEIGHT := 2.2
+const BLOW_SECONDS := 0.14
 const BANK_IN := 30.0
 const BANK_RISE := PAD_RADIUS - BANK_IN
 const BANK_PROFILE_STEPS := 8
 const BANK_SEGMENTS := 48
 const BANK_COLOR := Color(0.56, 0.50, 0.40)
-const LAST_BOLT := 0.85
 
 var floors: WakingFloors
 var _floor_bodies := {}
@@ -32,8 +34,8 @@ var _phases: FightPhases
 var _preview: Node3D
 var _slam := Vector3.INF
 var _last_broom := -INF
-var _finishing := 0.0
-var _silenced := false
+var _finale := Finale.new()
+var _blow: Node3D
 var _falling := false
 var _last_speed := 0.0
 var _trace_enabled := OS.get_environment("WAKING_TRACE") == "1"
@@ -44,7 +46,6 @@ func setup(ctx_ref) -> void:
 	super(ctx_ref)
 	name = "WakingBoss"
 	process_priority = 1
-	set_process(false)
 	ctx.events.slammed.connect(_slam_at)
 
 
@@ -106,7 +107,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 
 
 func exit_arena() -> void:
-	_restore_music()
+	_still(false)
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release_lights()
 	for node in [_arena_dress, _dress, _sieve]:
@@ -120,12 +121,13 @@ func exit_arena() -> void:
 		_free_body(body)
 	_floor_bodies.clear()
 	_clear_preview()
+	_clear_blow()
 	floors = null
 	_dropped_at = -INF
 	_drop_height = 0.0
 	_last_broom = -INF
 	_swing_pass = -1
-	_finishing = 0.0
+	_finale = Finale.new()
 	_falling = false
 	_slam = Vector3.INF
 	_phases = null
@@ -143,26 +145,14 @@ func _physics_process(delta: float) -> void:
 	var flat := ball - _center
 	flat.y = 0.0
 	var clearance := ball.y - _top()
-	if _finishing > 0.0:
-		_finishing += delta
-		_sieve.seat_bolt(floors, _finishing / LAST_BOLT)
-		if _finishing >= LAST_BOLT:
-			_sound("clank", _center + floors.ramp_at(WakingFloors.RAMP_ARC), 0.9)
-			_restore_music()
-			_discover(CodexEntries.WAKING_FINAL_FLOOR, ball)
-			_trace("win")
-			floors.chunks_shattered(4)
-			warden.queue_free()
-			_on_warden_died(ball, 0)
+	if _finale.running():
+		_play_finale(delta, ball)
 		return
 	if _falling and clearance < 2.0 and ctx.player.state.grounded:
 		_falling = false
-		floors.landed(flat)
 		_trace("land")
-	var back := floors.back_left
+	_step_blow(delta)
 	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
-	if back > 0.42 and floors.back_left <= 0.42:
-		_sound("grown_rattle", _deck() + floors.back_at, 0.51)
 	_seat()
 	if floors.opening >= 0:
 		if clearance < -1.0:
@@ -188,9 +178,17 @@ func _physics_process(delta: float) -> void:
 					_struck(at)
 	_last_speed = ctx.player.planar_velocity().length()
 	_slam = Vector3.INF
-	_sieve.pose(floors, _top() - _center.y)
+	_sieve.pose(floors, _top() - _center.y, _gaze())
 	ctx.flow.boss_plating = live_plating()
 	_publish_posture()
+
+
+# Where the player looks, level with the deck. The machine moves itself into this
+# view. The view is never moved to the machine.
+func _gaze() -> Vector3:
+	if ctx.camera == null or not ctx.camera.has_method("yaw_basis"):
+		return Vector3.FORWARD
+	return -ctx.camera.yaw_basis().z
 
 
 func _struck(at: Vector3) -> void:
@@ -198,6 +196,9 @@ func _struck(at: Vector3) -> void:
 	_trace("break" if broken else "crack")
 	_sound("breach_crack" if broken else "armor_crack", _deck() + at, 0.8 if broken else 1.1)
 	_sieve.scatter(at, _top() - _center.y, broken)
+	if phase == 2 and floors.repairs.has(floors.last_struck):
+		# One more lamp. Its click climbs, so the ear counts along.
+		_sound("seal_ratchet", _deck() + at, 0.85 + 0.09 * floors.lamps())
 	if broken:
 		# As on a swatter vault, the dive landed here. Holding the same
 		# press must not plant a second slam on the floor nine metres down.
@@ -221,13 +222,12 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 	var at := _deck()
 	match cue:
 		"rattle", "loose":
-			var point := floors.hump if cue == "rattle" else floors.debris
-			ctx.events.boss_attack_telegraphed.emit("waking_" + cue, FLOOR_WARN)
-			_sound("grown_rattle", at + point, 1.12)
+			ctx.events.boss_attack_telegraphed.emit("waking_" + ("bite" if cue == "rattle" else "fall"), FLOOR_WARN)
+			_sound("grown_rattle", at + _blow_point(cue == "rattle"), 1.12)
+			_commit_blow(cue == "rattle")
 		"bite", "fall":
-			var point := floors.hump if cue == "bite" else floors.debris
-			_sound("slam_boom", at + point, 0.84)
-			if flat.distance_to(point) < 5.0 and clearance < 2.2:
+			_sound("slam_boom", at + _blow_point(cue == "bite"), 0.84)
+			if _land_blow():
 				_hurt(cue)
 		"patch", "sweep":
 			_sound("seal_ratchet", at + floors.work_at(), 1.1)
@@ -244,6 +244,61 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 		if clock - _last_broom > 2.0 and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
 			_last_broom = clock
 			_hurt("broom")
+
+
+func _blow_point(bite: bool) -> Vector3:
+	if not bite:
+		return floors.debris
+	return floors.lane_from if phase == 2 else floors.hump
+
+
+# The one shared mark for a blow on the deck. It says where and when, it draws
+# itself, and its own outline decides who is hit.
+func _commit_blow(bite: bool) -> void:
+	_clear_blow()
+	var mark := Hazard.new()
+	mark.ground = Callable(self, "ground_height_at")
+	var at := _deck() + _blow_point(bite)
+	if bite and phase == 2:
+		mark.commit_lane("waking_bite", Hazard.Threat.Type.INSTANT, at, floors.lane_dir, 0.0, floors.lane_length,
+			WakingFloors.LANE_HALF, BLOW_HEIGHT, FLOOR_WARN, BLOW_SECONDS)
+	else:
+		mark.commit_annulus("waking_bite" if bite else "waking_fall", Hazard.Threat.Type.INSTANT, at,
+			Vector2(0.0, WakingFloors.BITE_REACH), BLOW_HEIGHT, FLOOR_WARN, BLOW_SECONDS)
+	ctx.root.add_child(mark)
+	_blow = mark
+
+
+func _step_blow(delta: float) -> void:
+	if not is_instance_valid(_blow):
+		return
+	_blow.step(delta)
+	if _blow.is_done():
+		_clear_blow()
+
+
+# The rules say when. Bring the mark to the very same tick, then ask it who stood there.
+func _land_blow() -> bool:
+	if not is_instance_valid(_blow):
+		return false
+	if not _blow.is_live():
+		_blow.step(_blow.seconds_until_live() + 0.0001)
+	return _blow.contains(ctx.player.shown_position())
+
+
+func _clear_blow() -> void:
+	if is_instance_valid(_blow):
+		_blow.queue_free()
+	_blow = null
+
+
+# A committed warning, or null. For the bots and the checks.
+func blow() -> Node3D:
+	return _blow if is_instance_valid(_blow) else null
+
+
+func active_hazards() -> Array:
+	return [_blow] if is_instance_valid(_blow) and not _blow.is_done() else []
 
 
 func _hurt(kind: String) -> void:
@@ -270,32 +325,60 @@ func _sound(sound: String, at: Vector3, pitch: float) -> void:
 
 func _finish() -> void:
 	_trace("crest")
-	_sound("slam_boom", ctx.player.shown_position(), 0.85)
-	_finishing = 0.001
+	_clear_blow()
+	_sound("clank", ctx.player.shown_position(), 0.8)
+	_finale.tick(0.0001)
+	_still(true)
+
+
+# The ball met the last bolt. From here on nothing can hurt and nothing holds the ball.
+func _play_finale(delta: float, ball: Vector3) -> void:
+	var beats := _finale.tick(delta)
+	_sieve.play_finale(floors, _finale.clock, _gaze())
+	var at: Vector3 = _sieve.finale_at()
+	for beat in beats:
+		match beat:
+			"wind":
+				_sound("seal_ratchet", at, 0.7 + 0.3 * _finale.clock / Finale.STRIKE)
+			"strike":
+				_trace("strike")
+				_sound("slam_boom", at, 0.62)
+				_sound("armor_crack", at, 0.7)
+				if ctx.camera != null and ctx.camera.has_method("shake"):
+					ctx.camera.shake(0.55, 0.5)
+			"place":
+				_trace("place")
+				_sound("seal_ratchet", at, 1.25)
+			"long", "short":
+				_trace(beat)
+				_knock(beat == "long")
+			"speak":
+				ctx.events.boss_spoke.emit("waking.downstairs")
+			"over":
+				_still(false)
+				_discover(CodexEntries.WAKING_FINAL_FLOOR, ball)
+				_trace("win")
+				floors.chunks_shattered(4)
+				warden.queue_free()
+				_on_warden_died(ball, 0)
+				return
+
+
+# One long blow and one short from far below the deck. The game's shared knock goes in here.
+func _knock(long: bool) -> void:
+	var below := _center + Vector3.DOWN * 14.0
+	_sound("grown_sub", below, 0.62 if long else 1.0)
+	_sound("slam_boom", below, 0.4 if long else 0.66)
+
+
+func _still(on: bool) -> void:
 	var audio = _audio()
-	if audio != null and not audio.radio_silenced:
-		_silenced = true
-		set_process(true)
-		audio.set_radio_silenced(true)
-
-
-func _process(_delta: float) -> void:
-	# The radio replans every quarter second. Hold the cut after its
-	# plan until the last bolt seats without changing the listener's mix.
-	var audio = _audio()
-	if _silenced and audio != null and not audio.radio_silenced:
-		audio.set_radio_silenced(true)
-
-
-func _restore_music() -> void:
-	set_process(false)
-	if _silenced and _audio() != null:
-		_audio().set_radio_silenced(false)
-	_silenced = false
+	if audio != null:
+		audio.set_stillness(on)
 
 
 func _seat() -> void:
-	var offset := floors.hump if phase < 3 else Vector3.ZERO
+	var offset := floors.hump if phase == 1 else Vector3.ZERO
 	if phase == 4:
 		offset = floors.ramp_at(WakingFloors.RAMP_ARC)
 	warden.global_position = _deck() + offset + Vector3.UP * (-6.0 if phase < 4 else -2.0)
@@ -305,6 +388,7 @@ func _advance(next: int) -> void:
 	for k in range(phase, next):
 		_free_body(_floor_bodies[k])
 		_floor_bodies.erase(k)
+	_clear_blow()
 	floors.descend(next - 1)
 	phase = next
 	_falling = true
@@ -362,7 +446,7 @@ func live_plating() -> float:
 
 # Seconds since the ball met the last bolt, 0 until then.
 func seating() -> float:
-	return _finishing
+	return _finale.clock
 
 
 func floor_bodies() -> Dictionary:

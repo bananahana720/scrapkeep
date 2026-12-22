@@ -1,6 +1,7 @@
 extends Node3D
 
 const Floors := preload("res://src/boss/waking_floors.gd")
+const Finale := preload("res://src/boss/waking_finale.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const Machine := preload("res://src/presentation/arena_waking_machine.gd")
@@ -8,14 +9,12 @@ const Machine := preload("res://src/presentation/arena_waking_machine.gd")
 var _machine := Machine.new()
 var _boards: Array[Node3D] = []
 var _board_frames: Array[Transform3D] = []
-var _landing: Node3D
 var _crown := Node3D.new()
 var leaves := {}
 var _tools: Node3D
 var _hump: Node3D
 var _bolt: Node3D
 var _broom: Node3D
-var _mark: Node3D
 var _slab: Node3D
 var _brood: Array[Node3D] = []
 var _flung := {}
@@ -41,6 +40,9 @@ const SKINS := [
 	{"slot": "basalt_stone", "pitch": 3.2, "gauge": 0.87, "color": Color("ffa992")},
 ]
 const PAIRS := 12
+const ROW := 16
+const LOOSE := 42
+const DRUM_HEIGHT := 10.5
 var _planks: StandardMaterial3D
 var _iron_vc: StandardMaterial3D
 var _planks_vc: StandardMaterial3D
@@ -53,10 +55,15 @@ var _ore: Array[Node3D] = []
 var _trail: Node3D
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
+var _row: Array[Node3D] = []
+var _loose: MultiMeshInstance3D
+var _loose_at: Array[Transform3D] = []
 var _dust: Array[Node3D] = []
 var _guide: Node3D
 var _chute: Node3D
 var _deck_mesh: ArrayMesh
+var _shown := 0.0
+var _hopped := 0.0
 
 
 static func _metalwork(slot: String) -> StandardMaterial3D:
@@ -209,10 +216,6 @@ func _working(f: Floors, k: int) -> void:
 	_shell.rotation.y = t * 0.46
 	_crown.rotation.y = 0.65 * t + f.bite_rise * 2.3
 	_crown.position.y = 0.55 + 1.55 * smoothstep(0.0, 0.45, f.bite_rise)
-	_landing.visible = f.back_left > 0.0
-	if _landing.visible:
-		_landing.position = f.back_at - Vector3.UP * (1.0 + 8.0 * (1.0 - smoothstep(0.0, 0.42, f.back_left)))
-		_landing.rotation.y = t * 1.95
 	_clutch.rotation.y = f.broom * 3.0
 	for i in _ore.size():
 		var rock := _ore[i]
@@ -401,17 +404,15 @@ func build_tools() -> void:
 	_broom = Node3D.new()
 	_tools.add_child(_broom)
 	_build_brood()
-	_mark = _ring(_tools, 5, Vector3.ZERO, _danger)
 	_tool_detail()
 	add_child(_machine)
 	_machine.build(_iron, _dark)
-	_landing = _shell.duplicate() as Node3D
-	add_child(_landing)
-	for r in [3.0, 5.0, 7.0]:
-		_ring(_landing, r, Vector3.UP * 1.24, _hot_dim)
-	for i in 12:
-		var arm := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12.0)
-		_box(_landing, Vector3(0.48, 0.18, 5.7), arm * 4 + Vector3.UP * 1.05, _iron_vc).rotation.y = TAU * i / 12.0
+	for i in ROW:
+		var fang := _teeth[i % _teeth.size()].duplicate() as Node3D
+		_tools.add_child(fang)
+		fang.hide()
+		_row.append(fang)
+	_strew_bolts()
 	_slab = _put_waking_glb("waking_falling_slab", _tools, Vector3.ZERO, true)
 	for i in 18:
 		var chip := _box(self, Vector3(0.24, 0.27, 1.3), Vector3.ZERO, _gold if i % 3 == 0 else _iron)
@@ -464,6 +465,39 @@ func build_tools() -> void:
 	_bolt = _put_waking_glb("waking_climb_bolt", _ramp, end + Vector3.UP * 1.8)
 
 
+# Bolts of three broken floors lie about the last one. They look like litter
+# until the ground knocks.
+func _strew_bolts() -> void:
+	var packed := _load_waking_glb("waking_leaf_fastener")
+	var source := packed.instantiate() as Node3D
+	var mesh: Mesh = (source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	source.free()
+	_loose = MultiMeshInstance3D.new()
+	_loose.name = "LooseBolts"
+	_loose.multimesh = MultiMesh.new()
+	_loose.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_loose.multimesh.mesh = mesh
+	_loose.multimesh.instance_count = LOOSE
+	_loose.material_override = _iron_vc
+	add_child(_loose)
+	for i in LOOSE:
+		var a := i * 2.399963
+		var r := 4.0 + 25.0 * sqrt((i + 0.5) / LOOSE)
+		var frame := Basis(Vector3.UP, i * 1.7).scaled(Vector3.ONE * (0.42 + 0.05 * (i % 4)))
+		_loose_at.append(Transform3D(frame, Vector3(sin(a) * r, 0.02, cos(a) * r)))
+	_place_bolts(0.0)
+	_loose.hide()
+
+
+func _place_bolts(up: float) -> void:
+	for i in _loose_at.size():
+		var at := _loose_at[i]
+		if up > 0.0:
+			at.origin.y += up * (0.8 + 0.13 * (i % 4))
+			at.basis = at.basis.rotated(Vector3.RIGHT.rotated(Vector3.UP, i * 2.0), up * 0.35)
+		_loose.multimesh.set_instance_transform(i, at)
+
+
 # The low end of the climb is closed down to the deck. A ball that rolls under
 # the planks meets the prow and leaves to the side instead of being pinned.
 static func _foot_faces() -> PackedVector3Array:
@@ -509,16 +543,31 @@ func raise_ramp(line: Vector3) -> void:
 	_ramp.show()
 
 
-func seat_bolt(f: Floors, t: float) -> void:
-	var bolt := f.bolt_at(t)
-	# Seating the bolt releases the lift. Retire its collision before
-	# lowering it, so neither the run-out nor its camera catches a beam.
-	if t >= 0.5:
+# The whole last scene for one clock. The machine comes to the player's view and
+# brings the bolt along. The ramp goes, so the ball falls free of it.
+func play_finale(f: Floors, t: float, gaze: Vector3) -> void:
+	# Retire the collision before lowering it, so neither the run-out nor its
+	# camera catches a beam.
+	var gone := t / 0.85
+	if gone >= 0.5:
 		_ramp.collision_layer = 0
-	_ramp.position.y = -(Floors.RAMP_HEIGHT + 8.0) * smoothstep(0.5, 1.0, t)
-	_machine.seat(bolt + _ramp.position, t)
-	_bolt.position = _ramp.basis.inverse() * bolt
-	_bolt.rotation.y = t * TAU
+	_ramp.position.y = -(Floors.RAMP_HEIGHT + 8.0) * smoothstep(0.5, 1.0, gone)
+	_ramp.visible = gone < 1.0
+	_guide.hide()
+	_bolt.hide()
+	_machine.play_finale(f, t, gaze)
+	if t - _shown < 0.5 and t >= Finale.STRIKE and _shown < Finale.STRIKE:
+		scatter(_machine.finale_at(), 0.0, true)
+	_shown = t
+	var up := Finale.hop(t)
+	if up != _hopped:
+		_hopped = up
+		_place_bolts(up)
+
+
+# Where the scene plays, so its sounds come from there.
+func finale_at() -> Vector3:
+	return to_global(_machine.finale_at())
 
 
 func scatter(at: Vector3, y: float, broken: bool) -> void:
@@ -552,22 +601,49 @@ func _lay_planks(f: Floors) -> void:
 				board.rotate_object_local(Vector3.RIGHT, lift * 0.6)
 
 
-func pose(f: Floors, y: float) -> void:
-	_machine.work(f, y)
+# The row of teeth that breaks through the deck along a committed lane. It is
+# gone again within half a second and never stands on the deck between blows.
+func _strike_row(f: Floors) -> void:
+	var since := 1.0 - f.bite_rise
+	var up := smoothstep(0.0, 0.07, since) * (1.0 - smoothstep(0.16, 0.42, since))
+	var on := f.current_floor() == 2 and f.bite_rise > 0.0 and up > 0.0
+	for i in _row.size():
+		var along := (i + 0.5) * f.lane_length / _row.size()
+		var at := f.lane_from + f.lane_dir * along
+		# They break through around the ball and never stand in front of it.
+		_row[i].visible = on and at.distance_to(f.ball_at) > 2.4
+		if _row[i].visible:
+			_row[i].position = at + Vector3.UP * lerpf(-2.4, 0.2, up)
+			_row[i].rotation = Vector3(-0.3, atan2(f.lane_dir.x, f.lane_dir.z), 0.0)
+
+
+# On the second floor the drum stands on edge behind the rail like a wheel.
+func _seat_drum(f: Floors, k: int) -> void:
+	_hump.visible = k == 1 or k == 2
+	if k == 2:
+		var into := -f.hump.normalized()
+		_hump.position = f.hump + Vector3.UP * (DRUM_HEIGHT - 14.0 * (1.0 - smoothstep(0.0, 1.6, f.age))) \
+			+ into * (1.4 * smoothstep(0.0, 1.0, f.bite_left) if f.bite_left > 0.0 else -0.8 * f.bite_rise)
+		var turn := atan2(f.hump.x, f.hump.z) * Floors.DRUM_RAIL / Floors.DRUM_SIZE
+		_hump.basis = Basis(into.cross(Vector3.UP).normalized(), into, Vector3.UP).orthonormalized() * Basis(Vector3.UP, turn)
+	else:
+		_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0))
+		_hump.basis = Basis.IDENTITY
+
+
+func pose(f: Floors, y: float, gaze := Vector3.FORWARD) -> void:
+	_machine.work(f, y, gaze)
 	_tools.position.y = y
 	var k := f.current_floor()
 	_working(f, k)
-	if _landing.visible:
-		_landing.position.y += y
+	_strike_row(f)
+	_loose.visible = k == 0
 	_tools.visible = k > 0
 	if k == 0:
 		_lay_planks(f)
 		_bolt.position = _ramp.basis.inverse() * f.bolt_at()
 		return
-	_hump.visible = k < 3
-	_hump.position = f.hump + Vector3.UP * (-0.16 + 0.16 * sin(f.age * 6.0))
-	_mark.visible = f.bite_left > 0 or f.debris_left > 0
-	_mark.position = f.hump if f.bite_left > 0 else f.debris
+	_seat_drum(f, k)
 	_slab.visible = f.debris_left > 0
 	_slab.position = f.debris + Vector3.UP * f.debris_left * 8
 	_broom.visible = k == 3
@@ -614,9 +690,10 @@ func pose(f: Floors, y: float) -> void:
 			var elapsed := _duration - _life
 			row.screen.position.y = -elapsed * (18.0 + elapsed * 22.0)
 			row.screen.rotation.z = elapsed * 1.6
-			row.ring.hide()
 			row.nut.hide()
 			row.patch.hide()
+		# An open leaf is done. Its ring goes, and comes back when the floor can go.
+		row.ring.visible = state != Floors.OPEN and (state != Floors.TORN or work)
 		row.jaws.visible = work
 		row.jaws.position = at + Vector3.UP * (2.6 + sin(f.age * 5.0) * 0.32)
 		row.jaws.rotation.y = f.age * 1.4

@@ -964,6 +964,11 @@ const WORLD_THREE_COLD_OPEN := {
 	},
 }
 
+# Said by the boss itself in the middle of its own scene, never queued and never rolled.
+const BOSS_LINES := {
+	"waking.downstairs": {"speaker": "waking", "text": "Oh. It was downstairs."},
+}
+
 const FOREMAN_CALL_IN := {
 	"id": "lore.crown.foreman_call_in",
 	"zone": "3-2",

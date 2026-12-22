@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Floors := preload("res://src/boss/waking_floors.gd")
+const Finale := preload("res://src/boss/waking_finale.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Posture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
@@ -31,7 +32,10 @@ func _initialize() -> void:
 	for hz in [60, 90, 120]:
 		_sorter(hz)
 		_marks(hz)
+		_far_drum(hz)
+		_finale(hz)
 	_guide()
+	_lamps()
 	quit(_t.verdict())
 
 
@@ -163,7 +167,7 @@ func _sorter(hz: int) -> void:
 		still = still and (not frozen or f.hump == before)
 		if cue != "":
 			counts[cue] = int(counts.get(cue, 0)) + 1
-	_t.eq("bites every six seconds", counts.get("bite", 0), 4)
+	_t.eq("an untouched floor is bitten every six seconds", counts.get("bite", 0), 4)
 	_t.eq("one guide in an idle stretch at %d" % hz, counts.get("guide", 0), 1)
 	_t.check("time alone leaves every sieve intact", f.opening < 0 and f.shattered == 0)
 	_t.check("bite freezes the hump", still and counts.has("bite"))
@@ -182,10 +186,6 @@ func _sorter(hz: int) -> void:
 			f.strike(Floors.spoke(i) * 18.0, true, 0)
 	_t.check("break faster than repairs", f.strike(a, true, 0) and f.opening == 2)
 	f.descend(2)
-	f.landed(a)
-	for j in hz:
-		f.tick(dt, a)
-	_t.check("drum stays under landing", f.back_at == a and f.back_left > 0.5)
 	for i in [1, 2, 3]:
 		f.strike(Floors.spoke(i) * 18.0, true, 0)
 	for j in 12 * hz:
@@ -261,21 +261,119 @@ func _marks(hz: int) -> void:
 	var dt := 1.0 / hz
 	var ball := Vector3.FORWARD * 16.0
 	var travel := Vector3.RIGHT * 15.0
-	for tick in 5 * hz:
-		f.tick(dt, ball, travel)
-	_t.check("jaws lead the ball but cruise clears the mark", f.hump.x > 4.0 and f.hump.distance_to(ball + travel) > 5.0)
+	var aims := []
+	for tick in 12 * hz:
+		if f.tick(dt, ball, travel) == "rattle":
+			aims.append(f.hump)
+	_t.check("the first bite falls behind a cruising ball", aims[0].x > 4.0 and aims[0].distance_to(ball + travel) > Floors.BITE_REACH, str(aims))
+	_t.check("the second waits where a straight roll will be", aims[1].distance_to(ball + travel) < Floors.BITE_REACH, str(aims))
+	f = Floors.new()
+	f.strike(f.target(0), true, 0)
+	var bites := []
+	for tick in 20 * hz:
+		if f.tick(dt, ball) == "bite":
+			bites.append(tick * dt)
+	_t.near("a cracked floor is bitten every four and a half seconds", bites[2] - bites[1], Floors.BITE_CRACKED, 0.03)
 	f.descend(1)
 	var calls := 0
 	for tick in 21 * hz:
 		if f.tick(dt, ball) == "guide":
 			calls += 1
 	_t.eq("one Sort guide after the first 20 seconds", calls, 1)
+	f.descend(1)
 	for i in 4:
 		for tap in 2:
 			f.strike(f.target(i), true, 0)
 	var jobs := []
-	for tick in 48 * hz:
-		if f.tick(dt, ball, travel) == "loose":
-			jobs.append(f.repaired + 1)
-	_t.eq("only alternate repairs shake a slab loose", jobs, [2, 4])
-	_t.check("the slab leads a roll and leaves an exit", f.debris.x > 4.0 and f.debris.distance_to(ball + travel) > 5.0)
+	var blows := []
+	for tick in 51 * hz:
+		var cue := f.tick(dt, ball, travel)
+		if cue == "loose":
+			jobs.append(f.repaired)
+		if cue in ["bite", "fall"]:
+			blows.append(tick * dt)
+	_t.eq("every repair shakes a slab loose", jobs, [1, 2, 3, 4])
+	_t.check("the slab leads a roll and leaves an exit", f.debris.x > 4.0 and f.debris.distance_to(ball + travel) > Floors.BITE_REACH)
+	var gap := INF
+	for i in range(1, blows.size()):
+		gap = minf(gap, blows[i] - blows[i - 1])
+	_t.check("two blows never land together", gap >= Floors.BLOW_GAP, "%.2f s" % gap)
+
+
+# On the second floor the drum gives the ball room, whatever the ball does, and the five
+# lamps say how many leaves are open. --plant-drum-near puts it back on the deck.
+func _far_drum(hz: int) -> void:
+	var f := Floors.new()
+	f.descend(1)
+	var dt := 1.0 / hz
+	var least := INF
+	var crossed := true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ball := Vector3.BACK * 10.0
+	var travel := Vector3.RIGHT * 26.0
+	for tick in 120 * hz:
+		if tick % (2 * hz) == 0:
+			travel = travel.rotated(Vector3.UP, rng.randf_range(-2.0, 2.0))
+		if tick % (15 * hz) < 6 * hz:
+			# Six seconds round the bank at full speed, straight at the drum.
+			travel = ball.normalized().cross(Vector3.UP) * 26.0
+		elif ball.length() > 34.0:
+			travel = (-ball).normalized().rotated(Vector3.UP, rng.randf_range(-0.8, 0.8)) * 26.0
+		ball = (ball + travel * dt).limit_length(35.0)
+		var cue := f.tick(dt, ball, travel)
+		if T.plant_active("--plant-drum-near"):
+			f.hump = f.hump.normalized() * 20.0
+		if tick > 2 * hz:
+			least = minf(least, f.hump.distance_to(ball) - Floors.DRUM_SIZE)
+		if cue == "rattle":
+			var aim := (ball + travel * (Floors.LEAD if f.bites % 2 == 0 else Floors.TRAIL)).limit_length(28.0)
+			var off := absf((aim - f.lane_from).cross(f.lane_dir).y)
+			crossed = crossed and off < 0.1 and (aim - f.lane_from).dot(f.lane_dir) < f.lane_length
+			crossed = crossed and (f.lane_from + f.lane_dir * f.lane_length).length() < 31.0
+	_t.check("the drum keeps %d m from the ball at %d Hz" % [Floors.DRUM_CLEAR, hz], least >= Floors.DRUM_CLEAR, "%.2f m" % least)
+	_t.check("its teeth reach the ball across the deck", crossed)
+
+
+func _lamps() -> void:
+	var f := Floors.new()
+	_t.eq("no lamps to count on the first floor", f.lamps(), 0)
+	f.descend(1)
+	var seen := []
+	for i in 5:
+		for tap in 2:
+			f.strike(f.target(i), true, 0)
+		seen.append(f.lamps())
+	_t.eq("one lamp for each open leaf", seen, [1, 2, 3, 4, 5])
+	_t.check("five lamps mean the floor can go", f.ready(2))
+	for tick in 13 * 60:
+		f.tick(1.0 / 60.0, Vector3.BACK * 10.0)
+	_t.eq("a patched leaf puts one out", f.lamps(), 4)
+	_t.check("and the floor holds again", not f.ready(2))
+	f.descend(2)
+	f.swept = 3
+	_t.eq("the third floor counts fitters thrown out", f.lamps(), 3)
+
+
+# The closing scene on one clock: every beat once, in order, at any rate; quiet between
+# the last bolt and the first knock; a long knock, then one half as long.
+func _finale(hz: int) -> void:
+	var scene := Finale.new()
+	_t.check("the scene waits for the bolt", not scene.running())
+	var beats: Array = []
+	var ups := {"long": 0.0, "short": 0.0}
+	var quiet := 0.0
+	while scene.clock < 14.0:
+		var before := scene.clock
+		beats.append_array(scene.tick(1.0 / hz))
+		var up := Finale.hop(scene.clock)
+		ups.long = maxf(ups.long, up if scene.clock < Finale.SHORT else 0.0)
+		ups.short = maxf(ups.short, up if scene.clock >= Finale.SHORT else 0.0)
+		if before >= Finale.PLACE and scene.clock < Finale.LONG:
+			quiet = maxf(quiet, up)
+	_t.eq("each beat once and in order at %d Hz" % hz, beats,
+		["wind", "wind", "wind", "wind", "wind", "wind", "strike", "place", "long", "short", "speak", "over"])
+	_t.check("two hops, the long one higher", ups.long > 0.9 and ups.short > 0.4 and ups.short < ups.long * 0.6, str(ups))
+	_t.check("nothing stirs before the knock", quiet == 0.0 and Finale.LONG - Finale.PLACE >= 3.0)
+	_t.check("the bolts lie still again before the line", Finale.SPEAK > Finale.SHORT + Finale.SHORT_BEAT + 0.5)
+	_t.check("the hold before the strike is about two seconds", absf(Finale.STRIKE - 2.0) < 0.2 and Finale.drawn(1.9) > 0.95)

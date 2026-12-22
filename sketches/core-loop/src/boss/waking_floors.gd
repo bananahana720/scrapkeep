@@ -19,7 +19,26 @@ const OPEN_SPEED := 14.0
 const WARN := 1.0
 const BROOM_RATE := 14.0 / RING
 const BITE_INTERVAL := 6.0
-const BACK_TIME := 1.8
+# Once a leaf is cracked the drum has something to guard.
+const BITE_CRACKED := 4.5
+const BITE_REACH := 5.0
+# Every second bite aims this far ahead of the roll, so a ball that only keeps
+# its line is not safe for ever. The others fall behind a cruising ball.
+const LEAD := 0.9
+const TRAIL := 0.48
+# On the second floor the drum rolls round the wall behind the rail. It strikes
+# across the deck with a row of teeth and never comes near the ball itself.
+const DRUM_RAIL := 40.0
+const DRUM_SIZE := 8.2
+const DRUM_CLEAR := 6.0
+const DRUM_PACE := 0.35
+const DRUM_FLEE := 1.25
+const DRUM_SHY := 1.0
+const LANE_FROM := 30.0
+const LANE_PAST := 9.0
+const LANE_HALF := 3.0
+# Two big blows never land closer together than this.
+const BLOW_GAP := 0.8
 const BEND := 1.18
 const SEAT_RADIUS := 12.0
 const STRIKE_ARC := 0.115
@@ -67,8 +86,11 @@ var age := 0.0
 var ball_at := Vector3.ZERO
 var bite_rise := 0.0
 var repaired := 0
-var back_at := Vector3.ZERO
-var back_left := 0.0
+var bites := 0
+var lane_from := Vector3.ZERO
+var lane_dir := Vector3.FORWARD
+var lane_length := 0.0
+var slab_due := false
 var built_angle := 0.0
 var last_struck := -1
 var lockout := 0.0
@@ -181,7 +203,8 @@ func descend(k: int) -> void:
 	debris_left = 0.0
 	next_attack = 5.0
 	bite_rise = 0.0
-	back_left = 0.0
+	bites = 0
+	slab_due = false
 	repaired = 0
 	opening = -1
 	last_struck = -1
@@ -191,6 +214,7 @@ func descend(k: int) -> void:
 		for i in 3:
 			brood.append(Vector3(-3.0 * i, 0, -24))
 	elif k == 2:
+		hump = _on_rail(Vector3.BACK.signed_angle_to(-ball_at, Vector3.UP) if not ball_at.is_zero_approx() else PI)
 		for i in LEAVES:
 			brood.append(spoke(i) * RING)
 
@@ -199,6 +223,20 @@ func _progress() -> void:
 	idle = 0.0
 	guided = false
 	guide_leaf = -1
+
+
+static func _on_rail(angle: float) -> Vector3:
+	return Vector3(sin(angle), 0.0, cos(angle)) * DRUM_RAIL
+
+
+# What the five lamps on the machine count: open leaves, then fitters thrown out.
+func lamps() -> int:
+	match current_floor():
+		2:
+			return mini(repairs.size(), TEARS)
+		3:
+			return mini(swept, THROWN)
+	return 0
 
 
 func target(i: int) -> Vector3:
@@ -248,7 +286,6 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	ball_at = ball
 	bite_rise = maxf(0.0, bite_rise - dt)
-	back_left = maxf(0.0, back_left - dt)
 	age += dt
 	idle += dt
 	lockout -= dt
@@ -270,6 +307,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 			leaves[repairs.pop_front()] = PATCH
 			fitted = 0.0
 			repaired += 1
+			slab_due = true
 			cue = "patch"
 	if k == 3 and age >= 2.0:
 		if reversing > 0.0:
@@ -289,6 +327,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 					cue = "reverse"
 	if k == 0 or k == 3:
 		return cue
+	if k == 2:
+		_roll_drum(dt, ball)
 	if bite_left > 0.0:
 		bite_left -= dt
 		if bite_left < 0.00001:
@@ -302,32 +342,57 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 			debris_left = 0.0
 			return "fall"
 		return cue
-	# Lock the jaws a full second ahead. A steady cruise clears the
-	# leading edge, while a player who stops on a bolt stays in reach.
-	var aim := (ball + travel * 0.48).limit_length(26.0)
-	if k == 1 and leaves.has(CRACK) and age < next_attack - 1.0:
-		if leaves[sector(ball)] == CRACK:
-			aim = target(sector(ball))
-		elif guided:
-			aim = target(leaves.find(CRACK))
-	if bite_rise < 0.6:
-		var pace := 13.0 if guided or age > next_attack - 1.0 else 4.4
-		hump = hump.move_toward(aim, dt * pace)
-	if k == 1 and age + 0.00001 >= next_attack:
-		next_attack += BITE_INTERVAL
-		bite_left = WARN
-		return "rattle"
-	# The second, fourth, ... job shakes a slab loose overhead.
-	if k == 2 and repaired % 2 == 1 and not repairs.is_empty() and fitted < dt * 1.5:
-		debris = (ball + travel * 0.48).limit_length(28.0)
+	# A cue of this tick is still on its way out. Strike on the next one.
+	if cue != "":
+		return cue
+	var lead := LEAD if bites % 2 == 1 else TRAIL
+	if k == 1:
+		_stalk(dt, (ball + travel * lead).limit_length(26.0))
+	if slab_due and age + WARN + BLOW_GAP < next_attack:
+		slab_due = false
+		debris = (ball + travel * TRAIL).limit_length(28.0)
 		debris_left = WARN
 		return "loose"
+	if age + 0.00001 >= next_attack:
+		next_attack += BITE_CRACKED if k == 1 and leaves.has(CRACK) else BITE_INTERVAL
+		bites += 1
+		bite_left = WARN
+		if k == 2:
+			_aim_lane((ball + travel * lead).limit_length(28.0))
+		return "rattle"
 	return cue
 
 
-func landed(at: Vector3) -> void:
-	back_at = at
-	back_left = BACK_TIME
+# The drum under the first floor. It locks its jaws a full second ahead.
+func _stalk(dt: float, aim: Vector3) -> void:
+	if leaves.has(CRACK) and age < next_attack - 1.0:
+		if leaves[sector(ball_at)] == CRACK:
+			aim = target(sector(ball_at))
+		elif guided:
+			aim = target(leaves.find(CRACK))
+	if bite_rise < 0.6:
+		hump = hump.move_toward(aim, dt * (13.0 if guided or age > next_attack - 1.0 else 4.4))
+
+
+# It keeps to the far side of the shaft, where the ball looks at it across the
+# deck. When the ball comes round the rim it gives way faster than a ball rolls.
+func _roll_drum(dt: float, ball: Vector3) -> void:
+	if ball.length() < 4.0:
+		return
+	var here := atan2(hump.x, hump.z)
+	var gap := angle_difference(atan2(ball.x, ball.z), here)
+	var pace := 0.0 if bite_left > 0.0 else DRUM_PACE
+	if absf(gap) < DRUM_SHY and ball.length() > 18.0:
+		pace = DRUM_FLEE
+	hump = _on_rail(here + signf(gap) * minf(pace * dt, PI - absf(gap)))
+
+
+func _aim_lane(at: Vector3) -> void:
+	lane_from = hump.normalized() * LANE_FROM
+	lane_dir = (at - lane_from).normalized() if at.distance_to(lane_from) > 1.0 else -hump.normalized()
+	# As far as the ball and a little past it, but not up the opposite bank.
+	var across := -2.0 * lane_from.dot(lane_dir)
+	lane_length = clampf(at.distance_to(lane_from) + LANE_PAST, 12.0, maxf(12.0, across))
 
 
 func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
