@@ -1,6 +1,7 @@
 extends SceneTree
 
 # PLANT --plant-late-step -> [nobody stands in the groove when the great ball passes, 60 Hz]
+# PLANT --plant-late-step -> [they are off the groove 0.9 s before it, 60 Hz]
 # PLANT --plant-by-luck -> [nobody stands in the groove when the great ball passes, 60 Hz]
 
 const T := preload("res://tests/support/t.gd")
@@ -97,7 +98,7 @@ func _walk(path: GreatPath, rate: int, start: int) -> Dictionary:
 		var gap: float = path.along(walk.gone).at.distance_to(stone)
 		if gap > near_before and nearer and near_before < 3.0:
 			told.passes += 1
-			told.early = minf(told.early, clock - off_at + (CrewDefs.SWEEPERS.walk.step_s if was_off else 0.0))
+			told.early = minf(told.early, clock - off_at + CrewDefs.SWEEPERS.walk.step_s if was_off else 0.0)
 		nearer = gap < near_before
 		near_before = gap
 	told.steps = walk.steps

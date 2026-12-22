@@ -56,8 +56,6 @@ func _initialize() -> void:
 		var hard := _run(rate, -40.0, 45.0, 0.0)
 		lost = minf(lost, hard.lost)
 		_t.check("a hard one breaks and the ball rolls on, %d Hz" % rate, _heard.has("broke") and hard.speed >= 45.0 - 0.01, str(_heard))
-		if T.plant_active("--plant-head-wind"):
-			lost = -1.0
 		_t.check("no push takes speed from the ball, %d Hz" % rate, lost > -0.001, str(lost))
 	for speed in [15, 25, 40]:
 		var a: float = ends["%d at 60" % speed]
@@ -85,6 +83,8 @@ func _run(rate: int, ahead: float, speed: float, beside: float) -> Dictionary:
 	for i in 6 * rate:
 		ball.pull = Vector3.ZERO
 		crew.step(dt, STONE_GONE_S + i * dt)
+		if T.plant_active("--plant-head-wind") and ball.pull != Vector3.ZERO:
+			ball.pull -= ball.state.velocity
 		var v: Vector3 = ball.state.velocity
 		var flat := Vector3(v.x, 0, v.z)
 		told.lost = minf(told.lost, Vector3(ball.pull.x, 0, ball.pull.z).dot(flat.normalized()))
