@@ -482,6 +482,18 @@ class High:
     def base(self, h, to_river, x, z, dx):
         return h < -552
 
+    def sink(self, wide, near):
+        """Thin fins and cones that only just reach through the cloud look like tents. They go under it."""
+        out = []
+        for h, half in ((wide, WIDE), (near, NEAR)):
+            dx = 2 * half / (h.shape[0] - 1)
+            floor = ndimage.grey_opening(h, size=int(130 / dx) | 1)
+            thin = ndimage.gaussian_filter((((h - floor) > 40) & (floor < -380) & (h < 40)).astype(np.float32), 14 / dx)
+            thin = np.clip(ndimage.grey_dilation(thin, size=int(60 / dx) | 1) * 2, 0, 1)
+            thin = ndimage.gaussian_filter(thin, 14 / dx) * smooth(-300, -380, floor)
+            out.append(np.where(h > floor, h + thin * (floor - h), h).astype(np.float32))
+        return out
+
 
 def washes(h, x, z, dx, seed, lowest):
     """Shallow branching washes on gentle ground. Swells turn the water, then each pass lets
@@ -925,6 +937,8 @@ def iron(spec, collar):
 
 def dress(world, wide, near, wide_mark, near_mark, quick=False):
     OUT.mkdir(parents=True, exist_ok=True)
+    if hasattr(world, "sink"):
+        wide, near = world.sink(wide, near)
     scale = (0.5 if quick else 1.0) * getattr(world, "share", 1.0)
     meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(27000 * scale), 0, 1e-4),
               "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(29500 * scale), 0, 1e-4)}
