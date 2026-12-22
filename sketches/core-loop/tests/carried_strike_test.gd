@@ -73,6 +73,7 @@ func _initialize() -> void:
 func _run() -> void:
 	for hz in [60, 90, 120]:
 		_clock(hz)
+		_drum(hz)
 		await _hardware(hz)
 	_target()
 	_throw()
@@ -162,6 +163,34 @@ func _clock(hz: int) -> void:
 	charge.take()
 	charge.step(8.5, at, Vector3.ZERO)
 	t.check("last half-second jumps once at %d" % hz, charge.jump() and not charge.jump() and charge.seconds_left() == 0.0)
+
+
+func _drum(hz: int) -> void:
+	var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_crown.json"))
+	var thrower: Dictionary = park.contraption_rows.filter(func(row): return row.id == "thrower_drum")[0]
+	var mouth := Vector3(thrower.at[0], 1, thrower.at[1])
+	var points: Array[Vector3] = []
+	var effect: Dictionary = park.event_rows.filter(func(row): return row.id == "needle_strikes")[0].effect
+	for xz in effect.needles:
+		points.append(Vector3(xz[0], 0, xz[1]))
+	for speed in [12.0, 14.0]:
+		var charge := Strike.new(points)
+		var ball := Vector3(0, 1, 45)
+		var jumped := false
+		var expired := false
+		for tick in 20 * hz:
+			var target := charge.needle() if charge.needle().is_finite() else mouth
+			var velocity: Vector3 = ball.direction_to(Vector3(target.x, 1, target.z)) * speed
+			ball += velocity / hz
+			if charge.step(1.0 / hz, ball, velocity):
+				expired = true
+				break
+			if not jumped:
+				jumped = charge.jump()
+			if ball.distance_to(mouth) <= thrower.radius:
+				break
+		t.check("Drum at %d m/s and %d Hz survives one jump" % [speed, hz], jumped and not expired
+			and ball.distance_to(mouth) <= thrower.radius and charge.spend())
 
 
 func _target() -> void:

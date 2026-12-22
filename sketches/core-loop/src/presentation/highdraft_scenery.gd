@@ -1378,22 +1378,27 @@ static func _build_under_edge_ledge(parent: Node3D, state: Node, map, ground: Ca
 	pole.material_override = bmat
 	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	holder.add_child(pole)
+	# Lean the caged lens up the approach so it is visible from the throw.
+	var mount := Node3D.new()
+	mount.name = "LedgeRadio"
+	mount.position = Vector3(0, 9.15, -0.42)
+	mount.rotation.x = 0.36
+	mount.scale = Vector3.ONE * 3.15
+	holder.add_child(mount)
+	var cage := MeshInstance3D.new()
+	cage.mesh = _mesh("prop_lamp_body.glb", "Surface")
+	mount.add_child(cage)
 	var lamp := MeshInstance3D.new()
 	lamp.name = "BlinkingRadioLamp"
-	var lm := SphereMesh.new()
-	lm.radius = 1.15
-	lm.height = 2.3
-	lamp.mesh = lm
-	lamp.position = Vector3(0.0, 11.1, 0.0)
-	var lmat := StandardMaterial3D.new()
-	lmat.albedo_color = Color(1.0, 0.32, 0.14)
+	lamp.mesh = _mesh("prop_lamp_glass.glb", "Surface")
+	var lmat := lamp.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+	lmat.albedo_color = Color("ff9f38")
 	lmat.emission_enabled = true
-	lmat.emission = Color(1.0, 0.35, 0.12)
-	FlashGuard.set_emission(lmat, 1.0, 4.2)
-	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.emission = Color("ff6725")
+	FlashGuard.set_emission(lmat, 0.85, 4.2)
 	lamp.material_override = lmat
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(lamp)
+	mount.add_child(lamp)
 	# Two suspension cables tying shelf to the Yard south lip.
 	var cables: Array[Transform3D] = [
 		_rope_xf(Vector3(-3.8, 0.4, 2.8), Vector3(-3.8, 12.2, 8.8), 0.18),
@@ -1481,55 +1486,78 @@ static func _build_storm_shelter(parent: Node3D, state: Node, map, ground: Calla
 		state.shelter_clank = clank
 
 
-# The runner's trace: 1.8 m (one ball wide) wobble-free scorch line from needle -> thrower,
-# and sweeping past all three summit perches straight up to the spire foot (1 draw call).
+# One strip per leg, with UV.y in metres. Burn away the margins and
+# whole spans of the strip. Only fractures in the ash still glow.
+static func _runner_ash() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """shader_type spatial;
+render_mode cull_disabled;
+float coal(vec2 p) {
+	vec3 q = fract(p.xyx * vec3(0.1031, 0.11369, 0.13787));
+	q += dot(q, q.yzx + 19.19);
+	return fract((q.x + q.y) * q.z);
+}
+float grain(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
+	return mix(mix(coal(i), coal(i+vec2(1,0)), f.x),
+		mix(coal(i+vec2(0,1)), coal(i+vec2(1)), f.x), f.y);
+}
+void fragment() {
+	vec2 p = vec2(UV.x * 2.6 - 1.3, UV.y);
+	float dust = grain(p * 13.0);
+	float scar = grain(p * vec2(3.5, 1.7));
+	float sweep = grain(vec2(13.2, p.y * 0.44));
+	float width = 0.04 + 1.05 * sweep + 0.56 * (scar - 0.5) + 0.28 * (dust - 0.5);
+	float edge = abs(p.x + 0.25 * (grain(vec2(5.0, p.y * 0.9)) - 0.5));
+	if (edge > min(1.23, width) || sweep + 0.22 * scar < 0.32) { discard; }
+	float ash = smoothstep(0.05, 0.72, edge) * 0.54 + dust * 0.32;
+	ALBEDO = mix(vec3(0.009, 0.006, 0.008), vec3(0.118, 0.084, 0.07), ash);
+	ROUGHNESS = 1.0;
+	float vein = abs(grain(p * vec2(3.8, 1.5)) + 0.13 * dust - 0.57);
+	float hot = (1.0 - smoothstep(0.012, 0.062, vein)) * smoothstep(0.47, 0.76, scar);
+	EMISSION = vec3(1.0, 0.18, 0.018) * hot;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+
 static func _build_runner_trace(parent: Node3D, map, ground: Callable) -> void:
 	var paths := [
 		[Vector2(-14.0, -535.0), Vector2(0.0, -437.0)],
 		[Vector2(14.0, -172.0), Vector2(0.0, -77.0)],
-		[Vector2(-14.0, 138.0), Vector2(0.0, 233.0)],
+		[Vector2(-14.0, 150.0), Vector2(0.0, 233.0)],
 		[Vector2(0.0, 412.0), Vector2(0.0, 515.0), Vector2(39.0, 447.5), Vector2(-39.0, 447.5), Vector2(0.0, 470.0)],
 	]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_w := 0.9
-	var lift := 0.14
 	for pts: Array in paths:
+		var along := 0.0
 		for seg_i in pts.size() - 1:
 			var a: Vector2 = pts[seg_i]
 			var b: Vector2 = pts[seg_i + 1]
-			var dir2 := (b - a).normalized()
-			var side2 := Vector2(-dir2.y, dir2.x) * half_w
-			var steps := maxi(4, int(ceil(a.distance_to(b) / 6.0)))
-			for k in steps:
-				var t0 := float(k) / float(steps)
-				var t1 := float(k + 1) / float(steps)
-				var p0 := a.lerp(b, t0)
-				var p1 := a.lerp(b, t1)
-				var l0 := Vector3(p0.x - side2.x, _height(ground, map, p0.x - side2.x, p0.y - side2.y) + lift, p0.y - side2.y)
-				var r0 := Vector3(p0.x + side2.x, _height(ground, map, p0.x + side2.x, p0.y + side2.y) + lift, p0.y + side2.y)
-				var l1 := Vector3(p1.x - side2.x, _height(ground, map, p1.x - side2.x, p1.y - side2.y) + lift, p1.y - side2.y)
-				var r1 := Vector3(p1.x + side2.x, _height(ground, map, p1.x + side2.x, p1.y + side2.y) + lift, p1.y + side2.y)
-				st.set_normal(Vector3.UP)
-				st.set_uv(Vector2(0.0, t0))
-				st.add_vertex(l0)
-				st.set_uv(Vector2(1.0, t0))
-				st.add_vertex(r0)
-				st.set_uv(Vector2(0.0, t1))
-				st.add_vertex(l1)
-				st.set_uv(Vector2(1.0, t0))
-				st.add_vertex(r0)
-				st.set_uv(Vector2(1.0, t1))
-				st.add_vertex(r1)
-				st.set_uv(Vector2(0.0, t1))
-				st.add_vertex(l1)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.08, 0.06, 0.05, 0.96)
-	mat.emission_enabled = true
-	mat.emission = Color(0.55, 0.26, 0.08)
-	mat.emission_energy_multiplier = 0.22
-	mat.roughness = 0.92
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			var length := a.distance_to(b)
+			var side := (b - a).normalized().orthogonal() * 1.3
+			var steps := ceili(length / 1.4)
+			var prev: Array[Vector3] = []
+			for k in steps + 1:
+				var t := float(k) / steps
+				var pair: Array[Vector3] = []
+				for sign_x in [-1, 1]:
+					var p: Vector2 = a.lerp(b, t) + side * sign_x
+					pair.append(Vector3(p.x, _height(ground, map, p.x, p.y) + 0.055, p.y))
+				if k > 0:
+					for corner in [0, 1, 2, 1, 3, 2]:
+						var end: bool = corner >= 2
+						var metres := along + length * (k if end else k - 1) / steps
+						st.set_normal(Vector3.UP)
+						st.set_uv(Vector2(corner % 2, metres))
+						st.add_vertex(pair[corner % 2] if end else prev[corner % 2])
+				prev = pair
+			along += length
+	var mat := _runner_ash()
 	var view := MeshInstance3D.new()
 	view.name = "RunnerTrace"
 	view.mesh = st.commit()
