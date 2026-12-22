@@ -1837,8 +1837,8 @@
    "id": "flume_m006",
    "template": "mini_scrub",
    "at": [
-    -300.6,
-    -222.0
+    -312.6,
+    -228.0
    ],
    "yaw_deg": -25.4,
    "near": "verge of the line: Saltbush and a split plank by the verge, left to grow."
@@ -2087,8 +2087,8 @@
    "id": "chalk_fork_gap",
    "template": "chalk_fork",
    "at": [
-    -297,
-    -217
+    -303,
+    -190
    ],
    "yaw_deg": 45,
    "near": "butte gap fork: keeper chalk, the canal doubled, the trestles beside it"
@@ -2097,7 +2097,7 @@
    "id": "keeper_bunting_gap",
    "template": "keeper_bunting",
    "at": [
-    -323,
+    -330,
     -201
    ],
    "yaw_deg": -8,

@@ -18,7 +18,7 @@ extends SceneTree
 # PLANT --plant-stop  -> (b) a slab stands in the trough, and (e) the ball runs into it
 # PLANT --plant-late  -> (c) the run takes longer than 9 s
 # PLANT --plant-short -> (d) the last slab falls short of the ledge
-# PLANT --plant-walls -> (k) walls drawn whole hide the slabs from the ride
+# PLANT --plant-walls -> (k) walls built up 60 m and across the far end hide the slabs and the window from the ride
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -42,6 +42,7 @@ const SPEEDS := [14.0, 24.0]
 const EYE_UP_M := 4.0
 const EYE_STEP_M := 20.0
 const SEEN_RAYS := 3
+const SCREEN_M := 60.0
 
 
 # Holds the stick toward a point on the ground.
@@ -574,7 +575,7 @@ func _drawn() -> void:
 func _sightlines(drawn: PackedVector3Array) -> void:
 	var trough = FlumeChute.trough_of(chute_row)
 	if T.plant_active("--plant-walls"):
-		drawn = trough.piece(0.0, trough.line.total).faces
+		drawn = drawn + _screens(trough)
 	var fall := DominoFall.new(row, ground)
 	var hidden := []
 	for i in fall.slabs.size():
@@ -600,6 +601,25 @@ func _sightlines(drawn: PackedVector3Array) -> void:
 		if _sees(eye, window, drawn):
 			from.append(d)
 	t.check("(k) the lit window shows from the trough", from.size() >= 2, "from %s" % [from])
+
+
+# Boards SCREEN_M high along both lips of the trough and across its end, the fault the two checks above are there to catch.
+func _screens(trough) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var up := Vector3.UP * SCREEN_M
+	var d := 0.0
+	while d < trough.line.total:
+		var next := minf(d + EYE_STEP_M, trough.line.total)
+		for out: float in [-8.0, 8.0]:
+			var a: Vector3 = trough.line.at(d) + trough.line.side(d) * out
+			var b: Vector3 = trough.line.at(next) + trough.line.side(next) * out
+			faces.append_array([a, b, a + up, b, b + up, a + up])
+		d = next
+	var end: float = trough.line.total
+	var left: Vector3 = trough.line.at(end) - trough.line.side(end) * 8.0
+	var right: Vector3 = trough.line.at(end) + trough.line.side(end) * 8.0
+	faces.append_array([left, right, left + up, right, right + up, left + up])
+	return faces
 
 
 # Nothing of the drawn trough nor of the ground stands between the two points.

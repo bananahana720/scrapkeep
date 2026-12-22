@@ -19,6 +19,7 @@ const DRIVE_S := 36.0
 const AFTER_FALL_S := 3.0
 const CLIMB_S := 14.0
 const LOOK_ASIDE := deg_to_rad(55.0)
+const MID_FALL := deg_to_rad(40.0)
 const CLIMB_FROM_M := 40.0
 const CLIMB_AIM_M := 14.0
 const CLIMB_MPS := 14.0
@@ -196,16 +197,22 @@ func _stills() -> void:
 	cam.make_current()
 	for terrain in root.find_children("*", "Terrain3D", true, false):
 		terrain.set_camera(cam)
-	# The row, from just behind the head gate.
-	await _shot(cam, "1_row_from_head_gate", line.at(24.0) + Vector3.UP * 4.5, run.fall.slabs[3].pivot + Vector3.UP * 20.0, 70.0)
+	# The row, from over the head gate.
+	await _shot(cam, "1_row_from_head_gate", line.at(45.0) + Vector3.UP * 13.0, run.fall.slabs[3].pivot + Vector3.UP * 20.0, 55.0)
 	var wedge: Vector3 = run.wedge_at()
 	var near: float = line.locate(wedge).x - 20.0
 	await _shot(cam, "2_wedge_from_20m", line.at(near) + line.side(near) * -2.0 + Vector3.UP * 3.0, wedge + Vector3.UP * 3.0, 65.0)
 	run.knock(20.0)
-	while run.lying() < 3:
-		await process_frame
+	# Aimed first, taken when the fourth slab is halfway over.
 	var ride: float = line.locate(wedge).x + 45.0
-	await _shot(cam, "3_the_fall", line.at(ride) + Vector3.UP * 3.5, run.fall.slabs[4].pivot + Vector3.UP * 16.0, 75.0, 2)
+	var from: Vector3 = line.at(ride) + Vector3.UP * 9.0
+	var toward: Vector3 = run.fall.slabs[4].pivot + Vector3.UP * 22.0
+	cam.fov = 65.0
+	cam.global_position = from
+	cam.look_at(toward)
+	while run.angle_of(3) < MID_FALL:
+		await process_frame
+	await _shot(cam, "3_the_fall", from, toward, 65.0, 2)
 	while run.lying() < run.count():
 		await process_frame
 	var last: Vector3 = run.fall.slabs[run.count() - 1].pivot
