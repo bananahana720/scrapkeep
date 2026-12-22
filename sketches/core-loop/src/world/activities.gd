@@ -19,6 +19,7 @@ const Interact := preload("res://src/world/interact.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const OddsReadout := preload("res://src/build/odds_readout.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -283,7 +284,6 @@ class Site extends Node3D:
 	var ticks := 0
 	var failed := false
 	var heal_paid := false
-	var tier_label: Label3D
 	var difficulty := 1.0
 	var refused_frame := -1
 	var round := 0
@@ -294,7 +294,6 @@ class Site extends Node3D:
 	var awaiting_round := false
 	var wave := 0
 	var spawn_positions: Array = []
-	var phase_view: Node3D
 	var drawn := false
 	var interior := {}
 	var interior_collision_ready := false
@@ -1100,6 +1099,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	if s.drawn:
 		s.rotation.y = -spec.get("turn", 0) * PI * 0.5
 	s.view = ActivityView.new()
+	s.view.world_row = Worlds.row(ctx.stages.world_of(ctx.run.stage))
 	s.add_child(s.view)
 	var presentation: Node = ctx.root.get_node_or_null("Presentation")
 	var tell_audio = presentation.audio if presentation != null and not s.interior.is_empty() else null
@@ -1157,8 +1157,12 @@ func _build_trade(s: Site) -> void:
 		var device := StakeDevices.new()
 		s.add_child(device)
 		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
+		# Each counter stands on its own ground, not at the height of the stall's middle.
+		var stand := s.transform * device.position
+		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
+		if absf(drop) <= COUNTER_SEAT_M:
+			device.position.y += drop
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
-		s.view.clear_caption_above(device.signal_top())
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
 		s.trade_devices.append(device)
@@ -1283,7 +1287,7 @@ func _activate_interior_collision(s: Site) -> void:
 
 
 func _build_altar(s: Site) -> void:
-	s.view.mount_signal(Vector3(0.0, 5.4, 1.15), 1.05)
+	s.view.spill_on_win(Vector3(0.0, 5.4, 1.15), 1.05)
 	s.cap = AmbushAltar.dress(s)
 	if s.cap != null:
 		return
@@ -1305,7 +1309,7 @@ func _build_cache(s: Site) -> void:
 	s.fired_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	s.fired_glow.albedo_color = Color.BLACK
 	s.fired_glow.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	s.view.mount_signal(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
+	s.view.spill_on_win(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
 	if not _model_cache(s):
 		_greybox_cache(s)
 
@@ -1361,7 +1365,7 @@ func _dress_find(s: Site) -> void:
 	else:
 		_hang_board(s, "Find_" + id, f.name, f.log)
 	s.set_meta("find", id)
-	s.view.finish()
+	s.view.clear_mark()
 	if f.has("codex") and ctx.get("codex") != null:
 		ctx.codex.declare(f.codex)
 	match f.kind:
@@ -1626,6 +1630,7 @@ func _physics_process(delta: float) -> void:
 					and local.y >= 0.0 and local.y <= s.footprint.y:
 				_activate_interior_collision(s)
 		s.view.near(ball)
+		s.view.running(s.started)
 		if s.rule.finishes == "trade":
 			_watch_trade(s, ball)
 			continue
@@ -1687,7 +1692,6 @@ func _hand_metres(s: Site, ball: Vector3) -> float:
 func _build_pocket(s: Site, spec: Dictionary) -> void:
 	s.graph = spec.get("graph", _graph)
 	s.difficulty = clampf(float(spec.get("difficulty", 1.0)), 1.0, float(s.rule.get("difficulty_cap", 3.0)))
-	s.tier_label = s.view.word
 	_show_reward(s)
 	if "hazard" in s.rule.bundle:
 		_build_hazard(s)
@@ -1718,8 +1722,7 @@ func _show_reward(s: Site) -> void:
 	var suffix := "round_%d" % maxi(1, s.round) if s.id == "round_arena" else "clear"
 	s.reward_parts = _reward_parts(s, suffix)
 	var shown := stand_odds(s)
-	s.tier_label.text = "%s — Tier %d (%s)" % [s.rule.cue.word, shown.tier, shown.reward_text]
-	s.tier_label.modulate = ItemGen.RARITY[shown.reward_rarity].color
+	s.view.say("%s — Tier %d (%s)" % [s.rule.cue.word, shown.tier, shown.reward_text])
 
 
 func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
@@ -1775,8 +1778,6 @@ func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
 			if s.ticks > int(s.rule.limit_ticks):
 				s.failed = true
 				s.view.finish()
-				if s.tier_label != null:
-					s.tier_label.visible = false
 				for marker in s.target_views:
 					marker.visible = false
 				ctx.events.event_ended.emit(s.id, "lost")
@@ -1871,13 +1872,7 @@ func _cue(s: Site, phase: String) -> void:
 	var kind := String(s.rule.cue[phase])
 	var row := EventKinds.row(kind)
 	_activity_music(s.id, phase, kind)
-	if is_instance_valid(s.phase_view):
-		s.phase_view.queue_free()
-	s.phase_view = ActivityView._glyph(String(row.shape), row.color)
-	s.add_child(s.phase_view)
-	s.phase_view.position = Vector3.UP * 2.0
-	if s.view.word != null:
-		s.view.word.modulate = row.color
+	s.view.cue(String(row.shape), row.color)
 
 
 func _pocket_roll(s: Site, suffix: String, count := 1) -> Array:
@@ -2319,7 +2314,7 @@ func _build_relay(s: Site) -> void:
 	if _site_parent == null:
 		ctx.root.get_node("Interact").register(post)
 	s.stake_post = post
-	s.view.word.text = s.relay.stake_line()
+	s.view.say(s.relay.stake_line())
 
 
 func relay_pack_cost(s: Site) -> float:
@@ -2343,7 +2338,7 @@ func relay_standing(s: Site) -> int:
 func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
 	if not s.started:
-		s.view.word.text = relay.stake_line()
+		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
 		if s.relay_cooldown > 0.0:
 			return
@@ -2364,7 +2359,7 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	if relay.progress() - s.relay_shown >= RELAY_PROGRESS_STEP or (relay.progress() >= 1.0 and s.relay_shown < 1.0):
 		s.relay_shown = relay.progress()
 		ctx.events.event_progress.emit(s.id, s.relay_shown)
-	s.view.word.text = relay.status()
+	s.view.say(relay.status())
 	_compact_pack(s.pack)
 	s.relay_wave_s -= delta
 	s.relay_gap_s -= delta
@@ -2456,7 +2451,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 			_surge_begin(s)
 			return
 		s.surge_wait = float(s.rule["fallback_s"])
-		s.view.word.text = SURGE_WORDS.open
+		s.view.say(SURGE_WORDS.open)
 		sluice_opened.emit(s.surge_row)
 		return
 	if not s.surge_live:
@@ -2468,7 +2463,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 	var outcome: String = model.step(delta, ball, velocity)
 	ctx.player.add_external_accel(EventDirector.never_brake(s.course.shove(ball, velocity), velocity))
 	s.course.show_live(outcome == "", fmod(model.elapsed * 2.0, 1.0))
-	s.view.word.text = model.status()
+	s.view.say(model.status())
 	if model.progress() - s.surge_shown >= RELAY_PROGRESS_STEP:
 		s.surge_shown = model.progress()
 		ctx.events.event_progress.emit(s.id, s.surge_shown)
@@ -2478,14 +2473,14 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		if not s.surge_row.is_empty():
 			sluice_closed.emit(s.surge_row)
 		_finish(s, ball)
-		s.view.word.text = SURGE_WORDS.won
+		s.view.say(SURGE_WORDS.won)
 		s.inside_pickup = false
 	elif outcome == "lost":
 		s.surge_live = false
 		s.started = false
 		s.relay_cooldown = float(s.rule["retry_s"])
 		s.course.show_live(false, 0.0)
-		s.view.word.text = SURGE_WORDS.lost
+		s.view.say(SURGE_WORDS.lost)
 		ctx.events.event_ended.emit(s.id, "lost")
 		if not s.surge_row.is_empty():
 			sluice_closed.emit(s.surge_row)
@@ -2545,7 +2540,7 @@ func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 			_yard_owe(s)
 		"pile":
 			_yard_owe(s)
-	s.view.say(str(yard.count))
+	s.view.say("%s %d" % [s.rule.cue.word, yard.count])
 	if s.yard_dress != null:
 		s.yard_dress.step(delta, yard.gate_open, [ball] + s.pack.map(func(enemy): return enemy.global_position))
 	if inside:
@@ -2833,16 +2828,16 @@ func _spawn_bounty(s: Site) -> void:
 
 
 func _bounty_crate(hauler: Node3D, color: Color) -> MeshInstance3D:
-	var glow := Palette.solid(color, 1.6)
-	glow.albedo_texture = Palette.painted_texture()
-	glow.uv1_triplanar = true
-	glow.uv1_scale = Vector3.ONE / 1.4
+	var paint := Palette.solid(color)
+	paint.albedo_texture = Palette.painted_texture()
+	paint.uv1_triplanar = true
+	paint.uv1_scale = Vector3.ONE / 1.4
 	var crate := CrackedCache.model_part("CacheChest", hauler)
 	crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3.ZERO)
-	crate.material_override = glow
+	crate.material_override = paint
 	var lid := CrackedCache.model_part("CacheLid", crate)
 	lid.position = Vector3.UP * 1.35
-	lid.material_override = glow
+	lid.material_override = paint
 	return crate
 
 
@@ -2914,8 +2909,6 @@ func _finish(s: Site, at: Vector3) -> void:
 		if s.id != "round_arena":
 			_cue(s, "clear")
 	s.view.finish(true)
-	if s.tier_label != null:
-		s.tier_label.visible = false
 	if s.cap != null:
 		s.cap.visible = false
 	if s.id == "round_arena":
@@ -3100,6 +3093,8 @@ const PLATE_H := 0.1
 const PLATE_FACE_RADIUS := 0.78
 const PLATE_FACE_RAISE := 0.06
 const PLATE_GLOW := 0.6
+# How far a trade counter may settle from its stall's height; further is a deck, not a slope.
+const COUNTER_SEAT_M := 4.0
 
 
 func _build_wards_and_plates(map) -> void:

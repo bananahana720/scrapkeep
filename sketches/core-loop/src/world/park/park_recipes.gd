@@ -9,7 +9,6 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
-const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
@@ -588,11 +587,8 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 	var kind := String(row.get("kind", ""))
 	var p := paths(String(row["recipe"]), String(row.get("budget", "hero_landmark")))
 	var node: Node3D = null
-	var root = null
 	if ResourceLoader.exists(p["base"]):
 		node = place(row, parent, ground)
-		if node.has_meta(RecipeProps.BEAM_ROOT):
-			root = node.get_meta(RecipeProps.BEAM_ROOT)
 	var warden: Dictionary = row.get("warden", {})
 	var anchor_y := float(warden["anchor"][1]) if warden.get("anchor") is Array else -INF
 	if node == null:
@@ -600,12 +596,9 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		LandmarkProxy.build(kind, node, node.transform, ground, anchor_y)
 		node.set_meta("landmark_proxy", true)
 		tag_cover(node, row)
-		root = LandmarkProxy.BEAM_ROOT.get(kind)
 	node.name = "Landmark_%s" % String(row.get("id", "landmark"))
 	node.set_meta("landmark_kind", kind)
 	RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
-	if String(row.get("light", "")) == ANCIENT_BEAM and root is Vector3:
-		LandmarkBeam.make(node, node.transform * (root as Vector3), float(row["sight_top"][1]), anchor_y)
 	if kind == "sky_island":
 		IsleRig.attach(node, null if node.has_meta("landmark_proxy") else _tip_shape(row))
 		node.add_to_group(MOVING_GROUP)

@@ -42,6 +42,7 @@ class MockEvents extends RefCounted:
 	signal cause_fired(id: String, target: Node3D, at: Vector3)
 	signal player_hit(amount: float, source: String)
 	signal stage_entered(stage: int, retry: bool)
+	signal run_started(class_id: String)
 
 
 class MockGame extends RefCounted:
