@@ -255,9 +255,8 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 			row.stone.global_position = mark.center + Vector3.UP * (2.5 + 55.0 * (1.0 - t * t))
 		if t < 1.0:
 			continue
-		if mark.contains(at) and w.has_method("deal_big_hit"):
-			w.deal_big_hit(Vector3.UP * 4.0)
-		_sound(w, "line_twang" if row.kind == "whip" else "womp", mark.center, 0.85)
+		if not mark.contains(at) or w.deal_big_hit(Vector3.UP * 4.0):
+			_sound(w, "line_twang" if row.kind == "whip" else "womp", mark.center, 0.85)
 		_erase(i)
 
 
