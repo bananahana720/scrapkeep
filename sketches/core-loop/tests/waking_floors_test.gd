@@ -172,6 +172,7 @@ func _sorter(hz: int) -> void:
 	for j in 12 * hz:
 		f.tick(dt, a)
 	_t.eq("first hole patched", f.leaves[2], Floors.PATCH)
+	f.tick(dt, -a)
 	_t.check("a patched leaf tears with one slow ram", f.strike(a, false, 9) and f.leaves[2] == Floors.TORN)
 	for i in [3, 4]:
 		for n in 2:
