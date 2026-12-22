@@ -115,6 +115,19 @@ func _initialize() -> void:
 	for i in 3:
 		await process_frame
 	t.check("nothing starts after a reset", _with_the_engine(left).is_empty() and not ResourceLoader.has_cached(left[2]))
+
+	var plain := _fresh(3)
+	for path in plain:
+		BackgroundLoads.request(path)
+	var beside := _with_the_engine(plain)
+	waited = 0
+	while waited < 10 and plain.any(func(p): return BackgroundLoads.status(p) == ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+		await process_frame
+		waited += 1
+		beside.append_array(_with_the_engine(plain))
+	t.eq("a headless run loads nothing beside the main thread", beside, [])
+	t.check("and has one more file each frame", waited in [3, 4] and plain.all(func(p): return BackgroundLoads.take(p) is AudioStream), "%d frames" % waited)
+	BackgroundLoads.reset_for_tests()
 	quit(t.verdict())
 
 

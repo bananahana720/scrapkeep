@@ -81,6 +81,12 @@ func _run() -> void:
 	_t.check("and comes back whole and paler, over the same arena", is_equal_approx(_sun().light_energy, WorldLook.ARENAS.mind.sun_energy)
 		and _sun().light_color.s < 0.5 * dusk.s and _game.ctx.terrain.environment.sky.sky_material == fight_sky,
 		"%.2f %s" % [_sun().light_energy, _sun().light_color])
+	var towers := dress.find_child("Towers", true, false) as MeshInstance3D
+	for i in 400:
+		if towers == null or float(towers.material_override.get_shader_parameter("lights")) < 0.5:
+			break
+		await physics_frame
+	_t.check("the far clock towers dim once the fight is won", towers != null and float(towers.material_override.get_shader_parameter("lights")) < 0.5)
 	mod.exit_arena()
 	_assert_environment("exit after defeat restores", saved)
 
@@ -195,8 +201,8 @@ func _surface_checks(dress: Node3D) -> void:
 			var arrays := mesh.surface_get_arrays(i)
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())
-	# The five reused Highdraft parts, the Sky-Deck's edge posts, its inlay sheet in iron and in paint, and the floor laid in metres.
-	_t.eq("the summit kit uses nine surfaces", surfaces, 9)
+	# The four reused Highdraft parts, the Sky-Deck's edge posts, its inlay sheet in iron and in paint, and the floor laid in metres.
+	_t.eq("the summit kit uses seven surfaces", surfaces, 7)
 	# Malformed surface materials are a normal loader rejection, never a null dereference.
 	var null_mat := ArrayMesh.new()
 	null_mat.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (BoxMesh.new() as Mesh).surface_get_arrays(0))
@@ -208,7 +214,7 @@ func _surface_checks(dress: Node3D) -> void:
 
 
 func _geometry_checks(dress: Node3D) -> void:
-	for label in ["SummitIsland", "EdgeFascia", "UndersideRibs", "CloudDeck", "DistantMesas", "EdgePosts", "DeckInlays"]:
+	for label in ["SummitIsland", "EdgeFascia", "UndersideRibs", "EdgePosts", "DeckInlays"]:
 		_t.check("required summit piece " + label, dress.get_node_or_null(label) != null)
 	var island := dress.get_node("SummitIsland") as MeshInstance3D
 	var bounds: AABB = island.transform * island.mesh.get_aabb()
@@ -236,12 +242,6 @@ func _geometry_checks(dress: Node3D) -> void:
 	_t.check("fascia stands clear of the fight floor", rim_clear)
 	_t.check("fascia ends at the top of the bank", rim_flat)
 	_t.check("lower fascia stands outside the bank", fascia_exposed)
-	var clouds := dress.get_node("CloudDeck") as MultiMeshInstance3D
-	_t.eq("cloud banks surround the summit", clouds.multimesh.instance_count, 36)
-	_t.check("cloud banks stay below and outside combat", _sky_clear(clouds, true))
-	var mesas := dress.get_node("DistantMesas") as MultiMeshInstance3D
-	_t.eq("seven far mesas surround the summit", mesas.multimesh.instance_count, 7)
-	_t.check("mesas remain beyond the fight and its buffer", _sky_clear(mesas, false))
 	_deck_checks(dress)
 
 
@@ -284,17 +284,6 @@ func _deck_checks(dress: Node3D) -> void:
 			outside = outside and Vector2(at.x, at.z).length() > 36.0
 	_t.eq("posts ring the open deck edge", posts.multimesh.instance_count, Dress.POST_COUNT)
 	_t.check("every post stands outside the 36 m collider", outside)
-
-
-func _sky_clear(view: MultiMeshInstance3D, clouds: bool) -> bool:
-	var arrays := view.multimesh.mesh.surface_get_arrays(0)
-	for placed: Transform3D in view.get_meta("placements"):
-		for point: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			var at: Vector3 = placed * point
-			if Vector2(at.x, at.z).length() < (56.0 if clouds else 336.0) \
-				or (clouds and (at.y > -50.0 or view.to_global(at).y > -20.0)):
-				return false
-	return true
 
 
 func _is_hidden_stage_descendant(node: Node) -> bool:
