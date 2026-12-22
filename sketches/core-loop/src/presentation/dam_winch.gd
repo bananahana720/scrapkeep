@@ -181,12 +181,36 @@ func _flume(width: float) -> MeshInstance3D:
 	return _part(self, st.commit(), Vector3.ZERO, Water.river_material(Count.RUN, width))
 
 
+# Only the length of the visible cable follows the sight line. The
+# physical target is independent of aim and the two coincide before a hit.
+# Intersect the vertical cable with a plane through the desired screen row.
+static func framed_eye(camera: Camera3D, ball: Vector3, drum: Vector3) -> Vector3:
+	var gap := drum.z - ball.z
+	if gap <= 5.7 or gap > 62.0 or camera.is_position_behind(drum) or camera.is_position_behind(ball):
+		return drum
+	var blend := smoothstep(5.7, 12.0, gap) * (1.0 - smoothstep(45.0, 62.0, gap))
+	var top := camera.unproject_position(ball + Vector3.UP)
+	var bottom := camera.unproject_position(ball - Vector3.UP)
+	var row := top.y - (bottom.y - top.y) * 0.86
+	var ray := camera.project_ray_normal(Vector2(top.x, row))
+	var normal := ray.cross(camera.get_camera_transform().basis.x)
+	if absf(normal.y) < 0.25:
+		return drum
+	var rise := (camera.global_position - drum).dot(normal) / normal.y + 4.6
+	drum.y = lerpf(drum.y, clampf(drum.y + rise, 9.0, 28.0), blend)
+	return drum
+
+
 func pose(w, driver) -> void:
 	var c: Count = driver.count
 	var open: bool = driver.sheet_live()
 	var base: Vector3 = to_local(driver.foot(w))
 	var point: Vector3 = to_local(w.family_point_at())
 	_core.position = point
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and w.fleet != null:
+		var ball: Vector3 = w.fleet.ctx.player.shown_position()
+		_core.global_position = framed_eye(camera, ball, _core.global_position)
 	_hoist.position = Vector3(point.x, 0, 11)
 	_bar.position = Vector3(c.travel(), 27, -13)
 	_ground.pose(w, driver, base)

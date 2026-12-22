@@ -5,7 +5,7 @@ extends RefCounted
 const WARNING := 1.25
 const RADIUS := 5.0
 const HEIGHT := 2.0
-const INTERVAL := 4.0
+const INTERVAL := 3.15
 
 var centre := Vector3.ZERO
 var remaining := 0.0
