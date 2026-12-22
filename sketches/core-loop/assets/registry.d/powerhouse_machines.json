@@ -243,10 +243,7 @@
    "class": "texture",
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
-   "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   },
   {
    "id": "nb3_w1_hot_steel_normal.png",
@@ -254,10 +251,7 @@
    "class": "texture",
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
-   "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   },
   {
    "id": "nb3_w1_hot_steel_roughness.png",
@@ -265,10 +259,7 @@
    "class": "texture",
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
-   "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   },
   {
    "id": "nb3_w1_soot_albedo.png",
@@ -276,10 +267,7 @@
    "class": "texture",
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
-   "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   },
   {
    "id": "nb3_w1_soot_normal.png",
@@ -287,10 +275,7 @@
    "class": "texture",
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
-   "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   },
   {
    "id": "nb3_w1_soot_roughness.png",
@@ -298,10 +283,7 @@
    "class": "texture",
    "ships": true,
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
-   "provenance": {
-    "recipe": "tools/blender/world_one/ph_textures.py",
-    "note": "Procedural periodic-noise bake, 1024, tileable; no generated imagery."
-   }
+   "provenance": {"recipe": "tools/build_materials.py", "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"}
   }
  ]
 }
