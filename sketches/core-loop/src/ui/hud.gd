@@ -2203,7 +2203,8 @@ func _process(delta: float) -> void:
 			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta)
 	var run = game.run
 	if hud_slow:
-		var rows := buff_rows()
+		# Read at rest. A rolling ball has no use for a row of tubes.
+		var rows := buff_rows() if ability_bar.resting else []
 		if not rows.is_empty() or nixie_rail.showing():
 			nixie_rail.set_rows(rows)
 		consumable_slot.set_belt(run.consumables, run.consumable_capacity())
