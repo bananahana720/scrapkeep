@@ -989,7 +989,7 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 				Vector2(-75.0, 90.0), Vector2(-42.0, 195.0), Vector2(-12.0, 248.0)],
 			[Vector2(175.0, -162.0), Vector2(155.0, -85.0), Vector2(128.0, 15.0), Vector2(96.0, 120.0),
 				Vector2(56.0, 205.0), Vector2(18.0, 250.0)],
-		])
+		], 3.0)
 		_build_pit_waylamps(_scenery, sites)
 		_build_pit_swing_frames(_scenery, sites)
 		_build_pit_hill3_trace(_scenery, sites)
@@ -2110,7 +2110,8 @@ void fragment() {
 	holder.add_child(pools)
 
 
-func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> void:
+# The cable is laid in straight pieces of at most piece_m, each end on the ground: short ones follow steps and slopes.
+func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array, piece_m := 22.0) -> void:
 	var holder := Node3D.new()
 	holder.name = "OldWorksCommandCables"
 	scenery.add_child(holder)
@@ -2122,12 +2123,13 @@ func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> v
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var seg_mesh := EnemyBossCraft.dig_cable_segment(0.42, 0.24, 1.0)
 	var bead_idx := 0
+	var bead_every := roundi(44.0 / piece_m)
 	for route_i in paths.size():
 		var pts: Array = paths[route_i]
 		for k in range(pts.size() - 1):
 			var a2: Vector2 = pts[k]
 			var b2: Vector2 = pts[k + 1]
-			var steps := maxi(2, int(ceil(a2.distance_to(b2) / 22.0)))
+			var steps := maxi(2, int(ceil(a2.distance_to(b2) / piece_m)))
 			for s in steps:
 				var t0 := float(s) / float(steps)
 				var t1 := float(s + 1) / float(steps)
@@ -2142,7 +2144,7 @@ func _build_command_cables(scenery: Node3D, sites: ParkSites, paths: Array) -> v
 				var mid := (p0 + p1) * 0.5
 				var basis := Basis.looking_at(seg.normalized(), Vector3.UP).scaled(Vector3(1.0, 1.0, length))
 				st.append_from(seg_mesh, 0, Transform3D(basis, mid))
-				if s % 2 == 0:
+				if s % bead_every == 0:
 					var bead := MeshInstance3D.new()
 					bead.name = "CablePulse_%d_%d" % [route_i, bead_idx]
 					bead.mesh = bead_mesh
