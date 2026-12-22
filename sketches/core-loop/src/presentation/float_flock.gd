@@ -29,8 +29,12 @@ const LOOK_MOST := 0.8
 const BACK_FROM := 1.9
 const WALL_UP_M := 2.0
 const WALL_SOON_S := 0.35
-# To the other side they go over the ball, one after the other, high enough to clear it.
-const VAULT_OVER_M := 3.0
+# To the other side they go over the ball, one after the other, so high that none lies across it in the picture. The
+# camera looks down from behind: whoever crosses nearer to it has to go higher.
+const VAULT_OVER_M := 3.5
+const VAULT_NEARER := 0.4
+const VAULT_MORE_M := 0.3
+const ROUND_LOW_M := 1.1
 const VAULT_GAP_S := 0.16
 const VAULT_BACK_M := 5.0
 const FASTEST := 66.0
@@ -54,6 +58,14 @@ const SCATTER_GAP_S := 3.5
 const SCATTER_S := 1.0
 const SCATTER_FAR_M := 7.0
 const LEVEL_M := 1.0
+# Quiet stretches and ends count from this long before the ball is there.
+const QUIET_SOON_S := 1.5
+const END_SOON_S := 1.2
+# At an end they brake so that they stand this far before it, wave, and hang their rods once the ball is gone.
+const END_DRAG := 24.0
+const END_KEEP_M := 1.2
+const BYE_LEAP := 8.5
+const BYE_GONE_M := 45.0
 const LOST_M := 120.0
 const LOST_S := 8.0
 const SAD_S := 1.6
@@ -68,7 +80,7 @@ const ROCK := 0.3
 const ENEMY_M := 25.0
 const LINE_M := 1.8
 
-enum { REST, JOIN, BESIDE, SCATTERED, OVERRUN, KNOCKED, RING, PERCHED, SAD, AWAY }
+enum { REST, JOIN, BESIDE, SCATTERED, OVERRUN, KNOCKED, RING, PERCHED, SAD, AWAY, BYE }
 
 const KNOCKS := ["lob", "skip", "top", "perch", "up"]
 # Whoever runs along already is thrown on with the ball, never left standing.
@@ -152,15 +164,19 @@ var _floor: Callable
 var _water: Callable
 var _behind: Array[Rect2] = []
 var _hold_back := false
+var _ends: Array[Rect2] = []
+var _ending := false
 
 
 # rows: where groups wait, {"at": [x, z], "count": [least, most]}. The seed decides how many stand where in the group.
-# water_at: how high the water stands at a point, -INF where it is dry. behind: where nobody may get ahead of the ball.
-func setup(rows: Array, seed_number: int, floor_at: Callable, water_at := Callable(), behind: Array[Rect2] = []) -> void:
+# water_at: how high the water stands at a point, -INF where it is dry. behind: quiet stretches, where nobody gets ahead of the ball or
+# over it. ends: where none of them ever goes; before one they wave the ball goodbye.
+func setup(rows: Array, seed_number: int, floor_at: Callable, water_at := Callable(), behind: Array[Rect2] = [], ends: Array[Rect2] = []) -> void:
 	_rng.seed = hash([seed_number, "floats"])
 	_floor = floor_at
 	_water = water_at
 	_behind = behind
+	_ends = ends
 	tins.clear()
 	happened.clear()
 	_placed = false
@@ -202,21 +218,34 @@ func step(dt: float, ball: Vector3, velocity: Vector3, grounded: bool, enemies :
 	_scatter_wait -= dt
 	_vault_wait -= dt
 	_marked = marked
+	_hold_back = _soon_in(_behind, ball, velocity, QUIET_SOON_S)
+	_ending = _soon_in(_ends, ball, velocity, END_SOON_S)
 	_follow_ball(dt, ball, velocity, grounded, _flat(look))
 	_enemies.clear()
 	for enemy in enemies:
 		if enemy.distance_squared_to(ball) < ENEMY_M * ENEMY_M:
 			_enemies.append(enemy)
 	_wary = not _enemies.is_empty()
-	_hold_back = _behind.any(func(place: Rect2) -> bool: return place.has_point(Vector2(ball.x, ball.z)))
+	if _ending:
+		for tin in tins:
+			if tin.state in [JOIN, BESIDE, SCATTERED, OVERRUN, KNOCKED, RING, PERCHED]:
+				_say_goodbye(tin)
 	for tin in tins:
 		_pick_side(tin, dt)
 		_wet(tin)
 		_step_tin(tin, dt, ball, velocity)
 		_body(tin, dt)
-	if _apart and following() > 0 and beside().size() == following():
+	if _apart and following() > 0 and following() == beside().size() + (1 if _somebody(PERCHED) else 0):
 		_apart = false
-		happened.append(["back", beside()[0].pos, 1.0])
+		happened.append(["back", _foot, 1.0])
+
+
+static func _within(places: Array[Rect2], at: Vector3) -> bool:
+	return places.any(func(place: Rect2) -> bool: return place.has_point(Vector2(at.x, at.z)))
+
+
+static func _soon_in(places: Array[Rect2], ball: Vector3, velocity: Vector3, soon: float) -> bool:
+	return not places.is_empty() and [0.0, 0.25, 0.5, 0.75, 1.0].any(func(share: float) -> bool: return _within(places, ball + velocity * soon * share))
 
 
 # Which way it goes, whether it brakes, and whether it jumps.
@@ -353,9 +382,18 @@ func _strayed(tin: Tin) -> bool:
 func _vault(tin: Tin) -> void:
 	_vault_wait = VAULT_GAP_S
 	tin.side_wait = 1.5
-	var rise := maxf(_foot.y + VAULT_OVER_M - tin.pos.y, 0.4)
-	var top := tin.pos.y + rise - _foot.y
-	tin.vault = (place_of(tin) - tin.pos).dot(_across()) / (sqrt(2.0 * rise / GRAVITY) + sqrt(2.0 * top / GRAVITY))
+	var from := tin.pos - _foot
+	var start := absf(from.dot(_across()))
+	var over := (place_of(tin) - tin.pos).dot(_across())
+	# So high at the moment it is over the ball, which is not always the top of the jump.
+	var clear := VAULT_OVER_M + VAULT_NEARER * maxf(0.0, -from.dot(_way)) - from.y
+	var rise := maxf(clear, 0.4)
+	var seconds := 0.0
+	for i in 4:
+		seconds = sqrt(2.0 * rise / GRAVITY) + sqrt(2.0 * maxf(from.y + rise, 0.0) / GRAVITY)
+		var late := seconds * clampf(start / maxf(absf(over), 0.1), 0.0, 1.0) - sqrt(2.0 * rise / GRAVITY)
+		rise = minf(rise + maxf(0.0, clear - (rise - GRAVITY * 0.5 * late * late)), maxf(clear, 0.4) + VAULT_MORE_M)
+	tin.vault = over / seconds
 	tin.vel.y = sqrt(2.0 * rise * GRAVITY)
 	tin.landed = false
 	tin.squash_v += 8.0
@@ -449,6 +487,8 @@ func _step_tin(tin: Tin, dt: float, ball: Vector3, velocity: Vector3) -> void:
 			var way_home := tin.home - ball
 			if tin.fade <= 0.0 and Vector2(way_home.x, way_home.z).length() > HOME_M:
 				_go_home(tin)
+		BYE:
+			_wave(tin, dt, ball, velocity, far)
 	if tin.state in [JOIN, BESIDE, SCATTERED, OVERRUN, KNOCKED] and far > LOST_M:
 		_lose(tin)
 
@@ -471,7 +511,7 @@ func _rest(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) ->
 		_hop(tin, dt, (4.6 if tin.t < 0.7 else 2.4) if tin.awake else 0.0, 0.25)
 		tin.pos = tin.home + Vector3.UP * tin.hop
 	var closing := Vector3(velocity.x, 0.0, velocity.z).dot(Vector3(tin.pos.x - ball.x, 0.0, tin.pos.z - ball.z)) > 0.0
-	if closing and far < clampf(pace * NOTICE_S, NOTICE_M.x, NOTICE_M.y) and pace > JOIN_MPS and following() < MOST:
+	if closing and far < clampf(pace * NOTICE_S, NOTICE_M.x, NOTICE_M.y) and pace > JOIN_MPS and following() < MOST and not _ending:
 		if following() == 0:
 			_side = 1.0 if (tin.pos - ball).dot(_across()) >= 0.0 else -1.0
 		for other in tins:
@@ -512,7 +552,14 @@ func _join(tin: Tin, dt: float, velocity: Vector3) -> void:
 	var want := level + to * REACH
 	if ahead > 0.0 and level.length() > JOIN_MPS:
 		want = level * clampf(1.0 - ahead * 0.06, 0.25, 0.9) + (to + _way * ahead) * REACH
-	_leg(tin, dt, want.limit_length(minf(maxf(15.0, level.length() + 20.0), FASTEST)), _rng.randf_range(3.2, 5.0), 90.0)
+	var steer := 90.0
+	var leap := _rng.randf_range(3.2, 5.0)
+	if _hold_back and (tin.pos - _foot).dot(_across()) * tin.side < 1.5:
+		leap = minf(leap, 3.0)
+	if _hold_back and _too_high_to_cross(tin):
+		want -= _across() * want.dot(_across())
+		steer = 400.0
+	_leg(tin, dt, want.limit_length(minf(maxf(15.0, level.length() + 20.0), FASTEST)), leap, steer)
 	if tin.t > LOST_S:
 		_lose(tin)
 
@@ -549,7 +596,8 @@ func _beside(tin: Tin, dt: float, velocity: Vector3) -> void:
 		_start(tin, 0.0)
 		return
 	var level := _flat(velocity)
-	var leaps := tin.leap_in > 0.0 and tin.leap_in <= dt
+	var crossing := (tin.pos - _foot).dot(_across()) * tin.side < 1.5
+	var leaps := tin.leap_in > 0.0 and tin.leap_in <= dt and not (crossing and _hold_back)
 	tin.leap_in -= dt
 	if leaps:
 		tin.vel.y = maxf(tin.vel.y, _leap * _rng.randf_range(0.92, 1.08))
@@ -569,7 +617,8 @@ func _beside(tin: Tin, dt: float, velocity: Vector3) -> void:
 		var over := _wants_over(tin)
 		if over:
 			tin.side = -tin.side
-		if over or _strayed(tin):
+			tin.side_wait = 1.5
+		if not _hold_back and (over or _strayed(tin)):
 			_vault(tin)
 			return
 	var pace := level.length()
@@ -594,9 +643,22 @@ func _beside(tin: Tin, dt: float, velocity: Vector3) -> void:
 	if _hold_back:
 		to -= _way * maxf(0.0, to.dot(_way) + (tin.pos - _foot).dot(_way))
 	var steer := 400.0 if _hold_back and (tin.vel - level).dot(_way) > 3.0 else 80.0
+	if crossing:
+		# Round behind the ball, and low: high up it would lie across the ball in the picture.
+		leap = minf(leap, 3.0)
+		if _too_high_to_cross(tin):
+			to -= _across() * to.dot(_across())
+			steer = 400.0
 	_leg(tin, dt, (level + to * (REACH if tin.shy <= 0.0 else REACH * 2.0)).limit_length(FASTEST), leap, steer)
 	var look := _foot - tin.pos if tin.sprint == 0 and tin.lag < 0.5 else _way
 	tin.yaw = lerp_angle(tin.yaw, atan2(look.x, look.z), 1.0 - exp(-7.0 * dt))
+
+
+# About to pass behind the ball at a height where the camera, further back, would have it before the ball.
+func _too_high_to_cross(tin: Tin) -> bool:
+	var from := tin.pos - _foot
+	var out := from.dot(_across()) * tin.side
+	return from.y > ROUND_LOW_M and out < 1.5 and out > -6.0 and absf(from.dot(_way)) < 9.0
 
 
 # Out of the marks on the ground they are about to reach, and out of the line between the ball and whoever is after it.
@@ -632,7 +694,14 @@ func _slow_down(tin: Tin, dt: float, velocity: Vector3, past: float, least_drag:
 func _stay_near(tin: Tin, dt: float, velocity: Vector3) -> void:
 	var ahead := (tin.pos - _foot).dot(_way)
 	if ahead > 0.0 and (_flat(tin.vel) - _way * maxf(0.0, velocity.dot(_way))).dot(_way) > 0.0:
-		_slow_down(tin, dt, velocity, PAST_M.y, 0.0)
+		_slow_down(tin, dt, velocity, 0.0 if _hold_back else PAST_M.y, 0.0)
+	if ahead > 0.0 and _hold_back:
+		# To the side and back, never lying before the ball.
+		var out := (tin.pos - _foot).dot(_across())
+		var side := signf(out) if absf(out) > 0.2 else tin.side
+		var want := _flat(velocity) - _way * 4.0 + _across() * side * (6.0 if absf(out) < 4.0 else 0.0)
+		var now := _flat(tin.vel).move_toward(want, 90.0 * dt)
+		tin.vel = Vector3(now.x, tin.vel.y, now.z)
 
 
 # The ball braked and they did not. They slide past, turn round and look at it.
@@ -645,6 +714,65 @@ func _overrun(tin: Tin, dt: float, ball: Vector3, velocity: Vector3) -> void:
 	tin.yaw = lerp_angle(tin.yaw, atan2(look.x, look.z), 1.0 - exp(-12.0 * dt))
 	if tin.t > tin.wait:
 		_start(tin, 0.0)
+
+
+# Their way ends here and the ball's does not.
+func _say_goodbye(tin: Tin) -> void:
+	var turn := maxi(tin.slot, 0)
+	if tin.state == PERCHED:
+		tin.vel = Vector3.UP * 5.0
+	tin.spin_v = Vector3.ZERO
+	tin.slot = -1
+	tin.lag = 0.0
+	tin.sprint = 0
+	tin.leap_in = -1.0
+	tin.aloft = false
+	_turn_to(tin, BYE)
+	tin.wait = 0.1 + turn * 0.16
+	_apart = false
+	happened.append(["bye", tin.pos, 1.0])
+
+
+# They run up to the end, stop there side by side, jump up one after the other and wave with their rods.
+func _wave(tin: Tin, dt: float, ball: Vector3, velocity: Vector3, far: float) -> void:
+	var level := _flat(velocity)
+	if not _ending and tin.t > 1.0 and far < NOTICE_M.y and level.length() > JOIN_MPS:
+		_start(tin, 0.0)
+		return
+	if far > BYE_GONE_M and tin.t > 3.0:
+		_turn_to(tin, AWAY)
+		return
+	_fly(tin, dt)
+	var room := _room(tin.pos, _way)
+	var pace := _flat(tin.vel).length()
+	var want := minf(maxf(level.dot(_way), 6.0), sqrt(2.0 * END_DRAG * room)) if room > 0.0 else 0.0
+	if _hold_back and (tin.pos - _foot).dot(_way) > -0.5:
+		want = minf(want, maxf(0.0, level.dot(_way) - 2.0))
+	var run := _flat(tin.vel).move_toward(_way * want, 80.0 * dt)
+	tin.vel = Vector3(run.x, tin.vel.y, run.z)
+	var look := ball - tin.pos
+	tin.yaw = lerp_angle(tin.yaw, atan2(look.x, look.z), 1.0 - exp(-10.0 * dt))
+	if not tin.landed:
+		return
+	var leap := _rng.randf_range(2.2, 3.4)
+	if tin.wait > 0.0 and tin.t > tin.wait:
+		tin.wait = 0.0
+		leap = BYE_LEAP
+	elif pace < 2.0:
+		leap = _rng.randf_range(2.6, 5.4)
+	tin.limp = -tin.limp
+	tin.vel.y += leap
+	tin.landed = false
+	tin.squash_v += leap
+	happened.append(["hop", tin.pos, clampf(leap / 7.0, 0.2, 1.0)])
+
+
+# How far it is from here to where they have to stand, looking this way.
+func _room(at: Vector3, way: Vector3) -> float:
+	for metres in 40:
+		if _within(_ends, at + way * metres):
+			return maxf(0.0, metres - 1.0 - END_KEEP_M)
+	return 40.0
 
 
 func _hop(tin: Tin, dt: float, leap: float, rest_s: float) -> void:
@@ -672,13 +800,16 @@ func _ring(tin: Tin, dt: float, ball: Vector3, pace: float) -> void:
 		return
 	_fly(tin, dt)
 	tin.wait -= dt
-	var place := ball + Vector3(sin(tin.id * 2.4), 0.0, cos(tin.id * 2.4)) * RING_M
+	var round_it := Vector3(sin(tin.id * 2.4), 0.0, cos(tin.id * 2.4))
+	if _hold_back:
+		round_it -= _way * maxf(0.0, round_it.dot(_way)) * 2.0
+	var place := ball + round_it * RING_M
 	var to := Vector3(place.x - tin.pos.x, 0.0, place.z - tin.pos.z)
 	var look := ball - tin.pos
 	tin.yaw = lerp_angle(tin.yaw, atan2(look.x, look.z), 1.0 - exp(-8.0 * dt))
 	if not tin.landed or tin.wait > 0.0:
 		return
-	if to.length() < 0.7 and tin.t > 1.6 and not _somebody(PERCHED):
+	if to.length() < 0.7 and tin.t > 1.6 and not _hold_back and not _somebody(PERCHED):
 		tin.ease_off = tin.pos - (ball + Vector3.UP * (BALL_M + RADIUS))
 		_turn_to(tin, PERCHED)
 		tin.wait = _rng.randf_range(2.5, 5.0)
@@ -697,7 +828,7 @@ func _somebody(state: int) -> bool:
 
 func _knock(tin: Tin, ball: Vector3, velocity: Vector3) -> void:
 	tin.along = tin.slot >= 0 and tin.state != RING
-	var kinds := (KNOCKS_ALONG if tin.along else KNOCKS).filter(func(kind: String) -> bool: return kind != tin.knock and not (kind == "perch" and _somebody(PERCHED)))
+	var kinds := (KNOCKS_ALONG if tin.along else KNOCKS).filter(func(kind: String) -> bool: return kind != tin.knock and not (kind == "perch" and (_hold_back or _somebody(PERCHED))))
 	tin.knock = kinds[_rng.randi() % kinds.size()]
 	tin.knocks += 1
 	tin.touched = 0.5
@@ -752,6 +883,9 @@ func _fly(tin: Tin, dt: float) -> void:
 	tin.ease_off = Vector3.ZERO
 	tin.vel.y -= GRAVITY * dt
 	var next := tin.pos + tin.vel * dt
+	if _within(_ends, next) and not _within(_ends, tin.pos):
+		tin.vel = Vector3(tin.vel.x * -0.3, tin.vel.y, tin.vel.z * -0.3)
+		next = tin.pos + tin.vel * dt
 	var floor_y := float(_floor.call(next.x, next.z)) + RADIUS
 	var step_up := maxf(WALL_M, _flat(tin.vel).length() * dt * 1.6)
 	if floor_y - next.y > step_up:
@@ -805,6 +939,8 @@ func _body(tin: Tin, dt: float) -> void:
 			full = 1.0 if tin.awake and tin.t > tin.wait else 0.0
 		SAD, AWAY:
 			full = 0.0
+		BYE:
+			full = 0.0 if _flat(tin.pos - _foot).length() > BYE_GONE_M * 0.7 else 1.0
 	if tin.shy > 0.0:
 		full = 0.0
 	tin.gauge = lerpf(tin.gauge, full, 1.0 - exp(-(3.0 if tin.state == SAD else 8.0) * dt))
@@ -813,6 +949,8 @@ func _body(tin: Tin, dt: float) -> void:
 		drag = Vector2(sin(_clock * 17.0), cos(_clock * 17.0)) * 0.6
 	elif tin.state == SCATTERED and tin.t > tin.wait:
 		drag = Vector2(sin(_clock * 13.0) * 0.7, 0.0)
+	elif tin.state == BYE:
+		drag = Vector2(sin(_clock * 9.0 + tin.phase) * 0.9, 0.0)
 	tin.swing_v += ((drag - tin.swing) * 160.0 - tin.swing_v * 9.0) * h
 	tin.swing_v.y += tin.squash_v * 0.12 * h * 60.0
 	tin.swing = (tin.swing + tin.swing_v * h).limit_length(1.2)

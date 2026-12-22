@@ -38,6 +38,13 @@ func _initialize() -> void:
 	_knocked_on_the_way()
 	_same_seed_same_group()
 	_never_ahead_where_the_way_teaches()
+	for hz: int in [60, 90, 120]:
+		for pace: float in [10.0, 18.0, 28.0]:
+			_keeps_quiet_stretches_free(hz, pace)
+			_says_goodbye_at_the_end(hz, pace)
+			_a_hit_in_a_quiet_stretch_goes_aside(hz, pace)
+		_a_hit_never_carries_over_the_end(hz)
+	_goes_on_after_a_goodbye()
 	_swims_when_the_water_comes()
 	quit(_t.verdict())
 
@@ -78,7 +85,7 @@ func _roll_until_beside(flock: FloatFlock, pace: float, hz := 60) -> void:
 # the ball, 4 m above it, 0.3 rad down. least_px: smaller than that
 # across does not count, because nobody could tell what it is.
 func _seen(flock: FloatFlock, least_px: float) -> int:
-	var eye := Transform3D(Basis.from_euler(Vector3(-0.3, PI, 0.0)), Vector3(_ball.x, 1.0, _ball.z) + Vector3(0.0, 4.0, -7.7))
+	var eye := _eye()
 	var n := 0
 	for tin in flock.tins:
 		var at := eye.affine_inverse() * tin.pos
@@ -89,6 +96,19 @@ func _seen(flock: FloatFlock, least_px: float) -> int:
 		if Rect2(Vector2.ZERO, VIEW).has_point(on) and not COVERED.any(func(r: Rect2) -> bool: return r.has_point(on)):
 			n += 1
 	return n
+
+
+func _eye() -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(-0.3, PI, 0.0)), Vector3(_ball.x, 1.0, _ball.z) + Vector3(0.0, 4.0, -7.7))
+
+
+# Whether it is between the camera and the ball.
+func _covers(at: Vector3) -> bool:
+	var seen := _eye().affine_inverse() * at
+	var ball := _eye().affine_inverse() * _ball
+	if seen.z > -0.5 or seen.length() > ball.length():
+		return false
+	return seen.angle_to(ball) < asin(FloatFlock.BALL_M / ball.length()) + asin(minf(1.0, FloatFlock.RADIUS / seen.length()))
 
 
 # The longest time without at least two of them in the picture.
@@ -151,29 +171,36 @@ func _stays_in_the_picture_of_a_ball_going_sideways() -> void:
 
 
 # A canal with round walls, and a ball that swings from one to the other. They change sides over it, not through it.
+# Four groups each. A glance without two of them is no longer than the hop that causes it.
 func _hops_over_the_ball_in_a_canal() -> void:
 	var canal := func(x: float, _z: float) -> float: return pow(maxf(absf(x) - 14.0, 0.0), 2.0) * 0.12
-	for hz: int in [30, 60, 90]:
+	for hz: int in [30, 60, 90, 120]:
 		for pace: float in [16.0, 24.0]:
-			var flock := FloatFlock.new()
-			flock.setup(ROWS, 7, canal)
-			_ball = Vector3(0.0, 1.0, -90.0)
-			_fall = 0.0
-			_roll_until_beside(flock, pace, hz)
-			var out := 0
+			var longest := 0.0
 			var over := 0
 			var nearest := INF
-			for i in hz * 12:
-				var velocity := Vector3(cos(i * TAU / (hz * 6.0)) * 14.0 * TAU / 6.0, 0.0, pace)
-				_ball += velocity / hz
-				flock.step(1.0 / hz, _ball, velocity, true, PackedVector3Array(), Callable(), Vector3.BACK)
-				out += 1 if _seen(flock, TOLD_PX) < 2 else 0
-				for tin in flock.tins:
-					nearest = minf(nearest, tin.pos.distance_to(_ball))
-					over += 1 if absf(tin.pos.x - _ball.x) < 1.0 and tin.pos.y > _ball.y + 1.0 else 0
+			var covered := 0
+			for group in range(6, 10):
+				var flock := FloatFlock.new()
+				flock.setup(ROWS, group, canal)
+				_ball = Vector3(0.0, 1.0, -90.0)
+				_fall = 0.0
+				_roll_until_beside(flock, pace, hz)
+				var out := 0
+				for i in hz * 12:
+					var velocity := Vector3(cos(i * TAU / (hz * 6.0)) * 14.0 * TAU / 6.0, 0.0, pace)
+					_ball += velocity / hz
+					flock.step(1.0 / hz, _ball, velocity, true, PackedVector3Array(), Callable(), Vector3.BACK)
+					out = out + 1 if _seen(flock, TOLD_PX) < 2 else 0
+					longest = maxf(longest, float(out) / hz)
+					for tin in flock.tins:
+						nearest = minf(nearest, tin.pos.distance_to(_ball))
+						over += 1 if absf(tin.pos.x - _ball.x) < 1.0 and tin.pos.y > _ball.y + 1.0 else 0
+						covered += 1 if _covers(tin.pos) else 0
 			var what := "a canal at %d m/s, %d Hz" % [pace, hz]
-			_t.check(what + ": two stay in the picture", out == 0, "%.2f s without" % (float(out) / hz))
+			_t.check(what + ": two stay in the picture", longest < 0.25, "%.2f s without" % longest)
 			_t.check(what + ": they go over the ball", over > 0)
+			_t.check(what + ": hardly ever one lies across the ball in the picture", float(covered) / hz < 0.6, "%.2f of 48 s" % (float(covered) / hz))
 			_t.check(what + ": and never touch it", nearest > FloatFlock.BALL_M + FloatFlock.RADIUS, "%.2f m" % nearest)
 
 
@@ -209,8 +236,13 @@ func _scatters_and_returns(hz: int) -> void:
 		flock.scare(_ball)
 		_roll(flock, 0.3, hz, pace, watch)
 		_t.eq("%d Hz at %d m/s: a smash breaks the bunch" % [hz, pace], flock.beside().size(), 0)
-		_roll(flock, 2.7, hz, pace, watch)
-		_t.eq("%d Hz at %d m/s: all are back within three seconds" % [hz, pace], flock.beside().size(), 5)
+		# One the ball hits meanwhile rides on it for a while: that is with it, too.
+		var back := [INF]
+		_roll(flock, 2.7, hz, pace, func(at: float) -> void:
+			watch.call(at)
+			if flock.tins.all(func(tin) -> bool: return tin.state in [FloatFlock.BESIDE, FloatFlock.PERCHED]):
+				back[0] = minf(back[0], 0.3 + at))
+		_t.check("%d Hz at %d m/s: all are back within three seconds" % [hz, pace], back[0] <= 3.0, "%.2f s" % back[0])
 		_t.eq("%d Hz at %d m/s: and that is told once" % [hz, pace], flock.happened.filter(func(thing: Array) -> bool: return thing[0] == "back").size(), 1)
 		_t.check("%d Hz at %d m/s: two stay in the picture" % [hz, pace], worst[0] == 0.0, "%.2f s without" % worst[0])
 
@@ -435,6 +467,150 @@ func _never_ahead_where_the_way_teaches() -> void:
 			_t.check("nobody gets ahead of the ball there", ahead[0] < 1.0, "%.1f m ahead" % ahead[0])
 		else:
 			_t.check("elsewhere a ball that brakes is overrun", ahead[0] > 4.0, "%.1f m ahead" % ahead[0])
+
+
+# In a canal, weaving, braking hard, stopping, jumping, hitting something, and starting again.
+func _keeps_quiet_stretches_free(hz: int, pace: float) -> void:
+	var canal := func(x: float, _z: float) -> float: return pow(maxf(absf(x) - 14.0, 0.0), 2.0) * 0.12
+	var quiet: Array[Rect2] = [Rect2(-50.0, 30.0, 100.0, 2000.0)]
+	var worst := {"ahead": -INF, "over": 0, "before": 0, "gone": 0}
+	for group in 3:
+		var flock := FloatFlock.new()
+		flock.setup(ROWS, group, canal, Callable(), quiet)
+		_ball = Vector3(0.0, 1.0, -90.0)
+		_fall = 0.0
+		_roll(flock, 120.0 / pace, hz, pace)
+		var going := pace
+		for i in hz * 20:
+			var at := float(i) / hz
+			var part := fmod(at, 5.0)
+			going = move_toward(going, [3.0, 0.0, 7.0, 0.0][int(at / 5.0) % 4] if part > 2.6 and part < 4.2 else pace, 45.0 / hz)
+			var velocity := Vector3(cos(at * 1.1) * 13.0 * clampf(going / 12.0, 0.0, 1.0), 0.0, going)
+			var grounded := _ball.y <= 1.0
+			if int(at * hz) % (hz * 7) == hz:
+				_fall = 9.0
+				grounded = false
+			_fall = _fall - 22.0 / hz if not grounded or _fall > 0.0 else 0.0
+			velocity.y = _fall
+			_ball += velocity / hz
+			_ball.x = clampf(_ball.x, -16.0, 16.0)
+			if _ball.y <= 1.0:
+				_ball.y = 1.0
+				_fall = 0.0
+			if i % (hz * 6) == hz * 3:
+				flock.scare(_ball)
+			flock.step(1.0 / hz, _ball, velocity, _ball.y <= 1.0, PackedVector3Array(), Callable(), Vector3.BACK)
+			for tin in flock.tins:
+				var from: Vector3 = tin.pos - _ball
+				worst["ahead"] = maxf(worst["ahead"], from.z)
+				worst["before"] += 1 if from.z > 0.6 and absf(from.x) < 2.5 else 0
+				# One the ball has just hit is on its way aside.
+				worst["over"] += 1 if tin.state != FloatFlock.KNOCKED and absf(from.x) < 1.0 and absf(from.z) < 6.0 and from.y > 0.6 else 0
+		worst["gone"] += 5 - flock.following()
+	var what := "quiet stretch at %d m/s, %d Hz" % [pace, hz]
+	_t.check(what + ": nobody gets ahead", worst["ahead"] < 1.8, "%.1f m" % worst["ahead"])
+	_t.eq(what + ": the middle before the ball stays free", worst["before"], 0)
+	_t.eq(what + ": nobody hops over the ball or its track", worst["over"], 0)
+	_t.eq(what + ": and all are still with it", worst["gone"], 0)
+
+
+func _a_hit_in_a_quiet_stretch_goes_aside(hz: int, pace: float) -> void:
+	var quiet: Array[Rect2] = [Rect2(-50.0, 30.0, 100.0, 2000.0)]
+	var before := 0
+	var rode := 0
+	for group in 8:
+		var flock := FloatFlock.new()
+		flock.setup(ROWS, group, _flat, Callable(), quiet)
+		_ball = Vector3(0.0, 1.0, -90.0)
+		_fall = 0.0
+		_roll(flock, 150.0 / pace, hz, pace)
+		flock.tins[0].pos = _ball + Vector3(0.3, -0.7, 1.6)
+		flock.tins[0].vel = Vector3.ZERO
+		_roll(flock, 0.6, hz, pace)
+		for i in roundi(2.0 * hz):
+			_roll(flock, 1.0 / hz, hz, pace)
+			for tin in flock.tins:
+				var from: Vector3 = tin.pos - _ball
+				before += 1 if from.z > 1.0 and absf(from.x) < 2.5 else 0
+				rode += 1 if tin.state == FloatFlock.PERCHED else 0
+	var what := "a hit in a quiet stretch at %d m/s, %d Hz" % [pace, hz]
+	_t.eq(what + ": nothing is thrown on before the ball", before, 0)
+	_t.eq(what + ": and nobody rides on it", rode, 0)
+
+
+func _a_hit_never_carries_over_the_end(hz: int) -> void:
+	var ends: Array[Rect2] = [Rect2(-60.0, 60.0, 120.0, 30.0)]
+	for state: int in [FloatFlock.KNOCKED, FloatFlock.SCATTERED, FloatFlock.OVERRUN]:
+		var flock := FloatFlock.new()
+		flock.setup(ROWS, 7, _flat, Callable(), [] as Array[Rect2], ends)
+		_ball = Vector3(0.0, 1.0, 49.0)
+		for tin in flock.tins:
+			tin.pos = Vector3(tin.id * 2.0, 0.5, 57.5)
+			tin.vel = Vector3(3.0, 8.0, 32.0)
+			tin.slot = tin.id
+			tin.along = true
+			tin.state = state
+		var past := [-INF]
+		_roll(flock, 2.0, hz, 0.0, func(_at: float) -> void:
+			for tin in flock.tins:
+				past[0] = maxf(past[0], tin.pos.z))
+		_t.check("thrown at the end in state %d, %d Hz: nobody flies in" % [state, hz], past[0] < 60.0, "%.1f m" % past[0])
+
+
+# The way of the floats ends 60 m on. One time the ball rolls on, one time it brakes just before and then goes, one time
+# it carries one of them on top, one time something breaks at the edge.
+func _says_goodbye_at_the_end(hz: int, pace: float) -> void:
+	var end := 60.0
+	for how: String in ["on", "brake", "carry", "smash"]:
+		var flock := FloatFlock.new()
+		var ends: Array[Rect2] = [Rect2(-60.0, end, 120.0, 300.0)]
+		flock.setup(ROWS, 7, _flat, Callable(), [] as Array[Rect2], ends)
+		_ball = Vector3(0.0, 1.0, -90.0)
+		_fall = 0.0
+		_roll(flock, 120.0 / pace, hz, pace)
+		var past := [-INF]
+		var high := [0.0]
+		var each := func(_at: float) -> void:
+			for tin in flock.tins:
+				past[0] = maxf(past[0], tin.pos.z)
+				high[0] = maxf(high[0], tin.pos.y) if tin.state == FloatFlock.BYE else high[0]
+		if how == "carry":
+			flock.tins[0].state = FloatFlock.PERCHED
+			flock.tins[0].wait = 60.0
+		var to_edge := (end - _ball.z) / pace
+		if how == "smash":
+			_roll(flock, maxf(to_edge - 1.3, 0.0), hz, pace, each)
+			flock.scare(_ball - Vector3.BACK * 5.0)
+			to_edge = (end - _ball.z) / pace
+		if how == "brake":
+			_roll(flock, to_edge - 0.4, hz, pace, each)
+			_roll(flock, 0.6, hz, 1.0, each)
+			to_edge = (end - _ball.z) / pace
+		_roll(flock, to_edge + 0.2, hz, pace, each)
+		_roll(flock, 2.0, hz, minf(pace, 12.0), each)
+		var what := "the end, %s, at %d m/s, %d Hz" % [how, pace, hz]
+		_t.check(what + ": nobody goes in", past[0] < end, "%.1f m" % (past[0] - end))
+		_t.eq(what + ": all wave", flock.tins.filter(func(tin) -> bool: return tin.state == FloatFlock.BYE).size(), 5)
+		_t.check(what + ": they jump for it", high[0] > 1.2, "%.1f m" % high[0])
+		var stands := flock.tins.filter(func(tin) -> bool: return tin.pos.z > end - 12.0 and Vector2(tin.vel.x, tin.vel.z).length() < 1.0).size()
+		_t.check(what + ": standing at the edge", stands >= 4, "%d, %s" % [stands, str(flock.tins.map(func(tin) -> float: return snappedf(tin.pos.z - end, 0.1)))])
+		_t.eq(what + ": nobody is sad", flock.happened.filter(func(thing: Array) -> bool: return thing[0] in ["lost", "left"]).size(), 0)
+
+
+func _goes_on_after_a_goodbye() -> void:
+	for back: bool in [true, false]:
+		var flock := FloatFlock.new()
+		var ends: Array[Rect2] = [Rect2(-60.0, 60.0, 120.0, 30.0)]
+		flock.setup(ROWS, 7, _flat, Callable(), [] as Array[Rect2], ends)
+		_ball = Vector3(0.0, 1.0, -90.0)
+		_fall = 0.0
+		_roll(flock, 8.5, 60, 18.0)
+		if back:
+			_roll(flock, 6.0, 60, -16.0)
+			_t.eq("the ball comes back out: they run along again", flock.following(), 5)
+		else:
+			_roll(flock, 12.0, 60, 18.0)
+			_t.eq("the ball is gone: they lie at home again", flock.tins.filter(func(tin) -> bool: return tin.state == FloatFlock.REST).size(), 5)
 
 
 func _swims_when_the_water_comes() -> void:

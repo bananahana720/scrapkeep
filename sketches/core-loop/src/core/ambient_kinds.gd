@@ -210,10 +210,19 @@ static func floats_in(map_id: String) -> Array:
 	return _read(map_id).get("floats", [])
 
 
-# Ground where they stay behind or beside the ball and never ahead of it, because the way ahead teaches something.
+# Ground where they stay behind or beside the ball, never ahead of it or over it, because the way ahead teaches something.
 static func floats_behind(map_id: String) -> Array[Rect2]:
+	return _places(map_id, "floats_behind")
+
+
+# Ground where none of them ever goes. Before it they say goodbye to the ball.
+static func floats_end(map_id: String) -> Array[Rect2]:
+	return _places(map_id, "floats_end")
+
+
+static func _places(map_id: String, key: String) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for r in _read(map_id).get("floats_behind", []):
+	for r in _read(map_id).get(key, []):
 		out.append(Rect2(r[0], r[1], r[2], r[3]))
 	return out
 

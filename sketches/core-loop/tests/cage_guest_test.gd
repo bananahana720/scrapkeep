@@ -2,6 +2,7 @@ extends SceneTree
 
 # Nobody is in two places at once (rescue_site.gd): a caged pilot sits in the cage until they have been freed once or
 # are driving. After that one of the park's own neighbours sits there. Opening the cage pays the same either way.
+# The Pit's cage hangs on its counterweight and is tested there.
 
 const ClassDef := preload("res://src/core/class_def.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
@@ -11,9 +12,12 @@ const Intent := preload("res://src/movement/intent.gd")
 
 const CAGES := [
 	{"stage": 1, "quest": "rivet", "pilot": "runner_gunner", "who": "dam_judge"},
-	{"stage": 3, "quest": "dig", "pilot": "demolitions_caster", "who": "pit_diner"},
 	{"stage": 5, "quest": "isles", "pilot": "tally", "who": "rope_hand"},
 ]
+const GUESTS := {
+	"park_dam": {"kind": "weir_keeper", "who": "dam_judge"},
+	"park_islands": {"kind": "net_weaver", "who": "rope_hand"},
+}
 
 var _t := preload("res://tests/support/t.gd").new("cage_guest_test")
 var _game
@@ -38,6 +42,7 @@ func _run() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.ctx.calm = true
+	_game.world.rescue.guests = func(map: String) -> Dictionary: return GUESTS.get(map, {})
 	for row: Dictionary in CAGES:
 		await _one(row)
 	_game.free()
@@ -70,14 +75,19 @@ func _one(row: Dictionary) -> void:
 		await physics_frame
 	cage.fire()
 	cage.tick(RescueSites.BREAK_SECONDS + 0.1)
-	_t.check("%s: no other goal while they say thank you" % quest, rescue.thanking() and _game.hud.detour_reading({"id": "find_warden"}).is_empty())
+	_t.check("%s: no other goal while they say thank you" % quest, rescue.thanking() and _calls() == 0, str(_calls()))
 	_t.check("%s: they are out of the cage" % quest, _game.presentation.neighbours.freed() != null and cage.find_child("CageGuest", true, false) == null)
 	_t.eq("%s: opening it for a neighbour still completes the rescue" % quest, _rescued, [quest])
 	_t.check("%s: nobody thanks before they stand in the open" % quest, _moments.is_empty(), str(_moments))
 	for i in roundi((RescueSites.THANKS_S + 0.5) * Engine.physics_ticks_per_second):
 		await physics_frame
-	_t.check("%s: three seconds later the goals are back" % quest, not rescue.thanking())
+	_t.check("%s: three seconds later the goals are back" % quest, not rescue.thanking() and _calls() > 0, str(_calls()))
 	_t.check("%s: and the right one says thank you once, seen by the ball" % quest, _moments == [["cage_thanks", {"by": row["who"]}]], str(_moments))
+
+
+# How many places beside the way call the player.
+func _calls() -> int:
+	return _game.hud.edge_markers.targets().filter(func(target: Dictionary) -> bool: return target.has("activity") or target.has("job_step") or target["kind"] == "rescue_completed").size()
 
 
 func _expect_guest(quest: String, why: String) -> void:

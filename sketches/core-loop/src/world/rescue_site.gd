@@ -51,6 +51,8 @@ var ctx
 var system
 var cages: Array = []
 var _done := {}
+# Who sits in a park's cage once its pilot is free: map id in, {"kind", "who"} or {} out.
+var guests := AmbientKinds.cage_guest
 # Who was found in which cage this run: {} for its pilot, else the neighbour's kind and name.
 var _sat := {}
 var _pending_specs: Array = []
@@ -576,7 +578,7 @@ func _seat(spec: Dictionary) -> void:
 		return
 	var free: bool = ctx.run.class_id() == def.id or (ctx.root != null and ctx.root.has_method("pilot_unlocked") and ctx.root.pilot_unlocked(def))
 	var map = ctx.terrain.map()
-	_sat[quest] = AmbientKinds.cage_guest(String(map.park.get("map", ""))) if free and "park" in map and map.park is Dictionary else {}
+	_sat[quest] = guests.call(String(map.park.get("map", ""))) if free and "park" in map and map.park is Dictionary else {}
 
 
 # A new run has rescued nobody yet.

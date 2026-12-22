@@ -1,6 +1,5 @@
 {
   "map": "park_dam",
-  "cage_guest": {"kind": "weir_keeper", "who": "dam_judge"},
   "kinds": [
     "dam_swift",
     "dusk_quail",
@@ -12,5 +11,6 @@
     {"id": "launcher_stranded", "at": [114, -78], "count": [2, 3]},
     {"id": "lip_stranded", "at": [137, 158], "count": [2, 3]}
   ],
-  "floats_behind": [[107, -335, 42, 235], [107, -45, 42, 79]]
+  "floats_behind": [[107, -335, 42, 235], [107, -45, 42, 105]],
+  "floats_end": [[100, 60, 56, 48], [-150, 430, 340, 260]]
 }
