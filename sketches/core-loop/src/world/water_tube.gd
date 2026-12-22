@@ -38,6 +38,8 @@ const RIM_M := 4.0
 const SLEEVE_M := 10.0
 const ROOF_M := 1.2
 const ROOF_SPAN := 14
+# Steps of the rock's end face per step of the roof, so it follows the round rim.
+const FACE_FINE := 4
 const ROOF_BLEND_M := 20.0
 const ROOF_SIDE_M := 5.0
 const FOOT_AHEAD_M := 6.0
@@ -516,8 +518,6 @@ func _iron() -> ShaderMaterial:
 	skin.shader = BoreSkin
 	skin.set_shader_parameter("iron_colour", IronColour)
 	skin.set_shader_parameter("iron_normal", IronNormal)
-	skin.set_shader_parameter("stone_colour", SweptRock.StoneColour)
-	skin.set_shader_parameter("stone_normal", SweptRock.StoneNormal)
 	skin.set_shader_parameter("water_ms", course.water)
 	skin.set_shader_parameter("lamp_gap", LAMP_GAP_M)
 	skin.set_shader_parameter("lamp", Color(1.0, 0.74, 0.42))
@@ -768,11 +768,20 @@ static func _back_row(way: Course, s: float, bed: Vector2, span: float) -> Packe
 static func _face(way: Course, s: float, row: PackedVector3Array, rock: SweptRock, flip: bool) -> void:
 	var f := way.frame(s)
 	var size := way.half(s) + Vector2(RIM_M, RIM_M)
+	var back := f.affine_inverse()
+	var outer := PackedVector3Array()
 	var inner := PackedVector3Array()
-	for i in row.size():
-		var q := PI * 0.5 * (2.0 * i / (row.size() - 1) - 1.0)
-		inner.append(f * Vector3(sin(q) * size.x, cos(q) * size.y + way.lift(s), 0.0))
-	rock.join(row, inner, Vector2(0.0, RIM_M), flip, false)
+	var last := (row.size() - 1) * FACE_FINE
+	for i in last + 1:
+		var q := PI * 0.5 * (2.0 * i / last - 1.0)
+		var rim := Vector3(sin(q) * size.x, cos(q) * size.y + way.lift(s), 0.0)
+		var k := mini(i / FACE_FINE, row.size() - 2)
+		var edge := row[k].lerp(row[k + 1], float(i) / FACE_FINE - k)
+		# Where the rock lies lower than the rim there is no sliver, only iron.
+		var at := back * edge
+		inner.append(f * rim)
+		outer.append(inner[i] if Vector2(at.x / size.x, (at.y - way.lift(s)) / size.y).length() < 1.0 else edge)
+	rock.join(outer, inner, Vector2(0.0, RIM_M), flip, false)
 
 
 # Rises from the ground to the rim's own curve, so the oval's low sides are never a step.

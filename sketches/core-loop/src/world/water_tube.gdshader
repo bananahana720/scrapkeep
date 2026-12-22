@@ -1,5 +1,6 @@
 shader_type spatial;
 
+#include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://src/world/tube_window.gdshaderinc"
 
 // The inside of a water tube: riveted iron segments with wet stone where one is missing, the water
@@ -9,8 +10,6 @@ shader_type spatial;
 
 uniform sampler2D iron_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D iron_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D stone_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float water_ms = 35.0;
 // Metres down the tube up to which the lamps burn, and how bright, 0 to 1.
 uniform float lit_to = -1000.0;
@@ -77,7 +76,9 @@ void fragment() {
 		colour = mix(colour, texture(iron_colour, twice).rgb, wide);
 		bump = mix(bump, texture(iron_normal, twice).xyz * 2.0 - 1.0, wide);
 	}
-	colour *= vec3(0.50, 0.50, 0.52);
+	// Years of water took the red out of the rust and left brown stains running down from the joints.
+	colour = mix(vec3(dot(colour, vec3(0.30, 0.59, 0.11))), colour, 0.52) * vec3(0.52, 0.49, 0.46);
+	colour *= 0.80 + 0.35 * eddy(vec2(UV.x * 0.16, UV.y * round_m * 0.9)) * eddy(vec2(UV.x * 0.7, UV.y * round_m * 0.35));
 	float rough = 0.46;
 	float metal = 0.35;
 
@@ -105,10 +106,13 @@ void fragment() {
 		float open = gone * (1.0 - smoothstep(torn - 0.006, torn, max(within.x, within.y)));
 		if (open > 0.0) {
 			vec2 deep = (cell * vec2(SEGMENT, SEGMENT) - eye.xy / eye.z * 0.6) / 9.0;
-			vec3 stone = texture(stone_colour, deep).rgb * vec3(0.30, 0.29, 0.30);
+			vec2 step_x = ux * vec2(1.0, AROUND * SEGMENT) / 9.0;
+			vec2 step_y = uy * vec2(1.0, AROUND * SEGMENT) / 9.0;
+			WorldScan rock = world_plane(world_beds.z, deep, step_x, step_y, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0));
+			vec3 stone = rock.ah.rgb * vec3(2.2, 2.7, 3.4) * 0.5;
 			float shade = smoothstep(torn, torn - 0.22, max(within.x, within.y));
 			colour = mix(colour, stone * mix(0.25, 1.0, shade), open);
-			bump = mix(bump, (texture(stone_normal, deep).xyz * 2.0 - 1.0) * 1.3, open);
+			bump = mix(bump, vec3(rock.slope.xy, 1.0), open);
 			rough = mix(rough, 0.24, open);
 			metal *= 1.0 - open;
 		}
@@ -128,13 +132,13 @@ void fragment() {
 	float fine = eddy(vec2(run * 0.55, off * 6.5 + weave * 3.0));
 	float bank = smoothstep(0.7, 0.0, abs(abs(off + wander) - half_w));
 	float foam = clamp(smoothstep(0.50, 0.85, streak) * (0.45 + 0.75 * fine) + bank * smoothstep(0.25, 0.75, fine), 0.0, 1.0);
-	float rills = UV.y * AROUND * 7.0 + (eddy(vec2(run * 0.04, UV.y * AROUND * 3.0)) - 0.5) * 0.8;
-	float thread = smoothstep(0.70, 0.86, eddy(vec2(run * 0.05, rills))) * smoothstep(0.34, 0.62, eddy(vec2(run * 0.42, UV.y * round_m * 4.5)));
+	float rills = UV.y * AROUND * 16.0 + (eddy(vec2(run * 0.04, UV.y * AROUND * 3.0)) - 0.5) * 1.6;
+	float thread = smoothstep(0.70, 0.86, eddy(vec2(run * 0.05, rills))) * smoothstep(0.30, 0.80, eddy(vec2(run * 0.33 + 7.0 * eddy(vec2(rills * 0.7, 5.0)), rills * 2.0)));
 	thread *= (1.0 - stream) * (1.0 - collar);
 	vec3 flow = mix(vec3(0.012, 0.075, 0.09), vec3(0.66, 0.88, 0.87), foam * 0.85);
 	stream *= 1.0 - collar;
 	colour = mix(colour, flow, stream * 0.92);
-	colour = mix(colour, vec3(0.50, 0.70, 0.71), thread * 0.6);
+	colour = mix(colour, vec3(0.42, 0.56, 0.57), thread * 0.5);
 	float water = max(stream, thread);
 	bump = mix(bump, vec3((fine - 0.5) * 0.25, (streak - 0.5) * 0.6 + (fine - 0.5) * 0.5, 1.0), water * 0.9);
 	rough = mix(rough, 0.12, water);

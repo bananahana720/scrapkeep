@@ -5,8 +5,6 @@ extends RefCounted
 
 const Augments := preload("res://src/movement/augments.gd")
 const StoneSkin := preload("res://src/world/swept_rock.gdshader")
-const StoneColour := preload("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png")
-const StoneNormal := preload("res://assets/textures/pbr/nb3_w2_basalt_strata_normal.png")
 
 var faces := PackedVector3Array()
 var normals := PackedVector3Array()
@@ -79,6 +77,4 @@ static func view(label: String, surfaces: Array, skin: Material = null) -> MeshI
 static func stone() -> ShaderMaterial:
 	var skin := ShaderMaterial.new()
 	skin.shader = StoneSkin
-	skin.set_shader_parameter("stone_colour", StoneColour)
-	skin.set_shader_parameter("stone_normal", StoneNormal)
 	return skin

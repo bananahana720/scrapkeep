@@ -23,6 +23,12 @@ const FACE_STEPS := 5
 # The foot starts this deep: the ground beside it is uneven, and a shallower one leaves a seam that holds a ball.
 const SUNK_M := 0.35
 const BACK_M := 7.0
+# Above the face the rock is broken: how far the crown rises, as a share of the wall's height, and how it changes along the wall.
+const CROWN := 0.42
+const CROWN_EVERY_M := 26.0
+# The crown breaks in steps, as columns do, and has sunk to nothing over the last metres of the wall.
+const CROWN_STEPS := 5.0
+const CROWN_END_M := 45.0
 
 
 func build(spec: Dictionary, ground: Callable) -> void:
@@ -40,14 +46,21 @@ func build(spec: Dictionary, ground: Callable) -> void:
 	var taper := maxf(float(spec.get("taper_m", TAPER_M)), 0.01)
 	var rise := float(spec.get("rise_m", 0.0))
 	var rock := SweptRock.new()
+	var broken := FastNoiseLite.new()
+	broken.seed = name.hash()
+	broken.frequency = 1.0 / CROWN_EVERY_M
+	broken.fractal_octaves = 2
 	var last := PackedVector3Array()
 	for j in steps + 1:
 		var s := length * j / steps
 		var away := out.rotated(Vector3.UP, turn * j / steps)
 		var ease := smoothstep(0.0, 1.0, (length - s) / taper) if taper > 0.01 else 1.0
 		var wide := radius + lead.y * (1.0 - smoothstep(0.0, 1.0, s / lead.x))
+		var crown := Vector2(roundf((broken.get_noise_2d(s, 0.0) + 0.5) * CROWN_STEPS) / CROWN_STEPS * smoothstep(0.0, CROWN_END_M, length - s),
+				broken.get_noise_2d(s, 90.0) + 0.5)
 		var row := _outline(spec, middle, away, wide, lerpf(maxf(float(spec.get("end_share", 0.0)), 0.02), 1.0, ease),
-				1.0 if rise <= 0.0 else clampf(s / rise, 0.01, 1.0), ground)
+				1.0 if rise <= 0.0 else clampf(s / rise, 0.01, 1.0),
+				crown, ground)
 		if last.is_empty():
 			rock.join(_shut(row), row, Vector2(-BACK_M, 0.0), turn > 0.0, false)
 		else:
@@ -65,7 +78,7 @@ static func _shut(row: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
-static func _outline(spec: Dictionary, middle: Vector3, away: Vector3, radius: float, ease: float, grown: float, ground: Callable) -> PackedVector3Array:
+static func _outline(spec: Dictionary, middle: Vector3, away: Vector3, radius: float, ease: float, grown: float, crown: Vector2, ground: Callable) -> PackedVector3Array:
 	var foot := float(spec["foot"]) * ease
 	var height := float(spec["height"]) * ease * grown
 	# How far up the rounded foot this row reaches: all the way, but for a start that is still low.
@@ -81,7 +94,12 @@ static func _outline(spec: Dictionary, middle: Vector3, away: Vector3, radius: f
 	for i in range(1, FACE_STEPS + 1):
 		var u := float(i) / FACE_STEPS
 		points.append(Vector2(top.x - lean * grown * u * u, lerpf(top.y, height, u)))
-	points.append(Vector2(top.x + BACK_M * ease, height))
+	# The crown stands back from the face and leans away from it, so a ball that tops the wall slides off.
+	var broken := height * CROWN * clampf(crown.x, 0.05, 1.0)
+	var back := BACK_M * ease * clampf(crown.y, 0.1, 0.9)
+	points.append(Vector2(points[-1].x + back * 0.35, height + broken * 0.55))
+	points.append(Vector2(points[-1].x + back * 0.35, height + broken))
+	points.append(Vector2(maxf(points[-1].x, top.x + BACK_M * ease), height + broken * 0.35))
 	var out := PackedVector3Array()
 	for p in points:
 		out.append(middle + away * p.x + Vector3.UP * (floor_y + p.y))
