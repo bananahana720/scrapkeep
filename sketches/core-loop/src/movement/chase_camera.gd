@@ -1,13 +1,15 @@
 extends Node3D
 
 const ROOM_FAR := 1.7
-const ROOM_REACH_STEPS := 7
+const ROOM_REACH_STEPS := 5
 const ROOM_REACH_COST := 0.12
 const ROOM_FRAME := Vector2(0.72, 0.56)
 const ROOM_BALL_R := 1.1
+const ROOM_EDGE_COST := 1.0
+const ROOM_HIDDEN_COST := 0.14
 const ROOM_REACH_RATE := 9.0
-const ROOM_CALM_STEPS := 5
-const ROOM_CALM_FRAME := 0.55
+const ROOM_CALM_DRAWS := [1.0, 0.5, 0.0]
+const ROOM_CALM_COST := 0.12
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -436,47 +438,51 @@ func room() -> Node3D:
 
 # Only the lens moves. The way the player is looking is never touched, on the ceiling or off it.
 # With reduced motion it keeps near the middle, so the ball goes round and the picture does not,
-# for as long as that leaves the ball in the picture.
+# for as long as that leaves the ball in the picture and in sight.
 func _inside(point: Vector3) -> Vector3:
 	var closed := room()
 	return point if closed == null else closed.hold_lens(point, _room_calm)
 
 
 # Where the bore turns over or narrows behind the ball, a lens held inside it would lose the ball
-# over the edge of the picture. Falling back keeps it in; the look stays the same.
+# over the edge of the picture. Falling back keeps it in, but only as far as the turning wall does
+# not come between; the look stays the same.
 func _in_picture(ball: Vector3, desired: Vector3) -> Vector3:
-	var best := 1.0
-	var least := _room_miss(ball, _inside(desired))
-	if least > 0.0:
+	var draws: Array = ROOM_CALM_DRAWS if _comfort_scale() <= 0.0 else [0.0]
+	var best := Vector2(1.0, draws[0])
+	var least := INF
+	for draw: float in draws:
 		for step in ROOM_REACH_STEPS + 1:
 			var share := lerpf(1.0, ROOM_FAR, float(step) / ROOM_REACH_STEPS)
-			var cost := _room_miss(ball, _inside(ball.lerp(desired, share))) + (share - 1.0) * ROOM_REACH_COST
+			var cost: float = _room_cost(ball, room().hold_lens(ball.lerp(desired, share), draw)) \
+				+ (share - 1.0) * ROOM_REACH_COST + (draws[0] - draw) * ROOM_CALM_COST
 			if cost < least:
 				least = cost
-				best = share
-	var ease := 1.0 - exp(-ROOM_REACH_RATE * get_process_delta_time())
-	_room_reach = lerpf(_room_reach, best, ease)
-	var near := ball.lerp(desired, _room_reach)
-	var calm := 0.0
-	if _comfort_scale() <= 0.0:
-		var half := tan(deg_to_rad(cam.fov) * 0.5)
-		for step in ROOM_CALM_STEPS:
-			var held: Vector3 = room().hold_lens(near, 1.0 - float(step) / ROOM_CALM_STEPS)
-			var seen := cam.global_basis.inverse() * (ball - held)
-			if absf(seen.y) < -seen.z * half * ROOM_CALM_FRAME:
-				calm = 1.0 - float(step) / ROOM_CALM_STEPS
+				best = Vector2(share, draw)
+			if step == 0 and cost <= 0.0:
 				break
-	_room_calm = lerpf(_room_calm, calm, ease)
-	return near
+		if least <= 0.0:
+			break
+	var ease := 1.0 - exp(-ROOM_REACH_RATE * get_process_delta_time())
+	_room_reach = lerpf(_room_reach, best.x, ease)
+	_room_calm = lerpf(_room_calm, best.y, ease)
+	return ball.lerp(desired, _room_reach)
+
+
+func _room_cost(ball: Vector3, lens: Vector3) -> float:
+	var hidden: float = room().hides(ball, lens)
+	return _room_miss(ball, lens) + (hidden + hidden * hidden) * ROOM_HIDDEN_COST
 
 
 # How far the ball's outline reaches past the part of the picture kept for it, seen from `lens`.
+# It counts for more the nearer it is to the real edge.
 func _room_miss(ball: Vector3, lens: Vector3) -> float:
 	var seen := cam.global_basis.inverse() * (ball - lens)
 	var frame := maxf(-seen.z, 0.5) * tan(deg_to_rad(cam.fov) * 0.5)
 	var view := get_viewport().get_visible_rect().size
-	return maxf(0.0, (absf(seen.y) + ROOM_BALL_R) / frame - ROOM_FRAME.y) \
+	var past := maxf(0.0, (absf(seen.y) + ROOM_BALL_R) / frame - ROOM_FRAME.y) \
 		+ maxf(0.0, (absf(seen.x) + ROOM_BALL_R) / (frame * view.x / view.y) - ROOM_FRAME.x)
+	return past + past * past * ROOM_EDGE_COST
 
 
 func active_profiles() -> Array:
