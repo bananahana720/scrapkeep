@@ -84,12 +84,12 @@ func build(terrain, feet: Array, tops: Array, radius: float, aperture: float) ->
 		_rims.append(rim)
 
 
-func pose(point: Vector3, ball: Vector3, index: int, opened: bool, stamp: float, rig) -> void:
+func pose(point: Vector3, ball: Vector3, index: int, opened: bool, turn: float, rig) -> void:
 	eye.global_position = point
 	var aim := ball - point
 	if aim.cross(Vector3.UP).length() > 0.1:
 		eye.look_at(point + aim, Vector3.UP, true)
-	eye.rotate_object_local(Vector3.UP, PI * smoothstep(0.0, 0.5, stamp))
+	eye.rotate_object_local(Vector3.UP, PI * turn)
 	for i in _ropes.size():
 		_rims[i].visible = i >= index
 		_rims[i].material_override = (_shine if opened else _gold) if i == index else _dark

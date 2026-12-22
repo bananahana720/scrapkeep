@@ -74,6 +74,18 @@ func _pass(hz: int) -> void:
 		moorings.get_node("Braid3").hide()
 	var seen := moorings.find_children("Braid*", "Node3D", false, false).filter(func(rope): return rope.visible)
 	t.eq("three distinct ropes are visible", seen.size(), 3)
+	player.reset_to(Vector3(-68, 78, 56), Vector3.BACK * 30.0)
+	for tick in 3:
+		await physics_frame
+	t.eq("high deck calls for the tram", driver.plate_reading(hand).rope_goal, "ride_tram")
+	player.reset_to(Vector3(-47, 104, 178), Vector3.BACK * 30.0)
+	for tick in 3:
+		await physics_frame
+	t.eq("approach calls for the sail", driver.plate_reading(hand).rope_goal, "cut_rope")
+	player.reset_to(Vector3(-47, 96, 205), Vector3.FORWARD * 30.0)
+	for tick in 3:
+		await physics_frame
+	t.eq("turning back drops the sail cue", driver.plate_reading(hand).rope_goal, "ride_tram")
 	await _climb(player, hz)
 	hand.apply_posture_hit({"gain": 999.0, "shatter": true, "dealt": hand.max_hp})
 	hand.take_damage(hand.max_hp)
@@ -85,6 +97,7 @@ func _pass(hz: int) -> void:
 			player.reset_to(foot, roll)
 			for tick in 5:
 				await physics_frame
+			t.eq("return for the second tooth", driver.plate_reading(hand).rope_goal, "ram_winch")
 			t.check("one pass takes one tooth", driver.turns == 1 and not driver.open)
 			player.reset_to(foot - Vector3.BACK * 25.0, roll)
 			await physics_frame
@@ -94,6 +107,7 @@ func _pass(hz: int) -> void:
 			player.reset_to(Islands.slice_at(i, 85.0), roll)
 		for tick in 3:
 			await physics_frame
+		t.eq("a cut switches to the eye", driver.plate_reading(hand).rope_goal, "smash_core")
 		t.check("rope %d exposes the eye at %d Hz" % [i + 1, hz], driver.open)
 		for tick in hz:
 			await physics_frame
@@ -105,6 +119,7 @@ func _pass(hz: int) -> void:
 			await physics_frame
 		t.eq("one contact per rope", driver.cleared, i + 1)
 		t.check("contact keeps the roll", player.state.velocity.dot(roll.normalized()) > 20.0)
+	t.eq("last eye switches to the exit", driver.plate_reading(hand).rope_goal, "roll_gate")
 	player.reset_to(Vector3(-55, 47, 520))
 	for tick in hz:
 		await physics_frame

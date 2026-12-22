@@ -50,6 +50,7 @@ var _ground
 var _pilot
 var _road: StaticBody3D
 var _shade: Decal
+var _stamp: Decal
 const CREST_AHEAD := 80.0
 const LIFT_TIME := 3.25
 
@@ -200,11 +201,27 @@ func allow_passage(body: PhysicsBody3D) -> void:
 	_shade.top_level = true
 	landmark.add_child(_shade)
 	_shade.global_position = rest.origin + Vector3.DOWN * 150.0
+	_stamp = Decal.new()
+	_stamp.name = "StampShadow"
+	_stamp.texture_albedo = rim
+	_stamp.top_level = true
+	_stamp.visible = false
+	landmark.add_child(_stamp)
 	if tip != null:
 		body.add_collision_exception_with(tip)
 
 
+func stamp_shadow(point: Vector3, radius: float, progress: float) -> void:
+	_stamp.global_position = point
+	_stamp.visible = progress < 1.0
+	var span := radius * lerpf(4.0, 2.0, progress)
+	_stamp.size = Vector3(span, 16.0, span)
+	_stamp.modulate = Color(0.035, 0.045, 0.09, lerpf(0.12, 0.82, progress))
+
+
 func detach_hand() -> void:
+	if is_instance_valid(_stamp):
+		_stamp.visible = false
 	if tether != null:
 		tether.visible = false
 	if tip != null:

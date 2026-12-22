@@ -13,6 +13,8 @@ const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0
 const FALL := 2.2
+const IMPACT_TIME := 1.15
+const TURN_TIME := 0.35
 
 class Knots:
 	extends "res://src/combat/boss_posture.gd"
@@ -42,12 +44,13 @@ var _wind := 0.0
 var _waiting := 0.0
 var _hazards: Array[Dictionary] = []
 var _reload := 2.0
-var _volley := 0
+var _stamp_next := false
 var _stamp := 0.0
 var _on_foot := false
 var _lift := false
 var _can_launch := false
 var _inbound := false
+var _at_winch := false
 
 
 func charge_allowed(_warden) -> bool:
@@ -94,13 +97,16 @@ func step(w, delta: float) -> void:
 	if cleared == FEET.size() - 1:
 		var toward: Vector3 = (slice_at(cleared, 84.0) - w.home).slide(Vector3.UP).normalized()
 		_last_eye = _last_eye.move_toward(toward * 18.0 + Vector3.UP * 3.0, delta * 12.0)
+	_at_winch = at.y < 58.0 and at.distance_to(foot) < (54.0 if _at_winch else 42.0)
 	var near := at.distance_to(w.home) < 300.0
 	# The outward arc of the wheel and the flight away after a hit
 	# both pass above rope height. Only call the cut on the inbound leg.
-	if p.state.grounded or at.y < 61.0:
+	var approach := (slice_at(cleared, 84.0) - at).slide(Vector3.UP).normalized()
+	var closing := v.dot(approach)
+	if p.state.grounded or at.y < 61.0 or closing < 0.0:
 		_inbound = false
-	elif at.y > 76.0 and v.dot((foot - at).slide(Vector3.UP).normalized()) > 8.0:
-		_inbound = cleared > 0 or at.z > 100.0
+	elif at.y > 76.0 and closing > 0.85 * v.length():
+		_inbound = cleared > 0 or at.z > 166.0
 	if near:
 		_waiting += delta
 		if _waiting >= 20.0:
@@ -117,7 +123,8 @@ func step(w, delta: float) -> void:
 	_drop = move_toward(_drop, reach, 16.0 * delta)
 	island_tilt_deg = move_toward(island_tilt_deg, 10.0 if open else 2.0 * cleared, delta * 7.0)
 	island_sink = move_toward(island_sink, 4.0 * (cleared + int(open)), delta * 2.0)
-	_view.pose(w.global_position, at, cleared, open, _stamp, _rig)
+	var turn := smoothstep(0.0, TURN_TIME, _stamp) * smoothstep(0.0, TURN_TIME, IMPACT_TIME + TURN_TIME - _stamp)
+	_view.pose(w.global_position, at, cleared, open, turn, _rig)
 	if open:
 		if at.distance_to(w.global_position) <= EYE + Tuning.RADIUS and v.length() >= RAM:
 			_strike(w, v.length())
@@ -162,7 +169,10 @@ func _strike(w, speed: float) -> void:
 	_signal_hit(w, speed)
 	_sound(w, "smash_crack", w.global_position, 0.85)
 	cleared += 1
+	_stamp_next = cleared == 2
+	_reload = 2.0
 	_inbound = false
+	_at_winch = false
 	open = false
 	turns = 0
 	_inside = false
@@ -210,16 +220,18 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	_reload -= delta
 	if _reload > 0.0 or w.fleet == null or not w.fleet.ctx.flow.engaged():
 		return
-	_volley += 1
-	_reload = 3.4
-	var stamp := cleared == 2 and not open and at.y < 58.0 and _volley % 3 == 0
-	var prediction := 1.0 if _volley % 2 == 0 else 0.55
-	var point: Vector3 = at + v.slide(Vector3.UP).limit_length(32.0) * prediction
+	# Wait for a landing. The ring stays where it was drawn, so a turn or a
+	# jump during the warning still clears the strike.
+	if at.y > 58.0 and (v.y >= 0.0 or at.y + v.y * IMPACT_TIME > 52.0):
+		return
+	_reload = 4.2
+	var stamp := _stamp_next and not open
+	_stamp_next = cleared == 2 and not stamp
 	if stamp:
-		_stamp = 1.5
-		point = w.home
-	var ring := Telegraph.ring(_view, w.terrain, Threat.Type.INSTANT, point, 10.0 if stamp else 7.5, 4.0)
-	_mark(ring, "stamp" if stamp else "ballast", 1.15)
+		_stamp = IMPACT_TIME + TURN_TIME
+	var point := at + v.slide(Vector3.UP) * IMPACT_TIME
+	var ring := Telegraph.ring(_view, w.terrain, Threat.Type.INSTANT, point, 12.0 if stamp else 7.5, 4.0)
+	_mark(ring, "stamp" if stamp else "ballast", IMPACT_TIME)
 	_sound(w, "warn_tether", ring.center, 0.65 if stamp else 1.3)
 
 
@@ -237,6 +249,8 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 		mark.set_progress(t)
 		if row.kind == "whip":
 			_view.fray(row.index, t, mark.center, mark.dir, mark.length)
+		elif row.kind == "stamp" and is_instance_valid(_rig):
+			_rig.stamp_shadow(mark.center, mark.radius, t)
 		elif row.kind == "ballast":
 			row.stone.global_position = mark.center + Vector3.UP * (2.5 + 55.0 * (1.0 - t * t))
 		if t < 1.0:
@@ -290,7 +304,7 @@ func plate_reading(w) -> Dictionary:
 		goal = "smash_core"
 	elif _inbound:
 		goal = "cut_rope"
-	elif turns > 0 or (cleared == 0 and at.z > 250.0):
+	elif turns > 0 or (cleared == 0 and at.z > 250.0) or _at_winch:
 		goal = "ram_winch"
 	return {"mount": "under_island", "rope_goal": goal}
 
