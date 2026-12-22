@@ -2,12 +2,14 @@ extends SceneTree
 # The charge phase shows what each crash did and keeps its promise of an opening: a pip and a plate
 # per crash, dry ground round him for as long as he is open, time enough to reach him from the far
 # bank, no next lane until he has shut, no run that stops a step from the wall, and none that ends
-# with the hull inside the scenery.
+# with the hull inside the scenery. A crash has to be a charge: never a step from where he was parked.
 # PLANT --plant-wet-wreck -> [no slag burns round him while he is open]
 # PLANT --plant-early-lane -> [the next lane waits until he has shut]
 # PLANT --plant-lost-pip -> [every crash takes one pip and one plate]
 # PLANT --plant-short-opening -> [a rolling ball reaches him from the far bank while he is open]
 # PLANT --plant-shy-stop -> [a run that reaches the wall crashes, it never stops just short]
+# PLANT --plant-free-pip -> [every crash has a proper run-up]
+# PLANT --plant-soft-boom -> [a boom under his bow breaks and stops nothing, one further off stops him]
 # PLANT --plant-blind-stop -> [no run ends inside a ramp, a kicker or a mast]
 
 const Game := preload("res://src/game.gd")
@@ -50,6 +52,7 @@ func _run() -> void:
 	_stops()
 	_game.events.boss_attack_telegraphed.connect(_on_warned)
 	_crashes()
+	_booms()
 	_game.free()
 	quit(_t.verdict())
 
@@ -145,6 +148,7 @@ func _stops() -> void:
 	var moved := 0.0
 	var shy := 0
 	var into := 0
+	var shortest := INF
 	for r in [0.0, 12.0, 30.0, 49.0]:
 		for a in range(0, 360, 24):
 			for b in range(0, 360, 15):
@@ -156,7 +160,7 @@ func _stops() -> void:
 					var wall: float = Works.travel_to_rim(arena, from, way.normalized())
 					var length := way.length() + 10.0
 					var heading := way.normalized()
-					if wall < 8.0:
+					if wall < 4.0:
 						continue
 					if T.plant_active("--plant-blind-stop"):
 						length = minf(length, wall)
@@ -173,12 +177,34 @@ func _stops() -> void:
 								shy += 1
 						else:
 							into += 1
+							shortest = minf(shortest, wall if T.plant_active("--plant-free-pip") else length)
 					runs += 1
 					if _overlaps(space, from + heading * length, heading):
 						inside.append([r, a, b, to])
 	_t.check("no run ends inside a ramp, a kicker or a mast", inside.is_empty(),
 		"%d of %d runs, stop moved up to %.0f m, first %s %s" % [inside.size(), runs, moved, inside.slice(0, 4), _what.keys()])
 	_t.check("a run that reaches the wall crashes, it never stops just short", shy == 0 and into > 0, "%d stop short, %d of %d crash" % [shy, into, runs])
+	_t.check("every crash has a proper run-up", into > 0 and shortest >= Works.RUN_UP, "shortest %.1f m, at least %.0f m" % [shortest, Works.RUN_UP])
+
+
+# His own fallen crane booms, laid out by the crane phase's end.
+func _booms() -> void:
+	var works = _boss.works
+	for bundle in works.loads:
+		bundle.stolen = 1
+	works.drop_booms(_boss.ship)
+	var half := Requisition.HULL.z * 0.5
+	var width := Requisition.HULL.x * 0.5
+	var boom: Node3D = works.get_child(works.get_child_count() - 1)
+	var foot := boom.to_global(Vector3.ZERO)
+	var way := -boom.global_basis.z.slide(Vector3.UP).normalized()
+	var far: Dictionary = works.obstacle(foot - way * (half + 25.0), way, half, 60.0, width)
+	var near: Dictionary = works.obstacle(foot - way * (half + 9.0), way, half, 60.0, width)
+	if not T.plant_active("--plant-soft-boom"):
+		works.plough(foot - way * (half - 1.0), way, half, width, {})
+	_t.check("a boom under his bow breaks and stops nothing, one further off stops him",
+		far.get("part") == boom and near.get("part") != boom and not boom.visible,
+		"from 25 m %.1f m, from 9 m %s, still up %s" % [far.get("distance", -1.0), near, boom.visible])
 
 
 func _overlaps(space: PhysicsDirectSpaceState3D, at: Vector3, heading: Vector3) -> bool:

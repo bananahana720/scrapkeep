@@ -24,6 +24,8 @@ const PATIENCE := 45.0
 const VENT_NEAR := 8.0
 const QUOTAS := [0, 4, 4, 6]
 const WALL_NEAR := 5.0
+# A crash is baited, never given away: shorter than this and he has not charged at all.
+const RUN_UP := 16.0
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
 var vents: Array[Node3D] = []
@@ -530,15 +532,34 @@ func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width:
 	for jib in _jibs:
 		if not jib.visible:
 			continue
+		var near := {}
 		for n in 9:
 			var p := jib.to_global(Vector3.FORWARD * n)
-			var offset := p - from
-			var distance := offset.dot(heading) - bow
-			if distance < 4.0 or distance >= length or absf(offset.dot(heading.cross(Vector3.UP))) > width + 0.7:
-				continue
-			length = distance
-			first = {"part": jib, "distance": distance, "at": p}
+			var distance := (p - from).dot(heading) - bow
+			if in_lane(p, from, heading, bow, width) and distance < near.get("distance", length):
+				near = {"part": jib, "distance": distance, "at": p}
+		# One nearer than a run-up does not stop him: he goes through it.
+		if near.get("distance", 0.0) >= RUN_UP:
+			length = near.distance
+			first = near
 	return first
+
+
+static func in_lane(p: Vector3, from: Vector3, heading: Vector3, half: float, width: float) -> bool:
+	var offset := p - from
+	return offset.dot(heading) >= -half and absf(offset.dot(heading.cross(Vector3.UP))) <= width + 0.7
+
+
+# Booms under the running hull break up. They cost him nothing and count for nobody.
+func plough(at: Vector3, heading: Vector3, half: float, width: float, target: Dictionary) -> void:
+	for jib in _jibs:
+		if not jib.visible or jib == target.get("part"):
+			continue
+		for n in 9:
+			var p := jib.to_global(Vector3.FORWARD * n)
+			if in_lane(p, at, heading, half, width) and (p - at).dot(heading) <= half:
+				crush({"part": jib, "at": p})
+				break
 
 
 static func travel_to_rim(arena, from: Vector3, heading: Vector3) -> float:
@@ -572,14 +593,15 @@ static func run_out(arena, from: Vector3, heading: Vector3, length: float, half:
 	return line
 
 
-# A run at the wall keeps the wall: it digs in up to two metres deeper or swings its line a little.
+# A run at the wall keeps the wall: it digs in up to two metres deeper or swings its line, a little to
+# miss the scenery, further when he is parked at the wall and has no run-up.
 static func clear_wall(arena, from: Vector3, heading: Vector3, half: Vector2) -> Dictionary:
-	for step in 13:
+	for step in 60:
 		for side: float in [1.0, -1.0]:
 			var turned := heading.rotated(Vector3.UP, deg_to_rad(side * step * 2.0))
 			for deeper in 3:
 				var length: float = travel_to_rim(arena, from, turned) + deeper
-				if arena.stands_clear(from + turned * length, turned, half):
+				if length >= RUN_UP and arena.stands_clear(from + turned * length, turned, half):
 					return {"heading": turned, "length": length}
 	return {"heading": heading, "length": travel_to_rim(arena, from, heading)}
 

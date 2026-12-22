@@ -1450,6 +1450,7 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 	_charge["travelled"] = minf(_charge["length"], _charge["travelled"] + Rules.CHARGE_SPEED * delta)
 	var at: Vector3 = _charge["from"] + _charge["heading"] * _charge["travelled"]
 	ship.move_to(Vector3(at.x, arena.ground(at), at.z), _charge["heading"])
+	works.plough(ship.global_position, _charge["heading"], half, Requisition.HULL.x * 0.5, _charge["jib"])
 	var front: float = _charge["travelled"] + half
 	h.lane_front = front + CHARGE_REACH
 	if h.contains(ball) and not _charge.get("hit", false) \
