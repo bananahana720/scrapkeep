@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "e42e1253d1ec280b5836f45600d485c48b3b259f00fc3c9dbc73d83acc26cabb",
+  "bake_sha256": "e08b328985a45f61690db5171ce0ef31a8ca6d475d16e168e4d07f266fb972b7",
   "beacon_ok": false,
   "breaches": [
     {
@@ -75,20 +75,23 @@
       "rule": "pay"
     }
   ],
-  "bytes": 758287,
-  "edges": 317568,
+  "bytes": 760169,
+  "edges": 317569,
+  "files": {
+    "deposits.bin": "f3b9d6329a6a1d28984b8e35121922799b6d06d17f0a7f743942a971d18fe488"
+  },
   "first_failed": "beacon_ok",
   "flags": {
     "deck": 0,
     "door_ok": 39590,
     "line": 127,
     "open": 40401,
-    "sight_ok": 4191,
+    "sight_ok": 4192,
     "under": 0
   },
   "full_visit_m": 1626,
   "full_visit_ratio": "1.357",
-  "graph_sha256": "a0abb2f31be9071c897da39aa175cdb2ed6468ee8a0578b461596c5cb6dce4eb",
+  "graph_sha256": "10ab7e09c9ff8f3899db696638a4ddc3cccf4cca134990cb8e8b04045d0422e4",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2319,
@@ -241,7 +244,7 @@
       "value": 1.357
     }
   ],
-  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
+  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
   "zones": {
     "anchors": [
       {
@@ -285,27 +288,19 @@
         "viable": true
       },
       {
-        "cost": 288.6,
+        "cost": 285.9,
         "d_landmark": 1052.7,
         "name": "storm_raft",
         "on_route": false,
         "rank": 3,
         "viable": true
-      },
-      {
-        "cost": 0.0,
-        "d_landmark": 942.0,
-        "name": "landing",
-        "on_route": true,
-        "rank": 0,
-        "viable": true
       }
     ],
     "count": 13,
     "crossings": {
-      "drop": 12,
+      "drop": 10,
       "ride": 4,
-      "walk": 7
+      "walk": 9
     },
     "hidden": []
   }
