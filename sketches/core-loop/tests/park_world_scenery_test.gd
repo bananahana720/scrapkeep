@@ -101,7 +101,9 @@ func _run() -> void:
 				if stage == 4:
 					var globes := scenery.find_child("LampGlobes", true, false) as MultiMeshInstance3D
 					# Headless drawing keeps no instance places, so the posts come from the rows they are built from.
-					var posts: Array = scenery.get_script().get_script_constant_map().get("LAMP_STRINGS", []).reduce(func(all: Array, string: Array) -> Array: return all + string, [])
+					var posts: Array[Vector2] = []
+					for string: Array in DigScenery.LAMP_STRINGS:
+						posts.append_array(string)
 					var dark := posts.filter(func(post: Vector2) -> bool:
 						return not fx.lamp_centres.any(func(at: Vector3) -> bool:
 							return Vector2(at.x, at.z).distance_to(post) < 0.1 and absf(at.y - sites.height(post) - 4.62) < 0.5))
