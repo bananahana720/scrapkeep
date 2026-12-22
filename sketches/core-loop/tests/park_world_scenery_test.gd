@@ -98,6 +98,15 @@ func _run() -> void:
 						low += 1
 				_t.check("stage %d keeps each lens above a rolling ball" % stage, low == 0 and fx.lamp_centres.size() >= 6,
 					"%d low of %d lenses" % [low, fx.lamp_centres.size()])
+				if stage == 4:
+					var globes := scenery.find_child("LampGlobes", true, false) as MultiMeshInstance3D
+					var dark := []
+					if globes != null:
+						for i in globes.multimesh.instance_count:
+							var globe := globes.multimesh.get_instance_transform(i).origin
+							if not fx.lamp_centres.any(func(at: Vector3) -> bool: return at.is_equal_approx(globe)):
+								dark.append(globe.round())
+					_t.check("every lamp post on the Sinkhole's road gives light", globes != null and globes.multimesh.instance_count >= 14 and dark.is_empty(), "dark: %s" % [dark])
 				_t.check("stage %d cut faces raise grit" % stage, fx.faces.size() >= 6 and fx.grit.size() == 2, "%d faces" % fx.faces.size())
 				_t.check("stage %d's dig effects are live on entry" % stage, fx.active and fx.available)
 			3:
