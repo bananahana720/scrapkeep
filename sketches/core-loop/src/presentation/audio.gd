@@ -4284,6 +4284,8 @@ func _on_flow_changed(state: String) -> void:
 		_title_visits += 1
 		title_theme("A")
 	_flow_state = state
+	if engine != null:
+		engine.landmark_hum_held = state in ["boss", "victory"]
 	if state != "title" and radio_hold == "":
 		_release_spin()
 	if state in MENU_STATES:
