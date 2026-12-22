@@ -3371,6 +3371,39 @@
    }
   },
   {
+   "id": "engine_wreck",
+   "path": "res://assets/models/camp/engine_wreck.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Camp wrecked railway engine ramp (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/engine_wreck.py",
+    "note": "Fallen railway locomotive (10x4.2x4.6 m), smooth 3.9 m wide <=21 deg ramp up boiler from +Z, driving wheel, piston chest, node block (cribbing), colonly."
+   }
+  },
+  {
+   "id": "engine_wreck_lod1",
+   "path": "res://assets/models/camp/engine_wreck_lod1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "engine_wreck LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/engine_wreck.py",
+    "note": "LOD1 for engine_wreck."
+   }
+  },
+  {
+   "id": "engine_wreck_lod2",
+   "path": "res://assets/models/camp/engine_wreck_lod2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "engine_wreck LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/engine_wreck.py",
+    "note": "LOD2 for engine_wreck."
+   }
+  },
+  {
    "id": "gate_cradle",
    "path": "res://assets/models/camp/gate_cradle.glb",
    "class": "park_large",
@@ -3500,6 +3533,39 @@
    "provenance": {
     "recipe": "tools/blender/camp/gate_pylon.py",
     "note": "LOD2 (~6% tris) for gate_pylon."
+   }
+  },
+  {
+   "id": "generator",
+   "path": "res://assets/models/camp/generator.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp single-cylinder generator (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/generator.py",
+    "note": "Single-cylinder engine on skids (2.4x1.7x1.4 m), nodes flywheel/rocker, empties smoke/sound, colonly."
+   }
+  },
+  {
+   "id": "generator_lod1",
+   "path": "res://assets/models/camp/generator_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "generator LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/generator.py",
+    "note": "LOD1 for generator."
+   }
+  },
+  {
+   "id": "generator_lod2",
+   "path": "res://assets/models/camp/generator_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "generator LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/generator.py",
+    "note": "LOD2 for generator."
    }
   },
   {
@@ -3665,6 +3731,39 @@
    "provenance": {
     "recipe": "tools/blender/camp/table_kit.py",
     "note": "LOD2 for table_ware."
+   }
+  },
+  {
+   "id": "tool_wall",
+   "path": "res://assets/models/camp/tool_wall.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Camp workshop tool wall (wired on t3/look-camp)",
+   "provenance": {
+    "recipe": "tools/blender/camp/tool_wall.py",
+    "note": "Welded wire frame (3.6x2.6x0.3 m) with spanners, hammer, handsaw, pry bar, chain hoist, welding mask."
+   }
+  },
+  {
+   "id": "tool_wall_lod1",
+   "path": "res://assets/models/camp/tool_wall_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "tool_wall LOD1",
+   "provenance": {
+    "recipe": "tools/blender/camp/tool_wall.py",
+    "note": "LOD1 for tool_wall."
+   }
+  },
+  {
+   "id": "tool_wall_lod2",
+   "path": "res://assets/models/camp/tool_wall_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "tool_wall LOD2",
+   "provenance": {
+    "recipe": "tools/blender/camp/tool_wall.py",
+    "note": "LOD2 for tool_wall."
    }
   },
   {
@@ -57945,6 +58044,9 @@
   "enemy_swatter",
   "enemy_swatter_tripo",
   "enemy_vault",
+  "engine_wreck",
+  "engine_wreck_lod1",
+  "engine_wreck_lod2",
   "escape_rail",
   "escape_rail__primer_coil",
   "escape_rail__primer_mesh",
@@ -58203,6 +58305,9 @@
   "gauge_dial_face",
   "gauge_dial_needle",
   "gauge_dial_stand",
+  "generator",
+  "generator_lod1",
+  "generator_lod2",
   "geyser_launcher_detail1",
   "geyser_launcher_detail2",
   "geyser_launcher_drum",
@@ -59079,6 +59184,9 @@
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
+  "tool_wall",
+  "tool_wall_lod1",
+  "tool_wall_lod2",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",
