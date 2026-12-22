@@ -138,9 +138,13 @@ class Flow:
 	extends Node
 
 	var stage := true
+	var boss := false
 
 	func in_stage() -> bool:
 		return stage
+
+	func in_play() -> bool:
+		return stage or boss
 
 
 class Ball:
@@ -418,6 +422,7 @@ func _leaving_the_stage() -> void:
 				watch.rows = []
 			else:
 				ctx.flow.stage = false
+				ctx.flow.boss = state == "boss"
 				ctx.events.flow_changed.emit(state)
 			var ended := not ctx.deep_beat.falling() and not ctx.deep_beat.is_loose()
 			for i in roundi(2.0 / tick):
@@ -428,6 +433,7 @@ func _leaving_the_stage() -> void:
 			t.check(what + ": whoever booked it is told, once", booker.dropped == ["here"] and booker.booked.is_empty(), str(booker.dropped))
 			_end(ctx, watch)
 	_asked_for_outside()
+	_asked_for_at_a_boss()
 	_nothing_left()
 
 
@@ -437,10 +443,42 @@ func _asked_for_outside() -> void:
 	var watch := _watch(ctx)
 	ctx.flow.stage = false
 	var asked := Booker.new(ctx.deep_beat)
-	ctx.deep_beat.fall("at a boss")
+	ctx.deep_beat.fall("at the title")
 	for i in roundi(1.0 / tick):
 		watch._physics_process(tick)
-	t.check("asked for outside a stage: taken back at once", asked.off.is_empty() and asked.dropped == ["at a boss"] and not ctx.deep_beat.falling())
+	t.check("asked for outside a stage: taken back at once", asked.off.is_empty() and asked.dropped == ["at the title"] and not ctx.deep_beat.falling())
+	_end(ctx, watch)
+
+
+# A boss asks every 4 s for twenty seconds, and once more just before the fight ends.
+func _asked_for_at_a_boss() -> void:
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var ctx := Ctx.new()
+	var watch := _watch(ctx)
+	watch.rows = [{"id": "row", "at": Vector2.ZERO, "near_m": 1000.0, "always": true}]
+	ctx.flow.stage = false
+	ctx.flow.boss = true
+	ctx.events.flow_changed.emit("boss")
+	var clock := [0.0]
+	var at := []
+	var places := {}
+	ctx.deep_beat.struck.connect(func(_blow: int, beat: Dictionary):
+		at.append(clock[0])
+		places[beat["place"]] = true)
+	var next_s := 0.0
+	while clock[0] < 20.0:
+		if clock[0] >= next_s and ctx.deep_beat.fall("hall"):
+			next_s = clock[0] + 4.0
+		watch._physics_process(tick)
+		clock[0] += tick
+	var even := range(0, at.size() - 1, 2).all(func(i: int): return absf(at[i + 1] - at[i] - DeepBeat.GAP_S) < 2.0 * tick)
+	t.check("a boss gets a pair of blows every 4 s, and nothing else falls there", at.size() == 10 and even and places.keys() == ["hall"], "%s %s" % [at, places])
+	t.check("no place is remembered for it", ctx.profile.ids.is_empty())
+	ctx.deep_beat.fall("hall")
+	ctx.flow.boss = false
+	ctx.events.flow_changed.emit("victory")
+	watch._physics_process(2.0)
+	t.eq("the fight is over: no blow follows", at.size(), 10)
 	_end(ctx, watch)
 
 
