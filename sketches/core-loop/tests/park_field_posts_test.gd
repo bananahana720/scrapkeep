@@ -7,8 +7,7 @@ extends SceneTree
 #     lane-edge post on a kept post: flume hollow_trestles drew two at (-187, -147));
 # (b) every dropped post has a kept post within ANCHOR_POST_M, so the ground it covered stays covered;
 # (c) a field's own posts are untouched: its kept posts are anchor_posts' own, in order, and every one-post field (an
-#     authored anchor such as crown tarn_west_gap_anchor) keeps its post, but for sinkhole cannon_tube_fill_45, authored
-#     on the very spot of cannon_tube_post_2o;
+#     authored anchor such as crown tarn_west_gap_anchor) keeps its post, but for those pinned in LOST_SINGLE;
 # (d) the dam drops posts (its pairs exist: the positive control), and the drops are pinned per park;
 # (e) the perch tops are the kept posts: every PerchPoints.derive top stands on one.
 # Evidence limit: placement data only; the look is the clip audit's stills.
@@ -19,9 +18,9 @@ const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
 # Posts dropped per park at the head that added field_posts (counted by this test, printed below).
-const DROPPED := {"dam": 517, "flume": 0, "pit": 0, "sinkhole": 1, "islands": 211, "crown": 598}
-# One-post fields that lose their post: sinkhole cannon_tube_fill_45 and cannon_tube_post_2o share (-24.5, -298.0).
-const LOST_SINGLE := {"sinkhole": 1}
+const DROPPED := {"dam": 517, "flume": 0, "pit": 0, "sinkhole": 0, "islands": 211, "crown": 598}
+# One-post fields that lose their post, per park.
+const LOST_SINGLE := {}
 
 var _t := T.new("park_field_posts_test")
 
