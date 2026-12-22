@@ -287,7 +287,8 @@ static func pack_slot_offset(role: String, index: int, total: int, heading: Vect
 	var norm := centered / maxf(1.0, float(total - 1) * 0.5) if total > 1 else 0.0
 	match role:
 		"vanguard":
-			return dir * (spread * float(cfg["vanguard_lead"])) + lat * (spread * 0.72 * centered)
+			# Adjacent vanguards need the full pack gap or the director drops every second one.
+			return dir * (spread * float(cfg["vanguard_lead"])) + lat * (spread * centered)
 		"overlook":
 			return dir * (spread * float(cfg["overlook_back"])) + lat * (spread * 1.1 * centered)
 		"wing":

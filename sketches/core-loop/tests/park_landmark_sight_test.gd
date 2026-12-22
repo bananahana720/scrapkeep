@@ -1,7 +1,7 @@
 extends SceneTree
 
-# Rule (design-v3/PARK.md section 8, "Two more stage tests"): on a 50 m grid over the park's play rect,
-# excluding hole and roofed cells, at least landmark.sight_share of points have a clear ray from
+# Rule (design-v3/PARK.md section 8, "Two more stage tests"): on a 50 m grid over the play square,
+# excluding unreachable, hole and roofed cells, at least landmark.sight_share of points have a clear ray from
 # 2 m above the ground to landmark.sight_top over the baked heights.
 #
 # Every baked park file runs: each src/world/park/<map_id>.json whose assets/park/<map_id>/
@@ -65,7 +65,10 @@ func _run() -> void:
 		var bake: Dictionary = tool.load_bake("%s/%s" % [OUT_DIR, map_id])
 		if not t.check("%s bake loads" % map_id, bake["errors"].is_empty(), str(bake["errors"])):
 			continue
-		var r := measure(park, bake["ground"], bake["holes"])
+		var graph = _graph(map_id)
+		if not t.check("%s has a route graph" % map_id, graph != null):
+			continue
+		var r := measure(park, bake["ground"], bake["holes"], graph)
 		var need := float(park["landmark"]["sight_share"])
 		print("[sight] map %s share %.4f counted %d excluded %d (holes %d, roofed %d) threshold %.2f" % [
 			map_id, r["share"], r["counted"], r["skipped"], r["holes"], r["roofed"], need])
@@ -152,8 +155,13 @@ static func baked_maps() -> PackedStringArray:
 	return out
 
 
+static func reachable(graph, x: float, z: float) -> bool:
+	var n := ParkGraph.lattice_index(x, z)
+	return graph.flags(n) & ParkGraph.OPEN != 0 and is_finite(graph.d_from[n]) and is_finite(graph.d_land[n])
+
+
 # {share, counted, skipped, holes, roofed, clear} over the 33 by 33 grid.
-static func measure(park: Dictionary, ground: PackedFloat32Array, holes: PackedByteArray) -> Dictionary:
+static func measure(park: Dictionary, ground: PackedFloat32Array, holes: PackedByteArray, graph = null) -> Dictionary:
 	var top_arr: Array = park["landmark"]["sight_top"]
 	var top := Vector3(float(top_arr[0]), float(top_arr[1]), float(top_arr[2]))
 	var decks := []
@@ -185,6 +193,9 @@ static func measure(park: Dictionary, ground: PackedFloat32Array, holes: PackedB
 					break
 			if roofed:
 				r["roofed"] += 1
+				r["skipped"] += 1
+				continue
+			if graph != null and not reachable(graph, x, z):
 				r["skipped"] += 1
 				continue
 			r["counted"] += 1
@@ -235,7 +246,7 @@ func _planted(park: Dictionary, bake: Dictionary) -> void:
 			continue
 		for vi in BAKE_SIDE:
 			walled[vj * BAKE_SIDE + vi] += WALL_H
-	var r := measure(park, walled, bake["holes"])
+	var r := measure(park, walled, bake["holes"], _graph(FIXTURE))
 	var need := float(park["landmark"]["sight_share"])
 	print("[planted] %s with a %.0f m wall at z %.0f..%.0f: share %.4f counted %d" % [FIXTURE, WALL_H, WALL_Z[0], WALL_Z[1], r["share"], r["counted"]])
 	t.check("planted wall drops the share below sight_share", r["share"] < need, "%.4f vs %.2f" % [r["share"], need])

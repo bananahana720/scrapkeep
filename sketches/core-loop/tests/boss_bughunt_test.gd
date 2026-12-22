@@ -1,5 +1,6 @@
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -206,11 +207,11 @@ func _bare_hull_crane_damage_check() -> void:
 	_game.run.mass = 0.0
 	_game.run.scrap = 0
 	_game.run.hp = _game.run.max_hp
-	var expected: float = ChallengeDials.damage("brindle", Rules.CRANE_DAMAGE, 1)
+	var expected: float = ChallengeDials.damage("brindle", DamageRule.marked(), 1)
 	_boss._commit_crane(0, ball)
 	_boss._crane_catch(0, ball, ball)
 	var lost_normal: float = _game.run.max_hp - _game.run.hp
-	_t.check("W46-S1 phase 1 crane catch at mass 0 deals CRANE_DAMAGE when not reeling",
+	_t.check("W46-S1 phase 1 crane catch at mass 0 deals a marked blow when not reeling",
 		is_equal_approx(lost_normal, expected) and _boss._cranes[0].get("held", 0) == 0,
 		"lost %.2f (expected %.2f), held %d" % [lost_normal, expected, _boss._cranes[0].get("held", 0)])
 	_game.run.hp = _game.run.max_hp
