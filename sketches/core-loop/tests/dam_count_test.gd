@@ -41,6 +41,15 @@ func _cycle(hz: int) -> void:
 			t.check("wet for three seconds %d" % hz, c.live())
 	t.eq("clunk ticks %d" % hz, transitions, [hz, 2 * hz, 3 * hz, 6 * hz])
 	t.check("shut at six %d" % hz, not c.live())
+	var ridden := Count.new()
+	for i in 7 * hz:
+		if i > 4 * hz:
+			ridden.hold(dt)
+		ridden.advance(dt, 0)
+	t.check("stays open under a rider %d" % hz, ridden.live() and ridden.turns == 0)
+	ridden.advance(dt, 0)
+	ridden.advance(dt, 0)
+	t.check("shuts behind a rider who left %d" % hz, not ridden.live())
 	c.lose_chunk()
 	t.eq("player left first", c.lane, 1)
 	for i in int(9.5 * hz):

@@ -45,6 +45,11 @@ func travel() -> float:
 	return lerpf(from_x, PITCH * lane, smoothstep(-RESET, 0.7, time))
 
 
+# The gate stays open under a ball that is already on the water.
+func hold(dt: float) -> void:
+	duration = maxf(duration, time - COUNT + 2.0 * dt)
+
+
 func jam(seconds: float) -> void:
 	if seconds > 0.0:
 		broken = true

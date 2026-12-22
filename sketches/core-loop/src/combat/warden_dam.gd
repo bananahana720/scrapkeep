@@ -169,6 +169,8 @@ func step(w, delta: float) -> void:
 	_reach = move_toward(_reach, across, (38.0 if count.jammed else 24.0) * delta)
 	_pressure(w, delta, ball, v)
 	var cycle := count.turns
+	if riding:
+		count.hold(delta)
 	count.advance(delta, ball.x - w.home.x)
 	if cycle != count.turns:
 		_reset_sheet(w)
@@ -242,7 +244,7 @@ func in_backwash() -> bool:
 # It ends at the lower lip, once the ball lies still or rolls uphill again. The ground alone
 # turns the ball: nothing here pushes it.
 func _bank(at: Vector3, flat: Vector3) -> void:
-	if absf(at.x) > 48.0 or at.z <= -90.0 or (at.z < -12.0 and (flat.z > 10.0 or flat.length() < 1.0)):
+	if absf(at.x) > 48.0 or at.z <= -90.0 or (at.z < 0.0 and flat.length() < 1.0) or (at.z < -12.0 and flat.z > 10.0):
 		_returning = false
 	elif at.z >= -10.0:
 		_returning = true

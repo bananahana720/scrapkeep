@@ -84,6 +84,8 @@ func _run() -> void:
 	t.check("new stage resets the count", d != next and d.count.lane == 0 and not d.count.broken and d.count.phase == 1)
 	await _wakes(w)
 	w = await _again()
+	await _late(w)
+	w = await _again()
 	d = w.mount_driver
 	p.body().velocity_setting.connect(func(): writes += 1)
 	game.events.fight_phase_changed.connect(func(_fight, phase, total): phases.append([phase, total]))
@@ -229,6 +231,27 @@ func _south(d) -> Dictionary:
 	return {"at": p.shown_position(), "v": p.planar_velocity(), "back": back}
 
 
+# Whoever sets off from rest a second after the gate has opened still gets up: the water stays for a ball on it.
+func _late(w) -> void:
+	var p = game.player
+	var d = w.mount_driver
+	var hz := Engine.physics_ticks_per_second
+	game.ctx.spawner.strike(w, "bolt", 1.0)
+	for tick in hz * 10:
+		if d.count.time >= Count.COUNT + 1.0:
+			break
+		await physics_frame
+	p.reset_to(game.ctx.terrain.drop_point(d.foot(w).x, d.foot(w).z - Count.LAMP_RUN, 1.05))
+	game.camera.yaw = PI
+	p.source.hold = {"move": Vector2.UP * -1.0}
+	for tick in hz * 6:
+		await physics_frame
+		if w.chunks_left() < 3:
+			break
+	p.source.hold.clear()
+	t.check("a late start from rest still reaches the drum", w.chunks_left() == 2, str([p.shown_position(), d.count.time]))
+
+
 func _roll(w, d, i: int) -> void:
 	var p = game.player
 	var base: Vector3 = d.foot(w)
@@ -255,7 +278,7 @@ func _roll(w, d, i: int) -> void:
 	var peak := 0.0
 	var arrival := 0.0
 	var start: int = w.chunks_left()
-	for tick in hz * 4:
+	for tick in hz * 6:
 		await physics_frame
 		var at: Vector3 = p.shown_position()
 		if at.z >= base.z and arrival == 0.0:
