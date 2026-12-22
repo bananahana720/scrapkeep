@@ -30,6 +30,7 @@
     "sketch:smoke": "node scripts/sketch-smoke.mjs",
     "sketch:fast": "node scripts/sketch-fast.mjs",
     "sketch:bots": "node scripts/sketch-smoke.mjs --sketch core-loop --bots",
+    "sketch:load": "node scripts/load-check.mjs",
     "sketch:lint": "node scripts/sketch-lint.mjs --sketch core-loop",
     "park:bake": "node scripts/park-bakes.mjs --write",
     "sketch:export": "node scripts/sketch-export.mjs",
