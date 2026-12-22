@@ -139,12 +139,8 @@ func _check_rows() -> void:
 			var kinds := []
 			for pack in row["packs"]:
 				kinds.append_array(pack["kinds"])
-			if table == AlphaDefs:
-				t.check("HD-0 stage %d packs drop the anchor crew (%s)" % [stage, table.resource_path.get_file()],
-					not kinds.has("anchor_crew") and kinds.has("ballast_heavy") and kinds.has("gap_net"), str(kinds))
-			else:
-				t.check("HD-0 stage %d park packs wire anchor_crew (%s)" % [stage, table.resource_path.get_file()],
-					kinds.has("anchor_crew") and kinds.has("ballast_heavy") and kinds.has("gap_net"), str(kinds))
+			t.check("HD-0 stage %d packs wire anchor crew, ballast and gap net (%s)" % [stage, table.resource_path.get_file()],
+				kinds.has("anchor_crew") and kinds.has("ballast_heavy") and kinds.has("gap_net"), str(kinds))
 			t.check("HD-0 stage %d elite is the Highdraft's (%s)" % [stage, table.resource_path.get_file()],
 				row["elite"]["kinds"] == ["ballast_heavy", "kite_drone", "kite_drone"], str(row["elite"]))
 		# w19: the Spillway has its own elite (design-v3/SPILLWAY-ROSTER.md); the Highdraft's stays out of it.

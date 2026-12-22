@@ -23,7 +23,7 @@ func _frames(seconds: float) -> void:
 func _run() -> void:
 	game = Game.new()
 	game.test_mode = true
-	game.table = "slice"
+	game.table = "park"
 	root.add_child(game)
 	while game.flow == null:
 		await physics_frame
@@ -44,6 +44,7 @@ func _run() -> void:
 	crew.set_physics_process(false)
 	ball = game.player.shown_position()
 	crew.global_position += Vector3(ball.x, 0.0, ball.z) - Vector3(crew.roof_centre().x, 0.0, crew.roof_centre().z)
+	t.check("the ball is grounded", game.player.state.grounded)
 	var hp: float = game.run.hp
 	var hit := []
 	crew.take_damage(99999.0)
