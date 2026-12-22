@@ -8,6 +8,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const FirstSteps := preload("res://src/ui/first_steps.gd")
 
 # The harpoon canon (design-v3/LEGIBILITY.md section 3), through a real Game, real physics and
 # scripted input, for Sable, Rivet and Kest:
@@ -650,7 +651,8 @@ func _shift(name: String) -> void:
 func _ready_walk(name: String) -> void:
 	var kit = _player.kit
 	_pilot(name)
-	_game.hud.profile.glyph_uses = {}
+	# The pilot has learned to drive: until then the driving lesson holds the line's prompt back.
+	_game.hud.profile.glyph_uses = {"roll": FirstSteps.RETIRE_AFTER["roll"]}
 	_game.hud.key_glyphs.new_run()
 	_audit = true
 	_audit_frames = 0
