@@ -20,7 +20,7 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "plated_brute"}},
 	},
 	"park_flume": {
-		"jobs": [AMBUSH, SURGE],
+		"jobs": [SURGE],
 		"gate": {"packs": 1, "also": ["enemy_camp"], "max_s": 75.0},
 		"lock": {"id": "forecourt_crew", "within_m": 210.0, "radius_m": 26.0, "ahead_m": 10.0, "max_s": 70.0, "wave_gap_s": 3.5,
 			"waves": [["chaser", "chaser", "lobber"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "lobber"], ["lobber", "chaser", "chaser"], ["chaser", "lobber", "lobber"], ["chaser", "chaser", "lobber", "jolt_layer"], ["chaser", "chaser", "chaser", "lobber", "ramp_flipper"]],
@@ -66,4 +66,4 @@ static func job(map_id: String, run_seed: int) -> Dictionary:
 	var beat := posmod(run_seed, 2)
 	if beat == 0 and (run_seed & int(park.get("breach_bit", 0))) != 0:
 		return park.jobs.back()
-	return park.jobs[beat]
+	return park.jobs[beat % park.jobs.size()]

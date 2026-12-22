@@ -483,6 +483,10 @@ static func _cable_rows(out: Array, park: Dictionary, homes: Dictionary, ctx: Di
 		if not raw.is_empty():
 			_add(out, "cable_rows", "cable", "gate asks for no packs, so park has no cables (got %d)" % raw.size())
 		return
+	# A park whose canyon/river/HUD wayfinding replaces decorative floor cables may omit cable_rows entirely (F016).
+	# When any cable row is authored, validate the full pip 1..want set as before.
+	if raw.is_empty():
+		return
 	var seen_pips := {}
 	for id in cables:
 		var row: Dictionary = cables[id]
