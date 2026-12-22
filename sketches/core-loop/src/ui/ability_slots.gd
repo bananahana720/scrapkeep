@@ -6,13 +6,12 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const KitArt := preload("res://src/ui/kit_art.gd")
+const ClassKit := preload("res://src/ui/class_kit.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
 
 const FIELDS := ["id", "icon", "key", "cooldown_frac", "charges", "max_charges", "state"]
 const STATES := ["ready", "cooling", "active", "unavailable"]
-const ROLES := {"weapon": "weapon", "movement": "move", "special": "special", "smash": "smash", "line": "line",
-	"ultimate": "ult"}
 
 var _warned := false
 var _rack_id := ""
@@ -64,7 +63,7 @@ static func normalized(record: Dictionary, def) -> Dictionary:
 	var out := record.duplicate()
 	var icon := String(out.get("icon", ""))
 	if not (Icons.has(icon) or Icons.EXTRA.has(icon)):
-		out["icon"] = "ab_%s_%s" % [pilot_of(def), ROLES.get(out.get("slot", ""), "weapon")]
+		out["icon"] = ClassKit.fallback_icon(def, out.get("slot", ""), "weapon")
 	var number := int(out.get("number", 0))
 	if number >= 1 and number <= Bindings.SELECT_ACTIONS.size():
 		out["key"] = Glyphs.of_action(Bindings.SELECT_ACTIONS[number - 1], "key_%d" % number)
@@ -118,10 +117,6 @@ static func ultimate_of(game) -> Dictionary:
 
 static func meter_fill(game) -> float:
 	return float(ultimate_of(game)["fill"])
-
-
-static func pilot_of(def) -> String:
-	return String(def.display_name).to_lower() if def != null else ""
 
 
 static func slot(id: String, icon: String, key: String, cooldown_frac: float, charges: int, max_charges: int, state: String) -> Dictionary:
