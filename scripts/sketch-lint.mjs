@@ -29,6 +29,9 @@ const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
 const KEY_DEFAULTS = JSON.parse(
   readFileSync(path.join(root, "scripts", "key-defaults.json"), "utf8"),
 ).actions;
+const SIZE_OFFENDERS = JSON.parse(
+  readFileSync(path.join(root, "scripts", "prop-size-offenders.json"), "utf8"),
+).offences;
 const REAL_SIZES = JSON.parse(
   readFileSync(path.join(root, "scripts", "prop-real-sizes.json"), "utf8"),
 ).kinds;
@@ -49,7 +52,6 @@ const COUNT_BASELINED_RULES = [
   "L45",
   "L46",
   "L47",
-  "L48",
   "L49",
 ];
 const MAX_QUARANTINE = 0;
@@ -2579,7 +2581,7 @@ export function lintSketch(sketch) {
       ...lintShaderText(godotFiles, read),
       ...lintSignalRed(godotFiles, read),
       ...lintOldLook(godotFiles, read),
-      ...lintPropSizes(parkFiles(directory), read, REAL_SIZES),
+      ...lintPropSizes(parkFiles(directory), read, REAL_SIZES, SIZE_OFFENDERS),
       ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
     ])
       findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
