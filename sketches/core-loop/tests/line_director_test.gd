@@ -33,6 +33,7 @@ const ThingRows := preload("res://src/core/thing_rows.gd")
 #   --plant-keeps-waiting   what waited before a scene is said after it
 #   --plant-never-ends      a death in mid-scene leaves everybody dumb
 #   --plant-no-boss-gap     the boss talks as often as it is hit
+#   --plant-drops-the-beat  a scene's quiet swallows the boss's phase line too
 
 const HZ := [60.0, 90.0, 120.0]
 const RUNS := 200
@@ -167,6 +168,12 @@ class NeverEnds extends Hush:
 		pass
 
 
+class DropsTheBeat extends Director:
+	func notice(moment: String, detail: Dictionary = {}) -> void:
+		if not (quiet.is_valid() and quiet.call()):
+			super(moment, detail)
+
+
 # The signal a scene reports itself through, where the game has it.
 class Scened extends GameEvents:
 	signal quiet_scene(on: bool)
@@ -182,6 +189,7 @@ func _initialize() -> void:
 	_cage()
 	_boss()
 	_scenes()
+	_after_a_scene()
 	_gates()
 	_turns()
 	_jokes_and_things()
@@ -203,7 +211,7 @@ func _director(rows: Array, seed_of_run := 7, heard := {}, run_no := 1) -> Direc
 		"--plant-any-order": AnyOrder, "--plant-no-marks": NoMarks, "--plant-all-at-once": AllAtOnce,
 		"--plant-any-park": AnyPark, "--plant-no-lead": NoLead, "--plant-old-ties": OldTies,
 		"--plant-driver-only": DriverOnly, "--plant-rests-at-cage": RestsAtCage,
-		"--plant-picks-again": PicksAgain, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap}
+		"--plant-picks-again": PicksAgain, "--plant-keeps-waiting": KeepsWaiting, "--plant-no-boss-gap": NoBossGap, "--plant-drops-the-beat": DropsTheBeat}
 	for plant in plants:
 		if T.plant_active(plant):
 			script = plants[plant]
@@ -498,6 +506,50 @@ func _scenes() -> void:
 			_t.check("a new start ends a scene at %d Hz" % int(hz), not quiet.hushed())
 		quiet.free()
 		events.free()
+
+
+# A boss's phase line that comes in a scene's quiet is held and said once after it; its cues go.
+func _after_a_scene() -> void:
+	var rows := [_row("beat", "boss_beat", "waking", {"needs": ["phase=4"]}), _row("cue", "boss_cue", "waking", {"needs": ["phase=4"]})]
+	var arena := _scene({"boss": "waking", "fighting": true})
+	for hz in HZ:
+		var delta: float = 1.0 / hz
+		for late in [false, true]:
+			var events := Scened.new()
+			var quiet := Hush.new()
+			quiet.setup(events)
+			var director := _director(rows)
+			director.quiet = quiet.hushed
+			quiet.began.connect(func(): director.drop_all("hush"))
+			var play := func(seconds: float) -> Array:
+				var said: Array = []
+				for i in int(round(seconds / delta)):
+					quiet.step(delta)
+					said.append_array(_play(director, delta, arena, delta))
+				return said
+			var send := func():
+				director.notice("boss_beat", {"phase": 4})
+				director.notice("boss_cue", {"who": "waking", "what": "hit_big", "phase": 4})
+			events.quiet_scene.emit(true)
+			var said: Array = []
+			if not late:
+				send.call()
+				said = play.call(20.0)
+			events.quiet_scene.emit(false)
+			if late:
+				said = play.call(1.0)
+				send.call()
+			said.append_array(play.call(2.9 if late else 3.9))
+			var when := "1 s after a scene" if late else "in mid-scene"
+			_t.eq("nothing of the boss's sounds in the quiet, sent %s, %d Hz" % [when, int(hz)], said, [])
+			_t.eq("the phase line comes once after it, sent %s, %d Hz" % [when, int(hz)], play.call(30.0), ["beat"])
+			events.quiet_scene.emit(true)
+			director.notice("boss_beat", {"phase": 4})
+			director.drop_held("left")
+			events.quiet_scene.emit(false)
+			_t.eq("and a retry lets a held one go, sent %s, %d Hz" % [when, int(hz)], play.call(10.0), [])
+			quiet.free()
+			events.free()
 
 
 func _gates() -> void:

@@ -18,6 +18,8 @@ extends RefCounted
 # lines are 20 s apart. boss_cue carries "who" (waking, mind) and "what" (hit_big, piece_off,
 # missed, hit_landed).
 # also: it may be answered with that moment's rows as well.
+# after_hush: a scene's quiet does not drop it. It is held, and its wait starts when the quiet
+# ends. A new run, park or retry still drops it.
 # quiet: a line of its own accord. set_piece: not an answer either, it comes when it comes. Two
 # lines of the others, the answers to something the player did, never follow each other.
 # first_call: beats every other moment, plays its rows in sheet order, one after the other
@@ -36,7 +38,7 @@ const ROWS := {
 		"hush": {"tally": 60.0}},
 	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true, "must_read": true},
 	"low_health": {"rank": 95, "wait": 10.0, "in_fight": true, "per_act": 1, "set_piece": true, "words": 8},
-	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true},
+	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true, "after_hush": true},
 	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true, "also": "boss_beat"},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true, "odds": true, "must_read": true},
 	"first_words": {"rank": 80, "wait": 80.0},

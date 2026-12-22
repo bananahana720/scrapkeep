@@ -106,6 +106,9 @@ func setup(game, drawer, rows: Array = LineRows.ROWS) -> void:
 	director.picked.connect(func(id: String, moment: String): _log("[said] %s %s" % [id, moment]))
 	director.dropped.connect(func(moment: String, why: String): _log("[silent] %s %s" % [moment, why]))
 	events.boss_arena_entered.connect(func(): _boss_phase = 1)
+	events.stage_content_cleared.connect(func(reason: String):
+		if reason == "arena_retry":
+			director.drop_held("left"))
 	events.stage_entered.connect(_on_stage_entered)
 	events.beacon_unsealed.connect(func(_stage: int): _note_warden())
 	events.boss_defeated.connect(_on_boss_defeated)

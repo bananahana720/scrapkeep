@@ -124,7 +124,7 @@ func enter_place() -> void:
 
 
 func notice(moment: String, detail: Dictionary = {}) -> void:
-	if quiet.is_valid() and quiet.call():
+	if _hushed() and not _held(moment):
 		dropped.emit(moment, "hush")
 	elif MOMENTS.has(moment):
 		_waiting[moment] = {"age": 0.0, "detail": detail, "why": UNTRIED}
@@ -149,11 +149,13 @@ func choose(moment: String, detail: Dictionary, scene: Dictionary) -> Dictionary
 	return fitting[0].row
 
 
-# A scene has begun: what waits, a cut line among it, is let go and not kept for later.
+# A scene has begun: what waits, a cut line among it, is let go and not kept for later, save
+# what is held through a quiet.
 func drop_all(why: String) -> void:
-	for moment in _waiting:
-		dropped.emit(moment, why)
-	_waiting.clear()
+	for moment in _waiting.keys():
+		if not _held(moment):
+			dropped.emit(moment, why)
+			_waiting.erase(moment)
 	_again.clear()
 	_last = {}
 
@@ -202,6 +204,21 @@ func told_of(moment: String, speaker: String) -> int:
 	return _rows_by_moment.get(moment, []).filter(func(row): return row.speaker == speaker and heard.has(row.id)).size()
 
 
+# A retry: what was held through a quiet belongs to the try that is over.
+func drop_held(why: String) -> void:
+	for moment in _waiting.keys():
+		if _held(moment):
+			forget(moment, why)
+
+
+func _hushed() -> bool:
+	return quiet.is_valid() and quiet.call()
+
+
+func _held(moment: String) -> bool:
+	return MOMENTS.get(moment, {}).get("after_hush", false)
+
+
 static func is_other_side(speaker: String) -> bool:
 	return speaker.get_slice("_", 0) in OTHER_SIDE
 
@@ -233,12 +250,14 @@ func step(delta: float, scene: Dictionary = {}) -> Dictionary:
 	_since_boss += delta
 	for moment in _since:
 		_since[moment] += delta
+	var hushed := _hushed()
 	for moment in _waiting.keys():
-		_waiting[moment].age += delta
+		# Only what is held waits through a quiet, and its wait has not started.
+		_waiting[moment].age = 0.0 if hushed else _waiting[moment].age + delta
 		if _waiting[moment].age > float(MOMENTS[moment].wait):
 			dropped.emit(moment, _waiting[moment].why)
 			_waiting.erase(moment)
-	if not waiting():
+	if hushed or not waiting():
 		return {}
 	var alone := _waiting.keys().filter(func(m): return MOMENTS[m].get("alone", false))
 	var blocker := _blocker(scene, not alone.is_empty())
