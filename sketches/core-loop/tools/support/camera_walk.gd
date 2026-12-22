@@ -16,12 +16,6 @@ const SPOTS := 40
 const COVER_EVERY := 6
 const ROCK_M := 30.0
 const GRID := 129
-# From 50 degrees on a slope is a wall.
-const WALL_STEEP := 1.19
-const WALL_FEEL := 0.3
-const WALL_FOOT := 1.5
-# How long the lens may take from the rock of a wall to its usual height.
-const OUT_S := 0.25
 const QUICK := 18.0
 
 
@@ -46,7 +40,6 @@ var whole_ball := false
 var told_up := 0.0
 # A planted fault: every picture forgets where the lens was, so nothing eases a step.
 var no_ease := false
-var _coming_out := 0.0
 # A planted fault: the lens stands this much lower than the camera placed it.
 var sinks := 0.0
 var _ball := Ball.new()
@@ -206,8 +199,7 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 		var eye := rig.cam.global_position
 		shown = eye - _ball.at
 		var local := rig.cam.global_basis.inverse() * -shown
-		_coming_out -= step
-		var over := _over(eye)
+		var over := eye.y - float(floor_at.call(eye.x, eye.z))
 		if now >= WARM_S and before.is_finite():
 			out.frames += 1
 			if over < out.low:
@@ -223,7 +215,7 @@ func rise(at: Vector3, wall: Vector3, bearing: float, hz: int, speed: float, bot
 			var five := roundi(degrees / 5.0) * 5
 			if turned <= top and absf(degrees - five) < pace * step and not told.has(five):
 				told[five] = true
-				out.steps.append([five, shown.y, rig.cam.fov, _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5)), shown.length()])
+				out.steps.append([five, over, rig.cam.fov, _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5)), shown.length()])
 		before = local
 		last = Vector3(shown.y, rig.cam.fov, 0.0)
 	return out
@@ -266,8 +258,7 @@ func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float,
 		shown = eye - _ball.at
 		var local := rig.cam.global_basis.inverse() * -shown
 		if tick * step >= WARM_S and before.is_finite():
-			_coming_out -= step
-			out.low = minf(out.low, _over(eye))
+			out.low = minf(out.low, eye.y - float(floor_at.call(eye.x, eye.z)))
 			out.high = maxf(out.high, shown.y)
 			out.end = _share(eye, tan(deg_to_rad(rig.cam.fov) * 0.5))
 			out.least = minf(out.least, out.end)
@@ -292,33 +283,6 @@ func roll(from: Vector3, to: Vector3, speed: float, look: Vector3, pitch: float,
 				out.fast = "ball %s, lens %s to %s" % [_ball.at.snapped(Vector3.ONE * 0.1), before.snapped(Vector3.ONE * 0.1), local.snapped(Vector3.ONE * 0.1)]
 		before = local
 	return out
-
-
-# How high the lens stands over the ground. In the rock behind a wall, which the game does not draw from there, it
-# may stand anywhere, and it comes out of there as it goes: then the answer is INF.
-func _over(eye: Vector3) -> float:
-	var over := eye.y - float(floor_at.call(eye.x, eye.z))
-	if over >= Chase.CAM_FLOOR_CLEARANCE - 0.05:
-		return over
-	if _wall_between(eye):
-		_coming_out = OUT_S
-	return INF if _coming_out > 0.0 else over
-
-
-# Whether the ground between the ball and WALL_FOOT behind the lens climbs as steeply as a wall anywhere, felt every
-# quarter of a metre. A wall's foot is part of it.
-func _wall_between(eye: Vector3) -> bool:
-	var way := Vector2(eye.x - _ball.at.x, eye.z - _ball.at.z)
-	way += way.normalized() * WALL_FOOT
-	var steps := ceili(way.length() / 0.25)
-	for i in steps + 1:
-		var x := _ball.at.x + way.x * i / maxf(steps, 1.0)
-		var z := _ball.at.z + way.y * i / maxf(steps, 1.0)
-		var slope := Vector2(float(floor_at.call(x + WALL_FEEL, z)) - float(floor_at.call(x - WALL_FEEL, z)),
-			float(floor_at.call(x, z + WALL_FEEL)) - float(floor_at.call(x, z - WALL_FEEL))) / (2.0 * WALL_FEEL)
-		if slope.length() >= WALL_STEEP:
-			return true
-	return false
 
 
 func _told(x: float, z: float) -> float:
