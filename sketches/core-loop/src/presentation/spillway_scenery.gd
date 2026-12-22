@@ -1218,8 +1218,7 @@ class ParkPass extends RefCounted:
 		stage_root.add_child(scenery)
 		_sites = ParkSites.new(map, ground, stage)
 		_landmark = String(map.park["landmark"]["recipe"])
-		var skinned := CliffSkin.has_bake(String(map.park["map"]))
-		_relief_list = Scenery.RELIEF.get(_landmark, []).filter(func(relief: Dictionary) -> bool: return not (skinned and relief.get("bank", false)))
+		_relief_list = Scenery.relief_rows(String(map.park["map"]), _landmark)
 		if not AppShell.headless():
 			for relief in _relief_list:
 				var path := String(relief.path)
@@ -1376,6 +1375,12 @@ static func _crossings(scenery: Node3D, recipe: String) -> void:
 		cut.set_instance_shader_parameter(&"projection", row.projection)
 		cut.set_instance_shader_parameter(&"strength", row.strength)
 		scenery.add_child(cut)
+
+
+# The models made for this park. Banks that dress a wall stay out where the wall itself is drawn as rock.
+static func relief_rows(map_id: String, landmark: String) -> Array:
+	var skinned := CliffSkin.has_bake(map_id)
+	return RELIEF.get(landmark, []).filter(func(relief: Dictionary) -> bool: return not (skinned and relief.get("bank", false)))
 
 
 static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water, sites: ParkSites) -> void:

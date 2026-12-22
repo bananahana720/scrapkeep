@@ -197,10 +197,11 @@ func _edge(quads: PackedInt32Array, a: int, c: int, level: int, axis: int, out_a
 		ids.append(id)
 	if not whole or a < 1 or c < 1 or a > CELLS or c > CELLS:
 		return
+	# The engine draws the side from which a face runs clockwise.
 	if out_ahead:
-		quads.append_array([ids[0], ids[1], ids[2], ids[3]])
-	else:
 		quads.append_array([ids[0], ids[3], ids[2], ids[1]])
+	else:
+		quads.append_array([ids[0], ids[1], ids[2], ids[3]])
 
 
 func _slope(at: Vector3) -> Vector3:

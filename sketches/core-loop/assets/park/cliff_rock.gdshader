@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back;
 
 #include "res://assets/shaders/chase_clearance.gdshaderinc"
+#include "res://assets/shaders/world_surface.gdshaderinc"
 
 varying vec3 v_world;
 
@@ -16,9 +17,11 @@ void fragment() {
 	// Broken edges stay hard. Faces that lie almost alike flow into each other.
 	vec3 face = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	face *= sign(dot(face, VIEW));
-	NORMAL = normalize(mix(face, NORMAL, smoothstep(0.80, 0.94, dot(face, NORMAL))));
-	ALBEDO = vec3(0.36) * mix(0.45, 1.0, COLOR.r);
-	AO = COLOR.r;
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.2;
+	vec3 lie = normalize(mix(face, NORMAL, smoothstep(0.80, 0.94, dot(face, NORMAL))));
+	Surface rock = world_rock(v_world, normalize((INV_VIEW_MATRIX * vec4(lie, 0.0)).xyz), 1.0, 0.0);
+	NORMAL = normalize((VIEW_MATRIX * vec4(rock.normal, 0.0)).xyz);
+	ALBEDO = rock.albedo * mix(0.5, 1.0, COLOR.r);
+	AO = rock.occlusion * COLOR.r;
+	ROUGHNESS = rock.roughness;
+	SPECULAR = 0.3;
 }

@@ -38,6 +38,8 @@ func _run() -> void:
 			"%d points, worst %.2f m at %s, %d beyond %.1f m" % [off.points, off.worst, off.at, off.beyond, ALLOWED_M])
 		var bare := _bare_cells(ground, tiles, places)
 		t.check("%s: every steep cell has drawn rock" % map_id, bare == 0, "%d cells of 2 m without" % bare)
+		var turned := _turned_share(ground, tiles, places)
+		t.check("%s: the drawn side of the rock is its outside" % map_id, turned < 0.02, "%.1f %% of the area faces the solid" % (turned * 100.0))
 		if seen == 1:
 			var pushed := _measure(ground, tiles, places, 0.5)
 			t.check("a skin half a metre off is caught", pushed.worst > ALLOWED_M, "%.2f m" % pushed.worst)
@@ -73,6 +75,26 @@ func _measure(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Arra
 				out.worst = gap
 				out.at = at
 	return out
+
+
+# Share of the area whose front looks into the solid ground.
+func _turned_share(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Array) -> float:
+	var shape := CliffShape.new(ground, CliffShape.ROCKS.sandstone, 1)
+	var wrong := 0.0
+	var whole := 0.0
+	for i in range(0, tiles.size(), 7):
+		var faces: PackedVector3Array = tiles[i].get_faces()
+		for f in range(0, faces.size(), 3):
+			var n := (faces[f + 2] - faces[f]).cross(faces[f + 1] - faces[f])
+			var at := (faces[f] + faces[f + 1] + faces[f + 2]) / 3.0 + places[i]
+			shape.stand_at(at.x, at.z)
+			var out := Vector3(-shape.dhx, 1.0, -shape.dhz).normalized()
+			if absf(n.normalized().dot(out)) < 0.5:
+				continue
+			whole += n.length()
+			if n.dot(out) < 0.0:
+				wrong += n.length()
+	return wrong / maxf(whole, 0.001)
 
 
 # The wall runs on a little below the floor it stands on. Nobody sees it there.
