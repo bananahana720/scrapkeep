@@ -332,7 +332,17 @@ func _cost(names: PackedStringArray) -> String:
 			times.sort()
 			return times[times.size() / 2])
 		return "gpu %.2f ms, cpu %.2f ms, %d draws" % [middle[0], middle[1], draws[hidden]]
-	return "cost of %s: drawn %s | hidden %s" % [" ".join(names), say.call(0), say.call(1)]
+	# What the parts' own scripts take of the main thread in one frame.
+	var steps := []
+	for turn in 120:
+		var began := Time.get_ticks_usec()
+		for part in parts:
+			if part.is_processing():
+				part._process(part.get_process_delta_time())
+		steps.append((Time.get_ticks_usec() - began) / 1000.0)
+		await process_frame
+	steps.sort()
+	return "cost of %s: drawn %s | hidden %s | own script %.3f ms, worst of 120 %.3f ms" % [" ".join(names), say.call(0), say.call(1), steps[60], steps[-1]]
 
 
 func _view(row: PackedStringArray, terrain) -> String:
@@ -570,6 +580,9 @@ func _console(line: String) -> String:
 	match word:
 		"beat":
 			game.ctx.deep_beat.fall("look", game.player.shown_position())
+		"time":
+			# "time 0" holds a wake or a ring still, so its cost can be measured.
+			Engine.time_scale = rest.to_float()
 		"mirror":
 			root.find_child("StillLake", true, false).mirror_by(rest)
 	return line
