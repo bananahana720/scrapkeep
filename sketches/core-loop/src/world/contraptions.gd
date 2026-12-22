@@ -314,6 +314,7 @@ const GRAPPLE_POP_SPEED := 6.0
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
+var _strike
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
@@ -665,7 +666,57 @@ func _setup_caches() -> void:
 			_cache_rules.ctx.codex.declare(d["spec"]["codex"])
 
 
+func bind_strike(strike, throwers := []) -> void:
+	_strike = strike
+	var requests := {}
+	for row in throwers:
+		requests[row.id] = row.wants
+	for l in launchers:
+		l.wants = l.spec.get("wants", requests.get(l.spec.id, ""))
+
+
+func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
+	var next := {}
+	var distance := INF
+	for l in launchers:
+		if l.wants not in ["strike", "strike_once"]:
+			continue
+		if dark_only and _strike.powered(l.spec.id):
+			continue
+		var ahead: float = (l.mouth - ball).dot(l.aim)
+		var d := ball.distance_squared_to(l.mouth)
+		if ahead < -float(l.spec.radius) or d >= distance:
+			continue
+		distance = d
+		next = l
+	return next
+
+
+func rescue_thrower(ball: Vector3) -> Vector3:
+	var next := _next_thrower(ball, true)
+	if next.is_empty():
+		return Vector3.INF
+	_strike.rescue(next.spec.id)
+	return next.mouth
+
+
+func strike_target(ball: Vector3) -> Vector3:
+	if _strike == null:
+		return Vector3.INF
+	var next := _next_thrower(ball)
+	if next.is_empty():
+		return Vector3.INF
+	var mouth: Vector3 = next.mouth
+	if _strike.powered(next.spec.id):
+		return mouth
+	var needle: Vector3 = _strike.needle()
+	if needle.is_finite() and (needle - ball).dot(mouth - ball) > 0.0 and needle.distance_to(mouth) < ball.distance_to(mouth):
+		return needle
+	return mouth
+
+
 func reset() -> void:
+	_strike = null
 	for b in barges:
 		b["time"] = b["spec"]["offset"]
 		b["last"] = Vector3.INF
@@ -860,8 +911,14 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var what: String = l["cycle"].step(delta)
 		if what == "charging":
 			facts.append({"kind": "fact", "fact": "launcher_charging", "at": l["mouth"]})
-		_needle(l["needle"], l["cycle"].gauge())
+		var wants := String(l.get("wants", ""))
+		var powered: bool = wants.is_empty() or (_strike != null and _strike.powered(l.spec.id))
+		_needle(l["needle"], l["cycle"].gauge() if powered else 0.0)
+		if not wants.is_empty():
+			l.ring.visible = powered
 		_launcher_pose(l)
+		if not powered:
+			continue
 		var l_bite: Node3D = l.get("bite_body")
 		var hooked_launcher: bool = kit != null and l_bite != null and bool(kit.hooked) and kit.anchor_body == l_bite
 		var l_reach: float = float(l["spec"]["radius"]) * (LAUNCHER_SNAP_SCALE if hooked_launcher else 1.0)
@@ -869,6 +926,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if riding or not _at_mouth(ball, l["mouth"], l_reach, l_height):
 			continue
 		if l["cycle"].trigger():
+			if not wants.is_empty():
+				_strike.fire(l.spec.id, wants == "strike_once")
 			if hooked_launcher and kit.has_method("drop_line"):
 				kit.drop_line("ride")
 			var spec: Dictionary = l["spec"]
@@ -1751,7 +1810,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
 	if guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
-	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "needle": needle, "arm": arm, "cycle": null,
+	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
 		"bite_body": bite_body, "bite_collar": collar}
 
 

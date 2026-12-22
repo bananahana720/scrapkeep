@@ -12,6 +12,7 @@ const BREAK_DUST_SHADER := preload("res://assets/shaders/break_dust.gdshader")
 
 
 signal piece_shattered(bounds: AABB)
+signal jar_smashed(at: Vector3)
 
 const CELL_M := 12.0
 const BUILD_SLICE_USEC := 3000
@@ -1006,6 +1007,8 @@ func _shatter(p: Piece, at: Vector3, dir: Vector3, speed: float, radial: bool, s
 	_pay(p)
 	if p.on_break.is_valid():
 		p.on_break.call(p.id, p.centre)
+	if p.family == "charge_jar" and not radial and chain_depth == 0 and source in ["", "smash", "ram"]:
+		jar_smashed.emit(p.centre)
 	piece_shattered.emit(p.bounds)
 	if is_instance_valid(_events) and _events.has_signal("world_fact"):
 		_events.emit_signal("world_fact", "piece_shattered", at)

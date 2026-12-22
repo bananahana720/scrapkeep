@@ -1,0 +1,63 @@
+extends Node3D
+
+const Palette := preload("res://src/core/palette.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+
+const STEPS := 6
+const PATHS := 3
+var _links: Array[MeshInstance3D] = []
+var _pool: OmniLight3D
+var _ctx
+
+
+func setup(ctx, lamp: OmniLight3D) -> void:
+	_ctx = ctx
+	_pool = lamp
+	# Keep the same unshaded material and mesh on every link from stage load.
+	var mesh := BoxMesh.new()
+	mesh.material = Palette.unshaded(Color("9af7ff"))
+	for i in PATHS * STEPS:
+		var link := MeshInstance3D.new()
+		link.mesh = mesh
+		link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(link)
+		_links.append(link)
+	_pool.light_color = Color("55dfff")
+	_pool.omni_range = 3.2
+	_pool.omni_attenuation = 0.65
+	_pool.shadow_enabled = false
+	add_child(_pool)
+	visible = false
+
+
+func _process(_delta: float) -> void:
+	var field = _ctx.root.world.strike_field() if _ctx.flow.in_stage() else null
+	var left: float = field.carry.seconds_left() if field != null else 0.0
+	visible = left > 0.0
+	if not visible:
+		return
+	var ball: Vector3 = _ctx.player.shown_position()
+	global_position = ball
+	var hot := 1.0 - smoothstep(0.0, 2.0, left)
+	_pool.position.y = -0.4
+	_pool.light_energy = FlashGuard.spike(1.2, 2.8 + hot)
+	var phase := 0.0 if MotionPrefs.reduced_motion else -left * 2.4
+	for i in PATHS:
+		var arm := Vector3.RIGHT.rotated(Vector3.UP, phase + TAU * i / PATHS)
+		var start := arm * 1.15 + Vector3.UP * 0.25
+		var end := arm * (2.35 + hot * 0.7)
+		var floor_y: float = _ctx.terrain.height(ball.x + end.x, ball.z + end.z)
+		end.y = clampf(floor_y - ball.y + 0.1, -2.3, 0.4)
+		var last := start
+		for j in STEPS:
+			var t := float(j + 1) / STEPS
+			var point := start.lerp(end, t)
+			if j < STEPS - 1:
+				point += arm.cross(Vector3.UP) * (0.19 if j % 2 else -0.19)
+				point.y += 0.15 * sin(phase * 2 + j * 4.0)
+			var segment := point - last
+			var width := 0.05 + hot * 0.04
+			var axes := Basis.looking_at(segment, arm.cross(Vector3.UP))
+			_links[i * STEPS + j].transform = Transform3D(axes.scaled_local(Vector3(width, width, segment.length() + width)), (last + point) * 0.5)
+			last = point
