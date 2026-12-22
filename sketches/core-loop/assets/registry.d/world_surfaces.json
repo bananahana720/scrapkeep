@@ -1,0 +1,100 @@
+{
+ "assets": [
+  {
+   "id": "world_one_ah.webp",
+   "path": "res://assets/textures/surfaces/world_one_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_one.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Spillway Works"
+   }
+  },
+  {
+   "id": "world_one_nr.webp",
+   "path": "res://assets/textures/surfaces/world_one_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_one.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Spillway Works"
+   }
+  },
+  {
+   "id": "world_two_ah.webp",
+   "path": "res://assets/textures/surfaces/world_two_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_two.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Dig"
+   }
+  },
+  {
+   "id": "world_two_nr.webp",
+   "path": "res://assets/textures/surfaces/world_two_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_two.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Dig"
+   }
+  },
+  {
+   "id": "world_three_ah.webp",
+   "path": "res://assets/textures/surfaces/world_three_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Highdraft"
+   }
+  },
+  {
+   "id": "world_three_nr.webp",
+   "path": "res://assets/textures/surfaces/world_three_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Highdraft"
+   }
+  },
+  {
+   "id": "works_ah.webp",
+   "path": "res://assets/textures/surfaces/works_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/works.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of concrete everywhere"
+   }
+  },
+  {
+   "id": "works_nr.webp",
+   "path": "res://assets/textures/surfaces/works_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/works.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of concrete everywhere"
+   }
+  }
+ ]
+}

@@ -617,7 +617,7 @@ func _planted(w: Dictionary) -> void:
 	t.eq("planted: the first dam row passes as placed", placement_errors(good, w), [] as Array[String])
 	# On a required route: the drop-in's spawn sits on the first route leg.
 	var spawn: Array = w["park"]["spawn"]["at"]
-	var on_route := _moved(w, good, Vector2(float(spawn[0]) + 30.0, float(spawn[1]) + 30.0))
+	var on_route := _moved(w, good, Vector2(float(spawn[0]), float(spawn[1]) + 30.0))
 	t.check("planted: a row on a route lane fails", _has(placement_errors(on_route, w), "route"))
 	# On a forbidden row: the dam's gate_piers anchor field.
 	var piers := _moved(w, good, Vector2(0.0, 605.0))
@@ -625,10 +625,10 @@ func _planted(w: Dictionary) -> void:
 	# A foot 2 m above the ground round it (a piece on a shelf's edge): the apron reads the drop.
 	var foot := float(good["at"][1]) - float(good["size"][1]) * 0.5
 	t.check("planted: ground 2 m under the foot fails the apron", apron_error(w, good, foot + 2.0).begins_with("apron:"))
-	# Beside an anchor post: 5 m off the nearest post, measured from the piece's footprint.
-	var post: Vector2 = (w["posts"] as PackedVector2Array)[0]
-	var by_post := _moved(w, good, post + Vector2(5.0 + radius_of(good), 0.0))
-	t.check("planted: a row 5 m from an anchor post fails", _has(placement_errors(by_post, w), "anchor"))
+	# Beside an anchor post: a post planted 5 m off the piece's footprint, because no field on the dam sets posts.
+	var posted := w.duplicate()
+	posted["posts"] = PackedVector2Array([Vector2(float(good["at"][0]) + 5.0 + radius_of(good), float(good["at"][2]))])
+	t.check("planted: a row 5 m from an anchor post fails", _has(placement_errors(good, posted), "anchor"))
 	var guarded := good.duplicate(true)
 	guarded["society"] = "hohokam"
 	t.check("planted: a guarded-society row is refused", _has(placement_errors(guarded, w), "refused"))

@@ -1,0 +1,11 @@
+world_two_ah.webp and world_two_nr.webp
+Layer 0: Poly Haven texture "marble_cliff_06", https://polyhaven.com/a/marble_cliff_06
+Layer 1: Poly Haven texture "marble_cliff_02", https://polyhaven.com/a/marble_cliff_02
+Layer 2: Poly Haven texture "marble_rock_01", https://polyhaven.com/a/marble_rock_01
+Layer 3: Poly Haven texture "gray_rocks", https://polyhaven.com/a/gray_rocks
+Layer 4: Poly Haven texture "rocky_trail", https://polyhaven.com/a/rocky_trail
+Layer 5: Poly Haven texture "dark_rock_02", https://polyhaven.com/a/dark_rock_02
+Layer 6: Poly Haven texture "rock_face_04", https://polyhaven.com/a/rock_face_04
+Layer 7: Poly Haven texture "terrain_red_01", https://polyhaven.com/a/terrain_red_01
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+Transforms: 2K maps packed by tools/pack_surfaces.py. Colour times 0.45 + 0.55 ambient occlusion, height stretched to full range into alpha, roughness into the alpha of the OpenGL normal, WebP.
