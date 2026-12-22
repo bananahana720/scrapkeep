@@ -18,6 +18,7 @@ const Bank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const FloodWater := preload("res://src/world/flood_water.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const StormSeek := preload("res://src/world/events/storm_seek.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
@@ -82,8 +83,16 @@ class WaterView:
 		surface = projected
 		_plane = MeshInstance3D.new()
 		_plane.mesh = projected.mesh
-		_plane.material_override = Palette.water(Palette.water_tone())
+		_plane.material_override = FloodWater.material(Vector2(geometry.at.x, geometry.at.z), geometry.half, float(geometry.yaw), _downhill())
+		_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_plane)
+	# Which way along its longer side the bed falls: 1, -1, or 0 for a basin.
+	func _downhill() -> float:
+		var half: Vector2 = geometry.half
+		var reach := (Vector2(half.x, 0.0) if half.x >= half.y else Vector2(0.0, half.y)).rotated(-float(geometry.yaw)) * 0.9
+		var centre := Vector2(geometry.at.x, geometry.at.z)
+		var fall := surface.height(centre - reach) - surface.height(centre + reach)
+		return signf(fall) if is_finite(fall) and absf(fall) > 1.0 else 0.0
 	func in_basin(point: Vector3) -> bool:
 		query_xz = Vector2(point.x, point.z)
 		return visible and ParkMap.footprint_contains(geometry.site, query_xz, 0.0, Vector2.INF, geometry.half)

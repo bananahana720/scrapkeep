@@ -30,12 +30,14 @@ uniform vec2 bow = vec2(0.0);
 const float FILM_HALF_M = 3.2;
 const float FILM_M = 0.22;
 uniform float tongue_m = 14.0;
+// Metres a second the ball runs faster than the water. Below 0 the water overtakes it and the V points ahead.
+uniform float slip_mps = 0.0;
 
 // The current, and the crest that outruns it and falls over itself.
 const float FLOW_MPS = 24.0;
 const float HEAD_MPS = 31.0;
-// Waves that stand where they are while the water runs through them.
 const float OVERHANG_M = 3.4;
+// Waves that stand where they are while the water runs through them.
 const float STANDING_M = 11.0;
 const float STANDING_HIGH_M = 0.24;
 
@@ -58,15 +60,6 @@ float depth_behind(float back) {
 	return mix(crest, body_deep_m, smoothstep(5.0, 26.0, back)) * (1.0 - smoothstep(body_m - 40.0, body_m, back));
 }
 
-// How high the waves standing in the trough are here, and their slope along it.
-vec2 standing(vec2 at) {
-	float gust = textureLod(water_waves, vec2(at.x / 170.0, 0.37), 3.0).b;
-	float high = STANDING_HIGH_M * smoothstep(0.35, 0.65, gust);
-	float phase = at.x * TAU / STANDING_M + 1.3 * sin(at.y * 0.35 + gust * 20.0);
-	float crest = 0.5 + 0.5 * sin(phase);
-	return vec2(crest * crest * 2.0 - 0.75, 2.0 * crest * cos(phase) * TAU / STANDING_M) * high;
-}
-
 void vertex() {
 	// Its front is never one line across: tongues of it shoot ahead and fall back.
 	float tongue = (textureLod(water_waves, vec2(UV.y * 0.31, TIME * 0.045), 2.0).b - 0.5) * 11.0;
@@ -87,7 +80,7 @@ void vertex() {
 	rough_head = smoothstep(-1.0, 4.0, back_m) * (1.0 - smoothstep(9.0, 34.0, back_m));
 	vec2 run = vec2(UV.x - TIME * FLOW_MPS, UV.y * half_m);
 	vec2 over = vec2(UV.x - TIME * HEAD_MPS, UV.y * half_m);
-	float chop = water_lift(run * vec2(0.8, 1.0), 5.0, 3.0) + standing(vec2(UV.x, run.y)).x;
+	float chop = water_lift(run * vec2(0.8, 1.0), 5.0, 3.0) + water_standing(vec2(UV.x, run.y), STANDING_M, STANDING_HIGH_M).x;
 	chop += (water_lift(over, 5.0, 3.0) * 1.6 + water_lift(over.yx + 3.0, 2.2, 2.0) * 3.2) * rough_head;
 	half_m += (textureLod(water_waves, vec2(run.x * 0.045, sign(UV.y) * 0.31), 3.0).b - 0.5) * 2.2 * body;
 	float edge = 1.0 - UV.y * UV.y * 0.35;
@@ -132,7 +125,7 @@ void fragment() {
 
 	// Slopes of what the vertices drew: the swell, the waves that stand, the head's lumps, the crown of the stream.
 	vec3 swell = water_wave(run * vec2(0.8, 1.0), 5.0);
-	vec2 stands = standing(at_m);
+	vec2 stands = water_standing(at_m, STANDING_M, STANDING_HIGH_M);
 	vec3 heap = water_wave(over, 5.0);
 	vec3 lump = water_wave(over.yx + 3.0, 2.2);
 	vec2 lumps = heap.xy * 1.6 + lump.yx * 3.2;
@@ -146,14 +139,21 @@ void fragment() {
 	cover += 0.55 * (1.0 - smoothstep(0.1, 1.7, to_edge + (drift - 0.5) * 1.6));
 	cover = mix(cover, 0.62 + 0.24 * high, head * head) + loose * 0.4;
 
+	vec3 ball = VERTEX - (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
+	float way = slip_mps < 0.0 ? -1.0 : 1.0;
+	float strength = step(0.001, horde_sight_ball.w) * body * smoothstep(0.5, 9.0, abs(slip_mps));
+	vec3 wake = water_wake(vec2(dot(ball, way_along) * way, dot(ball, way_side)), 5.0 + abs(slip_mps), strength, 0.0, ragged);
+	cover += wake.x;
+
 	WaterRun w;
 	w.at = at_m;
 	w.travel = TIME * FLOW_MPS;
 	w.stretch = 2.6;
 	w.lean = (swell.xy + vec2(stands.y, 0.0) + lumps * rough_head * 0.7) * body;
 	w.lean.y -= 0.7 * at_m.y / max(half_at * half_at, 1.0) * deep_at;
+	w.lean += wake.yz * vec2(way, 1.0);
 	w.chop = 1.0;
-	w.cover = cover * mix(1.0, 0.75, clear * (1.0 - head));
+	w.cover = cover * mix(1.0, 0.75, clear * (1.0 - head) * (1.0 - min(wake.x, 1.0)));
 	w.stirred = head;
 	w.swallows = 1.15;
 	w.pixel = max(length(dFdx(at_m)), length(dFdy(at_m)));

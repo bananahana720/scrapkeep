@@ -16,6 +16,9 @@ uniform float stirred : hint_range(0.0, 1.0) = 0.1;
 uniform float swallows = 0.7;
 // Metres of foam and lapping along its shore.
 uniform float shore_m = 0.35;
+// Centre and half size of the rectangle it fills, and its turn in radians. It frays there where no bank holds it.
+uniform vec4 basin = vec4(0.0);
+uniform float basin_turn = 0.0;
 
 varying vec3 place;
 
@@ -50,6 +53,14 @@ void fragment() {
 	float lap = deep + swell.z * 0.25;
 	float drift = texture(water_waves, (w.at - vec2(w.travel, 0.0)) / vec2(47.0, 21.0)).b;
 	w.cover = cover * smoothstep(0.35, 0.65, drift) * 1.8 + 0.55 * (1.0 - smoothstep(0.0, shore_m, lap)) * smoothstep(0.02, 0.8, speed + chop);
+	float inside = 1e3;
+	if (basin.z > 0.0) {
+		vec2 q = place.xz - basin.xy;
+		q = vec2(q.x * cos(basin_turn) - q.y * sin(basin_turn), q.x * sin(basin_turn) + q.y * cos(basin_turn));
+		vec2 to_edge = basin.zw - abs(q);
+		inside = min(to_edge.x, to_edge.y) - 3.0 * texture(water_foam, place.xz / 13.0).r;
+	}
+	w.cover += 0.5 * (1.0 - smoothstep(0.0, 2.0, inside));
 	w.stirred = stirred;
 	w.swallows = swallows;
 	WaterFace f = water_face(w, mat3(along, side, up), VERTEX, VIEW, SCREEN_UV, FRAGCOORD.xy, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
@@ -60,5 +71,5 @@ void fragment() {
 	ROUGHNESS = f.rough;
 	SPECULAR = f.specular;
 	BACKLIGHT = f.back;
-	ALPHA = smoothstep(0.0, 0.03, deep) * shown;
+	ALPHA = smoothstep(0.0, 0.03, deep) * smoothstep(0.0, 0.7, inside) * shown;
 }

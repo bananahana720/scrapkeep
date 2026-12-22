@@ -23,6 +23,16 @@ vec3 water_wave(vec2 at, float size) {
 	return vec3((w.rg * 2.0 - 1.0) * SLOPE_FULL, (w.b - 0.5) * 7.0 * HEIGHT_RMS_M * size);
 }
 
+// Waves standing in a current that runs through them, `long_m` from crest to crest: metres up, and the slope along it.
+// They come in groups of a few and leave smooth water between.
+vec2 water_standing(vec2 at, float long_m, float high_m) {
+	float gust = textureLod(water_waves, vec2(at.x / (long_m * 15.0), 0.37 + at.y / (long_m * 23.0)), 3.0).b;
+	float high = high_m * smoothstep(0.38, 0.62, gust);
+	float phase = at.x * 6.2832 / long_m + 1.3 * sin(at.y * 3.9 / long_m + gust * 20.0) + gust * 9.0;
+	float crest = 0.5 + 0.5 * sin(phase);
+	return vec2(crest * crest * 2.0 - 0.75, 2.0 * crest * cos(phase) * 6.2832 / long_m) * high;
+}
+
 float water_lift(vec2 at, float size, float lod) {
 	return (textureLod(water_waves, at / (WAVES_M * size), lod).b - 0.5) * 7.0 * HEIGHT_RMS_M * size;
 }
@@ -32,6 +42,23 @@ float water_lift(vec2 at, float size, float lod) {
 float water_white(float rank, float cover, float soft) {
 	float edge = soft + fwidth(rank) * 0.75;
 	return clamp((rank - 1.0 + cover * (1.0 + edge) ) / edge, 0.0, 1.0);
+}
+
+// The bow wave of a ball and the V it leaves. `rel` is metres ahead of the ball and aside of it, in the way it goes through
+// the water; `len` how long the V is by now, `aside` how far it has drifted apart since, `torn` -0.5 to 0.5 what frays it.
+// x: how white, yz: how it leans the water ahead and aside.
+vec3 water_wake(vec2 rel, float len, float strength, float aside, float torn) {
+	float trail = -rel.x;
+	if (strength <= 0.0 || trail < -1.4 || trail > len) {
+		return vec3(0.0);
+	}
+	float run = max(0.0, trail);
+	float arm = abs(rel.y) - (0.75 + 0.36 * run + aside) + torn * (0.35 + 0.05 * run);
+	float fade = strength * smoothstep(-1.4, 0.0, trail) * (1.0 - smoothstep(len * 0.25, len, trail));
+	float ridge = exp(-arm * arm / (0.10 + 0.03 * run));
+	float wash = 1.0 - smoothstep(-0.5, 0.3, arm);
+	float white = ridge * 0.95 + wash * mix(0.75, 0.30, smoothstep(0.0, 9.0, run));
+	return vec3(white, 0.0, sign(rel.y) * (ridge * 0.9 * sign(-arm) + wash * 0.25)) * fade;
 }
 
 #ifdef WATER_SEES
@@ -126,6 +153,13 @@ WaterFace water_face(WaterRun w, mat3 frame, vec3 vertex, vec3 view, vec2 screen
 
 	vec2 lean = w.lean + (chop.xy * 0.9 + ripple.xy * 0.55) * w.chop + (vec2(lace, strings) - 0.5) * thick * 0.5 * (1.0 - far);
 	f.normal = normalize(frame[2] - frame[0] * lean.x - frame[1] * lean.y);
+	// The back of a wave mirrors the next wave and not the ground under it: no mirrored ray may dip below the water.
+	vec3 sky = reflect(-view, f.normal);
+	float dips = 0.07 - dot(sky, frame[2]);
+	if (dips > 0.0 && dot(view, frame[2]) > 0.0) {
+		sky = normalize(sky + frame[2] * dips * 1.5);
+		f.normal = normalize(sky + view);
+	}
 	float facing = clamp(dot(view, f.normal), 0.0, 1.0);
 
 	// What lies under it, seen through moving water, and the silt that hides it.
@@ -143,7 +177,7 @@ WaterFace water_face(WaterRun w, mat3 frame, vec3 vertex, vec3 view, vec2 screen
 	// Schlick, flattened by waves too small to see.
 	float mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0) * mix(1.0, 0.55, far);
 	float dither = fract(52.98 * fract(dot(pixel_at, vec2(0.0671, 0.00584))));
-	vec4 hit = f.white < 0.9 ? water_mirror(vertex, reflect(-view, f.normal), projection, dither) : vec4(0.0);
+	vec4 hit = f.white < 0.9 ? water_mirror(vertex, sky, projection, dither) : vec4(0.0);
 
 	vec3 foam = CREAM * mix(0.72, 1.0, thick) * mix(0.86, 1.08, froth);
 	f.albedo = mix(silt * (1.0 - through) * (1.0 - mirror), foam, f.white);

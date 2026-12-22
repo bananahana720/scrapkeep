@@ -20,6 +20,8 @@ const DRIP := 0.4
 const SPLASH_SLIP_MPS := 6.0
 const SPLASH_AGAIN_S := 4.0
 const LIFT_IDLE := 0.35
+# Behind its head the water runs this fast, as trough_water.gdshader draws it.
+const FLOW_MPS := 24.0
 # Where the bridge's joints burst, as a share of the way over it, how long after the first leg, and for how long.
 const DUST_AT: Array[float] = [0.75, 0.92, 0.52]
 const DUST_S: Array[float] = [0.0, 0.35, 0.7]
@@ -36,6 +38,7 @@ var _splash: Node3D
 var _dust: Array[Node3D] = []
 var _way_back: Node3D
 var _flow := 0.0
+var _slip := 0.0
 var _was_caught := false
 var _splash_wait := 0.0
 
@@ -108,6 +111,11 @@ func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float)
 	var live := ride != null and ride.phase == TroughRide.RUNNING
 	for i in 2:
 		_sheets[i].material_override.set_shader_parameter("front_m", ride.front if live and (i == 1) == ride.on_ground_line else -1.0)
+	if live:
+		var slip := velocity.dot(ride.line().tangent(ride.line().locate(ball).x)) - FLOW_MPS
+		_slip = lerpf(_slip, slip, 1.0 - exp(-4.0 * delta))
+		for sheet in _sheets:
+			sheet.material_override.set_shader_parameter("slip_mps", _slip)
 	_shell.set_shader_parameter("front_m", ride.trough_front if live else -1e4)
 	_show_head(ride if live and ride.front < ride.line().total else null, ball)
 	_show_fall(ride, live, delta)

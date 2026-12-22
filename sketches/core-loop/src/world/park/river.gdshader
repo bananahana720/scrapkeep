@@ -13,6 +13,9 @@ uniform float roll_over = 1e6;
 uniform float flow_mps = 16.0;
 uniform float keep_center = 0.0;
 
+const float STANDING_M = 10.0;
+const float STANDING_HIGH_M = 0.30;
+
 varying vec2 at_m;
 varying vec2 bank;
 varying mat3 frame;
@@ -22,7 +25,7 @@ void vertex() {
 	bank = UV2;
 	vec2 run = at_m - vec2(TIME * motion * flow_mps, 0.0);
 	float deep = smoothstep(0.1, 1.2, bank.x);
-	VERTEX += NORMAL * (water_lift(run * vec2(0.8, 1.0), 4.0, 3.0) * 1.4 + 0.22 * sin(at_m.x * 0.62 + 1.4 * sin(at_m.y * 0.21))) * deep;
+	VERTEX += NORMAL * (water_lift(run * vec2(0.8, 1.0), 4.0, 3.0) * 1.4 + water_standing(at_m, STANDING_M, STANDING_HIGH_M).x) * deep;
 	mat3 to_view = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX);
 	frame = mat3(normalize(to_view * TANGENT), normalize(to_view * BINORMAL), normalize(to_view * NORMAL));
 }
@@ -36,16 +39,16 @@ void fragment() {
 		discard;
 	}
 	vec3 swell = water_wave(run * vec2(0.8, 1.0), 4.0);
-	float phase = at_m.x * 0.62 + 1.4 * sin(at_m.y * 0.21);
+	vec2 stands = water_standing(at_m, STANDING_M, STANDING_HIGH_M);
 	float steep = smoothstep(0.02, 0.5, 1.0 - abs(dot(frame[2], VIEW_MATRIX[1].xyz)));
 	float drift = texture(water_waves, run / vec2(61.0, 27.0)).b;
 	WaterRun w;
 	w.at = at_m;
 	w.travel = t * flow_mps;
 	w.stretch = mix(1.8, 3.0, steep);
-	w.lean = (swell.xy * 1.4 + vec2(0.22 * 0.62 * cos(phase), 0.0)) * smoothstep(0.1, 1.2, bank.x);
+	w.lean = (swell.xy * 1.4 + vec2(stands.y, 0.0)) * smoothstep(0.1, 1.2, bank.x);
 	w.chop = 1.0;
-	w.cover = mix(0.06, 0.45, smoothstep(0.38, 0.7, drift)) + 0.22 * smoothstep(0.3, 1.0, sin(phase));
+	w.cover = mix(0.04, 0.34, smoothstep(0.42, 0.72, drift)) + 0.30 * smoothstep(0.05, 0.38, stands.x);
 	w.cover += 0.5 * (1.0 - smoothstep(0.0, 2.2, bank.y + (drift - 0.5) * 3.0)) + 0.5 * steep;
 	w.cover = mix(w.cover, 0.95, 1.0 - smoothstep(2.0, 40.0, back));
 	w.stirred = 0.25 + 0.6 * (1.0 - smoothstep(4.0, 70.0, back));
