@@ -105,11 +105,11 @@ void fragment() {
 				* step(0.5, plate.y) * step(plate.y, AROUND - 1.5);
 		float open = gone * (1.0 - smoothstep(torn - 0.006, torn, max(within.x, within.y)));
 		if (open > 0.0) {
-			vec2 deep = (cell * vec2(SEGMENT, SEGMENT) - eye.xy / eye.z * 0.6) / 9.0;
-			vec2 step_x = ux * vec2(1.0, AROUND * SEGMENT) / 9.0;
-			vec2 step_y = uy * vec2(1.0, AROUND * SEGMENT) / 9.0;
+			vec2 deep = (cell * vec2(SEGMENT, SEGMENT) - eye.xy / eye.z * 0.6) / 4.7;
+			vec2 step_x = ux * vec2(1.0, AROUND * SEGMENT) / 4.7;
+			vec2 step_y = uy * vec2(1.0, AROUND * SEGMENT) / 4.7;
 			WorldScan rock = world_plane(world_beds.z, deep, step_x, step_y, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0));
-			vec3 stone = rock.ah.rgb * vec3(2.2, 2.7, 3.4) * 0.5;
+			vec3 stone = rock.ah.rgb * vec3(2.2, 2.7, 3.4) * 0.8;
 			float shade = smoothstep(torn, torn - 0.22, max(within.x, within.y));
 			colour = mix(colour, stone * mix(0.25, 1.0, shade), open);
 			bump = mix(bump, vec3(rock.slope.xy, 1.0), open);
