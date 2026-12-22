@@ -6,7 +6,8 @@ extends SceneTree
 # --park=park_crown flies another park. --rims lets every ball leave a deck's edge, rolling
 # or with a jump, with the stick let go, held outward, held any way, or turned every second.
 # --sides rolls every ball over the first deck's east or west edge with the park's scenery built, and says when one
-# stands still out there. --trap adds a pocket under both edges that has to be found. --cases flies the falls a player reported. --unled lets a ball steer past its deck.
+# stands still out there or goes through timber that is only drawn. --trap adds a pocket under both edges that has to be
+# found. --cases flies the falls a player reported. --unled lets a ball steer past its deck.
 const Terrain := preload("res://src/world/terrain.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
@@ -51,6 +52,8 @@ var past_gate := false
 var rims := false
 var sides := false
 var trap := false
+# Name, triangles and place of each piece out there that has no body.
+var drawn: Array[Array] = []
 var cases := false
 var unled := false
 var park := Park.new()
@@ -102,11 +105,12 @@ func _run() -> void:
 	terrain.finish_scatter(1)
 	if sides:
 		HighdraftScenery.build_park(terrain.geometry_root(1), terrain.map(), null, terrain.ground_callable(1))
+		_find_drawn()
 		if trap:
 			_set_trap()
 		await physics_frame
 		var solids: Array = terrain.geometry_root(1).find_children("*Col*", "StaticBody3D", true, false).map(func(body): return String(body.name))
-		print("SOLIDS ", solids)
+		print("SOLIDS ", solids, " DRAWN ", drawn.map(func(row): return row[0]))
 	graph = Activities.shared_graph("res://assets/park/%s/graph.bin" % park.DEFS[0]["map"])
 	var trials := []
 	for i in mini(only.size() if only else count, POOL):
@@ -195,7 +199,7 @@ func _sample(player: PlayerBall) -> Dictionary:
 		player.drive_basis = Basis.looking_at(held)
 	var net = CatchNet.made_for(terrain.map(), tuning.f("gravity"), terrain.heights, tuning.f("cruise"))
 	next += 1
-	return {"player": player, "net": net, "way": way, "ticks": 0, "throws": 0, "rolled": 0, "still": 0, "turns": turns,
+	return {"player": player, "net": net, "way": way, "ticks": 0, "throws": 0, "rolled": 0, "still": 0, "through": [], "turns": turns,
 		"start": [hz, next, start.x, start.z, speed, rad_to_deg(angle), fall],
 		"held": rad_to_deg(way.signed_angle_to(held, Vector3.UP)) if held != Vector3.ZERO else null}
 
@@ -210,6 +214,27 @@ func _edge(from: Vector3, way: Vector3) -> Vector3:
 			break
 		at = Vector3(next_at.x, ground, next_at.z)
 	return at + Vector3.UP * Tuning.RADIUS * 1.5 + way * EDGE_STEP_M
+
+
+func _find_drawn() -> void:
+	for pattern: String in ["hd_weaver_house_?", "hd_walk_*"]:
+		for piece: Node in terrain.geometry_root(1).find_children(pattern, "Node3D", true, false):
+			if "_LOD" in piece.name or not piece.find_children("*Col*", "StaticBody3D", true, false).is_empty():
+				continue
+			for view: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false) + ([piece] if piece is MeshInstance3D else []):
+				drawn.append([String(piece.name), view.mesh.generate_triangle_mesh(), view.global_transform.affine_inverse()])
+
+
+# Tells once for each ball and piece that the ball's middle went through it.
+func _watch_drawn(trial: Dictionary, p: Vector3) -> void:
+	var before: Vector3 = trial.get("before", p)
+	trial.before = p
+	for row in drawn:
+		if row[0] in trial.through or row[1] == null:
+			continue
+		if not row[1].intersect_segment(row[2] * before, row[2] * p).is_empty():
+			trial.through.append(row[0])
+			print("THROUGH ", JSON.stringify([trial.start[1], row[0], p.x, p.y, p.z]))
 
 
 # A gutter under each long side of the first deck, deep enough to hold any ball that rolls over.
@@ -295,6 +320,8 @@ func _done(trial: Dictionary) -> bool:
 	if push != Vector3.ZERO:
 		player.add_external_accel(push)
 	trial.ticks += 1
+	if sides:
+		_watch_drawn(trial, p)
 	trial.still = trial.still + 1 if sides and v.length() < STILL_MPS else 0
 	trial.rolled = trial.rolled + 1 if player.state.on_floor() and terrain.height(p.x, p.z) > terrain.map().sky_below() else 0
 	if trial.turns != null and trial.ticks % (hz * TURNS_S) == 0:
