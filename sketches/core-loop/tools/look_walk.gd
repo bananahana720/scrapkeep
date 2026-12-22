@@ -236,7 +236,7 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			script.source_code = FileAccess.get_file_as_string(order[1])
 			if script.source_code.is_empty() or script.reload() != OK:
 				return "failed: run %s" % order[1]
-			return str(script.call("run", game, terrain, order.slice(2)))
+			return str(await script.call("run", game, terrain, order.slice(2)))
 		"what":
 			var key := ""
 			if order.size() > 3:
