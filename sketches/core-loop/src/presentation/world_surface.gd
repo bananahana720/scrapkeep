@@ -46,6 +46,46 @@ static func rock_material(id: String) -> ShaderMaterial:
 	return rock
 
 
+static func dress(root: Node, park_id := "park_dam") -> int:
+	if root == null:
+		return 0
+	var stand_path := String(PARKS.get(park_id, {}).get("rock_shader", "res://assets/park/spillway_wall.gdshader"))
+	var stand_mat := ShaderMaterial.new()
+	stand_mat.shader = load(stand_path)
+	var loose_mat := ShaderMaterial.new()
+	loose_mat.shader = load("res://assets/shaders/world_rock_loose.gdshader")
+	var wood_mat: StandardMaterial3D = null
+	var wood_path := "res://assets/textures/rubble/w1_drift_wood_albedo.jpg"
+	var bound := 0
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_surface_override_material(s)
+			if mat == null:
+				mat = mi.mesh.surface_get_material(s)
+			if mat == null:
+				continue
+			var slot := String(mat.resource_name)
+			if slot == "world_rock":
+				mi.set_surface_override_material(s, stand_mat)
+				bound += 1
+			elif slot == "world_rock_loose":
+				mi.set_surface_override_material(s, loose_mat)
+				bound += 1
+			elif slot == "w1_drift_wood" and ResourceLoader.exists(wood_path):
+				if wood_mat == null:
+					wood_mat = StandardMaterial3D.new()
+					wood_mat.resource_name = "w1_drift_wood"
+					wood_mat.albedo_texture = load(wood_path) as Texture2D
+					wood_mat.roughness = 0.90
+					wood_mat.metallic = 0.0
+				mi.set_surface_override_material(s, wood_mat)
+				bound += 1
+	return bound
+
+
 func load_park(id: String, rows: Array) -> void:
 	_row = PARKS.get(id, {})
 	if _row.is_empty() or not ResourceLoader.exists(STACK % [_row.stack, "ah"]):
