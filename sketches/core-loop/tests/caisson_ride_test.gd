@@ -43,6 +43,7 @@ func _run() -> void:
 		tube.build()
 	for tube in tubes:
 		await _ride(tube)
+		await _slip(tube)
 	quit(t.verdict())
 
 
@@ -124,4 +125,33 @@ func _ride(tube: WaterTube) -> void:
 		print("RIDE ", tube.name, " ", JSON.stringify(r))
 	t.check("clears " + tube.name, rides.all(func(r): return r.over and r.out > 0.0))
 	t.check("most flights intercept the tender", rides.filter(func(r): return r.near <= Fight.TOUCH).size() >= 13)
+	await physics_frame
+
+
+# Reproduce a slow entry that falls away from the outside wall in the elbow.
+func _slip(tube: WaterTube) -> void:
+	var way := tube.course
+	var ride := _start(way, 0.0, 14.0, 5046.25)
+	var ball: Player = ride.ball
+	var station := way.straight + way.bend_r * PI / 2.0
+	var prev := way.frame(station).origin
+	var falling := Vector3.DOWN * 12.0
+	t.check("a slipping ball gets only lift", tube.push(prev, falling).normalized() == Vector3.UP)
+	ball.reset_to(prev, falling)
+	var over := -1.0
+	var out := -1.0
+	var hz := Engine.physics_ticks_per_second
+	for i in 14 * hz:
+		await physics_frame
+		var p := ball.shown_position()
+		ball.add_external_accel(tube.push(p, ball.state.velocity))
+		if over < 0.0 and way.locate(p).x >= way.total - way.return_m:
+			over = float(i) / hz
+		if way.leaves(prev, p):
+			out = float(i) / hz
+			break
+		prev = p
+	t.check("recovers from a fall inside " + tube.name + " within ten seconds", over > 0.0 and over < 10.0, str(over))
+	t.check("rides the upper return hands off", out > over, str(out))
+	ball.queue_free()
 	await physics_frame

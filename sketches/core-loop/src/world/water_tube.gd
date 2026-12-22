@@ -39,6 +39,8 @@ const APRON_SINK := 0.3
 const PUSH := 16.0
 const PUSH_UNTIL := 0.5
 const PUSH_REACH := 1.6
+const RISER_SLOPE := 0.72
+const RISER_DRAG := 4.0
 const LENS_INSET := 0.7
 const LENS_CALM := 0.4
 const SIDE_COUNTS := 0.35
@@ -421,16 +423,22 @@ func leaves(from: Vector3, to: Vector3) -> bool:
 	return course.leaves(from, to)
 
 
-# What the water adds to a ball that rests or creeps on it. It never slows a ball, and a ball
-# that climbs against the water only feels the wall.
+# Running water carries a resting ball along the wall. Only the upright leg
+# of a return tube also lifts a ball that has fallen away from the wall.
 func push(ball: Vector3, velocity: Vector3) -> Vector3:
 	if not course.contains(ball):
 		return Vector3.ZERO
 	var at := course.locate(ball)
+	var way := course.frame(at.x).basis.z
+	# The upright leg of a return tube is full of rising water. A roll that
+	# loses wall contact here would otherwise drop to the bottom on every lap.
+	# Buoyancy is vertical, leaves the cross-bore line alone and ends before the lip.
+	if course.return_m > 0.0 and way.y > RISER_SLOPE:
+		var rise := maxf(0.0, course.water * PUSH_UNTIL - velocity.y)
+		return Vector3.UP * minf(rise * RISER_DRAG, PUSH * 4.0)
 	var size := course.half(at.x)
 	if (1.0 - Vector2(at.y / size.x, at.z / size.y).length()) * minf(size.x, size.y) > PUSH_REACH:
 		return Vector3.ZERO
-	var way := course.frame(at.x).basis.z
 	var along := velocity.dot(way)
 	var want := course.water * PUSH_UNTIL
 	return way * PUSH * (1.0 - maxf(along, 0.0) / want) if along > -1.0 and along < want else Vector3.ZERO
