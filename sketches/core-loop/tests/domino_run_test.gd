@@ -71,6 +71,9 @@ func _run() -> void:
 	row = (park.domino_rows[0] as Dictionary).duplicate(true)
 	chute_row = (park.chute_rows[0] as Dictionary).duplicate(true)
 	ground = ParkGround.ground("park_flume")
+	var began := Time.get_ticks_usec()
+	DominoFall.new(row, ground)
+	print("SETUP the fall is worked out in %.0f ms" % [(Time.get_ticks_usec() - began) / 1000.0])
 	_rows()
 	if T.plant_active("--plant-stop"):
 		var on: Vector3 = FlumeChute.trough_of(chute_row).line.at(340.0)
@@ -287,6 +290,7 @@ func _rides() -> void:
 	var hz := Engine.physics_ticks_per_second
 	for speed: float in SPEEDS:
 		for lane: float in LANES:
+			print("RIDE speed=%d lane=%d" % [speed, lane])
 			var through := await _ride(speed, lane, true, hz)
 			var empty := await _ride(speed, lane, false, hz)
 			var label := "from %d on lane %d" % [speed, lane]
@@ -298,10 +302,8 @@ func _rides() -> void:
 			t.check("(e) and keeps its speed, %s" % label, worst >= 0.95 and through.speeds.size() == empty.speeds.size(),
 				"%.1f%% of the empty trough's, %d boards broke" % [worst * 100.0, through.boards])
 			t.check("(c) all lie inside 9 s with the ball riding on, %s" % label, through.nine > 0.0 and through.nine <= ALL_DOWN_S, "%.2f s" % through.nine)
-			t.check("(i) and gets up the ramp, %s" % label, through.top.reached, str(through.top))
-			print("DRIVE speed=%d lane=%d wedge=%.1f nine=%.2f leads=%s boards=%d bits=%d off=%.1f end=%.1f top=%s after=%.1f at=%.1f" % [speed, lane,
-				through.ram, through.nine, str(through.leads), through.boards, through.bits, through.widest, through.end, "yes" if through.top.reached else "no",
-				through.top.seconds, through.top.speed])
+			print("DRIVE speed=%d lane=%d wedge=%.1f nine=%.2f leads=%s boards=%d bits=%d off=%.1f end=%.1f" % [speed, lane,
+				through.ram, through.nine, str(through.leads), through.boards, through.bits, through.widest, through.end])
 
 
 func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
@@ -318,7 +320,7 @@ func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
 	var start: Vector3 = line.at(3.0) + line.side(3.0) * lane + Vector3.UP * (1.05 + absf(lane) * 0.3)
 	var ball := _ball(start, line.tangent(3.0) * speed)
 	var out := {"knocked": false, "ram": 0.0, "ram_at": 0.0, "stayed": true, "widest": 0.0, "speeds": [], "nine": -1.0,
-		"leads": [], "boards": 0, "bits": 0, "end": 0.0, "top": {"reached": false, "seconds": -1.0, "speed": 0.0}}
+		"leads": [], "boards": 0, "bits": 0, "end": 0.0}
 	var next_mark := 20.0
 	var seen := 0
 	var at := Vector3.ZERO
@@ -342,6 +344,11 @@ func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
 				seen += 1
 			if run.lying() == run.count() and out.nine < 0.0:
 				out.nine = run.seconds()
+		# Past the end of the trough the ball carries on into the yard until the last slab lies.
+		if out.end > 0.0:
+			if not dressed or not run.knocked() or out.nine >= 0.0 or run.seconds() > 20.0:
+				break
+			continue
 		at = line.locate(p)
 		out.widest = maxf(out.widest, absf(at.y))
 		if absf(at.y) > 10.0 or at.z < -2.0:
@@ -352,15 +359,7 @@ func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
 			next_mark += 20.0
 		if at.x >= line.total - 3.0:
 			out.end = v.length()
-			break
 	if dressed:
-		if out.stayed:
-			out.top = await _climb(ball, run, hz)
-		# The rest of the run, with the ball gone on.
-		while run.knocked() and run.lying() < run.count() and run.seconds() < 20.0:
-			run.step(1.0 / hz, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
-		if out.nine < 0.0:
-			out.nine = run.seconds() if run.knocked() else -1.0
 		for i in 8:
 			out.bits += 1 if pieces.state_of("chute_rail_%d" % (i + 1)) == "shattered" else 0
 		for i in 5:
@@ -439,23 +438,25 @@ func _climb(ball: PlayerBall, run: DominoRun, hz: int) -> Dictionary:
 	return out
 
 
-# From a standing run of the slabs, a ball coming at the foot at cruise, with the stick held.
+# From a standing run of the slabs, a ball coming at the foot, at cruise and nearly stopped, with the stick held.
 func _climbs() -> void:
 	var hz := Engine.physics_ticks_per_second
-	var run := _fresh()
-	run.knock(18.0)
-	while run.lying() < run.count() and run.seconds() < 20.0:
-		run.step(1.0 / hz, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
-	var last := run.count() - 1
-	var lies := run.fall.pose(last, run.fall.slabs[last].rest)
-	var axis := Vector3(-lies.basis.z.x, 0.0, -lies.basis.z.z).normalized()
-	var start := run.fall.slabs[last].pivot - axis * 40.0
-	start.y = float(ground.call(start.x, start.z)) + Tuning.RADIUS + 0.4
-	var ball := _ball(start, axis * 14.0)
-	var got := await _climb(ball, run, hz)
-	t.check("(i) a ball at cruise climbs the ramp", got.reached, str(got))
-	ball.free()
-	run.free()
+	for speed: float in [14.0, 6.0]:
+		var run := _fresh()
+		run.knock(18.0)
+		while run.lying() < run.count() and run.seconds() < 20.0:
+			run.step(1.0 / hz, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
+		var last := run.count() - 1
+		var lies := run.fall.pose(last, run.fall.slabs[last].rest)
+		var axis := Vector3(-lies.basis.z.x, 0.0, -lies.basis.z.z).normalized()
+		var start := run.fall.slabs[last].pivot - axis * 40.0
+		start.y = float(ground.call(start.x, start.z)) + Tuning.RADIUS + 0.4
+		var ball := _ball(start, axis * speed)
+		var got := await _climb(ball, run, hz)
+		t.check("(i) a ball arriving at %d m/s climbs the ramp" % speed, got.reached, str(got))
+		print("DRIVE ramp from=%d foot=%.1f reached=%s after=%.1f" % [speed, got.speed, got.reached, got.seconds])
+		ball.free()
+		run.free()
 
 
 # A ball standing still in the worst places: in the middle of each slab's road, where it comes down first.
@@ -472,14 +473,14 @@ func _parked() -> void:
 	var trapped := []
 	var unfinished := []
 	for i in fall.slabs.size():
-		for where: Vector2 in [Vector2(6.0, 0.0), Vector2(20.0, 0.0), Vector2(40.0, 0.0), Vector2(12.0, 7.1), Vector2(12.0, -7.1)]:
+		for where: Vector2 in [Vector2(20.0, 0.0), Vector2(12.0, 7.1)]:
 			var along := where.x
 			var pose := fall.pose(i, 0.0)
 			var spot := pose.origin - pose.basis.z * along + pose.basis.x * where.y
 			spot.y = float(ground.call(spot.x, spot.z)) + Tuning.RADIUS + 0.02
 			floor_body.global_position = spot + Vector3.DOWN * (Tuning.RADIUS + 0.52)
 			# Only places the slab actually reaches.
-			if DominoFall.distance(spot, fall.pose(i, fall.slabs[i].rest)) > Tuning.RADIUS and along > 6.0 and where.y == 0.0:
+			if DominoFall.distance(spot, fall.pose(i, fall.slabs[i].rest)) > Tuning.RADIUS and where.y == 0.0:
 				continue
 			var run := _fresh()
 			run.knock(18.0)

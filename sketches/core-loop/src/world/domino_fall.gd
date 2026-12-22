@@ -13,10 +13,11 @@ const THICK_M := 4.0
 const CURVE := 3.0
 const EMBED_M := 0.3
 const SCAN_DEG := 0.25
+const SCAN_COARSE_DEG := 2.0
 const SCAN_END_DEG := 110.0
 # A slab is clear of the ground over its first metres, which the pivot itself holds.
 const FOOT_M := 6.0
-const SAMPLE_M := 1.0
+const SAMPLE_M := 2.0
 
 
 class Slab extends RefCounted:
@@ -129,24 +130,36 @@ static func distance(at: Vector3, pose_of: Transform3D) -> float:
 
 # The first angle at which this slab's face meets the next one, standing at `other_angle`.
 func _contact(s: Slab, next: Slab, other_angle: float) -> float:
-	var a := 0.0
 	var other := Transform3D(Basis(Vector3.UP, next.yaw) * Basis(Vector3.RIGHT, -other_angle), next.pivot)
-	while a < deg_to_rad(SCAN_END_DEG):
-		if _meets(s, a, other):
-			return a
-		a += deg_to_rad(SCAN_DEG)
-	return deg_to_rad(SCAN_END_DEG)
+	return _last_clear(0.0, func(a: float) -> bool: return _meets(s, a, other)) + deg_to_rad(SCAN_DEG)
 
 
 # The furthest this slab can tip before its face would pass into the next one where that one lies.
 func _lean_on(s: Slab, next: Slab) -> float:
 	var other := Transform3D(Basis(Vector3.UP, next.yaw) * Basis(Vector3.RIGHT, -next.rest), next.pivot + Vector3.DOWN * next.sink)
-	var a := s.hit
-	while a < deg_to_rad(SCAN_END_DEG):
-		if _meets(s, a + deg_to_rad(SCAN_DEG), other):
+	return _last_clear(s.hit, func(a: float) -> bool: return _meets(s, a, other))
+
+
+func _grounded(s: Slab, ground: Callable) -> float:
+	return _last_clear(s.hit, func(a: float) -> bool: return _buried(s, a, ground))
+
+
+# The last angle from `from` on before `stops` holds, found in coarse steps and then halved to SCAN_DEG.
+static func _last_clear(from: float, stops: Callable) -> float:
+	var end := deg_to_rad(SCAN_END_DEG)
+	var a := from
+	while a < end:
+		var b := minf(a + deg_to_rad(SCAN_COARSE_DEG), end)
+		if stops.call(b):
+			while b - a > deg_to_rad(SCAN_DEG):
+				var mid := (a + b) * 0.5
+				if stops.call(mid):
+					b = mid
+				else:
+					a = mid
 			return a
-		a += deg_to_rad(SCAN_DEG)
-	return a
+		a = b
+	return end
 
 
 func _meets(s: Slab, a: float, other: Transform3D) -> bool:
@@ -159,17 +172,12 @@ func _meets(s: Slab, a: float, other: Transform3D) -> bool:
 	return false
 
 
-func _grounded(s: Slab, ground: Callable) -> float:
-	var a := s.hit
-	var foot := s.pivot.y - s.sink
-	while a < deg_to_rad(SCAN_END_DEG):
-		var next := a + deg_to_rad(SCAN_DEG)
-		var basis := Basis(Vector3.UP, s.yaw) * Basis(Vector3.RIGHT, -next)
-		var d := FOOT_M
-		while d <= HEIGHT_M:
-			var p := s.pivot + basis * Vector3(0.0, d, 0.0)
-			if foot + p.y - s.pivot.y < float(ground.call(p.x, p.z)) - s.embed:
-				return a
-			d += SAMPLE_M
-		a = next
-	return a
+func _buried(s: Slab, a: float, ground: Callable) -> bool:
+	var basis := Basis(Vector3.UP, s.yaw) * Basis(Vector3.RIGHT, -a)
+	var d := FOOT_M
+	while d <= HEIGHT_M:
+		var p := s.pivot + basis * Vector3(0.0, d, 0.0)
+		if p.y - s.sink < float(ground.call(p.x, p.z)) - s.embed:
+			return true
+		d += SAMPLE_M
+	return false
