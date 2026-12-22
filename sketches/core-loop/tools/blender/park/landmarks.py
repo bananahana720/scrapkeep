@@ -55,7 +55,7 @@ SKETCH = HERE.parents[2]
 MODELS = SKETCH / "assets/models/park"
 CLASSES = json.loads((SKETCH / "assets/asset_budgets.json").read_text())["classes"]
 HERO, DETAIL = CLASSES["hero_landmark"], CLASSES["detail"]
-SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water", "strike_glass")
+SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water", "strike_glass", "world_rock")
 TAU = math.tau
 UP = (0.0, 1.0, 0.0)
 FLUSH = 0.12
@@ -1911,14 +1911,109 @@ def build_sky_island():
             "extra": {"landmark_sky_island_tip": tip_glb}}
 
 
+SPIRE_FORM = os.environ.get("SPIRE_FORM", "A").upper()
 SPIRE_PROFILE = ((-2.0, 15.0), (0.0, 15.0), (60.0, 15.0), (120.0, 25.0), (200.0, 22.0), (280.0, 16.0), (330.0, 10.0))
 SPIRE_TOP = 342.0
 SPIRE_PERCHES = ((0.0, 30.0, 45.0), (39.0, 30.0, -22.5), (-39.0, 30.0, -22.5))
 SPIRE_ARC_RISE = 9.0
 SPIRE_ARC_CLEAR = 6.0
 SPIRE_WAIST = 15.0
-STRATA_SPIRE = [("slick_red", 9.0), ("cream", 5.0), ("oxide", 12.0), ("sandstone", 7.0), ("deep_red", 8.0), ("cream", 3.5),
-                ("slick_red", 14.0), ("varnish", 2.5), ("sandstone", 6.0)]
+
+
+def _lerp_pts(pts, y):
+    if y <= pts[0][0]:
+        return pts[0][1]
+    for (y0, r0), (y1, r1) in zip(pts, pts[1:]):
+        if y <= y1:
+            t = (y - y0) / (y1 - y0)
+            s = t * t * (3 - 2 * t)
+            return r0 + (r1 - r0) * s
+    return pts[-1][1]
+
+
+def spire_point(a, y, form=None):
+    """Return (x, z) for angle a (sin -> X, cos -> Z) and height y for Form A (leaning tooth)
+    or Form B (split blade). Strictly stays r <= 15.0 below y = 60.0!"""
+    f = (form or SPIRE_FORM).upper()
+    sa, ca = math.sin(a), math.cos(a)
+    if y <= 60.0:
+        return (SPIRE_WAIST * sa, SPIRE_WAIST * ca)
+    if f == "B":
+        # Split blade: broad across X (seen from start -Z!), narrow across Z (side),
+        # tapering cleanly up to twin unequal peaks with a scorched central notch.
+        rx = _lerp_pts(((60.0, 15.0), (96.0, 27.5), (155.0, 25.0), (225.0, 20.0), (285.0, 14.5), (332.0, 9.0)), y)
+        rz = _lerp_pts(((60.0, 15.0), (95.0, 11.2), (165.0, 9.6), (245.0, 7.2), (332.0, 4.4)), y)
+        # Carve central blade notch above y = 268 on the left (-X) and y = 290 around x = 0
+        if y > 262.0:
+            notch_t = max(0.0, min(1.0, (y - 262.0) / 70.0))
+            if sa < 0.0:
+                rx *= (1.0 - 0.14 * notch_t)
+        return (rx * sa, rz * ca)
+    # Form A (default): the leaning tooth — right (+X) stays nearly straight, left (-X)
+    # grows out to 28 m around y = 115 then steps back in 3 broken shelves to an off-centre tip!
+    if sa < 0.0:
+        # Left (-X) dramatic overhang + broken cliff steps
+        r_left = _lerp_pts(((60.0, 15.0), (92.0, 26.8), (118.0, 28.0), (146.0, 27.2),
+                            (162.0, 20.8), (212.0, 19.8),
+                            (228.0, 14.2), (274.0, 13.4),
+                            (290.0, 9.4), (332.0, 6.2)), y)
+        # Blend smoothly across x = 0 seam from right straight flank to left tooth overhang
+        w = (-sa) ** 0.78
+        r_mid = _lerp_pts(((60.0, 15.0), (120.0, 16.5), (210.0, 13.5), (285.0, 9.5), (332.0, 5.2)), y)
+        r = r_mid + (r_left - r_mid) * w
+        cx_shift = _lerp_pts(((60.0, 0.0), (160.0, -2.5), (280.0, -4.5), (332.0, -4.8)), y) * abs(sa)
+        return (cx_shift + r * sa, min(15.0, r_mid * 1.02) * ca)
+    # Right (+X) stays straight & spare (zero symmetrical bulge!)
+    r_right = _lerp_pts(((60.0, 15.0), (125.0, 13.8), (205.0, 10.6), (278.0, 7.2), (332.0, 3.8)), y)
+    r_z = _lerp_pts(((60.0, 15.0), (120.0, 16.5), (210.0, 13.5), (285.0, 9.5), (332.0, 5.2)), y)
+    return (r_right * sa, r_z * ca)
+
+
+def spire_mask(x, y, z, a, inner=False, scar_angles=(), crack_dist=99.0):
+    """world_rock vertex colour mask:
+      plain granite = (0.0, 0.0, 0.0) (never white!)
+      R = turf on flat lower ledges / broken shoulder shelves
+      G = wet seepage streaks
+      B = dark varnish / lightning scorching (upper half + scars + crack walls)
+    """
+    r_turf = 0.0
+    g_wet = 0.0
+    b_scorch = 0.0
+    h_noise = sky.rnd(round(x * 0.22), round(y * 0.16), round(z * 0.22))
+    # Upper-half dark lightning scorch rising strongly from y = 145 -> 342 (pale fresh-break patches stay B=0!)
+    if y > 135.0:
+        st = max(0.0, min(1.0, (y - 135.0) / 140.0))
+        fresh_break = 1.0 if (h_noise > 0.78 and y < 275.0) else 0.0
+        b_scorch = max(b_scorch, st * (0.86 + 0.14 * math.sin(a * 4.0 + y * 0.08)) * (1.0 - fresh_break * 0.85))
+    # Broken shoulder flat ledges (Form A left shelves) catch slight turf (R)
+    if SPIRE_FORM == "A" and x < -10.0 and ((148.0 < y < 164.0) or (214.0 < y < 230.0) or (276.0 < y < 292.0)):
+        r_turf = 0.55
+    if y < 14.0 and h_noise > 0.45:
+        r_turf = max(r_turf, 0.40 * (1.0 - max(0.0, y) / 14.0))
+    # Subtle vertical rain/seepage wet streaks (G)
+    if 0.22 < (math.sin(a * 5.0 + 0.8) * 0.5 + 0.5) < 0.30 and y < 190.0:
+        g_wet = 0.32
+    # Branching black lightning scars down from tip past conductor
+    for sa in scar_angles:
+        if 42.0 < y < 336.0:
+            da = abs(((a - sa) + math.pi) % TAU - math.pi)
+            branch = 0.06 * math.sin(y * 0.19 + sa * 3.0) + 0.04 * math.cos(y * 0.43)
+            if abs(da - abs(branch)) < 0.095:
+                b_scorch = max(b_scorch, 0.96)
+            elif abs(da - abs(branch)) < 0.17:
+                b_scorch = max(b_scorch, 0.58)
+    # Torn inner fracture wall: scorched dark varnish with fulgurite trunk (B = 0.95)
+    if inner:
+        trunk_z = 2.8 * math.sin(y * 0.031 + 0.5) + 1.4 * math.cos(y * 0.089)
+        dz = abs(z - trunk_z)
+        b_scorch = max(b_scorch, 0.96 if dz < 1.3 else (0.72 if dz < 2.6 else 0.34))
+        b_wave = abs(((z - trunk_z) - (y % 42.0 - 21.0) * 0.45))
+        if b_wave < 0.95 and (int(y / 21.0) % 2 == 0):
+            b_scorch = 0.98
+    # Dark soot along outer crack lip
+    if not inner and crack_dist < 1.3:
+        b_scorch = max(b_scorch, (1.0 - crack_dist / 1.3) * 0.85)
+    return (min(1.0, r_turf), min(1.0, g_wet), min(1.0, b_scorch))
 
 
 def spire_r(y):
@@ -2013,126 +2108,150 @@ def _spire_granite_col(x, y, z, a, inner=False, scar_angles=(), crack_dist=99.0)
     return c
 
 
+def _spire_surface(a, y, flutes=True):
+    px, pz = spire_point(a, y)
+    if not flutes or y < 38.0:
+        return (px, pz)
+    f = 1.0 - spire_flute(a, y)
+    return (px * f, pz * f)
+
+
 def _spire_half_shell(gr, side_sign, ys, sides_half, scar_angles):
     """Build one watertight vertical half (x <= 0 for side_sign=-1, x >= 0 for side_sign=+1)
-    with fluted pale granite outside and ragged torn fracture wall inside x = 0."""
-    # Angles span [0 .. pi] for right (+1) and [-pi .. 0] for left (-1), so sin(a) matches side_sign.
+    using spire_point (Form A leaning tooth or Form B split blade) and world_rock RGB mask."""
     a_vals = [(side_sign * math.pi * i / sides_half) for i in range(sides_half + 1)]
     outer_rings = []
     inner_col_rings = []
     for y in ys:
+        # Form B: split blade left half stops short (broken peak at y=302) for unequal twin peaks!
+        y_eff = min(y, 296.0) if (SPIRE_FORM == "B" and side_sign < 0.0) else y
         oring = []
         iring = []
-        r_base = spire_r(y)
         for i, a in enumerate(a_vals):
             edge_lock = (i == 0 or i == sides_half)
-            flute = 0.0 if edge_lock else spire_flute(a, y)
-            # Subtle chipped stone notch beside upper lightning scars
-            chip = 0.0
-            if not edge_lock and y > 130.0:
+            px, pz = _spire_surface(a, y_eff, flutes=not edge_lock)
+            if edge_lock:
+                px = 0.0
+            elif y_eff > 130.0:
+                chip = 0.0
                 for sa in scar_angles:
                     da = abs(((a - sa) + math.pi) % TAU - math.pi)
                     if da < 0.22:
-                        chip = 0.06 * (1.0 - da / 0.22) * (0.6 + 0.4 * math.sin(y * 0.17))
-            r = r_base * (1.0 - flute - chip)
-            # Keep seam vertices straight on x = 0 so the closed halves meet tightly!
-            px = 0.0 if edge_lock else r * math.sin(a)
-            pz = r * math.cos(a)
-            oring.append((px, y, pz))
-        # Inner split column connecting z = +r_base (i=sides_half for +1) back to z = -r_base
+                        chip = 0.06 * (1.0 - da / 0.22) * (0.6 + 0.4 * math.sin(y_eff * 0.17))
+                px *= (1.0 - chip)
+                pz *= (1.0 - chip)
+            # Form B central notch drops seam verts at x=0 deep between the two peaks
+            py = y_eff
+            if SPIRE_FORM == "B" and edge_lock and y_eff > 268.0:
+                py = 268.0 + (y_eff - 268.0) * 0.35
+            oring.append((px, py, pz))
         n_in = 4
         z_hi = oring[-1][2]
         z_lo = oring[0][2]
+        y_seam = oring[0][1]
         for j in range(1, n_in):
             t = j / float(n_in)
             pz = z_hi + (z_lo - z_hi) * t
-            # Ragged inward fracture depth up to 0.6 m (tapered to 0 at y = 38 / 330 edges)
-            jag = 0.12 + 0.46 * (0.5 + 0.5 * math.sin(y * 0.29 + pz * 0.37 + side_sign))
-            px = side_sign * jag
-            iring.append((px, y, pz))
+            jag = 0.12 + 0.46 * (0.5 + 0.5 * math.sin(y_seam * 0.29 + pz * 0.37 + side_sign))
+            iring.append((side_sign * jag, y_seam, pz))
         outer_rings.append(oring)
         inner_col_rings.append(iring)
 
-    # Outer curved granite faces
     for k in range(len(ys) - 1):
-        ym = 0.5 * (ys[k] + ys[k + 1])
         for i in range(sides_half):
             am = 0.5 * (a_vals[i] + a_vals[i + 1])
             p0, p1 = outer_rings[k][i], outer_rings[k][i + 1]
             p2, p3 = outer_rings[k + 1][i + 1], outer_rings[k + 1][i]
             cx = 0.25 * (p0[0] + p1[0] + p2[0] + p3[0])
+            cy = 0.25 * (p0[1] + p1[1] + p2[1] + p3[1])
             cz = 0.25 * (p0[2] + p1[2] + p2[2] + p3[2])
-            c = _spire_granite_col(cx, ym, cz, am, inner=False, scar_angles=scar_angles, crack_dist=abs(cx))
-            gr.poly([p0, p1, p2, p3], c, inside=(side_sign * 2.0, ym, 0.0))
+            c = spire_mask(cx, cy, cz, am, inner=False, scar_angles=scar_angles, crack_dist=abs(cx))
+            gr.poly([p0, p1, p2, p3], c, inside=(side_sign * 2.0, cy, 0.0))
 
-    # Torn inner fracture wall closing plane x ≈ 0
     for k in range(len(ys) - 1):
-        ym = 0.5 * (ys[k] + ys[k + 1])
         r0_seam = [outer_rings[k][-1]] + inner_col_rings[k] + [outer_rings[k][0]]
         r1_seam = [outer_rings[k + 1][-1]] + inner_col_rings[k + 1] + [outer_rings[k + 1][0]]
         for j in range(len(r0_seam) - 1):
             p0, p1 = r0_seam[j], r0_seam[j + 1]
             p2, p3 = r1_seam[j + 1], r1_seam[j]
+            cy = 0.25 * (p0[1] + p1[1] + p2[1] + p3[1])
             cz = 0.25 * (p0[2] + p1[2] + p2[2] + p3[2])
-            c = _spire_granite_col(0.0, ym, cz, 0.0, inner=True)
-            gr.poly([p0, p1, p2, p3], c, inside=(side_sign * 4.0, ym, cz))
+            c = spire_mask(0.0, cy, cz, 0.0, inner=True)
+            gr.poly([p0, p1, p2, p3], c, inside=(side_sign * 4.0, cy, cz))
 
-    # Half top cap up to SPIRE_TOP (342 m) — dark scorched granite
-    top_y = ys[-1]
-    cap_col = (0.17, 0.16, 0.16)
-    lip_pts = [(0.0 if (i == 0 or i == sides_half) else 11.4 * math.sin(a), top_y + 4.0, 11.4 * math.cos(a))
-               for i, a in enumerate(a_vals)]
-    crn_pts = [(0.0 if (i == 0 or i == sides_half) else 7.0 * math.sin(a), SPIRE_TOP, 7.0 * math.cos(a))
-               for i, a in enumerate(a_vals)]
+    # Peak cap (heavily scorched blue=0.96 mask!)
+    cap_mask = (0.0, 0.0, 0.96)
+    if SPIRE_FORM == "B":
+        peak_y = 304.0 if side_sign < 0.0 else SPIRE_TOP
+        peak_x = side_sign * 6.8
+        crn_pts = [(0.0 if (i == 0 or i == sides_half) else (peak_x + 2.6 * math.sin(a)),
+                    peak_y - (26.0 if (i == 0 or i == sides_half) else 0.0),
+                    2.6 * math.cos(a))
+                   for i, a in enumerate(a_vals)]
+    else:
+        peak_y = SPIRE_TOP
+        crn_pts = [(0.0 if (i == 0 or i == sides_half) else (-4.8 + 2.8 * math.sin(a)),
+                    peak_y,
+                    3.2 * math.cos(a))
+                   for i, a in enumerate(a_vals)]
     for i in range(sides_half):
-        gr.poly([outer_rings[-1][i], outer_rings[-1][i + 1], lip_pts[i + 1], lip_pts[i]], cap_col, inside=(side_sign * 2.0, top_y + 2.0, 0.0))
-        gr.poly([lip_pts[i], lip_pts[i + 1], crn_pts[i + 1], crn_pts[i]], cap_col, inside=(side_sign * 2.0, top_y + 8.0, 0.0))
-    # Close inner top cap seam & crown flat lid
-    gr.poly([outer_rings[-1][-1], outer_rings[-1][0], lip_pts[0], lip_pts[-1]], (0.12, 0.11, 0.12), inside=(side_sign * 3.0, top_y + 2.0, 0.0))
-    gr.poly([lip_pts[-1], lip_pts[0], crn_pts[0], crn_pts[-1]], (0.12, 0.11, 0.12), inside=(side_sign * 3.0, top_y + 8.0, 0.0))
-    gr.poly(crn_pts, (0.14, 0.13, 0.14), up=UP)
+        gr.poly([outer_rings[-1][i], outer_rings[-1][i + 1], crn_pts[i + 1], crn_pts[i]], cap_mask,
+                inside=(side_sign * 2.0, peak_y - 4.0, 0.0))
+    gr.poly([outer_rings[-1][-1], outer_rings[-1][0], crn_pts[0], crn_pts[-1]], cap_mask,
+            inside=(side_sign * 3.0, peak_y - 4.0, 0.0))
+    gr.poly(crn_pts, cap_mask, up=UP)
     # Close bottom flat cap at y = 38.0 so tilted halves look solid from below!
-    gr.poly(list(reversed(outer_rings[0])), (0.42, 0.41, 0.40), up=(0.0, -1.0, 0.0))
+    gr.poly(list(reversed(outer_rings[0])), (0.0, 0.0, 0.25), up=(0.0, -1.0, 0.0))
 
 
-def _spire_broken_band(hw, y, r, side_sign, wedges=True):
-    """Broken forged iron compression band wrapping one half, ending cleanly short of x = 0."""
-    iron_col = lerp(col("iron"), col("cream"), 0.24)
-    iron_hi = lerp(col("iron"), col("cream"), 0.36)
+def _spire_broken_band(hw, y, side_sign, wedges=True):
+    """Broken forged iron compression band conforming tightly to spire_point(a, y)."""
+    iron_col = lerp(col("iron"), col("cream"), 0.26)
+    iron_hi = lerp(col("iron"), col("cream"), 0.38)
+    timber_w = lerp(col("timber_lt"), col("cream"), 0.20)
+    n = 12
     a0 = side_sign * 0.05
     a1 = side_sign * (math.pi - 0.05)
     lo_a, hi_a = min(a0, a1), max(a0, a1)
-    annulus(hw, (0.0, 0.0), r - 0.45, r + 0.36, y - 0.38, y + 0.38, 12, lambda i: iron_col if i % 3 else iron_hi,
-            arc=(lo_a, hi_a), sides=True)
-    if wedges:
-        timber_w = lerp(col("timber_lt"), col("cream"), 0.18)
-        for k in (1, 4, 7, 10):
-            ang = lo_a + (hi_a - lo_a) * (k / 11.0)
-            wx, wz = (r + 0.06) * math.sin(ang), (r + 0.06) * math.cos(ang)
-            box(hw, (wx - 0.26, y - 0.56, wz - 0.26), (wx + 0.26, y + 0.62, wz + 0.26), timber_w)
+    pts_in = []
+    pts_out = []
+    for k in range(n + 1):
+        ang = lo_a + (hi_a - lo_a) * (k / float(n))
+        px, pz = _spire_surface(ang, y, flutes=True)
+        d = max(0.1, math.hypot(px, pz))
+        ux, uz = px / d, pz / d
+        pts_in.append((px - ux * 0.45, pz - uz * 0.45))
+        pts_out.append((px + ux * 0.36, pz + uz * 0.36))
+    for k in range(n):
+        c = iron_col if k % 3 else iron_hi
+        ix0, iz0 = pts_in[k]
+        ix1, iz1 = pts_in[k + 1]
+        ox0, oz0 = pts_out[k]
+        ox1, oz1 = pts_out[k + 1]
+        y0, y1 = y - 0.38, y + 0.38
+        hw.poly([(ox0, y0, oz0), (ox1, y0, oz1), (ox1, y1, oz1), (ox0, y1, oz0)], c, inside=(0.0, y, 0.0))
+        hw.poly([(ix0, y1, iz0), (ix1, y1, iz1), (ox1, y1, oz1), (ox0, y1, oz0)], c, up=UP)
+        hw.poly([(ox0, y0, oz0), (ox1, y0, oz1), (ix1, y0, iz1), (ix0, y0, iz0)], c, up=(0.0, -1.0, 0.0))
+        if wedges and k in (1, 4, 7, 10):
+            wx, wz = 0.5 * (ox0 + ox1), 0.5 * (oz0 + oz1)
+            box(hw, (wx - 0.24, y - 0.56, wz - 0.24), (wx + 0.24, y + 0.62, wz + 0.24), timber_w)
 
 
 def _spire_foot_and_hardware(foot_gr):
-    """1-draw natural granite foot (y = -2..38 m) with talus boulders <= 16.8 m and
-    lower iron band/ladder/conductor marks painted directly in vertex colour."""
-    sides = 24
+    """1-draw natural granite foot (y = -2..38 m) in world_rock RGB mask (plain granite = 0,0,0),
+    flared organically to <= 16.9 m with talus boulders <= 16.9 m and aligned narrow blue-soot marks."""
+    sides = 32
     ys = [-2.0, 0.0, 4.0, 8.0, 14.0, 20.0, 26.0, 32.0, 38.0]
     rings = []
     for y in ys:
-        flare = 1.65 * max(0.0, 1.0 - (y + 2.0) / 14.0) ** 1.6
         ring = []
         for i in range(sides):
             a = TAU * i / sides
             fl = 0.04 * (0.5 + 0.5 * math.sin(7 * a + 0.05 * y))
-            r = min(SPIRE_WAIST + flare * 0.0, SPIRE_WAIST * (1.0 - fl))
-            if y < 6.0:
-                # Subtle root shoulder up to 16.4 m right at ground datum, well inside 17.0 m clearance!
-                r = min(16.4, SPIRE_WAIST * (1.0 - fl) + 1.45 * max(0.0, 1.0 - max(0.0, y) / 6.0))
+            root_flare = 1.9 * max(0.0, 1.0 - max(0.0, y) / 14.0) ** 1.5
+            r = min(16.9, SPIRE_WAIST * (1.0 - fl) + root_flare)
             ring.append((r * math.sin(a), y, r * math.cos(a)))
         rings.append(ring)
-    iron_vc = (0.28, 0.26, 0.25)
-    copper_vc = (0.72, 0.48, 0.28)
-    timber_vc = (0.48, 0.36, 0.25)
     cond_a = math.pi - 0.52   # right half (-Z visible)
     ladd_a = -math.pi + 0.58  # left half (-Z visible)
     for k in range(len(ys) - 1):
@@ -2143,36 +2262,64 @@ def _spire_foot_and_hardware(foot_gr):
             am = TAU * (i + 0.5) / sides
             p0, p1, p2, p3 = rings[k][i], rings[k][m], rings[k + 1][m], rings[k + 1][i]
             cx = 0.25 * (p0[0] + p1[0] + p2[0] + p3[0])
-            c = _spire_granite_col(cx, ym, 0.25 * (p0[2] + p1[2] + p2[2] + p3[2]), am, inner=False, crack_dist=abs(cx))
+            c = spire_mask(cx, ym, 0.25 * (p0[2] + p1[2] + p2[2] + p3[2]), am, inner=False, crack_dist=abs(cx))
             if is_band:
-                c = iron_vc
-            elif abs(((am - cond_a) + math.pi) % TAU - math.pi) < 0.08:
-                c = copper_vc
-            elif abs(((am - ladd_a) + math.pi) % TAU - math.pi) < 0.09:
-                c = timber_vc
+                c = (0.0, 0.0, 0.86)
+            elif abs(((am - cond_a) + math.pi) % TAU - math.pi) < 0.055:
+                c = (0.0, 0.0, 0.72)
+            elif abs(((am - ladd_a) + math.pi) % TAU - math.pi) < 0.055:
+                c = (0.0, 0.0, 0.70)
             foot_gr.poly([p0, p1, p2, p3], c, inside=(0.0, ym, 0.0))
-    foot_gr.poly(rings[-1], (0.46, 0.45, 0.44), up=UP)
-    # Fallen natural angular granite talus blocks around the foot (ALL strictly <= 16.8 m radius!).
-    for k in range(14):
-        a = TAU * (k + 0.35 * sky.rnd(k, 91)) / 14.0
-        # Keep natural gap clear right at x = 0 crack seams (-Z and +Z)
+    foot_gr.poly(rings[-1], (0.0, 0.0, 0.25), up=UP)
+    # Natural angular root buttresses & fallen granite talus blocks (ALL strictly <= 16.9 m radius!).
+    for k in range(16):
+        a = TAU * (k + 0.30 * sky.rnd(k, 91)) / 16.0
         if abs(math.sin(a)) < 0.14:
             continue
-        r_blk = 14.6 + 1.2 * sky.rnd(k, 92)
-        sx = 0.9 + 0.9 * sky.rnd(k, 93)
-        sy = 0.8 + 1.8 * sky.rnd(k, 94)
-        sz = 0.9 + 1.0 * sky.rnd(k, 95)
-        shade_k = 0.86 + 0.16 * sky.rnd(k, 96)
-        foot_gr.chunk((r_blk * math.sin(a), sy * 0.32 - 0.3, r_blk * math.cos(a)), (sx, sy, sz),
-                      a + sky.rnd(k, 97), 810 + k, (shade_k, shade_k * 0.99, shade_k * 0.97), jitter=0.22, top=0.72)
+        r_blk = 14.5 + 1.1 * sky.rnd(k, 92)
+        sx = 0.9 + 1.1 * sky.rnd(k, 93)
+        sy = 1.2 + 2.4 * sky.rnd(k, 94)
+        sz = 0.9 + 1.1 * sky.rnd(k, 95)
+        turf_r = 0.45 if k % 3 == 0 else 0.0
+        foot_gr.chunk((r_blk * math.sin(a), sy * 0.30 - 0.35, r_blk * math.cos(a)), (sx, sy, sz),
+                      a + sky.rnd(k, 97), 810 + k, (turf_r, 0.0, 0.0), jitter=0.22, top=0.72)
+
+
+def _spire_lo_res(rock_s, sides, ys):
+    """Build single-piece mid/far spire in world_rock with exact spire_point silhouette + RGB mask."""
+    rings = []
+    for y in ys:
+        ring = []
+        for i in range(sides):
+            a = TAU * i / sides
+            y_eff = min(y, 296.0) if (SPIRE_FORM == "B" and math.sin(a) < -0.15) else y
+            px, pz = spire_point(a, y_eff)
+            py = y_eff
+            if SPIRE_FORM == "B" and abs(math.sin(a)) < 0.15 and y_eff > 268.0:
+                py = 268.0 + (y_eff - 268.0) * 0.35
+            ring.append((px, py, pz))
+        rings.append(ring)
+    for k in range(len(ys) - 1):
+        for i in range(sides):
+            m = (i + 1) % sides
+            am = TAU * (i + 0.5) / sides
+            p0, p1, p2, p3 = rings[k][i], rings[k][m], rings[k + 1][m], rings[k + 1][i]
+            cx = 0.25 * (p0[0] + p1[0] + p2[0] + p3[0])
+            cy = 0.25 * (p0[1] + p1[1] + p2[1] + p3[1])
+            cz = 0.25 * (p0[2] + p1[2] + p2[2] + p3[2])
+            rock_s.poly([p0, p1, p2, p3], spire_mask(cx, cy, cz, am, inner=False), inside=(0.0, cy, 0.0))
+    # Cap peak in scorched blue=0.96 mask
+    cap_c = (0.0, 0.0, 0.96)
+    cx = -4.8 if SPIRE_FORM == "A" else 0.0
+    rock_s.ring_solid(rings[-1], circle((cx, 0.0), 3.2, SPIRE_TOP if SPIRE_FORM == "A" else 334.0, sides), cap_c, caps=(False, True))
 
 
 def build_spire():
-    # Exact 6-draw contract:
-    #   landmark_spire_foot (1: elastomer granite VC)
-    #   landmark_spire_left (2: elastomer granite VC + steel hardware VC), pivot (-15, 38, 0)
-    #   landmark_spire_right (2: elastomer granite VC + steel hardware VC), pivot (+15, 38, 0)
-    #   landmark_spire_crack (1: strike_glass, UV.y 0..1), origin (0, 0, 0)
+    # Exact 6-draw contract (world_rock slot + RGB mask where plain granite = (0,0,0), B = scorch):
+    #   landmark_spire_foot (1: world_rock)
+    #   landmark_spire_left (2: world_rock + steel), pivot (-15, 38, 0)
+    #   landmark_spire_right (2: world_rock + steel), pivot (+15, 38, 0)
+    #   landmark_spire_crack (1: strike_glass, dark idle, UV.y 0..1), origin (0, 0, 0)
     foot_v = View("landmark_spire_foot")
     left_v = View("landmark_spire_left")
     right_v = View("landmark_spire_right")
@@ -2180,118 +2327,125 @@ def build_spire():
     mid, far = View("landmark_spire_mid"), View("landmark_spire_far")
     colm = sky.Surf("landmark_spire-col-col")
 
-    _spire_foot_and_hardware(foot_v["elastomer"])
+    _spire_foot_and_hardware(foot_v["world_rock"])
 
-    ys_up = [38.0, 50.0, 62.0, 76.0, 92.0, 110.0, 128.0, 148.0, 168.0, 188.0, 208.0, 228.0, 248.0, 268.0, 288.0, 308.0, 322.0, 330.0]
+    ys_up = [38.0, 50.0, 60.0, 76.0, 92.0, 114.0, 144.0, 162.0, 188.0, 212.0, 228.0, 256.0, 274.0, 290.0, 314.0, 332.0]
     cond_a = math.pi - 0.52   # right half (x > 0, z < 0 facing arriving player!)
     ladd_a = -math.pi + 0.58  # left half (x < 0, z < 0 facing arriving player!)
     right_scars = (cond_a + 0.14, cond_a - 0.18, 1.35)
     left_scars = (-1.15, -2.10)
 
-    _spire_half_shell(left_v["elastomer"], -1.0, ys_up, 10, left_scars)
-    _spire_half_shell(right_v["elastomer"], +1.0, ys_up, 10, right_scars)
+    _spire_half_shell(left_v["world_rock"], -1.0, ys_up, 10, left_scars)
+    _spire_half_shell(right_v["world_rock"], +1.0, ys_up, 10, right_scars)
 
-    # Broken iron compression bands with wedges on BOTH halves (stop short of x = 0 crack!)
-    for by in (46.0, 78.0, 112.0, 152.0, 192.0, 232.0, 272.0, 308.0, 326.0):
-        rr = spire_r(by)
-        _spire_broken_band(left_v["steel"], by, rr, -1.0, wedges=(by < 290.0))
-        _spire_broken_band(right_v["steel"], by, rr, +1.0, wedges=(by < 290.0))
+    # Broken iron compression bands conforming tightly to spire_point(a, by)
+    for by in (46.0, 78.0, 114.0, 152.0, 194.0, 234.0, 274.0, 308.0):
+        _spire_broken_band(left_v["steel"], by, -1.0, wedges=(by < 260.0))
+        _spire_broken_band(right_v["steel"], by, +1.0, wedges=(by < 260.0))
 
-    # Timber ladder with 4 rest platforms wholly on LEFT half (x < -1.0, NEVER crosses x = 0!).
-    timber_col = lerp(col("timber"), col("cream"), 0.16)
-    timber_dk = lerp(col("timber_dk"), col("cream"), 0.12)
-    iron_col = lerp(col("iron"), col("cream"), 0.28)
-    sl, cl = math.sin(ladd_a), math.cos(ladd_a)
-    tlx, tlz = cl, -sl
-    for k in range(len(ys_up) - 2):
-        y0, y1 = ys_up[k], ys_up[k + 1]
-        r0, r1 = spire_r(y0) + 0.72, spire_r(y1) + 0.72
+    # Timber ladder with 4 rest platforms wholly on LEFT half
+    timber_col = lerp(col("timber"), col("cream"), 0.18)
+    timber_dk = lerp(col("timber_dk"), col("cream"), 0.14)
+    iron_col = lerp(col("iron"), col("cream"), 0.30)
+    tlx, tlz = math.cos(ladd_a), -math.sin(ladd_a)
+    ladd_ys = [y for y in ys_up if SPIRE_FORM != "B" or y <= 290.0]
+    for k in range(len(ladd_ys) - 1):
+        y0, y1 = ladd_ys[k], ladd_ys[k + 1]
+        x0, z0 = _spire_surface(ladd_a, y0, flutes=True)
+        x1, z1 = _spire_surface(ladd_a, y1, flutes=True)
+        d0, d1 = max(0.1, math.hypot(x0, z0)), max(0.1, math.hypot(x1, z1))
+        nx0, nz0 = x0 / d0, z0 / d0
+        nx1, nz1 = x1 / d1, z1 / d1
+        b0 = (x0 + nx0 * 0.72, z0 + nz0 * 0.72)
+        b1 = (x1 + nx1 * 0.72, z1 + nz1 * 0.72)
         for off in (-0.42, 0.42):
-            p0 = (r0 * sl + tlx * off, y0, r0 * cl + tlz * off)
-            p1 = (r1 * sl + tlx * off, y1, r1 * cl + tlz * off)
-            beam(left_v["steel"], p0, p1, 0.20, 0.20, timber_col)
-        # Timber rungs spaced cleanly along the exact straight chord between p0 and p1 (zero L35 gaps!)
+            beam(left_v["steel"], (b0[0] + tlx * off, y0, b0[1] + tlz * off),
+                 (b1[0] + tlx * off, y1, b1[1] + tlz * off), 0.20, 0.20, timber_col)
         n_rungs = 4
         for ri in range(n_rungs):
             t = (ri + 0.5) / n_rungs
             yr = y0 + (y1 - y0) * t
-            rr = r0 + (r1 - r0) * t
-            beam(left_v["steel"], (rr * sl - tlx * 0.54, yr, rr * cl - tlz * 0.54),
-                 (rr * sl + tlx * 0.54, yr, rr * cl + tlz * 0.54), 0.14, 0.14, timber_dk)
-        # Iron stand-off bracket spanning deep into granite and completely through both ladder rails
-        beam(left_v["steel"], ((r0 - 2.6) * sl, y0, (r0 - 2.6) * cl), ((r0 + 0.22) * sl, y0, (r0 + 0.22) * cl), 0.30, 0.28, iron_col)
-        beam(left_v["steel"], ((r0 + 0.05) * sl - tlx * 0.52, y0, (r0 + 0.05) * cl - tlz * 0.52),
-             ((r0 + 0.05) * sl + tlx * 0.52, y0, (r0 + 0.05) * cl + tlz * 0.52), 0.24, 0.22, iron_col)
-    for py in (92.0, 158.0, 224.0, 290.0):
-        rp = spire_r(py) + 0.45
-        pc = (rp * sl, py, rp * cl)
-        obox(left_v["steel"], (pc[0] + sl * 0.75, py, pc[2] + cl * 0.75), (1.45, 0.18, 1.05), yawed(ladd_a), timber_dk)
-        # Diagonal knee brace under platform
-        beam(left_v["steel"], ((rp - 0.8) * sl, py - 2.6, (rp - 0.8) * cl),
-             ((rp + 1.15) * sl, py - 0.12, (rp + 1.15) * cl), 0.22, 0.22, timber_col)
+            bx = b0[0] + (b1[0] - b0[0]) * t
+            bz = b0[1] + (b1[1] - b0[1]) * t
+            beam(left_v["steel"], (bx - tlx * 0.54, yr, bz - tlz * 0.54),
+                 (bx + tlx * 0.54, yr, bz + tlz * 0.54), 0.14, 0.14, timber_dk)
+        beam(left_v["steel"], (x0 - nx0 * 2.2, y0, z0 - nz0 * 2.2),
+             (x0 + nx0 * 0.94, y0, z0 + nz0 * 0.94), 0.30, 0.28, iron_col)
+        beam(left_v["steel"], (b0[0] - tlx * 0.52, y0, b0[1] - tlz * 0.52),
+             (b0[0] + tlx * 0.52, y0, b0[1] + tlz * 0.52), 0.24, 0.22, iron_col)
+    for py in (92.0, 162.0, 228.0):
+        px, pz = _spire_surface(ladd_a, py, flutes=True)
+        d = max(0.1, math.hypot(px, pz))
+        nx, nz = px / d, pz / d
+        obox(left_v["steel"], (px + nx * 1.15, py, pz + nz * 1.15), (1.45, 0.18, 1.05), yawed(ladd_a), timber_dk)
+        beam(left_v["steel"], (px - nx * 0.6, py - 2.6, pz - nz * 0.6),
+             (px + nx * 1.45, py - 0.12, pz + nz * 1.45), 0.22, 0.22, timber_col)
 
-    # Copper conductor as thick as a leg (0.48 m dia!) in iron clamps wholly on RIGHT half (x > 1.0!).
+    # Copper conductor as thick as a leg (0.48 m dia) conforming tightly to RIGHT half!
     copper_col = col("copper")
-    sc, cc = math.sin(cond_a), math.cos(cond_a)
     for k in range(len(ys_up) - 1):
         y0, y1 = ys_up[k], ys_up[k + 1]
-        r0, r1 = spire_r(y0) + 0.52, spire_r(y1) + 0.52
-        tube(right_v["steel"], (r0 * sc, y0, r0 * cc), (r1 * sc, y1, r1 * cc), 0.24, 6, copper_col)
+        x0, z0 = _spire_surface(cond_a, y0, flutes=True)
+        x1, z1 = _spire_surface(cond_a, y1, flutes=True)
+        d0, d1 = max(0.1, math.hypot(x0, z0)), max(0.1, math.hypot(x1, z1))
+        nx0, nz0 = x0 / d0, z0 / d0
+        nx1, nz1 = x1 / d1, z1 / d1
+        tube(right_v["steel"], (x0 + nx0 * 0.52, y0, z0 + nz0 * 0.52),
+             (x1 + nx1 * 0.52, y1, z1 + nz1 * 0.52), 0.24, 6, copper_col)
         if k % 2 == 0:
-            # Forged iron stand-off clamp holding conductor tight against the granite
-            beam(right_v["steel"], ((r0 - 0.85) * sc, y0, (r0 - 0.85) * cc),
-                 ((r0 + 0.28) * sc, y0, (r0 + 0.28) * cc), 0.34, 0.32, iron_col)
-    # Lightning rod tip rising cleanly from the copper conductor on right side
-    rt = spire_r(330.0) + 0.45
-    tube(right_v["steel"], (rt * sc, 330.0, rt * cc), (rt * sc * 0.72, SPIRE_TOP + 1.5, rt * cc * 0.72), 0.22, 6, copper_col, r2=0.06)
+            beam(right_v["steel"], (x0 - nx0 * 0.9, y0, z0 - nz0 * 0.9),
+                 (x0 + nx0 * 0.78, y0, z0 + nz0 * 0.78), 0.34, 0.32, iron_col)
+    tx, tz = _spire_surface(cond_a, ys_up[-1], flutes=True)
+    tube(right_v["steel"], (tx, ys_up[-1], tz), (tx * 0.65, SPIRE_TOP + 2.0, tz * 0.65), 0.22, 6, copper_col, r2=0.06)
 
-    # 8 leg-thick earth cables: 4 rigidly in LEFT hardware, 4 rigidly in RIGHT hardware (r <= 16.6 m!).
+    # 8 leg-thick earth cables anchored tightly INSIDE rock at y = 46 (zero gap behind anchor box!)
     for half_view, angles in ((left_v, (-2.68, -2.02, -1.24, -0.46)), (right_v, (0.46, 1.24, 2.02, 2.68))):
         for a in angles:
-            sa, ca = math.sin(a), math.cos(a)
-            p_in = (15.45 * sa, 46.0, 15.45 * ca)
-            p_out = (16.60 * sa, -0.6, 16.60 * ca)
-            box(half_view["steel"], (15.0 * sa - 0.38, 45.4, 15.0 * ca - 0.38),
-                (15.85 * sa + 0.38, 46.6, 15.85 * ca + 0.38), iron_col)
+            px, pz = _spire_surface(a, 46.0, flutes=True)
+            d = max(0.1, math.hypot(px, pz))
+            ux, uz = px / d, pz / d
+            p_in = (px - ux * 0.45, 46.0, pz - uz * 0.45)
+            p_out = (16.50 * math.sin(a), -0.6, 16.50 * math.cos(a))
+            box(half_view["steel"], (px - ux * 0.75 - 0.36, 45.4, pz - uz * 0.75 - 0.36),
+                (px + ux * 0.15 + 0.36, 46.6, pz + uz * 0.15 + 0.36), iron_col)
             tube(half_view["steel"], p_in, p_out, 0.23, 6, iron_col)
 
-    # Ragged strike_glass crack seam running y = 0 .. 330 in plane x = 0, visible on BOTH -Z and +Z!
+    # Ragged dark-idle strike_glass crack seam running y = 0 .. 330 in plane x = 0 (-Z and +Z)
     sg = crack_v["strike_glass"]
     c_ys = [0.0, 14.0, 28.0, 38.0, 56.0, 78.0, 102.0, 128.0, 156.0, 184.0, 212.0, 240.0, 268.0, 296.0, 318.0, 330.0]
-    glass_col = (0.06, 0.05, 0.10)
+    glass_col = (0.03, 0.03, 0.04)
     for k in range(len(c_ys) - 1):
         y0, y1 = c_ys[k], c_ys[k + 1]
         for z_sign in (-1.0, 1.0):
-            wx0 = 0.42 * math.sin(y0 * 0.075 + z_sign * 0.9)
-            wx1 = 0.42 * math.sin(y1 * 0.075 + z_sign * 0.9)
-            z0 = z_sign * (spire_r(y0) + 0.22)
-            z1 = z_sign * (spire_r(y1) + 0.22)
-            hw_c = 0.36
+            ang_z = 0.0 if z_sign > 0.0 else math.pi
+            _, z0_s = _spire_surface(ang_z, y0, flutes=False)
+            _, z1_s = _spire_surface(ang_z, y1, flutes=False)
+            wx0 = 0.38 * math.sin(y0 * 0.075 + z_sign * 0.9)
+            wx1 = 0.38 * math.sin(y1 * 0.075 + z_sign * 0.9)
+            z0 = z0_s + z_sign * 0.20
+            z1 = z1_s + z_sign * 0.20
+            hw_c = 0.32
             sg.poly([(wx0 - hw_c, y0, z0), (wx0 + hw_c, y0, z0), (wx1 + hw_c, y1, z1), (wx1 - hw_c, y1, z1)],
                     glass_col, inside=(0.0, 0.5 * (y0 + y1), 0.0))
 
-    # Collider EXACTLY unchanged!
+    # Collider EXACTLY preserving waist <= 15.0 below y = 60 and flight arc clearances!
     cys = [-2.0, 60.0, 90.0, 120.0, 160.0, 200.0, 240.0, 280.0, 330.0]
     rings = [circle((0.0, 0.0), spire_r(y), y, 12) for y in cys]
     for k in range(len(cys) - 1):
         colm.ring_solid(rings[k], rings[k + 1], col("sandstone"), caps=(k == 0, False))
     colm.ring_solid(rings[-1], circle((0.0, 0.0), 7.0, SPIRE_TOP, 12), col("caprock"), caps=(False, True))
 
-    # Mid & far stay in ONE piece, recoloured to pale granite + scorched tip!
-    top_m = spire_shaft(mid["elastomer"], 16, [-2.0] + [16.0 * k for k in range(0, 21)] + [330.0], flutes=False,
-                        colour=lambda k, n: (0.18, 0.17, 0.17) if k >= 18 else (0.86, 0.85, 0.83))
-    spire_cap(mid["elastomer"], 16, top_m, (0.16, 0.15, 0.16))
-    top_f = spire_shaft(far["elastomer"], 10, [-2.0, 30.0, 60.0, 90.0, 120.0, 160.0, 200.0, 240.0, 280.0, 310.0, 330.0], flutes=False,
-                        colour=lambda k, n: (0.18, 0.17, 0.17) if k >= 8 else (0.86, 0.85, 0.83))
-    spire_cap(far["elastomer"], 10, top_f, (0.16, 0.15, 0.16))
+    # Mid & far stay in ONE piece, exact same form + world_rock slot + RGB scorch mask!
+    _spire_lo_res(mid["world_rock"], 16, [-2.0, 20.0, 42.0, 60.0, 92.0, 124.0, 152.0, 180.0, 212.0, 236.0, 268.0, 294.0, 316.0, 332.0])
+    _spire_lo_res(far["world_rock"], 10, [-2.0, 30.0, 60.0, 96.0, 148.0, 186.0, 226.0, 272.0, 304.0, 332.0])
 
-    # Subtle granite detail shells (no red/cream paint!)
+    # Subtle granite detail shells (world_rock slot, plain granite (0,0,0) mask)
     s1, s2 = sky.Surf("landmark_spire_detail1"), sky.Surf("landmark_spire_detail2")
     for k in range(28):
         a = TAU * rnd(k, 21)
         sz = 0.32 + 0.45 * rnd(k, 22)
         r = SPIRE_WAIST - sz - 0.15
-        s1.chunk((r * math.sin(a), -0.5, r * math.cos(a)), (sz, sz * 0.7, sz), a, 500 + k, (0.84, 0.83, 0.81), jitter=0.2, top=0.7)
+        s1.chunk((r * math.sin(a), -0.5, r * math.cos(a)), (sz, sz * 0.7, sz), a, 500 + k, (0.0, 0.0, 0.0), jitter=0.2, top=0.7)
     for k in range(18):
         a = TAU * rnd(k, 31)
         y1 = 58.0 - 20.0 * rnd(k, 32)
@@ -2302,7 +2456,7 @@ def build_spire():
             r = spire_r(y) + 0.04
             aa = a + ww / r
             pts.append((r * math.sin(aa), y, r * math.cos(aa)))
-        s2.poly(pts, (0.72, 0.71, 0.69), inside=(0.0, (y0 + y1) / 2, 0.0))
+        s2.poly(pts, (0.0, 0.0, 0.35), inside=(0.0, (y0 + y1) / 2, 0.0))
 
     empties = {"sight_top": (0.0, SPIRE_TOP, 0.0), "beam_root": (0.0, SPIRE_TOP, 0.0), "warden_anchor": SPIRE_PERCHES[0]}
     for i, p in enumerate(SPIRE_PERCHES, start=1):
@@ -2323,7 +2477,7 @@ def build_spire():
         "mid": mid,
         "far": far,
         "shells": (s1, s2),
-        "shell_slot": "elastomer",
+        "shell_slot": "world_rock",
         "clear": CLEAR,
     }
 
