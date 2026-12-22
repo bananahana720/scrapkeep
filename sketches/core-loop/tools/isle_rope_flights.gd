@@ -4,6 +4,7 @@ extends SceneTree
 # ropes it meets. No rope stands here: the paths go to a file, so that any placing of them can be judged by the same flights.
 #   godot --headless --audio-driver Dummy --fixed-fps 90 --path sketches/core-loop --script res://tools/isle_rope_flights.gd \
 #     -- --out=/abs/flights.json --count=20
+# With --road in place of those two it rolls a ball over the road out instead, at both ends of where its crest may lie.
 # Real Jolt contacts, the real sail, drag and net, no enemies and no rescue.
 const Terrain := preload("res://src/world/terrain.gd")
 const CatchNet := preload("res://src/world/catch_net.gd")
@@ -12,6 +13,8 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Fight := preload("res://src/combat/warden_islands.gd")
+
+const IsleRig := preload("res://src/world/park/isle_rig.gd")
 
 const HZ := 90
 const EVERY := 3
@@ -73,6 +76,10 @@ func _run() -> void:
 	while not terrain.is_ready(1) or not terrain.rows_ready(1):
 		await physics_frame
 	terrain.finish_scatter(1)
+	if "--road" in OS.get_cmdline_user_args():
+		await _roads(world)
+		quit()
+		return
 	_plan()
 	var trials := []
 	for i in mini(POOL, jobs.size()):
@@ -101,6 +108,64 @@ func _run() -> void:
 	_tell()
 	print("FLIGHTS %d %s" % [done.size(), out])
 	quit()
+
+
+# Straight on with the key held and with none, from before the foot of the road to the gates.
+func _roads(world: Node3D) -> void:
+	var player := PlayerBall.new()
+	var events := GameEvents.new()
+	world.add_child(events)
+	world.add_child(player)
+	player.source = Intent.Scripted.new()
+	player.setup(tuning, events, terrain.spawn_point(1))
+	player.set_process(false)
+	var gates := CENTRE.z + IsleRig.GATES_AT
+	for ahead: float in [IsleRig.CREST_NEAR, IsleRig.CREST_FAR]:
+		var crest := Vector3(0, 0, CENTRE.z + ahead)
+		crest.y = terrain.height(0, crest.z) + 6.0
+		var from := Vector3(0, 0, crest.z - IsleRig.IN_FRONT_M)
+		from.y = terrain.height(0, from.z) + Tuning.RADIUS * 1.05
+		var road := IsleRig.build_road(crest, terrain, from, IsleRig.GATES_AT - ahead)
+		world.add_child(road)
+		for speed: float in [14.0, 20.0, 27.0]:
+			for held in [false, true]:
+				player.source.hold = {"move": Vector2(0, 1)} if held else {}
+				player.reset_to(from, Vector3.BACK * speed)
+				player.drive_basis = Basis.looking_at(Vector3.BACK)
+				var top := -INF
+				var slowest := INF
+				var air := 0
+				var longest := 0
+				var clear := 0.0
+				var hardest := 0.0
+				var was: Vector3 = player.state.velocity
+				var p := from
+				var ticks := 0
+				while p.z < gates and ticks < HZ * 12:
+					await physics_frame
+					ticks += 1
+					p = player.shown_position()
+					var v: Vector3 = player.state.velocity
+					top = maxf(top, p.y)
+					slowest = minf(slowest, v.z)
+					hardest = maxf(hardest, (v - was).length())
+					was = v
+					air = 0 if player.state.on_floor() else air + 1
+					longest = maxi(longest, air)
+					clear = maxf(clear, p.y - Tuning.RADIUS - maxf(terrain.height(p.x, p.z), _deck_under(p, crest)))
+				print("ROAD crest=%.0f speed=%.0f key=%s out=%s after=%.1fs top=%.1f over crest=%.1f slowest=%.1f in the air=%.2fs clear=%.1fm hardest jolt=%.1f at the gates y=%.1f ground=%.1f x=%.1f v=%s" % [
+					crest.z, speed, held, p.z >= gates, float(ticks) / HZ, top, top - crest.y, slowest, float(longest) / HZ, clear, hardest, p.y,
+					terrain.height(p.x, p.z), p.x, player.state.velocity.snappedf(0.1)])
+		road.free()
+		await physics_frame
+
+
+# The road's surface under the ball, by a ray, because the terrain does not know of it.
+func _deck_under(p: Vector3, crest: Vector3) -> float:
+	var ray := PhysicsRayQueryParameters3D.create(p, Vector3(p.x, crest.y - 20.0, p.z), 1)
+	ray.hit_back_faces = true
+	var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+	return hit.position.y if not hit.is_empty() and hit.collider is StaticBody3D else -INF
 
 
 func _tell() -> void:
