@@ -3629,9 +3629,11 @@
    "class": "prop",
    "ships": true,
    "loader": "Islands ticket desk prop",
+   "desk_height_m": 0.78,
+   "seat_height_m": 0.48,
    "provenance": {
     "recipe": "tools/blender/camp/story/trace_props.py",
-    "note": "Folding ticket desk with Stool, Stamp, TicketPile, hinged CashTinLid, parasol, and side price board."
+    "note": "Folding ticket desk (desk height 0.78 m, stool seat height 0.48 m, free leg/stool room behind desk). Separate nodes: Stool, Stamp, TicketPile, CashTin (child CashTinLid on -Z hinge), PriceBoard (child price_board_face)."
    }
   },
   {
