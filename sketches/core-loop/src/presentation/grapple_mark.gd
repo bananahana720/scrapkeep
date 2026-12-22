@@ -171,14 +171,19 @@ func _piece(label: String, shape: Mesh, finish: Material) -> MeshInstance3D:
 	return part
 
 
-# The right-hand half of a hammered ring, with two teeth that reach in and down into the
-# wall: flat facets, a little uneven, paler where the face is worn.
+# The right-hand half of a forged ring, with two teeth that reach in and down into the wall:
+# a square bar of one dark steel, a little unevenly hammered, its edges rubbed bright.
 static func _half_mesh(bar: float) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steel := Color(0.56, 0.57, 0.6)
-	var around := 8
-	var across := 6
+	var steel := Color(0.3, 0.31, 0.34)
+	var worn := Color(0.86, 0.87, 0.86)
+	# The bar's cross-section: four flats, and between them the four narrow edges.
+	var section := PackedVector2Array([
+		Vector2(1.0, -0.65), Vector2(1.0, 0.65), Vector2(0.65, 1.0), Vector2(-0.65, 1.0),
+		Vector2(-1.0, 0.65), Vector2(-1.0, -0.65), Vector2(-0.65, -1.0), Vector2(0.65, -1.0)])
+	var around := 16
+	var across := section.size()
 	var caps := {}
 	for i in around:
 		var from := -PI * 0.5 + PI * i / around
@@ -187,15 +192,11 @@ static func _half_mesh(bar: float) -> ArrayMesh:
 		for j in across:
 			var corners: Array[Vector3] = []
 			for pair: Vector2 in [Vector2(from, j), Vector2(to, j), Vector2(to, j + 1), Vector2(from, j + 1)]:
-				var round := TAU * pair.y / across
+				var point := section[int(pair.y) % across]
 				var thick := bar * (1.0 + 0.14 * sin(pair.x * 6.0))
-				var out := RING + thick * cos(round)
-				corners.append(Vector3(cos(pair.x) * out, sin(pair.x) * out, thick * sin(round)))
-			var wear := 0.5 + 0.5 * sin(i * 2.7 + j * 1.3)
-			var color := steel.lerp(Color(0.86, 0.86, 0.83), wear * 0.7)
-			if wear < 0.18:
-				color = Color(0.34, 0.24, 0.18)
-			_face(tool, corners, core, color)
+				var out := RING + thick * point.x
+				corners.append(Vector3(cos(pair.x) * out, sin(pair.x) * out, thick * point.y))
+			_face(tool, corners, core, worn if j % 2 == 1 else steel)
 			if i == 0:
 				caps[[0, j]] = [corners[0], corners[3]]
 			if i == around - 1:
@@ -206,7 +207,7 @@ static func _half_mesh(bar: float) -> ArrayMesh:
 		var inward := hub + Vector3.RIGHT * 0.5
 		for j in across:
 			var edge: Array = caps[[end, j]]
-			_face(tool, [hub, edge[0], edge[1], hub], inward, Color(0.3, 0.31, 0.33))
+			_face(tool, [hub, edge[0], edge[1], hub], inward, steel)
 	for lean: float in [PI * 0.25, -PI * 0.25]:
 		var out := Vector3(cos(lean), sin(lean), 0.0)
 		var side := Vector3(-sin(lean), cos(lean), 0.0)
@@ -216,26 +217,23 @@ static func _half_mesh(bar: float) -> ArrayMesh:
 		var tip := out * (RING * 0.42) + Vector3.FORWARD * 0.55
 		var core := (out * RING + tip) * 0.5
 		for index in 4:
-			var shade := Color(0.78, 0.78, 0.76) if index % 2 == 0 else Color(0.4, 0.41, 0.44)
-			_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, shade)
+			# The point has bitten rock often enough to shine.
+			_face(tool, [root[index], root[(index + 1) % 4], tip, tip], core, steel, worn)
 	return tool.commit()
 
 
-# One flat facet facing away from `core`, wound clockwise as seen from outside.
-static func _face(tool: SurfaceTool, corners: Array[Vector3], core: Vector3, color: Color) -> void:
+# One flat facet facing away from `core`, wound clockwise as seen from outside; its last two
+# corners may be a shade of their own.
+static func _face(tool: SurfaceTool, corners: Array[Vector3], core: Vector3, color: Color, far := Color.TRANSPARENT) -> void:
 	var normal := ((corners[0] + corners[1] + corners[2] + corners[3]) * 0.25 - core).normalized()
 	for triangle: Array in [[0, 1, 2], [0, 2, 3]]:
-		var a := corners[triangle[0]]
-		var b := corners[triangle[1]]
-		var c := corners[triangle[2]]
-		if (b - a).cross(c - a).dot(normal) > 0.0:
-			var swap := b
-			b = c
-			c = swap
-		for vertex: Vector3 in [a, b, c]:
+		var order := [triangle[0], triangle[1], triangle[2]]
+		if (corners[order[1]] - corners[order[0]]).cross(corners[order[2]] - corners[order[0]]).dot(normal) > 0.0:
+			order = [triangle[0], triangle[2], triangle[1]]
+		for index: int in order:
 			tool.set_normal(normal)
-			tool.set_color(color)
-			tool.add_vertex(vertex)
+			tool.set_color(far if index >= 2 and far != Color.TRANSPARENT else color)
+			tool.add_vertex(corners[index])
 
 
 static func _glow_mesh() -> QuadMesh:
