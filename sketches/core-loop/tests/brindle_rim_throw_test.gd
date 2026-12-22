@@ -304,19 +304,17 @@ func _check_slag_hitstop_end() -> void:
 			% [hit_tick >= 0, hit_delta, HIT_STOP_DELTA_MAX, cleared_ring, r_end, escaped, max_spd, max_y_rel])
 
 
-# Tests Phase 1 crane tug across a hit-stop end transition (0.05 -> 1.0): bounded external_accel, no launch.
-func _check_tug_hitstop_end() -> void:
+# Tests Phase 1 crane theft across a hit-stop end transition (0.05 -> 1.0): bounded external_accel, no launch.
+func _check_lift_hitstop_end() -> void:
 	_reset_fight(1)
 	var arena = _boss.arena
 	var ball: Vector3 = arena.point_at(deg_to_rad(20.0), 20.0, Tuning.RADIUS + 0.02)
 	Harness.put_ball(_game, ball)
 	await process_frame
 	# Wait until Main::iteration() has actually stepped boss._delta under HIT_STOP_SCALE.
-	var tug_delta := await _wait_for_scale(HIT_STOP_SCALE)
-	# At process_frame we sit between the hit-stop tick and the next frame's Main::iteration():
-	# _tug() computes external_accel with _boss._delta == tug_delta, then Engine.time_scale = 1.0
-	# makes the very next physics step integrate external_accel over 1/90.
-	_boss._tug(ball, ball + Vector3(5.0, 3.0, 0.0))
+	var lift_delta := await _wait_for_scale(HIT_STOP_SCALE)
+	# The cable must only lift the cargo, even across the clock change.
+	_boss.works.lift(0, ball, _game.run)
 	Engine.time_scale = 1.0
 	var max_spd := 0.0
 	var max_y_rel := 0.0
@@ -325,10 +323,10 @@ func _check_tug_hitstop_end() -> void:
 		var pos: Vector3 = _game.player.ball_position()
 		max_spd = maxf(max_spd, _game.player.state.velocity.length())
 		max_y_rel = maxf(max_y_rel, pos.y - arena.global_position.y)
-	_t.check("Phase 1 crane tug across hit-stop end stays bounded and never launches",
-		tug_delta > 0.0 and tug_delta < HIT_STOP_DELTA_MAX and max_spd <= 15.0 and max_y_rel <= 8.0,
-		"tug_delta=%.5f (< %.3f) max_spd=%.1f (<= 15) max_y=%.1f (<= 8)"
-			% [tug_delta, HIT_STOP_DELTA_MAX, max_spd, max_y_rel])
+	_t.check("Phase 1 crane theft across hit-stop end stays bounded and never launches",
+		lift_delta > 0.0 and lift_delta < HIT_STOP_DELTA_MAX and max_spd <= 1.0 and max_y_rel <= 1.2,
+		"lift_delta=%.5f (< %.3f) max_spd=%.1f (<= 1) max_y=%.1f (<= 1.2)"
+			% [lift_delta, HIT_STOP_DELTA_MAX, max_spd, max_y_rel])
 
 
 func _run() -> void:
@@ -348,7 +346,7 @@ func _run() -> void:
 	# 1. Exact seed-4 failure mode: head-on incoming ball hit by Scuttle charge on a hit-stop tick
 	#    whose Engine.time_scale returns to 1.0 on the very next physics step. Negative lateral offset
 	#    pushes counter-clockwise into open floor (away from the 0 deg deck ramp).
-	var r_end := await _run_charge_case("hit-stop end (0.05 -> 1.0)", 16.0, 18.0, -1.5, 20.0, HIT_STOP_SCALE, 1.0)
+	var r_end := await _run_charge_case("hit-stop end (0.05 -> 1.0)", 16.0, 18.0, -1.5, 10.0, HIT_STOP_SCALE, 1.0)
 	_t.check("charge hit across hit-stop end (0.05 -> 1.0) stays bounded and inside the bowl",
 		r_end["ok"] and r_end["delta_ok"] and not r_end["escaped"] and r_end["max_spd"] <= MAX_SPEED
 			and r_end["max_y_rel"] <= MAX_Y_REL and r_end["max_r"] <= MAX_R,
@@ -381,7 +379,7 @@ func _run() -> void:
 			% [r_start["hit_delta"], r_start["post_lat_v"], r_start["post_up_v"], r_start["max_spd"], r_start["max_y_rel"], r_start["exc_cleared"]])
 
 	# 3. Direct nose/side hit near the bank/rim (r = 55 m) under hit-stop end transition.
-	var r_rim := await _run_charge_case("near rim bank (r=55, 0.05 -> 1.0)", 38.0, 17.0, 0.5, 16.0, HIT_STOP_SCALE, 1.0)
+	var r_rim := await _run_charge_case("near rim bank (r=55, 0.05 -> 1.0)", 38.0, 17.0, 0.5, 10.0, HIT_STOP_SCALE, 1.0)
 	_t.check("direct nose hit near the Slag Bowl bank/rim stays inside the bowl and never throws over the rim",
 		r_rim["ok"] and r_rim["delta_ok"] and not r_rim["escaped"] and r_rim["max_spd"] <= MAX_SPEED
 			and r_rim["max_y_rel"] <= MAX_Y_REL and r_rim["max_r"] <= MAX_R and r_rim["exc_cleared"],
@@ -399,9 +397,9 @@ func _run() -> void:
 	# 5. Ball leaning on the hull flank through brace, turn, and live charge run.
 	await _check_flank_lean_through_charge()
 
-	# 6. Furnace slag hit and Phase 1 crane tug across hit-stop end transitions.
+	# 6. Furnace slag hit and Phase 1 crane theft across hit-stop end transitions.
 	await _check_slag_hitstop_end()
-	await _check_tug_hitstop_end()
+	await _check_lift_hitstop_end()
 
 	Engine.time_scale = 1.0
 	ChallengeDials.reset()

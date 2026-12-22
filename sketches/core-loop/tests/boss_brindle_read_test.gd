@@ -112,7 +112,7 @@ func _run() -> void:
 		"%d rams, glyph %s, bar %.3f" % [rams, plate.glyph_id(), plate.bar_fraction()])
 	_report("the stagger chord plays", _chords() > chords_before, "posture_changed cues %d -> %d" % [chords_before, _chords()])
 
-	# A contact in the opening cracks the chunk; the next opening's contact shatters it.
+	# A contact in the opening cracks the chunk; only a furnace strike can shatter it.
 	await _hit(hull, "ram", RAM_FORCE)
 	var cracked: bool = plate.pips()[3]["cracked"]
 	for _i in int(ceil((BossPosture.STAGGER_SECONDS + 0.1) / DT)):
@@ -123,6 +123,11 @@ func _run() -> void:
 		await _hit(hull, "ram", RAM_FORCE)
 		rams += 1
 	await _hit(hull, "ram", RAM_FORCE)
+	await physics_frame
+	_report("hull contact alone cannot finish the phase", _boss.chunks_left() == 4 and _filled(plate) == 4, str(_boss.chunks_left()))
+	for i in _boss.works.QUOTAS[1]:
+		_boss._machine_hit(_boss.works.mouth())
+	await physics_frame
 	await physics_frame
 	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 3 and ring.lit_count() == 3,
 		"cracked mark %s, %d chunks, %d pips filled, %d arcs lit" % [cracked, _boss.chunks_left(), _filled(plate), ring.lit_count()])

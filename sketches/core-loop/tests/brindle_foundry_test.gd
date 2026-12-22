@@ -147,9 +147,9 @@ func _break_crane(hz: int) -> void:
 	var stopped_at: Vector3 = ship.magnets[0].global_position
 	var track := ship.get_node("Scorch0") as MeshInstance3D
 	var old := deck.transform
-	_game.player.smash_landing = ship.hull
-	_game.combat.strike(ship.hull, "ram", 150.0)
-	_game.player.smash_landing = null
+	# The final furnace impact cuts power to the other arm mid-sweep.
+	for impact in _boss.works.QUOTAS[1]:
+		_boss._machine_hit(_boss.works.mouth())
 	_advance(0.13)
 	if hz == 60 and T.plant_active("--plant-rigid-deck"):
 		deck.transform = old

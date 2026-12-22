@@ -40,6 +40,7 @@ class FakeState:
 
 
 class FakeKit:
+	var hooked := false
 	var mounted := false
 
 
@@ -47,6 +48,9 @@ class FakePlayer:
 	var at := Vector3.ZERO
 	var state := FakeState.new()
 	var kit := FakeKit.new()
+
+	func shown_position() -> Vector3:
+		return at
 
 	func ball_position() -> Vector3:
 		return at
@@ -99,7 +103,15 @@ class FakeShip:
 	var hull: Node3D
 
 
+class FakeWorks:
+	var vent: Node3D
+
+	func nearest(_ball: Vector3, _phase: int) -> Node3D:
+		return vent
+
+
 class FakeBoss:
+	var works := FakeWorks.new()
 	var phase := 2
 	var ship := FakeShip.new()
 	var arena: Node3D
@@ -138,7 +150,7 @@ class Probe extends BotDriver:
 		steered = steer
 		evaded = evade
 
-	func _fight(_target: Node3D, _delta: float) -> void:
+	func _drive(_point: Vector3, _aim, _delta: float) -> void:
 		rams += 1
 
 	func _count(_key: String, _by: float = 1.0) -> void:
@@ -268,20 +280,21 @@ func _check_cued_ring() -> void:
 	var boss := FakeBoss.new()
 	boss.arena = arena
 	boss.ship.hull = hull
+	boss.works.vent = hull
 	game.ctx.boss = boss
 	var bot := Probe.new(game)
 	game.player.at = Vector3(8.0, 0.0, 0.0)
 
-	# Control: no ring cued, the phase 2 move is the hull's ram routine.
+	# Control: no ring cued, the phase 2 move is a run at a vent.
 	bot._fight_boss(DT)
-	_t.eq("no ring cued: the bot rams", bot.rams, 1)
+	_t.eq("no ring cued: the bot runs at the vent", bot.rams, 1)
 
 	# Ring A cued (16 to 21 m): not the close ring, so the ram routine goes on.
 	boss.preview = _preview(Vector2(16.0, 21.0))
 	for i in 30:
 		bot.ticks += 1
 		bot._fight_boss(DT)
-	_t.eq("ring A cued: still the ram routine", bot.rams, 31)
+	_t.eq("ring A cued: still running at the vent", bot.rams, 31)
 	boss.preview.free()
 	boss.preview = null
 

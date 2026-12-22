@@ -1,5 +1,6 @@
 extends SceneTree
 
+const View := preload("res://src/boss/brindle_view.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -40,12 +41,45 @@ func _run() -> void:
 	await physics_frame
 	var cut_mat := hull.material_override as StandardMaterial3D
 	_t.check("D0 the shove cuts the hull away over the ball",
-		ship.is_cutaway(hull) and cut_mat != null and cut_mat.albedo_color.a < 0.2 and hull.transparency == 0.0,
+		ship.is_cutaway(hull) and cut_mat != null and cut_mat.albedo_color.a < 0.2 and hull.transparency == 1.0,
 		"cutaway=%s alpha=%s trans=%.2f" % [ship.is_cutaway(hull), cut_mat.albedo_color.a if cut_mat != null else -1.0, hull.transparency])
 	Harness.defeat(game)
+	# Ending shove grace clears the material. The independent lens cutaway
+	# must remain until the camera and rider have both left the hull.
+	Harness.put_ball(game, boss.arena.point_at(PI / 4.0, 43.0, 1.0))
 	await physics_frame
+	await process_frame
+	await process_frame
 	_t.check("D1 defeat inside the grace makes the hull opaque again",
 		not ship.is_cutaway(hull) and hull.transparency == 0.0,
 		"cutaway=%s trans=%.2f" % [ship.is_cutaway(hull), hull.transparency])
+	# A clear endpoint and a ball inside the frustum can still leave the entire
+	# sightline opaque. Plant a plate halfway along it, outside the rider column.
+	var dummy := Node3D.new()
+	boss.arena.add_child(dummy)
+	var plate := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(6.0, 5.0, 0.1)
+	plate.mesh = box
+	plate.set_meta("bowl_surface", "Ramp")
+	boss.arena.add_child(plate)
+	var view := View.new()
+	dummy.add_child(view)
+	view.bind(boss.arena, game.player, dummy)
+	var lens := Camera3D.new()
+	dummy.add_child(lens)
+	var point: Vector3 = boss.arena.global_position + Vector3.UP * 2.0
+	lens.global_position = point + Vector3.BACK * 8.0
+	plate.global_position = point + Vector3.BACK * 4.0
+	var aim := lens.global_basis
+	_t.check("D2 centred ball behind planted plate fails the sightline", View.blocks(plate, lens.global_position, point))
+	view.clear_view(lens, point)
+	_t.check("D3 the foreground plate cuts away without an aim change", plate.transparency == 1.0 and lens.global_basis == aim)
+	plate.position.x += 5.0
+	view.clear_view(lens, point)
+	_t.check("D4 a clear plate returns", not View.blocks(plate, lens.global_position, point) and plate.transparency == 0.0)
+	lens.global_position.y = point.y - 2.5
+	view.clear_view(lens, point)
+	_t.check("D5 the lens cannot look through the underside of the bowl", lens.global_position.y > boss.arena.ground(lens.global_position))
 	game.free()
 	quit(_t.verdict())

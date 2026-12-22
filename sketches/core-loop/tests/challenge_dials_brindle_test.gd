@@ -50,17 +50,23 @@ func _run() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var fake := Node.new()
 
-	# Damage: the slag and charge hits, by phase.
+	# Marked damage is a fixed fraction even with legacy dial overrides.
+	_game.run.armor_mode = false
 	_boss.phase = 2
 	for mult in [1.0, 2.0]:
 		ChallengeDials.set_overrides({"brindle.damage_mult": mult, "brindle.damage_by_phase": [1.0, 1.5, 1.0, 1.0]})
 		_hits.clear()
 		_boss._slag_hit(fake, ball)
-		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), Rules.SLAG_DAMAGE * mult * 1.5)
+		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), _game.run.max_hp * 0.2)
 	_boss.phase = 3
 	_hits.clear()
 	_boss._charge_hit(fake, ball)
-	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), Rules.CHARGE_DAMAGE * 2.0)
+	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), _game.run.max_hp * 0.2)
+	_game.run.armor_mode = true
+	_game.run.mass = 300
+	var health: float = _game.run.hp
+	_boss._charge_hit(fake, ball)
+	_t.near("armour halves marked damage", health - _game.run.hp, _game.run.max_hp * 0.1)
 	fake.free()
 
 	# Tell: the committed hazards never drop under Hazard.MIN_WARN at tell_mult 0.1, and the slag's

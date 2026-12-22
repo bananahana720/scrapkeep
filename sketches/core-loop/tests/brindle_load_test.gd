@@ -1,0 +1,83 @@
+extends SceneTree
+
+const Load := preload("res://src/boss/crane_load.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
+const Kit := preload("res://src/movement/augment_kit.gd")
+const Augments := preload("res://src/movement/augments.gd")
+const Events := preload("res://src/core/game_events.gd")
+const T := preload("res://tests/support/t.gd")
+const MAGNET := Vector3(0, 5, 0)
+const THROAT := Vector3(14, 7, 0)
+const AWAY := Vector3(0, 1, -10)
+var _t := T.new("brindle_load_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for hz in [60, 90, 120]:
+		_fling(hz, true)
+		_fling(hz, false)
+	var works := Works.new()
+	root.add_child(works)
+	for i in 4:
+		var valve := Node3D.new()
+		works.add_child(valve)
+		valve.position = Vector3.RIGHT.rotated(Vector3.UP, -(i + 0.5) * PI / 2.0) * 43.0
+		works.vents.append(valve)
+	# Plant a stopped ball and duplicate contact. Neither may open another sector.
+	works.enter(2)
+	for i in 4:
+		var at := works.vents[i].global_position
+		_t.check("resting on vent %d does nothing" % i, not works.open_vent(at, 0.0))
+		_t.check("ram opens vent %d once" % i, works.open_vent(at, 14.0) and not works.open_vent(at, 14.0))
+		for j in 4:
+			_t.check("after %d vents, quarter %d matches its valve" % [i + 1, j], works.cooled(works.vents[j].global_position * 0.5) == (j <= i))
+	works.free()
+	quit(_t.verdict())
+
+
+func _fling(hz: int, hooked: bool) -> void:
+	var events := Events.new()
+	root.add_child(events)
+	var bundle := Load.new()
+	root.add_child(bundle)
+	bundle.build(events)
+	var kit := Kit.new()
+	var dt := 1.0 / hz
+	bundle.lift(AWAY, 37)
+	for i in hz:
+		bundle.step(dt, MAGNET, THROAT, AWAY, Vector3.ZERO, kit)
+	_t.check("%d Hz moving handle" % hz, bundle.collision_layer == Augments.GRAPPLE_HANDLE_MASK and not bundle.is_dead())
+	var drive := Vector3.RIGHT * 15.0
+	if hooked:
+		Augments.attach(kit, AWAY, bundle.global_position, Vector3.ZERO, bundle)
+		for i in hz / 2:
+			bundle.step(dt, MAGNET, THROAT, AWAY, drive, kit)
+		kit.drop_line("out_of_reach")
+		events.line_state_changed.emit("broke", bundle, AWAY, "out_of_reach")
+		bundle.step(dt, MAGNET, THROAT, AWAY, drive, kit)
+		_t.check("%d Hz snapped line does not throw the load" % hz, not bundle.is_dead())
+		Augments.attach(kit, AWAY, bundle.global_position, Vector3.ZERO, bundle)
+		bundle.step(dt, MAGNET, THROAT, AWAY, drive, kit)
+		kit.drop_line()
+		events.line_state_changed.emit("let_go", bundle, AWAY, "")
+		bundle.step(dt, MAGNET, THROAT, AWAY, drive, kit)
+	else:
+		bundle.step(dt, MAGNET, THROAT, bundle.global_position, Vector3.ZERO, kit)
+		_t.check("%d Hz resting overlap cannot launch cargo" % hz, not bundle.is_dead())
+		bundle.step(dt, MAGNET, THROAT, bundle.global_position, drive, kit)
+	var contacts := 0
+	var arrival := 0.0
+	for i in hz * 4:
+		if bundle.step(dt, MAGNET, THROAT, AWAY, drive, kit):
+			contacts += 1
+			arrival = (i + 1) * dt
+	var expected := 1.05 if hooked else 2.65
+	_t.check("%d Hz %s reaches the mouth exactly once" % [hz, "release" if hooked else "ram"],
+		contacts == 1 and absf(arrival - expected) < dt * 1.1 and bundle.global_position.is_equal_approx(THROAT)
+		and bundle.stolen == 37 and bundle.collision_layer == 0, str([arrival, contacts]))
+	bundle.free()
+	events.free()

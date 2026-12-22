@@ -260,7 +260,13 @@ func _check_sweeps(hz: int) -> void:
 	var markers = _game.hud.edge_markers
 	markers.objective_id = "shoot_magnets"
 	_check_winding_house(hz)
-	for _tick in 14 * hz:
+	# Empty each loaded arm with a ram so it can sweep again.
+	for _tick in 18 * hz:
+		var load = _boss.works.nearest(_game.player.shown_position(), 1)
+		if load != null:
+			Harness.put_ball(_game, load.global_position, Vector3.RIGHT * 15.0)
+		else:
+			Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 30.0)
 		_boss.advance(1.0 / hz)
 		var active := [null, null]
 		var hazards: Array = _boss.active_hazards()
@@ -334,7 +340,7 @@ func _check_sweeps(hz: int) -> void:
 			strokes[i].observe(_boss.ship, active[i], hz, snap and i == 0, locked and i == 0)
 			timed = timed and fields[i].is_visible_in_tree() == (active[i] != null)
 			ended[i] = ended[i] or (struck[i] and active[i] == null)
-		if strokes.all(func(s): return s.settled and s.cooled) and active != [null, null]:
+		if strokes.all(func(s): return s.settled and s.cooled) and revealed == [true, true] and active != [null, null]:
 			break
 	for stroke in strokes:
 		_t.check("%d Hz arm %d closes the charge ring on release" % [hz, stroke.arm],
