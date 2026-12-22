@@ -59,7 +59,7 @@ func _run() -> void:
 		var row_id := String(c[1])
 		var launch_v := float(c[2])
 		var heavy := bool(c[3])
-		var site := _find_site(acts, row_id)
+		var site = _find_site(acts, row_id)
 		if site == null:
 			print("SPEED_PROBE %s missing site=%s" % [label, row_id])
 			all_ok = false

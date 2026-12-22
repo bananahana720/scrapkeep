@@ -55,7 +55,7 @@ const FRONTS := {
 		"loose": "",
 		"recess": "world_one",
 		"break_mode": "swap",
-		"size": Vector3(4.0, 20.86, 0.42),
+		"size": Vector3(4.0, 14.0, 0.425),
 		"sound": "destructible_scrap",
 		"clue": "gap_light",
 		"board_y": 3.0,
@@ -130,7 +130,7 @@ const FRONTS := {
 		"loose_count": 4,
 		"recess": "world_two",
 		"break_mode": "scatter",
-		"size": Vector3(12.66, 4.58, 2.79),
+		"size": Vector3(12.66, 4.18, 2.79),
 		"sound": "destructible_wood",
 		"clue": "gap_light",
 		"board_y": 2.4,
@@ -296,6 +296,8 @@ static func build(site: Node3D, info: Dictionary, make_wall: Callable) -> Dictio
 		"repeat_x": repeat_x,
 		"sound": String(row.get("sound", "destructible_rock")),
 		"board_node": board_node,
+		"board_pos": back_pos,
+		"board_nodes": [],
 		"opened": false,
 	}
 
@@ -371,6 +373,9 @@ static func break_open(
 	var board_node: Node3D = state.get("board_node")
 	if board_node != null and is_instance_valid(board_node):
 		board_node.visible = true
+	for bn in state.get("board_nodes", []):
+		if bn is Node3D and is_instance_valid(bn):
+			(bn as Node3D).visible = true
 	var sound_id := String(state.get("sound", ""))
 	if sound_id != "" and sfx_parent != null and is_instance_valid(sfx_parent) and stream_lookup.is_valid():
 		var stream: AudioStreamWAV = stream_lookup.call(sound_id)
@@ -446,12 +451,42 @@ static func _recess_material(style: Dictionary, darken := 1.0) -> StandardMateri
 	return mat
 
 
+static func _box_array_mesh(sz: Vector3) -> ArrayMesh:
+	var hx := sz.x * 0.5
+	var hy := sz.y * 0.5
+	var hz := sz.z * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces := [
+		[Vector3(-hx, -hy, hz), Vector3(hx, -hy, hz), Vector3(hx, hy, hz), Vector3(-hx, hy, hz), Vector3.BACK],
+		[Vector3(hx, -hy, -hz), Vector3(-hx, -hy, -hz), Vector3(-hx, hy, -hz), Vector3(hx, hy, -hz), Vector3.FORWARD],
+		[Vector3(hx, -hy, hz), Vector3(hx, -hy, -hz), Vector3(hx, hy, -hz), Vector3(hx, hy, hz), Vector3.RIGHT],
+		[Vector3(-hx, -hy, -hz), Vector3(-hx, -hy, hz), Vector3(-hx, hy, hz), Vector3(-hx, hy, -hz), Vector3.LEFT],
+		[Vector3(-hx, hy, hz), Vector3(hx, hy, hz), Vector3(hx, hy, -hz), Vector3(-hx, hy, -hz), Vector3.UP],
+		[Vector3(-hx, -hy, -hz), Vector3(hx, -hy, -hz), Vector3(hx, -hy, hz), Vector3(-hx, -hy, hz), Vector3.DOWN],
+	]
+	for f: Array in faces:
+		var n: Vector3 = f[4]
+		st.set_normal(n)
+		st.set_uv(Vector2(0.0, 1.0))
+		st.add_vertex(f[0])
+		st.set_uv(Vector2(1.0, 1.0))
+		st.add_vertex(f[1])
+		st.set_uv(Vector2(1.0, 0.0))
+		st.add_vertex(f[2])
+		st.set_uv(Vector2(0.0, 1.0))
+		st.add_vertex(f[0])
+		st.set_uv(Vector2(1.0, 0.0))
+		st.add_vertex(f[2])
+		st.set_uv(Vector2(0.0, 0.0))
+		st.add_vertex(f[3])
+	return st.commit()
+
+
 static func _recess_slab(parent: Node3D, label: String, sz: Vector3, at: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = label
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
+	mi.mesh = _box_array_mesh(sz)
 	mi.material_override = mat
 	mi.position = at
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -463,9 +498,8 @@ static func _attach_clue(wall: Node3D, sz: Vector3, kind: String) -> void:
 		"warm_light":
 			var glow := MeshInstance3D.new()
 			glow.name = "FrontWarmGlow"
-			var gm := BoxMesh.new()
-			gm.size = Vector3(sz.x * 0.84, minf(sz.y * 0.82, 5.2), 0.14)
-			glow.mesh = gm
+			var g_h := minf(sz.y * 0.82, 5.2)
+			glow.mesh = _box_array_mesh(Vector3(sz.x * 0.84, g_h, 0.14))
 			var gmat := StandardMaterial3D.new()
 			gmat.albedo_color = Color(1.0, 0.72, 0.28)
 			gmat.emission_enabled = true
@@ -473,7 +507,7 @@ static func _attach_clue(wall: Node3D, sz: Vector3, kind: String) -> void:
 			gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			FlashGuard.set_emission(gmat, 1.0, 2.8)
 			glow.material_override = gmat
-			glow.position = Vector3(0.0, -sz.y * 0.5 + gm.size.y * 0.5 + 0.6, -(sz.z * 0.5 + 0.18))
+			glow.position = Vector3(0.0, -sz.y * 0.5 + g_h * 0.5 + 0.6, -(sz.z * 0.5 + 0.18))
 			glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			wall.add_child(glow)
 		"gap_light":
@@ -485,20 +519,17 @@ static func _attach_clue(wall: Node3D, sz: Vector3, kind: String) -> void:
 			FlashGuard.set_emission(lmat, 1.0, 2.6)
 			var sill := MeshInstance3D.new()
 			sill.name = "FrontGapLightSill"
-			var sm := BoxMesh.new()
-			sm.size = Vector3(sz.x * 0.72, 0.22, 0.12)
-			sill.mesh = sm
+			sill.mesh = _box_array_mesh(Vector3(sz.x * 0.72, 0.22, 0.12))
 			sill.material_override = lmat
 			sill.position = Vector3(0.0, -sz.y * 0.5 + 0.18, sz.z * 0.5 + 0.05)
 			sill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			wall.add_child(sill)
 			var jamb := MeshInstance3D.new()
 			jamb.name = "FrontGapLightJamb"
-			var jm := BoxMesh.new()
-			jm.size = Vector3(0.18, minf(sz.y * 0.78, 5.4), 0.12)
-			jamb.mesh = jm
+			var j_h := minf(sz.y * 0.78, 5.4)
+			jamb.mesh = _box_array_mesh(Vector3(0.18, j_h, 0.12))
 			jamb.material_override = lmat
-			jamb.position = Vector3(sz.x * 0.36, -sz.y * 0.5 + jm.size.y * 0.5 + 0.25, sz.z * 0.5 + 0.05)
+			jamb.position = Vector3(sz.x * 0.36, -sz.y * 0.5 + j_h * 0.5 + 0.25, sz.z * 0.5 + 0.05)
 			jamb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			wall.add_child(jamb)
 		"water_seep":
@@ -511,18 +542,14 @@ static func _attach_clue(wall: Node3D, sz: Vector3, kind: String) -> void:
 			for x_off in [-sz.x * 0.24, 0.0, sz.x * 0.22]:
 				var stream := MeshInstance3D.new()
 				stream.name = "FrontWaterSeep"
-				var wm := BoxMesh.new()
-				wm.size = Vector3(0.32, h, 0.08)
-				stream.mesh = wm
+				stream.mesh = _box_array_mesh(Vector3(0.32, h, 0.08))
 				stream.material_override = wmat
 				stream.position = Vector3(x_off, -sz.y * 0.5 + h * 0.5, sz.z * 0.5 + 0.04)
 				stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				wall.add_child(stream)
 			var pool := MeshInstance3D.new()
 			pool.name = "FrontSeepPool"
-			var pm := BoxMesh.new()
-			pm.size = Vector3(sz.x * 0.78, 0.08, 2.2)
-			pool.mesh = pm
+			pool.mesh = _box_array_mesh(Vector3(sz.x * 0.78, 0.08, 2.2))
 			pool.material_override = wmat
 			pool.position = Vector3(0.0, -sz.y * 0.5 + 0.06, sz.z * 0.5 + 1.05)
 			pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

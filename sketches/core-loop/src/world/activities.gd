@@ -1481,24 +1481,23 @@ func _hang_room_log(s: Site, room_id: String) -> void:
 
 func _hang_board(s: Site, site_name: String, title: String, text: String) -> void:
 	s.name = site_name
-	var board_parent: Node3D = s
 	var board_y := ROOM_LOG_HEIGHT
 	var board_z := -WALL_DEPTH + 0.06
-	if s.has_meta("front_state"):
-		var fstate: Dictionary = s.get_meta("front_state")
-		board_parent = fstate["board_node"]
-		board_y = 0.0
-		board_z = 0.0
-	var frame: Node3D = FindKit.part("FindBoardFrame", board_parent)
-	var board: Node3D = FindKit.part("FindBoard", board_parent)
+	var has_front := s.has_meta("front_state")
+	if has_front:
+		var bp: Vector3 = (s.get_meta("front_state") as Dictionary).get("board_pos", Vector3(0.0, ROOM_LOG_HEIGHT, -WALL_DEPTH + 0.06))
+		board_y = bp.y
+		board_z = bp.z
+	var frame: Node3D = FindKit.part("FindBoardFrame", s)
+	var board: Node3D = FindKit.part("FindBoard", s)
 	if frame != null and board != null:
 		frame.position = Vector3(0.0, board_y, board_z - 0.04)
 		board.position = frame.position
 		(board as MeshInstance3D).material_override = _solid(Palette.CHARCOAL)
 	else:
-		frame = _mesh_box(board_parent, Vector3(ROOM_BOARD_SIZE.x + 0.3, ROOM_BOARD_SIZE.y + 0.3, 0.08),
+		frame = _mesh_box(s, Vector3(ROOM_BOARD_SIZE.x + 0.3, ROOM_BOARD_SIZE.y + 0.3, 0.08),
 			Vector3(0.0, board_y, board_z), _solid(Palette.BRASS))
-		board = _mesh_box(board_parent, Vector3(ROOM_BOARD_SIZE.x, ROOM_BOARD_SIZE.y, 0.08),
+		board = _mesh_box(s, Vector3(ROOM_BOARD_SIZE.x, ROOM_BOARD_SIZE.y, 0.08),
 			Vector3(0.0, board_y, board_z + 0.04), _solid(Palette.CHARCOAL))
 	frame.name = "RoomBoardFrame"
 	board.name = "RoomBoard"
@@ -1514,7 +1513,14 @@ func _hang_board(s: Site, site_name: String, title: String, text: String) -> voi
 	label.modulate = Palette.LEDGER
 	label.render_priority = 2
 	label.outline_render_priority = 1
-	board_parent.add_child(label)
+	s.add_child(label)
+	if has_front:
+		var fs: Dictionary = s.get_meta("front_state")
+		var bnodes: Array = fs.get("board_nodes", [])
+		for n in [frame, board, label]:
+			n.visible = false
+			bnodes.append(n)
+		fs["board_nodes"] = bnodes
 
 
 func _chalk_tally(wall: Node3D) -> void:
