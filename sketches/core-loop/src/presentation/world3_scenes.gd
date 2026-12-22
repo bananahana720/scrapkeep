@@ -82,6 +82,35 @@ const SCENES := [
 			"Lamp": "amber_lamp",
 		},
 	},
+	{
+		"id": "glove_bench",
+		"marker_row": "yard",
+		"model": "w3_glove_bench",
+		"at": Vector2(24.0, -140.0),
+		"yaw_deg": -155.0,
+		"y_offset": 0.68,
+		"slope_span_z": 0.0,
+		"ground_legs": {
+			"embed_m": 0.08,
+			"posts": [
+				{"at": Vector2(-1.56, -0.34), "top_y": -0.02, "size": 0.14, "foot": 0.38},
+				{"at": Vector2( 1.56, -0.34), "top_y": -0.02, "size": 0.14, "foot": 0.38},
+				{"at": Vector2(-1.56,  0.34), "top_y": -0.02, "size": 0.14, "foot": 0.38},
+				{"at": Vector2( 1.56,  0.34), "top_y": -0.02, "size": 0.14, "foot": 0.38},
+			],
+			"step_legs": [],
+			"braces": [
+				[Vector2(-1.56, -0.34), Vector2(1.56, -0.34)],
+				[Vector2(-1.56,  0.34), Vector2(1.56,  0.34)],
+			],
+			"uphill_ropes": {
+				"anchors_local": [Vector3(-1.62, 0.64, -0.35)],
+				"reach_m": 2.4,
+				"spread_z": 0.0,
+				"radius": 0.028,
+			},
+		},
+	},
 ]
 
 
@@ -267,7 +296,7 @@ static func _build_ground_legs(cfg: Dictionary, origin: Vector3, yaw: float, map
 		for r_idx in anchors.size():
 			var a_loc: Vector3 = anchors[r_idx]
 			var a_w := xf * a_loc
-			var s_sign := -1.0 if r_idx == 0 else 1.0
+			var s_sign := 0.0 if anchors.size() == 1 else (-1.0 if r_idx == 0 else 1.0)
 			var peg_wx := a_w.x + up_w.x * reach + side_w.x * spread * s_sign
 			var peg_wz := a_w.z + up_w.y * reach + side_w.y * spread * s_sign
 			var peg_gy := _ground_y(ground, map, peg_wx, peg_wz)
