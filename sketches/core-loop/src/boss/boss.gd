@@ -133,6 +133,9 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	ctx.root.add_child(arena)
 	ship = Requisition.new()
 	arena.add_child(ship)
+	# Register the solids in their starting pose, including on retry.
+	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
+	_move_ship_on_circle(0.0)
 	ship.build(self)
 	ctx.camera.set_contact_subject(ship)
 	state = FIGHT
@@ -144,8 +147,6 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	stuns = 0
 	clashes = 0
 	catches = 0
-	_ship_angle = deg_to_rad(Arena.ENTRY_ANGLE) + PI
-	_move_ship_on_circle(0.0)
 	_place_ball(entry_velocity)
 	ctx.flow.boss_active = true
 	ctx.flow.boss_plating = Rules.HULL_PLATING
