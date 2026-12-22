@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -172,16 +173,16 @@ func _check_paint(bola: Node3D) -> void:
 	_check(found, "the resting body surface is the Fleet oxide colour (RUST) on the enemy's own material")
 	bola.flash()
 	bola._update_flash(0.0)
-	var hit: Color = bola._material.albedo_color
-	_check(not hit.is_equal_approx(Palette.RUST) and bola._material.emission_enabled, "a hit flashes the body through the existing event")
+	_check(HitEdge.worn_by(bola) > 0 and bola._material.albedo_color.is_equal_approx(Palette.RUST) and not bola._material.emission_enabled,
+		"a hit lights the outline through the existing event and keeps the paint")
 	for i in 20:
 		bola._update_flash(0.1)
-	_check(bola._material.albedo_color.is_equal_approx(Palette.RUST) and not bola._material.emission_enabled, "the body returns to oxide after the flash")
+	_check(HitEdge.worn_by(bola) == 0 and bola._material.albedo_color.is_equal_approx(Palette.RUST) and not bola._material.emission_enabled, "the light is gone after the flash")
 	var second: Node3D = game.ctx.spawner.spawn_enemy("bola_thrower", Vector3(20, 30, 0))
 	second.flash()
 	second._update_flash(0.0)
 	bola._update_flash(0.0)
-	_check(second._material != bola._material and bola._material.albedo_color.is_equal_approx(Palette.RUST),
+	_check(second._material != bola._material and HitEdge.worn_by(second) > 0 and HitEdge.worn_by(bola) == 0,
 		"a second thrower's flash leaves this one's body unlit")
 
 

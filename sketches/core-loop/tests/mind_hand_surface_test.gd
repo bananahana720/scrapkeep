@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Game := preload("res://src/game.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -54,11 +55,11 @@ func _run() -> void:
 			hand._update_flash(0.0)
 			_t.check("live hit starts an 80 ms shared white flash", hand.hp < hp
 				and is_equal_approx(hand.HIT_FLASH_SECONDS, 0.08) and hand._flash > 0.0
-				and body.albedo_color == Color(1.0, 1.0, 0.85) and body.emission_enabled
-				and body.emission == EventKinds.role_color("neutral"))
-			_t.check("hit does not flash the other hand", other._material != body and not other._material.emission_enabled)
+				and HitEdge.worn_by(hand) > 0 and HitEdge.light_on(hand).a > 0.0
+				and body.albedo_color == rest and not body.emission_enabled)
+			_t.check("hit does not flash the other hand", other._material != body and HitEdge.worn_by(other) == 0)
 			hand._update_flash(hand.HIT_FLASH_SECONDS)
-			_t.check("flash returns to authored rest", not body.emission_enabled and body.albedo_color == rest)
+			_t.check("flash returns to authored rest", HitEdge.worn_by(hand) == 0 and not body.emission_enabled and body.albedo_color == rest)
 			var finish := rim.albedo_color
 			for state in ["slate", "amber", ""]:
 				hand.set_tint(state)

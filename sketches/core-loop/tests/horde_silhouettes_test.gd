@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
@@ -190,18 +191,19 @@ func _test_swarm_flash() -> void:
 	drone.flash()
 	await physics_frame
 	await physics_frame
-	_t.check("The hit lights the same enamel", paint.emission_enabled and paint.emission_energy_multiplier > 0.0)
+	_t.check("The hit lights the drone's outline", HitEdge.worn_by(drone) > 0 and HitEdge.light_on(drone).a > 0.0
+		and is_zero_approx(paint.emission_energy_multiplier) and paint.albedo_color == enamel)
 	for tick in ceili(0.5 * Engine.physics_ticks_per_second):
 		await physics_frame
 	_t.check("The flash fades without changing the drone shader", is_zero_approx(drone.flash_amount())
-		and paint.emission_enabled and is_zero_approx(paint.emission_energy_multiplier) and paint.albedo_color == enamel)
+		and HitEdge.worn_by(drone) == 0 and paint.emission_enabled and is_zero_approx(paint.emission_energy_multiplier) and paint.albedo_color == enamel)
 	drone.flash()
 	await physics_frame
 	await physics_frame
 	drone.reset_for_pool()
 	drone.setup(null, null, null, Callable(), 1.0)
 	_t.check("A reused drone keeps the same unlit paint", hull.get_active_material(0) == paint
-		and paint.emission_enabled and is_zero_approx(paint.emission_energy_multiplier) and paint.albedo_color == enamel)
+		and HitEdge.worn_by(drone) == 0 and paint.emission_enabled and is_zero_approx(paint.emission_energy_multiplier) and paint.albedo_color == enamel)
 	drone.free()
 
 

@@ -95,22 +95,46 @@ static func clear(meshes: Array[MeshInstance3D]) -> void:
 			mi.material_overlay = null
 
 
-# The colour and strength of the light on `root`; clear when nothing under it is lit.
+# The colour and strength of the light on `root`; clear when nothing under it is lit. A body in
+# the enemy shader draws its own edge, any other wears the shared overlay.
 static func light_on(root: Node) -> Color:
 	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		if _material != null and mi.material_overlay == _material:
-			return mi.get_instance_shader_parameter(&"inst_edge_light")
+		var lit := _light_of(node as MeshInstance3D)
+		if lit.a > 0.0:
+			return lit
 	return Color(0.0, 0.0, 0.0, 0.0)
 
 
-# How many meshes under `root` are lit.
+# How many meshes under `root` show an edge.
 static func worn_by(root: Node) -> int:
 	var count := 0
 	for node in root.find_children("*", "MeshInstance3D", true, false):
-		if _material != null and (node as MeshInstance3D).material_overlay == _material:
+		var mi := node as MeshInstance3D
+		if _wears_overlay(mi) or _shader_kind(mi) > 0.0:
 			count += 1
 	return count
+
+
+static func _wears_overlay(mi: MeshInstance3D) -> bool:
+	return _material != null and mi.material_overlay == _material
+
+
+static func _shader_kind(mi: MeshInstance3D) -> float:
+	var edge = mi.get_instance_shader_parameter(&"inst_hit_edge")
+	return (edge as Vector4).w if edge != null else 0.0
+
+
+static func _light_of(mi: MeshInstance3D) -> Color:
+	if _wears_overlay(mi):
+		return mi.get_instance_shader_parameter(&"inst_edge_light")
+	var kind := _shader_kind(mi)
+	if kind > STRIKE:
+		var glow: Color = mi.get_instance_shader_parameter(&"inst_emit_color")
+		return Color(glow.r, glow.g, glow.b, float(mi.get_instance_shader_parameter(&"inst_emit_energy")) / LIGHT)
+	if kind > 0.0:
+		var flash: Vector4 = mi.get_instance_shader_parameter(&"inst_flash_albedo")
+		return Color(flash.x, flash.y, flash.z, flash.w)
+	return Color(0.0, 0.0, 0.0, 0.0)
 
 
 static func warm_view() -> MeshInstance3D:

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
@@ -10,7 +11,7 @@ const T := preload("res://tests/support/t.gd")
 
 # FX-05 (effects critique E5): a hostile mark lands. When a hostile ground mark goes live it
 # leaves an ink crack ring and a dust kick at its edge, drawn from the committed descriptor,
-# and the attacker's body goes HAZARD for STRIKE_FRAMES physics frames on its strike.
+# and the attacker's outline lights HAZARD for STRIKE_FRAMES physics frames on its strike.
 # - INSTANT ring, LANE and PROJECTILE landings each leave one Flash with crack ink; the cracks
 #   start on the committed edge (the radius contains() flips at, or a lane's rails and cap).
 # - A wave, a harmless field, the player's own mark and an air-only net leave no crack (the
@@ -18,7 +19,7 @@ const T := preload("res://tests/support/t.gd")
 # - The same descriptor draws the same cracks; an open gap in a ring gets none.
 # - Dust leaves the edge and is thrown DUST_KICK out; Reduced motion keeps it at the edge.
 # - The Flash frees itself once its longest part is done.
-# - The strike tint: HAZARD on the body for STRIKE_FRAMES frames, then the rest look; a hit
+# - The strike tint: HAZARD on the outline for STRIKE_FRAMES frames, then the rest look; a hit
 #   flash wins; Reduce flashes keeps the tint at its information share.
 # Evidence limit: headless geometry and material state, not a rendered still or the feel.
 
@@ -193,6 +194,10 @@ func _body() -> Node:
 	var e = Enemy.new()
 	e._base_color = Palette.RUST
 	e._material = Palette.solid(Palette.RUST)
+	var hull := MeshInstance3D.new()
+	hull.mesh = BoxMesh.new()
+	hull.material_override = e._material
+	e.add_child(hull)
 	_world.add_child(e)
 	e._atk = {"instance": 1, "row": "E01", "phase": Enemy.PHASE_WINDUP, "managed": false, "tele": null, "geometry": {}, "progress": 1.0}
 	return e
@@ -205,11 +210,14 @@ func _check_strike() -> void:
 	var lit := []
 	for i in Enemy.STRIKE_FRAMES + 2:
 		e._update_flash(dt)
-		lit.append(e._material.albedo_color.is_equal_approx(Palette.RUST.lerp(Palette.HAZARD, Enemy.STRIKE_TINT)) and e._material.emission == Palette.HAZARD)
+		var edge := HitEdge.light_on(e)
+		lit.append(Color(edge, 1.0).is_equal_approx(Color(Palette.HAZARD, 1.0)) and is_equal_approx(edge.a, Enemy.STRIKE_TINT)
+			and e._material.albedo_color.is_equal_approx(Palette.RUST))
 	var want := []
 	for i in Enemy.STRIKE_FRAMES + 2:
 		want.append(i < Enemy.STRIKE_FRAMES)
-	t.check("strike tint", lit == want and e._material.albedo_color.is_equal_approx(Palette.RUST) and not e._material.emission_enabled,
+	t.check("strike tint", lit == want and e._material.albedo_color.is_equal_approx(Palette.RUST) and not e._material.emission_enabled
+		and HitEdge.worn_by(e) == 0,
 		"HAZARD per frame %s (want %s), then the rest look" % [lit, want])
 	e.free()
 
@@ -217,15 +225,16 @@ func _check_strike() -> void:
 	hit.flash()
 	hit._facts_phase(Enemy.PHASE_STRIKE)
 	hit._update_flash(dt)
-	t.check("hit flash wins", hit._material.emission != Palette.HAZARD and not hit.strike_flashing(), "a body flashing from a hit keeps the hit's look")
+	t.check("hit flash wins", HitEdge.light_on(hit).a > 0.0 and not Color(HitEdge.light_on(hit), 1.0).is_equal_approx(Color(Palette.HAZARD, 1.0))
+		and not hit.strike_flashing(), "a body flashing from a hit keeps the hit's look")
 	hit.free()
 
 	FlashGuard.on = true
 	var dim = _body()
 	dim._facts_phase(Enemy.PHASE_STRIKE)
 	dim._update_flash(dt)
-	var want_dim := Palette.RUST.lerp(Palette.HAZARD, Enemy.STRIKE_TINT * FlashGuard.INFO_SHARE)
-	t.check("reduce flashes", dim._material.albedo_color.is_equal_approx(want_dim) and dim.strike_flashing(),
-		"tint %s, want %s" % [dim._material.albedo_color, want_dim])
+	var want_dim := Enemy.STRIKE_TINT * FlashGuard.INFO_SHARE
+	t.check("reduce flashes", is_equal_approx(HitEdge.light_on(dim).a, want_dim) and dim.strike_flashing(),
+		"strength %f, want %f" % [HitEdge.light_on(dim).a, want_dim])
 	FlashGuard.on = false
 	dim.free()

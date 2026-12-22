@@ -2,6 +2,7 @@
 # counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Anchor := preload("res://src/combat/anchor_crew.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_three/enemy_anchor_crew.glb"
@@ -280,8 +281,9 @@ func _run() -> void:
 		t.check("body and reel flash, hook stays separate", _material(body, 0) == actor._material and _material(reel, 0) == actor._material and _material(tools, 0) != actor._material)
 		actor.flash()
 		actor._update_flash(0.0)
-		t.check("body hit flash", actor._material.emission_enabled and not other._material.emission_enabled)
+		t.check("a hit lights this crew's outline and no other's", HitEdge.worn_by(actor) > 0 and HitEdge.worn_by(other) == 0
+			and not actor._material.emission_enabled and actor._material.albedo_color == Color.WHITE)
 		actor._update_flash(1.0)
-		t.check("paint restores after flash", not actor._material.emission_enabled and actor._material.albedo_color == Color.WHITE and actor._material.vertex_color_use_as_albedo)
+		t.check("paint restores after flash", HitEdge.worn_by(actor) == 0 and not actor._material.emission_enabled and actor._material.albedo_color == Color.WHITE and actor._material.vertex_color_use_as_albedo)
 	fixture.free()
 	quit(t.verdict())

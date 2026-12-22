@@ -2,6 +2,7 @@
 # counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const Drill := preload("res://src/combat/drill_crew.gd")
 const Motion := preload("res://src/presentation/enemy_motion.gd")
@@ -310,9 +311,10 @@ func _run() -> void:
 			and body.get_surface_override_material(0) == rig._material)
 		rig.flash()
 		rig._update_flash(0.0)
-		t.check("body flash still registered", rig._material.emission_enabled and not other._material.emission_enabled)
+		t.check("body flash still registered", HitEdge.worn_by(rig) > 0 and HitEdge.worn_by(other) == 0
+			and not rig._material.emission_enabled and rig._material.albedo_color == Color.WHITE)
 		rig._update_flash(1.0)
-		t.check("flash resets vertex paint", not rig._material.emission_enabled and rig._material.albedo_color == Color.WHITE)
+		t.check("flash resets vertex paint", HitEdge.worn_by(rig) == 0 and not rig._material.emission_enabled and rig._material.albedo_color == Color.WHITE)
 		rig.on_struck("shot", "", {"full": true})
 		t.check("plate group hides alone", not plate.visible and body.visible and bit.visible)
 		t.check("plate state isolated between instances", other._plate.visible)

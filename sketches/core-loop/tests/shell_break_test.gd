@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const ImpactSpray := preload("res://src/presentation/impact_spray.gd")
@@ -43,13 +44,13 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		target.flash()
 		_t.check("the flash starts on the hit tick at %d Hz" % hz, target.flash_amount() == 1.0
-			and body.get_instance_shader_parameter("inst_emit_energy") > 0.0)
+			and body.get_instance_shader_parameter("inst_hit_edge").w == HitEdge.HIT and HitEdge.light_on(target).a > 0.0)
 		var ticks := 0
 		while ticks <= hz and target.flash_amount() > 0.0:
 			target._physics_process(1.0 / hz)
 			ticks += 1
 		_t.check("armour is back in shade within four film frames at %d Hz" % hz,
-			ticks >= 0.08 * hz and ticks <= ceili(0.13 * hz) and is_zero_approx(body.get_instance_shader_parameter("inst_emit_energy")), str(ticks))
+			ticks >= 0.08 * hz and ticks <= ceili(0.13 * hz) and HitEdge.worn_by(target) == 0, str(ticks))
 		_scaled_roll(hz)
 		for kind in ["chaser", "plated_brute"]:
 			_landing(kind, hz)

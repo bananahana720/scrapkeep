@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const GLB := "res://assets/models/world_one/enemy_catch_trap.glb"
@@ -143,9 +144,9 @@ func _check_paint(enemy: Node3D, scene: Node3D) -> void:
 	_check(enemy._base_color.is_equal_approx(Palette.RUST) and enemy._material.albedo_color.is_equal_approx(Palette.RUST), "resting crew is Fleet oxide")
 	enemy.flash()
 	enemy._update_flash(0.0)
-	_check(enemy._material.emission_enabled and enemy._material.albedo_color.is_equal_approx(Palette.RUST.lerp(Color(1, 1, 0.85), 1.0)), "existing body flash responds")
+	_check(HitEdge.worn_by(enemy) > 0 and enemy._material.albedo_color.is_equal_approx(Palette.RUST) and not enemy._material.emission_enabled, "a hit lights the outline and keeps the paint")
 	enemy._update_flash(1.0)
-	_check(not enemy._material.emission_enabled and enemy._material.albedo_color.is_equal_approx(Palette.RUST), "body flash recovers")
+	_check(HitEdge.worn_by(enemy) == 0 and not enemy._material.emission_enabled and enemy._material.albedo_color.is_equal_approx(Palette.RUST), "the light goes out")
 
 
 func _check_footprint(enemy: Node3D) -> void:

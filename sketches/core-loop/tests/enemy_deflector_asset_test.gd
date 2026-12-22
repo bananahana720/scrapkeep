@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 
@@ -212,8 +213,8 @@ func _check_paint(dish: Node3D) -> void:
 		"resting state: the body is Fleet oxide (RUST)")
 	dish.flash()
 	dish._update_flash(0.0)
-	var want: Color = Palette.RUST.lerp(Color(1.0, 1.0, 0.85), 1.0)
-	_check(dish._material.albedo_color.is_equal_approx(want) and dish._material.emission_enabled, "hit state: the existing flash lerps the body toward cream with amber emission")
+	_check(HitEdge.worn_by(dish) > 0 and dish._material.albedo_color.is_equal_approx(Palette.RUST) and not dish._material.emission_enabled,
+		"hit state: the outline lights and the paint stays oxide")
 	for i in 20:
 		dish._update_flash(0.1)
-	_check(dish._material.albedo_color.is_equal_approx(Palette.RUST) and not dish._material.emission_enabled, "recovery state: the body returns to oxide")
+	_check(HitEdge.worn_by(dish) == 0 and dish._material.albedo_color.is_equal_approx(Palette.RUST) and not dish._material.emission_enabled, "recovery state: the light is gone")

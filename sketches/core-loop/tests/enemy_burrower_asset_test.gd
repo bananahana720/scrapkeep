@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Burrower := preload("res://src/combat/burrower.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_burrower.glb"
@@ -157,8 +158,9 @@ func _run() -> void:
 	t.check("body flash slot registered", unit._crew.get_surface_override_material(0) == unit._material)
 	unit.flash()
 	unit._update_flash(0.0)
-	t.check("existing hit flash works", unit._material.emission_enabled)
+	var paint: StandardMaterial3D = unit._material
+	t.check("existing hit flash works", HitEdge.worn_by(unit) > 0 and not paint.emission_enabled and paint.albedo_color == Color.WHITE)
 	unit._update_flash(2.0)
-	t.check("hit flash settles", not unit._material.emission_enabled and unit._material.albedo_color == Color.WHITE)
+	t.check("hit flash settles", HitEdge.worn_by(unit) == 0 and not paint.emission_enabled and paint.albedo_color == Color.WHITE)
 	fixture.free()
 	quit(t.verdict())

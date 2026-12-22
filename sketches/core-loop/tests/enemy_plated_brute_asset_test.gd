@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const BruteMask := preload("res://src/combat/brute_mask.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -204,16 +205,16 @@ func _check_paint(brute: Node3D) -> void:
 	_check(found, "the glb's fleet_paint surface (%d) is the Fleet oxide colour (RUST) on the enemy's own material" % slot)
 	brute.flash()
 	brute._update_flash(0.0)
-	var hit: Color = brute._material.albedo_color
-	_check(not hit.is_equal_approx(Palette.RUST) and brute._material.emission_enabled, "a hit flashes the body through the existing event")
+	_check(HitEdge.worn_by(brute) > 0 and brute._material.albedo_color.is_equal_approx(Palette.RUST) and not brute._material.emission_enabled,
+		"a hit lights the outline through the existing event and keeps the paint")
 	for i in 20:
 		brute._update_flash(0.1)
-	_check(brute._material.albedo_color.is_equal_approx(Palette.RUST) and not brute._material.emission_enabled, "the body returns to oxide after the flash")
+	_check(HitEdge.worn_by(brute) == 0 and brute._material.albedo_color.is_equal_approx(Palette.RUST) and not brute._material.emission_enabled, "the light is gone after the flash")
 	var second: Node3D = game.ctx.spawner.spawn_enemy("plated_brute", Vector3(20, 30, 0))
 	second.flash()
 	second._update_flash(0.0)
 	brute._update_flash(0.0)
-	_check(second._material != brute._material and brute._material.albedo_color.is_equal_approx(Palette.RUST),
+	_check(second._material != brute._material and HitEdge.worn_by(second) > 0 and HitEdge.worn_by(brute) == 0,
 		"a second brute's flash leaves this one's body unlit")
 
 

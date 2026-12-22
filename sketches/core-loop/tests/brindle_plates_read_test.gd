@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -12,10 +13,10 @@ const Palette := preload("res://src/core/palette.gd")
 # 1. The plating tint replaces only the plate's slab surface. The bands, rivets, brass tag
 #    and scrapes sit on a second surface the tint leaves alone (even when InkOutline wraps
 #    it in an inked twin override), so a plate is never a blank slab of slate or amber.
-# 2. A hit lifts the plates in their own tint. The old flash drew every plate near white
-#    under steady fire (PC film 0124), so slate and amber, the plating read, looked the same.
-# 3. A vent cap has no tint, so its hit stays a white pop, and an open cap's hazard glow
-#    comes back after the hit (it used to go dark on the first hit).
+# 2. A hit lights the plates' outline in their own tint and leaves the paint alone, so slate
+#    and amber, the plating read, never look the same.
+# 3. A vent cap has no tint, so its hit lights a white outline, and an open cap keeps its
+#    hazard glow through the hit and after it.
 #
 # Evidence limit: materials and vertex colours are read through the nodes, not pixels. The
 # look itself is judged from stills (the PR) and a PC still under fire.
@@ -108,16 +109,15 @@ func _run() -> void:
 	for state in ["slate", "amber"]:
 		# Combat's tint loop re-tints the hull every frame, so the hit is read in one step.
 		hull.set_tint(state)
+		var mat := (plates[0] as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
+		var paint := mat.albedo_color
 		hull.flash()
 		hull._process(0.01)
-		var mat := (plates[0] as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
-		var lit: Color = mat.albedo_color + mat.emission * mat.emission_energy_multiplier
-		var hue_kept := mat.emission.is_equal_approx(mat.albedo_color)
+		var lit := HitEdge.light_on(hull)
 		var reads := (lit.b > lit.r) if state == "slate" else (lit.r > lit.b * 1.5)
-		_report("a hit keeps the %s read" % state, mat.emission_enabled and hue_kept and mat.emission_energy_multiplier > 0.0
-			and mat.emission_energy_multiplier <= 1.0 and reads,
-			"albedo %s, emission %s x %.2f, lit %s" % [mat.albedo_color.to_html(false), mat.emission.to_html(false),
-				mat.emission_energy_multiplier, lit.to_html(false)])
+		_report("a hit keeps the %s read" % state, lit.a > 0.0 and reads and Color(lit, 1.0).is_equal_approx(Color(paint, 1.0))
+			and mat.albedo_color == paint,
+			"albedo %s, edge %s x %.2f" % [mat.albedo_color.to_html(false), lit.to_html(false), lit.a])
 		for panel: MeshInstance3D in plates:
 			fittings_under_tint_ok = fittings_under_tint_ok and _fittings_untinted(panel, hull)
 		for _i in 20:
@@ -139,8 +139,9 @@ func _run() -> void:
 	hull.flash()
 	hull._process(0.01)
 	var calm := (plates[0] as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
-	_report("reduce flashes keeps a hit in the tint", calm.emission_enabled and calm.emission.is_equal_approx(calm.albedo_color)
-		and calm.emission_energy_multiplier > 0.0 and calm.emission_energy_multiplier < 0.7, "energy %.2f" % calm.emission_energy_multiplier)
+	var soft := HitEdge.light_on(hull)
+	_report("reduce flashes keeps a hit in the tint", Color(soft, 1.0).is_equal_approx(Color(calm.albedo_color, 1.0))
+		and soft.a > 0.0 and soft.a < 0.7, "strength %.2f" % soft.a)
 	FlashGuard.on = false
 	hull._process(1.0)
 	var cap = ship.caps[0]
@@ -148,9 +149,11 @@ func _run() -> void:
 	var cap_mat := cap._tint_materials[0] as StandardMaterial3D
 	cap.flash()
 	cap._process(0.01)
-	var popped := cap_mat.emission_enabled and cap_mat.emission == Color.WHITE and cap_mat.emission_energy_multiplier >= 1.0
+	var edge := HitEdge.light_on(cap)
+	var popped := edge.a >= 1.0 and edge.r >= 0.99 and edge.g >= 0.99 and edge.b >= 0.8 \
+		and cap_mat.emission == Palette.HAZARD and is_equal_approx(cap_mat.emission_energy_multiplier, 1.2)
 	cap._process(1.0)
-	var back := cap_mat.emission_enabled and cap_mat.emission == Palette.HAZARD and is_equal_approx(cap_mat.emission_energy_multiplier, 1.2)
+	var back := HitEdge.worn_by(cap) == 0 and cap_mat.emission_enabled and cap_mat.emission == Palette.HAZARD and is_equal_approx(cap_mat.emission_energy_multiplier, 1.2)
 	_report("a cap pops white and an open cap keeps its glow", popped and back,
 		"popped %s, after %s x %.2f on %s" % [popped, cap_mat.emission.to_html(false), cap_mat.emission_energy_multiplier, cap_mat.emission_enabled])
 	ship.open_caps(false)

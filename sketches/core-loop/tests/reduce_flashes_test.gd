@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const EdgeFlash := preload("res://src/presentation/edge_flash.gd")
@@ -108,14 +109,15 @@ func _sites() -> void:
 		enemy.flash()
 		enemy._update_flash(0.0)
 		var mat: StandardMaterial3D = enemy._material
-		lit[mode] = {"energy": mat.emission_energy_multiplier, "albedo": mat.albedo_color}
+		lit[mode] = {"light": HitEdge.light_on(enemy).a, "paint": mat.albedo_color}
 		enemy._flash = 0.001
 		enemy._update_flash(1.0)
 	var rest: Color = enemy._material.albedo_color
-	var push_off := _distance(lit[false]["albedo"], rest)
-	var push_on := _distance(lit[true]["albedo"], rest)
-	_t.check("RF-6 hit glow is lower", lit[true]["energy"] < lit[false]["energy"] * 0.5 and lit[true]["energy"] > 0.0, "%s" % [lit])
-	_t.check("RF-6 hit whitening keeps the white share and is still there", push_off > 0.0 and absf(push_on - push_off * FlashGuard.WHITE_SHARE) < 0.002, "push %f -> %f" % [push_off, push_on])
+	var off: float = lit[false]["light"]
+	var on: float = lit[true]["light"]
+	_t.check("RF-6 hit light is lower", on < off * 0.5 and on > 0.0, "%s" % [lit])
+	_t.check("RF-6 hit light keeps the white share and the paint stays", off > 0.0 and absf(on - off * FlashGuard.WHITE_SHARE) < 0.002
+		and lit[false]["paint"] == rest and lit[true]["paint"] == rest, "%s" % [lit])
 
 	# RF-7: the tenacity bracket's 9 Hz blink holds steady instead.
 	var holds = _game.ctx.spawner.fleet.holds
