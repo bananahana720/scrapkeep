@@ -8,8 +8,8 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The bell above the struck hour is heard on each count of the mark and on the blow, from its own place. Its hammer is
-# up before the blow and touches on it. A mark that is let go rings nothing more. A clock that has lost its time rings
-# cracked bells at uneven gaps, none before the band has gone and none while a red mark is shown.
+# up before the blow and touches on it. A mark that is let go rings nothing more. Once the clock has lost its time a bell
+# rings only when the blow from below shakes it, cracked and out of tune.
 #
 # Evidence limit: the bells here are plain nodes with the names and the clip the hall's bells have, and what is heard is
 # read from the calls, not from a recording.
@@ -155,16 +155,24 @@ func _lost() -> void:
 	var ear := Ear.new()
 	var bells := MindBells.new()
 	bells.hang(HUB, null, ear)
-	bells.lose_time(7.0)
-	for tick in 90 * 60:
-		ear.now += 1.0 / 90.0
-		bells.step_lost(1.0 / 90.0, false, HUB)
-	var gaps := []
-	for k in range(1, ear.heard.size()):
-		gaps.append(ear.heard[k]["now"] - ear.heard[k - 1]["now"])
-	_t.check("no lost bell before the band has gone", ear.heard[0]["now"] >= 7.0 - AudioServer.get_output_latency() - 0.02, str(ear.heard[0]))
-	_t.check("the last phase is never long without a sound", gaps.max() <= MindBells.LOST_GAP.y + 0.05, "%.2f s" % gaps.max())
-	_t.check("and holds nothing to count by", gaps.max() - gaps.min() > 1.0, "%s" % [gaps])
+	bells.shake()
+	bells.step_lost(5.0, HUB)
+	_t.eq("a clock that keeps its time is not shaken", ear.heard.size(), 0)
+	bells.lose_time()
+	for tick in 90 * 10:
+		bells.step_lost(1.0 / 90.0, HUB)
+	_t.eq("a lost bell never rings by itself", ear.heard.size(), 0)
+	var after := []
+	for k in 20:
+		bells.shake()
+		var from := ear.now
+		for tick in 90 * 3:
+			ear.now += 1.0 / 90.0
+			bells.step_lost(1.0 / 90.0, HUB)
+		if ear.heard.size() == k + 1:
+			after.append(ear.heard[k]["now"] - from)
+	_t.eq("each blow from below shakes one bell", ear.heard.size(), 20)
+	_t.check("soon after it", after.min() > 0.1 and after.max() < 1.0, "%s" % [after])
 	_t.check("every one is the cracked bell", ear.heard.all(func(h): return h["sound"] == MindBells.CRACKED), "")
 	var sour: bool = ear.heard.all(func(h):
 		return range(1, MindBells.HOURS + 1).all(func(hour): return absf(12.0 * log(h["pitch"] / MindBells.pitch_of(hour)) / log(2.0)) > 0.15))
@@ -173,15 +181,10 @@ func _lost() -> void:
 	for h in ear.heard:
 		places[h["at"]] = true
 	_t.check("from all round the hall", places.size() >= 8, "%d places" % places.size())
-	var before := ear.heard.size()
-	for tick in 90 * 10:
-		bells.step_lost(1.0 / 90.0, true, HUB)
-	_t.check("none starts while a red mark is shown", ear.heard.size() <= before + 1, "%d" % (ear.heard.size() - before))
 	bells.quiet()
-	before = ear.heard.size()
-	for tick in 90 * 10:
-		bells.step_lost(1.0 / 90.0, false, HUB)
-	_t.eq("and none after the fight", ear.heard.size(), before)
+	bells.shake()
+	bells.step_lost(5.0, HUB)
+	_t.eq("and none after the fight", ear.heard.size(), 20)
 
 
 func _hung() -> void:

@@ -20,6 +20,7 @@ const CABINETS := 6
 const CABINET_R := 31.0
 const CABINET_REACH := 2.3
 const CABINET_UP := 4.2
+const CABINET_TOP := 3.78
 const CABINET_SCRAP := 8
 const KICKERS := 4
 const KICK_OUT := 21.0
@@ -200,6 +201,15 @@ static func _flat_ring(r: float) -> ArrayMesh:
 	return st.commit()
 
 
+# The warm light that comes up through the dial, one share to a ring. It lies over whatever the rings show.
+func show_below(lit: Array) -> void:
+	for k in _rings.size():
+		if lit[k] > 0.01:
+			_rings[k].visible = true
+			_ring_mats[k].albedo_color = Color(Palette.AMBER, FlashGuard.alpha(clampf(lit[k], 0.0, 1.0)))
+			_rings[k].scale = Vector3.ONE
+
+
 # The dial on the floor. The rings light outward one to a count while the clock winds, then all at once on the blow, and
 # go out again from the rim inward while the guard is open.
 func show_beat(lit: Array, open: bool, fresh: float) -> void:
@@ -292,6 +302,11 @@ func _burst(box: Node3D, velocity: Vector3) -> void:
 # Where the cabinets still stand, from the middle of the room.
 func cabinets_at() -> Array:
 	return _cabinets.map(func(box: Node3D): return box.position)
+
+
+# Where something can stand on top of each cabinet.
+func cabinet_tops() -> Array:
+	return _cabinets.map(func(box: Node3D): return {"box": box, "up": CABINET_TOP})
 
 
 func cabinets_left() -> int:

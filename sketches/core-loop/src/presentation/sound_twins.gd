@@ -268,6 +268,8 @@ const NOT_ACT := [
 		"facts": ["WORLD_ROWS:mind_shut"]},
 	{"why": "a cracked bell of a clock that has lost its time: it warns of nothing, and mind_bells.gd starts none while a red mark is shown", "traced": true,
 		"facts": ["site:mind_bells.gd:top:hour_bell_cracked"]},
+	{"why": "something under the Mind's floor beats: it warns of nothing, and mind_below.gd makes everything small on the floor hop in the same call", "traced": true,
+		"facts": ["site:mind_below.gd:top:below_long", "site:mind_below.gd:top:below_short"]},
 	{"why": "a stinger, music line or flow mark: a card, the HUD or the world already shows the same state", "traced": false,
 		"facts": ["ROWS:run_started", "ROWS:flow_changed", "ROWS:world_entered", "ROWS:stage_entered", "ROWS:stage_cleared", "ROWS:run_ended", "ROWS:beacon_charge_changed", "ROWS:warden_sighted", "ROWS:warden_engaged", "ROWS:stage_content_cleared", "ROWS:milestone_won", "ROWS:event_started", "ROWS:event_progress", "ROWS:launched", "ROWS:pressure_changed", "ROWS:boss_arena_entered", "ROWS:fight_phase_changed", "ROWS:boss_defeated", "ROWS:vent_erupted", "ROWS:swarm_scattered", "ROWS:mind_adapted", "ROWS:world_fact", "ROWS:line_state_changed", "UI_ROWS:run_timer", "WORLD_ROWS:layer_undercroft", "WORLD_ROWS:layer_shelf", "WORLD_ROWS:layer_sky", "WORLD_ROWS:layer_crown_hoodoos", "WORLD_ROWS:layer_crown_alcove", "WORLD_ROWS:layer_crown_toppled", "WORLD_ROWS:layer_crown_ramp", "WORLD_ROWS:layer_mind_quote_spillway", "WORLD_ROWS:landmark_hum"]},
 	{"why": "a hit taken while the shell is hot: the same hit already sounds hurt and flashes, and this only adds the bite", "traced": true,
