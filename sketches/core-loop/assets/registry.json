@@ -44078,6 +44078,79 @@
    }
   },
   {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.8,
+      0.0
+     ],
+     "name": "crate",
+     "node": "MortarCrate",
+     "shape": "box",
+     "size": [
+      1.55,
+      1.6,
+      1.55
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "mortar_crate",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "MortarCrate"
+   ],
+   "path": "res://assets/models/world_one/mortar_crate.glb",
+   "pivot": "floor, middle; warning towards -z",
+   "provenance": {
+    "note": "Slatted crate with iron corners, a red warning diamond and seven plugs of bung mortar with fuses",
+    "recipe": "tools/blender/world_one/canal_yard.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.55,
+    1.61,
+    1.6
+   ],
+   "tris": 1706
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 13,
+   "id": "mortar_crate_burst",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "CrateBase",
+    "CrateBoard1",
+    "CrateBoard2",
+    "CrateBoard3",
+    "CrateBoard4",
+    "CrateBoard5",
+    "CrateBoard6",
+    "MortarPlug1",
+    "MortarPlug2",
+    "MortarPlug3",
+    "MortarPlug4",
+    "MortarPlug5"
+   ],
+   "path": "res://assets/models/world_one/mortar_crate_burst.glb",
+   "pivot": "model origin as the whole crate; each piece's node sits at its own middle",
+   "provenance": {
+    "note": "The floor, irons and straw, six boards and five plugs where they stood, to be thrown; visual chunks, no collision",
+    "recipe": "tools/blender/world_one/canal_yard.py"
+   },
+   "ships": true,
+   "size_m": [
+    1.55,
+    1.61,
+    1.6
+   ],
+   "tris": 1158
+  },
+  {
    "id": "overtime_bell",
    "path": "res://assets/models/world_one/overtime_bell.glb",
    "class": "detail",
@@ -46016,6 +46089,84 @@
     "recipe": "tools/blender/world_one/works_sluice.py",
     "note": "Procedural vertex-coloured canal check gate (W1-93 looping worker): static channel, piers and hoist deck, a lifting leaf with its rising stem, and a handwheel, as separately driven nodes."
    }
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      1.5,
+      0.0
+     ],
+     "name": "box",
+     "node": "YardBox",
+     "shape": "box",
+     "size": [
+      4.0,
+      3.0,
+      3.0
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "yard_box",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "YardBox"
+   ],
+   "path": "res://assets/models/world_one/yard_box.glb",
+   "pivot": "floor, middle; hasp towards -z",
+   "provenance": {
+    "note": "A steel site box on skids: riveted corners, strapped lid, hasp and padlock, stencil 47",
+    "recipe": "tools/blender/world_one/canal_yard.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.0,
+    2.99,
+    3.0
+   ],
+   "tris": 1856
+  },
+  {
+   "class": "park_large",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      1.5,
+      0.0
+     ],
+     "name": "box",
+     "node": "YardBoxDented",
+     "shape": "box",
+     "size": [
+      4.0,
+      3.0,
+      3.0
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "yard_box_dented",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "YardBoxDented"
+   ],
+   "path": "res://assets/models/world_one/yard_box_dented.glb",
+   "pivot": "floor, middle; hasp towards -z",
+   "provenance": {
+    "note": "The site box stove in on its front and one side, lid sprung",
+    "recipe": "tools/blender/world_one/canal_yard.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.0,
+    3.07,
+    3.0
+   ],
+   "tris": 1856
   },
   {
    "id": "w1_sluice_gauge_tower",
@@ -49461,6 +49612,8 @@
   "mixer_wreck_a_lod2_tripo",
   "mixer_wreck_a_tripo",
   "mooring_reel",
+  "mortar_crate",
+  "mortar_crate_burst",
   "moss_hover_barge",
   "moss_hover_barge_detail1",
   "moss_hover_barge_detail2",
@@ -50072,6 +50225,8 @@
   "works_derrick",
   "works_sluice",
   "workshop-enamel-painted.webp",
+  "yard_box",
+  "yard_box_dented",
   "zip_anchor_mast",
   "zip_shackle_ring"
  ]
