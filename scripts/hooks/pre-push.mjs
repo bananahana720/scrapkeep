@@ -63,6 +63,15 @@ export function changedFilesForRange(
   return [...new Set(gitLines(args, { cwd, spawn }))];
 }
 
+export function writtenFiles(revisions, { cwd = root } = {}) {
+  if (!revisions.length) return new Set();
+  return new Set(
+    gitLines(["log", "-c", "--no-renames", "--name-only", "--pretty=format:", ...revisions], {
+      cwd,
+    }),
+  );
+}
+
 export function planHookChecks(changedFiles, exists = (f) => existsSync(path.join(root, f))) {
   const jsFiles = filterFormatTargets(changedFiles, exists);
   const hasSketch = changedFiles.some((f) => f.startsWith("sketches/core-loop/"));
@@ -326,6 +335,10 @@ if (isMain(import.meta.url)) {
     }
 
     const plan = planHookChecks(files);
+    // quirk: a merge of the trunk changes hundreds of scripts that were loaded when they were
+    // quirk: pushed there, so only what these commits wrote themselves is loaded again.
+    const written = writtenFiles(unpublished);
+    plan.scripts = plan.scripts.filter((file) => written.has(file));
     const clean = checkPushedPrivate(unpublished);
     const checked = executeHookPlan(plan);
     const ok = clean && checked.ok;
