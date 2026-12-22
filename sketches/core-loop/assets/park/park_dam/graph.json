@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "3fb55b9eb2496bafb25cc8d3e6ec32027875110051240c70b68ce50cc8fa582c",
+  "bake_sha256": "efc34fe03146ad49d9a62e84016c17f47c2a7cac095bd372c60ea85287930502",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,10 +9,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1137102,
-  "edges": 307045,
+  "bytes": 1137314,
+  "edges": 307080,
   "files": {
-    "deposits.bin": "47c3ae584eb8bdb381cfafd8c30d38da0f6adb6b811ac5121bf1b3a3443c30b0"
+    "deposits.bin": "8c41823e8e4c45a5e58d2c7dde86d87026bc10f745b85f934ce0f89c17fbebb6"
   },
   "first_failed": "",
   "flags": {
@@ -25,13 +25,13 @@
   },
   "full_visit_m": 1653,
   "full_visit_ratio": "1.520",
-  "graph_sha256": "11a21eb94c2df9dfd93eb973820bcf972ad7a2afa070d0b2de16f92a9872704c",
+  "graph_sha256": "4b885a9fb602a2d827116a993217a63848d099cd74f49e445c9eee6a033b0e24",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2430,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "7b872533480a29ae32bf9fa4f9cfe267c613130e2d4837473e0cb1c78265afa9",
+  "park_sha256": "fd4f1fb39b9e85a6fcde0b3b18f6db535f465cb84c217c2ad2cd19771b06dad1",
   "pockets": [
     {
       "clear_ring": [],
@@ -168,7 +168,7 @@
     }
   ],
   "reward_ratio": "0.994",
-  "ride_edges": 15,
+  "ride_edges": 14,
   "routes": {
     "bucket_flight": [],
     "canal_run": [],
@@ -303,7 +303,7 @@
     "count": 120,
     "crossings": {
       "drop": 74,
-      "ride": 11,
+      "ride": 10,
       "walk": 210
     },
     "hidden": [
