@@ -915,6 +915,7 @@ func warden_release() -> WardenRelease:
 	return null
 
 
+# True while this park's Warden still sleeps because jobs are open (warden_release.gd). A park without jobs: false.
 func warden_asleep() -> bool:
 	return ctx.flow.warden_held() and warden_release() != null and not warden_release().is_awake()
 

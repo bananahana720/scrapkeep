@@ -48,7 +48,7 @@ func _run() -> void:
 	g.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool): gained += 1)
 	await physics_frame
 	await _enter(1)
-	t.check("a park without the row has its Warden in the fight", _work() == null and not g.flow.warden_held()
+	t.check("a park without the row has its Warden in the fight", _work() == null and not g.flow.warden_held() and not g.world.warden_asleep()
 		and g.flow.warden.is_in_group("enemy") and g.flow.warden.collision_layer != 0)
 	await _early()
 	await _marker()
@@ -236,7 +236,7 @@ func _elsewhere() -> void:
 	var open: Array = await _roll_in(false, 200)
 	await _enter(STAGE)
 	await _do("drums")
-	t.eq("asleep its lamps are out", _work().lit(), 0.0)
+	t.check("asleep its lamps are out and the world says it sleeps", _work().lit() == 0.0 and g.world.warden_asleep())
 	await _do("wheel")
 	var hung := true
 	for i in 3600:
@@ -246,6 +246,7 @@ func _elsewhere() -> void:
 			g.player.reset_to(from, Vector3(14, 0, 0))
 		await physics_frame
 		hung = hung and g.flow.warden.global_position == Vector3(0, 92, 590)
+	t.check("awake but still up, the world says it sleeps no more", not g.world.warden_asleep())
 	t.check("a minute of rolling elsewhere and it still hangs", hung and g.flow.warden_held() and not g.flow.engaged())
 	var ball: Vector3 = g.player.shown_position()
 	var to := Vector3(ball.x, 0, ball.z - 590.0).normalized()
