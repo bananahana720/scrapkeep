@@ -220,8 +220,11 @@ const CANNON_LANE_REACH := 26.0
 const LANE_DAMAGE := 30.0
 # Two hooks in a row: how fast the machine flies, for how long at most, how near counts as there,
 # what the crash does, and how long a machine hangs on a wall.
+const BALE_SIZE := 1.8
+const BALE_SPIN := 9.0
 const TIE_SPEED := 48.0
 const TIE_SECONDS := 2.0
+const TIE_FRESH_S := 3.0
 const TIE_TOUCH := 0.6
 const TIE_DAMAGE := 34.0
 const TIE_RADIUS := 5.0

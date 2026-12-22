@@ -134,6 +134,21 @@ func _crash(hz: int) -> void:
 	_t.check("hurting the one beside it at %d Hz" % hz, beside.hp < beside.max_hp)
 	_t.check("the ball is not slowed at %d Hz" % hz, _player.planar_velocity().length() > speed - 6.0,
 		"%.1f from %.1f" % [_player.planar_velocity().length(), speed])
+	var broken := _machine(START + Vector3(20.0, -0.5, -20.0))
+	_hook(broken)
+	await _wait(0.05)
+	broken.hp = 1.0
+	_combat.apply_kit_hit(broken, "arc", 50.0, Vector3.UP, {"knock": 0.0, "source": "line", "impact": "arc"})
+	await _wait(0.05)
+	_player.release_grapple()
+	var hurt: float = next.hp
+	_hook(next)
+	await _wait(0.05)
+	_player.release_grapple()
+	_t.eq("a broken one flies as a bale at %d Hz" % hz, _combat.patch.bales().size(), 1)
+	await _wait(1.2)
+	_t.check("and hits just as hard at %d Hz" % hz, hurt - next.hp > Weapons.TIE_DAMAGE * 0.9, "%.1f" % (hurt - next.hp))
+	_t.check("then it is gone at %d Hz" % hz, _combat.patch.bales().is_empty())
 
 
 func _pin(hz: int) -> void:

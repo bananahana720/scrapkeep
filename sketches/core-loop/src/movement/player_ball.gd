@@ -57,7 +57,7 @@ const SHATTER_MARGIN := 0.25
 signal shockwave(position: Vector3, strength: float)
 signal swing_launched(at: Vector3)
 signal line_spliced(start: Vector3, end: Vector3)
-signal line_tied(last: Node3D, now: Node3D, at: Vector3)
+signal line_tied(now: Node3D, at: Vector3)
 signal struck(enemy: Node3D, kind: String, force: float)
 
 var tuning
@@ -92,7 +92,6 @@ var dunk := Dunk.new()
 var redline := Redline.new()
 var _landing_mult := 1.0
 var _strike_target: Node3D
-var _last_hooked: Node3D
 var _strike_kind := ""
 var _approach_speed := 0.0
 var set_piece_phase := Callable()
@@ -729,13 +728,9 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 	else:
 		_publish_chain(chain.link(body != null and not body.is_in_group(Augments.STAKE_GROUP)
 			and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP), state.grounded), body, point)
-	var last: Node3D = _last_hooked if is_instance_valid(_last_hooked) else null
-	_last_hooked = body
-	if not join:
-		return
 	if tree.knob("tie_crash") or tree.knob("tie_pin"):
-		line_tied.emit(last, body, hook)
-	elif previous.distance_squared_to(hook) >= Augments.MIN_ROPE * Augments.MIN_ROPE:
+		line_tied.emit(body, hook)
+	elif join and previous.distance_squared_to(hook) >= Augments.MIN_ROPE * Augments.MIN_ROPE:
 		line_spliced.emit(previous, hook)
 
 

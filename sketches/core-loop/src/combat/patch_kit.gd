@@ -2,14 +2,19 @@ extends Node
 
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const Palette := preload("res://src/core/palette.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
 # Patch's two hooks in a row, once a turn has replaced the wire they laid.
-# - "tie_crash": the machine hooked last flies into the machine hooked now.
+# - "tie_crash": the machine hooked last flies into the machine hooked now. One that is already broken
+#   flies as a bale of its own scrap, so hook, smash, hook the next one throws something every time.
 # - "tie_pin": the machine hooked last flies to the wall hooked now and hangs there.
 
 var ctx
 var combat
+var _hooked: Node3D
+var _hooked_at := Vector3.INF
+var _idle := 0.0
 var _flights: Array = []
 var _pins: Array = []
 
@@ -25,12 +30,20 @@ func setup(ctx_ref, combat_ref) -> void:
 
 
 func reset() -> void:
+	_hooked = null
+	_hooked_at = Vector3.INF
+	for f in _flights:
+		_scrap(f)
 	_flights.clear()
 	_pins.clear()
 
 
 func flying() -> Array:
-	return _flights.map(func(f): return f["body"])
+	return _flights.filter(func(f): return not f["bale"]).map(func(f): return f["body"])
+
+
+func bales() -> Array:
+	return _flights.filter(func(f): return f["bale"]).map(func(f): return f["body"])
 
 
 func pinned() -> Array:
@@ -50,22 +63,54 @@ func _movable(body) -> bool:
 	return _machine(body) and body.has_method("lets_through") and body.lets_through()
 
 
-func _on_line_tied(last: Node3D, now: Node3D, at: Vector3) -> void:
-	if not _movable(last) or last == now:
-		return
+# The hook chain ends with a smash, so this asks only that the last machine was let go a moment ago.
+func _on_line_tied(now: Node3D, at: Vector3) -> void:
+	var last = _hooked
+	var from := _hooked_at
+	var fresh := _idle < Weapons.TIE_FRESH_S
+	_hooked = now if _movable(now) else null
+	_hooked_at = now.global_position if _hooked != null else Vector3.INF
+	_idle = 0.0
 	var into_machine := _machine(now)
-	if into_machine != bool(ctx.player.tree.knob("tie_crash")):
+	if not fresh or not from.is_finite() or into_machine != bool(ctx.player.tree.knob("tie_crash")):
+		return
+	if not _alive(last):
+		if into_machine:
+			_throw_bale(from, now)
+		return
+	if last == now:
 		return
 	_flights = _flights.filter(func(f): return f["body"] != last)
 	_pins = _pins.filter(func(p): return p["body"] != last)
-	_flights.append({"body": last, "into": now if into_machine else null, "at": at, "left": Weapons.TIE_SECONDS, "hit": {}})
+	_flights.append({"body": last, "into": now if into_machine else null, "at": at, "left": Weapons.TIE_SECONDS, "bale": false})
 	combat.effects.arc(last.global_position, at, ctx.player.class_color())
 	ctx.player.keep_chain()
 
 
+func _throw_bale(from: Vector3, into: Node3D) -> void:
+	var bale := MeshInstance3D.new()
+	bale.name = "ScrapBale"
+	bale.mesh = PropMeshes.bevel_prop_box(Vector3.ONE * Weapons.BALE_SIZE)
+	bale.material_override = PropMeshes.weathered_material(Palette.BRASS, 0.6, 0.6)
+	ctx.root.add_child(bale)
+	bale.global_position = from + Vector3.UP * Weapons.BALE_SIZE * 0.5
+	_flights.append({"body": bale, "into": into, "at": into.global_position, "left": Weapons.TIE_SECONDS, "bale": true})
+	combat.effects.arc(from, into.global_position, ctx.player.class_color())
+	ctx.player.keep_chain()
+
+
+func _scrap(f: Dictionary) -> void:
+	if f["bale"] and is_instance_valid(f["body"]):
+		f["body"].queue_free()
+
+
 func step(delta: float) -> void:
+	if _alive(_hooked):
+		_hooked_at = _hooked.global_position
+	_idle = 0.0 if ctx.player.kit.hooked else _idle + delta
 	for i in range(_flights.size() - 1, -1, -1):
 		if not _fly(_flights[i], delta):
+			_scrap(_flights[i])
 			_flights.remove_at(i)
 	for i in range(_pins.size() - 1, -1, -1):
 		var p: Dictionary = _pins[i]
@@ -81,13 +126,13 @@ func step(delta: float) -> void:
 # One step of a machine on its way. False once it is there, broken or out of time.
 func _fly(f: Dictionary, delta: float) -> bool:
 	var body = f["body"]
-	if not _alive(body):
+	if not f["bale"] and not _alive(body):
 		return false
 	var into = f["into"]
 	if into != null and _alive(into):
 		f["at"] = into.global_position
 	var way: Vector3 = f["at"] - body.global_position
-	var reach: float = combat.enemy_hull(body) + Weapons.TIE_TOUCH
+	var reach: float = (Weapons.BALE_SIZE * 0.5 if f["bale"] else combat.enemy_hull(body)) + Weapons.TIE_TOUCH
 	if into != null and _alive(into):
 		reach += combat.enemy_hull(into)
 	f["left"] = float(f["left"]) - delta
@@ -96,6 +141,10 @@ func _fly(f: Dictionary, delta: float) -> bool:
 		return false
 	if float(f["left"]) <= 0.0:
 		return false
+	if f["bale"]:
+		body.global_position += way.normalized() * Weapons.TIE_SPEED * delta
+		body.rotate(Vector3.RIGHT, Weapons.BALE_SPIN * delta)
+		return true
 	body.end_throw()
 	body.velocity = way.normalized() * Weapons.TIE_SPEED
 	body.move_and_slide()
