@@ -361,6 +361,9 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 
 func set_hemmed_in(value: bool) -> void:
 	kit.hemmed_in = value
+## Moves the ball out of something solid and leaves its speed, its line and its moves alone.
+func shift_to(point: Vector3) -> void:
+	_rigid.teleport(point, _rigid.linear_velocity)
 
 
 func set_velocity_now(velocity: Vector3, cause := "launched") -> void:

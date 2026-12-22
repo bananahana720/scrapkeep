@@ -1,9 +1,16 @@
 {
-  "bake_sha256": "4f51f4001b02b05731e8cb57ac9fd7f770745108936ad32b20ee0baab06ef473",
+  "bake_sha256": "337653901ed659744f866dde202979d696d142b0758bb90ff50e9d15a58a8ecd",
   "beacon_ok": true,
-  "breaches": [],
-  "bytes": 794237,
-  "edges": 307270,
+  "breaches": [
+    {
+      "action": "move",
+      "detail": "within 40 m of the door: home chute_jaws (site nest_bench3_jaws)",
+      "pocket": "adit_valve",
+      "rule": "clear_ring"
+    }
+  ],
+  "bytes": 797082,
+  "edges": 307271,
   "first_failed": "",
   "flags": {
     "deck": 16,
@@ -13,26 +20,26 @@
     "sight_ok": 6556,
     "under": 0
   },
-  "full_visit_m": 2061,
-  "full_visit_ratio": "2.283",
-  "graph_sha256": "6b10c1fab8a246e6046efb1661a7ae7c88e77f84adc001115f15ff35beb4b73c",
+  "full_visit_m": 1904,
+  "full_visit_ratio": "2.109",
+  "graph_sha256": "2ccf952114b864dddbf70f966aec4d2c3a654e3d3bf1192fbf4beec6bac2782a",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 4093,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "ded7eadbf7a2aafa9d563f9ec8c8af8ebc11b6c701fe213cd6fd844a617d038b",
+  "park_sha256": "051ff10730f9775f21fc0290529d010d658f61454bf12724501fb7691b1c91c2",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 635,
-      "d_spawn": 549,
-      "detour_m": 224,
+      "d_landmark": 608,
+      "d_spawn": 509,
+      "detour_m": 184,
       "door_at": [
-        -232,
+        -192,
         -248
       ],
-      "door_m": 224,
+      "door_m": 184,
       "flags": [
         "open",
         "door_ok",
@@ -40,7 +47,7 @@
       ],
       "id": "cache_lip",
       "kind": "cracked_cache",
-      "nearest_door": 277,
+      "nearest_door": 246,
       "nearest_door_id": "bench3_altar",
       "pay_named": "",
       "pay_rarities": [
@@ -52,8 +59,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 503,
-      "d_spawn": 549,
+      "d_landmark": 492,
+      "d_spawn": 538,
       "detour_m": 176,
       "door_at": [
         184,
@@ -80,13 +87,13 @@
     {
       "clear_ring": [],
       "d_landmark": 371,
-      "d_spawn": 716,
-      "detour_m": 210,
+      "d_spawn": 675,
+      "detour_m": 168,
       "door_at": [
-        -208,
-        -16
+        -176,
+        -32
       ],
-      "door_m": 210,
+      "door_m": 168,
       "flags": [
         "open",
         "door_ok",
@@ -94,7 +101,7 @@
       ],
       "id": "bench3_altar",
       "kind": "ambush_altar",
-      "nearest_door": 277,
+      "nearest_door": 246,
       "nearest_door_id": "cache_lip",
       "pay_named": "",
       "pay_rarities": [
@@ -135,14 +142,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 369,
-      "d_spawn": 721,
-      "detour_m": 242,
+      "d_landmark": 439,
+      "d_spawn": 670,
+      "detour_m": 240,
       "door_at": [
-        232,
-        8
+        248,
+        -56
       ],
-      "door_m": 242,
+      "door_m": 240,
       "flags": [
         "open",
         "door_ok",
@@ -161,9 +168,11 @@
       "site": "pit"
     },
     {
-      "clear_ring": [],
-      "d_landmark": 419,
-      "d_spawn": 630,
+      "clear_ring": [
+        "home chute_jaws (site nest_bench3_jaws)"
+      ],
+      "d_landmark": 445,
+      "d_spawn": 618,
       "detour_m": 196,
       "door_at": [
         200,
@@ -177,7 +186,7 @@
       ],
       "id": "adit_valve",
       "kind": "valve",
-      "nearest_door": 446,
+      "nearest_door": 399,
       "nearest_door_id": "bench3_altar",
       "pay_named": "",
       "pay_rarities": [],
@@ -186,8 +195,8 @@
       "site": "pit"
     }
   ],
-  "reward_ratio": "0.698",
-  "ride_edges": 10,
+  "reward_ratio": "0.685",
+  "ride_edges": 11,
   "routes": {
     "barge_ramp": [],
     "conveyor_line": [],
@@ -203,7 +212,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 903,
-    "farther_share": "0.215",
+    "farther_share": "0.214",
     "ok": true,
     "run": true
   },
@@ -218,7 +227,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 2.283
+      "value": 2.109
     }
   ],
   "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
@@ -273,6 +282,14 @@
         "viable": false
       },
       {
+        "cost": 695.1,
+        "d_landmark": 252.3,
+        "name": "nest_bench4_lamps",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 694.3,
         "d_landmark": 381.5,
         "name": "conveyor_gallery",
@@ -281,32 +298,40 @@
         "viable": false
       },
       {
+        "cost": 655.1,
+        "d_landmark": 395.0,
+        "name": "nest_bench3_jaws",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 638.5,
-        "d_landmark": 383.7,
+        "d_landmark": 379.1,
         "name": "bench3_west_berm",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 580.8,
-        "d_landmark": 493.7,
+        "cost": 578.5,
+        "d_landmark": 394.6,
+        "name": "pit_adit_post",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 569.5,
+        "d_landmark": 503.0,
         "name": "bench2_camp_lane",
         "on_route": false,
         "rank": 2,
         "viable": true
       },
       {
-        "cost": 538.8,
-        "d_landmark": 468.3,
-        "name": "west_bench_pad",
-        "on_route": false,
-        "rank": 3,
-        "viable": true
-      },
-      {
-        "cost": 538.1,
-        "d_landmark": 495.1,
+        "cost": 526.2,
+        "d_landmark": 480.3,
         "name": "switchback_camp",
         "on_route": false,
         "rank": 0,
@@ -327,13 +352,21 @@
         "on_route": false,
         "rank": 0,
         "viable": false
+      },
+      {
+        "cost": 314.3,
+        "d_landmark": 612.5,
+        "name": "nest_rim_lamps",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
       }
     ],
-    "count": 100,
+    "count": 105,
     "crossings": {
       "drop": 74,
-      "ride": 8,
-      "walk": 163
+      "ride": 9,
+      "walk": 171
     },
     "hidden": [
       {
