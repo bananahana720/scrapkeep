@@ -1,5 +1,7 @@
 """Render with shade_sheet.py OUT [cases ...]. Add --before DIR to compare two runs."""
 import argparse
+from itertools import accumulate
+from math import fsum
 import os
 from pathlib import Path
 import subprocess
@@ -7,7 +9,7 @@ import sys
 import signal
 import tempfile
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 CASES = {"1": "park_dam", "2": "park_flume", "2boss": "brindle",
          "3": "park_pit", "4": "park_sinkhole", "4boss": "waking",
@@ -51,6 +53,38 @@ def caption(frame):
     return f"linear Y    p10 {values[len(values)//10]:.4f}    median {values[len(values)//2]:.4f}"
 
 
+def picture_stats(frame):
+    # Whole image, before resizing or adding labels. Brightness is display
+    # luma in 8-bit steps, distinct from the linear-light crop in the caption.
+    count = frame.width * frame.height
+    luma = frame.convert("L", (.2126, .7152, .0722, 0))
+    cumulative = list(accumulate(luma.histogram()))
+    levels = [next(i for i, n in enumerate(cumulative) if n * 100 >= p * count)
+              for p in (2, 50, 90, 98)]
+    # Mean HSV saturation without quantizing each pixel's S to eight bits.
+    r, g, b = frame.split()
+    low = ImageChops.darker(ImageChops.darker(r, g), b)
+    high = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    pairs = Image.merge("LA", (low, high)).getcolors(256 * 256)
+    saturation = fsum(n * (hi - lo) / hi for n, (lo, hi) in pairs if hi) / count
+    return (*levels, saturation)
+
+
+def comparison(key, before, after):
+    notes = []
+    if key.endswith("-shade") and after[0] < 20:
+        notes.append(f"p02 short {20 - after[0]}")
+    if after[1] > 1.15 * before[1]:
+        notes.append(f"median over by {after[1] - 1.15 * before[1]:.1f}")
+    for index, label in ((2, "p90"), (3, "p98")):
+        if after[index] < before[index] - 1:
+            notes.append(f"{label} short {before[index] - 1 - after[index]}")
+    if after[4] < .95 * before[4]:
+        notes.append(f"saturation down {1 - after[4] / before[4]:.1%}")
+    levels = "  ".join(f"{a:3}>{b:3}" for a, b in zip(before[:4], after[:4]))
+    return f"{key:<23} {levels}  {before[4]:.3f}>{after[4]:.3f}  {', '.join(notes) or 'ok'}"
+
+
 def sheet(out, before, cases):
     rows = [key for case in cases for key in keys(case)]
     folders = [before, out] if before else [out]
@@ -63,14 +97,22 @@ def sheet(out, before, cases):
             font = ImageFont.load_default(size=18)
         except TypeError:
             font = ImageFont.load_default()
+    if before:
+        print("Full frame, before > after. Review only.")
+        print(f"{'view':<23}     p02      p50      p90      p98   mean HSV S   review")
     for j, key in enumerate(rows):
+        stats = []
         for i, folder in enumerate(folders):
             x, y = i * 768, j * 470
             with Image.open(folder / (key + ".png")) as image:
                 frame = image.convert("RGB")
+            if before:
+                stats.append(picture_stats(frame))
             page.paste(frame.resize((768, 432), Image.Resampling.LANCZOS), (x, y))
             tag = ("before" if i == 0 else "after") if before else ""
             ink.text((x + 12, y + 440), f"{key}   {tag}     {caption(frame)}", font=font)
+        if before:
+            print(comparison(key, *stats))
     page.save(out / "sheet.png")
 
 
