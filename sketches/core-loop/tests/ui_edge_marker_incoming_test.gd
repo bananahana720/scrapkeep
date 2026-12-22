@@ -72,6 +72,8 @@ func _initialize() -> void:
 	_arrow_slide_stays_on_the_edge()
 	_through_a_hold()
 	_ring_offer_goes_with_its_lead()
+	# A node has a place in the world only once the tree runs.
+	await process_frame
 	_a_fight_with_a_place_to_go()
 	quit(_t.verdict())
 
@@ -211,6 +213,7 @@ func _a_fight_with_a_place_to_go() -> void:
 	run.flow.warden = warden
 	m.game = run
 	m.engaged = true
+	_t.eq("(premise) the Warden stands where it was put", warden.global_position, Vector3(9.0, 30.0, 9.0))
 	_t.eq("a plain Warden is marked where it is", m.targets().map(func(target): return target["at"]), [warden.global_position])
 	warden.to = Vector3(39.0, 0.0, 447.0)
 	_t.eq("a fight with a place to go is marked there", m.targets().map(func(target): return target["at"]), [warden.to])
