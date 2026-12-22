@@ -59,14 +59,13 @@ func _run() -> void:
 		_boss._slag_hit(fake, ball)
 		_t.near("slag hit x%.0f in phase 2" % mult, _last("brindle_slag"), _game.run.max_hp * 0.2)
 	_boss.phase = 3
-	_hits.clear()
-	_boss._charge_hit(fake, ball)
-	_t.near("charge hit in phase 3 (damage_mult 2)", _last("brindle_charge"), _game.run.max_hp * 0.2)
-	_game.run.armor_mode = true
 	_game.run.mass = 300
-	var health: float = _game.run.hp
-	_boss._charge_hit(fake, ball)
-	_t.near("armour halves marked damage", health - _game.run.hp, _game.run.max_hp * 0.1)
+	for armored in [false, true]:
+		_game.run.armor_mode = armored
+		_hits.clear()
+		var health: float = _game.run.hp
+		_boss._charge_hit(fake, ball)
+		_t.near("marked charge with armour %s" % armored, health - _game.run.hp, _game.run.max_hp * (0.1 if armored else 0.2))
 	fake.free()
 
 	# Tell: the committed hazards never drop under Hazard.MIN_WARN at tell_mult 0.1, and the slag's

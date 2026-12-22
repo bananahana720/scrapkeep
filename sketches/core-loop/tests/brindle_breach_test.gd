@@ -164,7 +164,7 @@ func _exercise(hz: int) -> void:
 	var scar := split.is_visible_in_tree()
 	var centre := glass.global_position
 	for i in _boss.works.QUOTAS[1]:
-		_boss._machine_hit(_boss.works.mouth())
+		_boss.works.score(_boss.phase, _boss.works.mouth())
 	_advance(hz, 1.0 / hz)
 	_t.check("%d Hz the next opening carries the crack and goes dark on the breaking blow" % hz,
 		scar and not glass.is_visible_in_tree() and not _boss.plate_reading().open and _boss.chunks_left() == 3)

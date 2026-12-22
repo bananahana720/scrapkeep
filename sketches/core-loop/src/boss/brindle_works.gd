@@ -1,5 +1,7 @@
 extends Node3D
 
+signal struck(part: String, broken: bool)
+
 const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -67,13 +69,13 @@ func enter(phase: int) -> void:
 		_mouth.visible = phase <= 2
 
 
-func score(phase: int, at: Vector3) -> bool:
+func score(phase: int, at: Vector3, part := "cockpit") -> void:
 	hits += 1
 	_burst.call(self, "brass_spark", at, 24)
 	_idle = 0.0
 	if _audio != null:
 		_audio.play_at("slammed", at, -2.0, 0.78, "SFX", "smash_crack")
-	return hits >= QUOTAS[phase]
+	struck.emit(part, hits >= QUOTAS[phase])
 
 
 func mouth() -> Vector3:

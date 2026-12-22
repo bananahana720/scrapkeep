@@ -126,7 +126,7 @@ func _run() -> void:
 	await physics_frame
 	_report("hull contact alone cannot finish the phase", _boss.chunks_left() == 4 and _filled(plate) == 4, str(_boss.chunks_left()))
 	for i in _boss.works.QUOTAS[1]:
-		_boss._machine_hit(_boss.works.mouth())
+		_boss.works.score(_boss.phase, _boss.works.mouth())
 	await physics_frame
 	await physics_frame
 	_report("chunk loss updates the count", cracked and _boss.chunks_left() == 3 and _filled(plate) == 3 and ring.lit_count() == 3,

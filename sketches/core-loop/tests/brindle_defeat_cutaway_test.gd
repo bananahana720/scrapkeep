@@ -41,7 +41,7 @@ func _run() -> void:
 	await physics_frame
 	var cut_mat := hull.material_override as StandardMaterial3D
 	_t.check("D0 the shove cuts the hull away over the ball",
-		ship.is_cutaway(hull) and cut_mat != null and cut_mat.albedo_color.a < 0.2 and hull.transparency == 1.0,
+		ship.is_cutaway(hull) and cut_mat != null and cut_mat.albedo_color.a < 0.2 and hull.layers == 0,
 		"cutaway=%s alpha=%s trans=%.2f" % [ship.is_cutaway(hull), cut_mat.albedo_color.a if cut_mat != null else -1.0, hull.transparency])
 	Harness.defeat(game)
 	# Ending shove grace clears the material. The independent lens cutaway
@@ -51,7 +51,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_t.check("D1 defeat inside the grace makes the hull opaque again",
-		not ship.is_cutaway(hull) and hull.transparency == 0.0,
+		not ship.is_cutaway(hull) and hull.layers != 0 and hull.transparency == 0.0,
 		"cutaway=%s trans=%.2f" % [ship.is_cutaway(hull), hull.transparency])
 	# A clear endpoint and a ball inside the frustum can still leave the entire
 	# sightline opaque. Plant a plate halfway along it, outside the rider column.
@@ -74,10 +74,10 @@ func _run() -> void:
 	var aim := lens.global_basis
 	_t.check("D2 centred ball behind planted plate fails the sightline", View.blocks(plate, lens.global_position, point))
 	view.clear_view(lens, point)
-	_t.check("D3 the foreground plate cuts away without an aim change", plate.transparency == 1.0 and lens.global_basis == aim)
+	_t.check("D3 the foreground plate cuts away without an aim change", plate.layers == 0 and lens.global_basis == aim)
 	plate.position.x += 5.0
 	view.clear_view(lens, point)
-	_t.check("D4 a clear plate returns", not View.blocks(plate, lens.global_position, point) and plate.transparency == 0.0)
+	_t.check("D4 a clear plate returns", not View.blocks(plate, lens.global_position, point) and plate.layers == 1)
 	lens.global_position.y = point.y - 2.5
 	view.clear_view(lens, point)
 	_t.check("D5 the lens cannot look through the underside of the bowl", lens.global_position.y > boss.arena.ground(lens.global_position))

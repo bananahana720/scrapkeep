@@ -149,7 +149,7 @@ func _break_crane(hz: int) -> void:
 	var old := deck.transform
 	# The final furnace impact cuts power to the other arm mid-sweep.
 	for impact in _boss.works.QUOTAS[1]:
-		_boss._machine_hit(_boss.works.mouth())
+		_boss.works.score(_boss.phase, _boss.works.mouth())
 	_advance(0.13)
 	if hz == 60 and T.plant_active("--plant-rigid-deck"):
 		deck.transform = old

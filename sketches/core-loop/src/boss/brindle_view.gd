@@ -52,8 +52,8 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		var faded := _hidden.has(mesh)
 		if blocks(mesh, lens, ball, 0.55 if faded else 0.28):
 			if not faded:
-				_hidden[mesh] = mesh.transparency
-			mesh.transparency = 1.0
+				_hidden[mesh] = mesh.layers
+			mesh.layers = 0
 		elif faded:
-			mesh.transparency = _hidden[mesh]
+			mesh.layers = _hidden[mesh]
 			_hidden.erase(mesh)

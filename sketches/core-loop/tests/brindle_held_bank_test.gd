@@ -65,7 +65,7 @@ func _break_chunk(hull) -> void:
 	await _hit(hull, "ram", RAM_FORCE)
 	_report("hull cannot take the machine's chunk", phase == _boss.phase, str(_boss.phase))
 	for i in _boss.works.QUOTAS[phase] - _boss.works.hits:
-		_boss._machine_hit(_boss.ship.global_position)
+		_boss.works.score(_boss.phase, _boss.ship.global_position)
 	_boss.advance(DT)
 	await physics_frame
 

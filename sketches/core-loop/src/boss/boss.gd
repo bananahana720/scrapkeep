@@ -138,6 +138,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	ship.build(self)
 	works = Works.new()
 	works.build(arena, ship, ctx, FxLibrary.burst)
+	works.struck.connect(_machine_hit)
 	ctx.camera.set_contact_subject(ship)
 	state = FIGHT
 	_posture = BossPosture.new(Rules.POSTURE)
@@ -640,7 +641,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			at = at.lerp(ship.magnet_rest(i), smoothstep(3.0, 4.0, elapsed))
 		if works.loads[i].step(delta, at, works.mouth(), ball, ctx.player.planar_velocity(), ctx.player.kit):
 			c["dropped"] = clock
-			_machine_hit(works.mouth(), ship.magnets[i].point_id)
+			works.score(phase, works.mouth(), ship.magnets[i].point_id)
 			if clock < _braked_until:
 				return
 	ship.set_magnet(i, at, glow * FlashGuard.spike(0.5, 1.0), h)
@@ -658,8 +659,7 @@ func _swept(h, ball: Vector3) -> bool:
 	return u >= span * h.prev_fraction - margin and u <= span * h.live_fraction() + margin
 
 
-func _machine_hit(at: Vector3, part := "cockpit") -> void:
-	var done := works.score(phase, at)
+func _machine_hit(part: String, done: bool) -> void:
 	_publish("boss_weak_point_hit", [part])
 	if done:
 		if phase == 1:
@@ -1149,7 +1149,7 @@ func _drop_drone(at: Vector3) -> void:
 
 func _step_vents(ball: Vector3) -> void:
 	if phase == 2 and not _in_transition() and works.open_vent(ball, ctx.player.planar_velocity().length()):
-		_machine_hit(ball, "cap_1")
+		works.score(phase, ball, "cap_1")
 
 
 func _slag_hit(h, ball: Vector3, skim := false) -> void:
@@ -1340,7 +1340,7 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 	if _charge["travelled"] >= _charge["length"]:
 		h.finish()
 		if _charge["into_wall"]:
-			_machine_hit(ship.global_position)
+			works.score(phase, ship.global_position)
 			_stun(ChallengeDials.punish("brindle", Rules.WALL_STUN))
 			_discover(CodexEntries.WALL_BAIT, ship.global_position)
 		elif will_hook:
