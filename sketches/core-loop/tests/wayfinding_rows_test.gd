@@ -5,7 +5,8 @@ extends SceneTree
 # - ParkSchema optional keys: cable_rows, district_rows, approach (with optional far_card outside play_rect).
 # - SiteMarkers per-kind visited state: flips once, idempotent, resets on entry / retry / clear,
 #   furnace never flips, bone/copper colour law (never mint #8BF0D3), zero static var leaks.
-# - The rows on disk (E3-01): one cable per conduit in every park that has conduits, and the Flume's districts.
+# - The rows on disk (E3-01): no park lays cables on its ground, a lock shows itself by its lamps; the Dam with this test's
+#   own five cables has one per conduit, each to its crew; and the Flume's districts.
 
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
@@ -17,6 +18,7 @@ const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 
 const PARK_DIR := "res://src/world/park/"
+const FLOOR_CABLES := "res://tests/fixtures/dam_floor_cables.json"
 # The Flume's districts in ride order (NAMES.md "Places in world 1"), and how near its home a cable's crew end stands.
 const FLUME_DISTRICTS := ["Weir Bobsled", "Trestle Span", "Headhouse Overlook"]
 const CABLE_HOME_M := 30.0
@@ -178,8 +180,8 @@ func _fixture_park_wayfinding() -> void:
 	holder.free()
 
 
-# Every park with conduits carries one cable per conduit, in pip order, each to a home row and ending beside it, every
-# point inside play_rect. (How a cable is drawn on the ground: conduit_cable_test.)
+# A park that lays cables carries one per conduit, in pip order, each to a home row and ending beside it, every point inside
+# play_rect. (How a cable is drawn on the ground: conduit_cable_test.)
 func _cable_rows_on_disk() -> void:
 	var with_cables := LockRows.ROWS.keys().filter(func(map_id): return int(LockRows.row(map_id).get("conduits", 0)) > 0)
 	_t.check("a park with conduits exists", not with_cables.is_empty())
@@ -193,7 +195,8 @@ func _cable_rows_on_disk() -> void:
 		var homes := {}
 		for home in park["home_rows"]:
 			homes[String(home["id"])] = home
-		var cables: Array = park.get("cable_rows", [])
+		_t.check("%s lays no cable on its ground" % map_id, park.get("cable_rows", []).is_empty())
+		var cables: Array = JSON.parse_string(FileAccess.get_file_as_string(FLOOR_CABLES))
 		var want := int(LockRows.row(map_id)["conduits"])
 		var pips: Array = cables.map(func(c): return int(c["pip"]))
 		pips.sort()
@@ -398,7 +401,8 @@ func _schema_approach() -> void:
 	_plant(valid_dam, "approach empty to", "approach", "missing", func(p): p["approach"]["to"] = "")
 	_plant(valid_dam, "approach missing smoke", "approach", "missing", func(p): p["approach"].erase("smoke"))
 	_plant(valid_dam, "far_card inside play_rect", "approach", "approach", func(p): p["approach"]["far_card"]["at"] = [0, 500])
-	_plant(valid_dam, "far_card on play_rect edge", "approach", "approach", func(p): p["approach"]["far_card"]["at"] = [0, 760])
+	var edge: float = valid_dam["play_rect"][1] + valid_dam["play_rect"][3]
+	_plant(valid_dam, "far_card on play_rect edge", "approach", "approach", func(p): p["approach"]["far_card"]["at"] = [0, edge])
 	_plant(valid_dam, "far_card empty to", "approach", "missing", func(p): p["approach"]["far_card"]["to"] = "")
 	_plant(valid_dam, "far_card non-positive size", "approach", "approach", func(p): p["approach"]["far_card"]["size"] = [0, 120])
 	_plant(valid_dam, "far_card bad yaw_deg", "approach", "type", func(p): p["approach"]["far_card"]["yaw_deg"] = "north")
