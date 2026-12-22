@@ -226,10 +226,6 @@ func _check_live_hooks_and_retirement(player) -> void:
 	player.stop_all()
 	var events = _game.events
 
-	_game.run.stage = 1
-	events.rescue_completed.emit("dig")
-	_t.check("40 rescue_completed('dig') in World 1 plays nothing", not player.playing, player.id)
-
 	_game.run.stage = 3
 	events.stage_entered.emit(3, false)
 	_t.check("41 Stage 3 arrival plays dig_cold_open in full",
@@ -260,6 +256,11 @@ func _check_live_hooks_and_retirement(player) -> void:
 	_t.eq("47 World 2 rescue_completed('dig') plays kest_freed", player.id, "kest_freed")
 	player.advance(Rows.length("kest_freed", false) + 0.01)
 	_t.check("48 kest_freed marks SEEN_PREFIX", _game.ctx.profile.is_seen(Rows.SEEN_PREFIX + "kest_freed"), "")
+
+	player.stop_all()
+	_game.run.stage = 1
+	events.rescue_completed.emit("dig")
+	_t.check("48b rescue_completed('dig') in World 1 plays nothing", not player.playing, player.id)
 
 	_game.run.stage = 4
 	events.beacon_unsealed.emit(4)
