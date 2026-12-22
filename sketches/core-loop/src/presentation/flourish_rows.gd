@@ -120,10 +120,16 @@ const ROWS := {
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
 		"full": [
-			{"kind": "card", "at": 0.0, "for": 2.8, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Guard rack: bowl through"]},
+			{"kind": "card", "at": 0.0, "for": 4.2, "slot": "left_top", "accent": "ANCIENT",
+				"card": ["SWARM WARDEN", "Maintenance crew · Dig shift", "Triangles", "identical", "Ore skip", "slam it down", "Harmony", "locked in unison"]},
+			{"kind": "sfx_word", "at": 0.2, "for": 1.2, "text": "BZZ-CLACK", "anchor": "warden"},
+			{"kind": "caption", "at": 2.6, "for": 2.2, "slot": "left_low",
+				"text": ["It counts and it carries. Break the chord.", "Every triangle filed in triplicate. Roll straight through.",
+					"The excavator's maintenance crew. Still clocking hours."]},
 		],
 		"short": [
-			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["HIVE WARDEN", "Guard rack: bowl through"]},
+			{"kind": "card", "at": 0.0, "for": 1.4, "slot": "left_top", "accent": "ANCIENT", "card": ["SWARM WARDEN", "Ore skip: slam it"]},
+			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "BZZ-CLACK", "anchor": "warden"},
 		]},
 	"kest_freed": {"priority": 2, "pilot": "kest", "on": "rescue", "world_id": 2, "quests": ["kest", "dig"],
 		"full": [
