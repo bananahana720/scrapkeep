@@ -209,7 +209,7 @@ void fragment() {
 	rough = mix(rough, 0.86, ran * 0.6);
 
 	// Bare steel: grey with a brown breath where water stood, scored along the run.
-	vec3 steel = mix(vec3(0.36, 0.35, 0.32), vec3(0.76, 0.75, 0.68), smoothstep(0.1, 0.9, travel * 0.7 + near.b * 0.3));
+	vec3 steel = mix(vec3(0.36, 0.355, 0.29), vec3(0.72, 0.74, 0.57), smoothstep(0.1, 0.9, travel * 0.7 + near.b * 0.3));
 	vec3 bronze = mix(vec3(0.24, 0.15, 0.085), vec3(0.40, 0.29, 0.17), near.b);
 	float breath = smoothstep(0.35, 0.85, broad.g * 0.5 + near.r * 0.55 - (rubbed - 0.6) * 0.8);
 	steel = mix(steel, bronze, breath * 0.85);

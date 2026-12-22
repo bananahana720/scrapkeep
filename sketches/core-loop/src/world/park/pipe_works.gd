@@ -21,7 +21,7 @@ const TINTS := {
 	"moves": Color(1.0, 0.72, 0.05),
 	"breaks": Color(0.95, 0.20, 0.55),
 }
-const KINDS := ["channel", "kicker", "pipe", "board", "crane", "post", "prop"]
+const KINDS := ["channel", "kicker", "pipe", "board", "crane", "post", "prop", "runner"]
 const BAND_M := 4.0
 ## Water drags a ball this close above or below the channel's surface, and none that passes under the channel.
 const WET_M := 1.8
@@ -70,6 +70,7 @@ static func validate_row(row: Dictionary) -> String:
 		"board": ["at", "size"],
 		"post": ["at", "from_y"],
 		"prop": ["at", "model"],
+		"runner": ["at", "radius", "tilt_deg"],
 		"crane": ["x", "rails_x", "rail_y", "hook_y", "park_z", "travel_z", "share", "drag", "brake", "return_s", "return_speed"]}[kind]
 	for key: String in need:
 		if not row.has(key):
@@ -111,7 +112,7 @@ func build(rows: Array, player: Node3D, run: Object, ground: Callable) -> void:
 					String(row.get("tint", "plain")), true)
 			"post":
 				_build_post(row)
-			"prop":
+			"prop", "runner":
 				var spot := Node3D.new()
 				spot.name = String(row["id"])
 				add_child(spot)

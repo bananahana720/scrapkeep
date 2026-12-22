@@ -13,6 +13,7 @@ const SunShafts := preload("res://src/presentation/sun_shafts.gd")
 const TornWall := preload("res://src/presentation/torn_wall.gd")
 const ChimneySmoke := preload("res://src/presentation/chimney_smoke.gd")
 const BoilerHouse := preload("res://src/presentation/boiler_house.gd")
+const TurbineRunner := preload("res://src/presentation/turbine_runner.gd")
 
 ## Steps of the path to one plate, one rib and half a truss bay.
 const COURSE := 3
@@ -61,10 +62,17 @@ const FLOOR_LIFT_M := 0.03
 const LAID_M := 0.07
 ## Iron under a channel keeps this far above the channel that runs below it, and rods carry it from the roof.
 const CLEAR_M := 9.0
+## A ball thrown up by a channel this far below flies through the room under this one, so no truss hangs into it.
+const FLIGHT_M := 18.0
+const EDGE_GIRDER_M := 1.1
 const ROD_M := 0.09
 ## The skirt of a channel stands under its rim, outside the plates.
 const PROUD_M := 0.36
 const LITTER := 70
+## The mouth of an outlet: how thick its flange is, how far apart its bolts sit, how deep in its bars stand.
+const LIP_M := 0.42
+const BOLT_M := 0.75
+const RACK_IN_M := 1.6
 
 ## A place on the channel's section: `s` metres round it from the middle, negative on the left.
 class Spot:
@@ -112,7 +120,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 			"channel" when row.has("skirt_to") and float(row.get("flow_mps", 0.0)) == 0.0:
 				jobs.append(part.ramp.bind(row))
 			"channel":
-				jobs.append(part.channel.bind(row, ground, _others(row, rows)))
+				jobs.append(part.channel.bind(row, ground, _others(row, rows), _below(row, rows)))
 			"board" when row.get("torn", false):
 				jobs.append(TornWall.raise.bind(part, row, part._dice))
 			"board":
@@ -121,13 +129,15 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 				part.skylight(row, works.get_node(id).get_child(1))
 				works.kicker_broke.connect(part.shatter)
 			"pipe":
-				jobs.append(part.main.bind(row, ground, _joins(row, rows, ground), row.get("chimney", false)))
+				jobs.append(part.main.bind(row, ground, _joins(row, rows, ground), row.get("chimney", false), row.get("outlet", false)))
 				if row.has("smoke_m"):
 					ChimneySmoke.over(part, Vector3(row["from"][0], row["from"][1], row["from"][2]), float(row["radius"]), float(row["smoke_m"]))
 			"post":
 				jobs.append(part.post.bind(row))
 			"prop":
 				part.prop(row)
+			"runner":
+				jobs.append(TurbineRunner.stand.bind(part, row, deg_to_rad(float(row["tilt_deg"])), part._dice))
 			"crane":
 				part.crane(row, works.crane(id))
 	if hall.size != Vector3.ZERO:
@@ -188,6 +198,12 @@ static func _work(k: int, jobs: Array[Callable]) -> void:
 ## The paths of the channels this one opens into.
 static func _others(row: Dictionary, rows: Array) -> Array:
 	return rows.filter(func(other: Dictionary) -> bool: return row.get("merges", []).has(other.get("id"))).map(PipeSweep.frames)
+
+
+## The paths of the outdoor channels a ball could fly up from under this one.
+static func _below(row: Dictionary, rows: Array) -> Array:
+	return rows.filter(func(other: Dictionary) -> bool:
+		return other["kind"] == "channel" and float(other["at"][1]) > 0.0 and float(other["at"][1]) < float(row["at"][1])).map(PipeSweep.frames)
 
 
 ## Whether the lower end of a main meets another one or the ground.
@@ -332,7 +348,7 @@ func post(row: Dictionary) -> void:
 	iron.show(self)
 
 
-func channel(row: Dictionary, ground: Callable, others: Array) -> void:
+func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var path := _from_wall(PipeSweep.frames(row))
 	var lanes := _lanes(path)
@@ -367,7 +383,10 @@ func channel(row: Dictionary, ground: Callable, others: Array) -> void:
 			if first % PipeSweep.BAY == 0:
 				_rods(iron, path[first], gone)
 		elif first % PipeSweep.BAY == 0 and first + PipeSweep.BAY < path.size():
-			_truss_bay(iron, path[first], path[first + PipeSweep.BAY], ground)
+			if _over(below, path[first].at, FLIGHT_M) or _over(below, path[first + PipeSweep.BAY].at, FLIGHT_M):
+				_edge_girders(iron, path[first], path[first + PipeSweep.BAY])
+			else:
+				_truss_bay(iron, path[first], path[first + PipeSweep.BAY], ground)
 		if (c + 1) % CHUNK == 0 or c == courses - 1:
 			skin.show(self)
 			iron.show(self, IRON_RANGE_M)
@@ -392,12 +411,12 @@ func _from_wall(path: Array[PipeSweep.Frame]) -> Array[PipeSweep.Frame]:
 	return path.slice(skip)
 
 
-## Whether another channel runs closely below.
-static func _over(others: Array, p: Vector3) -> bool:
+## Whether another channel runs below, no further than `reach`.
+static func _over(others: Array, p: Vector3, reach := CLEAR_M) -> bool:
 	for path: Array[PipeSweep.Frame] in others:
 		for f in path:
 			var rel := p - f.at
-			if rel.y > 0.0 and rel.y < CLEAR_M and Vector2(rel.x, rel.z).length_squared() < f.half * f.half:
+			if rel.y > 0.0 and rel.y < reach and Vector2(rel.x, rel.z).length_squared() < f.half * f.half:
 				return true
 	return false
 
@@ -620,6 +639,16 @@ func _rib(iron: Iron, f: PipeSweep.Frame, gone: Callable) -> void:
 			iron.mitred(a_top + off * 0.02, b_top + off * 0.02, b_low + off * 0.02, a_low + off * 0.02, off, web)
 			iron.flat(a_low + off * 0.13, b_low - a_low, off * -0.13, a.out, foot)
 		iron.flat(a_low - f.forward * 0.13 - a.out * 0.025, b_low - a_low, f.forward * 0.26, -a.out, foot)
+
+
+## A plate girder outside each lip, where nothing may hang under the floor.
+func _edge_girders(iron: Iron, a: PipeSweep.Frame, b: PipeSweep.Frame) -> void:
+	for side: float in [-1.0, 1.0]:
+		var drop := Vector3.DOWN * EDGE_GIRDER_M * 0.5
+		var from := _spot(a, _reach(a, side) * side).at + a.right * side * 0.7 + drop
+		var to := _spot(b, _reach(b, side) * side).at + b.right * side * 0.7 + drop
+		iron.bar(from, to, Vector3.UP, 0.5, EDGE_GIRDER_M)
+		iron.gusset(from, to - from, a.right * side, 0.9, EDGE_GIRDER_M * 0.8)
 
 
 ## One bay of the two trusses that carry the channel, with the frame that keeps them apart. Where the ground is too
@@ -984,8 +1013,8 @@ func shatter(id: String, carried: Vector3) -> void:
 
 ## A main the size of a house: rings of bent plates that lap over each other like the joints of a telescope, a band
 ## at every second lap. Where it meets another main sits a cast ball joint. An end that meets nothing is where the
-## cutters went through.
-func main(row: Dictionary, ground: Callable, joined: bool, chimney: bool) -> void:
+## cutters went through, or the mouth of an `outlet`.
+func main(row: Dictionary, ground: Callable, joined: bool, chimney: bool, outlet: bool) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var from := Vector3(row["from"][0], row["from"][1], row["from"][2])
 	var to := Vector3(row["to"][0], row["to"][1], row["to"][2])
@@ -1000,7 +1029,7 @@ func main(row: Dictionary, ground: Callable, joined: bool, chimney: bool) -> voi
 		var lap := radius + (0.0 if k % 2 == 0 else 0.028)
 		var paint := Iron.Paint.TEAL if not chimney else Iron.Paint.CREAM if k in [1, 2] else Iron.Paint.PRIMER
 		if k == 0 and not joined:
-			_ring(shell, from + step, -step, side, up, lap, k, paint, not chimney or row.get("torn", false), true)
+			_ring(shell, from + step, -step, side, up, lap, k, paint, not (chimney or outlet) or row.get("torn", false), true)
 		else:
 			_ring(shell, from + step * k, step, side, up, lap, k, paint, false, not joined and k < DARK_RINGS)
 		if k % 2 == 1 or (chimney and k == 0):
@@ -1016,6 +1045,9 @@ func main(row: Dictionary, ground: Callable, joined: bool, chimney: bool) -> voi
 	if joined:
 		_joint(shell, from, radius * 1.07)
 		shell.show(self)
+	if outlet:
+		_mouth(shell, from, along, side, up, radius)
+		shell.show(self)
 	var piers := Iron.new(_dice)
 	for rest in PipeSweep.saddles(row, ground):
 		var iron := Iron.new(_dice)
@@ -1028,6 +1060,31 @@ func main(row: Dictionary, ground: Callable, joined: bool, chimney: bool) -> voi
 			_pier(piers, rest, radius, along)
 		iron.show(self, IRON_RANGE_M)
 	piers.show(self, 0.0, Iron.concrete())
+
+
+## A thick flange bolted round an open end, and the upright bars behind it that keep driftwood in the river.
+func _mouth(shell: Iron, at: Vector3, along: Vector3, side: Vector3, up: Vector3, radius: float) -> void:
+	var steps := 48
+	var bolts := roundi(TAU * radius / BOLT_M)
+	var face := shell.tone(Iron.Rivets.NONE, Iron.Paint.IRON, 0.9)
+	var rim := shell.tone(Iron.Rivets.NONE, Iron.Paint.TEAL, 1.0)
+	var lip := radius + LIP_M
+	for k in steps:
+		var a := side * cos(TAU * k / steps) + up * sin(TAU * k / steps)
+		var b := side * cos(TAU * (k + 1) / steps) + up * sin(TAU * (k + 1) / steps)
+		for end: float in [0.0, 1.0]:
+			var back := along * LIP_M * end
+			shell.mitred(at + back + a * (radius - 0.05), at + back + b * (radius - 0.05), at + back + b * lip, at + back + a * lip, along * (end * 2.0 - 1.0), face)
+		shell.flat(at + a * lip, (b - a) * lip, along * LIP_M, a + b, rim)
+		shell.flat(at + a * (radius - 0.05), (b - a) * (radius - 0.05), along * LIP_M, -a - b, face)
+	for k in bolts:
+		var out := side * cos(TAU * k / bolts) + up * sin(TAU * k / bolts)
+		var head := at + out * (radius + LIP_M * 0.5)
+		shell.round_bar(PackedVector3Array([head + along * 0.02, head - along * 0.09]), PackedFloat32Array([0.075, 0.075]), 6, Iron.Paint.PRIMER)
+	for way: float in [-0.6, -0.2, 0.2, 0.6]:
+		var half := up * sqrt(1.0 - way * way) * radius
+		var foot := at + along * RACK_IN_M + side * way * radius
+		shell.box(foot, Vector3(0.09, half.length(), 0.28), Basis(side, up, side.cross(up)), Iron.Paint.PRIMER, Iron.Rivets.NONE, 0.5)
 
 
 ## A block of concrete with battered top corners, as wide as the pipe it carries.
