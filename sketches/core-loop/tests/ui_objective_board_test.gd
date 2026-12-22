@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -210,7 +211,17 @@ func _play_view() -> void:
 func _part_name() -> void:
 	_hud.set_physics_process(false)
 	var shown = _hud.part_name
+	# Out of a fight a find has a card with its name, and a part the player picked needs none.
+	ClearScreen.now(_game)
+	_game.events.part_gained.emit("sunforged_core", "pickup")
+	var carded: bool = _game.presentation.has_find_card("sunforged_core") and shown.text == ""
+	ClearScreen.now(_game)
 	_game.events.part_gained.emit("sunforged_core", "gate")
+	var picked: bool = shown.text == ""
+	_report("O1-5 one name", carded and picked, "a find's card says its name (%s), a picked part says nothing (%s)" % [carded, picked])
+	# In a fight the card waits, so the ball says the name now.
+	_game.events.pressure_changed.emit(1.0)
+	_game.events.part_gained.emit("sunforged_core", "pickup")
 	var first: String = shown.text
 	var first_mark: Array = shown.recipe_marks()
 	_hud._physics_process(1.19)
@@ -228,6 +239,7 @@ func _part_name() -> void:
 	_report("O1-5 part name", first == "Sunforged Core" and held and gone and replaced == "Boost Coil" and held_again and shown.text == "",
 		"a pickup reads \"%s\" for 1.19 s (%s), is gone at 1.21 s (%s); a second at 0.6 s replaces it with \"%s\", which then runs its own 1.2 s (%s)"
 			% [first, held, gone, replaced, held_again])
+	_game.events.pressure_changed.emit(0.0)
 	_hud.set_physics_process(true)
 
 

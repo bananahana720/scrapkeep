@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -19,6 +20,7 @@ const Interact := preload("res://src/world/interact.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const OddsReadout := preload("res://src/build/odds_readout.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -33,6 +35,7 @@ const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
+const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const FindKit := preload("res://src/world/find_kit.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
@@ -222,6 +225,7 @@ var _holders: Array = []
 var wards: Array = []
 var plates: Array = []
 var _pending_entries: Array = []
+var _housing_props: Array[Node3D] = []
 var _pending_wards: Array = []
 var _pending_plates: Array = []
 var _pending_bounties: Array = []
@@ -283,7 +287,6 @@ class Site extends Node3D:
 	var ticks := 0
 	var failed := false
 	var heal_paid := false
-	var tier_label: Label3D
 	var difficulty := 1.0
 	var refused_frame := -1
 	var round := 0
@@ -294,7 +297,6 @@ class Site extends Node3D:
 	var awaiting_round := false
 	var wave := 0
 	var spawn_positions: Array = []
-	var phase_view: Node3D
 	var drawn := false
 	var interior := {}
 	var interior_collision_ready := false
@@ -426,7 +428,9 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_settle_glbs()
+	for path: String in _loading_glbs:
+		BackgroundLoads.drop(path)
+	_loading_glbs.clear()
 	StageReaper.flush(self)
 	for id in _prep:
 		_settle(id)
@@ -554,6 +558,7 @@ func _enter_stage(retry: bool) -> void:
 		_uncover(ahead)
 	if _graph_map != "":
 		_build_wards_and_plates(map)
+		_build_housing_props()
 	StageModifier.set_air(stage_modifier)
 	_pending_stage = true
 
@@ -562,7 +567,13 @@ func _enter_stage(retry: bool) -> void:
 func _attach_stage_site(site: Site, entry: Dictionary) -> void:
 	sites.append(site)
 	if site.id == "enemy_camp":
-		_host_camp_machine(site)
+		if entry.spec.has("home"):
+			# This job pays for the existing machine. Its workers belong to the home.
+			site.camp_piece_id = "camp_" + String(entry.spec.home)
+			site.camp_enemy_kind = site.rule.pack[0]
+			site.started = true
+		else:
+			_host_camp_machine(site)
 	if entry.spec.get("runoff", false):
 		var runoff := MonsoonRunoff.new()
 		site.add_child(runoff)
@@ -581,23 +592,23 @@ func _prefetch_activity_glbs() -> void:
 		return
 	for path in [POCKET_KIT, WARD_MODEL, CrackedCache.MODEL, AmbushAltar.MODEL, "res://assets/models/world_one/bet_crate.glb", FindKit.ROOMS, FindKit.MODEL, "res://assets/models/world_one/enemy_plated_brute.glb"]:
 		if not _loading_glbs.has(path) and not ResourceLoader.has_cached(path) and ResourceLoader.exists(path):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_loading_glbs.append(path)
+			BackgroundLoads.request(path)
+			_loading_glbs.append(path)
 
 
 func _poll_glbs() -> void:
 	for path: String in _loading_glbs.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(path)
+			BackgroundLoads.take(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(path)
 
 
 func _settle_glbs() -> void:
 	for path: String in _loading_glbs:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.take(path)
 	_loading_glbs.clear()
 
 
@@ -722,6 +733,10 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 		for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
 			out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
 		var finds := Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"]))
+		var world_seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
+		for spot in Secrets.find_sites(_graph_map, world_seed, Secrets.WORLD_FINDS):
+			if spot.has("front"):
+				finds.append(spot)
 		finds.append_array(_wire_sites())
 		for spec in finds:
 			out.append({"kind": "find", "id": spec.id, "at": spec.at, "spec": spec})
@@ -1012,6 +1027,10 @@ func clear() -> void:
 			node.queue_free()
 	wards.clear()
 	plates.clear()
+	for hp in _housing_props:
+		if is_instance_valid(hp):
+			hp.queue_free()
+	_housing_props.clear()
 	if defer_free and not dying.is_empty():
 		StageReaper.take(self, dying, 1500)
 	for shell in free_shells:
@@ -1068,7 +1087,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	s.drawn = spec.get("drawn", false)
 	s.trade = spec.get("trade", {})
 	var spec_pay: Dictionary = spec.get("pay", {})
-	if id in ["enemy_camp", "hold_the_relay", "ambush_altar"] or id in SURVIVAL_KINDS or not spec_pay.is_empty() or spec.has("face") or s.rule.has("bundle") or not s.interior.is_empty():
+	if id in ["enemy_camp", "hold_the_relay", "ambush_altar"] or id in SURVIVAL_KINDS or not spec_pay.is_empty() or spec.has("face") or spec.has("front") or s.rule.has("bundle") or not s.interior.is_empty():
 		s.rule = s.rule.duplicate(true)
 	if not s.interior.is_empty():
 		s.footprint = spec.footprint
@@ -1089,6 +1108,14 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 			s.rule["pay"][key] = spec_pay[key]
 	if spec.has("face"):
 		s.rule["face"] = spec["face"]
+	if spec.has("front"):
+		s.rule["front"] = spec["front"]
+	if spec.has("housing"):
+		s.rule["housing"] = spec["housing"]
+	if spec.has("workshop"):
+		s.rule["workshop"] = spec["workshop"]
+	if spec.has("size"):
+		s.rule["size"] = spec["size"]
 	if BARS.has(spec.get("bar", "")):
 		s.rule = s.rule.duplicate(true)
 		s.rule["bar_tier"] = BARS[spec["bar"]]
@@ -1100,13 +1127,14 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 	if s.drawn:
 		s.rotation.y = -spec.get("turn", 0) * PI * 0.5
 	s.view = ActivityView.new()
+	s.view.world_row = Worlds.row(ctx.stages.world_of(ctx.run.stage))
 	s.add_child(s.view)
 	var presentation: Node = ctx.root.get_node_or_null("Presentation")
 	var tell_audio = presentation.audio if presentation != null and not s.interior.is_empty() else null
 	s.view.build(String(s.rule.cue.view) if s.rule.has("cue") else id, float(s.rule["ring"]), spec.get("tell", {}), tell_audio)
 	if s.rule.has("bundle"):
 		_build_pocket(s, spec)
-	elif id == "enemy_camp" and (spec.has("site") or not s.interior.is_empty()):
+	elif id == "enemy_camp" and not spec.has("home") and (spec.has("site") or not s.interior.is_empty()):
 		_build_hazard(s)
 	match id:
 		"hold_the_relay":
@@ -1157,8 +1185,12 @@ func _build_trade(s: Site) -> void:
 		var device := StakeDevices.new()
 		s.add_child(device)
 		device.position = Vector3(-4.0 if i == 0 else 4.0, 0.0, 0.0)
+		# Each counter stands on its own ground, not at the height of the stall's middle.
+		var stand := s.transform * device.position
+		var drop: float = ctx.terrain.height(stand.x, stand.z) - stand.y
+		if absf(drop) <= COUNTER_SEAT_M:
+			device.position.y += drop
 		device.setup(ctx, ctx.root.get_node("Interact"), spec)
-		s.view.clear_caption_above(device.signal_top())
 		if _site_parent == null:
 			ctx.root.get_node("Interact").register(device)
 		s.trade_devices.append(device)
@@ -1283,7 +1315,7 @@ func _activate_interior_collision(s: Site) -> void:
 
 
 func _build_altar(s: Site) -> void:
-	s.view.mount_signal(Vector3(0.0, 5.4, 1.15), 1.05)
+	s.view.spill_on_win(Vector3(0.0, 5.4, 1.15), 1.05)
 	s.cap = AmbushAltar.dress(s)
 	if s.cap != null:
 		return
@@ -1293,11 +1325,14 @@ func _build_altar(s: Site) -> void:
 
 
 func _build_cache(s: Site) -> void:
+	var front_info := SecretFronts.from_spec(s.rule)
+	var is_own := String(front_info.get("front", "")) == SecretFronts.OWN
 	if not s.drawn:
 		var face: Vector2 = s.rule["face"]
 		s.rotation.y = atan2(face.x, face.y)
-		s.global_position += s.global_basis.z * CACHE_LANE_OFFSET
-		s.global_position.y = ctx.terrain.height(s.global_position.x, s.global_position.z)
+		if not is_own:
+			s.global_position += s.global_basis.z * CACHE_LANE_OFFSET
+			s.global_position.y = ctx.terrain.height(s.global_position.x, s.global_position.z)
 	var local := Vector3(0.0, 0.0, -PEDESTAL_BACK)
 	s.pedestal = s.to_global(local)
 	s.pedestal.y = ctx.terrain.height(s.pedestal.x, s.pedestal.z)
@@ -1305,7 +1340,19 @@ func _build_cache(s: Site) -> void:
 	s.fired_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	s.fired_glow.albedo_color = Color.BLACK
 	s.fired_glow.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	s.view.mount_signal(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
+	if not front_info.is_empty():
+		s.view.visible = false
+		if s.view.ring != null:
+			s.view.ring.visible = false
+		var fstate := SecretFronts.build(s, front_info, Callable(self, "_wall_body"))
+		s.wall = fstate["wall"]
+		if String(front_info.get("housing", "")) != "":
+			s.pedestal = s.to_global(fstate["reward_at"])
+			s.pedestal.y = ctx.terrain.height(s.pedestal.x, s.pedestal.z)
+		s.set_meta("front", String(front_info["front"]))
+		s.set_meta("front_state", fstate)
+		return
+	s.view.spill_on_win(Vector3(0.0, WALL_HEIGHT * 0.5, 1.75), 1.36)
 	if not _model_cache(s):
 		_greybox_cache(s)
 
@@ -1353,7 +1400,7 @@ func _greybox_cache(s: Site) -> void:
 
 func _dress_find(s: Site) -> void:
 	var id := s.row_id
-	var f: Dictionary = Secrets.FINDS[id] if Secrets.FINDS.has(id) else PilotStory.PATCH_TRAIL[id]
+	var f: Dictionary = PilotStory.PATCH_TRAIL[id] if PilotStory.PATCH_TRAIL.has(id) else Secrets.find_entry(id)
 	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * WALL_DEPTH, ctx):
 		s.name = "Find_" + id
 		_wall_body(s, Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT + WALL_SINK, FindKit.BENCH_DEPTH),
@@ -1361,9 +1408,14 @@ func _dress_find(s: Site) -> void:
 	else:
 		_hang_board(s, "Find_" + id, f.name, f.log)
 	s.set_meta("find", id)
-	s.view.finish()
+	s.view.clear_mark()
 	if f.has("codex") and ctx.get("codex") != null:
 		ctx.codex.declare(f.codex)
+	if s.get_meta("front", "") == SecretFronts.OWN:
+		if f.kind == "radio":
+			s.wall.add_child(_find_sound("find_radio", Secrets.RADIO_HEAR_M))
+		_range_tree(s, SITE_VIEW_END_M, s.view)
+		return
 	match f.kind:
 		"wire":
 			_radio_tell(s, "find_patch")
@@ -1378,15 +1430,22 @@ func _seep_tell(s: Site) -> void:
 	if _find_wet == null:
 		_find_wet = _solid(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.35))
 	var wet := _find_wet
+	var has_front := s.has_meta("front_state")
+	var seep_z := 0.52
+	if has_front:
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		seep_z = fsz.z * 0.5 + 0.14
 	for k in FIND_SEEP_STREAKS.size():
 		var streak: Vector3 = FIND_SEEP_STREAKS[k]
 		var mark: Node3D = FindKit.part("FindSeep", s.wall)
 		if mark != null:
-			mark.position = Vector3(streak.x, streak.y, 0.52)
+			mark.position = Vector3(streak.x, streak.y, seep_z)
 			mark.scale = Vector3(streak.z, WALL_HEIGHT * 0.8, 1.0)
 		else:
-			mark = _mesh_box(s.wall, Vector3(streak.z, WALL_HEIGHT * 0.8, 0.04), Vector3(streak.x, streak.y, 0.52), wet)
+			mark = _mesh_box(s.wall, Vector3(streak.z, WALL_HEIGHT * 0.8, 0.04), Vector3(streak.x, streak.y, seep_z), wet)
 		mark.name = "FindSeep%d" % k
+		if has_front:
+			mark.visible = false
 	var glint: Node3D = WorldFxAnchor.make("secret")
 	glint.name = "FindGlint"
 	glint.position = Vector3(0.0, WALL_HEIGHT * 0.6, 1.2)
@@ -1401,7 +1460,11 @@ func _dress_door(s: Site) -> void:
 		ctx.codex.declare(Secrets.DOOR["codex"])
 	var clock := Node3D.new()
 	clock.name = "DoorClock"
-	clock.position = Vector3(0.0, 1.3, 0.52)
+	var clock_z := 0.52
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		clock_z = fsz.z * 0.5 + 0.06
+	clock.position = Vector3(0.0, 1.3, clock_z)
 	s.wall.add_child(clock)
 	var casing := MeshInstance3D.new()
 	casing.mesh = PropMeshes.door_clock_casing(DOOR_CLOCK_M)
@@ -1433,10 +1496,18 @@ func _dress_door(s: Site) -> void:
 
 func _radio_tell(s: Site, sound: String) -> void:
 	var aerial: Node3D = FindKit.part("FindAerial", s)
+	var ax := WALL_HALF_W + 0.5
+	var ay := WALL_HEIGHT
+	var az := -1.0
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		ax = fsz.x * 0.5 + 0.65
+		ay = 0.0
+		az = 0.0
 	if aerial != null:
-		aerial.position = Vector3(WALL_HALF_W + 0.5, WALL_HEIGHT, -1.0)
+		aerial.position = Vector3(ax, ay, az)
 	else:
-		aerial = _mesh_box(s, Vector3(0.12, FIND_AERIAL_M, 0.12), Vector3(WALL_HALF_W - 1.0, WALL_HEIGHT + FIND_AERIAL_M * 0.5, -1.0),
+		aerial = _mesh_box(s, Vector3(0.12, FIND_AERIAL_M, 0.12), Vector3(ax, ay + FIND_AERIAL_M * 0.5, az),
 			_solid(Palette.BRASS))
 	aerial.name = "FindAerial"
 	s.wall.add_child(_find_sound(sound, Secrets.RADIO_HEAR_M))
@@ -1459,31 +1530,38 @@ func _hang_room_log(s: Site, room_id: String) -> void:
 	var room: Dictionary = Secrets.room_by_id(room_id)
 	_hang_board(s, "Secret_" + room_id, String(room["name"]), String(room["log"]))
 	s.set_meta("room", room_id)
-	_chalk_tally(s.wall)
-	_hang_glove(s)
+	if s.get_meta("front", "") != SecretFronts.OWN:
+		_chalk_tally(s.wall)
+		_hang_glove(s)
 	_range_tree(s, SITE_VIEW_END_M, s.view)
 
 
 func _hang_board(s: Site, site_name: String, title: String, text: String) -> void:
 	s.name = site_name
+	var board_y := ROOM_LOG_HEIGHT
 	var board_z := -WALL_DEPTH + 0.06
+	var has_front := s.has_meta("front_state")
+	if has_front:
+		var bp: Vector3 = (s.get_meta("front_state") as Dictionary).get("board_pos", Vector3(0.0, ROOM_LOG_HEIGHT, -WALL_DEPTH + 0.06))
+		board_y = bp.y
+		board_z = bp.z
 	var frame: Node3D = FindKit.part("FindBoardFrame", s)
 	var board: Node3D = FindKit.part("FindBoard", s)
 	if frame != null and board != null:
-		frame.position = Vector3(0.0, ROOM_LOG_HEIGHT, board_z - 0.04)
+		frame.position = Vector3(0.0, board_y, board_z - 0.04)
 		board.position = frame.position
 		(board as MeshInstance3D).material_override = _solid(Palette.CHARCOAL)
 	else:
 		frame = _mesh_box(s, Vector3(ROOM_BOARD_SIZE.x + 0.3, ROOM_BOARD_SIZE.y + 0.3, 0.08),
-			Vector3(0.0, ROOM_LOG_HEIGHT, board_z), _solid(Palette.BRASS))
+			Vector3(0.0, board_y, board_z), _solid(Palette.BRASS))
 		board = _mesh_box(s, Vector3(ROOM_BOARD_SIZE.x, ROOM_BOARD_SIZE.y, 0.08),
-			Vector3(0.0, ROOM_LOG_HEIGHT, board_z + 0.04), _solid(Palette.CHARCOAL))
+			Vector3(0.0, board_y, board_z + 0.04), _solid(Palette.CHARCOAL))
 	frame.name = "RoomBoardFrame"
 	board.name = "RoomBoard"
 	var label := Label3D.new()
 	label.name = "RoomLog"
 	label.text = "%s\n%s" % [title.to_upper(), text]
-	label.position = Vector3(0.0, ROOM_LOG_HEIGHT, board_z + 0.1)
+	label.position = Vector3(0.0, board_y, board_z + 0.1)
 	label.font_size = 40
 	label.outline_size = 4
 	label.outline_modulate = Palette.CHARCOAL
@@ -1493,13 +1571,25 @@ func _hang_board(s: Site, site_name: String, title: String, text: String) -> voi
 	label.render_priority = 2
 	label.outline_render_priority = 1
 	s.add_child(label)
+	if has_front:
+		var fs: Dictionary = s.get_meta("front_state")
+		var bnodes: Array = fs.get("board_nodes", [])
+		for n in [frame, board, label]:
+			n.visible = false
+			bnodes.append(n)
+		fs["board_nodes"] = bnodes
 
 
 func _chalk_tally(wall: Node3D) -> void:
 	var chalk := _solid(Palette.LEDGER)
 	var tally := Node3D.new()
 	tally.name = "RoomTally"
-	tally.position = ROOM_TALLY_AT
+	var pos := ROOM_TALLY_AT
+	var owner: Node = wall.get_parent()
+	if owner != null and owner.has_meta("front_state"):
+		var fsz: Vector3 = (owner.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		pos = Vector3(-minf(fsz.x * 0.25, 2.2), 0.2, fsz.z * 0.5 + 0.06)
+	tally.position = pos
 	wall.add_child(tally)
 	var stroke_mesh := PropMeshes.chalk_stroke(ROOM_TALLY_STROKE.x, ROOM_TALLY_STROKE.y)
 	for k in 4:
@@ -1626,6 +1716,7 @@ func _physics_process(delta: float) -> void:
 					and local.y >= 0.0 and local.y <= s.footprint.y:
 				_activate_interior_collision(s)
 		s.view.near(ball)
+		s.view.running(s.started)
 		if s.rule.finishes == "trade":
 			_watch_trade(s, ball)
 			continue
@@ -1687,7 +1778,6 @@ func _hand_metres(s: Site, ball: Vector3) -> float:
 func _build_pocket(s: Site, spec: Dictionary) -> void:
 	s.graph = spec.get("graph", _graph)
 	s.difficulty = clampf(float(spec.get("difficulty", 1.0)), 1.0, float(s.rule.get("difficulty_cap", 3.0)))
-	s.tier_label = s.view.word
 	_show_reward(s)
 	if "hazard" in s.rule.bundle:
 		_build_hazard(s)
@@ -1718,8 +1808,7 @@ func _show_reward(s: Site) -> void:
 	var suffix := "round_%d" % maxi(1, s.round) if s.id == "round_arena" else "clear"
 	s.reward_parts = _reward_parts(s, suffix)
 	var shown := stand_odds(s)
-	s.tier_label.text = "%s — Tier %d (%s)" % [s.rule.cue.word, shown.tier, shown.reward_text]
-	s.tier_label.modulate = ItemGen.RARITY[shown.reward_rarity].color
+	s.view.say("%s — Tier %d (%s)" % [s.rule.cue.word, shown.tier, shown.reward_text])
 
 
 func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
@@ -1775,8 +1864,6 @@ func step_pocket(s: Site, delta: float, ball: Vector3) -> void:
 			if s.ticks > int(s.rule.limit_ticks):
 				s.failed = true
 				s.view.finish()
-				if s.tier_label != null:
-					s.tier_label.visible = false
 				for marker in s.target_views:
 					marker.visible = false
 				ctx.events.event_ended.emit(s.id, "lost")
@@ -1871,13 +1958,7 @@ func _cue(s: Site, phase: String) -> void:
 	var kind := String(s.rule.cue[phase])
 	var row := EventKinds.row(kind)
 	_activity_music(s.id, phase, kind)
-	if is_instance_valid(s.phase_view):
-		s.phase_view.queue_free()
-	s.phase_view = ActivityView._glyph(String(row.shape), row.color)
-	s.add_child(s.phase_view)
-	s.phase_view.position = Vector3.UP * 2.0
-	if s.view.word != null:
-		s.view.word.modulate = row.color
+	s.view.cue(String(row.shape), row.color)
 
 
 func _pocket_roll(s: Site, suffix: String, count := 1) -> Array:
@@ -2104,7 +2185,7 @@ func live_camp_sites() -> Array:
 	for s in sites:
 		if not is_instance_valid(s) or s.done or s.id != "enemy_camp" or s.camp_piece_id == "":
 			continue
-		if not _is_camp_machine_broken(s):
+		if not s.camp_piece_id.begins_with("camp_") and not _is_camp_machine_broken(s):
 			var yaw_deg := rad_to_deg(atan2(-s.global_position.x, -s.global_position.z))
 			var smoke3 := EnemyCampBodies.smoke_world(s.camp_enemy_kind, s.global_position, yaw_deg)
 			out.append({"id": s.row_id if s.row_id != "" else s.camp_piece_id, "at": s.global_position, "smoke_at": smoke3})
@@ -2319,7 +2400,7 @@ func _build_relay(s: Site) -> void:
 	if _site_parent == null:
 		ctx.root.get_node("Interact").register(post)
 	s.stake_post = post
-	s.view.word.text = s.relay.stake_line()
+	s.view.say(s.relay.stake_line())
 
 
 func relay_pack_cost(s: Site) -> float:
@@ -2343,7 +2424,7 @@ func relay_standing(s: Site) -> int:
 func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	var relay = s.relay
 	if not s.started:
-		s.view.word.text = relay.stake_line()
+		s.view.say(relay.stake_line())
 		s.relay_cooldown -= delta
 		if s.relay_cooldown > 0.0:
 			return
@@ -2364,7 +2445,7 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 	if relay.progress() - s.relay_shown >= RELAY_PROGRESS_STEP or (relay.progress() >= 1.0 and s.relay_shown < 1.0):
 		s.relay_shown = relay.progress()
 		ctx.events.event_progress.emit(s.id, s.relay_shown)
-	s.view.word.text = relay.status()
+	s.view.say(relay.status())
 	_compact_pack(s.pack)
 	s.relay_wave_s -= delta
 	s.relay_gap_s -= delta
@@ -2391,6 +2472,27 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 		ctx.events.event_ended.emit(s.id, "lost")
 		s.started = false
 		s.relay_cooldown = float(s.rule["retry_s"])
+
+
+func drop_next_span() -> bool:
+	for site in sites:
+		if is_instance_valid(site.course) and site.course.has_method("drop_next_span"):
+			site.course.drop_next_span()
+			return true
+	return false
+
+
+func pump_loop(origin: Vector3):
+	# Continue the mouth around the drum, along the inside of the bank.
+	var centre := Vector2(origin.x, origin.z)
+	var mouth := Vector2(-26, -22).normalized()
+	var route := PackedVector2Array()
+	for i in 49:
+		route.append(centre + mouth.rotated(-TAU * i / 48.0) * 26.0)
+	var surge := SurgeCourse.SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
+	surge.front_start = -1.5 * surge.front_speed
+	surge.begin()
+	return surge
 
 
 func _build_surge(s: Site, spec: Dictionary) -> void:
@@ -2456,7 +2558,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 			_surge_begin(s)
 			return
 		s.surge_wait = float(s.rule["fallback_s"])
-		s.view.word.text = SURGE_WORDS.open if not s.course is TroughCourse else ""
+		s.view.say(SURGE_WORDS.open if not s.course is TroughCourse else "")
 		sluice_opened.emit(s.surge_row)
 		return
 	if not s.surge_live:
@@ -2468,7 +2570,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 	var outcome: String = model.step(delta, ball, velocity)
 	ctx.player.add_external_accel(EventDirector.never_brake(s.course.shove(ball, velocity), velocity))
 	s.course.show_live(outcome == "", fmod(model.elapsed * 2.0, 1.0))
-	s.view.word.text = model.status() if not s.course is TroughCourse else ""
+	s.view.say(model.status() if not s.course is TroughCourse else "")
 	if model.progress() - s.surge_shown >= RELAY_PROGRESS_STEP:
 		s.surge_shown = model.progress()
 		ctx.events.event_progress.emit(s.id, s.surge_shown)
@@ -2478,14 +2580,14 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 		if not s.surge_row.is_empty():
 			sluice_closed.emit(s.surge_row)
 		_finish(s, ball)
-		s.view.word.text = SURGE_WORDS.won
+		s.view.say(SURGE_WORDS.won)
 		s.inside_pickup = false
 	elif outcome == "lost":
 		s.surge_live = false
 		s.started = false
 		s.relay_cooldown = float(s.rule["retry_s"])
 		s.course.show_live(false, 0.0)
-		s.view.word.text = SURGE_WORDS.lost
+		s.view.say(SURGE_WORDS.lost)
 		ctx.events.event_ended.emit(s.id, "lost")
 		if not s.surge_row.is_empty():
 			sluice_closed.emit(s.surge_row)
@@ -2545,7 +2647,7 @@ func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 			_yard_owe(s)
 		"pile":
 			_yard_owe(s)
-	s.view.say(str(yard.count))
+	s.view.say("%s %d" % [s.rule.cue.word, yard.count])
 	if s.yard_dress != null:
 		s.yard_dress.step(delta, yard.gate_open, [ball] + s.pack.map(func(enemy): return enemy.global_position))
 	if inside:
@@ -2749,12 +2851,20 @@ func _watch_wall(s: Site, ball: Vector3) -> void:
 	var v: Vector3 = ctx.player.state.velocity
 	var toward := -(v.x * s.global_basis.z.x + v.z * s.global_basis.z.z)
 	var local := s.to_local(ball)
-	var ahead := local.z - 0.5
-	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > WALL_HALF_W + 1.0 or local.y > WALL_HEIGHT + 2.0:
+	var half_w := WALL_HALF_W
+	var tall := WALL_HEIGHT
+	var front_z := 0.5
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		half_w = fsz.x * 0.5
+		tall = fsz.y
+		front_z = fsz.z * 0.5
+	var ahead := local.z - front_z
+	if ahead < -1.0 or ahead > WALL_REACH + maxf(0.0, toward) / 30.0 or absf(local.x) > half_w + 1.0 or local.y > tall + 2.0:
 		return
 	if toward >= ram_bar(s):
 		_break_wall(s)
-	elif ahead <= WALL_CONTACT and local.y < WALL_HEIGHT:
+	elif ahead <= WALL_CONTACT and local.y < tall:
 		_refuse_ram(s, toward)
 
 
@@ -2793,6 +2903,9 @@ func _break_wall(s: Site) -> void:
 		return
 	s.wall.position += Vector3.DOWN * 400.0
 	s.wall.visible = false
+	if s.has_meta("front_state"):
+		var ball_v: Vector3 = ctx.player.state.velocity if ctx != null and ctx.player != null and ctx.player.state != null else Vector3.ZERO
+		SecretFronts.break_open(s, s.get_meta("front_state"), s, Callable(SfxBank, "stream"), ball_v)
 	if s.fired_glow != null:
 		s.fired_glow.emission_enabled = true
 		s.fired_glow.emission = Palette.SAND
@@ -2812,7 +2925,7 @@ func _found(s: Site) -> void:
 	WorldFx.fire("secret_found", s.pedestal + Vector3.UP)
 	var wire := PilotStory.is_wire(s.row_id)
 	if ctx.get("codex") != null:
-		ctx.codex.mark_discovered(s.row_id if wire else Secrets.FINDS[s.row_id].codex.id, s.pedestal)
+		ctx.codex.mark_discovered(s.row_id if wire else Secrets.find_entry(s.row_id).codex.id, s.pedestal)
 	if wire:
 		ctx.events.world_fact.emit(s.row_id, s.pedestal)
 
@@ -2833,16 +2946,8 @@ func _spawn_bounty(s: Site) -> void:
 
 
 func _bounty_crate(hauler: Node3D, color: Color) -> MeshInstance3D:
-	var glow := Palette.solid(color, 1.6)
-	glow.albedo_texture = Palette.painted_texture()
-	glow.uv1_triplanar = true
-	glow.uv1_scale = Vector3.ONE / 1.4
-	var crate := CrackedCache.model_part("CacheChest", hauler)
+	var crate := CrackedCache.painted_chest(hauler, color)
 	crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3.ZERO)
-	crate.material_override = glow
-	var lid := CrackedCache.model_part("CacheLid", crate)
-	lid.position = Vector3.UP * 1.35
-	lid.material_override = glow
 	return crate
 
 
@@ -2914,8 +3019,6 @@ func _finish(s: Site, at: Vector3) -> void:
 		if s.id != "round_arena":
 			_cue(s, "clear")
 	s.view.finish(true)
-	if s.tier_label != null:
-		s.tier_label.visible = false
 	if s.cap != null:
 		s.cap.visible = false
 	if s.id == "round_arena":
@@ -3028,6 +3131,14 @@ func _luck_id(s: Site) -> String:
 	return s.id
 
 
+# Pays for a thing found out in the park that has no site of its own.
+func pay_find(id: String, at: Vector3, rarities: Array) -> void:
+	var part := _roll(id, rarities)
+	if part != "":
+		ctx.run.add_part(part, "activity_cache")
+	WorldFx.fire("find_taken", at)
+
+
 func _roll(id: String, rarities: Array) -> String:
 	var picks := _roll_many(id, rarities, 1)
 	return String(picks[0]) if not picks.is_empty() else ""
@@ -3100,6 +3211,19 @@ const PLATE_H := 0.1
 const PLATE_FACE_RADIUS := 0.78
 const PLATE_FACE_RAISE := 0.06
 const PLATE_GLOW := 0.6
+# How far a trade counter may settle from its stall's height; further is a deck, not a slope.
+const COUNTER_SEAT_M := 4.0
+
+
+func _build_housing_props() -> void:
+	for row: Dictionary in ParkDefs.HOUSING_PROPS.get(_graph_map, []):
+		var at_arr: Array = row["at"]
+		var x := float(at_arr[0])
+		var z := float(at_arr[1])
+		var pos := Vector3(x, ctx.terrain.height(x, z), z)
+		var prop := SecretFronts.place_housing_prop(self, String(row["housing"]), pos, float(row.get("face_yaw_deg", 0.0)))
+		if prop != null:
+			_housing_props.append(prop)
 
 
 func _build_wards_and_plates(map) -> void:
@@ -3125,17 +3249,23 @@ func _build_ward(spec: Dictionary) -> MendWard:
 		w.add_child(post)
 	else:
 		PropMeshes.weather_node_materials(ward_view, 2.8)
+	# The post stands upright; the ring and its filling lie on the slope they stand on.
+	var pad := Node3D.new()
+	var rise_x: float = ctx.terrain.height(at.x + MendWard.RING_M, at.y) - ctx.terrain.height(at.x - MendWard.RING_M, at.y)
+	var rise_z: float = ctx.terrain.height(at.x, at.y + MendWard.RING_M) - ctx.terrain.height(at.x, at.y - MendWard.RING_M)
+	pad.basis = Basis(Quaternion(Vector3.UP, Vector3(-rise_x, 2.0 * MendWard.RING_M, -rise_z).normalized()))
+	w.add_child(pad)
 	var ring := MeshInstance3D.new()
 	ring.mesh = PropMeshes.mend_ward_ring(MendWard.RING_M, WARD_RING_H)
-	ring.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.74, 0.28, 0.0, "ward_ring")
+	ring.material_override = PropMeshes.weathered_material(Palette.VERDIGRIS.lerp(Palette.SLATE, 0.7), 0.74, 0.1, 0.0, "ward_ring")
 	ring.position = Vector3.UP * WARD_RING_H * 0.5
-	w.add_child(ring)
+	pad.add_child(ring)
 	w.fill = MeshInstance3D.new()
 	w.fill.mesh = PropMeshes.mend_ward_fill(MendWard.RING_M, WARD_RING_H)
 	w.fill.material_override = PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.56, 0.24, 0.75, "ward_fill")
 	w.fill.position = Vector3.UP * WARD_RING_H * 1.5
 	w.fill.scale = Vector3(0.001, 1.0, 0.001)
-	w.add_child(w.fill)
+	pad.add_child(w.fill)
 	_range_tree(w, PROP_VIEW_END_M)
 	return w
 

@@ -46,9 +46,9 @@
       "res://assets/models/park/props/flume/boom_crane_wreck_c_lod2.glb"
      ],
      "tris": [
-      18382,
-      9190,
-      2756
+      17422,
+      8710,
+      2612
      ],
      "radius": 7.293,
      "height": 4.77
@@ -84,9 +84,9 @@
       "res://assets/models/park/props/flume/skiff_on_blocks_b_lod2.glb"
      ],
      "tris": [
-      10780,
-      5390,
-      1616
+      10660,
+      5330,
+      1598
      ],
      "radius": 4.407,
      "height": 3.09
@@ -98,12 +98,12 @@
       "res://assets/models/park/props/flume/skiff_on_blocks_c_lod2.glb"
      ],
      "tris": [
-      11884,
-      5942,
-      1782
+      10564,
+      5282,
+      1584
      ],
      "radius": 4.407,
-     "height": 3.435
+     "height": 3.09
     }
    }
   },
@@ -150,9 +150,9 @@
       "res://assets/models/park/props/flume/sluice_shed_c_lod2.glb"
      ],
      "tris": [
-      9904,
-      4952,
-      1485
+      8824,
+      4412,
+      1323
      ],
      "radius": 5.238,
      "height": 5.647
@@ -201,11 +201,11 @@
       "res://assets/models/park/props/flume/bunk_cots_c_lod2.glb"
      ],
      "tris": [
-      2254,
-      1126,
-      316
+      2094,
+      1046,
+      314
      ],
-     "radius": 1.67,
+     "radius": 1.627,
      "height": 1.083
     }
    }
@@ -238,11 +238,11 @@
       "res://assets/models/park/props/flume/milepost_b_lod2.glb"
      ],
      "tris": [
-      2072,
-      1036,
-      310
+      1592,
+      796,
+      238
      ],
-     "radius": 0.972,
+     "radius": 0.884,
      "height": 1.654
     },
     "c": {
@@ -252,11 +252,11 @@
       "res://assets/models/park/props/flume/milepost_c_lod2.glb"
      ],
      "tris": [
-      2072,
-      1036,
-      310
+      1592,
+      796,
+      238
      ],
-     "radius": 1.013,
+     "radius": 0.884,
      "height": 1.174
     }
    }
@@ -289,12 +289,12 @@
       "res://assets/models/park/props/flume/tea_hearth_b_lod2.glb"
      ],
      "tris": [
-      2756,
-      1378,
-      412
+      2396,
+      1198,
+      358
      ],
-     "radius": 1.983,
-     "height": 0.816
+     "radius": 1.874,
+     "height": 0.804
     },
     "c": {
      "lod": [
@@ -303,12 +303,12 @@
       "res://assets/models/park/props/flume/tea_hearth_c_lod2.glb"
      ],
      "tris": [
-      2276,
-      1138,
-      340
+      1916,
+      958,
+      286
      ],
      "radius": 1.908,
-     "height": 0.816
+     "height": 0.804
     }
    }
   },
@@ -404,12 +404,12 @@
       "res://assets/models/park/props/flume/timber_ties_c_lod2.glb"
      ],
      "tris": [
-      1388,
-      694,
-      208
+      428,
+      214,
+      80
      ],
      "radius": 2.86,
-     "height": 1.568
+     "height": 0.73
     }
    }
   },
@@ -453,11 +453,11 @@
       "res://assets/models/park/props/flume/tool_peg_c_lod2.glb"
      ],
      "tris": [
-      1788,
-      894,
-      268
+      1068,
+      534,
+      160
      ],
-     "radius": 2.132,
+     "radius": 2.035,
      "height": 1.45
     }
    }
@@ -506,9 +506,9 @@
       "res://assets/models/park/props/flume/gauge_dial_shed_c_lod2.glb"
      ],
      "tris": [
-      2932,
-      1466,
-      431
+      2452,
+      1226,
+      360
      ],
      "radius": 2.121,
      "height": 2.884
@@ -557,12 +557,12 @@
       "res://assets/models/park/props/flume/fish_rack_c_lod2.glb"
      ],
      "tris": [
-      1692,
-      846,
-      254
+      732,
+      366,
+      108
      ],
      "radius": 2.261,
-     "height": 1.389
+     "height": 0.532
     }
    }
   },
@@ -572,7 +572,7 @@
     "plant",
     "sign"
    ],
-   "story": "A fallen bent plank with its number still painted, and grass pushing up through the gap.",
+   "story": "A fallen bent plank with its number still painted.",
    "variants": {
     "a": {
      "lod": [
@@ -581,12 +581,12 @@
       "res://assets/models/park/props/flume/bent_numbers_a_lod2.glb"
      ],
      "tris": [
-      1544,
-      772,
-      232
+      944,
+      472,
+      142
      ],
      "radius": 1.366,
-     "height": 0.878
+     "height": 0.475
     },
     "b": {
      "lod": [
@@ -595,12 +595,12 @@
       "res://assets/models/park/props/flume/bent_numbers_b_lod2.glb"
      ],
      "tris": [
-      2024,
-      1012,
-      304
+      944,
+      472,
+      142
      ],
      "radius": 1.199,
-     "height": 0.877
+     "height": 0.474
     },
     "c": {
      "lod": [
@@ -609,12 +609,12 @@
       "res://assets/models/park/props/flume/bent_numbers_c_lod2.glb"
      ],
      "tris": [
-      2864,
-      1432,
-      430
+      1064,
+      532,
+      158
      ],
      "radius": 1.154,
-     "height": 1.007
+     "height": 0.467
     }
    }
   },
@@ -728,7 +728,7 @@
     "plant",
     "machine"
    ],
-   "story": "A spare length of flume pipe on sleepers with a bush growing out of its open end.",
+   "story": "A spare length of flume pipe on sleepers.",
    "variants": {
     "a": {
      "lod": [
@@ -737,12 +737,12 @@
       "res://assets/models/park/props/flume/pipe_section_a_lod2.glb"
      ],
      "tris": [
-      2564,
-      1282,
-      384
+      2204,
+      1102,
+      330
      ],
-     "radius": 2.053,
-     "height": 1.641
+     "radius": 1.736,
+     "height": 1.543
     },
     "b": {
      "lod": [
@@ -751,12 +751,12 @@
       "res://assets/models/park/props/flume/pipe_section_b_lod2.glb"
      ],
      "tris": [
-      2996,
-      1498,
-      448
+      2396,
+      1198,
+      358
      ],
-     "radius": 2.251,
-     "height": 1.583
+     "radius": 1.879,
+     "height": 1.543
     },
     "c": {
      "lod": [
@@ -765,12 +765,12 @@
       "res://assets/models/park/props/flume/pipe_section_c_lod2.glb"
      ],
      "tris": [
-      2884,
-      1442,
-      430
+      2164,
+      1082,
+      324
      ],
-     "radius": 2.602,
-     "height": 1.305
+     "radius": 2.04,
+     "height": 1.263
     }
    }
   },

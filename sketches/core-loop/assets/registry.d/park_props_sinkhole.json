@@ -92,21 +92,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "pump_engine variant b LOD0 (10704 tris): The caisson crew's steam-less pump engine, parked off mid-shift under a half-pulled tarp. Deterministic; polished and baked."
+    "notes": "pump_engine variant b LOD0 (10032 tris): The caisson crew's steam-less pump engine, parked off mid-shift under a half-pulled tarp. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -4.6392,
+     -4.2473,
      0,
      -2.5979
     ],
     "max": [
-     4.6392,
+     4.2473,
      4.8298,
      2.5979
     ],
     "size": [
-     9.2784,
+     8.4946,
      4.8298,
      5.1958
     ]
@@ -120,21 +120,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "pump_engine variant b LOD1 (5352 tris): The caisson crew's steam-less pump engine, parked off mid-shift under a half-pulled tarp. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pump_engine variant b LOD1 (5016 tris): The caisson crew's steam-less pump engine, parked off mid-shift under a half-pulled tarp. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -4.6392,
+     -4.2468,
      0,
      -2.5979
     ],
     "max": [
-     4.6392,
+     4.2473,
      4.8298,
      2.5979
     ],
     "size": [
-     9.2784,
+     8.4941,
      4.8298,
      5.1958
     ]
@@ -148,23 +148,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "pump_engine variant b LOD2 (1583 tris): The caisson crew's steam-less pump engine, parked off mid-shift under a half-pulled tarp. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "pump_engine variant b LOD2 (1504 tris): The caisson crew's steam-less pump engine, parked off mid-shift under a half-pulled tarp. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -4.6338,
+     -4.2426,
      0,
-     -2.5912
+     -2.5891
     ],
     "max": [
-     4.6548,
+     4.2508,
      4.8275,
      2.5892
     ],
     "size": [
-     9.2886,
+     8.4934,
      4.8275,
-     5.1804
+     5.1783
     ]
    }
   },
@@ -232,7 +232,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "lamp_rack variant a LOD2 (1719 tris): Crew lamp rack, every unlit lamp facing the same wrong way, toward the dark wall. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lamp_rack variant a LOD2 (1714 tris): Crew lamp rack, every unlit lamp facing the same wrong way, toward the dark wall. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -260,21 +260,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "lamp_rack variant b LOD0 (9656 tris): Crew lamp rack, every unlit lamp facing the same wrong way, toward the dark wall. Deterministic; polished and baked."
+    "notes": "lamp_rack variant b LOD0 (9080 tris): Crew lamp rack, every unlit lamp facing the same wrong way, toward the dark wall. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -3.8529,
+     -3.25,
      0,
      -1.6002
     ],
     "max": [
-     3.8529,
+     3.25,
      4.305,
      1.6002
     ],
     "size": [
-     7.7058,
+     6.5,
      4.305,
      3.2004
     ]
@@ -288,21 +288,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "lamp_rack variant b LOD1 (4828 tris): Crew lamp rack, every unlit lamp facing the same wrong way, toward the dark wall. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lamp_rack variant b LOD1 (4540 tris): Crew lamp rack, every unlit lamp facing the same wrong way, toward the dark wall. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -3.8529,
+     -3.25,
      0,
      -1.6002
     ],
     "max": [
-     3.849,
+     3.25,
      4.3067,
      1.6033
     ],
     "size": [
-     7.7019,
+     6.5,
      4.3067,
      3.2035
     ]
@@ -316,22 +316,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "lamp_rack variant b LOD2 (1410 tris): Crew lamp rack, every unlit lamp facing the same wrong way, toward the dark wall. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lamp_rack variant b LOD2 (1352 tris): Crew lamp rack, every unlit lamp facing the same wrong way, toward the dark wall. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -3.8529,
+     -3.25,
      0,
      -1.5848
     ],
     "max": [
-     3.8486,
-     4.2905,
+     3.25,
+     4.2911,
      1.6124
     ],
     "size": [
-     7.7015,
-     4.2905,
+     6.5,
+     4.2911,
      3.1972
     ]
    }
@@ -428,7 +428,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "gallery_collapse variant b LOD0 (12252 tris): A timber set that came down, lagging heaped over limestone slabs, a painted water mark still on a post. Deterministic; polished and baked."
+    "notes": "gallery_collapse variant b LOD0 (11100 tris): A timber set that came down, lagging heaped over limestone slabs, a painted water mark still on a post. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -456,7 +456,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "gallery_collapse variant b LOD1 (6126 tris): A timber set that came down, lagging heaped over limestone slabs, a painted water mark still on a post. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "gallery_collapse variant b LOD1 (5550 tris): A timber set that came down, lagging heaped over limestone slabs, a painted water mark still on a post. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -484,7 +484,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "gallery_collapse variant b LOD2 (1828 tris): A timber set that came down, lagging heaped over limestone slabs, a painted water mark still on a post. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "gallery_collapse variant b LOD2 (1664 tris): A timber set that came down, lagging heaped over limestone slabs, a painted water mark still on a post. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -494,12 +494,12 @@
     ],
     "max": [
      3.9557,
-     1.9753,
+     1.9755,
      3.1954
     ],
     "size": [
      7.9121,
-     1.9753,
+     1.9755,
      6.3861
     ]
    }
@@ -596,21 +596,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "echo_horn variant b LOD0 (2660 tris): A big petrol-enamel signal horn with a bone rim on a squat timber cradle, aimed at the dark to count the crew in. Deterministic; polished and baked."
+    "notes": "echo_horn variant b LOD0 (2084 tris): A big petrol-enamel signal horn with a bone rim on a squat timber cradle, aimed at the dark to count the crew in. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.6803,
+     -1.4419,
      0,
      -1.7502
     ],
     "max": [
-     1.6803,
+     1.4419,
      1.2674,
      1.7502
     ],
     "size": [
-     3.3606,
+     2.8838,
      1.2674,
      3.5004
     ]
@@ -624,21 +624,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "echo_horn variant b LOD1 (1330 tris): A big petrol-enamel signal horn with a bone rim on a squat timber cradle, aimed at the dark to count the crew in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "echo_horn variant b LOD1 (1042 tris): A big petrol-enamel signal horn with a bone rim on a squat timber cradle, aimed at the dark to count the crew in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6775,
+     -1.4419,
      0,
      -1.7502
     ],
     "max": [
-     1.6803,
+     1.4419,
      1.2674,
      1.7501
     ],
     "size": [
-     3.3578,
+     2.8838,
      1.2674,
      3.5003
     ]
@@ -652,23 +652,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "echo_horn variant b LOD2 (367 tris): A big petrol-enamel signal horn with a bone rim on a squat timber cradle, aimed at the dark to count the crew in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "echo_horn variant b LOD2 (312 tris): A big petrol-enamel signal horn with a bone rim on a squat timber cradle, aimed at the dark to count the crew in. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.674,
+     -1.4265,
      0,
-     -1.7504
+     -1.7493
     ],
     "max": [
-     1.6917,
-     1.2831,
+     1.4341,
+     1.2761,
      1.7499
     ],
     "size": [
-     3.3657,
-     1.2831,
-     3.5003
+     2.8606,
+     1.2761,
+     3.4992
     ]
    }
   },
@@ -848,7 +848,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "tin_cart variant c LOD0 (2956 tris): An ore cart left with pails of tailings and a bone tally tag; solid wheels, no rails. Deterministic; polished and baked."
+    "notes": "tin_cart variant c LOD0 (2380 tris): An ore cart left with pails of tailings and a bone tally tag; solid wheels, no rails. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -858,12 +858,12 @@
     ],
     "max": [
      1.5938,
-     1.507,
+     1.4325,
      0.9483
     ],
     "size": [
      3.1876,
-     1.507,
+     1.4325,
      1.8966
     ]
    }
@@ -876,7 +876,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "tin_cart variant c LOD1 (1478 tris): An ore cart left with pails of tailings and a bone tally tag; solid wheels, no rails. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tin_cart variant c LOD1 (1190 tris): An ore cart left with pails of tailings and a bone tally tag; solid wheels, no rails. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -886,12 +886,12 @@
     ],
     "max": [
      1.5938,
-     1.512,
+     1.4387,
      0.9483
     ],
     "size": [
      3.1895,
-     1.512,
+     1.4387,
      1.8963
     ]
    }
@@ -904,7 +904,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "tin_cart variant c LOD2 (403 tris): An ore cart left with pails of tailings and a bone tally tag; solid wheels, no rails. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "tin_cart variant c LOD2 (353 tris): An ore cart left with pails of tailings and a bone tally tag; solid wheels, no rails. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -914,12 +914,12 @@
     ],
     "max": [
      1.6001,
-     1.4981,
+     1.4289,
      0.9483
     ],
     "size": [
      3.1967,
-     1.4981,
+     1.4289,
      1.8861
     ]
    }
@@ -988,7 +988,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "granary_jars variant a LOD2 (414 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "granary_jars variant a LOD2 (408 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1072,7 +1072,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "granary_jars variant b LOD2 (394 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "granary_jars variant b LOD2 (388 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -1100,21 +1100,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "granary_jars variant c LOD0 (2960 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; polished and baked."
+    "notes": "granary_jars variant c LOD0 (2384 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.8716,
+     -1.6923,
      0,
      -1.314
     ],
     "max": [
-     1.8716,
+     1.6923,
      1.1292,
      1.314
     ],
     "size": [
-     3.7432,
+     3.3846,
      1.1292,
      2.628
     ]
@@ -1128,21 +1128,21 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "granary_jars variant c LOD1 (1474 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "granary_jars variant c LOD1 (1192 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.8656,
+     -1.6923,
      0,
      -1.3179
     ],
     "max": [
-     1.8695,
+     1.6902,
      1.1253,
      1.314
     ],
     "size": [
-     3.7351,
+     3.3825,
      1.1253,
      2.6319
     ]
@@ -1156,22 +1156,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "granary_jars variant c LOD2 (400 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "granary_jars variant c LOD2 (338 tris): Stone seed jars of the old trench people, lidded and quiet, nobody home, no hearth. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.8655,
+     -1.6921,
      0,
      -1.3126
     ],
     "max": [
-     1.8644,
-     1.0734,
+     1.6851,
+     1.0537,
      1.3013
     ],
     "size": [
-     3.7299,
-     1.0734,
+     3.3772,
+     1.0537,
      2.6139
     ]
    }
@@ -1688,23 +1688,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant b LOD0 (1756 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; polished and baked."
+    "notes": "coat_hooks variant b LOD0 (1180 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.5265,
+     -1.3028,
      0,
-     -1.0463
+     -1.0394
     ],
     "max": [
-     1.5265,
+     1.3028,
      0.5614,
-     1.0463
+     1.0394
     ],
     "size": [
-     3.053,
+     2.6056,
      0.5614,
-     2.0926
+     2.0788
     ]
    }
   },
@@ -1716,23 +1716,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant b LOD1 (878 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coat_hooks variant b LOD1 (590 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.523,
+     -1.3028,
      0,
-     -1.0451
+     -1.0394
     ],
     "max": [
-     1.5265,
-     0.56,
-     1.0463
+     1.3028,
+     0.5614,
+     1.0394
     ],
     "size": [
-     3.0495,
-     0.56,
-     2.0914
+     2.6056,
+     0.5614,
+     2.0788
     ]
    }
   },
@@ -1744,23 +1744,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant b LOD2 (227 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coat_hooks variant b LOD2 (176 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.5203,
+     -1.3028,
      0,
-     -1.04
+     -1.0413
     ],
     "max": [
-     1.5303,
+     1.3065,
      0.5693,
-     1.0472
+     1.0403
     ],
     "size": [
-     3.0506,
+     2.6093,
      0.5693,
-     2.0872
+     2.0816
     ]
    }
   },
@@ -2612,7 +2612,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "mist_rings variant b LOD0 (2488 tris): Terraced limestone rimstone rings where the pool edge seeps, smooth and pale, never glowing. Deterministic; polished and baked."
+    "notes": "mist_rings variant b LOD0 (1816 tris): Terraced limestone rimstone rings where the pool edge seeps, smooth and pale, never glowing. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -2640,7 +2640,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "mist_rings variant b LOD1 (1244 tris): Terraced limestone rimstone rings where the pool edge seeps, smooth and pale, never glowing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mist_rings variant b LOD1 (908 tris): Terraced limestone rimstone rings where the pool edge seeps, smooth and pale, never glowing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -2651,12 +2651,12 @@
     "max": [
      1.9997,
      0.54,
-     2.0826
+     2.0825
     ],
     "size": [
      3.9994,
      0.54,
-     4.1656
+     4.1655
     ]
    }
   },
@@ -2668,7 +2668,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "mist_rings variant b LOD2 (330 tris): Terraced limestone rimstone rings where the pool edge seeps, smooth and pale, never glowing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "mist_rings variant b LOD2 (272 tris): Terraced limestone rimstone rings where the pool edge seeps, smooth and pale, never glowing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [

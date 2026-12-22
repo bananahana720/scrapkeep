@@ -93,18 +93,20 @@ func _run() -> void:
 	var piece := Contraptions.new()
 	holder.add_child(piece)
 	piece.begin(map, ground, 14.0, 26.0)
+	# A long device (a water tube, a glaze) may take several calls, but no call finishes two.
 	var built := []
 	piece.item_built.connect(func(kind: String, _item: Dictionary): built.append(kind))
-	var slices_ok := true
+	var calls := 0
+	var most := 0
 	while piece.unbuilt():
 		var before := built.size()
-		var continuing := piece.building_sheen()
 		piece.build_next()
-		slices_ok = slices_ok and built.size() == before + (0 if continuing else 1)
+		most = maxi(most, built.size() - before)
+		calls += 1
 	piece.finish()
 	var expected: Array = map.contraptions.map(func(spec): return spec.kind)
-	t.check("one device per call except finishing an existing glaze sheen", slices_ok and built == expected and built.size() > 1,
-		"built %s, expected %s" % [built, expected])
+	t.check("contraptions finish at most one device a call, in the park's order", most == 1 and built == expected and calls > 1,
+		"%d calls, %d at once, built %s, expected %s" % [calls, most, built, expected])
 	t.check("contraptions built a device a call match setup's", _devices(once) == _devices(piece), "%s vs %s" % [_devices(once), _devices(piece)])
 	t.check("contraptions built a device a call have setup's nodes where setup put them", _nodes(once) == _nodes(piece), "%d vs %d nodes" % [_nodes(once).size(), _nodes(piece).size()])
 

@@ -118,5 +118,7 @@ func integrity_of(enemy: Node3D) -> float:
 func would_crush(enemy: Node3D, kind: String, force: float) -> bool:
 	if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 		return false
+	if enemy.has_method("crushable") and not enemy.crushable():
+		return false
 	var result := resolve(enemy, kind, force)
 	return result["plating"] <= 0.0 and result["dealt"] >= float(enemy.get("hp"))
