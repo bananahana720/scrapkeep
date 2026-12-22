@@ -58,6 +58,10 @@ func _wave(view: EventView, batch: MultiMesh, ground: Ground, hz: int) -> void:
 	var director := Director.new(7)
 	director.paused = true
 	var count := director.request_arrivals("chaser", 32, Vector2.ZERO, Vector2.UP)
+	_t.eq("One request sends at most a pack at %d Hz" % hz, count, 6)
+	# Keep the 32-marker stress case by sending several simultaneous packs.
+	for size in [6, 6, 6, 6, 2]:
+		count += director.request_arrivals("chaser", size, Vector2.ZERO, Vector2.UP)
 	_t.eq("The wave has a full front at %d Hz" % hz, count, 32)
 	var site: Vector2 = director.arrivals[0].at
 	var start := ground.samples
@@ -139,7 +143,7 @@ func _packs(view: EventView, gate: Gates) -> void:
 			view.show_arrivals(wave.arrivals)
 		_t.check("Every authored crew and elite has a full lead on stage %d" % stage, missed.is_empty(), str(missed))
 	_t.check("The roster and all six packs agree on the available signs", Director.KIND_NAMES.all(
-		func(kind): return Gates.PROFILES.has(kind)) and seen.has_all(["linker", "dispatcher", "foreman"]))
+		func(kind): return Gates.PROFILES.has(kind)) and not seen.has("linker") and seen.has_all(["dispatcher", "foreman"]))
 
 
 func _crests(view: EventView, gate: Gates) -> void:
@@ -170,13 +174,14 @@ func _crests(view: EventView, gate: Gates) -> void:
 func _double_shift(view: EventView, gate: Gates) -> void:
 	var director := Director.new(7)
 	director.paused = true
-	director.request_arrivals("line_cutter", 1, Vector2.ZERO, Vector2.UP, "rail")
+	director.request_arrivals("line_cutter", 2, Vector2.ZERO, Vector2.UP, "rail")
 	director.request_arrivals("dispatcher", 1, Vector2.ZERO, Vector2.UP)
 	var warned := World.arrival_sites(director.arrivals, true)
 	view.show_arrivals(warned)
-	_t.check("Double shifts warn both hulls and just one perch", gate.multimesh.visible_instance_count == 3
-		and warned[1].at == warned[0].at + Vector2(2.6, 0.0) and warned[1].affix == "rail")
+	_t.check("Double shifts warn a single leader, both crew hulls and just one perch", gate.multimesh.visible_instance_count == 4
+		and warned[0].rank.lead and not warned[0].has("half") and warned[1].half and warned[2].half
+		and warned[2].at == warned[1].at + Vector2(2.6, 0.0) and warned[2].affix == "rail")
 	var due := director.advance(1.01, 0)
 	var sites := World.arrival_sites(due, true)
-	_t.check("Both partners keep their warned spots and the original wave stays intact", due.size() == 2
-		and World.arrival_sites(due, false).size() == 2 and sites.map(func(a): return a.at) == warned.map(func(a): return a.at))
+	_t.check("Both partners keep their warned spots and the original wave stays intact", due.size() == 3
+		and World.arrival_sites(due, false).size() == 3 and sites.map(func(a): return a.at) == warned.map(func(a): return a.at))
