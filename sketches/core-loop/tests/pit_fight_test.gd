@@ -84,6 +84,8 @@ func _initialize() -> void:
 		var parts := OS.get_cmdline_user_args()
 		if parts.is_empty() or "seated" in parts:
 			_seated()
+		if parts.is_empty() or "rolls" in parts:
+			await _rolls()
 		if parts.is_empty() or "wake" in parts:
 			await _wakes()
 		for skip in pit.rig.skips.size():
@@ -332,7 +334,7 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 	game.camera.snap(heading)
 	for i in 2:
 		await physics_frame
-	var run := {"landed": "MISS", "punch": 0.0, "level_s": "never", "ram_s": "never", "crest": 0.0, "off": 0.0, "past": 0.0, "cut": 0.0, "took": false, "top": 0.0, "slow_s": 0.0}
+	var run := {"landed": "MISS", "punch": 0.0, "level_s": "never", "ram_s": "never", "crest": 0.0, "off": 0.0, "past": 0.0, "cut": 0.0, "took": false, "top": 0.0, "slow_s": 0.0, "slowest": INF, "under": 0}
 	var chunks: int = warden.chunks_left()
 	var landed := -1.0
 	var hopped := false
@@ -368,6 +370,9 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			run["crest"] = now
 		run["top"] = maxf(run["top"], pit.hoist.height)
 		slow = slow + 1.0 / hz if now < SLOW else 0.0
+		run["slowest"] = minf(run["slowest"], now)
+		var at: Vector3 = player.shown_position()
+		run["under"] += 1 if at.y < rig.surface(at.x, at.z) - 0.5 else 0
 		run["slow_s"] = maxf(run["slow_s"], slow)
 		if pit.slams > slams and landed < 0.0:
 			landed = clock
@@ -390,6 +395,18 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			"slowest %.2f m/s at %s, ram cut %.2f" % [watch.slowest, watch.where, run["cut"]])
 	watch.free()
 	return run
+
+
+# A ball that only rolls through, on the main line or the second skip's, passes over the iron and keeps going.
+func _rolls() -> void:
+	var caught := []
+	for skip in pit.rig.skips.size():
+		for speed: float in SPEEDS:
+			var run := await _throw(skip, speed, 0.0, "roll", false, false, true)
+			if run["under"] > 0 or run["slowest"] < SLOW or run["past"] == 0.0:
+				caught.append("line %d at %.0f m/s: %d ticks under the iron, down to %.2f m/s, %s" % [skip, speed, run["under"], run["slowest"],
+					"never got past" if run["past"] == 0.0 else "got past"])
+	t.check("a ball rolling through is never under the iron and never near a stop", caught.is_empty(), "; ".join(PackedStringArray(caught)))
 
 
 # From either ramp a slam, then only forward and the view, must reach the Warden while it is open.

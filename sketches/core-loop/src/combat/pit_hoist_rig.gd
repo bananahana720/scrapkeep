@@ -274,11 +274,12 @@ func _dress_skip(skip: PhysicsBody3D, out: Vector3) -> void:
 		skip.add_child(Look.view(Look.skin(_stripe(out, LIP + 1.6 + k * 3.0, 0.8, 0.45)), _look.dark_iron()))
 	var side := out.cross(Vector3.UP)
 	for hand in [-1.0, 1.0]:
-		var foot: float = dish_depth + profile(BAIL_R) - 1.0
+		var stands: Vector3 = out * BAIL_R + side * BAIL_OFF * hand
+		var foot: float = minf(dish_depth + profile(BAIL_R) - 1.0, _land_at(stands) - BURIED)
 		var post := CylinderShape3D.new()
 		post.radius = BAIL_THICK
-		post.height = BAIL_UP + 1.0
-		var at: Vector3 = out * BAIL_R + side * BAIL_OFF * hand + Vector3.UP * (foot + post.height * 0.5)
+		post.height = dish_depth + profile(BAIL_R) + BAIL_UP - foot
+		var at: Vector3 = stands + Vector3.UP * (foot + post.height * 0.5)
 		var solid := CollisionShape3D.new()
 		solid.shape = post
 		solid.position = at
@@ -315,6 +316,10 @@ func _build_deck() -> void:
 				var r: float = DECK_RADIUS * corner[0] / DECK_RINGS
 				quad.append(Vector3(r, dished(r), 0.0).rotated(Vector3.UP, -TAU * corner[1] / DECK_SIDES))
 			faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+	for k in DECK_SIDES:
+		var rim := Vector3(DECK_RADIUS, dished(DECK_RADIUS), 0.0)
+		var from := rim.rotated(Vector3.UP, -TAU * k / DECK_SIDES)
+		_curtain(faces, from, rim.rotated(Vector3.UP, -TAU * (k + 1) / DECK_SIDES), Vector3(from.x, 0.0, from.z))
 	deck.add_child(_collider(faces))
 	_place(deck)
 	for k in LEAVES:
@@ -611,21 +616,44 @@ func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Mate
 	for k in STEPS + 1:
 		var r := lerpf(from, to, float(k) / STEPS)
 		var half := half_width(r)
-		var fall := maxf(0.0, lane_height(r, half) - land(r)) + BURIED
 		var offs: Array = range(ACROSS + 1).map(func(j: int) -> float: return lerpf(-half, half, float(j) / ACROSS))
-		offs.push_front(-half - fall * BANK)
-		offs.push_back(half + fall * BANK)
+		offs.push_front(-half - _fall(out, r, -1.0) * BANK)
+		offs.push_back(half + _fall(out, r, 1.0) * BANK)
 		rows.append(offs.map(func(off: float) -> Vector3: return _lane_point(out, r, off)))
 	var faces := PackedVector3Array()
 	for k in STEPS:
 		for j in rows[k].size() - 1:
 			faces.append_array([rows[k][j], rows[k + 1][j], rows[k][j + 1], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1]])
-	for end: Array in [rows.front(), rows.back()]:
-		var under := Vector3(end[0].x, minf(end[0].y, end[-1].y), end[0].z).lerp(end[-1], 0.5)
-		for j in end.size() - 1:
-			faces.append_array([end[j], end[j + 1], under])
+	for k in [0, STEPS]:
+		for j in rows[k].size() - 1:
+			_curtain(faces, rows[k][j], rows[k][j + 1], -out if k == 0 else out)
 	body.add_child(_collider(faces))
 	body.add_child(Look.view(Look.skin(faces), mat))
+
+
+# How far down the side of the iron has to reach from the lane's edge to go BURIED into the ground there. It is
+# measured from the land itself, so a wrong dish can cost height and never opens a gap a ball could roll into.
+func _fall(out: Vector3, r: float, hand: float) -> float:
+	var half := half_width(r)
+	var edge := dish_depth + lane_height(r, half)
+	var fall := BURIED
+	for pass_ in 4:
+		fall = maxf(0.0, edge - _land_at(_lane_point(out, r, hand * (half + fall * BANK)))) + BURIED
+	return fall
+
+
+# A wall from the edge `a`-`b` down into the ground under it, facing `outward`.
+func _curtain(faces: PackedVector3Array, a: Vector3, b: Vector3, outward: Vector3) -> void:
+	var quad := [a, b, Vector3(b.x, minf(b.y, _land_at(b) - BURIED), b.z), Vector3(a.x, minf(a.y, _land_at(a) - BURIED), a.z)]
+	# Godot shows the face whose corners run clockwise to the eye.
+	if (quad[1] - quad[0]).cross(quad[2] - quad[0]).dot(outward) > 0.0:
+		quad = [quad[1], quad[0], quad[3], quad[2]]
+	faces.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+
+
+# The land under a point of the rig, in the rig's own height.
+func _land_at(at: Vector3) -> float:
+	return ground.terrain.height(global_position.x + at.x, global_position.z + at.z) - global_position.y
 
 
 func _collider(faces: PackedVector3Array) -> CollisionShape3D:
