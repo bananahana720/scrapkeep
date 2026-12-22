@@ -113,7 +113,7 @@ func _physics_process(delta: float) -> void:
 		if is_instance_valid(pad) and ctx != null and ctx.player != null:
 			var ball_p: Vector3 = ctx.player.ball_position()
 			var set_piece: bool = ctx.player.in_set_piece()
-			if not set_piece and Vector2(ball_p.x - pad.global_position.x, ball_p.z - pad.global_position.z).length() > PAD_RADIUS + 6.0:
+			if not set_piece and Vector2(ball_p.x - pad.global_position.x, ball_p.z - pad.global_position.z).length() > bound_r():
 				var vel: Vector3 = ctx.player.state.velocity
 				ctx.player.reset_to(rescue_point(ball_p), Vector3(vel.x, 0.0, vel.z))
 		weak.step(clock)
@@ -121,6 +121,11 @@ func _physics_process(delta: float) -> void:
 			_step_parts()
 		ctx.flow.boss_plating = live_plating()
 		_publish_posture()
+
+
+# How far out a ball may go before it is set back in the arena.
+func bound_r() -> float:
+	return PAD_RADIUS + 6.0
 
 
 func _boss_id() -> String:

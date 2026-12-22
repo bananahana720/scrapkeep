@@ -1,0 +1,135 @@
+extends Node3D
+
+# The Mind's own hands. They stand between the ball and the one way in that it has learned, and leave the other clear.
+
+const BossModel := preload("res://src/boss/boss_model.gd")
+const Palette := preload("res://src/core/palette.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Icons := preload("res://src/ui/icons.gd")
+const MindGuard := preload("res://src/boss/mind_guard.gd")
+
+const MODEL := "res://assets/models/bosses/mind_hand.glb"
+const SCALE := 1.05
+const SIDE_R := 4.3
+const TOP_UP := 6.4
+const TOP_R := 1.5
+const AWAY_UP := 13.0
+const AWAY_R := 7.0
+const SPIN := 0.5
+const SETTLE := 6.0
+const GLOW_SECONDS := 0.35
+const ICONS := {MindGuard.SIDES: "trg_on_speed_tier_up", MindGuard.TOP: "trg_on_smash"}
+
+var facing := Vector3.FORWARD
+
+var _hands: Array[Node3D] = []
+var _flying: Array[Dictionary] = []
+var _sign: Sprite3D
+var _clock := 0.0
+var _glow := 0.0
+var _plate: StandardMaterial3D
+
+
+func _init() -> void:
+	name = "MindGloves"
+	_plate = Palette.solid(Palette.HAZARD, 0.5, false)
+	for k in MindGuard.GLOVES:
+		var hand := _glove()
+		hand.position = Vector3.UP * AWAY_UP
+		hand.visible = false
+		add_child(hand)
+		_hands.append(hand)
+	_sign = Sprite3D.new()
+	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sign.no_depth_test = true
+	_sign.pixel_size = 0.03
+	_sign.modulate = Palette.HAZARD
+	_sign.visible = false
+	add_child(_sign)
+
+
+func _glove() -> Node3D:
+	var root := Node3D.new()
+	var loaded := BossModel.load_scene(MODEL)
+	if loaded != null:
+		loaded.name = "GloveModel"
+		loaded.scale = Vector3.ONE * SCALE
+		root.add_child(loaded)
+		var player := BossModel.player_of(loaded)
+		if player != null and player.has_animation("brace"):
+			BossModel.own_clips(player)
+			BossModel.play(player, "brace")
+	var palm := MeshInstance3D.new()
+	palm.name = "Palm"
+	palm.mesh = PropMeshes.cached_mesh("mind_glove_palm", func() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		PropMeshes.bevel_box(st, Vector3(0.0, 1.7, -0.95), Vector3(2.1, 2.3, 0.3), 0.12)
+		st.generate_normals()
+		return st.commit())
+	palm.material_override = _plate
+	root.add_child(palm)
+	return root
+
+
+# `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.
+func step(delta: float, cover: String, left: int, lone: bool) -> void:
+	_clock += delta
+	_glow = maxf(0.0, _glow - delta)
+	_plate.emission_energy_multiplier = FlashGuard.emit(0.5 + 2.0 * _glow / GLOW_SECONDS)
+	var ease := 1.0 - exp(-SETTLE * delta)
+	for k in _hands.size():
+		var hand := _hands[k]
+		var there := k < left and (cover != "" or lone)
+		if there and not hand.visible:
+			hand.position = Vector3.UP * AWAY_UP + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 4.0) * AWAY_R
+		hand.visible = there
+		if not there:
+			continue
+		var out := facing if lone else Vector3.RIGHT.rotated(Vector3.UP, TAU * k / maxi(1, left) + _clock * SPIN)
+		var want := out * SIDE_R
+		var stance := Basis.looking_at(out, Vector3.UP)
+		if cover == MindGuard.TOP and not lone:
+			want = out * TOP_R + Vector3.UP * TOP_UP
+			stance = Basis.looking_at(Vector3.UP, out)
+		hand.position = hand.position.lerp(want, ease)
+		hand.quaternion = hand.quaternion.slerp(stance.get_rotation_quaternion(), ease)
+	_sign.visible = cover != "" and not lone
+	if _sign.visible:
+		_sign.texture = Icons.texture(ICONS[cover])
+		_sign.position = Vector3.UP * 9.6
+	_step_flying(delta)
+
+
+# A blow that met the gloves: they light and hold.
+func clang() -> void:
+	_glow = GLOW_SECONDS
+
+
+# The glove nearest the blow leaves for good.
+func knock_off(away: Vector3) -> void:
+	var best: Node3D = null
+	for hand in _hands:
+		if hand.visible and _hands.size() > 1 and (best == null or hand.position.dot(away) < best.position.dot(away)):
+			best = hand
+	if best == null:
+		return
+	_hands.erase(best)
+	_flying.append({"node": best, "velocity": away.normalized() * 16.0 + Vector3.UP * 12.0, "left": 2.2})
+
+
+func keep_one() -> void:
+	while _hands.size() > 1:
+		(_hands.pop_back() as Node3D).queue_free()
+
+
+func _step_flying(delta: float) -> void:
+	for piece in _flying.duplicate():
+		piece["left"] -= delta
+		piece["velocity"] += Vector3.DOWN * 22.0 * delta
+		piece["node"].position += piece["velocity"] * delta
+		piece["node"].rotate_x(5.0 * delta)
+		if piece["left"] <= 0.0:
+			piece["node"].queue_free()
+			_flying.erase(piece)

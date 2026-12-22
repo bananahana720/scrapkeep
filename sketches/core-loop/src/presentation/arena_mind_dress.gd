@@ -18,6 +18,9 @@ const PARTS := {
 	"Post": ["w3_deck_post.glb", "DeckPost"],
 }
 const FLOOR_LIFT := 0.02
+const ISLAND_SINK := 0.4
+const FLOOR_TILE := 6.4
+const FLOOR_SIDES := 72
 const SKY_RING := 460.0
 const INLAY_LIFT := 0.035
 const INLAY_WIDTH := 0.78
@@ -116,7 +119,7 @@ static func attach(module):
 	dress._module = module
 	module.pad.add_child(dress)
 	dress.position.y = module.PAD_THICK * 0.5
-	dress._build(meshes, module.PAD_RADIUS)
+	dress._build(meshes, module.PAD_RADIUS, Vector2(module.MindRoom.rim_r(), module.MindRoom.rim_up()))
 	for child in module.pad.get_children():
 		if child is MeshInstance3D and child.name == "PadDeckMesh":
 			dress._greybox.append({"view": child, "visible": child.visible})
@@ -248,23 +251,25 @@ static func _slot_material(slot: String, texture: Texture2D) -> StandardMaterial
 	return material
 
 
-func _build(meshes: Dictionary, radius: float) -> void:
+# `rim` is how far out and how high the top of the bank stands round the floor.
+func _build(meshes: Dictionary, radius: float, rim: Vector2) -> void:
 	var island := MeshInstance3D.new()
 	island.name = "SummitIsland"
 	island.mesh = meshes["Island"]
 	var scale_xz: float = radius / (island.mesh.get_aabb().size.x * 0.5)
 	island.scale = Vector3(scale_xz, 2.0, scale_xz)
-	island.position.y = FLOOR_LIFT
+	island.position.y = FLOOR_LIFT - ISLAND_SINK
 	add_child(island)
-	var rim: Array[Transform3D] = []
-	var count := 56
-	var reach := radius - 0.9
+	_deck(radius)
+	var fascia: Array[Transform3D] = []
+	var count := 64
+	var reach := rim.x - 0.2
 	var pitch := TAU * reach / count
 	for k in count:
 		var angle := TAU * k / count
 		var basis := Basis(Vector3.UP, PI * 0.5 - angle).scaled(Vector3(pitch / 4.0, 1.0, 1.0))
-		rim.append(Transform3D(basis, Vector3(cos(angle) * reach, 0.025, sin(angle) * reach)))
-	_multi("EdgeFascia", meshes["Rim"], rim)
+		fascia.append(Transform3D(basis, Vector3(cos(angle) * reach, rim.y, sin(angle) * reach)))
+	_multi("EdgeFascia", meshes["Rim"], fascia)
 	var ribs: Array[Transform3D] = []
 	for k in 16:
 		var angle := TAU * k / 16.0
@@ -278,10 +283,10 @@ func _build(meshes: Dictionary, radius: float) -> void:
 	var posts: Array[Transform3D] = []
 	for k in POST_COUNT:
 		var angle := TAU * (k + 0.5) / POST_COUNT
-		var at := radius + POST_OUT
+		var at := rim.x + POST_OUT
 		var pylon := k % 4 == 0
 		var scale_post := Vector3(1.18, 1.55, 1.18) if pylon else Vector3(0.95, 1.0, 0.95)
-		posts.append(Transform3D(Basis(Vector3.UP, PI * 0.5 - angle).scaled(scale_post), Vector3(cos(angle) * at, -0.55, sin(angle) * at)))
+		posts.append(Transform3D(Basis(Vector3.UP, PI * 0.5 - angle).scaled(scale_post), Vector3(cos(angle) * at, rim.y - 0.55, sin(angle) * at)))
 	_multi("EdgePosts", meshes["Post"], posts)
 	_edge_posts = get_node_or_null("EdgePosts") as MultiMeshInstance3D
 	_post_base_xfs = posts.duplicate()
@@ -335,6 +340,24 @@ func _process(delta: float) -> void:
 			var rxf := rbase
 			rxf.origin.y += _rib_flare * 2.0
 			rmm.set_instance_transform(k, rxf)
+
+
+# The floor is laid in metres, so its plates keep one size from the axle to the rim.
+func _deck(radius: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in FLOOR_SIDES:
+		for p in [Vector3.ZERO, Vector3.RIGHT.rotated(Vector3.UP, -TAU * i / FLOOR_SIDES) * radius, Vector3.RIGHT.rotated(Vector3.UP, -TAU * (i + 1) / FLOOR_SIDES) * radius]:
+			st.set_normal(Vector3.UP)
+			st.set_tangent(Plane(1.0, 0.0, 0.0, 1.0))
+			st.set_uv(Vector2(p.x, p.z) / FLOOR_TILE)
+			st.add_vertex(p)
+	var view := MeshInstance3D.new()
+	view.name = "DialFloor"
+	view.mesh = st.commit()
+	view.material_override = Finishes.deck_material()
+	view.position.y = FLOOR_LIFT
+	add_child(view)
 
 
 func _wet_deck(island: MeshInstance3D) -> void:

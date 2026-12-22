@@ -18,6 +18,12 @@ const ROWS := {
 	"break_clamp_crews": {"glyph": "cat_defense", "words": "Break the clamp crews"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
 	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
+	"mind_dodge": {"glyph": "cat_defense", "words": "Dodge the clock's hand"},
+	"mind_strike": {"glyph": "cat_damage", "words": "Hit it now"},
+	"mind_over": {"glyph": "cat_damage", "words": "Go over the gloves"},
+	"mind_side": {"glyph": "cat_damage", "words": "Go under, hit its side"},
+	"mind_weight": {"glyph": "cat_defense", "words": "Hook a hanging weight"},
+	"mind_behind": {"glyph": "cat_defense", "words": "Get behind the glove"},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
@@ -79,7 +85,7 @@ const TAGS := {
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
 	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false, "clamp_shut": false,
-	"mount": "", "phase": 0, "open": false}
+	"mount": "", "job": "", "phase": 0, "open": false}
 
 
 static func glyph(id: String) -> String:
@@ -205,6 +211,8 @@ static func choose(reading: Dictionary) -> String:
 		"launch":
 			return "" if r["card"] else "hold_line"
 		"boss":
+			if r["job"] != "":
+				return r["job"]
 			match int(r["phase"]):
 				1:
 					return "shoot_magnets"

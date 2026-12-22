@@ -4811,6 +4811,10 @@ func _set_boss_phase_section(phase: int) -> void:
 
 func _trigger_boss_phase(phase: int) -> void:
 	_set_boss_phase_section(phase)
+	if phase == Worlds.boss_quiet_phase(engine.track if engine.track in MusicEngine.BOSS_TRACKS else _active_boss_track()):
+		_phase_music_done = maxi(_phase_music_done, phase)
+		band_walks_out()
+		return
 	if engine != null and (MusicRows.phase_rockfall(engine.track) or MusicRows.phase_rockfall(_boss_arena_track)):
 		_duck(0.45, 0.85)
 		play("boss_phase_changed", 2.0, 0.86, "SFX", "rockfall_boom")
@@ -5775,6 +5779,38 @@ func bar_since_s() -> float:
 	if engine.band_muted and not _on_ace_grid():
 		return INF
 	return float(posmod(_heard_grid_offset(), _bar_len())) / Harmony.RATE
+
+
+# The bar the player hears: {"bar": its seconds, "at": seconds into it}, or empty when no music is heard.
+func heard_bar() -> Dictionary:
+	var at := bar_since_s()
+	return {} if at == INF else {"bar": float(_bar_len()) / Harmony.RATE, "at": at}
+
+
+# Books an unpitched sound `ahead` seconds from now, on the nearest beat of whatever music is heard.
+func book_on_beat(sound: String, ahead: float, db := 0.0) -> int:
+	if not sound_ready or engine == null:
+		return -1
+	var at := _heard_sample(engine.clock) + roundi(ahead * Harmony.RATE)
+	if bar_since_s() != INF:
+		var beat := grid_unit(1)
+		var origin: int = ace.origin_at(at) if _on_ace_grid() else engine.synth_next_bar()
+		at = origin + roundi(float(at - origin) / beat) * beat
+	at = maxi(at, engine.clock)
+	engine.schedule_stinger_at(sound, at, db, true)
+	return at
+
+
+# The band leaves a bar at a time: the drums, then the bass, then the rest over two bars. Nothing is cut short.
+func band_walks_out() -> void:
+	if not ace_playing():
+		return
+	var bar := _bar_len()
+	var at := engine.next_bar()
+	ace.trim_at(at, {"drums": 0.0}, bar / 8)
+	ace.trim_at(at + bar, {"drums": 0.0, "bass": 0.0}, bar / 2)
+	ace.trim_at(at + 2 * bar, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 2 * bar)
+	_log_cue(["boss_phase_music", "walks_out", "bar", at, 1.0])
 
 
 func beat_offset_s() -> float:

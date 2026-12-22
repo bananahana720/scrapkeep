@@ -33,7 +33,7 @@ static func reset_for_tests() -> void:
 	_mesh_cache.clear()
 const BASE_PARTS := ["CombatSeat", "CrownFrame", "Mantle0", "Mantle5"]
 const KIT_PARTS := ["CombatSeat", "LensRoot", "Shutter0", "PulseLip", "FamilyRecoil", "EmitterL", "BracePlate", "RushCollar"]
-const FAMILY_CLIPS := {"lane": "lane_warn", "split_lane": "split_lane_warn", "rush": "rush_warn", "plate": "plate_warn"}
+const FAMILY_CLIPS := {"lane": "lane_warn", "plate": "plate_warn"}
 const PHASE_CLIPS := {2: "phase_break", 3: "phase_break_2", 4: "phase_break_3"}
 const CLOCK_OUT_CLIPS := {2: "clock_out_04", 3: "clock_out_03", 4: "clock_out_02"}
 const DEFEAT_CLIP := "glove_down"
@@ -64,7 +64,6 @@ var _open := false
 var _charging := false
 var _phase := 1
 var _attack_seen := 0
-var _hands_seen := 0
 var _current := {}
 var _attack_motion := AttackRupture.Motion.new()
 var _dial: MindDial
@@ -251,7 +250,6 @@ func _step_attack() -> void:
 		_aim(_current["attack"])
 		var warn_clip: String = FAMILY_CLIPS.get(family, "lane_warn")
 		BossModel.play(_kit_anim, warn_clip, false, -1.0, _warn_speed(warn_clip, _current["attack"]))
-		_hands_seen = module.hands.size()
 		return
 	if _current.is_empty():
 		return
@@ -265,9 +263,7 @@ func _step_attack() -> void:
 		_current["struck"] = true
 		BossModel.play(_kit_anim, "family_strike")
 	elif done:
-		var sent: bool = module.hands.size() > _hands_seen
-		_hands_seen = module.hands.size()
-		BossModel.play(_kit_anim, "hand_send" if sent else "recovery")
+		BossModel.play(_kit_anim, "recovery")
 		_current = {}
 
 
