@@ -6,7 +6,8 @@ const Replay := preload("res://tools/bot_replay.gd")
 const Options := preload("res://tools/bot_options.gd")
 const T := preload("res://tests/support/t.gd")
 const SEED := 2
-# Run 4000 ticks so skipper fills and fires its ultimate (seed 2 survives the span cleanly on Mac and Linux).
+# Run 4000 ticks so skipper fills and fires its ultimate (seed 2 survives the span cleanly on Mac and Linux). The old
+# table's first stage fills the meter that soon; the switches under test do not depend on the map.
 const TICKS := 4000
 
 
@@ -15,7 +16,7 @@ func _initialize() -> void:
 	var base := OS.get_user_data_dir().path_join("bot-switch-replay-%d" % OS.get_process_id())
 	for i in 2:
 		var folder := base.path_join(str(i))
-		var args := ["--out=" + folder, "--policy=skipper", "--seeds=%d" % SEED,
+		var args := ["--out=" + folder, "--policy=skipper", "--seeds=%d" % SEED, "--table=default",
 			"--pilot=demolitions_caster", "--ticks=%d" % TICKS, "--bot-audit=1"]
 		for key in Options.FAST_FLAGS:
 			args.append("--%s=%d" % [key, i])

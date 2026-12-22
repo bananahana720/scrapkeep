@@ -1,4 +1,6 @@
 extends SceneTree
+
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 # 2026-10-09 (w12 SWAP-WAVE 12-F kicker_wedge): re-pinned for the authored kicker; measured cause: the dress hides the two Kicker greybox views and places kicker_wedge recipe views at each wedge frame, so a Kicker greybox is re-materialled but hidden.
 # 2026-10-23 (world 1 unit 9, Slag Bowl to sibling parity): the Fleet yard joins the dressing. Its two melt parts glow on purpose, so they skip the muted, unlit check and are held by _check_yard instead; the surface floor rises from 23 to 39 for the yard's parts.
 
@@ -124,10 +126,11 @@ func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 			continue
 		for surface in view.mesh.get_surface_count():
 			surface_count += 1
-			var material := view.get_active_material(surface) as StandardMaterial3D
-			t.check("rebuilt vertex-colour material: " + String(view.name), material != null
-				and material.vertex_color_use_as_albedo and not material.emission_enabled
-				and Dress.SLOTS.has(material.resource_name))
+			var material := view.get_active_material(surface)
+			var painted: bool = material is StandardMaterial3D and material.vertex_color_use_as_albedo and not material.emission_enabled
+			if material is ShaderMaterial and material.shader == ClearViewProps.PAINT:
+				painted = material.get_shader_parameter("vertex_paint") and material.get_shader_parameter("energy") == 0.0
+			t.check("rebuilt vertex-colour material: " + String(view.name), painted and Dress.SLOTS.has(material.resource_name))
 			var colors = view.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
 			t.check("authored colour data: " + String(view.name), colors != null and not colors.is_empty())
 			if colors != null:
@@ -153,9 +156,12 @@ func _check_dress(arena: Node3D, dressing: Node3D) -> void:
 		t.check("greybox re-materialled: " + role, material != null and material.resource_name == roles[role] and view.visible == (role != "Kicker"))
 		if material is StandardMaterial3D:
 			t.check("vertex colour or explicit texture: " + role, material.vertex_color_use_as_albedo or material.albedo_texture != null)
+		elif material is ShaderMaterial and material.shader == ClearViewProps.PAINT:
+			t.check("foreground keeps its vertex paint and texture: " + role, material.get_shader_parameter("vertex_paint")
+				and material.get_shader_parameter("pigment") is Texture2D and material.get_shader_parameter("double_sided"))
 		elif material is ShaderMaterial:
-			t.check("Spillway bank has explicit textures", material.get_shader_parameter("strata_map") is Texture2D
-				and material.get_shader_parameter("floor_map") is Texture2D and material.get_shader_parameter("cliff_only") == true)
+			t.check("foundry bowl has scanned surface arrays", material.get_shader_parameter("foundry_ah") is TextureLayered
+				and material.get_shader_parameter("foundry_nr") is TextureLayered)
 	for role in roles:
 		var expected := 4
 		if role in ["Floor", "Bank", "RimWall"]:

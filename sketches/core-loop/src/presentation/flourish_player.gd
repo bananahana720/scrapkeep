@@ -13,6 +13,7 @@ const CrestMark := preload("res://src/core/crest_mark.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 
 const LAYER := 39
 const SKIP_GRACE := 1.5
@@ -25,6 +26,9 @@ const AVOID_GAP := 12.0
 const FACT_KINDS := ["card", "caption", "panels", "stamp", "inset"]
 const WRITTEN := ["card", "caption", "panels"]
 const HOLDS_VOICES := ["card", "caption", "panels", "stamp"]
+const SLOT := "flourish"
+# A win's beats move on at any key, driving keys included.
+const WIN_BEATS := ["rout", "sign_on"]
 const INK := Color("17141a")
 const PAPER := Color("f3ecdc")
 const CAPTION_FILL := Color("fff6c9")
@@ -53,6 +57,10 @@ var _wall := 0.0
 var run_seed := 0
 var played: Array = []
 var hold_intro := Callable()
+# Told the plate's rects and whether it is already waiting: true while play is behind them.
+var in_the_way := Callable()
+var _card_waiting := false
+var _waited := 0.0
 
 var _pieces: Array = []
 var _started: Array[bool] = []
@@ -70,12 +78,18 @@ func setup(ctx_ref) -> void:
 	name = "FlourishPlayer"
 	add_to_group(PlayerFx.KEEP_GROUP)
 	add_to_group(PlayerFx.FLOURISH_GROUP)
+	add_to_group(ScreenCards.GROUP)
 	ctx = ctx_ref
 	if ctx != null and ctx.get("events") != null:
 		ctx.events.achievement_earned.connect(func(earned: String):
 			if earned == "patch_spliced":
 				play("patch_sign_on"))
+		ctx.events.player_hit.connect(func(_amount: float, _source: String): _drop_introduction())
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if _busy() != null:
+		_busy().lost.connect(func(key: String):
+			if key == SLOT:
+				_layer.visible = false)
 	_layer = CanvasLayer.new()
 	_layer.name = "Flourish"
 	_layer.layer = LAYER
@@ -186,6 +200,8 @@ func _start(row_id: String, seed_value: int, anchors: Dictionary, form: String) 
 	_anchors = anchors
 	clock = 0.0
 	_wall = 0.0
+	_waited = 0.0
+	_free_card()
 	playing = true
 	set_process(true)
 	started.emit(row_id)
@@ -203,12 +219,79 @@ func _profile():
 
 
 func _process(delta: float) -> void:
-	if playing and _sync_layer():
+	if not playing:
+		return
+	if _sync_layer():
+		_waited = 0.0
 		_advance(delta)
+	elif _card_waiting:
+		# Words held back this long are about a moment that has passed.
+		_waited += delta
+		if _waited > QUEUE_WAIT:
+			_finish("expired")
+
+
+func _busy():
+	return ctx.get("screen_busy") if ctx != null else null
+
+
+# The row's words are the screen's one card while it is speaking (screen_busy.gd).
+func _has_card() -> bool:
+	var busy = _busy()
+	if busy == null or not reading():
+		return true
+	var row := Rows.row(id)
+	var on := String(row.get("on", ""))
+	# STAGE, STORY, BOSS and VICTORY in ScreenBusy.Rank; a crew line or a phase line is a LINE.
+	var rank: int = busy.Rank.LINE
+	if on == "rout":
+		rank = busy.Rank.VICTORY
+	elif on == "arrival":
+		rank = busy.Rank.BOSS
+	elif on in ["sign_on", "rescue", "handoff"] or row.has("pilot"):
+		rank = busy.Rank.STORY
+	elif on in ["warden_reveal", "stage_clear", "world_clear"]:
+		rank = busy.Rank.STAGE
+	return busy.claim(SLOT, rank)
+
+
+func _free_card() -> void:
+	var busy = _busy()
+	if busy != null:
+		busy.done(SLOT)
+
+
+func _introducing() -> bool:
+	return id.ends_with("warden_reveal") or String(Rows.row(id).get("on", "")) == "arrival"
+
+
+# The fight has reached the player: a boss's name card is not read after that.
+func _drop_introduction() -> void:
+	if not playing or not _introducing():
+		return
+	for i in _pieces.size():
+		if String(_pieces[i].kind) == "card":
+			_started[i] = true
+	for entry in _live.duplicate():
+		if String(entry.piece.kind) == "card":
+			_drop(entry)
+
+
+# A boss's name plate never hides the ball or the thing to hit: it waits.
+func _covers_play() -> bool:
+	if not in_the_way.is_valid() or not _introducing():
+		return false
+	var plates: Array[Rect2] = []
+	for entry in _live:
+		if String(entry.piece.kind) != "sfx_word" and is_instance_valid(entry.node) and entry.node is Control:
+			plates.append(entry.node.get_global_rect())
+	return in_the_way.call(plates, _card_waiting)
 
 
 func _sync_layer() -> bool:
 	var paused := (is_inside_tree() and get_tree().paused) or (id == "cold_open" and hold_intro.is_valid() and bool(hold_intro.call()))
+	_card_waiting = not paused and (not _has_card() or _covers_play())
+	paused = paused or _card_waiting
 	if _layer.visible == paused:
 		_layer.visible = not paused
 		# _start builds the ticket at time zero, while Drive can still hold it
@@ -221,7 +304,7 @@ func _sync_layer() -> bool:
 
 
 func _input(event: InputEvent) -> void:
-	if skippable() and not get_tree().paused and skips(event) and not play_verb(event):
+	if skippable() and not get_tree().paused and skips(event) and (String(Rows.row(id).get("on", "")) in WIN_BEATS or not play_verb(event)):
 		skip()
 
 
@@ -290,6 +373,8 @@ func _advance(delta: float) -> void:
 				_yield_words(entry.node)
 		elif String(entry.piece.kind) == "panels":
 			_reveal_panels(entry)
+	if not reading():
+		_free_card()
 	if _lines != null and String(_lines.get("mode")) != "":
 		_lines.queue_redraw()
 
@@ -302,6 +387,7 @@ func _finish(cut: String, next := true) -> void:
 	_seen_key = ""
 	played.append(record)
 	playing = false
+	_free_card()
 	set_process(false)
 	for entry in _live.duplicate():
 		_drop(entry)
@@ -559,9 +645,7 @@ func _card(card: Array, slot: String, accent := "") -> Control:
 		row.add_child(_label(String(card[i + 1]), maxi(WordBudget.CAPTION_MIN_PX, int(21 * s)), Palette.LEDGER_CREAM))
 		column.add_child(row)
 	_overlay.add_child(panel)
-	var at := _column_at(slot)
-	at.x = _screen().x * 0.30
-	_seat(panel, at)
+	_seat(panel, _column_at(slot))
 	_pop(panel, 1.12, 0.0)
 	return panel
 
@@ -767,6 +851,10 @@ func keep_clear_rects() -> Array[Rect2]:
 		if node.is_visible_in_tree():
 			out.append(node.get_global_rect())
 	return out
+
+
+func card_rects() -> Array[Rect2]:
+	return keep_clear_rects()
 
 
 func word_rects(exclude = null) -> Array[Rect2]:

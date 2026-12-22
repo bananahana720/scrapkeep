@@ -1,0 +1,21 @@
+w1_timber, w1_timber_beam, nb3_w2_timber_shoring, w2_timber_beam, w2_timber_post, w3_ash_beam, w3_ash_planks, w3_ash_spar
+Source: Poly Haven texture "old_planks_02", https://polyhaven.com/a/old_planks_02
+Source: Poly Haven texture "wood_planks_grey", https://polyhaven.com/a/wood_planks_grey
+Source: Poly Haven texture "rough_wood", https://polyhaven.com/a/rough_wood
+Source: Poly Haven texture "weathered_brown_planks", https://polyhaven.com/a/weathered_brown_planks
+
+nb3_w1_sluice_iron, nb3_w2_quarry_iron, nb3_rusted_salvaged_plate, nb3_rusted_salvaged_plate_worn, nb3_riveted_gyro_metal
+(colour maps of the last three: ../rusted-salvaged-plate.webp, ../rusted-salvaged-plate-worn.webp, ../riveted-gyro-metal.webp)
+Source: Poly Haven texture "rusty_metal_sheet", https://polyhaven.com/a/rusty_metal_sheet
+Source: Poly Haven texture "rust_coarse_01", https://polyhaven.com/a/rust_coarse_01
+
+w1_teal_paint, w1_signal_orange, nb3_w1_hot_steel, nb3_w1_soot, w3_cast_bronze
+Source: Poly Haven texture "rusty_metal_sheet", https://polyhaven.com/a/rusty_metal_sheet
+Source: Poly Haven texture "rust_coarse_01", https://polyhaven.com/a/rust_coarse_01
+
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+Transforms: 2K maps rebuilt by tools/build_materials.py. Broad light taken out of the colour, scans resampled to true size,
+single boards and plates cut and laid as new tiles, gaps, checks, laps, rivets and rust added as height, colour and roughness,
+mean colour matched to the tile each one replaces.
+w1_brick, w1_window_glass, workshop enamel, nb3_w3_sailcloth_canopy, nb3_w3_braided_net, w1_mooring_rope and w3_tarred_rope
+use no scan: tools/material_surfaces.py builds them.

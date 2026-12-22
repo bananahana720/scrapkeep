@@ -261,6 +261,8 @@ var _voices := {}
 var _sfx_budget := SfxBudget.new()
 var _melody_lease := MelodyLease.new()
 var music_dsp := MusicDsp.new()
+# How far a tube shuts the ball in, 0 to 1 (tube_sound.gd).
+var closed_in := 0.0
 var _boss_arena_track := ""
 var _last_start := {}
 var clock := 0.0
@@ -993,6 +995,7 @@ func _dsp_state() -> Dictionary:
 		"focus": clock < _focus_until,
 		"slowed": _slowed,
 		"low_hull": low_hull,
+		"closed": closed_in,
 		"build_tension": tension,
 	}
 
@@ -3632,6 +3635,8 @@ func wire_optional() -> void:
 		engine.set_reactor_pedal(false))
 	_listen_optional(events, "world_fact", func(kind: String, at: Vector3):
 		var row := EventKinds.world_row(kind)
+		if kind in ["lightning_mark_landed", "crust_crack_landed"]:
+			_duck(0.48, 0.55)
 		if kind == "kindness_offered" and not row.is_empty():
 			_play_kindness_chime(row)
 		elif not row.is_empty():

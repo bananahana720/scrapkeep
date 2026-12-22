@@ -1,14 +1,16 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// World 2 Sinkhole (`bore`) speed strip: molten rock cooled into black obsidian lava glass.
+// World 2 Sinkhole (`bore`) speed strip: quenched black obsidian glass beside the hot lava lip.
+// Pure black volcanic glass, one long soft highlight, a few subtle conchoidal fracture chips, zero blue streaks.
+// Keeps the warm glowing lip along the lava side (UV.x near 0) so the player still sees where it burns.
 // UV.x = 0 (inner edge next to hot middle) .. 1 (outer rock edge)
 // UV.y = continuous arc-length distance along the tube chain in metres
 // UV2.x = distance in metres to nearest outer edge or chain end (for soft rock fade)
 // UV2.y = half-length of chain in metres
 
 float _hash2(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
 }
 
 float _noise(vec2 p) {
@@ -22,75 +24,82 @@ float _noise(vec2 p) {
 	);
 }
 
+float _fbm(vec2 p) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int i = 0; i < 3; i++) {
+		v += a * _noise(p);
+		p = p * 2.03 + vec2(5.2, 1.7);
+		a *= 0.5;
+	}
+	return v;
+}
+
 void fragment() {
 	float across = clamp(UV.x, 0.0, 1.0);
 	float along = UV.y;
 	float edge_m = UV2.x;
 
-	// Smooth cooled-magma edge taper into surrounding basalt rock
-	float edge_n = _noise(vec2(along * 0.28, across * 2.4)) * 0.40 + _noise(vec2(along * 0.95, across * 6.0)) * 0.22;
-	float cut = edge_m - (edge_n - 0.30) * 0.55;
-	if (cut < 0.03) {
+	// Organic edge feathering into surrounding basalt without hard cutout spikes.
+	float edge_n = _fbm(vec2(along * 0.24, across * 2.2));
+	float cut = edge_m - (edge_n - 0.50) * 0.42;
+	if (cut < 0.04) {
 		discard;
 	}
-	float fade = smoothstep(0.03, 0.58, cut);
+	float fade = smoothstep(0.04, 0.65, cut);
 
-	// Sweeping pahoehoe lava flow ribs that curve/lean forward in the direction of travel (+along).
-	// Center of the flow drags faster than the cooled edges -> arched ropy ripples reading "this way, fast"!
-	float edge_drag = pow(abs(across - 0.5) * 2.0, 1.45);
-	float flow_phase = along - edge_drag * 3.4;
+	// Distance-aware fade so fine fracture detail disappears cleanly before shimmering.
+	float px_m = max(length(vec2(dFdx(along), dFdy(along))), 0.001);
+	float chip_fade = 1.0 - smoothstep(0.06, 0.35, px_m);
 
-	// Long unbroken obsidian flow threads swept gently inward/forward along the tube
-	float sway = 0.022 * sin(flow_phase * 0.14 + across * 3.8) + 0.010 * (_noise(vec2(along * 0.20, across * 3.2)) - 0.5);
-	float t1 = abs(fract((across + sway) * 6.0) - 0.5);
-	float t2 = abs(fract((across - sway * 0.65) * 16.0 + 0.27) - 0.5);
-	float ridge = 1.0 - smoothstep(0.028, 0.115, t1);
-	float fine_rib = 1.0 - smoothstep(0.04, 0.16, t2);
-	float groove = 1.0 - smoothstep(0.36, 0.50, t1);
+	// Sparse conchoidal obsidian chips: broad shallow curved shell-like ripples scattered unevenly.
+	vec2 chip_cell = floor(vec2(along * 0.19, across * 1.45));
+	vec2 chip_f = fract(vec2(along * 0.19, across * 1.45));
+	float chip_seed = _hash2(chip_cell + vec2(13.7, 7.1));
+	float has_chip = step(0.68, chip_seed);
+	vec2 chip_c = vec2(0.25 + 0.5 * _hash2(chip_cell + vec2(3.1, 9.4)), 0.30 + 0.4 * _hash2(chip_cell + vec2(8.2, 2.5)));
+	vec2 cd = (chip_f - chip_c) * vec2(1.0, 0.72);
+	float cr = length(cd);
+	float shell = has_chip * (1.0 - smoothstep(0.18, 0.36, cr)) * smoothstep(0.05, 0.18, cr) * chip_fade;
+	float shell_rings = (0.5 + 0.5 * sin(cr * 36.0)) * shell;
+	float shell_rim = has_chip * (1.0 - smoothstep(0.0, 0.045, abs(cr - 0.28))) * chip_fade;
 
-	// Continuous ropy lava-glass crests curving forward every ~4.6 m (replaces chalk X marks!)
-	float rope_f = fract(flow_phase / 4.6);
-	float rope_crest = (1.0 - smoothstep(0.06, 0.22, abs(rope_f - 0.38))) * smoothstep(0.0, 0.24, across) * (1.0 - smoothstep(0.76, 1.0, across));
-	float rope_trough = (1.0 - smoothstep(0.08, 0.26, abs(rope_f - 0.72))) * smoothstep(0.04, 0.26, across) * (1.0 - smoothstep(0.74, 0.96, across));
+	// Very subtle broad surface undulation for one long, soft highlight along the obsidian ribbon.
+	float swell = _noise(vec2(along * 0.08, across * 1.2)) - 0.5;
+	float dome = 1.0 - pow(abs(across - 0.48) * 2.0, 2.0);
+	float soft_highlight = clamp(dome, 0.0, 1.0) * (0.68 + 0.32 * _noise(vec2(along * 0.05, 3.1)));
 
-	// Sparse elongated glassy bubbles dragged into streaks between threads (aligned with travel!)
-	float lane = floor((across + sway) * 6.0);
-	float lane_off = _hash2(vec2(lane, 17.3)) * 6.2;
-	float cell_y = fract((flow_phase + lane_off) / 6.2);
-	float cy_sym = abs(cell_y - 0.5) * 2.0;
-	float cell_x = abs(fract((across + sway) * 6.0) - 0.5) * 2.0;
-	float spindle_d = length(vec2(cell_x * 2.6, cy_sym * 1.1));
-	float bubble_pit = 1.0 - smoothstep(0.0, 0.52, spindle_d);
-	float side_glint = (1.0 - smoothstep(0.40, 0.66, spindle_d)) * smoothstep(0.24, 0.42, spindle_d) * smoothstep(0.2, 0.8, cell_x * 1.6);
+	// Subtle neutral tangent perturbation for chips only (zero striped ribbons).
+	vec2 chip_dir = cr > 0.001 ? cd / cr : vec2(0.0, 1.0);
+	vec3 glass_n = normalize(NORMAL + vec3(chip_dir.y * (shell_rings * 0.12 - shell_rim * 0.18), 0.0, chip_dir.x * (shell_rings * 0.12 - shell_rim * 0.18) + swell * 0.04));
+	NORMAL = glass_n;
 
-	// Warm molten ember line along inner edge next to the hot middle (UV.x near 0.0)
-	float ember_core = 1.0 - smoothstep(0.015, 0.16, across + (edge_n - 0.34) * 0.06);
-	float ember_crust = 1.0 - smoothstep(0.08, 0.28, across + (edge_n - 0.34) * 0.08);
-	float ember_flicker = 0.82 + 0.18 * _noise(vec2(along * 0.42 - TIME * 1.2, TIME * 0.5));
+	// Crisp molten ember lip along the inner edge next to the lava (kept to mark where it burns).
+	float lip_warp = (edge_n - 0.5) * 0.028;
+	float ember_core = 1.0 - smoothstep(0.008, 0.056, across + lip_warp);
+	float ember_crust = 1.0 - smoothstep(0.028, 0.115, across + lip_warp * 1.1);
+	float ember_flicker = 0.88 + 0.12 * _noise(vec2(along * 0.38 - TIME * 1.1, TIME * 0.45));
 	float ember = ember_core * ember_flicker;
 
-	// Deep volcanic black glass with cool blue-slate specular ridges and warm molten inner lip
-	vec3 obsidian = vec3(0.018, 0.022, 0.030);
-	vec3 glass_ridge = vec3(0.11, 0.15, 0.21);
-	vec3 glass_glint = vec3(0.24, 0.33, 0.43);
+	// Pure black obsidian albedo with neutral charcoal chip rim & faint grazing sheen (zero blue streaks).
+	float ndv = clamp(dot(glass_n, normalize(VIEW)), 0.0, 1.0);
+	float fresnel = pow(1.0 - ndv, 2.8);
+	vec3 obsidian = vec3(0.016, 0.016, 0.018) + vec3(0.068, 0.064, 0.060) * (fresnel * (0.40 + 0.60 * soft_highlight));
+	vec3 chip_tint = vec3(0.056, 0.054, 0.052);
 	vec3 ember_hot = vec3(1.00, 0.38, 0.07);
-	vec3 ember_dim = vec3(0.46, 0.11, 0.02);
+	vec3 ember_dim = vec3(0.36, 0.075, 0.012);
 
-	vec3 col = obsidian;
-	col = mix(col, glass_ridge, ridge * 0.66 + fine_rib * 0.26);
-	col = mix(col, glass_glint, rope_crest * 0.64 + side_glint * 0.55);
-	col *= (1.0 - groove * 0.34 - rope_trough * 0.38 - bubble_pit * 0.55);
-	col = mix(col, ember_dim, ember_crust * 0.52);
-	col = mix(col, ember_hot, ember * 0.90);
+	vec3 col = mix(obsidian, chip_tint, shell_rim * 0.80 + shell_rings * 0.25);
+	col = mix(col, ember_dim, ember_crust * 0.38);
+	col = mix(col, ember_hot, ember * 0.94);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(0.10 + bubble_pit * 0.36 + rope_trough * 0.22 + groove * 0.16 - rope_crest * 0.04, 0.06, 0.65);
-	SPECULAR = 0.92;
-	METALLIC = 0.38;
+	// Smooth glassy obsidian gives one long soft specular reflection; chipped edges catch roughness contrast.
+	ROUGHNESS = clamp(0.09 + 0.08 * (1.0 - soft_highlight) + shell_rim * 0.30 + shell_rings * 0.09 + ember_crust * 0.16, 0.06, 0.58);
+	SPECULAR = 0.90;
+	METALLIC = 0.0;
 	ALPHA = fade;
-	// Subtle forward-swept glassy highlight + warm inner ember line readable in the dark Sinkhole cave
-	float flow_pulse = 0.78 + 0.22 * sin(flow_phase * 0.55 - TIME * 2.6);
-	EMISSION = vec3(0.044, 0.070, 0.102) * (ridge * 0.48 + fine_rib * 0.16 + rope_crest * 0.92 * flow_pulse + side_glint * 0.85) * fade
-		+ ember_hot * (ember * 1.30) * fade
-		+ ember_dim * (ember_crust * 0.40) * fade;
+	// Zero blue emission; keep only the crisp warm burn lip on the lava side and a subtle neutral grazing reflection.
+	EMISSION = ember_hot * (ember * 1.25) * fade + ember_dim * (ember_crust * 0.22) * fade
+		+ vec3(0.018, 0.017, 0.016) * (soft_highlight * fresnel) * fade;
 }

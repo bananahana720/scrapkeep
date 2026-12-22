@@ -176,6 +176,7 @@ static func warm_arena() -> bool:
 
 
 func enter_arena(entry_velocity: Vector3) -> void:
+	_opening.reset()
 	super(entry_velocity)
 	phase = 1
 	_music_phase_emitted = 1
@@ -344,7 +345,8 @@ func _physics_process(delta: float) -> void:
 		_shut_due = false
 		_shut()
 	_step_attacks()
-	if not active() or not is_instance_valid(warden) or _in_transition() or clock < Rules.INTRO_SECONDS:
+	if not active() or not is_instance_valid(warden) or _opening.holding(ctx, warden, clock, Rules.INTRO_SECONDS) \
+			or _in_transition():
 		return
 	_step_husk_takeover(delta)
 	_step_foot(delta)

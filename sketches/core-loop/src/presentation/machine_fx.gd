@@ -69,8 +69,7 @@ const SPECIALS := {
 
 const BOSSES := {
 	"brindle": {"family": "fleet", "tint": Palette.BRASS, "reach": 8.0,
-		"phase": {"phase_ring": 64, "steam_puff": 10, "brass_spark": 16, "plate_chunks": 12}, "phase_word": "",
-		"eject_word": "EJECT"},
+		"phase": {"phase_ring": 64, "steam_puff": 10, "brass_spark": 16, "plate_chunks": 12}, "phase_word": ""},
 	"waking": {"family": "ancient", "tint": Palette.ANCIENT, "reach": 5.0,
 		"phase": {"phase_ring": 64, "arc_fizz": 14, "shell_shards": 14, "seam_motes": 12}, "phase_word": "KRAKK",
 		"fall_word": "BACK TO SLEEP"},
@@ -983,7 +982,6 @@ func _on_boss_phase(phase: int, phase_name := "") -> void:
 	var at := _brindle_at()
 	if phase_name == "chase":
 		fire(MOMENTS["fleet"]["chunk"], at + Vector3.UP * 2.0, Color.TRANSPARENT, "P1")
-		word(BOSSES["brindle"]["eject_word"], at + Vector3.UP * (WORD_HEIGHT + 3.0), Palette.BRASS, true, 1.1, 1.4)
 		_note("boss_eject", "brindle", at)
 		return
 	boss_phase("brindle", at)

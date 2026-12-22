@@ -34,8 +34,8 @@ const T := preload("res://tests/support/t.gd")
 #     track on the deck or in focus, and none for an unmarked one, in a row that holds its height;
 #   - on all three the credit is a link at least 44 px tall that takes focus, wears the focus
 #     ring, and opens its address with a click, Enter or the pad's confirm;
-#   - the radio chip carries a marked track's credit by its meter, folded, speaking or swollen,
-#     never taller for it; it credits a cut-in it names ("New signal: ...", "Live: ...");
+#   - the radio chip in play carries no credit; handed one, the dial draws it by its meter,
+#     folded, speaking or swollen, never taller for it;
 #   - the cards for a found record or take carry its credit on their second line, two lines in
 #     all, and an unmarked one's do not.
 # PLANT --plant-plain-packs -> [the jukebox credits a marked record on the deck]
@@ -287,21 +287,20 @@ func _help() -> void:
 
 func _chip() -> void:
 	var deck = _game.radio_deck
+	# The chip in play carries no credit, whatever is on the air: the credit lives on the radio
+	# page, the jukebox, Help and the ending.
 	deck.applied = {"play": "track", "id": CREDITED}
 	var marked: Dictionary = deck.reading()
-	_t.eq("the radio deck reads a marked track's credit", String(marked.get("credit", "")), _name_line)
-	deck.applied = {"play": "track", "id": UNMARKED}
-	var plain: Dictionary = deck.reading()
-	_t.eq("and no credit for an unmarked one", String(plain.get("credit", "")), "")
+	_t.check("the radio deck puts no credit on the chip for a marked track", not marked.has("credit"), str(marked))
 	deck.applied = {"play": "score", "why": "new_signal"}
 	deck.cut_in = CREDITED
 	var cut_in: Dictionary = deck.reading()
-	_t.check("a cut-in that names a marked track while it plays credits it",
-		String(cut_in.get("line", "")).ends_with(String(RadioTakes.track(CREDITED)["name"])) and String(cut_in.get("credit", "")) == _name_line,
-		"line %s, credit %s" % [cut_in.get("line", ""), cut_in.get("credit", "")])
-	deck.cut_in = UNMARKED
-	_t.eq("and a cut-in of an unmarked track carries none", String(deck.reading().get("credit", "")), "")
+	_t.check("nor on a cut-in that names one", not cut_in.has("credit")
+		and String(cut_in.get("line", "")).ends_with(String(RadioTakes.track(CREDITED)["name"])), str(cut_in))
 	deck.cut_in = ""
+	# The dial can still draw a credit it is handed.
+	var plain := marked.duplicate()
+	marked["credit"] = _name_line
 	deck.applied = {}
 	var stub := StubDeck.new()
 	var dial := RadioDial.new()

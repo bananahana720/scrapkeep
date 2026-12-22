@@ -120,8 +120,9 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# W49-MAPS: the Mind's dress shows the HIRED stamp as a card that never
-# pause the tree or catch the mouse, and freeing the dress leaves nothing behind.
+# W49-MAPS: the Mind's dress shows the HIRED stamp as a card that never pauses the tree or catches
+# the mouse, and freeing the dress leaves it behind nowhere. The Mind is introduced by its name
+# card alone, so the dress raises no card of its own when the fight opens.
 func _mind_cards() -> void:
 	var dress = MindDress.new()
 	root.add_child(dress)
@@ -133,7 +134,7 @@ func _mind_cards() -> void:
 		and stamp.get_theme_color("font_color") != Palette.KINDNESS, "stamp %s" % [stamp])
 	root.remove_child(dress)
 	dress.free()
-	_report("freeing the dress frees the card", not is_instance_valid(hired) and root.find_child(MindDress.HIRED_NODE, true, false) == null, "")
+	_report("freeing the dress frees its card", not is_instance_valid(hired) and root.find_child(MindDress.HIRED_NODE, true, false) == null, "")
 	# W49-MAPS B6: strictly one flat non-emissive Palette.KINDNESS (#D936B0) takeover panel on Mind casting.
 	var panel := MindDress.build_takeover_panel()
 	var plate := panel.get_node_or_null("Plate") as MeshInstance3D

@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -61,8 +62,8 @@ static func prepare() -> void:
 	for key in PARTS:
 		var path: String = dir.path_join(PARTS[key][0])
 		if not AppShell.headless() and ResourceLoader.exists(path) \
-				and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path)
+				and BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.request(path)
 	if _sky_material == null and _panorama_task < 0:
 		var out := {}
 		_panorama_out = out
@@ -79,9 +80,7 @@ static func settle() -> void:
 		_panorama_task = -1
 		_panorama_out = {}
 	for key in PARTS:
-		var path: String = dir.path_join(PARTS[key][0])
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+		BackgroundLoads.drop(dir.path_join(PARTS[key][0]))
 	_kit_ahead = {}
 
 
@@ -97,7 +96,7 @@ static func warm_kit() -> bool:
 		var path: String = dir.path_join(PARTS[key][0])
 		if _kit_ahead.has(path):
 			continue
-		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return false
 		_kit_ahead[path] = _kit_part(key)
 		return false
@@ -105,8 +104,8 @@ static func warm_kit() -> bool:
 
 
 static func _take(path: String) -> Resource:
-	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		return ResourceLoader.load_threaded_get(path)
+	if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return BackgroundLoads.take(path)
 	return load(path)
 
 

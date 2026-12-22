@@ -334,7 +334,7 @@ void fragment() {
 	ALPHA *= horde_coverage(VERTEX, horde_ball_view);
 }
 """],
-	"chunk": ["diffuse_toon, specular_disabled, cull_back, blend_mix, depth_draw_opaque", "chunk", """
+	"chunk": ["diffuse_toon, specular_disabled, cull_disabled, blend_mix, depth_draw_opaque", "chunk", """
 void fragment() {
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float aa = max(fwidth(facing), 0.018);
@@ -475,7 +475,10 @@ void vertex() {
 	float s = sin(a);
 	mat3 turn = mat3(c) + (1.0 - c) * outerProduct(axis, axis) + s * mat3(vec3(0.0, axis.z, -axis.y), vec3(-axis.z, 0.0, axis.x), vec3(axis.y, -axis.x, 0.0));
 	horde_ball_view = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-	VERTEX = (turn * VERTEX) * horde_coverage(MODELVIEW_MATRIX[3].xyz, horde_ball_view);
+	vec3 p = MODELVIEW_MATRIX[3].xyz;
+	float cone = length(p.xy) - max(0.0, -p.z) * 0.32;
+	float clear = smoothstep(0.8, 1.5, cone);
+	VERTEX = (turn * VERTEX) * clear * horde_coverage(p, horde_ball_view);
 	NORMAL = turn * NORMAL;
 }
 """
@@ -508,6 +511,15 @@ static func wind_ribbon() -> Texture2D:
 
 static func style_of(id: String) -> float:
 	return float(SPEC_STYLE.get(id, 0.0))
+
+
+# Match the particle cutout in _CHUNK_VERTEX. A whole mesh has to
+# clear the cone, including the corner nearest the chase lens.
+static func debris_clear(camera: Camera3D, centre: Vector3, radius: float) -> bool:
+	if camera == null:
+		return true
+	var p := camera.get_camera_transform().affine_inverse() * centre
+	return Vector2(p.x, p.y).length() > radius * 1.06 + 0.8 + maxf(0.0, -p.z) * 0.32
 
 
 static func lens_alpha(eye_m: float) -> float:

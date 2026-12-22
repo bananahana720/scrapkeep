@@ -9,7 +9,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. the flume crews' plank-sheathed timber bent tower, 50 m, with bent number board and speed-tick band. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. poured concrete flume pier, 50 m, with corner pilasters, corbelled cap and maintenance ladder. Collider identical to the grey box it replaces."
    }
   },
   {
@@ -45,7 +45,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
-    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. the flume crews' plank-sheathed timber bent tower, 32 m, with bent number board and speed-tick band. Collider identical to the grey box it replaces."
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. poured concrete flume pier, 32 m, with corner pilasters, corbelled cap and maintenance ladder. Collider identical to the grey box it replaces."
    }
   },
   {

@@ -98,12 +98,11 @@ func _row_contracts() -> void:
 	for id in ["waking_arrival"]:
 		var full_len := Rows.length(id, false)
 		_t.check("06 %s fits inside boss intro" % id, full_len > 0.0 and full_len <= Rules.INTRO_SECONDS, "%.2f s" % full_len)
-		var slow: Array = Cues.world_beats(id, false).filter(func(b): return b.get("kind") == "slow")
-		var insets: Array = Rows.pieces(id, false).filter(func(p): return p.kind == "inset")
-		var short_clean: bool = not Cues.world_beats(id, true).any(func(b): return b.get("kind") == "slow") \
-			and not Rows.pieces(id, true).any(func(p): return p.kind == "inset")
-		_t.check("07 %s full has freeze-frame inset and slow beat; short has neither" % id,
-			slow.size() == 1 and insets.size() == 1 and short_clean, "slow=%s insets=%d" % [slow, insets.size()])
+		for form in [false, true]:
+			var slow: Array = Cues.world_beats(id, form).filter(func(b): return b.get("kind") == "slow")
+			var insets: Array = Rows.pieces(id, form).filter(func(p): return p.kind == "inset")
+			_t.check("07 %s (%s) slows nothing and adds no second picture" % [id, "short" if form else "full"],
+				slow.is_empty() and insets.is_empty(), "slow=%s insets=%d" % [slow, insets.size()])
 	for id in ["waking_phase_2", "waking_phase_3"]:
 		var full_len := Rows.length(id, false)
 		_t.check("08 %s fits inside transition beat" % id, full_len > 0.0 and full_len < 2.0, "%.2f s" % full_len)
@@ -129,25 +128,23 @@ func _row_contracts() -> void:
 	_t.eq("14 the beaten Foreman says one plain sentence, in every run", hired_lines, [["Foreman: \"That was never me. I was following.\""], ["Foreman: \"That was never me. I was following.\""]])
 	var waking_stamps := Rows.pieces("waking_rout", false).filter(func(p): return p.kind == "stamp").map(func(p): return p.text)
 	_t.eq("15 waking_rout stamps STILLED", waking_stamps, ["STILLED"])
-	var seen_dig := {}
-	var seen_hd := {}
-	for s in 16:
-		seen_dig[Rows.resolve("dig_clear", false, s)[2].text] = true
-		seen_hd[Rows.resolve("highdraft_clear", false, s)[2].text] = true
-	_t.check("16 clear panels vary across seeds", seen_dig.size() > 1 and seen_hd.size() > 1,
-		"dig=%d highdraft=%d" % [seen_dig.size(), seen_hd.size()])
+	for id in ["spillway_clear", "dig_clear", "highdraft_clear"]:
+		_t.eq("16 %s is the stamp alone" % id, Rows.pieces(id, false).map(func(p): return String(p.kind)), ["stamp"])
 
 
 func _crew_badges(player) -> void:
 	for pilot in ["rivet", "kest", "tally"]:
-		for form in ["full", "short"]:
-			player.play(pilot + "_freed", SEED, {}, form)
-			player.advance(2.0 if form == "full" else 0.3)
-			var badges: Array = player.live_nodes().filter(func(node): return node.get_meta("flourish_kind", "") == "stamp")
-			_t.check("%s %s earns a named rescue badge" % [pilot, form], badges.size() == 1
-				and badges[0].get_child_count() == 2
-				and badges[0].get_child(0).text == pilot.to_upper() and badges[0].get_child(1).text == "BACK ON SHIFT")
-			player.stop_all()
+		player.play(pilot + "_freed", SEED, {}, "full")
+		player.advance(2.0)
+		_t.eq("%s full is the comic strip alone" % pilot, player.live_kinds(), ["panels"])
+		player.stop_all()
+		player.play(pilot + "_freed", SEED, {}, "short")
+		player.advance(0.3)
+		var badges: Array = player.live_nodes().filter(func(node): return node.get_meta("flourish_kind", "") == "stamp")
+		_t.check("%s short earns a named rescue badge" % pilot, badges.size() == 1
+			and badges[0].get_child_count() == 2
+			and badges[0].get_child(0).text == pilot.to_upper() and badges[0].get_child(1).text == "BACK ON SHIFT")
+		player.stop_all()
 
 
 func _layout_sweep(player) -> void:

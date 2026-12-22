@@ -33,6 +33,8 @@ const TEACH_KEYS := [["cl_radio_prev", "key_comma", -1], ["cl_radio_next", "key_
 
 var deck
 var hold_peek := Callable()
+# Asked before the open card goes up over the play; `asked` is the player turning the dial.
+var may_open := Callable()
 var _peek_held := false
 var _swell := 0.0
 var _stamp := 0.0
@@ -50,9 +52,17 @@ func _init() -> void:
 	size = FOLDED
 
 
-func swell() -> void:
+func swell(asked := false) -> void:
+	if may_open.is_valid() and not may_open.call(asked):
+		return
 	_swell = SWELL
 	_stamp = STAMP
+
+
+# Another card took the screen: folds back to the chip.
+func fold() -> void:
+	_swell = 0.0
+	_stamp = 0.0
 
 
 func teach() -> void:
@@ -73,7 +83,7 @@ func swollen() -> bool:
 
 
 func says() -> bool:
-	return not _read.get("quiet", false) and (swollen() or teaching() or (_peek > 0.0 and not _peek_held))
+	return not _read.get("quiet", false) and (swollen() or (_peek > 0.0 and not _peek_held))
 
 
 func drawn_marks() -> bool:
@@ -313,7 +323,8 @@ func _draw() -> void:
 func _draw_keys(color: Color) -> void:
 	var a := clampf(_teach / 0.5, 0.0, 1.0)
 	var y := size.y + 8.0 + TEACH_KEY_H * 0.5
-	var x := 2.0
+	# The row ends at the chip's right edge, so it stays on screen under a folded chip.
+	var x := size.x - _keys_width()
 	for row in TEACH_KEYS:
 		var key := Glyphs.of_action(String(row[0]), String(row[1]))
 		var cap := Keycap.size_of(key, TEACH_KEY_H)
@@ -322,6 +333,14 @@ func _draw_keys(color: Color) -> void:
 		var arrow := 14.0 if int(row[2]) != 2 else 22.0
 		_draw_arrow(Vector2(x + arrow * 0.5, y), int(row[2]), Color(color, a))
 		x += arrow + 14.0
+
+
+func _keys_width() -> float:
+	var width := 0.0
+	for row in TEACH_KEYS:
+		var key := Glyphs.of_action(String(row[0]), String(row[1]))
+		width += Keycap.size_of(key, TEACH_KEY_H).x + 6.0 + (14.0 if int(row[2]) != 2 else 22.0) + 14.0
+	return width - 14.0
 
 
 func _draw_arrow(at: Vector2, kind: int, color: Color) -> void:

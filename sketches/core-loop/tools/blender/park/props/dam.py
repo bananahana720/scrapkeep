@@ -289,8 +289,6 @@ def mixer_wreck(p, v, rng):
     if v == "b":
         p.box((2.0, 0.08, 0.1), (0, -4.0, cz + 0.62), "iron_light")
         p.box((2.0, 0.08, 0.1), (0, -4.0, cz + 0.02), "iron_light")
-        bush(p, 0, -3.5, 0.9, rng, n=12, h=1.2)
-        p.ico(0.5, (0.2, -4.15, cz + 0.3), SILVER_LEAF, scale=(1.4, 0.7, 0.8), style="round")
     else:
         p.box((2.0, 0.08, 0.72), (0, -4.0, cz + 0.32), "cable", style="hard_smooth")
         p.box((2.0, 0.1, 0.08), (0, -4.0, cz + 0.7), "iron_light")
@@ -343,13 +341,6 @@ def mixer_wreck(p, v, rng):
             dd = rng.uniform(1.5, 3.4)
             p.ico(rng.uniform(0.8, 1.5), (dd * math.cos(a) * 0.8, 0.5 + dd * math.sin(a) * 1.1, 0.0),
                   tint("sandstone_dark", rng, 0.1), scale=(1.1, 1.0, 0.35), style="round")
-        for y in (-4.4, 4.6):
-            tuft(p, 2.2, y, 0.8, rng, n=8, h=0.7)
-    else:
-        tuft(p, -2.0, 4.8, 0.7, rng, n=6, h=0.5)
-        if v == "b":
-            bush(p, 3.0, 3.0, 0.8, rng, n=9)
-            bush(p, -2.6, 4.4, 0.6, rng, n=7)
 
 
 @K.kind("survey_tent", hero=True, tags=["soft"], variants="ab",
@@ -437,8 +428,10 @@ def survey_tent(p, v, rng):
         p.cyl(0.14, 0.2, (1.7, 1.9, 0.44), "iron_light", segs=10, style="round")
         for i in range(3):
             p.beam((-2.3 + i * 0.2, 2.3, 0.4), (-1.9 + i * 0.25, 2.1, 0.12), 0.09, "timber_dark")
-        bush(p, 2.4, 1.5, 0.7, rng, n=8)
-        tuft(p, -2.4, -2.4, 0.8, rng, n=7, h=0.6)
+        # Stones weighting the guy ropes.
+        for x, y, r_ in ((2.4, 1.5, 0.3), (2.75, 1.15, 0.2), (2.1, 1.95, 0.18), (-2.4, -2.4, 0.32), (-2.75, -2.1, 0.2),
+                         (-2.15, -2.8, 0.17), (-2.8, -2.65, 0.14)):
+            p.ico(r_, (x, y, r_ * 0.45), tint("sandstone_dark", rng, 0.1), scale=(1.2, 1.0, 0.65), style="round", subdiv=2)
 
 
 @K.kind("flood_staff", hero=False, tags=["sign"], variants="abc",
@@ -471,10 +464,8 @@ def flood_staff(p, v, rng):
     if v == "c":
         for k in range(3):
             p.ico(0.6 + 0.1 * k, (-1.0 - k * 0.9, rng.uniform(-0.5, 0.5), 0.1), "sandstone_dark", scale=(1.4, 1.0, 0.35), style="round")
-        bush(p, 1.3, 0.6, 0.5, rng, n=7)
     elif v == "b":
         p.ico(0.5, (0.9, -0.8, 0.12), "sandstone_dark", scale=(1.5, 1.0, 0.4), style="round")
-        tuft(p, -0.9, 0.7, 0.4, rng, n=6, h=0.4)
     else:
         rock(p, 1.2, 0.4, 0.3, rng, "sandstone_dark")
 
@@ -499,7 +490,6 @@ def stencil_post(p, v, rng):
                 p.box((0.03, 0.03, 0.22), (bx - 0.35 + g * 0.4 + k * 0.06, by - 0.12, 0.68), "canvas", rot=(0.12, 0, 0.08), style="flat")
             p.box((0.26, 0.03, 0.03), (bx - 0.28 + g * 0.4, by - 0.12, 0.68), "canvas", rot=(0.12, 0, 0.28), style="flat")
         p.box((0.22, 0.04, 0.16), (bx + 0.3, by - 0.14, 0.4), "d9b44a", rot=(0.12, 0, 0.08), style="flat")
-        tuft(p, -1.3, 0.7, 0.4, rng, n=5, h=0.4)
         return
     p.box((0.8, 0.8, 0.12), (0, 0, 0.06), "concrete_light", style="hard_smooth")
     p.box((0.52, 0.52, 0.9), (0, 0, 0.57), "concrete", style="hard_smooth")
@@ -575,7 +565,6 @@ def lunch_pail(p, v, rng):
     p.cyl(0.095, 0.03, (cx, cy, 0.445), "timber_dark", segs=8, style="hard")
     p.torus(0.068, 0.018, (cx + 0.125, cy, 0.36), "iron_light", rot=(math.pi / 2, 0, 0), major=8, minor=4)
     # Grounded dry-grass blades tucked tight behind the rock edge
-    tuft(p, -0.78 if v != "b" else 0.78, 0.42, 0.28, rng, n=7 if v == "c" else 5, h=0.45)
     if v == "c":
         p.box((0.28, 0.16, 0.06), (-0.42, -0.26, 0.29), "timber_dark", rot=(0.05, 0.08, 0.7), style="hard")
 
@@ -691,11 +680,6 @@ def compressor_cart(p, v, rng):
         p.cyl(0.09, 0.32, (0.28, -0.1, 1.56), "iron_light", segs=10, style="hard_smooth")
         p.cyl(0.12, 0.07, (0.28, -0.1, 1.76), "iron", segs=10, style="hard_smooth")
     p.ico(0.24, (0.9, -1.0, 0.14), "canvas", scale=(1.2, 0.8, 0.5), style="round")
-    if v == "c":
-        bush(p, 1.3, -0.3, 0.55, rng, n=7)
-        tuft(p, -1.2, 0.6, 0.4, rng, n=5, h=0.5)
-    elif v == "b":
-        tuft(p, -1.2, -0.6, 0.4, rng, n=5, h=0.4)
 
 
 @K.kind("cold_campfire", hero=False, tags=[], variants="abc",
@@ -726,9 +710,6 @@ def cold_campfire(p, v, rng):
     if v == "c":
         p.uv(0.28, (kx + 0.7, ky + 0.2, 0.25), "iron", scale=(1, 1, 0.8), rot=(1.2, 0.3, 0), u=10, v=7, style="round")
         p.cyl(0.07, 0.3, (kx + 0.5, ky + 0.5, 0.1), "iron", segs=8, rot=(1.4, 0.3, 0.2), style="round")
-        tuft(p, 0.0, 0.0, 0.8, rng, n=6, h=0.7)
-        tuft(p, 1.2, 0.8, 0.6, rng, n=4, h=0.6)
-        bush(p, -1.3, 1.1, 0.5, rng, n=4)
     else:
         p.uv(0.28, (kx, ky, 0.65), "iron", scale=(1, 1, 0.8), u=10, v=7, style="round")
         p.cyl(0.12, 0.08, (kx, ky, 0.9), "iron_light", segs=10, style="hard_smooth")
@@ -793,12 +774,9 @@ def laundry_line(p, v, rng):
         q = a.lerp(b, t) - Vector((0, 0, sag * 4 * t * (1 - t)))
         p.box((0.6, 0.06, 0.8), (q.x, q.y, q.z - 0.42), "canvas_dark", rot=(0, 0.0, 0.0), style="soft")
         p.ico(0.35, (0.4, -1.0, 0.07), "canvas", scale=(1.4, 1.0, 0.25), style="round")
-        tuft(p, -2.1, 0.5, 0.4, rng, n=5, h=0.4)
     else:
         for i, (x, y, col) in enumerate(((0.2, -0.5, DUSK_BLUE), (-0.5, 0.6, "canvas"), (1.0, 0.1, "dry_grass"))):
             p.ico(0.45, (x, y, 0.08 + 0.02 * i), col, scale=(1.2, 0.9, 0.25), rot=(0, 0, i * 1.1), style="round")
-        bush(p, 0.2, 1.0, 0.5, rng, n=7)
-        tuft(p, -1.2, -0.7, 0.4, rng, n=6, h=0.5)
     p.ico(0.1, (0.0, -0.9, 0.05), "canvas_stain", scale=(1.6, 0.6, 0.4), style="round")
 
 
@@ -831,10 +809,6 @@ def sandbags(p, v, rng):
         for i in range(3):
             p.ico(0.45, (rng.uniform(-1.4, 1.4), rng.uniform(-1.6, -0.9), 0.12), "sandstone_pale", scale=(1.2, 0.7, 0.3),
                   rot=(0, 0, rng.uniform(0, 3)), style="round")
-        tuft(p, -1.5, -2.0, 0.9, rng, n=9, h=0.6)
-        bush(p, 1.5, -2.2, 0.45, rng, n=6)
-    if v == "b":
-        tuft(p, -2.2, -2.0, 0.5, rng, n=6, h=0.4)
 
 
 @K.kind("rebar_bloom", hero=False, tags=["plant"], variants="abc",

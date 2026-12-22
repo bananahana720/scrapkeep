@@ -1,0 +1,18 @@
+[
+  "res://assets/models/park/lava_wash.glb",
+  "res://assets/models/park/lava_wash_v1.glb",
+  "res://assets/models/park/lava_wash_v2.glb",
+  "res://assets/models/park/lava_wash_v3.glb",
+  "res://assets/models/park/lava_wash_short.glb",
+  "res://assets/models/park/gallery_wash.glb",
+  "res://assets/models/park/gallery_wash_v1.glb",
+  "res://assets/models/park/gallery_wash_v2.glb",
+  "res://assets/models/park/gallery_wash_v3.glb",
+  "res://assets/models/park/drift_wash.glb",
+  "res://assets/models/park/drift_wash_v1.glb",
+  "res://assets/models/park/drift_wash_v2.glb",
+  "res://assets/models/park/drift_wash_v3.glb",
+  "res://assets/park/basalt_rides.gdshader",
+  "res://assets/park/bore_glaze.gdshader",
+  "res://assets/park/basalt_columns.gdshader"
+]
