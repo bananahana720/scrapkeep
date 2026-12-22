@@ -405,7 +405,7 @@ func _step_slag(delta: float) -> void:
 	if _slag_burn >= SLAG_DAMAGE:
 		_slag_burn -= SLAG_DAMAGE
 		_meltdown_sear(_ball())
-		hit_player.emit(SLAG_DAMAGE * ChallengeDials.stage_mult("warden.slag_damage", stage), Vector3.ZERO)
+		hit_player.emit(SLAG_DAMAGE, Vector3.ZERO)
 
 
 func _meltdown_sear(ball: Vector3) -> void:
@@ -488,7 +488,7 @@ func _step_splash(delta: float, inside: bool) -> void:
 		if _splash_ring.contains(ball) and not _ball_cruising():
 			_meltdown_sear(ball)
 			var mult := MELTDOWN_OVERHEAT_MULT if _splash_overheat else 1.0
-			hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult, Vector3.ZERO)
+			deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult)
 		_cancel_splash(false)
 		return
 	_splash_ring = null
@@ -835,16 +835,23 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		return
 	_pulse_clock += delta
 	var first_tilt_due := mount_driver != null and family == Roster.MIND and pulses == 0 and family_opens > 0
-	if (first_tilt_due or _pulse_clock + 0.000001 >= cycle_now() - pulse_telegraph(stage)) and _charge_allowed():
+	if (first_tilt_due or _pulse_clock + 0.000001 >= pulse_rest()) and _charge_allowed():
 		_charging = true
 		_charge_time = 0.0
 		_charge_len = pulse_telegraph(stage)
 		_flaring = lined_hardpoint()
 		_flare_picked = _flaring >= 0
-		_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
+		if spec.get("strike_relay", false):
+			_charge_len = mount_driver.MARK_S
+			_commit_ring(Threat.Type.INSTANT, mount_driver.aim(self), mount_driver.MARK_M, 3.0, Palette.HAZARD)
+			var crossing: Vector3 = mount_driver.crossing(self)
+			if crossing.is_finite():
+				_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, crossing, mount_driver.MARK_M, 3.0)
+		else:
+			_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
+			_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
+			_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		_facts_manage(telegraph())
-		_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
-		_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		if family == Roster.REACTOR and fleet != null:
 			fleet.events().vent_charging.emit(global_position, _charge_len)
 		_hook("on_charge", [self, _charge_len])
@@ -933,6 +940,14 @@ func chunks_lost() -> int:
 	return _lost_peak
 
 
+func pulse_rest() -> float:
+	# The first hop teaches a single strike. After the first delivery
+	# the five seconds on a post hold two separate, fully warned strikes.
+	if spec.get("strike_relay", false) and chunks_left() < BossPosture.CHUNKS:
+		return REST_FLOOR
+	return cycle_now() - pulse_telegraph(stage)
+
+
 func cycle_now() -> float:
 	var base := pulse_cycle(stage)
 	var rest := REST_FLOOR
@@ -950,14 +965,18 @@ static func pulse_telegraph(at_stage := 0) -> float:
 func _pulse() -> void:
 	var ball := _ball()
 	var ring := telegraph()
-	last_pulse_lifted = ring != null and ring.contains(ball)
-	if last_pulse_lifted:
+	var lightning: bool = spec.get("strike_relay", false)
+	last_pulse_lifted = not lightning and ring != null and ring.contains(ball)
+	if lightning and is_instance_valid(ring):
+		_strike_frames = STRIKE_FRAMES
+		mount_driver.strike_ground(self, ring, ChallengeDials.stage_mult("warden.pulse_damage", stage), _core_ring)
+	elif last_pulse_lifted:
 		target.crowd_control("warden_pulse", Vector3.UP * PULSE_LIFT / get_physics_process_delta_time())
 	if is_instance_valid(_core_ring) and not _dead:
 		_strike_frames = STRIKE_FRAMES
-	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
+	if not lightning and is_instance_valid(_core_ring) and _core_ring.contains(ball):
 		_meltdown_sear(ball)
-		hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage), Vector3.ZERO)
+		deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage))
 	if _flaring >= 0:
 		_shrug_left = shrug_delay
 		if shrug_delay <= 0.0:
@@ -1227,7 +1246,36 @@ func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
 
-func _apply_posture(result: Dictionary) -> void:
+func strike_expired() -> void:
+	if spec.get("strike_relay", false) and not _dead:
+		deal_big_hit(Vector3.UP * 4.0, ChallengeDials.stage_mult("warden.pulse_damage", stage))
+
+
+# Use the normal stagger, chunk and death hooks. In flight the charge stays
+# on the hand until it has finished falling.
+func receive_strike() -> bool:
+	if not spec.get("strike_relay", false) or staggered() or chunks_left() == 0:
+		return false
+	_apply_posture({"gain": BossPosture.FULL}, true)
+	if not staggered():
+		return false
+	if mount_driver.phase != "knocked":
+		finish_strike()
+	return true
+
+
+func finish_strike() -> void:
+	if not spec.get("strike_relay", false) or not staggered():
+		return
+	var amount := hp - max_hp * (chunks_left() - 1) / BossPosture.CHUNKS
+	_apply_posture({"shatter": true, "take": 1, "dealt": amount}, true)
+	take_damage(amount)
+
+
+func _apply_posture(result: Dictionary, strike := false) -> void:
+	if not strike and spec.get("strike_relay", false):
+		# A ram can scratch the shell. Only the machine opens it.
+		result = {"glance": true, "gain": clampf(BossPosture.HOLD_CAP - posture(), 0.0, minf(2.0, result.get("gain", 0.0)))}
 	if spec.get("weak_judge_all", false) and _judged == 0 and not _posture.staggered:
 		var weak_judge = spec.get("weak_judge")
 		if weak_judge is Callable and weak_judge.is_valid():

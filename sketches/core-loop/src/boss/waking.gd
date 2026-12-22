@@ -432,7 +432,7 @@ func _step_attacks(delta: float) -> void:
 				if state.grounded and not carving and not attack["landed"]:
 					attack["landed"] = true
 					landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
-					ctx.run.damage(ChallengeDials.damage("waking", float(WakingAttacks.DAMAGE[attack["family"]]), phase), "waking_%s" % attack["family"])
+					ctx.run.big_hit("waking_%s" % attack["family"], ChallengeDials.damage("waking", 1.0, phase))
 				elif carving:
 					_bank_ride(attack["family"], ball)
 			if h.is_live() and attack["family"] == "bore" and h.attack_id.begins_with("waking_bore_0"):

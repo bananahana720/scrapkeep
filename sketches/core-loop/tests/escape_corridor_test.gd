@@ -42,11 +42,9 @@ func _fresh_stage() -> void:
 	_game.ctx.spawner._on_stage_entered(_game.run.stage, false)
 
 
-# The hit door at identity: the dam (stage 1) ships mob hits at x2 (ChallengeDials MOBS_DAMAGE_W1).
-func _hit(amount: float) -> void:
-	ChallengeDials.set_overrides({"mobs.damage_by_stage": ChallengeDials.ONES6})
-	_game.ctx.spawner._on_player_hit(amount, Vector3(0.0, 0.0, 0.2), "test")
-	ChallengeDials.reset()
+# One ordinary hit through combat's door, which sizes it by the damage rule.
+func _hit() -> void:
+	_game.ctx.spawner._on_player_hit(1.0, Vector3(0.0, 0.0, 0.2), "test")
 
 
 func _run() -> void:
@@ -82,7 +80,7 @@ func _run() -> void:
 	_t.eq("vent ready before the hit", combat.escape_phase(), "ready")
 	_t.eq("body lamp ready", body.escape_cue(), "ready")
 	var before: Vector3 = _game.player.planar_velocity()
-	_hit(10.0)
+	_hit()
 	_t.near("hit leaves 0.2 hull", run.hp / run.max_hp, 0.2, 0.01)
 	_t.eq("vent acts on the hit", _acts, [["escape_vent", "shove"]])
 	_t.eq("one window", _windows, 1)
@@ -98,7 +96,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_t.eq("body flares", body.escape_cue(), "flare")
-	_hit(10.0)
+	_hit()
 	_t.eq("second low hit acts nothing", _acts.size(), 1)
 	_t.eq("window does not re-open", _windows, 1)
 	_t.check("no revive and hull kept", run.hp > 0.0 and run.hp <= 11.0, "hp %.1f" % run.hp)
@@ -130,7 +128,7 @@ func _run() -> void:
 	run.hp = 30.0
 	_game.player.set_velocity_now(Vector3(6.0, 0.0, 0.0))
 	await _ticks(2)
-	_hit(10.0)
+	_hit()
 	_t.eq("rail acts on the hit", _acts.size(), 2)
 	_t.eq("rail act style", _acts.back(), ["escape_rail", "lane"])
 	_t.eq("two windows over two stages", _windows, 2)
@@ -141,13 +139,13 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_t.eq("body flicks", body.escape_cue(), "flick")
-	_hit(5.0)
+	_hit()
 	_t.eq("rail does not re-open", [_acts.size(), _windows], [2, 2])
 
 	# GP4-2: a lethal hit opens nothing and revives nothing.
 	_fresh_stage()
 	run.hp = 5.0
-	_hit(10.0)
+	_hit()
 	_t.eq("lethal hit acts nothing", [_acts.size(), _windows], [2, 2])
 	_t.check("dead stays dead", run.hp == 0.0 and not run.alive(), "hp %.1f" % run.hp)
 	_t.check("charge untouched by the death", run.companion["escape_spent"] == false, "doc %s" % [run.companion])

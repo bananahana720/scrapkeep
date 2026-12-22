@@ -119,6 +119,8 @@
   "warden": {
    "family": "mind",
    "mounting": "spires",
+   "strike_relay": true,
+   "guard_line": "Carry the bolt to its post",
    "harpoon_anchor": true,
    "anchor": [
     0,

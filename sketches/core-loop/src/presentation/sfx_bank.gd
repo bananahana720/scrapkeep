@@ -52,13 +52,14 @@ const STINGER_BEATS := {
 	"stinger_world_up5": 2,
 }
 
+const REV_SECONDS := 1.3
 const WORLD_STINGER := "stinger_world"
 const WORLD_STEPS := [0, -5, 5]
 
 const VOICE_LIMIT := MixRows.VOICE_LIMIT
 const MIN_GAP_MS := MixRows.MIN_GAP_MS
 const DANGER_SOUNDS := ["hurt", "enemy_arrive", "boss_telegraph", "ratchet_cue", "klaxon", "threat_up", "death",
-	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
+	"threat_tick", "threat_whoosh", "threat_whistle", "threat_hum", "threat_tear", "stop_rev", "hold_pit", "hold_bola", "hold_tether", "hold_net", "heat_kettle",
 	"warn_burrow", "warn_bore", "warn_lure", "warn_cut", "warn_winch", "warn_dive", "warn_tether", "warn_flap", "warn_reel",
 	"jolt_layer_tell", "flank_call", "boil_rumble", "reactor_tick",
 	"prop_crew_strain", "cave_in_rumble", "arena_wave_whistle",
@@ -119,7 +120,7 @@ const TRIM_DB := {
 	"womp": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
 	"vault_rise": -6.0, "vault_drop": -2.0, "synergy_hit": -10.0,
 	"slow_dip": -9.0, "slow_rise": -9.0,
-	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -7.0, "threat_tear": -7.0,
+	"threat_tick": -7.0, "threat_whoosh": -6.0, "threat_whistle": -8.0, "threat_hum": -7.0, "threat_tear": -7.0, "stop_rev": -5.0,
 	"warn_burrow": -7.0, "warn_bore": -7.0, "warn_lure": -7.0,
 	"warn_cut": -7.0, "warn_winch": -7.0, "warn_dive": -7.0,
 	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0,
@@ -1300,6 +1301,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _threat_hum()
 		"threat_tear":
 			return _threat_tear()
+		"stop_rev":
+			return _stop_rev()
 		"warn_burrow":
 			return _warn_burrow()
 		"warn_bore":
@@ -2290,6 +2293,24 @@ static func _threat_hum() -> PackedFloat32Array:
 
 static func _threat_tear() -> PackedFloat32Array:
 	return _mix([[_noise(0.18, 1800.0, 5200.0, 10.0), 0, 0.9], [_tone(0.18, _hz(56), _hz(51), "saw", 12.0), 0, 0.6]], true)
+
+
+# An engine winding up: uneven firing strokes and exhaust noise that climb in
+# rate and loudness. It has no held note to clash with the music.
+static func _stop_rev() -> PackedFloat32Array:
+	var n := Synth.seconds(REV_SECONDS)
+	var buf := Synth.buffer(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4177
+	var stroke := 0.0
+	var low := 0.0
+	for i in n:
+		var climb := float(i) / n
+		stroke = fposmod(stroke + lerpf(26.0, 92.0, climb * climb) * Synth.INV_RATE, 1.0)
+		low += (rng.randf_range(-1.0, 1.0) - low) * lerpf(0.08, 0.3, climb)
+		var bang := exp(-stroke * 7.0)
+		buf[i] = (bang * (0.55 * sin(TAU * stroke * 3.0) + 1.4 * low) + 0.25 * (stroke * 2.0 - 1.0)) * lerpf(0.35, 1.0, climb)
+	return _mix([[buf, 0, 1.0]], true)
 
 
 static func _warn_burrow() -> PackedFloat32Array:

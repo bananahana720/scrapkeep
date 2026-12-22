@@ -1,5 +1,6 @@
 extends Node3D
 
+const Relay := preload("res://src/world/events/perch_relay.gd")
 const Strike := preload("res://src/world/events/carried_strike.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -18,6 +19,7 @@ const RAM_SPEED := 10.0
 
 var _standing := {}
 var _falling: Array[Dictionary] = []
+var relay: Relay
 var carry: Strike
 var arcs: Array[Vector3] = []
 var _arc_left := 0.0
@@ -45,6 +47,7 @@ func setup(world, needles: Array, jars := []) -> void:
 	if _machines != null:
 		_machines.bind_strike(carry)
 	var events = world.ctx.events
+	events.warden_engaged.connect(_engage)
 	events.enemy_struck.connect(_contact)
 	events.player_died.connect(release)
 	events.boss_arena_entered.connect(release)
@@ -79,7 +82,30 @@ func _add_jar(pieces, at: Vector3) -> void:
 	pieces.add_piece(row)
 
 
+func _engage(stage: int) -> void:
+	var hand = _world.ctx.flow.warden
+	if not is_physics_processing() or not is_instance_valid(hand) or not hand.spec.get("strike_relay", false):
+		return
+	relay = Relay.new()
+	add_child(relay)
+	relay.bolt.connect(_relay_bolt)
+	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
+	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
+	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
+	if _world.warden_chunk_loose():
+		hand.receive_strike()
+
+
+func _relay_bolt(from: Vector3, to: Vector3) -> void:
+	_arc(from, to)
+	_crack(to)
+
+
 func release() -> void:
+	if relay != null:
+		relay.restore()
+		relay.queue_free()
+		relay = null
 	carry.reset()
 	_pops.clear()
 	arcs.clear()
@@ -110,6 +136,13 @@ func _physics_process(delta: float) -> void:
 		for at in batch:
 			_burst(at)
 	_lower_rails(delta, ball)
+	if relay != null:
+		if carry.tick_fuse(delta):
+			_miss(ctx, ball)
+		else:
+			relay.step(delta, ball)
+			_sound(ball)
+		return
 	var rod := carry.needle()
 	var live := carry.live()
 	var held := carry.seconds_left() > 0.0
@@ -176,6 +209,9 @@ func _miss(ctx, ball: Vector3) -> void:
 	_arc(ball, ball + Vector3.UP * POP_M)
 	_crack(ball)
 	_sound(ball)
+	if relay != null and relay.active:
+		relay.expire()
+		return
 	var body: RigidBody3D = ctx.player.body()
 	body.apply_central_impulse(Vector3.UP * body.mass * sqrt(2.0 * ctx.tuning.f("gravity") * POP_M))
 	ctx.run.damage(ctx.run.max_hp * MISS_SHARE, "lightning")
@@ -185,6 +221,9 @@ func _miss(ctx, ball: Vector3) -> void:
 # A second shape on the same machine cannot take a second bite.
 func _contact(enemy: Node3D, kind: String, _force: float) -> void:
 	if kind not in ["ram", "stomp", "slam"] or _contacts.has(enemy.get_instance_id()):
+		return
+	if relay != null and enemy == _world.ctx.flow.warden:
+		relay.touch_hand(_world.ctx.player.shown_position())
 		return
 	if enemy.get("kind") == "warden":
 		if carry.spend():

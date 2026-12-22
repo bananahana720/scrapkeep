@@ -1,0 +1,298 @@
+extends Node3D
+
+signal bolt(from: Vector3, to: Vector3)
+signal fracture(at: Vector3)
+
+const Rig := preload("res://src/world/events/perch_rig.gd")
+const Mind := preload("res://src/combat/warden_mind.gd")
+const FOOT := Mind.FOOT_M
+const GAP := Mind.GAP_M
+const FALL_S := 0.68
+const STONE_SCALE := 0.16
+const HELP_S := 20.0
+const SOURCE := Color("80faff")
+const SINK := Color("fff3a6")
+const COLD := Color("637485")
+
+var active := false
+var source := Vector3.INF
+var destination := Vector3.INF
+var _feet: Array[Vector3] = []
+var _rings: Array[MeshInstance3D] = []
+var _arrows: Array[Node3D] = []
+var _center := Vector3.ZERO
+var _idle := 0.0
+var _split := false
+var _crashing := false
+var _hand
+var _carry
+var _rows
+var _terrain
+var _rig: Rig
+var _landmark_scale := Vector3.ONE
+var _hidden: Array[Node3D] = []
+var _fall := 0.0
+var _standing: Array[Transform3D] = []
+var _road: Array[Transform3D] = []
+var _shapes: Array[CollisionShape3D] = []
+var _halves: Array[StaticBody3D] = []
+
+
+func start(hand, carry, terrain, rows) -> void:
+	_hand = hand
+	_carry = carry
+	_terrain = terrain
+	_rows = rows
+	# The intact spire remains full height on the climb. Once engaged,
+	# its 50 m base retracts to 8 m, clear of all three chord routes.
+	if is_instance_valid(_rows) and is_instance_valid(_rows.landmark):
+		_landmark_scale = _rows.landmark.scale
+		_rows.landmark.scale = _landmark_scale * STONE_SCALE
+	var mind = hand.mount_driver
+	for offset: Vector3 in mind.perch_offsets:
+		var at: Vector3 = hand.home + offset
+		at.y = terrain.height(at.x, at.z)
+		_feet.append(at)
+		_rings.append(_ring(at))
+		_arrows.append(_arrow(at))
+	var mark: Vector2 = terrain.map().beacon
+	_center = Vector3(mark.x, terrain.height(mark.x, mark.y), mark.y)
+	mind.start_relay(hand, _center)
+	_rig = Rig.new()
+	add_child(_rig)
+	_rig.setup(_feet, hand.home)
+	mind.took_off.connect(_hop)
+	mind.lightning_at.connect(_aimed)
+	_carry.mark_perch(Vector3.INF)
+	active = true
+
+
+func _aimed(at: Vector3) -> void:
+	if active:
+		bolt.emit(_hand.global_position, at)
+
+
+func _hop(previous: int, next: int) -> void:
+	if not active:
+		return
+	var mind = _hand.mount_driver
+	_rig.light_post(next)
+	_rig.jump(_hand.home + mind.perch_offsets[previous], _hand.home + mind.perch_offsets[next], mind.ARC_RISE)
+	destination = _feet[next]
+	source = _center if _split else _feet[previous]
+	_carry.mark_perch(source)
+	_flash()
+	_show_feet()
+
+
+func _flash() -> void:
+	if _split:
+		bolt.emit(_center + Vector3(-GAP, 2, 0), _center + Vector3(GAP, 2, 0))
+	else:
+		bolt.emit(source + Vector3.UP * 70.0, source)
+
+
+func _show_feet() -> void:
+	for i in _feet.size():
+		var receiving := not _crashing and _feet[i] == destination
+		var giving: bool = _feet[i] == _carry.needle()
+		_rings[i].material_override.albedo_color = SINK if receiving else (SOURCE if giving else COLD)
+		_arrows[i].visible = receiving
+
+
+func expire() -> void:
+	if active and is_instance_valid(_hand):
+		_hand.strike_expired()
+
+
+func step(delta: float, ball: Vector3) -> void:
+	if _fall > 0.0:
+		_lower(delta)
+	if not active or not is_instance_valid(_hand):
+		return
+	_rig.step(delta)
+	if _crashing:
+		if _hand.mount_driver.phase == "down":
+			_crashing = false
+			_hand.finish_strike()
+			_after_hit()
+		return
+	_idle += delta
+	if not destination.is_finite():
+		return
+	if _idle + 0.000001 >= HELP_S:
+		_idle = 0.0
+		_flash()
+		bolt.emit(source + Vector3.UP, destination + Vector3.UP)
+	if _carry.seconds_left() == 0.0:
+		if _carry.live() and _inside(ball, source, GAP if _split else FOOT) and _carry.take():
+			bolt.emit(source + Vector3.UP * 4.0, ball)
+			_show_feet()
+	elif _inside(ball, destination, FOOT):
+		_deliver(ball, destination)
+
+
+func touch_hand(ball: Vector3) -> void:
+	if active and not _crashing and is_instance_valid(_hand) and _carry.seconds_left() > 0.0:
+		_deliver(ball, _hand.global_position)
+
+
+func _deliver(ball: Vector3, at: Vector3) -> void:
+	var top: Vector3 = _hand.global_position
+	if not _hand.receive_strike():
+		return
+	_carry.spend()
+	bolt.emit(ball, at)
+	if at != top:
+		bolt.emit(at, top)
+	_crashing = is_instance_valid(_hand) and _hand.mount_driver.phase == "knocked"
+	if _crashing:
+		_show_feet()
+	else:
+		_after_hit()
+
+
+static func _inside(ball: Vector3, foot: Vector3, radius: float) -> bool:
+	var d := ball - foot
+	return d.y >= -2.0 and d.y <= 7.0 and d.x * d.x + d.z * d.z <= radius * radius
+
+
+func _after_hit() -> void:
+	_idle = 0.0
+	source = Vector3.INF
+	destination = Vector3.INF
+	_show_feet()
+	if not active or not is_instance_valid(_hand):
+		return
+	if _hand.chunks_left() == 2:
+		_open_gap()
+	elif _hand.chunks_left() == 1:
+		for i in _halves.size():
+			var side := -1 if i == 0 else 1
+			_halves[i].rotation.z = -side * 0.30
+			_halves[i].position.x += side * 6.0
+
+
+func target() -> Vector3:
+	if not active or _crashing:
+		return Vector3.INF
+	# A crew can take the charge between hops. The old pickup is then dark.
+	return destination if _carry.seconds_left() > 0.0 else _carry.needle()
+
+
+func _ring(at: Vector3) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var hoop := TorusMesh.new()
+	hoop.outer_radius = FOOT
+	hoop.inner_radius = FOOT - 1.2
+	ring.mesh = hoop
+	ring.material_override = Rig.paint(COLD)
+	add_child(ring)
+	ring.global_position = at + Vector3.UP * 0.55
+	return ring
+
+
+func _arrow(at: Vector3) -> Node3D:
+	var marker := Node3D.new()
+	add_child(marker)
+	marker.global_position = at
+	marker.visible = false
+	Rig.arrows(marker, SINK)
+	return marker
+
+
+func _retire(piece: Node3D) -> void:
+	_hidden.append(piece)
+	piece.hide()
+	for shape: CollisionShape3D in piece.find_children("*", "CollisionShape3D", true, false):
+		if not shape.disabled:
+			_shapes.append(shape)
+			shape.set_deferred("disabled", true)
+
+
+func _open_gap() -> void:
+	_split = true
+	fracture.emit(_center)
+	if is_instance_valid(_rows) and is_instance_valid(_rows.landmark):
+		_retire(_rows.landmark)
+	for side in [-1, 1]:
+		var half := _block(Vector3(8, 40, 15), _center + Vector3(side * (GAP + 4.0), 19, 0))
+		Rig.dress(half, side)
+		_halves.append(half)
+	_flash()
+
+
+func _block(size: Vector3, at: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collider.shape = shape
+	body.add_child(collider)
+	add_child(body)
+	body.global_position = at
+	return body
+
+
+func won() -> void:
+	if not active:
+		return
+	active = false
+	_carry.spend()
+	_carry.mark_perch(Vector3.INF)
+	for ring in _rings:
+		ring.hide()
+	for marker in _arrows:
+		marker.hide()
+	_rig.hide()
+	if _halves.is_empty() or not is_instance_valid(_hand):
+		return
+	# The death signal fires in the delivery tick, or on impact after
+	# a knockdown. Read the live approach in both cases.
+	var ball: Vector3 = _hand.target.shown_position()
+	var forward: Vector3 = _hand.target.planar_velocity().normalized()
+	if forward.is_zero_approx():
+		forward = Vector3(destination.x - _center.x, 0, destination.z - _center.z).normalized()
+	if is_instance_valid(_rows):
+		for post in _rows.get_children():
+			if post.has_meta("park_recipe") and post.global_position.distance_to(destination) < 2.0:
+				_retire(post)
+	# The uphill running face is local -Z. Bury its leading edge by
+	# 35 cm so a sphere coming off level ground cannot hit a step.
+	var toe := ball + forward * 23.0
+	toe.y = _terrain.height(toe.x, toe.z) - 0.35
+	var axes := Basis.looking_at(-forward, Vector3.UP) * Basis(Vector3.RIGHT, 1.29)
+	var mid := toe - axes * Vector3(0, -20, -7.5)
+	for i in _halves.size():
+		var half := _halves[i]
+		half.collision_layer = 0
+		_standing.append(half.global_transform)
+		_road.append(Transform3D(axes, mid + axes.x * (-4.0 if i == 0 else 4.0)))
+	_fall = FALL_S
+
+
+func _lower(delta: float) -> void:
+	_fall = maxf(0.0, _fall - delta)
+	var fraction := 1.0 - _fall / FALL_S
+	for i in _halves.size():
+		var half := _halves[i]
+		half.global_transform = _standing[i].interpolate_with(_road[i], fraction * fraction)
+		if _fall == 0.0:
+			half.collision_layer = 1
+	if _fall == 0.0:
+		fracture.emit(_road[0].origin)
+
+
+func restore() -> void:
+	active = false
+	_fall = 0.0
+	if is_instance_valid(_rows) and is_instance_valid(_rows.landmark):
+		_rows.landmark.scale = _landmark_scale
+	for piece in _hidden:
+		if is_instance_valid(piece):
+			piece.show()
+	for shape in _shapes:
+		if is_instance_valid(shape):
+			shape.set_deferred("disabled", false)
+	for half in _halves:
+		half.collision_layer = 0

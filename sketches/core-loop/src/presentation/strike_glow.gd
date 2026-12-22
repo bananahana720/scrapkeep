@@ -8,12 +8,22 @@ const STEPS := 6
 const PATHS := 3
 var _links: Array[MeshInstance3D] = []
 var _pool: OmniLight3D
+var _carrier := Node3D.new()
+var _uplight: OmniLight3D
 var _ctx
 
 
-func setup(ctx, lamp: OmniLight3D) -> void:
+func setup(ctx, lamp: OmniLight3D, uplight: OmniLight3D) -> void:
 	_ctx = ctx
 	_pool = lamp
+	add_child(_carrier)
+	_uplight = uplight
+	_uplight.light_color = Color("75e6ff")
+	_uplight.light_energy = 7.0
+	_uplight.omni_range = 23.0
+	_uplight.omni_attenuation = 0.55
+	_uplight.visible = false
+	add_child(_uplight)
 	# Keep the same unshaded material and mesh on every link from stage load.
 	var mesh := BoxMesh.new()
 	mesh.material = Palette.unshaded(Color("9af7ff"))
@@ -21,24 +31,28 @@ func setup(ctx, lamp: OmniLight3D) -> void:
 		var link := MeshInstance3D.new()
 		link.mesh = mesh
 		link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(link)
+		_carrier.add_child(link)
 		_links.append(link)
 	_pool.light_color = Color("55dfff")
 	_pool.omni_range = 3.2
 	_pool.omni_attenuation = 0.65
 	_pool.shadow_enabled = false
-	add_child(_pool)
-	visible = false
+	_carrier.add_child(_pool)
+	_carrier.visible = false
 
 
 func _process(_delta: float) -> void:
 	var field = _ctx.root.world.strike_field() if _ctx.flow.in_stage() else null
 	var left: float = field.carry.seconds_left() if field != null else 0.0
-	visible = left > 0.0
-	if not visible:
+	var hand = _ctx.flow.warden if field != null and field.relay != null and field.relay.active else null
+	_uplight.visible = is_instance_valid(hand)
+	if _uplight.visible:
+		_uplight.global_position = hand.global_position - Vector3.UP * 4.5
+	_carrier.visible = left > 0.0
+	if not _carrier.visible:
 		return
 	var ball: Vector3 = _ctx.player.shown_position()
-	global_position = ball
+	_carrier.global_position = ball
 	var hot := 1.0 - smoothstep(0.0, 2.0, left)
 	_pool.position.y = -0.4
 	_pool.light_energy = FlashGuard.spike(1.2, 2.8 + hot)
