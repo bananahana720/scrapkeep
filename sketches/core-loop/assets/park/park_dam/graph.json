@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "e171de744349fef6d265053b78ef4e21e2760ba0a87b244226f41d48acdbbae9",
+  "bake_sha256": "ef25a03ffcfe337e794b1ffee3d0cd4873984e1e09cccd215eb6140b434439cd",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,10 +9,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1127747,
+  "bytes": 1128183,
   "edges": 307163,
   "files": {
-    "deposits.bin": "3a584091370cc0753093dfd3ffce8f254695c8ce28d8087c56cfa0877af7cb94"
+    "deposits.bin": "e804ded9f1ec2b83de3b2cfa0f5c487a92f1432befcedd5b9ac17172af82edc5"
   },
   "first_failed": "",
   "flags": {
@@ -20,18 +20,18 @@
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4028,
+    "sight_ok": 4027,
     "under": 0
   },
   "full_visit_m": 1783,
   "full_visit_ratio": "1.627",
-  "graph_sha256": "309fc1d45dd31d8885c7dc32f007cd64770f287e95383818a39fcf00fcf64e09",
+  "graph_sha256": "6d02f93daa66e8846ea80b427ea6c612728d4a9533dd61f866675d3547ddc6d5",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2423,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "6c8609f09a83713553881e2aedd0b3423bd190d27138a5f36cbd0496d0ff8c1f",
+  "park_sha256": "135ba3728fb766240c1d0a084db7428b9cc351d547afffb8ab6611a7c89d04b0",
   "pockets": [
     {
       "clear_ring": [],
@@ -264,14 +264,6 @@
         "viable": false
       },
       {
-        "cost": 1103.4,
-        "d_landmark": 195.7,
-        "name": "service_ledge",
-        "on_route": false,
-        "rank": 2,
-        "viable": true
-      },
-      {
         "cost": 1045.7,
         "d_landmark": 24.1,
         "name": "gate_row_apron",
@@ -284,7 +276,7 @@
         "d_landmark": 160.6,
         "name": "east_abutment",
         "on_route": false,
-        "rank": 3,
+        "rank": 2,
         "viable": true
       },
       {
@@ -308,7 +300,7 @@
         "d_landmark": 416.7,
         "name": "the_eye",
         "on_route": false,
-        "rank": 4,
+        "rank": 3,
         "viable": true
       },
       {
@@ -316,7 +308,7 @@
         "d_landmark": 448.1,
         "name": "headrace_bank_west.2",
         "on_route": false,
-        "rank": 5,
+        "rank": 4,
         "viable": true
       },
       {
@@ -336,9 +328,9 @@
         "viable": true
       }
     ],
-    "count": 122,
+    "count": 123,
     "crossings": {
-      "drop": 81,
+      "drop": 86,
       "ride": 9,
       "walk": 208
     },
