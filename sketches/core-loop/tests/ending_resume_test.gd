@@ -64,6 +64,16 @@ func _run() -> void:
 	var in_beat: bool = _game.flow.state_name() == "victory"
 	var marked: bool = RunStore.new(PATH).load().has("boss_won")
 	_game.free()
+	var saved := {}
+	for name in DirAccess.get_files_at(DIR):
+		saved[name] = FileAccess.get_file_as_bytes(DIR + name)
+	await _quick_continue_counts_the_win()
+	for name in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR + name)
+	for name in saved:
+		var file := FileAccess.open(DIR + name, FileAccess.WRITE)
+		file.store_buffer(saved[name])
+		file.close()
 
 	_game = _boot()
 	await _frames(2)
@@ -89,6 +99,17 @@ func _run() -> void:
 	_game.free()
 	_cleared_props_stay_cleared()
 	quit(_t.verdict())
+
+
+# A Continue pressed while the park loads runs before the first physics tick.
+func _quick_continue_counts_the_win() -> void:
+	_game = _boot()
+	_game.request_play("resume")
+	await _frames(2)
+	_t.check("a quick Continue into the ending still counts the won run",
+		_game.flow.state_name() == "victory" and _game.ctx.profile.earned("first_win"),
+		"flow %s, run won %s" % [_game.flow.state_name(), _game.ctx.profile.earned("first_win")])
+	_game.free()
 
 
 # On a Continue the park under the ending is cleared while its props still wait for the ground.
