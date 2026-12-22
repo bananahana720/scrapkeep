@@ -334,6 +334,8 @@ static func make_render(parent: Node, label: String, id := "", ahead := "") -> N
 	node.visible = false
 	var material: Object = ClassDB.instantiate("Terrain3DMaterial")
 	material.auto_shader = true
+	# No endless flat plane past the last region. Real land stands there (far_land.gd).
+	material.world_background = 0
 	# Terrain3D rewrites its live shader even for a disabled override.
 	# Attach the next floor's shader before the slot has any pipelines.
 	if not ahead.is_empty() and not _generated_shader_code.is_empty():
