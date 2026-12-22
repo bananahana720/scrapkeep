@@ -1,11 +1,13 @@
 extends RefCounted
 
+const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
+const River := preload("res://src/presentation/brindle_river.gd")
 const BowlLighting := preload("res://src/presentation/arena_bowl_lighting.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -180,10 +182,18 @@ static func build(arena: Node3D) -> Node3D:
 	phase_rim.build(_rim_mesh_cache)
 	arena.add_child(dressing)
 	builder._surfaces(arena)
+	River.new().build(arena)
 	return dressing
 
 
 static func bind_yard(arena: Node3D) -> BowlLighting:
+	# The decorative riser has no collider. Seat its lip below the
+	# ball centre, keeping the full width of the outlet and flange.
+	for post: MeshInstance3D in arena.find_children("VentNozzle_*", "MeshInstance3D", false, false):
+		var bounds := post.get_aabb()
+		post.scale.y = 0.8 / bounds.size.y
+		post.global_position.y = arena.ground(post.global_position) - bounds.position.y * post.scale.y
+		ClearViewProps.mark(post)
 	var events = arena.get_parent().get("events") if arena.get_parent() != null else null
 	var yard = arena.get_node_or_null("ArenaBowlDress/FleetYard")
 	if yard != null:
@@ -372,7 +382,9 @@ func _surfaces(arena: Node3D) -> void:
 	for view: MeshInstance3D in arena.get_children().filter(func(n): return n is MeshInstance3D):
 		match view.get_meta("bowl_surface", ""):
 			"Floor": view.material_override = floor_mat
-			"Bank": view.material_override = bank_mat
+			"Bank":
+				view.material_override = bank_mat
+				River.line_bank(view)
 			"RimWall":
 				view.material_override = wall_mat
 				var ribs := IndustrialKit.new()
@@ -383,6 +395,7 @@ func _surfaces(arena: Node3D) -> void:
 				ribs.mount(view, "RimButtresses", "sluice")
 			"Ramp":
 				view.material_override = ramp_mat
+				view.set_meta("ramp_index", ramps.size())
 				ramps.append(view.transform * (view.get_meta(rules.WEDGE_FRAME) as Transform3D))
 			"Kicker":
 				view.material_override = ramp_mat

@@ -28,7 +28,7 @@ const INTRO_SECONDS := 3.0
 const HULL_PLATING := 110.0
 const CLASH_PUNCH := 150.0
 const CLASH_STUN := 2.0
-const WALL_STUN := 3.0
+const WALL_STUN := 1.65
 const CAP_MULT := 1.5
 const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const CAP_KINDS := ["stomp", "slam"]
@@ -78,7 +78,7 @@ const DRONE_CLEAR := 8.0
 const DRONE_WAIT := 3.0
 
 const CHARGE_WARN := 1.4
-const CHARGE_SPEED := 24.0
+const CHARGE_SPEED := 30.0
 const CHARGE_OVERSHOOT := 10.0
 const CHARGE_RECOVER := 1.0
 const CHARGE_REST := 1.0

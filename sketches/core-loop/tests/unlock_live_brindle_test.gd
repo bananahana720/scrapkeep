@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 # stages are walked the way alpha_flow_run_test walks them (each Warden slammed through the
 # real spawner, a gate rolled through, the launch landing on the next stage, then the
 # arena), and Brindle falls by the real damage path: guns stagger the hull through
-# combat.strike, a smash in the opening takes a chunk, boss.gd's own jump_to_phase(4) dev
+# combat.strike, a smash in the opening scratches armour, boss.gd's own jump_to_phase(4) dev
 # hook starts the eject, the scooter lands on its own flight, and a ram on it through
 # combat.strike is the catch (boss.gd _on_enemy_struck -> _defeat). The test never emits a
 # bus signal. The bus is recorded during the kill: enemy_killed("brindle") must come before
@@ -163,7 +163,7 @@ func _fight_brindle() -> void:
 	game.player.smash_landing = hull
 	combat.strike(hull, "ram", 150.0)
 	game.player.smash_landing = null
-	_t.check("guns stagger the hull and a smash takes a chunk", boss.chunks_left() == chunks_before - 1,
+	_t.check("a smash in the opening cannot skip a load", boss.chunk_cracked() and boss.chunks_left() == chunks_before,
 		"%d shots, chunks %d -> %d" % [shots, chunks_before, boss.chunks_left()])
 	boss.jump_to_phase(4)
 	var frames := 0

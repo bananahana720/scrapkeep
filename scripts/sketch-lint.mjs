@@ -304,6 +304,11 @@ export const LIGHT_OWNERS = {
     sites: 1,
     owner: "the camp hub's root under the game node, session-lived and hidden outside the walk",
   },
+  "src/presentation/arena_bowl_lighting.gd": {
+    sites: 1,
+    owner:
+      "BrindlePour and BrindleThroat under ctx.root, session-lived and darkened on closure or exit",
+  },
   "src/presentation/arena_waking_dress.gd": {
     sites: 4,
     owner:
