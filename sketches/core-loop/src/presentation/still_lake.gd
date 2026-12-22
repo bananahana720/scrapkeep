@@ -20,6 +20,7 @@ const RING_ROOM := 12
 const WAKE_SECONDS := 4.0
 const SPLASH_MPS := 5.0
 const STRIDE_M := 1.3
+const REST_MPS := 0.4
 const BLOW_AHEAD_M := 14.0
 # Metres a second, metres between crests, seconds to die away, seconds the water shivers behind the front.
 const RING_STEP := Vector4(2.4, 0.75, 1.1, 0.0)
@@ -38,6 +39,7 @@ var _way: Array[Vector4] = []
 var _rings: Array[Dictionary] = []
 var _last := Vector3.INF
 var _wet := false
+var _rested := false
 var _since_step := 0.0
 var _view: SubViewport
 var _eye: Camera3D
@@ -115,13 +117,16 @@ func _follow_ball(delta: float) -> void:
 			_ring(flat, clampf(-moved.y / 26.0, 0.15, 0.6), RING_LANDING)
 		_way.push_front(Vector4(flat.x, flat.y, _clock, 0.0))
 	_wet = wet
-	if wet:
+	# A ball that stands keeps the moment it came to rest, so its bow wave runs on past it.
+	if wet and speed > REST_MPS:
 		var gap := maxf(STRIDE_M, speed * WAKE_SECONDS / (WAY_ROOM - 4))
-		if _way.size() < 2 or Vector2(_way[1].x, _way[1].y).distance_to(flat) >= gap:
+		if _way.size() < 2 or _rested or Vector2(_way[1].x, _way[1].y).distance_to(flat) >= gap:
 			_way.push_front(Vector4(flat.x, flat.y, _clock, speed))
-		_way[0] = Vector4(flat.x, flat.y, _clock, maxf(speed, 0.01))
+		_way[0] = Vector4(flat.x, flat.y, _clock, speed)
+	_rested = speed <= REST_MPS
+	if wet:
 		_since_step += delta
-		if speed > 0.4 and speed < 7.0 and _since_step > 0.5:
+		if speed > REST_MPS and speed < 7.0 and _since_step > 0.5:
 			_since_step = 0.0
 			_ring(flat, 0.1 + 0.01 * speed, RING_STEP)
 	while not _way.is_empty() and (_way.size() > WAY_ROOM or _clock - _way[-1].z > WAKE_SECONDS + 0.5):
