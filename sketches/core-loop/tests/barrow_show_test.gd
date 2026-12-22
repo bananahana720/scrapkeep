@@ -1,0 +1,67 @@
+extends SceneTree
+
+# What the racing wheelbarrow carries (barrow_show.gd): beaten, it throws out four big things that come down ahead of the
+# ball, bounce with a clatter, never sink into the ground, and lie still while the ball can still see them.
+
+const T := preload("res://tests/support/t.gd")
+const BarrowShow := preload("res://src/presentation/barrow_show.gd")
+
+const LEAST_M := 0.8
+
+var _t := T.new("barrow_show_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for hz: int in [60, 90, 120]:
+		for slope: float in [0.0, -0.08]:
+			_throws_its_load(hz, slope)
+	quit(_t.verdict())
+
+
+func _throws_its_load(hz: int, slope: float) -> void:
+	var what := "%d Hz, slope %.2f" % [hz, slope]
+	var ground := func(_x: float, z: float) -> float: return z * slope
+	var show := BarrowShow.new()
+	root.add_child(show)
+	show.setup({"way": [[0.0, 0.0], [0.0, 100.0]], "wide_m": 8.0}, 3, ground)
+	for loose in show.load_out():
+		var size: Vector3 = _bounds(loose)
+		_t.check("%s: %s can be told from 20 m" % [what, loose.name], maxf(size.x, maxf(size.y, size.z)) >= LEAST_M, str(size))
+	var ball := Vector3(0.0, 1.0, -40.0)
+	var clatters := 0
+	var first := INF
+	var ahead := INF
+	var under := INF
+	var still := INF
+	for i in hz * 9:
+		ball.z += 24.0 / hz
+		ball.y = 1.0 + ball.z * slope
+		show.step(1.0 / hz, ball, Vector3.BACK * 24.0)
+		var at := float(i) / hz
+		for thing in show.happened.filter(func(one: Array) -> bool: return one[0] == "clatter"):
+			clatters += 1
+			first = minf(first, at)
+			if clatters <= 4:
+				ahead = minf(ahead, thing[1].z - ball.z)
+		show.happened.clear()
+		if first < INF:
+			for loose in show.load_out():
+				under = minf(under, loose.position.y - float(ground.call(0.0, loose.position.z)))
+		if show.settled():
+			still = minf(still, at)
+	_t.check("%s: each of the four hits the ground twice at least" % what, clatters >= 8 and clatters <= 24, str(clatters))
+	_t.check("%s: none sinks in" % what, under > 0.0, "%.2f m" % under)
+	_t.check("%s: they come down ahead of the ball" % what, ahead > 1.0, "%.1f m" % ahead)
+	_t.check("%s: and lie still soon after" % what, still - first < 2.6 and first < INF, "%.1f s" % (still - first))
+	show.free()
+
+
+func _bounds(thing: Node3D) -> Vector3:
+	var box := AABB()
+	for view: MeshInstance3D in thing.find_children("*", "MeshInstance3D", true, false):
+		box = box.merge(view.transform * view.mesh.get_aabb())
+	return box.size

@@ -6,7 +6,7 @@ extends RefCounted
 # slows or steers the ball, and it keeps off the ball's line.
 
 const BALL_M := 1.0
-const WIDE_M := 0.45
+const WIDE_M := 0.9
 const GRAVITY := 22.0
 
 const SEE_M := 45.0
@@ -14,8 +14,8 @@ const START_MPS := 6.0
 const START_M := Vector2(-16.0, 10.0)
 const FAR_ASIDE_M := 16.0
 # Out to the side of the ball, and how fast it changes over.
-const BESIDE_M := 4.6
-const LEAST_M := 3.4
+const BESIDE_M := 5.2
+const LEAST_M := 3.9
 # This far in front it may cross the line of the ball.
 const CLEAR_M := 7.0
 const ASIDE_MPS := 9.0
@@ -35,7 +35,10 @@ const TEASE_S := 2.6
 
 const WAIT_S := 1.2
 const GIVE_UP_S := 7.0
-const LAP_M := 3.6
+const LAP_M := 4.6
+# Jumps for joy on the way round: how high, and how many.
+const LAP_JUMP_M := 1.4
+const LAP_JUMPS := 3
 const LAP_S := 1.9
 const TIP_S := 0.5
 const FALL_S := 0.45
@@ -119,6 +122,10 @@ static func _rounded(points: Array) -> PackedVector2Array:
 	return line
 
 
+func ground(at: Vector3) -> float:
+	return float(_floor.call(at.x, at.z))
+
+
 func length() -> float:
 	return _marks[-1]
 
@@ -166,7 +173,7 @@ func step(dt: float, ball: Vector3, velocity: Vector3) -> void:
 			_lap(dt)
 		FALLEN:
 			roll = lerpf(roll, _side * PI * 0.5, 1.0 - exp(-dt / FALL_S * 4.0))
-			wheel += _pace * dt * 4.0
+			wheel += _pace * dt * 2.0
 			_pace *= exp(-0.9 * dt)
 		HOME:
 			_run(dt, 9.0, _aside)
@@ -273,6 +280,7 @@ func _lap(dt: float) -> void:
 	var turn := t / LAP_S
 	if turn >= 1.0:
 		_turn_to(FALLEN)
+		pos.y = ground(pos)
 		happened.append(["falls", pos])
 		return
 	_pace = TAU * LAP_M / LAP_S
@@ -280,8 +288,8 @@ func _lap(dt: float) -> void:
 	var on := minf(_carry * dt, _run_out - _out)
 	_out += on
 	pos += Vector3(sin(yaw), 0.0, cos(yaw)) * _pace * dt + _forward(_s) * on
-	pos.y = float(_floor.call(pos.x, pos.z))
-	wheel += _pace * dt * 4.0
+	pos.y = ground(pos) + LAP_JUMP_M * absf(sin(PI * LAP_JUMPS * turn))
+	wheel += _pace * dt * 2.0
 	# Prouder and prouder, until it is too much.
 	roll = sin(t * 15.0) * 0.35 * turn
 	pitch = -0.35 * smoothstep(0.0, 0.3, turn)
@@ -290,7 +298,7 @@ func _lap(dt: float) -> void:
 func _run(dt: float, pace: float, aside: float) -> void:
 	_s = _s + pace * dt if state != HOME else maxf(_s - pace * dt, 0.0)
 	_aside = move_toward(_aside, aside, ASIDE_MPS * dt)
-	wheel += pace * dt * 4.0
+	wheel += pace * dt * 2.0
 	_place()
 
 
