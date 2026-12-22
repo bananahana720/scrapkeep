@@ -138,10 +138,10 @@ func _physics_process(_delta: float) -> bool:
 func _hud_checks() -> void:
 	var layer = _game.hud.damage_numbers
 	_report("hud layer", layer != null and layer.get_parent() == _game.hud and layer.visible_count() == 0, "the HUD mounts one damage-number layer, empty at rest")
-	_game.events.player_hit.emit(7.0, "cutter")
+	_game.run.damage(7.0, "cutter")
 	var taken: Array = layer.shown()
 	_report("hit taken", taken.size() == 1 and taken[0]["color"] == DamageNumbers.effect_colour("kinetic", "monster"),
-		"player_hit shows %d number in the monster/kinetic colour" % taken.size())
+		"a hit on the ball shows %d number in the monster/kinetic colour" % taken.size())
 	var warden = _game.flow.warden
 	var before: int = layer.visible_count()
 	_game.ctx.spawner.strike(warden, "arc", 1.0)
@@ -209,7 +209,7 @@ func _live_colour_checks(layer) -> void:
 	for source in ["cutter", ""]:
 		layer.clear()
 		rec.flash_tint.clear()
-		_game.events.player_hit.emit(7.0, source)
+		_game.run.damage(7.0, source)
 		cases += 1
 		var shown_taken: Array = layer.shown()
 		if shown_taken.size() != 1 or rec.flash_tint.size() != 1 or shown_taken[0]["color"] != rec.flash_tint[0]:
