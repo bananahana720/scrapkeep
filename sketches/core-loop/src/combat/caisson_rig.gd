@@ -292,7 +292,7 @@ func drop(delta: float, warden, brood) -> void:
 			continue
 		if fall.ring.contains(warden.target.shown_position()):
 			var v: Vector3 = warden.target.planar_velocity()
-			warden.deal_big_hit(v.normalized() * 4.0, 1.0)
+			warden.deal_big_hit(v.normalized() * 4.0)
 		if brood != null:
 			for drone in brood.alive():
 				if fall.ring.contains(drone.global_position):

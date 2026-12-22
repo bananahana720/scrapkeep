@@ -261,7 +261,7 @@ func _hurt(w, kind: String) -> void:
 		away.y = 0.0
 		push = away.normalized() * 9.0 + Vector3.UP * 4.0
 	_source = kind
-	w.deal_big_hit(DamageRule.shove(pilot.planar_velocity(), push), 1.0)
+	w.deal_big_hit(DamageRule.shove(pilot.planar_velocity(), push))
 	_source = ""
 
 

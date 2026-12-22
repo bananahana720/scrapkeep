@@ -860,7 +860,7 @@ func _pulse() -> void:
 	var lightning: bool = spec.get("strike_relay", false)
 	if lightning and is_instance_valid(ring):
 		_strike_frames = STRIKE_FRAMES
-		mount_driver.strike_ground(self, ring, ChallengeDials.stage_mult("warden.pulse_damage", stage), _core_ring)
+		mount_driver.strike_ground(self, ring, _core_ring)
 	if is_instance_valid(_core_ring) and not _dead:
 		_strike_frames = STRIKE_FRAMES
 	# In the core the pulse is one blow: a refused one lifts nothing either.
@@ -1143,7 +1143,7 @@ func apply_posture_hit(result: Dictionary) -> void:
 
 func strike_expired() -> void:
 	if spec.get("strike_relay", false) and not _dead:
-		deal_big_hit(Vector3.UP * 4.0, ChallengeDials.stage_mult("warden.pulse_damage", stage))
+		deal_big_hit(Vector3.UP * 4.0)
 
 
 # Use the normal stagger, chunk and death hooks. In flight the charge stays

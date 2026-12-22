@@ -298,15 +298,15 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	t.check("visible mark for at least 0.9 seconds", seconds >= 0.9)
 	for speed in [14.0, 24.0]:
 		roller.at = Vector3(speed * seconds, 129, 0)
-		mind.strike_ground(hand, ring, 1.0)
+		mind.strike_ground(hand, ring)
 	roller.at = Vector3(0, 134, 0)
-	mind.strike_ground(hand, ring, 1.0)
+	mind.strike_ground(hand, ring)
 	t.check("cruise and jump evade", hits.is_empty())
 	roller.at = Vector3(0, 129, 0)
-	mind.strike_ground(hand, ring, 1.0)
+	mind.strike_ground(hand, ring)
 	t.check("one marked hit inside", hits == [[Vector3.UP * 4, 1.0]])
 	hits.clear()
-	mind.strike_ground(hand, ring, 1.0, ring)
+	mind.strike_ground(hand, ring, ring)
 	t.check("overlap only hits once", hits.size() == 1)
 
 
