@@ -30,6 +30,7 @@ class Guided:
 class Rigged:
 	extends Node3D
 	var mount_driver = Driver.new()
+	var hp := 1.0
 
 
 class Driver:
@@ -39,15 +40,27 @@ class Driver:
 		return places.map(func(at): return {"at": at, "what": "ram"})
 
 
+# A boss that still names its last place after its fall.
+class Arena:
+	var fights := true
+
+	func active() -> bool:
+		return fights
+
+	func plate_targets() -> Array:
+		return [{"at": Vector3(8.0, 1.0, -14.0), "what": "scooter"}]
+
+
 class Flow:
 	var warden: Node3D
 	var sealed := true
+	var state := "beacon"
 
 	func in_play() -> bool:
 		return true
 
 	func state_name() -> String:
-		return "beacon"
+		return state
 
 
 class Ball:
@@ -158,6 +171,21 @@ func _aims(guided: Node3D) -> void:
 	_t.check("the mark never covers the ball", shown.size() == 1
 		and shown[0].box.get_center().distance_to(middle) >= edge + shown[0].box.size.x * 0.5, str(shown))
 
+	warden.mount_driver.places = [near]
+	warden.hp = 0.0
+	_t.eq("a beaten Warden has nothing left to hit, whatever its machine still names", _shown(warden, true, "slam_skip").filter(func(m): return m.has("box")).size(), 0)
+	warden.hp = 1.0
+	_t.check("the same machine with health has its mark", _shown(warden, true, "slam_skip").any(func(m): return m.get("here", false)))
+
+	var arena := Arena.new()
+	_shown(warden)
+	_marks.game.flow.state = "boss"
+	_marks.game.ctx = {"boss": arena}
+	_marks.objective_id = "ram_scooter"
+	_t.eq("a boss in its fight names its place", _marks.targets().size(), 1)
+	arena.fights = false
+	_t.eq("a fallen boss names none", _marks.targets().size(), 0)
+
 	warden.mount_driver.places = [Vector3(60.0, 0.0, 0.0)]
 	_t.eq("out of the picture a thing to hit has no mark", _shown(warden, true, "slam_skip").size(), 0)
 	guided.place = Vector3(6.0, 0.0, -20.0)
@@ -168,9 +196,14 @@ func _aims(guided: Node3D) -> void:
 	dam.count.time = dam.count.COUNT + 0.1
 	_t.check("on the falling water the drum is the thing to hit", dam.sheet_live()
 		and dam.plate_targets(Core.new()).map(func(t): return t.at) == [Vector3(1.0, 2.0, 3.0)])
+	var broken := Core.new()
+	broken.hp = 0.0
+	_t.eq("after the last piece the clock stands still and the drum is no target", [dam.sheet_live(), dam.plate_targets(broken).size()], [true, 0])
 
 
 class Core:
+	var hp := 1.0
+
 	func family_point_at() -> Vector3:
 		return Vector3(1.0, 2.0, 3.0)
 

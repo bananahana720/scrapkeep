@@ -104,10 +104,10 @@ func plate_reading(_w) -> Dictionary:
 	return {"mount": "dam_face", "open": sheet_live()}
 
 
-# Only a rider on the falling water reaches the drum.
+# Only a rider on the falling water reaches the drum. The water stands still once the last piece is off.
 func plate_targets(w) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if sheet_live():
+	if sheet_live() and w.hp > 0.0:
 		out.append({"at": w.family_point_at(), "what": "ram"})
 	return out
 

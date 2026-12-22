@@ -266,7 +266,8 @@ func targets() -> Array[Dictionary]:
 				out.append({"at": out_at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"boss":
 			var boss = game.ctx.boss
-			if is_instance_valid(boss) and boss.has_method("plate_targets") and Objectives.ROWS.has(objective_id):
+			if is_instance_valid(boss) and boss.has_method("plate_targets") and Objectives.ROWS.has(objective_id) \
+					and (not boss.has_method("active") or boss.active()):
 				for target in boss.plate_targets():
 					out.append({"at": target["at"], "kind": "boss_arena_entered", "icon": _row_icon(), "mark": true,
 						"tag": Objectives.tag(target["what"]) if target.get("show_tag", true) else ""})
@@ -310,13 +311,21 @@ func _goal_stop() -> Vector3:
 # names none, and its own marks stand.
 func where_now():
 	var warden = game.flow.warden
-	return warden.where_now() if engaged and is_instance_valid(warden) and warden.has_method("where_now") else null
+	return warden.where_now() if engaged and _stands(warden) and warden.has_method("where_now") else null
+
+
+# A Warden with health left. A beaten one gives the player nothing to hit and nowhere to go.
+static func _stands(warden) -> bool:
+	if not is_instance_valid(warden):
+		return false
+	var left = warden.get("hp")
+	return left == null or float(left) > 0.0
 
 
 func _mount_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var warden = game.flow.warden
-	if objective_id not in MOUNT_ROWS or not is_instance_valid(warden):
+	if objective_id not in MOUNT_ROWS or not _stands(warden):
 		return out
 	var driver = warden.get("mount_driver")
 	if driver == null or not driver.has_method("plate_targets"):
