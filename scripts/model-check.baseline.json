@@ -258,7 +258,16 @@
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/drift_wash.glb": {
-      "L35": 24
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/drift_wash_v1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/drift_wash_v2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/drift_wash_v3.glb": {
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/floating_island.glb": {
       "L35": 162
@@ -273,7 +282,16 @@
       "L35": 1
     },
     "sketches/core-loop/assets/models/park/gallery_wash.glb": {
-      "L35": 24
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/gallery_wash_v1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/gallery_wash_v2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/gallery_wash_v3.glb": {
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/half_pipe_concrete_detail1.glb": {
       "L34": 1
@@ -336,10 +354,19 @@
       "L35": 2
     },
     "sketches/core-loop/assets/models/park/lava_wash.glb": {
-      "L35": 24
+      "L35": 3
     },
     "sketches/core-loop/assets/models/park/lava_wash_short.glb": {
-      "L35": 12
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/lava_wash_v1.glb": {
+      "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/lava_wash_v2.glb": {
+      "L35": 3
+    },
+    "sketches/core-loop/assets/models/park/lava_wash_v3.glb": {
+      "L35": 2
     },
     "sketches/core-loop/assets/models/park/leeward_mesa.glb": {
       "L35": 10
@@ -2055,6 +2082,9 @@
     },
     "sketches/core-loop/assets/models/park/props/sinkhole/tin_cart_b_lod2.glb": {
       "L35": 2
+    },
+    "sketches/core-loop/assets/models/park/sk_columns_fallen_b.glb": {
+      "L35": 1
     },
     "sketches/core-loop/assets/models/park/spillway_ancient_intake.glb": {
       "L35": 190

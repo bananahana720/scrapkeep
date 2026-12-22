@@ -110,6 +110,7 @@ const ROWS := {
 }
 
 const DRAPED := ["lava_channel", "lava_wash", "lava_wash_short", "gallery_wash", "drift_wash"]
+const WASH_VARIANTS := ["lava_wash", "gallery_wash", "drift_wash"]
 # The channel's cooling lava marks the line, so its painted road edge stays off.
 const SHELLS_LEFT_OUT := ["lava_channel_detail2"]
 
@@ -520,6 +521,10 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		return place_anchor_field(row, parent, ground)
 	var budget := String(row.get("budget", ROWS.get(recipe, {}).get("budget", "landform")))
 	var p := paths(recipe, budget)
+	if WASH_VARIANTS.has(recipe):
+		var vpath := _wash_variant_path(row, recipe)
+		if vpath != "":
+			p["base"] = vpath
 	if not ResourceLoader.exists(p["base"]):
 		push_warning("park_recipes: %s missing, %s stands in as greybox" % [p["base"], row.get("id", "")])
 		return place_greybox(row, String(row.get("element", "")), parent, ground, publish)
@@ -712,6 +717,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
+	RecipeProps.dress_rock(node)
 	if body.get_shape_owners().is_empty():
 		body.collision_layer = 0
 	_sensor(node, row, publish)
@@ -882,6 +888,8 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			var slot := String(original.resource_name) if original != null else ""
 			if RecipeProps.is_slot_role(slot):
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
+			elif slot == "world_rock" or slot == "world_rock_loose":
+				pass
 			elif original is BaseMaterial3D:
 				# Imported trim (including the luminous nest) keeps its vertex
 				# paint. Share one faded copy across instances of each surface.
@@ -1893,6 +1901,15 @@ static func stands_in(row: Dictionary) -> bool:
 	return fits_seat(row) and seat_refusal(row, recipe_ends(recipe)) != ""
 
 
+static func _wash_variant_path(row: Dictionary, recipe: String) -> String:
+	var at: Array = row.get("at", [0.0, 0.0])
+	var idx := absi(roundi(float(at[0]) * 7.0 + float(at[1]) * 13.0)) % 4
+	if idx == 0:
+		return ""
+	var candidate := GLB_DIR + "%s_v%d.glb" % [recipe, idx]
+	return candidate if ResourceLoader.exists(candidate) else ""
+
+
 static func _budget(row: Dictionary) -> String:
 	return String(row.get("budget", ROWS.get(String(row.get("recipe", "")), {}).get("budget", "landform")))
 
@@ -1905,6 +1922,10 @@ static func row_paths(row: Dictionary) -> Array:
 		return anchor_paths(recipe).filter(func(path: String) -> bool: return ResourceLoader.exists(path))
 	var p := paths(recipe, _budget(row))
 	var out: Array = [p["base"]]
+	if WASH_VARIANTS.has(recipe):
+		var vpath := _wash_variant_path(row, recipe)
+		if vpath != "":
+			out[0] = vpath
 	out.append_array(p["shells"])
 	for key in ["mid", "far"]:
 		if p.has(key):
