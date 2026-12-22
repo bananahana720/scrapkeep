@@ -345,6 +345,8 @@ func _key(code: int, pressed := true) -> void:
 func _pause_asks() -> void:
 	_game.screen_key(KEY_N)
 	await _frames(5)
+	_game.key_gate.step(_game.key_gate.SETTLE_S)
+	_t.check("the new run gives the keys back", not _game.key_gate.holding())
 	var menu = _game.get_node_or_null("PauseMenu")
 	while menu == null:
 		await process_frame
