@@ -52754,6 +52754,30 @@
    "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
   },
   {
+   "id": "trough_staves_ah.webp",
+   "path": "res://assets/textures/surfaces/trough_staves_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/trough_timber.gd",
+   "provenance": {
+    "recipe": "tools/pack_staves.py",
+    "source": "assets/textures/surfaces/trough_staves.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of single scanned boards for the Flume's trough and its trestles"
+   }
+  },
+  {
+   "id": "trough_staves_nr.webp",
+   "path": "res://assets/textures/surfaces/trough_staves_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/trough_timber.gd",
+   "provenance": {
+    "recipe": "tools/pack_staves.py",
+    "source": "assets/textures/surfaces/trough_staves.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of single scanned boards for the Flume's trough and its trestles"
+   }
+  },
+  {
    "id": "works_ah.webp",
    "path": "res://assets/textures/surfaces/works_ah.webp",
    "class": "texture",
@@ -55503,6 +55527,8 @@
   "trough_legs_24_detail1",
   "trough_legs_48",
   "trough_legs_48_detail1",
+  "trough_staves_ah.webp",
+  "trough_staves_nr.webp",
   "trough_wreck_a",
   "trough_wreck_b",
   "trough_wreck_c",

@@ -104,7 +104,7 @@ func setup(ctx_ref, row: Dictionary, threaded: bool) -> void:
 	model = TroughRide.new(trough)
 	if _timber_view.is_valid():
 		_timber = _timber_view.call()
-	var bake := _bake.bind(trough, _wreck_frames(), _bents(), _timber, _edge_drop(), _baked)
+	var bake := _bake.bind(trough, _wreck_frames(), _bents(), _hoops(), _timber, _edge_drop(), _baked)
 	if threaded:
 		_task = WorkerThreadPool.add_task(bake, false, "trough")
 	else:
@@ -152,28 +152,48 @@ func _bents() -> Array:
 				feet.append(foot)
 			bent["feet"] = feet
 			bent["tall"] = at.y - minf(feet[0].y, feet[1].y)
-			bent["frame"] = Transform3D(Basis(side, Vector3.UP, side.cross(Vector3.UP)), at)
+			bent["frame"] = _upright(bent)
 			return bent))
 
 
+static func _upright(bent: Dictionary) -> Transform3D:
+	return Transform3D(Basis(bent.side, Vector3.UP, bent.side.cross(Vector3.UP)), bent.at)
+
+
+# The iron hoops of every span, in the same shape as its bents.
+func _hoops() -> Array:
+	return trough.spans.map(func(span: Vector2) -> Array:
+		return trough.hoops(span.x, span.y).map(func(hoop: Dictionary) -> Dictionary:
+			hoop["frame"] = _upright(hoop)
+			hoop["share"] = (hoop.d - span.x) / (span.y - span.x)
+			return hoop))
+
+
 # The bents of a span's first half, its middle and its second half, in the frame that piece is drawn in.
-static func _timber_pieces(timber: RefCounted, bents: Array, frames: Array) -> Array:
+static func _timber_pieces(timber: RefCounted, bents: Array, hoops: Array, frames: Array) -> Array:
 	var out := []
 	for i in bents.size():
 		var pieces := [[], [], []]
 		for k: int in bents[i].size():
 			var share: float = (k + 0.5) / bents[i].size()
-			pieces[0 if share < WRECK_SHARE else (2 if share > 1.0 - WRECK_SHARE else 1)].append(bents[i][k])
+			pieces[_piece_at(share)].append({"frame": bents[i][k].frame, "tall": bents[i][k].tall, "walls": bents[i][k].walls})
+		for hoop: Dictionary in hoops[i]:
+			pieces[_piece_at(hoop.share)].append({"frame": hoop.frame, "walls": hoop.walls, "band": true})
 		for part in 3:
 			var origin: Transform3D = Transform3D.IDENTITY if part == 1 else frames[i * 2 + part / 2].frame
-			out.append(timber.bake(pieces[part].map(func(bent: Dictionary) -> Dictionary:
-				return {"frame": origin.affine_inverse() * bent.frame, "tall": bent.tall, "walls": bent.walls})))
+			for bent: Dictionary in pieces[part]:
+				bent.frame = origin.affine_inverse() * bent.frame
+			out.append(timber.bake(pieces[part]))
 	return out
 
 
-static func _bake(of: Trough, frames: Array, bents: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> void:
+static func _piece_at(share: float) -> int:
+	return 0 if share < WRECK_SHARE else (2 if share > 1.0 - WRECK_SHARE else 1)
+
+
+static func _bake(of: Trough, frames: Array, bents: Array, hoops: Array, timber: RefCounted, edge_drop: float, out: Dictionary) -> void:
 	out["bents"] = bents
-	out["timber"] = _timber_pieces(timber, bents, frames) if timber != null else []
+	out["timber"] = _timber_pieces(timber, bents, hoops, frames) if timber != null else []
 	out["mouth"] = _shape_and_mesh(of.piece(of.mouth_m, of.spans[0].x))
 	out["spans"] = of.spans.map(func(span: Vector2) -> ConcavePolygonShape3D: return _shape(of.piece(span.x, span.y).faces))
 	out["halves"] = frames.map(func(f: Dictionary) -> Array: return _shape_and_mesh(of.piece(f.from, f.to, f.frame)))

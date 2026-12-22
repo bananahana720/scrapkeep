@@ -8,6 +8,8 @@ const Self := preload("res://src/world/trough.gd")
 
 const STEP_M := 3.0
 const PROFILE := 20
+# Ring step and wall step of the two triangles between four points.
+const CUT: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]
 const LEAN_OVER_M := 15.0
 const LEAN_FULL_RADIUS_M := 90.0
 const MOUTH_FLAT_M := 44.0
@@ -24,10 +26,11 @@ const FALL_MPS := 7.0
 const FALL_GRAVITY := 14.0
 const FALL_STEPS := 14
 const LOW_FROM_TO := Vector2(0.12, 0.45)
-const WALL := Color(0.62, 0.60, 0.57)
-const FLOOR := Color(0.50, 0.49, 0.48)
-const OUTSIDE := Color(0.55, 0.53, 0.51)
 const THICK_M := 0.35
+const HOOP_EVERY_M := 6.0
+# Where the slack water stood for years before today's flood: this far up each wall, and up the outside one in a bend.
+const OLD_WATER_ANGLE := 0.62
+const OLD_WATER_LEAN := 0.35
 
 var id := ""
 var line: Line
@@ -300,8 +303,7 @@ func ring(d: float) -> PackedVector3Array:
 	var side := line.side(d)
 	var out := PackedVector3Array()
 	for k in PROFILE + 1:
-		var share := float(k) / PROFILE * 2.0 - 1.0
-		var a := share * (arc.x if share < 0.0 else arc.y)
+		var a := _angle(d, k, arc)
 		out.append(at + side * (radius * sin(a) + floor_half * clampf(a / 0.12, -1.0, 1.0)) + Vector3.UP * radius * (1.0 - cos(a)))
 	if d < mouth_m + APRON_M and not _apron.is_empty():
 		var sunk := 1.0 - smoothstep(mouth_m, mouth_m + APRON_M, d)
@@ -316,9 +318,43 @@ func _skin(d: float) -> PackedVector3Array:
 	var arc := arcs(d)
 	var side := line.side(d)
 	for k in out.size():
-		var share := float(k) / PROFILE * 2.0 - 1.0
-		var a := share * (arc.x if share < 0.0 else arc.y)
+		var a := _angle(d, k, arc)
 		out[k] += (side * sin(a) + Vector3.DOWN * cos(a)) * THICK_M
+	return out
+
+
+# The points sit at the same angles however high the wall goes, and the ones past its top fall together on the rim.
+# Points that spread and closed with the height made waves in the planks between them.
+func _angle(d: float, k: int, arc: Vector2) -> float:
+	var a := (float(k) / PROFILE * 2.0 - 1.0) * deg_to_rad(lerpf(MOUTH_ARC_DEG, arc_deg, _closed(d)))
+	return clampf(a, -arc.x, arc.y)
+
+
+# Straight off the wall into the trough, at each point of a ring.
+func _inward(d: float) -> PackedVector3Array:
+	var arc := arcs(d)
+	var side := line.side(d)
+	var out := PackedVector3Array()
+	for k in PROFILE + 1:
+		var a := _angle(d, k, arc)
+		out.append(side * -sin(a) + Vector3.UP * cos(a))
+	return out
+
+
+# At each point of a ring: metres along the wall from the middle of the floor, positive to the right, and how many metres
+# up the wall it is from where the water used to stand.
+func _marks(d: float, points: PackedVector3Array) -> PackedVector2Array:
+	var arc := arcs(d)
+	var over := lean(d)
+	var out := PackedVector2Array()
+	out.resize(PROFILE + 1)
+	for way: int in [-1, 1]:
+		var run := 0.0
+		for i in PROFILE / 2 + 1:
+			var k: int = PROFILE / 2 + i * way
+			if i > 0:
+				run += points[k].distance_to(points[k - way])
+			out[k] = Vector2(run * way, (absf(_angle(d, k, arc) - over * OLD_WATER_LEAN) - OLD_WATER_ANGLE) * radius)
 	return out
 
 
@@ -358,75 +394,81 @@ func piece(from: float, to: float, origin := Transform3D.IDENTITY) -> Dictionary
 	var inverse := origin.affine_inverse()
 	var rings: Array[PackedVector3Array] = []
 	var skins: Array[PackedVector3Array] = []
-	var curls: Array[Vector2] = []
+	var inward: Array[PackedVector3Array] = []
+	var marks: Array[PackedVector2Array] = []
 	for i in count + 1:
 		var d := lerpf(from, to, float(i) / count)
 		rings.append(inverse * ring(d))
 		skins.append(inverse * _skin(d))
-		curls.append(arcs(d) * radius)
+		inward.append(Transform3D(inverse.basis) * _inward(d))
+		marks.append(_marks(d, rings[i]))
 	var faces := PackedVector3Array()
 	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var across := PackedVector2Array()
 	for i in count:
-		var starts := lerpf(from, to, float(i) / count)
-		var ends := lerpf(from, to, float(i + 1) / count)
+		var along := [lerpf(from, to, float(i) / count), lerpf(from, to, float(i + 1) / count)]
 		for k in PROFILE:
-			var a := rings[i][k]
-			var b := rings[i + 1][k]
-			var c := rings[i + 1][k + 1]
-			var d := rings[i][k + 1]
-			faces.append_array([a, c, b, a, d, c])
-			var normal := (b - a).cross(d - a).normalized()
-			if normal.dot(inverse.basis * Vector3.UP) < 0.0 and k > PROFILE / 4 and k < PROFILE * 3 / 4:
-				normal = -normal
-			var tone := FLOOR if absi(k * 2 + 1 - PROFILE) <= 3 else WALL
-			for v in 6:
-				normals.append(normal)
-				colors.append(tone)
-			var left := float(k) / PROFILE * 2.0 - 1.0
-			var right := float(k + 1) / PROFILE * 2.0 - 1.0
-			uvs.append_array([Vector2(starts, left), Vector2(ends, right), Vector2(ends, left), Vector2(starts, left), Vector2(starts, right), Vector2(ends, right)])
+			for corner: Vector2i in CUT:
+				var r := i + corner.x
+				var c := k + corner.y
+				faces.append(rings[r][c])
+				normals.append(inward[r][c])
+				uvs.append(Vector2(along[corner.x], float(c) / PROFILE * 2.0 - 1.0))
+				across.append(marks[r][c])
 	var drawn := faces.duplicate()
 	for i in count:
 		var starts := lerpf(from, to, float(i) / count)
 		var ends := lerpf(from, to, float(i + 1) / count)
-		var quads: Array[PackedVector3Array] = [
-			PackedVector3Array([rings[i][0], skins[i][0], skins[i + 1][0], rings[i + 1][0]]),
-			PackedVector3Array([skins[i][PROFILE], rings[i][PROFILE], rings[i + 1][PROFILE], skins[i + 1][PROFILE]])]
-		for k in PROFILE:
-			quads.append(PackedVector3Array([skins[i][k], skins[i][k + 1], skins[i + 1][k + 1], skins[i + 1][k]]))
-		for q in quads.size():
-			var c := quads[q]
+		for q in PROFILE + 2:
+			# The two rims first, then the outer face.
+			var k := q - 2
+			var j := k + 1
+			var c: PackedVector3Array
+			if q == 0:
+				k = 0
+				j = 0
+				c = PackedVector3Array([rings[i][0], skins[i][0], skins[i + 1][0], rings[i + 1][0]])
+			elif q == 1:
+				k = PROFILE
+				j = PROFILE
+				c = PackedVector3Array([skins[i][k], rings[i][k], rings[i + 1][k], skins[i + 1][k]])
+			else:
+				c = PackedVector3Array([skins[i][k], skins[i][j], skins[i + 1][j], skins[i + 1][k]])
 			drawn.append_array([c[0], c[1], c[2], c[0], c[2], c[3]])
-			var normal := (c[3] - c[0]).cross(c[1] - c[0]).normalized()
-			var edges := Vector2(-1.0, -1.0) if q == 0 else (Vector2.ONE if q == 1 else Vector2(q - 2, q - 1) / PROFILE * 2.0 - Vector2.ONE)
-			for v in 6:
-				normals.append(normal)
-				colors.append(OUTSIDE if q > 1 else WALL)
-			uvs.append_array([Vector2(starts, edges.x), Vector2(starts, edges.y), Vector2(ends, edges.y), Vector2(starts, edges.x), Vector2(ends, edges.y), Vector2(ends, edges.x)])
-	for uv in uvs:
-		var curl := curls[roundi((uv.x - from) / (to - from) * count)]
-		across.append(Vector2(uv.y * (curl.x if uv.y < 0.0 else curl.y), 0.0))
+			if q < 2:
+				var up := (c[3] - c[0]).cross(c[1] - c[0]).normalized()
+				normals.append_array([up, up, up, up, up, up])
+			else:
+				normals.append_array([-inward[i][k], -inward[i][j], -inward[i + 1][j], -inward[i][k], -inward[i + 1][j], -inward[i + 1][k]])
+			var left := float(k) / PROFILE * 2.0 - 1.0
+			var right := float(j) / PROFILE * 2.0 - 1.0
+			uvs.append_array([Vector2(starts, left), Vector2(starts, right), Vector2(ends, right), Vector2(starts, left), Vector2(ends, right), Vector2(ends, left)])
+			across.append_array([marks[i][k], marks[i][j], marks[i + 1][j], marks[i][k], marks[i + 1][j], marks[i + 1][k]])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = drawn
 	arrays[Mesh.ARRAY_TEX_UV2] = across
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	return {"faces": faces, "arrays": arrays}
 
 
 # Where each pair of legs stands under a stretch: the floor point and its side direction.
 func bents(from: float, to: float, count: int) -> Array:
-	var out := []
-	for i in count:
-		var d := lerpf(from, to, (i + 0.5) / count)
-		var arc := arcs(d)
-		out.append({"at": line.at(d), "side": line.side(d), "walls": Vector2(radius * (1.0 - cos(arc.x)), radius * (1.0 - cos(arc.y)))})
-	return out
+	return range(count).map(func(i: int) -> Dictionary: return _frame_at(lerpf(from, to, (i + 0.5) / count)))
+
+
+# Where the iron hoops of a stretch go round the outside, in step with the ones the shell's shader draws inside.
+func hoops(from: float, to: float) -> Array:
+	# trough_shell.gdshader paints one every 3 m from 1.5 m on, and every second one has its iron outside too.
+	return range(ceili(from / HOOP_EVERY_M - 0.25), ceili(to / HOOP_EVERY_M - 0.25)).map(func(i: int) -> Dictionary:
+		return _frame_at((i + 0.25) * HOOP_EVERY_M))
+
+
+func _frame_at(d: float) -> Dictionary:
+	var arc := arcs(d)
+	return {"d": d, "at": line.at(d), "side": line.side(d), "walls": Vector2(radius * (1.0 - cos(arc.x)), radius * (1.0 - cos(arc.y)))}
 
 
 # The water sheet: each vertex holds its floor point, the way across it, [metres along, -1 to 1 across]
