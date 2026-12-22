@@ -1119,6 +1119,12 @@ const ROD_TIP := 31.5
 const TOWER_SHEAVE := 20.1
 const TOWER_OUT := 6.0
 const HAUL_OFFSET := 3.6
+# Where the ground under a tower lies below the park's net there is only cloud to look at: legs run on down into it.
+const TRESTLE_FOOT_Y := -70.0
+const TRESTLE_BAY_M := 11.0
+const TRESTLE_LEAN := Vector2(0.09, 0.055)
+const TOWER_FEET := Vector2(3.4, 2.2)
+const ROD_FEET := Vector2(6.0, 6.0)
 const BUCKETS_PER_LINE := 4
 const ROPE_WIDTH := 0.16
 const ROPE_COLOUR := Color("5a5146")
@@ -1741,6 +1747,8 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 			var off_x := -10.0 if wp.x < 0.0 else 10.0
 			var bx := wp.x + off_x
 			var by := _height(ground, map, bx, wp.z)
+			if by < map.sky_below():
+				continue		# no deck to stand on
 			wheels.append(Transform3D(Basis.IDENTITY, Vector3(bx, by - 0.2, wp.z)))
 
 	_place_hd_batch(parent, "HdCanvasEdges", "hd_canvas_edge", edges)
@@ -1837,6 +1845,7 @@ static func _place_hd_batch(parent: Node3D, group_name: String, asset: String, x
 		var view := MultiMeshInstance3D.new()
 		view.name = "%s_%d" % [asset, k]
 		view.multimesh = mm
+		view.set_meta("placements", baked)
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if src.material_override != null:
 			view.material_override = src.material_override
@@ -2070,6 +2079,7 @@ static func _tramways(root: Node3D, state: Node, map, ground: Callable, dress: D
 		else:
 			rope.append(sheave)
 	_multi(root, "TramTowers", tower, towers)
+	trestles(root, "TramTrestles", tower, towers, TOWER_FEET, map.sky_below())
 	if rope.size() < 2:
 		return
 	root.add_child(_line_view("HaulRope", [rope], ROPE_WIDTH * 2.0, ROPE_COLOUR, 0.06))
@@ -2110,8 +2120,75 @@ static func _rods(root: Node3D, state: Node, map, ground: Callable, dress: Dicti
 			placed.append(Transform3D(Basis(Vector3.UP, deg_to_rad(fmod(float(x) * 7.0 + float(z) * 3.0, 360.0))).scaled(Vector3.ONE * scale), at))
 			state.rods.append({"tip": at + Vector3.UP * ROD_TIP * scale, "ground": at})
 	_multi(root, "GroundingRods", mesh, placed)
+	trestles(root, "RodTrestles", mesh, placed, ROD_FEET, map.sky_below())
 	if not lines.is_empty():
 		root.add_child(_line_view("GroundingLines", lines, 0.22, GROUNDING_COLOUR, 0.4))
+
+
+# Four leaning legs, ringed and cross-braced, under each of `placed` that stands lower than the net at `sky`, in the
+# steel of `mesh`. `feet` is half the spread of that mesh's own feet.
+static func trestles(root: Node3D, label: String, mesh: Mesh, placed: Array[Transform3D], feet: Vector2, sky: float) -> void:
+	var under: Array[Transform3D] = []
+	var deep := 0.0
+	var wide := 0.0
+	for at in placed:
+		if at.origin.y < sky and at.origin.y > TRESTLE_FOOT_Y:
+			under.append(Transform3D(at.basis.orthonormalized(), at.origin))
+			deep = maxf(deep, at.origin.y - TRESTLE_FOOT_Y)
+			wide = maxf(wide, at.basis.x.length())
+	if under.is_empty():
+		return
+	var steel := SurfaceTool.new()
+	steel.begin(Mesh.PRIMITIVE_TRIANGLES)
+	steel.set_color(_foot_colour(mesh))
+	var bays := ceili(deep / TRESTLE_BAY_M)
+	for k in bays:
+		var top := _trestle_ring(feet * wide, deep * k / bays)
+		var low := _trestle_ring(feet * wide, deep * (k + 1) / bays)
+		for i in 4:
+			var j := (i + 1) % 4
+			_strut(steel, top[i], low[i], 0.42)
+			_strut(steel, top[i], top[j], 0.24)
+			_strut(steel, top[i] if k % 2 == 0 else top[j], low[j] if k % 2 == 0 else low[i], 0.2)
+	var trestle := steel.commit()
+	trestle.surface_set_material(0, mesh.surface_get_material(0))
+	_multi(root, label, trestle, under)
+
+
+static func _trestle_ring(feet: Vector2, down: float) -> Array[Vector3]:
+	var half := feet + TRESTLE_LEAN * down
+	return [Vector3(half.x, -down, half.y), Vector3(-half.x, -down, half.y), Vector3(-half.x, -down, -half.y), Vector3(half.x, -down, -half.y)]
+
+
+# A square bar from a to b, open at its ends.
+static func _strut(steel: SurfaceTool, a: Vector3, b: Vector3, thick: float) -> void:
+	var along := (b - a).normalized()
+	var side := along.cross(Vector3.UP if absf(along.y) < 0.8 else Vector3.RIGHT).normalized()
+	var up := side.cross(along)
+	for k in 4:
+		var out := side.rotated(along, k * PI * 0.5)
+		var next := up.rotated(along, k * PI * 0.5)
+		var p := (out + next) * thick * 0.5
+		var q := (out - next) * thick * 0.5
+		steel.set_normal(out)
+		for v: Vector3 in [a + p, b + p, b + q, a + p, b + q, a + q]:
+			steel.add_vertex(v)
+
+
+# The colour a mesh wears where it meets the ground.
+static func _foot_colour(mesh: Mesh) -> Color:
+	var arrays := mesh.surface_get_arrays(0)
+	var colours = arrays[Mesh.ARRAY_COLOR]
+	if colours == null:
+		return Color.WHITE
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var sum := Color(0.0, 0.0, 0.0, 0.0)
+	var count := 0
+	for i in points.size():
+		if points[i].y > 0.5 and points[i].y < 5.0:
+			sum += colours[i]
+			count += 1
+	return sum / count if count > 0 else Color.WHITE
 
 
 static func _sag(a: Vector3, b: Vector3, segments: int) -> Array[Vector3]:
