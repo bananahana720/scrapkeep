@@ -34,6 +34,7 @@ FOOT_TOP_Y = 1.10
 BAY_YS = (1.10, 4.70, 8.20, 11.45)
 BAY_HWS = (1.42, 1.18, 0.96, 0.78)
 TEX_GAUGE = os.path.join(ca.SKETCH, "assets", "textures", "camp", "gate_gauge_face.png")
+TEX_GAUGE_GLASS = os.path.join(ca.SKETCH, "assets", "textures", "camp", "gate_gauge_glass.png")
 
 
 def _corner(bay_i, sx, sz):
@@ -285,20 +286,65 @@ def build_gauge(render_dir=None):
     fobj.parent = root
 
     # Movable `needle` node: origin strictly on pin (0, 0, 0.125), points down-left (-135 deg from +Y)!
+    # Thin tapered pointer + round counterweight disc + 24-segment round brass hub!
     nb = ca.Builder("needle", (0.0, 0.0, 0.125))
-    # Down-left unit direction in Godot XY
     dl = Vector((-math.sin(math.radians(45.0)), -math.cos(math.radians(45.0)), 0.0))
     perp = Vector((-dl.y, dl.x, 0.0))
-    tip = Vector((0.0, 0.0, 0.125)) + dl * 0.39
-    tail = Vector((0.0, 0.0, 0.125)) - dl * 0.11
+    c_pin = Vector((0.0, 0.0, 0.125))
+    tip = c_pin + dl * 0.405
+    tail_end = c_pin - dl * 0.135
+    # Thin pointer blade (zero fat wedge!)
     nb.plate_poly("camp_iron", [
-        tail - perp * 0.028, tail + perp * 0.028, tip + perp * 0.009, tip - perp * 0.009
-    ], thick=0.018, normal_g=(0, 0, 1))
-    nb.cyl("camp_brass", (0.0, 0.0, 0.10), (0.0, 0.0, 0.155), 0.055, 0.048, segs=10)
+        c_pin - dl * 0.095 - perp * 0.011,
+        c_pin - dl * 0.095 + perp * 0.011,
+        c_pin + dl * 0.030 + perp * 0.014,
+        tip + perp * 0.003,
+        tip + dl * 0.014,
+        tip - perp * 0.003,
+        c_pin + dl * 0.030 - perp * 0.014,
+    ], thick=0.010, normal_g=(0, 0, 1))
+    # Round counterweight disc on tail end
+    nb.cyl("camp_iron", tail_end - Vector((0, 0, 0.007)), tail_end + Vector((0, 0, 0.007)), 0.044, 0.044, segs=20, smooth=True)
+    # Round 24-segment brass center hub + tiny center pin cap
+    nb.cyl("camp_brass", (0.0, 0.0, 0.100), (0.0, 0.0, 0.136), 0.058, 0.054, segs=24, smooth=True)
+    nb.cyl("camp_brass", (0.0, 0.0, 0.136), (0.0, 0.0, 0.148), 0.030, 0.024, segs=24, smooth=True)
     nb.auto_wear(seed=89)
     nb.to_object(parent=root)
 
-    ca.build_lods_and_export("gate_gauge", root, near_cap=2500, skip_decimate=("needle", "gauge_face"))
+    # Front glass lens (`gauge_glass`) sitting flush in bezel with lower-edge dust texture (alpha blend!)
+    gbm = bmesh.new()
+    guv = gbm.loops.layers.uv.new("UVMap")
+    gcol = gbm.loops.layers.float_color.new("Color")
+    gring = []
+    for k in range(32):
+        ang = k * math.tau / 32.0
+        gring.append(gbm.verts.new(ca.g(math.cos(ang) * 0.456, math.sin(ang) * 0.456, 0.152)))
+    gfc = gbm.faces.new(gring)
+    for k, lp in enumerate(gfc.loops):
+        ang = k * math.tau / 32.0
+        lp[guv].uv = (0.5 + math.cos(ang) * 0.495, 0.5 + math.sin(ang) * 0.495)
+        lp[gcol] = (0.0, 0.0, 0.0, 1.0)
+    bmesh.ops.recalc_face_normals(gbm, faces=gbm.faces[:])
+    gm = bpy.data.meshes.new("gauge_glass")
+    gbm.to_mesh(gm)
+    gbm.free()
+    gmat = bpy.data.materials.new("gauge_glass")
+    gmat.use_nodes = True
+    gmat.surface_render_method = "BLENDED"
+    gnt = gmat.node_tree
+    gbsdf = gnt.nodes.get("Principled BSDF")
+    gbsdf.inputs["Roughness"].default_value = 0.20
+    gbsdf.inputs["Metallic"].default_value = 0.0
+    gtex = gnt.nodes.new("ShaderNodeTexImage")
+    gtex.image = bpy.data.images.load(TEX_GAUGE_GLASS, check_existing=True)
+    gnt.links.new(gtex.outputs["Color"], gbsdf.inputs["Base Color"])
+    gnt.links.new(gtex.outputs["Alpha"], gbsdf.inputs["Alpha"])
+    gm.materials.append(gmat)
+    gobj = bpy.data.objects.new("gauge_glass", gm)
+    bpy.context.scene.collection.objects.link(gobj)
+    gobj.parent = root
+
+    ca.build_lods_and_export("gate_gauge", root, near_cap=2500, skip_decimate=("needle", "gauge_face", "gauge_glass"))
     if render_dir:
         ca.render_camp_views("gate_gauge", (0.0, 0.0, 0.0), render_dir, distances=(4.0, 1.5, 1.0),
                              cam_y_bias=-0.05, side_deg=6.0, ground_y=-0.95)

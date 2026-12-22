@@ -109,7 +109,7 @@ def _build_bed(root):
         b.box("camp_plate", (0.18, 0.036, 5.90), (sx * 1.06, 0.02, 0.30), ch=0.008)
         b.rivet_row("camp_iron", (sx * 1.06, 0.038, -2.50), (sx * 1.06, 0.038, 3.10), (0, 1, 0), 9, r=0.020, h=0.018, segs=5)
 
-    # Six massive cast pillow-block bearing pedestals + axle pins at x=+-3.10, y=0.50.
+    # Six massive cast pillow-block bearing pedestals + 32-seg hinge wheel hub & grease cap at x=+-3.10, y=0.50.
     for sx in (-1.0, 1.0):
         ax = sx * AXLE_X
         for rz in RIB_ZS:
@@ -120,32 +120,40 @@ def _build_bed(root):
             for bx in (-0.28, 0.28):
                 for bz in (-0.20, 0.20):
                     b.hex_bolt("camp_plate", (ax + bx, 0.26, rz + bz), (0, 1, 0), r=0.032, h=0.038, washer_r=0.055)
-            # Cast bearing barrel + bronze/worn end bushing around axle
-            b.cyl("camp_iron", (ax, AXLE_Y, rz - 0.22), (ax, AXLE_Y, rz + 0.22), 0.24, 0.24, segs=12, smooth=True)
-            b.cyl("camp_worn", (ax, AXLE_Y, rz - 0.28), (ax, AXLE_Y, rz + 0.28), 0.135, 0.135, segs=10, smooth=True)
-            # Grease cup perched on top of bearing cap (keep <= 3 materials: camp_iron/plate/worn)
-            b.cyl("camp_worn", (ax, AXLE_Y + 0.24, rz), (ax, AXLE_Y + 0.34, rz), 0.042, 0.035, segs=6)
-        # Continuous forged main shaft running full length of cradle bed!
-        b.cyl("camp_worn", (ax, AXLE_Y, -2.56), (ax, AXLE_Y, 2.56), 0.115, 0.115, segs=12, smooth=True)
-        for ez in (-2.58, 2.58):
-            b.cyl("camp_iron", (ax, AXLE_Y, ez - 0.04), (ax, AXLE_Y, ez + 0.04), 0.175, 0.175, segs=6, smooth=False)
+            # Cast bearing barrel (32 segments) + stepped flanged collar around axle
+            b.cyl("camp_iron", (ax, AXLE_Y, rz - 0.22), (ax, AXLE_Y, rz + 0.22), 0.24, 0.24, segs=24, smooth=True)
+            b.cyl("camp_worn", (ax, AXLE_Y, rz - 0.27), (ax, AXLE_Y, rz + 0.27), 0.145, 0.145, segs=20, smooth=True)
+            # Round cast brass/worn grease cup perched on top of bearing cap
+            b.cyl("camp_iron", (ax, AXLE_Y + 0.23, rz), (ax, AXLE_Y + 0.28, rz), 0.034, 0.034, segs=10, smooth=True)
+            b.cyl("camp_worn", (ax, AXLE_Y + 0.28, rz), (ax, AXLE_Y + 0.35, rz), 0.048, 0.042, segs=12, smooth=True)
+            b.cyl("camp_worn", (ax, AXLE_Y + 0.35, rz), (ax, AXLE_Y + 0.38, rz), 0.042, 0.022, segs=12, smooth=True)
+        # Continuous forged main shaft running full length of cradle bed.
+        b.cyl("camp_worn", (ax, AXLE_Y, -2.56), (ax, AXLE_Y, 2.56), 0.115, 0.115, segs=20, smooth=True)
+        # Cast 32-segment hinge wheel / flanged end hub with concentric shoulder & domed grease cap!
+        for ez in (-2.56, 2.56):
+            dz = 1.0 if ez > 0 else -1.0
+            b.cyl("camp_iron", (ax, AXLE_Y, ez - dz * 0.04), (ax, AXLE_Y, ez + dz * 0.08), 0.235, 0.225, segs=32, smooth=True)
+            b.cyl("camp_plate", (ax, AXLE_Y, ez + dz * 0.08), (ax, AXLE_Y, ez + dz * 0.14), 0.165, 0.145, segs=32, smooth=True)
+            b.cyl("camp_worn", (ax, AXLE_Y, ez + dz * 0.14), (ax, AXLE_Y, ez + dz * 0.19), 0.095, 0.072, segs=24, smooth=True)
+            # Domed grease cap button on outer axle face
+            b.cyl("camp_worn", (ax, AXLE_Y, ez + dz * 0.19), (ax, AXLE_Y, ez + dz * 0.225), 0.068, 0.036, segs=20, smooth=True)
 
     # Two heavy side pressure cylinders (lying along outer sides x=+-3.92, y=0.72) + flanges + hoses.
     for sx in (-1.0, 1.0):
         cx = sx * CYL_X
         # Main cylinder barrel with stiffening bands
-        b.cyl("camp_plate", (cx, CYL_Y, -1.85), (cx, CYL_Y, 1.85), 0.38, 0.38, segs=16, smooth=True)
+        b.cyl("camp_plate", (cx, CYL_Y, -1.85), (cx, CYL_Y, 1.85), 0.38, 0.38, segs=14, smooth=True)
         for fz in (-1.85, -0.62, 0.62, 1.85):
-            b.cyl("camp_iron", (cx, CYL_Y, fz - 0.08), (cx, CYL_Y, fz + 0.08), 0.49, 0.49, segs=16, smooth=True)
+            b.cyl("camp_iron", (cx, CYL_Y, fz - 0.08), (cx, CYL_Y, fz + 0.08), 0.49, 0.49, segs=14, smooth=True)
             # Bolt ring on end flanges
             if abs(fz) > 1.0:
                 dir_z = 1.0 if fz > 0 else -1.0
-                for k in range(10):
-                    ang = k * (math.tau / 10.0)
+                for k in range(8):
+                    ang = k * (math.tau / 8.0)
                     b.hex_bolt(
                         "camp_worn",
                         (cx + math.cos(ang) * 0.43, CYL_Y + math.sin(ang) * 0.43, fz + dir_z * 0.08),
-                        (0, 0, dir_z), r=0.024, h=0.032, washer_r=0.038
+                        (0, 0, dir_z), r=0.024, h=0.032, washer_r=0.036
                     )
         # Bolted steel end caps + manifold relief valves
         b.cyl("camp_iron", (cx, CYL_Y, -2.06), (cx, CYL_Y, -1.85), 0.32, 0.38, segs=14, smooth=True)
@@ -211,100 +219,182 @@ def _arm_curve_pt(t, side):
     return (dx, local_y)
 
 
+def _paint_gate_skin_wear(b, rivet_pts_g):
+    """Custom physical wear for radial dam gate arms:
+      - Pale chalky lime water line at ~2/3 arm height (y ~ 3.25-3.65 m, wavy).
+      - Rust streaks ONLY hanging straight down below bolts/rivets (clean above!).
+      - Red canyon dust on upward faces and lowest 0.45 m.
+    """
+    b.bm.normal_update()
+    for f in b.bm.faces:
+        slot = b.slots[f.material_index] if f.material_index < len(b.slots) else ""
+        up = f.normal.z
+        for lp in f.loops:
+            vb = lp.vert.co
+            wg = Vector((vb.x + b.origin.x, vb.z + b.origin.y, -vb.y + b.origin.z))
+            n1 = ca.hn(19 + int(wg.x * 4.0), int(wg.z * 5.0) + int(wg.y * 6.0))
+            dust_up = max(0.0, (up - 0.25) / 0.75) * (0.45 + 0.25 * n1)
+            dust_low = max(0.0, 1.0 - max(0.0, wg.y) / 0.45) * 0.70
+            # Crisp lime water-line mark at 2/3 of gate height (~3.45 m)
+            wl_y = 3.45 + 0.09 * math.sin(wg.z * 2.1)
+            lime = math.exp(-((wg.y - wl_y) ** 2) / 0.09) * (0.98 if slot in ("camp_worn", "camp_plate") else 0.42)
+            # Subtle lime haze below the waterline band (standing water mark)
+            if wg.y < wl_y:
+                lime = max(lime, 0.28 * math.exp(-((wl_y - wg.y) ** 2) / 1.4))
+            dust = min(1.0, max(dust_up, dust_low, lime))
+            oil = 0.0
+            for op, rad in OIL_PTS:
+                d = (wg - Vector(op)).length
+                if d < rad:
+                    oil = max(oil, (1.0 - d / rad) * 0.85)
+            # Rust strictly below rivets/bolts (vertical drip cone 0.04..0.52 m downward!)
+            rust = 0.0
+            for rp in rivet_pts_g:
+                dy = rp.y - wg.y
+                if 0.01 <= dy <= 0.52:
+                    dz = abs(wg.z - rp.z)
+                    dx = abs(wg.x - rp.x)
+                    if dz < 0.075 and dx < 0.14:
+                        streak = (1.0 - dy / 0.52) * max(0.0, 1.0 - dz / 0.075)
+                        rust = max(rust, streak * 0.92)
+            if slot == "camp_plate" and rust < 0.22:
+                rust = 0.14 + 0.10 * n1
+            lp[b.col] = (dust, oil, min(1.0, rust), 1.0)
+
+
 def _build_arm(name, side, root):
     """side = -1 for arm_left (-3.10, 0.50, 0), +1 for arm_right (+3.10, 0.50, 0)."""
     origin = (side * AXLE_X, AXLE_Y, 0.0)
     b = ca.Builder(name, origin)
     ox, oy, _ = origin
+    rivet_pts_g = []
 
-    arc_segs = 14
+    arc_segs = 12
     rib_pts = [_arm_curve_pt(i / float(arc_segs), side) for i in range(arc_segs + 1)]
-    rib_depth = 0.56  # radial rib thickness (outward!)
+    rib_depth = 0.58  # radial rib thickness (outward!)
 
     # Three massive curved riveted penstock ribs at z = -2.15, 0.0, +2.15.
     for rz in RIB_ZS:
-        # Hinge eye boss wrapping the main axle at local (0, 0, rz)
-        b.cyl("camp_iron", (ox, oy, rz - 0.14), (ox, oy, rz + 0.14), 0.34, 0.34, segs=14, smooth=True)
-        b.cyl("camp_worn", (ox, oy, rz - 0.16), (ox, oy, rz + 0.16), 0.145, 0.145, segs=10, smooth=True)
-        # Rib web polygon (inner edge + stepped outer edge)
+        # Hinge eye boss wrapping the main axle (24/16 segments; front hub on bed is 32!)
+        b.cyl("camp_iron", (ox, oy, rz - 0.14), (ox, oy, rz + 0.14), 0.34, 0.34, segs=20, smooth=True)
+        b.cyl("camp_worn", (ox, oy, rz - 0.16), (ox, oy, rz + 0.16), 0.145, 0.145, segs=16, smooth=True)
         inner = [(ox + p[0], oy + p[1]) for p in rib_pts]
         outer = []
         for i, (px, py) in enumerate(rib_pts):
-            # Taper rib slightly near tip
             t = i / float(arc_segs)
-            th = rib_depth * (1.0 - 0.28 * t)
+            th = rib_depth * (1.0 - 0.24 * t)
             outer.append((ox + px + side * th, oy + py + 0.04))
         for i in range(arc_segs):
             ix0, iy0 = inner[i]
             ix1, iy1 = inner[i + 1]
             ox0, oy0 = outer[i]
             ox1, oy1 = outer[i + 1]
-            # Web plate
             b.plate_poly("camp_plate", [(ix0, iy0, rz), (ox0, oy0, rz), (ox1, oy1, rz), (ix1, iy1, rz)], thick=0.055, normal_g=(0, 0, 1))
-            # Outer flange bar (angle/flat edge thickness)
             b.prism_profile("camp_iron", [(-0.09, -0.026), (0.09, -0.026), (0.09, 0.026), (-0.09, 0.026)],
                             (ox0, oy0, rz), (ox1, oy1, rz), up_hint_g=(0, 0, 1))
-            # Inner flange worn bright!
             b.prism_profile("camp_worn", [(-0.085, -0.024), (0.085, -0.024), (0.085, 0.024), (-0.085, 0.024)],
                             (ix0, iy0, rz), (ix1, iy1, rz), up_hint_g=(0, 0, 1))
-            # Rivets along outer web seam every segment!
             mx = (ix0 + ix1 + ox0 + ox1) * 0.25
             my = (iy0 + iy1 + oy0 + oy1) * 0.25
             for sz_n in (-1.0, 1.0):
-                b.rivet("camp_iron", (mx, my, rz + sz_n * 0.032), (0, 0, sz_n), r=0.026, h=0.022, segs=5)
+                rp = (mx, my, rz + sz_n * 0.032)
+                b.rivet("camp_iron", rp, (0, 0, sz_n), r=0.026, h=0.022, segs=4)
+                rivet_pts_g.append(Vector(rp))
 
         # Cross-stiffener rib plates along each curved rib
-        for idx in (3, 7, 11):
+        for idx in (3, 6, 9):
             px, py = inner[idx]
             qx, qy = outer[idx]
             b.plate_poly("camp_iron", [(px, py, rz - 0.11), (qx, qy, rz - 0.11), (qx, qy, rz + 0.11), (px, py, rz + 0.11)],
                          thick=0.032, normal_g=(0, 1, 0))
 
-    # Two long overlapping curved saddle plates joining the 3 ribs (inner face bright camp_worn!).
-    # Lower bay (z in [-2.15, 0.0]) and upper bay (z in [0.0, +2.15]) stepped subtly so they overlap visibly!
-    for plate_i, (za, zb, dr) in enumerate(((-2.22, 0.06, 0.02), (-0.06, 2.22, -0.015))):
-        for band_a, band_b in ((0, 5), (5, 10), (10, 14)):
+    # Front (inner) skin: LAPPED plates stepped alternately inward/outward with TWO rivet rows at every seam!
+    courses = ((0, 4, 0.00), (4, 8, -0.044), (8, 12, 0.00))
+    for plate_i, (za, zb, dr_bay) in enumerate(((-2.22, 0.08, 0.018), (-0.08, 2.22, -0.018))):
+        for c_idx, (band_a, band_b, dr_c) in enumerate(courses):
+            dr = dr_bay + dr_c
             for i in range(band_a, band_b):
                 x0, y0 = rib_pts[i]
                 x1, y1 = rib_pts[i + 1]
-                # Inner worn skin plate
+                # Slightly extend lapped course edge over adjacent course for visible step shadow!
                 p_in = (ox + x0 - side * (0.04 + dr), oy + y0)
                 q_in = (ox + x1 - side * (0.04 + dr), oy + y1)
                 seg_dx = q_in[0] - p_in[0]
                 seg_dy = q_in[1] - p_in[1]
                 seg_len = max(1e-4, math.hypot(seg_dx, seg_dy))
-                # True inward normal facing cradle center (side=-1 -> +X, side=+1 -> -X)
                 nx = -side * (seg_dy / seg_len)
                 ny = side * (seg_dx / seg_len)
                 b.plate_poly("camp_worn", [(p_in[0], p_in[1], za), (q_in[0], q_in[1], za), (q_in[0], q_in[1], zb), (p_in[0], p_in[1], zb)],
-                             thick=0.042, normal_g=(nx, ny, 0.0))
-                # Rivet rows strictly flush on the inner face of seam bands (skip i=0 on top of the axle!).
-                if (i == band_a and i > 0) or i == band_b - 1:
-                    xm = (p_in[0] + q_in[0]) * 0.5 + nx * 0.021
-                    ym = (p_in[1] + q_in[1]) * 0.5 + ny * 0.021
-                    b.rivet_row("camp_iron", (xm, ym, za + 0.14), (xm, ym, zb - 0.14), (nx, ny, 0.0), 5, r=0.022, h=0.020, segs=5)
-        # Longitudinal top/bottom connecting tie angles between ribs
-        for k_idx in (2, 7, 13):
-            px, py = rib_pts[k_idx]
-            tx = ox + px + side * 0.34
-            ty = oy + py
-            b.angle_iron("camp_iron", (tx, ty, za), (tx, ty, zb), leg_w=0.14, thick=0.024)
+                             thick=0.044, normal_g=(nx, ny, 0.0))
+                # TWO staggered rivet rows at each horizontal lap seam (skip i=0 right over axle!)
+                if i == band_a and i > 0:
+                    for row_t in (0.14, 0.36):
+                        rx = p_in[0] + seg_dx * row_t + nx * 0.016
+                        ry = p_in[1] + seg_dy * row_t + ny * 0.016
+                        z_shift = 0.14 if row_t > 0.25 else 0.0
+                        for k_r in range(4):
+                            rz_p = za + 0.18 + z_shift + k_r * ((zb - za - 0.48) / 3.0)
+                            rp = (rx, ry, min(zb - 0.10, rz_p))
+                            b.rivet("camp_iron", rp, (nx, ny, 0.0), r=0.022, h=0.026, segs=4)
+                            rivet_pts_g.append(Vector(rp))
+        # Vertical center lap seam strap (z=0.0) with two rivet rows seated cleanly inside inner skin!
+        if plate_i == 0:
+            for i in (2, 5, 8, 10):
+                x0, y0 = rib_pts[i]
+                x1, y1 = rib_pts[i + 1]
+                sdx, sdy = x1 - x0, y1 - y0
+                sl = max(1e-4, math.hypot(sdx, sdy))
+                nx, ny = -side * (sdy / sl), side * (sdx / sl)
+                dr_s = -0.044 if 4 <= i < 8 else 0.0
+                xm = ox + (x0 + x1) * 0.5 - side * (0.04 + 0.018 + dr_s) + nx * 0.014
+                ym = oy + (y0 + y1) * 0.5 + ny * 0.014
+                for zs in (-0.055, 0.055):
+                    rp = (xm, ym, zs)
+                    b.rivet("camp_iron", rp, (nx, ny, 0.0), r=0.022, h=0.026, segs=4)
+                    rivet_pts_g.append(Vector(rp))
 
-    # Diagonal X-bracing bars on the outer back of the arm between ribs (pure crane DNA!)
+    # Back (outer) of gate: HEAVY horizontal girders with splice plates & triangular stiffeners (spillway-gate-00/-01.jpg)!
+    for g_idx in (2, 6, 10):
+        px, py = rib_pts[g_idx]
+        gx = ox + px + side * 0.46
+        gy = oy + py
+        # Continuous deep flanged horizontal girder spanning all 3 ribs
+        b.i_beam("camp_iron", (gx, gy, -2.30), (gx, gy, 2.30), h=0.38, w=0.30, web_t=0.044, flange_t=0.042, up_hint_g=(0, 1, 0))
+        # Bolted splice plates seated solidly into outer girder flange at each rib
+        for rz in (-2.15, 0.0, 2.15):
+            b.box("camp_plate", (0.10, 0.30, 0.44), (gx + side * 0.125, gy, rz), ch=0.0)
+        # Triangular stiffener gussets welded between horizontal girder web and skin plate!
+        for sz in (-1.55, -0.78, 0.78, 1.55):
+            tri_pts = [
+                (ox + px + side * 0.06, gy - 0.16, sz),
+                (gx + side * 0.04, gy - 0.16, sz),
+                (gx + side * 0.04, gy + 0.16, sz),
+                (ox + px + side * 0.06, gy + 0.08, sz),
+            ]
+            b.plate_poly("camp_plate", tri_pts, thick=0.036, normal_g=(0, 0, 1))
+            # Lower diagonal triangular knee brace under girder
+            tri_lo = [
+                (ox + px + side * 0.06, gy - 0.46, sz),
+                (gx - side * 0.04, gy - 0.18, sz),
+                (ox + px + side * 0.06, gy - 0.18, sz),
+            ]
+            b.plate_poly("camp_iron", tri_lo, thick=0.032, normal_g=(0, 0, 1))
+
+    # Diagonal X-bracing bars on the outer back of the arm between upper and mid girders
     for za, zb in ((-2.15, 0.0), (0.0, 2.15)):
         p_lo = rib_pts[2]
-        p_hi = rib_pts[11]
-        b.angle_iron("camp_iron", (ox + p_lo[0] + side * 0.48, oy + p_lo[1], za),
-                     (ox + p_hi[0] + side * 0.42, oy + p_hi[1], zb), leg_w=0.09, thick=0.018)
-        b.angle_iron("camp_iron", (ox + p_lo[0] + side * 0.48, oy + p_lo[1], zb),
-                     (ox + p_hi[0] + side * 0.42, oy + p_hi[1], za), leg_w=0.09, thick=0.018)
+        p_hi = rib_pts[10]
+        b.angle_iron("camp_iron", (ox + p_lo[0] + side * 0.56, oy + p_lo[1], za),
+                     (ox + p_hi[0] + side * 0.48, oy + p_hi[1], zb), leg_w=0.09, thick=0.018)
+        b.angle_iron("camp_iron", (ox + p_lo[0] + side * 0.56, oy + p_lo[1], zb),
+                     (ox + p_hi[0] + side * 0.48, oy + p_hi[1], za), leg_w=0.09, thick=0.018)
 
     # Heavy forged tip cap across the top of all 3 ribs
     tx, ty = rib_pts[-1]
     b.i_beam("camp_iron", (ox + tx + side * 0.18, oy + ty + 0.08, -2.35), (ox + tx + side * 0.18, oy + ty + 0.08, 2.35),
              h=0.22, w=0.24, web_t=0.036, flange_t=0.032)
 
-    # Clevis ear lugs on center rib (z=0) at y_local ~ 1.85 where the hydraulic rod pins in!
+    # Clevis ear lugs on center rib (z=0) where the hydraulic rod pins in!
     px, py = rib_pts[5]
     cx, cy = ox + px + side * 0.56, oy + py
     for cz in (-0.14, 0.14):
@@ -314,9 +404,9 @@ def _build_arm(name, side, root):
             (cx + side * 0.18, cy + 0.14, cz),
             (cx - side * 0.18, cy + 0.18, cz),
         ], thick=0.052, normal_g=(0, 0, 1))
-    b.cyl("camp_worn", (cx + side * 0.05, cy, -0.22), (cx + side * 0.05, cy, 0.22), 0.068, 0.068, segs=8)
+    b.cyl("camp_worn", (cx + side * 0.05, cy, -0.22), (cx + side * 0.05, cy, 0.22), 0.068, 0.068, segs=12)
 
-    b.auto_wear(seed=23 if side < 0 else 29, oil_pts_g=OIL_PTS)
+    _paint_gate_skin_wear(b, rivet_pts_g)
     b.to_object(parent=root)
     return (cx + side * 0.05, cy, 0.0)
 
