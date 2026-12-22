@@ -64,4 +64,7 @@ static func height(x: float, z: float) -> float:
 	# Low buttes stand out on the tableland.
 	var butte := smoothstep(0.52, 0.62, _wave(x * 0.022 - 17.0, z * 0.022 + 4.0))
 	h += butte * out * gap * (7.0 + 6.0 * _wave(x * 0.05, z * 0.05))
-	return lerpf(h, table, smoothstep(HALF - 45.0, HALF - 8.0, maxf(absf(x), absf(z))))
+	# Dead level at the edge: the far land meets it with fewer points and would leave pinholes in a waving one.
+	var edge := maxf(absf(x), absf(z))
+	h = lerpf(h, table, smoothstep(HALF - 45.0, HALF - 8.0, edge))
+	return lerpf(h, TABLE_Y, smoothstep(HALF - 40.0, HALF - 8.0, edge))
