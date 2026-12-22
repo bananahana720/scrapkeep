@@ -139,7 +139,7 @@ func _run() -> void:
 	planted = park.duplicate(true)
 	for row in planted["park_rows"]:
 		if row["id"] == "toe_vent_pits":
-			row["at"] = [180, 430]
+			row["at"] = [172, 440]
 	var vent_misses := pins(planted, lines, graph, cells)
 	t.check("planted vent corner fails corridor clearance", vent_misses.any(func(miss): return String(miss).begins_with("toe_vents_wake corridor clearance:")), str(vent_misses))
 	var closed_cells = ParkGraph.read(BAKED + "/graph.bin")

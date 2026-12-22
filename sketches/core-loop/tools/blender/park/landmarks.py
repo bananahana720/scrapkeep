@@ -507,20 +507,15 @@ def dam_claim(e, d1):
     half = dam_band()[0]
     face_rect(e, -half, half, y0, y1, 0.025, col("oxide"), cuts=48)
     dam_lettering(e, 0.05)
-    words = DAM_CHALK.rsplit(" ", 1)
-    _, w0, _, k = dam_letters(words[0], 3.6, size_x=13.0)
-    chalk = col("calcite")
-    x0, y0 = -63.0, 33.0
-    lines = [(words[1], 1.6, 0.0), (words[0], 0.0, 4.6)]
-    right, top = x0, y0
-    for text, dx, dy in lines:
-        tris, w, h, _ = dam_letters(text, scale=k)
-        for t in tris:
-            d1.poly([on_face(x0 + dx + x + 0.18 * y, y0 + dy + y + 0.035 * (x + dx), 0.06) for x, y in t], chalk,
-                    up=(0.0, 0.0, 1.0))
-        right = max(right, x0 + dx + w + 0.18 * h)
-        top = max(top, y0 + dy + h + 0.035 * (w + dx))
-    assert right + 0.8 < DAM_OUTLETS[2][0] - DAM_OUTLETS[2][2] / 2 - 1.6, right
+    # The river people's answer, chalked right under the claim, on open wall between its band and the scuppers.
+    tris, _, high, _ = dam_letters(DAM_CHALK, 5.4)
+    x0, y0 = -half + 9.0, 76.0
+    top = 0.0
+    for t in tris:
+        line = [(x0 + x + 0.18 * y, y0 + y + 0.035 * x) for x, y in t]
+        top = max(top, *(y for _, y in line))
+        d1.poly([on_face(x, y, 0.06) for x, y in line], col("calcite"), up=(0.0, 0.0, 1.0))
+    assert DAM_SCUPPER_Y + 1.5 < y0 and top < 85.4 - 0.8, top
 
 
 def dam_cornice(e, xs):

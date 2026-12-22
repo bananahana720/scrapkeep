@@ -10,9 +10,10 @@ const POSTS := 5
 const SIDE_M := 2.4
 const FIRST_M := 130.0
 const EVERY_M := 260.0
-const SLIDES := [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0]
+const SLIDES := [0.0, 20.0, -20.0, 40.0, -40.0, 60.0, -60.0, 80.0, -80.0, 100.0, -100.0]
 const CLEAR_M := 70.0
 const FIGHT_PAD_M := 10.0
+const LANE_PAD_M := 1.0
 const SLOPE := 0.45
 const MARGIN_M := 10.0
 const TURN := 0.35
@@ -151,6 +152,21 @@ static func keep_clear(map) -> Array:
 				out.append({"at": fight["at"], "half": fight["half"], "yaw_deg": float(fight.get("yaw_deg", 0.0)), "r": FIGHT_PAD_M})
 			else:
 				out.append({"at": fight["at"], "r": float((fight["ring"] as Vector2).y) + FIGHT_PAD_M})
+	return out
+
+
+# The ground a rolling machine or a burst wave runs over, one box per leg of its run of [x, z, width].
+static func machine_lanes(park: Dictionary) -> Array:
+	var out := []
+	for table in ["pig_rows", "tank_rows", "stoplog_rows"]:
+		for row in park.get(table, []):
+			var run: Array = row["run"]
+			for i in range(1, run.size()):
+				var from := Vector2(run[i - 1][0], run[i - 1][1])
+				var to := Vector2(run[i][0], run[i][1])
+				var wide := maxf(float(run[i - 1][2]), float(run[i][2]))
+				out.append({"at": (from + to) * 0.5, "half": Vector2(wide, from.distance_to(to)) * 0.5,
+					"yaw_deg": rad_to_deg(atan2(to.x - from.x, to.y - from.y)), "r": LANE_PAD_M})
 	return out
 
 

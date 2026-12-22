@@ -106,7 +106,6 @@ const EXPOSED_FACES := {
 	"flume_bent_32": CONDUIT,
 	"weir_gatehouse": GALLERY,
 	"annex_hall": GALLERY,
-	"intake_headworks": FOUNDRY,
 	"dam_eye_chute_east": SANDSTONE,
 	"dam_eye_chute_west": SANDSTONE,
 	"dam_domes_kicker": DECK,
@@ -166,7 +165,7 @@ const CROSSINGS := {
 const RELIEF := {
 	"landmark_dam": [
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574), Vector3(101.7, 21.4, 532)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
@@ -1227,7 +1226,7 @@ const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo",
 const PARK_TREES_MAX := 24
 const COTTONWOOD_RADIUS := 3.4
 const PARK_MIST_ROWS_MAX := 10
-const PARK_FACE_MIN_M := 20.0
+const PARK_SPRAY_OUT_M := 4.0
 const PARK_DRESS_BUDGET_USEC := 2000
 
 
@@ -1472,19 +1471,20 @@ static func _plan_trees_and_mist(scenery: Node3D, sites, map) -> Array:
 			if high - low <= 1.5:
 				trees.append({"foot": Vector3(at.x, low, at.y), "size": rng.randf_range(0.6, 1.0)})
 	var mist: Array[Transform3D] = []
-	var drops: Array = rows.filter(func(row): return row["element"] == "drop" \
-		or (row["landform"] == "dam_face" and row["element"] == "bank" and float(row["size"][1]) >= PARK_FACE_MIN_M))
-	for row in drops.slice(0, PARK_MIST_ROWS_MAX):
+	# Spray hangs at the foot of a row that water falls over, and nowhere else.
+	var falls: Array = rows.filter(func(row): return row.get("water_falls", false))
+	for row in falls.slice(0, PARK_MIST_ROWS_MAX):
 		var f := ParkSites.frame(row)
 		var foot: Vector2 = f["at"] + f["run"] * float(f["half_length"])
 		var y: float = sites.height(foot)
 		var face := Basis(Vector3.UP, ParkSites.yaw_toward(-f["run"]))
-		var across := clampf(float(f["half_width"]), 12.0, 180.0)
-		for j in 9 * ceili(across / 60.0):
-			var at := Vector3(foot.x, 0.0, foot.y) + face * Vector3(rng.randf_range(-across, across), 0.0, rng.randf_range(-2.0, 8.0))
-			at.y = y + rng.randf_range(2.0, 12.0)
+		var across := minf(float(f["half_width"]), 180.0)
+		for j in ceili(across * 0.8):
+			var at := Vector3(foot.x, 0.0, foot.y) + face * Vector3(rng.randf_range(-across, across), 0.0, rng.randf_range(-PARK_SPRAY_OUT_M, 1.0))
+			var puff_m := rng.randf_range(1.6, 3.4)
+			at.y = y + puff_m * rng.randf_range(0.3, 0.8)
 			mist.append(Transform3D(face * Basis(Vector3.BACK, rng.randf_range(-0.7, 0.7)).scaled(
-				Vector3(rng.randf_range(8.0, 18.0), rng.randf_range(5.0, 11.0), 1.0)), at))
+				Vector3(puff_m, puff_m * 0.75, 1.0)), at))
 	if not mist.is_empty():
 		var puff := QuadMesh.new()
 		puff.size = Vector2(2, 2)

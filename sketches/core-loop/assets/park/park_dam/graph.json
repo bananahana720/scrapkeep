@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "32e5c76a53858b4540515968137fad656b6c1b750d83f321a8b375547be591ca",
+  "bake_sha256": "e171de744349fef6d265053b78ef4e21e2760ba0a87b244226f41d48acdbbae9",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,10 +9,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1128395,
-  "edges": 307154,
+  "bytes": 1127747,
+  "edges": 307163,
   "files": {
-    "deposits.bin": "27defe83995afebc38b3343110070bb40c77a04d1a03113662f313cef6e5dcc3"
+    "deposits.bin": "3a584091370cc0753093dfd3ffce8f254695c8ce28d8087c56cfa0877af7cb94"
   },
   "first_failed": "",
   "flags": {
@@ -20,18 +20,18 @@
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4031,
+    "sight_ok": 4028,
     "under": 0
   },
   "full_visit_m": 1783,
   "full_visit_ratio": "1.627",
-  "graph_sha256": "92cff55cd901a79863ca2646a772321cd1479bb6136dd93dbe2ab9b6f9bcd2b8",
+  "graph_sha256": "309fc1d45dd31d8885c7dc32f007cd64770f287e95383818a39fcf00fcf64e09",
   "line_errors": [],
   "line_path_nodes": 103,
   "longest_est_m": 2423,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "f1fdc3f5c77d288831744f08aa82464f4ad5a1874ada5816c45a979897643f7a",
+  "park_sha256": "6c8609f09a83713553881e2aedd0b3423bd190d27138a5f36cbd0496d0ff8c1f",
   "pockets": [
     {
       "clear_ring": [],
@@ -248,7 +248,7 @@
         "viable": false
       },
       {
-        "cost": 1226.7,
+        "cost": 1226.5,
         "d_landmark": 156.1,
         "name": "crest_rail",
         "on_route": false,
@@ -340,7 +340,7 @@
     "crossings": {
       "drop": 81,
       "ride": 9,
-      "walk": 209
+      "walk": 208
     },
     "hidden": [
       {

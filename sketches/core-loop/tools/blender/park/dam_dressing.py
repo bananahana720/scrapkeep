@@ -502,7 +502,8 @@ class Dress:
         hl, hw = self.len / 2, self.wid / 2
         if self.ellipse:
             return [self.fr.world(hw * math.cos(TAU * k / 40), hl * math.sin(TAU * k / 40)) for k in range(40)]
-        return [self.fr.world(x, z) for x, z in ((-hw, -hl), (hw, -hl), (hw, hl), (-hw, hl))]
+        end = hl + REACH.get(self.id, 0.0)
+        return [self.fr.world(x, z) for x, z in ((-hw, -hl), (hw, -hl), (hw, end), (-hw, end))]
 
     def _facets(self, region):
         hps = convex_hps(region)
@@ -1058,10 +1059,12 @@ def style_vents(d):
         pts_o = [(0.5 * d.wid * (r + 0.02) * math.cos(TAU * j / 36), 0.5 * d.len * (r + 0.02) * math.sin(TAU * j / 36)) for j in range(36)]
         pts_i = [(0.5 * d.wid * (r - 0.02) * math.cos(TAU * j / 36), 0.5 * d.len * (r - 0.02) * math.sin(TAU * j / 36)) for j in range(36)]
         for j in range(36):
-            d.decal(d.base, [pts_o[j], pts_o[(j + 1) % 36], pts_i[(j + 1) % 36], pts_i[j]], C("lens"), OFF_MARK, slot="ancient_lens")
+            # Only the vent's eye is lit; the outer rings are the plate's own copper.
+            tone, slot = (C("lens"), "ancient_lens") if k == 0 else (tint(C("copper"), 0.7 + 0.3 * hn(d.id, k, j)), "enamel")
+            d.decal(d.base, [pts_o[j], pts_o[(j + 1) % 36], pts_i[(j + 1) % 36], pts_i[j]], tone, OFF_MARK, slot=slot)
     for j in range(12):
         a = TAU * j / 12
-        d.bar(d.base, (0.5 * d.wid * 0.2 * math.cos(a), 0.5 * d.len * 0.2 * math.sin(a)), (0.5 * d.wid * 0.9 * math.cos(a), 0.5 * d.len * 0.9 * math.sin(a)), 0.22, C("lens"), OFF_MARK, slot="ancient_lens")
+        d.bar(d.base, (0.5 * d.wid * 0.2 * math.cos(a), 0.5 * d.len * 0.2 * math.sin(a)), (0.5 * d.wid * 0.9 * math.cos(a), 0.5 * d.len * 0.9 * math.sin(a)), 0.22, C("iron"), OFF_MARK)
     for j in range(24):
         t = TAU * (j + 0.5) / 24
         r0, r1 = 0.3 + 0.2 * hn(d.id, "s", j), 0.62 + 0.3 * hn(d.id, "e", j)
@@ -1290,6 +1293,8 @@ assert len(ROWS) == 38
 EXTRA_ROWS = {"eye_mouth": {"id": "eye_mouth", "element": "elevated_line", "landform": "slickrock", "society": "ancient", "at": [0, 205], "y": None,
                             "size": [20, 0, 30], "yaw_deg": 180, "verb": "roll", "ride_fact": "layer_mind_quote_spillway", "home": "",
                             "recipe": "dam_eye_mouth", "fit": "drape", "stamp": "plateau", "hole": False, "budget": "landform", "routes": [], "fragment": ""}}
+# Metres a skin runs on past its row's far end, to meet the next row's skin where the two rows leave a gap.
+REACH = {"intake_deck": 1.0}
 LARGE = {"the_eye", "spillway_tunnel", "toe_vent_pits", "headrace", "headrace_step_1", "headrace_step_2"}
 GATES = ("dam_survey_gate_red", "dam_survey_gate_blue", "dam_survey_benchmark")
 HAS_COL = {"the_eye", "spillway_tunnel"}

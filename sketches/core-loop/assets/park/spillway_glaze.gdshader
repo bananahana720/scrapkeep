@@ -63,7 +63,7 @@ void fragment() {
 	vec2 at = vec2(middle + ripple.x * 0.05, along + ripple.y * 0.12);
 	float arrow = (fract(at.y / ARROW_M) - 0.5) * ARROW_M + 4.6 * abs(at.x);
 	float paint = (1.0 - smoothstep(1.30, 1.42, abs(arrow))) * (1.0 - smoothstep(0.70, 0.74, abs(at.x)));
-	paint *= smoothstep(0.38, 0.50, world_patch(vec2(across * 1.9, along * 0.9)) * 0.7 + 0.3 * world_patch(world.xz * 5.0));
+	paint *= smoothstep(0.34, 0.46, world_patch(vec2(across * 4.5, along * 1.6)) * 0.6 + 0.4 * world_patch(world.xz * 7.0));
 
 	vec3 water = mix(wet, vec3(0.045, 0.105, 0.098), 0.28 + 0.30 * eddy);
 	water = mix(water, vec3(0.60, 0.47, 0.22), paint * 0.8);
