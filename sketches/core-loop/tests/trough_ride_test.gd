@@ -13,6 +13,8 @@ extends SceneTree
 # (f) with the trestle down the next ride runs along the hollow, and it can be won;
 # (g) the shader draws the depth the rules use;
 # (h) no working machine stands in the trough, where the camera would fly through it;
+# (s) no water is drawn that is not there: none in a dry trough, none in the air where a span has come down, and the
+#     broken edge pours just as long as water runs over it, also under a ball that has gone on below;
 # (i) the flood is announced: its roar and spray grow as it nears, jets go over both rims in front of it, the span that
 #     breaks groans first and pours afterwards, and a dry trough is still;
 # (k) the bridge breaks in time to be seen, at 60, 90 and 120 Hz and from 14 to 34 m/s: its first leg goes over two seconds
@@ -56,6 +58,7 @@ func _initialize() -> void:
 	_ends()
 	_again()
 	_shader()
+	_no_ghost_water()
 	_bent_in_the_picture()
 	_clear_of_machines()
 	_announced()
@@ -380,6 +383,66 @@ func _shader() -> void:
 		t.check("(g) the shader keeps %s" % line, code.contains(line))
 	t.check("(g) the depth peaks behind the front and runs out", is_equal_approx(TroughRide.depth_behind(5.0), TroughRide.CREST_M)
 		and TroughRide.depth_behind(0.0) == 0.0 and TroughRide.depth_behind(TroughRide.BODY_M) == 0.0 and TroughRide.depth_behind(80.0) > 2.0)
+
+
+func _no_ghost_water() -> void:
+	var trough := Trough.from_row(row)
+	var flood := TroughFlood.new()
+	root.add_child(flood)
+	var shell := ShaderMaterial.new()
+	shell.shader = TroughCourse.SHELL
+	flood.setup(trough, [_drawn(Trough.sheet(trough.line, 0.0, trough.lean)), _drawn(Trough.sheet(trough.ground_line, 0.0))], _drawn(trough.fall_sheet(24.0)), shell)
+	var ride := TroughRide.new(trough)
+	var edge := trough.spans[trough.break_span].x
+	var show := func(seconds: float) -> void:
+		for i in ceili(seconds * 10.0):
+			flood.show_ride(ride, Vector3.ZERO, Vector3.ZERO, 0.1)
+	show.call(0.1)
+	t.eq("(s) before the ride the trough and the hollow are dry", _water_at(flood, 0) + _water_at(flood, 1), [])
+	ride.begin()
+	ride.front = edge + 60.0
+	ride.trough_front = edge + 60.0
+	for i in 3:
+		ride.fallen[i] = 1
+	ride.fallen[trough.break_span] = 1
+	show.call(2.0)
+	var wet := _water_at(flood, 0)
+	t.check("(s) no water hangs where a span has come down", wet.all(func(d: float) -> bool: return d < trough.spans[0].x or d > trough.spans[2].y) and wet.has(edge - 5.0), str(wet))
+	t.check("(s) the broken edge pours while the water runs over it", flood.pour() > 0.5, str(flood.pour()))
+	# The ball has gone on below.
+	while not ride.on_ground_line:
+		ride.step(0.01, _below(ride, edge + 30.0), Vector3.ZERO)
+	show.call(2.0)
+	t.check("(s) under a ball below the water still runs to the edge it pours from", _water_at(flood, 0).has(edge - 5.0) and flood.pour() > 0.5, "%s, %.2f" % [_water_at(flood, 0), flood.pour()])
+	for i in trough.break_span + 1:
+		ride.fallen[i] = 1
+	show.call(2.0)
+	t.check("(s) with the edge gone nothing pours and the trough is dry", _water_at(flood, 0).is_empty() and flood.pour() == 0.0, "%s, %.2f" % [_water_at(flood, 0), flood.pour()])
+	ride.begin()
+	ride.front = edge + 60.0
+	ride.trough_front = edge + 60.0
+	show.call(2.0)
+	t.check("(s) nor on a second ride, along the hollow", _water_at(flood, 0).is_empty() and flood.pour() == 0.0 and not _water_at(flood, 1).is_empty(), "%s, %.2f" % [_water_at(flood, 0), flood.pour()])
+	flood.free()
+	var code: String = TroughFlood.WATER.code
+	for line in ["torn < -tongue_m || back_m > body_m", "UV.x > gone_m.x && UV.x < gone_m.y"]:
+		t.check("(s) the shader leaves out %s" % line, code.contains(line))
+
+
+# Every 5 m from the edge where this sheet, 0 the trough and 1 the hollow, draws water, as its shader decides it.
+func _water_at(flood: TroughFlood, sheet: int) -> Array:
+	var look: ShaderMaterial = (flood.get_node(["TroughWater", "GroundWater"][sheet]) as MeshInstance3D).material_override
+	var front := float(look.get_shader_parameter("front_m"))
+	var gone: Vector2 = look.get_shader_parameter("gone_m") if look.get_shader_parameter("gone_m") != null else Vector2.ZERO
+	var trough := Trough.from_row(row)
+	var out := []
+	var d := fmod(trough.spans[trough.break_span].x, 5.0)
+	while d < trough.line.total:
+		# The foam is torn by up to 2.5 m either way.
+		if front - d + 2.5 >= -TroughRide.SURF_AHEAD_M and front - d <= TroughRide.BODY_M and not (d > gone.x and d < gone.y):
+			out.append(d)
+		d += 5.0
+	return out
 
 
 func _clear_of_machines() -> void:
