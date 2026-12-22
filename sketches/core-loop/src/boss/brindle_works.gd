@@ -11,7 +11,8 @@ const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
-const BANK_LIVE := Rules.SLAG_LIVE
+const BANK_LIVE := 4.0
+const RESIDUAL_HEAT := 2.2
 const BANK_GAP := 3.1
 const BANK_LEAD := 1.5
 const BANK_SPAN := TAU / 3.0
@@ -431,6 +432,7 @@ static func intercept(arena, ball: Vector3, velocity: Vector3, from: Vector3, wa
 	var speed: float = velocity.dot(arena.tangent(angle))
 	if radius < arena.FLOOR_R - 4.0 or absf(speed) < maxf(12.0, 0.9 * velocity.length()):
 		return fallback
+	speed = clampf(speed, -28.0, 28.0)
 	var start := warn
 	var end: float = warn + 2.0 * arena.BANK_R / Rules.CHARGE_SPEED
 	# At the upper bound the bow has travelled the whole diameter.
@@ -446,7 +448,7 @@ static func intercept(arena, ball: Vector3, velocity: Vector3, from: Vector3, wa
 
 # Follow the tangent around the bank rather than projecting straight
 # through its wall. Lock the leading third of the bowl for the whole pour.
-static func heat_bank(mark, arena, ball: Vector3, velocity: Vector3) -> void:
+static func heat_bank(mark, arena, ball: Vector3, velocity: Vector3, abandoned := false) -> void:
 	var offset: Vector3 = (ball - arena.global_position).slide(Vector3.UP)
 	var angle := atan2(offset.z, offset.x)
 	var speed := Vector3(-sin(angle), 0.0, cos(angle)).dot(velocity)
@@ -457,7 +459,7 @@ static func heat_bank(mark, arena, ball: Vector3, velocity: Vector3) -> void:
 	var start := ahead - side * BANK_SPAN * 0.5 * (1.0 - smoothstep(0.0, 8.0, absf(speed)))
 	mark.commit_sector("slag_ring_bank", mark.Threat.Type.INSTANT, arena.global_position,
 		Vector2(arena.FLOOR_R, arena.BANK_R - 3.0), start, start + side * BANK_SPAN,
-		Rules.SLAG_REACH, Rules.SLAG_WARN, BANK_LIVE)
+		Rules.SLAG_REACH, Rules.SLAG_WARN, RESIDUAL_HEAT if abandoned else BANK_LIVE)
 
 
 # Cut across the run to the other hook. Aim once, before painting
