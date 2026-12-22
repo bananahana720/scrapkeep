@@ -26,6 +26,7 @@ var _kept := false
 var _over := false
 var _going := false
 var _clock := 0.0
+var _was := 0.0
 var _next := 1
 var _late := NONE
 var _due := NONE
@@ -46,6 +47,7 @@ func start(run_seed: int, stage: int) -> void:
 	_kept = true
 	_going = not _over
 	_clock = 0.0
+	_was = 0.0
 	_next = 1
 	_late = NONE
 	_lates = 0
@@ -63,6 +65,7 @@ func silence() -> void:
 	if not _going:
 		return
 	_going = false
+	_was = work()
 	silenced.emit()
 
 
@@ -91,6 +94,11 @@ func work() -> float:
 	return minf(steady, _late + maxf(_clock - _late * PERIOD_S - HOLD_S, 0.0) * HURRY / PERIOD_S)
 
 
+# The same between two physics steps, for whatever is drawn.
+func drawn_work() -> float:
+	return lerpf(_was, work(), Engine.get_physics_interpolation_fraction())
+
+
 func until(least_s: float) -> float:
 	if not _going:
 		return INF
@@ -100,11 +108,17 @@ func until(least_s: float) -> float:
 	return _time_of(turn) - _clock
 
 
+# No tick comes late for so long, for whoever sees something coming.
+func put_off(seconds: float) -> void:
+	_clear_s = maxf(_clear_s, seconds)
+
+
 # `give_way` is true while something falls that no late tick may fall on. A hold under way ends at once
 # and nothing is caught up, the tick simply goes on from there. The late one comes another time.
 func step(delta: float, give_way := false) -> void:
 	if not _going:
 		return
+	_was = work()
 	_clear_s = CLEAR_S if give_way else maxf(_clear_s - delta, 0.0)
 	if give_way and _late != NONE:
 		if holding():
