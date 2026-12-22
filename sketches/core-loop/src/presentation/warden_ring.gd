@@ -62,6 +62,7 @@ func bind(warden: Node3D) -> void:
 	_warden = warden
 	name = "WardenRing"
 	top_level = true
+	global_basis = Basis.IDENTITY
 	_backing_material = _material()
 	_backing_material.render_priority = PRIORITY - 1
 	if warden is WardenBody and warden.uses_anchor_body():

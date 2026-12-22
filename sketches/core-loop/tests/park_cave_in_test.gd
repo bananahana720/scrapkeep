@@ -62,7 +62,7 @@ func _run() -> void:
 	var slope: Dictionary = park.park_rows.filter(func(r): return r.id == "plateau_tilt")[0]
 	grade = float(slope.size[1]) / float(slope.size[0])
 	roof_height = float(floor_row.size[1]) + 0.5 * slope.size[1] - grade * (point.y - slope.at[1])
-	t.near("the cave roof sits on the sloped quarry floor", roof_height, -98.63636, 0.05)
+	t.near("the cave roof sits on the sloped quarry floor", roof_height, -77.63636, 0.05)
 	_prepare_rim(site)
 	before = w.terrain.height(point.x, point.y)
 	await _sample("stage load", 0.0, false)
@@ -206,13 +206,13 @@ func _prepare_rim(site: Dictionary) -> void:
 				unique[start + along * metre] = true
 	t.near("every roof vertex follows the slope before the collapse", worst, 0.0, 0.05)
 	# Every 1 m point in all four cells incident to the gate's shared corner.
-	for z in range(254, 259):
-		for x in range(-226, -221):
+	for z in range(-542, -537):
+		for x in range(-280, -275):
 			unique[Vector2(x, z)] = true
 	for at: Vector2 in unique:
 		rim_points.append(at)
-	t.check("rim probes include shared corner [-224,256]", unique.has(Vector2(-224, 256)))
-	var corner_cell := Vector2i(288, 528)
+	t.check("rim probes include shared corner [-278,-540]", unique.has(Vector2(-278, -540)))
+	var corner_cell := Vector2i(261, 130)
 	for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
 		var cell: Vector2i = corner_cell + delta
 		t.eq("shared corner committed hole cell " + str(cell), int(holes[cell.y * 800 + cell.x]), 1 if delta == Vector2i.ZERO else 0)

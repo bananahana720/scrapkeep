@@ -350,7 +350,7 @@ func _live(_delta: float) -> bool:
 		# absorb momentum, but never reverse the ball or fake a second crossing.
 		var drag := -Vector3(v.x, 0.0, v.z) * (1.0 - SLING_KEEP)
 		var lift := Vector3.UP * maxf(0.0, SLING_LIFT - v.y)
-		player.add_external_accel(DamageRule.shove(v, drag + lift) * Engine.physics_ticks_per_second)
+		player.shove(drag + lift)
 		slung += 1
 		if _shock_attack and player.speed_tier() < SpeedTier.CRUISE:
 			hit_player.emit(SHOCK_DAMAGE, Vector3.ZERO)
@@ -363,8 +363,7 @@ func _grant_electric_aura(player, net: Dictionary) -> void:
 	shock_rips += 1
 	var heading: Vector3 = player.planar_velocity()
 	heading = heading.normalized() if heading.length() > 0.1 else (net["normal"] as Vector3)
-	if player.has_method("set_velocity_now"):
-		player.set_velocity_now(player.state.velocity + heading * ELECTRIC_AURA_KICK, "shock_rip")
+	player.shove(heading * ELECTRIC_AURA_KICK)
 	var aura := ElectricAura.new()
 	if world_root != null:
 		world_root.add_child(aura)

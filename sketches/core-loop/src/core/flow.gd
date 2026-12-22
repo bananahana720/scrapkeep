@@ -1,5 +1,6 @@
 extends Node
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -60,6 +61,8 @@ var victory_veil := 0.0
 # True while the win is still being told (hit, trophy, crew); the stage does not move on under it.
 var victory_waits := Callable()
 const WIN_TELL_CAP := 12.0
+# How much longer the player keeps the ball after a win, while the boss falls.
+var play_out := 0.0
 var _victory_hold := 0.0
 var _engaged := false
 var _sighted := false
@@ -95,6 +98,8 @@ var run_won := false
 var victory_lap := true
 var lap: Node3D = null
 var lap_stats := {}
+# The ride is over and this run's crew has not sat down to supper yet.
+var supper_due := false
 var _entrance := {}
 var _owed_entrance := {}
 var _legacy_owner := PackedByteArray()
@@ -165,6 +170,10 @@ func in_play() -> bool:
 	return state == STAGE or state == BEACON or state == GATES or state == LAUNCH or state == BOSS or state == LAP
 
 
+func hands_on() -> bool:
+	return in_play() or (state == VICTORY and play_out > 0.0)
+
+
 func calm() -> bool:
 	return state == GATES or state == LAUNCH
 
@@ -207,8 +216,11 @@ func _exit_tree() -> void:
 	_flush_pending()
 	for path in _boss_reads:
 		var script = _boss_reads[path]
-		if script == null and ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			script = ResourceLoader.load_threaded_get(path)
+		if script == null:
+			if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+				script = BackgroundLoads.take(path)
+			else:
+				BackgroundLoads.drop(path)
 		if script is Script and script.get_script_method_list().any(func(m): return m.name == "settle_arena"):
 			script.call("settle_arena")
 	if ResourceLoader.has_cached(EVENT_FAMILIES_PATH):
@@ -223,7 +235,7 @@ func _load_module(path: String) -> Node:
 		return null
 	var script = _boss_reads.get(path)
 	if not script is Script:
-		script = ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
+		script = BackgroundLoads.take(path) if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
 	if not script is Script:
 		script = load(path)
 	var module: Node = script.new()
@@ -245,8 +257,10 @@ func _read_boss_ahead() -> void:
 		return
 	if not _boss_reads.has(path):
 		_boss_reads[path] = null
-		if not ResourceLoader.exists(path) or ResourceLoader.load_threaded_request(path) != OK:
+		if not ResourceLoader.exists(path):
 			_boss_reads[path] = false
+		else:
+			BackgroundLoads.request(path)
 		return
 	if _boss_reads[path] != null:
 		if _boss_reads[path] is Script:
@@ -255,10 +269,10 @@ func _read_boss_ahead() -> void:
 			if _boss_warms[path] and _boss_reads[path].call("warm_arena"):
 				_boss_warms[path] = false
 		return
-	var status := ResourceLoader.load_threaded_get_status(path)
+	var status := BackgroundLoads.status(path)
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return
-	var script = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	var script = BackgroundLoads.take(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
 	_boss_reads[path] = script if script is Script else false
 	if script is Script and script.get_script_method_list().any(func(m): return m.name == "prepare_arena"):
 		script.call("prepare_arena")
@@ -759,6 +773,10 @@ func riding_exit() -> bool:
 	return _exit_ride != null
 
 
+func presenting_gates() -> bool:
+	return not riding_exit() or _exit_ride.reveal_in <= 0.0
+
+
 # The water over the dam has the ball right now.
 func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()
@@ -917,6 +935,15 @@ func boss_plating_now() -> float:
 	if boss != null and boss.has_method("live_plating"):
 		return float(boss.live_plating())
 	return boss_plating
+
+
+# A boss may ask for a door with nothing written on it but what it says itself.
+# Asked only in the fight: _boss_module() builds the boss it is asked for.
+func door_quiet() -> bool:
+	if state != BOSS:
+		return false
+	var boss := _boss_module()
+	return boss != null and boss.has_method("door_quiet") and boss.door_quiet()
 
 
 func _boss_objective() -> String:
@@ -1124,6 +1151,7 @@ func physics_step(delta: float) -> void:
 		if not run_ends_after(ctx.run.stage):
 			_prewarm_next_stage_events()
 		_victory_left -= delta
+		play_out = maxf(0.0, play_out - delta)
 		if _victory_left <= 0.0 and (_victory_left < -WIN_TELL_CAP or not win_still_telling()):
 			_advance_from(ctx.run.stage)
 		return
@@ -1160,7 +1188,8 @@ func physics_step(delta: float) -> void:
 				beacon.show_progress(beacon.duration * minf(SEALED_CAP, charge))
 				var to_warden := Vector2(ball.x - _warden_at.x, ball.z - _warden_at.z).length()
 				var yard_waiting: bool = gate != null and gate.yard_ahead()
-				if beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting)):
+				var on_runup := not yard_waiting and to_warden <= float(warden.get_meta("engage_radius", -1.0))
+				if on_runup or beacon.phase != beacon.IDLE or bool((load(SHIFT_VARIANTS_PATH) as Script).call("wakes_warden", ctx.run, beacon.radius, to_warden, yard_waiting)):
 					_engage()
 				else:
 					_read_sighting(ball)
@@ -1257,11 +1286,13 @@ func _on_boss_defeated() -> void:
 	_victory_left = VICTORY_SECONDS
 	_victory_hold = 0.0
 	victory_veil = 0.0
+	play_out = 0.0
 	if victory_plan.is_valid():
 		var plan: Dictionary = victory_plan.call()
 		_victory_hold = maxf(0.0, float(plan.get("hold", 0.0)))
 		_victory_left += _victory_hold
 		victory_veil = maxf(0.0, float(plan.get("veil", 0.0)))
+		play_out = victory_veil if bool(plan.get("play_out", false)) else 0.0
 	var boss := String(Worlds.row(ctx.stages.world_of(ctx.run.stage)).get("boss", ""))
 	if bool((load(SECRETS_PATH) as Script).call("note_rout", ctx.profile, boss, ctx.run.run_time)):
 		_save_profile("profile_door_save")
@@ -1307,6 +1338,9 @@ func _begin_ending() -> bool:
 	boss_active = false
 	in_arena = false
 	ctx.events.stage_content_cleared.emit("lap")
+	# A save made after the Mind fell resumes here from the title, not out of a victory beat.
+	# Entering VICTORY drops any lap, so it comes before the lap is made.
+	_set_state(VICTORY)
 	var lap_script := load(VICTORY_LAP_PATH) as Script
 	if lap_script == null:
 		warn_once("victory_lap", "flow: victory lap script did not load; the run ends without the victory lap")
@@ -1344,8 +1378,20 @@ func _close_lap() -> void:
 		lap_stats = lap.stats()
 	ctx.player.set_frozen(true)
 	_flush_pending()
+	supper_due = true
 	_set_state(SUMMARY)
-	_roll_ending()
+
+
+# From the run's numbers to supper with the crew, and from there to the title.
+func go_to_supper() -> void:
+	if state != SUMMARY or not supper_due:
+		return
+	supper_due = false
+	var screens = _screens()
+	if screens != null and screens.has_method("start_supper"):
+		screens.start_supper()
+	else:
+		show_title()
 
 
 func _drop_lap() -> void:
@@ -1368,6 +1414,7 @@ func _end_run(won: bool) -> void:
 
 func _record_end(won: bool) -> void:
 	ctx.run.over = true
+	supper_due = false
 	run_won = won
 	if won and RunTier.note_win(ctx.profile, ctx.run.run_tier):
 		_save_profile("profile_ladder_save")
@@ -1558,7 +1605,8 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 			return
 	if ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
 		return
-	ctx.player.reset_to(ctx.terrain.rescue_point(ball), Vector3(v.x, 0.0, v.z))
+	var back: Dictionary = ctx.terrain.way_back(ball, v)
+	ctx.player.reset_to(back["at"], back["velocity"])
 
 
 func _rescue_lost_ball() -> void:
@@ -1578,7 +1626,7 @@ func objective_text() -> String:
 		"percent": percent,
 		"punch": int(punch_now()),
 		"plating": int(warden_plating()),
-		"hint": stage_def()["warden_hint"],
+		"hint": warden.get_meta("warden_hint", stage_def()["warden_hint"]) if is_instance_valid(warden) else stage_def()["warden_hint"],
 	}
 	match state:
 		STAGE, BEACON:
@@ -1597,7 +1645,7 @@ func objective_text() -> String:
 			return EventKinds.objective("reward_offered")
 		LAUNCH:
 			if riding_exit():
-				return "Ride the river up"
+				return _exit_ride.objective
 			return EventKinds.objective("launched" if _launched else "reward_chosen")
 		BOSS:
 			return _boss_objective()
@@ -1617,6 +1665,6 @@ func _set_state(next: int) -> void:
 	if next == GATES and ctx.stages == ParkDefs:
 		var map = ctx.terrain.map()
 		if map.has_method("exit_ride"):
-			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage))
+			_exit_ride = map.exit_ride(ctx.terrain.park_rows(ctx.run.stage), ctx.tuning.f("cruise"), arrival_heading_after(ctx.run.stage), Callable(ctx.terrain, "height"))
 	state = next
 	ctx.events.flow_changed.emit(NAMES[next])

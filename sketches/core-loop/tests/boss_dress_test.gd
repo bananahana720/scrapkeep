@@ -129,7 +129,8 @@ func _mind_cards() -> void:
 	dress.show_hired()
 	var hired: CanvasLayer = dress.get_node_or_null(MindDress.HIRED_NODE)
 	var stamp: Label = hired.find_child("Stamp", true, false) if hired != null else null
-	_report("the HIRED stamp is inked, never Kindness purple", stamp != null and stamp.text == "HIRED" and not paused
+	_report("the HIRED stamp is inked, never Kindness purple, and lets clicks through", stamp != null and stamp.text == "HIRED" and not paused
+		and (hired.get_child(0) as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE
 		and stamp.get_theme_color("font_color") != Palette.KINDNESS, "stamp %s" % [stamp])
 	root.remove_child(dress)
 	dress.free()
