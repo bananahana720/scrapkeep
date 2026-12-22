@@ -37,7 +37,7 @@ func _run() -> void:
 		await _stand_beside(attack)
 	await _broom()
 	await _floor_goes_first()
-	t.check("every check was reached", t.checks == 22, "%d of 22" % t.checks)
+	t.check("every check was reached", t.checks == 27, "%d of 27" % t.checks)
 	game.free()
 	quit(t.verdict())
 
@@ -142,17 +142,31 @@ func _stand_beside(attack: Array) -> void:
 	t.check("%s spares whoever stands beside it" % attack[0], hits.is_empty(), str(hits))
 
 
-# The broom has a strip for each leaf. Whoever is in it when the arm comes is hit there.
+# The broom has a strip for each leaf. Whoever is in it when the arm comes is hit there. The strips
+# lie flat, so a rolling ball is over them, not in them: ask for the angle.
 func _broom() -> void:
-	await _fresh(3)
-	var at: Vector3 = boss.arena_center() + Vector3.RIGHT * 18.0
-	var red := false
-	for i in 14 * Engine.physics_ticks_per_second:
-		await _hold(at)
-		red = boss.active_hazards().any(func(mark): return mark.contains(ball.shown_position()) and mark.is_live())
-		if not hits.is_empty():
-			break
-	t.check("the broom hits whoever stands in its strip, while the strip is lit", hits.size() == 1 and hits[0][0] == "waking_broom" and red, "%s, lit %s" % [hits, red])
+	for turn in [0.0, 0.5, 0.97]:
+		await _fresh(3)
+		var at: Vector3 = boss.arena_center() + Floors.spoke(1).rotated(Vector3.UP, turn * Floors.ARC) * 18.0
+		var marked := -1
+		var lit := false
+		for i in 14 * Engine.physics_ticks_per_second:
+			await _hold(at)
+			var over: Array = boss.active_hazards().filter(func(mark): return _covers(mark, at))
+			if marked < 0 and not over.is_empty():
+				marked = ticks
+			lit = over.any(func(mark): return mark.is_live())
+			if not hits.is_empty():
+				break
+		t.check("the broom hits whoever stands %.2f into its strip, while a strip there is lit" % turn,
+			hits.size() == 1 and hits[0][0] == "waking_broom" and lit, "%s, lit %s" % [hits, lit])
+		t.check("and that place was marked for 0.9 s or more", marked > 0 and ticks - marked >= 0.9 * Engine.physics_ticks_per_second, "%d ticks" % (ticks - marked))
+
+
+func _covers(mark, at: Vector3) -> bool:
+	var slack: float = (Floors.BROOM_HALF + 0.2) / 18.0
+	var into: float = mark.sweep_offset(at)
+	return into >= -slack and into <= absf(mark.a_to - mark.a_from) + slack
 
 
 # The floor breaks under a blow that is already marked. The mark goes with the floor.
