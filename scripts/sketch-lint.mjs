@@ -2018,7 +2018,7 @@ export function lintL40(file, text) {
         "L40",
         file,
         line.number,
-        "a script's .new passed as a value does not compile in the exported game (the editor accepts it); write func(): return Script.new()",
+        'a script\'s .new passed as a value does not compile in the exported game (the editor accepts it); write Callable(Script, "new"), because a lambda kept in a static var crashes the game when it quits',
       ),
     );
 }

@@ -1842,7 +1842,7 @@ test("L40: flags a script's .new handed over as a value, which the exported game
   const planted = [
     "func setup() -> void:",
     "\tCourse.set_view(Flood.new)",
-    "\tCourse.set_view(func() -> Node3D: return Flood.new())",
+    '\tCourse.set_view(Callable(Flood, "new"))',
     "\tvar made := Flood.new ()",
     '\tprint("Flood.new") # Flood.new',
   ].join("\n");
