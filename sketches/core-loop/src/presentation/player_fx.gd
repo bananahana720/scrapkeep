@@ -237,6 +237,7 @@ func setup(ctx_ref, vfx_ref = null, staged := false) -> void:
 	if staged:
 		await get_tree().process_frame
 	_build_rim()
+	ctx.events.player_died.connect(overdrive_out)
 	_build_rivet_fire()
 	if staged:
 		await get_tree().process_frame
@@ -1760,6 +1761,13 @@ func _build_rim() -> void:
 	_rim.visible = false
 	_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(_rim)
+
+
+# A broken ball does not glow, and nothing would put it out while the world stands still.
+func overdrive_out() -> void:
+	overdrive = false
+	heat = 0.0
+	_rim.visible = false
 
 
 func overdrive_step(speed: float, delta: float) -> bool:

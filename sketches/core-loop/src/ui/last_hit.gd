@@ -17,6 +17,9 @@ const LOOP_STEPS := 56
 # Flags and beams may stick out of the loop, so a figure counts as at most this many times its own radius.
 const TALLEST := 4.0
 const FLAT := 0.08
+# What nobody stands behind and what comes up this close is where the ball is.
+const UNDER_BALL := 3.0
+const BALL_REACH := 1.7
 # A body this far over the edge, in shares of its loop, still counts as in the picture.
 const LOOP_OVER := 0.4
 # The pencil overshoots where it began, as a hand does.
@@ -87,6 +90,10 @@ func _measure() -> void:
 	_middle = place()
 	_reach = 1.0
 	if not is_instance_valid(_body):
+		var ball: Vector3 = _game.ctx.player.shown_position()
+		if _from.is_finite() and Vector2(_from.x - ball.x, _from.z - ball.z).length() < UNDER_BALL:
+			_middle = ball
+			_reach = BALL_REACH
 		return
 	var own = _body.get("radius")
 	_reach = maxf(0.5, float(own)) if own is float else 1.0
