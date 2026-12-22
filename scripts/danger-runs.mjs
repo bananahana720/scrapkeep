@@ -11,7 +11,7 @@ import {
 import { load, page, placeTable } from "./danger-table.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
-const usage = `Usage: node scripts/danger-runs.mjs <folder> [--full] [--extras] [--no-check]
+const usage = `Usage: node scripts/danger-runs.mjs <folder> [--full] [--extras] [--no-check] [--only=<run>,...]
 The recording check, then seven seeded bot runs one after another: to the end of the first park, or whole
 with --full. <folder>/results gets the tables after every run, so a job cut short still leaves them, and a
 run that is there already is not played again. --extras then measures steering and lead_aim.`;
@@ -98,8 +98,14 @@ function main(argv) {
     writeFileSync(check, `${said}\nexit ${ran.status}\n`);
     console.log(said);
   }
+  const only = flags
+    .find((f) => f.startsWith("--only="))
+    ?.slice(7)
+    .split(",");
+  if (only && !only.every((n) => RUNS.map(runName).includes(n))) throw new Error(usage);
   for (const run of RUNS) {
     const name = runName(run);
+    if (only && !only.includes(name)) continue;
     const kept = path.join(results, name);
     if (existsSync(path.join(kept, "arc.ndjson"))) continue;
     const played = path.join(out, name);
