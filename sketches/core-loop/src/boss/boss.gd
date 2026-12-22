@@ -1480,7 +1480,7 @@ func _step_scooter(delta: float) -> void:
 		_eject["t"] += delta
 		var f := clampf(_eject["t"] / Rules.EJECT_FLIGHT, 0.0, 1.0)
 		var to: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
-		var at: Vector3 = (_eject["from"] as Vector3).lerp(to, f) + Vector3.UP * 6.0 * 4.0 * f * (1.0 - f)
+		var at: Vector3 = Works.flight(arena, _eject["from"], to, f)
 		scooter.move_to(at)
 		if f >= 1.0:
 			_eject["landed"] = true
@@ -2036,7 +2036,7 @@ func charge_coming() -> bool:
 func plate_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if state == EJECT and is_instance_valid(scooter):
-		out.append({"at": scooter.global_position, "what": "scooter"})
+		out.append({"at": scooter.global_position, "what": "scooter", "show_tag": scooter_landed()})
 	elif state == FIGHT and phase < 3:
 		var target := works.nearest(ctx.player.shown_position(), phase)
 		if target != null:

@@ -372,7 +372,16 @@ func signal_order(mark) -> void:
 func board_scooter(fallback: Vector3) -> Vector3:
 	if _river == null:
 		return fallback
-	return _river.chair.global_position
+	# Launch the rider from the seat he occupied, not a second seat above it.
+	return _river.chair.global_position - (_stool.position + Vector3.UP * 0.75)
+
+
+static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
+	# Boost out early, then coast down to the locked landing spot.
+	var arc := 4.0 * f * (1.0 - f)
+	var at := origin.lerp(to, f + 0.16 * arc)
+	at.y = maxf(arena.ground(at) + 0.7, lerpf(origin.y, to.y, f) + 1.25 * arc)
+	return at
 
 
 func horn(at: Vector3) -> void:
