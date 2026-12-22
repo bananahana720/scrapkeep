@@ -50,6 +50,10 @@ const SLAP_AT := deg_to_rad(55.0)
 const SLAP_RANGE := 19.0
 const SLAP_REST := 1.1
 const LOOSE_WARN := 1.0
+const OFFER_AHEAD := 5.0
+const OFFER_ASIDE := 5.0
+const OFFER_REACH := 32.0
+const OFFER_TICK := 0.9
 # A ball that leans on its foot is too slow to hit it, and is told to back up.
 const FOOT_R := 7.0
 const FOOT_CLEAR := 9.0
@@ -314,11 +318,24 @@ func _step_room(delta: float) -> void:
 	hand.step(delta, ball)
 	room.stand_axle(phase == LAST_PHASE and _travel.length() > AXLE_CLEAR, ball)
 	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
+	if gloves.held_out() != null and is_instance_valid(pad):
+		gloves.offer(delta, _offer_at(ball), ball)
 	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
 	if beat.running:
 		room.show_beat(_rings_lit(), guard_open(), 1.0 - beat.within())
 	else:
 		room.show_beat([], false, 0.0)
+
+
+# In front of the player's eyes, beside the ball, on the floor of the room.
+func _offer_at(ball: Vector3) -> Vector3:
+	var eye := get_viewport().get_camera_3d()
+	var ahead := -eye.global_basis.z if eye != null else ctx.player.state.velocity as Vector3
+	ahead.y = 0.0
+	ahead = ahead.normalized() if ahead.length() > 0.1 else Vector3.FORWARD
+	var at := ball + ahead * OFFER_AHEAD + ahead.cross(Vector3.UP) * OFFER_ASIDE - _hub()
+	at.y = 0.0
+	return _hub() + at.limit_length(OFFER_REACH)
 
 
 # How bright each floor ring is: they fill outward as the hand winds, and empty inward while the guard is open.
@@ -407,19 +424,30 @@ func ball_slow() -> bool:
 	return ctx.player.planar_velocity().length() < SLOW_SHARE * float(ctx.tuning.f("cruise"))
 
 
-# Every other blow comes down where the ball is going, the rest where it is.
+# Where a ball that keeps its line will be when the mark strikes, inside the room.
+static func ahead_of(ball: Vector3, velocity: Vector3, seconds: float, hub: Vector3) -> Vector3:
+	var out := Vector3(ball.x - hub.x + velocity.x * seconds, 0.0, ball.z - hub.z + velocity.z * seconds)
+	return Vector3(hub.x, ball.y, hub.z) + out.limit_length(MindRoom.rim_r())
+
+
+# From the second phase on one mark of every cycle lies where the ball is going: by turns the hand's and the glove's in
+# the second, always the hand's in the third. A ball that only rolls on is never safe. Steer, brake or jump.
 func _commit_hand() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var center := _hub()
 	var warn := (BANG - MARK) * beat.seconds
 	var at := ball
-	if not ball_slow() and (phase == 3 or _cycle % 2 == 0):
-		at += ctx.player.planar_velocity() * warn
+	if _hand_leads():
+		at = ahead_of(ball, ctx.player.planar_velocity(), warn, center)
 	var out := Vector3(at.x - center.x, 0.0, at.z - center.z)
 	if out.length() < NEAR_HUB:
 		out = Vector3(ball.x - center.x, 0.0, ball.z - center.z)
 	_aim = out.normalized() if out.length() > 0.1 else hand.heading
 	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, MARK, BANG)
+
+
+func _hand_leads() -> bool:
+	return phase == 3 or (phase == 2 and _cycle % 2 == 0)
 
 
 func _hub() -> Vector3:
@@ -433,9 +461,11 @@ func _open() -> void:
 	if phase == 2 and guard.gloves > 0:
 		var center := _hub()
 		var ball: Vector3 = ctx.player.ball_position()
-		var out := Vector3(ball.x - center.x, 0.0, ball.z - center.z)
+		var warn := (SLAP_LANDS - BANG) * beat.seconds
+		var at := ball if _hand_leads() else ahead_of(ball, ctx.player.planar_velocity(), warn, center)
+		var out := Vector3(at.x - center.x, 0.0, at.z - center.z)
 		out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD
-		_lay(MindAttacks.glove_slap(center, out, (SLAP_LANDS - BANG) * beat.seconds), ball, BANG, SLAP_LANDS)
+		_lay(MindAttacks.glove_slap(center, out, warn), ball, BANG, SLAP_LANDS)
 
 
 func _shut() -> void:
@@ -598,6 +628,10 @@ func _on_warden_died(at: Vector3, scrap: int) -> void:
 	_clear_attacks()
 	_phases = null
 	beat.stop()
+	gloves.hold_out()
+	var sound = _sound()
+	if sound != null:
+		sound.book_on_beat("lock_tick", OFFER_TICK)
 	super(at, scrap)
 
 

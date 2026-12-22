@@ -24,6 +24,9 @@ const SIGN_UP := 1.7
 const SIGN_THICK := 0.12
 const ARROW_R := 7.0
 const ARROW_BOB := 0.7
+const OFFER_UP := 2.2
+const OFFER_SETTLE := 5.0
+const OFFER_FOLLOWS := 1.4
 
 var facing := Vector3.FORWARD
 
@@ -32,6 +35,8 @@ var _flying: Array[Dictionary] = []
 var _from_above: Node3D
 var _from_sides: Node3D
 var _near: Array = []
+var _offer: Node3D
+var _offered := 0.0
 var _clock := 0.0
 var _glow := 0.0
 var _plate: StandardMaterial3D
@@ -168,6 +173,36 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	_from_sides.visible = open and cover == MindGuard.TOP and not lone
 	_from_sides.scale = Vector3.ONE + Vector3(1.0, 0.0, 1.0) * 0.12 * bob
 	_step_flying(delta)
+
+
+# The fight is over: the last glove puts its sign away and is held out, palm up.
+func hold_out() -> void:
+	for hand in _hands:
+		if hand.visible and _offer == null:
+			_offer = hand
+	if _offer == null:
+		return
+	_from_above.visible = false
+	_from_sides.visible = false
+	_hands.erase(_offer)
+	for part in ["mind_glove_stop", "mind_glove_bar"]:
+		(_offer.get_node(part) as Node3D).visible = false
+
+
+func held_out() -> Node3D:
+	return _offer
+
+
+# It comes to `at` with its fingers to the ball, and stays where it is once it has been there a moment.
+func offer(delta: float, at: Vector3, ball: Vector3) -> void:
+	_offered += delta
+	if _offer == null or _offered > OFFER_FOLLOWS:
+		return
+	var ease := 1.0 - exp(-OFFER_SETTLE * delta)
+	var to := Vector3(ball.x - at.x, 0.0, ball.z - at.z)
+	_offer.global_position = _offer.global_position.lerp(at + Vector3.UP * OFFER_UP, ease)
+	if to.length() > 0.5:
+		_offer.global_basis = Basis(_offer.global_basis.get_rotation_quaternion().slerp(Basis.looking_at(Vector3.UP, to.normalized()).get_rotation_quaternion(), ease))
 
 
 # A blow that met the gloves: they light and hold.

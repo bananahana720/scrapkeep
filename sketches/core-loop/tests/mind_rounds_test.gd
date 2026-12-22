@@ -4,7 +4,8 @@ extends SceneTree
 # The Mind's fight driven end to end with the real ball. A player who watches the floor and goes in while the hand is
 # down wins in a few minutes; a player who only charges is hurt far more. No line of the fight writes the ball's
 # velocity, the way in it covers is never the only one, and every mark is on the floor long enough to leave.
-# `-- reader`, `-- charger` or `-- idler` runs one player.
+# `learner` reads the same floor but sees each thing 0.9 s late, as a first-timer does.
+# `-- reader`, `-- learner`, `-- charger` or `-- idler` runs one player.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -18,6 +19,7 @@ const CAP_CARELESS := 120.0
 const CIRCLE := 20.0
 const PACE := 22.0
 const REACT := 0.35
+const SLOW_REACT := 0.9
 const LONGEST := 330.0
 const SHORTEST := 75.0
 const LEAST_WARN := 0.9
@@ -30,7 +32,7 @@ var mind
 
 func _initialize() -> void:
 	var parts := OS.get_cmdline_user_args()
-	for who in ["reader", "charger", "idler"]:
+	for who in ["reader", "learner", "charger", "idler"]:
 		if parts.is_empty() or who in parts:
 			await _open()
 			await _play(who)
@@ -91,7 +93,8 @@ func _play(who: String) -> void:
 	var seen_open := 0.0
 	var landings := 0
 	var clock := 0.0
-	var cap := CAP_SECONDS if who == "reader" else CAP_CARELESS
+	var cap := CAP_SECONDS if who in ["reader", "learner"] else CAP_CARELESS
+	var react := SLOW_REACT if who == "learner" else REACT
 	while mind.active() and clock < cap:
 		await physics_frame
 		clock += 1.0 / hz
@@ -121,7 +124,7 @@ func _play(who: String) -> void:
 				var danger := Vector3.ZERO
 				for attack in mind.attacks:
 					var h = attack["hazards"][0]
-					if h.is_done() or h.age < REACT:
+					if h.is_done() or h.age < react:
 						continue
 					var off: float = h.lane_lateral(ball)
 					if absf(off) < h.half_width + 2.0 and h.lane_along(ball) > -2.0:
@@ -135,7 +138,7 @@ func _play(who: String) -> void:
 					var weight = mind.weight_ready()
 					if weight.global_position.distance_to(ball) < 32.0:
 						player.grapple_to(weight.global_position, Vector3.DOWN, weight)
-				elif mind.guard_open() and seen_open > REACT:
+				elif mind.guard_open() and seen_open > react:
 					var over: bool = mind.guard.cover == MindGuard.SIDES
 					var more := {}
 					if over and out.length() < 15.0:
@@ -156,5 +159,8 @@ func _play(who: String) -> void:
 		t.check("it takes minutes, not seconds", clock > SHORTEST and clock < LONGEST, "%.0f s" % clock)
 		t.eq("the fight goes through all four phases", starts.keys(), [1, 2, 3, 4])
 		t.check("every mark is on the floor long enough to leave", least[0] >= LEAST_WARN, "shortest %.2f s" % least[0])
+	elif who == "learner":
+		t.check("a first-timer wins too", mind.routed(), "phase %d after %.0f s" % [mind.phase, clock])
+		t.check("and is hurt on the way", hits.size() >= 1, "%d hits" % hits.size())
 	elif who == "idler":
 		t.check("a ball that sits still is hit again and again", hits.size() >= 10, "%d hits" % hits.size())

@@ -9,6 +9,7 @@ const MindGuard := preload("res://src/boss/mind_guard.gd")
 const Mind := preload("res://src/boss/mind.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const MindRoom := preload("res://src/boss/mind_room.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const Habits := preload("res://src/combat/habits.gd")
 
 const MARK := 2
@@ -26,6 +27,7 @@ func run(t) -> void:
 	_help(t)
 	_hands_off(t)
 	_fair(t)
+	_ahead(t)
 
 
 # {count: [seconds it was passed]} over some seconds, with the music `heard` as a Callable(clock) -> bar row.
@@ -142,7 +144,7 @@ func _help(t) -> void:
 
 # Every line of a script that reaches the ball by anything but a plain read, or the camera at all.
 func _touches(code: String) -> Array:
-	var reads := RegEx.create_from_string("ctx\\.player\\.(ball_position\\(\\)|shown_position\\(\\)|planar_velocity\\(\\)|state\\.velocity(?!\\s*[-+*/]?=[^=])|kit$)|ctx\\.player [!=]= null")
+	var reads := RegEx.create_from_string("ctx\\.player\\.(ball_position\\(\\)|shown_position\\(\\)|planar_velocity\\(\\)|speed_tier\\(\\)|state\\.velocity(?!\\s*[-+*/]?=[^=])|kit$)|ctx\\.player [!=]= null")
 	var bad := RegEx.create_from_string("ctx\\.player\\b|linear_velocity|angular_velocity|apply_(central_)?(impulse|force)|reset_to|camera\\.|\\.yaw\\b|kit\\.(hooked|anchor_body)\\s*=[^=]|kit\\.\\w*(hook|winch|release|grapple|brake|boost)\\w*\\(")
 	var out := []
 	for line in code.split("\n"):
@@ -185,3 +187,36 @@ func _fair(t) -> void:
 			if absf(at.x) <= d["half"] and at.dot(d["dir"]) <= d["ahead"]:
 				caught.append(turn)
 		t.check("%s: a straight roll at %d m/s is out in time" % [row[0], ROLL], caught.all(func(turn): return turn < row[2]), "caught at %s degrees off the line, %.2f s" % [caught, d["warn"]])
+
+
+# A mark laid ahead catches the ball that keeps its line, and lets go of the one that turns a little, at every speed
+# the ball fights at.
+func _ahead(t) -> void:
+	var beat := MindBeat.new()
+	beat.tempo(3)
+	var warn := (BANG - MARK) * beat.seconds
+	var held := []
+	var missed := []
+	for speed in [14.0, 20.0, 28.0]:
+		for from in [Vector3(20, 0, 0), Vector3(-14, 0, 12), Vector3(0, 0, -26)]:
+			for turn in range(0, 360, 30):
+				var velocity: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(turn)) * speed
+				var there: Vector3 = Mind.ahead_of(from, velocity, warn, Vector3.ZERO)
+				var straight: Vector3 = from + velocity * warn
+				if straight.length() > MindRoom.rim_r() - Tuning.RADIUS or straight.length() < Mind.NEAR_HUB:
+					continue
+				var lane: Dictionary = MindAttacks.hand_lane(Vector3.ZERO, there.normalized(), MindRoom.rim_r(), warn)
+				if not _under(lane, straight):
+					missed.append([speed, from, turn])
+				var clear := false
+				for steer in [-35.0, 35.0]:
+					clear = clear or not _under(lane, from + velocity.rotated(Vector3.UP, deg_to_rad(steer)) * warn)
+				if not clear:
+					held.append([speed, from, turn])
+	t.eq("a ball that keeps its line is under the mark when it strikes", missed, [])
+	t.eq("a turn of 35 degrees gets it out", held, [])
+
+
+func _under(lane: Dictionary, ball: Vector3) -> bool:
+	var along: float = ball.dot(lane["dir"])
+	return along >= 0.0 and along <= lane["ahead"] and absf(ball.dot(lane["dir"].cross(Vector3.UP))) <= lane["half"]
