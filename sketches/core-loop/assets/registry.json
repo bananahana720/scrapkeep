@@ -59448,6 +59448,336 @@
    }
   },
   {
+   "id": "trace_dust_run_a_colour.png",
+   "path": "res://assets/textures/traces/dust_run_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_a_normal.png",
+   "path": "res://assets/textures/traces/dust_run_a_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_a_surface.png",
+   "path": "res://assets/textures/traces/dust_run_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_b_colour.png",
+   "path": "res://assets/textures/traces/dust_run_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_b_normal.png",
+   "path": "res://assets/textures/traces/dust_run_b_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_run_b_surface.png",
+   "path": "res://assets/textures/traces/dust_run_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_a_colour.png",
+   "path": "res://assets/textures/traces/dust_skid_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_a_normal.png",
+   "path": "res://assets/textures/traces/dust_skid_a_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_a_surface.png",
+   "path": "res://assets/textures/traces/dust_skid_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_b_colour.png",
+   "path": "res://assets/textures/traces/dust_skid_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_b_normal.png",
+   "path": "res://assets/textures/traces/dust_skid_b_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_skid_b_surface.png",
+   "path": "res://assets/textures/traces/dust_skid_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_start_colour.png",
+   "path": "res://assets/textures/traces/dust_start_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_start_normal.png",
+   "path": "res://assets/textures/traces/dust_start_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_start_surface.png",
+   "path": "res://assets/textures/traces/dust_start_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_stop_colour.png",
+   "path": "res://assets/textures/traces/dust_stop_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_stop_normal.png",
+   "path": "res://assets/textures/traces/dust_stop_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_dust_stop_surface.png",
+   "path": "res://assets/textures/traces/dust_stop_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_run_a_colour.png",
+   "path": "res://assets/textures/traces/hard_run_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_run_a_surface.png",
+   "path": "res://assets/textures/traces/hard_run_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_run_b_colour.png",
+   "path": "res://assets/textures/traces/hard_run_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_run_b_surface.png",
+   "path": "res://assets/textures/traces/hard_run_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_skid_a_colour.png",
+   "path": "res://assets/textures/traces/hard_skid_a_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_skid_a_surface.png",
+   "path": "res://assets/textures/traces/hard_skid_a_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_skid_b_colour.png",
+   "path": "res://assets/textures/traces/hard_skid_b_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_skid_b_surface.png",
+   "path": "res://assets/textures/traces/hard_skid_b_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_start_colour.png",
+   "path": "res://assets/textures/traces/hard_start_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_start_surface.png",
+   "path": "res://assets/textures/traces/hard_start_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_stop_colour.png",
+   "path": "res://assets/textures/traces/hard_stop_colour.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
+   "id": "trace_hard_stop_surface.png",
+   "path": "res://assets/textures/traces/hard_stop_surface.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/ground_traces.gd",
+   "provenance": {
+    "recipe": "tools/trace_marks.py",
+    "source": "drawn by the script, no picture went into it"
+   }
+  },
+  {
    "id": "nb3_plate_fleet.png",
    "path": "res://assets/textures/ui/nb3_plate_fleet.png",
    "class": "texture",
@@ -62391,6 +62721,36 @@
   "timber_portal",
   "timber_portal_detail1",
   "timber_portal_detail2",
+  "trace_dust_run_a_colour.png",
+  "trace_dust_run_a_normal.png",
+  "trace_dust_run_a_surface.png",
+  "trace_dust_run_b_colour.png",
+  "trace_dust_run_b_normal.png",
+  "trace_dust_run_b_surface.png",
+  "trace_dust_skid_a_colour.png",
+  "trace_dust_skid_a_normal.png",
+  "trace_dust_skid_a_surface.png",
+  "trace_dust_skid_b_colour.png",
+  "trace_dust_skid_b_normal.png",
+  "trace_dust_skid_b_surface.png",
+  "trace_dust_start_colour.png",
+  "trace_dust_start_normal.png",
+  "trace_dust_start_surface.png",
+  "trace_dust_stop_colour.png",
+  "trace_dust_stop_normal.png",
+  "trace_dust_stop_surface.png",
+  "trace_hard_run_a_colour.png",
+  "trace_hard_run_a_surface.png",
+  "trace_hard_run_b_colour.png",
+  "trace_hard_run_b_surface.png",
+  "trace_hard_skid_a_colour.png",
+  "trace_hard_skid_a_surface.png",
+  "trace_hard_skid_b_colour.png",
+  "trace_hard_skid_b_surface.png",
+  "trace_hard_start_colour.png",
+  "trace_hard_start_surface.png",
+  "trace_hard_stop_colour.png",
+  "trace_hard_stop_surface.png",
   "trail_any_downbeat",
   "trail_atlas.png",
   "trail_cannon_recital",
