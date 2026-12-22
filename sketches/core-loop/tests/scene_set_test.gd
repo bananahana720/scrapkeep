@@ -1,0 +1,126 @@
+extends SceneTree
+
+# The places people left (scene_set.gd), on level ground with no drawn world.
+# (a) every row in every park's props file has its own id and a model that is there;
+# (b) none of it is solid, so nothing in it can hold a ball;
+# (c) a ball passing in front leaves it whole; one rolling through between the posts takes bench, boots and boards
+#     with it, and the roof and the posts stay up;
+# (d) a chain knocked off its rail lets down what hangs on it, and nothing else;
+# (e) two posts gone bring down the roof over them with its clothes, and no other roof;
+# (f) what flew lies on the ground, in the same place at 60, 90 and 120 Hz.
+# PLANT --plant-solid -> (b) a solid stands in it
+# PLANT --plant-rate  -> (f) one run is thrown a little harder
+
+const T := preload("res://tests/support/t.gd")
+const SceneSet := preload("res://src/world/scene_set.gd")
+const PROPS := "res://src/world/park/props"
+const ROW := {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3}
+const GROUND_Y := 3.0
+const GRAVITY := 20.0
+const LONG_ENOUGH_S := 6.0
+
+var t := T.new("scene_set_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_rows()
+	var still := _stand()
+	if T.plant_active("--plant-solid"):
+		still.add_child(StaticBody3D.new())
+	t.eq("nothing in it is solid", still.find_children("*", "CollisionObject3D", true, false).size(), 0)
+	_roll(still, Vector3(-9, 1, 4.2), Vector3(9, 1, 4.2), 30.0)
+	t.check("a ball passing in front leaves it whole", not still.broken and _gone(still, "").is_empty(), str(_gone(still, "")))
+	still.free()
+	for speed: float in [14.0, 30.0]:
+		var through := _stand()
+		_roll(through, Vector3(-4.6, 1, 7), Vector3(-4.6, 1, -7), speed)
+		var what := "a ball at %d m/s through the middle of a bay" % int(speed)
+		t.check(what + " takes boots", _gone(through, "boot").size() >= 2, str(_gone(through, "boot")))
+		t.check(what + " takes the bench", _gone(through, "bit_bench").size() >= 2, str(_gone(through, "bit_bench")))
+		t.check(what + " takes boards, not the wall", _gone(through, "bit_wall").size() in range(6, 18), str(_gone(through, "bit_wall").size()))
+		t.eq(what + " leaves the posts", _gone(through, "post").size(), 0)
+		t.eq(what + " leaves the roof", _gone(through, "roof").size(), 0)
+		for chain: String in _gone(through, "chain"):
+			var number := chain.split("_")[1]
+			t.check("what hung on chain %s came down" % number, not _gone(through, "cloth_" + number).is_empty())
+		t.eq("and nothing else did", _gone(through, "cloth").size() + _gone(through, "hook").size(), _gone(through, "chain").size())
+		_on_the_ground(through)
+		through.free()
+	var struck := _stand()
+	_roll(struck, Vector3(-2.333, 1, 7), Vector3(-2.333, 1, -7), 24.0)
+	t.eq("a frame's two posts bring down the roofs on both sides", _gone(struck, "roof"), ["roof_0", "roof_1"])
+	t.check("with the clothes under them", _gone(struck, "cloth").size() >= 9, str(_gone(struck, "cloth")))
+	t.eq("and the empty hooks on the far side still hang", _gone(struck, "hook").size() < 5, true)
+	_on_the_ground(struck)
+	struck.free()
+	var places := []
+	for hz: int in [60, 90, 120]:
+		var speed := 25.0 if T.plant_active("--plant-rate") and hz == 90 else 24.0
+		var place := _stand()
+		_roll(place, Vector3(-4.6, 1, 7), Vector3(-4.6, 1, -7), speed, hz)
+		var at := {}
+		for id: String in _gone(place, ""):
+			at[id] = _middle(place, id)
+		places.append(at)
+		place.free()
+	for k in [1, 2]:
+		t.eq("the same pieces go at every rate", places[k].keys(), places[0].keys())
+		var most := 0.0
+		for id in places[0]:
+			most = maxf(most, places[0][id].distance_to(places[k].get(id, Vector3.INF)))
+		t.check("and lie in the same places", most < 0.35, "%.3f m apart" % most)
+	quit(t.verdict())
+
+
+func _rows() -> void:
+	for file in DirAccess.get_files_at(PROPS):
+		if file.get_extension() != "json":
+			continue
+		var ids := []
+		for row in SceneSet.rows_of(file.get_basename()):
+			t.check("%s %s stands once" % [file, row["id"]], row["id"] not in ids)
+			ids.append(row["id"])
+			t.check("%s has its model" % row["id"], ResourceLoader.exists(SceneSet.MODEL % row["model"]))
+
+
+func _stand() -> SceneSet:
+	var place := SceneSet.new()
+	root.add_child(place)
+	place.setup(ROW, {"ground": func(_x: float, _z: float) -> float: return GROUND_Y, "gravity": GRAVITY})
+	place.set_process(false)
+	place.set_physics_process(false)
+	return place
+
+
+func _roll(place: SceneSet, from: Vector3, to: Vector3, speed: float, hz := 60) -> void:
+	var way := (to - from).normalized() * speed
+	var delta := 1.0 / hz
+	var ticks := ceili(from.distance_to(to) / speed * hz)
+	for k in ticks + int(LONG_ENOUGH_S * hz):
+		if k <= ticks:
+			place.step_ball(place.global_transform * (from + way * k * delta), place.global_basis * way, delta)
+		place._process(delta)
+
+
+func _gone(place: SceneSet, prefix: String) -> Array:
+	var names := place.fallen().filter(func(id: String) -> bool: return id.begins_with(prefix))
+	names.sort()
+	return names
+
+
+func _middle(place: SceneSet, id: String) -> Vector3:
+	var view: MeshInstance3D = place.find_child(id, true, false)
+	return view.global_transform * view.get_aabb().get_center()
+
+
+func _on_the_ground(place: SceneSet) -> void:
+	var worst := 0.0
+	for id: String in _gone(place, ""):
+		var view: MeshInstance3D = place.find_child(id, true, false)
+		var low := (view.global_transform * view.get_aabb()).position.y - GROUND_Y
+		worst = maxf(worst, absf(low))
+	t.check("all of it lies on the ground", worst < 0.12, "%.2f m off" % worst)

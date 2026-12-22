@@ -2,6 +2,9 @@
  "schema": "scrapkeep-park-props/1",
  "map": "park_pit",
  "kit": "res://assets/models/park/props/pit/manifest.json",
+ "set_rows": [
+  {"id": "shed", "model": "world_two/pit_change_house", "at": [30, -362], "yaw_deg": -136.3}
+ ],
  "templates": {
   "low_marker": {
    "story": "Bench marker knocked flat, the old bell on its side, lagging dropped where the crew left.",
