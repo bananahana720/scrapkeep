@@ -86,6 +86,14 @@ func _run() -> void:
 		return
 	terrain.finish_scatter(stage)
 	game.presentation.park_props.finish()
+	# With an empty shader cache the game stands still behind its curtain until the first draws are done.
+	for i in WAIT_TICKS:
+		if not paused:
+			break
+		await process_frame
+	if paused:
+		_fail("the game never let go of its start curtain")
+		return
 	game.ctx.calm = true
 	game.run.set_max_hp(999999.0)
 	game.player.source = Intent.Scripted.new()
