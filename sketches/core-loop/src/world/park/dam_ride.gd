@@ -96,6 +96,11 @@ func clear() -> void:
 		_rig.reset_gates()
 
 
+# Where the water leaves the park.
+func way_out() -> Vector3:
+	return foot + (Vector3.RIGHT if axis == "x" else Vector3.BACK) * run + Vector3.UP * (rise - fall)
+
+
 # Whether the water had the ball on the last step, not just whether this ride is set up.
 func carrying() -> bool:
 	return _carrying

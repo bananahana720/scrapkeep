@@ -785,6 +785,11 @@ func ride_carrying() -> bool:
 	return riding_exit() and _exit_ride.carrying()
 
 
+# Where that water leaves the park. INF when no such ride is set up.
+func ride_out() -> Vector3:
+	return _exit_ride.way_out() if riding_exit() else Vector3.INF
+
+
 func _clear_exit_ride() -> void:
 	if riding_exit():
 		_exit_ride.clear()

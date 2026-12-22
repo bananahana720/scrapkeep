@@ -220,6 +220,10 @@ func targets() -> Array[Dictionary]:
 		"gates":
 			for at in gate_points:
 				out.append({"at": at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
+		"launch":
+			var out_at: Vector3 = flow.ride_out()
+			if out_at.is_finite():
+				out.append({"at": out_at, "kind": "reward_offered", "icon": _glyph("obj_gate")})
 		"boss":
 			var boss = game.ctx.boss
 			if is_instance_valid(boss) and boss.has_method("plate_targets") and Objectives.ROWS.has(objective_id):
@@ -561,7 +565,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var far := sqrt(lit.m)
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
 		if strength > 0.0:
-			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * 0.5), "strength": strength})
+			# In whole pixels: a lamp that hangs still is not drawn again.
+			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * 0.5).round(), "strength": snappedf(strength, 0.02)})
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
