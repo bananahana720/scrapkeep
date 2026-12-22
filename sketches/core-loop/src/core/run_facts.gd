@@ -37,7 +37,7 @@ const NAMES := {
 	"sat_with": "a name",
 	"cage_closed": "yes or no",
 	"foreman_at_camp": "yes or no",
-	"follows_dot": "yes or no",
+	"keeps_line": "yes or no",
 	"water_on": "yes or no",
 	"hoist_on": "yes or no",
 	"sails_out": "yes or no",
