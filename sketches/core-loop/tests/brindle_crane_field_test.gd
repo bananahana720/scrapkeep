@@ -24,6 +24,8 @@ const Ship := preload("res://src/boss/requisition.gd")
 const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const T := preload("res://tests/support/t.gd")
 
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
+
 var _t := T.new("brindle_crane_field_test")
 var _game
 var _boss
@@ -260,7 +262,8 @@ func _check_sweeps(hz: int) -> void:
 	var markers = _game.hud.edge_markers
 	markers.objective_id = "shoot_magnets"
 	_check_winding_house(hz)
-	for _tick in 14 * hz:
+	# The boss may hold its first attack this long for the player to see it (opening_beat.gd).
+	for _tick in int(14.0 + OpeningBeat.CAP_SECONDS) * hz:
 		_boss.advance(1.0 / hz)
 		var active := [null, null]
 		var hazards: Array = _boss.active_hazards()

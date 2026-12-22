@@ -14,7 +14,7 @@ const RISE_UP := 12.0
 var ctx
 var player
 var crash_spray: Callable
-var reward_held: Callable
+var reward_pending: Callable
 var _played_this_run := {}
 var _earned_in_fight := {}
 var _world_beaten := {}
@@ -26,6 +26,7 @@ var _clear_due := ""
 var _chain: Array[String] = []
 var _victory_ids := {}
 var _chain_from := ""
+var _beat_due := false
 var _playing := {}
 var _world := []
 var _slow := {}
@@ -47,6 +48,7 @@ func setup(ctx_ref, player_ref) -> void:
 		_after_clear = ""
 		_drop_clear()
 		_chain.clear()
+		_beat_due = false
 		_end_slow()
 		if player != null:
 			player.stop_all())
@@ -65,6 +67,7 @@ func setup(ctx_ref, player_ref) -> void:
 		player.finished.connect(_on_finished)
 	if ctx.flow != null and "victory_plan" in ctx.flow:
 		ctx.flow.victory_plan = plan_victory
+		ctx.flow.victory_waits = _telling_win
 
 
 func _boss_id() -> String:
@@ -346,8 +349,7 @@ func _ask_clear() -> void:
 		return
 	var id := _clear_due
 	_clear_due = ""
-	if _slow.is_empty():
-		set_process(false)
+	_rest()
 	_played_this_run[id] = true
 	if player == null or not player.play(id, _seed(), _anchors()):
 		if busy != null:
@@ -364,8 +366,7 @@ func _drop_clear() -> void:
 	var busy = ctx.get("screen_busy") if ctx != null else null
 	if busy != null:
 		busy.done(id)
-	if _slow.is_empty():
-		set_process(false)
+	_rest()
 
 
 func _on_finished(id: String, skipped: bool) -> void:
@@ -393,24 +394,38 @@ func _on_finished(id: String, skipped: bool) -> void:
 	if String(_slow.get("id", "")) == id:
 		_end_slow()
 	var held := float(info.get("held", 0.0))
+	var cut := "" if player.played.is_empty() else String(player.played.back().get("cut", ""))
 	if skipped and _victory_ids.has(id):
-		var owed := held
-		for later in _chain:
-			owed += float(_playing.get(later, {}).get("held", 0.0))
-			_playing.erase(later)
-		_chain.clear()
-		_victory_ids.clear()
+		# Moving on: this beat's share of the wait is given back and the next one comes up.
 		if ctx.flow != null and ctx.flow.has_method("cut_victory"):
-			ctx.flow.cut_victory(owed)
+			ctx.flow.cut_victory(held)
 		held = 0.0
 	if not player.played.is_empty() and String(player.played.back().get("id", "")) == id:
 		player.played.back()["held"] = snappedf(held, 0.01)
 	elif skipped:
 		held = 0.0
-	if not skipped and id == _chain_from and not _chain.is_empty():
-		var next: String = _chain.pop_front()
-		_chain_from = next
-		_play(next, float(_playing.get(next, {}).get("held", 0.0)))
+	if cut in ["", "skipped"] and id == _chain_from and not _chain.is_empty():
+		_next_beat()
+
+
+# The new crew member waits for the trophy: the hit, the trophy, then the crew.
+func _next_beat() -> void:
+	_beat_due = reward_pending.is_valid() and bool(reward_pending.call())
+	if _beat_due:
+		set_process(true)
+		return
+	var next: String = _chain.pop_front()
+	_chain_from = next
+	_play(next, float(_playing.get(next, {}).get("held", 0.0)))
+
+
+func _telling_win() -> bool:
+	return reward_pending.is_valid() and bool(reward_pending.call()) or not _chain.is_empty() \
+		or player != null and player.playing and _victory_ids.has(player.id)
+
+
+func _rest() -> void:
+	set_process(_beat_due or _clear_due != "" or not _slow.is_empty())
 
 
 func _on_flow_changed(state: String) -> void:
@@ -423,6 +438,7 @@ func _on_flow_changed(state: String) -> void:
 		_chain.clear()
 		_victory_ids.clear()
 		_chain_from = ""
+		_beat_due = false
 		for active_id in _playing.keys():
 			if bool(_playing[active_id].get("busy", false)) and ctx.get("screen_busy") != null:
 				ctx.screen_busy.done(active_id)
@@ -461,9 +477,9 @@ func _world_beat(id: String, beat: Dictionary, anchors: Dictionary) -> void:
 				_world.append(fall)
 				_playing[id]["fall"] = fall
 				if kit != null:
-					anchors["wreck"] = fall.stage_kit(kit, motion, ctx.player.shown_position(), beat.seconds, ctx.root.audio(), reward_held)
+					anchors["wreck"] = fall.stage_kit(kit, motion, ctx.player.shown_position(), beat.seconds, ctx.root.audio(), Callable())
 				else:
-					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio(), reward_held)
+					fall.stage(anchors.get("scooter"), ctx.player.shown_position(), beat.seconds, ctx.root.audio())
 					anchors["wreck"] = fall.frame_rout(ctx.player.shown_position)
 		"glance":
 			_glance(String(beat.get("anchor", "ship")), float(beat.get("seconds", 0.9)), float(beat.get("at", 0.0)), id)
@@ -499,9 +515,13 @@ func _slow_for(id: String, at: float, seconds: float, scale: float) -> void:
 func _process(_delta: float) -> void:
 	if _clear_due != "":
 		_ask_clear()
+	if _beat_due:
+		if _chain.is_empty():
+			_beat_due = false
+		else:
+			_next_beat()
 	if _slow.is_empty():
-		if _clear_due == "":
-			set_process(false)
+		_rest()
 		return
 	if not player.has(String(_slow.id)):
 		_end_slow()
@@ -514,8 +534,7 @@ func _end_slow() -> void:
 	if _slow.is_empty():
 		return
 	_slow = {}
-	if _clear_due == "":
-		set_process(false)
+	_rest()
 	ctx.root.slow_motion(1.0)
 
 
