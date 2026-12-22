@@ -78,13 +78,14 @@ func _at_rate(rate: int) -> Dictionary:
 	return {"top": carried.top, "kicked_top": kicked.top}
 
 
-# A flight with jump held. `from` is measured from the vent. After half a second `kick` is added to the climb.
+# A flight with jump held, in air that has not carried anyone since the last ground. `from` is measured from the vent. After half a second `kick` is added to the climb.
 func _fly(from: Vector3, speed: Vector3, seconds: float, kick := 0.0) -> Dictionary:
 	var events := Events.new()
 	world.add_child(events)
 	var ball := Player.new()
 	world.add_child(ball)
 	var vent := Vector3(row["at"].x, 0.0, row["at"].y)
+	rig.rest_air()
 	ball.setup(Tuning.new(), events, vent + from)
 	ball.source = Intent.Scripted.new()
 	ball.source.hold = {"jump_held": true}

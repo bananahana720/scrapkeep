@@ -10,6 +10,7 @@ const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
+const RisingAir := preload("res://src/world/rising_air.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const WaterTube := preload("res://src/world/water_tube.gd")
@@ -775,6 +776,7 @@ func strike_target(ball: Vector3) -> Vector3:
 
 func reset() -> void:
 	_strike = null
+	rest_air()
 	for b in barges:
 		b["time"] = b["spec"]["offset"]
 		b["last"] = Vector3.INF
@@ -1056,17 +1058,22 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		_step_wall(w, ball, velocity, kit, facts)
 	_thermal_quiet = maxf(0.0, _thermal_quiet - delta)
 	for t in thermals:
-		if kit == null or not kit.gliding:
-			continue
+		_show_air(t, delta)
+		var air: RisingAir = t["air"]
 		var base: Vector3 = t["base"]
-		if Vector2(ball.x - base.x, ball.z - base.z).length() > t["spec"]["radius"] or ball.y < base.y or ball.y > base.y + t["spec"]["height"]:
+		if kit == null or not kit.gliding or Vector2(ball.x - base.x, ball.z - base.z).length() > t["spec"]["radius"] \
+				or ball.y < base.y or ball.y > base.y + t["spec"]["height"]:
+			air.leave(delta)
+			continue
+		air.carry(delta)
+		if air.lift() <= 0.0:
 			continue
 		kit.lifted_by_air()
-		var lift := clampf((THERMAL_RISE - velocity.y) / maxf(delta, 0.0001), 0.0, THERMAL_LIFT)
+		var lift := clampf((THERMAL_RISE - velocity.y) / maxf(delta, 0.0001), 0.0, THERMAL_LIFT) * air.lift()
 		facts.append({"kind": "accel", "accel": Vector3.UP * lift})
 		if _thermal_quiet <= 0.0:
 			_thermal_quiet = THERMAL_GAP
-			facts.append({"kind": "fact", "fact": "thermal_ride", "at": ball})
+			facts.append({"kind": "fact", "fact": "thermal_ride", "at": ball, "loud": air.shown})
 			facts.append({"kind": "codex", "id": "steam_thermal", "at": ball})
 	if not riding:
 		var glazed := false
@@ -2701,7 +2708,22 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 		pylon.position = base + Vector3(float(spec["radius"]) * 0.78, 0.0, 0.0)
 		_range_tree(pylon)
 		add_child(pylon)
-	return {"spec": spec, "base": base}
+	return {"spec": spec, "base": base, "air": RisingAir.new(spec), "look": column.material_override}
+
+
+# The ball has touched something it can roll on, so every column carries it afresh.
+func rest_air() -> void:
+	for t in thermals:
+		(t["air"] as RisingAir).rest()
+
+
+func _show_air(t: Dictionary, delta: float) -> void:
+	var air: RisingAir = t["air"]
+	var was := air.shown
+	air.step_shown(delta)
+	if was < 1.0 or air.shown < 1.0:
+		t["look"].set_shader_parameter("shown", air.shown)
+		t["look"].set_shader_parameter("lag_s", air.lag_s)
 
 
 func _dial(at: Vector3, spec := {}) -> MeshInstance3D:

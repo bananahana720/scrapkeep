@@ -7,6 +7,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Director := preload("res://src/world/director.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
+const RisingAir := preload("res://src/world/rising_air.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
 const SCHEMA := "scrapkeep-park/1"
@@ -435,6 +436,9 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_site(out, id, row, rows)
 		if row.has("finish") and not IndustrialKit.FINISHES.has(row.finish):
 			_add(out, id, "finish", "unknown machinery finish")
+		var wrong := carries_wrong(row)
+		if wrong != "":
+			_add(out, id, "carries_s", wrong)
 		for key in CONTRAPTION_KEYS[row["kind"]]:
 			if not row.has(key):
 				_add(out, id, "missing", "%s contraption needs %s" % [row["kind"], key])
@@ -468,6 +472,13 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		if pilot != "" and ClassDef.by_id(pilot) == null:
 			_add(out, id, "reference", "pilot %s is no class id" % pilot)
 	return out
+
+
+static func carries_wrong(row: Dictionary) -> String:
+	var least := RisingAir.UNTOUCHED_S + RisingAir.SIGN_S
+	if not row.has("carries_s") or (row["kind"] == "thermal" and _is_num(row["carries_s"]) and row["carries_s"] >= least):
+		return ""
+	return "only rising air has carries_s, a number of at least %.0f" % least
 
 
 # One rope over one wheel: the skip and the cage hang a wheel's width apart with the wheel between them.
