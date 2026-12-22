@@ -10,6 +10,9 @@ extends RefCounted
 # rank settles a tie between moments that are equally specific. wait: seconds a moment holds
 # out for a free instant before it is gone. in_fight: whoever answers it may speak in a fight.
 # per_act: lines it gets in each act. every: seconds between two lines of it.
+# boss: the boss's own word. It does not sit out the rest after another line, and any two such
+# lines are 20 s apart. boss_cue carries "who" (waking, mind) and "what" (hit_big, piece_off,
+# missed, hit_landed).
 # quiet: a line of its own accord. set_piece: not an answer either, it comes when it comes. Two
 # lines of the others, the answers to something the player did, never follow each other.
 # first_call: beats every other moment, plays its rows in sheet order, one after the other
@@ -18,7 +21,8 @@ extends RefCounted
 const ROWS := {
 	"opening": {"rank": 98, "wait": 2.0, "first_call": true, "set_piece": true, "fixed": true},
 	"low_health": {"rank": 95, "wait": 4.0, "in_fight": true, "per_act": 1, "set_piece": true},
-	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true},
+	"boss_beat": {"rank": 90, "wait": 3.0, "set_piece": true, "boss": true},
+	"boss_cue": {"rank": 89, "wait": 1.5, "in_fight": true, "set_piece": true, "boss": true},
 	"pair_setup": {"rank": 85, "wait": 8.0, "set_piece": true, "fixed": true},
 	"first_words": {"rank": 80, "wait": 80.0},
 	"back_again": {"rank": 70, "wait": 20.0},
@@ -65,7 +69,7 @@ const RESCUES := {"dig": "kest", "isles": "tally"}
 
 # What a moment's own detail may carry, for a line's needs to name.
 const CARRIED := ["count", "move", "step", "phase", "pilot_moment", "place", "by", "into", "things", "cause", "trick", "seconds",
-	"neighbour_freed", "beside", "id"]
+	"neighbour_freed", "beside", "id", "who", "what"]
 
 # Speakers who have words while there is a fight on, by their id up to the first "_". A new
 # voice from outside goes here.

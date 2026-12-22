@@ -48,6 +48,8 @@ var destructibles: Node
 var rng := RandomNumberGenerator.new()
 var calm := false
 var screen_busy: Node
+# Who speaks: hush(seconds) asks everybody to be quiet for a scene.
+var lines: Node
 var dev := false
 
 var _hit_stop: Callable
