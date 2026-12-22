@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: timeout=360s
 
 # The mine's falling loads on a small test ground, with the real ball, the real physics tick and real enemies.
 # 1. Each of the five loads, knocked out at two speeds: the ball keeps at least KEEP of its speed half a
