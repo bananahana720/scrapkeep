@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const T := preload("res://tests/support/t.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 
 # Unit BC: the chaser, lobber and deflector show on their body the moment your verb works
 # (design-v3/LEGIBILITY.md section 6). For each kind the cue is on only in its window, off at
@@ -65,8 +66,8 @@ func _same(a: Color, b: Color) -> bool:
 	return is_equal_approx(a.r, b.r) and is_equal_approx(a.g, b.g) and is_equal_approx(a.b, b.b)
 
 
-# The chaser's back: emission on in the wind-up (will_break) and for a moment after a broken
-# one (interrupted), never at rest, in the lunge or in recovery.
+# The chaser's outline: lit in the wind-up (will_break) and for a moment after a broken one
+# (interrupted), never at rest, in the lunge or in recovery. The body is never filled.
 func _chaser() -> void:
 	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(-100.0, -90.0, 1.6))
 	enemy.hp = 100000.0
@@ -74,22 +75,25 @@ func _chaser() -> void:
 	enemy.set_physics_process(false)
 	var mat: StandardMaterial3D = enemy._material
 	enemy._cue_step(0.0)
-	_t.check("BC-1 chaser at rest is dark", not mat.emission_enabled and enemy.cue_state() == "", "state '%s'" % enemy.cue_state())
+	_t.check("BC-1 chaser at rest is dark", HitEdge.worn_by(enemy) == 0 and enemy.cue_state() == "", "state '%s'" % enemy.cue_state())
 	enemy._begin_windup(Vector3.FORWARD)
 	enemy._cue_step(0.016)
 	var want := EventKinds.state_color("will_break")
-	_t.check("BC-1 chaser wind-up wears will_break", mat.emission_enabled and _same(mat.emission, want),
-		"emission %s, row colour %s" % [mat.emission, want])
-	var low := mat.emission_energy_multiplier
+	var lit := HitEdge.light_on(enemy)
+	_t.check("BC-1 chaser wind-up wears will_break", lit.a > 0.0 and _same(lit, want),
+		"light %s, row colour %s" % [lit, want])
+	_t.check("BC-1 chaser cue leaves the body its own colour", not mat.emission_enabled,
+		"emission_enabled %s" % mat.emission_enabled)
+	var low := lit.a
 	var swung := false
 	for i in 30:
 		enemy._cue_step(0.016)
-		swung = swung or not is_equal_approx(mat.emission_energy_multiplier, low)
+		swung = swung or not is_equal_approx(HitEdge.light_on(enemy).a, low)
 	_t.check("BC-1 chaser cue pulses as the row says", swung == (String(EventKinds.state_row("will_break")["motion"]) == "pulse"),
 		"row motion %s, swung %s" % [EventKinds.state_row("will_break")["motion"], swung])
 	enemy._end_attack(enemy.State.RECOVER)
 	enemy._cue_step(0.016)
-	_t.check("BC-1 chaser recovery is dark again", not mat.emission_enabled, "emission_enabled %s" % mat.emission_enabled)
+	_t.check("BC-1 chaser recovery is dark again", HitEdge.worn_by(enemy) == 0, "lit meshes %d" % HitEdge.worn_by(enemy))
 	# A knock at INTERRUPT during the wind-up breaks it: the interrupted row, then a flip.
 	enemy.state = enemy.State.CHASE
 	enemy._rest = 0.0
@@ -98,17 +102,18 @@ func _chaser() -> void:
 	enemy._physics_process(0.016)
 	var row := EventKinds.state_row("interrupted")
 	var want_i := EventKinds.state_color("interrupted")
-	_t.check("BC-1 chaser break wears interrupted", enemy.state == enemy.State.RECOVER and mat.emission_enabled and _same(mat.emission, want_i),
-		"state %s, emission %s, row colour %s, row shape %s" % [enemy.state_name(), mat.emission, want_i, row["shape"]])
+	var broken := HitEdge.light_on(enemy)
+	_t.check("BC-1 chaser break wears interrupted", enemy.state == enemy.State.RECOVER and broken.a > 0.0 and _same(broken, want_i),
+		"state %s, light %s, row colour %s, row shape %s" % [enemy.state_name(), broken, want_i, row["shape"]])
 	_t.check("BC-1 chaser break flips as a reaction", not enemy._react_row.is_empty() and enemy._react_row == EventKinds.REACTIONS["launch"],
 		"reaction row %s" % [enemy._react_row])
 	enemy._cue_step(enemy.INTERRUPT_SHOWN + 0.1)
-	_t.check("BC-1 chaser interrupted cue ends", not mat.emission_enabled, "emission_enabled %s" % mat.emission_enabled)
+	_t.check("BC-1 chaser interrupted cue ends", HitEdge.worn_by(enemy) == 0, "lit meshes %d" % HitEdge.worn_by(enemy))
 	# A wind-up that ends without a hit (the lunge) shows no interrupted cue.
 	enemy._clock = 0.0
 	enemy.state = enemy.State.LUNGE
 	enemy._cue_step(0.016)
-	_t.check("BC-1 chaser lunge is dark", not mat.emission_enabled and enemy.cue_state() == "", "state '%s'" % enemy.cue_state())
+	_t.check("BC-1 chaser lunge is dark", HitEdge.worn_by(enemy) == 0 and enemy.cue_state() == "", "state '%s'" % enemy.cue_state())
 	enemy.free()
 
 

@@ -1,32 +1,36 @@
 extends RefCounted
 
-# A hit or a strike shows as light along the outline, never as a filled body. The enemy
-# shader draws it itself; a body in a plain material wears one shared overlay while lit.
+# A hit, a strike or a state cue shows as light along the outline, never as a filled body.
+# The enemy shader draws it itself; a body in a plain material wears one shared overlay
+# while lit.
 
 const HIT := 1.0
 const STRIKE := 2.0
+const CUE := 3.0
 # Flash guard holds the flash share to 0.3, so the edge is lit three times over.
 const LIGHT := 3.0
 
 # xyz of inst_hit_edge points at the striker in world space (zero: not known), w says
-# 0 off, HIT or STRIKE.
+# 0 off, HIT, STRIKE or CUE.
 const GLSL := """instance uniform vec4 inst_hit_edge = vec4(0.0);
 
 float hit_edge(vec3 view_normal, vec3 view_dir, vec3 world_normal, float view_dist) {
 	if (inst_hit_edge.w < 0.5) {
 		return 0.0;
 	}
-	bool strike = inst_hit_edge.w > 1.5;
+	bool cue = inst_hit_edge.w > 2.5;
+	bool strike = inst_hit_edge.w > 1.5 && !cue;
 	vec3 from = inst_hit_edge.xyz;
 	bool sided = !strike && dot(from, from) > 0.01;
 	float grazing = 1.0 - clamp(dot(normalize(view_normal), view_dir), 0.0, 1.0);
-	// Thin all round when the side is not known.
+	// Thin all round for a state cue, and for a hit whose side is not known.
 	float band = sided || strike ? smoothstep(0.58, 0.70, grazing) : smoothstep(0.70, 0.80, grazing);
 	if (sided) {
 		band *= smoothstep(-0.35, 0.85, dot(world_normal, from));
 	}
-	// A hit gives way near the lens, where the dent and the jolt say enough. Danger does not.
-	if (!strike) {
+	// A hit gives way near the lens, where the dent and the jolt say enough. Danger and a
+	// state the ball can act on do not.
+	if (!strike && !cue) {
 		band *= smoothstep(6.0, 12.0, view_dist);
 	}
 	return band;
@@ -89,6 +93,15 @@ static func clear(meshes: Array[MeshInstance3D]) -> void:
 	for mi in meshes:
 		if is_instance_valid(mi) and mi.material_overlay == _material and _material != null:
 			mi.material_overlay = null
+
+
+# The colour and strength of the light on `root`; clear when nothing under it is lit.
+static func light_on(root: Node) -> Color:
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if _material != null and mi.material_overlay == _material:
+			return mi.get_instance_shader_parameter(&"inst_edge_light")
+	return Color(0.0, 0.0, 0.0, 0.0)
 
 
 # How many meshes under `root` are lit.

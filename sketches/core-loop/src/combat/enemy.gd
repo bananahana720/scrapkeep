@@ -1780,13 +1780,16 @@ func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, 
 	if _shader_instances.is_empty():
 		return
 	var fv := Vector4(flash_col.r, flash_col.g, flash_col.b, flash_mix)
-	# A flash is a hit or, in the danger red, a strike. A hit adds no glow of its own.
+	# A flash is a hit or, in the danger red, a strike. A hit adds no glow of its own. A glow
+	# without a flash is a state cue.
 	var edge := Vector4.ZERO
 	if flash_mix > 0.0 and flash_col == Palette.HAZARD:
 		edge.w = HitEdge.STRIKE
 	elif flash_mix > 0.0:
 		edge = Vector4(_hit_from.x, _hit_from.y, _hit_from.z, HitEdge.HIT)
 		emit_energy = 0.0
+	elif emit_energy > 0.0:
+		edge.w = HitEdge.CUE
 	if fv == _last_inst_flash and edge == _last_inst_edge and emit_col == _last_inst_emit \
 			and is_equal_approx(emit_energy, _last_inst_energy):
 		return

@@ -1125,7 +1125,7 @@
     "sketches/core-loop/tests/w45_exploration_test.gd": 19,
     "sketches/core-loop/tests/w45_neon_hardening_test.gd": 40,
     "sketches/core-loop/tests/w45_perf_audit_unit4_test.gd": 81,
-    "sketches/core-loop/tests/w45_perf_cpu_unit2_test.gd": 51,
+    "sketches/core-loop/tests/w45_perf_cpu_unit2_test.gd": 49,
     "sketches/core-loop/tests/w45_perf_hud_unit3_test.gd": 15,
     "sketches/core-loop/tests/w45_plate_seat_test.gd": 8,
     "sketches/core-loop/tests/w45_tally_relics_test.gd": 21,

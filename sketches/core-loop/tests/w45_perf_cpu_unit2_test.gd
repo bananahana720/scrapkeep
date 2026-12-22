@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const PART_NAMES := ["ChaserBody", "ChaserFin", "ChaserClaws"]
 
 const KINDS := {
@@ -140,9 +141,9 @@ func _interrupted_lasts() -> void:
 		enemy._physics_process(0.25)
 		if enemy.cue_state() == "interrupted":
 			shown += 1
-			painted = painted and enemy._material.emission_enabled
+			painted = painted and HitEdge.worn_by(enemy) > 0
 	_t.eq("interrupted cue ticks at 0.25 s", shown, 4)
-	_t.check("interrupted cue painted while shown", painted and not enemy._material.emission_enabled)
+	_t.check("interrupted cue painted while shown", painted and HitEdge.worn_by(enemy) == 0)
 	enemy.free()
 
 

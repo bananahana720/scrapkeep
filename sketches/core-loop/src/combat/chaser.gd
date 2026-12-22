@@ -925,13 +925,7 @@ func _paint_cue() -> void:
 		swing += PULSE_DEPTH * sin(TAU * PULSE_HZ * _cue_clock)
 	var energy := FlashGuard.spike(PLATE_GLOW_LIVE, PLATE_GLOW_LIVE * swing)
 	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, emit_c, energy)
-	if _material != null:
-		if not _material.emission_enabled:
-			_material.emission_enabled = true
-		if _material.emission != emit_c:
-			_material.emission = emit_c
-		if not is_equal_approx(_material.emission_energy_multiplier, energy):
-			_material.emission_energy_multiplier = energy
+	_light_plain(Vector3.ZERO, emit_c, energy / HitEdge.LIGHT, HitEdge.CUE)
 
 
 func _apply_rest_look() -> void:

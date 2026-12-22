@@ -119,8 +119,8 @@ void fragment() {
 		}
 	}
 	float reaction = mask_reaction ? COLOR.a : 1.0;
-	// A standing tint paints the part. A hit or a strike lights an edge instead, and a
-	// strike also fills the part built to warn.
+	// A standing tint paints the part. A hit, a strike or a cue lights an edge instead,
+	// and a strike or a cue also fills the part built to warn.
 	bool warns = mask_reaction && inst_hit_edge.w > 1.5;
 	float flash = clamp(inst_flash_albedo.a, 0.0, 1.0);
 	col = mix(col, inst_flash_albedo.rgb, flash * (inst_hit_edge.w < 0.5 || warns ? reaction : 0.0));
@@ -141,8 +141,9 @@ void fragment() {
 	EMISSION = surface_glow + inst_emit_color.rgb * (inst_emit_energy * light_mask);
 	if (inst_hit_edge.w > 0.5) {
 		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		EMISSION += inst_flash_albedo.rgb * flash * float(%f)
-				* hit_edge(NORMAL, VIEW, world_normal, length(VERTEX));
+		vec3 light = inst_hit_edge.w > 2.5 ? inst_emit_color.rgb * inst_emit_energy
+				: inst_flash_albedo.rgb * flash * float(%f);
+		EMISSION += light * hit_edge(NORMAL, VIEW, world_normal, length(VERTEX));
 	}
 	ROUGHNESS = mat_roughness * finish.x;
 	METALLIC = mat_metallic * finish.y;
