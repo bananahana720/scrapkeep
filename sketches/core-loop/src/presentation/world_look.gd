@@ -81,7 +81,7 @@ const CAMP := {"name": "camp", "sky": "hdri", "background": Color("15223e"),
 	"sun_visible": true, "fill": 0.19, "fill_pitch": -45.0, "fill_color": Color("72bcd6"), "air": {},
 	"time": "dusk", "grade": {"top": Color("12245b"), "horizon": Color("ee8791"), "recolor": 0.76, "highlight": 1.6,
 		"glow": Color("b55231"), "energy": 0.48}}
-# The very old hole: late sun low over the rim, so the far parks stand dark on a warm sky.
+# The very old hole: late sun low over the rim, and a warm haze that the far parks stand in.
 const HOLE := {"name": "hole", "sky": "hdri", "background": Color("1c2a48"),
 	"ambient": Color("93a4d6"), "energy": 0.6, "exposure": 1.02, "saturation": 1.12,
 	"fog": {"color": Color("c99a80"), "density": 0.0007, "light_energy": 0.62, "sun_scatter": 0.08}, "fog_sky_affect": 0.2,
