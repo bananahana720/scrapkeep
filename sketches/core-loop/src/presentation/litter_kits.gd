@@ -8,6 +8,15 @@ const RUBBLE_DIR := "res://assets/models/rubble/"
 const LITTER_DIR := "res://assets/models/litter/"
 const PLANT_DIR := "res://assets/plants/"
 
+const CELL_M := 100.0
+const LOD1_M := 40.0
+const LOD2_M := 90.0
+const SMALL_FAR_M := 180.0
+const BLOCK_FAR_M := 350.0
+const LOD_MARGIN_1 := 6.0
+const LOD_MARGIN_2 := 8.0
+const FAR_MARGIN := 16.0
+
 # World-specific stone, scrap, and grass kits. Nothing is ever scaled outside 0.7..1.3.
 const WORLDS := {
 	1: {
@@ -15,6 +24,7 @@ const WORLDS := {
 		"mid": ["w1_stone_a", "w1_stone_b"],
 		"small": ["w1_stone_c", "w1_stone_d", "w1_scree_a", "w1_scree_b", "w1_scree_c"],
 		"scrap": ["w1_scrap_plate", "w1_scrap_pipe", "w1_scrap_angle", "w1_scrap_rebar_slab"],
+		"big_scrap": ["w1_scrap_rebar_slab", "w1_scrap_plate"],
 		"tufts": ["w1_bunchgrass_a", "w1_sagebrush_a"],
 	},
 	2: {
@@ -22,6 +32,7 @@ const WORLDS := {
 		"mid": ["w2_stone_a", "w2_scree_a"],
 		"small": ["w2_stone_b", "w2_scree_b", "w2_scree_c"],
 		"scrap": ["w2_scrap_timber", "w2_scrap_wedge", "w2_scrap_chain", "w2_scrap_lamp"],
+		"big_scrap": ["w2_scrap_timber"],
 		"tufts": [],
 	},
 	3: {
@@ -29,49 +40,51 @@ const WORLDS := {
 		"mid": ["w3_slab_a", "w3_stone_a"],
 		"small": ["w3_stone_a", "w3_stone_b"],
 		"scrap": ["w3_scrap_rope", "w3_scrap_block", "w3_scrap_canvas", "w3_scrap_spar"],
+		"big_scrap": ["w3_scrap_spar", "w3_scrap_canvas"],
 		"tufts": ["w1_bunchgrass_a"],
 	},
 }
 
 # Real-size physical bounds: [dir, radius_m, height_m, sink_frac, far_m, kind].
+# Stones < 0.6 m and scrap cut off at 180 m; blocks/slabs >= 0.6 m cut off at 350 m.
 const SPECS := {
-	"w1_block_a": [RUBBLE_DIR, 2.5, 1.46, 0.24, 190.0, "rock"],
-	"w1_block_b": [RUBBLE_DIR, 2.2, 1.94, 0.25, 190.0, "rock"],
-	"w1_block_c": [RUBBLE_DIR, 1.8, 1.57, 0.24, 180.0, "rock"],
-	"w1_block_d": [RUBBLE_DIR, 2.6, 1.76, 0.24, 190.0, "rock"],
-	"w1_stone_a": [RUBBLE_DIR, 0.80, 0.52, 0.22, 105.0, "rock"],
-	"w1_stone_b": [RUBBLE_DIR, 0.94, 0.64, 0.22, 115.0, "rock"],
-	"w1_stone_c": [RUBBLE_DIR, 0.58, 0.38, 0.20, 82.0, "rock"],
-	"w1_stone_d": [RUBBLE_DIR, 0.46, 0.32, 0.20, 72.0, "rock"],
-	"w1_scree_a": [RUBBLE_DIR, 2.75, 0.41, 0.18, 145.0, "rock"],
-	"w1_scree_b": [RUBBLE_DIR, 3.60, 0.52, 0.18, 155.0, "rock"],
-	"w1_scree_c": [RUBBLE_DIR, 4.55, 0.45, 0.18, 165.0, "rock"],
-	"w2_block_a": [RUBBLE_DIR, 2.15, 2.07, 0.26, 190.0, "rock"],
-	"w2_block_b": [RUBBLE_DIR, 2.25, 2.11, 0.26, 190.0, "rock"],
-	"w2_block_c": [RUBBLE_DIR, 1.55, 1.69, 0.24, 175.0, "rock"],
-	"w2_stone_a": [RUBBLE_DIR, 0.68, 0.44, 0.22, 95.0, "rock"],
-	"w2_stone_b": [RUBBLE_DIR, 0.44, 0.33, 0.20, 76.0, "rock"],
-	"w2_scree_a": [RUBBLE_DIR, 2.65, 0.75, 0.20, 145.0, "rock"],
-	"w2_scree_b": [RUBBLE_DIR, 3.55, 1.04, 0.20, 155.0, "rock"],
-	"w2_scree_c": [RUBBLE_DIR, 4.40, 1.17, 0.20, 165.0, "rock"],
-	"w3_slab_a": [RUBBLE_DIR, 1.40, 0.71, 0.22, 130.0, "rock"],
-	"w3_slab_b": [RUBBLE_DIR, 2.10, 1.05, 0.24, 165.0, "rock"],
-	"w3_slab_c": [RUBBLE_DIR, 2.40, 0.78, 0.24, 170.0, "rock"],
-	"w3_slab_d": [RUBBLE_DIR, 1.70, 0.67, 0.22, 145.0, "rock"],
-	"w3_stone_a": [RUBBLE_DIR, 0.54, 0.20, 0.20, 80.0, "rock"],
-	"w3_stone_b": [RUBBLE_DIR, 0.35, 0.16, 0.20, 66.0, "rock"],
-	"w1_scrap_plate": [LITTER_DIR, 0.85, 0.22, 0.08, 80.0, "scrap"],
-	"w1_scrap_pipe": [LITTER_DIR, 0.52, 0.38, 0.12, 80.0, "scrap"],
-	"w1_scrap_angle": [LITTER_DIR, 0.90, 0.18, 0.08, 75.0, "scrap"],
-	"w1_scrap_rebar_slab": [LITTER_DIR, 0.95, 0.42, 0.16, 85.0, "scrap"],
-	"w2_scrap_timber": [LITTER_DIR, 0.98, 0.26, 0.10, 85.0, "scrap"],
-	"w2_scrap_wedge": [LITTER_DIR, 0.42, 0.16, 0.10, 65.0, "scrap"],
-	"w2_scrap_chain": [LITTER_DIR, 0.58, 0.16, 0.08, 70.0, "scrap"],
-	"w2_scrap_lamp": [LITTER_DIR, 0.28, 0.26, 0.10, 60.0, "scrap"],
-	"w3_scrap_rope": [LITTER_DIR, 0.62, 0.14, 0.06, 70.0, "scrap"],
-	"w3_scrap_block": [LITTER_DIR, 0.38, 0.18, 0.08, 65.0, "scrap"],
-	"w3_scrap_canvas": [LITTER_DIR, 0.78, 0.16, 0.05, 75.0, "scrap"],
-	"w3_scrap_spar": [LITTER_DIR, 1.08, 0.22, 0.10, 85.0, "scrap"],
+	"w1_block_a": [RUBBLE_DIR, 2.5, 1.46, 0.24, BLOCK_FAR_M, "rock"],
+	"w1_block_b": [RUBBLE_DIR, 2.2, 1.94, 0.25, BLOCK_FAR_M, "rock"],
+	"w1_block_c": [RUBBLE_DIR, 1.8, 1.57, 0.24, BLOCK_FAR_M, "rock"],
+	"w1_block_d": [RUBBLE_DIR, 2.6, 1.76, 0.24, BLOCK_FAR_M, "rock"],
+	"w1_stone_a": [RUBBLE_DIR, 0.80, 0.52, 0.22, SMALL_FAR_M, "rock"],
+	"w1_stone_b": [RUBBLE_DIR, 0.94, 0.64, 0.22, BLOCK_FAR_M, "rock"],
+	"w1_stone_c": [RUBBLE_DIR, 0.58, 0.38, 0.20, SMALL_FAR_M, "rock"],
+	"w1_stone_d": [RUBBLE_DIR, 0.46, 0.32, 0.20, SMALL_FAR_M, "rock"],
+	"w1_scree_a": [RUBBLE_DIR, 2.75, 0.41, 0.18, SMALL_FAR_M, "rock"],
+	"w1_scree_b": [RUBBLE_DIR, 3.60, 0.52, 0.18, SMALL_FAR_M, "rock"],
+	"w1_scree_c": [RUBBLE_DIR, 4.55, 0.45, 0.18, SMALL_FAR_M, "rock"],
+	"w2_block_a": [RUBBLE_DIR, 2.15, 2.07, 0.26, BLOCK_FAR_M, "rock"],
+	"w2_block_b": [RUBBLE_DIR, 2.25, 2.11, 0.26, BLOCK_FAR_M, "rock"],
+	"w2_block_c": [RUBBLE_DIR, 1.55, 1.69, 0.24, BLOCK_FAR_M, "rock"],
+	"w2_stone_a": [RUBBLE_DIR, 0.68, 0.44, 0.22, SMALL_FAR_M, "rock"],
+	"w2_stone_b": [RUBBLE_DIR, 0.44, 0.33, 0.20, SMALL_FAR_M, "rock"],
+	"w2_scree_a": [RUBBLE_DIR, 2.65, 0.75, 0.20, BLOCK_FAR_M, "rock"],
+	"w2_scree_b": [RUBBLE_DIR, 3.55, 1.04, 0.20, BLOCK_FAR_M, "rock"],
+	"w2_scree_c": [RUBBLE_DIR, 4.40, 1.17, 0.20, BLOCK_FAR_M, "rock"],
+	"w3_slab_a": [RUBBLE_DIR, 1.40, 0.71, 0.22, BLOCK_FAR_M, "rock"],
+	"w3_slab_b": [RUBBLE_DIR, 2.10, 1.05, 0.24, BLOCK_FAR_M, "rock"],
+	"w3_slab_c": [RUBBLE_DIR, 2.40, 0.78, 0.24, BLOCK_FAR_M, "rock"],
+	"w3_slab_d": [RUBBLE_DIR, 1.70, 0.67, 0.22, BLOCK_FAR_M, "rock"],
+	"w3_stone_a": [RUBBLE_DIR, 0.54, 0.20, 0.20, SMALL_FAR_M, "rock"],
+	"w3_stone_b": [RUBBLE_DIR, 0.35, 0.16, 0.20, SMALL_FAR_M, "rock"],
+	"w1_scrap_plate": [LITTER_DIR, 0.85, 0.22, 0.08, SMALL_FAR_M, "scrap"],
+	"w1_scrap_pipe": [LITTER_DIR, 0.52, 0.38, 0.12, SMALL_FAR_M, "scrap"],
+	"w1_scrap_angle": [LITTER_DIR, 0.90, 0.18, 0.08, SMALL_FAR_M, "scrap"],
+	"w1_scrap_rebar_slab": [LITTER_DIR, 0.95, 0.42, 0.16, SMALL_FAR_M, "scrap"],
+	"w2_scrap_timber": [LITTER_DIR, 0.98, 0.26, 0.10, SMALL_FAR_M, "scrap"],
+	"w2_scrap_wedge": [LITTER_DIR, 0.42, 0.16, 0.10, SMALL_FAR_M, "scrap"],
+	"w2_scrap_chain": [LITTER_DIR, 0.58, 0.16, 0.08, SMALL_FAR_M, "scrap"],
+	"w2_scrap_lamp": [LITTER_DIR, 0.28, 0.26, 0.10, SMALL_FAR_M, "scrap"],
+	"w3_scrap_rope": [LITTER_DIR, 0.62, 0.14, 0.06, SMALL_FAR_M, "scrap"],
+	"w3_scrap_block": [LITTER_DIR, 0.38, 0.18, 0.08, SMALL_FAR_M, "scrap"],
+	"w3_scrap_canvas": [LITTER_DIR, 0.78, 0.16, 0.05, SMALL_FAR_M, "scrap"],
+	"w3_scrap_spar": [LITTER_DIR, 1.08, 0.22, 0.10, SMALL_FAR_M, "scrap"],
 	"w1_bunchgrass_a": [PLANT_DIR, 0.55, 0.88, 0.05, 95.0, "plant"],
 	"w1_sagebrush_a": [PLANT_DIR, 0.46, 0.53, 0.08, 90.0, "plant"],
 }
@@ -105,34 +118,51 @@ static func all_ids(world_id: int) -> Array[String]:
 	return out
 
 
+static func has_lods(id: String) -> bool:
+	return SPECS.has(id) and String(SPECS[id][5]) != "plant"
+
+
+static func lod_suffix(lod: int) -> String:
+	return "_lod1" if lod == 1 else ("_lod2" if lod == 2 else "")
+
+
 static func warm_paths(world_id: int) -> Array[String]:
 	var out: Array[String] = []
 	for id in all_ids(world_id):
-		if SPECS.has(id):
-			out.append(String(SPECS[id][0]) + id + ".glb")
+		if not SPECS.has(id):
+			continue
+		var dir := String(SPECS[id][0])
+		out.append(dir + id + ".glb")
+		if has_lods(id):
+			out.append(dir + id + "_lod1.glb")
+			out.append(dir + id + "_lod2.glb")
 	return out
 
 
-static func load_mesh(id: String) -> Mesh:
-	if _mesh_cache.has(id):
-		return _mesh_cache[id]
+static func load_mesh(id: String, lod := 0) -> Mesh:
+	var suf := lod_suffix(lod) if has_lods(id) else ""
+	var key := id + suf
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
 	if not SPECS.has(id):
 		return null
 	var spec: Array = SPECS[id]
-	var path := String(spec[0]) + id + ".glb"
+	var path := String(spec[0]) + key + ".glb"
 	if not ResourceLoader.exists(path):
-		_mesh_cache[id] = null
+		if lod > 0:
+			return load_mesh(id, 0)
+		_mesh_cache[key] = null
 		return null
 	var packed := load(path) as PackedScene
 	if packed == null:
-		_mesh_cache[id] = null
+		_mesh_cache[key] = null
 		return null
 	var scene := packed.instantiate()
 	var view := scene.find_child("*", true, false) as MeshInstance3D
 	var mesh: Mesh = view.mesh.duplicate() if view != null and view.mesh != null else null
 	scene.free()
 	if mesh == null:
-		_mesh_cache[id] = null
+		_mesh_cache[key] = null
 		return null
 	var kind := String(spec[5])
 	if kind == "scrap":
@@ -147,19 +177,37 @@ static func load_mesh(id: String) -> Mesh:
 			var orig := mesh.surface_get_material(si)
 			var sname := String(orig.resource_name) if orig != null else ""
 			mesh.surface_set_material(si, _flora_material(sname))
-	_mesh_cache[id] = mesh
+	_mesh_cache[key] = mesh
 	return mesh
 
 
-static func dress_batch(id: String, batch: MultiMeshInstance3D) -> void:
+static func dress_batch(id: String, batch: MultiMeshInstance3D, lod := 0) -> void:
 	if not SPECS.has(id):
 		return
 	var spec: Array = SPECS[id]
-	# Godot measures visibility_range from a MultiMesh's combined bounds center, not per instance,
-	# so setting a small range on a park-wide batch hides every instance far from the origin.
-	# Plants already fade per instance inside flora.gdshaderinc via far_fade.
-	batch.visibility_range_end = 0.0
-	if String(spec[5]) == "rock":
+	var kind := String(spec[5])
+	if kind == "plant":
+		# Plants fade per instance inside flora.gdshaderinc via far_fade.
+		batch.visibility_range_end = 0.0
+		return
+	var far_m := float(spec[4])
+	batch.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if lod == 0:
+		batch.visibility_range_begin = 0.0
+		batch.visibility_range_begin_margin = 0.0
+		batch.visibility_range_end = LOD1_M
+		batch.visibility_range_end_margin = LOD_MARGIN_1
+	elif lod == 1:
+		batch.visibility_range_begin = LOD1_M
+		batch.visibility_range_begin_margin = LOD_MARGIN_1
+		batch.visibility_range_end = LOD2_M
+		batch.visibility_range_end_margin = LOD_MARGIN_2
+	else:
+		batch.visibility_range_begin = LOD2_M
+		batch.visibility_range_begin_margin = LOD_MARGIN_2
+		batch.visibility_range_end = far_m
+		batch.visibility_range_end_margin = FAR_MARGIN
+	if kind == "rock":
 		WorldSurface.dress(batch)
 
 

@@ -159,8 +159,14 @@ func _queue_batches(planned: Dictionary) -> void:
 	_entry_skip_frame = Engine.get_process_frames() + 3
 	if planned.has("rock"):
 		if planned.has("world_litter"):
-			for lid: String in planned.world_litter:
-				_batch_queue.append({"kind": "world_litter", "id": lid})
+			for cell_key: String in planned.world_litter:
+				var entry: Dictionary = planned.world_litter[cell_key]
+				var lid := String(entry["id"])
+				if LitterKits.has_lods(lid):
+					for lod in 3:
+						_batch_queue.append({"kind": "world_litter", "key": cell_key, "id": lid, "lod": lod})
+				else:
+					_batch_queue.append({"kind": "world_litter", "key": cell_key, "id": lid, "lod": 0})
 		else:
 			if not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
 				if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
@@ -213,8 +219,12 @@ func _step_batch_queue() -> void:
 func _run_batch_step(step: Dictionary) -> void:
 	match String(step["kind"]):
 		"world_litter":
+			var cell_key := String(step["key"])
 			var lid := String(step["id"])
-			_world_litter_batch("Litter_" + lid, lid, _pending_planned.world_litter[lid])
+			var lod := int(step["lod"])
+			var entry: Dictionary = _pending_planned.world_litter[cell_key]
+			var suf := LitterKits.lod_suffix(lod) if LitterKits.has_lods(lid) else ""
+			_world_litter_batch("Litter_" + cell_key + suf, lid, entry["buf"], lod)
 		"clutter":
 			var meshes := _kit_meshes()
 			var kit_name := String(step["name"])
@@ -383,30 +393,41 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 		return out
 	if flags.props:
 		var rect: Rect2 = map.play_rect
-		var clusters := _cluster_centres(p, map, rect, rows)
 		if wid > 0:
 			var wkit := LitterKits.kit_for(wid)
 			var lane_mask: Dictionary = map.get("lane_mask", {})
-			var wlists := {}
-			for lid in LitterKits.all_ids(wid):
-				wlists[lid] = []
-			for centre: Vector2 in clusters:
+			var cells := {}
+			var fans := _cliff_fans(p, rect, rows)
+			for fan: Dictionary in fans:
 				if p.stopped():
 					return out
-				_place_world_cluster(p, centre, rect, rows, wkit, wlists, lane_mask)
-			# Place scrap ONLY near worked sites (gates, activities, homes, contraptions, authored structures).
+				_place_world_fan(p, fan, rect, rows, wkit, cells, lane_mask)
+			# Scrap lies ONLY in touching piles (5-15 pieces with one big piece) at worked sites,
+			# spaced so piles stay distinct heaps rather than continuous clutter across a district.
 			var work_sites: Array = map.get("work_sites", [])
+			var pile_spots: Array[Vector2] = []
 			for wp: Vector2 in work_sites:
 				if p.stopped():
 					return out
-				_place_scrap_near(p, wp, rect, rows, wkit.scrap, wlists)
+				var too_close := false
+				for used in pile_spots:
+					if used.distance_to(wp) < 36.0:
+						too_close = true
+						break
+				if too_close:
+					continue
+				if _place_scrap_pile(p, wp, rect, rows, wkit, cells):
+					pile_spots.append(wp)
+			var cell_keys := cells.keys()
+			cell_keys.sort()
 			out.world_litter = {}
-			for lid in wlists:
-				if not wlists[lid].is_empty():
-					out.world_litter[lid] = _instance_buffer(p, wlists[lid], "")
+			for cell_key: String in cell_keys:
+				var entry: Dictionary = cells[cell_key]
+				out.world_litter[cell_key] = {"id": entry["id"], "buf": _instance_buffer(p, entry["list"], "")}
 			out.clutter = {}
 			out.rock = PackedFloat32Array()
 		else:
+			var clusters := _cluster_centres(p, map, rect, rows)
 			var lists := {}
 			for kit_name in KIT_ORDER:
 				lists[kit_name] = []
@@ -468,8 +489,15 @@ static func _instance_buffer(p: Plan, transforms: Array, extra: String) -> Packe
 
 func _build_props(planned: Dictionary) -> void:
 	if planned.has("world_litter"):
-		for lid: String in planned.world_litter:
-			_world_litter_batch("Litter_" + lid, lid, planned.world_litter[lid])
+		for cell_key: String in planned.world_litter:
+			var entry: Dictionary = planned.world_litter[cell_key]
+			var lid := String(entry["id"])
+			var buf: PackedFloat32Array = entry["buf"]
+			if LitterKits.has_lods(lid):
+				for lod in 3:
+					_world_litter_batch("Litter_" + cell_key + LitterKits.lod_suffix(lod), lid, buf, lod)
+			else:
+				_world_litter_batch("Litter_" + cell_key, lid, buf, 0)
 		return
 	var meshes := _kit_meshes()
 	for kit_name in KIT_ORDER:
@@ -484,8 +512,8 @@ func _build_props(planned: Dictionary) -> void:
 	_batch("BrokenRock", _broken_rock, planned.rock, Palette.SANDSTONE.lerp(Palette.CHARCOAL, 0.28), false)
 
 
-func _world_litter_batch(label: String, lid: String, buffer: PackedFloat32Array) -> MultiMeshInstance3D:
-	var mesh := LitterKits.load_mesh(lid)
+func _world_litter_batch(label: String, lid: String, buffer: PackedFloat32Array, lod := 0) -> MultiMeshInstance3D:
+	var mesh := LitterKits.load_mesh(lid, lod)
 	if mesh == null or buffer.is_empty():
 		return null
 	var multi := MultiMesh.new()
@@ -499,7 +527,7 @@ func _world_litter_batch(label: String, lid: String, buffer: PackedFloat32Array)
 	view.set_meta("instance_buffer", buffer)
 	view.set_meta("clutter", true)
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	LitterKits.dress_batch(lid, view)
+	LitterKits.dress_batch(lid, view, lod)
 	add_child(view)
 	batches.append(view)
 	return view
@@ -604,7 +632,73 @@ static func _near_ride_line(rows: Array, at: Vector2, dist_m := 14.0, lane_mask 
 	return false
 
 
-static func _place_world_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Array, kit: Dictionary, lists: Dictionary, lane_mask := {}) -> void:
+static func _cliff_fans(p: Plan, rect: Rect2, rows: Array) -> Array[Dictionary]:
+	# Find wall/steep-slope feet across the park, with outward direction pointing into the flat.
+	# Start fans 5 m beyond the wall foot (where the cliffs skirt ends) and run out to 25 m.
+	var fans: Array[Dictionary] = []
+	var spacing := 22.0
+	var max_fans := 90
+	for _i in 35000:
+		if fans.size() >= max_fans or p.stopped():
+			break
+		var at := Vector2(p.rng.randf_range(rect.position.x + 8.0, rect.end.x - 8.0), p.rng.randf_range(rect.position.y + 8.0, rect.end.y - 8.0))
+		if _normal(p, at.x, at.y).y < 0.88:
+			continue
+		var wall_dir := _steep_wall_dir(p, at)
+		if wall_dir == Vector2.ZERO:
+			continue
+		var too_close := false
+		for existing in fans:
+			if (existing["at"] as Vector2).distance_to(at) < spacing:
+				too_close = true
+				break
+		if too_close:
+			continue
+		# Skip feet whose flat toe runs straight into a keepout immediately at the start of the fan.
+		var out_dir := -wall_dir
+		if blocked(rows, at + out_dir * 6.0, 2.0) != "":
+			continue
+		fans.append({"at": at, "out": out_dir})
+	return fans
+
+
+static func _steep_wall_dir(p: Plan, at: Vector2) -> Vector2:
+	# Return unit vector toward the steepest wall face within 3..9 m (zero if none).
+	var best_ny := 0.62
+	var best_dir := Vector2.ZERO
+	for k in 8:
+		var d := Vector2.from_angle(k * TAU / 8.0)
+		for reach: float in [3.0, 6.0, 9.0]:
+			var probe: Vector2 = at + d * reach
+			var ny := _normal(p, probe.x, probe.y).y
+			if ny < best_ny:
+				best_ny = ny
+				best_dir = d
+	return best_dir
+
+
+static func _append_cell_xf(cells: Dictionary, id: String, xf: Transform3D) -> void:
+	var cx := floori(xf.origin.x / LitterKits.CELL_M)
+	var cz := floori(xf.origin.z / LitterKits.CELL_M)
+	var key := "%s@%d,%d" % [id, cx, cz]
+	if not cells.has(key):
+		cells[key] = {"id": id, "list": []}
+	(cells[key]["list"] as Array).append(xf)
+
+
+static func _cell_pick(pool: Array, foot: Vector2, seed_offset: int) -> String:
+	var cx := floori(foot.x / LitterKits.CELL_M)
+	var cz := floori(foot.y / LitterKits.CELL_M)
+	var h := absi(cx * 73856093 ^ cz * 19349663 ^ seed_offset * 83492791)
+	if pool.size() <= 2:
+		return String(pool[h % pool.size()])
+	return String(pool[(h + (seed_offset % 2)) % pool.size()])
+
+
+static func _place_world_fan(p: Plan, fan: Dictionary, rect: Rect2, rows: Array, kit: Dictionary, cells: Dictionary, lane_mask := {}) -> void:
+	var foot: Vector2 = fan["at"]
+	var out_dir: Vector2 = fan["out"]
+	var base_ang := out_dir.angle()
 	var placed: Array = []
 	var anchors: Array = kit.anchors
 	var mids: Array = kit.mid
@@ -612,44 +706,80 @@ static func _place_world_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Ar
 	var tufts: Array = kit.tufts
 	if anchors.is_empty():
 		return
-	var near_line := _near_ride_line(rows, centre, 14.0, lane_mask)
-	# Near ride/graph lines (<= 14 m), stay strictly under 0.6 m tall so no ball rolls through a tall stone!
-	var anchor_pool: Array = mids if near_line else anchors
-	var anchor_id: String = anchor_pool[p.rng.randi() % anchor_pool.size()]
-	_place_world_piece(p, anchor_id, centre, rect, rows, lists, placed, near_line)
-	if placed.is_empty():
-		return
-	var reach: float = placed[0].z
-	# Middle stones around anchor's foot (2-4, never equal size to anchor)
-	for _i in p.rng.randi_range(2, 4):
-		var mid_id: String = mids[p.rng.randi() % mids.size()]
-		for _a in 4:
-			var at := centre + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * (reach + p.rng.randf_range(0.25, 2.2))
-			if _place_world_piece(p, mid_id, at, rect, rows, lists, placed, _near_ride_line(rows, at, 14.0, lane_mask)):
-				break
-	# Many small stones / scree / tufts around the outer skirt (5-9)
-	for _i in p.rng.randi_range(5, 9):
-		var pool: Array = tufts if (not tufts.is_empty() and p.rng.randf() < 0.34) else smalls
+	# Pick up to 2 rock variants per 100 m cell so MultiMesh batch counts stay lean while neighbouring cells still vary.
+	var c_anchors := [_cell_pick(anchors, foot, 1), _cell_pick(anchors, foot, 2)]
+	var c_mids := [_cell_pick(mids, foot, 3), _cell_pick(mids, foot, 4)]
+	var c_smalls := [_cell_pick(smalls, foot, 5), _cell_pick(smalls, foot, 6)]
+	# 1. Fine stuff / scree right beyond the cliffs skirt (5..11 m out), dense.
+	for _i in p.rng.randi_range(5, 8):
+		var pool: Array = tufts if (not tufts.is_empty() and p.rng.randf() < 0.25) else c_smalls
 		var sm_id: String = pool[p.rng.randi() % pool.size()]
 		for _a in 4:
-			var at := centre + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * (reach + p.rng.randf_range(0.6, 4.4))
-			if _place_world_piece(p, sm_id, at, rect, rows, lists, placed, _near_ride_line(rows, at, 14.0, lane_mask)):
+			var at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.68, 0.68)) * p.rng.randf_range(5.0, 11.5)
+			if _place_world_piece(p, sm_id, at, rect, rows, cells, placed, _near_ride_line(rows, at, 14.0, lane_mask), 0.65):
 				break
+	# 2. Middle stones fanning further out (10..17 m), thinning.
+	for _i in p.rng.randi_range(3, 5):
+		var mid_id: String = c_mids[p.rng.randi() % c_mids.size()]
+		for _a in 4:
+			var at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.62, 0.62)) * p.rng.randf_range(10.0, 17.5)
+			if _place_world_piece(p, mid_id, at, rect, rows, cells, placed, _near_ride_line(rows, at, 14.0, lane_mask), 0.68):
+				break
+	# 3. Biggest blocks furthest out (15..25 m), each accompanied by 2-4 smaller stones so none sit alone.
+	for _b in p.rng.randi_range(1, 2):
+		var block_at := foot + Vector2.from_angle(base_ang + p.rng.randf_range(-0.55, 0.55)) * p.rng.randf_range(15.0, 25.0)
+		var near_line := _near_ride_line(rows, block_at, 14.0, lane_mask)
+		var pool: Array = c_mids if near_line else c_anchors
+		var bid: String = pool[p.rng.randi() % pool.size()]
+		if not _place_world_piece(p, bid, block_at, rect, rows, cells, placed, near_line, 0.72):
+			continue
+		var reach: float = placed[-1].z
+		for _s in p.rng.randi_range(2, 4):
+			var sid: String = c_smalls[p.rng.randi() % c_smalls.size()]
+			for _a in 3:
+				var sat := block_at + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * (reach + p.rng.randf_range(0.2, 2.2))
+				if _place_world_piece(p, sid, sat, rect, rows, cells, placed, _near_ride_line(rows, sat, 14.0, lane_mask), 0.60):
+					break
 
 
-static func _place_scrap_near(p: Plan, site: Vector2, rect: Rect2, rows: Array, scrap_pool: Array, lists: Dictionary) -> void:
+static func _place_scrap_pile(p: Plan, site: Vector2, rect: Rect2, rows: Array, kit: Dictionary, cells: Dictionary) -> bool:
+	var scrap_pool: Array = kit.scrap
+	var big_pool: Array = kit.get("big_scrap", scrap_pool)
 	if scrap_pool.is_empty():
-		return
+		return false
+	var anchor := Vector2.INF
+	for _a in 8:
+		var cand := site + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * p.rng.randf_range(6.5, 16.0)
+		if rect.grow(-4.0).has_point(cand) and _normal(p, cand.x, cand.y).y >= 0.88 and blocked(rows, cand, 2.0) == "":
+			anchor = cand
+			break
+	if anchor == Vector2.INF:
+		return false
 	var placed: Array = []
-	for _i in p.rng.randi_range(1, 3):
+	var pile_cells := {}
+	var big_id: String = big_pool[p.rng.randi() % big_pool.size()]
+	if not _place_world_piece(p, big_id, anchor, rect, rows, pile_cells, placed, false, 0.22):
+		return false
+	# Pack 4..14 more pieces right up against the big piece so they touch in a single pile (5..15 total).
+	var extras := p.rng.randi_range(4, 14)
+	for _i in extras:
 		var sid: String = scrap_pool[p.rng.randi() % scrap_pool.size()]
 		for _a in 6:
-			var at := site + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * p.rng.randf_range(5.5, 16.5)
-			if _place_world_piece(p, sid, at, rect, rows, lists, placed, false):
+			var ref: Vector3 = placed[p.rng.randi() % placed.size()]
+			var ref_pos := Vector2(ref.x, ref.y)
+			var at := ref_pos + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * p.rng.randf_range(0.35, ref.z * 0.95 + 0.55)
+			if _place_world_piece(p, sid, at, rect, rows, pile_cells, placed, false, 0.22):
 				break
+	if placed.size() < 5:
+		return false
+	for key: String in pile_cells:
+		if not cells.has(key):
+			cells[key] = {"id": pile_cells[key]["id"], "list": []}
+		(cells[key]["list"] as Array).append_array(pile_cells[key]["list"])
+	return true
 
 
-static func _place_world_piece(p: Plan, id: String, at: Vector2, rect: Rect2, rows: Array, lists: Dictionary, placed: Array, cap_low: bool) -> bool:
+static func _place_world_piece(p: Plan, id: String, at: Vector2, rect: Rect2, rows: Array, cells: Dictionary, placed: Array, cap_low: bool, min_sep_frac := 0.72) -> bool:
 	if not LitterKits.SPECS.has(id):
 		return false
 	var spec: Array = LitterKits.SPECS[id]
@@ -661,18 +791,21 @@ static func _place_world_piece(p: Plan, id: String, at: Vector2, rect: Rect2, ro
 	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "":
 		return false
 	for other: Vector3 in placed:
-		if Vector2(other.x, other.y).distance_to(at) < (other.z + footprint) * 0.72:
+		if Vector2(other.x, other.y).distance_to(at) < (other.z + footprint) * min_sep_frac:
 			return false
 	var basis := Basis(Vector3.UP, p.rng.randf_range(0.0, TAU))
 	if String(spec[5]) == "rock":
 		basis = basis * Basis(Vector3.RIGHT, p.rng.randf_range(-0.07, 0.07)) * Basis(Vector3.FORWARD, p.rng.randf_range(-0.07, 0.07))
+	elif String(spec[5]) == "scrap" and min_sep_frac < 0.4:
+		# Leaning slightly inside a scrap heap so pieces touch naturally.
+		basis = basis * Basis(Vector3.RIGHT, p.rng.randf_range(-0.14, 0.14)) * Basis(Vector3.FORWARD, p.rng.randf_range(-0.14, 0.14))
 	basis = basis.scaled_local(Vector3.ONE * scale_u)
 	var low := (p.ground.call(at.x, at.y, 0.0) as Vector3).y
 	for k in 4:
 		var spot: Vector2 = at + Vector2.from_angle(k * TAU / 4.0) * footprint * 0.65
 		low = minf(low, (p.ground.call(spot.x, spot.y, 0.0) as Vector3).y)
 	var sink_m: float = float(spec[3]) * height_m
-	lists[id].append(Transform3D(basis, Vector3(at.x, low - sink_m, at.y)))
+	_append_cell_xf(cells, id, Transform3D(basis, Vector3(at.x, low - sink_m, at.y)))
 	placed.append(Vector3(at.x, at.y, footprint))
 	return true
 
