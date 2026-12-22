@@ -108,7 +108,9 @@ func _waking() -> void:
 		return
 	_t.check("no final-floor row before the kill", not _found(CodexEntries.WAKING_FINAL_FLOOR), "early")
 	mod.seat_bolt()
-	await _until(func(): return _found(CodexEntries.WAKING_FINAL_FLOOR))
+	# The last scene is longer than one wait: the bolt, the silence, the knock, the line.
+	for part in 2:
+		await _until(func(): return _found(CodexEntries.WAKING_FINAL_FLOOR))
 	_t.check("the great bolt fires waking_final_floor", _found(CodexEntries.WAKING_FINAL_FLOOR) and not mod.active(), "state %s" % mod.state)
 	await _until(func(): return game.flow.state_name() != "boss")
 
@@ -133,10 +135,10 @@ func _bank_until(mod, done: Callable) -> void:
 # One slam on a leaf, from a roll on the deck or straight from the bank.
 func _slam(mod, i: int, off_bank := false) -> void:
 	if off_bank:
+		var at: Vector3 = mod.arena_center() + Vector3.BACK * 34.0
+		at.y = mod.ground_height_at(at) + 1.6
+		_game.player.reset_to(at, Vector3.BACK * 4.0)
 		for frame in 90:
-			var at: Vector3 = mod.arena_center() + Vector3.BACK * 34.0
-			at.y = mod.ground_height_at(at) + 1.0
-			_game.player.reset_to(at, Vector3.ZERO)
 			await physics_frame
 			if mod.off_bank():
 				break

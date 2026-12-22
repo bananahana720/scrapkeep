@@ -4,7 +4,7 @@ const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const WakingFloors := preload("res://src/boss/waking_floors.gd")
 const Finale := preload("res://src/boss/waking_finale.gd")
-const WakingDress := preload("res://src/boss/waking_dress.gd")
+const BossModel := preload("res://src/boss/boss_model.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const DamageRule := preload("res://src/core/damage_rule.gd")
@@ -32,7 +32,6 @@ var _sieve: ArenaWakingDress.Sieve
 var attacks: Array = []
 var _motion := AttackRupture.Motion.new()
 var _phases: FightPhases
-var _preview: Node3D
 var _slam := Vector3.INF
 var _last_broom := -INF
 var _last_chip := -INF
@@ -112,7 +111,8 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_phases = FightPhases.new(BOSS_ID, 4, BOSS_ID, ctx.events)
 	_phases.enter(1, 0.0)
 	warden.set_meta("plate_name", objective_text())
-	_dress = WakingDress.attach(self)
+	# The sorter is the only body. Its look comes from the sieve, so nothing else is built here.
+	BossModel.hide_warden_body(warden)
 	_arena_dress = ArenaWakingDress.attach(self)
 	if _arena_dress != null:
 		_sieve.light_machine(_arena_dress.get_node("Eye"), _arena_dress.get_node("Furnace"))
@@ -123,17 +123,15 @@ func exit_arena() -> void:
 	_still(false)
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release_lights()
-	for node in [_arena_dress, _dress, _sieve]:
+	for node in [_arena_dress, _sieve]:
 		if is_instance_valid(node):
 			remove_child(node)
 			node.queue_free()
 	_arena_dress = null
-	_dress = null
 	_sieve = null
 	for body in _floor_bodies.values():
 		_free_body(body)
 	_floor_bodies.clear()
-	_clear_preview()
 	_clear_strips()
 	_clear_blow()
 	floors = null
@@ -158,7 +156,6 @@ func _physics_process(delta: float) -> void:
 		return
 	clock += delta
 	_phases.tick(clock)
-	_step_preview(delta)
 	var ball: Vector3 = ctx.player.shown_position()
 	var flat := ball - _center
 	flat.y = 0.0
@@ -180,7 +177,8 @@ func _physics_process(delta: float) -> void:
 		_clear_strips()
 		if clearance < -1.0:
 			_advance(phase + 1)
-	elif phase == 4 or not _in_transition():
+	else:
+		# A new floor attacks nobody for its first seconds, but it takes a blow at once.
 		_cue(cue, flat, clearance)
 		if not active():
 			return
@@ -346,7 +344,7 @@ func _step_blow(delta: float) -> void:
 
 
 # The broom's own warning: the shared sweep, one strip ahead of the arm and always
-# on the side it is about to go to.
+# on the side it is about to go to. It lies flat: how high to jump is told by the arm itself.
 func _step_strips(delta: float) -> void:
 	for mark in _strips:
 		mark.step(delta)
@@ -359,7 +357,7 @@ func _step_strips(delta: float) -> void:
 	mark.warn_floor = 0.0
 	mark.fine_lines = true
 	mark.commit_sector("waking_broom", Hazard.Threat.Type.WAVE, _deck(), Vector2(WakingFloors.BROOM_IN, WakingFloors.BROOM_OUT),
-		PI * 0.5 - strip["from"], PI * 0.5 - strip["to"], BLOW_HEIGHT, strip["warn"], strip["live"])
+		PI * 0.5 - strip["from"], PI * 0.5 - strip["to"], 0.0, strip["warn"], strip["live"])
 	if not _strips.is_empty():
 		mark.hold_fill_until_clear(_strips.back())
 	ctx.root.add_child(mark)
@@ -468,6 +466,7 @@ func seat_bolt() -> void:
 # The ball met the last bolt. From here on nothing can hurt and nothing holds the ball.
 func _play_finale(delta: float, ball: Vector3) -> void:
 	var beats := _finale.tick(delta)
+	floors.follow(Vector3(ball.x - _center.x, 0.0, ball.z - _center.z))
 	_sieve.play_finale(floors, _finale, _gaze())
 	var at: Vector3 = _sieve.finale_at()
 	for beat in beats:
@@ -509,6 +508,15 @@ func _knocked(which: int, _beat: Dictionary) -> void:
 	_sound("slam_boom", below, 0.4 if which == 1 else 0.66)
 
 
+# How high the last blow has thrown the bolts, and where the last scene plays.
+func bolts_up() -> float:
+	return _sieve.bolts_up()
+
+
+func finale_at() -> Vector3:
+	return _sieve.finale_at()
+
+
 func _still(on: bool) -> void:
 	if _quiet != on:
 		_quiet = on
@@ -538,7 +546,6 @@ func _advance(next: int) -> void:
 		_sieve.raise_ramp(floors.ramp_line)
 	_phases.enter(phase, clock)
 	warden.set_meta("plate_name", objective_text())
-	_show_preview(phase)
 	ctx.events.boss_phase_changed.emit(phase, floors.phase_name())
 	_trace("phase")
 
@@ -654,48 +661,6 @@ func music_state() -> Dictionary:
 		score["phase"] = floors.music_phase()
 		score["anthem_bpm_delta"] = floors.anthem_bpm_delta()
 	return score
-
-
-func _in_transition() -> bool:
-	return _phases != null and _phases.in_transition()
-
-
-func preview() -> Node3D:
-	return _preview if is_instance_valid(_preview) else null
-
-
-func _show_preview(next: int) -> void:
-	_clear_preview()
-	if not _in_transition() or not next in [2, 3]:
-		return
-	var center := Vector3(_center.x, _top(), _center.z)
-	var desc := FightPhases.preview_descriptor(BOSS_ID, next, center, Vector3.FORWARD, PAD_RADIUS)
-	if desc.is_empty():
-		return
-	var beat: float = _phases.transition()
-	var h := Hazard.new()
-	h.ground = Callable(self, "ground_height_at")
-	h.color = Palette.SAND
-	if beat < Hazard.MIN_WARN:
-		h.warn_floor = 0.01
-	h.commit_annulus(String(desc["id"]), Hazard.Threat.Type.INSTANT, desc["at"], desc["band"], 0.0, beat, 0.01)
-	ctx.root.add_child(h)
-	_preview = h
-
-
-func _step_preview(delta: float) -> void:
-	if _preview == null:
-		return
-	if not is_instance_valid(_preview) or state != FIGHT or not _in_transition():
-		_clear_preview()
-	else:
-		_preview.step(delta)
-
-
-func _clear_preview() -> void:
-	if is_instance_valid(_preview):
-		_preview.queue_free()
-	_preview = null
 
 
 func _bank_rise_at(point: Vector3) -> float:

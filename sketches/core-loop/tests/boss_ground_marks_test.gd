@@ -109,7 +109,7 @@ func _sorter_marks(boss) -> void:
 	_audit(row, boss.ground_height_at)
 	var strip := Hazard.new()
 	strip.fine_lines = true
-	strip.commit_sector("waking strip", Threat.Type.WAVE, Vector3.ZERO, Vector2(floors.BROOM_IN, floors.BROOM_OUT), 0, floors.ARC, 2.2, 1, 1)
+	strip.commit_sector("waking strip", Threat.Type.WAVE, Vector3.ZERO, Vector2(floors.BROOM_IN, floors.BROOM_OUT), 0, floors.ARC, 0.0, 1, 1)
 	_audit(strip, boss.ground_height_at)
 
 

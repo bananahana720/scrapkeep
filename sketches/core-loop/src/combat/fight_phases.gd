@@ -15,10 +15,6 @@ const BOSS_PREVIEWS := {
 		2: {"id": "preview_slag", "shape": "annulus", "form": "radial", "r_in": 10.0, "r_out": 22.0},
 		3: {"id": "preview_charge", "shape": "lane", "form": "lane", "behind": 4.0, "half": 3.5},
 	},
-	"waking": {
-		2: {"id": "preview_repair", "shape": "annulus", "form": "radial", "r_in": 0.0, "r_out": 4.0},
-		3: {"id": "preview_broom", "shape": "annulus", "form": "radial", "r_in": 9.0, "r_out": 27.0},
-	},
 }
 
 var fight_id := ""

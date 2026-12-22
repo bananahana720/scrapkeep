@@ -1431,7 +1431,6 @@ export const L15_HZ_BASELINE = {
   "tests/cast_motion_test.gd": 1,
   "tests/challenge_dials_brindle_test.gd": 2,
   "tests/challenge_dials_stage_test.gd": 1,
-  "tests/challenge_dials_test.gd": 1,
   "tests/challenge_dials_warden_test.gd": 1,
   "tests/chaser_lobber_plated_brute_hooker_secondary_test.gd": 1,
   "tests/combat_bolt_test.gd": 3,

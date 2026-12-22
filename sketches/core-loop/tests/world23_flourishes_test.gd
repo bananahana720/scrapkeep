@@ -181,7 +181,10 @@ func _defeat(mod, trophy: String) -> void:
 	body.died.emit(body.global_position, 0)
 	body.queue_free()
 	var kit: Node3D = mod.fallen_kit()
-	_t.check("%s keeps the fallen shell on the arena floor" % trophy, kit != null and mod.pad.is_ancestor_of(kit))
+	if trophy == "drill_crown":
+		_t.check("the Waking falls nowhere: the sorter stands where it stopped", kit == null and Cues.world_beats("waking_rout", false).is_empty())
+	else:
+		_t.check("%s keeps the fallen shell on the arena floor" % trophy, kit != null and mod.pad.is_ancestor_of(kit))
 	_t.check("%s earns the matching ceremony without granting a part" % trophy, before == _game.run.parts
 		and _game.presentation.ceremony.presented.any(func(item): return item[0] == trophy and item[2] == "boss"))
 	_t.check("%s is never stored or armed as loot" % trophy, not _game.presentation.ceremony.seen(trophy)

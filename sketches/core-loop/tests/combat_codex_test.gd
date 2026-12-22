@@ -493,7 +493,7 @@ func _warden_tricks() -> void:
 		if id in ["ring_out", "gap_sling"]:
 			continue
 		# 2026-10-22 (weak points 2c): plate_drop needs a fitter at an open hatch mid-fight, which this staging
-		# never sets up; tests/boss_weak_crew_test.gd opens plate_drop on a reel knock-off.
+		# never sets up; tests/boss_codex_detectors_test.gd earns it in the fight.
 		if id == "plate_drop":
 			continue
 		# 2026-10-04 (wave 9): detector-pending entries declare a hint but no enemy fires them yet.

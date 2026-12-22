@@ -199,8 +199,8 @@ func _wardens() -> void:
 		# 91% vs 82% at blend 0.5); unit A2 owns that read with a displacement test.
 
 
-# Waking (boss_waking_base.glb, boss_waking_kit.glb): waking_dress.gd plays pulse_warn on the
-# Warden's charge. Its floor clips only follow a leaf that has already broken and warn of nothing.
+# Waking (boss_waking_base.glb, boss_waking_kit.glb): the fight no longer shows them,
+# the title film does. The pulse stays checked as long as the clip ships.
 func _waking() -> void:
 	_peak("boss_waking", "pulse_warn", BossModel.blend_for("pulse_warn"), WardenCls.PULSE_TELEGRAPH, "boss_model.gd:159 BLENDS")
 

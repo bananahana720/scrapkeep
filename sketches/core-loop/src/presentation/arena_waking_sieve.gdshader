@@ -46,9 +46,13 @@ void fragment() {
 	vec2 delta = p - impact;
 	float theta = atan(delta.y, delta.x);
 	float dist = length(delta);
-	float jag = sin(dist * 4.5 + theta) * 0.22 + (wear - 0.5) * 0.6;
-	float split = abs(sin(theta * 3.0 + 0.7)) * dist * 0.33 + jag;
-	float fissure = seam > 0 ? line(split, 0.16) * (1.0 - smoothstep(4.0, 10.0, dist)) : 0.0;
+	float jag = sin(theta * 7.0 + 1.3) * 0.34 + sin(theta * 3.0) * 0.22 + (wear - 0.5) * 0.6;
+	// Six cracks run out from the blow. They wander, thin out and never break off.
+	float reach = seam == 2 ? 10.0 : 7.5;
+	float wander = 0.16 * sin(dist * 1.35 + 0.8) + 0.07 * sin(dist * 3.7) + (wear - 0.5) * 0.1;
+	float split = abs(sin(3.0 * (theta + wander) + 0.7)) * dist * 0.33;
+	float gap = (seam == 2 ? 0.2 : 0.13) * clamp(1.0 - dist / reach, 0.0, 1.0);
+	float fissure = seam > 0 && dist < reach ? line(split, gap) * step(0.012, gap) : 0.0;
 	// The torn mesh exposes the crossbars below it. A patch leaves a riveted scar.
 	if (seam == 2 && dist < 3.3 + jag && rib > 0.18 && web > 0.075) {
 		discard;
@@ -63,7 +67,9 @@ void fragment() {
 	albedo = mix(albedo, vec3(0.8, 0.39, 0.09), line(abs(rim - 0.46), 0.09));
 	albedo *= 1.0 - 0.85 * dark;
 	albedo += line(abs(aperture), 0.024) * 0.075;
-	float hot = line(abs(split - 0.23), 0.07) * fissure;
+	// Fresh wood shows along the edge. No glow: a leaf to hit must not wear the colour of danger.
+	float splinter = seam > 0 && seam != 3 && dist < reach ? line(split, gap + 0.1 * clamp(1.0 - dist / reach, 0.0, 1.0)) * (1.0 - fissure) : 0.0;
+	albedo = mix(albedo, vec3(0.62, 0.50, 0.34), splinter * 0.8);
 	vec2 blade = p - vec2(0.32, -0.35);
 	float shade = 1.0 - smoothstep(0.85, 2.05, length(blade - brush * clamp(dot(blade, brush), 0.0, 27.0)));
 	ALBEDO = mix(albedo, vec3(0.018, 0.009, 0.005), fissure) * (1.0 - 0.76 * shade);
@@ -72,5 +78,5 @@ void fragment() {
 	ROUGHNESS = clamp(wear, 0.43, 0.95);
 	METALLIC = max(metal, 0.54 * line(rib, 0.29));
 	float shine = 1.0 - smoothstep(2.0, 9.0, distance(p, crown));
-	EMISSION = strength * (vec3(1.0, 0.33, 0.045) * shine * (0.32 + 0.82 * dark) + vec3(0.97, 0.24, 0.035) * hot + vec3(0.18,0.09,0.023) * line(abs(rim - 0.46), 0.09));
+	EMISSION = strength * (vec3(1.0, 0.33, 0.045) * shine * (0.32 + 0.82 * dark) + vec3(0.18,0.09,0.023) * line(abs(rim - 0.46), 0.09));
 }

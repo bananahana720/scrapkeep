@@ -89,8 +89,8 @@ func _run() -> void:
 	await physics_frame
 	var warden = stub.warden
 	var plate = _game.hud.boss_plate
-	_t.check("the plate is seated on the stub's Warden with a name and four pips",
-		plate != null and plate.active() and plate.drawn_words().size() > 0 and plate.plate_name() == "The Waking"
+	_t.check("the plate is seated on the stub's Warden with the job of the floor and four pips",
+		plate != null and plate.active() and plate.drawn_words().size() > 0 and plate.plate_name() == stub.objective_text()
 		and plate.pips().size() == 4 and _filled(plate) == 4 and plate.bar_fraction() == 0.0,
 		"plate %s, name %s, %d pips" % [plate != null, plate.plate_name() if plate != null else "", plate.pips().size() if plate != null else -1])
 	if plate == null:

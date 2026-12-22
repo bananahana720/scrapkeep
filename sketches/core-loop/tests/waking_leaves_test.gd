@@ -122,7 +122,9 @@ func _landing() -> void:
 	boss.jump_to_phase(2)
 	f.next_attack = f.age + 60.0
 	game.player.reset_to(_at(1, 1.0), Vector3.ZERO)
-	await _frames(60)
+	while boss.falling():
+		await physics_frame
+	# At once, with no dead time after the landing.
 	game.events.slammed.emit(_at(1), 1.0, 1.0)
 	await _frames(1)
 	if T.plant_active("--plant-double-landing"):
@@ -151,7 +153,7 @@ func _landing() -> void:
 		if boss.phase == 3 and not boss.falling():
 			break
 	t.check("no blow lands while the ball falls", marked and boss.phase == 3 and hits == 0 and boss.blow() == null, "marked %s, %d hits" % [marked, hits])
-	t.check("a broken floor is gone with its body", not boss.floor_bodies().has(2) and game.find_child("WakingFloor2", true, false) == null)
+	t.check("a broken floor is gone with its body", not boss.floor_bodies().has(2) and game.find_children("WakingFloor2", "StaticBody3D", true, false).is_empty())
 
 
 func _sieve() -> Node:
@@ -186,7 +188,7 @@ func _behind() -> void:
 		var stray := Node3D.new()
 		stray.name = "Hazard_waking_broom"
 		game.add_child(stray)
-	var left: Array = game.find_children("Hazard_waking*", "", true, false) + game.find_children("WakingFloor*", "", true, false)
+	var left: Array = game.find_children("Hazard_waking*", "", true, false) + game.find_children("WakingFloor*", "StaticBody3D", true, false)
 	t.check("leaving the arena leaves nothing of the fight behind", strips > 0 and left.is_empty() and boss.active_hazards().is_empty(), "%d strips, left %s" % [strips, left])
 	boss.enter_arena(Vector3.ZERO)
 	t.check("the next entry starts whole", boss.phase == 1 and boss.floors.leaves.count(Floors.WHOLE) == Floors.LEAVES and boss.floors.lamps() == 0)

@@ -64,6 +64,7 @@ var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
 var _row: Array[Node3D] = []
 var _loose: MultiMeshInstance3D
+var _spots: MultiMeshInstance3D
 var _loose_at: Array[Transform3D] = []
 var _dust: Array[Node3D] = []
 var _guide: Node3D
@@ -595,6 +596,15 @@ func _strew_bolts() -> void:
 	_loose.multimesh.instance_count = LOOSE
 	_loose.material_override = _iron_vc
 	add_child(_loose)
+	# What stays on the deck when they jump. Without it nobody sees that they are in the air.
+	_spots = MultiMeshInstance3D.new()
+	_spots.name = "BoltShadows"
+	_spots.multimesh = MultiMesh.new()
+	_spots.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_spots.multimesh.mesh = _spot_mesh(mesh.get_aabb())
+	_spots.multimesh.instance_count = LOOSE
+	_spots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_loose.add_child(_spots)
 	for i in LOOSE:
 		var a := i * 2.399963
 		var r := 4.0 + 25.0 * sqrt((i + 0.5) / LOOSE)
@@ -611,6 +621,22 @@ func _place_bolts(up: float) -> void:
 			at.origin.y += up * (0.8 + 0.13 * (i % 4))
 			at.basis = at.basis.rotated(Vector3.RIGHT.rotated(Vector3.UP, i * 2.0), up * 0.35)
 		_loose.multimesh.set_instance_transform(i, at)
+		_spots.multimesh.set_instance_transform(i, _loose_at[i].scaled_local(Vector3.ONE * (1.0 - 0.12 * up)))
+
+
+static func _spot_mesh(bounds: AABB) -> Mesh:
+	var disc := CylinderMesh.new()
+	disc.top_radius = maxf(bounds.size.x, bounds.size.z) * 0.56
+	disc.bottom_radius = disc.top_radius
+	disc.height = 0.01
+	disc.radial_segments = 20
+	disc.rings = 0
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dark.albedo_color = Color(0.03, 0.03, 0.05, 0.62)
+	disc.material = dark
+	return disc
 
 
 # The low end of the climb is closed down to the deck. A ball that rolls under
@@ -680,6 +706,10 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 	if up != _hopped:
 		_hopped = up
 		_place_bolts(up)
+
+
+func bolts_up() -> float:
+	return _hopped
 
 
 # Where the scene plays, so its sounds come from there.

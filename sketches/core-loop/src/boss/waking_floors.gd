@@ -68,8 +68,10 @@ const RIDE_HEADROOM := 9.0
 const FOOT_ARC := 1.2
 const PROW_ARC := 0.7
 const PATCH_SECONDS := 12.0
-# Past the foot the outer side of the planks curls up into a wall and a little over.
+# Right after the first planks the outer side curls up into a wall and a little over.
 # A slow ball never meets it. A fast one lies in it and is carried round the bend.
+const CURL_IN := 0.15
+const CURL_FULL := 0.6
 const CURL_FROM := 2.2
 const CURL_RADIUS := 4.2
 const CURL_TURN := 1.66
@@ -115,6 +117,8 @@ var chain := 0
 var patch_time := PATCH_SECONDS
 var patch_holds := false
 var _chained := 0
+# What else happened on the tick a blow landed. It is told on the next one.
+var _owed := ""
 var _moved := Vector3.ZERO
 var _broom_was := 0.0
 var built_angle := 0.0
@@ -234,6 +238,7 @@ func descend(k: int) -> void:
 	climb_slabs = 0
 	strip_from = broom
 	_chained = 0
+	_owed = ""
 	repaired = 0
 	opening = -1
 	last_struck = -1
@@ -311,6 +316,11 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 	return true
 
 
+# The last scene does no work any more, but it still looks for the ball.
+func follow(ball: Vector3) -> void:
+	ball_at = ball
+
+
 # Advance mechanical work only. Time cannot open a leaf or finish the ride.
 func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	_moved = ball - ball_at
@@ -324,7 +334,8 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		last_struck = -1
 	if opening >= 0:
 		return ""
-	var cue := ""
+	var cue := _owed
+	_owed = ""
 	if idle + 0.00001 >= 20.0 and not guided and (current_floor() != 1 or age + dt < next_attack):
 		guided = true
 		cue = "guide"
@@ -368,12 +379,14 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		if bite_left < 0.00001:
 			bite_left = 0.0
 			bite_rise = 1.0
+			_owed = cue
 			return "bite"
 		return cue
 	if debris_left > 0.0:
 		debris_left -= dt
 		if debris_left < 0.00001:
 			debris_left = 0.0
+			_owed = cue
 			return "fall"
 		return cue
 	# A cue of this tick is still on its way out. Strike on the next one.
@@ -566,7 +579,7 @@ func ramp_surface(p: Vector3) -> float:
 
 
 static func curl_share(angle: float) -> float:
-	return smoothstep(FOOT_ARC, FOOT_ARC + 0.9, angle)
+	return smoothstep(CURL_IN, CURL_FULL, angle)
 
 
 # The press slides across the last plank so even a rider on the outer

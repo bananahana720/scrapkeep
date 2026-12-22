@@ -4,6 +4,9 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
+# A big hit is a fifth of the 160 health a player usually has by this fight.
+const BIG_HIT := 32.0
+
 var t := T.new("waking_attack_fight_test")
 var hits := []
 var tells := []
@@ -54,7 +57,7 @@ func _run() -> void:
 			continue
 		var told := tells.filter(func(tell): return tell[0] == kind and tell[2] < struck[0][2])
 		t.near("one second marks", struck[0][2] - told[-1][2], 1.0, 0.02)
-		t.near("one fifth of hull", struck[0][1], game.run.max_hp * 0.2, 0.01)
+		t.near("one fifth of the usual full health", struck[0][1], BIG_HIT, 0.01)
 	var close := INF
 	for i in range(1, hits.size()):
 		close = minf(close, hits[i][2] - hits[i - 1][2])
@@ -64,15 +67,13 @@ func _run() -> void:
 	game.run.mass = 800.0
 	boss.jump_to_phase(3)
 	player.reset_to(boss.arena_center() + Vector3.UP * 10 + Vector3.RIGHT * 18, Vector3.ZERO)
-	# Shedding scrap can change the heft class and maximum hull on impact.
-	var full_hull: float = game.run.max_hp
+	var before: float = game.run.metrics["hull_damage"]
 	for tick in Engine.physics_ticks_per_second * 7:
-		full_hull = game.run.max_hp
 		await physics_frame
 		if hits.size() >= 1:
 			break
 	t.check("broom catches an idle ball on its first pass", hits.size() >= 1 and hits[0][0] == "waking_broom", str(hits))
 	if hits.size() >= 1:
-		t.near("armour halves the marked hit", hits[0][1], full_hull * 0.1, 0.01)
+		t.near("armour halves the marked hit", game.run.metrics["hull_damage"] - before, BIG_HIT * 0.5, 0.01)
 	game.free()
 	quit(t.verdict())

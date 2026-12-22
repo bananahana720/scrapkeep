@@ -10,6 +10,8 @@ const Props := preload("res://src/core/craft_prop_meshes.gd")
 const Guard := preload("res://src/core/flash_guard.gd")
 const Motion := preload("res://src/core/motion_prefs.gd")
 const Palette := preload("res://src/core/palette.gd")
+# How far off the ball's way the machine stands in the last scene, seen from the ball.
+const ASIDE := 0.42
 const MODELS := "res://assets/models/bosses/"
 const MODEL_STEMS := [
 	"waking_eye_head",
@@ -65,6 +67,9 @@ var _last: Node3D
 var _stage := Vector3.INF
 var _from := Vector3.ZERO
 var _drowsy := -1.0
+# In the last scene: where the ball was a tick ago, and on which side of its way it stands.
+var _rode := Vector3.ZERO
+var _side := 0.0
 
 
 static func prepare_models() -> void:
@@ -447,8 +452,8 @@ func _lay_track(f: Floors) -> void:
 
 # A place in the player's view at a set distance. The machine swings round to it with
 # weight and then rides along with the ball. The view itself is left alone.
-func _ahead(ball: Vector3, gaze: Vector3, reach: float, rate: float) -> Vector3:
-	var from := (_head.position - ball) * Vector3(1, 0, 1)
+func _ahead(ball: Vector3, gaze: Vector3, reach: float, rate: float, rode := ball) -> Vector3:
+	var from := (_head.position - rode) * Vector3(1, 0, 1)
 	var ease := 1.0 - exp(-rate * get_physics_process_delta_time())
 	var bearing := lerp_angle(atan2(from.x, from.z), atan2(gaze.x, gaze.z), ease)
 	var out := lerpf(from.length(), reach, ease)
@@ -457,7 +462,17 @@ func _ahead(ball: Vector3, gaze: Vector3, reach: float, rate: float) -> Vector3:
 
 # The deck ends in a bank. What stands beyond it stands on its rim.
 static func _bank(at: Vector3) -> float:
-	return 6.0 * smoothstep(29.0, 36.0, Vector2(at.x, at.z).length())
+	var s := clampf((Vector2(at.x, at.z).length() - 30.0) / 6.0, 0.0, 1.0)
+	return 6.0 * (1.0 - sqrt(1.0 - s * s))
+
+
+# How far it is from the ball along the look to where the bank gets steep. On the deck it
+# stands whole in the picture. On the rim its top would leave it.
+static func _to_bank(ball: Vector3, gaze: Vector3) -> float:
+	var from := Vector2(ball.x, ball.z)
+	var along := Vector2(gaze.x, gaze.z).normalized()
+	var mid := from.dot(along)
+	return -mid + sqrt(maxf(0.0, mid * mid - from.length_squared() + 33.0 * 33.0))
 
 
 func _build_last_bolts() -> void:
@@ -488,16 +503,21 @@ func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
 		_from = f.bolt_at()
 		_at_impact = _head.position
 		_stage = _from
+		_rode = ball
+		_side = -1.0 if angle_difference(atan2(gaze.x, gaze.z), atan2(-ball.x, -ball.z)) < 0.0 else 1.0
 		_count.hide()
 		_hub.hide()
 	var struck := t - Finale.STRIKE
 	# It stays in front of the eyes until its work is done, then never moves again.
 	if t < Finale.PLACE:
 		var sag := 2.6 * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
-		_head.position = _ahead(ball, gaze, 23.0, 7.0)
+		# Beside the ball's way, never on it: a ball that rolls straight on passes the hammer.
+		var past := gaze.rotated(Vector3.UP, ASIDE * _side)
+		_head.position = _ahead(ball, past, clampf(_to_bank(ball, past), 18.0, 23.0), 7.0, _rode)
 		_head.position.y = 7.4 - sag + _bank(_head.position + _head.basis.z * 7.2)
 		var axis := ball - _head.position
 		_head.rotation.y = lerp_angle(_head.rotation.y, atan2(axis.x, axis.z), 0.2)
+	_rode = ball
 	var front := _head.basis.z
 	var deck := _head.position * Vector3(1, 0, 1) + front * 7.2
 	deck.y = _bank(deck)

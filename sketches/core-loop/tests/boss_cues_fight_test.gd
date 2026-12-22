@@ -140,11 +140,11 @@ func _waking(mod) -> void:
 	var leaf := f.sector(f.hump) as int
 	var row: Dictionary = mod.find_children("*", "Node3D", true, false).filter(func(n): return "leaves" in n)[0].leaves[1][leaf]
 	var plain: Material = row.ring.material_override
-	f.next_attack = f.age + 0.3
 	var wound := false
 	var full := false
 	var gone := false
-	for i in 4 * Engine.physics_ticks_per_second:
+	# The first attack waits until the player has met it, nine seconds at the most.
+	for i in 14 * Engine.physics_ticks_per_second:
 		var was: float = f.bite_left
 		await physics_frame
 		var mark = mod.blow()
@@ -200,7 +200,8 @@ func _mind(mod) -> void:
 	var centered := true
 	var rose := false
 	var struck := false
-	for i in 8 * Engine.physics_ticks_per_second:
+	# The first attack waits until the player has met it, nine seconds at the most.
+	for i in 16 * Engine.physics_ticks_per_second:
 		await physics_frame
 		if mod.attacks.is_empty() or mod.attacks.front().hazards.is_empty():
 			continue

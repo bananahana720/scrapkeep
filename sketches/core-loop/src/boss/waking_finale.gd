@@ -72,7 +72,7 @@ static func drawn(t: float) -> float:
 
 # Height of the floor's bolts: a high hop on the long blow, a low one on the short.
 func hop() -> float:
-	return 1.1 * _arch((clock - _long_at) / LONG_BEAT) + 0.5 * _arch((clock - _short_at) / SHORT_BEAT)
+	return 2.2 * _arch((clock - _long_at) / LONG_BEAT) + 0.9 * _arch((clock - _short_at) / SHORT_BEAT)
 
 
 static func _arch(u: float) -> float:

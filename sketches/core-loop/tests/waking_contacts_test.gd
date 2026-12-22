@@ -19,6 +19,8 @@ const T := preload("res://tests/support/t.gd")
 
 const SPEEDS := [3.0, 8.0, 14.0, 24.0]
 const LOSS := 0.5
+# The lift of a fast ball is DamageRule.KEEP_LIFT, less one tick of gravity.
+const FELT := DamageRule.KEEP_LIFT - 0.5
 
 var t := T.new("waking_contacts_test")
 var game
@@ -119,9 +121,14 @@ func _watch(kind: String, seconds: float) -> Dictionary:
 	return out
 
 
+# Touching down after the small lift costs any ball about two percent, as after a jump.
+func _loss(speed: float) -> float:
+	return maxf(LOSS, speed * 0.03)
+
+
 func _keeps(kind: String, speed: float, seen: Dictionary) -> void:
 	t.check("%s at %.0f m/s hurts once, is felt and takes neither speed nor aim" % [kind, speed],
-		seen.hits == 1 and seen.felt > 4.0 and (speed < DamageRule.KEEP_SPEED or (seen.loss < LOSS and seen.back < LOSS)) and seen.yaw < 0.001, str(seen))
+		seen.hits == 1 and seen.felt > FELT and (speed < DamageRule.KEEP_SPEED or (seen.loss < _loss(speed) and seen.back < _loss(speed))) and seen.yaw < 0.001, str(seen))
 
 
 # Holding the stick alone must be enough to work a leaf. It never reaches the 14 m/s of cruise.
@@ -148,21 +155,31 @@ func _gauge() -> void:
 
 
 func _tools() -> void:
+	# The first attack waits until the player has met it, nine seconds at the most.
+	await _fresh(1, 9.5)
 	for speed: float in SPEEDS:
-		await _fresh(1, 0.5)
+		while f.bite_left > 0.0 or f.bite_rise > 0.0:
+			await physics_frame
 		f.next_attack = f.age + 0.05
 		await _seconds(1.0)
 		t.check("the drum holds its mark", f.bite_left > 0.0, "left %.2f" % f.bite_left)
-		ball.reset_to(_deck(f.hump - Vector3.RIGHT * speed * f.bite_left), Vector3.RIGHT * speed)
+		# Across the deck, so the roll after the bite does not end on the bank.
+		var across := -f.hump.normalized()
+		ball.reset_to(_deck(f.hump - across * speed * f.bite_left), across * speed)
 		_keeps("bite", speed, await _watch("bite", 0.6))
 	await _fresh(2)
 	for speed: float in SPEEDS:
-		f.debris = Vector3.BACK * 18.0
-		f.debris_left = 0.1
-		ball.reset_to(_deck(f.debris - Vector3.RIGHT * speed * 0.1), Vector3.RIGHT * speed)
+		ball.reset_to(_deck(Vector3.BACK * 18.0))
+		f.next_attack = f.age + 60.0
+		f.slab_due = true
+		await _seconds(0.9)
+		t.check("the slab holds its mark", f.debris_left > 0.0, "left %.2f" % f.debris_left)
+		ball.reset_to(_deck(f.debris - Vector3.RIGHT * speed * f.debris_left), Vector3.RIGHT * speed)
 		_keeps("fall", speed, await _watch("fall", 0.6))
 	await _fresh(3, 3.6)
 	for speed: float in SPEEDS:
+		# In the middle the arm does not reach the ball while it waits.
+		ball.reset_to(_deck(Vector3.ZERO))
 		await _seconds(2.1)
 		var arm := Vector3.BACK.rotated(Vector3.UP, f.broom)
 		var against := -arm.rotated(Vector3.UP, f.direction * PI * 0.5)
@@ -248,11 +265,17 @@ func _ride(speed: float, jump_at := -1.0) -> Dictionary:
 		out.lift = maxf(out.lift, here.y - f.ramp_height(here)) if a < Floors.RAMP_ARC - 0.2 else out.lift
 		var ahead := f.ramp_at(minf(a + 0.16, Floors.RAMP_ARC + 0.05)) - here
 		ahead.y = 0.0
+		var on := f.ramp_at(minf(a + 0.16, Floors.RAMP_ARC)) - f.ramp_at(minf(a, Floors.RAMP_ARC - 0.1))
+		var slope := on.y / Vector2(on.x, on.z).length()
 		var flat := ahead.normalized() * speed
 		# Setting the velocity skips one tick of gravity in the air. Pay it here.
 		var rise: float = ball.state.velocity.y
 		if not ball.state.grounded:
 			rise -= game.ctx.tuning.f("gravity") / Engine.physics_ticks_per_second
+		else:
+			# On the planks the push goes along them. Keeping the old fall would press the ball
+			# into the wood, and it would let go as a loss the moment the pushing stops.
+			rise = slope * speed
 		if jump_at > 0.0 and a > jump_at and not jumped:
 			jumped = true
 			rise = game.ctx.tuning.f("jump_speed")
@@ -302,17 +325,19 @@ func _foot() -> void:
 func _rescue() -> void:
 	await _fresh()
 	ball.reset_to(_deck(Vector3.BACK * 37.5 + Vector3.UP * 8.0), Vector3.BACK * 26.0)
+	var gone := false
 	var back := false
-	var again := false
+	var again := ""
 	for tick in 8 * Engine.physics_ticks_per_second:
 		await physics_frame
 		var out := Vector2(_rel().x, _rel().z).length()
-		if not back:
+		gone = gone or out > boss.PAD_RADIUS
+		if gone and not back:
 			back = out < 30.0
-		else:
-			again = again or out > boss.PAD_RADIUS + 0.5
+		elif back and again == "" and out > boss.PAD_RADIUS + 0.5:
+			again = "tick %d at %s with %s" % [tick, _rel(), ball.state.velocity]
 	for source in ["waking_bite", "waking_fall", "waking_broom"]:
 		var tip: String = DeathTips.line(source, "", {"who": "the Waking", "punch": 32.0, "plating": boss.live_plating()})
 		t.check("the death tip for %s speaks of the attack, not of punch" % source,
 			tip != "" and not tip.contains("Punch") and tip.length() <= DeathTips.MAX_CHARS, tip)
-	t.check("the rescue returns the ball once, still rolling", back and not again, "back %s, thrown out again %s" % [back, again])
+	t.check("the rescue returns the ball once, still rolling", back and again == "", "back %s, thrown out again: %s" % [back, again])

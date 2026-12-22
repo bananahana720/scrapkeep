@@ -135,6 +135,9 @@ func _hook() -> void:
 	var game = booted[0]
 	var mod = booted[1]
 	var asked := []
+	# The Waking takes no posture at all and has no weak parts. Set like this it is the shared Warden.
+	mod.warden.spec.erase("posture_gate")
+	mod.warden.spec["weak_judge_all"] = true
 	mod.warden.spec["weak_judge"] = func(r: Dictionary, part: String, kind: String) -> Dictionary:
 		asked.append([part, kind])
 		var out := r.duplicate()
