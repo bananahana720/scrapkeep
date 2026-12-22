@@ -10,6 +10,7 @@ const Preset := preload("res://src/presentation/graphics_preset.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const FloraRows := preload("res://src/world/flora_rows.gd")
 
 const FILE_SCHEMA := "scrapkeep-park-props/1"
 const KIT_SCHEMA := "scrapkeep-park-props-kit/1"
@@ -1157,6 +1158,8 @@ static func jobs(list: Array, low := false) -> Array:
 	var cells: Array[Vector2i] = []
 	var litter := []
 	for inst: Dictionary in list:
+		if FloraRows.RETIRED_PROPS.has(inst["kind"]):
+			continue
 		if inst["litter"]:
 			litter.append(inst)
 			continue

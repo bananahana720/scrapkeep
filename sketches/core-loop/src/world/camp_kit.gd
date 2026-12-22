@@ -133,10 +133,15 @@ func rod(from: Vector3, to: Vector3, radius: float, of: String, sides := 10, top
 			_corner(tool, from + na * radius, -lie.z)
 			_corner(tool, from + nb * radius, -lie.z)
 	if solid:
-		var shape := CylinderShape3D.new()
-		shape.radius = maxf(radius, end)
-		shape.height = from.distance_to(to)
-		_solids.append({"shape": shape, "at": Transform3D(Basis(lie.x, lie.z, -lie.y), (from + to) * 0.5)})
+		solid_rod(from, to, maxf(radius, end))
+
+
+func solid_rod(from: Vector3, to: Vector3, radius: float) -> void:
+	var lie := _along(to - from, Vector3.UP)
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = from.distance_to(to)
+	_solids.append({"shape": shape, "at": Transform3D(Basis(lie.x, lie.z, -lie.y), (from + to) * 0.5)})
 
 
 # A hollow round piece, open at both ends.

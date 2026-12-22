@@ -24,7 +24,7 @@ static func stands_for(map) -> Array:
 	return Rows.STANDS.get(map.get("title"), [])
 
 
-# stands: [species, x, z, turn in degrees, size]. ground gives the point at x, z and so many metres above it.
+# `stands` are [species, x, z, turn in degrees, size]; `ground` is (x, z, lift) -> Vector3.
 static func build(parent: Node3D, stands: Array, ground: Callable) -> Node3D:
 	if stands.is_empty():
 		return null
@@ -76,29 +76,43 @@ func _plant(stands: Array, ground: Callable) -> void:
 	add_child(view)
 
 
-func _batch(species: String, xfs: Array) -> void:
+# Metres the nearest step of a species reaches, for whoever places it itself.
+static func near_reach(species: String) -> float:
+	return Rows.SPECIES[species].reach[0]
+
+
+# One step of detail of a species with its materials on, for whoever places it.
+static func plant_mesh(species: String, step: int) -> ArrayMesh:
 	var row: Dictionary = Rows.SPECIES[species]
 	var scene := (load(row.model) as PackedScene).instantiate()
+	var source := scene.find_child("lod%d" % step, true, false) as MeshInstance3D
+	var mesh := source.mesh.duplicate() as ArrayMesh
+	scene.free()
 	var reach: Array = row.reach
-	for step in reach.size():
-		var source := scene.find_child("lod%d" % step, true, false) as MeshInstance3D
-		var mesh := source.mesh.duplicate() as ArrayMesh
+	for i in mesh.get_surface_count():
+		var bark: bool = mesh.surface_get_material(i).resource_name == "bark"
+		var sheet: String = row.get("bark", "w1_bark") if bark else row.get("atlas", "w1_leaf")
+		var material := ShaderMaterial.new()
+		material.shader = BARK if bark else LEAF
+		material.set_shader_parameter("albedo_tex", load(DIR + sheet + ".png"))
+		material.set_shader_parameter("normal_tex", load(DIR + sheet + "_n.png"))
+		for key in ["sway", "flutter", "bend"]:
+			material.set_shader_parameter(key, row[key])
+		if step > 0:
+			material.set_shader_parameter("near_fade", Vector2(reach[step - 1] - FADE_M, reach[step - 1]))
+		material.set_shader_parameter("far_fade", Vector2(reach[step] - FADE_M, reach[step]))
+		if not bark:
+			var tint: Color = row.tint
+			material.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+		mesh.surface_set_material(i, material)
+	return mesh
+
+
+func _batch(species: String, xfs: Array) -> void:
+	for step in (Rows.SPECIES[species].reach as Array).size():
+		var mesh := plant_mesh(species, step)
 		for i in mesh.get_surface_count():
-			var bark: bool = mesh.surface_get_material(i).resource_name == "bark"
-			var material := ShaderMaterial.new()
-			material.shader = BARK if bark else LEAF
-			material.set_shader_parameter("albedo_tex", load(DIR + ("w1_bark.png" if bark else "w1_leaf.png")))
-			material.set_shader_parameter("normal_tex", load(DIR + ("w1_bark_n.png" if bark else "w1_leaf_n.png")))
-			for key in ["sway", "flutter", "bend"]:
-				material.set_shader_parameter(key, row[key])
-			if step > 0:
-				material.set_shader_parameter("near_fade", Vector2(reach[step - 1] - FADE_M, reach[step - 1]))
-			material.set_shader_parameter("far_fade", Vector2(reach[step] - FADE_M, reach[step]))
-			if not bark:
-				var tint: Color = row.tint
-				material.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
-			mesh.surface_set_material(i, material)
-			_materials.append(material)
+			_materials.append(mesh.surface_get_material(i) as ShaderMaterial)
 		var multi := MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
 		multi.mesh = mesh
@@ -109,7 +123,6 @@ func _batch(species: String, xfs: Array) -> void:
 		view.name = "%s_%d" % [species, step]
 		view.multimesh = multi
 		add_child(view)
-	scene.free()
 
 
 # Leaves in the air under the trees that shed, all of a park's in one batch.
@@ -129,7 +142,7 @@ func _shed(stands: Array, ground: Callable) -> void:
 			var lands := Vector2(start.x, start.z) + WIND * 1.8
 			var floor_y: float = (ground.call(lands.x, lands.y, 0.0) as Vector3).y
 			at.append(start)
-			falls.append(Color(rng.randf(), start.y - floor_y, 0.0, rng.randf()))
+			falls.append(Color(rng.randf(), start.y - floor_y, float(row.get("fallen", 0.0)), rng.randf()))
 	if at.is_empty():
 		return
 	var quad := QuadMesh.new()
@@ -170,7 +183,7 @@ func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn:
 			var world := off.rotated(turn) * radius + Vector2(at.x, at.z)
 			var y: float = (ground.call(world.x, world.y, 0.0) as Vector3).y
 			# A low mound where the roots have held the soil.
-			points.append(Vector3(world.x, y + 0.02 + 0.07 * radius * exp(-off.length_squared() * 9.0), world.y))
+			points.append(Vector3(world.x, y + 0.02 + minf(0.12, 0.07 * radius) * exp(-off.length_squared() * 9.0), world.y))
 			reach.append(minf(1.0, off.length()))
 			uvs.append(LITTER_TILE.position + Vector2(u, v) * LITTER_TILE.size)
 	for j in PATCH_CELLS:

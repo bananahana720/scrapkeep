@@ -793,28 +793,14 @@ static func _make_leaf_flake_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-# Compact jagged faceted basalt chip / ember octahedron for World 2.
-static func _make_stone_chip_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top := Vector3(0.0, 0.42, 0.06)
-	var bot := Vector3(0.0, -0.36, -0.05)
-	var ring := [
-		Vector3(0.46, 0.04, 0.0), Vector3(0.05, -0.06, 0.40),
-		Vector3(-0.42, 0.05, 0.08), Vector3(-0.08, -0.03, -0.44),
-	]
-	for i in 4:
-		var a: Vector3 = ring[i]
-		var b: Vector3 = ring[(i + 1) % 4]
-		var nt := (b - top).cross(a - top).normalized()
-		for v in [top, b, a]:
-			st.set_normal(nt)
-			st.add_vertex(v)
-		var nb := (a - bot).cross(b - bot).normalized()
-		for v in [bot, a, b]:
-			st.set_normal(nb)
-			st.add_vertex(v)
-	return st.commit()
+# A rounded grit pebble, a unit across.
+static func _make_stone_chip_mesh() -> Mesh:
+	var pebble := SphereMesh.new()
+	pebble.radius = 0.44
+	pebble.height = 0.66
+	pebble.radial_segments = 9
+	pebble.rings = 4
+	return pebble
 
 
 # Single smooth forged steel shackle / eye with thin inlaid mint enamel line (COLOR.r=1 enamel, 0 steel).

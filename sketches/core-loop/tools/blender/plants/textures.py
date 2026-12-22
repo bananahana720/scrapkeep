@@ -15,7 +15,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import paint  # noqa: E402
-from tiles import ATLAS, TILE, TILES  # noqa: E402
+import tiles  # noqa: E402
+from tiles import ATLAS, BROAD, TILE, TILES  # noqa: E402
 
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "..", "assets", "plants"))
 
@@ -276,6 +277,153 @@ def dry_leaf(rng, seed):
     return sheet.resolve(shade=0.25, reach=10, grain=0.16, seed=seed)
 
 
+# Late December: what a cottonwood still holds is yellow going to brown.
+COTTON = [(196, 160, 66), (184, 142, 58), (170, 126, 54), (206, 176, 82), (146, 106, 52), (124, 92, 50)]
+
+
+def cotton_leaf(sheet, rng, root, angle, length, z, color):
+    """Broad just above the stalk and drawn out to a point, with a toothed edge."""
+    dark = (color[0] - 40, color[1] - 36, color[2] - 18)
+    spine, _ = curve(rng, root, angle, length, 9, rng.uniform(-0.04, 0.04), z, rng.uniform(-8, 8))
+    for i in range(len(spine) - 1):
+        r0, r1 = (length * 0.44 * math.sin(math.pi * min(1.0, 0.06 + t) ** 0.62) ** 1.1 * (1.0 + 0.1 * (i % 2)) + 0.8
+                  for t in (i / (len(spine) - 1), (i + 1) / (len(spine) - 1)))
+        sheet.capsule(spine[i], spine[i + 1], r0, r1, color, None, 0.12)
+    for i in (2, 4, 6):
+        for side in (-1, 1):
+            vein, _ = curve(rng, spine[i][:2], heading_at(spine, i) + side * 0.8, length * 0.26, 2, -side * 0.1, z + 9)
+            sheet.path(vein, 1.0, 0.6, dark)
+    sheet.path([(p[0], p[1], p[2] + 9) for p in spine[:-1]], 1.8, 0.6, dark)
+
+
+def cottonwood_spray(rng, seed):
+    """A forked twig with its last leaves, each on a long flat stalk, so they shiver."""
+    sheet = paint.Sheet(TILE, TILE)
+    main, _ = curve(rng, (TILE * 0.5, 4), math.pi / 2 + rng.uniform(-0.2, 0.2), TILE * 0.72, 8, rng.uniform(-0.05, 0.05), 0)
+    twigs = [main]
+    for i, at in enumerate((2, 3, 4, 5, 6)):
+        side = 1 if i % 2 == 0 else -1
+        sub, _ = curve(rng, main[at][:2], heading_at(main, at) + side * rng.uniform(0.7, 1.15), TILE * rng.uniform(0.18, 0.34),
+                       4, -side * rng.uniform(0.02, 0.12), rng.uniform(-30, 30))
+        twigs.append(sub)
+    bark_colors = [(150, 138, 120), (128, 116, 100), (170, 158, 136)]
+    for k, pts in enumerate(twigs):
+        sheet.path(pts, 6.0 if k == 0 else 3.4, 1.8, pick(rng, bark_colors), pick(rng, bark_colors))
+    for pts in twigs:
+        for i in range(1, len(pts)):
+            for _ in range(rng.choice((1, 1, 2))):
+                root = pts[i][:2]
+                way = heading_at(pts, i) + rng.uniform(-1.6, 1.6)
+                stalk, _ = curve(rng, root, way, rng.uniform(16, 34), 2, rng.uniform(-0.25, 0.25), pts[i][2] + rng.uniform(-30, 30))
+                sheet.path(stalk, 1.3, 1.0, (150, 128, 74))
+                length = rng.uniform(40, 62)
+                end = stalk[-1]
+                if not (length < end[0] < TILE - length and length < end[1] < TILE - length):
+                    continue
+                cotton_leaf(sheet, rng, end[:2], way + rng.uniform(-0.7, 0.7), length, end[2], pick(rng, COTTON, 10))
+    return sheet.resolve(shade=0.35, reach=10, grain=0.12, seed=seed)
+
+
+def rabbit_fan(rng, seed):
+    """Rabbitbrush in December: a fan of thin grey-green stems, each topped with the pale
+    fluff its flowers left."""
+    sheet = paint.Sheet(TILE, TILE)
+    stems = [(146, 150, 112), (166, 164, 124), (128, 128, 98), (182, 176, 138)]
+    fluff = [(216, 198, 146), (196, 172, 116), (230, 218, 178), (170, 144, 94)]
+    for k in range(26):
+        lean = (k / 25 - 0.5) * 1.25 + rng.uniform(-0.1, 0.1)
+        length = TILE * rng.uniform(0.62, 0.86) * (1.0 - abs(lean) * 0.18)
+        root = (TILE * 0.5 + rng.uniform(-22, 22), 4)
+        pts, _ = curve(rng, root, math.pi / 2 - lean, length, 7, rng.uniform(-0.03, 0.03), rng.uniform(-30, 30))
+        sheet.path(pts, 3.4, 1.4, pick(rng, stems), pick(rng, stems))
+        for at in (3, 4, 5):
+            if rng.random() < 0.7:
+                side, _ = curve(rng, pts[at][:2], heading_at(pts, at) + rng.choice((-1, 1)) * rng.uniform(0.3, 0.6),
+                                length * rng.uniform(0.14, 0.26), 3, 0.02, pts[at][2])
+                sheet.path(side, 1.8, 0.9, pick(rng, stems), pick(rng, stems))
+        end = pts[-1]
+        for _ in range(rng.randint(3, 5)):
+            cx, cy = end[0] + rng.uniform(-18, 18), end[1] + rng.uniform(-20, 12)
+            if not (20 < cx < TILE - 20 and 20 < cy < TILE - 20):
+                continue
+            sheet.path([(end[0], end[1], end[2]), (cx, cy, end[2] + 4)], 1.2, 0.8, stems[0], stems[1])
+            color = pick(rng, fluff, 10)
+            for _ in range(16):
+                a, r = rng.uniform(0, math.tau), rng.uniform(5, 15)
+                sheet.capsule((cx, cy, end[2] + 10), (cx + math.cos(a) * r, cy + math.sin(a) * r, end[2] + rng.uniform(0, 22)),
+                              1.7, 0.7, color, None, 0.15)
+    return sheet.resolve(shade=0.3, reach=9, grain=0.14, seed=seed)
+
+
+def broad_atlas():
+    color = np.zeros((BROAD, BROAD, 4), np.uint8)
+    normal = np.full((BROAD, BROAD, 3), (128, 128, 255), np.uint8)
+    for slot in range(4):
+        seed = 2000 + slot * 41
+        rgb, alpha, n = (rabbit_fan if slot == tiles.RABBIT else cottonwood_spray)(random.Random(seed), seed)
+        x, y = (slot % 2) * TILE, (slot // 2) * TILE
+        color[y:y + TILE, x:x + TILE, :3] = np.round(rgb).astype(np.uint8)
+        color[y:y + TILE, x:x + TILE, 3] = np.round(alpha * _margin(TILE, 6) * 255).astype(np.uint8)
+        normal[y:y + TILE, x:x + TILE] = np.round((n * 0.5 + 0.5) * 255).astype(np.uint8)
+        print("broad tile", slot, "cover %.2f" % alpha.mean(), flush=True)
+    paint.write_png(os.path.join(OUT, "w1_broad.png"), color)
+    paint.write_png(os.path.join(OUT, "w1_broad_n.png"), normal)
+
+
+def cottonwood_bark():
+    """Old cottonwood: thick grey ridges, never two alike, that run up the trunk, wander,
+    fork into each other and leave long furrows between them."""
+    w, h = 512, 1024
+    rng = random.Random(91)
+    sheet = paint.Sheet(w, h, wrap=True)
+    for x in range(0, w, 44):
+        for y in range(0, h, 110):
+            sheet.capsule((x, y, -34), (x, y + 150, -34), 32, 32, pick(rng, [(82, 70, 58), (70, 61, 51), (92, 80, 66)]), None, 0.1)
+    greys = [(134, 126, 112), (150, 142, 128), (116, 108, 96), (162, 154, 140), (128, 115, 98)]
+    lanes = []
+    x = 0.0
+    while x < w - 30:
+        lanes.append(x)
+        x += rng.uniform(46, 84)
+    steps = 24
+    paths = []
+    for lane in lanes:
+        walk = [lane]
+        for _ in range(steps - 1):
+            walk.append(walk[-1] + rng.uniform(-17, 17))
+        # Ends where it began, so the tile repeats.
+        walk = [p - (walk[-1] - lane) * i / (steps - 1) for i, p in enumerate(walk)]
+        paths.append([(p, i * h / (steps - 1), rng.uniform(2, 16)) for i, p in enumerate(walk)])
+    for pts in paths:
+        thick = rng.uniform(12, 22)
+        broken = rng.randrange(steps)
+        for i, (p, q) in enumerate(zip(pts, pts[1:])):
+            thick = max(9.0, min(25.0, thick + rng.uniform(-4, 4)))
+            if i == broken:
+                continue
+            sheet.capsule(p, q, thick, thick * rng.uniform(0.85, 1.12), pick(rng, greys, 9), None, 0.6)
+    for k, pts in enumerate(paths):
+        over = paths[(k + 1) % len(paths)]
+        shift = w if k == len(paths) - 1 else 0
+        for i in rng.sample(range(1, steps - 4), 3):
+            j = i + rng.randint(2, 3)
+            a, b = pts[i], over[j]
+            sheet.capsule((a[0], a[1], 4), (b[0] + shift, b[1], 4), rng.uniform(8, 13), rng.uniform(7, 11),
+                          pick(rng, greys, 9), None, 0.55)
+    for _ in range(1500):
+        x, y = rng.uniform(0, w), rng.uniform(0, h)
+        length = rng.uniform(14, 70)
+        c = pick(rng, greys, 14)
+        sheet.path([(x, y, 20), (x + rng.uniform(-7, 7), y + length, 24)], rng.uniform(1.2, 3.2), 0.8,
+                   (c[0] - 22, c[1] - 22, c[2] - 22), c, 0.5)
+    for _ in range(220):
+        x, y = rng.uniform(0, w), rng.uniform(0, h)
+        sheet.capsule((x, y, 34), (x + rng.uniform(8, 24), y + rng.uniform(-4, 4), 34), 1.4, 0.9, (74, 62, 50), None, 0.2)
+    rgb, _alpha, normal = sheet.resolve(shade=0.5, reach=20, grain=0.16, seed=92)
+    paint.write_png(os.path.join(OUT, "w1_bark_grey.png"), np.round(rgb).astype(np.uint8))
+    paint.write_png(os.path.join(OUT, "w1_bark_grey_n.png"), np.round((normal * 0.5 + 0.5) * 255).astype(np.uint8))
+
+
 MAKERS = {"needles": needles, "sage": sage, "dead": dead_twigs, "litter": litter, "blades": blades,
           "seed_head": seed_head, "clump": clump, "leaf": dry_leaf}
 
@@ -336,4 +484,6 @@ def bark():
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     bark()
+    cottonwood_bark()
     atlas()
+    broad_atlas()

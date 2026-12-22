@@ -136,7 +136,7 @@ static func _strew(ground: CliffShape.Ground, stones: Array[PackedFloat32Array])
 		stones.append(PackedFloat32Array([x, y - size * rng.randf_range(0.10, 0.22), z, size, kind, rng.randf()]))
 
 
-# Sagebrush and bunchgrass in loose patches, thickest at the bank and by the wash, none where the ball rolls.
+# Sagebrush, rabbitbrush and bunchgrass in loose patches, thickest at the bank and by the wash, none where the ball rolls.
 static func _sow() -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SALT + 1
@@ -160,13 +160,15 @@ static func _sow() -> Array:
 			var clear := true
 			for id: String in Layout.PLACES:
 				clear = clear and at.distance_to(Layout.PLACES[id].at) > 9.0
+			clear = clear and at.distance_to(Vector2(Layout.OLD_TREE[1], Layout.OLD_TREE[2])) > 3.0
 			for row: Array in Scrap.LIES:
 				clear = clear and at.distance_to(Vector2(row[1], row[2])) > 3.4 * float(row[4])
 			if not clear or mark.r > 0.10 or lean > 0.5 or mark.b > 0.5:
 				continue
 			if rng.randf() > 0.35 + 0.65 * smoothstep(45.0, 85.0, at.length()):
 				continue
-			var kind := "sagebrush" if sage and k % 3 != 1 else "bunchgrass"
+			var bush := "rabbitbrush" if many % 3 == 0 else "sagebrush"
+			var kind := bush if sage and k % 3 != 1 else "bunchgrass"
 			out.append([kind, snappedf(at.x, 0.01), snappedf(at.y, 0.01), rng.randi_range(0, 359), snappedf(rng.randf_range(0.7, 1.35), 0.01)])
 	return out
 

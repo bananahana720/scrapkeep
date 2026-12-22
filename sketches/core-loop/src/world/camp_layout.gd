@@ -19,14 +19,20 @@ const PLACES := {
 	"fence": {"at": Vector2(-58.0, 21.0), "yaw": 80.0},
 	"wreck": {"at": Vector2(-60.0, -50.0), "yaw": 38.0},
 }
-# The poles that carry the bulbs over the table, with the height the cable hangs at.
-const POLES := [[-19.6, 0.4, 5.2], [-12.0, -9.0, 5.4], [-6.2, -1.6, 5.1]]
+# The old cottonwood by the table: like TREES below, then, in its own metres, where its trunks stand with
+# their radius and height, and where on its low branch the string of bulbs is tied.
+const OLD_TREE := ["cottonwood", -24.5, 3.2, 322.0, 0.9]
+const TRUNKS := [[Vector3(-0.55, 0.0, 0.06), 0.56, 5.0], [Vector3(0.69, 0.0, -0.18), 0.68, 5.0]]
+const BRANCH := Vector3(2.15, 5.7, -6.0)
+# The bulbs run round from the branch over two poles, given with the height the cable hangs at.
+const POLES := [[-12.0, -9.0, 5.4], [-6.2, -1.6, 5.1]]
 const BULB_RUNS := [[0, 1], [1, 2], [2, 0]]
 const BULB_GAP_M := 1.25
 # Who sits where at the table: across from its middle and to which side, in the metres it was drawn in.
 const SEATS := [[-4.4, -1], [-1.6, -1], [1.9, -1], [4.6, -1], [-3.1, 1], [3.3, 1], [0.4, 1]]
 # Junipers, by hand: species, x, z, turn in degrees, size. tools/camp_cliff_bake.gd sows the brush.
 const TREES := [
+	OLD_TREE,
 	["juniper", -51.0, -14.0, 20.0, 1.25], ["juniper", 24.5, -50.0, 140.0, 1.1], ["juniper", 57.0, -8.0, 260.0, 1.35],
 	["juniper", -26.0, 49.0, 75.0, 1.2], ["juniper", 31.0, 52.0, 200.0, 1.15], ["juniper", -74.0, 0.0, 310.0, 1.4],
 	["juniper", 14.0, 3.5, 40.0, 1.15], ["juniper", 17.2, 5.6, 170.0, 0.8], ["juniper", -28.0, -58.0, 95.0, 1.3], ["juniper", 52.0, -58.0, 15.0, 1.3],

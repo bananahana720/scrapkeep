@@ -587,7 +587,14 @@ func _lane() -> void:
 
 func _bulb_string() -> void:
 	var kit := Kit.new()
-	var tops: Array[Vector3] = []
+	var tree := Layout.OLD_TREE
+	var stands := Transform3D(Basis(Vector3.UP, deg_to_rad(tree[3])).scaled(Vector3.ONE * float(tree[4])), Vector3(tree[1], ground.height(tree[1], tree[2]), tree[2]))
+	for trunk: Array in Layout.TRUNKS:
+		var foot: Vector3 = stands * (trunk[0] as Vector3)
+		kit.solid_rod(foot, foot + Vector3.UP * float(trunk[2]), float(trunk[1]) * float(tree[4]))
+	var tied: Vector3 = stands * Layout.BRANCH
+	kit.rod(tied, tied + Vector3.UP * 0.3, 0.02, "iron", 6)
+	var tops: Array[Vector3] = [tied]
 	for row: Array in Layout.POLES:
 		var foot := Vector3(row[0], ground.height(row[0], row[1]), row[1])
 		var top := foot + Vector3(0.12 * sin(row[0]), row[2] + 0.2, 0.1 * cos(row[1]))
