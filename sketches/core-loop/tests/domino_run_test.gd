@@ -71,9 +71,7 @@ func _run() -> void:
 	row = (park.domino_rows[0] as Dictionary).duplicate(true)
 	chute_row = (park.chute_rows[0] as Dictionary).duplicate(true)
 	ground = ParkGround.ground("park_flume")
-	var began := Time.get_ticks_usec()
 	DominoFall.new(row, ground)
-	print("SETUP the fall is worked out in %.0f ms" % [(Time.get_ticks_usec() - began) / 1000.0])
 	_rows()
 	if T.plant_active("--plant-stop"):
 		var on: Vector3 = FlumeChute.trough_of(chute_row).line.at(340.0)
@@ -98,7 +96,7 @@ func _run() -> void:
 func _fresh(ctx: Ctx = null) -> DominoRun:
 	var run := DominoRun.new()
 	root.add_child(run)
-	run.setup(ctx, row, ground, false)
+	run.setup(ctx, row, ground, Callable())
 	return run
 
 
@@ -248,7 +246,7 @@ func _machine() -> void:
 	run.knock(18.0)
 	var broke_at := -1.0
 	while run.lying() < run.count() and run.seconds() < 20.0:
-		run.step(1.0 / 90.0, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
+		run.step(1.0 / Engine.physics_ticks_per_second, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
 		if broke_at < 0.0 and pieces.state_of("camp_weir_lobbers") == "shattered":
 			broke_at = run.seconds()
 	var reach := INF
@@ -268,7 +266,7 @@ func _again() -> void:
 	var run := _fresh()
 	run.knock(18.0)
 	while run.lying() < run.count() and run.seconds() < 20.0:
-		run.step(1.0 / 90.0, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
+		run.step(1.0 / Engine.physics_ticks_per_second, Vector3(0.0, 500.0, 0.0), Vector3.ZERO)
 	run.free()
 	var again := _fresh()
 	t.check("(h) built again, they stand", again.lying() == 0 and not again.knocked() and again.body_of(0).global_basis.y.y > 0.999)
@@ -314,7 +312,7 @@ func _ride(speed: float, lane: float, dressed: bool, hz: int) -> Dictionary:
 		pieces = Destructibles.new()
 		root.add_child(pieces)
 		pieces.build({"destructible_rows": []}, {"no_visuals": true})
-	chute.setup(chute_row, ground, pieces, false)
+	chute.setup(chute_row, ground, pieces, Callable())
 	var run: DominoRun = _fresh() if dressed else null
 	var line = chute.trough.line
 	var start: Vector3 = line.at(3.0) + line.side(3.0) * lane + Vector3.UP * (1.05 + absf(lane) * 0.3)

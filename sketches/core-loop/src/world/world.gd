@@ -639,15 +639,18 @@ func _host_set_pieces(stage: int, map) -> void:
 		return
 	var park: Dictionary = map.park
 	var ground: Callable = terrain.ground_callable(stage)
+	var material_for := Callable()
+	if ParkTerrain.draw_regions and ctx.root.get("presentation") != null:
+		material_for = ctx.root.presentation.spillway_material
 	for row in park.get("chute_rows", []):
 		var chute := FlumeChute.new()
 		ctx.root.add_child(chute)
-		chute.setup(row, ground, _ensure_destructibles(map), ParkTerrain.draw_regions)
+		chute.setup(row, ground, _ensure_destructibles(map), material_for)
 		_set_pieces.append(chute)
 	for row in park.get("domino_rows", []):
 		var run := DominoRun.new()
 		ctx.root.add_child(run)
-		run.setup(ctx, row, ground, ParkTerrain.draw_regions)
+		run.setup(ctx, row, ground, material_for)
 		domino_runs.append(run)
 		_set_pieces.append(run)
 
@@ -659,6 +662,8 @@ func _release_set_pieces() -> void:
 			piece.queue_free()
 	_set_pieces.clear()
 	domino_runs.clear()
+
+
 # The stage's falling loads. What a ball has knocked out stays out until the stage is left for good.
 func _host_falls(map, stage: int) -> void:
 	_release_falls()

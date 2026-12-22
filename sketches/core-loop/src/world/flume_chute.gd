@@ -6,7 +6,6 @@ extends Node3D
 
 const Trough := preload("res://src/world/trough.gd")
 const DominoFall := preload("res://src/world/domino_fall.gd")
-const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 
 const MODELS := "res://assets/models/world_one/"
 # What trough.gd asks for and only the ride uses: no mouth, no spans, no second way down.
@@ -26,6 +25,7 @@ const VIEW_END_M := 700.0
 
 var trough: Trough
 
+var _material_for: Callable
 var _ground := Callable()
 var _flying: Array[Dictionary] = []
 var _water: StandardMaterial3D
@@ -37,7 +37,9 @@ static func trough_of(row: Dictionary) -> Trough:
 	return Trough.from_row(full)
 
 
-func setup(row: Dictionary, ground: Callable, pieces: Node, draw: bool) -> void:
+func setup(row: Dictionary, ground: Callable, pieces: Node, material_for: Callable) -> void:
+	_material_for = material_for
+	var draw := material_for.is_valid()
 	name = "FlumeChute"
 	top_level = true
 	transform = Transform3D.IDENTITY
@@ -84,7 +86,7 @@ func setup(row: Dictionary, ground: Callable, pieces: Node, draw: bool) -> void:
 		var view := MeshInstance3D.new()
 		view.name = "Frame_" + String(kind)
 		view.mesh = (batches[kind] as SurfaceTool).commit()
-		view.material_override = SpillwayScenery.w1_pbr_material(kind)
+		view.material_override = _material_for.call(kind)
 		view.visibility_range_end = VIEW_END_M
 		add_child(view)
 	_trickle()
@@ -150,7 +152,7 @@ func _show_shell(arrays: Array) -> void:
 	var view := MeshInstance3D.new()
 	view.name = "Staves"
 	view.mesh = mesh
-	var material := SpillwayScenery.w1_pbr_material("trough_staves")
+	var material: Material = _material_for.call("trough_staves")
 	view.material_override = material
 	view.visibility_range_end = VIEW_END_M
 	add_child(view)
@@ -215,7 +217,7 @@ func _head_gate(row: Dictionary) -> void:
 		var view := MeshInstance3D.new()
 		view.name = "Gate_" + String(kind)
 		view.mesh = (batches[kind] as SurfaceTool).commit()
-		view.material_override = SpillwayScenery.w1_pbr_material(kind)
+		view.material_override = _material_for.call(kind)
 		view.visibility_range_end = VIEW_END_M
 		add_child(view)
 
@@ -270,7 +272,7 @@ func _piece(pieces: Node, id: String, centre: Vector3, size: Vector3, yaw: float
 			for holder: Node3D in [whole, broken]:
 				var view := MeshInstance3D.new()
 				view.mesh = part[0]
-				view.material_override = SpillwayScenery.w1_pbr_material(part[1])
+				view.material_override = _material_for.call(part[1])
 				view.visibility_range_end = 320.0
 				view.transform = local * Transform3D(Basis.IDENTITY, part[3])
 				holder.add_child(view)

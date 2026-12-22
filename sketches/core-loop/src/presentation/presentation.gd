@@ -17,6 +17,7 @@ const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const RewardCeremony := preload("res://src/presentation/reward_ceremony.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const SpillwayStory := preload("res://src/presentation/spillway_story.gd")
 const FlourishCues := preload("res://src/presentation/flourish_cues.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -79,6 +80,10 @@ const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
 
 
 # The very old hole's evening light, held while the ride's node is up.
+func spillway_material(kind: String) -> Material:
+	return SpillwayScenery.w1_pbr_material(kind)
+
+
 func light_hole(ride: Node, on: bool) -> void:
 	var environment: Environment = ctx.terrain.environment if ctx.terrain != null else null
 	if environment == null:

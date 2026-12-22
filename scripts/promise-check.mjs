@@ -183,6 +183,8 @@ const PARK_TABLE_ALIASES = {
   sunk_rows: ["sunk_rows"],
   cable_rows: ["cable_rows"],
   district_rows: ["district_rows", "DistrictGrade"],
+  chute_rows: ["chute_rows", "flume_chute", "FlumeChute", "trough"],
+  domino_rows: ["domino_rows", "domino_run", "domino_view", "domino_fall", "DominoRun"],
   pipe_rows: [
     "pipe_rows",
     "PipeWorks",
