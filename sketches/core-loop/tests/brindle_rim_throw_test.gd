@@ -162,7 +162,10 @@ func _run_charge_case(label: String, ship_r: float, ball_dist: float, ball_lat: 
 	var scale_set := false
 	_arm_hit_flip("brindle_charge", ts_next)
 
-	for tick in 90 * 6:
+	# Count physics ticks: a drawn frame lasts as long as the machine likes.
+	var began := Engine.get_physics_frames()
+	var restored := false
+	while Engine.get_physics_frames() - began < 90 * 6:
 		if hit_tick < 0 and not scale_set and is_instance_valid(lane) and lane.is_live():
 			var along: float = lane.lane_along(_game.player.ball_position())
 			# Arm ts_hit early enough that Main::iteration() reads it at least one frame before impact.
@@ -170,11 +173,13 @@ func _run_charge_case(label: String, ship_r: float, ball_dist: float, ball_lat: 
 				Engine.time_scale = ts_hit
 				scale_set = true
 		await process_frame
+		var tick := Engine.get_physics_frames() - began
 		if hit_tick < 0 and _hits.any(func(h): return h["source"] == "brindle_charge"):
 			hit_tick = tick
 			hit_delta = _on_hit_delta
 			exc_on_hit = ship.hull.get_collision_exceptions().has(body)
-		elif hit_tick >= 0 and tick == hit_tick + 3:
+		elif hit_tick >= 0 and not restored and tick >= hit_tick + 3:
+			restored = true
 			# After the transition tick has integrated, restore normal scale so the flight plays out.
 			Engine.time_scale = 1.0
 		if hit_tick >= 0:
@@ -283,13 +288,15 @@ func _check_slag_hitstop_end() -> void:
 	var max_y_rel := 0.0
 	var escaped := false
 	_arm_hit_flip("brindle_slag", 1.0)
-	for tick in 90 * 18:
+	var began := Engine.get_physics_frames()
+	while Engine.get_physics_frames() - began < 90 * 18:
 		if hit_tick < 0:
 			Harness.put_ball(_game, spot)
 			for h in _boss.active_hazards():
 				if h.attack_id == "slag_ring_a" and h.age >= h.warn_seconds + 0.46:
 					Engine.time_scale = HIT_STOP_SCALE
 		await process_frame
+		var tick := Engine.get_physics_frames() - began
 		if hit_tick < 0 and _hits.any(func(h): return h["source"] == "brindle_slag"):
 			hit_tick = tick
 			hit_delta = _on_hit_delta
