@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Sample := preload("res://tests/support/park_sample.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -207,6 +208,8 @@ func _physics_process(_delta: float) -> bool:
 	var audio = _game.presentation.audio
 	if _ticks == 0:
 		_game.ctx.calm = true
+		# The shipped row is off; this run's copy is switched on as the sample.
+		Sample.switch_on(_game.ctx.terrain.map_for(1).park, ["plunge_pool_flood"])
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
 		_game.events.event_announced.connect(func(id, seconds, _at):

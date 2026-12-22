@@ -151,7 +151,15 @@ func _clear_stage(s: int) -> bool:
 	var want := "boss" if last_of_world else "stage"
 	await _until(func(): return flow.state_name() == want or flow.state_name() == "dead")
 	if last_of_world:
-		return _t.check("stage %d launch lands in the arena" % s, flow.state_name() == "boss", "state %s" % flow.state_name())
+		if not _t.check("stage %d launch lands in the arena" % s, flow.state_name() == "boss", "state %s" % flow.state_name()):
+			return false
+		# The launch was a ride; cards and lines wait for a ride's end.
+		var waited := 0.0
+		while waited < game.ctx.screen_busy.RIDE_TAIL + 0.5:
+			await process_frame
+			waited += root.get_process_delta_time()
+		return _t.check("stage %d: a second after the launch the screen is free" % s, not game.ctx.screen_busy.riding(),
+			"state %s, still riding" % flow.state_name())
 	return _t.check("stage %d launch lands on stage %d" % [s, s + 1], flow.state_name() == "stage" and game.run.stage == s + 1,
 		"state %s on stage %d" % [flow.state_name(), game.run.stage])
 
