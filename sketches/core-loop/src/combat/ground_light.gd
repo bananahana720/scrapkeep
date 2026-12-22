@@ -123,7 +123,10 @@ func lit_box() -> AABB:
 # Which way a zone fills: toward where the blow goes.
 static func kind_of(d: Dictionary) -> int:
 	var type := int(d["type"])
-	if Threat.stance(d["tone"]) == "neutral":
+	var stance := Threat.stance(d["tone"])
+	# Harmless ground and the player's own shot: a dashed edge and no bars, so that shape tells
+	# them from danger where colour cannot. The player's own wave keeps its moving front.
+	if stance == Threat.STANCE_NEUTRAL or (stance == Threat.STANCE_OWNED and type != Threat.Type.WAVE):
 		return DASHED
 	if type == Threat.Type.WAVE:
 		return RING_FRONT if Threat.is_full(d) else SWEEP
@@ -166,9 +169,9 @@ func show_zone(d: Dictionary, ground := Callable()) -> void:
 	if live and float(d.get("live_age", 0.0)) > 0.15:
 		share = 2.0
 	var tone: Color = d["tone"]
-	if Threat.stance(tone) == "hostile":
+	if Threat.stance(tone) == Threat.STANCE_HOSTILE:
 		tone = Palette.HAZARD
-	elif kind == DASHED:
+	elif Threat.stance(tone) == Threat.STANCE_NEUTRAL:
 		tone = Palette.SAND
 	set_instance_shader_parameter("band", Vector4(_span.x, _span.y, front, EDGE_M))
 	set_instance_shader_parameter("tone", tone)
