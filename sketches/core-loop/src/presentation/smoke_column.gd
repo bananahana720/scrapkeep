@@ -6,7 +6,6 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
-const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const Billows := preload("res://src/presentation/smoke_column.gdshader")
 
 enum Phase { SLEEPING, AWAKE, CLEARING }
@@ -14,15 +13,23 @@ enum Phase { SLEEPING, AWAKE, CLEARING }
 const APPROACH := {"wind": Vector3(-245, 0, -30), "shade": Color("66798d"), "light_side": Color("fff0d0"), "foot": Color("cf6937"), "storm": 0.0}
 const PLUMES := {
 	1: {
-		"rise": Vector3(-470, 850, 50), "wind": Vector3(-145, 0, -30), "width": 2.2, "surge": 0.72,
-		"shade": Color("28191b"), "light_side": Color("774332"), "foot": Color("ff891d"), "heat": 1.0, "storm": 0.0,
+		"tall": 1.25, "width": 1.2, "wind": Vector3(-190, 0, -30),
+		"shade": Color("34363c"), "light_side": Color("a2968a"), "foot": Color("ff891d"), "storm": 0.0,
 	},
-	2: {"wind": Vector3(110, 0, -30), "shade": Color("171b2d"), "light_side": Color("877e80"), "foot": Color("ff651b"), "storm": 0.0},
-	3: {"wind": Vector3(110, 0, -30), "shade": Color("323752"), "light_side": Color("b1c4dd"), "foot": Color("739ebb"), "storm": 1.0},
+	2: {"wind": Vector3(110, 0, -30), "shade": Color("2c303c"), "light_side": Color("9c979a"), "foot": Color("ff651b"), "storm": 0.0},
+	3: {"wind": Vector3(110, 0, -30), "shade": Color("3a4055"), "light_side": Color("aab9cf"), "foot": Color("739ebb"), "storm": 1.0},
 }
-const BILLOWS := 18
+# The baked flipbook's frame and length; the shader and tools/smoke/column.cu hold the same.
+const HIGH_M := 520.0
+const FOOT_HALF_M := 52.0
+const SPREAD := 0.27
+const CALM_M := 60.0
+const LOOP_FRAMES := 64.0
+# Frames a second: a sleeping fire rolls slowly, a woken one at the rate it was simulated.
+const ASLEEP_FPS := 5.0
+const AWAKE_FPS := 12.0
+const CARD_ROWS := 48
 const CLEAR_S := 6.0
-const RISE := Vector3(0, 330, 0)
 const SIGHT_M := 150.0
 const EDGE_IN_M := 10.0
 const CARD_SIZE := Vector2(420.0, 120.0)
@@ -68,7 +75,9 @@ var _pressure := 0.0
 var _travel := 0.0
 var _release := 0.0
 var _storm := 0.0
-var _rise := RISE
+var _weather := 0.0
+var _burn := 0.0
+var _tall := 1.0
 var _wind := Vector3.ZERO
 
 
@@ -104,19 +113,18 @@ func start(events, stage: int, plume: Dictionary, sun: Vector3) -> void:
 	_pressure = 0.0
 	_travel = 0.0
 	_release = 0.0
+	_weather = 0.0
+	_burn = 0.0
 	_storm = plume.storm
-	_rise = plume.get("rise", RISE)
+	_tall = plume.get("tall", 1.0)
 	_wind = plume.wind
 	var width: float = plume.get("width", 1.0)
-	var surge: float = plume.get("surge", 0.23)
-	_material.set_shader_parameter("rise", _rise)
+	_material.set_shader_parameter("tall", _tall)
 	_material.set_shader_parameter("width", width)
-	_material.set_shader_parameter("surge", surge)
-	_material.set_shader_parameter("heat", plume.get("heat", 0.0))
 	_material.set_shader_parameter("wind", _wind)
-	# Include the final drift of the released steam and the expanded billboard corners.
-	var end := _rise + _wind * 1.74 + Vector3.UP * 72.0
-	var margin := 110.0 * width * (1.0 + surge)
+	# Include the last drift of the released steam and the card's widest row.
+	var end := Vector3.UP * (HIGH_M * _tall + 90.0) + _wind * 1.5
+	var margin := (FOOT_HALF_M + SPREAD * HIGH_M) * width
 	view.custom_aabb = AABB(Vector3.ZERO, end).abs().grow(margin)
 	radius = end.length() + margin * 1.4
 	view.show()
@@ -142,7 +150,7 @@ func _clear(stage: int) -> void:
 func advance(delta: float) -> void:
 	if _release >= 1.0:
 		return
-	var motion := 0.025 if MotionPrefs.reduced_motion else 1.0
+	var motion := 1.0 / 3.0 if MotionPrefs.reduced_motion else 1.0
 	if _phase == Phase.AWAKE:
 		_pressure = move_toward(_pressure, 1.0, delta / 1.25)
 	elif _phase == Phase.CLEARING:
@@ -150,9 +158,14 @@ func advance(delta: float) -> void:
 		if is_equal_approx(_release, 1.0):
 			_release = 1.0
 			view.hide()
-	_travel = fmod(_travel + delta * motion * lerpf(0.017, 0.045, _pressure), 1.0)
-	var glow := maxf(0.0, 1.0 - absf(fmod(_travel * 5.0, 1.0) - 0.5) * 14.0)
-	_material.set_shader_parameter("lightning", FlashGuard.spike(0.0, _storm * glow * glow * motion))
+	_travel = fmod(_travel + delta * motion * lerpf(ASLEEP_FPS, AWAKE_FPS, _pressure) / LOOP_FRAMES, 1.0)
+	_weather = fmod(_weather + delta * motion * lerpf(0.017, 0.045, _pressure), 1.0)
+	var bolt := maxf(0.0, 1.0 - absf(fmod(_weather * 5.0, 1.0) - 0.5) * 14.0)
+	_material.set_shader_parameter("lightning", FlashGuard.spike(0.0, _storm * bolt * bolt * motion))
+	# Firelight: two beats that never line up, held shallow and slow when flashes are reduced.
+	_burn += delta * motion * TAU * FlashGuard.rate(5.0)
+	var flame := 1.0 + 0.22 * sin(_burn) + 0.14 * sin(_burn * 1.73)
+	_material.set_shader_parameter("flicker", FlashGuard.spike(1.0, flame))
 	_material.set_shader_parameter("motion", motion)
 	_material.set_shader_parameter("travel", _travel)
 	_material.set_shader_parameter("pressure", _pressure)
@@ -180,14 +193,17 @@ static func place(parent: Node3D, map, height: Callable) -> Node3D:
 	var column := new()
 	column.name = "SmokeColumn"
 	column.home = Vector3(smoke.x, float(height.call(Vector2(clampf(smoke.x, -edge, edge), clampf(smoke.y, -edge, edge)))), smoke.y)
-	column._build(0.32)
+	column._build(0.6)
 	column._build_card(map, height, edge)
 	parent.add_child(column)
 	return column
 
 
-func sight_point(fraction := SIGHT_M / RISE.y) -> Vector3:
-	return home + _rise * fraction + _wind * fraction * fraction
+# A point on the column's own centre line, `fraction` of the way up its frame.
+func sight_point(fraction := SIGHT_M / HIGH_M) -> Vector3:
+	var high := HIGH_M * _tall * fraction
+	var bent := maxf(high - CALM_M, 0.0) / (HIGH_M * _tall - CALM_M)
+	return home + Vector3.UP * high + _wind * bent * bent
 
 
 func _build(strength := 1.0) -> void:
@@ -198,7 +214,8 @@ func _build(strength := 1.0) -> void:
 	view.mesh = column_mesh()
 	_material = ShaderMaterial.new()
 	_material.shader = Billows
-	_material.set_shader_parameter("erosion", FxLibrary.erosion_atlas())
+	for row in [["alpha_atlas", "alpha"], ["lit_a", "lit_a"], ["lit_b", "lit_b"], ["motion_atlas", "motion"]]:
+		_material.set_shader_parameter(row[0], load("res://assets/smoke/column_%s.png" % row[1]))
 	_material.set_shader_parameter("strength", strength)
 	_material.render_priority = COLUMN_PRIORITY
 	view.material_override = _material
@@ -294,16 +311,16 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 		st.add_vertex(v)
 
 
+# One upright strip in unit coordinates; the shader gives each row its width and its lean.
 static func column_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in BILLOWS:
-		var h := float(i) / BILLOWS
-		var seed := Vector2(fmod(i * 2.4, TAU), fmod(i * 0.618, 1.0))
-		for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+	for row in CARD_ROWS:
+		var low := 1.0 - float(row) / CARD_ROWS
+		var high := 1.0 - float(row + 1) / CARD_ROWS
+		for uv: Vector2 in [Vector2(0, low), Vector2(1, high), Vector2(1, low), Vector2(0, low), Vector2(0, high), Vector2(1, high)]:
 			st.set_uv(uv)
-			st.set_uv2(seed)
-			st.add_vertex(Vector3(uv.x - 0.5, h, uv.y - 0.5))
+			st.add_vertex(Vector3(uv.x - 0.5, 1.0 - uv.y, 0.0))
 	return st.commit()
 
 

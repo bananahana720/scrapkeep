@@ -135,7 +135,8 @@ func _fight(game, stage_root: Node3D, stage: int) -> void:
 	MotionPrefs.reduced_motion = true
 	column.advance(1.0)
 	MotionPrefs.reduced_motion = previous
-	t.check("reduced motion holds the plume nearly still", mat.get_shader_parameter("travel") - fast < idle_speed * 0.1)
+	var slowed: float = (mat.get_shader_parameter("travel") - fast) / (fast - awake)
+	t.check("reduced motion rolls the plume at a third of the speed", absf(slowed - 1.0 / 3.0) < 0.02, "%.3f" % slowed)
 	game.events.beacon_unsealed.emit(stage)
 	column.advance(3.0)
 	t.check("steam lifts away before it vanishes", column.view.visible and is_equal_approx(mat.get_shader_parameter("release"), 0.5))

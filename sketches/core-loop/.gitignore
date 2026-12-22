@@ -20,3 +20,5 @@ assets/music_ace/.gdignore
 # Local evidence (tools write here; the repo-root artifacts/local/ rule does not reach this folder).
 artifacts/local/
 .mcp/
+# Smoke flipbooks: opacity stays lossless, the light compresses, mipmaps on.
+!assets/smoke/*.png.import
