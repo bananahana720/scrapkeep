@@ -1203,12 +1203,6 @@ func _apply_posture(result: Dictionary) -> void:
 		var weak_judge = spec.get("weak_judge")
 		if weak_judge is Callable and weak_judge.is_valid():
 			result = weak_judge.call(result, "", "")
-	var gate = spec.get("posture_gate")
-	if gate is Callable and gate.is_valid() and not _posture.staggered and gate.call():
-		result = result.duplicate()
-		result["gain"] = 0.0
-		result["crack"] = false
-		result["shatter"] = false
 	if _machine_runs() and not _posture.staggered:
 		return
 	var before := _posture_signature()

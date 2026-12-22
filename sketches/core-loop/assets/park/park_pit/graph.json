@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "477b1eb41ec72a748c7887c265cb0c0d05e258fa391b8f805f3d58763673f287",
+  "bake_sha256": "a8eb255414aec75efde5d3d2d4b4a68059667bf796c05ea58fdec03ab9029bbd",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 794851,
-  "edges": 307244,
+  "bytes": 781400,
+  "edges": 306219,
   "first_failed": "",
   "flags": {
     "deck": 16,
     "door_ok": 40033,
     "line": 287,
     "open": 40406,
-    "sight_ok": 6551,
+    "sight_ok": 5817,
     "under": 0
   },
   "full_visit_m": 2073,
   "full_visit_ratio": "2.259",
-  "graph_sha256": "d899f743c9245533527e6745611e164ccb283d729d2f2ccf8ed6910333f37f51",
+  "graph_sha256": "b06a39512340b23952eecfa9e14326962dadc6c89c8be56ab6b8e4ea12c81ca1",
   "line_errors": [],
   "line_path_nodes": 109,
-  "longest_est_m": 4093,
+  "longest_est_m": 3203,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "728ce4d3695784782d3d0dd98c462af09d29cc2a6767c9aff0ed8ddf9a3ce89e",
+  "park_sha256": "d1fb67b9a6e3e437af2f23b54a774ad3073d34e718bbb91e7bc36173328fbcf3",
   "pockets": [
     {
       "clear_ring": [],
@@ -203,12 +203,12 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 918,
-    "farther_share": "0.212",
+    "farther_share": "0.218",
     "ok": true,
     "run": true
   },
   "spawn_beacon_m": 918,
-  "spawn_beacon_share": "0.224",
+  "spawn_beacon_share": "0.287",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -321,11 +321,11 @@
         "viable": false
       }
     ],
-    "count": 102,
+    "count": 107,
     "crossings": {
-      "drop": 77,
+      "drop": 80,
       "ride": 10,
-      "walk": 167
+      "walk": 178
     },
     "hidden": [
       {

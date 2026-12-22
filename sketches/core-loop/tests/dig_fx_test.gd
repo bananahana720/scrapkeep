@@ -66,8 +66,16 @@ func _run() -> void:
 		and fx.find_children("*", "CollisionObject3D", true, false).is_empty())
 	t.check("lamp batches share the motion shader", not fx.lamp_views.is_empty()
 		and fx.lamp_views.all(func(v): return v.material_override.shader == fx._shader))
-	t.check("lamp lens shader uses white paint and emission", fx._shader.code.contains("lens ? vec3(0.94, 0.97, 0.96)")
-		and fx._shader.code.contains("EMISSION = lens ? vec3(1.0) * 0.12"))
+	var glass := fx.lamp_material("glass", null) as ShaderMaterial
+	var shader: String = fx._shader.code
+	t.check("the lamp glass uses the white lens paint and emits as it flickers",
+		glass != null and glass.get_shader_parameter("lens") == true
+		and fx.lamp_views.any(func(v): return v.material_override == glass)
+		and shader.contains("lens_color : source_color = vec4(0.94, 0.97, 0.96, 1.0)")
+		and shader.contains("lens_emission = 0.12;")
+		and shader.contains("paint = lens ? lens_color.rgb")
+		and shader.contains("ALBEDO = paint * (lens ? lamp_energy : 1.0)")
+		and shader.contains("EMISSION = lens ? lens_color.rgb * lens_emission * lamp_energy"))
 	var plate: Dictionary = terrain.map().breach_plates[0]
 	var id: String = plate["id"]
 	var centre: Vector2 = plate["rect"].get_center()

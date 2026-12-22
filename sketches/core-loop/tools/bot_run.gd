@@ -19,6 +19,7 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const QaWatch := preload("res://tools/qa_watch.gd")
 
 
+var _render_errors := preload("res://tools/render_errors.gd").new()
 var _audit
 var _settings := {}
 var _seeds: Array[int] = []
@@ -52,6 +53,7 @@ var _qa
 
 
 func _initialize() -> void:
+	_render_errors.start()
 	_settings = _parse(OS.get_cmdline_user_args())
 	SimClock.ticks = _settings.get("wall-clock", "0") != "1"
 	Terrain.threaded_in_bot_runs = _settings.get("threaded-stages", "0") == "1"
@@ -489,6 +491,10 @@ func _write_entries() -> void:
 	if file != null:
 		file.store_string(JSON.stringify(list, "  "))
 		file.close()
+
+
+func _finalize() -> void:
+	_render_errors.finish(self)
 
 
 func _finish() -> void:

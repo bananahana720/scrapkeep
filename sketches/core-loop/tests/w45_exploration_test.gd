@@ -9,9 +9,9 @@ extends SceneTree
 #              SHORT_M long each save too little.
 #   Far rung   an authored cache on the pay ladder's far rung pays a cobalt weapon (the pilot's kit first); the
 #              on-line camp and the near rung keep their rolls. Planted: a pool with a relic in it fails the cobalt cap.
-#   Wards      one mend ward a park, in a dead end at least WARD_OFF_LINE_M off every line and reachable from the
-#              drop-in; it mends only after it woke a guard and the ball held its ring for the whole charge, and once.
-#              Planted: a ward with no guard (calm) never mends; a ward at the drop-in fails the dead-end read.
+#   Wards      one mend ward a park, at least OffRoad.WARD_M off every line and reachable from the drop-in; it mends
+#              only after it woke a guard and the ball held its ring for the whole charge, and once.
+#              Planted: a ward with no guard (calm) never mends; a ward at the drop-in fails the off-road read.
 #   Plates     the game builds one lore plate at every fragment spot secrets.gd lists for the park; rolling over it
 #              files its field note once and puts no word on screen. Planted: a second touch files nothing.
 #              (Where a plate sits and whether a ball reaches it: w45_plate_seat_test.)
@@ -36,11 +36,11 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const OffRoad := preload("res://tests/support/off_road.gd")
 
 const MAPS := ["park_dam", "park_flume"]
 const SHORTCUT_SAVE_S := 3.0
 const SHORT_M := 8.0
-const WARD_OFF_LINE_M := 150.0
 const CLASSES := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const FAR_RUNS := 24
 
@@ -199,21 +199,17 @@ func _ward_site(map_id: String, w: Dictionary, graph) -> void:
 	var spec: Dictionary = specs[0]
 	var read := _dead_end(w, graph, spec["at"])
 	print("EXPLORE %s ward %s at %s off_line_m %.0f from_spawn_m %.0f" % [map_id, spec["id"], spec["at"], read["off_line"], read["from_spawn"]])
-	t.check("%s ward stands %.0f m or more off every line" % [map_id, WARD_OFF_LINE_M], read["off_line"] >= WARD_OFF_LINE_M, "%.0f" % read["off_line"])
+	t.check("%s ward stands %.0f m or more off every line" % [map_id, OffRoad.WARD_M], read["off_line"] >= OffRoad.WARD_M, "%.0f" % read["off_line"])
 	t.check("%s ward is reachable from the drop-in" % map_id, is_finite(read["from_spawn"]), "%.0f" % read["from_spawn"])
 	var spawn: Array = w["park"]["spawn"]["at"]
 	var planted := _dead_end(w, graph, Vector2(float(spawn[0]), float(spawn[1])))
-	t.check("%s planted: a ward at the drop-in fails the dead-end read" % map_id, planted["off_line"] < WARD_OFF_LINE_M, "%.0f" % planted["off_line"])
+	t.check("%s planted: a ward at the drop-in fails the off-road read" % map_id, planted["off_line"] < OffRoad.WARD_M, "%.0f" % planted["off_line"])
 
 
 # {off_line, from_spawn}: the walk from the nearest line node to `at`, and from the drop-in.
 static func _dead_end(w: Dictionary, graph, at: Vector2) -> Dictionary:
-	var lines := PackedInt32Array()
-	for n in graph.node_count():
-		if graph.flags(n) & ParkGraph.LINE:
-			lines.append(n)
 	var node: int = graph.nearest(Vector3(at.x, DW.ground_y(w, at), at.y))
-	return {"off_line": float(graph.search(lines)[node]), "from_spawn": float(graph.d_spawn_node(node))}
+	return {"off_line": float(OffRoad.from_lines(graph)[node]), "from_spawn": float(graph.d_spawn_node(node))}
 
 
 func _ward_rule() -> void:

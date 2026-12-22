@@ -94,7 +94,7 @@ const MASS_K_RADIUS := 0.25
 const MASS_K_SATURATION := 990.0
 const SYNERGY := "synergy"
 const DEBRIS := "debris"
-const FIGHT_GROUPS := ["enemy", "enemy_shot", "telegraph", "ally_husk", "ally_zone"]
+const FIGHT_GROUPS := ["enemy", "enemy_shot", "telegraph", "ally_husk", "ally_zone", "leader_debris"]
 const CHIP := 0.2
 const WARDEN_FALLBACK := [
 	{"warden_plating": 30.0, "warden_hp": 400.0},
@@ -798,7 +798,7 @@ func cache_enemy_dressing(kind: String, enemy: Node3D) -> void:
 		horde_pool.cache_dressing(kind, enemy.crowd_model_root())
 
 
-func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0) -> Node3D:
+func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0, director_world := 0, rank := {}) -> Node3D:
 	var enemy: Node3D
 	var reused_from_pool := false
 	var pooled := horde_pool.acquire_enemy(kind)
@@ -873,6 +873,9 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if kind == "chaser" and ctx.flow.in_stage():
 			enemy_spec["run_speed"] = Chaser.stage_speed(int(ctx.run.stage))
 	enemy.setup(target, ground, ctx.root, Callable(ctx.flow, "in_play"), health * health_scale, enemy_spec)
+	if not rank.is_empty() and enemy is EnemyBase:
+		(enemy as EnemyBase).take_rank(rank)
+		at = enemy.global_position
 	cache_enemy_dressing(kind, enemy)
 	if "threat_level" in enemy:
 		enemy.threat_level = _threat()
@@ -920,7 +923,11 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if not _pulled_recent.is_empty(): _pulled_recent.erase(id)
 		if not _hot_wire_cd.is_empty(): _hot_wire_cd.erase(id)
 		if ally_husks != null and ghost_shift_unlocked():
-			ally_husks.record_wreck(enemy))
+			ally_husks.record_wreck(enemy)
+		if eb != null and eb.leads_pack and not eb.ringed_out and source != "fuse":
+			var world = ctx.root.get_node_or_null("World")
+			if world != null and world.has_method("leader_fell"):
+				world.leader_fell(eb, kind, eb.wreck_direction(), _threat()))
 	if enemy.has_signal("fired"):
 		enemy.fired.connect(_on_lobber_fired.bind(enemy))
 	if not reused_from_pool:
@@ -972,6 +979,10 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	ctx.events.enemy_spawned.emit(enemy, kind)
 	fleet.on_spawned(enemy, kind)
 	return enemy
+
+
+func muster(rank: Dictionary, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale := 1.0, director_world := 0) -> Node3D:
+	return spawn_enemy(String(rank["kind"]), at, affix_id, perch, health_scale, director_world, rank)
 
 
 static func _reenter_space(body: CollisionObject3D) -> void:
@@ -1606,7 +1617,7 @@ func _target_class_of_kind(kind: String) -> String:
 		return "cache"
 	if _KINDS_SET.has(kind) or Rogue.ROWS.has(kind):
 		return "enemy"
-	if not Roster.is_reinforcement(kind) and not Roster.row(kind).has("priority") and not Roster.is_world_kind(kind):
+	if not Roster.is_reinforcement(kind) and not Roster.row(kind).has("priority") and not Roster.row(kind).has("world"):
 		push_warning("_target_class_of_kind: '%s' is neither a v1 kind nor a Fleet reinforcement; counting it under 'adds'" % kind)
 	return "adds"
 
@@ -5587,6 +5598,17 @@ func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0) -> void:
 		bowl_hulk(victim, to, speed * Weapons.PIN_CARRY)
 
 
+# What a dead leader leaves behind hits harder than a knocked body, and rolls no further bodies on.
+func wreck_hit(victim: Node3D, to: Vector3, speed: float, damage: float) -> void:
+	pins += 1
+	ctx.events.enemy_pinned.emit(victim, damage)
+	if victim.has_method("knock"):
+		victim.knock(to + Vector3.UP * 0.2, speed * Weapons.PIN_CARRY * float(victim.get("weight") if victim.get("weight") != null else 1.0))
+	if victim.has_method("flash"):
+		victim.flash()
+	strike(victim, "pin", damage)
+
+
 func bowl_hulk(enemy: Node3D, direction: Vector3, speed: float) -> void:
 	var hulk_cap := 4 if spatial_hash.size() > HORDE_NEAR_CAP else 12
 	if _hulks.size() >= hulk_cap:
@@ -5857,8 +5879,6 @@ func _spec_for(kind: String) -> Dictionary:
 					w.merge(map.warden_spec(), true)
 					w["reach"] = map.reach_m
 					w["park_landmark"] = true
-					if ctx.flow.gate != null and ctx.flow.gate.has_gate():
-						w["posture_gate"] = Callable(ctx.flow.gate, "locked")
 			return w
 		"miniboss":
 			return {"plating": float(roundi(MINIBOSS_PLATING_SCALE * warden_spec(stage)["plating"]))}

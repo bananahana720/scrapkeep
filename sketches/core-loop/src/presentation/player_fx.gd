@@ -207,7 +207,9 @@ var _combo_word_times: Array = []
 var _dunk_glow: MeshInstance3D
 
 
-func setup(ctx_ref, vfx_ref = null) -> void:
+func setup(ctx_ref, vfx_ref = null, staged := false) -> void:
+	if staged:
+		set_process(false)
 	ctx = ctx_ref
 	vfx = vfx_ref
 	name = "PlayerFx"
@@ -227,10 +229,17 @@ func setup(ctx_ref, vfx_ref = null) -> void:
 	_font = word_font()
 	for i in WORD_POOL:
 		_words.append(_make_word())
+	if staged:
+		await get_tree().process_frame
 	_build_aura()
 	_build_dunk_glow()
+	if staged:
+		await get_tree().process_frame
 	_build_rim()
 	_build_rivet_fire()
+	if staged:
+		await get_tree().process_frame
+		set_process(true)
 	_flecks = _emitter(_flecks_material(), _box(Vector3(0.12, 0.12, 0.55)), FLECKS, 0.35, "add", false)
 	_flecks.name = "OverdriveFlecks"
 	_embers = _emitter(_embers_material(), _ball(0.16), EMBERS, 0.9, "add", false)
@@ -1900,6 +1909,9 @@ func column(tint: Color, at := Vector3.INF) -> void:
 	p.set_instance_shader_parameter("tint", _glow(heat_tint(tint), 1.15))
 	p.amount_ratio = clampf(0.5 + 0.5 * might, 0.0, 1.0)
 	FxLibrary.set_heat(p)
+	# The pool survives park changes. Refresh Godot 4.7's cached particle
+	# transforms before drawing a column after its old park was freed.
+	p.set_process_material(p.process_material)
 	if not p.visible:
 		p.visible = true
 	p.restart()

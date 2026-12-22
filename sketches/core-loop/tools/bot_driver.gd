@@ -21,7 +21,6 @@ const BotLoops := preload("res://tools/bot_loops.gd")
 
 
 const POLICIES := ["skipper", "completionist", "random", "camper", "hold_fire", "tap_fire", "traversal", "orbit", "terrain"]
-const GATE_HUNT := 140.0
 const PROFILES := {"brawler": "completionist", "camper": "camper", "skipper": "skipper"}
 const CAMP_RANGE := 30.0
 const CAMP_NEAR := 12.0
@@ -770,23 +769,9 @@ func _stage_cap() -> float:
 
 
 func _lock_held_s() -> float:
-	var lock_at = _note.get("lock_s")
-	var engaged = _note.get("warden_engaged_s")
-	if lock_at == null and engaged == null:
-		return 0.0
-	var gate = game.flow.get("gate")
-	if gate == null:
-		return 0.0
-	var held := 0.0
-	if lock_at != null:
-		var unlock_at = _note.get("unlock_s")
-		var until := float(unlock_at) if unlock_at != null else float(game.run.stage_time)
-		held += clampf(until - float(lock_at), 0.0, float(gate.lock_row().get("max_s", 0.0)))
-	if engaged != null and gate.has_gate():
-		var open_at = _note.get("gate_open_s")
-		var until := float(open_at) if open_at != null else float(game.run.stage_time)
-		held += clampf(until - float(engaged), 0.0, float(gate.gate_row().get("max_s", 0.0)))
-	return held
+	var start = _note.get("lock_s")
+	var end = _note.get("unlock_s")
+	return float(end) - float(start) if start != null and end != null else 0.0
 
 
 static func fight_start_of(note: Dictionary):
@@ -1371,14 +1356,7 @@ func _gate_foe() -> Node3D:
 		_note_set("lock_s", snappedf(game.run.stage_time, 0.01))
 	if not gate.lock_active() and _note.get("lock_s") != null and _note.get("unlock_s") == null:
 		_note_set("unlock_s", snappedf(game.run.stage_time, 0.01))
-	if gate.has_gate() and not gate.locked() and _note.get("gate_open_s") == null:
-		_note_set("gate_open_s", snappedf(game.run.stage_time, 0.01))
-	var ball: Vector3 = game.player.ball_position()
-	if gate.lock_active():
-		return gate.foe_for(ball)
-	if gate.locked() and game.flow.engaged():
-		return gate.foe_for(ball, GATE_HUNT)
-	return null
+	return gate.yard_crew(game.player.shown_position())
 
 
 func _traverse(delta: float) -> void:

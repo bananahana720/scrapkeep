@@ -110,8 +110,9 @@ func _run() -> void:
 	if high_stage > 0:
 		_game.flow.enter_stage(high_stage, Vector3.ZERO, false)
 		await _frames(30)
-		_t.near("Highdraft exposure is the row's", env.tonemap_exposure, WorldLook.ROWS[3].exposure)
-		_t.near("Highdraft saturation is the row's", env.adjustment_saturation, WorldLook.ROWS[3].saturation)
+		var look := WorldLook.stage_look(high_stage, 3, _game.ctx.stages.of(high_stage).map)
+		_t.near("Highdraft exposure is the row's", env.tonemap_exposure, look.exposure)
+		_t.near("Highdraft saturation is the row's", env.adjustment_saturation, look.saturation)
 		_t.check("Highdraft draws the HDRI sky", env.sky == Palette.hdri_sky())
 
 	# 5. the capture switch.

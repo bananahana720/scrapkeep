@@ -195,7 +195,7 @@ func _apply_rest_look() -> void:
 
 
 func muzzle_point() -> Vector3:
-	return global_position + POUCH
+	return global_position + POUCH * body_size
 
 
 func recovering() -> bool:

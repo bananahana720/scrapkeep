@@ -1301,7 +1301,7 @@ test("takeBatchPacked preserves full warm batches under --shuffle without starvi
   assert.equal(solos.length, 8, "all 8 non-batchable tests still run alone");
 });
 
-test("a fresh merge-base import exposes a head failure hidden in the old verdict cache", () => {
+test("an ordinary red is compared with a fresh merge base and a script error ends the lane at once", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "fast-clean-base-"));
   try {
     const sketch = path.join(dir, "sketches/core-loop");
@@ -1335,6 +1335,10 @@ if (process.argv.includes("--import")) {
   writeFileSync(cache + "/imported", "");
   process.exit(0);
 }
+if (existsSync(cache + "/script-error")) {
+  console.error("SCRIPT ERROR: Invalid access to property 'at'");
+  await new Promise((done) => setTimeout(done, 60000));
+}
 const bad = existsSync(cache + "/head-only") || !existsSync(cache + "/imported");
 console.log("[isolated] -> " + (bad ? "FAIL" : "PASS"));
 console.log("isolated_test: " + (bad ? "FAIL" : "PASS") + " (1 checks)");
@@ -1354,8 +1358,8 @@ process.exit(bad ? 1 : 0);
       JSON.stringify({ binary, tree, tests }),
     );
 
-    for (const expected of [/running .* on the merge base/, /cached \(green\)/]) {
-      const run = spawnSync(
+    const runLane = () =>
+      spawnSync(
         process.execPath,
         [
           "--preserve-symlinks",
@@ -1380,10 +1384,17 @@ process.exit(bad ? 1 : 0);
           },
         },
       );
+    for (const expected of [/running .* on the merge base/, /cached \(green\)/]) {
+      const run = runLane();
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stdout, expected);
       assert.match(run.stdout, /isolated_test.gd: pr-red/);
     }
+    writeFileSync(path.join(sketch, ".godot/script-error"), "");
+    const broken = runLane();
+    assert.equal(broken.status, 1, broken.stdout + broken.stderr);
+    assert.match(broken.stdout, /isolated_test.gd is the PR's red: GDScript error/);
+    assert.doesNotMatch(broken.stdout, /on the merge base/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

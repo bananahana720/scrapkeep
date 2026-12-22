@@ -14,8 +14,7 @@ const ROWS := {
 	"roll_gate": {"glyph": "obj_gate", "words": "Roll through a gate"},
 	"hold_line": {"glyph": "obj_gate", "words": "Hold your line"},
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
-	"break_yard_crew": {"glyph": "cat_damage", "words": "Fight or ram through"},
-	"break_clamp_crews": {"glyph": "cat_defense", "words": "Break the clamp crews"},
+	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
 	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
 	"knock_caisson": {"glyph": "cat_damage", "words": "Ram the iron plate"},
@@ -61,8 +60,7 @@ const DONE_WORDS := {
 	"curse": "Gamble taken",
 	"sacrifice": "Gamble taken",
 	"trade_safe": "Kindness taken",
-	"yard": "Yard open",
-	"clamp": "Clamp open",
+	"yard": "Crew beaten",
 	"warden": "Warden broken",
 }
 
@@ -94,7 +92,7 @@ const TAGS := {
 }
 
 const EMPTY_READING := {"state": "", "sealed": false, "engaged": false, "fight": "plating", "staggered": false,
-	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false, "clamp_shut": false,
+	"struggling": false, "distance": INF, "card": false, "site_at_hand": false, "yard_locked": false,
 	"mount": "", "job": "", "phase": 0, "open": false}
 
 
@@ -126,7 +124,7 @@ static func job_tag(target: Dictionary) -> String:
 
 
 static func yard_step(target: Dictionary) -> String:
-	return "Skip the yard %d/2. %s." % [target.step, activity_words(target.kind)]
+	return "Double cogs %d/2. %s." % [target.step, activity_words(target.kind)]
 
 
 static func yard_job(remaining: Array) -> String:
@@ -135,7 +133,7 @@ static func yard_job(remaining: Array) -> String:
 	var steps := PackedStringArray()
 	for kind in remaining:
 		steps.append(activity_words(kind))
-	return "To skip the yard, %s." % " and ".join(steps).to_lower()
+	return "For double cogs, %s." % " and ".join(steps).to_lower()
 
 
 static func done_words(kind: String, called := "") -> String:
@@ -206,8 +204,6 @@ static func choose(reading: Dictionary) -> String:
 			if r["fight"] == "posture":
 				if not r["engaged"]:
 					return r["job"] if r["job"] in MACHINE_ROWS else "find_warden"
-				if r["clamp_shut"]:
-					return "break_clamp_crews"
 				if r["job"] in MACHINE_ROWS:
 					return r["job"]
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
