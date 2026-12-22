@@ -2952,35 +2952,40 @@ func _harpoon_hand(target: Node3D, delta: float) -> void:
 	if game.player.abilities.casting != AbilityState.UNSTARTED:
 		swallowed = true
 	var weak_target: bool = _weak_go and is_instance_valid(_weak_warden) and target == _weak_warden
-	if not swallowed and kit.aim.get("body") == target and kit.rewind_left <= 0.0 and (game.player.state.grounded or weak_target) \
-			and (_off_line > DROP_MEMORY or (weak_target and _off_line > 0.15)) and _flat(game.player.ball_position(), target.global_position) <= HARPOON_FLOOR:
-		if _bite_passes(target) and not _chain_takeoff(target):
-			if _pass_bite_blocked(target):
-				return
-			_pass_bite_frame = Engine.get_physics_frames()
-		if not bank_shot and not weak_target:
-			_cast(3)
-		source.press["harpoon_pressed"] = true
-		_harpoon_held = true
-		if _chain_takeoff(target):
-			var second := _chain_partner(target)
-			if second != null:
-				_chain_phase = "takeoff"
-				_chain_first = target
-				_chain_second = second
-				_chain_rose = false
-				_chain_launch_y = game.player.ball_position().y
-				source.press.erase("harpoon_pressed")
-				_harpoon_held = false
-				source.press["jump_pressed"] = true
-		if source.press.get("harpoon_pressed", false):
-			_count("harpoon_bites")
+	if swallowed or kit.aim.get("body") != target or kit.rewind_left > 0.0 or not (game.player.state.grounded or weak_target) \
+			or _flat(game.player.ball_position(), target.global_position) > HARPOON_FLOOR:
+		return
+	if _try_chain_jump(target):
+		return
+	if _off_line <= DROP_MEMORY and not (weak_target and _off_line > 0.15):
+		return
+	if _bite_passes(target):
+		if _pass_bite_blocked(target):
+			return
+		_pass_bite_frame = Engine.get_physics_frames()
+	if not bank_shot and not weak_target:
+		_cast(3)
+	source.press["harpoon_pressed"] = true
+	_harpoon_held = true
+	_count("harpoon_bites")
 
 
-func _chain_takeoff(target: Node3D) -> bool:
-	return chain_hand_enabled and _kit("chain") and policy == "completionist" and not _in_boss() \
-			and target != game.flow.warden and target.is_in_group("enemy") and game.player.verb_ready("jump") \
-			and _chain_partner(target) != null
+# A pair in the sight can separate before the ordinary ram approach times out.
+# Take the jump window while both are in reach, before spending the line cast.
+func _try_chain_jump(target: Node3D) -> bool:
+	if not chain_hand_enabled or policy != "completionist" or not _kit("chain") or _in_boss() \
+			or target == game.flow.warden or not target.is_in_group("enemy") or not game.player.verb_ready("jump"):
+		return false
+	var second := _chain_partner(target)
+	if second == null:
+		return false
+	_chain_phase = "takeoff"
+	_chain_first = target
+	_chain_second = second
+	_chain_rose = false
+	_chain_launch_y = game.player.ball_position().y
+	source.press["jump_pressed"] = true
+	return true
 
 
 func _pass_bite_blocked(target: Node3D) -> bool:
@@ -3349,6 +3354,9 @@ func trace_snapshot() -> Dictionary:
 	return {
 		"boss": _boss(),
 		"boss_clock": _boss_clock,
+		"chain_phase": _chain_phase,
+		"chain_first": _chain_first,
+		"chain_second": _chain_second,
 		"goal": _goal,
 		"offers": _offers,
 		"gate_pick": _gate_pick,
@@ -4317,6 +4325,12 @@ func _is_mind_weak_boss() -> bool:
 
 func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true) -> void:
 	var player = game.player
+	if policy == "completionist" and chain_hand_enabled and _chain_phase == "" and fight == null and not player.kit.mounted \
+			and player.state.grounded and player.verb_ready("harpoon") and not player.kit.hooked and not player.frozen() \
+			and player.abilities.casting == AbilityState.UNSTARTED and _kit("harpoon"):
+		var locked = player.kit.aim.get("body")
+		if is_instance_valid(locked) and locked is Node3D and _flat(player.ball_position(), locked.global_position) <= HARPOON_FLOOR:
+			_try_chain_jump(locked)
 	if policy == "completionist" and _chain_phase != "":
 		_chain_drive(delta)
 		return

@@ -124,7 +124,7 @@ func _notes() -> void:
 		found = found.filter(func(h): return not String(h).begins_with("typed key"))
 		t.check("menu row %s is plain" % row["keys"], found.is_empty(), str(found))
 	if Bindings.EXTRA_ACTIONS.has("cl_consumable"):
-		t.check("menu rows document C consumable", menu_keys.has("C") and String(menu_keys["C"]).to_lower().contains("consumable"),
+		t.check("menu rows document the held item on C", menu_keys.get("C") == "use a held item",
 			str(menu_keys.get("C", "")))
 	t.check("read the field notes", count >= 30, str(count))
 	var lore := 0

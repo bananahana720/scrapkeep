@@ -68,12 +68,23 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 		rock.set_shader_parameter("sunlight", light.sunlight)
 		rock.set_shader_parameter("mist_level", light.get("mist_level", 190.0))
 		var far := horizon if horizon != null else formations
+		var clear_x := float(light.get("clear_corridor_x", 0.0))
+		var drop_y := float(light.get("mist_y_shift", 0.0))
 		for spec in [["Mesa", "HangingMesas", MESAS, "mesas"], ["Needle", "WindNeedles", NEEDLES, "needles"]]:
 			var group := Node3D.new()
 			group.name = spec[1]
 			parent.add_child(group)
 			var distant := far.find_child(spec[0], true, false) as MeshInstance3D
-			var fringe: Array = spec[2] + light.get("spurs", []) if spec[0] == "Needle" else spec[2]
+			var base_rows := []
+			for r in spec[2]:
+				var pos: Vector3 = r[0]
+				if clear_x > 0.0 and absf(pos.x) < clear_x and pos.z < 520.0:
+					continue
+				if drop_y != 0.0:
+					base_rows.append([pos + Vector3(0.0, drop_y * 0.65, 0.0), r[1], r[2], r[3]])
+				else:
+					base_rows.append(r)
+			var fringe: Array = base_rows + light.get("spurs", []) if spec[0] == "Needle" else base_rows
 			_outcrops(group, distant, rock, fringe, horizon != null)
 			_outcrops(group, formations.find_child(spec[0], true, false), rock, light.get(spec[3], []))
 	var cloud := ShaderMaterial.new()
@@ -153,12 +164,18 @@ static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material
 
 
 static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:
-	var rows := BANKS.duplicate()
+	var drop_y := float(light.get("mist_y_shift", 0.0))
+	var rows := []
+	for r in BANKS:
+		if drop_y != 0.0:
+			rows.append([r[0] + Vector3(0.0, drop_y, 0.0), r[1], r[2], r[3]])
+		else:
+			rows.append(r)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19373
 	for i in 23:
 		var angle := TAU * i / 23.0
-		var center := Vector3(cos(angle) * 1150, rng.randf_range(115, 203), sin(angle) * 1320)
+		var center := Vector3(cos(angle) * 1150, rng.randf_range(115, 203) + drop_y, sin(angle) * 1320)
 		rows.append([center, rng.randf_range(595, 905), rng.randf_range(145, 280), 0.94])
 	var run: Array = light.get("cloud_run", [])
 	var veil := -1
