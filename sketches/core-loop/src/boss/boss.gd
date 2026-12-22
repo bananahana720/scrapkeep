@@ -1158,15 +1158,7 @@ func _slag_hit(h, ball: Vector3) -> void:
 		return
 	if ctx.calm:
 		return
-	var r: float = arena.radius_of(ball)
-	var out := Vector3(ball.x - arena.global_position.x, 0.0, ball.z - arena.global_position.z).normalized()
-	var toward := out if h.attack_id == "slag_ring_inner" or r >= (h.r_in + h.r_out) * 0.5 else -out
-	var across: Vector3 = Vector3.UP.cross(out)
-	var way := toward
-	for candidate in [toward, -toward, across, -across]:
-		if _clear_arc(ball, candidate * Rules.SLAG_BOUNCE_OUT + Vector3.UP * Rules.SLAG_BOUNCE_UP):
-			way = candidate
-			break
+	var way: Vector3 = works.slag_exit(h, ball, ctx.player.planar_velocity(), _clear_arc)
 	var v: Vector3 = ctx.player.state.velocity
 	var up := maxf(0.0, Rules.SLAG_BOUNCE_UP - v.y)
 	_shove_ball("brindle_slag", Vector3.UP * up + way * Rules.SLAG_BOUNCE_OUT)
@@ -1373,8 +1365,7 @@ func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	_ghost_until = clock + Rules.CHARGE_GRACE
 	if skim:
 		return
-	var lateral: float = h.lane_lateral(ball)
-	var away: Vector3 = h.side() * (1.0 if lateral >= 0.0 else -1.0)
+	var away := Works.charge_exit(h, ball, ctx.player.planar_velocity())
 	var v: Vector3 = ctx.player.state.velocity
 	var up := maxf(0.0, Rules.CHARGE_SHOVE_UP - v.y)
 	_shove_ball("brindle_charge", away * Rules.CHARGE_SHOVE_SIDE + Vector3.UP * up)

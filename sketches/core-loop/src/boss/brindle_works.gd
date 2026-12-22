@@ -500,3 +500,22 @@ static func pace(eject: Dictionary, clock: float, phase_clock: float, gap: float
 	if clock < eject.get("slow_until", -1.0):
 		speed = maxf(Rules.SCOOTER_MIN_SPEED, speed * Rules.SCOOTER_SLOW)
 	return speed
+
+
+# The nearest edge can be behind a ball already leaving the mark.
+# Choose a clear exit along the roll before asking for the shove.
+func slag_exit(mark, ball: Vector3, drift: Vector3, clear_arc: Callable) -> Vector3:
+	var offset := (ball - global_position).slide(Vector3.UP)
+	var out := offset.normalized()
+	var toward := out if mark.attack_id == "slag_ring_inner" or offset.length() >= (mark.r_in + mark.r_out) * 0.5 else -out
+	var across := Vector3.UP.cross(out)
+	for candidate: Vector3 in [toward, -toward, across, -across]:
+		if candidate.dot(drift) >= -1.0 and clear_arc.call(ball, candidate * Rules.SLAG_BOUNCE_OUT + Vector3.UP * Rules.SLAG_BOUNCE_UP):
+			return candidate
+	return drift.normalized() if drift.length() > 2.0 else toward
+
+
+static func charge_exit(mark, ball: Vector3, drift: Vector3) -> Vector3:
+	var crossing := drift.dot(mark.side())
+	var lateral: float = crossing if absf(crossing) > 2.0 else mark.lane_lateral(ball)
+	return mark.side() * (1.0 if lateral >= 0.0 else -1.0)
