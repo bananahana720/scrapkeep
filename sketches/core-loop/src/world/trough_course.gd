@@ -670,7 +670,7 @@ func _step_falls(delta: float) -> void:
 			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, pow(share, 4.0)), at)
 			if node.visible and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
 				node.visible = false
-				_ctx.events.world_fact.emit("trestle_wrecked", node.position + Vector3.UP * 2.0)
+				_ctx.events.world_fact.emit("trestle_wrecked", _beside_ball(node.position))
 			if share < 1.0:
 				moving = true
 			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
@@ -679,6 +679,13 @@ func _step_falls(delta: float) -> void:
 				_ctx.events.world_fact.emit("trestle_wrecked", rest.origin + Vector3.UP * 2.0)
 		if not moving:
 			span.falling = -1.0
+
+
+# Heard and seen from the rim that is further from the ball, never on it.
+func _beside_ball(at: Vector3) -> Vector3:
+	var on := trough.line.locate(at)
+	var ball := trough.line.locate(_ctx.player.ball_position())
+	return at + trough.line.side(on.x) * trough.radius * (-1.0 if ball.y > on.y else 1.0) + Vector3.UP * 2.0
 
 
 # Whether this falling half has come down on somebody. Then it has gone to pieces, and the caller takes it away.
