@@ -20,7 +20,7 @@
    "loader": "src/world/park/park_recipes.gd",
    "provenance": {
     "recipe": "tools/blender/park/sunwheel_bend.py",
-    "notes": "Grass tufts on the outer banks"
+    "notes": "Loose stones on the outer banks"
    },
    "class": "detail"
   },

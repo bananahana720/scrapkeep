@@ -263,12 +263,6 @@
     "sketches/core-loop/assets/models/park/floating_island.glb": {
       "L35": 162
     },
-    "sketches/core-loop/assets/models/park/floating_island_detail1.glb": {
-      "L34": 2
-    },
-    "sketches/core-loop/assets/models/park/floating_island_detail2.glb": {
-      "L34": 2
-    },
     "sketches/core-loop/assets/models/park/flooded_shaft.glb": {
       "L35": 1
     },
@@ -341,12 +335,6 @@
     "sketches/core-loop/assets/models/park/lava_wash_short.glb": {
       "L35": 12
     },
-    "sketches/core-loop/assets/models/park/leeward_mesa.glb": {
-      "L35": 10
-    },
-    "sketches/core-loop/assets/models/park/leeward_mesa_detail1.glb": {
-      "L34": 65
-    },
     "sketches/core-loop/assets/models/park/liner_drop_ramp.glb": {
       "L33": 3,
       "L34": 3
@@ -374,42 +362,6 @@
       "L33": 1,
       "L34": 3,
       "L35": 17
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_12x4x300_detail1.glb": {
-      "L34": 12
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_12x4x56_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x36_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x60_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_24x6x90_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_26x5x30_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_60x26x60_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_60x32x36_detail1.glb": {
-      "L34": 10
-    },
-    "sketches/core-loop/assets/models/park/mesa_lip_kicker_detail1.glb": {
-      "L34": 7
-    },
-    "sketches/core-loop/assets/models/park/mesa_shelf_edge_12x0p01x720_detail2.glb": {
-      "L34": 33
-    },
-    "sketches/core-loop/assets/models/park/mesa_shelf_edge_12x0p01x840_detail2.glb": {
-      "L34": 34
-    },
-    "sketches/core-loop/assets/models/park/mesa_shelf_edge_detail2.glb": {
-      "L34": 30
     },
     "sketches/core-loop/assets/models/park/net_deck.glb": {
       "L35": 20
@@ -2011,9 +1963,6 @@
       "L34": 3,
       "L35": 4
     },
-    "sketches/core-loop/assets/models/park/sunwheel_bend_detail1.glb": {
-      "L34": 58
-    },
     "sketches/core-loop/assets/models/park/surge_pylon_28.glb": {
       "L35": 4
     },
@@ -2025,9 +1974,6 @@
     },
     "sketches/core-loop/assets/models/park/weir_gatehouse.glb": {
       "L35": 1
-    },
-    "sketches/core-loop/assets/models/park/windward_mesa_detail1.glb": {
-      "L34": 48
     },
     "sketches/core-loop/assets/models/pilot_cannon_anim.glb": {
       "L34": 28
