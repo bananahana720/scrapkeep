@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ending, fallen, fights, hitSizes, lows, page, replay, volleys } from "./danger-table.mjs";
+import {
+  ending,
+  fallen,
+  fights,
+  hitSizes,
+  lows,
+  page,
+  placeTable,
+  replay,
+  volleys,
+} from "./danger-table.mjs";
 
 const second = (t, hp, extra = {}) => ({
   t,
@@ -139,4 +149,14 @@ test("machines that fell to automatic fire alone are counted by place and fight"
     [2, 1, 3, 4],
   );
   assert.equal(rows.find((r) => r.place === "all" && r.part === "fight").machines, 1);
+});
+
+test("one place's attacks, straight and weaving runs side by side", () => {
+  const blow = (attack, lost) => ({ ...hit(1, lost, 100 - lost), attack });
+  const straight = [second(0, 100), blow("Dam steam vent", 30)];
+  const weaving = [second(0, 100), blow("Dam steam vent", 10), blow("Dam falling timber", 4)];
+  const text = placeTable([straight, weaving], "Dam", [false, true]);
+  assert.match(text, /rests on 2 runs \(1 straight, 1 weaving\)/);
+  assert.match(text, /\*Dam steam vent\s+20\.0\s+91\s+0\.0\s+1\.0\s+-\s+-\s+30\.0\s+10\.0/);
+  assert.equal(placeTable([straight], "Flume"), "Flume: no run has reached it");
 });

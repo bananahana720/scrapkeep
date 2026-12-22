@@ -268,6 +268,57 @@ export function hitSizes(runs) {
   );
 }
 
+/** Which attack took how much in one place, per run, in at most `limit` rows. `weaving` says which runs wove. */
+export function placeTable(runs, place, weaving = [], limit = 10) {
+  const here = runs
+    .map((rows, i) => ({ rows: rows.filter((r) => r.place === place), weave: Boolean(weaving[i]) }))
+    .filter((run) => run.rows.some((r) => r.row === "s"));
+  if (!here.length) return `${place}: no run has reached it`;
+  const groups = [here.filter((r) => !r.weave), here.filter((r) => r.weave)];
+  const hits = (group, names) =>
+    group.flatMap((run) => run.rows.filter((r) => r.row === "hit" && names.has(r.attack)));
+  const total = (list, key) => list.reduce((n, r) => n + r[key], 0);
+  const all = attacks(here.map((r) => r.rows)).sort(
+    (a, b) => b.lost - a.lost || b.armoured - a.armoured || b.launched - a.launched,
+  );
+  const lost = all.reduce((n, a) => n + a.lost, 0);
+  const shown = all.slice(0, all.length > limit ? limit - 1 : limit).map((a) => [a]);
+  if (all.length > shown.length) shown.push(all.slice(shown.length));
+  const each = (value, n) => (value / n).toFixed(1);
+  const lowest = here.map((run) => lows(run.rows)[place].low);
+  return [
+    `${place}: rests on ${here.length} runs (${groups[0].length} straight, ${groups[1].length} weaving); per run, * = Warden or boss attack`,
+    `lowest health: median ${pct(median(lowest))} %, worst ${pct(Math.min(...lowest))} %`,
+    table(
+      [
+        "attack",
+        "health",
+        "% of health lost",
+        "armour",
+        "blows",
+        "launched",
+        "lands %",
+        "health, straight runs",
+        "health, weaving runs",
+      ],
+      shown.map((list) => {
+        const names = new Set(list.map((a) => a.name));
+        const sum = (key) => list.reduce((n, a) => n + a[key], 0);
+        return [
+          list.length > 1 ? "all others" : `${list[0].boss ? "*" : " "}${list[0].name}`,
+          each(sum("lost"), here.length),
+          lost ? pct(sum("lost") / lost) : "0",
+          each(sum("armoured"), here.length),
+          each(sum("blows"), here.length),
+          sum("launched") ? each(sum("launched"), here.length) : "-",
+          sum("launched") ? pct(sum("landed") / sum("launched")) : "-",
+          ...groups.map((g) => (g.length ? each(total(hits(g, names), "lost"), g.length) : "-")),
+        ];
+      }),
+    ),
+  ].join("\n");
+}
+
 /** Marks of one attack laid together count as one launch; it landed if any of them did. */
 export function volleys(marks) {
   const out = [];
@@ -657,9 +708,23 @@ export function load(target) {
 }
 
 if (isMain(import.meta.url)) {
-  const targets = process.argv.slice(2);
+  const place = process.argv.find((a) => a.startsWith("--place="))?.slice(8);
+  const targets = process.argv.slice(2).filter((a) => !a.startsWith("--place="));
   if (!targets.length || targets[0].startsWith("--")) {
     console.error(usage);
     process.exitCode = 1;
-  } else console.log(page(targets.map(load)));
+  } else if (place)
+    console.log(
+      placeTable(
+        targets.map(load),
+        place,
+        targets.map((t) =>
+          path
+            .resolve(t)
+            .replace(/\/arc\.ndjson$/, "")
+            .endsWith("-w"),
+        ),
+      ),
+    );
+  else console.log(page(targets.map(load)));
 }

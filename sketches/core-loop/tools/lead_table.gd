@@ -25,7 +25,6 @@ const ASIDE_M := 25.0
 const DT := 1.0 / 90.0
 const WARM_S := 3.0
 const MOMENTS := 8
-const ROGUE_RADIUS := 2.6
 
 
 class Ball:
@@ -43,14 +42,18 @@ class Ball:
 static func attacks() -> Array:
 	var sweep: Dictionary = Rogue.ATTACKS.sweep
 	var drop: Dictionary = Rogue.ATTACKS.drop
+	# The rogue's table counts beats. The one that sweeps and drops is the Gate Crane,
+	# taken here at its own tempo and at site scale 1.
+	var crane: Dictionary = Rogue.ROWS.rogue_crane
+	var beat := 60.0 / float(crane.bpm)
 	var half := Requisition.HULL.z * 0.5
 	var warn := ChallengeDials.tell("brindle", BossRules.CHARGE_WARN, Hazard.MIN_WARN)
 	# name, tell, travel speed, reach, body
 	return [
 		["mini-boss slam", Miniboss.SLAM_CROUCH + Miniboss.SLAM_LEAP, 0.0, 0.0, Miniboss.BODY_CONTACT],
 		["mini-boss charge", Miniboss.CHARGE_BRACE, Miniboss.CHARGE_LENGTH / Miniboss.CHARGE_TIME, Miniboss.HIT_REACH, Miniboss.BODY_CONTACT],
-		["rogue sweep", sweep.wind, 2.0 * sweep.length / sweep.strike, sweep.reach + 1.0, ROGUE_RADIUS + Tuning.RADIUS],
-		["rogue drop", drop.wind + drop.strike, 0.0, 0.0, ROGUE_RADIUS + Tuning.RADIUS],
+		["rogue sweep", sweep.wind * beat, 2.0 * sweep.length / (sweep.strike * beat), sweep.reach + 1.0, float(crane.radius) + Tuning.RADIUS],
+		["rogue drop", (drop.wind + drop.strike) * beat, 0.0, 0.0, float(crane.radius) + Tuning.RADIUS],
 		["Brindle charge", warn, BossRules.CHARGE_SPEED, half + Boss.CHARGE_REACH, half + Tuning.RADIUS],
 	]
 
