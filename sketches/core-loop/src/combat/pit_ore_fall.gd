@@ -27,6 +27,7 @@ var _rig
 var _warden
 var _wait := 4.0
 var _side := 1.0
+var _taught := false
 var _warning := Look.ore_warning()
 
 
@@ -65,7 +66,9 @@ func _loose(phase: int) -> void:
 	_side = -_side
 	var warn := WARN if phase == Hoist.Phase.SKIP else LEAD
 	var aim := ball + run * warn
-	_mark(ball if phase == Hoist.Phase.SKIP else aim, warn)
+	# The very first piece drops on the ball, to teach the shadow. Every one after it drops where the ball is going.
+	_mark(aim if _taught else ball, warn)
+	_taught = true
 	_mark(aim + ahead.cross(Vector3.UP) * BESIDE * _side, warn)
 	_fact(CREAK, ball)
 

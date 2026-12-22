@@ -335,6 +335,12 @@ func _ore_marks() -> void:
 				straight == leading and clear and not early and ore.landed == 2 and ore.hits == 0,
 				"phase %d, %.0f m/s" % [phase, run.length()])
 			ore.clear()
+			if not leading:
+				player.reset_to(from, run)
+				ore.step(Ore.GAP[phase], true, phase)
+				t.check("the next ore of the first phase lands where the ball is going",
+					ore.falls.any(func(fall): return fall.ring.contains(from + run * warning)), "%.0f m/s" % speed)
+				ore.clear()
 
 
 # Drive the real ore ring through the Warden's damage signal, including the shared hit gap.
