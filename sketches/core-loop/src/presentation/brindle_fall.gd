@@ -94,8 +94,8 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 	_portrait = _start.basis.orthonormalized()
 	var badge := Marker3D.new()
 	badge.name = "AnchorBadge"
-	_rider.get_node("PeakedCap").add_child(badge)
-	badge.position = Vector3(0, 1.03, -1.23)
+	_rider.get_node("Head").add_child(badge)
+	badge.position = Vector3(0, 1.61, -0.47)
 	badge.add_to_group("brindle_anchor_badge")
 	var model := scooter.get_node_or_null("ScooterModel") if scooter != null else null
 	if model != null:
