@@ -1,6 +1,8 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const Core := preload("res://tools/attack_sheet_core.gd")
 
 # The attack sheet generator (tools/attack_sheet.gd) run in-process into a temp dir:
@@ -69,7 +71,7 @@ func _initialize() -> void:
 			slag_x2 = row["damage"]
 	t.near("the sheet reads the effective dials (damage_mult 2 doubles the slag row)", slag_x2, slag_now * 2.0, 1e-6)
 	# The stage dial: hits in the groups combat's hit door scales (Swarm, Miniboss, Elite affixes, Mobs) carry
-	# each non-identity stage's numbers; Wardens, the Mind's hand and the bosses never do. Set explicitly, so a
+	# each stage's dial on top of that stage's ordinary share; Wardens, the Mind's hand and the bosses never do. Set explicitly, so a
 	# retune of the shipped dam value does not move this check.
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": [2.0, 1.0, 1.0, 1.0, 1.0, 1.0]})
 	var dialled: Dictionary = Core.new().build()
@@ -80,23 +82,25 @@ func _initialize() -> void:
 	for row in dialled["rows"]:
 		var has: bool = row.has("stage_damage")
 		if Core.STAGE_DIALLED.has(row["group"]) and row["damage"] > 0.0:
-			if not has or row["stage_damage"].keys() != ["1"]:
+			if not _stages_follow(row, 2.0):
 				undialled_groups[row["group"]] = true
 		elif has:
 			wrongly_dialled[row["group"]] = true
 		if row["group"] == "Mobs" and str(row["attack"]).begins_with("chaser") and has:
 			chaser_x2 = float(row["stage_damage"]["1"]["damage"])
-	t.eq("every damaging row of a dialled group carries stage 1 only", undialled_groups.keys(), [])
+	t.eq("every damaging row of a dialled group carries the stage 1 dial and each stage's share", undialled_groups.keys(), [])
 	t.eq("no Warden, Mind hand or boss row takes the mob dial", wrongly_dialled.keys(), [])
 	t.near("the chaser lunge at stage 1 x2 is 20 (base 10)", chaser_x2, 20.0, 1e-3)
 	t.check("the markdown explains the stage dials", md.contains("Stage dials"))
 	ChallengeDials.set_overrides({"mobs.damage_by_stage": ChallengeDials.ONES6})
 	var identity: Dictionary = Core.new().build()
 	ChallengeDials.reset()
-	var any_stage := 0
+	var off_stage: Array = []
 	for row in identity["rows"]:
-		any_stage += 1 if row.has("stage_damage") else 0
-	t.eq("at identity no row carries stage damage", any_stage, 0)
+		var dialled_row: bool = Core.STAGE_DIALLED.has(row["group"]) and row["damage"] > 0.0
+		if (not _stages_follow(row, 1.0)) if dialled_row else row.has("stage_damage"):
+			off_stage.append("%s %s" % [row["group"], row["attack"]])
+	t.eq("at identity only the ordinary share moves by stage", off_stage, [])
 	var flagged := 0
 	for row in sheet["rows"]:
 		if not row["flags"].is_empty():
@@ -107,3 +111,15 @@ func _initialize() -> void:
 			print("NOTICE %s / %s: %s" % [row["group"], row["attack"], n])
 	print("attack_sheet_test: %d rows, %d flagged (reported, not failed)" % [sheet["rows"].size(), flagged])
 	quit(t.verdict())
+
+
+# Stage 1 takes `first`; a later stage takes its ordinary share over stage 1's, or nothing on a marked blow.
+func _stages_follow(row: Dictionary, first: float) -> bool:
+	var by_stage: Dictionary = row.get("stage_damage", {})
+	var marked: bool = row["damage"] > DamageRule.ordinary(LandingBook.hit_share(1)) + 1e-3
+	for stage in range(1, Core.STAGES + 1):
+		var want := first if stage == 1 else (1.0 if marked else LandingBook.hit_share(stage) / LandingBook.hit_share(1))
+		var got: float = by_stage[str(stage)]["mult"] if by_stage.has(str(stage)) else 1.0
+		if absf(got - want) > 1e-3:
+			return false
+	return true

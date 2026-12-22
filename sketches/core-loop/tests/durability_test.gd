@@ -52,7 +52,7 @@ func _initialize() -> void:
 
 
 func _unit_checks() -> void:
-	# Damage order: a 12-damage hit on 100 scrap takes all 100 and 2 hull.
+	# Damage order: scrap takes half of a hit, the hull the other half.
 	var run := _run(true)
 	run.grant_start_mass(100.0)
 	var spills := []
@@ -60,18 +60,24 @@ func _unit_checks() -> void:
 	var hits := []
 	run.events.player_hit.connect(func(a: float, _s: String): hits.append(a))
 	run.damage(12.0, "t")
-	_check("damage order", run.mass == 0.0 and is_equal_approx(run.hp, 98.0) and hits == [12.0] and is_equal_approx(run.metrics["hull_damage"], 2.0),
+	_check("damage order", run.mass == 40.0 and is_equal_approx(run.hp, 94.0) and hits == [12.0] and is_equal_approx(run.metrics["hull_damage"], 6.0),
 		"12 on 100 scrap: mass %.0f, hp %.1f, hit event %s (the whole hit), hull damage %.0f" % [run.mass, run.hp, hits, run.metrics["hull_damage"]])
-	_check("75/25 split", spills == [[100.0, 75]] and is_equal_approx(run.metrics["destroyed"], 25.0) and is_equal_approx(run.metrics["hit_loss"], 100.0),
+	_check("75/25 split", spills == [[60.0, 45]] and is_equal_approx(run.metrics["destroyed"], 15.0) and is_equal_approx(run.metrics["hit_loss"], 60.0),
 		"spill %s, destroyed %.0f" % [spills, run.metrics["destroyed"]])
-	# A hit the scrap fully absorbs never touches the hull, but it is still a hit: player_hit
-	# fires with the hit's size, so items, near-miss, the sound and the flash all hear it.
+	# Scrap too thin for its half passes the rest to the hull.
+	var thin := _run(true)
+	thin.grant_start_mass(100.0)
+	thin.damage(30.0, "t")
+	_check("scrap runs out", thin.mass == 0.0 and is_equal_approx(thin.hp, 80.0),
+		"30 on 100 scrap: mass %.0f, hp %.1f" % [thin.mass, thin.hp])
+	# A light hit moves the hull too, and fires player_hit with its whole size, so items,
+	# near-miss, the sound and the flash all hear it.
 	var soft := _run(true)
 	soft.grant_start_mass(100.0)
 	var soft_hits := []
 	soft.events.player_hit.connect(func(a: float, _s: String): soft_hits.append(a))
 	soft.damage(4.0, "t")
-	_check("absorbed hit", soft.mass == 60.0 and soft.hp == 100.0 and soft_hits == [4.0] and soft.metrics["hull_damage"] == 0.0,
+	_check("light hit", soft.mass == 80.0 and soft.hp == 98.0 and soft_hits == [4.0] and soft.metrics["hull_damage"] == 2.0,
 		"4 on 100 scrap: mass %.0f, hp %.0f, hit events %s, hull damage %.0f" % [soft.mass, soft.hp, soft_hits, soft.metrics["hull_damage"]])
 	# A deflect plate glances a hit off inside the order: scrap untouched, the hit still heard.
 	var glance := _run(true)
@@ -85,8 +91,8 @@ func _unit_checks() -> void:
 	no_glance.deflect_hook = func(_source: String) -> bool: return false
 	no_glance.damage(12.0, "t")
 	_check("deflect before scrap", glance.mass == 100.0 and glance.hp == 100.0 and glance_hits == [12.0]
-			and no_glance.mass == 0.0 and glance.metrics["hit_loss"] == 0.0,
-		"glanced 12: mass %.0f (want 100), hit events %s; no glance: mass %.0f (want 0)" % [glance.mass, glance_hits, no_glance.mass])
+			and no_glance.mass == 40.0 and no_glance.hp == 94.0 and glance.metrics["hit_loss"] == 0.0,
+		"glanced 12: mass %.0f (want 100), hit events %s; no glance: mass %.0f (want 40)" % [glance.mass, glance_hits, no_glance.mass])
 	# A ward holds the hull at its floor once, in the same order (a lethal hit does not kill).
 	var ward := _run(true)
 	ward.hp = 30.0
@@ -101,12 +107,12 @@ func _unit_checks() -> void:
 	ward.damage(50.0, "t")
 	_check("ward inside the order", held == 20.0 and not ward.alive(),
 		"lethal hit held hull at %.0f, the second hit (ward spent) leaves hp %.0f" % [held, ward.hp])
-	# Mitigation runs first: half of 12 is 6, all of it absorbed by 100 scrap.
+	# Mitigation runs first: half of 12 is 6, and the scrap takes half of that.
 	var mit := _run(true)
 	mit.grant_start_mass(100.0)
 	mit.mitigation = 0.5
 	mit.damage(12.0, "t")
-	_check("mitigation first", mit.mass == 40.0 and mit.hp == 100.0, "12 at 50%% reduction on 100 scrap: mass %.0f, hp %.0f" % [mit.mass, mit.hp])
+	_check("mitigation first", mit.mass == 70.0 and mit.hp == 97.0, "12 at 50%% reduction on 100 scrap: mass %.0f, hp %.0f" % [mit.mass, mit.hp])
 	# A brace window joins the passive reduction before the scrap layer, per source.
 	var brace := _run(true)
 	brace.grant_start_mass(100.0)
@@ -117,8 +123,8 @@ func _unit_checks() -> void:
 	other.grant_start_mass(100.0)
 	other.brace_hook = brace.brace_hook
 	other.damage(16.0, "saw")
-	_check("brace before scrap", brace.mass == 60.0 and brace.hp == 100.0 and other.mass == 0.0,
-		"16 at 50%% passive + 50%% brace: mass %.0f (want 60); other source: mass %.0f (want 0)" % [brace.mass, other.mass])
+	_check("brace before scrap", brace.mass == 80.0 and brace.hp == 98.0 and other.mass == 20.0 and other.hp == 92.0,
+		"16 at 50%% passive + 50%% brace: mass %.0f (want 80); other source: mass %.0f (want 20)" % [brace.mass, other.mass])
 	# The spiral is observable: drops are counted apart from rises, and heft is logged per hit.
 	var spiral := _run(true)
 	spiral.grant_start_mass(400.0)
@@ -126,7 +132,7 @@ func _unit_checks() -> void:
 	_check("spiral metrics", spiral.metrics["class_drops"] >= 1 and spiral.metrics["heft_at_hits"].size() == 1
 			and spiral.metrics["min_heft"] > 0.0 and spiral.metrics["min_heft"] == spiral.heft(),
 		"drops %d, heft at hits %s, min heft %.2f" % [spiral.metrics["class_drops"], spiral.metrics["heft_at_hits"], spiral.metrics["min_heft"]])
-	# Hull regeneration never regenerates scrap; wear and hits never touch the hull.
+	# Hull regeneration never regenerates scrap, and wear never touches the hull.
 	var regen := _run(true, true)
 	regen.grant_start_mass(100.0)
 	regen.damage(25.0, "t")
@@ -301,14 +307,16 @@ func _armor_game_checks() -> void:
 	build.bus.clear()
 	# A hit spills clusters into the field and the HUD's armour gauge flashes.
 	var spill_from: float = run.mass
+	var hull_from: float = run.hp
 	run.damage(10.0, "test")
 	_check("hit spills", build.scrap.recovery_count() >= 1 and build.scrap.recovery_count() <= 6 and run.mass < spill_from
-			and build.scrap.recovery_value() == int(round((spill_from - run.mass) * 0.75)) and run.hp == run.base_max_hp(),
+			and build.scrap.recovery_value() == int(round((spill_from - run.mass) * 0.75))
+			and is_equal_approx(hull_from - run.hp, (spill_from - run.mass) / run.scrap_per_hp),
 		"mass %.0f -> %.0f, %d clusters worth %d, hull %.0f" % [spill_from, run.mass, build.scrap.recovery_count(), build.scrap.recovery_value(), run.hp])
 	# Mass lost to the hit above must not lower the hull ceiling at the next recompute.
-	_check("hud armour readout", _game.hud._armor.visible and _game.hud._armor_flash > 0.0 and _game.hud._armor.label == ""
+	_check("hud armour readout", _game.hud._armor.visible and _game.hud._armor_flash > 0.0 and _game.hud._armor.label.ends_with("%")
 			and _game.hud._armor.fraction > 0.0,
-		"armour gauge visible %s, flash %.2f, bar %.2f, no number (label \"%s\")" % [_game.hud._armor.visible, _game.hud._armor_flash,
+		"armour gauge visible %s, flash %.2f, bar %.2f, label \"%s\"" % [_game.hud._armor.visible, _game.hud._armor_flash,
 			_game.hud._armor.fraction, _game.hud._armor.label])
 	# Wear runs only in grounded stage play: not in flight, not paused.
 	var flow = _game.flow
@@ -372,19 +380,23 @@ func _item_and_arena_checks() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	run.grant_start_mass(500.0)
 	run.hp = run.max_hp
-	# An armour-only hit fires the hit event and posts ON_DAMAGE_TAKEN to the items; the
-	# hull is untouched.
+	# A light armoured hit fires the hit event and posts ON_DAMAGE_TAKEN to the items; scrap
+	# and hull take it in equal parts.
 	var heard := []
 	_game.events.player_hit.connect(func(a: float, _s: String): heard.append(a))
 	build.bus.pending.clear()
 	var hull_before: float = run.hp
 	var hull_metric: float = run.metrics["hull_damage"]
+	var light_from: float = run.mass
 	run.damage(3.0, "test")
 	var posted := false
 	for c in build.bus.pending:
 		if c.kind == build.Triggers.Kind.ON_DAMAGE_TAKEN:
 			posted = true
-	_check("armour-only hit is a hit", heard == [3.0] and posted and run.hp == hull_before and run.metrics["hull_damage"] == hull_metric,
+	var hull_lost: float = hull_before - run.hp
+	_check("armoured hit is a hit", heard == [3.0] and posted and hull_lost > 0.0
+			and is_equal_approx(hull_lost, (light_from - run.mass) / run.scrap_per_hp)
+			and is_equal_approx(run.metrics["hull_damage"] - hull_metric, hull_lost),
 		"3 on 500 scrap: player_hit %s, ON_DAMAGE_TAKEN posted %s, hull %.0f -> %.0f" % [heard, posted, hull_before, run.hp])
 	build.bus.pending.clear()
 	# The real deflect item resolves inside run.damage: some hits glance and cost no scrap.
