@@ -1,7 +1,8 @@
 extends SceneTree
 
 # What a stay costs beside a park's place (world/stay_place.gd). First the lightning alone: how often it strikes near the
-# thing you hit in 30 s, how long each strike warns, and whether a ball that rolls off at the warning gets away. Then the
+# thing you hit in 30 s, how long each strike warns, and whether a ball that rolls off at the warning gets away, with
+# the kites held and with them cut free. A bolt picked up is counted apart from health: it is a find, not a cost. Then the
 # machines too: the health a stay of 20 s costs at each step, on the same seeds. The health is given back every tick, so
 # a stay is never cut short. The ball circles the place at speed and does not fight or dodge: this is a steady player's
 # upper bound, not a played stay.
@@ -50,9 +51,10 @@ func _run() -> void:
 	await physics_frame
 	await _enter(1)
 	if g.world.strike_field() != null:
-		await _lightning(false)
-		await _lightning(true)
-		await _get_away()
+		for free in [false, true]:
+			await _lightning(false, free)
+			await _lightning(true, free)
+			await _get_away(free)
 	for step in 4:
 		await _stays(step)
 	g.free()
@@ -98,14 +100,21 @@ func _circle() -> void:
 	_steer((way.cross(Vector3.UP) + way * clampf((RING_M - out.length()) / 6.0, -1.0, 1.0)).normalized())
 
 
+# One step raised, and the kites cut free or not: free kites make the storm run faster (events/carried_strike.gd).
+func _storm(free: bool) -> void:
+	await _enter(1)
+	_place().raise()
+	if free:
+		g.world.strike_field().carry.free_kites()
+
+
 func _tick() -> void:
 	await physics_frame
 	g.run.heal(g.run.max_hp)
 
 
-func _lightning(moving: bool) -> void:
-	await _enter(1)
-	_place().raise()
+func _lightning(moving: bool, free: bool) -> void:
+	await _storm(free)
 	g.world.strike_field().carry.reset()
 	await _to_place()
 	lost.clear()
@@ -132,12 +141,13 @@ func _lightning(moving: bool) -> void:
 		var holds: bool = carry.seconds_left() > 0.0
 		taken += int(holds and not held)
 		held = holds
-	print("LIGHTNING step=1 ball=%s seconds=%d began=%d taken=%d warnings=%s health=%s" % [
-		"circling" if moving else "still", int(LONE_S), began, taken, warnings, lost])
+	print("LIGHTNING step=1 kites=%s ball=%s seconds=%d began=%d bolts picked up=%d warnings=%s shortest=%s health lost=%s" % [
+		"free" if free else "held", "circling" if moving else "still", int(LONE_S), began, taken, warnings, warnings.min(), lost])
 
 
 # From rest and from cruise, eight ways: full stick away from the rod as soon as the warning begins.
-func _get_away() -> void:
+func _get_away(free: bool) -> void:
+	await _storm(free)
 	var carry = g.world.strike_field().carry
 	var rod: Vector3 = g.ctx.terrain.map().park.stay_rows[0].strikes.map(func(s): return Vector3(s.at[0], 0, s.at[1]))[0]
 	for speed in [0.0, g.player.tuning.tier_cruise()]:
@@ -161,13 +171,14 @@ func _get_away() -> void:
 					near.append(snappedf(Vector2(at.x - rod.x, at.z - rod.z).length(), 0.1))
 			away += int(carry.seconds_left() == 0.0)
 		g.player.source.hold = {}
-		print("GET AWAY from %.0f m/s: %d of 8 ways, metres from the rod when it goes live %s" % [speed, away, near])
+		print("GET AWAY kites=%s from %.0f m/s: %d of 8 ways, metres from the rod when it goes live %s" % ["free" if free else "held", speed, away, near])
 
 
 func _stays(step: int) -> void:
 	var costs: Array[float] = []
 	var by := {}
 	var near := 0
+	var bolts := 0
 	for number in range(1, seeds + 1):
 		await _enter(number)
 		await _to_place(Vector3(RING_M, 0, 0))
@@ -178,18 +189,24 @@ func _stays(step: int) -> void:
 			_circle()
 			await _tick()
 		lost.clear()
+		var field = g.world.strike_field()
+		var held: bool = field != null and field.carry.seconds_left() > 0.0
 		for i in int(STAY_S * HZ):
 			_circle()
 			await _tick()
+			var holds: bool = field != null and field.carry.seconds_left() > 0.0
+			bolts += int(holds and not held)
+			held = holds
 			if i % HZ == 0:
 				near = maxi(near, g.world.get_tree().get_nodes_in_group("enemy").filter(func(e):
 					return e.global_position.distance_to(g.player.shown_position()) < NEAR_M).size())
 		g.ctx.calm = true
 		var total := 0.0
 		for source in lost:
-			total += lost[source]
+			if source != "lightning":
+				total += lost[source]
 			by[source] = snappedf(float(by.get(source, 0.0)) + lost[source], 0.1)
 		costs.append(snappedf(total, 0.1))
 	var mean: float = costs.reduce(func(a, b): return a + b, 0.0) / costs.size()
-	print("STAY step=%d seconds=%d health lost mean=%.1f of %.0f each=%s most near=%d by=%s" % [
-		step, int(STAY_S), mean, g.run.max_hp, costs, near, by])
+	print("STAY step=%d seconds=%d health lost to machines mean=%.1f of %.0f each=%s most near=%d bolts picked up=%d by=%s" % [
+		step, int(STAY_S), mean, g.run.max_hp, costs, near, bolts, by])
