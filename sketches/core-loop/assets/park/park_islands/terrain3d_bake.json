@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "3eb0e84629021203dfd18909bc2f18005d64d47ddee91805265c1b37d47f38cd",
+  "bake_json_sha256": "0a139278fa921cdae050d88c1fec4d4b4979f006c0d7dbddf422bea88d6cb4c8",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -7,17 +7,17 @@
     "region_c_1.bin": "e838e51c57728dcf276040a53229445974ab2ab976c22c9fa1d611e6daffdda0",
     "region_c_2.bin": "7068400231b2b9bbd3a262bb1809d630bcc9b2fe652ecd1300078f1c20e9fde7",
     "region_c_3.bin": "9c714201df227ccf1ff85267b6fcb021bf266dd90c9d6fd2f7c8621963ef57f0",
-    "region_col_0.bin": "989d4e56cbef8498e9f322d1ed1e0d580461c394ccbfab29b92da6852e212c38",
+    "region_col_0.bin": "9fb6cf79a10135aca9f71559b56224412ebabea2157074d1744de26d34d78d5e",
     "region_col_1.bin": "2bcee29ddfbc4e3b82a1d2d864ce2cce927a4dc4346007a89ebb4754317a4a87",
-    "region_col_2.bin": "f5a100c31b75e00e13ab5d47a2be25f0768f07e686b4903b74d808ff5ac880a4",
-    "region_col_3.bin": "0d4750a26fd6a573b68cc6f545a976e5b03295196afed5446c3c70891a586a2c",
-    "region_h_0.bin": "ae4c28ca9d8a93ee6cc66c88ea5c64639e2dfd457a525bb072171166ff88c5ab",
+    "region_col_2.bin": "35f116a32fb893353c400d0682d72af25fdf125627fa9870b99b9d8735945629",
+    "region_col_3.bin": "01c5f0dcbc1f86beb91801c1ba733f6ef40be0923c81a35ec7df6da5036bf89d",
+    "region_h_0.bin": "041261606d1b43865afdcd1889f5ec13c31329cb1a74c01a5024f7f1d981c7d8",
     "region_h_1.bin": "f029c644cd3a866edbacbda1ff9606ad21d79a3d7e9b75e7e113bb4a3207384e",
-    "region_h_2.bin": "ba5f53f730180599bd148b5684282f8e69354db4907b42f72dc5d9b0ce1bcc8c",
-    "region_h_3.bin": "b76ee7f11dc9c2826d8b16a5c3ff8293e5c66859370f4f9155266df32672e7f9"
+    "region_h_2.bin": "a62138eea05b6319ed7b918817c628e1120ede045ecd7d8317e4d44d5ffadbc1",
+    "region_h_3.bin": "bd118af8be459d032f48ff3685415813ba4b242101138fd977acff8a334aeefc"
   },
   "map": "park_islands",
-  "park_sha256": "74476b60fdd049a50fd1ed11010d9f5fdb240ddf02a0888d7901283ecc2b7d02",
+  "park_sha256": "9463889b305ad99a6508e913d722cac1da1387822a1f38bfb3e7d0664bf4c8c0",
   "region_size": 1024,
   "regions": [
     {
@@ -74,5 +74,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "d040eddc78b9b043de53e152949e4b482daba08c8dfbb42f9382c2b39c63fe1d"
+  "tool_sha256": "534f1d17c10179c4574a3da675ee74c527aac234b23ab4c1dde616b2fcb4a2ed"
 }

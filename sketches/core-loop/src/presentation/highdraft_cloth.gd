@@ -1,6 +1,6 @@
 extends RefCounted
 
-# What people tied to the high decks: landing curves of patched sailcloth (rows with the "catch" stamp), long cloths
+# What people tied to the high decks: landing curves of patched sailcloth (rows with a "catch" field), long cloths
 # that hang over the bare cliff below them, rope and shackles along every edge a row calls "roped", and a cloth runner
 # with flags at its end over every worn way a row gives a "runner". Also the traces that lead to a park's secrets.
 # It follows the ground and carries no collision.
@@ -20,10 +20,13 @@ const STRIP_M := 5.0
 const LIFT_M := 0.14
 # The sheet runs on past its foot to the spar, and the ground falls away inside one cell there.
 const OVER_SPAR_M := 2.0
+const FOOT_M := 4.0
 const HANG_OUT_M := 2.7
 const HANG_M := Vector2(9.0, 25.0)
 const HANG_ROWS := 8
 const LANDING_SHARE := 0.62
+# A curve that runs right round a deck is sewn from this many sheets.
+const RING_SHEETS := 8
 const MAST_OUT_M := 2.6
 const MAST_ROPE_M := 24.5
 const ROPE_M := 0.18
@@ -54,7 +57,9 @@ static func build(parent: Node3D, map, ground: Callable) -> Node3D:
 	var ropes: Array[Transform3D] = []
 	var rows: Array = map.park.get("park_rows", [])
 	for row: Dictionary in rows:
-		if String(row["stamp"]) == "catch":
+		if String(row["stamp"]) == "butte" and row.has("catch"):
+			_ring(root, row, ground, kit)
+		elif row.has("catch"):
 			_apron(root, row, ground, _landing(row, map.park.get("wear_rows", [])), kit, ropes)
 		if row.get("roped", false):
 			_rim(row, ground, kit)
@@ -93,36 +98,67 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 	var across: Vector2 = f["across"]
 	var half: float = f["width"] * 0.5
 	var foot: Vector2 = f["at"] - along * f["length"] * 0.5
-	var material := _material(Vector4(landing, f["length"] * LANDING_SHARE, 7.0, f["length"] * 0.27), across, along)
+	var lie := func(u: float, v: float) -> Vector2: return foot + across * u + along * v
+	var at := _sheet(root, row, ground, landing, kit, f["length"], f["width"], lie, String(row["id"]))
+	for side: float in [-1.0, 1.0]:
+		var beside: Vector2 = foot + along * (f["length"] + 4.0) + across * side * (half - 1.0)
+		var base := _y(ground, beside) - 1.0
+		beside += across * side * (1.0 + MAST_OUT_M)
+		var mast := Vector3(beside.x, base, beside.y)
+		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, mast))
+		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, -1.0)))
+		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), -1.0)))
+
+
+# The same curve all the way round a deck, sheet by sheet.
+static func _ring(root: Node3D, row: Dictionary, ground: Callable, kit: Dictionary) -> void:
+	var f := ParkStamps.frame(row)
+	var radius: float = f["width"] * 0.5
+	for k in RING_SHEETS:
+		var middle := TAU * k / RING_SHEETS
+		var lie := func(u: float, v: float) -> Vector2: return f["at"] + Vector2.UP.rotated(middle - u / radius) * (radius - v)
+		_sheet(root, row, ground, 0.0, kit, ParkStamps.butte_side_m(f), TAU * radius / RING_SHEETS, lie, "%s_%d" % [row["id"], k])
+
+
+# One sheet of a landing curve and the cloths that hang below its foot. `lie` gives the place `u` metres along the edge
+# from the sheet's middle and `v` metres in from the foot. Returns the same place on the sheet itself.
+static func _sheet(root: Node3D, row: Dictionary, ground: Callable, landing: float, kit: Dictionary, length: float, width: float, lie: Callable, label: String) -> Callable:
+	var half := width * 0.5
+	var along: Vector2 = (lie.call(0.0, 1.0) - lie.call(0.0, 0.0)).normalized()
+	var across: Vector2 = (lie.call(1.0, 0.0) - lie.call(-1.0, 0.0)).normalized()
+	var material := _material(Vector4(landing, length * LANDING_SHARE, 7.0, length * 0.27), across, along)
 	var at := func(u: float, v: float) -> Vector3:
-		var p := foot + across * u + along * maxf(v, 0.0)
-		var y := _y(ground, p) + LIFT_M
+		var p: Vector2 = lie.call(u, maxf(v, 0.0))
+		var y := _y(ground, p)
+		if v < FOOT_M:
+			# The ground falls away in steps along the foot. The cloth keeps to the curve.
+			y = maxf(y, _y(ground, lie.call(u, length)) + ParkStamps.catch_rise(row["catch"], maxf(v, 0.0) / length, length))
+		y += LIFT_M
 		if v < 0.0:
-			p += along * v
-			y += v * float(f["catch"]["foot_slope"])
+			p = lie.call(u, v)
+			y += v * float(row["catch"]["foot_slope"])
 		return Vector3(p.x, y, p.y)
 
 	var sheet := SurfaceTool.new()
 	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var long_cells := int(ceilf((f["length"] + OVER_SPAR_M) / CELL_M))
-	var wide_cells := int(ceilf(f["width"] / CELL_M))
+	var long_cells := int(ceilf((length + OVER_SPAR_M) / CELL_M))
+	var wide_cells := int(ceilf(width / CELL_M))
 	for j in long_cells + 1:
-		var v := minf(-OVER_SPAR_M + j * CELL_M, f["length"])
+		var v := minf(-OVER_SPAR_M + j * CELL_M, length)
 		for i in wide_cells + 1:
 			var u := minf(-half + i * CELL_M, half)
 			sheet.set_uv(Vector2(u, v))
 			sheet.set_color(Color.BLACK)
 			sheet.add_vertex(at.call(u, v))
 	_weld(sheet, wide_cells, long_cells)
-	_show(root, "Sheet_" + String(row["id"]), sheet, material)
+	_show(root, "Sheet_" + label, sheet, material)
 
-	var out := -along
 	var hung := SurfaceTool.new()
 	hung.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var first := 0
-	var strips := int(floorf(f["width"] / STRIP_M))
+	var strips := int(floorf(width / STRIP_M))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(String(row["id"]))
+	rng.seed = hash(label)
 	var next := 0
 	while next < strips:
 		var wide := mini(rng.randi_range(1, 3), strips - next)
@@ -134,6 +170,7 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 			for i in wide * 2 + 1:
 				var share := float(i) / (wide * 2)
 				var top: Vector3 = at.call(left + share * wide * STRIP_M, -HANG_OUT_M)
+				var out := _out(lie, left + share * wide * STRIP_M)
 				var ragged := 1.0 - tail * down * absf(share * 2.0 - 1.0)
 				var bulge := sin(down * PI) * 0.8 + down * 0.7
 				hung.set_uv(Vector2(left + share * wide * STRIP_M, -HANG_OUT_M - drop * down * ragged))
@@ -142,21 +179,21 @@ static func _apron(root: Node3D, row: Dictionary, ground: Callable, landing: flo
 		_weld(hung, wide * 2, HANG_ROWS, first)
 		first += (wide * 2 + 1) * (HANG_ROWS + 1)
 		next += wide
-	_show(root, "Hung_" + String(row["id"]), hung, material)
+	_show(root, "Hung_" + label, hung, material)
 
-	for u in _tiles(f["width"]):
+	for u in _tiles(width):
 		var low: Vector3 = at.call(u, -1.0)
-		var high: Vector3 = at.call(u, f["length"] - 1.0)
-		_add(kit, "hd_canvas_edge", _seat(low, across, out, -_pitch(at, u, -1.0)))
-		_add(kit, "hd_canvas_edge", _seat(high, across, along, _pitch(at, u, f["length"] - 2.0)))
-	for side: float in [-1.0, 1.0]:
-		var beside: Vector2 = foot + along * (f["length"] + 4.0) + across * side * (half - 1.0)
-		var base := _y(ground, beside) - 1.0
-		beside += across * side * (1.0 + MAST_OUT_M)
-		var mast := Vector3(beside.x, base, beside.y)
-		_add(kit, "hd_mast", Transform3D(Basis.IDENTITY, mast))
-		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * half, -1.0)))
-		ropes.append(_rope(mast + Vector3.UP * MAST_ROPE_M, at.call(side * (half - 20.0), -1.0)))
+		var high: Vector3 = at.call(u, length - 1.0)
+		var out := _out(lie, u)
+		var edge := Vector2(out.y, -out.x)
+		_add(kit, "hd_canvas_edge", _seat(low, edge, out, -_pitch(at, u, -1.0)))
+		_add(kit, "hd_canvas_edge", _seat(high, edge, -out, _pitch(at, u, length - 2.0)))
+	return at
+
+
+# The way out over the foot of a sheet.
+static func _out(lie: Callable, u: float) -> Vector2:
+	return (lie.call(u, 0.0) - lie.call(u, 1.0)).normalized()
 
 
 # A cloth laid along the worn way, and two flags to roll out between where it ends.

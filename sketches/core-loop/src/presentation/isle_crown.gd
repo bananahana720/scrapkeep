@@ -120,9 +120,10 @@ func _town() -> void:
 		source.rotation.y = deg_to_rad(row[3])
 		source.scale = Vector3.ONE * float(row[4])
 		if row[5]:
-			# The wheel's disc faces the player, with its hub as high as it is wide.
-			source.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-			source.position.y += 7.4 * float(row[4])
+			# The wheel's open spokes face the player and it stands half sunk in the roofs, without its dark foot.
+			source.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+			source.position.y += 4.6 * float(row[4])
+			source.find_child("Base", true, false).free()
 		add_child(source)
 		for view: MeshInstance3D in source.find_children("*", "MeshInstance3D", true, false):
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -1,9 +1,10 @@
 extends SceneTree
 
-# Every landing curve of a park (park_rows with the "catch" stamp) carries a ball that comes in low up over its edge.
+# Every landing curve of a park (park_rows with a "catch" field) carries a ball that comes in low up over its edge. One
+# that runs right round a deck is flown from three sides.
 # Balls arrive from 20 to 55 m/s, 15 m too high to 15 m too low, 20 m to each side, sailing or falling. At least nine
 # of ten must stand on the deck within two seconds with 70 % of their level speed, at 60, 90 and 120 Hz. Nothing pushes them.
-# --full flies the whole fan and prints it. Without it a thinner fan runs.
+# --full flies the whole fan and prints it. Without it a thinner fan runs. --row=<id> flies one curve.
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Game := preload("res://src/game.gd")
@@ -22,11 +23,13 @@ const RADIUS := 1.15
 const WITHIN_S := 2.0
 const KEEPS := 0.7
 const SHARE := 0.9
+const ROUND_FROM := [0.0, 40.0, -40.0]
 
 var _t := T.new("catch_curve_test")
 var _g
 var _hz := 0
 var _full := false
+var _only := ""
 
 
 func _initialize() -> void:
@@ -35,6 +38,8 @@ func _initialize() -> void:
 			_hz = int(arg.trim_prefix("--hz="))
 		elif arg == "--full":
 			_full = true
+		elif arg.begins_with("--row="):
+			_only = arg.trim_prefix("--row=")
 	if _hz == 0:
 		_compare.call_deferred()
 	else:
@@ -47,6 +52,8 @@ func _compare() -> void:
 		var args := ["--hz=%d" % hz]
 		if _full:
 			args.append("--full")
+		if _only != "":
+			args.append("--row=" + _only)
 		return {"script": "res://tests/catch_curve_test.gd", "home": base.path_join(str(hz)), "args": args})
 	var i := 0
 	for result: Dictionary in ChildRuns.run(jobs, 900.0 if _full else 240.0):
@@ -79,11 +86,24 @@ func _fly() -> void:
 	_g.run.set_max_hp(99999.0)
 	var curves := 0
 	for row: Dictionary in _g.ctx.terrain.map().park["park_rows"]:
-		if row["stamp"] == "catch":
+		if row.has("catch") and _only in ["", row["id"]]:
 			curves += 1
-			await _fan(row)
+			for side: Dictionary in _sides(row):
+				await _fan(side)
 	_t.check("the park has landing curves", curves > 0)
 	quit(_t.verdict())
+
+
+# A curve that runs round a deck, as the straight curve a ball meets when it comes in at each of these headings.
+func _sides(row: Dictionary) -> Array:
+	if row["stamp"] == "catch":
+		return [row]
+	var f := ParkStamps.frame(row)
+	var length := ParkStamps.butte_side_m(f)
+	return ROUND_FROM.map(func(yaw: float) -> Dictionary:
+		var in_way := Vector2(sin(deg_to_rad(yaw)), cos(deg_to_rad(yaw)))
+		var at: Vector2 = f["at"] - in_way * (f["width"] * 0.5 - length * 0.5)
+		return row.merged({"id": "%s_%+.0f" % [row["id"], yaw], "stamp": "catch", "at": [at.x, at.y], "yaw_deg": yaw, "size": [length, row["size"][1], 60.0]}, true))
 
 
 func _fan(row: Dictionary) -> void:

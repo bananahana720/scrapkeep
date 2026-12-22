@@ -134,6 +134,7 @@ const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
 const WALL_FIELDS := {"radius_m": "n", "from_deg": "n", "to_deg": "n", "curl_m": "n", "height_m": "n"}
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
+# A butte with this field has one all the way round instead of its slope.
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
 const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope"]
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
@@ -730,7 +731,7 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		if _fields(out, id, row["clear_view"], CLEAR_VIEW_FIELDS) \
 				and (float(row["clear_view"]["depth_m"]) <= 0.0 or float(row["clear_view"]["half_width_m"]) <= 0.0):
 			_add(out, id, "clear_view", "clear_view needs a depth_m and half_width_m above 0")
-	if (row["stamp"] == "catch") != row.has("catch"):
+	if row["stamp"] != "butte" and (row["stamp"] == "catch") != row.has("catch"):
 		_add(out, id, "catch", "the catch stamp and the catch field need each other")
 	elif row.has("catch"):
 		_fields(out, id, row["catch"], CATCH_FIELDS)
