@@ -242,7 +242,13 @@ const ENTRIES := [
 		"id": "choir_switch", "name": "Change the Tune",
 		"hint": "It learns your favourite song. Play another.",
 		"clue": "the Crown Warden's open lens + a move it has not braced",
-		"text": "A staggered Crown Warden braces against your most-used move; hit it with a different one while its lens is open.",
+		"text": "The Crown Warden used to brace against your favourite move. You hit it with another.",
+	},
+	{
+		"id": "bolt_home", "name": "Bolt Delivery",
+		"hint": "Lightning wants somewhere to go.",
+		"clue": "the Crown Warden's bolt + the post that rings for it",
+		"text": "The Crown Warden leaves a bolt behind when it jumps. Roll through it, then carry it to the post that rings before it burns out.",
 	},
 	{
 		"id": "loaded_line", "name": "Loaded Line",
@@ -399,6 +405,7 @@ const DETECTORS := {
 	"flood_ride": {"kind": "warden", "variant": "meltdown", "script": "res://src/combat/warden_flume.gd"},
 	"brood_dark": {"kind": "warden", "variant": "brood", "script": "res://src/combat/warden.gd"},
 	"choir_switch": {"kind": "warden", "variant": "choir", "script": "res://src/combat/warden.gd"},
+	"bolt_home": {"kind": "warden", "variant": "choir", "script": "res://src/world/events/perch_relay.gd"},
 	"loaded_line": {"kind": "", "script": "res://src/combat/combat.gd"},
 	"set_piece": {"kind": "", "script": "res://src/combat/ultimate.gd"},
 	"set_piece_core": {"kind": "", "script": "res://src/combat/combat.gd"},
@@ -424,8 +431,8 @@ const DETECTORS := {
 
 # Tricks no fight reports yet, and tricks no fight allows any more. The logbook lists either only for a
 # player who already has it.
-const DETECTOR_PENDING := ["flood_ride"]
-const RETIRED := ["slag_hop"]
+const DETECTOR_PENDING := ["flood_ride", "bolt_home"]
+const RETIRED := ["slag_hop", "choir_switch"]
 
 const FLAVOUR := {
 	"shell_return": {"speaker": "pump_crew", "text": "Stamped return to sender at forty metres per second."},
