@@ -170,7 +170,6 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 	point = at - normal * Tuning.RADIUS
 	contact = state.grounded
 	imprint = false
-	on_lake = false
 	gust = Vector3.ZERO
 	if _terrain == null or not _terrain.has_method("material_at"):
 		return
@@ -184,6 +183,7 @@ func sample_floor(at: Vector3, state: BallState) -> void:
 		gust += Vector3(squall.wind.x, 0.0, squall.wind.y) * (4.0 * squall.gust_factor())
 	if not state.grounded and (_terrain.get("flood") == null or not _terrain.flood.in_basin(at)):
 		return
+	on_lake = false
 	var ground: Dictionary = _terrain.material_at(point)
 	if ground.is_empty():
 		kind = METAL if contact else kind

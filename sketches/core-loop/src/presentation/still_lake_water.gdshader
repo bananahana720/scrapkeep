@@ -16,8 +16,10 @@ uniform vec4 lamp_place;
 uniform float lamp_high = 8.6;
 uniform float roof_gain = 1.6;
 // How bright the lamps lie on the waves round the ball, and how much lamplight a wave must meet before it shows them.
-uniform float stroke_gain = 0.75;
+uniform float stroke_gain = 0.5;
 uniform vec2 stroke_from = vec2(0.05, 0.16);
+// How steep the ripples are that cut those strokes up close to the eye.
+uniform float ripple = 0.07;
 
 varying vec3 place;
 
@@ -33,6 +35,21 @@ vec4 mirrored(vec3 from, vec3 ray, float reach, mat4 projection) {
 	vec2 rim = smoothstep(vec2(-0.12), vec2(-0.01), min(uv, 1.0 - uv));
 	uv = clamp(uv, 0.002, 0.998);
 	return vec4(textureLod(mirror, vec2(1.0 - uv.x, uv.y), 0.0).rgb, 1.0) * rim.x * rim.y;
+}
+
+// Ripples a hand long. Without them a lamp close to the eye lies on the water as a round blob.
+vec2 fine_ripple(vec2 at, float pixel) {
+	vec2 slope = vec2(0.0);
+	float turn = 1.1;
+	float size = 0.46;
+	for (int i = 0; i < 3; i++) {
+		vec2 along = vec2(cos(turn), sin(turn));
+		float k = 6.2832 / size;
+		slope += along * cos(dot(at, along) * k + clock * sqrt(9.8 * k) * (i == 1 ? -1.0 : 1.0)) * exp(-0.5 * k * k * pixel * pixel * 0.35);
+		turn += 2.1;
+		size *= 0.72;
+	}
+	return slope;
 }
 
 void fragment() {
@@ -70,6 +87,11 @@ void fragment() {
 		glint = (above + textureLod(lamp_map, uv, 3.2).rgb * roof_gain * max(shine, 0.2)) * min(length(stir) * 3.0, 1.0) * edge.x * edge.y;
 		// Round the ball every side of a wave that leans to a lamp carries it as a long stroke. The mirror alone shows
 		// a lamp there no larger than it hangs above, and the waves would be black on black.
+		float close = 1.0 - smoothstep(7.0, 20.0, length(VERTEX));
+		vec2 cut = stir + fine_ripple(at + stir, pixel) * ripple * close;
+		vec3 bent = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, mat3(VIEW_MATRIX) * normalize(vec3(-cut.x, 1.0, -cut.y))), 0.0)).xyz;
+		uv = (at + bent.xz / max(bent.y, 0.06) * lamp_high - lamp_place.xy) * lamp_place.zw;
+		edge = step(vec2(0.0), uv) * step(uv, vec2(1.0));
 		vec3 caught = textureLod(lamp_map, uv, 2.2).rgb;
 		glint += caught / max(caught.r, 0.001) * smoothstep(stroke_from.x, stroke_from.y, caught.r) * stroke_gain * max(shine, 0.3) * moved * stirring.z * edge.x * edge.y;
 	}

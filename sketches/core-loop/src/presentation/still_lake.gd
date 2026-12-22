@@ -114,7 +114,8 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 	_shore_task = WorkerThreadPool.add_task(Shoreline.read.bind(_height, _box, _level, _shore_strip), false, "still lake shore")
 
 
-## Puts the cave round the lake into its mirror: the shafts of light and the roof with its lamplight.
+## Puts the cave round the lake into its mirror: the shafts of light and the roof with its lamplight. The holes of the
+## shafts stay dark: their lit walls would lie in the water like a torn cloth, while the shafts themselves end softly.
 func mirror_cave(scenery: Node3D) -> void:
 	for label: String in LIT_AIR:
 		for air: VisualInstance3D in scenery.find_children(label, "GeometryInstance3D", true, false):
@@ -123,18 +124,7 @@ func mirror_cave(scenery: Node3D) -> void:
 	for label: String in ROOF:
 		for rock: MeshInstance3D in scenery.find_children(label, "MeshInstance3D", true, false):
 			if _stands_near(rock):
-				_cave_parts.append({"mesh": rock.mesh, "stands": rock.global_transform, "baked": ROOF[label], "day": Vector2.ZERO})
-	# Where a shaft comes in, its hole is as bright as the day outside. A hole without a shaft is shut.
-	for hole: MeshInstance3D in scenery.find_children("Throat*", "MeshInstance3D", true, false):
-		if not _stands_near(hole) or scenery.find_child("SkylightShaft_" + String(hole.name).trim_prefix("Throat"), true, false) == null:
-			continue
-		var space := hole.global_transform * hole.get_aabb()
-		_cave_parts.append({"mesh": hole.mesh, "stands": hole.global_transform, "baked": false, "day": Vector2(space.position.y, space.end.y)})
-		var sky := PlaneMesh.new()
-		sky.size = Vector2(space.size.x, space.size.z)
-		sky.flip_faces = true
-		var above := Vector3(space.get_center().x, space.end.y, space.get_center().z)
-		_cave_parts.append({"mesh": sky, "stands": Transform3D(Basis.IDENTITY, above), "baked": false, "day": Vector2(-1e6, -1e5)})
+				_cave_parts.append({"mesh": rock.mesh, "stands": rock.global_transform, "baked": ROOF[label]})
 
 
 func _stands_near(rock: VisualInstance3D) -> bool:

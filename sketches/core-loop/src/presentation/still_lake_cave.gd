@@ -2,13 +2,11 @@ extends RefCounted
 ## Joins the cave's rock round a lake into one mesh for the lake's mirror. Safe on a worker.
 
 
-## `parts` are {surfaces, stands, baked, day}: mesh arrays, where they stand, whether their UV is baked lamplight, and
-## the heights between which day falls on them. Triangles farther than `reach` from `middle` stay out. Fills `out` with
-## mesh arrays for still_lake_rock.gdshader.
+## `parts` are {surfaces, stands, baked}: mesh arrays, where they stand, and whether their UV is baked lamplight.
+## Triangles farther than `reach` from `middle` stay out. Fills `out` with mesh arrays for still_lake_rock.gdshader.
 static func join(parts: Array[Dictionary], middle: Vector2, reach: float, out: Array) -> void:
 	var points := PackedVector3Array()
 	var lamps := PackedVector2Array()
-	var days := PackedVector2Array()
 	var order := PackedInt32Array()
 	for part in parts:
 		for arrays: Array in part["surfaces"]:
@@ -32,12 +30,7 @@ static func join(parts: Array[Dictionary], middle: Vector2, reach: float, out: A
 				light = arrays[Mesh.ARRAY_TEX_UV]
 			light.resize(place.size())
 			lamps.append_array(light)
-			var day := PackedVector2Array()
-			day.resize(place.size())
-			day.fill(part["day"])
-			days.append_array(day)
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = points
 	out[Mesh.ARRAY_TEX_UV] = lamps
-	out[Mesh.ARRAY_TEX_UV2] = days
 	out[Mesh.ARRAY_INDEX] = order

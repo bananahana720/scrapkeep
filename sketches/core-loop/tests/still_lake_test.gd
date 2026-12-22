@@ -208,7 +208,7 @@ func _cave() -> void:
 	if twins.size() == 1:
 		var arrays: Array = twins[0].mesh.surface_get_arrays(0)
 		var space: AABB = twins[0].get_aabb()
-		t.check("near rock, an open hole and its sky are in it, a shut hole, far rock and the land above are not", arrays[Mesh.ARRAY_INDEX].size() == 2 * 36 + 6 and space.position.is_equal_approx(Vector3(2.5, 19.5, 3.5)) and space.size.is_equal_approx(Vector3.ONE), "%d corners in %s" % [arrays[Mesh.ARRAY_INDEX].size(), space])
+		t.check("near rock is in it, holes, far rock and the land above are not", arrays[Mesh.ARRAY_INDEX].size() == 36 and space.position.is_equal_approx(Vector3(2.5, 19.5, 3.5)) and space.size.is_equal_approx(Vector3.ONE), "%d corners in %s" % [arrays[Mesh.ARRAY_INDEX].size(), space])
 	# Without a screen the engine keeps no list of what stands where, so the lake is told.
 	var ids := PackedInt64Array(cave.find_children("*", "MeshInstance3D", true, false).map(func(part: Node) -> int: return part.get_instance_id()))
 	var ask := func() -> void:
