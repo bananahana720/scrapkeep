@@ -24,13 +24,6 @@ class FlatGround:
 		return 0.0
 
 
-class FakeEnemy extends Node3D:
-	var tint_state := "slate"
-	var guarded := false
-	func is_guarded() -> bool:
-		return guarded
-
-
 class FakeFlow:
 	func in_play() -> bool:
 		return true
@@ -228,20 +221,6 @@ func _check_hud_polish_and_traps() -> void:
 		and not (sb as StyleBoxFlat).border_color.is_equal_approx(Palette.BRASS)
 	_report("called_shot cue plate uses FLEET nine-patch or AMBER frame", fleet_plate or flat_amber,
 		"style=%s" % [sb.get_class() if sb != null else "null"])
-
-	var e := FakeEnemy.new()
-	_world.add_child(e)
-	hud._on_strike_deflected(e, "ram", 10.0, 0.0)
-	var zero_plating_blocked := hud._toast.is_empty()
-	e.guarded = true
-	hud._on_strike_deflected(e, "ram", 10.0, 25.0)
-	var guarded_blocked := hud._toast.is_empty()
-	e.guarded = false
-	hud._on_strike_deflected(e, "ram", 10.0, 25.0)
-	var unguarded_plated_toasted := String(hud._toast.get("text", "")) == "Gain speed"
-	_report("strike_deflected requires plating > 0 and not guarded", zero_plating_blocked and guarded_blocked and unguarded_plated_toasted,
-		"zero_plating_blocked=%s guarded_blocked=%s toasted=%s" % [zero_plating_blocked, guarded_blocked, unguarded_plated_toasted])
-	e.free()
 
 	var sable_slots := [
 		{"id": "arc_caster", "slot": "weapon", "key": "key_1"},

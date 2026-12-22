@@ -579,11 +579,9 @@ func _draw_disc(entry: Dictionary, rect: Rect2) -> void:
 	var face := Rect2(mid - Vector2.ONE * r * 0.7, Vector2.ONE * r * 1.4)
 	if entry.has("gear_mark"):
 		draw_texture_rect(entry.gear_mark, face, false, Color(1.0, 1.0, 1.0, light * there))
-	elif entry.has("kit_mark"):
-		draw_texture_rect(entry.kit_mark, face, false, Color(1.0, 1.0, 1.0, light * there))
 	else:
-		var icon: String = entry["icon"]
-		draw_texture_rect(Icons.texture(icon), face, false, Icons.tint(icon, ink))
+		# The bold shape, not the painted picture: that one brings a dark ground, and dark means not ready.
+		draw_texture_rect(Icons.shape(Icons.glyph_of(entry["icon"])), face, false, ink)
 	var rim := r * 0.93
 	if state == "active":
 		draw_arc(mid, rim, 0.0, TAU, 40, Color(Palette.ARC, there), 3.5, true)

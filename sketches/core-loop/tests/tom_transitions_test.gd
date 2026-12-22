@@ -11,9 +11,6 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
 
-class SlateDummy extends Node3D:
-	var tint_state := "slate"
-
 var _t := T.new("tom_transitions_test")
 var _game
 var _source := Intent.Scripted.new()
@@ -234,20 +231,3 @@ func _check_retiring_cues(hud) -> void:
 		await _frames(1)
 		_t.check("planted W1-68 trap: retired Called Shot cue stays hidden on second window", not hud._called_shot_row.visible)
 		cs.clear()
-
-	var plain := Node3D.new()
-	root.add_child(plain)
-	_game.events.strike_deflected.emit(plain, "ram", 5.0, 30.0)
-	_t.eq("planted W1-68 trap: non-slate enemy never triggers Gain speed toast", hud.toast_on_screen(), "")
-	plain.queue_free()
-
-	var slate := SlateDummy.new()
-	root.add_child(slate)
-	_game.events.strike_deflected.emit(slate, "ram", 5.0, 30.0)
-	_t.eq("W1-68: slate deflection before plate retirement toasts Gain speed", hud.toast_on_screen(), "Gain speed")
-
-	hud.profile.glyph_uses["plate"] = 1
-	hud.clear_toasts()
-	_game.events.strike_deflected.emit(slate, "ram", 5.0, 30.0)
-	_t.eq("W1-68: retired plate lesson no longer toasts Gain speed", hud.toast_on_screen(), "")
-	slate.queue_free()

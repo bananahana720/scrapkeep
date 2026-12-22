@@ -1,8 +1,8 @@
 extends SceneTree
 
-# W1-110: a world event's warning line reads as that event and nothing else. It wears the colour
-# its edge marker wears (never the hazard red, which is for what hurts the ball now), it stays up
-# for the event's lead (capped), and the marker is up while the line is.
+# What comes at a place is marked at the place and says no word. What has no place (weather, a
+# flood) gets one line: never hazard red, which is for what hurts the ball now, up for the event's
+# lead (capped), and held while the event still waits.
 
 const Game := preload("res://src/game.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
@@ -41,7 +41,7 @@ func _step(hud, seconds: float) -> void:
 		spent += 1.0 / 60.0
 
 
-func _announce(hud, id: String, lead: float, at := Vector3(40.0, 3.0, -12.0)) -> void:
+func _announce(hud, id: String, lead: float, at := Vector3.INF) -> void:
 	hud.clear_toasts()
 	hud.edge_markers._incoming.clear()
 	_game.events.event_announced.emit(id, lead, at)
@@ -51,9 +51,8 @@ func _held_line(hud) -> void:
 	_announce(hud, "dome_lightning", 4.0)
 	var name: String = hud.toast_on_screen()
 	_step(hud, 30.0)
-	_t.check("a placed event still waiting 26 s past its lead keeps its name on the line",
+	_t.check("an event still waiting 26 s past its lead keeps its name on the line",
 		name != "" and hud.toast_on_screen() == name and is_equal_approx(hud._toast_row.modulate.a, 1.0), hud.toast_on_screen())
-	_t.eq("and its marker with it", hud.edge_markers.incoming_targets().size(), 1)
 	hud.toast("Core banked", Palette.SAND, "diamond", 2)
 	_t.check("another line may take the row during the wait", hud.toast_on_screen() == "Core banked", hud.toast_on_screen())
 	_step(hud, 3.0)
@@ -75,17 +74,17 @@ func _held_line(hud) -> void:
 		hud.edge_markers.step_incoming(1.0 / 60.0)
 		offer += 1.0 / 60.0
 	_t.check("a ring offer the player starts keeps its line for its lead only", absf(offer - 4.0) < 0.1, "%.3f" % offer)
-	_t.eq("and its mark goes with the lead", hud.edge_markers.incoming_targets().size(), 0)
 
 
 func _run() -> void:
 	for i in 5:
 		await process_frame
 	var hud = _game.hud
-	_announce(hud, "dome_lightning", 4.0)
+	_announce(hud, "dome_lightning", 4.0, Vector3(40.0, 3.0, -12.0))
 	var shown: Array = hud.edge_markers.incoming_targets()
-	_t.eq("a world event's announcement puts its edge marker up", shown.size(), 1)
-	_t.check("the line is up with the marker", hud.toast_on_screen() != "", hud.toast_on_screen())
+	_t.eq("an event with a place puts its marker up", shown.size(), 1)
+	_t.eq("and says no word", hud.toast_on_screen(), "")
+	_announce(hud, "dome_lightning", 4.0)
 	if shown.size() == 1:
 		var marker: Color = EdgeMarkers.marker_color(shown[0])
 		_t.check("the line is slate ink, the colour law's not yet in a word's lightness", hud._toast["color"] == Palette.SLATE_INK, str(hud._toast["color"]))
@@ -101,9 +100,7 @@ func _run() -> void:
 	_t.check("a lead past the cap holds at the cap", absf(capped - EVENT_LINE_CAP) < 0.1, "%.3f" % capped)
 	_announce(hud, "dome_lightning", 6.0)
 	_step(hud, 4.5)
-	hud.edge_markers.step_incoming(4.5)
-	_t.eq("the marker is still up 4.5 s into a 6 s lead", hud.edge_markers.incoming_targets().size(), 1)
-	_t.check("and the line is still up", hud.toast_on_screen() != "", hud.toast_on_screen())
+	_t.check("the line is still up 4.5 s into a 6 s lead", hud.toast_on_screen() != "", hud.toast_on_screen())
 	_announce(hud, "dome_lightning", 9.0)
 	_step(hud, 1.0)
 	_game.events.event_started.emit("powerhouse_boiler")

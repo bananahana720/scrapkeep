@@ -50,6 +50,7 @@ const LAMP := preload("res://assets/ui/signs/goal_lamp.svg")
 const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
 const CABLE_S := 0.3
+const CABLE := 90.0
 const LAMP_NEAR := 30.0
 const LAMP_FADE := 18.0
 const LAMP_POINT := 46.0
@@ -852,7 +853,9 @@ func _draw() -> void:
 			continue
 		if marker.has("lamp"):
 			var hook: Vector2 = marker.lamp - Vector2(0.0, LAMP_SIZE.y * 0.45)
-			draw_line(Vector2(hook.x, 0.0), hook, Color(UiDraw.OUTLINE, 0.9 * marker.strength), 4.0, true)
+			# Its cable comes out of the sky and ends short of the plates above.
+			var sky := Color(UiDraw.OUTLINE, 0.0)
+			draw_polyline_colors(PackedVector2Array([hook - Vector2(0.0, CABLE), hook]), PackedColorArray([sky, Color(sky, 0.9 * marker.strength)]), 4.0, true)
 			_draw_lamp(marker.lamp, 1.0, marker.strength)
 			continue
 		if marker.has("box"):

@@ -125,7 +125,6 @@ const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
 const TOAST_HOLD := {3: 2.4, 2: 1.6}
 const TOAST_MIN_CONTRAST := 6.5
-const GLANCE_TOAST_COOL := 4.0
 const EVENT_LINE_CAP := 12.0
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
 const TOAST_WORDS := 4
@@ -183,7 +182,6 @@ const PART_KEY := "hud:part"
 const TEACH_KEY := "hud:teach"
 # A message that has waited this long behind a bigger card is old news.
 const TOAST_WAIT := 4.0
-const ANNOUNCE_NEAR_M := 60.0
 const OPEN_ROWS := ["shoot_magnets", "slam_caps", "bait_charge"]
 const PLATE_TOP := 6.0
 const PLATE_GAP := float(UiTokens.GAP_M)
@@ -259,7 +257,6 @@ var _lore_cap: KeycapView
 var _waiting_incoming: Dictionary = {}
 var _called_shot_row: HBoxContainer
 var _called_shot_cap: KeycapView
-var _glance_toast_left := 0.0
 var _glyph_device := ""
 var _glyph_consumable := ""
 var _glyph_fire := ""
@@ -609,7 +606,6 @@ func setup(game_ref, menu_profile = null) -> void:
 	instruments.add_child(reticle)
 	reticle.setup(game.player, game.camera.cam)
 	game.events.verb_failed.connect(_on_verb_failed)
-	game.events.strike_deflected.connect(_on_strike_deflected)
 	var called_shot = game.build.get("called_shot") if game.build != null else null
 	if called_shot != null and called_shot.has_signal("changed"):
 		called_shot.changed.connect(_on_called_shot_changed)
@@ -1066,7 +1062,6 @@ func clear_toasts() -> void:
 	_toast = {}
 	_held_toast = {}
 	_waiting_incoming.clear()
-	_glance_toast_left = 0.0
 	_toast_row.visible = false
 	_sync_called_shot_cue(false)
 
@@ -1249,7 +1244,8 @@ func _on_event_announced(event_id: String, seconds_until: float, at: Vector3) ->
 		if event_id == "stocktake_muster":
 			_waiting_incoming[event_id] = true
 		var called := _call_of(event_id)
-		if called == "" or not _could_see(at):
+		# What comes at a place has its mark there (edge_markers.gd). Words are for the weather, that has none.
+		if called == "" or at.is_finite():
 			return
 		var life := minf(seconds_until, EVENT_LINE_CAP)
 		_on_field_fact(called, "event_announced", maxf(life - TOAST_IN - TOAST_OUT, 0.0), Palette.SLATE_INK)
@@ -1265,14 +1261,6 @@ func _call_of(event_id: String) -> String:
 	if called != "":
 		return called
 	return event_id.replace("_", " ").capitalize() if game.world.events == null else game.world.events.call_of(event_id)
-
-
-# Words go up only for something the player will see happen: close by, in view, or in the sky.
-func _could_see(at: Vector3) -> bool:
-	if not at.is_finite() or game.player == null or at.distance_to(game.player.shown_position()) <= ANNOUNCE_NEAR_M:
-		return true
-	var on_screen = _project_to_screen(at)
-	return on_screen != null and Rect2(Vector2.ZERO, _screen_size()).has_point(on_screen)
 
 
 func _keep_event_line(delta: float) -> void:
@@ -1339,7 +1327,9 @@ func confirm_kit(text: String, mark: Texture2D, ink: Color, slot := "") -> void:
 		ability_bar.update_slots(_slots.slots(game), ability_bar.tint, ability_bar.motif)
 		_sync_objective()
 		return
-	# A paired pick or a deal before the sockets exist still needs a receipt.
+	# One tool the player just chose needs no receipt. A pair or a deal does.
+	if slot != "":
+		return
 	_offer_toast(text, ink, "diamond", 3, 0.72, mark)
 
 
@@ -2149,7 +2139,6 @@ func _process(delta: float) -> void:
 		_hud_poll_tick = 0
 		layout(size)
 	_step_toast(step_dt)
-	_glance_toast_left = maxf(0.0, _glance_toast_left - step_dt)
 	damage_numbers.step(step_dt)
 	if reticle != null:
 		reticle.horde_active = horde_on
@@ -2402,19 +2391,6 @@ func _sync_called_shot_cue(playing: bool) -> void:
 	var active: bool = playing and not _quiet and not launch_card.showing() and cs != null \
 		and cs.enabled() and cs.state == "window" and (profile == null or profile.uses("called_shot") == 0)
 	_called_shot_row.visible = active
-
-
-func _on_strike_deflected(enemy: Node3D, _kind: String, _punch: float, plating: float) -> void:
-	if _glance_toast_left > 0.0 or game == null or game.flow == null or not game.flow.in_play():
-		return
-	if profile == null or profile.uses("plate") > 0:
-		return
-	if plating <= 0.0 or not is_instance_valid(enemy) or enemy.get("tint_state") != "slate":
-		return
-	if enemy.has_method("is_guarded") and bool(enemy.is_guarded()):
-		return
-	_glance_toast_left = GLANCE_TOAST_COOL
-	toast("Gain speed", Palette.AMBER, "chevron", 2, 1.8)
 
 
 func _on_verb_failed(verb: String, reason: String, _at: Vector3) -> void:
