@@ -1590,6 +1590,11 @@ func _knocked_speed() -> float:
 	return Vector2(_knock.x, _knock.z).length()
 
 
+## Ends the ground travel of a knock and keeps its lift, for a body another system carries across the ground.
+func still_knock() -> void:
+	_knock = Vector3(0.0, _knock.y, 0.0)
+
+
 ## A body another system throws calls this after moving it, so a wall it flies into counts as for a knocked one.
 func slam_if_walled(flight: Vector3) -> void:
 	_wall_slam(Vector3(flight.x, 0.0, flight.z))

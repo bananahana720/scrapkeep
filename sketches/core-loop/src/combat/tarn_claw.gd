@@ -666,7 +666,7 @@ func _step_clamp_hurl(delta: float) -> void:
 					if not (h["walls_broken"] as Array).has(bid):
 						(h["walls_broken"] as Array).append(bid)
 				last_clamp_hurl["walls_broken"] = (h["walls_broken"] as Array).duplicate()
-		enemy._knock = Vector3(0.0, enemy._knock.y, 0.0)
+		enemy.still_knock()
 		enemy.velocity = Vector3(dir.x * speed, enemy.velocity.y, dir.z * speed)
 		enemy.move_and_slide()
 		if enemy.has_method("slam_if_walled"):
