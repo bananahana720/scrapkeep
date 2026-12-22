@@ -42,9 +42,10 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	await _ticks(20)
 
-	for i in SLABS.size():
-		for speed: float in SPEEDS:
-			for heavy in [false, true]:
+	# Every light drive first: the scrap that makes a ball heavy stays with the run.
+	for heavy in [false, true]:
+		for i in SLABS.size():
+			for speed: float in SPEEDS:
 				await _check_break(i, speed, heavy)
 	for i in SLABS.size():
 		for speed: float in SPEEDS:
@@ -147,11 +148,13 @@ func _check_break(slab: int, speed: float, heavy: bool) -> void:
 	await _fresh()
 	_heavy(heavy)
 	var tag := "%s at %d, %s ball (class %d)" % [SLABS[slab], int(speed), "heavy" if heavy else "light", _game.ctx.run.heft_class()]
+	_t.check("%s: the ball is the weight it says" % tag, _game.ctx.run.heft_class() >= 4 if heavy else _game.ctx.run.heft_class() <= 2,
+		"class %d" % _game.ctx.run.heft_class())
 	_t.check("%s: it hangs at the start" % tag, _falls().state_of(SLABS[slab]) == "held")
 	var got := await _drive(slab, speed)
 	_t.check("%s: the ball takes the second timber" % tag, got.went)
 	_t.check("%s: it comes down" % tag, _falls().state_of(SLABS[slab]) == "down", _falls().state_of(SLABS[slab]))
-	var key := "%d@%d" % [slab, int(speed)]
+	var key := "%d@%d@%s" % [slab, int(speed), heavy]
 	if not _coasts.has(key):
 		await _fresh()
 		_coasts[key] = await _drive(slab, speed, false, got.ticks)
