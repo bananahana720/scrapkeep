@@ -27,7 +27,7 @@ const FALL_SECONDS := 8.0
 const OPEN_SECONDS := 12.0
 const GATE_FRAMES := 30
 const LOSE_SECONDS := 5.0
-const EXPECTED_CHECKS := 18
+const EXPECTED_CHECKS := 19
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("surge_course_park_test")
@@ -139,6 +139,9 @@ func _held_spans() -> void:
 	var course = _game.world.activities.site("surge_run").course
 	var first: int = course.trough.spans.size() - course.trough.held_spans
 	var last: Vector3 = course.trough.line.at(course.trough.line.total - 20.0)
+	var facts := {}
+	var count := func(kind: String, _at: Vector3) -> void: facts[kind] = int(facts.get(kind, 0)) + 1
+	_game.events.world_fact.connect(count)
 	for i in first:
 		course.model.fallen[i] = 1
 	for i in 2:
@@ -160,6 +163,8 @@ func _held_spans() -> void:
 			if not shape.disabled:
 				solid.append(shape.get_path())
 	_t.check("(f) and nothing solid is left of them", solid.is_empty(), str(solid))
+	_game.events.world_fact.disconnect(count)
+	_t.check("(f) a fallen trestle is heard and pays nothing a cracked wall pays", facts.get("trestle_wrecked", 0) >= 6 and not facts.has("wall_crumbled"), str(facts))
 
 
 func _lose() -> void:

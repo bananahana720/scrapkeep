@@ -32,6 +32,7 @@ uniform float tongue_m = 14.0;
 varying float back_m;
 varying vec2 flow;
 varying float loose;
+varying float clear;
 
 float grain(vec2 cell) {
 	vec3 p = fract(cell.xyx * vec3(0.1031, 0.11369, 0.13787));
@@ -64,6 +65,7 @@ void vertex() {
 	vec3 sight = CAMERA_POSITION_WORLD - horde_sight_ball.xyz;
 	float share = clamp(dot(at - horde_sight_ball.xyz, sight) / max(dot(sight, sight), 0.01), 0.0, 1.0);
 	float open = step(0.001, horde_sight_ball.w) * (1.0 - smoothstep(NEAR_M, NEAR_OUT_M, distance(at, horde_sight_ball.xyz + sight * share)));
+	clear = open;
 	float half_m = max(max(held, wide_half_m * wide), FILM_HALF_M * film * smoothstep(-tongue_m, -tongue_m * 0.4, back_m));
 	float chop = sin(UV.x * 0.9 + TIME * 7.0 + UV.y * 3.0) * 0.18 + sin(UV.x * 0.37 - TIME * 5.0 - UV.y * 5.0) * 0.22;
 	// The head tumbles: its crest is never one straight line.
@@ -91,10 +93,10 @@ void fragment() {
 	if (torn < -tongue_m || back_m > body_m || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
 		discard;
 	}
-	vec2 run = vec2(flow.x * 0.16, flow.y * 0.75);
+	vec2 run = vec2(flow.x * 0.34, flow.y * 1.35);
 	run.y += eddy(run * 0.7) * 1.1;
 	float cells = eddy(run) * 0.6 + eddy(run * vec2(2.6, 2.3) + 17.0) * 0.4;
-	float head = 1.0 - smoothstep(3.0, 20.0, torn);
+	float head = (1.0 - smoothstep(3.0, 20.0, torn)) * mix(1.0, 0.45, clear);
 	float wall = smoothstep(0.80, 1.0, abs(UV.y) + (cells - 0.5) * 0.3) * step(0.0, back_m);
 	float white = smoothstep(0.66 - head * 0.36, 0.74 - head * 0.30, cells + wall * 0.35 + loose * 0.3);
 	float shine = smoothstep(0.40, 0.52, cells);
@@ -105,5 +107,7 @@ void fragment() {
 	float lace = smoothstep(0.42, 0.58, cells + smoothstep(-tongue_m, 0.0, torn) * 0.4);
 	float solid = mix(lace * 0.9, mix(0.86, 0.97, white), smoothstep(-1.5, 1.0, torn));
 	float threads = sin(flow.y * 3.7 + sin(flow.x * 0.4)) * 0.5 + 0.5 + sin(flow.x * 1.1) * 0.25;
+	// Its edge on the wall frays: the sheet never ends in a straight line.
+	solid *= smoothstep(1.0, 0.86, abs(UV.y) + (cells - 0.5) * 0.24);
 	ALPHA = solid * mix(1.0, smoothstep(0.35, 0.75, threads), loose);
 }

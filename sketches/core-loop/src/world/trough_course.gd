@@ -16,6 +16,8 @@ const TIMBER := Color(0.50, 0.47, 0.44)
 # A dropped span breaks in two, and the stretch between the halves is gone, so the hollow can still be crossed.
 const WRECK_SHARE := 0.40
 const FALL_GRAVITY := 16.0
+# The span that breaks in front of the rider bursts up over the rims first, so it is seen going.
+const BURST_MPS := 9.0
 const WRECK_ROLL := 0.20
 const WRECK_YAW := 0.16
 const RIDE_LEAD_S := 0.75
@@ -369,6 +371,8 @@ func _physics_process(delta: float) -> void:
 	if model.phase == TroughRide.RUNNING:
 		var velocity: Vector3 = _ctx.player.state.velocity
 		_ctx.player.add_external_accel(EventDirector.never_brake(model.push(ball, velocity), velocity))
+		if model.caught:
+			_ctx.player.soak(delta)
 		# Activities stops asking once the ride is decided. The water still has to run out.
 		if model.finished():
 			model.step(delta, ball, velocity)
@@ -445,6 +449,8 @@ func _drop(i: int) -> void:
 	var reach := trough.spans[i]
 	var middle := trough.line.at((reach.x + reach.y) * 0.5)
 	_ctx.events.world_fact.emit("trestle_landed", middle)
+	if i == trough.break_span:
+		_ctx.events.world_fact.emit("trestle_wrecked", middle)
 
 
 func _step_falls(delta: float) -> void:
@@ -459,17 +465,22 @@ func _step_falls(delta: float) -> void:
 			if late <= 0.0:
 				moving = true
 				continue
-			var from := trough.line.at(_half_middle(_spans.find(span), half))
+			var i := _spans.find(span)
+			var from := trough.line.at(_half_middle(i, half))
+			var burst := BURST_MPS if i == trough.break_span else 0.0
 			var rest := span.rests[half]
 			var height := maxf(from.y - rest.origin.y, 0.1)
-			var share := clampf(0.5 * FALL_GRAVITY * late * late / height, 0.0, 1.0)
-			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, share * share), from.lerp(rest.origin, share))
+			var lands := (burst + sqrt(burst * burst + 2.0 * FALL_GRAVITY * height)) / FALL_GRAVITY
+			var share := clampf(late / lands, 0.0, 1.0)
+			var at := from.lerp(rest.origin, share * share)
+			at.y = maxf(from.y + burst * late - 0.5 * FALL_GRAVITY * late * late, rest.origin.y)
+			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, share * share if burst == 0.0 else share), at)
 			if share < 1.0:
 				moving = true
 			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
 				(span.wrecks[half].get_child(0) as CollisionShape3D).disabled = span.smashed[half]
 				node.visible = not span.smashed[half]
-				_ctx.events.world_fact.emit("wall_crumbled", rest.origin + Vector3.UP * 2.0)
+				_ctx.events.world_fact.emit("trestle_wrecked", rest.origin + Vector3.UP * 2.0)
 		if not moving:
 			span.falling = -1.0
 
