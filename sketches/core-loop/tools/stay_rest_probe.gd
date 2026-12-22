@@ -44,6 +44,14 @@ func _run() -> void:
 	var hill: Vector2 = Vector2(g.ctx.terrain.height(spot.x + 1.0, spot.y) - g.ctx.terrain.height(spot.x - 1.0, spot.y),
 		g.ctx.terrain.height(spot.x, spot.y + 1.0) - g.ctx.terrain.height(spot.x, spot.y - 1.0)) * 0.5
 	print("stage %d spot %s height %.2f slope %.1f deg" % [stage, spot, g.ctx.terrain.height(spot.x, spot.y), rad_to_deg(atan(hill.length()))])
+	var level: float = g.ctx.terrain.height(spot.x, spot.y)
+	for way in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		var far := 0.0
+		while far < 120.0 and absf(g.ctx.terrain.height(spot.x + way.x * (far + 1.0), spot.y + way.y * (far + 1.0)) - g.ctx.terrain.height(spot.x + way.x * far, spot.y + way.y * far)) < 3.0:
+			far += 1.0
+		print("ground towards %s: %s" % [way, "no edge in 120 m" if far >= 120.0 else "edge at %.0f, %.0f" % [spot.x + way.x * far, spot.y + way.y * far]])
+	for group in row.company:
+		print("step %d %s from %s: ground %.1f m against %.1f m at the thing" % [group.from_step, group.kind, group.from, g.ctx.terrain.height(group.from[0], group.from[1]), level])
 	for start in [Vector2.ZERO, Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
 		g.player.reset_to(g.ctx.terrain.drop_point(spot.x + start.x, spot.y + start.y, 1.3), Vector3.ZERO)
 		var left := -1.0
