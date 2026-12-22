@@ -355,6 +355,9 @@ func _check_lift_hitstop_end() -> void:
 
 
 func _run() -> void:
+	# The clock is switched once a drawn frame. A busy machine puts several steps into one frame, and the blow
+	# would land before the switch counts.
+	Engine.max_physics_steps_per_frame = 1
 	while _game.flow == null:
 		await physics_frame
 	await physics_frame
