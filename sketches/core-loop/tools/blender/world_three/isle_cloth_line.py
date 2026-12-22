@@ -40,18 +40,29 @@ def build():
         ((0.30, 0.50, 0.42), w3.C_CANVAS_DK),
     ]
     xs = [-4.6, -2.3, 0.0, 2.3, 4.6]
+    # Per-cloth wind variation: (tilt_x_deg, twist_y_deg, sag_m, sag_dir_z) — two lifted high by wind!
+    poses = [
+        (8.0,  -10.0, 0.22, 1.0),
+        (24.0,  14.0, 0.34, 1.0),   # wind-lifted
+        (-6.0, -16.0, 0.18, -1.0),
+        (22.0,  11.0, 0.32, 1.0),   # wind-lifted
+        (11.0, -19.0, 0.24, -1.0),
+    ]
     for i, cx in enumerate(xs):
         t = (cx + 6.75) / 13.5
         line_y = 3.55 - 4.0 * 0.45 * t * (1.0 - t)
         col_main, col_band = cloth_colors[i]
+        tilt_d, twist_d, sag_m, sdz = poses[i]
         cp = Part(f"Cloth_{i + 1}")
-        drop_h = 2.05 + (i % 2) * 0.35
+        drop_h = 2.00 + (i % 2) * 0.32
         w3.canvas_sheet(cp, "canvas", (cx - 0.88, line_y - drop_h, 0.0), (cx + 0.88, line_y - drop_h, 0.0),
                         (cx + 0.88, line_y - 0.02, 0.0), (cx - 0.88, line_y - 0.02, 0.0),
-                        thick=0.07, sag=0.14, nx=4, nz=3, stripe_v=1, stripe_col=col_band, color=col_main, sag_dir=(0, 0, 1))
+                        thick=0.07, sag=sag_m, nx=4, nz=3, stripe_v=1, stripe_col=col_band, color=col_main, sag_dir=(0, 0, sdz))
         for px in (-0.62, 0.62):
             cbox(cp, "cast_bronze", (0.08, 0.14, 0.12), (cx + px, line_y, 0.0), w3.C_BRONZE_DK, ch=0.01)
-        w3.finish_pivot(cp, (cx, line_y, 0.0), parent=root)
+        obj = w3.finish_pivot(cp, (cx, line_y, 0.0), parent=root)
+        # Rotate around top rope line pivot (Blender X = Godot X tilt, Blender Z = Godot Y twist)
+        obj.rotation_euler = (math.radians(tilt_d), 0.0, math.radians(twist_d))
     return root
 
 

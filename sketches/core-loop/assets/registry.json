@@ -44636,6 +44636,21 @@
    "path": "res://assets/models/world_three/crown_scorch.glb",
    "class": "prop",
    "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown scorch strip with three-tongue tapered ends)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_scorch.py",
+    "solid_box": [
+     2.06,
+     0.05,
+     12.0
+    ]
+   }
+  },
+  {
+   "id": "crown_scorch_tile",
+   "path": "res://assets/models/world_three/crown_scorch_tile.glb",
+   "class": "prop",
+   "ships": true,
    "loader": "src/presentation/highdraft_scenery.gd (Crown flat tileable scorch strip)",
    "provenance": {
     "recipe": "tools/blender/world_three/crown_scorch.py",
@@ -47960,6 +47975,7 @@
   "crown_meter_cabinet_broken",
   "crown_meter_house",
   "crown_scorch",
+  "crown_scorch_tile",
   "crown_storm_kite",
   "crown_storm_kite_broken",
   "cut_face_long",

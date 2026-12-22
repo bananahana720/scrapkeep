@@ -23,25 +23,27 @@ def build_whole():
     root = common.empty("crown_storm_kite")
     base = Part("Base")
 
-    # Wide diamond sailcloth kite pitched subtly upward (+Z nose slightly higher, y <= 1.2 m)
-    # Left wing and right wing meet seamlessly along center ash spine spar (x = 0)
-    w3.canvas_sheet(base, "canvas", (-2.92, 0.22, -0.35), (0.0, 0.65, -1.95), (0.0, 1.05, 1.95), (-2.92, 0.22, -0.35),
-                    thick=0.09, sag=0.14, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
-    w3.canvas_sheet(base, "canvas", (0.0, 0.65, -1.95), (2.92, 0.22, -0.35), (2.92, 0.22, -0.35), (0.0, 1.05, 1.95),
-                    thick=0.09, sag=0.14, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
+    # Wide diamond sailcloth kite lifted on a 0.8 m deep keel fin & curved belly (reads from below and side!)
+    w3.canvas_sheet(base, "canvas", (-2.92, 0.62, -0.35), (0.0, 1.05, -1.95), (0.0, 1.45, 1.95), (-2.92, 0.62, -0.35),
+                    thick=0.10, sag=0.34, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
+    w3.canvas_sheet(base, "canvas", (0.0, 1.05, -1.95), (2.92, 0.62, -0.35), (2.92, 0.62, -0.35), (0.0, 1.45, 1.95),
+                    thick=0.10, sag=0.34, nx=5, nz=4, stripe_v=2, stripe_col=w3.C_STRIPE, sag_dir=(0, 1, 0))
+    # Deep 0.8 m triangular cloth keel fin hanging along the centerline spine down to ground
+    w3.canvas_sheet(base, "canvas", (0.0, 0.26, -1.65), (0.0, 0.06, 0.45), (0.0, 1.32, 1.72), (0.0, 1.02, -1.85),
+                    thick=0.09, sag=0.06, nx=4, nz=3, stripe_v=1, stripe_col=w3.C_STRIPE_DK, sag_dir=(1, 0, 0))
     # Scorched charred patch wrapping the lightning-struck nose tip (+Z)
-    cbox(base, "scorch", (1.25, 0.14, 0.85), (0.0, 0.96, 1.55), w3.C_SOOT, ch=0.03, rot=(-0.10, 0, 0))
+    cbox(base, "scorch", (1.25, 0.14, 0.85), (0.0, 1.36, 1.55), w3.C_SOOT, ch=0.03, rot=(-0.10, 0, 0))
     # Pale-ash spine spar & cross-spar frame
-    gbeam(base, "ash_beam", (0.0, 0.65, -1.95), (0.0, 1.05, 1.95), 0.14, w3.C_DECK_LT)
-    gbeam(base, "ash_beam", (-2.95, 0.22, -0.35), (0.0, 0.82, -0.35), 0.13, w3.C_DECK)
-    gbeam(base, "ash_beam", (0.0, 0.82, -0.35), (2.95, 0.22, -0.35), 0.13, w3.C_DECK)
-    # Two small corner ground-touch feet / wingtip ferrules so kite sits cleanly at y = 0.0
+    gbeam(base, "ash_beam", (0.0, 1.05, -1.95), (0.0, 1.45, 1.95), 0.14, w3.C_DECK_LT)
+    gbeam(base, "ash_beam", (-2.95, 0.62, -0.35), (0.0, 1.22, -0.35), 0.13, w3.C_DECK)
+    gbeam(base, "ash_beam", (0.0, 1.22, -0.35), (2.95, 0.62, -0.35), 0.13, w3.C_DECK)
+    # Wingtip drop legs & bronze ferrules seated cleanly on y = 0.0
     for sx in (-1.0, 1.0):
-        gcyl(base, "cast_bronze", 0.10, 0.10, 0.26, segs=8, at=(sx * 2.90, 0.13, -0.35), color=w3.C_BRONZE_DK)
+        gcyl(base, "cast_bronze", 0.10, 0.10, 0.66, segs=8, at=(sx * 2.90, 0.33, -0.35), color=w3.C_BRONZE_DK)
     # Gleaming copper/bronze lightning collector wire down the spine & trailing behind
-    w3.rope_poly(base, "cast_bronze", [(0.0, 1.12, 1.92), (0.0, 0.88, -0.35), (0.0, 0.68, -1.95)], r=0.048, segs=6, color=w3.C_BRONZE_LT)
-    w3.rope_poly(base, "tarred_rope", [(0.0, 0.68, -1.95), (0.08, 0.30, -1.15), (0.0, 0.08, 0.0)], r=0.055, segs=6, color=w3.C_ROPE_DK)
-    w3.shackle(base, (0.0, 1.12, 1.90), s=0.85, slot="cast_bronze")
+    w3.rope_poly(base, "cast_bronze", [(0.0, 1.52, 1.92), (0.0, 1.28, -0.35), (0.0, 1.08, -1.95)], r=0.048, segs=6, color=w3.C_BRONZE_LT)
+    w3.rope_poly(base, "tarred_rope", [(0.0, 1.08, -1.95), (0.08, 0.45, -1.15), (0.0, 0.08, 0.0)], r=0.055, segs=6, color=w3.C_ROPE_DK)
+    w3.shackle(base, (0.0, 1.52, 1.90), s=0.85, slot="cast_bronze")
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     return root
 

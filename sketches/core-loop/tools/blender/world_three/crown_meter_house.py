@@ -23,8 +23,8 @@ def build():
     root = common.empty("crown_meter_house")
 
     base = Part("Base")
-    # Planked terrace deck pad (14.0 x 8.0 m, flush roll-in threshold y = 0.22 m)
-    cbox(base, "ash_planks", (13.8, 0.22, 7.8), (0.0, 0.11, 0.0), w3.C_DECK_DK, ch=0.04)
+    # Planked terrace deck pad (14.0 x 8.0 m, flush roll-in threshold y = 0.22 m; lifted brightness for storm light)
+    cbox(base, "ash_planks", (13.8, 0.22, 7.8), (0.0, 0.11, 0.0), (1.0, 1.0, 0.98), ch=0.04)
     # 6 stout pale-ash main posts (back wall at z=-3.5, open front portal at z=+3.5!)
     for px in (-6.4, 0.0, 6.4):
         gbeam(base, "ash_spar", (px, 0.22, -3.5), (px, 6.25, -3.5), 0.44, w3.C_DECK)
@@ -47,9 +47,10 @@ def build():
     for rx in (-6.4, -2.15, 2.15, 6.4):
         gbeam(base, "ash_beam", (rx, 6.22, -3.85), (rx, 9.45, 0.0), 0.30, w3.C_DECK)
         gbeam(base, "ash_beam", (rx, 6.22, 3.85), (rx, 9.45, 0.0), 0.30, w3.C_DECK)
-    # Short bell yoke beam extending under front gable peak
-    cbox(base, "ash_beam", (0.36, 0.34, 1.45), (0.0, 8.65, 3.45), w3.C_DECK_DK, ch=0.025)
-    cbox(base, "cast_bronze", (0.58, 0.24, 0.48), (0.0, 8.48, 3.85), w3.C_BRONZE_DK, ch=0.02)
+    # Projecting gable bell beam & diagonal brace standing 0.6 m out past front eave (z = +3.5 -> +4.25!)
+    cbox(base, "ash_beam", (0.42, 0.38, 1.85), (0.0, 7.12, 3.62), w3.C_DECK_LT, ch=0.025)
+    gbeam(base, "ash_beam", (0.0, 6.22, 3.50), (0.0, 7.10, 4.18), 0.24, w3.C_DECK)
+    cbox(base, "cast_bronze", (0.62, 0.24, 0.48), (0.0, 6.94, 4.22), w3.C_BRONZE_DK, ch=0.02)
 
     # Three lashed striped sailcloth walls (back -Z, left -X, right +X); +Z LONG SIDE COMPLETELY OPEN!
     w3.canvas_sheet(base, "canvas", (-6.2, 0.32, -3.35), (6.2, 0.32, -3.35), (6.2, 6.08, -3.35), (-6.2, 6.08, -3.35),
@@ -76,16 +77,16 @@ def build():
     lamp_p = Part("Lamp")
     w3.add_caged_lamp_w3(base, lamp_p, (0.0, 5.65, 3.45), r=0.40, depth=0.28, facing_z=True, cage_slot="cast_bronze")
 
-    # Bell: forged cast-bronze storm bell pivoted cleanly at mounting yoke (0.0, 8.38, 3.85), axis +X!
+    # Bell: forged cast-bronze storm bell hung cleanly under projecting gable yoke (0.0, 6.84, 4.22), axis +X!
     bell = Part("Bell")
-    gcyl(bell, "cast_bronze", 0.72, 0.36, 1.02, segs=16, at=(0.0, 7.72, 3.85), color=w3.C_BRONZE)
-    ring_g(bell, "cast_bronze", 0.58, 0.80, 0.16, segs=16, at=(0.0, 7.22, 3.85), color=w3.C_BRONZE_LT)
-    gcyl(bell, "cast_bronze", 0.22, 0.18, 0.32, segs=10, at=(0.0, 8.28, 3.85), color=w3.C_BRONZE_DK)
-    gcyl(bell, "cast_bronze", 0.06, 0.06, 1.15, segs=8, at=(0.0, 7.60, 3.85), color=w3.C_BRONZE_DK)
-    gcyl(bell, "cast_bronze", 0.14, 0.14, 0.26, segs=8, at=(0.0, 7.04, 3.85), color=w3.C_BRONZE_DK)
+    gcyl(bell, "cast_bronze", 0.72, 0.36, 1.02, segs=16, at=(0.0, 6.18, 4.22), color=w3.C_BRONZE)
+    ring_g(bell, "cast_bronze", 0.58, 0.80, 0.16, segs=16, at=(0.0, 5.68, 4.22), color=w3.C_BRONZE_LT)
+    gcyl(bell, "cast_bronze", 0.22, 0.18, 0.32, segs=10, at=(0.0, 6.74, 4.22), color=w3.C_BRONZE_DK)
+    gcyl(bell, "cast_bronze", 0.06, 0.06, 1.15, segs=8, at=(0.0, 6.06, 4.22), color=w3.C_BRONZE_DK)
+    gcyl(bell, "cast_bronze", 0.14, 0.14, 0.26, segs=8, at=(0.0, 5.50, 4.22), color=w3.C_BRONZE_DK)
 
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
-    w3.finish_pivot(bell, (0.0, 8.38, 3.85), parent=root)
+    w3.finish_pivot(bell, (0.0, 6.84, 4.22), parent=root)
     w3.finish_pivot(lamp_p, (0.0, 5.65, 3.45), parent=root, weather=False)
     return root
 
