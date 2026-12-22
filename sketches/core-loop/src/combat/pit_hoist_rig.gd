@@ -209,10 +209,11 @@ func _build_cage() -> void:
 	cage = Node3D.new()
 	cage.name = "Cage"
 	add_child(cage)
-	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), _look.iron(), Vector3.DOWN * 0.2))
-	cage.add_child(Look.view(Look.drum(HATCH - 0.1, 0.4), _look.bright_iron(), Vector3.UP * (Hoist.LEVEL - 0.2)))
+	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.iron()), Vector3.DOWN * 0.2))
+	cage.add_child(Look.view(Look.drum(HATCH - 0.1, 0.4), Look.at_lens(_look.bright_iron()), Vector3.UP * (Hoist.LEVEL - 0.2)))
+	var timber := Look.at_lens(_look.timber())
 	for k in Hoist.PROP_CHIPS:
-		var prop := Look.view(Look.drum(PROP_RADIUS, Hoist.HUNG, 9), _look.timber(), prop_offset(k) + Vector3.DOWN * Hoist.HUNG * 0.5)
+		var prop := Look.view(Look.drum(PROP_RADIUS, Hoist.HUNG, 9), timber, prop_offset(k) + Vector3.DOWN * Hoist.HUNG * 0.5)
 		cage.add_child(prop)
 		props.append(prop)
 	_cage_rope = Look.view(Look.drum(Look.ROPE_RADIUS * 1.6, 1.0, 8), _look.rope())
@@ -394,9 +395,11 @@ func _blow_out(delta: float) -> void:
 	var local: Vector3 = _outliving.ball_position() - global_position
 	if Vector2(local.x, local.z).length() > SHAFT_RADIUS or local.y > -DRAFT_DEPTH:
 		return
-	_draft_wait = DRAFT_SECONDS
 	var rising: float = _outliving.body().linear_velocity.y
-	_outliving.crowd_control("hoist_draft", Vector3.UP * (DRAFT_SPEED - rising) / maxf(delta, 0.0001), false)
+	if rising >= DRAFT_SPEED:
+		return
+	_draft_wait = DRAFT_SECONDS
+	_outliving.add_external_accel(Vector3.UP * (DRAFT_SPEED - rising) / maxf(delta, 0.0001))
 
 
 func _plate(body: PhysicsBody3D, out: Vector3, from: float, to: float, mat: Material) -> void:

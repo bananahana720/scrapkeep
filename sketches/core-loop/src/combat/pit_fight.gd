@@ -211,7 +211,7 @@ func _finish(warden) -> void:
 # The iron outlives the Warden when the fight was won, and goes with the stage.
 func _on_warden_gone(warden) -> void:
 	ore.clear()
-	if hoist.phase < Hoist.Phase.FALLING:
+	if not warden.is_dead() or hoist.phase < Hoist.Phase.FALLING:
 		rig.queue_free()
 		return
 	rig.outlive(warden)

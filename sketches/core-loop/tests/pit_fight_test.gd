@@ -6,7 +6,7 @@ extends SceneTree
 # Mistimed rolls (slam too early, too late, not at all, off the lane) are thrown too: a miss may cost the lift, never
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
-# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses` or `-- fight` runs one part.
+# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- retry` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -44,6 +44,25 @@ const HEFT := 3.0
 const KEPT := 0.9
 const SLOWEST_OUT := 15.0
 
+# Sample after encounter callbacks, before Jolt can hide a stop by accelerating the ball again.
+class RollWatch:
+	extends Node
+
+	var player
+	var rolling := false
+	var slowest := INF
+	var where := Vector3.ZERO
+
+	func _physics_process(_delta: float) -> void:
+		# Movement owns the brief hold after a slam touches down.
+		if not rolling or player.kit.plant_time > 0.0:
+			return
+		var speed: float = player.body().linear_velocity.length()
+		if speed < slowest:
+			slowest = speed
+			where = player.shown_position()
+
+
 var t := T.new("pit_fight_test")
 var game
 var player
@@ -64,6 +83,8 @@ func _initialize() -> void:
 			await _sides()
 		if parts.is_empty() or "misses" in parts:
 			await _misses()
+		if parts.is_empty() or "retry" in parts:
+			await _retry_fall()
 		if parts.is_empty() or "fight" in parts:
 			await _whole_fight()
 	quit(t.verdict())
@@ -151,7 +172,7 @@ func _sides() -> void:
 				var hz := float(Engine.physics_ticks_per_second)
 				for i in roundi(SIDE_SECONDS * hz):
 					await physics_frame
-					var ball: Vector3 = player.ball_position()
+					var ball: Vector3 = player.shown_position()
 					slow = slow + 1.0 / hz if player.body().linear_velocity.length() < SLOW else 0.0
 					worst = maxf(worst, slow)
 					under = maxf(under, pit.rig.ground.height(ball.x, ball.z) - ball.y)
@@ -220,13 +241,18 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 	var slow := 0.0
 	var slams: int = pit.slams
 	var before := speed
+	var watch := RollWatch.new()
+	if keep:
+		watch.player = player
+		watch.process_physics_priority = 1000
+		root.add_child(watch)
 	var hz := float(Engine.physics_ticks_per_second)
 	for i in roundi(RUN_SECONDS * hz):
 		await physics_frame
 		if not is_instance_valid(warden):
 			break
 		var clock := i / hz
-		var along: float = (player.ball_position() - middle).dot(out)
+		var along: float = (player.shown_position() - middle).dot(out)
 		var now: float = player.body().linear_velocity.length()
 		player.source.hold = ahead
 		if along < HOP + speed * HOP_PER_SPEED + WAYS[way]["hop"] and not hopped:
@@ -234,6 +260,8 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			player.source.press["jump_pressed"] = true
 		if landed < 0.0 and along < WAYS[way]["from"] and along > WAYS[way]["to"]:
 			player.source.hold = ahead.merged({"brake_held": true})
+		if keep and along <= Rig.CREST + 1.0:
+			watch.rolling = true
 		if along > Rig.CREST:
 			run["crest"] = now
 		run["top"] = maxf(run["top"], pit.hoist.height)
@@ -255,7 +283,36 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 		if along < -Rig.DECK_RADIUS:
 			run["past"] = now
 			break
+	if keep:
+		t.check("a rolling ball keeps moving from the crest through the cage and timber", watch.slowest >= 0.1 and watch.slowest < INF and run["cut"] <= 0.1,
+			"slowest %.2f m/s at %s, ram cut %.2f" % [watch.slowest, watch.where, run["cut"]])
+	watch.free()
 	return run
+
+
+# A retry between the prop breaking and the cage landing must not leave a second deck over the new shaft.
+func _retry_fall() -> void:
+	var old = pit.rig
+	var paint: BaseMaterial3D = old.props[0].material_override
+	t.check("falling timber fades at the lens", paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		and paint.distance_fade_min_distance >= 2.0 and paint.distance_fade_max_distance > paint.distance_fade_min_distance)
+	pit.on_chunk_lost(warden, 1)
+	for i in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if pit.hoist.hanging():
+			break
+	t.check("the timber breaks before retry", pit.hoist.hit_prop(24.0, HEFT))
+	await physics_frame
+	game.flow.retry_stage()
+	for i in 120:
+		await physics_frame
+		if i > 4 and game.ctx.terrain.is_ready(3) and is_instance_valid(game.flow.warden):
+			break
+	warden = game.flow.warden
+	pit = warden.mount_driver.pit
+	t.check("retry during the fall removes the old rig", not is_instance_valid(old))
+	t.eq("retry restores the whole fight", [warden.chunks_left(), pit.hoist.phase], [4, Hoist.Phase.SKIP])
+	game.run.set_max_hp(99999.0)
 
 
 # Slam, roll through, come round, slam the next one: until the props go and the gate opens.
@@ -279,13 +336,21 @@ func _whole_fight() -> void:
 	t.check("the iron stays and the deck is gone", is_instance_valid(rig) and rig.deck == null)
 	if not is_instance_valid(rig):
 		return
+	player.source.hold = {}
+	var rising := Rig.DRAFT_SPEED + 16.0
+	player.reset_to(rig.global_position + Vector3.DOWN * (Rig.DRAFT_DEPTH + 3.0), Vector3.UP * rising)
+	for i in 4:
+		await physics_frame
+	t.check("the shaft draft never brakes a faster ascent", player.body().linear_velocity.y > rising - 5.0, str(player.body().linear_velocity))
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
 	player.reset_to(rig.global_position + Vector3(2.0, 1.0, 0.0), Vector3.ZERO)
 	player.source.hold = {"move": Vector2(0, 1)}
 	var lowest := 0.0
 	var highest := -INF
 	for i in 400:
 		await physics_frame
-		var up: float = player.ball_position().y - rig.global_position.y
+		var up: float = player.shown_position().y - rig.global_position.y
 		lowest = minf(lowest, up)
 		if lowest < -3.0:
 			highest = maxf(highest, up)

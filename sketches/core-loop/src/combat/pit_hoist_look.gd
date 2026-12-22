@@ -2,6 +2,7 @@ extends RefCounted
 
 # Meshes and paint for the Pit hoist. Plain shapes: riveted iron for what moves, timber for what stands.
 
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 const SHEAVE_UP := 116.0
@@ -48,6 +49,13 @@ func _plain(key: String, colour: Color, metal: float) -> StandardMaterial3D:
 	mat.uv1_scale = Vector3.ONE / 3.0
 	_paint[key] = mat
 	return mat
+
+
+# The cage and flying props can cross the lens. Leave the running surfaces opaque.
+static func at_lens(paint: StandardMaterial3D) -> StandardMaterial3D:
+	var copy: StandardMaterial3D = paint.duplicate()
+	EnemyModelKit.fade_at_lens(copy)
+	return copy
 
 
 static func skin(faces: PackedVector3Array) -> ArrayMesh:
