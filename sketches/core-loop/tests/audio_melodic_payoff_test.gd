@@ -445,6 +445,10 @@ func _start_game() -> Node:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.player.set_frozen(true)
+	# Held at rest: a ball caught mid-fall counts as in flight, and nothing new comes up then.
+	game.player.set_physics_process(false)
+	game.player.state.grounded = true
+	game.player.state.velocity = Vector3.ZERO
 	var audio = game.presentation.audio
 	audio.bake_now()
 	audio.set_process(false)

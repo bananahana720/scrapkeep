@@ -836,6 +836,9 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 			_pop = 1.0 if still else (0.9 if grumbles else 0.96)
 			_tween.tween_property(self, "_pop", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			_tween.tween_property(self, "shown_exasperation", exasperation, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	# It is on screen now, so it takes the card now: a ball leaving the ground before the next frame
+	# must not count it as something new and drop it.
+	_holds_card()
 
 
 func _seat_caller(who: String, line: String, voice_s: float) -> String:
