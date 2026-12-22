@@ -819,12 +819,17 @@ func _empty_place(x: float) -> void:
 	_rod(0.035, Vector3(x - 0.2, TABLE_TOP + 0.58, TABLE_Z - 0.3), Vector3(x + 0.2, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare)
 	for end in [-0.2, 0.2]:
 		_rod(0.03, Vector3(x + end, TABLE_TOP + 0.48, TABLE_Z - 0.3), Vector3(x + end, TABLE_TOP + 0.58, TABLE_Z - 0.3), bare)
-	var leather := _textured("nb3_pilot_illustrated_fabric", Color(0.54, 0.31, 0.15), 0.8)
-	var at := Vector3(x + 0.76, TABLE_TOP + 0.07, TABLE_Z - 0.35)
-	_slab(Vector3(0.44, 0.11, 0.4), at, leather)
+	# The glove leans against the front of the tin, upright, where its five fingers read.
+	var leather := _textured("nb3_pilot_illustrated_fabric", Color(0.86, 0.62, 0.30), 0.8)
+	var cuff := _textured("nb3_pilot_illustrated_fabric", Color(0.14, 0.30, 0.34), 0.8)
+	var at := Vector3(x + 0.12, TABLE_TOP, TABLE_Z - 0.72)
+	_slab(Vector3(0.4, 0.16, 0.14), at + Vector3(0.0, 0.08, 0.0), cuff)
+	_slab(Vector3(0.36, 0.3, 0.1), at + Vector3(0.0, 0.31, 0.02), leather)
 	for k in 4:
-		_rod(0.052, at + Vector3(-0.16 + k * 0.108, 0.0, -0.2), at + Vector3(-0.18 + k * 0.118, 0.0, -0.48), leather)
-	_rod(0.062, at + Vector3(0.22, 0.0, 0.05), at + Vector3(0.42, 0.0, -0.18), leather)
+		var root := at + Vector3(-0.132 + k * 0.088, 0.44, 0.03)
+		var tip := root + Vector3((k - 1.5) * 0.025, 0.24 if k == 1 or k == 2 else 0.19, 0.04)
+		_rod(0.04, root, tip, leather)
+	_rod(0.052, at + Vector3(0.15, 0.24, 0.0), at + Vector3(0.34, 0.45, 0.0), leather)
 
 
 func _build_lantern_string(_freed: Array[String], _runner: String) -> void:
