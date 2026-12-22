@@ -341,16 +341,7 @@ func _build() -> void:
 	_shaft = Shaft.new(_materials["stone"].get_shader_parameter("tex_grain"))
 	add_child(_shaft)
 	_dress_weak_parts()
-	_reactor_light = _light_pool.get_node_or_null("ReactorBounce") as OmniLight3D
-	if _reactor_light == null:
-		_reactor_light = OmniLight3D.new()
-		_reactor_light.name = "ReactorBounce"
-		_light_pool.add_child(_reactor_light)
-	_reactor_light.reparent(self, false)
-	_reactor_light.light_color = Color("82b8d8")
-	_reactor_light.light_energy = LIGHTS.reactor.energy
-	_reactor_light.omni_range = LIGHTS.reactor.range
-	_reactor_light.shadow_enabled = false
+	_reactor_light = _sorter_light("ReactorBounce", Color("82b8d8"), LIGHTS.reactor.range, LIGHTS.reactor.energy)
 	_core_key = _light_pool.get_node_or_null("CoreKey") as SpotLight3D
 	if _core_key == null:
 		_core_key = SpotLight3D.new()
@@ -380,7 +371,7 @@ func _build() -> void:
 		WorldLook.environment(look, GraphicsPreset.PRESETS[GraphicsPreset.current].air), lights, "arena", look)
 
 
-func _sorter_light(id: String, tint: Color, reach: float, energy: float) -> void:
+func _sorter_light(id: String, tint: Color, reach: float, energy: float) -> OmniLight3D:
 	var lamp := _light_pool.get_node_or_null(id) as OmniLight3D
 	if lamp == null:
 		lamp = OmniLight3D.new()
@@ -393,6 +384,7 @@ func _sorter_light(id: String, tint: Color, reach: float, energy: float) -> void
 	if id == "Furnace":
 		lamp.omni_attenuation = 0.78
 		lamp.light_volumetric_fog_energy = 1.3
+	return lamp
 
 
 func _lighting_entry(light: Light3D) -> Dictionary:

@@ -30,12 +30,18 @@ var _hand := Node3D.new()
 func build(steel: StandardMaterial3D, stone: StandardMaterial3D) -> void:
 	_iron = steel.duplicate()
 	_joint = stone.duplicate()
-	_brass = Palette.solid(Color("ca692d"), 0.14)
+	_brass = steel.duplicate()
+	_brass.albedo_color = Color("ff9e50")
+	_brass.emission_enabled = true
+	_brass.emission = Color("da631b")
+	_brass.emission_energy_multiplier = 0.08
 	_brass.metallic = 0.62
 	_lamp = Palette.solid(Color("ff982e"), 2.2)
 	_lens = Palette.solid(Color("fff1a4"), 3.1)
 	for mat in [_iron, _joint, _brass, _lamp, _lens]:
 		Palette.fade_scenery(mat)
+		mat.distance_fade_min_distance = 6.0
+		mat.distance_fade_max_distance = 9.5
 	# Use just the castings, independent of the legacy shaft animations.
 	for file in ["boss_waking_base", "boss_waking_kit", "waking_hatch_frame", "waking_drill_crown"]:
 		var path: String = MODELS + file + ".glb"
@@ -201,9 +207,11 @@ func work(f: Floors, floor_y: float) -> void:
 			look = look.lerp(Vector3.BACK.rotated(Vector3.UP, f.broom - 1.2) * Floors.RING, wind)
 			press = wind
 	else:
-		_head.position = f.hump + Vector3.UP * (5.7 + 1.55 * f.bite_rise + sin(t * 1.4) * 0.3)
-		if f.back_left > 0.0:
-			_head.position += Vector3.UP * 4.0 * smoothstep(0, 0.65, f.back_left)
+		# Keep the bell inboard of the bit. Lift the jaws clear of the
+		# roll line when the ball passes directly beneath the housing.
+		var pivot := f.hump * 0.48
+		var lift := 1.0 - smoothstep(6.0, 14.0, pivot.distance_to(look))
+		_head.position = pivot + Vector3.UP * (6.8 + 4.8 * lift + 1.35 * f.bite_rise + sin(t * 1.4) * 0.3)
 	if k != 0:
 		var axis := look - _head.position
 		if Vector2(axis.x, axis.z).length_squared() > 0.25:
