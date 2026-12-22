@@ -5,6 +5,7 @@ extends RefCounted
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
+const T := preload("res://tests/support/t.gd")
 
 # These may differ by what passes between two reads, or by design.
 const MOVING := ["entry_position", "entry_velocity", "camera_yaw", "run_time", "hp"]
@@ -63,9 +64,31 @@ func ticks(n: int) -> void:
 # Closes the game without a word, as a crash does, and continues in a new one.
 func again() -> bool:
 	close()
+	_plant()
 	boot()
 	await frames(2)
 	return game.flow.resume_run()
+
+
+# Faults a test must notice, asked for on the command line: the file is lost, or a part of it is.
+func _plant() -> void:
+	if T.plant_active("--plant-lost-file"):
+		DirAccess.remove_absolute(path + ".park")
+	for part in ["taken", "kept"]:
+		if T.plant_active("--plant-lost-%s" % part):
+			change_progress(func(doc): doc.given[part] = {})
+
+
+func change_progress(change: Callable) -> void:
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path + ".park"))
+	change.call(doc)
+	put_file(path + ".park", JSON.stringify(doc, "", true, true).to_utf8_buffer())
+
+
+func put_file(at: String, bytes: PackedByteArray) -> void:
+	var file := FileAccess.open(at, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
 
 
 func close() -> void:
@@ -80,6 +103,8 @@ func held() -> Dictionary:
 		doc.run.erase(key)
 	doc.run.run_tallies.erase("time")
 	doc.park.erase("stage_time")
+	var rack = game.build.active_rack()
+	doc.run["held_tool"] = rack.now().id if rack != null else ""
 	return doc
 
 

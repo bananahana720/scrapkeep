@@ -29,6 +29,7 @@ enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, V
 
 const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap"]
 const VICTORY_SECONDS := 2.5
+const HELD_TOOL := "active"
 const BOSS_WON_KEY := "boss_won"
 const LAUNCH_FLIGHT := 0.6
 const ENTRY_LIFT := 14.0
@@ -647,8 +648,7 @@ func resume_run() -> bool:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
 		ctx.build.sync_relics()
-	if _active_rack() != null:
-		_active_rack().take_up(doc.get("active"))
+	_take_up_tool()
 	_apply_tree_picks()
 	var p: Array = doc["entry_velocity"]
 	if ctx.run.cleared:
@@ -729,6 +729,7 @@ func _take_up(held: Dictionary) -> void:
 		ctx.progress.reconcile_settled()
 	if ctx.build != null and ctx.build.has_method("sync_relics"):
 		ctx.build.sync_relics()
+	_take_up_tool()
 	_apply_tree_picks()
 	if ctx.build != null:
 		ctx.build.recompute(true)
@@ -754,7 +755,14 @@ func _add_run_marks(doc: Dictionary) -> void:
 	if ctx.lamps.kept() < ctx.lamps.FULL:
 		doc["lamps"] = ctx.lamps.kept()
 	if _active_rack() != null:
-		doc["active"] = _active_rack().now()
+		doc[HELD_TOOL] = _active_rack().now()
+
+
+# The rack holds it from here on; the run's own page must not go on saying what was held once.
+func _take_up_tool() -> void:
+	if _active_rack() != null:
+		_active_rack().take_up(ctx.run.extra.get(HELD_TOOL))
+	ctx.run.extra.erase(HELD_TOOL)
 
 
 func _active_rack():

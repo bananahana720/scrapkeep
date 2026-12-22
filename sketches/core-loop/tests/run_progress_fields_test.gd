@@ -20,7 +20,7 @@ const NOT_KEPT := {
 	"wear_on": "a rule set when the run is set up",
 	"mitigation": "worked out from the parts",
 	"brace_hook": "wiring", "deflect_hook": "wiring", "ward_hook": "wiring", "death_save_hook": "wiring", "defend_hook": "wiring",
-	"ride_hook": "wiring", "ride_out_hook": "wiring", "fight_scale_hook": "wiring", "fight_at_hook": "wiring", "taken_hook": "wiring",
+	"ride_hook": "wiring", "ride_out_hook": "wiring", "fight_scale_hook": "wiring", "fight_at_hook": "wiring", "taken_hook": "wiring", "won_hook": "wiring",
 	"_parts_ref": "wiring", "_id_rng": "names new runs, never this one",
 	"consumable_grace_left": "seconds of cover, over long before the game is back",
 	"escape_window_left": "seconds of an escape, over with the danger it was for",

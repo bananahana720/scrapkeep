@@ -11,7 +11,6 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const REFUSE_NONE := "empty"
 const REFUSE_COOLING := "cooling"
 const REFUSE_JAMMED := "jammed"
-const GIVEN := "active"
 const PICKUP := 2.5
 const REARM := 4.0
 
@@ -48,8 +47,6 @@ func setup(context, owner_combat) -> void:
 		_clear_dropped()
 		_attempt(retry))
 	ctx.events.player_died.connect(_clear_flight)
-	if ctx.get("given") != null:
-		ctx.given.keep(GIVEN, now)
 
 
 func enabled() -> bool:
@@ -119,8 +116,6 @@ func now() -> Dictionary:
 
 func _attempt(retry: bool) -> void:
 	if not retry:
-		if ctx.get("given") != null:
-			take_up(ctx.given.kept(GIVEN))
 		_saved = now()
 		return
 	if _saved.is_empty():

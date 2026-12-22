@@ -25,7 +25,7 @@ func _run() -> void:
 	var game = _c.game
 	game.run.add_cogs(1756)
 	game.run.add_part("boost_coil", "test")
-	var entrance: Vector3 = game.player.ball_position()
+	var entrance: Vector3 = game.run.snapshot_value("entry_position")
 
 	# Cards open: the pilot's first pair and the start pick.
 	if not game.player.tree.pending():
@@ -77,22 +77,21 @@ func _run() -> void:
 	var kept: PackedByteArray = FileAccess.get_file_as_bytes(_c.path + ".park")
 	_t.check("the progress has a file of its own", not kept.is_empty())
 	_c.close()
-	var broken := FileAccess.open(_c.path + ".park", FileAccess.WRITE)
-	broken.store_buffer(kept.slice(0, kept.size() / 2))
-	broken.close()
+	_c.put_file(_c.path + ".park", kept.slice(0, kept.size() / 2))
 	_c.boot()
 	await _c.frames(2)
 	game = _c.game
 	_t.check("a damaged file does not refuse the run", game.flow.resume_run() and game.run.cogs == 0, "%d cogs" % game.run.cogs)
 
 	# Death ends it, whatever lies on the disk.
+	var alive: PackedByteArray = FileAccess.get_file_as_bytes(_c.path)
 	game.run.damage(99999.0, "test")
 	await _c.frames(2)
 	_t.check("the end takes the progress away", not FileAccess.file_exists(_c.path + ".park"))
 	_c.close()
-	var back := FileAccess.open(_c.path + ".park", FileAccess.WRITE)
-	back.store_buffer(kept)
-	back.close()
+	_c.put_file(_c.path + ".park", kept)
+	if T.plant_active("--plant-lost-end"):
+		_c.put_file(_c.path, alive)
 	_c.boot()
 	await _c.frames(2)
 	_t.check("a dead run is not continued", not _c.game.flow.continue_ready and not _c.game.flow.resume_run())

@@ -49,5 +49,27 @@ func _run() -> void:
 		game = _c.game
 		_t.eq("the run with its card is as it was", _c.difference(before, _c.held()), "")
 		_t.check("no second card", _cards(game).is_empty() and game.flow.state_name() == "launch", "%s %s" % [_cards(game), game.flow.state_name()])
+	await _over_the_launch()
 	_c.close()
 	quit(_t.verdict())
+
+
+# The ball is in the air to the next park: everything comes along, the held tool and its charges too.
+func _over_the_launch() -> void:
+	var game = _c.game
+	var rack = game.build.active_rack()
+	if rack == null:
+		_t.check("a held tool can be tried", false)
+		return
+	rack.rack("lift_pulse")
+	rack.progress = 0.25
+	rack.charges = maxi(0, rack.charges - 1)
+	var tool: Dictionary = rack.now()
+	var cogs: int = game.run.cogs
+	game.flow.save_cleared(Vector3(0.0, 4.0, 20.0))
+	_t.check("Continue on the way to the next park", await _c.again())
+	game = _c.game
+	_t.eq("the next park begins", game.run.stage, 2)
+	_t.eq("its cogs came along", game.run.cogs, cogs)
+	_t.eq("the held tool came along", game.build.active_rack().now(), tool)
+	_t.eq("the next park has given nothing", game.ctx.given.ids(), [])
