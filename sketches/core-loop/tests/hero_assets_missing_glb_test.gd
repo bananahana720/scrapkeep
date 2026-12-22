@@ -8,6 +8,7 @@ const MISSING := "res://assets/models/c1_missing_shell.glb"
 const MISSING_PILOT := "res://assets/models/c1_missing_pilot.glb"
 const MISSING_PREVIEW := "res://assets/models/c1_missing_preview.glb"
 const MISSING_PREVIEW_PILOT := "res://assets/models/c1_missing_preview_pilot.glb"
+const STAGED_FRAMES := 100
 
 # Rule: an unavailable GLB warns once per path on the loader, returns null without
 # script errors, and leaves the primitive player, pilot and live preview visible.
@@ -44,21 +45,21 @@ class MissingAssets:
 class MissingPreview:
 	extends ClassPreview
 
-	func _build_shell() -> void:
+	func _build_shell(seat := true) -> void:
 		_painter = MissingAssets.new()
 		_painter.replace_path = HeroAssets.SHELLS[def.id]
 		_painter.missing_path = MISSING_PREVIEW
-		super._build_shell()
+		super._build_shell(seat)
 
 
 class MissingPilotPreview:
 	extends ClassPreview
 
-	func _build_shell() -> void:
+	func _build_shell(seat := true) -> void:
 		_painter = MissingAssets.new()
 		_painter.replace_path = HeroAssets.PILOTS[def.id]
 		_painter.missing_path = MISSING_PREVIEW_PILOT
-		super._build_shell()
+		super._build_shell(seat)
 
 
 class StubPlayer:
@@ -176,6 +177,22 @@ func _check_missing_preview() -> void:
 	preview.free()
 
 
+# The roster builds a picked pilot over several frames, and that route falls back the same way.
+func _check_missing_staged_preview() -> void:
+	var warned := _log.warnings_for(MISSING_PREVIEW)
+	var preview := MissingPreview.new(ClassDef.all()[2], Vector2(380.0, 260.0), false, true)
+	root.add_child(preview)
+	for i in STAGED_FRAMES:
+		if preview.prepared():
+			break
+		preview.prepare_next()
+	var core := preview.ball.get_node_or_null("Core") as MeshInstance3D if preview.ball != null else null
+	_report("staged preview fallback", preview.prepared() and core != null and core.layers != 0
+			and preview.ball.has_node("Pod") and _log.warnings_for(MISSING_PREVIEW) == warned + 1,
+		"a preview built over frames retains the same visible sphere and Pod, with one warning")
+	preview.free()
+
+
 func _check_missing_preview_pilot() -> void:
 	var preview := MissingPilotPreview.new(_class_by_id("demolitions_caster"))
 	root.add_child(preview)
@@ -210,6 +227,7 @@ func _physics_process(_delta: float) -> bool:
 	_check_missing_shell()
 	_check_missing_pilot()
 	_check_missing_preview()
+	_check_missing_staged_preview()
 	_check_missing_preview_pilot()
 	_game.free()
 	_report("no script errors", _log.script_errors.is_empty(), "%d captured script errors" % _log.script_errors.size())
