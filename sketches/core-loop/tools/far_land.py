@@ -689,12 +689,10 @@ def outward(rim, n, half):
     return out.astype(np.float32), d.astype(np.float32)
 
 
-def make_collar(world, near, near_mark, park, n=1401):
-    """The strip from the park's rim to the shared land."""
-    spec = world.parks[park]
+def make_collar(world, near, near_mark, spec, full, n=1401):
+    """The strip from a park's rim to the shared land. `full` is the park's own ground, one sample a metre."""
     turn, drop = spec.get("turn", 0), spec.get("y", 0.0)
     land = np.rot90(near, -turn).copy() + drop
-    full = park_heights(park)
     c = np.linspace(-JOIN, JOIN, n)
     gz, gx = np.meshgrid((c + NEAR) / (2 * NEAR) * (near.shape[0] - 1), (c + NEAR) / (2 * NEAR) * (near.shape[0] - 1), indexing="ij")
     beyond = ndimage.map_coordinates(land, [gz, gx], order=1).astype(np.float32)
@@ -722,7 +720,7 @@ def make_collar(world, near, near_mark, park, n=1401):
         cut = ledges(cut, world.beds.lean if world.beds.lean is not None else bend, x, z, dx, 61)
         h = h + (cut - h) * smooth(2, 60, d) * ~fixed
     h += drop
-    if getattr(world, "lake", None) is not None:
+    if getattr(world, "lake", None) is not None and spec.get("dam", True):
         # The dam leans on a ridge at both ends, or the lake would run around it.
         east, south = (np.rot90(a, -turn) for a in np.meshgrid(c, c))
         ridge = smooth(PARK + 10, PARK + 130, np.abs(east)) * smooth(380, 640, south) * smooth(1180, 940, south)
@@ -912,17 +910,22 @@ def dress(world, wide, near, wide_mark, near_mark, quick=False):
     for name, h, mark, half in (("wide", wide, wide_mark, WIDE), ("near", near, near_mark, NEAR)):
         write_layers(OUT / f"{world.name}_{name}.webp", shape_of(h, half) + [shore_of(h, half, lake), mark], 1024 if quick else 2048)
     for park, spec in world.parks.items():
-        collar, land, mark = make_collar(world, near, near_mark, park)
-        ring = net(collar, JOIN, PARK, 8, 24 if not quick else 40, int(17500 * scale), 0, 1e-4)
-        write_glb(OUT / f"{park}_collar.glb", {"Collar": ring, **({"Works": iron(spec, collar)} if "headframe" in spec else {})})
-        sun = sun_of(spec["sun"])
-        turn, up = spec.get("turn", 0), spec.get("y", 0.0)
-        around = np.rot90(wide, -turn).copy()
-        shore = shore_of(np.rot90(collar, turn) - up, JOIN, lake)
-        if lake is not None:  # the sun falls on the water, not on the drowned floor
-            around, land = np.maximum(around, lake), np.maximum(land, lake + up)
-        write_layers(OUT / f"{park}.webp", [clearance(around, WIDE, sun), clearance(land, NEAR, sun)]
-                     + shape_of(collar, JOIN) + [np.rot90(shore, -turn), clearance(collar, JOIN, sun), mark], 1024)
+        dress_park(world, park, spec, wide, near, near_mark, park_heights(park), quick)
+
+
+def dress_park(world, park, spec, wide, near, near_mark, full, quick=False):
+    lake, scale = getattr(world, "lake", None), (0.5 if quick else 1.0) * getattr(world, "share", 1.0)
+    collar, land, mark = make_collar(world, near, near_mark, spec, full)
+    ring = net(collar, JOIN, PARK, 8, 24 if not quick else 40, int(17500 * scale), 0, 1e-4)
+    write_glb(OUT / f"{park}_collar.glb", {"Collar": ring, **({"Works": iron(spec, collar)} if "headframe" in spec else {})})
+    sun = sun_of(spec["sun"])
+    turn, up = spec.get("turn", 0), spec.get("y", 0.0)
+    around = np.rot90(wide, -turn).copy()
+    shore = shore_of(np.rot90(collar, turn) - up, JOIN, lake)
+    if lake is not None:  # the sun falls on the water, not on the drowned floor
+        around, land = np.maximum(around, lake), np.maximum(land, lake + up)
+    write_layers(OUT / f"{park}.webp", [clearance(around, WIDE, sun), clearance(land, NEAR, sun)]
+                 + shape_of(collar, JOIN) + [np.rot90(shore, -turn), clearance(collar, JOIN, sun), mark], 1024)
 
 
 WORLDS = {"plateau": Plateau, "mine": Mine, "high": High}
