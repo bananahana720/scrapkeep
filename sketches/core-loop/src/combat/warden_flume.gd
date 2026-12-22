@@ -59,6 +59,8 @@ func install(w) -> void:
 		if child is CollisionShape3D:
 			child.disabled = true
 	w.fit_camera_shell()
+	if w.fleet != null and is_instance_valid(w.fleet.ctx.camera):
+		w.fleet.ctx.camera.frame_above_ball(w)
 
 
 func bind_pump(view) -> void:

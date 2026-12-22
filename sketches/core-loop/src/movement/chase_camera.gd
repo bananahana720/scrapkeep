@@ -131,6 +131,7 @@ var _sight_fov := FOV_REST
 var _surge_fov := 0.0
 var _locked := false
 var _boss_reach := false
+var _framing_subject: Node3D
 var _pitch_bias: float:
 	get: return arm.bias if arm != null else 0.0
 var _sight: Node3D
@@ -354,6 +355,24 @@ func set_lock(point) -> void:
 
 func set_boss_reach(on: bool) -> void:
 	_boss_reach = on
+
+
+# A tall machine with its target at ground level needs room above the
+# shell. This shifts only the picture pivot, never the shot or drive axes.
+func frame_above_ball(subject: Node3D) -> void:
+	_framing_subject = subject
+
+
+func _subject_offset(ball: Vector3, right: Vector3) -> Vector3:
+	if not is_instance_valid(_framing_subject):
+		return Vector3.ZERO
+	var offset := _framing_subject.global_position - ball
+	var flat := Vector2(offset.x, offset.z).length()
+	var share := (1.0 - smoothstep(44.0, 65.0, flat)) * (1.0 - shoulder_blend)
+	# Clear the near side of a drop before the rider lands in the bowl.
+	var side := clampf(offset.dot(right) / 8.0, -1.0, 1.0)
+	var high := smoothstep(3.0, 12.0, -offset.y)
+	return (Vector3.UP * 2.2 + right * (side * high * 2.6)) * share
 
 
 func set_contact_subject(subject: Node3D) -> void:
@@ -592,6 +611,7 @@ func _process(delta: float) -> void:
 		_exit_side = 0.0
 	_look_ahead = _look_ahead.lerp(lead_target, maxf(1.0 - exp(-lead_rate * delta), shoulder_blend))
 	var anchor: Vector3 = ball + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend
+	anchor += _subject_offset(ball, right)
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-4.0 * delta)
 	var speed_arm := lerpf(REST_ARM, 10.5, fraction)
