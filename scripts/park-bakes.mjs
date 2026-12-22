@@ -36,6 +36,7 @@ const STAGES = [
 const PLACE_TESTS = [
   "park_schema_test",
   "park_sites_reachable_test",
+  "park_ground_traps_test",
   "park_risk_sites_test",
   "ring_spots_test",
 ];
