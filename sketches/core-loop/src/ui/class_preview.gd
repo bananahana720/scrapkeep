@@ -32,6 +32,8 @@ const NEAR_OFFSET := Vector3(0.46, 0.39, 1.83)
 const SHELL_PORTRAITS := {"remembered_cannon": Vector3(-1.65, 0.76, 3.45)}
 const NEAR_LOOK := Vector3(0.0, 0.19, 0.0)
 const NEAR_FOV := 33.0
+# A card showing less width over height than this steps the close view back, so the pilot's face and paws stay in it.
+const NEAR_SHAPE := 0.95
 const FOLLOW_OFFSET := Vector3(-0.4, 0.95, 7.3)
 const FOLLOW_LOOK := Vector3(0.0, 0.25, 0.0)
 # How far ahead of the ball each move lands, so the camera holds both.
@@ -94,6 +96,8 @@ var _time := 0.0
 var _painter
 var _animator: AnimationPlayer
 var _hold_at := 0.0
+# How much of the picture's width the card is showing.
+var _window_w := 0.0
 var _focused := false
 var _watch := 0.0
 var last_focus_clip := ""
@@ -183,6 +187,11 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _painter != null:
 		_painter.free()
+
+
+# The card may show only the middle of the picture. The close view steps back until the whole ball is in it.
+func set_window(width: float) -> void:
+	_window_w = width
 
 
 func set_locked(value: bool) -> void:
@@ -623,7 +632,9 @@ func _frame(k: float) -> void:
 	var ahead := Vector3(_follow.x + float(LEAD.get(def.id, 0.0)), 1.0 + (_follow.y - 1.0) * float(CLIMB.get(def.id, FOLLOW_CLIMB)), _follow.z)
 	# A card wider than it is tall holds the move from closer in, so the pilot reads larger.
 	var reach := clampf(float(_viewport.size.y) / maxf(1.0, _viewport.size.x), 0.8, 1.0)
-	var at := (ball.position + near).lerp(ahead + FOLLOW_OFFSET * reach, k)
+	var shown := _window_w if _window_w > 0.0 else float(_viewport.size.x)
+	var back := 1.0 if shown >= _viewport.size.x else clampf(NEAR_SHAPE * _viewport.size.y / maxf(1.0, shown), 1.0, 1.45)
+	var at := (ball.position + near * back).lerp(ahead + FOLLOW_OFFSET * reach, k)
 	_camera.fov = lerpf(NEAR_FOV, FOLLOW_FOV, k)
 	_camera.transform = Transform3D(Basis.looking_at((ball.position + NEAR_LOOK).lerp(ahead + FOLLOW_LOOK, k) - at), at)
 	if look_weight > 0.001:
@@ -856,7 +867,7 @@ func _cannon(t: float) -> void:
 	else:
 		ball.position = landing.lerp(start, _span(t, 0.96, 1.0))
 	for i in 2:
-		_knock("foe%d" % i, Vector3(-0.6 + 1.3 * i, 0.6, 0.4), t, 0.23 + 0.03 * i, Vector3(3.0, 2.2, 1.6 if i == 0 else -1.6))
+		_knock("foe%d" % i, Vector3(-1.2 + 1.1 * i, 0.6, 0.4), t, 0.23 + 0.03 * i, Vector3(3.0, 2.2, 1.6 if i == 0 else -1.6))
 	if t > 0.05 and t < 0.5:
 		var length := 7.0 * _span(t, 0.05, 0.2)
 		_show("lane", start + Vector3(length * 0.5, -0.95, 0.0), Vector3(maxf(length, 0.01), 1.0, 1.0), 0.6)
