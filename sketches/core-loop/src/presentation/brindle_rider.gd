@@ -16,6 +16,7 @@ const SEAT := Vector3(0, 0.44, 0.24)
 
 var _paint := Palette.solid(Color.WHITE, 0.0, false)
 var _driver
+var _landing := 0.0
 var _head: Node3D
 var _eyes: Node3D
 var _arms: Array[Node3D] = []
@@ -197,6 +198,13 @@ func signal_order(remaining: float, side: float) -> void:
 		_arms[i].rotation = Vector3(1.25 + wave * 0.87, 0.0, hand * (0.18 + wave * 1.03))
 
 
+func absorb_landing(fraction: float) -> void:
+	if MotionPrefs.reduced_motion:
+		return
+	_landing = fraction
+	position = Vector3(-2.75, 3.78, 1.2).lerp(Vector3(-2.75, 1.8, -3.6), fraction)
+
+
 func _process(_delta: float) -> void:
 	if not is_instance_valid(_driver) or get_parent().get("role") != "scooter":
 		set_process(false)
@@ -204,5 +212,6 @@ func _process(_delta: float) -> void:
 	var driver: Vector3 = _driver.shown_position()
 	var face := (driver - global_position).slide(Vector3.UP)
 	if face.length_squared() > 0.05:
-		global_basis = Basis.looking_at(face).scaled(Vector3.ONE * 2.31)
+		var pitch := Basis(get_parent_node_3d().global_basis.x, -0.82 * _landing)
+		global_basis = pitch * Basis.looking_at(face).scaled(Vector3.ONE * 2.31)
 	signal_order(1.0, -1.0)

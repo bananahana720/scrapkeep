@@ -2,6 +2,7 @@ extends Node3D
 
 signal struck(part: String, broken: bool)
 
+const Rider := preload("res://src/presentation/brindle_rider.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const View := preload("res://src/boss/brindle_view.gd")
@@ -29,6 +30,8 @@ var _jibs: Array[MeshInstance3D] = []
 var _mist := 0.0
 var _jet := 0
 var _cases: Array[Node3D] = []
+var _stool: MeshInstance3D
+var _spar: MeshInstance3D
 
 
 func build(arena, ship, ctx, burst: Callable) -> void:
@@ -224,6 +227,7 @@ func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
 	stool.position = Vector3(-2.75, 3.03, 1.2)
 	stool.material_override = Palette.solid(Palette.BRASS)
 	scooter.add_child(stool)
+	_stool = stool
 	var brace := MeshInstance3D.new()
 	var spar := BoxMesh.new()
 	spar.size = Vector3(0.86, 3.75, 0.89)
@@ -232,6 +236,7 @@ func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
 	brace.rotation.z = 0.68
 	brace.material_override = Palette.solid(Palette.CHARCOAL)
 	scooter.add_child(brace)
+	_spar = brace
 	# Keep the pennant above the shell but below the rider's face.
 	var mast := MeshInstance3D.new()
 	var pole := CylinderMesh.new()
@@ -267,6 +272,23 @@ func fit_scooter(scooter: Node3D, craft) -> AnimationPlayer:
 		scooter.add_child(cache)
 		_cases.append(cache)
 	return anim
+
+
+# The rider pitches forward on a sprung arm when the wheels land.
+# Keep the deck and the collision body on their committed path.
+func settle_seat(scooter: Node3D, elapsed: float) -> void:
+	if elapsed > 2.5:
+		return
+	var rider := scooter.get_node_or_null("Admiral") as Rider
+	if rider == null:
+		return
+	var travel := smoothstep(0.0, 0.22, elapsed) * (1.0 - smoothstep(1.15, 2.4, elapsed))
+	rider.absorb_landing(travel)
+	_stool.position = rider.position - Vector3.UP * 0.75
+	var foot := Vector3(-0.38, 0.14, 1.2)
+	var arm := _stool.position - foot
+	_spar.position = foot + arm * 0.5
+	_spar.basis = Basis(Quaternion(Vector3.UP, arm.normalized())).scaled_local(Vector3(1, arm.length() / 3.75, 1))
 
 
 func shed_case(at: Vector3) -> bool:
