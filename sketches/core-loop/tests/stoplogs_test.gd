@@ -9,7 +9,8 @@ extends SceneTree
 # (f) the Dam's wall closes the canal from bank to bank, leaves 14 m between the middle piers, and its pond has a floor;
 # (h) one ram through one bay takes the whole wall and the machine in front of it, once, at 60, 90 and 120 Hz, and the ball
 #     is never touched by timber;
-# (g) loose scrap in the water drifts along the ground, and scrap beside it stays;
+# (g) loose scrap in the water drifts along the ground, and scrap beside it stays. A hidden cache stays by its lamp, and the
+#     lamp goes when a retry takes the cache back;
 # (i) a flood with a carry catches a ball ahead of it on its stretch, brings it to the speed, throws it up at the lip, and never
 #     brakes it, whatever its pace and side, at 60, 90 and 120 Hz. A ball beside the water rolls on untouched;
 # (j) the second blow of the beat lifts the wall and says so once. For its free second a slow ball breaks the wall, before and
@@ -24,6 +25,7 @@ const GraphTool := preload("res://tools/park_graph.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
+const Panels := preload("res://src/build/panels.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 
 const DAM := "res://src/world/park/park_dam.json"
@@ -218,6 +220,13 @@ func _scrap() -> void:
 	field.drop(Vector3(50, 0.6, 0), 1, rng)
 	var stream := func(at: Vector3) -> Vector3: return Vector3(0, 0, 10) if absf(at.x) < 20.0 else Vector3.ZERO
 	t.eq("(g) one of two moves", field.carry(stream, func(_x, z): return z * 0.1, 0.1), 1)
+	field.drop_panel(Vector3(5, 0, 0), Panels.ROWS.keys()[0], false, true)
+	var cache: Dictionary = field.caches()[0]
+	var stood: Vector3 = cache.at
+	field.carry(stream, func(_x, z): return z * 0.1, 0.5)
+	t.eq("(g) the cache stays by its lamp", field.caches()[0].at, stood)
+	field.clear_caches()
+	t.check("(g) the lamp goes with the cache on a retry", cache.lamp.is_queued_for_deletion() and field.cache_count() == 0)
 	field.queue_free()
 
 
