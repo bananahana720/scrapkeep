@@ -818,7 +818,8 @@ func _build_camp_ground(_freed: Array[String], _runner: String) -> void:
 
 # The dam down the yard, standing on its ground this side of the near ridge.
 func _build_evening_dam(_freed: Array[String], _runner: String) -> void:
-	var dam := _piece("park/landmark_dam", Vector3(-26.0, 0.0, 68.0), 3.14159, 0.125)
+	# Set low behind the stall, so its painted claim stays under the roof: no words stand in this picture.
+	var dam := _piece("park/landmark_dam", Vector3(-26.0, -5.0, 68.0), 3.14159, 0.125)
 	if dam == null:
 		return
 	for view: MeshInstance3D in dam.find_children("*", "MeshInstance3D", true, false):

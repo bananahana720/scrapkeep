@@ -135,6 +135,20 @@ func entry_point() -> Vector3:
 
 
 # Where the way out of the bowl is, and whether it has opened yet.
+# The run's numbers stand on the crater: its captions and fade go, and the parts it hid come back.
+func stand_behind() -> void:
+	if _layer != null:
+		_layer.visible = false
+	for part in ["hud", "beacon"]:
+		var node = ctx.root.get(part) if ctx.root != null else null
+		if node != null:
+			node.visible = true
+
+
+func covers_screen() -> bool:
+	return _layer != null and _layer.visible
+
+
 func home_point() -> Vector3:
 	return centre() + crater.home_point()
 
