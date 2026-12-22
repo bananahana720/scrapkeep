@@ -7,9 +7,8 @@ A. Box pieces (registry origin "centre", never scaled). The -col mesh is exactly
    row's size [L, H, W] (8 corners, 12 triangles), so the collider is identical to the grey box. The drawn mesh hugs the box:
    nothing stands more than 0.15 m proud of a face, nothing is recessed more than 0.3 m, the top face at y = H is flat and
    flush (roofs and caps are colour tiles, never a parapet) and the detail shells stay within 0.15 m too.
-     flume_bent_50 / flume_bent_32   plank-sheathed timber bent tower: corner posts, iron strap bands, timber cap, a white
-                                     bent number board (blank, tick stripes) and a cream / iron-oxide speed-tick band on
-                                     both long faces.
+     flume_bent_50 / flume_bent_32   poured concrete pier: plinth, long faces sunk between corner pilasters, corbelled
+                                     cap, a stencilled tally and an iron maintenance ladder up one end.
      survey_mast_40                  board-formed concrete footing (4 m), plank mast in 2 m red / cream survey-rod bands,
                                      a copper survey plate and a string pulley block at the top.
      surge_pylon_28 / surge_pylon_48 board-formed concrete pylon, steel crossarm, glass-green insulators, copper stubs.
@@ -89,6 +88,10 @@ STEEL = "464542"
 BOARD = "efe5ce"
 GLASS = "649e84"
 OCHRE_CURB = "d89438"
+# Unsaturated tones pour as concrete (poured_concrete.gdshader); their lightness sets the pour's.
+PILASTER = "ada99f"
+PIER_CAP = "b2afa5"
+STENCIL = "3c3a36"
 HOP = 0.15
 RECESS = 0.3
 RAIL_PROUD = 0.02
@@ -245,67 +248,48 @@ def streaks(s, W, L, k0, faces, y_lo, y_hi, count, color=VARNISH):
         fslab(s, W, L, face, u, u + 0.12 + 0.06 * (j % 3), v0, v0 + 1.5 + (j % 4) * 0.7, 0.0, 0.012, color)
 
 
-def bent_straps(H):
-    out, y = [], 4.0
-    while y < H - 1.5:
-        if abs(y - H / 2) > 2.4 and not (H - 6.4 < y < H - 2.8):
-            out.append(y)
-        y += 10.0
-    return out
+def prism(s, xz, y0, y1, color):
+    """An upright convex prism on the ground outline xz."""
+    hull(s, [(x, y0, z) for x, z in xz], [(x, y1, z) for x, z in xz], color)
+
+
+def chamfered(hx, hz, c=0.3):
+    return [(-hx + c, -hz), (hx - c, -hz), (hx, -hz + c), (hx, hz - c), (hx - c, hz), (-hx + c, hz), (-hx, hz - c), (-hx, -hz + c)]
 
 
 def bent_body(s, H):
+    """A poured pier inside the 4 x 12 m box: plinth, long faces sunk between corner pilasters, corbelled cap."""
     W, L = 4.0, 12.0
-    hx, hz = W / 2, L / 2
-    block(s, -hx + 0.1, hx - 0.1, 0.9, H - 0.4, -hz + 0.1, hz - 0.1, TIMBER_DK)
-    planks(s, W, L, 0.9, H - 0.4, 0.4, TIMBER, TIMBER_DK)
-    block(s, -hx - 0.12, hx + 0.12, 0.0, 1.0, -hz - 0.12, hz + 0.12, FOOTING)
+    prism(s, chamfered(2.12, 6.12), 0.0, 1.2, FORM)
+    prism(s, chamfered(1.75, 6.0), 1.2, H - 1.7, CONCRETE)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            xa, xb = sorted((sx * (hx - 0.4), sx * (hx + 0.07)))
-            za, zb = sorted((sz * (hz - 0.4), sz * (hz + 0.07)))
-            block(s, xa, xb, 1.0, H - 0.4, za, zb, tone(TIMBER_DK, TIMBER, sx + 2 * sz, 0.4))
-    block(s, -hx - 0.1, hx + 0.1, H - 0.4, H, -hz - 0.1, hz + 0.1, TIMBER_DK)
-    for k, y in enumerate(bent_straps(H)):
-        ring_band(s, W, L, y - 0.25, y + 0.25, tone(STEEL, DARK, k), 0.10)
-    ys = [1.5] + [y for y in range(10, int(H - 3), 10)] + [H - 3.0]
+            corner = [(1.45, 4.35), (1.75, 4.35), (2.0, 4.6), (2.0, 5.7), (1.7, 6.0), (1.45, 6.0)]
+            prism(s, [(sx * x, sz * z) for x, z in corner], 1.2, H - 1.7, PILASTER)
+    for y0, y1 in ((1.2, 3.0), (H - 4.0, H - 1.7)):
+        prism(s, chamfered(2.0, 6.0), y0, y1, PILASTER)
+    loft(s, [[(x, y, z) for x, z in chamfered(hx, hz)] for y, hx, hz in ((H - 1.7, 2.0, 6.0), (H - 1.2, 2.15, 6.15))], PIER_CAP)
+    prism(s, chamfered(2.15, 6.15), H - 1.2, H, PIER_CAP)
     for face in ("px", "nx"):
-        for k in range(len(ys) - 1):
-            a, b = (-5.2, ys[k]), (5.2, ys[k + 1])
-            if k % 2:
-                a, b = (5.2, ys[k]), (-5.2, ys[k + 1])
-            strut(s, fpt(W, L, face, a[0], a[1]), fpt(W, L, face, b[0], b[1]), 0.16, tone(TIMBER_DK, TIMBER, k, 0.5))
-    mid = H / 2
-    for face in ("px", "nx"):
-        fslab(s, W, L, face, -5.9, 5.9, mid - 1.5, mid + 1.5, 0.0, 0.03, CREAM)
-        for i in range(12):
-            fslab(s, W, L, face, -5.9 + i * 1.0, -5.4 + i * 1.0, mid - 1.5, mid + 1.5, 0.0, 0.045, OXIDE)
-        fslab(s, W, L, face, -2.4, 2.4, H - 6.0, H - 3.2, 0.0, 0.06, BOARD)
-        for i in range(7):
-            fslab(s, W, L, face, -2.1 + i * 0.7 - 0.07, -2.1 + i * 0.7 + 0.07, H - 5.6, H - 3.6, 0.06, 0.085, DARK)
+        for i in range(4):
+            fslab(s, W, L, face, -0.8 + i * 0.45, -0.66 + i * 0.45, H - 3.5, H - 2.3, 0.0, 0.012, STENCIL)
+        frect(s, W, L, face, -0.06, H - 2.9, 2.1, 0.12, 0.45, 0.0, 0.016, STENCIL)
 
 
 def bent_d1(s, H):
+    """The maintenance ladder up one end."""
     W, L = 4.0, 12.0
-    for k, y in enumerate(bent_straps(H)):
-        for face in FACES:
-            for u in ([-5.0, -3.0, -1.0, 1.0, 3.0, 5.0] if is_long(face) else [-1.2, 1.2]):
-                fstud(s, W, L, face, u, y, 0.07, 0.04, tone(STEEL, DARK, k + int(u * 3)), d=0.10, sides=4)
-    for face in ("px", "nx"):
-        for u in (-2.2, 2.2):
-            for v in (H - 5.8, H - 3.4):
-                fstud(s, W, L, face, u, v, 0.05, 0.04, STEEL, d=0.06)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            for v in (H - 6.0, H - 14.0):
-                if v > 3:
-                    stud(s, (sx * (W / 2 + 0.1), v, sz * (L / 2 - 0.25)), (sx, 0, 0), 0.06, 0.04, tone(STEEL, DARK, int(v)), 4)
+    for u in (-0.32, 0.32):
+        fslab(s, W, L, "pz", u - 0.035, u + 0.035, 2.2, H - 2.0, 0.06, 0.11, STEEL)
+    for k in range(int((H - 4.4) / 0.5) + 1):
+        fslab(s, W, L, "pz", -0.32, 0.32, 2.4 + 0.5 * k, 2.44 + 0.5 * k, 0.07, 0.10, STEEL)
+    for k in range(int((H - 4.4) / 4.0) + 1):
+        for u in (-0.32, 0.32):
+            fslab(s, W, L, "pz", u - 0.03, u + 0.03, 2.6 + 4.0 * k, 2.68 + 4.0 * k, 0.0, 0.07, STEEL)
 
 
 def bent_d2(s, H):
-    W, L = 4.0, 12.0
-    streaks(s, W, L, int(H), ("px", "nx", "pz", "nz"), 1.5, H * 0.6, 16)
-    base_weeds(s, W, L, int(H), 9)
+    base_weeds(s, 4.0, 12.0, int(H), 9)
 
 
 def mast_body(s):
@@ -3200,8 +3184,8 @@ def registry_doc(pit=False, isles=False):
         spec = RECIPES[rid]
         origin = "entry_lip" if spec["kind"] in ("flume", "intake") else "centre"
         notes = {
-            "flume_bent_50": "the flume crews' plank-sheathed timber bent tower, 50 m, with bent number board and speed-tick band",
-            "flume_bent_32": "the flume crews' plank-sheathed timber bent tower, 32 m, with bent number board and speed-tick band",
+            "flume_bent_50": "poured concrete flume pier, 50 m, with corner pilasters, corbelled cap and maintenance ladder",
+            "flume_bent_32": "poured concrete flume pier, 32 m, with corner pilasters, corbelled cap and maintenance ladder",
             "survey_mast_40": "the flume survey crew's mast: concrete footing, survey-rod banded timber, copper plate, pulley block",
             "surge_pylon_28": "board-formed concrete surge-line pylon, 28 m, steel crossarm and glass-green insulators",
             "surge_pylon_48": "board-formed concrete surge-line pylon, 48 m, steel crossarm and glass-green insulators",
