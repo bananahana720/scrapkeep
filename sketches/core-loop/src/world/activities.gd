@@ -2468,6 +2468,27 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 		s.relay_cooldown = float(s.rule["retry_s"])
 
 
+func drop_next_span() -> bool:
+	for site in sites:
+		if is_instance_valid(site.course) and site.course.has_method("drop_next_span"):
+			site.course.drop_next_span()
+			return true
+	return false
+
+
+func pump_loop(origin: Vector3):
+	# Continue the mouth around the drum, along the inside of the bank.
+	var centre := Vector2(origin.x, origin.z)
+	var mouth := Vector2(-26, -22).normalized()
+	var route := PackedVector2Array()
+	for i in 49:
+		route.append(centre + mouth.rotated(-TAU * i / 48.0) * 26.0)
+	var surge := SurgeCourse.SurgeRun.new({"route": route, "ring": route[0]}, 24.0)
+	surge.front_start = -1.5 * surge.front_speed
+	surge.begin()
+	return surge
+
+
 func _build_surge(s: Site, spec: Dictionary) -> void:
 	var map = ctx.terrain.map()
 	if not "park" in map or map.park.is_empty():

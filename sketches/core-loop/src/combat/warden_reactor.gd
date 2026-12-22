@@ -26,62 +26,15 @@ const SHEET_COLOR := Palette.SANDSTONE
 const SHEET_ALPHA := 0.55
 const LANE_TELL_ALPHA := 0.2
 const LANE_PAST_CORE := 2.0
-const MOUNTED_POSTURE := {"sheet_ram_breaks": 3, "heft_curve": 1.0}
-
-class DamPosture extends "res://src/combat/boss_posture.gd":
-	var mounted_warden: WeakRef
-	func judge(hit: Dictionary) -> Dictionary:
-		var result := super.judge(hit)
-		var w = mounted_warden.get_ref()
-		if w != null:
-			w.mount_driver.judge_sheet_ram(w, self, hit, result)
-		return result
-	func apply(result: Dictionary, frame: int) -> void:
-		if not result.get("sheet_ram", false):
-			super.apply(result, frame)
-			return
-		posture = minf(FULL, posture + float(result["gain"]))
-		idle = 0.0
-		gain_in_frame = gain_in_frame + float(result["gain"]) if frame == gain_frame else float(result["gain"])
-		gain_frame = frame
-		var w = mounted_warden.get_ref()
-		if w != null:
-			w.mount_driver.pay_sheet(float(result["gain"]))
-		if result.get("shatter", false):
-			chunks = 0
-			staggered = false
-			stagger_left = 0.0
-			shatter_frame = frame
-
-class FlumePosture extends "res://src/combat/boss_posture.gd":
-	var mounted_warden: WeakRef
-	var line_held := false
-	func judge(hit: Dictionary) -> Dictionary:
-		var result := super.judge(hit)
-		var w = mounted_warden.get_ref()
-		if w != null and line_held and not staggered and not result.get("contact", false) and not hit.get("circuit", false):
-			w.mount_driver.judge_line_bolt(w, self, hit, result)
-		return result
-
 const Weapons := preload("res://src/combat/weapons.gd")
-const ClassDef := preload("res://src/core/class_def.gd")
-const LINE_REFERENCE_HEFT := 1.5
-const LINE_REFERENCE_WEAPON := "rapid_laser"
-const LINE_PAY := 0.48
-
-var _line_reference := line_reference_damage()
 var gates_opened := 0
 var rides := 0
 var sheet_left := 0.0
 var sheet_dir := Vector3.ZERO
 var riding := false
-var entered_sheet_cycle := -1
-var paid_cycle := -1
-var paid_gain := 0.0
 var lane := 0
 
 var _entry_speed := 0.0
-var _camera_declared := false
 var _sheet_view: MeshInstance3D
 
 
@@ -93,46 +46,7 @@ func sheet_live() -> bool:
 	return sheet_left > 0.0
 
 
-static func _is_dam(warden) -> bool:
-	return warden.spec.get("park_landmark", false) and warden.family == "reactor" and warden.mounting == "dam_face"
-
-
-func _declare_fight(warden, engaged: bool) -> void:
-	if engaged == _camera_declared or warden.fleet == null or warden.fleet.ctx.camera == null:
-		return
-	_camera_declared = engaged
-	if engaged:
-		warden.fleet.ctx.camera.set_contact_subject(warden)
-	else:
-		warden.fleet.ctx.camera.clear_contact_subject(warden)
-
-
-static func _is_flume(warden) -> bool:
-	return warden.spec.get("park_landmark", false) and warden.family == "reactor" and warden.mounting == "flume"
-
-
 func step(warden, delta: float) -> void:
-	if _is_dam(warden):
-		if not warden.posture_model() is DamPosture:
-			warden.replace_posture(DamPosture.new(warden.spec.get("posture", {})))
-		var engaged: bool = warden.fleet != null and warden.fleet.ctx.flow.engaged() \
-				and warden.in_play() and warden.hp > 0.0
-		warden.posture_model().contact_drain_delay = delta if engaged else 0.0
-		_declare_fight(warden, engaged)
-		for child in warden.get_children():
-			if child is CollisionShape3D:
-				if not child.shape is SphereShape3D:
-					var core := SphereShape3D.new()
-					core.radius = warden.FAMILY_POINT_RADIUS
-					child.shape = core
-				child.global_position = warden.family_point_at()
-	if _is_flume(warden):
-		if not warden.posture_model() is FlumePosture:
-			warden.replace_posture(FlumePosture.new(warden.spec.get("posture", {})))
-		var held: bool = warden.fleet != null and warden.fleet.ctx.flow.engaged() \
-				and warden.in_play() and warden.hp > 0.0 and _line_on(warden)
-		(warden.posture_model() as FlumePosture).line_held = held
-		warden.posture_model().contact_drain_delay = delta if held else 0.0
 	if sheet_left <= 0.0 and not warden.is_charging() and is_instance_valid(_sheet_view):
 		_close_sheet()
 	if sheet_left > 0.0:
@@ -143,48 +57,6 @@ func step(warden, delta: float) -> void:
 			_ride(warden, delta)
 
 
-func phase_chunks_left(warden) -> int:
-	var posture = warden.posture_model()
-	if not posture is DamPosture:
-		return warden.chunks_left()
-	var quarters := floori(posture.posture / posture.FULL * 4.0 + 1e-6)
-	return mini(warden.chunks_left(), maxi(1, 4 - quarters))
-
-
-func judge_sheet_ram(warden, posture, hit: Dictionary, result: Dictionary) -> void:
-	if not result.get("contact", false) or not sheet_live() \
-			or entered_sheet_cycle != gates_opened:
-		return
-	var target = warden.target
-	if target == null or not target.body().get_colliding_bodies().has(warden):
-		return
-	var heft: float = sheet_heft(warden, target.heft_of.call())
-	var plating: float = hit["plating"]
-	var grown_punch: float = float(hit["punch"]) / heft * Run.HEFT_CLASS_AT[2]
-	var grown_ratio: float = grown_punch / plating if plating > 0.0 else posture.ordinary_ceiling()
-	var ratio: float = float(hit["punch"]) / plating if plating > 0.0 else posture.ordinary_ceiling()
-	var curve: float = MOUNTED_POSTURE["heft_curve"]
-	var relative_gain: float = pow(clampf(ratio, posture.mult_min, posture.ordinary_ceiling()), curve) \
-			/ pow(clampf(grown_ratio, posture.mult_min, posture.ordinary_ceiling()), curve)
-	var gain: float = posture.FULL / float(MOUNTED_POSTURE["sheet_ram_breaks"]) * relative_gain
-	if int(hit["frame"]) == posture.gain_frame:
-		gain = maxf(0.0, gain - posture.gain_in_frame)
-	elif paid_cycle == gates_opened:
-		gain = maxf(0.0, gain - paid_gain)
-	result["sheet_ram"] = true
-	result["gain"] = gain
-	result["shatter"] = posture.posture + gain >= posture.FULL or is_equal_approx(posture.posture + gain, posture.FULL)
-	result["crack"] = false
-	if result["shatter"]:
-		result["dealt"] = float(hit["hp"])
-		result["part"] = warden.family_point()
-
-
-func pay_sheet(gain: float) -> void:
-	paid_gain = paid_gain + gain if paid_cycle == gates_opened else gain
-	paid_cycle = gates_opened
-
-
 func sheet_heft(warden, heft: float) -> float:
 	var fleet = warden.get("fleet")
 	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null
@@ -193,28 +65,10 @@ func sheet_heft(warden, heft: float) -> float:
 	return maxf(heft, float(Run.HEFT_CLASS_AT[run.heft_class() - 1]))
 
 
-func on_charge(warden, seconds: float) -> void:
-	if _is_dam(warden):
-		warden.sync_charge_elapsed(warden.pulse_clock() - (warden.cycle_now() - seconds))
+func on_charge(_warden, _seconds: float) -> void:
 	if sheet_live():
 		sheet_left = 0.0
 		_close_sheet()
-	if _is_dam(warden):
-		lane = _lane_for(warden)
-		if lane != 0:
-			if sheet_dir == Vector3.ZERO:
-				sheet_dir = _face_heading(warden)
-			_show_sheet(warden, LANE_TELL_ALPHA)
-
-
-func _lane_for(warden) -> int:
-	var lost: int = warden.chunks_lost()
-	if lost <= 0:
-		return 0
-	var fleet = warden.get("fleet")
-	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null
-	var run_seed: int = int(run.run_seed) if run != null else 0
-	return 1 if posmod(hash([run_seed, warden.stage, lost]), 2) == 0 else -1
 
 
 func _across(warden, point: Vector3) -> float:
@@ -228,10 +82,6 @@ func lane_offset() -> float:
 
 func lane_width() -> float:
 	return SHEET_WIDTH if lane == 0 else SHEET_WIDTH * 0.5 + LANE_PAST_CORE
-
-
-func rest_floor(warden) -> float:
-	return SHEET_SECONDS if _is_dam(warden) else 0.0
 
 
 func on_pulse(warden, _lifted: bool) -> void:
@@ -248,8 +98,7 @@ func _open_sheet(warden) -> void:
 	_show_sheet(warden)
 
 
-func on_exit(warden) -> void:
-	_declare_fight(warden, false)
+func on_exit(_warden) -> void:
 	sheet_left = 0.0
 	_close_sheet()
 
@@ -296,7 +145,7 @@ func in_sheet(warden, point: Vector3) -> bool:
 func _profile(warden, point: Vector3, along: float) -> float:
 	var ground: float = warden.terrain.height(point.x, point.z) + Tuning.RADIUS if warden.terrain != null else point.y
 	var core: float = warden.family_point_at().y
-	var top := 0.0 if _is_dam(warden) else SHEET_TOP
+	var top := SHEET_TOP
 	var t := clampf((along - top) / (SHEET_RUN - top), 0.0, 1.0)
 	return ground + maxf(0.0, core - ground) * (1.0 - t) * (1.0 - t)
 
@@ -311,17 +160,10 @@ func _ride(warden, delta: float) -> void:
 	var planar := Vector3(v.x, 0.0, v.z)
 	var closing := -planar.dot(sheet_dir)
 	var core: float = warden.family_point_at().y
-	var mounted: bool = _is_dam(warden)
 	if not in_sheet(warden, ball) or closing < RIDE_MIN_SPEED:
 		riding = false
 		return
-	if mounted and ball.y < core:
-		entered_sheet_cycle = gates_opened
-	# A committed haul would turn each new lift into more speed down the line.
 	if ball.y >= core or Augments.landing_body(target.get("kit")) != null:
-		riding = false
-		return
-	if mounted and ball.distance_to(warden.family_point_at()) <= warden.FAMILY_POINT_RADIUS + Tuning.RADIUS:
 		riding = false
 		return
 	if not riding:
@@ -334,26 +176,20 @@ func _ride(warden, delta: float) -> void:
 	var flat := Vector3(ball.x - warden.home.x, 0.0, ball.z - warden.home.z)
 	var along := flat.dot(sheet_dir)
 	var height := _profile(warden, ball, along)
-	var top := 0.0 if mounted else SHEET_TOP
+	var top := SHEET_TOP
 	var t := clampf((along - top) / (SHEET_RUN - top), 0.0, 1.0)
 	var rise := 0.0
 	if along > top:
 		var base: float = warden.terrain.height(ball.x, ball.z) + Tuning.RADIUS if warden.terrain != null else ball.y
 		rise = maxf(0.0, core - base) * 2.0 * (1.0 - t) / (SHEET_RUN - top) * closing
 	var gravity: float = target.tuning.f("gravity") if "tuning" in target and target.tuning != null else 9.8
-	var lift_cap := sqrt(2.0 * gravity * maxf(0.0, core + RIDE_TOP_MARGIN - ball.y)) if mounted else INF
-	var want_vy := minf(rise + RIDE_GAIN * (height - ball.y), lift_cap)
-	var regain := Vector3.ZERO
+	var want_vy := rise + RIDE_GAIN * (height - ball.y)
+	var up := (want_vy - v.y) / delta + gravity
+	var push := Vector3.ZERO
 	var speed := planar.length()
 	if speed > 0.01 and speed < _entry_speed:
-		regain = planar / speed * (_entry_speed - speed)
-	if mounted:
-		# Under a pump the climb has to land within the tick, so it is added to the motion at
-		# once, and only ever upward.
-		target.add_velocity(regain + Vector3.UP * maxf(0.0, want_vy - v.y))
-	else:
-		var up := (want_vy - v.y) / delta + gravity
-		target.add_external_accel(Vector3(regain.x / delta, maxf(up, 0.0), regain.z / delta))
+		push = planar / speed * (_entry_speed - speed) / delta
+	target.add_external_accel(Vector3(push.x, maxf(up, 0.0), push.z))
 
 
 func _show_sheet(warden, alpha := SHEET_ALPHA) -> void:
@@ -451,68 +287,8 @@ func lane_origin(warden) -> Vector3:
 	return pour_point(warden)
 
 
-static func line_reference_damage() -> float:
-	# Each starter contributes once, even when two pilots use the same kit.
-	var kits := {}
-	var total := 0.0
-	for pilot in ClassDef.all():
-		if not kits.has(pilot.weapon_id):
-			kits[pilot.weapon_id] = true
-			total += Weapons.base_damage(pilot.weapon_id)
-	return total / kits.size()
-
-
 static func base_dps(weapon: String) -> float:
 	var row: Dictionary = Weapons.BASE[weapon]
 	if preload("res://src/core/ability_state.gd").ABILITIES.get(weapon, {}).has("pressure"):
 		return float(row["damage"]) / Weapons.PRESSURE_ROLL_S
 	return WeaponDriver.base_dps(Weapons.base(weapon))
-
-
-func plate_reading(warden) -> Dictionary:
-	if _is_dam(warden):
-		return {"mount": "dam_face"}
-	if _is_flume(warden):
-		return {"mount": "flume"}
-	return {}
-
-
-func plate_targets(warden) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if _is_dam(warden):
-		if sheet_dir != Vector3.ZERO:
-			out.append({"at": _sheet_foot(warden), "what": "sheet" if sheet_live() else "sheet_soon"})
-	elif _is_flume(warden):
-		var what := "core" if warden.staggered() else "shoot" if _line_on(warden) else "latch"
-		out.append({"at": warden.global_position, "what": what})
-	return out
-
-
-func _sheet_foot(warden) -> Vector3:
-	var at: Vector3 = warden.home + sheet_dir * SHEET_RUN + sheet_dir.cross(Vector3.UP) * lane_offset()
-	if warden.terrain != null:
-		at.y = warden.terrain.height(at.x, at.z)
-	return at
-
-
-func _line_on(warden) -> bool:
-	var target = warden.target
-	var kit = target.get("kit") if target != null else null
-	return kit != null and kit.hooked and kit.on_body and kit.anchor_body == warden
-
-
-func judge_line_bolt(warden, posture, hit: Dictionary, result: Dictionary) -> void:
-	var pay: float = posture.other_base_charging if bool(hit.get("charging", false)) else posture.other_base
-	var heft := LINE_REFERENCE_HEFT
-	var target = warden.target
-	if target != null and target.has_method("heft"):
-		heft = sheet_heft(warden, target.heft())
-	var share := pow(minf(heft, Run.HEFT_CLASS_AT[4]) / LINE_REFERENCE_HEFT, posture.curve)
-	var reference_dps := base_dps(LINE_REFERENCE_WEAPON)
-	var fleet = warden.get("fleet")
-	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null
-	var def = run.class_def if run != null else null
-	var pilot_dps := base_dps(def.weapon_id) if def != null and Weapons.BASE.has(def.weapon_id) else reference_dps
-	result["gain"] = pay * LINE_PAY * float(hit.get("punch", 0.0)) / pilot_dps * reference_dps / _line_reference * share
-	result["glance"] = false
-	result["full"] = true

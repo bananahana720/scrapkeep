@@ -2,6 +2,9 @@ extends RefCounted
 
 # A current, in metres relative to the foot of the spillway. Leave either
 # bank and gravity takes over. Only the idle pickup reaches beyond the banks.
+# The eye drops for 0.3 s. Let the player see the empty opening
+# for another half second before presenting the rewards.
+var reveal_in := 0.8
 var foot: Vector3
 var axis: String
 var profile: String
@@ -92,6 +95,7 @@ func clear() -> void:
 
 
 func step(delta: float, player, offers: Array, chosen: bool) -> bool:
+	reveal_in = maxf(0.0, reveal_in - delta)
 	var pos: Vector3 = player.shown_position() - foot
 	var v: Vector3 = player.state.velocity
 	var gravity: float = player.tuning.f("gravity")
@@ -125,7 +129,9 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 		return false
 	if profile == "channel":
 		return _step_channel(pos, v, player)
-	if absf(pos.x) > width * 0.5 or pos.z < -100.0:
+	# The 84 m banks end at the crest. Past them the rider is already
+	# skimming the reservoir. Don't drop a diagonal exit through the lake.
+	if (not _climbed and absf(pos.x) > width * 0.5) or pos.z < -100.0:
 		if is_instance_valid(_spray):
 			_spray.material.set_shader_parameter("wash", 0.0)
 		if _collecting:
@@ -134,17 +140,25 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 	_collecting = false
 	if not _entered and pos.z >= 0.0:
 		_entered = true
+		_trace("lift", v)
 		spill = maxf(spill, v.z)
-	if pos.y >= rise - 5.0:
+	if not _climbed and pos.y >= rise - 5.0:
 		_climbed = true
+		_trace("crest", v)
 	if _climbed and not AppShell.headless():
 		if _spray == null:
 			_spray = _make_spray(player)
 		_spray.material.set_shader_parameter("wash", smoothstep(run - 15.0, run - 3.5, pos.z) * smoothstep(rise - 16.0, rise - 10.0, pos.y))
 	if _climbed and pos.z >= run and pos.y > rise - 10.0:
+		_trace("crossing", v)
 		return true
 	player.add_external_accel(current(pos, v, gravity))
 	return false
+
+
+func _trace(event: String, velocity: Vector3) -> void:
+	if OS.has_environment("DAM_TRACE"):
+		print("SPILL %d %s %.2f %.2f" % [Engine.get_process_frames(), event, Vector2(velocity.x, velocity.z).length(), velocity.y])
 
 
 func _step_channel(pos: Vector3, v: Vector3, player) -> bool:

@@ -2993,6 +2993,20 @@ func _warden_scene(path: String) -> Node3D:
 
 
 func _dress_warden(warden) -> void:
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_pump"):
+		if not warden.has_node("FlumePump"):
+			var pump := preload("res://src/presentation/flume_pump.gd").new()
+			warden.add_child(pump)
+			warden.mount_driver.bind_pump(pump)
+			pump.build(warden)
+		return
+	if warden.get("mount_driver") != null and warden.mount_driver.has_method("bind_winch"):
+		if not warden.has_node("GateWinch"):
+			var winch := preload("res://src/presentation/dam_winch.gd").new()
+			warden.add_child(winch)
+			warden.mount_driver.bind_winch(winch)
+			winch.build(warden)
+		return
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
 		return
 	if not warden.has_method("look_node") or not warden.has_method("kit_node"):

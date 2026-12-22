@@ -16,7 +16,7 @@ const ROWS := {
 	"break_brindle": {"glyph": "fac_fleet", "words": "Break Brindle's Requisition"},
 	"break_yard_crew": {"glyph": "cat_damage", "words": "Beat crew for a panel"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
-	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},
+	"line_fight": {"glyph": "cat_defense", "words": "Swing, release, shoot core"},
 	"shoot_magnets": {"glyph": "fac_fleet", "words": "Shoot magnets, then cockpit"},
 	"slam_caps": {"glyph": "fac_fleet", "words": "Slam caps, then cockpit"},
 	"bait_charge": {"glyph": "fac_fleet", "words": "Bait into walls, then cockpit"},
@@ -68,9 +68,8 @@ const TAGS := {
 	"cap": "VENT CAP",
 	"cockpit": "COCKPIT",
 	"scooter": "SCOOTER",
-	"sheet": "RIDE UP",
-	"sheet_soon": "WATER SOON",
 	"latch": "HOOK",
+	"bank": "BANK",
 	"shoot": "SHOOT",
 	"core": "CORE",
 }
@@ -186,14 +185,14 @@ static func choose(reading: Dictionary) -> String:
 			if r["fight"] == "posture":
 				if not r["engaged"]:
 					return "find_warden"
+				if r["mount"] == "dam_face":
+					return "ride_sheet"
 				if r["mount"] == "flume" and (r["staggered"] or not r["struggling"]):
 					return "line_fight"
 				if r["staggered"]:
 					return "smash_core"
 				if r["struggling"]:
 					return "grow_return"
-				if r["mount"] == "dam_face":
-					return "ride_sheet"
 				return "break_guard"
 			return "break_warden"
 		"gates":

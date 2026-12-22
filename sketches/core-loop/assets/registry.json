@@ -48772,7 +48772,7 @@
    "path": "res://assets/models/world_one/flume_pump_arm.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_arm.py",
     "solid_box": [
@@ -48788,7 +48788,7 @@
    "path": "res://assets/models/world_one/flume_pump_arm_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48804,7 +48804,7 @@
    "path": "res://assets/models/world_one/flume_pump_bell.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_bell.py",
     "solid_box": [
@@ -48820,7 +48820,7 @@
    "path": "res://assets/models/world_one/flume_pump_bell_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48836,7 +48836,7 @@
    "path": "res://assets/models/world_one/flume_pump_column.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_column.py",
     "solid_box": [
@@ -48852,7 +48852,7 @@
    "path": "res://assets/models/world_one/flume_pump_column_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48868,7 +48868,7 @@
    "path": "res://assets/models/world_one/flume_pump_core.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_core.py",
     "solid_box": [
@@ -48884,7 +48884,7 @@
    "path": "res://assets/models/world_one/flume_pump_core_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48900,7 +48900,7 @@
    "path": "res://assets/models/world_one/flume_pump_handle.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_handle.py",
     "solid_box": [
@@ -48916,7 +48916,7 @@
    "path": "res://assets/models/world_one/flume_pump_handle_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48932,7 +48932,7 @@
    "path": "res://assets/models/world_one/flume_pump_lamp.glb",
    "class": "prop",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lamp.py",
     "solid_box": [
@@ -48948,7 +48948,7 @@
    "path": "res://assets/models/world_one/flume_pump_lamp_lod60.glb",
    "class": "prop",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48964,7 +48964,7 @@
    "path": "res://assets/models/world_one/flume_pump_outlet.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_outlet.py",
     "solid_box": [
@@ -48980,7 +48980,7 @@
    "path": "res://assets/models/world_one/flume_pump_outlet_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [
@@ -48996,7 +48996,7 @@
    "path": "res://assets/models/world_one/flume_pump_whistle.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (pending fight wiring)",
+   "loader": "src/presentation/flume_pump.gd",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_whistle.py",
     "solid_box": [
@@ -49012,7 +49012,7 @@
    "path": "res://assets/models/world_one/flume_pump_whistle_lod60.glb",
    "class": "park_large",
    "ships": true,
-   "loader": "Flume Warden pump builder (60 m LOD)",
+   "loader": "src/presentation/flume_pump.gd (60 m LOD)",
    "provenance": {
     "recipe": "tools/blender/world_one/flume_pump_lod60.py",
     "solid_box": [

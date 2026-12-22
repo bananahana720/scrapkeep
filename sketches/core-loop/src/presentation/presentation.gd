@@ -359,6 +359,9 @@ func _ring_warden(warden) -> void:
 		return
 	if warden.fight() != "posture" or warden.has_node("WardenRing"):
 		return
+	# The pump already marks its open eye and its next strike.
+	if warden is WardenScript and warden.mount_driver != null and warden.mount_driver.has_method("bind_pump"):
+		return
 	var ring := WardenRing.new()
 	warden.add_child(ring)
 	ring.bind(warden)
