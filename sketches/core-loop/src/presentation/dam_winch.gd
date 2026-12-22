@@ -345,6 +345,10 @@ func pose(w, driver) -> void:
 					_splash(trail + velocity.normalized().cross(Vector3.UP) * side * 1.4, Vector3.RIGHT * side)
 
 
+func water_height(at: Vector3) -> float:
+	return _ground.water_height(to_local(at))
+
+
 func _play(sound_id: String, at: Vector3, pitch := 1.0) -> void:
 	var sound = preload("res://src/presentation/world_fx/world_fx_anchor.gd").WorldSound.audio
 	if is_instance_valid(sound):

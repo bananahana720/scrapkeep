@@ -41,6 +41,10 @@ var _seek_left := 0.0
 var _released := false
 var _jam := 0.0
 var _curtain: Node3D
+# The river's line, set when it is released: x along it from its spring, y up.
+var _river := PackedVector2Array()
+var _banks := 0.0
+var _spring := Vector3.ZERO
 
 
 static func attach(node: Node3D, recipe_props) -> Node:
@@ -80,6 +84,9 @@ func release_gates(ride, heading: Vector3) -> void:
 		return
 	_released = true
 	_elapsed = 0.0
+	_river = river_line(ride)
+	_banks = ride.width * 0.5
+	_spring = ride.foot
 	_start = smoothstep(0.0, 1.0, openness)
 	if AppShell.headless():
 		return
@@ -184,9 +191,37 @@ func reset_gates() -> void:
 		_lake.visible = false
 		_spans.visible = false
 	_released = false
+	_river.clear()
 	set_physics_process(true)
 	openness = 0.0
 	pose(null, 0.0)
+
+
+# How far the river has come from its spring, both ways, in metres along its line.
+func _front() -> float:
+	return (_elapsed - BREAKTHROUGH) * 97.0 if _released else 0.0
+
+
+# The height of the water that is drawn over this point right now, without its waves: the still water in the yard and
+# the river after the fight. -INF where there is none, so a comparison needs no second question.
+func water_height(at: Vector3) -> float:
+	var driver = _driver()
+	var still: float = driver.water_height(at) if driver != null and driver.has_method("water_height") else -INF
+	return maxf(still, _spring.y + _river_height(at - _spring))
+
+
+func _river_height(at: Vector3) -> float:
+	if _river.is_empty() or absf(at.x) > _banks:
+		return -INF
+	var distance := _river[0].x
+	for i in range(1, _river.size()):
+		var from := _river[i - 1]
+		var to := _river[i]
+		if at.z >= from.x and at.z <= to.x and to.x > from.x:
+			var share := (at.z - from.x) / (to.x - from.x)
+			return lerpf(from.y, to.y, share) if absf(distance + share * from.distance_to(to)) < _front() else -INF
+		distance += from.distance_to(to)
+	return -INF
 
 
 func reflect_surge(at: Vector3, velocity: Vector3) -> void:
@@ -212,7 +247,7 @@ func _open_river(delta: float) -> void:
 	# falling. The climb starts behind it as the leaves swing clear.
 	if _elapsed >= BREAKTHROUGH and is_instance_valid(_water):
 		_water.visible = true
-		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * 97.0)
+		_surface.set_shader_parameter("front", _front())
 		if previous < BREAKTHROUGH and is_instance_valid(sound):
 			sound.play_at("ride_sheet", _reflection.global_position, 5.0, 0.84, "SFX", "sluice_gush_roar")
 	var surge := QUIET + STAGGER + OPEN_SECONDS
@@ -299,13 +334,10 @@ static func find_reactor(tree: SceneTree, at: Vector3) -> Node3D:
 	return best
 
 
-# Use the Warden's foam and chase-camera cutout on the two outer races.
-# The rising centre is a single strip with distance along the stream in UV.y.
-func _river_sheet(ride) -> MeshInstance3D:
+static func river_line(ride) -> PackedVector2Array:
 	var bend: float = ride.bend
 	var height: float = ride.rise
-	var width: float = ride.width
-	var path := PackedVector2Array([
+	return PackedVector2Array([
 		Vector2(ride.APRON, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
 		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0),
@@ -313,6 +345,13 @@ func _river_sheet(ride) -> MeshInstance3D:
 		Vector2(bend + 6.0, height - 11.0), Vector2(bend + 12.0, height - 5.0),
 		Vector2(bend + 20.0, height - 1.5), Vector2(bend + 29.0, height),
 		Vector2(ride.run + 10.0, height)])
+
+
+# Use the Warden's foam and chase-camera cutout on the two outer races.
+# The rising centre is a single strip with distance along the stream in UV.y.
+func _river_sheet(ride) -> MeshInstance3D:
+	var width: float = ride.width
+	var path := _river
 	var mesh := ArrayMesh.new()
 	for edge in [false, true]:
 		var st := SurfaceTool.new()

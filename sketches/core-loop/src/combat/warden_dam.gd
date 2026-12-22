@@ -112,6 +112,10 @@ func sheet_live() -> bool:
 	return count.live()
 
 
+func water_height(at: Vector3) -> float:
+	return _view.water_height(at) if _view != null else -INF
+
+
 func crest(w) -> Vector3:
 	var at: Vector3 = count.crest()
 	return Vector3(w.home.x + at.x, at.y, w.home.z + at.z)

@@ -13,6 +13,7 @@ const SQUARE: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1),
 var _pool := MeshInstance3D.new()
 var _wash := MeshInstance3D.new()
 var _surge := 0.0
+var _deep := {}
 
 
 func build(w) -> void:
@@ -35,7 +36,8 @@ func build(w) -> void:
 # Fills the hollow as far as the ground lets it. The sheet runs a cell into the rock all round, so the shore is where
 # the two really meet. UV2.x carries the depth of the water in metres, below zero inside the rock.
 func _still(w) -> ArrayMesh:
-	var deep := {}
+	var deep := _deep
+	deep.clear()
 	var squares := {}
 	var open: Array[Vector2i] = [SPRING]
 	while not open.is_empty():
@@ -61,6 +63,12 @@ func _still(w) -> ArrayMesh:
 			st.set_uv2(Vector2(deep[at], 0.0))
 			st.add_vertex(Vector3(at.x, LEVEL, at.y))
 	return st.commit()
+
+
+# The still water's height over a point from home, -INF where none is drawn.
+func water_height(at: Vector3) -> float:
+	var cell := Vector2i(roundi(at.x / CELL), roundi(at.z / CELL)) * CELL
+	return LEVEL if _pool.visible and _deep.get(cell, -1.0) > 0.0 else -INF
 
 
 func _drape(w, at: Vector3, above: float) -> Vector3:
