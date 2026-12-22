@@ -1,5 +1,5 @@
 {
-  "bake_json_sha256": "7dccffd0cdc91ab9eb83c287355bae78522621827f22423421d812e8810b06e4",
+  "bake_json_sha256": "eebc7299b36badab24a2d539ce98fb29f8e37ba90e1db9fd67086b4e59b364c7",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
@@ -17,7 +17,7 @@
     "region_h_3.bin": "a37381a7191611ccf641d323ebbefbf286cbe4dde4eda909287b7d7c0670fbe2"
   },
   "map": "park_islands",
-  "park_sha256": "ab2058b5d578d294c98efe613d1960c69146d1e0f33f50ef16285d219216002e",
+  "park_sha256": "4f91ec91f397aa5b8f7f0f99fb3ca6dcdd3b9bb79b0433a5def9a82dceadb18c",
   "region_size": 1024,
   "regions": [
     {
