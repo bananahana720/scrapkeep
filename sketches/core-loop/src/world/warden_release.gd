@@ -14,7 +14,7 @@ const POUR_S := 1.8
 const PASS_DOWN_M := 2.0
 # A step longer than this in one tick is a ball that was placed, not one that rolled.
 const PLACED_MPS := 300.0
-# The Warden takes its last metres only when no ball is under it, so it never lands on one.
+# The Warden takes its last metres only when no ball is in its way, so it never lands on one.
 const WAIT_UP_M := 14.0
 const CLEAR_M := 5.0
 const DRY := 0.001
@@ -217,8 +217,11 @@ func _place_warden(ball: Vector3, delta: float) -> void:
 	var stand: Vector3 = warden.stand_point()
 	var next := minf(1.0, _fall + delta / _down_s)
 	var at := _hang.lerp(stand, smoothstep(0.0, 1.0, next))
-	var under := Vector2(ball.x - at.x, ball.z - at.z).length() < float(warden.radius) + CLEAR_M
-	if under and ball.y < at.y and at.y < stand.y + WAIT_UP_M:
+	# It waits for a ball in its way until that ball is clear: one on the ground under its last metres, and at any
+	# height one that is level with it or over it. It never moves through a ball, so it never pushes one.
+	var in_way := Vector2(ball.x - at.x, ball.z - at.z).length() < float(warden.radius) + CLEAR_M
+	var met := ball.y > at.y - float(warden.half_height) - CLEAR_M
+	if in_way and (met or at.y < stand.y + WAIT_UP_M):
 		return
 	_fall = next
 	warden.global_position = at

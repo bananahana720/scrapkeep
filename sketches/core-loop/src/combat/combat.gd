@@ -3235,15 +3235,17 @@ func chain_from(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0
 
 
 # An enemy that stands in the stage but not in the fight: nothing aims at it, hits it or runs into it, and it does
-# nothing. Whoever sets it aside moves it.
+# nothing. Every body it carries goes with it, also the one that keeps the camera out. Whoever sets it aside moves it.
 func set_aside(enemy: Node3D) -> void:
 	enemy.remove_from_group("enemy")
 	enemy.track_movement(null)
 	spatial_hash.remove(enemy)
 	_enemy_group_dirty = true
-	enemy.set_meta("aside_layers", [enemy.collision_layer, enemy.collision_mask])
-	enemy.collision_layer = 0
-	enemy.collision_mask = 0
+	var bodies: Array = [enemy] + enemy.find_children("*", "CollisionObject3D", true, false)
+	enemy.set_meta("aside_layers", bodies.map(func(body): return [body, body.collision_layer, body.collision_mask]))
+	for body in bodies:
+		body.collision_layer = 0
+		body.collision_mask = 0
 	enemy.set_physics_process(false)
 
 
@@ -3252,8 +3254,10 @@ func bring_back(enemy: Node3D) -> void:
 		return
 	var layers: Array = enemy.get_meta("aside_layers")
 	enemy.remove_meta("aside_layers")
-	enemy.collision_layer = layers[0]
-	enemy.collision_mask = layers[1]
+	for row in layers:
+		if is_instance_valid(row[0]):
+			row[0].collision_layer = row[1]
+			row[0].collision_mask = row[2]
 	enemy.set_physics_process(true)
 	enemy.add_to_group("enemy")
 	spatial_hash.insert(enemy)
