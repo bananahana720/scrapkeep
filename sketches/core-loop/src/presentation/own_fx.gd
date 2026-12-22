@@ -33,7 +33,7 @@ const GLYPHS := {
 	"launched": {"size": 1.45, "rank": 0},
 	"dismounted": {"size": 1.6, "rank": 0},
 	"mounted": {"size": 8.0, "rank": 0, "reach": true},
-	"landed": {"size": 2.4, "rank": 0},
+	"landed": {"size": 3.0, "rank": 0},
 	"overdrive": {"size": 2.0, "rank": 0},
 	"part_gained": {"size": 1.1, "rank": 0},
 	"milestone_won": {"size": 1.4, "rank": 0},
