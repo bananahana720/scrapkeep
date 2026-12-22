@@ -53,8 +53,11 @@ func _run() -> void:
 		_touch("enemy"))
 	print("ram | %s | %d Hz | keys %s" % [_kind, Engine.physics_ticks_per_second, "forward held" if _drive else "none"])
 	print("ram | state | offset m | before | lowest in 0.1 s | highest in 0.1 s | after 0.1 s | after 0.5 s | up | turned deg | touched first | it was | hit as | enemy speed after | enemy hp | ball hurt | forward speed, tick by tick")
-	var only := OS.get_cmdline_user_args().filter(func(arg): return arg.begins_with("--only="))
-	for state in STATES if only.is_empty() else [only[0].trim_prefix("--only=")]:
+	var states: Array = STATES
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			states = [arg.trim_prefix("--only=")]
+	for state in states:
 		for speed in SPEEDS:
 			for offset in OFFSETS:
 				if state == "none" and offset > 0.0:

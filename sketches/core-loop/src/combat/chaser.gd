@@ -6,6 +6,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
+const BodyWords := preload("res://src/combat/body_words.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
@@ -107,6 +108,8 @@ const INTERRUPT_SHOWN := 0.9
 var body_cue_enabled := true
 var _interrupted_left := 0.0
 var aside := SideStep.new()
+var _words := BodyWords.new()
+var _hops_left := false
 var _cue_clock := 0.0
 var _cue_painted := false
 
@@ -345,6 +348,7 @@ func _physics_process(delta: float) -> void:
 		if state != State.CHASE:
 			aside.stop()
 			_end_attack(State.CHASE)
+			_tell_body()
 		var far_desired := Vector3.ZERO
 		var far_reach := radius + 1.4
 		if to_ball.length_squared() > far_reach * far_reach:
@@ -875,13 +879,24 @@ func proxy_transform() -> Transform3D:
 	return global_transform * _mesh.transform if is_instance_valid(_mesh) else global_transform
 
 
+# The side it hops to is settled in the lean, before the turn in the air.
+func _tell_body() -> void:
+	if state == State.ASIDE and aside.phase == SideStep.Phase.LEAN:
+		_hops_left = aside.way.dot(_mesh.global_basis.x) < 0.0
+	var pose := aside.pose_name() if state == State.ASIDE else ""
+	_words.tell(get("machine"), pose, _hops_left and pose != "")
+
+
 func _pose() -> void:
 	if _mesh == null:
 		return
 	var dt := get_physics_process_delta_time()
 	var tele := telegraph() if state == State.WINDUP or state == State.LUNGE else null
 	var face: Vector3 = _flat(_vault_to - global_position) if _vaulting and tele != null else (tele.dir if tele != null else _flat_to_ball())
-	if face.length_squared() > 0.0001 and not (state == State.ASIDE and aside.phase == SideStep.Phase.HOP):
+	_tell_body()
+	if state == State.ASIDE and aside.phase == SideStep.Phase.HOP:
+		_mesh.rotation.y += aside.spin * TAU / SideStep.HOP_S * dt
+	elif face.length_squared() > 0.0001:
 		_mesh.rotation.y = lerp_angle(_mesh.rotation.y, atan2(-face.x, -face.z), 1.0 - exp(-14.0 * dt))
 	var shift := Vector3.ZERO
 	var pitch := 0.0
@@ -958,7 +973,6 @@ func _aside_pose() -> Dictionary:
 			return {"shift": Vector3(0.45 * beside, -0.38, 0.0) * t, "pitch": deg_to_rad(-8.0) * t, "flare": deg_to_rad(36.0) * t,
 				"bank": deg_to_rad(-34.0) * beside * t}
 		SideStep.Phase.HOP:
-			_mesh.rotation.y += aside.spin * TAU / SideStep.HOP_S * get_physics_process_delta_time()
 			return {"shift": Vector3(0.0, 0.25 * sin(PI * u), 0.0), "pitch": deg_to_rad(-14.0), "flare": deg_to_rad(20.0), "bank": 0.0}
 		_:
 			var sway := sin(TAU * 2.0 * u) * (1.0 - u)

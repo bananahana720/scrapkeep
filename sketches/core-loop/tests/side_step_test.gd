@@ -6,6 +6,8 @@ extends SceneTree
 # always misses. It stays open until the ball has come back once. A slow ball is
 # never dodged, the hook beats it, and in a pack most rams still hit.
 # --only=60, 90, 120 or rest runs one part.
+# The body is told each pose by name, once.
+# PLANT --plant-old-pose -> [a body without a pose lets go of the last one]
 # PLANT --plant-timid -> [it lets a slow ball come]
 # PLANT --plant-all-at-once -> [a pack of four: three of four straight rams hit]
 # PLANT --plant-same-way -> [never the same way twice in a row]
@@ -13,6 +15,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SideStep := preload("res://src/combat/side_step.gd")
+const BodyWords := preload("res://src/combat/body_words.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -47,6 +50,7 @@ func _run() -> void:
 	_player.struck.connect(func(_enemy, kind, _force): _rams += int(kind == "ram"))
 	_base = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
 	_ways()
+	_words()
 	for hz in [60, 90, 120]:
 		if not _asked(str(hz)):
 			continue
@@ -67,8 +71,11 @@ func _run() -> void:
 
 
 func _asked(part: String) -> bool:
-	var only := OS.get_cmdline_user_args().filter(func(arg): return arg.begins_with("--only="))
-	return only.is_empty() or only[0] == "--only=" + part
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=")
+	return only == "" or only == part
 
 
 func _ways() -> void:
@@ -88,6 +95,28 @@ func _ways() -> void:
 	_t.eq("the same run gives the same answers", runs[0], runs[1])
 
 
+class Body extends Node3D:
+	var heard := []
+
+	func answer(pose_name: String, left := false) -> bool:
+		if pose_name == "crouch" and not T.plant_active("--plant-old-pose"):
+			heard.append("no crouch")
+			return false
+		heard.append(pose_name + (" left" if left else ""))
+		return true
+
+
+func _words() -> void:
+	var body := Body.new()
+	var words := BodyWords.new()
+	for pose in ["", "lean", "lean", "hop", "crouch", "crouch", ""]:
+		words.tell(body, pose, pose != "")
+	_t.eq("each pose is told once, with its side", body.heard.slice(0, 2), ["lean left", "hop left"])
+	_t.eq("a body without a pose lets go of the last one", body.heard.slice(2, 4), ["no crouch", ""])
+	words.tell(null, "lean")
+	body.free()
+
+
 # Rolls straight at one chaser and hands back what it did.
 func _roll(speed: float, more := Callable(), hold_s := 3.0, pick := 0) -> Dictionary:
 	await _clear()
@@ -99,7 +128,7 @@ func _roll(speed: float, more := Callable(), hold_s := 3.0, pick := 0) -> Dictio
 
 
 func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dictionary:
-	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "nearest": INF, "open": 0.0, "did": []}
+	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "nearest": INF, "open": 0.0, "did": [], "poses": []}
 	var at := enemy.global_position
 	_rams = 0
 	_player.reset_to(_ground(at - Vector3.RIGHT * LINE_M, 1.1), Vector3.RIGHT * speed)
@@ -127,6 +156,8 @@ func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dic
 				leaned = enemy.global_position
 			elif phase == SideStep.Phase.OPEN:
 				out.moved = enemy.global_position - leaned
+		if (phase != SideStep.Phase.NONE or not out.poses.is_empty()) and (out.poses.is_empty() or out.poses.back() != enemy.aside.pose_name()):
+			out.poses.append(enemy.aside.pose_name())
 		out.open += float(phase == SideStep.Phase.OPEN) / Engine.physics_ticks_per_second
 	out.rams = _rams
 	return out
@@ -180,6 +211,7 @@ func _comes_back() -> void:
 func _waits() -> void:
 	var did := await _roll(20.0, Callable(), 6.5)
 	_t.check("it stands open for two and a half seconds when nobody comes back", absf(did.open - SideStep.OPEN_S) < 0.1, "%.2f s" % did.open)
+	_t.eq("its poses come in order", did.poses, ["lean", "hop", "open", "crouch", ""])
 
 
 func _hooked() -> void:

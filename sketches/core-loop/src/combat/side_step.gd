@@ -121,7 +121,7 @@ func _start(unit: Node3D, ball: BallSense.Pass) -> void:
 # One step on. True when it goes over into the next phase.
 func step(unit: Node3D, target, radius: float, delta: float) -> bool:
 	var ball := BallSense.of(target, unit.global_position, radius)
-	if phase != Phase.LEAN:
+	if phase == Phase.HOP:
 		nearest = minf(nearest, (target.ball_position() - unit.global_position).length() - radius - BallSense.Tuning.RADIUS)
 	_left -= delta
 	if phase == Phase.OPEN:
@@ -140,10 +140,10 @@ func step(unit: Node3D, target, radius: float, delta: float) -> bool:
 
 
 func _stands_open(target, ball: BallSense.Pass) -> bool:
-	var coming := ball.coming() and target.planar_velocity().length() > BallSense.STILL
+	var coming: bool = ball.coming() and target.planar_velocity().length() > BallSense.STILL
 	_gone = _gone or not coming
 	_came = _came or (_gone and coming and ball.gap < CAME_M and ball.seconds < CAME_S)
-	var over := _left <= 0.0 and not (_came and coming and _left > -OPEN_MORE_S)
+	var over: bool = _left <= 0.0 and not (_came and coming and _left > -OPEN_MORE_S)
 	if not over and not (_came and not coming):
 		return false
 	stop()
@@ -171,6 +171,21 @@ func stumbled() -> bool:
 
 func speed() -> float:
 	return metres / HOP_S
+
+
+# What the body shows now, by name: "open" while it reels ("stumble" when it was
+# clipped), "crouch" while it waits, nothing as it gets up.
+func pose_name() -> String:
+	match phase:
+		Phase.LEAN:
+			return "lean"
+		Phase.HOP:
+			return "hop"
+		Phase.OPEN:
+			if share() < 1.0:
+				return "stumble" if stumbled() else "open"
+			return "crouch" if crouch() >= 1.0 else ""
+	return ""
 
 
 # 0 to 1 through the lean, the hop, and the sway after landing.
