@@ -124,6 +124,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
 		EnemyModelKit.dress_enamel(kind, _material)
 		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
 	else:
@@ -340,7 +341,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
 			if not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and _wants_attack(seek):
-				if AttackBudget.ask(self, attack_lead(seek)):
+				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
 					_warn(seek)
 			else:
 				AttackBudget.withdraw(self)
@@ -413,6 +414,11 @@ func _idle(delta: float) -> void:
 
 func _live_motion(_to_ball: Vector3) -> Vector3:
 	return Vector3.ZERO
+
+
+# Whether the next attack can damage the ball at all.
+func attack_hurts() -> bool:
+	return true
 
 
 # Seconds from starting the next attack to the earliest it can hurt the ball.

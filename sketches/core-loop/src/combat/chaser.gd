@@ -24,6 +24,7 @@ const LUNGE_RANGE := 10.0
 const WINDUP := 0.6
 const LUNGE_TIME := 0.34
 const LUNGE_LENGTH := 11.0
+const LUNGE_PAST := 1.0
 const LUNGE_WIDTH := 2.8
 const RECOVER := TelegraphRecord.RECOVERY
 const REST := 0.8
@@ -67,6 +68,8 @@ const FLANK_CALL_S := 1.1
 # Where a chaser waits its turn on a slow ball: far enough out that its lunge is
 # seen coming.
 const WAIT_RING := 5.5
+# How far outside the way out a chaser walks as it leaves from under the ball.
+const UNDER_MARGIN := PI / 9.0
 
 var state := State.CHASE:
 	set(v):
@@ -358,13 +361,18 @@ func _physics_process(delta: float) -> void:
 				elif ball_sq > reach * reach:
 					desired = to_ball.normalized() * _pace()
 				_move(step_dt, _pack_approach(desired))
-				if _rest <= 0.0 and _wants_vault(to_ball):
+				# A stopped ball's hits are paced by their bookings, so the rest after
+				# an attack runs inside the next one's warning.
+				var ready := _rest <= 0.0 or LandingBook.stopped()
+				# A vault takes longer to arrive, so a booking made for a lunge stays a lunge.
+				if ready and _wants_vault(to_ball) and not LandingBook.too_late(self, VAULT_WINDUP + VAULT_FLIGHT):
 					if AttackBudget.ask(self, VAULT_WINDUP + VAULT_FLIGHT):
 						_begin_vault()
-				elif _rest <= 0.0 and ball_sq < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
+				elif ready and ball_sq < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
 					if AttackBudget.ask(self, _lunge_lead(to_ball)):
 						_begin_windup(to_ball)
-				else:
+				elif LandingBook.entry_of(self).is_empty() or ball_sq >= LUNGE_RANGE * LUNGE_RANGE:
+					# A booked attacker a bump has lifted off the floor keeps its booking.
 					AttackBudget.withdraw(self)
 		State.CALL:
 			_move(step_dt, _toward(_flat(_flank_point() - global_position)))
@@ -531,13 +539,15 @@ func _lunge_lead(to_ball: Vector3) -> float:
 # Close to the waiting ring and go round it, leaving the way out open.
 func _circle(to_ball: Vector3) -> Vector3:
 	var far := to_ball.length()
-	# Right under a hanging ball there is no way round: walk out from the wall first.
+	var spin := 1.0 if _unit_serial % 2 == 0 else -1.0
+	# Right under a hanging ball there is no way round: walk out from the wall
+	# first, along the edge of the way out and not down the middle of it.
 	if far < 1.0 and LandingBook.exit_open():
-		return Vector3(sin(LandingBook.exit_yaw()), 0.0, cos(LandingBook.exit_yaw())) * _pace()
+		var yaw := LandingBook.exit_yaw() + spin * (LandingBook.exit_half() + UNDER_MARGIN)
+		return Vector3(sin(yaw), 0.0, cos(yaw)) * _pace()
 	if far < 0.1:
 		return Vector3.ZERO
 	var closing := to_ball / far * clampf((far - WAIT_RING) * 0.5, -0.6, 1.0)
-	var spin := 1.0 if _unit_serial % 2 == 0 else -1.0
 	var drift := LandingBook.around(global_position, spin) if far < LandingBook.EXIT_REACH else Vector3.ZERO
 	return ((closing if drift.length() < 0.9 else Vector3.ZERO) + drift).limit_length(1.0) * _pace()
 
@@ -640,7 +650,10 @@ func _begin_windup(to_ball: Vector3) -> void:
 	_vault_parried = false
 	_clock = 0.0
 	_landed = false
-	_commit_lane(Threat.Type.LANE, global_position, to_ball, LUNGE_LENGTH, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
+	# At a stopped ball the lunge ends just past it, so the body stays on its own side and
+	# out of the way the pack leaves open.
+	var length := minf(to_ball.length() + LUNGE_PAST, LUNGE_LENGTH) if LandingBook.stopped() else LUNGE_LENGTH
+	_commit_lane(Threat.Type.LANE, global_position, to_ball, length, LUNGE_WIDTH, 3.5, WINDUP).run_body(0.0, hit_reach())
 
 
 func _begin_vault() -> void:

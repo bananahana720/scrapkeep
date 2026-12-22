@@ -23,8 +23,6 @@ const REEL_SEAR_MAX := 650
 const SLOW_SEAR_SHARE := 0.35
 const SLOW_SEAR_MAX := 450
 const SKIM_SLAG_MULT := 0.20
-# A charge that only clips the ball: half a big hit.
-const SKIM_CHARGE_MULT := 0.5
 const INTRO_SECONDS := 3.0
 
 const HULL_PLATING := 110.0

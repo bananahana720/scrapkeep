@@ -119,8 +119,9 @@ static func attackers(tree: SceneTree) -> int:
 
 # `lead` is the seconds from starting this attack to the earliest it can hurt.
 # A slow ball gets a landing time booked first, and true only once it is time to
-# start; keep asking with the latest lead until then.
-static func ask(unit: Node, lead := 0.0) -> bool:
+# start; keep asking with the latest lead until then. An attack that does no
+# damage books nothing.
+static func ask(unit: Node, lead := 0.0, hurts := true) -> bool:
 	if unit.is_in_group(ATTACKING):
 		return true
 	if clocked_out(unit):
@@ -132,7 +133,7 @@ static func ask(unit: Node, lead := 0.0) -> bool:
 	if defends_hive(unit, tree):
 		withdraw(unit)
 		return true
-	if LandingBook.slow():
+	if LandingBook.slow() and hurts:
 		return _ask_slow(unit, tree, lead)
 	_drop_reservation(unit)
 	_queue(unit)
@@ -154,7 +155,8 @@ static func ask(unit: Node, lead := 0.0) -> bool:
 		_volley_count = 1
 	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
 	tree.root.set_meta(VOLLEY_META, volley)
-	LandingBook.claim(unit as Node3D, lead)
+	if hurts:
+		LandingBook.claim(unit as Node3D, lead)
 	return true
 
 
@@ -169,7 +171,7 @@ static func _ask_slow(unit: Node, tree: SceneTree, lead: float) -> bool:
 		unit.remove_from_group(WAITING)
 		_invalidate_head(tree, HEAD_META, unit)
 		LandingBook.reserve(unit as Node3D, lead)
-	if not LandingBook.due(unit, lead):
+	if not LandingBook.due(unit, lead) or not LandingBook.keeps_gap(unit as Node3D, lead):
 		return false
 	unit.add_to_group(ATTACKING)
 	_stamp(unit, tree)

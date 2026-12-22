@@ -1408,7 +1408,7 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	if not skim:
 		_reel_sear(ball, "brindle_charge")
-	ctx.run.big_hit("brindle_charge", Rules.SKIM_CHARGE_MULT if skim else ChallengeDials.damage("brindle", 1.0, phase))
+	ctx.run.big_hit("brindle_charge", 1.0 if skim else ChallengeDials.damage("brindle", 1.0, phase))
 	if not ctx.flow.in_play():
 		return
 	_grace[h.get_instance_id()] = clock + Rules.CHARGE_GRACE

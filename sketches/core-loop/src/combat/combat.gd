@@ -5664,6 +5664,7 @@ func _watch_ball() -> void:
 	var player = ctx.player
 	var mounted: bool = player.kit.mounted
 	LandingBook.watch(player.shown_position(), player.state.velocity.length(), mounted, ctx.run.stage)
+	player.set_hemmed_in(mounted and LandingBook.under_attack())
 	if not LandingBook.stopped() or (LandingBook.exit_open() and not mounted):
 		return
 	var launch := Vector3.ZERO

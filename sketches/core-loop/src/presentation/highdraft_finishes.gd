@@ -29,9 +29,40 @@ const STONE_PIECES := ["w3_shiprock_dike.glb", "w3_balanced_hoodoo.glb"]
 const TEX_CLOUD_STONE_ALBEDO := "res://assets/textures/pbr/nb3_w3_cloud_stone_albedo.png"
 const TEX_CLOUD_STONE_NORMAL := "res://assets/textures/pbr/nb3_w3_cloud_stone_normal.png"
 const TEX_CLOUD_STONE_ROUGHNESS := "res://assets/textures/pbr/nb3_w3_cloud_stone_roughness.png"
-const TEX_AERIAL_DECK_ALBEDO := "res://assets/textures/pbr/nb3_w3_aerial_deck_albedo.png"
-const TEX_AERIAL_DECK_NORMAL := "res://assets/textures/pbr/nb3_w3_aerial_deck_normal.png"
-const TEX_AERIAL_DECK_ROUGHNESS := "res://assets/textures/pbr/nb3_w3_aerial_deck_roughness.png"
+const TEX_AERIAL_DECK_ALBEDO := "res://assets/textures/pbr/w3_ash_planks_albedo.png"
+const TEX_AERIAL_DECK_NORMAL := "res://assets/textures/pbr/w3_ash_planks_normal.png"
+const TEX_AERIAL_DECK_ROUGHNESS := "res://assets/textures/pbr/w3_ash_planks_roughness.png"
+const TEX_ASH_SPAR_ALBEDO := "res://assets/textures/pbr/w3_ash_spar_albedo.png"
+const TEX_ASH_SPAR_NORMAL := "res://assets/textures/pbr/w3_ash_spar_normal.png"
+const TEX_ASH_SPAR_ROUGHNESS := "res://assets/textures/pbr/w3_ash_spar_roughness.png"
+const TEX_ASH_BEAM_ALBEDO := "res://assets/textures/pbr/w3_ash_beam_albedo.png"
+const TEX_ASH_BEAM_NORMAL := "res://assets/textures/pbr/w3_ash_beam_normal.png"
+const TEX_ASH_BEAM_ROUGHNESS := "res://assets/textures/pbr/w3_ash_beam_roughness.png"
+const TEX_CAST_BRONZE_ALBEDO := "res://assets/textures/pbr/w3_cast_bronze_albedo.png"
+const TEX_CAST_BRONZE_NORMAL := "res://assets/textures/pbr/w3_cast_bronze_normal.png"
+const TEX_CAST_BRONZE_ROUGHNESS := "res://assets/textures/pbr/w3_cast_bronze_roughness.png"
+const TEX_TARRED_ROPE_ALBEDO := "res://assets/textures/pbr/w3_tarred_rope_albedo.png"
+const TEX_TARRED_ROPE_NORMAL := "res://assets/textures/pbr/w3_tarred_rope_normal.png"
+const TEX_TARRED_ROPE_ROUGHNESS := "res://assets/textures/pbr/w3_tarred_rope_roughness.png"
+
+const NEEDLE_LIGHTNING_SHADER_CODE := """shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+
+uniform vec3 core_color : source_color = vec3(0.86, 0.85, 0.94);
+uniform vec3 edge_color : source_color = vec3(0.56, 0.20, 0.98);
+uniform float core_energy = 1.45;
+uniform float edge_energy = 4.6;
+
+void fragment() {
+	float fresnel = pow(1.0 - max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 1.45);
+	float rim = smoothstep(0.08, 0.64, fresnel);
+	vec3 col = mix(core_color, edge_color, rim);
+	ALBEDO = col;
+	EMISSION = mix(core_color * core_energy, edge_color * edge_energy, rim);
+	ROUGHNESS = 0.16;
+	METALLIC = 0.0;
+}
+"""
 const TEX_SAILCLOTH_ALBEDO := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png"
 const TEX_SAILCLOTH_NORMAL := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_normal.png"
 const TEX_SAILCLOTH_ROUGHNESS := "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_roughness.png"
@@ -455,10 +486,10 @@ static func for_piece(file: String, source: Material) -> Material:
 			else:
 				_apply_pbr(finish, TEX_CLOUD_STONE_ALBEDO, TEX_CLOUD_STONE_NORMAL, TEX_CLOUD_STONE_ROUGHNESS, 0.45, 0.60, false)
 		elif is_deck:
-			finish.roughness = clampf(finish.roughness, 0.44, 0.84)
-			finish.metallic = maxf(finish.metallic, 0.22)
-			finish.albedo_color = finish.albedo_color.lerp(Color(1.24, 1.26, 1.28), 0.55)
-			_apply_pbr(finish, TEX_AERIAL_DECK_ALBEDO, TEX_AERIAL_DECK_NORMAL, TEX_AERIAL_DECK_ROUGHNESS, 0.24, 0.92, true)
+			finish.roughness = clampf(finish.roughness, 0.62, 0.92)
+			finish.metallic = 0.02
+			finish.albedo_color = finish.albedo_color.lerp(Color(1.08, 1.06, 1.02), 0.35)
+			_apply_pbr(finish, TEX_AERIAL_DECK_ALBEDO, TEX_AERIAL_DECK_NORMAL, TEX_AERIAL_DECK_ROUGHNESS, 0.28, 0.86, true)
 		elif is_stone:
 			finish.roughness = 0.94
 			finish.metallic = 0.0
@@ -466,6 +497,48 @@ static func for_piece(file: String, source: Material) -> Material:
 			_apply_pbr(finish, TEX_CLOUD_STONE_ALBEDO, TEX_CLOUD_STONE_NORMAL, TEX_CLOUD_STONE_ROUGHNESS, 0.075, 0.80, true)
 		_pieces[key] = finish
 	return _pieces[key]
+
+
+static func needle_lightning_material(live: bool) -> Material:
+	var key := "__needle_live" if live else "__needle_dead"
+	if _pieces.has(key):
+		return _pieces[key] as Material
+	if live:
+		var sh := _pieces.get("__needle_shader") as Shader
+		if sh == null:
+			sh = Shader.new()
+			sh.code = NEEDLE_LIGHTNING_SHADER_CODE
+			_pieces["__needle_shader"] = sh
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		_pieces[key] = sm
+		return sm
+	var dead := StandardMaterial3D.new()
+	dead.resource_name = "needle_dead_soot"
+	dead.albedo_color = Color("1f1d1b")
+	dead.roughness = 0.96
+	dead.metallic = 0.0
+	dead.emission_enabled = false
+	_pieces[key] = dead
+	return dead
+
+
+static func needle_collar_material(live: bool) -> Material:
+	var key := "__needle_collar_live" if live else "__needle_collar_dead"
+	if _pieces.has(key):
+		return _pieces[key] as Material
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "needle_collar_live" if live else "needle_collar_dead_soot"
+	if live:
+		mat.albedo_color = Color("b68d54")
+		mat.roughness = 0.50
+		mat.metallic = 0.64
+	else:
+		mat.albedo_color = Color("23201d")
+		mat.roughness = 0.94
+		mat.metallic = 0.08
+	_pieces[key] = mat
+	return mat
 
 
 static func prop_tint(file: String) -> Color:

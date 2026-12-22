@@ -4019,7 +4019,11 @@ const SHELL_RETURN_SEMITONES := -5.0
 
 
 func _on_shell_air(_factor: float, rose: bool) -> void:
-	play("world_fact", 0.0, Harmony.ratio(SHELL_RISE_SEMITONES if rose else SHELL_RETURN_SEMITONES), "SFX", Rows.heard(EventKinds.world_row("shell_air_shift"), cue_context()))
+	# Each physics change has its own edge, even when a short sprint ends inside the spring cooldown.
+	var sound := Rows.heard(EventKinds.world_row("shell_air_shift"), cue_context())
+	if sound != "":
+		clear_sound_gap(sound)
+	play("world_fact", 0.0, Harmony.ratio(SHELL_RISE_SEMITONES if rose else SHELL_RETURN_SEMITONES), "SFX", sound)
 
 
 func park_transport(stage_s: float) -> Dictionary:

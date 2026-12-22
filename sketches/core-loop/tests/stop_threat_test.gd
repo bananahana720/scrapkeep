@@ -8,7 +8,8 @@ extends SceneTree
 #             stage's attackers are booked at once
 #   life      with the usual armour, death comes 7 to 9 s after the first hit
 #   way out   no chaser stands in the open arc; one jump press at the first wedge
-#             launches and takes no damage
+#             launches and takes no damage, also with the camera facing the rock
+#   slope     while the pack attacks, a launch facing into a sloped mount leaves it
 #   charge    a hit that lands while the slingshot charges leaves it charging
 #   rolling   a hit changes a rolling ball's speed by no more than its shove
 # Planted faults, each of which must fail: --plant-gap books two hits together,
@@ -16,6 +17,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -71,8 +73,10 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = rate
 		Engine.max_physics_steps_per_frame = 8
 		await _under_attack(rate)
-		await _escape(rate)
+		await _escape(rate, false)
+		await _escape(rate, true)
 		await _charging(rate)
+	_slope()
 	await _rolling()
 	_game.free()
 	quit(_test.verdict())
@@ -199,11 +203,13 @@ func _under_attack(rate: int) -> void:
 	await _frames(3)
 
 
-func _escape(rate: int) -> void:
+func _escape(rate: int, facing_rock: bool) -> void:
 	var at := await _mount()
+	var view := "camera facing the rock" if facing_rock else "camera along the wall"
 	if at == Vector3.INF:
-		_test.check("%d Hz: mounted to escape" % rate, false)
+		_test.check("%d Hz: mounted to escape, %s" % [rate, view], false)
 		return
+	_game.camera.snap(Vector3.RIGHT if facing_rock else Vector3.BACK)
 	_surround(at)
 	_ticks = 0
 	while _now() < 8.0 and not LandingBook.incoming().any(func(h: Dictionary) -> bool: return h.left <= h.warn):
@@ -212,14 +218,15 @@ func _escape(rate: int) -> void:
 	_source.press = {"jump_pressed": true}
 	_source.hold = {"jump_held": true}
 	await _frames(roundi(rate * 0.1))
+	_test.check("%d Hz: the slingshot knows the pack is on the ball, %s" % [rate, view], _game.player.kit.hemmed_in)
 	_source.hold = {}
 	var launched := false
 	for i in roundi(rate * 4.0):
 		await _frames(1)
 		launched = launched or not _game.player.kit.mounted
 	var gone := Vector2(_game.player.shown_position().x - at.x, _game.player.shown_position().z - at.z).length()
-	_test.check("%d Hz: one press at the first wedge gets away" % rate, launched and gone > 10.0, "wedge at %.2f s, launched %s, %.0f m away 4 s later" % [wedge_at, launched, gone])
-	_test.check("%d Hz: and takes no hit doing it" % rate, _hits.is_empty(), str(_hits))
+	_test.check("%d Hz: one press at the first wedge gets away, %s" % [rate, view], launched and gone > 10.0, "wedge at %.2f s, launched %s, %.0f m away 4 s later" % [wedge_at, launched, gone])
+	_test.check("%d Hz: and takes no hit doing it, %s" % [rate, view], _hits.is_empty(), str(_hits))
 
 
 func _charging(rate: int) -> void:
@@ -241,6 +248,19 @@ func _charging(rate: int) -> void:
 	await _frames(3)
 	_test.check("%d Hz: a hit leaves the slingshot charging, and it still fires" % rate, charging and held_on and not player.kit.mounted,
 		"charging %s, after the hit %s, mounted after release %s" % [charging, held_on, player.kit.mounted])
+
+
+# A rock face leaning back 30 degrees, seen head on and from along it.
+func _slope() -> void:
+	var normal := Vector3(cos(PI / 6.0), sin(PI / 6.0), 0.0)
+	var into := Basis.looking_at(Vector3.LEFT)
+	var along := Basis.looking_at(Vector3.BACK)
+	var hemmed := Augments.mount_exit_direction(normal, into, true)
+	var free := Augments.mount_exit_direction(normal, into)
+	_test.check("facing into a sloped face, an attacked ball launches away from it", hemmed.x > 0.8 and hemmed.y > 0.4 and free.x < 0.2,
+		"attacked %s, not attacked %s" % [hemmed, free])
+	_test.check("looking along the face, the attack changes nothing", Augments.mount_exit_direction(normal, along, true).is_equal_approx(Augments.mount_exit_direction(normal, along)),
+		"%s" % Augments.mount_exit_direction(normal, along, true))
 
 
 func _rolling() -> void:

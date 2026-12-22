@@ -329,6 +329,11 @@ void fragment() {
 	vec3 col = mix(dust_shadow, dust_mid, mid_t);
 	col = mix(col, dust_hi, hi_t);
 	col = mix(col, ink_col, sil_ink * 0.96);
+	// Fade out within 8 m of the camera so a falling cave-in never blinds the fight.
+	float cam_fade = smoothstep(3.0, 8.0, length(VERTEX));
+	if (cam_fade < 1.0 && fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453) > cam_fade) {
+		discard;
+	}
 	ALBEDO = col;
 	ALPHA = 1.0;
 }

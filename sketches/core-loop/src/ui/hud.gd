@@ -1762,6 +1762,8 @@ func objective_reading() -> Dictionary:
 	if id == "":
 		return {"id": "", "icon": "", "words": "", "color": Palette.SAND, "progress": -1.0, "distance": -1, "step": 0}
 	var words := Objectives.words(id)
+	if id == "hold_line" and flow.riding_exit():
+		words = flow.objective_text()
 	var icon := Objectives.glyph(id)
 	var color := row_color(id)
 	if id == "find_activity":

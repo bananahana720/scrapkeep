@@ -359,6 +359,10 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 			_visual_root.basis = Basis.IDENTITY
 
 
+func set_hemmed_in(value: bool) -> void:
+	kit.hemmed_in = value
+
+
 func set_velocity_now(velocity: Vector3, cause := "launched") -> void:
 	cut_line(cause)
 	_clear_speed_bank()
