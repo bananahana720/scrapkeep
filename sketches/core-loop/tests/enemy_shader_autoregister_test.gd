@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Game := preload("res://src/game.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -49,9 +50,11 @@ func _run() -> void:
 	var fin_flash = fin_mesh.get_instance_shader_parameter("inst_flash_albedo")
 	var claws_flash = claws_mesh.get_instance_shader_parameter("inst_flash_albedo")
 	var fin_emit = fin_mesh.get_instance_shader_parameter("inst_emit_energy")
+	var fin_edge = fin_mesh.get_instance_shader_parameter("inst_hit_edge")
 	_t.check("ChaserFin receives hit-flash instance parameters automatically",
-		fin_flash is Vector4 and fin_flash.w > 0.0 and fin_emit is float and float(fin_emit) > 0.0,
-		"fin=%s emit=%s" % [fin_flash, fin_emit])
+		fin_flash is Vector4 and fin_flash.w > 0.0 and fin_edge is Vector4 and is_equal_approx(fin_edge.w, HitEdge.HIT),
+		"fin=%s edge=%s" % [fin_flash, fin_edge])
+	_t.check("A hit adds no glow that would fill the ChaserFin", fin_emit is float and float(fin_emit) == 0.0, "emit=%s" % [fin_emit])
 	_t.check("ChaserClaws receives hit-flash instance parameters automatically",
 		claws_flash is Vector4 and claws_flash.w > 0.0, str(claws_flash))
 	chaser.free()
@@ -119,7 +122,9 @@ func _run() -> void:
 	for mi in [via_override, via_surface_override, via_mesh_surface]:
 		var fv = mi.get_instance_shader_parameter("inst_flash_albedo")
 		var ev = mi.get_instance_shader_parameter("inst_emit_energy")
-		if not (fv is Vector4 and fv.w > 0.0 and ev is float and float(ev) > 0.0):
+		var edge = mi.get_instance_shader_parameter("inst_hit_edge")
+		if not (fv is Vector4 and fv.w > 0.0 and ev is float and float(ev) == 0.0
+				and edge is Vector4 and is_equal_approx(edge.w, HitEdge.HIT)):
 			dyn_ok = false
 	_t.check("All three auto-discovered archetype meshes receive hit-flash", dyn_ok)
 	# Adding another archetype mesh AFTER first sync still auto-discovers cleanly.

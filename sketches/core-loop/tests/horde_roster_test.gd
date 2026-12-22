@@ -1,5 +1,6 @@
 extends SceneTree
 
+const HitEdge := preload("res://src/combat/hit_edge.gd")
 const Coat := preload("res://src/combat/salvage_cast.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const Cover := preload("res://src/combat/horde_cover.gd")
@@ -160,17 +161,15 @@ func _carries_hit(body: Enemy, leader: bool) -> bool:
 			return body.crowd_tint().r > 1.0
 		var flash = body.shader_instances()[0].get_instance_shader_parameter("inst_flash_albedo")
 		return flash is Vector4 and flash.w > 0.0 and flash.w < 0.55
-	for paint: BaseMaterial3D in rest:
-		var struck := paint.albedo_color
-		if struck == rest[paint] or not paint.emission_enabled:
-			continue
-		if leader:
-			return true
-		body.set_lod_tier(Enemy.LodTier.FAR)
-		var handed_off: bool = body.is_proxy_rendered() and paint.albedo_color == rest[paint] and body.crowd_tint().r > 1.0
-		body.set_lod_tier(Enemy.LodTier.NEAR)
-		return handed_off and paint.albedo_color == struck
-	return false
+	# A plain-painted rig lights its outline and keeps its own colours.
+	if HitEdge.worn_by(body) == 0 or rest.keys().any(func(paint): return paint.albedo_color != rest[paint]):
+		return false
+	if leader:
+		return true
+	body.set_lod_tier(Enemy.LodTier.FAR)
+	var handed_off: bool = body.is_proxy_rendered() and body.crowd_tint().r > 1.0
+	body.set_lod_tier(Enemy.LodTier.NEAR)
+	return handed_off and HitEdge.worn_by(body) > 0
 
 
 func _has_dye(paint: PackedColorArray, finish: int) -> bool:
