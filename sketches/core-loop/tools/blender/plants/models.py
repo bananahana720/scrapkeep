@@ -1,4 +1,5 @@
-"""World one's plants: a gnarled pinyon-juniper, a sagebrush and a straw bunch grass.
+"""The plants: junipers, cottonwood, brush and grass for world one, fern, moss and hanging
+roots for the Sinkhole.
 
   blender -b --python-exit-code 1 -P tools/blender/plants/models.py [-- name ...]
 
@@ -512,6 +513,145 @@ def rabbitbrush(seed, detail):
     return step
 
 
+# --- the Sinkhole -----------------------------------------------------------
+
+def frond(surface, rng, base, azimuth, lean, length, slot, parts, phase, tint, ao):
+    """A frond arching out from the crown: a strip along a drooping path."""
+    out = Vector((math.cos(azimuth), 0.0, math.sin(azimuth)))
+    d = (UP * math.cos(lean) + out * math.sin(lean)).normalized()
+    side = out.cross(UP).normalized()
+    roll = rng.uniform(-0.5, 0.5)
+    p = base.copy()
+    rows = []
+    for i in range(parts + 1):
+        t = i / parts
+        flat = Matrix.Rotation(roll, 3, d) @ (side - d * side.dot(d)).normalized()
+        face = flat.cross(d).normalized()
+        if face.y < 0:
+            face = -face
+        n = face * 0.4 + UP * 0.6 + out * 0.3
+        w = length * 0.62
+        rows.append([surface.vert(p + flat * w * (u - 0.5) - face * abs(u - 0.5) * w * 0.16, n, tiles.broad_uv(slot, u, t * 0.995 + 0.002),
+                                  t * 0.8, phase, tint, ao[0] + (ao[1] - ao[0]) * min(1.0, t * 1.5)) for u in (0.0, 0.5, 1.0)])
+        p = p + d * (length / parts)
+        d = (d - UP * (0.35 + 1.3 * t) / parts + jitter(rng, 0.04)).normalized()
+    for a, b in zip(rows, rows[1:]):
+        for c in (0, 1):
+            surface.quad(a[c], a[c + 1], b[c + 1], b[c])
+
+
+def fern(seed, detail):
+    """A maidenhair rosette, a few of its fronds gone dry."""
+    rng = random.Random(seed)
+    step = Step()
+    keep = 1 if detail == 0 else 3
+    for i in range(34):
+        a = i * 2.39996 + rng.uniform(-0.3, 0.3)
+        inner = i / 34
+        base = Vector((math.cos(a) * 0.05 * (1.0 - inner), 0.01 + inner * 0.03, math.sin(a) * 0.05 * (1.0 - inner)))
+        lean = 1.15 - 0.9 * inner + rng.uniform(-0.18, 0.18)
+        length = rng.uniform(0.36, 0.6) * (1.0 - 0.25 * inner)
+        slot = tiles.FRONDS[1 if i % 5 == 1 else 0]
+        tint = tint_of(rng, 0.14, 0.05)
+        local = random.Random(seed * 613 + i)
+        phase = rng.random()
+        if i % keep:
+            continue
+        frond(step.leaf, local, base, a, lean, length * (1.0 if detail == 0 else 1.25), slot, 5 if detail == 0 else 2, phase, tint,
+              (0.35, 1.0))
+    return step
+
+
+def cushion(surface, rng, at, radius, height, around, rings):
+    """A low dome of moss, its picture laid on from above."""
+    spot = (0.5 + rng.uniform(-0.18, 0.18), 0.5 + rng.uniform(-0.18, 0.18))
+    wobble = rng.uniform(0, math.tau)
+    tint = tint_of(rng, 0.16, 0.06)
+    loops = []
+    for k in range(rings + 1):
+        t = k / rings
+        ring = []
+        for j in range(around):
+            a = math.tau * j / around
+            reach = radius * t * (1.0 + 0.24 * math.sin(3 * a + wobble) * t)
+            p = at + Vector((math.cos(a) * reach, height * (1.0 - t * t) - 0.015 * t, math.sin(a) * reach))
+            n = Vector((math.cos(a) * t * 1.2, 1.0, math.sin(a) * t * 1.2))
+            uv = tiles.broad_uv(tiles.MOSS, spot[0] + math.cos(a) * t * 0.22, spot[1] + math.sin(a) * t * 0.22)
+            ring.append(surface.vert(p, n, uv, 0.0, 0.0, tint, 0.95 - 0.4 * t))
+        loops.append(ring)
+    for a, b in zip(loops, loops[1:]):
+        for j in range(around):
+            surface.quad(a[j], a[(j + 1) % around], b[(j + 1) % around], b[j])
+
+
+def carpet(surface, rng, at, size, lift, turn):
+    """A ragged sheet of moss lying on the rock."""
+    cells = 3
+    tint = tint_of(rng, 0.14, 0.05)
+    ids = []
+    for j in range(cells + 1):
+        for i in range(cells + 1):
+            u, v = i / cells, j / cells
+            off = Matrix.Rotation(turn, 3, UP) @ Vector(((u - 0.5) * size, 0.0, (v - 0.5) * size))
+            high = lift * math.sin(math.pi * u) * math.sin(math.pi * v) + rng.uniform(0.0, 0.008)
+            ids.append(surface.vert(at + off + UP * (0.012 + high), UP, tiles.broad_uv(tiles.MOSS, u, v), 0.0, 0.0, tint, 0.8))
+    for j in range(cells):
+        for i in range(cells):
+            a = j * (cells + 1) + i
+            surface.quad(ids[a], ids[a + cells + 1], ids[a + cells + 2], ids[a + 1])
+
+
+def mossbed(seed, detail):
+    rng = random.Random(seed)
+    step = Step()
+    carpet(step.leaf, rng, Vector((0, 0, 0)), 1.9, 0.03, rng.uniform(0, math.tau))
+    for i in range(4):
+        a, r = rng.uniform(0, math.tau), rng.uniform(0.45, 1.0)
+        carpet(step.leaf, rng, Vector((math.cos(a) * r, 0.004 * (i + 1), math.sin(a) * r)), rng.uniform(0.6, 1.1), 0.02,
+               rng.uniform(0, math.tau))
+    for i in range(11):
+        a, r = rng.uniform(0, math.tau), abs(rng.gauss(0.0, 0.42))
+        radius = rng.uniform(0.09, 0.28)
+        local = random.Random(seed * 271 + i)
+        if detail and i % 3:
+            continue
+        cushion(step.leaf, local, Vector((math.cos(a) * r, 0.0, math.sin(a) * r)), radius, radius * rng.uniform(0.3, 0.55),
+                10 if detail == 0 else 6, 3 if detail == 0 else 2)
+    return step
+
+
+def roots(seed, detail):
+    """Pale roots let down from a crack in the roof; the foot of the model is its top."""
+    rng = random.Random(seed)
+    step = Step()
+    # Warm, against the blue of the cave's own light: the roof's stone has its lamps
+    # baked in and these do not.
+    pale = (1.25, 0.84, 0.62)
+    hair = (0.85, 0.8, 0.72)
+    for i in range(7):
+        a = i * 2.39996 + rng.uniform(-0.4, 0.4)
+        start = Vector((math.cos(a) * rng.uniform(0.1, 0.9), rng.uniform(0.2, 0.9), math.sin(a) * rng.uniform(0.1, 0.9)))
+        long = rng.uniform(7.0, 17.0) if i else 21.0
+        thick = 0.2 if i == 0 else rng.uniform(0.07, 0.14)
+        parts = 14 if detail == 0 else 7
+        phase = rng.random()
+        local = random.Random(seed * 97 + i)
+        pts = limb(local, start, Vector((math.cos(a) * 0.14, -1.0, math.sin(a) * 0.14)), long, 14, 0.13, -0.22)
+        pts = pts[::14 // parts] if parts < 14 else pts
+        radii = [thick * (1.0 - 0.85 * k / (len(pts) - 1)) for k in range(len(pts))]
+        tube(step.bark, pts, radii, 5 if detail == 0 else 3, wind=(0.05, 0.6), phase=phase, tint=pale, ao=(1.0, 1.0))
+        for k in range(5):
+            t = local.uniform(0.15, 0.95)
+            at, ahead = along(pts, t)
+            face = jitter(local, 1.0)
+            size = local.uniform(0.9, 2.2)
+            if detail and k % 3:
+                continue
+            card(step.leaf, tiles.HAIR, at + Vector((0.0, -size, 0.0)), UP, Vector((face.x, 0.0, face.z)) + Vector((0.01, 0, 0)),
+                 (size * 0.45, size), at, 0.6 * t + 0.2, phase, hair, 0.9, rows=2, curl=0.04, soft=0.3, sheet=tiles.broad_uv)
+    return step
+
+
 # --- writing ---------------------------------------------------------------
 
 def write_glb(path, steps):
@@ -574,6 +714,10 @@ PLANTS = {
     "w1_bunchgrass_a": (bunchgrass, 37, 3),
     "w1_cottonwood_a": (cottonwood, 53, 2),
     "w1_rabbitbrush_a": (rabbitbrush, 61, 3),
+    "w2_fern_a": (fern, 71, 2),
+    "w2_fern_b": (fern, 83, 2),
+    "w2_moss_a": (mossbed, 89, 2),
+    "w2_roots_a": (roots, 101, 2),
 }
 
 

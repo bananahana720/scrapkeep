@@ -1,9 +1,10 @@
-"""The leaf atlas and the bark of world one's plants, drawn from nothing.
+"""The leaf atlases and the barks of the plants, drawn from nothing.
 
   blender -b --python-exit-code 1 -P tools/blender/plants/textures.py
 
 Writes assets/plants/w1_leaf.png (colour + cut-out), w1_leaf_n.png, w1_bark.png and
-w1_bark_n.png. TILES names the sixteen squares of the leaf atlas; models.py reads it.
+w1_bark_n.png, the grey cottonwood bark, the pale root skin w2_root and the four-square
+atlases w1_broad and w2_cave. tiles.py names the squares; models.py reads it.
 """
 import math
 import os
@@ -355,19 +356,130 @@ def rabbit_fan(rng, seed):
     return sheet.resolve(shade=0.3, reach=9, grain=0.14, seed=seed)
 
 
-def broad_atlas():
+LEAFLET = [(94, 126, 58), (80, 112, 50), (108, 138, 68), (70, 98, 46)]
+LEAFLET_DRY = [(196, 186, 138), (146, 112, 72), (168, 140, 88)]
+STALK = [(46, 34, 30), (62, 44, 34)]
+
+
+def leaflet(sheet, rng, root, angle, size, z, color):
+    """A maidenhair leaflet: a little fan of blunt lobes on a hair of a stalk."""
+    end = (root[0] + math.cos(angle) * size * 0.3, root[1] + math.sin(angle) * size * 0.3, z)
+    sheet.path([root, end], 1.0, 0.8, STALK[0])
+    dark = (color[0] - 26, color[1] - 30, color[2] - 16)
+    for k, turn in enumerate((-0.95, -0.48, 0.0, 0.48, 0.95)):
+        reach = size * rng.uniform(0.62, 0.8)
+        tip = (end[0] + math.cos(angle + turn) * reach, end[1] + math.sin(angle + turn) * reach, z + rng.uniform(1, 6) + k)
+        sheet.capsule(end, tip, 1.4, size * 0.19, dark, pick(rng, [color], 7), 0.14)
+
+
+def frond(rng, seed, dry):
+    """One maidenhair frond, foot at the bottom: black stalks, fans of leaflets, gaps."""
+    sheet = paint.Sheet(TILE, TILE)
+    stem, _ = curve(rng, (TILE * 0.5, 2), math.pi / 2 + rng.uniform(-0.08, 0.08), TILE * 0.86, 14, rng.uniform(-0.02, 0.02), 0)
+    sheet.path(stem, 3.6, 1.2, STALK[1], STALK[0])
+    for i in range(3, len(stem)):
+        side = 1 if i % 2 else -1
+        t = i / (len(stem) - 1)
+        branch, _ = curve(rng, stem[i][:2], heading_at(stem, i) + side * rng.uniform(0.85, 1.2),
+                          TILE * (0.36 - 0.24 * t) * rng.uniform(0.85, 1.1), 4, -side * rng.uniform(0.02, 0.1), rng.uniform(-24, 24))
+        sheet.path(branch, 1.8, 0.8, STALK[0])
+        for j in range(1, len(branch)):
+            for turn in ((-1, 1) if j < len(branch) - 1 else (0,)):
+                dead = rng.random() < dry
+                color = pick(rng, LEAFLET_DRY if dead else LEAFLET, 8)
+                leaflet(sheet, rng, branch[j], heading_at(branch, j) + turn * rng.uniform(0.8, 1.2), rng.uniform(28, 40),
+                        branch[j][2] + rng.uniform(-8, 14), color)
+    leaflet(sheet, rng, stem[-1], heading_at(stem, len(stem) - 1), 38.0, stem[-1][2] + 8, pick(rng, LEAFLET, 8))
+    return sheet.resolve(shade=0.25, reach=9, grain=0.1, seed=seed)
+
+
+def moss(rng, seed):
+    """Moss from above: thousands of tiny shoots, thinning to a ragged edge."""
+    sheet = paint.Sheet(TILE, TILE)
+    greens = [(72, 80, 42), (88, 92, 48), (56, 64, 36), (100, 98, 58), (84, 72, 46)]
+    lobes = [(rng.uniform(0.02, 0.07), rng.randrange(3, 9), rng.uniform(0, math.tau)) for _ in range(3)]
+    for _ in range(11000):
+        a, r = rng.uniform(0, math.tau), math.sqrt(rng.random())
+        edge = 0.8 + sum(k * math.sin(n * a + w) for k, n, w in lobes)
+        x, y = TILE * (0.5 + 0.47 * r * math.cos(a)), TILE * (0.5 + 0.47 * r * math.sin(a))
+        # The rock shows through more and more toward the edge, in blotches, and a few
+        # lone tufts sit beyond it.
+        bare = min(1.0, max(0.0, (r / edge - 0.45) / 0.6))
+        blotch = math.sin(x * 0.083 + math.sin(y * 0.051) * 2.0) * math.sin(y * 0.071 + math.sin(x * 0.047) * 2.0)
+        if blotch < bare * 1.7 - 0.85 and rng.random() < 0.985:
+            continue
+        if r > edge and rng.random() < 0.9:
+            continue
+        # Patches of one green, as cushions of one plant.
+        patch = math.sin(x * 0.031 + 1.7) + math.sin(y * 0.027 - 0.6) + math.sin((x + y) * 0.019)
+        color = pick(rng, [greens[int((patch + 3.0) * 0.82) % len(greens)]] * 2 + greens, 9)
+        way, length = rng.uniform(0, math.tau), rng.uniform(4, 11)
+        sheet.capsule((x, y, patch * 9 + rng.uniform(-6, 6)), (x + math.cos(way) * length, y + math.sin(way) * length, patch * 9 + rng.uniform(2, 12)),
+                      3.2, 1.2, (color[0] - 20, color[1] - 20, color[2] - 10), color, 0.8)
+    return sheet.resolve(shade=0.55, reach=12, grain=0.18, seed=seed)
+
+
+def root_hair(rng, seed):
+    """The pale threads that hang off a root, thickest at the top."""
+    sheet = paint.Sheet(TILE, TILE)
+    pale = [(150, 134, 110), (132, 116, 94), (166, 152, 128)]
+    for _ in range(30):
+        x, y = TILE * (0.5 + rng.gauss(0.0, 0.14)), TILE - rng.uniform(4, 90)
+        pts, _ = curve(rng, (x, y), -math.pi / 2 + rng.uniform(-0.3, 0.3), rng.uniform(TILE * 0.2, y - 10), 9, rng.uniform(-0.03, 0.03),
+                       rng.uniform(-30, 30))
+        sheet.path(pts, rng.uniform(3.2, 6.0), 1.6, pick(rng, pale), pick(rng, pale))
+        for i in range(1, len(pts) - 1, 2):
+            side, _ = curve(rng, pts[i][:2], heading_at(pts, i) + rng.choice((-1, 1)) * rng.uniform(0.4, 1.0), rng.uniform(14, 44), 3,
+                            0.05, pts[i][2])
+            sheet.path(side, 2.4, 1.4, pick(rng, pale))
+    return sheet.resolve(shade=0.3, reach=8, grain=0.12, seed=seed)
+
+
+def root_bark():
+    """A young root's skin: pale, smooth, with long stringy creases. Wraps both ways."""
+    w, h = 256, 512
+    rng = random.Random(83)
+    sheet = paint.Sheet(w, h, wrap=True)
+    for x in range(0, w, 12):
+        for y in range(0, h, 70):
+            sheet.capsule((x, y, -20), (x, y + 100, -20), 10, 10, pick(rng, [(222, 184, 134), (206, 168, 118)]), None, 0.2)
+    skins = [(250, 214, 160), (234, 194, 140), (255, 232, 186), (214, 170, 116)]
+    for _ in range(260):
+        x, y = rng.uniform(0, w), rng.uniform(0, h)
+        length = rng.uniform(40, 150)
+        sheet.path([(x, y, 0), (x + rng.uniform(-6, 6), y + length * 0.5, rng.uniform(0, 8)), (x + rng.uniform(-9, 9), y + length, 0)],
+                   rng.uniform(3, 8), rng.uniform(2, 6), pick(rng, skins, 12), pick(rng, skins, 12), 0.5)
+    for _ in range(120):
+        x, y = rng.uniform(0, w), rng.uniform(0, h)
+        sheet.capsule((x, y, 14), (x + rng.uniform(4, 14), y + rng.uniform(-2, 2), 14), 1.6, 1.0, (136, 112, 84), None, 0.2)
+    rgb, _alpha, normal = sheet.resolve(shade=0.35, reach=8, grain=0.14, seed=84)
+    paint.write_png(os.path.join(OUT, "w2_root.png"), np.round(rgb).astype(np.uint8))
+    paint.write_png(os.path.join(OUT, "w2_root_n.png"), np.round((normal * 0.5 + 0.5) * 255).astype(np.uint8))
+
+
+def cave_atlas():
+    makers = {tiles.FRONDS[0]: lambda r, s: frond(r, s, 0.03), tiles.FRONDS[1]: lambda r, s: frond(r, s, 0.3),
+              tiles.MOSS: moss, tiles.HAIR: root_hair}
+    four_squares("w2_cave", 3000, makers)
+
+
+def four_squares(name, first_seed, makers):
     color = np.zeros((BROAD, BROAD, 4), np.uint8)
     normal = np.full((BROAD, BROAD, 3), (128, 128, 255), np.uint8)
-    for slot in range(4):
-        seed = 2000 + slot * 41
-        rgb, alpha, n = (rabbit_fan if slot == tiles.RABBIT else cottonwood_spray)(random.Random(seed), seed)
+    for slot, make in makers.items():
+        seed = first_seed + slot * 41
+        rgb, alpha, n = make(random.Random(seed), seed)
         x, y = (slot % 2) * TILE, (slot // 2) * TILE
         color[y:y + TILE, x:x + TILE, :3] = np.round(rgb).astype(np.uint8)
         color[y:y + TILE, x:x + TILE, 3] = np.round(alpha * _margin(TILE, 6) * 255).astype(np.uint8)
         normal[y:y + TILE, x:x + TILE] = np.round((n * 0.5 + 0.5) * 255).astype(np.uint8)
-        print("broad tile", slot, "cover %.2f" % alpha.mean(), flush=True)
-    paint.write_png(os.path.join(OUT, "w1_broad.png"), color)
-    paint.write_png(os.path.join(OUT, "w1_broad_n.png"), normal)
+        print(name, "tile", slot, "cover %.2f" % alpha.mean(), flush=True)
+    paint.write_png(os.path.join(OUT, name + ".png"), color)
+    paint.write_png(os.path.join(OUT, name + "_n.png"), normal)
+
+
+def broad_atlas():
+    four_squares("w1_broad", 2000, {slot: rabbit_fan if slot == tiles.RABBIT else cottonwood_spray for slot in range(4)})
 
 
 def cottonwood_bark():
@@ -487,3 +599,5 @@ if __name__ == "__main__":
     cottonwood_bark()
     atlas()
     broad_atlas()
+    cave_atlas()
+    root_bark()
