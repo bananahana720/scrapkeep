@@ -22,8 +22,8 @@
       8294,
       2488
      ],
-     "radius": 5.376,
-     "height": 5.5
+     "radius": 5.368,
+     "height": 5.595
     },
     "b": {
      "lod": [
@@ -36,8 +36,8 @@
       8760,
       2628
      ],
-     "radius": 5.32,
-     "height": 5.463
+     "radius": 5.309,
+     "height": 5.558
     }
    }
   },
@@ -282,12 +282,12 @@
       "res://assets/models/park/props/dam/lunch_pail_a_lod2.glb"
      ],
      "tris": [
-      1012,
-      506,
-      151
+      1380,
+      690,
+      197
      ],
-     "radius": 1.333,
-     "height": 1.184
+     "radius": 1.479,
+     "height": 1.182
     },
     "b": {
      "lod": [
@@ -296,12 +296,12 @@
       "res://assets/models/park/props/dam/lunch_pail_b_lod2.glb"
      ],
      "tris": [
-      1192,
-      591,
-      172
+      1296,
+      647,
+      187
      ],
-     "radius": 1.473,
-     "height": 0.901
+     "radius": 1.614,
+     "height": 0.95
     },
     "c": {
      "lod": [
@@ -310,12 +310,12 @@
       "res://assets/models/park/props/dam/lunch_pail_c_lod2.glb"
      ],
      "tris": [
-      1988,
-      986,
-      280
+      1620,
+      810,
+      231
      ],
-     "radius": 1.993,
-     "height": 1.174
+     "radius": 1.542,
+     "height": 1.171
     }
    }
   },

@@ -151,7 +151,9 @@ test("absent wallpaper and load guard", async () => {
   );
   assert.throws(() => guardLoad(40, [40]), /Load/);
   assert.throws(() => guardLoad(40, [45]), /Load/);
-  assert.equal(guardLoad(40, [39.99]).loadavg[0], 39.99);
+  const loadSample = guardLoad(40, [39.99]);
+  assert.equal(loadSample.loadavg[0], 39.99);
+  assert.ok(Number.isInteger(loadSample.nproc) && loadSample.nproc > 0);
 });
 
 test(

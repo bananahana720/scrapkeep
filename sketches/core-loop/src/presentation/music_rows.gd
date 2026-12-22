@@ -99,7 +99,7 @@ const ROWS := {
 	"3-1": {"synth_theme": 2, "ace_manifest": "res://assets/music_ace/highdraft/manifest.json"},
 	"3-2": {"synth_theme": 2, "ace_manifest": "res://assets/music_ace/highdraft_crown/manifest.json"},
 	"brindle": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/brindle/manifest.json"},
-	"waking": {"synth_theme": 1, "ace_manifest": "res://assets/music_ace/waking/manifest.json"},
+	"waking": {"synth_theme": 1, "phase_rockfall": true, "ace_manifest": "res://assets/music_ace/waking/manifest.json"},
 	"mind": {"synth_theme": 2, "ace_manifest": "res://assets/music_ace/mind/manifest.json"},
 	"brindle-p1-requisition": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/brindle_p1_requisition/manifest.json"},
 	"brindle-p2-furnace": {"synth_theme": 0, "ace_manifest": "res://assets/music_ace/brindle_p2_furnace/manifest.json"},
@@ -191,6 +191,10 @@ static func resolve(stage = "default", sidecar_dir := "", stages = StageDefs) ->
 
 
 const ROAM_BY_WORLD := {1: "roam-spillway", 2: "roam-dig", 3: "roam-highdraft"}
+
+
+static func phase_rockfall(track: String) -> bool:
+	return bool(ROWS.get(track, {}).get("phase_rockfall", false))
 
 
 static func roam_pack_for_stage(stage: int, stages = StageDefs) -> String:

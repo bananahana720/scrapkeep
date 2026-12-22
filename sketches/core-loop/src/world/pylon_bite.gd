@@ -17,6 +17,6 @@ static func weight(n_y: float) -> float:
 
 
 const BERM_ROWS := {
-	"park_pit": ["dump_berm_east", "dump_berm_west", "rim_road_berm", "haul_ramp_berm", "wash_berm", "bench3_west_berm"],
+	"park_pit": ["dump_berm_east", "dump_berm_west", "bench3_west_berm"],
 }
 const BERM_PAD_M := 2.0

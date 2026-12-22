@@ -15853,23 +15853,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant a LOD0 (2736 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; polished and baked."
+    "notes": "rabbitbrush variant a LOD0 (2728 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.8851,
+     -0.5785,
      0,
-     -0.764
+     -0.6748
     ],
     "max": [
-     0.8851,
-     1.7415,
-     0.764
+     0.5785,
+     1.223,
+     0.6748
     ],
     "size": [
-     1.7702,
-     1.7415,
-     1.528
+     1.157,
+     1.223,
+     1.3496
     ]
    }
   },
@@ -15881,23 +15881,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant a LOD1 (1368 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rabbitbrush variant a LOD1 (1364 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8805,
+     -0.5796,
      0,
-     -0.764
+     -0.6746
     ],
     "max": [
-     0.881,
-     1.7415,
-     0.7608
+     0.5774,
+     1.2212,
+     0.6722
     ],
     "size": [
-     1.7615,
-     1.7415,
-     1.5248
+     1.157,
+     1.2212,
+     1.3468
     ]
    }
   },
@@ -15909,23 +15909,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant a LOD2 (398 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rabbitbrush variant a LOD2 (394 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8608,
+     -0.5885,
      0,
-     -0.7487
+     -0.6695
     ],
     "max": [
-     0.8758,
-     1.7307,
-     0.7604
+     0.5866,
+     1.2096,
+     0.6773
     ],
     "size": [
-     1.7366,
-     1.7307,
-     1.5091
+     1.1751,
+     1.2096,
+     1.3468
     ]
    }
   },
@@ -15937,23 +15937,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant b LOD0 (1812 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; polished and baked."
+    "notes": "rabbitbrush variant b LOD0 (2192 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7176,
+     -0.6212,
      0,
-     -0.672
+     -0.587
     ],
     "max": [
-     0.7176,
-     0.9768,
-     0.672
+     0.6212,
+     0.6909,
+     0.587
     ],
     "size": [
-     1.4352,
-     0.9768,
-     1.344
+     1.2424,
+     0.6909,
+     1.174
     ]
    }
   },
@@ -15965,23 +15965,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant b LOD1 (906 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rabbitbrush variant b LOD1 (1096 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7188,
+     -0.6205,
      0,
-     -0.6689
+     -0.5908
     ],
     "max": [
-     0.7188,
-     0.9754,
-     0.6685
+     0.618,
+     0.6946,
+     0.5885
     ],
     "size": [
-     1.4376,
-     0.9754,
-     1.3374
+     1.2385,
+     0.6946,
+     1.1793
     ]
    }
   },
@@ -15993,23 +15993,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant b LOD2 (263 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rabbitbrush variant b LOD2 (316 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7038,
+     -0.6304,
      0,
-     -0.6703
+     -0.5831
     ],
     "max": [
-     0.7036,
-     0.9495,
-     0.6576
+     0.6209,
+     0.694,
+     0.5804
     ],
     "size": [
-     1.4074,
-     0.9495,
-     1.3279
+     1.2513,
+     0.694,
+     1.1635
     ]
    }
   },
@@ -16021,22 +16021,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant c LOD0 (2944 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; polished and baked."
+    "notes": "rabbitbrush variant c LOD0 (2636 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.9499,
+     -0.9496,
      0,
      -0.9501
     ],
     "max": [
-     0.9499,
-     1.648,
+     0.9496,
+     1.177,
      0.9501
     ],
     "size": [
-     1.8998,
-     1.648,
+     1.8992,
+     1.177,
      1.9002
     ]
    }
@@ -16049,23 +16049,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant c LOD1 (1472 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rabbitbrush variant c LOD1 (1318 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.9503,
+     -0.9508,
      0,
-     -0.9489
+     -0.9495
     ],
     "max": [
-     0.9491,
-     1.6478,
-     0.9501
+     0.9515,
+     1.1733,
+     0.9514
     ],
     "size": [
-     1.8994,
-     1.6478,
-     1.899
+     1.9023,
+     1.1733,
+     1.9009
     ]
    }
   },
@@ -16077,23 +16077,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_crown.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/crown.py",
-    "notes": "rabbitbrush variant c LOD2 (433 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rabbitbrush variant c LOD2 (375 tris): Dusk-flowering rabbitbrush, a sage-green clump with dusty yellow plumes; in c it has grown up through a fallen iron wheel. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.9565,
+     -0.9692,
      0,
-     -0.9372
+     -0.9693
     ],
     "max": [
-     0.9522,
-     1.6175,
-     0.9377
+     0.9437,
+     1.1481,
+     0.9514
     ],
     "size": [
-     1.9087,
-     1.6175,
-     1.8749
+     1.9129,
+     1.1481,
+     1.9207
     ]
    }
   },
@@ -19759,17 +19759,17 @@
     "min": [
      -3.7852,
      0,
-     -4.0562
+     -4.0602
     ],
     "max": [
      3.7852,
-     5.5002,
-     4.0562
+     5.5948,
+     4.0602
     ],
     "size": [
      7.5704,
-     5.5002,
-     8.1124
+     5.5948,
+     8.1204
     ]
    }
   },
@@ -19787,17 +19787,17 @@
     "min": [
      -3.7852,
      0,
-     -4.0532
+     -4.0571
     ],
     "max": [
      3.7853,
-     5.4998,
-     4.0511
+     5.5908,
+     4.055
     ],
     "size": [
      7.5705,
-     5.4998,
-     8.1043
+     5.5908,
+     8.1121
     ]
    }
   },
@@ -19827,17 +19827,17 @@
     "min": [
      -3.7762,
      0,
-     -4.0418
+     -4.0449
     ],
     "max": [
      3.783,
-     5.4779,
-     4.0715
+     5.5712,
+     4.0754
     ],
     "size": [
      7.5592,
-     5.4779,
-     8.1133
+     5.5712,
+     8.1203
     ]
    }
   },
@@ -19879,17 +19879,17 @@
     "min": [
      -3.7706,
      0,
-     -4.0547
+     -4.0585
     ],
     "max": [
      3.7706,
-     5.4626,
-     4.0547
+     5.5577,
+     4.0585
     ],
     "size": [
      7.5412,
-     5.4626,
-     8.1094
+     5.5577,
+     8.117
     ]
    }
   },
@@ -19907,17 +19907,17 @@
     "min": [
      -3.7682,
      0,
-     -4.0543
+     -4.0573
     ],
     "max": [
      3.7706,
-     5.4626,
-     4.0495
+     5.5577,
+     4.0534
     ],
     "size": [
      7.5388,
-     5.4626,
-     8.1038
+     5.5577,
+     8.1107
     ]
    }
   },
@@ -19935,17 +19935,17 @@
     "min": [
      -3.7821,
      0,
-     -4.0425
+     -4.0449
     ],
     "max": [
      3.7576,
-     5.4212,
-     4.0699
+     5.5128,
+     4.0738
     ],
     "size": [
      7.5397,
-     5.4212,
-     8.1124
+     5.5128,
+     8.1187
     ]
    }
   },
@@ -20797,23 +20797,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD0 (1012 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant a LOD0 (1380 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.2141,
+     -1.2908,
      0,
-     -1.2481
+     -1.2871
     ],
     "max": [
-     1.2141,
-     1.1838,
-     1.2481
+     1.2908,
+     1.1818,
+     1.2871
     ],
     "size": [
-     2.4282,
-     1.1838,
-     2.4962
+     2.5816,
+     1.1818,
+     2.5742
     ]
    }
   },
@@ -20825,23 +20825,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD1 (506 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant a LOD1 (690 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2103,
+     -1.2819,
      0,
-     -1.2534
+     -1.292
     ],
     "max": [
-     1.2084,
-     1.1568,
-     1.249
+     1.2884,
+     1.1571,
+     1.2907
     ],
     "size": [
-     2.4187,
-     1.1568,
-     2.5024
+     2.5703,
+     1.1571,
+     2.5827
     ]
    }
   },
@@ -20853,23 +20853,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant a LOD2 (151 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant a LOD2 (197 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.226,
+     -1.2819,
      0,
-     -1.2492
+     -1.2906
     ],
     "max": [
-     1.2084,
-     1.1483,
-     1.249
+     1.3252,
+     1.1657,
+     1.288
     ],
     "size": [
-     2.4344,
-     1.1483,
-     2.4982
+     2.6071,
+     1.1657,
+     2.5786
     ]
    }
   },
@@ -20881,23 +20881,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD0 (1192 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant b LOD0 (1296 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.343,
+     -1.3387,
      0,
-     -1.2477
+     -1.2988
     ],
     "max": [
-     1.343,
-     0.9009,
-     1.2477
+     1.3387,
+     0.9501,
+     1.2988
     ],
     "size": [
-     2.686,
-     0.9009,
-     2.4954
+     2.6774,
+     0.9501,
+     2.5976
     ]
    }
   },
@@ -20909,23 +20909,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD1 (591 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant b LOD1 (647 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3416,
+     -1.3348,
      0,
-     -1.2536
+     -1.2988
     ],
     "max": [
-     1.3319,
-     0.8843,
-     1.2506
+     1.3298,
+     0.9363,
+     1.2946
     ],
     "size": [
-     2.6735,
-     0.8843,
-     2.5042
+     2.6646,
+     0.9363,
+     2.5934
     ]
    }
   },
@@ -20937,23 +20937,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant b LOD2 (172 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant b LOD2 (187 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3601,
+     -1.3659,
      0,
-     -1.2495
+     -1.2962
     ],
     "max": [
-     1.3319,
-     0.8805,
-     1.2506
+     1.3298,
+     0.9042,
+     1.2946
     ],
     "size": [
-     2.692,
-     0.8805,
-     2.5001
+     2.6957,
+     0.9042,
+     2.5908
     ]
    }
   },
@@ -20965,23 +20965,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD0 (1988 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
+    "notes": "lunch_pail variant c LOD0 (1620 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.4928,
+     -1.4088,
      0,
-     -1.5499
+     -1.2694
     ],
     "max": [
-     1.4928,
-     1.1741,
-     1.5499
+     1.4088,
+     1.1706,
+     1.2694
     ],
     "size": [
-     2.9856,
-     1.1741,
-     3.0998
+     2.8176,
+     1.1706,
+     2.5388
     ]
    }
   },
@@ -20993,23 +20993,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD1 (986 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant c LOD1 (810 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4931,
+     -1.3998,
      0,
-     -1.5466
+     -1.2752
     ],
     "max": [
-     1.4818,
-     1.1626,
-     1.5541
+     1.412,
+     1.1529,
+     1.2739
     ],
     "size": [
-     2.9749,
-     1.1626,
-     3.1007
+     2.8118,
+     1.1529,
+     2.5491
     ]
    }
   },
@@ -21021,23 +21021,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_dam.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/dam.py",
-    "notes": "lunch_pail variant c LOD2 (280 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lunch_pail variant c LOD2 (231 tris): A crew member's pail, thermos and tin cup left on a flat rock, one lunch break never finished. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.5011,
+     -1.3998,
      0,
-     -1.5477
+     -1.2755
     ],
     "max": [
-     1.4818,
-     1.1494,
-     1.5541
+     1.4057,
+     1.1506,
+     1.2739
     ],
     "size": [
-     2.9829,
-     1.1494,
-     3.1018
+     2.8055,
+     1.1506,
+     2.5494
     ]
    }
   },
@@ -23593,23 +23593,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD0 (1356 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "notes": "bunk_cots variant a LOD0 (2702 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.62,
      0,
-     -0.8364
+     -1.3118
     ],
     "max": [
-     1.6,
-     1.61,
-     0.8364
+     1.62,
+     1.66,
+     1.3118
     ],
     "size": [
-     3.2,
-     1.61,
-     1.6728
+     3.24,
+     1.66,
+     2.6236
     ]
    }
   },
@@ -23621,23 +23621,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD1 (678 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant a LOD1 (1350 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.62,
      0,
-     -0.8334
+     -1.3082
     ],
     "max": [
-     1.6,
-     1.61,
-     0.838
+     1.62,
+     1.6593,
+     1.3082
     ],
     "size": [
-     3.2,
-     1.61,
-     1.6714
+     3.24,
+     1.6593,
+     2.6164
     ]
    }
   },
@@ -23649,23 +23649,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant a LOD2 (200 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant a LOD2 (400 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.6065,
      0,
-     -0.8177
+     -1.318
     ],
     "max": [
-     1.6,
-     1.61,
-     0.8372
+     1.6065,
+     1.6607,
+     1.318
     ],
     "size": [
-     3.2,
-     1.61,
-     1.6549
+     3.213,
+     1.6607,
+     2.636
     ]
    }
   },
@@ -23677,23 +23677,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD0 (1236 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "notes": "bunk_cots variant b LOD0 (2510 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.62,
      0,
-     -0.7092
+     -1.199
     ],
     "max": [
-     1.6,
-     1.9516,
-     0.7092
+     1.62,
+     1.66,
+     1.199
     ],
     "size": [
-     3.2,
-     1.9516,
-     1.4184
+     3.24,
+     1.66,
+     2.398
     ]
    }
   },
@@ -23705,23 +23705,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD1 (618 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant b LOD1 (1254 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.62,
      0,
-     -0.7031
+     -1.1961
     ],
     "max": [
-     1.6,
-     1.9494,
-     0.7118
+     1.62,
+     1.6593,
+     1.1953
     ],
     "size": [
-     3.2,
-     1.9494,
-     1.4149
+     3.24,
+     1.6593,
+     2.3914
     ]
    }
   },
@@ -23733,23 +23733,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant b LOD2 (184 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant b LOD2 (372 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6,
+     -1.6065,
      0,
-     -0.6856
+     -1.2051
     ],
     "max": [
-     1.6,
-     1.9559,
-     0.7077
+     1.6065,
+     1.6607,
+     1.1953
     ],
     "size": [
-     3.2,
-     1.9559,
-     1.3933
+     3.213,
+     1.6607,
+     2.4004
     ]
    }
   },
@@ -23761,23 +23761,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD0 (1624 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
+    "notes": "bunk_cots variant c LOD0 (2254 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.7058,
+     -1.53,
      0,
-     -0.8566
+     -1.2847
     ],
     "max": [
-     1.7058,
-     1.0493,
-     0.8566
+     1.53,
+     1.083,
+     1.2847
     ],
     "size": [
-     3.4116,
-     1.0493,
-     1.7132
+     3.06,
+     1.083,
+     2.5694
     ]
    }
   },
@@ -23789,23 +23789,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD1 (812 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant c LOD1 (1126 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.7025,
+     -1.53,
      0,
-     -0.8566
+     -1.2847
     ],
     "max": [
-     1.7025,
-     1.0493,
-     0.8592
+     1.53,
+     1.081,
+     1.2824
     ],
     "size": [
-     3.405,
-     1.0493,
-     1.7158
+     3.06,
+     1.081,
+     2.5671
     ]
    }
   },
@@ -23817,23 +23817,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "bunk_cots variant c LOD2 (244 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bunk_cots variant c LOD2 (316 tris): A canvas cot under a lean-to, boots tucked beneath. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6975,
+     -1.54,
      0,
-     -0.8749
+     -1.291
     ],
     "max": [
-     1.6975,
-     1.0435,
-     0.8549
+     1.54,
+     1.0669,
+     1.2824
     ],
     "size": [
-     3.395,
-     1.0435,
-     1.7298
+     3.08,
+     1.0669,
+     2.5734
     ]
    }
   },
@@ -25441,23 +25441,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant a LOD0 (2232 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
+    "notes": "reed_clump variant a LOD0 (1656 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -1.2265,
      0,
-     -1.0091
+     -1.0131
     ],
     "max": [
      1.2265,
-     2.6572,
-     1.0091
+     1.8923,
+     1.0131
     ],
     "size": [
      2.453,
-     2.6572,
-     2.0182
+     1.8923,
+     2.0262
     ]
    }
   },
@@ -25469,23 +25469,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant a LOD1 (1116 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant a LOD1 (828 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.2265,
      0,
-     -1.0085
+     -1.0124
     ],
     "max": [
      1.2265,
-     2.6572,
-     1.0091
+     1.8927,
+     1.013
     ],
     "size": [
      2.453,
-     2.6572,
-     2.0176
+     1.8927,
+     2.0254
     ]
    }
   },
@@ -25497,23 +25497,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant a LOD2 (334 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant a LOD2 (248 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2355,
+     -1.2265,
      0,
-     -0.9973
+     -1.0137
     ],
     "max": [
-     1.2151,
-     2.5792,
-     0.9992
+     1.2265,
+     1.8936,
+     1.0127
     ],
     "size": [
-     2.4506,
-     2.5792,
-     1.9965
+     2.453,
+     1.8936,
+     2.0264
     ]
    }
   },
@@ -25525,7 +25525,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant b LOD0 (1704 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
+    "notes": "reed_clump variant b LOD0 (1272 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -25535,12 +25535,12 @@
     ],
     "max": [
      1.2265,
-     1.6986,
+     1.3659,
      1.0205
     ],
     "size": [
      2.453,
-     1.6986,
+     1.3659,
      2.041
     ]
    }
@@ -25553,7 +25553,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant b LOD1 (852 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant b LOD1 (636 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -25563,12 +25563,12 @@
     ],
     "max": [
      1.2265,
-     1.6986,
+     1.3663,
      1.0205
     ],
     "size": [
      2.453,
-     1.6986,
+     1.3663,
      2.0404
     ]
    }
@@ -25581,7 +25581,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant b LOD2 (256 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant b LOD2 (190 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -25590,13 +25590,13 @@
      -1.0125
     ],
     "max": [
-     1.2151,
-     1.6615,
+     1.2265,
+     1.3628,
      1.0106
     ],
     "size": [
-     2.4506,
-     1.6615,
+     2.462,
+     1.3628,
      2.0231
     ]
    }
@@ -25609,7 +25609,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant c LOD0 (2304 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
+    "notes": "reed_clump variant c LOD0 (1632 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -25619,12 +25619,12 @@
     ],
     "max": [
      1.2265,
-     1.4373,
+     1.0945,
      0.9952
     ],
     "size": [
      2.453,
-     1.4373,
+     1.0945,
      1.9904
     ]
    }
@@ -25637,7 +25637,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant c LOD1 (1152 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant c LOD1 (816 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -25647,12 +25647,12 @@
     ],
     "max": [
      1.2265,
-     1.4398,
+     1.0938,
      0.9952
     ],
     "size": [
      2.453,
-     1.4398,
+     1.0938,
      1.9904
     ]
    }
@@ -25665,23 +25665,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_flume.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/flume.py",
-    "notes": "reed_clump variant c LOD2 (346 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "reed_clump variant c LOD2 (244 tris): Cattails and reeds crowding a damp patch where the canal seeps through the flume footing. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2151,
+     -1.2265,
      0,
-     -0.9753
+     -0.9854
     ],
     "max": [
-     1.2355,
-     1.4328,
+     1.2265,
+     1.0986,
      0.9854
     ],
     "size": [
-     2.4506,
-     1.4328,
-     1.9607
+     2.453,
+     1.0986,
+     1.9708
     ]
    }
   },
@@ -28453,23 +28453,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant a LOD0 (10584 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
+    "notes": "lookout_hut variant a LOD0 (10596 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -3.123,
      0,
-     -2.7539
+     -2.7528
     ],
     "max": [
      3.123,
-     4.8146,
-     2.7539
+     4.8466,
+     2.7528
     ],
     "size": [
      6.246,
-     4.8146,
-     5.5078
+     4.8466,
+     5.5056
     ]
    }
   },
@@ -28481,23 +28481,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant a LOD1 (5292 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lookout_hut variant a LOD1 (5298 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -3.1277,
      0,
-     -2.7531
+     -2.7519
     ],
     "max": [
      3.1272,
-     4.8146,
-     2.7529
+     4.8466,
+     2.7518
     ],
     "size": [
      6.2549,
-     4.8146,
-     5.506
+     4.8466,
+     5.5037
     ]
    }
   },
@@ -28515,17 +28515,17 @@
     "min": [
      -3.117,
      0,
-     -2.75
+     -2.7531
     ],
     "max": [
-     3.1232,
-     4.7934,
-     2.7379
+     3.1262,
+     4.8213,
+     2.7384
     ],
     "size": [
-     6.2402,
-     4.7934,
-     5.4879
+     6.2432,
+     4.8213,
+     5.4915
     ]
    }
   },
@@ -28537,23 +28537,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant b LOD0 (10940 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
+    "notes": "lookout_hut variant b LOD0 (10936 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
      -2.8738,
      0,
-     -2.9978
+     -2.9997
     ],
     "max": [
      2.8738,
-     4.8049,
-     2.9978
+     4.8361,
+     2.9997
     ],
     "size": [
      5.7476,
-     4.8049,
-     5.9956
+     4.8361,
+     5.9994
     ]
    }
   },
@@ -28565,23 +28565,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "lookout_hut variant b LOD1 (5470 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "lookout_hut variant b LOD1 (5468 tris): A fire crew's timber cab on short stilts with a round window and a log board; the roof is going, then the floor. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -2.8747,
      0,
-     -2.9963
+     -2.9981
     ],
     "max": [
      2.8738,
-     4.8049,
-     2.9978
+     4.8361,
+     2.9997
     ],
     "size": [
      5.7485,
-     4.8049,
-     5.9941
+     4.8361,
+     5.9978
     ]
    }
   },
@@ -28599,17 +28599,17 @@
     "min": [
      -2.8657,
      0,
-     -3.0011
+     -2.9929
     ],
     "max": [
      2.8909,
-     4.7892,
-     2.9996
+     4.8213,
+     3.0015
     ],
     "size": [
      5.7566,
-     4.7892,
-     6.0007
+     4.8213,
+     5.9944
     ]
    }
   },
@@ -28653,17 +28653,17 @@
    },
    "bounds": {
     "min": [
-     -2.1167,
+     -2.1166,
      0,
      -2.8502
     ],
     "max": [
-     2.1136,
+     2.1143,
      3.6343,
      2.8502
     ],
     "size": [
-     4.2303,
+     4.2309,
      3.6343,
      5.7004
     ]
@@ -28686,12 +28686,12 @@
      -2.8572
     ],
     "max": [
-     2.1069,
+     2.1094,
      3.6371,
      2.853
     ],
     "size": [
-     4.2237,
+     4.2262,
      3.6371,
      5.7102
     ]
@@ -29713,23 +29713,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant a LOD0 (2248 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
+    "notes": "patch_bolt variant a LOD0 (928 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.8182,
+     -0.802,
      0,
-     -0.8034
+     -0.7181
     ],
     "max": [
-     0.8182,
-     0.6368,
-     0.8034
+     0.802,
+     0.5436,
+     0.7181
     ],
     "size": [
-     1.6364,
-     0.6368,
-     1.6068
+     1.604,
+     0.5436,
+     1.4362
     ]
    }
   },
@@ -29741,23 +29741,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant a LOD1 (1124 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant a LOD1 (464 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8182,
+     -0.802,
      0,
-     -0.8034
+     -0.7238
     ],
     "max": [
-     0.8185,
-     0.6368,
-     0.8034
+     0.8019,
+     0.5441,
+     0.7181
     ],
     "size": [
-     1.6367,
-     0.6368,
-     1.6068
+     1.6039,
+     0.5441,
+     1.4419
     ]
    }
   },
@@ -29769,23 +29769,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant a LOD2 (336 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant a LOD2 (137 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8182,
+     -0.7952,
      0,
-     -0.8034
+     -0.7235
     ],
     "max": [
-     0.818,
-     0.6369,
-     0.8034
+     0.7999,
+     0.5308,
+     0.71
     ],
     "size": [
-     1.6362,
-     0.6369,
-     1.6068
+     1.5951,
+     0.5308,
+     1.4335
     ]
    }
   },
@@ -29797,23 +29797,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant b LOD0 (2920 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
+    "notes": "patch_bolt variant b LOD0 (1592 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7312,
+     -0.7945,
      0,
-     -0.6358
+     -0.7152
     ],
     "max": [
-     0.7312,
-     0.5851,
-     0.6358
+     0.7945,
+     0.5618,
+     0.7152
     ],
     "size": [
-     1.4624,
-     0.5851,
-     1.2716
+     1.589,
+     0.5618,
+     1.4304
     ]
    }
   },
@@ -29825,23 +29825,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant b LOD1 (1460 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant b LOD1 (796 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7312,
+     -0.7945,
      0,
-     -0.6358
+     -0.7152
     ],
     "max": [
-     0.7314,
-     0.5851,
-     0.6358
+     0.7949,
+     0.5618,
+     0.7152
     ],
     "size": [
-     1.4626,
-     0.5851,
-     1.2716
+     1.5894,
+     0.5618,
+     1.4304
     ]
    }
   },
@@ -29853,23 +29853,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant b LOD2 (438 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant b LOD2 (238 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7321,
+     -0.7876,
      0,
-     -0.6371
+     -0.7065
     ],
     "max": [
-     0.7309,
-     0.5852,
-     0.6358
+     0.7959,
+     0.5484,
+     0.7106
     ],
     "size": [
-     1.463,
-     0.5852,
-     1.2729
+     1.5835,
+     0.5484,
+     1.4171
     ]
    }
   },
@@ -29881,23 +29881,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD0 (2852 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
+    "notes": "patch_bolt variant c LOD0 (960 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7872,
+     -0.7807,
      0,
-     -0.7417
+     -0.709
     ],
     "max": [
-     0.7872,
-     0.502,
-     0.7417
+     0.7807,
+     0.3952,
+     0.709
     ],
     "size": [
-     1.5744,
-     0.502,
-     1.4834
+     1.5614,
+     0.3952,
+     1.418
     ]
    }
   },
@@ -29909,23 +29909,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD1 (1426 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant c LOD1 (480 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7872,
+     -0.7788,
      0,
-     -0.7417
+     -0.7134
     ],
     "max": [
-     0.7875,
-     0.502,
-     0.7417
+     0.7784,
+     0.3952,
+     0.704
     ],
     "size": [
-     1.5747,
-     0.502,
-     1.4834
+     1.5572,
+     0.3952,
+     1.4174
     ]
    }
   },
@@ -29937,23 +29937,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "patch_bolt variant c LOD2 (428 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "patch_bolt variant c LOD2 (133 tris): A bolt of patch canvas and a tin sewing kit spilled on a flat rock, needles, thread and buttons. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7854,
+     -0.7788,
      0,
-     -0.7444
+     -0.714
     ],
     "max": [
-     0.787,
-     0.5012,
-     0.7417
+     0.7757,
+     0.4032,
+     0.7012
     ],
     "size": [
-     1.5724,
-     0.5012,
-     1.4861
+     1.5545,
+     0.4032,
+     1.4152
     ]
    }
   },
@@ -30721,23 +30721,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD0 (1080 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "notes": "stone_scatter variant a LOD0 (528 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.8491,
+     -1.2344,
      0,
-     -0.7682
+     -0.64
     ],
     "max": [
-     0.8491,
-     0.6773,
-     0.7682
+     1.2344,
+     0.5572,
+     0.64
     ],
     "size": [
-     1.6982,
-     0.6773,
-     1.5364
+     2.4688,
+     0.5572,
+     1.28
     ]
    }
   },
@@ -30749,23 +30749,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD1 (540 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant a LOD1 (264 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8478,
+     -1.2229,
      0,
-     -0.7679
+     -0.6379
     ],
     "max": [
-     0.8451,
-     0.6764,
-     0.7771
+     1.2372,
+     0.5427,
+     0.6445
     ],
     "size": [
-     1.6929,
-     0.6764,
-     1.545
+     2.4601,
+     0.5427,
+     1.2824
     ]
    }
   },
@@ -30777,23 +30777,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant a LOD2 (162 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant a LOD2 (98 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.8659,
+     -1.2166,
      0,
-     -0.7651
+     -0.6379
     ],
     "max": [
-     0.8557,
-     0.6829,
-     0.7753
+     1.2423,
+     0.4735,
+     0.6445
     ],
     "size": [
-     1.7216,
-     0.6829,
-     1.5404
+     2.4589,
+     0.4735,
+     1.2824
     ]
    }
   },
@@ -30805,23 +30805,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD0 (1464 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "notes": "stone_scatter variant b LOD0 (652 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.3735,
+     -1.3499,
      0,
-     -0.9118
+     -1.259
     ],
     "max": [
-     1.3735,
-     0.3576,
-     0.9118
+     1.3499,
+     0.3715,
+     1.259
     ],
     "size": [
-     2.747,
-     0.3576,
-     1.8236
+     2.6998,
+     0.3715,
+     2.518
     ]
    }
   },
@@ -30833,23 +30833,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD1 (732 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant b LOD1 (326 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3683,
+     -1.3556,
      0,
-     -0.9045
+     -1.2607
     ],
     "max": [
-     1.3656,
-     0.3561,
-     0.9161
+     1.3501,
+     0.3451,
+     1.2492
     ],
     "size": [
-     2.7339,
-     0.3561,
-     1.8206
+     2.7057,
+     0.3451,
+     2.5099
     ]
    }
   },
@@ -30861,23 +30861,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant b LOD2 (218 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant b LOD2 (152 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.3719,
+     -1.3489,
      0,
-     -0.93
+     -1.2607
     ],
     "max": [
-     1.3729,
-     0.3703,
-     0.916
+     1.3457,
+     0.3451,
+     1.2652
     ],
     "size": [
-     2.7448,
-     0.3703,
-     1.846
+     2.6946,
+     0.3451,
+     2.5259
     ]
    }
   },
@@ -30889,23 +30889,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD0 (1168 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
+    "notes": "stone_scatter variant c LOD0 (848 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.0244,
+     -1.2436,
      0,
-     -1.1692
+     -0.993
     ],
     "max": [
-     1.0244,
-     0.8507,
-     1.1692
+     1.2436,
+     0.7581,
+     0.993
     ],
     "size": [
-     2.0488,
-     0.8507,
-     2.3384
+     2.4872,
+     0.7581,
+     1.986
     ]
    }
   },
@@ -30917,23 +30917,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD1 (584 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant c LOD1 (424 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0225,
+     -1.2436,
      0,
-     -1.1674
+     -0.9912
     ],
     "max": [
-     1.0225,
-     0.8501,
-     1.1692
+     1.2418,
+     0.7574,
+     0.993
     ],
     "size": [
-     2.045,
-     0.8501,
-     2.3366
+     2.4854,
+     0.7574,
+     1.9842
     ]
    }
   },
@@ -30945,23 +30945,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_islands.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/islands.py",
-    "notes": "stone_scatter variant c LOD2 (273 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "stone_scatter variant c LOD2 (119 tris): Slickrock cobbles and a cairn kicked half over; the mesa is always shedding. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0253,
+     -1.2451,
      0,
-     -1.1674
+     -0.9912
     ],
     "max": [
-     1.0225,
-     0.8471,
-     1.1708
+     1.2418,
+     0.7407,
+     0.9894
     ],
     "size": [
-     2.0478,
-     0.8471,
-     2.3382
+     2.4869,
+     0.7407,
+     1.9806
     ]
    }
   },
@@ -31785,23 +31785,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "blast_mat variant a LOD2 (235 tris): A woven blasting mat dragged off the last shot and left slumped over the rubble it was meant to hold down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "blast_mat variant a LOD2 (644 tris): A woven blasting mat dragged off the last shot and left slumped over the rubble it was meant to hold down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6912,
+     -1.7015,
      0,
-     -0.8631
+     -0.91
     ],
     "max": [
      1.6991,
-     0.6928,
-     0.986
+     0.7546,
+     0.8918
     ],
     "size": [
-     3.3903,
-     0.6928,
-     1.8491
+     3.4006,
+     0.7546,
+     1.8018
     ]
    }
   },
@@ -31869,23 +31869,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "blast_mat variant b LOD2 (158 tris): A woven blasting mat dragged off the last shot and left slumped over the rubble it was meant to hold down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "blast_mat variant b LOD2 (530 tris): A woven blasting mat dragged off the last shot and left slumped over the rubble it was meant to hold down. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.5619,
+     -1.5521,
      0,
      -0.8612
     ],
     "max": [
-     1.5342,
-     0.7115,
-     0.8709
+     1.5407,
+     0.7171,
+     0.8847
     ],
     "size": [
-     3.0961,
-     0.7115,
-     1.7321
+     3.0928,
+     0.7171,
+     1.7459
     ]
    }
   },
@@ -31897,23 +31897,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant a LOD0 (908 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
+    "notes": "bursage variant a LOD0 (2480 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.0485,
+     -1.0381,
      0,
-     -0.8611
+     -0.8347
     ],
     "max": [
-     1.0485,
-     1.0538,
-     0.8611
+     1.0381,
+     0.8615,
+     0.8347
     ],
     "size": [
-     2.097,
-     1.0538,
-     1.7222
+     2.0762,
+     0.8615,
+     1.6694
     ]
    }
   },
@@ -31925,23 +31925,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant a LOD1 (448 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant a LOD1 (1226 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0544,
+     -1.0395,
      0,
-     -0.8584
+     -0.8418
     ],
     "max": [
-     1.0551,
-     1.0526,
-     0.8646
+     1.034,
+     0.853,
+     0.8362
     ],
     "size": [
-     2.1095,
-     1.0526,
-     1.723
+     2.0735,
+     0.853,
+     1.678
     ]
    }
   },
@@ -31953,23 +31953,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant a LOD2 (130 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant a LOD2 (354 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.0423,
+     -1.0577,
      0,
-     -0.8342
+     -0.8418
     ],
     "max": [
-     1.0416,
-     1.0199,
-     0.8583
+     1.034,
+     0.853,
+     0.8362
     ],
     "size": [
-     2.0839,
-     1.0199,
-     1.6925
+     2.0917,
+     0.853,
+     1.678
     ]
    }
   },
@@ -31981,23 +31981,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant b LOD0 (816 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
+    "notes": "bursage variant b LOD0 (1888 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.9977,
+     -0.9141,
      0,
-     -0.8485
+     -0.8594
     ],
     "max": [
-     0.9977,
-     1.3769,
-     0.8485
+     0.9141,
+     1.3231,
+     0.8594
     ],
     "size": [
-     1.9954,
-     1.3769,
-     1.697
+     1.8282,
+     1.3231,
+     1.7188
     ]
    }
   },
@@ -32009,23 +32009,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant b LOD1 (403 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant b LOD1 (938 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.005,
+     -0.9112,
      0,
-     -0.8485
+     -0.8594
     ],
     "max": [
-     0.9977,
-     1.3709,
-     0.8485
+     0.908,
+     1.3193,
+     0.8587
     ],
     "size": [
-     2.0027,
-     1.3709,
-     1.697
+     1.8192,
+     1.3193,
+     1.7181
     ]
    }
   },
@@ -32037,23 +32037,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant b LOD2 (115 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant b LOD2 (267 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.9902,
+     -0.9112,
      0,
-     -0.8432
+     -0.8497
     ],
     "max": [
-     0.9867,
-     1.3336,
-     0.8449
+     0.908,
+     1.319,
+     0.8344
     ],
     "size": [
-     1.9769,
-     1.3336,
-     1.6881
+     1.8192,
+     1.319,
+     1.6841
     ]
    }
   },
@@ -32065,23 +32065,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant c LOD0 (1356 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
+    "notes": "bursage variant c LOD0 (2920 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.1967,
+     -1.1539,
      0,
-     -1.0369
+     -0.9868
     ],
     "max": [
-     1.1967,
-     0.8431,
-     1.0369
+     1.1539,
+     0.6948,
+     0.9868
     ],
     "size": [
-     2.3934,
-     0.8431,
-     2.0738
+     2.3078,
+     0.6948,
+     1.9736
     ]
    }
   },
@@ -32093,23 +32093,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant c LOD1 (674 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant c LOD1 (1448 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.1967,
+     -1.1558,
      0,
-     -1.0447
+     -0.9908
     ],
     "max": [
-     1.1967,
-     0.8379,
-     1.0369
+     1.1489,
+     0.6929,
+     0.9897
     ],
     "size": [
-     2.3934,
-     0.8379,
-     2.0816
+     2.3047,
+     0.6929,
+     1.9805
     ]
    }
   },
@@ -32121,23 +32121,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "bursage variant c LOD2 (195 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "bursage variant c LOD2 (419 tris): Bursage and brittle desert scrub taking back the bench, greying with the season. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.2263,
+     -1.1502,
      0,
-     -1.0428
+     -0.9943
     ],
     "max": [
-     1.1885,
-     0.8322,
-     1.0333
+     1.1489,
+     0.6948,
+     0.9897
     ],
     "size": [
-     2.4148,
-     0.8322,
-     2.0761
+     2.2991,
+     0.6948,
+     1.984
     ]
    }
   },
@@ -32159,12 +32159,12 @@
     ],
     "max": [
      2.4338,
-     3.1818,
+     3.1863,
      2.1875
     ],
     "size": [
      4.8676,
-     3.1818,
+     3.1863,
      4.375
     ]
    }
@@ -32187,12 +32187,12 @@
     ],
     "max": [
      2.4327,
-     3.1818,
+     3.1863,
      2.1875
     ],
     "size": [
      4.8665,
-     3.1818,
+     3.1863,
      4.375
     ]
    }
@@ -32215,12 +32215,12 @@
     ],
     "max": [
      2.4344,
-     3.1672,
+     3.1717,
      2.1798
     ],
     "size": [
      4.8682,
-     3.1672,
+     3.1717,
      4.3649
     ]
    }
@@ -32317,23 +32317,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant a LOD0 (680 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
+    "notes": "cholla variant a LOD0 (784 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.5903,
+     -0.5728,
      0,
-     -0.5781
+     -0.5635
     ],
     "max": [
-     0.5903,
-     2.1202,
-     0.5781
+     0.5728,
+     1.915,
+     0.5635
     ],
     "size": [
-     1.1806,
-     2.1202,
-     1.1562
+     1.1456,
+     1.915,
+     1.127
     ]
    }
   },
@@ -32345,23 +32345,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant a LOD1 (340 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant a LOD1 (392 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.5903,
+     -0.5781,
      0,
-     -0.5781
+     -0.5589
     ],
     "max": [
-     0.5903,
-     2.1194,
-     0.5781
+     0.5781,
+     1.9155,
+     0.5599
     ],
     "size": [
-     1.1806,
-     2.1194,
-     1.1562
+     1.1562,
+     1.9155,
+     1.1188
     ]
    }
   },
@@ -32373,23 +32373,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant a LOD2 (102 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant a LOD2 (118 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.5939,
+     -0.5781,
      0,
-     -0.5506
+     -0.5318
     ],
     "max": [
-     0.5858,
-     2.0886,
-     0.5957
+     0.5781,
+     1.8889,
+     0.5696
     ],
     "size": [
-     1.1797,
-     2.0886,
-     1.1463
+     1.1562,
+     1.8889,
+     1.1014
     ]
    }
   },
@@ -32401,23 +32401,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant b LOD0 (1368 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
+    "notes": "cholla variant b LOD0 (1452 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7025,
+     -0.703,
      0,
-     -0.7083
+     -0.7113
     ],
     "max": [
-     0.7025,
-     1.6815,
-     0.7083
+     0.703,
+     1.4773,
+     0.7113
     ],
     "size": [
-     1.405,
-     1.6815,
-     1.4166
+     1.406,
+     1.4773,
+     1.4226
     ]
    }
   },
@@ -32429,23 +32429,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant b LOD1 (684 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant b LOD1 (726 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7025,
+     -0.696,
      0,
-     -0.7083
+     -0.7082
     ],
     "max": [
-     0.705,
-     1.6808,
-     0.7083
+     0.7065,
+     1.4775,
+     0.707
     ],
     "size": [
-     1.4075,
-     1.6808,
-     1.4166
+     1.4025,
+     1.4775,
+     1.4152
     ]
    }
   },
@@ -32457,23 +32457,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant b LOD2 (204 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant b LOD2 (214 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.6987,
+     -0.6946,
      0,
-     -0.706
+     -0.6902
     ],
     "max": [
-     0.7075,
-     1.667,
-     0.7021
+     0.7065,
+     1.4559,
+     0.7265
     ],
     "size": [
-     1.4062,
-     1.667,
-     1.4081
+     1.4011,
+     1.4559,
+     1.4167
     ]
    }
   },
@@ -32485,7 +32485,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant c LOD0 (1516 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
+    "notes": "cholla variant c LOD0 (1500 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
@@ -32495,12 +32495,12 @@
     ],
     "max": [
      0.7828,
-     1.1641,
+     1.0257,
      0.7269
     ],
     "size": [
      1.5656,
-     1.1641,
+     1.0257,
      1.4538
     ]
    }
@@ -32513,7 +32513,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant c LOD1 (758 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant c LOD1 (750 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -32523,12 +32523,12 @@
     ],
     "max": [
      0.7844,
-     1.1636,
+     1.0257,
      0.7269
     ],
     "size": [
      1.5672,
-     1.1636,
+     1.0257,
      1.4573
     ]
    }
@@ -32541,22 +32541,22 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "cholla variant c LOD2 (226 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cholla variant c LOD2 (223 tris): Cholla, jointed and fuzzy, standing in cluster or fallen in a mat of dropped joints. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7926,
+     -0.7801,
      0,
      -0.7319
     ],
     "max": [
      0.787,
-     1.1451,
+     1.0199,
      0.7246
     ],
     "size": [
-     1.5796,
-     1.1451,
+     1.5671,
+     1.0199,
      1.4565
     ]
    }
@@ -32793,7 +32793,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "core_trays variant a LOD2 (185 tris): Drill-core trays on low trestles; the grey-green cores carry thin copper-carbonate veins. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "core_trays variant a LOD2 (232 tris): Drill-core trays on low trestles; the grey-green cores carry thin copper-carbonate veins. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -32803,12 +32803,12 @@
     ],
     "max": [
      1.6694,
-     0.9906,
+     0.9875,
      1.5132
     ],
     "size": [
      3.3388,
-     0.9906,
+     0.9875,
      3.0264
     ]
    }
@@ -32877,7 +32877,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "core_trays variant b LOD2 (172 tris): Drill-core trays on low trestles; the grey-green cores carry thin copper-carbonate veins. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "core_trays variant b LOD2 (272 tris): Drill-core trays on low trestles; the grey-green cores carry thin copper-carbonate veins. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -32886,12 +32886,12 @@
      -1.5132
     ],
     "max": [
-     1.6766,
+     1.6789,
      0.9001,
      1.5132
     ],
     "size": [
-     3.3565,
+     3.3588,
      0.9001,
      3.0264
     ]
@@ -33885,7 +33885,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "hose_coil variant a LOD2 (251 tris): A driller's air hose coiled down by habit, and the jackhammer dropped beside it at the whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "hose_coil variant a LOD2 (320 tris): A driller's air hose coiled down by habit, and the jackhammer dropped beside it at the whistle. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -33896,12 +33896,12 @@
     "max": [
      1.7027,
      0.5546,
-     0.6211
+     0.6066
     ],
     "size": [
      3.4018,
      0.5546,
-     1.2242
+     1.2097
     ]
    }
   },
@@ -34389,23 +34389,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "notice_post variant a LOD2 (86 tris): A bench notice post: shift times and a blasting schedule, sun-bleached to blank boards. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "notice_post variant a LOD2 (264 tris): A bench notice post: shift times and a blasting schedule, sun-bleached to blank boards. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.5522,
+     -0.5501,
      0,
-     -0.4747
+     -0.4453
     ],
     "max": [
-     0.5522,
-     2.2463,
-     0.4584
+     0.5501,
+     2.2429,
+     0.4534
     ],
     "size": [
-     1.1044,
-     2.2463,
-     0.9331
+     1.1002,
+     2.2429,
+     0.8987
     ]
    }
   },
@@ -35733,23 +35733,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "saguaro_bones variant a LOD2 (60 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saguaro_bones variant a LOD2 (242 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.5013,
+     -2.4961,
      0,
-     -1.1007
+     -1.0969
     ],
     "max": [
      2.4941,
-     0.693,
-     1.1113
+     0.7035,
+     1.0999
     ],
     "size": [
-     4.9954,
-     0.693,
-     2.212
+     4.9902,
+     0.7035,
+     2.1968
     ]
    }
   },
@@ -35817,23 +35817,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "saguaro_bones variant b LOD2 (44 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saguaro_bones variant b LOD2 (174 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6212,
+     -1.5916,
      0,
      -0.6112
     ],
     "max": [
      1.5928,
-     1.0871,
-     0.5918
+     1.09,
+     0.6055
     ],
     "size": [
-     3.214,
-     1.0871,
-     1.203
+     3.1844,
+     1.09,
+     1.2167
     ]
    }
   },
@@ -35901,23 +35901,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "saguaro_bones variant c LOD2 (96 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "saguaro_bones variant c LOD2 (268 tris): A saguaro that died before the pit opened: the flesh long gone, its woody ribs bleached and fallen. Never upright and never tall, so it cannot read as the park's living saguaro anchors. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
      -1.9683,
      0,
-     -1.0346
+     -1.0453
     ],
     "max": [
      1.9643,
-     0.9237,
+     0.9223,
      1.0518
     ],
     "size": [
      3.9326,
-     0.9237,
-     2.0864
+     0.9223,
+     2.0971
     ]
    }
   },
@@ -36153,7 +36153,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "timber_lagging variant a LOD2 (106 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "timber_lagging variant a LOD2 (132 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -36163,12 +36163,12 @@
     ],
     "max": [
      1.9456,
-     0.3148,
+     0.3068,
      1.208
     ],
     "size": [
      3.9117,
-     0.3148,
+     0.3068,
      2.4304
     ]
    }
@@ -36237,7 +36237,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "timber_lagging variant b LOD2 (148 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "timber_lagging variant b LOD2 (184 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -36321,7 +36321,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "timber_lagging variant c LOD2 (286 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "timber_lagging variant c LOD2 (358 tris): Lagging planks and short props left in a low heap beside the bench, ready for a shoring job. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -36332,12 +36332,12 @@
     "max": [
      1.7883,
      1.2862,
-     1.3955
+     1.3696
     ],
     "size": [
      3.6049,
      1.2862,
-     2.7884
+     2.7625
     ]
    }
   },
@@ -36657,7 +36657,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_pit.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/pit.py",
-    "notes": "water_tank variant a LOD2 (312 tris): Round haul-road water tank on timber cribs with a hose reel, bled dry at shift end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "water_tank variant a LOD2 (395 tris): Round haul-road water tank on timber cribs with a hose reel, bled dry at shift end. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -36666,14 +36666,14 @@
      -1.5302
     ],
     "max": [
-     2.2337,
+     2.1483,
      2.8874,
-     1.5324
+     1.5441
     ],
     "size": [
-     4.3909,
+     4.3055,
      2.8874,
-     3.0626
+     3.0743
     ]
    }
   },
@@ -36965,7 +36965,35 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "cave_fern variant a LOD1 (945 tris): Ferns and moss mats where skylights let in light; they grow through everything the crew left. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cave_fern variant a LOD1 (1200 tris): Ferns and moss mats where skylights let in light; they grow through everything the crew left. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+   },
+   "bounds": {
+    "min": [
+     -1.1512,
+     0,
+     -1.24
+    ],
+    "max": [
+     1.1539,
+     1.0134,
+     1.2436
+    ],
+    "size": [
+     2.3051,
+     1.0134,
+     2.4836
+    ]
+   }
+  },
+  {
+   "id": "dprop_sinkhole_cave_fern_a_lod2",
+   "path": "res://assets/models/park/props/sinkhole/cave_fern_a_lod2.glb",
+   "class": "dress_prop",
+   "ships": true,
+   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
+   "provenance": {
+    "recipe": "tools/blender/park/props/sinkhole.py",
+    "notes": "cave_fern variant a LOD2 (1083 tris): Ferns and moss mats where skylights let in light; they grow through everything the crew left. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -36982,34 +37010,6 @@
      2.2982,
      1.005,
      2.4795
-    ]
-   }
-  },
-  {
-   "id": "dprop_sinkhole_cave_fern_a_lod2",
-   "path": "res://assets/models/park/props/sinkhole/cave_fern_a_lod2.glb",
-   "class": "dress_prop",
-   "ships": true,
-   "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
-   "provenance": {
-    "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "cave_fern variant a LOD2 (215 tris): Ferns and moss mats where skylights let in light; they grow through everything the crew left. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
-   },
-   "bounds": {
-    "min": [
-     -1.1477,
-     0,
-     -1.2386
-    ],
-    "max": [
-     1.1488,
-     1.0074,
-     1.2386
-    ],
-    "size": [
-     2.2965,
-     1.0074,
-     2.4772
     ]
    }
   },
@@ -37049,23 +37049,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "cave_fern variant b LOD1 (1462 tris): Ferns and moss mats where skylights let in light; they grow through everything the crew left. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cave_fern variant b LOD1 (1834 tris): Ferns and moss mats where skylights let in light; they grow through everything the crew left. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6112,
+     -1.612,
      0,
-     -1.4575
+     -1.4584
     ],
     "max": [
-     1.6111,
+     1.6118,
      1.2715,
      1.4592
     ],
     "size": [
-     3.2223,
+     3.2238,
      1.2715,
-     2.9167
+     2.9176
     ]
    }
   },
@@ -37077,23 +37077,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "cave_fern variant b LOD2 (316 tris): Ferns and moss mats where skylights let in light; they grow through everything the crew left. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "cave_fern variant b LOD2 (1676 tris): Ferns and moss mats where skylights let in light; they grow through everything the crew left. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6135,
+     -1.6112,
      0,
-     -1.4574
+     -1.4584
     ],
     "max": [
      1.6111,
-     1.2633,
-     1.4579
+     1.2715,
+     1.4592
     ],
     "size": [
-     3.2246,
-     1.2633,
-     2.9153
+     3.2223,
+     1.2715,
+     2.9176
     ]
    }
   },
@@ -37189,23 +37189,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant a LOD0 (1600 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; polished and baked."
+    "notes": "coat_hooks variant a LOD0 (1980 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.7633,
+     -0.7768,
      0,
-     -0.6559
+     -0.5799
     ],
     "max": [
-     0.7633,
-     1.4369,
-     0.6559
+     0.7768,
+     1.4633,
+     0.5799
     ],
     "size": [
-     1.5266,
-     1.4369,
-     1.3118
+     1.5536,
+     1.4633,
+     1.1598
     ]
    }
   },
@@ -37217,23 +37217,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant a LOD1 (800 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coat_hooks variant a LOD1 (990 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7638,
+     -0.7768,
      0,
-     -0.6554
+     -0.572
     ],
     "max": [
-     0.7633,
-     1.4354,
-     0.6559
+     0.7753,
+     1.46,
+     0.5799
     ],
     "size": [
-     1.5271,
-     1.4354,
-     1.3113
+     1.5521,
+     1.46,
+     1.1519
     ]
    }
   },
@@ -37245,23 +37245,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant a LOD2 (240 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coat_hooks variant a LOD2 (291 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.7515,
+     -0.7704,
      0,
-     -0.6476
+     -0.572
     ],
     "max": [
-     0.7631,
-     1.4036,
-     0.6559
+     0.7812,
+     1.4314,
+     0.5799
     ],
     "size": [
-     1.5146,
-     1.4036,
-     1.3035
+     1.5516,
+     1.4314,
+     1.1519
     ]
    }
   },
@@ -37273,23 +37273,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant b LOD0 (1224 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; polished and baked."
+    "notes": "coat_hooks variant b LOD0 (1756 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.5412,
+     -1.5265,
      0,
-     -1.0552
+     -1.0463
     ],
     "max": [
-     1.5412,
-     0.5569,
-     1.0552
+     1.5265,
+     0.5614,
+     1.0463
     ],
     "size": [
-     3.0824,
-     0.5569,
-     2.1104
+     3.053,
+     0.5614,
+     2.0926
     ]
    }
   },
@@ -37301,23 +37301,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant b LOD1 (606 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coat_hooks variant b LOD1 (878 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.535,
+     -1.523,
      0,
-     -1.055
+     -1.0451
     ],
     "max": [
-     1.5473,
-     0.5554,
-     1.0559
+     1.5265,
+     0.56,
+     1.0463
     ],
     "size": [
-     3.0823,
-     0.5554,
-     2.1109
+     3.0495,
+     0.56,
+     2.0914
     ]
    }
   },
@@ -37329,23 +37329,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "coat_hooks variant b LOD2 (148 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "coat_hooks variant b LOD2 (227 tris): Hooks on a short post where a miner hung a canvas coat, hand lamp and mug before the shift ended. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.535,
+     -1.5203,
      0,
-     -1.0752
+     -1.04
     ],
     "max": [
-     1.5409,
-     0.5286,
-     1.0638
+     1.5303,
+     0.5693,
+     1.0472
     ],
     "size": [
-     3.0759,
-     0.5286,
-     2.139
+     3.0506,
+     0.5693,
+     2.0872
     ]
    }
   },
@@ -37357,23 +37357,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant a LOD0 (1420 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; polished and baked."
+    "notes": "column_stubs variant a LOD0 (2108 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.4298,
+     -1.4592,
      0,
-     -1.5965
+     -1.5505
     ],
     "max": [
-     1.4298,
-     1.364,
-     1.5965
+     1.4592,
+     1.3978,
+     1.5505
     ],
     "size": [
-     2.8596,
-     1.364,
-     3.193
+     2.9184,
+     1.3978,
+     3.101
     ]
    }
   },
@@ -37385,23 +37385,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant a LOD1 (710 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "column_stubs variant a LOD1 (1054 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4298,
+     -1.455,
      0,
-     -1.596
+     -1.5489
     ],
     "max": [
-     1.4268,
-     1.364,
-     1.5939
+     1.4638,
+     1.385,
+     1.5512
     ],
     "size": [
-     2.8566,
-     1.364,
-     3.1899
+     2.9188,
+     1.385,
+     3.1001
     ]
    }
   },
@@ -37413,23 +37413,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant a LOD2 (212 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "column_stubs variant a LOD2 (314 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4333,
+     -1.4657,
      0,
-     -1.5794
+     -1.5065
     ],
     "max": [
-     1.4368,
-     1.3417,
-     1.5869
+     1.4709,
+     1.3304,
+     1.5596
     ],
     "size": [
-     2.8701,
-     1.3417,
-     3.1663
+     2.9366,
+     1.3304,
+     3.0661
     ]
    }
   },
@@ -37441,23 +37441,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant b LOD0 (1420 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; polished and baked."
+    "notes": "column_stubs variant b LOD0 (2104 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.4531,
+     -1.4552,
      0,
-     -1.6112
+     -1.5542
     ],
     "max": [
-     1.4531,
-     2.5622,
-     1.6112
+     1.4552,
+     2.4234,
+     1.5542
     ],
     "size": [
-     2.9062,
-     2.5622,
-     3.2224
+     2.9104,
+     2.4234,
+     3.1084
     ]
    }
   },
@@ -37469,23 +37469,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant b LOD1 (710 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "column_stubs variant b LOD1 (1052 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4509,
+     -1.4489,
      0,
-     -1.6107
+     -1.5545
     ],
     "max": [
-     1.4496,
-     2.5622,
-     1.6085
+     1.4559,
+     2.4131,
+     1.5542
     ],
     "size": [
-     2.9005,
-     2.5622,
-     3.2192
+     2.9048,
+     2.4131,
+     3.1087
     ]
    }
   },
@@ -37497,23 +37497,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant b LOD2 (212 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "column_stubs variant b LOD2 (313 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.4465,
+     -1.4597,
      0,
-     -1.6302
+     -1.5009
     ],
     "max": [
-     1.448,
-     2.5399,
-     1.6022
+     1.4643,
+     2.3977,
+     1.5633
     ],
     "size": [
-     2.8945,
-     2.5399,
-     3.2324
+     2.924,
+     2.3977,
+     3.0642
     ]
    }
   },
@@ -37525,23 +37525,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant c LOD0 (1180 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; polished and baked."
+    "notes": "column_stubs variant c LOD0 (1692 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -1.6857,
+     -1.6336,
      0,
-     -1.5952
+     -1.5668
     ],
     "max": [
-     1.6857,
-     1.3487,
-     1.5952
+     1.6336,
+     1.4033,
+     1.5668
     ],
     "size": [
-     3.3714,
-     1.3487,
-     3.1904
+     3.2672,
+     1.4033,
+     3.1336
     ]
    }
   },
@@ -37553,23 +37553,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant c LOD1 (590 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "column_stubs variant c LOD1 (846 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6855,
+     -1.6237,
      0,
-     -1.5947
+     -1.5668
     ],
     "max": [
-     1.6857,
-     1.3514,
-     1.5952
+     1.6273,
+     1.3922,
+     1.5597
     ],
     "size": [
-     3.3712,
-     1.3514,
-     3.1899
+     3.251,
+     1.3922,
+     3.1265
     ]
    }
   },
@@ -37581,23 +37581,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "column_stubs variant c LOD2 (176 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "column_stubs variant c LOD2 (254 tris): Broken basalt column stubs from the tube floor, pale lichen on their tops. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -1.6842,
+     -1.6341,
      0,
-     -1.6133
+     -1.619
     ],
     "max": [
-     1.6829,
-     1.337,
-     1.6117
+     1.6456,
+     1.3725,
+     1.5681
     ],
     "size": [
-     3.3671,
-     1.337,
-     3.225
+     3.2797,
+     1.3725,
+     3.1871
     ]
    }
   },
@@ -38421,7 +38421,7 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "hose_reel variant a LOD2 (298 tris): Pump hose wound on a timber reel in CABLE grey; the crew left the loose end coiled flat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "hose_reel variant a LOD2 (372 tris): Pump hose wound on a timber reel in CABLE grey; the crew left the loose end coiled flat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
@@ -38431,12 +38431,12 @@
     ],
     "max": [
      1.2596,
-     1.384,
+     1.3668,
      1.1056
     ],
     "size": [
      2.5359,
-     1.384,
+     1.3668,
      2.1914
     ]
    }
@@ -38505,11 +38505,11 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "hose_reel variant b LOD2 (366 tris): Pump hose wound on a timber reel in CABLE grey; the crew left the loose end coiled flat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "hose_reel variant b LOD2 (458 tris): Pump hose wound on a timber reel in CABLE grey; the crew left the loose end coiled flat. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -2.2959,
+     -2.3296,
      0,
      -1.3868
     ],
@@ -38519,7 +38519,7 @@
      1.3834
     ],
     "size": [
-     4.5959,
+     4.6296,
      1.0968,
      2.7702
     ]
@@ -39037,23 +39037,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "rain_gauge variant a LOD0 (1580 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; polished and baked."
+    "notes": "rain_gauge variant a LOD0 (1796 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.6871,
+     -0.4891,
      0,
-     -0.6673
+     -0.4405
     ],
     "max": [
-     0.6871,
-     1.3836,
-     0.6673
+     0.4891,
+     1.4582,
+     0.4405
     ],
     "size": [
-     1.3742,
-     1.3836,
-     1.3346
+     0.9782,
+     1.4582,
+     0.881
     ]
    }
   },
@@ -39065,23 +39065,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "rain_gauge variant a LOD1 (790 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rain_gauge variant a LOD1 (898 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.6877,
+     -0.4891,
      0,
-     -0.6668
+     -0.437
     ],
     "max": [
-     0.6871,
-     1.3865,
-     0.6658
+     0.489,
+     1.4562,
+     0.4373
     ],
     "size": [
-     1.3748,
-     1.3865,
-     1.3326
+     0.9781,
+     1.4562,
+     0.8743
     ]
    }
   },
@@ -39093,23 +39093,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "rain_gauge variant a LOD2 (234 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rain_gauge variant a LOD2 (257 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.6889,
+     -0.4711,
      0,
-     -0.6735
+     -0.437
     ],
     "max": [
-     0.6799,
-     1.3853,
-     0.6715
+     0.4892,
+     1.4423,
+     0.4376
     ],
     "size": [
-     1.3688,
-     1.3853,
-     1.345
+     0.9603,
+     1.4423,
+     0.8746
     ]
    }
   },
@@ -39121,23 +39121,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "rain_gauge variant b LOD0 (1868 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; polished and baked."
+    "notes": "rain_gauge variant b LOD0 (2220 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; polished and baked."
    },
    "bounds": {
     "min": [
-     -0.9636,
+     -0.7961,
      0,
-     -0.6555
+     -0.5293
     ],
     "max": [
-     0.9636,
-     1.3887,
-     0.6555
+     0.7961,
+     1.4705,
+     0.5293
     ],
     "size": [
-     1.9272,
-     1.3887,
-     1.311
+     1.5922,
+     1.4705,
+     1.0586
     ]
    }
   },
@@ -39149,23 +39149,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "rain_gauge variant b LOD1 (934 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rain_gauge variant b LOD1 (1110 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.9632,
+     -0.7961,
      0,
-     -0.6555
+     -0.5265
     ],
     "max": [
-     0.9636,
-     1.3887,
-     0.6562
+     0.7939,
+     1.4685,
+     0.5293
     ],
     "size": [
-     1.9268,
-     1.3887,
-     1.3117
+     1.59,
+     1.4685,
+     1.0558
     ]
    }
   },
@@ -39177,23 +39177,23 @@
    "loader": "src/presentation/park_props.gd (vignette file src/world/park/props/park_sinkhole.json)",
    "provenance": {
     "recipe": "tools/blender/park/props/sinkhole.py",
-    "notes": "rain_gauge variant b LOD2 (277 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
+    "notes": "rain_gauge variant b LOD2 (321 tris): Drip gauge on a short post: the crew counted every drop falling down from the skylights. Deterministic; Decimate (collapse) copy of the polished, baked LOD0."
    },
    "bounds": {
     "min": [
-     -0.9712,
+     -0.7975,
      0,
-     -0.6591
+     -0.5265
     ],
     "max": [
-     0.9681,
-     1.3865,
-     0.6561
+     0.7939,
+     1.4764,
+     0.5213
     ],
     "size": [
-     1.9393,
-     1.3865,
-     1.3152
+     1.5914,
+     1.4764,
+     1.0478
     ]
    }
   },
@@ -41473,6 +41473,17 @@
    "exception_why": "Opt-in device with independently controlled state parts; existing prop class covers one small static mesh. Limits asserted by device_props_asset_test."
   },
   {
+   "id": "boom_log",
+   "path": "res://assets/models/world_one/boom_log.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume chained drift log)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_small_props.py",
+    "note": "6.6 x 1.2 x 1.0 m debarked drift log with iron collars and chain lugs. Origin on ground."
+   }
+  },
+  {
    "id": "camp_chaser",
    "path": "res://assets/models/world_one/camp_chaser.glb",
    "class": "park_large",
@@ -41940,6 +41951,144 @@
    "exception_why": "landmark dam: ceilings 3,000 T / 9,000 V / 3 D in dam_asset_test"
   },
   {
+   "id": "domino_num_1",
+   "path": "res://assets/models/world_one/domino_num_1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 1)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 1 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_2",
+   "path": "res://assets/models/world_one/domino_num_2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 2)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 2 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_3",
+   "path": "res://assets/models/world_one/domino_num_3.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 3)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 3 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_4",
+   "path": "res://assets/models/world_one/domino_num_4.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 4)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 4 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_5",
+   "path": "res://assets/models/world_one/domino_num_5.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 5)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 5 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_6",
+   "path": "res://assets/models/world_one/domino_num_6.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 6)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 6 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_7",
+   "path": "res://assets/models/world_one/domino_num_7.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 7)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 7 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_8",
+   "path": "res://assets/models/world_one/domino_num_8.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 8)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 8 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_num_9",
+   "path": "res://assets/models/world_one/domino_num_9.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino stencil numeral 9)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Double-sided painted stencil numeral 9 decal mounted at (0,0,0) on domino_slab."
+   }
+  },
+  {
+   "id": "domino_slab",
+   "path": "res://assets/models/world_one/domino_slab.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume concrete domino slab)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "12 x 50 x 4 m poured-lift concrete pier (5 seams, straps, ladder, beam seat, undercut foot). Origin at tipping edge (0,0,0); rotate -90 deg X to fall toward -Z."
+   }
+  },
+  {
+   "id": "domino_slab_fallen",
+   "path": "res://assets/models/world_one/domino_slab_fallen.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume fallen concrete domino slab)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "Lying concrete pier (34 + 12 m) with broken top third, bent rebar, and flat driveable road top at y=4.0. Same origin & axis as domino_slab."
+   }
+  },
+  {
+   "id": "domino_wedge",
+   "path": "res://assets/models/world_one/domino_wedge.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume domino slab 1 wedge)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/domino_slab.py",
+    "note": "3.1 x 5.3 x 4.2 m oak and iron wedge with dedicated signal_orange warning flag and nose strike stripe."
+   },
+   "exception": {
+    "tris": 900,
+    "verts": 2400,
+    "draws": 3
+   },
+   "exception_why": "Three distinct PBR surfaces required by brief: weathered oak (timber), forged iron hardware (sluice_iron), and painted signal-orange flag (signal_orange, no timber texture)."
+  },
+  {
    "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
    "class": "enemy",
    "ships": true,
@@ -42307,6 +42456,28 @@
     "draws": 4
    },
    "exception_why": "A kit of four independently placed parts, one draw each; a field find draws at most three of them. Limits asserted by the recipe and activities_test."
+  },
+  {
+   "id": "head_gate_board",
+   "path": "res://assets/models/world_one/head_gate_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume breakable stop-log board)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/head_gate.py",
+    "note": "3.0 x 5.0 x 0.34 m stop-log board split into Half_L and Half_R child mesh nodes. Origin at center."
+   }
+  },
+  {
+   "id": "head_gate_frame",
+   "path": "res://assets/models/world_one/head_gate_frame.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume head gate frame)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/head_gate.py",
+    "note": "20.4 x 12.3 x 3.4 m timber sluice gate frame with overhead hoists, screw stems, mullions, and spoked iron hand wheel. Origin on floor line."
+   }
   },
   {
    "id": "keeper_flag",
@@ -42991,6 +43162,17 @@
    "exception_why": "Three independently driven parts (mast, blinking lamp, widening pulse ring), one draw each. Limits asserted by the recipe."
   },
   {
+   "id": "rail_run",
+   "path": "res://assets/models/world_one/rail_run.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume breakable walkway handrail)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_small_props.py",
+    "note": "10.0 x 1.25 x 0.36 m timber handrail with iron anchor plates and splice brackets. Origin on ground."
+   }
+  },
+  {
    "id": "relay_mast",
    "path": "res://assets/models/world_one/relay_mast.glb",
    "class": "prop",
@@ -43646,6 +43828,17 @@
    }
   },
   {
+   "id": "siphon_board",
+   "path": "res://assets/models/world_one/siphon_board.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume leaking siphon stop-board)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_small_props.py",
+    "note": "4.0 x 4.3 x 0.46 m timber plank stop-board with battens, corner straps, and lift lugs. Origin at center."
+   }
+  },
+  {
    "id": "slag_bowl_kit",
    "path": "res://assets/models/world_one/slag_bowl_kit.glb",
    "class": "prop",
@@ -43671,6 +43864,149 @@
    "provenance": {
     "recipe": "tools/blender/stake_shrine_pedestal.py",
     "concept": "assets/concepts/salvage_heroes_sheet.jpg"
+   }
+  },
+  {
+   "id": "trough_band",
+   "path": "res://assets/models/world_one/trough_band.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume iron barrel band)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_band.py",
+    "note": "Curved iron strap r=7.35 m, 115 deg each side with tensioning lugs and tie bolts. Origin on floor line."
+   }
+  },
+  {
+   "id": "trough_break",
+   "path": "res://assets/models/world_one/trough_break.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume torn trough end)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_break.py",
+    "note": "Torn cross-section matching trough.gd profile: uneven split staves up to 3.75 m, hanging plank, and bent iron band. Origin on floor line pointing +Z."
+   }
+  },
+  {
+   "id": "trough_cradle",
+   "path": "res://assets/models/world_one/trough_cradle.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume trestle cradle)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_cradle.py",
+    "note": "20.2 x 11.9 x 1.5 m curved timber saddle hugging outer shell r=7.35 m with cheek posts, cap beam, knee braces, and +X walkway. Origin on floor line, ride -Z."
+   }
+  },
+  {
+   "id": "trough_cradle_detail1",
+   "path": "res://assets/models/world_one/trough_cradle_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume trestle cradle detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_cradle.py",
+    "note": "Bolted iron gusset heads and cleat overlay for trough_cradle (culled past 150 m)."
+   }
+  },
+  {
+   "id": "trough_legs_12",
+   "path": "res://assets/models/world_one/trough_legs_12.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 12 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "12 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, X-bracing, mudsill). Origin at top centre under trough_cradle."
+   }
+  },
+  {
+   "id": "trough_legs_12_detail1",
+   "path": "res://assets/models/world_one/trough_legs_12_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 12 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_12."
+   }
+  },
+  {
+   "id": "trough_legs_24",
+   "path": "res://assets/models/world_one/trough_legs_24.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 24 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "24 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, girts every 8 m, X-bracing, mudsill). Origin at top centre."
+   }
+  },
+  {
+   "id": "trough_legs_24_detail1",
+   "path": "res://assets/models/world_one/trough_legs_24_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 24 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_24."
+   }
+  },
+  {
+   "id": "trough_legs_48",
+   "path": "res://assets/models/world_one/trough_legs_48.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 48 m trestle legs)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "48 m tall raking open timber trestle bent (12 m wide top, splay 0.16/m, girts every 8 m, X-bracing, mudsill). Origin at top centre."
+   }
+  },
+  {
+   "id": "trough_legs_48_detail1",
+   "path": "res://assets/models/world_one/trough_legs_48_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume 48 m trestle leg detail overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_legs.py",
+    "note": "Splice and X-brace bolt heads overlay for trough_legs_48."
+   }
+  },
+  {
+   "id": "trough_wreck_a",
+   "path": "res://assets/models/world_one/trough_wreck_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume canyon wreck A)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_wreck.py",
+    "note": "15.6 x 6.2 x 13.3 m crushed trough half-pipe, crossed legs, loose staves, and bent iron strap on canyon floor."
+   }
+  },
+  {
+   "id": "trough_wreck_b",
+   "path": "res://assets/models/world_one/trough_wreck_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume canyon wreck B)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_wreck.py",
+    "note": "16.5 x 3.5 x 14.3 m flattened broken trough slab with collapsed X-braced bay and loose staves."
+   }
+  },
+  {
+   "id": "trough_wreck_c",
+   "path": "res://assets/models/world_one/trough_wreck_c.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/trough.gd (World 1 Flume canyon wreck C)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_wreck.py",
+    "note": "16.3 x 5.8 x 12.7 m collapsed cradle ribs, crossed squared legs, and fanned staves on canyon floor."
    }
   },
   {
@@ -44165,6 +44501,545 @@
    "provenance": {
     "recipe": "tools/blender/world_two/enemy_prop_crew.py",
     "build_spec": "sketches/core-loop/design-v3/WORLD-ROSTERS.md, the Dig and Highdraft rosters"
+   }
+  },
+  {
+   "id": "pit_deck_prop",
+   "path": "res://assets/models/world_two/pit_deck_prop.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit drop deck prop)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_drop_deck.py",
+    "note": "0.6 x 0.6 x 6.0 m square timber mine prop with iron shoe, cap, straps, and brace ears (2 draws)."
+   }
+  },
+  {
+   "id": "pit_deck_prop_snapped",
+   "path": "res://assets/models/world_two/pit_deck_prop_snapped.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit snapped drop deck prop)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_drop_deck.py",
+    "note": "Splintered lower stump with fallen upper broken shaft beside it (2 draws)."
+   }
+  },
+  {
+   "id": "pit_drop_deck",
+   "path": "res://assets/models/world_two/pit_drop_deck.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit hinged drop deck)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_drop_deck.py",
+    "note": "16 x 24 m plank deck with 0.24 m light gaps, cross-braced stringers, and origin at uphill hinge edge (0,0,0), axis +X (2 draws)."
+   }
+  },
+  {
+   "id": "pit_hoist_house",
+   "path": "res://assets/models/world_two/pit_hoist_house.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit open hoist winding house)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_hoist_house.py",
+    "note": "44 x 16 x 26 m open winding house: brick walls to 4 m (brick_infill), open timber frame, steel roof, separate 9 m turning Drum node at (0, 5.4, 0) axis +X."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 16000,
+    "draws": 4
+   },
+   "exception_why": "Four distinct nodes/materials: BrickWalls (brick_infill), TimberFrame (timber), RoofSteel (quarry_iron), and turning 9 m Drum."
+  },
+  {
+   "id": "pit_hoist_house_detail1",
+   "path": "res://assets/models/world_two/pit_hoist_house_detail1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit hoist house detail1 overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_hoist_house.py",
+    "note": "Window mullions and operator yellow safety railing overlay for pit_hoist_house."
+   }
+  },
+  {
+   "id": "pit_hoist_house_detail2",
+   "path": "res://assets/models/world_two/pit_hoist_house_detail2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit hoist house detail2 overlay)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_hoist_house.py",
+    "note": "Roof ridge louver ventilator, lamp hoods, and cable guide rollers overlay for pit_hoist_house."
+   }
+  },
+  {
+   "id": "pit_kest_cage",
+   "path": "res://assets/models/world_two/pit_kest_cage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit Kest hoist cage)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_kest_rig.py",
+    "note": "4 x 5 x 4 m barred hoist cage with hinged Door node at (-1.82, 0.30, 1.90) axis +Y, interior bench, and Lamp node."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 4
+   },
+   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate hinged Door and emissive Lamp nodes (4 draws total)."
+  },
+  {
+   "id": "pit_kest_sheave",
+   "path": "res://assets/models/world_two/pit_kest_sheave.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit Kest headframe sheave)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_kest_rig.py",
+    "note": "5.0 m diameter spoked headframe pulley wheel with grooved rim; origin at axle (0,0,0), spins around +Z."
+   }
+  },
+  {
+   "id": "pit_kest_skip",
+   "path": "res://assets/models/world_two/pit_kest_skip.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit Kest counterweight skip)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_kest_rig.py",
+    "note": "6 x 4 x 6 m steel/timber counterweight skip with separate flat Floor node at y=0..0.34."
+   },
+   "exception": {
+    "tris": 4000,
+    "verts": 8000,
+    "draws": 3
+   },
+   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate Floor node (3 draws total) required by brief."
+  },
+  {
+   "id": "pit_lamp_rack",
+   "path": "res://assets/models/world_two/pit_lamp_rack.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit drop-edge lamp rack stilt)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_lamp_rack.py",
+    "note": "6.0 m tall braced timber stilt with yellow mast band and 3 oversized caged amber cap-lamps (3 draws)."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 3
+   },
+   "exception_why": "Drop-edge beacon with timber, steel, and emissive lamp slots (3 draws total)."
+  },
+  {
+   "id": "pit_lamp_rack_broken",
+   "path": "res://assets/models/world_two/pit_lamp_rack_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit smashed lamp rack stilt)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_lamp_rack.py",
+    "note": "Snapped leaning stump with fallen dark crossarm lamp head beside it (2 draws)."
+   }
+  },
+  {
+   "id": "pit_log_rick",
+   "path": "res://assets/models/world_two/pit_log_rick.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit log rick)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_log_rick.py",
+    "note": "5 stacked logs (matching camp_prop_crew_log 0.55 x 3.6 m along X) between two pairs of chained stakes (2 draws)."
+   }
+  },
+  {
+   "id": "pit_log_rick_broken",
+   "path": "res://assets/models/world_two/pit_log_rick_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit broken log rick)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_log_rick.py",
+    "note": "Splayed broken stakes on skids with snapped chain resting on ground (2 draws)."
+   }
+  },
+  {
+   "id": "pit_ore_bin",
+   "path": "res://assets/models/world_two/pit_ore_bin.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit ore chute bin)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_bin.py",
+    "note": "10 x 14 x 10 m timber and iron-banded ore bin on four braced legs with separate top-hinged Gate node at (0, 4.35, 3.85) axis +X."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 4
+   },
+   "exception_why": "Destructible ore bin with 3-material static base (timber+steel+rock) and separate hinged steel Gate node (4 draws total)."
+  },
+  {
+   "id": "pit_ore_bin_empty",
+   "path": "res://assets/models/world_two/pit_ore_bin_empty.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit emptied ore bin)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_bin.py",
+    "note": "Emptied ore bin frame with gate lifted open (508 tris, 2 draws)."
+   }
+  },
+  {
+   "id": "pit_ore_cart",
+   "path": "res://assets/models/world_two/pit_ore_cart.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit breakable ore cart)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_cart.py",
+    "note": "3.0 x 2.4 x 4.0 m steel ore cart on flanged wheels filled with copper ore chunks (2 draws)."
+   }
+  },
+  {
+   "id": "pit_ore_cart_broken",
+   "path": "res://assets/models/world_two/pit_ore_cart_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit broken ore cart)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_cart.py",
+    "note": "Tipped ore cart body on its side, two loose flanged wheels, and spilled copper ore (2 draws)."
+   }
+  },
+  {
+   "id": "pit_ore_chock",
+   "path": "res://assets/models/world_two/pit_ore_chock.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit ore cart chock wedge)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_cart.py",
+    "note": "0.55 x 0.38 x 0.90 m tapered wooden wedge chock (52 tris, 1 draw)."
+   }
+  },
+  {
+   "id": "pit_ore_heap",
+   "path": "res://assets/models/world_two/pit_ore_heap.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit poured ore heap)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_bin.py",
+    "note": "12.4 m wide x 3.25 m tall poured copper ore heap, max slope ~27.6 deg < 30 deg (176 tris, 1 draw)."
+   }
+  },
+  {
+   "id": "pit_ore_stream",
+   "path": "res://assets/models/world_two/pit_ore_stream.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit falling ore stream)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_ore_bin.py",
+    "note": "Falling column of copper ore chunks from chute mouth (180 tris, 1 draw)."
+   }
+  },
+  {
+   "id": "pit_pump_housing",
+   "path": "res://assets/models/world_two/pit_pump_housing.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit sump pump housing)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_pump_housing.py",
+    "note": "3 x 3 x 3 m sump pump housing with separate 1.6 m round iron knock-out Plug node at (0, 1.52, 1.40) (3 draws)."
+   },
+   "exception": {
+    "tris": 8000,
+    "verts": 24000,
+    "draws": 3
+   },
+   "exception_why": "Destructible pump housing with 2-material static body (steel+timber) and separate Plug node (3 draws total)."
+  },
+  {
+   "id": "pit_pump_housing_broken",
+   "path": "res://assets/models/world_two/pit_pump_housing_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit blown sump pump housing)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_pump_housing.py",
+    "note": "Gaping recessed circular mouth with the blown-out 1.6 m round iron plug lying in front (2 draws)."
+   }
+  },
+  {
+   "id": "pit_shored_brow",
+   "path": "res://assets/models/world_two/pit_shored_brow.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit shored rock brow)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_shored_brow.py",
+    "note": "20 x 8 x 5 m rock overhang held up by eight square timber props with wedges and iron straps (3 draws)."
+   }
+  },
+  {
+   "id": "pit_shored_brow_fallen",
+   "path": "res://assets/models/world_two/pit_shored_brow_fallen.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/pit_props.gd (World 2 Pit collapsed brow rubble slope)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/pit_shored_brow.py",
+    "note": "Collapsed 20 m wide rubble slope (< 26 deg) with broken timber prop lengths on flanks (276 tris, 2 draws)."
+   }
+  },
+  {
+   "id": "sink_caisson_plate",
+   "path": "res://assets/models/world_two/sink_caisson_plate.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole caisson plate whole)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_caisson_plate.py",
+    "note": "6 x 5 m riveted iron plate curved to radius 14 m with raised flanges and yellow boss. Origin arc center."
+   }
+  },
+  {
+   "id": "sink_caisson_plate_dented",
+   "path": "res://assets/models/world_two/sink_caisson_plate_dented.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole caisson plate dented)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_caisson_plate.py",
+    "note": "Inward-dented curved caisson plate (r=14 m). Same origin and axis as whole."
+   }
+  },
+  {
+   "id": "sink_caisson_plate_torn",
+   "path": "res://assets/models/world_two/sink_caisson_plate_torn.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole caisson plate torn off)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_caisson_plate.py",
+    "note": "Peeled jagged torn caisson plate resting on ground y=0."
+   }
+  },
+  {
+   "id": "sink_crust_wall",
+   "path": "res://assets/models/world_two/sink_crust_wall.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole dried-lava crust wall)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_crust_wall.py",
+    "note": "10 x 8 x 1 m thin basalt lava skin with crack gaps letting light through. Origin ground bottom center."
+   }
+  },
+  {
+   "id": "sink_crust_wall_plates",
+   "path": "res://assets/models/world_two/sink_crust_wall_plates.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole breakable crust wall plates)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_crust_wall.py",
+    "note": "Seven separate basalt plate nodes (Plate_1..Plate_7) fitting the 10 x 8 m opening. Origin ground bottom center."
+   },
+   "exception": {
+    "tris": 1800,
+    "verts": 3600,
+    "draws": 7
+   },
+   "exception_why": "Seven separate plate nodes (Plate_1..Plate_7) required so game code can burst each lava plate individually."
+  },
+  {
+   "id": "sink_crust_wall_ring",
+   "path": "res://assets/models/world_two/sink_crust_wall_ring.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole breached crust wall ring)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_crust_wall.py",
+    "note": "Ragged jagged stone perimeter collar staying around the breached 10 x 8 m tunnel mouth."
+   }
+  },
+  {
+   "id": "sink_lamp_post",
+   "path": "res://assets/models/world_two/sink_lamp_post.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole true crew lamp post)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_lamp_post.py",
+    "note": "4.0 m straight timber post with iron hook arm and vertical caged cap lamp. Separate Lamp node so code can extinguish it."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate emissive Lamp glass node (3 draws total) so game code can toggle the light."
+  },
+  {
+   "id": "sink_lamp_post_false",
+   "path": "res://assets/models/world_two/sink_lamp_post_false.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole false mimic lamp post)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_lamp_post.py",
+    "note": "4.2 m leaning post (~12 deg) with crooked bare arm and skewed faceted diamond Lamp glass node."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4600,
+    "draws": 3
+   },
+   "exception_why": "Base uses timber + quarry_iron (2 draws) plus separate emissive Lamp glass node (3 draws total) so game code can toggle the light."
+  },
+  {
+   "id": "sink_lamp_post_stump",
+   "path": "res://assets/models/world_two/sink_lamp_post_stump.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole broken lamp stump)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_lamp_post.py",
+    "note": "Bent snapped stump and fallen dead upper shaft with dark reflector dome."
+   }
+  },
+  {
+   "id": "sink_plank_dam",
+   "path": "res://assets/models/world_two/sink_plank_dam.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole cenote plank dam)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_plank_dam.py",
+    "note": "12 x 4 m leaking timber stop-plank dam with Base frame and four separate plank nodes (Plank_1..Plank_4)."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4000,
+    "draws": 6
+   },
+   "exception_why": "Base frame uses timber + quarry_iron (2 draws) plus four separate removable Plank_1..Plank_4 nodes (6 draws total)."
+  },
+  {
+   "id": "sink_roof_rim",
+   "path": "res://assets/models/world_two/sink_roof_rim.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole torn skylight rim)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_roof_slab.py",
+    "note": "Torn basalt ring framing a 16 x 12 m skylight opening (outer ~24 x 20 m) with bent hanging roof bolts. Origin hole bottom center."
+   }
+  },
+  {
+   "id": "sink_roof_slab",
+   "path": "res://assets/models/world_two/sink_roof_slab.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole roof rock slab)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_roof_slab.py",
+    "note": "14 x 3 x 10 m basalt cavern slab with iron roof-bolt straps. Origin bottom center."
+   }
+  },
+  {
+   "id": "sink_roof_slab_broken",
+   "path": "res://assets/models/world_two/sink_roof_slab_broken.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole broken roof slab chunks)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_roof_slab.py",
+    "note": "Six separate interlocking chunk nodes (Chunk_1..Chunk_6) fitting the 14 x 3 x 10 m footprint. Origin bottom center."
+   },
+   "exception": {
+    "tris": 2000,
+    "verts": 4000,
+    "draws": 6
+   },
+   "exception_why": "Six separate chunk nodes (Chunk_1..Chunk_6) required so game code can scatter each rock piece individually."
+  },
+  {
+   "id": "sink_room_timber",
+   "path": "res://assets/models/world_two/sink_room_timber.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole cavern roof prop)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_room_timber.py",
+    "note": "1.2 x 18 x 1.2 m squared timber roof prop with lighter iron straps, yellow band, foot/cap shoes and wedges. Origin ground center."
+   }
+  },
+  {
+   "id": "sink_room_timber_snap",
+   "path": "res://assets/models/world_two/sink_room_timber_snap.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole snapped roof prop)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_room_timber.py",
+    "note": "Two separate nodes: BotHalf (origin 0,0,0) and TopHalf (origin 0,18,0) with long pale splinters meeting at ~9 m."
+   }
+  },
+  {
+   "id": "sink_shoring_set",
+   "path": "res://assets/models/world_two/sink_shoring_set.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole drift shoring set)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_shoring_set.py",
+    "note": "8.0 x 7.0 x 1.0 m square timber tunnel frame with knee braces, iron gussets, and lagging boards. Origin ground center."
+   }
+  },
+  {
+   "id": "sink_shoring_set_collapsed",
+   "path": "res://assets/models/world_two/sink_shoring_set_collapsed.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/sinkhole_props.gd (World 2 Sinkhole collapsed drift shoring set)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_shoring_set.py",
+    "note": "Splayed broken legs, V-dropped cracked cap beam, and fallen lagging planks. Origin ground center."
+   }
+  },
+  {
+   "id": "sink_tube_mouth",
+   "path": "res://assets/models/world_two/sink_tube_mouth.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/water_tube.gd (World 2 Sinkhole flared stone tube mouth)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_tube.py",
+    "note": "Flared stone mouth tapering 40x28 m at z=-30 to 8x16 m at z=0 with level floor matching water_tube.gd. Origin throat center."
+   }
+  },
+  {
+   "id": "sink_tube_rib",
+   "path": "res://assets/models/world_two/sink_tube_rib.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/water_tube.gd (World 2 Sinkhole tube iron rib)",
+   "provenance": {
+    "recipe": "tools/blender/world_two/sink_tube.py",
+    "note": "Open riveted iron rib hugging strictly outside (4.0, 8.0) oval bore (min normalized oval 1.005). Origin oval center."
    }
   },
   {
@@ -44945,6 +45820,72 @@
    }
   },
   {
+   "id": "w1_concrete_albedo.png",
+   "path": "res://assets/textures/pbr/w1_concrete_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[concrete]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable board-formed poured concrete albedo with horizontal lift seams."
+   }
+  },
+  {
+   "id": "w1_concrete_normal.png",
+   "path": "res://assets/textures/pbr/w1_concrete_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[concrete]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable tangent-space normal map for board-formed poured concrete."
+   }
+  },
+  {
+   "id": "w1_concrete_roughness.png",
+   "path": "res://assets/textures/pbr/w1_concrete_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[concrete]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable roughness map for board-formed poured concrete."
+   }
+  },
+  {
+   "id": "w1_signal_orange_albedo.png",
+   "path": "res://assets/textures/pbr/w1_signal_orange_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable vivid signal-orange painted surface albedo (no wood grain)."
+   }
+  },
+  {
+   "id": "w1_signal_orange_normal.png",
+   "path": "res://assets/textures/pbr/w1_signal_orange_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable normal map for signal-orange paint."
+   }
+  },
+  {
+   "id": "w1_signal_orange_roughness.png",
+   "path": "res://assets/textures/pbr/w1_signal_orange_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[signal_orange]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/flume_pbr_extras_bake.py",
+    "note": "1024x1024 tileable roughness map for signal-orange paint."
+   }
+  },
+  {
    "id": "w1_teal_paint_albedo.png",
    "path": "res://assets/textures/pbr/w1_teal_paint_albedo.png",
    "class": "texture",
@@ -45002,6 +45943,50 @@
    "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
    "provenance": {
     "recipe": "tools/blender/world_one/timber_pbr_bake.py (1024x1024 seamless roughness)"
+   }
+  },
+  {
+   "id": "w1_trough_staves_albedo.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable dry silver-weathered redwood trough staves albedo (8 planks per 3.5 m)."
+   }
+  },
+  {
+   "id": "w1_trough_staves_normal.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable tangent-space normal map for trough staves."
+   }
+  },
+  {
+   "id": "w1_trough_staves_roughness.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable roughness map for trough staves."
+   }
+  },
+  {
+   "id": "w1_trough_staves_wet_albedo.png",
+   "path": "res://assets/textures/pbr/w1_trough_staves_wet_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/spillway_scenery.gd W1_PBR_SETS[trough_staves]",
+   "provenance": {
+    "recipe": "tools/blender/world_one/trough_staves_bake.py",
+    "note": "1024x1024 tileable dark wet redwood trough staves albedo for waterline shader blending."
    }
   },
   {
@@ -45275,6 +46260,7 @@
   "boom_crane_wreck_a_lod1_tripo",
   "boom_crane_wreck_a_lod2_tripo",
   "boom_crane_wreck_a_tripo",
+  "boom_log",
   "boom_tender_clips",
   "boss_brindle",
   "boss_brindle_scooter",
@@ -45592,6 +46578,18 @@
   "dig_moab_arch",
   "dig_timber_rock_strut",
   "dispatcher_clips",
+  "domino_num_1",
+  "domino_num_2",
+  "domino_num_3",
+  "domino_num_4",
+  "domino_num_5",
+  "domino_num_6",
+  "domino_num_7",
+  "domino_num_8",
+  "domino_num_9",
+  "domino_slab",
+  "domino_slab_fallen",
+  "domino_wedge",
   "dprop_crown_billing_booth_a",
   "dprop_crown_billing_booth_a_lod1",
   "dprop_crown_billing_booth_a_lod2",
@@ -46680,6 +47678,8 @@
   "haulage_bed",
   "haulage_bed_detail1",
   "haulage_bed_detail2",
+  "head_gate_board",
+  "head_gate_frame",
   "highdraft_clouds",
   "highdraft_ferry_cradle",
   "highdraft_w3_balanced_hoodoo",
@@ -47104,13 +48104,37 @@
   "pipeline_rail",
   "pipeline_rail_detail1",
   "pipeline_rail_detail2",
+  "pit_deck_prop",
+  "pit_deck_prop_snapped",
+  "pit_drop_deck",
   "pit_haul_lane",
   "pit_haul_lane_detail1",
   "pit_haul_lane_detail2",
   "pit_haul_ramp",
   "pit_haul_ramp_detail1",
   "pit_haul_ramp_detail2",
+  "pit_hoist_house",
+  "pit_hoist_house_detail1",
+  "pit_hoist_house_detail2",
   "pit_jaw_clips",
+  "pit_kest_cage",
+  "pit_kest_sheave",
+  "pit_kest_skip",
+  "pit_lamp_rack",
+  "pit_lamp_rack_broken",
+  "pit_log_rick",
+  "pit_log_rick_broken",
+  "pit_ore_bin",
+  "pit_ore_bin_empty",
+  "pit_ore_cart",
+  "pit_ore_cart_broken",
+  "pit_ore_chock",
+  "pit_ore_heap",
+  "pit_ore_stream",
+  "pit_pump_housing",
+  "pit_pump_housing_broken",
+  "pit_shored_brow",
+  "pit_shored_brow_fallen",
   "plate_kicker_10x3x8",
   "plate_kicker_10x3x8_detail1",
   "plate_kicker_10x3x8_detail2",
@@ -47202,6 +48226,7 @@
   "pump_relay",
   "quarry_bellows",
   "radio_cache",
+  "rail_run",
   "ram_prow",
   "ram_prow__escape_rail",
   "ram_prow__escape_vent",
@@ -47289,6 +48314,26 @@
   "shell_tarn_c4",
   "shell_tarn_c5",
   "shell_tarn_redjaw_teeth",
+  "sink_caisson_plate",
+  "sink_caisson_plate_dented",
+  "sink_caisson_plate_torn",
+  "sink_crust_wall",
+  "sink_crust_wall_plates",
+  "sink_crust_wall_ring",
+  "sink_lamp_post",
+  "sink_lamp_post_false",
+  "sink_lamp_post_stump",
+  "sink_plank_dam",
+  "sink_roof_rim",
+  "sink_roof_slab",
+  "sink_roof_slab_broken",
+  "sink_room_timber",
+  "sink_room_timber_snap",
+  "sink_shoring_set",
+  "sink_shoring_set_collapsed",
+  "sink_tube_mouth",
+  "sink_tube_rib",
+  "siphon_board",
   "skiff_on_blocks_a_lod1_tripo",
   "skiff_on_blocks_a_lod2_tripo",
   "skiff_on_blocks_a_tripo",
@@ -47403,6 +48448,19 @@
   "trebuchet_launcher_detail2",
   "trebuchet_launcher_frame",
   "trebuchet_launcher_glass",
+  "trough_band",
+  "trough_break",
+  "trough_cradle",
+  "trough_cradle_detail1",
+  "trough_legs_12",
+  "trough_legs_12_detail1",
+  "trough_legs_24",
+  "trough_legs_24_detail1",
+  "trough_legs_48",
+  "trough_legs_48_detail1",
+  "trough_wreck_a",
+  "trough_wreck_b",
+  "trough_wreck_c",
   "tube_mouth_lip",
   "tube_mouth_lip_detail1",
   "tube_mouth_lip_detail2",
@@ -47420,6 +48478,12 @@
   "w1_brick_albedo.png",
   "w1_brick_normal.png",
   "w1_brick_roughness.png",
+  "w1_concrete_albedo.png",
+  "w1_concrete_normal.png",
+  "w1_concrete_roughness.png",
+  "w1_signal_orange_albedo.png",
+  "w1_signal_orange_normal.png",
+  "w1_signal_orange_roughness.png",
   "w1_sluice_gauge_tower",
   "w1_teal_paint_albedo.png",
   "w1_teal_paint_normal.png",
@@ -47427,6 +48491,10 @@
   "w1_timber_albedo.png",
   "w1_timber_normal.png",
   "w1_timber_roughness.png",
+  "w1_trough_staves_albedo.png",
+  "w1_trough_staves_normal.png",
+  "w1_trough_staves_roughness.png",
+  "w1_trough_staves_wet_albedo.png",
   "w1_window_glass_albedo.png",
   "w1_window_glass_normal.png",
   "w1_window_glass_roughness.png",

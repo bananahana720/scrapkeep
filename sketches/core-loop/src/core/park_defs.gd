@@ -63,8 +63,11 @@ const PRESSURE := [
 	{"pack_scale": 1.40, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
-const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042}
-const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056}
+const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042, "lift_m": 58.0,
+	"lode": Color("4ccfff"), "vent": Color("6dcfff"), "cage": Color("61ceff"), "dry_rock": 0.0}
+# Cold blue belongs to the water here, so the dry rock and its lamps stay warm.
+const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056,
+	"lode": Color("d88438"), "vent": Color("f2e4c4"), "cage": Color("e8a654"), "dry_rock": 1.0}
 const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(0.63, 0.88, 1.0)}
 const SINKHOLE_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metres, "tint": Color(1.0, 0.94, 0.88)}
 # Heights are surface offsets. The raised channel skin gives way to bare rock at the bend.
@@ -105,10 +108,10 @@ const PARK_PLACEMENTS := {
 		{"id": "flume_bet_crate", "device": "bet_crate", "at": Vector2(-288.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_pit": [
-		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-280.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-120.0, -230.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_sinkhole": [
-		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-320.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-150.0, -460.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_islands": [
 		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-64.0, -488.0), "face": Vector2(0.0, -1.0)},
@@ -121,8 +124,8 @@ const PARK_PLACEMENTS := {
 const PARK_RELIC_SPOTS := {
 	"park_dam": Vector2(168.0, -496.0),
 	"park_flume": Vector2(88.0, -496.0),
-	"park_pit": Vector2(88.0, -496.0),
-	"park_sinkhole": Vector2(48.0, -496.0),
+	"park_pit": Vector2(200.0, -160.0),
+	"park_sinkhole": Vector2(-75.0, -395.0),
 	"park_islands": Vector2(-320.0, 112.0),
 	"park_crown": Vector2(112.0, -496.0),
 }
@@ -130,7 +133,7 @@ const PARK_RELIC_SPOTS := {
 const WORLD_FINDS := {
 	"pit_drill_seep": {
 		"world": 2, "map": "park_pit", "kind": "crack",
-		"spots": [{"site": "slickrock_4", "at": [-176, -720], "face": [-1, 0]}, {"site": "south_wash", "at": [-304, 720], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-210, -70], "face": [1, 0]}],
 		"name": "Cut Bench Seep",
 		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
 		"codex": {"id": "dig_pit_seep", "category": "world", "name": "Bench Seep",
@@ -140,7 +143,7 @@ const WORLD_FINDS := {
 	},
 	"pit_hoist_radio": {
 		"world": 2, "map": "park_pit", "kind": "radio",
-		"spots": [{"site": "leach_pads", "at": [-16, -680], "face": [-1, 0]}, {"site": "spoil_heap_14", "at": [224, -304], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_3", "at": [220, -90], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [230, -155], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
 		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",
@@ -150,22 +153,22 @@ const WORLD_FINDS := {
 	},
 	"sinkhole_cenote_seep": {
 		"world": 2, "map": "park_sinkhole", "kind": "crack",
-		"spots": [{"site": "east_mesa", "at": [376, 104], "face": [-1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
+		"spots": [{"site": "main_tube_lower_4", "at": [-112, 126], "face": [-1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
 		"name": "Caisson Backwash",
 		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
 		"codex": {"id": "dig_cenote_seep", "category": "world", "name": "Backwash Wall",
 			"hint": "Cave water dripping through sealed basalt.",
-			"clue": "A dripping face off the east mesa or west cenote shelf + a ram at speed",
+			"clue": "A dripping face off the lower bend or west cenote shelf + a ram at speed",
 			"text": "Where the pump caisson lost pressure, the rock opens behind a thin seal."},
 	},
 	"sinkhole_caisson_radio": {
 		"world": 2, "map": "park_sinkhole", "kind": "radio",
-		"spots": [{"site": "bore_apron", "at": [240, 120], "face": [-1, 0]}, {"site": "cinder_cone", "at": [-448, -368], "face": [1, 0]}],
+		"spots": [{"site": "bore_apron", "at": [240, 120], "face": [-1, 0]}, {"site": "great_room", "at": [-50, -68], "face": [1, 0]}],
 		"name": "Deep Tube Signal",
 		"log": "Radio check: test carrier repeats every forty seconds inside the sealed bore apron. Signal stronger underground.",
 		"codex": {"id": "dig_tube_radio", "category": "world", "name": "Forty-Second Carrier",
-			"hint": "A steady signal bouncing up from the bore apron.",
-			"clue": "A radio pulse behind a cracked face near the bore apron or cinder cone + a ram at speed",
+			"hint": "A steady signal bouncing up from the propped room.",
+			"clue": "A radio pulse behind a cracked face near the bore apron or propped room + a ram at speed",
 			"text": "Relay technicians walled an emergency repeater behind the lower tube rock."},
 	},
 	"islands_truss_seep": {

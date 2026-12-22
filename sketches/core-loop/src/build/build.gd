@@ -6,6 +6,7 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const CalledShot := preload("res://src/build/called_shot.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const RingRows := preload("res://src/core/ring_rows.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const ElementField := preload("res://src/build/element_field.gd")
@@ -226,7 +227,6 @@ func setup(ctx_ref) -> void:
 	fabricators = Fabricators.new()
 	fabricators.name = "Fabricators"
 	ctx.root.add_child(fabricators)
-	fabricators.mark_for = offer_mark
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -1670,6 +1670,7 @@ func _on_flow_changed(state: String) -> void:
 	if active != "":
 		picks.append(active)
 	var offers: Array = gates.open(picks, ctx.player.ball_position(), _heading(), ctx.run.parts)
+	_open_dear_ring(offers, stage)
 	ctx.events.reward_offered.emit(offers)
 	for offer in offers:
 		if offer["part_id"] in quick:
@@ -1949,11 +1950,7 @@ func _physics_process(delta: float) -> void:
 		if _caches_pending:
 			_place_rib_caches()
 		collect_pickups(ball, speed, delta)
-		var horde_tick := horde_now
-		var ftick := Engine.get_physics_frames()
-		if not horde_tick or (ftick % 6) == 1:
-			var world_dt := delta * 6.0 if horde_tick else delta
-			_step_fabricators(ball, world_dt)
+	_step_fabricators(ball, delta)
 	var horde_out := horde_now
 	var ftick_out := Engine.get_physics_frames()
 	if not horde_out or (ftick_out % 6) == 1:
@@ -1975,12 +1972,62 @@ func _physics_process(delta: float) -> void:
 
 
 func _step_fabricators(ball: Vector3, delta: float) -> void:
-	for fab in fabricators.step(ball, delta, ctx.run.cogs, ctx.run.parts):
+	for fab in fabricators.step(ball, delta, ctx.run.cogs, ctx.run.parts, ctx.run.hp, ctx.run.max_hp):
 		ctx.events.world_fact.emit("fabricator_used", fab["at"])
-		var part_id: String = fab["part_id"]
-		if ctx.run.spend_cogs(Fabricators.hoop_price(part_id, Parts.priced_count(ctx.run.parts))):
-			fabricators.sold(fab)
-			ctx.run.add_part(part_id, "fabricator")
+		var kind := String(fab.get("kind", Fabricators.KIND_LINE))
+		var cost: int = fabricators.price_of(fab, ctx.run.parts)
+		if kind == Fabricators.KIND_REPAIR:
+			if ctx.run.hp < ctx.run.max_hp - 0.01 and ctx.run.spend_cogs(cost):
+				fabricators.sold(fab)
+				ctx.run.heal(ctx.run.max_hp * RingRows.REPAIR_SHARE)
+		elif kind == Fabricators.KIND_DEAR:
+			var part_id := String(fab.get("part_id", ""))
+			if part_id != "" and ctx.run.spend_cogs(cost):
+				fabricators.sold(fab)
+				ctx.run.add_part(part_id, "dear_ring")
+		else:
+			var part_id: String = fab["part_id"]
+			if ctx.run.spend_cogs(cost):
+				fabricators.sold(fab)
+				ctx.run.add_part(part_id, "fabricator")
+
+
+func _open_dear_ring(offers: Array, stage: int) -> void:
+	if offers.is_empty() or RingRows.dear_price(stage) <= 0 or fabricators.has_kind(Fabricators.KIND_DEAR):
+		return
+	var held_relics := Relics.held(ctx.run.parts)
+	var world_num: int = int(ctx.stages.world_of(stage)) if ctx.stages != null else maxi(1, ctx.run.world)
+	var tree = ctx.player.tree if ctx.player != null else null
+	var pool: Array = Relics.eligible(_class_id(), held_relics, tree, world_num)
+	if pool.is_empty():
+		pool = Relics.eligible(_class_id(), held_relics, tree, 0)
+	if pool.is_empty():
+		return
+	pool.sort()
+	var rng := _offer_rng("dear_ring")
+	var relic_id := String(pool[rng.randi_range(0, pool.size() - 1)])
+	var facing: Vector3 = offers[0]["facing"]
+	var side: Vector3 = facing.cross(Vector3.UP).normalized()
+	var right_offer: Dictionary = offers[0]
+	var left_offer: Dictionary = offers[0]
+	var max_proj := -INF
+	var min_proj := INF
+	for o in offers:
+		var proj := (o["at"] as Vector3).dot(side)
+		if proj > max_proj:
+			max_proj = proj
+			right_offer = o
+		if proj < min_proj:
+			min_proj = proj
+			left_offer = o
+	var right_spot: Vector3 = (right_offer["at"] as Vector3) + side * RingRows.DEAR_SIDE_OFFSET
+	var left_spot: Vector3 = (left_offer["at"] as Vector3) - side * RingRows.DEAR_SIDE_OFFSET
+	var right_at: Vector3 = ctx.terrain.drop_point(right_spot.x, right_spot.z, 0.0)
+	var left_at: Vector3 = ctx.terrain.drop_point(left_spot.x, left_spot.z, 0.0)
+	var right_drop := absf(right_at.y - (right_offer["at"] as Vector3).y)
+	var left_drop := absf(left_at.y - (left_offer["at"] as Vector3).y)
+	var at: Vector3 = left_at if left_drop + 0.5 < right_drop else right_at
+	fabricators.add_dear_ring(at, facing, relic_id, stage)
 
 
 func _step_elements(ball: Vector3, delta: float) -> void:

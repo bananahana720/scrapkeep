@@ -1556,10 +1556,6 @@ static func maker_of(part_id: String) -> String:
 	return _maker_of[part_id]
 
 
-static func priced_count(held: Array) -> int:
-	return held.filter(func(part_id): return not Relics.is_relic(String(part_id))).size()
-
-
 static func maker_counts(held: Array) -> Dictionary:
 	var seen := {}
 	var out := {}
