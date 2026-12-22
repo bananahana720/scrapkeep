@@ -13,6 +13,7 @@ const DigDeep := preload("res://src/world/map_dig_deep.gd")
 const HighdraftCrown := preload("res://src/world/map_highdraft_crown.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Scatter := preload("res://src/world/scatter.gd")
+const Flora := preload("res://src/world/flora.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -91,6 +92,7 @@ class StageRoot extends Node3D:
 
 
 var _roots: Array[StageRoot] = []
+var _veiled := false
 var _heights: Array[PackedFloat32Array] = []
 var _worlds: Array[int] = []
 var _parent: Node3D
@@ -355,6 +357,7 @@ func _on_park_built(i: int) -> void:
 	if maps[i] is ParkMap:
 		ParkRecipes.build_placed(_roots[i], maps[i].park, _park_floor_at.bind(_heights[i], _placement_holes[i], _under[i]), publish, _threaded[i], maps[i].line_within)
 	Scatter.build_chunked(_roots[i], maps[i], ground_callable(i + 1), worker_builds())
+	Flora.build(_roots[i], Flora.stands_for(maps[i]), ground_callable(i + 1))
 	_perch_read_ahead(i)
 	_show_render()
 	stage_built.emit(i + 1)
@@ -412,15 +415,24 @@ func use(index: int) -> void:
 			continue
 		_roots[i].park(i != stage - 1)
 		_roots[i].process_mode = Node.PROCESS_MODE_INHERIT
-	_show_render()
+	veil(_veiled)
 	if _is_park[stage - 1]:
 		_grounds[stage - 1].meter(SWAP_METER_FRAMES)
 	last_use_usec = Time.get_ticks_usec() - started
 
 
+# Leaves the stage where it is, solid and loading, and only stops drawing it: Camp has land of its own.
+func veil(on: bool) -> void:
+	_veiled = on
+	_show_render()
+	for i in _roots.size():
+		if _roots[i] != null:
+			_roots[i].visible = not _roots[i].parked and not on
+
+
 func _show_render() -> void:
 	for n in _render.size():
-		_render[n].visible = not _arena and _render_owner[n] == stage - 1 and is_ready(stage)
+		_render[n].visible = not _arena and not _veiled and _render_owner[n] == stage - 1 and is_ready(stage)
 
 
 func _free_stage(i: int) -> void:

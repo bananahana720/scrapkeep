@@ -744,7 +744,8 @@ func _lap_roll() -> void:
 	if not is_instance_valid(lap):
 		source.hold = {}
 		return
-	var to: Vector3 = lap.centre() - game.player.ball_position()
+	var goal: Vector3 = lap.home_point() if lap.vent_shots >= 2 else lap.vent_point()
+	var to: Vector3 = goal - game.player.ball_position()
 	var wish := Vector3(to.x, 0.0, to.z).normalized() if Vector2(to.x, to.z).length() > 1.0 else Vector3.BACK
 	source.hold = {"move": _world_to_stick(wish), "shift_held": true}
 

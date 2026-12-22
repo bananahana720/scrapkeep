@@ -109,8 +109,11 @@ func _run() -> void:
 	var seq = screens.ending_sequence
 	seq.set_process(false)
 	_t.check("UI1-3 the toast queue is empty when the ending starts", game.hud.ach_toasts().is_empty() and game.hud.ach_waiting().is_empty())
-	for bar in seq.letterbox_bars():
-		_t.check("UI1-3 letterbox bars are opaque", bar.color.a == 1.0 and bar.modulate.a == 1.0, str(bar.color))
+	var words: Rect2 = seq.words_rect()
+	var shade: Rect2 = seq.shade_rect()
+	_t.check("UI1-3 the picture has the whole screen", seq.picture_rect() == Rect2(Vector2.ZERO, Vector2(1600.0, 900.0)), str(seq.picture_rect()))
+	_t.check("UI1-3 the words are 24 px or larger", seq.words_font_size() >= 24, str(seq.words_font_size()))
+	_t.check("UI1-3 the words lie in the lower part, on the dark fade", words.position.y > 600.0 and shade.encloses(words), "%s on %s" % [words, shade])
 	for world in 3:
 		for local in [0.0, 1.0, 1.4]:
 			seq.elapsed = world * Sequence.WORLD_SECONDS + local

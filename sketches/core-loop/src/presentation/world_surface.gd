@@ -12,6 +12,7 @@ const HIGHDRAFT := Vector4(5, 7, 6, 4)
 const PARKS := {
 	"park_dam": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
 	"park_flume": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
+	"camp": {"stack": "world_one", "beds": CANYON, "floor": SPILLWAY},
 	"park_pit": {
 		"stack": "world_two", "beds": Vector4(12, 0, 1, 2), "floor": Vector4(7, 4, 3, 2),
 		"rock_shader": "res://assets/park/spillway_wall.gdshader",
