@@ -1,5 +1,8 @@
 extends RefCounted
 
+const DID_NOT_RUN := 75
+
+var refused := false
 var suite := ""
 var checks := 0
 var failures := 0
@@ -10,6 +13,53 @@ var newly_passing := 0
 
 func _init(suite_name: String = "") -> void:
 	suite = suite_name
+	var wanted := unmet_fixed_fps(command_line())
+	if wanted > 0:
+		refused = true
+		print("%s: DID NOT RUN, its header asks for --fixed-fps %d and the command has none; add it after godot" % [suite, wanted])
+		_stop.call_deferred()
+
+
+func _stop() -> void:
+	(Engine.get_main_loop() as SceneTree).quit(DID_NOT_RUN)
+
+
+# Godot keeps the flags it takes for itself out of OS.get_cmdline_args(), so this asks Linux.
+# Elsewhere the list is empty and nothing is refused.
+static func command_line() -> PackedStringArray:
+	var file := FileAccess.open("/proc/self/cmdline", FileAccess.READ)
+	if file == null:
+		return PackedStringArray()
+	var bytes := file.get_buffer(65536)
+	var words := PackedStringArray()
+	var from := 0
+	for i in bytes.size():
+		if bytes[i] == 0:
+			words.append(bytes.slice(from, i).get_string_from_utf8())
+			from = i + 1
+	return words
+
+
+# The frame rate the started script asks for in its first five lines, when the command gives none.
+# Without it the clock follows the machine and a test that counts frames goes red for no fault.
+static func unmet_fixed_fps(command: PackedStringArray) -> int:
+	if command.has("--fixed-fps") or command.has("--write-movie"):
+		return 0
+	var at := maxi(command.find("-s"), command.find("--script"))
+	if at < 0 or at + 1 >= command.size():
+		return 0
+	var path := command[at + 1]
+	if not path.contains("://") and not path.is_absolute_path():
+		path = "res://" + path
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return 0
+	var header := RegEx.create_from_string("^#\\s*smoke:.*\\bfixed-fps=(\\d+)\\b")
+	for i in 5:
+		var found := header.search(file.get_line())
+		if found:
+			return int(found.get_string(1))
+	return 0
 
 
 static func plant_active(flag: String) -> bool:
@@ -61,6 +111,8 @@ func near(label: String, got: float, want: float, tolerance: float = 0.0001) -> 
 
 
 func verdict() -> int:
+	if refused:
+		return DID_NOT_RUN
 	var notes: Array[String] = []
 	if skips > 0:
 		notes.append("%d skipped" % skips)
