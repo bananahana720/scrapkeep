@@ -5,10 +5,8 @@ extends SceneTree
 #
 # Every baked park file runs: each src/world/park/<map_id>.json whose assets/park/<map_id>/
 # bake.json and graph.bin exist. The open play cells are the graph's open nodes (graph.bin, the
-# OPEN flag of src/world/park/park_graph.gd), decks included. A node outside the park's play_rect
-# that the spawn cannot reach (no finite d_spawn) is no play cell and is left out, counted in the
-# print: the top of a canyon wall at the square's edge (the dam's, #488; the flume's, #545, whose
-# east wall runs 275 m from x 525 to the edge, past every row). For each, the planar distance to
+# OPEN flag of src/world/park/park_graph.gd), decks included. Only nodes with finite distance from
+# spawn are playable, even inside the rectangle. Count excluded open nodes separately. For each, the planar distance to
 # the nearest park row footprint is taken: 0 inside, the rectangle or the inscribed ellipse of
 # src/world/park/park_stamps.gd frame(), turned by yaw. A `ground` element row is the stage's
 # canvas, not a park piece (PARK.md:82, "a plain ground row"); counting it would let the base
@@ -46,7 +44,7 @@ func _run() -> void:
 			continue
 		var rows := counted_rows(park)
 		var r := measure(graph, rows, play_rect(park))
-		print("[density] map %s open %d (outside the play rect and unreachable, left out: %d) rows %d worst %.1f m at node %d (%.0f, %.1f, %.0f) nearest %s; over %.0f m: %d" % [
+		print("[density] map %s open %d (unreachable from spawn, left out: %d) rows %d worst %.1f m at node %d (%.0f, %.1f, %.0f) nearest %s; over %.0f m: %d" % [
 			map_id, r["open"], r["left_out"], rows.size(), r["worst"], r["node"], r["at"].x, r["at"].y, r["at"].z,
 			r["nearest"], DENSITY_M, r["over"]])
 		t.check("%s has open nodes" % map_id, r["open"] > 0, "%d" % r["open"])
@@ -57,6 +55,12 @@ func _run() -> void:
 			var p := measure(graph, half, play_rect(park))
 			print("[planted] %s with %d of %d rows: worst %.1f m at node %d, over %d" % [FIXTURE, half.size(), rows.size(), p["worst"], p["node"], p["over"]])
 			t.check("planted half-row park fails the density rule", p["worst"] > DENSITY_M, "%.1f m" % p["worst"])
+			var start: Vector3 = graph.position(graph.spawn_node)
+			var sparse := rows.filter(func(row): return distance(row.frame, start.x, start.z) > DENSITY_M + 30.0)
+			var empty := measure(graph, sparse, play_rect(park))
+			t.check("planted: a reachable empty stretch at spawn fails density", not sparse.is_empty()
+				and empty.open == r.open and empty.over > 0 and empty.worst > DENSITY_M
+				and is_finite(graph.d_spawn_node(empty.node)), "%.1f m at %s" % [empty.worst, empty.at])
 	quit(t.verdict())
 
 
@@ -89,13 +93,13 @@ static func play_rect(park: Dictionary) -> Rect2:
 
 
 # {open, left_out, worst, node, at, nearest, over} over the graph's open play cells.
-static func measure(graph, rows: Array, rect: Rect2) -> Dictionary:
+static func measure(graph, rows: Array, _rect: Rect2) -> Dictionary:
 	var r := {"open": 0, "left_out": 0, "worst": 0.0, "node": -1, "at": Vector3.ZERO, "nearest": "", "over": 0}
 	for n in graph.node_count():
 		if graph.flags(n) & ParkGraph.OPEN == 0:
 			continue
 		var p: Vector3 = graph.position(n)
-		if not rect.has_point(Vector2(p.x, p.z)) and not is_finite(graph.d_spawn_node(n)):
+		if not is_finite(graph.d_spawn_node(n)):
 			r["left_out"] += 1
 			continue
 		r["open"] += 1

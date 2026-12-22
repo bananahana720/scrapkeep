@@ -14,17 +14,17 @@ const T := preload("res://tests/support/t.gd")
 
 # The Spillway roster (design-v3/SPILLWAY-ROSTER.md):
 # - tables: the dam names five packs and the flume six, both tables agree, both stages share
-#   the Spillway elite, and the three re-admitted kinds fight in world 1 only, each with a
+#   the Spillway elite, and the four Spillway kinds fight in world 1 only, each with a
 #   director card and a finite pack cost;
 # - soaked crews: the chaser, the hooker and the sluice flap read "wet" (arc 125%, nothing
 #   resisted); the jolt layer is dry;
-# - wind-ups: each re-admitted kind's row names a sound SfxBank can play;
+# - wind-ups: the local crews and the retired mat still have playable tells;
 # - live: a sluice flap launches a FAST ball along its line and flings a slow one; a hooker's
 #   tether snaps on a harpoon bite on world geometry ("hook"); a jolt layer's mat laid on
 #   standing water spreads WET_SPREAD wider; a boom tender pins a cruising ball in its lane, and
 #   a FAST ball bursts its floats instead, all five a strike. Each discovers its codex entry.
 
-const SPILLWAY := ["jolt_layer", "hooker", "ramp_flipper", "boom_tender"]
+const SPILLWAY := ["hooker", "ramp_flipper", "boom_tender", "plated_brute"]
 const NEAR := Vector3(5.0, 0.0, 2.0)
 const OFFSET := Vector3(9.0, 0.0, 3.0)
 const LIMIT := 6.0
@@ -68,7 +68,7 @@ func _tables() -> void:
 		var name := String(table.resource_path.get_file())
 		_t.eq("%s pack counts" % name, [table.DEFS[0]["packs"].size(), table.DEFS[1]["packs"].size()], [5, 6])
 		_t.eq("%s Spillway elite" % name, [table.DEFS[0]["elite"]["kinds"], table.DEFS[1]["elite"]["id"]],
-			[["hooker", "jolt_layer", "plated_brute"], "elite"])
+			[["plated_brute", "hooker", "boom_tender"], "elite"])
 	_t.eq("both tables name the same Spillway packs", [AlphaDefs.PACKS_DAM, AlphaDefs.PACKS_FLUME, AlphaDefs.ELITE_SPILLWAY],
 		[ParkDefs.PACKS_DAM, ParkDefs.PACKS_FLUME, ParkDefs.ELITE_SPILLWAY])
 	var outside := []
@@ -86,7 +86,7 @@ func _tables() -> void:
 			if not is_finite(DirectorCards.cost(pack["kinds"])):
 				outside.append([row["stage"], pack["id"], "cost"])
 	_t.eq("every re-admitted kind is on both Spillway stages and nowhere else", [stages, outside],
-		[{"jolt_layer": 2, "hooker": 2, "ramp_flipper": 2, "boom_tender": 2}, []])
+		[{"hooker": 2, "ramp_flipper": 2, "boom_tender": 2, "plated_brute": 2}, []])
 	var wired := []
 	for kind in SPILLWAY:
 		wired.append([Roster.built(kind), int(Roster.row(kind).get("world", 0)), Director.KIND_NAMES.has(kind), DirectorCards.CARDS.has(kind)])
@@ -106,12 +106,13 @@ func _soaked() -> void:
 
 func _windups() -> void:
 	var sounds := {}
-	for kind in SPILLWAY:
-		var id := String(WindupRows.ROWS[kind]["sound"])
+	# The brute voices its slam through the telegraph's mechanic tag.
+	for kind in SPILLWAY + ["jolt_layer"]:
+		var id := String(Roster.row(kind)["tag"] if kind == "plated_brute" else WindupRows.ROWS[kind]["sound"])
 		var playable := id != "none" and (SfxBank.samples(id).size() > 0 or SfxBank.rendered(id) != null)
 		sounds[kind] = [id, playable]
 	_t.eq("each wind-up names a playable sound", sounds,
-		{"jolt_layer": ["jolt_layer_tell", true], "hooker": ["warn_tether", true], "ramp_flipper": ["warn_flap", true],
+		{"plated_brute": ["womp", true], "jolt_layer": ["jolt_layer_tell", true], "hooker": ["warn_tether", true], "ramp_flipper": ["warn_flap", true],
 			"boom_tender": ["warn_reel", true]})
 
 

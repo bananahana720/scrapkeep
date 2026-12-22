@@ -34,11 +34,11 @@ const T_PROJECTILE := Threat.Type.PROJECTILE
 const T_LANE := Threat.Type.LANE
 
 const BASE_ROWS := {
-	"chaser": {"faction": FLEET, "role": "punisher", "mechanic": "lunge_lane", "telegraph": T_LANE, "holds": false,
+	"chaser": {"faction": FLEET, "role": "punisher", "mechanic": "lunge_lane", "telegraph": T_LANE, "world": 1, "holds": false,
 		"breaks": [], "tag": "", "tests": "speed",
 		"job": "Was a pipe pig that scraped the penstocks clear.",
 		"line": "Runs you down and lunges along a committed lane; a hard hit in the wind-up breaks the lunge."},
-	"lobber": {"faction": FLEET, "role": "punisher", "mechanic": "batted_shell", "telegraph": T_PROJECTILE, "holds": false,
+	"lobber": {"faction": FLEET, "role": "punisher", "mechanic": "batted_shell", "telegraph": T_PROJECTILE, "world": 1, "holds": false,
 		"breaks": [], "tag": "", "tests": "weapon",
 		"job": "Was a leak plugger that threw bungs at a breach.",
 		"line": "Lobs a shell at where you will be; roll into it fast and you bat it home."},
@@ -52,7 +52,7 @@ const BASE_ROWS := {
 		"breaks": [], "tag": "", "tests": "contact",
 		"line": "Seals the beacon: break it anywhere with enough punch, or through its family's weak point."},
 
-	"mag_trapper": {"faction": FLEET, "role": "controller", "mechanic": "mag_pit", "telegraph": T_INSTANT, "holds": true,
+	"mag_trapper": {"faction": FLEET, "role": "controller", "mechanic": "mag_pit", "telegraph": T_INSTANT, "world": 1, "holds": true,
 		"breaks": ["jump", "smash", "hook"], "tag": "hold_pit", "tag_next": "tag_mag_pit", "hold": "hold_pit", "tests": "heft",
 		"job": "Was the rack magnet that lifted scrap off the intake.",
 		"line": "Throws a magnetic pit disc that drags a ball lighter than its rating; heft rolls through it."},
@@ -61,30 +61,30 @@ const BASE_ROWS := {
 		"world": 1,
 		"job": "Was a mooring winch that hauled barges in.",
 		"line": "Harpoons you to its anchor post; outrun the line, boost, or bite another post and it snaps and slings you."},
-	"netcaster": {"faction": FLEET, "role": "controller", "mechanic": "air_net", "telegraph": T_INSTANT, "holds": true,
+	"netcaster": {"faction": FLEET, "world": 0, "role": "controller", "mechanic": "air_net", "telegraph": T_INSTANT, "holds": true,
 		"breaks": ["jump", "glide", "smash"], "tag": "hold_net", "tag_next": "tag_net_crackle", "hold": "zap_hum", "tests": "air",
 		"line": "Raises an electric net that grabs only an airborne ball; double jump, glide or smash tears it."},
-	"bola_thrower": {"faction": FLEET, "role": "punisher", "mechanic": "bola_wrap", "telegraph": T_PROJECTILE, "holds": true,
+	"bola_thrower": {"faction": FLEET, "world": 0, "role": "punisher", "mechanic": "bola_wrap", "telegraph": T_PROJECTILE, "holds": true,
 		"breaks": ["jump", "boost", "smash", "hook"], "tag": "hold_bola", "tag_next": "tag_bola_whoop", "hold": "hold_bola", "tests": "air",
 		"line": "Throws a slow arcing bola at where you will be; it wraps you, stings, and drags you down out of the air."},
-	"plated_brute": {"faction": FLEET, "role": "punisher", "mechanic": "extra_plate", "telegraph": T_INSTANT, "holds": false,
+	"plated_brute": {"faction": FLEET, "role": "punisher", "mechanic": "extra_plate", "telegraph": T_INSTANT, "world": 1, "holds": false,
 		"breaks": ["smash"], "tag": "womp", "tag_next": "tag_plate_clang", "tests": "contact",
 		"job": "Was a stoplog setter that shut bays with steel.",
 		"line": "A mini-Warden: its plate takes one extra breaking hit before the body does, and it slams the ground."},
-	"deflector": {"faction": FLEET, "role": "controller", "mechanic": "reflect_shield", "telegraph": T_LANE, "holds": false,
+	"deflector": {"faction": FLEET, "world": 0, "role": "controller", "mechanic": "reflect_shield", "telegraph": T_LANE, "holds": false,
 		"breaks": ["jump"], "tag": "vault_drop", "tag_next": "tag_shield_boing", "tests": "contact",
 		"line": "Braces a dish shield that throws you back at restitution 0.9; jump off the rebound for a x1.8 vault."},
-	"winch_drone": {"faction": FLEET, "role": "controller", "mechanic": "winch_pull", "telegraph": T_LANE, "holds": true,
+	"winch_drone": {"faction": FLEET, "role": "controller", "mechanic": "winch_pull", "telegraph": T_LANE, "world": 1, "holds": true,
 		"breaks": ["jump", "boost", "smash", "hook"], "tag": "scrap_rip", "tag_next": "tag_winch_ratchet", "hold": "scrap_rip", "tests": "weapon",
 		"line": "Hovers out of ramming reach and winches you toward its pack; shoot it or break the cable."},
-	"gyro_jammer": {"faction": FLEET, "role": "controller", "mechanic": "gyro_drift", "telegraph": T_INSTANT, "holds": true,
+	"gyro_jammer": {"faction": FLEET, "world": 0, "role": "controller", "mechanic": "gyro_drift", "telegraph": T_INSTANT, "holds": true,
 		"breaks": ["jump", "boost", "smash", "hook"], "tag": "hold_riser", "tag_next": "tag_gyro_warble", "hold": "hold_riser", "tests": "steer",
 		"line": "Throws your gyroscope off inside its field: steering drifts side to side until you move out or break it."},
 	"jolt_layer": {"faction": FLEET, "role": "controller", "mechanic": "static_jam", "telegraph": T_INSTANT, "holds": false,
-		"breaks": ["speed", "jump"], "tag": "", "tests": "speed", "script": "res://src/combat/jolt_layer.gd", "world": 1,
+		"breaks": ["speed", "jump"], "tag": "", "tests": "speed", "script": "res://src/combat/jolt_layer.gd", "world": 0,
 		"job": "Was the fish fence layer.",
 		"line": "Unrolls a live cable mat that jolts a slow ball: charges and casts drop and specials jam; roll fast, jump or hook out."},
-	"swatter": {"faction": FLEET, "role": "punisher", "mechanic": "paddle_bat", "telegraph": T_INSTANT, "holds": true,
+	"swatter": {"faction": FLEET, "world": 0, "role": "punisher", "mechanic": "paddle_bat", "telegraph": T_INSTANT, "holds": true,
 		"breaks": ["jump", "boost"], "tag": "hit_thwack", "tag_next": "tag_paddle_swat", "hold": "", "tests": "steer",
 		"line": "Swings a low paddle arm that bats you along its sweep; jump the paddle, or boost to ride the knock."},
 	"ramp_flipper": {"faction": FLEET, "role": "controller", "mechanic": "tilt_fling", "telegraph": T_INSTANT, "holds": true,
@@ -95,30 +95,30 @@ const BASE_ROWS := {
 		"breaks": ["boost", "jump", "hook"], "tag": "", "hold": "", "tests": "speed", "script": "res://src/combat/boom_tender.gd", "world": 1,
 		"job": "Was a boom tender that strung floats to catch drift.",
 		"line": "Swings a debris boom of five floats across your lane and pins a slow ball to its hull; bowl through fast and the floats pop like pins."},
-	"catch_trap": {"faction": FLEET, "role": "controller", "mechanic": "cup_hold", "telegraph": T_INSTANT, "holds": true,
+	"catch_trap": {"faction": FLEET, "world": 0, "role": "controller", "mechanic": "cup_hold", "telegraph": T_INSTANT, "holds": true,
 		"breaks": ["boost", "smash", "hook"], "tag": "ice_form", "tag_next": "tag_cup_snap", "hold": "ice_form", "tests": "speed",
 		"job": "Was the fish lift.",
 		"line": "A cup that closes over a ball rolling onto it and holds it dead still; boost or smash out, or break it first."},
 
-	"linker": {"faction": FLEET, "role": "kill_first", "mechanic": "dish_guard", "telegraph": -1, "holds": false,
+	"linker": {"faction": FLEET, "world": 0, "role": "kill_first", "mechanic": "dish_guard", "telegraph": -1, "holds": false,
 		"breaks": [], "tag": "", "tests": "air", "script": "res://src/combat/linker.gd",
 		"job": "Was a shield tender that kept the weather off a weld.",
 		"line": "Holds a dish over a partner that shrugs off hits through it; cut the cable, come over the top or kill the Linker."},
 
-	"reactor_relic": {"faction": REACTOR, "role": "punisher", "mechanic": "meltdown_vent", "telegraph": T_INSTANT, "holds": false,
+	"reactor_relic": {"faction": REACTOR, "role": "punisher", "mechanic": "meltdown_vent", "telegraph": T_INSTANT, "world": 1, "holds": false,
 		"breaks": [], "tag": "reactor_erupt", "tag_next": "reactor_erupt", "tests": "speed",
 		"line": "Opens meltdown vents that charge to a Geiger tick and erupt, leaving a fallout crater that burns for seconds."},
-	"swarm_remnant": {"faction": SWARM, "role": "punisher", "mechanic": "formation_dive", "telegraph": T_LANE, "holds": false,
+	"swarm_remnant": {"faction": SWARM, "role": "punisher", "mechanic": "formation_dive", "telegraph": T_LANE, "world": 2, "event_only": true, "holds": false,
 		"breaks": [], "tag": "swarm_lock", "tag_next": "swarm_lock", "tests": "contact",
 		"line": "Weak drones that lock into a formation and dive; bowl through it and they scatter and follow you."},
-	"mind_hand": {"faction": MIND, "role": "punisher", "mechanic": "habit_brace", "telegraph": T_LANE, "holds": false,
+	"mind_hand": {"faction": MIND, "role": "punisher", "mechanic": "habit_brace", "telegraph": T_LANE, "world": 3, "holds": false,
 		"breaks": [], "tag": "mind_quote", "tag_next": "mind_quote", "tests": "habit",
 		"line": "Reads the habit you use most this run, quotes your tune back wrong, then braces against that one verb."},
 }
 
 const THREAT_REINFORCEMENTS := {
-	"reactor_relic": ["netcaster", "bola_thrower", "gyro_jammer", "swatter", "catch_trap", "reactor_relic"],
-	"swarm_remnant": ["swarm_remnant"],
+	"reactor_relic": ["hooker", "ramp_flipper", "boom_tender", "mag_trapper", "plated_brute", "reactor_relic"],
+	"swarm_remnant": ["lamp_swarm"],
 	"mind_hand": ["mind_hand"],
 }
 
@@ -130,15 +130,15 @@ const FAST_ENEMY_RATIO := 1.2
 
 const CHASSIS := {
 	"chaser": {"chassis": "crawler", "move_class": "ground", "threat_feature": "Lance snout that levels before the lunge"},
-	"lobber": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Mortar tube tipping up toward the ball"},
+	"lobber": {"chassis": "emplacement", "move_class": "fixed", "lead_size": 1.5, "crew_size": 1.2, "threat_feature": "Mortar tube tipping up toward the ball"},
 	"miniboss": {"chassis": "heavy", "move_class": "ground", "threat_feature": "Plating that lifts off before the charge"},
 	"vault": {"chassis": "cache", "move_class": "fixed", "threat_feature": "Cracked panel showing the next Warden's plating"},
 	"warden": {"chassis": "heavy", "move_class": "fixed", "threat_feature": "Beacon seal lens at its core"},
 	"mag_trapper": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Disc launcher spinning up on its boom"},
-	"hooker": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Harpoon barrel aimed along its lane"},
+	"hooker": {"chassis": "emplacement", "move_class": "fixed", "lead_size": 1.6, "crew_size": 1.1, "threat_feature": "Harpoon barrel aimed along its lane"},
 	"netcaster": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Net mast whose crown crackles"},
 	"bola_thrower": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Whirling bola arm at full swing"},
-	"plated_brute": {"chassis": "heavy", "move_class": "fixed", "threat_feature": "Slab plate raised overhead before the slam"},
+	"plated_brute": {"chassis": "heavy", "move_class": "fixed", "lead_size": 2.1, "crew_size": 1.35, "threat_feature": "Slab plate raised overhead before the slam"},
 	"deflector": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Dish shield braced face-on to the ball"},
 	"winch_drone": {"chassis": "hover", "move_class": "airborne", "threat_feature": "Winch drum hanging under the hull"},
 	"gyro_jammer": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Gyro ring wobbling around its field"},
@@ -151,18 +151,18 @@ const CHASSIS := {
 	"mind_hand": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Raised arm whose lens locks on the ball"},
 	"burrower": {"chassis": "burrower", "move_class": "ground", "threat_feature": "Floor ring swelling under a ball on the floor"},
 	"drill_crew": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Drill bit lowered over the bore point"},
-	"lamp_swarm": {"chassis": "swarm", "move_class": "airborne", "threat_feature": "Floodlight heads opening their shutters in a ring"},
+	"lamp_swarm": {"chassis": "swarm", "move_class": "airborne", "lead_size": 1.8, "crew_size": 1.15, "threat_feature": "Floodlight heads opening their shutters in a ring"},
 	"line_cutter": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Cutter ring spinning up at its rim"},
 	"anchor_crew": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Winch post with the line paid out along its lane"},
 	"kite_drone": {"chassis": "hover", "move_class": "airborne", "threat_feature": "Mark lamp painting the dive spot below"},
 	"dispatcher": {"chassis": "cache", "move_class": "fixed", "threat_feature": "Pneumatic tube curling down off a box on a mast"},
-	"foreman": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Steam-horn mast over a punch clock, tethered to its crew"},
-	"prop_crew": {"chassis": "crawler", "move_class": "ground", "threat_feature": "Timber prop holding a cracked roof frame over its pack"},
+	"foreman": {"chassis": "emplacement", "move_class": "fixed", "lead_size": 1.25, "crew_size": 1.0, "threat_feature": "Steam-horn mast over a punch clock, tethered to its crew"},
+	"prop_crew": {"chassis": "crawler", "move_class": "ground", "lead_size": 1.5, "crew_size": 1.2, "threat_feature": "Timber prop holding a cracked roof frame over its pack"},
 	"pit_jaw": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Toothed jaw ring flush with the floor, its lips parting"},
 	"splitter": {"chassis": "crawler", "move_class": "ground", "threat_feature": "Three welded pods whose seams flare white as one buds off"},
 	"splitter_pod": {"chassis": "crawler", "move_class": "ground", "threat_feature": "Lit seams blinking faster as the fuse burns"},
 	"jolt_layer": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Cable spool under a coil that swells before each jolt"},
-	"boom_tender": {"chassis": "emplacement", "move_class": "fixed", "threat_feature": "Float lamps lighting one by one out along the boom"},
+	"boom_tender": {"chassis": "emplacement", "move_class": "fixed", "lead_size": 2.0, "crew_size": 1.35, "threat_feature": "Float lamps lighting one by one out along the boom"},
 }
 
 const COUNTERS := ["mag_trapper", "bola_thrower", "hooker", "plated_brute", "netcaster", "deflector", "winch_drone",
@@ -208,6 +208,11 @@ static func world_kinds(world: int) -> Array:
 		if int(ROWS[id].get("world", 0)) == world:
 			kinds.append(id)
 	return kinds
+
+
+# Built and playable, but no park sends them.
+static func homeless() -> Array:
+	return ROWS.keys().filter(func(id: String) -> bool: return ROWS[id].has("world") and int(ROWS[id]["world"]) == 0)
 
 
 static func is_world_kind(id: String) -> bool:

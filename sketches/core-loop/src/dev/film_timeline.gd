@@ -5,11 +5,13 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 var play_frames := 0
 var _playing := false
 var _movie := false
+var _speed := false
 
 
 func _ready() -> void:
 	_movie = OS.has_feature("movie")
 	if _movie:
+		_speed = "--film-speed" in OS.get_cmdline_user_args()
 		SimClock.movie_input = true
 	RenderingServer.frame_post_draw.connect(_drawn)
 
@@ -28,6 +30,8 @@ func _drawn() -> void:
 		var stamp := Engine.get_process_frames() / 60.0 if _movie else Time.get_unix_time_from_system()
 		print("SCRAPKEEP_FILM %.6f %s" % [stamp, "play" if active else "hold"])
 	if active and _movie:
+		if _speed:
+			print("SCRAPKEEP_SPEED %d %.3f" % [Engine.get_process_frames(), game.player.planar_velocity().length()])
 		play_frames -= 1
 		if play_frames <= 0:
 			get_tree().quit()

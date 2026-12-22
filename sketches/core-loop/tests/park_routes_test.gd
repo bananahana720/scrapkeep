@@ -150,14 +150,14 @@ func _observe(f: Dictionary, park: Dictionary, live: Dictionary, started: Dictio
 
 func _adversarial_route() -> void:
 	var park: Dictionary = Schema.read_file(ROOT + "park_dam.json").data.duplicate(true)
-	# Cutting the sole drop-in edge is independently disconnected. The engine must
+	# Cutting every line out of the start is independently disconnected. The engine must
 	# defer the row, with no land hook and no started/world landing fact.
 	var cut: Dictionary = park.event_rows[0].duplicate(true)
 	cut.id = "cut"
-	cut.route_change = {"closes": ["shelf"], "opens": []}
+	cut.route_change = {"closes": ["headrace_run", "corkscrew_run"], "opens": []}
 	cut.trigger = {"on": "clock_tier", "value": 0}
 	park.event_rows = [cut]
-	_check("oracle detects severed drop-in", not _connected(park, {"cut": cut.route_change}), "closing shelf disconnects park_dam")
+	_check("oracle detects severed drop-in", not _connected(park, {"cut": cut.route_change}), "closing the canal and the slot disconnects park_dam")
 	var d = _director(park)
 	if not d.has_method("register_family"):
 		_check("unsafe route held", false, "park row scheduling interface absent")

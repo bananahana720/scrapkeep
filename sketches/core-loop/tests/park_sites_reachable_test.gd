@@ -6,9 +6,11 @@ extends SceneTree
 # six parks, and that every ward names a row of a park in its own world.
 # Secrets and wards also stand off the road (tests/support/off_road.gd), a secret with its face turned
 # to where a ball comes from, and every field note of a park's zone has a row that carries its plate.
-# A park's reachable land stays under its cap, so no gap in its walls opens onto empty ground.
+# A park's reachable land stays under its cap, so no gap in its walls opens onto empty ground, and every place a ball
+# can roll or drop to has a way on to the landmark.
 # Planted: a point outside the play area, a point under a rim wall, a secret and a ward on a line, a
-# secret turned away from the road, a note whose row lost its fragment and a cap the land exceeds.
+# secret turned away from the road, a note whose row lost its fragment, a cap the land exceeds and a hollow
+# without a way on.
 
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -28,13 +30,18 @@ const HALF := 800.0
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
 const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
 # Reachable land cap in km2 (nodes with finite d_land, 8 m x 8 m = 64 m2 each).
-# park_dam, park_islands, and park_crown get rows once their new ground is merged.
+# park_islands and park_crown get rows once their new ground is merged.
 const MAX_LAND_KM2 := {
+	"park_dam": 0.42,
 	"park_flume": 0.50,
 	"park_pit": 0.62,
 	"park_sinkhole": 0.62,
 }
 const NODE_AREA_KM2 := 64.0 / 1000000.0
+# Nodes stand 8 m apart. One alone is the foot of a steep wall, two or more are ground that holds a ball.
+const LONE_NODES := 1
+const HOLLOW_STEP_M := 12.0
+const DECK_KERB_M := 1.0
 
 var t := T.new("park_sites_reachable_test")
 var _wards_placed := {}
@@ -53,6 +60,8 @@ func _run() -> void:
 			var land_err := _check_land_cap(map_id, float(MAX_LAND_KM2[map_id]))
 			t.check("%s: reachable land with a way on stays within %.2f km2" % [map_id, float(MAX_LAND_KM2[map_id])],
 				land_err.is_empty(), land_err)
+		var hollows := _hollows(GraphLoader.read("res://assets/park/%s/graph.bin" % map_id))
+		t.check("%s: every place a ball can reach has a way on" % map_id, hollows.is_empty(), "\n".join(hollows))
 	for wid in Secrets.WARDS:
 		t.check("ward %s stands at a row of its world" % wid, _wards_placed.has(wid), str(Secrets.WARDS[wid]["site"]))
 
@@ -67,6 +76,11 @@ func _run() -> void:
 	_planted_off_road(sink_park, sink_graph)
 	var cap_err := _check_land_cap("park_flume", 0.05)
 	t.check("plant: exceeding reachable land cap fails", not cap_err.is_empty(), cap_err)
+	var hollow_graph = GraphLoader.read("res://assets/park/park_sinkhole/graph.bin")
+	var start: Vector3 = hollow_graph.position(hollow_graph.spawn_node)
+	for n in hollow_graph.disc_nodes(Vector2(start.x, start.z), 20.0):
+		hollow_graph.d_land[n] = INF
+	t.check("plant: a hollow without a way on fails", not _hollows(hollow_graph).is_empty(), str(start))
 
 	quit(t.verdict())
 
@@ -118,6 +132,44 @@ func _check_land_cap(map_id: String, cap_km2: float) -> String:
 		return "%s: %.3f km2 reachable with a way on (> %.2f km2 cap)" % [map_id, km2, cap_km2]
 	print("%s: reachable land %.3f / %.2f km2" % [map_id, km2, cap_km2])
 	return ""
+
+
+# Ground a ball can reach from the start with no way from there to the landmark, neighbouring nodes as one hollow.
+func _hollows(graph) -> Array[String]:
+	var held := {}
+	for n in graph.node_count():
+		if graph.flags(n) & GraphLoader.OPEN != 0 and is_finite(graph.d_from[n]) and not is_finite(graph.d_land[n]) \
+				and not _rolls_off(graph, n):
+			held[n] = false
+	var out: Array[String] = []
+	for first: int in held:
+		if held[first]:
+			continue
+		held[first] = true
+		var hollow := [first]
+		var i := 0
+		while i < hollow.size():
+			var at: Vector3 = graph.position(hollow[i])
+			for near: int in graph.disc_nodes(Vector2(at.x, at.z), HOLLOW_STEP_M):
+				if held.get(near, true) == false:
+					held[near] = true
+					hollow.append(near)
+			i += 1
+		if hollow.size() > LONE_NODES:
+			out.append("%d nodes at %s row '%s' hold a ball" % [
+				hollow.size(), graph.position(first).round(), graph.node_row(first)])
+	return out
+
+
+# The graph has no edge from a deck to the ground right beside it. A ball just rolls over the kerb.
+func _rolls_off(graph, n: int) -> bool:
+	if graph.flags(n) & GraphLoader.DECK == 0:
+		return false
+	var at: Vector3 = graph.position(n)
+	for near: int in graph.disc_nodes(Vector2(at.x, at.z), HOLLOW_STEP_M):
+		if is_finite(graph.d_land[near]) and graph.position(near).y <= at.y + DECK_KERB_M:
+			return true
+	return false
 
 
 func _audit_park(map_id: String) -> Array[String]:

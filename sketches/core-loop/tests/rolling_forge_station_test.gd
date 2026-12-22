@@ -1,6 +1,7 @@
 extends SceneTree
 
 const SimClock := preload("res://src/core/sim_clock.gd")
+const RingRows := preload("res://src/core/ring_rows.gd")
 const Game := preload("res://src/game.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
@@ -135,9 +136,13 @@ func _station() -> void:
 		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../../artifacts/local/forge.png"))
 	var velocity: Vector3 = game.player.state.velocity
 	var target: String = station.pick
+	var quote: Dictionary = station.offers().filter(func(row): return row.selected).front()
+	var price := RingRows.recast_price(run.stage) - RingRows.scrap_credit(run.stage)
+	_check(quote.part_id == target and quote.net_cogs == -price, "salvage quote includes scrap credit")
 	var rev: int = station.revision
 	_check(station.commit(rev) and not station.commit(rev), "exchange once")
-	_check(run.parts.count(fuel) == held.count(fuel) - 1 and target in run.parts and run.cogs == wallet - 20, "exact exchange")
+	_check(run.parts.count(fuel) == held.count(fuel) - 1 and run.parts.count(target) == held.count(target) + 1
+		and run.cogs == wallet + quote.net_cogs, "exact exchange")
 	_check(game.player.state.velocity == velocity and not paused, "momentum")
 	station.step()
 	var cell: Dictionary = station.cell()

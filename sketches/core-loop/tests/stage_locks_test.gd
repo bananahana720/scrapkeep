@@ -70,11 +70,11 @@ func _rows() -> void:
 		for wave in row["lock"]["waves"]:
 			for kind in wave:
 				_t.check("%s lock kind %s is a director kind" % [map, kind], kind in preload("res://src/world/director.gd").KIND_NAMES)
-			for kept_out in ["boom_tender", "mag_trapper", "plated_brute"]:
+			for kept_out in ["boom_tender", "mag_trapper", "plated_brute", "hooker", "jolt_layer"]:
 				_t.check("%s keeps %s out of the crew" % [map, kept_out], not kept_out in wave)
-		# W1-65: the last two waves each carry one of the world's lesson kinds that never holds the ball.
+		# Teach shell returns before the final sluice flap. Neither wave pins or tethers the ball.
 		var late: Array = (row["lock"]["waves"] as Array).slice(-2)
-		_t.check("%s second-last wave lays a jolt mat" % map, "jolt_layer" in late[0], str(late[0]))
+		_t.check("%s second-last wave crosses two shell arcs" % map, late[0].count("lobber") == 2, str(late[0]))
 		_t.check("%s last wave drops a sluice flap" % map, "ramp_flipper" in late[1], str(late[1]))
 	_t.check("the Pit has a crew and an unknown park has none", LockRows.row("park_pit").has("lock") and LockRows.row("park_test").is_empty())
 	for kind in ["yard_started", "arena_wave", "yard_won"]:
