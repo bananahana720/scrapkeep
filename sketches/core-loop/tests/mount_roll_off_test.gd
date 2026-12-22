@@ -14,6 +14,7 @@ const RATES := [60, 90, 120]
 const SPACING := 60.0
 const WATCH_S := 3.0
 const LEAN := 0.45
+const CLIMB := 0.7
 const W := Vector2(0, 1)
 const A := Vector2(-1, 0)
 const S := Vector2(0, -1)
@@ -21,6 +22,8 @@ const D := Vector2(1, 0)
 # The wall stands at -Z before the ball, and the view looks straight at it. `from` is the speed at the
 # mount, `keys` are down from before it, `later` go down 0.3 s after it. `hold` is held from the mount on,
 # `until` a time. Ground lies 6 m below the ball, but not in a lane with `deep`. A `lean` wall tips away.
+# `climb` is ground that rises to the right from close below the ball, `near` a second wall close on the right.
+# `stick` gives the angles off straight ahead: at the mount, from 0.3 s and from 0.6 s.
 const CASES := {
 	"rush": {"from": Vector3(0, 0, -20), "keys": W},
 	"slant": {"from": Vector3(-12, 0, -16), "keys": W},
@@ -47,6 +50,13 @@ const CASES := {
 	"deep": {"from": Vector3(0, 0, -20), "keys": W, "deep": true},
 	"deep, new key": {"from": Vector3(0, 0, -20), "later": W, "deep": true},
 	"lean": {"from": Vector3(0, 0, -20), "keys": W, "lean": true},
+	"deep lean": {"from": Vector3(0, 0, -20), "keys": W, "lean": true, "deep": true},
+	"deep wall": {"from": Vector3(12, 0, -16), "keys": W, "near": true, "deep": true},
+	"near wall": {"from": Vector3(12, 0, -16), "keys": W, "near": true},
+	"climb": {"from": Vector3(12, 10, -16), "keys": W, "climb": true, "deep": true},
+	"stick drifts": {"from": Vector3(0, 0, -20), "stick": [27, 32, 32], "hold": ["fire_held"]},
+	"stick dips": {"from": Vector3(0, 0, -20), "stick": [45, 28, 45], "hold": ["fire_held"]},
+	"stick turns": {"from": Vector3(0, 0, -20), "stick": [0, 60, 60], "hold": ["fire_held"]},
 }
 
 var t := T.new("mount_roll_off_test")
@@ -65,6 +75,17 @@ func _initialize() -> void:
 			wall.position = Vector3(SPACING * i, 105, -3) - wall.basis.z
 		if case.has("block"):
 			_box(Vector3(50, 60, 2), wall.position + Vector3(31, 0, 4))
+		if case.has("near"):
+			_box(Vector3(50, 60, 2), wall.position + Vector3(27.5, 0, 4))
+		if case.has("climb"):
+			# A skin like the real ground: a look down from under it finds nothing.
+			var skin := ConcavePolygonShape3D.new()
+			skin.backface_collision = true
+			skin.set_faces(PackedVector3Array([Vector3(-20, 0, -15), Vector3(20, 0, -15), Vector3(20, 0, 15),
+				Vector3(-20, 0, -15), Vector3(20, 0, 15), Vector3(-20, 0, 15)]))
+			var slope := _box(Vector3.ONE, Vector3(SPACING * i, 103.6, 12))
+			slope.basis = Basis(Vector3.BACK, CLIMB)
+			(slope.get_child(0) as CollisionShape3D).shape = skin
 		if not case.has("deep"):
 			_box(Vector3(50, 2, 30), Vector3(SPACING * i, 98, 12))
 
@@ -91,7 +112,7 @@ func _ball(name: String, lane: int) -> void:
 	var from := Vector3(SPACING * lane, 105, -1.5)
 	player.setup(Tuning.new(), events, from)
 	var source := Intent.Scripted.new()
-	source.hold = {"move": case.get("keys", Vector2.ZERO)}
+	source.hold = {"move": _stick(case["stick"][0]) if case.has("stick") else case.get("keys", Vector2.ZERO)}
 	player.source = source
 	player.reset_to(from, case["from"])
 	if case.has("winch"):
@@ -162,9 +183,15 @@ func _step(ball: Dictionary, hz: int) -> void:
 		held[key] = since < case.get("until", INF)
 	if case.has("later") and since >= 0.3:
 		held["move"] = case["later"]
+	if case.has("stick"):
+		held["move"] = _stick(case["stick"][mini(floori(since / 0.3 + 0.001), 2)])
 	if not kit.mounted and ball["off"] < 0:
 		ball["off"] = _tick
 		ball["v"] = ball["player"].state.velocity
+
+
+func _stick(degrees: float) -> Vector2:
+	return Vector2.DOWN.rotated(-deg_to_rad(degrees))
 
 
 func _judge() -> void:
@@ -206,14 +233,17 @@ func _judge() -> void:
 			and not seen["charging"]["said"].has(Vector3.ZERO), rate + charging["text"])
 		t.check("a held winch keeps the ball on, and it gets on once", seen["winch"]["off"] < 0 and seen["winch"]["mounts"] == 1,
 			rate + "%d mounts, %s" % [seen["winch"]["mounts"], _off(seen, "winch", hz)["text"]])
-		for name: String in ["fire", "special", "deep"]:
+		for name: String in ["fire", "special", "deep", "deep lean", "deep wall", "stick drifts", "stick dips"]:
 			t.check("an old key does not count while shooting or over a drop", seen[name]["off"] < 0, rate + name + " " + _off(seen, name, hz)["text"])
-		for name: String in ["fire, new key", "fire, second key", "deep, new key"]:
+		for name: String in ["fire, new key", "fire, second key", "deep, new key", "stick turns"]:
 			var off := _off(seen, name, hz)
 			t.check("a new key counts while shooting and over a drop", off["s"] > 0.5 and off["s"] < 0.62, rate + name + " " + off["text"])
 		for name: String in ["winch done", "fire done"]:
 			var off := _off(seen, name, hz)
 			t.check("the old key counts again once the winch or the fire is let go", off["s"] > 1.2 and off["s"] < 1.32, rate + name + " " + off["text"])
+		for name: String in ["climb", "near wall"]:
+			var off := _off(seen, name, hz)
+			t.check("climbing ground and a wall close by are no drop", off["s"] > 0.0 and off["s"] <= 0.6, rate + name + " " + off["text"])
 		var lean := _off(seen, "lean", hz)
 		t.check("off a leaning wall it goes level and along the wall", lean["s"] > 0.0 and lean["s"] <= 0.6 and absf(lean["v"].normalized().x) > 0.98, rate + lean["text"])
 		t.check("rolling off is no slingshot", seen["rush"]["said"] == [Vector3.ZERO], rate + str(seen["rush"]["said"]))

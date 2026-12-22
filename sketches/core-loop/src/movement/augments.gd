@@ -90,6 +90,10 @@ const MOUNT_ROOM_M := 12.0
 # How far ahead, and how far down, a ball looks for ground before a key from before the mount rolls it off.
 const MOUNT_AHEAD_M := 3.0
 const MOUNT_DROP_M := 8.0
+# How much of a stick's push must lie on an axis to press it, and to keep it pressed: 40 and 20 degrees off
+# the other axis. A thumb that wavers in between presses nothing new. Keys lie at 0 and 45 degrees.
+const MOUNT_STICK_DOWN := 0.643
+const MOUNT_STICK_KEEP := 0.342
 const MOUNT_REPEL_RADIUS := 8.0
 const MOUNT_REPEL_KNOCK := 20.0
 
@@ -635,7 +639,7 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 		var roll := Vector3.ZERO
 		if _rolls_off(kit, intent, gauge.charging, step):
 			roll = _roll_off(kit, tuning, intent, aim, body_state.get_space_state())
-			if not kit.mount_key_new and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
+			if kit.mount_keys == kit.mount_key_old and not _ground_ahead(kit, roll.normalized(), body_state.get_space_state()):
 				kit.mount_key_s = 0.0
 				roll = Vector3.ZERO
 		if roll != Vector3.ZERO:
@@ -665,8 +669,8 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	kit.mount_rolls = true
 	kit.mount_age = 0.0
 	kit.mount_key_s = 0.0
-	kit.mount_key_old = _keys(intent)
-	kit.mount_key_new = false
+	kit.mount_keys = _keys(intent.move, Vector2.ZERO)
+	kit.mount_key_old = kit.mount_keys
 	kit.mount_along = body_state.linear_velocity
 	kit.mount_planted = true
 	kit.slamming = false
@@ -679,25 +683,28 @@ static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: flo
 	return true
 
 
-# The direction keys that are down, one sign for each axis. A stick counts on an axis from 30 degrees off
-# the other one, so a thumb that wavers presses nothing new.
-static func _keys(intent) -> Vector2:
-	var far: float = intent.move.length()
-	if far * far < 0.02:
+# The direction keys that are down, one sign for each axis. `was` are those of the tick before.
+static func _keys(move: Vector2, was: Vector2) -> Vector2:
+	if move.length_squared() < 0.02:
 		return Vector2.ZERO
-	return Vector2(signf(intent.move.x) if absf(intent.move.x) >= far * 0.499 else 0.0,
-		signf(intent.move.y) if absf(intent.move.y) >= far * 0.499 else 0.0)
+	var way := move.normalized()
+	return Vector2(_key(way.x, was.x), _key(way.y, was.y))
+
+
+static func _key(part: float, was: float) -> float:
+	return signf(part) if absf(part) >= (MOUNT_STICK_KEEP if signf(part) == was else MOUNT_STICK_DOWN) else 0.0
 
 
 static func _rolls_off(kit, intent, charging: bool, step: float) -> bool:
 	kit.mount_age += step
-	var keys := _keys(intent)
+	var keys := _keys(intent.move, kit.mount_keys)
 	var old: Vector2 = kit.mount_key_old
+	var was_fresh: bool = kit.mount_keys != old
 	kit.mount_key_old = Vector2(old.x if keys.x == old.x else 0.0, old.y if keys.y == old.y else 0.0)
 	var fresh: bool = keys != kit.mount_key_old
-	if fresh and not kit.mount_key_new:
+	if fresh and not was_fresh:
 		kit.mount_key_s = 0.0
-	kit.mount_key_new = fresh
+	kit.mount_keys = keys
 	# A winch held on a hooked line pulls the ball back on, so it keeps it on. Who holds a shot with the key
 	# from the way here still down is shooting, not leaving.
 	var stays: bool = charging or (kit.hooked and intent.winch_held)
@@ -711,11 +718,22 @@ static func _rolls_off(kit, intent, charging: bool, step: float) -> bool:
 	return kit.mount_key_s + slack >= MOUNT_KEY_S and (fresh or kit.mount_age + slack >= MOUNT_KEY_OLD_S)
 
 
+# Whether there is ground where the ball would roll to: ground that climbs in between, or ground below. A
+# leaning wall is no ground, so the look down starts as far out as the wall comes out on the way down.
 static func _ground_ahead(kit, way: Vector3, space: PhysicsDirectSpaceState3D) -> bool:
+	var normal: Vector3 = kit.mount_normal
 	var ahead := way * MOUNT_AHEAD_M
-	ahead -= kit.mount_normal * minf(ahead.dot(kit.mount_normal), 0.0)
-	var from: Vector3 = kit.mount_point + ahead
-	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * MOUNT_DROP_M, WORLD_MASK)).is_empty()
+	if normal.y > 0.0 and normal.y < WALKABLE_Y:
+		var out := Vector3(normal.x, 0.0, normal.z)
+		ahead += out * MOUNT_DROP_M * normal.y / out.length_squared()
+	var to: Vector3 = kit.mount_point + ahead
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(kit.mount_point, to, WORLD_MASK))
+	if not hit.is_empty():
+		if hit["normal"].y >= WALKABLE_Y:
+			return true
+		# Another wall: look down on this side of it.
+		to = kit.mount_point.lerp(hit["position"], 0.9)
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * MOUNT_DROP_M, WORLD_MASK)).is_empty()
 
 
 # The way the keys ask for as the camera sees it, or along the wall if they point into it. Speed the ball
