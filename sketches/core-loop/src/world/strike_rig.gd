@@ -10,7 +10,7 @@ var _cold := Palette.solid(Color("172133"), 0, false)
 var _hot := Palette.unshaded(Color("8afaff"))
 var _lamp: MeshInstance3D
 var _pivot: MeshInstance3D
-var _base: MeshInstance3D
+var _basket: Array[BaseMaterial3D] = []
 var _lit := false
 var _time := REST_S
 var _axis := Vector3.ZERO
@@ -21,17 +21,23 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 	position = at
 	var model := piece.instantiate() as Node3D
 	add_child(model)
-	_base = model.find_child("Base", true, false)
 	_lamp = model.find_child("Lamp", true, false)
 	_pivot = model.find_child("Arm" if piece == CRADLE else "Bend", true, false)
+	if piece == CRADLE:
+		for part: MeshInstance3D in [_pivot, model.find_child("Base", true, false)]:
+			for surface in part.mesh.get_surface_count():
+				var mat := part.get_active_material(surface).duplicate() as BaseMaterial3D
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+				part.set_surface_override_material(surface, mat)
+				_basket.append(mat)
 	reset()
 
 
 func reset() -> void:
 	_time = REST_S
 	_pivot.basis = Basis.IDENTITY
-	_pivot.transparency = 0.0
-	_base.transparency = 0.0
+	for mat in _basket:
+		mat.albedo_color.a = 1.0
 	_lit = true
 	light(false)
 
@@ -54,8 +60,10 @@ func swing(delta: float, ball: Vector3) -> void:
 	# Fade the back of the basket when the ball rolls through it.
 	var local := to_local(ball)
 	var fade := (1.0 - smoothstep(1.5, 6.5, local.z)) * (1.0 - smoothstep(10.0, 17.0, local.length()))
-	_pivot.transparency = 0.85 * fade
-	_base.transparency = 0.85 * fade
+	var alpha := 1.0 - 0.85 * fade
+	for mat in _basket:
+		if not is_equal_approx(mat.albedo_color.a, alpha):
+			mat.albedo_color.a = alpha
 	if _time >= REST_S:
 		return
 	_time = minf(REST_S, _time + delta)
