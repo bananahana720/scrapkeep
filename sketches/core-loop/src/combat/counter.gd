@@ -91,6 +91,7 @@ var bounty_seat := Vector3(0.0, 2.35, -0.5)
 var _t := 0.0
 var _rest := 0.0
 var _aim_yaw := INF
+var _work_face := Vector3.INF
 var _strafe := 1.0
 var _crew: MeshInstance3D
 var _stride := Vector3.ZERO
@@ -109,6 +110,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	fleet = spec.get("fleet")
 	if holds != null and not holds.released.is_connected(_on_hold_released):
 		holds.released.connect(_on_hold_released)
+	_work_face = Vector3.INF
 	_strafe = float(get_meta("bot_strafe")) if has_meta("bot_strafe") else _spawn_order_sign()
 	phase = Phase.ROAM
 	warned = 0
@@ -392,6 +394,13 @@ func _physics_process(delta: float) -> void:
 			_turn_body(_aim_yaw, warn_seconds)
 
 
+# Work lasts one steering decision. Incoming knocks and windups still win.
+func work_at(spot: Vector3, machine: Vector3) -> void:
+	if phase == Phase.ROAM and not stunned() and rally_to(spot, 0.3):
+		_work_face = machine
+		_rest = maxf(_rest, 0.45)
+
+
 func _step_counter(delta: float, tick_dt: float) -> void:
 	_update_flash(delta)
 	if not _in_play() or target == null:
@@ -403,11 +412,13 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 	var to_ball := _flat_to_ball()
 	match phase:
 		Phase.ROAM:
-			var seek := _seek(to_ball)
+			var working := _work_face.is_finite()
+			var seek := _work_face - global_position if working else _seek(to_ball)
+			_work_face = Vector3.INF
 			if stunned():
 				_move(delta, Vector3.ZERO)
 			else:
-				var roam := Vector3.ZERO if open else (_haul(seek) if _hauling(seek) else _roam(seek))
+				var roam := Vector3.ZERO if open or working else (_haul(seek) if _hauling(seek) else _roam(seek))
 				if walk_speed > 0.0 and LandingBook.in_exit(global_position):
 					roam = LandingBook.around(global_position, _strafe) * walk_speed
 				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
@@ -418,7 +429,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_strode()
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
-			if not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
+			if not working and not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
 				if AttackBudget.ask(self, attack_lead(seek), attack_hurts()):
 					_warn(seek)
 			else:

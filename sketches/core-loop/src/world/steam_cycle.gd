@@ -66,7 +66,7 @@ func trigger() -> bool:
 func gauge() -> float:
 	match phase:
 		CHARGING:
-			return clampf(t / charge, 0.0, 1.0)
+			return 1.0 if charge == 0.0 else clampf(t / charge, 0.0, 1.0)
 		READY, FIRING, HOLDING:
 			return 1.0
 		_:

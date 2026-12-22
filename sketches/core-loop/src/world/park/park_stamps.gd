@@ -36,6 +36,7 @@ static func frame(row: Dictionary) -> Dictionary:
 		"banked": row.get("element", "") == "flow_line",
 		"width": maxf(float(size[2]), 0.001),
 		"ellipse": ELLIPSES.has(String(row["stamp"])),
+		"canopy": row.get("canopy", {}),
 		"round_m": maxf(float(row.get("round_m", 0.0)), 0.0),
 		"end_slope": maxf(float(row.get("end_slope", 0.0)), 0.0),
 		"side_slope": float(row.get("side_slope", 0.25)),
@@ -77,6 +78,9 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			return 0.0
 		match f["stamp"]:
 			"butte":
+				# A floating deck ends at the lip. The catch net takes the drop.
+				if f.get("side_slope", 0.25) == 0.0:
+					return h
 				return h * clampf((1.0 - r) / 0.15, 0.0, 1.0)
 			"spire":
 				return h * smoothstep(1.0, 0.4, r)
@@ -141,6 +145,20 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var s := minf(1.0 - absf(2.0 * u), 1.0 - absf(2.0 * v))
 			var k := mini(n, int(floor(s * 2.0 * n)) + 1)
 			return -h * float(k) / float(n)
+		"canopy":
+			var c: Dictionary = f["canopy"]
+			var y_end := float(c.get("y_end", h))
+			var t := 0.5 + u
+			var flat := lerpf(h, y_end, t)
+			var across_m := v * width
+			var sag := float(c.get("sag", 0.0))
+			var sag_ramp := clampf(t * length / maxf(float(c.get("sag_ramp_m", 60.0)), 0.001), 0.0, 1.0)
+			var gate := 1.0
+			var gap_side := float(c.get("gap_side", 0.0))
+			if gap_side != 0.0 and signf(across_m) == signf(gap_side):
+				gate = smoothstep(float(c.get("gap_inner", 16.0)), float(c.get("gap_outer", 40.0)), absf(u * length - float(c.get("gap_at", 0.0))))
+			var end_lift := maxf(0.0, float(c.get("end_lip_m", 0.0)) - (0.5 - u) * length) * float(c.get("end_slope", 0.0))
+			return flat + sag * across_m * across_m * sag_ramp * gate + end_lift
 	return 0.0
 
 

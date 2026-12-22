@@ -16,6 +16,7 @@ const EventView := preload("res://src/world/event_view.gd")
 const Launch := preload("res://src/world/launch.gd")
 const CodexWorld := preload("res://src/world/codex_world.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
+const CatchNet := preload("res://src/world/catch_net.gd")
 const TerrainEventView := preload("res://src/world/terrain_event_view.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Interact := preload("res://src/world/interact.gd")
@@ -30,6 +31,7 @@ const Breach := preload("res://src/world/breach.gd")
 const EventFamilies := preload("res://src/world/events/families.gd")
 const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
+const CrownWorks := preload("res://src/world/crown_works.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -46,6 +48,8 @@ const MINIBOSS_FALLBACK := "chaser"
 const ROGUE_CLEARANCE := 4.8
 const VAULT_KIND := "vault"
 const TAILWIND := 0.7
+const SKY_SWEEP_S := 0.4
+const SKY_LOST_M := 6.0
 const SAIL_WIND := 0.5
 const NEUTRAL_WORKS_FACTS := ["shift_over", "launcher_charging", "reactor_vented"]
 
@@ -79,6 +83,8 @@ var _building := {}
 var _entry_skip_frame := -1
 var terrain_view
 var ride
+var catch_net
+var _sky_sweep := 0.0
 var interact
 var locks
 var activities
@@ -112,6 +118,8 @@ var cinder_heat := CinderHeat.new()
 var _on_cinder := false
 var _director_scan_tick := 0
 var _director_alive_cached := -1
+var crown_works: CrownWorks
+var _loose_chunk := false
 var _home_alive := {}
 var _home_enemy_map := {}
 var _home_alive_scans := 0
@@ -334,11 +342,27 @@ func _add_contraptions(_active_stage := -1) -> void:
 		contraptions[stage_num] = c
 
 
+func strike_field():
+	var natural = event_families.get("natural")
+	return natural.field if natural != null else null
+
+
+func strike_target() -> Vector3:
+	var field = strike_field()
+	if field != null and field.relay != null:
+		return field.relay.guide(ctx.player.shown_position())
+	var machines = contraptions.get(ctx.flow.stage())
+	if machines == null or ride != null or launch.flying():
+		return Vector3.INF
+	return machines.strike_target(ctx.player.shown_position())
+
+
 func _element_field():
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	_loose_chunk = false
 	cinder_heat.reset()
 	cinder_heat.bind_field(_element_field())
 	if retry:
@@ -358,12 +382,16 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
+	if "park" in m and m.park.get("event_rows", []).any(func(row): return row.effect.has("jars")):
+		_ensure_destructibles(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()
+	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"))
+	ctx.player.kit.open_sky = m.has_method("air") and bool(m.air().get("sail", false))
 	layer = ""
 	var drawn: int = ctx.rng.randi()
 	if not retry or _stage_seed == 0:
@@ -417,7 +445,14 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_cut_gov_air_refilled = false
 
 
-func _on_stage_content_cleared(_reason: String) -> void:
+# Arena entry tears down the stage before the boss can read the meters.
+func warden_chunk_loose() -> bool:
+	return crown_works.warden_chunk_loose() if crown_works != null else _loose_chunk
+
+
+func _on_stage_content_cleared(reason: String) -> void:
+	if reason == "arena":
+		_loose_chunk = warden_chunk_loose()
 	cinder_heat.unbind_field()
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
@@ -484,8 +519,10 @@ func _host_destructibles(map) -> void:
 		rows.append(r)
 	var pieces := Destructibles.new()
 	pieces.name = "Destructibles"
-	pieces.build({"destructible_rows": rows}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
+	var plain := rows.filter(func(row): return not CrownWorks.owns(row))
+	pieces.build({"destructible_rows": plain}, {"ctx": ctx, "root": ctx.root, "owned_ids": _contraption_ids(map),
 		"no_visuals": not ParkTerrain.draw_regions, "defer_skip": Terrain.worker_builds()})
+	crown_works = CrownWorks.install(rows, pieces, self, ParkTerrain.draw_regions)
 	# A replay must add these visuals before the first pickup, even on a busy frame.
 	if not Terrain.worker_builds() and ctx.dev:
 		pieces.finish_build()
@@ -543,15 +580,23 @@ func host_home_body(home_id: String) -> bool:
 	var at2: Vector2 = home["at"]
 	var yaw_deg: float = float(home["yaw_deg"])
 	var ground_y: float = terrain.height(at2.x, at2.y) if terrain != null else 0.0
-	var brk: Dictionary = home.get("break", {})
-	var break_by := String(brk.get("by", ""))
+	var break_rule: Dictionary = home.get("break", {})
+	var break_by := String(break_rule.get("by", ""))
 	var row := EnemyCampBodies.make_piece_row(
 		piece_id, enemy_kind, Vector3(at2.x, ground_y, at2.y), yaw_deg,
-		float(brk.get("hp", 60.0)), break_by, int(brk.get("scrap", 12)),
+		float(break_rule.get("hp", 60.0)), break_by, int(break_rule.get("scrap", 12)),
 		ParkTerrain.draw_regions,
 		{
 			"on_break": func(_id: String, at: Vector3) -> void: _on_camp_broken(home_id, at),
 		})
+	row.only_by = break_rule.get("only_by", "")
+	if crown_works != null:
+		# Keep the flash on the mechanism so its ropes remain visible.
+		row.spark_scale = 0.25
+		for part in row.fly_parts:
+			part.fwd = 0.18
+			part.side *= 7.0
+			part.lift *= 2.1
 	return bool(pieces.add_piece(row))
 
 
@@ -563,6 +608,10 @@ func _on_camp_broken(home_id: String, at: Vector3) -> void:
 		stops_kind = bool(home.get("stops_kind", false))
 		enemy_kind = String(home.get("enemy", ""))
 		director.break_home(home_id)
+	if crown_works != null:
+		crown_works.camp_broken(home_id)
+		if stops_kind:
+			locks.stand_down(enemy_kind)
 	var pieces = ctx.get("destructibles") if ctx != null else null
 	if is_inside_tree():
 		for enemy in get_tree().get_nodes_in_group("enemy"):
@@ -579,7 +628,7 @@ func _on_camp_broken(home_id: String, at: Vector3) -> void:
 				enemy.knockdown(3.0, dir + Vector3.UP * 0.35, 16.0)
 			elif enemy.has_method("knock"):
 				enemy.knock(dir + Vector3.UP * 0.35, 16.0)
-			if pieces != null and is_instance_valid(pieces) and pieces.has_method("spawn_sparks"):
+			if crown_works == null and is_instance_valid(pieces) and pieces.has_method("spawn_sparks"):
 				pieces.spawn_sparks(enemy.global_position + Vector3.UP * 0.9, 8, Vector3.UP, 12.0)
 	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):
 		ctx.events.world_fact.emit("camp_broken", at)
@@ -632,6 +681,7 @@ func _untrack_home_enemy_id(eid: int) -> void:
 
 
 func _release_destructibles(immediate := false) -> void:
+	crown_works = null
 	if ctx == null or ctx.get("destructibles") == null:
 		return
 	var pieces: Node = ctx.get("destructibles")
@@ -819,6 +869,8 @@ func _physics_process(delta: float) -> void:
 	var dest: Variant = ctx.get("destructibles")
 	if is_instance_valid(dest):
 		dest.on_ball(player.shown_position(), velocity, ctx.run.heft_class(), delta)
+	if crown_works != null:
+		crown_works.step(delta)
 	var riding: bool = ride != null or launch.flying()
 	if is_instance_valid(neutral_works):
 		neutral_works.set_calm(ctx.calm)
@@ -837,6 +889,7 @@ func _physics_process(delta: float) -> void:
 		_step_cinder(delta, ball)
 	_show_ride()
 	_watch_ground(delta, ball)
+	_step_net(delta, ball, velocity)
 	if not riding:
 		_watch_rogue(ball)
 	_watch_layer(delta, ball)
@@ -846,6 +899,36 @@ func _physics_process(delta: float) -> void:
 		player.add_external_accel(flood.external_accel(ball, velocity) + events.push(ball, velocity))
 	_step_director(delta)
 	_step_cut_governor(delta, ball, velocity)
+
+
+func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
+	if catch_net == null:
+		return
+	_sky_sweep -= delta
+	if _sky_sweep <= 0.0:
+		_sky_sweep = SKY_SWEEP_S
+		_lose_the_fallen(terrain.map().sky_below() - SKY_LOST_M)
+	if ctx.player.frozen():
+		return
+	if ride != null or launch.flying():
+		catch_net.reset()
+		return
+	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading())
+	if push != Vector3.ZERO:
+		ctx.player.add_external_accel(push)
+	for fact in catch_net.facts:
+		ctx.events.world_fact.emit(fact, ball)
+		if fact == CatchNet.THROW and not ctx.player.kit.gliding:
+			ctx.player.refresh_air()
+		elif fact == CatchNet.CATCH:
+			_discover(codex_world.note("net", {"at": ball}))
+
+
+# A machine that went through the net does not come back, however it got there.
+func _lose_the_fallen(below: float) -> void:
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if enemy is Node3D and enemy.global_position.y < below and enemy.has_method("ring_out") and enemy.ring_outs_here():
+			enemy.ring_out()
 
 
 var _cut_gov_air_refilled := false
@@ -1154,6 +1237,8 @@ func leader_fell(leader: Node3D, kind: String, away: Vector3, threat: float) -> 
 
 
 func _step_director(delta: float) -> void:
+	if crown_works != null and crown_works.quiet():
+		return
 	director.spike = ctx.flow.state_name() == "beacon" or events.spike()
 	director.heft_class = ctx.run.heft_class()
 	_build_clock += delta
