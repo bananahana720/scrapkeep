@@ -23,7 +23,7 @@ const CLIMB_FROM_M := 40.0
 const CLIMB_AIM_M := 14.0
 const CLIMB_MPS := 14.0
 const LINED_UP_M := 9.0
-const CRATES_AT := Vector3(-308.4, 66.0, -211.4)
+const CRATES_AT := Vector3(-308.4, 72.0, -211.4)
 const AHEAD_M := 14.0
 const YARD_AT := Vector3(-258.0, 48.0, -290.0)
 
@@ -209,7 +209,7 @@ func _stills() -> void:
 	while run.lying() < run.count():
 		await process_frame
 	var last: Vector3 = run.fall.slabs[run.count() - 1].pivot
-	var ledge := Vector3(-308.5, 70.0, -205.6)
+	var ledge := Vector3(-308.5, 76.0, -205.6)
 	var eye: Vector3 = ledge.lerp(last, 1.2) + Vector3(20.0, 0.0, 0.0)
 	eye.y = ledge.y + 14.0
 	await _shot(cam, "4_last_slab_and_window", eye, ledge.lerp(last, 0.35), 60.0)
