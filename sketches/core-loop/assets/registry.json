@@ -1049,6 +1049,23 @@
    }
   },
   {
+   "id": "waking_crown_back",
+   "path": "res://assets/models/bosses/waking_crown_back.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_sieve.gd (The Waking crown and moving armoured drum back)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_crown_back.py",
+    "note": "Ø15 m armoured drum with 3 hot rings (r=4.4,5.6,6.9), 16 overlapping scales, Ø8 m Crown with cap boss & hex nut, 12 separate Tooth_0..11 (r=3.25) and 12 Pin_0..11 (Ø0.78, r=4.35)."
+   },
+   "exception": {
+    "tris": 14000,
+    "verts": 28000,
+    "draws": 28
+   },
+   "exception_why": "Separate moving Tooth_0..11 and Pin_0..11 nodes (24 draws) plus Shell/ShellLamp and Crown/CrownLamp (4 draws) so arena_waking_sieve.gd can rattle every tooth and pin independently."
+  },
+  {
    "id": "boss_waking_drill_crown",
    "path": "res://assets/models/bosses/waking_drill_crown.glb",
    "class": "prop",
@@ -1057,6 +1074,17 @@
    "provenance": {
     "recipe": "tools/blender/dig_w2_kit.py",
     "source": "authored cast petrol-enamel excavator drill crown with uranium-green seams (W48-MAPS)"
+   }
+  },
+  {
+   "id": "waking_eye_head",
+   "path": "res://assets/models/bosses/waking_eye_head.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "src/presentation/arena_waking_machine.gd (The Waking sorter head & eye housing)",
+   "provenance": {
+    "recipe": "tools/blender/bosses/waking_eye_head.py",
+    "note": "Cast sorter bell ~11 m across (+Z forward, front eye at z=+6.6 m) with 12-leaf steel iris, bright lamp-glass lens, two hinged 5 m pincer jaws (Jaw_L/Jaw_R at +-4.2,-0.3,2.9 axis +Z), and Rotor (0,-1.1,0 axis +Y)."
    }
   },
   {
@@ -48500,6 +48528,8 @@
   "w1_window_glass_roughness.png",
   "w2_dig_bore_thumper",
   "w3_highdraft_wind_pylon",
+  "waking_crown_back",
+  "waking_eye_head",
   "warden_mantle_brood",
   "warden_mantle_brood_MantleStripes025m.png",
   "warden_mantle_choir",
