@@ -7,7 +7,7 @@ const Beacon := preload("res://src/core/beacon.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const CraterScenery := preload("res://src/presentation/crater_scenery.gd")
 const Device := preload("res://src/world/device.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
+const SignMeshes := preload("res://src/core/sign_meshes.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const BoomTender := preload("res://src/combat/boom_tender.gd")
@@ -159,12 +159,9 @@ func _check_stations_and_marks_craft() -> void:
 		str(_visible_raw_primitives(dev)))
 	dev.free()
 
-	var chev := Fabricators._crafted_chevron_mesh()
-	_t.check("fabricator chevrons are crafted ArrayMeshes", chev is ArrayMesh and _tri_count(chev) >= 40,
-		"chev=%d tris" % _tri_count(chev))
-	for shape: String in Fabricators.TOPPER_SHAPES.values():
-		var plate: Mesh = Fabricators.SignMeshes.plate(shape, Fabricators.TOPPER_M)
-		_t.check("fabricator sign %s is cut from plate, with edges" % shape,
+	for shape: String in ["diamond", "cross", "star"]:
+		var plate: Mesh = SignMeshes.plate(shape, 2.6)
+		_t.check("sign %s is cut from plate, with edges" % shape,
 			plate is ArrayMesh and _tri_count(plate) >= 40, "%d tris" % _tri_count(plate))
 
 	var mat := Palette.solid(Palette.AMBER)
@@ -197,7 +194,6 @@ func _check_stations_and_marks_craft() -> void:
 func _reset_all() -> void:
 	Beacon.reset_for_tests()
 	Device.reset_for_tests()
-	Fabricators.reset_for_tests()
 	TierMark.reset_for_tests()
 	ArmourMarks.reset_for_tests()
 	BoomTender.reset_for_tests()

@@ -297,7 +297,8 @@ func _rung() -> void:
 		t.check("rung: pause closed again", not menu.is_open())
 	game.flow._engage()
 	await _frames(2)
-	t.check("rung: engaging stage 1's Warden closes the tier, the card stays", not game.run.run_tier_open() and card.showing() and not card.wants_pointer())
+	t.check("rung: engaging stage 1's Warden closes the tier and the card, the gift stays on its rack", not game.run.run_tier_open()
+		and not card.showing() and not card.wants_pointer() and game.build.racks.gift_waits())
 	t.check("rung: look comes back", game.captured and not game.get_meta("menu_held", false))
 	yaw = game.camera.yaw
 	await _send(_motion())

@@ -4,13 +4,15 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
 
 # Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
 # step before the hook, at least 24 m/s, and the speed behind it. A hit never leaves slower than it came, bought or not,
 # and never leaves on another heading than the bare roll.
 # "bare" is the same roll without a rack: rolling past a rack may not differ from it.
 # Also: price on the tag is the price paid, the second buy costs 1.6 times as much, too poor changes nothing,
-# rolling past costs nothing, a full place on the hook swaps, a free one beside it takes nothing away, and a gift is free and shuts the other two.
+# rolling past costs nothing, a whole ball finds a charge cell where a hurt one finds the repair, a buy hands in ledger leaves,
+# the unlocks and orders that spoke of the old shelves act on the racks, a full place on the hook swaps, a free one beside it takes nothing away, and a gift is free and shuts the other two.
 
 const SPEED := 24.0
 const START := 24.9
@@ -25,6 +27,17 @@ const TURN_SLACK_DEG := 0.5
 const OLD := "grapple_mut:hot_wire"
 # Sits on the head of the hook and carries 15 health.
 const STURDY := "ram_plow"
+
+# A map whose only rack spot is where the test wants it.
+class OneSpot:
+	var ring_spots := []
+
+	func _init(at: Vector3) -> void:
+		ring_spots.append({"kind": HookRacks.LINE, "at": Vector2(at.x, at.z), "facing": Vector3.BACK})
+
+	func map_for(_stage: int) -> OneSpot:
+		return self
+
 
 var _game
 var _racks
@@ -104,6 +117,7 @@ func _physics_process(_delta: float) -> bool:
 			if _wait == Engine.physics_ticks_per_second * 2:
 				_judge_turn()
 				_judge_tags()
+				_judge_trade()
 				return _finish()
 	return false
 
@@ -121,7 +135,6 @@ func _start_next() -> void:
 	var c: Dictionary = _cases[_idx]
 	var kind := String(c["kind"])
 	Engine.physics_ticks_per_second = int(c["hz"])
-	_game.build.fabricators.clear()
 	_game.build.scrap.clear()
 	_game.build.gates.close()
 	_racks.clear()
@@ -182,7 +195,7 @@ func _start_turn() -> void:
 	_report("a park can hold one part ready among the three", _game.run.start_pick_options() == ["hot_rivets", "cogs", "double_feed"], str(_game.run.start_pick_options()))
 	_rack = _racks.hang_gift(at, Vector3(0.0, 0.0, 1.0), 1)
 	_rack.sells_next = true
-	var alone: bool = _racks.racks.size() == 1 and _racks.sells() and _racks.gift_waits() \
+	var alone: bool = _racks.racks.size() == 1 and _racks.gift_waits() \
 		and _rack.hooks.all(func(hook) -> bool: return hook.row["kind"] == HookRacks.GIFT)
 	_report("the gift hangs alone first", alone, str(_rack.hooks.map(func(hook) -> String: return hook.row["kind"])))
 	_game.player.reset_to(at + Vector3(0.0, 1.05, 20.0))
@@ -210,7 +223,7 @@ func _judge_turn() -> void:
 	var kinds: Array = _racks.racks[0].hooks.map(func(hook) -> String: return hook.row["kind"]) if _racks.racks.size() == 1 else []
 	_report("the held part is on the ball", "double_feed" in _game.run.parts, str(_game.run.parts))
 	var down: bool = not kinds.is_empty() and _racks.racks[0].hooks.all(func(hook) -> bool: return not hook.open or hook.hoist <= 0.0)
-	_report("then the paid pieces come down on the same rack", kinds == ["part", "part", "repair"] and down and _racks.sells() and not _racks.gift_waits(), str(kinds))
+	_report("then the paid pieces come down on the same rack", kinds == ["part", "part", "repair"] and down and not _racks.gift_waits(), str(kinds))
 
 
 # A tag says before the hit what the hit does to the ball: which part flies out, and that health goes down. Never the reverse.
@@ -261,6 +274,66 @@ func _judge_tags() -> void:
 			if hook.old != "":
 				hung.append([hook.row["id"], tier.call(hook.row["id"]) >= tier.call(hook.old) or hook.health > 0.0])
 	_report("nothing worse hangs for a full place", not hung.is_empty() and hung.all(func(row: Array) -> bool: return row[1]), "%d swaps in 60 racks: %s" % [hung.size(), str(hung.slice(0, 4))])
+
+
+# What the old list also did has to happen at a rack.
+func _judge_trade() -> void:
+	var run = _game.run
+	var profile = _game.ctx.profile
+	var at: Vector3 = _game.ctx.terrain.drop_point(AT.x, AT.y, 0.0)
+	var far := at + Vector3(0.0, 1.05, HookRacks.CHANGE_M + 5.0)
+	run.start_pick["taken"] = "cogs"
+	run.cogs = 100000
+	run.hp = run.max_hp
+	_racks.clear()
+	var rack = _racks.hang_shop(at, Vector3.BACK, 1)
+	var last = rack.hooks[2]
+	var cell: String = last.row["id"]
+	_racks.step(far, Vector3.ZERO, 0.0)
+	_report("a whole ball finds a charge cell on the last hook", cell.begins_with("cell_") and last.open and last.holes.size() == HookRacks.HOLES, "%s, open %s" % [cell, last.open])
+	run.hp = run.max_hp * 0.4
+	_racks.step(at + Vector3(0.0, 1.05, HookRacks.CHANGE_M - 5.0), Vector3.ZERO, 0.0)
+	var near: String = last.row["kind"]
+	_racks.step(far, Vector3.ZERO, 0.0)
+	_report("a hurt ball finds the repair there, changed only from far off", near == HookRacks.PART and last.row["kind"] == HookRacks.REPAIR and last.open and last.holes.size() == HookRacks.HOLES,
+		"near %s, far %s" % [near, last.row["kind"]])
+	profile.settle("ledger.found.1")
+	var before: int = _game.progress.leaves_returned()
+	Util.ram_hook(_game, last)
+	var handed: int = _game.progress.leaves_returned()
+	profile.settle("ledger.found.2")
+	_game.events.boss_defeated.emit()
+	_report("a buy hands in a carried leaf", before == 0 and handed == 1 and last.part == null, "%d, then %d" % [before, handed])
+	var plain: Array = [rack.price(rack.hooks[0].row)]
+	profile.earn("ach_meta_spare_reroll", 1.0)
+	_game.progress.reconcile_settled()
+	_racks.clear()
+	rack = _racks.hang_shop(at, Vector3.BACK, 1)
+	plain.append(rack.price(rack.hooks[0].row))
+	for buys in [1, 2]:
+		rack.purchases = buys
+		plain.append(rack.price(rack.hooks[0].row))
+	_report("Spare Hook keeps the second buy at the first price", plain[1] == plain[2] and plain[3] == RingRows.part_price(1, int(rack.hooks[0].row["tier"]), 1), str(plain))
+	_racks.lay_out(OneSpot.new(at), 1)
+	var off := at + Vector3(0.0, 1.05, HookRacks.BUILD_M * 1.5)
+	_racks.step(off, Vector3.ZERO, 0.0)
+	var short: int = _racks.racks.size()
+	profile.earn("ach_meta_shelf_preview", 1.0)
+	_game.progress.reconcile_settled()
+	_racks.step(off, Vector3.ZERO, 0.0)
+	_report("Long Look hangs the wares from further off", short == 0 and _racks.racks.size() == 1, "%d, then %d racks" % [short, _racks.racks.size()])
+	run.extra["overrides"] = ["code_open_manifest"]
+	_racks.lay_out(OneSpot.new(at), 1)
+	_racks.step(at + Vector3(0.0, 40.0, 0.0), Vector3.ZERO, 0.0)
+	_report("Open Manifest shuts the racks", _racks.racks.is_empty(), "%d racks" % _racks.racks.size())
+	run.extra["overrides"] = ["code_single_docket"]
+	var maker: String = _game.build.maker_target()
+	var made: Array = []
+	for hook in _racks.hang_shop(at, Vector3.BACK, 1).hooks.slice(0, 2):
+		made.append(HookRacks.Parts.maker_of(hook.row["id"]))
+	_report("Single Docket hangs the pinned maker", maker != "" and made == [maker, maker], "%s of %s" % [made, maker])
+	run.extra.erase("overrides")
+	_report("no dear piece before the last boss", RingRows.dear_price(6) == 0 and RingRows.part_price(1, 1, 1) == 480, "stage 6 %d, second buy %d" % [RingRows.dear_price(6), RingRows.part_price(1, 1, 1)])
 
 
 func _judge() -> void:

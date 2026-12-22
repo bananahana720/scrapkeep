@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Util := preload("res://tools/alpha_gate/probe_util.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Game := preload("res://src/game.gd")
 const Registry := preload("res://src/core/content_registry.gd")
@@ -729,15 +730,13 @@ func _economy() -> void:
 	game.run.add_cogs(1000)
 	for id in Parts.rows().keys().slice(0, 3):
 		game.run.add_part(id, "probe")
-	var station = game.build.economy
 	var velocity := Vector3(8, 0, 1)
-	var committed := false
-	if not acts.sites.is_empty():
-		game.player.reset_to(acts.sites[0].global_position, velocity)
-		station.step()
-		station.select_fuel(0)
-		station.select_offer(0)
-		committed = station.commit(station.revision)
+	game.player.set_velocity_now(velocity)
+	var rack = Util.hang_rack(game)
+	var held: int = game.run.parts.size()
+	Util.ram_hook(game, rack.hooks[0], 8.0)
+	var committed: bool = game.run.parts.size() > held
+	game.player.set_velocity_now(velocity)
 	_pump(3.0)
 	chill["rolling"] = committed and game.player.state.velocity == velocity
 	chill["forge"] = "fabricator_used" in facts and _pack() == "fabricator"

@@ -5,7 +5,6 @@ const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const CalledShot := preload("res://src/build/called_shot.gd")
-const Fabricators := preload("res://src/build/fabricators.gd")
 const HookRacks := preload("res://src/build/hook_racks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
@@ -83,7 +82,6 @@ var ctx
 var _combat
 var scrap
 var gates
-var fabricators
 var racks
 var field
 var field_rig := FieldRig.new()
@@ -115,7 +113,6 @@ var bus
 var effects
 var clock
 var shop
-var economy
 var lanes
 var makers
 var _next_modifiers := {}
@@ -226,13 +223,6 @@ func setup(ctx_ref) -> void:
 	gates.active_row = _active_row
 	gates.playing = func() -> bool: return (ctx.flow == null or ctx.flow.in_play()) and not (ctx.screen_busy != null and ctx.screen_busy.signs_wait())
 	gates.chosen.connect(_on_gate_chosen)
-	fabricators = Fabricators.new()
-	fabricators.name = "Fabricators"
-	ctx.root.add_child(fabricators)
-	fabricators.receipt.connect(func(text: String, color: Color):
-		var hud = ctx.root.get("hud")
-		if hud != null:
-			hud.toast(text, color))
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)
@@ -253,7 +243,6 @@ func setup(ctx_ref) -> void:
 	effects = ItemEffects.new(self)
 	clock = RunClock.new()
 	shop = Shop.new(ctx, self)
-	economy = preload("res://src/build/stations.gd").new(ctx.root)
 	racks = HookRacks.new()
 	racks.name = "HookRacks"
 	ctx.root.add_child(racks)
@@ -1360,9 +1349,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	scrap.lay_out(ctx.terrain, ctx.terrain.scrap_lines(stage), ctx.flow.stage_def()["scrap_density"], ctx.rng)
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
 	scrap.set_deferred_sync(true)
-	fabricators.clear()
-	if not racks.lay_out(ctx.terrain, stage):
-		fabricators.lay_out(ctx.terrain, stage, _class_id(), ctx.rng, ctx.run.parts)
+	racks.lay_out(ctx.terrain, stage)
 	recompute(true)
 
 
@@ -1371,7 +1358,6 @@ func _on_stage_content_cleared(reason: String) -> void:
 		_fired.clear()
 	sync_relics()
 	scrap.clear()
-	fabricators.clear()
 	racks.clear()
 	gates.close()
 	field.clear()
@@ -1688,7 +1674,7 @@ func _on_flow_changed(state: String) -> void:
 	# Arm the crossings immediately, even for a very fast last hit.
 	gates.visible = ctx.flow.presenting_gates()
 	if gates.visible:
-		_open_dear_ring(offers, stage)
+		_hang_dear_piece(offers, stage)
 		ctx.events.reward_offered.emit(offers)
 	for offer in offers:
 		if offer["part_id"] in quick:
@@ -1959,7 +1945,6 @@ func _physics_process(delta: float) -> void:
 	_shrapnel_budget = minf(SHRAPNEL_PER_SECOND, _shrapnel_budget + SHRAPNEL_PER_SECOND * delta)
 	if not horde_now or (b_tick % 3) == 0:
 		scrap.magnet_scale = sheet.magnet * effects.magnet_boost()
-	economy.step()
 	racks.step(ball, ctx.player.state.velocity, delta)
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
@@ -1969,7 +1954,6 @@ func _physics_process(delta: float) -> void:
 		if _caches_pending:
 			_place_rib_caches()
 		collect_pickups(ball, speed, delta)
-	_step_fabricators(ball, delta)
 	var horde_out := horde_now
 	var ftick_out := Engine.get_physics_frames()
 	if not horde_out or (ftick_out % 6) == 1:
@@ -1978,7 +1962,7 @@ func _physics_process(delta: float) -> void:
 			_step_armor(ball, out_dt)
 		if gates.is_open() and not gates.visible and ctx.flow.presenting_gates():
 			gates.visible = true
-			_open_dear_ring(gates.offers, ctx.flow.stage())
+			_hang_dear_piece(gates.offers, ctx.flow.stage())
 			ctx.events.reward_offered.emit(gates.offers)
 		if gates.step(ball, _heading()):
 			ctx.events.reward_offered.emit(gates.offers)
@@ -1994,29 +1978,8 @@ func _physics_process(delta: float) -> void:
 		scrap.flush_multimeshes()
 
 
-func _step_fabricators(ball: Vector3, delta: float) -> void:
-	for fab in fabricators.step(ball, delta, ctx.run.cogs, ctx.run.parts, ctx.run.hp, ctx.run.max_hp):
-		ctx.events.world_fact.emit("fabricator_used", fab["at"])
-		var kind := String(fab.get("kind", Fabricators.KIND_LINE))
-		var cost: int = fabricators.price_of(fab, ctx.run.parts)
-		if kind == Fabricators.KIND_REPAIR:
-			if ctx.run.hp < ctx.run.max_hp - 0.01 and ctx.run.spend_cogs(cost):
-				fabricators.sold(fab)
-				ctx.run.heal(ctx.run.max_hp * RingRows.REPAIR_SHARE)
-		elif kind == Fabricators.KIND_DEAR:
-			var part_id := String(fab.get("part_id", ""))
-			if part_id != "" and ctx.run.spend_cogs(cost):
-				fabricators.sold(fab)
-				ctx.run.add_part(part_id, "dear_ring")
-		else:
-			var part_id: String = fab["part_id"]
-			if ctx.run.spend_cogs(cost):
-				fabricators.sold(fab)
-				ctx.run.add_part(part_id, "fabricator")
-
-
-func _open_dear_ring(offers: Array, stage: int) -> void:
-	if offers.is_empty() or RingRows.dear_price(stage) <= 0 or fabricators.has_kind(Fabricators.KIND_DEAR):
+func _hang_dear_piece(offers: Array, stage: int) -> void:
+	if offers.is_empty() or RingRows.dear_price(stage) <= 0 or ctx.stages.is_world_last(stage) or not racks.open_for_trade():
 		return
 	var held_relics := Relics.held(ctx.run.parts)
 	var world_num: int = int(ctx.stages.world_of(stage)) if ctx.stages != null else maxi(1, ctx.run.world)
@@ -2050,10 +2013,7 @@ func _open_dear_ring(offers: Array, stage: int) -> void:
 	var right_drop := absf(right_at.y - (right_offer["at"] as Vector3).y)
 	var left_drop := absf(left_at.y - (left_offer["at"] as Vector3).y)
 	var at: Vector3 = left_at if left_drop + 0.5 < right_drop else right_at
-	if not racks.sells():
-		fabricators.add_dear_ring(at, facing, relic_id, stage)
-	elif not ctx.stages.is_world_last(stage):
-		racks.hang_dear(at, facing, Relics.part_of(relic_id), stage)
+	racks.hang_dear(at, facing, Relics.part_of(relic_id), stage)
 
 
 func _step_elements(ball: Vector3, delta: float) -> void:

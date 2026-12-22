@@ -1380,16 +1380,7 @@
   }
  ],
  "ring_rows": [
-  {"id": "ring_line", "kind": "line", "at": [0, -183], "heading_deg": 0},
-  {
-   "id": "ring_repair",
-   "kind": "repair",
-   "at": [
-    18,
-    223
-   ],
-   "heading_deg": -15
-  }
+  {"id": "ring_line", "kind": "line", "at": [0, -183], "heading_deg": 0}
  ],
  "survival_rows": [
   {

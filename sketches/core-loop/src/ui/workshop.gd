@@ -3,7 +3,6 @@ extends CanvasLayer
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const StationStrip := preload("res://src/ui/station_strip.gd")
 const TreePick := preload("res://src/ui/tree_pick.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const MossBubble := preload("res://src/ui/moss_bubble.gd")
@@ -11,25 +10,13 @@ const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
 const Bindings := preload("res://src/core/bindings.gd")
-const ACTIONS := {
-	"carry": [KEY_V, JOY_BUTTON_LEFT_SHOULDER, "V", "L3 + LB"],
-	"part": [KEY_4, JOY_BUTTON_DPAD_LEFT, "4", "L3 + Left"],
-	"cell": [KEY_5, JOY_BUTTON_INVALID, "5", ""],
-	"repair": [KEY_6, JOY_BUTTON_DPAD_RIGHT, "6", "L3 + Right"],
-	"next": [KEY_T, JOY_BUTTON_DPAD_UP, "T", "L3 + Up"],
-	"rig": [KEY_V, JOY_BUTTON_LEFT_SHOULDER, "V", "L3 + LB"],
-	"fuel": [KEY_G, JOY_BUTTON_DPAD_DOWN, "G", "L3 + Down"],
-	"reroll": [KEY_G, JOY_BUTTON_DPAD_DOWN, "G", "L3 + Down"],
-}
 const LAYER := 4
-const STATION_KEY := "workshop:station"
 const BRIEF_LINE := "Spillway Works. Running perfectly. Go and fix that."
 const BRIEF_WORDS := "Take one of three."
 const BRIEF_ROW_H := 44.0
 const OUTSIDE_RUN := ["title", "class_select"]
 
 var game
-var station_prompt := StationStrip.new()
 var armed := true
 var _start_pointer_held := false
 var pick
@@ -42,11 +29,6 @@ var companion_panel
 var _offer_pending := false
 var _offer_after_ride := false
 var _kit_waits := false
-# The vent offers itself once on a stage; after that only to a ball that comes to a stop by it.
-const VENT_STOP_MPS := 6.0
-var _vent_visit := 0
-# Up, or bumped by a bigger card, while the ball has not left the vent.
-var _vent_here := false
 var _held := false
 var _brief_hush: Array = []
 var _paused := false
@@ -68,10 +50,6 @@ func setup(game_ref) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	bubble = MossBubble.new()
 	add_child(bubble)
-	station_prompt.name = "StationPrompt"
-	station_prompt.visible = false
-	station_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(station_prompt)
 	if game.ctx.get("screen_busy") != null:
 		game.ctx.screen_busy.add_source(pausing)
 	brief = ColorRect.new()
@@ -350,10 +328,7 @@ func open_companion() -> bool:
 		return false
 	if _outside_run() and game.ctx.profile != null:
 		game.run.companion = game.flow.profile_companion()
-	if game.flow.in_play():
-		if not at_station() or pick.is_open():
-			return false
-	if game.run.companion.is_empty():
+	if game.flow.in_play() or game.run.companion.is_empty():
 		return false
 	return companion_panel.open()
 
@@ -389,93 +364,8 @@ func _process(_delta: float) -> void:
 	_sync_bubble()
 	if _held and game.mouse_captured():
 		game.capture_mouse(false)
-	_sync_station()
-
-
-func at_station() -> bool:
-	return game.flow.in_stage() and game.build != null and game.build.economy.station == "Salvage"
-
-
-# Where a rack sells, things hang in the world and the list stays shut.
-func racked() -> bool:
-	return game.build.racks.sells()
-
-
-func _sync_station() -> void:
-	if game.flow.in_play() and companion_panel.is_open() and not at_station():
+	if game.flow.in_play() and companion_panel.is_open():
 		companion_panel.close()
-	var terminal = game.build.economy
-	var wanted: bool = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
-		and not get_tree().paused and not racked() and (terminal.preview != "" or terminal.can_repair())
-	# No station card opens over a Warden, a boss or a ride.
-	wanted = wanted and not game.flow.choice_blocked()
-	var visit := hash([game.flow.run_key(), game.run.stage])
-	var vent: bool = terminal.preview == "" and terminal.can_repair()
-	_vent_here = _vent_here and vent
-	if wanted and vent and not _vent_here and _vent_visit == visit:
-		wanted = game.player.planar_velocity().length() < VENT_STOP_MPS
-	# A forge or gate in reach is a choice on the screen: it is the one card while the ball is there.
-	var busy = game.ctx.get("screen_busy")
-	if busy != null:
-		if wanted:
-			wanted = busy.claim(STATION_KEY, ScreenBusy.Rank.STORY)
-		else:
-			busy.done(STATION_KEY)
-	station_prompt.visible = wanted
-	if wanted and vent:
-		_vent_here = true
-		_vent_visit = visit
-	if station_prompt.visible:
-		station_prompt.sync(terminal, ACTIONS, screen_size())
-		station_prompt.ball = game.hud.ball_rect
-		station_prompt.clear_of(game.hud.ball_rect(), screen_size())
-
-
-func station_key(event: InputEvent) -> bool:
-	if not game.flow.in_stage() or pick.is_open() or briefing() or companion_panel.is_open() or not event.is_pressed() or event.is_echo():
-		return false
-	var terminal = game.build.economy
-	if racked():
-		return false
-	if _companion_wanted(event):
-		if not open_companion():
-			return false
-		_consume_pad(event)
-		return true
-	if event is InputEventJoypadButton:
-		if (terminal.preview == "" and not terminal.can_repair()) or not Input.is_joy_button_pressed(event.device, Bindings.CONSUMABLE_PAD):
-			return false
-	var key: int = event.physical_keycode if event is InputEventKey else KEY_NONE
-	if key == KEY_7:
-		key = KEY_G
-	for action in ACTIONS:
-		if action in ["carry", "reroll"] and terminal.preview != "Draft":
-			continue
-		if action in ["rig", "fuel"] and terminal.preview != "Salvage":
-			continue
-		var binding: Array = ACTIONS[action]
-		if key == binding[0] or (key == KEY_8 and action == "carry") or (event is InputEventJoypadButton and event.button_index == binding[1]):
-			if event is InputEventJoypadButton:
-				Bindings.claim_consumable_chord()
-				_consume_pad(event)
-			var accepted: bool
-			if action == "part" and (terminal.station == "Salvage" or terminal.cell_selected):
-				accepted = station_prompt.visible and terminal.commit(station_prompt.revision)
-			else:
-				accepted = terminal.take(action)
-			if not accepted:
-				return false
-			_sync_station()
-			var audio = _audio()
-			if audio != null:
-				audio.play("shop_rerolled" if action == "reroll" else "shop_bought", 0.0, 1.0, "UI")
-			return true
-	return false
-
-
-func _consume_pad(event: InputEvent) -> void:
-	if event is InputEventJoypadButton and game.player.source.has_method("consume_button"):
-		game.player.source.consume_button(event.button_index)
 
 
 func _input(event: InputEvent) -> void:
@@ -499,14 +389,14 @@ func _input(event: InputEvent) -> void:
 		if _pick_key(event):
 			get_viewport().set_input_as_handled()
 		return
-	if station_key(event) or (not game.flow.in_play() and _companion_wanted(event) and open_companion()):
+	if not game.flow.in_play() and _companion_wanted(event) and open_companion():
 		get_viewport().set_input_as_handled()
 
 
 func _companion_wanted(event: InputEvent) -> bool:
 	var state: String = game.flow.state_name()
 	var outside := _outside_run()
-	if not (state == "dead" or state == "summary" or outside or at_station()):
+	if not (state == "dead" or state == "summary" or outside):
 		return false
 	if not outside and game.run.companion.is_empty():
 		return false
