@@ -192,6 +192,11 @@ func _serve(terrain) -> void:
 # view <x> <y> <z> <heading> <pitch> [fov]   a still from a free camera, y above the ground there
 # flood <front> <ball> [up the wall] [turn] [spans]   a still of the Flume's flood: metres along the trough of its front and
 #                                 of the ball, degrees up the wall and to look aside, and how many spans are down already
+# ride <front> <ball> <mps> [shots] [ticks between]   the same flood, running, from a ball that rolls: rideNNa.jpg, b, c
+# run <x> <z> <heading> <mps> [shots] [ticks between]  a ball that rolls over the ground from here: runNNa.jpg, b, c
+# lens <front> <at> <above> [turn]   the flood through a lens this many metres over its water, below 0 for one half in it
+# event <id> <above> [above]...   starts a natural event of this park, waits until its water stands, and draws it the same way
+# ground <x> <z> <x> <z> <step>  the height of the ground along this line, in metres
 # river <seconds>                 opens the park's exit river this long ago, for the views that follow
 # what <x> <y> [id] [step]        names hits at the last stop or stored probe pose
 func _obey(order: PackedStringArray, terrain) -> String:
@@ -235,6 +240,25 @@ func _obey(order: PackedStringArray, terrain) -> String:
 			return await _river(order[1].to_float())
 		"flood":
 			return await _flood(order.slice(1))
+		"ground":
+			var ends := order.slice(1)
+			var from := Vector2(ends[0].to_float(), ends[1].to_float())
+			var to := Vector2(ends[2].to_float(), ends[3].to_float())
+			var heights := PackedStringArray()
+			for i in ceili(from.distance_to(to) / ends[4].to_float()) + 1:
+				var p := from.move_toward(to, i * ends[4].to_float())
+				heights.append("%.1f" % terrain.height(p.x, p.y))
+			return " ".join(heights)
+		"lens":
+			return await _lens(order.slice(1))
+		"event":
+			return await _event(order.slice(1))
+		"ride":
+			return await _ride(order.slice(1))
+		"run":
+			return await _run_over(order.slice(1), terrain)
+		"burst":
+			return await _burst(Vector2(order[1].to_float(), order[2].to_float()), terrain)
 		"what":
 			var key := ""
 			if order.size() > 3:
@@ -286,6 +310,8 @@ func _flood(row: PackedStringArray) -> String:
 	var course := root.find_child("TroughCourse", true, false)
 	if course == null or not course.ready_to_ride():
 		return "failed: no trough here"
+	# The course would bring the spans down behind the water, and the next picture here would have none.
+	course.set_physics_process(false)
 	var up := deg_to_rad(number[2]) if number[2] != null else 0.0
 	var down := int(number[4]) if number[4] != null else 0
 	course.model.begin()
@@ -304,6 +330,140 @@ func _flood(row: PackedStringArray) -> String:
 	views += 1
 	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
 	return "%s.jpg" % id
+
+
+func _lens(row: PackedStringArray) -> String:
+	var course := root.find_child("TroughCourse", true, false)
+	if course == null or not course.ready_to_ride():
+		return "failed: no trough here"
+	# The course would bring the spans down behind the water, and the next picture here would have none.
+	course.set_physics_process(false)
+	var model = course.model
+	model.begin()
+	model.front = row[0].to_float()
+	model.trough_front = model.front
+	var at := row[1].to_float()
+	var along: Vector3 = _flat(course.trough.line.tangent(at)).rotated(Vector3.UP, deg_to_rad(row[3].to_float()) if row.size() > 3 else 0.0)
+	return await _still(course.trough.line.at(at) + Vector3.UP * (model.depth_at(at) + row[2].to_float()), along)
+
+
+func _event(row: PackedStringArray) -> String:
+	var natural := root.find_child("NaturalEvents", true, false)
+	if natural == null or not game.world.events.trigger_event(row[0]):
+		return "failed: no event %s here" % row[0]
+	for i in 60 * Engine.physics_ticks_per_second:
+		await physics_frame
+		var state: Dictionary = natural.active.get(row[0], {})
+		var water = state.get("water")
+		if water == null or state.elapsed_s < 6.0:
+			continue
+		var names := PackedStringArray()
+		var half: Vector2 = water.geometry.half
+		var along := (Vector3.RIGHT if half.x > half.y else Vector3.BACK).rotated(Vector3.UP, water.geometry.yaw)
+		var from: Vector3 = water.geometry.at - along * maxf(half.x, half.y) * 0.5
+		for above in row.slice(1):
+			from.y = water.surface.height(Vector2(from.x, from.z)) + water.depth_m + above.to_float()
+			names.append(await _still(from, along))
+		return ", ".join(names)
+	return "failed: %s never brought water" % row[0]
+
+
+# A still from a lens at this point, looking level this way.
+func _still(at: Vector3, looks: Vector3) -> String:
+	var lens: Camera3D = game.camera.cam
+	var free := Camera3D.new()
+	free.environment = lens.environment
+	free.attributes = lens.attributes
+	free.cull_mask = lens.cull_mask
+	free.near = lens.near
+	free.far = lens.far
+	free.fov = lens.fov
+	root.add_child(free)
+	free.look_at_from_position(at, at + looks + Vector3.DOWN * 0.08)
+	free.current = true
+	if not hud:
+		_hide_overlay()
+	await _frames(4)
+	await RenderingServer.frame_post_draw
+	var id := "lens%02d" % views
+	views += 1
+	root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+	lens.current = true
+	free.queue_free()
+	return "%s.jpg" % id
+
+
+func _ride(row: PackedStringArray) -> String:
+	var course := root.find_child("TroughCourse", true, false)
+	if course == null or not course.ready_to_ride():
+		return "failed: no trough here"
+	# The course would bring the spans down behind the water, and the next picture here would have none.
+	course.set_physics_process(false)
+	var from := row[1].to_float()
+	course.model.begin()
+	course.model.fallen.fill(0)
+	course.model.front = row[0].to_float()
+	course.model.trough_front = course.model.front
+	var way: Vector3 = course.trough.line.tangent(from)
+	return await _roll("ride", course.trough.on_wall(from, 0.0) + Vector3.UP * 0.95, way * row[2].to_float(), row.slice(3), course.model)
+
+
+func _run_over(row: PackedStringArray, terrain) -> String:
+	var way := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(row[2].to_float()))
+	var at := Vector2(row[0].to_float(), row[1].to_float())
+	return await _roll("run", Vector3(at.x, terrain.height(at.x, at.y) + 0.95, at.y), way * row[3].to_float(), row.slice(4), null)
+
+
+const BURST_LATE_S := [0.05, 0.15, 0.4, 0.75, 1.1, 2.5]
+
+
+# Water breaks through the floor 10 m in front of the resting ball. One picture for each moment of it.
+func _burst(at: Vector2, terrain) -> String:
+	var water: Node3D = root.get_node_or_null("WaterBurst")
+	if water == null:
+		water = preload("res://src/presentation/water_burst.gd").new()
+		root.add_child(water)
+	await _place(Vector3(at.x - 10.0, terrain.height(at.x - 10.0, at.y) + 0.95, at.y), Vector3.RIGHT, SETTLE, -0.2)
+	if not hud:
+		_hide_overlay()
+	var names := PackedStringArray()
+	# Saving a picture takes longer than the water stands, so each picture gets a burst of its own.
+	for late: float in BURST_LATE_S:
+		water.burst(Vector3(at.x, terrain.height(at.x, at.y), at.y))
+		var ran := 0.0
+		while ran < late:
+			await process_frame
+			ran += root.get_process_delta_time()
+		await RenderingServer.frame_post_draw
+		var id := "burst%02d%s" % [views, String.chr(97 + names.size())]
+		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+		names.append(id + ".jpg")
+	views += 1
+	return ", ".join(names)
+
+
+# The ball is let go at `velocity` and the game's own camera follows it, so the pictures show what a rider sees.
+func _roll(title: String, point: Vector3, velocity: Vector3, row: PackedStringArray, model) -> String:
+	await _place(point, _flat(velocity), SETTLE, -0.2)
+	if not hud:
+		_hide_overlay()
+	game.player.body().freeze = false
+	game.player.reset_to(point, velocity)
+	var shots := row[0].to_int() if row.size() > 0 else 4
+	var gap := row[1].to_int() if row.size() > 1 else 20
+	var names := PackedStringArray()
+	for n in shots:
+		for i in gap:
+			await physics_frame
+			if model != null:
+				model.step(1.0 / Engine.physics_ticks_per_second, game.player.ball_position(), game.player.state.velocity)
+		await RenderingServer.frame_post_draw
+		var id := "%s%02d%s" % [title, views, String.chr(97 + n)]
+		root.get_texture().get_image().save_jpg(out.path_join(id + ".jpg"), 0.96)
+		names.append("%s.jpg %.0f m/s" % [id, game.player.state.velocity.length()])
+	views += 1
+	game.player.body().freeze = true
+	return ", ".join(names)
 
 
 # A frustum offset moves every pixel by the same amount at every depth, so a
