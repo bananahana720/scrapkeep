@@ -60,8 +60,8 @@ const UNSTAMPED_OK := ["kicker", "anchor_field"]
 # ground by tools/blender/park/dam_dressing.py.
 const DRESSED := {
 	"window_shelf": "flume_bent_32", "window_west_shelf": "flume_bent_32", "race_shelf": "flume_bent_32",
-	"sluice_terrace": "flume_bent_32", "outfall_foot": "flume_bent_32", "outfall_drum": "flume_bent_32",
-	"outfall_spur": "flume_bent_32", "outfall_crown": "flume_bent_32", "west_break": "flume_bent_32",
+	"sluice_terrace": "flume_bent_32",
+	"west_break": "flume_bent_32",
 	"west_saddle": "flume_bent_32", "pump_yard_shelf": "flume_bent_32", "intake_headworks": "intake_headworks",
 	"toe_apron": "scatter", "powerhouse_roof_ramp": "scatter", "dam_face_quarter": "scatter",
 	"gate_row_apron": "scatter", "east_rim_bench": "scatter",
@@ -105,7 +105,8 @@ func _run() -> void:
 	var cells = ParkGraph.read(BAKED + "/graph.bin")
 	var misses := pins(park, lines, graph, cells)
 	t.check("stage pins hold", misses.is_empty(), "\n".join(misses))
-	_check_rim_zip()
+	_check_cable_rides()
+	_check_gallery(park)
 	t.check("no cable on the ground leads to a lock", not park.has("cable_rows"))
 	_check_rim_cache_sight(park)
 
@@ -195,14 +196,39 @@ static func _seen_from_descent(at: Vector2, ground: Callable) -> int:
 	return seen
 
 
+# Whoever turns the valve sees the door sink and the cache stand behind it, all on the one level ledge.
+func _check_gallery(park: Dictionary) -> void:
+	var ground := ParkGround.ground(MAP)
+	var valve: Dictionary = park.contraption_rows.filter(func(row): return row.id == "gallery_valve")[0]
+	t.check("the gallery's cache stands behind its door, in sight of the valve", _gallery_seen(valve, ground))
+	var fallen := valve.duplicate(true)
+	fallen.cache.at = [-196, 548]
+	t.check("a cache at the foot of the ledge fails", not _gallery_seen(fallen, ground))
+
+
+static func _gallery_seen(valve: Dictionary, ground: Callable) -> bool:
+	var from := Vector2(valve.at[0], valve.at[1])
+	var door := Vector2(valve.door.at[0], valve.door.at[1])
+	var cache := Vector2(valve.cache.at[0], valve.cache.at[1])
+	var level: float = ground.call(from.x, from.y)
+	for spot: Vector2 in [door, cache]:
+		for step in 11:
+			var at := from.lerp(spot, step / 10.0)
+			if absf(ground.call(at.x, at.y) - level) > 1.0:
+				return false
+	return from.distance_to(cache) < 30.0 and from.distance_to(cache) > from.distance_to(door) and (door - from).normalized().dot((cache - from).normalized()) > 0.97
+
+
 # A clear cable end can still send the hanging ball through the fin above the apron.
-func _check_rim_zip() -> void:
-	var cables := ParkMap.new(PARK).contraptions.filter(func(c): return c.id == "rim_zip")
-	if not t.eq("one rim zip", cables.size(), 1):
+func _check_cable_rides() -> void:
+	var cables := ParkMap.new(PARK).contraptions.filter(func(c): return c.kind == "cable")
+	if not t.eq("two cable rides", cables.map(func(c): return c.id), ["rim_zip", "ledge_cable"]):
 		return
 	var ground := ParkGround.ground(MAP)
+	for ride: Dictionary in cables:
+		t.check("%s carries a rolling ball clear of the ground from end to end" % ride.id, _rim_clear(ride, ground))
+		t.check("%s is drawn as a rope" % ride.id, ride.has("sag_m"))
 	var cable: Dictionary = cables[0]
-	t.check("the rim zip carries a rolling ball over the entire ridge", _rim_clear(cable, ground))
 	var low: Dictionary = cable.duplicate()
 	low.to.y = ground.call(low.to.x, low.to.z) + 4.4
 	t.check("a cable that only clears on the ideal line fails under gravity", not _rim_clear(low, ground))
@@ -222,10 +248,13 @@ static func _rim_clear(cable: Dictionary, ground: Callable) -> bool:
 		start.y = ground.call(start.x, start.z) + Tuning.RADIUS
 		var ride = RideRail.line("grapple_line", start, end, cable.floor, cable.floor)
 		var steps := ceili(start.distance_to(end) / 0.5)
+		# A ball that starts on a level ledge rolls on it to the edge, whatever the line does.
+		var on_ledge := true
 		for i in range(1, steps + 1):
 			var elapsed: float = ride.flight * i / steps
 			var p: Vector3 = ride.point_at(elapsed) - Vector3.UP * (fall_per_s * elapsed)
-			if p.y < ground.call(p.x, p.z) + Tuning.RADIUS - 0.01:
+			on_ledge = on_ledge and absf(ground.call(p.x, p.z) - start.y + Tuning.RADIUS) < 0.05
+			if not on_ledge and p.y < ground.call(p.x, p.z) + Tuning.RADIUS - 0.01:
 				return false
 	return true
 
