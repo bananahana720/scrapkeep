@@ -53,6 +53,8 @@ var takeovers_started := 0
 var takeovers_interrupted := 0
 var takeovers_completed := 0
 var boss_phase := 1
+var _deck_center := Vector3.ZERO
+var _deck_radius := INF
 var button_bound := false
 var _takeover_husk: AllyHusk.HuskUnit = null
 var _takeover_cd := 2.0
@@ -71,6 +73,7 @@ var _skin_rim_albedo := Color.WHITE
 
 
 func _configure(threat: float) -> void:
+	_deck_radius = INF
 	_set_health(HP * threat)
 	plating = float(spec.get("plating", 20.0))
 	scrap_value = 10
@@ -130,6 +133,22 @@ func weak_points() -> Array:
 	if braced():
 		out.append({"id": "lens", "at": lens_point(), "radius": LENS_RADIUS})
 	return out
+
+
+func patrol_deck(center: Vector3, extent: float) -> void:
+	_deck_center = center
+	_deck_radius = extent
+
+
+# Keep the orbit on the deck. Following the ball over the rim otherwise
+# drops the hand into a repeated fall and floor rescue. Hits still dislodge it.
+func _roam(to_ball: Vector3) -> Vector3:
+	var desired := super(to_ball)
+	if is_inf(_deck_radius):
+		return desired
+	var offset := global_position - _deck_center
+	offset.y = 0.0
+	return ((offset + desired).limit_length(_deck_radius) - offset).limit_length(walk_speed)
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:

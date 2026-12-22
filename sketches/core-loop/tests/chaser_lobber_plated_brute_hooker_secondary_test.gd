@@ -6,6 +6,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Lobber := preload("res://src/combat/lobber.gd")
 const PlatedBrute := preload("res://src/combat/plated_brute.gd")
@@ -51,6 +52,21 @@ func _boot() -> void:
 	_ball_at = _game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
 
 
+# The ball is held still here; the booking table is told it is rolling.
+func _roll_on() -> void:
+	LandingBook.watch(_game.player.shown_position(), 14.0, false, 1)
+
+
+# Parks the ball just after it was rolling, so an attack asked for now starts at
+# once instead of waiting for a parked ball's booked turn.
+func _park_rolling(at: Vector3) -> void:
+	_game.player.body().freeze = false
+	_game.player.reset_to(at, Vector3(14.0, 0.0, 0.0))
+	await physics_frame
+	_game.player.reset_to(at)
+	_game.player.body().freeze = true
+
+
 func _clear_field() -> void:
 	if _game != null and _game.combat != null and _game.combat.fleet != null:
 		_game.combat.fleet.holds.clear()
@@ -82,7 +98,7 @@ func _check_tell_floor_and_budget() -> void:
 		"warn %.2f, color %s" % [clamped.warn_seconds, clamped.color.to_html(false)])
 	clamped.queue_free()
 	await physics_frame
-	# Verify AttackBudget.gap_open_for / mark_warn enforce the 0.2 s inter-warning floor.
+	# A second blow (AttackBudget.ask_follow_up) keeps the 0.2 s inter-warning floor on a rolling ball.
 	var a := Chaser.new()
 	var b := Hooker.new()
 	_game.ctx.root.add_child(a)
@@ -94,11 +110,13 @@ func _check_tell_floor_and_budget() -> void:
 	a.set_physics_process(false)
 	b.set_physics_process(false)
 	root.remove_meta(AttackBudget.LAST_META)
-	AttackBudget.mark_warn(a)
-	var blocked_immediately := not AttackBudget.gap_open_for(b)
+	_roll_on()
+	var first := AttackBudget.ask_follow_up(a, 1.0)
+	var blocked_immediately := first and not AttackBudget.ask_follow_up(b, 1.0)
 	await _frames(AttackBudget.gap_frames() + 1)
-	var open_after_gap := AttackBudget.gap_open_for(b)
-	_t.check("02 AttackBudget mark_warn enforces 0.2 s inter-warning gap", blocked_immediately and open_after_gap,
+	_roll_on()
+	var open_after_gap := AttackBudget.ask_follow_up(b, 1.0)
+	_t.check("02 a second blow keeps the 0.2 s inter-warning gap", blocked_immediately and open_after_gap,
 		"blocked immediately %s, open after %d frames %s" % [blocked_immediately, AttackBudget.gap_frames() + 1, open_after_gap])
 	a.free()
 	b.free()
@@ -263,12 +281,16 @@ func _check_lobber_bung_cluster() -> void:
 	# AttackBudget queue cleanliness: a lobber refused a cluster slot then leaving cluster range
 	# must withdraw from WAITING so it never deadlocks other units' attacks.
 	_clear_field()
+	# The batted ball is still rolling east: park it, or the next lobber spawns onto it.
+	_game.player.reset_to(_ball_at)
+	_game.player.body().freeze = true
 	var l2 = _game.combat.spawn_enemy("lobber", _game.ctx.terrain.drop_point(at.x, at.z, 2.1))
 	var other_u = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(at.x + 25.0, at.z, 1.6))
 	await _settle(l2)
 	_game.player.reset_to(l2.global_position + Vector3(-6.0, 0.0, 0.0))
 	_game.player.body().freeze = true
-	AttackBudget.mark_warn(other_u)
+	_roll_on()
+	AttackBudget.ask_follow_up(other_u, 1.0)
 	l2._clock = Lobber.CYCLE - Lobber.TELEGRAPH
 	await _frames(2)
 	var queued_in_wait: bool = l2.is_in_group(AttackBudget.WAITING)
@@ -288,11 +310,13 @@ func _check_lobber_bung_cluster() -> void:
 
 func _check_plated_brute_bulldoze() -> void:
 	_clear_field()
-	var at := _ball_at + Vector3(11.0, 0.0, 0.0)
+	# Clear the Gorge spawn platform behind the player so the charge reaches its target.
+	var lane: Vector3 = _game.ctx.terrain.drop_point(_ball_at.x, _ball_at.z + 6.0, 1.05)
+	var at := lane + Vector3(11.0, 0.0, 0.0)
 	var brute = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
 	brute.hp = 500.0
 	await _settle(brute)
-	_game.player.reset_to(_ball_at)
+	_game.player.reset_to(lane)
 	_game.player.body().freeze = true
 
 	# Before any slam, orbiting 11 m away must NOT trigger shield-charge.
@@ -308,13 +332,15 @@ func _check_plated_brute_bulldoze() -> void:
 	_t.check("13 brute primary slam primes shield-charge", brute.slams == 1 and brute._charge_primed)
 
 	# Now player orbits 11 m away with a Tier 5 Heft Destructible wall directly in the charge lane!
+	# Square the brute on the spawn line first, so the lane misses the ledge beside it.
+	brute.global_position.z = _ball_at.z
 	var wall_pos: Vector3 = brute.global_position + Vector3(-5.0, 0.0, 0.0)
 	var wall_y: float = _game.ctx.terrain.height(wall_pos.x, wall_pos.z) + 1.5
 	var props := Destructibles.new()
 	props.build([{"id": "tier5_shortcut", "tier": 5, "at": [wall_pos.x, wall_y, wall_pos.z], "size": [1.8, 3.0, 4.0]}],
 		{"root": _game.ctx.root, "no_visuals": true})
 	_game.ctx.destructibles = props
-	_game.player.reset_to(brute.global_position + Vector3(-11.0, 0.0, 0.0))
+	await _park_rolling(brute.global_position + Vector3(-11.0, 0.0, 0.0))
 	brute._rest = 0.0
 	brute.recover_left = 0.0
 
@@ -346,13 +372,13 @@ func _check_plated_brute_bulldoze() -> void:
 
 	# Also verify Brute-on-Brute crash strips BOTH Brutes' outer plates.
 	_clear_field()
-	var a = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(_ball_at.x + 12.0, _ball_at.z, 1.8))
-	var b = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(_ball_at.x + 6.5, _ball_at.z, 1.8))
+	var a = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(lane.x + 12.0, lane.z, 1.8))
+	var b = _game.combat.spawn_enemy("plated_brute", _game.ctx.terrain.drop_point(lane.x + 6.5, lane.z, 1.8))
 	a.hp = 500.0
 	b.hp = 500.0
 	await _settle(a)
 	await _settle(b)
-	_game.player.reset_to(_ball_at)
+	_game.player.reset_to(lane)
 	a._charge_primed = true
 	a._rest = 0.0
 	b._rest = 999.0

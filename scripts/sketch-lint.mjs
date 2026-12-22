@@ -1996,6 +1996,10 @@ export const CONTACT_OWNERS = {
     sites: 3,
     why: "contacts sorted deterministically via Contact.meets_first",
   },
+  "src/movement/solid_watch.gd": {
+    sites: 1,
+    why: "maximum point speed across all contacts with a lexical diagnostic tie-break",
+  },
 };
 
 const contactQuery =

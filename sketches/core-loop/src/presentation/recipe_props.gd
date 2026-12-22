@@ -23,6 +23,8 @@ const ROWS := {
 }
 
 
+const BASALT_RIDES := ["lava_wash", "lava_wash_short", "gallery_wash", "drift_wash",
+	"tube_mouth_lip", "great_room_deck", "lava_tube_run"]
 const CINDER_LINER := {"map": "w2_cinder_slag", "metres": 9.0, "tint": Color(1.60, 1.72, 1.86)}
 const STONE_FINISHES := {
 	"lava_channel": CINDER_LINER,
@@ -37,6 +39,11 @@ static func slot_material(slot_name: String, mesh_name := "") -> Material:
 	if not is_slot_role(slot_name):
 		push_error("recipe_props: '%s' is not a material slot role" % slot_name)
 		return null
+	if slot_name == "enamel" and mesh_name in BASALT_RIDES:
+		return PropMeshes.cached_material("dig:basalt_rides", func() -> Material:
+			var mat := ShaderMaterial.new()
+			mat.shader = load("res://assets/park/basalt_rides.gdshader")
+			return mat)
 	var source := load(String(MaterialSlots.row(slot_name)["path"])) as Material
 	if source is BaseMaterial3D and not mesh_name.is_empty():
 		for prefix in STONE_FINISHES:
@@ -152,6 +159,10 @@ static func _place(path: String, parent: Node3D, xform: Transform3D, prefix: Str
 		view.transform = xform * relative_transform(source, scene)
 		out.append(view)
 	scene.free()
+	# The copied meshes do not retain their PackedScene. Keep one reference
+	# with the views so the next copy can reuse the imported resource.
+	if not out.is_empty() and not preload("res://src/core/app_shell.gd").headless():
+		out[0].set_meta(&"recipe_source", packed)
 	return out
 
 

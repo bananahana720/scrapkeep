@@ -6,6 +6,7 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const BossContract := preload("res://src/boss/boss_contract.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 
 # Brindle's hull on the posture contract, struck through the game's own combat module:
 # real contacts fill the bar and stagger him, a stagger opens the cockpit, a contact in
@@ -124,7 +125,13 @@ func _run() -> void:
 	var closed: bool = not _boss.staggered() and _boss.ship._cockpit.visible
 	await _stagger_by_rams(hull)
 	_weak.clear()
+	var run = _game.run
+	run.hp = run.max_hp * 0.5
 	await _hit(hull, "ram", RAM_FORCE)
+	var mended: float = run.hp / run.max_hp - 0.5
+	_report("a piece knocked off gives health back", absf(mended - DamageRule.PIECE_MEND_SHARE) < 0.01,
+		"%.3f of full health came back" % mended)
+	run.hp = run.max_hp
 	_report("contact shatters", closed and _boss.chunks_left() == 3 and _boss.hp == 3.0 and not _boss.staggered()
 			and _boss.posture() == 0.0 and _weak == ["cockpit"],
 		"cockpit closed after the stagger %s; the crack paid off in the next opening: %d chunks, hp %.0f, stagger over %s, published %s"

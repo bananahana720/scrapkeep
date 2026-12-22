@@ -92,10 +92,10 @@ const ROWS := {
 	"landmark_sinkhole": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_sky_island": {"family": "landmark", "budget": "hero_landmark"},
 	"landmark_spire": {"family": "landmark", "budget": "hero_landmark"},
-	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5}}},
+	"anchor_hoodoo": {"family": "anchors", "budget": "detail", "field_lod": {"slickrock": {"sides": 5}, "hoodoo_field": {"end": 250.0, "fade": 40.0}}},
 	"anchor_basalt": {"family": "anchors", "budget": "detail"},
 	"anchor_timber": {"family": "anchors", "budget": "detail"},
-	"anchor_saguaro": {"family": "anchors", "budget": "detail"},
+	"anchor_saguaro": {"family": "anchors", "budget": "detail", "field_lod": {"saguaro_stand": {"end": 250.0, "fade": 40.0}}},
 	"anchor_cairn": {"family": "anchors", "budget": "detail"},
 	"ore_bin": {"family": "workings", "budget": "landform"},
 	"ore_bin_row": {"family": "workings", "budget": "landform"},
@@ -746,6 +746,11 @@ static func drape(node: Node3D, row: Dictionary, at_origin: Transform3D, ground:
 	var depth := float(row["size"][1])
 	var back := at_origin.affine_inverse()
 	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+		# The stamped ground carries the hot seam across overlapping troughs.
+		# Drawing their coplanar skins on top makes the seam flicker.
+		if row.recipe == "lava_channel" and row.get("stamp") == "wash":
+			view.hide()
+			continue
 		var mesh := view.mesh
 		if mesh == null:
 			continue
@@ -1425,7 +1430,7 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		post_material = material
 	var dense_field := kit and xfs.size() > 24
 	# The outer slickrock fields have thousands of posts visible across the valley.
-	# Keep a closed silhouette at every distance, with fewer facets beyond the near field.
+	# Keep a closed silhouette with fewer facets beyond the near field, as far as the row says.
 	var lod: Dictionary = ROWS.get(recipe, {}).get("field_lod", {}).get(row.get("landform", ""), {})
 	var near := float(lod.get("near", ANCHOR_NEAR_END_M))
 	var cells := anchor_post_cells(xfs) if dense_field or mixed else {Vector2i.ZERO: xfs}
@@ -1447,6 +1452,13 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 			lod_view.visibility_range_begin_margin = ANCHOR_LOD_MARGIN_M
 			lod_view.visibility_range_end = 0.0
 			lod_view.visibility_range_end_margin = 0.0
+			if lod.has("end"):
+				# The range counts from the middle of a batch. No post may go before its own distance.
+				var reach := AABB(cells[cell][0].origin, Vector3.ZERO)
+				for xf: Transform3D in cells[cell]:
+					reach = reach.expand(xf.origin)
+				lod_view.visibility_range_end_margin = float(lod.fade) * 0.5
+				lod_view.visibility_range_end = float(lod.end) + float(lod.fade) * 0.5 + reach.size.length() * 0.5
 			node.add_child(lod_view)
 	if body.get_shape_owners().is_empty():
 		body.collision_layer = 0

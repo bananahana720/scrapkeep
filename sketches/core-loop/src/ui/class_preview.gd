@@ -151,7 +151,11 @@ static func _has_shell(id: String) -> bool:
 	return HeroAssets.SHELLS.has(key)
 
 
-func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false) -> void:
+var _preparing := 0
+var _finish_shell: Array[Callable] = []
+
+
+func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false, staged := false) -> void:
 	def = class_def
 	stretch = true
 	custom_minimum_size = size_hint
@@ -162,6 +166,10 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 	_viewport.msaa_3d = Viewport.MSAA_4X
 	_viewport.size = Vector2i(size_hint)
 	add_child(_viewport)
+	if staged:
+		set_process(false)
+		_preparing = 1
+		return
 	_build_stage(portrait)
 	if portrait and def != null and not SHELL_PORTRAITS.has(def.id):
 		_painter = HeroAssets.previewing()
@@ -176,12 +184,47 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 		return
 	if def != null and _has_shell(def.id):
 		_build_shell()
-		_build_props()
-		clock = _rest_phase() * LOOP
-		_pose(_rest_phase() - 0.01)
-		_pose(_rest_phase())
-		_follow = ball.position
-		_frame(0.0)
+		_finish_preview()
+
+
+func prepared() -> bool:
+	return _preparing == 0
+
+
+func prepare_next() -> void:
+	# A quick pick hides the roster before the cockpit has drawn. Keep the
+	# selected viewport rendering beneath its portrait until boarding.
+	if _preparing and not is_visible_in_tree():
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	match _preparing:
+		1:
+			_build_stage(false)
+			_preparing = 2
+		2:
+			_sync_variant()
+			_build_shell(false)
+			_frame(0.0)
+			_preparing = 3
+		3:
+			if not _finish_shell.is_empty():
+				_finish_shell.pop_front().call()
+				return
+			if not _shell_rec.is_empty():
+				_fit_pilot()
+			_preparing = 4
+		4:
+			_finish_preview()
+			_preparing = 0
+			set_process(true)
+
+
+func _finish_preview() -> void:
+	_build_props()
+	clock = _rest_phase() * LOOP
+	_pose(_rest_phase() - 0.01)
+	_pose(_rest_phase())
+	_follow = ball.position
+	_frame(0.0)
 
 
 func _notification(what: int) -> void:
@@ -273,19 +316,23 @@ static func preview_lights(viewport: Node, tint: Color, rim_light: bool) -> Arra
 	return made
 
 
-func _build_shell() -> void:
+func _build_shell(seat := true) -> void:
 	if _painter == null:
 		_painter = HeroAssets.previewing()
 	ball = Node3D.new()
 	ball.name = "Shell"
 	_viewport.add_child(ball)
-	_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
+	if seat:
+		_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
+	else:
+		_shell_rec = _painter.start_shell(ball, _shell_id(def.id), variant, heft_class, _tints(), _finish_shell)
 	if _shell_rec.is_empty():
 		_build_primitive_shell()
 		return
 	_core = _shell_rec.core
 	_pod = _shell_rec.pod
-	_fit_pilot()
+	if seat:
+		_fit_pilot()
 
 
 func _refit_shell() -> void:
@@ -586,6 +633,8 @@ func _build_patch_props() -> void:
 
 
 func _process(delta: float) -> void:
+	if not prepared():
+		return
 	if ball == null or _hold_at > 0.0:
 		if _hold_at > 0.0:
 			_animator.advance(clampf(_hold_at - _animator.current_animation_position, 0.0, delta))
@@ -678,6 +727,25 @@ func _step_liveliness(delta: float) -> void:
 		if drv != null:
 			drv.set_reduced_motion(rm)
 			PilotReactions.step_driver(_pilot, delta)
+
+
+func look_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			look_dragging = event.pressed
+			look_drag(Vector2.ZERO)
+			return true
+		if look_dragging and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			look_zoom(1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+			return true
+	elif event is InputEventMouseMotion and look_dragging:
+		look_drag(event.relative)
+		return true
+	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y] and absf(event.axis_value) > 0.2:
+		var push := Vector2(event.axis_value, 0.0) if event.axis == JOY_AXIS_RIGHT_X else Vector2(0.0, event.axis_value)
+		look_drag(push * 18.0)
+		return true
+	return false
 
 
 func looking() -> bool:
@@ -1304,3 +1372,25 @@ static func _ease_out(f: float) -> float:
 
 static func _ease_in(f: float) -> float:
 	return f * f
+
+
+# A fixed seated pose for the build-time portrait. No idle joke or move can take the pilot out of frame.
+func pose_for_portrait() -> bool:
+	if _pilot == null or _shell_rec.is_empty():
+		return false
+	process_mode = Node.PROCESS_MODE_DISABLED
+	for prop in _props.values():
+		prop.hide()
+	seat_pilot()
+	if _animator != null:
+		_animator.advance(0.0)
+	_pod.rotation.y = PI
+	var centre := ball.position + Vector3.UP * 0.12
+	var eye := ball.position + Vector3(0.12, 0.35, 2.84)
+	_camera.transform = Transform3D(Basis.looking_at(centre - eye), eye)
+	_camera.fov = NEAR_FOV
+	return true
+
+
+func portrait_image() -> Image:
+	return _viewport.get_texture().get_image()

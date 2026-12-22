@@ -956,6 +956,133 @@ def animate(arm):
     return actions
 
 
+def _repaint_porcelain_surface(body):
+    """Repaint ancient_enamel faces as 30-year lightning-struck glazed porcelain.
+
+    Keeps every vertex position, bone weight, node, clip, pivot, and material slot
+    identical (preserving the existing self-check & tests). Adds:
+      - Warm ivory glazed porcelain base with subtle cool-grey glaze pooling
+      - Fine crazing hairlines across large ceramic surfaces
+      - A few bold dark lightning cracks with copper-orange staple marks
+      - Soot and melted amber-brown glaze at every fingertip and thumb tip
+      - Bright copper-toned paint along the joint grooves and wrist collar
+    """
+    me = body.data
+    col_attr = me.color_attributes.get("Color")
+    if col_attr is None:
+        return
+    enamel_idx = next((i for i, m in enumerate(me.materials) if m and m.name == "ancient_enamel"), -1)
+    if enamel_idx < 0:
+        return
+    names = {i: g.name for i, g in enumerate(body.vertex_groups)}
+    # Gather per-bone tip bounds so soot tapers cleanly onto every fingertip & thumb tip
+    bone_z_min = {}
+    bone_y_max = {}
+    for v in me.vertices:
+        if not v.groups:
+            continue
+        bname = names[v.groups[0].group]
+        # Blender coords: forward fingers point toward +Y (Godot -Z), thumb upward toward +Z
+        if bname.startswith("Finger") or bname.startswith("Thumb"):
+            gz = -v.co.y
+            bone_z_min[bname] = min(bone_z_min.get(bname, 1e9), gz)
+            bone_y_max[bname] = max(bone_y_max.get(bname, -1e9), v.co.z)
+
+    def _srgb_lin(c):
+        return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+    def _mix(a, b, t):
+        t = max(0.0, min(1.0, t))
+        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+    C_PORCELAIN = (0.96, 0.94, 0.89)
+    C_GLAZE_POOL = (0.83, 0.87, 0.86)
+    C_CRAZE = (0.42, 0.41, 0.39)
+    C_CRACK = (0.12, 0.11, 0.12)
+    C_MELTED_AMBER = (0.52, 0.32, 0.16)
+    C_SOOT = (0.09, 0.08, 0.08)
+    C_COPPER = (0.86, 0.48, 0.24)
+    C_COPPER_BRIGHT = (0.96, 0.62, 0.35)
+    C_VERDIGRIS = (0.34, 0.56, 0.48)
+
+    for poly in me.polygons:
+        if poly.material_index != enamel_idx:
+            continue
+        # Classify dominant bone of polygon
+        bcounts = {}
+        for vi in poly.vertices:
+            v = me.vertices[vi]
+            if v.groups:
+                bn = names[v.groups[0].group]
+                bcounts[bn] = bcounts.get(bn, 0) + 1
+        bname = max(bcounts, key=bcounts.get) if bcounts else ""
+        for li in poly.loop_indices:
+            vi = me.loops[li].vertex_index
+            p = me.vertices[vi].co
+            gx, gy, gz = p.x, p.z, -p.y
+
+            # Keep baked AO subtle so glazed porcelain stays bright & light under Crown's golden sun!
+            old = col_attr.data[li].color
+            old_lum = max(0.86, min(1.06, (old[0] * 0.299 + old[1] * 0.587 + old[2] * 0.114) ** (1.0 / 2.2) * 1.18))
+
+            # Base light glazed porcelain with soft celadon pooling variation
+            wob = 0.5 + 0.5 * math.sin(gx * 1.7 + gy * 2.1 + gz * 1.4)
+            col = _mix(C_PORCELAIN, C_GLAZE_POOL, wob * 0.22)
+
+            # Fine porcelain crazing hairline network (visible up close at 1-10 m)
+            c1 = abs(math.sin(gx * 13.5 + gy * 9.2 + math.sin(gz * 6.0) * 1.3))
+            c2 = abs(math.sin(gz * 12.1 - gx * 8.4 + math.cos(gy * 7.2) * 1.2))
+            if c1 < 0.045 or c2 < 0.045:
+                col = _mix(col, C_CRAZE, 0.52)
+
+            # Big lightning cracks with copper staples straddling across them
+            crack_a = abs(gx - 0.55 * math.sin(gz * 0.85 + gy * 0.5) - 0.9)
+            crack_b = abs(gx + 0.45 * math.cos(gz * 0.95 - gy * 0.4) + 1.1)
+            on_crack = (crack_a < 0.065 or crack_b < 0.055) and (gy > 2.2 or gz < -1.0)
+            if on_crack:
+                col = _mix(col, C_CRACK, 0.90)
+            elif (crack_a < 0.18 or crack_b < 0.16) and (gy > 2.2 or gz < -1.0):
+                # Periodic bright copper staples holding the crack closed
+                if abs(math.sin(gz * 5.2 + gy * 4.4)) > 0.84:
+                    col = C_COPPER_BRIGHT
+                else:
+                    col = _mix(col, C_MELTED_AMBER, 0.18)
+
+            # Bright copper strictly on narrow joint rings, knuckle seats & wrist collar
+            if bname.startswith("Finger") and ("_0" in bname or "_1" in bname or "_2" in bname):
+                if bname.endswith("_0") and gz > -3.30:
+                    col = _mix(col, C_COPPER_BRIGHT, 0.90)
+                elif abs(math.sin(gz * 3.14159 / 2.6 + 0.35)) < 0.09:
+                    col = _mix(col, C_COPPER, 0.88)
+            elif bname == "Thumb_0" or bname.startswith("Knuckle"):
+                band = 0.5 + 0.5 * math.sin(gx * 4.0 + gz * 3.5)
+                col = _mix(C_COPPER, C_VERDIGRIS, 0.18 * band)
+            elif bname == "Palm" and gz > 1.25:
+                band = 0.5 + 0.5 * math.sin(gx * 4.0 + gz * 3.5)
+                col = _mix(C_COPPER_BRIGHT, C_VERDIGRIS, 0.15 * band)
+            elif bname.startswith("Stalk") and (abs(gy - (-1.6)) < 0.18 or abs(gy - (-3.3)) < 0.18):
+                col = _mix(C_COPPER, C_VERDIGRIS, 0.22)
+
+            # Crisp soot & melted amber glaze strictly at the distal fingertips and thumb tip!
+            if bname.endswith("_2") and (bname.startswith("Finger") or bname.startswith("Thumb")):
+                zmin = bone_z_min.get(bname, gz)
+                if bname.startswith("Finger"):
+                    t_tip = max(0.0, min(1.0, (1.15 - (gz - zmin)) / 1.15))
+                else:
+                    ymax = bone_y_max.get(bname, gy)
+                    t_tip = max(0.0, min(1.0, (0.95 - (ymax - gy)) / 0.95))
+                if t_tip > 0.20:
+                    amber_t = min(1.0, (t_tip - 0.20) * 1.45)
+                    col = _mix(col, C_MELTED_AMBER, amber_t * 0.65)
+                if t_tip > 0.56:
+                    soot_t = min(1.0, (t_tip - 0.56) / 0.40)
+                    col = _mix(col, C_SOOT, soot_t * 0.92)
+
+            col = tuple(max(0.03, min(0.98, c * old_lum)) for c in col)
+            lin = _srgb_lin(col)
+            col_attr.data[li].color = (lin[0], lin[1], lin[2], old[3])
+
+
 def build():
     common.reset()
     # Explicit sculpted bevels + UV2 AO & edge-lift bake (bevel=0.0 keeps 1.0000 manifold!)
@@ -974,6 +1101,7 @@ def build():
         body.vertex_groups.new(name=g)
     unblend(body)
     bind_orphans(body)
+    _repaint_porcelain_surface(body)
     arm = make_rig(bones)
     arm.parent = pose_node
     body.parent = arm

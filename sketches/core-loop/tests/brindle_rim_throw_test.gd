@@ -1,5 +1,6 @@
 extends SceneTree
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
@@ -348,16 +349,19 @@ func _run() -> void:
 	# 1. Exact seed-4 failure mode: head-on incoming ball hit by Scuttle charge on a hit-stop tick
 	#    whose Engine.time_scale returns to 1.0 on the very next physics step. Negative lateral offset
 	#    pushes counter-clockwise into open floor (away from the 0 deg deck ramp).
-	var r_end := await _run_charge_case("hit-stop end (0.05 -> 1.0)", 16.0, 18.0, -1.5, 20.0, HIT_STOP_SCALE, 1.0)
+	var incoming := 20.0
+	var side := minf(Rules.CHARGE_SHOVE_SIDE, incoming * DamageRule.KEEP_SIDE)
+	var lift := minf(Rules.CHARGE_SHOVE_UP, DamageRule.KEEP_LIFT)
+	var r_end := await _run_charge_case("hit-stop end (0.05 -> 1.0)", 16.0, 18.0, -1.5, incoming, HIT_STOP_SCALE, 1.0)
 	_t.check("charge hit across hit-stop end (0.05 -> 1.0) stays bounded and inside the bowl",
 		r_end["ok"] and r_end["delta_ok"] and not r_end["escaped"] and r_end["max_spd"] <= MAX_SPEED
 			and r_end["max_y_rel"] <= MAX_Y_REL and r_end["max_r"] <= MAX_R,
 		"hit=%s hit_delta=%.5f max_spd=%.1f (<= %.0f) max_y=%.1f (<= %.0f) max_r=%.1f escaped=%s"
 			% [r_end["ok"], r_end["hit_delta"], r_end["max_spd"], MAX_SPEED, r_end["max_y_rel"], MAX_Y_REL, r_end["max_r"], r_end["escaped"]])
 	_t.check("charge hit across hit-stop end still deals full damage, shoves out of lane, and clears exception",
-		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= Rules.CHARGE_DAMAGE - 0.01
-			and r_end["post_lat_v"] >= Rules.CHARGE_SHOVE_SIDE * 0.75
-			and r_end["post_up_v"] >= Rules.CHARGE_SHOVE_UP * 0.75 and r_end["end_lat"] > r_end["lane_half"]
+		r_end["ok"] and r_end["delta_ok"] and r_end["dmg"] >= DamageRule.marked(float(_game.flow.boss_row(1).big_hit)) - 0.01
+			and r_end["post_lat_v"] >= side * 0.75 and r_end["post_lat_v"] <= side + 0.1
+			and r_end["post_up_v"] >= lift * 0.75 and r_end["post_up_v"] <= lift + 0.1 and r_end["end_lat"] > r_end["lane_half"]
 			and r_end["exc_on_hit"] and r_end["exc_cleared"],
 		"hit_delta=%.5f dmg=%.1f lat_v=%.1f up_v=%.1f end_lat=%.1f (> %.1f) exc=%s->cleared=%s"
 			% [r_end["hit_delta"], r_end["dmg"], r_end["post_lat_v"], r_end["post_up_v"], r_end["end_lat"], r_end["lane_half"],

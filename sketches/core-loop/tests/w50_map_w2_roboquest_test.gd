@@ -299,19 +299,23 @@ func _planted_controls(pit: Dictionary, sink: Dictionary) -> void:
 
 	# 2. Planted non-empty cable_rows on 0-pack W2 fails ParkSchema; synthetic conduits=3 passes.
 	var bad_cable := pit.duplicate(true)
-	bad_cable["cable_rows"] = [{"id": "c1", "pip": 1, "to": "tailings_burrowers", "via": [[0, 0]]}]
+	bad_cable["cable_rows"] = [{"id": "c1", "pip": 1, "to": pit.home_rows[0].id, "via": [[0, 0]]}]
 	errs = ParkSchema.validate(bad_cable)
 	t.check("planted: non-empty cable_rows on 0-pack park_pit fails ParkSchema [cable]",
 		errs.any(func(e): return e["rule"] == "cable"), ParkSchema.describe(errs))
 	var ctx3 := ParkSchema.stage_context("park_pit").merged({"conduits": 3}, true)
 	var ok_cables := pit.duplicate(true)
 	ok_cables["cable_rows"] = [
-		{"id": "c1", "pip": 1, "to": "tailings_burrowers", "via": [[10, 200]]},
-		{"id": "c2", "pip": 2, "to": "adit_drill_crews", "via": [[20, 210]]},
-		{"id": "c3", "pip": 3, "to": "winze_lamps", "via": [[-20, 210]]},
+		{"id": "c1", "pip": 1, "to": pit.home_rows[0].id, "via": [[10, 200]]},
+		{"id": "c2", "pip": 2, "to": pit.home_rows[1].id, "via": [[20, 210]]},
+		{"id": "c3", "pip": 3, "to": pit.home_rows[2].id, "via": [[-20, 210]]},
 	]
 	errs = ParkSchema.validate(ok_cables, ctx3)
 	t.check("control: 3 valid command cables pass with synthetic conduits=3", errs.is_empty(), ParkSchema.describe(errs))
+
+	ok_cables.cable_rows[2].to = "missing_home"
+	errs = ParkSchema.validate(ok_cables, ctx3)
+	t.check("planted: command cable to a missing camp fails", errs.any(func(e): return e.rule == "reference"))
 
 	# 3. Planted low cable landing fails clearance.
 	var flat_ground := func(_x: float, _z: float) -> float: return -40.0
