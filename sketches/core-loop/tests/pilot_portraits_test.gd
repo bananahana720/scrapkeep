@@ -7,6 +7,11 @@ const T := preload("res://tests/support/t.gd")
 
 func _initialize() -> void:
 	var t := T.new("pilot_portraits_test")
+	confirm_portraits(t)
+	quit(t.verdict())
+
+
+static func confirm_portraits(t: T) -> void:
 	var records = JSON.parse_string(FileAccess.get_file_as_string(Bake.DIR + "sources.json"))
 	if t.check("the pilot portrait manifest is present", records is Dictionary):
 		for pilot in ClassDef.all():
@@ -18,4 +23,3 @@ func _initialize() -> void:
 				"Rebuild with a drawing Godot and --script res://tools/bake_pilot_portraits.gd")
 			t.check("%s has its baked picture" % pilot.id,
 				ResourceLoader.exists(image) and FileAccess.get_sha256(image) == expected.get("image", "missing"))
-	quit(t.verdict())
