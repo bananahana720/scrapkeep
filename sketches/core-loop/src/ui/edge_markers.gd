@@ -16,6 +16,8 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const Roster := preload("res://src/combat/roster.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 
 const SIDE_INSET := 0.035
@@ -97,6 +99,8 @@ var objective_icon := ""
 var engaged := false
 # The boss or Warden being fought, null outside a fight.
 var foe: Node3D
+# The open boss carries the "hit this now" mark itself.
+var foe_open := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
 var keep_clear: Array[Rect2] = []
@@ -215,7 +219,7 @@ func targets() -> Array[Dictionary]:
 			var here = where_now()
 			if here != null:
 				if here.is_finite():
-					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon(), "mark": true})
+					out.append({"at": here + Vector3.UP * WHERE_LIFT_M, "kind": "warden_engaged", "icon": _row_icon(), "mark": true, "go": true})
 				return out
 			var marks := _mount_marks()
 			if engaged:
@@ -563,7 +567,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var next_latched := {}
 	var ball_at: Vector3 = game.player.shown_position()
 	var lit := {}
-	for target in targets():
+	var all := targets()
+	if fighting():
+		all = _one_aim(all, cam, screen, ball_at)
+	for target in all:
 		var at: Vector3 = target["at"]
 		if not (target["kind"] in GOALS or target.has("job_step")):
 			continue
@@ -584,7 +591,11 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
 			var seen := job or in_sight(cam, at)
 			var color := marker_color(target)
-			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0),
+			var strike := fighting() and not target.has("go")
+			if strike:
+				half = clampf(half, BossSpot.RADIUS.x, BossSpot.RADIUS.y)
+				projected = _off_ball(projected, half + BossSpot.RIM, cam, ball_at)
+			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0), "here": strike,
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen and job else "", "seen": seen, "targets": [target]})
 		elif lit.is_empty() or at.distance_squared_to(ball_at) < lit.m:
@@ -617,7 +628,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 				away.append_array(group["targets"])
 			continue
 		taken.append(mark_rect(box, tag, under, shift))
-		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift})
+		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift, "here": group.get("here", false)})
 	var view := view_rect(size)
 	taken.append_array(sign_rects)
 	if fighting():
@@ -673,6 +684,25 @@ func markers(size: Vector2) -> Array[Dictionary]:
 
 func fighting() -> bool:
 	return engaged or is_instance_valid(foe)
+
+
+# The one thing a fight wants struck or hooked now, as long as it is in the picture.
+func _one_aim(all: Array[Dictionary], cam: Camera3D, screen: Rect2, ball: Vector3) -> Array[Dictionary]:
+	var seen: Array[Dictionary] = []
+	for target in all:
+		if not foe_open and not cam.is_position_behind(target.at) and screen.has_point(cam.unproject_position(target.at)):
+			seen.append(target)
+	if seen.size() > 1:
+		seen = [_one_lead(seen, ball)]
+	return seen
+
+
+func _off_ball(at: Vector2, reach: float, cam: Camera3D, ball: Vector3) -> Vector2:
+	if cam.is_position_behind(ball):
+		return at
+	var middle := cam.unproject_position(ball)
+	var room := middle.distance_to(cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)) + reach
+	return at if at.distance_to(middle) >= room else BossSpot.clear_of(at, middle, room)
 
 
 # Which head a machine carries: its own, or its family's.
@@ -1042,9 +1072,12 @@ func _draw_head(head: String, at: Vector2, dir: Vector2, side: Vector2) -> void:
 	draw_texture_rect(HEADS[head], Rect2(middle - Vector2.ONE * HEAD_PX * 0.5, Vector2.ONE * HEAD_PX), false)
 
 
-# What to hit: two cream arrowheads over it, pointing down at it.
+# Two cream arrowheads pointing down at a place to go to. What to hit now has the disc as well.
 func _draw_mark(marker: Dictionary) -> void:
 	var rest: Rect2 = marker["box"]
+	if marker.here:
+		BossSpot.draw_here(self, rest.get_center(), rest.size.x * 0.5, (marker["color"] as Color).a)
+		return
 	var ink := Color(Palette.LEDGER_CREAM, (marker["color"] as Color).a)
 	var bob := 0.0 if UiTokens.reduced_motion else 3.0 * sin(SimClock.display_msec() * 0.001 * TAU * MARK_HZ)
 	var half := clampf(rest.size.x * 0.24, 11.0, 18.0)

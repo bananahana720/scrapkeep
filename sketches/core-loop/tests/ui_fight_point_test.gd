@@ -1,6 +1,7 @@
 extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
+const WardenDam := preload("res://src/combat/warden_dam.gd")
 
 # In a fight there is no goal lamp: the way to go is the machine. While it is in the picture nothing
 # points at it. Once it has left the picture its own head stands at the edge, and stays until the
@@ -24,6 +25,18 @@ class Guided:
 
 	func where_now():
 		return place
+
+
+class Rigged:
+	extends Node3D
+	var mount_driver = Driver.new()
+
+
+class Driver:
+	var places := []
+
+	func plate_targets(_warden) -> Array:
+		return places.map(func(at): return {"at": at, "what": "ram"})
 
 
 class Flow:
@@ -50,13 +63,13 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _shown(warden: Node3D, engaged := true) -> Array:
+func _shown(warden: Node3D, engaged := true, row := "find_warden") -> Array:
 	var flow := Flow.new()
 	flow.warden = warden
 	_marks.game = {"flow": flow, "player": Ball.new(), "camera": {"cam": _cam}, "world": null, "beacon": null, "ctx": null, "hud": null}
 	_marks.engaged = engaged
 	_marks.foe = warden if engaged else null
-	_marks.objective_id = "find_warden"
+	_marks.objective_id = row
 	return _marks.markers(SIZE)
 
 
@@ -109,9 +122,49 @@ func _run() -> void:
 	_t.check("before the fight the amber lamp shows the way", shown.size() == 1 and not shown[0].has("head"), str(shown))
 	for id in ["reactor", "swarm", "mind"]:
 		_t.check("the family %s has a head" % id, EdgeMarkers.HEADS.has(EdgeMarkers.Roster.WARDEN_HEADS[id]))
+	_aims(warden)
 	_offers(plain)
 	_marks.free()
 	quit(_t.verdict())
+
+
+# What the fight wants hit now: one disc on it, as on an open boss, and only in the picture.
+func _aims(guided: Node3D) -> void:
+	var warden := Rigged.new()
+	root.add_child(warden)
+	warden.global_position = Vector3(0.0, 0.0, -30.0)
+	var near := Vector3(8.0, 1.0, -14.0)
+	var far := Vector3(-14.0, 1.0, -30.0)
+	warden.mount_driver.places = [far, near]
+	var shown := _shown(warden, true, "slam_skip")
+	_t.check("of two things to hit the nearer has the one mark", shown.size() == 1 and shown[0].get("here", false)
+		and shown[0].box.has_point(_cam.unproject_position(near)), str(shown))
+	_marks.foe_open = true
+	_t.eq("an open boss carries the mark itself", _shown(warden, true, "slam_skip").size(), 0)
+	_marks.foe_open = false
+
+	warden.mount_driver.places = [Vector3(0.0, 1.0, -0.5)]
+	shown = _shown(warden, true, "slam_skip")
+	var middle := _cam.unproject_position(Ball.new().shown_position())
+	var edge := middle.distance_to(_cam.unproject_position(Ball.new().shown_position() + Vector3.RIGHT * EdgeMarkers.Tuning.RADIUS))
+	_t.check("the mark never covers the ball", shown.size() == 1
+		and shown[0].box.get_center().distance_to(middle) >= edge + shown[0].box.size.x * 0.5, str(shown))
+
+	warden.mount_driver.places = [Vector3(60.0, 0.0, 0.0)]
+	_t.eq("out of the picture a thing to hit has no mark", _shown(warden, true, "slam_skip").size(), 0)
+	guided.place = Vector3(6.0, 0.0, -20.0)
+	_t.check("a place to go to is not a thing to hit", not _shown(guided).any(func(m): return m.get("here", false)))
+
+	var dam := WardenDam.new()
+	_t.eq("the dam's drum cannot be reached before the water falls", dam.plate_targets(Core.new()).size(), 0)
+	dam.count.time = dam.count.COUNT + 0.1
+	_t.check("on the falling water the drum is the thing to hit", dam.sheet_live()
+		and dam.plate_targets(Core.new()).map(func(t): return t.at) == [Vector3(1.0, 2.0, 3.0)])
+
+
+class Core:
+	func family_point_at() -> Vector3:
+		return Vector3(1.0, 2.0, 3.0)
 
 
 func _offers(warden: Node3D) -> void:

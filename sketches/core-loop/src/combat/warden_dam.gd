@@ -104,6 +104,14 @@ func plate_reading(_w) -> Dictionary:
 	return {"mount": "dam_face", "open": sheet_live()}
 
 
+# Only a rider on the falling water reaches the drum.
+func plate_targets(w) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if sheet_live():
+		out.append({"at": w.family_point_at(), "what": "ram"})
+	return out
+
+
 func step(w, delta: float) -> void:
 	var ctx = w.fleet.ctx
 	var player = ctx.player

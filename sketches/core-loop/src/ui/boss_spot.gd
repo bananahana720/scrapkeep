@@ -96,16 +96,26 @@ func _draw() -> void:
 		draw_arc(_at, _r, 0.0, TAU, 40, dark, RIM + 5.0, true)
 		draw_arc(_at, _r, -PI * 0.5, -PI * 0.5 + TAU * clampf(_guard, 0.0, 1.0), 40, cream, RIM, true)
 		return
-	draw_circle(_at, _r + 4.0, dark, true, -1.0, true)
-	var points := PackedVector2Array([_at])
-	var steps := maxi(2, ceili(_open * 40.0))
+	draw_here(self, _at, _r, _there, _open)
+
+
+# "Hit this now": the one shape for it, on a boss as on anything else a fight wants struck.
+# `left` is the share of its time still to run.
+static func draw_here(canvas: CanvasItem, at: Vector2, r: float, there: float, left := 1.0) -> void:
+	var cream := Color(Palette.LEDGER_CREAM, there)
+	canvas.draw_circle(at, r + 4.0, Color(UiTokens.STEEL_FILL, 0.85 * there), true, -1.0, true)
+	var points := PackedVector2Array([at])
+	var steps := maxi(2, ceili(left * 40.0))
 	for i in steps + 1:
-		points.append(_at + Vector2.from_angle(-PI * 0.5 - TAU * _open * i / steps) * _r)
-	draw_colored_polygon(points, cream)
+		points.append(at + Vector2.from_angle(-PI * 0.5 - TAU * left * i / steps) * r)
+	if left >= 0.999:
+		canvas.draw_circle(at, r, cream, true, -1.0, true)
+	else:
+		canvas.draw_colored_polygon(points, cream)
 	var bob := 0.0 if UiTokens.reduced_motion else 4.0 * sin(SimClock.display_msec() * 0.001 * TAU * BOB_HZ)
 	for i in 2:
-		var tip := _at - Vector2(0.0, _r + 12.0 + bob + i * _r * 0.55)
-		var half := _r * 0.7
+		var tip := at - Vector2(0.0, r + 12.0 + bob + i * r * 0.55)
+		var half := r * 0.7
 		var line := PackedVector2Array([tip + Vector2(-half, -half * 0.7), tip, tip + Vector2(half, -half * 0.7)])
-		draw_polyline(line, Color(UiDraw.OUTLINE, 0.8 * _there), 13.0, true)
-		draw_polyline(line, cream, 8.0, true)
+		canvas.draw_polyline(line, Color(UiDraw.OUTLINE, 0.8 * there), 13.0, true)
+		canvas.draw_polyline(line, cream, 8.0, true)
