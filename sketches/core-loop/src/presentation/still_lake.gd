@@ -10,11 +10,10 @@ const WATER := preload("res://src/presentation/still_lake_water.gdshader")
 const LAMP := preload("res://src/presentation/still_lake_lamp.gdshader")
 const UNDER := preload("res://src/presentation/still_lake_under.gdshader")
 
-## Who takes a blow of the double beat: get_tree().call_group(BEAT, "blow", which).
-const BEAT := &"beat_blows"
 const MIRROR_BIT := 1 << 19
 const MIRROR_SHARE := 0.5
 const NEAR_M := 90.0
+const MAP_PER_M := 2.0
 const BALL_R := 1.0
 const WAY_ROOM := 48
 const RING_ROOM := 12
@@ -24,8 +23,8 @@ const STRIDE_M := 1.3
 # Metres a second, metres between crests, seconds to die away, seconds the water shivers behind the front.
 const RING_STEP := Vector4(2.4, 0.75, 1.1, 0.0)
 const RING_LANDING := Vector4(6.5, 1.7, 1.3, 0.35)
-const RING_FIRST := Vector4(58.0, 4.2, 2.6, 0.55)
-const RING_SECOND := Vector4(46.0, 7.5, 3.0, 0.95)
+const RING_FIRST := Vector4(46.0, 7.5, 3.0, 0.7)
+const RING_SECOND := Vector4(58.0, 3.6, 2.4, 0.95)
 
 var _row: Dictionary
 var _height: Callable
@@ -57,22 +56,23 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 	_box = row["box"]
 	process_priority = 1000
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_to_group(BEAT)
 	_open_mirror()
 	_lay_water()
 	_hang_lamps()
 
 
-func bind_player(player) -> void:
+func bind(player, beat) -> void:
 	_player = player
+	if beat != null and not beat.struck.is_connected(blow):
+		beat.struck.connect(blow)
 
 
-## One blow of the double beat: 1 is high and quick, 2 low and heavy. Whoever keeps the beat's clock calls this.
+## One blow of the double beat, on its tick: 1 is long and low, 2 short and higher.
 func blow(which: int, _beat := {}) -> void:
 	if not _near():
 		return
 	var at := Vector2(_player.shown_position().x, _player.shown_position().z).clamp(_box.position, _box.end)
-	_ring(at, 0.34 if which == 2 else 0.16, RING_SECOND if which == 2 else RING_FIRST)
+	_ring(at, 0.26 if which == 2 else 0.32, RING_SECOND if which == 2 else RING_FIRST)
 
 
 func _near() -> bool:
@@ -285,6 +285,24 @@ func _hang_lamps() -> void:
 		many.set_instance_transform(i, hooks[i])
 		many.set_instance_custom_data(i, notes[i])
 	_lamps(many, "Lamps", LAMP, 1 | MIRROR_BIT)
+	_map_lamps(hooks, notes)
+
+
+# One soft warm spot for each burning lamp, seen from straight below.
+func _map_lamps(hooks: Array[Transform3D], notes: Array[Color]) -> void:
+	var map := Image.create_empty(int(_box.size.x * MAP_PER_M), int(_box.size.y * MAP_PER_M), false, Image.FORMAT_RGBAH)
+	for i in hooks.size():
+		var at := (Vector2(hooks[i].origin.x, hooks[i].origin.z) - _box.position) * MAP_PER_M
+		for y in range(int(at.y) - 2, int(at.y) + 4):
+			for x in range(int(at.x) - 2, int(at.x) + 4):
+				if x < 0 or y < 0 or x >= map.get_width() or y >= map.get_height():
+					continue
+				var near := exp(-Vector2(x + 0.5, y + 0.5).distance_squared_to(at) * 0.9) * notes[i].g
+				map.set_pixel(x, y, map.get_pixel(x, y) + Color(1.0, 0.45, 0.15) * near * 1.6)
+	map.generate_mipmaps()
+	var water: ShaderMaterial = _sheet.material_override
+	water.set_shader_parameter("lamp_map", ImageTexture.create_from_image(map))
+	water.set_shader_parameter("lamp_place", Vector4(_box.position.x, _box.position.y, 1.0 / _box.size.x, 1.0 / _box.size.y))
 
 
 func _lamps(many: MultiMesh, label: String, shader: Shader, seen_by: int) -> MultiMeshInstance3D:
@@ -353,7 +371,7 @@ static func _lathe(st: SurfaceTool, profile: Array, paint: Color) -> void:
 		for k in SIDES:
 			for corner: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
 				var p: Vector2 = profile[i - 1 + corner[0]]
-				var turn := TAU * (k + corner[1]) / SIDES
+				var turn: float = TAU * (k + corner[1]) / SIDES
 				st.set_color(paint)
 				st.set_normal(Vector3(cos(turn) * lean.x, lean.y, sin(turn) * lean.x))
 				st.add_vertex(Vector3(cos(turn) * p.x, p.y, sin(turn) * p.x))

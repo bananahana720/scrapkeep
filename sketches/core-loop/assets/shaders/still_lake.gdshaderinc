@@ -19,9 +19,9 @@ const float WAKE_SECONDS = 4.0;
 vec2 lake_chop(vec2 at, float pixel) {
 	vec2 slope = vec2(0.0);
 	float turn = 0.4;
-	float size = 2.1;
+	float size = 2.9;
 	vec2 bent = at;
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 5; i++) {
 		vec2 along = vec2(cos(turn), sin(turn));
 		float k = 6.2832 / size;
 		float wave = dot(bent, along) * k + clock * sqrt(9.8 * k) * (mod(float(i), 2.0) < 0.5 ? 1.0 : -1.0);
@@ -30,7 +30,7 @@ vec2 lake_chop(vec2 at, float pixel) {
 		turn += 2.4;
 		size *= 0.67;
 	}
-	return slope * 0.42;
+	return slope * 0.17;
 }
 
 // A short train of waves whose middle lies `off` metres away.
@@ -39,10 +39,9 @@ float lake_train(float off, float width, float crest, float pixel) {
 	return exp(-off * off / (width * width)) * cos(k * off) * exp(-0.5 * k * k * pixel * pixel * 0.35);
 }
 
-// Slope of the surface at a place, and in z how much of it is torn into white water.
-vec3 lake_stir(vec2 at, float pixel) {
+// Slope of the surface at a place.
+vec2 lake_stir(vec2 at, float pixel) {
 	vec2 slope = vec2(0.0);
-	float torn = 0.0;
 	float rough = 0.0;
 
 	// The nearest point of the way the ball came.
@@ -78,7 +77,6 @@ vec3 lake_stir(vec2 at, float pixel) {
 		slope += away * lake_train(side - front * 0.62, 0.5 + 0.35 * age, 0.9 + 0.3 * age, pixel) * 0.24 * fast * left;
 		float inside = 1.0 - smoothstep(front * 0.8, front + 0.6, side);
 		rough += inside * fast * left * mix(0.55, 0.2, clamp(side / front, 0.0, 1.0));
-		torn = (1.0 - smoothstep(0.25, 0.85 + 0.5 * age, side)) * fast * (1.0 - smoothstep(0.15, 1.3, age));
 	}
 
 	for (int i = 0; i < ring_count; i++) {
@@ -97,7 +95,7 @@ vec3 lake_stir(vec2 at, float pixel) {
 	if (rough > 0.004) {
 		slope += lake_chop(at, pixel) * min(rough, 0.6);
 	}
-	return vec3(slope, torn);
+	return slope;
 }
 
 // How far a lamp has swung off its string, in radians round x and z. A ring that passes below sets it going.

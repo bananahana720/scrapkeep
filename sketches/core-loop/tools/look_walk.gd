@@ -43,7 +43,7 @@ func _initialize() -> void:
 			"--travel": travel = value.to_int()
 			"--hud": hud = true
 			"--stay": stay = value.to_float()
-			"--then": later = arg.trim_prefix("--then=").split(";", false)
+			"--after": later = arg.trim_prefix("--after=").split(";", false)
 			"--size": size = Vector2i(value.get_slice("x", 0).to_int(), value.get_slice("x", 1).to_int())
 			"--at":
 				for spot in value.split(";"):
@@ -440,11 +440,10 @@ func _console(line: String) -> String:
 	var word := line.get_slice(" ", 0)
 	var rest := line.get_slice(" ", 1)
 	match word:
-		"blow":
-			call_group(&"beat_blows", &"blow", int(rest))
+		"beat":
+			game.ctx.deep_beat.fall("look", game.player.shown_position())
 		"mirror":
-			for lake in get_nodes_in_group(&"beat_blows"):
-				lake.mirror_by(rest)
+			root.find_child("StillLake", true, false).mirror_by(rest)
 	return line
 
 

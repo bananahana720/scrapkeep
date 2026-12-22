@@ -134,7 +134,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 			fx.bind_context(ctx, stage)
 			var lake := root.get_node_or_null("DigScenery/StillLake") as StillLake
 			if lake != null:
-				lake.bind_player(ctx.player)
+				lake.bind(ctx.player, ctx.deep_beat)
 		return
 
 

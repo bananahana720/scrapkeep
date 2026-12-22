@@ -4,7 +4,7 @@ render_mode cull_disabled, ambient_light_disabled;
 // A lamp on a string: it turns about the hook it hangs by. COLOR.a 1 is the glass, the rest is cage and hook.
 #include "res://assets/shaders/still_lake.gdshaderinc"
 
-uniform float burn = 7.0;
+uniform float burn = 3.4;
 varying float lit;
 varying vec3 flame;
 
@@ -17,7 +17,7 @@ void vertex() {
 	VERTEX.xz += push.xz * tall;
 	VERTEX.y += (1.0 - cos(length(lean))) * tall;
 	lit = COLOR.a * INSTANCE_CUSTOM.y;
-	flame = mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.68, 0.36), INSTANCE_CUSTOM.z);
+	flame = mix(vec3(1.0, 0.30, 0.06), vec3(1.0, 0.55, 0.22), INSTANCE_CUSTOM.z);
 }
 
 void fragment() {

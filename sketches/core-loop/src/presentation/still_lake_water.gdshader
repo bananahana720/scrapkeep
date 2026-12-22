@@ -9,6 +9,11 @@ uniform sampler2D mirror : repeat_disable, filter_linear;
 uniform sampler2D bed : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float mirror_gain = 5.0;
 uniform float shallow_m = 0.10;
+// The light of all lamps seen from below, one soft spot each, for sight lines that a wave throws out of the picture.
+uniform sampler2D lamp_map : repeat_disable, filter_linear_mipmap;
+// The place of that map: its corner and one over its size. And how high the lamps hang.
+uniform vec4 lamp_place;
+uniform float lamp_high = 8.6;
 
 varying vec3 place;
 
@@ -19,13 +24,14 @@ void vertex() {
 vec3 mirrored(vec3 from, vec3 ray, float reach, mat4 projection) {
 	vec4 clip = projection * vec4(from + ray * reach, 1.0);
 	vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
-	return textureLod(mirror, vec2(1.0 - uv.x, uv.y), 0.0).rgb;
+	vec2 rim = smoothstep(vec2(0.0), vec2(0.01), min(uv, 1.0 - uv));
+	return textureLod(mirror, vec2(1.0 - uv.x, uv.y), 0.0).rgb * rim.x * rim.y;
 }
 
 void fragment() {
 	vec2 at = place.xz;
 	float pixel = max(length(dFdx(at)), length(dFdy(at)));
-	vec3 stir = lake_stir(at, min(pixel, 1.2));
+	vec2 stir = lake_stir(at, min(pixel, 1.2));
 	vec3 up = mat3(VIEW_MATRIX) * normalize(vec3(-stir.x, 1.0, -stir.y));
 	vec3 flat_up = VIEW_MATRIX[1].xyz;
 	float facing = clamp(dot(VIEW, up), 0.0, 1.0);
@@ -37,16 +43,24 @@ void fragment() {
 	ray = ray - 2.0 * dot(ray, flat_up) * flat_up;
 	float climb = max(-dot(ray, flat_up), 0.03);
 	float reach = min(8.5 / climb, 160.0);
-	float smear = min(length(stir.xy), 0.5) * smoothstep(0.02, 0.4, pixel) * 0.35;
+	float smear = min(length(stir), 0.5) * smoothstep(0.02, 0.4, pixel) * 0.35;
 	vec3 seen = vec3(0.0);
 	for (int i = 0; i < 5; i++) {
 		seen += mirrored(VERTEX, normalize(ray + flat_up * smear * (float(i) - 2.0) * 0.5), reach, PROJECTION_MATRIX);
 	}
 	seen *= 0.2 * mirror_gain;
+	float moved = smoothstep(0.01, 0.10, length(stir));
+	if (moved > 0.0) {
+		vec3 sky = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, up), 0.0)).xyz;
+		vec2 over = at + sky.xz / max(sky.y, 0.06) * lamp_high;
+		vec2 uv = (over - lamp_place.xy) * lamp_place.zw;
+		vec2 edge = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+		seen += textureLod(lamp_map, uv, 0.6).rgb * moved * edge.x * edge.y;
+	}
 
 	vec4 under = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(bed, SCREEN_UV, 0.0).r, 1.0);
 	float deep = (VERTEX.z - under.z / under.w) / max(-normalize(VERTEX).z, 0.05) * dot(VIEW, flat_up);
-	vec3 dark = vec3(0.0035, 0.0040, 0.0042);
-	ALBEDO = dark + seen * shine + vec3(0.16, 0.15, 0.13) * stir.z * 0.5;
+	vec3 dark = vec3(0.0011, 0.0011, 0.0010);
+	ALBEDO = dark + seen * shine;
 	ALPHA = smoothstep(0.0, shallow_m * 0.8, deep);
 }
