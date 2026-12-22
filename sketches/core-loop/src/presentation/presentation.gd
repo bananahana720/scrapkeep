@@ -96,6 +96,7 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
+	EnemyCampBodies.set_rock_applier(CampSurfaces.dress_rock)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:

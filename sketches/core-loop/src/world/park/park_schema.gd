@@ -160,6 +160,12 @@ const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "headin
 # A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
 # not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
 const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
+
+const FALL_KINDS := ["ore_cart", "rail_cart", "drop_deck", "ore_bin", "shored_brow", "log_rick"]
+const FALL_FIELDS := {"id": "s", "kind": FALL_KINDS, "at": "v2", "yaw_deg": "n"}
+# Fields a falling load may add: the nest it lands on, the point it lands at, what it opens,
+# how many of its holds must go, a deck's tilt and hinge height, how far logs roll.
+const FALL_OPTIONS := {"falls_on": "s", "lands": "v2", "opens": "s", "needs": "n", "tilt_deg": "n", "y": "n", "roll_m": "n", "leaves_s": "n", "via": "v2"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -214,6 +220,7 @@ static func map_stage(stages = ParkDefs) -> Dictionary:
 	for row in stages.DEFS:
 		out[String(row["map"])] = int(row["stage"])
 	out["park_test"] = 1
+	out["park_pit_falls"] = 3
 	return out
 
 
@@ -300,8 +307,12 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 			_smash_row(out, id, groups[id], rows, homes, rescues)
 	if park.has("air"):
 		_fields(out, "air", park["air"], AIR_FIELDS)
+	if park.has("fall_rows"):
+		_fall_rows(out, park, homes)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
+	if park.has("toe_struts"):
+		_fields(out, "park", park, {"toe_struts": "b"})
 	if park.has("outer_places"):
 		_fields(out, "park", park, {"outer_places": "n"})
 	if park.has("rib_detour_m"):
@@ -907,6 +918,23 @@ static func _rows(out: Array, park: Dictionary, table: String, spec: Dictionary)
 		if _fields(out, name, row, spec):
 			by_id[name] = row
 	return by_id
+
+
+static func _fall_rows(out: Array, park: Dictionary, homes: Dictionary) -> void:
+	var loads := _rows(out, park, "fall_rows", FALL_FIELDS)
+	for id in loads:
+		var row: Dictionary = loads[id]
+		for key in row:
+			if FALL_FIELDS.has(key):
+				continue
+			if not FALL_OPTIONS.has(key):
+				_add(out, id, "unknown", "no falling load field " + key)
+			elif not _typed(row[key], FALL_OPTIONS[key]):
+				_add(out, id, "type", "%s %s is not %s" % [key, str(row[key]), FALL_OPTIONS[key]])
+		if row.get("kind") == "rail_cart" and not row.has("roll_m"):
+			_add(out, id, "type", "a rail_cart needs roll_m")
+		if row.has("falls_on") and not homes.has(row["falls_on"]):
+			_add(out, id, "reference", "falls_on %s is no home row" % row["falls_on"])
 
 
 static func _fields(out: Array, id: String, value, spec: Dictionary) -> bool:

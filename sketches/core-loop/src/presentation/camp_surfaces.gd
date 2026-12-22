@@ -3,6 +3,7 @@ extends RefCounted
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
 const Palette := preload("res://src/core/palette.gd")
+const WorldSurface := preload("res://src/presentation/world_surface.gd")
 # Loaded on first use, so the title and World 1 never pull in the second world's scenery.
 const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
 
@@ -234,6 +235,18 @@ static func apply_to_node(visual_root: Node3D, world_num: int, unique_materials 
 				copy.vertex_color_use_as_albedo = true
 				copy.set_meta("camp_base_color", copy.albedo_color)
 				mi.set_surface_override_material(s, copy)
+
+
+# The surface pass only knows world one's rock; a park's scanned rock goes on by slot name.
+static func dress_rock(visual_root: Node3D, slot: String) -> void:
+	var named := StandardMaterial3D.new()
+	named.resource_name = slot
+	for node in visual_root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(s).resource_name == "rock":
+				mi.set_surface_override_material(s, named)
+	WorldSurface.dress(visual_root)
 
 
 static func darken_node(visual_root: Node3D, hp_ratio: float) -> void:

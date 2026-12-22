@@ -291,7 +291,10 @@ func _park_rim_row(batches: Dictionary, sites: ParkSites, rng: RandomNumberGener
 		if foot.y > 2.5:
 			continue
 		var turn := yaw + (rng.randf_range(0.0, TAU) if any_yaw else rng.randf_range(-0.25, 0.25))
-		_put(batches, path, Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * s), Vector3(at.x, foot.x - bury * s, at.y)))
+		# A bare strut reads as wreckage with nothing that broke, so a park can leave them out.
+		# The roll is spent either way, so nothing else in the dressing moves.
+		if not path.get_file().begins_with("strut_") or sites.map.park.get("toe_struts", true):
+			_put(batches, path, Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * s), Vector3(at.x, foot.x - bury * s, at.y)))
 		_toes += 1
 
 
@@ -314,12 +317,25 @@ func _park_carts(batches: Dictionary, sites: ParkSites, rng: RandomNumberGenerat
 			var yaw := ParkSites.yaw_toward(seat["inward"]) + PI * 0.5 + rng.randf_range(-0.2, 0.2)
 			var body := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), Vector3(at.x, foot.x, at.y))
 			var body_path := cart_dir + "ore_cart_body.glb"
+			var wheels := _sockets(body_path, "socket_wheel_")
+			if not _wheels_on_ground(sites, body, wheels):
+				continue
 			if not _put(batches, body_path, body):
 				return
-			for socket: Transform3D in _sockets(body_path, "socket_wheel_"):
+			for socket: Transform3D in wheels:
 				_put(batches, cart_dir + "ore_cart_wheel.glb", body * socket)
 			_cart_bodies.append(body)
 			carts += 1
+
+
+const WHEEL_GAP_M := 0.25
+
+
+# A wagon only stands where no wheel is buried in the ground or hangs over it.
+static func _wheels_on_ground(sites: ParkSites, body: Transform3D, wheels: Array) -> bool:
+	return wheels.all(func(socket: Transform3D) -> bool:
+		var under := body * Vector3(socket.origin.x, 0.0, socket.origin.z)
+		return absf(sites.height(Vector2(under.x, under.z)) - under.y) <= WHEEL_GAP_M)
 
 
 const LAMP_WALL_M := 3.0
@@ -1099,7 +1115,7 @@ func _build_pit_swing_frames(scenery: Node3D, sites: ParkSites) -> void:
 	var frames := [
 		{"name": "swing_rim_to_chute", "at": Vector2(139.5, -181.5), "yaw_deg": 39.0, "height_m": 19.0, "span_half": 11.5},
 		{"name": "swing_ore_chutes", "at": Vector2(191.5, -70.5), "yaw_deg": 24.5, "height_m": 19.0, "span_half": 11.5},
-		{"name": "swing_floor_approach", "at": Vector2(107.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
+		{"name": "swing_floor_approach", "at": Vector2(98.0, 108.1), "yaw_deg": 153.5, "height_m": 19.0, "span_half": 11.5},
 	]
 	var stage_root := scenery.get_parent() as Node3D
 	var col_holder := stage_root.get_node_or_null("PitSwingFrames") as Node3D if stage_root != null else null
