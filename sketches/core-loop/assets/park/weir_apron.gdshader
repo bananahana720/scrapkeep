@@ -43,9 +43,14 @@ void fragment() {
 	// A thin dusting lies ahead of the drift, and in the hollows of the pour.
 	float dust = (1.0 - smoothstep(0.0, 6.0, edge - reach)) * 0.45 * smoothstep(0.25, 0.75, world_patch(world.xz / 2.2) * 0.6 + fine * 0.4);
 	Surface soil = world_ground(world, vec3(0.0, 1.0, 0.0), vec4(0.0), 0.0);
-	ALBEDO = mix(s.albedo, soil.albedo, max(sand, dust));
+	// The soil has its track already; bare concrete takes only a wet ball's stripe.
+	vec3 bare = s.albedo;
+	float sheen = s.roughness;
+	vec3 unused = vec3(0.0);
+	trail_mark(bare, unused, sheen, world.xz, n.y, s.pixel);
+	ALBEDO = mix(bare, soil.albedo, max(sand, dust));
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(s.normal, soil.normal, sand)), 0.0)).xyz);
-	ROUGHNESS = mix(s.roughness, soil.roughness, max(sand, dust));
+	ROUGHNESS = mix(sheen, soil.roughness, max(sand, dust));
 	AO = mix(s.occlusion, soil.occlusion, sand);
 	SPECULAR = 0.3;
 }

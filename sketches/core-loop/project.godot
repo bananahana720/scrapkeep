@@ -61,6 +61,14 @@ horde_sight_ball={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+ground_trail={
+"type": "sampler2DArray",
+"value": ""
+}
+ground_trail_now={
+"type": "float",
+"value": -1.0
+}
 world_ah={
 "type": "sampler2DArray",
 "value": ""

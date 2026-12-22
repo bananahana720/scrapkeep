@@ -33,6 +33,7 @@ const RollContact := preload("res://src/presentation/roll_contact.gd")
 const RollGlass := preload("res://src/presentation/roll_glass.gd")
 const RollResponse := preload("res://src/presentation/roll_response.gd")
 const RollTrack := preload("res://src/presentation/roll_track.gd")
+const GroundTrail := preload("res://src/presentation/ground_trail.gd")
 const RollTrail := preload("res://src/presentation/roll_trail.gd")
 
 
@@ -113,6 +114,7 @@ var _fx_next := {}
 var _roll: RollContact
 var _motion := RollResponse.new()
 var _track: RollTrack
+var _ground_trail: GroundTrail
 var _glass: RollGlass
 var _pips: Array = []
 var _pip_mat: Material
@@ -681,6 +683,8 @@ func clear() -> void:
 		_roll.clear()
 	if _track != null:
 		_track.clear()
+	if _ground_trail != null:
+		_ground_trail.clear()
 	if _glass != null:
 		_glass.show_speed(0.0, false)
 	_reset_trail()
@@ -1380,6 +1384,8 @@ func _process(delta: float) -> void:
 		spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
 	if _track != null:
 		_track.step(delta, _motion)
+	if _ground_trail != null:
+		_ground_trail.step(delta, _motion)
 	if _glass != null:
 		_glass.show_speed(_motion.speed(player.state), camera != null and camera.get("reduced_motion") == true, _motion, player.get("class_def"))
 	_launch_boost = maxf(0.0, _launch_boost - delta)
@@ -1818,6 +1824,8 @@ func _build_fx(staged := false) -> void:
 	if terrain != null and terrain.has_method("material_at"):
 		_track = RollTrack.new()
 		root.add_child(_track)
+		_ground_trail = GroundTrail.new()
+		root.add_child(_ground_trail)
 
 
 func contact_accent(at: Vector3, power: float, finish: Dictionary) -> void:

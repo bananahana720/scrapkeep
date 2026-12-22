@@ -117,18 +117,6 @@ WorldScan world_stone(float layer, vec3 p, vec3 dx, vec3 dy, vec3 w, float metre
 	return s;
 }
 
-Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
-	vec2 marks = water_marks(p);
-	float wet = max(moisture, marks.x);
-	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * 1.3 + vec3(0.18, 0.16, 0.135), 0.67 * marks.y);
-	vec3 slope = s.slope - n * dot(n, s.slope);
-	float fine = 1.0 - smoothstep(0.025, 0.24, pixel);
-	vec3 normal = normalize(n + slope * mix(0.22, 0.84, fine));
-	float roughness = mix(max(s.roughness, 0.82), s.roughness, fine);
-	float cavity = 1.0 - 0.28 * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
-	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(roughness, 0.32, wet), cavity);
-}
-
 // Each texel is centred on a two-metre ground sample. Distances saturate
 // at 24 m in the graph bake. The third channel stores rise over run.
 vec4 world_deposit_at(vec3 p) {
@@ -151,6 +139,21 @@ vec4 world_deposit_masks(vec3 p, vec4 field, float wear) {
 	float gravel = max(shoulder * 0.61, max(rubble * 0.56, stream * (0.36 + 0.19 * fan))) * (1.0 + 0.51 * grit);
 	float slab = smoothstep(0.12, 0.36, field.b + 0.16 * drift + 0.08 * grit) * (1.0 - stream);
 	return vec4(max(wear, lane), gravel, slab * (1.0 - rubble), mud);
+}
+
+#include "res://assets/shaders/ground_trail.gdshaderinc"
+
+Surface world_finish(WorldScan s, vec3 p, vec3 n, float pixel, float moisture) {
+	trail_mark(s.ah.rgb, s.slope, s.roughness, p.xz, n.y, pixel);
+	vec2 marks = water_marks(p);
+	float wet = max(moisture, marks.x);
+	s.ah.rgb = mix(s.ah.rgb, s.ah.rgb * 1.3 + vec3(0.18, 0.16, 0.135), 0.67 * marks.y);
+	vec3 slope = s.slope - n * dot(n, s.slope);
+	float fine = 1.0 - smoothstep(0.025, 0.24, pixel);
+	vec3 normal = normalize(n + slope * mix(0.22, 0.84, fine));
+	float roughness = mix(max(s.roughness, 0.82), s.roughness, fine);
+	float cavity = 1.0 - 0.28 * (1.0 - smoothstep(0.05, 0.45, s.ah.a));
+	return Surface(s.ah.rgb * (1.0 - 0.52 * wet), normal, mix(roughness, 0.32, wet), cavity);
 }
 
 WorldScan world_floor_cut(float layer, vec2 cell, vec2 p, vec2 dx, vec2 dy, float size) {

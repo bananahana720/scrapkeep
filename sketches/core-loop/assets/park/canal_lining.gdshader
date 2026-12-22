@@ -282,6 +282,10 @@ void fragment() {
 		occlusion = 1.0;
 	}
 
+	// The stripe a wet ball leaves, and on dry concrete nothing.
+	vec3 unused = vec3(0.0);
+	trail_mark(albedo, unused, roughness, world.xz, n.y, pixel);
+
 	ALBEDO = albedo;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(normal), 0.0)).xyz);
 	ROUGHNESS = roughness;

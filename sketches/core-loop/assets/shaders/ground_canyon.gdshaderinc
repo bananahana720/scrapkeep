@@ -22,6 +22,27 @@ void canyon_stones(inout WorldScan s, vec2 p, float cell, float density, float p
 	s.roughness = mix(s.roughness, 0.84, st.cover);
 }
 
+// Metres, about, to the nearest crack between blocks: cells 2.4 by 1.35 m.
+float canyon_joints(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 inside = p - cell;
+	float first = 8.0;
+	float second = 8.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 offset = vec2(float(x), float(y));
+			float away = length(offset + 0.15 + 0.7 * ground_hash(cell + offset).xy - inside);
+			if (away < first) {
+				second = first;
+				first = away;
+			} else {
+				second = min(second, away);
+			}
+		}
+	}
+	return (second - first) * 0.85;
+}
+
 // masks as world_ground has them: road, gravel, slab, mud. field: road, rock foot, grade, water.
 void canyon_floor(inout WorldScan s, vec3 p, vec4 field, vec4 masks, vec2 dx, vec2 dy) {
 	float lx = length(dx);
@@ -140,10 +161,11 @@ void canyon_floor(inout WorldScan s, vec3 p, vec4 field, vec4 masks, vec2 dx, ve
 		s.ah.rgb *= 1.0 - 0.36 * rim * (1.0 - smoothstep(0.15, 0.8, pixel));
 		float within = smoothstep(0.36, 0.56, chip) * (1.0 - smoothstep(0.05, 0.28, pixel));
 		if (within > 0.0) {
-			vec3 a = ground_noise(LIE * q / 2.3 + 5.0);
-			vec3 b = ground_noise(q.yx / 1.45 + 41.0);
-			float joint = min(abs(a.x - 0.5) / max(length(a.yz) / 2.3, 0.02), abs(b.x - 0.5) / max(length(b.yz) / 1.45, 0.05));
-			s.ah.rgb *= 1.0 - 0.42 * within * (1.0 - smoothstep(0.012, 0.03 + pixel, joint));
+			// Sandstone parts along straight joints into blocks; a stretch here and there has healed.
+			vec2 kink = vec2(world_patch(q * 1.9), world_patch(q * 1.9 + 17.0)) - 0.5;
+			float joint = canyon_joints((LIE * q + 0.22 * kink) / vec2(2.4, 1.35));
+			float open_joint = smoothstep(0.3, 0.55, world_patch(q / 2.1 + 23.0));
+			s.ah.rgb *= 1.0 - 0.38 * within * open_joint * (1.0 - smoothstep(0.015, 0.035 + pixel, joint));
 		}
 	}
 
