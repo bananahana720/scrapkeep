@@ -175,6 +175,7 @@ func _greeting() -> void:
 			game.player.state.grounded = true
 			await process_frame
 			waited += root.get_process_delta_time()
+		_check(not game.hud.first_steps.drive_leads(), "the greeting waits for the first driving lesson")
 		var up: bool = bubble.greeting()
 		ws.armed = true
 		var hold: float = MossBubble.HOLD_BASE + MossBubble.HOLD_PER_WORD * String(bubble.text).split(" ", false).size()
@@ -185,6 +186,8 @@ func _greeting() -> void:
 			await process_frame
 			offered = offered or game.build.economy.preview == "Salvage"
 			read_for += root.get_process_delta_time()
+		# The panel comes up on the frame after the card is free.
+		await process_frame
 		if speed > 0.0:
 			_check(up and offered and read_for > hold - 0.5, "a forge rushed past leaves the greeting up: up %s, forge in reach %s, read %.2f of %.2f s, paused %s" % [up, offered, read_for, hold, paused])
 		else:
