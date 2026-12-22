@@ -21,7 +21,11 @@ const MATERIAL_SURFACES := {
 	2: {
 		"steel": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true},
 		"timber": {"source": "w2", "kind": "timber_strut", "keep_vcol": true},
+		"timber_post": {"source": "w2", "kind": "timber_post", "keep_vcol": true},
+		"timber_beam": {"source": "w2", "kind": "timber_beam", "keep_vcol": true},
 		"rock": {"source": "w2", "kind": "basalt_stone", "keep_vcol": true},
+		"basalt_columns": {"source": "w2", "kind": "basalt_columns", "keep_vcol": true},
+		"basalt_hex": {"source": "w2", "kind": "basalt_hex", "keep_vcol": true},
 		"scorch": {"source": "w2", "kind": "quarry_iron", "keep_vcol": true, "scorch": true},
 		"lamp": {"source": "lamp"},
 	},
