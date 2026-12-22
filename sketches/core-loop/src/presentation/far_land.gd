@@ -5,6 +5,7 @@ extends Node3D
 # Every ring is cut into slices and only those in view are drawn. One bundle a park (tools/far_bundle.py)
 # loads and unpacks on a worker thread with the park. No collision, no shadows.
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const RockBeds := preload("res://src/core/rock_beds.gd")
 
 const NAME := "FarLand"
@@ -52,7 +53,8 @@ func start(map: String, environment: Environment) -> void:
 	_row = ROWS[map]
 	_environment = environment
 	var path := DIR + map + ".tres"
-	if ResourceLoader.load_threaded_request(path) == OK:
+	if ResourceLoader.exists(path):
+		BackgroundLoads.request(path)
 		_bundle = path
 
 
@@ -65,7 +67,7 @@ func _process(_delta: float) -> void:
 		if _bundle.is_empty():
 			return
 		if _unpacking < 0:
-			if ResourceLoader.load_threaded_get_status(_bundle) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if BackgroundLoads.status(_bundle) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				return
 			_take()
 			_unpacking = WorkerThreadPool.add_task(_unpack.bind(_files, _maps), false, "far land maps")
@@ -75,8 +77,9 @@ func _process(_delta: float) -> void:
 	follow_light()
 
 
+# Taken here: the unpacking runs on a worker, and loads belong to the main thread.
 func _take() -> void:
-	var bundle := ResourceLoader.load_threaded_get(_bundle)
+	var bundle := BackgroundLoads.take(_bundle)
 	_files = bundle.get_meta("files") if bundle != null else {}
 
 
@@ -275,7 +278,7 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(_unpacking)
 		_unpacking = -1
 	elif not _bundle.is_empty():
-		ResourceLoader.load_threaded_get(_bundle)
+		BackgroundLoads.drop(_bundle)
 	_bundle = ""
 
 

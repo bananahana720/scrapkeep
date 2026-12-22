@@ -1,6 +1,7 @@
 extends "res://src/combat/enemy.gd"
 
 const MOUNT_SPEED_MAX: float = preload("res://src/movement/contact.gd").SOFT_CAP_SPEED
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
@@ -628,7 +629,7 @@ static func _request_drivers() -> void:
 	for fam in Roster.WARDEN_FAMILIES:
 		var path := _driver_path(fam)
 		if ResourceLoader.exists(path) and not ResourceLoader.has_cached(path):
-			ResourceLoader.load_threaded_request(path)
+			BackgroundLoads.request(path)
 
 
 func _kind_driver():

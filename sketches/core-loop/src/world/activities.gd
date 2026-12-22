@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const PackMuster := preload("res://src/combat/pack_muster.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -427,7 +428,9 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
-	_settle_glbs()
+	for path: String in _loading_glbs:
+		BackgroundLoads.drop(path)
+	_loading_glbs.clear()
 	StageReaper.flush(self)
 	for id in _prep:
 		_settle(id)
@@ -588,23 +591,23 @@ func _prefetch_activity_glbs() -> void:
 		return
 	for path in [POCKET_KIT, WARD_MODEL, CrackedCache.MODEL, AmbushAltar.MODEL, "res://assets/models/world_one/bet_crate.glb", FindKit.ROOMS, FindKit.MODEL, "res://assets/models/world_one/enemy_plated_brute.glb"]:
 		if not _loading_glbs.has(path) and not ResourceLoader.has_cached(path) and ResourceLoader.exists(path):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_loading_glbs.append(path)
+			BackgroundLoads.request(path)
+			_loading_glbs.append(path)
 
 
 func _poll_glbs() -> void:
 	for path: String in _loading_glbs.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(path)
+			BackgroundLoads.take(path)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(path)
 
 
 func _settle_glbs() -> void:
 	for path: String in _loading_glbs:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			BackgroundLoads.take(path)
 	_loading_glbs.clear()
 
 

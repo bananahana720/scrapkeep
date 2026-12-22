@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -88,8 +89,8 @@ func setup(context) -> void:
 	else:
 		_dress_when_planned = true
 	if Terrain.worker_builds() and not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
-		if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
-			_kit_loading = true
+		BackgroundLoads.request(KIT_PATH)
+		_kit_loading = true
 
 func _stage_entered(_stage: int, _retry: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -161,8 +162,8 @@ func _queue_batches(planned: Dictionary) -> void:
 	_entry_skip_frame = Engine.get_process_frames() + 3
 	if planned.has("rock"):
 		if not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
-			if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
-				_kit_loading = true
+			BackgroundLoads.request(KIT_PATH)
+			_kit_loading = true
 		for kit_name in KIT_ORDER:
 			_batch_queue.append({"kind": "clutter", "name": kit_name})
 		_batch_queue.append({"kind": "rock"})
@@ -191,7 +192,7 @@ func _step_batch_queue() -> void:
 		return
 	_entry_skip_frame = -1
 	if _kit_loading:
-		var status := ResourceLoader.load_threaded_get_status(KIT_PATH)
+		var status := BackgroundLoads.status(KIT_PATH)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		_settle_kit_load()
@@ -237,8 +238,8 @@ func _settle_kit_load() -> void:
 	if not _kit_loading:
 		return
 	_kit_loading = false
-	if ResourceLoader.load_threaded_get_status(KIT_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		var packed := ResourceLoader.load_threaded_get(KIT_PATH) as PackedScene
+	if BackgroundLoads.status(KIT_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var packed := BackgroundLoads.take(KIT_PATH) as PackedScene
 		if packed != null and _kit.is_empty():
 			_extract_kit_meshes(packed)
 
@@ -752,7 +753,7 @@ func _process(delta: float) -> void:
 	last_process_frame = Engine.get_process_frames()
 
 func _work(delta: float) -> void:
-	if _kit_loading and ResourceLoader.load_threaded_get_status(KIT_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if _kit_loading and BackgroundLoads.status(KIT_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_settle_kit_load()
 		if not _active:
 			return
