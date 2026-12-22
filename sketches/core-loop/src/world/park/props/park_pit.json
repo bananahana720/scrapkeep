@@ -3069,16 +3069,6 @@
    "near": "pit"
   },
   {
-   "id": "ore_pile_cores",
-   "template": "core_pallet",
-   "at": [
-    70,
-    200
-   ],
-   "yaw_deg": 210,
-   "near": "ore_pile_mid"
-  },
-  {
    "id": "west_windrow_cores",
    "template": "core_pallet",
    "at": [
