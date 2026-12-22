@@ -16,6 +16,8 @@ const LANDFORM_SURFACE := {
 	"lava_tube": 4, "meteor_crater": 4,
 }
 
+# The share of a butte's radius its side takes up.
+const BUTTE_SIDE := 0.15
 const ELLIPSES := ["butte", "spire", "bowl", "crater", "sinkhole"]
 
 
@@ -78,7 +80,8 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			return 0.0
 		match f["stamp"]:
 			"butte":
-				return h * clampf((1.0 - r) / 0.15, 0.0, 1.0)
+				var up := clampf((1.0 - r) / BUTTE_SIDE, 0.0, 1.0)
+				return h * up if (f["catch"] as Dictionary).is_empty() else h + catch_rise(f["catch"], up, butte_side_m(f))
 			"spire":
 				return h * smoothstep(1.0, 0.4, r)
 			"bowl":
@@ -106,11 +109,7 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var rise := h * (0.5 - r_u)
 			return maxf(rise, -side_m) if f["banked"] else rise
 		"catch":
-			# A landing curve: `drop` metres below the edge at its foot, then up, flatter and flatter, onto the edge.
-			var t := 0.5 + u
-			var foot := (2.0 * t - 3.0) * t * t + 1.0
-			var climb := ((t - 2.0) * t + 1.0) * t * float(f["catch"]["foot_slope"]) + (t - 1.0) * t * t * float(f["catch"]["edge_slope"])
-			return h - float(f["catch"]["drop"]) * foot + length * climb
+			return h + catch_rise(f["catch"], 0.5 + u, length)
 		"talus_ramp":
 			var tr_u := _round_u(u, length, float(f.get("round_m", 0.0)))
 			var cur := h * (0.5 - tr_u)
@@ -149,6 +148,17 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			var k := mini(n, int(floor(s * 2.0 * n)) + 1)
 			return -h * float(k) / float(n)
 	return 0.0
+
+
+static func butte_side_m(f: Dictionary) -> float:
+	return minf(f["length"], f["width"]) * 0.5 * BUTTE_SIDE
+
+
+# A landing curve: `drop` metres below the edge at its foot (t 0), then up, flatter and flatter, onto the edge (t 1).
+static func catch_rise(row: Dictionary, t: float, length: float) -> float:
+	var foot := (2.0 * t - 3.0) * t * t + 1.0
+	var climb := ((t - 2.0) * t + 1.0) * t * float(row["foot_slope"]) + (t - 1.0) * t * t * float(row["edge_slope"])
+	return length * climb - float(row["drop"]) * foot
 
 
 static func _open_end(end_m: float, length: float, width: float) -> float:

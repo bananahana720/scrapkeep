@@ -2282,8 +2282,8 @@
       "id": "i042",
       "template": "tuft_cairn",
       "at": [
-        -115.0,
-        345.0
+        -92.0,
+        380.0
       ],
       "yaw_deg": 40.0,
       "near": "net_bowl"

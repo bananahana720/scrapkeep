@@ -111,11 +111,11 @@ func _glide_error(row: Dictionary, map, ground: Callable) -> String:
 	var start := float(ground.call(from.x, from.y))
 	if start < map.sky_below():
 		start = -INF
-		for line in map.contraptions:
-			if line["kind"] == "cable" and Vector2(line["to"].x, line["to"].z).distance_to(from) <= CABLE_END_M:
-				start = maxf(start, line["to"].y)
-		if start == -INF:
-			return "starts at %s over open sky, with no cable end there" % from
+	for line in map.contraptions:
+		if line["kind"] == "cable" and Vector2(line["to"].x, line["to"].z).distance_to(from) <= CABLE_END_M:
+			start = maxf(start, line["to"].y)
+	if start == -INF:
+		return "starts at %s over open sky, with no cable end there" % from
 	var end := float(ground.call(to.x, to.y))
 	if end < map.sky_below():
 		return "ends at %s over open sky" % to
