@@ -57,6 +57,9 @@ const PICKUP_LIFE := 12.0
 const SPILL_PILES := 6
 const SPILL_AHEAD := 9.0
 const SPILL_SIDE := 4.5
+# With no sweep to answer for this long he shakes a hanging load loose and sweeps with the free crane.
+const SHAKE_AFTER := 6.0
+const SHAKE_TELL := 1.0
 const CIRCLE_SPEED := 4.0
 const CIRCLE_RADIUS := 16.0
 
@@ -100,6 +103,20 @@ const SCOOTER_SLOW := 0.75
 const SCOOTER_SLOW_SECONDS := 1.5
 const SCOOTER_MIN_SPEED := 5.0
 const SCOOTER_RING := 52.0
+# A ball slower than RUSH_SLOW for RUSH_AFTER seconds is charged on the scooter.
+const RUSH_SLOW := 6.0
+const RUSH_AFTER := 4.0
+const RUSH_BRAKE := 30.0
+const RUSH_SPEED := 30.0
+const RUSH_RAM := 8.0
+const RUSH_BACK := 14.0
+const RUSH_SEEK := 24.0
+const RUSH_PAST := 6.0
+const RUSH_REACH := 3.4
+const RUSH_HALF_WIDTH := 2.5
+const RUSH_MIN_LANE := 14.0
+const RUSH_END_R := 56.0
+const RUSH_RETURN := 5.0
 
 const CREST_PART := "admirals_crest"
 const BREAK_SPILL := 80

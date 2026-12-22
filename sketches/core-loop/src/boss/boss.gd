@@ -41,6 +41,7 @@ static var _pickup_materials := {}
 static var _pickup_mesh: Mesh
 
 const Works := preload("res://src/boss/brindle_works.gd")
+const ScooterRush := preload("res://src/boss/scooter_rush.gd")
 var works: Works
 var ctx
 var state := IDLE
@@ -60,6 +61,7 @@ var catches := 0
 
 var _delta := 1.0 / 90.0
 var _next_attack := 0.0
+var _unasked := 0.0
 var _crane_turn := 0
 var _braked_until := 0.0
 var _wave: Requisition.FurnacePressure.Wave
@@ -79,6 +81,8 @@ var _charge := {}
 var _hook_token := 0
 var _slag := HotFloor.new()
 var _eject := {}
+var _rush := ScooterRush.new()
+var _rush_ghost := false
 var _ship_angle := 0.0
 var _crest: Node3D
 var _drones: Array = []
@@ -465,6 +469,7 @@ func _enter_phase(next: int) -> void:
 			_cranes = [{}, {}]
 			_next_attack = clock + Rules.INTRO_SECONDS
 			_crane_turn = 0
+			_unasked = 0.0
 			_combo_left = -1
 		2:
 			_next_attack = clock + 2.0
@@ -635,6 +640,7 @@ func _step_cranes(delta: float, ball: Vector3) -> void:
 	if reeling() and not _was_reeling and _reel_plant != "stop":
 		var base_period := ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1)
 		_next_attack = minf(_next_attack, clock + minf(base_period * Rules.REEL_PERIOD_MULT, Rules.REEL_MAX_GAP))
+	_step_patience(delta, ball)
 	if clock >= maxf(_next_attack, _braked_until) and not (reeling() and _reel_plant == "stop"):
 		var committed := _commit_crane(_crane_turn, ball)
 		if not committed:
@@ -653,6 +659,28 @@ func _step_cranes(delta: float, ball: Vector3) -> void:
 		_step_crane(i, delta, ball)
 		if not ctx.flow.in_play():
 			return
+
+
+# Two hanging loads keep both cranes busy. He never lets that stand as a truce.
+func _step_patience(delta: float, ball: Vector3) -> void:
+	var asking := clock < _braked_until
+	for c in _cranes:
+		asking = asking or (is_instance_valid(c.get("hazard")) and not c["hazard"].is_done())
+	if asking:
+		_unasked = 0.0
+		return
+	var before := _unasked
+	_unasked += delta
+	var tell := Rules.SHAKE_AFTER - Rules.SHAKE_TELL
+	if before < tell and _unasked >= tell:
+		works.rattle_load(ball)
+	if _unasked < Rules.SHAKE_AFTER:
+		return
+	var freed: int = works.shake_loose(ball)
+	if freed >= 0:
+		_unasked = 0.0
+		_crane_turn = freed
+		_next_attack = clock
 
 
 func _commit_crane(i: int, ball: Vector3) -> bool:
@@ -1465,6 +1493,10 @@ func _charge_hit(h, ball: Vector3) -> void:
 	ship.hull.add_collision_exception_with(ctx.player.body())
 	ship.follow_shoved_rider(ctx.player.body())
 	_ghost_until = clock + Rules.CHARGE_GRACE
+	_throw_aside(h, ball)
+
+
+func _throw_aside(h, ball: Vector3) -> void:
 	var away := Works.charge_exit(h, ball, ctx.player.planar_velocity())
 	var v: Vector3 = ctx.player.state.velocity
 	var up := maxf(0.0, Rules.CHARGE_SHOVE_UP - v.y)
@@ -1531,6 +1563,8 @@ func _begin_eject() -> void:
 	scooter.move_to(from)
 	_eject = {"t": 0.0, "from": from, "angle": land, "landed": false, "dir": 1.0, "slow_until": -1.0}
 	_eject["mark"] = works.landing_mark(arena, land)
+	_rush = ScooterRush.new()
+	_rush_ghost = false
 	_publish("boss_phase_changed", [CHASE_PHASE, CHASE_NAME])
 	_publish("boss_attack_telegraphed", ["eject", Rules.EJECT_FLIGHT])
 
@@ -1572,15 +1606,20 @@ func _step_scooter(delta: float) -> void:
 				FxLibrary.burst(arena, "slam_dust", to, 14)
 				FxLibrary.burst(arena, "brass_spark", to + Vector3.UP * 0.4, 10)
 		return
+	_step_rush_ghost()
 	# Matching his speed on the back tyre makes no ram, and still catches him.
 	if ctx.player.touches(scooter):
 		_catch_scooter("ram")
 		if state == DEFEATED:
 			return
-	var speed := scooter_speed()
-	works.settle_seat(scooter, phase_clock - Rules.EJECT_FLIGHT, speed * delta)
+	var speed := _seek_speed(scooter_speed(), delta)
+	works.settle_seat(scooter, phase_clock - Rules.EJECT_FLIGHT,
+		(_rush.speed() if _rush.away() else speed) * delta)
+	if _step_rush(delta):
+		return
+	_eject["radius"] = move_toward(float(_eject.get("radius", Rules.SCOOTER_RING)), Rules.SCOOTER_RING, Rules.RUSH_RETURN * delta)
 	_eject["angle"] += _eject["dir"] * speed / Rules.SCOOTER_RING * delta
-	var at: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
+	var at: Vector3 = arena.point_at(_eject["angle"], _eject["radius"], 0.7)
 	var ahead: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
@@ -1590,6 +1629,108 @@ func _step_scooter(delta: float) -> void:
 		_eject["puff_t"] = 0.0
 		var tail := at - ahead.normalized() * 1.6 + Vector3.UP * 0.5
 		FxLibrary.burst(arena, "steam_puff", tail, 4)
+
+
+# Metres a second along the ring. Bored by a slow ball, he rides to the nearest open line and stops there.
+func _seek_speed(ride: float, delta: float) -> float:
+	if _rush.away():
+		return 0.0
+	var ball: Vector3 = ctx.player.shown_position()
+	_rush.watch(delta, ctx.player.planar_velocity().length())
+	if clock < _eject.get("boost_until", -1.0):
+		return ride
+	var spot: float = _rush.spot(arena, _eject["angle"], ball, _open_run)
+	if is_nan(spot):
+		return ride
+	var left := angle_difference(_eject["angle"], spot) * Rules.SCOOTER_RING
+	if absf(left) > 0.3:
+		_eject["dir"] = signf(left)
+		return minf(ScooterRush.approach(left), absf(left) / delta)
+	var lane := ScooterRush.chord(arena, scooter.global_position, ball, _open_run)
+	if lane.is_empty():
+		_rush.look_again()
+		return ride
+	_commit_rush(scooter.global_position, lane)
+	return 0.0
+
+
+# True while he stands on his lane or runs down it. The ring ride has the rest of the time.
+func _step_rush(delta: float) -> bool:
+	var ball: Vector3 = ctx.player.shown_position()
+	var drift: Vector3 = ctx.player.planar_velocity()
+	var at: Vector3 = scooter.global_position
+	if not _rush.away():
+		return false
+	if _rush.meets(ball):
+		if ScooterRush.rammed_by(drift, ball, at):
+			_rush.answer()
+			_catch_scooter("ram")
+			if state == DEFEATED:
+				return true
+		elif _marked_hit("brindle_charge"):
+			_rush.answer()
+			if not ctx.flow.in_play():
+				return true
+			if not ctx.calm:
+				_throw_aside(_rush.mark, ball)
+	var next := _rush.advance(delta)
+	if _rush.running() and not _rush_ghost:
+		_rush_ghost = true
+		scooter.add_collision_exception_with(ctx.player.body())
+	next.y = arena.ground(next) + 0.7
+	scooter.move_to(next, Works.scooter_facing(scooter.rotation.y, _rush.heading, delta * (2.0 if _rush.aiming() else 1.0)))
+	if _rush.running():
+		FxLibrary.burst(arena, "brass_spark", next - _rush.heading * 1.8, 2)
+	if _rush.arrived():
+		_eject["angle"] = arena.angle_of(next)
+		_eject["radius"] = arena.radius_of(next)
+		if _rush.running():
+			_eject["dir"] = 1.0 if Arena.tangent(_eject["angle"]).dot(_rush.heading) >= 0.0 else -1.0
+		_rush.stop()
+	return true
+
+
+# Metres he can drive before something solid: ramps, masts, kickers and the wreck all count.
+func _open_run(from: Vector3, heading: Vector3, length: float) -> float:
+	var space: PhysicsDirectSpaceState3D = arena.get_world_3d().direct_space_state
+	var sphere := SphereShape3D.new()
+	sphere.radius = 1.6
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.collision_mask = 1 | 4
+	query.exclude = [ctx.player.body().get_rid(), scooter.get_rid()]
+	var at := from
+	at.y = arena.ground(from) + 2.4
+	var steps := ceili(length / 3.0)
+	for k in range(1, steps + 1):
+		var next := from + heading * length * k / steps
+		next.y = arena.ground(next) + 2.4
+		query.transform = Transform3D(Basis.IDENTITY, at)
+		query.motion = next - at
+		var share := space.cast_motion(query)
+		if share[1] < 1.0:
+			return length * (k - 1.0 + share[0]) / steps
+		at = next
+	return length
+
+
+func _commit_rush(at: Vector3, lane: Dictionary) -> void:
+	var h = _new_hazard()
+	h.commit_lane("charge", Hazard.Threat.Type.LANE, at, lane.heading, 0.0, lane.length + Rules.RUSH_REACH, Rules.RUSH_HALF_WIDTH,
+		Requisition.HULL.y, ChallengeDials.tell("brindle", Rules.CHARGE_WARN, Hazard.MIN_WARN), lane.length / Rules.RUSH_SPEED + 0.2)
+	h.lane_front = Rules.RUSH_REACH
+	_add_hazard(h)
+	_last_commit_at = clock
+	works.horn(at)
+	_rush.aim(h, at, lane)
+	_publish("boss_attack_telegraphed", ["charge", h.warn_seconds])
+
+
+# On his run the bumper is the hit, never a wall. He is solid again once the ball is clear of him.
+func _step_rush_ghost() -> void:
+	if _rush_ghost and not _rush.running() and ctx.player.shown_position().distance_to(scooter.global_position) > Rules.RUSH_REACH + 1.5:
+		_rush_ghost = false
+		scooter.remove_collision_exception_with(ctx.player.body())
 
 
 func scooter_speed() -> float:
@@ -1615,6 +1756,8 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 func _catch_scooter(kind: String) -> void:
 	if clock < _eject.get("boost_until", -1.0):
 		return
+	if _rush.aiming():
+		_rush.stop()
 	if works.shed_case(scooter.global_position):
 		_eject["boost_until"] = clock + 2.25
 		return

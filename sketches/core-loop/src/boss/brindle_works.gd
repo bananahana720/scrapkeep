@@ -96,7 +96,7 @@ func enter(phase: int) -> void:
 	hits = 0
 	if phase == 1:
 		_hull.set_meta(Augments.HANDLES, loads)
-	elif _hull.has_meta(Augments.HANDLES):
+	elif _hull != null and _hull.has_meta(Augments.HANDLES):
 		_hull.remove_meta(Augments.HANDLES)
 	_loose = false
 	_refused = null
@@ -145,6 +145,39 @@ func lift(i: int, ball: Vector3, run) -> void:
 	loads[i].lift(ball, stolen)
 	if _audio != null:
 		_audio.play_at("slammed", ball, -4.0, 1.28, "SFX", "womp")
+
+
+func _hanging(ball: Vector3) -> Node3D:
+	var pick: Node3D = null
+	for bundle in loads:
+		if bundle.droppable() and (pick == null or bundle.global_position.distance_squared_to(ball) > pick.global_position.distance_squared_to(ball)):
+			pick = bundle
+	return pick
+
+
+# Nobody came for the cargo. Rattle the farther load, then let it go, so one crane can sweep again.
+func rattle_load(ball: Vector3) -> void:
+	var bundle := _hanging(ball)
+	if bundle == null:
+		return
+	bundle.rattle()
+	if _audio != null:
+		_audio.play_at("slammed", bundle.global_position, -5.0, 1.2, "SFX", "womp")
+
+
+func shake_loose(ball: Vector3) -> int:
+	var bundle := _hanging(ball)
+	if bundle == null:
+		return -1
+	bundle.drop(get_parent().ground(bundle.global_position), _load_down)
+	return loads.find(bundle)
+
+
+func _load_down(at: Vector3) -> void:
+	_burst.call(self, "slam_dust", at, 18)
+	_burst.call(self, "brass_spark", at, 14)
+	if _audio != null:
+		_audio.play_at("slammed", at, -1.0, 0.7, "SFX", "smash_crack")
 
 
 func run_up(vent: Node3D, ball: Vector3) -> Vector3:

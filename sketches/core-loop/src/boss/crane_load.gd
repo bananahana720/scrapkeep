@@ -10,7 +10,8 @@ const SURGE := 0.75
 const SWING := 3.4
 const CLUTCH_TRAVEL := 0.3
 const FLIGHT := 1.05
-enum { EMPTY, LIFT, HANG, FLUNG, SPENT }
+const DROP_GRAVITY := 34.0
+enum { EMPTY, LIFT, HANG, FLUNG, SPENT, DROPPED }
 
 var hooked := false
 var hooks := 0
@@ -25,6 +26,8 @@ var _start := Vector3.ZERO
 var _duration := FLIGHT
 var _bearing := Vector3.ZERO
 var _slack := Vector3.ZERO
+var _floor := 0.0
+var _landed: Callable
 var _lash: MeshInstance3D
 var _bundle: Node3D
 
@@ -115,6 +118,20 @@ func rattle() -> void:
 	_turn += 1.4
 
 
+func droppable() -> bool:
+	return _state == HANG and not hooked
+
+
+# The magnet lets go. The load falls where it hangs and frees the crane.
+func drop(floor_y: float, landed: Callable) -> void:
+	_state = DROPPED
+	_velocity = Vector3.ZERO
+	_floor = floor_y + HANDLE_RADIUS * 0.6
+	_landed = landed
+	collision_layer = 0
+	_lash.hide()
+
+
 func busy() -> bool:
 	return _state != EMPTY
 
@@ -137,6 +154,14 @@ func step(dt: float, magnet: Vector3, mouth: Vector3, ball: Vector3, velocity: V
 	if _state == EMPTY:
 		return false
 	_time += dt
+	if _state == DROPPED:
+		_velocity.y -= DROP_GRAVITY * dt
+		global_position += _velocity * dt
+		_bundle.rotate_x(2.0 * dt)
+		if global_position.y <= _floor:
+			_landed.call(global_position)
+			retire()
+		return false
 	if _state == SPENT:
 		if _time >= 4.0:
 			_state = EMPTY
