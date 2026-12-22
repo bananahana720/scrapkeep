@@ -2,6 +2,7 @@ extends SceneTree
 
 const Arena := preload("res://src/boss/arena.gd")
 const Flood := preload("res://src/boss/bank_flood.gd")
+const Rules := preload("res://src/boss/boss_rules.gd")
 const Works := preload("res://src/boss/brindle_works.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -11,6 +12,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
+# PLANT --plant-stale-landing -> [90 Hz 28 m/s roll keeps the whole bail-out in view]
 # PLANT --plant-full-bank -> [one leading third leaves the opposite bank dry]
 # PLANT --plant-red-pour -> [the warning gives way to cooling iron and one dimmable light]
 # PLANT --plant-trap -> [90 Hz 28 m/s steer clears the pour]
@@ -38,6 +40,7 @@ func _run() -> void:
 	for hz: int in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		for speed: int in [14, 28]:
+			_flight(hz, speed)
 			for mode in ["steer", "brake", "jump"]:
 				await _escape(hz, speed, mode)
 	Engine.physics_ticks_per_second = original
@@ -128,3 +131,34 @@ func _escape(hz: int, speed: int, mode: String) -> void:
 	_t.check("%d Hz %d m/s %s clears the pour" % [hz, speed, mode], clear and not burned,
 		"at strike r %.2f, height %.2f, burned %s" % [radius, lift, burned])
 	h.free()
+
+
+# Keep looking along the bank, without tracking the scooter. Project the
+# mounted rider's feet and cap with the boss arm and resting field of view.
+func _flight(hz: int, speed: int) -> void:
+	var camera := Camera3D.new()
+	_bowl.add_child(camera)
+	camera.fov = 65.0
+	var missed := 0
+	var seat := Vector3(-2.75, 3.78, 1.2)
+	for side in [-1.0, 1.0]:
+		var radius := Rules.SCOOTER_RING
+		var at := _bowl.point_at(0, radius, 1.0)
+		var forward: Vector3 = Arena.tangent(0) * side
+		var from := at + Vector3(0, 4.2, 0) + forward * 10.0 - seat
+		var angle := Works.landing(_bowl, at, forward * speed)
+		if hz == 90 and speed == 28 and T.plant_active("--plant-stale-landing"):
+			angle = side * 0.34
+		var to := _bowl.point_at(angle, radius, 0.7)
+		for frame in roundi(Rules.EJECT_FLIGHT * hz) + 1:
+			var seconds := float(frame) / hz
+			var bearing: float = side * speed * seconds / radius
+			var ball := _bowl.point_at(bearing, radius, 1.0)
+			camera.global_position = ball + Vector3.UP * 4.0 - Arena.tangent(bearing) * side * 12.0
+			camera.look_at(ball + Vector3.UP * 1.7)
+			var feet := Works.flight(_bowl, from, to, seconds / Rules.EJECT_FLIGHT) + seat
+			for p in [feet, feet + Vector3.UP * 6.91]:
+				if camera.is_position_behind(p) or not root.get_visible_rect().has_point(camera.unproject_position(p)):
+					missed += 1
+	_t.check("%d Hz %d m/s roll keeps the whole bail-out in view" % [hz, speed], missed == 0, "%d misses" % missed)
+	camera.free()

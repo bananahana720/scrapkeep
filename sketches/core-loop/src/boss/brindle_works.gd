@@ -457,8 +457,12 @@ static func sweep_band(distance: float) -> Vector2:
 
 static func landing(arena, ball: Vector3, velocity: Vector3) -> float:
 	var angle: float = arena.angle_of(ball)
-	var side := 1.0 if arena.tangent(angle).dot(velocity) >= 0.0 else -1.0
-	return angle + side * 0.34
+	var along: float = arena.tangent(angle).dot(velocity)
+	var side := 1.0 if along >= 0.0 else -1.0
+	# Leave the landing spot ahead of a rider who holds the same bank
+	# line throughout the flight. The mark never follows a dodge.
+	var travel := clampf(along, -28.0, 28.0) * Rules.EJECT_FLIGHT
+	return angle + travel / Rules.SCOOTER_RING + side * 0.34
 
 
 static func pace(eject: Dictionary, clock: float, phase_clock: float, gap: float) -> float:
