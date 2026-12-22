@@ -155,9 +155,10 @@ static func dress_batch(id: String, batch: MultiMeshInstance3D) -> void:
 	if not SPECS.has(id):
 		return
 	var spec: Array = SPECS[id]
-	batch.visibility_range_end = float(spec[4])
-	batch.visibility_range_end_margin = float(spec[4]) * 0.20
-	batch.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	# Godot measures visibility_range from a MultiMesh's combined bounds center, not per instance,
+	# so setting a small range on a park-wide batch hides every instance far from the origin.
+	# Plants already fade per instance inside flora.gdshaderinc via far_fade.
+	batch.visibility_range_end = 0.0
 	if String(spec[5]) == "rock":
 		WorldSurface.dress(batch)
 
