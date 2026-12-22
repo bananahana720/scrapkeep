@@ -460,7 +460,12 @@ func raise_ramp(line: Vector3) -> void:
 
 func seat_bolt(f: Floors, t: float) -> void:
 	var bolt := f.bolt_at(t)
-	_machine.seat(bolt, t)
+	# Seating the bolt releases the lift. Retire its collision before
+	# lowering it, so neither the run-out nor its camera catches a beam.
+	if t >= 0.5:
+		_ramp.collision_layer = 0
+	_ramp.position.y = -(Floors.RAMP_HEIGHT + 8.0) * smoothstep(0.5, 1.0, t)
+	_machine.seat(bolt + _ramp.position, t)
 	_bolt.position = _ramp.basis.inverse() * bolt
 	_bolt.rotation.y = t * TAU
 

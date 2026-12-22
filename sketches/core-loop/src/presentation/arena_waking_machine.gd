@@ -255,6 +255,7 @@ func _lay_track(f: Floors) -> void:
 
 func seat(bolt: Vector3, t: float) -> void:
 	_ram.position = bolt + Vector3.UP * 3.05
+	_hand.position.y = _ram.position.y + 3.6
 	_ram.rotation.y = t * PI
 	for i in _lamps.size():
 		_lamps[i].visible = t < (i + 1) * 0.14
