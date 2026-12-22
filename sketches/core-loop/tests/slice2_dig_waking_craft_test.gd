@@ -144,18 +144,16 @@ func _check_runtime() -> void:
 	var sink_scenery := sink_root.get_node_or_null("DigScenery")
 	# Daylight marks the drop, lamp road, tube mouth, great room and caisson, each through a hole in the vault.
 	var park: Dictionary = game.ctx.terrain.map_for(4).park
-	var gallery := sink_root.find_child("MineGallery", true, false) as Node3D
-	var vault := gallery.find_child("BrokenArch", true, false) as MeshInstance3D if gallery != null else null
-	var rock := TriangleMesh.new()
-	if vault != null:
-		rock.create_from_faces(vault.global_transform * vault.mesh.get_faces())
-	var rifts: Array[Node] = gallery.find_children("Rift_*", "Node3D", true, false) if gallery != null else []
-	for stop in ["drop_in", "lava_channel_16", "tube_mouth", "great_room", "landmark"]:
-		var at := ParkMap.place_of(park, stop)
-		var open := rifts.filter(func(r: Node3D):
-			var from := r.global_position
-			return Vector2(from.x, from.z).distance_to(at) <= 20.0 and rock.intersect_segment(from, from + Vector3.UP * 400.0).is_empty())
-		t.check("open daylight at %s" % stop, vault != null and open.size() == 1, "openings=%d" % open.size())
+	var stops := ["drop_in", "lava_channel_16", "tube_mouth", "great_room", "landmark"]
+	var beams: Array[Vector2] = []
+	var roof: Array[TriangleMesh] = []
+	var shut := 0
+	if sink_scenery != null:
+		for mi: MeshInstance3D in sink_scenery.find_children("Vault*", "MeshInstance3D", true, false) \
+				+ sink_scenery.find_children("Land*", "MeshInstance3D", true, false):
+			var rock := TriangleMesh.new()
+			rock.create_from_faces(mi.transform * mi.mesh.get_faces())
+			roof.append(rock)
 	var sink_prim_count := 0
 	if sink_scenery != null:
 		for mi: MeshInstance3D in sink_scenery.find_children("*", "MeshInstance3D", true, false):
@@ -164,6 +162,8 @@ func _check_runtime() -> void:
 				# The shaft is one unit tall and leans with the sun, so this is where its light lands.
 				var lit := mi.transform * Vector3.DOWN
 				beams.append(Vector2(lit.x, lit.z))
+				var under := mi.position + Vector3.DOWN * 40.0
+				shut += int(roof.any(func(rock: TriangleMesh): return not rock.intersect_segment(under, under + Vector3.UP * 400.0).is_empty()))
 				if not mi.mesh is ArrayMesh or not mi.material_override is ShaderMaterial:
 					sink_prim_count += 1
 			elif n.begins_with("CablePulse_") and mi.mesh is PrimitiveMesh:
@@ -171,6 +171,7 @@ func _check_runtime() -> void:
 	t.check("park_sinkhole SkylightShafts and CablePulses built with zero PrimitiveMesh",
 		beams.size() >= stops.size() and sink_prim_count == 0,
 		"shafts=%d prims=%d" % [beams.size(), sink_prim_count])
+	t.check("every SkylightShaft hangs in open sky", roof.size() > 10 and shut == 0, "roof pieces=%d shut=%d" % [roof.size(), shut])
 	for stop in stops:
 		var at := ParkMap.place_of(park, stop)
 		var near := beams.map(func(p: Vector2): return p.distance_to(at)).min() as float
