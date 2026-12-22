@@ -13,6 +13,7 @@ var run: float
 var lift: float
 var spill: float
 var pickup: float
+var objective := ""
 var _idle := 0.0
 var _collecting := false
 var _climbed := false
@@ -39,6 +40,7 @@ func _init(exit: Dictionary, cruise: float, rig, heading: Vector3) -> void:
 	lift = float(row.get("lift_mps", 0.0))
 	spill = maxf(row["spill_mps"], cruise * float(exit["speed_cruise"]))
 	pickup = row["pickup_s"]
+	objective = String(row.get("objective", ""))
 	_rig = rig
 	if _rig != null:
 		_rig.release_gates(self, heading)
