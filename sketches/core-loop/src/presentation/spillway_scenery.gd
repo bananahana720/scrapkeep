@@ -135,7 +135,7 @@ const EXPOSED_FACES := {
 	"crib_wall_60x24x6": CONDUIT,
 	"anchor_block_16x28x8": CONDUIT,
 	"dam_apron_kicker": DECK,
-	"landmark_dam": preload("res://assets/park/spillway_glacis.tres"),
+	"landmark_dam": preload("res://assets/park/dam_concrete.tres"),
 }
 const ESCARPMENT := {"path": "res://assets/models/park/spillway_escarpment.glb", "range_m": 0.0, "shadow": false}
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
