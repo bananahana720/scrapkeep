@@ -48,8 +48,12 @@ void vertex() {
 void fragment() {
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 _cb = (VIEW_MATRIX * vec4(horde_sight_ball.xyz, 1.0)).xyz;
-		if (length(_cb) < chase_cut_max_dist && chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy)) {
-			discard;
+		if (length(_cb) < chase_cut_max_dist) {
+			float _cov = chase_coverage(VERTEX, VIEW_MATRIX);
+			float _tight = smoothstep(0.32, 0.52, _cov);
+			if (_tight < 1.0 && _tight <= fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))))) {
+				discard;
+			}
 		}
 	}
 

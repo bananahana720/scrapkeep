@@ -17,9 +17,6 @@ const BELL_GLB := "res://assets/models/world_three/mn_bell.glb"
 const NODE_NAME := "MindArenaDress"
 const PARTS := {
 	"Island": ["island_large.glb", "IslandStone"],
-	"Rim": ["island_rim.glb", "HardwareSkin"],
-	"Rib": ["island_rib.glb", "HardwareSkin"],
-	"Post": ["w3_deck_post.glb", "DeckPost"],
 }
 const DISTANCE_MAP := "park_crown"
 const FLOOR_LIFT := 0.02
