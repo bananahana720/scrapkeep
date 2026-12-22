@@ -211,7 +211,7 @@ func _price(id: String) -> int:
 	var st: int = run.stage if run != null else 1
 	if preview == "Salvage":
 		return recast_price() if is_instance_valid(_scrapped_at) else recast_price() - scrap_credit()
-	return PREMIUM_MULTIPLIER * Fabricators.price(id, Parts.priced_count(run.parts), st)
+	return PREMIUM_MULTIPLIER * Fabricators.price(id, st)
 
 
 func offers() -> Array:
@@ -277,7 +277,7 @@ func price() -> int:
 	var st: int = run.stage if run != null else 1
 	if station == "Salvage":
 		return recast_price() if _site == _scrapped_at else -1
-	return PREMIUM_MULTIPLIER * Fabricators.price(pick, Parts.priced_count(run.parts), st)
+	return PREMIUM_MULTIPLIER * Fabricators.price(pick, st)
 
 
 func can_repair() -> bool:

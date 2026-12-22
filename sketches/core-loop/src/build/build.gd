@@ -227,7 +227,6 @@ func setup(ctx_ref) -> void:
 	fabricators = Fabricators.new()
 	fabricators.name = "Fabricators"
 	ctx.root.add_child(fabricators)
-	fabricators.mark_for = offer_mark
 	field = ElementField.new()
 	field.name = "ElementField"
 	ctx.root.add_child(field)

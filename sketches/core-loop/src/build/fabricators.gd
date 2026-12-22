@@ -20,17 +20,14 @@ const RING := 5.0
 const SINK := 1.5
 const WIDTH := 8.0
 const COG_PRICES := {
-	"part_base": 40.0, "part_tier": {1: 1.0, 2: 1.6, 3: 2.6}, "part_growth": 1.06,
 	"reroll_base": 30, "reroll_growth": 1.5, "cell_base": 40, "cell_growth": 1.6, "sell_share": 0.5,
 	"weigh_lump": 50, "mass_per_cog": 2.0,
 }
-const OFF_SHELF := {"part_base": 10.0, "part_growth": 1.15}
 const RESTOCK := 2.5
 const AVOID_BEACON := 55.0
 const AVOID_SPAWN := 25.0
 const SPACING := 40.0
 const ALONG_LINE := 0.55
-const PROMPT_REACH := 45.0
 
 const PRICE_SHOW_M := 78.0
 const PRICE_HIDE_M := 92.0
@@ -44,6 +41,9 @@ const BURST_SECONDS := 0.45
 const SHUTTER_SPEED := 5.0
 const SHUTTER_DELAY := 0.32
 const SIGN_LAYER := 2
+const TOP_BAND_PAD := 6.0
+const SIGN_SIDE_MARGIN := 12.0
+const SIGN_BOTTOM_MARGIN := 12.0
 
 const KIND_LINE := "line"
 const KIND_REPAIR := "repair"
@@ -76,18 +76,17 @@ var _last_hp := 1.0
 var _last_max_hp := 1.0
 var _shutter_mesh_cache: ArrayMesh
 var _ring_burst_mesh_cache: ArrayMesh
-var mark_for: Callable
 
 
-static func price(part_id: String, _parts_held: int, stage := 1, purchases := 0) -> int:
+static func price(part_id: String, stage: int, purchases := 0) -> int:
 	return RingRows.part_price(stage, _tier(part_id), purchases)
 
 
-static func off_shelf_price(tier: int, _parts_held: int, stage := 1, purchases := 0) -> int:
+static func off_shelf_price(tier: int, stage: int, purchases := 0) -> int:
 	return RingRows.part_price(stage, tier, purchases)
 
 
-static func hoop_price(part_id: String, _parts_held: int, stage := 1, purchases := 0) -> int:
+static func hoop_price(part_id: String, stage: int, purchases := 0) -> int:
 	return RingRows.part_price(stage, _tier(part_id), purchases)
 
 
@@ -432,11 +431,11 @@ func _add(at: Vector3, facing: Vector3, held: Array, part_id := "", kind := KIND
 		"last": 0.0,
 		"fresh": true,
 		"restock": 0.0,
-		"text": "",
 		"affordable": false,
 		"full_hull": false,
 		"sign_shown": false,
 		"detail_shown": false,
+		"sign_rect": Rect2(),
 		"shutter_pos": 0.0,
 		"shutter_target": 0.0,
 	}
@@ -665,14 +664,6 @@ func _build_hoop(fab: Dictionary) -> void:
 			topper_meshes.append(gem)
 	fab["glyph"] = topper
 	fab["topper_meshes"] = topper_meshes
-	# Keep legacy Prompt node hidden and detached from PROMPT_GROUP so HUD never duplicates RingSigns.
-	var label := WorldPrompt.new()
-	label.name = "Prompt"
-	label.remove_from_group("world_prompts")
-	label.attach(node, Vector3(0.0, RING * 2.0 - SINK, 0.0), 0.0)
-	label.visible = false
-	node.add_child(label)
-	fab["label"] = label
 	_paint_state(fab, false)
 	_refresh_glyph(fab)
 
@@ -748,7 +739,6 @@ func _refresh_glyph(fab: Dictionary) -> void:
 	var topper: Node3D = fab["glyph"]
 	topper.visible = not closed
 	fab["accent"] = accent
-	fab["text"] = ""
 	fab["seen_cogs"] = -1
 	_apply_affordance_look(fab, bool(fab.get("affordable", false)))
 
@@ -758,11 +748,44 @@ static func _rarity_color(rarity: String) -> Color:
 	return ItemGen.RARITY[id if id != "" else "common"]["color"]
 
 
+static func sign_state(fab: Dictionary) -> String:
+	if bool(fab.get("affordable", false)):
+		return "buy"
+	if bool(fab.get("full_hull", false)):
+		return "full"
+	return "poor"
+
+
+func sign_rect(fab: Dictionary) -> Rect2:
+	return fab.get("sign_rect", Rect2())
+
+
+func sign_drawn_words() -> PackedStringArray:
+	if is_instance_valid(_sign_canvas):
+		return (_sign_canvas as _RingSigns).drawn_words()
+	return PackedStringArray()
+
+
+func sign_words(fab: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
+		return out
+	out.append(str(price_of(fab)))
+	var detail := short_item_label(fab)
+	if detail != "":
+		out.append(detail)
+	return out
+
+
 func _apply_affordance_look(fab: Dictionary, ready: bool) -> void:
 	var kind := String(fab.get("kind", KIND_LINE))
 	var accent: Color = fab.get("accent", kind_color(kind))
 	var closed := bool(fab.get("closed", false)) or float(fab["restock"]) > 0.0
 	var lit := ready and not closed
+	var sig := [lit, closed, accent]
+	if fab.get("look_sig", []) == sig:
+		return
+	fab["look_sig"] = sig
 	var mat := StandardMaterial3D.new()
 	if lit:
 		mat.albedo_color = accent
@@ -798,47 +821,24 @@ func _refresh_label(fab: Dictionary, cogs: int, held: Array, hp := 1.0, max_hp :
 	var ready := (not closed) and (not restocking) and (not full_hull) and cogs >= cost
 	if int(fab.get("seen_cogs", -1)) == cogs and int(fab.get("seen_purchases", -1)) == int(fab.get("purchases", 0)) \
 			and bool(fab.get("seen_restock", false)) == restocking and bool(fab.get("seen_closed", false)) == closed \
-			and bool(fab.get("seen_full", false)) == full_hull and bool(fab.get("affordable", false)) == ready \
-			and String(fab.get("text", "")) != "":
+			and bool(fab.get("full_hull", false)) == full_hull and bool(fab.get("affordable", false)) == ready:
 		return
 	fab["seen_cogs"] = cogs
 	fab["seen_purchases"] = int(fab.get("purchases", 0))
 	fab["seen_restock"] = restocking
 	fab["seen_closed"] = closed
-	fab["seen_full"] = full_hull
+	fab["full_hull"] = full_hull
 	fab["affordable"] = ready
-	var part_id: String = String(fab.get("part_id", ""))
-	var text := ""
-	if closed:
-		text = "SOLD"
-	elif restocking:
-		text = "FABRICATING..."
-	elif kind == KIND_REPAIR:
-		text = "+%d%% hull\n%d cogs" % [roundi(RingRows.REPAIR_SHARE * 100.0), cost]
-	elif kind == KIND_DEAR:
-		var rname := Relics.name_of(Relics.relic_of(part_id))
-		text = "%s\n%d cogs" % [rname, cost]
-	else:
-		var d: Resource = Parts.offer_def(part_id, held)
-		text = "%s\n%s\n%s" % [Parts.offer_headline(part_id, held), d.text if d != null else "",
-			"ROLL THROUGH: %d cogs" % cost if ready else "need %d cogs (have %d)" % [cost, cogs]]
-		var mark: String = mark_for.call(part_id) if mark_for.is_valid() else ""
-		if mark != "":
-			text += "\n" + mark
-	fab["text"] = text
-	var label: Label = fab["label"]
-	label.text = text
-	label.visible = false
 	_apply_affordance_look(fab, ready)
 
 
-static func state_tint(ready: bool) -> Color:
-	return Palette.AMBER if ready else Palette.COPPER.darkened(0.3)
+static func state_tint(ready: bool, kind := KIND_LINE) -> Color:
+	return kind_color(kind) if ready else Palette.SLATE.darkened(0.45)
 
 
 func _paint_state(fab: Dictionary, ready: bool) -> void:
 	var kind := String(fab.get("kind", KIND_LINE))
-	var tint := kind_color(kind) if ready else Palette.SLATE.darkened(0.45)
+	var tint := state_tint(ready, kind)
 	for view: GeometryInstance3D in fab["state_views"]:
 		view.set_instance_shader_parameter("state_tint", tint)
 
@@ -858,17 +858,6 @@ static func short_item_label(fab: Dictionary) -> String:
 			return " ".join(rname.split(" ", false).slice(0, 3))
 		_:
 			return prompt_title(String(fab.get("part_id", "")))
-
-
-static func _detail(text: String) -> String:
-	var lines := Array(text.split("\n", false))
-	if lines.is_empty():
-		return ""
-	var head: String = lines.pop_front()
-	var colon: int = head.find(":")
-	if colon > 0:
-		lines.push_front(head.substr(colon + 1).strip_edges())
-	return "\n".join(PackedStringArray(lines))
 
 
 func _process(delta: float) -> void:
@@ -944,6 +933,16 @@ class _RingSigns:
 	func drawn_words() -> PackedStringArray:
 		return _drawn_words
 
+	static func badge_layout(view_size: Vector2, anchor_screen: Vector2, topper_screen: Vector2, topper_behind: bool, box_size: Vector2) -> Rect2:
+		var view := Rect2(Vector2.ZERO, view_size)
+		if topper_behind or not view.has_point(topper_screen):
+			return Rect2()
+		var min_y: float = WorldPrompt.top_band_y(view_size) + TOP_BAND_PAD
+		var max_y: float = maxf(min_y, view_size.y - box_size.y - SIGN_BOTTOM_MARGIN)
+		var x: float = clampf(anchor_screen.x - box_size.x * 0.5, SIGN_SIDE_MARGIN, maxf(SIGN_SIDE_MARGIN, view_size.x - box_size.x - SIGN_SIDE_MARGIN))
+		var y: float = clampf(anchor_screen.y - box_size.y, min_y, max_y)
+		return Rect2(Vector2(x, y).round(), box_size.round())
+
 	func _draw() -> void:
 		_drawn_words = PackedStringArray()
 		if _owner_node == null or not _owner_node.is_inside_tree():
@@ -959,29 +958,34 @@ class _RingSigns:
 			if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
 				fab["sign_shown"] = false
 				fab["detail_shown"] = false
+				fab["sign_rect"] = Rect2()
 				continue
-			var kind_h := 6.6 if String(fab.get("kind", KIND_LINE)) == KIND_DEAR else 5.5
+			var kind := String(fab.get("kind", KIND_LINE))
+			var topper_h := 2.3 if kind == KIND_DEAR else 1.85
+			var kind_h := 6.6 if kind == KIND_DEAR else 5.5
+			var topper_pos: Vector3 = (fab["at"] as Vector3) + Vector3.UP * (RING * 2.0 - SINK + topper_h)
 			var anchor: Vector3 = (fab["at"] as Vector3) + Vector3.UP * (RING * 2.0 - SINK + kind_h)
 			var dist := from.distance_to(fab["at"] as Vector3)
 			var was_shown := bool(fab.get("sign_shown", false))
 			var show := dist <= (PRICE_HIDE_M if was_shown else PRICE_SHOW_M)
-			fab["sign_shown"] = show
-			if not show or cam.is_position_behind(anchor):
+			var topper_behind := cam.is_position_behind(topper_pos)
+			var topper_screen := cam.unproject_position(topper_pos) if not topper_behind else Vector2.INF
+			if not show or topper_behind or not view.has_point(topper_screen):
+				fab["sign_shown"] = show and not topper_behind and view.has_point(topper_screen)
 				fab["detail_shown"] = false
+				fab["sign_rect"] = Rect2()
 				continue
+			fab["sign_shown"] = true
 			var screen := cam.unproject_position(anchor)
-			if not view.grow(-24.0).has_point(screen):
-				continue
 			var was_detail := bool(fab.get("detail_shown", false))
 			var show_detail := dist <= (DETAIL_HIDE_M if was_detail else DETAIL_SHOW_M)
 			fab["detail_shown"] = show_detail
-			var kind := String(fab.get("kind", KIND_LINE))
-			var ready := bool(fab.get("affordable", false))
-			var full_hull := bool(fab.get("full_hull", false))
+			var state: String = _owner_node.sign_state(fab)
+			var ready := state == "buy"
+			var full_hull := state == "full"
 			var accent: Color = _owner_node.kind_color(kind)
 			var cost := int(_owner_node.price_of(fab))
 			var price_str := str(cost)
-			_drawn_words.append(price_str)
 			var price_w := font.get_string_size(price_str, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_FONT_PX).x
 			var cog_sz := 20.0
 			var pad_x := 10.0
@@ -990,7 +994,13 @@ class _RingSigns:
 			var carrier_w := 10.0
 			var box_w := pad_x * 2.0 + carrier_w + gap + cog_sz + gap + price_w
 			var box_h := maxf(cog_sz, font.get_height(PRICE_FONT_PX)) + pad_y * 2.0
-			var rect := Rect2(Vector2(screen.x - box_w * 0.5, screen.y - box_h).round(), Vector2(box_w, box_h).round())
+			var rect := badge_layout(view.size, screen, topper_screen, topper_behind, Vector2(box_w, box_h))
+			fab["sign_rect"] = rect
+			if rect.size == Vector2.ZERO:
+				fab["sign_shown"] = false
+				fab["detail_shown"] = false
+				continue
+			_drawn_words.append(price_str)
 			var bg := Color("0d161ee6") if ready else Color("171b20d8")
 			var border: Color = accent if ready else Color("5c6670")
 			var ink := Color("f5fbff") if ready else Color("8c96a0")
@@ -1023,7 +1033,8 @@ class _RingSigns:
 				if detail != "":
 					_drawn_words.append(detail)
 					var dw := font.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX).x
-					var dpos := Vector2(screen.x - dw * 0.5, rect.end.y + 4.0 + font.get_ascent(DETAIL_FONT_PX))
+					var dx := clampf(rect.position.x + (rect.size.x - dw) * 0.5, SIGN_SIDE_MARGIN, maxf(SIGN_SIDE_MARGIN, view.size.x - dw - SIGN_SIDE_MARGIN))
+					var dpos := Vector2(dx, rect.end.y + 4.0 + font.get_ascent(DETAIL_FONT_PX))
 					draw_string_outline(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, 4, Color(0, 0, 0, 0.85))
 					draw_string(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, accent if ready else ink)
 		if _owner_node._toast_left > 0.0 and _owner_node._toast_text != "":
