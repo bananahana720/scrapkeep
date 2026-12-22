@@ -73,7 +73,7 @@ static func _view(ready: Array, line := "", airborne := false, winching := false
 	var flags := {}
 	for verb in KeyGlyphs.PROMPT_VERBS:
 		flags[verb] = verb in ready
-	return {"ready": flags, "line": line, "charging": false, "mounted": false, "airborne": airborne, "winching": winching,
+	return {"ready": flags, "line": line, "charging": false, "mounted": false, "airborne": airborne, "winching": winching, "hump": Vector3.ONE,
 		"points": {"harpoon": Vector3.ONE, "winch": Vector3.ONE, "boost": Vector3.ONE}}
 
 
@@ -197,7 +197,7 @@ static func _words(t, glyphs, profile, game) -> void:
 
 	_fresh(glyphs, profile)
 	var hump := _view(["boost"])
-	hump["fast"] = true
+	hump["hump"] = Vector3.INF
 	glyphs.step(DT, hump)
 	t.eq("a rolling ball is shown no boost key", glyphs.shown_verbs(), [])
 	hump["hump"] = Vector3(7.0, 1.6, -5.0)
@@ -207,6 +207,15 @@ static func _words(t, glyphs, profile, game) -> void:
 	hump["hump"] = Vector3.INF
 	glyphs.step(DT, hump)
 	t.eq("past the hump it goes, and does not move to the ball", glyphs.shown_verbs(), [])
+	hump["hump"] = Vector3(7.0, 1.6, -5.0)
+	glyphs.step(DT, hump)
+	game.events.boosted.emit(Vector3.FORWARD)
+	glyphs.step(DT, hump)
+	t.eq("it goes the moment the ball has boosted", glyphs.shown_verbs(), [])
+	glyphs.step(KeyGlyphs.BOOST_REST - 1.0, hump)
+	t.eq("and stays away at the humps right after", glyphs.shown_verbs(), [])
+	glyphs.step(1.0, hump)
+	t.eq("a later hump may say it again until it has been done three times", glyphs.shown_verbs(), ["boost"])
 	var wall := _view(["interact"])
 	wall["face"] = Vector3(3.0, 2.0, 0.0)
 	glyphs.step(DT, wall)

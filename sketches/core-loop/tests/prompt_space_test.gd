@@ -56,14 +56,14 @@ func _run() -> void:
 			var hull := Rect2(at, Vector2.ZERO).grow(radius * 1.30)
 			for anchor in [centre, at, Vector2(area.end.x - 4.0, at.y), Vector2(4.0, 4.0), area.end - Vector2(4, 4)]:
 				var hook := cam.project_position(anchor, 8.0)
-				var view := {"ready": {"harpoon": true, "boost": true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
-					"points": {"harpoon": hook, "boost": ball}}
-				prompts.step(0.016, view)
-				var rects := prompts.word_rects()
-				var clear := rects.size() == 2 and not rects[0].grow(3).intersects(rects[1])
-				for rect in rects:
-					clear = clear and not rect.intersects(hull) and not rect.intersects(aim) and area.encloses(rect)
-				t.check("Both controls clear the hull and sight at %s, %.1f m, hook %s" % [resolution, depth, anchor], clear, str(rects))
+				# One plate at a time: on the thing, or beside the ball.
+				for verb in ["harpoon", "interact"]:
+					prompts.new_run()
+					prompts.step(0.016, {"ready": {verb: true}, "line": "", "charging": false, "mounted": false, "airborne": false, "winching": false,
+						"points": {"harpoon": hook, "interact": ball}})
+					var rects := prompts.word_rects()
+					var clear := rects.size() == 1 and not rects[0].intersects(hull) and not rects[0].intersects(aim) and area.encloses(rects[0])
+					t.check("%s clears the hull and sight at %s, %.1f m, hook %s" % [verb, resolution, depth, anchor], clear, str(rects))
 	prompts.free()
 	viewport.free()
 	quit(t.verdict())

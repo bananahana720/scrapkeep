@@ -73,37 +73,24 @@ func _physics_process(_delta: float) -> bool:
 		_game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
 	glyphs.step(0.016, {"ready": {"harpoon": false, "haul": false, "boost": false, "interact": false, "jump": false}, "line": "", "charging": false, "mounted": false,
 		"airborne": false, "winching": false, "points": view["points"]})
-	glyphs.step(0.016, view)
+	glyphs.step(0.016, view.merged({"hump": ahead}))
 	var after: Array = glyphs.shown_verbs()
 	_report("harpoon retires", fresh == ["harpoon"] and not "HOOK" in words and after == ["boost"] and glyphs.retired("harpoon"),
 		"fresh profile shows %s with %s; after 3 bites it shows %s" % [fresh, words, after])
 
-	# W1-77: the boost prompt waits for the ball's first fast roll, or BOOST_WAIT_MAX seconds of rolling.
-	var slow: Dictionary = view.duplicate()
-	slow["fast"] = false
+	# The boost key belongs to a hump: a ball rolling anywhere else is never told about Shift.
 	glyphs.new_run()
-	glyphs.step(0.016, slow)
-	var held: bool = not "boost" in glyphs.shown_verbs()
-	var waited := 0.016
-	while waited < glyphs.BOOST_WAIT_MAX - 0.5:
-		glyphs.step(0.5, slow)
-		waited += 0.5
-	var still: bool = not "boost" in glyphs.shown_verbs()
-	glyphs.step(1.0, slow)
-	var timed_out: bool = "boost" in glyphs.shown_verbs()
-	glyphs.new_run()
-	glyphs.step(0.016, slow)
-	var fast: Dictionary = view.duplicate()
-	fast["fast"] = true
-	glyphs.step(0.016, fast)
-	glyphs.step(0.016, slow)
-	var after_fast: bool = "boost" in glyphs.shown_verbs()
-	_report("boost waits for the first fast roll", held and still and timed_out and after_fast,
-		"held at the drop %s, still held near the wait %s, shown past the wait %s, shown once fast %s" % [held, still, timed_out, after_fast])
+	for i in 60:
+		glyphs.step(0.5, view)
+	_report("no boost key away from a hump, however long it rolls", not "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
+	var at_hump: Dictionary = view.duplicate()
+	at_hump["hump"] = ahead
+	glyphs.step(0.016, at_hump)
+	_report("the hump brings it", "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	for focus in [{"learning_drive": true}, {"line": "world"}, {"line": "body"}]:
-		glyphs.step(0.016, fast.merged(focus, true))
+		glyphs.step(0.016, at_hump.merged(focus, true))
 		_report("boost yields while steering is new or the cable is taut", not "boost" in glyphs.shown_verbs(), str(focus))
-	glyphs.step(0.016, fast)
+	glyphs.step(0.016, at_hump)
 	_report("boost returns on release", "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	glyphs.new_run()
 

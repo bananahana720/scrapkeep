@@ -13,9 +13,9 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const PigRun := preload("res://src/world/pig_run.gd")
-const BOOST_WAIT_MAX := 20.0
+# Done once, the boost key is not said again at the next hump.
+const BOOST_REST := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump"]
@@ -76,7 +76,7 @@ var _placed: Array = []
 var _labels: Array[Node2D] = []
 var _left_of_anchor := {}
 var _was_drawn := {}
-var _boost_wait := 0.0
+var _boost_rest := 0.0
 var _prey: Node3D
 var _hump := Vector3.INF
 var _face := Vector3.INF
@@ -125,7 +125,7 @@ func new_run() -> void:
 	_winch_held = false
 	_release_cued = false
 	_letgo_latch = 0
-	_boost_wait = 0.0
+	_boost_rest = 0.0
 	_prey = null
 	shown = []
 	_was_drawn = {}
@@ -160,6 +160,8 @@ func record_use(use: String) -> void:
 	_free[verb] = 0.0
 	if verb == "winch":
 		_stood = 0.0
+	if verb == "boost":
+		_boost_rest = BOOST_REST
 
 
 func returned(verb: String, reason := "") -> void:
@@ -226,7 +228,6 @@ static func view_of(player) -> Dictionary:
 		"charging": (special != null and special.charging) or kit.slingshot.charging,
 		"mounted": kit.mounted,
 		"airborne": not player.state.grounded,
-		"fast": player.speed_tier() >= SpeedTier.FAST,
 		"winching": kit.winching,
 		"swing_gain": player.swing_gain() if kit.winching else 0.0,
 		"points": {"harpoon": kit.aim.get("point", Vector3.INF), "winch": kit.anchor if kit.on_body else player.shown_position(), "boost": player.shown_position(),
@@ -256,10 +257,10 @@ func step(delta: float, view: Dictionary) -> void:
 			ready[verb] = false
 	if view.get("fight", false) and profile.uses("ultimate") == 0:
 		ready["ultimate"] = false
-	_boost_wait = BOOST_WAIT_MAX if view.get("fast", true) else _boost_wait + delta
+	_boost_rest = maxf(0.0, _boost_rest - delta)
 	_hump = view.get("hump", Vector3.INF)
 	_face = view.get("face", Vector3.INF)
-	if (_boost_wait < BOOST_WAIT_MAX and not _hump.is_finite()) or view.get("learning_drive", false) or view["line"] != "":
+	if not _hump.is_finite() or (_boost_rest > 0.0 and _forced["boost"] <= 0.0) or view.get("learning_drive", false) or view["line"] != "":
 		ready["boost"] = false
 	# Keep the first steer legible. A deliberate attempt, a mount or a live
 	# line still gets its own prompt, and hidden hints keep their first turn.
