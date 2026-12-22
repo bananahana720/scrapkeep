@@ -281,22 +281,39 @@ func _flags() -> Dictionary:
 
 static func map_rows(map) -> Dictionary:
 	var work: Array[Vector2] = []
+	var lane_mask := {}
 	if "park" in map and map.park is Dictionary:
-		for el in map.park.get("elements", []):
-			if el is Dictionary and String(el.get("element", "")) not in ["ground", "anchor_field"]:
-				var a = el.get("at", [])
-				if a is Array and a.size() >= 2:
-					work.append(Vector2(float(a[0]), float(a[1])))
-		for site_row in map.park.get("sites", []):
-			if site_row is Dictionary:
-				var s = site_row.get("at", [])
-				if s is Array and s.size() >= 2:
-					work.append(Vector2(float(s[0]), float(s[1])))
+		var worked_ids := {}
+		for key in ["home_rows", "contraption_rows", "activity_rows"]:
+			for entry in map.park.get(key, []):
+				if entry is Dictionary and entry.has("site"):
+					worked_ids[String(entry["site"])] = true
 		for slot in map.gate_slots:
-			work.append(slot.at)
+			_add_work_site(work, slot.at)
 		for site in map.activity_sites:
-			work.append(site.at)
-	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map), "work_sites": work}
+			_add_work_site(work, site.at)
+		for row in map.park.get("park_rows", []):
+			if not (row is Dictionary):
+				continue
+			var rid := String(row.get("id", ""))
+			var recipe := String(row.get("recipe", ""))
+			var element := String(row.get("element", ""))
+			var authored := recipe != "" and recipe != "scatter" and recipe != "ground" and not recipe.begins_with("greybox") and element not in ["ground", "anchor_field", "bank", "drop", "sky_island"]
+			if not worked_ids.has(rid) and not authored:
+				continue
+			var at_arr = row.get("at", [])
+			if at_arr is Array and at_arr.size() >= 2:
+				_add_work_site(work, Vector2(float(at_arr[0]), float(at_arr[1])))
+		if "path" in map and not String(map.path).is_empty():
+			lane_mask = ParkMap.lane_mask_for(map.path, map.park)
+	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map), "work_sites": work, "lane_mask": lane_mask}
+
+
+static func _add_work_site(work: Array[Vector2], at: Vector2) -> void:
+	for existing in work:
+		if existing.distance_to(at) < 10.0:
+			return
+	work.append(at)
 
 func _take_plan(key: Array) -> Dictionary:
 	if _prep.is_empty() or _prep.key != key:
@@ -369,14 +386,15 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 		var clusters := _cluster_centres(p, map, rect, rows)
 		if wid > 0:
 			var wkit := LitterKits.kit_for(wid)
+			var lane_mask: Dictionary = map.get("lane_mask", {})
 			var wlists := {}
 			for lid in LitterKits.all_ids(wid):
 				wlists[lid] = []
 			for centre: Vector2 in clusters:
 				if p.stopped():
 					return out
-				_place_world_cluster(p, centre, rect, rows, wkit, wlists)
-			# Place scrap ONLY near worked sites (structures, elements, sites, gates, activities).
+				_place_world_cluster(p, centre, rect, rows, wkit, wlists, lane_mask)
+			# Place scrap ONLY near worked sites (gates, activities, homes, contraptions, authored structures).
 			var work_sites: Array = map.get("work_sites", [])
 			for wp: Vector2 in work_sites:
 				if p.stopped():
@@ -522,7 +540,7 @@ static func _cluster_centres(p: Plan, map: Dictionary, rect: Rect2, rows: Array)
 	for point in map.structures:
 		_try_centre(p, centres, point, rect, rows, 4.0)
 	for row in rows:
-		if not row.ride:
+		if not row.ride or row.get("no_edge", false):
 			continue
 		var points: PackedVector2Array = row.points
 		for i in points.size() - 1:
@@ -562,14 +580,31 @@ static func _at_cliff_foot(p: Plan, at: Vector2) -> bool:
 				return true
 	return false
 
-static func _near_ride_line(rows: Array, at: Vector2, dist_m := 14.0) -> bool:
+static func _near_ride_line(rows: Array, at: Vector2, dist_m := 14.0, lane_mask := {}) -> bool:
 	for row in rows:
 		if row.get("ride", false) and distance_to_row(row, at) < dist_m:
 			return true
+	if not lane_mask.is_empty():
+		var cells: PackedByteArray = lane_mask["cells"]
+		var side := int(lane_mask["side"])
+		var step := float(lane_mask["step"])
+		var half := float(lane_mask["half"])
+		var r := maxi(1, ceili(dist_m / step))
+		var ci := clampi(roundi((at.x + half) / step), 0, side - 1)
+		var cj := clampi(roundi((at.y + half) / step), 0, side - 1)
+		var dist_sq := dist_m * dist_m
+		for j in range(maxi(0, cj - r), mini(side - 1, cj + r) + 1):
+			var dz := (-half + step * j) - at.y
+			for i in range(maxi(0, ci - r), mini(side - 1, ci + r) + 1):
+				if cells[j * side + i] == 0:
+					continue
+				var dx := (-half + step * i) - at.x
+				if dx * dx + dz * dz < dist_sq:
+					return true
 	return false
 
 
-static func _place_world_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Array, kit: Dictionary, lists: Dictionary) -> void:
+static func _place_world_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Array, kit: Dictionary, lists: Dictionary, lane_mask := {}) -> void:
 	var placed: Array = []
 	var anchors: Array = kit.anchors
 	var mids: Array = kit.mid
@@ -577,8 +612,8 @@ static func _place_world_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Ar
 	var tufts: Array = kit.tufts
 	if anchors.is_empty():
 		return
-	var near_line := _near_ride_line(rows, centre, 14.0)
-	# Near ride lines (<= 14 m), stay strictly under 0.6 m tall so no ball rolls through a tall stone!
+	var near_line := _near_ride_line(rows, centre, 14.0, lane_mask)
+	# Near ride/graph lines (<= 14 m), stay strictly under 0.6 m tall so no ball rolls through a tall stone!
 	var anchor_pool: Array = mids if near_line else anchors
 	var anchor_id: String = anchor_pool[p.rng.randi() % anchor_pool.size()]
 	_place_world_piece(p, anchor_id, centre, rect, rows, lists, placed, near_line)
@@ -590,7 +625,7 @@ static func _place_world_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Ar
 		var mid_id: String = mids[p.rng.randi() % mids.size()]
 		for _a in 4:
 			var at := centre + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * (reach + p.rng.randf_range(0.25, 2.2))
-			if _place_world_piece(p, mid_id, at, rect, rows, lists, placed, _near_ride_line(rows, at, 14.0)):
+			if _place_world_piece(p, mid_id, at, rect, rows, lists, placed, _near_ride_line(rows, at, 14.0, lane_mask)):
 				break
 	# Many small stones / scree / tufts around the outer skirt (5-9)
 	for _i in p.rng.randi_range(5, 9):
@@ -598,7 +633,7 @@ static func _place_world_cluster(p: Plan, centre: Vector2, rect: Rect2, rows: Ar
 		var sm_id: String = pool[p.rng.randi() % pool.size()]
 		for _a in 4:
 			var at := centre + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * (reach + p.rng.randf_range(0.6, 4.4))
-			if _place_world_piece(p, sm_id, at, rect, rows, lists, placed, _near_ride_line(rows, at, 14.0)):
+			if _place_world_piece(p, sm_id, at, rect, rows, lists, placed, _near_ride_line(rows, at, 14.0, lane_mask)):
 				break
 
 
@@ -608,8 +643,8 @@ static func _place_scrap_near(p: Plan, site: Vector2, rect: Rect2, rows: Array, 
 	var placed: Array = []
 	for _i in p.rng.randi_range(1, 3):
 		var sid: String = scrap_pool[p.rng.randi() % scrap_pool.size()]
-		for _a in 5:
-			var at := site + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * p.rng.randf_range(5.5, 13.5)
+		for _a in 6:
+			var at := site + Vector2.from_angle(p.rng.randf_range(0.0, TAU)) * p.rng.randf_range(5.5, 16.5)
 			if _place_world_piece(p, sid, at, rect, rows, lists, placed, false):
 				break
 
@@ -686,7 +721,16 @@ static func keepouts(map, stage: int) -> Array:
 		rows.append(_row("scrap line", line, 3.0, true))
 	for kicker in map.kickers:
 		var dir: Vector2 = kicker.dir
-		rows.append(_row("kicker ramp", [kicker.at - dir * float(kicker.get("length", Reach.KICKER_LENGTH)), kicker.at + dir * 5.0], float(kicker.width) * 0.5 + 3.0, true))
+		var width := float(kicker.width)
+		var klen := float(kicker.get("length", Reach.KICKER_LENGTH))
+		if width > 40.0:
+			# Full-width step lips run transversely; a radius = width/2 circle would wipe the whole map.
+			var perp := Vector2(-dir.y, dir.x)
+			var lip := _row("kicker ramp", [kicker.at - perp * width * 0.5, kicker.at + perp * width * 0.5], klen * 0.5 + 4.0, true)
+			lip["no_edge"] = true
+			rows.append(lip)
+		else:
+			rows.append(_row("kicker ramp", [kicker.at - dir * klen, kicker.at + dir * 5.0], width * 0.5 + 3.0, true))
 	for slot in map.gate_slots:
 		rows.append(_row("reward gate slot", [slot.at], 6.0))
 	for site in map.activity_sites:
@@ -702,25 +746,6 @@ static func keepouts(map, stage: int) -> Array:
 			var ramp := Stamps.frame(row)
 			var half_run: Vector2 = ramp.along * ramp.length * 0.5
 			rows.append(_row("talus ramp", [ramp.at - half_run, ramp.at + half_run], ParkMap.LANE_REACH_M))
-		for el in map.park.get("elements", []):
-			if not (el is Dictionary):
-				continue
-			var kind := String(el.get("element", ""))
-			if kind == "ground" or kind == "anchor_field":
-				continue
-			var at_arr = el.get("at", [])
-			var sz_arr = el.get("size", [])
-			if at_arr is Array and at_arr.size() >= 2:
-				var rad := 6.0
-				if sz_arr is Array and sz_arr.size() >= 3:
-					rad = maxf(float(sz_arr[0]), float(sz_arr[2])) * 0.5 + 3.0
-				rows.append(_row("park element " + String(el.get("id", kind)), [Vector2(float(at_arr[0]), float(at_arr[1]))], rad))
-		for site_row in map.park.get("sites", []):
-			if site_row is Dictionary:
-				var at_s = site_row.get("at", [])
-				if at_s is Array and at_s.size() >= 2:
-					var fp := float(site_row.get("footprint_m", 12.0)) * 0.5 + 4.0
-					rows.append(_row("park site", [Vector2(float(at_s[0]), float(at_s[1]))], fp))
 	if map.get_script() == Reach:
 		rows.append_array(pilot_rows(load_routes()))
 		rows.append(_arc_row("sweeper ramp", Reach.SWEEP_CENTRE, Reach.SWEEP_ARC, Reach.SWEEP_WIDTH + Reach.SWEEP_BANK, Reach.SWEEP_FROM, Reach.SWEEP_TO))
