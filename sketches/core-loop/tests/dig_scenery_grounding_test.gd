@@ -1,0 +1,208 @@
+extends SceneTree
+
+# Lasting grounding guard for hand-placed and batched scenery pieces on the Pit (stage 3)
+# and the Sinkhole (stage 4). Every arch, cut face, rubble/strut/shell/timber piece, swing frame,
+# lamp post, and rail base must sit on or in the ground at its feet with <= 0.5 m of air below.
+# Includes a planted fault using the old floating arch near the Pit adit (-385, 185).
+
+const T := preload("res://tests/support/t.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const Bake := preload("res://tools/park_graph.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const ParkSites := preload("res://src/presentation/park_sites.gd")
+const DigScenery := preload("res://src/presentation/dig_scenery.gd")
+
+const MAX_AIR_M := 0.5
+const ARCH_FOOT_XS: Array[float] = [-16.19, -11.5, -6.80, 6.78, 11.5, 16.23]
+const ARCH_FOOT_ZS: Array[float] = [-3.85, 0.0, 3.85]
+const ARCH_FOOT_BOTTOM_Y := -1.0
+
+var _t := T.new("dig_scenery_grounding_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for stage in [3, 4]:
+		await _check_stage(stage)
+	quit(_t.verdict())
+
+
+func _check_stage(stage: int) -> void:
+	var map_id := String(ParkDefs.of(stage).map)
+	var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+	var bake := Bake.load_bake("res://assets/park/" + map_id)
+	_t.check("%s map and bake load" % map_id, map.ok and bake.errors.is_empty(), str(bake.errors))
+	if not map.ok or not bake.errors.is_empty():
+		return
+	var under := PackedFloat32Array()
+	under.resize(bake.holes.size())
+	var index := 0
+	var cell: int = bake.holes.find(1)
+	while cell >= 0:
+		under[cell] = bake.under[index]
+		index += 1
+		cell = bake.holes.find(1, cell + 1)
+	var ground := Terrain.park_ground_callable(bake.ground, bake.holes, under)
+	var stage_root := Node3D.new()
+	stage_root.name = "Stage_%d" % stage
+	root.add_child(stage_root)
+	var sites := ParkSites.new(map, ground, stage)
+	var ground_h := func(x: float, z: float) -> float:
+		return sites.height(Vector2(x, z))
+	var scenery := DigScenery.build_park(stage_root, map, ground, stage)
+	await process_frame
+
+	var checked := 0
+	var bad: Array[String] = []
+
+	for mmi: MultiMeshInstance3D in scenery.find_children("*", "MultiMeshInstance3D", true, false):
+		var nm := String(mmi.name)
+		if nm.begins_with("moab_arch_"):
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				var air := _arch_max_air(xf, ground_h)
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm.begins_with("cut_face_") or nm.begins_with("copper_vein_face_") or nm.begins_with("rubble_cluster_") \
+				or nm.begins_with("strut_") or nm.begins_with("shell_") or nm.begins_with("timber_rock_strut_"):
+			var mesh_aabb := mmi.multimesh.mesh.get_aabb()
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				var air := _box_foot_max_air(xf, mesh_aabb, ground_h, nm.begins_with("cut_face_") or nm.begins_with("copper_vein_face_"))
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm == "PitLipPosts":
+			var base_aabb := mmi.multimesh.mesh.get_aabb()
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				var wy := xf.origin.y + base_aabb.position.y * xf.basis.y.length()
+				var air := wy - float(ground_h.call(xf.origin.x, xf.origin.z))
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm == "LampPosts":
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				# Pole height is 4.6 m centred at local y = 0.
+				var air := (xf.origin.y - 2.3) - float(ground_h.call(xf.origin.x, xf.origin.z))
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm == "BasaltHexBundles":
+			var specs := DigScenery.malpais_basalt_specs()
+			for spec: Dictionary in specs:
+				checked += 1
+				var at: Vector2 = spec["at"]
+				var s := float(spec["scale"])
+				var xf := DigScenery.basalt_column_transform(spec, float(ground_h.call(at.x, at.y)))
+				var bot := xf.origin.y - 0.6 * s
+				var worst := -INF
+				for off: Vector2 in [Vector2(-1.5, 0), Vector2(1.5, 0), Vector2(0, -1.5), Vector2(0, 1.5)]:
+					var pt: Vector2 = at + off * s
+					worst = maxf(worst, bot - float(ground_h.call(pt.x, pt.y)))
+				if worst > MAX_AIR_M:
+					bad.append("BasaltHexBundles@%s air=%.2fm" % [_xz(xf.origin), worst])
+		elif nm == "dig_lamp_stilt":
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				var rise := xf.basis.y.length()
+				var foot := xf.origin - Vector3.UP * rise
+				var air := foot.y - float(ground_h.call(foot.x, foot.z))
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(foot), air])
+
+	var gantries := scenery.get_node_or_null("PitSwingGantries")
+	if gantries != null:
+		for g: Node3D in gantries.get_children():
+			for side: float in [-11.5, 11.5]:
+				checked += 1
+				var foot := g.transform * Vector3(side, -0.5, 0.0)
+				var air := foot.y - float(ground_h.call(foot.x, foot.z))
+				if air > MAX_AIR_M:
+					bad.append("PitSwingGantries/%s@%s air=%.2fm" % [g.name, _xz(foot), air])
+
+	var adit_lamp := scenery.find_child("PitAditLamp", true, false) as Node3D
+	if adit_lamp != null:
+		checked += 1
+		var air := adit_lamp.position.y - float(ground_h.call(adit_lamp.position.x, adit_lamp.position.z))
+		if air > MAX_AIR_M:
+			bad.append("PitAditLamp@%s air=%.2fm" % [_xz(adit_lamp.position), air])
+
+	var adit_tracks := scenery.find_child("PitAditTracks", true, false) as MeshInstance3D
+	if adit_tracks != null and adit_tracks.mesh != null:
+		var tb := adit_tracks.mesh.get_aabb()
+		for frac: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+			checked += 1
+			var tx: float = lerpf(tb.position.x, tb.end.x, frac)
+			var tz := tb.get_center().z
+			var air := tb.position.y - float(ground_h.call(tx, tz))
+			if air > MAX_AIR_M:
+				bad.append("PitAditTracks@(%d,%d) air=%.2fm" % [int(tx), int(tz), air])
+
+	var carts := scenery.find_children("CartRails*", "Node3D", true, false)
+	for cart: Node3D in carts:
+		checked += 1
+		var air := cart.position.y - float(ground_h.call(cart.position.x, cart.position.z))
+		if air > MAX_AIR_M:
+			bad.append("CartRails@%s air=%.2fm" % [_xz(cart.position), air])
+
+	var rim_cut := scenery.get_node_or_null("RimCut") as Node3D
+	if rim_cut != null:
+		checked += 1
+		var air := rim_cut.position.y - float(ground_h.call(rim_cut.position.x, rim_cut.position.z))
+		if air > MAX_AIR_M:
+			bad.append("RimCut@%s air=%.2fm" % [_xz(rim_cut.position), air])
+
+	_t.check("%s checks >= 15 grounded scenery pieces" % map_id, checked >= 15, "checked=%d" % checked)
+	_t.check("%s every hand-placed piece stands on or in ground (<= %.1fm air)" % [map_id, MAX_AIR_M],
+		bad.is_empty(), "%d floating of %d: %s" % [bad.size(), checked, str(bad.slice(0, 6))])
+
+	if map_id == "park_pit":
+		# Planted fault: old floating arch near the adit (-385, 185) using old min(hc, hl, hr) seating.
+		var old_at := Vector2(-385.0, 185.0)
+		var old_yaw := deg_to_rad(108.0)
+		var old_s := 2.10
+		var right := Vector2(cos(old_yaw), -sin(old_yaw))
+		var old_y := minf(sites.height(old_at), minf(sites.height(old_at - right * 12.0 * old_s), sites.height(old_at + right * 12.0 * old_s))) - 2.2 * old_s
+		var old_xf := Transform3D(Basis(Vector3.UP, old_yaw).scaled(Vector3.ONE * old_s), Vector3(old_at.x, old_y, old_at.y))
+		var planted_air := _arch_max_air(old_xf, ground_h)
+		_t.check("planted: old Pit adit arch (-385, 185) fails grounding check (> %.1fm air)" % MAX_AIR_M,
+			planted_air > MAX_AIR_M, "planted_air=%.2fm" % planted_air)
+
+	stage_root.free()
+
+
+static func _placements(mmi: MultiMeshInstance3D) -> Array:
+	if mmi.has_meta("placements"):
+		return mmi.get_meta("placements")
+	var out: Array[Transform3D] = []
+	if mmi.multimesh != null:
+		for i in mmi.multimesh.instance_count:
+			out.append(mmi.multimesh.get_instance_transform(i))
+	return out
+
+
+static func _arch_max_air(xf: Transform3D, ground: Callable) -> float:
+	var worst := -INF
+	for lx in ARCH_FOOT_XS:
+		for lz in ARCH_FOOT_ZS:
+			var pt := xf * Vector3(lx, ARCH_FOOT_BOTTOM_Y, lz)
+			worst = maxf(worst, pt.y - float(ground.call(pt.x, pt.z)))
+	return worst
+
+
+static func _box_foot_max_air(xf: Transform3D, aabb: AABB, ground: Callable, wide_face: bool) -> float:
+	var worst := -INF
+	var xs: Array = [aabb.position.x, aabb.get_center().x, aabb.end.x] if wide_face else [aabb.get_center().x]
+	var zs: Array = [aabb.get_center().z]
+	for lx: float in xs:
+		for lz: float in zs:
+			var pt := xf * Vector3(lx, aabb.position.y, lz)
+			worst = maxf(worst, pt.y - float(ground.call(pt.x, pt.z)))
+	return worst
+
+
+static func _xz(v: Vector3) -> String:
+	return "(%d,%d)" % [int(round(v.x)), int(round(v.z))]

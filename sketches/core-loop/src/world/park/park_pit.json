@@ -194,7 +194,7 @@
   {"id": "moab_east_crib", "tier": 1, "at": [215, -60, -65], "size": [2.2, 1.6, 1.8], "yaw_deg": -54},
   {"id": "moab_west_b3_strut", "tier": 3, "at": [-195, -80, 55], "size": [4, 3.2, 1.6], "yaw_deg": 68},
   {"id": "moab_sump_strut", "tier": 2, "at": [-120, -100, 125], "size": [3.4, 2.8, 1.4], "yaw_deg": 42},
-  {"id": "moab_east_floor_strut", "tier": 2, "at": [105, -100, 115], "size": [3.4, 2.8, 1.4], "yaw_deg": -44},
+  {"id": "moab_east_floor_strut", "tier": 2, "at": [135, -100, 120], "size": [3.4, 2.8, 1.4], "yaw_deg": -44},
   {"id": "moab_collar_crates", "tier": 1, "at": [75, -100, 220], "size": [2, 1.4, 2], "yaw_deg": -18},
   {"id": "moab_collar_strut_w", "tier": 3, "at": [-50, -100, 265], "size": [3.8, 3, 1.5], "yaw_deg": 25},
   {"id": "pit_canal_breach_wall", "tier": 2, "at": [-145, -18.7, -235], "size": [4.2, 2.6, 1.4], "yaw_deg": 45, "shortcut": true},
