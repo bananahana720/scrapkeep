@@ -12,6 +12,10 @@ const THICKNESS := 0.8
 const LEAVES := 6
 const RING := 18.0
 const ARC := TAU / LEAVES
+# A ball rolling on the stick alone settles at 13.5 m/s and must be able to
+# work a leaf. Opening the floor asks for more, or for a slam.
+const RAM_SPEED := 12.0
+const OPEN_SPEED := 14.0
 const WARN := 1.0
 const BROOM_RATE := 14.0 / RING
 const BITE_INTERVAL := 6.0
@@ -28,6 +32,12 @@ const RAMP_ARC := TAU * 5.0 / 6.0
 const RAMP_HEIGHT := 10.0
 const ENTRY := 21.5
 const RAMP_STEPS := 48
+# A jump, even a double one, stays part of the climb.
+const RIDE_HEADROOM := 9.0
+# Below this angle a ball does not fit under the planks, so the foot is solid.
+# Its prow points up the lane and turns a ball aside before the roof closes.
+const FOOT_ARC := 1.2
+const PROW_ARC := 0.7
 const PATCH_SECONDS := 12.0
 
 enum { WHOLE, CRACK, TORN, PATCH, OPEN }
@@ -47,6 +57,7 @@ var ramp_line := Vector3.BACK
 var riding := false
 var opening := -1
 var guided := false
+var guide_leaf := -1
 var idle := 0.0
 var bite_left := 0.0
 var debris := Vector3.ZERO
@@ -187,6 +198,7 @@ func descend(k: int) -> void:
 func _progress() -> void:
 	idle = 0.0
 	guided = false
+	guide_leaf = -1
 
 
 func target(i: int) -> Vector3:
@@ -210,10 +222,10 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 		return false
 	var i := sector(at)
 	var old: int = leaves[i]
-	var ram := speed >= (8.0 if old == PATCH else 14.0) and at.distance_to(target(i)) < 4.0
+	var ram := speed >= (8.0 if old == PATCH else RAM_SPEED) and at.distance_to(target(i)) < 4.0
 	if not slam and (not ram or last_struck == i or lockout > 0.0):
 		return false
-	if ready(i) and (slam or current_floor() != 1) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
+	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
 		leaves[i] = OPEN
 		opening = i
 		ramp_line = spoke(i)
@@ -326,6 +338,29 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	return flat.distance_to(along * reach) < 1.65 and travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) < 14.0
 
 
+# A leaf the player should hit next. The drum follows the ball, so an arrow
+# above the drum would only point at the player.
+func _wanted(i: int) -> bool:
+	match current_floor():
+		1:
+			return leaves[i] == CRACK or not leaves.has(CRACK)
+		2:
+			return (leaves[i] == TORN) == (repairs.size() >= TEARS)
+		3:
+			return leaves[i] == (TORN if swept >= THROWN else WHOLE)
+	return false
+
+
+# Keeps its leaf until that one is done, so the arrow never flits about.
+func guide_at() -> Vector3:
+	if guide_leaf < 0 or not _wanted(guide_leaf):
+		guide_leaf = -1
+		for i in LEAVES:
+			if _wanted(i) and (guide_leaf < 0 or ball_at.distance_to(target(i)) < ball_at.distance_to(target(guide_leaf))):
+				guide_leaf = i
+	return target(guide_leaf) if guide_leaf >= 0 else work_at()
+
+
 func work_at() -> Vector3:
 	if current_floor() == 0:
 		return ramp_line * ENTRY
@@ -374,9 +409,9 @@ func bolt_at(t := 0.0) -> Vector3:
 
 func ride(p: Vector3, grounded: bool) -> bool:
 	var h := ramp_height(p)
-	if h <= 0.0 or p.y < h - 0.2 or p.y > h + 3.0:
+	if h <= 0.0 or p.y < h - 0.2 or p.y > h + RIDE_HEADROOM:
 		riding = false
-	elif grounded and h < 2.0:
+	elif grounded and (h < 2.0 or ramp_angle(p) <= built_angle):
 		riding = true
 	if riding:
 		ride_angle = ramp_angle(p)

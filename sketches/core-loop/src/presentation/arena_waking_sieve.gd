@@ -197,6 +197,7 @@ func _tool_detail() -> void:
 		_box(_trail, Vector3(1.3, 0.08, 0.42), Vector3(0, 0.09, 10 + i * 2), _danger).rotation.y = -0.6
 	_chute = _put_waking_glb("waking_chute", _tools, Vector3(0.0, 0.0, 32.6))
 	_guide = Node3D.new()
+	_guide.name = "HelpArrow"
 	add_child(_guide)
 	for side in [-1, 1]:
 		_box(_guide, Vector3(2.7, 0.38, 0.46), Vector3(side * 1.0, 0, 0), _mint).rotation.z = side * 0.66
@@ -235,8 +236,8 @@ func _working(f: Floors, k: int) -> void:
 	_chute.visible = k == 3
 	_trail.rotation.y = f.broom + f.broom_rate()
 	_broom.position.y = maxf(0, 2.0 - f.age) * 1.4 + sin(PI * f.reversing / Floors.REVERSE_TIME) * 2.5
-	_guide.visible = f.guided
-	_guide.position = f.work_at() + Vector3.UP * (_tools.position.y + 3.4 + sin(t * 4.0) * 0.6)
+	_guide.visible = f.guided and not f.riding
+	_guide.position = f.guide_at() + Vector3.UP * (_tools.position.y + 3.4 + sin(t * 4.0) * 0.6)
 	_guide.rotation.y = t * 1.8
 
 
@@ -449,6 +450,9 @@ func build_tools() -> void:
 		if j % 4 == 2:
 			var rise := at.y + 0.4
 			_box(_ramp, Vector3(1.2, rise, 4.5), at - Vector3.UP * rise * 0.5, _iron_vc).rotation.y = middle
+	var foot := _foot_faces()
+	faces.append_array(foot)
+	_mesh(_ramp, _foot_mesh(foot), Vector3.ZERO, _iron)
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
 	shape.backface_collision = true
@@ -460,7 +464,41 @@ func build_tools() -> void:
 	_bolt = _put_waking_glb("waking_climb_bolt", _ramp, end + Vector3.UP * 1.8)
 
 
-static func _edge(angle: float, side: int) -> Vector3:
+# The low end of the climb is closed down to the deck. A ball that rolls under
+# the planks meets the prow and leaves to the side instead of being pinned.
+static func _foot_faces() -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var steps := 12
+	for side: float in [-1.0, 1.0]:
+		for j in 2 * steps:
+			var tops := []
+			for i in [j, j + 1]:
+				var along := minf(i / float(steps), 1.0) * Floors.FOOT_ARC
+				var prow := maxf(i / float(steps) - 1.0, 0.0)
+				tops.append(_edge(along + prow * Floors.PROW_ARC, side * (1.0 - prow)))
+			var a: Vector3 = tops[0]
+			var b: Vector3 = tops[1]
+			var low_a := Vector3(a.x, 0.0, a.z)
+			var low_b := Vector3(b.x, 0.0, b.z)
+			if side > 0.0:
+				faces.append_array([a, low_a, b, b, low_a, low_b])
+			else:
+				faces.append_array([a, b, low_a, b, low_b, low_a])
+	return faces
+
+
+static func _foot_mesh(faces: PackedVector3Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in faces:
+		st.set_uv(Vector2(p.x + p.z, p.y) / 4.0)
+		st.add_vertex(p)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _edge(angle: float, side: float) -> Vector3:
 	var radial := Vector3(sin(angle), 0, cos(angle))
 	return radial * (Floors.radius_at(angle) + side * Floors.RAMP_WIDTH * 0.5) + Vector3.UP * Floors.RAMP_HEIGHT * angle / Floors.RAMP_ARC
 

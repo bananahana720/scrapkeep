@@ -229,8 +229,10 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_sound("slam_boom", at + point, 0.84)
 			if flat.distance_to(point) < 5.0 and clearance < 2.2:
 				_hurt(cue)
-		"patch", "sweep", "guide":
+		"patch", "sweep":
 			_sound("seal_ratchet", at + floors.work_at(), 1.1)
+		"guide":
+			_sound("seal_ratchet", at + floors.guide_at(), 1.1)
 		"reverse":
 			_sound("grown_rattle", at + floors.work_at(), 0.75)
 	if phase == 3 and floors.age >= 3.0 and floors.reversing <= 0.0:
@@ -353,6 +355,17 @@ func attack_motion() -> AttackRupture.Motion:
 	return _motion
 
 
+# Punch does not decide this fight. A plating number would make the death
+# card and the arena card ask for more scrap.
+func live_plating() -> float:
+	return 0.0
+
+
+# Seconds since the ball met the last bolt, 0 until then.
+func seating() -> float:
+	return _finishing
+
+
 func floor_bodies() -> Dictionary:
 	return _floor_bodies
 
@@ -373,8 +386,16 @@ func ground_height_at(point: Vector3) -> float:
 	return _top() + _bank_rise_at(point)
 
 
+# A ball that left over the rim comes back rolling inward with the speed it
+# kept. Outward, it would climb the bank and leave again.
+func rescue_velocity(landing: Vector3, rolling: Vector3) -> Vector3:
+	var out := (landing - _center) * Vector3(1, 0, 1)
+	return rolling.bounce(out.normalized()) if rolling.dot(out) > 0.0 else rolling
+
+
 func _warden_spec() -> Dictionary:
 	var spec := super()
+	spec["posture_ring"] = false
 	spec["posture_gate"] = func() -> bool: return true
 	spec["charge_allowed"] = func() -> bool: return false
 	spec["monster_heft"] = MonsterHeft.waking_threshold()

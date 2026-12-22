@@ -31,6 +31,7 @@ func _initialize() -> void:
 	for hz in [60, 90, 120]:
 		_sorter(hz)
 		_marks(hz)
+	_guide()
 	quit(_t.verdict())
 
 
@@ -205,6 +206,16 @@ func _sorter(hz: int) -> void:
 	_t.check("crest turns in from the wall", Floors.radius_at(Floors.RAMP_ARC) <= 13.0)
 	var crest := f.ramp_at(Floors.RAMP_ARC - 0.06) + Vector3.UP
 	_t.check("no shortcut at the crest", not f.ride(crest, true))
+	f.ride(f.ramp_at(0.1) + Vector3.UP, true)
+	f.ride(f.ramp_at(2.0) + Vector3.UP, true)
+	_t.check("a jump stays part of the climb", not f.ride(f.ramp_at(2.2) + Vector3.UP * 4.5, false) and f.riding)
+	f.ride(f.ramp_at(2.2) + Vector3.RIGHT.rotated(Vector3.UP, 2.2) * 40.0, false)
+	_t.check("off the planks is off the climb", not f.riding)
+	f.ride(f.ramp_at(3.0) + Vector3.UP, true)
+	_t.check("no way back in above the laid planks", not f.riding)
+	f.ride(f.ramp_at(1.9) + Vector3.UP, true)
+	_t.check("laid planks take the climb up again", f.riding)
+	f = _at_ramp()
 	for step in 1 + 8 * hz:
 		var angle := lerpf(0.1, Floors.RAMP_ARC - 0.21, step / float(8 * hz))
 		f.ride(f.ramp_at(angle) + Vector3.UP, true)
@@ -217,6 +228,32 @@ func _sorter(hz: int) -> void:
 		var hit := f.ride(rim + Vector3.UP, true)
 		_t.check("bolt meets the ball across the crest", hit and f.bolt_at().distance_to(rim + Vector3.UP) < 2.2)
 		_t.check("press drives into the fixed seat", f.bolt_at(1.0).is_equal_approx(f.ramp_at(Floors.RAMP_ARC)))
+
+
+func _at_ramp() -> Floors:
+	var f := Floors.new()
+	f.ramp_line = Floors.spoke(2)
+	f.descend(3)
+	return f
+
+
+# After 20 idle seconds the arrow must name a leaf, not the drum that hangs on the ball.
+func _guide() -> void:
+	for k in [1, 2, 3]:
+		var f := Floors.new()
+		if k > 1:
+			f.descend(k - 1)
+		var ball := Floors.spoke(1) * 9.0
+		for tick in 21 * 60:
+			f.tick(1.0 / 60.0, ball)
+		_t.check("help comes on floor %d" % k, f.guided)
+		_t.eq("the arrow stands on the nearest leaf of floor %d" % k, f.guide_at(), Floors.spoke(1) * Floors.RING)
+		f.tick(1.0 / 60.0, Floors.spoke(2) * 9.0)
+		_t.eq("the arrow keeps its leaf on floor %d" % k, f.guide_at(), Floors.spoke(1) * Floors.RING)
+		f.leaves.fill(Floors.TORN if k > 1 else Floors.CRACK)
+		f.leaves[4] = Floors.WHOLE
+		_t.check("and never points at finished work on floor %d" % k,
+			f.guide_at() == Floors.spoke(4) * Floors.RING if k > 1 else f.guide_at() != Floors.spoke(4) * Floors.RING)
 
 
 func _marks(hz: int) -> void:

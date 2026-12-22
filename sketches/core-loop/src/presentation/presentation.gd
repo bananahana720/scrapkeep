@@ -304,6 +304,9 @@ func _ring_warden(warden) -> void:
 		return
 	if warden.fight() != "posture" or warden.has_node("WardenRing"):
 		return
+	var spec = warden.get("spec")
+	if spec is Dictionary and not spec.get("posture_ring", true):
+		return
 	var ring := WardenRing.new()
 	warden.add_child(ring)
 	ring.bind(warden)
