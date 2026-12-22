@@ -9,7 +9,7 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
 # The FIRST-TIMER lessons (ui/first_steps.gd) on a fresh profile:
-#   - the drive keys show at the ball on the drop with the word DRIVE, and say so on the bus;
+#   - the drive keys show at the ball on the drop, as keys and no word, and say so on the bus;
 #   - a chosen part waits for Drive and the crew. A field pickup rides above the ball's top edge, clear
 #     of the drive row, of the ball verbs' row at the same height and of the aim reticle;
 #   - DRIVE_LEARNED seconds of steering takes them down and counts one use; three uses retire them;
@@ -68,7 +68,7 @@ func _physics_process(_delta: float) -> bool:
 	var lessons = _game.hud.first_steps
 	var profile = _game.hud.profile
 	lessons.step(0.016)
-	_report("drive shows on the drop", "roll" in lessons.shown_ids() and "DRIVE" in _words(lessons) and "roll" in _prompts,
+	_report("drive shows on the drop", "roll" in lessons.shown_ids() and _words(lessons).size() == 4 and "roll" in _prompts,
 		"shown %s, words %s, prompts %s" % [lessons.shown_ids(), _words(lessons), _prompts])
 	var ball_x: float = _game.camera.cam.unproject_position(_game.player.shown_position()).x
 	var placed: Array = lessons._placements()

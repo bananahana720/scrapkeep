@@ -15,7 +15,6 @@ const DRIVE_LEARNED := 0.3
 const DRIVE_LEAD := 2.5
 const STEER_DEADZONE := 0.3
 const DRIVE_ACTIONS := ["cl_forward", "cl_left", "cl_back", "cl_right"]
-const DRIVE_WORD := "DRIVE"
 const DRIVE_KEY := 26.0
 const DRIVE_GAP := 2.0
 const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
@@ -25,6 +24,7 @@ const SLAM_REACH := 8.0
 const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 34.0, -2.0)
 const KEY_H := 28.0
 const GAP := 6.0
+const PLATE_PAD := 8.0
 const WORD_SIZE := UiTokens.BODY
 const PLATE_SHOW := 1.4
 const STREAK_GROW := 0.18
@@ -211,7 +211,7 @@ func _drive_parts() -> Array:
 				keys.x += width + DRIVE_GAP
 		keys.x -= DRIVE_GAP
 		parts[0].at = parts[2].at * Vector2(1, -1)
-	parts.append({"word": DRIVE_WORD, "cluster": keys})
+	parts.append({"cluster": keys})
 	return parts
 
 
@@ -228,7 +228,7 @@ func _add(id: String, world: Vector3, offset: Vector2, align: String, parts: Arr
 
 static func row_width(parts: Array) -> float:
 	if not parts.is_empty() and parts.back().has("cluster"):
-		return parts.back().cluster.x + UiFonts.width(DRIVE_WORD, UiTokens.CAPTION) + 44.0
+		return parts.back().cluster.x
 	var w := 0.0
 	for part in parts:
 		w += Keycap.size_of(part["key"], KEY_H).x + GAP if part.has("key") else UiFonts.width(part["word"], WORD_SIZE) + GAP * 2.0
@@ -248,14 +248,17 @@ func drawn_words() -> PackedStringArray:
 		return out
 	for lesson in shown:
 		for part in lesson["parts"]:
-			out.append_array(Keycap.words(part["key"]) if part.has("key") else PackedStringArray([part["word"]]))
+			if part.has("key"):
+				out.append_array(Keycap.words(part["key"]))
+			elif part.has("word"):
+				out.append(part["word"])
 	return out
 
 
 func word_colors() -> Array[Color]:
 	if not visible or drawn_words().is_empty():
 		return []
-	return [EventKinds.UI_ROWS["key_glyph"]["color"], EventKinds.role_color("live")]
+	return [Palette.LEDGER_CREAM]
 
 
 func word_rects() -> Array[Rect2]:
@@ -331,7 +334,6 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var cap_color: Color = EventKinds.UI_ROWS["key_glyph"]["color"]
 	var live := EventKinds.role_color("live")
 	for lesson in _placed:
 		if lesson.has("dir"):
@@ -341,39 +343,33 @@ func _draw() -> void:
 		if lesson.parts.back().has("cluster"):
 			_draw_drive(at, lesson.parts)
 			continue
+		var row := Rect2(at - Vector2(0.0, KEY_H * 0.5), Vector2(row_width(lesson.parts), KEY_H))
+		UiDraw.steel_plate(self, row.grow_individual(PLATE_PAD, PLATE_PAD * 0.7, PLATE_PAD, PLATE_PAD * 0.7))
 		var x := at.x
-		var y := at.y
 		for part in lesson["parts"]:
 			if part.has("key"):
 				var size := Keycap.size_of(part["key"], KEY_H)
-				Keycap.draw(self, Vector2(x + size.x * 0.5, y), part["key"], cap_color, KEY_H)
+				_draw_key(Vector2(x + size.x * 0.5, at.y), part["key"], KEY_H, false, 1.0)
 				x += size.x + GAP
 			else:
 				var word: String = part["word"]
-				UiDraw.text(self, x, y, word, WORD_SIZE, live)
+				UiDraw.text(self, x, at.y, word, WORD_SIZE, Palette.LEDGER_CREAM)
 				x += UiFonts.width(word, WORD_SIZE) + GAP * 2.0
+
+
+# A cream enamel key. Held down it is hollow, so the press shows by shape.
+func _draw_key(at: Vector2, key: String, height: float, down: bool, alpha: float) -> void:
+	var cream := Color(Palette.LEDGER_CREAM, alpha)
+	var steel := Color(UiTokens.INK, alpha)
+	var drawn := Keycap.is_mouse(key)
+	Keycap.draw(self, at, key, cream if down or drawn else steel, height, steel if down else cream, cream if down else cream.darkened(0.35))
 
 
 func _draw_drive(at: Vector2, parts: Array) -> void:
 	var alpha := 1.0 - smoothstep(0.25, 1.0, _steered / maxf(DRIVE_LEARNED, 0.01))
-	var width: float = parts.back().cluster.x
-	var end := at.x + row_width(parts)
-	var x := at.x + width + 6.0
-	var tab := Rect2(x, at.y - 18.0, end - x, 36.0)
-	UiDraw.pill(self, tab, Color(Palette.CHARCOAL, 0.94), Color(Palette.COPPER, 0.85), alpha)
-	UiDraw.text(self, x + 8.0, at.y, DRIVE_WORD, UiTokens.CAPTION, Color(Palette.LEDGER_CREAM, alpha))
-	for i in 2:
-		var tip := Vector2(end - 7.0 - i * 7.0, at.y)
-		draw_polyline(PackedVector2Array([tip + Vector2(-5, -7), tip, tip + Vector2(-5, 7)]), Color(Palette.SODIUM, alpha), 3.0, true)
 	for i in parts.size() - 1:
 		var key: Dictionary = parts[i]
-		var centre: Vector2 = at + key.at
-		var height := width if parts.size() == 2 else DRIVE_KEY
-		var lit_cap: bool = key.down
-		Keycap.draw(self, centre, key.key, Color(Palette.CHARCOAL if lit_cap else Palette.LEDGER_CREAM, alpha), height,
-			Color(Palette.SODIUM if lit_cap else Palette.CHARCOAL, 0.95 * alpha), Color(Palette.SODIUM if lit_cap else Palette.COPPER, alpha))
-		if lit_cap:
-			draw_line(centre + Vector2(-5, 9), centre + Vector2(5, 9), Color(Palette.CHARCOAL, alpha), 2.0)
+		_draw_key(at + key.at, key.key, parts.back().cluster.x if parts.size() == 2 else DRIVE_KEY, key.down, alpha)
 
 
 func _draw_streak(streak: Dictionary, live: Color) -> void:

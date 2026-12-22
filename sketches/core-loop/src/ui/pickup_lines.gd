@@ -3,25 +3,22 @@ extends Control
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
-const Icons := preload("res://src/ui/icons.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 
-const FONT := UiTokens.HEADING
-const ROW := 62.0
+const FONT := UiTokens.BODY
+const ROW := 30.0
 const RISE := float(UiTokens.GAP_M)
-const SLAM := 0.09
-const SWELL := 1.22
 const FADE := 0.25
-const OUTLINE := 6
-const WIDTH := 480.0
-const PLATE_PAD_X := 18.0
-const PLATE_PAD_Y := 5.0
+const OUTLINE := 5
+const WIDTH := 280.0
+const PAD_X := 4.0
+const PAD_Y := 3.0
 const BOTTOM_INSET := 6.0
-const ACCENT_W := 4.0
-const PIP_WIDTH := 14.0
-const PLATE_EXTRA := PLATE_PAD_X * 2.0 + PIP_WIDTH + 10.0
+# The arrowhead before the words: this went up.
+const UP := 14.0
+const EXTRA := PAD_X * 2.0 + UP + 10.0
 
 const MAKER_QUIPS := {
 	"louvre": "Fleet Surplus. Vents hot, bills twice.",
@@ -101,7 +98,7 @@ func show_line(words: String, tint: Color, row: int, life: float) -> void:
 
 
 static func _height(rows: int) -> float:
-	return ROW * rows + RISE + PLATE_PAD_Y * 2.0 + BOTTOM_INSET
+	return ROW * rows + RISE + PAD_Y * 2.0 + BOTTOM_INSET
 
 
 func layout(size_now: Vector2, rows: int) -> void:
@@ -161,10 +158,10 @@ func rect() -> Rect2:
 	var wide := 0.0
 	var rows := 0
 	for line in lines:
-		wide = maxf(wide, minf(size.x - PLATE_EXTRA, font.get_string_size(String(line[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, ceili(FONT * SWELL)).x))
+		wide = maxf(wide, minf(size.x - EXTRA, font.get_string_size(String(line[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x))
 		rows = maxi(rows, int(line[2]) + 1)
 	var h := _height(rows)
-	return Rect2(position + Vector2.DOWN * (size.y - h), Vector2(maxf(size.x, wide + PLATE_EXTRA), h))
+	return Rect2(position + Vector2.DOWN * (size.y - h), Vector2(maxf(size.x, wide + EXTRA), h))
 
 
 func drawn_words() -> PackedStringArray:
@@ -193,34 +190,25 @@ func word_colors() -> Array[Color]:
 
 func _draw() -> void:
 	var font := UiFonts.bold()
-	var keeper_fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
-	var diamond := Icons.shape("diamond")
 	for line in lines:
 		var age: float = line[3]
 		var life: float = line[4]
-		var t := clampf(age / life, 0.0, 1.0)
 		var leave := clampf((age - (life - FADE)) / FADE, 0.0, 1.0)
-		var alpha := 1.0 - leave
-		var scale_now := 1.0 if UiTokens.reduced_motion or age >= SLAM else lerpf(SWELL, 1.0, age / SLAM)
-		var lift := 0.0 if UiTokens.reduced_motion else RISE * t
-		var base := size.y - PLATE_PAD_Y - BOTTOM_INSET - ROW * int(line[2]) - lift - font.get_descent(FONT)
-		var px := int(round(FONT * scale_now))
+		var alpha := FlashGuard.info(1.0 - leave)
+		var lift := 0.0 if UiTokens.reduced_motion else RISE * clampf(age / life, 0.0, 1.0)
+		var base := size.y - PAD_Y - BOTTOM_INSET - ROW * int(line[2]) - lift - font.get_descent(FONT)
 		var words := String(line[0])
-		var text_size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-		# A long name shrinks to stay inside its plate.
-		var room := size.x - PLATE_EXTRA
-		if text_size.x > room:
-			px = floori(px * room / text_size.x)
-			text_size = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-		var at := Vector2(PLATE_PAD_X + PIP_WIDTH + 8.0, base)
-		var tint := UiTokens.lift_contrast(line[1] as Color, keeper_fill, 4.5)
-		var box := Rect2(
-			Vector2(0.0, base - font.get_ascent(px) - PLATE_PAD_Y),
-			Vector2(text_size.x + PLATE_EXTRA, font.get_height(px) + PLATE_PAD_Y * 2.0)
-		)
-		UiDraw.hand_plate(self, box, UiTokens.Hand.KEEPER, alpha)
-		var fg_alpha := FlashGuard.info(alpha)
-		var pip_rect := Rect2(Vector2(PLATE_PAD_X, box.get_center().y - PIP_WIDTH * 0.5), Vector2(PIP_WIDTH, PIP_WIDTH))
-		UiDraw.icon(self, diamond, pip_rect, Color(tint, fg_alpha))
-		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, OUTLINE, Color(UiDraw.OUTLINE, alpha))
-		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(tint, fg_alpha))
+		var px: int = FONT
+		# A long name shrinks to stay inside its row.
+		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if wide > size.x - EXTRA:
+			px = floori(px * (size.x - EXTRA) / wide)
+		var ink := Color(line[1] as Color, alpha)
+		var ground := Color(UiDraw.OUTLINE, alpha)
+		var tip := Vector2(PAD_X + UP * 0.5, base - font.get_ascent(px) * 0.72)
+		var arrow := PackedVector2Array([tip + Vector2(-UP * 0.5, UP * 0.6), tip, tip + Vector2(UP * 0.5, UP * 0.6)])
+		draw_polyline(arrow, ground, 7.0, true)
+		draw_polyline(arrow, ink, 3.5, true)
+		var at := Vector2(PAD_X + UP + 8.0, base)
+		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, OUTLINE, ground)
+		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)

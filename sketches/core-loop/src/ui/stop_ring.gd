@@ -6,6 +6,7 @@ extends Control
 
 const LandingBook := preload("res://src/combat/landing_book.gd")
 const Palette := preload("res://src/core/palette.gd")
+const DangerMark := preload("res://src/ui/danger_mark.gd")
 
 const BALL_RADIUS_M := 1.05
 # Screen sizes at a 1080 line viewport.
@@ -15,12 +16,9 @@ const WEDGE_LENGTH := 44.0
 const WEDGE_REACH := 120.0
 const WEDGE_HALF := 17.0
 const WEDGE_GROW := 9.0
-const ARROW_INK := 9.0
-const ARROW_LINE := 4.5
 # A circle on the ground seen from above reads a little flat.
 const SQUASH := 0.82
 const LINGER_S := 0.6
-const CHEVRON := 15.0
 const CHEVRON_RUN := 1.1
 
 var game
@@ -108,10 +106,7 @@ func _draw_way_out(centre: Vector2, radius: float, scale_px: float) -> void:
 	var yaw := LandingBook.exit_yaw()
 	var out := _screen_dir(game.player.shown_position() + Vector3(sin(yaw), 0.0, cos(yaw)))
 	for i in 2:
-		var at := radius + (float(i) + _run) * CHEVRON * 1.5 * scale_px
-		var tip := _on_ring(centre, out, at + CHEVRON * scale_px)
+		var at := radius + (float(i) + _run) * DangerMark.ARROW * 1.5 * scale_px
 		var base := _on_ring(centre, out, at)
-		var side := (tip - base).orthogonal().normalized() * CHEVRON * scale_px
-		var arrow := PackedVector2Array([base + side, tip, base - side])
-		draw_polyline(arrow, Color(Palette.CHARCOAL, 0.7), ARROW_INK * scale_px, true)
-		draw_polyline(arrow, Palette.LEDGER_CREAM, ARROW_LINE * scale_px, true)
+		var dir := (_on_ring(centre, out, at + 1.0) - base).normalized()
+		DangerMark.draw_arrowhead(self, DangerMark.arrowhead(base, dir, DangerMark.ARROW * scale_px), scale_px)

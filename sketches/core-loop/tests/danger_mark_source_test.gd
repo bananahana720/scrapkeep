@@ -1,10 +1,8 @@
 extends SceneTree
 
-# PF-16 (w42 first-timer film): the "!" diamond said the ball was in danger and not where the
-# attack came from, so a lobber's shell was blamed on a world event and a chaser's lane on a
-# boiler. The dodge watch now records the attack's source (a shell's launch point, a lane's
-# start, a ring's middle), the HUD gives the danger mark the screen direction of it, and the
-# mark draws a bone triangle outside the diamond that way. The way-out chevrons stay on the floor.
+# A warning has to say where the hit comes from and which way is clear. The dodge watch records
+# the attack's source (a shell's launch point, a lane's start, a ring's middle), and the red wedge
+# beside the ball points in from there. Two cream arrowheads stand on the clear side.
 
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -12,7 +10,6 @@ const NearMiss := preload("res://src/combat/near_miss.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
-const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("danger_mark_source_test")
@@ -91,12 +88,11 @@ func _angle(a: Vector2, b: Vector2) -> float:
 
 
 # A real mark over a real camera: the escape goes in through aim(), the HUD's own call.
-func _mark_for(ball: Vector3, source: Vector3) -> Node:
+func _mark_for(ball: Vector3, source: Vector3, clear := Vector3.ZERO, velocity := Vector3.ZERO) -> Node:
 	var mark := DangerMark.new()
 	root.add_child(mark)
 	mark.show_run(0.5)
-	mark.aim(_cam, ball, {"source": source, "dir": Vector3.ZERO})
-	mark.follow(_cam.unproject_position(ball + _cam.global_basis.y * 1.0))
+	mark.aim(_cam, ball, {"source": source, "dir": clear}, velocity)
 	return mark
 
 
@@ -108,11 +104,11 @@ func _directions(ball: Vector3) -> void:
 		var source := _cam.project_position(ball_px + screen * 300.0, 30.0)
 		var want: Vector2 = (_cam.unproject_position(source) - ball_px).normalized()
 		var mark := _mark_for(ball, source)
-		var tip: Vector2 = mark.spike_tip() - mark._at
+		var red: PackedVector2Array = mark.wedge()
+		var middle: Vector2 = (red[0] + red[1] + red[2]) / 3.0 - ball_px
 		seen += 1
-		_t.check("2a on screen, direction %d: the spike's tip points from the ball's screen point to the source's" % k, tip != Vector2.ZERO and _angle(tip, want) <= 5.0, "tip %s want %s, %.1f deg apart" % [tip, want, _angle(tip, want)])
-		var pts: PackedVector2Array = DangerMark.spike_points(mark.pointer, DangerMark.spike_reach(mark.pointer, mark._at, mark.ball_box))
-		_t.check("2a direction %d: the drawn outline's tip is that tip" % k, pts.size() == 3 and pts[2].distance_to(tip) < 0.01)
+		_t.check("2a on screen, direction %d: the red wedge stands on the attacker's side" % k, _angle(middle, want) <= 5.0, "wedge %s want %s" % [middle, want])
+		_t.check("2a direction %d: and its tip points in at the ball" % k, red[0].distance_to(ball_px) < red[1].distance_to(ball_px) and red[0].distance_to(ball_px) < red[2].distance_to(ball_px))
 		mark.free()
 	_t.check("2a looped", seen == 8)
 	# Behind the camera (it looks toward -z from z 16): the way the source lies across the camera's
@@ -122,57 +118,38 @@ func _directions(ball: Vector3) -> void:
 		var off: Vector3 = source - ball
 		var want := Vector2(off.dot(_cam.global_basis.x), -off.dot(_cam.global_basis.y)).normalized()
 		var mark := _mark_for(ball, source)
-		var tip: Vector2 = mark.spike_tip() - mark._at
 		behind += 1
-		_t.check("2b behind the camera %s: the tip points to its screen edge" % [source], _cam.is_position_behind(source) and tip != Vector2.ZERO and _angle(tip, want) <= 5.0, "tip %s want %s" % [tip, want])
+		_t.check("2b behind the camera %s: the wedge stands toward its screen edge" % [source], _cam.is_position_behind(source) and _angle(mark.pointer, want) <= 5.0, "wedge %s want %s" % [mark.pointer, want])
 		mark.free()
 	_t.check("2b looped", behind == 3)
 	_t.check("2c a source on the ball has no direction", DangerMark.screen_dir(_cam, ball, ball) == Vector2.ZERO)
 
 
 func _geometry(ball: Vector3) -> void:
-	var mark := _mark_for(ball, Vector3(8.0, 0.0, -10.0))
-	var diamond: Rect2 = mark._box(mark._at)
-	var looped := 0
-	for k in 8:
-		var dir := Vector2(sin(k * TAU / 8.0), -cos(k * TAU / 8.0))
-		mark.pointer = dir
-		mark.ball_box = Rect2()
-		var reach := DangerMark.spike_reach(dir, mark._at, mark.ball_box)
-		var tip: Vector2 = mark.spike_tip()
-		looped += 1
-		_t.near("3a direction %d: the tip is 22 px beyond the diamond's edge" % k, (tip - mark._at).length() - DangerMark.edge_along(dir), DangerMark.SPIKE_LEN, 0.01)
-		_t.check("3a direction %d: the tip is outside the diamond's box" % k, not diamond.has_point(tip))
-		_t.check("3b direction %d: rect() contains the tip" % k, mark.rect().grow(0.5).has_point(tip), "rect %s tip %s" % [mark.rect(), tip])
-		_t.check("3b direction %d: and the diamond's own box" % k, mark.rect().encloses(diamond))
-	_t.check("3 looped", looped == 8)
-	_t.eq("3c the spike is the diamond's fill colour", DangerMark.spike_color(), DangerMark.FILL_COLOR)
-	_t.check("3c and not the chevrons' bone", DangerMark.spike_color() != UiTokens.TEXT)
-	# The ball under the mark: the tip keeps 2 px off its box, and is left out when under 8 px remain.
-	var stopped := 0
-	for gap in [30.0, 20.0, 14.0, 6.0]:
-		for k in 8:
-			var dir := Vector2(sin(k * TAU / 8.0), -cos(k * TAU / 8.0))
-			mark.pointer = dir
-			# A ball box straight under the mark, its top `gap` px under the diamond's box.
-			mark.ball_box = Rect2(Vector2(mark._at.x - 22.0, diamond.end.y + gap), Vector2(44.0, 44.0))
-			var tip: Vector2 = mark.spike_tip()
-			var reach := DangerMark.spike_reach(dir, mark._at, mark.ball_box)
-			stopped += 1
-			_t.check("4 gap %d direction %d: the tip never enters the ball's box" % [gap, k], not mark.ball_box.has_point(tip), "tip %s box %s" % [tip, mark.ball_box])
-			_t.check("4 gap %d direction %d: and no spike under 8 px is drawn" % [gap, k], reach == 0.0 or reach >= DangerMark.SPIKE_MIN)
-			if k == 4 and gap == 20.0:
-				_t.check("4 straight down with the ball 20 px under: shortened, not full", reach > 0.0 and reach < DangerMark.SPIKE_LEN, "reach %.1f" % reach)
-				_t.check("4 and it stops 2 px short of the box", absf(tip.y - (mark.ball_box.position.y - DangerMark.BALL_CLEAR)) <= 1.0, "tip y %.1f box top %.1f" % [tip.y, mark.ball_box.position.y])
-			if k == 4 and gap == 6.0:
-				_t.eq("4 straight down with the ball 6 px under: no spike", reach, 0.0)
-				_t.check("4 and rect() is the diamond's box alone", mark.rect() == diamond)
-	_t.eq("4 looped", stopped, 32)
-	# The reticle's box (avoid) is kept clear the same way: the HUD's name and tags avoid rect().
-	mark.ball_box = Rect2()
-	mark.pointer = Vector2.DOWN
-	mark.avoid = Rect2(Vector2(mark._at.x - 40.0, diamond.end.y + 10.0), Vector2(80.0, 80.0))
-	_t.check("4 a spike aimed at the reticle's box stops short of it", not mark.avoid.has_point(mark.spike_tip()) and not mark.rect().intersects(mark.avoid), "rect %s avoid %s" % [mark.rect(), mark.avoid])
+	var ball_px := _cam.unproject_position(ball)
+	var mark := _mark_for(ball, Vector3(-8.0, 0.0, -10.0), Vector3.RIGHT)
+	var last := INF
+	for i in 11:
+		mark.show_run(i / 10.0)
+		var far: float = mark.wedge()[0].distance_to(ball_px)
+		_t.check("3a at %d tenths of the warning the wedge is nearer than before" % i, far < last, "%.1f after %.1f" % [far, last])
+		last = far
+	_t.check("3a and it touches the ball as the hit lands", last <= mark.ball_box.size.x * 0.5 + 1.0, "tip %.1f px from the middle, ball %.1f" % [last, mark.ball_box.size.x * 0.5])
+	var arrows: Array = mark.arrows()
+	_t.eq("3b two arrowheads show the clear side", arrows.size(), 2)
+	for arrow in arrows:
+		_t.check("3b they stand on that side and point away from the ball", arrow[1].x > ball_px.x and arrow[1].distance_to(ball_px) > arrow[0].distance_to(ball_px))
+		for point in arrow:
+			_t.check("3b clear of the ball and inside rect()", not mark.ball_box.has_point(point) and mark.rect().grow(1.0).has_point(point), "point %s ball %s" % [point, mark.ball_box])
+	mark.free()
+	mark = _mark_for(ball, Vector3(-8.0, 0.0, -10.0), Vector3.RIGHT, Vector3.LEFT * 24.0)
+	_t.check("3c at speed no arrow asks the ball to turn back", mark.arrows().is_empty() and mark.shown())
+	mark.free()
+	mark = _mark_for(ball, Vector3(-8.0, 0.0, -10.0), Vector3.RIGHT, Vector3.FORWARD * 24.0)
+	_t.eq("3c an arrow across the way it rolls stays", mark.arrows().size(), 2)
+	mark.free()
+	mark = _mark_for(ball, Vector3(-8.0, 0.0, -10.0), Vector3.RIGHT, Vector3.LEFT * 4.0)
+	_t.eq("3c and a slow ball is shown the way back", mark.arrows().size(), 2)
 	mark.free()
 
 

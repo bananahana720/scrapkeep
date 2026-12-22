@@ -8,10 +8,19 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const REACH := 96.0
 const LENGTH := 46.0
 const HALF := 17.0
+# Two cream arrowheads on the clear side.
+const ARROW := 15.0
+const ARROW_GAP := 26.0
+const ARROW_INK := 9.0
+const ARROW_LINE := 4.5
+# Faster than this, an arrow against the way the ball rolls would ask it to brake.
+const FAST := 8.0
 const POINTER_MIN_PX := 14.0
 const POINTER_HIDE_PX := 8.0
 
 var pointer := Vector2.ZERO
+# Screen direction of the clear side, or zero when no arrow stands.
+var way := Vector2.ZERO
 var ball_box := Rect2()
 var run := -1.0
 var _pointer_latched := false
@@ -34,8 +43,9 @@ func shown() -> bool:
 	return run >= 0.0
 
 
-func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
+func aim(cam: Camera3D, ball: Vector3, escape: Dictionary, velocity := Vector3.ZERO) -> void:
 	var dir := Vector2.ZERO
+	var out := Vector2.ZERO
 	var box := Rect2()
 	if cam != null and escape.has("source"):
 		var source: Vector3 = escape["source"]
@@ -46,10 +56,14 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 			var c := cam.unproject_position(ball).round()
 			var r := roundf((cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length())
 			box = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+			var clear: Vector3 = escape.get("dir", Vector3.ZERO)
+			if clear != Vector3.ZERO and not (velocity.length() > FAST and clear.dot(velocity.normalized()) < -0.3):
+				out = screen_dir(cam, ball, ball + clear * 3.0)
 	else:
 		_pointer_latched = false
-	if dir != pointer or box != ball_box:
+	if dir != pointer or box != ball_box or out != way:
 		pointer = dir
+		way = out
 		ball_box = box
 		queue_redraw()
 
@@ -80,9 +94,31 @@ func wedge() -> PackedVector2Array:
 	return PackedVector2Array([tip, base + side, base - side])
 
 
+# The outlines of the arrowheads, inner one first.
+func arrows() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	if shown() and ball_box.has_area() and way != Vector2.ZERO:
+		for i in 2:
+			out.append(arrowhead(ball_box.get_center() + way * (ball_box.size.x * 0.5 + ARROW_GAP + ARROW * 1.5 * i), way, ARROW))
+	return out
+
+
+static func arrowhead(base: Vector2, dir: Vector2, size: float) -> PackedVector2Array:
+	var side := dir.orthogonal() * size
+	return PackedVector2Array([base + side, base + dir * size, base - side])
+
+
+static func draw_arrowhead(canvas: CanvasItem, points: PackedVector2Array, scale_px := 1.0) -> void:
+	canvas.draw_polyline(points, Color(Palette.CHARCOAL, 0.7), ARROW_INK * scale_px, true)
+	canvas.draw_polyline(points, Palette.LEDGER_CREAM, ARROW_LINE * scale_px, true)
+
+
 func rect() -> Rect2:
 	var box := Rect2()
-	for point in wedge():
+	var points := wedge()
+	for arrow in arrows():
+		points.append_array(arrow)
+	for point in points:
 		box = box.expand(point) if box.has_area() else Rect2(point, Vector2.ONE)
 	return box
 
@@ -97,3 +133,5 @@ func _draw() -> void:
 		spill.append(mid + (point - mid) * 1.45)
 	draw_colored_polygon(spill, Color(Palette.HAZARD, 0.25))
 	draw_colored_polygon(red, Color(Palette.HAZARD, lerpf(0.6, 1.0, run)))
+	for arrow in arrows():
+		draw_arrowhead(self, arrow)
