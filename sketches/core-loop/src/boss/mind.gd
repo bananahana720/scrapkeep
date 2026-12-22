@@ -210,6 +210,7 @@ func _hide_stage_behind_arena() -> void:
 	if _arena_dress == null or ctx == null or ctx.terrain == null:
 		return
 	var stage_root: Node3D = ctx.terrain.geometry_root(ctx.terrain.stage)
+	_arena_dress.take_distance(stage_root, ctx.terrain.environment)
 	if stage_root != null and is_instance_valid(stage_root) and stage_root != pad:
 		if stage_root.visible:
 			_hidden_stage_nodes.append(stage_root)
@@ -446,6 +447,8 @@ func _on_warden_died(at: Vector3, scrap: int) -> void:
 	_clear_preview()
 	_phases = null
 	_free_hands()
+	if is_instance_valid(_arena_dress):
+		_arena_dress.lights_down()
 	super(at, scrap)
 
 

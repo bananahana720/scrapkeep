@@ -21,8 +21,8 @@ const ROWS := {
 	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "beds": true, "lake": 124.0},
 	"park_pit": {"land": "mine", "sky": "noon", "mined": true},
 	"park_sinkhole": {"sky": "afternoon"},
-	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00022, "haze": Color(1.05, 1.0, 0.94)},
-	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -32.0, "y": 290.0, "air": 0.00022, "haze": Color(1.08, 1.02, 0.97)},
+	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00018, "haze": Color(1.05, 1.0, 0.94)},
+	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -32.0, "y": 290.0, "air": 0.00022, "haze": Color(1.08, 1.02, 0.97), "towers": true},
 }
 # Each ring's half width, its first layer of shape (slopes, open sky, shore), its sun layer in the park's own file
 # and its marks: washes and tracks, or in mining country spoil at 0 and lava at 1.
@@ -41,6 +41,9 @@ var _paints: Array[ShaderMaterial] = []
 var _slices: Array[MeshInstance3D] = []
 var _environment: Environment
 var _seen := []
+# The clock towers, which only an arena behind the park shows, and what their lights do.
+var _towers: MeshInstance3D
+var _lights: Tween
 # Each pillar: its stone, its trees, how large it stands, the meshes of both at each level, and the level it shows.
 var _pillars := []
 
@@ -54,9 +57,60 @@ static func stand(stage_root: Node3D, map: String, environment: Environment) -> 
 	land.start(map, environment)
 
 
+# An arena that hides its stage takes the stage's land along, and with it come the clock towers. An arena without a
+# stage behind it gets land of its own.
+static func lend(stage_root: Node3D, arena: Node3D, map: String, environment: Environment) -> Node3D:
+	var land := stage_root.get_node_or_null(NAME) as Node3D if stage_root != null else null
+	if land == null:
+		stand(arena, map, environment)
+		land = arena.get_node_or_null(NAME)
+		if land != null:
+			land.top_level = true
+	else:
+		land.finish()
+		land.reparent(arena)
+	if land != null:
+		# The stage may already have sunk out of sight. The land stays where it belongs.
+		land.global_transform = Transform3D.IDENTITY
+		land.show_towers(true)
+	return land
+
+
+func give_back(stage_root: Node3D) -> void:
+	show_towers(false)
+	if stage_root == null or top_level:
+		return
+	if stage_root.has_node(NAME):
+		queue_free()
+	else:
+		reparent(stage_root)
+		transform = Transform3D.IDENTITY
+
+
+func show_towers(shown: bool) -> void:
+	_row.towers_shown = shown
+	if _lights != null:
+		_lights.kill()
+	if _towers != null:
+		_towers.visible = shown
+		_towers.material_override.set_shader_parameter("lights", 1.0)
+
+
+# The one switch for whoever wins out there: every light goes down one notch and stays there.
+func lights_down() -> void:
+	const NOTCH := 0.22
+	const SECONDS := 3.5
+	if _towers == null:
+		return
+	if _lights != null:
+		_lights.kill()
+	_lights = create_tween()
+	_lights.tween_property(_towers.material_override, "shader_parameter/lights", NOTCH, SECONDS).set_trans(Tween.TRANS_SINE)
+
+
 func start(map: String, environment: Environment) -> void:
 	_map = map
-	_row = ROWS[map]
+	_row = ROWS[map].duplicate()
 	_environment = environment
 	var path := DIR + map + ".tres"
 	if ResourceLoader.load_threaded_request(path) == OK:
@@ -187,6 +241,8 @@ func finish() -> void:
 		water.set_shader_parameter("clear", _maps.own_maps)
 		water.set_shader_parameter("shape_near", _maps.near_maps)
 		water.set_shader_parameter("shape_wide", _maps.wide_maps)
+	if _files.has("towers"):
+		_stand_towers()
 	if _row.has("sea"):
 		_stand_pillars()
 		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
@@ -207,7 +263,13 @@ func finish() -> void:
 	_files = {}
 	_maps = {}
 	follow_light()
-	RenderingServer.frame_pre_draw.connect(_show_slices)
+	_enter_tree()
+
+
+# Also when the land moves to another parent.
+func _enter_tree() -> void:
+	if is_ready() and not RenderingServer.frame_pre_draw.is_connected(_show_slices):
+		RenderingServer.frame_pre_draw.connect(_show_slices)
 
 
 # A ring's slices share one paint.
@@ -304,6 +366,21 @@ func _stand_pillars() -> void:
 			add_child(view)
 			parts.append(view)
 		_pillars.append([parts[0], parts[1], size, meshes, 2])
+
+
+func _stand_towers() -> void:
+	var model: Node = _files.towers[0].instantiate()
+	_towers = model.find_child("Towers", true, false)
+	_towers.owner = null
+	_towers.get_parent().remove_child(_towers)
+	model.free()
+	var paint := ShaderMaterial.new()
+	paint.shader = _files.tower_shader
+	_towers.material_override = paint
+	_always_drawn(_towers)
+	add_child(_towers)
+	_paints.append(paint)
+	show_towers(_row.get("towers_shown", false))
 
 
 # The nearer a pillar the finer its mesh. It turns coarse a little farther out than it turned fine.

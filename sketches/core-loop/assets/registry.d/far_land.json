@@ -291,6 +291,18 @@
    }
   },
   {
+   "id": "far_high_wide_7",
+   "path": "res://assets/far/high/wide_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
    "id": "far_mine_near_0",
    "path": "res://assets/far/mine/near_0.glb",
    "class": "landform",
@@ -2071,8 +2083,8 @@
    "loader": "src/presentation/far_land.gd",
    "origin": "centre",
    "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+    "source": "Original dead clock towers of cut stone made in tools/far_tower.py",
+    "recipe": "python tools/far_tower.py."
    }
   }
  ]

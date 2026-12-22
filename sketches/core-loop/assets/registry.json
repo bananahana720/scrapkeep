@@ -743,6 +743,18 @@
    }
   },
   {
+   "id": "far_high_wide_7",
+   "path": "res://assets/far/high/wide_7.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original ground worn by water and rockfall in tools/far_land.py",
+    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
+   }
+  },
+  {
    "id": "far_mine_near_0",
    "path": "res://assets/far/mine/near_0.glb",
    "class": "landform",
@@ -2513,6 +2525,18 @@
     "recipe": "python tools/far_sky.py noon kloofendal_48d_partly_cloudy_puresky_8k.hdr",
     "source": "assets/far/sky/far_skies.LICENSE.txt (Poly Haven, CC0)",
     "note": "fine cloud shapes, in stops from the light picture"
+   }
+  },
+  {
+   "id": "far_towers_0",
+   "path": "res://assets/far/towers_0.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/presentation/far_land.gd",
+   "origin": "centre",
+   "provenance": {
+    "source": "Original dead clock towers of cut stone made in tools/far_tower.py",
+    "recipe": "python tools/far_tower.py."
    }
   },
   {
@@ -58220,6 +58244,7 @@
   "far_high_wide_4.webp",
   "far_high_wide_5",
   "far_high_wide_6",
+  "far_high_wide_7",
   "far_mine_near_0",
   "far_mine_near_0.webp",
   "far_mine_near_1",
@@ -58371,6 +58396,7 @@
   "far_sky_noon_fine_2.webp",
   "far_sky_noon_fine_3.webp",
   "far_sky_noon_light.hdr",
+  "far_towers_0",
   "fd_bridge_bay",
   "fd_bridge_end",
   "fd_bundle",

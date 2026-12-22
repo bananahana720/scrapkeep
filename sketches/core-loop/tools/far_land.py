@@ -1,6 +1,7 @@
 """Make the land beyond a park's edge, once, offline.
 
   python far_land.py <world> [--quick]      worlds: plateau, mine, high
+  python far_land.py high --close           only the hills across the near ring's edge
 
 Beds of hard and soft rock are laid down, a river and its side streams cut into
 them, and every slope fails back to the angle its bed can hold. Hard beds stand
@@ -444,6 +445,7 @@ class High:
     """Seen from the top of the world: a worn-down tableland a kilometre below the decks. What is
     left stands as tables, fins and needles in a sea of cloud."""
     name = "high"
+    under = -390.0  # 70 m below the calm top of the cloud
     share = 0.92  # the cloud sea needs the rest of the triangles
     parks = {"park_islands": {"sun": (-16.0, 20.0), "y": 0.0}, "park_crown": {"sun": (-6.0, 60.0), "turn": 1, "y": 0.0}}
     beds = Beds([(-2000, 0.9), (-560, 0.2), (-500, 0.85), (-430, 0.1), (-370, 0.95), (-255, 0.1), (-215, 0.9), (-120, 0.12),
@@ -886,6 +888,48 @@ def write_wedges(folder, name, mesh, most=7600):
     print(f"  {folder.name}/{name}: {len(parts)} slices", flush=True)
 
 
+def read_mesh(path):
+    """Places, normals and triangles of a file write_glb wrote with one mesh in it."""
+    blob = path.read_bytes()
+    size = struct.unpack_from("<I", blob, 12)[0]
+    head, at = json.loads(blob[20:20 + size]), 28 + size
+    def part(i, kind, wide):
+        view = head["bufferViews"][head["accessors"][i]["bufferView"]]
+        return np.frombuffer(blob, kind, view["byteLength"] // 4, at + view["byteOffset"]).reshape(-1, wide)
+    given = head["meshes"][0]["primitives"][0]
+    return part(given["attributes"]["POSITION"], "<f4", 3), part(given["attributes"]["NORMAL"], "<f4", 3), part(given["indices"], "<u4", 3)
+
+
+def close_hills(folder, under):
+    """The parks in the cloud do without the near ring. A hill that stands across its edge would be open on that side,
+    so the outer ring takes the hill's near half along, as far down as `under`."""
+    def one(paths):
+        parts, first = [read_mesh(p) for p in paths], 0
+        tris = []
+        for part in parts:
+            tris.append(part[2].astype(np.int64) + first)
+            first += len(part[0])
+        return np.vstack([p[0] for p in parts]), np.vstack([p[1] for p in parts]), np.vstack(tris)
+    def reach(at):
+        return np.maximum(np.abs(at[..., 0]), np.abs(at[..., 2]))
+    pos, nor, tri = one(sorted(folder.glob("near_*.glb")))
+    _, same = np.unique(pos, axis=0, return_inverse=True)
+    corners = same.reshape(-1)[tri]
+    high = pos[tri][:, :, 1].max(1) > under
+    known = np.zeros(corners.max() + 1, bool)
+    known[corners[high & (reach(pos[tri]).max(1) > NEAR - 1)]] = True
+    while True:
+        take = high & known[corners].any(1)
+        before = known.sum()
+        known[corners[take]] = True
+        if known.sum() == before:
+            break
+    outer = one(sorted(folder.glob("wide_*.glb"), key=lambda p: int(p.stem.split("_")[1])))
+    keep = reach(outer[0][outer[2]].mean(1)) > NEAR
+    print(f"  {take.sum()} triangles close the hills across the edge", flush=True)
+    write_wedges(folder, "Wide", (np.vstack([outer[0], pos]), np.vstack([outer[1], nor]), np.vstack([outer[2][keep], tri[take] + len(outer[0])])))
+
+
 def sun_of(row):
     pitch, yaw = np.radians(row[0]), np.radians(row[1])
     # The way the light comes from, as Godot turns a light whose rest direction is -z.
@@ -947,6 +991,8 @@ def dress(world, wide, near, wide_mark, near_mark, quick=False):
               "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(29500 * scale), 0, 1e-4)}
     for name, mesh in meshes.items():
         write_wedges(OUT / world.name, name, mesh)
+    if hasattr(world, "under"):
+        close_hills(OUT / world.name, world.under)
     lake = getattr(world, "lake", None)
     for name, h, mark, half in (("wide", wide, wide_mark, WIDE), ("near", near, near_mark, NEAR)):
         write_layers(OUT / world.name, name, shape_of(h, half) + [shore_of(h, half, lake), mark], 1024 if quick else 2048)
@@ -972,6 +1018,9 @@ WORLDS = {"plateau": Plateau, "mine": Mine, "high": High}
 def main(args):
     world = WORLDS[args[0]]()
     quick = "--quick" in args
+    if "--close" in args:
+        close_hills(OUT / world.name, world.under)
+        return
     cache = HERE.parent.parent / "artifacts" / "local" / "far"
     cache.mkdir(parents=True, exist_ok=True)
     store = cache / f"{world.name}.npz"

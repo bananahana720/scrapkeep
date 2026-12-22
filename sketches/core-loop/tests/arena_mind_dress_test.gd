@@ -68,6 +68,12 @@ func _run() -> void:
 	var seen = Harness.counter(_game)
 	var fight: Dictionary = await Harness.fight(_game, mod, 2000, seen)
 	_t.check("the dressed real fight reaches defeat", fight["defeated"])
+	var towers := dress.find_child("Towers", true, false) as MeshInstance3D
+	for i in 400:
+		if towers == null or float(towers.material_override.get_shader_parameter("lights")) < 0.5:
+			break
+		await physics_frame
+	_t.check("the far clock towers dim once the fight is won", towers != null and float(towers.material_override.get_shader_parameter("lights")) < 0.5)
 	_assert_environment("defeat restores", saved)
 	mod.exit_arena()
 	_assert_environment("exit after defeat stays restored", saved)
@@ -174,7 +180,7 @@ func _surface_checks(dress: Node3D) -> void:
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())
 	# W49-MAPS: the five reused Highdraft parts, the Sky-Deck's edge posts and its inlay sheet.
-	_t.eq("the summit kit uses seven surfaces", surfaces, 7)
+	_t.eq("the summit kit uses five surfaces", surfaces, 5)
 	# Malformed surface materials are a normal loader rejection, never a null dereference.
 	var null_mat := ArrayMesh.new()
 	null_mat.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (BoxMesh.new() as Mesh).surface_get_arrays(0))
@@ -186,7 +192,7 @@ func _surface_checks(dress: Node3D) -> void:
 
 
 func _geometry_checks(dress: Node3D) -> void:
-	for label in ["SummitIsland", "EdgeFascia", "UndersideRibs", "CloudDeck", "DistantMesas", "EdgePosts", "DeckInlays"]:
+	for label in ["SummitIsland", "EdgeFascia", "UndersideRibs", "EdgePosts", "DeckInlays"]:
 		_t.check("required summit piece " + label, dress.get_node_or_null(label) != null)
 	var island := dress.get_node("SummitIsland") as MeshInstance3D
 	var bounds: AABB = island.transform * island.mesh.get_aabb()
@@ -208,12 +214,6 @@ func _geometry_checks(dress: Node3D) -> void:
 	_t.check("fascia implies no walkable surface beyond the collider", rim_inside)
 	_t.check("fascia leaves the whole fight top flat", rim_flat)
 	_t.check("lower fascia stands outside the opaque stone wall", fascia_exposed)
-	var clouds := dress.get_node("CloudDeck") as MultiMeshInstance3D
-	_t.eq("cloud banks surround the summit", clouds.multimesh.instance_count, 36)
-	_t.check("cloud banks stay below and outside combat", _sky_clear(clouds, true))
-	var mesas := dress.get_node("DistantMesas") as MultiMeshInstance3D
-	_t.eq("seven far mesas surround the summit", mesas.multimesh.instance_count, 7)
-	_t.check("mesas remain beyond the fight and its buffer", _sky_clear(mesas, false))
 	_deck_checks(dress)
 
 
