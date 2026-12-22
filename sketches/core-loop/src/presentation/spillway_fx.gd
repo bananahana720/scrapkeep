@@ -55,6 +55,11 @@ func _stand(spot: Dictionary, row: Dictionary, sites: ParkSites) -> void:
 	a.transform = Transform3D(Basis(Vector3.UP, ParkSites.yaw_toward(-f["run"])), Vector3(at.x, top + float(spot.get("lift", 0.0)), at.y) + spot.get("offset", Vector3.ZERO))
 	add_child(a)
 	placed.append(a)
+	if spot.get("unseen", false):
+		# A chimney with smoke of its own only wants the breath. No camera draws layer 0, and the voice goes on.
+		for puff: VisualInstance3D in a.emitters + a.impostors:
+			puff.layers = 0
+		return
 	_attach_mist_veil(self, a.transform.origin, Vector3(-f["run"].x, 0.0, -f["run"].y))
 
 

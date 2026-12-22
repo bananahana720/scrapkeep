@@ -19,7 +19,8 @@
         37.8,
         38.6
       ],
-      "lift": 0.5
+      "lift": 0.5,
+      "unseen": true
     },
     {
       "set": "landmark_dam",

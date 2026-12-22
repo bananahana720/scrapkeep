@@ -16,6 +16,8 @@ uniform sampler2D wear_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dents_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 // Teal, cream, signal orange, iron grey, red lead, yellow.
 uniform vec3 paints[6] : source_color;
+// The biggest plate a crew could swap on the spot.
+const float PATCH_M2 = 9.0;
 // How much paint is gone from a plate that nothing rubs.
 uniform float age : hint_range(0.0, 1.0) = 0.16;
 uniform float water_mps = 15.0;
@@ -180,8 +182,8 @@ void fragment() {
 	}
 	float gone = age * (0.15 + 1.5 * fract(seed * 5.3)) * (0.45 + 1.1 * broad.r) + trodden * 0.95 + (ring * 0.25 + head * 0.14) * (1.0 - trodden)
 		+ grime * 0.16 * near.r + smoothstep(0.80, 1.0, drip) * 0.10 * steep;
-	// One plate in sixteen was replaced late: primer, never painted over.
-	bool patched = ridden && fract(seed * 7.31) < 0.062;
+	// One small plate in sixteen was replaced late: primer, never painted over.
+	bool patched = ridden && fract(seed * 7.31) < 0.062 && size.x * size.y < PATCH_M2;
 	float painted = smoothstep(gone - 0.012, gone + 0.012 + pixel * 0.4, near.g);
 	float primed = smoothstep(gone - 0.075, gone - 0.045 + pixel * 0.4, near.g);
 	vec3 coat = paints[patched ? 4 : paint];

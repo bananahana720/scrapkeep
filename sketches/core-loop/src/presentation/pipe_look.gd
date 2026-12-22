@@ -11,6 +11,8 @@ const BracedPlate := preload("res://src/presentation/braced_plate.gd")
 const WorksSound := preload("res://src/presentation/works_sound.gd")
 const SunShafts := preload("res://src/presentation/sun_shafts.gd")
 const TornWall := preload("res://src/presentation/torn_wall.gd")
+const ChimneySmoke := preload("res://src/presentation/chimney_smoke.gd")
+const BoilerHouse := preload("res://src/presentation/boiler_house.gd")
 
 ## Steps of the path to one plate, one rib and half a truss bay.
 const COURSE := 3
@@ -120,6 +122,8 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 				works.kicker_broke.connect(part.shatter)
 			"pipe":
 				jobs.append(part.main.bind(row, ground, _joins(row, rows, ground), row.get("chimney", false)))
+				if row.has("smoke_m"):
+					ChimneySmoke.over(part, Vector3(row["from"][0], row["from"][1], row["from"][2]), float(row["radius"]), float(row["smoke_m"]))
 			"post":
 				jobs.append(part.post.bind(row))
 			"prop":
@@ -132,6 +136,13 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 		part._hall = hall
 		parts.append(part)
 		jobs.append(part.hall_floor.bind(rows, ground))
+		var boilers := rows.filter(func(row: Dictionary) -> bool: return row.has("main_at"))
+		if not boilers.is_empty():
+			var pipes := script.new() as Node3D
+			pipes.name = "boiler_pipes"
+			parts.append(pipes)
+			jobs.append(BoilerHouse.plumb.bind(pipes, boilers, rows.filter(func(row: Dictionary) -> bool: return row.get("chimney", false)),
+				hall.end.y + WALL_IN_M, HALL_DAYLIGHT, pipes._dice))
 	WorkerThreadPool.wait_for_group_task_completion(
 		WorkerThreadPool.add_group_task(_work.bind(jobs), jobs.size(), -1, true, "dress the pipe works"))
 	var shafts := SunShafts.new()
@@ -284,10 +295,10 @@ func _litter(at: Callable, across: int, down: int, channels: Array) -> void:
 	iron.show(self, IRON_RANGE_M)
 
 
-## A model of the kit at its place.
+## A model of the kit at its place, or on the plinth it was given.
 func prop(row: Dictionary) -> void:
 	var model := (load(MODELS + String(row["model"]) + ".glb") as PackedScene).instantiate() as Node3D
-	model.position = Vector3(row["at"][0], row["at"][1], row["at"][2])
+	model.position = Vector3(row["at"][0], row["at"][1] + row.get("plinth_m", 0.0), row["at"][2])
 	model.rotation.y = deg_to_rad(float(row.get("yaw_deg", 0.0)))
 	for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for k in view.mesh.get_surface_count():

@@ -10,6 +10,12 @@ const EDGE_M := 0.42
 const BRACE_M := 0.46
 const PANEL_M := 2.3
 const SLACK_M := 0.09
+const SKIN_M := 0.05
+const GIRDER_M := 4.2
+## How far the girders stand out of the solid plate. The brace over them adds the rest a ball may dip into.
+const GIRDER_PROUD_M := 0.03
+## The skin lies in the shade of its own ribs.
+const SKIN_OPEN := 0.55
 ## Share of a leaf's plates that rusted out long ago. One sees through there.
 const ROTTEN := 0.12
 const SLAT_M := 0.42
@@ -77,34 +83,46 @@ static func _paint(iron: Iron) -> ArrayMesh:
 	return mesh
 
 
+## Built like a lock gate: a thin skin, uprights against it, girders across those and a crossed brace over all, the
+## same on both faces. Where the skin has rusted out the ribs still stand.
 static func _leaf(iron: Iron, middle: Vector3, wide: Vector3, tall: Vector3, out: Vector3, thick: float, side: int) -> void:
 	var x := wide.normalized()
 	var y := tall.normalized()
 	var turn := Basis(x, y, out)
-	var skin := thick * 0.5 - 0.17
+	var reach := thick * 0.5 + GIRDER_PROUD_M
 	var inner_w := wide.length() - EDGE_M * 2.0
 	var inner_h := tall.length() - EDGE_M * 2.0
 	var across := maxi(2, roundi(inner_w / PANEL_M))
 	var high := maxi(2, roundi(inner_h / PANEL_M))
 	var step := Vector2(inner_w / across, inner_h / high)
 	var corner := middle - x * inner_w * 0.5 - y * inner_h * 0.5
+	var spans := maxi(2, roundi(inner_h / GIRDER_M))
 	for i in across:
 		for j in high:
 			if iron.roll() < ROTTEN:
 				continue
 			for way: float in [-1.0, 1.0]:
-				iron.flat(corner + x * step.x * i + y * step.y * j + out * way * skin, x * step.x, y * step.y, out * way,
-					iron.tone(Iron.Rivets.EDGE, Iron.Paint.ORANGE))
+				iron.flat(corner + x * step.x * i + y * step.y * j + out * way * SKIN_M, x * step.x, y * step.y, out * way,
+					iron.tone(Iron.Rivets.EDGE, Iron.Paint.ORANGE, SKIN_OPEN))
 	for way: float in [-1.0, 1.0]:
-		iron.box(middle + x * way * (wide.length() - EDGE_M) * 0.5, Vector3(EDGE_M, tall.length(), thick - 0.1) * 0.5, turn, Iron.Paint.ORANGE)
-		iron.box(middle + y * way * (tall.length() - EDGE_M) * 0.5, Vector3(inner_w, EDGE_M, thick - 0.1) * 0.5, turn, Iron.Paint.ORANGE)
-		var brace := x * inner_w + y * inner_h * way
-		var along := brace.normalized()
-		iron.box(middle, Vector3(brace.length() - 0.2, BRACE_M, thick - (0.0 if way > 0.0 else 0.03)) * 0.5, Basis(along, out.cross(along), out), Iron.Paint.IRON, Iron.Rivets.ROWS)
-		iron.gusset(middle, x, out * thick * 2.6, 1.5, 1.5)
+		iron.box(middle + x * way * (wide.length() - EDGE_M) * 0.5, Vector3(EDGE_M, tall.length(), reach * 2.0) * 0.5, turn, Iron.Paint.ORANGE)
+		iron.box(middle + y * way * (tall.length() - EDGE_M) * 0.5, Vector3(inner_w, EDGE_M, reach * 2.0) * 0.5, turn, Iron.Paint.ORANGE)
+		var deep := reach - SKIN_M
+		for k in range(1, across * 2):
+			var foot := corner + x * inner_w * k / (across * 2.0) + out * way * (SKIN_M + deep * 0.3)
+			iron.bar(foot, foot + y * inner_h, out, 0.24, deep * 0.6, Iron.Paint.ORANGE, 0.75)
+		for k in range(1, spans):
+			var from := corner + y * inner_h * k / spans + out * way * (SKIN_M + deep * 0.5)
+			iron.bar(from, from + x * inner_w, out, 0.5, deep, Iron.Paint.ORANGE, 0.95)
+		for lean: float in [-1.0, 1.0]:
+			var brace := x * inner_w + y * inner_h * lean
+			var along := brace.normalized()
+			iron.box(middle + out * way * (reach + (0.05 if lean > 0.0 else 0.03)), Vector3(brace.length() - 0.2, BRACE_M, 0.1) * 0.5,
+				Basis(along, out.cross(along), out), Iron.Paint.IRON, Iron.Rivets.ROWS)
+		iron.box(middle + out * way * (reach + 0.12), Vector3(1.5, 1.5, 0.06) * 0.5, turn, Iron.Paint.IRON, Iron.Rivets.GRID)
 	var hinge := middle + x * (wide.length() * 0.5 - 0.1) * (-1.0 if side == 0 else 1.0)
 	for share: float in [-0.36, 0.0, 0.36]:
-		iron.box(hinge + tall * share, Vector3(0.7, 0.5, thick + 0.12) * 0.5, turn, Iron.Paint.IRON, Iron.Rivets.GRID)
+		iron.box(hinge + tall * share, Vector3(0.7, 0.5, reach * 2.0 + 0.12) * 0.5, turn, Iron.Paint.IRON, Iron.Rivets.GRID)
 
 
 static func _grate(iron: Iron, axes: Array[Vector3], thick: float) -> void:
