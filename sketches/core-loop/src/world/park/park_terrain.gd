@@ -201,6 +201,14 @@ static func bite_multiplier(slot_mult: Color, n_y: float, w: float) -> Color:
 			float(COLOR_ALPHA_BYTE) / 255.0)
 
 
+static func overlay_material(finish: String) -> ShaderMaterial:
+	if finish != "tailings":
+		return Palette.ground_material()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/park/tailings.gdshader")
+	return mat
+
+
 static func board_multiplier(material: Vector3, ground: Vector3) -> Color:
 	var m := material / 255.0
 	var g := ground / 255.0
