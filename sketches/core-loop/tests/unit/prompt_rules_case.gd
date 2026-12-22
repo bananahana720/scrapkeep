@@ -48,6 +48,9 @@ func run(t) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var game := StubGame.new()
 	game.events = GameEvents.new()
+	for signal_name in ["lunch_wanted", "lunch_eaten"]:
+		if not game.events.has_signal(signal_name):
+			game.events.add_user_signal(signal_name)
 	var profile := UiProfile.new(dir)
 	var glyphs := KeyGlyphs.new()
 	glyphs.setup(game, profile)
@@ -61,6 +64,7 @@ func run(t) -> void:
 	_returns_count_ready_ticks(t, glyphs, profile)
 	_icons_and_ball_verbs(t, glyphs)
 	_let_go(t, glyphs, profile, game)
+	_second_lunch(t, glyphs, profile, game)
 
 	glyphs.free()
 	game.events.free()
@@ -233,6 +237,30 @@ static func _words(t, glyphs, profile, game) -> void:
 		profile.add_use("interact")
 	t.eq("E still reads MOUNT after its prompt first retires", glyphs.word_for("interact", "", Bindings.ball_state("", false, false, false)), "MOUNT")
 	t.eq("and Space keeps its own count", glyphs.word_for("jump", "", Bindings.ball_state("", false, false, false)), "JUMP")
+
+
+# Low health is the one moment its key goes before every other, and it goes when the tin is empty.
+static func _second_lunch(t, glyphs, profile, game) -> void:
+	_fresh(glyphs, profile)
+	var hungry := _view(["harpoon"])
+	hungry["lunch"] = true
+	glyphs.step(DT, hungry)
+	t.eq("a full tin alone asks for nothing", glyphs.shown_prompts(), ["harpoon"])
+	game.events.emit_signal("lunch_wanted")
+	glyphs.step(DT, hungry)
+	t.eq("low health brings the lunch key before the hook, without a word", [glyphs.shown_prompts(), Array(glyphs.drawn_words()).has("LUNCH")], [[KeyGlyphs.LUNCH], false])
+	hungry["lunch"] = false
+	glyphs.step(DT, hungry)
+	t.eq("not while holding the key would do nothing", glyphs.shown_prompts(), ["harpoon"])
+	hungry["lunch"] = true
+	game.events.emit_signal("lunch_eaten")
+	glyphs.step(DT, hungry)
+	t.eq("eaten, it goes", glyphs.shown_prompts(), ["harpoon"])
+	game.events.emit_signal("lunch_wanted")
+	glyphs.step(DT, hungry)
+	glyphs.step(KeyGlyphs.LUNCH_SHOWN, hungry)
+	glyphs.step(DT, hungry)
+	t.eq("left alone, it goes by itself", glyphs.shown_prompts(), ["harpoon"])
 
 
 static func _haul_waits(t, glyphs) -> void:

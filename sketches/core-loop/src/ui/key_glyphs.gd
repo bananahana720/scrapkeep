@@ -18,17 +18,20 @@ const PigRun := preload("res://src/world/pig_run.gd")
 const BOOST_REST := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
-const BALL_VERBS := ["boost", "interact", "jump"]
+const BALL_VERBS := ["boost", "interact", "jump", LUNCH]
 const RETICLE_VERBS := ["ultimate", "recall", "bail"]
 const ULTIMATE_EXITS := {
 	"windup": {"verb": "recall", "word": "CANCEL"},
 	"flight": {"verb": "bail", "word": "BAIL OUT"},
 }
 const LETGO := "letgo"
+# The second lunch: once a run, when health first runs low. The track under its key says hold.
+const LUNCH := "lunch"
+const LUNCH_SHOWN := 10.0
 const LETGO_WORD := "LET GO"
 # The key and a picture say what a press does. Only a way out keeps its word: it is read once, in a hurry.
 const WORDED := [LETGO, "recall", "bail"]
-const PICTURES := {LETGO: "arrow", "ultimate": "star"}
+const PICTURES := {LETGO: "arrow", "ultimate": "star", LUNCH: "plus"}
 # The boost key stands at the foot of a hump that throws the ball, for one who rolls up to it.
 const HUMP_FROM := 50.0
 const HUMP_CONE := 0.5
@@ -48,6 +51,7 @@ const FAIL_RETURN := 3.0
 const IDLE_RETURN := 90.0
 const URGENT_SCALE := 2.0
 const KEY_H := 28.0
+const TRACK_H := 4.0
 const PLATE_PAD := 8.0
 const BALL_OFFSET := Vector2(52.0, -34.0)
 # The visible cage extends past the collider, especially during a bank or a landing.
@@ -77,6 +81,8 @@ var _labels: Array[Node2D] = []
 var _left_of_anchor := {}
 var _was_drawn := {}
 var _boost_rest := 0.0
+var _lunch_left := 0.0
+var _held := 0.0
 var _prey: Node3D
 var _hump := Vector3.INF
 var _face := Vector3.INF
@@ -105,6 +111,9 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.dismounted.connect(func(velocity: Vector3):
 		if velocity.length() > 0.1:
 			record_use("jump"))
+	if game.events.has_signal("lunch_wanted"):
+		game.events.connect("lunch_wanted", func(): _lunch_left = LUNCH_SHOWN)
+		game.events.connect("lunch_eaten", func(): _lunch_left = 0.0)
 	if game.events.has_signal("ultimate_started"):
 		game.events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 			record_use("ultimate"))
@@ -126,6 +135,7 @@ func new_run() -> void:
 	_release_cued = false
 	_letgo_latch = 0
 	_boost_rest = 0.0
+	_lunch_left = 0.0
 	_prey = null
 	shown = []
 	_was_drawn = {}
@@ -311,6 +321,10 @@ func step(delta: float, view: Dictionary) -> void:
 	if view.has("prey") and not retired(SHOOT) and not view.get("learning_drive", false):
 		_points[SHOOT] = view["prey"]
 		candidates.append({"verb": SHOOT, "state": _state_of(SHOOT, view), "word": ""})
+	if _lunch_left > 0.0 and view.get("lunch", false):
+		_lunch_left -= delta
+		_points[LUNCH] = _points["boost"]
+		candidates = [{"verb": LUNCH, "state": _state_of(LUNCH, view), "word": ""}]
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var ra: int = Bindings.STATES.find(a["state"])
@@ -409,6 +423,7 @@ static func glyph_of(verb: String) -> String:
 		LETGO: return Glyphs.of("harpoon")
 		"recall": return Glyphs.of("ultimate")
 		"bail": return Glyphs.of("jump")
+		LUNCH: return Glyphs.consumable()
 	return Glyphs.of(verb)
 
 
@@ -487,6 +502,8 @@ static func _bounds(item: Dictionary) -> Rect2:
 		size.x += 5.0 + KEY_H * 0.9
 	if item["word"] != "":
 		size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
+	if item["verb"] == LUNCH:
+		size.y += TRACK_H + 5.0
 	return Rect2(left, size)
 
 
@@ -565,6 +582,10 @@ func _physics_process(delta: float) -> void:
 	view["hump"] = _hump_ahead()
 	if view["ready"]["interact"]:
 		view["face"] = game.player.mount_spot()
+	var lunch = game.ctx.get("lunch")
+	if lunch != null:
+		view["lunch"] = lunch.lunch_ready()
+		_held = lunch.progress()
 	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
@@ -629,7 +650,7 @@ func _process(_delta: float) -> void:
 		label.position = item.at
 		label.scale = Vector2.ONE * (URGENT_SCALE if item.verb == urgent else 1.0)
 		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
-				or item.icon != previous[i].icon or item.verb != previous[i].verb:
+				or item.icon != previous[i].icon or item.verb != previous[i].verb or item.verb == LUNCH:
 			label.queue_redraw()
 
 
@@ -651,5 +672,9 @@ func _draw_hint(canvas: Node2D, index: int) -> void:
 		else:
 			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, cream))
 		edge = box.end.x + 5.0
+	if placed.verb == LUNCH:
+		var track := Rect2(bounds.position.x, bounds.end.y - TRACK_H, bounds.size.x, TRACK_H)
+		canvas.draw_rect(track, Color(cream, 0.3))
+		canvas.draw_rect(Rect2(track.position, Vector2(track.size.x * _held, TRACK_H)), cream)
 	if placed.word != "":
 		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, cream)
