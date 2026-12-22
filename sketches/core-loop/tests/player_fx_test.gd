@@ -13,6 +13,7 @@ const Density := preload("res://src/presentation/density.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
@@ -96,7 +97,12 @@ func _run() -> void:
 	# inside the safe area, at render priority.
 	# A tall opening caption can cover the only free spot beside the foe.
 	_game.presentation.flourish.stop_all()
-	await _frames(1)
+	# The ball was held in mid-drop. No word goes up for one that is in the air.
+	_game.player.state.grounded = true
+	for i in 1200:
+		if not ScreenCards.quiet(self):
+			break
+		await process_frame
 	var body := PlayerFx.foe_rect(foe, wcam)
 	var stack := PlayerFx.stack_rect(foe, wcam)
 	var read_said: bool = fx.read_word("DENT", foe, Color.WHITE)

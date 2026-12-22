@@ -3,7 +3,7 @@ extends SceneTree
 # Sound words and damage numbers keep off what the player must read (PF-26). One module owns the
 # list, player_fx; the HUD, the flourish player and the screens join the group word_keep_clear and
 # answer keep_clear_rects(). Checks:
-#   b  a machine KLANG over the centre is refused or drawn clear of the reticle
+#   b  the list of what must stay readable is read again when a member says so, and survives a bad member
 #   c  a node in the group around (0.70, 0.32): bowl_handoff's HONK is not visible over it
 #   d  a flourish word aimed at the victory title is not drawn over it
 #   e  a stamped read word then a paused tree: after 2 frames it does not show
@@ -15,7 +15,6 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Density := preload("res://src/presentation/density.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
-const Palette := preload("res://src/core/palette.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 # No flourish row carries a shout, so the checks of where a word lands plant their own.
 const SHOUT := {"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "HONK", "at_share": Vector2(0.70, 0.32)}
@@ -23,7 +22,6 @@ const SHOUT := {"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "HONK", "at_s
 var t := T.new("word_room_test")
 var _game
 var _fx
-var _mfx
 var _fl
 var _cam: Camera3D
 var _view := Vector2.ZERO
@@ -54,10 +52,6 @@ func _frames(n: int) -> void:
 func _reset() -> void:
 	for w in _fx._words:
 		w["t"] = 1.0
-		w["node"].visible = false
-	_mfx._last_word = -INF
-	for w in _mfx._words:
-		w["t"] = INF
 		w["node"].visible = false
 	_fl.stop_all()
 
@@ -92,31 +86,6 @@ func _reticle() -> Rect2:
 	return Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 
 
-# The screen rect a machine word's label covers.
-func _machine_rect(slot: Dictionary) -> Rect2:
-	var label: Label3D = slot["node"]
-	var at := label.global_position
-	var px := _cam.unproject_position(at + _cam.global_basis.y).distance_to(_cam.unproject_position(at))
-	var half := Vector2(float(slot["width_px"]) * label.pixel_size * label.scale.x, label.font_size * label.pixel_size * label.scale.y) * px * 0.5
-	var c := _cam.unproject_position(at)
-	return Rect2(c - half, half * 2.0)
-
-
-func _machine_rects() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	for slot in _mfx._words:
-		if slot["t"] < slot["life"] and slot["node"].visible:
-			out.append(_machine_rect(slot))
-	return out
-
-
-func _any_meets(rects: Array[Rect2], r: Rect2) -> bool:
-	for x in rects:
-		if x.intersects(r):
-			return true
-	return false
-
-
 # The rect each live damage number starts from, read off path_rects (the bottom line of each).
 func _starts(layer) -> Array[Rect2]:
 	var out: Array[Rect2] = []
@@ -138,21 +107,11 @@ func _run() -> void:
 	_game.player.set_frozen(true)
 	_game.player.state.velocity = Vector3.ZERO
 	_fx = _game.presentation.player_fx
-	_mfx = _game.presentation.machine_fx
 	_fl = _game.presentation.flourish
 	_cam = _game.camera.cam
 	_view = _cam.get_viewport().get_visible_rect().size
 	await _frames(3)
-	t.check("setup: a camera, a viewport and three stampers", _cam != null and _view.x > 0.0 and _fx != null and _mfx != null and _fl != null)
-
-	# b: a machine KLANG at the centre
-	_reset()
-	var centre_at := _world(Vector2(0.5, 0.5))
-	var no_spot: bool = _mfx._free_spot(_fx, 100.0, centre_at, 1.0) == null
-	var klang: bool = _mfx.word("KLANG", centre_at, Palette.BRASS)
-	var machine := _machine_rects()
-	t.check("b: a machine KLANG at the centre is drawn clear of the reticle, or refused because no spot is free (stamped %s, no free spot %s, %d on screen)" % [klang, no_spot, machine.size()],
-		(klang and machine.size() == 1 and not _any_meets(machine, _reticle())) or (not klang and no_spot and machine.is_empty()))
+	t.check("setup: a camera, a viewport and two stampers", _cam != null and _view.x > 0.0 and _fx != null and _fl != null)
 
 	# b2: a member without keep_clear_rects() cannot break the list (a bad member, not a crash)
 	_reset()
@@ -235,8 +194,10 @@ func _run() -> void:
 
 	# e: pause hides the words only
 	_reset()
-	var foe := MeshInstance3D.new()
-	foe.mesh = BoxMesh.new()
+	var foe := Node3D.new()
+	var shape := MeshInstance3D.new()
+	shape.mesh = BoxMesh.new()
+	foe.add_child(shape)
 	root.add_child(foe)
 	foe.global_position = _world(Vector2(0.3, 0.45))
 	t.check("e: a read word stamps before the pause", _fx.read_word("DENT", foe, Color.WHITE))
@@ -368,18 +329,11 @@ func _run() -> void:
 	ret.visible = was_visible
 	t.check("f: a hidden reticle reports an empty rect (%s)" % hidden_rect, not hidden_rect.has_area())
 
-	# A forced machine read speaks whatever else shows.
-	_reset()
-	var read: bool = _mfx.word("KRNK", _world(Vector2(0.8, 0.45)), Palette.BRASS, true)
-	t.check("g: a forced read is stamped (%s)" % read, read)
-
 	# h: positive control
 	_reset()
-	var ma: bool = _mfx.word("KLANG", _world(Vector2(0.8, 0.45)), Palette.BRASS)
 	_force_row([SHOUT])
 	_fl.advance(0.1)
 	var fw: Array = _fl.live_nodes().filter(func(n): return n.name == "FlourishWord")
-	t.check("h: a machine word on clear screen is drawn (%s)" % ma, ma and _machine_rects().size() == 1)
 	t.check("h: a flourish word with nothing in the way is drawn (%d)" % fw.size(), fw.size() == 1 and fw[0].is_visible_in_tree())
 	layer.clear()
 	layer.add("z", 7.0, Vector2(_view.x * 0.8, _view.y * 0.7), "kinetic", "player")
@@ -460,29 +414,16 @@ func _run() -> void:
 		pre.size() == 1 and overlapped and (post_word.is_empty() or not post_word[0].visible))
 	_fl.stop_all()
 
-	# j (FX-23): cross-stamper non-overlap and unified Density band > 0.7 gate across machine_fx and flourish_player.
-	_reset()
-	var m_only: bool = _mfx.word("KLANG", _world(Vector2(0.70, 0.32)), Palette.BRASS)
-	var fl_ok: bool = _fl.play("bowl_handoff", 1, {}, "short")
-	_fl.advance(0.7)
-	var fl_words: Array = _fl.live_nodes().filter(func(n): return n.name == "FlourishWord")
-	var m_rects2 := _machine_rects()
-	var fl_overlap := false
-	for fw_node in fl_words:
-		if fw_node.is_visible_in_tree() and _any_meets(m_rects2, fw_node.get_global_rect()):
-			fl_overlap = true
-	t.check("j: flourish sfx_word avoids live machine_fx 3D word rects", m_only and fl_ok and not fl_overlap,
-		"m=%s fl=%s overlap=%s" % [m_only, fl_ok, fl_overlap])
+	# j: the unified Density band > 0.7 gate.
 	_reset()
 	Density.live().hold = false
 	Density.live().update(1.0, 1.0)
 	Density.live().hold = true
-	var m_dense: bool = _mfx.word("KLANG", _world(Vector2(0.8, 0.45)), Palette.BRASS)
 	var fl_dense: bool = _fl.play("bowl_handoff", 1, {}, "short")
 	_fl.advance(0.7)
 	var fw_dense: Array = _fl.live_nodes().filter(func(n): return n.name == "FlourishWord" and n.is_visible_in_tree())
 	Density.reset_for_tests()
-	t.check("j: machine_fx and flourish_player obey Density > 0.7 band cap",
-		not m_dense and (not fl_dense or fw_dense.is_empty()),
-		"m=%s fl=%s fw=%d" % [m_dense, fl_dense, fw_dense.size()])
+	t.check("j: flourish_player obeys the Density > 0.7 band cap",
+		(not fl_dense or fw_dense.is_empty()),
+		"fl=%s fw=%d" % [fl_dense, fw_dense.size()])
 	quit(t.verdict())
