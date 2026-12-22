@@ -6,7 +6,7 @@ extends SceneTree
 # Mistimed rolls (slam too early, too late, not at all, off the lane) are thrown too: a miss may cost the lift, never
 # the ball's speed. Then one whole fight, from the first slam to the open gate.
 # A person comes in at an angle and from the side, so those rolls are thrown as well.
-# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- retry` or `-- fight` runs one part.
+# `-- skip0`, `-- skip1`, `-- slants`, `-- sides`, `-- misses`, `-- ore`, `-- retry` or `-- fight` runs one part.
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
@@ -14,6 +14,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 const Hoist := preload("res://src/combat/pit_hoist.gd")
 const Rig := preload("res://src/combat/pit_hoist_rig.gd")
+const Ore := preload("res://src/combat/pit_ore_fall.gd")
 
 const SPEEDS := [14.0, 24.0, 34.0]
 const LANES := [-5.0, 0.0, 5.0]
@@ -83,6 +84,8 @@ func _initialize() -> void:
 			await _sides()
 		if parts.is_empty() or "misses" in parts:
 			await _misses()
+		if parts.is_empty() or "ore" in parts:
+			_ore_marks()
 		if parts.is_empty() or "retry" in parts:
 			await _retry_fall()
 		if parts.is_empty() or "fight" in parts:
@@ -288,6 +291,37 @@ func _throw(skip: int, speed: float, lane: float, way: String, keep := false, sl
 			"slowest %.2f m/s at %s, ram cut %.2f" % [watch.slowest, watch.where, run["cut"]])
 	watch.free()
 	return run
+
+
+# Check the actual footprints at contact, with the jump at its apex.
+func _ore_marks() -> void:
+	var from: Vector3 = pit.rig.run_up(0) + pit.rig.bearings[0] * 25.0 + Vector3.UP
+	var ahead: Vector3 = -pit.rig.bearings[0]
+	for phase in [Hoist.Phase.SKIP, Hoist.Phase.SWARM, Hoist.Phase.PROP]:
+		for speed: float in [14.0, 21.0, 28.0]:
+			var run := ahead * speed
+			player.reset_to(from, run)
+			var ore := Ore.new(pit.rig, warden)
+			ore.step(4.0, true, phase)
+			var leading: bool = phase != Hoist.Phase.SKIP
+			var warning := 1.2 if leading else 1.0
+			var aim := from + run * warning
+			var straight := false
+			var clear := true
+			for fall in ore.falls:
+				var ring = fall.ring
+				straight = straight or ring.contains(aim)
+				if leading:
+					for escape in [aim + Vector3.UP * 3.25, from + run * 0.4, aim + ahead.cross(Vector3.UP) * 5.2]:
+						clear = clear and not ring.contains(escape)
+			player.reset_to(aim + Vector3.UP * 3.25)
+			ore.step(warning - 0.01, false, phase)
+			var early := ore.landed > 0
+			ore.step(0.02, false, phase)
+			t.check("ore leads a moving ball only after the first piece and leaves a way out",
+				straight == leading and clear and not early and ore.landed == 2 and ore.hits == 0,
+				"phase %d, %.0f m/s" % [phase, run.length()])
+			ore.clear()
 
 
 # A retry between the prop breaking and the cage landing must not leave a second deck over the new shaft.
