@@ -226,6 +226,13 @@ var tree_policy := "world_one"
 var tree_picks: Array[String] = []
 var late_offer_policy := ""
 var relay_stake := 0
+var ring_policy := ""
+var _ring_time := {}
+var _ring_skip := {}
+const RING_CHASE_LIMIT := 25.0
+const RING_SEEK_M := 220.0
+const RING_DEAR_SEEK_M := 160.0
+const RING_LINE_REBUYS_CAP := 2
 var loops
 var hands_off: Array = []
 var engage_by := ENGAGE_BY
@@ -818,6 +825,8 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_cadence_reload_hit = false
 	_cadence_reload_pressed = false
 	_cadence_window_rolled = false
+	_ring_time.clear()
+	_ring_skip.clear()
 	_cadence_window_hit = false
 	_cadence_window_pressed = false
 	_cadence_lock_late = false
@@ -1324,6 +1333,8 @@ func _roam(delta: float) -> void:
 	if crew != null:
 		_goal = "gate crew"
 		_fight(crew, delta)
+		return
+	if ring_policy != "" and _chase_stage_ring(delta):
 		return
 	match policy:
 		"skipper":
@@ -3985,6 +3996,8 @@ func _choose_gate(offers: Array) -> int:
 
 
 func _to_gate(delta: float) -> void:
+	if ring_policy != "" and _chase_dear_ring(delta):
+		return
 	_goal = "gate %d" % _gate_pick
 	if _offers.is_empty() or _gate_pick < 0:
 		source.hold = {"move": Vector2(0.0, 1.0)}
@@ -4051,6 +4064,102 @@ func _to_gate(delta: float) -> void:
 	_boost_clock = boost_clock
 	if game.player.state.grounded and game.player.planar_velocity().length() > GATE_CALM_SPEED:
 		source.hold["brake_held"] = true
+
+
+func _chase_dear_ring(delta: float) -> bool:
+	var fabs = game.build.fabricators if game.build != null and game.build.get("fabricators") != null else null
+	if fabs == null:
+		return false
+	var ball: Vector3 = game.player.ball_position()
+	for fab in fabs.records():
+		if String(fab.get("kind", "")) != "dear":
+			continue
+		if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
+			continue
+		var key := "dear:%d" % int(fab.get("stage", game.run.stage))
+		if _ring_skip.has(key):
+			continue
+		var cost: int = fabs.price_of(fab, game.run.parts)
+		if game.run.cogs < cost:
+			continue
+		if _flat(ball, fab["at"] as Vector3) > RING_DEAR_SEEK_M:
+			continue
+		var spent := float(_ring_time.get(key, 0.0)) + delta
+		_ring_time[key] = spent
+		if spent > RING_CHASE_LIMIT:
+			_ring_skip[key] = true
+			return false
+		_goal = "ring dear"
+		_drive_through_ring(fab, ball, delta)
+		return true
+	return false
+
+
+func _chase_stage_ring(delta: float) -> bool:
+	var fabs = game.build.fabricators if game.build != null and game.build.get("fabricators") != null else null
+	if fabs == null:
+		return false
+	var ball: Vector3 = game.player.ball_position()
+	var dear_reserve := int(preload("res://src/core/ring_rows.gd").dear_price(game.run.stage))
+	var best := {}
+	var best_dist := INF
+	for fab in fabs.records():
+		var kind := String(fab.get("kind", ""))
+		if kind == "dear":
+			continue
+		if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
+			continue
+		var purchases := int(fab.get("purchases", 0))
+		if kind == "line" and purchases >= RING_LINE_REBUYS_CAP:
+			continue
+		var key := "%s:%d:%d" % [kind, int(fab.get("stage", game.run.stage)), purchases]
+		if _ring_skip.has(key):
+			continue
+		var cost: int = fabs.price_of(fab, game.run.parts)
+		if game.run.cogs < cost:
+			continue
+		var want := false
+		if kind == "repair":
+			var hurt := float(game.run.hp) < float(game.run.max_hp) * (0.85 if ring_policy == "spend" else 0.55)
+			want = hurt and (ring_policy == "spend" or game.run.cogs - cost >= dear_reserve or float(game.run.hp) < float(game.run.max_hp) * 0.45)
+		elif kind == "line":
+			if ring_policy == "spend":
+				want = true
+			else:
+				want = dear_reserve <= 0 or game.run.cogs - cost >= dear_reserve
+		if not want:
+			continue
+		var d := _flat(ball, fab["at"] as Vector3)
+		if d <= RING_SEEK_M and d < best_dist:
+			best_dist = d
+			best = {"fab": fab, "key": key, "kind": kind}
+	if best.is_empty():
+		return false
+	var key := String(best["key"])
+	var spent := float(_ring_time.get(key, 0.0)) + delta
+	_ring_time[key] = spent
+	if spent > RING_CHASE_LIMIT:
+		_ring_skip[key] = true
+		return false
+	_goal = "ring %s" % String(best["kind"])
+	_drive_through_ring(best["fab"], ball, delta)
+	return true
+
+
+func _drive_through_ring(fab: Dictionary, ball: Vector3, delta: float) -> void:
+	var at: Vector3 = fab["at"]
+	var facing: Vector3 = fab["facing"]
+	var rel: Vector3 = ball - at
+	var along := rel.dot(facing)
+	var side := absf(rel.dot(facing.cross(Vector3.UP).normalized()))
+	var target := at - facing * 10.0 if absf(along) > 12.0 or side > 3.0 else at + facing * 12.0
+	if along > 0.0 and side < 3.0:
+		target = at - facing * 12.0
+	elif along < 0.0 and side < 3.0:
+		target = at + facing * 12.0
+	if _climbing(ball, at):
+		target = _fight_way_up(ball, target, delta)
+	_act(target, null, delta)
 
 
 func _switch_gate() -> void:
