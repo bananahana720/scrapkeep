@@ -239,7 +239,7 @@ const PACKS_KILNS := [
 	{"id": "kilns_lamps", "kinds": ["lamp_swarm", "lamp_swarm", "chaser"]},
 ]
 const KILNS := {"map": "park_kilns", "held": true, "stage": 7, "world": 4, "name": "The Kilns", "big_hit": 1.6, "threat": 1.4,
-	"music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "", "warden_variant": "", "warden_lesson": "",
+	"music": {"ace": "secret_highdraft_rain"}, "warden_family": "", "warden_variant": "", "warden_lesson": "",
 	"unlock_base": 4, "ancient": "", "event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0,
 	"beacon_seconds": 25.0, "beacon_radius": 30.0, "warden_plating": 190.0, "warden_hp": 1400.0,
 	"posture": {"curve": AlphaDefs.POSTURE_CURVE * 1.10, "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55},
