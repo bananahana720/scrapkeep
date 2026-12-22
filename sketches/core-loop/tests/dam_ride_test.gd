@@ -1,0 +1,166 @@
+# smoke: solo timeout=240s
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Events := preload("res://src/core/game_events.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
+const T := preload("res://tests/support/t.gd")
+
+var t := T.new("dam_ride_test")
+var game
+var samples: Array = []
+var writes := 0
+var crest := Vector3.ZERO
+var crest_at := Vector3.ZERO
+var aim := Vector2.ZERO
+
+
+func _initialize() -> void:
+	SimClock.ticks = true
+	_run.call_deferred()
+
+
+func _run() -> void:
+	game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	game.ctx.calm = true
+	game.player.source = Intent.Scripted.new()
+	game.flow.press_start()
+	game.flow.choose_class(1)
+	game.player.body().velocity_setting.connect(func(): writes += 1)
+	game.events.launched.connect(func(v: Vector3):
+		crest = v
+		crest_at = game.player.shown_position()
+		aim = Vector2(game.camera.yaw, game.camera.pitch))
+	var args := OS.get_cmdline_user_args()
+	var rates := [60, 90, 120]
+	for arg in args:
+		if arg.begins_with("--rate="):
+			rates = [int(arg.trim_prefix("--rate="))]
+	for hz in rates:
+		Engine.physics_ticks_per_second = hz
+		if "--matrix" in args:
+			await _ride(hz, 0, 0, false, true)
+			if hz == 90:
+				await _ride(hz, 0, 0, true)
+		else:
+			await _ride(hz, -16 if hz == 60 else 16, 30 if hz == 120 else 10)
+			if hz == 90:
+				await _ride(hz, 0, 0, true)
+	game.free()
+	quit(t.verdict())
+
+
+func _ride(hz: int, lane: int, speed: int, idle := false, matrix := false) -> void:
+	var player = game.player
+	var terrain = game.ctx.terrain
+	if game.run.stage != 1:
+		game.flow.enter_stage(1, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	var z := 540.0 if idle else (530.0 if matrix else 581.0)
+	var at: Vector3 = terrain.drop_point(lane, z, player.tuning.RADIUS + 0.05)
+	player.reset_to(at, Vector3.BACK * speed)
+	game.flow.unseal()
+	if matrix:
+		_seed_lanes(terrain)
+	writes = 0
+	crest = Vector3.ZERO
+	crest_at = Vector3.ZERO
+	if not idle:
+		game.build.gates.close()
+		game.events.reward_chosen.emit("")
+	if T.plant_active("--plant-velocity"):
+		player.set_velocity_now(player.state.velocity)
+	var rig = terrain.park_rows(1).landmark.get_node_or_null("DamRig")
+	var label := "%d Hz lane %d foot %d" % [hz, lane, speed]
+	var peak := 0.0
+	var high := 0.0
+	var ticks := 0
+	while game.run.stage == 1 and ticks < hz * (44 if idle else 14):
+		if matrix:
+			_step_lanes(hz)
+		await physics_frame
+		ticks += 1
+		peak = maxf(peak, player.state.velocity.y)
+		high = maxf(high, player.shown_position().y)
+		if idle and ticks == 18 * hz and T.plant_active("--plant-early"):
+			game.build.gates.close()
+			game.events.reward_chosen.emit("")
+		if ticks == 5 * hz:
+			if T.plant_active("--plant-shut"):
+				rig.reset_gates()
+			t.check(label + " holds both gates open", rig != null and rig.openness == 1.0 and
+				not rig.leaves[0].transform.is_equal_approx(rig.rests[0]) and not rig.leaves[1].transform.is_equal_approx(rig.rests[1]))
+		if idle and ticks == 19 * hz:
+			t.check("still choosing before pickup", game.flow.state == game.flow.GATES and player.shown_position().distance_to(at) < 2.0)
+		if T.plant_active("--trace") and ticks % (hz / 2) == 0:
+			print("ride ", game.flow.state_name(), " ", player.shown_position(), " ", player.state.velocity)
+	if matrix:
+		_finish_lanes(hz)
+	if T.plant_active("--plant-cut"):
+		crest_at.z = 620.0
+		game.camera.yaw += 0.5
+		player.reset_to(terrain.spawn_point(2), player.state.velocity)
+	var arrived: float = player.state.velocity.length()
+	if T.plant_active("--plant-lost-speed"):
+		player.reset_to(player.shown_position())
+		arrived = player.state.velocity.length()
+	print("RIVER %d %d %d %.2f %.2f %.2f %.2f %s" % [hz, lane, speed, peak, crest.length(), arrived, float(ticks) / hz, crest_at])
+	t.check(label + " force only", writes == 0, str(writes))
+	t.check(label + " clears the parapet", game.run.stage == 2 and high > 141.0 and crest_at.z >= 701.0 and peak >= 35.0,
+		str([player.shown_position(), high, peak, game.flow.state_name()]))
+	t.check(label + " carries speed", crest.length() >= maxf(17.0, speed - 2.0) and absf(arrived - crest.length()) <= 2.0, str([crest.length(), arrived]))
+	var turn := Vector3(crest.x, 0.0, crest.z).signed_angle_to(terrain.entry_heading(2), Vector3.UP)
+	var error := wrapf(game.camera.yaw - aim.x - turn, -PI, PI)
+	t.check(label + " keeps relative aim", absf(error) < 0.001 and is_equal_approx(aim.y, game.camera.pitch), str([aim, game.camera.yaw, game.camera.pitch]))
+	t.check(label + " still falling", player.shown_position().y > terrain.spawn_point(2).y + 24.0 and absf(player.state.velocity.y - crest.y) < 1.0)
+
+
+# The balls share a single baked Dam and stage swap. Layer 2 never hits
+# layer 2. The regular player starts behind them and trips the real join.
+func _seed_lanes(terrain) -> void:
+	for lane in [-39, -23, -8, 8, 23, 39]:
+		for speed in [0, 10, 30]:
+			var ball := PlayerBall.new()
+			root.add_child(ball)
+			var events := Events.new()
+			ball.add_child(events)
+			var at: Vector3 = terrain.drop_point(lane, 581.0, game.player.tuning.RADIUS + 0.05)
+			ball.setup(game.player.tuning, events, at)
+			ball.reset_to(at, Vector3.BACK * speed)
+			ball.body().velocity_setting.connect(func(): writes += 1)
+			var ride = terrain.map().exit_ride(null, ball.tuning.f("cruise"), terrain.entry_heading(2))
+			samples.append({"ball": ball, "ride": ride, "lane": lane, "foot": speed, "peak": 0.0, "crest": Vector3.ZERO})
+
+
+func _step_lanes(hz: int) -> void:
+	for trial in samples:
+		if trial.crest != Vector3.ZERO:
+			continue
+		var ball = trial.ball
+		trial.peak = maxf(trial.peak, ball.state.velocity.y)
+		if trial.ride.step(1.0 / hz, ball, [], true):
+			trial.crest = ball.state.velocity
+			trial.at = ball.shown_position()
+			ball.set_frozen(true)
+
+
+func _finish_lanes(hz: int) -> void:
+	for trial in samples:
+		var ball = trial.ball
+		var v: Vector3 = game.flow.arrival_velocity(2, trial.crest)
+		if T.plant_active("--plant-slow") and trial.foot == 30:
+			v = v.normalized() * 19.0
+		ball.set_frozen(false)
+		ball.reset_to(game.player.shown_position(), v)
+		var arrival: float = ball.body().linear_velocity.length()
+		var speed: float = trial.crest.length()
+		print("LANE %d %d %d %.2f %.2f %.2f %s" % [hz, trial.lane, trial.foot, trial.peak, speed, arrival, trial.get("at", "miss")])
+		t.check("lane cleared with speed", game.run.stage == 2 and trial.peak > 35.0 and speed >= maxf(17.0, trial.foot - 2.0) and absf(speed - arrival) <= 2.0)
+		ball.free()
+	samples.clear()
