@@ -5,7 +5,8 @@ The needle is a bundle of upright columns. Each has its own cross breaks, its ow
 head, so nothing goes round it as a ring. It is carved as one volume and cut into the three parts that move
 apart when it breaks: the foot, the half with the ladder (x < 0) and the half with the conductor (x > 0).
 
-    python tools/far_spire.py make            puts the rock into assets/models/park/landmark_spire*.glb
+    python tools/far_spire.py make            puts the rock into assets/models/park/landmark_spire*.glb, and the
+                                              flat stone round it into landmark_spire_detail1.glb
     python tools/far_spire.py outline         how far out the rock stands every 10 m, for whatever is fastened to it
     python tools/far_spire.py out.png 1.0 29  four quick views of a seed
 
@@ -16,8 +17,9 @@ import struct
 import sys
 from pathlib import Path
 
+import numba
 import numpy as np
-from scipy import ndimage, sparse
+from scipy import ndimage, optimize, sparse, spatial
 from scipy.sparse import csgraph
 from skimage import measure
 
@@ -28,208 +30,324 @@ OUT = Path(__file__).resolve().parent.parent / "assets" / "models" / "park"
 LOW, TOP = -2.0, 330.0
 CUT = 38.0        # the foot ends here, the halves turn on it
 PIVOT = 15.0
-HALF = 32.0       # half width of the volume
+DEEP = 1.3        # how deep the crack goes in, its light lies a little over the ground of it
+LEDGE = 106.0     # over this the half with the ladder has broken away, all but one shard
+SCAR = 1.6
+HALF = 17.0       # half width of the volume
 LOWER = 60.0      # up to here the fight runs round it
-SHAFT = 14.9      # and no rock stands farther out than this
-FOOT = 16.8
-# Height, then how far the needle reaches to -x, +x, -z and +z. The player comes from -z and sees +x on the left.
-REACH = np.array([
-    (-2, 16, 16, 16, 16),
-    (60, 16, 16.5, 16, 16),
-    (90, 15.6, 19, 15.6, 16),
-    (114, 15.4, 22, 16.5, 15.4),
-    (118, 3.0, 22.5, 17, 15.2),
-    (164, 2.2, 23, 18, 14.4),
-    (168, 2.0, 23, 18, 8.6),
-    (218, 1.4, 22.5, 17, 7.6),
-    (223, 1.2, 22.5, 10.4, 7.4),
-    (238, 1.0, 22.5, 10, 7.2),
-    (243, 0.8, 17.6, 9.8, 7),
-    (286, -0.2, 17.4, 8.8, 6.4),
-    (290, -0.4, 17.4, 8.6, 1.4),
-    (332, -1.0, 17.2, 7.6, 0.6),
-], np.float64)
-# The faces of the lower shaft: which way each looks (0 = +z, 90 = +x), how far out it stands, the height where
-# rock above it still hangs over (a roof), and how steep that roof is.
-FACES_LOW = [(8, 13.9, 176, 1.1), (47, 13.7, 128, 0.8), (83, 13.2, 84, 1.3), (121, 13.9, 104, 0.7), (160, 13.6, 71, 1.6),
-             (199, 14.0, 150, 0.9), (236, 13.5, 92, 1.4), (274, 13.9, 118, 1.0), (312, 13.6, 66, 1.2), (342, 14.1, 97, 0.9)]
-# A splinter that stayed when the piece beside it fell: middle, half width, head, and from where air shows behind it.
-SPLINTER = (-10.2, 2.5, 6.6, 176.0, 116.0)
-SEED = 29
+# Up to there a ball meets twelve upright walls whose corners are 15 m out. No rock stands outside them.
+WALLS = [(15 + 30 * k, 15 * np.cos(np.radians(15))) for k in range(12)]
+BOWL = 0.000441    # the ground rises by this times the square of the way out
+PLATES = 35.0     # flat broken stone lies out to here, on the side the big piece fell to
+# Granite splits along joints: two upright sets that cross at a slant, and level ones that break the columns into blocks.
+# Every slab between two joints of the first set has its own joints of the second; each column ends at its own height.
+TURN, SKEW = 17.0, 8.0
+SLABS = [
+    ((-16.0, -7.2), (-16.0, -4.6, 4.4, 16.0), (133, 222, 104)),
+    ((-7.2, 0.6), (-16.0, -6.0, 2.6, 16.0), (109, 118, 99)),
+    ((0.6, 7.6), (-16.0, -8.4, -2.4, 5.6, 16.0), (196, 252, 330, 164)),
+    ((7.6, 12.0), (-16.0, -5.4, 3.6, 16.0), (212, 274, 141)),
+    ((12.0, 16.5), (-16.0, -4.0, 5.0, 16.0), (86, 232, 118)),
+]
+# The outside faces: which way each looks (0 = +z, 90 = +x) and how far from the axis it stands.
+FACES_OUT = [(14, 13.9), (58, 13.5), (97, 14.2), (141, 13.4), (188, 14.1), (233, 13.6), (281, 14.2), (327, 13.5)]
+SEED = 17
 FACES = {"left": 8000, "right": 10100}
-MID, FAR = 5600, 1400
+# The coarser models: how many blocks of a column make one, and to how many metres their corners are rounded.
+COARSE = [("mid", 1, 0.125), ("far", 6, 0.75)]
 
 
-def reach(y):
-    return [np.interp(y, REACH[:, 0], REACH[:, k]) for k in range(1, 5)]
+def unit(*v):
+    return np.array(v) / np.linalg.norm(v)
+
+
+def way(degrees, up=0.0):
+    a = np.radians(degrees)
+    v = np.array([np.cos(a), up, np.sin(a)])
+    return v / np.linalg.norm(v)
 
 
 def seam(y):
-    """Where the bolt split it: x of the cut at each height."""
-    return 1.1 * np.sin(y * 0.047 + 0.6) + 0.7 * np.sin(y * 0.113 + 2.0)
+    """Where the bolt split it: x of the cut at each height. It jumps from joint to joint."""
+    rng = np.random.default_rng(7)
+    at = np.cumsum(np.append(-6.0, rng.uniform(7, 19, 40)))
+    return np.interp(y, at, np.where(np.arange(41) % 2, 1, -1) * rng.uniform(0.3, 1.5, 41)) + jag(rng, y)
 
 
-def carve(dx, seed=SEED):
+def jag(rng, y):
+    at = np.cumsum(np.append(-6.0, rng.uniform(1.6, 4.5, 130)))
+    return np.interp(y, at, rng.uniform(-0.3, 0.3, 131))
+
+
+def blocks(seed):
+    """Every block as the planes that bound it: rows of normal and distance, the rock is where n.p < d for all."""
     rng = np.random.default_rng(seed)
+    out = []
+    for (u0, u1), vs, heads in SLABS:
+        for v0, v1, head in zip(vs, vs[1:], heads):
+            mid_u, mid_v = (u0 + u1) / 2, (v0 + v1) / 2
+            low, tip = LOW - 2, head > 320
+            deep = [u0, u1, v0, v1]
+            # The middle of the column, a step behind its faces, so that no joint can be seen through.
+            core = [[*-way(TURN), -(u0 + 0.5)], [*way(TURN), u1 - 0.5], [*-way(90 + TURN + SKEW), -(v0 + 0.5)], [*way(90 + TURN + SKEW), v1 - 0.5],
+                    [0, 1, 0, head - (24 if tip else 5)], [0, -1, 0, -low]]
+            core += [[*way(90 - at), far - 3.4 - 0.012 * max(0, head - 60)] for at, far in FACES_OUT]
+            column = len(out)
+            out.append((np.array(core), low, head, column))
+            back, before = np.clip(rng.normal(0.9, 0.9), 0, 2.2), np.full(4, -1.0)
+            shelf = np.zeros(len(FACES_OUT))
+            while low < head - 0.5:
+                high = low + rng.choice([rng.uniform(7, 12), rng.uniform(15, 26), rng.uniform(28, 48)], p=[0.25, 0.4, 0.35])
+                last = high > head - 12
+                high = head if last else high
+                # It shrinks as it climbs, and no block stands quite where the one below it does.
+                thin = 1.6 * np.clip((high - 150) / 180, 0, 1)
+                twist, middle = rng.normal(0, 4.0), (low + high) / 2
+                rows = []
+                for k, (side, at) in enumerate(((-1, u0), (1, u1), (-1, v0), (1, v1))):
+                    turned = way((TURN if k < 2 else 90 + TURN + SKEW) + twist + rng.normal(0, 2.5), side * rng.normal(0.018, 0.03)) * side
+                    inset = 0.6 * thin + np.clip(rng.normal(-0.35, 0.45), -1.0, 0.6)
+                    # Hardly anything overhangs, and high up nothing stands on a narrower neck.
+                    before[k] = inset = max(inset, before[k] + (rng.uniform(0, 0.25) if low > 200 or (head == 222 and low > 90) else rng.uniform(-0.4, 0.1)))
+                    foot = np.array([0, middle, 0]) + (way(TURN) * mid_u + way(90 + TURN + SKEW) * mid_v)
+                    # Distance of the joint from the column's middle, measured along the turned normal.
+                    rows.append([*turned, turned @ foot + (at - (mid_u if k < 2 else mid_v)) * side - inset])
+                foot = way(TURN) * mid_u + way(90 + TURN + SKEW) * mid_v
+                def cut(n, through):
+                    n = np.array(n, float)
+                    n /= np.linalg.norm(n)
+                    rows.append([*n, n @ np.array(through, float)])
+                ledge = last and 95 < head < 119
+                flat = 0.05 if ledge else (0.45 if last else 0.16)
+                top = (rng.normal(0, flat), 1, rng.normal(0, flat))
+                if tip and last:
+                    top = (-0.95, 1, 0.42)
+                cut(top, (foot[0], high + (0.0 if last else 0.3), foot[2]) if not tip or not last else (foot[0], high - 1.0, foot[2]))
+                cut((rng.normal(0, 0.12), -1, rng.normal(0, 0.12)), (foot[0], low - rng.uniform(0.6, 2.4), foot[2]))
+                # Knocked off: upright edges, and now and then a whole upper corner along a slanting break.
+                broken = rng.integers(0, 6)
+                for su in (-1, 1):
+                    for sv in (-1, 1):
+                        corner = foot + way(TURN) * su * (u1 - u0) / 2 + way(90 + TURN + SKEW) * sv * (v1 - v0) / 2
+                        inward = -(way(TURN) * su + way(90 + TURN + SKEW) * sv) / 1.41
+                        if rng.random() < 0.6:
+                            n = way(TURN) * su * rng.uniform(0.4, 2.2) + way(90 + TURN + SKEW) * sv
+                            cut((n[0], rng.normal(0, 0.03), n[2]), corner + inward * (thin + rng.uniform(0.8, 2.8)) + np.array([0, middle, 0]))
+                        # Long shards at the heads, shorter breaks below.
+                        if (rng.random() < 0.7 if last else broken == su + 1 + (sv + 1) // 2) and not ledge:
+                            n = way(TURN) * su * rng.uniform(0.3, 1.4) + way(90 + TURN + SKEW) * sv * rng.uniform(0.3, 1.4)
+                            cut((n[0], rng.uniform(0.16, 0.8), n[2]), corner + inward * (thin + rng.uniform(1.0, 3.0)) + np.array([0, high - rng.uniform(0, 6), 0]))
+                for m, (at, far) in enumerate(FACES_OUT):
+                    n = way(90 - at + rng.normal(0, 3.0), rng.normal(0.012, 0.025))
+                    shelf[m] = 0 if low < 3 else max(back + np.clip(rng.normal(0.2, 0.8), -back, 1.4), shelf[m] - 0.3)
+                    rows.append([*n, far + n[1] * middle - shelf[m] - 0.012 * max(0, middle - 60)])
+                out.append((np.array(rows), low - 4, high + 6, -1 - column))
+                low = high
+    # Broken blocks lean against the foot all round, most and largest where the big piece came down.
+    at = 0.0
+    while at < 360:
+        near = np.exp(-(((at - 262 + 180) % 360 - 180) / 60) ** 2)
+        wide, tall = rng.uniform(2.2, 4.6), rng.uniform(1.5, 3.0) + near * rng.uniform(0, 4.6)
+        spin = at + rng.normal(0, 9)
+        out_, along = way(90 - spin, rng.uniform(0.02, 0.2)), way(-spin)
+        mid = way(90 - at) * 13.0
+        rows = [[*along, along @ mid + wide / 2], [*-along, -along @ mid + wide / 2], [*out_, out_ @ mid + rng.uniform(1.7, 2.4)], [*-way(90 - at), -8.0], [0, -1, 0, 3.0]]
+        for _ in range(3):
+            n = np.array([0, 1, 0]) + way(90 - at) * rng.uniform(0.0, 0.7) + along * rng.normal(0, 0.55)
+            n /= np.linalg.norm(n)
+            rows.append([*n, n @ (mid + np.array([0, tall * rng.uniform(0.85, 1.15), 0]))])
+        rows += [[*way(90 - a), d - 0.03] for a, d in WALLS]
+        out.append((np.array(rows), LOW - 2, tall + 5, -1 - len(out)))
+        at += np.degrees(wide / 13.0) * rng.uniform(0.5, 0.7)
+    return out
+
+
+def pieces(rows, rng):
+    """A block as weather leaves it: split again along lesser joints, every piece a little inside the block it came from."""
+    corners = body(rows)
+    if corners is None:
+        return []
+    low, high = corners[:, 1].min(), corners[:, 1].max()
+    middle = corners.mean(0)
+    out = [np.c_[rows[:, :3], rows[:, 3] - np.where(rows[:, 1] > 0.5, 0.2, 0.75)]]
+    at = low
+    while at < high - 1.5:
+        top = at + rng.choice([rng.uniform(1.8, 3.5), rng.uniform(4, 9), rng.uniform(10, 22)], p=[0.2, 0.4, 0.4])
+        top = high + 1 if top > high - 2 else top
+        split = rng.random() < 0.45
+        joint = way(rng.choice([TURN, 90 + TURN + SKEW]) + rng.normal(0, 7), rng.normal(0, 0.05))
+        through = middle + joint * rng.uniform(-1.4, 1.4)
+        for side in ((-1, 1) if split else (0,)):
+            piece = rows.copy()
+            for k in range(len(piece)):
+                if abs(piece[k, 1]) < 0.5:
+                    n = piece[k, :3] + rng.normal(0, 0.022, 3)
+                    n /= np.linalg.norm(n)
+                    # Turned about the point of the face nearest to the piece, then set back, so it stays in the block.
+                    here = np.array([middle[0], (at + top) / 2, middle[2]])
+                    face = here + piece[k, :3] * (piece[k, 3] - piece[k, :3] @ here)
+                    piece[k] = [*n, n @ face - rng.choice([0.03, rng.uniform(0.05, 0.35), rng.uniform(0.35, 0.75)], p=[0.35, 0.45, 0.2])]
+            more = [[*level, level @ np.array([middle[0], v, middle[2]])] for level, v in ((unit(rng.normal(0, 0.13), 1, rng.normal(0, 0.13)), top + 0.15), (unit(rng.normal(0, 0.1), -1, rng.normal(0, 0.1)), at - 0.3))]
+            if side:
+                more.append([*(joint * side), joint @ through * side + 0.12])
+            if rng.random() < 0.5:
+                # One of its corners is off.
+                spot = corners[rng.integers(len(corners))]
+                n = (spot - middle) * (1, 0, 1)
+                n = unit(n[0], np.linalg.norm(n) * rng.uniform(0.0, 0.5), n[2])
+                more.append([*n, n @ np.array([spot[0], top if n[1] > 0 else at, spot[2]]) - rng.uniform(0.5, 1.5)])
+            out.append(np.concatenate([piece, more]))
+        at = top
+    return out
+
+
+def carve(dx, seed=SEED, fine=True):
+    """The rock as distances to its surface, in metres, more than 0 inside. `fine` adds what only shows close by."""
     c = np.arange(-HALF + dx / 2, HALF, dx, dtype=np.float32)
     y = np.arange(LOW - 2 + dx / 2, TOP + 8, dx, dtype=np.float32)
     n = lambda k, across, up: rock.noise(seed + k, c, y, c, across, up)
     x, h, z = c[:, None, None], y[None, :, None], c[None, None, :]
+    field = np.full((len(c), len(y), len(c)), -4.0, np.float32)
+    rng = np.random.default_rng(seed)
+    stones = []
+    for rows, low, high, core in blocks(seed):
+        stones += [rows] if core >= 0 or not fine else pieces(rows, rng)
+    for rows in stones:
+        corners = body(rows)
+        if corners is None:
+            continue
+        (i0, k0, j0), (i1, k1, j1) = [[np.clip(np.searchsorted(axis, v + d), 0, len(axis)) for axis, v in zip((c, y, c), corner)] for corner, d in ((corners.min(0), -2 * dx), (corners.max(0), 2 * dx))]
+        to = [far - a * x[i0:i1] - b * h[:, k0:k1] - d * z[:, :, j0:j1] for a, b, d, far in rows.astype(np.float32)]
+        spot = field[i0:i1, k0:k1, j0:j1]
+        np.maximum(spot, np.minimum.reduce(np.broadcast_arrays(*to)), out=spot)
+    if fine:
+        field += 0.22 * (n(7, 2.0, 2.6) - 0.5)
+    # No air is shut in.
+    air, _ = ndimage.label(field <= 0)
+    field = np.where((field <= 0) & (air != air[0, 0, 0]), 0.5, field)
+    if fine:
+        # A narrow slot that runs deep between two columns is stone from two steps in.
+        full = np.pad(field > 0, 12)
+        shut, inner = [ndimage.distance_transform_edt(ndimage.distance_transform_edt(~full) * dx < r) * dx - r for r in (1.0, 3.0)]
+        fill = np.minimum(shut, inner - 1.4)[12:-12, 12:-12, 12:-12].astype(np.float32)
+        field = np.where((field <= 0) & (fill > 0), 0.3, field)
+        # A flake too thin to stand has long fallen.
+        thick = ndimage.distance_transform_edt(np.pad(field > 0, 12)) * dx > 0.8
+        far = (ndimage.distance_transform_edt(~thick) * dx)[12:-12, 12:-12, 12:-12]
+        field = np.where((field > 0) & (far > 1.8), -0.3, field)
+    room = np.min([d - 0.12 - x * np.sin(np.radians(a)) - z * np.cos(np.radians(a)) for a, d in WALLS], 0)
+    field = np.where(h < LOWER + 1, np.minimum(field, room), field)
+    return field.astype(np.float32), c, y, []
 
-    # Two sets of joints. They run up the whole needle, lean a little, wander, and do not meet square.
-    turn, skew = np.radians(17), np.radians(9)
-    lean_u, lean_v = 0.016, -0.011
-    u = x * np.cos(turn) + z * np.sin(turn) - lean_u * h + 2.4 * (n(1, 21, 70) - 0.5) + 1.1 * (n(10, 8, 17) - 0.5)
-    v = z * np.cos(turn + skew) - x * np.sin(turn + skew) - lean_v * h + 2.4 * (n(2, 19, 80) - 0.5) + 1.1 * (n(11, 8, 15) - 0.5)
-    u = np.broadcast_to(u, (len(c), len(y), len(c))).astype(np.float32)
-    v = np.broadcast_to(v, u.shape).astype(np.float32)
-    ju = rock.joints(rng, 40, (6.0, 11.0))
-    cu = np.clip(np.searchsorted(ju, u) - 1, 0, len(ju) - 2).astype(np.int16)
-    to_u = np.minimum(np.abs(u - ju[cu]), np.abs(ju[cu + 1] - u))
-    cv = np.zeros_like(cu)
-    to_v = np.zeros_like(to_u)
-    mid_v = np.full((len(ju), 40), 999.0)
-    for i in range(len(ju) - 1):
-        jv = rock.joints(rng, 40, (6.0, 12.5))
-        here = cu == i
-        w = v[here]
-        at = np.clip(np.searchsorted(jv, w) - 1, 0, len(jv) - 2)
-        cv[here] = at
-        to_v[here] = np.minimum(np.abs(w - jv[at]), np.abs(jv[at + 1] - w))
-        mid_v[i, :len(jv) - 1] = (jv[:-1] + jv[1:]) / 2
-    del u, v
-    mid_u = np.append((ju[:-1] + ju[1:]) / 2, 999.0)
 
-    # Column by column: from where to where it stands, and where it is broken across.
-    solid = np.zeros(cu.shape, bool)
-    push = np.zeros(cu.shape, np.float32)
-    dip = np.zeros(cu.shape, np.float32) + 99
-    s, t = np.sin(turn), np.cos(turn)
-    s2, t2 = np.sin(turn + skew), np.cos(turn + skew)
-    heights = np.arange(LOW - 2, TOP + 6, 1.0)
-    slots = ndimage.find_objects((cu.astype(np.int32) * 64 + cv + 1))
-    table = []
-    for i in range(len(ju) - 1):
-        for j in range(40):
-            if mid_v[i, j] > 900 or i * 64 + j >= len(slots) or slots[i * 64 + j] is None:
-                continue
-            box = slots[i * 64 + j]
-            here = (cu[box] == i) & (cv[box] == j)
-            gu, gv = mid_u[i] + lean_u * heights, mid_v[i, j] + lean_v * heights
-            det = t * t2 + s * s2
-            gx, gz = (gu * t2 - gv * s) / det, (gv * t + gu * s2) / det
-            left, right, front, back = reach(heights)
-            cx, cz = (right - left) / 2, (back - front) / 2
-            off = (np.abs((gx - cx) / ((right + left) / 2)) ** 2.6 + np.abs((gz - cz) / ((front + back) / 2)) ** 2.6) ** (1 / 2.6)
-            loss = rng.uniform(-0.05, 0.13)
-            inside = off + loss < 0.93
-            if not inside.any():
-                continue
-            low, high = heights[inside.argmax()], heights[len(inside) - 1 - inside[::-1].argmax()]
-            if high - low < 14:
-                continue
-            tip = high > TOP - 12
-            high = rng.uniform(TOP - 7, TOP) if tip else high - rng.uniform(0, 9)
-            # Its broken head falls outward, as a joint face that never meets the others level.
-            ax, az = rng.normal(0, 0.45), rng.normal(0, 0.45)
-            k = int(np.clip(high - heights[0], 0, len(heights) - 1))
-            if tip:
-                # The tip snapped off along one slant, right across the columns.
-                ax, az = -1.0, 0.35
-                high = 316.0 + (gx[k] - 8.0) * 1.0 - (gz[k] - 0.0) * 0.35
-            px, pz = c[box[0]][:, None, None] - gx[k], c[box[2]][None, None, :] - gz[k]
-            hh = y[box[1]][None, :, None]
-            up = high - (px * ax + pz * az) - hh
-            stands = here & (up > 0)
-            if low > 20:
-                ax, az = rng.normal(0, 0.5, 2)
-                stands &= hh > low + px * ax + pz * az
-            # Cross breaks at heights of its own, each block a hand out or back, some gone at the face.
-            at, breaks, outs = LOW - rng.uniform(0, 20), [], []
-            while at < TOP + 30:
-                at += rng.choice([rng.uniform(5, 12), rng.uniform(14, 30), rng.uniform(30, 52)], p=[0.35, 0.45, 0.2])
-                breaks.append(at)
-                outs.append(np.clip(rng.normal(0, 0.55), -1.3, 0.9))
-            breaks, outs = np.array(breaks), np.array(outs + [0.0])
-            tilt = hh + px * rng.normal(0, 0.16) + pz * rng.normal(0, 0.16)
-            which = np.searchsorted(breaks, tilt)
-            near = np.abs(tilt - breaks[np.clip(which, 0, len(breaks) - 1)])
-            near = np.minimum(near, np.abs(tilt - breaks[np.clip(which - 1, 0, None)]))
-            solid[box] |= stands
-            push[box][here] = outs[which][here]
-            dip[box][here] = np.broadcast_to(near, here.shape)[here]
-            table.append((round(float(gx[k]), 1), round(float(gz[k]), 1), round(float(low)), round(float(high))))
-    # The torn face: shells of stone came off it, deeper here than there.
-    scar = 11.0 * (n(12, 17, 42) - 0.5) + 3.0 * (n(13, 7, 12) - 0.5)
-    # In shells, not in waves: most of it lies on one of three levels.
-    scar = 2.4 + 2.2 * np.round(scar / 2.2) + 0.25 * scar - 4.0 * np.clip((h - 262) / 26, 0, 1) + 0.05 * (z * 6 + 9) * np.clip((h - 200) / 100, 0, 1)
-    solid &= (h < 112 + 6 * (n(14, 9, 9) - 0.5) - 0.9 * z * 0.4) | (x > scar)
-    del scar
-    sx, sz, wide, head, gap = SPLINTER
-    near = np.clip((h - gap) / (head - gap), 0, 1)
-    splinter = (np.abs(x - sx - 0.02 * (h - gap)) < 4.9 * (1 - 0.42 * near)) & (np.abs(z - sz + 0.8 * near) < wide * (1 - 0.45 * near)) & (h < head - 1.6 * (x - sx) + 0.5 * (z - sz)) & (h > 60)
-    solid |= splinter
-    # It is one long splinter, not a pile of blocks.
-    dip[splinter & (h > gap - 8)] = 99
-    push[splinter & (h > gap - 8)] = 0
-    solid &= np.broadcast_to(x * x + z * z < 26.6 ** 2, solid.shape)
+def body(rows):
+    """The corners of a block."""
+    # The middle of the largest ball that fits in it.
+    ball = optimize.linprog([0, 0, 0, -1], np.c_[rows[:, :3], np.ones(len(rows))], rows[:, 3], bounds=[(None, None)] * 3 + [(0.05, 9)])
+    if ball.status:
+        return None
+    pos = spatial.HalfspaceIntersection(np.c_[rows[:, :3], -rows[:, 3]], ball.x[:3]).intersections
+    return pos
 
-    # The fight runs round it: flat faces low down, none of them ending level with the next.
-    bend = 1.8 * (n(9, 13, 24) - 0.5) + push
-    for at, out, roof, steep in FACES_LOW:
-        a = np.radians(at)
-        side = x * np.sin(a) + z * np.cos(a) + bend
-        solid &= side < out - 0.35 + np.clip(h - roof - 0.5 * (x * np.cos(a) - z * np.sin(a)), 0, None) / steep
-    del bend
 
-    field = (ndimage.distance_transform_edt(solid) - ndimage.distance_transform_edt(~solid)).astype(np.float32) * dx
-    field += push
-    # Joints show as grooves, and here and there water has opened one into a deep cleft.
-    open_m = np.clip((n(3, 15, 46) - 0.56) * 6, 0, 1)
-    for to, wide, more in ((to_u, 0.5, 0.7), (to_v, 0.5, 0.7), (dip, 0.35, 0.0)):
-        cleft = np.maximum((to - wide - more * open_m) * 0.9, field - 0.55 - 3.4 * open_m * (more > 0))
-        field = np.minimum(field, cleft)
-    del to_u, to_v, dip, cleft
-    # Weather: walls bulge, corners are knocked off, faces are not flat.
-    field += 1.5 * (n(5, 17, 30) - 0.5) + 1.0 * (n(6, 6.0, 9.0) - 0.5) + 0.5 * (n(7, 2.4, 3.4) - 0.5)
-    field = 0.6 * field + 0.4 * ndimage.gaussian_filter(field, 0.5 / dx)
+def hull(pos, step):
+    return hull_of(np.unique(np.round(pos / step) * step, axis=0))
 
-    # Broken blocks lie round the foot, most of them under the side that lost the big piece.
-    across = np.hypot(x, z)
-    for _ in range(46):
-        a = np.radians(rng.normal(255, 70) if rng.random() < 0.7 else rng.uniform(0, 360))
-        size = rng.uniform(0.8, 1.9) * np.array([rng.uniform(0.8, 1.7), rng.uniform(0.6, 1.2), rng.uniform(0.8, 1.7)])
-        r = rng.uniform(13.4, 15.6)
-        mid = np.array([r * np.sin(a), rng.uniform(-0.8, 1.6) + (15.6 - r) * 1.3, r * np.cos(a)])
-        turn3, _ = np.linalg.qr(rng.normal(size=(3, 3)) * (1, 0.5, 1) + np.eye(3))
-        i, k, j = [np.flatnonzero(np.abs(axis - m) < 4.6) for axis, m in zip((c, y, c), mid)]
-        q = np.stack(np.meshgrid(c[i] - mid[0], y[k] - mid[1], c[j] - mid[2], indexing="ij"), -1) @ turn3
-        block = (size - np.abs(q)).min(-1)
-        block = np.minimum(block, 1.5 * size.mean() - np.abs(q).sum(-1) * 0.62)
-        at = np.ix_(i, k, j)
-        field[at] = np.maximum(field[at], block)
-    # The fight runs round it.
-    room = np.where(h < 6, FOOT - (FOOT - SHAFT) * np.clip(h - 1, 0, 5) / 5, SHAFT)
-    field = np.where(h < LOWER + 1, np.minimum(field, room - across), field)
-    return field.astype(np.float32), c, y, table
+
+def hull_of(pos):
+    shell = spatial.ConvexHull(pos)
+    tri = shell.simplices.copy()
+    out = np.einsum("ij,ij->i", np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]]), shell.equations[:, :3]) < 0
+    tri[out] = tri[out][:, ::-1]
+    return pos, tri, shell.equations
+
+
+def coarse(seed, join, step):
+    """The same blocks with nothing but their own faces, so the edges stay. `join` puts that many of a column into one."""
+    columns = {}
+    for rows, _, _, column in blocks(seed):
+        if column < 0:
+            corners = body(rows)
+            if corners is not None:
+                corners[:, 1] = np.maximum(corners[:, 1], LOW)
+                columns.setdefault(-1 - column, []).append(corners)
+    solids = []
+    for stack in columns.values():
+        # From the top down: the head keeps its shape.
+        for k in range(len(stack), 0, -join):
+            solids.append(hull(np.concatenate(stack[max(0, k - join):k]), step))
+    pos, tri = [], []
+    first = 0
+    for i, (p, t, _) in enumerate(solids):
+        # A face that lies wholly in the rock beside it is not drawn.
+        a, b, c = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]
+        spots = np.stack([a, b, c, (a + b + c) / 3, (a + b) / 2, (b + c) / 2, (c + a) / 2], 1)
+        hid = np.zeros(len(t), bool)
+        for j, (_, _, planes) in enumerate(solids):
+            if i != j:
+                hid |= (spots @ planes[:, :3].T + planes[:, 3] < 0.02).all((1, 2))
+        pos.append(p)
+        tri.append(t[~hid] + first)
+        first += len(p)
+    pos, tri = np.concatenate(pos).astype(np.float32), np.concatenate(tri)
+    return creased(pos, tri, 1)
 
 
 def whole(field, dx):
     """One piece: whatever does not hang on the shaft falls away."""
     spots, _ = ndimage.label(field > 0)
-    k = int((6 - LOW + 2) / dx)
-    mid = field.shape[0] // 2
-    return np.where((field > 0) & (spots != spots[mid, k, mid]), -0.5, field)
+    size = np.bincount(spots.ravel())
+    size[0] = 0
+    return np.where((field > 0) & (spots != size.argmax()), -0.5, field)
 
 
-def parts(field, c, y):
-    x, h = c[:, None, None], y[None, :, None]
+def gape(h):
+    """Half the width of the crack: a hand at the foot, a door at the top."""
+    return 0.5 + 0.35 * np.clip((h - 20) / 250, 0, 1)
+
+
+def scar(y):
+    """Over the ledge one half is gone, and the crack climbs the torn face: its z at each height."""
+    rng = np.random.default_rng(11)
+    at = np.cumsum(np.append(LEDGE - 12, rng.uniform(5, 14, 40)))
+    return SCAR + np.interp(y, at, np.where(np.arange(41) % 2, 1, -1) * rng.uniform(0.2, 1.2, 41)) + jag(rng, y)
+
+
+def depth(field, dx):
+    """How deep each spot lies in the rock. The field itself is shallow wherever two blocks meet."""
+    deep = ndimage.distance_transform_edt(np.pad(field > 0, 1))[1:-1, 1:-1, 1:-1] * dx - dx / 2
+    return np.where(field > 0, ndimage.gaussian_filter(deep.astype(np.float32), 0.6), field)
+
+
+def torn(field, c, y):
+    """How far in the torn face stands beside the crack at each height, the farther of its two lips. No number: no open face."""
+    out = np.full(len(y), np.nan)
+    last = None
+    for k in np.flatnonzero((y > LEDGE + 16) & (y < TOP - 8)):
+        z = float(scar(y[k]))
+        near = np.flatnonzero(np.abs(c - z) < float(gape(y[k])) + 0.9)
+        first = [np.flatnonzero((field[:, k, j] > 0) & (c > -1.5)) for j in near]
+        if any(len(f) == 0 for f in first):
+            continue
+        face = c[[f[0] for f in first]]
+        x = min(face.max(), np.median(face) + 1.6)
+        middle = int(round((z - c[0]) / (c[1] - c[0])))
+        # Over the last block of the ledge only, and at no spot where a piece is gone.
+        if (field[(c > x - 5) & (c < face.min() - DEEP), k, middle] > 0).any() or (last is not None and abs(x - last) > 3):
+            continue
+        out[k] = last = x
+    return out
+
+
+def parts(field, deep, c, y):
+    x, h, z = c[:, None, None], y[None, :, None], c[None, None, :]
     split = x - seam(y)[None, :, None]
-    # Lightning has opened the seam: wide at the top, a crack at the foot.
-    gape = 0.35 + 0.55 * np.clip((h - 20) / 250, 0, 1)
-    field = np.minimum(field, np.maximum(np.abs(split) - gape, field - 2.6))
-    field = np.minimum(field, h - LOW)
-    return {"left": np.minimum(field, -split), "right": np.minimum(field, split)}
+    shut = np.maximum(np.abs(split) - gape(h), deep - DEEP)
+    face = torn(field, c, y)
+    face = np.where(np.isnan(face), -99, face)[None, :, None]
+    climb = np.maximum(np.abs(z - scar(y)[None, :, None]) - gape(h), x - face - DEEP + 0.2)
+    cut = np.minimum(np.minimum(field, h - LOW), shut)
+    return {"left": np.minimum(cut, -split), "right": np.minimum(np.minimum(cut, split), climb)}
 
 
 def sliced(pos, nor, tri, at):
@@ -320,8 +438,8 @@ def peek(field, path, scale=2):
     Image.fromarray(np.concatenate(pictures, 1).astype(np.uint8)).save(path)
 
 
-def skin(field, c, y, dx, most, blur=0.4):
-    """The surface of one part, closed on all sides, with normals that follow the carved rock."""
+def skin(field, c, y, dx, most):
+    """The surface of one part, closed on all sides."""
     pos, tri, _, _ = measure.marching_cubes(np.pad(field, 1, constant_values=-1), 0.0)
     pos = (pos * dx + np.array([c[0] - dx, y[0] - dx, c[0] - dx])).astype(np.float32)
     pos, tri = rock.fewer(pos, tri[:, ::-1].astype(np.int32), most)
@@ -332,59 +450,117 @@ def skin(field, c, y, dx, most, blur=0.4):
     joined = sparse.coo_matrix((np.ones(2 * len(tri)), (tri[:, :2].T.ravel(), tri[:, 1:].T.ravel())), (len(pos), len(pos)))
     _, piece = csgraph.connected_components(joined, directed=False)
     tri = tri[piece[tri[:, 0]] == np.bincount(piece[tri[:, 0]]).argmax()]
-    return pos, rock.slopes(field, pos, c, y, dx, blur), tri
+    return pos, tri
 
 
-def creased(pos, nor, tri, most=27):
-    """Broken edges stay sharp: where a face turns far from the rock's own slope, its corners take the face's."""
-    a, b, d = pos[tri[:, 0]], pos[tri[:, 1]], pos[tri[:, 2]]
+@numba.njit
+def _lit(tri, flat, size, first, order, least):
+    out = np.zeros((len(tri), 3, 3), np.float32)
+    for t in range(len(tri)):
+        for k in range(3):
+            v = tri[t, k]
+            for i in range(first[v], first[v + 1]):
+                o = order[i]
+                if (flat[o] * flat[t]).sum() > least:
+                    out[t, k] += (flat[o] * size[o]).astype(np.float32)
+    return out
+
+
+def creased(pos, tri, most=24):
+    """Each corner takes the slope of the faces round it that lie nearly level with its own, so broken edges stay sharp."""
+    a, b, d = pos[tri[:, 0]].astype(np.float64), pos[tri[:, 1]], pos[tri[:, 2]]
     flat = np.cross(b - a, d - a)
-    flat /= np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-9)
-    corner = nor[tri]
-    keep = (corner * flat[:, None]).sum(2) > np.cos(np.radians(most))
-    corner = np.where(keep[..., None], corner, flat[:, None])
-    every = np.concatenate([pos[tri].reshape(-1, 3), np.round(corner.reshape(-1, 3), 3)], 1).astype(np.float32)
+    size = np.linalg.norm(flat, axis=1)
+    flat /= np.maximum(size[:, None], 1e-9)
+    order = np.argsort(tri.ravel(), kind="stable")
+    first = np.append(0, np.cumsum(np.bincount(tri.ravel(), minlength=len(pos))))
+    corner = _lit(tri.astype(np.int64), flat, size, first, order // 3, np.cos(np.radians(most)))
+    corner /= np.maximum(np.linalg.norm(corner, axis=2, keepdims=True), 1e-9)
+    every = np.concatenate([pos[tri].reshape(-1, 3), np.round(corner.reshape(-1, 3), 2)], 1).astype(np.float32)
     rows, back = np.unique(every, axis=0, return_inverse=True)
-    n = rows[:, 3:] / np.linalg.norm(rows[:, 3:], axis=1, keepdims=True)
+    n = rows[:, 3:] / np.maximum(np.linalg.norm(rows[:, 3:], axis=1, keepdims=True), 1e-9)
     return rows[:, :3].copy(), n.astype(np.float32), back.reshape(-1, 3).astype(np.uint32)
 
 
-def crack(field, c, y, dx):
-    """The dark seam: a strip down in the open cleft on both sides, and up the torn face where one half is gone."""
+def straight(line, most):
+    """The line with only the points it needs to stay within `most` of where it was."""
+    a, b = line[0], line[-1]
+    way_ = (b - a) / max(np.linalg.norm(b - a), 1e-6)
+    off = np.linalg.norm(np.cross(line - a, way_), axis=1)
+    k = int(off.argmax())
+    if len(line) < 3 or off[k] <= most:
+        return np.stack([a, b])
+    return np.concatenate([straight(line[:k + 1], most)[:-1], straight(line[k:], most)])
+
+
+def crack(field, deep, c, y, dx):
+    """What glows: a strip on the ground of the crack, up one side, over the ledge and down the other, and one up the torn face."""
     pos, nor, uv, tri = [], [], [], []
-    def strip(rows):
+    def strip(line, side, out):
+        line = straight(line, 0.12)
         first = len(pos)
-        for a, b, n, h in rows:
-            pos.extend([a, b])
-            nor.extend([n, n])
-            uv.extend([(0, h / TOP), (1, h / TOP)])
-        for k in range(len(rows) - 1):
+        for (*_, h), p, s, o in zip(line, line, side(line), out(line)):
+            half = s * 0.72 * float(gape(p[1]))
+            pos.extend([p - half, p + half])
+            nor.extend([o, o])
+            uv.extend([(0, p[1] / TOP), (1, p[1] / TOP)])
+        for k in range(len(line) - 1):
             i = first + 2 * k
             tri.extend([(i, i + 2, i + 1), (i + 1, i + 2, i + 3)])
-    at = lambda v: int(np.clip(round((v - c[0]) / dx), 0, len(c) - 1))
-    steps = np.append(np.arange(0.0, TOP - 14, 6.0), TOP - 14)
-    rows = {-1: [], 1: [], 0: []}
-    for h in steps:
-        k = int((h - y[0]) / dx)
-        x = float(seam(h))
-        left, right = field[at(x - 1.6), k] > 0, field[at(x + 1.6), k] > 0
-        wide = 0.45 + 0.6 * np.clip((h - 20) / 250, 0, 1)
-        if left.any() and right.any() and h < 124:
-            both = np.flatnonzero(left & right) if (left & right).any() else np.flatnonzero(right)
-            for side, z in ((-1, c[both[0]]), (1, c[both[-1]])):
-                z = z - side * 1.0
-                rows[side].append(((x - wide * side, h, z), (x + wide * side, h, z), (0, 0, side), h))
-        elif h > 130:
-            # On the torn face, wandering as it climbs, always just clear of the stone beside it.
-            z = 2.6 * np.sin(h * 0.031 + 0.4) + 1.2 * np.sin(h * 0.12)
-            near = field[at(-4.2):, max(0, k - int(3 / dx)):k + int(3 / dx), at(z - wide):at(z + wide) + 1] > 0
-            if near.any() and not near[0].any():
-                x = float(c[at(-4.2) + np.where(near.any(0), near.argmax(0), 999).min()]) - 0.25
-                rows[0].append(((x, h, z - wide), (x, h, z + wide), (-1, 0, 0), h))
-    for side in rows.values():
-        if len(side) > 1:
-            strip(side)
+    # Between the halves: walk round the rock as the cut shows it.
+    sheet = np.stack([deep[int(np.clip(round((seam(h) - c[0]) / dx), 0, len(c) - 1)), k] for k, h in enumerate(y)])
+    sheet = np.minimum(sheet, y[:, None] + 0.4)
+    walk = max(measure.find_contours(np.pad(sheet, 1, constant_values=-1), DEEP - 0.25), key=len)[:-1]
+    walk = np.stack([np.zeros(len(walk)), y[0] + (walk[:, 0] - 1) * dx, c[0] + (walk[:, 1] - 1) * dx], 1)
+    walk[:, 0] = seam(walk[:, 1])
+    walk = np.roll(walk, -int(np.argmin(walk[:, 1] + np.abs(walk[:, 2]) * 0.01)), 0)
+    walk = walk[walk[:, 1] > 0.05 + walk[:, 1].min()]
+    walk = np.roll(walk, -int(np.argmax(np.abs(np.diff(walk[:, 2], append=walk[0, 2])))) - 1, 0)
+    def off(line):
+        d = np.gradient(line, axis=0)
+        o = np.stack([np.zeros(len(d)), d[:, 2], -d[:, 1]], 1)
+        o /= np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-6)
+        away = (o[:, 2] * line[:, 2] + o[:, 1] * 8).sum()
+        return o if away > 0 else -o
+    strip(walk, lambda line: np.tile([1.0, 0, 0], (len(line), 1)), off)
+    # Up the torn face: the first rock behind the open side.
+    line = [(x + DEEP - 0.4, h, float(scar(h))) for x, h in zip(torn(field, c, y), y) if x == x]
+    strip(np.array(line), lambda line: np.tile([0, 0, 1.0], (len(line), 1)), lambda line: np.tile([-1.0, 0, 0], (len(line), 1)))
     return np.array(pos, np.float32), np.array(nor, np.float32), np.array(uv, np.float32), np.array(tri, np.uint32)
+
+
+def plates():
+    """Flat broken stone in the ground round the foot, a hand high at most, thinner the farther out."""
+    rng = np.random.default_rng(5)
+    pos, tri, first = [], [], 0
+    laid = []
+    for k in range(230):
+        far = (PLATES - 15.2) * rng.random() ** 1.7
+        a = np.radians(262 + rng.normal(0, 38 + far))
+        wide = max(0.25, rng.uniform(0.5, 2.1) * (1 - 0.8 * far / (PLATES - 15.2)))
+        if k % 3 == 0:
+            wide = rng.uniform(0.16, 0.4)
+        r = 15.2 + wide + far
+        x, z = r * np.sin(a), r * np.cos(a)
+        if r + wide > PLATES or any(np.hypot(x - p, z - q) < (wide + w) * 0.8 for p, q, w in laid):
+            continue
+        laid.append((x, z, wide))
+        ways = np.sort(rng.uniform(0, 2 * np.pi, rng.integers(5, 8)))
+        long, spin = rng.uniform(0.5, 1.0), rng.uniform(0, np.pi)
+        ring = np.stack([np.cos(ways) * wide, np.sin(ways) * wide * long], 1) @ np.array([[np.cos(spin), -np.sin(spin)], [np.sin(spin), np.cos(spin)]])
+        high = min(0.19, rng.uniform(0.05, 0.19))
+        # It lies a little askew, so one edge goes under the moss.
+        tilt = rng.normal(0, 0.05, 2)
+        ground = BOWL * r * r
+        top = ground + high - np.abs(ring @ tilt).max() + ring @ tilt
+        n = len(ring)
+        shell = np.concatenate([np.c_[ring[:, 0] + x, top, ring[:, 1] + z], np.c_[ring[:, 0] * 1.1 + x, np.full(n, ground - 0.35), ring[:, 1] * 1.1 + z]])
+        p, t, _ = hull_of(shell)
+        pos.append(p)
+        tri.append(t + first)
+        first += len(p)
+    pos = np.concatenate(pos).astype(np.float32)
+    return creased(pos, np.concatenate(tri), 1)
 
 
 def read(path):
@@ -406,6 +582,10 @@ def write(path, head, blob, given):
         blob.extend(data.tobytes())
         return len(head["accessors"]) - 1
     slots = {m["name"]: i for i, m in enumerate(head["materials"])}
+    # The crack is dark until something runs up it.
+    for m in head["materials"]:
+        if m["name"] == "strike_glass":
+            m.pop("emissiveFactor", None)
     for node in head["nodes"]:
         if node.get("name") not in given:
             continue
@@ -446,12 +626,13 @@ def write(path, head, blob, given):
     Path(path).write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
 
 
-def make(out, dx=0.5):
+def make(out, dx=0.4):
     field, c, y, _ = carve(dx)
     field = whole(field, dx)
+    deep = depth(field, dx)
     given = {}
     low = []
-    for name, part in parts(field, c, y).items():
+    for name, part in parts(field, deep, c, y).items():
         # Crumbs that the cut left hanging fall away.
         spots, _ = ndimage.label(part > 0)
         size = np.bincount(spots.ravel())
@@ -463,16 +644,17 @@ def make(out, dx=0.5):
     given["landmark_spire_foot"] = ("elastomer", *together(low), None)
     for name, (_, pos, nor, tri, _) in given.items():
         print(name, len(tri), "triangles", len(pos), "points", pos.min(0).round(1), pos.max(0).round(1))
-    pos, nor, uv, tri = crack(field, c, y, dx)
+    pos, nor, uv, tri = crack(field, deep, c, y, dx)
     given["landmark_spire_crack"] = ("strike_glass", pos, nor, tri, uv)
     write(out / "landmark_spire.glb", *read(out / "landmark_spire.glb"), given)
+    flat = plates()
+    print("flat stone", len(flat[2]), "triangles", len(flat[0]), "points")
+    write(out / "landmark_spire_detail1.glb", *read(out / "landmark_spire_detail1.glb"), {"landmark_spire_detail1": ("elastomer", *flat, None)})
     points = np.concatenate([g[1] for g in given.values() if g[0] == "elastomer"])
-    out_m = np.hypot(points[:, 0], points[:, 2])
-    low = points[:, 1] < 6
-    print("farthest out: %.2f m at the foot, %.2f m up to %d m, %.2f m above" % (out_m[low].max(), out_m[~low & (points[:, 1] < LOWER)].max(), LOWER, out_m.max()))
-    half = np.minimum(field, y[None, :, None] - LOW)[::2, ::2, ::2]
-    for name, most in (("mid", MID), ("far", FAR)):
-        pos, nor, tri = creased(*skin(half, c[::2], y[::2], dx * 2, most, 1.4), 60)
+    low = points[(points[:, 1] > 0.8) & (points[:, 1] < LOWER)]
+    print("outside the walls: %.2f m, above: %.2f m from the axis" % (max((low[:, 0] * np.sin(np.radians(a)) + low[:, 2] * np.cos(np.radians(a)) - d).max() for a, d in WALLS), np.hypot(points[:, 0], points[:, 2])[points[:, 1] > LOWER].max()))
+    for name, join, step in COARSE:
+        pos, nor, tri = coarse(SEED, join, step)
         write(out / ("landmark_spire_%s.glb" % name), *read(out / ("landmark_spire_%s.glb" % name)), {"landmark_spire_" + name: ("elastomer", pos, nor, tri, None)})
         print(name, len(tri), "triangles", len(pos), "points")
     return field
@@ -518,7 +700,7 @@ def outline(path, step=10.0, ways=12):
 
 
 if __name__ == "__main__":
-    dx = float(sys.argv[2]) if len(sys.argv) > 2 else 0.5
+    dx = float(sys.argv[2]) if len(sys.argv) > 2 else 0.4
     if sys.argv[1] == "make":
         field = make(Path(sys.argv[3]) if len(sys.argv) > 3 else OUT, dx)
     elif sys.argv[1] == "outline":
