@@ -3,6 +3,10 @@ extends RefCounted
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 
 const MODEL_DIR := "res://assets/models/world_three/"
+const IRON_NORMAL := "res://assets/textures/pbr/w3_cast_bronze_normal.png"
+const IRON_ROUGH := "res://assets/textures/pbr/w3_cast_bronze_roughness.png"
+const ROPE_NORMAL := "res://assets/textures/pbr/w3_tarred_rope_normal.png"
+const ROPE_ROUGH := "res://assets/textures/pbr/w3_tarred_rope_roughness.png"
 const LOD_RANGES := [
 	[0.0, 62.0],
 	[56.0, 185.0],
@@ -18,6 +22,10 @@ const SCENES := [
 		"at": Vector2(24.0, -438.0),
 		"yaw_deg": 0.0,
 		"slope_span_z": 24.0,
+		"node_materials": {
+			"Hit_wheel": "iron",
+			"Hit_strands": "hemp",
+		},
 	},
 ]
 
@@ -64,6 +72,7 @@ static func _build_scene(spec: Dictionary, map, ground: Callable) -> Node3D:
 	node.position = Vector3(at.x, by, at.y)
 	node.rotation = Vector3(pitch, yaw, 0.0)
 
+	var mat_cache := {}
 	var suffixes := PackedStringArray(["", "_lod1", "_lod2"])
 	for lvl in suffixes.size():
 		var path: String = MODEL_DIR + model + suffixes[lvl] + ".glb"
@@ -75,6 +84,7 @@ static func _build_scene(spec: Dictionary, map, ground: Callable) -> Node3D:
 		var inst := packed.instantiate() as Node3D
 		inst.name = "Lod%d" % lvl
 		CampSurfaces.apply_to_node(inst, 3, false)
+		_apply_node_materials(inst, spec.get("node_materials", {}), mat_cache)
 		var bounds: Array = LOD_RANGES[lvl]
 		for child in inst.find_children("*", "GeometryInstance3D", true, false):
 			var gi := child as GeometryInstance3D
@@ -85,6 +95,53 @@ static func _build_scene(spec: Dictionary, map, ground: Callable) -> Node3D:
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lvl == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(inst)
 	return node
+
+
+static func _apply_node_materials(inst: Node3D, overrides: Dictionary, mat_cache: Dictionary) -> void:
+	for node_name: String in overrides.keys():
+		var kind := String(overrides[node_name])
+		var mat := _scene_material(kind, mat_cache)
+		if mat == null:
+			continue
+		var target := inst.find_child(node_name, true, false) as MeshInstance3D
+		if target == null or target.mesh == null:
+			continue
+		for s in target.mesh.get_surface_count():
+			target.set_surface_override_material(s, mat)
+
+
+static func _scene_material(kind: String, mat_cache: Dictionary) -> StandardMaterial3D:
+	if mat_cache.has(kind):
+		return mat_cache[kind] as StandardMaterial3D
+	var mat: StandardMaterial3D = null
+	if kind == "iron":
+		mat = _pbr_vc_mat("w3_scene_iron", Color(1.0, 1.0, 1.0), 0.50, 0.72, IRON_NORMAL, IRON_ROUGH, 2.4, 0.45, true)
+	elif kind == "hemp":
+		mat = _pbr_vc_mat("w3_scene_hemp", Color(1.0, 0.96, 0.84), 0.88, 0.0, ROPE_NORMAL, ROPE_ROUGH, 1.0, 0.95, false)
+	if mat != null:
+		mat_cache[kind] = mat
+	return mat
+
+
+static func _pbr_vc_mat(label: String, tint: Color, rough: float, metal: float, n_path: String, r_path: String, tile: float, n_scale: float, triplanar: bool) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = label
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = tint
+	mat.roughness = rough
+	mat.metallic = metal
+	mat.uv1_triplanar = triplanar
+	mat.uv1_world_triplanar = false
+	mat.uv1_scale = Vector3.ONE / tile if triplanar else Vector3.ONE
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if ResourceLoader.exists(n_path):
+		mat.normal_enabled = true
+		mat.normal_texture = load(n_path) as Texture2D
+		mat.normal_scale = n_scale
+	if ResourceLoader.exists(r_path):
+		mat.roughness_texture = load(r_path) as Texture2D
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	return mat
 
 
 static func _ground_y(ground: Callable, map, x: float, z: float) -> float:
