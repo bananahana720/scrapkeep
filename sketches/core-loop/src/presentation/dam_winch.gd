@@ -2,7 +2,7 @@ extends Node3D
 
 const Count := preload("res://src/combat/dam_count.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const Water := preload("res://src/presentation/dam_water.gd")
+const Water := preload("res://src/world/park/dam_water.gd")
 const Ground := preload("res://src/presentation/dam_ground.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Fx := preload("res://src/presentation/fx_library.gd")

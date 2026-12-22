@@ -63,7 +63,7 @@ static func attach(node: Node3D, recipe_props) -> Node:
 func _ready() -> void:
 	if AppShell.headless():
 		return
-	_surface = preload("res://src/presentation/dam_water.gd").river_material()
+	_surface = preload("res://src/world/park/dam_water.gd").river_material()
 	_edge = load(REACTOR).sheet_material()
 	_reservoir()
 	for i in 3:

@@ -1,6 +1,6 @@
 extends Node3D
 
-const Water := preload("res://src/presentation/dam_water.gd")
+const Water := preload("res://src/world/park/dam_water.gd")
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
