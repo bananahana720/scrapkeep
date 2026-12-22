@@ -175,13 +175,17 @@ func _check_dish(_dish: Node3D, pts: PackedVector3Array) -> void:
 	_check(rim >= 16, "the rebound rim has a bead at the outer radius (%d vertices)" % rim)
 
 
-# The dish turns with the enemy's existing facing (counter.gd _facing, set at commit): its
-# forward-most points lie on the ball's side, whatever the bearing, at full wall pose.
+# The dish turns with the enemy's existing facing (counter.gd _facing, set at commit) over its
+# warning: by the time the wall is fully up its forward-most points lie on the ball's side,
+# whatever the bearing, even from facing straight away.
 func _check_facing(dish: Node3D) -> void:
 	var body := dish.find_child("Body", true, false) as Node3D
 	_check(body.position.is_equal_approx(Vector3(0, -0.165, 0)) and body.scale.is_equal_approx(Vector3(1, 0.85, 1)), "the crew braces behind the released wall")
 	for bearing in [Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(-0.6, 0, 0.8)]:
+		dish.rotation.y = atan2(-bearing.x, -bearing.z)
 		dish._facing(bearing)
+		for tick in ceili(dish.warn_seconds * Engine.physics_ticks_per_second):
+			dish._turn_body(dish._aim_yaw, dish.warn_seconds)
 		var centre := Vector3.ZERO
 		var n := 0
 		for p in _points(dish):
