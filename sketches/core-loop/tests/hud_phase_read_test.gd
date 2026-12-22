@@ -169,8 +169,8 @@ func _arena_checks() -> void:
 	boss._posture.staggered = false
 	_game.hud._process(0.0)
 	_t.eq("P5 and its first again when the cockpit shuts", [_game.hud.objective_reading()["step"], _game.hud._objective.step], [0, 0])
-	_marker_checks(boss.ship.magnets[0].global_position)
-	await _sight_checks(boss.ship.magnets[0].global_position)
+	_marker_checks(boss.plate_targets()[0]["at"])
+	await _sight_checks(boss.plate_targets()[0]["at"])
 	boss.jump_to_phase(2)
 	_t.eq("P5 phase two: the vent caps", _plate_row(), ["slam_caps", "", Objectives.glyph("slam_caps")])
 	_t.eq("P6 phase two: a marker for each vent cap, tagged", [_marks(), boss.ship.caps.size()],

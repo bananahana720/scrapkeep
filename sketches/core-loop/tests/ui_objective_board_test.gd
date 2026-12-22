@@ -330,6 +330,8 @@ func _bar_keys() -> void:
 	var released := view.duplicate(true)
 	released.line = ""
 	released.ready.winch = false
+	# The boost key is asked for only where a boost carries the ball over something.
+	released.hump = ahead
 	glyphs.step(0.016, released)
 	_hud._process(0.0)
 	var shift: Array = glyphs.shown_glyphs()
@@ -349,7 +351,7 @@ func _bar_keys() -> void:
 	var hidden_after: Array = bar.slots.filter(func(slot): return bar.key_hidden(slot))
 	_report("O1-7 bar keys", shown == ["key_z"] and hidden_now == want and words_hidden and boost_only
 		and hidden_after.is_empty() and "Z" in bar.drawn_words() and "Shift" in bar.drawn_words(),
-		"prompts on %s hide the bar's caps on %s; a tick with none shows all %d again" % [shown, hidden_now, bar.slots.size() - hidden_after.size()])
+		"prompts on %s hide the bar's caps on %s; the pressed one leaves %s (first %s, then %s); a tick with none shows all %d again: %s" % [shown, hidden_now, shift, words_hidden, boost_only, bar.slots.size() - hidden_after.size(), bar.drawn_words()])
 	# A prompt whose anchor is behind the camera is not drawn, so the bar keeps its own cap.
 	var behind: Vector3 = cam.global_position + cam.global_transform.basis.z * 5.0
 	var behind_view: Dictionary = view.duplicate(true)

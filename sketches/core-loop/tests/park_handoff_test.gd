@@ -113,7 +113,7 @@ func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 		t.check(tag + "no arrow to an abandoned haul", gate.job_target().is_empty())
 		site.brute = body
 	if stage == 4 and first == 0:
-		_screen(marks, body, tag)
+		await _screen(marks, body, tag)
 	body.global_position = initial
 	if first == 1:
 		game.events.warden_engaged.emit(stage)
@@ -124,17 +124,36 @@ func _route(game, hz: int, stage: int, needs: Array, first: int) -> void:
 	t.eq(tag + "no change to motion or aim", [game.player.state.velocity, game.camera.yaw], [speed, yaw])
 
 
+# With the goal in the picture its lamp is the one answer, and a stop past the edge gets no arrow. With
+# the goal out of the picture the arrow shows the way to the stop, and keeps its side of the boundary.
 func _screen(marks, body: Node3D, tag: String) -> void:
 	var cam := root.get_camera_3d()
+	var was := cam.global_transform
+	var nothing := [false, false]
+	var edge := [true, false]
+	var face := [false, true]
+	var goal: Vector3 = marks.targets().filter(func(m): return m.kind in marks.GOALS)[0].at
+	var ahead := (goal - cam.global_position).slide(Vector3.UP).normalized()
+	cam.look_at(cam.global_position + ahead)
+	t.eq(tag + "beside the goal's lamp a stop has no arrow, and its mark once it is in view", _forms(marks, body, cam), [nothing, nothing, face, face, nothing])
+	cam.look_at(cam.global_position - ahead)
+	t.eq(tag + "edge arrow keeps its side of the boundary", _forms(marks, body, cam), [edge, edge, face, face, nothing])
+	# A stop that has just left the picture: the one arrow was the goal's and stays with it for LEAD_S.
+	for i in ceili(marks.LEAD_S * Engine.physics_ticks_per_second) + 1:
+		await physics_frame
+	cam.look_at(cam.global_position - ahead)
+	t.eq(tag + "and comes back to the stop once the goal has had its time", _forms(marks, body, cam, [-4.0]), [edge])
+	cam.global_transform = was
+
+
+func _forms(marks, body: Node3D, cam: Camera3D, steps := [-4.0, 12.0, 44.0, 12.0, -4.0]) -> Array:
 	var size := root.get_visible_rect().size
 	var forms := []
 	var edge_x: float = marks.job_view(size, "Clear outpost  2/2").position.x
-	for x in [-4.0, 12.0, 44.0, 12.0, -4.0]:
+	for x in steps:
 		body.global_position = cam.project_position(Vector2(edge_x + x, size.y * 0.5), 40.0)
 		var shown: Array = marks.markers(size)
 		var arrow := shown.any(func(m): return m.get("job_step", 0) == 2)
 		var bracket := shown.any(func(m): return m.get("tag", "") == "Clear outpost  2/2")
 		forms.append([arrow, bracket])
-	var edge := [true, false]
-	var face := [false, true]
-	t.eq(tag + "edge arrow keeps its side of the boundary", forms, [edge, edge, face, face, edge])
+	return forms

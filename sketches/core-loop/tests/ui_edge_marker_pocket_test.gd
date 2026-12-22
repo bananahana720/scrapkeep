@@ -131,10 +131,19 @@ func _live() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var want := EdgeMarkers.pocket_targets(doors, markers.discovered, ball, ground)
 	_t.eq("live: targets() carries the rule's pocket targets", pockets.call().size(), want.size())
-	# Put the ball beside the first door on the real terrain: that door must show. The Warden is
-	# taken out, for near it no side place is offered.
-	var warden = _game.flow.warden
-	_game.flow.warden = null
+	# Put the ball beside a door on the real terrain: it must show, unless the Warden is near, for
+	# there no side place is offered. The dam's one valve door stands near it; the wall by the start does not.
+	var warden: Node3D = _game.flow.warden
+	var from_warden := func(door) -> float:
+		return Vector2(warden.global_position.x, warden.global_position.z).distance_to(door["at"])
+	doors.sort_custom(func(a, b): return from_warden.call(a) > from_warden.call(b))
+	_t.check("live: one door is far from the Warden, one near it", from_warden.call(doors[0]) > EdgeMarkers.WARDEN_NEAR.y + 40.0
+		and from_warden.call(doors[-1]) < EdgeMarkers.WARDEN_NEAR.x, str(doors.map(from_warden)))
+	var by: Vector2 = doors[-1]["at"]
+	_game.player.reset_to(Vector3(by.x + 30.0, _game.world.terrain.height(by.x + 30.0, by.y) + 2.0, by.y))
+	for i in 5:
+		await physics_frame
+	_t.eq("live: near the Warden no door shows", pockets.call().size(), 0)
 	if not doors.is_empty():
 		var at: Vector2 = doors[0]["at"]
 		_game.player.reset_to(Vector3(at.x + 30.0, _game.world.terrain.height(at.x + 30.0, at.y) + 2.0, at.y))
@@ -148,7 +157,6 @@ func _live() -> void:
 		for i in 5:
 			await physics_frame
 		_t.check("live: the door 300 m away does not show", not pockets.call().any(func(t): return t["pocket"] == doors[0]["id"]))
-		_game.flow.warden = warden
 		# A new run forgets what the last run found: door keys repeat across runs, so a door found
 		# in run 1 must not show in run 2 until the player sees it again.
 		_t.check("live: run 1 latched the doors", not markers.discovered.is_empty())

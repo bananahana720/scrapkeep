@@ -65,6 +65,8 @@ func _lines(game, mod) -> void:
 
 # A blow on the open machine, first as it is, then with its mark taken off to prove that this would be seen.
 func _hits(game, mod) -> void:
+	# The game writes no numbers at all; here they are plugged in, so that the machine's own mark is what keeps them off.
+	game.presentation.juice.number_sink = Callable(game.hud.damage_numbers, "add")
 	_t.eq("nothing is written when it opens and is hit", await _written(game, mod), [])
 	mod.warden.remove_meta(BossRules.QUIET_HITS)
 	_t.check("without its mark, a number is written", not (await _written(game, mod)).is_empty())
