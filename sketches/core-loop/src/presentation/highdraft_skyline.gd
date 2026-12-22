@@ -50,12 +50,23 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 		rock.set_shader_parameter("sunlight", light.sunlight)
 		rock.set_shader_parameter("mist_level", light.get("mist_level", 190.0))
 		var far := horizon if horizon != null else formations
+		var clear_x := float(light.get("clear_corridor_x", 0.0))
+		var drop_y := float(light.get("mist_y_shift", 0.0))
 		for spec in [["Mesa", "HangingMesas", MESAS, "mesas"], ["Needle", "WindNeedles", NEEDLES, "needles"]]:
 			var group := Node3D.new()
 			group.name = spec[1]
 			parent.add_child(group)
 			var distant := far.find_child(spec[0], true, false) as MeshInstance3D
-			var fringe: Array = spec[2] + light.get("spurs", []) if spec[0] == "Needle" else spec[2]
+			var base_rows := []
+			for r in _lowered(spec[2], float(light.get("lower_m", 0.0))):
+				var pos: Vector3 = r[0]
+				if clear_x > 0.0 and absf(pos.x) < clear_x and pos.z < 520.0:
+					continue
+				if drop_y != 0.0:
+					base_rows.append([pos + Vector3(0.0, drop_y * 0.65, 0.0), r[1], r[2], r[3]])
+				else:
+					base_rows.append(r)
+			var fringe: Array = base_rows + light.get("spurs", []) if spec[0] == "Needle" else base_rows
 			_outcrops(group, distant, rock, fringe, horizon != null)
 			_outcrops(group, formations.find_child(spec[0], true, false), rock, light.get(spec[3], []))
 	var cloud := ShaderMaterial.new()
@@ -69,6 +80,10 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 	return cloud
 
 
+static func _lowered(rows: Array, by_m: float) -> Array:
+	return rows.map(func(row: Array) -> Array: return [row[0] + Vector3.DOWN * by_m] + row.slice(1))
+
+
 static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMaterial:
 	if models == null:
 		return null
@@ -79,7 +94,36 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 	var mills := Node3D.new()
 	mills.name = "WindCollectors"
 	parent.add_child(mills)
-	_outcrops(mills, models.find_child("WindHarp", true, false), paint, light.collectors, true)
+	var spin_a := paint.duplicate() as ShaderMaterial
+	spin_a.set_shader_parameter("spinning", true)
+	spin_a.set_shader_parameter("hub_y", 38.0)
+	var spin_b := paint.duplicate() as ShaderMaterial
+	spin_b.set_shader_parameter("spinning", true)
+	spin_b.set_shader_parameter("hub_y", 42.0)
+	var rows_a_near: Array = []
+	var rows_a_far: Array = []
+	var rows_b_near: Array = []
+	var rows_b_far: Array = []
+	for i in light.collectors.size():
+		var row: Array = light.collectors[i]
+		var pos: Vector3 = row[0]
+		var dist_xz := Vector2(pos.x, pos.z).length()
+		var is_far := dist_xz >= 680.0
+		var entry := [row, i]
+		if i % 2 == 0:
+			if is_far:
+				rows_a_far.append(entry)
+			else:
+				rows_a_near.append(entry)
+		else:
+			if is_far:
+				rows_b_far.append(entry)
+			else:
+				rows_b_near.append(entry)
+	_collector_batch(mills, models, "WindHarpA_Tower", "WindHarpA_Rotor", paint, spin_a, rows_a_near, "A_Near")
+	_collector_batch(mills, models, "WindHarpA_Far_Tower", "WindHarpA_Far_Rotor", paint, spin_a, rows_a_far, "A_Far")
+	_collector_batch(mills, models, "WindHarpB_Tower", "WindHarpB_Rotor", paint, spin_b, rows_b_near, "B_Near")
+	_collector_batch(mills, models, "WindHarpB_Far_Tower", "WindHarpB_Far_Rotor", paint, spin_b, rows_b_far, "B_Far")
 	var tug := models.find_child("Salvager", true, false) as MeshInstance3D
 	if tug == null:
 		return null
@@ -98,7 +142,51 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 		batch.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * row[1]), row[0]))
 		batch.set_instance_custom_data(i, Color(orbit.x, orbit.y, orbit.z, orbit.w))
 	_draw(parent, "SalvageFlight", batch, canvas).extra_cull_margin = sweep + 30.0
+	var collectors_out := [spin_a, spin_b]
+	canvas.set_meta("collector_mats", collectors_out)
 	return canvas
+
+
+static func _collector_batch(parent: Node3D, models: Node, tower_name: String, wheel_name: String, tower_mat: Material, wheel_mat: Material, entries: Array, tag: String) -> void:
+	if entries.is_empty():
+		return
+	var tower_src := models.find_child(tower_name, true, false) as MeshInstance3D
+	var wheel_src := models.find_child(wheel_name, true, false) as MeshInstance3D
+	var placements: Array = []
+	for entry in entries:
+		var row: Array = entry[0]
+		var basis := Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3(row[1], row[2], row[1]))
+		placements.append(Transform3D(basis, row[0]))
+	if tower_src != null:
+		var tb := MultiMesh.new()
+		tb.transform_format = MultiMesh.TRANSFORM_3D
+		tb.mesh = tower_src.mesh
+		tb.instance_count = placements.size()
+		for i in placements.size():
+			tb.set_instance_transform(i, placements[i])
+		var tv := _draw(parent, "Tower_%s" % tag, tb, tower_mat)
+		tv.extra_cull_margin = 64.0
+		tv.set_meta("placements", placements)
+	if wheel_src != null:
+		var wb := MultiMesh.new()
+		wb.transform_format = MultiMesh.TRANSFORM_3D
+		wb.use_custom_data = true
+		wb.mesh = wheel_src.mesh
+		wb.instance_count = placements.size()
+		for i in placements.size():
+			var idx: int = entry_idx(entries[i])
+			var speed := 0.055 + 0.022 * float(idx % 5)
+			var phase := 0.9 * float(idx)
+			var dir_sign := 1.0 if idx % 2 == 0 else -1.0
+			wb.set_instance_transform(i, placements[i])
+			wb.set_instance_custom_data(i, Color(speed, phase, dir_sign, 1.0))
+		var wv := _draw(parent, "Rotor_%s" % tag, wb, wheel_mat)
+		wv.extra_cull_margin = 64.0
+		wv.set_meta("placements", placements)
+
+
+static func entry_idx(entry: Array) -> int:
+	return int(entry[1])
 
 
 static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material, rows: Array, distant := false) -> void:
@@ -135,7 +223,13 @@ static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material
 
 
 static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:
-	var rows := BANKS.duplicate()
+	var drop_y := float(light.get("mist_y_shift", 0.0))
+	var rows := []
+	for r in _lowered(BANKS, float(light.get("lower_m", 0.0))):
+		if drop_y != 0.0:
+			rows.append([r[0] + Vector3(0.0, drop_y, 0.0), r[1], r[2], r[3]])
+		else:
+			rows.append(r)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19373
 	var run: Array = light.get("cloud_run", [])

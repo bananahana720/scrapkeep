@@ -20,30 +20,37 @@ const LIES := [
 ]
 
 
-static func strew(root: Node3D, ground) -> void:
+# One piece of work for each thing that lies about.
+static func pieces(root: Node3D, ground) -> Array[Callable]:
 	var holder := Node3D.new()
 	holder.name = "Scrap"
 	root.add_child(holder)
+	var out: Array[Callable] = []
 	for row: Array in LIES:
-		var kit := Kit.new()
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(row[0]) + int(row[5])
-		var foot := func(x: float, z: float) -> float:
-			var at := Vector2(x, z).rotated(-deg_to_rad(row[3])) * float(row[4]) + Vector2(row[1], row[2])
-			return (ground.height(at.x, at.y) - ground.height(row[1], row[2])) / float(row[4])
-		match row[0]:
-			"heap": _heap(kit, rng, foot)
-			"flume": _flume(kit, rng, foot)
-			"pipes": _pipes(kit, rng, foot)
-			"reel": _reel(kit, rng, foot)
-			"rails": _rails(kit, rng, foot)
-			"drums": _drums(kit, rng, foot)
-			"wheel": _wheel(kit, rng, foot)
-			"girder": _girder(kit, rng, foot)
-			"derrick": _derrick(kit, foot)
-			"shells": _shells(kit, foot)
-		var at := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])), Vector3(row[1], ground.height(row[1], row[2]), row[2]))
-		kit.finish(holder, "%s%d" % [String(row[0]).capitalize(), row[5]], at, true, row[4])
+		out.append(_lay.bind(row, holder, ground))
+	return out
+
+
+static func _lay(row: Array, holder: Node3D, ground) -> void:
+	var kit := Kit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(row[0]) + int(row[5])
+	var foot := func(x: float, z: float) -> float:
+		var at := Vector2(x, z).rotated(-deg_to_rad(row[3])) * float(row[4]) + Vector2(row[1], row[2])
+		return (ground.height(at.x, at.y) - ground.height(row[1], row[2])) / float(row[4])
+	match row[0]:
+		"heap": _heap(kit, rng, foot)
+		"flume": _flume(kit, rng, foot)
+		"pipes": _pipes(kit, rng, foot)
+		"reel": _reel(kit, rng, foot)
+		"rails": _rails(kit, rng, foot)
+		"drums": _drums(kit, rng, foot)
+		"wheel": _wheel(kit, rng, foot)
+		"girder": _girder(kit, rng, foot)
+		"derrick": _derrick(kit, foot)
+		"shells": _shells(kit, foot)
+	var at := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])), Vector3(row[1], ground.height(row[1], row[2]), row[2]))
+	kit.finish(holder, "%s%d" % [String(row[0]).capitalize(), row[5]], at, true, row[4])
 
 
 # A cone of plates, bars and tubes that slid down on each other, the long ones sticking out.

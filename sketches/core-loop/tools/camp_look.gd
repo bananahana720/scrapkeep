@@ -7,7 +7,7 @@ extends "res://tools/look_walk.gd"
 # home <n>                   brings that many of the lost pilots home and opens Camp again
 # tune <node> <property> <value>    sets a property on every node of that name
 
-const VIEWS := [["start", Vector3(0.0, 180.0, 34.0)], ["table", Vector3(-3.5, 215.0, 12.0)], ["gate", Vector3(0.0, 180.0, -42.0)]]
+const VIEWS := [["start", Vector3(5.5, 180.0, 35.0)], ["table", Vector3(-3.5, 215.0, 12.0)], ["gate", Vector3(0.0, 180.0, -42.0)]]
 
 
 class CampGround:

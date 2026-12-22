@@ -2,8 +2,8 @@ extends SceneTree
 
 # Rule: where a ball can touch a steep wall, the rock it sees lies within 0.3 m of the
 # rock it hits, and every steep part of a baked park has drawn rock in place of the plain
-# ground. Measured on the baked files. A skin pushed out by half a metre and a skin with a
-# tile missing must both be caught.
+# ground. No piece of it hangs in the air. Measured on the baked files. A skin pushed out by
+# half a metre, a skin with a tile missing and a loose block must all be caught.
 
 const T := preload("res://tests/support/t.gd")
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
@@ -17,6 +17,13 @@ const BALL_TOP_M := 5.0
 const EVERY := 5
 # Half-metre spots of a whole park that may stay open.
 const STRAY := 0
+# The camera keeps about this far from a steep face.
+const OUT_ALLOWED_M := 0.1
+const OVER_ALLOWED_M := 0.02
+const TILE_M := 40.0
+# One drawn mesh holds several tiles. Points this near the side of a tile belong to the next one too, points this near each other are one.
+const SIDE_M := 2.1
+const WELD_M := 0.04
 
 var t := T.new("cliff_skin_test")
 
@@ -39,13 +46,24 @@ func _run() -> void:
 		var off := _measure(ground, tiles, places, 0.0)
 		t.check("%s: drawn rock lies on the solid rock where a ball can be" % map_id, off.points > 1000 and off.worst <= ALLOWED_M,
 			"%d points, worst %.2f m at %s, %d beyond %.1f m" % [off.points, off.worst, off.at, off.beyond, ALLOWED_M])
+		var before := _standing_out(ground, tiles, places)
+		t.check("%s: no drawn rock stands before the solid, where the camera may be" % map_id, before < 0.002, "%.2f %% of the points" % (before * 100.0))
+		var over := _over_ground(ground, tiles, places)
+		t.check("%s: no drawn rock lies on the ground beside a wall" % map_id, over < 0.005, "%.2f %% of the points there" % (over * 100.0))
 		var bare := _bare_cells(ground, tiles, places)
 		t.check("%s: every steep cell has drawn rock" % map_id, bare == 0, "%d cells of 2 m without" % bare)
 		var gaps := _gaps(ground.mask(), tiles, places)
 		t.check("%s: no gap between the ground and the drawn rock" % map_id, gaps.size() <= STRAY, "%d spots, first %s" % [gaps.size(), gaps.slice(0, 3)])
 		var turned := _turned_share(ground, tiles, places)
 		t.check("%s: the drawn side of the rock is its outside" % map_id, turned < 0.1, "%.1f %% of the area faces the solid" % (turned * 100.0))
+		var loose := _loose(tiles, places)
+		t.check("%s: no piece of rock hangs in the air" % map_id, loose.is_empty(), "%d pieces, first %s" % [loose.size(), loose.slice(0, 3)])
 		if seen == 1:
+			var block := ArrayMesh.new()
+			block.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _loose_block())
+			t.check("a loose block is caught", _loose([block], PackedVector3Array([places[0]])).size() == 1)
+			t.check("rock pushed a hand up over the ground is caught", _over_ground(ground, tiles, places, 0.2) > 0.2)
+			t.check("rock pushed half a metre up is caught", _standing_out(ground, tiles, places, 0.5) > 0.2)
 			var pushed := _measure(ground, tiles, places, 0.5)
 			t.check("a skin half a metre off is caught", pushed.worst > ALLOWED_M, "%.2f m" % pushed.worst)
 			t.check("a missing tile is caught", _bare_cells(ground, tiles.slice(1), places.slice(1)) > 0)
@@ -90,6 +108,136 @@ func _measure(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Arra
 				out.worst = gap
 				out.at = at
 	return out
+
+
+# Share of the points more than OUT_ALLOWED_M outside the solid ground.
+func _standing_out(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Array, push := 0.0) -> float:
+	var shape := CliffShape.new(ground, CliffShape.ROCKS.sandstone, 1)
+	var out := 0
+	var all := 0
+	for i in tiles.size():
+		var points: PackedVector3Array = tiles[i].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for p in range(i % EVERY, points.size(), EVERY):
+			var at := points[p] + places[i]
+			shape.stand_at(at.x, at.z)
+			all += 1
+			if (at.y + push - shape.h) / shape.steepness > OUT_ALLOWED_M:
+				out += 1
+	return float(out) / maxi(all, 1)
+
+
+# Share of the points over the ground, where the ground is drawn and the rock should run on below it.
+func _over_ground(ground: CliffShape.Ground, tiles: Array, places: PackedVector3Array, push := 0.0) -> float:
+	var shape := CliffShape.new(ground, CliffShape.ROCKS.sandstone, 1)
+	var mask := ground.mask()
+	var out := 0
+	var all := 0
+	for i in tiles.size():
+		var points: PackedVector3Array = tiles[i].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for p in range(i % EVERY, points.size(), EVERY):
+			var at := points[p] + places[i]
+			if _at_map_edge(at):
+				continue
+			var k := int((at.z + CliffShape.HALF) / CliffShape.STEP) * CliffShape.SIDE + int((at.x + CliffShape.HALF) / CliffShape.STEP)
+			if maxi(maxi(mask[k], mask[k + 1]), maxi(mask[k + CliffShape.SIDE], mask[k + CliffShape.SIDE + 1])) > 0:
+				continue
+			shape.stand_at(at.x, at.z)
+			all += 1
+			if (at.y + push - shape.h) / shape.steepness > OVER_ALLOWED_M:
+				out += 1
+	return float(out) / maxi(all, 1)
+
+
+# The middle of every piece that holds on to nothing. A wall always has an open edge, where it runs into
+# the ground. A piece without one is a lump in the air, unless it goes on in the next tile.
+func _loose(tiles: Array, places: PackedVector3Array) -> PackedVector3Array:
+	var pieces: Array[Dictionary] = []
+	var held := PackedByteArray()
+	var beside := {}
+	for i in tiles.size():
+		var arrays: Array = tiles[i].surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors := PackedColorArray()
+		if arrays[Mesh.ARRAY_COLOR] != null:
+			colors = arrays[Mesh.ARRAY_COLOR]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var top := PackedInt32Array(range(points.size()))
+		for f in range(0, index.size(), 3):
+			var a := _top_of(top, index[f])
+			for other: int in [index[f + 1], index[f + 2]]:
+				top[_top_of(top, other)] = a
+		var edges := {}
+		var middle := {}
+		for f in range(0, index.size(), 3):
+			var piece := _top_of(top, index[f])
+			if not edges.has(piece):
+				edges[piece] = {}
+				middle[piece] = points[index[f]] + places[i]
+			for n in 3:
+				var a := index[f + n]
+				var b := index[f + (n + 1) % 3]
+				if not edges[piece].erase(Vector2i(b, a)):
+					edges[piece][Vector2i(a, b)] = true
+		var ids := {}
+		for piece: int in edges:
+			ids[piece] = pieces.size()
+			pieces.append({"at": middle[piece], "near": PackedInt32Array()})
+			held.append(0)
+			for edge: Vector2i in edges[piece]:
+				for p: int in [edge.x, edge.y]:
+					# Where fine meets coarse the points differ and a hem closes the gap. No telling there.
+					if _to_side(points[p]) > SIDE_M or _at_map_edge(points[p] + places[i]) or (not colors.is_empty() and colors[p].b > 0.5):
+						held[-1] = 1
+		for p in points.size():
+			if _to_side(points[p]) > SIDE_M or not ids.has(_top_of(top, p)):
+				continue
+			var id: int = ids[_top_of(top, p)]
+			var key := Vector3i(((points[p] + places[i]) / WELD_M).round())
+			for step in 8:
+				var spot := key + Vector3i(step & 1, step >> 1 & 1, step >> 2)
+				var known: int = beside.get(spot, -1)
+				if known >= 0 and known != id:
+					pieces[id].near.append(known)
+					pieces[known].near.append(id)
+				elif known < 0:
+					beside[spot] = id
+	var open: Array[int] = []
+	for id in pieces.size():
+		if held[id] == 1:
+			open.append(id)
+	while not open.is_empty():
+		for near: int in pieces[open.pop_back()].near:
+			if held[near] == 0:
+				held[near] = 1
+				open.append(near)
+	var out := PackedVector3Array()
+	for id in pieces.size():
+		if held[id] == 0:
+			out.append(pieces[id].at)
+	return out
+
+
+static func _to_side(at: Vector3) -> float:
+	return minf(absf(at.x - snappedf(at.x, TILE_M)), absf(at.z - snappedf(at.z, TILE_M)))
+
+
+static func _at_map_edge(at: Vector3) -> bool:
+	return maxf(absf(at.x), absf(at.z)) > CliffShape.HALF - SIDE_M
+
+
+static func _top_of(top: PackedInt32Array, at: int) -> int:
+	while top[at] != at:
+		top[at] = top[top[at]]
+		at = top[at]
+	return at
+
+
+static func _loose_block() -> Array:
+	var block := []
+	block.resize(Mesh.ARRAY_MAX)
+	block[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(20, 30, 20), Vector3(22, 30, 20), Vector3(20, 32, 20), Vector3(20, 30, 22)])
+	block[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 3, 1, 0, 2, 3, 1, 3, 2])
+	return block
 
 
 # Spots around the edge of the walls, half a metre apart, where the ground is left out and no rock is drawn.

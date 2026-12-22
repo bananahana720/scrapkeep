@@ -1,5 +1,6 @@
 extends RefCounted
 
+const StrikeGlow := preload("res://src/presentation/strike_glow.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -88,7 +89,7 @@ const DAYLIT_ARENAS := {"brindle": {"world": 1, "time": "noon", "over": {
 # Last light. The sun is behind the east rim, so what falls on Camp is the evening sky: `sun` is that
 # sky's bright side, broad and blue. `last_sun` still burns on the top of the wall, see camp_light.gdshaderinc.
 const CAMP := {"name": "camp", "sky": "hdri", "background": Color("1d2f55"),
-	"ambient": Color("7688c2"), "energy": 0.52, "ground_fill": 0.10, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
+	"ambient": Color("7688c2"), "energy": 0.60, "ground_fill": 0.12, "horizon_fill": 0.12, "exposure": 1.12, "saturation": 1.18, "contact_radius": 1.1,
 	"fog": {"color": Color("51689a"), "density": 0.0011, "light_energy": 0.5, "sun_scatter": 0.0}, "fog_sky_affect": 0.1,
 	"sun_color": Color("aeb9dc"), "sun_energy": 0.30, "sun_rotation": Vector3(-52.0, 118.0, 0.0),
 	"sun_visible": true, "fill": 0.22, "fill_pitch": -40.0, "fill_color": Color("7f9ad6"), "air": {},
@@ -572,6 +573,12 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	NightShift.enter(root, terrain, look, ctx.player)
 	_record_fog(ctx)
 	DistrictGrade.attach(root, park, look, ctx)
+	# Light RIDs belong to the session, including across retries and stage reaping.
+	if park.get("event_rows", []).any(func(row): return row.effect.has("needles")) and not ctx.root.has_node("StrikeGlow"):
+		var glow := StrikeGlow.new()
+		glow.name = "StrikeGlow"
+		glow.setup(ctx, LampPool.lamp(), LampPool.lamp())
+		ctx.root.add_child(glow)
 	if look.has("lamps") and ctx.player != null:
 		var pool := LampPool.find(root)
 		if pool == null:
@@ -593,20 +600,24 @@ class LampPool extends Node3D:
 		var holder := stage_root.get_node_or_null(NODE)
 		return holder.get_node_or_null("LampPool") if holder != null else null
 
+	static func lamp() -> OmniLight3D:
+		var light := OmniLight3D.new()
+		light.shadow_enabled = false
+		light.light_specular = 0.2
+		return light
+
 	func setup(spec: Dictionary, stage_root: Node3D, player) -> void:
 		_spec = spec
 		_stage = stage_root
 		_player = player
 		var colour: Color = load("res://src/presentation/dig_scenery.gd").LAMP_LIGHT
 		for i in int(spec.count):
-			var light := OmniLight3D.new()
+			var light := lamp()
 			light.name = "Lamp%d" % i
 			light.light_color = colour
 			light.light_energy = spec.energy
 			light.omni_range = spec.range
 			light.omni_attenuation = spec.attenuation
-			light.shadow_enabled = false
-			light.light_specular = 0.2
 			light.visible = false
 			add_child(light)
 			_lights.append(light)

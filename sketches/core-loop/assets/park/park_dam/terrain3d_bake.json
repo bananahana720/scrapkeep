@@ -1,19 +1,19 @@
 {
-  "bake_json_sha256": "b3a436707f24360d4c9658c2429623d15491e88e39b324467c0bff1e885cd065",
+  "bake_json_sha256": "bb0bfc07cfe003ae25b73f39f45445680063cb2d8d6f1849943ba745a1e6139d",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
-    "region_col_0.bin": "799b9558ac43f8ae3a77fb0775054f28f7c5a1c4f77671e54299a5b5b2556d31",
-    "region_col_1.bin": "ab8781603084532219103c0e73759869b894ee984318e4d8a69875f42c3a51fe",
-    "region_col_2.bin": "0d756b6e0a2fa78f0c6acbd8776cb1591a11a3c1e4087d4b8dcba835478385e7",
-    "region_col_3.bin": "1f87c2beee1d41041d96a25c734de70ff0c2e8cc70afb9d331044e33254550b4",
-    "region_h_0.bin": "30364c3fea112d89657e64bb167c722e7d77a0778a748c8aee2cd3ce9a440bf5",
-    "region_h_1.bin": "ef359c415513c2772f22ee818b037586f315c145323654721bfb6c65ee80be45",
-    "region_h_2.bin": "e7e919e9585ed56c9219bf6eb9668b86bc40fe0a191e90dd8734c23049091526",
-    "region_h_3.bin": "c0cbbe4bf91b4264201e922ee99cada52cfc88811d6d81ef933ebb2d51f70b2d"
+    "region_col_0.bin": "02f4ac7f95bcb1ff64ef7ffa8133f56d17111dcb2b15db3e71b390e84f0dd99e",
+    "region_col_1.bin": "d7855fc7e6ca1b18bf500e64d3f3fe880a7ec016e073ba278748924a96ce3a07",
+    "region_col_2.bin": "16b89520ee2d5ca796f9d98a563f912522f9ae1a900afa02de60b8ec3fc44c17",
+    "region_col_3.bin": "8fe2c68789e3bfb473479ce9beb28753c0c7be42fc8430c1968a584b19f8e50b",
+    "region_h_0.bin": "3c3e7d44656de68d6f5f6aa285c0b1fb2945a6fb8459558f548fd8dc437e4b6b",
+    "region_h_1.bin": "a28beee3c90df98ed13c8f5a880686378af2efc3c478cae3be307cbd1e445737",
+    "region_h_2.bin": "097a5f2a4a79a45411e167f6d79af1344416f1e9024cdddd3b95f042babbd72b",
+    "region_h_3.bin": "37523dcd785e6adb51acb7f9d257eaa7bda53252a12c2e6779ee303d224aa166"
   },
   "map": "park_dam",
-  "park_sha256": "dc974c12e61b1e2e600048ee0a09ed8a7c4b878e84979a17bcb5be00c7847150",
+  "park_sha256": "c5e4221afc5c4a6b1ac5f133ffe8f1f944854b32a8dabc99306735db79faf74e",
   "region_size": 1024,
   "regions": [
     {
@@ -70,5 +70,5 @@
     }
   ],
   "schema": "scrapkeep-terrain3d-bake/1",
-  "tool_sha256": "5b5b38df3765cb643ae67b49b3c649a47afa43ff164c3bebf74089bc280454f5"
+  "tool_sha256": "57d806aaa043b66121d53bd9a003bf374f94fe96f6ceafb30c03e550a98cf3bb"
 }

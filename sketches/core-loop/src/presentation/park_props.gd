@@ -1052,6 +1052,8 @@ static func check_one(inst: Dictionary, c: Context) -> Array:
 	var tall: bool = tier_of(inst) == "tall"
 	var fail := func(rule: String, detail: String) -> void:
 		out.append({"vignette": inst["vignette"], "kind": inst["kind"], "pos": pos, "rule": rule, "detail": detail})
+	if pos.y < c.map.sky_below():
+		fail.call("open_sky", "under the net, where nobody rolls")
 	var edge := c.line_distance(p) - r
 	var tier_need := LINE_CLEAR_TALL_M if tall else (LINE_CLEAR_MID_M if height > LOW_HEIGHT_M else LINE_CLEAR_LOW_M)
 	var kind_need := float(inst.get("line_clear_m", 0.0))
@@ -1481,6 +1483,11 @@ static func _tag(view: GeometryInstance3D, inst: Dictionary, lod: int, shadow: b
 	view.set_meta("dress_tier", tier_of(inst))
 
 
+# A prop the ball can knock about: small, and one that is drawn.
+static func kickable(inst: Dictionary) -> bool:
+	return inst["class"] != HERO and tier_of(inst) != "tall" and not FloraRows.RETIRED_PROPS.has(inst["kind"])
+
+
 static func tier_of(inst: Dictionary) -> String:
 	var height := float(inst["height"])
 	if inst["class"] == HERO or height > TALL_HEIGHT_M or "tall" in inst["tags"]:
@@ -1610,7 +1617,7 @@ func _kick(delta: float) -> void:
 		return
 	if not kicks.indexed:
 		_ground = ctx.terrain.ground_callable(ctx.terrain.stage)
-		kicks.index(instances, func(inst: Dictionary): return inst["class"] != HERO and tier_of(inst) != "tall", views.filter(func(v): return v is MultiMeshInstance3D))
+		kicks.index(instances, kickable, views.filter(func(v): return v is MultiMeshInstance3D))
 	var height := func(x: float, z: float) -> float: return (_ground.call(x, z, 0.0) as Vector3).y
 	for kick: Dictionary in kicks.step(delta, ctx.player.shown_position(), ctx.player.state.velocity, Tuning.RADIUS, height):
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])

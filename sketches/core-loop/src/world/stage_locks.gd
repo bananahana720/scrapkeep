@@ -301,6 +301,23 @@ func _retire_sentry(radius: float) -> void:
 		enemy.queue_free()
 
 
+# The director removes ambient reinforcements. A yard has its own authored
+# muster, so remove the same crew there before the player reaches the lock.
+func stand_down(kind: String) -> void:
+	if not yard_ahead() or lock_active():
+		return
+	row = row.duplicate(true)
+	var lock := lock_row()
+	if lock.get("sentry", {}).get("kind") == kind:
+		lock.erase("sentry")
+	var remaining := []
+	for wave in _waves():
+		var crew: Array = wave.filter(func(member): return member != kind)
+		if not crew.is_empty():
+			remaining.append(crew)
+	lock.waves = remaining
+
+
 func _waves() -> Array:
 	return lock_row().get("waves", [])
 

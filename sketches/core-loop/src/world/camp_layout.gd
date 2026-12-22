@@ -3,7 +3,8 @@ extends RefCounted
 # Where everything in Camp stands, in metres from its middle: x east, z south, the gate north.
 # A place's front looks along its yaw (0 looks south, 90 east). tools/camp_land.py keeps the ground level there.
 
-const START := Vector2(0.0, 34.0)
+# A little beside the road, so that it runs from the start past the ball and off to the gate.
+const START := Vector2(5.5, 35.0)
 const PLACES := {
 	"gate": {"at": Vector2(0.0, -71.0), "yaw": 0.0},
 	"table": {"at": Vector2(-13.0, -4.0), "yaw": 16.0},
@@ -21,6 +22,7 @@ const PLACES := {
 	"fence": {"at": Vector2(-58.0, 21.0), "yaw": 80.0},
 	"wreck": {"at": Vector2(-60.0, -50.0), "yaw": 38.0},
 	"slab": {"at": Vector2(11.0, 73.0), "yaw": 171.0},
+	"flatcar": {"at": Vector2(71.5, -36.0), "yaw": 8.0},
 	"generator": {"at": Vector2(-47.0, 9.5), "yaw": 118.0},
 }
 # The old cottonwood by the table: like TREES below, then, in its own metres, where its trunks stand with
@@ -43,10 +45,10 @@ const STOOL_M := 0.76
 # Junipers, by hand: species, x, z, turn in degrees, size. tools/camp_cliff_bake.gd sows the brush.
 const TREES := [
 	OLD_TREE,
-	["juniper", -51.0, -14.0, 20.0, 1.05], ["juniper", 24.5, -50.0, 140.0, 0.72], ["juniper", 57.0, -8.0, 260.0, 1.6],
-	["juniper", -26.0, 49.0, 75.0, 1.2], ["juniper", 31.0, 52.0, 200.0, 0.85], ["juniper", -74.0, 0.0, 310.0, 1.75],
-	["juniper", 15.6, 4.6, 40.0, 1.35], ["juniper", 18.9, 7.6, 170.0, 0.55], ["juniper", -28.0, -58.0, 95.0, 1.45], ["juniper", 52.0, -58.0, 15.0, 1.1],
-	["juniper", 74.0, 38.0, 220.0, 1.5], ["juniper", -9.0, 62.0, 130.0, 0.9],
+	["juniper_broken", -51.0, -14.0, 20.0, 1.25], ["juniper", 24.5, -50.0, 140.0, 0.62], ["juniper_leaning", 57.0, -8.0, 325.0, 1.6],
+	["juniper_leaning", -26.0, 49.0, 300.0, 1.2], ["juniper_broken", 31.0, 52.0, 200.0, 1.5], ["juniper", -74.0, 0.0, 310.0, 1.75],
+	["juniper_leaning", 15.6, 4.6, 330.0, 1.3], ["juniper_broken", 18.9, 7.6, 170.0, 0.6], ["juniper_broken", -28.0, -58.0, 95.0, 1.7], ["juniper_leaning", 52.0, -58.0, 340.0, 1.0],
+	["juniper", 74.0, 38.0, 220.0, 1.5], ["juniper_leaning", -9.0, 62.0, 310.0, 0.85],
 ]
 
 

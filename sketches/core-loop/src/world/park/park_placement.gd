@@ -15,6 +15,7 @@ const DETOUR_MAX_M := 600.0
 const HIDDEN_ROUTES := 3
 const BEACON_DISC_SHARE := 1.0
 const BEACON_FLAT_M := 2.5
+const BEACON_BOWL_SLOPE := 0.125
 const FULL_VISIT_RATIO_MAX := 3.0
 const ONLINE_KINDS := ["enemy_camp", "surge_run"]
 const REWARD_KINDS := ["cracked_cache"]

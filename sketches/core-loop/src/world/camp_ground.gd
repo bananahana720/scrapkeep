@@ -13,6 +13,12 @@ const DIR := "res://assets/park/camp/"
 const MODEL := "res://assets/models/camp/camp_ground.glb"
 const SIDE := 385
 const SOLID_M := 192.0
+# The road runs on out of the canyon at both ends, but there is nothing there to roll to.
+const ROAD_END_M := 135.0
+
+# The land has a layer of its own, which the lamps leave out of their shadows: it is the most there is to draw
+# in Camp, and nothing lies on the far side of it.
+const LAND_LAYER := 1 << 11
 
 var surface
 var _heights := PackedFloat32Array()
@@ -31,6 +37,14 @@ func pieces(home: Vector3, last_sun: Dictionary, paints) -> Array[Callable]:
 	return [_make_solid, surface.load_park.bind(ID, []), _lay_ground, _hang_cliffs, _strew_stones]
 
 
+# The files the land is made of, for whoever reads them in beforehand.
+static func files() -> Array[String]:
+	var out: Array[String] = [MODEL, DIR + "marks.png"]
+	for model: String in Rubble.MODELS["w1"] + Rubble.SMALL:
+		out.append(Rubble.KIT % model)
+	return out
+
+
 func _lay_ground() -> void:
 	var ground := _paint("camp_ground.gdshader")
 	ground.set_shader_parameter("marks", load(DIR + "marks.png"))
@@ -39,6 +53,7 @@ func _lay_ground() -> void:
 	land.name = "Ground"
 	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
 		view.material_override = ground
+		view.layers = LAND_LAYER
 	add_child(land)
 
 
@@ -49,6 +64,7 @@ func _hang_cliffs() -> void:
 	cliffs.start(ID, false)
 	for tile: MeshInstance3D in cliffs.get_children():
 		tile.material_override = rock
+		tile.layers = LAND_LAYER
 
 
 func _strew_stones() -> void:
@@ -79,7 +95,7 @@ func slope(x: float, z: float, reach := 1.0) -> Vector3:
 
 
 func is_on(at: Vector3) -> bool:
-	return absf(at.x) < SOLID_M - 4.0 and absf(at.z) < SOLID_M - 4.0
+	return absf(at.x) < SOLID_M - 4.0 and absf(at.z) < ROAD_END_M
 
 
 func _read_heights() -> void:

@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
@@ -134,19 +135,20 @@ func _poll_salvage_prep(blocking: bool) -> bool:
 func _request_glb(path: String) -> void:
 	if AppShell.headless() or path.is_empty() or _loading_glbs.has(path) or ResourceLoader.has_cached(path):
 		return
-	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+	if ResourceLoader.exists(path):
+		BackgroundLoads.request(path)
 		_loading_glbs.append(path)
 
 
 func _poll_glbs(blocking: bool) -> void:
 	for p: String in _loading_glbs.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(p)
+		var status := BackgroundLoads.status(p)
 		if blocking and status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			ResourceLoader.load_threaded_get(p)
+			BackgroundLoads.take(p)
 			_loading_glbs.erase(p)
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			ResourceLoader.load_threaded_get(p)
+			BackgroundLoads.take(p)
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loading_glbs.erase(p)
 
@@ -254,6 +256,8 @@ func _queue_extras(stage: int, map_id: String, m) -> void:
 			queued.append({"d2": wat.distance_squared_to(spawn_at), "spec": {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)}, "relic_only": false})
 		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
 		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
+			if fspec.has("front"):
+				continue  # Activities builds the breakable front and its log.
 			var fid := "find_" + String(fspec["find"])
 			var fat: Vector2 = fspec["at"]
 			var fdata := Secrets.find_entry(String(fspec["find"]))
@@ -431,6 +435,8 @@ func _place_park_extras(stage: int) -> void:
 			_spawn_device_on_ground(stage, {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)})
 		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
 		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
+			if fspec.has("front"):
+				continue  # Activities builds the breakable front and its log.
 			var fid := "find_" + String(fspec["find"])
 			if _owned.any(func(d): return is_instance_valid(d) and d.id == fid):
 				continue

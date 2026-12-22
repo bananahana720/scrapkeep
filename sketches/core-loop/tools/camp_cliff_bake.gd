@@ -44,7 +44,9 @@ func _initialize() -> void:
 				tiles.append(Vector3i(x, z, _fineness(away)))
 	var built: Array = []
 	built.resize(tiles.size())
-	var kind: Dictionary = CliffShape.ROCKS.sandstone
+	# Wider blocks than a park's: narrow ones stand along Camp's rim like the teeth of a castle.
+	var kind: Dictionary = CliffShape.ROCKS.sandstone.duplicate()
+	kind.joints_m = [3.6, 9.5]
 	var job := WorkerThreadPool.add_group_task(func(at: int) -> void:
 		var tile := tiles[at]
 		var mixed := false

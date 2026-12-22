@@ -1,5 +1,6 @@
 extends Node3D
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const StageReaper := preload("res://src/core/stage_reaper.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -69,9 +70,14 @@ class Plan:
 	var ground: Callable
 	var spacing := 0.0
 	var stop: Array = []
+	# Land lower than this lies under a catch net, where nobody rolls.
+	var sky := -INF
 
 	func stopped() -> bool:
 		return not stop.is_empty() and stop[0]
+
+	func over_sky(x: float, z: float) -> bool:
+		return sky > -INF and (ground.call(x, z, 0.0) as Vector3).y < sky
 
 func setup(context) -> void:
 	ctx = context
@@ -83,8 +89,8 @@ func setup(context) -> void:
 	else:
 		_dress_when_planned = true
 	if Terrain.worker_builds() and not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
-		if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
-			_kit_loading = true
+		BackgroundLoads.request(KIT_PATH)
+		_kit_loading = true
 
 func _stage_entered(_stage: int, _retry: bool) -> void:
 	var started := Time.get_ticks_usec()
@@ -156,8 +162,8 @@ func _queue_batches(planned: Dictionary) -> void:
 	_entry_skip_frame = Engine.get_process_frames() + 3
 	if planned.has("rock"):
 		if not AppShell.headless() and _kit.is_empty() and not _kit_loading and ResourceLoader.exists(KIT_PATH):
-			if ResourceLoader.load_threaded_request(KIT_PATH) == OK:
-				_kit_loading = true
+			BackgroundLoads.request(KIT_PATH)
+			_kit_loading = true
 		for kit_name in KIT_ORDER:
 			_batch_queue.append({"kind": "clutter", "name": kit_name})
 		_batch_queue.append({"kind": "rock"})
@@ -186,7 +192,7 @@ func _step_batch_queue() -> void:
 		return
 	_entry_skip_frame = -1
 	if _kit_loading:
-		var status := ResourceLoader.load_threaded_get_status(KIT_PATH)
+		var status := BackgroundLoads.status(KIT_PATH)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 		_settle_kit_load()
@@ -232,8 +238,8 @@ func _settle_kit_load() -> void:
 	if not _kit_loading:
 		return
 	_kit_loading = false
-	if ResourceLoader.load_threaded_get_status(KIT_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		var packed := ResourceLoader.load_threaded_get(KIT_PATH) as PackedScene
+	if BackgroundLoads.status(KIT_PATH) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var packed := BackgroundLoads.take(KIT_PATH) as PackedScene
 		if packed != null and _kit.is_empty():
 			_extract_kit_meshes(packed)
 
@@ -272,7 +278,8 @@ func _flags(park := "") -> Dictionary:
 		"streaks": open_air and preset.get("air_streaks", false)}
 
 static func map_rows(map) -> Dictionary:
-	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map)}
+	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map),
+		"sky_below": map.sky_below()}
 
 func _take_plan(key: Array) -> Dictionary:
 	if _prep.is_empty() or _prep.key != key:
@@ -336,6 +343,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 	p.rng.seed = seed_number
 	p.ground = ground
 	p.stop = stop
+	p.sky = float(map.get("sky_below", -INF))
 	var out := {}
 	if p.stopped():
 		return out
@@ -380,7 +388,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 				return out
 			var x := p.rng.randf_range(rect.position.x, rect.end.x)
 			var z := p.rng.randf_range(rect.position.y, rect.end.y)
-			if _normal(p, x, z).y < 0.98 or _normal(p, x + WIND.x * 4.0, z + WIND.y * 4.0).y < 0.98 or blocked(rows, Vector2(x, z), 0.0) != "":
+			if _normal(p, x, z).y < 0.98 or _normal(p, x + WIND.x * 4.0, z + WIND.y * 4.0).y < 0.98 or blocked(rows, Vector2(x, z), 0.0) != "" or p.over_sky(x, z):
 				continue
 			var basis := Basis(Vector3.UP, wind_angle) * Basis(Vector3.RIGHT, -PI / 2.0)
 			transforms.append(Transform3D(basis, p.ground.call(x, z, 0.07)))
@@ -473,7 +481,7 @@ static func _cluster_centres(p: Plan, map: Dictionary, rect: Rect2, rows: Array)
 	return centres
 
 static func _try_centre(p: Plan, centres: Array[Vector2], at: Vector2, rect: Rect2, rows: Array, margin: float) -> void:
-	if not rect.grow(-6.0).has_point(at) or _normal(p, at.x, at.y).y < 0.9 or blocked(rows, at, margin) != "":
+	if not rect.grow(-6.0).has_point(at) or _normal(p, at.x, at.y).y < 0.9 or blocked(rows, at, margin) != "" or p.over_sky(at.x, at.y):
 		return
 	for other in centres:
 		if other.distance_to(at) < p.spacing:
@@ -508,7 +516,7 @@ static func _place_piece(p: Plan, kit_name: String, at: Vector2, span: Vector2, 
 	var size := p.rng.randf_range(span.x, span.y)
 	var stretch := Vector3(p.rng.randf_range(0.9, 1.15), p.rng.randf_range(0.9, 1.15), p.rng.randf_range(0.9, 1.15)) * size
 	var footprint: float = KIT_FOOTPRINT[kit_name] * size * 0.5
-	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "":
+	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "" or p.over_sky(at.x, at.y):
 		return false
 	for other: Vector3 in placed:
 		if Vector2(other.x, other.y).distance_to(at) < (other.z + footprint) * 0.75:
@@ -550,6 +558,9 @@ static func keepouts(map, stage: int) -> Array:
 			var ramp := Stamps.frame(row)
 			var half_run: Vector2 = ramp.along * ramp.length * 0.5
 			rows.append(_row("talus ramp", [ramp.at - half_run, ramp.at + half_run], ParkMap.LANE_REACH_M))
+		for group in map.park.get("smash_rows", []):
+			for spot in group["at"]:
+				rows.append(_row("thing to smash", [Vector2(float(spot[0]), float(spot[1]))], 6.0))
 		for el in map.park.get("elements", []):
 			if not (el is Dictionary):
 				continue
@@ -742,7 +753,7 @@ func _process(delta: float) -> void:
 	last_process_frame = Engine.get_process_frames()
 
 func _work(delta: float) -> void:
-	if _kit_loading and ResourceLoader.load_threaded_get_status(KIT_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	if _kit_loading and BackgroundLoads.status(KIT_PATH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_settle_kit_load()
 		if not _active:
 			return

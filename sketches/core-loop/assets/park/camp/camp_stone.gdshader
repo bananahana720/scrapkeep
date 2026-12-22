@@ -4,7 +4,7 @@ shader_type spatial;
 #include "res://assets/shaders/world_surface.gdshaderinc"
 #include "res://assets/park/camp/camp_light.gdshaderinc"
 
-uniform vec3 rock_tint = vec3(1.22, 0.86, 0.70);
+uniform vec3 rock_tint = vec3(0.98, 0.84, 0.76);
 
 varying vec3 place;
 

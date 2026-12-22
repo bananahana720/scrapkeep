@@ -5,8 +5,8 @@ extends RefCounted
 
 const WORKS := [
 	{"world": 1, "far": 1900.0, "bearing": 12.6},
-	{"world": 2, "far": 1550.0, "bearing": 27.0},
-	{"world": 3, "far": 2250.0, "bearing": 33.0},
+	{"world": 2, "far": 1550.0, "bearing": 30.5},
+	{"world": 3, "far": 2250.0, "bearing": 35.2},
 ]
 const CONCRETE := Color(0.50, 0.44, 0.40)
 const IRON := Color(0.20, 0.15, 0.14)
@@ -72,15 +72,40 @@ static func _dam(st: SurfaceTool) -> Array[Vector3]:
 		_beam(st, foot + Vector3.UP * (CREST - 24.0), foot + Vector3.UP * (CREST + 21.0), 15.0, CONCRETE)
 		_beam(st, foot + Vector3.UP * (CREST + 20.0), foot + Vector3.UP * (CREST + 24.0), 19.0, IRON)
 		lit.append(foot + Vector3(0.0, CREST + 13.0, 10.0))
-	# It is let into the rock at both ends.
+	# It closes a gorge: the rock it is let into stands higher than its crest on both sides.
 	for side: float in [-1.0, 1.0]:
-		for k in 6:
-			var x := side * (WIDE * 0.5 + 8.0 + k * 24.0)
-			var high := CREST + 10.0 - k * k * 3.4 + 7.0 * sin(k * 2.3 + side)
-			_beam(st, Vector3(x, -10.0, -6.0 - 5.0 * sin(k * 1.7)), Vector3(x, high, -10.0), 31.0, ROCK * (0.9 + 0.14 * sin(k * 3.1)))
+		_shoulder(st, side, WIDE * 0.5 - 6.0, CREST)
 	for k in 3:
 		lit.append(Vector3(-52.0 + k * 52.0, 100.0, -20.0))
 	return lit
+
+
+# A cliff that starts at the dam's end: a broken brow, a flat top, then ledges down to a long slope of talus.
+static func _shoulder(st: SurfaceTool, side: float, from: float, crest: float) -> void:
+	const STEP := 6.0
+	var brow := func(out: float) -> float:
+		var rough := 3.0 * sin(out * 0.045 + side) + 0.8 * sin(out * 0.31 + side * 2.0)
+		var top := crest + lerpf(3.0, 30.0 if side > 0.0 else 17.0, smoothstep(0.0, 20.0, out))
+		var first := 92.0 if side > 0.0 else 150.0
+		top -= 52.0 * smoothstep(first, first + 16.0, out) + 118.0 * smoothstep(first + 34.0, first + 190.0, out)
+		return top + rough
+	for k in 58:
+		var a := k * STEP
+		var b := a + STEP
+		var rows: Array[Array] = []
+		for out: float in [a, b]:
+			var x := side * (from + out)
+			var high: float = brow.call(out)
+			var face := 14.0 + 6.0 * sin(out * 0.13) - 20.0 * smoothstep(0.0, 40.0, out)
+			rows.append([Vector3(x, high, -face), Vector3(x, high * 0.62, 6.0 - face), Vector3(x, high * 0.56, 16.0 - face), Vector3(x, -10.0, 95.0 - face)])
+		for level in 3:
+			var tint := ROCK * (1.35 + 0.03 * sin(k * 1.9) + 0.10 * sin(level * 2.0))
+			var quad: Array[Vector3] = [rows[0][level], rows[1][level], rows[1][level + 1], rows[0][level + 1]]
+			var way := (quad[3] - quad[0]).cross(quad[1] - quad[0]).normalized()
+			st.set_normal((way * signf(way.z) + Vector3.BACK * 1.6).normalized())
+			st.set_color(tint)
+			for corner: int in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(quad[corner])
 
 
 static func _hoist(st: SurfaceTool) -> Array[Vector3]:

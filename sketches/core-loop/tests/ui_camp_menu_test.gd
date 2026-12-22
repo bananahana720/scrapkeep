@@ -236,11 +236,14 @@ func _run() -> void:
 
 	# Pages from the camp: each opens from its station's zone and its Back returns to the walk.
 	_game.screen_key(KEY_A)
-	_t.check("A outside the trophy wall's zone opens nothing", not screens.achievements_open(), "")
+	_t.check("A rolls the ball in Camp and opens nothing", not screens.achievements_open(), "")
 	await _put_in("achieve")
 	_game.screen_key(KEY_A)
 	await _frames(1)
-	_t.check("A at the trophy wall opens achievements", screens.achievements_open() and screens.camp_open(), "")
+	_t.check("not even at the trophy wall", not screens.achievements_open(), "")
+	_game.screen_key(KEY_E)
+	await _frames(1)
+	_t.check("E at the trophy wall opens achievements", screens.achievements_open() and screens.camp_open(), "")
 	_game.screen_key(KEY_A)
 	_t.check("A on the open page does not stack or close it", screens.achievements_open(), "")
 	screens.toggle_achievements()

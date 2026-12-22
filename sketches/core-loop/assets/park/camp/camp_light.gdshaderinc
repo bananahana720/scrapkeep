@@ -17,7 +17,7 @@ vec3 wall_glow(vec3 place, vec3 normal) {
 	to.z *= 0.35;
 	float far_m = length(to);
 	float seen = max(dot(normal, to / far_m) * 0.75 + 0.25, 0.0);
-	return vec3(1.0, 0.46, 0.27) * last_sun_energy * 0.075 * seen / (1.0 + far_m * far_m / 9000.0);
+	return vec3(1.0, 0.46, 0.27) * last_sun_energy * 0.125 * seen / (1.0 + far_m * far_m / 9000.0);
 }
 
 vec3 last_sun(vec3 place, vec3 normal, float open) {
@@ -31,15 +31,18 @@ vec3 last_sun(vec3 place, vec3 normal, float open) {
 }
 
 // What a mirror on the ground sees: the sky that deepens upwards, and in the west the wall with its lit crown.
-uniform vec3 evening_low : source_color = vec3(0.86, 0.66, 0.60);
-uniform vec3 evening_high : source_color = vec3(0.30, 0.45, 0.72);
+uniform vec3 evening_low : source_color = vec3(0.70, 0.60, 0.57);
+uniform vec3 evening_high : source_color = vec3(0.29, 0.40, 0.60);
 
 vec3 evening(vec3 place, vec3 way) {
 	vec3 sky = mix(evening_low, evening_high, smoothstep(0.0, 0.55, way.y));
+	// Low down it is not sky but the far country, as blue as it stands on the horizon.
+	float mesas = 0.075 + 0.05 * (world_patch(vec2(way.x, way.z) * 5.0) - 0.5);
+	sky = mix(vec3(0.075, 0.080, 0.125), sky, smoothstep(mesas - 0.012, mesas + 0.012, way.y));
 	float west = max(-way.x, 0.001);
 	float up = place.y + way.y / west * max(place.x + 92.0, 1.0);
 	float along = place.z + way.z / west * max(place.x + 92.0, 1.0);
 	float wall = smoothstep(0.02, 0.10, -way.x) * smoothstep(47.0, 44.0, up + 5.0 * world_patch(vec2(along / 11.0, 2.0))) * smoothstep(-125.0, -100.0, along);
-	vec3 rock = mix(vec3(0.12, 0.085, 0.09), last_sun_colour * vec3(0.52, 0.20, 0.10) * last_sun_energy * 0.8, smoothstep(shade_y - 2.0, shade_y + 2.0, up));
+	vec3 rock = mix(vec3(0.12, 0.085, 0.09), last_sun_colour * vec3(0.105, 0.072, 0.064) * last_sun_energy, smoothstep(shade_y - 2.0, shade_y + 2.0, up));
 	return mix(sky, rock, wall);
 }

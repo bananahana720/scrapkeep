@@ -682,11 +682,11 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_crown.note.bajada", "kind": "field_note", "zone": "3-2",
-		"text": "Bajada card: a hundred washes, one fan. Every wash runs toward the Crown, including the uphill ones.",
+		"text": "Landing sheet card: three slung sailcloth decks climb into the storm. Crew checked the sag by rolling a kettle down the seam.",
 	},
 	{
 		"id": "lore.park_crown.note.meander", "kind": "field_note", "zone": "3-2",
-		"text": "Meander card: flash flood filled the gooseneck in minutes. Drained in hours. Left one ball track, going upstream.",
+		"text": "Scorch log: one ball-wide char line runs dead straight from a needle to each thrower. Zero wobble. First time up.",
 	},
 	{
 		"id": "lore.park_crown.note.needles", "kind": "field_note", "zone": "3-2",
@@ -698,7 +698,7 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_crown.note.gauntlet", "kind": "field_note", "zone": "3-2", "fragment": "fleet_gauntlet_winch",
-		"text": "Gauntlet net mends: every tear stitched from the Crown side. No crew posted on the Crown side.",
+		"text": "Drum Terrace net mends: every tear stitched from the spire side. No crew posted on the spire side.",
 	},
 	{
 		"id": "lore.park_crown.note.fleet", "kind": "field_note", "zone": "3-2", "fragment": "fleet_collector_tag",
@@ -706,43 +706,43 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_crown.note.hoodoos", "kind": "field_note", "zone": "3-2", "fragment": "net_weaver_hoodoo_knots",
-		"text": "Hoodoo count: caps checked after the wind. All present. One cap now faces the other way. Stone underneath has not turned.",
+		"text": "Deaf needle note: east wing needle never hums in the wind. Riggers knocked twice, heard it ring hollow, left spares inside.",
 	},
 	{
 		"id": "lore.park_crown.note.turnstone", "kind": "field_note", "zone": "3-2",
-		"text": "Turnstone watch: rock balanced on its point all night. Crew balanced a cup beside it. Cup fell. Rock logged as steady, cup as weather.",
+		"text": "Summit rim watch: shelter door hangs loose on the east hinge. Wind bangs it on the storm count. Thermos still capped inside.",
 	},
 	{
 		"id": "lore.park_crown.note.masts", "kind": "field_note", "zone": "3-2", "fragment": "fleet_kite_mooring",
-		"text": "Signal mast log: wire strung mast to mast toward the Crown. Message sent down the wire at dusk. Reply came back up it before dark.",
+		"text": "Mast log: stays rigged mast to mast up every canvas wing. Message sent up the line at dusk. Reply came back before dark.",
 	},
 	{
 		"id": "lore.park_crown.note.updraft", "kind": "field_note", "zone": "3-2",
-		"text": "Updraft card: column at the Crown's foot tested with smoke. Smoke rose straight, stopped level with the perch tops, then waited.",
+		"text": "Yard lip card: one lacing left undone on the west edge. Roll straight out, drop onto the raft, let the cable lift you back.",
 	},
 	{
 		"id": "lore.park_crown.note.cloudburst", "kind": "field_note", "zone": "3-2",
-		"text": "Cloudburst report: rain on the Watch Butte, rain on the bajada, none in the bowl. Bowl floor wet by morning. Gauge empty.",
+		"text": "Cloudburst report: rain on the Landing, rain on the Yard, none inside the summit bowl. Bowl floor wet by morning. Gauge empty.",
 	},
 	{
 		"id": "lore.park_crown.note.cannon", "kind": "field_note", "zone": "3-2",
-		"text": "Shelf cannon docket: fired toward the bowl for range. Shot landed one ball's width short. Every shot since lands in the same mark.",
+		"text": "Thrower docket: three iron cradles tuned to the sag of each sheet. Hold a live strike in the mouth and it climbs you one storey.",
 	},
 	{
 		"id": "lore.park_crown.note.kite", "kind": "field_note", "zone": "3-2",
-		"text": "Mooring crew log: storm kite up off the Signal Butte. Lightning took the kite line instead of the masts. Line logged as a mast.",
+		"text": "Kite Raft log: storm kites steal strikes off the main sheets. Take the west cable down and quiet the winch.",
 	},
 	{
 		"id": "lore.park_crown.note.kite_strike", "kind": "field_note", "zone": "3-2",
-		"text": "Strike card, Signal Butte top: lightning every thirty seconds, on the mark. Crew set the kettle by it. Kettle never late.",
+		"text": "Relay card, under Yard lip: backup radio lamp still blinks straight down into the first throw. Riggers hung it there so no pilot missed it.",
 	},
 	{
 		"id": "lore.park_crown.note.deck_lease", "kind": "field_note", "zone": "3-2",
-		"text": "Mooring deck lease: weavers lend the deck to the Fleet for one storm. Lease renewed every storm. Nobody has seen a dry day.",
+		"text": "Raft deck lease: weavers lend the deck to the Fleet for one storm. Lease renewed every storm. Nobody has seen a dry day.",
 	},
 	{
 		"id": "lore.park_crown.note.winch", "kind": "field_note", "zone": "3-2",
-		"text": "Winch post tally: six posts on the west butte, hooks facing the Crown. Crew turned them round at dusk. By dawn, facing the Crown.",
+		"text": "Winch post tally: six posts along the west lacing, hooks facing the spire. Crew turned them round at dusk. By dawn, facing the spire.",
 	},
 	{
 		"id": "lore.park_crown.note.weaver_knots", "kind": "field_note", "zone": "3-2",
@@ -750,15 +750,15 @@ const ROWS := [
 	},
 	{
 		"id": "lore.park_crown.note.hammock", "kind": "field_note", "zone": "3-2",
-		"text": "Hammock check: needle hammock slack at dusk, taut after the first strike. Weavers say the storm sits in it. They leave it a blanket.",
+		"text": "Sailcloth check: canvas slack at dusk, drum-tight after the first strike. Weavers say the storm sits in the sag.",
 	},
 	{
 		"id": "lore.park_crown.note.lips", "kind": "field_note", "zone": "3-2",
-		"text": "Gust lip survey: weavers cut the lips where the wind already jumped. Wind now jumps a hand early, to be helpful.",
+		"text": "Catch-sail survey: weavers hauled the far ends up so nobody overshoots a thrower. Wind now helps you turn around.",
 	},
 	{
 		"id": "lore.park_crown.note.trade", "kind": "field_note", "zone": "3-2",
-		"text": "Trade ledger, Gauntlet shelf: one Fleet winch for one weaver net. Winch returned oiled. Net returned with a Fleet number stencilled on every knot.",
+		"text": "Trade ledger, Drum Terrace: one Fleet winch for one weaver net. Winch returned oiled. Net returned with a Fleet number stencilled on every knot.",
 	},
 	{
 		"id": "lore.highdraft_core.note.5", "kind": "field_note", "zone": "3-2",
@@ -1048,8 +1048,6 @@ const WORLD_CALLS := [
 		"text": ["West roof fell in. That seventh lamp hasn't moved.", "Lost the west roof. Still hear knocking through the floor."]},
 	{"id": "call.draft.mooring", "on": "event_started", "arg": [0, "mooring_dropship"], "world": 3, "speaker": "roost_crew",
 		"text": ["Fleet on the mooring. Heard their boots through the cable.", "Company at the mooring. They brought their own ropes."]},
-	{"id": "call.draft.meander", "on": "event_started", "arg": [0, "meander_flash_flood"], "world": 3, "speaker": "crown_watch",
-		"text": ["Water round the bend. First thing all day running off beat.", "Bend's flooded. The Foreman wants the water back in line."]},
 	{"id": "call.spillway.squall", "on": "event_started", "arg": [0, "dust_squall"], "world": 1, "speaker": "flume_crew",
 		"text": ["Dust in the flume. Brindle's hook is cutting through it.", "Can't see the crane. Can still hear Brindle winding it up."]},
 	{"id": "call.dig.monsoon", "on": "event_started", "arg": [0, "afternoon_monsoon"], "world": 2, "speaker": "caisson_crew",

@@ -103,6 +103,7 @@ const LOOK_PITCH := deg_to_rad(16.0)
 const FLICK_AT := 2.4
 const FLICK_S := 0.6
 const FLICK := deg_to_rad(24.0)
+const PERK_S := 1.5
 
 var pilot_id := ""
 var place := 0
@@ -121,6 +122,7 @@ var _yaw := 0.0
 var _hands = null
 var _lent := ""
 var _pitch := 0.0
+var _perk := 0.0
 
 
 # Sit a fitted pilot. place is their number in the company, so that neighbours never move together.
@@ -164,9 +166,15 @@ func look_to(point = null) -> void:
 	_target = point
 
 
+# Something good happened: they sit up straight, chin high, and nod twice.
+func perk() -> void:
+	_perk = PERK_S
+
+
 func step(delta: float, reduced := false) -> void:
 	calm = reduced
 	clock += delta
+	_perk = maxf(0.0, _perk - delta)
 	var gesturing := _animator != null and _animator.is_playing() and _animator.current_animation != "idle_loop"
 	_weight = move_toward(_weight, 0.0 if gesturing else 1.0, delta * 5.0)
 	if not alive:
@@ -228,6 +236,14 @@ func _process_modification() -> void:
 		_turn(skeleton, "neck", up, _yaw * 0.4)
 		_turn(skeleton, "head", up, _yaw * 0.6)
 		_turn(skeleton, "head", right, _pitch)
+		if _perk > 0.0:
+			var t := 1.0 - _perk / PERK_S
+			var tall := smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.7, 1.0, t)) * _weight
+			var nod := 0.0 if calm else sin(t * TAU * 2.5) * tall
+			_turn(skeleton, "spine_01", right, deg_to_rad(11.0) * tall)
+			_turn(skeleton, "spine_02", right, deg_to_rad(8.0 + 4.0 * nod) * tall)
+			_turn(skeleton, "head", right, deg_to_rad(6.0) * tall - deg_to_rad(15.0) * nod)
+			_turn(skeleton, String(FLICKS[pilot_id]), up, FLICK * nod * 0.8)
 		_flick(skeleton, up, fore)
 	var held := String(HELD.get(HABITS[pilot_id][1 if w > 0.5 else 0], ""))
 	_hands = skeleton.global_transform * _between(skeleton)

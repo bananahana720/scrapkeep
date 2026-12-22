@@ -7,6 +7,7 @@ const Layout := preload("res://src/world/camp_layout.gd")
 const Ground := preload("res://src/world/camp_ground.gd")
 const Yard := preload("res://src/world/camp_yard.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
+const Breath := preload("res://src/world/camp_breath.gd")
 const Horizon := preload("res://src/world/camp_horizon.gd")
 const Progress := preload("res://src/core/progress.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
@@ -36,6 +37,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FEATURES: Array = [
 	preload("res://src/world/camp_skee.gd"),
 	preload("res://src/ui/camp_scrapbook.gd"),
+	preload("res://src/world/camp_company.gd"),
 ]
 
 const GLB_DIR := "res://assets/models/camp/"
@@ -112,9 +114,12 @@ var _look_owner: Node3D
 var land: Ground
 var yard: Yard
 var gate: Gate
+var breath: Breath
 var fence: Fence
 var horizon: Horizon
 var _to_build: Array[Callable] = []
+var _read: Array[Resource] = []
+var _pieces_of_it := 0
 var _flames: Array[Light3D] = []
 var _spawn := Vector3.ZERO
 var _crew := {}
@@ -358,9 +363,7 @@ func enter_walk() -> void:
 	GraphicsPreset.enter_world(_look_owner, game.ctx.terrain.environment, WorldLook.CAMP, "camp")
 	game.ctx.terrain.veil(true)
 	land.surface.activate()
-	if horizon == null:
-		horizon = Horizon.new()
-		FarLand.stand(land, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	_far_land().visible = true
 	horizon.light(Progress.worlds_beaten(game.ctx.profile))
 	_place_ball()
 	if game.has_method("gate_label"):
@@ -393,6 +396,7 @@ func leave_walk() -> void:
 	_near_shop = false
 	_set_zones_monitoring(false)
 	root.visible = false
+	_far_land().visible = false
 	_prompts.visible = false
 	GraphicsPreset.clear_lighting(game.ctx.terrain.environment, "camp")
 	game.ctx.terrain.veil(false)
@@ -427,6 +431,8 @@ func _title_stage():
 
 
 func _process(delta: float) -> void:
+	if not built and root != null and root.visible and not walking:
+		root.visible = game.flow.state_name() == "title"
 	if _quip_hold > 0.0:
 		_quip_hold -= delta
 		if _quip_hold <= 0.0:
@@ -529,6 +535,9 @@ func _crew_perk_up(class_id: String, _kind: String) -> void:
 	var figure: Node3D = _crew.get(class_id)
 	if not is_instance_valid(figure) or not figure.visible:
 		return
+	var sitter = figure.get_meta("sitter")
+	if sitter != null:
+		sitter.perk()
 	crew_reactions += 1
 
 
@@ -549,13 +558,13 @@ func _physics_process(delta: float) -> void:
 	if gate.step(delta, here, game.player.planar_velocity(), _takes_station_input(), _motion_enabled()):
 		game.launch_from_gate()
 	fence.step(delta, here, game.player.planar_velocity())
-	if not land.is_on(here) or here.y < land.height(here.x, here.z) + FALL_BELOW:
+	if not gate.fired and not land.is_on(here) or here.y < land.height(here.x, here.z) + FALL_BELOW:
 		_place_ball()
 
 
-func _puff(at: Vector3, many: int) -> void:
+func puff(at: Vector3, many: int, colour := Breath.STEAM) -> void:
 	if _motion_enabled():
-		FxLibrary.burst(root, "steam_puff", HUB_ORIGIN + at, many)
+		breath.blow(at, many, colour)
 
 
 func _on_ring(at: Vector3, points: int) -> void:
@@ -566,7 +575,7 @@ func _on_ring(at: Vector3, points: int) -> void:
 
 
 func _on_fence_broke(_panel: int, at: Vector3) -> void:
-	_puff(at, 5)
+	puff(at, 9, Breath.DUST)
 	var audio = game.audio()
 	if audio != null:
 		audio.play_at("bay_pins", root.position + at)
@@ -587,24 +596,54 @@ func build_a_little() -> bool:
 		root = Node3D.new()
 		root.name = "CampRoot"
 		root.position = HUB_ORIGIN
-		root.visible = false
 		add_child(root)
 		land = Ground.new()
 		root.add_child(land)
 		yard = Yard.new()
-		_to_build = land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new())
+		for path: String in WorldSurface.files(Ground.ID) + Ground.files() + Yard.files():
+			_to_build.append(_read_in.bind(path))
+		_to_build.append_array(land.pieces(HUB_ORIGIN, WorldLook.CAMP.last_sun, WorldSurface.new()))
 		_to_build.append_array(yard.pieces(root, land))
 		_to_build.append(_furnish)
+		_to_build.append(_raise_horizon)
+		if game.screens.has_method("prepare_camp_page"):
+			_to_build.append(game.screens.prepare_camp_page)
 		for feature in FEATURES:
 			_to_build.append(feature.attach.bind(self))
+		_pieces_of_it = _to_build.size()
 	else:
+		# Three kilometres off nobody sees it, but the card prepares to draw whatever is shown.
+		root.visible = true
 		_to_build.pop_front().call()
 		if _to_build.is_empty():
 			var lane := root.get_node_or_null("CampSkee")
 			if lane != null:
 				lane.scored.connect(_on_ring)
+			_read.clear()
 			built = true
+			root.visible = walking
 	return built
+
+
+# The country beyond the canyon surrounds every lens there is, so it hides until somebody walks here.
+func _raise_horizon() -> void:
+	horizon = Horizon.new()
+	FarLand.stand(land, Ground.ID, game.ctx.terrain.environment, horizon.views(HUB_ORIGIN))
+	_far_land().visible = false
+
+
+func _far_land() -> Node3D:
+	return land.get_node(FarLand.NAME)
+
+
+# One file off the disk in a frame of its own, and kept until what is made of it stands.
+func _read_in(path: String) -> void:
+	_read.append(load(path))
+
+
+# How much of Camp stands, 0 to 1.
+func how_built() -> float:
+	return 1.0 if built else 1.0 - float(_to_build.size()) / maxf(_pieces_of_it, 1.0)
 
 
 func _furnish() -> void:
@@ -612,7 +651,9 @@ func _furnish() -> void:
 	gate = Gate.new()
 	root.add_child(gate)
 	gate.setup(yard)
-	gate.leaked.connect(_puff)
+	breath = Breath.new()
+	root.add_child(breath)
+	gate.leaked.connect(puff)
 	fence = Fence.new()
 	root.add_child(fence)
 	fence.setup(Layout.pose("fence", land.height(Layout.spot("fence").x, Layout.spot("fence").y)), land, camp_store)
@@ -733,11 +774,14 @@ func _build_lights() -> void:
 			var omni := OmniLight3D.new()
 			omni.omni_range = row.range
 			omni.omni_attenuation = 1.3
+			# Two pictures instead of six: the crew and all their things stand round the fire.
+			omni.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 			light = omni
 		light.name = "Light_%d" % light_count
 		light.light_color = row.color
 		light.light_energy = row.energy
 		light.shadow_enabled = row.get("shadow", false)
+		light.shadow_caster_mask &= ~Ground.LAND_LAYER
 		light.position = row.at
 		light.set_meta("energy", row.energy)
 		light.set_meta("flicker", row.get("flicker", 0.0))
@@ -757,7 +801,7 @@ func _build_stations() -> void:
 	if cabinet != null:
 		add_station("jukebox", cabinet.global_position + Vector3(0.0, 1.0, 0.0), "Jukebox", "key_j", 3.0, func(): screens.toggle_jukebox())
 	add_station("logbook", socket("camp_moss_stall", "interact").origin, "Logbook", "key_l", 3.0, func(): screens.toggle_logbook())
-	add_station("achieve", socket("camp_trophies", "interact").origin, "Trophy wall", "key_a", ZONE_RADIUS, func(): screens.toggle_achievements())
+	add_station("achieve", socket("camp_trophies", "interact").origin, "Trophy wall", "interact", ZONE_RADIUS, func(): screens.toggle_achievements())
 	add_station("radio", socket("camp_radio", "interact").origin, "Radio", "key_r", ZONE_RADIUS, func(): screens.toggle_radio())
 	add_station("dispatch", socket("camp_shift_board", "interact").origin, "Work orders", "interact", 3.5, screens.toggle_work_orders)
 	if _fetch != null:
@@ -914,7 +958,7 @@ func _pet_react() -> void:
 	pet_reactions += 1
 	if is_instance_valid(root) and _motion_enabled():
 		FxLibrary.burst(root, "brass_spark", _pet.global_position + Vector3.UP * 0.8, 8, Palette.BRASS)
-		FxLibrary.burst(root, "steam_puff", _pet.global_position + Vector3.UP * 0.2, 4)
+		puff(root.to_local(_pet.global_position) + Vector3.UP * 0.2, 4, Breath.DUST)
 	var audio = game.audio()
 	if audio != null:
 		audio.chirp("primer_set")

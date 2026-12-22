@@ -10,6 +10,9 @@ const TILE_M := 40.0
 # Cells along a tile and how far a point may move when flat faces are thinned out.
 const FINENESS := [[50, 0.08], [25, 0.25], [20, 0.6]]
 const SKIRT_M := 1.0
+const COARSER_M: Array[float] = [0.4, 1.4]
+# How far past its border a tile looks for what holds a piece of rock up. More than any overhang is wide.
+const HOLD_M := 12.0
 const SKIRT := Color(0.3, 0.0, 1.0, 1.0)
 
 var CELLS := 50
@@ -17,10 +20,12 @@ var LATTICE_M := 0.8
 var SIDE := 52
 var _thin_m := 0.06
 var _pad := 0
+var _hold := 0
 
 var shape: CliffShape
 var points := PackedVector3Array()
 var shade := PackedFloat32Array()
+var bare := PackedFloat32Array()
 var faces := PackedInt32Array()
 var corner := Vector3.ZERO
 
@@ -45,16 +50,18 @@ func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
 	LATTICE_M = TILE_M / CELLS
 	# Where fine meets coarse the points do not match, so the coarse tile runs one cell on under the fine one.
 	_pad = 1 if skirt and fineness > 0 else 0
-	SIDE = CELLS + 2 + 2 * _pad
+	_hold = ceili(HOLD_M / LATTICE_M)
+	SIDE = CELLS + 2 + 2 * _pad + 2 * _hold
 	corner = Vector3(tile_x * TILE_M - CliffShape.HALF, 0.0, tile_z * TILE_M - CliffShape.HALF)
-	_tx = tile_x * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad
-	_tz = tile_z * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad
+	_tx = tile_x * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad - _hold
+	_tz = tile_z * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad - _hold
 	if not _sample():
 		return false
 	var quads := _cross()
 	if quads.is_empty():
 		return false
 	_place_points()
+	_hold_behind_ground()
 	_hold_near_ground()
 	_make_faces(quads, skirt)
 	return not faces.is_empty()
@@ -91,7 +98,7 @@ func _sample() -> bool:
 
 
 # Rock that hangs in the air is taken away (kind 1), a hollow no one can look into is filled (kind 0).
-# What reaches the side of the tile may go on in the next one and stays.
+# What reaches the side of the samples, HOLD_M past the tile, may go on there and stays.
 func _drop_strays(kind: int) -> void:
 	# To the sample above and below in the same column, then to the four columns beside it.
 	var near: Array[int] = [0, 0, 1, -1, SIDE, -SIDE]
@@ -153,8 +160,9 @@ func _solid_at(at: int, level: int) -> int:
 # four cells around it, and one face between them.
 func _cross() -> PackedInt32Array:
 	var quads := PackedInt32Array()
-	for c in SIDE:
-		for a in SIDE:
+	var end := SIDE - _hold
+	for c in range(_hold, end):
+		for a in range(_hold, end):
 			var at := c * SIDE + a
 			if _start[at] < 0:
 				continue
@@ -162,12 +170,12 @@ func _cross() -> PackedInt32Array:
 				var here := _solid_at(at, level)
 				if here != _solid_at(at, level + 1):
 					_edge(quads, a, c, level, 1, here == 1)
-			if a + 1 < SIDE and _start[at + 1] >= 0:
+			if a + 1 < end and _start[at + 1] >= 0:
 				for level in range(mini(_low[at], _low[at + 1]), maxi(_high[at], _high[at + 1]) + 1):
 					var here := _solid_at(at, level)
 					if here != _solid_at(at + 1, level):
 						_edge(quads, a, c, level, 0, here == 1)
-			if c + 1 < SIDE and _start[at + SIDE] >= 0:
+			if c + 1 < end and _start[at + SIDE] >= 0:
 				for level in range(mini(_low[at], _low[at + SIDE]), maxi(_high[at], _high[at + SIDE]) + 1):
 					var here := _solid_at(at, level)
 					if here != _solid_at(at + SIDE, level):
@@ -176,7 +184,7 @@ func _cross() -> PackedInt32Array:
 
 
 func _whole(a: int, c: int) -> bool:
-	if a < 0 or c < 0 or a >= SIDE - 1 or c >= SIDE - 1:
+	if a < _hold or c < _hold or a >= SIDE - 1 - _hold or c >= SIDE - 1 - _hold:
 		return false
 	var at := c * SIDE + a
 	return _start[at] >= 0 and _start[at + 1] >= 0 and _start[at + SIDE] >= 0 and _start[at + SIDE + 1] >= 0
@@ -255,7 +263,7 @@ func _edge(quads: PackedInt32Array, a: int, c: int, level: int, axis: int, out_a
 			_planes.append(PackedFloat32Array())
 		_planes[id].append_array([spot.x, spot.y, spot.z, normal.x, normal.y, normal.z, plane])
 		ids.append(id)
-	if not whole or a < 1 or c < 1 or a > CELLS + 2 * _pad or c > CELLS + 2 * _pad:
+	if not whole or mini(a, c) < 1 + _hold or maxi(a, c) > CELLS + 2 * _pad + _hold:
 		return
 	# The engine draws the side from which a face runs clockwise.
 	if out_ahead:
@@ -307,10 +315,10 @@ func _hold_near_ground() -> void:
 	const MOST_M := CliffShape.TIGHT_M + 0.04
 	for id in points.size():
 		var at := points[id]
-		# A point on the border of two cells is close only if it is close in both, and counts for the higher floor.
+		# A point on the border of cells is close only if it is close in all of them, and counts for the highest floor.
 		var stand := -INF
 		var close := true
-		for step: Vector2 in [Vector2(0.02, 0.02), Vector2(-0.02, -0.02)]:
+		for step: Vector2 in [Vector2(0.05, 0.05), Vector2(-0.05, 0.05), Vector2(0.05, -0.05), Vector2(-0.05, -0.05)]:
 			shape.stand_at(at.x + step.x, at.z + step.y)
 			stand = maxf(stand, shape.floor_y)
 			close = close and absf(at.y - shape.h) < MOST_M * shape.steepness
@@ -322,6 +330,16 @@ func _hold_near_ground() -> void:
 		var far := on.distance_to(at)
 		if far > MOST_M:
 			points[id] = on + (at - on) * (MOST_M / far)
+
+
+# No point stands out before the solid ground, nor through the ground beside a wall, or the camera could look into the rock from inside.
+func _hold_behind_ground() -> void:
+	for id in points.size():
+		var at := points[id]
+		shape.stand_at(at.x, at.z)
+		var out := (at.y - shape.h) / shape.steepness - shape.most_out()
+		if out > 0.0:
+			points[id] = at - Vector3(-shape.dhx, 1.0, -shape.dhz) / shape.steepness * out
 
 
 func _make_faces(quads: PackedInt32Array, skirt: bool) -> void:
@@ -399,8 +417,12 @@ static func _thin(at: PackedVector3Array, index: PackedInt32Array, error_m: floa
 # Contact shade: how much rock stands in front of a point, near and further off.
 func _shade(normals: PackedVector3Array) -> void:
 	shade.resize(points.size())
+	bare.resize(points.size())
 	for p in points.size():
 		var n := normals[p]
+		shape.stand_at(points[p].x, points[p].z)
+		shape.solid(points[p].y)
+		bare[p] = shape.scar
 		var side := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
 		var up := side.cross(n)
 		var shut := 0.0
@@ -418,32 +440,41 @@ func _shade(normals: PackedVector3Array) -> void:
 		shade[p] = 1.0 - shut / 6.0
 
 
-# Points count from the tile's corner. The rock shader takes the lie of each face from the picture itself.
-func mesh() -> ArrayMesh:
+# Several built tiles as one mesh, so the renderer has fewer things to draw. Points count from `from`.
+# The rock shader takes the lie of each face from the picture itself.
+static func mesh_of(tiles: Array, from: Vector3) -> ArrayMesh:
+	var local := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	# The faces as they are, then the coarser lists the renderer takes once their error is under a pixel.
+	var lists: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	for tile in tiles:
+		var first := local.size()
+		var mine := PackedVector3Array()
+		for p in tile.points.size():
+			mine.append(tile.points[p] - from)
+			colors.append(Color(tile.shade[p], tile.bare[p], 0.0) if tile.shade[p] >= 0.0 else SKIRT)
+		local.append_array(mine)
+		# The compact format needs normals. These are the mean over the faces around a point.
+		normals.append_array(tile._outward())
+		var list: PackedInt32Array = tile.faces
+		for level in lists.size():
+			if level > 0:
+				var thinner: PackedInt32Array = tile._thin(mine, tile.faces, COARSER_M[level - 1])
+				if thinner.size() < list.size() * 0.7:
+					list = thinner
+			for index in list:
+				lists[level].append(first + index)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	var local := PackedVector3Array()
-	var colors := PackedColorArray()
-	for p in points.size():
-		local.append(points[p] - corner)
-		colors.append(Color(shade[p], 0.0, 0.0, 1.0) if shade[p] >= 0.0 else SKIRT)
 	arrays[Mesh.ARRAY_VERTEX] = local
-	# The compact format needs normals. These are the mean over the faces around a point.
-	arrays[Mesh.ARRAY_NORMAL] = _outward()
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = faces
+	arrays[Mesh.ARRAY_INDEX] = lists[0]
+	var coarser := {}
+	for level in COARSER_M.size():
+		if lists[level + 1].size() < lists[level].size():
+			coarser[COARSER_M[level]] = lists[level + 1]
 	var kit := ImporterMesh.new()
-	kit.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _coarser(local), null, "", Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	kit.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], coarser, null, "", Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 	return kit.get_mesh()
-
-
-# The renderer takes a coarser list of faces once its error is under a pixel.
-func _coarser(local: PackedVector3Array) -> Dictionary:
-	var out := {}
-	var last := faces.size()
-	for error: float in [0.4, 1.4]:
-		var list := _thin(local, faces, error)
-		if list.size() < last * 0.7:
-			out[error] = list
-			last = list.size()
-	return out

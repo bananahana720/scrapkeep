@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "b3a436707f24360d4c9658c2429623d15491e88e39b324467c0bff1e885cd065",
+  "bake_sha256": "bb0bfc07cfe003ae25b73f39f45445680063cb2d8d6f1849943ba745a1e6139d",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,10 +9,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1136447,
-  "edges": 307602,
+  "bytes": 1136199,
+  "edges": 307385,
   "files": {
-    "deposits.bin": "60e00c26f1702e1092ff5fea0fd70865f10d71235313c4004da5004dfd6b868b"
+    "deposits.bin": "f322aa277d772b4fc7e93015449d28ceff3575574352684da465bbcf9c5b5e4a"
   },
   "first_failed": "",
   "flags": {
@@ -20,18 +20,18 @@
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4037,
+    "sight_ok": 4041,
     "under": 0
   },
-  "full_visit_m": 1751,
-  "full_visit_ratio": "1.598",
-  "graph_sha256": "409a6287c41b9d223958f2dc16c7b76076488acefd6bbfa13371dcdeffa4de58",
+  "full_visit_m": 1772,
+  "full_visit_ratio": "1.618",
+  "graph_sha256": "d17b095c0b48075b07104524bc2e953244ce9f33a21146838a0af266aac73eb2",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2862,
+  "longest_est_m": 2431,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "dc974c12e61b1e2e600048ee0a09ed8a7c4b878e84979a17bcb5be00c7847150",
+  "park_sha256": "c5e4221afc5c4a6b1ac5f133ffe8f1f944854b32a8dabc99306735db79faf74e",
   "pockets": [
     {
       "clear_ring": [],
@@ -62,21 +62,21 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 362,
-      "d_spawn": 1077,
-      "detour_m": 520,
+      "d_landmark": 367,
+      "d_spawn": 1080,
+      "detour_m": 524,
       "door_at": [
         -208,
         400
       ],
-      "door_m": 520,
+      "door_m": 524,
       "flags": [
         "open",
         "door_ok"
       ],
       "id": "rim_cache",
       "kind": "cracked_cache",
-      "nearest_door": 216,
+      "nearest_door": 226,
       "nearest_door_id": "gallery_valve",
       "pay_named": "",
       "pay_rarities": [
@@ -116,7 +116,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 928,
+      "d_landmark": 930,
       "d_spawn": 243,
       "detour_m": 142,
       "door_at": [
@@ -172,7 +172,7 @@
     {
       "clear_ring": [],
       "d_landmark": 197,
-      "d_spawn": 1168,
+      "d_spawn": 1167,
       "detour_m": 317,
       "door_at": [
         -168,
@@ -186,7 +186,7 @@
       ],
       "id": "gallery_valve",
       "kind": "valve",
-      "nearest_door": 216,
+      "nearest_door": 226,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [],
@@ -195,7 +195,7 @@
       "site": "service_ledge"
     }
   ],
-  "reward_ratio": "0.983",
+  "reward_ratio": "0.986",
   "ride_edges": 13,
   "routes": {
     "bucket_flight": [],
@@ -218,12 +218,12 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1095,
-    "farther_share": "0.093",
+    "farther_share": "0.092",
     "ok": true,
     "run": true
   },
   "spawn_beacon_m": 1095,
-  "spawn_beacon_share": "0.383",
+  "spawn_beacon_share": "0.451",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -233,24 +233,16 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.598
+      "value": 1.618
     }
   ],
-  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
+  "tool_sha256": "b70ac79e771f516640a831c4cf32eaefe2f9d6c303ea3606d4350660e88fc9a7",
   "zones": {
     "anchors": [
       {
         "cost": 1243.0,
         "d_landmark": 65.0,
         "name": "pool_pillar",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1126.0,
-        "d_landmark": 310.9,
-        "name": "lobber_ledge_cliff_fill",
         "on_route": false,
         "rank": 0,
         "viable": false
@@ -280,7 +272,7 @@
         "viable": true
       },
       {
-        "cost": 859.7,
+        "cost": 859.6,
         "d_landmark": 236.0,
         "name": "cliff_rooms_west",
         "on_route": false,
@@ -296,7 +288,7 @@
         "viable": false
       },
       {
-        "cost": 650.5,
+        "cost": 650.4,
         "d_landmark": 416.7,
         "name": "the_eye",
         "on_route": false,
@@ -330,9 +322,9 @@
     ],
     "count": 114,
     "crossings": {
-      "drop": 75,
+      "drop": 69,
       "ride": 9,
-      "walk": 198
+      "walk": 204
     },
     "hidden": [
       {

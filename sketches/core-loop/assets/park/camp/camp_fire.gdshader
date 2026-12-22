@@ -32,6 +32,11 @@ void vertex() {
 
 // How hot the air is at p, nothing outside the flames.
 float heat(vec3 p, float t) {
+	// The bed is a boiler cut in half: below its rim nothing burns outside the shell.
+	vec2 shell = vec2(p.x * 2.1, p.y * 1.05 + 0.32);
+	if (shell.y < 0.0 && dot(shell, shell) > 0.94) {
+		return -1.0;
+	}
 	float up = p.y + 1.0;
 	vec3 q = p;
 	q.x += (cloud(vec3(p.x * 2.1, up * 1.7 - t * 1.9, 4.0 + p.z * 2.1)) - 0.5) * 0.50 * up;
@@ -68,10 +73,12 @@ void fragment() {
 		float h = heat(p, t);
 		if (h > 0.0) {
 			float hot = smoothstep(0.0, 0.62, h);
-			vec3 glow = mix(vec3(1.0, 0.12, 0.012), vec3(1.0, 0.50, 0.09), hot);
-			glow = mix(glow, vec3(1.0, 0.80, 0.36), smoothstep(0.55, 1.0, hot));
-			light += glow * smoothstep(0.0, 0.16, h) * (0.5 + 2.4 * hot) * step_m;
+			vec3 glow = mix(vec3(1.0, 0.10, 0.008), vec3(1.0, 0.36, 0.045), hot);
+			glow = mix(glow, vec3(1.0, 0.62, 0.17), smoothstep(0.6, 1.0, hot));
+			light += glow * smoothstep(0.0, 0.16, h) * (0.5 + 1.9 * hot) * step_m;
 		}
 	}
-	ALBEDO = light * 5.5 * strength;
+	// Deep fire glows no brighter than its hottest tongue, so the body keeps its orange.
+	light *= 5.0;
+	ALBEDO = light / (1.0 + 0.42 * max(light.r, max(light.g, light.b))) * strength;
 }

@@ -1094,7 +1094,14 @@ func toggle_camp() -> void:
 	if game.has_method("gameplay_ready") and not game.gameplay_ready():
 		game.request_play("camp")
 		return
+	if game.has_method("wait_for_camp") and game.wait_for_camp():
+		return
 	_begin_walk()
+
+
+# The page over Camp takes a while to make, so Camp has it made while it goes up.
+func prepare_camp_page() -> void:
+	_ensure_camp()
 
 
 func _begin_walk() -> void:

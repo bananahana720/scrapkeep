@@ -1,5 +1,6 @@
 extends Node
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -206,8 +207,11 @@ func _exit_tree() -> void:
 	_flush_pending()
 	for path in _boss_reads:
 		var script = _boss_reads[path]
-		if script == null and ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			script = ResourceLoader.load_threaded_get(path)
+		if script == null:
+			if BackgroundLoads.status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+				script = BackgroundLoads.take(path)
+			else:
+				BackgroundLoads.drop(path)
 		if script is Script and script.get_script_method_list().any(func(m): return m.name == "settle_arena"):
 			script.call("settle_arena")
 	if ResourceLoader.has_cached(EVENT_FAMILIES_PATH):
@@ -222,7 +226,7 @@ func _load_module(path: String) -> Node:
 		return null
 	var script = _boss_reads.get(path)
 	if not script is Script:
-		script = ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
+		script = BackgroundLoads.take(path) if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else null
 	if not script is Script:
 		script = load(path)
 	var module: Node = script.new()
@@ -244,8 +248,10 @@ func _read_boss_ahead() -> void:
 		return
 	if not _boss_reads.has(path):
 		_boss_reads[path] = null
-		if not ResourceLoader.exists(path) or ResourceLoader.load_threaded_request(path) != OK:
+		if not ResourceLoader.exists(path):
 			_boss_reads[path] = false
+		else:
+			BackgroundLoads.request(path)
 		return
 	if _boss_reads[path] != null:
 		if _boss_reads[path] is Script:
@@ -254,10 +260,10 @@ func _read_boss_ahead() -> void:
 			if _boss_warms[path] and _boss_reads[path].call("warm_arena"):
 				_boss_warms[path] = false
 		return
-	var status := ResourceLoader.load_threaded_get_status(path)
+	var status := BackgroundLoads.status(path)
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return
-	var script = ResourceLoader.load_threaded_get(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	var script = BackgroundLoads.take(path) if status == ResourceLoader.THREAD_LOAD_LOADED else null
 	_boss_reads[path] = script if script is Script else false
 	if script is Script and script.get_script_method_list().any(func(m): return m.name == "prepare_arena"):
 		script.call("prepare_arena")
@@ -1557,7 +1563,8 @@ func _rescue_if_fallen(ball: Vector3) -> void:
 			return
 	if ctx.terrain.contains(ball) and ball.y > ctx.terrain.floor_height(ball.x, ball.z) - RESCUE_DEPTH:
 		return
-	ctx.player.reset_to(ctx.terrain.rescue_point(ball), Vector3(v.x, 0.0, v.z))
+	var back: Dictionary = ctx.terrain.way_back(ball, v)
+	ctx.player.reset_to(back["at"], back["velocity"])
 
 
 func _rescue_lost_ball() -> void:

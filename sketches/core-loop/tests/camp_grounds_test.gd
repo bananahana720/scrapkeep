@@ -7,6 +7,7 @@ const T := preload("res://tests/support/t.gd")
 const Grounds := preload("res://tests/support/camp_grounds.gd")
 const Layout := preload("res://src/world/camp_layout.gd")
 const Gate := preload("res://src/world/camp_gate.gd")
+const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
 const APART_M := 0.3
 const ROLLED_M := 100.0
@@ -35,6 +36,8 @@ func _run() -> void:
 	_drawn_and_solid(grounds.land)
 	_near_enough()
 	_gate(grounds)
+	await _askew(grounds)
+	await _lens(grounds)
 	await _fence(grounds)
 	quit(_t.verdict())
 
@@ -101,6 +104,83 @@ func _gate(grounds) -> void:
 	_t.check("and the arms close behind it", gate.closed == 1.0 and gate.pressure > 0.9, "%.2f %.2f" % [gate.closed, gate.pressure])
 
 
+func _ball(parent: Node3D) -> RigidBody3D:
+	var ball := RigidBody3D.new()
+	ball.mass = 6.0
+	ball.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	ball.continuous_cd = true
+	ball.collision_layer = 2
+	ball.collision_mask = 1
+	var round := SphereShape3D.new()
+	round.radius = 1.0
+	var collider := CollisionShape3D.new()
+	collider.shape = round
+	ball.add_child(collider)
+	parent.add_child(ball)
+	return ball
+
+
+# Nobody hits the middle of the mouth every time.
+func _askew(grounds) -> void:
+	var gate := Gate.new()
+	grounds.root.add_child(gate)
+	gate.setup(grounds.yard)
+	var frame: Transform3D = grounds.yard.places["gate"].transform
+	var ball := _ball(grounds.root)
+	var missed := []
+	for speed: float in [12.0, 22.0, 34.0]:
+		for off: float in [-3.6, -2.4, 0.0, 2.4, 3.6]:
+			for drift: float in [-1.5, 1.5]:
+				gate.open()
+				var from := frame * Vector3(off, 0.0, 19.0)
+				from.y = grounds.land.height(from.x, from.z) + 1.05
+				ball.global_position = from
+				ball.linear_velocity = frame.basis * Vector3(drift, 0.0, -speed)
+				ball.angular_velocity = Vector3.UP.cross(ball.linear_velocity)
+				var taken := false
+				for i in int(32.0 / speed * Engine.physics_ticks_per_second):
+					await physics_frame
+					taken = taken or gate.step(1.0 / Engine.physics_ticks_per_second, ball.global_position, ball.linear_velocity, true, true)
+				if not taken:
+					missed.append([speed, off, drift])
+	ball.queue_free()
+	_t.check("a run-up up to 3.6 m askew still ends in the gate", missed.is_empty(), "missed at speed, side, drift: %s" % [missed])
+
+
+# The lens trails a thrown ball through the arms that close behind it.
+func _lens(grounds) -> void:
+	var gate := Gate.new()
+	grounds.root.add_child(gate)
+	gate.setup(grounds.yard)
+	var frame: Transform3D = grounds.root.global_transform * grounds.yard.places["gate"].transform
+	var eye := PhysicsShapeQueryParameters3D.new()
+	eye.shape = SphereShape3D.new()
+	eye.shape.radius = ChaseCamera.PROBE_RADIUS
+	eye.collision_mask = 1
+	var held := {}
+	gate.fire()
+	for i in 14:
+		gate.step(1.0 / Engine.physics_ticks_per_second, Vector3.ZERO, Vector3.ZERO, false, true)
+		await physics_frame
+		for x: float in [-1.6, -0.8, 0.0, 0.8, 1.6]:
+			for z: float in [2.0, 0.0, -2.4, -5.0, -8.0]:
+				for climb: float in [1.6, 2.4, 3.2]:
+					eye.transform = Transform3D(Basis.IDENTITY, frame * Vector3(x, 1.8, z))
+					eye.motion = frame.basis * Vector3(0.0, climb, 7.6)
+					var space: PhysicsDirectSpaceState3D = grounds.root.get_world_3d().direct_space_state
+					var free: Vector2 = Vector2(space.cast_motion(eye)[0], space.cast_motion(eye)[1])
+					if free.x < 1.0:
+						eye.transform.origin += eye.motion * free.y
+						eye.motion = Vector3.ZERO
+						var hit := space.get_rest_info(eye)
+						var body = instance_from_id(int(hit.get("collider_id", 0)))
+						var by := String(body.get_parent().name) if body is Node else "nothing"
+						held[by] = held.get(by, []) + [[i, x, z, climb, snappedf(free.x, 0.01)]]
+	for by: String in held:
+		print("lens held by %s: %d times, such as %s" % [by, held[by].size(), held[by].slice(0, 4)])
+	_t.check("the lens follows a thrown ball out of the gate", held.is_empty(), "held by: %s" % [held.keys()])
+
+
 func _fence(grounds) -> void:
 	var store := Store.new()
 	store.kept["fence"] = {"3": 1.0, "99": 1.0, "x": 2.0, "4": "?"}
@@ -111,19 +191,8 @@ func _fence(grounds) -> void:
 	grounds.root.add_child(fence)
 	var spot := Layout.spot("fence")
 	fence.setup(Layout.pose("fence", grounds.land.height(spot.x, spot.y)), grounds.land, store)
-	var ball := RigidBody3D.new()
-	ball.mass = 6.0
+	var ball := _ball(grounds.root)
 	ball.gravity_scale = 0.0
-	ball.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
-	ball.continuous_cd = true
-	ball.collision_layer = 2
-	ball.collision_mask = 1
-	var round := SphereShape3D.new()
-	round.radius = 1.0
-	var collider := CollisionShape3D.new()
-	collider.shape = round
-	ball.add_child(collider)
-	grounds.root.add_child(ball)
 	var way: Vector3 = fence.basis.z
 	var mid: Vector3 = fence.transform * (fence.spot(5) + Vector3(0.0, 1.5, 0.0))
 	for speed: float in [3.0, 9.0, 32.0]:

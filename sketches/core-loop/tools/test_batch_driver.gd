@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Game := preload("res://src/game.gd")
@@ -63,7 +64,6 @@ const WeatherAudio := preload("res://src/presentation/weather_audio.gd")
 const QuietGun := preload("res://src/presentation/quiet_gun.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
-const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const Rubble := preload("res://src/world/park/rubble.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -319,6 +319,7 @@ func _reset() -> void:
 	InkOutline.reset_for_tests()
 	PreviewStage.reset_for_tests()
 	AttackBudget.reset_ally(tree)
+	BackgroundLoads._reset()
 	AttackBudget._reset()
 	LandingBook._reset()
 	EventFamilies.Natural.release_plans()
@@ -327,7 +328,6 @@ func _reset() -> void:
 	Bindings.reset_for_tests()
 	PocketLibrary.reset_for_tests()
 	WorldLook.reset_for_tests()
-	CliffSkin.reset_for_tests()
 	Rubble.reset_for_tests()
 	if ResourceLoader.exists(W50_ASSET_HOOKS_PATH):
 		var hooks := load(W50_ASSET_HOOKS_PATH)

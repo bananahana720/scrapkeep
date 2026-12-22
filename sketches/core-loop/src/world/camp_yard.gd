@@ -29,7 +29,6 @@ const RINGS := {"ring_30": [0.0, -0.6, 2.6], "ring_50": [-1.85, 4.2, 1.85], "rin
 const FLAMES := Vector3(2.1, 1.05, 2.7)
 
 var root: Node3D
-var flora: Node3D
 var ground
 var places := {}
 var bulbs: Array[Vector3] = []
@@ -44,20 +43,38 @@ var boots: Array[Node3D] = []
 func pieces(under: Node3D, land) -> Array[Callable]:
 	root = under
 	ground = land
-	return [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _stools, _bulb_string,
-		Scrap.strew.bind(root, ground), _grow, _leaves]
+	var out: Array[Callable] = [_gate, _table, _fire, _wagon, _lockers, _moss, _generator, _music, _radio, _trophies, _book, _board, _pen, _lane, _slab, _flatcar, _stools, _bulb_string,
+		_leaves, _dust]
+	for key: String in Kit.MATERIALS:
+		out.push_front(Kit.material.bind(key))
+	out.append_array(Scrap.pieces(root, ground))
+	var stands := {}
+	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
+		stands.get_or_add(stand[0], []).append(stand)
+	for kind: String in stands:
+		out.append(_grow.bind(stands[kind]))
+	return out
 
 
-func _grow() -> void:
-	var brush: Array = JSON.parse_string(FileAccess.get_file_as_string(BRUSH))
-	flora = Flora.build(root, Layout.TREES + brush, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, ground.height(x, z) + lift, z))
+# The files the plants are made of, for whoever reads them in beforehand.
+static func files() -> Array[String]:
+	var out: Array[String] = []
+	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
+		var model: String = Flora.Rows.SPECIES[stand[0]].model
+		if model not in out:
+			out.append(model)
+	return out
+
+
+func _grow(stands: Array) -> void:
+	var flora := Flora.build(root, stands, func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, ground.height(x, z) + lift, z))
 	flora.shade(Vector3(0.62, 0.52, 0.55), Vector3(0.74, 0.58, 0.46))
 	flora.hold_detail(2.4)
 
 
 # What the cottonwood dropped this autumn: the wind laid it in lines across its way, and against whatever stood in it.
 func _leaves() -> void:
-	const MANY := 1500
+	const MANY := 2300
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	var tree := Vector2(Layout.OLD_TREE[1], Layout.OLD_TREE[2])
@@ -86,12 +103,41 @@ func _leaves() -> void:
 	multi.instance_count = at.size()
 	for i in at.size():
 		multi.set_instance_transform(i, at[i])
-		multi.set_instance_color(i, Color(0.60, 0.40, 0.10).lerp(Color(0.24, 0.12, 0.06), rng.randf() * rng.randf_range(0.4, 1.0)))
+		multi.set_instance_color(i, Color(0.62, 0.27, 0.05).lerp(Color(0.22, 0.09, 0.05), rng.randf() * rng.randf_range(0.4, 1.0)))
 	var view := MultiMeshInstance3D.new()
 	view.name = "Leaves"
 	view.multimesh = multi
 	view.visibility_range_end = 75.0
 	view.visibility_range_end_margin = 12.0
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(view)
+
+
+# What the last ball stirred up still hangs over the road, thickest where the gate's lamps catch it.
+func _dust() -> void:
+	const BANKS := 16
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = true
+	multi.mesh = QuadMesh.new()
+	multi.instance_count = BANKS
+	for k in BANKS:
+		var z := lerpf(18.0, -80.0, (k + rng.randf()) / BANKS)
+		var x := rng.randfn(0.0, 3.5)
+		var wide := rng.randf_range(13.0, 23.0)
+		var high := rng.randf_range(2.2, 4.4)
+		multi.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(wide, high, 1.0)), Vector3(x, ground.height(x, z) + high * 0.36, z)))
+		multi.set_instance_custom_data(k, Color(rng.randf(), 0.0, 0.0))
+	var haze := ShaderMaterial.new()
+	haze.shader = load("res://assets/park/camp/camp_dust.gdshader")
+	haze.set_shader_parameter("home", ground.global_position)
+	var view := MultiMeshInstance3D.new()
+	view.name = "Dust"
+	view.multimesh = multi
+	view.material_override = haze
+	view.custom_aabb = AABB(Vector3(-24.0, -2.0, -100.0), Vector3(48.0, 12.0, 130.0))
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(view)
 
@@ -106,7 +152,7 @@ static func _leaf() -> ArrayMesh:
 			for point: Vector2 in [Vector2.ZERO, EDGE[k], EDGE[k + 1]]:
 				st.set_color(Color.WHITE if point != Vector2.ZERO else Color(0.7, 0.66, 0.6))
 				st.set_normal(Vector3(-0.45 * side, 1.0, 0.0).normalized())
-				st.add_vertex(Vector3(side * point.x, 0.34 * absf(point.x) + 0.3 * maxf(point.y, 0.0) ** 2.0, point.y) * 0.17)
+				st.add_vertex(Vector3(side * point.x, 0.34 * absf(point.x) + 0.3 * maxf(point.y, 0.0) ** 2.0, point.y) * 0.105)
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -154,6 +200,17 @@ func _gate() -> void:
 		kit.bar(Vector3(side * 1.42, 0.14, 7.4), Vector3(side * 1.42, 0.14, -4.2), 0.14, 0.2, "worn")
 		kit.bar(Vector3(side * 2.35, 0.42, 3.4), Vector3(side * 2.35, 0.42, -3.6), 0.34, 0.6, "iron", true)
 		kit.bar(Vector3(side * 2.35, 0.76, 3.5), Vector3(side * 2.35, 0.76, -3.7), 0.52, 0.09, "plate")
+		# Old rail on posts, laid like a funnel, so that a ball coming in askew runs along it into the bed.
+		var flare := [Vector3(side * 2.40, 0.0, 3.3), Vector3(side * 2.95, 0.0, 8.0), Vector3(side * 5.2, 0.0, 16.5)]
+		for k in 2:
+			var from: Vector3 = flare[k] + Vector3.UP * _drop("gate", flare[k].x, flare[k].z)
+			var to: Vector3 = flare[k + 1] + Vector3.UP * _drop("gate", flare[k + 1].x, flare[k + 1].z)
+			for high: float in [0.52, 1.12]:
+				kit.bar(from + Vector3.UP * high, to + Vector3.UP * high, 0.16, 0.24, "iron")
+				kit.bar(from + Vector3.UP * (high + 0.13), to + Vector3.UP * (high + 0.13), 0.12, 0.05, "worn")
+			kit.solid_bar(from + Vector3.UP * 0.62, to + Vector3.UP * 0.62, 0.24, 1.5)
+			for share: float in [0.08, 0.5, 0.92]:
+				kit.box(Vector3(0.28, 1.9, 0.28), Transform3D(Basis(Vector3.BACK, side * -0.06), from.lerp(to, share) + Vector3(side * 0.24, 0.42, 0.0)), "timber")
 		# Pressure cylinders along both sides, with their rods to the axle.
 		kit.rod(Vector3(side * 4.15, 0.62, 3.1), Vector3(side * 4.15, 0.62, -1.5), 0.44, "plate", 16, -1.0, true)
 		for z: float in [3.1, 1.5, 0.0, -1.5]:
@@ -366,6 +423,26 @@ func _fire() -> void:
 	burn.shader = load("res://assets/park/camp/camp_fire.gdshader")
 	flames.material_override = burn
 	holder.add_child(flames)
+	_smoke(holder, Vector3(0.36, 2.32, -0.1), Vector2(1.5, 2.3))
+	_smoke(holder, Vector3(-0.1, 2.2, 0.35), Vector2(3.2, 6.5), Color(0.58, 0.50, 0.50), 0.26)
+
+
+# A thread of steam or smoke that stands over `foot`.
+func _smoke(holder: Node3D, foot: Vector3, size: Vector2, tint := Color(0.86, 0.72, 0.64), thick := 0.42) -> void:
+	var steam := MeshInstance3D.new()
+	steam.name = "Steam"
+	var card := QuadMesh.new()
+	card.size = size
+	steam.mesh = card
+	steam.position = foot + Vector3.UP * size.y * 0.5
+	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	steam.extra_cull_margin = 1.5
+	var wisp := ShaderMaterial.new()
+	wisp.shader = load("res://assets/park/camp/camp_steam.gdshader")
+	wisp.set_shader_parameter("tint", tint)
+	wisp.set_shader_parameter("thick", thick)
+	steam.material_override = wisp
+	holder.add_child(steam)
 
 
 func _wagon() -> void:
@@ -421,7 +498,6 @@ func _wagon() -> void:
 	kit.rod(Vector3(3.4, FLOOR + HIGH + 0.7, -0.7), Vector3(3.45, FLOOR + HIGH + 2.2, -0.7), 0.16, "iron", 12)
 	kit.rod(Vector3(3.45, FLOOR + HIGH + 2.25, -0.7), Vector3(3.45, FLOOR + HIGH + 2.45, -0.7), 0.3, "iron", 12, 0.04)
 	# One window is lit, its panes held by thin bars.
-	kit.box(Vector3(1.8, 1.24, 0.03), Transform3D(Basis.IDENTITY, Vector3(-2.2, FLOOR + 1.7, 1.68)), "window")
 	for x: float in [-3.12, -2.2, -1.28]:
 		kit.box(Vector3(0.1 if x != -2.2 else 0.05, 1.4, 0.1), Transform3D(Basis.IDENTITY, Vector3(x, FLOOR + 1.7, 1.76)), "timber")
 	for y: float in [1.05, 1.7, 2.35]:
@@ -449,6 +525,17 @@ func _wagon() -> void:
 				kit.box(Vector3(0.4 if k % 2 == 0 else 2.4, 0.27, 2.9 if k % 2 == 0 else 0.4), Transform3D(Basis(Vector3.UP, 0.05 * sin(k * 2.0)),
 					Vector3(x, _drop("wagon", x, 0.0) + 0.12 + k * 0.27, 0.0 if k % 2 == 0 else 0.9)), "timber")
 	var holder := _hold(kit, "wagon", {"window_light": Vector3(-2.2, FLOOR + 1.6, 2.6), "door_light": Vector3(1.7, FLOOR + 1.6, 0.6), "chimney": Vector3(3.45, FLOOR + HIGH + 2.5, -0.7)})
+	var pane := MeshInstance3D.new()
+	pane.name = "LitWindow"
+	pane.mesh = QuadMesh.new()
+	pane.mesh.size = Vector2(1.8, 1.24)
+	pane.position = Vector3(-2.2, FLOOR + 1.7, 1.70)
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lit := ShaderMaterial.new()
+	lit.shader = load("res://assets/park/camp/camp_window.gdshader")
+	pane.material_override = lit
+	holder.add_child(pane)
+	_smoke(holder, Vector3(3.45, FLOOR + HIGH + 1.9, -0.7), Vector2(3.0, 6.4), Color(0.78, 0.74, 0.80), 0.62)
 	_solid_box(holder, Vector3(LONG + 0.2, 4.6, DEEP + 0.2), Vector3(0.0, 2.3, 0.0))
 
 
@@ -464,6 +551,10 @@ func _lockers() -> void:
 			kit.box(Vector3(0.5, 0.03, 0.03), door * Transform3D(Basis.IDENTITY, Vector3(0.5, y, 0.04)), "plate")
 		kit.box(Vector3(0.05, 0.3, 0.09), door * Transform3D(Basis.IDENTITY, Vector3(0.85, 0.0, 0.05)), "worn")
 	kit.box(Vector3(7.0, 0.22, 1.3), Transform3D(Basis.IDENTITY, Vector3(0.0, 0.1, -0.2)), "timber")
+	# Block under the bearer, down to wherever the ground is.
+	for x: float in [-3.1, -1.05, 1.05, 3.1]:
+		var foot := minf(minf(_drop("lockers", x, 0.35), _drop("lockers", x, -0.75)), 0.0) - 0.15
+		kit.box(Vector3(0.55, -foot, 1.2), Transform3D(Basis.IDENTITY, Vector3(x, foot * 0.5, -0.2)), "concrete")
 	for x: float in [-3.7, 3.7]:
 		kit.rod(Vector3(x, _drop("lockers", x, 2.2) - 0.3, 2.2), Vector3(x, 3.7, 2.2), 0.08, "iron")
 		kit.rod(Vector3(x, _drop("lockers", x, -1.0) - 0.3, -1.0), Vector3(x, 4.3, -1.0), 0.08, "iron")
@@ -476,8 +567,12 @@ func _lockers() -> void:
 				line.append(Vector3(-4.1 + k * 1.17 + i * 0.15, lerpf(3.72, 4.4, j) + 0.035 * (i % 2) + 0.01 * (k % 2), lerpf(2.7, -1.5, j)))
 			rows.append(line)
 		kit.sheet(rows, "plate")
-	kit.rod(Vector3(0.0, -0.1, 4.2), Vector3(0.0, 0.1, 4.2), 1.6, "plate", 28)
-	kit.arc(Vector3(0.0, 0.08, 4.2), Vector3.RIGHT, Vector3.BACK, 1.6, 0.0, 360.0, 0.1, 0.12, "worn", false, 28)
+	# The turntable lies clear of the highest ground under it.
+	var plate := 0.0
+	for k in 12:
+		plate = maxf(plate, _drop("lockers", 1.7 * sin(k * TAU / 12.0), 4.2 + 1.7 * cos(k * TAU / 12.0)) + 0.07)
+	kit.rod(Vector3(0.0, plate - 0.4, 4.2), Vector3(0.0, plate, 4.2), 1.6, "plate", 28)
+	kit.arc(Vector3(0.0, plate - 0.02, 4.2), Vector3.RIGHT, Vector3.BACK, 1.6, 0.0, 360.0, 0.1, 0.12, "worn", false, 28)
 	_hold(kit, "lockers", {"interact": Vector3(0.0, 1.1, 4.2), "lamp": Vector3(0.0, 3.4, 1.6)})
 
 
@@ -588,6 +683,75 @@ func _slab() -> void:
 		if high - low > 0.35:
 			kit.box(Vector3(1.6, high - low + 0.5, 1.5), Transform3D(Basis(Vector3.UP, 0.4 * sin(k * 3.3)), Vector3(x, (high + low) * 0.5 - 0.25, z)), "concrete", true)
 	_hold(kit, "slab", {"lip": edge})
+
+
+# A flat wagon that somebody winched across the wash: the way over, and a jump for a ball that takes it at speed.
+func _flatcar() -> void:
+	var kit := Kit.new()
+	const LONG := 17.0
+	const WIDE := 4.4
+	var near := _drop("flatcar", -LONG * 0.5, 0.0)
+	var over := _drop("flatcar", LONG * 0.5, 0.0)
+	var from := Vector3(-LONG * 0.5, near + 0.42, 0.0)
+	var to := Vector3(LONG * 0.5, over + 0.42, 0.0)
+	# Tipped a little to one side, as it settled.
+	var along := (to - from).normalized()
+	var up := (Vector3.UP + Vector3(0.0, 0.0, 0.045)).slide(along).normalized()
+	var lie := Transform3D(Basis(along, up, along.cross(up)), (from + to) * 0.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	# Boards across, a few gone, a few lifted.
+	var count := int(LONG / 0.44)
+	for k in count:
+		if k in [11, 12, 27]:
+			continue
+		var x := -LONG * 0.5 + (k + 0.5) * LONG / count
+		var turn := Basis(Vector3.UP, rng.randfn(0.0, 0.008)) * Basis(Vector3.RIGHT, rng.randfn(0.0, 0.004))
+		kit.box(Vector3(0.41, 0.09, WIDE + rng.randf_range(-0.16, 0.10)), lie * Transform3D(turn, Vector3(x, rng.randf_range(-0.012, 0.012), 0.0)), "plank")
+	# Sills, fish-bellied in the middle, and the headstocks with their buffers.
+	for z: float in [-WIDE * 0.46, -0.75, 0.75, WIDE * 0.46]:
+		kit.box(Vector3(LONG, 0.36, 0.16), lie * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.23, z)), "iron")
+	for z: float in [-0.75, 0.75]:
+		kit.box(Vector3(LONG * 0.42, 0.34, 0.12), lie * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.55, z)), "iron")
+		for side: float in [-1.0, 1.0]:
+			kit.bar(lie * Vector3(side * LONG * 0.21, -0.64, z), lie * Vector3(side * LONG * 0.33, -0.38, z), 0.11, 0.14, "iron")
+	for k in 6:
+		kit.box(Vector3(0.14, 0.26, WIDE * 0.94), lie * Transform3D(Basis.IDENTITY, Vector3(-LONG * 0.4 + k * LONG * 0.16, -0.24, 0.0)), "iron")
+	for side: float in [-1.0, 1.0]:
+		kit.box(Vector3(0.24, 0.5, WIDE + 0.1), lie * Transform3D(Basis.IDENTITY, Vector3(side * (LONG * 0.5 - 0.14), -0.32, 0.0)), "plate")
+	# Stake pockets along the sides; two still hold their stakes.
+	for k in 7:
+		for side: float in [-1.0, 1.0]:
+			var x := -LONG * 0.42 + k * LONG * 0.14
+			kit.box(Vector3(0.24, 0.24, 0.12), lie * Transform3D(Basis.IDENTITY, Vector3(x, -0.18, side * (WIDE * 0.5 + 0.04))), "worn")
+			if (k == 1 and side > 0.0) or (k == 5 and side < 0.0):
+				kit.box(Vector3(0.12, 1.5, 0.1), lie * Transform3D(Basis(Vector3.BACK, 0.09 * side), Vector3(x, 0.55, side * (WIDE * 0.5 + 0.04))), "timber")
+	# One truck still hangs under it, the other rolled down into the wash.
+	_truck(kit, lie * Transform3D(Basis.IDENTITY, Vector3(LONG * 0.26, -0.95, 0.0)))
+	var down := Vector3(-1.6, _drop("flatcar", -1.6, 5.4) + 0.38, 5.4)
+	_truck(kit, Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, 0.32), down))
+	# The bank is packed up to the boards at both ends.
+	for side: float in [-1.0, 1.0]:
+		for k in 5:
+			var x := side * (LONG * 0.5 + 0.35 + k * 0.42)
+			var foot := _drop("flatcar", x, 0.0)
+			var top := lerpf((from if side < 0.0 else to).y, foot + 0.06, (k + 1) / 5.5)
+			kit.box(Vector3(0.36, 0.2, WIDE - 0.3 + 0.2 * sin(k * 2.3)), Transform3D(Basis(Vector3.UP, 0.05 * sin(k * 4.1)) * Basis(Vector3.BACK, -side * 0.16), Vector3(x, top - 0.10, 0.06 * sin(k * 3.0))), "timber")
+		var low := Vector3(side * (LONG * 0.5 + 2.7), _drop("flatcar", side * (LONG * 0.5 + 2.7), 0.0) - 0.12, 0.0)
+		var high := from if side < 0.0 else to
+		kit.solid_bar(low - Vector3.UP * 0.1, high - Vector3.UP * 0.07, WIDE - 0.2, 0.24)
+	kit.solid_box(Vector3(LONG, 0.4, WIDE), lie * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.155, 0.0)))
+	_hold(kit, "flatcar", {"deck": lie * Vector3.ZERO})
+
+
+func _truck(kit: Kit, at: Transform3D) -> void:
+	for side: float in [-1.0, 1.0]:
+		kit.box(Vector3(2.5, 0.26, 0.14), at * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, side * 0.98)), "iron")
+		kit.rod(at * Vector3(side * 0.85, -0.06, -1.12), at * Vector3(side * 0.85, -0.06, 1.12), 0.08, "worn", 10)
+		for z: float in [-0.74, 0.74]:
+			kit.rod(at * Vector3(side * 0.85, -0.06, z - 0.05), at * Vector3(side * 0.85, -0.06, z + 0.05), 0.42, "iron", 20)
+			kit.rod(at * Vector3(side * 0.85, -0.06, z * 0.93 - 0.025), at * Vector3(side * 0.85, -0.06, z * 0.93 + 0.025), 0.48, "worn", 20)
+	kit.box(Vector3(0.42, 0.3, 2.0), at, "plate")
 
 
 # Moss's music: a chest of planks with a brass horn and a dial that is always warm.

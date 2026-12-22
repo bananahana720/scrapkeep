@@ -3,9 +3,11 @@ extends Node3D
 # The launch gate at work. Pressure climbs in its gauges as a ball comes near, steam leaks from the
 # cylinders, and a ball that rolls into the cradle at speed is thrown: the arms close over it and the run starts.
 
-const ROLL_IN_MPS := 7.0
+const Recipes := preload("res://src/world/park/park_recipes.gd")
+
+const ROLL_IN_MPS := 6.0
 # In the gate's own metres, its mouth towards +Z.
-const CRADLE_X := 1.9
+const CRADLE_X := 2.3
 const CRADLE_Z := [-3.4, 2.9]
 const HEARS_M := 34.0
 const OPEN_DEG := 44.0
@@ -22,6 +24,7 @@ var fired := false
 var _yard
 var _frame := Transform3D.IDENTITY
 var _arms: Array[Node3D] = []
+var _solids: Array[StaticBody3D] = []
 var _needles: Array[Node3D] = []
 var _leak := 0.0
 var _clock := 0.0
@@ -34,12 +37,16 @@ func setup(yard) -> void:
 	_frame = yard.places["gate"].transform
 	_arms = yard.arms
 	_needles = yard.needles
-	_pose()
+	for arm in _arms:
+		_solids.append(arm.get_node("Collider"))
+	open()
 
 
 func open() -> void:
 	fired = false
 	closed = 0.0
+	for solid in _solids:
+		solid.set_collision_layer_value(Recipes.WORLD_LAYER, true)
 	_pose()
 
 
@@ -73,6 +80,9 @@ func step(delta: float, at: Vector3, velocity: Vector3, ready: bool, motion: boo
 
 func fire() -> void:
 	fired = true
+	# The arms meet right behind a thrown ball, where its lens still has to pass.
+	for solid in _solids:
+		solid.set_collision_layer_value(Recipes.WORLD_LAYER, false)
 	for socket: String in ["steam_a", "steam_b", "steam_c"]:
 		leaked.emit(_yard.point("gate", socket), 12)
 
