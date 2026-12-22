@@ -1,6 +1,7 @@
 extends SceneTree
 
 const BossPlate := preload("res://src/ui/boss_plate.gd")
+const BossSpot := preload("res://src/ui/boss_spot.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
 const EquipmentMarks := preload("res://src/ui/equipment_marks.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
@@ -31,9 +32,9 @@ const T := preload("res://tests/support/t.gd")
 #       its glyph to the cockpit's and makes the row's second step the live one; while a Scuttle
 #       charge is committed the cockpit is not open, even through a stagger;
 #   P6  the markers point at the next move: each crane magnet, each vent cap, the cockpit while it
-#       is open, the scooter, and nothing while the row is the baited charge; a target in view
-#       wears brackets and, where there is room, its tag; one out of view goes to the edge;
-#   P7  a thing behind a wall or Brindle's wreck keeps faint brackets and no tag; a comic panel over a thing takes no mark;
+#       is open, the scooter, and nothing while the row is the baited charge; the nearest one in
+#       view wears the one disc that says "hit this"; out of view only his own head is at the edge;
+#   P7  a thing behind a wall or Brindle's wreck keeps a faint disc; a comic panel over a thing takes no mark;
 #   R1  the pause build read with all twelve panels held (a long list) sits on screen, left of
 #       the pause column and clear of it, from 1280x720 through 2560x1440, and so does the empty read;
 #       on a short screen the turning view shrinks (to VIEW_MIN at least) and the read stays on screen.
@@ -212,9 +213,8 @@ func _marks() -> Array:
 	return [targets.map(func(t): return t["at"]), targets[0]["tag"] if same and not targets.is_empty() else "", targets[0]["icon"] if same and not targets.is_empty() else ""]
 
 
-# One target looked at from 20 m wears brackets round it, big enough to see, and the target nearest
-# the middle of the view wears the tag, all of it inside the play view; with the camera turned away
-# the same target goes to the edge of the play view as any marker does.
+# One target looked at from 20 m wears the one disc, big enough to see and without a word, inside the
+# play view; with the camera turned away only his own head stands at the edge.
 func _marker_checks(at: Vector3) -> void:
 	var markers = _game.hud.edge_markers
 	var cam: Camera3D = _game.camera.cam
@@ -226,29 +226,14 @@ func _marker_checks(at: Vector3) -> void:
 	var want: Vector2 = cam.unproject_position(at)
 	var marks: Array = markers.markers(size).filter(func(m): return m.has("box"))
 	var on: Array = marks.filter(func(m): return m["box"].has_point(want))
-	_t.check("P6 a target in view wears brackets round it", on.size() == 1, "markers %s, wanted one round %s" % [markers.markers(size), want])
+	_t.check("P6 the target in view wears the one mark", on.size() == 1, "markers %s, wanted one round %s" % [markers.markers(size), want])
 	if on.size() == 1:
 		var box: Rect2 = on[0]["box"]
-		_t.check("P6 the brackets are big enough to see", minf(box.size.x, box.size.y) >= EdgeMarkers.MARK_MIN * 2.0, "box %s" % box)
-		_t.eq("P6 the target in the middle of the view wears the tag", on[0]["tag"], "MAGNET")
-		_t.check("P6 and brackets and tag sit between the top and bottom bands", EdgeMarkers.view_rect(size).encloses(EdgeMarkers.mark_rect(box, on[0]["tag"])),
-			"mark %s room %s" % [EdgeMarkers.mark_rect(box, on[0]["tag"]), EdgeMarkers.view_rect(size)])
-	# Every pair of brackets wears the tag where it has room (three blind readers could not tell
-	# whether brackets with no tag were a magnet too), and no tag covers another mark.
-	var taken: Array = marks.map(func(m): return EdgeMarkers.mark_rect(m["box"], m["tag"], m["under"]))
-	var covered := false
-	for i in taken.size():
-		for j in i:
-			covered = covered or taken[i].intersects(taken[j])
-	var bare := []
-	for m in marks:
-		var others: Array[Rect2] = []
-		for r in taken:
-			if not r.has_point(m["box"].get_center()):
-				others.append(r)
-		if m["tag"] != "MAGNET" and EdgeMarkers._free(EdgeMarkers.mark_rect(m["box"], "MAGNET"), EdgeMarkers.view_rect(size), others):
-			bare.append(m)
-	_t.check("P6 every pair of brackets with room wears the tag, and no mark covers another", not covered and bare.is_empty(), "marks %s" % [marks])
+		_t.check("P6 it is the disc that says hit this, big enough to see", on[0]["here"] and box.size.x >= BossSpot.RADIUS.x * 2.0, str(on[0]))
+		_t.eq("P6 and it says so without a word", on[0]["tag"], "")
+		_t.check("P6 it sits between the top and bottom bands", EdgeMarkers.view_rect(size).encloses(EdgeMarkers.mark_rect(box, "")),
+			"mark %s room %s" % [EdgeMarkers.mark_rect(box, ""), EdgeMarkers.view_rect(size)])
+	_t.eq("P6 a second thing to hit waits its turn", marks.size(), 1)
 	_t.eq("P6 the tags are counted as words on the screen", Array(markers.drawn_words()).size() if not markers._shown.is_empty() else -1,
 		markers._shown.filter(func(m): return m.get("tag", "") != "").size() if not markers._shown.is_empty() else -1)
 	var crowd: Array[Rect2] = [Rect2(100, 100, 80, 40)]
@@ -288,8 +273,8 @@ func _marker_checks(at: Vector3) -> void:
 			"markers %s" % [markers.markers(size)])
 	cam.look_at_from_position(at + Vector3(0.0, 0.0, 20.0), at + Vector3(0.0, 0.0, 40.0))
 	var away: Array = markers.markers(size)
-	_t.check("P6 out of view, every target goes to the edge of the play view", away.size() == markers.targets().size()
-			and away.all(func(m): return m.has("dir") and _on_rim(view, m["at"])), "markers %s" % [away])
+	_t.check("P6 out of view, his own head alone stands at the edge of the play view", away.size() == 1
+			and away[0].get("head", "") == "brindle" and _on_rim(view, away[0]["at"]), "markers %s" % [away])
 	cam.global_transform = was
 
 
@@ -318,7 +303,7 @@ func _sight_checks(at: Vector3) -> void:
 	await _frames(2)
 	_t.check("P7 a wall between the camera and the thing hides it", not markers.in_sight(cam, at))
 	var on: Array = markers.markers(size).filter(func(m): return m.has("box") and m["box"].has_point(want))
-	_t.check("P7 behind a wall the thing keeps faint brackets and no tag", on.size() == 1 and on[0]["tag"] == "" and on[0]["color"].a < 0.5,
+	_t.check("P7 behind a wall the mark is faint", on.size() == 1 and on[0]["tag"] == "" and on[0]["color"].a < 0.5,
 		"marks %s" % [on])
 	wall.free()
 	await _frames(2)

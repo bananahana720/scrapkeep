@@ -680,7 +680,7 @@
     "sketches/core-loop/tests/hotwire_shell_held_test.gd": 1,
     "sketches/core-loop/tests/hud_contrast_measure_test.gd": 15,
     "sketches/core-loop/tests/hud_icon_distinct_test.gd": 2,
-    "sketches/core-loop/tests/hud_phase_read_test.gd": 38,
+    "sketches/core-loop/tests/hud_phase_read_test.gd": 37,
     "sketches/core-loop/tests/hud_pickup_lines_test.gd": 2,
     "sketches/core-loop/tests/hud_quiet_test.gd": 1,
     "sketches/core-loop/tests/hud_radio_hold_test.gd": 2,

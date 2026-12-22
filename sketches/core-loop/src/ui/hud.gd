@@ -2194,6 +2194,9 @@ func _process(delta: float) -> void:
 	_hud_last_arena = flow_arena
 	if hud_mid:
 		chain_counter.step(mid_delta, game.player.chain.combo)
+		var machine: Node3D = boss_plate.body() if boss_plate != null else null
+		if machine != null:
+			boss_plate.watch(edge_markers.in_picture(machine, size, boss_plate.rogue()), mid_delta)
 	var run = game.run
 	if hud_slow:
 		var rows := buff_rows()

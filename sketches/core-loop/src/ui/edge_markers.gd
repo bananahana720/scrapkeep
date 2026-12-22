@@ -722,6 +722,14 @@ func _foe_mark(cam: Camera3D, screen: Rect2, inner: Rect2) -> Dictionary:
 	return {} if seen else {"at": at, "kind": "warden_engaged", "icon": "", "head": head_of(foe)}
 
 
+# Whether the machine can be seen now. A big one stands behind nothing for long.
+func in_picture(body: Node3D, size: Vector2, behind_rock: bool) -> bool:
+	var cam := _projection_camera()
+	var at := body.global_position + Vector3.UP * HEAD_LIFT_M
+	return not cam.is_position_behind(at) and Rect2(Vector2.ZERO, size).has_point(cam.unproject_position(at)) \
+		and (not behind_rock or in_sight(cam, at))
+
+
 # Two lamps would be two answers. What is only announced never takes the lamp from the goal.
 func _one_lead(away: Array[Dictionary], ball: Vector3) -> Dictionary:
 	var goals := away.filter(func(target): return target.kind != "event_announced")

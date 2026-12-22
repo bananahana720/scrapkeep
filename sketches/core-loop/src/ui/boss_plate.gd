@@ -12,9 +12,14 @@ const SIZE := Vector2(236.0, 66.0)
 const GLANCE_SECONDS := 0.6
 const FONT := UiTokens.LABEL
 const HEALTH_H := 14.0
+const SHARD_GAP := 4.0
+const SHARD_LEAN := 3.0
+const SHARD_DROP := 3.0
 const MARGIN := float(UiTokens.GAP_L)
 const CRACK_SECONDS := 0.9
 const NO_HAND := -1
+# How long the plate outstays a machine that left the picture.
+const SEEN_SECONDS := 3.0
 static var reduced_motion := false
 
 var _warden: Node3D
@@ -31,6 +36,8 @@ var _sig_glyph := ""
 var _sig_phase := -1
 var _sig_bank := -1.0
 var _sig_chunks := -1.0
+var _sig_wear := -1.0
+var _seen_left := 0.0
 
 
 func _init() -> void:
@@ -43,6 +50,7 @@ func bind(warden: Node3D, phases = null) -> void:
 	unbind()
 	_warden = warden
 	_glance_left = 0.0
+	_seen_left = 0.0
 	_phases = phases
 	_seen_phase = phase()
 	_turn_age = -1.0
@@ -77,6 +85,19 @@ func active() -> bool:
 		return false
 	var fights: bool = rogue() or (_warden.has_method("fight") and _warden.fight() == "posture")
 	return fights and not _warden.is_dead()
+
+
+# `here`: the machine is in the picture this frame.
+func watch(here: bool, delta: float) -> void:
+	var was := in_mind()
+	_seen_left = SEEN_SECONDS if here else maxf(0.0, _seen_left - delta)
+	if was != in_mind():
+		queue_redraw()
+
+
+# In the picture, or a moment ago.
+func in_mind() -> bool:
+	return _seen_left > 0.0
 
 
 func hand() -> int:
@@ -317,7 +338,8 @@ func _process(delta: float) -> void:
 	var ph := phase()
 	var bk := snappedf(bank_cap(), 0.01)
 	var ch := -1.0 if rogue() else health()
-	if anim_active or h != _sig_hand or b != _sig_bar or g != _sig_glyph or ph != _sig_phase or bk != _sig_bank or ch != _sig_chunks:
+	var wr := wear()
+	if anim_active or h != _sig_hand or b != _sig_bar or g != _sig_glyph or ph != _sig_phase or bk != _sig_bank or ch != _sig_chunks or wr != _sig_wear:
 		_was_active = true
 		_sig_hand = h
 		_sig_bar = b
@@ -325,6 +347,7 @@ func _process(delta: float) -> void:
 		_sig_phase = ph
 		_sig_bank = bk
 		_sig_chunks = ch
+		_sig_wear = wr
 		queue_redraw()
 
 
@@ -334,7 +357,7 @@ func _exit_tree() -> void:
 
 # The name, and one bar in as many parts as the boss has: what is left of it, and nothing else.
 func _draw() -> void:
-	if not active():
+	if not active() or not in_mind():
 		return
 	UiDraw.steel_plate(self, Rect2(Vector2.ZERO, size))
 	var mid := size.x * 0.5
@@ -342,30 +365,53 @@ func _draw() -> void:
 	UiDraw.text(self, mid - UiDraw.width(words, FONT) * 0.5, 19.0, words, FONT, Palette.LEDGER_CREAM)
 	var line := Rect2(MARGIN, 38.0, size.x - MARGIN * 2.0, HEALTH_H)
 	draw_rect(line.grow(2.0), UiDraw.OUTLINE)
-	draw_rect(Rect2(line.position, Vector2(line.size.x * health(), line.size.y)), Palette.LEDGER_CREAM)
 	if rogue():
+		draw_rect(Rect2(line.position, Vector2(line.size.x * health(), line.size.y)), Palette.LEDGER_CREAM)
 		return
 	var parts := _parts()
+	var part := line.size.x / parts
+	var whole := roundi(health() * parts) - (1 if wear() > 0.0 else 0)
+	draw_rect(Rect2(line.position, Vector2(part * whole, line.size.y)), Palette.LEDGER_CREAM)
+	if wear() > 0.0:
+		for shard in shards(Rect2(line.position + Vector2(part * whole, 0.0), Vector2(part, line.size.y)), wear()):
+			draw_colored_polygon(shard, Palette.LEDGER_CREAM)
 	for i in range(1, parts):
 		var x := line.position.x + line.size.x * i / parts
 		draw_line(Vector2(x, line.position.y), Vector2(x, line.end.y), UiDraw.OUTLINE, 3.0)
-	if _warden.chunk_cracked():
-		var at := Vector2(line.position.x + line.size.x * health() - line.size.x * 0.5 / parts, line.get_center().y)
-		draw_polyline(PackedVector2Array([at + Vector2(-3.0, -HEALTH_H * 0.5), at + Vector2(3.0, -2.0), at + Vector2(-3.0, 2.0), at + Vector2(3.0, HEALTH_H * 0.5)]), UiDraw.OUTLINE, 3.0, true)
 
 
-# How much of it is left.
+# A damaged piece as it lies: broken across, its shards knocked out of line, as long as ever.
+static func shards(piece: Rect2, worn: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var count := 2 + floori(clampf(worn, 0.0, 0.99) * 3.0)
+	for i in count:
+		var left := piece.position.x + piece.size.x * i / count + (SHARD_GAP * 0.5 if i > 0 else 0.0)
+		var right := piece.position.x + piece.size.x * (i + 1) / count - (SHARD_GAP * 0.5 if i < count - 1 else 0.0)
+		var lean_left := SHARD_LEAN if i > 0 else 0.0
+		var lean_right := SHARD_LEAN if i < count - 1 else 0.0
+		var top := piece.position.y + (SHARD_DROP if i % 2 == 1 else 0.0)
+		var bottom := piece.end.y - (0.0 if i % 2 == 1 else SHARD_DROP)
+		out.append(PackedVector2Array([Vector2(left + lean_left, top), Vector2(right + lean_right, top),
+			Vector2(right - lean_right, bottom), Vector2(left - lean_left, bottom)]))
+	return out
+
+
+# How much of it is left, in whole pieces: a damaged one counts until it is gone.
 func health() -> float:
 	if not active():
 		return 0.0
 	if rogue():
 		return bar_fraction()
-	var left := float(_warden.chunks_left())
-	# A phase that counts its own asks eats its part of the bar one ask at a time.
+	return clampf(float(_warden.chunks_left()) / _parts(), 0.0, 1.0)
+
+
+# How far the piece now being worked on is broken.
+func wear() -> float:
+	if not active() or rogue() or _warden.chunks_left() <= 0:
+		return 0.0
 	var asks := _asks()
-	if not asks.is_empty() and left > 0.0:
-		left += float(asks.left) / maxf(asks.of, 1.0) - 1.0
-	return clampf(left / _parts(), 0.0, 1.0)
+	var done := 1.0 - float(asks.left) / maxf(asks.of, 1.0) if not asks.is_empty() else 0.0
+	return maxf(done, 0.01 if _warden.chunk_cracked() else 0.0)
 
 
 func _parts() -> int:
