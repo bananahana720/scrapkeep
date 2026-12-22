@@ -4645,7 +4645,7 @@
    "loader": "src/boss/mind_below.gd",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
-    "note": "Closed dented enamel lunch tin (24x16x10 cm), bottom-center origin, wire catches, wooden handle grip."
+    "note": "Closed dented enamel lunch tin (24x16x10 cm), bottom-center origin, wire catches, wooden handle grip. After the builder, tools/one_material.py folds its four materials into one draw."
    }
   },
   {
@@ -4656,7 +4656,18 @@
    "loader": "extracted by Godot from lunch_tin_closed.glb",
    "provenance": {
     "recipe": "tools/blender/camp/story/lunch_tin.py",
-    "note": "The speckled enamel sheet, unpacked from the model on import."
+    "note": "The tin's one atlas (speckled enamel and three flat colours), unpacked from the model on import."
+   }
+  },
+  {
+   "id": "lunch_tin_closed_tin_finish.png",
+   "path": "res://assets/models/camp/story/lunch_tin_closed_tin_finish.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from lunch_tin_closed.glb",
+   "provenance": {
+    "recipe": "tools/one_material.py",
+    "note": "Roughness and metal for each part of the atlas, unpacked from the model on import."
    }
   },
   {
@@ -62084,6 +62095,7 @@
   "lockers_turntable_lod2",
   "lunch_tin_closed",
   "lunch_tin_closed_tin_enamel.png",
+  "lunch_tin_closed_tin_finish.png",
   "mag_trapper_clips",
   "mend_ward_post",
   "mesa_lip_kicker",
