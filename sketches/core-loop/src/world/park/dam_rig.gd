@@ -16,6 +16,7 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const QUIET := 0.8
+const BREAKTHROUGH := 0.3
 const STAGGER := 0.32
 
 const SPAN := "res://assets/models/park/flume_span.glb"
@@ -25,6 +26,7 @@ var _edge: ShaderMaterial
 
 var _elapsed := 0.0
 var _water: MeshInstance3D
+var _reflection: Decal
 var _surface: ShaderMaterial
 var _lake: MeshInstance3D
 var _spans: Node3D
@@ -103,6 +105,19 @@ func release_gates(ride, heading: Vector3) -> void:
 			var s: float = marks[i]
 			_races[i].global_position = ride.foot + Vector3(s, _path_y(path, s) + 0.5, 0.0)
 		return
+	# Project reflected foam onto the actual sloping yard. No stage-owned
+	# runtime lights can survive the Forward+ terrain handoff.
+	var pool := GradientTexture2D.new()
+	pool.fill = GradientTexture2D.FILL_RADIAL
+	pool.fill_from = Vector2(0.5, 0.5)
+	pool.fill_to = Vector2(0.5, 1.0)
+	pool.gradient = Gradient.new()
+	pool.gradient.colors = PackedColorArray([Color("63e6e2"), Color.BLACK])
+	_reflection = Decal.new()
+	_reflection.size = Vector3(18, 36, 26)
+	_reflection.texture_emission = pool
+	_reflection.emission_energy = 0.0
+	_water.add_child(_reflection)
 	var crown: Vector3 = ride.foot + Vector3(0.0, ride.rise, ride.run)
 	_lake.global_transform = Transform3D(Basis.IDENTITY, crown + Vector3(0.0, -1.5, 92.0))
 	var course := Basis(Vector3.UP, atan2(heading.x, heading.z))
@@ -186,6 +201,14 @@ func reset_gates() -> void:
 	pose(null, 0.0)
 
 
+func reflect_surge(at: Vector3, velocity: Vector3) -> void:
+	if not is_instance_valid(_reflection):
+		return
+	var ahead := Vector3(velocity.x, 0, velocity.z).normalized()
+	_reflection.global_position = at + ahead * 7.0 + Vector3.UP * 3.0
+	_reflection.emission_energy = FlashGuard.emit(1.4) * smoothstep(BREAKTHROUGH, 0.8, _elapsed) * (1.0 - smoothstep(1.8, 3.5, _elapsed))
+
+
 func _open_river(delta: float) -> void:
 	var previous := _elapsed
 	_elapsed += delta
@@ -221,13 +244,18 @@ func _open_river(delta: float) -> void:
 		var fraction := smoothstep(start, start + OPEN_SECONDS, _elapsed)
 		var turn := Basis(Vector3.RIGHT, OPEN_RAD * lerpf(_start, 1.0, fraction))
 		leaves[k].transform = rests[k] * Transform3D(turn, Vector3.ZERO)
+	# The first wash comes down the apron while the drum is still
+	# falling. The climb starts behind it as the leaves swing clear.
+	if _elapsed >= BREAKTHROUGH and is_instance_valid(_water):
+		_water.visible = true
+		_surface.set_shader_parameter("front", (_elapsed - BREAKTHROUGH) * 97.0)
+		if previous < BREAKTHROUGH and is_instance_valid(sound):
+			sound.play_at("ride_sheet", _reflection.global_position, 5.0, 0.84, "SFX", "sluice_gush_roar")
 	var surge := QUIET + STAGGER + OPEN_SECONDS
 	if _elapsed < surge:
 		return
 	openness = 1.0
 	if previous < surge:
-		if is_instance_valid(sound):
-			sound.play_at("ride_sheet", _water.global_position if is_instance_valid(_water) else leaves[0].global_position, 5.0, 1.0, "SFX", "sluice_gush_roar")
 		if is_instance_valid(_curtain):
 			_curtain.visible = true
 		for falls in _races:
@@ -237,10 +265,8 @@ func _open_river(delta: float) -> void:
 		if _elapsed >= surge + 0.7:
 			_restore_music()
 	if is_instance_valid(_water):
-		_water.visible = true
 		_lake.visible = true
 		_spans.visible = true
-		_surface.set_shader_parameter("front", (_elapsed - surge) * 97.0)
 	if _elapsed > surge + 4.0:
 		set_physics_process(false)
 
@@ -316,7 +342,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 	var height: float = ride.rise
 	var width: float = ride.width
 	var path := PackedVector2Array([
-		Vector2(-44.0, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
+		Vector2(ride.APRON, -3.1), Vector2(-34.0, -2.8), Vector2(-28.0, -1.1),
 		Vector2(-20.0, -0.65), Vector2(0.0, 0.1), Vector2(9.0, 2.4),
 		Vector2(17.5, 10.0), Vector2(23.0, 23.0), Vector2(bend, 40.0),
 		Vector2(bend, height - 30.0), Vector2(bend + 2.0, height - 18.0),
@@ -327,7 +353,7 @@ func _river_sheet(ride) -> MeshInstance3D:
 	for edge in [false, true]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var distance := -44.0
+		var distance: float = ride.APRON
 		for i in path.size():
 			if i > 0:
 				distance += path[i].distance_to(path[i - 1])

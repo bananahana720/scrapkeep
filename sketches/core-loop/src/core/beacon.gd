@@ -103,6 +103,10 @@ func setup() -> void:
 	_core.name = "FresnelCore"
 	_core.mesh = _bulb_mesh(lantern)
 	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A launched rider can pass right through the lantern. Keep its bright
+	# centre outside the chase boom, including the return trip.
+	_core.visibility_range_begin = 10.0
+	_core.visibility_range_begin_margin = 1.0
 	_core.material_override = _core_material
 	_core.position = _lens_centre if lantern else Vector3.UP * (MAST_HEIGHT + 1.5)
 	add_child(_core)

@@ -30,6 +30,11 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_sight_lines()
+	var bulb := game.beacon.get_node("FresnelCore") as MeshInstance3D
+	# The centre ride passes within a metre of this bulb at full charge.
+	var clear_to := bulb.visibility_range_begin - bulb.visibility_range_begin_margin
+	t.check("lit beacon clears the eight metre chase boom in both directions",
+		clear_to >= 8.0 and bulb.visibility_range_begin_margin > 0.0 and bulb.visibility_range_begin <= 12.0)
 	var w = game.flow.warden
 	var d = w.mount_driver
 	t.check("Dam row selects its own driver", d is Dam and w.chunks_left() == 3)
@@ -42,6 +47,32 @@ func _run() -> void:
 		await physics_frame
 	t.eq("dry impact leaves all three", w.chunks_left(), 3)
 	t.check("external boiler reaches the parked winch", d.count.jammed and d.count.duration == 7.0)
+	for tick in 4 * Engine.physics_ticks_per_second:
+		if d.sheet_live():
+			break
+		await physics_frame
+	t.check("door is open", d.sheet_live())
+	p.reset_to(game.ctx.terrain.drop_point(0, 578, 1.1), Vector3.BACK * 34.0)
+	var entered := false
+	var returned := false
+	for tick in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		entered = entered or p.shown_position().z > 580.0
+		if entered and p.shown_position().z < 578.0 and p.planar_velocity().z < -20.0:
+			returned = true
+			break
+	t.check("undertow returns a miss inside three seconds", returned, str([p.shown_position(), p.planar_velocity()]))
+	var quick := 0
+	var back := false
+	for tick in 7 * Engine.physics_ticks_per_second:
+		await physics_frame
+		if p.planar_velocity().length() >= 15.0:
+			quick += 1
+		if p.planar_velocity().z >= 20.0 and p.shown_position().z < 520.0:
+			back = true
+			t.check("bank carries speed", quick >= (tick + 1) * 0.8)
+			break
+	t.check("lower bank returns the ball uphill without input", back, str([p.shown_position(), p.planar_velocity()]))
 	game.run.damage(1000000.0, "warden")
 	await physics_frame
 	game.flow.retry_stage()
@@ -53,7 +84,6 @@ func _run() -> void:
 	# Recorded diagonal entry from the yard. The ball crosses the seam
 	# between the left and middle lanes before it reaches the eye.
 	p.reset_to(game.ctx.terrain.drop_point(-15.24, 549.19, 1.05), Vector3(6.31, 3.22, 20.89))
-	game.ctx.spawner.strike(w, "ram", 400.0)
 	for i in Engine.physics_ticks_per_second * 2:
 		await physics_frame
 		if w.chunks_left() == 2:
@@ -93,6 +123,8 @@ func _roll(w, d, i: int) -> void:
 	var top: float = d.crest(w).y
 	var hz := Engine.physics_ticks_per_second
 	var line := Vector3(base.x, 0, base.z - d.count.LAMP_RUN)
+	if i == 2:
+		line.x += -20.0 if "--left" in OS.get_cmdline_user_args() else 20.0
 	for tick in hz * 10:
 		if d.count.lit_steps() > 0:
 			break

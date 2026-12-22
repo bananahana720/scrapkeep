@@ -33,7 +33,7 @@ const CASES := {
 	"hold_line": {"state": "launch"},
 	"break_brindle": {"state": "boss"},
 	"break_yard_crew": {"state": "stage", "sealed": true, "yard_locked": true, "site_at_hand": true, "fight": "posture"},
-	"ride_sheet": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face"},
+	"ride_sheet": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "dam_face", "open": true},
 	"line_fight": {"state": "stage", "sealed": true, "fight": "posture", "engaged": true, "mount": "flume"},
 	"shoot_magnets": {"state": "boss", "phase": 1},
 	"slam_caps": {"state": "boss", "phase": 2},
@@ -42,7 +42,7 @@ const CASES := {
 }
 
 # The mounted reactor's road and Brindle's phase, each as one axis of the walk.
-const MOUNTS := [{}, {"mount": "dam_face"}, {"mount": "flume"}, {"mount": "plain"}]
+const MOUNTS := [{}, {"mount": "dam_face", "open": true}, {"mount": "flume"}, {"mount": "plain"}]
 const PHASES := [{}, {"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 1, "open": true}, {"phase": 3, "open": true}, {"phase": 4}, {"phase": 9}, {"open": true}]
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
 const PHASE_ROWS := ["shoot_magnets", "slam_caps", "bait_charge", "ram_scooter"]
@@ -95,7 +95,8 @@ func _mount_reading(t) -> void:
 	var warden := FakeWarden.new()
 	warden.terrain = FlatYard.new()
 	warden.mounting = "dam_face"
-	t.eq("the dam's mounting names the dam", driver.plate_reading(warden), {"mount": "dam_face"})
+	t.eq("the dam's mounting names the dam", driver.plate_reading(warden), {"mount": "dam_face", "open": false})
+	t.eq("no water instruction during countdown", Objectives.choose(CASES["ride_sheet"].merged({"open": false}, true)), "")
 	var foot := Vector3(10.0, 0.0, -66.0)
 	t.eq("before first count", driver.foot(warden), foot)
 	driver.count.lose_chunk()
@@ -310,7 +311,7 @@ func _mounts(t) -> void:
 	t.eq("the flume's stagger keeps the line fight's row", Objectives.choose(CASES["line_fight"].merged({"staggered": true}, true)), "line_fight")
 	t.eq("the flume's struggle still says to grow", Objectives.choose(CASES["line_fight"].merged({"struggling": true}, true)), "grow_return")
 	t.eq("and a stagger beats the struggle there too", Objectives.choose(CASES["line_fight"].merged({"struggling": true, "staggered": true}, true)), "line_fight")
-	t.eq("a site at hand still stands before an unengaged dam Warden", Objectives.choose(CASES["find_activity"].merged({"mount": "dam_face"}, true)), "find_activity")
+	t.eq("a site at hand still stands before an unengaged dam Warden", Objectives.choose(CASES["find_activity"].merged({"mount": "dam_face", "open": true}, true)), "find_activity")
 	t.eq("with no site at hand the Warden is the goal from the drop", Objectives.choose(CASES["find_activity"].merged({"site_at_hand": false}, true)), "find_warden")
 	t.eq("a site at hand never takes the row from a fight", Objectives.choose(CASES["break_guard"].merged({"site_at_hand": true}, true)), "break_guard")
 

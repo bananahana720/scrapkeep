@@ -54,6 +54,9 @@ func _cycle(hz: int) -> void:
 	t.check("20 seconds chooses closest gate %d" % hz, c.lane == -1 and c.helped and c.duration == 6.0)
 	c.lose_chunk()
 	t.check("boiler opens all three %d" % hz, c.phase == 3 and c.jammed and c.duration == 12.0)
+	for tick in hz * 21:
+		c.advance(dt, -30.0)
+	t.check("help keeps all three doors centred", c.jammed and c.lane == 0)
 	c = Count.new()
 	c.jam(7.0)
 	c.advance(dt, 0.0)
@@ -78,6 +81,8 @@ func _rise(hz: int, lane: int, speed: float) -> void:
 func _arrival(hz: int, lane: int, speed: float) -> void:
 	var c := Count.new()
 	var distance := speed * 4.0
+	c.approach(120.0, 22.0 * lane, Vector3.BACK * 14.0)
+	t.check("first stripe at 154 m", c.time > 0 and not c.live() and c.lane == lane)
 	var dt := 1.0 / hz
 	while distance > 0.0 and not c.live():
 		c.approach(distance, lane * Count.PITCH, Vector3.BACK * speed)

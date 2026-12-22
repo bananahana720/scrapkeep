@@ -45,6 +45,8 @@ var _trace := OS.has_environment("DAM_TRACE")
 var _claws: Array[Node3D] = []
 var _gates: Array[Node3D] = []
 var _stripes: Array[MeshInstance3D] = []
+var _ticks: Array[MeshInstance3D] = []
+var _beat := 0
 var _bulbs: Array[MeshInstance3D] = []
 var _chutes: Array[MeshInstance3D] = []
 var _spray := 0.0
@@ -93,6 +95,10 @@ func build(w) -> void:
 	global_position = Vector3(w.home.x, 0, w.home.z)
 	for node in [_core, _frame, _rack, _ground]:
 		add_child(node)
+	# Draw lit glass after transparent steam, still depth-tested against iron.
+	for glass in [_lamp, _lens]:
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glass.render_priority = 10
 	_ground.build(w, _lamp, _warm)
 	_frame.add_child(_hoist)
 	_frame.add_child(_bar)
@@ -100,6 +106,12 @@ func build(w) -> void:
 	for lane in [-1, 0, 1]:
 		var x: float = lane * Count.PITCH
 		var leaf := _mount(_frame, Gate, Vector3(x, 0, 19))
+		var stripe := BoxMesh.new()
+		stripe.size = Vector3(15.0, 2.0, 0.18)
+		for k in 3:
+			var tick := _part(leaf, stripe, Vector3(0, 4.0 + k * 6.0, -1.12), _lamp)
+			tick.rotation.z = 0.19
+			_ticks.append(tick)
 		_gates.append(leaf)
 		_stripes.append(leaf.find_child("GateStripe", true, false))
 		for side in [-1, 1]:
@@ -125,6 +137,13 @@ func build(w) -> void:
 	_broken = _mount(_rack, Broken)
 	for i in 3:
 		_slats.append(_broken.find_child("Third_%d" % (i + 1), true, false))
+	for chip: MeshInstance3D in _broken.find_children("*", "MeshInstance3D", true, false):
+		for surface in chip.mesh.get_surface_count():
+			var face := chip.get_active_material(surface) as BaseMaterial3D
+			if face != null:
+				var skin := face.duplicate() as BaseMaterial3D
+				skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+				chip.set_surface_override_material(surface, skin)
 	for width in [Count.SPAN * 2, 84.0]:
 		_chutes.append(_flume(width))
 	pose(w, w.mount_driver)
@@ -199,11 +218,25 @@ func pose(w, driver) -> void:
 		var runner: Vector3 = w.fleet.ctx.player.shown_position()
 		_frame.position.y = 34.0 * smoothstep(-26.0, -2.0, runner.z - w.home.z)
 	var counting := c.time > 0.0 and not open
+	var beat := 4 - c.lamps() if counting else 0
+	# Turn before the carriage finishes travelling, then face the approach.
+	var lead := clampf((base.x - point.x) / Count.PITCH, -1.0, 1.0)
+	_core.rotation.y = -0.72 * lead
+	_core.rotation.x = -0.25 * smoothstep(0.0, 2.8, c.time) if counting else 0.0
+	if beat > 0 and beat != _beat:
+		var source := global_position + Vector3(base.x, 11, 20)
+		# Keep the bearing of the door, even past the mixer's 140 m cutoff.
+		if camera != null:
+			source = camera.global_position + (source - camera.global_position).limit_length(18.0)
+		_play("quick_sync_horn" if beat == 1 else "sluice_gush_roar", source, 0.68 + 0.12 * beat)
+	_beat = beat
 	for eye in _eyes:
 		eye.material_override = _lens if open else (_lamp if counting else _warm)
 	for i in 3:
 		var active: bool = c.jammed or i == c.lane + 1
 		_stripes[i].material_override = _lamp if active and counting else null
+		for k in 3:
+			_ticks[3 * i + k].visible = active and k < beat
 		_gates[i].position.y = -22.0 * smoothstep(3.0, 3.38, c.time) if open and active else 0.0
 		_bulbs[i].material_override = (_lamp if counting else _warm) if i < c.lamps() else _iron
 	for i in 2:
@@ -234,6 +267,7 @@ func pose(w, driver) -> void:
 		for i in 3:
 			var side := i - 1
 			_slats[i].position = Vector3(side * (5.0 + 10.0 * u), 3.0 * sin(PI * u) - 4.0 * u, 12.0 * u)
+			_slats[i].visible = Fx.debris_clear(camera, _slats[i].global_position, 3.0)
 			_slats[i].rotation = Vector3(_split_angle + 2.4 * u, 0.9 * side * u, 1.2 * side * u)
 	elif _rack.visible:
 		_rack.global_position = driver.log_position(w)
