@@ -172,6 +172,8 @@ var bot_driven := false:
 var table := ""
 var ground_behind_menu := false
 var _park_covered := false
+var _first_start := false
+var _chase_mask := 0
 var dev := false:
 	set(value):
 		dev = value
@@ -262,7 +264,7 @@ var _gameplay_bg_inflight := ""
 var _gameplay_bg_total := 0
 var _gameplay_bg_done := 0
 var _gameplay_setup_step := -1
-var _building_presentation := false
+var _building_module := false
 var _reduced_motion_cached := false
 var _quality_level_cached := 0
 var _quality_level_pending := false
@@ -361,6 +363,11 @@ func _ready() -> void:
 	# With the card up, Boot drives the same setup over several frames.
 	if has_meta(&"intro_hold"):
 		cover_park(true)
+		if not AppShell.headless() and use_staged_boot() and RenderingServer.get_rendering_device() != null:
+			var adapter := RenderingServer.get_video_adapter_name().validate_filename().replace(" ", "_").to_lower()
+			var path := "user://vulkan/pipelines.%s.%s.cache" % [RenderingServer.get_current_rendering_method(), adapter]
+			_first_start = not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
+			_boot("first_start=%s" % _first_start)
 		var timeline := AppShell.flag_value("--film-timeline=", "", true)
 		if timeline != "" and OS.has_feature("editor"):
 			var film = load("res://src/dev/film_timeline.gd").new()
@@ -377,6 +384,8 @@ func _ready() -> void:
 
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
+	if covered and _chase_mask:
+		return
 	if covered == _park_covered:
 		return
 	var view := get_viewport()
@@ -589,7 +598,7 @@ func _step_gameplay_bg_load() -> void:
 
 
 func _run_gameplay_setup_step() -> void:
-	if _building_presentation:
+	if _building_module:
 		return
 	var step := _gameplay_setup_step
 	_gameplay_setup_step += 1
@@ -597,15 +606,17 @@ func _run_gameplay_setup_step() -> void:
 		0:
 			_setup_gameplay_run()
 		1:
-			_setup_gameplay_world()
+			_building_module = true
+			await _setup_gameplay_world()
+			_building_module = false
 		2:
 			_setup_gameplay_combat()
 		3:
 			_setup_gameplay_build()
 		4:
-			_building_presentation = true
+			_building_module = true
 			await _setup_gameplay_presentation()
-			_building_presentation = false
+			_building_module = false
 		5:
 			_setup_gameplay_controls()
 			_finish_gameplay_ready()
@@ -627,6 +638,10 @@ func _setup_gameplay_run() -> void:
 	add_child(camera)
 	camera.setup(player, tuning)
 	camera.apply_look_settings(settings_store())
+	if _first_start:
+		_chase_mask = camera.cam.cull_mask
+		camera.cam.cull_mask = 0
+		cover_park(false)
 	beacon = _take_script(BEACON_PATH).new()
 	beacon.name = "Beacon"
 	add_child(beacon)
@@ -671,14 +686,20 @@ func _setup_gameplay_run() -> void:
 
 
 func _setup_gameplay_world() -> void:
-	world = _module(_take_script(WORLD_PATH))
+	world = _take_script(WORLD_PATH).new()
+	add_child(world)
+	await world.setup(ctx, _first_start)
 	var start_worlds: Array = ctx.stages.worlds()
 	var initial_world: int = int(start_worlds[0]) if not start_worlds.is_empty() else 1
+	if _first_start:
+		await get_tree().process_frame
 	_ensure_world_scenery(initial_world)
 	ctx.events.stage_entered.connect(_dispatch_scenery_stage_entered)
 	ctx.events.world_entered.connect(_ensure_world_scenery)
 	ctx.events.warden_engaged.connect(_ensure_next_world_scenery)
 	ctx.events.flow_changed.connect(_on_flow_changed_world_hooks)
+	if _first_start:
+		await get_tree().process_frame
 	_take_script(WORLD_LOOK_PATH).call("hook", ctx)
 	_take_script(WORLD_FX_PATH).call("hook", ctx)
 	ctx.events.run_started.connect(_ensure_bake_warm.unbind(1))
@@ -750,6 +771,7 @@ func _setup_gameplay_controls() -> void:
 	add_child(launch_take)
 	if not test_mode and not AppShell.headless():
 		launch_take.prepare_swipe()
+		launch_take.first_start = _first_start
 	launch_take.finished.connect(_on_take_finished)
 	launch_take.settling_changed.connect(sync_holds)
 	notes = _take_script(FIELD_NOTES_PATH).new()
@@ -1230,6 +1252,8 @@ func _ensure_next_world_scenery(stage: int) -> void:
 
 
 func _on_flow_changed_world_hooks(state: String) -> void:
+	if _chase_mask and state not in ["title", "class_select"] and launch_take != null and not launch_take.busy():
+		_restore_chase()
 	if state == "gates" and ctx != null and ctx.run != null:
 		_ensure_next_world_scenery(ctx.run.stage)
 
@@ -1883,6 +1907,8 @@ func _on_flow_changed(_state: String) -> void:
 
 
 func walk_input(live: bool) -> void:
+	if live:
+		_restore_chase()
 	if keyboard != null:
 		keyboard.enabled = live
 		keyboard.walk = live
@@ -1980,35 +2006,64 @@ func _first_ground_ready() -> bool:
 	return ground == null or not ground.can_process() or ctx.terrain.is_ready(1)
 
 
+func _restore_chase() -> void:
+	if _chase_mask:
+		camera.cam.cull_mask = _chase_mask
+		_chase_mask = 0
+		_first_start = false
+
+
+func first_start() -> bool:
+	return _first_start
+
+
 func _dam_drawn() -> bool:
 	if not flow.in_play():
 		return true
 	if launch_take.settling:
 		# The ground can be ready well before the scenery. Run the normal
 		# build slices without animating machinery or ticking physics.
-		for builder in [presentation.work_machines, world.neutral_works, ctx.destructibles, presentation.park_props]:
+		var warm := get_node_or_null("BakeWarm")
+		var batches: Vector2i = warm.first_batches() if warm != null else Vector2i.ZERO
+		var builders := [presentation.work_machines, world.neutral_works, ctx.destructibles, presentation.park_props]
+		var root: Node3D = ctx.terrain.geometry_root(run.stage)
+		var dressing := [ctx.terrain.park_rows(run.stage), root.get_node_or_null("GroundScatter")]
+		var total := batches.y + builders.size() + dressing.size() + 3
+		var built := batches.x
+		for builder in builders:
+			if _first_start:
+				launch_take.show_preparation(built, total)
+			built += 1
 			if is_instance_valid(builder) and not builder.is_built():
 				if not builder.can_process():
 					builder.prepare_frame()
 				return false
-		var root: Node3D = ctx.terrain.geometry_root(run.stage)
-		for rows in [ctx.terrain.park_rows(run.stage), root.get_node_or_null("GroundScatter")]:
+		for rows in dressing:
+			if _first_start:
+				launch_take.show_preparation(built, total)
+			built += 1
 			if rows != null and not rows.is_ready() and rows.is_visible_in_tree():
 				if not rows.can_process():
 					rows.prepare_frame()
 				return false
+		if _first_start:
+			launch_take.show_preparation(built, total)
 		var scenery: Script = _hooked_scenery.get(Worlds.scenery_of(ctx.stages.world_of(run.stage)))
 		if scenery != null and scenery.has_method("prepare_park_frame") and not scenery.call("prepare_park_frame", root):
 			return false
 		var natural: Node = world.event_families.get("natural")
 		if natural != null and not natural.prepare_water_views():
 			return false
-		var warm := get_node_or_null("BakeWarm")
+		if _first_start:
+			launch_take.show_preparation(built + 2, total)
 		if warm != null and not warm.is_warmed():
 			return false
 		var effects := get_node_or_null("WorldFx")
 		if effects != null:
 			effects.prepare_view()
+		if _chase_mask:
+			_restore_chase()
+			return false
 	return ctx.terrain.is_ready(run.stage)
 
 
@@ -2025,6 +2080,7 @@ func _begin_opening() -> void:
 
 
 func _on_take_finished() -> void:
+	_restore_chase()
 	if flow.in_stage():
 		flow.show_start_card()
 

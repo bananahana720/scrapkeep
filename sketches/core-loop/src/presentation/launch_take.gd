@@ -33,6 +33,7 @@ var _draw_started := 0
 var _draw_total := 0
 var _quiet := 0
 var _cold := false
+var first_start := false
 
 var live := false
 var force_live := false
@@ -51,6 +52,7 @@ var _panel: ColorRect
 var _word: Label
 var _glyph: TextureRect
 var _material: ShaderMaterial
+var _preparation: Preparation
 
 
 func _ready() -> void:
@@ -144,7 +146,8 @@ func _begin(on_cover: Callable, wind: Callable, ready_check: Callable, cover_gat
 	_cover_gate = cover_gate
 	_wind_s = wind_s
 	_last_menu_frame = 0 if wordless else Time.get_ticks_usec()
-	_cold = false
+	_cold = first_start
+	first_start = false
 	_quiet = 0
 	if not wordless and not force_live and ready_check.is_valid():
 		_draw_total = _compiled()
@@ -191,7 +194,25 @@ func observe_draw(count: int, elapsed_us: int) -> void:
 		settling_changed.emit()
 
 
+func show_preparation(done: int, total: int) -> void:
+	if not settling or _t < 0.4:
+		return
+	if _preparation == null:
+		_preparation = Preparation.new()
+		_preparation.name = "FirstStartProgress"
+		_preparation.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_layer.add_child(_preparation)
+		_preparation.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_preparation.done = maxi(_preparation.done, done)
+	_preparation.total = total
+	_preparation.angle = 0.0 if reduced_motion else _t * TAU
+	_preparation.queue_redraw()
+
+
 func _stop_monitoring() -> void:
+	if _preparation != null:
+		_preparation.queue_free()
+		_preparation = null
 	if RenderingServer.frame_pre_draw.is_connected(_before_draw):
 		RenderingServer.frame_pre_draw.disconnect(_before_draw)
 		RenderingServer.frame_post_draw.disconnect(_after_draw)
@@ -316,3 +337,24 @@ func covering() -> bool:
 
 func progress() -> float:
 	return float(_material.get_shader_parameter("progress"))
+
+
+class Preparation extends Control:
+	var done := 0
+	var total := 1
+	var angle := 0.0
+
+	func _draw() -> void:
+		var face := UiFonts.bold()
+		var message := "First start on this computer. Getting the yard ready."
+		var count := "%d / %d" % [done, total]
+		var width := face.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 172.0
+		var origin := Vector2((size.x - width) * 0.5, size.y - 70.0)
+		draw_rect(Rect2(origin, Vector2(width, 48)), Palette.CHARCOAL)
+		var hub := origin + Vector2(26, 22)
+		draw_arc(hub, 13, 0, TAU, 28, Palette.SAND, 2, true)
+		for spoke in 3:
+			draw_line(hub, hub + Vector2.from_angle(angle + TAU * spoke / 3.0) * 12, Palette.AMBER, 3, true)
+		draw_string(face, origin + Vector2(52, 29), message, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Palette.SAND)
+		draw_string(face, origin + Vector2(width - 112, 29), count, HORIZONTAL_ALIGNMENT_RIGHT, 96, 19, Palette.AMBER)
+		draw_rect(Rect2(origin + Vector2(0, 44), Vector2(width * done / total, 4)), Palette.AMBER)
