@@ -63,7 +63,7 @@ const PRESSURE := [
 	{"pack_scale": 1.40, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
-const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042,
+const COPPER_GALLERY := {"model": "pit", "speed": 23.0, "cars": 14, "dust": .0042, "lift_m": 58.0,
 	"lode": Color("4ccfff"), "vent": Color("6dcfff"), "cage": Color("61ceff"), "dry_rock": 0.0}
 # Cold blue belongs to the water here, so the dry rock and its lamps stay warm.
 const BASALT_GALLERY := {"model": "sinkhole", "speed": 26.0, "cars": 18, "dust": .0056,
@@ -108,7 +108,7 @@ const PARK_PLACEMENTS := {
 		{"id": "flume_bet_crate", "device": "bet_crate", "at": Vector2(-288.0, -496.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_pit": [
-		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-280.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-120.0, -230.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_sinkhole": [
 		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-150.0, -460.0), "face": Vector2(0.0, -1.0)},
@@ -124,7 +124,7 @@ const PARK_PLACEMENTS := {
 const PARK_RELIC_SPOTS := {
 	"park_dam": Vector2(168.0, -496.0),
 	"park_flume": Vector2(88.0, -496.0),
-	"park_pit": Vector2(88.0, -496.0),
+	"park_pit": Vector2(200.0, -160.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
 	"park_islands": Vector2(-320.0, 112.0),
 	"park_crown": Vector2(112.0, -496.0),
@@ -133,7 +133,7 @@ const PARK_RELIC_SPOTS := {
 const WORLD_FINDS := {
 	"pit_drill_seep": {
 		"world": 2, "map": "park_pit", "kind": "crack",
-		"spots": [{"site": "slickrock_4", "at": [-176, -720], "face": [-1, 0]}, {"site": "south_wash", "at": [-304, 720], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-210, -70], "face": [1, 0]}],
 		"name": "Cut Bench Seep",
 		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
 		"codex": {"id": "dig_pit_seep", "category": "world", "name": "Bench Seep",
@@ -143,7 +143,7 @@ const WORLD_FINDS := {
 	},
 	"pit_hoist_radio": {
 		"world": 2, "map": "park_pit", "kind": "radio",
-		"spots": [{"site": "leach_pads", "at": [-16, -680], "face": [-1, 0]}, {"site": "spoil_heap_14", "at": [224, -304], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_3", "at": [220, -90], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [230, -155], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
 		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",

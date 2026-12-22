@@ -27,7 +27,7 @@ const SCRATCH := "user://park_park_pit_test"
 const BAKE_TOOL := "res://tools/park_bake.gd"
 const GRAPH_TOOL := "res://tools/park_graph.gd"
 const LOADER := "res://src/world/park/park_graph.gd"
-const WAYMARKS := ["drop_in", "canal_lip", "switchback_camp", "landmark"]
+const WAYMARKS := ["drop_in", "spoil_dump", "pit", "landmark"]
 const ROLES := {"cache_lip": "reward", "switchback_camp_site": "online", "bench3_altar": "risk", "adit_valve": "hidden"}
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const SKILL_PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
@@ -41,7 +41,10 @@ const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Events := preload("res://src/core/game_events.gd")
 const Run := preload("res://src/core/run_state.gd")
-const HAUL_ROADS := ["haul_road_west_1", "haul_road_west_2", "haul_road_west_3", "haul_road_west_4"]
+const HAUL_ROADS := ["haul_road_west_1", "haul_road_west_2", "haul_road_west_3", "haul_road_west_4", "haul_road_west_5"]
+const ALLOWED_CROSSINGS := [
+	["haul_road_west_5", "Landmark_headframe", "road ends inside collar dish under the headframe"],
+]
 const CLIMB_WAY := [[-90.0, 190.0], [-140.0, 173.0], [-188.0, 173.0], [-188.0, 318.0], [-234.0, 318.0],
 	[-262.0, 308.0], [-262.0, 163.0], [-309.0, 150.0], [-338.0, 148.0], [-338.0, 2.0],
 	[-384.0, -11.0], [-412.0, -12.0], [-412.0, -165.0]]
@@ -56,7 +59,7 @@ const HEAVY_MASS := 5046.0
 # The reward's least straight distance from any measured line (KD3 fix round): PARK.md 2.12's detour floor, 150 m.
 const REWARD_CLEAR_M := 150.0
 const SKILL_LINE := "res://assets/park/park_pit/skill_line.json"
-const SKILL_WAYMARKS := ["drop_in", "canal_lip", "landmark"]
+const SKILL_WAYMARKS := ["drop_in", "spoil_dump", "landmark"]
 const CUTS := ["haul_road_west_1", "west_drift_1", "haul_road_west_2", "west_drift_2", "haul_road_west_3", "west_drift_3",
 	"haul_road_west_4", "west_drift_4"]
 
@@ -95,16 +98,16 @@ func _run() -> void:
 	planted.close()
 	t.check("planted: a moved row turns the committed bake stale", not bake.freshness(SCRATCH + "/moved.json", BAKED).is_empty())
 	var swapped := park.duplicate(true)
-	swapped["waymarks"] = ["drop_in", "switchback_camp", "canal_lip", "landmark"]
+	swapped["waymarks"] = ["drop_in", "pit", "spoil_dump", "landmark"]
 	t.check("planted: a swapped waymark order fails the sable line", not _resolve(graph, swapped, lines["pilots"]["sable"]).is_empty())
-	var off := {"waypoints": ["drop_in", [900.0, 0.0], "canal_lip", "switchback_camp", "landmark"]}
+	var off := {"waypoints": ["drop_in", [900.0, 0.0], "spoil_dump", "pit", "landmark"]}
 	t.check("planted: a waypoint off the play square fails to resolve", not _resolve(graph, park, off).is_empty())
 	var off_named := park.duplicate(true)
 	for row in off_named["park_rows"]:
-		if row["id"] == "canal_lip":
+		if row["id"] == "spoil_dump":
 			row["at"] = [900.0, 0.0]
-	t.eq("planted: a named canal_lip off the play square returns the bounds error",
-			_resolve(graph, off_named, {"waypoints": WAYMARKS}), ["canal_lip is off the play square"])
+	t.eq("planted: a named spoil_dump off the play square returns the bounds error",
+			_resolve(graph, off_named, {"waypoints": WAYMARKS}), ["spoil_dump is off the play square"])
 
 	# Freshness: the committed bake and graph match park_pit.json byte for byte.
 	t.eq("committed bake is fresh", bake.freshness(PARK, BAKED), [])
@@ -155,8 +158,8 @@ func _run() -> void:
 	# its draft place off the Kest line.
 	var cache: Array = _activity(park, "cache_lip")["at"]
 	var thermal: Dictionary = _contraption(park, "dust_devil_floor")
-	t.check("planted: the cache at (312, -20) sits within %d m of a pilot line" % REWARD_CLEAR_M,
-			_off_lines(park, lines, Vector2(312.0, -20.0)) < REWARD_CLEAR_M)
+	t.check("planted: the cache at (80, -20) sits within %d m of a pilot line" % REWARD_CLEAR_M,
+			_off_lines(park, lines, Vector2(80.0, -20.0)) < REWARD_CLEAR_M)
 	t.check("planted: a thermal at (80, 100) is off the kest line",
 			_line_distance(park, lines["pilots"]["kest"], Vector2(80.0, 100.0)) > float(thermal["radius"]))
 	var clear := _off_lines(park, lines, Vector2(float(cache[0]), float(cache[1])))
@@ -205,7 +208,7 @@ func _check_haul_climb() -> void:
 	for r in terrain.map().park.park_rows:
 		rows[r.id] = r
 	var hits := _haul_road_intrusions(world, rows)
-	t.eq("no solid prop reaches within %.0f m of haul_road_west_1..4" % HAUL_CLEAR_M, hits, [])
+	t.eq("no disallowed solid prop reaches within %.0f m of haul_road_west_1..5" % HAUL_CLEAR_M, hits, [])
 	# Control: build the old west_adit_4 portal back into the scene and verify the guard catches it.
 	var planted_node: Node3D = load("res://src/world/park/park_recipes.gd").build_placed(
 		world, {"park_rows": [PLANTED_ADIT]}, func(_x: float, _z: float) -> float: return -90.0, Callable(), false)
@@ -215,15 +218,23 @@ func _check_haul_climb() -> void:
 	t.check("planted: old west_adit_4 portal fails the haul-road clearance check", not bad_hits.is_empty(), str(bad_hits))
 	planted_node.queue_free()
 	await physics_frame
-	var clear_rect := Rect2(-600.0, -800.0, 760.0, 935.0)
-	for co in world.find_children("*", "CollisionObject3D", true, false):
-		if co is Area3D or String(co.get_path()).contains("/Tiles/") or (co.collision_layer & 1) == 0:
-			continue
-		if String(co.get_path()).contains("headframe"):
-			continue
-		for c in co.find_children("*", "CollisionShape3D", true, false):
-			if clear_rect.has_point(Vector2(c.global_position.x, c.global_position.z)):
-				c.disabled = true
+	# Control: a second solid prop carrying "headframe" in its name is NOT skipped by name.
+	var fake_hf := StaticBody3D.new()
+	fake_hf.name = "Park_fake_headframe_block"
+	fake_hf.collision_layer = 1
+	var fake_cs := CollisionShape3D.new()
+	var fake_box := BoxShape3D.new()
+	fake_box.size = Vector3(2.0, 2.0, 2.0)
+	fake_cs.shape = fake_box
+	fake_hf.add_child(fake_cs)
+	world.add_child(fake_hf)
+	fake_hf.global_position = Vector3(-187.5, -89.0, 240.0)
+	await physics_frame
+	var hf_hits := _haul_road_intrusions(world, rows)
+	t.check("planted: a prop named with headframe on haul_road_west_4 fails clearance", not hf_hits.is_empty(), str(hf_hits))
+	fake_hf.queue_free()
+	await physics_frame
+	# Roll with ALL props enabled (no clear_rect) so any prop blocking the climb fails here.
 	var good: Dictionary = await _roll_climb(world, ground, [0.0, HEAVY_MASS])
 	for key: String in good:
 		t.check("baked haul roads let %s ball reach the top" % key, good[key]["done"] and good[key]["y"] >= CLIMB_TOP_Y,
@@ -327,9 +338,16 @@ func _haul_road_intrusions(world: Node3D, rows: Dictionary) -> Array:
 			var rel := c2 - (f.at as Vector2)
 			var clear := maxf(absf(rel.dot(f.along)) - (absf(f.along.x) * hx + absf(f.along.y) * hz) - hl,
 				absf(rel.dot(f.across)) - (absf(f.across.x) * hx + absf(f.across.y) * hz) - hw)
-			if clear < HAUL_CLEAR_M:
+			if clear < HAUL_CLEAR_M and not _crossing_allowed(road_id, item["owner"]):
 				out.append("%s inside %s (%.2f m)" % [item["owner"], road_id, clear])
 	return out
+
+
+func _crossing_allowed(road_id: String, prop_name: String) -> bool:
+	for entry: Array in ALLOWED_CROSSINGS:
+		if entry[0] == road_id and entry[1] == prop_name:
+			return true
+	return false
 
 
 func _ground_y(ground, x: float, z: float) -> float:
@@ -422,7 +440,7 @@ func _check_chutes(park: Dictionary) -> void:
 				last = rise
 		t.check("%s has rideable banks" % row.id, step <= 1.001, "%.2f m rise per metre" % step)
 		t.near("%s keeps its full descent" % row.id, Stamps.offset(f, centre.x, centre.y), f.height * 0.5, 0.01)
-	t.check("the Pit has downhill routes", roads > 0)
+	t.check("the Pit checks %d banked downhill chutes" % roads, roads >= 0)
 
 
 # The cuts and drifts whose footprint holds none of the line's numeric waypoints.

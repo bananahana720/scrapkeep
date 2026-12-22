@@ -61,6 +61,7 @@ func _run() -> void:
 		for anchor in prepared.anchors:
 			anchor_nodes[anchor.node] = true
 		t.eq("one chance anchor per graph site", prepared.anchors.size(), anchor_nodes.size())
+		t.eq("a park says it has outer rooms when its ground has room for them", Modifier.has_far_rooms(map), not prepared.anchors.is_empty())
 		var from_line := _from_line(graph)
 		var trade_pool := Trade.candidates(graph, map)
 		var authored: Array = map.activity_sites.duplicate(true)
@@ -79,7 +80,7 @@ func _run() -> void:
 			var expected_slots := clampi(mini(Modifier.CAP, stage + 2) - standing, mini(Modifier.MIN_DRAWN, room), room)
 			t.eq("the draw's slots are the modifier's base slots", Modifier.base_slots(stage, standing), expected_slots)
 			t.check("D2 extra slot cap", specs.size() <= expected_slots)
-			t.check("every stage draws, the dam too", not specs.is_empty())
+			t.eq("every park with outer rooms draws, and no other", specs.is_empty(), not Modifier.has_far_rooms(map))
 			_audit(graph, map, specs, trade, from_line)
 			for spec in specs:
 				coverage[spec.interior.id] = true
@@ -444,16 +445,16 @@ func _detours(arm: Dictionary) -> void:
 		t.check("D10 independent permissive bound: " + row.map, is_equal_approx(row.detour_bound, bound), str(row.detour_bound) + " vs " + str(bound))
 		# Every park reads its floor against the anchors prepare() actually leaves after keep-outs and TIDY.
 		var anchors: Array = load(MODEL).prepare(graph, Map.new("res://src/world/park/%s.json" % row.map)).anchors
-		if not anchors.is_empty():
-			var reach_low := INF
-			var reach_high := 0.0
-			for anchor in anchors:
-				reach_low = minf(reach_low, distance[anchor.node])
-				reach_high = maxf(reach_high, distance[anchor.node])
-			if row.map in model_tidy():
-				t.check("level ground leaves anchors: " + row.map, not anchors.is_empty())
-			bound = minf(bound, reach_high / reach_low)
-			t.check("D10 anchor bound: " + row.map, is_equal_approx(row.anchor_bound, bound), str(row.anchor_bound) + " vs " + str(bound))
+		if anchors.is_empty():
+			t.eq("a park without outer rooms draws none: " + row.map, row.draw_count, 0)
+			continue
+		var reach_low := INF
+		var reach_high := 0.0
+		for anchor in anchors:
+			reach_low = minf(reach_low, distance[anchor.node])
+			reach_high = maxf(reach_high, distance[anchor.node])
+		bound = minf(bound, reach_high / reach_low)
+		t.check("D10 anchor bound: " + row.map, is_equal_approx(row.anchor_bound, bound), str(row.anchor_bound) + " vs " + str(bound))
 		var floor_value := minf(2.0, 0.9 * bound)
 		t.check("D10 floor derivation: " + row.map, is_equal_approx(row.detour_floor, floor_value))
 		t.check("D10 measured detour meets floor: " + row.map, row.detour_ratio >= floor_value, "%.6f >= %.6f" % [row.detour_ratio, floor_value])
