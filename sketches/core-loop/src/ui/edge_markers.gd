@@ -51,6 +51,9 @@ const TAG_CLEAR := 2.0
 const LAMP := preload("res://assets/ui/signs/goal_lamp.svg")
 const GLOW := preload("res://assets/ui/signs/glow.svg")
 const LAMP_SIZE := Vector2(56.0, 64.0)
+# Far off it is the only thing that says where, so there it is a third larger.
+const LAMP_FAR := 1.35
+const LAMP_GROWS := Vector2(40.0, 120.0)
 const CABLE_S := 0.3
 const CABLE := 64.0
 # The lamp at the edge keeps its goal this long, and leaves it only for one clearly nearer. A place
@@ -566,7 +569,9 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var strength := clampf((far - LAMP_NEAR) / LAMP_FADE, 0.0, 1.0) * _hung
 		if strength > 0.0:
 			# In whole pixels: a lamp that hangs still is not drawn again.
-			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * 0.5).round(), "strength": snappedf(strength, 0.02)})
+			var scaled := lamp_scale(far)
+			out.append({"lamp": Vector2(clampf(lit.lamp.x, view.position.x, view.end.x), view.position.y + LAMP_SIZE.y * scaled * 0.5).round(),
+				"strength": snappedf(strength, 0.02), "scale": scaled})
 		away.clear()
 	elif not away.is_empty():
 		away = [_one_lead(away, ball_at)]
@@ -593,7 +598,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		tip += _edge_tangent(view, tip) * offset
 		taken.append(edge_footprint(tip, dir, span))
 		out.append({"at": tip, "dir": dir, "size": span,
-			"color": marker_color(target), "icon": target["icon"]})
+			"color": marker_color(target), "icon": target["icon"], "scale": lamp_scale(ball.distance_to(at))})
 		if target.has("job_step"):
 			out.back()["job_step"] = target.job_step
 	_slide = slid_now
@@ -911,11 +916,11 @@ func _draw() -> void:
 			_draw_lamp(marker.lamp, 1.0, 1.0)
 			continue
 		if marker.has("lamp"):
-			var hook: Vector2 = marker.lamp - Vector2(0.0, LAMP_SIZE.y * 0.45)
+			var hook: Vector2 = marker.lamp - Vector2(0.0, LAMP_SIZE.y * marker.scale * 0.45)
 			# Its cable comes out of the sky and ends short of the plates above.
 			var sky := Color(UiDraw.OUTLINE, 0.0)
 			draw_polyline_colors(PackedVector2Array([hook - Vector2(0.0, CABLE), hook]), PackedColorArray([sky, Color(sky, 0.9 * marker.strength)]), 4.0, true)
-			_draw_lamp(marker.lamp, 1.0, marker.strength)
+			_draw_lamp(marker.lamp, marker.scale, marker.strength)
 			continue
 		if marker.has("box"):
 			_draw_mark(marker)
@@ -923,14 +928,19 @@ func _draw() -> void:
 		var at: Vector2 = marker["at"]
 		var dir: Vector2 = marker["dir"]
 		var side := Vector2(-dir.y, dir.x)
-		var body := at - dir * LAMP_POINT
+		var body: Vector2 = at - dir * LAMP_POINT * marker.scale
 		var point := PackedVector2Array([at, at - dir * 20.0 + side * 11.0, at - dir * 20.0 - side * 11.0])
 		draw_polyline(PackedVector2Array([point[0], point[1], point[2], point[0], point[1]]), UiDraw.OUTLINE, 5.0, true)
 		draw_colored_polygon(point, Palette.SODIUM)
-		_draw_lamp(body, 1.0, 1.0)
+		_draw_lamp(body, marker.scale, 1.0)
 		if marker.has("job_step"):
 			var number := str(marker.job_step)
 			UiDraw.text(self, body.x + 24.0, body.y, number, TAG_FONT, Palette.LEDGER_CREAM, true)
+
+
+# In steps, so a lamp the ball rolls towards is not drawn again every frame.
+static func lamp_scale(far: float) -> float:
+	return snappedf(lerpf(1.0, LAMP_FAR, smoothstep(LAMP_GROWS.x, LAMP_GROWS.y, far)), 0.05)
 
 
 func _draw_lamp(at: Vector2, scaled: float, strength: float) -> void:
