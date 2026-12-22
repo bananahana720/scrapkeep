@@ -74,6 +74,9 @@ func _knock(hz: int) -> void:
 	fight.lose(4)
 	knocks.clear()
 	var centre: Vector3 = fight.centre
+	player.reset_to(centre + Vector3(0, 4, -30), Vector3.ZERO)
+	await physics_frame
+	t.check("%d Hz: the plate's lamps ask for the knock" % hz, fight.rig.beckons.all(func(b): return b.visible))
 	player.reset_to(centre + Vector3(0, 4, -13), Vector3.BACK * 16)
 	for tick in 2 * hz:
 		clock = float(tick) / hz
@@ -82,6 +85,8 @@ func _knock(hz: int) -> void:
 			break
 	if not t.check("%d Hz: one knock, two answers" % hz, knocks.size() == 3, str(knocks)):
 		return
+	t.check("%d Hz: they are dark once the answer has come" % hz,
+		fight.rig.beckons.all(func(b): return not b.visible))
 	var mouth: Vector3 = fight.mouth(fight.lit)
 	t.check("%d Hz: the echo comes from the lit mouth" % hz,
 		knocks[0][1] == centre and knocks[1][1] == mouth and knocks[2][1] == mouth)

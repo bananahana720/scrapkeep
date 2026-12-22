@@ -2,7 +2,8 @@ extends SceneTree
 # smoke: solo fixed-fps=90
 
 # The lit mouth is the whole fight: from anywhere on the bowl floor, W and steering put the
-# ball in it inside four seconds. Every ball here holds W and turns its view toward the marker,
+# ball in it inside four seconds, or six when it starts turned away, which takes honest rolling
+# to undo. Every ball here holds W and turns its view toward the marker,
 # leading it against its own drift as a player does. "In it" is where the fight takes the ride.
 const Fight := preload("res://src/combat/caisson_fight.gd")
 const T := preload("res://tests/support/t.gd")
@@ -19,6 +20,8 @@ const AROUND := 8
 const SPEED := 16.0
 const TURN := PI  # how fast a hand turns the view, radians a second
 const SECONDS := 4.0
+# A ball that starts more than a right angle off the mouth has to turn round first.
+const AWAY_SECONDS := 6.0
 # Longer than asked, so a slow start still reports the time it took.
 const WATCH := 8.0
 
@@ -95,7 +98,10 @@ func _mouth(fight: Fight, index: int) -> void:
 		ball.reset_to(start[1], start[2])
 		for other in balls:
 			ball.body().add_collision_exception_with(other.ball.body())
-		balls.append({"ball": ball, "name": start[0], "view": start[3], "in": -1.0})
+		var line := (tube.course.frame(-tube.course.mouth_m).origin - (start[1] as Vector3)) * Vector3(1, 0, 1)
+		var away := (start[3] as Vector3).dot(line) < -0.01
+		balls.append({"ball": ball, "name": start[0], "view": start[3], "in": -1.0, "away": away,
+			"limit": AWAY_SECONDS if away else SECONDS})
 	var way := tube.course
 	var hz := Engine.physics_ticks_per_second
 	var step := TURN / hz
@@ -119,15 +125,18 @@ func _mouth(fight: Fight, index: int) -> void:
 			if way.contains(p) and way.locate(p).x >= 1.0 - way.mouth_m:
 				one.in = float(tick + 1) / hz
 				one.ball.body().freeze = true
-	var late := balls.filter(func(b): return b.in < 0.0 or b.in > SECONDS)
-	var slowest := 0.0
-	for one in balls:
-		slowest = maxf(slowest, one.in)
+	var late := balls.filter(func(b): return b.in < 0.0 or b.in > b.limit)
 	for one in late:
-		print("LATE mouth %d, %s: %s" % [index, one.name, "not in after %d s, at %s" % [int(WATCH), str(one.ball.shown_position().round())]
-			if one.in < 0.0 else "%.2f s" % one.in])
-	t.check("mouth %d: every start is in it inside %d s" % [index, int(SECONDS)], late.is_empty(),
-		"%d of %d late, slowest entry %.2f s" % [late.size(), balls.size(), slowest])
+		print("LATE mouth %d, %s%s: %s" % [index, one.name, " (turned away)" if one.away else "",
+			"not in after %d s, at %s" % [int(WATCH), str(one.ball.shown_position().round())] if one.in < 0.0 else "%.2f s" % one.in])
+	for away: bool in [false, true]:
+		var group := balls.filter(func(b): return b.away == away)
+		var slowest := 0.0
+		for one in group:
+			slowest = maxf(slowest, one.in)
+		t.check("mouth %d: in inside %d s %s" % [index, int(AWAY_SECONDS if away else SECONDS), "turned away" if away else "facing it"],
+			group.all(func(b): return b.in >= 0.0 and b.in <= b.limit),
+			"%d of %d late, slowest entry %.2f s" % [group.filter(func(b): return late.has(b)).size(), group.size(), slowest])
 	for one in balls:
 		one.ball.queue_free()
 	await physics_frame

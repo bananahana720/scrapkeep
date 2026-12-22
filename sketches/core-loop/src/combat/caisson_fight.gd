@@ -166,8 +166,14 @@ func step(warden, delta: float) -> void:
 	if riding < 0 and flying < 0:
 		_floor(warden, ball, speed, delta)
 	rig.pose(delta, lit, _age, alternate)
+	rig.beckon(wants_knock())
 	if not warden.staggered():
 		warden.show_guard(0.75 if riding >= 0 else (0.45 if lit >= 0 else 0.0))
+
+
+# The plate is the next thing to hit: at the start, and once more at the bottom.
+func wants_knock() -> bool:
+	return _left in [4, 1] and lit < 0 and _reply < 0.0
 
 
 func waiting_for_plate() -> bool:

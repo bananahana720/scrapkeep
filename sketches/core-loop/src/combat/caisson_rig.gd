@@ -17,6 +17,9 @@ const LINE_M := 6.0
 const LINE_SLACK_M := 1.5
 const FADED := 0.85
 const FADE_PER_S := 5.0
+# Warm lamps round the plate say "here" for as long as it waits to be knocked.
+const PLATE_LAMPS := 8
+const PLATE_RING := 9.6
 const TUBE_OUT_S := 0.55
 const LAMP_OUT_S := 0.4
 # The frame over each mouth, metres from the middle of the trough and above its floor. Its shape
@@ -28,6 +31,7 @@ var water: MeshInstance3D
 var lamps := []
 var lantern: Node3D
 var strings := []
+var beckons := []
 var arches := []
 var spills := []
 var puffs := []
@@ -77,6 +81,12 @@ func build(centre: Vector3, ways: Array, terrain, bowl: Vector2) -> void:
 		p.y = terrain.height(p.x, p.z) + 1.5
 		lamps.append(_lamp(p, true, "LastLamp"))
 	_last_light()
+	for i in PLATE_LAMPS:
+		var spot := centre + Vector3.BACK.rotated(Vector3.UP, TAU * (i + 0.5) / PLATE_LAMPS) * PLATE_RING
+		spot.y = maxf(terrain.height(spot.x, spot.z), centre.y) + 1.6
+		var bulb := _lamp(spot, false, "PlateLamp")
+		bulb.visible = false
+		beckons.append(bulb)
 	for way in ways:
 		var lip: Transform3D = way.frame(-way.mouth_m)
 		spills.append(_spill(lip, terrain))
@@ -339,6 +349,11 @@ func clear_view(body: Node3D, ball: Vector3, delta: float) -> void:
 		var box := (part.global_transform * part.get_aabb()).grow(reach)
 		var hides := box.has_point(lens) or box.intersects_segment(lens, end) != null
 		part.transparency = move_toward(part.transparency, FADED if hides else 0.0, delta * FADE_PER_S)
+
+
+func beckon(on: bool) -> void:
+	for bulb in beckons:
+		bulb.visible = on
 
 
 # The pool closes over the floor once the fight is won. The lamps ride up with it.
