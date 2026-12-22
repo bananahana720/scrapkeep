@@ -245,9 +245,6 @@ const SPECS := {
 	"camp_generator_soot": {"attach": "anchor", "shape": "dot", "blend": "mix",
 		"max": 5, "life": 1.6, "speed": [0.9, 1.6], "dir": Vector3(0.3, 1, 0), "spread": 10.0, "gravity": Vector3(0.3, -0.2, 0.0), "turb": [0.5, 0.4],
 		"size": [0.012, 0.03], "colour": "SMOKE", "alpha": 0.45, "lod_m": 70.0, "low": 0.5},
-	"camp_wrench_grit": {"attach": "anchor", "shape": "dot", "blend": "mix", "pulse": [9.0, 2.0],
-		"max": 4, "life": 0.7, "speed": [0.2, 0.5], "spread": 60.0, "gravity": -2.0, "size": [0.02, 0.05],
-		"colour": "SMOKE", "alpha": 0.25, "lod_m": 45.0, "low": 0.5},
 
 	"title_shaft_dust": {"attach": "anchor", "shape": "dot", "blend": "add",
 		"max": 80, "life": 9.0, "speed": [0.05, 0.15], "spread": 180.0, "turb": [0.3, 0.3],
@@ -311,7 +308,6 @@ const SETS := {
 	"secret": ["secret_glint"],
 	"camp": ["camp_fire_embers"],
 	"camp_generator": ["camp_generator_soot"],
-	"camp_wrench": ["camp_wrench_grit"],
 	"title": ["title_shaft_dust"],
 	"summary_win": ["summary_win_confetti"],
 	"summary_loss": ["summary_loss_ledger", "summary_loss_cloud", "summary_loss_rain"],
@@ -351,6 +347,7 @@ const HOOKS := {
 	"relay_full": {"effects": ["relay_full_burst", "relay_full_ring"], "word": "KA-CHUNK"},
 	"modifier_shown": {"effects": ["mod_announce_burst"], "word": ""},
 	"secret_found": {"effects": ["secret_found_confetti", "secret_found_glints"], "word": "OOH"},
+	"camp_stove": {"effects": [], "word": ""},
 	"title_slam": {"effects": ["title_slam_lines", "title_slam_puffs"], "word": ""},
 	"summary_win": {"effects": ["summary_win_popper", "summary_win_sparks"], "word": "PAID"},
 }
@@ -384,7 +381,7 @@ const SOUNDS := {
 		"unit_m": 30.0, "reach_m": 260.0},
 	"camp": {"file": "camp_fire", "play": "loop", "db": 4.5, "unit_m": 7.0, "reach_m": 60.0},
 	"camp_generator": {"file": "camp_generator", "play": "loop", "db": -0.5, "unit_m": 6.0, "reach_m": 55.0},
-	"camp_wrench": {"file": "camp_wrench", "play": "pulse", "pulse_of": "camp_wrench_grit", "db": -4.0, "unit_m": 7.0, "reach_m": 60.0},
+	"camp_stove": {"file": "camp_stove", "play": "once", "db": -4.0, "unit_m": 7.0, "reach_m": 45.0},
 	"spill_flood": {"file": "flood_foam", "play": "loop", "db": 0.0, "quiet_db": -10.0, "unit_m": 14.0, "reach_m": 100.0},
 }
 

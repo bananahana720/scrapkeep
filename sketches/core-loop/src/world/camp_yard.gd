@@ -15,6 +15,9 @@ const BRUSH := "res://assets/park/camp/brush.json"
 const TABLE_SIZE := 1.6 / 2.4
 const TABLE_TOP := 1.5
 const SEAT_Y := 1.14
+const STOVE := "res://assets/models/camp/people/moss_place.glb"
+const TINS: Array[String] = ["res://assets/models/camp/story/lunch_tin_string.glb", "res://assets/models/camp/story/lunch_tin_closed.glb"]
+const STOVE_SIZE := 1.6
 const PYLON_X := 6.3
 const PYLON_BAYS := [1.0, 3.3, 5.5, 7.5, 9.3, 10.9]
 const CRADLE_R := 3.0
@@ -37,7 +40,8 @@ var needles: Array[Node3D] = []
 var gate_lamps: Array[Node3D] = []
 var cups: Array[Node3D] = []
 var trophies: Array[Node3D] = []
-var boots: Array[Node3D] = []
+var stove_door: Node3D
+var stove_glow: Decal
 
 
 # The yard is made in the pieces handed back, each short enough for one frame.
@@ -47,7 +51,7 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 	var out: Array[Callable] = []
 	for key: String in Kit.MATERIALS:
 		out.append(Kit.material.bind(key))
-	out.append_array([_cradle, _table, _fire, _bulb_string, _wagon, _gate, _lockers, _moss, _generator, _music, _radio, _trophies,
+	out.append_array([_cradle, _table, _fire, _bulb_string, _wagon, _gate, _lockers, _moss, _generator, _stove, _music, _radio, _trophies,
 		_book, _board, _pen, _lane, _slab, _flatcar, _stools, _leaves, _dust])
 	out.append_array(Scrap.pieces(root, ground))
 	var stands := {}
@@ -60,7 +64,8 @@ func pieces(under: Node3D, land) -> Array[Callable]:
 
 # The files the plants are made of, for whoever reads them in beforehand.
 static func files() -> Array[String]:
-	var out: Array[String] = []
+	var out: Array[String] = [STOVE]
+	out.append_array(TINS)
 	for stand: Array in Layout.TREES + JSON.parse_string(FileAccess.get_file_as_string(BRUSH)):
 		var model: String = Flora.Rows.SPECIES[stand[0]].model
 		if model not in out:
@@ -654,7 +659,7 @@ func _moss() -> void:
 	_hold(kit, "moss", {"interact": Vector3(0.0, 1.0, 2.6), "seat": Vector3(0.0, 0.0, -1.5), "lamp": Vector3(0.0, 3.3, 0.2)})
 
 
-# A small generator on a sled, its cable run to the bulbs, with somebody's legs sticking out from under it.
+# A small generator on a sled, its cable run to the bulbs, and the board to lie on under it.
 func _generator() -> void:
 	var kit := Kit.new()
 	for x: float in [-1.0, 1.0]:
@@ -677,26 +682,79 @@ func _generator() -> void:
 	kit.box(Vector3(0.5, 0.4, 0.16), Transform3D(Basis.IDENTITY, Vector3(0.75, deck + 1.05, 0.35)), "timber")
 	for x: float in [0.62, 0.86]:
 		kit.rod(Vector3(x, deck + 1.08, 0.43), Vector3(x, deck + 1.08, 0.46), 0.085, "brass", 14)
-	# The roll of tools beside, a lamp on the ground and the board Moss lies on.
+	# The roll of tools beside, and the board for whoever works underneath.
 	kit.box(Vector3(0.95, 0.05, 1.9), Transform3D(Basis.IDENTITY, Vector3(0.0, _drop("generator", 0.0, 1.4) + 0.06, 1.0)), "plank")
 	kit.box(Vector3(0.9, 0.03, 0.55), Transform3D(Basis(Vector3.UP, 0.5), Vector3(1.75, _drop("generator", 1.75, 1.7) + 0.05, 1.7)), "canvas")
 	for k in 4:
 		kit.rod(Vector3(1.5 + k * 0.15, _drop("generator", 1.75, 1.7) + 0.09, 1.55), Vector3(1.6 + k * 0.17, _drop("generator", 1.75, 1.7) + 0.09, 1.85 + 0.04 * (k % 2)), 0.024, "worn", 6)
-	var holder := _hold(kit, "generator", {"smoke": Vector3(-0.8, deck + 1.9, -0.45), "wrench": Vector3(0.0, 0.5, 0.4)})
-	for side: float in [-1.0, 1.0]:
-		var leg := Kit.new()
-		# Hip at the origin, the foot out along +Z, toes up.
-		var knee := Vector3(0.02 * side, 0.10 if side > 0.0 else 0.34, 0.62)
-		var heel := Vector3(0.05 * side, 0.0, 1.22 if side > 0.0 else 1.05)
-		leg.rod(Vector3(0.0, 0.05, 0.0), knee, 0.15, "denim", 14, 0.125)
-		leg.rod(knee, heel, 0.125, "denim", 14, 0.105)
-		leg.finish(holder, "Leg%d" % int(side), Transform3D(Basis.IDENTITY, Vector3(side * 0.2, _drop("generator", 0.0, 1.4) + 0.2, 0.75)))
-		var boot := Kit.new()
-		boot.rod(Vector3(0.0, 0.0, -0.16), Vector3(0.0, 0.0, 0.05), 0.125, "leather", 14, 0.13)
-		boot.box(Vector3(0.2, 0.36, 0.17), Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0.0, 0.13, 0.05)), "leather")
-		boot.rod(Vector3(0.0, 0.30, -0.02), Vector3(0.0, 0.30, 0.14), 0.1, "leather", 14, 0.105)
-		boot.box(Vector3(0.22, 0.52, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0.0, 0.12, 0.155)), "iron")
-		boots.append(boot.finish(holder, "Boot%d" % int(side), Transform3D(Basis(Vector3.BACK, -side * 0.28), holder.get_node("Leg%d" % int(side)).position + heel)))
+	_hold(kit, "generator", {"smoke": Vector3(-0.8, deck + 1.9, -0.45)})
+
+
+# Where the lunches are made: a stove under the open sky beside the road, a bench, and nobody. Drawn like the
+# crew at 1.6 times its model, in whose metres the points are.
+func _stove() -> void:
+	var kit := Kit.new()
+	kit.solid_box(Vector3(0.90, 1.0, 0.74), Transform3D(Basis.IDENTITY, Vector3(-0.78, 0.5, 0.0)))
+	kit.solid_box(Vector3(1.5, 0.94, 0.74), Transform3D(Basis.IDENTITY, Vector3(0.44, 0.47, 0.0)))
+	# Split wood, thrown down beside it.
+	for log: Array in [[-1.62, 0.07, 0.05, 0.1, 0.07], [-1.46, 0.06, 0.02, -0.2, 0.06], [-1.77, 0.06, -0.04, 0.35, 0.06], [-1.55, 0.18, 0.0, 0.5, 0.06],
+			[-1.69, 0.17, 0.06, -0.12, 0.065], [-1.36, 0.05, 0.36, 1.1, 0.055]]:
+		var way := Vector3(sin(log[3]), 0.0, cos(log[3])) * 0.26
+		var mid := Vector3(log[0], log[1] + _drop("stove", log[0], log[2], STOVE_SIZE), log[2])
+		kit.rod(mid - way, mid + way, log[4], "timber", 7)
+		for end: float in [-1.0, 1.0]:
+			kit.rod(mid + way * end, mid + way * end * 1.012, log[4] * 0.86, "new_plank", 7)
+	var holder := _hold(kit, "stove", {"door": Vector3(-0.78, 0.58, 0.3), "pipe": Vector3(-0.60, 1.77, -0.22), "tins": Vector3(0.63, 1.07, -0.09)}, STOVE_SIZE)
+	var made := _model(STOVE, holder, Transform3D(Basis.from_scale(Vector3.ONE * STOVE_SIZE), Vector3.ZERO))
+	stove_door = made.get_node("Door")
+	# Two lunches: one tied up, the other not yet.
+	for tin: Array in [["tin_a", TINS[0], 78.0], ["tin_b", TINS[1], 97.0]]:
+		_model(tin[1], made, Transform3D(Basis(Vector3.UP, deg_to_rad(tin[2])), made.get_node(tin[0]).position))
+	_smoke(holder, Vector3(-0.60, 1.74, -0.22) * STOVE_SIZE, Vector2(1.7, 3.4))
+	_smoke(holder, Vector3(0.63, 1.03, -0.09) * STOVE_SIZE, Vector2(0.55, 1.1), Color(0.86, 0.78, 0.72), 0.30)
+	# Camp has its six lamps. What the fire throws past the door lies on the ground as a glow.
+	stove_glow = Decal.new()
+	stove_glow.name = "Glow"
+	stove_glow.size = Vector3(3.4, 1.6, 3.2) * STOVE_SIZE
+	stove_glow.position = Vector3(-0.62, 0.0, 1.1) * STOVE_SIZE
+	stove_glow.texture_emission = _pool()
+	stove_glow.modulate = Color("ff7a2c")
+	stove_glow.albedo_mix = 0.0
+	stove_glow.distance_fade_enabled = true
+	stove_glow.distance_fade_begin = 60.0
+	stove_glow.distance_fade_length = 20.0
+	holder.add_child(stove_glow)
+
+
+# A round pool of light, brightest a little before the middle.
+static func _pool() -> GradientTexture2D:
+	var fall := Gradient.new()
+	fall.offsets = PackedFloat32Array([0.0, 0.25, 0.6, 1.0])
+	fall.colors = PackedColorArray([Color.WHITE, Color(0.55, 0.55, 0.55), Color(0.13, 0.13, 0.13), Color.BLACK])
+	var out := GradientTexture2D.new()
+	out.gradient = fall
+	out.fill = GradientTexture2D.FILL_RADIAL
+	out.fill_from = Vector2(0.5, 0.36)
+	out.fill_to = Vector2(0.5, 0.95)
+	out.width = 128
+	out.height = 128
+	return out
+
+
+# A modeller's part: its slots named camp_* wear Camp's own materials, and its solid stays out.
+func _model(path: String, under: Node3D, at: Transform3D) -> Node3D:
+	var made: Node3D = (load(path) as PackedScene).instantiate()
+	made.transform = at
+	under.add_child(made)
+	for solid: StaticBody3D in made.find_children("*", "StaticBody3D", true, false):
+		solid.free()
+	for view: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		for k in view.mesh.get_surface_count():
+			var slot := view.mesh.surface_get_material(k)
+			var key := slot.resource_name.trim_prefix("camp_") if slot != null and slot.resource_name.begins_with("camp_") else ""
+			if Kit.MATERIALS.has(key) or Kit.GLOW.has(key):
+				view.set_surface_override_material(k, Kit.material(key))
+	return made
 
 
 # A slab of the old dam, tipped on its own rubble: the jump from the road back into the yard.

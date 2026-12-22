@@ -12,6 +12,7 @@ const Breath := preload("res://src/world/camp_breath.gd")
 const Horizon := preload("res://src/world/camp_horizon.gd")
 const Progress := preload("res://src/core/progress.gd")
 const Fence := preload("res://src/world/camp_fence.gd")
+const Stove := preload("res://src/world/camp_stove.gd")
 const Fetch := preload("res://src/world/camp_fetch.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -108,6 +109,7 @@ var yard: Yard
 var gate: Gate
 var breath: Breath
 var fence: Fence
+var stove: Stove
 var horizon: Horizon
 var _to_build: Array[Callable] = []
 var _read: Array[Resource] = []
@@ -353,6 +355,7 @@ func enter_walk() -> void:
 	if game.has_method("gate_label"):
 		set_label("gate", game.gate_label())
 	gate.open()
+	stove.rest()
 	fence.mend()
 	walks += 1
 	_quipped.clear()
@@ -478,7 +481,7 @@ func _step_camp_life(delta: float) -> void:
 			_react_cooldowns["pet"] = REACT_COOLDOWN_S
 			_pet_react()
 
-	_step_boots(delta, visitor, motion_on)
+	stove.step(delta, _life_clock, visitor.distance_to(yard.places["stove"].position), motion_on)
 	for cid in _crew:
 		var figure: Node3D = _crew[cid]
 		if not is_instance_valid(figure) or not figure.visible:
@@ -491,18 +494,6 @@ func _step_camp_life(delta: float) -> void:
 		if boost_now and flat_d <= CREW_LOOK_RADIUS and float(_react_cooldowns.get(cid, 0.0)) <= 0.0:
 			_react_cooldowns[cid] = REACT_COOLDOWN_S
 			_crew_perk_up(cid, "boost")
-
-
-# Moss's foot keeps time under the generator, and stops when a ball rolls up.
-func _step_boots(delta: float, visitor: Vector3, motion_on: bool) -> void:
-	var near := visitor.distance_to(yard.point("generator", "wrench")) < CREW_LOOK_RADIUS * 0.5
-	for k in yard.boots.size():
-		var side := -1.0 if k == 0 else 1.0
-		var want := side * (-0.05 if near else -0.28)
-		var tap := 0.16 * pow(maxf(0.0, sin(_life_clock * 6.4)), 3.0) if motion_on and not near and k == 1 and fmod(_life_clock, 9.0) > 2.6 else 0.0
-		var boot: Node3D = yard.boots[k]
-		boot.rotation.z = lerpf(boot.rotation.z, want, 1.0 - exp(-7.0 * delta))
-		boot.rotation.x = lerpf(boot.rotation.x, tap, 1.0 - exp(-24.0 * delta))
 
 
 func notify_purchase(at := Vector3.INF) -> int:
@@ -684,6 +675,10 @@ func _furnish() -> void:
 	breath = Breath.new()
 	root.add_child(breath)
 	gate.leaked.connect(puff)
+	stove = Stove.new()
+	root.add_child(stove)
+	stove.setup(yard.stove_door, yard.stove_glow)
+	stove.swung.connect(func(at: Vector3): WorldFxAnchor.sound_once("camp_stove", root, at))
 	fence = Fence.new()
 	root.add_child(fence)
 	fence.setup(Layout.pose("fence", land.height(Layout.spot("fence").x, Layout.spot("fence").y)), land, camp_store)
@@ -761,7 +756,7 @@ func _place_layout() -> void:
 			_seat(toy)
 			if has_socket("camp_pet", "mouth"):
 				_fetch = Fetch.new(pen.transform, _pet, toy)
-	for row: Array in [["camp", "CampFireFx", "fire", "fire"], ["camp_generator", "CampGeneratorFx", "generator", "smoke"], ["camp_wrench", "CampWrenchFx", "generator", "wrench"]]:
+	for row: Array in [["camp", "CampFireFx", "fire", "fire"], ["camp_generator", "CampGeneratorFx", "generator", "smoke"]]:
 		var fx := WorldFxAnchor.make(row[0])
 		fx.name = row[1]
 		root.add_child(fx)
