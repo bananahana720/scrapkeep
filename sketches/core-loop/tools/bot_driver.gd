@@ -476,7 +476,10 @@ func wire(connect_tree := true) -> void:
 	events.stage_entered.connect(_on_stage_entered)
 	events.stage_cleared.connect(func(_s: int): _close_note())
 	events.reward_offered.connect(_on_offers)
-	events.reward_chosen.connect(func(_id: String): _offers = [])
+	events.reward_chosen.connect(func(_id: String):
+		# Keep the gate bearing until the stage swap for steering up the river.
+		if not game.flow.riding_exit():
+			_offers = [])
 	events.player_died.connect(func(): _end("died"))
 	events.run_ended.connect(func(won: bool): _end("won" if won else "lost"))
 	events.warden_engaged.connect(func(_s: int):

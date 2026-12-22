@@ -2,6 +2,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Winch := preload("res://src/presentation/dam_winch.gd")
 const Dam := preload("res://src/combat/warden_dam.gd")
 const Flume := preload("res://src/combat/warden_reactor.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,6 +29,7 @@ func _run() -> void:
 	game.flow.choose_class(1)
 	await physics_frame
 	await physics_frame
+	_sight_lines()
 	var w = game.flow.warden
 	var d = w.mount_driver
 	t.check("Dam row selects its own driver", d is Dam and w.chunks_left() == 3)
@@ -106,3 +108,28 @@ func _roll(w, d, i: int) -> void:
 	t.check(label + " reaches water from rest", arrival >= 16.0, str(arrival))
 	t.check(label + " lift without velocity writes", peak > top * 0.6 and writes == 0, str([peak, writes]))
 	t.check(label + " costs one chunk", (not game.flow.sealed if i == 2 else w.chunks_left() == start - 1), str(p.shown_position()))
+
+
+# A separate lens samples the three approaches without changing gameplay aim.
+func _sight_lines() -> void:
+	var lens := Camera3D.new()
+	root.add_child(lens)
+	lens.fov = 75.0
+	for lane in [-1, 0, 1]:
+		var low := INF
+		var visible := true
+		for pitch in [-0.30, 0.0, 0.22]:
+			for gap in range(12, 46):
+				var height := 10.0 * pow(maxf(0.0, 1.0 - gap / 34.0), 2.0)
+				var ball := Vector3(lane * 22.0, height + 1.0, 578.0 - gap)
+				var drum := Vector3(ball.x, 16.0, 578.0)
+				lens.rotation = Vector3(pitch, PI, 0)
+				lens.global_position = ball + Vector3.UP * 0.8 + lens.basis.z * 8.0
+				var eye := Winch.framed_eye(lens, ball, drum)
+				var top := lens.unproject_position(ball + Vector3.UP).y
+				var bottom := lens.unproject_position(ball - Vector3.UP).y
+				var edge := lens.unproject_position(eye - Vector3.UP * 4.6).y
+				low = minf(low, (top - edge) / (bottom - top))
+				visible = visible and lens.is_position_in_frustum(eye)
+		t.check("lane %d eye clear over 12–45 m" % lane, visible and low >= 0.5, str(low))
+	lens.free()

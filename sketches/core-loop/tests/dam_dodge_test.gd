@@ -36,7 +36,7 @@ func _approach(speed: float, action: String) -> void:
 	var at: Vector3 = game.ctx.terrain.drop_point(0.0, 512.0, 1.02)
 	player.source.hold.clear()
 	player.reset_to(at, Vector3.BACK * speed)
-	game.camera.yaw = PI
+	game.camera.snap(Vector3.BACK)
 	var vent := Vent.new()
 	var mark := vent.predict(at, Vector3.BACK * speed)
 	mark.y = game.ctx.terrain.height(mark.x, mark.z)
@@ -45,6 +45,7 @@ func _approach(speed: float, action: String) -> void:
 	var jumped := false
 	var struck := false
 	var elapsed := 0.0
+	var seen := 0.0
 	while vent.remaining > 0.0:
 		player.source.hold = {"move": Vector2.DOWN}
 		if elapsed > 0.25:
@@ -59,7 +60,11 @@ func _approach(speed: float, action: String) -> void:
 						jumped = true
 		await physics_frame
 		elapsed += dt
+		if root.get_camera_3d().is_position_in_frustum(mark + Vector3.UP * 0.36):
+			seen += dt
 		struck = vent.step(dt, player.shown_position())
+	if speed == 24.0 and action == "straight":
+		t.check("24 m/s approach shows the mark for 0.9 s", seen >= 0.9, str(seen))
 	var gap: Vector3 = player.shown_position() - mark
 	t.check("%s at %.0f" % [action, speed], struck == (action == "straight"), str([gap, elapsed]))
 	t.check("single strike", not vent.step(dt, mark))
