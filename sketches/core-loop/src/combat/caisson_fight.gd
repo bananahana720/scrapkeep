@@ -294,8 +294,8 @@ static func landing(origin: Vector3, at: Vector3, velocity: Vector3, bottom: boo
 	return origin + stride + Vector3.UP * (height + stride.length_squared() / 80.0)
 
 
-# Keep the first two guards in scene order. Late arrivals from the gallery
-# turn back as well, so that the last knock has room to be heard.
+# Keep the first two guards in scene order, excluding machines that
+# can spawn reinforcements between this check and the next tick.
 func _clear_bank() -> void:
 	var guards := 0
 	for foe in rig.get_tree().get_nodes_in_group("enemy"):
@@ -304,9 +304,10 @@ func _clear_bank() -> void:
 		var offset: Vector3 = foe.global_position - centre
 		if offset.x * offset.x + offset.z * offset.z > BANK_RADIUS * BANK_RADIUS:
 			continue
-		guards += 1
-		if guards > LAST_GUARDS:
+		if guards >= LAST_GUARDS or foe.kind in ["splitter", "dispatcher"]:
 			foe.withdraw()
+		else:
+			guards += 1
 
 
 func lose(left: int) -> void:

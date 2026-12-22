@@ -147,11 +147,13 @@ func _relay() -> void:
 func _last_guards() -> void:
 	var outside = warden.fleet.combat.spawn_enemy("chaser", fight.centre + Vector3.RIGHT * 68.0)
 	var deaths := []
+	var splitter = warden.fleet.combat.spawn_enemy("splitter", fight.centre + Vector3.LEFT * 5.0)
 	for i in 5:
 		var guard = warden.fleet.combat.spawn_enemy("chaser", fight.centre + Vector3.RIGHT * (i + 1))
 		guard.died.connect(func(at, _scrap): deaths.append(at))
 	t.check("the last cage waits below the water", not fight.rig.lantern.visible)
 	fight.lose(1)
+	t.check("a splitter cannot bud between checks", splitter.is_dead())
 	t.eq("only two guards remain by the last lamp", _guard_count(), 2)
 	t.check("the gallery stays manned", not outside.is_dead())
 	warden.fleet.combat.spawn_enemy("chaser", fight.centre + Vector3.RIGHT * 3.0)
