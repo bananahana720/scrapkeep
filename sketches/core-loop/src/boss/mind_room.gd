@@ -22,6 +22,10 @@ const CABINET_REACH := 2.3
 const CABINET_UP := 4.2
 const CABINET_TOP := 3.78
 const CABINET_SCRAP := 8
+const CARD_AHEAD := 1.3
+const CARD_DRAG := 0.25
+const CARD_SECONDS := 1.2
+const CARD_OUT := 8.0
 const KICKERS := 4
 const KICK_OUT := 21.0
 const KICK_IN := 13.0
@@ -48,6 +52,7 @@ var _kickers: Array[StaticBody3D] = []
 var _kick := 0.0
 var _kick_want := 0.0
 var _cards: Array[Dictionary] = []
+var _loose_looks: Array[StandardMaterial3D] = [_see_past(Palette.solid(Palette.LEDGER_CREAM)), _see_past(Palette.solid(Palette.COPPER))]
 var _axle: StaticBody3D
 var _wreck: StaticBody3D
 var _wrecked := false
@@ -253,7 +258,7 @@ func _cabinet(angle: float) -> Node3D:
 	return box
 
 
-# A cabinet has no body, so the camera passes through it. It thins out before it can hide the ball.
+# For what the camera passes through or over. It thins out before it can hide the ball.
 static func _see_past(look: StandardMaterial3D) -> StandardMaterial3D:
 	var mat := look.duplicate() as StandardMaterial3D
 	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
@@ -288,15 +293,24 @@ func _burst(box: Node3D, velocity: Vector3) -> void:
 		card.mesh = PropMeshes.cached_mesh("mind_loose_card", func() -> ArrayMesh:
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.7, 0.05, 1.0), 0.01)
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.42, 0.05, 0.6), 0.01)
 			st.generate_normals()
 			return st.commit())
-		card.material_override = Palette.solid(Palette.LEDGER_CREAM if k % 3 != 0 else Palette.COPPER)
+		card.material_override = _loose_looks[0 if k % 3 != 0 else 1]
 		add_child(card)
 		card.global_position = at + Vector3(sin(k * 2.4), 0.5 * cos(k * 1.7), cos(k * 2.4))
-		_cards.append({"node": card, "velocity": velocity * 0.55 + Vector3(sin(k * 2.4) * 6.0, 7.0 + k % 5, cos(k * 2.4) * 6.0), "left": 1.8})
+		_cards.append({"node": card, "velocity": _flung(k, velocity), "left": CARD_SECONDS})
 	box.queue_free()
 	cabinet_burst.emit(at)
+
+
+# Faster than the ball for as long as they live, and to its sides, so none hangs between it and the camera.
+static func _flung(k: int, velocity: Vector3) -> Vector3:
+	var ahead := Vector3(velocity.x, 0.0, velocity.z)
+	var out := Vector3(sin(k * 2.4), 0.0, cos(k * 2.4)) * CARD_OUT
+	if ahead.length() > 1.0:
+		out -= ahead.normalized() * minf(0.0, out.dot(ahead.normalized()))
+	return velocity * CARD_AHEAD + out + Vector3.UP * (7.0 + k % 5)
 
 
 # Where the cabinets still stand, from the middle of the room.
@@ -345,7 +359,7 @@ func _kicker(angle: float) -> StaticBody3D:
 	body.add_child(view)
 	var arrows := MeshInstance3D.new()
 	arrows.mesh = PropMeshes.cached_mesh("mind_kicker_arrows", _arrows)
-	arrows.material_override = Palette.solid(Palette.SAND, 0.9, false)
+	arrows.material_override = _see_past(Palette.solid(Palette.SAND, 0.9, false))
 	body.add_child(arrows)
 	var shape := CollisionShape3D.new()
 	var solid := ConcavePolygonShape3D.new()
@@ -444,7 +458,7 @@ func step(delta: float, ball: Vector3, held_body) -> void:
 	for card in _cards.duplicate():
 		card["left"] -= delta
 		card["velocity"] += Vector3.DOWN * 14.0 * delta
-		card["velocity"] *= 1.0 - 0.8 * delta
+		card["velocity"] *= 1.0 - CARD_DRAG * delta
 		card["node"].position += card["velocity"] * delta
 		card["node"].rotate_object_local(Vector3.RIGHT, 6.0 * delta)
 		if card["left"] <= 0.0:
