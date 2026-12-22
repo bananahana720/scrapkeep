@@ -3,6 +3,7 @@ extends Node
 
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Granite := preload("res://assets/park/highdraft_wall.gdshader")
 
 const TETHER := "tether"
 const TETHER_LENGTH := 13.0
@@ -303,8 +304,6 @@ static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
 			row.append(point)
 		if not prev.is_empty():
 			for j in range(row.size() - 1):
-				var color := Color("e5a044") if j == 6 or j == 17 else Color("846849") if i % 4 else Color("d2c5a5")
-				surface.set_color(color)
 				for vertex in [prev[j], prev[j + 1], row[j], row[j], prev[j + 1], row[j + 1]]:
 					surface.add_vertex(vertex)
 		prev = row
@@ -312,9 +311,10 @@ static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
 	surface.generate_normals()
 	var road := MeshInstance3D.new()
 	road.mesh = surface.commit()
-	var wood := StandardMaterial3D.new()
-	wood.vertex_color_use_as_albedo = true
-	road.material_override = wood
+	# The road is the mountain's own tip, so it is the same rock.
+	var rock := ShaderMaterial.new()
+	rock.shader = Granite
+	road.material_override = rock
 	body.add_child(road)
 	var shape := CollisionShape3D.new()
 	shape.shape = road.mesh.create_trimesh_shape()
