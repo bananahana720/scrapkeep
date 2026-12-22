@@ -37,7 +37,7 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, r, 0, TAU, 96, Color(ARC, 0.6), 1.5, true)
 	for side in [-1, 1]:
 		var start := PI * 0.5
-		var end := start + side * sweep
+		var end: float = start + side * sweep
 		draw_arc(Vector2.ZERO, r, start, end, 48, INK, 9.0, true)
 		draw_arc(Vector2.ZERO, r, start, end, 48, ARC, 4.0, true)
 		var tip := Vector2.from_angle(end) * r
