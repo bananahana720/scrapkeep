@@ -1,18 +1,8 @@
 extends SceneTree
 
-# W46-07 (transitions-audit T6, rulings cv and ct): Brindle's furnace smoke stands on the flume's east horizon where the
-# launch aims, so the next stage is in view before you leave. In the game: enter the flume and read the column the
-# Spillway park pass built (src/presentation/smoke_column.gd, placed by spillway_scenery.gd).
-#   (a) it stands at the park file's approach.smoke, its foot on the ground nearest it, and the flume's exit gate
-#       faces it (within AIM_DEG);
-#   (b) it is one code-built surface (no primitive mesh, prim_census), casts no shadow, and is drawn about the eye
-#       inside the chase camera's far plane: from the drop-in and from the starting deck its farthest point lands
-#       inside the far plane, on the same ray from the eye as the real column;
-#   (c) seen from the starting deck: on a GRID_M grid over the weir_deck row, an eye EYE_M above the ground sees
-#       the column when it is drawn and a ray from the eye to the column's middle (sight_point) clears the ground,
-#       sampled every SAMPLE_M; the share of eyes that see it is at least SIGHT_SHARE.
-# Planted: the column hidden, the same measure falls under SIGHT_SHARE, so the measure can fail.
-# Evidence limit: the ground the ray reads is the stage's height(); past the 1.6 km square that is the square's edge.
+# Follow the road from each drop until the landmark top is visible along a whole stretch.
+# Check the actual Warden smoke from there, independently of the Flume's next-park marker.
+# Height rays sample ground, not the cave roofs. The drawn smoke meter checks sky occlusion.
 
 # PLANT --plant-sleep -> [the Warden starts asleep]
 # PLANT --plant-wake -> [engagement thickens and speeds up the column]
@@ -29,7 +19,7 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 
 const PARK := "res://src/world/park/park_flume.json"
-const OVERLOOK := "weir_deck"
+const ROAD_M := 20
 const SIGHT_SHARE := 0.85
 const GRID_M := 2.5
 const EYE_M := 2.0
@@ -88,9 +78,9 @@ func _run() -> void:
 	t.check("one code-built surface, no primitive mesh", view.mesh is ArrayMesh and not view.mesh is PrimitiveMesh and view.mesh.get_surface_count() == 1)
 	t.check("it casts no shadow", view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var drop_in := Vector3(map.spawn.x, height.call(map.spawn.x, map.spawn.y) + EYE_M, map.spawn.y)
-	var row := _row(park, OVERLOOK)
+	var row := _first_deck(park)
 	if row.is_empty():
-		t.check("the Flume has a starting deck", false, OVERLOOK)
+		t.check("the Flume has a starting deck", false, park.map)
 		quit(t.verdict())
 		return
 	var lookout := Vector3(float(row["at"][0]), 0.0, float(row["at"][1]))
@@ -101,16 +91,16 @@ func _run() -> void:
 		var far_point: float = eye.distance_to(at.origin) + column.radius * k
 		var on_ray: Vector3 = (at * (column.sight_point() - home)) - eye
 		var true_ray: Vector3 = column.sight_point() - eye
-		t.check("drawn inside the far plane from %s" % ("the drop-in" if eye == drop_in else OVERLOOK), k < 1.0 and far_point <= FAR + 0.01,
+		t.check("drawn inside the far plane from %s" % ("the drop-in" if eye == drop_in else row.id), k < 1.0 and far_point <= FAR + 0.01,
 			"scale %.3f, farthest %.1f m, %.0f m away" % [k, far_point, eye.distance_to(home)])
-		t.check("the drawn column keeps the real one's ray from %s" % ("the drop-in" if eye == drop_in else OVERLOOK),
+		t.check("the drawn column keeps the real one's ray from %s" % ("the drop-in" if eye == drop_in else row.id),
 			on_ray.normalized().dot(true_ray.normalized()) > 0.99999)
 
 	# (c) the sight share from the overlook, then the planted hidden column.
 	var eyes := _eyes(row, height)
 	var seen := _share(column, eyes, height)
-	print("[smoke] %s: %d eyes, share %.3f (base glow %.3f), threshold %.2f" % [OVERLOOK, eyes.size(), seen["share"], seen["glow"], SIGHT_SHARE])
-	t.check("seen from %s with share >= %.2f" % [OVERLOOK, SIGHT_SHARE], seen["share"] >= SIGHT_SHARE, "%.3f" % seen["share"])
+	print("[smoke] %s: %d eyes, share %.3f (base glow %.3f), threshold %.2f" % [row.id, eyes.size(), seen["share"], seen["glow"], SIGHT_SHARE])
+	t.check("seen from %s with share >= %.2f" % [row.id, SIGHT_SHARE], seen["share"] >= SIGHT_SHARE, "%.3f" % seen["share"])
 	column.hide()
 	var hidden := _share(column, eyes, height)
 	t.check("planted: the column hidden falls under the share", hidden["share"] < SIGHT_SHARE, "%.3f" % hidden["share"])
@@ -164,17 +154,21 @@ func _fight(game, stage_root: Node3D, stage: int) -> void:
 func _parks(game) -> void:
 	var feet := ["ff891d", "ff891d", "ff651b", "ff651b", "739ebb", "739ebb"]
 	var seen := []
-	for stage in range(1, feet.size() + 1):
+	for stage in range(1, game.ctx.terrain.maps.size() + 1):
+		var map = game.ctx.terrain.map_for(stage)
+		if not "park" in map or not map.park.get("landmark", {}).has("warden"):
+			continue
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		var column = game.ctx.terrain.geometry_root(stage).get_node_or_null("WardenSmoke")
-		if column == null:
+		if not t.check("%s has Warden smoke" % map.park.map, column != null):
 			continue
 		var mat: ShaderMaterial = column.view.material_override
 		if T.plant_active("--plant-palette") and stage == 3:
 			mat.set_shader_parameter("foot", Color.BLACK)
 		var foot: Color = mat.get_shader_parameter("foot")
 		seen.append(foot.to_html(false))
-		var top: Array = game.ctx.terrain.map_for(stage).park.landmark.sight_top
+		var top: Array = map.park.landmark.sight_top
+		_road_view(map, column, game.ctx.terrain.height)
 		t.check("park %d marks the Warden's landmark" % stage, Vector2(column.home.x, column.home.z) == Vector2(top[0], top[2])
 			and column.view.visible and mat.get_shader_parameter("pressure") == 0.0)
 	t.eq("every park draws its world colours", seen, feet)
@@ -199,10 +193,55 @@ func _parks(game) -> void:
 		t.check("six-second release at %d Hz" % hz, lifting and not column.view.visible)
 
 
-func _row(park: Dictionary, id: String) -> Dictionary:
-	for r in park["park_rows"]:
-		if r["id"] == id:
-			return r
+func _road_view(map, column, height: Callable) -> void:
+	var eyes := _first_view(map, height)
+	var label: String = map.park.map
+	if not t.check("%s has a road with a clear view of the landmark top" % label, not eyes.is_empty()):
+		return
+	var share: float = _share(column, eyes, height).share
+	print("[smoke] %s first view %s: %d eyes, share %.3f" % [label, eyes[0], eyes.size(), share])
+	t.check("%s Warden smoke visible from the road" % label, share >= SIGHT_SHARE, str(share))
+	column.hide()
+	t.check("%s hidden smoke fails the same view" % label, _share(column, eyes, height).share < SIGHT_SHARE)
+	column.show()
+
+
+func _first_view(map, height: Callable) -> Array:
+	var points := {}
+	for row in map.park.park_rows:
+		points[row.id] = Vector2(row.at[0], row.at[1])
+	for route in map.park.routes:
+		if route.from != "drop_in":
+			continue
+		var start: Vector2 = map.spawn
+		var eyes := []
+		for id in route.via:
+			if not points.has(id):
+				break
+			var dest: Vector2 = points[id]
+			var run := start.direction_to(dest)
+			var side := Vector2(run.y, -run.x)
+			for metre in range(1, floori(start.distance_to(dest)) + 1):
+				var p := start + run * metre
+				var eye := Vector3(p.x, float(height.call(p.x, p.y)) + EYE_M, p.y)
+				if not _clear(eye, map.landmark, height):
+					eyes.clear()
+					continue
+				for offset in [-1, 0, 1]:
+					var at := p + side * float(offset)
+					eyes.append(Vector3(at.x, float(height.call(at.x, at.y)) + EYE_M, at.y))
+				if eyes.size() >= 3 * (ROAD_M + 1):
+					return eyes
+			start = dest
+	return []
+
+
+func _first_deck(park: Dictionary) -> Dictionary:
+	for route in park.routes:
+		if route.from == "drop_in" and not route.via.is_empty():
+			for row in park.park_rows:
+				if row.id == route.via[0]:
+					return row
 	return {}
 
 
