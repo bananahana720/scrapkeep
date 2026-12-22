@@ -57,13 +57,16 @@ func _land(map, ground: Callable) -> void:
 
 
 func _land_without_a_net(terrain) -> void:
-	for map in terrain.maps:
+	for i in terrain.maps.size():
+		var map = terrain.maps[i]
 		if map.sky_below() > -INF:
 			continue
-		var drop := 0.0
-		for row: Dictionary in map.park.get("sunk_rows", []):
-			drop += float(row["drop_m"])
+		var ground: Callable = terrain.ground_callable(i + 1)
+		var rolled := INF
+		for z in range(-ParkTerrain.HALF, ParkTerrain.HALF, 4):
+			for x in range(-ParkTerrain.HALF, ParkTerrain.HALF, 4):
+				rolled = minf(rolled, (ground.call(float(x), float(z), 0.0) as Vector3).y)
 		var low := INF
 		for region: Array in ParkTerrain.build_region_maps(map.title, map)["regions"]:
 			low = minf(low, region[4].x)
-		_t.check("%s: land without a net stays where it was" % map.title, low >= -drop - 1.0, "lowest %.1f m" % low)
+		_t.check("%s: land without a net is drawn no deeper than it is rolled on" % map.title, low >= rolled - 3.0, "lowest %.1f m, rolled %.1f m" % [low, rolled])

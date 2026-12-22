@@ -19,6 +19,8 @@ const MOST_DRAWN := 90000
 const UNDER_RIM := 0.6
 const CLEAR_SLOPE := 0.6
 const CLEAR_M := 7.0
+# Ground that differs this much within 2 m is a wall.
+const WALL_M := 6.0
 
 var _t := T.new("far_flank_test")
 
@@ -68,7 +70,7 @@ func _shape(rock: Node3D, ground: Callable, net: float) -> void:
 			if y >= net:
 				heights[Vector2i(x, z) / STEP] = y
 	var low := INF
-	var through := 0
+	var through := PackedStringArray()
 	var high := 0
 	var wide := 0
 	var near := {}
@@ -82,9 +84,10 @@ func _shape(rock: Node3D, ground: Callable, net: float) -> void:
 					near[here + Vector2i(i, j)] = true
 			if p.y <= net:
 				continue
-			# The last 2 m of a deck are its wall, which slopes down from the rim.
+			# The last 2 m of a deck are its wall, which falls from the rim. Only level ground is deck here.
 			var floors := [Vector2.ZERO, Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)].map(func(by: Vector2) -> float: return (ground.call(p.x + by.x, p.z + by.y, 0.0) as Vector3).y)
-			through += int(floors.min() >= net and p.y > floors[0] - 0.3)
+			if floors.max() - floors.min() < WALL_M and floors[0] >= net and p.y > floors[0] - 0.3:
+				through.append("%.0v at %.1f m, floor %.1f m" % [p, p.y, floors[0]])
 			var off := INF
 			var rim := -INF
 			for i in range(-12, 13):
@@ -98,7 +101,7 @@ func _shape(rock: Node3D, ground: Callable, net: float) -> void:
 			high += int(p.y > rim - UNDER_RIM and off < INF)
 			wide += int(off > CLEAR_M + maxf(rim - p.y, 0.0) * CLEAR_SLOPE)
 	_t.check("it goes down under the cloud", low < CLOUD_LOWEST_TOP - 10.0, "%.1f m" % low)
-	_t.eq("no rock comes up through a deck", through, 0)
+	_t.check("no rock comes up through a deck", through.is_empty(), "; ".join(through.slice(0, 6)))
 	_t.check("no rock stands level with a rim", high <= 20, "%d points" % high)
 	_t.eq("above the net a ball that rolls off falls clear of it", wide, 0)
 	var bare := 0
