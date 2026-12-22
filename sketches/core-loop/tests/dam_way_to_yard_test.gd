@@ -2,8 +2,8 @@ extends SceneTree
 
 # Whoever follows the goal's arrow from behind the powerhouse gets to the Warden's yard. In the real Dam a ball stands at
 # points of the pocket between the powerhouse, the haul road and the dam's foot, its camera turned once to the goal, and
-# rolls with the forward key alone. Every one is past the narrows (x 60) within TIME_S. Three more start further east,
-# where the abutment meets the dam, and get the time their longer way takes.
+# rolls with the forward key alone. Every one is past the narrows (x 60) in the time a ball takes over that distance on
+# open ground: START_S to get going, then PACE_MPS. Three start further east, where the abutment meets the dam.
 # Told, not checked: the same from the slope above the powerhouse and from its roof.
 # Planted: a ball that is aimed at the powerhouse's back wall does not get there.
 # smoke: solo timeout=240s
@@ -17,9 +17,8 @@ const FROM := [[102, 560], [102, 608], [116, 560], [116, 608], [130, 560], [130,
 	[116, 584], [144, 584], [150, 625], [170, 617], [199, 612]]
 const ALSO_FROM := [[120, 400], [120, 530]]
 const PAST_X := 60.0
-const TIME_S := 6.5
-const POCKET_X := 144.0
-const EAST_MPS := 12.0
+const START_S := 0.6
+const PACE_MPS := 12.0
 
 var t := T.new("dam_way_to_yard_test")
 var _game
@@ -46,16 +45,20 @@ func _run() -> void:
 	var beacon: Array = _game.ctx.terrain.map().park.landmark.beacon
 	var goal := Vector2(beacon[0], beacon[1])
 	for from: Array in FROM:
-		var went: Dictionary = await _roll(Vector2(from[0], from[1]), goal,
-			TIME_S + maxf(0.0, from[0] - POCKET_X) / EAST_MPS)
+		var went: Dictionary = await _roll(Vector2(from[0], from[1]), goal, _time(from, goal))
 		t.check("from (%d, %d) forward alone leads past the narrows" % from, went.passed, str(went))
-	var lost: Dictionary = await _roll(Vector2(116, 560), Vector2(120, 500), TIME_S)
+	var lost: Dictionary = await _roll(Vector2(116, 560), Vector2(120, 500), _time(FROM[2], goal))
 	t.check("planted: aimed at the powerhouse's back wall it does not", not lost.passed, str(lost))
 	for from: Array in ALSO_FROM:
 		print("told: from (%d, %d) %s" % [from[0], from[1], await _roll(Vector2(from[0], from[1]), goal, 14.0)])
 	StageLocks.active = true
 	_game.free()
 	quit(t.verdict())
+
+
+func _time(from: Array, goal: Vector2) -> float:
+	var way := goal - Vector2(from[0], from[1])
+	return START_S + way.length() * (from[0] - PAST_X) / absf(way.x) / PACE_MPS
 
 
 func _roll(from: Vector2, goal: Vector2, seconds: float) -> Dictionary:
