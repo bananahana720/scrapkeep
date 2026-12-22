@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 
 import { isMain } from "./lib/cli.mjs";
 import { launch } from "./lib/play-runtime.mjs";
+import { CORES, enterQueue } from "./lib/queue.mjs";
 
 const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6|--camp [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600] [--tour="home 7; snap"]
 node scripts/look-walk.mjs <same folder> --do="reload res://a.gdshaderinc; snap 0 3"
@@ -63,6 +64,7 @@ async function hand(out, orders) {
 async function main(argv) {
   const { out, size, engine, game, orders } = toolArgs(argv);
   if (orders) return hand(out, orders);
+  await enterQueue({ cores: CORES.drawn, kind: "drawn", label: "look-walk" });
   const child = launch(out, { size, engine, game });
   const stop = () => {
     try {
