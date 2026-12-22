@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { unknownConstants } from "./asked-names.mjs";
 import { REPO_ROOT, isMain, parseCliArgs } from "./lib/cli.mjs";
 import { gitLines, gitOptional } from "./lib/git.mjs";
 import { godotStateEnv, resolveGodotBinary } from "./lib/godot-runtime.mjs";
@@ -25,7 +26,8 @@ compile. It needs no import cache and takes under 30 seconds. Run it after a mer
 --base ORIG_HEAD. The push check runs it on the scripts you push.
 
   --base <ref>   check what differs from this commit (default: where your branch left its base)
-  --all          load every script; this takes a queue slot and a few minutes
+  --all          load every script, and look for constants no script declares any more; this
+                 takes a queue slot and a few minutes
   file.gd ...    check these files (paths from the repository root)`;
 
 const BUDGET_S = 20;
@@ -212,29 +214,51 @@ export function loadCheck(
       throw new Error(`Godot ended with ${ran.status ?? ran.signal} while loading:\n${tail}`);
     }
     return {
-      errors: readErrors(ran.stderr ?? ""),
+      errors: [...readErrors(ran.stderr ?? ""), ...(all ? unknownConstants(plan.texts) : [])],
       planned: list.length,
       loaded,
       changed: plan.first.length,
+      all,
     };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
-export function render({ errors, planned, loaded, changed }, seconds, sketch = DEFAULT_SKETCH) {
-  const lines = errors
-    .slice(0, 12)
-    .map(({ file, line, message }) => `  ${sketch}/${file}:${line}  ${message}`);
-  if (errors.length > 12) lines.push(`  and ${errors.length - 12} more`);
+const at = ({ file, line, message }, sketch) => `${sketch}/${file}:${line}  ${message}`;
+
+export function writeErrors(root, errors, sketch = DEFAULT_SKETCH) {
+  const file = path.join(root, "artifacts", "local", "load-check", "errors.txt");
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${errors.map((error) => at(error, sketch)).join("\n")}\n`);
+  return file;
+}
+
+function perFile(errors, sketch) {
+  return [...Map.groupBy(errors, ({ file }) => file).values()].map(
+    ([first, ...rest]) => `  ${at(first, sketch)}${rest.length ? `  (+${rest.length} more)` : ""}`,
+  );
+}
+
+export function render(
+  { errors, planned, loaded, changed, all },
+  seconds,
+  { sketch = DEFAULT_SKETCH, list } = {},
+) {
+  const lines = perFile(errors, sketch);
   const took = `(${seconds.toFixed(1)} s)`;
+  const unread = all && loaded < planned ? planned - loaded : 0;
   if (errors.length) {
     lines.unshift("load check: a game with these scripts does not start or breaks on the way:");
+    if (list) lines.push(`Every error: ${list}`);
+    if (unread) lines.push(`Time ran out, so ${unread} scripts were not read.`);
     lines.push(`Repair them, then run npm run sketch:load ${took}`);
   } else if (loaded < changed) {
     lines.push(
       `load check: time ran out after ${loaded} of ${changed} changed scripts; run npm run sketch:load -- --all ${took}`,
     );
+  } else if (unread) {
+    lines.push(`load check: time ran out with ${unread} scripts not read ${took}`);
   } else {
     const rest = loaded < planned ? `; ${planned - loaded} users of them not reached` : "";
     lines.push(
@@ -243,6 +267,9 @@ export function render({ errors, planned, loaded, changed }, seconds, sketch = D
   }
   return lines.join("\n");
 }
+
+export const passed = ({ errors, planned, loaded, changed, all }) =>
+  !errors.length && loaded >= (all ? planned : changed);
 
 export function changedSince(root, base, sketch = DEFAULT_SKETCH) {
   return [
@@ -278,8 +305,9 @@ async function main() {
     return console.log("load check: NOT RUN, there is no Godot here (set GODOT_BIN)");
   }
   const result = loadCheck(root, { changed, all: values.all, godot });
-  console.log(render(result, (performance.now() - started) / 1000));
-  process.exitCode = result.errors.length || result.loaded < result.changed ? 1 : 0;
+  const list = result.errors.length ? writeErrors(root, result.errors) : undefined;
+  console.log(render(result, (performance.now() - started) / 1000, { list }));
+  process.exitCode = passed(result) ? 0 : 1;
 }
 
 if (isMain(import.meta.url)) await main();

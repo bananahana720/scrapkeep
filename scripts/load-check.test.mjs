@@ -3,7 +3,14 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildShadow, readErrors, render, scriptsToLoad } from "./load-check.mjs";
+import {
+  buildShadow,
+  passed,
+  readErrors,
+  render,
+  scriptsToLoad,
+  writeErrors,
+} from "./load-check.mjs";
 
 function sketch(files, run) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "load-check-"));
@@ -91,4 +98,29 @@ test("a result says what a player would suffer, and running out of time is not a
   assert.match(text, /src\/a\.gd:2 {2}Unexpected indent\./);
   assert.match(render({ errors: [], planned: 9, loaded: 0, changed: 2 }, 20), /time ran out/);
   assert.match(render({ errors: [], planned: 9, loaded: 5, changed: 2 }, 20), /4 users .* reached/);
+});
+
+test("every broken file is on the screen, and every error is in the list", () => {
+  const errors = Array.from({ length: 30 }, (_, i) => ({
+    file: `tests/${i % 15}_test.gd`,
+    line: i + 1,
+    message: `fault ${i}`,
+  }));
+  const text = render({ errors, planned: 15, loaded: 15, changed: 0 }, 3, { list: "errors.txt" });
+  for (let i = 0; i < 15; i++) assert.match(text, new RegExp(`tests/${i}_test\\.gd`));
+  assert.equal(text.match(/\(\+1 more\)/g).length, 15);
+  assert.match(text, /Every error: errors\.txt/);
+  sketch({}, (dir) => {
+    const listed = readFileSync(writeErrors(dir, errors), "utf8").trim().split("\n");
+    assert.equal(listed.length, 30);
+    assert.match(listed[29], /tests\/14_test\.gd:30 {2}fault 29$/);
+  });
+});
+
+test("a full load that ran out of time is not a pass", () => {
+  const short = { errors: [], planned: 900, loaded: 400, changed: 0, all: true };
+  assert.equal(passed(short), false);
+  assert.match(render(short, 900), /500 scripts not read/);
+  assert.equal(passed({ ...short, loaded: 900 }), true);
+  assert.equal(passed({ ...short, all: false }), true);
 });
