@@ -570,9 +570,9 @@ static func clear_wall(arena, from: Vector3, heading: Vector3, half: Vector2) ->
 	return {"heading": heading, "length": travel_to_rim(arena, from, heading)}
 
 
-# Asks still open in this phase: loads, wheels or crashes.
+# Crashes still owed in the charge phase. The other phases keep the bar's own count.
 func tally(phase: int) -> Dictionary:
-	if phase < 1 or phase >= QUOTAS.size():
+	if phase != 3:
 		return {}
 	return {"of": QUOTAS[phase], "left": QUOTAS[phase] - hits}
 
