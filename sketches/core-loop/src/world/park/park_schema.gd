@@ -315,8 +315,6 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_fall_rows(out, park, homes)
 	if park.has("far_rooms"):
 		_fields(out, "park", park, {"far_rooms": "b"})
-	if park.has("toe_struts"):
-		_fields(out, "park", park, {"toe_struts": "b"})
 	if park.has("outer_places"):
 		_fields(out, "park", park, {"outer_places": "n"})
 	if park.has("rib_detour_m"):

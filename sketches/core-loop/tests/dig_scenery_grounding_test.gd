@@ -67,6 +67,19 @@ func _check_stage(stage: int) -> void:
 				var air := _arch_max_air(xf, ground_h)
 				if air > MAX_AIR_M:
 					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm.begins_with("old_workings_"):
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				var air := _box_foot_max_air(xf, mmi.multimesh.mesh.get_aabb(), ground_h, true)
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
+		elif nm.begins_with("w2_block_") or nm.begins_with("w2_scree_") or nm.begins_with("ml_"):
+			var kit_aabb := mmi.multimesh.mesh.get_aabb()
+			for xf: Transform3D in _placements(mmi):
+				checked += 1
+				var air := _box_foot_max_air(xf, kit_aabb, ground_h, false)
+				if air > MAX_AIR_M:
+					bad.append("%s@%s air=%.2fm" % [nm, _xz(xf.origin), air])
 		elif nm.begins_with("cut_face_") or nm.begins_with("copper_vein_face_") or nm.begins_with("rubble_cluster_") \
 				or nm.begins_with("strut_") or nm.begins_with("shell_") or nm.begins_with("timber_rock_strut_"):
 			var mesh_aabb := mmi.multimesh.mesh.get_aabb()
