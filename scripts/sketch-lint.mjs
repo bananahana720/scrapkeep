@@ -619,7 +619,6 @@ export const ID_COMPARE_LEGACY = {
   "src/presentation/grapple_rig.gd": { sites: 2, why: "pre-MG-16 pilot match arms" },
   "src/presentation/hero_assets.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/park_props.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
-  "src/presentation/player_fx.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/quiet_gun.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/presentation/sfx_bank.gd": { sites: 3, why: "pre-MG-16 map check and pilot match arms" },
   "src/presentation/world_look.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
