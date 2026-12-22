@@ -2,6 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://b8j4mmjv7df6n"
+path="res://.godot/imported/own_1.webp-e210950fcff1792c0f8c12f05c59f6ee.image"
+
+[deps]
+
+source_file="res://assets/far/hole/own_1.webp"
+dest_files=["res://.godot/imported/own_1.webp-e210950fcff1792c0f8c12f05c59f6ee.image"]
 
 [params]
 
