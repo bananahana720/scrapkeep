@@ -66,6 +66,7 @@ var _bridge: TroughBridge
 var _flood: Node3D
 var _timber: RefCounted
 var _task := -1
+var _lens_taken := false
 var _baked := {}
 var _recock := 0.0
 var _owed := 0
@@ -320,8 +321,24 @@ func _attach() -> void:
 		add_child(_flood)
 		_flood.setup(trough, _baked.water, _baked.fall, shell)
 	_baked.clear()
-	if _ctx.camera != null:
+	_take_lens()
+
+
+# A course built ahead is switched off and must not move the camera of the park still being played.
+func _take_lens() -> void:
+	if _ctx.camera != null and can_process():
 		_ctx.camera.channel = _keep_lens
+		_lens_taken = true
+
+
+# The baked pieces go on once the worker is done. A course built ahead takes them before it is ridden,
+# so their shaders are built while the last park is still on screen.
+func attach_baked() -> void:
+	if _task == -1 or not WorkerThreadPool.is_task_completed(_task):
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_attach()
 
 
 func _keep_lens(eye: Vector3, ball: Vector3, looks: Vector3) -> Vector3:
@@ -514,14 +531,11 @@ func next_gate_point() -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
-	if _task != -1:
-		if not WorkerThreadPool.is_task_completed(_task):
-			return
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		_attach()
+	attach_baked()
 	if _deck == null:
 		return
+	if not _lens_taken:
+		_take_lens()
 	_step_falls(delta)
 	if _bridge != null:
 		_bridge.step(delta, model)

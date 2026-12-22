@@ -906,6 +906,14 @@ func _step_ahead() -> void:
 		_ahead.plan.sites.resize(i)
 
 
+# A trough course bakes on a worker and stays switched off until the arrival, so it is handed its pieces here.
+func _dress_ahead() -> void:
+	for site: Site in _ahead.built:
+		if site != null and site.course is TroughCourse and not site.course.ready_to_ride():
+			_as_stage(int(_ahead.stage), ctx.terrain.map_for(int(_ahead.stage)), site.course.attach_baked)
+			return
+
+
 func _as_stage(stage: int, map, fn: Callable) -> void:
 	var saved := [ctx.run.stage, ctx.terrain.stage, ctx.terrain.overlays.duplicate(), _graph, _graph_map, _draw_layout, _draw_map, _mark_pools]
 	ctx.run.stage = stage
@@ -1687,6 +1695,8 @@ func _physics_process(delta: float) -> void:
 					_plan_ahead()
 			elif _ahead.built.size() < _ahead.plan.sites.size():
 				_step_ahead()
+			else:
+				_dress_ahead()
 			_ahead_frame_usec += maxi(1, Time.get_ticks_usec() - ahead_started)
 	if ctx == null or not ctx.flow.in_stage():
 		return

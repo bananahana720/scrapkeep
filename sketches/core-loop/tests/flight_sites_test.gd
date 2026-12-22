@@ -93,6 +93,16 @@ func _run() -> void:
 		and _game.flow.state_name() == "launch", "%d of %d, %s after %d ticks" % [ahead.get("built", []).size(), plan_size, _game.flow.state_name(), ticks])
 	_t.check("the flight's sites are hidden and out of the physics space", is_instance_valid(holder) and not holder.visible
 		and holder.process_mode == Node.PROCESS_MODE_DISABLED and _bodies_in_space(holder) == 0, "%d bodies in space" % _bodies_in_space(holder))
+	# The trough bakes on a worker while its holder is switched off. Its shaders are built when its pieces go on.
+	var lens: Callable = _game.ctx.camera.channel
+	var rides: Array = ahead.built.filter(func(s): return s != null and s.course != null and s.course.has_method("ready_to_ride"))
+	while not rides.all(func(s): return s.course.ready_to_ride()) and _game.flow.state_name() == "launch" and ticks < WAIT_TICKS_MAX:
+		await physics_frame
+		ticks += 1
+	_t.check("a trough built in the flight has its pieces before the crossing", not rides.is_empty()
+		and rides.all(func(s): return s.course.ready_to_ride()) and _game.flow.state_name() == "launch",
+		"%d courses, %s" % [rides.size(), _game.flow.state_name()])
+	_t.check("and leaves the camera of the park still flown alone", _game.ctx.camera.channel == lens, "%s" % _game.ctx.camera.channel)
 	# A run change in the flight (a part, a health step) moves prices and rewards: no site is taken then.
 	var max_hp: float = _game.run.max_hp
 	_game.run.max_hp += 10
@@ -131,6 +141,10 @@ func _run() -> void:
 		await process_frame
 		retry2_wait += 1
 	await _ticks(2)
+	var rebaked := 0
+	while rebaked < 600 and not activities.sites.all(func(s): return s.course == null or not s.course.has_method("ready_to_ride") or s.course.ready_to_ride()):
+		await physics_frame
+		rebaked += 1
 	_t.check("the stage 2 retry built its own sites", _game.flow.stage() == 2 and activities.last_entry_adopted == 0, "adopted %d" % activities.last_entry_adopted)
 	_t.check("Siphon also exists on Flume retry", _game.ctx.destructibles.has_piece(siphon))
 	var built := _signature(activities.sites)
