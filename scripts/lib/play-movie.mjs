@@ -13,7 +13,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 export class PendingFrame extends Error {}
 
-// 48 kHz, two channels, 16 bit: what the movie holds. Written here because a pipe into ffmpeg hung for good on a busy Mac.
 export function wavFile(pcm) {
   const head = Buffer.alloc(44);
   head.write("RIFF", 0);
