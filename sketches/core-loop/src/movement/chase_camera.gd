@@ -19,9 +19,11 @@ const ROOM_LET_GO := 4.0
 const ROOM_SEAM := 4.0
 # The arms feel the rock again only from their next physics step, so the eye waits for them.
 const ROOM_SETTLE_S := 0.05
-# Looking steeply down, a ball on the ceiling needs a taller picture.
-const ROOM_WIDE_DEG := 12.0
-const ROOM_WIDE_TILT := Vector2(-0.20, -0.45)
+# On the ceiling, with the view turned far to a side or steeply down, no place in the room has the
+# whole ball in the picture. The picture opens just far enough to keep it inside ROOM_EDGE of the half.
+const ROOM_EDGE := 0.87
+const ROOM_WIDE_DEG := 28.0
+const ROOM_WIDE_RATE := 25.0
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -490,7 +492,15 @@ func _in_picture(ball: Vector3, desired: Vector3) -> Vector3:
 	var lens: Vector3 = room().hold_lens(ball + view * at)
 	# Half of what the wall took back is forgotten, so the lens never winds up behind it.
 	_room_slip = at.lerp(view.inverse() * (lens - ball), 0.5) - wanted
+	_open_picture(view.inverse() * (ball - lens))
 	return lens
+
+
+func _open_picture(seen: Vector3) -> void:
+	var view := get_viewport().get_visible_rect().size
+	var tall := maxf(absf(seen.y) + ROOM_BALL_R, (absf(seen.x) + ROOM_BALL_R) * view.y / view.x) / maxf(-seen.z, 0.5)
+	var needed := rad_to_deg(2.0 * atan(tall / ROOM_EDGE)) - (cam.fov - _room_wide)
+	_room_wide = lerpf(_room_wide, clampf(needed, 0.0, ROOM_WIDE_DEG), 1.0 - exp(-ROOM_WIDE_RATE * get_process_delta_time()))
 
 
 func _lens_cost(ball: Vector3, at: Vector3, usual: Vector3) -> float:
@@ -772,8 +782,8 @@ func _process(delta: float) -> void:
 	cam.sight.position = Vector3.ZERO
 	if room() != null:
 		cam.sight.global_position = _inside(cam.sight.global_position)
-	var steep := ROOM_WIDE_DEG * smoothstep(ROOM_WIDE_TILT.x, ROOM_WIDE_TILT.y, pitch) if room() != null else 0.0
-	_room_wide = lerpf(_room_wide, steep, ease)
+	if room() == null:
+		_room_wide = lerpf(_room_wide, 0.0, ease)
 	cam.fov = minf(_base_fov + _fov_add + _punch + _surge_fov, FOV_CAP) + _room_wide
 	cam.sight.fov = minf(_sight_fov + _fov_add, FOV_CAP)
 
