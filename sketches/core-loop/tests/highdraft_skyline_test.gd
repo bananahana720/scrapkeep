@@ -38,6 +38,9 @@ func _run() -> void:
 		var flat := func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, lift, z)
 		var scenery := Scenery.build_park(stage, map, null, flat, rider)
 		var valley := scenery.get_node("ValleyDress")
+		if map.sky_below() > -INF:
+			var riding := scenery.get_node("Sky").get_children().map(func(piece: Node) -> String: return piece.name)
+			t.eq("%s shows no place over the net that rides along with the ball" % park, riding, ["CloudPlane"])
 		t.check("%s skyline has no collision" % park, valley.find_children("*", "CollisionObject3D", true, false).is_empty())
 		var obstructions := []
 		var batches := 0
