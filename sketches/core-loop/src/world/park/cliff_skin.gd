@@ -5,6 +5,7 @@ extends Node3D
 
 const Flora := preload("res://src/world/flora.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ROCK := "res://assets/park/cliff_rock.gdshader"
 # A park in the sky has another rock, see crag_shape.gd.
 const PAINTS := {"granite": "res://assets/park/crag_rock.gdshader"}
@@ -37,7 +38,9 @@ func start(map_id: String, threaded: bool) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_paint.shader = load(PAINTS.get(ParkDefs.ROCK_OF.get(map_id, ""), ROCK))
 	_path = "res://assets/park/%s/cliffs.res" % map_id
-	if not threaded or ResourceLoader.load_threaded_request(_path) != OK:
+	if threaded and ResourceLoader.exists(_path):
+		BackgroundLoads.request(_path)
+	else:
 		_pack = load(_path)
 		_path = ""
 		_hang(-1)
@@ -58,7 +61,7 @@ func is_ready() -> bool:
 # Hangs all that is left at once. A park that is shown now cannot wait for more frames.
 func finish() -> void:
 	if not _path.is_empty():
-		_pack = ResourceLoader.load_threaded_get(_path)
+		_pack = BackgroundLoads.take(_path)
 		_path = ""
 	if _pack != null:
 		_hang(-1)
@@ -67,9 +70,9 @@ func finish() -> void:
 
 func _process(_delta: float) -> void:
 	if not _path.is_empty():
-		if ResourceLoader.load_threaded_get_status(_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if BackgroundLoads.status(_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
-		_pack = ResourceLoader.load_threaded_get(_path)
+		_pack = BackgroundLoads.take(_path)
 		_path = ""
 	_hang(Time.get_ticks_usec() + FRAME_USEC)
 	set_process(not is_ready())
@@ -77,7 +80,7 @@ func _process(_delta: float) -> void:
 
 func _exit_tree() -> void:
 	if not _path.is_empty():
-		ResourceLoader.load_threaded_get(_path)
+		BackgroundLoads.drop(_path)
 		_path = ""
 
 

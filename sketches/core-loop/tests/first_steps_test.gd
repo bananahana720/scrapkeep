@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PartCard := preload("res://src/ui/part_card.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
+const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -23,8 +24,23 @@ const NAME_CLEAR := 16.0
 class OpenCore:
 	extends Node3D
 
+	var mount_driver = null
+
 	func staggered() -> bool:
 		return true
+
+
+class HoistStub:
+	extends RefCounted
+
+	var what := "skip"
+	var at := Vector3.ZERO
+
+	func machine_runs() -> bool:
+		return true
+
+	func plate_targets(_warden) -> Array:
+		return [{"what": what, "at": at}]
 
 
 var _game
@@ -88,6 +104,13 @@ func _physics_process(_delta: float) -> bool:
 	_game.run.add_part("rivet_plating", "pickup")
 	_report("a field pickup still fires its flare", int(effects.get("part_gained", 0)) == fitted + 1, str(effects))
 	_game.hud._process(0.0)
+	_report("a pickup during the driving lesson puts no name card over it", not _game.hud.part_name.visible,
+		"showing %s" % _game.ctx.screen_busy.showing())
+	# Where the name sits when it is up, against the lesson's rows as they stood.
+	_game.ctx.screen_busy.drop_all()
+	_game.ctx.screen_busy.claim("hud:part", ScreenBusy.Rank.VICTORY)
+	_game.hud.part_name.show_part("rivet_plating")
+	_game.hud._process(0.0)
 	var name_rect: Rect2 = _game.hud.part_name.rect()
 	_report("a part's name rides above the ball, clear of the prompts beside it",
 		name_rect.size.x > 0.0 and name_rect.end.y <= ball_top and name_rect.end.y <= row_top - NAME_CLEAR,
@@ -149,6 +172,25 @@ func _physics_process(_delta: float) -> bool:
 	_report("the open core teaches the slam", "slam" in lessons.shown_ids() and grounded == ["Space", "Ctrl", "SLAM"]
 		and airborne == ["Ctrl", "SLAM"] and "slam" in _prompts,
 		"ground %s, air %s, prompts %s" % [grounded, airborne, _prompts])
+	var hoist := HoistStub.new()
+	var ball: Vector3 = _game.player.shown_position()
+	core.mount_driver = hoist
+	core.global_position = ball + Vector3(lessons.SKIP_LESSON_REACH * 2.0, 0.0, 0.0)
+	hoist.at = ball + Vector3(lessons.SKIP_LESSON_REACH + 5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	var far_off: bool = "slam" in lessons.shown_ids()
+	hoist.at = ball + Vector3(lessons.SKIP_LESSON_REACH - 5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	_report("a skip in reach teaches the slam, and an open core on that machine does not", not far_off and "slam" in lessons.shown_ids() and not lessons.core_open(),
+		"far %s, near %s, core open %s" % [far_off, lessons.shown_ids(), lessons.core_open()])
+	core.global_position = ball + Vector3(-5.0, 0.0, 0.0)
+	lessons.step(0.016)
+	_report("no slam keys on the Warden's side of the skip", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
+	core.global_position = ball + Vector3(lessons.SKIP_LESSON_REACH * 2.0, 0.0, 0.0)
+	hoist.what = "ram"
+	lessons.step(0.016)
+	_report("a machine that asks for a ram shows no slam keys", not "slam" in lessons.shown_ids(), "shown %s" % [lessons.shown_ids()])
+	core.mount_driver = null
 	_game.events.slammed.emit(core.global_position + Vector3(lessons.SLAM_REACH + 1.0, 0.0, 0.0), 1.0, 1.0)
 	var far_uses: int = profile.uses("slam")
 	for i in 3:
@@ -182,18 +224,18 @@ func _starting_part(lessons) -> void:
 	_report("the selected picture confirms in the stage badge without growing the heading", shown != null
 		and shown.atlas == picked.atlas and shown.region == picked.region and banner.extent() == old_size
 		and banner.drawn_words() == heading and not heading.is_empty(), str(heading))
-	_report("the selected part waits off the ball and out of Drive's way",
-		not _game.hud.part_name.visible and kit.view.card.is_empty() and gate.showing() == "" and key in gate.waiting(),
+	_report("the selected part raises no card of its own: the stage badge confirms it",
+		not _game.hud.part_name.visible and kit.view.card.is_empty() and not key in gate.waiting(),
 		"part %s, showing %s, waiting %s" % [_game.hud.part_name.text, gate.showing(), gate.waiting()])
 	lessons.step(lessons.DRIVE_LEAD)
 	gate.step(gate.FIND_HOLD)
 	kit.advance(0.01)
-	_report("the field kit cannot slip in between Drive and the crew's first frame",
-		not lessons.drive_leads() and crew.reading() and kit.view.card.is_empty() and not gate.may_show("part:long_barrel"),
-		"crew %.3f, showing %s" % [crew.clock, gate.showing()])
+	_report("and none slips in between Drive and the crew's first frame",
+		not lessons.drive_leads() and crew.reading() and kit.view.card.is_empty(), "crew %.3f, showing %s" % [crew.clock, gate.showing()])
 	crew.stop_all()
+	gate.step(gate.FIND_HOLD)
 	kit.advance(0.01)
-	_report("the part still arrives after the crew finishes", gate.showing() == key and not kit.view.card.is_empty(),
+	_report("nor after the crew finishes", kit.view.card.is_empty() and not _game.presentation.banner.has_queued("part:long_barrel"),
 		"showing %s, waiting %s" % [gate.showing(), gate.waiting()])
 	banner.show_stage(_game.ctx.stages, _game.run.stage, Color.WHITE, "")
 	_report("the next heading clears the fitted badge", banner.starter_mark() == null, str(banner.drawn_words()))

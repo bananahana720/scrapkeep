@@ -192,6 +192,8 @@ var _parameter_fleet_pending := 0
 var _parameter_logged_fleet := -1
 var _parameters_held := false
 var landmark_hum_sound := ""
+# The hum beats on this clock and in its own key, so a boss fight, which has a band of its own, holds it.
+var landmark_hum_held := false
 var master := 0.8
 var pause_gain := 1.0
 var overcharge := 0
@@ -1795,7 +1797,7 @@ func _on_step() -> void:
 	_bar_step += 1
 	if _gap:
 		return
-	if _targets[LANDMARK_HUM] > 0.0 and s % Harmony.STEPS_PER_BEAT == 0:
+	if _targets[LANDMARK_HUM] > 0.0 and not landmark_hum_held and s % Harmony.STEPS_PER_BEAT == 0:
 		var hum := SfxBank.samples(landmark_hum_sound)
 		_start(hum, hum.size(), LANDMARK_HUM, db_to_linear(SfxBank.trim_db(landmark_hum_sound)), 0.0, false)
 	if band_muted:

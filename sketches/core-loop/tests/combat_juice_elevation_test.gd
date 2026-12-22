@@ -7,6 +7,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
+const OwnFx := preload("res://src/presentation/own_fx.gd")
 const Streak := preload("res://src/presentation/streak.gd")
 const ChainCounter := preload("res://src/ui/chain_counter.gd")
 const FxBudget := preload("res://src/presentation/fx_budget.gd")
@@ -151,6 +152,8 @@ func _check_fusions_and_shockwaves() -> void:
 			and mat.get_shader_parameter("accent") == fired["accent"]
 			and int(vfx.spawned.get("fusion_" + key, 0)) == 1)
 
+	# The fusions' one big moment is over before the dunk lands.
+	OwnFx.reset_for_tests()
 	var slow_wave := vfx.impact_shockwave(Vector3.ZERO, 16.0, Vector3.UP, Palette.AMBER, "dunk_shockwave")
 	var fast_wave := vfx.impact_shockwave(Vector3.ZERO, 34.0, Vector3.UP, Palette.AMBER, "dunk_shockwave")
 	var wave_idx: int = (vfx.kill_mark._next - 1 + KillMark.POOL) % KillMark.POOL
