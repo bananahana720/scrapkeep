@@ -20,6 +20,8 @@ var _hub := Node3D.new()
 var _rail := Node3D.new()
 var _jaws: Array[Node3D] = []
 var _lamps: Array[Node3D] = []
+var _pupils: Array[Node3D] = []
+var _at_impact := Vector3.ZERO
 var _parts := {}
 var _glow: OmniLight3D
 var _look: OmniLight3D
@@ -176,8 +178,15 @@ func _build_rail() -> void:
 		_lamps.append(lamp)
 		_cast(lamp, "WakingHatchSeams", face + Vector3.BACK * 2.9, _lamp, 1.65).rotation.y = PI
 		_hoop(lamp, face + Vector3.BACK * 4.2, 1.35, 0.16, _lamp).rotation.x = PI / 2
-		_wheel(lamp, face + Vector3.BACK * 4.31, 0.68, 0.3, _lens).rotation.x = PI / 2
+		# The same pupil, brow and claws as the main head. When the
+		# player banks away, the machines on the track still follow them.
+		_wheel(lamp, face + Vector3.BACK * 4.31, 1.28, 0.3, _lens).rotation.x = PI / 2
+		var pupil := _wheel(lamp, face + Vector3.BACK * 4.54, 0.59, 0.24, _joint)
+		pupil.rotation.x = PI / 2
+		_pupils.append(pupil)
 		for side in [-1, 1]:
+			_bar(yoke, face + Vector3(side * 2.1, 2.1, 3.7), Vector3(4.3, 0.75, 1.6), _brass).rotation.z = side * 0.15
+			_bar(yoke, face + Vector3(side * 3.7, -3.6, 2.8), Vector3(2.8, 1.1, 2.7), _iron).rotation.z = side * 0.28
 			_bar(yoke, face + Vector3(side * 4.15, 0, 1.8), Vector3(1.15, 7.6, 1.55), _brass).rotation.z = side * 0.17
 			_bar(lamp, face + Vector3(side * 4.15, 0, 2.63), Vector3(0.25, 4.0, 0.2), _lamp).rotation.z = side * 0.17
 
@@ -187,6 +196,10 @@ func work(f: Floors, floor_y: float) -> void:
 	var k := f.current_floor()
 	var t := 0.0 if Motion.reduced_motion else f.age
 	_rail.rotation.y = t * 0.082
+	var target := f.ball_at.rotated(Vector3.UP, -_rail.rotation.y)
+	for i in _pupils.size():
+		var sight := (target - Floors.spoke(i) * 34).normalized()
+		_pupils[i].position.x = 0.66 * sight.dot(Floors.spoke(i).cross(Vector3.UP))
 	_hub.visible = k == 3
 	_hub.rotation.y = f.broom
 	if _glow != null:
@@ -228,7 +241,8 @@ func _lay_track(f: Floors) -> void:
 	var step := a * Floors.RAMP_STEPS / Floors.RAMP_ARC
 	var end := smoothstep(Floors.RAMP_ARC - 0.7, Floors.RAMP_ARC, a)
 	var offset := radial.rotated(Vector3.UP, PI * 0.5)
-	_head.position = at - radial * 8 + offset * 3.8 * end + Vector3.UP * 6.8
+	_head.position = at - radial * 8 + offset * 3.8 * end + Vector3.UP * (5.6 + end * 1.2)
+	_at_impact = _head.position
 	var face := f.ball_at - _head.position
 	_head.rotation.y = atan2(face.x, face.z)
 	_hand.position = at - radial * 8 + Vector3.UP * (4.65 + 0.6 * absf(sin(step * PI)) + end * 2)
@@ -246,4 +260,10 @@ func seat(t: float) -> void:
 	Guard.set_emission(_lens, 1.0 - t, 3.1 * (1.0 - t))
 	if _look != null:
 		_look.light_energy = Guard.info(2.4) * (1.0 - t)
-	_head.position.y = Floors.RAMP_HEIGHT + 6.8 - 2.8 * smoothstep(0.3, 1, t)
+	# The blow sends the work head down the rail, well clear of the
+	# flight from the crest. The player sees the eye shut as it falls.
+	var recoil := smoothstep(0.0, 0.84, t)
+	_head.position = _at_impact - _head.basis.z * (18.0 * recoil)
+	_head.position.y -= 10.0 * smoothstep(0.18, 1.0, t)
+	for i in _jaws.size():
+		_jaws[i].rotation.z = (1 if i else -1) * (0.12 + recoil * 0.75)
