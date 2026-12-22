@@ -5,11 +5,12 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Floors := preload("res://src/boss/waking_floors.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Every contact of the Waking on the real rigid ball: the drum, the slab and the broom hurt
-# but never slow, turn or aim; the bolt and the ramp keep the roll; the ramp's foot never
+# and shove, but never slow the ball, turn it back or touch the aim; the bolt and the ramp keep the roll; the ramp's foot never
 # holds a ball; a jump does not void the climb; the rescue does not throw the ball out again.
 # --plant-stop=<bite|fall|broom|crack|land|ramp|bolt> stops the ball at that contact and must
 # turn this suite red.
@@ -18,7 +19,6 @@ const T := preload("res://tests/support/t.gd")
 
 const SPEEDS := [3.0, 8.0, 14.0, 24.0]
 const LOSS := 0.5
-const TURN := 1.0
 
 var t := T.new("waking_contacts_test")
 var game
@@ -95,30 +95,33 @@ func _stop(kind: String) -> void:
 		ball.set_velocity_now(Vector3.ZERO)
 
 
-# Largest one-tick loss of planar speed and largest one-tick turn while the ball rolls on.
+# Largest one-tick loss of planar speed, largest loss along its own line, and how hard the blow was felt.
 func _watch(kind: String, seconds: float) -> Dictionary:
 	var last: Vector3 = ball.planar_velocity()
 	var hp: float = game.run.hp
-	var out := {"loss": 0.0, "turn": 0.0, "hits": 0, "yaw": game.ctx.camera.yaw}
+	var out := {"loss": 0.0, "back": 0.0, "felt": 0.0, "hits": 0, "yaw": game.ctx.camera.yaw}
+	var before: Vector3 = ball.state.velocity
 	for i in ceili(seconds * Engine.physics_ticks_per_second):
 		await physics_frame
 		if game.run.hp < hp - 0.01:
 			hp = game.run.hp
 			out.hits += 1
+			out.felt = (ball.state.velocity - before).length()
 			_stop(kind)
 			await physics_frame
 		var now: Vector3 = ball.planar_velocity()
 		out.loss = maxf(out.loss, last.length() - now.length())
-		if now.length() > 1.0 and last.length() > 1.0:
-			out.turn = maxf(out.turn, rad_to_deg(last.angle_to(now)))
+		if last.length() > 1.0:
+			out.back = maxf(out.back, last.length() - now.dot(last.normalized()))
 		last = now
+		before = ball.state.velocity
 	out.yaw = absf(angle_difference(out.yaw, game.ctx.camera.yaw))
 	return out
 
 
 func _keeps(kind: String, speed: float, seen: Dictionary) -> void:
-	t.check("%s at %.0f m/s hurts once and leaves speed, line and camera alone" % [kind, speed],
-		seen.hits == 1 and seen.loss < LOSS and seen.turn < TURN and seen.yaw < 0.001, str(seen))
+	t.check("%s at %.0f m/s hurts once, is felt and takes neither speed nor aim" % [kind, speed],
+		seen.hits == 1 and seen.felt > 4.0 and (speed < DamageRule.KEEP_SPEED or (seen.loss < LOSS and seen.back < LOSS)) and seen.yaw < 0.001, str(seen))
 
 
 # Holding the stick alone must be enough to work a leaf. It never reaches the 14 m/s of cruise.

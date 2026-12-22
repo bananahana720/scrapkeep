@@ -36,6 +36,8 @@ func _initialize() -> void:
 		_finale(hz)
 		_broom(hz)
 		_climb_slabs(hz)
+		_strips(hz)
+	_curl()
 	_guide()
 	_lamps()
 	_dials()
@@ -446,6 +448,53 @@ func _broom(hz: int) -> void:
 	_t.check("the ball that rolls with it is spared", not g.brush_hits(arm, Vector3.RIGHT * 12.5, 1.0) and g.brush_hits(arm, Vector3.RIGHT * 11.0, 1.0))
 	_t.check("so is the one that jumps it", not g.brush_hits(arm, Vector3.LEFT * 20.0, 2.1))
 	_t.check("the hub is open ground", not g.brush_hits(Vector3.BACK * 3.0, Vector3.ZERO, 1.0) and g.brush_hits(Vector3.BACK * 5.5, Vector3.ZERO, 1.0))
+
+
+# The floor is marked before the arm comes to it, on every pass, both ways and on the hardest
+# shift. --plant-late-strip marks each strip only when the arm is there.
+func _strips(hz: int) -> void:
+	for pace: float in [1.0, 0.7]:
+		var f := Floors.new()
+		f.descend(2)
+		f.pace = pace
+		var marked := []
+		var bare := 0
+		var least := INF
+		for i in Floors.LEAVES:
+			f.strike(Floors.spoke(i) * 18.0, true, 0.0)
+		for tick in 20 * hz:
+			var cue := f.tick(1.0 / hz, Vector3.BACK * 33.0)
+			if cue == "reverse":
+				marked.clear()
+			for i in 2:
+				var strip := f.next_strip()
+				if not strip.is_empty():
+					strip["since"] = f.age
+					marked.append(strip)
+			if f.age < Floors.BROOM_START or f.reversing > 0.0:
+				continue
+			var here := marked.filter(func(s): return f.broom >= minf(s.from, s.to) - 0.001 and f.broom <= maxf(s.from, s.to) + 0.001)
+			if here.is_empty():
+				bare += 1
+			elif not here[0].has("met"):
+				here[0]["met"] = true
+				least = minf(least, 0.0 if T.plant_active("--plant-late-strip") else f.age - here[0].since)
+				_t.check("the strip fills when the arm is there at %d Hz" % hz, absf(f.age - here[0].since - here[0].warn) < 0.05,
+					"%.3f against %.3f" % [f.age - here[0].since, here[0].warn])
+		_t.check("the arm never sweeps an unmarked floor at %d Hz, pace %.1f" % [hz, pace], bare == 0 and f.direction < 0.0, "%d ticks" % bare)
+		_t.check("and the mark is a second old when it comes", least >= 0.9, "%.2f s" % least)
+
+
+# The planks curl up on the outer side past the foot: nothing for a slow ball in the middle,
+# a wall for a fast one. The rule and the ball's floor agree.
+func _curl() -> void:
+	var f := _at_ramp()
+	var out := func(angle: float, off: float) -> float:
+		var side := f.ramp_line.rotated(Vector3.UP, angle)
+		return f.ramp_surface(f.ramp_at(angle) + side * off) - f.ramp_height(f.ramp_at(angle) + side * off)
+	_t.check("the foot is flat, so anybody rolls on", out.call(0.5, 6.0) == 0.0 and out.call(1.1, 6.0) == 0.0)
+	_t.check("the middle and the inside stay flat", out.call(4.6, 0.0) == 0.0 and out.call(4.6, -6.0) == 0.0)
+	_t.check("the outside is a wall in the bend", out.call(4.6, 6.2) > 2.5, "%.2f" % out.call(4.6, 6.2))
 
 
 # Three slabs on the climb, one for each third, each where the ride is going and each with

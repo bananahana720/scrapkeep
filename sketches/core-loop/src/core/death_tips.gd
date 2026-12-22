@@ -24,9 +24,9 @@ const ROWS := {
 	"plated_brute": "The brute marks its slam on the floor and its hurl in the air. Leave the mark.",
 	"warden": "Back off the Warden as its ring fills. Jump any slag it leaves.",
 	"warden_counter": "A staggered Warden charges one counter-pulse. Hit the core, then clear its ring.",
-	"waking_bite": "The drum locks for a second, then bites. Roll straight out of its orange ring.",
-	"waking_fall": "The orange ring marks where the slab lands. Roll straight on and you are clear.",
-	"waking_broom": "Jump the broom as it comes round, or boost along with it.",
+	"waking_bite": "The mark lies where you are heading. Turn, jump or boost before its bars are full.",
+	"waking_fall": "A slab lands where you are heading. Change your line before its bars are full.",
+	"waking_broom": "Jump the broom as it comes round, or roll fast along with it.",
 	"silt_boil": "Silt boils under a ball circling a fight. Roll through the crew, not round it.",
 }
 

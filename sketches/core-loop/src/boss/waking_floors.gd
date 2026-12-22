@@ -23,6 +23,9 @@ const BROOM_OUT := 27.0
 const BROOM_HALF := 1.65
 # Rolling with the sweep this fast is the way to ride it out.
 const BROOM_SPARES := 12.0
+const BROOM_START := 3.0
+# The floor ahead of the arm is marked one leaf's width at a time, this long before it comes.
+const BROOM_LEAD := 1.2
 const BITE_INTERVAL := 6.0
 # Once a leaf is cracked the drum has something to guard.
 const BITE_CRACKED := 4.5
@@ -65,6 +68,11 @@ const RIDE_HEADROOM := 9.0
 const FOOT_ARC := 1.2
 const PROW_ARC := 0.7
 const PATCH_SECONDS := 12.0
+# Past the foot the outer side of the planks curls up into a wall and a little over.
+# A slow ball never meets it. A fast one lies in it and is carried round the bend.
+const CURL_FROM := 2.2
+const CURL_RADIUS := 4.2
+const CURL_TURN := 1.66
 
 enum { WHOLE, CRACK, TORN, PATCH, OPEN }
 
@@ -76,6 +84,7 @@ var repairs: Array[int] = []
 var fitted := 0.0
 var broom := 0.0
 var swept := 0
+var strip_from := 0.0
 var reversing := 0.0
 var direction := 1.0
 var ride_angle := 0.0
@@ -223,6 +232,7 @@ func descend(k: int) -> void:
 	bites = 0
 	slab_due = false
 	climb_slabs = 0
+	strip_from = broom
 	_chained = 0
 	repaired = 0
 	opening = -1
@@ -330,7 +340,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 			repaired += 1
 			slab_due = true
 			cue = "patch"
-	if k == 3 and age >= 2.0:
+	if k == 3 and age >= BROOM_START:
 		if reversing > 0.0:
 			reversing = maxf(0.0, reversing - dt)
 			return cue
@@ -344,6 +354,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 				cue = "sweep"
 				if swept == FIRST_PASS:
 					direction = -1.0
+					strip_from = broom
 					reversing = REVERSE_TIME
 					cue = "reverse"
 	if k == 0:
@@ -451,7 +462,7 @@ func _aim_lane(at: Vector3) -> void:
 # The arm sweeps a strip between two ticks and the ball rolls through it in the same
 # time. Both are laid into the arm's own frame, so nothing slips through between.
 func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
-	if age < 3.0 or reversing > 0.0 or clearance >= 2.0:
+	if age < BROOM_START or reversing > 0.0 or clearance >= 2.0:
 		return false
 	var along := Vector3(sin(broom), 0, cos(broom))
 	if travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) >= BROOM_SPARES:
@@ -460,6 +471,19 @@ func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	var from := _by_arm(flat - _moved, _broom_was) if _moved.length() < 2.0 else to
 	var near := Geometry2D.get_closest_points_between_segments(from, to, Vector2(0, BROOM_IN), Vector2(0, BROOM_OUT))
 	return near[0].distance_to(near[1]) < BROOM_HALF
+
+
+# The next strip the arm is about to sweep, once, when it is due to be marked. Else empty.
+func next_strip() -> Dictionary:
+	if current_floor() != 3 or opening >= 0:
+		return {}
+	var rate := absf(broom_rate())
+	var wait := maxf(0.0, BROOM_START - age) + reversing + absf(strip_from - broom) / rate
+	if wait > BROOM_LEAD:
+		return {}
+	var from := strip_from
+	strip_from += direction * ARC
+	return {"from": from, "to": strip_from, "warn": wait, "live": ARC / rate}
 
 
 # Across the arm and along it.
@@ -529,6 +553,20 @@ func ramp_height(p: Vector3) -> float:
 	if absf(Vector2(p.x, p.z).length() - radius_at(a)) > RAMP_WIDTH * 0.5 or a > RAMP_ARC:
 		return 0.0
 	return RAMP_HEIGHT * a / RAMP_ARC
+
+
+# How high the ball's floor really is there, with the wall the planks curl up into.
+func ramp_surface(p: Vector3) -> float:
+	var h := ramp_height(p)
+	if h <= 0.0:
+		return 0.0
+	var a := ramp_angle(p)
+	var x := clampf(Vector2(p.x, p.z).length() - radius_at(a) - CURL_FROM, 0.0, CURL_RADIUS * 0.985)
+	return h + (CURL_RADIUS - sqrt(CURL_RADIUS * CURL_RADIUS - x * x)) * curl_share(a)
+
+
+static func curl_share(angle: float) -> float:
+	return smoothstep(FOOT_ARC, FOOT_ARC + 0.9, angle)
 
 
 # The press slides across the last plank so even a rider on the outer

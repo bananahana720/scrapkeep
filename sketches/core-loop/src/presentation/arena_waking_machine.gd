@@ -64,6 +64,7 @@ var _great: Node3D
 var _last: Node3D
 var _stage := Vector3.INF
 var _from := Vector3.ZERO
+var _drowsy := -1.0
 
 
 static func prepare_models() -> void:
@@ -369,6 +370,7 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 	var t := 0.0 if Motion.reduced_motion else f.age
 	_rail.rotation.y = t * 0.082
 	_show_count(f, k)
+	_wake(f)
 	_hub.visible = k == 3
 	_hub.rotation.y = f.broom
 	if _glow != null:
@@ -405,6 +407,23 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 	_rotor.rotation.y = t * 1.5 + press * 2.0
 	for i in 2:
 		_jaws[i].rotation.z = (1 if i else -1) * (0.12 + press * 0.54 + sin(t * 2.0) * 0.09)
+
+
+# It sleeps until somebody cracks its floor, blinks through the rest of the first one
+# and is wide awake from the second on.
+static func drowse(f: Floors) -> float:
+	if f.current_floor() != 1:
+		return 0.0
+	return 1.0 if f.last_struck < 0 and f.strikes.is_empty() else 0.5
+
+
+func _wake(f: Floors) -> void:
+	var want := drowse(f)
+	var was := _drowsy
+	# A lid opens fast and closes slowly.
+	_drowsy = want if _drowsy < 0.0 else move_toward(_drowsy, want, get_physics_process_delta_time() * (1.6 if want < _drowsy else 0.5))
+	if _drowsy != was:
+		set_eye_sleep(_drowsy)
 
 
 func _lay_track(f: Floors) -> void:

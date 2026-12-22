@@ -40,10 +40,16 @@ var _last_chip := -INF
 var _finale := Finale.new()
 var _quiet := false
 var _blow: Node3D
+var _strips: Array[Node3D] = []
 var _falling := false
 var _last_speed := 0.0
 var _trace_enabled := OS.get_environment("WAKING_TRACE") == "1"
 var _swing_pass := -1
+var _landed_at := -INF
+var _from_bank := false
+# What went past while the ball was up on the bank.
+var _passed := {}
+var _broom_side := 0.0
 
 
 func setup(ctx_ref) -> void:
@@ -129,6 +135,7 @@ func exit_arena() -> void:
 		_free_body(body)
 	_floor_bodies.clear()
 	_clear_preview()
+	_clear_strips()
 	_clear_blow()
 	floors = null
 	_dropped_at = -INF
@@ -136,6 +143,9 @@ func exit_arena() -> void:
 	_last_broom = -INF
 	_last_chip = -INF
 	_swing_pass = -1
+	_landed_at = -INF
+	_from_bank = false
+	_passed.clear()
 	_finale = Finale.new()
 	_falling = false
 	_slam = Vector3.INF
@@ -159,13 +169,16 @@ func _physics_process(delta: float) -> void:
 		return
 	if _falling and clearance < 2.0 and ctx.player.state.grounded:
 		_falling = false
+		_landed_at = clock
 		_trace("land")
 	_step_blow(delta)
 	if phase == 1 and _opening.holding(ctx, warden, clock, BossRules.INTRO_SECONDS):
 		floors.hold_attack()
 	var cue := floors.tick(delta, flat, ctx.player.planar_velocity())
+	_step_strips(delta)
 	_seat()
 	if floors.opening >= 0:
+		_clear_strips()
 		if clearance < -1.0:
 			_advance(phase + 1)
 	elif phase == 4 or not _in_transition():
@@ -187,7 +200,11 @@ func _physics_process(delta: float) -> void:
 				var at := Vector3(_slam.x - _center.x, 0, _slam.z - _center.z) if slam else flat
 				if floors.strike(at, slam or burst, ctx.player.planar_velocity().length()):
 					_struck(at)
+					if slam or burst:
+						_slammed(_deck() + at)
 	_last_speed = ctx.player.planar_velocity().length()
+	if ctx.player.state.grounded:
+		_from_bank = flat.length() > BANK_IN + 1.0
 	_slam = Vector3.INF
 	_sieve.pose(floors, _top() - _center.y, _gaze())
 	ctx.flow.boss_plating = live_plating()
@@ -229,6 +246,21 @@ func _struck(at: Vector3) -> void:
 			_discover(CodexEntries.WAKING_FLOOR_CHAIN, _deck() + at)
 
 
+func _slammed(at: Vector3) -> void:
+	if _from_bank:
+		_discover(CodexEntries.WAKING_LIP_DROP, at)
+	if phase > 1 and clock - _landed_at <= 2.0:
+		_discover(CodexEntries.WAKING_BREACH_SLAM, at)
+
+
+func _went_past(what: String, flat: Vector3) -> void:
+	if flat.length() < BANK_IN:
+		return
+	_passed[what] = true
+	if _passed.size() == 3:
+		_discover(CodexEntries.WAKING_WALL_HOME, _deck() + flat)
+
+
 func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 	var at := _deck()
 	match cue:
@@ -243,11 +275,16 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_trace("%s_%s" % ["in" if inside else "out", cue])
 			if inside:
 				_hurt(cue, _out_of(cue == "bite", flat))
+			else:
+				_went_past(cue, flat)
 		"patch", "sweep":
 			_sound("seal_ratchet", at + floors.work_at(), 1.1)
+			if cue == "sweep":
+				_discover("plate_drop", at + floors.work_at())
 		"guide":
 			_sound("seal_ratchet", at + floors.guide_at(), 1.1)
 		"reverse":
+			_clear_strips()
 			_sound("grown_rattle", at + floors.work_at(), 0.75)
 	if phase == 3 and floors.age >= 3.0 and floors.reversing <= 0.0:
 		var along := Vector3(sin(floors.broom), 0, cos(floors.broom))
@@ -255,6 +292,10 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 		if turn != _swing_pass:
 			_swing_pass = turn
 			_sound("scrap_rip", at + along * WakingFloors.RING, 0.7)
+		var side := angle_difference(floors.broom, atan2(flat.x, flat.z))
+		if side * _broom_side < 0.0 and absf(side) < 0.5:
+			_went_past("broom", flat)
+		_broom_side = side
 		if clock - _last_broom > 2.0 and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
 			_last_broom = clock
 			_hurt("broom", along.rotated(Vector3.UP, floors.direction * PI * 0.5) * 11.0 + Vector3.UP * 4.0)
@@ -304,6 +345,34 @@ func _step_blow(delta: float) -> void:
 		_clear_blow()
 
 
+# The broom's own warning: the shared sweep, one strip ahead of the arm and always
+# on the side it is about to go to.
+func _step_strips(delta: float) -> void:
+	for mark in _strips:
+		mark.step(delta)
+	while not _strips.is_empty() and _strips[0].is_done():
+		_strips.pop_front().queue_free()
+	var strip := floors.next_strip()
+	if strip.is_empty():
+		return
+	var mark := Hazard.new()
+	mark.warn_floor = 0.0
+	mark.fine_lines = true
+	mark.commit_sector("waking_broom", Hazard.Threat.Type.WAVE, _deck(), Vector2(WakingFloors.BROOM_IN, WakingFloors.BROOM_OUT),
+		PI * 0.5 - strip["from"], PI * 0.5 - strip["to"], BLOW_HEIGHT, strip["warn"], strip["live"])
+	if not _strips.is_empty():
+		mark.hold_fill_until_clear(_strips.back())
+	ctx.root.add_child(mark)
+	_strips.append(mark)
+
+
+func _clear_strips() -> void:
+	for mark in _strips:
+		if is_instance_valid(mark):
+			mark.queue_free()
+	_strips.clear()
+
+
 # The rules say when. Bring the mark to the very same tick, then ask it who stood there.
 func _land_blow() -> bool:
 	if not is_instance_valid(_blow):
@@ -325,7 +394,7 @@ func blow() -> Node3D:
 
 
 func active_hazards() -> Array:
-	return [_blow] if is_instance_valid(_blow) and not _blow.is_done() else []
+	return ([_blow] + _strips).filter(func(mark): return is_instance_valid(mark) and not mark.is_done())
 
 
 # The way a blow throws the ball: out of the mark, never back along its own roll.
@@ -443,6 +512,7 @@ func _advance(next: int) -> void:
 		_free_body(_floor_bodies[k])
 		_floor_bodies.erase(k)
 	_clear_blow()
+	_clear_strips()
 	floors.descend(next - 1)
 	phase = next
 	_set_difficulty()
@@ -520,7 +590,7 @@ func ground_height_at(point: Vector3) -> float:
 	if not is_instance_valid(pad):
 		return super(point)
 	if phase == 4 and floors != null:
-		return _top() + maxf(floors.ramp_height(point - _center), _bank_rise_at(point))
+		return _top() + maxf(floors.ramp_surface(point - _center), _bank_rise_at(point))
 	return _top() + _bank_rise_at(point)
 
 

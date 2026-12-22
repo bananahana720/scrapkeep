@@ -30,7 +30,6 @@ var _paint := _worn_cream(0.22)
 var _paint_lit := _worn_cream(0.95)
 var _ring_whole: ArrayMesh
 var _ring_cracked: ArrayMesh
-var _danger := Palette.solid(Color("ff740e"), 1.5)
 var _dark := _metalwork("basalt_stone")
 
 
@@ -46,7 +45,12 @@ const SKINS := [
 const PAIRS := 12
 const ROW := 16
 const LOOSE := 42
+const CURLS := 8
+const CURL_STEPS := 8
 const DRUM_HEIGHT := 10.5
+var _curls: Array[MeshInstance3D] = []
+var _curl_mat: StandardMaterial3D
+var _line_mat: StandardMaterial3D
 var _planks: StandardMaterial3D
 var _iron_vc: StandardMaterial3D
 var _planks_vc: StandardMaterial3D
@@ -56,7 +60,6 @@ var _tip: Node3D
 var _shell: Node3D
 var _clutch: Node3D
 var _ore: Array[Node3D] = []
-var _trail: Node3D
 var _bolts: Array[Node3D] = []
 var _teeth: Array[Node3D] = []
 var _row: Array[Node3D] = []
@@ -238,10 +241,6 @@ func _tool_detail() -> void:
 	var broom_glb := _put_waking_glb("waking_broom", _broom)
 	var ck := broom_glb.find_child("Clutch", true, false) as Node3D
 	_clutch = ck if ck != null else Node3D.new()
-	_trail = Node3D.new()
-	_tools.add_child(_trail)
-	for i in 9:
-		_box(_trail, Vector3(1.3, 0.08, 0.42), Vector3(0, 0.09, 10 + i * 2), _danger).rotation.y = -0.6
 	_chute = _put_waking_glb("waking_chute", _tools, Vector3(0.0, 0.0, 32.6))
 	_guide = Node3D.new()
 	_guide.name = "HelpArrow"
@@ -275,9 +274,7 @@ func _working(f: Floors, k: int) -> void:
 		_teeth[i].rotation.x = -0.38 if warn else 0.25
 		var lift := fposmod(t * 1.6 + i * 0.37, 1.0)
 		_dust[i].position.y = 1.7 + 15.5 * lift * (1 - lift)
-	_trail.visible = k == 3
 	_chute.visible = k == 3
-	_trail.rotation.y = f.broom + f.broom_rate()
 	_broom.position.y = maxf(0, 2.0 - f.age) * 1.4 + sin(PI * f.reversing / Floors.REVERSE_TIME) * 2.5
 	_guide.visible = f.guided and not f.riding
 	_guide.position = f.guide_at() + Vector3.UP * (_tools.position.y + 3.4 + sin(t * 4.0) * 0.6)
@@ -488,13 +485,13 @@ func build_tools() -> void:
 		_boards.append(board)
 		_board_frames.append(board.transform)
 		for side in [-1, 1]:
-			var edge: float = Floors.RAMP_WIDTH * side * 0.46
 			if j % 2 == 0:
-				var arrow := _box(board, Vector3(0.36, 0.1, 5.4), Vector3(0, 0.09, side * 2.3), _paint_lit)
+				var arrow := _box(board, Vector3(0.36, 0.1, 4.2), Vector3(0, 0.09, side * 1.75 - 2.1), _paint_lit)
 				arrow.rotation.y = -side * 0.42
 		if j % 4 == 2:
 			var rise := at.y + 0.4
 			_box(_ramp, Vector3(1.2, rise, 4.5), at - Vector3.UP * rise * 0.5, _iron_vc).rotation.y = middle
+	faces.append_array(_curl())
 	var foot := _foot_faces()
 	faces.append_array(foot)
 	_mesh(_ramp, _foot_mesh(foot), Vector3.ZERO, _iron)
@@ -507,6 +504,58 @@ func build_tools() -> void:
 	var end := _edge(Floors.RAMP_ARC, 0)
 	_ring(_ramp, 1.6, end, _iron_vc)
 	_bolt = _put_waking_glb("waking_climb_bolt", _ramp, end + Vector3.UP * 1.8)
+
+
+# The outer wall of the climb: one smooth face to roll on, in eight lengths that come
+# with their planks, and a worn cream line along the top.
+func _curl() -> PackedVector3Array:
+	var all := PackedVector3Array()
+	var per := Floors.RAMP_STEPS / CURLS
+	for part in CURLS:
+		var faces := PackedVector3Array()
+		var line := PackedVector3Array()
+		for j in range(part * per, (part + 1) * per):
+			var a := float(j) * Floors.RAMP_ARC / Floors.RAMP_STEPS
+			var b := a + Floors.RAMP_ARC / Floors.RAMP_STEPS
+			if Floors.curl_share(b) <= 0.0:
+				continue
+			for i in CURL_STEPS:
+				_quad(faces, _curl_at(a, i), _curl_at(b, i), _curl_at(a, i + 1), _curl_at(b, i + 1))
+			var up := Vector3.UP * 0.22
+			_quad(line, _curl_at(a, CURL_STEPS), _curl_at(b, CURL_STEPS), _curl_at(a, CURL_STEPS) + up, _curl_at(b, CURL_STEPS) + up)
+		all.append_array(faces)
+		if faces.is_empty():
+			_curls.append(null)
+			continue
+		var wall := _mesh(_ramp, _foot_mesh(faces), Vector3.ZERO, _curl_wood())
+		_mesh(wall, _foot_mesh(line), Vector3.ZERO, _cream_line())
+		_curls.append(wall)
+	return all
+
+
+static func _quad(into: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	into.append_array([a, b, c, c, b, d])
+
+
+static func _curl_at(angle: float, i: int) -> Vector3:
+	var turn := Floors.CURL_TURN * i / CURL_STEPS
+	var off := Floors.CURL_FROM + sin(turn) * Floors.CURL_RADIUS
+	return _edge(angle, off / (Floors.RAMP_WIDTH * 0.5)) \
+		+ Vector3.UP * (1.0 - cos(turn)) * Floors.CURL_RADIUS * Floors.curl_share(angle)
+
+
+func _curl_wood() -> StandardMaterial3D:
+	if _curl_mat == null:
+		_curl_mat = _planks.duplicate()
+		_curl_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _curl_mat
+
+
+func _cream_line() -> StandardMaterial3D:
+	if _line_mat == null:
+		_line_mat = _paint_lit.duplicate()
+		_line_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _line_mat
 
 
 func _fill_puffs() -> void:
@@ -691,6 +740,9 @@ func _lay_planks(f: Floors) -> void:
 			board.position.y += lift * 4.0
 			if not Motion.reduced_motion:
 				board.rotate_object_local(Vector3.RIGHT, lift * 0.6)
+	for part in _curls.size():
+		if _curls[part] != null:
+			_curls[part].visible = part * Floors.RAMP_STEPS / float(CURLS) < front + 1.0
 
 
 # The row of teeth that breaks through the deck along a committed lane. It is
