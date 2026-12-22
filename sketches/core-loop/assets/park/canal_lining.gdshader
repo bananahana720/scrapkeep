@@ -13,6 +13,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // The centreline of the canal, and how far from it the racing floor reaches; no slab is lost inside that.
 uniform float canal_x = 128.0;
 uniform float floor_half = 10.0;
+// The painted depth gauges: which side, where along the canal, and the floor's height there (the park_dam bake).
+const vec3 GAUGES[5] = { vec3(1.0, -420.0, 151.6), vec3(-1.0, -300.0, 133.8), vec3(1.0, -180.0, 120.0), vec3(-1.0, -30.0, 107.1), vec3(1.0, 110.0, 95.2) };
 // Across the canal, along it.
 const vec2 SLAB = vec2(4.0, 5.0);
 
@@ -156,6 +158,33 @@ void fragment() {
 		roughness = mix(roughness, 0.98, hole);
 		normal = mix(normal, n + (grit - 0.5) * vec3(0.7, 0.0, 0.7), hole);
 		occlusion = mix(occlusion, 0.75, hole);
+	}
+
+	// Depth gauges bolted up the walls: a metre to each block of five black teeth and one red mark.
+	if (steep && side_wall) {
+		for (int i = 0; i < 5; i++) {
+			vec3 gauge = GAUGES[i];
+			float aside = world.z - gauge.y;
+			float up = world.y - gauge.z;
+			if (abs(aside) > 0.75 || up < 0.2 || up > 9.0 || sign(world.x - canal_x) != gauge.x) {
+				continue;
+			}
+			float on = 1.0 - smoothstep(0.45, 0.45 + pixel, abs(aside));
+			float sharp = 1.0 - smoothstep(0.04, 0.14, pixel);
+			float teeth = step(aside, 0.0) * step(0.5, fract(up * 5.0)) * step(-0.35, aside);
+			float mark = step(0.05, aside) * step(aside, 0.35) * step(fract(up), 0.18);
+			vec3 enamel = vec3(0.62, 0.60, 0.53) * mix(1.0, grain, 0.6);
+			enamel = mix(enamel, enamel * vec3(0.5, 0.33, 0.2), smoothstep(0.58, 0.8, world_patch(face * 2.6 + 31.0)));
+			vec3 plate = mix(enamel, vec3(0.02), teeth * sharp);
+			plate = mix(plate, vec3(0.28, 0.025, 0.012), mark * sharp);
+			plate = mix(plate * mix(0.82, 1.0, sharp), vec3(0.09, 0.055, 0.035), smoothstep(0.38, 0.38 + pixel, abs(aside)));
+			albedo = mix(albedo, plate, on);
+			// Its shadow on the lining, downstream side.
+			albedo *= 1.0 - 0.35 * step(0.45, aside) * (1.0 - smoothstep(0.45, 0.6, aside));
+			roughness = mix(roughness, 0.55, on);
+			normal = mix(normal, n, on);
+			occlusion = mix(occlusion, 1.0, on);
+		}
 	}
 
 	// The centre drain the dressing paints: an iron grating in a pale concrete frame, silted up in stretches.
