@@ -31,7 +31,6 @@
     "sketch:bots": "node scripts/sketch-smoke.mjs --sketch core-loop --bots",
     "sketch:lint": "node scripts/sketch-lint.mjs --sketch core-loop",
     "park:bake": "node scripts/park-bakes.mjs --write",
-    "drive:pipes": "node scripts/pipes-drive.mjs",
     "sketch:export": "node scripts/sketch-export.mjs",
     "sketch:export-mac": "node scripts/sketch-export-mac.mjs",
     "sketch:appimage": "node scripts/sketch-appimage.mjs",
