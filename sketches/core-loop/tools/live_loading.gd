@@ -78,6 +78,8 @@ func _route() -> void:
 		await get_tree().process_frame
 	_seed_run()
 	await RenderingServer.frame_post_draw
+	while not game.screens.roster_visible():
+		await RenderingServer.frame_post_draw
 	_totals("pilot")
 	print("LIVE_PILOT ms=%d" % Time.get_ticks_msec())
 	while game.screens.prologue_showing():

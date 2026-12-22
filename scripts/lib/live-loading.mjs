@@ -86,3 +86,9 @@ export function pipelineTotals(log) {
   }
   return phases;
 }
+
+export function rosterWindow(log, pressed, visible, warm) {
+  const frames = frameWindow(log, pressed, visible, 100);
+  const waitMs = visible - pressed;
+  return { waitMs, maxMs: frames.maxMs, passed: frames.passed && (!warm || waitMs <= 1000) };
+}

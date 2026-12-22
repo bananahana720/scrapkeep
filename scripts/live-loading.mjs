@@ -1,4 +1,10 @@
-import { coldLaunch, frameWindow, pictureGaps, pipelineTotals } from "./lib/live-loading.mjs";
+import {
+  coldLaunch,
+  frameWindow,
+  pictureGaps,
+  pipelineTotals,
+  rosterWindow,
+} from "./lib/live-loading.mjs";
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -13,13 +19,14 @@ import {
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--ride] [--early-play] [--plant-live-stall | --plant-menu-stall]",
+    "node scripts/live-loading.mjs [--exe=.../core-loop.x86_64] [--cold-30 | --warm-from=DIR] [--stage=6 --boss] [--ride] [--early-play] [--film] [--plant-live-stall | --plant-menu-stall]",
   );
   console.log("Build the Linux proof executable with npm run sketch:export -- --self-play.");
   process.exit(0);
 }
 const exe = args.find((a) => a.startsWith("--exe="))?.slice(6);
 const stage = Number(args.find((a) => a.startsWith("--stage="))?.slice(8) ?? 2);
+const film = args.includes("--film");
 const ride = args.includes("--ride");
 const earlyPlay = args.includes("--early-play");
 if (ride && stage !== 2) throw new Error("--ride follows the Dam into stage 2.");
@@ -120,7 +127,7 @@ function finishCapture() {
     still = elapsed() - lastMotion;
     at = lastMotion;
   }
-  video?.kill();
+  video?.kill(film ? "SIGINT" : "SIGTERM");
 }
 const timeout = setTimeout(
   () => {
@@ -134,11 +141,43 @@ function capture(node) {
     "gst-launch-1.0",
     [
       "-q",
+      "-e",
       "pipewiresrc",
       "path=" + node,
       "do-timestamp=true",
       "keepalive-time=100",
       "!",
+      ...(film
+        ? [
+            "tee",
+            "name=live",
+            "!",
+            "queue",
+            "max-size-buffers=8",
+            "leaky=downstream",
+            "!",
+            "videoconvert",
+            "!",
+            "video/x-raw,format=NV12",
+            "!",
+            "nvh264enc",
+            "preset=p4",
+            "rc-mode=vbr",
+            "bitrate=14000",
+            "gop-size=60",
+            "!",
+            "h264parse",
+            "!",
+            "matroskamux",
+            "!",
+            "filesink",
+            "location=" + path.join(dir, "play.mkv"),
+            "live.",
+            "!",
+            "queue",
+            "!",
+          ]
+        : []),
       "videorate",
       "drop-only=true",
       "!",
@@ -204,7 +243,7 @@ for (const stream of [child.stdout, child.stderr])
   });
 const code = await new Promise((resolve) => child.on("close", resolve));
 clearTimeout(timeout);
-video?.kill();
+if (!video?.killed) video?.kill(film ? "SIGINT" : "SIGTERM");
 writeFileSync(path.join(dir, "play.log"), output);
 const ms = (name) => Number(new RegExp(name + " ms=(\\d+)").exec(output)?.[1]);
 const menu = ms("SCRAPKEEP_MENU_READY"),
@@ -219,6 +258,7 @@ const menu = ms("SCRAPKEEP_MENU_READY"),
   title = ms("LIVE_TITLE") - ms("LIVE_RETURN"),
   arena = boss ? ms("LIVE_ARENA stage=" + stage) - ms("LIVE_BOSS") : undefined;
 const cold = cold30 ? coldLaunch(output, control, change) : undefined;
+const roster = rosterWindow(output, press, ms("LIVE_PILOT"), Boolean(warm));
 const startupFrames = frameWindow(output, menu, control, 250);
 const rideFrames = ride ? frameWindow(output, ms("LIVE_RIDE"), roll, 100) : undefined;
 const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
@@ -235,6 +275,7 @@ console.log({
   stillByPhase,
   startupStill,
   startupFrames,
+  roster,
   rideFrames,
   compilations,
   firstMotion,
@@ -262,6 +303,7 @@ if (
   firstMotion > 2000 ||
   !(menu <= 5000) ||
   !startupFrames.passed ||
+  !roster.passed ||
   (earlyPlay &&
     (!/LIVE_PRESS ms=\d+ pending_load=1/.test(output) ||
       !(accepted >= press && accepted <= 5000))) ||

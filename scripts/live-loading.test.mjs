@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { coldLaunch, frameWindow, pictureGaps, pipelineTotals } from "./lib/live-loading.mjs";
+import {
+  coldLaunch,
+  frameWindow,
+  pictureGaps,
+  pipelineTotals,
+  rosterWindow,
+} from "./lib/live-loading.mjs";
 
 const probe = "LIVE_PIPELINES per_frame=1\nSCRAPKEEP_FIRST_CONTROL ms=1000\n";
 const frame = (end, gap, draw) =>
@@ -72,4 +78,14 @@ test("the spray includes the whole frozen frame straddling the crest and the lan
     { name: "nextPark", at: 130 },
   ];
   assert.equal(pictureGaps([50, 500], phases).stillByPhase.change, 450);
+});
+
+test("the roster gets one warm second and a 100 ms frame limit on either cache", () => {
+  const late = frame(2050000, 100001, 0);
+  assert.equal(rosterWindow(late, 1000, 2000, false).passed, false);
+  assert.equal(rosterWindow(late, 1000, 2000, true).passed, false);
+  assert.equal(rosterWindow("", 1000, 2000, true).passed, true);
+  assert.equal(rosterWindow("", 1000, 2001, true).passed, false);
+  assert.equal(rosterWindow("", 1000, 2001, false).passed, true);
+  assert.equal(rosterWindow("", 1000, NaN, false).passed, false);
 });
