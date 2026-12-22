@@ -11,7 +11,7 @@ const SPIN := 5.0
 const SIZE := 0.8
 const LIES := 0.45
 const HOP := 0.3
-const STAYS := 1.6
+const STAYS := 0.5
 const SINKS := 0.4
 
 signal landed(at)

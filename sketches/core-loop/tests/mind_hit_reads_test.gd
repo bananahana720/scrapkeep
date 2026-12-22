@@ -180,6 +180,26 @@ func _last_piece() -> void:
 	await physics_frame
 	_t.eq("the last piece wants two blows and starts empty", _plate.guard_fields(), {"of": 2, "done": 0})
 	_t.eq("so its bar has two fields", _plate.ticks(), [0.5])
+	await _faces()
+
+
+# In the last phase the way in is behind the glove. A blow it turns away has to meet the glove: it stands in the ball's line.
+func _faces() -> void:
+	for speed: float in [14.0, 24.0]:
+		for degrees: float in [0.0, 40.0, -78.0, 78.0]:
+			await _until(func(): return _mod.attacks.is_empty() and not _mod.gloves.slapping() and not _mod.listens() and not _mod.just_struck())
+			var out := 14.0
+			var line := Vector3.ZERO
+			while out > 3.6:
+				var hub: Vector3 = _mod.warden.global_position
+				line = _mod.gloves.facing.rotated(Vector3.UP, deg_to_rad(degrees))
+				var at: Vector3 = _mod.drop_point(hub.x + line.x * out, hub.z + line.z * out, _game.tuning.RADIUS)
+				_game.player.reset_to(at, -line * speed)
+				await physics_frame
+				out -= speed / Engine.physics_ticks_per_second
+			var off := rad_to_deg(_mod.gloves.lone_at().slide(Vector3.UP).angle_to(line))
+			_t.check("%d degrees round it at %d m/s: the glove is in the ball's line, and the guard shut" % [degrees, speed],
+				off < 20.0 and not _mod.guard_open(), "%.0f degrees off" % off)
 
 
 # What broke has the picture first. The plate flies past the ball, never over it, and the gloves come after it.

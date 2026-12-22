@@ -19,6 +19,9 @@ const AWAY_UP := 13.0
 const AWAY_R := 7.0
 const SPIN := 0.5
 const SETTLE := 6.0
+# The last glove reaches for a ball that comes at it: radians a second, and how fast the hand follows its arm.
+const PARRY_TURN := 14.0
+const PARRY_SETTLE := 22.0
 const GLOW_SECONDS := 0.35
 const SIGN_R := 1.3
 const SIGN_UP := 1.7
@@ -52,6 +55,8 @@ const SLAP_SETTLE := 9.0
 signal landed(at)
 
 var facing := Vector3.FORWARD
+# The way to a ball that comes at the shut side of the last glove, or zero.
+var parry := Vector3.ZERO
 # Height of the floor or the bank under a place, set by the fight.
 var ground := func(_x: float, _z: float) -> float: return global_position.y
 
@@ -72,6 +77,7 @@ var _slap_out := 0.0
 var _slap_stays := 0.0
 var _slap_end := Transform3D.IDENTITY
 var _glow := 0.0
+var _arm := Vector3.FORWARD
 var _plate: StandardMaterial3D
 var _bar: StandardMaterial3D
 
@@ -218,7 +224,9 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	_clock += delta
 	_glow = maxf(0.0, _glow - delta)
 	_plate.emission_energy_multiplier = FlashGuard.emit(0.5 + 2.0 * _glow / GLOW_SECONDS)
-	var ease := 1.0 - exp(-SETTLE * delta)
+	var ease := 1.0 - exp(-(SETTLE if parry == Vector3.ZERO else PARRY_SETTLE) * delta)
+	var aim := facing if parry == Vector3.ZERO else parry
+	_arm = _arm.rotated(Vector3.UP, clampf(_arm.signed_angle_to(aim, Vector3.UP), -PARRY_TURN * delta, PARRY_TURN * delta))
 	for k in _hands.size():
 		var hand := _hands[k]
 		var slaps := k == left - 1 and slapping()
@@ -231,7 +239,7 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 		if slaps:
 			_step_slap(hand, delta)
 			continue
-		var out := facing if lone else Vector3.RIGHT.rotated(Vector3.UP, TAU * k / maxi(1, left) + _clock * SPIN)
+		var out := _arm if lone else Vector3.RIGHT.rotated(Vector3.UP, TAU * k / maxi(1, left) + _clock * SPIN)
 		var want := out * SIDE_R
 		var stance := Basis.looking_at(out, Vector3.UP)
 		if cover == MindGuard.TOP and not lone:
@@ -249,6 +257,11 @@ func step(delta: float, cover: String, left: int, lone: bool, open: bool) -> voi
 	_from_behind.rotation.y = atan2(-facing.z, facing.x)
 	_step_flying(delta)
 	_step_down(delta)
+
+
+# Where the last glove is, seen from the machine.
+func lone_at() -> Vector3:
+	return _hands[0].position if not _hands.is_empty() else Vector3.ZERO
 
 
 # The arrow that lies behind the last glove and points at the open side.

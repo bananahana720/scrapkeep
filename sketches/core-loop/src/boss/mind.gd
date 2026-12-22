@@ -49,6 +49,8 @@ const LATE_SPEED := 4.0
 const STRUCK_SECONDS := 1.0
 # How long the plate that flies off has the picture before anything new comes.
 const PLATE_SECONDS := 0.7
+# From how near the last glove reaches for a ball that comes at its shut side, so a blow it turns away meets the glove.
+const PARRY_NEAR := 10.0
 const CLANG_APART := 0.25
 const FLASH_NEAR := 6.0
 # A slower ball has no line to read.
@@ -419,6 +421,7 @@ func _step_room(delta: float) -> void:
 	for attack in attacks:
 		if attack["family"] == "plate" and is_instance_valid(attack["hazards"][0]):
 			gloves.reach_out(attack["hazards"][0], attack["out"])
+	gloves.parry = _parry(ball)
 	gloves.step(delta, guard.cover if state == FIGHT and _plate_left <= 0.0 else "", guard.gloves, state == FIGHT and phase == LAST_PHASE and _plate_left <= 0.0, guard_open() and not _struck)
 	gloves.nudge(ball, ctx.player.state.velocity)
 	if beat.running:
@@ -427,6 +430,13 @@ func _step_room(delta: float) -> void:
 		room.show_beat([], false, 0.0)
 	below.step(delta, ball, ctx.player.state.velocity)
 	room.show_below(MindRoom.RINGS.map(below.glow_at))
+
+
+func _parry(ball: Vector3) -> Vector3:
+	if state != FIGHT or phase != LAST_PHASE or guard_open() or not is_instance_valid(warden):
+		return Vector3.ZERO
+	var to := Vector3(ball.x - warden.global_position.x, 0.0, ball.z - warden.global_position.z)
+	return to.normalized() if to.length() > 0.5 and to.length() < PARRY_NEAR else Vector3.ZERO
 
 
 # The machine stands still and hears what beats below it.
