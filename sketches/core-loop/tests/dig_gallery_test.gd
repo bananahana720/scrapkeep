@@ -74,11 +74,12 @@ func _check_park(id: String, stage: int) -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var scenery := DigScenery.build_park(holder, map, ground, stage)
-	if id == "park_pit":
-		_check_sump(scenery)
 	var fx := scenery.get_node("DigFx")
 	var room := fx.get_node_or_null("MineGallery") as Node3D
-	if t.check(id + " has underground galleries", room != null):
+	if id == "park_pit":
+		_check_sump(scenery)
+		t.check("the open pit hangs no gallery", room == null)
+	elif t.check(id + " has underground galleries", room != null):
 		t.check(id + " dressing adds neither contact nor trigger", room.find_children("*", "CollisionObject3D", true, false).is_empty())
 		t.check(id + " projects its lamps without adding combat lights", room.find_children("*", "Light3D", true, false).is_empty())
 		_check_air(id, room)
