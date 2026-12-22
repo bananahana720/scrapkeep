@@ -1032,6 +1032,7 @@ export function evaluateHook(
     let exportedSaveIsolation = false;
     const assignedEnvVars = new Set();
     let askReason = null;
+    let bareGodot = false;
 
     for (const seg of segments) {
       const parsed = extractSegmentCommand(seg);
@@ -1070,6 +1071,7 @@ export function evaluateHook(
           exportedSaveIsolation ||
           readings.some((r) => [...r.envVars].some((k) => SAVE_ISOLATION_VAR_RE.test(k)));
         if (!isInfoOnly && !hasSaveIsolation) {
+          bareGodot = true;
           askReason ??=
             "Bare godot invocation without HOME or XDG_DATA_HOME save isolation can touch live Godot saves; use npm run / node scripts/ or isolate HOME/XDG_DATA_HOME under artifacts/local/.";
         }
@@ -1173,6 +1175,11 @@ export function evaluateHook(
         isGodot: (token) => isGodotCommand(token, path.posix.basename(token)),
       });
     if (refusal) return deny(refusal);
+    if (queue && bareGodot) {
+      return deny(
+        `Refused: a godot call without its own save folder writes to the live saves. Put XDG_DATA_HOME="$PWD/artifacts/local/h/data" in front of it (text for a file is better written with the Write tool).`,
+      );
+    }
 
     if (askReason) return ask(askReason);
     if (NPM_PKG_MUTATE.test(cmd)) {

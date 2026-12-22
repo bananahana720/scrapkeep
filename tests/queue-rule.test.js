@@ -62,6 +62,8 @@ test("a Godot start past the queue is refused with the command to run instead", 
 
 test("the refusal hands over a command that the gate then allows", () => {
   for (const command of [
+    "godot --headless -s res://tests/a_test.gd",
+    "nice -n 10 godot --headless -s res://tests/a_test.gd",
     "godot --headless --path sketches/core-loop --editor --import",
     `${save} godot --headless -s tools/x.gd -- a`,
   ]) {
@@ -135,7 +137,27 @@ test("without a queue nothing changes, and inside a queued job starts are free",
   assert.equal(run(start, null).decision, "allow");
   assert.equal(run("godot --path .", null).decision, "ask");
   assert.equal(run(start, { held: true }).decision, "allow");
-  assert.equal(run("godot --path .", { held: true }).decision, "ask");
+  assert.equal(run("godot --path .", { held: true }).decision, "deny");
+});
+
+test("where there is a queue, a call that would write the live saves asks nobody", () => {
+  for (const command of [
+    "godot --path .",
+    'XDG_CONFIG_HOME="$PWD/c" godot --path .',
+    "godot --headless -s res://tests/a_test.gd",
+    "timeout 60 godot --headless -s res://tests/a_test.gd",
+  ]) {
+    for (const queue of [{}, { held: true }]) {
+      const result = run(command, queue);
+      assert.equal(result.decision, "deny", command);
+      assert.match(result.reason, /^Refused: .*XDG_DATA_HOME=/, command);
+    }
+  }
+  assert.equal(run("godot --path .", null).decision, "ask");
+  assert.equal(run("git rebase main").decision, "ask");
+  assert.equal(run("git commit --amend --no-edit").decision, "ask");
+  assert.equal(run("git reset --hard HEAD~1").decision, "ask");
+  assert.equal(run("npm install left-pad").decision, "ask");
 });
 
 test("everything the gate stopped before is still stopped", () => {

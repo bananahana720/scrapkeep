@@ -188,9 +188,14 @@ export function queueRefusal(command, { isGodot, isolation, root, held = false }
     return `Refused: a queued godot call without its own save folder writes to the live saves. Run it as: ${line}`;
   }
   const [first] = found.launches;
-  if (!first || held) return null;
+  if (!first) return null;
   const several = found.launches.length > 1 || found.launches.some((launch) => launch.fanned);
-  if (!several && first.single) return null;
+  if (!several && first.single) {
+    if (first.isolated) return null;
+    const start = first.segment.replace(/^(?:(?:do|then|else|if|while|until|!|\{)\s+)+/, "");
+    return `Refused: a godot call without its own save folder writes to the live saves. Run it as: XDG_DATA_HOME="$PWD/artifacts/local/h/data" ${start}`;
+  }
+  if (held) return null;
   if (several) {
     return `Refused: several Godot starts past the queue. Put them all into one queued job: XDG_DATA_HOME="$PWD/artifacts/local/h/data" ~/.local/bin/cpuq --cores ${first.cores} --name ${tree}-godot -- bash -c '<your whole loop or list>'   (one test by name may run directly)`;
   }
