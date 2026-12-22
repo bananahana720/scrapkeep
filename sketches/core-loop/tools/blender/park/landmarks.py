@@ -55,7 +55,7 @@ SKETCH = HERE.parents[2]
 MODELS = SKETCH / "assets/models/park"
 CLASSES = json.loads((SKETCH / "assets/asset_budgets.json").read_text())["classes"]
 HERO, DETAIL = CLASSES["hero_landmark"], CLASSES["detail"]
-SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water")
+SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water", "brick", "lapped_iron")
 TAU = math.tau
 UP = (0.0, 1.0, 0.0)
 FLUSH = 0.12
@@ -1264,17 +1264,20 @@ def build_pit_hoist_house(base, mid, far, colm):
     hc, hax, haw, hhl, hhw, hroof = pit_house()
     d0, d1, hq, floor = PIT_SLOT
     stone = base["stone"]
+    brick = base["brick"]
+    lap = base["lapped_iron"]
     st = base["steel"]
     en = base["enamel"]
-    gl = base["glass"]
+    gl = base["enamel"]
     iron = col("iron")
     iron_hi = col("iron_hi")
-    brick_a = lerp(col("oxide"), col("deep_red"), 0.35)
-    brick_b = col("oxide")
+    # Neutral bright tints so w1_brick & nb3_w1_sluice_iron carry their true photographed hue.
+    brick_a = (0.94, 0.91, 0.89)
+    brick_b = (0.86, 0.84, 0.82)
     conc = lerp(col("concrete"), col("lime"), 0.25)
     conc_lt = lerp(col("concrete_lt"), col("lime"), 0.35)
     stain = col("stain")
-    galv = col("concrete_lt")
+    galv = (0.88, 0.87, 0.85)
     oxide_sheet = shade("oxide", 0.72, (7, 3), 0.10)
     rust_sheet = shade("rust", 0.85, (11, 2), 0.10)
     yellow = col("amber")
@@ -1304,13 +1307,13 @@ def build_pit_hoist_house(base, mid, far, colm):
     # 2. Brick lower walls (y = 1.9..6.2 m), leaving open front doorway on -haw wall.
     wall_t = 0.9
     # Back (+haw) wall
-    put_wall_box(stone, -hhl, hhl, y_plinth, y_brick, hhw - wall_t, hhw, brick_a)
+    put_wall_box(brick, -hhl, hhl, y_plinth, y_brick, hhw - wall_t, hhw, brick_a)
     # Front (-haw) wall split around open bay
-    put_wall_box(stone, -hhl, bay_x0, y_plinth, y_brick, -hhw, -hhw + wall_t, brick_a)
-    put_wall_box(stone, bay_x1, hhl, y_plinth, y_brick, -hhw, -hhw + wall_t, brick_a)
+    put_wall_box(brick, -hhl, bay_x0, y_plinth, y_brick, -hhw, -hhw + wall_t, brick_a)
+    put_wall_box(brick, bay_x1, hhl, y_plinth, y_brick, -hhw, -hhw + wall_t, brick_a)
     # End walls (-hax, +hax)
-    put_wall_box(stone, -hhl, -hhl + wall_t, y_plinth, y_brick, -hhw + wall_t, hhw - wall_t, brick_b)
-    put_wall_box(stone, hhl - wall_t, hhl, y_plinth, y_brick, -hhw + wall_t, hhw - wall_t, brick_b)
+    put_wall_box(brick, -hhl, -hhl + wall_t, y_plinth, y_brick, -hhw + wall_t, hhw - wall_t, brick_b)
+    put_wall_box(brick, hhl - wall_t, hhl, y_plinth, y_brick, -hhw + wall_t, hhw - wall_t, brick_b)
 
     # Brick pilasters + stone window sills along long walls (matches mine-headframe-03.jpg).
     for side in (-1, 1):
@@ -1320,7 +1323,7 @@ def build_pit_hoist_house(base, mid, far, colm):
         for lx in (-21.4, -14.2, -7.0, 0.8, 7.6, 14.5, 21.4):
             if side == -1 and bay_x0 + 0.5 < lx < bay_x1 - 0.5:
                 continue
-            put_wall_box(stone, lx - 0.55, lx + 0.55, y_plinth, y_brick + 0.25, lw0, lw1, shade("deep_red", 0.82, (int(lx) + 30, side + 2), 0.08))
+            put_wall_box(brick, lx - 0.55, lx + 0.55, y_plinth, y_brick + 0.25, lw0, lw1, brick_b)
         # Window sill belt course (skip front open bay).
         if side == 1:
             put_wall_box(stone, -hhl - 0.25, hhl + 0.25, y_brick, y_brick + 0.32, lw0, lw1, conc_lt)
@@ -1334,7 +1337,7 @@ def build_pit_hoist_house(base, mid, far, colm):
         x1 = x0 + (0.38 if end_s > 0 else -0.38)
         lx0, lx1 = min(x0, x1), max(x0, x1)
         for lw in (-12.2, -4.0, 4.0, 12.2):
-            put_wall_box(stone, lx0, lx1, y_plinth, y_brick + 0.25, lw - 0.55, lw + 0.55, brick_a)
+            put_wall_box(brick, lx0, lx1, y_plinth, y_brick + 0.25, lw - 0.55, lw + 0.55, brick_a)
         put_wall_box(stone, lx0, lx1, y_brick, y_brick + 0.32, -hhw - 0.25, hhw + 0.25, conc_lt)
 
     # 3. Exposed dark steel structural frame & corrugated iron cladding (y = 6.2..14.3 m).
@@ -1365,10 +1368,10 @@ def build_pit_hoist_house(base, mid, far, colm):
                 put_wall_box(st, xa - 0.2, xb + 0.2, bay_y1 - 0.45, bay_y1 + 0.25, lw_p - 0.35, lw_p + 0.35, iron)
                 put_wall_box(en, xa - 0.15, xb + 0.15, bay_y1 - 0.58, bay_y1 - 0.42, lw_p - 0.38, lw_p + 0.15, yellow)
                 continue
-            # Newer galvanized replacement sheets on two contrasting panels.
+            # Newer lapped iron replacement sheets on two contrasting panels (nb3_w1_sluice_iron).
             if (side == -1 and bi == 3) or (side == 1 and bi == 1):
-                c_bot, c_top = shade("concrete_lt", 0.86, (bi, side), 0.05), shade("concrete_lt", 0.96, (bi + 5, side), 0.05)
-                slot_p = st
+                c_bot, c_top = (0.86, 0.85, 0.82), (0.94, 0.92, 0.90)
+                slot_p = lap
             else:
                 c_bot = shade("oxide", 0.68, (bi, side), 0.10) if bi % 2 == 0 else rust_sheet
                 c_top = oxide_sheet if bi % 2 == 1 else rust_sheet
@@ -1376,7 +1379,7 @@ def build_pit_hoist_house(base, mid, far, colm):
             # One slightly loose tilted sheet on the front wall for real weathered wear.
             if side == -1 and bi == 2:
                 _corrugated_panel(slot_p, hc, hax, haw, xa, xa + 2.8, y_brick + 0.28, y_eave, lw_p + 0.08, side, c_bot, rib_step=2.1)
-                _corrugated_panel(st, hc, hax, haw, xa + 2.9, xb, y_brick + 0.28, y_eave, lw_p, side, galv, rib_step=2.1)
+                _corrugated_panel(lap, hc, hax, haw, xa + 2.9, xb, y_brick + 0.28, y_eave, lw_p, side, galv, rib_step=2.1)
             elif side == -1:
                 _corrugated_panel(slot_p, hc, hax, haw, xa, xb, y_brick + 0.28, y_eave, lw_p, side, c_bot, rib_step=2.2)
             else:
@@ -1416,8 +1419,8 @@ def build_pit_hoist_house(base, mid, far, colm):
         lx_p = end_s * (hhl + 0.04)
         for lw in (-12.5, 0.0, 12.5):
             put_wall_box(st, lx_p - 0.22, lx_p + 0.22, y_brick, y_eave + 0.1, lw - 0.22, lw + 0.22, iron)
-        _corrugated_panel(en if end_s < 0 else st, hc, haw, hax, -hhw, hhw, y_brick + 0.28, y_eave, lx_p, end_s,
-                          oxide_sheet if end_s < 0 else shade("concrete_lt", 0.78, (4, end_s), 0.06), rib_step=3.0)
+        _corrugated_panel(en if end_s < 0 else lap, hc, haw, hax, -hhw, hhw, y_brick + 0.28, y_eave, lx_p, end_s,
+                          oxide_sheet if end_s < 0 else (0.86, 0.84, 0.82), rib_step=3.0)
         # Interior liner on end walls so the drum bay reads enclosed, never see-through.
         ep = [
             _hoist_pt(hc, hax, haw, lx_p - 0.12 * end_s, y_brick + 0.28, -hhw),
@@ -1543,15 +1546,15 @@ def build_pit_hoist_house(base, mid, far, colm):
 
     # 6. Brick chimney with iron tension bands at pit_stack().
     sc = pit_stack()
-    box(stone, (sc[0] - 2.35, -1.5, sc[2] - 2.35), (sc[0] + 2.35, 4.6, sc[2] + 2.35), brick_a)
+    box(brick, (sc[0] - 2.35, -1.5, sc[2] - 2.35), (sc[0] + 2.35, 4.6, sc[2] + 2.35), brick_a)
     box(stone, (sc[0] - 2.6, 4.6, sc[2] - 2.6), (sc[0] + 2.6, 5.15, sc[2] + 2.6), conc_lt)
-    frustum(stone, (sc[0], sc[2]), 1.80, 1.15, 5.0, 33.6, 10, shade("deep_red", 0.92, (2, 1), 0.06))
+    frustum(brick, (sc[0], sc[2]), 1.80, 1.15, 5.0, 33.6, 10, brick_a)
     for by in (10.5, 16.5, 22.5, 28.5):
         t = (by - 5.0) / (33.6 - 5.0)
         br = 1.80 + (1.15 - 1.80) * t + 0.07
         frustum(st, (sc[0], sc[2]), br, br, by, by + 0.42, 10, iron)
     # Corbeled brick crown + iron cap ring
-    frustum(stone, (sc[0], sc[2]), 1.18, 1.48, 33.1, 34.0, 10, brick_b)
+    frustum(brick, (sc[0], sc[2]), 1.18, 1.48, 33.1, 34.0, 10, brick_b)
     frustum(st, (sc[0], sc[2]), 1.52, 1.52, 34.0, 34.4, 10, iron_hi)
     frustum(colm, (sc[0], sc[2]), 1.55, 1.15, 0.0, 34.0, 8, iron)
 

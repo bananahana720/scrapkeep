@@ -95,6 +95,52 @@ static func is_slot_role(slot_name: String) -> bool:
 	return MaterialSlots.row(slot_name).get("kind", "") == "resource"
 
 
+static func dress_building_slots(root: Node) -> void:
+	if root == null:
+		return
+	var mats := {}
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for si in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(si)
+			if src == null:
+				continue
+			var slot := String(src.resource_name)
+			if slot != "brick" and slot != "lapped_iron":
+				continue
+			if not mats.has(slot):
+				var mat := StandardMaterial3D.new()
+				mat.vertex_color_use_as_albedo = true
+				mat.uv1_triplanar = true
+				var prefix := ""
+				if slot == "brick":
+					prefix = "res://assets/textures/pbr/w1_brick"
+					mat.uv1_scale = Vector3.ONE * 0.16
+					mat.albedo_color = Color(0.95, 0.84, 0.78)
+					mat.roughness = 0.88
+					mat.metallic = 0.0
+				else:
+					prefix = "res://assets/textures/pbr/nb3_w1_sluice_iron"
+					mat.uv1_scale = Vector3.ONE * 0.32
+					mat.roughness = 0.62
+					mat.metallic = 0.72
+				var alb := load(prefix + "_albedo.png") as Texture2D
+				if alb != null:
+					mat.albedo_texture = alb
+				var nrm := load(prefix + "_normal.png") as Texture2D
+				if nrm != null:
+					mat.normal_enabled = true
+					mat.normal_texture = nrm
+					mat.normal_scale = 0.90
+				var rgh := load(prefix + "_roughness.png") as Texture2D
+				if rgh != null:
+					mat.roughness_texture = rgh
+					mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+				mats[slot] = mat
+			mi.set_surface_override_material(si, mats[slot])
+
+
 static func shell_rows(key: String) -> Array:
 	return ROWS.get(key, {}).get("shells", [])
 

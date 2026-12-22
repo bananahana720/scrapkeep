@@ -9,6 +9,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const MineGallery := preload("res://src/presentation/mine_gallery.gd")
 const LAMP_HALO_SHADER := preload("res://assets/park/lamp_halo.gdshader")
+const OLD_WORKINGS_ROCK_SHADER := preload("res://assets/park/old_workings_rock.gdshader")
 const MINE_LAMP_GLB := "res://assets/models/world_two/sink_lamp_post.glb"
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -570,7 +571,11 @@ func _parts(path: String) -> Array:
 				if source != null:
 					slot = String(source.resource_name)
 				var mat: Material = null
-				if slot in ["world_rock", "world_rock_loose"]:
+				if path.ends_with("old_workings.glb") and String(view.name) == "OldWorkingsRock":
+					var ow_mat := ShaderMaterial.new()
+					ow_mat.shader = OLD_WORKINGS_ROCK_SHADER
+					mat = ow_mat
+				elif slot in ["world_rock", "world_rock_loose"]:
 					WorldSurface.dress(scene)
 					mat = view.get_surface_override_material(0)
 				else:
@@ -1532,10 +1537,9 @@ class RidgeHoist extends RefCounted:
 
 
 static func moab_arch_specs() -> Array:
-	# Old timbered underground workings uncovered by the open pit bench cut at (-315, -455) and (115, -250).
-	# The former third sandstone arch at (265, -245) is dropped (nothing lands there).
+	# Old timbered underground workings uncovered by the open pit bench cut at (115, -250).
+	# Former freestanding monument at (-315, -455) and third arch at (265, -245) are removed.
 	return [
-		{"at": Vector2(-315.0, -455.0), "yaw": deg_to_rad(45.0), "scale": 1.0},
 		{"at": Vector2(115.0, -250.0), "yaw": deg_to_rad(-22.0), "scale": 1.0},
 	]
 

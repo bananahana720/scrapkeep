@@ -610,6 +610,7 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		root = LandmarkProxy.BEAM_ROOT.get(kind)
 	node.name = "Landmark_%s" % String(row.get("id", "landmark"))
 	node.set_meta("landmark_kind", kind)
+	RecipeProps.dress_building_slots(node)
 	RecipeProps.place_effect(node, park.get("map", ""), "landmark", kind)
 	if String(row.get("light", "")) == ANCIENT_BEAM and root is Vector3:
 		LandmarkBeam.make(node, node.transform * (root as Vector3), float(row["sight_top"][1]), anchor_y)
