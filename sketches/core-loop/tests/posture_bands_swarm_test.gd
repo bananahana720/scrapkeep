@@ -62,7 +62,7 @@ const HOIST_TOP := 29.0
 const RUN_CAP_S := 300.0
 const TURN_S := 30.0
 const LOW_DWELL_M := 0.01
-const DRIVER_PATH := "res://src/combat/warden_swarm.gd"
+const DRIVER_PATH := "res://tests/support/hive_hoist.gd"
 # 2026-10-11 (w13 KF-BOT, base b2c6fa3 plus the bot's latch arm, tools/bot_driver.gd _anchor_fight): re-measured
 # with the latch arm on, eight seeds, cut at RUN_CAP_S 300 s, three sweeps on a loaded machine (load 46 to 60), all
 # three identical: grown 118.32 s of [139.63, 93.86, 105.69, 131.11, 98.16, 151.46, 117.9, 118.32]; small 164.03 s
