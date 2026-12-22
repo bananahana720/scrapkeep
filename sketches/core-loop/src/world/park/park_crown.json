@@ -8688,6 +8688,10 @@
    "width_m": 6.2
   }
  ],
+ "ring_rows": [
+  {"id": "ring_line", "kind": "line", "at": [110, -185], "heading_deg": 0},
+  {"id": "ring_repair", "kind": "repair", "at": [8, 228], "heading_deg": 0}
+ ],
  "survival_rows": [
   {
    "id": "bajada_storm_yard",

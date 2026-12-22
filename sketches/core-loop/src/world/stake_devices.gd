@@ -151,7 +151,7 @@ static func make_offer(device_kind: String, tier: int, pay: String, run, rng: Ra
 				o["part_tier"] = int(Parts.row(o.win).get("tier", tier)) if o.win != "" else tier
 			if pay == "cogs":
 				o["cost_kind"] = "cogs"
-				o["cost"] = Fabricators.off_shelf_price(tier, 0)
+				o["cost"] = Fabricators.off_shelf_price(tier, int(run.stage))
 		"scrap":
 			o["win"] = int(round(float(o["cost"]) * SCRAP_PER_HP_PAID))
 		"heal":

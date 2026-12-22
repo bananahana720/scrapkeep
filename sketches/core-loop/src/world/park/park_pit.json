@@ -3080,8 +3080,8 @@
    "activity": "cracked_cache",
    "site": "pit",
    "at": [
-    210,
-    -230
+    -190,
+    -250
    ],
    "pack": [],
    "pay": {
@@ -3401,6 +3401,26 @@
     ]
    ],
    "width_m": 5.5
+  }
+ ],
+ "ring_rows": [
+  {
+   "id": "ring_line",
+   "kind": "line",
+   "at": [
+    0,
+    -232.5
+   ],
+   "heading_deg": 0
+  },
+  {
+   "id": "ring_repair",
+   "kind": "repair",
+   "at": [
+    0,
+    102.5
+   ],
+   "heading_deg": 0
   }
  ],
  "survival_rows": [

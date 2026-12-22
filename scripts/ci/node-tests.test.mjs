@@ -196,6 +196,8 @@ test("CLI skips empty shards without running bare node --test and fails closed o
     for (const rel of [
       "scripts/ci/node-tests.mjs",
       "scripts/ensure-node-modules.mjs",
+      "scripts/stems-sync.mjs",
+      "scripts/lib/git.mjs",
       "scripts/lib/cli.mjs",
       "scripts/lib/fs-walk.mjs",
     ]) {

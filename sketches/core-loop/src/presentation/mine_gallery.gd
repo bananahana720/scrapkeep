@@ -53,7 +53,7 @@ static func hang(fx: DigFx, plan: Dictionary, frame := Transform3D.IDENTITY, gro
 		gallery.add_child(piece.instantiate())
 	fx.add_child(gallery)
 	gallery._dress(plan)
-	gallery._rake(plan.dust, fx.lamp_centres)
+	gallery._rake(plan, fx.lamp_centres)
 	gallery._move(0.0)
 	fx.drive_advanced.connect(gallery._move)
 
@@ -62,9 +62,11 @@ func _dress(plan: Dictionary) -> void:
 	var stone := ShaderMaterial.new()
 	stone.shader = Stone
 	stone.set_shader_parameter("stone", load("res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png"))
+	stone.set_shader_parameter("dry_rock", plan.dry_rock)
 	var steel := ShaderMaterial.new()
 	steel.shader = Metal
 	steel.set_shader_parameter("iron", load("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png"))
+	steel.set_shader_parameter("dry_rock", plan.dry_rock)
 	for view: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		# The ceiling and pendants span the park. Their light is baked into
 		# the rock rather than redrawing the entire vault in every shadow split.
@@ -159,7 +161,7 @@ func _pool_origin(socket: Node3D) -> Vector3:
 	return _spill_position(socket)
 
 
-func _rake(density: float, lamps: Array[Vector3]) -> void:
+func _rake(plan: Dictionary, lamps: Array[Vector3]) -> void:
 	var warm := find_children("Gantry_*", "Node3D", true, false)
 	var vents := find_children("Rift_*", "Node3D", true, false)
 	var size := transform.basis.x.length()
@@ -168,9 +170,9 @@ func _rake(density: float, lamps: Array[Vector3]) -> void:
 	for socket: Node3D in warm:
 		pools.add_pool(_pool_origin(socket), Palette.SODIUM, 19.5 * size * size, 54.0)
 	for socket: Node3D in find_children("OreLode_*", "Node3D", true, false):
-		pools.add_pool(_pool_origin(socket), Color("4ccfff"), 17.0 * size * size, 56.0)
+		pools.add_pool(_pool_origin(socket), plan.lode, 17.0 * size * size, 56.0)
 	for vent: Node3D in vents:
-		pools.add_pool(vent.position + Vector3.UP * (31.0 + _lift), Color("6dcfff"), 18.0 * size * size, 66.0)
+		pools.add_pool(vent.position + Vector3.UP * (31.0 + _lift), plan.vent, 18.0 * size * size, 66.0)
 	var local := transform.affine_inverse()
 	# Consecutive lamp hoods on one wall share a single patch of light.
 	var cursor := 0
@@ -190,7 +192,7 @@ func _rake(density: float, lamps: Array[Vector3]) -> void:
 	for i in _cars.instance_count:
 		_spill.add_pool(Vector3.ZERO, Palette.SODIUM, 15.5 * size * size, 47.0)
 	for i in _cages.instance_count:
-		_spill.add_pool(Vector3.ZERO, Color("61ceff"), 27.0 * size * size, 61.0)
+		_spill.add_pool(Vector3.ZERO, plan.cage, 27.0 * size * size, 61.0)
 	_spill.build(bulb)
 	_spill.visibility_range_end = 0.0
 	add_child(_spill)
@@ -224,7 +226,7 @@ func _rake(density: float, lamps: Array[Vector3]) -> void:
 	var mist := ShaderMaterial.new()
 	mist.shader = Dust
 	mist.render_priority = -17
-	mist.set_shader_parameter("extinction", density)
+	mist.set_shader_parameter("extinction", plan.dust)
 	mist.set_shader_parameter("opacity_limit", .78)
 	var haze := MeshInstance3D.new()
 	haze.name = "ColdAir"

@@ -1,5 +1,6 @@
 extends Node
 
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CompanionBody := preload("res://src/presentation/companion_body.gd")
@@ -363,7 +364,8 @@ func advance(delta: float) -> void:
 		_disc_ink.set_shader_parameter("swell", thump())
 	var live_ambience := not _reduced_motion()
 	if _lamp != null:
-		_lamp.light_energy = WorldLook.TITLE.lamp_energy * (1.0 + (0.24 * sin(_clock * 1.45) if live_ambience else 0.0))
+		var glow: float = WorldLook.TITLE.lamp_energy
+		_lamp.light_energy = FlashGuard.spike(glow, glow * (1.0 + (0.24 * sin(_clock * 1.45) if live_ambience else 0.0)))
 	if _crane != null:
 		_crane.rotation.y = _crane_yaw + (sin(_clock * 0.48) * 0.14 if live_ambience else 0.0)
 	_step_motes(live_ambience)

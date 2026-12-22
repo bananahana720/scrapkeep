@@ -22,7 +22,7 @@ const Registry := preload("res://src/core/content_registry.gd")
 # sound -> {count, why}. count is how many counted rows hear it today; a row joining a share raises it.
 const SHARED := {
 	"beacon_hum": {"count": 2, "why": "one rising hum for a charge climbing: the beacon and a weak point opening (the gauge and vent have their own sounds since wave 44 and wave 52)"},
-	"found_chime": {"count": 16, "why": "the find chime for a small paid or opened thing (an activity done, a route opened, a lap ended); all rewards"},
+	"found_chime": {"count": 15, "why": "the find chime for a small paid or opened thing (an activity done, a route opened); all rewards"},
 	"scrap_tick": {"count": 3, "why": "a scrap pip: scrap picked up, a Brindle reel, a lap checkpoint; all small pay"},
 	"part_get": {"count": 2, "why": "a part taken: gained from a drop or picked from a tree"},
 	"boost_whoosh": {"count": 9, "why": "the ball being carried faster: a boost, a sprint and each ride's lift; all one 'you are moving faster' whoosh"},
@@ -78,6 +78,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_t.eq("lap finish sounds its own pair of beeps", Rows.sound("lap_finished"), "lap_done_beeps")
 	var counted := _counted({})
 	_t.check("share list: the scan counted rows", counted.rows >= 200, str(counted.rows))
 	_shares(counted.by)

@@ -124,8 +124,12 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	outside = _ground(s.global_position + Vector3(14.0, 0.0, 0.0))
 	await _tick(outside, 2)
 	var enemies_before := get_nodes_in_group("enemy").size()
-	var inside := _ground(s.global_position + Vector3(4.0, 0.0, 0.0))
+	var inside := _ground(s.global_position + s.global_position.normalized() * 6.0)
 	await _tick(inside)
+	_report("door warning", s.warning_left > 0 and s.pack.is_empty(), "no crew during warning")
+	await _tick(s.crew_exits.back(), 48)
+	_report("blocked last exit", s.warning_left < 0 and s.pack.is_empty(), "wait for a clear mouth before warning again")
+	await _tick(inside, 47)
 	var kinds: Array = s.pack.map(func(enemy): return String(enemy.kind))
 	_report("one named-kind pack", s.started and kinds == [kind, kind, kind]
 		and get_nodes_in_group("enemy").size() == enemies_before + 3, str(kinds))
@@ -142,6 +146,13 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	_report("partial pack", not s.done and s.pickup == null and _done.count("enemy_camp") == done_before, "two dead pays nothing")
 	pack[2].take_damage(100000.0)
 	await _tick(outside, 2)
+	var dest = _game.ctx.destructibles
+	if dest == null or not is_instance_valid(dest):
+		dest = _game.world.activities.get_node_or_null("CampActivityDestructibles")
+	if dest != null and s.camp_piece_id != "" and dest.has_piece(s.camp_piece_id) and dest.state_of(s.camp_piece_id) == "intact":
+		_report("machine still intact", not s.done and s.pickup == null, "pack dead waits for machine break")
+		dest.hit_piece(s.camp_piece_id, "ram", 200.0, s.global_position, Vector3.FORWARD, 18.0, false, "ram")
+		await _tick(outside, 2)
 	_report("pack dead", s.done and not s.view.lit() and _done.count("enemy_camp") == done_before + 1, "camp finishes once")
 	_report("named pickup", s.pickup != null and s.pickup_part == named, "want %s, got %s" % [named, s.pickup_part])
 	if s.pickup == null:

@@ -556,10 +556,12 @@ static func _at(terrain, site: Dictionary) -> Vector3:
 	return Vector3(x, float(site.y) if site.y != null else terrain.height(x, z), z)
 
 
-func _make_water(surface: WaterSurface) -> WaterView:
+func _make_water(entry: Dictionary) -> WaterView:
 	var water := WaterView.new()
+	water.site = entry.site
+	water.geometry = entry.geometry
+	water.setup(entry.water_surface)
 	add_child(water)
-	water.setup(surface)
 	return water
 
 
@@ -571,7 +573,7 @@ func prepare_water_views() -> bool:
 		for id in _prepared:
 			var entry: Dictionary = _prepared[id]
 			if entry.has("water_surface"):
-				_water_views[id] = _make_water(entry.water_surface)
+				_water_views[id] = _make_water(entry)
 		_preview_frame = Engine.get_frames_drawn()
 	if not _water_views.is_empty():
 		if Engine.get_frames_drawn() <= _preview_frame:
@@ -586,12 +588,10 @@ func _land_water(row: Dictionary, state: Dictionary) -> void:
 	# and its depth still change exclusively on the original landing tick.
 	var water: WaterView = _water_views.get(row.id)
 	if water == null:
-		water = _make_water(state.water_surface)
+		water = _make_water(state)
 	else:
 		_water_views.erase(row.id)
 		water.show()
-	water.site = state.site
-	water.geometry = state.geometry
 	var depth := minf(ParkSchema.MAX_EVENT_WATER_M, maxf(0.0, float(row.effect.get("depth_m", 0.0))))
 	state.start_depth_m = depth if row.kind == "drain" else 0.0
 	for existing in _water_field.surfaces:
