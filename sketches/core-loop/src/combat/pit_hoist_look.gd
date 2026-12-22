@@ -85,9 +85,9 @@ func _plain(key: String, colour: Color, metal: float) -> StandardMaterial3D:
 
 
 # The cage and flying props can cross the lens. Leave the running surfaces opaque.
-static func at_lens(paint: StandardMaterial3D) -> StandardMaterial3D:
+static func at_lens(paint: StandardMaterial3D, clearance := 0.0) -> StandardMaterial3D:
 	var copy: StandardMaterial3D = paint.duplicate()
-	EnemyModelKit.fade_at_lens(copy)
+	EnemyModelKit.fade_at_lens(copy, clearance)
 	return copy
 
 

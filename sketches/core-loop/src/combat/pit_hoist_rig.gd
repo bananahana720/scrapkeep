@@ -209,7 +209,8 @@ func _build_cage() -> void:
 	add_child(cage)
 	cage.add_child(Look.view(Look.drum(HATCH - 0.2, 0.4), Look.at_lens(_look.iron()), Vector3.DOWN * 0.2))
 	cage.add_child(Look.view(Look.drum(HATCH - 0.1, 0.4), Look.at_lens(_look.bright_iron()), Vector3.UP * (Hoist.LEVEL - 0.2)))
-	var timber := Look.at_lens(_look.timber())
+	# The long props span the resting camera arm as they swing past the ball.
+	var timber := Look.at_lens(_look.timber(), 4.75)
 	for k in Hoist.PROP_CHIPS:
 		var prop := Look.view(Look.drum(PROP_RADIUS, Hoist.HUNG, 9), timber, prop_offset(k) + Vector3.DOWN * Hoist.HUNG * 0.5)
 		cage.add_child(prop)

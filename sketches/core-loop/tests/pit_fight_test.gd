@@ -328,8 +328,8 @@ func _ore_marks() -> void:
 func _retry_fall() -> void:
 	var old = pit.rig
 	var paint: BaseMaterial3D = old.props[0].material_override
-	t.check("falling timber fades at the lens", paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-		and paint.distance_fade_min_distance >= 2.0 and paint.distance_fade_max_distance > paint.distance_fade_min_distance)
+	t.check("falling timber clears the resting camera arm", paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		and paint.distance_fade_min_distance >= 7.5 and paint.distance_fade_max_distance > paint.distance_fade_min_distance)
 	pit.on_chunk_lost(warden, 1)
 	for i in 3 * Engine.physics_ticks_per_second:
 		await physics_frame
