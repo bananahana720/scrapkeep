@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Music := preload("res://src/presentation/music_engine.gd")
@@ -293,6 +294,8 @@ func _set_chime(game: Node, audio) -> void:
 		var row: Dictionary = Synergies.ROWS[case[0]]
 		_pump_to(audio, engine.clock + 3000)
 		banner.dismiss(true)
+		# The stage's own cards and the driving lesson hold the screen at a run's start.
+		ClearScreen.now(game)
 		audio.cue_log.clear()
 		engine.stinger_starts.clear()
 		var head := engine.clock
@@ -314,6 +317,7 @@ func _set_chime(game: Node, audio) -> void:
 	# A set finished in a fight: the banner is held, and the chime with it.
 	var held: Dictionary = Synergies.ROWS["hair_trigger"]
 	banner.dismiss(true)
+	game.ctx.screen_busy.drop_all()
 	audio.cue_log.clear()
 	# The screen's one gate holds the card (screen_busy.gd, wave 36): a busy source stands in for the fight.
 	var fight := [true]
@@ -441,6 +445,10 @@ func _start_game() -> Node:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.player.set_frozen(true)
+	# Held at rest: a ball caught mid-fall counts as in flight, and nothing new comes up then.
+	game.player.set_physics_process(false)
+	game.player.state.grounded = true
+	game.player.state.velocity = Vector3.ZERO
 	var audio = game.presentation.audio
 	audio.bake_now()
 	audio.set_process(false)

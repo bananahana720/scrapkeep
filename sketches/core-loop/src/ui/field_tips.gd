@@ -170,13 +170,16 @@ func _put_up(id: String) -> void:
 	if seen(id):
 		return
 	showing = id
-	if id == "radio":
-		var deck = game.get("radio_deck")
-		if deck != null and deck.dial != null:
-			deck.dial.teach()
 	_shown_for = 0.0
 	_told = false
 	hud.toast(TIPS[id], Palette.SAND, "diamond", 3)
+
+
+# The keys light under the dial while the words about them are on screen.
+func _light_dial_keys() -> void:
+	var deck = game.get("radio_deck")
+	if deck != null and deck.dial != null:
+		deck.dial.teach()
 
 
 func _step_showing(delta: float) -> void:
@@ -184,6 +187,8 @@ func _step_showing(delta: float) -> void:
 		return
 	var words: String = TIPS[showing]
 	if hud.toast_on_screen() == words:
+		if showing == "radio" and _shown_for == 0.0:
+			_light_dial_keys()
 		_shown_for += delta
 		if not _told and _shown_for >= MIN_SHOWN:
 			_told = true

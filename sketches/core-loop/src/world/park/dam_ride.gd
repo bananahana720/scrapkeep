@@ -15,6 +15,7 @@ var _collecting := false
 var _climbed := false
 var _entered := false
 var _run_up := false
+var _carrying := false
 var _rig
 var _spray: ColorRect
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -48,7 +49,13 @@ func clear() -> void:
 		_rig.reset_gates()
 
 
+# Whether the water had the ball on the last step, not just whether this ride is set up.
+func carrying() -> bool:
+	return _carrying
+
+
 func step(delta: float, player, offers: Array, chosen: bool) -> bool:
+	_carrying = false
 	var pos: Vector3 = player.shown_position() - foot
 	var v: Vector3 = player.state.velocity
 	var gravity: float = player.tuning.f("gravity")
@@ -83,6 +90,7 @@ func step(delta: float, player, offers: Array, chosen: bool) -> bool:
 			_push_toward(player, Vector3(-pos.x, 0.0, -pos.z - 20.0), v)
 		return false
 	_collecting = false
+	_carrying = pos.z >= 0.0 or _entered
 	if not _entered and pos.z >= 0.0:
 		_entered = true
 		spill = maxf(spill, v.z)
