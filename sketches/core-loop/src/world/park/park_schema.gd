@@ -129,7 +129,7 @@ const FITS := ["seat", "tile", "drape"]
 const COVERS := ["hard", "soft", "surface"]
 const CLEAR_VIEW_FIELDS := {"depth_m": "n", "half_width_m": "n"}
 # A landing curve (stamp "catch"): size[1] is the height of its edge; the slopes are rise over run at its foot and edge.
-# A butte with this field has one all the way round instead of its slope.
+# A butte with this field has one all the way round instead of its slope, and may say how far it reaches in ("side_m").
 const CATCH_FIELDS := {"drop": "n", "foot_slope": "n", "edge_slope": "n"}
 const SMASH_PIECES := ["warp_frame", "dye_vat", "wind_screen", "rope_spool", "cloth_line", "stone_basket", "deck_kite", "wheel_cover", "cage_rope"]
 # Things to smash that stand in groups: "at" is [x, z, yaw] for each, and [x, z, yaw, y] for one that hangs. Optional:
@@ -634,7 +634,10 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 	if row["stamp"] != "butte" and (row["stamp"] == "catch") != row.has("catch"):
 		_add(out, id, "catch", "the catch stamp and the catch field need each other")
 	elif row.has("catch"):
-		_fields(out, id, row["catch"], CATCH_FIELDS)
+		if _fields(out, id, row["catch"], CATCH_FIELDS) and row["catch"].has("side_m"):
+			var side = row["catch"]["side_m"]
+			if row["stamp"] != "butte" or not _is_num(side) or side <= 0.0 or side > minf(row["size"][0], row["size"][2]) * 0.5:
+				_add(out, id, "catch", "side_m belongs to a butte and fits inside it")
 	if row.has("music_layer"):
 		var layer = row["music_layer"]
 		if not layer is String or not String(layer).begins_with(MUSIC_LAYER_PREFIX) or not EventKinds.WORLD_ROWS.has(layer):

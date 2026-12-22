@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "87c59fc991a58b3264546c30df39daf9920ec579052eecaf177ac9cf7c6a04fe",
+  "bake_sha256": "9973fc8d2eb2873af836bd6716b711760a5707ebe48b8bc0e41cd90c3d4f11cb",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,29 +15,29 @@
       "rule": "sight"
     }
   ],
-  "bytes": 168127,
-  "edges": 37767,
+  "bytes": 169027,
+  "edges": 37775,
   "files": {
-    "deposits.bin": "668557696d901d9febc6838489ad1dbd0d7abafb73508f36fbde4649f3b25600"
+    "deposits.bin": "638487cc186d8fa228e1c4697d232df3d2cdcf70ade642101f5a42acdec63794"
   },
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 4187,
-    "line": 183,
+    "door_ok": 4185,
+    "line": 185,
     "open": 5048,
-    "sight_ok": 5737,
+    "sight_ok": 5710,
     "under": 35353
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "908afe8f9ee991e8d15ccb8b4fb0a62e95af8f78a172ded83581dc6cec819e77",
+  "graph_sha256": "38292f1c5e1b056feddabf2997f1a7ddccc308ee528028acf8647ad9a7c55a54",
   "line_errors": [],
   "line_path_nodes": 75,
   "longest_est_m": 1733,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "748c4c3095b7f21e0583bd606c7506d01109792fa16b44d85ab0609d9f61f249",
+  "park_sha256": "aa37dee8aea9c8b4cebac3ac67d9331fdad541a1dc0fc3448d40b68348f4531b",
   "pockets": [
     {
       "clear_ring": [],
@@ -149,7 +149,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 522,
+      "d_landmark": 521,
       "d_spawn": 901,
       "detour_m": 96,
       "door_at": [
@@ -176,7 +176,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 608,
+      "d_landmark": 607,
       "d_spawn": 885,
       "detour_m": 160,
       "door_at": [
@@ -200,7 +200,7 @@
       "site": "loom_deck"
     }
   ],
-  "reward_ratio": "0.785",
+  "reward_ratio": "0.786",
   "ride_edges": 23,
   "routes": {
     "east": [],
@@ -216,7 +216,7 @@
     "run": true
   },
   "spawn_beacon_m": 1285,
-  "spawn_beacon_share": "0.742",
+  "spawn_beacon_share": "0.741",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -233,7 +233,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1226.1,
+        "cost": 1225.7,
         "d_landmark": 85.3,
         "name": "keel_rib_w",
         "on_route": true,
@@ -241,7 +241,7 @@
         "viable": false
       },
       {
-        "cost": 1226.1,
+        "cost": 1225.7,
         "d_landmark": 85.3,
         "name": "keel_rib_e",
         "on_route": true,
@@ -249,7 +249,7 @@
         "viable": false
       },
       {
-        "cost": 1208.7,
+        "cost": 1208.3,
         "d_landmark": 75.9,
         "name": "rope_field",
         "on_route": true,
@@ -266,7 +266,7 @@
       },
       {
         "cost": 875.5,
-        "d_landmark": 541.2,
+        "d_landmark": 540.6,
         "name": "loom_net_pad",
         "on_route": false,
         "rank": 1,
@@ -274,7 +274,7 @@
       },
       {
         "cost": 873.9,
-        "d_landmark": 411.2,
+        "d_landmark": 410.7,
         "name": "glide_bowl",
         "on_route": true,
         "rank": 0,
@@ -282,7 +282,7 @@
       },
       {
         "cost": 839.1,
-        "d_landmark": 464.5,
+        "d_landmark": 464.0,
         "name": "loom_bench",
         "on_route": false,
         "rank": 0,
@@ -290,7 +290,7 @@
       },
       {
         "cost": 826.9,
-        "d_landmark": 504.5,
+        "d_landmark": 504.0,
         "name": "loom_yard",
         "on_route": false,
         "rank": 2,
@@ -298,7 +298,7 @@
       },
       {
         "cost": 290.5,
-        "d_landmark": 1026.6,
+        "d_landmark": 1026.1,
         "name": "tram_head",
         "on_route": false,
         "rank": 0,
@@ -306,7 +306,7 @@
       },
       {
         "cost": 53.4,
-        "d_landmark": 1242.1,
+        "d_landmark": 1241.6,
         "name": "lookout_shoulder",
         "on_route": false,
         "rank": 0,
@@ -314,7 +314,7 @@
       },
       {
         "cost": 0.0,
-        "d_landmark": 1196.8,
+        "d_landmark": 1196.2,
         "name": "lookout_mesa_fall",
         "on_route": true,
         "rank": 0,

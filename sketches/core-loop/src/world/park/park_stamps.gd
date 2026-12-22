@@ -80,8 +80,10 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			return 0.0
 		match f["stamp"]:
 			"butte":
-				var up := clampf((1.0 - r) / BUTTE_SIDE, 0.0, 1.0)
-				return h * up if (f["catch"] as Dictionary).is_empty() else h + catch_rise(f["catch"], up, butte_side_m(f))
+				if (f["catch"] as Dictionary).is_empty():
+					return h * clampf((1.0 - r) / BUTTE_SIDE, 0.0, 1.0)
+				var side := butte_side_m(f)
+				return h + catch_rise(f["catch"], clampf((1.0 - r) * minf(length, width) * 0.5 / side, 0.0, 1.0), side)
 			"spire":
 				return h * smoothstep(1.0, 0.4, r)
 			"bowl":
@@ -150,8 +152,9 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 	return 0.0
 
 
+# How far a butte's side reaches in from its foot. A landing curve can name its own "side_m".
 static func butte_side_m(f: Dictionary) -> float:
-	return minf(f["length"], f["width"]) * 0.5 * BUTTE_SIDE
+	return float((f["catch"] as Dictionary).get("side_m", minf(f["length"], f["width"]) * 0.5 * BUTTE_SIDE))
 
 
 # A landing curve: `drop` metres below the edge at its foot (t 0), then up, flatter and flatter, onto the edge (t 1).
