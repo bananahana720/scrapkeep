@@ -27,6 +27,7 @@ class Ball extends RefCounted:
 	func ball_position() -> Vector3: return at
 	func body(): return rigid
 	func add_external_accel(a: Vector3) -> void: last_accel = a
+	func add_velocity(push: Vector3) -> void: rigid.linear_velocity += push
 class Mount extends Node3D:
 	const FAMILY_POINT_RADIUS = Warden.FAMILY_POINT_RADIUS
 	var spec := {"park_landmark": true}
