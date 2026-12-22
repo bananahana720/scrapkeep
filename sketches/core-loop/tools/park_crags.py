@@ -606,8 +606,14 @@ def write(path, built):
     for *points, tri, _ in built:
         pos = points[0]
         spot = np.floor((pos[tri].mean(1)[:, [0, 2]] + HALF) / BLOCK_M).astype(int)
+        order = spot @ [1, 1000]
         for key in np.unique(spot, axis=0):
-            used, back = np.unique(tri[(spot == key).all(1)], return_inverse=True)
+            own = order == key @ [1, 1000]
+            # Two blocks are never drawn to the last bit alike, light would shine through between them. So of the faces
+            # along a seam the block that comes later draws its neighbour's too.
+            touched = np.zeros(len(pos), bool)
+            touched[tri[own]] = True
+            used, back = np.unique(tri[own | (order < key @ [1, 1000]) & touched[tri].any(1)], return_inverse=True)
             blocks.setdefault(tuple(key), []).append((*(a[used] for a in points), back.reshape(-1, 3)))
     with open(path, "wb") as f:
         f.write(struct.pack("<I", len(blocks)))
