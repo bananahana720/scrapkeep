@@ -88,7 +88,9 @@ func _return_leaves() -> void:
 
 
 func step() -> void:
-	if not game.flow.in_stage() or not run.alive() or game.flow.state_name() == "launch":
+	# Nobody buys while a Warden fight is on: it is sealed from the first blow until it is broken.
+	var fight: bool = game.flow.engaged() and game.flow.sealed
+	if fight or not game.flow.in_stage() or not run.alive() or game.flow.state_name() == "launch":
 		station = ""
 		preview = ""
 		vent = false

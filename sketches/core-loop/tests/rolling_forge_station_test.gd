@@ -58,6 +58,7 @@ func _run() -> void:
 	_projection()
 	_meta()
 	await _station()
+	_closed_in_a_fight()
 	_recipes()
 	_carry()
 	game.queue_free()
@@ -147,6 +148,41 @@ func _station() -> void:
 	station.step()
 	var cell: Dictionary = station.cell()
 	_check(not cell.is_empty() and station.commit(station.revision) and cell.part_id in run.parts, "take remaining cell")
+
+
+# The repair vent lies inside the Warden's ring, so a fight there would keep its panel open.
+func _closed_in_a_fight() -> void:
+	var station = game.build.economy
+	var run = game.run
+	var beacon = game.flow.beacon
+	var was := {"sealed": game.flow.sealed, "engaged": game.flow.engaged(), "hp": run.hp}
+	run.hp = run.max_hp * 0.5
+	station.repaired = false
+	game.player.reset_to(beacon.global_position + Vector3.UP * 2.0)
+	game.flow.sealed = true
+	game.flow.set("_engaged", false)
+	station.step()
+	_check(station.can_repair(), "a hurt ball at the vent may repair before the fight")
+	game.flow.set("_engaged", true)
+	station.step()
+	_check(not station.can_repair() and station.preview == "" and station.station == "", "no buying panel in a Warden fight")
+	_check(not station.take("repair"), "and no purchase by its key")
+	game.flow.sealed = false
+	station.step()
+	_check(station.can_repair(), "the vent sells again once the Warden is broken")
+	var edge: float = beacon.radius
+	game.player.reset_to(beacon.global_position + Vector3.RIGHT * (edge + 1.0))
+	station.step()
+	_check(station.can_repair(), "it closes a little farther out than it opens")
+	game.player.reset_to(beacon.global_position + Vector3.RIGHT * (edge + 4.0))
+	station.step()
+	_check(not station.can_repair(), "and closes when the ball rolls away")
+	game.player.reset_to(beacon.global_position + Vector3.RIGHT * (edge + 1.0))
+	station.step()
+	_check(not station.can_repair(), "and does not open again out there")
+	game.flow.sealed = was.sealed
+	game.flow.set("_engaged", was.engaged)
+	run.hp = was.hp
 
 
 func _pad(button: JoyButton, down: bool) -> void:
