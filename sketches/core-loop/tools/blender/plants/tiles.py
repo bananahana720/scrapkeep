@@ -10,6 +10,7 @@ TILES = {
     "clump": [11],
     "blades": [12],
     "seed_head": [13],
+    "leaf": [14, 15],
 }
 
 

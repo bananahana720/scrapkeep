@@ -7,6 +7,11 @@ const Rows := preload("res://src/world/flora_rows.gd")
 const LEAF := preload("res://assets/shaders/flora_leaf.gdshader")
 const BARK := preload("res://assets/shaders/flora_bark.gdshader")
 const LITTER := preload("res://assets/shaders/flora_litter.gdshader")
+const DRIFT := preload("res://assets/shaders/flora_drift.gdshader")
+const LEAF_M := 0.065		# a real leaf
+const LEAF_SEEN_M := 45.0
+# The wind of flora.gdshaderinc and flora_drift.gdshader.
+const WIND := Vector2(0.82, 0.57)
 const DIR := "res://assets/plants/"
 const FADE_M := 4.0
 const PATCH_CELLS := 14
@@ -46,6 +51,7 @@ func _plant(stands: Array, ground: Callable) -> void:
 		_patch(patches, ground, at, float(Rows.SPECIES[species].litter) * size, deg_to_rad(stand[3]))
 	for species: String in placed:
 		_batch(species, placed[species])
+	_shed(stands, ground)
 	var litter := ShaderMaterial.new()
 	litter.shader = LITTER
 	litter.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
@@ -92,6 +98,51 @@ func _batch(species: String, xfs: Array) -> void:
 		view.multimesh = multi
 		add_child(view)
 	scene.free()
+
+
+# Leaves in the air under the trees that shed, all of a park's in one batch.
+func _shed(stands: Array, ground: Callable) -> void:
+	var at: Array[Vector3] = []
+	var falls: Array[Color] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for stand: Array in stands:
+		var row: Dictionary = Rows.SPECIES[stand[0]]
+		var size: float = stand[4]
+		var foot: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
+		for i in int(row.get("drop", 0)):
+			var crown: Array = row.crown
+			var off := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(crown[0]) * size
+			var start := foot + Vector3(off.x, rng.randf_range(crown[1], crown[2]) * size, off.y)
+			var lands := Vector2(start.x, start.z) + WIND * 1.8
+			var floor_y: float = (ground.call(lands.x, lands.y, 0.0) as Vector3).y
+			at.append(start)
+			falls.append(Color(rng.randf(), start.y - floor_y, 0.0, rng.randf()))
+	if at.is_empty():
+		return
+	var quad := QuadMesh.new()
+	quad.size = Vector2(LEAF_M, LEAF_M)
+	var material := ShaderMaterial.new()
+	material.shader = DRIFT
+	material.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
+	quad.material = material
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = true
+	multi.mesh = quad
+	multi.instance_count = at.size()
+	var box := AABB(at[0], Vector3.ZERO)
+	for i in at.size():
+		multi.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
+		multi.set_instance_custom_data(i, falls[i])
+		box = box.expand(at[i]).expand(at[i] - Vector3.UP * falls[i].g)
+	var view := MultiMeshInstance3D.new()
+	view.name = "Drift"
+	view.multimesh = multi
+	view.custom_aabb = box.grow(3.0)
+	view.visibility_range_end = box.size.length() * 0.5 + LEAF_SEEN_M
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(view)
 
 
 # A square of ground-hugging mesh. COLOR.r is the distance from the foot, 0..1.

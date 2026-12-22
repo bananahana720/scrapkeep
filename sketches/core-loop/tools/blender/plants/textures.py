@@ -254,8 +254,30 @@ def clump(rng, seed):
     return sheet.resolve(shade=0.5, reach=16, seed=seed)
 
 
+def dry_leaf(rng, seed):
+    """One fallen leaf, seen flat, curled a little: what drifts down under the trees."""
+    sheet = paint.Sheet(TILE, TILE)
+    body = pick(rng, [(164, 122, 66), (146, 98, 54), (180, 146, 80)], 6)
+    dark = (body[0] - 30, body[1] - 28, body[2] - 18)
+    spine, _ = curve(rng, (TILE * 0.5, TILE * 0.1), math.pi / 2 + rng.uniform(-0.12, 0.12), TILE * 0.82, 16, rng.uniform(-0.035, 0.035), 0)
+    for i in range(len(spine) - 1):
+        t0, t1 = i / (len(spine) - 1), (i + 1) / (len(spine) - 1)
+        # Broad below the middle and drawn out to a point.
+        r0, r1 = (TILE * 0.24 * math.sin(math.pi * t ** 0.72) ** 0.9 * (1.0 + 0.07 * (i % 2)) + 3.0 for t in (t0, t1))
+        sheet.capsule(spine[i], spine[i + 1], r0, r1, pick(rng, [body], 9), pick(rng, [body], 9), 0.12)
+    for i in range(2, len(spine) - 2, 2):
+        for side in (-1, 1):
+            t = i / (len(spine) - 1)
+            reach = TILE * 0.2 * math.sin(math.pi * t ** 0.72)
+            vein, _ = curve(rng, spine[i][:2], heading_at(spine, i) + side * 0.85, reach, 3, -side * 0.08, 60)
+            sheet.path(vein, 2.6, 1.0, dark)
+    sheet.path([(p[0], p[1], 64) for p in spine], 6.0, 1.6, dark)
+    sheet.path([(TILE * 0.5, 6, 0), (spine[0][0], spine[0][1], 0)], 4.0, 5.0, dark)
+    return sheet.resolve(shade=0.25, reach=10, grain=0.16, seed=seed)
+
+
 MAKERS = {"needles": needles, "sage": sage, "dead": dead_twigs, "litter": litter, "blades": blades,
-          "seed_head": seed_head, "clump": clump}
+          "seed_head": seed_head, "clump": clump, "leaf": dry_leaf}
 
 
 def atlas():
