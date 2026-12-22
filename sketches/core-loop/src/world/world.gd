@@ -30,6 +30,7 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
@@ -58,6 +59,7 @@ var _park_warden_chunks := 4
 var _warden_phase := 0
 var view
 var launch
+var pipe_works: Node3D
 var last_miniboss_at := Vector3.INF
 var rogue_plan := {}
 var rogue: Node3D:
@@ -331,6 +333,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
+	_host_pipe_works(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)
@@ -395,6 +398,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	if events != null and events.squall != null:
 		events.squall.unbind_field()
 	_release_destructibles()
+	_release_pipe_works()
 	_release_neutral_works()
 	_home_alive.clear()
 	_home_enemy_map.clear()
@@ -575,6 +579,26 @@ func _untrack_home_enemy_id(eid: int) -> void:
 		_home_alive[hid] = left
 	else:
 		_home_alive.erase(hid)
+## Builds the stage's pipes again, whole.
+func rebuild_pipe_works() -> void:
+	_host_pipe_works(terrain.map())
+
+
+func _host_pipe_works(map) -> void:
+	_release_pipe_works()
+	var rows: Array = map.park.get("pipe_rows", []) if "park" in map else []
+	if rows.is_empty():
+		return
+	pipe_works = PipeWorks.new()
+	pipe_works.name = "PipeWorks"
+	ctx.root.add_child(pipe_works)
+	pipe_works.build(rows, ctx.player, ctx.run, Callable(terrain, "height"))
+
+
+func _release_pipe_works() -> void:
+	if pipe_works != null and is_instance_valid(pipe_works):
+		pipe_works.queue_free()
+	pipe_works = null
 
 
 func _release_destructibles(immediate := false) -> void:
