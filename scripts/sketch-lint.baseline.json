@@ -354,7 +354,7 @@
     "sketches/core-loop/tests/boss_codex_detectors_test.gd": 13,
     "sketches/core-loop/tests/boss_dress_test.gd": 2,
     "sketches/core-loop/tests/boss_flow_test.gd": 3,
-    "sketches/core-loop/tests/boss_lead_line_test.gd": 22,
+    "sketches/core-loop/tests/boss_lead_line_test.gd": 18,
     "sketches/core-loop/tests/boss_momentum_test.gd": 7,
     "sketches/core-loop/tests/boss_music_sections_test.gd": 7,
     "sketches/core-loop/tests/boss_phase_hold_test.gd": 2,
