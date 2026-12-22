@@ -24,23 +24,23 @@ def build():
 
     # Taut: massive 1.5 m diameter laid tarred hawser spanning z in [-20.0, +20.0] (tiles seamlessly!)
     taut = Part("Taut")
-    w3.rope_cyl_uv(taut, "tarred_rope", 0.74, 40.0, 14, (0.0, 0.74, 0.0), rot=rx, color=w3.C_ROPE)
+    w3.rope_cyl_uv(taut, "tarred_rope", 0.74, 40.0, 14, (0.0, 0.80, 0.0), rot=rx, color=w3.C_ROPE)
     for bz in (-14.0, 0.0, 14.0):
-        ring_g(taut, "cast_bronze", 0.70, 0.80, 0.42, segs=16, at=(0.0, 0.74, bz), rot=rx, color=w3.C_BRONZE_DK)
+        ring_g(taut, "cast_bronze", 0.70, 0.80, 0.42, segs=16, at=(0.0, 0.80, bz), rot=rx, color=w3.C_BRONZE_DK)
     w3.finish_pivot(taut, (0.0, 0.0, 0.0), parent=root)
 
     # Frayed: visibly necked-down center section with splayed snapped hemp strands!
     frayed = Part("Frayed")
-    w3.rope_cyl_uv(frayed, "tarred_rope", 0.74, 15.0, 14, (0.0, 0.74, -12.5), rot=rx, color=w3.C_ROPE)
-    w3.rope_cyl_uv(frayed, "tarred_rope", 0.36, 10.2, 12, (0.0, 0.74, 0.0), rot=rx, color=w3.C_ROPE_LT)
-    w3.rope_cyl_uv(frayed, "tarred_rope", 0.74, 15.0, 14, (0.0, 0.74, 12.5), rot=rx, color=w3.C_ROPE)
+    w3.rope_cyl_uv(frayed, "tarred_rope", 0.74, 15.0, 14, (0.0, 0.80, -12.5), rot=rx, color=w3.C_ROPE)
+    w3.rope_cyl_uv(frayed, "tarred_rope", 0.36, 10.2, 12, (0.0, 0.80, 0.0), rot=rx, color=w3.C_ROPE_LT)
+    w3.rope_cyl_uv(frayed, "tarred_rope", 0.74, 15.0, 14, (0.0, 0.80, 12.5), rot=rx, color=w3.C_ROPE)
     for bz in (-14.0, 14.0):
-        ring_g(frayed, "cast_bronze", 0.70, 0.80, 0.42, segs=16, at=(0.0, 0.74, bz), rot=rx, color=w3.C_BRONZE_DK)
+        ring_g(frayed, "cast_bronze", 0.70, 0.80, 0.42, segs=16, at=(0.0, 0.80, bz), rot=rx, color=w3.C_BRONZE_DK)
     for k in range(6):
         a = k * math.tau / 6
         ca, sa = math.cos(a), math.sin(a)
-        y0 = max(0.18, 0.74 + sa * 0.56)
-        y1 = max(0.16, 0.74 + sa * 1.10)
+        y0 = max(0.20, 0.80 + sa * 0.56)
+        y1 = max(0.18, 0.80 + sa * 1.10)
         w3.rope_poly(frayed, "tarred_rope", [
             (ca * 0.56, y0, -4.8),
             (ca * 1.12, y1, -1.6),

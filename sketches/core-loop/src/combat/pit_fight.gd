@@ -35,7 +35,6 @@ var perches: Array = []
 var arrivals := 0
 var slams := 0
 var last_punch := 0.0
-var _locked := false
 var _called := false
 
 
@@ -65,13 +64,12 @@ func offset(warden, delta: float) -> Vector3:
 
 
 func step(warden, delta: float) -> void:
-	_read_lock(warden)
 	_read_ball(warden, delta)
 	_show_height(warden)
 	var target = warden.target
 	var away := Vector2(target.ball_position().x - rig.global_position.x, target.ball_position().z - rig.global_position.z).length()
 	_called = _called or away <= CALL_REACH
-	ore.step(delta, away <= ENGAGE_REACH and not _locked, hoist.phase)
+	ore.step(delta, away <= ENGAGE_REACH, hoist.phase)
 
 
 func on_chunk_lost(warden, left: int) -> void:
@@ -125,7 +123,7 @@ func best_skip(ball: Vector3) -> int:
 
 
 func guarded(i: int) -> bool:
-	return _locked or (perches[i] != null and perches[i].holds())
+	return perches[i] != null and perches[i].holds()
 
 
 func _all_guarded() -> bool:
@@ -141,11 +139,6 @@ func _seat(warden, i: int) -> void:
 	perches[i] = warden.fleet.spawn_formation(Perch.new(warden.fleet, rig.skip_mark(i), rig.bearings[i], rig.ground), rig.skip_mark(i))
 	for drone in perches[i].alive():
 		drone.terrain = rig.ground
-
-
-func _read_lock(warden) -> void:
-	var gate = warden.spec.get("posture_gate")
-	_locked = gate is Callable and gate.is_valid() and gate.call()
 
 
 func _read_ball(warden, delta: float) -> void:

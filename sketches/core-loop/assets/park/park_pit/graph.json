@@ -1,9 +1,9 @@
 {
-  "bake_sha256": "410942981dbf4322fe55ce0eea2773637a4b7847814e40f5799afe92cf7c3bb8",
+  "bake_sha256": "ade1077edffdcedf063e0ffed17fc022f907da36b342f93bb9892fab98fb8b82",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 794385,
-  "edges": 307243,
+  "bytes": 793781,
+  "edges": 307242,
   "first_failed": "",
   "flags": {
     "deck": 16,
@@ -13,26 +13,26 @@
     "sight_ok": 6551,
     "under": 0
   },
-  "full_visit_m": 1915,
-  "full_visit_ratio": "2.087",
-  "graph_sha256": "c4e47805320a182ea5375e4c93894079a30e92e5a66cbe91d07d2f8d27dedc47",
+  "full_visit_m": 2073,
+  "full_visit_ratio": "2.259",
+  "graph_sha256": "3531cd43c3f52018d8ebecfdc68e42e878e874201a933be2c96b7adbf51ab9d2",
   "line_errors": [],
   "line_path_nodes": 109,
   "longest_est_m": 4093,
   "map": "park_pit",
   "nodes": 40417,
-  "park_sha256": "c270a8e93dbfb25b88cee08d90438ed79f00f20841523a23a09f81f0bb79b8f3",
+  "park_sha256": "37682e9c3dcbc952e87bbc22d27cc31f95e16a21b0f626417066c0c1ded8c191",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 619,
-      "d_spawn": 509,
-      "detour_m": 184,
+      "d_landmark": 646,
+      "d_spawn": 549,
+      "detour_m": 224,
       "door_at": [
-        -192,
+        -232,
         -248
       ],
-      "door_m": 184,
+      "door_m": 224,
       "flags": [
         "open",
         "door_ok",
@@ -40,7 +40,7 @@
       ],
       "id": "cache_lip",
       "kind": "cracked_cache",
-      "nearest_door": 246,
+      "nearest_door": 277,
       "nearest_door_id": "bench3_altar",
       "pay_named": "",
       "pay_rarities": [
@@ -52,8 +52,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 503,
-      "d_spawn": 538,
+      "d_landmark": 515,
+      "d_spawn": 549,
       "detour_m": 176,
       "door_at": [
         184,
@@ -80,13 +80,13 @@
     {
       "clear_ring": [],
       "d_landmark": 383,
-      "d_spawn": 675,
-      "detour_m": 168,
+      "d_spawn": 716,
+      "detour_m": 210,
       "door_at": [
-        -176,
-        -32
+        -208,
+        -16
       ],
-      "door_m": 168,
+      "door_m": 210,
       "flags": [
         "open",
         "door_ok",
@@ -94,7 +94,7 @@
       ],
       "id": "bench3_altar",
       "kind": "ambush_altar",
-      "nearest_door": 246,
+      "nearest_door": 277,
       "nearest_door_id": "cache_lip",
       "pay_named": "",
       "pay_rarities": [
@@ -135,14 +135,14 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 451,
-      "d_spawn": 670,
-      "detour_m": 240,
+      "d_landmark": 381,
+      "d_spawn": 721,
+      "detour_m": 242,
       "door_at": [
-        248,
-        -56
+        232,
+        8
       ],
-      "door_m": 240,
+      "door_m": 242,
       "flags": [
         "open",
         "door_ok",
@@ -162,8 +162,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 457,
-      "d_spawn": 618,
+      "d_landmark": 431,
+      "d_spawn": 630,
       "detour_m": 196,
       "door_at": [
         200,
@@ -177,7 +177,7 @@
       ],
       "id": "adit_valve",
       "kind": "valve",
-      "nearest_door": 399,
+      "nearest_door": 446,
       "nearest_door_id": "bench3_altar",
       "pay_named": "",
       "pay_rarities": [],
@@ -186,8 +186,8 @@
       "site": "pit"
     }
   ],
-  "reward_ratio": "0.674",
-  "ride_edges": 11,
+  "reward_ratio": "0.687",
+  "ride_edges": 10,
   "routes": {
     "barge_ramp": [],
     "conveyor_line": [],
@@ -203,7 +203,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 918,
-    "farther_share": "0.212",
+    "farther_share": "0.213",
     "ok": true,
     "run": true
   },
@@ -218,7 +218,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 2.087
+      "value": 2.259
     }
   ],
   "tool_sha256": "2e6e70e024a0934beff95aa484b71e6c31fd21cbef679224fb42eb0748a71cde",
@@ -274,15 +274,15 @@
       },
       {
         "cost": 638.5,
-        "d_landmark": 390.7,
+        "d_landmark": 395.3,
         "name": "bench3_west_berm",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 569.5,
-        "d_landmark": 514.6,
+        "cost": 580.8,
+        "d_landmark": 505.3,
         "name": "bench2_camp_lane",
         "on_route": false,
         "rank": 2,
@@ -290,15 +290,15 @@
       },
       {
         "cost": 538.8,
-        "d_landmark": 469.6,
+        "d_landmark": 479.9,
         "name": "west_bench_pad",
         "on_route": false,
         "rank": 3,
         "viable": true
       },
       {
-        "cost": 526.2,
-        "d_landmark": 491.9,
+        "cost": 538.1,
+        "d_landmark": 506.7,
         "name": "switchback_camp",
         "on_route": false,
         "rank": 0,
@@ -324,7 +324,7 @@
     "count": 102,
     "crossings": {
       "drop": 77,
-      "ride": 9,
+      "ride": 8,
       "walk": 167
     },
     "hidden": [
