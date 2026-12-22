@@ -217,6 +217,8 @@
   {"id": "pit_deep_adit_housing", "tier": 4, "at": [195, -58.4, 40], "size": [3.4, 3.2, 3], "yaw_deg": -25}
  ],
  "fall_rows": [
+  {"id": "moab_tip_cart_1", "kind": "rail_cart", "at": [5, -618], "yaw_deg": 0, "roll_m": 292, "leaves_s": 3},
+  {"id": "moab_tip_cart_2", "kind": "rail_cart", "at": [15, -572], "yaw_deg": 0, "roll_m": 255},
   {"id": "moab_cart_rim", "kind": "ore_cart", "at": [0, -280], "yaw_deg": 25.8, "falls_on": "tailings_burrowers"},
   {"id": "moab_cart_b1", "kind": "ore_cart", "at": [24, -195], "yaw_deg": 19.2},
   {"id": "moab_cart_b2", "kind": "ore_cart", "at": [-24, -110], "yaw_deg": 0},
