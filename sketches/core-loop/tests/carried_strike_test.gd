@@ -70,9 +70,46 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+# How long a strike warns and how long it can be picked up. Free kites shorten only the second.
+func _round(hz: float, free: bool) -> void:
+	var strike := Strike.new([Vector3(0, 0, 20)] as Array[Vector3])
+	if free:
+		strike.free_kites()
+	var warned := 0
+	var lit := 0
+	strike.step(1.0 / hz, Vector3.ZERO, Vector3(0, 0, 14))
+	while strike.needle().is_finite() and warned + lit < hz * 10.0:
+		if strike.live():
+			lit += 1
+		else:
+			warned += 1
+		strike.step(1.0 / hz, Vector3.ZERO, Vector3(0, 0, 14))
+	var label := "%s at %d Hz" % ["free kites" if free else "held kites", int(hz)]
+	t.check("a strike warns for a full second, " + label, absf((warned + 1) / hz - 1.0) < 0.5 / hz, "%.3f s" % ((warned + 1) / hz))
+	var want := 1.5 if free else 3.0
+	t.check("and can be picked up for %.1f s, %s" % [want, label], absf(lit / hz - want) < 1.01 / hz, "%.3f s" % (lit / hz))
+
+
+# The tick that crosses from the warning into the strike hurries only its last part: a whole tick at either speed
+# makes one of these rounds a tick longer or shorter.
+func _crossing() -> void:
+	for uneven in [[0.07, 36], [0.08, 32]]:
+		var strike := Strike.new([Vector3(0, 0, 20)] as Array[Vector3])
+		strike.free_kites()
+		var ticks := 1
+		strike.step(uneven[0], Vector3.ZERO, Vector3(0, 0, 14))
+		while strike.needle().is_finite() and ticks < 100:
+			strike.step(uneven[0], Vector3.ZERO, Vector3(0, 0, 14))
+			ticks += 1
+		t.eq("a round of 2.5 s in ticks of %.2f s" % uneven[0], ticks, uneven[1])
+
+
 func _run() -> void:
+	_crossing()
 	for hz in [60, 90, 120]:
 		_clock(hz)
+		_round(hz, false)
+		_round(hz, true)
 		_drum(hz)
 		await _hardware(hz)
 	_target()

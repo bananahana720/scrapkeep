@@ -124,7 +124,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, resting := false) -> b
 		if not _needle.is_finite():
 			return false
 		_retry = false
-	_age += delta * _rate
+	# Free kites hurry the strike itself, never its warning. A tick that crosses into it hurries only its last part.
+	var warned := minf(delta, maxf(0.0, HUM_S - _age))
+	_age += warned + (delta - warned) * _rate
 	if _age + CLOCK_EPS >= HUM_S + LIVE_S:
 		_needle = Vector3.INF
 	elif live():
