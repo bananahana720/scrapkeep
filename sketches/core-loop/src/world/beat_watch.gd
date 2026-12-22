@@ -34,7 +34,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	fallen.clear()
 	ctx.deep_beat.drop()
 	var map = ctx.terrain.map()
-	_rows = roll(String(map.park.get("map", "")) if "park" in map else "", int(ctx.run.seed), stage)
+	_rows = roll(String(map.park.get("map", "")) if "park" in map else "", int(ctx.run.run_seed), stage)
 
 
 # The run's number decides which places the beat comes to, so the same run hears the same beats.

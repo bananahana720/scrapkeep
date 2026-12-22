@@ -189,6 +189,7 @@ var _slots := AbilitySlots.new()
 var _heading: CenterContainer
 var _objective: Control
 var _status: Control
+var _scene_tween: Tween
 var _toasts: VBoxContainer
 var _toast_row: HBoxContainer
 var _toast_plate: PanelContainer
@@ -670,8 +671,22 @@ func setup(game_ref, menu_profile = null) -> void:
 		part_name.clear()
 		_health.clear()
 		_armor.clear())
+	game.events.quiet_scene.connect(_clear_for_scene)
 	_hud_setup = true
 	layout(_screen_size())
+
+
+# A scene that wants the whole picture. Every readout steps back together and returns
+# together. The caller's bubble is not the display's and may still speak.
+func _clear_for_scene(on: bool) -> void:
+	if _scene_tween != null:
+		_scene_tween.kill()
+	_scene_tween = create_tween().set_parallel(true)
+	for part in get_children():
+		if part is CanvasItem:
+			_scene_tween.tween_property(part, "modulate:a", 0.0 if on else 1.0, 0.0 if UiTokens.reduced_motion else 0.35)
+		elif part is CanvasLayer:
+			part.visible = not on
 
 
 func _build_ach_toast() -> void:

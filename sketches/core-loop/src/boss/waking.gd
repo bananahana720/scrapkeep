@@ -7,12 +7,13 @@ const Finale := preload("res://src/boss/waking_finale.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
+const DamageRule := preload("res://src/core/damage_rule.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
 
 const BOSS_ID := "waking"
 const FLOOR_NAMES := ["Sweep", "Sort", "Throw out"]
 const CALLS := ["Slam a leaf", "Beat repairs", "Feed the broom", "Ride the ramp"]
-const FLOOR_WARN := WakingFloors.WARN
+const FAIR_WARN := 0.9
 const BLOW_HEIGHT := 2.2
 const BLOW_SECONDS := 0.14
 const BANK_IN := 30.0
@@ -34,7 +35,9 @@ var _phases: FightPhases
 var _preview: Node3D
 var _slam := Vector3.INF
 var _last_broom := -INF
+var _last_chip := -INF
 var _finale := Finale.new()
+var _quiet := false
 var _blow: Node3D
 var _falling := false
 var _last_speed := 0.0
@@ -47,6 +50,8 @@ func setup(ctx_ref) -> void:
 	name = "WakingBoss"
 	process_priority = 1
 	ctx.events.slammed.connect(_slam_at)
+	ctx.deep_beat.struck.connect(_knocked)
+	ctx.events.shot_fired.connect(_shot)
 
 
 func _slam_at(at: Vector3, _strength: float, _flatness: float) -> void:
@@ -77,6 +82,7 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_center = pad.global_position + Vector3.UP * PAD_THICK * 0.5
 	_add_bank(pad)
 	floors = WakingFloors.new(FLOOR_NAMES)
+	_set_difficulty()
 	_sieve = ArenaWakingDress.Sieve.new()
 	add_child(_sieve)
 	_sieve.global_position = _center
@@ -126,6 +132,7 @@ func exit_arena() -> void:
 	_dropped_at = -INF
 	_drop_height = 0.0
 	_last_broom = -INF
+	_last_chip = -INF
 	_swing_pass = -1
 	_finale = Finale.new()
 	_falling = false
@@ -222,13 +229,16 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 	var at := _deck()
 	match cue:
 		"rattle", "loose":
-			ctx.events.boss_attack_telegraphed.emit("waking_" + ("bite" if cue == "rattle" else "fall"), FLOOR_WARN)
+			ctx.events.boss_attack_telegraphed.emit("waking_" + ("bite" if cue == "rattle" else "fall"), floors.warn)
 			_sound("grown_rattle", at + _blow_point(cue == "rattle"), 1.12)
+			_trace("throw_" + ("bite" if cue == "rattle" else "fall"))
 			_commit_blow(cue == "rattle")
 		"bite", "fall":
 			_sound("slam_boom", at + _blow_point(cue == "bite"), 0.84)
-			if _land_blow():
-				_hurt(cue)
+			var inside := _land_blow()
+			_trace("%s_%s" % ["in" if inside else "out", cue])
+			if inside:
+				_hurt(cue, _out_of(cue == "bite", flat))
 		"patch", "sweep":
 			_sound("seal_ratchet", at + floors.work_at(), 1.1)
 		"guide":
@@ -243,7 +253,7 @@ func _cue(cue: String, flat: Vector3, clearance: float) -> void:
 			_sound("scrap_rip", at + along * WakingFloors.RING, 0.7)
 		if clock - _last_broom > 2.0 and floors.brush_hits(flat, ctx.player.planar_velocity(), clearance):
 			_last_broom = clock
-			_hurt("broom")
+			_hurt("broom", along.rotated(Vector3.UP, floors.direction * PI * 0.5) * 11.0 + Vector3.UP * 4.0)
 
 
 func _blow_point(bite: bool) -> Vector3:
@@ -252,19 +262,32 @@ func _blow_point(bite: bool) -> Vector3:
 	return floors.lane_from if phase == 2 else floors.hump
 
 
+# Shots cannot hurt it. They chip dust off it, and it answers by showing the leaf that can.
+func _shot(_weapon: String, from: Vector3, to: Vector3) -> void:
+	if not active() or _finale.running() or not is_instance_valid(_sieve):
+		return
+	var at: Vector3 = _sieve.shot_meets(from, to)
+	if not at.is_finite() or clock - _last_chip < 0.12:
+		return
+	_last_chip = clock
+	_sound("clank", at, 1.35)
+	_sieve.answer_shot(at, floors.next_leaf())
+
+
 # The one shared mark for a blow on the deck. It says where and when, it draws
 # itself, and its own outline decides who is hit.
 func _commit_blow(bite: bool) -> void:
 	_clear_blow()
 	var mark := Hazard.new()
+	mark.warn_floor = FAIR_WARN
 	mark.ground = Callable(self, "ground_height_at")
 	var at := _deck() + _blow_point(bite)
 	if bite and phase == 2:
 		mark.commit_lane("waking_bite", Hazard.Threat.Type.INSTANT, at, floors.lane_dir, 0.0, floors.lane_length,
-			WakingFloors.LANE_HALF, BLOW_HEIGHT, FLOOR_WARN, BLOW_SECONDS)
+			WakingFloors.LANE_HALF, BLOW_HEIGHT, floors.warn, BLOW_SECONDS)
 	else:
 		mark.commit_annulus("waking_bite" if bite else "waking_fall", Hazard.Threat.Type.INSTANT, at,
-			Vector2(0.0, WakingFloors.BITE_REACH), BLOW_HEIGHT, FLOOR_WARN, BLOW_SECONDS)
+			Vector2(0.0, WakingFloors.CLIMB_REACH if phase == 4 else WakingFloors.BITE_REACH), BLOW_HEIGHT, floors.warn, BLOW_SECONDS)
 	ctx.root.add_child(mark)
 	_blow = mark
 
@@ -301,9 +324,32 @@ func active_hazards() -> Array:
 	return [_blow] if is_instance_valid(_blow) and not _blow.is_done() else []
 
 
-func _hurt(kind: String) -> void:
-	if ctx.run.big_hit("waking_" + kind, ChallengeDials.damage("waking", 1.0, phase)):
-		_trace("hit_" + kind)
+# The way a blow throws the ball: out of the mark, never back along its own roll.
+func _out_of(bite: bool, flat: Vector3) -> Vector3:
+	var away := flat - _blow_point(bite) * Vector3(1, 0, 1)
+	if bite and phase == 2:
+		away -= floors.lane_dir * away.dot(floors.lane_dir)
+	if away.length() < 0.2:
+		away = Vector3.RIGHT if ctx.player.planar_velocity().is_zero_approx() else ctx.player.planar_velocity().cross(Vector3.UP)
+	return away.normalized() * 9.0 + Vector3.UP * 5.0
+
+
+func _hurt(kind: String, push: Vector3) -> void:
+	if not ctx.run.big_hit("waking_" + kind, ChallengeDials.damage("waking", 1.0, phase)):
+		_trace("spared_" + kind)
+		return
+	_trace("hit_" + kind)
+	ctx.player.add_velocity(DamageRule.shove(ctx.player.state.velocity, push))
+
+
+# Everything a harder shift changes here: how hard, how often, how long the warning,
+# how many blows in a row, how fast the crew repairs and how well a patch holds.
+func _set_difficulty() -> void:
+	floors.pace = ChallengeDials.period(BOSS_ID, 1.0, phase)
+	floors.warn = ChallengeDials.tell(BOSS_ID, WakingFloors.WARN, FAIR_WARN)
+	floors.chain = ChallengeDials.combo(BOSS_ID)
+	floors.patch_time = ChallengeDials.punish(BOSS_ID, WakingFloors.PATCH_SECONDS)
+	floors.patch_holds = not _weak_dial_on()
 
 
 func _trace(event: String) -> void:
@@ -334,10 +380,12 @@ func _finish() -> void:
 # The ball met the last bolt. From here on nothing can hurt and nothing holds the ball.
 func _play_finale(delta: float, ball: Vector3) -> void:
 	var beats := _finale.tick(delta)
-	_sieve.play_finale(floors, _finale.clock, _gaze())
+	_sieve.play_finale(floors, _finale, _gaze())
 	var at: Vector3 = _sieve.finale_at()
 	for beat in beats:
 		match beat:
+			"knock":
+				ctx.deep_beat.fall("waking_bolts", at)
 			"wind":
 				_sound("seal_ratchet", at, 0.7 + 0.3 * _finale.clock / Finale.STRIKE)
 			"strike":
@@ -349,9 +397,6 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 			"place":
 				_trace("place")
 				_sound("seal_ratchet", at, 1.25)
-			"long", "short":
-				_trace(beat)
-				_knock(beat == "long")
 			"speak":
 				ctx.events.boss_spoke.emit("waking.downstairs")
 			"over":
@@ -364,17 +409,22 @@ func _play_finale(delta: float, ball: Vector3) -> void:
 				return
 
 
-# One long blow and one short from far below the deck. The game's shared knock goes in here.
-func _knock(long: bool) -> void:
+# The knock from below, one long blow and one short. The two sounds stand in until
+# ctx.deep_beat brings its own, then this keeps only the hop.
+func _knocked(which: int, _beat: Dictionary) -> void:
+	if not _finale.running():
+		return
+	_finale.blow(which)
+	_trace("knock%d" % which)
 	var below := _center + Vector3.DOWN * 14.0
-	_sound("grown_sub", below, 0.62 if long else 1.0)
-	_sound("slam_boom", below, 0.4 if long else 0.66)
+	_sound("grown_sub", below, 0.62 if which == 1 else 1.0)
+	_sound("slam_boom", below, 0.4 if which == 1 else 0.66)
 
 
 func _still(on: bool) -> void:
-	var audio = _audio()
-	if audio != null:
-		audio.set_stillness(on)
+	if _quiet != on:
+		_quiet = on
+		ctx.events.quiet_scene.emit(on)
 
 
 func _seat() -> void:
@@ -391,6 +441,7 @@ func _advance(next: int) -> void:
 	_clear_blow()
 	floors.descend(next - 1)
 	phase = next
+	_set_difficulty()
 	_falling = true
 	warden.posture_model().chunks = 5 - phase
 	_seat()

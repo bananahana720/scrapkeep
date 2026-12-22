@@ -3728,6 +3728,7 @@ func wire_optional() -> void:
 	else:
 		_listen_optional(events, "boss_phase_changed", _on_boss_phase, true)
 	_listen_optional(events, "boss_defeated", func(): _on_boss_defeated(), true)
+	_listen_optional(events, "quiet_scene", set_stillness, true)
 	_listen_optional(events, "boss_attack_telegraphed", _on_boss_telegraph)
 	_listen_optional(events, "attack_cued", _on_attack_cued)
 	_listen_optional(events, "fight_phase_changed", _on_fight_phase)

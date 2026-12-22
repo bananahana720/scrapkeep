@@ -34,8 +34,11 @@ func _initialize() -> void:
 		_marks(hz)
 		_far_drum(hz)
 		_finale(hz)
+		_broom(hz)
+		_climb_slabs(hz)
 	_guide()
 	_lamps()
+	_dials()
 	quit(_t.verdict())
 
 
@@ -200,7 +203,7 @@ func _sorter(hz: int) -> void:
 	_t.check("the broom cannot drop the player", f.opening < 0 and f.strike(a, true, 0))
 	var arm := Vector3.BACK.rotated(Vector3.UP, f.broom)
 	var run := arm.rotated(Vector3.UP, f.direction * PI * 0.5)
-	_t.check("brush catches slow roll", f.brush_hits(arm * 18, run * 13.5, 1.0))
+	_t.check("brush catches slow roll", f.brush_hits(arm * 18, run * 11.0, 1.0))
 	_t.check("ride with or jump the brush", not f.brush_hits(arm * 18, run * 15.0, 1.0) and not f.brush_hits(arm * 18, Vector3.ZERO, 2.5))
 	f.descend(3)
 	_t.check("crest turns in from the wall", Floors.radius_at(Floors.RAMP_ARC) <= 13.0)
@@ -261,12 +264,23 @@ func _marks(hz: int) -> void:
 	var dt := 1.0 / hz
 	var ball := Vector3.FORWARD * 16.0
 	var travel := Vector3.RIGHT * 15.0
-	var aims := []
-	for tick in 12 * hz:
-		if f.tick(dt, ball, travel) == "rattle":
-			aims.append(f.hump)
-	_t.check("the first bite falls behind a cruising ball", aims[0].x > 4.0 and aims[0].distance_to(ball + travel) > Floors.BITE_REACH, str(aims))
-	_t.check("the second waits where a straight roll will be", aims[1].distance_to(ball + travel) < Floors.BITE_REACH, str(aims))
+	for speed: float in [6.0, 14.0, 24.0, 30.0]:
+		# Straight on, hands off, across the middle of the deck.
+		var g := Floors.new()
+		g.next_attack = 1.0
+		var at := Vector3(12.0 - speed * 2.0, 0, 4)
+		g.hump = Vector3(-6, 0, 0)
+		var least := INF
+		for tick in 4 * hz:
+			at += Vector3.RIGHT * speed * dt
+			var cue := g.tick(dt, at, Vector3.RIGHT * speed)
+			if cue == "rattle":
+				# From the middle of the mark a cruising ball still gets out.
+				_t.check("a mark can be left at 14 m/s", Floors.BITE_REACH / 14.0 < Floors.WARN * 0.5)
+			if cue == "bite":
+				least = at.distance_to(g.hump)
+				break
+		_t.check("a ball that only rolls on at %.0f m/s is bitten at %d Hz" % [speed, hz], least < Floors.BITE_REACH, "%.2f m" % least)
 	f = Floors.new()
 	f.strike(f.target(0), true, 0)
 	var bites := []
@@ -293,7 +307,7 @@ func _marks(hz: int) -> void:
 		if cue in ["bite", "fall"]:
 			blows.append(tick * dt)
 	_t.eq("every repair shakes a slab loose", jobs, [1, 2, 3, 4])
-	_t.check("the slab leads a roll and leaves an exit", f.debris.x > 4.0 and f.debris.distance_to(ball + travel) > Floors.BITE_REACH)
+	_t.check("the slab falls where the roll will be", f.debris.distance_to(ball + travel) < Floors.BITE_REACH)
 	var gap := INF
 	for i in range(1, blows.size()):
 		gap = minf(gap, blows[i] - blows[i - 1])
@@ -327,7 +341,7 @@ func _far_drum(hz: int) -> void:
 		if tick > 2 * hz:
 			least = minf(least, f.hump.distance_to(ball) - Floors.DRUM_SIZE)
 		if cue == "rattle":
-			var aim := (ball + travel * (Floors.LEAD if f.bites % 2 == 0 else Floors.TRAIL)).limit_length(28.0)
+			var aim := (ball + travel * Floors.WARN).limit_length(28.0)
 			var off := absf((aim - f.lane_from).cross(f.lane_dir).y)
 			crossed = crossed and off < 0.1 and (aim - f.lane_from).dot(f.lane_dir) < f.lane_length
 			crossed = crossed and (f.lane_from + f.lane_dir * f.lane_length).length() < 31.0
@@ -358,22 +372,140 @@ func _lamps() -> void:
 # The closing scene on one clock: every beat once, in order, at any rate; quiet between
 # the last bolt and the first knock; a long knock, then one half as long.
 func _finale(hz: int) -> void:
-	var scene := Finale.new()
-	_t.check("the scene waits for the bolt", not scene.running())
-	var beats: Array = []
-	var ups := {"long": 0.0, "short": 0.0}
-	var quiet := 0.0
-	while scene.clock < 14.0:
-		var before := scene.clock
-		beats.append_array(scene.tick(1.0 / hz))
-		var up := Finale.hop(scene.clock)
-		ups.long = maxf(ups.long, up if scene.clock < Finale.SHORT else 0.0)
-		ups.short = maxf(ups.short, up if scene.clock >= Finale.SHORT else 0.0)
-		if before >= Finale.PLACE and scene.clock < Finale.LONG:
-			quiet = maxf(quiet, up)
-	_t.eq("each beat once and in order at %d Hz" % hz, beats,
-		["wind", "wind", "wind", "wind", "wind", "wind", "strike", "place", "long", "short", "speak", "over"])
-	_t.check("two hops, the long one higher", ups.long > 0.9 and ups.short > 0.4 and ups.short < ups.long * 0.6, str(ups))
-	_t.check("nothing stirs before the knock", quiet == 0.0 and Finale.LONG - Finale.PLACE >= 3.0)
-	_t.check("the bolts lie still again before the line", Finale.SPEAK > Finale.SHORT + Finale.SHORT_BEAT + 0.5)
+	for answered in [true, false]:
+		var scene := Finale.new()
+		_t.check("the scene waits for the bolt", not scene.running())
+		var beats: Array = []
+		var ups := {"long": 0.0, "short": 0.0}
+		var quiet := 0.0
+		var knocks: Array = []
+		var spoke_over := false
+		scene.blow(1)
+		while scene.clock < 20.0:
+			for beat in scene.tick(1.0 / hz):
+				beats.append(beat)
+				if beat == "knock" and answered:
+					knocks = [scene.clock + 0.4, scene.clock + 0.4 + Finale.GAP]
+				if beat == "speak":
+					spoke_over = scene.hop() > 0.0
+			if not knocks.is_empty() and scene.clock >= knocks[0]:
+				knocks.pop_front()
+				scene.blow(1 if knocks.size() == 1 else 2)
+			var up := scene.hop()
+			var since := scene.since_knock()
+			if since < 0.0:
+				quiet = maxf(quiet, up)
+			elif since < Finale.GAP - 0.05:
+				ups.long = maxf(ups.long, up)
+			else:
+				ups.short = maxf(ups.short, up)
+		_t.eq("each beat once and in order at %d Hz" % hz, beats,
+			["wind", "wind", "wind", "wind", "wind", "wind", "strike", "place", "knock", "speak", "over"])
+		_t.check("two hops, the first high and the second low", ups.long > 0.9 and ups.short > 0.4 and ups.short < ups.long * 0.6, str(ups))
+		_t.check("nothing stirs before the knock, and the bolts lie still before the line", quiet == 0.0 and not spoke_over)
+	_t.check("three seconds of nothing", Finale.KNOCK - Finale.PLACE >= 3.0)
 	_t.check("the hold before the strike is about two seconds", absf(Finale.STRIKE - 2.0) < 0.2 and Finale.drawn(1.9) > 0.95)
+
+
+# Rolling with the sweep is the way through. Whoever meets the arm otherwise is hit at any
+# speed and any clock. --plant-broom-point asks once a tick, as the old rule did.
+func _broom(hz: int) -> void:
+	var dt := 1.0 / hz
+	var missed := []
+	for speed: float in [0.0, 8.0, 14.0, 24.0, 30.0, 38.0]:
+		for turn: float in [180.0, 135.0, 90.0, 60.0, -90.0, -60.0, -135.0]:
+			var f := Floors.new()
+			f.descend(2)
+			f.age = 5.0
+			var meet := 0.4 + 0.5 * dt
+			var angle := 1.0 + Floors.BROOM_RATE * meet
+			var travel := Vector3.BACK.rotated(Vector3.UP, angle + PI * 0.5 + deg_to_rad(turn)) * speed
+			if speed * cos(deg_to_rad(turn)) >= Floors.BROOM_SPARES:
+				continue
+			f.broom = 1.0
+			var ball := Vector3.BACK.rotated(Vector3.UP, angle) * 16.0 - travel * meet
+			f.ball_at = ball
+			var hit := false
+			for tick in ceili(0.8 * hz):
+				ball += travel * dt
+				f.tick(dt, ball, travel)
+				if T.plant_active("--plant-broom-point"):
+					f.ball_at = ball
+					hit = hit or absf(ball.rotated(Vector3.UP, -f.broom).x) < 0.25
+				else:
+					hit = hit or f.brush_hits(ball, travel, 1.0)
+			if not hit:
+				missed.append([speed, turn])
+	_t.check("nobody slips through the broom at %d Hz" % hz, missed.is_empty(), str(missed))
+	var g := Floors.new()
+	g.descend(2)
+	g.age = 5.0
+	var arm := Vector3.BACK * 16.0
+	g.broom = 0.0
+	g.ball_at = arm
+	_t.check("the ball that rolls with it is spared", not g.brush_hits(arm, Vector3.RIGHT * 12.5, 1.0) and g.brush_hits(arm, Vector3.RIGHT * 11.0, 1.0))
+	_t.check("so is the one that jumps it", not g.brush_hits(arm, Vector3.LEFT * 20.0, 2.1))
+	_t.check("the hub is open ground", not g.brush_hits(Vector3.BACK * 3.0, Vector3.ZERO, 1.0) and g.brush_hits(Vector3.BACK * 5.5, Vector3.ZERO, 1.0))
+
+
+# Three slabs on the climb, one for each third, each where the ride is going and each with
+# the other side of the planks left open.
+func _climb_slabs(hz: int) -> void:
+	for speed: float in [14.0, 24.0]:
+		var f := _at_ramp()
+		var dt := 1.0 / hz
+		var a := 0.1
+		var thrown := 0
+		var caught := 0
+		var open := 0
+		while a < Floors.RAMP_ARC - 0.2:
+			a += speed / Floors.radius_at(a) * dt
+			var at := f.ramp_at(a) + f.ramp_line.rotated(Vector3.UP, a) * 2.0
+			var roll := f.ramp_line.rotated(Vector3.UP, a + PI * 0.5) * speed
+			var cue := f.tick(dt, at * Vector3(1, 0, 1), roll)
+			f.ride(at + Vector3.UP, true)
+			if cue == "loose":
+				thrown += 1
+			if cue == "fall":
+				var flat := f.debris * Vector3(1, 0, 1)
+				caught += int(flat.distance_to(at * Vector3(1, 0, 1)) < Floors.CLIMB_REACH)
+				var other := f.ramp_at(f.ramp_angle(f.debris)) - f.ramp_line.rotated(Vector3.UP, f.ramp_angle(f.debris)) * 3.1
+				open += int(other.distance_to(f.debris) > Floors.CLIMB_REACH + 1.0)
+		_t.eq("a slab for each third of the climb at %.0f m/s, %d Hz" % [speed, hz], thrown, 3)
+		_t.check("each lands on a ride that only goes on", caught == 3, "%d of 3" % caught)
+		_t.check("and leaves the other side open", open == 3, "%d of 3" % open)
+
+
+# A harder shift must be felt in this fight too. Every hand it has on the floor does something.
+func _dials() -> void:
+	var plain := _bitten(Floors.new())
+	var quick := Floors.new()
+	quick.pace = 0.8
+	_t.check("a quicker shift bites sooner", _bitten(quick)[1] < plain[1] - 0.8)
+	var short := Floors.new()
+	short.warn = 0.9
+	_t.near("a shorter warning", _bitten(short)[0], plain[0] - 0.1, 0.03)
+	var twice := Floors.new()
+	twice.chain = 1
+	var bites := _bitten(twice)
+	_t.check("a combo bites twice, never closer than one blow", bites[1] - bites[0] < 3.0 and bites[1] - bites[0] >= Floors.BLOW_GAP, str(bites))
+	for holds in [false, true]:
+		var f := Floors.new()
+		f.descend(1)
+		f.patch_holds = holds
+		f.patch_time = 6.0
+		for tap in 2:
+			f.strike(f.target(1), true, 0)
+		for tick in 7 * 60:
+			f.tick(1.0 / 60.0, Vector3.BACK * 10.0)
+		_t.eq("a quicker crew closes a leaf in half the time", f.leaves[1], Floors.PATCH)
+		f.strike(f.target(1), true, 0)
+		_t.eq("a patch %s" % ("that holds takes two hits" if holds else "gives at one hit"), f.leaves[1], Floors.CRACK if holds else Floors.TORN)
+
+
+func _bitten(f: Floors) -> Array:
+	var out := []
+	for tick in 20 * 60:
+		if f.tick(1.0 / 60.0, Vector3.BACK * 10.0) == "bite":
+			out.append(tick / 60.0)
+	return out

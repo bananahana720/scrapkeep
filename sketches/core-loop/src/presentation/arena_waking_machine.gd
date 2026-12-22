@@ -384,7 +384,7 @@ func work(f: Floors, floor_y: float, gaze := Vector3.FORWARD) -> void:
 	elif k == 2:
 		# It keeps ahead of the player's eyes and above the deck, so the lamps
 		# are in the picture and no leaf is behind it.
-		_head.position = _ahead(f.ball_at, gaze, 32.0, 7.6 + sin(t * 1.4) * 0.3, 1.6)
+		_head.position = _ahead(f.ball_at, gaze, 32.0, 2.4) + Vector3.UP * (7.6 + sin(t * 1.4) * 0.3)
 	elif k == 3:
 		_head.position = Vector3.UP * (7.2 + sin(t * 1.5) * 0.24)
 		if f.reversing > 0.0:
@@ -426,12 +426,19 @@ func _lay_track(f: Floors) -> void:
 	_rail.position.y = at.y * 0.75
 
 
-# A place in the player's view at a set distance. The weight of the thing shows in
-# how slowly it gets there. The view itself is left alone.
-func _ahead(ball: Vector3, gaze: Vector3, reach: float, height: float, rate: float) -> Vector3:
-	var flat := Vector3(gaze.x, 0, gaze.z).normalized()
-	var want := (ball * Vector3(1, 0, 1) + flat * reach).limit_length(46.0) + Vector3.UP * height
-	return _head.position.lerp(want, 1.0 - exp(-rate * get_physics_process_delta_time()))
+# A place in the player's view at a set distance. The machine swings round to it with
+# weight and then rides along with the ball. The view itself is left alone.
+func _ahead(ball: Vector3, gaze: Vector3, reach: float, rate: float) -> Vector3:
+	var from := (_head.position - ball) * Vector3(1, 0, 1)
+	var ease := 1.0 - exp(-rate * get_physics_process_delta_time())
+	var bearing := lerp_angle(atan2(from.x, from.z), atan2(gaze.x, gaze.z), ease)
+	var out := lerpf(from.length(), reach, ease)
+	return (ball * Vector3(1, 0, 1) + Vector3(sin(bearing), 0, cos(bearing)) * out).limit_length(46.0)
+
+
+# The deck ends in a bank. What stands beyond it stands on its rim.
+static func _bank(at: Vector3) -> float:
+	return 6.0 * smoothstep(29.0, 36.0, Vector2(at.x, at.z).length())
 
 
 func _build_last_bolts() -> void:
@@ -444,13 +451,18 @@ func _build_last_bolts() -> void:
 			view.material_override = _cream if bolt == _last else _iron_vc
 
 
+func face_at() -> Vector3:
+	return _head.global_position
+
+
 func finale_at() -> Vector3:
 	return _stage if _stage.is_finite() else _head.position
 
 
 # One clock, one picture at a time: it brings the bolt, draws the ram back, strikes,
 # goes dark, picks up the small bolt that fell out of its own brow, puts it back, stops.
-func play_finale(f: Floors, t: float, gaze: Vector3) -> void:
+func play_finale(f: Floors, scene: Finale, gaze: Vector3) -> void:
+	var t := scene.clock
 	position.y = 0.0
 	var ball := f.ball_at
 	if not _stage.is_finite():
@@ -463,11 +475,13 @@ func play_finale(f: Floors, t: float, gaze: Vector3) -> void:
 	# It stays in front of the eyes until its work is done, then never moves again.
 	if t < Finale.PLACE:
 		var sag := 2.6 * smoothstep(0.0, 1.1, struck) if struck > 0.0 else 0.0
-		_head.position = _ahead(ball, gaze, 19.0, 8.6 - sag, 4.5 if t < 0.9 else 2.2)
+		_head.position = _ahead(ball, gaze, 23.0, 7.0)
+		_head.position.y = 7.4 - sag + _bank(_head.position + _head.basis.z * 7.2)
 		var axis := ball - _head.position
 		_head.rotation.y = lerp_angle(_head.rotation.y, atan2(axis.x, axis.z), 0.2)
 	var front := _head.basis.z
 	var deck := _head.position * Vector3(1, 0, 1) + front * 7.2
+	deck.y = _bank(deck)
 	_stage = deck
 	# The great bolt flies from the crest to the deck before its face.
 	var fetch := smoothstep(0.0, 0.75, t)
@@ -489,7 +503,7 @@ func play_finale(f: Floors, t: float, gaze: Vector3) -> void:
 	_head.rotation.x = -0.10 * jolt
 	_head.rotation.z = 0.05 * jolt
 	var dark := smoothstep(0.1, 1.2, struck)
-	var wakes := smoothstep(Finale.LONG, Finale.LONG + 0.3, t) * 0.55
+	var wakes := smoothstep(0.0, 0.3, scene.since_knock()) * 0.55
 	set_eye_sleep(maxf(0.0, dark * 0.92 - wakes))
 	Guard.set_emission(_lens, 1.0, lerpf(1.7, 0.22, dark) + wakes * 1.1)
 	if _look != null:

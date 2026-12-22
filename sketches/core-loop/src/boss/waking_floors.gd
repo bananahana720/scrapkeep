@@ -18,14 +18,18 @@ const RAM_SPEED := 12.0
 const OPEN_SPEED := 14.0
 const WARN := 1.0
 const BROOM_RATE := 14.0 / RING
+const BROOM_IN := 5.0
+const BROOM_OUT := 27.0
+const BROOM_HALF := 1.65
+# Rolling with the sweep this fast is the way to ride it out.
+const BROOM_SPARES := 12.0
 const BITE_INTERVAL := 6.0
 # Once a leaf is cracked the drum has something to guard.
 const BITE_CRACKED := 4.5
 const BITE_REACH := 5.0
-# Every second bite aims this far ahead of the roll, so a ball that only keeps
-# its line is not safe for ever. The others fall behind a cruising ball.
-const LEAD := 0.9
-const TRAIL := 0.48
+# Every mark lies where the ball will be when the blow lands if the player does
+# nothing. Whoever just rolls on is hit. A turn, a jump or a boost gets out.
+const LEAD_SPEED := 30.0
 # On the second floor the drum rolls round the wall behind the rail. It strikes
 # across the deck with a row of teeth and never comes near the ball itself.
 const DRUM_RAIL := 40.0
@@ -37,6 +41,9 @@ const DRUM_SHY := 1.0
 const LANE_FROM := 30.0
 const LANE_PAST := 9.0
 const LANE_HALF := 3.0
+# One slab for each third of the climb, over the side the ball rides on.
+const CLIMB_SLABS := [0.14, 0.42, 0.68]
+const CLIMB_REACH := 3.4
 # Two big blows never land closer together than this.
 const BLOW_GAP := 0.8
 const BEND := 1.18
@@ -91,6 +98,16 @@ var lane_from := Vector3.ZERO
 var lane_dir := Vector3.FORWARD
 var lane_length := 0.0
 var slab_due := false
+var climb_slabs := 0
+# The difficulty's hand on this fight. The boss sets them on entry and on each floor.
+var pace := 1.0
+var warn := WARN
+var chain := 0
+var patch_time := PATCH_SECONDS
+var patch_holds := false
+var _chained := 0
+var _moved := Vector3.ZERO
+var _broom_was := 0.0
 var built_angle := 0.0
 var last_struck := -1
 var lockout := 0.0
@@ -205,6 +222,8 @@ func descend(k: int) -> void:
 	bite_rise = 0.0
 	bites = 0
 	slab_due = false
+	climb_slabs = 0
+	_chained = 0
 	repaired = 0
 	opening = -1
 	last_struck = -1
@@ -260,7 +279,7 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 		return false
 	var i := sector(at)
 	var old: int = leaves[i]
-	var ram := speed >= (8.0 if old == PATCH else RAM_SPEED) and at.distance_to(target(i)) < 4.0
+	var ram := speed >= (8.0 if old == PATCH and not patch_holds else RAM_SPEED) and at.distance_to(target(i)) < 4.0
 	if not slam and (not ram or last_struck == i or lockout > 0.0):
 		return false
 	if ready(i) and (slam or (current_floor() != 1 and speed >= OPEN_SPEED)) and (current_floor() != 1 or hump.distance_to(at) <= 10.0):
@@ -268,7 +287,7 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 		opening = i
 		ramp_line = spoke(i)
 	elif old == WHOLE or old == PATCH:
-		leaves[i] = TORN if old == PATCH else CRACK
+		leaves[i] = TORN if old == PATCH and not patch_holds else CRACK
 		strikes[i] = at
 	elif old == CRACK and current_floor() == 2:
 		leaves[i] = TORN
@@ -284,7 +303,9 @@ func strike(at: Vector3, slam: bool, speed: float) -> bool:
 
 # Advance mechanical work only. Time cannot open a leaf or finish the ride.
 func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
+	_moved = ball - ball_at
 	ball_at = ball
+	_broom_was = broom
 	bite_rise = maxf(0.0, bite_rise - dt)
 	age += dt
 	idle += dt
@@ -303,7 +324,7 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 		for j in brood.size():
 			var goal := target(repairs.front()) + Vector3.RIGHT * (j * 2.3)
 			brood[j] = brood[j].move_toward(goal, dt * 8.0)
-		if fitted + 0.00001 >= PATCH_SECONDS:
+		if fitted + 0.00001 >= patch_time:
 			leaves[repairs.pop_front()] = PATCH
 			fitted = 0.0
 			repaired += 1
@@ -325,7 +346,9 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 					direction = -1.0
 					reversing = REVERSE_TIME
 					cue = "reverse"
-	if k == 0 or k == 3:
+	if k == 0:
+		return _climb(dt, ball, travel)
+	if k == 3:
 		return cue
 	if k == 2:
 		_roll_drum(dt, ball)
@@ -345,22 +368,47 @@ func tick(dt: float, ball: Vector3, travel := Vector3.ZERO) -> String:
 	# A cue of this tick is still on its way out. Strike on the next one.
 	if cue != "":
 		return cue
-	var lead := LEAD if bites % 2 == 1 else TRAIL
+	var ahead := ball + travel.limit_length(LEAD_SPEED) * warn
 	if k == 1:
-		_stalk(dt, (ball + travel * lead).limit_length(26.0))
-	if slab_due and age + WARN + BLOW_GAP < next_attack:
+		_stalk(dt, ahead.limit_length(26.0))
+	if slab_due and age + warn + BLOW_GAP < next_attack:
 		slab_due = false
-		debris = (ball + travel * TRAIL).limit_length(28.0)
-		debris_left = WARN
+		debris = ahead.limit_length(28.0)
+		debris_left = warn
 		return "loose"
 	if age + 0.00001 >= next_attack:
-		next_attack += BITE_CRACKED if k == 1 and leaves.has(CRACK) else BITE_INTERVAL
+		if _chained < chain:
+			_chained += 1
+			next_attack = age + warn + BLOW_GAP + 0.4
+		else:
+			_chained = 0
+			next_attack = age + (BITE_CRACKED if k == 1 and leaves.has(CRACK) else BITE_INTERVAL) * pace
 		bites += 1
-		bite_left = WARN
+		bite_left = warn
 		if k == 2:
-			_aim_lane((ball + travel * lead).limit_length(28.0))
+			_aim_lane(ahead.limit_length(28.0))
 		return "rattle"
 	return cue
+
+
+# Loose slabs come down where the ride is going. Each covers one side of the planks
+# and leaves the other open.
+func _climb(dt: float, ball: Vector3, travel: Vector3) -> String:
+	if debris_left > 0.0:
+		debris_left -= dt
+		if debris_left < 0.00001:
+			debris_left = 0.0
+			return "fall"
+		return ""
+	if not riding or climb_slabs >= CLIMB_SLABS.size() or ride_angle < CLIMB_SLABS[climb_slabs] * RAMP_ARC:
+		return ""
+	climb_slabs += 1
+	var speed := Vector2(travel.x, travel.z).length()
+	var there := minf(ride_angle + minf(speed, LEAD_SPEED) * warn / radius_at(ride_angle), RAMP_ARC - 0.5)
+	var side := signf(Vector2(ball.x, ball.z).length() - radius_at(ride_angle))
+	debris = ramp_at(there) + ramp_line.rotated(Vector3.UP, there) * (3.1 if side == 0.0 else side * 3.1)
+	debris_left = warn
+	return "loose"
 
 
 # The drum under the first floor. It locks its jaws a full second ahead.
@@ -371,7 +419,7 @@ func _stalk(dt: float, aim: Vector3) -> void:
 		elif guided:
 			aim = target(leaves.find(CRACK))
 	if bite_rise < 0.6:
-		hump = hump.move_toward(aim, dt * (13.0 if guided or age > next_attack - 1.0 else 4.4))
+		hump = hump.move_toward(aim, dt * (34.0 if age > next_attack - 1.0 else (13.0 if guided else 4.4)))
 
 
 # It keeps to the far side of the shaft, where the ball looks at it across the
@@ -395,12 +443,23 @@ func _aim_lane(at: Vector3) -> void:
 	lane_length = clampf(at.distance_to(lane_from) + LANE_PAST, 12.0, maxf(12.0, across))
 
 
+# The arm sweeps a strip between two ticks and the ball rolls through it in the same
+# time. Both are laid into the arm's own frame, so nothing slips through between.
 func brush_hits(flat: Vector3, travel: Vector3, clearance: float) -> bool:
 	if age < 3.0 or reversing > 0.0 or clearance >= 2.0:
 		return false
 	var along := Vector3(sin(broom), 0, cos(broom))
-	var reach := clampf(flat.dot(along), 9.0, 27.0)
-	return flat.distance_to(along * reach) < 1.65 and travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) < 14.0
+	if travel.dot(along.rotated(Vector3.UP, direction * PI * 0.5)) >= BROOM_SPARES:
+		return false
+	var to := _by_arm(flat, broom)
+	var from := _by_arm(flat - _moved, _broom_was) if _moved.length() < 2.0 else to
+	var near := Geometry2D.get_closest_points_between_segments(from, to, Vector2(0, BROOM_IN), Vector2(0, BROOM_OUT))
+	return near[0].distance_to(near[1]) < BROOM_HALF
+
+
+# Across the arm and along it.
+static func _by_arm(at: Vector3, angle: float) -> Vector2:
+	return Vector2(at.rotated(Vector3.UP, -angle).x, at.rotated(Vector3.UP, -angle).z)
 
 
 # A leaf the player should hit next. The drum follows the ball, so an arrow
@@ -419,11 +478,17 @@ func _wanted(i: int) -> bool:
 # Keeps its leaf until that one is done, so the arrow never flits about.
 func guide_at() -> Vector3:
 	if guide_leaf < 0 or not _wanted(guide_leaf):
-		guide_leaf = -1
-		for i in LEAVES:
-			if _wanted(i) and (guide_leaf < 0 or ball_at.distance_to(target(i)) < ball_at.distance_to(target(guide_leaf))):
-				guide_leaf = i
+		guide_leaf = next_leaf()
 	return target(guide_leaf) if guide_leaf >= 0 else work_at()
+
+
+# The leaf nearest to the ball that is worth a hit now, or -1.
+func next_leaf() -> int:
+	var best := -1
+	for i in LEAVES:
+		if _wanted(i) and (best < 0 or ball_at.distance_to(target(i)) < ball_at.distance_to(target(best))):
+			best = i
+	return best
 
 
 func work_at() -> Vector3:
@@ -437,7 +502,7 @@ func work_at() -> Vector3:
 
 
 func broom_rate() -> float:
-	return BROOM_RATE if direction > 0.0 else -BROOM_RATE * 1.3
+	return BROOM_RATE / pace if direction > 0.0 else -BROOM_RATE * 1.15 / pace
 
 
 # The far end bends away from the rim so the run-out faces the pit.
