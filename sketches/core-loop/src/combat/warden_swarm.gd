@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
+const Caisson := preload("res://src/combat/caisson_fight.gd")
 const PitFight := preload("res://src/combat/pit_fight.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
@@ -23,6 +24,7 @@ const SWELL_FACT := "pool_swell"
 const LAMP_GUARD := "lamp_swarm"
 const LAMP_RAM_FRAMES := 3
 
+var caisson: Caisson
 var pit: PitFight
 var rides := 0
 var _last_mount := 0.0
@@ -50,6 +52,8 @@ var _listening := false
 func mount_offset(warden, mount_clock: float) -> Vector3:
 	var dt := maxf(0.0, mount_clock - _last_mount)
 	_last_mount = mount_clock
+	if caisson != null:
+		return caisson.offset(warden, dt)
 	if pit == null and warden.mounting == HEADFRAME and PitFight.fits(warden):
 		pit = PitFight.new()
 		pit.open(warden)
@@ -60,20 +64,24 @@ func mount_offset(warden, mount_clock: float) -> Vector3:
 	return at
 
 
-# In the Pit the hoist is the fight: no lift pulse, and only the hoist opens the guard.
+# Only the local machine can open the guard.
 func machine_runs() -> bool:
-	return pit != null
+	return pit != null or caisson != null
 
 
 func charge_allowed(_warden) -> bool:
-	return pit == null
+	return not machine_runs()
 
 
 func plate_reading(warden) -> Dictionary:
+	if caisson != null:
+		return {"mount": warden.mounting, "job": caisson.job()}
 	return {"mount": warden.mounting, "job": pit.job(warden)} if pit != null else {}
 
 
 func plate_targets(warden) -> Array:
+	if caisson != null:
+		return caisson.targets(warden)
 	return pit.targets(warden) if pit != null else []
 
 
@@ -138,6 +146,8 @@ class _PostBreakPoolFlood extends Node:
 			queue_free()
 			return
 		# Once the fight ends the floor rises continuously, without the combat hold and toss.
+		if driver.caisson != null:
+			driver.caisson.rig.pose(delta, -1, 0.0)
 		driver._step_pool_rise(null, delta)
 		if driver.swell_left < 0.0 and driver.pool_floor >= driver.pool_target:
 			driver = null
@@ -164,6 +174,10 @@ func _build_slab(warden) -> void:
 	parent.add_child(body)
 	body.global_position = Vector3(pool_centre.x, pool_floor - POOL_THICKNESS * 0.5, pool_centre.z)
 	_slab = body
+	var tubes := Caisson.rows(warden)
+	if tubes.size() == 3:
+		caisson = Caisson.new()
+		caisson.open(warden, body, pool_centre, tubes)
 	SignalLifetime.listen(body, warden.tree_exiting, func():
 		if not is_instance_valid(body):
 			return
@@ -179,6 +193,9 @@ func _build_slab(warden) -> void:
 
 func _persist_slab(warden, body: Node3D) -> void:
 	pool_target = maxf(pool_target, _pool_base + float(BossPosture.CHUNKS) * POOL_STEP)
+	if caisson != null:
+		caisson.lose(0)
+		swell_left = SWELL_SECONDS
 	var flood := _PostBreakPoolFlood.new()
 	flood.name = "PostBreakPoolFlood"
 	flood.driver = self
@@ -207,6 +224,9 @@ func on_chunk_lost(warden, left: int) -> void:
 	if pit != null:
 		pit.on_chunk_lost(warden, left)
 		return
+	if caisson != null:
+		caisson.lose(left)
+		return
 	if warden.mounting != SINKHOLE:
 		return
 	_ready_pool(warden)
@@ -220,7 +240,10 @@ func on_chunk_lost(warden, left: int) -> void:
 
 func _step_pool(warden, delta: float) -> void:
 	_ready_pool(warden)
-	_step_pool_rise(warden.target, delta)
+	if caisson != null:
+		caisson.step(warden, delta)
+	else:
+		_step_pool_rise(warden.target, delta)
 
 
 func _step_pool_rise(target, delta: float) -> void:

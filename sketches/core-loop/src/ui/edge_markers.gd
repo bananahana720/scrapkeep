@@ -45,7 +45,7 @@ const TAG_PAD := Vector2(8.0, 4.0)
 const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
-const MOUNT_ROWS := ["ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
+const MOUNT_ROWS := ["knock_caisson", "ride_tube", "ride_sheet", "line_fight", "slam_skip", "clear_skip", "ram_warden", "knock_prop"]
 
 var game
 var objective_id := ""

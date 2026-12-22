@@ -244,6 +244,9 @@ class Course extends RefCounted:
 		across = Basis(Vector3.BACK, -twist(s)) * across
 		return Vector3(s, across.x, across.y)
 
+	func leaves(from: Vector3, to: Vector3) -> bool:
+		return contains(from, 1.0) and locate(to).x >= total
+
 	func contains(point: Vector3, slack := 0.0) -> bool:
 		var at := locate(point)
 		if at.x < -mouth_m or at.x > total:
@@ -415,7 +418,7 @@ func has_lens(ball: Vector3) -> bool:
 
 # True for the step in which the ball rolls or flies out over the lip.
 func leaves(from: Vector3, to: Vector3) -> bool:
-	return course.contains(from, 1.0) and course.locate(to).x >= course.total
+	return course.leaves(from, to)
 
 
 # What the water adds to a ball that rests or creeps on it. It never slows a ball, and a ball
