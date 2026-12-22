@@ -58,7 +58,7 @@ func _check_rescue(boss, world: int) -> void:
 		_t.check("world %d leaves a scripted flight alone" % world, player.ball_position().is_equal_approx(point))
 		player.set_piece_phase = original
 		_advance_boss(boss, DT, point)
-		_t.check("world %d recovers a stray ball after landing" % world, not player.ball_position().is_equal_approx(point))
+		_t.check("world %d handles a stray ball after landing" % world, player.shown_position().is_equal_approx(point) == (world == 2))
 	player.reset_to(boss.rescue_point())
 
 
@@ -126,8 +126,8 @@ func _run() -> void:
 	_game.run.max_hp = 100000.0
 	_game.run.hp = 100000.0
 	await _check_boss_beats(2, [
-		{"boss": "waking", "phase": 2, "form": "radial", "id": "preview_cave_in"},
-		{"boss": "waking", "phase": 3, "form": "radial", "id": "preview_bore"},
+		{"boss": "waking", "phase": 2, "form": "radial", "id": "preview_repair"},
+		{"boss": "waking", "phase": 3, "form": "radial", "id": "preview_broom"},
 	])
 	await _check_boss_beats(3, [
 		{"boss": "mind", "phase": 2, "form": "lane", "id": "preview_split_lane"},

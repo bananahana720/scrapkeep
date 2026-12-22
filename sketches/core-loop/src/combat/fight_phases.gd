@@ -16,8 +16,8 @@ const BOSS_PREVIEWS := {
 		3: {"id": "preview_charge", "shape": "lane", "form": "lane", "behind": 4.0, "half": 3.5},
 	},
 	"waking": {
-		2: {"id": "preview_cave_in", "shape": "annulus", "form": "radial", "r_in": 0.0, "r_out": 4.0},
-		3: {"id": "preview_bore", "shape": "annulus", "form": "radial", "r_in": 0.0, "r_out": 6.0},
+		2: {"id": "preview_repair", "shape": "annulus", "form": "radial", "r_in": 0.0, "r_out": 4.0},
+		3: {"id": "preview_broom", "shape": "annulus", "form": "radial", "r_in": 9.0, "r_out": 27.0},
 	},
 	"mind": {
 		2: {"id": "preview_split_lane", "shape": "lane", "form": "lane", "behind": 0.0, "half": 1.6},
