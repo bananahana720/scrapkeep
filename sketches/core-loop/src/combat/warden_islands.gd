@@ -433,6 +433,15 @@ func _pay(w) -> void:
 	w.take_damage(paid)
 
 
+# Both blows are aimed at where a ball that does nothing will be when they fall.
+static func whip_mark(parent: Node, terrain, string: int, at: Vector3, v: Vector3) -> Node3D:
+	return Telegraph.lane(parent, terrain, Threat.Type.LANE, FEET[string], (at - FEET[string] + v * PLUCK_WARN).slide(Vector3.UP), 365.0, 13.0, 3.5, PLUCK_WARN)
+
+
+static func ballast_mark(parent: Node, terrain, at: Vector3, v: Vector3) -> Node3D:
+	return Telegraph.ring(parent, terrain, Threat.Type.INSTANT, at + v.slide(Vector3.UP) * BALLAST_WARN, 7.5, 4.0)
+
+
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	_still = _still + delta if v.length() < 5.0 else 0.0
 	if open() and not _missed:
@@ -447,8 +456,7 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		# Start on the way down. Once the string is played it keeps the beat, even if the pilot takes off again.
 		if _beats_left == 3 and (v.y > 4.0 or at.y + v.y * PLUCK_WARN > deck + 8.0):
 			return
-		var foot: Vector3 = FEET[string]
-		var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, foot, (at - foot + v * PLUCK_WARN).slide(Vector3.UP), 365.0, 13.0, 3.5, PLUCK_WARN)
+		var lane := whip_mark(_view, w.terrain, string, at, v)
 		lane.name = "Pluck%d" % (string + 1)
 		_mark(lane, "pluck", PLUCK_WARN, string)
 		plucks += 1
@@ -464,7 +472,7 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 		return
 	_reload = 8.5
 	stones += 1
-	var ring := Telegraph.ring(_view, w.terrain, Threat.Type.INSTANT, at + v.slide(Vector3.UP) * BALLAST_WARN, 7.5, 4.0)
+	var ring := ballast_mark(_view, w.terrain, at, v)
 	_mark(ring, "ballast", BALLAST_WARN)
 	_sound(w, "warn_tether", ring.center, 1.3)
 
