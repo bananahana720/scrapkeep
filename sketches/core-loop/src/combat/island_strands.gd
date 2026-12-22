@@ -47,6 +47,12 @@ func build(foot: Vector3, head: Vector3) -> void:
 			add_child(piece)
 
 
+func bend(displacement: Vector3) -> void:
+	var local := basis.inverse() * displacement
+	for material in _materials:
+		material.set_shader_parameter("pluck", local)
+
+
 func cut(height: float) -> void:
 	var along := inverse_lerp(_foot.y, _head.y, height) * _foot.distance_to(_head)
 	var seam := clampi(roundi(along / PIECE), 1, _count - 1)

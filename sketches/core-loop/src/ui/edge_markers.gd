@@ -45,7 +45,7 @@ const TAG_GAP := 6.0
 const TAG_SLIDE := 0.45
 const TAG_CLEAR := 2.0
 const MOUNT_ROWS := ["ride_sheet", "line_fight"]
-const MOORING_ROWS := ["ride_tram", "ride_wheel", "cut_rope", "ram_winch", "smash_core"]
+const MOORING_ROWS := ["ride_tram", "ride_wheel", "cut_rope", "ram_winch", "turn_core", "smash_core"]
 
 var game
 var objective_id := ""

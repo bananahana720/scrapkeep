@@ -13,6 +13,10 @@ const BRAID := 11.15
 const EYE := 13.0
 const RAM := 8.0
 const FALL := 2.2
+const RETURN_TIME := 4.0
+const PLUCK_WARN := 0.9
+const BEATS := [1.6, 1.1]
+const RETURN_SPOTS := [Vector3.ZERO, Vector3(92, -15, -46), Vector3(-94, -15, 30)]
 const IMPACT_TIME := 1.15
 const TURN_TIME := 0.35
 
@@ -44,8 +48,12 @@ var _wind := 0.0
 var _waiting := 0.0
 var _hazards: Array[Dictionary] = []
 var _reload := 2.0
-var _stamp_next := false
-var _follow_up := false
+var _beats_left := 0
+var _next_string := 0
+var _returning := false
+var _arc_start := Vector3.ZERO
+var _arc_time := 0.0
+var _stamp_next := true
 var _stamp := 0.0
 var _on_foot := false
 var _lift := false
@@ -95,7 +103,12 @@ func step(w, delta: float) -> void:
 			_pay(w)
 		return
 	var foot: Vector3 = FEET[cleared]
-	if cleared == FEET.size() - 1:
+	if _returning:
+		_arc_time = minf(_arc_time + delta, RETURN_TIME)
+		var phase := _arc_time / RETURN_TIME
+		_last_eye = _arc_start.lerp(RETURN_SPOTS[cleared], smoothstep(0.0, 1.0, phase))
+		_last_eye.y += sin(PI * phase) * 48.0
+	elif cleared == FEET.size() - 1:
 		var toward: Vector3 = (slice_at(cleared, 84.0) - w.home).slide(Vector3.UP).normalized()
 		_last_eye = _last_eye.move_toward(toward * 18.0 + Vector3.UP * 3.0, delta * 12.0)
 	_at_winch = at.y < 58.0 and at.distance_to(foot) < (54.0 if _at_winch else 42.0)
@@ -114,18 +127,21 @@ func step(w, delta: float) -> void:
 			_sound(w, "ride_cable_clink", w.global_position if open else foot, 1.3)
 			_waiting = 0.0
 		_wind_step(p, at, v, delta)
-		if cleared > 0:
+		if cleared > 0 or open:
 			_attack(w, at, v, delta)
 	_step_marks(w, at, delta)
 	_swing = maxf(0.0, _swing - delta)
 	_stamp = maxf(0.0, _stamp - delta)
-	var down := open and (_on_foot or _swing <= 0.0)
-	var reach := 15.0 + _last_eye.y if down or _stamp > 0.0 else 0.0
+	var down := open and not _returning and (_on_foot or _swing <= 0.0)
+	var reach := 15.0 + _last_eye.y if down or (_stamp > 0.0 and not _returning) else 0.0
 	_drop = move_toward(_drop, reach, 16.0 * delta)
 	island_tilt_deg = move_toward(island_tilt_deg, 10.0 if open else 2.0 * cleared, delta * 7.0)
 	island_sink = move_toward(island_sink, 4.0 * (cleared + int(open)), delta * 2.0)
 	var turn := smoothstep(0.0, TURN_TIME, _stamp) * smoothstep(0.0, TURN_TIME, IMPACT_TIME + TURN_TIME - _stamp)
-	_view.pose(w.global_position, at, cleared, open, turn, _rig)
+	var away := _returning and _arc_time < RETURN_TIME
+	_view.pose(w.global_position, at, cleared, open and not away, turn, _rig)
+	if away:
+		return
 	if open:
 		if at.distance_to(w.global_position) <= EYE + Tuning.RADIUS and v.length() >= RAM:
 			_strike(w, v.length())
@@ -139,12 +155,19 @@ func step(w, delta: float) -> void:
 	_inside = true
 	_on_foot = p.state.grounded or at.y < foot.y + 6.0
 	if _on_foot and turns == 0:
+		for i in range(_hazards.size() - 1, -1, -1):
+			if _hazards[i].kind == "pluck" and _hazards[i].index == cleared:
+				_erase(i)
 		turns += 1
 		_view.loosen(cleared)
 		_signal_hit(w, v.length())
 		_sound(w, "clank", at, 0.8)
 		return
 	open = true
+	_clear_marks()
+	_beats_left = 3 if cleared + 1 < FEET.size() else 0
+	_next_string = cleared + 1
+	_reload = 1.1
 	_view.part_braid(cleared, at.y)
 	_swing = 4.5
 	_waiting = 0.0
@@ -169,10 +192,16 @@ func _signal_hit(w, speed: float) -> void:
 func _strike(w, speed: float) -> void:
 	_signal_hit(w, speed)
 	_sound(w, "smash_crack", w.global_position, 0.85)
+	if cleared > 0 and not _returning:
+		# No new chunk or heal here. This is the same eye on its backswing.
+		_returning = true
+		_arc_time = 0.0
+		_arc_start = w.global_position - w.home
+		_last_eye = _arc_start
+		_drop = 0.0
+		return
+	_returning = false
 	cleared += 1
-	_stamp_next = cleared == 2
-	_follow_up = true
-	_reload = 2.0
 	_inbound = false
 	_at_winch = false
 	open = false
@@ -219,20 +248,39 @@ func _wind_step(p, at: Vector3, v: Vector3, delta: float) -> void:
 
 
 func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
-	_reload -= delta
-	if _reload > 0.0 or w.fleet == null or not w.fleet.ctx.flow.engaged():
+	_reload = maxf(0.0, _reload - delta)
+	if _reload > 0.00001:
 		return
-	# Wait for a landing. The ring stays where it was drawn, so a turn or a
-	# jump during the warning still clears the strike.
-	if at.y < FEET[cleared].y - 3.0 or v.y > 4.0:
+	# Start on the way down. Once the hand starts playing, keep the beat
+	# even if the pilot jumps or takes a cable out of the bowl.
+	if _beats_left in [0, 3]:
+		if at.y < FEET[cleared].y - 3.0 or v.y > 4.0 or (at.y > 58.0 and at.y + v.y * PLUCK_WARN > 52.0):
+			return
+	var first := cleared + int(open or turns > 0)
+	if _beats_left > 0 and first < FEET.size():
+		var index := maxi(_next_string, first)
+		var foot: Vector3 = FEET[index]
+		# Commit early enough for a fast crossing to beat the string.
+		var lead := 0.50 if _beats_left == 1 else 0.72
+		var line := (at - foot + v * lead).slide(Vector3.UP)
+		var lane := Telegraph.lane(_view, w.terrain, Threat.Type.LANE, foot, line, 365.0, 14.0, 3.5, PLUCK_WARN)
+		lane.name = "Pluck%d" % (index + 1)
+		_mark(lane, "pluck", PLUCK_WARN, index)
+		var cut := cleared + int(open)
+		_sound(w, "line_twang", lane.center, 0.85 if cut == 1 else 1.28, "threat_lane")
+		_next_string = index + 1 if index + 1 < FEET.size() else first
+		_beats_left -= 1
+		_reload = BEATS[cut - 1] if _beats_left > 0 else 8.5
 		return
-	if at.y > 58.0 and at.y + v.y * IMPACT_TIME > 52.0:
+	# Leave a gap after the three notes before the hand uses its weight.
+	_beats_left = 0
+	if turns > 0 or cleared == 0:
 		return
-	# Two beats on the way out of the eye, then room to line up a winch.
-	_reload = 2.4 if _follow_up else 6.6
-	_follow_up = false
-	var stamp := _stamp_next and not open
-	_stamp_next = cleared == 2 and not stamp
+	var stamp := _stamp_next and cleared == 2 and open
+	if not stamp and v.length() > 5.0:
+		return
+	_reload = 8.5
+	_stamp_next = not stamp
 	if stamp:
 		_stamp = IMPACT_TIME + TURN_TIME
 	var point := at + v.slide(Vector3.UP) * IMPACT_TIME
@@ -241,8 +289,9 @@ func _attack(w, at: Vector3, v: Vector3, delta: float) -> void:
 	_sound(w, "warn_tether", ring.center, 0.65 if stamp else 1.3)
 
 
-func _mark(mark: Node3D, kind: String, seconds: float) -> void:
-	_hazards.append({"mark": mark, "kind": kind, "seconds": seconds, "age": 0.0, "index": cleared,
+func _mark(mark: Node3D, kind: String, seconds: float, string_index := -1) -> void:
+	_hazards.append({"mark": mark, "kind": kind, "seconds": seconds, "age": 0.0,
+			"index": cleared if string_index < 0 else string_index,
 			"stone": _view.weight() if kind == "ballast" else null})
 
 
@@ -253,7 +302,9 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 		row.age += delta
 		var t := minf(1.0, row.age / row.seconds)
 		mark.set_progress(t)
-		if row.kind == "whip":
+		if row.kind == "pluck":
+			_view.pluck(row.index, mark.dir, t)
+		elif row.kind == "whip":
 			_view.fray(row.index, t, mark.center, mark.dir, mark.length)
 		elif row.kind == "stamp" and is_instance_valid(_rig):
 			_rig.stamp_shadow(mark.center, mark.radius, t)
@@ -268,6 +319,8 @@ func _step_marks(w, at: Vector3, delta: float) -> void:
 
 func _erase(i: int) -> void:
 	var row := _hazards[i]
+	if row.kind == "pluck":
+		_view.pluck(row.index, Vector3.ZERO, 1.0)
 	for node in [row.mark, row.stone]:
 		if is_instance_valid(node):
 			node.queue_free()
@@ -279,11 +332,11 @@ func _clear_marks() -> void:
 		_erase(_hazards.size() - 1)
 
 
-func _sound(w, sound: String, point: Vector3, pitch: float) -> void:
+func _sound(w, sound: String, point: Vector3, pitch: float, kind := "slammed") -> void:
 	if w.fleet != null and w.fleet.ctx != null:
 		var root = w.fleet.ctx.root
 		if root != null and root.presentation != null and root.presentation.audio != null:
-			root.presentation.audio.play_at("slammed", point, 0.0, pitch, "SFX", sound)
+			root.presentation.audio.play_at(kind, point, 0.0, pitch, "SFX", sound)
 
 
 func chunk_count() -> int:
@@ -293,7 +346,7 @@ func chunk_count() -> int:
 func mooring_route() -> Dictionary:
 	var i := mini(cleared, FEET.size() - 1)
 	return {"done": cleared == FEET.size(), "cleared": cleared, "turns": turns, "open": open,
-			"ride": RIDES[i], "foot": FEET[i]}
+			"ride": RIDES[i], "foot": FEET[i], "returning": _returning}
 
 
 func plate_reading(w) -> Dictionary:
@@ -306,7 +359,7 @@ func plate_reading(w) -> Dictionary:
 		return {}
 	var goal := "ride_wheel" if cleared > 0 else "ride_tram"
 	if open:
-		goal = "smash_core"
+		goal = "turn_core" if _returning and _arc_time < RETURN_TIME else "smash_core"
 	elif _inbound:
 		goal = "cut_rope"
 	elif turns > 0 or (cleared == 0 and at.z > 205.0) or _at_winch:
@@ -317,7 +370,7 @@ func plate_reading(w) -> Dictionary:
 func plate_targets(w) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var goal: String = plate_reading(w).get("rope_goal", "")
-	if goal == "smash_core":
+	if goal in ["smash_core", "turn_core"]:
 		result.append({"at": w.global_position, "what": "core"})
 	elif goal == "cut_rope":
 		result.append({"at": slice_at(cleared, 85.0), "what": "rope"})

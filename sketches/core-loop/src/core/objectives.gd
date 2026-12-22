@@ -18,6 +18,7 @@ const ROWS := {
 	"ride_tram": {"glyph": "obj_warden", "words": "Ride the long tram"},
 	"ride_wheel": {"glyph": "obj_warden", "words": "Ride the wheel up"},
 	"cut_rope": {"glyph": "cat_damage", "words": "Hold jump through the rope"},
+	"turn_core": {"glyph": "cat_damage", "words": "Turn back for the core"},
 	"ram_winch": {"glyph": "cat_damage", "words": "Ram the winch"},
 	"ride_sheet": {"glyph": "cat_defense", "words": "Ride the water sheet up"},
 	"line_fight": {"glyph": "cat_defense", "words": "Hook, shoot, smash core"},

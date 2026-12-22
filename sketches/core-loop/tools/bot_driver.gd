@@ -1415,7 +1415,7 @@ func _ride_to_rope(warden, ropes: Dictionary, delta: float) -> void:
 		_goal = "fly through eye"
 		target = warden.global_position
 		_rope_approach.wait = maxf(0.0, _rope_approach.wait - delta)
-		sail = not _rope_approach.winches and not _rope_approach.forget and _rope_approach.wait <= 0.0 \
+		sail = not ropes.returning and not _rope_approach.winches and not _rope_approach.forget and _rope_approach.wait <= 0.0 \
 				and ball.y > 55.0 and v.dot(target - ball) > 0.0
 	elif _rope_approach.winches or knot == 0 or ropes.turns > 0 or _wheel_time > 36.0 or _sailed_from == knot:
 		_goal = "ram winch"

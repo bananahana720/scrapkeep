@@ -125,8 +125,31 @@ func _pass(hz: int) -> void:
 		player.reset_to(hand.global_position, roll)
 		for tick in 3:
 			await physics_frame
-		t.eq("one contact per rope", driver.cleared, i + 1)
 		t.check("contact keeps the roll", player.state.velocity.dot(roll.normalized()) > 20.0)
+		if i == 0:
+			t.eq("first core takes one strike", driver.cleared, 1)
+			await _phrase(player, moorings, hz, 1)
+		else:
+			t.eq("first strike leaves the same eye open", driver.cleared, i)
+			t.eq("no extra mending on the backswing", hand.chunks_left(), 3 - i)
+			t.eq("call for a turn while the core is out of reach", driver.plate_reading(hand).rope_goal, "turn_core")
+			player.reset_to(Vector3(0, 47, 520))
+			if i == 1:
+				await _phrase(player, moorings, hz, 2)
+			else:
+				for tick in 2 * hz:
+					await physics_frame
+				t.check("the hand swings high", hand.global_position.y > 90.0)
+				for tick in 2 * hz:
+					await physics_frame
+			t.check("a low return across the bowl", absf(hand.global_position.x) > 65.0 and hand.global_position.y < 55.0)
+			t.eq("return requires another contact", driver.cleared, i)
+			t.eq("return calls for the core", driver.plate_reading(hand).rope_goal, "smash_core")
+			player.reset_to(hand.global_position, roll)
+			for tick in 3:
+				await physics_frame
+			t.eq("second contact clears the phase", driver.cleared, i + 1)
+			t.check("the return keeps the roll", player.state.velocity.dot(roll.normalized()) > 20.0)
 	t.eq("last eye switches to the exit", driver.plate_reading(hand).rope_goal, "roll_gate")
 	player.reset_to(Vector3(-55, 47, 520))
 	for tick in hz:
@@ -145,6 +168,34 @@ func _pass(hz: int) -> void:
 		await _roll_out(player, hz)
 	world.free()
 	await physics_frame
+
+
+func _phrase(player: Player, moorings: Node, hz: int, cut: int) -> void:
+	player.reset_to(Vector3(0, 47, 500))
+	var notes := []
+	var ticks := []
+	var moving := false
+	var previous: Node
+	for tick in 5 * hz:
+		await physics_frame
+		var marks := moorings.find_children("Pluck*", "Node3D", false, false)
+		if marks.is_empty():
+			continue
+		var mark = marks[0]
+		var index := int(String(mark.name).right(1))
+		if mark != previous:
+			notes.append(index)
+			ticks.append(tick)
+			previous = mark
+			var middle: Vector3 = mark.center.lerp(mark.end_point(), 0.5)
+			t.check("line can be jumped", mark.contains(middle + Vector3.UP) and not mark.contains(middle + Vector3.UP * 6.0))
+		var piece = moorings.get_node("Braid%d/Cords/Strand1_1" % index)
+		var offset: Vector3 = piece.material_override.get_shader_parameter("pluck")
+		moving = moving or offset.length() > 5.0
+	t.check("the lower braid moves with the note", moving)
+	t.eq("three plucks on tied ropes", notes, [2, 3, 2] if cut == 1 else [3, 3, 3])
+	for i in range(1, ticks.size()):
+		t.near("the interval follows the cut", float(ticks[i] - ticks[i - 1]) / hz, 1.6 if cut == 1 else 1.1, 1.0 / hz)
 
 
 func _climb(player: Player, hz: int) -> void:

@@ -98,6 +98,12 @@ func loosen(index: int) -> void:
 	_winches[index].rotation.z = 0.35
 
 
+func pluck(index: int, direction: Vector3, progress: float) -> void:
+	var pull := sin(PI * progress) * cos(TAU * progress)
+	_strands[index].bend(direction * pull * 12.0)
+	_winches[index].rotation.x = pull * 0.26
+
+
 func part_braid(index: int, height: float) -> void:
 	_strands[index].cut(height)
 

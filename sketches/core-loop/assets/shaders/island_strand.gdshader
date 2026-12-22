@@ -5,6 +5,7 @@ shader_type spatial;
 // section = start along the braid, fitted length, mesh origin offset, strand angle.
 instance uniform vec4 section;
 uniform vec4 dye : source_color;
+uniform vec3 pluck;
 uniform float rope_length;
 uniform float cut_m;
 uniform float open : hint_range(0.0, 1.0);
@@ -18,7 +19,9 @@ vec3 winding(float s, bool upper) {
 	// Both free tips flare away from the centre and curl back to their pins.
 	float r = 5.8 + 18.0 * spread;
 	float curl = (upper ? 13.0 : -13.0) * spread * u;
-	return vec3(radial.x * r, s + curl, radial.y * r);
+	// Both pins hold. The lower third of the string swings farthest.
+	float h = clamp(s / rope_length, 0.0, 1.0);
+	return vec3(radial.x * r, s + curl, radial.y * r) + pluck * (6.75 * h * (1.0 - h) * (1.0 - h));
 }
 
 void vertex() {
