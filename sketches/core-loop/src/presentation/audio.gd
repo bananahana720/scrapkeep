@@ -248,6 +248,8 @@ var _weather_event_pool: Array[AudioStreamPlayer3D] = []
 var _weather_event_cursor := 0
 var _weather_bed_id := ""
 var _weather_base_bed := ""
+var _weather_share := 1.0
+var _weather_pitch := 1.0
 var _weather_bed_target := 0.0
 var _weather_bed_gain := 0.0
 var _weather_bake_tasks := {}
@@ -4322,6 +4324,7 @@ func set_weather(sound_id: String) -> void:
 	if sound_id == _weather_bed_id:
 		return
 	_weather_bed_id = sound_id
+	shape_weather(1.0, 1.0)
 	_weather_last_variant = -1
 	if sound_id == "" or not WeatherAudio.has_bed(sound_id) or not is_inside_tree():
 		_weather_pending_bed = ""
@@ -4395,6 +4398,12 @@ func _settle_weather_bakes() -> void:
 	_weather_bake_tasks.clear()
 
 
+# How much of the bed is heard, and at what pitch, until the next bed.
+func shape_weather(share: float, pitch: float) -> void:
+	_weather_share = share
+	_weather_pitch = pitch
+
+
 func clear_weather() -> void:
 	set_weather(_weather_base_bed)
 
@@ -4443,7 +4452,8 @@ func _tend_weather(delta: float) -> void:
 	if _weather_bed_player != null:
 		var bed_rate := delta / (WeatherAudio.FADE_IN_S if _weather_bed_target > _weather_bed_gain else WeatherAudio.FADE_OUT_S)
 		_weather_bed_gain = move_toward(_weather_bed_gain, _weather_bed_target, maxf(bed_rate, 0.0))
-		_weather_bed_player.volume_db = linear_to_db(maxf(_weather_bed_gain, 0.0001))
+		_weather_bed_player.volume_db = linear_to_db(maxf(_weather_bed_gain * _weather_share, 0.0001))
+		_weather_bed_player.pitch_scale = _weather_pitch
 		if _weather_bed_gain <= 0.0002 and _weather_bed_target <= 0.0 and _weather_bed_player.playing:
 			_weather_bed_player.stop()
 	if _weather_bed_id != "" and _weather_pending_bed == "" and _weather_event_timer > 0.0:
@@ -5826,6 +5836,14 @@ func book_on_beat(sound: String, ahead: float, db := 0.0) -> int:
 	at = maxi(at, engine.clock)
 	engine.schedule_stinger_at(sound, at, db, true)
 	return at
+
+
+# Takes back every booking of these sounds. One that is heard already fades out.
+func unbook(sounds: Array) -> void:
+	if engine == null:
+		return
+	for sound in sounds:
+		engine.cancel_stinger(sound)
 
 
 const PLAY_OFF_LEAD_S := 0.9

@@ -70,6 +70,11 @@ const WHIP_SECONDS := 1.2
 const QUIET_DOOR := 5.0
 # The air outside is heard again once the machine is quiet.
 const WIND := "high_wind_bed"
+# Until then the ball rolling through the empty hall is all there is between the blows from below.
+const ROLL := "hall_roll_bed"
+const ROLL_FULL := 16.0
+const ROLL_EASE := 0.12
+const ROLL_PITCH := Vector2(0.75, 1.3)
 # Where the gloves come down: ahead of the ball, by turns left and right of its way.
 const REST_AHEAD := 13.0
 const REST_ASIDE := 6.5
@@ -121,6 +126,7 @@ var _leaning := 0.0
 var _whip := 0.0
 var _went := Vector3.ZERO
 var _bend := 0.0
+var _roll_heard := 0.0
 
 
 func setup(ctx_ref) -> void:
@@ -304,6 +310,9 @@ func _restore_stage_behind_arena() -> void:
 
 
 func exit_arena() -> void:
+	_unbook()
+	if _sound() != null and _sound().weather_bed() in [WIND, ROLL]:
+		_sound().clear_weather()
 	_restore_stage_behind_arena()
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release()
@@ -324,6 +333,7 @@ func exit_arena() -> void:
 	beat.stop()
 	if rest.on():
 		ctx.lamps.sink(MindRest.NOTCH_SECONDS)
+	_roll_heard = 0.0
 	rest = MindRest.new()
 	super()
 
@@ -425,8 +435,10 @@ func _step_rest(delta: float) -> void:
 	var strength := rest.beat_due()
 	if strength > 0.0:
 		below.beat(strength)
-	if rest.offering() and _sound() != null:
-		_sound().set_weather(WIND)
+	if _sound() != null:
+		_sound().set_weather(WIND if rest.offering() else ROLL)
+		if not rest.offering():
+			_hear_roll()
 	if rest.lamps_sink():
 		ctx.lamps.sink(MindRest.NOTCH_SECONDS)
 	for k in rest.step(delta):
@@ -438,6 +450,14 @@ func _step_rest(delta: float) -> void:
 		_dress.show_rest(delta, rest.red(), rest.turning(), rest.looks_down())
 	if is_instance_valid(_arena_dress):
 		_arena_dress.show_rest(lerpf(MindRest.DARK, 1.0, rest.red()), rest.sky(), ctx.lamps.share())
+
+
+func _hear_roll() -> void:
+	var share := 0.0
+	if ctx.player.state.grounded:
+		share = clampf(ctx.player.planar_velocity().length() / ROLL_FULL, 0.0, 1.0)
+	_roll_heard = move_toward(_roll_heard, share, get_physics_process_delta_time() / ROLL_EASE)
+	_sound().shape_weather(_roll_heard, lerpf(ROLL_PITCH.x, ROLL_PITCH.y, _roll_heard))
 
 
 func _rest_at(k: int) -> Vector3:
@@ -814,10 +834,34 @@ func _begin_rest() -> void:
 	room.leave_wreck(warden.global_position)
 	if is_instance_valid(_dress):
 		_dress.lay_down()
-	if sound != null:
-		for k in MindRest.GLOVES:
-			sound.book_on_beat(REST_SOUNDS[k], rest.lands[k], 3.0)
-		sound.book_on_beat("lock_tick", MindRest.OFFER_AT + OFFER_TICK)
+	_book_rest()
+
+
+# What of the rest is still to be heard, from the rest's own clock.
+func _book_rest() -> void:
+	var sound = _sound()
+	if sound == null:
+		return
+	for k in MindRest.GLOVES:
+		if rest.lands[k] > rest.clock:
+			sound.book_on_beat(REST_SOUNDS[k], rest.lands[k] - rest.clock, 3.0)
+	if MindRest.OFFER_AT + OFFER_TICK > rest.clock:
+		sound.book_on_beat("lock_tick", MindRest.OFFER_AT + OFFER_TICK - rest.clock)
+
+
+# The sound system plays on while the game is paused. What was booked ahead would be heard over the pause menu.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		_unbook()
+	elif what == NOTIFICATION_UNPAUSED and rest.on():
+		_book_rest()
+
+
+func _unbook() -> void:
+	if (state == FIGHT or rest.on()) and _sound() != null:
+		_sound().unbook(SOUNDS + REST_SOUNDS)
+		if _sound().weather_bed() == ROLL:
+			_sound().shape_weather(0.0, 1.0)
 
 
 func _publish_posture() -> void:
@@ -870,6 +914,7 @@ func _enter_phase(next: int) -> void:
 		_loose_since = 0.0
 		if _sound() != null:
 			_sound().prepare_weather(WIND)
+			_sound().prepare_weather(ROLL)
 		_slap_rest = SLAP_REST
 		guard.blows = MindGuard.BLOWS - MindGuard.LAST_BLOWS
 		var away: Vector3 = ctx.player.ball_position() - _hub()
