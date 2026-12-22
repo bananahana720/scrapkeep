@@ -7,12 +7,14 @@ const Palette := preload("res://src/core/palette.gd")
 const DIG_SCENERY := "res://src/presentation/dig_scenery.gd"
 
 static var _w2_cache := {}
+static var _w3_cache := {}
 static var _errors: Array[String] = []
 static var _prewarmed_worlds := {}
 
 
 static func reset_for_tests() -> void:
 	_w2_cache.clear()
+	_w3_cache.clear()
 	_errors.clear()
 	_prewarmed_worlds.clear()
 
@@ -30,12 +32,19 @@ static func has_surface(world_num: int, mat_name: String) -> bool:
 	return table.has(mat_name)
 
 
-static func resolve(world_num: int, mat_name: String, unique := false) -> Material:
+static func _report(message: String, error_sink: Callable) -> void:
+	_errors.append(message)
+	if error_sink.is_valid():
+		error_sink.call(message)
+	else:
+		push_error(message)
+
+
+static func resolve(world_num: int, mat_name: String, unique := false, error_sink := Callable()) -> Material:
 	var table: Dictionary = EnemyCampBodies.MATERIAL_SURFACES.get(world_num, {})
 	if not table.has(mat_name):
 		var msg := "camp_surfaces: unmapped material '%s' for world %d" % [mat_name, world_num]
-		_errors.append(msg)
-		push_error(msg)
+		_report(msg, error_sink)
 		return null
 	var spec: Dictionary = table[mat_name]
 	var source := String(spec.get("source", ""))
@@ -46,8 +55,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 		var base := SpillwayScenery.w1_pbr_material(kind)
 		if base == null:
 			var msg := "camp_surfaces: missing w1_pbr_material('%s') for '%s'" % [kind, mat_name]
-			_errors.append(msg)
-			push_error(msg)
+			_report(msg, error_sink)
 			return null
 		if unique:
 			var copy := base.duplicate() as ShaderMaterial
@@ -72,8 +80,7 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 		var base_w2 := _w2_pbr_material(kind)
 		if base_w2 == null:
 			var msg := "camp_surfaces: missing NB3_W2_PBR['%s'] for '%s'" % [kind, mat_name]
-			_errors.append(msg)
-			push_error(msg)
+			_report(msg, error_sink)
 			return null
 		if unique:
 			var copy_w2 := base_w2.duplicate() as StandardMaterial3D
@@ -85,10 +92,78 @@ static func resolve(world_num: int, mat_name: String, unique := false) -> Materi
 				copy_w2.set_meta("camp_base_color", scorched)
 			return copy_w2
 		return base_w2
+	if source == "w3":
+		var kind_w3 := String(spec["kind"])
+		var base_w3 := _w3_pbr_material(kind_w3)
+		if base_w3 == null:
+			var msg_w3 := "camp_surfaces: missing Highdraft PBR['%s'] for '%s'" % [kind_w3, mat_name]
+			_report(msg_w3, error_sink)
+			return null
+		if unique:
+			var copy_w3 := base_w3.duplicate() as StandardMaterial3D
+			copy_w3.set_meta("camp_surface_kind", kind_w3)
+			copy_w3.set_meta("camp_base_color", copy_w3.albedo_color)
+			return copy_w3
+		return base_w3
 	var err := "camp_surfaces: unknown source '%s' for '%s'" % [source, mat_name]
-	_errors.append(err)
-	push_error(err)
+	_report(err, error_sink)
 	return null
+
+
+static func _w3_pbr_material(slot: String) -> StandardMaterial3D:
+	if _w3_cache.has(slot):
+		return _w3_cache[slot] as StandardMaterial3D
+	# Load Highdraft finishes lazily on first use (never preload at top; boot_ending_lazy_test guards that).
+	var hd := load("res://src/presentation/highdraft_finishes.gd")
+	var specs := {
+		"canvas": {"prefix": "nb3_w3_sailcloth_canopy", "tint": Color.WHITE, "rough": 0.90, "metal": 0.0, "tile": 4.0, "normal": 0.65, "albedo": true, "triplanar": true},
+		"deck": {"prefix": "w3_ash_planks", "tint": Color.WHITE, "rough": 0.82, "metal": 0.02, "tile": 3.2, "normal": 0.82, "albedo": true, "triplanar": true},
+		"ash_spar": {"prefix": "w3_ash_spar", "tint": Color.WHITE, "rough": 0.84, "metal": 0.02, "tile": 3.0, "normal": 0.78, "albedo": true, "triplanar": true},
+		"ash_beam": {"prefix": "w3_ash_beam", "tint": Color.WHITE, "rough": 0.84, "metal": 0.02, "tile": 3.0, "normal": 0.78, "albedo": true, "triplanar": true},
+		"ash_planks": {"prefix": "w3_ash_planks", "tint": Color.WHITE, "rough": 0.80, "metal": 0.02, "tile": 3.2, "normal": 0.85, "albedo": true, "triplanar": true},
+		"rope": {"prefix": "w3_tarred_rope", "tint": Color.WHITE, "rough": 0.88, "metal": 0.0, "tile": 1.0, "normal": 0.92, "albedo": true, "triplanar": false},
+		"tarred_rope": {"prefix": "w3_tarred_rope", "tint": Color.WHITE, "rough": 0.88, "metal": 0.0, "tile": 1.0, "normal": 0.92, "albedo": true, "triplanar": false},
+		"net": {"prefix": "nb3_w3_braided_net", "tint": Color.WHITE, "rough": 0.92, "metal": 0.0, "tile": 2.4, "normal": 0.86, "albedo": true, "triplanar": true},
+		"bronze": {"prefix": "w3_cast_bronze", "tint": Color.WHITE, "rough": 0.44, "metal": 0.78, "tile": 2.2, "normal": 0.76, "albedo": true, "triplanar": true},
+		"cast_bronze": {"prefix": "w3_cast_bronze", "tint": Color.WHITE, "rough": 0.44, "metal": 0.78, "tile": 2.2, "normal": 0.76, "albedo": true, "triplanar": true},
+	}
+	if not specs.has(slot):
+		return null
+	var cfg: Dictionary = specs[slot]
+	var vc := StandardMaterial3D.new()
+	vc.resource_name = "camp_w3_" + slot
+	vc.vertex_color_use_as_albedo = true
+	vc.albedo_color = cfg["tint"]
+	vc.roughness = float(cfg["rough"])
+	vc.metallic = float(cfg["metal"])
+	var use_triplanar := bool(cfg.get("triplanar", true))
+	var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
+	var alb_path := base + "_albedo.png"
+	var n_path := base + "_normal.png"
+	var r_path := base + "_roughness.png"
+	if bool(cfg["albedo"]) and ResourceLoader.exists(alb_path):
+		vc.albedo_texture = load(alb_path) as Texture2D
+		vc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		vc.uv1_triplanar = use_triplanar
+		vc.uv1_world_triplanar = false
+		vc.uv1_scale = Vector3.ONE / float(cfg["tile"]) if use_triplanar else Vector3.ONE
+	if hd != null or ResourceLoader.exists(n_path):
+		var n_tex := load(n_path) as Texture2D if ResourceLoader.exists(n_path) else null
+		if n_tex != null:
+			vc.uv1_triplanar = use_triplanar
+			vc.uv1_world_triplanar = false
+			vc.uv1_scale = Vector3.ONE / float(cfg["tile"]) if use_triplanar else Vector3.ONE
+			vc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			vc.normal_enabled = true
+			vc.normal_texture = n_tex
+			vc.normal_scale = float(cfg["normal"])
+		var r_tex := load(r_path) as Texture2D if ResourceLoader.exists(r_path) else null
+		if r_tex != null:
+			vc.roughness_texture = r_tex
+			vc.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	vc.set_meta("camp_base_color", vc.albedo_color)
+	_w3_cache[slot] = vc
+	return vc
 
 
 static func _w2_pbr_material(slot: String) -> StandardMaterial3D:
