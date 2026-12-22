@@ -21,11 +21,13 @@ const MIRROR_BIT := 1 << 19
 const MIRROR_SHARE := 0.5
 const NEAR_M := 90.0
 # How far past the lake its mirror still shows the cave. Farther rock only stands in the haze.
-const CAVE_M := 240.0
+const CAVE_M := 140.0
 # What of the cave stands in the water: its lit air as it is, its rock in a plain dress.
-const LIT_AIR := ["SkylightShaft_*", "LightShafts", "GantryLight", "BucketLight"]
+# The light of the fixed lamps stays out: along the top of a bank it leaves a row of bright dashes one pixel high.
+const LIT_AIR := ["SkylightShaft_*", "LightShafts", "BucketLight"]
 const ROOF := {"BrokenArch": 1.0, "PendantStone": 1.0, "Vault*": 0.0}
 const GLOOM := Color(0.016, 0.0135, 0.0135)
+const BALL_PART_M := 0.6
 const STANDING_TALL_M := 0.8
 const STANDING_WIDE_M := 14.0
 const STANDING_BATCH_M := 3.0
@@ -62,7 +64,7 @@ var _since_step := 0.0
 var _view: SubViewport
 var _eye: Camera3D
 var _ball_wait := 0.0
-var _ball_turn := false
+var _ball_turn := 0
 var _told_quiet := false
 var _skins: Array[ShaderMaterial] = []
 var _sheet: MeshInstance3D
@@ -95,7 +97,8 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 func mirror_cave(scenery: Node3D) -> void:
 	for label: String in LIT_AIR:
 		for air: VisualInstance3D in scenery.find_children(label, "GeometryInstance3D", true, false):
-			air.layers |= MIRROR_BIT
+			if _stands_near(air):
+				air.layers |= MIRROR_BIT
 	for label: String in ROOF:
 		for rock: MeshInstance3D in scenery.find_children(label, "MeshInstance3D", true, false):
 			if _stands_near(rock):
@@ -113,7 +116,7 @@ func mirror_cave(scenery: Node3D) -> void:
 		_twin(sky, Transform3D(Basis.IDENTITY, Vector3(space.get_center().x, space.end.y, space.get_center().z)), 0.0, Vector2(-1e6, -1e5))
 
 
-func _stands_near(rock: MeshInstance3D) -> bool:
+func _stands_near(rock: VisualInstance3D) -> bool:
 	var space := rock.global_transform * rock.get_aabb()
 	return Rect2(space.position.x, space.position.z, space.size.x, space.size.z).intersects(_box.grow(CAVE_M))
 
@@ -167,9 +170,9 @@ func _process(delta: float) -> void:
 	_follow_eye()
 	_ball_wait -= delta
 	if _ball_wait <= 0.0:
-		_ball_wait = 0.25
-		_ball_turn = not _ball_turn
-		if _ball_turn:
+		_ball_wait = 0.3
+		_ball_turn = (_ball_turn + 1) % 6
+		if _ball_turn == 1:
 			_show_ball()
 		else:
 			_show_standing()
@@ -307,7 +310,7 @@ func _follow_eye() -> void:
 # The ball's parts come and go with its build, so they are asked again now and then.
 func _show_ball() -> void:
 	for part: VisualInstance3D in _player.find_children("*", "GeometryInstance3D", true, false):
-		if part.layers & 1 and not part is GPUParticles3D:
+		if part.layers & 1 and not part is GPUParticles3D and (part.global_transform * part.get_aabb()).get_longest_axis_size() > BALL_PART_M:
 			part.layers |= MIRROR_BIT
 
 
@@ -477,9 +480,7 @@ func _lay_shore() -> void:
 	banks[Mesh.ARRAY_VERTEX] = _shore_strip["banks"]
 	var land := ArrayMesh.new()
 	land.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, banks)
-	var ground := _twin(land, Transform3D.IDENTITY, 0.0)
-	ground.name = "Banks"
-	ground.material_override.set_shader_parameter("skim", 0.06)
+	_twin(land, Transform3D.IDENTITY, 0.0).name = "Banks"
 	if _shore_strip["verts"].is_empty():
 		return
 	var arrays := []

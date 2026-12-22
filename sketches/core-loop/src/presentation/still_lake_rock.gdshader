@@ -11,8 +11,6 @@ uniform float baked = 0.0;
 uniform vec2 day = vec2(1e6, 2e6);
 // The lake's middle and how far round it the rock is drawn. Some of these meshes run on for a kilometre.
 uniform vec4 near = vec4(0.0, 0.0, 1e6, 0.0);
-// Ground that is seen more edge-on than this is left out. Its flat tops would stand in the water as rows of bright dashes.
-uniform float skim = 0.0;
 varying vec3 place;
 
 void vertex() {
@@ -23,9 +21,6 @@ void vertex() {
 
 void fragment() {
 	if (place.y < water_y || distance(place.xz, near.xy) > near.z) {
-		discard;
-	}
-	if (skim > 0.0 && abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW)) < skim) {
 		discard;
 	}
 	float beds = world_patch(vec2(place.x - place.z, place.y * 2.6) / 7.0);
