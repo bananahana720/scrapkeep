@@ -3,28 +3,18 @@ extends Node
 # Run after frame_pod and the victory dolly. An unobstructed spring end is
 # insufficient when the whole arm has crossed a plate, or starts inside one.
 var rout := false
-var focus: Node3D
 var _props: Array[MeshInstance3D] = []
 var _arena
 var _player
 var _panels: Array[MeshInstance3D] = []
 var _hidden := {}
-var _ribs: MultiMesh
-var _frames: Array[Transform3D] = []
-var _occluded := {}
+var _softened := {}
 
 
 func bind(arena, player, ship: Node3D) -> void:
 	process_priority = 110
 	_arena = arena
 	_player = player
-	# The ramp cheeks are solid, double-sided wedges in the arena, outside
-	# Requisition's contact-subject hierarchy. The lens can be inside one.
-	var braces := arena.get_node_or_null("RivetedRampChevrons") as MultiMeshInstance3D
-	if braces != null:
-		_ribs = braces.multimesh
-		for i in _ribs.instance_count:
-			_frames.append(_ribs.get_instance_transform(i))
 	for child in arena.get_children():
 		if child is MeshInstance3D and child.get_meta("bowl_surface", "") in ["Ramp", "Kicker", "Mast", "Crossbar"]:
 			guard(child)
@@ -40,7 +30,6 @@ func bind(arena, player, ship: Node3D) -> void:
 
 func guard(prop: MeshInstance3D) -> void:
 	_props.append(prop)
-	_panels.append(prop)
 
 
 static func blocks(panel: MeshInstance3D, lens: Vector3, ball: Vector3, margin := 0.25) -> bool:
@@ -74,7 +63,8 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		# his tumble even if he skids across the outer third of the shot.
 		var side := (absf(framed.x) + 2.4) / (0.78 * half_width)
 		var top := (absf(framed.y) + 1.2) / (0.87 * half_height)
-		var retreat := clampf(maxf(6.5, maxf(side, top)) + framed.z, 0.0, 18.0)
+		# Limit the shot size, not the distance the winner can roll past him.
+		var retreat := maxf(0.0, framed.z + clampf(maxf(side, top), 6.5, 18.0))
 		if retreat > 0.0:
 			camera.global_position += back * retreat
 			lens += back * retreat
@@ -101,39 +91,50 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 	if lift > 0.0:
 		camera.global_position.y += lift
 		lens.y += lift
+	# Near the rim a steep bank may consume the entire spring arm.
+	# Keep the foreground cutaway between the lens and the pilot
+	# instead of shrinking the picture into the ability bar.
+	if not rout:
+		var framed := _bank_eye(camera, lens, ball)
+		camera.global_position += framed - lens
+		lens = framed
+	# Solid scenery already has the shared per-pixel ball cutaway. Only
+	# soften the whole prop for the airborne rider during the rout.
+	if rout:
+		for prop in _props:
+			if not is_instance_valid(prop):
+				continue
+			var soft := _softened.has(prop)
+			var cover := rider != null and blocks(prop, lens, rider.global_position, 1.2 if soft else 0.93)
+			if soft == cover:
+				continue
+			prop.set_instance_shader_parameter("rout_fade", 0.82 if cover else 0.0)
+			if cover:
+				_softened[prop] = true
+			else:
+				_softened.erase(prop)
 	for mesh in _panels:
 		if not is_instance_valid(mesh) or (not mesh.is_visible_in_tree() and not _hidden.has(mesh)):
 			continue
 		var faded := _hidden.has(mesh)
-		var margin := 0.55 if faded else 0.28
-		if mesh in _props:
-			margin += 0.65
-		var aim := rider if rider != null else focus
-		var covers_target := is_instance_valid(aim) and mesh in _props and blocks(mesh, lens, aim.global_position, margin)
-		if covers_target or blocks(mesh, lens, ball, margin):
+		if blocks(mesh, lens, ball, 0.55 if faded else 0.28):
 			if not faded:
 				_hidden[mesh] = mesh.layers
-				_set_braces(mesh, false)
 			mesh.layers = 0
 		elif faded:
 			mesh.layers = _hidden[mesh]
 			_hidden.erase(mesh)
-			_set_braces(mesh, true)
 
 
-# Riveted supports share one draw call across all ramps. Compact the
-# visible instances only when a wedge enters or leaves the sightline.
-func _set_braces(mesh: MeshInstance3D, show: bool) -> void:
-	if _ribs == null or not mesh.has_meta("ramp_index"):
-		return
-	var index: int = mesh.get_meta("ramp_index")
-	if show:
-		_occluded.erase(index)
-	else:
-		_occluded[index] = true
-	var count := 0
-	for i in _frames.size():
-		if not _occluded.has(i):
-			_ribs.set_instance_transform(count, _frames[i])
-			count += 1
-	_ribs.visible_instance_count = count
+func _bank_eye(camera: Camera3D, lens: Vector3, ball: Vector3) -> Vector3:
+	var local := camera.global_basis.inverse() * (lens - ball)
+	var half := tan(deg_to_rad(camera.fov * 0.5))
+	if local.z <= 0.0:
+		return lens
+	var depth := maxf(local.z, 4.6 / half)
+	var ceiling := depth * half * 0.38
+	if local.y <= ceiling and depth == local.z:
+		return lens
+	var eye := ball + camera.global_basis * Vector3(local.x, minf(local.y, ceiling), depth)
+	eye.y = maxf(eye.y, _arena.global_position.y + 0.42)
+	return eye

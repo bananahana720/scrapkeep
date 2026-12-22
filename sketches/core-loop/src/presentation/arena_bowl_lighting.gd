@@ -60,12 +60,33 @@ func step(_phase: int, open: bool, delta: float) -> void:
 		extinguish()
 
 
+# Use the same iron shoes as the cranes. One flies free per crash.
+func fit_crash_plates(count: int) -> void:
+	var source := _plates.front() as MeshInstance3D
+	var mount := source.get_parent_node_3d()
+	for plate in _plates:
+		plate.hide()
+	_plates.clear()
+	var centre := Vector3(0, 3.85, -0.75)
+	for i in count:
+		var plate := source.duplicate() as MeshInstance3D
+		plate.name = "CrashPlate%d" % i
+		mount.add_child(plate)
+		var angle := TAU * i / count + PI / 2.0
+		var out := Vector3(cos(angle), sin(angle), 0)
+		plate.rotation.z = angle + PI / 4.0
+		plate.position = centre + out * 3.1 - plate.basis * plate.get_aabb().get_center()
+		plate.show()
+		_plates.append(plate)
+
+
 func fracture(count: int) -> void:
 	var plate := _plates[count - 1]
 	if MotionPrefs.reduced_motion:
 		plate.hide()
 		return
-	var out := (plate.position - Vector3(0, 3.85, 0)).normalized()
+	var centre := plate.position + plate.basis * (plate as MeshInstance3D).get_aabb().get_center()
+	var out := (centre - Vector3(0, 3.85, 0)).normalized()
 	var fall := plate.create_tween().set_parallel()
 	fall.tween_property(plate, "position", plate.position + 2.1 * out + Vector3.DOWN * 6.0, 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_property(plate, "rotation", Vector3(out.y, -out.x, 0.0) * 3.0, 0.56)
@@ -75,7 +96,7 @@ func fracture(count: int) -> void:
 func extinguish() -> void:
 	if is_instance_valid(_lamp):
 		_lamp.light_energy = 0.0
-		_lamp.global_position = Vector3.DOWN * 1000.0
+		_lamp.position = Vector3.DOWN * 1000.0
 		_lamp.hide()
 
 

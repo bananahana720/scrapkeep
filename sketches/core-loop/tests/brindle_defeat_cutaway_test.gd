@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 # A charge hit shoves the ball through Brindle's hull and cuts away the hull parts over it. If the last chunk is
 # caught inside the shove's grace, the cutaway must end with the fight: no hull part stays see-through over the ball.
 
+# PLANT --plant-short-dolly -> [D9 the winner can roll past without taking the lens through Brindle]
 # PLANT --plant-tall-post -> [all four valve lips stay below the rolling centre and fade on the sightline]
 var _t := T.new("brindle_defeat_cutaway_test")
 
@@ -78,10 +79,10 @@ func _run() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(6.0, 5.0, 0.1)
 	plate.mesh = box
+	plate.material_override = ClearViewProps.material(StandardMaterial3D.new())
 	plate.set_meta("bowl_surface", "Ramp")
-	plate.set_meta("ramp_index", 0)
 	var ribs: MultiMesh = boss.arena.get_node("RivetedRampChevrons").multimesh
-	var upright := ribs.instance_count
+	var upright := ribs.visible_instance_count
 	boss.arena.add_child(plate)
 	var view := View.new()
 	dummy.add_child(view)
@@ -94,11 +95,21 @@ func _run() -> void:
 	var aim := lens.global_basis
 	_t.check("D2 centred ball behind planted plate fails the sightline", View.blocks(plate, lens.global_position, point))
 	view.clear_view(lens, point)
-	_t.check("D3 the foreground plate cuts away without an aim change", plate.layers == 0 and lens.global_basis == aim)
-	_t.check("D3b the riveted ramp supports clear with the wedge", ribs.visible_instance_count == upright - 1)
+	_t.check("D3 the foreground solid keeps its silhouette and aim", plate.layers == 1 and lens.global_basis == aim)
+	var rib_paint := ribs.mesh.surface_get_material(0) as ShaderMaterial
+	_t.check("D3b the supports use the same foreground fade", rib_paint != null and rib_paint.shader == ClearViewProps.PAINT)
+	view.rout = true
+	for target in get_nodes_in_group("brindle_rout_focus"):
+		target.remove_from_group("brindle_rout_focus")
+	dummy.add_to_group("brindle_rout_focus")
+	dummy.global_position = point
+	lens.global_position = point + Vector3.BACK * 8.0
+	plate.global_position = point + Vector3.BACK * 4.0
+	view.clear_view(lens, point)
+	_t.check("D3c a rout softens the solid without removing it", plate.layers != 0 and is_equal_approx(plate.get_instance_shader_parameter("rout_fade"), 0.82))
 	plate.position.x += 5.0
 	view.clear_view(lens, point)
-	_t.check("D4 a clear plate returns", not View.blocks(plate, lens.global_position, point) and plate.layers == 1)
+	_t.check("D4 a clear plate returns", not View.blocks(plate, lens.global_position, point) and plate.layers == 1 and plate.get_instance_shader_parameter("rout_fade") == 0.0)
 	_t.check("D4b supports return with the wedge", ribs.visible_instance_count == upright)
 	lens.global_position.y = point.y - 2.5
 	view.clear_view(lens, point)
@@ -108,5 +119,31 @@ func _run() -> void:
 	view.clear_view(lens, bank)
 	_t.check("D6 a clear endpoint beyond the riveted rim retracts into the bowl",
 		boss.arena.radius_of(lens.global_position) < boss.arena.BANK_R and lens.global_basis == aim)
+	view.rout = false
+	lens.fov = 65.0
+	bank = boss.arena.point_at(0.0, 45.0, 1.05)
+	lens.global_position = boss.arena.point_at(0.0, 59.0, 0.45)
+	lens.look_at(lens.global_position + Vector3.LEFT + Vector3.DOWN * 0.18)
+	aim = lens.global_basis
+	view.clear_view(lens, bank)
+	var centre := lens.unproject_position(bank).y / root.get_visible_rect().size.y
+	_t.check("D7 the bank keeps the ball above the bar without changing aim", centre < 0.75 and lens.global_basis.is_equal_approx(aim)
+		and lens.global_position.y > boss.arena.global_position.y, "centre %.3f" % centre)
+	bank = boss.arena.point_at(0.0, 57.0, 1.05)
+	lens.global_position = boss.arena.point_at(0.0, 66.0, 4.0)
+	view.clear_view(lens, bank)
+	centre = lens.unproject_position(bank).y / root.get_visible_rect().size.y
+	_t.check("D8 a steep inward view leaves room for the whole ball", centre < 0.75 and lens.global_basis.is_equal_approx(aim)
+		and -lens.to_local(bank).z > 7.0, "centre %.3f" % centre)
+	view.rout = true
+	dummy.global_position = boss.arena.global_position + Vector3.UP * 2.0
+	lens.global_basis = Basis.IDENTITY
+	lens.global_position = dummy.global_position + Vector3.FORWARD * 20.0
+	var start := lens.global_position
+	view.clear_view(lens, start + Vector3.FORWARD * 8.0)
+	if T.plant_active("--plant-short-dolly"):
+		lens.global_position = start + Vector3.BACK * 18.0
+	_t.check("D9 the winner can roll past without taking the lens through Brindle",
+		-lens.to_local(dummy.global_position).z >= 6.49 and lens.global_basis == Basis.IDENTITY)
 	game.free()
 	quit(_t.verdict())

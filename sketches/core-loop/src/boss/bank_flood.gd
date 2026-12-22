@@ -49,6 +49,11 @@ func land() -> void:
 	_iron.show()
 
 
+# Leave the tail of the cooling animation on the bank after it is safe.
+func contains(point: Vector3) -> bool:
+	return age < warn_seconds + live_seconds - 0.7 and super(point)
+
+
 func step(delta: float) -> void:
 	super(delta)
 	_iron.visible = is_live()

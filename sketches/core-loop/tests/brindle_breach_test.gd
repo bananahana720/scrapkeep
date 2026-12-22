@@ -5,9 +5,9 @@ extends SceneTree
 # PLANT --plant-daylight -> [60 Hz the opening preserves the sky and daylight]
 # PLANT --plant-false-crack -> [60 Hz a ram splits the glass on contact without taking a chunk]
 # PLANT --plant-stuck-light -> [60 Hz removing the arena restores the stage lights]
-# PLANT --plant-covered-glass -> [1280 wide the objective clears the lifted cockpit]
-# PLANT --plant-centred-toast -> [the scrap toast leaves the centre of the boss plate clear]
-# PLANT --plant-centred-kit -> [the kit stays clear while the objective is hidden]
+# PLANT --plant-cockpit-order -> [1280 wide the objective leaves the plate clear and never orders a cockpit shot]
+# PLANT --plant-covered-plate -> [the scrap toast leaves the boss plate clear]
+# PLANT --plant-covered-kit -> [the kit clears the plate while the objective is hidden]
 # PLANT --plant-no-splinters -> [60 Hz the panes burst out at the breaking blow and clear before Furnace]
 
 const Game := preload("res://src/game.gd")
@@ -77,10 +77,8 @@ func _hit() -> void:
 
 
 func _open() -> void:
-	for i in 4:
-		await _hit()
-		if _boss.staggered():
-			return
+	_boss.works.score(1, _boss.works.mouth())
+	await physics_frame
 
 
 func _exercise(hz: int) -> void:
@@ -163,7 +161,7 @@ func _exercise(hz: int) -> void:
 	_advance(hz, 0.75)
 	var scar := split.is_visible_in_tree()
 	var centre := glass.global_position
-	for i in _boss.works.QUOTAS[1]:
+	for i in _boss.works.QUOTAS[1] - _boss.works.hits:
 		_boss.works.score(_boss.phase, _boss.works.mouth())
 	_advance(hz, 1.0 / hz)
 	_t.check("%d Hz the next opening carries the crack and goes dark on the breaking blow" % hz,
@@ -203,27 +201,27 @@ func _check_sightline() -> void:
 	hud.clear_toasts()
 	hud.confirm_kit("Kit taken", Icons.shape("diamond"), Color.WHITE)
 	var kit := await _notice(hud)
-	var centre: float = hud.piece_rects().top[2].get_center().x
-	if T.plant_active("--plant-centred-kit"):
-		kit.position.x = centre - kit.size.x * 0.5
-	_t.check("the kit stays clear while the objective is hidden", hud.kit_confirming() and not hud.objective_rect().has_area()
-		and kit.has_area() and kit.end.x < centre, "kit %s against the plate centre %.1f" % [kit, centre])
+	var diamonds: Rect2 = hud.piece_rects().top[2]
+	if T.plant_active("--plant-covered-kit"):
+		kit.position = diamonds.get_center()
+	_t.check("the kit clears the plate while the objective is hidden", hud.kit_confirming() and not hud.objective_rect().has_area()
+		and kit.has_area() and not kit.intersects(diamonds), "kit %s against %s" % [kit, diamonds])
 	hud.clear_toasts()
 	hud.toast_kind("scrap_lost")
 	var warning := await _notice(hud)
-	if T.plant_active("--plant-centred-toast"):
-		warning.position.x = centre - warning.size.x * 0.5
-	_t.check("the scrap toast leaves the centre of the boss plate clear", warning.has_area() and warning.end.x < centre,
-		"scrap toast %s against the plate centre %.1f" % [warning, centre])
+	if T.plant_active("--plant-covered-plate"):
+		warning.position = diamonds.get_center()
+	_t.check("the scrap toast leaves the boss plate clear", warning.has_area() and not warning.intersects(diamonds),
+		"scrap toast %s against %s" % [warning, diamonds])
 	hud.clear_toasts()
 	for size in [Vector2(1280, 720), Vector2(1600, 900), Vector2(1920, 1080)]:
 		hud.layout(size)
 		var top: Array = hud.piece_rects().top
 		var goal: Rect2 = top[0]
-		var meter: Rect2 = top[1]
+		var order: String = hud.objective_reading().id
 		var plate: Rect2 = top[2]
-		if T.plant_active("--plant-covered-glass"):
-			goal.position.x = plate.get_center().x - goal.size.x * 0.5
-		_t.check("%d wide the objective clears the lifted cockpit" % int(size.x), hud.objective_rect().has_area()
-			and goal.end.x <= plate.position.x and goal.position.y >= meter.end.y)
+		if T.plant_active("--plant-cockpit-order"):
+			order = "shoot_magnets"
+		_t.check("%d wide the objective leaves the plate clear and never orders a cockpit shot" % int(size.x), hud.objective_rect().has_area()
+			and order == "break_brindle" and not goal.intersects(plate), "%s %s against %s" % [order, goal, plate])
 	hud.layout(root.get_visible_rect().size)

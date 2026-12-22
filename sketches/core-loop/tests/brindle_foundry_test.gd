@@ -83,6 +83,12 @@ func _ring_fit() -> void:
 	if T.plant_active("--plant-flat-bank"):
 		arc.mesh = original
 	var bank := arc.get_aabb().size.y
+	var worst := 0.0
+	for strip in ring.find_children("Arc*", "MeshInstance3D", false, false):
+		for vertex in strip.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var world: Vector3 = strip.to_global(vertex)
+			worst = maxf(worst, absf(world.y - arena.ground(world) - 0.12))
+	_t.check("every corner of the turned ring follows the bank", worst < 0.01, "max error %.4f" % worst)
 	ship.move_to(start, ship.heading)
 	await process_frame
 	await process_frame
@@ -134,11 +140,10 @@ func _break_crane(hz: int) -> void:
 	var rim: float = field.get_instance_shader_parameter("charge_radius")
 	_t.check("%d Hz the magnet holds high and outboard as the field closes" % hz,
 		(quiet or (drum.y > 10.7 and absf(drum.x) > 5.0)) and rim < 2.2, "drum %s, radius %.2f" % [drum, rim])
-	for i in 4:
-		_game.combat.strike(ship.hull, "ram", 150.0)
+	# Returned loads buckle the hull. A bump alone cannot.
+	for i in _boss.works.QUOTAS[1] - 1:
+		_boss.works.score(1, _boss.works.mouth())
 		await physics_frame
-		if _boss.staggered():
-			break
 	_advance(0.30)
 	_t.check("%d Hz the loaded jack extends over the kneeling chassis" % hz,
 		winch.position.y > 5.5 if not quiet else is_equal_approx(winch.position.y, lift))
@@ -150,7 +155,7 @@ func _break_crane(hz: int) -> void:
 	var track := ship.get_node("Scorch0") as MeshInstance3D
 	var old := deck.transform
 	# The final furnace impact cuts power to the other arm mid-sweep.
-	for impact in _boss.works.QUOTAS[1]:
+	for impact in _boss.works.QUOTAS[1] - _boss.works.hits:
 		_boss.works.score(_boss.phase, _boss.works.mouth())
 	_advance(0.13)
 	if hz == 60 and T.plant_active("--plant-rigid-deck"):

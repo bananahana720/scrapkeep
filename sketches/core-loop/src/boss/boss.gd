@@ -331,10 +331,10 @@ func _physics_process(delta: float) -> void:
 	elif state == DEFEATED and is_instance_valid(arena):
 		_delta = delta
 		_step_trail(ctx.player.shown_position())
-	if state == DEFEATED and is_instance_valid(_cobalt_gates) and _cobalt_gates.is_open():
-		var heading: Vector3 = ctx.player.planar_velocity()
-		heading = heading.normalized() if heading.length() > 0.5 else ctx.heading()
-		_cobalt_gates.step(ctx.player.shown_position(), heading)
+		if _cobalt_gates == null and not brindle_cobalt_offers.is_empty() and not get_tree().has_group("brindle_rout_focus"):
+			_open_cobalt_gates()
+		if is_instance_valid(_cobalt_gates) and _cobalt_gates.is_open():
+			_cobalt_gates.step(ctx.player.shown_position(), _reward_heading())
 
 
 func advance(delta: float) -> void:
@@ -349,7 +349,6 @@ func advance(delta: float) -> void:
 	_rescue(ball)
 	arena.step(clock)
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
-	works.watch(focus, phase)
 	works.nudge(delta, focus, phase_clock)
 	works.cooling(delta, phase, ball)
 	_step_vents(ball)
@@ -763,6 +762,8 @@ func _swept(h, ball: Vector3) -> bool:
 
 func _machine_hit(part: String, done: bool) -> void:
 	_publish("boss_weak_point_hit", [part])
+	if phase == 1 and not done:
+		_apply_posture({"gain": BossPosture.FULL})
 	if done:
 		if phase == 1:
 			_brake_cranes()
@@ -1538,23 +1539,9 @@ func _begin_eject() -> void:
 	var from: Vector3 = works.board_scooter(ship.to_global(Vector3(0.0, Requisition.DECK + 1.5, 4.8)))
 	scooter.move_to(from)
 	_eject = {"t": 0.0, "from": from, "angle": land, "landed": false, "dir": 1.0, "slow_until": -1.0}
-	_commit_eject_mark(land)
+	_eject["mark"] = works.landing_mark(arena, land)
 	_publish("boss_phase_changed", [CHASE_PHASE, CHASE_NAME])
 	_publish("boss_attack_telegraphed", ["eject", Rules.EJECT_FLIGHT])
-
-
-const EJECT_MARK_LIVE := 0.3
-
-
-func _commit_eject_mark(angle: float) -> void:
-	var to: Vector3 = arena.point_at(angle, Rules.SCOOTER_RING, 0.7)
-	var h = Hazard.new()
-	h.ground = arena.ground
-	h.color = Palette.SAND
-	h.commit_annulus("eject_landing", Hazard.Threat.Type.INSTANT, Vector3(to.x, arena.ground(to), to.z),
-		Vector2(0.0, Rules.SCOOTER_TOUCH), Rules.SCOOTER_TOUCH, Rules.EJECT_FLIGHT, EJECT_MARK_LIVE)
-	arena.add_child(h)
-	_eject["mark"] = h
 
 
 func eject_mark() -> Node3D:
@@ -1581,7 +1568,7 @@ func _step_scooter(delta: float) -> void:
 		var f := clampf(_eject["t"] / Rules.EJECT_FLIGHT, 0.0, 1.0)
 		var to: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
 		var at: Vector3 = Works.flight(arena, _eject["from"], to, f)
-		scooter.move_to(at)
+		scooter.move_to(at, Works.steer(arena, _eject, ctx.player.shown_position(), f))
 		if f >= 1.0:
 			_eject["landed"] = true
 			_eject["puff_t"] = 0.0
@@ -1590,11 +1577,11 @@ func _step_scooter(delta: float) -> void:
 			if is_instance_valid(arena):
 				FxLibrary.burst(arena, "slam_dust", to, 14)
 				FxLibrary.burst(arena, "brass_spark", to + Vector3.UP * 0.4, 10)
-			var ball_angle: float = arena.angle_of(ctx.player.shown_position())
-			_eject["dir"] = -signf(angle_difference(_eject["angle"], ball_angle))
-			if _eject["dir"] == 0.0:
-				_eject["dir"] = 1.0
 		return
+	if works.rear_contact(scooter, ctx.player.shown_position(), delta):
+		_catch_scooter("ram")
+		if state == DEFEATED:
+			return
 	var speed := scooter_speed()
 	works.settle_seat(scooter, phase_clock - Rules.EJECT_FLIGHT, speed * delta)
 	_eject["angle"] += _eject["dir"] * speed / Rules.SCOOTER_RING * delta
@@ -1623,16 +1610,20 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	if enemy == null or enemy != scooter or not scooter_landed():
 		return
 	if kind in Rules.CONTACT_KINDS and ctx.player.shown_position().distance_to(scooter.global_position) <= Rules.SCOOTER_TOUCH:
-		if clock < _eject.get("boost_until", -1.0):
-			return
-		if works.shed_case(scooter.global_position):
-			_eject["boost_until"] = clock + 2.25
-			return
-		_defeat("stomp" if kind == "stomp" or _from_above(scooter) else kind, scooter.global_position, scooter.last_damage_source)
+		_catch_scooter(kind)
 	else:
 		_eject["slow_until"] = clock + Rules.SCOOTER_SLOW_SECONDS
 		if is_instance_valid(arena):
 			FxLibrary.burst(arena, "brass_spark", scooter.global_position + Vector3.UP * 0.6, 12)
+
+
+func _catch_scooter(kind: String) -> void:
+	if clock < _eject.get("boost_until", -1.0):
+		return
+	if works.shed_case(scooter.global_position):
+		_eject["boost_until"] = clock + 2.25
+		return
+	_defeat("stomp" if kind == "stomp" or _from_above(scooter) else kind, scooter.global_position, scooter.last_damage_source)
 
 
 func _defeat(kind: String, at: Vector3, source := "") -> void:
@@ -1697,15 +1688,20 @@ func _offer_cobalt_pick() -> void:
 		return
 	brindle_cobalt_offers = picks
 	ctx.run.extra["brindle_cobalt_pending"] = String(picks[0])
-	if is_instance_valid(arena):
-		_cobalt_gates = RewardGates.new()
-		_cobalt_gates.name = "BrindleCobaltGates"
-		arena.add_child(_cobalt_gates)
-		_cobalt_gates.setup(arena.ground_query())
-		_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
-		var heading: Vector3 = ctx.player.planar_velocity()
-		heading = heading.normalized() if heading.length() > 0.5 else ctx.heading()
-		_cobalt_gates.open(picks, ctx.player.shown_position(), heading, ctx.run.parts)
+
+
+func _open_cobalt_gates() -> void:
+	_cobalt_gates = RewardGates.new()
+	_cobalt_gates.name = "BrindleCobaltGates"
+	arena.add_child(_cobalt_gates)
+	_cobalt_gates.setup(arena.ground_query())
+	_cobalt_gates.chosen.connect(_on_cobalt_pick_chosen)
+	_cobalt_gates.open(brindle_cobalt_offers, ctx.player.shown_position(), _reward_heading(), ctx.run.parts)
+
+
+func _reward_heading() -> Vector3:
+	var roll: Vector3 = ctx.player.planar_velocity()
+	return roll.normalized() if roll.length() > 0.5 else ctx.heading()
 
 
 func _on_cobalt_pick_chosen(part_id: String) -> void:
@@ -2022,6 +2018,8 @@ func judge_hit(target, kind: String, punch: float, smash: bool, tier: int) -> Di
 		part = contact_part(target, ctx.player.shown_position(), kind)
 	var result := _posture.judge({"kind": kind, "punch": punch, "plating": plating_for(target, kind, part), "smash": smash,
 			"tier": tier, "charging": charging(), "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp})
+	if phase == 1 and kind in Rules.CONTACT_KINDS:
+		result.gain = 0.0
 	if part != "":
 		result["part"] = part
 	if result.get("shatter", false):
@@ -2124,8 +2122,7 @@ func _present_opening(delta: float) -> void:
 
 
 func plate_reading() -> Dictionary:
-	# The legacy per-phase objective rows instruct players to shoot a cockpit.
-	# Use the generic Brindle objective and point at the live machine instead.
+	# Point at the working machine instead of the cockpit.
 	return {"phase": 0, "open": false}
 
 
@@ -2137,6 +2134,8 @@ func plate_targets() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if state == EJECT and is_instance_valid(scooter):
 		out.append({"at": scooter.global_position, "what": "scooter", "show_tag": scooter_landed()})
+	elif state == FIGHT and phase == 3:
+		out.append({"at": ship.hull.global_position, "what": "cockpit", "show_tag": false})
 	elif state == FIGHT and phase < 3:
 		var target := works.nearest(ctx.player.shown_position(), phase)
 		if target != null:
@@ -2182,6 +2181,8 @@ func flat_ground_height(centre: Vector3, reach: float) -> float:
 
 
 func tint_for(target, suggested: String) -> String:
+	if target.role == "hull" and phase == 1 and suggested == "slate":
+		return "guarded"
 	if target.role == "hull" and charging():
 		return "amber" if ram_punch_now() >= hull_plating_now() else "slate"
 	return suggested

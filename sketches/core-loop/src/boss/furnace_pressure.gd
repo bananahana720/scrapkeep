@@ -93,6 +93,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_opaque;
 uniform float clock = 0.0;
 uniform float gain = 1.0;
 uniform float rise = 1.0;
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
 uniform vec4 quenched = vec4(0.0);
 void vertex() {
 	float a = UV.x * 6.2831853;
@@ -112,7 +113,7 @@ void fragment() {
 	float heat = (1.0 - smoothstep(0.0, 0.68, h)) + 0.52 * cracks;
 	vec3 crust = mix(vec3(0.22,0.027,0.012), vec3(0.78,0.12,0.016), clots * 0.5 + 0.5);
 	ALBEDO = (crust + vec3(1.5,0.58,0.055) * heat) * gain;
-	ALPHA = rise * (1.0 - smoothstep(0.68 + clots * 0.16, 1.0, h));
+	ALPHA = chase_coverage(VERTEX, VIEW_MATRIX) * rise * (1.0 - smoothstep(0.68 + clots * 0.16, 1.0, h));
 }
 """
 		var mat := ShaderMaterial.new()

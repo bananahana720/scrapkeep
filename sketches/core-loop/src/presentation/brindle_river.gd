@@ -68,6 +68,15 @@ func dress_part(model: Node3D) -> void:
 	Parts.dress(model)
 
 
+func refuse(vent: Node3D) -> void:
+	for arrow in vent.find_children("Chevron*", "MeshInstance3D", false, false):
+		var pulse := arrow.create_tween()
+		pulse.tween_property(arrow, "scale", Vector3.ONE * 1.55, 0.09)
+		pulse.parallel().tween_property(arrow.material_override, "albedo_color", Palette.SAND, 0.09)
+		pulse.tween_property(arrow, "scale", Vector3.ONE, 0.28)
+		pulse.parallel().tween_property(arrow.material_override, "albedo_color", Palette.ARC, 0.28)
+
+
 func fit(mouth: Node3D, vents: Array[Node3D]) -> void:
 	# The swivel sits behind the mouth. Keep its foot on the deck as it turns.
 	var support := _strip(mouth.get_parent(), [Vector2(2.5, 4.5), Vector2(2.5, 5.3),
@@ -78,10 +87,11 @@ func fit(mouth: Node3D, vents: Array[Node3D]) -> void:
 	_exhaust.position = Vector3(0, 10.2, -3.4)
 	chair.build(get_parent(), mouth.get_parent(), _iron)
 	for vent in vents:
-		# The feeder's raised chevrons point at the side that releases the pawl.
+		# The raised chevrons lead the eye to the handwheel.
 		for j in 7:
 			for side in [-1.0, 1.0]:
 				var arrow := _box(vent, Vector3(0.38, 2.6, 0.11), Palette.unshaded(Palette.ARC))
+				arrow.name = "Chevron%d_%d" % [j, side]
 				arrow.position = Vector3(side * 0.9, -5.0 - j * 4.0, 2.28)
 				arrow.rotation.z = side * 0.85
 

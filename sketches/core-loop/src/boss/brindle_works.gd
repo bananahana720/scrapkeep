@@ -2,6 +2,7 @@ extends Node3D
 
 signal struck(part: String, broken: bool)
 
+const Hazard := preload("res://src/boss/hazard.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const JIB := preload("res://assets/models/world_one/fd_jib_fallen.glb")
@@ -11,6 +12,7 @@ const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const EJECT_MARK_LIVE := 0.3
 const BANK_LIVE := 4.0
 const RESIDUAL_HEAT := 2.2
 const BANK_GAP := 3.1
@@ -23,6 +25,7 @@ var loads: Array[Load] = []
 var vents: Array[Node3D] = []
 var opened := 0
 var _lined_up: Node3D
+var _refused: Node3D
 var _loose := false
 var hits := 0
 var reminders := 0
@@ -40,6 +43,7 @@ var _cases: Array[Node3D] = []
 var _stool: MeshInstance3D
 var _spar: MeshInstance3D
 var _wheels: Array[Node3D] = []
+var _contact := 0.0
 
 
 func build(arena, ship, ctx, burst: Callable) -> void:
@@ -54,6 +58,7 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		add_child(bundle)
 		bundle.build(ctx.events, _river.dress_part if _river != null else Callable())
 		loads.append(bundle)
+	ship.hull.set_meta("grapple_handles", loads)
 	for degrees in arena.VENT_ANGLES:
 		var vent := _mount(self, VALVE)
 		vent.name = "Quench"
@@ -87,11 +92,15 @@ func _mount(host: Node3D, scene: PackedScene) -> Node3D:
 
 func enter(phase: int) -> void:
 	hits = 0
+	_contact = 0.0
 	_loose = false
+	_refused = null
 	_lined_up = null
 	if _river != null:
 		_river.chair.occupied(phase < 4)
 		_river.stoke(phase == 3)
+	if phase == 3 and _lighting != null:
+		_lighting.fit_crash_plates(QUOTAS[phase])
 	if _mouth != null:
 		_mouth.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 	if phase <= 2:
@@ -109,8 +118,11 @@ func score(phase: int, at: Vector3, part := "cockpit") -> void:
 	if hits >= QUOTAS[phase]:
 		return
 	hits += 1
-	if phase == 1 and _lighting != null:
+	if phase in [1, 3] and _lighting != null:
 		_lighting.fracture(hits)
+	if phase == 3:
+		_burst.call(self, "slam_ring", at, 28)
+		_burst.call(self, "steam_puff", mouth(), 22)
 	_burst.call(self, "brass_spark", at, 24)
 	_idle = 0.0
 	if _audio != null:
@@ -142,17 +154,20 @@ func run_up(vent: Node3D, ball: Vector3) -> Vector3:
 
 
 func open_vent(ball: Vector3, velocity: Vector3) -> bool:
-	if velocity.length() < 4.0:
-		return false
+	if _refused != null and ball.distance_squared_to(_refused.global_position) > 36.0:
+		_refused = null
 	for i in vents.size():
 		var at := vents[i].global_position
 		var reach_squared := 28.09 if _loose else 18.0
 		if vents[i].visible and ball.distance_squared_to(at) <= reach_squared:
-			# Hit the wheel face down its feed line. A fast, glancing
-			# ram can also knock the pawl out of the way.
-			var outward := vents[i].global_basis.y
-			if not _loose and velocity.normalized().dot(outward) < 0.60 and velocity.length() < 24.0:
-				continue
+			if velocity.length_squared() < 16.0:
+				if _refused != vents[i]:
+					_refused = vents[i]
+					if _audio != null:
+						_audio.play_at("slammed", at, -3.0, 1.16, "SFX", "smash_crack")
+					if _river != null:
+						_river.refuse(_refused)
+				return false
 			_lined_up = null
 			opened |= 1 << i
 			vents[i].hide()
@@ -211,8 +226,7 @@ func nudge(dt: float, target: Node3D, elapsed := 0.0) -> void:
 	if target is Load:
 		target.rattle()
 	elif target in vents:
-		# Twenty seconds without a quench blows the pawls off the
-		# remaining wheels. Now even a side swipe can turn them.
+		# Raise the remaining wheels and widen their catch.
 		if not _loose:
 			_loose = true
 			for vent in vents:
@@ -345,7 +359,6 @@ func cooling(dt: float, phase: int, ball: Vector3) -> void:
 
 
 func shutdown() -> void:
-	_sight.focus = null
 	_sight.rout = true
 	if _lighting != null:
 		_lighting.extinguish()
@@ -353,10 +366,6 @@ func shutdown() -> void:
 		_burst.call(self, "steam_puff", mouth() + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 2.0, 16)
 	if _audio != null:
 		_audio.play_at("slammed", mouth(), -1.0, 0.64, "SFX", "womp")
-
-
-func watch(focus: Node3D, phase: int) -> void:
-	_sight.focus = _mouth if phase == 1 and returning() else focus
 
 
 func signal_order(mark) -> void:
@@ -371,6 +380,28 @@ func board_scooter(fallback: Vector3) -> Vector3:
 		return fallback
 	# Launch the rider from the seat he occupied, not a second seat above it.
 	return _river.chair.global_position - (_stool.position + Vector3.UP * 0.75)
+
+
+# Turning a solid box in one tick can launch a ball under the rear wheel.
+# Commit on descent and finish steering before the collider wakes up.
+static func steer(arena, eject: Dictionary, ball: Vector3, fraction: float) -> Basis:
+	if fraction < 0.65:
+		return Basis.IDENTITY
+	if not eject.has("facing"):
+		eject.dir = -1.0 if angle_difference(eject.angle, arena.angle_of(ball)) > 0.0 else 1.0
+		eject.facing = Basis.looking_at(arena.tangent(eject.angle) * eject.dir)
+	return Basis.IDENTITY.slerp(eject.facing, smoothstep(0.65, 0.97, fraction))
+
+
+# A rolling catch can hold the rear wheel at matching speed without
+# generating a ram. Require sustained contact with the actual rear face.
+func rear_contact(scooter: Node3D, ball: Vector3, delta: float) -> bool:
+	var p := scooter.to_local(ball)
+	# The tyre radius is 0.74 m and the pilot radius is 1 m. Allow
+	# 2 cm for the separation left by the solver.
+	var axle := Vector3(clampf(p.x, -0.37, 0.37), -0.02, 1.76)
+	_contact = _contact + delta if p.z > axle.z and p.distance_squared_to(axle) <= 1.76 * 1.76 else 0.0
+	return _contact >= 0.14
 
 
 static func flight(arena, origin: Vector3, to: Vector3, f: float) -> Vector3:
@@ -502,6 +533,17 @@ static func sweep_band(distance: float) -> Vector2:
 	# strip stays the same width and remains fixed once committed.
 	var extension := clampf(distance - 12.0, 0.0, 21.0)
 	return Rules.CRANE_BAND + Vector2.ONE * extension
+
+
+func landing_mark(arena, angle: float) -> Node3D:
+	var to: Vector3 = arena.point_at(angle, Rules.SCOOTER_RING, 0.7)
+	var h = Hazard.new()
+	h.ground = arena.ground
+	h.color = Palette.SAND
+	h.commit_annulus("eject_landing", Hazard.Threat.Type.INSTANT, Vector3(to.x, arena.ground(to), to.z),
+		Vector2(0.0, Rules.SCOOTER_TOUCH), Rules.SCOOTER_TOUCH, Rules.EJECT_FLIGHT, EJECT_MARK_LIVE)
+	arena.add_child(h)
+	return h
 
 
 static func landing(arena, ball: Vector3, velocity: Vector3) -> float:

@@ -99,7 +99,11 @@ func _shape() -> void:
 	FlashGuard.reset_for_tests()
 	h.step(h.live_seconds - 1.6)
 	var closing := float(mat.get_shader_parameter("open_heat"))
-	h.step(1.01)
+	var inside := _bowl.point_at((h.a_from + h.a_to) * 0.5, MID, 1.0)
+	var burns := h.contains(inside)
+	h.step(0.31)
+	_t.check("dimming iron stops burning before it disappears", burns and iron.visible and not h.contains(inside))
+	h.step(0.70)
 	_t.check("the warning gives way to cooling iron and one dimmable light",
 		shown and is_equal_approx(closing, 0.5) and not iron.visible and not h.painter().visible and not lamp.visible)
 	h.free()
@@ -163,13 +167,15 @@ func _flight(hz: int, speed: int) -> void:
 		if hz == 90 and speed == 28 and T.plant_active("--plant-stale-landing"):
 			angle = side * 0.34
 		var to := _bowl.point_at(angle, radius, 0.7)
+		var eject := {"angle": angle}
 		for frame in roundi(Rules.EJECT_FLIGHT * hz) + 1:
 			var seconds := float(frame) / hz
 			var bearing: float = side * speed * seconds / radius
 			var ball := _bowl.point_at(bearing, radius, 1.0)
 			camera.global_position = ball + Vector3.UP * 4.0 - Arena.tangent(bearing) * side * 12.0
 			camera.look_at(ball + Vector3.UP * 1.7)
-			var feet := Works.flight(_bowl, from, to, seconds / Rules.EJECT_FLIGHT) + seat
+			var fraction := seconds / Rules.EJECT_FLIGHT
+			var feet := Works.flight(_bowl, from, to, fraction) + Works.steer(_bowl, eject, ball, fraction) * seat
 			for p in [feet, feet + Vector3.UP * (3.04 * Rider.SEATED_SCALE)]:
 				if camera.is_position_behind(p) or not root.get_visible_rect().has_point(camera.unproject_position(p)):
 					missed += 1

@@ -39,8 +39,9 @@ func _run() -> void:
 	for i in 4:
 		var at := works.vents[i].global_position
 		_t.check("resting on vent %d does nothing" % i, not works.open_vent(at, Vector3.ZERO))
-		_t.check("glancing contact misses the face %d" % i, not works.open_vent(at, at.normalized().cross(Vector3.UP) * 14.0))
-		_t.check("ram opens vent %d once" % i, works.open_vent(at, at.normalized() * 14.0) and not works.open_vent(at, at.normalized() * 14.0))
+		var pass_by: Vector3 = [Vector3.FORWARD, Vector3.BACK, at.normalized(), -at.normalized()][i]
+		_t.check("a firm pass opens vent %d once from any direction" % i,
+			works.open_vent(at, pass_by * 4.1) and not works.open_vent(at, at.normalized() * 14.0))
 		for j in 4:
 			_t.check("after %d vents, quarter %d matches its valve" % [i + 1, j], works.cooled(works.vents[j].global_position * 0.5) == (j <= i))
 	works.enter(2)
@@ -48,7 +49,7 @@ func _run() -> void:
 	var glance := Vector3.RIGHT * 8.0
 	var side := last.global_position + Vector3.UP * 4.8
 	works.nudge(19.9, last)
-	_t.check("a glancing hit cannot knock a locked wheel loose", not works.open_vent(side, glance))
+	_t.check("a pass beyond the wheel misses", not works.open_vent(side, glance))
 	works.nudge(0.11, last)
 	_t.check("the whistle frees the pawls for a moving ball only",
 		not works.open_vent(side, Vector3.ZERO) and works.open_vent(side, glance) and works.reminders == 1)
