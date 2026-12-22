@@ -2043,6 +2043,7 @@ func _physics_process(delta: float) -> void:
 	_step_cross_synergies(delta, mid_range)
 	_step_grapple_mutations(delta, ball_near if is_hooked else mid_range)
 	poles.step(delta)
+	patch.step(delta)
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
 	if relic_swaps != null and (not horde_active or (tick & 1) == 0):
@@ -3421,6 +3422,8 @@ func refuse_cast(slot: String, reason: String) -> void:
 
 func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "", impact := "", chip := CHIP,
 		contact := Vector3.INF, element := "") -> void:
+	if _knob("clamp_carry") and get_node("TarnClaw").holds(enemy):
+		return
 	var push := Vector3(direction.x, 0.0, direction.z)
 	push = push.normalized() if push.length() > 0.01 else Vector3.FORWARD
 	var imp: Dictionary = EventKinds.impact(impact if impact != "" else kind)
@@ -3846,9 +3849,6 @@ func _fire_clamp(f: float, shape: Dictionary) -> void:
 		seized_enemy = claw.try_seize(candidates.filter(func(e): return not e.is_dead() and in_ring(centre, radius, e)))
 	for enemy in candidates:
 		if enemy.is_dead() or not in_ring(centre, radius, enemy):
-			continue
-		if keeps and claw.holds(enemy):
-			hit += 1
 			continue
 		_clamped[enemy.get_instance_id()] = _clock + seconds
 		_hit(enemy, "claw", damage, ball - enemy.global_position, Weapons.CLAMP_KNOCK, "", "special", "clamp")
@@ -4822,7 +4822,6 @@ func _reset_cards() -> void:
 
 func _step_cards(delta: float, shots: Array) -> void:
 	tally.step(delta, shots)
-	patch.step(delta)
 
 
 func _card_aim() -> Dictionary:

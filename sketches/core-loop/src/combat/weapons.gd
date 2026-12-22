@@ -180,7 +180,7 @@ const GATHER_TICK := 0.2
 const GATHER_KNOCK := 6.0
 # A tag looks this far for its machine, gathers wider than a beacon on the floor, and jumps this far on.
 const TAG_REACH := 6.0
-const TAG_RADIUS := 9.0
+const TAG_RADIUS := 14.0
 const TAG_JUMP := 18.0
 # A circuit: how many beacons stay, how near counts as over one, what it gives, how long it rests.
 const TRACK_LIVE := 4
@@ -228,7 +228,7 @@ const TIE_RADIUS := 5.0
 const TIE_KNOCK := 16.0
 const PIN_SECONDS := 6.0
 # A shot that throws the ball on, and what it gives up in reach.
-const KICK_PUSH := 7.0
+const KICK_PUSH := 10.0
 const KICK_REACH := 0.55
 # A gun loaded by rolling: metres for a full shot, then damage, width and reach from empty to full.
 const LOAD_METRES := 70.0

@@ -64,11 +64,11 @@ const ROWS := {
 		{"after_world": 1, "pair": [
 			{"id": "turn_c_kick", "name": "Shoot to Go", "effect": "Every shot throws you onward. Shorter lanes.",
 				"key": "weapon", "icon": "ab_cannon_move", "tags": ["mobility", "close"],
-				"rig": "stub_gun", "knob": {"lane_kick": true}, "dead": ["c_siege_rail"]},
+				"rig": "stub_gun", "knob": {"lane_kick": true}, "dead": []},
 			{"id": "turn_c_load", "name": "One Big Shot", "effect": "Rolling loads the gun. Fire it once.",
 				"key": "weapon", "icon": "ab_cannon_weapon", "tags": ["ranged", "burst"],
 				"rig": "shell_rack", "knob": {"lane_load": true},
-				"dead": ["c_quick_lane", "c_lane_fever", "c_plate_fever", "c_lane_tempo", "c_rush_fever", "c_snap_battery"]},
+				"dead": ["c_quick_lane", "c_lane_fever", "c_plate_fever", "c_lane_tempo", "c_rush_fever"]},
 		]},
 	],
 	"line_splicer": [

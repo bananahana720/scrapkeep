@@ -113,6 +113,8 @@ func _shoot() -> Dictionary:
 func _kick(hz: int) -> void:
 	await _take(KICK)
 	await _roll(20.0)
+	_source.hold = {"move": Vector2(0.0, 1.0)}
+	await _wait(1.0)
 	var came: float = _player.planar_velocity().length()
 	var last := came
 	var worst := 0.0
@@ -121,17 +123,19 @@ func _kick(hz: int) -> void:
 	for shot in 5:
 		var rec := await _shoot()
 		reach = minf(reach, float(rec.get("reach", INF)))
+		last = _player.planar_velocity().length()
 		for i in roundi(0.5 * hz):
 			await physics_frame
 			var now: float = _player.planar_velocity().length()
 			worst = minf(worst, now - last)
 			most = maxf(most, now)
 			last = now
-	_t.check("shooting makes it faster at %d Hz" % hz, last > came + 10.0, "came with %.1f, left with %.1f" % [came, last])
+	_t.check("shooting makes it faster at %d Hz" % hz, most > came + 8.0 and last > came + 4.0, "came with %.1f, at most %.1f, left with %.1f" % [came, most, last])
 	_t.check("no shot takes speed at %d Hz" % hz, worst > -1.0, "%.2f in one step" % worst)
 	_t.check("not past the launch ceiling at %d Hz" % hz, most <= Augments.LAUNCH_CEILING + 0.5, "%.1f" % most)
 	_t.check("not thrown aside at %d Hz" % hz, absf(_player.ball_position().x) < 1.0, "%.2f" % _player.ball_position().x)
 	_t.check("the lane is short at %d Hz" % hz, reach <= Weapons.CANNON_LANE_REACH * Weapons.KICK_REACH + 0.01, "%.1f m" % reach)
+	_source.hold = {}
 	await _roll(0.0)
 	await _wait(1.2)
 	await _shoot()

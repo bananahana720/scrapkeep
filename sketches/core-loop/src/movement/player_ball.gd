@@ -614,6 +614,8 @@ func keep_chain() -> void:
 # Throws the ball on along its own way, up to the launch ceiling. It never takes speed.
 func push_on(gain: float) -> void:
 	var flat := planar_velocity()
+	if flat.length() < 1.0:
+		return
 	var room := clampf(Augments.LAUNCH_CEILING - flat.length(), 0.0, gain)
 	add_external_accel(flat.normalized() * room / get_physics_process_delta_time())
 	keep_chain()
@@ -635,6 +637,11 @@ func offer_leap(body: Node3D) -> void:
 
 func leaping_at(body: Node3D) -> bool:
 	return kit.leap_left > 0.0 and is_instance_valid(kit.leap_body) and body == kit.leap_body
+
+
+# The roof of the machine a leap came down on is no floor: it does not end the chain.
+func _on_leapt_machine() -> bool:
+	return kit.leap_rest > Augments.LEAP_REST - Augments.LEAP_ROOF_S
 
 
 # Whether the ball has just hopped off this machine.
@@ -1300,7 +1307,7 @@ func _publish_chain(emitted: Array, target: Node3D, at: Vector3) -> void:
 func _tick_chain(delta: float) -> void:
 	if in_set_piece():
 		return
-	_publish_chain(chain.tick(delta, state.grounded, kit.hooked), null, ball_position())
+	_publish_chain(chain.tick(delta, state.grounded and not _on_leapt_machine(), kit.hooked), null, ball_position())
 
 
 const QUIET_ENDS := ["landed", "reset", "ultimate", "bank", ""]

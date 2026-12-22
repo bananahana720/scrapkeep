@@ -84,8 +84,8 @@ func _take(turn: String) -> void:
 	_player.abilities.refill()
 
 
-func _machine(at: Vector3) -> Node3D:
-	var enemy: Node3D = _combat.spawn_enemy("chaser", at)
+func _machine(at: Vector3, kind := "chaser") -> Node3D:
+	var enemy: Node3D = _combat.spawn_enemy(kind, at)
 	enemy.global_position = at
 	enemy.live = func() -> bool: return false
 	enemy.hp = 100000.0
@@ -128,6 +128,20 @@ func _tag() -> void:
 		other.queue_free()
 	await _wait(0.2)
 	_t.check("with nobody left it is gone", _combat.tally.plate.is_empty())
+	for kind in ["drill_crew", "prop_crew"]:
+		var crew := _machine(far, kind)
+		# A drill crew stands fixed and carries the tag, so the one that has to come is always a prop crew.
+		var other := _machine(far + Vector3(8.0, 0.0, 0.0), "prop_crew")
+		await _wait(0.1)
+		_t.check("a %s takes it too" % kind, _combat.tally.run_gather(far, true) and _combat.tally.tagged() == crew)
+		var gap: float = other.global_position.distance_to(crew.global_position)
+		await _wait(3.0)
+		var now: float = other.global_position.distance_to(crew.global_position)
+		_t.check("and a prop crew comes to the %s" % kind, now < gap - 1.5, "%.1f from %.1f" % [now, gap])
+		_combat.tally.reset()
+		for body in [crew, other]:
+			body.remove_from_group("enemy")
+			body.queue_free()
 
 
 func _circuit(hz: int) -> void:

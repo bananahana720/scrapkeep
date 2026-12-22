@@ -219,9 +219,14 @@ func track() -> Array:
 	return _track
 
 
-func _nearest_ordinary(at: Vector3, reach: float) -> Node3D:
+# A tag takes the crews of every world, not only the small ones a beacon on the floor pulls.
+func _taggable(enemy: Node3D) -> bool:
+	return enemy.has_method("lets_through") and enemy.lets_through()
+
+
+func _nearest_taggable(at: Vector3, reach: float) -> Node3D:
 	for enemy in combat.nearest_enemies(at, reach, 12):
-		if _ordinary(enemy):
+		if _taggable(enemy):
 			return enemy
 	return null
 
@@ -231,7 +236,7 @@ func _step_tag(delta: float) -> void:
 	var carrier := tagged()
 	if carrier == null:
 		var from: Vector3 = plate["at"]
-		carrier = _nearest_ordinary(from, Weapons.TAG_JUMP)
+		carrier = _nearest_taggable(from, Weapons.TAG_JUMP)
 		if carrier == null:
 			_lift_beacons()
 			return
@@ -247,7 +252,7 @@ func _step_tag(delta: float) -> void:
 
 
 func _run_tag(point: Vector3) -> bool:
-	var carrier := _nearest_ordinary(point, Weapons.TAG_REACH)
+	var carrier := _nearest_taggable(point, Weapons.TAG_REACH)
 	if carrier == null:
 		return false
 	last_card = {"card": "gather_plate", "at": carrier.global_position, "hits": 1, "spent": false}
@@ -303,7 +308,7 @@ func gather_pull(at: Vector3, radius: float, enemies = null) -> void:
 	var pool: Array = enemies if enemies is Array else combat.get_tree().get_nodes_in_group("enemy")
 	var pulled: Array = []
 	for enemy in pool:
-		if not is_instance_valid(enemy) or enemy.is_dead() or not _ordinary(enemy):
+		if not is_instance_valid(enemy) or enemy.is_dead() or not (_taggable(enemy) if plate.has("tag") else _ordinary(enemy)):
 			continue
 		var inward: Vector3 = at - enemy.global_position
 		inward.y = 0.0

@@ -559,7 +559,7 @@ func carrying() -> bool:
 	return bool(seized.get("keep", false))
 
 
-# Whether this is the machine in the clamp. Closing the clamp does not hurt what it holds.
+# Whether this is the machine in the clamp. Nothing Tarn does hurts it until it is thrown.
 func holds(enemy) -> bool:
 	return carrying() and seized.get("enemy") == enemy
 

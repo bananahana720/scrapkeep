@@ -47,8 +47,7 @@ func _machine(body) -> bool:
 
 # Bosses and rank machines stay where they are.
 func _movable(body) -> bool:
-	return _machine(body) and body.has_method("end_throw") and not body.has_method("_apply_posture") \
-		and combat.target_class(body) != "boss"
+	return _machine(body) and body.has_method("lets_through") and body.lets_through()
 
 
 func _on_line_tied(last: Node3D, now: Node3D, at: Vector3) -> void:

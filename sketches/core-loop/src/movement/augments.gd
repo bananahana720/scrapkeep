@@ -114,8 +114,11 @@ const LEAP_REACH := 24.0
 const LEAP_SPEED := 30.0
 const LEAP_S := 1.4
 const LEAP_HOP := 9.0
+# A leap comes down on top of the machine, not beside its feet, where the floor would end the chain.
+const LEAP_OVER := 1.5
 # How long the machine just left is no target again, so the next press goes on and not back down.
 const LEAP_REST := 1.0
+const LEAP_ROOF_S := 0.25
 const SURGE_MIN_SPEED := 2.0
 const SURGE_SCALE := 1.3
 const RECOIL_SCALE := 1.3
@@ -332,7 +335,7 @@ static func _claw_leap(kit, tuning, body_state) -> void:
 	if not is_instance_valid(body) or not kit.abilities.spend(AbilityState.MOVEMENT):
 		return
 	kit.movement_buffer = 0.0
-	var to: Vector3 = body.global_position - body_state.transform.origin
+	var to: Vector3 = body.global_position + Vector3.UP * LEAP_OVER - body_state.transform.origin
 	var now: Vector3 = body_state.linear_velocity
 	var speed := maxf(Vector2(now.x, now.z).length(), LEAP_SPEED)
 	var time := maxf(maxf(Vector2(to.x, to.z).length(), absf(to.y)) / speed, 0.05)
