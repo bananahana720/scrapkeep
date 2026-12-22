@@ -1,5 +1,7 @@
 extends SceneTree
 
+# smoke: timeout=300s fixed-fps=60 (every wait is counted in physics frames; none reads the wall clock)
+
 const T := preload("res://tests/support/t.gd")
 const Probe := preload("res://tests/support/solid_probe.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -64,15 +66,24 @@ func _collect(id: String) -> void:
 			var name := String(part.kind) if part is CharacterBody3D else String(part.name)
 			# Keep one ball seated through floor drops and landings, even
 			# when the passing ball happens to be between contacts.
-			for seated in [true, false]:
-				var probe := Probe.new()
-				probe.setup(part, id + "/" + name)
-				probe.seated = seated
-				root.add_child(probe)
-				probes.append(probe)
+			for only in _targets(part):
+				for seated in [true, false]:
+					var probe := Probe.new()
+					probe.only = only
+					probe.setup(part, id + "/" + name + ("" if only == null or String(only.name).begins_with("@") else "/" + String(only.name)))
+					probe.seated = seated
+					root.add_child(probe)
+					probes.append(probe)
 			pending.remove_at(i)
 			if part is CharacterBody3D:
 				part.live = Callable()
+
+
+# A machine of stacked shapes, like the Mind's tower on its drum, is narrower at one height than at
+# another, so each shape gets its own ball.
+func _targets(part: PhysicsBody3D) -> Array:
+	var shapes := part.get_children().filter(func(child: Node) -> bool: return child is CollisionShape3D and child.shape != null and not child.disabled)
+	return shapes if part is CharacterBody3D and shapes.size() > 1 else [null]
 
 
 func _fight(boss, id: String, hz: int) -> void:
