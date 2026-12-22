@@ -4,6 +4,7 @@ extends Node3D
 # body above the root of the tool that hits. It is lit from the first moment of the warning until the
 # blow has landed, steady the whole time, and out again within OUT_S. It throws no light on anything.
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
 const OUT_S := 0.12
 const GLASS_LIT := Color("ff2a1f")
 const GLASS_OUT := Color("3a0d0b")
@@ -26,7 +27,7 @@ static func fit(host: Node3D, at: Vector3, size := 1.0) -> Node3D:
 
 
 func _init() -> void:
-	_glass = StandardMaterial3D.new()
+	_glass = Palette.solid(GLASS_OUT)
 	_glass.roughness = 0.18
 	_glass.emission_enabled = true
 	_glass.emission = GLASS_LIT
@@ -46,10 +47,10 @@ func _init() -> void:
 
 
 static func _iron() -> StandardMaterial3D:
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = IRON
+	var iron := Palette.solid(IRON)
 	iron.metallic = 0.6
 	iron.roughness = 0.5
+	Palette.apply_look_pbr(iron, "rusted-salvaged-plate", 0.6, 0.48)
 	return iron
 
 

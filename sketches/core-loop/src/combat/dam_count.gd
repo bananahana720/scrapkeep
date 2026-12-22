@@ -1,0 +1,119 @@
+extends RefCounted
+
+# One clock for the gate, the clunks, the moving winch and the pilot.
+const COUNT := 3.0
+const OPEN := 3.0
+const RESET := 3.5
+const HELP := 20.0
+const JAM := 12.0
+const PITCH := 22.0
+const SKIM := 16.0
+const RUN := 34.0
+const LAMP_RUN := 18.0
+const FIRST_LIGHT := 1.7
+const RISE := 10.0
+const RUNOUT_RISE := 4.8
+const SPAN := 9.0
+
+var phase := 1
+var lane := 0
+var from_x := 0.0
+var time := 0.0
+var duration := OPEN
+var idle := 0.0
+var turns := 0
+var jammed := false
+var helped := false
+var broken := false
+var _pending := 0.0
+
+
+func live() -> bool:
+	return time >= COUNT and time < COUNT + duration
+
+
+func lit_steps() -> int:
+	return clampi(1 + floori((time - FIRST_LIGHT) * 3.0 / (COUNT - FIRST_LIGHT)), 0, 3)
+
+
+func lamps() -> int:
+	return clampi(3 - floori(time + 0.000001), 0, 3)
+
+
+func travel() -> float:
+	return lerpf(from_x, PITCH * lane, smoothstep(-RESET, 0.7, time))
+
+
+func jam(seconds: float) -> void:
+	if seconds > 0.0:
+		broken = true
+		_pending = maxf(_pending, seconds)
+
+
+func _begin(next: int, delay: float) -> void:
+	from_x = travel()
+	lane = next
+	time = -delay
+	jammed = phase == 3 or _pending > 0.0
+	if jammed:
+		lane = 0
+	duration = (_pending if _pending > 0.0 else JAM) if jammed else OPEN
+	_pending = 0.0
+	helped = false
+	turns += 1
+
+
+# The keeper can see an incoming roll before the fight banner. Count
+# down to one second short of the lip, then let the clock run normally.
+func approach(distance: float, across: float, velocity: Vector3) -> void:
+	if jammed or phase != 1 or turns != 0 or time >= COUNT or velocity.z < 6.0 or distance < -22.0 or distance > 135.0:
+		return
+	var eta := maxf(0.0, distance / velocity.z)
+	var aim := across + velocity.x * minf(eta, 2.0)
+	if absf(aim) > 42.0:
+		return
+	lane = clampi(roundi(aim / PITCH), -1, 1)
+	from_x = lane * PITCH
+	time = clampf(COUNT + 1.0 - eta, maxf(0.01, time), COUNT)
+
+
+func advance(dt: float, across: float) -> void:
+	idle += dt
+	time += dt
+	if absf(time - COUNT) < 0.000001:
+		time = COUNT
+	if _pending > 0.0:
+		_begin(lane, 0.0)
+	if idle >= HELP - 0.000001 and not helped and not live():
+		_begin(clampi(roundi(across / PITCH), -1, 1), 0.0)
+		helped = true
+		duration = maxf(6.0, duration)
+		idle = 0.0
+	elif time >= COUNT + duration - 0.000001:
+		_begin((-lane if lane != 0 else 1) if phase == 2 else 0, RESET)
+
+
+func lose_chunk() -> void:
+	phase += 1
+	idle = 0.0
+	if phase == 3 and not broken:
+		jam(JAM)
+	_begin(1 if phase == 2 else 0, RESET)
+
+
+static func in_splash(relative: Vector3) -> bool:
+	return relative.y < 2.0 and Vector2(relative.x / 8.25, (relative.z - 5.0) / 4.5).length_squared() <= 1.0
+
+
+static func skims(speed: float) -> bool:
+	return speed >= SKIM
+
+
+static func lift(distance: float, height: float, velocity: Vector3, gravity: float, top := RISE) -> Vector3:
+	# Water supports the underside of the ball. Leaving the crest or
+	# jumping above it gives control straight back to gravity.
+	var u := clampf(1.0 - distance / RUN, 0.0, 1.0)
+	var slope := 2.0 * top * u / RUN
+	var rise := slope * velocity.z + 7.0 * (top * u * u - height)
+	var up := gravity + 22.0 * (rise - velocity.y)
+	return Vector3.UP * clampf(up, 0.0, 110.0)

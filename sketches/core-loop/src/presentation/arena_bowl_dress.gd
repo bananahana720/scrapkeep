@@ -1,5 +1,6 @@
 extends RefCounted
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const ClearViewProps := preload("res://src/world/clear_view_props.gd")
 const Props := preload("res://src/core/craft_prop_meshes.gd")
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
@@ -92,8 +93,7 @@ static func warm() -> bool:
 static func drop_ahead() -> void:
 	_ahead.clear()
 	for path in _requested:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_get(path)
+		BackgroundLoads.drop(path)
 	_requested.clear()
 	_drop_reading()
 
@@ -109,15 +109,15 @@ static func _read(path: String):
 		return null
 	if AppShell.headless():
 		return load(path) as PackedScene
-	var status := ResourceLoader.load_threaded_get_status(path)
+	var status := BackgroundLoads.status(path)
 	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ResourceLoader.load_threaded_request(path)
+		BackgroundLoads.request(path)
 		_requested[path] = true
 		return false
 	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		return false
 	_requested.erase(path)
-	return ResourceLoader.load_threaded_get(path) as PackedScene if status == ResourceLoader.THREAD_LOAD_LOADED else null
+	return BackgroundLoads.take(path) as PackedScene if status == ResourceLoader.THREAD_LOAD_LOADED else null
 
 
 static func _kits() -> Array:

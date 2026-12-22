@@ -27,6 +27,8 @@ extends SceneTree
 # positive controls move to the two still-flagged elbows with the widest margin over both bounds: main_tube_lower_3>4
 # (48.7 deg, 15.40 m) and main_tube_upper_7>8 (39.2 deg, 7.42 m). The remaining lava_channel elbow 6>7 (24.3 deg, 2.13)
 # is the next sinkhole wash easing target; its margin is smaller than the chosen controls'.
+# The sinkhole's upper tube is a closed corkscrew (water_tube.gd) with no wash rows, so use the shallow
+# lower_10>11 bend as the tube negative control. The two positive controls are planted below.
 # FLAGGED pins the flagged set: a later easing PR shrinks it; a new or vanished entry fails with the diff.
 
 const T := preload("res://tests/support/t.gd")
@@ -290,7 +292,7 @@ func _run() -> void:
 	t.check("negative control: some real elbow with kink <= 10 deg is unflagged (%d)" % calm.size(), calm.size() >= 1)
 	if not calm.is_empty():
 		print("calm elbow control: %s kink %.1f excess %.2f" % [calm[0]["name"], calm[0]["kink"], calm[0]["excess"]])
-	for name in ["park_sinkhole:east_drift_7>east_drift_8", "park_sinkhole:main_tube_upper_9>main_tube_upper_10"]:
+	for name in ["park_sinkhole:east_drift_7>east_drift_8", "park_sinkhole:main_tube_lower_10>main_tube_lower_11"]:
 		var present: bool = by_name.has(name)
 		t.check("negative control %s is an elbow" % name, present)
 		if present:

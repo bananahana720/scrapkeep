@@ -775,7 +775,7 @@
     "tests/park_feature_census_test.gd": 1300,
     "tests/park_field_posts_test.gd": 3000,
     "tests/park_fight_bowl_test.gd": 1100,
-    "tests/park_fin_chute_hide_test.gd": 12100,
+    "tests/park_rim_collapse_test.gd": 12100,
     "tests/park_flume_lip_notch_probe_test.gd": 27100,
     "tests/park_flume_piers_test.gd": 3400,
     "tests/park_flume_rim_roll_test.gd": 39700,

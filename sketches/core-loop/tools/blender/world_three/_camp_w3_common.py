@@ -62,6 +62,31 @@ C_SOOT = (0.14, 0.13, 0.12)        # charred soot at dead lightning needle tip
 C_LAMP_HEX = "d98816"              # deep warm amber beacon
 C_LIGHTNING_HEX = "eef0ff"         # crisp white-violet lightning needle core
 
+# Weathered rigging palette for rebuilt Highdraft kit (no blue, no red, no candy stripes).
+# Lifted so sun-bleached spruce sits at ~0.35-0.45, tarred rope >= 0.10, wrought iron >= 0.12 in shade.
+C_HD_WOOD = (0.90, 0.85, 0.76)       # weathered grey-brown spruce/ash
+C_HD_WOOD_LT = (0.98, 0.94, 0.86)    # dry sun-bleached / replaced board
+C_HD_WOOD_DK = (0.80, 0.74, 0.66)    # damp lower timber / shaded underside
+C_HD_WOOD_NEW = (1.00, 0.96, 0.86)   # single newer replacement plank
+C_HD_CANVAS = (0.94, 0.89, 0.79)     # unbleached off-white / ochre sailcloth
+C_HD_CANVAS_OCHRE = (0.88, 0.76, 0.58)  # aged ochre patch / reinforcement panel
+C_HD_CANVAS_DK = (0.72, 0.66, 0.57)  # rain-darkened fold / seam / valance bottom
+C_HD_CANVAS_WET = (0.62, 0.59, 0.54) # grey rain-streaked lower cloth
+C_HD_ORANGE_SIG = (0.86, 0.50, 0.22) # rare signal tab only
+C_HD_ROPE = (1.00, 0.98, 0.92)       # over lifted tarred_rope texture (keeps strands readable)
+C_HD_ROPE_DK = (0.96, 0.91, 0.83)    # heavy tarred standing rigging
+C_HD_ROPE_LT = (1.00, 0.99, 0.94)    # chafed / dry running rigging & lanyards
+C_HD_IRON = (0.92, 0.87, 0.80)       # weathered wrought-iron strap / shoe / chainplate
+C_HD_IRON_DK = (0.80, 0.76, 0.70)    # oily / soot-stained iron hardware (never < 0.12)
+C_HD_IRON_HI = (1.00, 0.96, 0.90)    # rubbed bolt head / pin / brake rim
+C_HD_RUST = (0.80, 0.46, 0.28)       # wet rust streak below iron bolts
+C_HD_LEATHER = (0.72, 0.54, 0.36)    # chafing leather / sling pocket / sheave liner
+C_HD_COPPER_GRN = (0.60, 0.78, 0.68) # verdigris-aged copper sheathing (hd_needle)
+C_HD_COPPER_SCAR = (1.00, 0.80, 0.50)# bright fresh lightning-scarred copper
+C_HD_GLASS_BRN = (0.62, 0.46, 0.32)  # ribbed brown glass insulator
+C_HD_GREASE = (0.58, 0.55, 0.51)     # dark grease at bearings / axles (readable in shade)
+C_HD_STONE_WT = (0.74, 0.71, 0.67)   # loom counterweight stone
+
 WOOD_SLOTS = ("deck", "ash_spar", "ash_beam", "ash_planks")
 LEGACY_ALIAS = {
     "bronze": "cast_bronze",
@@ -79,8 +104,8 @@ def setup_w3_slots():
     common.SLOTS["rope"] = {"vc": True, "rough": 0.88, "metal": 0.0}
     common.SLOTS["tarred_rope"] = {"vc": True, "rough": 0.88, "metal": 0.0}
     common.SLOTS["net"] = {"vc": True, "rough": 0.92, "metal": 0.0}
-    common.SLOTS["bronze"] = {"vc": True, "rough": 0.44, "metal": 0.78}
-    common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.44, "metal": 0.78}
+    common.SLOTS["bronze"] = {"vc": True, "rough": 0.58, "metal": 0.28}
+    common.SLOTS["cast_bronze"] = {"vc": True, "rough": 0.58, "metal": 0.28}
     common.SLOTS["lamp"] = {"color": C_LAMP_HEX, "emit": 0.90, "rough": 0.22}
     common.SLOTS["lightning"] = {"color": C_LIGHTNING_HEX, "emit": 1.65, "rough": 0.14}
     common.SLOTS["glass"] = {"color": "c9dde8", "rough": 0.12, "metal": 0.05, "alpha": 0.48}
@@ -142,16 +167,29 @@ def _tube_b(p, slot, pts, r=0.055, segs=6, color=C_ROPE):
     for i in range(1, len(pts)):
         arc_len.append(arc_len[-1] + (pts[i] - pts[i - 1]).length)
     v_pitch = max(r * 6.5, 0.36)
+    prev_side = None
     for i, pt in enumerate(pts):
         if i == 0:
             tan = (pts[1] - pts[0]).normalized()
         elif i == len(pts) - 1:
             tan = (pts[-1] - pts[-2]).normalized()
         else:
-            tan = (pts[i + 1] - pts[i - 1]).normalized()
-        up = Vector((0, 0, 1)) if abs(tan.z) < 0.9 else Vector((1, 0, 0))
-        side = tan.cross(up).normalized()
-        ortho = side.cross(tan).normalized()
+            t0 = (pts[i] - pts[i - 1])
+            t1 = (pts[i + 1] - pts[i])
+            tan = (t0.normalized() + t1.normalized()) if (t0.length > 1e-6 and t1.length > 1e-6) else (pts[i + 1] - pts[i - 1])
+            tan = tan.normalized() if tan.length > 1e-6 else (pts[i + 1] - pts[i - 1]).normalized()
+        if prev_side is None:
+            up = Vector((0, 0, 1)) if abs(tan.z) < 0.9 else Vector((1, 0, 0))
+            side = tan.cross(up).normalized()
+        else:
+            side = prev_side - tan * prev_side.dot(tan)
+            if side.length < 1e-5:
+                up = Vector((0, 0, 1)) if abs(tan.z) < 0.9 else Vector((1, 0, 0))
+                side = tan.cross(up).normalized()
+            else:
+                side.normalize()
+        prev_side = side
+        ortho = tan.cross(side).normalized()
         rings.append([p.bm.verts.new(pt + (side * math.cos(k * math.tau / segs) + ortho * math.sin(k * math.tau / segs)) * r) for k in range(segs)])
     cap0 = p.bm.faces.new(list(reversed(rings[0])))
     cap1 = p.bm.faces.new(rings[-1])
@@ -421,7 +459,7 @@ def auto_assign_w3_slots(p):
 
 
 def paint_w3_weather(p):
-    """Subtle Highdraft wind-and-salt weathering; keeps dark faces lifted for Crown storm readability."""
+    """Subtle Highdraft wind-and-salt weathering; keeps dark faces lifted and preserves per-loop gradients."""
     p.bm.faces.ensure_lookup_table()
     col_layer = p.col
     for f in p.bm.faces:
@@ -431,26 +469,26 @@ def paint_w3_weather(p):
         cb = f.calc_center_median()
         gx, gy, gz = cb.x, cb.z, -cb.y
         ny = f.normal.z
-        lin = f.loops[0][col_layer]
-        srgb = tuple(max(0.0, min(1.0, lin[i] ** (1.0 / 2.2))) for i in range(3))
         n = hn(round(gx * 2.2), round(gy * 2.2), round(gz * 2.2))
-        if slot == "canvas":
-            srgb = mix3(srgb, C_CANVAS_DK, 0.14 * n)
-            if gy < 0.5:
-                srgb = mix3(srgb, C_DECK_DK, 0.18 * (1.0 - max(0.0, gy) / 0.5))
-        elif slot in WOOD_SLOTS:
-            srgb = mul3(srgb, 0.92 + 0.14 * n)
-        elif slot in ("rope", "tarred_rope", "net"):
-            srgb = mul3(srgb, 0.90 + 0.18 * n)
-        elif slot in ("bronze", "cast_bronze"):
-            if n > 0.80:
-                srgb = mix3(srgb, C_VERDIGRIS, (n - 0.80) * 0.85)
-        if ny > 0.55 and slot not in ("tarred_rope", "rope"):
-            srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.10)
-        srgb = tuple(max(0.20, min(1.0, c)) for c in srgb)
-        out = common.rgba(srgb)
         for loop in f.loops:
-            loop[col_layer] = out
+            lin = loop[col_layer]
+            srgb = tuple(max(0.0, min(1.0, lin[i] ** (1.0 / 2.2))) for i in range(3))
+            if slot == "canvas":
+                srgb = mix3(srgb, C_CANVAS_DK, 0.12 * n)
+                if loop.vert.co.z < 0.5:
+                    srgb = mix3(srgb, C_DECK_DK, 0.16 * (1.0 - max(0.0, loop.vert.co.z) / 0.5))
+            elif slot in WOOD_SLOTS:
+                srgb = mul3(srgb, 0.92 + 0.14 * n)
+            elif slot in ("rope", "tarred_rope", "net"):
+                srgb = mul3(srgb, 0.90 + 0.18 * n)
+            elif slot in ("bronze", "cast_bronze"):
+                if n > 0.80:
+                    srgb = mix3(srgb, C_VERDIGRIS, (n - 0.80) * 0.85)
+            if ny > 0.55 and slot not in ("tarred_rope", "rope"):
+                srgb = mix3(srgb, (0.98, 0.96, 0.92), 0.12)
+            floor_v = 0.44 if slot in ("bronze", "cast_bronze", "tarred_rope", "rope") else 0.38
+            srgb = tuple(max(floor_v, min(1.0, c)) for c in srgb)
+            loop[col_layer] = common.rgba(srgb)
 
 
 def center_of_mass_g(p):
@@ -537,4 +575,10 @@ def make_lod1_copy(root, name, ratio=0.45, max_tris=None, max_draws=None):
         mod.ratio = ratio
         bpy.context.view_layer.objects.active = o
         bpy.ops.object.modifier_apply(modifier=mod.name)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
     return export_w3(root, name, max_tris=max_tris, max_draws=max_draws, out_name=name + "_lod1")

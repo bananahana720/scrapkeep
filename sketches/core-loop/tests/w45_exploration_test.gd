@@ -374,6 +374,12 @@ func _live_wards(map_id: String, game) -> void:
 	var ward = acts.wards[0]
 	var spec: Dictionary = Secrets.ward_sites(game.world.activities.ctx.terrain.map().park)[0]
 	t.check("%s ward stands at its spot" % map_id, Vector2(ward.global_position.x, ward.global_position.z).distance_to(spec["at"]) < 0.5)
+	var ring: Node3D = ward.fill
+	var off := 0.0
+	for way in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		var edge: Vector3 = ring.get_parent().global_transform * (way * Activities.MendWard.RING_M)
+		off = maxf(off, absf(edge.y - game.world.activities.ctx.terrain.height(edge.x, edge.z)))
+	t.check("%s ward's ring lies on the ground it stands on" % map_id, off < 0.6, "%.2f m" % off)
 	t.eq("%s ward carries no word" % map_id, ward.find_children("*", "Label3D", true, false).size(), 0)
 	var run = game.run
 	var dt := 1.0 / 60.0

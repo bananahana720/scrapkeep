@@ -1,6 +1,10 @@
 extends Node
 
+const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const Worlds := preload("res://src/core/worlds.gd")
+# Loaded at the last arena's door: they bring the far land, and none of that belongs at the title.
+const ENDING_OWNERS := ["res://src/presentation/crater_scenery.gd", "res://src/presentation/ending_places.gd"]
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -260,6 +264,7 @@ static func hook(ctx_ref) -> void:
 	ctx_ref.events.stage_entered.connect(node._on_stage_entered)
 	if not AppShell.headless() and not SimClock.ticks:
 		ctx_ref.events.boss_arena_entered.connect(Threat.Painter.prepare_lane.bind(node))
+		ctx_ref.events.boss_arena_entered.connect(node.queue_ending)
 	if not AppShell.headless() and not SimClock.ticks and ctx_ref.flow != null and ctx_ref.flow.state_name() in ["title", "class_select"]:
 		node._queue_stage_extras(0)
 		# Fetch the first park's models as the deck comes together.
@@ -268,6 +273,24 @@ static func hook(ctx_ref) -> void:
 		for path in rigs + WORLD_EXTRA_GLBS.get(world, []):
 			if path != VENT_GLB and path not in MIND_RIGS and not node._extra_has_path(path):
 				node._extra_queue.append({"kind": "glb", "path": path})
+
+
+# The ending is built in one frame after the last fight. Its files are fetched and its shaders
+# made at the arena door, so the fight covers the loading and the compiling.
+func queue_ending() -> void:
+	if _scheduled.has("ending") or not Worlds.is_final(ctx.stages.world_of(ctx.run.stage)):
+		return
+	_scheduled["ending"] = true
+	var shaders := {}
+	for owner: String in ENDING_OWNERS:
+		var script: Script = load(owner)
+		for path: String in script.call("files") + script.call("shaders"):
+			_extra_queue.append({"kind": "glb_hold", "path": path})
+		for path: String in script.call("shaders"):
+			shaders[path] = true
+	for path: String in shaders:
+		_extra_queue.append({"kind": "paint", "path": path})
+	set_process(true)
 
 
 func prepare_first_park() -> void:
@@ -559,6 +582,20 @@ func _step_extra(step: Dictionary) -> Node3D:
 			if not _held.has(gp) and ResourceLoader.exists(gp):
 				_held[gp] = load(gp)
 			return null
+		"paint":
+			# Never drawn: standing in the world is enough for the shader to compile, off the frame.
+			var held := load(String(step["path"]))
+			var paint := held as Material
+			if paint == null:
+				paint = ShaderMaterial.new()
+				(paint as ShaderMaterial).shader = held
+			var box := BoxMesh.new()
+			box.material = paint
+			var view := MeshInstance3D.new()
+			view.mesh = box
+			view.visible = false
+			add_child(view)
+			return null
 		"threat_env":
 			Threat.Painter.prepare_lane(self)
 			return Threat.Painter.mount_warm_env(self)
@@ -616,10 +653,6 @@ func _step_extra(step: Dictionary) -> Node3D:
 			return holder
 		"stage_props":
 			var holder := _make_extra_holder("props")
-			var beacon := MeshInstance3D.new()
-			beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, ScrapField.PANEL_COLUMN)
-			beacon.material_override = ScrapField.beacon_material()
-			holder.add_child(beacon)
 			var plate_mesh := PanelShell.plate_mesh("tile")
 			if plate_mesh != null:
 				var plate_mi := MeshInstance3D.new()
@@ -727,6 +760,7 @@ func _step_combat_group(group_id: String) -> Node3D:
 			var sparks := BrindleFall.BrindleShower.batch(1, 1.0, 2.0)
 			holder.add_child(sparks)
 			_stage_kept.append(sparks.material_override)
+			holder.add_child(BrindleFall.open_ledger())
 		"enemy_status":
 			for view in Enemy.warm_status_views():
 				holder.add_child(view)
@@ -992,10 +1026,9 @@ func _prefetch_paths() -> void:
 static func _request_threaded(path: String) -> bool:
 	if _held.has(path) or _loading.has(path) or not ResourceLoader.exists(path):
 		return false
-	if ResourceLoader.load_threaded_request(path) == OK:
-		_loading.append(path)
-		return true
-	return false
+	BackgroundLoads.request(path)
+	_loading.append(path)
+	return true
 
 
 static func warm_wave_shaders(holder: Node3D) -> int:
@@ -1053,8 +1086,8 @@ func _exit_tree() -> void:
 
 static func settle() -> void:
 	for path: String in _loading:
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_held[path] = ResourceLoader.load_threaded_get(path)
+		if BackgroundLoads.status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_held[path] = BackgroundLoads.take(path)
 	_loading.clear()
 	ArenaMindDress.settle()
 	MindDress.settle()
@@ -1074,11 +1107,11 @@ func _process(_delta: float) -> void:
 	if live:
 		_prefetch_paths()
 	for path: String in _loading.duplicate():
-		var status := ResourceLoader.load_threaded_get_status(path)
+		var status := BackgroundLoads.status(path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_held[path] = ResourceLoader.load_threaded_get(path)
+			_held[path] = BackgroundLoads.take(path)
 		_loading.erase(path)
 
 	_advance_shown(live, Engine.get_frames_drawn())
