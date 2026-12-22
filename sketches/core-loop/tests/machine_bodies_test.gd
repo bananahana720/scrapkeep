@@ -23,7 +23,7 @@ const ANSWERS := {
 const CLOSE := {"chaser": 8.0, "lobber": 15.0}
 
 const SLOPE := 14.0
-const WHEEL_GAP := 0.08
+const WHEEL_GAP := 0.05
 # More than Combat.HORDE_NEAR_CAP: from there on a crowd saves on whoever is not nearest.
 const CROWD := 28
 const NEAR := 12
@@ -209,8 +209,31 @@ func _stands_on_a_slope(kind: String) -> void:
 			off.append(snappedf((hub - top).dot(up) - row.rolls[i], 0.001))
 	_t.check("%s has all its wheels on a slope of %d degrees" % [kind, SLOPE],
 		enemy.is_on_floor() and off.size() >= 4 and off.all(func(gap): return absf(gap) < WHEEL_GAP), "metres off the ground: %s" % [off])
+	if kind == "lobber":
+		await _throws_onto_its_mark(enemy)
 	enemy.free()
 	slab.free()
+
+
+# The tilt moves the bucket, never the place it warns of.
+func _throws_onto_its_mark(lobber) -> void:
+	var shells := []
+	for i in 900:
+		await physics_frame
+		shells = get_nodes_in_group("enemy_shot").filter(func(shot): return shot.lobber == lobber)
+		if not shells.is_empty():
+			break
+	if not _t.check("the lobber throws from the slope", not shells.is_empty() and lobber.machine.global_basis.y.angle_to(Vector3.UP) > deg_to_rad(SLOPE - 2.0)):
+		return
+	var shell = shells[0]
+	var mark: Vector3 = shell.ring.center
+	var fell := [Vector3.INF]
+	shell.exploded.connect(func(_at: Vector3, _radius: float, _hit: bool): fell[0] = shell.global_position)
+	for i in 600:
+		if fell[0].is_finite():
+			break
+		await physics_frame
+	_t.check("its stones come down on the mark", fell[0].distance_to(mark) < 0.3, "%.2f m off" % fell[0].distance_to(mark))
 
 
 # In a big fight every machine that is drawn whole plays its poses, not only the nearest few.
