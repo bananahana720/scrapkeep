@@ -1,0 +1,153 @@
+{
+  "about": "Props that stood at the wrong size when the check arrived, with how many times too big (or small) each is. It may only shrink: lint refuses a new entry or a worse factor, and asks for a better one to be written down.",
+  "offences": {
+    "crown/dish_stones/a": [
+      3.83
+    ],
+    "crown/dish_stones/c": [
+      1.7
+    ],
+    "crown/loom_frame/a": [
+      2.1
+    ],
+    "crown/loom_frame/b": [
+      1.83
+    ],
+    "crown/loom_frame/c": [
+      1.44
+    ],
+    "dam/compressor_cart/a": [
+      1.42
+    ],
+    "dam/compressor_cart/b": [
+      1.42
+    ],
+    "dam/flood_staff/c": [
+      0.69
+    ],
+    "dam/lunch_pail/a": [
+      2.27
+    ],
+    "dam/lunch_pail/b": [
+      1.82
+    ],
+    "dam/lunch_pail/c": [
+      2.24
+    ],
+    "dam/mixer_wreck/a": [
+      1.46
+    ],
+    "dam/mixer_wreck/b": [
+      1.47
+    ],
+    "dam/mixer_wreck/c": [
+      1.46
+    ],
+    "flume/skiff_on_blocks/a": [
+      1.55
+    ],
+    "flume/skiff_on_blocks/b": [
+      1.55
+    ],
+    "flume/skiff_on_blocks/c": [
+      1.55
+    ],
+    "park_dam/bunk_collapse/rebar_bloom/b": [
+      0.6
+    ],
+    "park_dam/fleet_docket_yard/rebar_bloom/a": [
+      0.6
+    ],
+    "park_dam/intake_gantry_east/intake_gantry/b": [
+      1.5
+    ],
+    "park_dam/intake_gantry_west/intake_gantry/a": [
+      1.5
+    ],
+    "park_dam/keeper_bunting/keeper_bunting/b": [
+      1.5
+    ],
+    "park_dam/keeper_pennant/keeper_bunting/a": [
+      1.5
+    ],
+    "park_dam/low_brittle_rebar/desert_scrub/c": [
+      0.45,
+      0.5
+    ],
+    "park_dam/low_brittle_rebar/rebar_bloom/c": [
+      0.5,
+      0.5
+    ],
+    "park_dam/low_chalk_tally/desert_scrub/c": [
+      0.5
+    ],
+    "park_dam/low_chalk_tally/flood_staff/c": [
+      0.6
+    ],
+    "park_dam/low_chalk_tally/stencil_post/b": [
+      0.6
+    ],
+    "park_dam/low_lunch_rock/desert_scrub/c": [
+      0.5
+    ],
+    "park_dam/low_peg_line/stencil_post/a": [
+      0.6,
+      0.6,
+      0.6
+    ],
+    "park_dam/low_slump_bags/desert_scrub/c": [
+      0.5
+    ],
+    "park_dam/low_spool_stub/desert_scrub/c": [
+      0.5
+    ],
+    "park_dam/low_tool_roll/rebar_bloom/c": [
+      0.5
+    ],
+    "park_dam/mixer_graveyard/rebar_bloom/a": [
+      0.6
+    ],
+    "park_dam/pour_site/rebar_bloom/b": [
+      0.6
+    ],
+    "park_dam/rebar_thicket/rebar_bloom/b": [
+      0.6
+    ],
+    "park_dam/rebar_thicket/rebar_bloom/c": [
+      0.6
+    ],
+    "park_dam/survey_station/stencil_post/b": [
+      0.6
+    ],
+    "park_dam/tool_wall/rebar_bloom/c": [
+      0.6
+    ],
+    "park_dam/tool_wall/stencil_post/b": [
+      0.6
+    ],
+    "park_dam/wheelhouse_yard/rebar_bloom/b": [
+      0.6
+    ],
+    "park_flume/keeper_bunting/keeper_bunting/b": [
+      1.5
+    ],
+    "park_sinkhole/low_ferns/mist_rings/b": [
+      0.6
+    ],
+    "park_sinkhole/low_rim_ferns/mist_rings/b": [
+      0.55
+    ],
+    "park_sinkhole/low_stones/mist_rings/a": [
+      0.6
+    ],
+    "park_sinkhole/low_stones/mist_rings/b": [
+      0.55
+    ],
+    "sinkhole/lamp_rack/a": [
+      1.96
+    ],
+    "sinkhole/lamp_rack/b": [
+      1.96
+    ]
+  }
+}

@@ -1,81 +1,129 @@
 extends "res://src/boss/colossal_boss.gd"
 
+# The last fight. A clock keeps time with the music: its hand marks the floor, comes down on the beat, and its guard
+# is open until it lifts. It learns the way in the ball uses, loses its time, and at the end has no beat at all.
+
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
-const BossModel := preload("res://src/boss/boss_model.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
+const MindBeat := preload("res://src/boss/mind_beat.gd")
+const MindGuard := preload("res://src/boss/mind_guard.gd")
+const MindRoom := preload("res://src/boss/mind_room.gd")
+const MindGloves := preload("res://src/boss/mind_gloves.gd")
+const MindRest := preload("res://src/boss/mind_rest.gd")
+const ClockHand := preload("res://src/boss/mind_clock_hand.gd")
+const MindBells := preload("res://src/boss/mind_bells.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
-const Hazard := preload("res://src/boss/hazard.gd")
 const AttackRupture := preload("res://src/boss/attack_rupture.gd")
+const Habits := preload("res://src/combat/habits.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 
 const BOSS_ID := "mind"
-const ATTACK_PERIOD := 3.5
-const ISLAND_RADIUS := 4.0
-const ISLAND_HEIGHT := 6.0
-const DRAFT_RADIUS := 3.5
-const HAND_CAP := 2
-const SEAL_HP := 60.0
-const SEAT_REMOVES := ["split_lane", "rush"]
-const HAND_PHASE := 2
-const HAND_OFFSET := 10.0
-const HAND_EDGE := 4.0
-const SEAT_REACH := Warden.FAMILY_REACH
 const TAKEOVER_COOLDOWN := 9.0
 const TAKEOVER_RANGE := 42.0
-const TAKEOVER_POSTURE_BONUS := 18.0
-const POSTURE_GAIN := 0.42
-const RANGED_POSTURE_GAIN := 0.20
-const HIT_CAP := 20.0
-const STALL_SPEED_SHARE := 0.75
-const CAMP_PERIOD_MIN := 2.4
-const STALL_RAMP_SECONDS := 1.5
-const CAMP_RADIUS := 6.0
-const CAMP_DELAY := 1.5
-const WARN_STALL_SCALE := 0.85
-const HAND_STALL_SUMMON_PERIOD := 2.4
-const HAND_REST_DEFAULT := 3.0
-const HAND_REST_STALL := 1.8
 
+const MARK := 2
+const BANG := 4
+const OPEN_COUNTS := [4, 4, 3]
+const SLAP_LANDS := 6
+const JAM_COUNTS := 8.0
+const WALK_OUT_COUNTS := 10.0
+const TOWER_R := 2.4
+const TOWER_UP := 9.0
+const AXLE_CLEAR := 6.0
+const LAST_PHASE := 4
+const CONTACTS := Rules.CONTACT_KINDS
+const SLOW_SHARE := 0.5
+# A slower ball has no line to read.
+const BEND_SPEED := 4.0
+const BEND_MOST := 2.5
+const BEND_SECONDS := 0.8
+# A line that passes this near the machine ends at it.
+const BLOCKED_R := 4.0
+const GUARD_PAD := 0.4
+const SOUNDS := ["cog_tick", "cog_tick", "cog_tick", "lock_tick", "arena_lock_slam", "dry_tick", "dry_tick", "dry_tick"]
+
+const LOOSE_SPEED := 6.0
+const LOOSE_R := 14.0
+const LOOSE_TURN := 0.32
+const FACE_RATE := 1.25
+const FACE_RATE_TIRED := 0.65
+const TIRED_SECONDS := 20.0
+const BEHIND := deg_to_rad(100.0)
+const IN_FRONT := deg_to_rad(80.0)
+const SLAP_AT := deg_to_rad(55.0)
+const SLAP_RANGE := 24.0
+# How far round from where it faces the last glove can still slap.
+const SLAP_ROUND := deg_to_rad(145.0)
+const SLAP_REST := 1.1
+const LOOSE_WARN := 1.0
+const OFFER_AHEAD := 5.0
+const OFFER_ASIDE := 5.0
+const OFFER_TICK := 0.9
+# After a blow in the last phase the glove whips round to the ball before the machine can be hit again.
+const WHIP_RATE := 5.0
+const WHIP_SECONDS := 1.2
+const QUIET_DOOR := 5.0
+# The air outside is heard again once the machine is quiet.
+const WIND := "high_wind_bed"
+# Where the gloves come down: ahead of the ball, by turns left and right of its way.
+const REST_AHEAD := 13.0
+const REST_ASIDE := 6.5
+const REST_APART := 2.5
+const REST_REACH := 41.0
+const EYE_BACK := 8.0
+const SIGHT_NEAR := 5.0
+const SIGHT_SHARE := 0.5
+const REST_CLEAR := 7.0
+const REST_SOUNDS := ["drop_thud", "drop_thud", "drop_thud", "arena_lock_slam"]
+# A ball that leans on its foot is too slow to hit it, and is told to back up.
+const FOOT_R := 7.0
+const FOOT_CLEAR := 9.0
+const FOOT_SECONDS := 0.5
+
+var beat := MindBeat.new()
+var guard := MindGuard.new()
+var rest := MindRest.new()
+var bells := MindBells.new()
+var room: MindRoom
+var gloves: MindGloves
+var hand: ClockHand
 var attacks: Array = []
 var landings: Array = []
-var hands: Array = []
-var _music_phase_emitted := 1
 var attack_count := 0
 var takeovers_started := 0
 var takeovers_interrupted := 0
 var takeovers_completed := 0
+
 var _takeover_husk: AllyHusk.HuskUnit = null
 var _takeover_cd := 3.0
-var _drafts: Array[Vector3] = []
-var _opening_attack := ""
-var _attack_clock := 0.0
-var _combo_left := -1
-var _family := ""
-var _plate_verb := ""
-var _plate_desc := {}
-var _hand_slots := {}
-var _hand_braced := {}
-var _brace_due := false
-var _plate_until := -INF
 var _arena_dress
 var _hidden_stage_nodes: Array = []
 var _disabled_colliders: Array = []
 var _paused_viewports: Array = []
-var _stall_seconds := 0.0
-var _camp_seconds := 0.0
-var _camp_anchor := Vector3.ZERO
-var _hand_summon_clock := 0.0
 var _phases: FightPhases
-var _preview: Node3D = null
+var _music_phase_emitted := 1
+var _armed_phase := 0
+var _cycle := 0
+var _struck := false
+var _shut_due := false
+var _aim := Vector3.FORWARD
+var _loose_since := 0.0
+var _step_off := Vector3.FORWARD
+var _slap_rest := 0.0
+var _behind := false
+var _leaning := 0.0
+var _whip := 0.0
+var _went := Vector3.ZERO
+var _bend := 0.0
 
 
 func setup(ctx_ref) -> void:
 	super(ctx_ref)
 	name = "MindBoss"
-	ctx.events.enemy_struck.connect(_on_enemy_struck)
 
 
 func _row() -> Dictionary:
@@ -86,36 +134,27 @@ func _boss_id() -> String:
 	return BOSS_ID
 
 
-func _route(elapsed: float) -> Vector3:
-	var radius: float = [2.0, 3.5, 5.0, 16.0][phase - 1]
-	var angle := elapsed * (0.6 if phase == 4 else 0.9)
-	var orbit := Vector3(sin(angle), 0.0, cos(angle))
-	if phase == 2:
-		orbit.z *= cos(angle)
-	if phase == 3:
-		orbit *= 0.75 + 0.25 * cos(3.0 * angle)
-	return orbit * radius
+func bound_r() -> float:
+	return MindRoom.rim_r() + 8.0
+
+
+# It stands on its axle while the clock runs, and walks round it once the clock is off.
+func _route(_elapsed: float) -> Vector3:
+	if phase < LAST_PHASE:
+		return Vector3.ZERO
+	return _step_off.rotated(Vector3.UP, _loose_since * LOOSE_TURN) * LOOSE_R
+
+
+func mount_offset(_body, elapsed: float) -> Vector3:
+	_travel = _travel.move_toward(_route(elapsed), LOOSE_SPEED * get_physics_process_delta_time())
+	return _travel
 
 
 func _warden_spec() -> Dictionary:
 	var spec := super()
 	spec["family"] = Roster.MIND
-	spec["variant"] = "choir"
+	spec["variant"] = ""
 	spec["monster_heft"] = MonsterHeft.mind_threshold()
-	if _weak_wanted():
-		var numbers: Dictionary = spec.get("posture", {}).duplicate()
-		var base: Dictionary = BossPosture.BASE.duplicate()
-		base.merge(numbers.get("base", {}), true)
-		for kind in base:
-			base[kind] = float(base[kind]) * POSTURE_GAIN
-		numbers["base"] = base
-		numbers["smash_base"] = float(numbers.get("smash_base", BossPosture.SMASH_BASE)) * POSTURE_GAIN
-		numbers["other_base"] = float(numbers.get("other_base", BossPosture.OTHER_BASE)) * RANGED_POSTURE_GAIN
-		numbers["other_base_charging"] = float(numbers.get("other_base_charging", BossPosture.OTHER_BASE_CHARGING)) * RANGED_POSTURE_GAIN
-		numbers["hit_cap"] = HIT_CAP
-		numbers["hit_cap_until_stagger"] = false
-		numbers["contact_gain_scale"] = 0.0
-		spec["posture"] = numbers
 	spec["fleet"] = ctx.spawner.fleet if ctx.spawner != null and "fleet" in ctx.spawner else null
 	return spec
 
@@ -135,74 +174,63 @@ static func warm_arena() -> bool:
 
 
 func enter_arena(entry_velocity: Vector3) -> void:
+	_opening.reset()
 	super(entry_velocity)
 	phase = 1
 	_music_phase_emitted = 1
-	_attack_clock = 0.0
-	_combo_left = -1
-	_family = ""
-	_plate_verb = ""
-	_plate_desc = {}
-	_brace_due = false
-	_opening_attack = ""
-	_plate_until = -INF
 	_takeover_husk = null
 	_takeover_cd = 3.0
-	_stall_seconds = 0.0
-	_camp_seconds = 0.0
-	_camp_anchor = ctx.player.ball_position()
-	_hand_summon_clock = 0.0
+	_cycle = 0
+	_armed_phase = 0
+	_struck = false
+	_shut_due = false
+	_behind = false
+	_leaning = 0.0
+	guard = MindGuard.new()
+	rest = MindRest.new()
+	beat = MindBeat.new()
+	beat.tempo(1)
+	beat.stop()
 	_phases = FightPhases.boss(BOSS_ID, ctx.events, FightPhases.BOSS_MAX)
 	_phases.enter(1, 0.0)
-	_clear_preview()
 	AttackRupture.prepare(self)
 	_arena_dress = ArenaMindDress.attach(self)
 	_dress = MindDress.attach(self)
+	bells.hang(_hub(), _arena_dress, _sound())
 	_hide_stage_behind_arena()
+
+
+# The room is whole before the ball is put in it.
+func _place_ball(center: Vector3, entry_velocity: Vector3) -> void:
+	_stand_tall()
+	super(center, entry_velocity)
+
+
+# The machine is a tower, and a ball that comes over the gloves meets it as high as it looks.
+func _stand_tall() -> void:
+	var shape := CollisionShape3D.new()
+	shape.name = "Tower"
+	var column := CylinderShape3D.new()
+	column.radius = TOWER_R
+	column.height = TOWER_UP
+	shape.shape = column
+	shape.position.y = TOWER_UP * 0.5 - Warden.HALF_HEIGHT
+	warden.add_child(shape)
 
 
 func _build_pad(center: Vector3) -> void:
 	super(center)
-	var deck := PropMeshes.cached_mesh("mind_wind_island", func() -> ArrayMesh:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		BossModel.turn_profile(st, Vector3.ZERO, Vector2.ONE, 12, [
-			[-1.6, 0.0, Palette.CHARCOAL], [-1.6, 2.4, Palette.CHARCOAL],
-			[-0.6, ISLAND_RADIUS, Palette.VERDIGRIS], [-0.36, ISLAND_RADIUS, Palette.AMBER],
-			[0.0, ISLAND_RADIUS, Palette.COPPER], [0.0, ISLAND_RADIUS - 0.35, Palette.SLATE], [0.0, 0.0, Palette.SLATE]])
-		st.generate_normals()
-		return st.commit())
-	var grating := PropMeshes.cached_mesh("turbine_tread", func() -> ArrayMesh:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 28:
-			var blade := Basis(Vector3.UP, TAU * i / 28.0)
-			var xf := Transform3D(blade.rotated(Vector3.UP, 0.28), blade.z * 2.25)
-			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.18, 0.07, 2.75), 0.02, 0.5, xf)
-		PropMeshes.bevel_cyl(st, Vector3.ZERO, 1.02, 0.96, 0.14, 16)
-		return st.commit())
-	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.44, 0.72)
-	var paint := Palette.solid(Color.WHITE)
-	paint.vertex_color_use_as_albedo = true
-	for k in 3:
-		var ray := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 3.0)
-		var island := MeshInstance3D.new()
-		island.name = "WindIsland%d" % k
-		island.mesh = deck
-		island.material_override = paint
-		island.position = ray * (PAD_RADIUS - ISLAND_RADIUS - 1.0) + Vector3.UP * (ISLAND_HEIGHT + PAD_THICK * 0.5)
-		pad.add_child(island)
-		var tread := MeshInstance3D.new()
-		tread.mesh = grating
-		tread.material_override = copper
-		island.add_child(tread)
-		var shape := CollisionShape3D.new()
-		shape.shape = deck.create_convex_shape()
-		shape.position = island.position
-		pad.add_child(shape)
-		var offset := ray * (PAD_RADIUS - 3.0 * ISLAND_RADIUS - 1.0)
-		_vent(pad, offset, DRAFT_RADIUS)
-		_drafts.append(pad.global_position + offset + Vector3.UP * (PAD_THICK * 0.5))
+	room = MindRoom.new()
+	pad.add_child(room)
+	room.position = Vector3.UP * PAD_THICK * 0.5
+	room.build()
+	room.cabinet_burst.connect(_on_cabinet_burst)
+	room.weight_fell.connect(_on_weight_fell)
+	hand = ClockHand.new()
+	room.add_child(hand)
+	gloves = MindGloves.new()
+	gloves.ground = room.surface
+	room.add_child(gloves)
 
 
 func _hide_stage_behind_arena() -> void:
@@ -269,7 +297,6 @@ func _restore_stage_behind_arena() -> void:
 
 
 func exit_arena() -> void:
-	_drafts.clear()
 	_restore_stage_behind_arena()
 	if is_instance_valid(_arena_dress):
 		_arena_dress.release()
@@ -285,156 +312,452 @@ func exit_arena() -> void:
 		_takeover_husk.clear_takeover()
 	_takeover_husk = null
 	_clear_attacks()
-	_clear_preview()
+	bells = MindBells.new()
 	_phases = null
-	_free_hands()
+	beat.stop()
+	rest = MindRest.new()
 	super()
 
 
 func _physics_process(delta: float) -> void:
 	super(delta)
+	if is_instance_valid(room) and ctx.player != null:
+		_step_room(delta)
+		if rest.on() and is_instance_valid(pad):
+			_step_rest(delta)
 	if not active() or not is_instance_valid(warden):
 		return
 	if _phases != null:
 		_phases.tick(clock)
-	_step_preview(delta)
-	for draft in _drafts:
-		if _ride_vent(draft, DRAFT_RADIUS):
-			break
-	var next := clampi(1 + BossPosture.CHUNKS - warden.chunks_left(), 1, MindAttacks.phase_cap())
+	var next := clampi(1 + BossPosture.CHUNKS - warden.chunks_left(), 1, LAST_PHASE)
 	if next > phase:
 		_enter_phase(next)
+	if _shut_due:
+		_shut_due = false
+		_shut()
+	_step_attacks()
+	if not active() or not is_instance_valid(warden) or _opening.holding(ctx, warden, clock, Rules.INTRO_SECONDS) \
+			or _in_transition():
+		return
+	_step_husk_takeover(delta)
+	_step_foot(delta)
+	_step_bend(delta)
+	if phase == 3:
+		room.hang_weights(true)
+	if phase == LAST_PHASE:
+		_step_loose(delta)
 	else:
-		phase = next
-	var next_music_phase := MindAttacks.anthem_phase(phase)
-	if next_music_phase > _music_phase_emitted:
-		_music_phase_emitted = next_music_phase
-		ctx.events.emit_signal("boss_phase_changed", next_music_phase, MindAttacks.anthem_phase_name(phase))
-	for hand in hands:
-		if is_instance_valid(hand):
-			hand.boss_phase = phase
-	if weak.active():
-		_step_hands()
-	_step_attacks(delta)
-	if not active() or not is_instance_valid(warden):
-		return
-	if clock < Rules.INTRO_SECONDS or _in_transition():
-		return
-	_step_movement_pressure(delta)
-	var base_period := ChallengeDials.period("mind", ATTACK_PERIOD, phase)
-	var eff_period := effective_attack_period()
-	var accel := base_period / maxf(eff_period, 0.1)
-	_step_husk_takeover(delta * accel)
-	_step_hand_timers(delta, accel)
-	var clock_rate := 1.0 if (_combo_left > 0 or (_family == "plate" and clock <= _plate_until) or warden.staggered()) else accel
-	_attack_clock -= delta * clock_rate
-	if _attack_clock > 0.0:
-		return
-	_combo_left = ChallengeDials.combo_step("mind", _combo_left)
-	if _combo_left > 0:
-		_attack_clock = ChallengeDials.WARN_GAP
-	else:
-		_combo_left = -1
-		_attack_clock = base_period
-	_commit_attack("plate" if _brace_due else _opening_attack)
-	_opening_attack = ""
-	_brace_due = false
-	_send_hand()
+		_step_clock(delta)
 
 
-func _player_speed() -> float:
-	if ctx == null or ctx.player == null:
-		return 0.0
-	var vel: float = (ctx.player.state.velocity as Vector3).length() if ctx.player.get("state") != null else 0.0
-	return maxf(float(ctx.player.planar_velocity().length()), vel)
-
-
-func ball_slow_or_camping() -> bool:
-	if ctx == null or ctx.player == null or ctx.tuning == null:
-		return false
-	var cruise := float(ctx.tuning.f("cruise"))
-	var speed := _player_speed()
-	if speed >= cruise:
-		return false
-	return speed < STALL_SPEED_SHARE * cruise or _camp_seconds >= CAMP_DELAY
-
-
-func stall_pressure() -> float:
-	if not ball_slow_or_camping():
-		return 0.0
-	return lerpf(0.35, 1.0, clampf(_stall_seconds / STALL_RAMP_SECONDS, 0.0, 1.0))
-
-
-func effective_attack_period() -> float:
-	var base := ChallengeDials.period("mind", ATTACK_PERIOD, phase)
-	var p := stall_pressure()
-	if p <= 0.0:
-		return base
-	return minf(base, lerpf(base, CAMP_PERIOD_MIN, p))
-
-
-func effective_warn_scale() -> float:
-	return lerpf(1.0, WARN_STALL_SCALE, stall_pressure())
-
-
-func _step_movement_pressure(delta: float) -> void:
-	if ctx == null or ctx.player == null or ctx.tuning == null:
-		return
-	var cruise := float(ctx.tuning.f("cruise"))
-	var speed := _player_speed()
+func _step_room(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
-	if speed >= cruise:
-		_stall_seconds = 0.0
-		_camp_seconds = 0.0
-		_camp_anchor = ball
-		return
-	if Vector2(ball.x - _camp_anchor.x, ball.z - _camp_anchor.z).length() <= CAMP_RADIUS:
-		_camp_seconds += delta
+	room.burst_near(ball, ctx.player.state.velocity)
+	var kit = ctx.player.kit
+	room.step(delta, ball, kit.anchor_body if kit != null and kit.hooked else null)
+	hand.step(delta, ball)
+	room.stand_axle(phase == LAST_PHASE and _travel.length() > AXLE_CLEAR, ball)
+	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
+	if rest.offering():
+		gloves.offer(delta, _offer_at(ball), ball)
+	for attack in attacks:
+		if attack["family"] == "plate" and is_instance_valid(attack["hazards"][0]):
+			gloves.reach_out(attack["hazards"][0], attack["out"])
+	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
+	gloves.nudge(ball, ctx.player.state.velocity)
+	if beat.running:
+		room.show_beat(_rings_lit(), guard_open(), 1.0 - beat.within())
 	else:
-		_camp_seconds = 0.0
-		_camp_anchor = ball
-	if speed < STALL_SPEED_SHARE * cruise or _camp_seconds >= CAMP_DELAY:
-		_stall_seconds = minf(STALL_RAMP_SECONDS, _stall_seconds + delta)
-	else:
-		_stall_seconds = maxf(0.0, _stall_seconds - delta)
+		room.show_beat([], false, 0.0)
 
 
-func _step_hand_timers(delta: float, accel: float) -> void:
-	var p := stall_pressure()
-	if p <= 0.0:
-		_hand_summon_clock = 0.0
-		for hand in hands:
-			if is_instance_valid(hand) and not hand.is_dead() and "rest_seconds" in hand:
-				hand.rest_seconds = HAND_REST_DEFAULT
+# In front of the player's eyes, beside the ball, on the floor of the room.
+func _offer_at(ball: Vector3) -> Vector3:
+	return _on_ground(_in_sight(ball, OFFER_AHEAD, OFFER_ASIDE))
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	var out := _hub() + at
+	return Vector3(out.x, room.surface(out.x, out.z), out.z)
+
+
+# A place in the player's sight, from the hub: `far` ahead of the ball and `wide` of it. Where the room ends first it comes
+# back towards the eye, and in towards the middle of the picture. From the wall only the bank is in sight, not the floor.
+func _in_sight(ball: Vector3, far: float, wide: float) -> Vector3:
+	var ahead := looking()
+	var side := ahead.cross(Vector3.UP) * signf(wide)
+	var from := ball - _hub()
+	from.y = 0.0
+	var at := Vector3.ZERO
+	while far > SIGHT_NEAR - EYE_BACK:
+		at = from + ahead * far + side * minf(absf(wide), SIGHT_SHARE * (far + EYE_BACK))
+		if at.length() <= REST_REACH:
+			break
+		far -= 0.5
+	return at.limit_length(REST_REACH)
+
+
+# The win is played through: nothing holds the ball, and what falls stays out of its way.
+func _step_rest(delta: float) -> void:
+	hold_ball_in()
+	if rest.sky() > 0.0 and _sound() != null:
+		_sound().set_weather(WIND)
+	for k in rest.step(delta):
+		if k < MindRest.GLOVES - 1:
+			gloves.drop(_rest_at(k), MindRest.FALL)
+		else:
+			gloves.let_go(MindRest.FALL)
+	if is_instance_valid(_dress):
+		_dress.show_rest(delta, rest.red(), rest.turning())
+	if is_instance_valid(_arena_dress):
+		_arena_dress.show_rest(lerpf(MindRest.DARK, 1.0, rest.red()), rest.sky())
+
+
+func _rest_at(k: int) -> Vector3:
+	var ball: Vector3 = ctx.player.ball_position() + ctx.player.planar_velocity() * MindRest.FALL
+	var hub := _hub()
+	var wide := REST_ASIDE if k % 2 == 0 else -REST_ASIDE
+	var at := _in_sight(ball, REST_AHEAD + REST_APART * k, wide)
+	for post: Vector3 in [Vector3.ZERO, room.wreck_at() - hub] + room.cabinets_at():
+		var off := Vector3(at.x - post.x, 0.0, at.z - post.z)
+		if off.length() < REST_CLEAR:
+			at = post + (off.normalized() if off.length() > 0.1 else looking().cross(Vector3.UP)) * REST_CLEAR
+	return _on_ground(at)
+
+
+# Where the player looks, on the flat.
+func looking() -> Vector3:
+	var eye := get_viewport().get_camera_3d()
+	var out := -eye.global_basis.z if eye != null else ctx.player.state.velocity as Vector3
+	out.y = 0.0
+	return out.normalized() if out.length() > 0.1 else Vector3.FORWARD
+
+
+func rout_anchor() -> Node3D:
+	return gloves.held_out() if is_instance_valid(gloves) else null
+
+
+func door_quiet() -> bool:
+	return active() and clock < QUIET_DOOR
+
+
+# How bright each floor ring is: they fill outward as the hand winds, and empty inward while the guard is open.
+func _rings_lit() -> Array:
+	var lit := []
+	var count := beat.count()
+	for k in MindRoom.RINGS.size():
+		if count < BANG:
+			lit.append(1.0 if k <= count else 0.12)
+		elif guard_open():
+			lit.append(1.0 if k < MindRoom.RINGS.size() - (count - BANG) else 0.0)
+		else:
+			lit.append(0.0)
+	return lit
+
+
+func _step_foot(delta: float) -> void:
+	var ball: Vector3 = ctx.player.ball_position()
+	var out := Vector2(ball.x - warden.global_position.x, ball.z - warden.global_position.z).length()
+	var slow: bool = ctx.player.speed_tier() < SpeedTier.CRUISE
+	if out > FOOT_CLEAR or (_leaning < FOOT_SECONDS and not (slow and out < FOOT_R)):
+		_leaning = 0.0
+	elif slow:
+		_leaning += delta
+
+
+func guard_open() -> bool:
+	return is_instance_valid(warden) and warden.staggered()
+
+
+func _sound():
+	return ctx.root.audio() if ctx.root != null and ctx.root.has_method("audio") else null
+
+
+func _step_clock(delta: float) -> void:
+	var sound = _sound()
+	beat.hear(sound.heard_bar() if sound != null else {}, delta)
+	if _armed_phase != phase:
+		_armed_phase = phase
+		beat.arm()
+	for count in beat.step(delta):
+		_on_count(count)
+	bells.step(beat.position, beat.seconds, ctx.player.ball_position())
+	if beat.running and beat.count() < MARK:
+		hand.track(ctx.player.ball_position(), delta)
+	elif beat.running and beat.count() < BANG:
+		hand.cock(_aim, (beat.position - MARK) / (BANG - MARK))
+	if beat.held() and guard_open():
+		warden.open_guard((BANG + OPEN_COUNTS[phase - 1] - beat.position) * beat.seconds + GUARD_PAD)
+	elif hand.lying() and not guard_open():
+		_shut()
+
+
+func _on_count(count: int) -> void:
+	_book(count)
+	if guard_open() and count == (BANG + OPEN_COUNTS[phase - 1]) % MindBeat.CYCLE:
+		_shut()
+	match count:
+		0:
+			if _cycle > 0:
+				guard.end_cycle(_struck)
+			_cycle += 1
+			_struck = false
+			if phase == 3 and (_cycle % 2 == 0 or ball_slow()):
+				beat.drop()
+		MARK:
+			_commit_hand()
+		BANG:
+			_open()
+		BANG + 1:
+			var extra := guard.open_counts(0)
+			if extra > 0 and not _struck:
+				beat.hold(extra)
+
+
+# The next count's sound is booked on the music's own grid, one count ahead.
+func _book(count: int) -> void:
+	var next := (count + 1) % MindBeat.CYCLE
+	if next == MindBeat.SKIPPED and beat.dropping():
+		next += 1
+	var sound = _sound()
+	if sound != null and phase < LAST_PHASE:
+		sound.book_on_beat(SOUNDS[next], beat.seconds * (1.0 - beat.within()), 0.0 if next == BANG else -5.0)
+
+
+func ball_slow() -> bool:
+	return ctx.player.planar_velocity().length() < SLOW_SHARE * float(ctx.tuning.f("cruise"))
+
+
+# Where a ball that keeps its line will be when the mark strikes, inside the room. `bend` is how fast that line
+# turns, in radians a second: a ball that circles the clock keeps its circle.
+static func ahead_of(ball: Vector3, velocity: Vector3, seconds: float, hub: Vector3, bend := 0.0) -> Vector3:
+	var way := Vector3(velocity.x, 0.0, velocity.z) * seconds
+	var turned := bend * seconds
+	if absf(turned) > 0.01:
+		way = way * (sin(turned) / turned) + Vector3.UP.cross(way) * ((1.0 - cos(turned)) / turned)
+	var out := Vector3(ball.x - hub.x, 0.0, ball.z - hub.z) + way
+	return Vector3(hub.x, ball.y, hub.z) + out.limit_length(MindRoom.rim_r())
+
+
+# The way from the machine to where the ball will be. The machine stands in the middle, so a ball that comes at it is
+# still on its own side when the mark strikes.
+static func way_ahead(from: Vector3, ball: Vector3, there: Vector3) -> Vector3:
+	var here := Vector2(ball.x - from.x, ball.z - from.z)
+	var out := Vector2(there.x - from.x, there.z - from.z)
+	if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, here, out).length() < BLOCKED_R:
+		out = here
+	return Vector3(out.x, 0.0, out.y).normalized()
+
+
+func _way_ahead(from: Vector3, seconds: float) -> Vector3:
+	var ball: Vector3 = ctx.player.ball_position()
+	return way_ahead(from, ball, ahead_of(ball, ctx.player.planar_velocity(), seconds, _hub(), _bend))
+
+
+# How fast the ball's line turns, evened out over a moment so a bump is not read as a turn.
+func _step_bend(delta: float) -> void:
+	var going: Vector3 = ctx.player.planar_velocity()
+	var turn := 0.0
+	if going.length() > BEND_SPEED and _went.length() > BEND_SPEED:
+		turn = clampf(_went.signed_angle_to(going, Vector3.UP) / delta, -BEND_MOST, BEND_MOST)
+	_went = going
+	_bend = lerpf(_bend, turn, 1.0 - exp(-delta / BEND_SECONDS))
+
+
+# The first phase marks where the ball is. From the second on the hand and the glove both strike where it is going, so a
+# ball that only rolls on is never safe. Steer, brake or jump.
+func _commit_hand() -> void:
+	var ball: Vector3 = ctx.player.ball_position()
+	var center := _hub()
+	var warn := (BANG - MARK) * beat.seconds
+	var out := _way_ahead(center, warn) if phase >= 2 else way_ahead(center, ball, ball)
+	_aim = out if out != Vector3.ZERO else hand.heading
+	bells.mark(_aim, MARK, BANG, ball)
+	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, MARK, BANG)
+
+
+func _hub() -> Vector3:
+	return Vector3(pad.global_position.x, _top(), pad.global_position.z)
+
+
+func _open() -> void:
+	hand.slam()
+	room.burst_under(hand)
+	warden.open_guard(OPEN_COUNTS[phase - 1] * beat.seconds + GUARD_PAD)
+	if phase >= 2 and guard.gloves > 0:
+		var center := _hub()
+		var ball: Vector3 = ctx.player.ball_position()
+		var warn := (SLAP_LANDS - BANG) * beat.seconds
+		var out := _way_ahead(center, warn)
+		_lay(MindAttacks.glove_slap(center, out if out != Vector3.ZERO else hand.heading, warn), ball, BANG, SLAP_LANDS)
+
+
+func _shut() -> void:
+	if guard_open():
+		warden.close_guard()
+	warden.show_guard(guard.share())
+	if hand.lying():
+		hand.lift()
+		ctx.events.world_fact.emit("mind_shut", _hub())
+
+
+static func _counts(result: Dictionary) -> bool:
+	return bool(result.get("shatter", false)) or bool(result.get("crack", false))
+
+
+func _way(kind: String) -> String:
+	return MindGuard.way_of(kind, ctx.player.ball_position().y - _top())
+
+
+# Before a hit is shown: one that will not count bounces off, so it never looks like one that did.
+func machine_judge(result: Dictionary, kind: String) -> Dictionary:
+	var covered: bool = guard_open() and kind in CONTACTS and _counts(result) and not _struck and _way(kind) == guard.cover
+	if guard_open() and not _struck and not covered:
+		return result
+	var out := result.duplicate()
+	out.merge({"full": false, "shatter": false, "crack": false, "dealt": 0.0, "covered": covered}, true)
+	return out
+
+
+# A hit on the open Mind. One blow counts to a cycle, and only by the way its gloves leave clear.
+func machine_runs() -> bool:
+	return state == FIGHT
+
+
+func machine_blow(result: Dictionary, kind: String) -> Dictionary:
+	var ball: Vector3 = ctx.player.ball_position()
+	if bool(result.get("covered", false)):
+		gloves.clang()
+		ctx.events.world_fact.emit("mind_blocked", ball)
+		return result
+	if not kind in CONTACTS or not _counts(result):
+		return result
+	var out := result.duplicate()
+	out["shatter"] = false
+	out["crack"] = false
+	out["dealt"] = 0.0
+	if _struck:
+		return out
+	var cover_before := guard.cover
+	var answer := guard.strike(_way(kind), warden.monster_build())
+	_struck = true
+	_shut_due = true
+	beat.release()
+	if cover_before != "":
+		gloves.knock_off(warden.global_position - ball)
+		_discover(CodexEntries.MIND_PLATE, ball)
+		if guard.cover != cover_before:
+			_show_habit()
+	ctx.events.world_fact.emit("mind_struck", ball)
+	if phase == LAST_PHASE:
+		_whip = WHIP_SECONDS
+		_discover(CodexEntries.MIND_RUSH, ball)
+	if answer == "broken":
+		out["shatter"] = true
+		out["dealt"] = result["dealt"]
+	return out
+
+
+func _show_habit() -> void:
+	if warden.fleet != null:
+		var habit := "ram" if guard.cover == MindGuard.SIDES else "smash"
+		warden.fleet.mind_adapt(habit, Habits.BRACES[habit]["icon"], warden.global_position + Vector3.UP * 5.0)
+
+
+func _on_cabinet_burst(at: Vector3) -> void:
+	ctx.events.world_fact.emit("mind_cards", at)
+	if ctx.build != null:
+		ctx.build.scrap.drop(drop_point(at.x, at.z, 0.6), MindRoom.CABINET_SCRAP, ctx.build.loot_rng)
+
+
+# A weight on the floor jams the clock: whatever it had marked is let go, and the guard hangs open.
+func _on_weight_fell(at: Vector3) -> void:
+	ctx.events.world_fact.emit("mind_weight", at)
+	if phase == 3:
+		_discover(CodexEntries.MIND_SPLIT_LANE, at)
+	if phase != 3 or state != FIGHT or _in_transition():
 		return
-	_hand_summon_clock += delta * accel
-	if phase >= HAND_PHASE and _hand_summon_clock >= HAND_STALL_SUMMON_PERIOD:
-		_hand_summon_clock = 0.0
-		_send_hand()
-	var bonus := delta * maxf(0.0, accel - 1.0)
-	for hand in hands:
-		if not is_instance_valid(hand) or hand.is_dead():
+	_clear_attacks()
+	bells.quiet()
+	_struck = false
+	beat.jam(BANG, JAM_COUNTS - OPEN_COUNTS[phase - 1])
+	hand.slam()
+	warden.open_guard(JAM_COUNTS * beat.seconds)
+
+
+# No beat. The last glove turns after the ball and the way in is behind it.
+func _step_loose(delta: float) -> void:
+	var ball: Vector3 = ctx.player.ball_position()
+	var to := Vector3(ball.x - warden.global_position.x, 0.0, ball.z - warden.global_position.z)
+	_loose_since += delta
+	bells.step_lost(delta, not attacks.is_empty(), ball)
+	_slap_rest = maxf(0.0, _slap_rest - delta)
+	if to.length() < 0.5:
+		return
+	var turn: float = gloves.facing.signed_angle_to(to.normalized(), Vector3.UP)
+	if attacks.is_empty():
+		var rate := WHIP_RATE if _struck else FACE_RATE_TIRED if _loose_since >= TIRED_SECONDS else FACE_RATE
+		gloves.facing = gloves.facing.rotated(Vector3.UP, clampf(turn, -rate * delta, rate * delta))
+	_behind = absf(turn) > (IN_FRONT if _behind else BEHIND)
+	_whip = maxf(0.0, _whip - delta)
+	_struck = _struck and _whip > 0.0 and absf(turn) > SLAP_AT
+	if _behind and not _struck:
+		warden.open_guard(GUARD_PAD)
+	elif guard_open():
+		warden.close_guard()
+	if attacks.is_empty() and _slap_rest <= 0.0 and not _behind and to.length() < SLAP_RANGE:
+		_slap_rest = SLAP_REST
+		var from := Vector3(warden.global_position.x, _top(), warden.global_position.z)
+		_lay(MindAttacks.glove_slap(from, _slap_way(_way_ahead(from, LOOSE_WARN)), LOOSE_WARN, MindAttacks.LOOSE_REACH), ball, -1, -1)
+
+
+# The last glove slaps where the ball is going, as far round as its arm goes. Behind the machine it cannot reach.
+func _slap_way(to: Vector3) -> Vector3:
+	var turn := gloves.facing.signed_angle_to(to, Vector3.UP)
+	return gloves.facing.rotated(Vector3.UP, clampf(turn, -SLAP_ROUND, SLAP_ROUND))
+
+
+# Puts one mark on the floor. Between two counts it follows the clock, so it lands on the beat and not near it.
+func _lay(d: Dictionary, ball: Vector3, from: int, to: int) -> void:
+	attack_count += 1
+	var h = MindAttacks.build(d)
+	h.ground = Callable(self, "ground_height_at")
+	ctx.root.add_child(h)
+	AttackRupture.attach(h, d["family"])
+	MindDress.attach_contact(h)
+	attacks.append({"hazards": [h], "family": String(d["family"]), "landed": false, "aimed": h.contains(ball), "from": from, "to": to,
+		"out": Vector2(ball.x - h.centre.x, ball.z - h.centre.z).length()})
+	ctx.events.boss_attack_telegraphed.emit(String(d["id"]), h.warn_seconds)
+	var ledger: Dictionary = ctx.run.get_meta("boss_attacks", {})
+	ledger[d["family"]] = int(ledger.get(d["family"], 0)) + 1
+	ctx.run.set_meta("boss_attacks", ledger)
+
+
+func _step_attacks() -> void:
+	var delta := get_physics_process_delta_time()
+	var ball: Vector3 = ctx.player.ball_position()
+	for attack in attacks.duplicate():
+		var h = attack["hazards"][0]
+		if not is_instance_valid(h):
+			attacks.erase(attack)
 			continue
-		if "rest_seconds" in hand:
-			hand.rest_seconds = lerpf(HAND_REST_DEFAULT, HAND_REST_STALL, p)
-		if "_rest" in hand and float(hand._rest) > 0.0:
-			hand._rest = maxf(0.0, float(hand._rest) - bonus)
-		if "_takeover_cd" in hand and float(hand._takeover_cd) > 0.0:
-			hand._takeover_cd = maxf(0.0, float(hand._takeover_cd) - bonus)
-	if is_instance_valid(warden):
-		warden.advance_choir_clock(bonus)
-
-
-func _end_combo() -> void:
-	if _combo_left > 0:
-		_attack_clock = ChallengeDials.period("mind", ATTACK_PERIOD, phase)
-	_combo_left = -1
-
-
-func _publish_posture() -> void:
-	if is_instance_valid(warden) and warden.fleet != null:
-		return
-	super()
+		var gone := delta
+		# A clock that is held open does not hold up the slap: it still lands the same number of counts later.
+		if attack["from"] == BANG and beat.held():
+			attack["to"] = -1
+		if attack["to"] >= 0 and h.state == h.WARN and beat.running:
+			var share := clampf((beat.position - attack["from"]) / float(attack["to"] - attack["from"]), 0.0, 1.0)
+			gone = h.warn_seconds * share - h.age
+		h.step(maxf(0.0, gone))
+		if h.is_live() and not attack["landed"] and h.contains(ball):
+			attack["landed"] = true
+			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
+			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
+		if h.is_done():
+			h.queue_free()
+			attacks.erase(attack)
+			if attack["aimed"] and not attack["landed"]:
+				_discover("mind_" + String(attack["family"]), ball)
 
 
 func _on_warden_died(at: Vector3, scrap: int) -> void:
@@ -443,326 +766,90 @@ func _on_warden_died(at: Vector3, scrap: int) -> void:
 		if ctx.run.class_def != null and ctx.run.class_def.id == "remembered_cannon":
 			_discover("cannon_old_tune", at)
 	_clear_attacks()
-	_clear_preview()
+	bells.quiet()
 	_phases = null
-	_free_hands()
+	beat.stop()
+	if state == FIGHT:
+		_begin_rest()
 	super(at, scrap)
 
 
-static func nearest_seat(bearing: float) -> int:
-	var best := 0
-	var gap := INF
-	for k in 3:
-		var d := absf(angle_difference(-k * TAU / 3.0, bearing))
-		if d < gap - 0.0001:
-			gap = d
-			best = k
-	return best
+func _begin_rest() -> void:
+	var sound = _sound()
+	var stops: Array[float] = []
+	if sound != null:
+		stops = sound.band_plays_off()
+	rest.begin(stops)
+	gloves.hold_out()
+	room.leave_wreck(warden.global_position)
+	if is_instance_valid(_dress):
+		_dress.lay_down()
+	if sound != null:
+		for k in MindRest.GLOVES:
+			sound.book_on_beat(REST_SOUNDS[k], rest.lands[k], 3.0)
+		sound.book_on_beat("lock_tick", rest.lands[-1] + OFFER_TICK)
 
 
-func _weak_parts() -> Array:
-	var parts := []
-	for k in 3:
-		parts.append({"id": "seat_%d" % k, "seal_hp": SEAL_HP, "removes": ""})
-	for k in HAND_CAP:
-		parts.append({"id": "hand_%d" % k, "seal_hp": SEAL_HP, "removes": ""})
-	return parts
-
-
-func weak_open() -> Array:
-	return super().filter(func(id): return not String(id).begins_with("hand_"))
-
-
-func seat_position(k: int) -> Vector3:
-	var lens: Vector3 = warden.family_point_at()
-	var ring := Vector3.RIGHT * Warden.CHOIR_RADIUS
-	return lens - ring.rotated(Vector3.UP, warden.open_lens * TAU / 3.0) + ring.rotated(Vector3.UP, k * TAU / 3.0)
-
-
-func _weak_position(id: String) -> Vector3:
-	if id.begins_with("seat_") and is_instance_valid(warden):
-		return seat_position(int(id.substr(5)))
-	return super(id)
-
-
-func _weak_point_for(part: String, kind: String) -> String:
-	if not is_instance_valid(warden) or (kind != "" and not kind in Rules.CONTACT_KINDS):
-		return ""
-	var ball: Vector3 = ctx.player.ball_position()
-	var best := ""
-	var gap := INF
-	for id in weak_open():
-		if not String(id).begins_with("seat_"):
-			continue
-		var at := seat_position(int(String(id).substr(5)))
-		var d := Vector2(ball.x - at.x, ball.z - at.z).length()
-		if d <= SEAT_REACH and d < gap:
-			gap = d
-			best = id
-	return best
-
-
-func _brace_scale(kind: String) -> float:
-	if _plate_desc.is_empty() or clock > _plate_until:
-		return 1.0
-	return MindAttacks.hit_mult(_plate_desc, kind)
-
-
-func _step_hands() -> void:
-	for hand in hands:
-		if not is_instance_valid(hand) or hand.is_dead():
-			continue
-		var key: int = hand.get_instance_id()
-		if not _hand_slots.has(key):
-			continue
-		var braced: bool = hand.braced()
-		if braced and not bool(_hand_braced.get(key, false)):
-			_open_weak("hand_%d" % int(_hand_slots[key]), true)
-		_hand_braced[key] = braced
-
-
-func _hand_cap() -> int:
-	var cap := HAND_CAP
-	for k in HAND_CAP:
-		cap -= 1 if weak.state("hand_%d" % k) == WeakPoints.BROKEN else 0
-	return cap
-
-
-func _assign_slot(hand: Node3D) -> void:
-	var held := []
-	for other in hands:
-		if other != hand and is_instance_valid(other):
-			held.append(int(_hand_slots.get(other.get_instance_id(), -1)))
-	for k in HAND_CAP:
-		if weak.state("hand_%d" % k) != WeakPoints.BROKEN and not held.has(k):
-			_hand_slots[hand.get_instance_id()] = k
-			return
-
-
-func _hand_struck(hand: Node3D, kind: String, force: float) -> void:
-	var key: int = hand.get_instance_id()
-	var id := "hand_%d" % int(_hand_slots[key])
-	if state != FIGHT or not hand.braced() or not kind in Rules.CONTACT_KINDS:
+func _publish_posture() -> void:
+	if is_instance_valid(warden) and warden.fleet != null:
 		return
-	var frame := Engine.get_physics_frames()
-	var smash: bool = ctx.player.smash_landing == hand
-	var kit = ctx.player.kit
-	var reeled: bool = kit.reel_body == hand and kit.reel_left > 0.0
-	var reel: bool = reeled or (ctx.spawner.is_reel_impact(kind, smash) if ctx.spawner != null and ctx.spawner.has_method("is_reel_impact") \
-			else smash or (kit.hooked and kit.winching))
-	if reel and int(_reel_frame.get(id, -1)) == frame:
-		reel = false
-	var punch: float = ctx.spawner.punch_of(kind, force) if ctx.spawner != null and ctx.spawner.has_method("punch_of") else force
-	var answer: Dictionary = weak.judge({"point": id, "reel": reel, "punch": punch, "gain": 0.0})
-	weak.apply(answer, clock)
-	if float(answer["gain_scale"]) >= 1.0 and reel:
-		_reel_frame[id] = frame
-		if reeled:
-			kit.reel_body = null
-			kit.reel_left = 0.0
-	if float(answer["damage"]) > 0.0 or bool(answer["broke"]):
-		ctx.events.boss_weak_point_hit.emit(id)
-	if bool(answer["broke"]):
-		hands.erase(hand)
-		hand.button_bound = false
-		hand.take_damage(hand.hp + 1.0)
-
-
-func _removed_families() -> Array:
-	var broken := 0
-	for k in 3:
-		broken += 1 if weak.state("seat_%d" % k) == WeakPoints.BROKEN else 0
-	return SEAT_REMOVES.slice(0, mini(broken, SEAT_REMOVES.size()))
-
-
-func _commit_attack(family := "") -> void:
-	var ball: Vector3 = ctx.player.ball_position()
-	var center := pad.global_position if is_instance_valid(pad) else warden.global_position
-	center.y = _top()
-	attack_count += 1
-	var seed: int = attack_count * 7919 + ctx.run.stage
-	var safe := MindAttacks.commit_safe(family, seed, ball, center, phase, ctx.tuning.f("cruise"), PAD_RADIUS, _removed_families(), effective_warn_scale())
-	var descriptors: Array = safe["descriptors"]
-	if MindAttacks.FALLBACK_PATHS.has(safe["path"]):
-		push_warning("mind: attack %d had no escape; fell back to %s" % [attack_count, safe["path"]])
-	if descriptors.is_empty():
-		return
-	var laid: Array = []
-	var aimed := false
-	for d in descriptors:
-		aimed = aimed or MindAttacks.covers(d, ball)
-		var h = MindAttacks.build(d)
-		h.ground = Callable(self, "ground_height_at")
-		ctx.root.add_child(h)
-		laid.append(h)
-		AttackRupture.attach(h, d["family"])
-		MindDress.attach_contact(h)
-		_family = String(d["family"])
-		if d.has("verb"):
-			_plate_verb = String(d["verb"])
-			_plate_desc = d
-			_end_combo()
-			_plate_until = clock + h.warn_seconds + h.live_seconds + ChallengeDials.punish("mind", MindAttacks.PLATE_WINDOW)
-			_open_weak("seat_%d" % nearest_seat((float(d["from_angle"]) + float(d["to_angle"])) * 0.5))
-		elif weak.active() and phase == 1 and weak.open_points().is_empty() and not weak.bare() and d.has("dir"):
-			var lv: Vector3 = d["dir"]
-			_open_weak("seat_%d" % nearest_seat(atan2(lv.z, lv.x) + PI))
-		ctx.events.boss_attack_telegraphed.emit(String(d["id"]), h.warn_seconds)
-	var ledger: Dictionary = ctx.run.get_meta("boss_attacks", {})
-	ledger[_family] = int(ledger.get(_family, 0)) + 1
-	ctx.run.set_meta("boss_attacks", ledger)
-	attacks.append({"hazards": laid, "family": _family, "landed": false, "aimed": aimed})
-
-
-func _step_attacks(delta: float) -> void:
-	var ball: Vector3 = ctx.player.ball_position()
-	var kept: Array = []
-	for attack in attacks:
-		var done := true
-		for h in attack["hazards"]:
-			if not is_instance_valid(h):
-				continue
-			h.step(delta)
-			if h.is_live() and not attack["landed"] and h.contains(ball):
-				attack["landed"] = true
-				landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
-				ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
-			if not (h.is_done() and h.age >= h.warn_seconds + h.live_seconds + 0.5):
-				done = false
-		if done:
-			_free_hazards(attack)
-			if attack["aimed"] and not attack["landed"] and attack["family"] in ["lane", "split_lane", "rush"]:
-				_discover("mind_" + String(attack["family"]), ball)
-		else:
-			kept.append(attack)
-	attacks = kept
-
-
-func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
-	if weak.active() and _hand_slots.has(enemy.get_instance_id()):
-		_hand_struck(enemy, kind, force)
-		return
-	if state != FIGHT or enemy != warden or not warden.staggered() or clock > _plate_until:
-		return
-	if kind in Rules.CONTACT_KINDS and kind != _plate_verb:
-		_discover(CodexEntries.MIND_PLATE, ctx.player.ball_position())
-
-
-func _free_hands() -> void:
-	_hand_slots.clear()
-	_hand_braced.clear()
-	for hand in hands:
-		if is_instance_valid(hand):
-			hand.queue_free()
-	hands.clear()
+	super()
 
 
 func _clear_attacks() -> void:
 	for attack in attacks:
-		_free_hazards(attack)
+		for h in attack["hazards"]:
+			if is_instance_valid(h):
+				h.queue_free()
 	attacks.clear()
 
 
 func _in_transition() -> bool:
-	return _phases != null and phase <= FightPhases.BOSS_MAX and _phases.in_transition()
-
-
-func preview() -> Node3D:
-	return _preview if is_instance_valid(_preview) else null
+	return _phases != null and _phases.in_transition()
 
 
 func jump_to_phase(next: int) -> void:
 	if not active() or not is_instance_valid(warden):
 		return
-	var target := clampi(next, 1, MindAttacks.phase_cap())
-	var chunks := BossPosture.CHUNKS - (target - 1)
-	warden.posture_model().chunks = chunks
+	var target := clampi(next, 1, LAST_PHASE)
+	warden.posture_model().chunks = BossPosture.CHUNKS - (target - 1)
 	_enter_phase(target)
 
 
 func _enter_phase(next: int) -> void:
-	if next == MindAttacks.phase_cap() and next > phase:
-		_brace_due = true
-		_opening_attack = ""
-	phase = clampi(next, 1, MindAttacks.phase_cap())
+	phase = clampi(next, 1, LAST_PHASE)
 	_clear_attacks()
-	_attack_clock = 0.0
-	if _phases != null and phase <= FightPhases.BOSS_MAX:
-		_phases.enter(phase, clock)
-		_opening_attack = MindAttacks.exposed(phase, _removed_families()).back()
-		_show_preview(phase)
-	else:
-		_clear_preview()
-		_music_phase_emitted = phase
-		ctx.events.emit_signal("boss_phase_changed", phase, "Breakaway")
-
-
-func _show_preview(next: int) -> void:
-	_clear_preview()
-	if not _in_transition() or not next in [2, 3]:
-		return
-	var center := pad.global_position if is_instance_valid(pad) else warden.global_position
-	center.y = _top()
-	var ball: Vector3 = ctx.player.ball_position() if ctx != null and ctx.player != null else center + Vector3.FORWARD * 10.0
-	var dir := Vector3(ball.x - center.x, 0.0, ball.z - center.z)
-	var desc := FightPhases.preview_descriptor(BOSS_ID, next, center, dir, PAD_RADIUS)
-	if desc.is_empty():
-		return
-	var beat: float = _phases.transition()
-	var h := Hazard.new()
-	h.ground = Callable(self, "ground_height_at")
-	h.color = Palette.SAND
-	if beat < Hazard.MIN_WARN:
-		h.warn_floor = 0.01
-	if String(desc["shape"]) == "lane":
-		h.commit_lane(String(desc["id"]), Hazard.Threat.Type.LANE, desc["from"], desc["dir"], float(desc["behind"]), float(desc["ahead"]), float(desc["half"]), 0.0, beat, 0.01)
-	else:
-		h.commit_annulus(String(desc["id"]), Hazard.Threat.Type.INSTANT, desc["at"], desc["band"], 0.0, beat, 0.01)
-	ctx.root.add_child(h)
-	_preview = h
-
-
-func _step_preview(delta: float) -> void:
-	if _preview == null:
-		return
-	if not is_instance_valid(_preview) or state != FIGHT or not _in_transition():
-		_clear_preview()
-	else:
-		_preview.step(delta)
-
-
-func _clear_preview() -> void:
-	if is_instance_valid(_preview):
-		_preview.queue_free()
-	_preview = null
-
-
-func _free_hazards(attack: Dictionary) -> void:
-	for h in attack["hazards"]:
-		if is_instance_valid(h):
-			h.queue_free()
-
-
-func _send_hand() -> void:
-	hands = hands.filter(func(hand): return is_instance_valid(hand) and not hand.is_dead())
-	if phase < HAND_PHASE or hands.size() >= _hand_cap() or not ctx.can_spawn():
-		return
-	var center := pad.global_position if is_instance_valid(pad) else warden.global_position
-	var ball: Vector3 = ctx.player.ball_position()
-	var out := Vector3(ball.x - center.x, 0.0, ball.z - center.z)
-	var side := Vector3.UP.cross(out.normalized() if out.length() > 0.1 else Vector3.FORWARD)
-	if attack_count % 2 == 0:
-		side = -side
-	var flat := Vector3(ball.x, 0.0, ball.z) + side * HAND_OFFSET - Vector3(center.x, 0.0, center.z)
-	flat = flat.limit_length(PAD_RADIUS - HAND_EDGE)
-	var hand = ctx.spawner.spawn_enemy("mind_hand", drop_point(center.x + flat.x, center.z + flat.z))
-	if hand != null:
-		hand.boss_phase = phase
-		hand.patrol_deck(center, PAD_RADIUS - HAND_EDGE)
-		hands.append(hand)
-		if weak.active():
-			_assign_slot(hand)
-			hand.button_bound = true
+	bells.quiet()
+	_shut()
+	_struck = false
+	guard.start_piece()
+	guard.uncover()
+	beat.stop()
+	beat.tempo(phase)
+	if _phases != null:
+		_phases.enter(mini(phase, FightPhases.BOSS_MAX), clock)
+	room.raise_kickers(phase == 2)
+	room.hang_weights(false)
+	if phase == 2:
+		guard.cover_habit(warden.fleet.habits if warden.fleet != null else null)
+		_show_habit()
+	elif phase >= 3:
+		guard.gloves = 1
+		gloves.keep_one()
+	if phase == LAST_PHASE:
+		_loose_since = 0.0
+		if _sound() != null:
+			_sound().prepare_weather(WIND)
+		_slap_rest = SLAP_REST
+		guard.blows = MindGuard.BLOWS - MindGuard.LAST_BLOWS
+		var away: Vector3 = ctx.player.ball_position() - _hub()
+		away.y = 0.0
+		_step_off = -away.normalized() if away.length() > 0.5 else hand.heading
+		gloves.facing = -_step_off
+		hand.go_limp()
+		bells.lose_time(WALK_OUT_COUNTS * beat.seconds)
+	_music_phase_emitted = phase
+	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
 
 
 func _step_husk_takeover(delta: float) -> void:
@@ -797,10 +884,7 @@ func on_takeover_interrupted(_husk) -> void:
 	_takeover_husk = null
 	_takeover_cd = TAKEOVER_COOLDOWN
 	takeovers_interrupted += 1
-	_end_combo()
-	_attack_clock = maxf(_attack_clock, 1.5)
-	if is_instance_valid(warden) and warden.has_method("apply_posture_hit"):
-		warden.apply_posture_hit({"gain": TAKEOVER_POSTURE_BONUS, "full": true, "crack": false, "shatter": false, "dealt": 0.0})
+	beat.drop()
 
 
 func on_takeover_completed(_husk) -> void:
@@ -809,30 +893,71 @@ func on_takeover_completed(_husk) -> void:
 	takeovers_completed += 1
 
 
+func ground_height_at(point: Vector3) -> float:
+	if not is_instance_valid(room):
+		return super(point)
+	return maxf(room.surface(point.x, point.z), hand.surface(point))
+
+
 func music_state() -> Dictionary:
-	var state := super()
-	if not state.is_empty():
-		state["id"] = String(_row().get("music", BOSS_ID))
-		state["phase"] = MindAttacks.anthem_phase(phase)
-		state["anthem_bpm_delta"] = MindAttacks.anthem_bpm_delta(phase)
-		state["finale_lift_semitones"] = MindAttacks.finale_lift_semitones(phase)
-	return state
+	var out := super()
+	if not out.is_empty():
+		out["id"] = String(_row().get("music", BOSS_ID))
+		out["phase"] = MindAttacks.anthem_phase(phase)
+		out["anthem_bpm_delta"] = MindAttacks.anthem_bpm_delta(phase)
+		out["finale_lift_semitones"] = MindAttacks.finale_lift_semitones(phase)
+	return out
+
+
+# The one thing to do now.
+func plate_reading(_warden = null) -> Dictionary:
+	return {"phase": phase if active() else 0, "open": guard_open(), "job": job(), "quiet": door_quiet(), "stuck": _lost()}
+
+
+# Some turns of the clock without a blow, or a long chase after the last glove: the player needs to be told again.
+func _lost() -> bool:
+	return _loose_since >= TIRED_SECONDS if phase == LAST_PHASE else guard.idle_cycles >= MindGuard.STUCK_CYCLES
+
+
+func job() -> String:
+	if not active() or not is_instance_valid(warden):
+		return ""
+	if guard_open() and not _struck and _leaning >= FOOT_SECONDS:
+		return "mind_run_up"
+	if phase == LAST_PHASE:
+		return "mind_strike" if guard_open() else "mind_behind"
+	if guard_open() and not _struck:
+		return {"": "mind_strike", MindGuard.SIDES: "mind_over", MindGuard.TOP: "mind_side"}[guard.cover]
+	return "mind_weight" if phase == 3 and weight_ready() != null else "mind_dodge"
+
+
+func weight_ready():
+	var best = null
+	for weight in room.weights:
+		if weight.hookable() and (best == null or weight.global_position.distance_squared_to(ctx.player.ball_position()) < best.global_position.distance_squared_to(ctx.player.ball_position())):
+			best = weight
+	return best
+
+
+func plate_targets(_warden = null) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	match job():
+		"mind_weight":
+			out.append({"at": weight_ready().global_position, "what": "latch"})
+		"mind_strike", "mind_side":
+			out.append({"at": warden.global_position + Vector3.UP * 1.6, "what": "", "show_tag": false})
+		"mind_over":
+			out.append({"at": warden.global_position + Vector3.UP * 5.0, "what": "", "show_tag": false})
+	return out
 
 
 func objective_text() -> String:
 	if state != FIGHT or not is_instance_valid(warden):
 		return super()
-	var who := String(_row().get("name", "the boss"))
-	if warden.staggered():
-		var braced := "nothing" if warden.braced_kinds.is_empty() else "/".join(warden.braced_kinds)
-		return "%s is staggered: hit its open lens. It braces against %s." % [who, braced]
-	var text := "Fill %s's bar to stagger it. %d chunks left." % [who, warden.chunks_left()]
-	if phase == 4:
-		text = "Chase the loose lens and smash the last chunk."
-	elif _family != "":
-		text += " Incoming: %s." % _family.replace("_", " ")
-	if _family == "plate" and _plate_verb != "":
-		text += " Its plate braces %s." % _plate_verb
-	if not weak_open().is_empty():
-		text += " Its lens seat is open: hook it and haul in."
-	return text
+	return {"mind_dodge": "Keep off the marked line, then hit the Mind while its hand is down.",
+		"mind_strike": "The Mind is open. Hit it.",
+		"mind_run_up": "You are too close to hit it. Back up, then roll into it.",
+		"mind_over": "Its gloves cover the sides. Come in over the top.",
+		"mind_side": "Its gloves cover the top. Hit it from the side.",
+		"mind_weight": "Hook a hanging weight and hold on to jam the clock.",
+		"mind_behind": "Its last glove faces you. Get behind it."}.get(job(), "")

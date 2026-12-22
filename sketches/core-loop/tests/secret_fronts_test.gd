@@ -4,6 +4,7 @@ const SecretFronts := preload("res://src/world/secret_fronts.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const T := preload("res://tests/support/t.gd")
 
 var _t := T.new("secret_fronts_test")
@@ -23,6 +24,8 @@ func _make_wall(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3D:
 
 func _initialize() -> void:
 	_check_table_natural_sizes_and_recess()
+	_check_housings()
+	_check_housing_assignments_and_lines()
 	_check_own_front()
 	_check_ordinary_cache_untouched()
 	_check_row_front_propagation()
@@ -152,3 +155,139 @@ func _check_planted_faults() -> void:
 	_t.eq("planted bad row returned by Secrets.find_sites", bad_entries.size(), 1)
 	var errs := SecretFronts.validate_spec(bad_entries[0])
 	_t.check("planted unknown front caught by validate_spec", not errs.is_empty(), str(errs))
+
+	# 4. Planted blocker 10 m in front of a housing opening caught by opening_clear().
+	var h_site := Node3D.new()
+	root.add_child(h_site)
+	var h_state := SecretFronts.build(h_site, SecretFronts.from_spec({"front": "brick_infill", "housing": "w1_fin_cave"}), Callable(self, "_make_wall"))
+	var blocked_open := h_state.duplicate()
+	var open_solids: Array[AABB] = (h_state["housing_solids"] as Array[AABB]).duplicate()
+	open_solids.append(AABB(Vector3(-2.0, 0.5, 9.0), Vector3(4.0, 4.0, 2.0)))
+	blocked_open["housing_solids"] = open_solids
+	_t.check("planted opening blocker fails opening_clear", not SecretFronts.opening_clear(blocked_open, 25.0))
+
+	# 5. Planted blocker inside room path caught by reward_passable().
+	var blocked_rew := h_state.duplicate()
+	var rew_solids: Array[AABB] = (h_state["housing_solids"] as Array[AABB]).duplicate()
+	rew_solids.append(AABB(Vector3(-1.5, 0.0, -3.5), Vector3(3.0, 4.0, 2.0)))
+	blocked_rew["housing_solids"] = rew_solids
+	_t.check("planted reward path blocker fails reward_passable", not SecretFronts.reward_passable(blocked_rew, 2.2))
+
+	# 6. Planted road line point inside housing solid caught by solid_clear_of_point().
+	var sp_pos := Vector3(100.0, 0.0, 200.0)
+	var sp_basis := Basis(Vector3.UP, atan2(1.0, 0.0))
+	var inside_world := sp_pos + sp_basis * Vector3(0.0, 0.0, -5.0)
+	_t.check("planted line point inside housing fails solid_clear_of_point",
+		not SecretFronts.solid_clear_of_point(sp_pos, sp_basis, "w1_fin_cave", Vector2(inside_world.x, inside_world.z)))
+	h_site.free()
+
+
+func _check_housings() -> void:
+	for h_id in SecretFronts.HOUSINGS:
+		var h: Dictionary = SecretFronts.HOUSINGS[h_id]
+		_t.eq("housing %s solid name" % h_id, String(h["solid"]), "%s_solid" % h_id)
+		var rsz: Vector3 = h["room_size"]
+		_t.check("housing %s room width 8..13.5m" % h_id, rsz.x >= 8.0 and rsz.x <= 13.5, str(rsz))
+		_t.check("housing %s room depth 7..11m" % h_id, rsz.z >= 7.0 and rsz.z <= 11.0, str(rsz))
+		var site := Node3D.new()
+		root.add_child(site)
+		var info := SecretFronts.from_spec({"front": "brick_infill", "housing": h_id})
+		var state := SecretFronts.build(site, info, Callable(self, "_make_wall"))
+		_t.check("housing %s builds root" % h_id, site.find_child("SecretHousing_" + h_id, true, false) != null)
+		_t.check("housing %s loads real HousingModel" % h_id, site.find_child("HousingModel", true, false) != null)
+		_t.check("housing %s loads real solid body %s" % [h_id, h["solid"]], site.find_child(String(h["solid"]), true, false) != null)
+		_t.check("housing %s skips procedural FrontRecess" % h_id, site.find_child("FrontRecess", true, false) == null)
+		_t.check("housing %s has no CacheShell" % h_id, not SecretFronts.has_legacy_cache(site))
+		var prims := 0
+		for n in site.find_children("*", "MeshInstance3D", true, false):
+			if (n as MeshInstance3D).mesh is PrimitiveMesh:
+				prims += 1
+		_t.eq("housing %s zero PrimitiveMesh" % h_id, prims, 0)
+		_t.check("housing %s opening clear 25m" % h_id, SecretFronts.opening_clear(state, 25.0))
+		_t.check("housing %s reward passable" % h_id, SecretFronts.reward_passable(state, 2.2))
+		site.free()
+
+
+func _collect_housed_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var rooms := Secrets.all_rooms()
+	for id in rooms:
+		var r: Dictionary = rooms[id]
+		if r.has("housing"):
+			entries.append({"id": "room:" + id, "map": String(r["map"]), "housing": String(r["housing"]),
+				"spots": [{"at": r["at"], "face": r.get("face", [0, 1])}]})
+	var door_row: Dictionary = Secrets.DOOR
+	if door_row.has("housing"):
+		entries.append({"id": "door", "map": String(door_row["map"]), "housing": String(door_row["housing"]),
+			"spots": [{"at": door_row["at"], "face": door_row.get("face", [0, 1])}]})
+	var finds := Secrets.all_finds()
+	for id in finds:
+		var f: Dictionary = finds[id]
+		if f.has("housing"):
+			entries.append({"id": "find:" + id, "map": String(f["map"]), "housing": String(f["housing"]),
+				"spots": f.get("spots", [])})
+	for node_id in PilotStory.PATCH_TRAIL:
+		var node: Dictionary = PilotStory.PATCH_TRAIL[node_id]
+		var spots_by_map: Dictionary = node.get("spots", {})
+		for map_id in spots_by_map:
+			for sp in spots_by_map[map_id]:
+				if (sp as Dictionary).has("housing"):
+					entries.append({"id": "%s/%s" % [node_id, map_id], "map": String(map_id),
+						"housing": String(sp["housing"]), "spots": [sp]})
+	return entries
+
+
+func _check_housing_assignments_and_lines() -> void:
+	var entries := _collect_housed_entries()
+	_t.check("at least one secret has a housing", entries.size() >= 10, str(entries.size()))
+	var per_park := {}
+	var per_game := {}
+	var graphs := {}
+	for e in entries:
+		var h_id := String(e["housing"])
+		var map_id := String(e["map"])
+		var eid := String(e["id"])
+		_t.check("%s housing %s known" % [eid, h_id], SecretFronts.known_housing(h_id), h_id)
+		if not per_park.has(map_id):
+			per_park[map_id] = {}
+		# Deduplicate multiple spots of the same kettle room entry on one map.
+		if not per_park[map_id].has(h_id):
+			per_park[map_id][h_id] = eid
+			per_game[h_id] = int(per_game.get(h_id, 0)) + 1
+		elif String(per_park[map_id][h_id]) != eid:
+			_t.check("%s duplicate housing %s in %s" % [eid, h_id, map_id], false, "already used by %s" % per_park[map_id][h_id])
+		# Load baked graph for line-clearance check.
+		if not graphs.has(map_id):
+			var gp := "res://assets/park/%s/graph.bin" % map_id
+			graphs[map_id] = ParkGraph.read(gp) if ResourceLoader.exists(gp) or FileAccess.file_exists(gp) else null
+		var graph = graphs[map_id]
+		if graph == null:
+			continue
+		var line_pts: Array[Vector2] = []
+		for n in graph.node_count():
+			if graph.flags(n) & ParkGraph.LINE != 0:
+				var gp3: Vector3 = graph.position(n)
+				line_pts.append(Vector2(gp3.x, gp3.z))
+		for i in (e["spots"] as Array).size():
+			var sp: Dictionary = e["spots"][i]
+			var at_arr: Array = sp["at"]
+			var face_arr: Array = sp.get("face", [0, 1])
+			var pos := Vector3(float(at_arr[0]), 0.0, float(at_arr[1]))
+			var basis := Basis(Vector3.UP, atan2(float(face_arr[0]), float(face_arr[1])))
+			# Activities shifts non-own front sites forward along face by CACHE_LANE_OFFSET (6 m).
+			var placed_pos := pos + basis.z * 6.0
+			var hit := false
+			var min_d := INF
+			var sp_at := Vector2(placed_pos.x, placed_pos.z)
+			for lp in line_pts:
+				var d := sp_at.distance_to(lp)
+				if d < min_d:
+					min_d = d
+				if not SecretFronts.solid_clear_of_point(placed_pos, basis, h_id, lp, 0.0):
+					hit = true
+					break
+			_t.check("%s[%d] housing %s clear of ParkGraph.LINE (min %.1fm)" % [eid, i, h_id, min_d], not hit,
+				"at=%s placed=%s face=%s" % [str(at_arr), str(sp_at), str(face_arr)])
+	for h_id in per_game:
+		var count := int(per_game[h_id])
+		_t.check("housing %s used <= 3 times across game (got %d)" % [h_id, count], count <= 3, str(count))

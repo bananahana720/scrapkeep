@@ -22,6 +22,7 @@ const DRIVE_DIRS := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
 const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
+const SKIP_LESSON_REACH := 45.0
 const BALL_OFFSET := Vector2(-UiTokens.GAP_XXL - 34.0, -2.0)
 const KEY_H := 28.0
 const GAP := 6.0
@@ -57,7 +58,7 @@ func setup(game_ref, profile_ref) -> void:
 	game.events.run_started.connect(func(_class_id: String): new_run())
 	game.events.warden_engaged.connect(func(_stage: int): _lead_left = 0.0)
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
-		if game.flow.in_play() and core_open() and not game.player.harpoon_landing() and at.distance_to(game.flow.warden.global_position) <= SLAM_REACH:
+		if game.flow.in_play() and not game.player.harpoon_landing() and _slam_spots().any(func(spot): return at.distance_to(spot) <= SLAM_REACH):
 			profile.add_use("slam"))
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
@@ -89,7 +90,22 @@ func _can_teach_drive() -> bool:
 
 func core_open() -> bool:
 	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
-	return warden != null and warden.has_method("staggered") and warden.staggered()
+	return warden != null and warden.has_method("staggered") and warden.staggered() and _machine() == null
+
+
+# The Warden's driver, when the place's own machine is the fight and an open core asks for a ram.
+func _machine():
+	var driver = game.flow.warden.get("mount_driver") if is_instance_valid(game.flow.warden) else null
+	return driver if driver != null and driver.has_method("machine_runs") and driver.machine_runs() else null
+
+
+func _slam_spots() -> Array:
+	if core_open():
+		return [game.flow.warden.global_position]
+	var machine = _machine()
+	if machine == null:
+		return []
+	return machine.plate_targets(game.flow.warden).filter(func(target): return target["what"] == "skip").map(func(target): return target["at"])
 
 
 func step(delta: float, stage_card := false) -> void:
@@ -108,11 +124,8 @@ func step(delta: float, stage_card := false) -> void:
 			profile.add_use("roll")
 		elif not player.kit.hooked:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
-	if core_open() and not retired("slam") and not player.slam_key_busy():
-		var parts: Array = [{"key": Glyphs.of("haul")}, {"word": SLAM_WORD}]
-		if player.state.grounded:
-			parts.push_front({"key": Glyphs.of("jump")})
-		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
+	if not retired("slam") and not player.slam_key_busy():
+		_teach_slam(player)
 	if not _glance.is_empty():
 		_glance["left"] = float(_glance["left"]) - delta
 		_glance["age"] = float(_glance["age"]) + delta
@@ -126,6 +139,19 @@ func step(delta: float, stage_card := false) -> void:
 		if not _was_drawn.has(lesson["id"]):
 			game.events.prompt_shown.emit(lesson["id"])
 	_was_drawn = drawn_now
+
+
+func _teach_slam(player) -> void:
+	var parts: Array = [{"key": Glyphs.of("haul")}, {"word": SLAM_WORD}]
+	if player.state.grounded:
+		parts.push_front({"key": Glyphs.of("jump")})
+	if core_open():
+		_add("slam", game.flow.warden.global_position + CORE_LIFT, Vector2.ZERO, "centre", parts)
+		return
+	var ball: Vector3 = player.shown_position()
+	var hub: Vector3 = game.flow.warden.global_position if is_instance_valid(game.flow.warden) else ball
+	if _slam_spots().any(func(spot): return ball.distance_to(spot) <= SKIP_LESSON_REACH and hub.distance_to(ball) > hub.distance_to(spot)):
+		_add("slam", ball, BALL_OFFSET, "end", parts)
 
 
 func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:

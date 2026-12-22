@@ -42,15 +42,15 @@ var _armed := false
 var _path: MeshInstance3D
 var _path_mesh: ImmediateMesh
 var _run := 0.0
-var _soft: Texture2D
-var _sharp: Texture2D
+var _soft: Array = []
+var _sharp: Array = []
 
 
 func setup(game_ref) -> void:
 	game = game_ref
 	name = "StopWarning"
-	_soft = _spot(0.0)
-	_sharp = _spot(0.82)
+	_soft = [_spot(0.0, false), _spot(0.0, true)]
+	_sharp = [_spot(0.82, false), _spot(0.82, true)]
 	for i in LIGHT_PAIRS:
 		var pair: Array = []
 		for side in 2:
@@ -75,20 +75,21 @@ func setup(game_ref) -> void:
 
 
 # A round spot of light: a soft glow at hardness 0, a hard disc near 1.
-static func _spot(hardness: float) -> Texture2D:
+# A decal's glow ignores alpha, so the glow texture draws the round shape in its colour.
+static func _spot(hardness: float, glow: bool) -> Texture2D:
 	var image := Image.create(LIGHT_TEXELS, LIGHT_TEXELS, false, Image.FORMAT_RGBA8)
 	for y in LIGHT_TEXELS:
 		for x in LIGHT_TEXELS:
 			var r := Vector2(x + 0.5, y + 0.5).distance_to(Vector2.ONE * LIGHT_TEXELS * 0.5) / (LIGHT_TEXELS * 0.5)
 			var alpha := 1.0 - smoothstep(hardness, 1.0, r)
-			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, alpha))
+			image.set_pixel(x, y, Color(alpha, alpha, alpha) if glow else Color(1.0, 1.0, 1.0, alpha))
 	return ImageTexture.create_from_image(image)
 
 
-func _decal(texture: Texture2D) -> Decal:
+func _decal(textures: Array) -> Decal:
 	var decal := Decal.new()
-	decal.texture_albedo = texture
-	decal.texture_emission = texture
+	decal.texture_albedo = textures[0]
+	decal.texture_emission = textures[1]
 	decal.modulate = LIGHT_COLOR
 	decal.upper_fade = 0.1
 	decal.lower_fade = 0.1
