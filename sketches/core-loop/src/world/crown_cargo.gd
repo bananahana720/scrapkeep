@@ -196,7 +196,8 @@ func _roll(_id: String, at: Vector3, family: String, radius: float, yaw: float) 
 	# Fire the load out in front of the roller. Gravity then draws it
 	# towards the trough rather than letting it coast along the bank.
 	var speed: float = _world.ctx.player.planar_velocity().length()
-	bale.velocity = Vector3.BACK * maxf(18.0, speed * 1.15)
+	# The load lies across its way, so it leaves at a right angle to its axle.
+	bale.velocity = Vector3.RIGHT.rotated(Vector3.UP, yaw - PI) * maxf(18.0, speed * 1.15)
 	if _draw:
 		bale.view = Parts.centred(family, radius)
 		bale.view.rotation.y = yaw

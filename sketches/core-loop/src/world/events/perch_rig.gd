@@ -5,6 +5,14 @@ const ARC_S := 2.0
 const SPANS := 18
 const BOLT := Color(1.45, 2.0, 2.4)
 const ION := Color("75e6ff")
+const ARROW_OUT_M := 10.0
+const ARROW_UP_M := 6.0
+const CALL_OUT_M := 13.0
+const CALL_UP_M := 19.0
+const CALL_DOWN_M := 7.5
+const CALL_SCALE := 1.9
+const BEAM_FROM_M := 26.0
+const BEAM_M := 90.0
 const CAGE := preload("res://assets/models/world_three/crown_perch_cage.glb")
 const ARROW := preload("res://assets/models/world_three/crown_post_arrow.glb")
 const LEFT := preload("res://assets/models/world_three/crown_spire_left.glb")
@@ -67,13 +75,41 @@ func light_post(post: int) -> void:
 		_lamps[i].material_override = _lit if i == post else _dark
 
 
-static func arrows(marker: Node3D, tint: Color) -> void:
-	var bulbs := paint(tint)
-	for i in 4:
+static func arrows(marker: Node3D, colour: Color, count := 4, out_m := ARROW_OUT_M) -> void:
+	var bulbs := paint(colour)
+	for i in count:
 		var arrow := _part(ARROW, marker)
-		arrow.rotation.y = i * PI / 2.0
-		arrow.position = arrow.basis.z * 10.0 + Vector3.UP * 6.0
+		arrow.rotation.y = i * TAU / count
+		arrow.position = arrow.basis.z * out_m + Vector3.UP * ARROW_UP_M
 		arrow.find_child("Bulbs", true, false).material_override = bulbs
+
+
+static func tint(marker: Node3D, colour: Color) -> void:
+	marker.get_child(0).find_child("Bulbs", true, false).material_override.albedo_color = colour
+
+
+# The arrows of a post at rest, or big and stamping down to it: 0 is the top of the stroke, 1 its end.
+static func stamp(marker: Node3D, stroke: float, big: bool) -> void:
+	var down := ease(clampf(stroke, 0.0, 1.0), 3.0)
+	for arrow: Node3D in marker.get_children():
+		var out := Vector3(arrow.position.x, 0.0, arrow.position.z).normalized()
+		arrow.position = out * (CALL_OUT_M if big else ARROW_OUT_M) + Vector3.UP * (lerpf(CALL_UP_M, CALL_DOWN_M, down) if big else ARROW_UP_M)
+		arrow.scale = Vector3.ONE * (CALL_SCALE if big else 1.0)
+
+
+# A pillar of light over the post, seen above the stone from anywhere on the summit.
+static func beam() -> MeshInstance3D:
+	var pillar := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 1.0
+	mesh.bottom_radius = 1.0
+	mesh.height = BEAM_M
+	pillar.mesh = mesh
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pillar.material_override = paint(ION)
+	pillar.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pillar.visible = false
+	return pillar
 
 
 # The climb landmark keeps its narrow collider until the stone opens.

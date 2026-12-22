@@ -20,6 +20,7 @@ const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 
 const PARK_FILES := ["res://src/world/park/%s.json", "res://assets/park/%s_stage1.json"]
 const MAPS := {"spillway": Spillway, "gorge": Gorge, "reach": Reach, "dig": Dig, "highdraft": Highdraft, "dig_deep": DigDeep, "highdraft_crown": HighdraftCrown}
@@ -877,6 +878,24 @@ func contains(point: Vector3) -> bool:
 	_pad_rows()
 	var half := ParkTerrain.HALF if _is_park[stage - 1] else HALF
 	return absf(point.x) < half - 1.0 and absf(point.z) < half - 1.0
+
+
+# Whether a ball can fly along these points without meeting a wall, a mast or a frame. The last one is where it lands.
+func open_way(from: Vector3, points: PackedVector3Array) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = Tuning.RADIUS * 1.5
+	query.shape = ball
+	query.collision_mask = ParkRecipes.WORLD_LAYER
+	var space := _parent.get_world_3d().direct_space_state
+	for i in points.size():
+		var to := points[i] if i < points.size() - 1 else points[i] + Vector3.UP * Tuning.RADIUS * 2.0
+		query.transform = Transform3D(Basis.IDENTITY, from)
+		query.motion = to - from
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+		from = to
+	return true
 
 
 func rescue_point(near: Vector3) -> Vector3:

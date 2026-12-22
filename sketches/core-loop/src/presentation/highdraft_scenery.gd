@@ -264,7 +264,7 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 			low = minf(low, _height(ground, map, rect.position.x + rect.size.x * i / 16.0, rect.position.y + rect.size.y * j / 16.0))
 	var net_y: float = map.sky_below() if map.has_method("sky_below") else -INF
 	if net_y > -INF:
-		state.sky = _sky_pieces(scenery, net_y - CLOUD_UNDER_NET_M - CLOUD_DECK_Y)
+		state.sky = _sky_pieces(scenery, net_y - CLOUD_UNDER_NET_M - CLOUD_DECK_Y, false)
 		_raise_clouds(state.sky.get_node("CloudPlane"))
 		state.net = SkyNet.build(scenery, rect, net_y, ground)
 	else:
@@ -1721,7 +1721,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 				end_xf.basis = end_xf.basis.scaled_local(Vector3(1.12, 1.0, 1.0))
 				ends.append(end_xf)
 
-			# Deep dark weathered canvas skirt covering the sheer south drop-off face down into the clouds.
+			# Weathered canvas skirt covering the sheer south drop-off face down into the clouds.
 			var skirt_tiles := maxi(1, int(floor(float(sz[2]) / 24.0)))
 			var skirt_step := float(sz[2]) / float(skirt_tiles)
 			for sj in skirt_tiles:
@@ -1832,15 +1832,7 @@ static func _canopy_rigging(parent: Node3D, map, ground: Callable) -> void:
 	if not wall_skirts.is_empty():
 		var skirt_mesh := BoxMesh.new()
 		skirt_mesh.size = Vector3.ONE
-		var skirt_mat := StandardMaterial3D.new()
-		skirt_mat.albedo_color = Color(0.24, 0.20, 0.22)
-		skirt_mat.roughness = 0.95
-		var rope_tex := load("res://assets/textures/pbr/w3_tarred_rope_albedo.png") as Texture2D
-		if rope_tex != null:
-			skirt_mat.albedo_texture = rope_tex
-			skirt_mat.uv1_triplanar = true
-			skirt_mat.uv1_scale = Vector3(0.08, 0.08, 0.08)
-		_add_mm(parent, "CanopyWallSkirts", skirt_mesh, skirt_mat, wall_skirts)
+		_add_mm(parent, "CanopyWallSkirts", skirt_mesh, Finishes.hung_sailcloth(), wall_skirts)
 
 
 static func _oriented_xf(origin: Vector3, x_axis: Vector3, z_axis: Vector3) -> Transform3D:
@@ -2287,7 +2279,9 @@ static func _gypsum(root: Node3D, state: Node, spec: Dictionary) -> void:
 		state.gypsum.set_meta("rise", float(spec["rise"]))
 
 
-static func _sky_pieces(parent: Node3D, drop := 0.0) -> Node3D:
+# The four machines travel with the ball. Over an open net they look like places to go to that never come closer, so a
+# park with a net leaves them out.
+static func _sky_pieces(parent: Node3D, drop := 0.0, machines := true) -> Node3D:
 	var sky := Node3D.new()
 	sky.name = "Sky"
 	parent.add_child(sky)
@@ -2300,6 +2294,8 @@ static func _sky_pieces(parent: Node3D, drop := 0.0) -> Node3D:
 	deck.material_override = craft.build_cloud_sea_material(_cloud_material().albedo_texture, LOOK["cloud"], LOOK["fill"])
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sky.add_child(deck)
+	if not machines:
+		return sky
 	_landmark(sky, "sky_loom.glb", "LoomHull", "Loom", 205.0, SKY_RING + 20.0, -40.0, 2.4)
 	_landmark(sky, "sky_blades.glb", "BladeHull", "Blades", 335.0, SKY_RING + 40.0, -50.0, 2.0)
 	_landmark(sky, "sky_cradle.glb", "CradleHull", "CradleA", 95.0, SKY_RING, 30.0, 2.2)

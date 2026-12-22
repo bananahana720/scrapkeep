@@ -5,12 +5,16 @@ extends SceneTree
 #
 # Pins:
 #   freshness   bake.json and graph.json match park_crown.json, tools and outputs.
-#   ruling      graph.json has no line errors, no pocket breaches, beacon & spawn rules run/pass,
-#               and every route is connected.
+#   ruling      graph.json has no line errors and no pocket breach but the kite crew's missing sight ray (their
+#               raft hangs 265 m off the road), the beacon and spawn rules run and pass, every route is connected.
+#   pockets     every crew, find, bounty and locker is there in its role with its pay, and the reward's detour
+#               is longer than the risk's.
+#   density     from everywhere a ball can stand, something to hook, hit, open or fight is within THINGS_M.
+#   floor       the summit is one gentle bowl: a step in it or a steeper bowl fails the beacon rule.
 #   waymarks    drop_in, yard, drum, landmark, in that order.
 #   landmark    crown_spire, beacon [0, 470], reach_m 120, mind Warden on spires mounting at
 #               bowl_floor 128 (anchor [0, 158, 515], 3-perch path +140 m from legacy datum).
-#   climb       nine canopy rows (Landing, Yard, Drum, three rafts and their ramps), three single-row
+#   climb       nine canopy rows, none ending in greybox (Landing, Yard, Drum, three rafts and their ramps), three single-row
 #               throwers (thrower_landing, thrower_yard, thrower_drum) firing immediately (charge 0),
 #               one raft cable (raft_line), zero greybox recipes.
 #   events      kept events (needle_strikes, gauntlet_dropship, collector_burst) with resolving
@@ -52,8 +56,21 @@ const WARDEN := {
 	"harpoon_anchor": true,
 	"bowl_floor": 128.0,
 }
-const WARDEN_ANCHOR := [0.0, 158.0, 515.0]
-const WARDEN_PATH := [[0.0, 158.0, 515.0], [39.0, 158.0, 447.5], [-39.0, 158.0, 447.5]]
+# The first two posts stand left and right of the way in, so the spire hides neither the Warden nor the first carry.
+const WARDEN_ANCHOR := [39.0, 158.0, 447.5]
+const WARDEN_PATH := [[39.0, 158.0, 447.5], [-39.0, 158.0, 447.5], [0.0, 158.0, 515.0]]
+const POCKETS := {
+	"free_the_sheet": ["online", ["common"]],
+	"ground_the_kites": ["crew", ["rare"]],
+	"cut_the_ballast": ["crew", ["rare"]],
+	"break_the_loom": ["crew", ["rare"]],
+	"storm_raft_cache": ["reward", ["rare"]],
+	"drum_raft_bounty": ["risk", ["common", "rare"]],
+	"drum_locker": ["hidden", []],
+}
+const OUT_OF_SIGHT := ["ground_the_kites"]
+const THINGS_M := 80.0
+const SUMMIT_M := 137.0
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const PERCH_XZ := [[0.0, 515.0], [39.0, 447.5], [-39.0, 447.5]]
 const PERCH_TOP_M := 152.0
@@ -83,9 +100,10 @@ func _run() -> void:
 	var info = JSON.parse_string(FileAccess.get_file_as_string(BAKE_DIR + "/graph.json"))
 	if t.check("graph.json parses", info is Dictionary):
 		t.check("no line errors", info["line_errors"].is_empty(), str(info["line_errors"]))
-		# Slice 1 cuts all legacy activity_rows per plan-crown.md §10 (slice 4 builds the new ones),
-		# so pocket count breaches and ordered spawn wait for slice 4. Print both for transparency.
-		print("[slice1_pockets] breaches=%s spawn=%s" % [str(info["breaches"]), str(info["spawn"])])
+		var ruling := ruling_failures(info, park)
+		t.check("the graph's ruling holds", ruling.is_empty(), "; ".join(ruling))
+		for plant in planted_rulings(info):
+			t.eq("planted: %s breaks the ruling" % plant[0], ruling_failures(plant[1], park).size(), 1)
 		var graph = GraphLoader.read(BAKE_DIR + "/graph.bin")
 		if t.check("graph.bin loads", graph != null):
 			for row in park.contraption_rows:
@@ -95,10 +113,13 @@ func _run() -> void:
 				var lifted: Dictionary = row.duplicate(true)
 				lifted.from[1] += 40.0
 				t.check(row.id + " fails with a floating start", not cable_reachable(graph, park.air.net_y, lifted))
-			var beacon: Dictionary = GraphTool.beacon_check(graph, park)
-			print("[beacon_ok] %s: %s" % ["yes" if beacon["ok"] else "no", "; ".join(beacon["reasons"])])
-			var spawn: Dictionary = GraphTool.spawn_check(graph, park)
-			print("[spawn_ok] %s: %s" % ["yes" if spawn["ok"] else "no", str(spawn)])
+			_check_floor(graph, park)
+			var far := farthest_from_things(graph, park)
+			print("[things] farthest open spot %.1f m at (%.0f, %.0f), %d of %d over %.0f m" % [far["worst"], far["at"].x, far["at"].y, far["over"], far["open"], THINGS_M])
+			t.check("something to do is within %.0f m of every open spot" % THINGS_M, far["open"] > 0 and far["over"] == 0, str(far))
+			var bare: Dictionary = park.duplicate(true)
+			bare["park_rows"] = bare["park_rows"].filter(func(row: Dictionary) -> bool: return not String(row["id"]).begins_with("landing_"))
+			t.check("planted: a Landing without its posts is too empty", farthest_from_things(graph, bare)["over"] > 0)
 
 	var fails := pin_failures(park)
 	t.check("the stage's pins hold on the committed file", fails.is_empty(), "; ".join(fails))
@@ -165,6 +186,98 @@ func _run() -> void:
 	t.check("planted copy is stale against the committed bake", not plant_stale.is_empty(), "%d reasons" % plant_stale.size())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PLANT_PATH))
 	quit(t.verdict())
+
+
+func _check_floor(graph, park: Dictionary) -> void:
+	var beacon: Dictionary = GraphTool.beacon_check(graph, park)
+	print("[beacon_ok] %s rise %.2f m on %s: %s" % [beacon["ok"], beacon["rise_m"], beacon["bowl"], "; ".join(beacon["reasons"])])
+	t.check("the fight floor is one open bowl", beacon["ok"] and beacon["bowl"] == "crown_bowl", str(beacon["reasons"]))
+	var steep: Dictionary = park.duplicate(true)
+	for row in steep["park_rows"]:
+		if row["id"] == "crown_bowl":
+			row["size"][1] = 14
+	t.check("planted: a bowl twice as steep is no fight floor", not GraphTool.beacon_check(graph, steep)["ok"])
+	var stepped = GraphLoader.read(BAKE_DIR + "/graph.bin")
+	stepped.py[GraphLoader.lattice_index(64.0, 470.0)] += 3.0
+	t.check("planted: a 3 m step in the bowl fails the beacon rule", not GraphTool.beacon_check(stepped, park)["ok"])
+
+
+static func ruling_failures(info: Dictionary, park: Dictionary) -> Array:
+	var out := []
+	for breach in info["breaches"]:
+		if breach["rule"] != "sight" or not OUT_OF_SIGHT.has(breach["pocket"]):
+			out.append("breach %s" % breach)
+	if info["beacon_ok"] != true:
+		out.append("beacon rule failed (%s)" % info["first_failed"])
+	if info["spawn"].get("run") != true or info["spawn"].get("ok") != true:
+		out.append("spawn rule %s" % info["spawn"])
+	if info["routes"].size() != park["routes"].size():
+		out.append("%d routes ruled, the park has %d" % [info["routes"].size(), park["routes"].size()])
+	for id in info["routes"]:
+		if not info["routes"][id].is_empty():
+			out.append("route %s breaks: %s" % [id, info["routes"][id]])
+	var by_id := {}
+	for pocket in info["pockets"]:
+		by_id[String(pocket["id"])] = pocket
+	if by_id.size() != POCKETS.size():
+		out.append("pockets %s" % [by_id.keys()])
+	for id in POCKETS:
+		if not by_id.has(id):
+			out.append("pocket %s missing" % id)
+		elif String(by_id[id]["role"]) != POCKETS[id][0] or by_id[id]["pay_rarities"] != POCKETS[id][1]:
+			out.append("pocket %s is %s paying %s" % [id, by_id[id]["role"], by_id[id]["pay_rarities"]])
+	if by_id.has("storm_raft_cache") and by_id.has("drum_raft_bounty") and by_id["storm_raft_cache"]["detour_m"] <= by_id["drum_raft_bounty"]["detour_m"]:
+		out.append("the cache's detour is not longer than the bounty's")
+	return out
+
+
+static func planted_rulings(info: Dictionary) -> Array:
+	var broken: Dictionary = info.duplicate(true)
+	broken["routes"]["side_raft"] = ["storm_raft -> yard: no path"]
+	var no_spawn: Dictionary = info.duplicate(true)
+	no_spawn["spawn"] = {"run": false, "ok": false}
+	var moved: Dictionary = info.duplicate(true)
+	moved["breaches"].append({"pocket": "drum_locker", "rule": "clear_ring", "action": "move"})
+	var cheap: Dictionary = info.duplicate(true)
+	for pocket in cheap["pockets"]:
+		if pocket["id"] == "storm_raft_cache":
+			pocket["detour_m"] = 100
+	return [["a broken route", broken], ["a spawn rule that never ran", no_spawn], ["a pocket that must move", moved], ["a cache by the road", cheap]]
+
+
+# The open graph spot off the summit's fight floor, which stays clear on purpose, farthest from anything a player can hook, hit, open or fight.
+static func farthest_from_things(graph, park: Dictionary) -> Dictionary:
+	var things := PackedVector2Array()
+	var summit := Vector2(BEACON[0], BEACON[1])
+	var zones := ParkRecipes.clear_zones(park)
+	for row: Dictionary in park["park_rows"]:
+		if ParkRecipes.is_anchor_field(row):
+			for post in ParkRecipes.anchor_posts(row, zones):
+				things.append(Vector2(post.x, post.y))
+	for row: Dictionary in park["contraption_rows"]:
+		var at: Array = row.get("at", row.get("from"))
+		things.append(Vector2(at[0], at[at.size() - 1]))
+	for row: Dictionary in park["destructible_rows"]:
+		things.append(Vector2(row["at"][0], row["at"][2]))
+	for row: Dictionary in park["activity_rows"]:
+		things.append(Vector2(row["at"][0], row["at"][1]))
+	var out := {"open": 0, "over": 0, "worst": 0.0, "at": Vector2.ZERO}
+	for node in graph.node_count():
+		if graph.node_flags[node] & GraphLoader.OPEN == 0 or not is_finite(graph.d_spawn_node(node)):
+			continue
+		var here := Vector2(graph.px[node], graph.pz[node])
+		if here.distance_to(summit) <= SUMMIT_M:
+			continue
+		out["open"] += 1
+		var best := INF
+		for thing in things:
+			best = minf(best, here.distance_to(thing))
+		if best > THINGS_M:
+			out["over"] += 1
+		if best > out["worst"]:
+			out["worst"] = best
+			out["at"] = here
+	return out
 
 
 static func cable_reachable(graph, net_y: float, cable: Dictionary) -> bool:

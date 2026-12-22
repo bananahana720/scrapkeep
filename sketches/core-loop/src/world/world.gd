@@ -390,7 +390,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	breach = Breach.new(m.breach_plates) if "breach_plates" in m else null
 	if contraptions.has(stage):
 		contraptions[stage].reset()
-	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"))
+	catch_net = CatchNet.made_for(m, ctx.tuning.f("gravity"), Callable(terrain, "heights"), ctx.tuning.f("cruise"))
 	ctx.player.kit.open_sky = m.has_method("air") and bool(m.air().get("sail", false))
 	layer = ""
 	var drawn: int = ctx.rng.randi()
@@ -865,7 +865,7 @@ func _physics_process(delta: float) -> void:
 		_step_cinder(delta, ball)
 	_show_ride()
 	_watch_ground(delta, ball)
-	_step_net(delta, ball, velocity)
+	_step_net(delta, player.shown_position(), velocity)
 	if not riding:
 		_watch_rogue(ball)
 	_watch_layer(delta, ball)
@@ -889,7 +889,7 @@ func _step_net(delta: float, ball: Vector3, velocity: Vector3) -> void:
 	if ride != null or launch.flying():
 		catch_net.reset()
 		return
-	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading())
+	var push: Vector3 = catch_net.step(delta, ball, velocity, ctx.heading(), ctx.player.kit.gliding or ctx.player.kit.hooked)
 	if push != Vector3.ZERO:
 		ctx.player.add_external_accel(push)
 	for fact in catch_net.facts:

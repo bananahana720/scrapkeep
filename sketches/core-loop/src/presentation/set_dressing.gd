@@ -69,9 +69,14 @@ class Plan:
 	var ground: Callable
 	var spacing := 0.0
 	var stop: Array = []
+	# Land lower than this lies under a catch net, where nobody rolls.
+	var sky := -INF
 
 	func stopped() -> bool:
 		return not stop.is_empty() and stop[0]
+
+	func over_sky(x: float, z: float) -> bool:
+		return sky > -INF and (ground.call(x, z, 0.0) as Vector3).y < sky
 
 func setup(context) -> void:
 	ctx = context
@@ -272,7 +277,8 @@ func _flags(park := "") -> Dictionary:
 		"streaks": open_air and preset.get("air_streaks", false)}
 
 static func map_rows(map) -> Dictionary:
-	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map)}
+	return {"play_rect": map.play_rect, "scatter": map.scatter.duplicate(true), "structures": structure_points(map),
+		"sky_below": map.sky_below()}
 
 func _take_plan(key: Array) -> Dictionary:
 	if _prep.is_empty() or _prep.key != key:
@@ -336,6 +342,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 	p.rng.seed = seed_number
 	p.ground = ground
 	p.stop = stop
+	p.sky = float(map.get("sky_below", -INF))
 	var out := {}
 	if p.stopped():
 		return out
@@ -380,7 +387,7 @@ static func plan(map: Dictionary, rows: Array, ground: Callable, seed_number: in
 				return out
 			var x := p.rng.randf_range(rect.position.x, rect.end.x)
 			var z := p.rng.randf_range(rect.position.y, rect.end.y)
-			if _normal(p, x, z).y < 0.98 or _normal(p, x + WIND.x * 4.0, z + WIND.y * 4.0).y < 0.98 or blocked(rows, Vector2(x, z), 0.0) != "":
+			if _normal(p, x, z).y < 0.98 or _normal(p, x + WIND.x * 4.0, z + WIND.y * 4.0).y < 0.98 or blocked(rows, Vector2(x, z), 0.0) != "" or p.over_sky(x, z):
 				continue
 			var basis := Basis(Vector3.UP, wind_angle) * Basis(Vector3.RIGHT, -PI / 2.0)
 			transforms.append(Transform3D(basis, p.ground.call(x, z, 0.07)))
@@ -473,7 +480,7 @@ static func _cluster_centres(p: Plan, map: Dictionary, rect: Rect2, rows: Array)
 	return centres
 
 static func _try_centre(p: Plan, centres: Array[Vector2], at: Vector2, rect: Rect2, rows: Array, margin: float) -> void:
-	if not rect.grow(-6.0).has_point(at) or _normal(p, at.x, at.y).y < 0.9 or blocked(rows, at, margin) != "":
+	if not rect.grow(-6.0).has_point(at) or _normal(p, at.x, at.y).y < 0.9 or blocked(rows, at, margin) != "" or p.over_sky(at.x, at.y):
 		return
 	for other in centres:
 		if other.distance_to(at) < p.spacing:
@@ -508,7 +515,7 @@ static func _place_piece(p: Plan, kit_name: String, at: Vector2, span: Vector2, 
 	var size := p.rng.randf_range(span.x, span.y)
 	var stretch := Vector3(p.rng.randf_range(0.9, 1.15), p.rng.randf_range(0.9, 1.15), p.rng.randf_range(0.9, 1.15)) * size
 	var footprint: float = KIT_FOOTPRINT[kit_name] * size * 0.5
-	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "":
+	if not rect.grow(-4.0).has_point(at) or _normal(p, at.x, at.y).y < 0.85 or blocked(rows, at, footprint) != "" or p.over_sky(at.x, at.y):
 		return false
 	for other: Vector3 in placed:
 		if Vector2(other.x, other.y).distance_to(at) < (other.z + footprint) * 0.75:

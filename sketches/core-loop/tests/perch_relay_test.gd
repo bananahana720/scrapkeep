@@ -41,6 +41,7 @@ class Summit extends Bowl:
 	var events := preload("res://src/core/game_events.gd").new()
 	var ctx = self
 	var flow = self
+	var run = self
 	var terrain = self
 	var contraptions := {}
 	var destructibles = null
@@ -50,6 +51,12 @@ class Summit extends Bowl:
 
 	func stage() -> int:
 		return 6
+
+	func in_stage() -> bool:
+		return true
+
+	func alive() -> bool:
+		return true
 
 	func park_rows(_stage):
 		return null
@@ -71,6 +78,8 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		_meters(spec, hz)
 		await _fight(spec, hz)
+		_calls(spec, hz)
+		_waits(spec, hz)
 	Engine.physics_ticks_per_second = normal
 	park.landmark.warden.path.pop_back()
 	t.check("refuse a missing perch", str(Schema.validate(park)).contains("three perches"))
@@ -102,6 +111,12 @@ func _meters(row: Dictionary, hz: int) -> void:
 		var left := 3 if broken else 4
 		t.check("meters cost one chunk only when broken %d" % hz, hand.chunks_left() == left
 			and hand.hp == left * 350.0 and field.carry.seconds_left() == 9.0)
+		var crew := Node3D.new()
+		arena.add_child(crew)
+		for blow in 8:
+			world.events.enemy_struck.emit(crew, "ram", 30)
+			field._physics_process(1.0 / hz)
+		t.check("a crew in the way never takes the bolt %d" % hz, field.carry.seconds_left() > 8.8, str(field.carry.seconds_left()))
 		world.events.enemy_struck.emit(hand, "ram", 30)
 		t.check("direct contact delivers once %d" % hz, hand.chunks_left() == left - 1
 			and field.carry.seconds_left() == 0.0)
@@ -126,8 +141,8 @@ func _fight(row: Dictionary, hz: int) -> void:
 	root.add_child(relay)
 	var carry := Strike.new()
 	var dt := 1.0 / hz
-	var a := Vector3(0, 128, 515)
-	var b := Vector3(39, 128, 447.5)
+	var a := _foot(spec, 0)
+	var b := _foot(spec, 1)
 	mind.mount_offset(hand, 30.0)
 	t.check("wait for arrival", mind.phase == "perched" and mind.perch_clock == 0.0)
 	var rows := Rows.new()
@@ -146,11 +161,11 @@ func _fight(row: Dictionary, hz: int) -> void:
 	var opening_rest := hand.pulse_rest()
 	t.check("no crossing early", not mind.crossing(hand).is_finite())
 	_mark(hand, roller, bowl, arena, hz)
-	for tick in range(1, 8 * hz):
+	for tick in range(1, int(2.5 * hz)):
 		mind.mount_offset(hand, 30.0 + tick * dt)
 	t.check("no early strike", not relay.source.is_finite())
-	mind.mount_offset(hand, 38.0)
-	t.check("eight second hop %d" % hz, relay.source == a and relay.destination == b)
+	mind.mount_offset(hand, 32.5)
+	t.check("the first hop leaves the bolt soon %d" % hz, relay.source == a and relay.destination == b)
 	var lamps := relay.find_children("Lamp", "MeshInstance3D", true, false)
 	var signals := relay.find_children("Bulbs", "MeshInstance3D", true, false)
 	var trail := relay.find_children("*", "MeshInstance3D", true, false).filter(func(piece): return piece.mesh is BoxMesh)
@@ -222,6 +237,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 			and Geometry3D.get_closest_point_to_segment(cross_at, hub, post).distance_to(cross_at) < 0.01)
 	carry.spend()
 	t.check("a crew spend retires the pickup", not relay.target().is_finite())
+	relay.step(dt, relay.source)
 	mind.mount_offset(hand, 62.5)
 	mind.mount_offset(hand, 66.5)
 	t.check("the next hop restores the pickup", relay.target() == relay.source)
@@ -237,7 +253,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 			safe = safe and paint != null and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
 					and paint.distance_fade_min_distance >= 5.0
 	t.check("three copper cages and lamps", counts.get(&"Cage") == 3 and counts.get(&"Lamp") == 3)
-	t.check("four sails per foot", counts.get(&"Sail") == 12 and counts.get(&"Bulbs") == 12 and counts.get(&"Frame") == 12)
+	t.check("four sails per foot and two at the gap", counts.get(&"Sail") == 14 and counts.get(&"Bulbs") == 14 and counts.get(&"Frame") == 14)
 	t.check("two stone halves with road fasteners", counts.get(&"Spire") == 2 and counts.get(&"Detail") == 2)
 	t.check("rings and spire clear the near view", safe and pieces.size() >= 5)
 	var hits := []
@@ -283,6 +299,117 @@ func _fight(row: Dictionary, hz: int) -> void:
 	arena.free()
 
 
+static func _foot(spec: Dictionary, post: int) -> Vector3:
+	return Vector3(spec.path[post][0], 128, spec.path[post][2])
+
+
+# With the bolt on the ball one post calls, at once and faster and faster, and it stays the post until the fuse is out.
+# A first miss costs nothing and the same place gives the next bolt.
+func _calls(row: Dictionary, hz: int) -> void:
+	var spec := row.duplicate(true)
+	spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir"})
+	var stays := {}
+	for held in [true, false]:
+		var arena := Node3D.new()
+		root.add_child(arena)
+		var roller := Roller.new()
+		arena.add_child(roller)
+		roller.at = Vector3(0, 129, 400)
+		var hand := Hand.new()
+		arena.add_child(hand)
+		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
+		hand.set_physics_process(false)
+		hand.set_process(false)
+		var hits := []
+		hand.hit_player.connect(func(_amount, _shove): hits.append(1))
+		var mind = hand.mount_driver
+		var relay := Relay.new()
+		arena.add_child(relay)
+		var carry := Strike.new()
+		var dt := 1.0 / hz
+		mind.mount_offset(hand, 30.0)
+		relay.start(hand, carry, Bowl.new(), null)
+		mind.mount_offset(hand, 38.0)
+		var arrows := relay.find_children("Bulbs", "MeshInstance3D", true, false).filter(func(piece): return piece.is_visible_in_tree())
+		if held:
+			t.check("first the bolt's own place is marked", arrows.size() == 4 and relay.target() == _foot(spec, 0) \
+					and arrows[0].global_position.distance_to(_foot(spec, 0)) < 20)
+		var beats := []
+		var clock := [0.0]
+		relay.called.connect(func(at: Vector3, _burnt): beats.append([clock[0], at]))
+		relay.step(dt, relay.source)
+		var post: Vector3 = relay.destination
+		var same := true
+		var tick := 0
+		var tops := {}
+		while carry.seconds_left() > 0.0:
+			tick += 1
+			clock[0] = tick * dt
+			mind.mount_offset(hand, 38.0 + tick * dt)
+			if carry.tick_fuse(dt):
+				break
+			relay.step(dt, Vector3(0, 129, 400))
+			if not held:
+				mind.waits = false
+			same = same and relay.destination == post
+			if held:
+				tops[snappedf(relay.get_node("Arrows1").get_child(0).position.y, 1.0)] = true
+		stays[held] = same
+		if held:
+			t.check("the hand waits on its post %d" % hz, mind.phase == "perched" and mind.perch == 1)
+			t.check("the post calls at once and faster and faster", beats.size() >= 9 and beats[0][0] <= 2.0 * dt \
+					and beats[-1][0] - beats[-2][0] < beats[1][0] - beats[0][0] and beats.all(func(beat): return beat[1] == post), str(beats.size()))
+			t.check("its arrows stamp", tops.size() >= 5)
+			relay.expire()
+			t.check("the first miss costs nothing and gives a new bolt", hits.is_empty() and carry.live() and relay.target() == relay.source)
+		arena.free()
+	t.check("the post stays the post while the ball carries", stays[true])
+	t.check("planted: a hand that hops on changes the post", not stays[false])
+
+
+# The bolt lies still until the first delivery, however long the way. Later only a ball that comes for it holds the hand.
+func _waits(row: Dictionary, hz: int) -> void:
+	var spec := row.duplicate(true)
+	spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir"})
+	var dt := 1.0 / hz
+	for want in [["the first bolt waits for a ball far away", 4, 90.0, true], ["later it waits for a ball that comes", 3, 50.0, true],
+			["later the hand hops on without one", 3, 90.0, false], ["a bolt a crew took holds nobody", 0, 50.0, false]]:
+		var arena := Node3D.new()
+		root.add_child(arena)
+		var roller := Roller.new()
+		arena.add_child(roller)
+		roller.at = Vector3(0, 129, 400)
+		var hand := Hand.new()
+		arena.add_child(hand)
+		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
+		hand.set_physics_process(false)
+		hand.set_process(false)
+		var mind = hand.mount_driver
+		var relay := Relay.new()
+		arena.add_child(relay)
+		var carry := Strike.new()
+		mind.mount_offset(hand, 30.0)
+		relay.start(hand, carry, Bowl.new(), null)
+		mind.mount_offset(hand, 32.5)
+		var now := 32.5
+		if want[1] == 3:
+			relay.step(dt, relay.source)
+			mind.mount_offset(hand, 37.0)
+			relay.step(dt, relay.destination)
+			mind.mount_offset(hand, 45.0)
+			now = 45.0
+			t.check("one delivery and the next bolt %d" % hz, hand.chunks_left() == 3 and carry.live())
+		elif want[1] == 0:
+			carry.take()
+			carry.spend()
+		var first: Vector3 = relay.source
+		for tick in 12 * hz:
+			relay.step(dt, first + Vector3.RIGHT * want[2])
+			mind.mount_offset(hand, now + tick * dt)
+		t.check("%s %d" % [want[0], hz], (relay.source == first) == want[3])
+		arena.free()
+
+
 func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	var mind = hand.mount_driver
 	var telegraph := preload("res://src/combat/telegraph.gd")
@@ -294,15 +421,15 @@ func _mark(hand, roller, bowl, arena, hz: int) -> void:
 	t.check("visible mark for at least 0.9 seconds", seconds >= 0.9)
 	for speed in [14.0, 24.0]:
 		roller.at = Vector3(speed * seconds, 129, 0)
-		mind.strike_ground(hand, ring, 1.0)
+		mind.strike_ground(hand, ring)
 	roller.at = Vector3(0, 134, 0)
-	mind.strike_ground(hand, ring, 1.0)
+	mind.strike_ground(hand, ring)
 	t.check("cruise and jump evade", hits.is_empty())
 	roller.at = Vector3(0, 129, 0)
-	mind.strike_ground(hand, ring, 1.0)
+	mind.strike_ground(hand, ring)
 	t.check("one marked hit inside", hits == [[Vector3.UP * 4, 1.0]])
 	hits.clear()
-	mind.strike_ground(hand, ring, 1.0, ring)
+	mind.strike_ground(hand, ring, ring)
 	t.check("overlap only hits once", hits.size() == 1)
 
 

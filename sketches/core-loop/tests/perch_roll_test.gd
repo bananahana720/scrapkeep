@@ -23,7 +23,7 @@ class Hand extends Node:
 	func height(_x, _z) -> float:
 		return 0.0
 
-	func deal_big_hit(_shove, _scale) -> void:
+	func deal_big_hit(_shove) -> void:
 		hits += 1
 
 
@@ -86,7 +86,7 @@ func _dodge(hz: int, speed: int, key: String) -> void:
 	var end := player.shown_position()
 	var flat := Vector2(end.x - point.x, end.z - point.z).length()
 	print("DRIVE %d %d %s actual=%.2f delta=%.2f height=%.2f" % [hz, speed, key, speed_in.length(), flat, end.y])
-	mind.strike_ground(hand, ring, 1.0)
+	mind.strike_ground(hand, ring)
 	t.check("roll %s at %d m/s %d Hz" % [key, speed, hz], absf(speed_in.length() - speed) < 0.3 \
 			and hand.hits == (1 if key == "straight" else 0))
 	ring.free()

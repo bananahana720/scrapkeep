@@ -5,6 +5,7 @@ const DamRide := preload("res://src/world/park/dam_ride.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const LandingPlaces := preload("res://src/world/park/landing_places.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const BreatherRows := preload("res://src/world/breather_rows.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
@@ -31,6 +32,7 @@ var survival_sites: Array = []
 var ring_spots: Array = []
 var approach := {}
 var _ride_lines = null
+var _landing_places = null
 
 
 func _init(park_path := FIXTURE) -> void:
@@ -49,6 +51,19 @@ func _init(park_path := FIXTURE) -> void:
 
 func air() -> Dictionary:
 	return park.get("air", {})
+
+
+# All the ground this map has heights for.
+func bounds() -> Rect2:
+	return Rect2(-ParkGraph.HALF_M, -ParkGraph.HALF_M, ParkGraph.HALF_M * 2.0, ParkGraph.HALF_M * 2.0)
+
+
+# Where the net may set a ball down. None in a park without a net.
+func landing_places() -> LandingPlaces:
+	if _landing_places == null:
+		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % park["map"]) if air().has("net_y") else null
+		_landing_places = LandingPlaces.new(graph, sky_below(), Vector2(landmark.x, landmark.z), gate_slots[gate_slots.size() >> 1]["at"] if not gate_slots.is_empty() else Vector2(landmark.x, landmark.z))
+	return _landing_places
 
 
 func breathers() -> Array:

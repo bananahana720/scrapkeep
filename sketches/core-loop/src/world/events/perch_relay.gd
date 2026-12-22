@@ -2,14 +2,23 @@ extends Node3D
 
 signal bolt(from: Vector3, to: Vector3)
 signal fracture(at: Vector3)
+# One beat of the post that waits for the bolt, and how much of the fuse is gone.
+signal called(at: Vector3, burnt: float)
 
 const Rig := preload("res://src/world/events/perch_rig.gd")
 const Mind := preload("res://src/combat/warden_mind.gd")
+const BossPosture := preload("res://src/combat/boss_posture.gd")
 const FOOT := Mind.FOOT_M
 const GAP := Mind.GAP_M
 const FALL_S := 0.68
 const STONE_SCALE := 0.16
 const HELP_S := 20.0
+# Before the first delivery the help comes sooner.
+const FIRST_HELP_S := 8.0
+# A ball this near the bolt is coming for it.
+const COMING_M := 60.0
+const CALL_SLOW_S := 1.1
+const CALL_FAST_S := 0.5
 const SOURCE := Color("80faff")
 const SINK := Color("fff3a6")
 const COLD := Color("637485")
@@ -21,6 +30,10 @@ var _feet: Array[Vector3] = []
 var _rings: Array[MeshInstance3D] = []
 var _arrows: Array[Node3D] = []
 var _center := Vector3.ZERO
+var _gap_arrow: Node3D
+var _beam: MeshInstance3D
+var _call_wait := 0.0
+var _beat := 0.0
 var _idle := 0.0
 var _split := false
 var _mouth := 0.0
@@ -59,8 +72,16 @@ func start(hand, carry, terrain, rows) -> void:
 		_feet.append(at)
 		_rings.append(_ring(at))
 		_arrows.append(_arrow(at))
+		_arrows[-1].name = "Arrows%d" % (_arrows.size() - 1)
 	var mark: Vector2 = terrain.map().beacon
 	_center = Vector3(mark.x, terrain.height(mark.x, mark.y), mark.y)
+	_gap_arrow = Node3D.new()
+	add_child(_gap_arrow)
+	_gap_arrow.global_position = _center
+	_gap_arrow.visible = false
+	Rig.arrows(_gap_arrow, SOURCE, 2, GAP + 9.5)
+	_beam = Rig.beam()
+	add_child(_beam)
 	mind.start_relay(hand, _center)
 	_rig = Rig.new()
 	add_child(_rig)
@@ -98,17 +119,50 @@ func _flash() -> void:
 		bolt.emit(source + Vector3.UP * 70.0, source)
 
 
+# One place at a time: first where the bolt is, then, with the bolt on the ball, the post it belongs to.
 func _show_feet() -> void:
+	var goal := target()
+	var carrying: bool = _carry.seconds_left() > 0.0
 	for i in _feet.size():
+		var here: bool = _feet[i] == goal
 		var receiving := not _crashing and _feet[i] == destination
-		var giving: bool = _feet[i] == _carry.needle()
-		_rings[i].material_override.albedo_color = SINK if receiving else (SOURCE if giving else COLD)
-		_arrows[i].visible = receiving
+		_rings[i].material_override.albedo_color = SINK if receiving else (SOURCE if here else COLD)
+		_arrows[i].visible = here
+		if here:
+			Rig.tint(_arrows[i], SINK if carrying else SOURCE)
+			Rig.stamp(_arrows[i], 1.0, carrying)
+	_gap_arrow.visible = _split and goal == _center
+	_beam.visible = goal.is_finite()
+	if _beam.visible:
+		_beam.global_position = goal + Vector3.UP * (Rig.BEAM_FROM_M + Rig.BEAM_M * 0.5)
+		_beam.material_override.albedo_color = Color(SINK if carrying else SOURCE, 0.6)
 
 
+# The bolt is lost, but the same place gives a new one at once.
 func expire() -> void:
-	if active and is_instance_valid(_hand):
-		_hand.strike_expired()
+	if not active or not is_instance_valid(_hand):
+		return
+	_hand.strike_expired()
+	_hand.mount_driver.waits = false
+	if source.is_finite():
+		_carry.mark_perch(source)
+		_flash()
+	_show_feet()
+
+
+# While the ball carries the bolt its post calls: a beat with a bell, a flash and the arrows stamping down round it,
+# faster as the fuse burns.
+func _call(delta: float) -> void:
+	_beat += delta
+	_call_wait -= delta
+	var burnt: float = 1.0 - _carry.seconds_left() / _carry.FUSE_S
+	if _call_wait <= 0.0:
+		_call_wait = lerpf(CALL_SLOW_S, CALL_FAST_S, burnt)
+		_beat = 0.0
+		called.emit(destination, burnt)
+	for i in _feet.size():
+		if _feet[i] == destination:
+			Rig.stamp(_arrows[i], _beat / CALL_FAST_S, true)
 
 
 func step(delta: float, ball: Vector3) -> void:
@@ -131,18 +185,32 @@ func step(delta: float, ball: Vector3) -> void:
 			_mouth = 1.0 if d.z > 0.0 else -1.0
 		_lined_up = absf(d.x) <= (GAP - 1.0 if _lined_up else GAP - 2.5)
 	_idle += delta
+	var carrying: bool = _carry.seconds_left() > 0.0
+	# The hand stays on the post it was called to, or the ball would chase it round the bowl.
+	_hand.mount_driver.waits = carrying or _wanted(ball)
 	if not destination.is_finite():
 		return
-	if _idle + 0.000001 >= HELP_S:
+	if carrying:
+		_call(delta)
+	if _idle + 0.000001 >= (FIRST_HELP_S if _hand.chunks_left() == BossPosture.CHUNKS else HELP_S):
 		_idle = 0.0
 		_flash()
 		bolt.emit(source + Vector3.UP, destination + Vector3.UP)
 	if _carry.seconds_left() == 0.0:
 		if _carry.live() and _inside(ball, source, GAP if _split else FOOT) and _carry.take():
 			bolt.emit(source + Vector3.UP * 4.0, ball)
+			bolt.emit(ball, destination + Vector3.UP * 4.0)
+			_call_wait = 0.0
 			_show_feet()
 	elif _inside(ball, destination, FOOT):
 		_deliver(ball, destination)
+
+
+# Each hop takes the bolt to another post. It lies still until the first delivery, and later while the ball comes for it.
+func _wanted(ball: Vector3) -> bool:
+	if not _carry.live() or not source.is_finite():
+		return false
+	return _hand.chunks_left() == BossPosture.CHUNKS or Vector2(ball.x - source.x, ball.z - source.z).length() < COMING_M
 
 
 func touch_hand(ball: Vector3) -> void:
@@ -177,6 +245,8 @@ func _after_hit() -> void:
 	_idle = 0.0
 	source = Vector3.INF
 	destination = Vector3.INF
+	if is_instance_valid(_hand):
+		_hand.mount_driver.waits = false
 	_show_feet()
 	if not active or not is_instance_valid(_hand):
 		return
@@ -296,6 +366,8 @@ func won() -> void:
 		ring.hide()
 	for marker in _arrows:
 		marker.hide()
+	_gap_arrow.hide()
+	_beam.hide()
 	_rig.hide()
 	if _halves.is_empty() or not is_instance_valid(_hand):
 		return

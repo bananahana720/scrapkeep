@@ -20,6 +20,7 @@ const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const GraphLoader := preload("res://src/world/park/park_graph.gd")
 const OffRoad := preload("res://tests/support/off_road.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
 
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 const REACH_RADIUS_M := 28.0
@@ -60,7 +61,8 @@ func _run() -> void:
 			var land_err := _check_land_cap(map_id, float(MAX_LAND_KM2[map_id]))
 			t.check("%s: reachable land with a way on stays within %.2f km2" % [map_id, float(MAX_LAND_KM2[map_id])],
 				land_err.is_empty(), land_err)
-		var hollows := _hollows(GraphLoader.read("res://assets/park/%s/graph.bin" % map_id))
+		var sky: float = ParkMap.new("res://src/world/park/%s.json" % map_id).sky_below()
+		var hollows := _hollows(GraphLoader.read("res://assets/park/%s/graph.bin" % map_id), sky)
 		t.check("%s: every place a ball can reach has a way on" % map_id, hollows.is_empty(), "\n".join(hollows))
 	for wid in Secrets.WARDS:
 		t.check("ward %s stands at a row of its world" % wid, _wards_placed.has(wid), str(Secrets.WARDS[wid]["site"]))
@@ -135,10 +137,11 @@ func _check_land_cap(map_id: String, cap_km2: float) -> String:
 
 
 # Ground a ball can reach from the start with no way from there to the landmark, neighbouring nodes as one hollow.
-func _hollows(graph) -> Array[String]:
+# Under a park's net no ball lies: the net throws it back.
+func _hollows(graph, sky := -INF) -> Array[String]:
 	var held := {}
 	for n in graph.node_count():
-		if graph.flags(n) & GraphLoader.OPEN != 0 and is_finite(graph.d_from[n]) and not is_finite(graph.d_land[n]) \
+		if graph.flags(n) & GraphLoader.OPEN != 0 and graph.position(n).y >= sky and is_finite(graph.d_from[n]) and not is_finite(graph.d_land[n]) \
 				and not _rolls_off(graph, n):
 			held[n] = false
 	var out: Array[String] = []
@@ -239,7 +242,11 @@ func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: Pa
 		return "%s at %s is outside terrain grid" % [label, at]
 	if holes[cz * CELLS + cx] != 0:
 		return "%s at %s sits on a hole cell" % [label, at]
-	var node: int = graph.nearest(Vector3(at.x, 0.0, at.y))
+	# The ground the site stands on, or else the lowest open ground beside it, for a site on a ledge over the road. On a
+	# deck over open sky the lowest neighbour is the ground under the net, so the site's own ground is asked first.
+	var node: int = graph.nearest(at)
+	if not is_finite(graph.d_spawn_node(node)):
+		node = graph.nearest(Vector3(at.x, 0.0, at.y))
 	if node < 0:
 		return "%s at %s has no graph node" % [label, at]
 	var np: Vector3 = graph.position(node)

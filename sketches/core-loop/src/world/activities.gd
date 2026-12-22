@@ -3208,17 +3208,23 @@ func _build_ward(spec: Dictionary) -> MendWard:
 		w.add_child(post)
 	else:
 		PropMeshes.weather_node_materials(ward_view, 2.8)
+	# The post stands upright; the ring and its filling lie on the slope they stand on.
+	var pad := Node3D.new()
+	var rise_x: float = ctx.terrain.height(at.x + MendWard.RING_M, at.y) - ctx.terrain.height(at.x - MendWard.RING_M, at.y)
+	var rise_z: float = ctx.terrain.height(at.x, at.y + MendWard.RING_M) - ctx.terrain.height(at.x, at.y - MendWard.RING_M)
+	pad.basis = Basis(Quaternion(Vector3.UP, Vector3(-rise_x, 2.0 * MendWard.RING_M, -rise_z).normalized()))
+	w.add_child(pad)
 	var ring := MeshInstance3D.new()
 	ring.mesh = PropMeshes.mend_ward_ring(MendWard.RING_M, WARD_RING_H)
-	ring.material_override = PropMeshes.weathered_material(Palette.CHARCOAL, 0.74, 0.28, 0.0, "ward_ring")
+	ring.material_override = PropMeshes.weathered_material(Palette.VERDIGRIS.lerp(Palette.SLATE, 0.7), 0.74, 0.1, 0.0, "ward_ring")
 	ring.position = Vector3.UP * WARD_RING_H * 0.5
-	w.add_child(ring)
+	pad.add_child(ring)
 	w.fill = MeshInstance3D.new()
 	w.fill.mesh = PropMeshes.mend_ward_fill(MendWard.RING_M, WARD_RING_H)
 	w.fill.material_override = PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.56, 0.24, 0.75, "ward_fill")
 	w.fill.position = Vector3.UP * WARD_RING_H * 1.5
 	w.fill.scale = Vector3(0.001, 1.0, 0.001)
-	w.add_child(w.fill)
+	pad.add_child(w.fill)
 	_range_tree(w, PROP_VIEW_END_M)
 	return w
 

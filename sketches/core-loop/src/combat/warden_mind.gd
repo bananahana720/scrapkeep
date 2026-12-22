@@ -26,6 +26,8 @@ const RIM_M := 126.0
 const FOOT_M := 14.0
 const GAP_M := 8.0
 const MARK_S := 1.45
+# The first hop comes soon, because it is what leaves the bolt.
+const FIRST_HOP_S := 2.5
 const PERCH_OFFSETS := [Vector3.ZERO, Vector3(39.0, 0.0, -67.5), Vector3(-39.0, 0.0, -67.5)]
 const ROWS := {
 	"pulse": {"charge": 2.0, "recovery": 0.0, "cooldown": 4.0},
@@ -60,6 +62,8 @@ var _target_perch := 0
 var _offset := Vector3.ZERO
 var _room := LENS_DROP
 var _waiting := false
+# The relay sets this while the ball carries the bolt or comes for it: the hand stays on its post.
+var waits := false
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
@@ -85,7 +89,7 @@ func start_relay(warden, center: Vector3) -> void:
 	if not _ready:
 		_read(warden)
 	_waiting = false
-	perch_clock = 0.0
+	perch_clock = _cycle - FIRST_HOP_S
 
 
 # Commit once. The rings never pursue a change of line after the tell.
@@ -118,13 +122,13 @@ func crossing(hand) -> Vector3:
 	return _hub + (_flat(hand.home + perch_offsets[perch]) - _hub).normalized() * 19.5
 
 
-func strike_ground(hand, ring, scale: float, cross_mark = null) -> void:
+func strike_ground(hand, ring, cross_mark = null) -> void:
 	lightning_at.emit(ring.center)
 	var ball: Vector3 = hand.target.shown_position()
 	if is_instance_valid(cross_mark):
 		lightning_at.emit(cross_mark.center)
 	if ring.contains(ball) or (is_instance_valid(cross_mark) and cross_mark.contains(ball)):
-		hand.deal_big_hit(Vector3.UP * 4.0, scale)
+		hand.deal_big_hit(Vector3.UP * 4.0)
 
 
 func charge_allowed(warden) -> bool:
@@ -263,7 +267,7 @@ func _spires(warden, delta: float) -> Vector3:
 	if _waiting:
 		return perch_offsets[perch]
 	var staggered: bool = warden.staggered()
-	if not staggered and (phase == "perched" or phase == "flight"):
+	if not staggered and ((phase == "perched" and not waits) or phase == "flight"):
 		perch_clock += delta
 	match phase:
 		"perched":
