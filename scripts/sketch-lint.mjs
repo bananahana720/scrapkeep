@@ -295,7 +295,8 @@ export const LIGHT_OWNERS = {
   },
   "src/presentation/brindle_at_work.gd": {
     sites: 1,
-    owner: "BrindleAtWork under presentation, session-lived; one lantern, hidden when he leaves a stage",
+    owner:
+      "BrindleAtWork under presentation, session-lived; one lantern, hidden when he leaves a stage",
   },
   "src/presentation/title_stage.gd": {
     sites: 3,
