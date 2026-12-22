@@ -1967,8 +1967,8 @@
    "id": "flume_p023",
    "template": "cold_hearth",
    "at": [
-    231.8,
-    385.9
+    195.0,
+    395.0
    ],
    "yaw_deg": 138.3,
    "near": "bluff_ride_pier_20: A cold hearth and a dragged-out cot: the crew went up the"
@@ -2107,8 +2107,8 @@
    "id": "chalk_arrow_siphon",
    "template": "chalk_arrow",
    "at": [
-    -6,
-    228
+    -10,
+    226
    ],
    "yaw_deg": -40,
    "near": "siphon runout: keeper arrow toward the bench wash"

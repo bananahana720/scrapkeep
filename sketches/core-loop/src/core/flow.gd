@@ -1578,7 +1578,7 @@ func objective_text() -> String:
 			return EventKinds.objective("reward_offered")
 		LAUNCH:
 			if riding_exit():
-				return "Ride the river up"
+				return _exit_ride.objective
 			return EventKinds.objective("launched" if _launched else "reward_chosen")
 		BOSS:
 			return _boss_objective()

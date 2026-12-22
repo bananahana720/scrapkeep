@@ -952,6 +952,28 @@ def build_penstock_tower():
         q = (tc[0] + 12.4 * math.sin(a + TAU / 16), 84.9, tc[1] + 12.4 * math.cos(a + TAU / 16))
         beam(st, vadd(p, UP, 1.1), q, 0.1, 0.1, col("iron"), caps=False)
     annulus(ln, tc, 2.0, 3.2, 90.0, 90.06, 16, lambda i: col("lens"), sides=False)
+    # Tall thin steel lattice lamp mast rising from y=90 to y=122 so the tower reads clearly from the drop-in ridge and >85% of open ground.
+    mast_top = 122.0
+    for i in range(4):
+        a = TAU * (i + 0.5) / 4.0
+        p0 = (tc[0] + 1.3 * math.sin(a), 90.0, tc[1] + 1.3 * math.cos(a))
+        p1 = (tc[0] + 0.45 * math.sin(a), mast_top - 1.5, tc[1] + 0.45 * math.cos(a))
+        beam(st, p0, p1, 0.16, 0.16, col("iron"), caps=False)
+    for k in range(7):
+        y0 = 90.0 + 4.35 * k
+        y1 = min(y0 + 4.35, mast_top - 1.5)
+        r0 = 1.3 - 0.85 * (y0 - 90.0) / (mast_top - 91.5)
+        r1 = 1.3 - 0.85 * (y1 - 90.0) / (mast_top - 91.5)
+        for i in range(4):
+            a0 = TAU * (i + 0.5) / 4.0
+            a1 = TAU * (i + 1.5) / 4.0
+            beam(st, (tc[0] + r0 * math.sin(a0), y0, tc[1] + r0 * math.cos(a0)),
+                 (tc[0] + r0 * math.sin(a1), y0, tc[1] + r0 * math.cos(a1)), 0.10, 0.10, col("iron"), caps=False)
+            beam(st, (tc[0] + r0 * math.sin(a0), y0, tc[1] + r0 * math.cos(a0)),
+                 (tc[0] + r1 * math.sin(a1), y1, tc[1] + r1 * math.cos(a1)), 0.08, 0.08, col("iron_hi"), caps=False)
+    frustum(st, tc, 0.9, 0.9, mast_top - 1.8, mast_top - 1.3, 8, col("iron_hi"))
+    frustum(ln, tc, 0.75, 0.75, mast_top - 1.3, mast_top - 0.2, 8, col("lens"))
+    frustum(st, tc, 0.95, 0.12, mast_top - 0.2, mast_top + 0.6, 8, col("iron_hi"))
     frustum(colm, tc, 9.0, 7.0, FLUME_FLOOR, 80.0, 12, col("concrete"))
     frustum(colm, tc, 7.0, 11.0, 80.0, 87.0, 12, col("concrete"))
     frustum(colm, tc, 11.0, 10.2, 87.0, 90.0, 12, col("concrete"))
@@ -1037,6 +1059,8 @@ def build_penstock_tower():
     for k, (y0, y1) in enumerate(((FLUME_FLOOR, 30.0), (30.0, 60.0), (60.0, 80.0), (80.0, 87.0), (87.0, 90.0))):
         frustum(me, tc, flume_tower_r(max(y0, 0.0)), flume_tower_r(y1), y0, y1, 16, col("concrete_lt" if k % 2 else "concrete"), caps=(k == 0, k == 4))
     annulus(ms, tc, 9.4, 12.6, 83.4, 83.8, 16, lambda i: col("iron"))
+    frustum(ms, tc, 0.95, 0.45, 90.0, 121.0, 8, col("iron"))
+    frustum(ms, tc, 0.85, 0.15, 121.0, 122.2, 8, col("iron_hi"))
     for name, (along, out) in sides.items():
         pts = []
         for fa, y in ((0.0, FLUME_FLOOR), (1.0, FLUME_FLOOR), (1.0, 0.0), (0.0, 0.0)):
@@ -1059,11 +1083,12 @@ def build_penstock_tower():
     frustum(fe, tc, 9.0, 7.0, -1.0, 80.0, 12, col("concrete"), caps=(False, False))
     frustum(fe, tc, 7.0, 11.0, 80.0, 87.0, 12, col("concrete_lt"), caps=(False, False))
     frustum(fe, tc, 11.0, 10.2, 87.0, 90.0, 12, col("concrete"), caps=(False, True))
+    frustum(far["steel"], tc, 0.9, 0.45, 90.0, 122.0, 6, col("iron"))
     for k in range(4):
         a, b = ring_pts[k], ring_pts[(k + 1) % 4]
         spans = [(a, b)] if k != 1 else [(a, (a[0], opening[0])), ((b[0], opening[1]), b)]
         for start, end in spans:
-            beam(fe, L(start[0], 2.0, start[1]), L(end[0], 2.0, end[1]), 1.5, 4.0, col("concrete_lt"))
+            beam(fe, L(start[0], 1.5, start[1]), L(end[0], 1.5, end[1]), 1.5, 5.0, col("concrete_lt"))
 
     s1, s2 = sky.Surf("landmark_penstock_tower_detail1"), sky.Surf("landmark_penstock_tower_detail2")
     for k in range(6):
@@ -1133,7 +1158,7 @@ def build_penstock_tower():
             p0, p1 = L(gx, ry + 1.0, za + 0.1), L(gx, ry + 1.0, zb - 0.1)
             beam(leaf_view["steel"], (p0[0], ry + 1.0, p0[2]), (p1[0], ry + 1.0, p1[2]), 0.35, 1.15, col("iron_hi"))
     empties = {
-        "sight_top": (tc[0], 90.0, tc[1]), "beam_root": (tc[0], 90.0, tc[1]), "warden_anchor": L(*FLUME_ANCHOR),
+        "sight_top": (tc[0], 122.0, tc[1]), "beam_root": (tc[0], 122.0, tc[1]), "warden_anchor": L(*FLUME_ANCHOR),
         "gate_l_hinge": hinge_l, "gate_r_hinge": hinge_r,
     }
     empties.update({k: L(*v) for k, v in hp.items()})
