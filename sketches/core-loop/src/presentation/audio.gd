@@ -3759,6 +3759,8 @@ func wire_optional() -> void:
 			engine.parameters_attempt_armour(_armour_reading())
 			if ace != null:
 				ace.clear_release()
+				if ace.is_leaving():
+					ace.come_back(grid_unit(4))
 		if reason == "arena_retry" and sound_ready:
 			engine.cancel_pending()
 			engine.fill_into(engine.restart_boss(_boss_track()))
@@ -5880,9 +5882,9 @@ func band_walks_out() -> void:
 		return
 	var bar := _bar_len()
 	var at := engine.next_bar()
-	ace.trim_at(at, {"drums": 0.0}, bar / 8)
-	ace.trim_at(at + bar, {"drums": 0.0, "bass": 0.0}, bar / 2)
-	ace.trim_at(at + 2 * bar, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 2 * bar)
+	ace.leave_at(at, {"drums": 0.0}, bar / 8)
+	ace.leave_at(at + bar, {"drums": 0.0, "bass": 0.0}, bar / 2)
+	ace.leave_at(at + 2 * bar, {"drums": 0.0, "bass": 0.0, "other": 0.0}, 2 * bar)
 	_log_cue(["boss_phase_music", "walks_out", "bar", at, 1.0])
 
 
@@ -5897,9 +5899,9 @@ func band_plays_off() -> Array[float]:
 	var at := engine.next_bar() - 2 * half
 	while at < maxi(heard + roundi(PLAY_OFF_LEAD_S * Harmony.RATE), engine.clock + grid_unit(1)):
 		at += half
-	ace.invalidate_trims(grid_unit(4))
+	ace.come_back(grid_unit(4))
 	for left: Dictionary in PLAY_OFF:
-		ace.trim_at(at, left, grid_unit(2))
+		ace.leave_at(at, left, grid_unit(2))
 		stops.append(float(at - heard) / Harmony.RATE)
 		at += half
 	_played_off = true
@@ -6930,13 +6932,13 @@ func deck_style() -> String:
 
 
 func _tend_deck() -> void:
-	var allow := ace_playing() and not ace.flat and _handover_at < 0 and bool(MusicArbiter.resolve(_arbiter_state())["allow_dj"])
+	var allow := ace_playing() and not ace.is_leaving() and not ace.flat and _handover_at < 0 and bool(MusicArbiter.resolve(_arbiter_state())["allow_dj"])
 	deck_moves.tend(ace, {"style": deck_style(), "allow": allow, "posture": _warden_posture, "staggered": _warden_staggered})
 
 
 func _tend_set() -> void:
 	_tend_deck()
-	if not ace_playing() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on():
+	if not ace_playing() or ace.is_leaving() or not ace.mode in ["level", "warden", "piece"] or ace.section == "" or not set_director_on():
 		_drop_set_answer()
 		if _set_bar_at >= 0:
 			_set_bar_at = -1
