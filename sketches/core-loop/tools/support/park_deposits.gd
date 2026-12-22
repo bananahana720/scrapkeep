@@ -13,6 +13,12 @@ const NEIGHBOURS := [-SIDE, SIDE, -1, 1, -SIDE - 1, -SIDE + 1, SIDE - 1, SIDE + 
 
 static func bake(park: Dictionary, ground: PackedFloat32Array, graph, path: PackedInt32Array) -> PackedByteArray:
 	var road := _haul_line(ground, graph, path)
+	# The main route can bypass a worn side road.
+	for lane: Dictionary in park.get("wear_rows", []):
+		var points := PackedVector3Array()
+		for point in lane.points:
+			points.append(Vector3(point[0], 0.0, point[1]))
+		_trace(road, points, PackedFloat32Array())
 	var face := PackedFloat32Array()
 	face.resize(COUNT)
 	face.fill(RANGE)
@@ -48,11 +54,16 @@ static func _haul_line(ground: PackedFloat32Array, graph, path: PackedInt32Array
 	for i in range(1, points.size() - 1):
 		if points[i].distance_to(points[i - 1]) < 15.0 and points[i].distance_to(points[i + 1]) < 15.0:
 			points[i] = (graph.position(path[i - 1]) + points[i] * 2.0 + points[i + 1]) * 0.25
+	_trace(road, points, ground)
+	return road
+
+
+static func _trace(road: PackedFloat32Array, points: PackedVector3Array, ground: PackedFloat32Array) -> void:
 	for i in range(1, points.size()):
 		var a := Vector2(points[i - 1].x, points[i - 1].z)
 		var b := Vector2(points[i].x, points[i].z)
 		var d := b - a
-		if d.length_squared() < 0.001 or d.length() > 18.0:
+		if d.length_squared() < 0.001 or (not ground.is_empty() and d.length() > 18.0):
 			continue
 		var lo := ((a.min(b) + Vector2.ONE * (HALF - RANGE)) / STEP).ceil().max(Vector2.ZERO)
 		var hi := ((a.max(b) + Vector2.ONE * (HALF + RANGE)) / STEP).floor().min(Vector2.ONE * (SIDE - 1))
@@ -62,9 +73,8 @@ static func _haul_line(ground: PackedFloat32Array, graph, path: PackedInt32Array
 				var rel := Vector2(x, z) * STEP - Vector2.ONE * HALF - a
 				var t := clampf(rel.dot(d) / d.length_squared(), 0.0, 1.0)
 				var distance := (rel - d * t).length()
-				if absf(ground[j] - lerpf(points[i - 1].y, points[i].y, t)) < 1.6 + 0.4 * distance:
+				if ground.is_empty() or absf(ground[j] - lerpf(points[i - 1].y, points[i].y, t)) < 1.6 + 0.4 * distance:
 					road[j] = minf(road[j], distance)
-	return road
 
 
 # Drain each sample to its steepest lower neighbour. Count the contributing
