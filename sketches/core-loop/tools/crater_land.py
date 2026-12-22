@@ -3,7 +3,7 @@
   python crater_land.py
 
 Writes assets/far/hole_collar.glb and hole.webp, the same pair far_land.py writes for a park.
-Run `python far_land.py plateau --shape` and tools/crater_bake.gd first: the first leaves the
+Run `python far_land.py plateau --shape` and tools/wall_bake.gd first: the first leaves the
 shared land in artifacts/local/far/, the second the crater's ground in artifacts/local/crater/.
 """
 

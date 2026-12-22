@@ -76,7 +76,7 @@ func _exit_tree() -> void:
 		_surface.release()
 
 
-# The ground past the berm, the broken rim and what has fallen from it, as tools/crater_bake.gd
+# The ground past the berm, the broken rim and what has fallen from it, as tools/wall_bake.gd
 # made them. Inside the berm the ground follows the collider within less than a ball would feel.
 func _build_rim(paint: Material) -> void:
 	var pack: Resource = load(RIM)

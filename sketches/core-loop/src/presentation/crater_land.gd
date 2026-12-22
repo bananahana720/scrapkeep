@@ -3,7 +3,7 @@ extends RefCounted
 # The drawn ground round the very old hole. Out to the berm it is the solid bowl itself
 # (src/world/old_hole_shape.gd). Past that stands the rim the old blow threw up: two broken tiers of
 # wall, notched and uneven, open toward home, and the tableland behind them.
-# tools/crater_bake.gd builds the rock from this, tools/crater_land.py the land beyond it.
+# tools/wall_bake.gd builds the rock from this, tools/crater_land.py the land beyond it.
 
 const Shape := preload("res://src/world/old_hole_shape.gd")
 
