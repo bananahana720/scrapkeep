@@ -5,8 +5,12 @@ extends Node3D
 # `steep_deg` to `flat_deg` round a drum of `radius_m`, ending on the floor. The surface travels down it at `speed_mps`
 # with `grip`, slantwise by `carry_deg` as slanted rollers carry a crate; a ball is moved by touching it and by nothing
 # else. Below the face it is solid.
+#
+# Its `curb` is a low upright face on the floor beyond, moving too: from `at` it runs the way the slide does, then bends
+# toward -x round `radius_m` for `turn_deg`, so a ball that lands long is turned instead of stopped.
 
 const STEP_DEG := 2.0
+const CURB_LEAD_M := 14.0
 const ACROSS_STEPS := 6
 const SIDE_GRIP := 0.05
 
@@ -48,11 +52,41 @@ func build(row: Dictionary) -> void:
 	belt.constant_linear_velocity = ahead.cross(Vector3.UP) * speed * sin(slant)
 	_body(skirt, axle, SIDE_GRIP)
 	_strips = [{"faces": face, "uvs": uvs, "speed_mps": speed}, {"faces": skirt, "uvs": _blank(skirt.size()), "speed_mps": 0.0}]
+	_curb(row.curb, ahead)
 
 
 # What to draw: {faces, uvs, speed_mps}, as LiveWall gives its own.
 func strips() -> Array[Dictionary]:
 	return _strips
+
+
+func _curb(row: Dictionary, ahead: Vector3) -> void:
+	var radius := float(row.radius_m)
+	var speed := float(row.speed_mps)
+	var up := Vector3.UP * float(row.height_m)
+	var at := Vector3(float(row.at[0]), 0.0, float(row.at[1]))
+	var out := Vector3.UP.cross(ahead)
+	var centre := at - out * radius
+	var lead := PackedVector3Array()
+	_quad(lead, at - ahead * CURB_LEAD_M, at, at + up, at - ahead * CURB_LEAD_M + up)
+	var turn := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var steps := ceili(float(row.turn_deg) / STEP_DEG)
+	for i in steps:
+		var a := deg_to_rad(float(row.turn_deg)) * float(i) / float(steps)
+		var b := deg_to_rad(float(row.turn_deg)) * float(i + 1) / float(steps)
+		var from := centre + (out * cos(a) + ahead * sin(a)) * radius
+		var to := centre + (out * cos(b) + ahead * sin(b)) * radius
+		_quad(turn, from, to, to + up, from + up)
+		for uv: Vector2 in [Vector2(a, 0), Vector2(b, 0), Vector2(b, 1), Vector2(a, 0), Vector2(b, 1), Vector2(a, 1)]:
+			uvs.append(uv * Vector2(radius, up.y))
+	_body(lead, centre, float(row.grip)).constant_linear_velocity = ahead * speed
+	_body(turn, centre, float(row.grip)).constant_angular_velocity = Vector3.DOWN * speed / radius
+	var lead_uvs := PackedVector2Array()
+	for uv: Vector2 in [Vector2(-1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, 1), Vector2(-1, 1)]:
+		lead_uvs.append(uv * Vector2(CURB_LEAD_M, up.y))
+	_strips.append({"faces": lead, "uvs": lead_uvs, "speed_mps": speed})
+	_strips.append({"faces": turn, "uvs": uvs, "speed_mps": speed})
 
 
 func _body(faces: PackedVector3Array, axle: Vector3, grip: float) -> StaticBody3D:

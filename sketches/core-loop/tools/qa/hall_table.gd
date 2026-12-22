@@ -3,7 +3,7 @@ extends SceneTree
 # The powerhouse speed table: three lanes by four speeds for every live wall, the same entry with different hands, and
 # whole runs from the canyon lip. Prints one line per drive. Split it across processes with --part=K --parts=N, and name
 # the groups to run with --groups=lanes,slow,hands,lip,boiler,roof. --only=wide,boost keeps the cases that hold every word;
-# --trace=9 adds the ball's place every ninth tick.
+# --trace=9 adds the ball's place every ninth tick. --stop=55 ends a drive once it is that far west.
 #
 #   godot --headless --fixed-fps 90 --audio-driver Dummy --path sketches/core-loop -s res://tools/qa/hall_table.gd
 
@@ -21,7 +21,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var opts := {"part": "0", "parts": "1", "groups": "lanes,hands,lip", "trace": "", "only": ""}
+	var opts := {"part": "0", "parts": "1", "groups": "lanes,hands,lip", "trace": "", "only": "", "stop": ""}
 	for arg in OS.get_cmdline_user_args():
 		var pair := arg.trim_prefix("--").split("=")
 		opts[pair[0]] = pair[1] if pair.size() > 1 else "1"
@@ -50,8 +50,8 @@ func _run() -> void:
 			for v in [22.0, 28.0, 34.0, 40.0, 46.0]:
 				cases.append(["door", "wide", x, v, "forward"])
 	if "roof" in opts.groups:
-		for x in [113.0, 118.0, 123.0]:
-			for v in [32.0, 37.0, 42.0, 47.0]:
+		for x in [113.0, 115.0, 118.0, 121.0, 124.0]:
+			for v in [37.0, 42.0, 47.0]:
 				for hands in ["forward", "follow"]:
 					cases.append(["roof", "wide", x, v, hands])
 		for v in [37.0, 47.0]:
@@ -68,6 +68,8 @@ func _run() -> void:
 		var o := {"aim_x": c[5] if c.size() > 5 else INF, "limit_s": {"lip": 18.0, "roof": 12.0}.get(c[0], 7.0)}
 		if opts.trace != "":
 			o["trace"] = int(opts.trace)
+		if opts.stop != "":
+			o["stop_x"] = float(opts.stop)
 		var r: Dictionary
 		if c[0] == "lip":
 			r = await drive.from_lip(self, c[2], c[4], o)

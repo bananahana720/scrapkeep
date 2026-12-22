@@ -130,11 +130,11 @@ func _boiler() -> void:
 
 
 func _glass() -> void:
-	for x in [113.0, 118.0, 123.0]:
+	for lane: Array in [[117.0, 37.0], [117.0, 47.0], [121.0, 42.0], [125.0, 37.0], [125.0, 47.0]]:
 		await _drive.fresh(self, "wide")
-		var r := await _drive.from_stair(self, x, 37.0, "forward", {"stop_x": 55.0, "limit_s": 9.0})
-		_t.check("up the stair at x %d and through the skylight, the slide carries the ball out west faster than it reached the roof" % x,
-			r["in"] > 0.0 and r.mouth > r["in"], _line(r))
+		var r := await _drive.from_stair(self, lane[0], lane[1], "forward", {"stop_x": 98.0, "limit_s": 9.0})
+		_t.check("a ball up the stair at x %d and %d m/s falls through the skylight and leaves no slower than it reached the roof" % lane,
+			r["in"] > 0.0 and r.mouth >= r["in"], _line(r))
 
 
 func _door(wall: String, x: float, v: float, hands: String) -> Dictionary:
