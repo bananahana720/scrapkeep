@@ -11,7 +11,7 @@ import { launch } from "./lib/play-runtime.mjs";
 const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6 [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--hud] [--size=2560x1440] [--stay=600]
 node scripts/look-walk.mjs <same folder> --do="reload res://a.gdshaderinc; snap 0 3"
 Draws the park through the chase camera at stops along the road to its Warden. --at names the places instead. --jitter=4 also measures every fourth stop for shimmer.
---stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov], quit.`;
+--stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov] [frames in a row], run <script> [word ...], quit.`;
 
 export function toolArgs(argv) {
   const { values, positionals } = parseArgs({
