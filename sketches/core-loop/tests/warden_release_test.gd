@@ -439,7 +439,8 @@ func _marked_ground(warden: Node3D) -> bool:
 func _comes_back(rate: int) -> void:
 	var ticks := int(0.45 * rate)
 	await _enter(STAGE, false)
-	var from: Vector3 = g.ctx.terrain.beacon_point(STAGE) + Vector3.FORWARD * 16.0
+	var hang: Array = g.ctx.terrain.map().park.release.hang
+	var from := Vector3(hang[0], 0.0, hang[2] - 16.0)
 	from.y = g.ctx.terrain.height(from.x, from.z) + 1.2
 	g.player.reset_to(from, Vector3(0, 0, EARLY_MPS))
 	var open := []
