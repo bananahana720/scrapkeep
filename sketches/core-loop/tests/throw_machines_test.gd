@@ -75,6 +75,7 @@ func _run() -> void:
 	var wide := range(-14, 15, 2)
 	if _asked("goal"):
 		var got := {}
+		got["none"] = await _table(90, "game", "none", [GOAL_MPS], wide)
 		for who in ["forward", "look", "steer", "timed"]:
 			got[who] = await _table(90, "game", who, [GOAL_MPS], wide)
 			_t.check("two hits for %s" % who, got[who][2] >= GOAL["two"], "%d of 15" % got[who][2])

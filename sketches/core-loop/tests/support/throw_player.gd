@@ -10,7 +10,8 @@ extends RefCounted
 
 const Machines := preload("res://src/world/throw_machines.gd")
 
-# The foot of the east road, where the ruts run out onto the floor, and the way they point.
+# Where the line of the layout's east_switchback_ruts comes down onto the floor, and the way it points. The haul
+# track that is drawn runs along the bench instead, so a player has to leave it to come this way.
 const ROAD := Vector2(142.85, 100.0)
 const ROAD_DEG := -28.2
 const REACT_S := 0.2

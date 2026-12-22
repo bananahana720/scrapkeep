@@ -1,7 +1,7 @@
 extends SceneTree
 # The Pit's throwing machines in the real game and the real park, headless.
 # (a) the stage hosts the line, and all of it stands on the floor;
-# (b) nine balls roll down the east road, three lanes and three headings, with W held and the view down the road:
+# (b) nine balls roll down the line of the layout's east_switchback_ruts, three lanes and three headings, with W held and the view down the road:
 #     who holds the road's own heading finds the first machine from every lane without steering, who turns the view,
 #     steers or times finds it from anywhere, and every ball that is thrown keeps moving;
 # (c) who turns only the view, who steers and who times gets farther along the line; SPREAD rows say how far;
@@ -98,7 +98,7 @@ func _cable(line) -> void:
 	var trail := ""
 	var slowest := INF
 	var back := 0.0
-	for i in 24 * 90:
+	for i in 24 * Engine.physics_ticks_per_second:
 		await physics_frame
 		var at: Vector3 = _game.player.ball_position()
 		if at.distance_to(SKIP_FOOT) < 12.0:
@@ -126,11 +126,11 @@ func _finish(line) -> void:
 	var way := Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
 	for k in 3:
 		var face := deg_to_rad(float(line.machines.machines[k]["row"]["face_deg"]))
-		line.machines.step(1.0 / 90.0, line.machines.strike_point(k), Vector3(sin(face), 0.0, cos(face)) * -20.0)
+		line.machines.step(1.0 / Engine.physics_ticks_per_second, line.machines.strike_point(k), Vector3(sin(face), 0.0, cos(face)) * -20.0)
 	_t.check("three hits stand in the line", line.machines.chain == 3, str(line.machines.chain))
 	_hits.clear()
 	_game.player.reset_to(from + way * 3.0 + Vector3.UP * 0.1, way * 34.0)
-	for i in 5 * 90:
+	for i in 5 * Engine.physics_ticks_per_second:
 		await physics_frame
 		if line.deck.is_up():
 			break
