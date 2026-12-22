@@ -8020,6 +8020,42 @@
    }
   },
   {
+   "id": "crib_pier_24x28x20_b",
+   "path": "res://assets/models/park/crib_pier_24x28x20_b.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_works.py",
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. variant B weathered timber crib pier with stepped top, slumped corner, recessed stone fill and one-side foot spill. Collider identical to the grey box it replaces."
+   }
+  },
+  {
+   "id": "crib_pier_24x28x20_b_detail1",
+   "path": "res://assets/models/park/crib_pier_24x28x20_b_detail1.glb",
+   "class": "detail",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_works.py",
+    "note": "Detail shell 1 of crib_pier_24x28x20_b, drawn by range (the detail class), additive to the base."
+   }
+  },
+  {
+   "id": "crib_pier_24x28x20_b_detail2",
+   "path": "res://assets/models/park/crib_pier_24x28x20_b_detail2.glb",
+   "class": "detail",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_works.py",
+    "note": "Detail shell 2 of crib_pier_24x28x20_b, drawn by range (the detail class), additive to the base."
+   }
+  },
+  {
    "id": "crib_pier_24x28x20_detail1",
    "path": "res://assets/models/park/crib_pier_24x28x20_detail1.glb",
    "class": "detail",
@@ -8089,6 +8125,42 @@
    "provenance": {
     "recipe": "tools/blender/park/flume_works.py",
     "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. timber crib pier or wall, squared courses with recessed rock fill and iron drift pins. Collider identical to the grey box it replaces."
+   }
+  },
+  {
+   "id": "crib_wall_60x24x6_b",
+   "path": "res://assets/models/park/crib_wall_60x24x6_b.glb",
+   "class": "landform",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_works.py",
+    "note": "Procedural, authored in this repository from Blender bmesh solids; no external mesh. variant B weathered timber crib wall with stepped top, slumped corner, recessed stone fill and one-side foot spill. Collider identical to the grey box it replaces."
+   }
+  },
+  {
+   "id": "crib_wall_60x24x6_b_detail1",
+   "path": "res://assets/models/park/crib_wall_60x24x6_b_detail1.glb",
+   "class": "detail",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_works.py",
+    "note": "Detail shell 1 of crib_wall_60x24x6_b, drawn by range (the detail class), additive to the base."
+   }
+  },
+  {
+   "id": "crib_wall_60x24x6_b_detail2",
+   "path": "res://assets/models/park/crib_wall_60x24x6_b_detail2.glb",
+   "class": "detail",
+   "origin": "centre",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/flume_works.py",
+    "note": "Detail shell 2 of crib_wall_60x24x6_b, drawn by range (the detail class), additive to the base."
    }
   },
   {
@@ -57372,12 +57444,18 @@
   "crib_pier_24x18x6_detail1",
   "crib_pier_24x18x6_detail2",
   "crib_pier_24x28x20",
+  "crib_pier_24x28x20_b",
+  "crib_pier_24x28x20_b_detail1",
+  "crib_pier_24x28x20_b_detail2",
   "crib_pier_24x28x20_detail1",
   "crib_pier_24x28x20_detail2",
   "crib_pier_28x28x6",
   "crib_pier_28x28x6_detail1",
   "crib_pier_28x28x6_detail2",
   "crib_wall_60x24x6",
+  "crib_wall_60x24x6_b",
+  "crib_wall_60x24x6_b_detail1",
+  "crib_wall_60x24x6_b_detail2",
   "crib_wall_60x24x6_detail1",
   "crib_wall_60x24x6_detail2",
   "crown_charge_jar",

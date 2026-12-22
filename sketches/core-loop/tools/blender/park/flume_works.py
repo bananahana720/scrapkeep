@@ -1318,7 +1318,9 @@ RECIPES = {
     "crib_pier_20x28x6": crib(20, 28, 6),
     "crib_pier_12x28x6": crib(12, 28, 6),
     "crib_pier_24x28x20": crib(24, 28, 20),
+    "crib_pier_24x28x20_b": crib(24, 28, 20),
     "crib_wall_60x24x6": crib(60, 24, 6),
+    "crib_wall_60x24x6_b": crib(60, 24, 6),
     "anchor_block_16x28x8": box(None, [16.0, 28.0, 8.0], anchor_body, anchor_d1, anchor_d2),
     "weir_gatehouse": box(None, [12.0, 10.0, 12.0], gatehouse_body, gatehouse_d1, gatehouse_d2),
     "annex_hall": box(None, [40.0, 14.0, 24.0], annex_body, annex_d1, annex_d2),
@@ -3015,7 +3017,7 @@ def build_giant(rid, out_dir):
 
 
 def build(rid, out_dir):
-    if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6", "flume_pour_spout"):
+    if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_pier_24x28x20_b", "crib_wall_60x24x6", "crib_wall_60x24x6_b", "flume_pour_spout"):
         return build_giant(rid, out_dir)
     if rid in LINERS:
         return liner_build(rid, out_dir)
@@ -3130,7 +3132,7 @@ def check(rid, out_dir):
             base_top = max(p[1] for p in mesh_positions(doc, binary, next(n for n in mesh_nodes(doc) if not n.endswith("-col"))))
             if abs(base_top - whi[1]) > 0.001:
                 fails.append("%s: drawn top %.4f != collider top %.4f" % (rid, base_top, whi[1]))
-        if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_wall_60x24x6"):
+        if rid in ("gap_work_deck", "crib_pier_24x28x20", "crib_pier_24x28x20_b", "crib_wall_60x24x6", "crib_wall_60x24x6_b"):
             # Rebuilt giants keep the exact collider above; visual trusses/bents/notches may sit within 0.3 m of ride surfaces
             # and gap_work_deck bents reach concrete footings planted in park_flume/ground.bin below y = 0.
             return fails

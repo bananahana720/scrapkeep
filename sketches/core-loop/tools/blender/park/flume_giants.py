@@ -47,6 +47,7 @@ LOG_END = "e0dcd0"
 STONE_LT = "d2c4aa"
 STONE_MID = "9e8e76"
 STONE_DK = "5a4e40"
+CORE_SHADOW = "241d18"
 STONE_IRON = "926246"
 
 # Launder side planks: sun-bleached silvered wood, dark/green ONLY at leaks.
@@ -407,7 +408,7 @@ def gap_far_iron(s):
 
 
 # ==============================================================================
-# 2. LOG-CABIN TIMBER CRIBS (crib_pier_24x28x20 AND crib_wall_60x24x6)
+# 2. LOG-CABIN TIMBER CRIBS (crib_pier_24x28x20{,_b} AND crib_wall_60x24x6{,_b})
 # ==============================================================================
 
 def _log_color_pair(y, seed):
@@ -418,126 +419,382 @@ def _log_color_pair(y, seed):
     return (LOG_GREY_LT, LOG_GREY_MID)
 
 
-def _make_crib_builders(L, H, W, skip_base=6.0):
+def _crib_profile(L, H, W, variant="a"):
+    """Deterministic silhouette profile for each crib variant:
+    - Stepped top edge over 4-5 log layers on one end (+Z for _a, -Z for _b), never above H.
+    - Slumped upper corner (+X,+Z for _a, -X,-Z for _b).
+    - Missing log bays and uneven corner overhangs (0.5-1.5 m above y=5 m; flush <=0.08 m below y=5 m).
+    - Foot spill of fill stones + 2-3 fallen logs on -X side only (<=2.85 m out).
+    """
+    is_b = variant == "b"
+    pitch = 0.49
+    # Step down over 5 layers on _a (4.9 m) or 4 layers on _b (3.92 m)
+    step_layers = 4 if is_b else 5
+    step_dir = -1.0 if is_b else 1.0  # +Z steps down on _a, -Z steps down on _b
+    slump_sx = -1.0 if is_b else 1.0
+    slump_sz = -1.0 if is_b else 1.0
+    slump_max = (1.65 if is_b else 1.90) if L <= 30 else (1.55 if is_b else 1.80)
+    slump_layers = 5 if is_b else 6
+    seed_base = 1000 * (2 if is_b else 1) + int(L) * 7
+
+    def top_y_at_z(z):
+        # Normalized position along step direction: 0 at high end, 1 at low stepped end
+        t = (z / (L * 0.5)) * step_dir  # -1..+1
+        # Stay flat full height H on the high third, then step down crisply in discrete layers
+        if t < -0.20:
+            drop = 0
+        else:
+            u = min(1.0, (t + 0.20) / 1.18)
+            drop = min(step_layers, int(math.floor(u * (step_layers + 0.45))))
+        # Add a secondary chip/saddle so neither variant is a clean wedge
+        if is_b and L > 40 and 0.12 <= t <= 0.36:
+            drop = max(drop, 2)
+        elif (not is_b) and L > 40 and t < -0.78:
+            drop = max(drop, 2)
+        elif is_b and L <= 30 and 0.08 <= (z / (L * 0.5)) <= 0.42:
+            drop = max(drop, 1)
+        return H - drop * 2.0 * pitch
+
+    def slump_drop(x, z, yc):
+        # Smooth sagging drop near the slumped upper corner (top slump_layers courses only)
+        y_band_top = top_y_at_z(z)
+        band_h = slump_layers * pitch
+        ty = max(0.0, min(1.0, (yc - (y_band_top - band_h)) / max(0.5, band_h)))
+        if ty <= 0.0:
+            return 0.0
+        hx, hz = W * 0.5, L * 0.5
+        dx = max(0.0, (x * slump_sx) / max(1.0, hx))
+        dz = max(0.0, (z * slump_sz) / max(1.0, hz))
+        w = (dx ** 1.3) * (dz ** 1.6)
+        return -slump_max * ty * ty * w
+
+    def overhang_for(yc, key):
+        # Keep sides a ball can roll along completely flush below y = 5 m!
+        if yc - 0.42 < 5.0:
+            return 0.06
+        h = _hash(seed_base, key, int(round(yc * 10.0)))
+        r = (h % 100) / 100.0
+        # Roughly 15% broken short, 85% boldly jutting 0.50..1.50 m
+        if r < 0.15:
+            return 0.18 + r * 1.1
+        return 0.50 + ((r - 0.15) / 0.85) * 1.00
+
+    return {
+        "is_b": is_b,
+        "pitch": pitch,
+        "step_layers": step_layers,
+        "step_dir": step_dir,
+        "slump_sx": slump_sx,
+        "slump_sz": slump_sz,
+        "slump_max": slump_max,
+        "seed_base": seed_base,
+        "top_y_at_z": top_y_at_z,
+        "slump_drop": slump_drop,
+        "overhang_for": overhang_for,
+    }
+
+
+def _make_crib_builders(L, H, W, skip_base=6.0, variant="a"):
     hx, hz = W * 0.5, L * 0.5
-    # Authentic saddle-notched log-cabin crib:
-    # rad=0.28 m (0.56 m dia), single-axis step=0.38 m -> same-axis vertical pitch=0.76 m -> TRUE 0.20 m gap!
-    # Crossing X and Z logs interlock by 0.18 m at every corner (real notch!) and project 0.52 m.
-    rad = 0.28
-    pitch = 0.38
-    overhang = 0.52
+    prof = _crib_profile(L, H, W, variant)
+    rad = 0.29
+    pitch = prof["pitch"]
     n_start = -int(round(skip_base / pitch))
     n_end = int(math.floor((H - 0.55) / pitch))
     is_thin = W <= 8.0
-    # Fewer internal ties keeps total tris comfortably under 8,000 while keeping dense perimeter log walls
+    is_b = prof["is_b"]
+    seed_base = prof["seed_base"]
+    top_y_at_z = prof["top_y_at_z"]
+    slump_drop = prof["slump_drop"]
+    overhang_for = prof["overhang_for"]
+
+    # Longitudinal X-wall logs (span along Z) and transverse Z-tie logs (span along X).
+    # For the 60 m wall, split upper courses into 3 segments so missing logs create real notches/holes.
     z_ties = [(-hz + 0.45) + (L - 0.90) * i / max(1, (3 if L > 40 else 1)) for i in range((4 if L > 40 else 2))]
     x_ties = [-hx + 0.45, hx - 0.45]
-    # sides=4 rotated log or sides=5 round bark-stripped log
     log_sides = 4 if L > 40 else 5
+
+    def _missing_seg(k, seg_idx, face_idx):
+        if k * pitch < 6.5:
+            return False
+        # Leave 4-6 distinct missing log segments in upper courses
+        h = _hash(seed_base + 55, k, seg_idx * 7 + face_idx * 13)
+        return (h % 29) == 0
+
+    def _clamped_log(s, p0, p1, radius, color, sides=log_sides):
+        # Guarantee nothing ever exceeds H
+        q0 = (p0[0], min(H - radius * 0.95, p0[1]), p0[2])
+        q1 = (p1[0], min(H - radius * 0.95, p1[1]), p1[2])
+        _round_log(s, q0, q1, radius, color, sides)
 
     def timber(s):
         for k in range(n_start, n_end + 1):
             yc = k * pitch + rad + 0.04
-            if yc + rad > H - 0.32:
+            if yc + rad > H - 0.30:
                 continue
             col_a, col_b = _log_color_pair(yc, k)
-            lean_ne = max(0.0, (yc - (H - 6.0)) / 6.0) * 0.18
             if k % 2 == 0:
+                # Logs running along Z on the ±X faces
+                z_splits = ([-hz, -10.0, 10.0, hz] if (L > 40 and yc >= 6.0) else [-hz, hz])
                 for ix, xc in enumerate(x_ties):
-                    lean_z = -lean_ne if ix == len(x_ties) - 1 else 0.0
-                    _round_log(s, (xc, yc, -hz - overhang + lean_z), (xc, yc, hz + overhang), rad, tone(col_a, col_b, k + ix, 0.35), log_sides)
+                    for si in range(len(z_splits) - 1):
+                        za, zb = z_splits[si], z_splits[si + 1]
+                        zm = 0.5 * (za + zb)
+                        if yc + rad > top_y_at_z(zm) - 0.25:
+                            continue
+                        if _missing_seg(k, si, ix):
+                            continue
+                        e0 = overhang_for(yc, ix * 17 + k * 3 + 1) if si == 0 else -0.05
+                        e1 = overhang_for(yc, ix * 17 + k * 3 + 2) if si == len(z_splits) - 2 else -0.05
+                        # Trim ends cleanly where top steps down
+                        za_ext = za - e0
+                        zb_ext = zb + e1
+                        ya = yc + slump_drop(xc, za, yc)
+                        yb = yc + slump_drop(xc, zb, yc)
+                        _clamped_log(s, (xc, ya, za_ext), (xc, yb, zb_ext), rad, tone(col_a, col_b, k + ix + si, 0.36))
             else:
+                # Logs running along X on the ±Z ends and internal ties
                 for iz, zc in enumerate(z_ties):
+                    if yc + rad > top_y_at_z(zc) - 0.25:
+                        continue
                     is_end = iz in (0, len(z_ties) - 1)
-                    lean_x = lean_ne if iz == 0 else 0.0
-                    e0 = overhang if is_end else overhang * 0.85
-                    e1 = overhang + lean_x if is_end else overhang * 0.85
-                    _round_log(s, (-hx - e0, yc, zc), (hx + e1, yc, zc), rad, tone(col_a, LOG_END if is_end else col_b, k + iz, 0.35), log_sides)
-        # Flush weathered cap planks across the top (y = H)
-        n_planks = max(4, min(14, round(W / 1.6)))
-        for i in range(n_planks):
-            x0 = -hx + W * i / n_planks + 0.02
-            x1 = -hx + W * (i + 1) / n_planks - 0.02
-            block(s, x0, x1, H - 0.42, H, -hz, hz, tone(LOG_GREY_LT, LOG_GREY_MID, i, 0.4))
+                    if is_end and _missing_seg(k, iz, 3):
+                        continue
+                    e0 = overhang_for(yc, iz * 23 + k * 5 + 3) if is_end else 0.0
+                    e1 = overhang_for(yc, iz * 23 + k * 5 + 4) if is_end else 0.0
+                    if is_end:
+                        ya = yc + slump_drop(-hx, zc, yc)
+                        yb = yc + slump_drop(hx, zc, yc)
+                    else:
+                        ya, yb = yc, yc
+                    col = tone(col_a, LOG_END if is_end else col_b, k + iz, 0.36)
+                    _clamped_log(s, (-hx - e0, ya, zc), (hx + e1, yb, zc), rad, col)
+
+        # Stepped cap planks strictly on each surviving top terrace (never above H)
+        n_slices = 6 if L <= 30 else 10
+        for j in range(n_slices):
+            za = -hz + L * j / n_slices + 0.05
+            zb = -hz + L * (j + 1) / n_slices - 0.05
+            zm = 0.5 * (za + zb)
+            ty = min(H, top_y_at_z(zm))
+            ya = min(ty, ty + slump_drop(-hx * 0.4, za, ty) * 0.35)
+            yb = min(ty, ty + slump_drop(hx * 0.4, zb, ty) * 0.35)
+            n_pl = max(2, min(6, round(W / 3.0)))
+            for i in range(n_pl):
+                # Omit one plank occasionally for ruined look
+                if (_hash(seed_base + 11, j, i) % 13) == 0:
+                    continue
+                x0 = -hx + W * i / n_pl + 0.04
+                x1 = -hx + W * (i + 1) / n_pl - 0.04
+                xc = 0.5 * (x0 + x1)
+                sy0 = min(H, ty + slump_drop(xc, za, ty))
+                sy1 = min(H, ty + slump_drop(xc, zb, ty))
+                ra = [(x0, sy0 - 0.36, za), (x1, sy0 - 0.36, za), (x1, sy0, za), (x0, sy0, za)]
+                rb = [(x0, sy1 - 0.36, zb), (x1, sy1 - 0.36, zb), (x1, sy1, zb), (x0, sy1, zb)]
+                _hull(s, ra, rb, tone(LOG_GREY_LT, LOG_GREY_MID, i + j, 0.42))
+
+        # One prominent exterior tie beam on the +X face (y >= 9 m, tilted 4-5 deg, reads at 150 m)
+        # Embedded cleanly into the outer log faces (hx - 0.16) so there is zero air gap (L35 clean).
+        tb_y = H * (0.58 if is_b else 0.64)
+        tb_z0 = (-hz * 0.35 if is_b else -hz * 0.15) if L <= 30 else (-hz * 0.52 if is_b else -hz * 0.12)
+        tb_z1 = (-hz - 1.15 if is_b else hz + 1.25) if L <= 30 else (hz * 0.08 if is_b else hz * 0.56)
+        tb_dy = (-0.95 if is_b else 1.05)
+        tb_x = hx - 0.04
+        _box_rotated(s, (tb_x, tb_y, tb_z0), (tb_x, tb_y + tb_dy, tb_z1), 0.24, 0.28, LOG_END)
+
+        # 2 or 3 fallen logs lying clearly on top of the -X stone spill (drawn only, outer surface <= 2.90 m past -hx)
+        n_fallen = 2 if (is_b and L <= 30) else 3
+        z_anchor = (-hz * 0.34 if is_b else hz * 0.24)
+        fallen_specs = [
+            (-hx - 1.10, 0.30, z_anchor - 4.4, -hx - 1.98, 0.22, z_anchor + 3.2),
+            (-hx - 0.72, 0.62, z_anchor - 0.2, -hx - 2.38, 0.22, z_anchor + 6.0),
+            (-hx - 1.52, 0.28, z_anchor - 6.8, -hx - 2.52, 0.24, z_anchor + 0.2),
+        ]
+        for fi in range(n_fallen):
+            x0, y0, z0, x1, y1, z1 = fallen_specs[fi]
+            # Clamp Z strictly inside [-hz + 1.0, hz - 1.0] so corners stay clean
+            z0 = max(-hz + 1.0, min(hz - 1.0, z0))
+            z1 = max(-hz + 1.0, min(hz - 1.0, z1))
+            _round_log(s, (x0, y0, z0), (x1, y1, z1), 0.29, tone(LOG_GREY_LT, LOG_WET, fi + (2 if is_b else 0), 0.45), log_sides)
 
     def stone(s):
-        # Rough poured-stone core tucked BEHIND the inner log face (logs centered at hx-0.45, rad 0.28 -> inner face hx-0.73, outer hx-0.17)
-        inset = min(0.78, W * 0.24)
-        block(s, -hx + inset, hx - inset, -11.5, H - 0.45, -hz + inset, hz - inset, STONE_DK)
-        # Angular broken fill stones (0.5 - 1.2 m) sitting STRICTLY BEHIND the logs, only bulging into the 0.20 m gaps!
-        seed = 200 + int(L)
-        z_step = 3.4 if L <= 30 else 5.8
-        y_step = 2.6 if L <= 30 else 4.0
+        # Stepped deep-shadow stone core tucked BEHIND inner log face so wide 0.40 m gaps read crisp black at 150 m
+        # and the core NEVER sticks above the stepped top edge!
+        inset = min(0.88, W * 0.26)
+        n_core = 6 if L <= 30 else 10
+        for j in range(n_core):
+            za = -hz + inset + (L - 2.0 * inset) * j / n_core
+            zb = -hz + inset + (L - 2.0 * inset) * (j + 1) / n_core
+            zm = 0.5 * (za + zb)
+            ty = min(H - 0.45, top_y_at_z(zm) - 0.55)
+            ty = max(ty, 4.0)
+            block(s, -hx + inset, hx - inset, -11.5, ty, za, zb, CORE_SHADOW)
+
+        # Angular broken fill stones strictly BEHIND the logs (outer tip <= hx - 0.42), bulging into gaps
+        seed = seed_base + 200
+        z_step = 4.2 if L <= 30 else 7.5
+        y_step = 3.2 if L <= 30 else 4.6
         n_z = max(3, int((L - 2.4) / z_step))
-        n_x = max(2, int((W - 2.4) / 3.6))
-        y = -1.2
-        while y < H - 1.2:
+        n_x = max(2, int((W - 2.4) / 4.2))
+        y = 0.8
+        while y < H - 1.4:
             for sg in (-1.0, 1.0):
                 for zi in range(n_z):
                     zc = -hz + 1.4 + (L - 2.8) * zi / max(1, n_z - 1)
-                    sz = 0.56 + ((_hash(seed, zi, 3) % 100) / 100.0) * 0.44
-                    rx = min(0.46, sz * 0.48)
-                    # Outer tip reaches at most hx - 0.42 (safely inside outer log face hx - 0.17, bulging past inner face hx - 0.73!)
-                    xc = sg * (hx - 0.90 + (0.06 if (zi % 2 == 0) else 0.0))
+                    if y > top_y_at_z(zc) - 1.2:
+                        continue
+                    sz = 0.56 + ((_hash(seed, zi, 3) % 100) / 100.0) * 0.42
+                    rx = min(0.45, sz * 0.46)
+                    xc = sg * (hx - 0.92 + (0.06 if (zi % 2 == 0) else 0.0))
                     col = tone(STONE_LT, STONE_IRON if y < 4.5 else STONE_MID, seed, 0.5)
-                    _boulder(s, xc, y + ((_hash(seed, 5) % 100) / 200.0 - 0.25), zc, rx, sz * 0.52, sz * 0.95, seed, col)
+                    _boulder(s, xc, y + ((_hash(seed, 5) % 100) / 200.0 - 0.25), zc, rx, sz * 0.52, sz * 0.92, seed, col)
                     seed += 1
             if not is_thin:
                 for sg in (-1.0, 1.0):
                     for xi in range(n_x):
                         xc = -hx + 1.6 + (W - 3.2) * xi / max(1, n_x - 1)
-                        sz = 0.56 + ((_hash(seed, xi, 7) % 100) / 100.0) * 0.44
-                        rz = min(0.46, sz * 0.48)
-                        zc = sg * (hz - 0.90 + (0.06 if (xi % 2 == 0) else 0.0))
+                        if y > top_y_at_z(sg * hz) - 1.2:
+                            continue
+                        sz = 0.56 + ((_hash(seed, xi, 7) % 100) / 100.0) * 0.42
+                        rz = min(0.45, sz * 0.46)
+                        zc = sg * (hz - 0.92 + (0.06 if (xi % 2 == 0) else 0.0))
                         col = tone(STONE_LT, STONE_MID, seed, 0.5)
-                        _boulder(s, xc, y, zc, sz * 0.95, sz * 0.52, rz, seed, col)
+                        _boulder(s, xc, y, zc, sz * 0.92, sz * 0.52, rz, seed, col)
                         seed += 1
             y += y_step
 
-        # Loose broken stones (0.55-1.3 m) slumped tightly against the crib foot (physically touching log wall!)
-        n_drop_z = 7 if L <= 30 else 10
-        for sg in (-1.0, 1.0):
-            for i in range(n_drop_z):
-                zc = -hz + 1.5 + (L - 3.0) * i / max(1, n_drop_z - 1)
-                off = -0.22 + ((_hash(seed, i, 9) % 100) / 100.0) * 0.32
-                sz = 0.56 + ((_hash(seed, i, 13) % 100) / 100.0) * 0.58
-                _boulder(s, sg * (hx + off), -0.35 + sz * 0.25, zc, sz * 1.15, sz * 0.65, sz * 1.15, seed, tone(STONE_MID, STONE_LT, seed, 0.45))
-                seed += 1
-        # Sloped-side stone corner footings extending down to y=-11.5 m (no hanging corner!)
+        # Buried ground-level tie-pad connecting the -X tumbled boulders & fallen logs to the stone core (L35 clean)
+        # without drawing a flat concrete ramp above the ground; angular boulders + fallen logs form the visible pile.
+        z_center = (-hz * 0.34 if is_b else hz * 0.24)
+        z_half = 7.4 if L <= 30 else 13.5
+        mound_za = max(-hz + 1.0, z_center - z_half)
+        mound_zb = min(hz - 1.0, z_center + z_half)
+        block(s, -hx - 2.55, -hx + inset + 0.15, -0.38, 0.04, mound_za, mound_zb, STONE_DK)
+
+        n_spill = 14 if L <= 30 else 18
+        for i in range(n_spill):
+            u = (i / max(1, n_spill - 1)) - 0.5
+            zc = max(-hz + 1.4, min(hz - 1.4, z_center + u * (z_half - 0.6) * 2.0))
+            dist = 0.35 + ((_hash(seed, i, 9) % 100) / 100.0) * 1.85  # 0.35 .. 2.20 m past -hx
+            sz = 0.58 + ((_hash(seed, i, 13) % 100) / 100.0) * 0.50
+            rx = min(0.65, sz * 0.90)
+            xc = -hx - min(dist, 2.75 - rx)
+            yc = 0.06 + max(0.0, 1.0 - dist / 2.2) * 0.28
+            _boulder(s, xc, yc, zc, rx, sz * 0.72, sz * 1.12, seed, tone(STONE_MID, STONE_LT, seed, 0.45))
+            seed += 1
+
+        # Solid corner footings extending down to y = -11.5 m (no hanging corner!)
         for sx in (-1.0, 1.0):
             for sz_c in (-1.0, 1.0):
                 cx, cz = sx * (hx - 0.55), sz_c * (hz - 0.55)
-                block(s, cx - 1.1, cx + 1.1, -11.5, -skip_base + 0.5, cz - 1.1, cz + 1.1, STONE_DK)
+                block(s, cx - 1.05, cx + 1.05, -11.5, -skip_base + 0.5, cz - 1.05, cz + 1.05, STONE_DK)
 
     def d1_iron(s):
-        for k in range(2, n_end, 4):
+        # Corner iron straps along upper notched corners
+        for k in range(int(round(5.0 / pitch)), n_end, 5):
             y = k * pitch + rad
             for sx in (-1.0, 1.0):
                 for sz in (-1.0, 1.0):
+                    if y > top_y_at_z(sz * hz) - 0.8:
+                        continue
                     cx, cz = sx * (hx - 0.45), sz * (hz - 0.45)
-                    block(s, cx - 0.12, cx + 0.12, y - 0.1, y + 0.55, sz * (hz + 0.46) - 0.04, sz * (hz + 0.46) + 0.04, PAINT_GG_DK)
-                    block(s, sx * (hx + 0.46) - 0.04, sx * (hx + 0.46) + 0.04, y - 0.1, y + 0.55, cz - 0.12, cz + 0.12, RED_LEAD_DK)
+                    block(s, cx - 0.12, cx + 0.12, y - 0.1, y + 0.52, sz * (hz + 0.44) - 0.04, sz * (hz + 0.44) + 0.04, PAINT_GG_DK)
+                    block(s, sx * (hx + 0.44) - 0.04, sx * (hx + 0.44) + 0.04, y - 0.1, y + 0.52, cz - 0.12, cz + 0.12, RED_LEAD_DK)
+
+        # Iron clamp plates pinning the exterior tie beam
+        tb_y = H * (0.58 if is_b else 0.64)
+        tb_z0 = (-hz * 0.35 if is_b else -hz * 0.15) if L <= 30 else (-hz * 0.52 if is_b else -hz * 0.12)
+        tb_z1 = (-hz - 1.15 if is_b else hz + 1.25) if L <= 30 else (hz * 0.08 if is_b else hz * 0.56)
+        tb_dy = (-0.95 if is_b else 1.05)
+        for frac in (0.18, 0.52, 0.82):
+            tz = tb_z0 + (tb_z1 - tb_z0) * frac
+            ty = tb_y + tb_dy * frac
+            block(s, hx + 0.10, hx + 0.56, ty - 0.34, ty + 0.34, tz - 0.20, tz + 0.20, PAINT_GG_DK)
+
+        # One iron strap hanging LOOSE from an upper face log (kinked free tail, y >= 7.5 m)
+        sz_top = (-hz + 3.2 if is_b else hz - 3.6) if L <= 30 else (-hz + 8.5 if is_b else hz - 9.0)
+        sy_top = min(H - 2.6, top_y_at_z(sz_top) - 1.8)
+        sx_face = hx + 0.42
+        drop_m = 4.8 if is_b else 5.5
+        p0 = (sx_face, sy_top, sz_top)
+        p1 = (sx_face + 0.35, sy_top - drop_m * 0.52, sz_top + (0.65 if is_b else -0.80))
+        p2 = (sx_face + 0.72, sy_top - drop_m, sz_top + (1.35 if is_b else -1.55))
+        _box_rotated(s, p0, p1, 0.19, 0.06, RED_LEAD_DK)
+        _box_rotated(s, p1, p2, 0.18, 0.06, PAINT_GG_DK)
 
     def d2_timber(s):
-        # Cracked end-grain checks/splinters & leveling wedges tucked under low logs
-        for k in (1, 4, 8, 13):
+        # Cracked end-grain splinters tucked on upper courses
+        for k in (12, 18, 25, 34):
             y = k * pitch
+            if y < 6.0 or y > H - 2.0:
+                continue
             for sg in (-1.0, 1.0):
-                block(s, sg * (hx - 0.35) - 0.18, sg * (hx - 0.35) + 0.18, y - 0.08, y + 0.08, -hz * 0.3, -hz * 0.3 + 0.9, LOG_END)
+                block(s, sg * (hx - 0.35) - 0.16, sg * (hx - 0.35) + 0.16, y - 0.07, y + 0.07, -hz * 0.25, -hz * 0.25 + 0.8, LOG_END)
 
     def d2_stone(s):
-        seed = 900 + int(L)
-        for sg in (-1.0, 1.0):
-            for i in range(5):
-                zc = -hz + 2.0 + i * (L - 4.0) / 4.0
-                _boulder(s, sg * (hx + 0.95), 0.12, zc, 0.42, 0.28, 0.55, seed, tone(STONE_DK, STONE_LT, seed, 0.4))
-                seed += 1
+        # Fine gravel pebbles tucked into the -X foot spill ONLY
+        seed = seed_base + 900
+        z_center = (-hz * 0.34 if is_b else hz * 0.24)
+        for i in range(7):
+            zc = max(-hz + 1.4, min(hz - 1.4, z_center + (i - 3) * (1.8 if L <= 30 else 3.2)))
+            _boulder(s, -hx - 1.65 - (i % 3) * 0.35, 0.08, zc, 0.36, 0.22, 0.44, seed, tone(STONE_DK, STONE_LT, seed, 0.4))
+            seed += 1
 
-    return timber, stone, d1_iron, d2_timber, d2_stone
+    def far_timber(s):
+        # Coarse far silhouette preserving stepped top, slumped corner, jagged overhangs, tie beam, and fallen logs
+        step_pitch = pitch * 2.0
+        n_f = int(math.floor((H - 0.55) / step_pitch))
+        # Keep far mesh ends clear of the corner zone below y = 5 m as well
+        for k in range(-int(round(skip_base / step_pitch)), n_f + 1):
+            yc = k * step_pitch + rad * 1.4
+            if yc > H - 0.45:
+                continue
+            col_a, col_b = _log_color_pair(yc, k)
+            for ix, xc in enumerate(x_ties):
+                za, zb = -hz, hz
+                # Clip to stepped profile
+                z_lo, z_hi = za, zb
+                if top_y_at_z(za) < yc:
+                    z_lo = -hz * 0.15
+                if top_y_at_z(zb) < yc:
+                    z_hi = hz * 0.15
+                if z_hi - z_lo < 2.0:
+                    continue
+                e0 = overhang_for(yc - 0.10, ix * 17 + k * 6 + 1)
+                e1 = overhang_for(yc - 0.10, ix * 17 + k * 6 + 2)
+                ya = yc + slump_drop(xc, z_lo, yc)
+                yb = yc + slump_drop(xc, z_hi, yc)
+                _box_rotated(s, (xc, min(H - 0.35, ya), z_lo - e0), (xc, min(H - 0.35, yb), z_hi + e1), 0.52, 0.32, tone(col_a, col_b, k + ix, 0.35))
+        # Tie beam stays snug against outer core (hx - 0.04) and coarse far logs embed into far_stone (L35 clean)
+        tb_y = H * (0.58 if is_b else 0.64)
+        tb_z0 = (-hz * 0.35 if is_b else -hz * 0.15) if L <= 30 else (-hz * 0.52 if is_b else -hz * 0.12)
+        tb_z1 = (-hz - 1.15 if is_b else hz + 1.25) if L <= 30 else (hz * 0.08 if is_b else hz * 0.56)
+        _box_rotated(s, (hx - 0.04, tb_y, tb_z0), (hx - 0.04, tb_y + (-0.95 if is_b else 1.05), tb_z1), 0.30, 0.30, LOG_END)
+
+    def far_stone(s):
+        inset = min(0.88, W * 0.26)
+        n_core = 5 if L <= 30 else 8
+        for j in range(n_core):
+            za = -hz + inset + (L - 2.0 * inset) * j / n_core
+            zb = -hz + inset + (L - 2.0 * inset) * (j + 1) / n_core
+            ty = max(4.0, min(H - 0.45, top_y_at_z(0.5 * (za + zb)) - 0.55))
+            block(s, -hx + inset, hx - inset, -skip_base, ty, za, zb, CORE_SHADOW)
+        # Foot spill wedge on -X side only, overlapping the core cleanly (L35 clean)
+        z_center = (-hz * 0.34 if is_b else hz * 0.24)
+        z_half = 5.5 if L <= 30 else 11.0
+        za, zb = max(-hz + 1.0, z_center - z_half), min(hz - 1.0, z_center + z_half)
+        _hull(s,
+              [(-hx - 2.6, -0.3, za), (-hx + inset + 0.15, -0.3, za), (-hx + inset + 0.15, 1.35, za), (-hx, 1.25, za)],
+              [(-hx - 2.6, -0.3, zb), (-hx + inset + 0.15, -0.3, zb), (-hx + inset + 0.15, 1.35, zb), (-hx, 1.25, zb)],
+              STONE_MID)
+
+    return timber, stone, d1_iron, d2_timber, d2_stone, far_timber, far_stone
 
 
-_P_TIMBER, _P_STONE, _P_D1, _P_D2T, _P_D2S = _make_crib_builders(24.0, 28.0, 20.0, skip_base=10.5)
-_W_TIMBER, _W_STONE, _W_D1, _W_D2T, _W_D2S = _make_crib_builders(60.0, 24.0, 6.0, skip_base=7.5)
+_P_TIMBER, _P_STONE, _P_D1, _P_D2T, _P_D2S, _P_FT, _P_FS = _make_crib_builders(24.0, 28.0, 20.0, skip_base=10.5, variant="a")
+_PB_TIMBER, _PB_STONE, _PB_D1, _PB_D2T, _PB_D2S, _PB_FT, _PB_FS = _make_crib_builders(24.0, 28.0, 20.0, skip_base=10.5, variant="b")
+_W_TIMBER, _W_STONE, _W_D1, _W_D2T, _W_D2S, _W_FT, _W_FS = _make_crib_builders(60.0, 24.0, 6.0, skip_base=7.5, variant="a")
+_WB_TIMBER, _WB_STONE, _WB_D1, _WB_D2T, _WB_D2S, _WB_FT, _WB_FS = _make_crib_builders(60.0, 24.0, 6.0, skip_base=7.5, variant="b")
 
 
 # ==============================================================================
@@ -667,11 +924,25 @@ GIANT_SPECS = {
         "base": [("crib_pier_24x28x20_timber", "timber_beam", _P_TIMBER), ("crib_pier_24x28x20_stone", "dam_concrete", _P_STONE)],
         "d1": [("crib_pier_24x28x20_detail1_iron", "sluice_iron", _P_D1)],
         "d2": [("crib_pier_24x28x20_detail2_timber", "timber_beam", _P_D2T), ("crib_pier_24x28x20_detail2_stone", "dam_concrete", _P_D2S)],
+        "far": [("crib_pier_24x28x20_far_timber", "timber_beam", _P_FT), ("crib_pier_24x28x20_far_stone", "dam_concrete", _P_FS)],
+    },
+    "crib_pier_24x28x20_b": {
+        "base": [("crib_pier_24x28x20_b_timber", "timber_beam", _PB_TIMBER), ("crib_pier_24x28x20_b_stone", "dam_concrete", _PB_STONE)],
+        "d1": [("crib_pier_24x28x20_b_detail1_iron", "sluice_iron", _PB_D1)],
+        "d2": [("crib_pier_24x28x20_b_detail2_timber", "timber_beam", _PB_D2T), ("crib_pier_24x28x20_b_detail2_stone", "dam_concrete", _PB_D2S)],
+        "far": [("crib_pier_24x28x20_b_far_timber", "timber_beam", _PB_FT), ("crib_pier_24x28x20_b_far_stone", "dam_concrete", _PB_FS)],
     },
     "crib_wall_60x24x6": {
         "base": [("crib_wall_60x24x6_timber", "timber_beam", _W_TIMBER), ("crib_wall_60x24x6_stone", "dam_concrete", _W_STONE)],
         "d1": [("crib_wall_60x24x6_detail1_iron", "sluice_iron", _W_D1)],
         "d2": [("crib_wall_60x24x6_detail2_timber", "timber_beam", _W_D2T), ("crib_wall_60x24x6_detail2_stone", "dam_concrete", _W_D2S)],
+        "far": [("crib_wall_60x24x6_far_timber", "timber_beam", _W_FT), ("crib_wall_60x24x6_far_stone", "dam_concrete", _W_FS)],
+    },
+    "crib_wall_60x24x6_b": {
+        "base": [("crib_wall_60x24x6_b_timber", "timber_beam", _WB_TIMBER), ("crib_wall_60x24x6_b_stone", "dam_concrete", _WB_STONE)],
+        "d1": [("crib_wall_60x24x6_b_detail1_iron", "sluice_iron", _WB_D1)],
+        "d2": [("crib_wall_60x24x6_b_detail2_timber", "timber_beam", _WB_D2T), ("crib_wall_60x24x6_b_detail2_stone", "dam_concrete", _WB_D2S)],
+        "far": [("crib_wall_60x24x6_b_far_timber", "timber_beam", _WB_FT), ("crib_wall_60x24x6_b_far_stone", "dam_concrete", _WB_FS)],
     },
     "flume_pour_spout": {
         "base": [("flume_pour_spout_iron", "sluice_iron", spout_iron), ("flume_pour_spout_timber", "timber_beam", spout_timber)],
