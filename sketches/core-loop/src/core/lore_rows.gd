@@ -1043,7 +1043,7 @@ const WORLD_CALLS := [
 	{"id": "call.draft.cloudburst", "on": "event_started", "arg": [0, "cloudburst"], "world": 3, "speaker": "crown_watch",
 		"text": ["Rain on every cable. The Foreman's counting drops now.", "Storm broke. The Foreman just ordered the rain to stop."]},
 	{"id": "call.draft.gauntlet", "on": "event_started", "arg": [0, "gauntlet_dropship"], "world": 3, "speaker": "crown_watch",
-		"text": ["Five to. Dropship. Nobody wiped their feet.", "Quarter past. Company. Not enough cups."]},
+		"text": ["Dropship. Five to, and nobody wiped their feet.", "Dropship. Quarter past, and not enough cups."]},
 	{"id": "call.spillway.ambush", "on": "activity_done", "arg": [0, "ambush_altar"], "world": 1, "speaker": "flume_crew",
 		"text": ["Ambush over. Their boots are coming down the flume.", "We heard the trap spring. Then we heard you."]},
 	{"id": "call.spillway.plunge_pool", "on": "event_started", "arg": [0, "plunge_pool_flood"], "world": 1, "speaker": "pump_crew",
