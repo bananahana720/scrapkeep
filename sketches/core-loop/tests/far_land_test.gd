@@ -10,6 +10,12 @@ const MOST_TRIANGLES := 150000
 # All slices in every direction, and the most one 75 degree view may draw.
 const MOST_SLICES := 30
 const MOST_DRAWS := 16
+# A park in the clouds: some hundred pillars, each one draw, and what a view of them may cost in triangles.
+const MOST_HIGH_TRIANGLES := 200000
+const MOST_PILLARS := 140
+const MOST_HIGH_DRAWS := 64
+# The lowest the calm cloud lies under a park (far_cloud.gdshaderinc).
+const CALM_FLOOR := -55.0
 const LAYERS := {"shape": 4, "clear": 1}
 
 var t := T.new("far_land_test")
@@ -68,7 +74,7 @@ func _park(park: String) -> void:
 	var row: Dictionary = FarLand.ROWS[park]
 	var wanted := ["Sky"]
 	if row.has("land"):
-		wanted.append_array(["Collar", "Near", "Wide"])
+		wanted.append_array(["Pillar", "Wide"] if row.has("sea") else ["Collar", "Near", "Wide"])
 	if row.has("lake"):
 		wanted.append("Lake")
 	if row.has("sea"):
@@ -95,16 +101,64 @@ func _park(park: String) -> void:
 	for view: MeshInstance3D in views:
 		if view.material_override is ShaderMaterial and not is_equal_approx(view.material_override.get_shader_parameter("park_fog"), 0.003):
 			clear.append(view.name)
-		if row.has("sea") and String(view.name) in ["CloudSea", "Collar", "Near", "Wide"]:
+		if row.has("sea") and String(view.name) in ["CloudSea", "Pillar", "Wide"]:
 			t.check("%s %s knows the shape of the cloud sea" % [park, view.name], view.material_override.get_shader_parameter("sea_shape") is Texture2DArray)
 	t.check(park + " a dust storm in the park reaches all the land and sky beyond it", clear.is_empty(), ", ".join(clear))
-	t.check("%s far land stays in its budget" % park, triangles <= MOST_TRIANGLES and views.size() <= MOST_SLICES,
+	if row.has("sea"):
+		_pillars(park, land, views)
+	else:
+		t.check("%s far land stays in its budget" % park, triangles <= MOST_TRIANGLES and views.size() <= MOST_SLICES,
 		"%d triangles, %d pieces" % [triangles, views.size()])
 	if row.has("land"):
 		_looking_round(park, land, views)
 	t.eq(park + " far land throws no shadow into the park", shadows, 0)
 	t.check(park + " far land has nothing to bump into", land.find_children("*", "CollisionObject3D", true, false).is_empty())
 	stage.free()
+
+
+# Stone stands: every foot is under the cloud, no two of a kind stand side by side, and any view keeps its budget.
+func _pillars(park: String, land: Node3D, views: Array) -> void:
+	var pillars := views.filter(func(view: MeshInstance3D) -> bool:
+		return view.material_override is ShaderMaterial and view.material_override.get_shader_parameter("solid") is Texture3D)
+	t.check(park + " has a forest of pillars, each one draw", pillars.size() >= 60 and pillars.size() <= MOST_PILLARS, str(pillars.size()))
+	var hanging := PackedStringArray()
+	var twins := PackedStringArray()
+	for view: MeshInstance3D in pillars:
+		if (view.global_transform * view.mesh.get_aabb()).position.y > CALM_FLOOR:
+			hanging.append(str(view.position))
+		var beside := INF
+		var other: MeshInstance3D
+		for each: MeshInstance3D in pillars:
+			var far := view.position.distance_to(each.position)
+			if each != view and far < beside:
+				beside = far
+				other = each
+		if other.material_override == view.material_override and beside < 200.0:
+			twins.append(str(view.position))
+	t.check(park + " hangs no stone in the air", hanging.is_empty(), ", ".join(hanging))
+	t.check(park + " never shows the same pillar twice side by side", twins.is_empty(), ", ".join(twins))
+	var count := {}
+	for view: MeshInstance3D in views:
+		count[view.mesh] = 0
+	var camera := Camera3D.new()
+	camera.fov = 75.0
+	root.add_child(camera)
+	var worst := 0
+	for place: Vector3 in [Vector3(0, 60, -640), Vector3(0, 100, 0), Vector3(400, 80, 0), Vector3(-400, 80, 200), Vector3(0, 100, 640)]:
+		land.show_levels(place)
+		camera.position = place
+		for heading in range(0, 360, 30):
+			camera.rotation = Vector3(0, deg_to_rad(heading), 0)
+			land.show_slices(camera.get_frustum().slice(2))
+			var drawn := 0
+			for view: MeshInstance3D in views:
+				if view.visible:
+					if count.get(view.mesh, 0) == 0:
+						count[view.mesh] = view.mesh.get_faces().size() / 3
+					drawn += count[view.mesh]
+			worst = maxi(worst, drawn)
+	camera.free()
+	t.check(park + " keeps its distance in budget whichever way one looks", worst > 0 and worst <= MOST_HIGH_TRIANGLES, "%d triangles" % worst)
 
 
 # Only slices in view are drawn, and a slice in view is never dropped: every corner of its ground is tried.
@@ -115,6 +169,7 @@ func _looking_round(park: String, land: Node3D, views: Array) -> void:
 	root.add_child(camera)
 	camera.position = Vector3(120, 60, -90)
 	var most := 0
+	var high: bool = FarLand.ROWS[park].has("sea")
 	var missing := PackedStringArray()
 	for heading in range(0, 360, 30):
 		camera.rotation = Vector3(-0.03, deg_to_rad(heading), 0)
@@ -132,5 +187,5 @@ func _looking_round(park: String, land: Node3D, views: Array) -> void:
 					break
 		most = maxi(most, drawn)
 	camera.free()
-	t.check("%s draws only the slices in view" % park, most <= MOST_DRAWS, "%d draws of %d" % [most, views.size()])
+	t.check("%s draws only the slices in view" % park, most <= (MOST_HIGH_DRAWS if high else MOST_DRAWS), "%d draws of %d" % [most, views.size()])
 	t.check("%s never drops ground the player can see" % park, missing.is_empty(), ", ".join(missing))

@@ -11,7 +11,8 @@ const NAME := "FarLand"
 const DIR := "res://assets/far/"
 # The scans and where in their width the sun stands (tools/far_sky.py prints it).
 const SKIES := {"dawn": 0.6068, "morning": 0.5972, "noon": 0.5951, "afternoon": 0.6003, "golden": 0.6383, "dusk": 0.6012}
-# land: the world's shared rings, turned by quarter turns and set at a height to suit the park.
+# land: the world's shared rings, turned by quarter turns and set at a height to suit the park. A park in the clouds has
+# no collar: its rock ends in the cloud, then pillars stand in it out to the ring's tables. air: how thick its haze is.
 # Without land a park is closed all round, and only its openings show sky.
 # beds: the rock is the country of src/core/rock_beds.gd. lake: height of the drowned valley's water on that land. sea: height of the cloud sea.
 const ROWS := {
@@ -19,12 +20,14 @@ const ROWS := {
 	"park_flume": {"land": "plateau", "sky": "morning", "turn": 1, "y": -92.0, "beds": true, "lake": 124.0},
 	"park_pit": {"land": "mine", "sky": "noon", "mined": true},
 	"park_sinkhole": {"sky": "afternoon"},
-	"park_islands": {"land": "high", "sky": "golden", "sea": -330.0},
-	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -300.0},
+	"park_islands": {"land": "high", "sky": "golden", "sea": -32.0, "y": 290.0, "air": 0.00022},
+	"park_crown": {"land": "high", "sky": "dusk", "turn": 1, "sea": -32.0, "y": 290.0, "air": 0.00022},
 }
 # Each ring's half width, its first layer of shape (slopes, open sky, shore), its sun layer in the park's own file
 # and its marks: washes and tracks, or in mining country spoil at 0 and lava at 1.
 const LEVELS := {"Collar": [1400.0, 2, 6, 7], "Near": [3072.0, 0, 1, 4], "Wide": [12288.0, 0, 0, 4]}
+# Up to how many metres a pillar of size 1 shows each of its meshes. The last goes on to the horizon.
+const PILLAR_LEVELS := [620.0, 1300.0, INF]
 
 var _bundle := ""
 var _files := {}
@@ -36,6 +39,8 @@ var _paints: Array[ShaderMaterial] = []
 var _slices: Array[MeshInstance3D] = []
 var _environment: Environment
 var _seen := []
+# Each pillar: its view, how large it stands, its three meshes and the one it shows.
+var _pillars := []
 
 
 static func stand(stage_root: Node3D, map: String, environment: Environment) -> void:
@@ -83,6 +88,8 @@ func _take() -> void:
 # Pictures become grey tiles on the card, one byte a pixel. The horizon's four quarters become one.
 static func _unpack(files: Dictionary, into: Dictionary) -> void:
 	for key: String in files:
+		if key == "pillar_solids":
+			into[key] = files[key].map(_solid)
 		if not key.ends_with("_maps"):
 			continue
 		if key == "sky_maps":
@@ -100,6 +107,20 @@ static func _unpack(files: Dictionary, into: Dictionary) -> void:
 		var stack := Texture2DArray.new()
 		stack.create_from_images(tiles)
 		into[key] = stack
+
+
+# A picture of 16 by 16 layers of height becomes a block of distances to the stone.
+static func _solid(picture: Image) -> ImageTexture3D:
+	const ACROSS := 16
+	var side := picture.get_width() / ACROSS
+	var layers: Array[Image] = []
+	for i in ACROSS * ACROSS:
+		var layer := picture.get_region(Rect2i(i % ACROSS * side, i / ACROSS * side, side, side))
+		layer.convert(Image.FORMAT_L8)
+		layers.append(layer)
+	var block := ImageTexture3D.new()
+	block.create(Image.FORMAT_L8, side, side, layers.size(), false, layers)
+	return block
 
 
 static func _round(quarters: Array) -> ImageTexture:
@@ -141,11 +162,19 @@ func finish() -> void:
 		water.set_shader_parameter("shape_near", _maps.near_maps)
 		water.set_shader_parameter("shape_wide", _maps.wide_maps)
 	if _row.has("sea"):
-		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i(87, 87), Vector3.ZERO)
+		_stand_pillars()
+		var cloud := _sheet("CloudSea", _files.cloud_shader, Vector2(25000, 25000), Vector2i.ZERO, Vector3.ZERO)
+		get_node("CloudSea").mesh = _sea_mesh()
 		cloud.render_priority = Material.RENDER_PRIORITY_MIN + 1
 		for paint in _paints:
 			paint.set_shader_parameter("sea_level", _row.sea)
 			paint.set_shader_parameter("sea_shape", _maps.sea_maps)
+			# High air is clean of dust. Its haze is pale and lies thickest just over the cloud.
+			paint.set_shader_parameter("air_density", _row.air)
+			paint.set_shader_parameter("air_colours", Vector3(0.86, 1.0, 1.22))
+			paint.set_shader_parameter("air_floor", _row.sea)
+			paint.set_shader_parameter("air_dust", _row.air)
+			paint.set_shader_parameter("air_dust_top", 60.0)
 	_dome()
 	_files = {}
 	_maps = {}
@@ -168,6 +197,9 @@ func _ring(ring: String) -> void:
 	paint.set_shader_parameter("clear_layer", level[2])
 	paint.set_shader_parameter("mark_layer", level[3])
 	paint.set_shader_parameter("mined", 1.0 if _row.get("mined", false) else 0.0)
+	paint.set_shader_parameter("granite", 1.0 if _row.has("sea") else 0.0)
+	if _row.has("sea"):
+		paint.set_shader_parameter("bounce_colour", Color(0.62, 0.60, 0.55))
 	if _row.get("beds", false):
 		paint.set_shader_parameter("country_beds", bed_strip())
 		paint.set_shader_parameter("country_dip", Vector3(RockBeds.DIP.x, RockBeds.DIP.y, RockBeds.PERIOD))
@@ -184,10 +216,83 @@ func _ring(ring: String) -> void:
 		add_child(model)
 
 
+# Small cells near the park, wider ones farther out: 24 m to 420 m, as sea_cell in far_cloud.gdshaderinc has it.
+static func _sea_mesh() -> ArrayMesh:
+	var line := PackedFloat32Array([0.0])
+	while line[-1] < 12500.0:
+		line.append(line[-1] + clampf(0.16 * (line[-1] - 900.0), 24.0, 420.0))
+	var half := line.duplicate()
+	half.reverse()
+	line = PackedFloat32Array(Array(half.slice(0, -1)).map(func(v: float) -> float: return -v)) + line
+	var n := line.size()
+	var points := PackedVector3Array()
+	var index := PackedInt32Array()
+	for j in n:
+		for i in n:
+			points.append(Vector3(line[i], 0.0, line[j]))
+			if i > 0 and j > 0:
+				var here := j * n + i
+				index.append_array([here - n - 1, here - n, here, here - n - 1, here, here - 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = index
+	var sheet := ArrayMesh.new()
+	sheet.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return sheet
+
+
+# Rows of kind, x, foot, z, yaw, size and how much taller than wide (tools/far_stand.py).
+func _stand_pillars() -> void:
+	const NUMBERS := 7
+	var levels := []
+	for scene: PackedScene in _files.pillars:
+		var model := scene.instantiate()
+		levels.append((model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh)
+		model.free()
+	var paints := []
+	for block: Texture3D in _maps.pillar_solids:
+		var paint := ShaderMaterial.new()
+		paint.shader = _files.pillar_shader
+		paint.set_shader_parameter("solid", block)
+		paints.append(paint)
+		_paints.append(paint)
+	var stand: PackedFloat32Array = _files.stand
+	for at in range(0, stand.size(), NUMBERS):
+		var kind := int(stand[at])
+		var size := stand[at + 5]
+		var view := MeshInstance3D.new()
+		view.name = "Pillar"
+		view.mesh = levels[kind * PILLAR_LEVELS.size() + 2]
+		view.material_override = paints[kind]
+		view.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(stand[at + 4])) * Basis.from_scale(Vector3(size, size * stand[at + 6], size)),
+			Vector3(stand[at + 1], stand[at + 2], stand[at + 3]))
+		_always_drawn(view)
+		_slices.append(view)
+		_pillars.append([view, size, levels.slice(kind * 3, kind * 3 + 3), 2])
+		add_child(view)
+
+
+# The nearer a pillar the finer its mesh. It turns coarse a little farther out than it turned fine.
+func show_levels(eye: Vector3) -> void:
+	for pillar: Array in _pillars:
+		var view: MeshInstance3D = pillar[0]
+		var far: float = Vector2(view.position.x - eye.x, view.position.z - eye.z).length() / pillar[1]
+		var level: int = pillar[3]
+		while level > 0 and far < PILLAR_LEVELS[level - 1]:
+			level -= 1
+		while level < PILLAR_LEVELS.size() - 1 and far > PILLAR_LEVELS[level] * 1.12:
+			level += 1
+		if level != pillar[3]:
+			pillar[3] = level
+			view.mesh = pillar[2][level]
+
+
 # The engine would drop slices behind its short clip plane, so the sides of the view decide here.
 func _show_slices() -> void:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera != null:
+		show_levels(camera.global_position)
 		show_slices(camera.get_frustum().slice(2))
 
 

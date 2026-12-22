@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=42 format=3]
+[gd_resource type="Resource" load_steps=57 format=3]
 
 [ext_resource type="Shader" path="res://assets/shaders/far_land.gdshader" id="1"]
 [ext_resource type="Shader" path="res://assets/shaders/far_sky.gdshader" id="2"]
@@ -15,32 +15,47 @@
 [ext_resource type="Image" path="res://assets/far/high/wide_2.webp" id="13"]
 [ext_resource type="Image" path="res://assets/far/high/wide_3.webp" id="14"]
 [ext_resource type="Image" path="res://assets/far/high/wide_4.webp" id="15"]
-[ext_resource type="PackedScene" path="res://assets/far/high/near_0.glb" id="16"]
-[ext_resource type="PackedScene" path="res://assets/far/high/near_1.glb" id="17"]
-[ext_resource type="PackedScene" path="res://assets/far/high/near_2.glb" id="18"]
-[ext_resource type="PackedScene" path="res://assets/far/high/near_3.glb" id="19"]
-[ext_resource type="PackedScene" path="res://assets/far/high/near_4.glb" id="20"]
-[ext_resource type="PackedScene" path="res://assets/far/high/near_5.glb" id="21"]
-[ext_resource type="PackedScene" path="res://assets/far/high/near_6.glb" id="22"]
-[ext_resource type="PackedScene" path="res://assets/far/high/near_7.glb" id="23"]
-[ext_resource type="Image" path="res://assets/far/high/near_0.webp" id="24"]
-[ext_resource type="Image" path="res://assets/far/high/near_1.webp" id="25"]
-[ext_resource type="Image" path="res://assets/far/high/near_2.webp" id="26"]
-[ext_resource type="Image" path="res://assets/far/high/near_3.webp" id="27"]
-[ext_resource type="Image" path="res://assets/far/high/near_4.webp" id="28"]
-[ext_resource type="PackedScene" path="res://assets/far/park_crown/collar_0.glb" id="29"]
-[ext_resource type="PackedScene" path="res://assets/far/park_crown/collar_1.glb" id="30"]
-[ext_resource type="PackedScene" path="res://assets/far/park_crown/collar_2.glb" id="31"]
-[ext_resource type="PackedScene" path="res://assets/far/park_crown/collar_3.glb" id="32"]
-[ext_resource type="PackedScene" path="res://assets/far/park_crown/collar_4.glb" id="33"]
-[ext_resource type="Image" path="res://assets/far/park_crown/own_0.webp" id="34"]
-[ext_resource type="Image" path="res://assets/far/park_crown/own_1.webp" id="35"]
-[ext_resource type="Image" path="res://assets/far/sea.webp" id="36"]
-[ext_resource type="Image" path="res://assets/far/sky/dusk_fine_0.webp" id="37"]
-[ext_resource type="Image" path="res://assets/far/sky/dusk_fine_1.webp" id="38"]
-[ext_resource type="Image" path="res://assets/far/sky/dusk_fine_2.webp" id="39"]
-[ext_resource type="Image" path="res://assets/far/sky/dusk_fine_3.webp" id="40"]
-[ext_resource type="Texture2D" path="res://assets/far/sky/dusk_light.hdr" id="41"]
+[ext_resource type="Image" path="res://assets/far/park_crown/own_0.webp" id="16"]
+[ext_resource type="Image" path="res://assets/far/park_crown/own_1.webp" id="17"]
+[ext_resource type="Image" path="res://assets/far/sea.webp" id="18"]
+[ext_resource type="Shader" path="res://assets/shaders/far_pillar.gdshader" id="19"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/tower_0.glb" id="20"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/tower_1.glb" id="21"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/tower_2.glb" id="22"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/blade_0.glb" id="23"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/blade_1.glb" id="24"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/blade_2.glb" id="25"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/table_0.glb" id="26"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/table_1.glb" id="27"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/table_2.glb" id="28"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/needle_0.glb" id="29"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/needle_1.glb" id="30"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/needle_2.glb" id="31"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/twins_0.glb" id="32"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/twins_1.glb" id="33"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/twins_2.glb" id="34"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/steps_0.glb" id="35"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/steps_1.glb" id="36"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/steps_2.glb" id="37"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/stub_0.glb" id="38"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/stub_1.glb" id="39"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/stub_2.glb" id="40"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/wall_0.glb" id="41"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/wall_1.glb" id="42"]
+[ext_resource type="PackedScene" path="res://assets/far/pillars/wall_2.glb" id="43"]
+[ext_resource type="Image" path="res://assets/far/pillars/tower.webp" id="44"]
+[ext_resource type="Image" path="res://assets/far/pillars/blade.webp" id="45"]
+[ext_resource type="Image" path="res://assets/far/pillars/table.webp" id="46"]
+[ext_resource type="Image" path="res://assets/far/pillars/needle.webp" id="47"]
+[ext_resource type="Image" path="res://assets/far/pillars/twins.webp" id="48"]
+[ext_resource type="Image" path="res://assets/far/pillars/steps.webp" id="49"]
+[ext_resource type="Image" path="res://assets/far/pillars/stub.webp" id="50"]
+[ext_resource type="Image" path="res://assets/far/pillars/wall.webp" id="51"]
+[ext_resource type="Image" path="res://assets/far/sky/dusk_fine_0.webp" id="52"]
+[ext_resource type="Image" path="res://assets/far/sky/dusk_fine_1.webp" id="53"]
+[ext_resource type="Image" path="res://assets/far/sky/dusk_fine_2.webp" id="54"]
+[ext_resource type="Image" path="res://assets/far/sky/dusk_fine_3.webp" id="55"]
+[ext_resource type="Texture2D" path="res://assets/far/sky/dusk_light.hdr" id="56"]
 
 [resource]
 metadata/files = {
@@ -49,11 +64,12 @@ metadata/files = {
 "cloud_shader": ExtResource("3"),
 "wide": [ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10")],
 "wide_maps": [ExtResource("11"), ExtResource("12"), ExtResource("13"), ExtResource("14"), ExtResource("15")],
-"near": [ExtResource("16"), ExtResource("17"), ExtResource("18"), ExtResource("19"), ExtResource("20"), ExtResource("21"), ExtResource("22"), ExtResource("23")],
-"near_maps": [ExtResource("24"), ExtResource("25"), ExtResource("26"), ExtResource("27"), ExtResource("28")],
-"collar": [ExtResource("29"), ExtResource("30"), ExtResource("31"), ExtResource("32"), ExtResource("33")],
-"own_maps": [ExtResource("34"), ExtResource("35")],
-"sea_maps": [ExtResource("36")],
-"sky_maps": [ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40")],
-"light": ExtResource("41"),
+"own_maps": [ExtResource("16"), ExtResource("17")],
+"sea_maps": [ExtResource("18")],
+"pillar_shader": ExtResource("19"),
+"pillars": [ExtResource("20"), ExtResource("21"), ExtResource("22"), ExtResource("23"), ExtResource("24"), ExtResource("25"), ExtResource("26"), ExtResource("27"), ExtResource("28"), ExtResource("29"), ExtResource("30"), ExtResource("31"), ExtResource("32"), ExtResource("33"), ExtResource("34"), ExtResource("35"), ExtResource("36"), ExtResource("37"), ExtResource("38"), ExtResource("39"), ExtResource("40"), ExtResource("41"), ExtResource("42"), ExtResource("43")],
+"pillar_solids": [ExtResource("44"), ExtResource("45"), ExtResource("46"), ExtResource("47"), ExtResource("48"), ExtResource("49"), ExtResource("50"), ExtResource("51")],
+"stand": PackedFloat32Array(3, -346.746, -44.9145, 512.298, 180.762, 0.778679, 1.07003, 6, -290.686, -41.1425, 606.958, 89.6315, 0.495053, 0.892628, 6, -509.25, -44.0364, 266.67, 249.319, 0.685684, 1.1287, 3, -555.305, -45.7236, 221.392, 302.084, 0.586303, 1.04341, 7, -434.14, -34.3863, 293.399, 106.41, 0.429121, 0.988856, 2, -579.087, -34.1067, -164.609, 202.563, 0.943398, 1.08887, 2, -472.35, -47.2733, -565.714, 67.0935, 0.716263, 0.98307, 0, -517.093, -46.0933, -473.622, 216.285, 0.516532, 1.13483, 6, -452.42, -36.4215, -470.802, 209.652, 0.578635, 1.06711, 1, 612.649, -38.1797, -649.387, 280.623, 0.905809, 0.887031, 6, 642.08, -42.7807, -719.29, 157.654, 0.601048, 0.969077, 1, 751.958, -42.6421, 8.76455, 92.53, 0.903781, 0.94934, 0, 693.191, -41.4084, -59.5264, 0.197974, 0.561092, 0.987015, 0, 437.546, -51.0651, 419.868, 110.473, 0.862003, 0.992849, 3, 354.315, -37.4311, 734.462, 296.336, 0.726953, 0.890918, 7, 354.951, -40.6331, 629.619, 132.146, 0.465655, 0.903509, 5, 422.062, -42.7737, 707.754, 325.998, 0.688547, 1.11061, 6, -1353.46, -47.166, -529.586, 118.689, 0.921155, 0.972201, 3, -1274.76, -51.4605, -559.949, 267.247, 0.7973, 0.901478, 0, -353.536, -36.7822, -1340.2, 291.212, 0.918015, 0.892731, 6, -331.32, -37.2907, -1231.89, 47.4778, 0.797674, 1.10728, 2, 475.45, -36.7837, -1050.18, 43.4883, 0.871756, 1.12449, 0, 580.746, -36.1107, -1049.04, 196.587, 0.623538, 0.88328, 2, 1070.26, -44.0146, -356.732, 232.648, 0.918728, 1.01332, 7, 966.735, -50.4048, -274.208, 14.7159, 0.828219, 1.08822, 6, 1182.49, -41.297, -411.448, 76.8393, 0.831014, 0.998041, 6, 1273, -53.3571, 358.469, 14.1038, 1.14885, 1.01635, 7, 1330.44, -48.8201, 462.013, 239.786, 0.952681, 0.940953, 5, 1140.98, -55.9124, 371.41, 208.585, 0.847384, 1.0911, 5, 709.739, -34.265, 1053.02, 134.385, 0.943466, 1.02632, 3, 681.127, -36.541, 979.999, 94.5929, 0.724845, 0.98575, 5, 114.771, -49.32, 1078.2, 31.8125, 1.13065, 0.984316, 6, 163.39, -41.6354, 979.036, 83.0766, 1.02276, 1.05911, 7, 207.329, -40.3612, 1111.52, 258.409, 0.828545, 1.06357, 3, -19.9991, -46.0645, 1116.27, 328.619, 0.890097, 1.02694, 4, -878.069, -50.6465, 672.781, 251.81, 1.11554, 0.928185, 6, -850.81, -46.1971, 768.707, 45.345, 1.00378, 0.921103, 7, -972.013, -58.6921, 638.212, 12.594, 0.96049, 0.917787, 0, -766.323, -38.4393, 665.371, 291.905, 0.846568, 1.04623, 3, -1340.41, -55.6381, 330.559, 152.345, 1.08722, 1.01653, 6, -1259.83, -42.3203, 393.314, 66.1143, 0.724709, 0.960879, 5, -1272.48, -50.9826, 197.305, 81.5536, 0.951584, 0.925668, 7, 1868.21, -39.1931, -1406.67, 241.703, 1.39454, 0.949313, 6, 1912.39, -58.9057, -1532.84, 46.9221, 0.962355, 1.00439, 6, 2050.82, -36.6485, 1187.57, 42.658, 1.25494, 1.02565, 7, 1969.77, -50.1167, 1333.28, 88.3601, 0.949978, 1.09122, 5, 1912.1, -46.1357, 1110.94, 2.9797, 1.02814, 1.02341, 0, 2200.7, -42.5178, 1182.28, 240.535, 1.1277, 1.0152, 4, 969.122, -42.9288, 1825.94, 294.278, 1.38648, 1.09938, 6, 1008.45, -37.6653, 1929.55, 347.216, 0.959096, 1.0393, 7, 1132.42, -42.3134, 1944.27, 271.532, 1.08267, 0.940813, 5, 1137.13, -61.4109, 1760.46, 199.099, 1.24537, 1.09974, 2, -265.192, -59.1331, 1894.53, 163.34, 1.57639, 0.891206, 7, -431.759, -43.8383, 1952.69, 171.695, 1.10247, 1.11196, 6, -324.104, -44.3198, 1718.88, 90.6257, 1.31737, 1.05135, 4, -1389.38, -47.318, 2022.81, 205.508, 1.49252, 1.0194, 6, -1594.24, -43.0601, 2107.11, 114.911, 1.05811, 1.05655, 5, -1527.5, -49.8525, 1905.2, 231.995, 1.19138, 0.957918, 5, -2016.69, -35.9015, -441.456, 165.201, 1.44543, 0.928303, 6, -1932.1, -60.3243, -248.299, 340.419, 1.08537, 0.900253, 7, -2168.66, -46.7993, -457.887, 83.5364, 1.16091, 0.915141, 1, -1927.47, -49.0909, -1146.86, 292.221, 1.44693, 1.08966, 0, -2119.24, -43.8156, -1168.16, 310.305, 0.964844, 1.05033, 3, -1766.4, -51.9156, -1257.53, 345.402, 0.903948, 1.02667, 0, -144.12, -52.8039, -2033.62, 239.785, 1.48692, 0.898664, 6, -39.1152, -49.9666, -2160.86, 82.9594, 1.03939, 1.09801, 3, -151.767, -56.6082, -2189.67, 8.28739, 1.32154, 0.909348, 7, -252.111, -51.9689, -2142.22, 301.182, 0.970966, 0.954982, 6, 759.837, -64.2802, -1716.93, 120.644, 1.50888, 1.10932, 5, 590.752, -63.697, -1651.13, 86.154, 1.15662, 1.02747, 7, 814.32, -56.909, -1543.74, 188.33, 1.15178, 1.03568, 3, 916.929, -57.485, -1691.76, 178.532, 1.4269, 0.993137, 0, 599.265, -48.9748, -1790.71, 34.3041, 1.10524, 0.945557, 7, -2525.97, -38.3576, -1575.42, 319.042, 2.03718, 1.08227, 3, -2532.2, -44.1388, -1414.89, 36.9338, 1.30292, 0.937928, 5, -2592.6, -62.6608, -1716.79, 7.70876, 1.31236, 0.99162, 6, -2409.7, -74.2105, -1761.96, 177.834, 1.80422, 1.07308, 1, 17.6408, -78.8353, -3328.33, 172.379, 2.13048, 0.892796, 5, 270.855, -70.7131, -3192.07, 157.931, 1.63621, 0.949076, 0, 78.4617, -52.2977, -3607.49, 89.2435, 1.76588, 0.940946, 7, -165.73, -56.4222, -3276.61, 205.045, 1.39644, 0.894938, 3, 1572.29, -83.4015, -3082.2, 129.323, 2.14799, 0.995588, 0, 1690.13, -54.2851, -3321.21, 321.334, 1.39582, 0.902643, 7, 1851.77, -80.7882, -3113.68, 306.412, 1.94982, 1.12734, 3, 3314.23, -79.0227, 48.6953, 153.099, 1.97389, 0.886384, 0, 3159.88, -48.4207, -78.3794, 160.422, 1.5095, 1.05629, 7, 1934.55, -43.1619, 2717.42, 344.529, 1.78496, 0.927751, 6, 1741.73, -64.4106, 2864.72, 123.185, 1.34263, 0.930108, 6, 801.932, -36.5768, 2926.24, 13.5282, 1.87809, 0.902518, 7, 999.873, -62.2492, 2952.91, 162.827, 1.23768, 1.03155, 3, 545.654, -39.1931, 2930.66, 260.691, 1.37939, 1.01485, 0, 707.291, -65.1024, 2729.1, 75.3708, 1.21591, 1.02444, 1, -2183.2, -52.0589, 2196.47, 44.9718, 1.69371, 0.985797, 7, -2108.7, -46.7468, 2309.27, 41.612, 1.23445, 0.990744, 5, -2343.04, -44.9512, 2184.5, 105.63, 1.15749, 0.917061, 6, -2390.68, -45.0734, 2057.1, 321.122, 1.21006, 0.884342, 6, -2946.1, -73.4249, 469.375, 123.193, 1.82659, 1.0984, 3, -2929.04, -60.4531, 640.335, 37.9211, 1.15376, 0.882829, 2, 1618.13, -57.201, 5424.71, 107.097, 2.995, 1.10674, 7, 1456.8, -106.156, 5194.4, 153.681, 2.80876, 0.891832, 6, -3129.95, -66.3517, 4039.18, 137.171, 2.38859, 0.911373, 0, -2943.24, -49.6691, 3747.27, 186.704, 1.57969, 1.04985, 0, -5900.03, -82.3949, 847.059, 283.841, 3.05478, 1.13837, 7, -6081.12, -46.9333, 597.992, 320.128, 2.20518, 0.947735, 3, -5638.85, -78.5169, 969.375, 292.643, 2.1001, 0.955499, 6, -5673.78, -60.6477, 527.628, 201.534, 2.21989, 1.05352, 6, -4680.13, -54.1418, -3476.38, 10.7377, 3.11237, 1.12449, 5, -5082.65, -60.024, -3451.34, 331.25, 2.67311, 0.988029, 4, -2453.94, -43.4871, -3925.01, 201.211, 2.91516, 1.11839, 5, -2608.72, -45.5738, -3640.56, 348.623, 2.00675, 1.02985, 6, -2113.55, -72.068, -3698.53, 162.237, 2.51046, 1.03105, 3, -2169.33, -55.1931, -4166.65, 215.428, 1.93954, 0.902307, 3, 2540.01, -83.4206, -4470.81, 311.342, 2.68565, 1.03225, 5, 2903.64, -56.9493, -4544.14, 346.626, 2.05838, 1.02354, 7, 5286.57, -76.7784, -639.545, 84.2107, 2.31679, 1.10602, 6, 5074.07, -45.2094, -780.833, 33.1012, 1.62289, 1.06738, 3, 5080.3, -83.2407, -586.956, 100.731, 2.17726, 0.99859, 5, 5272.63, -50.9527, -852.551, 261.739, 1.72504, 1.05556, 4, 3742.26, -68.0973, 3308.63, 287.576, 2.85479, 0.926927, 7, 3817.14, -72.3858, 3576.37, 10.066, 2.35511, 1.0495, 6, 4117.46, -96.8312, 3240.48, 89.908, 2.60861, 0.933874),
+"sky_maps": [ExtResource("52"), ExtResource("53"), ExtResource("54"), ExtResource("55")],
+"light": ExtResource("56"),
 }

@@ -41,7 +41,7 @@ const BANKS := [
 ]
 
 
-static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: Node, gusts := PackedVector3Array()) -> ShaderMaterial:
+static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: Node, gusts := PackedVector3Array(), high_banks := true) -> ShaderMaterial:
 	if formations != null:
 		var rock := ShaderMaterial.new()
 		rock.shader = SANDSTONE
@@ -76,7 +76,7 @@ static func build(parent: Node3D, light: Dictionary, formations: Node, horizon: 
 	cloud.set_shader_parameter("shadow", light.shadow)
 	cloud.set_shader_parameter("flight_line", light.get("flight_line", Vector4.ZERO))
 	cloud.set_shader_parameter("bend", light.get("bend", Vector3.ZERO))
-	_banks(parent, cloud, light, gusts)
+	_banks(parent, cloud, light, gusts, BANKS if high_banks else [])
 	return cloud
 
 
@@ -248,10 +248,10 @@ static func _outcrops(parent: Node3D, source: MeshInstance3D, material: Material
 		view.set_meta("placements", placements)
 
 
-static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array) -> void:
+static func _banks(parent: Node3D, material: Material, light: Dictionary, gusts: PackedVector3Array, high: Array) -> void:
 	var drop_y := float(light.get("mist_y_shift", 0.0))
 	var rows := []
-	for r in _lowered(BANKS, float(light.get("lower_m", 0.0))):
+	for r in _lowered(high, float(light.get("lower_m", 0.0))):
 		if drop_y != 0.0:
 			rows.append([r[0] + Vector3(0.0, drop_y, 0.0), r[1], r[2], r[3]])
 		else:

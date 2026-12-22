@@ -40,8 +40,6 @@ const CLOUD_DECK_SIZE := 1600.0
 const PARK_DECK_DROP := 40.0
 # How far the deepest gaps in the clouds lie under a net. The heads rise to where the net is stretched the most.
 const CLOUD_UNDER_NET_M := 28.0
-const CLOUD_CELL_M := 14.0
-const CLOUD_SEA := preload("res://assets/materials/highdraft/cloud_sea.gdshader")
 const LOOK := Finishes.LOOK
 
 static var dir := DIR
@@ -267,7 +265,6 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	var net_y: float = map.sky_below() if map.has_method("sky_below") else -INF
 	if net_y > -INF:
 		state.sky = _sky_pieces(scenery, net_y - CLOUD_UNDER_NET_M - CLOUD_DECK_Y, false)
-		_raise_clouds(state.sky.get_node("CloudPlane"))
 		state.net = SkyNet.build(scenery, rect, net_y, ground)
 	else:
 		state.sky = _sky_pieces(scenery, minf(0.0, low - PARK_DECK_DROP - CLOUD_DECK_Y))
@@ -1051,17 +1048,7 @@ const VALLEY := {
 				[Vector3(-206, 48, 520), -69, 20], [Vector3(206, 48, 520), 72, 20],
 				[Vector3(0, 48, 728), -74, 18],
 			],
-			"spurs": [
-				[Vector3(-161, 124, -274), 0.49, 0.72, 17], [Vector3(189, 109, -126), 0.39, 0.61, 65],
-				[Vector3(-366, 52, 168), 0.44, 0.49, -65], [Vector3(164, 68, 88), 0.38, 0.57, 145],
-				[Vector3(-303, 53, 324), 0.54, 0.64, 95], [Vector3(339, 53, 375), 0.64, 0.77, 30],
-				[Vector3(-334, 65, 551), 0.56, 0.83, 20], [Vector3(262, 26, 470), 0.82, 0.68, 97],
-			],
-			"collectors": [
-				[Vector3(235, 255, -355), 1.08, 1.08, -22], [Vector3(-536, 199, -325), 1.24, 1.18, 34],
-				[Vector3(607, 176, 88), 1.18, 1.22, -38], [Vector3(-548, 174, 503), 1.10, 1.14, 28],
-				[Vector3(283, 148, 931), 1.32, 1.26, -18],
-			],
+			"collectors": [],
 			"traffic": [
 				[Vector3(1, 196, -252), 1.62, Vector4(95, 20, 0.27, 0.148)],
 				[Vector3(-209, 193, -371), 1.48, Vector4(95, 33, 0.6, 0.13)],
@@ -1071,11 +1058,6 @@ const VALLEY := {
 				[Vector3(278, 84, 232), 1.46, Vector4(136, 69, 3.5, 0.11)],
 				[Vector3(0, 49, 712), 1.27, Vector4(131, 49, 2.1, 0.084)],
 			],
-			# Rock stands well clear of the glides. Nothing solid-looking fills the first gap.
-			"mesas": [[Vector3(158, 62, -548), 0.31, 0.51, 36], [Vector3(-172, 56, -512), 0.38, 0.6, 150]],
-			"needles": [[Vector3(-128, 60, -575), 0.31, 0.52, 35], [Vector3(134, 58, -505), 0.31, 0.44, -11],
-				[Vector3(-148, 58, -330), 0.42, 0.51, 92], [Vector3(156, 60, -300), 0.42, 0.45, 48],
-				[Vector3(-262, 48, -190), 0.48, 0.66, 177], [Vector3(248, 50, -205), 0.46, 0.57, -6]],
 			# Low pools of mist beside the gaps. Each row gives the centre, width, height and peak opacity.
 			"banks": [
 				[Vector3(-118, 44, -560), 66, 17, 0.93], [Vector3(122, 42, -540), 62, 17, 0.93],
@@ -1109,17 +1091,6 @@ const VALLEY := {
 		"skyline": {
 			"sunlight": Color("ffdfc5"), "shadow": Color("646f9e"), "mist_level": 14.0,
 			"clear_corridor_x": 380.0, "mist_y_shift": -110.0,
-			"mesas": [[Vector3(-420, 92, -480), 0.55, 0.72, -45], [Vector3(410, 108, -320), 0.52, 0.68, 141]],
-			"needles": [[Vector3(-290, 88, -560), 0.34, 0.52, 43], [Vector3(280, 96, -510), 0.30, 0.46, -20],
-				[Vector3(-340, 102, -240), 0.36, 0.58, 88], [Vector3(310, 118, -110), 0.34, 0.50, 56]],
-			"spurs": [
-				[Vector3(-290, 62, -448), 0.68, 0.84, 86], [Vector3(285, 68, -383), 0.58, 0.78, 112],
-				[Vector3(260, 74, -220), 0.54, 0.74, -43], [Vector3(295, 86, -80), 0.52, 0.78, 80],
-				[Vector3(-390, 68, -111), 0.54, 0.92, 62], [Vector3(280, 98, 90), 0.50, 0.66, 9],
-				[Vector3(-310, 88, 166), 0.58, 0.95, 43], [Vector3(285, 134, 140), 0.66, 0.84, 33],
-				[Vector3(-349, 108, 404), 0.68, 0.94, -136], [Vector3(265, 105, 386), 0.52, 0.68, -60],
-				[Vector3(-240, 112, 576), 0.73, 0.58, 124], [Vector3(318, 94, 545), 0.82, 0.86, 82],
-			],
 			"shelves": [
 				# Cloud collars hugging terrace undersides and hiding the sheer south drop-offs.
 				[Vector3(-75, 44, -710), -95, 30], [Vector3(75, 44, -710), 95, 30],
@@ -1137,11 +1108,7 @@ const VALLEY := {
 				[Vector3(-175, 118, 485), -120, 46], [Vector3(175, 118, 485), 120, 46],
 				[Vector3(0, 88, 635), 125, 42],
 			],
-			"collectors": [
-				[Vector3(-280, 128, -294), 1.14, 1.10, 22], [Vector3(415, 144, -463), 1.24, 1.18, -32],
-				[Vector3(305, 134, 28), 1.12, 1.08, -26], [Vector3(-547, 176, 241), 1.18, 1.20, 38],
-				[Vector3(-247, 133, 751), 1.32, 1.30, 18], [Vector3(557, 116, 589), 1.26, 1.20, -24],
-			],
+			"collectors": [],
 			"traffic": [
 				[Vector3(-240, 148, -539), 1.2, Vector4(82, 35, 4.8, 0.135)],
 				[Vector3(240, 134, -280), 0.93, Vector4(113, 51, 1.3, 0.145)],
@@ -1171,11 +1138,12 @@ const ROPE_COLOUR := Color("5a5146")
 const GROUNDING_COLOUR := Color("8a5f3c")
 
 
-static func _airspace(root: Node3D, state: Node, light: Dictionary, gusts: PackedVector3Array) -> void:
-	var formations := _scene("wind_mesas.glb")
-	var horizon := _scene("wind_horizon.glb")
+# Over a park the rock stands on its own feet and one sea of cloud reaches the horizon (far_land.gd), so none hangs here.
+static func _airspace(root: Node3D, state: Node, light: Dictionary, gusts: PackedVector3Array, hanging := true) -> void:
+	var formations := _scene("wind_mesas.glb") if hanging else null
+	var horizon := _scene("wind_horizon.glb") if hanging else null
 	var fleet := _scene("wind_fleet.glb")
-	state.banks = Skyline.build(root, light, formations, horizon, gusts)
+	state.banks = Skyline.build(root, light, formations, horizon, gusts, hanging)
 	state.fleet = Skyline.fleet(root, light, fleet)
 	for source in [horizon, formations, fleet]:
 		if source != null:
@@ -1240,7 +1208,7 @@ static func _valley(parent: Node3D, state: Node, map, ground: Callable) -> void:
 	if dress.has("skyline"):
 		var sky_light: Dictionary = dress.skyline.duplicate()
 		sky_light["deck_rects"] = _playable_deck_rects(map)
-		_airspace(root, state, sky_light, _park_gusts(map, ground))
+		_airspace(root, state, sky_light, _park_gusts(map, ground), false)
 	if dress.has("keel_banks"):
 		var stage_root: Node = parent.get_parent()
 		var spawn := Vector3(map.spawn.x, _height(ground, map, map.spawn.x, map.spawn.y), map.spawn.y)
@@ -2495,6 +2463,8 @@ static func _sky_pieces(parent: Node3D, drop := 0.0, machines := true) -> Node3D
 	sky.name = "Sky"
 	parent.add_child(sky)
 	sky.position.y = drop
+	if not machines:
+		return sky
 	var craft := preload("res://src/presentation/world23_chunk_craft.gd")
 	var deck := MeshInstance3D.new()
 	deck.name = "CloudPlane"
@@ -2503,25 +2473,7 @@ static func _sky_pieces(parent: Node3D, drop := 0.0, machines := true) -> Node3D
 	deck.material_override = craft.build_cloud_sea_material(_cloud_material().albedo_texture, LOOK["cloud"], LOOK["fill"])
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sky.add_child(deck)
-	if not machines:
-		return sky
 	return sky
-
-
-# A net is looked down through, so its clouds have real height instead of a painted top.
-static func _raise_clouds(deck: MeshInstance3D) -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * CLOUD_DECK_SIZE * 1.5
-	plane.subdivide_width = int(plane.size.x / CLOUD_CELL_M)
-	plane.subdivide_depth = plane.subdivide_width
-	deck.mesh = plane
-	var clouds := ShaderMaterial.new()
-	clouds.shader = CLOUD_SEA
-	clouds.set_shader_parameter("billows", ParkTerrain.patch_noise())
-	if FlashGuard.on or HighdraftFx.preferred:
-		clouds.set_shader_parameter("drift", 0.0)
-	deck.material_override = clouds
-	deck.extra_cull_margin = CLOUD_UNDER_NET_M
 
 
 # Only the net has an open view of the low offshore rocks. The parks have
