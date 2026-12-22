@@ -30,6 +30,7 @@ const IronColour := preload("res://assets/textures/pbr/nb3_w2_quarry_iron_albedo
 const IronNormal := preload("res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png")
 
 const KIND := "water_tube"
+const GROUP := "water_tube"
 const EASE_M := 24.0
 const STEP_M := 1.5
 const SIDES := 40
@@ -62,6 +63,8 @@ const LAMP_GAP_M := 16.0
 const LAMP_AHEAD_M := 26.0
 const LAMP_RISE := 5.0
 const LAMP_FADE := 0.4
+const CLOSED_IN_M := 22.0
+const CLOSED_OUT_M := 12.0
 const WINDOW_SIDES := 32
 const WINDOW_REACH_M := 40.0
 
@@ -392,6 +395,7 @@ func plan(row: Dictionary, ground: Callable) -> void:
 	spec = row
 	course = Course.new(row)
 	name = String(row["id"])
+	add_to_group(GROUP)
 	var beds := PackedVector2Array()
 	var roof := float(row.get("roof", 0.0))
 	if roof > 0.0:
@@ -602,6 +606,24 @@ func push(ball: Vector3, velocity: Vector3) -> Vector3:
 # How far down the tube a point is, 0 at the mouth and 1 at the lip.
 func along(point: Vector3) -> float:
 	return clampf((course.locate(point).x + course.mouth_m) / (course.total + course.mouth_m), 0.0, 1.0)
+
+
+# Metres down the tube from where the full bore starts, past the lip too.
+func metres(point: Vector3) -> float:
+	return course.locate(point).x
+
+
+# How far a point is from the tube's middle line, near enough to tell which of two tubes is nearer.
+func away(point: Vector3) -> float:
+	return point.distance_to(course.frame(clampf(metres(point), -course.mouth_m, course.total)).origin)
+
+
+# How shut in a point is: 0 in the open and at both rims, 1 with the iron all round it.
+func closed(point: Vector3) -> float:
+	if not course.contains(point, 1.0):
+		return 0.0
+	var s := metres(point)
+	return smoothstep(0.0, CLOSED_IN_M, s + course.mouth_m) * smoothstep(0.0, CLOSED_OUT_M, course.total - s)
 
 
 # How much of the ball the wall hides from `lens`: 0 none, 1 up to its middle, 2 or more all of it.
