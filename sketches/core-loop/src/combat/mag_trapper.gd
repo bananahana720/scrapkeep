@@ -11,7 +11,7 @@ const RATING_PER_THREAT := 0.4
 const HP := 50.0
 
 const BASE_LIVE_SECONDS := 3.0
-const REPULSE_WARN := 0.75
+const REPULSE_WARN := 0.9
 const REPULSE_RADIUS := 6.0
 const REPULSE_REACH := 2.4
 const REPULSE_DAMAGE := 12.0
@@ -154,7 +154,7 @@ func _update_flash(delta: float) -> void:
 func _commit(_to_ball: Vector3) -> Node3D:
 	var aim: Vector3 = _ball() + target.planar_velocity() * LEAD
 	_facing(aim - global_position)
-	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, PIT_RADIUS, PIT_REACH, Palette.HAZARD, true))
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, aim, grown(PIT_RADIUS), PIT_REACH, Palette.HAZARD, true))
 
 
 func _go_live() -> void:
@@ -172,7 +172,7 @@ func _go_live() -> void:
 	var rise_x := Telegraph.ground_under(terrain, at + x) - Telegraph.ground_under(terrain, at - x)
 	var rise_z := Telegraph.ground_under(terrain, at + z) - Telegraph.ground_under(terrain, at - z)
 	var normal := Vector3(-rise_x, 2.0 * DISC_RADIUS, -rise_z).normalized()
-	var basis := Basis(Quaternion(Vector3.UP, normal)).scaled_local(Vector3(1.0, DEPLOYED_PROFILE, 1.0))
+	var basis := Basis(Quaternion(Vector3.UP, normal)).scaled_local(Vector3(1.0, DEPLOYED_PROFILE, 1.0) * mark_size)
 	disc.global_transform = Transform3D(basis, at + basis.y * CASING_HALF_HEIGHT)
 	_deployed_disc = disc
 	_deployed_base = disc.global_transform
@@ -199,7 +199,7 @@ func _start_polarity_flip(pit: Node3D) -> void:
 	if saved_disc != null and saved_disc.get_parent() == pit:
 		pit.remove_child(saved_disc)
 	_clear_telegraph()
-	_telegraph = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, center, REPULSE_RADIUS, REPULSE_REACH, Palette.HAZARD)
+	_telegraph = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, center, grown(REPULSE_RADIUS), REPULSE_REACH, Palette.HAZARD)
 	_telegraph.warn_seconds = REPULSE_WARN
 	_voice(_telegraph)
 	if saved_disc != null:
@@ -354,7 +354,7 @@ func _on_player_slammed(at: Vector3, _strength: float, _flatness: float) -> void
 	if not _polarity_flip or _dead or phase != Phase.LIVE:
 		return
 	var flat := Vector2(at.x - _flip_center.x, at.z - _flip_center.z).length()
-	if flat <= REPULSE_RADIUS + 1.5:
+	if flat <= grown(REPULSE_RADIUS) + 1.5:
 		_punt_disc()
 
 
@@ -367,7 +367,7 @@ func _live(delta: float) -> bool:
 	if _polarity_flip:
 		if player != null and player.kit.slamming and player.state.on_floor():
 			var flat := Vector2(ball.x - _flip_center.x, ball.z - _flip_center.z).length()
-			if flat <= REPULSE_RADIUS + 1.5:
+			if flat <= grown(REPULSE_RADIUS) + 1.5:
 				_punt_disc()
 				return false
 		_flip_t += delta

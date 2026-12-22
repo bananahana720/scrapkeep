@@ -22,7 +22,7 @@ const PROP_OFFSET := Vector3(0.75, 0.0, 0.35)
 
 const JACK_RANGE := 11.0
 const JACK_RADIUS := 5.5
-const JACK_WARN := 0.85
+const JACK_WARN := 0.9
 const JACK_LIVE := 0.30
 const JACK_REST := 3.5
 const JACK_DAMAGE := 9.0
@@ -200,7 +200,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 	warn_seconds = JACK_WARN
 	live_seconds = JACK_LIVE
 	rest_seconds = JACK_REST
-	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, JACK_RADIUS, 2.5, Palette.HAZARD, true))
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, grown(JACK_RADIUS), 2.5, Palette.HAZARD, true))
 
 
 func _go_live() -> void:
@@ -352,7 +352,7 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 	if fleet != null and fleet.combat != null:
 		ball_hit = Callable(fleet.combat, "_on_player_hit").bind(ROOF_BALL_DAMAGE, ROOF_SHOVE, kind)
 	var fall_key := "prop_roof_%d" % get_instance_id()
-	var drop_radius := ROOF_RADIUS * (WALL_RAM_RADIUS_MULT if last_collapse_mult > 1.0 else 1.0)
+	var drop_radius := grown(ROOF_RADIUS) * (WALL_RAM_RADIUS_MULT if last_collapse_mult > 1.0 else 1.0)
 	fall.configure(fall_key, Vector3(at.x, ground_y, at.z), drop_radius, ROOF_WARN,
 		terrain,
 		_player(), ball_hit, ROOF_DAMAGE * _threat * last_collapse_mult, slab)

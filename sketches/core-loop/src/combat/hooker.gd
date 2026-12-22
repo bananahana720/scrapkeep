@@ -16,7 +16,7 @@ const HP := 55.0
 
 const PRIMARY_WARN := 1.0
 const PRIMARY_LIVE := 2.2
-const WHIP_WARN := 0.75
+const WHIP_WARN := 0.9
 const WHIP_LIVE := 0.25
 const WHIP_HALF_DEG := 75.0
 const WHIP_TETHER_S := 1.0
@@ -205,7 +205,7 @@ func _pose() -> void:
 
 
 func anchor() -> Vector3:
-	return global_position + Vector3(0.0, POST_HEIGHT - CREW_HALF, 0.0)
+	return global_position + Vector3(0.0, POST_HEIGHT - CREW_HALF, 0.0) * body_size
 
 
 func _wants_behind_whip(to_ball: Vector3) -> bool:

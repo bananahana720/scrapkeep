@@ -633,7 +633,7 @@ func _begin_vault() -> void:
 	_vault_launch = (_vault_to - _vault_from) / VAULT_FLIGHT
 	_vault_launch.y += 0.5 * GRAVITY * VAULT_FLIGHT
 	_clear_telegraph()
-	_telegraph = Telegraph.secondary_ring(world_root, terrain, Threat.Type.PROJECTILE, landing, VAULT_RADIUS, VAULT_WINDUP, VAULT_REACH)
+	_telegraph = Telegraph.secondary_ring(world_root, terrain, Threat.Type.PROJECTILE, landing, grown(VAULT_RADIUS), VAULT_WINDUP, VAULT_REACH)
 	_telegraph.owner_voice = "clank"
 	_telegraph.mechanic_tag = "vault_rise"
 	_telegraph.set_flight(_vault_from + Vector3.UP * 0.5, Threat.lob_bump(GRAVITY, VAULT_FLIGHT))
@@ -678,7 +678,7 @@ func _check_air_parry() -> bool:
 	if player == null or not player.has_method("ball_position"):
 		return false
 	var ball: Vector3 = player.ball_position()
-	if ball.distance_to(global_position) > AIR_PARRY_REACH:
+	if ball.distance_to(global_position) > AIR_PARRY_REACH * body_size:
 		return false
 	var kit = player.get("kit")
 	var grapple_bump: bool = (kit != null and kit.hooked and kit.anchor_body == self) or _line_lean_goal != 0.0

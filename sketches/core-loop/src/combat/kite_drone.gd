@@ -29,9 +29,9 @@ const GAP_OUT := 6.0
 const RIM_DROP := 4.0
 const DROP_KICK := 8.0
 const FLING := 4.0
-const PRIMARY_WARN := 0.8
+const PRIMARY_WARN := 0.9
 const PRIMARY_LIVE := DIVE + 0.3
-const SWOOP_WARN := 0.85
+const SWOOP_WARN := 0.9
 const SWOOP_LIVE := 1.0
 const SWOOP_LENGTH := 26.0
 const SWOOP_WIDTH := 4.2
@@ -250,10 +250,10 @@ func _commit(to_ball: Vector3) -> Node3D:
 		if landing.y - ground > AIR_MIN:
 			_clear_telegraph()
 			_telegraph = Telegraph.aerial_ring(world_root, terrain, Threat.Type.INSTANT,
-				landing - Vector3.UP * AIR_BAND * 0.5, MARK_RADIUS, AIR_BAND)
+				landing - Vector3.UP * AIR_BAND * 0.5, grown(MARK_RADIUS), AIR_BAND)
 			_facts_begin(_telegraph)
 			return _telegraph
-	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, landing, MARK_RADIUS, MARK_REACH, Palette.HAZARD, true))
+	return _seat_strike(Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, landing, grown(MARK_RADIUS), MARK_REACH, Palette.HAZARD, true))
 
 
 func _go_live() -> void:

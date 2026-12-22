@@ -79,6 +79,14 @@ var staggers := 0
 var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
 
+var bounty_home := Vector3.INF
+var bounty_wake := 30.0
+var bounty_leash := 40.0
+var bounty_return_speed := 9.0
+var bounty_woken := false
+var bounty_met := false
+var bounty_seat := Vector3(0.0, 2.35, -0.5)
+
 var _t := 0.0
 var _rest := 0.0
 var _strafe := 1.0
@@ -109,6 +117,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_stun_tick = -1
 	staggers = 0
 	recover_left = 0.0
+	bounty_home = Vector3.INF
+	bounty_woken = false
+	bounty_met = false
 	_t = 0.0
 	_stride = Vector3.ZERO
 	_stride_goal = Vector3.ZERO
@@ -253,6 +264,52 @@ func _seek(to_ball: Vector3) -> Vector3:
 	return Vector3(at.x, 0.0, at.z)
 
 
+func is_bounty() -> bool:
+	return bounty_home != Vector3.INF
+
+
+func carry_bounty(home: Vector3, crate: MeshInstance3D) -> void:
+	bounty_home = home
+	crate.name = "BountyCrate"
+	crate.position = bounty_seat
+
+
+func _wake_bounty() -> void:
+	bounty_woken = true
+	bounty_met = true
+
+
+func note_player_bait(cause_tag := "hit") -> void:
+	super(cause_tag)
+	if is_bounty():
+		_wake_bounty()
+
+
+# Asleep at its post, or walking back to it from past its leash.
+func _hauling(to_ball: Vector3) -> bool:
+	if not is_bounty():
+		return false
+	if not bounty_woken and to_ball.length() <= bounty_wake:
+		_wake_bounty()
+	return not bounty_woken or _past_leash(to_ball)
+
+
+func _past_leash(to_ball: Vector3) -> bool:
+	var ball := global_position + to_ball
+	return Vector2(ball.x - bounty_home.x, ball.z - bounty_home.z).length() > bounty_leash
+
+
+func _haul(_to_ball: Vector3) -> Vector3:
+	if not bounty_woken:
+		return Vector3.ZERO
+	var back := bounty_home - global_position
+	back.y = 0.0
+	if back.length() <= 2.0:
+		bounty_woken = false
+		return Vector3.ZERO
+	return back.normalized() * bounty_return_speed
+
+
 func _roam(to_ball: Vector3) -> Vector3:
 	var distance := to_ball.length()
 	if distance < 0.1:
@@ -322,7 +379,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 			if stunned():
 				_move(delta, Vector3.ZERO)
 			else:
-				var roam := Vector3.ZERO if open else _roam(seek)
+				var roam := Vector3.ZERO if open else (_haul(seek) if _hauling(seek) else _roam(seek))
 				if _lod_horde_active and lod_tier == LodTier.NEAR and kind not in Roster.PACK_LEADERS:
 					roam = _spaced_approach(roam, Engine.get_physics_frames())
 				if _lod_horde_active and lod_tier == LodTier.MID:
@@ -331,7 +388,7 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 				_strode()
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
-			if not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and _wants_attack(seek):
+			if not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and not _hauling(seek) and _wants_attack(seek):
 				if AttackBudget.ask(self):
 					_warn(seek)
 			else:
