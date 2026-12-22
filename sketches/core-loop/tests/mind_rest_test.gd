@@ -22,6 +22,12 @@ func _initialize() -> void:
 func _run() -> void:
 	for rate in [60, 90, 120]:
 		_clock(rate)
+	await _win(_fall)
+	await _win(_at_the_wall)
+	quit(_t.verdict())
+
+
+func _win(then: Callable) -> void:
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
@@ -39,9 +45,8 @@ func _run() -> void:
 	for i in 200:
 		await physics_frame
 	await Harness.fight(game, mod, 2000)
-	await _fall(game, mod)
+	await then.call(game, mod)
 	game.free()
-	quit(_t.verdict())
 
 
 func _clock(rate: int) -> void:
@@ -96,3 +101,29 @@ func _fall(game, mod) -> void:
 	_t.check("the ball is the player's until the victory is shown", held_until >= seconds - 0.4, "%.2f of %.2f s" % [held_until, seconds])
 	_t.check("and never stops", slowest > 5.0, "%.1f m/s" % slowest)
 	_t.check("the last glove is held out for a second or more", held > 0.0 and held_until - held >= 1.0, "%.2f to %.2f s" % [held, held_until])
+
+
+# A player who drives on into the wall still has every glove come down in the picture.
+func _at_the_wall(game, mod) -> void:
+	var player = game.player
+	var hub: Vector3 = mod.pad.global_position
+	var ahead: Vector3 = mod.looking()
+	var from := ahead * 20.0
+	player.reset_to(mod.drop_point(hub.x + from.x, hub.z + from.z, game.tuning.RADIUS), ahead * 14.0)
+	player.source.hold = {"move": Vector2(0.0, 1.0)}
+	var seen := []
+	mod.gloves.landed.connect(func(at: Vector3): seen.append(_in_picture(mod, at)))
+	var offered := false
+	var ticks := 0
+	while game.flow.state_name() == "victory" and ticks < 720:
+		await physics_frame
+		ticks += 1
+		if game.flow.hands_on() and mod.rest.offering():
+			offered = _in_picture(mod, mod.gloves.held_out().global_position)
+	_t.eq("at the wall, the falling gloves land in the picture", seen.slice(0, 3), [true, true, true])
+	_t.check("at the wall, the held out glove ends up in the picture", offered)
+
+
+func _in_picture(mod, at: Vector3) -> bool:
+	var eye: Camera3D = mod.get_viewport().get_camera_3d()
+	return eye.is_position_in_frustum(at + Vector3.UP * 1.75)

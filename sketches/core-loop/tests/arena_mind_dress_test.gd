@@ -71,14 +71,17 @@ func _run() -> void:
 	var fight: Dictionary = await Harness.fight(_game, mod, 2000, seen)
 	_t.check("the dressed real fight reaches defeat", fight["defeated"])
 	var darkest := INF
+	var dusk := _sun().light_color
 	while _game.flow.state_name() == "victory" and mod.rest.sky() < 1.0:
 		darkest = minf(darkest, _sun().light_energy)
 		await physics_frame
 	await physics_frame
-	_t.check("the light goes down before the sky's own comes back", darkest < 0.7 * WorldLook.ARENAS.mind.sun_energy, "%.2f" % darkest)
-	_assert_environment("defeat restores", saved)
+	_t.check("the light goes down before the sky's own comes back", darkest < 0.5 * WorldLook.ARENAS.mind.sun_energy, "%.2f" % darkest)
+	_t.check("and comes back whole and paler, over the same arena", is_equal_approx(_sun().light_energy, WorldLook.ARENAS.mind.sun_energy)
+		and _sun().light_color.s < 0.5 * dusk.s and _game.ctx.terrain.environment.sky.sky_material == fight_sky,
+		"%.2f %s" % [_sun().light_energy, _sun().light_color])
 	mod.exit_arena()
-	_assert_environment("exit after defeat stays restored", saved)
+	_assert_environment("exit after defeat restores", saved)
 
 	saved = _enter()
 	var old_dress = mod._arena_dress

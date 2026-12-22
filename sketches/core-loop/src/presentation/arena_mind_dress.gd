@@ -33,6 +33,8 @@ const INLAY_COPPER := Color("84603e")
 const POST_COUNT := 32
 const POST_OUT := 1.05
 const DECK_ROUGHNESS := 0.46
+const SKY_LIGHT := Color("fff3df")
+const SKY_SHARE := 0.75
 const DIMMED := ["ambient_light_energy", "background_energy_multiplier", "fog_light_energy"]
 
 static var dir := DIR
@@ -47,7 +49,7 @@ var _env: Environment
 var _values := {}
 var _lamps := []
 var _full := {}
-var _sky_back := false
+var _rest_shown := Vector2.INF
 var _greybox: Array[Dictionary] = []
 var _module
 var _edge_posts: MultiMeshInstance3D
@@ -545,31 +547,15 @@ func _apply_environment(terrain, root: Node) -> void:
 	_saved = GraphicsPreset.set_lighting(self, env, values, _lamps, "arena", look)
 
 
-# The fight is over: its light goes down to `left` of itself, then the sky's own comes up from there by `back`.
+# The fight is over: its light goes down to `left` of itself, then comes up from there by `back`, paler, as the sky's own.
 func show_rest(left: float, back: float) -> void:
-	if _env == null:
+	if _env == null or _rest_shown == Vector2(left, back):
 		return
-	if back <= 0.0:
-		_light(left)
-		return
-	if not _sky_back:
-		_sky_back = true
-		restore_environment()
-		_values = {}
-		for lamp in _lamps:
-			lamp["values"] = {"light_energy": lamp["object"].light_energy}
-	if back >= 1.0:
-		restore_environment()
-		_env = null
-	else:
-		_light(lerpf(left, 1.0, back))
-
-
-func _light(share: float) -> void:
-	if _full.is_empty() or _full["back"] != _sky_back:
-		_full = {"back": _sky_back}
+	_rest_shown = Vector2(left, back)
+	if _full.is_empty():
 		for key in DIMMED:
 			_full[key] = _env.get(key)
+	var share := lerpf(left, 1.0, back)
 	var values := _values.duplicate()
 	for key in DIMMED:
 		values[key] = float(_full[key]) * share
@@ -577,6 +563,8 @@ func _light(share: float) -> void:
 	for lamp in _lamps:
 		var dimmed: Dictionary = lamp["values"].duplicate()
 		dimmed["light_energy"] = float(dimmed["light_energy"]) * share
+		if dimmed.has("light_color"):
+			dimmed["light_color"] = (dimmed["light_color"] as Color).lerp(SKY_LIGHT, back * SKY_SHARE)
 		lamps.append({"object": lamp["object"], "values": dimmed})
 	GraphicsPreset.set_lighting(self, _env, values, lamps, "arena", {}, true)
 

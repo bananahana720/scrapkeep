@@ -41,6 +41,8 @@ const PULL := 22.0
 signal landed(at)
 
 var facing := Vector3.FORWARD
+# Height of the floor or the bank under a place, set by the fight.
+var ground := func(_x: float, _z: float) -> float: return global_position.y
 
 var _hands: Array[Node3D] = []
 var _flying: Array[Dictionary] = []
@@ -245,9 +247,7 @@ func _step_down(delta: float) -> void:
 			over = t * t - 0.12 * sin(PI * clampf((piece["age"] - piece["seconds"] - TOPPLE) / 0.3, 0.0, 1.0))
 			piece["hop"] += Vector3.DOWN * PULL * delta
 			piece["at"] += piece["hop"] * delta
-			if piece["at"].y <= global_position.y:
-				piece["at"].y = global_position.y
-				piece["hop"] = Vector3(piece["hop"].x, maxf(0.0, -0.35 * piece["hop"].y), piece["hop"].z) * exp(-3.0 * delta)
+			_rest_on_ground(piece, delta)
 		elif share >= 1.0:
 			piece["landed"] = true
 			landed.emit(piece["at"])
@@ -264,6 +264,22 @@ func nudge(ball: Vector3, velocity: Vector3) -> void:
 		if piece["landed"] and Vector2(off.x, off.z).length() < NUDGE_R and off.y > -4.0 and piece["hop"].length() < 2.0 and velocity.length() > 2.0:
 			var way := Vector3(velocity.x, 0.0, velocity.z) * NUDGE_SHARE + Vector3(off.x, 0.0, off.z).normalized() * 5.0
 			piece["hop"] = way + Vector3.UP * 7.0
+
+
+# On the flat it drags to a stop; on the bank it slides back down to the floor.
+func _rest_on_ground(piece: Dictionary, delta: float) -> void:
+	var at: Vector3 = piece["at"]
+	var up: float = ground.call(at.x, at.z)
+	if at.y > up:
+		return
+	var hop: Vector3 = piece["hop"]
+	var out := Vector3(-_slope(at, Vector3.RIGHT), 0.0, -_slope(at, Vector3.BACK)) * PULL * delta
+	piece["at"].y = up
+	piece["hop"] = Vector3(hop.x, maxf(0.0, -0.35 * hop.y), hop.z) * exp(-3.0 * delta) + out.limit_length(PULL * delta)
+
+
+func _slope(at: Vector3, way: Vector3) -> float:
+	return (float(ground.call(at.x + 0.2 * way.x, at.z + 0.2 * way.z)) - float(ground.call(at.x - 0.2 * way.x, at.z - 0.2 * way.z))) / 0.4
 
 
 func held_out() -> Node3D:

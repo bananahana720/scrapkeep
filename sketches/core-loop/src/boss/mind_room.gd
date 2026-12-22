@@ -289,6 +289,11 @@ func _burst(box: Node3D, velocity: Vector3) -> void:
 	cabinet_burst.emit(at)
 
 
+# Where the cabinets still stand, from the middle of the room.
+func cabinets_at() -> Array:
+	return _cabinets.map(func(box: Node3D): return box.position)
+
+
 func cabinets_left() -> int:
 	return _cabinets.size()
 

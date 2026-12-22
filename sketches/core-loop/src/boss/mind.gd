@@ -53,7 +53,6 @@ const SLAP_REST := 1.1
 const LOOSE_WARN := 1.0
 const OFFER_AHEAD := 5.0
 const OFFER_ASIDE := 5.0
-const OFFER_REACH := 32.0
 const OFFER_TICK := 0.9
 # After a blow in the last phase the glove whips round to the ball before the machine can be hit again.
 const WHIP_RATE := 5.0
@@ -63,7 +62,10 @@ const QUIET_DOOR := 5.0
 const REST_AHEAD := 13.0
 const REST_ASIDE := 6.5
 const REST_APART := 2.5
-const REST_REACH := 31.0
+const REST_REACH := 41.0
+const EYE_BACK := 8.0
+const SIGHT_NEAR := 5.0
+const SIGHT_SHARE := 0.5
 const REST_CLEAR := 7.0
 const REST_SOUNDS := ["drop_thud", "drop_thud", "drop_thud", "arena_lock_slam"]
 # A ball that leans on its foot is too slow to hit it, and is told to back up.
@@ -348,10 +350,28 @@ func _step_room(delta: float) -> void:
 
 # In front of the player's eyes, beside the ball, on the floor of the room.
 func _offer_at(ball: Vector3) -> Vector3:
+	return _on_ground(_in_sight(ball, OFFER_AHEAD, OFFER_ASIDE))
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	var out := _hub() + at
+	return Vector3(out.x, room.surface(out.x, out.z), out.z)
+
+
+# A place in the player's sight, from the hub: `far` ahead of the ball and `wide` of it. Where the room ends first it comes
+# back towards the eye, and in towards the middle of the picture. From the wall only the bank is in sight, not the floor.
+func _in_sight(ball: Vector3, far: float, wide: float) -> Vector3:
 	var ahead := looking()
-	var at := ball + ahead * OFFER_AHEAD + ahead.cross(Vector3.UP) * OFFER_ASIDE - _hub()
-	at.y = 0.0
-	return _hub() + at.limit_length(OFFER_REACH)
+	var side := ahead.cross(Vector3.UP) * signf(wide)
+	var from := ball - _hub()
+	from.y = 0.0
+	var at := Vector3.ZERO
+	while far > SIGHT_NEAR - EYE_BACK:
+		at = from + ahead * far + side * minf(absf(wide), SIGHT_SHARE * (far + EYE_BACK))
+		if at.length() <= REST_REACH:
+			break
+		far -= 0.5
+	return at.limit_length(REST_REACH)
 
 
 # The win is played through: nothing holds the ball, and what falls stays out of its way.
@@ -369,18 +389,15 @@ func _step_rest(delta: float) -> void:
 
 
 func _rest_at(k: int) -> Vector3:
-	var ball: Vector3 = ctx.player.ball_position()
+	var ball: Vector3 = ctx.player.ball_position() + ctx.player.planar_velocity() * MindRest.FALL
 	var hub := _hub()
-	var ahead := looking()
-	var aside := ahead.cross(Vector3.UP) * (1.0 if k % 2 == 0 else -1.0)
-	var at: Vector3 = ball + ctx.player.planar_velocity() * MindRest.FALL + ahead * (REST_AHEAD + REST_APART * k) + aside * REST_ASIDE - hub
-	at.y = 0.0
-	at = at.limit_length(REST_REACH)
-	for post: Vector3 in [Vector3.ZERO, room.wreck_at() - hub]:
+	var wide := REST_ASIDE if k % 2 == 0 else -REST_ASIDE
+	var at := _in_sight(ball, REST_AHEAD + REST_APART * k, wide)
+	for post: Vector3 in [Vector3.ZERO, room.wreck_at() - hub] + room.cabinets_at():
 		var off := Vector3(at.x - post.x, 0.0, at.z - post.z)
 		if off.length() < REST_CLEAR:
-			at = post + (off.normalized() if off.length() > 0.1 else aside) * REST_CLEAR
-	return Vector3(hub.x + at.x, room.surface(hub.x + at.x, hub.z + at.z), hub.z + at.z)
+			at = post + (off.normalized() if off.length() > 0.1 else looking().cross(Vector3.UP)) * REST_CLEAR
+	return _on_ground(at)
 
 
 # Where the player looks, on the flat.
@@ -703,6 +720,7 @@ func _begin_rest() -> void:
 	if sound != null:
 		stops = sound.band_plays_off()
 	rest.begin(stops)
+	gloves.ground = room.surface
 	gloves.hold_out()
 	room.leave_wreck(warden.global_position)
 	if is_instance_valid(_dress):
