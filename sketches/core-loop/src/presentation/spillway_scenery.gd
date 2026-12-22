@@ -52,6 +52,7 @@ const GALLERY := preload("res://assets/park/spillway_gallery.tres")
 const FOUNDRY := preload("res://assets/park/spillway_foundry.tres")
 const DECK := preload("res://assets/park/spillway_deck.tres")
 const CANAL := preload("res://assets/park/canal_lining.tres")
+const POURED := preload("res://assets/park/poured_concrete.tres")
 const FIELD_MATERIALS := {
 	"anchor_hoodoo": preload("res://assets/park/spillway_hoodoo.tres"),
 	"anchor_saguaro": preload("res://assets/park/spillway_saguaro.tres"),
@@ -547,6 +548,9 @@ static func w1_pbr_texture(kind: String, channel: String, dir: String = W1_PBR_D
 static func w1_pbr_material(kind: String) -> ShaderMaterial:
 	if _w1_park_mats.has(kind):
 		return _w1_park_mats[kind]
+	if kind == "dam_concrete":
+		_w1_park_mats[kind] = POURED
+		return POURED
 	var spec: Dictionary = W1_PBR_SETS.get(kind, W1_PBR_SETS["dam_concrete"])
 	var tex_key := String(spec.get("tex", "dam_concrete"))
 	var tex_dir := String(spec.get("dir", W1_PBR_DIR))
