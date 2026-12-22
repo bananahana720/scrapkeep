@@ -49,6 +49,7 @@ func _run() -> void:
 	for i in 60:
 		game.ctx.spawner.strike(w, "bolt", 100.0)
 	t.check("shooting a closed lid cannot pay", w.posture() == 0.0 and w.chunks_left() == 3)
+	await _framing(w)
 	await _spans(w)
 	prior.swing.lift = 0.5
 	game.run.damage(1000000.0, "warden")
@@ -74,6 +75,20 @@ func _run() -> void:
 	game.free()
 	await _frames(4)
 	quit(t.verdict())
+
+
+func _framing(w) -> void:
+	var rig = game.camera
+	var eye: Vector3 = w.mount_driver.core_point()
+	game.player.reset_to(eye + Vector3(-27, -1.35, 0))
+	rig.snap(Vector3.RIGHT, 0.0)
+	await _frames(roundi(0.65 * Engine.physics_ticks_per_second))
+	var cam: Camera3D = rig.cam
+	var ball: Vector3 = game.player.shown_position()
+	var pod := cam.unproject_position(ball)
+	var radius := pod.distance_to(cam.unproject_position(ball + cam.global_basis.x))
+	t.check("the eye clears the shell at bank range", pod.y - cam.unproject_position(eye).y > radius * 1.5)
+	t.check("the lift leaves the shot level", rig.aim_forward().dot(Vector3.RIGHT) > 0.9999)
 
 
 func _spans(w) -> void:
