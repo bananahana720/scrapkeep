@@ -13,6 +13,8 @@ class Load:
 	var radius: float
 	var left := 4.0
 
+var _glass: Array[Decal] = []
+var _next := 0
 var _world
 var _draw := false
 var _bell_view: Node3D
@@ -39,6 +41,16 @@ static func owns(row: Dictionary) -> bool:
 func build(destructible_rows: Array, pieces, world, draw: bool) -> void:
 	_world = world
 	_draw = draw
+	if draw:
+		var texture := load("res://assets/park/crown_glass.svg") as Texture2D
+		for i in 12:
+			var scar := Decal.new()
+			scar.texture_albedo = texture
+			scar.normal_fade = 0.85
+			scar.size = Vector3(9, 0.85, 9)
+			scar.hide()
+			add_child(scar)
+			_glass.append(scar)
 	for source in destructible_rows:
 		if not owns(source):
 			continue
@@ -81,11 +93,27 @@ func _silence(_id: String, _at: Vector3) -> void:
 		_lamp.visible = false
 
 
-func _bell(fact: String, _at: Vector3) -> void:
+func _bell(fact: String, at: Vector3) -> void:
 	if fact != "lightning_mark_landed" or not _draw:
 		return
 	_pulse = 0.0
 	_ring()
+	# The same signal carries aerial discharges, which leave no mark.
+	var ground = _world.terrain
+	var mark := Vector2(at.x, at.z)
+	if mark.distance_to(ground.map().beacon) > ground.map().reach_m:
+		return
+	var floor_at: Vector3 = ground.drop_point(at.x, at.z, 0.0)
+	if absf(at.y - floor_at.y) > 2.0:
+		return
+	for old in _glass:
+		if old.visible and old.position.distance_squared_to(floor_at) < 4.0:
+			return
+	var glass := _glass[_next]
+	_next = (_next + 1) % _glass.size()
+	glass.position = floor_at
+	glass.rotation.y = mark.angle()
+	glass.show()
 
 
 func _ring() -> void:

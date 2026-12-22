@@ -97,7 +97,8 @@ const FLOOR_PATCHES := {
 	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
 		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
 	"park_islands": {"ground": SKY_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_crown": {"ground": CROWN_GROUND, "scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
+	"park_crown": {"ground": CROWN_GROUND, "banks": preload("res://assets/park/crown_bowl.gdshaderinc"),
+		"scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
 }
 
 const PARK_PLACEMENTS := {
