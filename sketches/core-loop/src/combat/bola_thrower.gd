@@ -69,6 +69,10 @@ static func _parts() -> Dictionary:
 	})
 
 
+func attack_lead(_to_ball: Vector3) -> float:
+	return warn_seconds + FLIGHT
+
+
 func _commit(_to_ball: Vector3) -> Node3D:
 	var landing: Vector3 = _ball() + target.planar_velocity() * (FLIGHT + warn_seconds)
 	_facing(landing - global_position)

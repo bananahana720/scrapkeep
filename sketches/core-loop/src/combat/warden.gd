@@ -55,10 +55,6 @@ const MELTDOWN_OVERHEAT_RADIUS := 8.0
 const MELTDOWN_OVERHEAT_WARN := 0.72
 const MELTDOWN_OVERHEAT_PERIOD := 0.50
 const MELTDOWN_OVERHEAT_MULT := 1.25
-const DAM_VENT_RADIUS := 6.5
-const DAM_VENT_HEIGHT := 12.0
-const DAM_VENT_WARN := 0.88
-const DAM_VENT_PERIOD := 3.6
 const SLAG_HOP_HEIGHT := 8.0
 const ADAPT_CYCLE := 8.0
 const CHOIR_RADIUS := 1.6
@@ -182,6 +178,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float
 		global_position = Vector3(global_position.x, terrain.height(global_position.x, global_position.z) + HALF_HEIGHT, global_position.z)
 	home = global_position
 	_build_body()
+	if _is_mounted_dam() and mount_driver != null and mount_driver.has_method("install"):
+		mount_driver.install(self)
 
 
 func state_name() -> String:
@@ -368,8 +366,9 @@ func _step_encounter(delta: float) -> void:
 	_step_posture(delta)
 	if family == Roster.SWARM:
 		_step_guard(delta)
-	_step_pulse(delta, inside)
-	_step_splash(delta, inside)
+	if not _is_mounted_dam():
+		_step_pulse(delta, inside)
+		_step_splash(delta, inside)
 	_step_shrug(delta)
 	_step_slag(delta)
 	_step_choir(delta)
@@ -405,7 +404,7 @@ func _step_slag(delta: float) -> void:
 	if _slag_burn >= SLAG_DAMAGE:
 		_slag_burn -= SLAG_DAMAGE
 		_meltdown_sear(_ball())
-		hit_player.emit(SLAG_DAMAGE * ChallengeDials.stage_mult("warden.slag_damage", stage), Vector3.ZERO)
+		hit_player.emit(SLAG_DAMAGE, Vector3.ZERO)
 
 
 func _meltdown_sear(ball: Vector3) -> void:
@@ -442,24 +441,17 @@ func _commit_splash() -> void:
 	_cancel_splash()
 	if target == null:
 		return
-	var is_flume := _is_mounted_flume()
-	var is_dam := _is_mounted_dam()
-	if not is_flume and not is_dam:
+	if not _is_mounted_flume():
 		return
 	_splash_time = 0.0
-	if is_flume:
-		_splash_overheat = pulses >= MELTDOWN_OVERHEAT_PULSES
-		_splash_warn = MELTDOWN_OVERHEAT_WARN if _splash_overheat else MELTDOWN_SPLASH_WARN
-		if _splash_overheat:
-			_splash_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, _ball(), MELTDOWN_OVERHEAT_RADIUS, MELTDOWN_JET_HEIGHT)
-		else:
-			var out := _flat_to_ball()
-			var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
-			_splash_ring = Telegraph.lane(world_root, terrain, Threat.Type.LANE, global_position, dir, MELTDOWN_JET_LENGTH, MELTDOWN_JET_WIDTH, MELTDOWN_JET_HEIGHT)
+	_splash_overheat = pulses >= MELTDOWN_OVERHEAT_PULSES
+	_splash_warn = MELTDOWN_OVERHEAT_WARN if _splash_overheat else MELTDOWN_SPLASH_WARN
+	if _splash_overheat:
+		_splash_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, _ball(), MELTDOWN_OVERHEAT_RADIUS, MELTDOWN_JET_HEIGHT)
 	else:
-		_splash_overheat = false
-		_splash_warn = DAM_VENT_WARN
-		_splash_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, _ball(), DAM_VENT_RADIUS, DAM_VENT_HEIGHT)
+		var out := _flat_to_ball()
+		var dir := out.normalized() if out.length() > 0.1 else Vector3.FORWARD
+		_splash_ring = Telegraph.lane(world_root, terrain, Threat.Type.LANE, global_position, dir, MELTDOWN_JET_LENGTH, MELTDOWN_JET_WIDTH, MELTDOWN_JET_HEIGHT)
 	_splash_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 	_attack_serial += 1
 	_splash_instance = _attack_serial
@@ -468,15 +460,12 @@ func _commit_splash() -> void:
 
 
 func _step_splash(delta: float, inside: bool) -> void:
-	var is_flume := _is_mounted_flume()
-	var is_dam := _is_mounted_dam()
-	if not is_flume and not is_dam:
+	if not _is_mounted_flume():
 		return
-	var dam_sheet: bool = is_dam and mount_driver != null and mount_driver.has_method("sheet_live") and mount_driver.sheet_live()
-	if staggered() or _dead or target == null or dam_sheet:
+	if staggered() or _dead or target == null:
 		_cancel_splash()
 		return
-	var period := (MELTDOWN_OVERHEAT_PERIOD if pulses >= MELTDOWN_OVERHEAT_PULSES else MELTDOWN_SPLASH_PERIOD) if is_flume else DAM_VENT_PERIOD
+	var period := (MELTDOWN_OVERHEAT_PERIOD if pulses >= MELTDOWN_OVERHEAT_PULSES else MELTDOWN_SPLASH_PERIOD)
 	if is_instance_valid(_splash_ring):
 		_splash_time += delta
 		_splash_ring.set_progress(_splash_time / _splash_warn)
@@ -488,7 +477,7 @@ func _step_splash(delta: float, inside: bool) -> void:
 		if _splash_ring.contains(ball) and not _ball_cruising():
 			_meltdown_sear(ball)
 			var mult := MELTDOWN_OVERHEAT_MULT if _splash_overheat else 1.0
-			hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult, Vector3.ZERO)
+			deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult)
 		_cancel_splash(false)
 		return
 	_splash_ring = null
@@ -663,6 +652,8 @@ static func _request_drivers() -> void:
 
 
 func _kind_driver():
+	if _is_mounted_dam():
+		return preload("res://src/combat/warden_dam.gd").new()
 	var path := _driver_path(family)
 	if not ResourceLoader.exists(path):
 		return null
@@ -928,8 +919,12 @@ static func pulse_cycle(at_stage := 0) -> float:
 	return ChallengeDials.floored(PULSE_CYCLE, ChallengeDials.stage_mult("warden.pulse_cycle", at_stage))
 
 
+func chunk_count() -> int:
+	return 3 if _is_mounted_dam() else BossPosture.CHUNKS
+
+
 func chunks_lost() -> int:
-	_lost_peak = maxi(_lost_peak, BossPosture.CHUNKS - phase_chunks_left())
+	_lost_peak = maxi(_lost_peak, chunk_count() - phase_chunks_left())
 	return _lost_peak
 
 
@@ -957,7 +952,7 @@ func _pulse() -> void:
 		_strike_frames = STRIKE_FRAMES
 	if is_instance_valid(_core_ring) and _core_ring.contains(ball):
 		_meltdown_sear(ball)
-		hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage), Vector3.ZERO)
+		deal_big_hit(Vector3.ZERO, ChallengeDials.stage_mult("warden.pulse_damage", stage))
 	if _flaring >= 0:
 		_shrug_left = shrug_delay
 		if shrug_delay <= 0.0:

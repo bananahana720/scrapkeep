@@ -847,7 +847,9 @@ func _place_names() -> void:
 	_name_rects.clear()
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var view := get_viewport().get_visible_rect()
-	if is_inside_tree() and (get_tree().paused or (playing.is_valid() and not playing.call())):
+	# The screen labels are CanvasItems. Hiding the arch's Node3D alone
+	# leaves the choices floating above the falling drum.
+	if not visible or (is_inside_tree() and (get_tree().paused or (playing.is_valid() and not playing.call()))):
 		for gate in _gates:
 			var hidden := gate.get_node_or_null("Name") as Label
 			if hidden != null:

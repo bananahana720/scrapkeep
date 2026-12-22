@@ -333,7 +333,8 @@ func _check_park(game, path: String, stage: int) -> void:
 	if anchored:
 		t.check(label + " mount driver", w.mount_driver != null)
 		if w.mount_driver != null:
-			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % family)
+			var script := "dam" if family == "reactor" and mounting == "dam_face" else family
+			t.eq(label + " driver script", w.mount_driver.get_script().resource_path, "res://src/combat/warden_%s.gd" % script)
 	else:
 		t.check(label + " no mount driver", w.mount_driver == null)
 	t.near(label + " beacon radius", game.flow.beacon.radius, float(mark["reach_m"]))

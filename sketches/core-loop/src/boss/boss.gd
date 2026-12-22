@@ -650,7 +650,7 @@ func _crane_catch(i: int, ball: Vector3, magnet_at: Vector3) -> void:
 		var amount := clampi(int(round(ctx.run.mass * steal_share)), Rules.STEAL_MIN, steal_cap)
 		taken = ctx.run.lose_scrap(amount, ball, "crane")
 	if not reeling():
-		ctx.run.damage(ChallengeDials.damage("brindle", Rules.CRANE_DAMAGE, phase), "crane")
+		ctx.run.big_hit("crane", ChallengeDials.damage("brindle", 1.0, phase))
 		if not ctx.flow.in_play():
 			return
 	if taken <= 0:
@@ -1208,8 +1208,7 @@ func _reel_sear(ball: Vector3, cause: String) -> void:
 func _slag_hit(h, ball: Vector3, skim := false) -> void:
 	if not skim:
 		_reel_sear(ball, "brindle_slag")
-	var dmg := ChallengeDials.damage("brindle", Rules.SLAG_DAMAGE, phase) * (Rules.SKIM_SLAG_MULT if skim else 1.0)
-	ctx.run.damage(dmg, "brindle_slag")
+	ctx.run.big_hit("brindle_slag", ChallengeDials.damage("brindle", 1.0, phase) * (Rules.SKIM_SLAG_MULT if skim else 1.0))
 	if not ctx.flow.in_play():
 		return
 	_grace[h.get_instance_id()] = clock + Rules.SLAG_GRACE
@@ -1409,8 +1408,7 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	if not skim:
 		_reel_sear(ball, "brindle_charge")
-	var dmg := Rules.CHARGE_DAMAGE if skim else ChallengeDials.damage("brindle", Rules.CHARGE_DAMAGE, phase)
-	ctx.run.damage(dmg, "brindle_charge")
+	ctx.run.big_hit("brindle_charge", 1.0 if skim else ChallengeDials.damage("brindle", 1.0, phase))
 	if not ctx.flow.in_play():
 		return
 	_grace[h.get_instance_id()] = clock + Rules.CHARGE_GRACE

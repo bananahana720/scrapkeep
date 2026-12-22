@@ -42095,6 +42095,255 @@
    "exception_why": "Three distinct PBR surfaces required by brief: weathered oak (timber), forged iron hardware (sluice_iron), and painted signal-orange flag (signal_orange, no timber texture)."
   },
   {
+   "id": "dw_cable_drum",
+   "path": "res://assets/models/world_one/dw_cable_drum.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_cable_drum.py",
+    "solid_box": [
+     4.6,
+     4.6,
+     1.68
+    ],
+    "note": "Pivot at centre (0,0,0), axis Z. Spins at x=-5 and x=+5 on carriage."
+   }
+  },
+  {
+   "id": "dw_carriage",
+   "path": "res://assets/models/world_one/dw_carriage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_carriage.py",
+    "solid_box": [
+     15.0,
+     5.0,
+     3.96
+    ],
+    "note": "Pivot at centre (0,0,0). Rail trolley with cab, wheels, brake gear, and drum pillow blocks."
+   }
+  },
+  {
+   "id": "dw_carriage_detail1",
+   "path": "res://assets/models/world_one/dw_carriage_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_carriage.py",
+    "note": "Close-up chassis and cab rivet bolts for dw_carriage."
+   }
+  },
+  {
+   "id": "dw_count_box",
+   "path": "res://assets/models/world_one/dw_count_box.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_count_box.py",
+    "solid_box": [
+     14.0,
+     4.0,
+     1.0
+    ],
+    "note": "Pivot at centre (0,0,0). Nodes Box, Lens_1, Lens_2, Lens_3 facing -Z at x=-4.2,0,4.2."
+   },
+   "exception": {
+    "tris": 5000,
+    "verts": 10000,
+    "draws": 4
+   },
+   "exception_why": "Four required separate nodes (Box, Lens_1, Lens_2, Lens_3) require 4 draw surfaces minimum."
+  },
+  {
+   "id": "dw_eye_drum",
+   "path": "res://assets/models/world_one/dw_eye_drum.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum.py",
+    "solid_box": [
+     9.2,
+     9.2,
+     6.4
+    ],
+    "note": "Pivot at axle centre (0,0,0). Nodes Drum, Dial_Front, Dial_Back, Lens_Front, Lens_Back, Hand_Front, Hand_Back."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 18000,
+    "draws": 7
+   },
+   "exception_why": "Seven required separate nodes (Drum, Dial_Front/Back, Lens_Front/Back, Hand_Front/Back) require 7 draw surfaces minimum."
+  },
+  {
+   "id": "dw_eye_drum_detail1",
+   "path": "res://assets/models/world_one/dw_eye_drum_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum.py",
+    "note": "Close-up bezel, waist-hoop, and lens-collar bolt heads for dw_eye_drum."
+   }
+  },
+  {
+   "id": "dw_eye_drum_dw_dial_albedo",
+   "path": "res://assets/models/world_one/dw_eye_drum_dw_dial_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from dw_eye_drum.glb",
+   "provenance": {
+    "recipe": "tools/blender/world_one/_dw_common.py",
+    "note": "Baked 1024x1024 worn yellow clock enamel dial albedo."
+   }
+  },
+  {
+   "id": "dw_eye_drum_dw_dial_normal",
+   "path": "res://assets/models/world_one/dw_eye_drum_dw_dial_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from dw_eye_drum.glb",
+   "provenance": {
+    "recipe": "tools/blender/world_one/_dw_common.py",
+    "note": "Baked 1024x1024 worn yellow clock enamel dial normal map."
+   }
+  },
+  {
+   "id": "dw_eye_drum_dw_dial_roughness",
+   "path": "res://assets/models/world_one/dw_eye_drum_dw_dial_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from dw_eye_drum.glb",
+   "provenance": {
+    "recipe": "tools/blender/world_one/_dw_common.py",
+    "note": "Baked 1024x1024 worn yellow clock enamel dial roughness map."
+   }
+  },
+  {
+   "id": "dw_gate_jamb",
+   "path": "res://assets/models/world_one/dw_gate_jamb.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_gate.py",
+    "solid_box": [
+     1.0,
+     21.0,
+     1.0
+    ],
+    "note": "Pivot at foot (0,0,0). Vertical C-channel gate guide."
+   }
+  },
+  {
+   "id": "dw_gate_leaf",
+   "path": "res://assets/models/world_one/dw_gate_leaf.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_gate.py",
+    "solid_box": [
+     18.0,
+     21.0,
+     1.8
+    ],
+    "note": "Pivot at bottom centre (0,0,0). Ribs, rubber foot seal, signal orange stripe."
+   }
+  },
+  {
+   "id": "dw_ground_lamp",
+   "path": "res://assets/models/world_one/dw_ground_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_ground_lamp.py",
+    "solid_box": [
+     4.8,
+     0.12,
+     2.4
+    ],
+    "note": "Pivot at bottom centre (0,0,0). Nodes Frame, Chevron pointing +Z, flush <=0.12 m."
+   }
+  },
+  {
+   "id": "dw_hook_arm",
+   "path": "res://assets/models/world_one/dw_hook_arm.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_hook_arm.py",
+    "solid_box": [
+     4.96,
+     12.84,
+     1.55
+    ],
+    "note": "Pivot at top outer pin (0,0,0). Swings outward about Z; mirrored pair holds eye drum."
+   }
+  },
+  {
+   "id": "dw_rail",
+   "path": "res://assets/models/world_one/dw_rail.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_rail.py",
+    "solid_box": [
+     80.0,
+     2.0,
+     3.0
+    ],
+    "note": "Pivot at centre (0,0,0). Riveted girder rail with 11 cantilevered brackets."
+   }
+  },
+  {
+   "id": "dw_timber",
+   "path": "res://assets/models/world_one/dw_timber.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_timber.py",
+    "solid_box": [
+     15.0,
+     1.76,
+     1.72
+    ],
+    "note": "Pivot at centre (0,0,0). Squared log with two iron dogs at x=-5.4 and +5.4."
+   }
+  },
+  {
+   "id": "dw_timber_broken",
+   "path": "res://assets/models/world_one/dw_timber_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_timber.py",
+    "solid_box": [
+     15.0,
+     1.78,
+     1.78
+    ],
+    "note": "Nodes Third_1, Third_2, Third_3 (5 m each, own centre pivots, long splinters)."
+   },
+   "exception": {
+    "tris": 800,
+    "verts": 1600,
+    "draws": 3
+   },
+   "exception_why": "Three required separate nodes (Third_1, Third_2, Third_3) require 3 draw surfaces minimum."
+  },
+  {
    "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
    "class": "enemy",
    "ships": true,
@@ -44914,6 +45163,38 @@
    "exception_why": "Base (6 Highdraft surfaces) + swinging Bell (cast_bronze) + Lamp (8 draws)."
   },
   {
+   "id": "crown_perch_cage",
+   "path": "res://assets/models/world_three/crown_perch_cage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_perch_cage.py",
+    "solid_box": [
+     12.04,
+     3.92,
+     12.04
+    ],
+    "note": "Pivot at bottom centre (0,0,0). Open copper rib cup with tarred rope lashings and Lamp node."
+   }
+  },
+  {
+   "id": "crown_post_arrow",
+   "path": "res://assets/models/world_three/crown_post_arrow.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_post_arrow.py",
+    "solid_box": [
+     7.0,
+     4.0,
+     0.61
+    ],
+    "note": "Pivot at centre (0,0,0), faces +Z. Nodes Frame, Sail, Bulbs pointing down."
+   }
+  },
+  {
    "id": "crown_scorch",
    "path": "res://assets/models/world_three/crown_scorch.glb",
    "class": "prop",
@@ -44941,6 +45222,60 @@
      0.05,
      12.0
     ]
+   }
+  },
+  {
+   "id": "crown_spire_left",
+   "path": "res://assets/models/world_three/crown_spire_left.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "solid_box": [
+     8.0,
+     40.0,
+     15.02
+    ],
+    "note": "Pivot at centre (0,0,0). Banded stone outside, strike_glass veins on +X, flat -Z road with flush ladder."
+   }
+  },
+  {
+   "id": "crown_spire_left_detail1",
+   "path": "res://assets/models/world_three/crown_spire_left_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "note": "Flush cable clamp bolts along the -Z road face of crown_spire_left."
+   }
+  },
+  {
+   "id": "crown_spire_right",
+   "path": "res://assets/models/world_three/crown_spire_right.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "solid_box": [
+     8.0,
+     40.0,
+     15.02
+    ],
+    "note": "Pivot at centre (0,0,0). Banded stone outside, strike_glass veins on -X, flat -Z road with flush ladder."
+   }
+  },
+  {
+   "id": "crown_spire_right_detail1",
+   "path": "res://assets/models/world_three/crown_spire_right_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "note": "Flush cable clamp bolts along the -Z road face of crown_spire_right."
    }
   },
   {
@@ -48289,8 +48624,14 @@
   "crown_meter_cabinet",
   "crown_meter_cabinet_broken",
   "crown_meter_house",
+  "crown_perch_cage",
+  "crown_post_arrow",
   "crown_scorch",
   "crown_scorch_tile",
+  "crown_spire_left",
+  "crown_spire_left_detail1",
+  "crown_spire_right",
+  "crown_spire_right_detail1",
   "crown_storm_kite",
   "crown_storm_kite_broken",
   "cut_face_long",
@@ -49400,6 +49741,22 @@
   "dry_wash_1500x4x60",
   "dry_wash_1500x4x60_detail1",
   "dry_wash_1500x4x60_detail2",
+  "dw_cable_drum",
+  "dw_carriage",
+  "dw_carriage_detail1",
+  "dw_count_box",
+  "dw_eye_drum",
+  "dw_eye_drum_detail1",
+  "dw_eye_drum_dw_dial_albedo",
+  "dw_eye_drum_dw_dial_normal",
+  "dw_eye_drum_dw_dial_roughness",
+  "dw_gate_jamb",
+  "dw_gate_leaf",
+  "dw_ground_lamp",
+  "dw_hook_arm",
+  "dw_rail",
+  "dw_timber",
+  "dw_timber_broken",
   "elite_crest_arc_fence",
   "elite_crest_burrow_ambush",
   "elite_crest_cave_tremor",

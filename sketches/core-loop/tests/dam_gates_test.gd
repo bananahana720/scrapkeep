@@ -203,7 +203,7 @@ func _lip(leaf: MeshInstance3D) -> float:
 
 func _state(driver) -> Dictionary:
 	return {"gates_opened": driver.gates_opened, "sheet_left": driver.sheet_left, "riding": driver.riding,
-		"rides": driver.rides, "entered": driver.entered_sheet_cycle, "paid_cycle": driver.paid_cycle}
+		"rides": driver.rides}
 
 
 func _v3(a: Array) -> Vector3:

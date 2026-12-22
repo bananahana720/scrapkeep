@@ -1,0 +1,41 @@
+extends RefCounted
+# What a hit on the ball costs, in health. Shares are of the standard hull, so a
+# tougher pilot and hull parts still buy more hits. The share of an ordinary hit
+# rises by stage (`combat/landing_book.gd` STAGES).
+
+const STANDARD_HULL := 100.0
+# A big marked hit, on every stage.
+const BIG_HIT_SHARE := 0.2
+# While armour lasts it takes this much of a hit, so health moves from the first.
+const ARMOUR_SHARE := 0.5
+
+
+static func ordinary(share: float) -> float:
+	return STANDARD_HULL * share
+
+
+# `scale` is for a harder run or a glancing touch.
+static func marked(scale := 1.0) -> float:
+	return STANDARD_HULL * BIG_HIT_SHARE * scale
+
+# A big hit never takes the ball's speed: above this it pushes no way against
+# the motion, only a little sideways and a little up. Below it the ball is thrown
+# out of the mark as the attack says. The two meet over a short band.
+const KEEP_SPEED := 6.0
+const KEEP_BAND := 1.5
+const KEEP_SIDE := 0.3
+const KEEP_LIFT := 4.0
+
+
+# What a big hit's push may do to a ball moving at `velocity`.
+static func shove(velocity: Vector3, push: Vector3) -> Vector3:
+	var motion := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := motion.length()
+	if speed <= KEEP_SPEED:
+		return push
+	var heading := motion / speed
+	var flat := Vector3(push.x, 0.0, push.z)
+	var along := flat.dot(heading)
+	var kept := heading * maxf(along, 0.0) + (flat - heading * along).limit_length(KEEP_SIDE * speed)
+	kept.y = minf(push.y, KEEP_LIFT)
+	return push.lerp(kept, clampf((speed - KEEP_SPEED) / KEEP_BAND, 0.0, 1.0))

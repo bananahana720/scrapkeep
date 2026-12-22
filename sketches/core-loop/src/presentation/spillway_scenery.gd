@@ -156,7 +156,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_dome_gardens.glb", "range_m": 195.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_outfall.glb", "dry": "Spindrift", "range_m": 450.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
@@ -1349,7 +1349,14 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 		GraphicsPreset.register_scenery(part)
 		for i in part.mesh.get_surface_count():
 			var slot := part.mesh.surface_get_material(i).resource_name
-			part.set_surface_override_material(i, RELIEF_SURFACES[slot])
+			if slot == relief.get("dry", ""):
+				# This water is now supplied by the working gates.
+				var dry := StandardMaterial3D.new()
+				dry.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				dry.albedo_color = Color.TRANSPARENT
+				part.set_surface_override_material(i, dry)
+			else:
+				part.set_surface_override_material(i, RELIEF_SURFACES[slot])
 			if water != null and slot in ["Cutbank", "PondBank", "Spring"]:
 				water.reflect_on(part)
 	if relief.has("feet"):
