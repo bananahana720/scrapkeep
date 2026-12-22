@@ -1,90 +1,51 @@
 {
-  "bake_sha256": "b8ae154772fa66648b55d7f3fdfad3ed1718d87ffd3ac3ae617d9d5a993fe67c",
+  "bake_sha256": "3c66711b0e240c209328d16fe6f10d43dc31000ced1b0f2f3ea25afed1307d8f",
   "beacon_ok": true,
   "breaches": [
     {
-      "action": "move",
-      "detail": "within 40 m of the door: home chute_cutters (site loom_yard), collapse fin_rim_collapse (site loom_deck)",
-      "pocket": "camp_anvil",
-      "rule": "clear_ring"
-    },
-    {
       "action": "log",
       "detail": "no clear ray from the door to a line node within 240 m",
       "pocket": "cache_east_wing",
       "rule": "sight"
     },
     {
-      "action": "move",
-      "detail": "within 40 m of the door: home roost_kites (site kite_roost)",
-      "pocket": "cache_east_wing",
-      "rule": "clear_ring"
-    },
-    {
       "action": "log",
       "detail": "no clear ray from the door to a line node within 240 m",
       "pocket": "bounty_ore_bench",
       "rule": "sight"
-    },
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home mooring_anchor_crew (site mooring_mesa)",
-      "pocket": "bounty_ore_bench",
-      "rule": "clear_ring"
-    },
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home chute_cutters (site loom_yard), collapse fin_rim_collapse (site loom_deck)",
-      "pocket": "net_span_cache",
-      "rule": "clear_ring"
-    },
-    {
-      "action": "log",
-      "detail": "reward detour 318 m is not larger than the risk's 331 m",
-      "pocket": "cache_east_wing",
-      "rule": "detour_order"
-    },
-    {
-      "action": "fix",
-      "detail": "the larger detour (331 m) pays common, rare, want rare only",
-      "pocket": "bounty_ore_bench",
-      "rule": "pay"
     }
   ],
-  "bytes": 146087,
-  "edges": 32474,
+  "bytes": 147956,
+  "edges": 32455,
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 3725,
-    "line": 181,
+    "door_ok": 3739,
+    "line": 179,
     "open": 4584,
-    "sight_ok": 5869,
+    "sight_ok": 6650,
     "under": 35817
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "0e04b8d6692111f4e3b6e331652838d74c10e7ec6e7aa030a8c6addedb8a6ea2",
+  "graph_sha256": "4f02dc2afd7c7f062f94989d257401a6d327ce913d3c9c40481c87cf8d161fe6",
   "line_errors": [],
-  "line_path_nodes": 70,
-  "longest_est_m": 1732,
+  "line_path_nodes": 60,
+  "longest_est_m": 1794,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "ce7893578dcb25eb0247127a72220413cee7024c24d3a05cb0330189983eb832",
+  "park_sha256": "3de95157af8a54a20a1f7311de6b9ee7af3709e2a9e4b64b5637547900d58ea5",
   "pockets": [
     {
-      "clear_ring": [
-        "home chute_cutters (site loom_yard)",
-        "collapse fin_rim_collapse (site loom_deck)"
-      ],
-      "d_landmark": 497,
+      "clear_ring": [],
+      "d_landmark": 651,
       "d_spawn": 844,
-      "detour_m": 56,
+      "detour_m": 127,
       "door_at": [
         64,
         64
       ],
-      "door_m": 56,
+      "door_m": 127,
       "flags": [
         "open",
         "door_ok",
@@ -103,17 +64,15 @@
       "site": "loom_yard"
     },
     {
-      "clear_ring": [
-        "home roost_kites (site kite_roost)"
-      ],
+      "clear_ring": [],
       "d_landmark": 709,
       "d_spawn": 1021,
-      "detour_m": 318,
+      "detour_m": 332,
       "door_at": [
         312,
         -64
       ],
-      "door_m": 318,
+      "door_m": 332,
       "flags": [
         "open",
         "door_ok"
@@ -131,24 +90,22 @@
       "site": "kite_roost"
     },
     {
-      "clear_ring": [
-        "home mooring_anchor_crew (site mooring_mesa)"
-      ],
-      "d_landmark": 597,
-      "d_spawn": 1034,
-      "detour_m": 331,
+      "clear_ring": [],
+      "d_landmark": 620,
+      "d_spawn": 1025,
+      "detour_m": 271,
       "door_at": [
-        -264,
-        56
+        -248,
+        40
       ],
-      "door_m": 331,
+      "door_m": 271,
       "flags": [
         "open",
         "door_ok"
       ],
       "id": "bounty_ore_bench",
       "kind": "hauler_bounty",
-      "nearest_door": 805,
+      "nearest_door": 795,
       "nearest_door_id": "saddle_seam",
       "pay_named": "",
       "pay_rarities": [
@@ -160,18 +117,15 @@
       "site": "mooring_mesa"
     },
     {
-      "clear_ring": [
-        "home chute_cutters (site loom_yard)",
-        "collapse fin_rim_collapse (site loom_deck)"
-      ],
-      "d_landmark": 448,
+      "clear_ring": [],
+      "d_landmark": 636,
       "d_spawn": 871,
-      "detour_m": 24,
+      "detour_m": 111,
       "door_at": [
         32,
         104
       ],
-      "door_m": 24,
+      "door_m": 111,
       "flags": [
         "open",
         "door_ok",
@@ -191,7 +145,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 1054,
+      "d_landmark": 1115,
       "d_spawn": 300,
       "detour_m": 56,
       "door_at": [
@@ -215,8 +169,8 @@
       "site": "tram_halt"
     }
   ],
-  "reward_ratio": "0.796",
-  "ride_edges": 22,
+  "reward_ratio": "0.759",
+  "ride_edges": 23,
   "routes": {
     "east": [],
     "long": [],
@@ -225,13 +179,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1283,
+    "d_landmark": 1345,
     "farther_share": "0.039",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1283,
-  "spawn_beacon_share": "0.741",
+  "spawn_beacon_m": 1345,
+  "spawn_beacon_share": "0.750",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -248,15 +202,7 @@
   "zones": {
     "anchors": [
       {
-        "cost": 1224.5,
-        "d_landmark": 85.3,
-        "name": "keel_rib_w",
-        "on_route": true,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 1224.5,
+        "cost": 1286.3,
         "d_landmark": 85.3,
         "name": "keel_rib_e",
         "on_route": true,
@@ -264,7 +210,15 @@
         "viable": false
       },
       {
-        "cost": 1207.1,
+        "cost": 1266.4,
+        "d_landmark": 85.3,
+        "name": "keel_rib_w",
+        "on_route": true,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 1249.0,
         "d_landmark": 75.9,
         "name": "rope_field",
         "on_route": true,
@@ -280,35 +234,59 @@
         "viable": false
       },
       {
-        "cost": 952.0,
-        "d_landmark": 616.0,
-        "name": "kite_roost_fall",
+        "cost": 992.1,
+        "d_landmark": 632.0,
+        "name": "kite_winch_pad",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
+        "cost": 875.5,
+        "d_landmark": 582.7,
+        "name": "loom_net_pad",
         "on_route": false,
         "rank": 1,
         "viable": true
       },
       {
+        "cost": 873.9,
+        "d_landmark": 615.3,
+        "name": "glide_bowl",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 807.1,
-        "d_landmark": 454.6,
+        "d_landmark": 612.7,
         "name": "loom_yard",
         "on_route": false,
         "rank": 2,
         "viable": true
       },
       {
+        "cost": 785.7,
+        "d_landmark": 727.9,
+        "name": "loom_rim",
+        "on_route": false,
+        "rank": 3,
+        "viable": true
+      },
+      {
         "cost": 290.5,
-        "d_landmark": 1024.7,
+        "d_landmark": 1086.5,
         "name": "tram_head",
         "on_route": false,
         "rank": 0,
         "viable": false
       }
     ],
-    "count": 39,
+    "count": 47,
     "crossings": {
-      "drop": 11,
-      "ride": 18,
-      "walk": 36
+      "drop": 17,
+      "ride": 19,
+      "walk": 43
     },
     "hidden": [
       {

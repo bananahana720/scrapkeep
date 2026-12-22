@@ -20,7 +20,7 @@ const ROOMS := {
 		"log": "Survey tag: sealed adit by the barge apron, on no plan. Inside, a chalk tally of every shift that came back. Someone added yours.",
 	},
 	"highdraft_lookout": {
-		"world": 3, "map": "park_islands", "site": "fin_west", "at": [-48, -240], "skill": "grapple",
+		"world": 3, "map": "park_islands", "site": "fin_west_slot", "at": [-48, -240], "skill": "grapple",
 		"name": "Uncharted Lookout",
 		"log": "Rigging note: a hut on the west fin, never charted. One chair, facing where the Mind sits. Cushion worn. Visitor log signed: later.",
 	},
@@ -133,7 +133,7 @@ const WARDS := {
 	"flume_pond_ward": {"world": 1, "site": "weir_pond", "at": [-650, -690]},
 	"pit_wash_ward": {"world": 2, "site": "wash_berm", "at": [-464, -496]},
 	"sinkhole_cone_ward": {"world": 2, "site": "lava_channel_12", "at": [-226, -566]},
-	"islands_wing_ward": {"world": 3, "site": "mooring_pad_ramp", "at": [-168, 0]},
+	"islands_wing_ward": {"world": 3, "site": "loom_deck", "at": [-150, 60]},
 	"crown_bajada_ward": {"world": 3, "site": "bajada_head", "at": [-384, -496]},
 }
 

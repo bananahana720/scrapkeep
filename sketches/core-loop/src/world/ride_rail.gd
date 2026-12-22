@@ -108,6 +108,17 @@ func step(delta: float):
 	return velocity_at(time)
 
 
+# A rider may drop off a line on purpose once it has carried them this long.
+const HOLD_ON_S := 0.25
+
+
+func let_go() -> bool:
+	if mode != LINE or not active or time < HOLD_ON_S:
+		return false
+	active = false
+	return true
+
+
 const SET_DOWN := 10.0
 
 

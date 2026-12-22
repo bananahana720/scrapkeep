@@ -1077,7 +1077,18 @@ func _advance_from(cleared: int, velocity = null) -> void:
 		_end_run_won()
 		return
 	_settle_brindle_cobalt_pick()
-	enter_stage(cleared + 1, ctx.player.state.velocity if velocity == null else velocity, false)
+	enter_stage(cleared + 1, _arriving(cleared + 1, ctx.player.state.velocity if velocity == null else velocity), false)
+
+
+# A stage says how fast a ball at least rolls in. One that comes faster keeps its own speed.
+func _arriving(index: int, carried: Vector3) -> Vector3:
+	var map = ctx.terrain.map_for(index)
+	var least: float = map.arrival_cruise() * ctx.tuning.f("cruise") if map != null and map.has_method("arrival_cruise") else 0.0
+	var flat := Vector3(carried.x, 0.0, carried.z)
+	if flat.length() >= least:
+		return carried
+	var way: Vector3 = flat.normalized() if flat.length() > 0.01 else ctx.terrain.entry_heading(index)
+	return way * least + Vector3.UP * carried.y
 
 
 func _settle_brindle_cobalt_pick() -> void:

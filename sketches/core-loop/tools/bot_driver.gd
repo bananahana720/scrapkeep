@@ -1486,7 +1486,7 @@ func _swing_bites(aim: Dictionary, ball: Vector3, way: Vector3) -> bool:
 
 func _glide_hand(ball: Vector3, point: Vector3) -> void:
 	var player = game.player
-	if not player.kit.on("glide") or player.state.grounded or player.kit.hooked:
+	if not player.kit.can_glide() or player.state.grounded or player.kit.hooked:
 		_gliding = false
 		return
 	var way := Vector3(point.x - ball.x, 0.0, point.z - ball.z).normalized()
@@ -4937,7 +4937,7 @@ func _plate_shortcut(steer: Vector3, ball: Vector3) -> Dictionary:
 
 
 func _inside_thermal(ball: Vector3) -> bool:
-	if not game.flow.in_stage() or not game.player.kit.on("glide"):
+	if not game.flow.in_stage() or not game.player.kit.can_glide():
 		return false
 	var map = game.ctx.terrain.map()
 	if not "contraptions" in map:

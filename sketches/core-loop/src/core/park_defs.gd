@@ -83,11 +83,10 @@ const SINKHOLE_CARTWAY := {
 const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.
 const LOOKOUT_DECK := [
-	{"points": [[0, -728], [0, -606]], "width_m": 16.0, "plated": true},
-	{"points": [[0, -690], [-95, -590]], "width_m": 10.0, "plated": true},
+	{"points": [[0, -728], [0, -612]], "width_m": 16.0, "plated": true},
 ]
 # highdraft_scenery reads this per-map park dressing outside the stage rows so park and alpha keep the same keys.
-const LOOKOUT_LAMP := {"post": "hoodoo_post_23", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
+const LOOKOUT_LAMP := {"post": "lookout_cairn_2", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_flume": {"slickrock": true, "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
@@ -114,7 +113,7 @@ const PARK_PLACEMENTS := {
 		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-150.0, -460.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_islands": [
-		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-64.0, -488.0), "face": Vector2(0.0, -1.0)},
+		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-50.0, -440.0), "face": Vector2(1.0, 0.0)},
 	],
 	"park_crown": [
 		{"id": "crown_bet_crate", "device": "bet_crate", "at": Vector2(-200.0, -496.0), "face": Vector2(0.0, -1.0)},
@@ -126,7 +125,7 @@ const PARK_RELIC_SPOTS := {
 	"park_flume": Vector2(88.0, -496.0),
 	"park_pit": Vector2(88.0, -496.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
-	"park_islands": Vector2(-320.0, 112.0),
+	"park_islands": Vector2(-268.0, 128.0),
 	"park_crown": Vector2(112.0, -496.0),
 }
 
@@ -173,22 +172,22 @@ const WORLD_FINDS := {
 	},
 	"islands_truss_seep": {
 		"world": 3, "map": "park_islands", "kind": "crack",
-		"spots": [{"site": "carve_step_1", "at": [-528, 136], "face": [1, 0]}, {"site": "east_wing", "at": [240, 136], "face": [-1, 0]}],
+		"spots": [{"site": "net_bowl_deck", "at": [0, 692], "face": [0, -1]}],
 		"name": "Cloud Condensation Pocket",
-		"log": "Lookout note: net mist pools behind the carve step masonry. Warm grease tin left beside the valve.",
+		"log": "Lookout note: net mist pools under the south lip of the bowl. Warm grease tin left beside the valve.",
 		"codex": {"id": "highdraft_truss_seep", "category": "world", "name": "Mist Pocket",
 			"hint": "Wet stone above the cloud deck.",
-			"clue": "A damp cracked face off the carve step or east wing + a ram at speed",
+			"clue": "A damp cracked face on the south lip of the bowl + a ram at speed",
 			"text": "Highdraft rigging shelters collect cloud drip behind loose sandstone."},
 	},
 	"islands_lookout_radio": {
 		"world": 3, "map": "park_islands", "kind": "radio",
-		"spots": [{"site": "carve_step_1", "at": [-344, 136], "face": [1, 0]}, {"site": "net_post_run", "at": [56, 136], "face": [0, -1]}],
+		"spots": [{"site": "kite_roost", "at": [318, -5], "face": [-1, 0]}],
 		"name": "Roost Signal Box",
 		"log": "Tower diary: anemometer radio keeps ticking winds long after the vane snapped off.",
 		"codex": {"id": "highdraft_roost_radio", "category": "world", "name": "Lost Anemometer",
 			"hint": "Clicking wind gauges from inside the island rock.",
-			"clue": "A radio hum off the island fins or catch net + a ram at speed",
+			"clue": "A radio hum from the kite deck + a ram at speed",
 			"text": "The roost watch bricked their spare storm wireless into the mooring anchorage."},
 	},
 	"crown_meander_seep": {

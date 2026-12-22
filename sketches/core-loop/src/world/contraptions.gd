@@ -73,6 +73,7 @@ const GAUGE_REACH := 60.0
 const RAM_REACH := 2.8
 const SLAM_REACH := 4.5
 const THERMAL_LIFT := 34.0
+const THERMAL_RISE := 16.0
 const THERMAL_GAP := 1.5
 const WALL_REACH := 3.6
 const WALL_SPEED := 8.0
@@ -922,7 +923,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base: Vector3 = t["base"]
 		if Vector2(ball.x - base.x, ball.z - base.z).length() > t["spec"]["radius"] or ball.y < base.y or ball.y > base.y + t["spec"]["height"]:
 			continue
-		facts.append({"kind": "accel", "accel": Vector3.UP * THERMAL_LIFT})
+		var lift := clampf((THERMAL_RISE - velocity.y) / maxf(delta, 0.0001), 0.0, THERMAL_LIFT)
+		facts.append({"kind": "accel", "accel": Vector3.UP * lift})
 		if _thermal_quiet <= 0.0:
 			_thermal_quiet = THERMAL_GAP
 			facts.append({"kind": "fact", "fact": "thermal_ride", "at": ball})

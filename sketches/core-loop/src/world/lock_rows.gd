@@ -39,7 +39,7 @@ const ROWS := {
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "drill_crew"}},
 	},
 	"park_islands": {
-		"jobs": [SURGE, HAULER, {}], "breach_bit": 8,
+		"jobs": [CAMP, HAULER, {}], "breach_bit": 8,
 		"lock": {"id": "mooring_crew", "within_m": 200.0, "sentry": {"kind": "line_cutter", "within_m": 320.0, "ahead_m": 60.0, "side_m": 18.0}, "radius_m": 28.0, "ahead_m": 10.0, "max_s": 70.0, "wave_gap_s": 3.5,
 			"waves": [["line_cutter", "line_cutter", "kite_drone"], ["kite_drone", "chaser", "lobber"], ["line_cutter", "kite_drone", "gap_net"], ["line_cutter", "line_cutter", "kite_drone", "lobber"], ["kite_drone", "kite_drone", "gap_net", "chaser"], ["line_cutter", "line_cutter", "kite_drone", "gap_net"]],
 			"overtime": {"flow": [0.0, 0.0, 1.0], "elite": "ballast_heavy"}},

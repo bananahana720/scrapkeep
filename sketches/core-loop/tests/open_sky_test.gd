@@ -1,0 +1,192 @@
+extends SceneTree
+
+# A park with an air row (park_islands) gives every ball a sail and throws it back out of the net.
+#   - a ball that never touches Space rolls off the first deck, is thrown, and stands on the next one;
+#   - the net keeps a ball's own way: its speed along it never drops, and nothing sets its place;
+#   - the sail opens for a pilot with no glide of their own, and stays open while it rises;
+#   - Kest climbs higher on a held sail than a pilot without a glide;
+#   - Space lets go of a cable;
+#   - 60, 90 and 120 Hz give the same flight.
+# Each rate runs in its own child with isolated saves.
+
+const ChildRuns := preload("res://tests/trees/child_runs.gd")
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const StageLocks := preload("res://src/world/stage_locks.gd")
+const T := preload("res://tests/support/t.gd")
+
+const RATES := [60, 90, 120]
+const STAGE := 5
+const NEXT_DECK := Rect2(-70.0, -514.0, 140.0, 130.0)
+const LIP := Vector3(0.0, 100.6, -640.0)
+
+var _t := T.new("open_sky_test")
+var _g
+var _hz := 0
+var _out := {}
+
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hz="):
+			_hz = int(arg.trim_prefix("--hz="))
+	if _hz == 0:
+		_compare.call_deferred()
+	else:
+		_fly.call_deferred()
+
+
+func _compare() -> void:
+	var base := OS.get_user_data_dir().path_join("open-sky-%d" % OS.get_process_id())
+	var jobs := RATES.map(func(hz: int) -> Dictionary:
+		return {"script": "res://tests/open_sky_test.gd", "home": base.path_join(str(hz)), "args": ["--hz=%d" % hz]})
+	var seen := []
+	for result: Dictionary in ChildRuns.run(jobs, 240.0):
+		var numbers := {}
+		for line in String(result["log"]).split("\n"):
+			if line.begins_with("OPEN_SKY "):
+				numbers = JSON.parse_string(line.trim_prefix("OPEN_SKY "))
+			elif "-> FAIL" in line or "SCRIPT ERROR" in line:
+				print(line)
+		_t.check("%d Hz child" % RATES[seen.size()], result["code"] == 0 and not result["timed_out"] and not numbers.is_empty(), str(numbers))
+		seen.append(numbers)
+	ChildRuns.remove_tree(base)
+	if seen.all(func(n: Dictionary) -> bool: return not n.is_empty()):
+		for key: String in seen[1]:
+			var mid := float(seen[1][key])
+			for i in [0, 2]:
+				_t.near("%s at %d Hz against 90 Hz" % [key, RATES[i]], float(seen[i][key]), mid, maxf(1.5, absf(mid) * 0.06))
+	quit(_t.verdict())
+
+
+func _fly() -> void:
+	seed(1)
+	Engine.physics_ticks_per_second = _hz
+	StageLocks.active = false
+	_g = Game.new()
+	_g.test_mode = true
+	_g.table = "park"
+	root.add_child(_g)
+	while _g.flow == null:
+		await physics_frame
+	_g.player.source = Intent.Scripted.new()
+	_g.flow.press_start()
+	_g.flow.choose_class(0)
+	_g.ctx.calm = true
+	_g.flow.enter_stage(STAGE, Vector3.ZERO, false)
+	for i in 240:
+		await physics_frame
+	_g.run.set_max_hp(99999.0)
+	await _never_touches_space()
+	await _keeps_its_way()
+	await _sails()
+	await _lets_go()
+	print("OPEN_SKY " + JSON.stringify(_out))
+	quit(_t.verdict())
+
+
+func _start(at: Vector3, velocity: Vector3) -> void:
+	_g.world.ride = null
+	_g.player.source.hold = {"move": Vector2(0, 1)}
+	_g.player.reset_to(at, velocity)
+	_g.camera.snap(Vector3(velocity.x, 0.0, velocity.z).normalized())
+
+
+func _ball() -> Vector3:
+	return _g.player.ball_position()
+
+
+func _speed() -> Vector3:
+	return _g.player.state.velocity
+
+
+func _never_touches_space() -> void:
+	_start(LIP, Vector3(0.0, 0.0, 14.0))
+	var low := INF
+	var arrived := false
+	var frames := 0
+	while frames < 16 * _hz and not arrived:
+		await physics_frame
+		frames += 1
+		low = minf(low, _ball().y)
+		arrived = _g.player.state.grounded and NEXT_DECK.has_point(Vector2(_ball().x, _ball().z))
+	_t.check("a ball that never touches Space stands on the next deck", arrived, str(_ball()))
+	_t.check("it fell into the net on the way", low < 30.0 and low > 8.0, "lowest %.1f" % low)
+	_out["no_space_seconds"] = float(frames) / _hz
+	_out["no_space_lowest_y"] = low
+
+
+func _keeps_its_way() -> void:
+	_start(Vector3(0.0, 60.0, -560.0), Vector3(6.0, 0.0, 34.0))
+	var way := Vector3(6.0, 0.0, 34.0).normalized()
+	var slowest := INF
+	var last := _ball()
+	var jumped := 0.0
+	var thrown := 0.0
+	for i in int(3.2 * _hz):
+		await physics_frame
+		slowest = minf(slowest, _speed().dot(way))
+		jumped = maxf(jumped, last.distance_to(_ball()) - _speed().length() * 2.0 / _hz)
+		thrown = maxf(thrown, _speed().y)
+		last = _ball()
+		if _g.player.state.grounded:
+			break
+	_t.check("the net never takes speed off the ball's own way", slowest > 32.0, "slowest %.1f of 34.5" % slowest)
+	_t.check("the net never moves the ball by hand", jumped <= 0.5, "%.2f m" % jumped)
+	_t.check("the throw is the park's own number", absf(thrown - float(_g.ctx.terrain.map().air()["throw_up"])) < 3.0, "%.1f" % thrown)
+	_out["throw_up"] = thrown
+
+
+# How far a held sail carries, and how high a throw takes it, for a pilot with and without a glide.
+func _sails() -> void:
+	_t.eq("this pilot has no glide of their own", _g.player.kit.on("glide"), false)
+	var plain := await _sail()
+	_t.check("a held Space opens a sail", plain.gliding > 0.5, str(plain))
+	_t.check("it stays open while the ball rises", plain.rising > 0.1, str(plain))
+	_t.check("it sinks slower than a fall", plain.y > 60.0, str(plain))
+	_g.player.kit.set_on("glide", true)
+	var own := await _sail()
+	_g.player.kit.set_on("glide", false)
+	_t.check("a pilot who brings a glide climbs higher on it", own.top > plain.top + 4.0, "%.1f against %.1f" % [own.top, plain.top])
+	_out["sail_y"] = plain.y
+	_out["sail_z"] = plain.z
+	_out["sail_top"] = plain.top
+	_out["own_sail_top"] = own.top
+
+
+func _sail() -> Dictionary:
+	_start(Vector3(200.0, 90.0, -560.0), Vector3(0.0, 0.0, 24.0))
+	_g.player.state.air_actions = 0
+	_g.player.source.hold = {"move": Vector2(0, 1), "jump_held": true}
+	var top := -INF
+	var gliding := 0.0
+	var rising := 0.0
+	for i in 3 * _hz:
+		if i == _hz:
+			_g.player.set_velocity_now(_speed() + Vector3.UP * 24.0)
+		await physics_frame
+		top = maxf(top, _ball().y)
+		if _g.player.kit.gliding:
+			gliding += 1.0 / _hz
+			rising += float(_speed().y > 1.0) / _hz
+	return {"y": _ball().y, "z": _ball().z, "top": top, "gliding": gliding, "rising": rising}
+
+
+func _lets_go() -> void:
+	var line: Dictionary = {}
+	for row in _g.ctx.terrain.map().contraptions:
+		if row["kind"] == "cable" and row["id"] == "tramway":
+			line = row
+	var from: Vector3 = line["from"]
+	_start(from + Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 20.0))
+	for i in _hz:
+		await physics_frame
+		if _g.world.ride != null and _g.world.ride.time > 0.5:
+			break
+	_t.check("the ball is on the tram", _g.world.ride != null)
+	_g.player.source.press = {"jump_pressed": true}
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	_t.check("Space lets go of it", _g.world.ride == null)
+	_t.check("and keeps its speed", Vector2(_speed().x, _speed().z).length() > 18.0, str(_speed()))

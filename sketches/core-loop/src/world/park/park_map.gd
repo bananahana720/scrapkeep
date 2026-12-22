@@ -46,6 +46,10 @@ func _init(park_path := FIXTURE) -> void:
 	ok = true
 
 
+func air() -> Dictionary:
+	return park.get("air", {})
+
+
 func breathers() -> Array:
 	return BreatherRows.rows(title).duplicate(true) if ok else []
 
@@ -111,6 +115,10 @@ func fight_sites() -> Array:
 		out.append({"id": String(lock["id"]), "kind": "yard", "at": beacon,
 			"ring": Vector2(maxf(0.0, within * share - ahead - radius), within - ahead + radius)})
 	return out
+
+
+func arrival_cruise() -> float:
+	return float(park.get("arrives", {}).get("speed_cruise", 0.0))
 
 
 func handover() -> Dictionary:
@@ -183,7 +191,10 @@ func _fill() -> void:
 
 	ring_spots = []
 	for row in park.get("ring_rows", []):
-		ring_spots.append({"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))})
+		var spot := {"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
+		if row.has("y"):
+			spot["y"] = float(row["y"])
+		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 
@@ -228,8 +239,10 @@ func _scrap_trail() -> Dictionary:
 				points.append(points[-1].lerp(at, t))
 			break
 		points.append(at)
+	# Nothing lies where the ball is in the air: over a kicker, or over a glide in a park with open sky.
+	var open_sky := sky_below() > -INF
 	var ramps: Array = park["park_rows"].filter(func(r: Dictionary) -> bool:
-		return r["element"] == "kicker" and String(r.get("stamp", "")) == "")
+		return (r["element"] == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and r["verb"] == "glide"))
 	var gaps := []
 	var along := 0.0
 	var inside := false

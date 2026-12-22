@@ -2,7 +2,7 @@ extends SceneTree
 # Islands anchor posts (#241 ruling 6330671507 item 2): clear_zones skips a footprint that spans the park
 # (park_recipes.gd spans_park: park_map.gd mesa_edge's rule, a stamped terrain/coping band with no y whose size[2] reaches the
 # play rect's extent on its cross axis), and keeps every route lane.
-# (a) islands places 1,229 posts (it placed 0 of 1,730 before) and its full-width bands are no footprint zone;
+# (a) islands, whose decks stand apart over open sky, places its few loose rocks and no full-width band is left in it;
 # (b) the other five parks keep their post counts (pinned at b12fd171, unchanged at 74682daf);
 # (c) a full-width row's route lanes still clear a post;
 # (d) the cross axis on a non-square rect at yaw 0 and 90, and a full-width built solid (no stamp, or a y) keeps out.
@@ -11,11 +11,8 @@ extends SceneTree
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Posts per park at b12fd171 (clear_zones without the span rule; islands was 0), unchanged at 74682daf.
-# Re-pinned 2026-10-30 (clip audit): islands 1229 -> 1172, as anchor_posts drops a lane-edge post within ANCHOR_POST_M
-# of a post already kept (two lanes' edge posts at a joint, or an edge post on a lattice post, drew one post through another).
-# Re-pinned for Phase 2 park expansions: islands 1172 -> 3550 (22 sky_flank_field_* rows added in park_islands.json).
-const ISLANDS_POSTS := 3550
+# The loose rocks: three cairns behind the start and four posts round the bowl.
+const ISLANDS_POSTS := 7
 # Re-pinned 2026-10-23 (#241 gate, comment 6357833993): sinkhole 1281 -> 1282 at B12 #350 (main_tube_upper_post_11i moved
 # to (-27.3, -120.2) and now keeps a post); crown 5618 -> 5620 at B11 #321 (sentinel_36 and sentinel_50 moved and each now keeps a post).
 # Re-pinned 2026-10-26 (unit 10, the dam's canyon walls): dam 6059 -> 5184, because eighteen outskirts fields now stop
@@ -50,11 +47,7 @@ func _posts(park: Dictionary) -> int:
 func _run() -> void:
 	var islands := _park("islands")
 	_t.eq("(a) islands places its posts", _posts(islands), ISLANDS_POSTS)
-	var mesa := {}
-	for row: Dictionary in islands["park_rows"]:
-		if row["id"] == "lookout_mesa":
-			mesa = row
-	_t.check("(a) lookout_mesa spans the park", ParkRecipes.spans_park(mesa, islands))
+	_t.check("(a) no islands row spans the park", not islands["park_rows"].any(func(row: Dictionary) -> bool: return ParkRecipes.spans_park(row, islands)))
 	var footprints := ParkRecipes.clear_zones(islands).filter(func(z: Dictionary) -> bool: return not z.has("a"))
 	_t.check("(a) no footprint zone is 1,600 m across", footprints.all(func(z: Dictionary) -> bool: return (z["size"] as Vector2).y < 1600.0))
 	for name: String in PINNED:
