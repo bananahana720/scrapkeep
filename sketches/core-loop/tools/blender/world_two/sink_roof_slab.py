@@ -1,17 +1,17 @@
 """World 2 Sinkhole piece #2: sink_roof_slab.glb, sink_roof_slab_broken.glb, sink_roof_rim.glb.
 
-Built from clustered hexagonal basalt columns:
-  - `basalt_columns` on vertical column sides (tall fluted vertical ribs, zero level courses)
-  - `basalt_hex` on tops, undersides, and broken ends (6-sided column ends, varied depth)
-  - Stepped perimeter & hanging columns protruding 0.3..1.2 m so outlines read as natural broken rock.
+Built strictly from clusters of real vertical hexagonal basalt columns running top-to-bottom:
+  - `basalt_columns` on ALL vertical column sides (tall fluted vertical pencils, zero hex tiles on sides!)
+  - `basalt_hex` ONLY on top and underside column ends (hexagonal cave ceiling!)
+  - Underneath columns hang at varied lengths (0.3..1.15 m); zero straight box edges in the outline.
 
-File names, sizes, origins, and node names unchanged.
-Budgets: <= 2,500 tris for slab & rim, <= 2,000 tris for broken chunks.
+Budgets: <= 2,500 tris for slab & rim, <= 2,500 tris for broken chunks.
 """
 import math
 import os
 import sys
 
+import bmesh
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,47 +19,62 @@ import _camp_w2_common as w2  # noqa: E402
 from _camp_w2_common import Part, cbox, hn, g  # noqa: E402
 import common  # noqa: E402
 
+C_ROCK_LT = (0.88, 0.90, 0.94)
+C_ROCK_MID = (0.76, 0.79, 0.84)
+C_ROCK_WARM = (0.78, 0.80, 0.83)
+C_ROCK_SHADE = (0.64, 0.67, 0.72)
 
-def _add_hex_column(part, cx, cz, radius, y0, y1, color_side=w2.C_ROCK_DK, color_cap=w2.C_ROCK, cap_slot="basalt_hex", side_slot="basalt_columns"):
-    """Closed manifold 6-sided vertical basalt column with `basalt_columns` sides & `basalt_hex` ends."""
+
+def _add_hex_column(part, cx, cz, radius, y0, y1, yaw=0.08, side_col=C_ROCK_MID, cap_col=C_ROCK_LT,
+                    cap_slot="basalt_hex", side_slot="basalt_columns", tilt=(0.0, 0.0)):
+    """Closed manifold 6-sided vertical basalt column: vertical sides = basalt_columns, ends = basalt_hex."""
     bot = []
     top = []
     for k in range(6):
-        a = math.pi * k / 3.0 + 0.08
-        px = cx + math.cos(a) * radius
-        pz = cz + math.sin(a) * radius
-        bot.append(part.bm.verts.new(Vector(g(px, y0, pz))))
-        top.append(part.bm.verts.new(Vector(g(px, y1, pz))))
+        a = yaw + math.pi * k / 3.0
+        dx = math.cos(a) * radius
+        dz = math.sin(a) * radius
+        by = y0 + dx * tilt[0] * 0.5 + dz * tilt[1] * 0.5
+        ty = y1 + dx * tilt[0] + dz * tilt[1]
+        bot.append(part.bm.verts.new(Vector(g(cx + dx, by, cz + dz))))
+        top.append(part.bm.verts.new(Vector(g(cx + dx, ty, cz + dz))))
     f_bot = part.bm.faces.new(tuple(reversed(bot)))
     f_top = part.bm.faces.new(tuple(top))
-    part.paint([f_bot, f_top], cap_slot, color_cap)
+    part.paint([f_bot, f_top], cap_slot, cap_col)
     sides = []
     for k in range(6):
         kn = (k + 1) % 6
         sides.append(part.bm.faces.new((bot[k], bot[kn], top[kn], top[k])))
-    part.paint(sides, side_slot, color_side)
+    part.paint(sides, side_slot, side_col)
 
 
-def _add_chunk_prism(part, poly_xz, y0, y1, bevel_top=0.18, color_side=w2.C_ROCK_DK, color_cap=w2.C_ROCK, single_slot=None):
-    """Closed manifold rock prism: vertical sides get basalt_columns, top/bottom get basalt_hex."""
-    n = len(poly_xz)
-    cx = sum(p[0] for p in poly_xz) / n
-    cz = sum(p[1] for p in poly_xz) / n
-    bot = [part.bm.verts.new(Vector(g(x, y0, z))) for (x, z) in poly_xz]
-    top = []
-    for i, (x, z) in enumerate(poly_xz):
-        jt = (hn(i, int(cx * 3), int(cz * 5)) - 0.5) * bevel_top
-        dx, dz = x - cx, z - cz
-        s = 0.96
-        top.append(part.bm.verts.new(Vector(g(cx + dx * s, y1 + jt, cz + dz * s))))
-    f_bot = part.bm.faces.new(tuple(reversed(bot)))
-    f_top = part.bm.faces.new(tuple(top))
-    part.paint([f_bot, f_top], single_slot or "basalt_hex", color_cap)
-    sides = []
-    for i in range(n):
-        j = (i + 1) % n
-        sides.append(part.bm.faces.new((bot[i], bot[j], top[j], top[i])))
-    part.paint(sides, single_slot or "basalt_columns", color_side)
+def _col_color(idx):
+    return C_ROCK_WARM if idx % 4 == 1 else (C_ROCK_SHADE if idx % 3 == 0 else C_ROCK_MID)
+
+
+def _finish_rock(part, origin, parent):
+    bmesh.ops.recalc_face_normals(part.bm, faces=part.bm.faces[:])
+    return part.to_object(origin=g(*origin), parent=parent)
+
+
+def _hex_centers_in_box(hx, hz, step_x=1.52, step_z=1.34):
+    """Jittered hex lattice filling an elliptical/organic footprint (zero straight box edges!)."""
+    pts = []
+    rows = int(math.ceil(hz / step_z)) + 1
+    cols = int(math.ceil(hx / step_x)) + 1
+    idx = 0
+    for r in range(-rows, rows + 1):
+        off = step_x * 0.5 if (r % 2 != 0) else 0.0
+        cz = r * step_z
+        for c in range(-cols, cols + 1):
+            cx = c * step_x + off
+            # Organic rounded diamond/ellipse mask so perimeter steps naturally
+            d = (cx / (hx + 0.35)) ** 2 + (cz / (hz + 0.35)) ** 2
+            jitter_m = 0.88 + 0.24 * hn(c + 20, r + 20, 17)
+            if d <= jitter_m:
+                pts.append((cx, cz, idx))
+                idx += 1
+    return pts
 
 
 def build_whole():
@@ -68,108 +83,91 @@ def build_whole():
     rock = Part("Rock")
     steel = Part("Steel")
 
-    # Core 14 x 3 x 10 m faceted slab (sides = basalt_columns, top/under = basalt_hex)
-    poly = [
-        (-6.7, -4.6), (-2.1, -4.8), (2.4, -4.7), (6.7, -4.4),
-        (6.8, 0.2), (6.6, 4.5), (1.8, 4.8), (-2.6, 4.6),
-        (-6.7, 4.5), (-6.8, -0.3),
-    ]
-    _add_chunk_prism(rock, poly, 0.0, 2.90, bevel_top=0.18)
+    pts = _hex_centers_in_box(6.8, 4.7, step_x=1.62, step_z=1.42)
+    for (cx, cz, i) in pts:
+        r = 0.94 + hn(i, 1, 13) * 0.22
+        edge_t = min(1.0, math.hypot(cx / 6.8, cz / 4.7))
+        # Underside hangs irregularly (keep bottom >= 0.0 so whole slab sits flat when dropped, rim hangs!)
+        y_bot = 0.0 if edge_t < 0.72 else (0.18 + hn(i, 3, 29) * 0.78)
+        y_top = 2.65 + hn(i, 7, 37) * 0.75
+        _add_hex_column(
+            rock, cx, cz, r, y_bot, y_top,
+            yaw=0.05 + (i % 3) * 0.06,
+            side_col=_col_color(i), cap_col=C_ROCK_LT,
+            tilt=((hn(i, 2, 41) - 0.5) * 0.14, (hn(i, 4, 43) - 0.5) * 0.14),
+        )
 
-    # Stepped perimeter hexagonal basalt columns sticking out & dropping 0.3..1.1 m unevenly!
-    col_ring = [
-        (-6.35, -4.25), (-4.25, -4.55), (-1.95, -4.65), (0.35, -4.55), (2.65, -4.55), (4.85, -4.45), (6.45, -4.00),
-        (6.55, -1.75), (6.55, 0.65), (6.45, 2.95), (6.20, 4.35), (3.85, 4.55), (1.55, 4.65), (-0.85, 4.55),
-        (-3.25, 4.45), (-5.55, 4.35), (-6.55, 2.35), (-6.60, 0.05), (-6.55, -2.15),
-    ]
-    for i, (cx, cz) in enumerate(col_ring):
-        r = 0.56 + hn(i, 1, 13) * 0.28
-        drop = 0.30 + hn(i, 3, 29) * 0.72
-        rise = 0.15 + hn(i, 7, 37) * 0.48
-        _add_hex_column(rock, cx, cz, r, 0.0, 2.90 + rise, w2.C_ROCK_DK if i % 2 == 0 else w2.C_ROCK, w2.C_ROCK)
-        # Small hanging underside stub on alternating edge columns (kept >= y=0 so whole slab seats flat!)
-        if i % 3 == 0:
-            _add_hex_column(rock, cx * 0.78, cz * 0.74, r * 0.85, 0.0, 2.90 + drop * 0.5, w2.C_ROCK, w2.C_ROCK_DK)
-
-    # Heavy bolted iron roof-tie straps on underside (y=0.06) & outer rim collars
-    for sz in (-2.8, 0.0, 2.8):
-        cbox(steel, "steel", (13.6, 0.22, 0.42), (0.0, 0.14, sz), w2.C_IRON_LT, ch=0.02)
-        for sx in (-5.0, 0.0, 5.0):
+    # Heavy bolted iron roof-tie straps on underside & outer rim collars
+    for sz in (-2.4, 0.0, 2.4):
+        cbox(steel, "steel", (11.2, 0.24, 0.42), (0.0, 0.14, sz), w2.C_IRON_LT, ch=0.02)
+        for sx in (-4.2, 0.0, 4.2):
             w2.hex_bolt(steel, "steel", (sx, 0.04, sz), (0, -1, 0), r=0.10, h=0.12, color=w2.C_IRON_LT)
 
-    w2.finish_pivot(rock, (0.0, 0.0, 0.0), parent=root)
+    _finish_rock(rock, (0.0, 0.0, 0.0), root)
     w2.finish_pivot(steel, (0.0, 0.0, 0.0), parent=root, verdigris_y=0.4)
     w2.export_w2_camp(root, "sink_roof_slab", max_tris=2500, max_draws=3)
 
 
 def build_broken():
-    """Six separate interlocking basalt-hex chunk nodes (`Chunk_1..Chunk_6`)."""
+    """Six separate clustered hexagonal basalt column chunks (`Chunk_1..Chunk_6`)."""
     w2.setup_w2_slots()
     root = common.empty("SinkRoofSlabBroken")
-    polys = [
-        [(-6.8, -4.7), (-2.3, -4.8), (-1.9, -0.3), (-6.8, -0.1)],
-        [(-2.0, -4.8), (2.4, -4.7), (2.1, 0.2), (-1.6, -0.2)],
-        [(2.7, -4.7), (6.8, -4.5), (6.8, 0.4), (2.4, 0.1)],
-        [(-6.8, 0.2), (-1.8, 0.0), (-2.4, 4.7), (-6.8, 4.6)],
-        [(-1.5, 0.1), (2.1, 0.5), (1.9, 4.8), (-2.1, 4.7)],
-        [(2.4, 0.4), (6.8, 0.7), (6.7, 4.6), (2.2, 4.8)],
+    chunk_centers = [
+        (-4.5, -2.2), (0.0, -2.4), (4.5, -2.0),
+        (-4.4, 2.2), (0.1, 2.3), (4.5, 2.2),
     ]
-    for i, poly in enumerate(polys):
+    for i, (cx, cz) in enumerate(chunk_centers):
         p = Part(f"Chunk_{i + 1}")
-        cx = sum(pt[0] for pt in poly) / len(poly)
-        cz = sum(pt[1] for pt in poly) / len(poly)
-        col = w2.C_ROCK if i % 2 == 0 else w2.C_ROCK_DK
-        _add_chunk_prism(p, poly, 0.0, 2.55 + (i % 3) * 0.20, bevel_top=0.22, color_side=col, color_cap=col, single_slot="basalt_hex")
-        # Step two hex columns right off each broken chunk so debris reads as fallen basalt hexagons!
-        for k in range(2):
-            ang = i * 1.1 + k * 2.4
-            ox = cx + math.cos(ang) * 0.95
-            oz = cz + math.sin(ang) * 0.80
-            h_top = 2.95 + hn(i, k, 19) * 0.55
-            _add_hex_column(p, ox, oz, 0.62 + k * 0.12, 0.0, h_top, w2.C_ROCK_DK, w2.C_ROCK, cap_slot="basalt_hex", side_slot="basalt_hex")
-        w2.finish_pivot(p, (cx, 0.0, cz), parent=root)
-    w2.export_w2_camp(root, "sink_roof_slab_broken", max_tris=2000, max_draws=6)
+        # Cluster 7 tightly packed vertical hexagonal columns per chunk: vertical sides = basalt_columns, ends = basalt_hex!
+        offsets = [(0.0, 0.0, 1.08)]
+        for k in range(6):
+            a = k * (math.pi / 3.0) + i * 0.25
+            dist = 1.48 + hn(i, k, 11) * 0.22
+            offsets.append((math.cos(a) * dist, math.sin(a) * dist * 0.92, 0.84 + hn(i, k, 19) * 0.24))
+        for k, (ox, oz, r) in enumerate(offsets):
+            h_top = 1.65 + hn(i, k, 29) * 1.65 + (0.45 if k == 0 else 0.0)
+            _add_hex_column(
+                p, cx + ox, cz + oz, r, 0.0, h_top,
+                yaw=0.10 + k * 0.08,
+                side_col=_col_color(i + k), cap_col=C_ROCK_LT,
+                tilt=((hn(i, k, 37) - 0.5) * 0.22, (hn(i, k, 41) - 0.5) * 0.22),
+            )
+        _finish_rock(p, (cx, 0.0, cz), root)
+    w2.export_w2_camp(root, "sink_roof_slab_broken", max_tris=2500, max_draws=12)
 
 
 def build_rim():
-    """Torn basalt-column collar framing a 16 x 12 m skylight opening with hanging hex columns."""
+    """Torn basalt-column collar framing a 16 x 12 m skylight opening with hanging hex cave-ceiling columns."""
     w2.setup_w2_slots()
     root = common.empty("SinkRoofRim")
     rock = Part("RimRock")
     steel = Part("RimSteel")
 
-    segs = 18
-    for i in range(segs):
-        a0 = 2.0 * math.pi * i / segs
-        a1 = 2.0 * math.pi * (i + 1) / segs
-        oa0 = a0 - 0.03
-        oa1 = a1 + 0.03
-        irx, irz = 8.0, 6.0
-        orx, orz = 11.7 + hn(i, 1, 7) * 1.5, 9.5 + hn(i, 2, 13) * 1.5
-        jit0 = (hn(i, 3, 21) - 0.5) * 0.8
-        jit1 = (hn(i + 1, 3, 21) - 0.5) * 0.8
-        poly = [
-            (math.cos(oa0) * (irx + jit0), math.sin(oa0) * (irz + jit0)),
-            (math.cos(oa1) * (irx + jit1), math.sin(oa1) * (irz + jit1)),
-            (math.cos(oa1) * orx, math.sin(oa1) * orz),
-            (math.cos(oa0) * orx, math.sin(oa0) * orz),
-        ]
-        y_hi = 2.75 + hn(i, 4, 31) * 0.70
-        _add_chunk_prism(rock, poly, 0.0, y_hi, bevel_top=0.22)
+    # Inner ring (hanging low like a real basalt cave ceiling!) + staggered outer ring
+    for ring_idx, (irx, irz, count, r_min, r_max, hang_max) in enumerate([
+        (8.6, 6.6, 30, 0.92, 1.24, 1.35),
+        (10.5, 8.3, 34, 0.98, 1.32, 0.72),
+    ]):
+        for i in range(count):
+            a = 2.0 * math.pi * (i + ring_idx * 0.5) / count
+            rad_jit = (hn(i, ring_idx, 13) - 0.5) * 0.85
+            hx = math.cos(a) * (irx + rad_jit)
+            hz = math.sin(a) * (irz + rad_jit * 0.8)
+            r = r_min + hn(i, ring_idx, 29) * (r_max - r_min)
+            hang = 0.25 + hn(i, ring_idx, 43) * hang_max
+            y_top = 2.55 + hn(i, ring_idx, 59) * 1.15
+            _add_hex_column(
+                rock, hx, hz, r, -hang, y_top,
+                yaw=a + 0.12,
+                side_col=_col_color(i + ring_idx * 2), cap_col=C_ROCK_LT,
+                tilt=((hn(i, ring_idx, 67) - 0.5) * 0.08, (hn(i, ring_idx, 71) - 0.5) * 0.08),
+            )
+            if ring_idx == 0 and i % 3 == 0:
+                bx = math.cos(a) * (irx + 0.1)
+                bz = math.sin(a) * (irz + 0.1)
+                cbox(steel, "steel", (0.58, 0.22, 0.58), (bx, 0.32, bz), w2.C_RUST, ch=0.015)
 
-        # Hanging jagged basalt hex column stubs dropping 0.35..1.15 m below the torn skylight rim!
-        am = (a0 + a1) * 0.5
-        hx = math.cos(am) * (irx + 0.75)
-        hz = math.sin(am) * (irz + 0.75)
-        hang = 0.35 + hn(i, 5, 43) * 0.80
-        _add_hex_column(rock, hx, hz, 0.58 + hn(i, 6, 51) * 0.24, -hang, y_hi + 0.25, w2.C_ROCK_DK, w2.C_ROCK)
-
-        if i % 2 == 0:
-            bx = math.cos(am) * (irx + 0.35)
-            bz = math.sin(am) * (irz + 0.35)
-            cbox(steel, "steel", (0.52, 0.18, 0.52), (bx, 0.16, bz), w2.C_RUST, ch=0.015)
-
-    w2.finish_pivot(rock, (0.0, 0.0, 0.0), parent=root)
+    _finish_rock(rock, (0.0, 0.0, 0.0), root)
     w2.finish_pivot(steel, (0.0, 0.0, 0.0), parent=root, verdigris_y=0.3)
     w2.export_w2_camp(root, "sink_roof_rim", max_tris=2500, max_draws=3)
 
