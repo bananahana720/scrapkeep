@@ -107,10 +107,18 @@ func _pass(hz: int) -> void:
 			player.reset_to(Islands.slice_at(i, 85.0), roll)
 		for tick in 3:
 			await physics_frame
+		var cords := moorings.get_node("Braid%d/Cords" % (i + 1))
+		var piece := cords.get_child(0) as MeshInstance3D
+		var mat := piece.material_override as ShaderMaterial
+		var seam: float = mat.get_shader_parameter("cut_m")
+		var span: float = mat.get_shader_parameter("rope_length")
+		t.eq("three complete cords", cords.get_child_count(), 3 * roundi(span / 24.0))
+		t.check("cut meets an internal 24 m seam", seam > 0.0 and seam < span and is_zero_approx(fmod(seam, 24.0)))
 		t.eq("a cut switches to the eye", driver.plate_reading(hand).rope_goal, "smash_core")
 		t.check("rope %d exposes the eye at %d Hz" % [i + 1, hz], driver.open)
 		for tick in hz:
 			await physics_frame
+		t.near("all six free ends have opened", mat.get_shader_parameter("open"), 1.0, 0.001)
 		if T.plant_active("--plant-bowl"):
 			deck.rotation.x = 0.03
 		t.check("bowl stays still while island tilts", deck.global_transform == still and rig.tilt_deg > 0.0)

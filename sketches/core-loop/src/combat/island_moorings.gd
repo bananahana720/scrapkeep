@@ -1,16 +1,14 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const Strands := preload("res://src/combat/island_strands.gd")
 const Braid := preload("res://assets/shaders/island_braid.gdshader")
 
 var eye: Node3D
 var _rims: Array[MeshInstance3D] = []
 var _ropes: Array[Node3D] = []
 var _lines: Array[MeshInstance3D] = []
-var _dyes: Array = []
-var _braids: Array = []
-var _knot := 0
-var _cord_radius := 0.0
+var _strands: Array[Strands] = []
 var _tail: Array[MeshInstance3D] = []
 var _winches: Array[Node3D] = []
 var _tops: Array = []
@@ -33,7 +31,6 @@ func build(terrain, feet: Array, tops: Array, radius: float, aperture: float) ->
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	_tops = tops
-	_cord_radius = radius * 0.48
 	for i in feet.size():
 		var foot: Vector3 = feet[i]
 		foot.y = terrain.height(foot.x, foot.z)
@@ -41,23 +38,12 @@ func build(terrain, feet: Array, tops: Array, radius: float, aperture: float) ->
 		rope.name = "Braid%d" % (i + 1)
 		add_child(rope)
 		_ropes.append(rope)
-		var dyes := [_dye(Palette.CHARCOAL), _dye(Palette.SAND), _dye(Palette.AMBER)]
-		_dyes.append(dyes)
-		var braid := []
-		_braids.append(braid)
-		for j in 3:
-			var strand_points := PackedVector3Array([foot])
-			braid.append(strand_points)
-			var prev := foot
-			for k in range(1, 13):
-				var angle := TAU * (float(j) / 3.0 + k / 8.0)
-				var end := foot.lerp(tops[i], k / 12.0)
-				end += Vector3(cos(angle), 0, sin(angle)) * radius * 0.52
-				var strand := _mesh(rope, CylinderMesh.new(), dyes[j], "Strand")
-				_span(strand, prev, end, _cord_radius)
-				strand_points.append(end)
-				prev = end
-		_lines.append(_mesh(rope, CylinderMesh.new(), dyes[1], "Tie"))
+		var cords := Strands.new()
+		cords.name = "Cords"
+		rope.add_child(cords)
+		cords.build(foot, tops[i])
+		_strands.append(cords)
+		_lines.append(_mesh(rope, CylinderMesh.new(), _dye(Palette.SAND), "Tie"))
 		var drum := _mesh(rope, CylinderMesh.new(), _dark, "Winch")
 		drum.position = foot + Vector3.UP * 2.0
 		drum.scale = Vector3(radius, 2.5, radius)
@@ -113,17 +99,7 @@ func loosen(index: int) -> void:
 
 
 func part_braid(index: int, height: float) -> void:
-	var path: PackedVector3Array = _braids[index][0]
-	_knot = clampi(roundi(inverse_lerp(path[0].y, path[12].y, height) * 12.0), 2, 10)
-
-
-func _petal(path: PackedVector3Array, joint: int, upper: bool, spread: Vector3, amount: float) -> Vector3:
-	# Pinned ends and two free tips per strand. Both tips curl toward the anchor
-	# as they fan out, leaving the path through the impact point empty.
-	var length := 12 - _knot if upper else _knot
-	var u := 1.0 - absf(joint - _knot) / length
-	var back := (path[12 if upper else 0] - path[_knot]).normalized()
-	return path[joint] + (spread * 18.0 + back * (u * 13.0)) * u * u * amount
+	_strands[index].cut(height)
 
 
 func fray(index: int, t: float, base: Vector3, direction: Vector3, reach: float) -> void:
@@ -131,19 +107,8 @@ func fray(index: int, t: float, base: Vector3, direction: Vector3, reach: float)
 	if _lash.visible:
 		var angle := (1.0 - smoothstep(0.55, 1.0, t)) * PI * 0.5
 		_span(_lash, base, base + (Vector3.UP * sin(angle) + direction * cos(angle)) * reach, 2.8)
-	var rope := _ropes[index]
-	for dye in _dyes[index]:
-		dye.set_shader_parameter("fray", smoothstep(0.0, 0.35, t))
-	var amount := smoothstep(0.0, 0.55, t)
-	for j in 3:
-		var path: PackedVector3Array = _braids[index][j]
-		var spread := (path[_knot] - path[0].lerp(path[12], _knot / 12.0)).slide(Vector3.UP).normalized()
-		for k in 12:
-			var strand := rope.get_child(j * 12 + k) as MeshInstance3D
-			var start := _petal(path, k, k >= _knot, spread, amount)
-			var end := _petal(path, k + 1, k >= _knot, spread, amount)
-			_span(strand, start, end, _cord_radius)
-	rope.visible = t < 1.0
+	_strands[index].spread(smoothstep(0.0, 0.55, t))
+	_ropes[index].visible = t < 1.0
 
 
 func break_chain(at: Vector3) -> void:
