@@ -152,6 +152,17 @@
    "path": "res://assets/models/world_three/crown_scorch.glb",
    "class": "prop",
    "ships": true,
+   "loader": "src/presentation/highdraft_scenery.gd (Crown scorch strip with three-tongue tapered ends)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_scorch.py",
+    "solid_box": [2.06, 0.05, 12.00]
+   }
+  },
+  {
+   "id": "crown_scorch_tile",
+   "path": "res://assets/models/world_three/crown_scorch_tile.glb",
+   "class": "prop",
+   "ships": true,
    "loader": "src/presentation/highdraft_scenery.gd (Crown flat tileable scorch strip)",
    "provenance": {
     "recipe": "tools/blender/world_three/crown_scorch.py",
@@ -264,7 +275,7 @@
     "solid_box": [0.62, 8.00, 0.60],
     "note": "Mutually-exclusive Taut, Frayed, and Cut nodes (show one)."
    },
-   "exception": {"tris": 3000, "verts": 4600, "draws": 6},
+   "exception": {"tris": 3000, "verts": 6000, "draws": 6},
    "exception_why": "Three state nodes (Taut, Frayed, Cut) each using tarred_rope + cast_bronze thimbles (6 draws)."
   },
   {

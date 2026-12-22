@@ -149,14 +149,13 @@
   {"id": "incline_skip", "kind": "barge", "site": "pit", "recipe": "barge", "a": [90, -19.4, -225], "b": [90, -99.4, 100], "size": [14, 1.2, 14], "travel": 9, "dwell": 3, "offset": 0},
   {"id": "tipple_lift", "kind": "lift", "site": "tipple_deck", "recipe": "lift_platform", "at": [20, 262], "radius": 4.5, "rise": 40, "charge": 3.2, "offset": 0},
   {"id": "sump_geyser", "kind": "launcher", "site": "floor_sump", "recipe": "geyser_vent", "style": "geyser", "at": [-70, 128], "radius": 3.5, "target": [0, -58, 240], "floor": 16, "min_flight": 2.2, "charge": 3},
-  {"id": "rim_zip", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [60, 1.5, -298], "to": [150, -37.5, -178], "radius": 6, "floor": 22},
+  {"id": "rim_zip", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [44, 2.5, -298], "to": [135, -28.0, -188], "radius": 6, "floor": 24},
   {"id": "adit_valve", "kind": "valve", "site": "pit", "recipe": "gauge", "at": [190, -85], "door": {"at": [196, -85], "size": [10, 5, 1], "turn": 2.16}, "vent": null, "cache": {"at": [202, -85]}, "codex": {"id": "pit_adit_valve_cache", "title": "Back-door stash", "category": "world", "name": "Back-door stash", "hint": "A valve wheel guarding the adit back door.", "clue": "Ram the adit back-door valve + the sinking copper door", "text": "The pit crew locked spare parts behind the adit valve door when the bench shifts closed."}},
   {"id": "sealed_portal", "kind": "cracked_wall", "site": "pit", "recipe": "gauge", "finish": "bore", "at": [-112, -12], "size": [12, 7, 1.4], "turn": 1.24, "cache": {"at": [-122, -12], "face": [1, 0]}, "codex": {"id": "pit_sealed_portal_cache", "title": "Portal locker", "category": "world", "name": "Portal locker", "hint": "A cracked masonry portal deep in the pit.", "clue": "Roll fast through the cracked deep adit portal", "text": "Someone walled off the deep adit portal over a crate of salvaged rigging."}},
   {"id": "dust_devil_east", "kind": "thermal", "site": "pit", "recipe": "geyser_vent", "finish": "bore", "at": [210, -55], "radius": 5, "height": 62},
   {"id": "dust_devil_floor", "kind": "thermal", "site": "pit", "recipe": "geyser_vent", "finish": "bore", "at": [-30, 160], "radius": 12, "height": 60},
-  {"id": "skip_cable", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [175, -38.5, -125], "to": [120, -77.5, 25], "radius": 6, "floor": 22},
-  {"id": "west_winze_cable", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [-150, -58.5, -25], "to": [-100, -97.5, 170], "radius": 6, "floor": 22},
-  {"id": "copper_amphitheater_east_zip", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [250, -57.5, -60], "to": [175, -77, 125], "radius": 6, "floor": 24},
+  {"id": "skip_cable", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [143.8, -32.8, -175.0], "to": [188, -48.0, -78], "radius": 6, "floor": 26},
+  {"id": "floor_zip", "kind": "cable", "site": "pit", "recipe": "gauge", "finish": "bore", "from": [192.5, -51.2, -63.2], "to": [115, -96.5, 92], "radius": 6, "floor": 26},
   {"id": "hoist_overlook_zip", "kind": "cable", "site": "hoist_house", "recipe": "gauge", "finish": "bore", "from": [-175, -85.3, 255], "to": [-55, -97, 235], "radius": 6, "floor": 24}
  ],
  "weather_rows": [
@@ -164,11 +163,11 @@
   {"id": "dust_devils", "kind": "dust_squall", "trigger": {"on": "clock_tier", "value": 2}, "lead_s": 6, "live_s": 30, "gap_s": 90, "fog": {"density": 0.006, "color": "#c9a36b"}, "sky": "dust", "sound": "dust_hiss", "event_odds": {"bench3_drill_barge": 1.5}, "handling": "none"}
  ],
  "activity_rows": [
-  {"id": "cache_lip", "activity": "cracked_cache", "site": "pit", "at": [-190, -250], "pack": [], "pay": {"rarities": ["rare"]}},
+  {"id": "cache_lip", "activity": "cracked_cache", "site": "pit", "at": [-235, -245], "pack": [], "pay": {"rarities": ["rare"]}},
   {"id": "switchback_camp_site", "activity": "enemy_camp", "site": "switchback_camp", "at": [180, -160], "pack": ["burrower", "burrower", "drill_crew"], "pay": {"named": "rivet_plating"}},
-  {"id": "bench3_altar", "activity": "ambush_altar", "site": "pit", "at": [-180, -35], "pack": ["drill_crew", "lamp_swarm", "drill_crew"], "pay": {"rarities": ["common", "rare"]}},
+  {"id": "bench3_altar", "activity": "ambush_altar", "site": "pit", "at": [-205, -20], "pack": ["drill_crew", "lamp_swarm", "drill_crew"], "pay": {"rarities": ["common", "rare"]}},
   {"id": "moab_rim_relay", "activity": "hold_the_relay", "site": "pit", "at": [130, -240], "pack": [], "pay": {"rarities": ["common", "rare"]}},
-  {"id": "copper_bench_blazing_cache", "activity": "cracked_cache", "site": "pit", "at": [250, -60], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
+  {"id": "copper_bench_blazing_cache", "activity": "cracked_cache", "site": "pit", "at": [230, 5], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "rescue_rows": [
   {"id": "kest_cage", "site": "floor_sump", "at": [-144, 110], "face": [1, 0], "quest": "dig", "pilot": "demolitions_caster", "prompt": "free the digger"}
