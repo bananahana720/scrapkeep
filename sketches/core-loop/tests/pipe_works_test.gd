@@ -12,6 +12,8 @@ const T := preload("res://tests/support/t.gd")
 # mechanism taken away:
 #  - two ways, one landing: over the roof and through the hall both leave by the west side and reach
 #    the Warden; planted, a way-in door that will not break keeps the ball from the hall's exit;
+#  - the hall takes its time: a careful ball with no key held is 2.5 s in it and still reaches the Warden's yard, and
+#    one that stopped in the water comes out; planted, water twice as fast rushes it and no water leaves it there;
 #  - a ball overshooting on the roof throw's line is turned back toward the fight; planted, without
 #    the banked wall it runs on west;
 #  - the roof grate gives way under a jump and a slam and holds under a ball that only rolls over it;
@@ -30,8 +32,11 @@ const T := preload("res://tests/support/t.gd")
 const HALL_EXIT_Y := 16.0
 ## Both ways come down and roll on at the Warden at least this fast.
 const ROLL_MPS := 25.0
-## The hall's last door throws the ball out at least this fast.
-const HALL_MPS := 50.0
+## A ball that rolls into the hall this fast with no key held is a careful driver's. It is out at the channel's lip no
+## sooner than HALL_S, so the hall is there to be seen, and gets no faster than HALL_TOP_MPS.
+const CAREFUL_MPS: Array[float] = [20.0, 26.0]
+const HALL_S := 2.5
+const HALL_TOP_MPS := 40.0
 ## What a skilled way out adds over holding forward.
 const PAYS_MPS := 3.0
 ## How far west an overshoot may run before the wall has turned it.
@@ -71,6 +76,7 @@ func _run() -> void:
 	_t.eq("a ball in the yard under the roof's edge is in no water", _game.world.pipe_works.channel_under(IN_YARD), "")
 	var over: Dictionary = await _drive("over -3 v19")
 	await _two_ways(over)
+	await _hall_takes_its_time()
 	await _bend_keeps_speed()
 	await _overshoot()
 	await _grate(over)
@@ -104,13 +110,33 @@ func _two_ways(over: Dictionary) -> void:
 		_t.check("%s comes down and rolls on at the Warden" % way[0],
 			way[1].warden_s > 0.0 and way[1].roll_mps >= ROLL_MPS,
 			"%.1f s, rolling %.0f m/s" % [way[1].warden_s, way[1].roll_mps])
-	_t.check("the hall's door throws the ball out fast", through.exit_mps >= HALL_MPS, "%.0f m/s" % through.exit_mps)
 	var door := _row("destructible_rows", "hall_door_west")
 	door["drop_mps"] = 999.0
 	var shut: Dictionary = await _drive("through -3 v19")
 	_t.check("planted: a door that will not break keeps the ball from the hall's exit",
 		shut.exit_mps == 0.0 or shut.exit_y >= HALL_EXIT_Y, "%.0f m/s at y %.0f" % [shut.exit_mps, shut.exit_y])
 	door.erase("drop_mps")
+
+
+## With no key held at all: the hall carries a careful ball out to the Warden's yard, without making it a passenger.
+func _hall_takes_its_time() -> void:
+	for mps in CAREFUL_MPS:
+		var d: Dictionary = await Drive.hall(self, _game, 470.0, mps)
+		_t.check("into the hall at %.0f m/s with no key: %.1f s or more to the lip" % [mps, HALL_S], d.lip_s >= HALL_S and d.top_mps <= HALL_TOP_MPS,
+			Drive.describe_hall(d))
+		_t.check("into the hall at %.0f m/s with no key: it reaches the Warden's yard" % mps, d.yard_s > 0.0, Drive.describe_hall(d))
+	var still: Dictionary = await Drive.hall(self, _game, 500.0, 0.0)
+	_t.check("a ball that stopped in the hall's water comes out by itself", still.lip_s > 0.0, Drive.describe_hall(still))
+	var race := _row("pipe_rows", "hall_race")
+	var plain := race.duplicate()
+	race.merge({"flow_mps": 62, "push": 40, "wet_only": false}, true)
+	var rushed: Dictionary = await Drive.hall(self, _game, 470.0, CAREFUL_MPS[1])
+	_t.check("planted: water at 62 m/s from wall to wall rushes it through", rushed.lip_s < HALL_S, Drive.describe_hall(rushed))
+	race.merge({"flow_mps": 0, "push": 0}, true)
+	var dead: Dictionary = await Drive.hall(self, _game, 500.0, 0.0)
+	_t.check("planted: without running water a stopped ball stays", dead.lip_s < 0.0, Drive.describe_hall(dead))
+	race.clear()
+	race.merge(plain)
 
 
 func _bend_keeps_speed() -> void:

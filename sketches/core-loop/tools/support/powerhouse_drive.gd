@@ -25,6 +25,10 @@ const BREAKABLE: Array[String] = ["hall_door_west", "hall_door_out", "powerhouse
 const BEND_Z := 504.0
 const ROOF_Y := 12.0
 const PAST_X := 60.0
+## The hall's first door, the middle of its floor there, and the end of its channel outside the last door.
+const HALL_X := 113.5
+const HALL_DOOR_Z := 484.0
+const LIP_X := 79.0
 
 
 static func boot(tree: SceneTree) -> Node:
@@ -167,6 +171,44 @@ static func drive(tree: SceneTree, game: Node, line: Dictionary) -> Dictionary:
 	out.broke = BREAKABLE.filter(func(id): return game.ctx.destructibles.state_of(id) == "shattered")
 	out.end = player.ball_position()
 	return out
+
+
+## A ball let go on the hall's middle at `from_z` with `mps` along it and no key held: how fast it gets, how long it
+## takes from the first door to the channel's lip outside, and how long to the Warden's yard. -1 is never.
+static func hall(tree: SceneTree, game: Node, from_z: float, mps: float) -> Dictionary:
+	game.world.rebuild_pipe_works()
+	game.world.rebuild_destructibles()
+	for i in 3:
+		await tree.physics_frame
+	var player = game.player
+	player.source.hold = {}
+	var ground: float = game.ctx.terrain.height(HALL_X, from_z) + 1.15 if from_z < HALL_DOOR_Z else 2.0
+	player.reset_to(Vector3(HALL_X, ground, from_z), Vector3(0.0, 0.0, mps))
+	var rate := Engine.physics_ticks_per_second
+	var out := {"top_mps": 0.0, "lip_s": -1.0, "yard_s": -1.0, "end": Vector3.ZERO}
+	var door_at := -1
+	for tick in 14 * rate:
+		await tree.physics_frame
+		var at: Vector3 = player.ball_position()
+		if door_at < 0:
+			if at.z < HALL_DOOR_Z:
+				continue
+			door_at = tick
+		out.end = at
+		var since := float(tick - door_at) / rate
+		if out.lip_s < 0.0:
+			out.top_mps = maxf(out.top_mps, player.state.velocity.length())
+			if at.x < LIP_X:
+				out.lip_s = since
+		elif Vector2(at.x, at.z).distance_to(WARDEN) <= ARRIVED_M:
+			out.yard_s = since
+			break
+	return out
+
+
+static func describe_hall(d: Dictionary) -> String:
+	return "lip after %.2f s, %.0f m/s at the fastest, yard after %.1f s, end (%.0f, %.0f, %.0f)" % [d.lip_s, d.top_mps, d.yard_s,
+		d.end.x, d.end.y, d.end.z]
 
 
 ## The deepest fall of the speed below its best so far: what share, from what, to what and where.
