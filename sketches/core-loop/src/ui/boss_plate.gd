@@ -172,7 +172,8 @@ func pips() -> Array:
 	if not active() or rogue():
 		return list
 	var left: int = _warden.chunks_left()
-	for i in BossPosture.CHUNKS:
+	var total: int = _warden.chunk_count() if _warden.has_method("chunk_count") else BossPosture.CHUNKS
+	for i in total:
 		list.append({"filled": i < left, "cracked": i == left - 1 and _warden.chunk_cracked()})
 	return list
 

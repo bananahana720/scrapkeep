@@ -209,17 +209,17 @@ func _land(delta: float) -> void:
 	if t < 1.0:
 		return
 	# Never materialise a new collision surface through a rolling ball.
-	var p: Vector3 = _pilot.shown_position() - rest.origin
-	if absf(p.x) < 19.0 and p.z > -62.0 and p.z < 138.0 and p.y + rest.origin.y < tip_point().y + 2.0:
+	var p: Vector3 = _pilot.shown_position()
+	if (p - tip_point()).slide(Vector3.UP).length() < 5.0 and p.y < tip_point().y + 2.0:
 		return
-	_road = build_road(tip_point(), _ground)
+	_road = build_road(tip_point(), _ground, p)
 	landmark.add_child(_road)
 	_road.top_level = true
 	_road.global_transform = Transform3D.IDENTITY
 	set_physics_process(false)
 
 
-static func build_road(crest: Vector3, ground) -> StaticBody3D:
+static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "KeelRoad"
 	body.collision_layer = Augments.WORLD_MASK
@@ -231,14 +231,18 @@ static func build_road(crest: Vector3, ground) -> StaticBody3D:
 		var z := 4.0 * i
 		var rise := 1.0 - smoothstep(0.0, 60.0 if z < 0.0 else 132.0, absf(z))
 		var row := PackedVector3Array()
-		for x in [-16, -11, 0, 11, 16]:
+		for x in range(-16, 17, 2):
 			var point := crest + Vector3(x, 0, z)
 			var floor_y: float = ground.height(point.x, point.z)
-			point.y = lerpf(floor_y - 0.25, crest.y, rise * (1.0 - absf(x) / 16.0))
+			# Shape a gentle entry under a pilot already on the runout.
+			# The surface remains fixed for the rest of the stage.
+			var clearance := smoothstep(4.0, 20.0, (point - pilot).slide(Vector3.UP).length())
+			var bank := 1.0 - smoothstep(0.0, 16.0, absf(x))
+			point.y = lerpf(floor_y - 0.25, crest.y, rise * minf(bank, clearance))
 			row.append(point)
 		if not prev.is_empty():
 			for j in range(row.size() - 1):
-				var color := Color("e5a044") if j == 0 or j == 3 else Color("846849") if i % 4 else Color("d2c5a5")
+				var color := Color("e5a044") if j < 3 or j >= row.size() - 4 else Color("846849") if i % 4 else Color("d2c5a5")
 				surface.set_color(color)
 				for vertex in [prev[j], prev[j + 1], row[j], row[j], prev[j + 1], row[j + 1]]:
 					surface.add_vertex(vertex)

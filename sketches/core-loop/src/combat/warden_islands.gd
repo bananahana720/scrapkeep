@@ -45,6 +45,7 @@ var _stamp := 0.0
 var _on_foot := false
 var _lift := false
 var _can_launch := false
+var _inbound := false
 
 
 func charge_allowed(_warden) -> bool:
@@ -83,6 +84,12 @@ func step(w, delta: float) -> void:
 		return
 	var foot: Vector3 = FEET[cleared]
 	var near := at.distance_to(w.home) < 300.0
+	# The outward arc of the wheel and the flight away after a hit
+	# both pass above rope height. Only call the cut on the inbound leg.
+	if p.state.grounded or at.y < 61.0:
+		_inbound = false
+	elif at.y > 76.0 and v.dot((foot - at).slide(Vector3.UP).normalized()) > 8.0:
+		_inbound = cleared > 0 or at.z > 100.0
 	if near:
 		_waiting += delta
 		if _waiting >= 20.0:
@@ -142,6 +149,7 @@ func _strike(w, speed: float) -> void:
 	_signal_hit(w, speed)
 	_sound(w, "smash_crack", w.global_position, 0.85)
 	cleared += 1
+	_inbound = false
 	open = false
 	turns = 0
 	_inside = false
@@ -243,6 +251,10 @@ func _sound(w, sound: String, point: Vector3, pitch: float) -> void:
 			root.presentation.audio.play_at("slammed", point, 0.0, pitch, "SFX", sound)
 
 
+func chunk_count() -> int:
+	return FEET.size()
+
+
 func mooring_route() -> Dictionary:
 	var i := mini(cleared, FEET.size() - 1)
 	return {"done": cleared == FEET.size(), "cleared": cleared, "turns": turns, "open": open,
@@ -250,7 +262,9 @@ func mooring_route() -> Dictionary:
 
 
 func plate_reading(w) -> Dictionary:
-	if cleared >= FEET.size() or w.target == null:
+	if cleared >= FEET.size():
+		return {"rope_goal": "roll_gate"}
+	if w.target == null:
 		return {}
 	var at: Vector3 = w.target.shown_position()
 	if at.z < -140.0:
@@ -258,7 +272,7 @@ func plate_reading(w) -> Dictionary:
 	var goal := "ride_wheel" if cleared > 0 else "ride_tram"
 	if open:
 		goal = "smash_core"
-	elif at.y > 68.0 and (at.z > 100.0 or cleared > 0):
+	elif _inbound:
 		goal = "cut_rope"
 	elif turns > 0 or (cleared == 0 and at.z > 250.0):
 		goal = "ram_winch"
@@ -274,6 +288,6 @@ func plate_targets(w) -> Array[Dictionary]:
 		result.append({"at": slice_at(cleared, 85.0), "what": "rope"})
 	elif goal == "ram_winch":
 		result.append({"at": FEET[cleared], "what": "winch"})
-	elif goal != "":
+	elif goal in ["ride_tram", "ride_wheel"]:
 		result.append({"at": RIDES[cleared], "what": "lift"})
 	return result

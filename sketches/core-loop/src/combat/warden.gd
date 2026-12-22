@@ -932,7 +932,7 @@ static func pulse_cycle(at_stage := 0) -> float:
 
 
 func chunks_lost() -> int:
-	_lost_peak = maxi(_lost_peak, BossPosture.CHUNKS - phase_chunks_left())
+	_lost_peak = maxi(_lost_peak, chunk_count() - phase_chunks_left())
 	return _lost_peak
 
 
@@ -1166,6 +1166,12 @@ func staggered() -> bool:
 
 func stagger_left() -> float:
 	return _posture.stagger_left
+
+
+func chunk_count() -> int:
+	if mount_driver != null and mount_driver.has_method("chunk_count"):
+		return mount_driver.chunk_count()
+	return BossPosture.CHUNKS
 
 
 func chunks_left() -> int:
