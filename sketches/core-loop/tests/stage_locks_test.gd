@@ -387,7 +387,7 @@ func _vent_card() -> void:
 	game.run.hp = game.run.max_hp * 0.5
 	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
 	var fought: bool = await look.call(0.0)
-	_t.check("no vent card while the Warden is awake", game.flow.engaged() and game.build.economy.can_repair() and not fought,
+	_t.check("the vent sells nothing and shows no card while the Warden is awake", game.flow.engaged() and not game.build.economy.can_repair() and not fought,
 		"engaged %s, can repair %s, card %s" % [game.flow.engaged(), game.build.economy.can_repair(), fought])
 	game.flow.unseal()
 	# The exit gates stand by this beacon; without them the card at the vent is the vent's own.
