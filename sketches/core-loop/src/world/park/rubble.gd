@@ -33,6 +33,7 @@ static func chunk_of(x: float, z: float) -> Vector2i:
 
 func start(map_id: String, threaded: bool) -> void:
 	name = "Rubble"
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_path = "res://assets/park/%s/rubble.bin" % map_id
 	_world = WORLD.get(map_id, "w1")
 	if not ResourceLoader.exists(KIT % [_world, "stone_a"]):

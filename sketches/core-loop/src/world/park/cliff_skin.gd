@@ -29,6 +29,8 @@ static func mask(map_id: String) -> Texture2D:
 
 func start(map_id: String, threaded: bool) -> void:
 	name = "Cliffs"
+	# A park behind the menu or a pause goes on loading.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_path = "res://assets/park/%s/cliffs.res" % map_id
 	if not threaded or ResourceLoader.load_threaded_request(_path) != OK:
 		_pack = load(_path)
@@ -39,6 +41,16 @@ func start(map_id: String, threaded: bool) -> void:
 
 func is_ready() -> bool:
 	return _path.is_empty() and _pack == null
+
+
+# Hangs all that is left at once. A park that is shown now cannot wait for more frames.
+func finish() -> void:
+	if not _path.is_empty():
+		_pack = ResourceLoader.load_threaded_get(_path)
+		_path = ""
+	if _pack != null:
+		_hang(-1)
+	set_process(false)
 
 
 func _process(_delta: float) -> void:

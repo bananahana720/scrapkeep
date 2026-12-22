@@ -8,6 +8,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Bake := preload("res://tools/park_cliff_bake.gd")
 const ParkBake := preload("res://tools/park_region_bake.gd")
 const ALLOWED_M := 0.3
@@ -49,6 +50,17 @@ func _run() -> void:
 			t.check("a skin half a metre off is caught", pushed.worst > ALLOWED_M, "%.2f m" % pushed.worst)
 			t.check("a missing tile is caught", _bare_cells(ground, tiles.slice(1), places.slice(1)) > 0)
 			t.check("a missing tile leaves gaps", _gaps(ground.mask(), tiles.slice(1), places.slice(1)).size() > STRAY)
+		if seen == 1:
+			# A stage that opens early asks its ground to finish. The ground shows only once its rock is there.
+			var hurried := ParkTerrain.new()
+			hurried._skin = CliffSkin.new()
+			hurried.add_child(hurried._skin)
+			root.add_child(hurried)
+			hurried._skin.start(map_id, true)
+			hurried.finish()
+			t.check("a park that opens early has its rock at once", hurried._skin.is_ready() and hurried._skin.get_child_count() == tiles.size(),
+				"%d of %d tiles" % [hurried._skin.get_child_count(), tiles.size()])
+			hurried.free()
 	t.check("a park has drawn rock", seen > 0)
 	quit(t.verdict())
 

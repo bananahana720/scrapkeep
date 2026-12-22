@@ -82,7 +82,61 @@ func _sample() -> bool:
 			_start[at] = _signs.size()
 			for level in range(low, high + 1):
 				_signs.append(1 if shape.solid(level * LATTICE_M) < 0.0 else 0)
+	if any:
+		_drop_strays(1)
+		_drop_strays(0)
 	return any
+
+
+# Rock that hangs in the air is taken away (kind 1), a hollow no one can look into is filled (kind 0).
+# What reaches the side of the tile may go on in the next one and stays.
+func _drop_strays(kind: int) -> void:
+	# To the sample above and below in the same column, then to the four columns beside it.
+	var near: Array[int] = [0, 0, 1, -1, SIDE, -SIDE]
+	var seen := PackedByteArray()
+	seen.resize(_signs.size())
+	var open := PackedInt64Array()
+	for at in SIDE * SIDE:
+		if _start[at] < 0:
+			continue
+		var side := at % SIDE == 0 or at % SIDE == SIDE - 1 or at < SIDE or at >= SIDE * (SIDE - 1)
+		var base := 0 if kind == 1 else _high[at] - _low[at]
+		# Below its samples a column is all rock, above them all air, and what lies beside that hangs on to it.
+		var lowest := _high[at]
+		var highest := _low[at]
+		for turn in range(2, 6):
+			var to: int = at + near[turn]
+			if to >= 0 and to < SIDE * SIDE and _start[to] >= 0:
+				lowest = mini(lowest, _high[to])
+				highest = maxi(highest, _low[to])
+		for step in _high[at] - _low[at] + 1:
+			var held := _low[at] + step < highest if kind == 1 else _low[at] + step > lowest
+			if (side or held or step == base) and _signs[_start[at] + step] == kind and seen[_start[at] + step] == 0:
+				seen[_start[at] + step] = 1
+				open.append(at * 65536 + step)
+	while not open.is_empty():
+		var here := open[open.size() - 1]
+		open.resize(open.size() - 1)
+		var at := here / 65536
+		var level := here % 65536 + _low[at]
+		for turn in 6:
+			var to: int = at + near[turn]
+			if to < 0 or to >= SIDE * SIDE or _start[to] < 0:
+				continue
+			var step := level + (1 if turn == 0 else -1 if turn == 1 else 0) - _low[to]
+			if step < 0 or step > _high[to] - _low[to]:
+				continue
+			var k := _start[to] + step
+			if seen[k] == 0 and _signs[k] == kind:
+				seen[k] = 1
+				open.append(to * 65536 + step)
+	for at in SIDE * SIDE:
+		if _start[at] < 0:
+			continue
+		for step in _high[at] - _low[at] + 1:
+			var k := _start[at] + step
+			if _signs[k] == kind and seen[k] == 0:
+				_signs[k] = 1 - kind
 
 
 func _solid_at(at: int, level: int) -> int:

@@ -626,6 +626,8 @@ func _start_build(tasks: int) -> void:
 func finish() -> void:
 	while phase != Phase.IDLE and phase != Phase.READY:
 		_pump(true)
+	if _skin != null:
+		_skin.finish()
 
 
 func _ready() -> void:
