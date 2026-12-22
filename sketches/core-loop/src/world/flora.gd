@@ -1,7 +1,7 @@
 extends Node3D
 
-# The plants of a park: one batch per species and step of detail, plus one mesh
-# of litter and contact shade draped over the ground under all of them.
+# The plants of a park: one batch per cell, species and step of detail, plus the
+# litter and contact shade draped over the ground under them.
 
 const Rows := preload("res://src/world/flora_rows.gd")
 const LEAF := preload("res://assets/shaders/flora_leaf.gdshader")
@@ -14,17 +14,24 @@ const LEAF_SEEN_M := 45.0
 const WIND := Vector2(0.82, 0.57)
 const DIR := "res://assets/plants/"
 const FADE_M := 4.0
-const PATCH_CELLS := 14
+const PATCH_CELLS := 14		# the finest a litter patch is cut
+const LITTER_SEEN_M := 140.0
+const CELL_M := 128.0		# plants this near share their draws, so far ledges cull
+const NEAR_CELL_M := 32.0	# and a step that reaches less far is cut finer: all of a
+# drawn cell's vertices are worked, also of the plants its shader then drops
+const CELL_PAD_M := 8.0		# how far a plant stands out from its foot
+const SHRUB_REACH_M := 300.0	# what is drawn no further is low: far off, its shade is lost
 const LITTER_TILE := Rect2(0.5, 0.5, 0.25, 0.25)
 
 var _materials: Array[ShaderMaterial] = []
 
 
 static func stands_for(map) -> Array:
-	return Rows.STANDS.get(map.get("title"), [])
+	var path := Rows.STANDS_FILE % map.get("title")
+	return JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else []
 
 
-# `stands` are [species, x, z, turn in degrees, size] with an optional height over the ground;
+# `stands` are the rows of a flora.json (see flora_rows.gd);
 # `ground` is (x, z, lift) -> Vector3.
 static func build(parent: Node3D, stands: Array, ground: Callable) -> Node3D:
 	if stands.is_empty():
@@ -33,6 +40,17 @@ static func build(parent: Node3D, stands: Array, ground: Callable) -> Node3D:
 	holder.name = "Flora"
 	parent.add_child(holder)
 	holder._plant(stands, ground)
+	return holder
+
+
+# For whoever has its own spots: { species: [Transform3D] }, each the foot of one
+# plant. No ground is asked, so no litter is draped and no leaves fall.
+static func perch(parent: Node3D, placed: Dictionary) -> Node3D:
+	var holder := new()
+	holder.name = "Flora"
+	parent.add_child(holder)
+	for species: String in placed:
+		holder._batch(species, placed[species])
 	return holder
 
 
@@ -59,6 +77,19 @@ func hold_detail(by: float) -> void:
 			var across = material.get_shader_parameter(fade)
 			if across is Vector2:
 				material.set_shader_parameter(fade, Vector2(across.y * by - FADE_M, across.y * by))
+	for view in get_children():
+		if view.has_meta("band"):
+			_cull(view, by)
+
+
+# The shader hands each plant from step to step; this only drops the draws of a
+# cell that has no plant in a step's band. "band" is [from, to, the cell's own
+# half width] in metres.
+func _cull(view: GeometryInstance3D, held: float) -> void:
+	var band: Vector3 = view.get_meta("band")
+	view.visibility_range_end = band.y * held + band.z
+	if band.x > 0.0:
+		view.visibility_range_begin = maxf(0.0, band.x * held - FADE_M - band.z)
 
 
 func _plant(stands: Array, ground: Callable) -> void:
@@ -80,30 +111,36 @@ func _plant(stands: Array, ground: Callable) -> void:
 	litter(self, stands, ground)
 
 
-# The litter and contact shade at the feet of `stands`, one mesh draped on the ground.
+# The litter and contact shade at the feet of `stands`, draped on the ground, one
+# mesh for each cell that has any.
 static func litter(parent: Node3D, stands: Array, ground: Callable) -> void:
-	var patches := SurfaceTool.new()
-	patches.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var patched := 0
+	var cells := {}
 	for stand: Array in stands:
 		var radius := float(Rows.SPECIES[stand[0]].litter) * float(stand[4])
 		if radius <= 0.0:
 			continue
 		var at: Vector3 = ground.call(float(stand[1]), float(stand[2]), 0.0)
-		_patch(patches, ground, at, radius, deg_to_rad(stand[3]))
-		patched += 1
-	if patched == 0:
+		var key := Vector2i((Vector2(at.x, at.z) / CELL_M).floor())
+		if not cells.has(key):
+			var patches := SurfaceTool.new()
+			patches.begin(Mesh.PRIMITIVE_TRIANGLES)
+			cells[key] = patches
+		_patch(cells[key], ground, at, radius, deg_to_rad(stand[3]))
+	if cells.is_empty():
 		return
 	var material := ShaderMaterial.new()
 	material.shader = LITTER
 	material.set_shader_parameter("albedo_tex", load(DIR + "w1_leaf.png"))
-	patches.generate_normals()
-	var view := MeshInstance3D.new()
-	view.name = "Litter"
-	view.mesh = patches.commit()
-	view.material_override = material
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(view)
+	for key: Vector2i in cells:
+		var patches: SurfaceTool = cells[key]
+		patches.generate_normals()
+		var view := MeshInstance3D.new()
+		view.name = "Litter_%d_%d" % [key.x, key.y]
+		view.mesh = patches.commit()
+		view.material_override = material
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.visibility_range_end = LITTER_SEEN_M + view.mesh.get_aabb().size.length() * 0.5
+		parent.add_child(view)
 
 
 # Metres the nearest step of a species reaches, for whoever places it itself.
@@ -139,20 +176,37 @@ static func plant_mesh(species: String, step: int) -> ArrayMesh:
 
 
 func _batch(species: String, xfs: Array) -> void:
-	for step in (Rows.SPECIES[species].reach as Array).size():
+	var reach: Array = Rows.SPECIES[species].reach
+	for step in reach.size():
 		var mesh := plant_mesh(species, step)
 		for i in mesh.get_surface_count():
 			_materials.append(mesh.surface_get_material(i) as ShaderMaterial)
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = mesh
-		multi.instance_count = xfs.size()
-		for i in xfs.size():
-			multi.set_instance_transform(i, xfs[i])
-		var view := MultiMeshInstance3D.new()
-		view.name = "%s_%d" % [species, step]
-		view.multimesh = multi
-		add_child(view)
+		var cell_m := clampf(float(reach[step]), NEAR_CELL_M, CELL_M)
+		var cells := {}
+		for xf: Transform3D in xfs:
+			var key := Vector2i((Vector2(xf.origin.x, xf.origin.z) / cell_m).floor())
+			if not cells.has(key):
+				cells[key] = [] as Array[Transform3D]
+			cells[key].append(xf)
+		for key: Vector2i in cells:
+			var feet: Array = cells[key]
+			var multi := MultiMesh.new()
+			multi.transform_format = MultiMesh.TRANSFORM_3D
+			multi.mesh = mesh
+			multi.instance_count = feet.size()
+			var box := AABB((feet[0] as Transform3D).origin, Vector3.ZERO)
+			for i in feet.size():
+				multi.set_instance_transform(i, feet[i])
+				box = box.expand((feet[i] as Transform3D).origin)
+			var view := MultiMeshInstance3D.new()
+			view.name = "%s_%d_%d_%d" % [species, step, key.x, key.y]
+			view.multimesh = multi
+			view.set_meta("band", Vector3(float(reach[step - 1]) if step > 0 else 0.0, float(reach[step]),
+					box.size.length() * 0.5 + CELL_PAD_M))
+			_cull(view, 1.0)
+			if step > 0 and float(reach[-1]) <= SHRUB_REACH_M:
+				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(view)
 
 
 # Leaves in the air under the trees that shed, all of a park's in one batch.
@@ -208,8 +262,8 @@ static func _slope(ground: Callable, at: Vector3) -> Vector3:
 
 # A square of ground-hugging mesh. COLOR.r is the distance from the foot, 0..1.
 static func _patch(st: SurfaceTool, ground: Callable, at: Vector3, radius: float, turn: float) -> void:
-	# A tuft needs no finer net than a tree.
-	var cells := clampi(ceili(radius * 6.0), 4, PATCH_CELLS)
+	# A tuft needs no finer net than a tree, and each point asks the ground.
+	var cells := clampi(ceili(radius * 3.0), 2, PATCH_CELLS)
 	var points: Array[Vector3] = []
 	var reach: Array[float] = []
 	var uvs: Array[Vector2] = []

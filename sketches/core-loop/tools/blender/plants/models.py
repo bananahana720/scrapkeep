@@ -1,5 +1,6 @@
-"""The plants: junipers, cottonwood, brush and grass for world one, fern, moss and hanging
-roots for the Sinkhole.
+"""The plants: junipers, cottonwood, brush and grass for world one, dead brush for the Pit,
+fern, moss and hanging roots for the Sinkhole, wind-bent pines and cushion plants
+for the high ledges.
 
   blender -b --python-exit-code 1 -P tools/blender/plants/models.py [-- name ...]
 
@@ -152,9 +153,9 @@ UPRIGHT = {"lean": (0.0, 0.0), "stump": 0.0,
 LEANING = {"lean": (0.85, 0.2), "stump": 0.0,
            "leaders": [(0.15, 0.3, 2.7, 0.15), (5.6, 0.5, 2.2, 0.12), (0.95, 0.62, 2.0, 0.11), (0.5, 0.05, 1.7, 0.08)],
            "snags": [(3.3, 0.55, 1.0, 1.7), (2.6, 0.1, 0.8, 1.0), (4.0, 0.3, 0.9, 0.7)]}
-# Its top snapped off long ago; two low limbs still live.
+# Its top snapped off long ago; what still lives hangs mostly to one side.
 BROKEN = {"lean": (-0.18, 0.1), "stump": 1.9,
-          "leaders": [(3.3, 0.16, 2.2, 0.13), (1.0, 0.04, 1.8, 0.11)],
+          "leaders": [(3.3, 0.34, 2.5, 0.13), (2.5, 0.06, 1.6, 0.1), (4.1, 0.55, 1.4, 0.085)],
           "snags": [(0.3, 0.45, 1.0, 1.5), (2.3, 0.05, 0.7, 1.1), (4.6, 1.1, 0.9, 0.9)]}
 
 
@@ -256,7 +257,8 @@ def juniper(seed, detail, form=UPRIGHT):
 
 # --- sagebrush -------------------------------------------------------------
 
-def sagebrush(seed, detail):
+def sagebrush(seed, detail, alive=True):
+    """A sagebrush; one that is not alive holds only bare twigs."""
     rng = random.Random(seed)
     step = Step()
     crown = Vector((0.0, 0.22, 0.0))
@@ -271,13 +273,13 @@ def sagebrush(seed, detail):
         phase = rng.random()
         tube(step.bark, pts, [0.022 * (1.0 - 0.7 * i / 5) for i in range(6)], 7 if detail == 0 else 3,
              wind=(0.0, 0.3), phase=phase, tint=(1.08, 1.02, 0.92), ao=(0.45, 0.8), flute=0.2, lobes=3, twist=9.0, bark_m=0.3)
-        ends.append((pts[-1], (pts[-1] - pts[-2]).normalized(), phase, s % 7 == 3))
+        ends.append((pts[-1], (pts[-1] - pts[-2]).normalized(), phase, not alive or s % 7 == 3))
         for k in range(2):
             at, ahead = along(pts, rng.uniform(0.3, 0.75))
             twig = limb(rng, at, ahead + jitter(rng, 0.9) + UP * 0.3, rng.uniform(0.14, 0.3), 3, 0.3, 0.14)
             tube(step.bark, twig, [0.009, 0.007, 0.005, 0.003], 5 if detail == 0 else 3, wind=(0.15, 0.45), phase=phase,
                  tint=(1.1, 1.04, 0.95), ao=(0.55, 0.85), bark_m=0.2)
-            ends.append((twig[-1], (twig[-1] - twig[-2]).normalized(), phase, s % 7 == 3))
+            ends.append((twig[-1], (twig[-1] - twig[-2]).normalized(), phase, not alive or s % 7 == 3))
     for index, (end, ahead, phase, dead) in enumerate(ends):
         tint = tint_of(rng, 0.12, 0.05)
         for n in range(3 if dead else 9):
@@ -654,6 +656,126 @@ def roots(seed, detail):
 
 # --- writing ---------------------------------------------------------------
 
+# --- wind-bent pine and cushion plants (the high ledges) --------------------
+
+# A trunk as (x, y, z) points, then its limbs: (how far up the trunk, azimuth, rise,
+# length). The wind comes from -x, so nearly everything grows toward +x.
+FLAG = {"trunk": [(0.0, -0.3, 0.0), (0.05, 0.55, 0.02), (0.22, 1.35, 0.08), (0.62, 2.1, 0.02), (1.2, 2.7, -0.08),
+                  (1.75, 3.35, -0.02), (2.0, 4.15, 0.1), (2.3, 4.85, 0.04)],
+        "thick": 0.27,
+        "limbs": [(0.36, 0.35, 0.02, 2.3), (0.48, -0.7, -0.04, 2.0), (0.6, 0.9, 0.06, 1.8), (0.7, -0.1, 0.1, 2.5),
+                  (0.8, 2.8, 0.12, 0.9), (0.86, -1.1, 0.14, 1.4), (0.92, 0.45, 0.2, 1.8), (1.0, -0.15, 0.42, 1.1)]}
+CROUCH = {"trunk": [(0.0, -0.25, 0.0), (0.1, 0.3, 0.0), (0.42, 0.6, 0.06), (0.9, 0.82, 0.02), (1.35, 1.15, -0.08),
+                    (1.55, 1.65, -0.04)],
+          "thick": 0.17,
+          "limbs": [(0.35, 0.8, 0.05, 1.3), (0.5, -0.6, 0.08, 1.4), (0.68, 2.6, 0.2, 0.7), (0.8, 0.2, 0.1, 1.5),
+                    (1.0, -0.3, 0.5, 0.8)]}
+
+
+def pine(seed, detail, form=FLAG):
+    """A small pine that one wind has shaped: flat shelves of needles with sky between."""
+    rng = random.Random(seed)
+    step = Step()
+    trunk = [Vector(p) for p in form["trunk"]]
+    n = len(trunk) - 1
+    radii = [form["thick"] * (1.0 - 0.8 * i / n) for i in range(n + 1)]
+    tube(step.bark, trunk, radii, (18, 7, 5)[detail], flute=0.16, lobes=5, twist=2.2, flare=0.6,
+         tint=(1.24, 1.18, 1.1), ao=(0.75, 1.0))
+    pads = []  # (centre, reach, phase)
+    for t, azimuth, rise, length in form["limbs"]:
+        root, _ = along(trunk, t)
+        thick = max(0.035, form["thick"] * (1.0 - 0.8 * t) * 0.7)
+        d = Vector((math.cos(azimuth), rise, math.sin(azimuth)))
+        pts = limb(rng, root, d, length, 6, 0.3, 0.02)
+        phase = rng.random()
+        tube(step.bark, pts, [thick * (1.0 - 0.8 * i / 6) + 0.006 for i in range(7)], (9, 5, 3)[detail],
+             wind=(0.0, 0.16), phase=phase, flute=0.12, lobes=3, twist=4.0, tint=(1.2, 1.14, 1.06), ao=(0.85, 0.95))
+        pads.append((pts[-1], min(0.78, 0.28 + 0.2 * length), phase))
+        for k, u in enumerate((0.42, 0.68, 0.86)):
+            at, ahead = along(pts, u + rng.uniform(-0.05, 0.05))
+            a = azimuth + (1 if k % 2 else -1) * rng.uniform(0.7, 1.4)
+            d2 = Vector((math.cos(a), rng.uniform(0.0, 0.35), math.sin(a)))
+            sub = limb(rng, at, d2, length * rng.uniform(0.18, 0.34), 4, 0.35, 0.05)
+            sub_phase = rng.random()
+            if detail < 2:
+                tube(step.bark, sub, [thick * 0.35 * (1.0 - 0.7 * i / 4) + 0.005 for i in range(5)], (5, 3)[detail],
+                     wind=(0.08, 0.4), phase=sub_phase, ao=(0.65, 0.75))
+            pads.append((sub[-1], min(0.55, 0.2 + 0.13 * length), sub_phase))
+    # Dead wood on the weather side.
+    grey = (1.24, 1.22, 1.18)
+    for t, a, rise, length in ((0.3, 3.3, 0.15, 0.7), (0.55, 3.7, 0.3, 0.55), (0.78, 2.5, 0.05, 0.45)):
+        root, _ = along(trunk, t)
+        pts = limb(rng, root, Vector((math.cos(a), rise, math.sin(a))), length * form["thick"] / 0.27, 5, 0.55, 0.08)
+        if detail < 2:
+            tube(step.bark, pts, [0.035 * (1.0 - 0.9 * i / 5) + 0.003 for i in range(6)], (6, 3)[detail],
+                 tint=grey, wind=(0.0, 0.08))
+    top = max(c.y for c, _, _ in pads)
+    for index, (centre, radius, phase) in enumerate(pads):
+        tint = tint_of(rng, 0.12, 0.05)
+        tint = (tint[0] * 1.04, tint[1], tint[2] * 0.9)
+        if rng.random() < 0.06:
+            tint = (1.3, 1.06, 0.66)  # a tuft gone brown
+        count = int(24 + 48 * radius)
+        for k in range(count):
+            out = jitter(rng, 1.0)
+            while out.length_squared > 1.0:
+                out = jitter(rng, 1.0)
+            at = centre + Vector((out.x * radius, out.y * radius * 0.26 + 0.05, out.z * radius))
+            flat = Vector((out.x, 0.0, out.z))
+            up = (flat.normalized() if flat.length > 0.05 else Vector((1.0, 0.0, 0.0))) + UP * 0.35 + jitter(rng, 0.4) + Vector((0.25, 0, 0))
+            face = (UP + jitter(rng, 0.55)) if k % 4 else (jitter(rng, 1.0) + UP * 0.15)
+            size = rng.uniform(0.24, 0.36)
+            slot = tiles.TILES["needles"][(index + k) % 4]
+            ao = max(0.3, min(1.0, 0.62 + 0.55 * out.y + 0.22 * centre.y / max(top, 0.1) + 0.15 * flat.length))
+            wind = 0.35 + 0.45 * min(1.0, (at - Vector((0.0, 1.0, 0.0))).length / 3.0)
+            # Draw every number first, so every step of detail shows the same tree.
+            keep, grow = ((1, 1.0), (3, 1.6), (9, 2.6))[detail]
+            if k % keep:
+                continue
+            card(step.leaf, slot, at - up.normalized() * size * grow * 0.45, up, face, (size * grow, size * grow),
+                 centre - Vector((0.0, radius, 0.0)), wind, phase, tint, ao, rows=1 if detail else 2, curl=0.12, soft=0.65)
+    return step
+
+
+def cushionplant(seed, detail):
+    """A low, ragged mat of tiny grey-green leaves, dark between its sprigs, part of it dead."""
+    rng = random.Random(seed)
+    step = Step()
+    domes = [(Vector((0.0, 0.0, 0.0)), 0.34), (Vector((0.36, -0.02, 0.14)), 0.23), (Vector((-0.2, -0.03, 0.31)), 0.19)]
+    for d, (centre, radius) in enumerate(domes):
+        count = int(230 * radius * radius / 0.1156)
+        dead_side = rng.uniform(0.0, math.tau)
+        for k in range(count):
+            y = (k + 0.5) / count
+            a = k * 2.39996 + rng.uniform(-0.2, 0.2)
+            flat = math.sqrt(1.0 - y * y)
+            out = Vector((math.cos(a) * flat, y * 0.52, math.sin(a) * flat))
+            at = centre + out * radius * rng.uniform(0.66, 1.14)
+            # Most sprigs lie along the mat; one in five stands out of it.
+            up = out.cross(jitter(rng, 1.0)).normalized() + out * (1.6 if k % 5 == 0 else 0.3)
+            face = out + jitter(rng, 0.7)
+            size = rng.uniform(0.09, 0.15) * (0.75 + radius)
+            dead = math.cos(a - dead_side) > 0.82 and y < 0.7
+            slot = tiles.TILES["dead"][k % 2] if dead else tiles.TILES["sage"][k % 4]
+            tint = tint_of(rng, 0.1, 0.05)
+            tint = (1.05, 1.0, 0.92) if dead else (tint[0] * 1.02, tint[1], tint[2] * 0.82)
+            ao = min(1.0, 0.18 + 0.7 * y + rng.uniform(0.0, 0.3))
+            if detail and k % 4:
+                continue
+            grow = 1.0 if detail == 0 else 2.0
+            card(step.leaf, slot, at - up.normalized() * size * grow * 0.5, up, face, (size * grow, size * grow),
+                 centre - Vector((0.0, 0.1, 0.0)), 0.12, d * 0.3, tint, ao, rows=1, curl=0.1, soft=0.55)
+    # Bare twigs from the dead years stick out round the rim.
+    for k in range(11):
+        a = k * 2.39996 + 0.4
+        at = Vector((math.cos(a) * rng.uniform(0.14, 0.34), 0.02, math.sin(a) * rng.uniform(0.14, 0.34)))
+        up = Vector((math.cos(a), rng.uniform(0.2, 0.9), math.sin(a)))
+        size = rng.uniform(0.16, 0.28)
+        card(step.leaf, tiles.TILES["dead"][k % 2], at, up, jitter(rng, 1.0) + UP, (size, size), Vector((0.0, -0.1, 0.0)),
+             0.15, rng.random(), (1.1, 1.06, 1.0), 0.75, rows=1, curl=0.08, soft=0.4)
+    return step
+
+
 def write_glb(path, steps):
     """A minimal glTF 2.0: the same numbers always give the same bytes."""
     blob = bytearray()
@@ -714,10 +836,14 @@ PLANTS = {
     "w1_bunchgrass_a": (bunchgrass, 37, 3),
     "w1_cottonwood_a": (cottonwood, 53, 2),
     "w1_rabbitbrush_a": (rabbitbrush, 61, 3),
+    "w2_deadbrush_a": (functools.partial(sagebrush, alive=False), 67, 2),
     "w2_fern_a": (fern, 71, 2),
     "w2_fern_b": (fern, 83, 2),
     "w2_moss_a": (mossbed, 89, 2),
     "w2_roots_a": (roots, 101, 2),
+    "w3_pine_a": (pine, 103, 3),
+    "w3_pine_b": (functools.partial(pine, form=CROUCH), 107, 3),
+    "w3_cushion_a": (cushionplant, 109, 2),
 }
 
 

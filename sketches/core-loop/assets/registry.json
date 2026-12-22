@@ -54587,6 +54587,21 @@
    }
   },
   {
+   "id": "plant_w2_deadbrush_a",
+   "path": "res://assets/plants/w2_deadbrush_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
    "id": "plant_w2_fern_a",
    "path": "res://assets/plants/w2_fern_a.glb",
    "class": "scenery",
@@ -54653,6 +54668,47 @@
    },
    "exception": {
     "draws": 4
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w3_cushion_a",
+   "path": "res://assets/plants/w3_cushion_a.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   }
+  },
+  {
+   "id": "plant_w3_pine_a",
+   "path": "res://assets/plants/w3_pine_a.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
+  },
+  {
+   "id": "plant_w3_pine_b",
+   "path": "res://assets/plants/w3_pine_b.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/flora.gd",
+   "provenance": {
+    "recipe": "tools/blender/plants/models.py",
+    "note": "Built from nothing, deterministic."
+   },
+   "exception": {
+    "draws": 6
    },
    "exception_why": "The file holds every step of detail and the registry adds them up; the game draws one step at a time."
   },
@@ -58690,12 +58746,16 @@
   "plant_w1_sagebrush_a",
   "plant_w2_cave_n_png",
   "plant_w2_cave_png",
+  "plant_w2_deadbrush_a",
   "plant_w2_fern_a",
   "plant_w2_fern_b",
   "plant_w2_moss_a",
   "plant_w2_root_n_png",
   "plant_w2_root_png",
   "plant_w2_roots_a",
+  "plant_w3_cushion_a",
+  "plant_w3_pine_a",
+  "plant_w3_pine_b",
   "plate_kicker_10x3x8",
   "plate_kicker_10x3x8_detail1",
   "plate_kicker_10x3x8_detail2",
