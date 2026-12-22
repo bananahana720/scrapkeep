@@ -48,7 +48,9 @@ extends SceneTree
 #                than CLIMB_M above where the ride starts; raised, the ground stays under the
 #                rail), so a wall across a ground-level lip blocks it; glide row: its start end
 #                one-way to the ground under its far end.
-#   open         not a hole cell and no deck row's footprint more than 2 m above the node.
+#   Open sky     in a park with an `air` row, ground below its net_y is under the catch net: no ball rolls on it. Its
+#                nodes carry the hole flag, have no ground edges and make one zone, so only a ride edge crosses a gap.
+#   open         not a hole cell, not open sky and no deck row's footprint more than 2 m above the node.
 #   line         within LINE_M (3D) of the shortest path spawn -> waymarks in order -> beacon; a
 #                park-row waymark is reached at its nearest node by path, an activity waymark at
 #                its door node.
@@ -316,10 +318,12 @@ class Builder:
 	var e_ride := PackedInt32Array()
 	var ride_count := 0
 	var line_path := PackedInt32Array()
+	var sky_y := -INF
 	var _row_nodes := {}
 
 	func run() -> void:
 		rows = park["park_rows"]
+		sky_y = float(park.get("air", {}).get("net_y", -INF))
 		for k in rows.size():
 			row_index[String(rows[k]["id"])] = k
 			g.names.append(String(rows[k]["id"]))
@@ -386,8 +390,14 @@ class Builder:
 		# Union by lowest node index: a piece's root is its lowest node.
 		var parent := PackedInt32Array()
 		parent.resize(n)
+		var sky := -1
 		for o in n:
-			parent[o] = o
+			if _is_sky(o):
+				sky = o if sky < 0 else sky
+				label[o] = open_label
+				parent[o] = sky
+			else:
+				parent[o] = o
 		for a in n:
 			for e in range(g.off[a], g.off[a + 1]):
 				var b := g.to[e]
@@ -585,6 +595,9 @@ class Builder:
 				if holes[c] == 1:
 					vh[j * BAKE_SIDE + i] = cell_under[c]
 
+	func _is_sky(node: int) -> bool:
+		return node < SIDE * SIDE and g.py[node] < sky_y
+
 	func _hole(i: int, j: int) -> bool:
 		return holes[mini(j, BAKE_CELLS - 1) * BAKE_CELLS + mini(i, BAKE_CELLS - 1)] == 1
 
@@ -600,8 +613,8 @@ class Builder:
 			for I in SIDE:
 				var i := I * ParkGraph.LATTICE
 				var j := J * ParkGraph.LATTICE
-				_add_node(-HALF + STEP * I, vh[j * BAKE_SIDE + i], -HALF + STEP * J,
-					ParkGraph.UNDER if _hole(i, j) else 0, -1)
+				var y := vh[j * BAKE_SIDE + i]
+				_add_node(-HALF + STEP * I, y, -HALF + STEP * J, ParkGraph.UNDER if _hole(i, j) or y < sky_y else 0, -1)
 		for k in rows.size():
 			var row: Dictionary = rows[k]
 			deck_start.append(g.node_count())
@@ -635,10 +648,12 @@ class Builder:
 			for I in SIDE:
 				var a := J * SIDE + I
 				var ya: float = g.py[a]
+				if _is_sky(a):
+					continue
 				for d in DIRS:
 					var I2: int = I + d[0]
 					var J2: int = J + d[1]
-					if I2 < 0 or J2 < 0 or I2 >= SIDE or J2 >= SIDE:
+					if I2 < 0 or J2 < 0 or I2 >= SIDE or J2 >= SIDE or _is_sky(J2 * SIDE + I2):
 						continue
 					var top := -INF
 					for k in range(1, ParkGraph.LATTICE + 1):
@@ -701,6 +716,8 @@ class Builder:
 		return a == 0 or w == 0 or a == na - 1 or w == nc - 1
 
 	func _climb_edge(a: int, b: int) -> void:
+		if _is_sky(a) or _is_sky(b):
+			return
 		if g.py[b] - g.py[a] <= CLIMB_M:
 			_edge(a, b, -1)
 

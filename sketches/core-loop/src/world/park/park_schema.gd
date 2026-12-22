@@ -133,6 +133,9 @@ const RESCUE_FIELDS := {"id": "s", "site": "s", "at": "v2", "face": "v2", "quest
 const WEAR_FIELDS := {"id": "s", "points": "a", "width_m": "n"}
 const SURVIVAL_FIELDS := {"id": "s", "form": ["yard", "muster", "ring"], "at": "v2"}
 const RING_FIELDS := {"id": "s", "kind": ["line", "repair"], "at": "v2", "heading_deg": "n"}
+# A park over open sky. sail: every pilot can glide here. net_y: the height of the catch net; land below it is sky,
+# not ground. throw_up and throw_out: how fast the net sends a ball back, up and along its way, in m/s.
+const AIR_FIELDS := {"sail": "b", "net_y": "n", "throw_up": "n", "throw_out": "n"}
 const APPROACH_FIELDS := {"to": "s", "smoke": "v2"}
 const FAR_CARD_FIELDS := {"at": "v2", "to": "s"}
 const CABLE_FIELDS := {"id": "s", "pip": "n", "to": "s", "via": "a"}
@@ -258,6 +261,8 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		_rows(out, park, "survival_rows", SURVIVAL_FIELDS)
 	if park.has("ring_rows"):
 		_rows(out, park, "ring_rows", RING_FIELDS)
+	if park.has("air"):
+		_fields(out, "air", park["air"], AIR_FIELDS)
 	if park.has("wear_rows"):
 		var lanes := _rows(out, park, "wear_rows", WEAR_FIELDS)
 		for id in lanes:
