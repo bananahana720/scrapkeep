@@ -2409,3 +2409,46 @@ test("L52: a fixed-frame test says so itself when the flag is missing", () => {
   assert.equal(found("extends SceneTree\n\n\n\n\n# smoke: fixed-fps=90\n"), 0);
   assert.equal(found(head, "tests/support/a.gd"), 0);
 });
+
+test("L40: finds a script's .new behind every way of naming the script, and leaves data alone", () => {
+  const lines = (body) => lintL40("a.gd", body.join("\n")).map((hit) => hit.line);
+  const stopped = [
+    'const Flood := preload("res://flood.gd")',
+    'const LOADS := preload("res://loads.gd")',
+    'const SCRIPTS := {\n\t"a": preload("res://a.gd"),\n}',
+    'var cls := preload("res://b.gd")',
+    "var kind: GDScript",
+    "func f(p):",
+    "\tvar one := cls.new",
+    "\tvar two := kind.new",
+    '\tvar three := preload("res://c.gd").new',
+    "\tvar four := (load(p) as Script).new",
+    '\tvar five := SCRIPTS["a"].new',
+    '\tvar six := SCRIPTS.get("a").new',
+    "\tvar seven := Flood.new.bind(p)",
+    "\tvar eight := LOADS.new",
+  ];
+  const first =
+    stopped
+      .join("\n")
+      .split("\n")
+      .findIndex((line) => line.includes("var one")) + 1;
+  assert.deepEqual(
+    lines(stopped),
+    [0, 1, 2, 3, 4, 5, 6, 7].map((offset) => first + offset),
+  );
+  assert.deepEqual(
+    lines([
+      'const DIFF := {"old": 1, "new": 2}',
+      "const Diff := {}",
+      "var rows := [{}]",
+      "func f(roster):",
+      "\tvar a = DIFF.new + Diff.new + roster.new + rows[0].new",
+      "\tvar b = Other.SPAN.new",
+      "\tvar c = Flood.new\\\n\t\t()",
+      "\tvar d = [Flood.new\n\t\t(1)]",
+      '\tprint("cls.new") # Flood.new',
+    ]),
+    [],
+  );
+});

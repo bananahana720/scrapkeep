@@ -2038,16 +2038,69 @@ export function lintL26(file, text) {
   ];
 }
 
-const scriptNewAsValue = /\b[A-Z]\w*\.new\b(?!\s*\()/;
+// quirk: a bracket may open on a later line inside another bracket, so the search crosses line ends.
+const newWithoutCall = /\.new\b(?![ \t]*(?:\\?\n[ \t]*)*\()/g;
+const boundToScript = [
+  /\b(\w+)[ \t]*(?::[ \t]*(?:GD)?Script\b[ \t]*)?:?=[ \t]*(?:pre)?load\(/g,
+  /\b(\w+)[ \t]*:[ \t]*(?:GD)?Script\b/g,
+  /\b(\w+)[ \t]*:?=[^\n]*\bas[ \t]+(?:GD)?Script\b/g,
+];
+const boundToContainer =
+  /\b(?:const|var)[ \t]+(\w+)[ \t]*(?::[ \t]*[\w[\], ]+?)?[ \t]*:?=[ \t]*(?=[[{])/g;
+
+function closing(code, at) {
+  let depth = 0;
+  for (let i = at; i < code.length; i++) {
+    if ("([{".includes(code[i])) depth++;
+    else if (")]}".includes(code[i]) && --depth === 0) return i;
+  }
+  return code.length;
+}
+
+function opening(code, at) {
+  let depth = 0;
+  for (let i = at; i >= 0; i--) {
+    if (")]}".includes(code[i])) depth++;
+    else if ("([{".includes(code[i]) && --depth === 0) return i;
+  }
+  return 0;
+}
+
+const nameBefore = (code, at) =>
+  /([\w.]*?)(\w+)[ \t]*$/.exec(code.slice(Math.max(0, at - 200), at));
 
 export function lintL40(file, text) {
-  return codeLines(maskGdStringsAndComments(text))
-    .filter((line) => scriptNewAsValue.test(line.raw))
-    .map((line) =>
+  const code = maskGdStringsAndComments(text);
+  const scripts = new Set(
+    boundToScript.flatMap((pattern) => [...code.matchAll(pattern)].map((match) => match[1])),
+  );
+  const containers = new Set();
+  const tables = new Set();
+  for (const match of code.matchAll(boundToContainer)) {
+    const from = match.index + match[0].length;
+    containers.add(match[1]);
+    if (/\b(?:pre)?load\(/.test(code.slice(from, closing(code, from)))) tables.add(match[1]);
+  }
+  // quirk: A class or a preloaded script is PascalCase; an all-capitals name is data unless this file loads it.
+  const namesScript = (name) =>
+    scripts.has(name) || (/^[A-Z].*[a-z]/.test(name) && !containers.has(name));
+  const isScript = (at) => {
+    const last = code[at - 1];
+    if (last === "]") return tables.has(nameBefore(code, opening(code, at - 1))?.[2]);
+    if (last !== ")") return namesScript(/(\w*)$/.exec(code.slice(Math.max(0, at - 200), at))[1]);
+    const open = opening(code, at - 1);
+    const callee = nameBefore(code, open);
+    if (callee?.[2] === "load" || callee?.[2] === "preload") return true;
+    if (callee?.[2] === "get") return tables.has(callee[1].split(".").at(-2));
+    return /\bas[ \t]+(?:GD)?Script[ \t]*$/.test(code.slice(open + 1, at - 1));
+  };
+  return [...code.matchAll(newWithoutCall)]
+    .filter((match) => isScript(match.index))
+    .map((match) =>
       finding(
         "L40",
         file,
-        line.number,
+        code.slice(0, match.index).split("\n").length,
         'a script\'s .new passed as a value does not compile in the exported game (the editor accepts it); write Callable(Script, "new"), because a lambda kept in a static var crashes the game when it quits',
       ),
     );
@@ -2634,6 +2687,9 @@ export function lintSketch(sketch) {
   if (sketch === "core-loop") {
     for (const file of sources(path.join(directory, "assets"), new Set([".import"])))
       findings.push(...lintL31(file.path, file.text));
+    // quirk: The proof export and the self-play pack carry tools/, so it has to compile in an export too.
+    for (const file of sources(path.join(directory, "tools"), new Set([".gd"])))
+      findings.push(...lintL40(file.path, file.text));
     findings.push(...lintL14Baseline(seenSrcRels, relative));
     findings.push(...lintL21(directory, relative));
     const read = (rel) => readFileSync(path.join(directory, rel), "utf8");
