@@ -10677,19 +10677,19 @@
    },
    "bounds": {
     "min": [
-     -25,
-     -0.8908,
-     -25
+     -17,
+     -0.9185,
+     -17
     ],
     "max": [
-     25,
-     102.0702,
-     25
+     17,
+     5.9751,
+     17
     ],
     "size": [
-     50,
-     102.961,
-     50
+     34,
+     6.8936,
+     34
     ]
    }
   },
@@ -10705,19 +10705,19 @@
    },
    "bounds": {
     "min": [
-     -16,
-     -0.5955,
-     -20.8394
+     -12.6542,
+     -0.6599,
+     -14.1781
     ],
     "max": [
-     21.3308,
-     101.3365,
-     20.477
+     14.5123,
+     4.609,
+     13.9317
     ],
     "size": [
-     37.3308,
-     101.932,
-     41.3164
+     27.1665,
+     5.2689,
+     28.1098
     ]
    }
   },
@@ -10733,19 +10733,19 @@
    },
    "bounds": {
     "min": [
-     -19.5834,
-     -0.7653,
-     -24.3357
+     -16.7387,
+     -0.8575,
+     -16.6092
     ],
     "max": [
-     23.5227,
-     101.965,
-     24.2427
+     15.7338,
+     5.358,
+     15.6249
     ],
     "size": [
-     43.1061,
-     102.7303,
-     48.5784
+     32.4725,
+     6.2155,
+     32.2341
     ]
    }
   },
@@ -11835,23 +11835,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -19.75,
-     -2,
-     -5.13
+     -19.5,
+     -8.0,
+     -5.0604
     ],
     "max": [
-     19.75,
+     19.5,
      43.6,
-     5.13
+     5.0
     ],
     "size": [
-     39.5,
-     45.6,
-     10.26
+     39.0,
+     51.6,
+     10.0604
     ]
    }
   },
@@ -11863,23 +11863,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -18.425,
-     5.545,
-     -4.61
+     -18.4395,
+     3.214,
+     -4.1683
     ],
     "max": [
-     18.425,
-     35.45,
-     4.61
+     18.4356,
+     34.6356,
+     4.0171
     ],
     "size": [
-     36.85,
-     29.905,
-     9.22
+     36.8751,
+     31.4216,
+     8.1854
     ]
    }
   },
@@ -11891,23 +11891,23 @@
    "loader": "src/world/park/park_recipes.gd place_parts",
    "provenance": {
     "recipe": "tools/blender/park/intake.py",
-    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+    "notes": "The Dam's intake: concrete piers, a riveted lifting gate, its crane and one lamp. The hoist block spans the worn lane."
    },
    "bounds": {
     "min": [
-     -17.1996,
-     6.57,
-     -4.66
+     -11.0563,
+     21.255,
+     -1.93
     ],
     "max": [
-     17.1996,
-     22.8943,
-     4.66
+     11.0563,
+     25.545,
+     1.93
     ],
     "size": [
-     34.3992,
-     16.3243,
-     9.32
+     22.1126,
+     4.29,
+     3.86
     ]
    }
   },
@@ -43108,7 +43108,7 @@
    "collision_boxes": [
     {
      "center": [
-      0.037,
+      0.0,
       2.007,
       -0.016
      ],
@@ -43116,7 +43116,7 @@
      "node": "IntakeBoard",
      "shape": "box",
      "size": [
-      5.024,
+      4.95,
       4.014,
       0.234
      ]
@@ -43151,11 +43151,11 @@
    },
    "ships": true,
    "size_m": [
-    5.02,
+    4.95,
     4.01,
     0.39
    ],
-   "tris": 1504
+   "tris": 1360
   },
   {
    "class": "chunk",
@@ -43179,11 +43179,11 @@
    },
    "ships": true,
    "size_m": [
-    5.02,
+    4.95,
     4.01,
     0.39
    ],
-   "tris": 1668
+   "tris": 1524
   },
   {
    "class": "prop",
@@ -43449,16 +43449,16 @@
    "path": "res://assets/models/world_one/canal_pig.glb",
    "pivot": "middle of its axis, nose towards +z; lay it across the canal (yaw 90) to roll it",
    "provenance": {
-    "note": "A pipe pig: two scraper cups, two wire brush rings, teal body, a painted face on a red nose, a hauling eye at the tail",
+    "note": "A pipe pig: two scraper cups, two wire brush rings, iron body, a red nose, a hauling eye at the tail",
     "recipe": "tools/blender/world_one/canal_pig.py"
    },
    "ships": true,
    "size_m": [
     2.01,
     2.01,
-    2.99
+    2.98
    ],
-   "tris": 3696
+   "tris": 3524
   },
   {
    "class": "park_large",
@@ -43581,7 +43581,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "canal_pig_rack",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -43590,7 +43590,7 @@
    "path": "res://assets/models/world_one/canal_pig_rack.glb",
    "pivot": "floor, middle; the ramp is on -z (upstream)",
    "provenance": {
-    "note": "A poured hump with painted arrows up its ramp and a steel lip, a teal cradle for five pigs on top. The hump stays when the pigs go; use the convex shape for it",
+    "note": "A poured hump with painted arrows up its ramp and a steel lip, a iron cradle for five pigs on top. The hump stays when the pigs go; use the convex shape for it",
     "recipe": "tools/blender/world_one/canal_pig.py"
    },
    "ships": true,
@@ -43940,7 +43940,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "canal_stoplog_frame",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -43949,7 +43949,7 @@
    "path": "res://assets/models/world_one/canal_stoplog_frame.glb",
    "pivot": "floor, middle of the opening; unrotated, front towards -z (upstream)",
    "provenance": {
-    "note": "Two three-pour concrete piers with teal steel log slots, a riveted head girder, hand winch and chain; numbers 1 to 8 for the gauge. Stays when the logs go",
+    "note": "Two three-pour concrete piers with iron log slots, a riveted head girder, hand winch and chain; numbers 1 to 8 for the gauge. Stays when the logs go",
     "recipe": "tools/blender/world_one/canal_stoplog.py"
    },
    "ships": true,
@@ -44385,7 +44385,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "canal_trash_post",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -44471,7 +44471,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "canal_trash_sill",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -44815,7 +44815,7 @@
     0.39,
     5.0
    ],
-   "tris": 1188
+   "tris": 1092
   },
   {
    "class": "chunk",
@@ -44843,7 +44843,7 @@
     0.39,
     5.0
    ],
-   "tris": 1176
+   "tris": 1080
   },
   {
    "path": "res://assets/models/world_one/dam.glb",
@@ -46126,7 +46126,7 @@
      ]
     }
    ],
-   "draws": 5,
+   "draws": 3,
    "id": "gallery_shutter",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -46212,7 +46212,7 @@
      ]
     }
    ],
-   "draws": 10,
+   "draws": 9,
    "id": "gallery_shutter_torn",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -48126,7 +48126,7 @@
      ]
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "slot_bulkhead",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -48135,7 +48135,7 @@
    "path": "res://assets/models/world_one/slot_bulkhead.glb",
    "pivot": "floor, middle; face towards -z (the slot's approach)",
    "provenance": {
-    "note": "Riveted teal plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
+    "note": "Riveted iron plate on five beams between two posts, sill with hazard paint, a rusted split with two branches where it will give",
     "recipe": "tools/blender/world_one/canal_bulkhead.py"
    },
    "ships": true,
@@ -48149,7 +48149,7 @@
   {
    "class": "chunk",
    "collision_boxes": [],
-   "draws": 16,
+   "draws": 9,
    "id": "slot_bulkhead_broken",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -48266,7 +48266,7 @@
      "shape": "cylinder"
     }
    ],
-   "draws": 3,
+   "draws": 2,
    "id": "surge_tank",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -48275,7 +48275,7 @@
    "path": "res://assets/models/world_one/surge_tank.glb",
    "pivot": "middle of the drum's axis, which lies along x; it rolls towards +z",
    "provenance": {
-    "note": "Riveted teal drum: three courses, strapped seams with rivets, rust bloom, dished ends with a manway and a drain, hazard band, stencilled 4 twice, torn pipe stubs",
+    "note": "Riveted iron drum: three courses, strapped seams with rivets, rust bloom, dished ends with a manway and a drain, hazard band, stencilled 4 twice, torn pipe stubs",
     "recipe": "tools/blender/world_one/canal_surge_tank.py"
    },
    "ships": true,
@@ -48845,7 +48845,7 @@
      ]
     }
    ],
-   "draws": 2,
+   "draws": 1,
    "id": "yard_box",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
@@ -48884,7 +48884,7 @@
      ]
     }
    ],
-   "draws": 2,
+   "draws": 1,
    "id": "yard_box_dented",
    "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
    "nodes": [
