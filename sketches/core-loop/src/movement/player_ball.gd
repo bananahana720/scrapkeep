@@ -24,6 +24,7 @@ const ChainState := preload("res://src/combat/chain.gd")
 const Dunk := preload("res://src/combat/dunk.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const ExceptionHold := preload("res://src/movement/exception_hold.gd")
+const SnapGuard := preload("res://src/movement/snap_guard.gd")
 
 
 const STOMP := "stomp"
@@ -159,6 +160,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.name = "RigidBall"
 	add_child(_rigid)
 	exceptions = ExceptionHold.new(_rigid, Tuning.RADIUS)
+	add_child(SnapGuard.new(_rigid, exceptions))
 	_rigid.setup(tuning, state)
 	_rigid.intent = intent
 	_rigid.kit = kit
@@ -166,6 +168,7 @@ func setup(tuning_ref, events_ref, spawn: Vector3) -> void:
 	_rigid.velocity_setting.connect(_keep_spin)
 	_rigid.teleporting.connect(_spin_clear)
 	_rigid.enemy_touched.connect(_on_enemy_touched)
+	_rigid.attacked.connect(_let_through)
 	_rigid.slammed.connect(_on_rigid_slammed)
 	_rigid.pylon_planted.connect(_on_pylon_planted)
 	_rigid.pylon_ejected.connect(func(v: Vector3): events.dismounted.emit(v))
@@ -2085,6 +2088,12 @@ func _rebounding(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 func _drives_contact(enemy: Node3D, before: Vector3, normal: Vector3) -> bool:
 	return _stomping(before, normal) or _rebounding(enemy, before, normal) \
 		or should_bowl_swarm(enemy, Vector2(before.x, before.z).length())
+
+
+# An attacking body passes through once it has touched, so it cannot carry the ball along.
+func _let_through(body: PhysicsBody3D) -> void:
+	exceptions.hold(body)
+	exceptions.release(body)
 
 
 func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
