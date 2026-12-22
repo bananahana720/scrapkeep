@@ -4,6 +4,7 @@ const AimPose := preload("res://tools/support/aim_pose.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
 
 # Who looks roughly at an enemy while rolling hooks it, and who aims at a post still swings.
 # Real presses from a rolling ball on the Spillway's flat shelf, the eye where the chase camera
@@ -152,6 +153,10 @@ func _corners() -> void:
 		var bit = await _press(foe.global_position, side * 4.0, speed)
 		_check("a thin pillar does not cost the hook", bit is Node and bit == foe, "pillar on side %d: %s" % [side, bit])
 		pillar.free()
+		pillar = _box(Vector3(2, 10, 0.6), 18.0, side * 0.7)
+		bit = await _press(foe.global_position, 0.0, speed)
+		_check("a wide pillar over half of the enemy does", not (bit is Node and bit == foe), "pillar on side %d: %s" % [side, bit])
+		pillar.free()
 	_box(Vector3(30, 20, 1), 18.0)
 	var behind = await _press(foe.global_position, 0.0, speed)
 	_check("a wall in between does", behind == null or behind is Vector3, "behind a wall: %s" % behind)
@@ -248,8 +253,9 @@ func _choice() -> void:
 	bit = await _press(far.global_position, 0.0, cruise)
 	_check("and it beats one ten metres away beside the dot", bit is Node and bit == far, "%s" % bit)
 	await _clear()
+	var pack: Array[Node3D] = []
 	for i in 90:
-		_foe(26.0 + float(i / 10), -9.0 + 2.0 * float(i % 10))
+		pack.append(_foe(26.0 + float(i / 10), -9.0 + 2.0 * float(i % 10)))
 	var meant := _foe(20.0)
 	_ball.release_grapple()
 	_ball.reset_to(_on_shelf(0, 0, 1.05))
@@ -258,8 +264,58 @@ func _choice() -> void:
 	var missed := 0
 	for look in 32:
 		var aim: Dictionary = _game.aim_along(over, over.direction_to(meant.global_position))
-		missed += int(look > 1 and aim.get("body") != meant)
-	_check("in a crowd the enemy under the dot is meant on every look", missed == 0, "%d of 30 looks took another" % missed)
+		missed += int(aim.get("body") != meant)
+	_check("in a crowd the enemy under the dot is meant on every look", missed == 0, "%d of 32 looks took another" % missed)
+	missed = 0
+	for column in [0, 6, 1, 7, 2, 8, 3, 9]:
+		for look in 2:
+			var aim: Dictionary = _game.aim_along(over, over.direction_to(pack[column].global_position))
+			missed += int(aim.get("body") != pack[column])
+		_game.aim_along(over, Vector3.BACK)
+	_check("a quick look into the crowd means the enemy under the dot at once", missed == 0, "%d of 16 looks took another" % missed)
+	missed = 0
+	for turn in 16:
+		var column: int = [0, 7, 1, 8, 2, 9, 3, 6][turn % 8]
+		var aim: Dictionary = _game.aim_along(over, over.direction_to(pack[column].global_position))
+		missed += int(aim.get("body") != pack[column])
+	_check("so does a jump from one side of the crowd to the other", missed == 0, "%d of 16 looks took another" % missed)
+	missed = 0
+	var covered := 0
+	for step in 121:
+		var look := over.direction_to(pack[5].global_position).rotated(Vector3.UP, deg_to_rad(12.0 - 0.2 * step))
+		_game.aim_along(over, look)
+		var body = _game.aim_along(over, look).get("body")
+		var first := _first_along(pack + [meant], over, look, 0.0)
+		if first != null:
+			covered += 1
+			missed += int(body != first and (body == null or _first_along([body], over, look, Harpoon.ENEMY_HOLD_DEG) == null))
+	_check("the first one along the dot is meant all across the crowd", missed == 0 and covered > 60, "%d of %d looks took another" % [missed, covered])
+	await _clear()
+	var before := _foe(18.0)
+	var behind := _foe(25.0, 1.6)
+	_ball.reset_to(_on_shelf(0, 0, 1.05))
+	await physics_frame
+	over = _ball.ball_position() + EYE
+	var rim := over.direction_to(before.global_position).rotated(Vector3.UP, -atan(0.8 / over.distance_to(before.global_position)))
+	_check("the other one shows past the rim", _first_along([behind], over, rim, 0.0) == behind, "%s" % behind)
+	for tremble: float in [0.1, 0.4]:
+		var flips := 0
+		var was = null
+		for tick in 60:
+			var body = _game.aim_along(over, rim.rotated(Vector3.UP, deg_to_rad(tremble if tick % 2 == 0 else -tremble))).get("body")
+			flips += int(was != null and body != was)
+			was = body
+		_check("the choice does not flicker on the rim of the front one", flips <= 1, "%d changes in 60 looks at %.1f degrees" % [flips, tremble])
+	await _clear()
+	var left := _foe(20.0, -1.2)
+	var right := _foe(20.0, 1.2)
+	_ball.reset_to(_on_shelf(0, 0, 1.05))
+	await physics_frame
+	over = _ball.ball_position() + EYE
+	_game.aim_along(over, over.direction_to(left.global_position))
+	var inside := over.direction_to(right.global_position).rotated(Vector3.UP, deg_to_rad(1.0))
+	_check("the enemy under the dot takes over at once from its neighbour", _game.aim_along(over, inside).get("body") == right,
+		"%.1f degrees off the middle of the other" % rad_to_deg(inside.angle_to(over.direction_to(left.global_position))))
 	await _clear()
 	var owner := _foe(24.0)
 	var beside := _foe(20.0, 3.0)
@@ -287,12 +343,23 @@ func _choice() -> void:
 	var changes := 0
 	var last = null
 	for tick in 60:
-		var sway := deg_to_rad(0.6 if tick % 2 == 0 else -0.6)
+		var sway := deg_to_rad(0.4 if tick % 2 == 0 else -0.4)
 		var aim: Dictionary = _game.aim_along(ball + EYE, (ball + EYE).direction_to(mark).rotated(Vector3.UP, sway))
 		changes += int(last != null and aim.get("body") != last)
 		last = aim.get("body")
 	_check("the choice does not flicker between two", changes == 0 and last in pair, "%d changes in 60 ticks" % changes)
 	await _clear()
+
+
+# The body nearest to the eye that covers the look, or lies this close beside it.
+func _first_along(bodies: Array, eye: Vector3, look: Vector3, beside_deg: float) -> Node3D:
+	var first: Node3D = null
+	for body: Node3D in bodies:
+		var away := eye.distance_to(body.global_position)
+		var off := look.angle_to(body.global_position - eye) - atan(maxf(body.get("radius"), 0.8) / away)
+		if off <= deg_to_rad(beside_deg) and (first == null or away < eye.distance_to(first.global_position)):
+			first = body
+	return first
 
 
 func _too_far() -> void:
@@ -317,6 +384,14 @@ func _too_far() -> void:
 		changes += int(near != was)
 		was = near
 	_check("the mark does not flip at the end of the rope", changes == 0 and was, "%d changes in 60 ticks" % changes)
+	for stretch: float in [1.0, Harpoon.HELD_REACH]:
+		changes = 0
+		for tick in 60:
+			foe.global_position = ball + Vector3.FORWARD * (reach * stretch + (0.3 if tick % 2 == 0 else -0.3))
+			var near: bool = _game.aim_along(eye, Vector3.FORWARD).state == Augments.AIM_BODY
+			changes += int(near != was)
+			was = near
+		_check("a small sway never flips the mark back and forth", changes <= 1, "%d changes at %.1f m" % [changes, reach * stretch])
 	await _clear()
 	var pair: Array[Node3D] = [_foe(20.0), _foe(22.0)]
 	for i in 2:
@@ -324,7 +399,7 @@ func _too_far() -> void:
 	changes = 0
 	var named = null
 	for tick in 60:
-		var sway := deg_to_rad(0.6 if tick % 2 == 0 else -0.6)
+		var sway := deg_to_rad(0.4 if tick % 2 == 0 else -0.4)
 		var aim: Dictionary = _game.aim_along(eye, Vector3.FORWARD.rotated(Vector3.UP, sway))
 		var beyond = aim.get("beyond", {}).get("body")
 		changes += int(named != null and beyond != named)

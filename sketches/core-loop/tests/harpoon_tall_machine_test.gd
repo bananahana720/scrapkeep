@@ -116,6 +116,7 @@ func _run() -> void:
 	await _caught()
 	await _aside()
 	await _others()
+	await _wheel()
 	await _hidden()
 	print("harpoon_tall_machine_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
@@ -173,7 +174,7 @@ func _others() -> void:
 	var changes := 0
 	var last = null
 	for tick in 60:
-		aim = _game.aim_along(eye, to_small.slerp(to_tall, 0.5).rotated(Vector3.UP, deg_to_rad(0.6 if tick % 2 == 0 else -0.6)))
+		aim = _game.aim_along(eye, to_small.slerp(to_tall, 0.5).rotated(Vector3.UP, deg_to_rad(0.4 if tick % 2 == 0 else -0.4)))
 		changes += int(last != null and aim.get("body") != last)
 		last = aim.get("body")
 	_check("the choice between them does not flicker", changes == 0 and last in [tall, small], "%d changes in 60 looks" % changes)
@@ -193,8 +194,50 @@ func _others() -> void:
 	await _clear()
 
 
+# What the player sees under the dot is what the hook takes, also where a small machine crosses the grip.
+func _wheel() -> void:
+	var tall := _tall(20.0)
+	var grip := tall.global_position
+	var eye := await _place()
+	var aim := await _means(eye.direction_to(grip))
+	_check("the dot on the grip means the grip", aim.get("body") == tall, "%s" % aim)
+	var front := _foe(12.0)
+	front.global_position = eye.lerp(grip, 0.75)
+	aim = await _means(eye.direction_to(grip))
+	_check("a small one before the grip is what the dot is on", aim.get("body") == front, "%s" % aim)
+	front.global_position = eye.lerp(grip, 1.3)
+	aim = await _means(eye.direction_to(grip))
+	_check("one behind the grip is not", aim.get("body") == tall, "%s" % aim)
+	front.global_position = eye.lerp(grip, 0.75) + Vector3.RIGHT * 3.0
+	aim = await _means(eye.direction_to(grip))
+	_check("one that has passed the grip gives it back", aim.get("body") == tall, "%s" % aim)
+	await _place(14.0)
+	for tick in 3:
+		eye = _ball.ball_position() + EYE
+		AimPose.point(_game.camera, eye, eye.direction_to(grip))
+		await physics_frame
+	_source.hold = {"harpoon_held": true}
+	_source.press = {"harpoon_pressed": true}
+	await physics_frame
+	_source.press = {}
+	_check("and the line bites there", _ball.kit.hooked and _ball.kit.anchor_body == tall, "%s" % _ball.kit.anchor_body)
+	await _clear()
+	tall = _tall(20.0)
+	eye = await _place()
+	var beside := _foe(20.0, 3.5, GRIP_UP)
+	aim = await _means(eye.direction_to(beside.global_position))
+	_check("a small one beside the grip, under the dot, is meant", aim.get("body") == beside, "%s" % aim)
+	await _clear()
+	tall = _tall(AHEAD[12])
+	tall.collision_layer |= Augments.GRAPPLE_HANDLE_MASK
+	tall.set_meta(Augments.HANDLES, [tall])
+	aim = await _means(_view())
+	_check("a machine that lists itself as its handle is caught the same", aim.get("body") == tall and aim.point.distance_to(tall.global_position) < 0.1, "%s" % aim)
+	await _clear()
+
+
 func _hidden() -> void:
-	var flyer := _foe(10.0, 0.0, 8.0)
+	var flyer := _foe(10.0, 0.0, 13.0)
 	_wall(Vector3(20, 5, 1), 14.0)
 	await physics_frame
 	var look := (await _place()).direction_to(_on_shelf(13.5, 0.0, 2.0))
