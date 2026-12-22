@@ -17,6 +17,7 @@ class Floor:
 		return global_position.y
 
 
+# PLANT --plant-high-seat -> [90 Hz chair back clears the bridge on a high jump and dismount]
 # PLANT --plant-distant-chair -> [90 Hz hoist clears the ball at warning size without changing aim]
 # PLANT --plant-boiled-crossing -> [90 Hz raised slag spares the river and gives a full warning]
 # PLANT --plant-endless-boil -> [abandoned boiler cools after two bank warnings]
@@ -80,6 +81,7 @@ func _run() -> void:
 		_t.check("%d Hz raised slag spares the river and gives a full warning" % hz,
 			mark.warn_seconds >= Rules.SLAG_WARN and not mark.contains(Vector3.RIGHT * 43.0) and mark.contains(Vector3.RIGHT * 51.0))
 		_rig(seat, camera, ball, hz)
+		_clearance(arena, ship, camera, steel, hz)
 		mark.free()
 		seat.free()
 	var cycle := Rules.SLAG_WARN + Works.BANK_LIVE + Works.BANK_GAP
@@ -123,3 +125,27 @@ func _rig(seat: Perch, camera: Camera3D, ball: Vector3, hz: int) -> void:
 	_t.check("%d Hz the empty chair swings on two connected lines" % hz,
 		lines == 2 and seat.visible and not seat.get_node("Signalman").visible
 		and (seat.global_position - truck.global_position).slide(Vector3.UP).length() > 1.0)
+
+
+func _clearance(arena: Floor, ship: Node3D, camera: Camera3D, steel: Material, hz: int) -> void:
+	var seat := Perch.new()
+	arena.add_child(seat)
+	seat.build(arena, ship, steel)
+	var back := seat.find_child("Frame", true, false) as MeshInstance3D
+	var bridge := seat.get_node("PolarCrane/Bridge") as Node3D
+	var overhead := bridge.find_children("*", "VisualInstance3D", true, false)
+	var gap := INF
+	for i in hz * 2:
+		if i == hz:
+			seat.occupied(false)
+		camera.rotate_y(3.0 / hz)
+		seat.travel(Vector3(33, 21, 0), camera, 1.0 / hz)
+		if hz == 90 and i == 0 and T.plant_active("--plant-high-seat"):
+			seat.position.y = Perch.Polar.HEIGHT
+		var top := (back.global_transform * back.get_aabb()).end.y
+		for node: VisualInstance3D in overhead:
+			var bounds := node.global_transform * node.get_aabb()
+			gap = minf(gap, bounds.position.y - top)
+	_t.check("%d Hz chair back clears the bridge on a high jump and dismount" % hz,
+		gap > 0.5 and gap < INF, "%.2f m minimum vertical gap" % gap)
+	seat.free()

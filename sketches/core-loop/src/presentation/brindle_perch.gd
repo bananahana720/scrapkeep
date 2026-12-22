@@ -59,7 +59,10 @@ func travel(ball: Vector3, camera: Camera3D, delta: float) -> void:
 		var swing := 0.0 if MotionPrefs.reduced_motion else sin(2.7 * _empty_time) * exp(-0.36 * _empty_time)
 		var parked := _crane.follow(global_position, delta, true)
 		parked.y = lerpf(global_position.y, _arena.global_position.y + 13.0, 1.0 - exp(-delta * 1.3))
-		global_position = parked + global_basis.x * swing * 2.1
+		# The previous roll tilts local X upward. Feeding it back into
+		# the suspension height would lift the chair on every tick.
+		var lateral := global_basis.x.slide(Vector3.UP).normalized()
+		global_position = parked + lateral * swing * 2.1
 		rotation.z = 0.16 * swing
 		_crane.rig(self)
 		return
@@ -76,7 +79,8 @@ func travel(ball: Vector3, camera: Camera3D, delta: float) -> void:
 	var hook := _crane.follow(station, delta, false)
 	var y := maxf(ball.y + _height + 0.45 * hoist, _arena.ground(hook) + 2.0)
 	var before := global_position
-	hook.y = move_toward(before.y, minf(y, _arena.global_position.y + 15.0), delta * 19.0) if _started else y
+	y = minf(y, _arena.global_position.y + 15.0)
+	hook.y = move_toward(before.y, y, delta * 19.0) if _started else y
 	global_position = hook
 	var facing := (ball - global_position).slide(Vector3.UP)
 	if facing.length_squared() > 0.1:

@@ -1,5 +1,6 @@
 extends SceneTree
 
+# PLANT --plant-outside-lamp -> [90 Hz one lamp behind the doors follows the throat and goes dark on closure]
 # PLANT --plant-sagging-winch -> [60 Hz the loaded winch and jib rise together above the roof]
 # PLANT --plant-rigid-deck -> [60 Hz the breaking blow pitches the deck and drops the shoe at the stopped sweep]
 # PLANT --plant-dead-stacks -> [60 Hz the pressure climbs the chimneys before the annulus commits and vents on that tick]
@@ -48,6 +49,7 @@ func _run() -> void:
 		if hz != 60:
 			_boss.enter_arena(Vector3.FORWARD * 18.0)
 		Harness.put_ball(_game, _boss.arena.global_position + Vector3.UP * 40.0)
+		_throat(hz)
 		await _break_crane(hz)
 		_furnace(hz)
 		_boss.exit_arena()
@@ -235,3 +237,20 @@ func _furnace(hz: int) -> void:
 	_boss.jump_to_phase(3)
 	_advance(0.60)
 	_t.check("%d Hz the heat clears when the chimneys fold" % hz, not left.visible and not right.visible and not bank.visible)
+
+
+func _throat(hz: int) -> void:
+	var mouth := _boss.ship.get_node("FurnaceThroat") as Node3D
+	var lamps: Array = _game.find_children("BrindleThroat*", "OmniLight3D", true, false)
+	if not _t.eq("one session lamp for the furnace", lamps.size(), 1):
+		return
+	var lamp := lamps[0] as OmniLight3D
+	_boss.arena.step_lighting(1, true, 0.5)
+	if hz == 90 and T.plant_active("--plant-outside-lamp"):
+		lamp.global_position = mouth.to_global(Vector3.UP)
+	var local := mouth.to_local(lamp.global_position)
+	var lit := lamp.visible and not lamp.shadow_enabled and lamp.light_energy > 0.0
+	_boss.arena.step_lighting(1, false, 0.5)
+	_t.check("%d Hz one lamp behind the doors follows the throat and goes dark on closure" % hz,
+		lit and local.y < 0.0 and local.y > -2.5 and local.slide(Vector3.UP).length() < 1.95
+		and not lamp.visible and lamp.light_energy == 0.0)

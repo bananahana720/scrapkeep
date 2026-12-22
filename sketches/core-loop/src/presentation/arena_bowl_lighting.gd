@@ -1,7 +1,6 @@
 extends Node
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
-const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Parts := preload("res://src/presentation/brindle_parts.gd")
 const FURNACE := preload("res://assets/models/world_one/fd_furnace_mouth.glb")
@@ -10,8 +9,7 @@ const Fx := preload("res://src/presentation/fx_library.gd")
 # Only the cupola, its doors and the nearby deck react to pressure. Preserve
 # the player's daylight, sky and fog throughout the entire fight.
 var _mouth: Node3D
-var _fire: StandardMaterial3D
-var _lamp: MeshInstance3D
+var _lamp: OmniLight3D
 var _plates: Array[Node3D] = []
 var _doors: Array[Node3D] = []
 var _open := false
@@ -27,19 +25,6 @@ func bind(world: Node, _environment: Environment) -> void:
 
 func mount(mouth: Node3D) -> void:
 	_mouth = mouth
-	_fire = Palette.solid(Color("ff9832"), 0.48)
-	var core := SurfaceTool.new()
-	core.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 32:
-		for corner: int in [i, i + 1]:
-			var a := TAU * corner / 32.0
-			core.add_vertex(Vector3(cos(a) * 1.95, 0, sin(a) * 1.95))
-		core.add_vertex(Vector3(0, -0.7, 0))
-	core.generate_normals()
-	var crucible := MeshInstance3D.new()
-	crucible.mesh = core.commit()
-	crucible.material_override = _fire
-	mouth.add_child(crucible)
 	# Model faces -Z. The collision target is the centre of the throat,
 	# with its local Y facing out at the incoming armour.
 	var shell := Parts.mount(mouth, FURNACE)
@@ -49,18 +34,11 @@ func mount(mouth: Node3D) -> void:
 		_doors.append(shell.find_child(hinge, true, false))
 	for i in 4:
 		_plates.append(shell.find_child("Plate_%d" % (i + 1), true, false))
-	_lamp = MeshInstance3D.new()
-	var lens := SphereMesh.new()
-	lens.radius = 0.95
-	lens.height = 1.9
-	_lamp.mesh = lens
-	_lamp.material_override = Palette.unshaded(Color("ffdf74"))
-	_lamp.position = Vector3(0, 0.65, 3.1)
-	_mouth.add_child(_lamp)
-	_lamp.hide()
+	_lamp = _session_light("BrindleThroat", 3.2)
+	_mouth.tree_exiting.connect(extinguish, CONNECT_ONE_SHOT)
 
 
-func step(phase: int, open: bool, delta: float) -> void:
+func step(_phase: int, open: bool, delta: float) -> void:
 	if not is_instance_valid(_mouth):
 		return
 	if open and not _open:
@@ -73,8 +51,13 @@ func step(phase: int, open: bool, delta: float) -> void:
 	var amount := float(open) if MotionPrefs.reduced_motion else smoothstep(0.0, 1.0, _travel)
 	for i in 2:
 		_doors[i].rotation.y = (-1.0 if i else 1.0) * amount * 1.34
-	_lamp.visible = phase == 3
-	_fire.emission_energy_multiplier = FlashGuard.emit(lerpf(0.48, 3.2, amount))
+	if amount > 0.0:
+		# The recessed firebrick back is 2.5 m behind the door.
+		_lamp.global_position = _mouth.to_global(Vector3.DOWN * 1.15)
+		_lamp.light_energy = FlashGuard.spike(4.0, 12.0) * amount
+		_lamp.show()
+	elif _lamp.visible:
+		extinguish()
 
 
 func fracture(count: int) -> void:
@@ -90,20 +73,25 @@ func fracture(count: int) -> void:
 
 
 func extinguish() -> void:
-	if is_instance_valid(_fire):
-		_fire.emission_enabled = false
+	if is_instance_valid(_lamp):
+		_lamp.light_energy = 0.0
+		_lamp.global_position = Vector3.DOWN * 1000.0
 		_lamp.hide()
 
 
-# Forward+ keeps light references across stage changes. Leave the one
-# bounce under the session root, dark between pours and on a retry.
 func pour_light() -> OmniLight3D:
-	var light := _world.get_node_or_null("BrindlePour") as OmniLight3D
+	return _session_light("BrindlePour", 15.0)
+
+
+# Forward+ keeps light references across stage changes. Leave both
+# lights under the session root and clear their overlaps before teardown.
+func _session_light(label: String, reach: float) -> OmniLight3D:
+	var light := _world.get_node_or_null(label) as OmniLight3D
 	if light == null:
 		light = OmniLight3D.new()
-		light.name = "BrindlePour"
+		light.name = label
 		light.light_color = Color("ff9b38")
-		light.omni_range = 15.0
+		light.omni_range = reach
 		light.shadow_enabled = false
 		light.hide()
 		_world.add_child(light)
