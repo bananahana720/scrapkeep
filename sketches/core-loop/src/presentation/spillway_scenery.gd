@@ -2,6 +2,7 @@ extends RefCounted
 
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -162,7 +163,7 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_dome_gardens.glb", "range_m": 195.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
@@ -1218,7 +1219,8 @@ class ParkPass extends RefCounted:
 		stage_root.add_child(scenery)
 		_sites = ParkSites.new(map, ground, stage)
 		_landmark = String(map.park["landmark"]["recipe"])
-		_relief_list = Scenery.RELIEF.get(_landmark, [])
+		var skinned := CliffSkin.has_bake(String(map.park["map"]))
+		_relief_list = Scenery.RELIEF.get(_landmark, []).filter(func(relief: Dictionary) -> bool: return not (skinned and relief.get("bank", false)))
 		if not AppShell.headless():
 			for relief in _relief_list:
 				var path := String(relief.path)

@@ -13,6 +13,7 @@ const PylonBite := preload("res://src/world/pylon_bite.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
+const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const GROUND_FLOOR_ID := 0
 const GROUND_STRATA_ID := 1
 const GROUND_FLOOR_METRES := 5.0
@@ -427,6 +428,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	elif material.shader_override_enabled:
 		material.shader_override_enabled = false
 	material.set_shader_param("noise_texture", EROSION_TILE if banks != null else patch_noise())
+	material.set_shader_param("cliff_mask", CliffSkin.mask(id) if banks != null and CliffSkin.has_bake(id) else null)
 
 
 static func _override_shader(material: Object, slickrock: bool, banks: ShaderInclude, keep_enabled: bool) -> Shader:
@@ -450,9 +452,11 @@ static func _override_shader(material: Object, slickrock: bool, banks: ShaderInc
 	# A concave bank can rise between a legal lens position and the pod,
 	# especially when looking up from below. Cut only rays through the
 	# sphere, only before the closest approach. Keep its floor and shadow.
-	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\n")
+	code = code.insert(code.find("void vertex()"), "global uniform vec4 horde_sight_ball;\nuniform sampler2D cliff_mask : filter_linear, repeat_disable, hint_default_black;\n")
 	var fragment := code.find("{", code.find("void fragment()"))
 	code = code.insert(fragment + 1, """
+	// Steep rock is drawn by cliff_skin.gd. The mask holds 4 on a wall, 1 at its foot, one point per 2 m.
+	if (texture(cliff_mask, (v_vertex.xz + 801.0) / 1602.0).r * 255.0 > 2.6) { discard; }
 	if (!IN_SHADOW_PASS && horde_sight_ball.w > 0.0) {
 		vec3 ray_to_bank = v_vertex - CAMERA_POSITION_WORLD;
 		vec3 ray_to_ball = horde_sight_ball.xyz - CAMERA_POSITION_WORLD;
@@ -539,6 +543,10 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 			RenderingServer.frame_pre_draw.connect(_align_on_cut)
 	baked = has_bake(id)
 	name = "Ground"
+	if terrain3d != null and CliffSkin.has_bake(id):
+		var skin := CliffSkin.new()
+		add_child(skin)
+		skin.start(id, threaded)
 	_regions.resize(REGION_COUNT)
 	_collision_tiles.resize(COLLISION_PIECES)
 	_build = _make_build_state()

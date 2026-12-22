@@ -1,0 +1,365 @@
+extends RefCounted
+
+# Turns one tile of a park's drawn rock (src/world/park/cliff_shape.gd) into a mesh
+# with sharp edges: dual contouring on a lattice, then faces that are flat anyway
+# are thinned out. Neighbouring tiles of one fineness share the points on their
+# border. Where the fineness changes, a skirt reaches into the rock and closes the gap.
+
+const CliffShape := preload("res://src/world/park/cliff_shape.gd")
+const TILE_M := 40.0
+# Cells along a tile and how far a point may move when flat faces are thinned out.
+const FINENESS := [[50, 0.06], [25, 0.16]]
+const SKIRT_M := 1.0
+const SKIRT := Color(0.3, 0.0, 1.0, 1.0)
+
+var CELLS := 50
+var LATTICE_M := 0.8
+var SIDE := 52
+var _thin_m := 0.06
+
+var shape: CliffShape
+var points := PackedVector3Array()
+var shade := PackedFloat32Array()
+var faces := PackedInt32Array()
+var corner := Vector3.ZERO
+
+var _tx := 0
+var _tz := 0
+var _low := PackedInt32Array()
+var _high := PackedInt32Array()
+var _start := PackedInt32Array()
+var _signs := PackedByteArray()
+var _cell_ids := {}
+var _planes: Array[PackedFloat32Array] = []
+var _cell_keys := PackedInt64Array()
+
+
+func _init(on: CliffShape.Ground, kind: Dictionary, salt: int) -> void:
+	shape = CliffShape.new(on, kind, salt)
+
+
+func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
+	CELLS = FINENESS[fineness][0]
+	_thin_m = FINENESS[fineness][1]
+	LATTICE_M = TILE_M / CELLS
+	SIDE = CELLS + 2
+	corner = Vector3(tile_x * TILE_M - CliffShape.HALF, 0.0, tile_z * TILE_M - CliffShape.HALF)
+	_tx = tile_x * CELLS - int(CliffShape.HALF / LATTICE_M) - 1
+	_tz = tile_z * CELLS - int(CliffShape.HALF / LATTICE_M) - 1
+	if not _sample():
+		return false
+	var quads := _cross()
+	if quads.is_empty():
+		return false
+	_place_points()
+	_make_faces(quads, skirt)
+	return not faces.is_empty()
+
+
+func _sample() -> bool:
+	_low.resize(SIDE * SIDE)
+	_high.resize(SIDE * SIDE)
+	_start.resize(SIDE * SIDE)
+	_start.fill(-1)
+	var any := false
+	for c in SIDE:
+		for a in SIDE:
+			shape.stand_at((_tx + a) * LATTICE_M, (_tz + c) * LATTICE_M)
+			if shape.hem < 0.9:
+				continue
+			any = true
+			var far := (shape.reach_at(shape.h + 9.0) + CliffShape.SINK_M + 0.05) * shape.steepness
+			var low := floori((shape.h - far) / LATTICE_M)
+			var high := ceili((shape.h + far) / LATTICE_M)
+			var at := c * SIDE + a
+			_low[at] = low
+			_high[at] = high
+			_start[at] = _signs.size()
+			for level in range(low, high + 1):
+				_signs.append(1 if shape.solid(level * LATTICE_M) < 0.0 else 0)
+	return any
+
+
+func _solid_at(at: int, level: int) -> int:
+	if level < _low[at]:
+		return 1
+	if level > _high[at]:
+		return 0
+	return _signs[_start[at] + level - _low[at]]
+
+
+# Every lattice edge that leaves the rock gives one point of the surface to the
+# four cells around it, and one face between them.
+func _cross() -> PackedInt32Array:
+	var quads := PackedInt32Array()
+	for c in SIDE:
+		for a in SIDE:
+			var at := c * SIDE + a
+			if _start[at] < 0:
+				continue
+			for level in range(_low[at] - 1, _high[at] + 1):
+				var here := _solid_at(at, level)
+				if here != _solid_at(at, level + 1):
+					_edge(quads, a, c, level, 1, here == 1)
+			if a + 1 < SIDE and _start[at + 1] >= 0:
+				for level in range(mini(_low[at], _low[at + 1]), maxi(_high[at], _high[at + 1]) + 1):
+					var here := _solid_at(at, level)
+					if here != _solid_at(at + 1, level):
+						_edge(quads, a, c, level, 0, here == 1)
+			if c + 1 < SIDE and _start[at + SIDE] >= 0:
+				for level in range(mini(_low[at], _low[at + SIDE]), maxi(_high[at], _high[at + SIDE]) + 1):
+					var here := _solid_at(at, level)
+					if here != _solid_at(at + SIDE, level):
+						_edge(quads, a, c, level, 2, here == 1)
+	return quads
+
+
+func _whole(a: int, c: int) -> bool:
+	if a < 0 or c < 0 or a >= SIDE - 1 or c >= SIDE - 1:
+		return false
+	var at := c * SIDE + a
+	return _start[at] >= 0 and _start[at + 1] >= 0 and _start[at + SIDE] >= 0 and _start[at + SIDE + 1] >= 0
+
+
+func _edge(quads: PackedInt32Array, a: int, c: int, level: int, axis: int, out_ahead: bool) -> void:
+	var ax := (_tx + a) * LATTICE_M
+	var ay := level * LATTICE_M
+	var az := (_tz + c) * LATTICE_M
+	var step := Vector3(LATTICE_M, 0, 0) if axis == 0 else Vector3(0, LATTICE_M, 0) if axis == 1 else Vector3(0, 0, LATTICE_M)
+	var inside := Vector3(ax, ay, az)
+	var outside := inside + step
+	if not out_ahead:
+		var swap := inside
+		inside = outside
+		outside = swap
+	var in_bed := 0
+	var in_part := 0
+	var out_bed := 0
+	var out_part := 0
+	var joint := Vector3.ZERO
+	for turn in 5:
+		var mid := (inside + outside) * 0.5
+		if axis != 1 or turn == 0:
+			shape.stand_at(mid.x, mid.z)
+		if shape.solid(mid.y) < 0.0:
+			inside = mid
+			in_bed = shape.bed
+			in_part = shape.part
+			joint = Vector3(shape.joint_x, 0.0, shape.joint_z)
+		else:
+			outside = mid
+			out_bed = shape.bed
+			out_part = shape.part
+	var spot := (inside + outside) * 0.5
+	var normal := Vector3.ZERO
+	var along := (outside - inside).normalized()
+	if in_part != 0 and out_part != 0 and (in_bed != out_bed or in_part != out_part):
+		if in_bed != out_bed:
+			normal = Vector3(0.0, signf(along.y), 0.0) if axis == 1 else Vector3.ZERO
+		elif axis != 1 and absf(joint.dot(along)) > 0.3:
+			normal = joint * signf(joint.dot(along))
+	if normal == Vector3.ZERO:
+		normal = _slope(inside if in_part != 0 else spot)
+		if normal.dot(along) < 0.05:
+			normal = along
+	var plane := normal.dot(spot)
+	var ids := PackedInt32Array()
+	var whole := true
+	for q in 4:
+		var u := 1 if q == 1 or q == 2 else 0
+		var v := 1 if q >= 2 else 0
+		var ca := a
+		var cc := c
+		var cl := level
+		match axis:
+			0:
+				cl -= u
+				cc -= v
+			1:
+				cc -= u
+				ca -= v
+			2:
+				ca -= u
+				cl -= v
+		if not _whole(ca, cc):
+			whole = false
+			ids.append(-1)
+			continue
+		var key := ((ca * SIDE + cc) << 16) + cl + 4096
+		var id: int = _cell_ids.get(key, -1)
+		if id < 0:
+			id = _planes.size()
+			_cell_ids[key] = id
+			_cell_keys.append(key)
+			_planes.append(PackedFloat32Array())
+		_planes[id].append_array([spot.x, spot.y, spot.z, normal.x, normal.y, normal.z, plane])
+		ids.append(id)
+	if not whole or a < 1 or c < 1 or a > CELLS or c > CELLS:
+		return
+	if out_ahead:
+		quads.append_array([ids[0], ids[1], ids[2], ids[3]])
+	else:
+		quads.append_array([ids[0], ids[3], ids[2], ids[1]])
+
+
+func _slope(at: Vector3) -> Vector3:
+	const D := 0.04
+	shape.stand_at(at.x, at.z)
+	var here := shape.solid(at.y)
+	var dy := shape.solid(at.y + D) - here
+	shape.stand_at(at.x + D, at.z)
+	var dx := shape.solid(at.y) - here
+	shape.stand_at(at.x, at.z + D)
+	var dz := shape.solid(at.y) - here
+	return Vector3(clampf(dx, -D, D), clampf(dy, -D, D), clampf(dz, -D, D)).normalized()
+
+
+func _place_points() -> void:
+	points.resize(_planes.size())
+	for id in _planes.size():
+		var row := _planes[id]
+		var count := row.size() / 7
+		var at := Vector3.ZERO
+		for n in count:
+			at += Vector3(row[n * 7], row[n * 7 + 1], row[n * 7 + 2])
+		at /= count
+		var middle := at
+		for turn in 6:
+			var push := Vector3.ZERO
+			for n in count:
+				var normal := Vector3(row[n * 7 + 3], row[n * 7 + 4], row[n * 7 + 5])
+				push += normal * (row[n * 7 + 6] - normal.dot(at))
+			at += push * (1.4 / count)
+		var key := _cell_keys[id]
+		var level := (key & 0xffff) - 4096
+		var column := key >> 16
+		var low := Vector3((_tx + column / SIDE) * LATTICE_M, level * LATTICE_M, (_tz + column % SIDE) * LATTICE_M)
+		var spare := Vector3.ONE * LATTICE_M * 0.08
+		points[id] = at.clamp(low - spare, low + Vector3.ONE * LATTICE_M + spare) if at.distance_to(middle) < LATTICE_M * 1.5 else middle
+	_planes.clear()
+	_cell_ids.clear()
+
+
+func _make_faces(quads: PackedInt32Array, skirt: bool) -> void:
+	var raw := PackedInt32Array()
+	for q in range(0, quads.size(), 4):
+		var a := quads[q]
+		var b := quads[q + 1]
+		var c := quads[q + 2]
+		var d := quads[q + 3]
+		if points[a].distance_squared_to(points[c]) <= points[b].distance_squared_to(points[d]):
+			raw.append_array([a, b, c, a, c, d])
+		else:
+			raw.append_array([a, b, d, b, c, d])
+	raw = _thin(points, raw, _thin_m)
+	# Points in the order the faces use them, so the file packs well.
+	var renamed := PackedInt32Array()
+	renamed.resize(points.size())
+	renamed.fill(-1)
+	var kept := PackedVector3Array()
+	faces.resize(raw.size())
+	for f in raw.size():
+		if renamed[raw[f]] < 0:
+			renamed[raw[f]] = kept.size()
+			kept.append(points[raw[f]])
+		faces[f] = renamed[raw[f]]
+	points = kept
+	_shade(_outward())
+	if skirt:
+		_add_skirt()
+
+
+func _outward() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(points.size())
+	for f in range(0, faces.size(), 3):
+		var n := (points[faces[f + 2]] - points[faces[f]]).cross(points[faces[f + 1]] - points[faces[f]])
+		for at in 3:
+			out[faces[f + at]] += n
+	for p in out.size():
+		out[p] = out[p].normalized()
+	return out
+
+
+func _add_skirt() -> void:
+	var open := {}
+	for f in range(0, faces.size(), 3):
+		for at in 3:
+			var a := faces[f + at]
+			var b := faces[f + (at + 1) % 3]
+			if not open.erase(Vector2i(b, a)):
+				open[Vector2i(a, b)] = true
+	var normal := _outward()
+	var inner := {}
+	for edge: Vector2i in open:
+		for p: int in [edge.x, edge.y]:
+			if not inner.has(p):
+				inner[p] = points.size()
+				points.append(points[p] - normal[p] * SKIRT_M)
+				shade.append(-1.0)
+		faces.append_array([edge.y, edge.x, inner[edge.x], edge.y, inner[edge.x], inner[edge.y]])
+
+
+static func _thin(at: PackedVector3Array, index: PackedInt32Array, error_m: float) -> PackedInt32Array:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = at
+	arrays[Mesh.ARRAY_INDEX] = index
+	var tool := SurfaceTool.new()
+	tool.create_from_arrays(arrays)
+	# The error it takes is a share of the mesh's longest side.
+	var out := tool.generate_lod(error_m / tool.get_aabb().get_longest_axis_size(), 3)
+	return out if out.size() >= 3 else index
+
+
+# Contact shade: how much rock stands in front of a point, near and further off.
+func _shade(normals: PackedVector3Array) -> void:
+	shade.resize(points.size())
+	for p in points.size():
+		var n := normals[p]
+		var side := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+		var up := side.cross(n)
+		var shut := 0.0
+		for q in 6:
+			var turn := TAU * q / 6.0
+			var ray := (n * 0.6 + (side * cos(turn) + up * sin(turn)) * 0.8)
+			var near := points[p] + n * 0.1 + ray * 0.7
+			shape.stand_at(near.x, near.z)
+			if shape.solid(near.y) < 0.0:
+				shut += 0.6
+			var off := points[p] + n * 0.1 + ray * 2.2
+			shape.stand_at(off.x, off.z)
+			if shape.solid(off.y) < 0.0:
+				shut += 0.4
+		shade[p] = 1.0 - shut / 6.0
+
+
+# Points count from the tile's corner. The rock shader takes the lie of each face from the picture itself.
+func mesh() -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	var local := PackedVector3Array()
+	var colors := PackedColorArray()
+	for p in points.size():
+		local.append(points[p] - corner)
+		colors.append(Color(shade[p], 0.0, 0.0, 1.0) if shade[p] >= 0.0 else SKIRT)
+	arrays[Mesh.ARRAY_VERTEX] = local
+	# The compact format needs normals. These are the mean over the faces around a point.
+	arrays[Mesh.ARRAY_NORMAL] = _outward()
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = faces
+	var kit := ImporterMesh.new()
+	kit.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _coarser(local), null, "", Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	return kit.get_mesh()
+
+
+# The renderer takes a coarser list of faces once its error is under a pixel.
+func _coarser(local: PackedVector3Array) -> Dictionary:
+	var out := {}
+	var last := faces.size()
+	for error: float in [0.25, 0.7, 1.8]:
+		var list := _thin(local, faces, error)
+		if list.size() < last * 0.7:
+			out[error] = list
+			last = list.size()
+	return out

@@ -351,6 +351,12 @@ static func fits_drape(row: Dictionary) -> bool:
 	return String(row.get("fit", "")) == FIT_DRAPE and String(row.get("stamp", "")) != ""
 
 
+# A natural ridge or spire of the height map that carries a rock model over it. Where
+# cliff_skin.gd draws the park's walls, the model would be the same wall a second time.
+static func rock_over_ground(row: Dictionary) -> bool:
+	return fits_drape(row) and String(row.get("society", "")) == "none" and String(row["stamp"]) in ["ridge", "spire"]
+
+
 static func fits_tile(row: Dictionary) -> bool:
 	return String(row.get("fit", "")) == FIT_TILE
 
@@ -1918,6 +1924,7 @@ class Placer extends Node3D:
 	const Self := preload("res://src/world/park/park_recipes.gd")
 	const BuildBudget := preload("res://src/core/build_budget.gd")
 	const Slots := preload("res://src/presentation/material_slots.gd")
+	const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 	const BUILD_BUDGET_USEC := 3000
 	const REQUEST_BUDGET_USEC := 340
 
@@ -1937,6 +1944,7 @@ class Placer extends Node3D:
 	var _rows: Array = []
 	var _landmark: Dictionary = {}
 	var _park: Dictionary = {}
+	var _skinned := false
 	var landmark: Node3D = null
 	var _layers: Array = []
 	var _zones: Array = []
@@ -1971,6 +1979,7 @@ class Placer extends Node3D:
 		_threaded = threaded
 		_landmark = Self.landmark_row(park)
 		_park = park
+		_skinned = CliffSkin.has_bake(String(park.get("map", "")))
 		if threaded:
 			_headless = AppShell.headless()
 			_task = WorkerThreadPool.add_task(_prepare_rows, false, "park layout and model paths")
@@ -2120,6 +2129,10 @@ class Placer extends Node3D:
 			var holder := Node3D.new()
 			var row: Dictionary = _rows[_next]
 			var deck := Self.place_row(row, holder, _ground, _publish, _zones, _posts.get(_next), float(_lifts.get(_next, 0.0)), _ridden)
+			if deck != null and _skinned and Self.rock_over_ground(row):
+				for view in deck.find_children("*", "GeometryInstance3D", true, false):
+					view.get_parent().remove_child(view)
+					view.free()
 			if deck != null and PIERS.has(row.recipe) and PIERS[row.recipe][3] == "wind":
 				_collect_trestles(deck)
 			for node: Node in holder.get_children():
