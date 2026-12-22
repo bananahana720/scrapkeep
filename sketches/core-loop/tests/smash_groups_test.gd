@@ -104,6 +104,8 @@ func _loom() -> void:
 	_t.check("a fast ball goes through all eight", groups.left_in(FRAMES) == 0, "%d left" % groups.left_in(FRAMES))
 	_t.check("and keeps its speed", through["reached"] and through["kept"] > beside["kept"] - 0.03, "%s against %s" % [through, beside])
 	_t.check("the net loom stands still", not _g.world.director.home_live(NEST))
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
 	_t.check("the floor in front of it is open", groups.is_open(SLOT))
 
 	var back := await _drop(Vector2(38, 52))
@@ -124,6 +126,31 @@ func _loom() -> void:
 		await _roll(Vector2(38, 30), Vector2(0, 1), 36.0, 44.0)
 	_t.check("ramming the loom itself breaks it", _g.ctx.destructibles.state_of("camp_" + NEST) == "shattered")
 	_t.check("and opens the floor too", groups.is_open(SLOT))
+
+	await _enter(true)
+	await _rides_the_lid()
+
+
+# A ball that lies on the floor as it opens is still carried while the floor tips, and rolls off with it.
+func _rides_the_lid() -> void:
+	var groups = _g.world.smash_groups
+	_g.player.source.hold = {}
+	_g.player.reset_to(Vector3(38.0, _g.ctx.terrain.height(18.0, 52.0) + 1.5, 52.0), Vector3.ZERO)
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
+	var deck: float = _g.player.ball_position().y
+	groups.nest_broken(NEST)
+	var carried := 0.0
+	var rolled := 0.0
+	while not groups.is_open(SLOT) and carried < 3.0:
+		await physics_frame
+		carried += 1.0 / Engine.physics_ticks_per_second
+		rolled = Vector2(_g.player.state.velocity.x, _g.player.state.velocity.z).length()
+	_t.check("the floor carries for about 0.6 s as it opens", carried > 0.5 and carried < 0.8, "%.2f s" % carried)
+	_t.check("the ball rolls off with it", rolled > 1.0 and _g.player.ball_position().y > deck - 5.0, "%.1f m/s, %.1f m down" % [rolled, deck - _g.player.ball_position().y])
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+	_t.check("and then it falls", _g.player.ball_position().y < deck - 10.0, "%.1f m down" % (deck - _g.player.ball_position().y))
 
 
 func _decks() -> void:

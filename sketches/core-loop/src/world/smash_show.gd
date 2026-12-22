@@ -21,7 +21,8 @@ const LOOKS := {
 	"dye_vat": {"model": "isle_dye_vat", "broken": "isle_dye_vat_broken", "dyed": "Dye"},
 	"wind_screen": {"model": "isle_wind_screen", "blows": "Foot"},
 	"rope_spool": {"model": "isle_rope_spool"},
-	"cloth_line": {"cloths": 5},
+	# Where the cloths hang on their rope. The middle stays open, so a ball that lets go of the tram sees the next deck.
+	"cloth_line": {"cloths": [-2, -1, 1, 2]},
 	"stone_basket": {"model": "isle_stone_basket", "broken": "isle_stone_basket_empty"},
 	"deck_kite": {"model": "isle_deck_kite", "broken": "isle_deck_kite_broken"},
 	"cage_rope": {"model": "isle_cage_rope", "part": "Taut", "left": "Cut"},
@@ -377,9 +378,9 @@ func _cloth_line(index: int) -> Node3D:
 		rope.position = Vector3(side * LINE_HALF_M, LINE_UP_M, 0.0)
 		rope.rotation.y = 0.0 if side < 0.0 else PI
 		root.add_child(rope)
-	var count := int(LOOKS["cloth_line"]["cloths"])
-	for i in count:
-		var x := (i - (count - 1) * 0.5) * CLOTH_GAP_M
+	var places: Array = LOOKS["cloth_line"]["cloths"]
+	for i in places.size():
+		var x := float(places[i]) * CLOTH_GAP_M
 		var cloth := MeshInstance3D.new()
 		cloth.name = "Cloth%d" % i
 		cloth.mesh = _cloth
@@ -393,7 +394,7 @@ func _cloth_line(index: int) -> Node3D:
 # The cloth nearest the ball goes first and the rope parts, then the others come off it one by one.
 func _tear(torn: Node3D, ball: Vector3, going: Vector3) -> void:
 	var here := torn.to_local(ball).x
-	for i in int(LOOKS["cloth_line"]["cloths"]):
+	for i in (LOOKS["cloth_line"]["cloths"] as Array).size():
 		var cloth: Node3D = torn.get_node("Cloth%d" % i)
 		_blow_off(cloth, going, absf(cloth.position.x - here) * 0.022, i)
 	for side: float in [-1.0, 1.0]:
@@ -593,15 +594,7 @@ func stain(at: Vector3, yaw: float, length: float, width: float) -> void:
 
 # ---- a lid that swings down ----
 
-func lay_lid(floor_id: String, faces: PackedVector3Array, frame: Dictionary) -> void:
-	var hinge2: Vector2 = frame["at"] + frame["along"] * float(frame["length"]) * 0.5
-	var hinge := Vector3(hinge2.x, faces[0].y, hinge2.y)
-	var ends := PackedFloat32Array()
-	for p in faces:
-		if (Vector2(p.x, p.z) - hinge2).dot(frame["along"]) > 0.0:
-			ends.append(p.y)
-	ends.sort()
-	hinge.y = (ends[0] + ends[-1]) * 0.5
+func lay_lid(floor_id: String, faces: PackedVector3Array, hinge: Vector3) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for p in faces:
@@ -622,13 +615,17 @@ func lay_lid(floor_id: String, faces: PackedVector3Array, frame: Dictionary) -> 
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(view)
 	view.global_position = hinge
-	var axis := Vector3(frame["across"].x, 0.0, frame["across"].y)
-	_lids[floor_id] = {"view": view, "axis": axis}
+	_lids[floor_id] = view
 
 
-func drop_lid(floor_id: String) -> void:
-	var view: Node3D = _lids[floor_id]["view"]
-	var axis: Vector3 = _lids[floor_id]["axis"]
+# While the lid still carries a ball its picture turns with it.
+func tip_lid(floor_id: String, turned: Basis) -> void:
+	(_lids[floor_id] as Node3D).basis = turned
+
+
+# Then it swings down the rest of the way, from where it had tipped to.
+func drop_lid(floor_id: String, axis: Vector3, from: float) -> void:
+	var view: Node3D = _lids[floor_id]
 	_run(func(t: float) -> void:
 		var swing := t * t if t < 0.6 else 1.0 - 0.64 * pow(1.0 - (t - 0.6) / 0.4, 2.0) + 0.05 * sin((t - 0.6) * 15.0) * (1.0 - t)
-		view.basis = Basis(axis, -LID_HANG_RAD * swing), LID_FALL_S)
+		view.basis = Basis(axis, -lerpf(from, LID_HANG_RAD, swing)), LID_FALL_S)

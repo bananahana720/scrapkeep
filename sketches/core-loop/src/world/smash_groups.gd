@@ -9,6 +9,7 @@ const ParkStamps := preload("res://src/world/park/park_stamps.gd")
 const SmashShow := preload("res://src/world/smash_show.gd")
 const RollingLoads := preload("res://src/world/rolling_loads.gd")
 const TipDeck := preload("res://src/world/tip_deck.gd")
+const TipLid := preload("res://src/world/tip_lid.gd")
 
 const PIECES := {
 	"warp_frame": {"size": Vector3(8.7, 12.6, 2.2), "tier": 1, "family": "wood"},
@@ -49,12 +50,6 @@ class Group extends RefCounted:
 	var gust_in := 0.0
 
 
-class Lid extends RefCounted:
-	var body: StaticBody3D
-	var shape: CollisionShape3D
-	var open := false
-
-
 var _world
 var _pieces
 var _groups := {}
@@ -88,7 +83,7 @@ func left_in(group_id: String) -> int:
 
 
 func is_open(floor_id: String) -> bool:
-	return _lids.has(floor_id) and (_lids[floor_id] as Lid).open
+	return _lids.has(floor_id) and (_lids[floor_id] as TipLid).open
 
 
 func veil_up(group_id: String) -> bool:
@@ -116,6 +111,8 @@ func step(delta: float) -> void:
 			_blow(group, delta)
 	for deck: TipDeck in _decks.values():
 		deck.step(delta)
+	for floor_id: String in _lids:
+		_tip(floor_id, delta)
 	if _loads != null:
 		_loads.step(delta)
 	if not _veils.is_empty():
@@ -311,18 +308,13 @@ func _cover(map, floor_id: String) -> void:
 		if String(row["id"]) == floor_id:
 			var frame := ParkStamps.frame(row)
 			var faces := lid_faces(frame, Callable(_world.terrain, "height"))
-			var lid := Lid.new()
-			lid.body = StaticBody3D.new()
-			lid.body.name = "Lid_" + floor_id
-			lid.shape = CollisionShape3D.new()
-			var shape := ConcavePolygonShape3D.new()
-			shape.set_faces(faces)
-			lid.shape.shape = shape
-			lid.body.add_child(lid.shape)
-			add_child(lid.body)
+			var lid := TipLid.new()
+			lid.name = "Lid_" + floor_id
+			lid.setup(faces, frame)
+			add_child(lid)
 			_lids[floor_id] = lid
 			if _show != null:
-				_show.lay_lid(floor_id, lid_faces(frame, Callable(_world.terrain, "height"), [[0.6, 0.09]]), frame)
+				_show.lay_lid(floor_id, lid_faces(frame, Callable(_world.terrain, "height"), [[0.6, 0.09]]), lid.hinge)
 
 
 # Triangles of the lid: level with the deck it lies in, from the heights just outside the hole's corners.
@@ -366,11 +358,16 @@ static func lid_faces(frame: Dictionary, height: Callable, laps := LID_LAP_M) ->
 
 
 func _open(floor_id: String) -> void:
-	if not _lids.has(floor_id) or (_lids[floor_id] as Lid).open:
+	if _lids.has(floor_id):
+		(_lids[floor_id] as TipLid).give_way()
+
+
+func _tip(floor_id: String, delta: float) -> void:
+	var lid: TipLid = _lids[floor_id]
+	if not lid.giving():
 		return
-	var lid: Lid = _lids[floor_id]
-	lid.open = true
-	lid.body.collision_layer = 0
-	lid.shape.set_deferred("disabled", true)
+	lid.step(delta)
 	if _show != null:
-		_show.drop_lid(floor_id)
+		_show.tip_lid(floor_id, lid.basis)
+		if lid.open:
+			_show.drop_lid(floor_id, lid.axis, lid.tipped())
