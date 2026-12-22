@@ -248,11 +248,14 @@ func _run_start_after(left_behind: String) -> void:
 	var class_id: String = String(game.run.class_def.id) if game.run.get("class_def") != null else "sable"
 	game.ctx.events.run_started.emit(class_id)
 	audio._flush_flow()
+	# A break hands exploration to another recorded pack, so read the players the new run is on.
+	ace = audio.ace
 	if left_behind == "danger_floor":
 		t.eq("%s: committed danger floor resets on run start" % left_behind, engine.parameter_committed_danger_floor, 0.0)
 	var now := ace.parameter_gain("other")
 	t.check("%s: the lead's gain is up the moment the new run starts" % left_behind, ace.mode == "level" and now >= Ace.LEAD_FLOOR - 0.001, "mode %s, gain %.2f, released %s, armour %s" % [ace.mode, now, ace.parameter_released, ace.parameters.get("armour")])
 	_pump(audio, phrase * 2 + 1)
+	ace = audio.ace
 	t.check("%s: the band is up on the new run's first stage" % left_behind, ace.mode == "level" and ace.parameter_enabled, "mode %s" % ace.mode)
 	var gain := ace.parameter_gain("other")
 	var live := _lead(ace)
