@@ -85,8 +85,8 @@ def build():
 
 def main():
     root = build()
-    w3.export_w3(root, "hd_cradle", max_tris=12000, max_draws=6)
-    w3.make_lod1_copy(root, "hd_cradle", ratio=0.45, max_tris=5000, max_draws=6)
+    w3.export_w3(root, "hd_cradle", max_tris=12000, max_draws=10)
+    w3.make_lod1_copy(root, "hd_cradle", ratio=0.45, max_tris=5000, max_draws=10)
 
 
 if __name__ == "__main__":

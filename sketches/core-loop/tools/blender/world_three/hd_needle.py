@@ -53,10 +53,10 @@ def build():
         gbeam(bend, "bronze", (math.cos(a) * 0.48, 1.25, math.sin(a) * 0.48),
               (math.cos(a) * 1.12, 3.65, math.sin(a) * 1.12), 0.10, w3.C_BRONZE_DK)
 
-    # Lamp: live/dead switchable conductor bulb cage near crown + ring band (parented under Bend so it bends with it!)
+    # Lamp: live/dead switchable lightning conductor bulb cage near crown + ring band (parented under Bend!)
     lamp_p = Part("Lamp")
-    lamp_p.cyl("lamp", 0.36, 0.28, 1.25, segs=10, loc=w3.g(0.0, 23.85, 0.0))
-    lamp_p.cyl("lamp", 0.54, 0.46, 0.45, segs=10, loc=w3.g(0.0, 22.6, 0.0))
+    lamp_p.cyl("lightning", 0.36, 0.28, 1.25, segs=10, loc=w3.g(0.0, 23.85, 0.0))
+    lamp_p.cyl("lightning", 0.54, 0.46, 0.45, segs=10, loc=w3.g(0.0, 22.6, 0.0))
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     bend_obj = w3.finish_pivot(bend, (0.0, 0.95, 0.0), parent=root)
     lamp_obj = w3.finish_pivot(lamp_p, (0.0, 0.95, 0.0), parent=bend_obj, weather=False)
@@ -65,8 +65,8 @@ def build():
 
 def main():
     root = build()
-    w3.export_w3(root, "hd_needle", max_tris=8000, max_draws=4)
-    w3.make_lod1_copy(root, "hd_needle", ratio=0.45, max_tris=4000, max_draws=4)
+    w3.export_w3(root, "hd_needle", max_tris=8000, max_draws=6)
+    w3.make_lod1_copy(root, "hd_needle", ratio=0.45, max_tris=4000, max_draws=6)
 
 
 if __name__ == "__main__":
