@@ -399,7 +399,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
 		var shader := _override_shader(material, slickrock, banks, true)
 		if material.shader_override != shader:
@@ -463,7 +463,7 @@ static func prewarm_render(render: Node3D, id: String) -> void:
 	if material == null or material.shader_override_enabled:
 		return
 	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
 		var shader := _override_shader(material, slickrock, banks, false)
 		if material.shader_override != shader:
