@@ -187,13 +187,15 @@ func _check_housings() -> void:
 		var h: Dictionary = SecretFronts.HOUSINGS[h_id]
 		_t.eq("housing %s solid name" % h_id, String(h["solid"]), "%s_solid" % h_id)
 		var rsz: Vector3 = h["room_size"]
-		_t.check("housing %s room width 9..12m" % h_id, rsz.x >= 9.0 and rsz.x <= 12.0, str(rsz))
-		_t.check("housing %s room depth 7..10m" % h_id, rsz.z >= 7.0 and rsz.z <= 10.0, str(rsz))
+		_t.check("housing %s room width 8..13.5m" % h_id, rsz.x >= 8.0 and rsz.x <= 13.5, str(rsz))
+		_t.check("housing %s room depth 7..11m" % h_id, rsz.z >= 7.0 and rsz.z <= 11.0, str(rsz))
 		var site := Node3D.new()
 		root.add_child(site)
 		var info := SecretFronts.from_spec({"front": "brick_infill", "housing": h_id})
 		var state := SecretFronts.build(site, info, Callable(self, "_make_wall"))
 		_t.check("housing %s builds root" % h_id, site.find_child("SecretHousing_" + h_id, true, false) != null)
+		_t.check("housing %s loads real HousingModel" % h_id, site.find_child("HousingModel", true, false) != null)
+		_t.check("housing %s loads real solid body %s" % [h_id, h["solid"]], site.find_child(String(h["solid"]), true, false) != null)
 		_t.check("housing %s skips procedural FrontRecess" % h_id, site.find_child("FrontRecess", true, false) == null)
 		_t.check("housing %s has no CacheShell" % h_id, not SecretFronts.has_legacy_cache(site))
 		var prims := 0

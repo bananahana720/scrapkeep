@@ -172,7 +172,7 @@ const WORLD_FINDS := {
 			"text": "Relay technicians walled an emergency repeater behind the lower tube rock."},
 	},
 	"islands_truss_seep": {
-		"world": 3, "map": "park_islands", "kind": "crack", "housing": "w3_hollow_stone",
+		"world": 3, "map": "park_islands", "kind": "crack", "front": "iron_hatch", "housing": "w3_hollow_stone",
 		"spots": [{"site": "carve_step_1", "at": [-528, 136], "face": [1, 0]}, {"site": "east_wing", "at": [240, 136], "face": [-1, 0]}],
 		"name": "Cloud Condensation Pocket",
 		"log": "Lookout note: net mist pools behind the carve step masonry. Warm grease tin left beside the valve.",

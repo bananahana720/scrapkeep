@@ -60,6 +60,11 @@ static func dress(root: Node) -> void:
 		dress(child)
 
 
+static func dress_secret(root: Node) -> void:
+	dress(root)
+	load("res://src/presentation/bake_look.gd").dress_secret_slots(root)
+
+
 static func _rock_slot(source: Material) -> ShaderMaterial:
 	if source == null or source.resource_name not in ["world_rock", "world_rock_loose"]:
 		return null

@@ -28,8 +28,8 @@ const ROOMS := {
 
 const STAGE_ROOMS := {
 	"spillway_dam_vault": {
-		"world": 1, "map": "park_dam", "site": "east_abutment", "at": [152, 608], "skill": "momentum",
-		"front": "steel_shutter", "housing": "w1_pier",
+		"world": 1, "map": "park_dam", "site": "east_abutment", "at": [170, 608], "face": [0, -1], "skill": "momentum",
+		"front": "vault_shutter", "housing": "w1_pier",
 		"name": "East Abutment Vault",
 		"log": "Maintenance tally: east abutment locker bolted shut after the high-water shift. Wrenches still hung by size. Nobody logged the last check-in.",
 	},
@@ -85,7 +85,7 @@ const FINDS := {
 			"text": "Follow the seep. Behind the dam's cracked faces the crew walled up rooms the flood had already found."},
 	},
 	"dam_shift_radio": {
-		"world": 1, "map": "park_dam", "kind": "radio", "front": "steel_window", "housing": "w1_pump_hut",
+		"world": 1, "map": "park_dam", "kind": "radio", "front": "barred_window", "housing": "w1_pump_hut",
 		"spots": [{"site": "slot_cut_north", "at": [-78, -196], "face": [1, 0]}, {"site": "slot_cut_south", "at": [-78, -20], "face": [1, 0]}],
 		"name": "Night Shift Radio",
 		"log": "Night shift: radio left on in the spare room so the dam has company. Station went off air years ago. Radio did not.",
@@ -105,7 +105,7 @@ const FINDS := {
 			"text": "The flume leaks into the cellars it was built over. A cracked face that drips is a door."},
 	},
 	"flume_crew_radio": {
-		"world": 1, "map": "park_flume", "kind": "radio", "front": "valve_door", "housing": "w1_pump_hut",
+		"world": 1, "map": "park_flume", "kind": "radio", "front": "barred_window", "housing": "w1_pump_hut",
 		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0], "front": "gate_boards"}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
@@ -210,6 +210,8 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 		if r["map"] == map_id:
 			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
+			if r.has("face"):
+				row["face"] = Vector2(float(r["face"][0]), float(r["face"][1])).normalized()
 			_copy_front(row, r)
 			out.append(row)
 	return out
@@ -225,6 +227,8 @@ static func stage_room_sites(map_id: String, profile, sitting := false) -> Array
 		if r["map"] == map_id:
 			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
 				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
+			if r.has("face"):
+				row["face"] = Vector2(float(r["face"][0]), float(r["face"][1])).normalized()
 			_copy_front(row, r)
 			out.append(row)
 	return out
