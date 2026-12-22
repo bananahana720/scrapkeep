@@ -1,8 +1,8 @@
 extends RefCounted
 
 # How the Mind stops. Four gloves come down, one on each of four half bars; the clock's hands are still by the first and
-# a quarter of the red light goes out with each. Then nothing is heard for SILENCE and more, until something below beats twice, evenly. Where
-# its third beat is due, every light goes down by a notch instead, and the beat comes far too late.
+# a quarter of the red light goes out with each. Then nothing is heard for SILENCE at least, until something below beats
+# twice, evenly. Where its third beat is due, every light goes down by a notch instead, and the beat comes far too late.
 
 const GLOVES := 4
 const FIRST := 1.0
@@ -11,15 +11,18 @@ const FALL := 0.9
 const FADE := 0.3
 const DARK := 0.28
 const SKY_SECONDS := 1.8
+# The band stops on its own half bars, so the last glove can be this late, and its thud rings for TAIL.
+const LATEST := 3.65
+const TAIL := 0.6
 const SILENCE := 3.0
-const BEATS := [7.0, 8.8, 12.4]
+const BEATS := [7.3, 9.1, 12.7]
 const BEAT_STRENGTH := [1.0, 1.0, 0.7]
 const LOOKS_DOWN := 0.35
 const LOOK_SECONDS := 0.9
-const DUE := 10.6
-const NOTCH := 0.7
-const NOTCH_SECONDS := 0.3
-const OFFER_AT := 13.0
+const DUE := 10.9
+const NOTCH := 0.6
+const NOTCH_SECONDS := 0.06
+const OFFER_AT := 13.3
 
 var clock := -1.0
 var lands: Array[float] = []
@@ -82,9 +85,9 @@ func beat_due() -> float:
 	return BEAT_STRENGTH[_beats - 1]
 
 
-# What is left of every light in sight.
-func notch() -> float:
-	return lerpf(1.0, NOTCH, smoothstep(DUE, DUE + NOTCH_SECONDS, clock))
+# The third beat was due and has not come: every lamp of the run goes down to NOTCH, within NOTCH_SECONDS.
+func lamps_sink() -> bool:
+	return on() and clock >= DUE
 
 
 # How far the machine has bent its face to the floor.

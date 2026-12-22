@@ -321,6 +321,8 @@ func exit_arena() -> void:
 	bells = MindBells.new()
 	_phases = null
 	beat.stop()
+	if rest.on():
+		ctx.lamps.sink(MindRest.NOTCH_SECONDS)
 	rest = MindRest.new()
 	super()
 
@@ -423,6 +425,8 @@ func _step_rest(delta: float) -> void:
 		below.beat(strength)
 	if rest.offering() and _sound() != null:
 		_sound().set_weather(WIND)
+	if rest.lamps_sink():
+		ctx.lamps.sink(MindRest.NOTCH_SECONDS)
 	for k in rest.step(delta):
 		if k < MindRest.GLOVES - 1:
 			gloves.drop(_rest_at(k), MindRest.FALL)
@@ -431,7 +435,7 @@ func _step_rest(delta: float) -> void:
 	if is_instance_valid(_dress):
 		_dress.show_rest(delta, rest.red(), rest.turning(), rest.looks_down())
 	if is_instance_valid(_arena_dress):
-		_arena_dress.show_rest(lerpf(MindRest.DARK, 1.0, rest.red()), rest.sky(), rest.notch())
+		_arena_dress.show_rest(lerpf(MindRest.DARK, 1.0, rest.red()), rest.sky(), ctx.lamps.share())
 
 
 func _rest_at(k: int) -> Vector3:
@@ -801,6 +805,7 @@ func _begin_rest() -> void:
 	if sound != null:
 		stops = sound.band_plays_off()
 	rest.begin(stops)
+	ctx.lamps.owe(MindRest.NOTCH)
 	below.fall_silent()
 	below.spill(warden.global_position, ctx.player.ball_position(), looking())
 	gloves.hold_out()

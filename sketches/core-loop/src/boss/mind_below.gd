@@ -11,8 +11,10 @@ const LONG := "below_long"
 const SHORT := "below_short"
 const SHORT_AFTER := 0.5
 const PRIORITY := 3
-const PAIL := "res://assets/models/park/props/dam/lunch_pail_%s.glb"
-const PAIL_SCALE := 2.2
+const TIN := "res://assets/models/camp/story/lunch_tin_closed.glb"
+# The hall is built for machines, and a tin has to be seen hopping from across it.
+const TIN_SCALE := 4.0
+const SHAFT := preload("res://src/boss/mind_below.gdshader")
 
 # While the machine still fights: a pair every so often. The first blow stops the machine, and for a second after the other
 # it stands loose.
@@ -39,6 +41,7 @@ const GLOW_SECONDS := 0.62
 const GLOW_WAVE := 70.0
 const SHAFT_UP := 17.0
 const SHAFT_R := 3.1
+const SHAFT_GLOW := 0.9
 const DUST_AT := [Vector2(0.0, 0.0), Vector2(9.0, 0.7), Vector2(11.0, 2.9), Vector2(10.0, 4.9), Vector2(17.0, 1.8), Vector2(19.0, 5.7)]
 
 signal blow(strong)
@@ -50,12 +53,12 @@ var ground := func(_x: float, _z: float) -> float: return global_position.y
 var _sound
 var _parts: Array[Dictionary] = []
 var _swarms: Array[MultiMeshInstance3D] = []
-var _pails: Array[Dictionary] = []
+var _tins: Array[Dictionary] = []
 var _queue: Array[Dictionary] = []
 var _glow_age := INF
 var _glow_most := 0.0
 var _shaft: MeshInstance3D
-var _shaft_mat: StandardMaterial3D
+var _shaft_mat: ShaderMaterial
 var _wait := INF
 var _listens := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -68,11 +71,9 @@ func _init() -> void:
 func build(sound, tops: Array) -> void:
 	_sound = sound
 	_rng.seed = 41
-	_shaft_mat = Palette.unshaded(Palette.AMBER)
-	_shaft_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_shaft_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_shaft_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_shaft_mat.vertex_color_use_as_albedo = true
+	_shaft_mat = ShaderMaterial.new()
+	_shaft_mat.shader = SHAFT
+	_shaft_mat.set_shader_parameter("tint", Palette.AMBER)
 	_shaft = MeshInstance3D.new()
 	_shaft.name = "Shaft"
 	_shaft.mesh = PropMeshes.cached_mesh("mind_below_shaft", _shaft_mesh)
@@ -92,21 +93,20 @@ func build(sound, tops: Array) -> void:
 		add_child(swarm)
 		_swarms.append(swarm)
 	for k in tops.size():
-		_add_pail(k, tops[k])
+		_add_tin(k, tops[k])
 	_show_glow()
 
 
-# Crews left their tins on the cabinets. `top` is {"box": the cabinet, "up": its height}.
-func _add_pail(k: int, top: Dictionary) -> void:
-	var path: String = PAIL % ["a", "b", "c"][k % 3]
-	if not ResourceLoader.exists(path):
+# Crews left their lunch tins on the cabinets. `top` is {"box": the cabinet, "up": its height}.
+func _add_tin(k: int, top: Dictionary) -> void:
+	if not ResourceLoader.exists(TIN):
 		return
-	var pail := (load(path) as PackedScene).instantiate() as Node3D
-	pail.scale = Vector3.ONE * PAIL_SCALE
-	add_child(pail)
+	var tin := (load(TIN) as PackedScene).instantiate() as Node3D
+	tin.scale = Vector3.ONE * TIN_SCALE
+	add_child(tin)
 	var at: Vector3 = top["box"].position + Vector3.UP * float(top["up"])
-	_pails.append({"node": pail, "at": at, "hop": Vector3.ZERO, "box": top["box"], "up": float(top["up"]), "turn": 1.3 * k})
-	_pose_pail(_pails.back())
+	_tins.append({"node": tin, "at": at, "hop": Vector3.ZERO, "box": top["box"], "up": float(top["up"]), "turn": 1.3 * k})
+	_pose_tin(_tins.back())
 
 
 # The machine breaks: its loose parts fly out over the floor, more than half of them to where the player looks.
@@ -174,7 +174,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> void:
 	_glow_age += delta
 	_show_glow()
 	_step_parts(delta, to_local(ball), velocity)
-	_step_pails(delta, to_local(ball), velocity)
+	_step_tins(delta, to_local(ball), velocity)
 
 
 func _strike(strong: bool, strength: float) -> void:
@@ -183,7 +183,7 @@ func _strike(strong: bool, strength: float) -> void:
 	_glow_age = 0.0
 	_glow_most = strength * (1.0 if strong else 0.6)
 	var hop := (HOP_LONG if strong else HOP_SHORT) * sqrt(strength)
-	for piece in _parts + _pails:
+	for piece in _parts + _tins:
 		piece["due"] = Vector2(piece["at"].x, piece["at"].z).length() / WAVE
 		piece["hops"] = hop
 	if is_inside_tree():
@@ -197,7 +197,7 @@ func _strike(strong: bool, strength: float) -> void:
 func _show_glow() -> void:
 	var share := glow_at(0.0)
 	_shaft.visible = share > 0.01
-	_shaft_mat.albedo_color = Color(Palette.AMBER, FlashGuard.alpha(0.55 * share))
+	_shaft_mat.set_shader_parameter("glow", FlashGuard.alpha(SHAFT_GLOW * share))
 
 
 func _step_parts(delta: float, ball: Vector3, velocity: Vector3) -> void:
@@ -213,20 +213,20 @@ func _step_parts(delta: float, ball: Vector3, velocity: Vector3) -> void:
 		_swarms[k % 2].multimesh.set_instance_transform(k / 2, Transform3D(stands.scaled(Vector3.ONE * piece["size"]), piece["at"] + Vector3.UP * 0.16 * piece["size"]))
 
 
-func _step_pails(delta: float, ball: Vector3, velocity: Vector3) -> void:
-	for pail in _pails:
+func _step_tins(delta: float, ball: Vector3, velocity: Vector3) -> void:
+	for tin in _tins:
 		var up: float
-		if is_instance_valid(pail["box"]) and not pail["box"].is_queued_for_deletion():
-			up = float(pail["up"])
+		if is_instance_valid(tin["box"]) and not tin["box"].is_queued_for_deletion():
+			up = float(tin["up"])
 		else:
-			up = float(ground.call(global_position.x + pail["at"].x, global_position.z + pail["at"].z)) - global_position.y
-		if _step_piece(pail, delta, ball, velocity, up):
-			_pose_pail(pail)
+			up = float(ground.call(global_position.x + tin["at"].x, global_position.z + tin["at"].z)) - global_position.y
+		if _step_piece(tin, delta, ball, velocity, up):
+			_pose_tin(tin)
 
 
-static func _pose_pail(pail: Dictionary) -> void:
-	pail["node"].position = pail["at"]
-	pail["node"].rotation.y = pail["turn"]
+static func _pose_tin(tin: Dictionary) -> void:
+	tin["node"].position = tin["at"]
+	tin["node"].rotation.y = tin["turn"]
 
 
 # One small thing: it hops when the blow reaches it, falls, and gives way to a ball that rolls through. True while it moves.
@@ -261,9 +261,9 @@ static func _step_piece(piece: Dictionary, delta: float, ball: Vector3, velocity
 # The highest anything small stands above where it lies, for a test and the pictures.
 func highest_hop() -> float:
 	var most := 0.0
-	for pail in _pails:
-		if is_instance_valid(pail["box"]):
-			most = maxf(most, pail["at"].y - float(pail["up"]))
+	for tin in _tins:
+		if is_instance_valid(tin["box"]):
+			most = maxf(most, tin["at"].y - float(tin["up"]))
 	for piece in _parts:
 		if piece["rests"]:
 			most = maxf(most, piece["at"].y + global_position.y - float(ground.call(global_position.x + piece["at"].x, global_position.z + piece["at"].z)))
@@ -281,7 +281,7 @@ static func _shaft_mesh() -> ArrayMesh:
 		var high := [a * SHAFT_R * 1.7 + Vector3.UP * SHAFT_UP, b * SHAFT_R * 1.7 + Vector3.UP * SHAFT_UP]
 		for p in [[low[0], 1.0], [low[1], 1.0], [high[1], 0.0], [low[0], 1.0], [high[1], 0.0], [high[0], 0.0]]:
 			st.set_color(Color(1.0, 1.0, 1.0, p[1]))
-			st.set_normal(Vector3.UP)
+			st.set_normal(Vector3(p[0].x, 0.0, p[0].z).normalized())
 			st.add_vertex(p[0])
 	return st.commit()
 

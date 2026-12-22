@@ -69,7 +69,6 @@ func _clock(rate: int) -> void:
 	_t.check("%d Hz: the light only ever goes down, to nothing" % rate, is_equal_approx(worst, 1.0) and is_zero_approx(rest.red()), "%.3f %.3f" % [worst, rest.red()])
 	_t.check("%d Hz: the hands stand still and the sky is back" % rate, is_zero_approx(rest.turning()) and is_equal_approx(rest.sky(), 1.0))
 	_t.eq("%d Hz: something below beats three times" % rate, beats, MindRest.BEATS.map(func(at): return snappedf(at, 0.05)))
-	_t.check("%d Hz: the lights are down by a notch" % rate, is_equal_approx(rest.notch(), MindRest.NOTCH))
 	var even: float = MindRest.BEATS[1] - MindRest.BEATS[0]
 	_t.check("the third beat is far too late, and the lights drop where it was due",
 		is_equal_approx(MindRest.DUE, MindRest.BEATS[1] + even) and MindRest.BEATS[2] - MindRest.BEATS[1] >= 1.8 * even)
@@ -92,6 +91,9 @@ func _fall(game, mod) -> void:
 	var reds := []
 	mod.gloves.landed.connect(func(_at: Vector3): landed.append(snappedf(mod.rest.clock, 0.01)); reds.append(snappedf(mod.rest.red(), 0.01)))
 	var lands := []
+	var bright: Array[float] = []
+	game.ctx.lamps.changed.connect(func(share: float): bright.append(share if bright.size() > 0 else mod.rest.clock))
+	_t.eq("the lamps of the run burn full while the gloves come down", game.ctx.lamps.share(), 1.0)
 	var held := 0.0
 	var wind := 0.0
 	var held_until := 0.0
@@ -118,8 +120,10 @@ func _fall(game, mod) -> void:
 			held_until = seconds
 			way = player.planar_velocity()
 	print("mind rest: landed %s, red %s, held out %.2f, ball's own until %.2f, over at %.2f, slowest %.1f, last way %s" % [landed, reds, held, held_until, seconds, slowest, way])
+	_t.check("the lamps of the run go down where the third beat is due, and stay there", not bright.is_empty()
+		and absf(bright[0] - MindRest.DUE) < 0.05 and is_equal_approx(game.ctx.lamps.share(), MindRest.NOTCH), "%s" % [bright])
 	_t.eq("four gloves come down", landed.size(), 4)
-	_t.check("the last glove and its tail leave three seconds of silence before the first beat", lands[-1] + 0.6 + MindRest.SILENCE <= MindRest.BEATS[0], "%s" % [lands])
+	_t.check("the last glove and its tail leave three seconds of silence before the first beat", lands[-1] <= MindRest.LATEST and MindRest.LATEST + MindRest.TAIL + MindRest.SILENCE <= MindRest.BEATS[0], "%s" % [lands])
 	_t.eq("six blows come from below, each pair long and short", blows.size(), 6)
 	_t.check("what lies on the floor hops half a metre", hops[0] > 0.4 and hops[0] < 1.5, "%.2f m" % hops[0])
 	_t.check("the wind comes back only when the last glove is held out", wind >= MindRest.OFFER_AT and wind < MindRest.OFFER_AT + 0.3, "%.2f s" % wind)

@@ -7,7 +7,6 @@ const MAX_PLAY_OUT_SECONDS := 15.5
 const PANEL_STEP := 0.6
 const LAND := 0.84
 const LAND_SHORT := 0.58
-const GLOVE_OUT := 13.4
 const COLLAPSE := {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]}
 const LINE_WORD_CAP := 14
 const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
@@ -310,15 +309,11 @@ const ROWS := {
 				"Highdraft watch: wind took a wrench. Sent back spoons.",
 				"Highdraft watch: last net rigged. The Foreman is waiting."]},
 		]},
-	# The ball is the player's until the row ends. The times are those of mind_rest.gd: the line comes after the second
-	# beat from below, the stamp when the last glove is held out.
-	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.3, "hold_cap": 13.0, "play_out": true,
-		"full": [
-			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
-			{"kind": "caption", "at": 9.8, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""},
-		],
-		"short": [{"kind": "caption", "at": 9.8, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""},
-			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
+	# The ball is the player's until the row ends. The line comes after the second beat from below, as mind_rest.gd has it,
+	# and the rest of the row is the last glove being held out, with nothing written.
+	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 2.8, "hold_cap": 13.0, "play_out": true,
+		"full": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""}],
+		"short": [{"kind": "caption", "at": 10.1, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""}]},
 }
 
 

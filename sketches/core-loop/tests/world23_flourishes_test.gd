@@ -123,8 +123,8 @@ func _row_contracts() -> void:
 		var written := Rows.pieces("mind_hired", form).map(func(p): return float(p.at))
 		_t.check("12 mind_hired (%s) writes nothing before the second beat from below, and is over in 14 to 16 s" % ("short" if form else "full"),
 			written.min() > MindRest.BEATS[1] and Rows.length("mind_hired", form) >= 14.0 and Rows.length("mind_hired", form) <= 16.0, "%s, %.2f s" % [written, Rows.length("mind_hired", form)])
-	var hired_stamps := Rows.pieces("mind_hired", false).filter(func(p): return p.kind == "stamp").map(func(p): return p.text)
-	_t.eq("13 mind_hired stamps HIRED", hired_stamps, ["HIRED"])
+	var hired_kinds := [false, true].map(func(form): return Rows.pieces("mind_hired", form).map(func(p): return p.kind))
+	_t.eq("13 the Mind's end shows one line of speech and no stamp or card", hired_kinds, [["caption"], ["caption"]])
 	var hired_lines := [false, true].map(func(form): return Rows.pieces("mind_hired", form).filter(func(p): return p.kind == "caption").map(func(p): return p.text))
 	_t.eq("14 the beaten Foreman says one plain sentence, in every run", hired_lines, [["Foreman: \"That was never me. I was following.\""], ["Foreman: \"That was never me. I was following.\""]])
 	var waking_stamps := Rows.pieces("waking_rout", false).filter(func(p): return p.kind == "stamp").map(func(p): return p.text)
@@ -261,9 +261,9 @@ func _mind_live(player) -> void:
 	_defeat(mod, "foremans_iris")
 	_t.check("44 the Mind's fall starts with nothing written, and the ball stays with the player", player.playing and player.id == "mind_hired"
 		and player.live_kinds().is_empty() and _game.flow.hands_on(), "id=%s kinds=%s" % [player.id, player.live_kinds()])
-	player.advance(Rows.GLOVE_OUT + 0.01)
-	_t.check("46 HIRED is stamped once the glove is out, and the win waits for the whole row",
-		player.playing and player.id == "mind_hired" and player.live_kinds().has("stamp")
+	player.advance(MindRest.OFFER_AT + 0.01)
+	_t.check("46 nothing is written while the glove is held out, and the win waits for the whole row",
+		player.playing and player.id == "mind_hired" and player.live_kinds().is_empty()
 		and is_equal_approx(_game.flow._victory_hold, Rows.length("mind_hired", false) - Flow.VICTORY_SECONDS)
 		and is_equal_approx(_game.flow.victory_veil, Rows.length("mind_hired", false)),
 		"id=%s kinds=%s hold=%.2f" % [player.id, player.live_kinds(), _game.flow._victory_hold])
