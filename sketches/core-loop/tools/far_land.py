@@ -1,0 +1,483 @@
+"""Make the land beyond a park's edge, once, offline.
+
+  python far_land.py <world> [--quick]      worlds: plateau, mine, high
+
+Beds of hard and soft rock are laid down, a river and its side streams cut into
+them, and every slope fails back to the angle its bed can hold. Hard beds stand
+as cliffs, soft ones and fallen rubble lie at 30 to 38 degrees. A coarse grid
+24.6 km wide is worn first, then a fine one of 6.1 km around the park.
+Triangles go where the height error seen from the park is largest.
+
+Needs numpy, scipy, numba, pillow and zstandard. Writes a GLB for the world, one
+collar per park that meets the park's own rim, and the maps the shader reads.
+"""
+
+import json
+import struct
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import zstandard
+from PIL import Image
+from scipy import ndimage
+
+from far_land_kernels import fail, horizon, incise, route, steepest, triangulate
+
+HERE = Path(__file__).resolve().parent.parent
+OUT = HERE / "assets" / "far"
+PARK = 800.0      # half width of a park's ground
+JOIN = 1400.0     # a collar reaches from the rim to here
+NEAR = 3072.0     # half width of the fine grid
+WIDE = 12288.0    # half width of the coarse grid
+
+
+# ---------------------------------------------------------------- noise
+
+def value_noise(rng, x, y, cell):
+    n = 256
+    table = rng.standard_normal((n, n)).astype(np.float32)
+    gx, gy = x / cell, y / cell
+    ix, iy = np.floor(gx).astype(np.int64), np.floor(gy).astype(np.int64)
+    fx, fy = gx - ix, gy - iy
+    fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10)
+    fy = fy * fy * fy * (fy * (fy * 6 - 15) + 10)
+    a = table[iy % n, ix % n]
+    b = table[iy % n, (ix + 1) % n]
+    c = table[(iy + 1) % n, ix % n]
+    d = table[(iy + 1) % n, (ix + 1) % n]
+    return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy
+
+
+def fbm(seed, x, y, cell, octaves=5, gain=0.5):
+    rng = np.random.default_rng(seed)
+    total, amp, norm = np.zeros_like(x, dtype=np.float32), 1.0, 0.0
+    for k in range(octaves):
+        a = 0.6 * (k + 1)
+        rx, ry = x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a)
+        total += amp * value_noise(rng, rx + 137.3 * k, ry - 71.9 * k, cell / 2.03 ** k)
+        norm += amp * amp
+        amp *= gain
+    return total / np.sqrt(norm)
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# ---------------------------------------------------------------- wear
+
+class Beds:
+    """Hardness against height above datum, with beds that bend and change along the land."""
+
+    def __init__(self, rows, seed):
+        self.rows, self.seed = rows, seed
+
+    def hard(self, h, bend):
+        z = h + bend
+        edges = np.array([r[0] for r in self.rows], np.float32)
+        value = np.array([r[1] for r in self.rows], np.float32)
+        k = np.clip(np.searchsorted(edges, z.ravel(), side="right") - 1, 0, len(value) - 1)
+        base = value[k].reshape(h.shape)
+        # Every thick bed is made of thin ones.
+        thin = 0.5 + 0.5 * np.sin(z * 0.62 + 2.1 * np.sin(z * 0.171) + 1.3 * np.sin(z * 0.047))
+        return np.clip(base + (thin - 0.5) * 0.5 * (0.35 + 0.65 * (1 - np.abs(2 * base - 1))), 0, 1)
+
+
+def wear(h, dx, beds, bend, base, fixed, steps, dt, k_soft, seed, power=0.45, tick=1, slides=14, spring=25000.0):
+    rng = np.random.default_rng(seed)
+    debris = np.zeros_like(h)
+    area = np.zeros_like(h)
+    ny, nx = h.shape
+    grain = ndimage.gaussian_filter(rng.standard_normal(h.shape).astype(np.float32), 1.1)
+    grain *= 1.0 / grain.std()
+    for step in range(steps):
+        if step % tick == 0:
+            jitter = rng.random(h.shape, np.float32)
+            to, order, filled = route(h, base, jitter * dx * 0.05)
+            to = steepest(filled.reshape(h.shape), to, dx, jitter)
+        hard = beds.hard(h, bend)
+        cover = np.clip(debris / 6.0, 0, 1)
+        eff = hard * (1 - cover)
+        area = incise(h, to, order, eff.astype(np.float32), dx, dt, k_soft, fixed, power, spring)
+        for _ in range(slides):
+            hard = beds.hard(h, bend)
+            cover = np.clip(debris / 5.0, 0, 1)
+            stand = 0.60 + 0.09 * grain + (3.6 + 0.9 * grain) * smooth(0.45, 0.8, hard) * (1 - cover)
+            a, b = np.empty_like(h), np.empty_like(h)
+            a[:], b[:] = h, debris
+            fail(h, debris, np.maximum(stand, 0.42).astype(np.float32), dx, 0.085, fixed, a, b)
+            h, debris = a, b
+    return h, debris, area
+
+
+def upsample(a, half_from, half_to, n):
+    dx_from = 2 * half_from / (a.shape[0] - 1)
+    c = (np.linspace(-half_to, half_to, n) + half_from) / dx_from
+    gy, gx = np.meshgrid(c, c, indexing="ij")
+    return ndimage.map_coordinates(a, [gy, gx], order=3 if a.dtype == np.float32 else 1, mode="nearest").astype(np.float32)
+
+
+# ---------------------------------------------------------------- parks
+
+def read_gcpf(path):
+    blob = Path(path).read_bytes()
+    _, _, size, total = struct.unpack("<4sIII", blob[:16])
+    n = total // size + 1
+    lengths = struct.unpack(f"<{n}I", blob[16:16 + 4 * n])
+    at, out, d = 16 + 4 * n, [], zstandard.ZstdDecompressor()
+    for length in lengths:
+        out.append(d.decompress(blob[at:at + length], max_output_size=size))
+        at += length
+    return np.frombuffer(b"".join(out)[:total], np.float32)
+
+
+def park_heights(name):
+    """The park's own ground and the strip around it, one sample a metre, 2048 wide."""
+    where = HERE / "assets" / "park" / name
+    ground = read_gcpf(where / "ground.bin").reshape(801, 801)
+    apron = read_gcpf(where / "apron.bin")
+    full = np.zeros((2048, 2048), np.float32)
+    at = 0
+    side = 2048 - 1601
+    for j in range(2048):
+        z = j - 1024
+        if abs(z) > 800:
+            full[j] = apron[at:at + 2048]
+            at += 2048
+            continue
+        row = apron[at:at + side]
+        at += side
+        full[j, :224], full[j, 1825:] = row[:224], row[224:]
+        f = (z + 800) / 2
+        a, b = ground[int(f)], ground[min(int(f) + 1, 800)]
+        full[j, 224:1825] = np.interp(np.arange(1601) / 2, np.arange(801), a + (b - a) * (f - int(f)))
+    return full
+
+
+
+# ---------------------------------------------------------------- worlds
+# Heights are in the park's own metres, x east, z south to north in rows.
+
+def path_distance(x, y, points):
+    """Distance to a bent line and how far along it the nearest point lies (0 to 1)."""
+    p = np.array(points, np.float32)
+    seg = np.hypot(*(p[1:] - p[:-1]).T)
+    along = np.concatenate([[0], np.cumsum(seg)]) / seg.sum()
+    best = np.full(x.shape, 1e9, np.float32)
+    at = np.zeros(x.shape, np.float32)
+    for k in range(len(p) - 1):
+        d = p[k + 1] - p[k]
+        t = np.clip(((x - p[k, 0]) * d[0] + (y - p[k, 1]) * d[1]) / (d @ d), 0, 1)
+        dist = np.hypot(x - p[k, 0] - t * d[0], y - p[k, 1] - t * d[1])
+        near = dist < best
+        best = np.where(near, dist, best)
+        at = np.where(near, along[k] + t * (along[k + 1] - along[k]), at)
+    return best.astype(np.float32), at.astype(np.float32)
+
+
+def curve(points, n=24):
+    """Catmull-Rom through the given points."""
+    p = np.array([points[0]] + list(points) + [points[-1]], np.float64)
+    out = []
+    for i in range(1, len(p) - 2):
+        t = np.linspace(0, 1, n, endpoint=False)[:, None]
+        out.append(0.5 * (2 * p[i] + (p[i + 1] - p[i - 1]) * t + (2 * p[i - 1] - 5 * p[i] + 4 * p[i + 1] - p[i + 2]) * t ** 2
+                          + (3 * p[i] - p[i - 1] - 3 * p[i + 1] + p[i + 2]) * t ** 3))
+    return np.vstack(out + [p[-2:-1]])
+
+
+def grid(half, n):
+    c = np.linspace(-half, half, n, dtype=np.float32)
+    return np.meshgrid(c, c)
+
+
+class Plateau:
+    """Red tableland. The river comes out of the lake north of the dam, passes the park on
+    the west and leaves through its own canyon to the south."""
+    name = "plateau"
+    parks = {"park_dam": {"sun": (-8.0, -100.0)}}
+    # Bottom of each bed, hardness 0 to 1.
+    beds = Beds([(-900, 0.9), (-70, 0.25), (-20, 0.95), (62, 0.1), (118, 0.9), (150, 0.35), (176, 0.05),
+                 (262, 0.95), (338, 0.1), (372, 0.7), (392, 0.08), (498, 1.0), (596, 0.15), (640, 0.85), (668, 0.2), (720, 0.9)], 5)
+    # The drowned valley behind the dam, and the canyon the river has below it.
+    river = curve([(400, 13500), (900, 10200), (-300, 7600), (1400, 5200), (300, 3300), (900, 1900), (60, 1080)])
+    below = curve([(-1420, 420), (-1650, -300), (-1250, -1500), (-2300, -2700), (-1500, -4300), (-3100, -6000),
+                   (-2300, -8300), (-4200, -10300), (-3900, -13500)])
+    side = [curve([(9500, -13000), (7300, -9000), (6800, -6000), (3900, -4300), (2100, -3300), (-300, -3500), (-1900, -3100)]),
+            curve([(13000, 1500), (9400, 700), (6700, 1700), (4200, 900), (2600, 1300)]),
+            curve([(-13000, 5200), (-9100, 3600), (-6000, 3900), (-3900, 2100), (-2100, 900)])]
+
+    def bend(self, x, z):
+        return 26 * fbm(71, x, z, 5200, 2) + 0.0035 * x - 0.002 * z
+
+    # Tables and buttes that broke off the main wall: x, z, half length, half width, turn, top.
+    buttes = [(-1900, 2700, 520, 230, 25, 345), (1500, 3300, 330, 170, -30, 345), (2700, 2300, 190, 120, 60, 350),
+              (3300, 2700, 90, 60, 10, 352), (3000, -1100, 620, 260, 75, 345), (2350, -2300, 170, 130, 0, 350),
+              (-3300, 300, 420, 240, 100, 345), (-2900, -1900, 210, 150, 40, 350), (700, -3300, 480, 210, 15, 345),
+              (1500, -3700, 110, 80, 0, 352), (-900, 4700, 700, 420, -20, 600), (5200, 700, 760, 480, 50, 604),
+              (4700, -3600, 330, 240, 15, 604), (-5600, -1300, 820, 500, 80, 600), (-600, -6000, 520, 380, 5, 604)]
+
+    def rough(self, x, z):
+        wx, wz = x + 520 * fbm(11, x, z, 2600, 5, 0.55), z + 520 * fbm(12, x, z, 2600, 5, 0.55)
+        r = np.hypot(x, z)
+        land = fbm(13, wx, wz, 5200, 6, 0.56)
+        # Higher tables stand farther out so each tier shows over the one before it.
+        rise = land * 0.55 + 1.75 * smooth(2300, 10500, r) - 1.0
+        low = 146 + 8 * fbm(14, x, z, 700, 4)
+        top = 188 * smooth(-0.03, 0.03, rise) + 258 * smooth(0.40, 0.46, rise) + 125 * smooth(0.95, 1.0, rise)
+        sx, sz = x + 90 * fbm(16, x, z, 420, 4, 0.6), z + 90 * fbm(17, x, z, 420, 4, 0.6)
+        for bx, bz, long, wide, turn, height in self.buttes:
+            a = np.radians(turn)
+            u = ((sx - bx) * np.cos(a) + (sz - bz) * np.sin(a)) / long
+            v = ((sz - bz) * np.cos(a) - (sx - bx) * np.sin(a)) / wide
+            inside = (np.abs(u) ** 3 + np.abs(v) ** 3) ** (1 / 3) / 1.35
+            top = np.maximum(top, (height - 150) * smooth(1.0 + 25 / wide, 1.0, inside))
+        h = low + top + 7 * fbm(15, x, z, 420, 5)
+        bx, bz = wx * 0.35 + x * 0.65, wz * 0.35 + z * 0.65
+        to_lake, at = path_distance(bx, bz, self.river)
+        width = 330 - 120 * at
+        h = 20 + (h - 20) * smooth(width * 0.45, width * 1.35, to_lake)
+        # The canyon widens downstream and its rims step back.
+        to_river, at = path_distance(bx, bz, self.below)
+        width = 150 + 260 * at
+        floor = 96 * smooth(0.05, 0.0, at) - 8 - 40 * at
+        h = np.minimum(h, floor + (h - floor) * smooth(width * 0.45, width * 1.35, to_river))
+        to_river = np.minimum(to_lake, to_river)
+        self.creek = np.full(x.shape, 1e9, np.float32)
+        for line in self.side:
+            d, along = path_distance(wx * 0.6 + x * 0.4, wz * 0.6 + z * 0.4, line)
+            floor = 210 - 200 * along
+            width = 45 + 110 * along
+            h = np.minimum(h, floor + (h - floor) * smooth(width * 0.5, width * 1.5, d))
+            self.creek = np.minimum(self.creek, d)
+        return h, to_river
+
+    def base(self, h, to_river, x, z, dx):
+        return to_river < max(60.0, dx * 1.6)
+
+    lake = 124.0
+
+
+def edge_mask(shape):
+    e = np.zeros(shape, bool)
+    e[0], e[-1], e[:, 0], e[:, -1] = True, True, True, True
+    return e
+
+
+def make_world(world, quick=False):
+    t = time.time()
+    n = 513 if quick else 1025
+    x, z = grid(WIDE, n)
+    dx = 2 * WIDE / (n - 1)
+    h, to_river = world.rough(x, z)
+    h = h.astype(np.float32)
+    fixed = world.base(h, to_river, x, z, dx)
+    base = fixed | edge_mask(h.shape)
+    bend = world.bend(x, z).astype(np.float32)
+    h, debris, area = wear(h, dx, world.beds, bend, base, fixed, 30, 1.0, 0.17, 1)
+    print(f"coarse {n}: {time.time() - t:.0f} s", flush=True)
+    if not quick:
+        n2 = 2049
+        x, z = grid(WIDE, n2)
+        fine = upsample(h, WIDE, WIDE, n2) + 2.2 * fbm(31, x, z, 60, 3)
+        dx = 2 * WIDE / (n2 - 1)
+        _, to_river = world.rough(x, z)
+        fixed = world.base(fine, to_river, x, z, dx)
+        base = fixed | edge_mask(fine.shape)
+        bend = world.bend(x, z).astype(np.float32)
+        h, debris, area = wear(fine, dx, world.beds, bend, base, fixed, 8, 0.6, 0.12, 2, spring=9000.0)
+        print(f"wide {n2}: {time.time() - t:.0f} s", flush=True)
+    wide = (h, debris, area)
+    n3 = 769 if quick else 1537
+    x, z = grid(NEAR, n3)
+    dx = 2 * NEAR / (n3 - 1)
+    near = upsample(h, WIDE, NEAR, n3) + 1.1 * fbm(32, x, z, 22, 3)
+    _, to_river = world.rough(x, z)
+    fixed = world.base(near, to_river, x, z, dx)
+    base = fixed | edge_mask(near.shape)
+    bend = world.bend(x, z).astype(np.float32)
+    h3, d3, a3 = wear(near, dx, world.beds, bend, base, edge_mask(near.shape) | fixed, 8, 0.5, 0.10, 3, spring=3500.0)
+    # Both grids hold the same height where the fine one ends.
+    keep = smooth(NEAR - 40, NEAR - 260, np.maximum(abs(x), abs(z)))
+    h3 = h3 * keep + near * (1 - keep)
+    print(f"near {n3}: {time.time() - t:.0f} s", flush=True)
+    return wide, (h3, d3, a3)
+
+
+# ---------------------------------------------------------------- from heights to files
+
+def outward(rim, n, half):
+    """Carry the heights along a park's edge outward, softer the farther they go."""
+    c = np.linspace(-half, half, n)
+    x, z = np.meshgrid(c, c)
+    far = np.maximum(np.abs(x), np.abs(z))
+    k = PARK / np.maximum(far, PARK)
+    px, pz = np.clip(x * k, -PARK, PARK) + 1024, np.clip(z * k, -PARK, PARK) + 1024
+    soft = [ndimage.gaussian_filter(rim, s) if s else rim for s in (0, 6, 20, 50)]
+    out = np.zeros_like(x, np.float32)
+    d = np.maximum(far - PARK, 0)
+    at = np.interp(d, [0, 40, 140, 380], [0, 1, 2, 3])
+    for i, a in enumerate(soft):
+        out += ndimage.map_coordinates(a, [pz, px], order=1) * np.clip(1 - np.abs(at - i), 0, 1)
+    return out.astype(np.float32), d.astype(np.float32)
+
+
+def make_collar(world, near, park, n=1401):
+    """The strip from the park's rim to the shared land."""
+    spec = world.parks[park]
+    turn, drop = spec.get("turn", 0), spec.get("y", 0.0)
+    land = np.rot90(near, -turn).copy() + drop
+    full = park_heights(park)
+    c = np.linspace(-JOIN, JOIN, n)
+    gz, gx = np.meshgrid((c + NEAR) / (2 * NEAR) * (near.shape[0] - 1), (c + NEAR) / (2 * NEAR) * (near.shape[0] - 1), indexing="ij")
+    beyond = ndimage.map_coordinates(land, [gz, gx], order=1).astype(np.float32)
+    rim, d = outward(full, n, JOIN)
+    x, z = np.meshgrid(c.astype(np.float32), c.astype(np.float32))
+    wander = 90 * fbm(41, x, z, 260, 4, 0.55)
+    t = smooth(30, 520, d + wander * smooth(20, 150, d) * smooth(600, 420, d))
+    h = rim * (1 - t) + beyond * t
+    own = ndimage.map_coordinates(full, [z + 1024, x + 1024], order=1, mode="nearest")
+    inside = d <= 0
+    fixed = inside | (np.maximum(np.abs(x), np.abs(z)) > JOIN - 6)
+    dx = 2 * JOIN / (n - 1)
+    bend = np.zeros_like(h) + world.bend(x, z).astype(np.float32)
+    h = h.astype(np.float32) - drop
+    h, debris, _ = wear(h, dx, world.beds, bend, edge_mask(h.shape) | inside, fixed, 5, 0.35, 0.05, 4, tick=5, slides=22)
+    h += drop
+    # The park's old crumbled strip still lies there. The new land covers it.
+    cover = (d > 0) & (d < 224)
+    h = np.where(cover, np.maximum(h, own + 0.35 * smooth(0, 6, d)), h)
+    h = np.where(inside, own, h)
+    keep = smooth(JOIN, JOIN - 70, np.maximum(np.abs(x), np.abs(z)))
+    return (h * keep + beyond * (1 - keep)).astype(np.float32), land, debris
+
+
+def net(h, half, hole, step, outer, budget, floor_m, error, eye=350.0):
+    """Triangles for a square of land with a square hole. Points every `step` metres along the
+    hole and every `outer` metres along the border are shared with the neighbour ring."""
+    n = h.shape[0]
+    dx = 2 * half / (n - 1)
+    c = np.linspace(-half, half, n)
+    x, z = np.meshgrid(c, c)
+    far = np.maximum(np.abs(x), np.abs(z))
+    weight = (1.0 / np.maximum(np.hypot(x, z) - eye, 500.0)).astype(np.float32)
+    weight[far < hole - dx * 0.5] = 0.0
+    a, b, s = int(round((half - hole) / dx)), int(round((half + hole) / dx)), int(round(step / dx))
+    weight[a:b + 1, [a, b]] = 0
+    weight[[a, b], a:b + 1] = 0
+    weight[a:b + 1:s, [a, b]] = -1
+    weight[[a, b], a:b + 1:s] = -1
+    s = int(round(outer / dx))
+    weight[[0, -1], :] = 0
+    weight[:, [0, -1]] = 0
+    weight[[0, -1], ::s] = -1
+    weight[::s, [0, -1]] = -1
+    px, pz, tri, worst = triangulate(h, weight, budget, error)
+    tri = tri.reshape(-1, 3)
+    mx, mz = c[px][tri].mean(1), c[pz][tri].mean(1)
+    tri = tri[np.maximum(np.abs(mx), np.abs(mz)) > hole]
+    used = np.unique(tri)
+    back = np.full(px.size, -1, np.int64)
+    back[used] = np.arange(used.size)
+    pos = np.stack([c[px[used]], h[pz[used], px[used]], c[pz[used]]], 1).astype(np.float32)
+    gz, gx = np.gradient(h, dx)
+    nor = np.stack([-gx[pz[used], px[used]], np.ones(used.size), -gz[pz[used], px[used]]], 1)
+    nor /= np.linalg.norm(nor, axis=1, keepdims=True)
+    tri = back[tri]
+    e1, e2 = pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]]
+    up = np.cross(e1, e2)[:, 1] < 0
+    tri[up] = tri[up][:, ::-1]
+    print(f"  {len(tri)} triangles, {len(pos)} points, worst error {worst * 1000:.2f} m at 1 km", flush=True)
+    return pos, nor.astype(np.float32), tri.astype(np.uint32)
+
+
+def write_glb(path, meshes):
+    blob, views, access, out, nodes = b"", [], [], [], []
+    def add(data, kind, target, **more):
+        nonlocal blob
+        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": data.nbytes, "target": target})
+        access.append({"bufferView": len(views) - 1, "componentType": 5125 if target == 34963 else 5126, "count": data.size if kind == "SCALAR" else len(data), "type": kind, **more})
+        blob += data.tobytes()
+        return len(access) - 1
+    for name, (pos, nor, tri) in meshes.items():
+        p = add(pos, "VEC3", 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist())
+        q = add(nor, "VEC3", 34962)
+        i = add(tri.ravel(), "SCALAR", 34963)
+        out.append({"name": name, "primitives": [{"attributes": {"POSITION": p, "NORMAL": q}, "indices": i, "material": 0}]})
+        nodes.append({"name": name, "mesh": len(out) - 1})
+    head = json.dumps({"asset": {"version": "2.0", "generator": "far_land.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}],
+                       "nodes": nodes, "meshes": out, "materials": [{"name": "FarLand"}], "bufferViews": views, "accessors": access,
+                       "buffers": [{"byteLength": len(blob)}]}, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    body = struct.pack("<II", len(head), 0x4E4F534A) + head + struct.pack("<II", len(blob), 0x004E4942) + blob
+    path.write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+    print(f"  {path.name} {path.stat().st_size / 1e6:.1f} MB", flush=True)
+
+
+def form_map(h, half, path, size, sun, wide=None):
+    """Red and green: slope east and north to south. Blue: how much of the sky is open, times the sun's
+    clearance over the land in its way (0.5 is the sun's own height)."""
+    n = h.shape[0]
+    dx = 2 * half / (n - 1)
+    gz, gx = np.gradient(h, dx)
+    # Steep faces keep their direction. Slope is stored as a unit normal.
+    k = 1 / np.sqrt(1 + gx * gx + gz * gz)
+    tan = horizon(h, dx, sun[0], sun[1], 4200.0, dx * 1.5)
+    clear = 0.5 + (sun[2] - np.arctan(np.maximum(tan, -1))) / np.radians(12)
+    ao = np.ones_like(h)
+    for s in (12, 40, 130, 400):
+        r = max(1.0, s / dx)
+        dip = ndimage.gaussian_filter(h, r) - h
+        ao -= 0.17 * np.clip(dip / (0.32 * s), -0.15, 1.0)
+    img = np.stack([-gx * k * 0.5 + 0.5, -gz * k * 0.5 + 0.5, np.clip(clear, 0, 1), np.clip(ao, 0, 1)], 2)
+    zoom = size / n
+    img = np.stack([ndimage.zoom(img[..., i], zoom, order=1) for i in range(4)], 2)[:size, :size]
+    a = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
+    Image.fromarray(a, "RGBA").save(path, optimize=True)
+    print(f"  {path.name} {path.stat().st_size / 1e6:.1f} MB", flush=True)
+
+
+def sun_of(row):
+    pitch, yaw = np.radians(row[0]), np.radians(row[1])
+    # The way the light comes from, as Godot turns a light whose rest direction is -z.
+    return np.sin(yaw), np.cos(yaw), -pitch
+
+
+def dress(world, wide, near, quick=False):
+    OUT.mkdir(parents=True, exist_ok=True)
+    scale = 0.5 if quick else 1.0
+    meshes = {"Wide": net(wide, WIDE, NEAR, 48, 384, int(26000 * scale), 0, 1e-4),
+              "Near": net(near, NEAR, JOIN, 24 if not quick else 40, 48, int(30000 * scale), 0, 1e-4)}
+    write_glb(OUT / f"{world.name}.glb", meshes)
+    for park, spec in world.parks.items():
+        collar, land, _ = make_collar(world, near, park)
+        ring = net(collar, JOIN, PARK, 8, 24 if not quick else 40, int(20000 * scale), 0, 1e-4)
+        write_glb(OUT / f"{park}_collar.glb", {"Collar": ring})
+        sun = sun_of(spec["sun"])
+        form_map(np.rot90(wide, -spec.get("turn", 0)).copy() + spec.get("y", 0.0), WIDE, OUT / f"{park}_wide.png", 1024 if quick else 2048, sun)
+        form_map(land, NEAR, OUT / f"{park}_near.png", 1024 if quick else 2048, sun)
+        form_map(collar, JOIN, OUT / f"{park}_collar.png", 1024, sun)
+
+
+WORLDS = {"plateau": Plateau}
+
+
+def main(args):
+    world = WORLDS[args[0]]()
+    quick = "--quick" in args
+    cache = HERE.parent.parent / "artifacts" / "local" / "far"
+    cache.mkdir(parents=True, exist_ok=True)
+    store = cache / f"{world.name}.npz"
+    if "--dress" not in args:
+        wide, near = make_world(world, quick)
+        np.savez(store, wide=wide[0], wide_d=wide[1], wide_a=wide[2], near=near[0], near_d=near[1], near_a=near[2])
+    if "--shape" not in args:
+        kept = np.load(store)
+        dress(world, kept["wide"].astype(np.float32), kept["near"].astype(np.float32), quick)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
