@@ -94,19 +94,21 @@ func _run() -> void:
 			await _snap(cam, "%s_before_close.png" % String(row_id), close_pos, look_at_pt)
 			_restore_after_front(site, restored)
 			if _mode == "after":
-				# Trigger break by approaching at speed and shoot the opened back wall + board.
-				var approach: Vector3 = base + fwd * 11.0
+				# Approach at speed using Intent.Scripted (L38 clean) to break the front naturally.
+				var approach: Vector3 = base + fwd * 20.0
 				approach.y = maxf(float(_g.ctx.terrain.height(approach.x, approach.z)), base.y) + 1.5
 				_g.player.reset_to(approach)
-				_g.player.state.velocity = -fwd * 24.0
-				if _g.player.ball != null:
-					_g.player.ball.linear_velocity = -fwd * 24.0
-				for _t in 50:
+				for _t in 180:
 					_g.run.hp = 999.0
+					var to_front: Vector3 = base - _g.player.shown_position()
+					_g.camera.yaw = atan2(-to_front.x, -to_front.z)
+					_g.player.source.hold = {"move": Vector2(0.0, 1.0), "boost_held": true}
 					await physics_frame
 					if site.done:
 						break
-				for _t in 15:
+				_g.player.source.hold = {}
+				for _t in 35:
+					_g.run.hp = 999.0
 					await physics_frame
 				await _snap(cam, "%s_after_open.png" % String(row_id), close_pos, look_at_pt)
 

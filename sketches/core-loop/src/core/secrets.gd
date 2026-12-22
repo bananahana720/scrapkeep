@@ -86,7 +86,7 @@ const FINDS := {
 	},
 	"dam_shift_radio": {
 		"world": 1, "map": "park_dam", "kind": "radio", "front": "steel_window",
-		"spots": [{"site": "dome_18", "at": [-156, -524], "face": [1, -1]}, {"site": "slot_fin_far", "at": [44, -244], "face": [2, -1]}],
+		"spots": [{"site": "dome_18", "at": [-156, -524], "face": [1, -1]}, {"site": "slot_fin_far", "at": [44, -244], "face": [-1, -1]}],
 		"name": "Night Shift Radio",
 		"log": "Night shift: radio left on in the spare room so the dam has company. Station went off air years ago. Radio did not.",
 		"codex": {"id": "spillway_shift_radio", "category": "world", "name": "Still On Air",
@@ -96,7 +96,7 @@ const FINDS := {
 	},
 	"flume_trestle_seep": {
 		"world": 1, "map": "park_flume", "kind": "crack", "front": "gate_boards",
-		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "butte_gap", "at": [-276, -220], "face": [1, -1]}],
+		"spots": [{"site": "mesa_spill", "at": [-512, -528], "face": [0, -1]}, {"site": "east_butte", "at": [-192, -248], "face": [-5, 2], "front": "crust_wall"}],
 		"name": "Spill Cellar",
 		"log": "Flume log: cellar under the spill flooded twice, sealed once. Crew kept the key. Lock was never fitted.",
 		"codex": {"id": "spillway_flume_seep", "category": "world", "name": "Spill Cellar",
@@ -106,12 +106,12 @@ const FINDS := {
 	},
 	"flume_crew_radio": {
 		"world": 1, "map": "park_flume", "kind": "radio", "front": "valve_door",
-		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "wasteway_chute", "at": [82, 332], "face": [-1, 1]}],
+		"spots": [{"site": "weir_mesa", "at": [-480, -608], "face": [1, 0]}, {"site": "bluff_outcrop_5", "at": [200, 384], "face": [-1, 0], "front": "gate_boards"}],
 		"name": "Pond Shift Wireless",
 		"log": "Pond shift: the wireless stays tuned to the dance hour. Requests are taken. None played since the Mind clocked in.",
 		"codex": {"id": "spillway_crew_radio", "category": "world", "name": "Requests Taken",
 			"hint": "A dance tune from inside the rock, off the canal's lines.",
-			"clue": "A tune through a cracked wall by the weir pond or down the canal wash + a ram at speed",
+			"clue": "A tune through a cracked wall by the weir pond or in the lone rock below the canal wash + a ram at speed",
 			"text": "The flume crew listened while they worked. Their wireless is still behind the wall, still taking requests."},
 	},
 }
@@ -134,7 +134,7 @@ const WARDS := {
 	"dam_ledge_ward": {"world": 1, "site": "lobber_ledge", "at": [-185, 455]},
 	"flume_hollow_ward": {"world": 1, "site": "trestle_hollow", "at": [-40, 20]},
 	"pit_wash_ward": {"world": 2, "site": "pit", "at": [-180, -230]},
-	"sinkhole_cone_ward": {"world": 2, "site": "lava_channel_12", "at": [-226, -566]},
+	"sinkhole_cone_ward": {"world": 2, "site": "east_drift_11", "at": [120, -8]},
 	"islands_wing_ward": {"world": 3, "site": "mooring_pad_ramp", "at": [-168, 0]},
 	"crown_bajada_ward": {"world": 3, "site": "bajada_head", "at": [-384, -496]},
 }

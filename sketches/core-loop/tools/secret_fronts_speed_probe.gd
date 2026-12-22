@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Measures real ball speed 0.1 s before and 0.3 s after breaking through a SecretFront
-# at 16 and 24 m/s, light and heavy ball. Asserts speed loss <= 2.0 m/s.
+# by driving straight at the front with Intent.Scripted (no direct velocity writes, L38 clean).
+# Checks 16 and 24 m/s approaches, light and heavy balls; asserts speed loss <= 2.0 m/s.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -45,7 +46,7 @@ func _run() -> void:
 		await physics_frame
 		if i > 60 and _g.world != null and _g.world.activities != null:
 			break
-	for _i in 20:
+	for _i in 25:
 		await physics_frame
 
 	var dt := 1.0 / maxf(float(Engine.physics_ticks_per_second), 30.0)
@@ -57,7 +58,7 @@ func _run() -> void:
 	for c: Array in CASES:
 		var label := String(c[0])
 		var row_id := String(c[1])
-		var launch_v := float(c[2])
+		var want_v := float(c[2])
 		var heavy := bool(c[3])
 		var site = _find_site(acts, row_id)
 		if site == null:
@@ -69,37 +70,39 @@ func _run() -> void:
 			all_ok = false
 			continue
 		var fwd: Vector3 = site.global_basis.z.normalized()
-		var start_pos: Vector3 = site.global_position + fwd * 14.0
+		var runup := 26.0 if want_v > 20.0 else 18.0
+		var start_pos: Vector3 = site.global_position + fwd * runup
 		start_pos.y = float(_g.ctx.terrain.height(start_pos.x, start_pos.z)) + 1.4
-		var base_mass: float = float(_g.player.ball.mass) if _g.player.ball != null else 1.0
-		if _g.player.ball != null:
-			_g.player.ball.mass = base_mass * (2.5 if heavy else 1.0)
+		var old_mass_of: Callable = _g.player.mass_of
+		_g.player.mass_of = func() -> float: return 2.5 if heavy else 0.0
 		_g.player.reset_to(start_pos)
-		_g.player.state.velocity = -fwd * launch_v
-		if _g.player.ball != null:
-			_g.player.ball.linear_velocity = -fwd * launch_v
-		_g.player.source.hold = {}
+		_g.camera.yaw = atan2(fwd.x, fwd.z)
 
 		var history: Array[float] = []
 		var broke_tick := -1
 		var after_v := -1.0
-		for tick in 180:
-			await physics_frame
+		for tick in 360:
+			_g.run.hp = 999.0
 			var spd: float = _g.player.state.velocity.length()
+			var to: Vector3 = site.global_position - _g.player.shown_position()
+			_g.camera.yaw = atan2(-to.x, -to.z)
+			_g.player.source.hold = {"move": Vector2(0.0, 1.0), "boost_held": spd < want_v + 1.0}
+			await physics_frame
+			spd = _g.player.state.velocity.length()
 			history.append(spd)
 			if broke_tick < 0 and site.done:
 				broke_tick = tick
 			if broke_tick >= 0 and tick == broke_tick + after_ticks:
 				after_v = spd
 				break
-		if _g.player.ball != null:
-			_g.player.ball.mass = base_mass
+		_g.player.source.hold = {}
+		_g.player.mass_of = old_mass_of
 		var before_idx := maxi(0, broke_tick - before_ticks)
 		var before_v := history[before_idx] if broke_tick >= 0 and before_idx < history.size() else -1.0
 		var loss := before_v - after_v if before_v >= 0.0 and after_v >= 0.0 else 99.0
 		var ok := broke_tick >= 0 and loss <= 2.0
 		all_ok = all_ok and ok
-		print("SPEED_PROBE %s before=%.2f after=%.2f loss=%.2f ok=%s" % [label, before_v, after_v, loss, str(ok)])
+		print("SPEED_PROBE %s target=%.0f before=%.2f after=%.2f loss=%.2f ok=%s" % [label, want_v, before_v, after_v, loss, str(ok)])
 
 	print("SPEED_PROBE_DONE ok=%s" % str(all_ok))
 	quit(0 if all_ok else 1)
