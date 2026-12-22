@@ -444,6 +444,10 @@ func unbuilt() -> bool:
 	return not _unbuilt.is_empty() or not _glaze_job.is_empty()
 
 
+func building_sheen() -> bool:
+	return not _glaze_job.is_empty()
+
+
 func is_built() -> bool:
 	return _unbuilt.is_empty() and _glaze_job.is_empty()
 
@@ -1143,7 +1147,7 @@ static func _sample_glaze_chain(chain_strips: Array) -> Dictionary:
 
 func _start_glaze_sheen(strips: Array, finish: String) -> void:
 	_glaze_job = {
-		"slot": get_child_count(),
+		"child_index": get_child_count(),
 		"chains": _group_glaze_chains(strips),
 		"finish": finish,
 		"phase": "build",
@@ -1275,8 +1279,8 @@ func _step_glaze_job(deadline: int) -> void:
 		if finish != "sluice":
 			band.material_override = mat
 		add_child(band)
-		# The slot from the job's start, so the order never depends on how many slices the job took.
-		move_child(band, mini(int(_glaze_job["slot"]), get_child_count() - 1))
+		# The machine frame can arrive first when the sheen spans several slices.
+		move_child(band, mini(int(_glaze_job["child_index"]), get_child_count() - 1))
 	_glaze_job.clear()
 
 

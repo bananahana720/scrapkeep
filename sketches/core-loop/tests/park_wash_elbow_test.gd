@@ -292,10 +292,12 @@ func _run() -> void:
 	t.check("negative control: some real elbow with kink <= 10 deg is unflagged (%d)" % calm.size(), calm.size() >= 1)
 	if not calm.is_empty():
 		print("calm elbow control: %s kink %.1f excess %.2f" % [calm[0]["name"], calm[0]["kink"], calm[0]["excess"]])
-	for name in ["park_sinkhole:east_drift_7>east_drift_8", "park_pit:dump_wash_1>dump_wash_2"]:
+	for name in ["park_sinkhole:east_drift_7>east_drift_8", "park_sinkhole:main_tube_upper_9>main_tube_upper_10"]:
 		var present: bool = by_name.has(name)
 		t.check("negative control %s is an elbow" % name, present)
 		if present:
+			if name.begins_with("park_sinkhole:main_tube"):
+				t.check("the tube control is a shallow bend", by_name[name]["kink"] <= 10.0)
 			t.check("negative control %s not flagged (kink %.1f, excess %.2f)" % [name, by_name[name]["kink"], by_name[name]["excess"]], not by_name[name]["flagged"])
 	# Planted at the bounds: a bank notch just over both flags; one just under either does not.
 	t.check("planted: kink 18.5 and excess 1.30 flag", flag(18.5, 1.30))

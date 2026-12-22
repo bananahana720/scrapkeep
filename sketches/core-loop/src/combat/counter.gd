@@ -123,6 +123,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		_crew_built = true
 		_build_crew()
 		_build_tool()
+		preload("res://src/combat/enemy_footprint.gd").attach(self, kind, half_height)
 		EnemyModelKit.dress_enamel(kind, _material)
 		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
 	else:

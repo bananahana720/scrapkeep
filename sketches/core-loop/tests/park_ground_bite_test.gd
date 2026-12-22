@@ -368,7 +368,7 @@ func _check_park(id: String, ground: Node, render: Node3D) -> void:
 			if not _uniform(surface, k % CELLS, k / CELLS):
 				continue
 			n += 1
-			bad += _cell_bad(render, grid, k % CELLS, k / CELLS, ParkTerrain.slot_tint(surface[k]))
+			bad += _cell_bad(render, grid, k % CELLS, k / CELLS, ParkTerrain.slot_tint(surface[k], id))
 		print("%s: %s cells with a one-slot neighbourhood checked: %d of %d draws" % [id, name, n, draws])
 		t.eq("%s %s cells: %d sampled, vertices off the expected multiplier" % [id, name, n], bad, 0)
 		# park_test's concrete is thin stamps with no one-slot neighbourhood among the biting ones.
@@ -379,7 +379,7 @@ func _check_park(id: String, ground: Node, render: Node3D) -> void:
 	for s in mini(SAMPLES, biting_cells.size()):
 		var k := biting_cells[rng.randi_range(0, biting_cells.size() - 1)]
 		var a := (k / CELLS) * SIDE + k % CELLS
-		if w[a] > 0.1 and not _near(_pixel(render, -CELLS + 2 * (k % CELLS), -CELLS + 2 * (k / CELLS)), ParkTerrain.slot_tint(surface[k]), 3.0 / 255.0):
+		if w[a] > 0.1 and not _near(_pixel(render, -CELLS + 2 * (k % CELLS), -CELLS + 2 * (k / CELLS)), ParkTerrain.slot_tint(surface[k], id), 3.0 / 255.0):
 			moved += 1
 	t.check(id + " strongly biting corners differ from the plain slot tint", moved > 0, str(moved))
 	if id == "park_pit":
@@ -518,7 +518,7 @@ func _check_berms_and_walls(ground: Node, render: Node3D, surface: PackedByteArr
 	var berm_bad := 0
 	var distinct := 0
 	for s in berms:
-		var mult := ParkTerrain.slot_tint(surface[s[1] * CELLS + s[0]])
+		var mult := ParkTerrain.slot_tint(surface[s[1] * CELLS + s[0]], "park_pit")
 		var ny := _ny(h, s[0], s[1])
 		var tinted := _expect(mult, ny, _old_weight(ny))
 		# Beyond two tolerances no colour can pass both the masked and unmasked checks.
@@ -529,7 +529,7 @@ func _check_berms_and_walls(ground: Node, render: Node3D, surface: PackedByteArr
 			berm_bad += 1
 	var wall_bad := 0
 	for s in walls:
-		var mult := ParkTerrain.slot_tint(surface[s[1] * CELLS + s[0]])
+		var mult := ParkTerrain.slot_tint(surface[s[1] * CELLS + s[0]], "park_pit")
 		var ny := _ny(h, s[0], s[1])
 		if not _near(_pixel(render, -CELLS + 2 * s[0], -CELLS + 2 * s[1]), _expect(mult, ny, _old_weight(ny)), TOL):
 			wall_bad += 1
