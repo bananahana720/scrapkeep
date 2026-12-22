@@ -35,6 +35,7 @@ func _run() -> void:
 	elif T.plant_active("--fall"):
 		await _fall()
 	elif T.plant_active("--route"):
+		await _landing_approach()
 		await _raft()
 	else:
 		_check_fronts()
@@ -223,6 +224,21 @@ func _matrix() -> void:
 			var after := forward.dot(g.player.state.velocity)
 			var floor_rate := 0.85 if id.begins_with("camp_") else 0.95
 			t.check("ram " + id, pieces.state_of(copy) == "shattered" and after > before * floor_rate, "%.3f %.3f" % [before, after])
+
+
+# Roll across the old slickrock obstruction at z=-482.5, including both shoulders.
+func _landing_approach() -> void:
+	for x in [-4, 0, 4]:
+		g.player.reset_to(g.ctx.terrain.drop_point(x, -507, 1.08), Vector3.BACK * 26.0)
+		g.camera.snap(Vector3.BACK)
+		var slowest := INF
+		for tick in 2 * Engine.physics_ticks_per_second:
+			await physics_frame
+			slowest = minf(slowest, g.player.state.velocity.z)
+			if g.player.shown_position().z >= -463.0:
+				break
+		t.check("roll to the first thrower at x=%d" % x, g.player.shown_position().z >= -463.0 and slowest > 20.0,
+			"minimum %.1f m/s" % slowest)
 
 
 # The baked walking graph cannot see a jump or a dropped sheet. Follow
