@@ -55,6 +55,7 @@ const CRUSH_FORCE := 240.0
 const CRUSH_TOSS := 14.0
 const NEAR_M := 60.0
 # A half that lands across the way of the ball within this long bursts as if it had landed on it.
+const LENS_UNDER_M := 0.5
 const LAND_LOOK_S: Array[float] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
 
 # Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
@@ -618,6 +619,12 @@ func drop_next_span() -> void:
 	_owed = mini(_owed + 1, model.held_standing())
 
 
+# This span comes down now, whoever is near.
+func bring_down(i: int) -> void:
+	model.fallen[i] = 1
+	_drop(i)
+
+
 func _drop_owed() -> void:
 	var velocity: Vector3 = _ctx.player.state.velocity
 	var places: Array[Vector3] = []
@@ -668,13 +675,15 @@ func _step_falls(delta: float) -> void:
 			var at := from.lerp(rest.origin, share * share)
 			at.y = maxf(from.y - 0.5 * FALL_GRAVITY * late * late, rest.origin.y)
 			node.transform = Transform3D(Basis.IDENTITY.slerp(rest.basis, pow(share, 4.0)), at)
-			if node.visible and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
+			var wreck := span.wrecks[half].get_child(0) as CollisionShape3D
+			# One that has landed is solid and stays: in pieces it would leave a wall that nobody sees.
+			if node.visible and wreck.disabled and _bursts(_half_reach(i, half), Transform3D(Basis.IDENTITY, from), node.transform, share >= 1.0):
 				node.visible = false
 				_ctx.events.world_fact.emit("trestle_wrecked", _beside_ball(node.position))
 			if share < 1.0:
 				moving = true
-			elif node.visible and (span.wrecks[half].get_child(0) as CollisionShape3D).disabled:
-				(span.wrecks[half].get_child(0) as CollisionShape3D).disabled = span.smashed[half]
+			elif node.visible and wreck.disabled:
+				wreck.disabled = span.smashed[half]
 				node.visible = not span.smashed[half]
 				_ctx.events.world_fact.emit("trestle_wrecked", rest.origin + Vector3.UP * 2.0)
 		if not moving:
@@ -694,6 +703,8 @@ func _bursts(reach: Vector2, stands: Transform3D, now: Transform3D, lands: bool)
 	var velocity: Vector3 = _ctx.player.state.velocity
 	var on_ball := (LAND_LOOK_S if lands else LAND_LOOK_S.slice(0, 1)).any(func(late: float) -> bool:
 		return TroughBurst.covers(trough, reach, stands, now, ball + Vector3(velocity.x, 0.0, velocity.z) * late))
+	# It never comes down through the picture. A lens that is still up in the trough is not under it.
+	on_ball = on_ball or _ctx.camera != null and TroughBurst.covers(trough, reach, stands, now, _ctx.camera.global_position, LENS_UNDER_M)
 	var under := _enemies_under(reach, stands, now)
 	if not on_ball and under.is_empty():
 		return false
