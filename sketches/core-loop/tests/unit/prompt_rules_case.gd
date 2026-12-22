@@ -35,6 +35,7 @@ class StubGame:
 
 	var events
 	var flow := StubFlow.new()
+	var hud := {"stop_warning": null}
 
 
 func run(t) -> void:
