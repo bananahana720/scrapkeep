@@ -2,8 +2,8 @@ extends RefCounted
 
 const SurgeRun := preload("res://src/world/surge_run.gd")
 const WARN := 1.05
-const LENGTH := 16.0
-const WIDTH := 9.0
+const LENGTH := 18.0
+const WIDTH := 12.0
 const LOOP := 26.0
 const WALL := 30.0
 
@@ -15,7 +15,7 @@ var heading := Vector3.ZERO
 var warning := 0.0
 var spray := 0.0
 var surge: SurgeRun
-var _cool := 1.0
+var _cool := 0.40
 var _count := 0
 var _met := false
 
@@ -23,7 +23,7 @@ var _met := false
 func change(phase: int) -> void:
 	warning = 0.0
 	spray = 0.0
-	_cool = 1.0
+	_cool = 0.40
 	if phase != 3:
 		return
 	# Continue the mouth around the drum, along the inside of the bank.
@@ -37,7 +37,7 @@ func change(phase: int) -> void:
 	surge.begin()
 
 
-func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3) -> bool:
+func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) -> bool:
 	spray = maxf(0.0, spray - dt)
 	if warning > 0.0:
 		warning = maxf(0.0, warning - dt)
@@ -52,12 +52,17 @@ func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3) -> bool:
 		_count += 1
 		var aim := ball - origin
 		if phase >= 2 and _count % 3 != 0:
-			aim += v * WARN
+			if swinging:
+				var radius := maxf(aim.length(), 6.0)
+				var spin := aim.cross(v).y / (radius * radius)
+				aim = aim.rotated(Vector3.UP, spin * WARN).limit_length(12.0)
+			else:
+				aim += v * WARN
 		aim.y = 0.0
 		heading = aim.normalized() if aim.length() > 0.1 else Vector3.RIGHT
-		jet = origin + heading * clampf(aim.length(), 9.0, 30.0)
+		jet = origin + heading * clampf(aim.length(), 8.0, 30.0)
 		warning = WARN
-		_cool = 1.3 if phase == 1 else 0.85
+		_cool = 0.85 if phase == 1 else 0.46
 	return false
 
 

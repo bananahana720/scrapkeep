@@ -63,11 +63,11 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 				return Beat.OPEN
 			lift = minf(lift, 0.8)
 			return Beat.EARLY
-		if radius >= TROUGH and radius <= RIM:
+		if radius >= TROUGH and radius <= RIM and motion.dot(offset) < 0.0:
 			_banked = true
 		if radius < RAM_RADIUS and _banked:
 			_banked = false
-			if motion.length() >= 12.0:
+			if motion.length() >= 12.0 and motion.dot(offset.normalized()) < -6.0:
 				lift = minf(1.0, lift + 0.34)
 				return Beat.OPEN if lift >= 1.0 else Beat.RAM
 		if not _offered:
@@ -96,7 +96,7 @@ func step(dt: float, offset: Vector2, motion: Vector2, attached: bool, gap: floa
 			return Beat.VENT
 	elif taut:
 		var angle := minf(absf(_previous.angle_to(offset)), across * dt / radius * 1.5)
-		lift = minf(1.0, lift + angle / TURN)
+		lift = minf(1.0, lift + minf(angle, dt * PI) / (TURN * phase))
 	_previous = offset
 	heat = lift * 0.55 + 0.45 * _burn / FUSE
 	return Beat.NONE

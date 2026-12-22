@@ -18,7 +18,7 @@ class PumpPosture extends "res://src/combat/boss_posture.gd":
 			return result
 		if not result.contact:
 			result["shot"] = hit.punch
-		if passing or shots + float(result.get("shot", 0.0)) >= 44.0:
+		if passing or shots + float(result.get("shot", 0.0)) >= 90.0:
 			result.merge({"shatter": true, "part": hit.point, "full": true, "glance": false, "dealt": float(hit.hp) / chunks}, true)
 		return result
 
@@ -37,6 +37,7 @@ var _released := false
 var _help_dir := Vector3.ZERO
 var _grace := 0.0
 var _lift_left := 0.0
+var _returning := false
 var _trace := OS.has_environment("PUMP_TRACE")
 var _source := ""
 var _after: Array[Dictionary] = []
@@ -79,7 +80,7 @@ func _line_state(state: String, target, _at: Vector3, _cause: String, w) -> void
 
 func step(w, dt: float) -> void:
 	var ctx = w.fleet.ctx
-	if _view != null:
+	if _view != null and is_instance_valid(_view):
 		_view.pose(w, self)
 	if not ctx.flow.engaged() or w.hp <= 0.0:
 		return
@@ -135,7 +136,7 @@ func step(w, dt: float) -> void:
 func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 	var pilot = w.fleet.ctx.player
 	var before := pressure.warning
-	if pressure.step_jet(dt, swing.phase, ball, v):
+	if pressure.step_jet(dt, swing.phase, ball, v, swing.hooked):
 		_hurt(w, "jet", pressure.heading * 9.0 + Vector3.UP * 3.0)
 	if before == 0.0 and pressure.warning > 0.0:
 		_cue(w, "jet")
@@ -144,13 +145,23 @@ func _water(w, dt: float, ball: Vector3, v: Vector3, radius: float) -> void:
 			_hurt(w, "flood", pressure.surge.push(ball, v) + Vector3.UP * 4.0)
 		Pressure.Wash.HIGH:
 			_cue(w, "ride")
-			_lift_left = 0.24
+			_lift_left = 0.22
 	# Water fills the inner track after each break. Leave a crossing
 	# through the middle for a released shot or a run in from the wall.
+	if radius >= Pressure.WALL and radius <= Swing.RIM:
+		_returning = true
+	elif radius < Swing.BANK or radius > Swing.RIM:
+		_returning = false
+	if _returning and swing.phase >= 2:
+		var inward := pressure.origin - ball
+		inward.y = 0.0
+		# Up the high bank and back in, never pull against an outgoing roll.
+		if v.dot(inward) > 0.0 and v.length() < 22.0:
+			pilot.add_external_accel(v.normalized() * 12.0)
 	var rise := 0.0
 	if _lift_left > 0.0:
 		_lift_left -= dt
-		rise = 72.0
+		rise = 65.0
 	elif swing.phase == 3 and radius >= Pressure.WALL and radius <= Swing.RIM and v.length() >= 8.0:
 		var y: float = ball.y - pressure.origin.y
 		rise = clampf((4.0 - y) * 20.0 - pilot.body().linear_velocity.y * 6.0 + pilot.tuning.f("gravity"), 0.0, 78.0)

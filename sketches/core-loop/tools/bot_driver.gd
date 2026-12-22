@@ -2624,7 +2624,7 @@ func _swing_pump(target, delta: float) -> void:
 	if target.staggered():
 		_goal = "hit the core"
 		wish = inward * 25.0 - v
-		if v.dot(inward) < 5.0 or target.stagger_left() < 3.5:
+		if distance < 34.0 and target.stagger_left() < 3.0:
 			source.hold["fire_held"] = true
 			source.press["fire_pressed"] = true
 	elif pilot.kit.hooked:
