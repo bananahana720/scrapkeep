@@ -2,7 +2,8 @@ extends SceneTree
 
 # A ball that falls out of a park comes back to ground it stood on, moving along its road, and stays there: from 60 points
 # outside and below each of the six parks it is brought back once and not again within ten seconds, with nobody steering.
-# Then the running game: a ball that rolls off the back of the Islands' first deck comes back once, onto that deck.
+# Then the running game: a ball that rolls off the back of the Islands' first deck is on a deck again, by the net or by one
+# rescue, and is not brought back a second time.
 # Planted: a keeper that remembers the edge of the park.
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -160,6 +161,7 @@ func _off_the_back() -> void:
 	game.player.reset_to(Vector3(0.0, 112.35, -762.0), Vector3(0.0, 0.0, -30.0))
 	var backs := 0
 	var deck := true
+	var stood := false
 	var before: Vector3 = game.player.ball_position()
 	for i in 12 * Engine.physics_ticks_per_second:
 		await physics_frame
@@ -167,6 +169,7 @@ func _off_the_back() -> void:
 		if ball.distance_to(before) > 5.0:
 			backs += 1
 			deck = deck and ball.z > -750.0 and ball.y > 95.0
+		stood = stood or i > Engine.physics_ticks_per_second * 2 and game.player.state.grounded
 		before = ball
-	_t.check("off the back of the first deck, the ball comes back once", backs == 1, "%d times" % backs)
+	_t.check("off the back of the first deck, the ball stands on a deck again and was brought back once at most", stood and backs <= 1, "%d times" % backs)
 	_t.check("and onto that deck", deck)

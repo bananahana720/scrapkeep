@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "b8e325ddf8fd9dd4319b02481d4b8bc5225e29104f3d4e5f8ea454b5732ae5be",
+  "bake_sha256": "5b3fca2cc5e578ab3a9382be110a01f4927f9e0895c9802d54476b9a574d1ec9",
   "beacon_ok": true,
   "breaches": [
     {
@@ -15,7 +15,7 @@
       "rule": "sight"
     }
   ],
-  "bytes": 168235,
+  "bytes": 168572,
   "edges": 37715,
   "first_failed": "",
   "flags": {
@@ -23,18 +23,18 @@
     "door_ok": 4187,
     "line": 183,
     "open": 5048,
-    "sight_ok": 5748,
+    "sight_ok": 5747,
     "under": 35353
   },
   "full_visit_m": -1,
   "full_visit_ratio": "unreachable",
-  "graph_sha256": "02a24401bb7b5185e7067845cc761e3ccf545fcaeb43cbfb1de516209d0d780d",
+  "graph_sha256": "550fc1c555adfbe438af377ea5c034e29bd287f5da8720aa38026ed639b6816a",
   "line_errors": [],
   "line_path_nodes": 75,
   "longest_est_m": 1733,
   "map": "park_islands",
   "nodes": 40401,
-  "park_sha256": "8b07d001de518f5e0de11b8967355ac75a159e0593c84c732408775b131c7758",
+  "park_sha256": "9139d810af16e7bb6d9744370697aafe6455be84f3054c25609d033548b8ccec",
   "pockets": [
     {
       "clear_ring": [],

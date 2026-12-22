@@ -2,8 +2,9 @@ extends RefCounted
 
 # The net under a park with open sky. It takes a falling ball, stops its fall, and throws it once, onto a landing place
 # that was known before: at the lowest point it picks a place, solves the arc to it, and drives the ball to the speed that
-# arc starts with. It only ever adds force. After that nothing pushes, and steering, sail and hook are free. If the arc
-# needed less speed than the ball brought, the rest is given back along its way in the first second on the deck.
+# arc starts with. It only ever adds force. After that sail and hook are free, and so is steering while the ball still
+# comes down on its deck: only a ball that would steer past it is led back. If the arc needed less speed than the ball
+# brought, the rest is given back along its way in the first second on the deck.
 # A place ahead of the ball always goes before one behind it. With nothing ahead the ball swings round and comes back in.
 
 const LandingPlaces := preload("res://src/world/park/landing_places.gd")
@@ -60,6 +61,8 @@ const LANDS_WITHIN_M := 12.0
 const LEVEL_M := 2.0
 const AHEAD_DOT := -0.1736
 const OWN_WAY_SPEED := 6.0
+# A ball that hit a cliff comes off it backwards, no faster than this. It goes by where the pilot faces.
+const REBOUND_SPEED := 14.0
 # A ball that hit something during the throw is this far off the speed it should have, and gets a new arc.
 const STRUCK := 12.0
 # One place is as good as another for 15 degrees of turn, 5 m/s of difference or 6 s of flight.
@@ -79,12 +82,22 @@ const ROLL_SPEED := 50.0
 const ROLL_ACCEL := 250.0
 const SIDES := 12
 const SIDE_LOOKS_M: Array[float] = [4.0, 12.0, 24.0, 40.0]
+# A ball that steers past its deck is pushed no harder than this. The stick itself gives it a sixth of that in the air.
+const LEAD_ACCEL := 40.0
+const LEAD_S := 0.25
+const LEAD_ROOM_M := 10.0
+const LEAD_TICK_S := 0.25
+const LEAD_TICKS := 40
+const SAME_DECK_M := 12.0
+# A ball this far from where it was a tick ago was set down there by something else, a rescue for one.
+const MOVED_M := 8.0
 const PAY_S := 1.0
 const PAY_ACCEL := 90.0
 const TOUCH_M := 1.6
 # The net reaches further than the park, but not past the end of the map. There it holds a ball back while it hangs.
 const RIM_ACCEL := 120.0
 const RIM_SPARE_M := 5.0
+const RIM_NEAR_M := 40.0
 const RIM_BEYOND_M := 100.0
 
 var state := IDLE
@@ -131,6 +144,7 @@ var _expected := Vector3.ZERO
 var _before := Vector3.ZERO
 var _arc := PackedVector3Array()
 var _pay_left := 0.0
+var _last := Vector3.INF
 
 
 # `heights` takes a PackedVector2Array of (x, z) and gives the ground height under each. `places` are the landing places,
@@ -164,17 +178,25 @@ func reset() -> void:
 	facts.clear()
 
 
-# The push for this tick. `facts` holds what a listener should hear about it.
-func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> Vector3:
+# The push for this tick. `facts` holds what a listener should hear about it. `own_flight` says that a sail or a hook
+# carries the ball.
+func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3, own_flight := false) -> Vector3:
 	facts.clear()
 	if delta <= 0.0:
 		return Vector3.ZERO
+	if state != IDLE and ball.distance_to(_last) > MOVED_M:
+		state = IDLE
+	_last = ball
 	if state not in [FALLING, HANGING, THROWING] and ball.y < _net_y and velocity.y <= 0.0 and _ground(ball) < _net_y:
 		state = FALLING
 		_brought = Vector3(velocity.x, 0.0, velocity.z)
 		_stop_accel = maxf(CATCH_ACCEL, velocity.y * velocity.y / (2.0 * CATCH_DEPTH_M))
 		facts.append(CATCH)
 	match state:
+		IDLE:
+			# A fast ball can cross the end of the map before it is low enough to be caught.
+			if not _inside.grow(-RIM_NEAR_M).has_point(Vector2(ball.x, ball.z)) and _ground(ball) < _net_y:
+				return _held_in(ball, velocity)
 		FALLING:
 			if velocity.y < -0.01:
 				return Vector3.UP * (minf(_stop_accel, -velocity.y / delta) + _gravity) + _held_in(ball, velocity)
@@ -204,6 +226,9 @@ func step(delta: float, ball: Vector3, velocity: Vector3, facing: Vector3) -> Ve
 				if ground > _net_y and ball.y < ground + TOUCH_M:
 					state = PAYING
 					_pay_left = PAY_S
+					return Vector3.ZERO
+			if _goal.is_finite() and not own_flight:
+				return _lead(ball, velocity)
 		PAYING:
 			return _pay(delta, ball, velocity)
 	return Vector3.ZERO
@@ -224,6 +249,32 @@ func _with_last_push(velocity: Vector3) -> Vector3:
 	return velocity + _expected - _before if velocity.distance_to(_before) < velocity.distance_to(_expected) else velocity
 
 
+# Nothing while the ball comes down on the deck it was thrown at, else the way back to it.
+func _lead(ball: Vector3, velocity: Vector3) -> Vector3:
+	var p := ball
+	var v := velocity
+	var seconds := 0.0
+	for i in LEAD_TICKS:
+		if v.y < 0.0 and p.y <= _goal.y:
+			break
+		var mid := v + _fall(v) * LEAD_TICK_S * 0.5
+		p += mid * LEAD_TICK_S
+		v += _fall(mid) * LEAD_TICK_S
+		seconds += LEAD_TICK_S
+	if seconds == 0.0:
+		return Vector3.ZERO
+	# Back from the end of the last step to the height of the deck.
+	var over := clampf((p.y - _goal.y) / minf(v.y, -1.0), 0.0, LEAD_TICK_S)
+	p -= v * over
+	seconds -= over
+	var off := Vector3(_goal.x - p.x, 0.0, _goal.z - p.z)
+	var edge := p - off.normalized() * LEAD_ROOM_M
+	var ground: Variant = _heights.call(PackedVector2Array([Vector2(p.x, p.z), Vector2(edge.x, edge.z)]))
+	if absf(float(ground[0]) - _goal.y) <= SAME_DECK_M and absf(float(ground[1]) - _goal.y) <= SAME_DECK_M:
+		return Vector3.ZERO
+	return (off / maxf(seconds, LEAD_S) / LEAD_S).limit_length(LEAD_ACCEL)
+
+
 func _pay(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
 	_pay_left -= delta
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
@@ -241,10 +292,12 @@ func _held_in(ball: Vector3, velocity: Vector3) -> Vector3:
 		var flat := axis >> 1
 		var speed: float = velocity[axis]
 		var edge: float = _inside.end[flat] if speed > 0.0 else _inside.position[flat]
-		var room: float = maxf(absf(edge - ball[axis]), 0.5)
-		if (edge - ball[axis]) * speed <= 0.0:
-			room = 0.5
+		var past := (edge - ball[axis]) * speed <= 0.0
+		var room: float = 0.5 if past else maxf(absf(edge - ball[axis]), 0.5)
 		var need := speed * speed / (2.0 * room)
+		# Past the edge even a slow drift has to stop.
+		if past and speed != 0.0:
+			need = maxf(need, RIM_ACCEL)
 		if need > RIM_ACCEL * 0.8:
 			push[axis] = -signf(speed) * minf(need, RIM_ACCEL * 3.0)
 	return push
@@ -257,7 +310,7 @@ func _ground(ball: Vector3) -> float:
 # Ranks the landing places for a ball that hangs in the net here: those ahead first, each group by cost.
 func _rank(ball: Vector3, velocity: Vector3, facing: Vector3) -> void:
 	_way = Vector2(velocity.x, velocity.z) if _rolls == 0 else Vector2(_brought.x, _brought.z)
-	if _way.length() < OWN_WAY_SPEED:
+	if _way.length() < OWN_WAY_SPEED or _brought.length() < REBOUND_SPEED:
 		_way = Vector2(facing.x, facing.z)
 	_way = _way.normalized()
 	_want = clampf(_brought.length(), _out, ALONG_MOST)
