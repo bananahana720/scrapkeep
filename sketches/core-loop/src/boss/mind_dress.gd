@@ -146,6 +146,8 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	add_child(base)
 	module.warden.add_child(kit)
 	kit.position = Vector3.DOWN * Warden.HALF_HEIGHT
+	BossModel.thin_near_camera(base)
+	BossModel.thin_near_camera(kit)
 	_base_anim = BossModel.player_of(base)
 	_kit_anim = BossModel.player_of(kit)
 	BossModel.own_clips(_base_anim)
@@ -169,7 +171,9 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 			_append_box(st, Vector3(side * 2.0, 1.4, -1.28), Vector3(0.5, 0.34, 1.5))
 			_append_box(st, Vector3(side * 1.7, 2.95, -0.75), Vector3(0.44, 3.2, 0.46))
 		_append_ring(st, Vector3.UP * 4.35, 0.7, 2.4, 0.36, 18))
-	yoke.material_override = Palette.solid(Palette.BRASS, 0.24)
+	var brass := Palette.solid(Palette.BRASS, 0.24)
+	Palette.fade_scenery(brass)
+	yoke.material_override = brass
 	kit.find_child("CombatSeat", true, false).add_child(yoke)
 	_lens_arm = MeshInstance3D.new()
 	_lens_arm.name = "LensArm"

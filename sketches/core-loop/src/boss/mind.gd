@@ -27,6 +27,11 @@ const BANG := 4
 const OPEN_COUNTS := [4, 4, 3]
 const SLAP_LANDS := 6
 const JAM_COUNTS := 8.0
+# What a marked blow costs here, in big hits. Armour takes its half.
+const HIT_SCALE := [1.2, 1.6, 2.0, 2.0]
+const TOWER_R := 2.4
+const TOWER_UP := 9.0
+const AXLE_CLEAR := 6.0
 const LAST_PHASE := 4
 const CONTACTS := Rules.CONTACT_KINDS
 const SLOW_SHARE := 0.5
@@ -35,7 +40,8 @@ const GUARD_PAD := 0.4
 const SOUNDS := ["cog_tick", "cog_tick", "cog_tick", "lock_tick", "arena_lock_slam", "dry_tick", "dry_tick", "dry_tick"]
 
 const LOOSE_SPEED := 6.0
-const LOOSE_R := 9.0
+const LOOSE_R := 14.0
+const LOOSE_TURN := 0.32
 const FACE_RATE := 1.25
 const FACE_RATE_TIRED := 0.65
 const TIRED_SECONDS := 20.0
@@ -71,6 +77,7 @@ var _struck := false
 var _shut_due := false
 var _aim := Vector3.FORWARD
 var _loose_since := 0.0
+var _step_off := Vector3.FORWARD
 var _slap_rest := 0.0
 var _behind := false
 
@@ -92,11 +99,11 @@ func bound_r() -> float:
 	return MindRoom.rim_r() + 8.0
 
 
-# It stands on its axle while the clock runs, and wanders once the clock is off.
-func _route(elapsed: float) -> Vector3:
+# It stands on its axle while the clock runs, and walks round it once the clock is off.
+func _route(_elapsed: float) -> Vector3:
 	if phase < LAST_PHASE:
 		return Vector3.ZERO
-	return Vector3(sin(elapsed * 0.5), 0.0, sin(elapsed * 1.0) * 0.6) * LOOSE_R
+	return _step_off.rotated(Vector3.UP, _loose_since * LOOSE_TURN) * LOOSE_R
 
 
 func mount_offset(_body, elapsed: float) -> Vector3:
@@ -129,6 +136,7 @@ static func warm_arena() -> bool:
 
 func enter_arena(entry_velocity: Vector3) -> void:
 	super(entry_velocity)
+	_stand_tall()
 	phase = 1
 	_music_phase_emitted = 1
 	_takeover_husk = null
@@ -148,6 +156,18 @@ func enter_arena(entry_velocity: Vector3) -> void:
 	_arena_dress = ArenaMindDress.attach(self)
 	_dress = MindDress.attach(self)
 	_hide_stage_behind_arena()
+
+
+# The machine is a tower, and a ball that comes over the gloves meets it as high as it looks.
+func _stand_tall() -> void:
+	var shape := CollisionShape3D.new()
+	shape.name = "Tower"
+	var column := CylinderShape3D.new()
+	column.radius = TOWER_R
+	column.height = TOWER_UP
+	shape.shape = column
+	shape.position.y = TOWER_UP * 0.5 - Warden.HALF_HEIGHT
+	warden.add_child(shape)
 
 
 func _build_pad(center: Vector3) -> void:
@@ -266,6 +286,8 @@ func _physics_process(delta: float) -> void:
 	if not active() or not is_instance_valid(warden) or _in_transition() or clock < Rules.INTRO_SECONDS:
 		return
 	_step_husk_takeover(delta)
+	if phase == 3:
+		room.hang_weights(true)
 	if phase == LAST_PHASE:
 		_step_loose(delta)
 	else:
@@ -278,6 +300,7 @@ func _step_room(delta: float) -> void:
 	var kit = ctx.player.kit
 	room.step(delta, ball, kit.anchor_body if kit != null and kit.hooked else null)
 	hand.step(delta, ball)
+	room.stand_axle(phase == LAST_PHASE and _travel.length() > AXLE_CLEAR, ball)
 	gloves.global_position = Vector3(warden.global_position.x, _top(), warden.global_position.z) if is_instance_valid(warden) else gloves.global_position
 	gloves.step(delta, guard.cover if state == FIGHT else "", guard.gloves, state == FIGHT and phase == LAST_PHASE, guard_open() and not _struck)
 	if beat.running:
@@ -400,13 +423,36 @@ func _shut() -> void:
 		ctx.events.world_fact.emit("mind_shut", _hub())
 
 
+static func _counts(result: Dictionary) -> bool:
+	return bool(result.get("shatter", false)) or bool(result.get("crack", false))
+
+
+func _way(kind: String) -> String:
+	return MindGuard.way_of(kind, ctx.player.ball_position().y - _top())
+
+
+# Before a hit is shown: one that will not count bounces off, so it never looks like one that did.
+func machine_judge(result: Dictionary, kind: String) -> Dictionary:
+	var covered: bool = guard_open() and kind in CONTACTS and _counts(result) and not _struck and _way(kind) == guard.cover
+	if guard_open() and not _struck and not covered:
+		return result
+	var out := result.duplicate()
+	out.merge({"full": false, "shatter": false, "crack": false, "dealt": 0.0, "covered": covered}, true)
+	return out
+
+
 # A hit on the open Mind. One blow counts to a cycle, and only by the way its gloves leave clear.
 func machine_runs() -> bool:
 	return state == FIGHT
 
 
 func machine_blow(result: Dictionary, kind: String) -> Dictionary:
-	if not kind in CONTACTS or not (bool(result.get("shatter", false)) or bool(result.get("crack", false))):
+	var ball: Vector3 = ctx.player.ball_position()
+	if bool(result.get("covered", false)):
+		gloves.clang()
+		ctx.events.world_fact.emit("mind_blocked", ball)
+		return result
+	if not kind in CONTACTS or not _counts(result):
 		return result
 	var out := result.duplicate()
 	out["shatter"] = false
@@ -414,13 +460,8 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 	out["dealt"] = 0.0
 	if _struck:
 		return out
-	var ball: Vector3 = ctx.player.ball_position()
 	var cover_before := guard.cover
-	var answer := guard.strike(MindGuard.way_of(kind, ball.y - _top()), warden.monster_build())
-	if answer == "blocked":
-		gloves.clang()
-		ctx.events.world_fact.emit("mind_blocked", ball)
-		return out
+	var answer := guard.strike(_way(kind), warden.monster_build())
 	_struck = true
 	_shut_due = true
 	beat.release()
@@ -430,6 +471,8 @@ func machine_blow(result: Dictionary, kind: String) -> Dictionary:
 		if guard.cover != cover_before:
 			_show_habit()
 	ctx.events.world_fact.emit("mind_struck", ball)
+	if phase == LAST_PHASE:
+		_discover(CodexEntries.MIND_RUSH, ball)
 	if answer == "broken":
 		out["shatter"] = true
 		out["dealt"] = result["dealt"]
@@ -451,6 +494,8 @@ func _on_cabinet_burst(at: Vector3) -> void:
 # A weight on the floor jams the clock: whatever it had marked is let go, and the guard hangs open.
 func _on_weight_fell(at: Vector3) -> void:
 	ctx.events.world_fact.emit("mind_weight", at)
+	if phase == 3:
+		_discover(CodexEntries.MIND_SPLIT_LANE, at)
 	if phase != 3 or state != FIGHT or _in_transition():
 		return
 	_clear_attacks()
@@ -513,7 +558,7 @@ func _step_attacks() -> void:
 		if h.is_live() and not attack["landed"] and h.contains(ball):
 			attack["landed"] = true
 			landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
-			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
+			ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", HIT_SCALE[phase - 1], phase))
 		if h.is_done():
 			h.queue_free()
 			attacks.erase(attack)
@@ -562,6 +607,7 @@ func _enter_phase(next: int) -> void:
 	phase = clampi(next, 1, LAST_PHASE)
 	_clear_attacks()
 	_shut()
+	_struck = false
 	guard.start_piece()
 	guard.uncover()
 	beat.stop()
@@ -569,7 +615,7 @@ func _enter_phase(next: int) -> void:
 	if _phases != null:
 		_phases.enter(mini(phase, FightPhases.BOSS_MAX), clock)
 	room.raise_kickers(phase == 2)
-	room.hang_weights(phase == 3)
+	room.hang_weights(false)
 	if phase == 2:
 		guard.cover_habit(warden.fleet.habits if warden.fleet != null else null)
 		_show_habit()
@@ -580,10 +626,13 @@ func _enter_phase(next: int) -> void:
 		_loose_since = 0.0
 		_slap_rest = SLAP_REST
 		guard.blows = MindGuard.BLOWS - 1
-		gloves.facing = hand.heading
+		var away: Vector3 = ctx.player.ball_position() - _hub()
+		away.y = 0.0
+		_step_off = -away.normalized() if away.length() > 0.5 else hand.heading
+		gloves.facing = -_step_off
 		hand.go_limp()
 	_music_phase_emitted = phase
-	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), MindAttacks.anthem_phase_name(phase))
+	ctx.events.emit_signal("boss_phase_changed", MindAttacks.anthem_phase(phase), "")
 
 
 func _step_husk_takeover(delta: float) -> void:

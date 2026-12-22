@@ -3364,6 +3364,9 @@ func _fight_posture_boss(boss, delta: float) -> void:
 		_goal = "hold orbit"
 		_act(orbit, target, delta, target)
 		return
+	if boss.has_method("job"):
+		_fight_mind(boss, target, delta)
+		return
 	var fitter := _open_fitter(boss)
 	if fitter != null:
 		_fight_fitter(fitter, delta)
@@ -3381,6 +3384,37 @@ func _fight_posture_boss(boss, delta: float) -> void:
 		_fight_mind_seat(boss, target, seat_k, delta)
 		return
 	_fight(target, delta)
+
+
+# Keeps wide while the clock winds, and does the one thing the fight asks for.
+func _fight_mind(boss, target: Node3D, delta: float) -> void:
+	var ball: Vector3 = game.player.ball_position()
+	var hub: Vector3 = target.global_position
+	var out := Vector3(ball.x - hub.x, 0.0, ball.z - hub.z)
+	var far := out.length()
+	out = out / far if far > 0.5 else Vector3.RIGHT
+	var job: String = boss.job()
+	_goal = job
+	var wide := hub + out.rotated(Vector3.UP, 0.5) * 22.0
+	wide.y = boss.ground_height_at(wide) + 1.0
+	match job:
+		"mind_dodge":
+			_act(wide, target, delta)
+		"mind_weight":
+			_harpoon_hand(boss.weight_ready(), delta)
+			_act(wide, boss.weight_ready(), delta)
+		"mind_behind":
+			var facing: Vector3 = boss.gloves.facing
+			var way := 1.0 if facing.signed_angle_to(out, Vector3.UP) >= 0.0 else -1.0
+			_act(hub + out.rotated(Vector3.UP, way * 0.9) * 12.0 + Vector3.UP, target, delta)
+		_:
+			_act(hub, target, delta, target)
+			if job == "mind_over" and far < 14.0:
+				if game.player.state.on_floor():
+					source.press["jump_pressed"] = true
+				source.hold["jump_held"] = far > 5.0
+				if far <= 5.0:
+					source.hold["brake_held"] = true
 
 
 func _open_part(boss) -> Node3D:

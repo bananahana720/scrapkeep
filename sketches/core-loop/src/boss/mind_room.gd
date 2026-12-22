@@ -10,7 +10,8 @@ const Weight := preload("res://src/boss/mind_weight.gd")
 
 const FLOOR_R := 36.0
 const BANK := 8.0
-const BANK_TURN := deg_to_rad(78.0)
+# The top stands upright, so a ball that leaves it comes down on the bank again.
+const BANK_TURN := deg_to_rad(90.0)
 const BANK_STEPS := 12
 const BANK_SIDES := 96
 const RINGS := [6.5, 13.5, 22.0, 30.0]
@@ -29,6 +30,9 @@ const KICK_SECONDS := 1.6
 const WEIGHT_R := 17.0
 const WEIGHT_REST := 9.0
 
+const AXLE_R := 2.5
+const AXLE_UP := 9.0
+
 signal cabinet_burst(at)
 signal weight_fell(at)
 
@@ -43,6 +47,7 @@ var _kickers: Array[StaticBody3D] = []
 var _kick := 0.0
 var _kick_want := 0.0
 var _cards: Array[Dictionary] = []
+var _axle: StaticBody3D
 
 
 static func rim_r() -> float:
@@ -76,12 +81,33 @@ func build() -> void:
 	_build_bank()
 	_build_rings()
 	for k in CABINETS:
-		_cabinets.append(_cabinet(TAU * (k + 0.5) / CABINETS))
+		_cabinets.append(_cabinet(TAU * k / CABINETS))
 	for k in KICKERS:
 		_kickers.append(_kicker(TAU * (k + 0.5) / KICKERS))
 	_pose_kickers()
+	_axle = StaticBody3D.new()
+	_axle.name = "Axle"
+	_axle.collision_layer = 0
+	_axle.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var post := CylinderShape3D.new()
+	post.radius = AXLE_R
+	post.height = AXLE_UP
+	shape.shape = post
+	shape.position.y = AXLE_UP * 0.5
+	_axle.add_child(shape)
+	add_child(_axle)
 
 
+# The post the machine leaves behind is solid once the machine is off it and the ball is clear.
+func stand_axle(bare: bool, ball: Vector3) -> void:
+	if not bare:
+		_axle.collision_layer = 0
+	elif Vector2(ball.x - global_position.x, ball.z - global_position.z).length() > AXLE_R + 1.5:
+		_axle.collision_layer = 1
+
+
+# Seen from the floor only. A ball thrown up the bank takes the camera behind it, and from there it must not be in the way.
 func _build_bank() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -91,7 +117,7 @@ func _build_bank() -> void:
 		var b := TAU * (i + 1) / BANK_SIDES
 		for j in BANK_STEPS:
 			var quad := [_bank_point(a, j), _bank_point(b, j), _bank_point(b, j + 1), _bank_point(a, j + 1)]
-			for k in [0, 1, 2, 0, 2, 3]:
+			for k in [0, 2, 1, 0, 3, 2]:
 				st.set_uv(Vector2(TAU * FLOOR_R * (i + (1 if k in [1, 2] else 0)) / BANK_SIDES, BANK * BANK_TURN * (j + (1 if k >= 2 else 0)) / BANK_STEPS) / 3.2)
 				st.set_smooth_group(0)
 				st.add_vertex(quad[k])
@@ -101,7 +127,9 @@ func _build_bank() -> void:
 	var view := MeshInstance3D.new()
 	view.name = "Bank"
 	view.mesh = st.commit()
-	view.material_override = PropMeshes.weathered_material(Palette.SLATE, 0.6, 0.3)
+	var plate := PropMeshes.weathered_material(Palette.STEEL, 0.78, 0.12, 0.0, "", true, 6.0).duplicate() as StandardMaterial3D
+	Palette.fade_scenery(plate)
+	view.material_override = plate
 	add_child(view)
 	var body := StaticBody3D.new()
 	body.name = "BankBody"
@@ -175,7 +203,7 @@ func _cabinet(angle: float) -> Node3D:
 		PropMeshes.bevel_box(st, Vector3(0.0, 0.15, 0.0), Vector3(3.5, 0.3, 1.4), 0.06)
 		st.generate_normals()
 		return st.commit())
-	body.material_override = PropMeshes.weathered_material(Palette.COPPER, 0.7, 0.25)
+	body.material_override = _see_past(PropMeshes.weathered_material(Palette.COPPER, 0.7, 0.25))
 	box.add_child(body)
 	var cards := MeshInstance3D.new()
 	cards.mesh = PropMeshes.cached_mesh("mind_time_cards", func() -> ArrayMesh:
@@ -187,10 +215,19 @@ func _cabinet(angle: float) -> Node3D:
 					PropMeshes.bevel_box(st, Vector3(-1.2 + 0.6 * column, 0.75 + 0.68 * row, side * 0.63), Vector3(0.42, 0.5, 0.1), 0.02)
 		st.generate_normals()
 		return st.commit())
-	cards.material_override = Palette.solid(Palette.LEDGER_CREAM)
+	cards.material_override = _see_past(Palette.solid(Palette.LEDGER_CREAM))
 	box.add_child(cards)
 	add_child(box)
 	return box
+
+
+# A cabinet has no body, so the camera passes through it. It thins out before it can hide the ball.
+static func _see_past(look: StandardMaterial3D) -> StandardMaterial3D:
+	var mat := look.duplicate() as StandardMaterial3D
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	mat.distance_fade_min_distance = 5.0
+	mat.distance_fade_max_distance = 10.0
+	return mat
 
 
 # The cabinets the ball has reached this tick. They burst ahead of it, so nothing slows it.
@@ -248,12 +285,13 @@ func _kicker(angle: float) -> StaticBody3D:
 		rows.append([Vector3(r, -0.05, KICK_HALF + up), Vector3(r, up, KICK_HALF), Vector3(r, up, -KICK_HALF), Vector3(r, -0.05, -KICK_HALF - up)])
 	for i in 8:
 		for k in 3:
-			for p in [rows[i][k], rows[i + 1][k + 1], rows[i + 1][k], rows[i][k], rows[i][k + 1], rows[i + 1][k + 1]]:
+			for p in [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]]:
 				faces.append(p)
 	for p in [rows[8][0], rows[8][2], rows[8][1], rows[8][0], rows[8][3], rows[8][2]]:
 		faces.append(p)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
 	for p in faces:
 		st.set_uv(Vector2(p.x, p.z) / 3.2)
 		st.add_vertex(p)
@@ -261,9 +299,7 @@ func _kicker(angle: float) -> StaticBody3D:
 	st.generate_tangents()
 	var view := MeshInstance3D.new()
 	view.mesh = st.commit()
-	var plate := PropMeshes.weathered_material(Palette.VERDIGRIS, 0.5, 0.5).duplicate() as StandardMaterial3D
-	plate.cull_mode = BaseMaterial3D.CULL_DISABLED
-	view.material_override = plate
+	view.material_override = PropMeshes.weathered_material(Palette.OLD_VERDIGRIS, 0.7, 0.2)
 	body.add_child(view)
 	var arrows := MeshInstance3D.new()
 	arrows.mesh = PropMeshes.cached_mesh("mind_kicker_arrows", _arrows)
@@ -297,6 +333,10 @@ static func _arrows() -> ArrayMesh:
 
 func raise_kickers(up: bool) -> void:
 	_kick_want = 1.0 if up else 0.0
+
+
+func kickers_up() -> bool:
+	return _kick_want > 0.0
 
 
 func _pose_kickers() -> void:

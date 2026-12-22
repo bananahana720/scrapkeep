@@ -1,7 +1,8 @@
 extends RefCounted
 
 # The Mind's count and its guard rule, with no scene: a count lasts half a bar of the track at any physics rate, leans
-# on the heard bar, and may miss one count but never one that a mark is shown for. One way in is always clear.
+# on the heard bar, and may miss one count but never one that a mark is shown for. One way in is always clear. The
+# fight's own scripts only read the ball and leave the camera alone.
 
 const MindBeat := preload("res://src/boss/mind_beat.gd")
 const MindGuard := preload("res://src/boss/mind_guard.gd")
@@ -19,6 +20,7 @@ func run(t) -> void:
 	_jams(t)
 	_guard(t)
 	_help(t)
+	_hands_off(t)
 
 
 # {count: [seconds it was passed]} over some seconds, with the music `heard` as a Callable(clock) -> bar row.
@@ -131,3 +133,28 @@ func _help(t) -> void:
 	t.eq("a player who finds no way in gets longer to look", opens, [3, 3, 3, 5, 5, 7])
 	guard.end_cycle(true)
 	t.eq("until a blow lands", guard.open_counts(3), 3)
+
+
+# Every line of a script that reaches the ball by anything but a plain read, or the camera at all.
+func _touches(code: String) -> Array:
+	var reads := RegEx.create_from_string("ctx\\.player\\.(ball_position\\(\\)|shown_position\\(\\)|planar_velocity\\(\\)|state\\.velocity(?!\\s*[-+*/]?=[^=])|kit$)|ctx\\.player [!=]= null")
+	var bad := RegEx.create_from_string("ctx\\.player\\b|linear_velocity|angular_velocity|apply_(central_)?(impulse|force)|reset_to|camera\\.|\\.yaw\\b|kit\\.(hooked|anchor_body)\\s*=[^=]|kit\\.\\w*(hook|winch|release|grapple|brake|boost)\\w*\\(")
+	var out := []
+	for line in code.split("\n"):
+		var text := line.strip_edges()
+		if not text.begins_with("#") and bad.search(reads.sub(text, "", true)) != null:
+			out.append(text)
+	return out
+
+
+func _hands_off(t) -> void:
+	var found := []
+	var scripts := Array(DirAccess.get_files_at("res://src/boss")).filter(func(f): return f.begins_with("mind") and f.ends_with(".gd"))
+	for file in scripts:
+		for line in _touches(FileAccess.get_file_as_string("res://src/boss/" + file)):
+			found.append("%s: %s" % [file, line])
+	t.check("no script of the fight writes the ball or the camera", found.is_empty() and scripts.size() >= 8, "%s" % [found])
+	var planted := ["ctx.player.state.velocity = Vector3.ZERO", "ctx.player.state.velocity *= 0.5", "ctx.player.body().linear_velocity = push",
+		"ctx.player.reset_to(at)", "ctx.player.body().apply_central_impulse(push)", "kit.hooked = false", "kit.release_hook()", "ctx.camera.yaw = 0.0"]
+	t.eq("a write planted in it is caught", _touches("\n".join(planted)), planted)
+	t.eq("a plain read is not", _touches("var gap := ctx.player.state.velocity == Vector3.ZERO\nvar ball: Vector3 = ctx.player.ball_position()"), [])

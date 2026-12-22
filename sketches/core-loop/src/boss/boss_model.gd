@@ -283,3 +283,26 @@ static func _profile_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector
 		st.set_uv(uv)
 		st.set_uv2(uv)
 		st.add_vertex(p)
+
+
+# The chase camera can end up inside a machine the ball rolls against. What is that close thins out.
+static func thin_near_camera(root: Node) -> void:
+	var copies := {}
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var view := node as MeshInstance3D
+		if view.material_override != null:
+			view.material_override = _thinned(view.material_override, copies)
+			continue
+		for surface in view.mesh.get_surface_count() if view.mesh != null else 0:
+			view.set_surface_override_material(surface, _thinned(view.get_active_material(surface), copies))
+
+
+static func _thinned(look: Material, copies: Dictionary) -> Material:
+	if not look is BaseMaterial3D:
+		return look
+	if not copies.has(look):
+		var copy := look.duplicate() as BaseMaterial3D
+		Palette.fade_scenery(copy)
+		copy.next_pass = _thinned(look.next_pass, copies)
+		copies[look] = copy
+	return copies[look]

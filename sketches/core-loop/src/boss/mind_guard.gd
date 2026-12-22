@@ -7,7 +7,7 @@ const HEAVY := 2
 const GLOVES := 4
 const SIDES := "sides"
 const TOP := "top"
-const OVER := 2.7
+const OVER := 2.3
 const STUCK_CYCLES := 3
 const SLOW_CYCLES := 5
 

@@ -10,16 +10,15 @@ const WeakPart := preload("res://src/boss/weak_part.gd")
 const WakingAttacks := preload("res://src/boss/waking_attacks.gd")
 const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Waking := preload("res://src/boss/waking.gd")
-const Mind := preload("res://src/boss/mind.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 
-# The physical weak points of the Waking and the Mind's dial-1 judge (#241 step 2a). Hatch and override parts
+# The physical weak points of the Waking (#241 step 2a). Hatch and override parts
 # exist only at dial 1, are hookable only while open, stay out of every enemy count, and pay the Warden's bar
-# once through combat; a contact on the Warden's body pays the chip; a Mind seat is judged by the ball's distance
-# to it; a hand's button breaks on a reel impact; the ultimate's hits are judged; one landing counts once.
+# once through combat; a contact on the Warden's body pays the chip;
+# the ultimate's hits are judged; one landing counts once.
 #
 # Evidence limit: strikes are player.struck / spawner.strike calls shaped like the ball's own (a contact with
 # smash_landing set), plus one run through the ball's real contact code (_on_enemy_touched). No human play, no
@@ -42,9 +41,6 @@ func _run() -> void:
 	await _reachable()
 	await _breaks()
 	await _lifecycle()
-	await _mind_seats()
-	await _mind_hands()
-	await _mind_hand_reel()
 	await _ultimate()
 	await _bot()
 	ChallengeDials.reset()
@@ -485,51 +481,6 @@ func _reachable() -> void:
 	await physics_frame
 
 
-# A hand's reel test is combat's shared predicate: a smash landing or a winching haul on a ram/stomp/slam contact.
-func _mind_hand_reel() -> void:
-	var booted = await _boot(3, {"mind.weak_points": 1.0})
-	var game = booted[0]
-	var mod = booted[1]
-	var player = mod.ctx.player
-	mod.phase = Mind.HAND_PHASE
-	mod._send_hand()
-	var hand = mod.hands[0]
-	await physics_frame
-	hand.phase = hand.Phase.ROAM
-	_brace(mod, hand)
-	var shared: bool = mod.ctx.spawner.is_reel_impact("ram", false)
-	_t.check("premise: a hooked, winching ram is a reel by the shared predicate; unhooked is not", not shared, "")
-	mod.ctx.spawner.strike(hand, "ram", 12.0)
-	_t.eq("a hit that is not a reel pays chip: the button is unworn", mod.weak.seal_hp("hand_0"), Mind.SEAL_HP)
-	await physics_frame
-	_brace(mod, hand)
-	player.kit.hooked = true
-	player.kit.winching = true
-	_t.check("premise: now the shared predicate calls it a reel", mod.ctx.spawner.is_reel_impact("ram", false), "")
-	mod.ctx.spawner.strike(hand, "ram", 12.0)
-	var worn: float = mod.weak.seal_hp("hand_0")
-	_t.check("a winching haul hit on the hand is a reel and wears the button", worn < Mind.SEAL_HP, str(worn))
-	player.kit.hooked = false
-	player.kit.winching = false
-	await physics_frame
-	_brace(mod, hand)
-	player.smash_landing = hand
-	mod.ctx.spawner.strike(hand, "ram", 12.0)
-	player.smash_landing = null
-	_t.check("a smash-landing hit on the hand is a reel", mod.weak.seal_hp("hand_0") < worn, str(mod.weak.seal_hp("hand_0")))
-	var worn_smash: float = mod.weak.seal_hp("hand_0")
-	await physics_frame
-	_brace(mod, hand)
-	player.kit.reel_body = hand
-	player.kit.reel_left = 0.25
-	mod.ctx.spawner.strike(hand, "ram", 12.0)
-	_t.check("a ground reel inside MIN_ROPE grace wears the hand and consumes reel_body",
-		(mod.weak.seal_hp("hand_0") < worn_smash or mod.weak.state("hand_0") == WeakPoints.BROKEN) and player.kit.reel_body == null,
-		str(mod.weak.seal_hp("hand_0")))
-	game.free()
-	await physics_frame
-
-
 func _breaks() -> void:
 	var booted = await _boot(2, {"waking.weak_points": 1.0})
 	var game = booted[0]
@@ -606,161 +557,6 @@ func _lifecycle() -> void:
 	await physics_frame
 
 
-func _seat_at(mod, k: int, offset: Vector3) -> Vector3:
-	var at: Vector3 = mod.seat_position(k)
-	return Vector3(at.x, mod._top() + 1.0, at.z) + offset
-
-
-# Puts a point back to a whole seal, OPEN, so one test's wear does not decide the next.
-func _refill(mod, id: String, open := true) -> void:
-	var part: Dictionary = mod.weak._parts[id]
-	part["seal_hp"] = part["max_hp"]
-	part["state"] = WeakPoints.OPEN if open else WeakPoints.SHUT
-	part["opened_at"] = mod.clock
-	part["first_open"] = mod.clock
-
-
-func _reel(d: Dictionary) -> Dictionary:
-	d["reel"] = true
-	return d
-
-
-func _mind_seats() -> void:
-	var booted = await _boot(3, {"mind.weak_points": 1.0})
-	var game = booted[0]
-	var mod = booted[1]
-	var player = mod.ctx.player
-	mod.warden.open_lens = 0
-	_t.check("mind seat positions follow the lens formula", mod.seat_position(0).is_equal_approx(mod.warden.family_point_at()), "")
-	mod.warden.open_lens = 1
-	_t.check("and the formula whichever seat the lens is on", mod.seat_position(1).is_equal_approx(mod.warden.family_point_at()), "")
-	mod.warden.open_lens = 0
-	_t.near("the reach is the Warden's own contact reach", Mind.SEAT_REACH, Warden.FAMILY_REACH)
-	mod._open_weak("seat_1")
-	var full := _gain(mod, "slam", RAM, true)
-	_place_ball(mod, _seat_at(mod, 1, Vector3(1.0, 0.0, 0.0)))
-	var in_reach: float = await _contact(mod, mod.warden, "slam", RAM, true)
-	_t.near("a reel on the Warden within reach of the open seat counts on the seat: full", in_reach, full, 0.001)
-	_t.check("and wears the seat's seal", mod.weak.seal_hp("seat_1") < Mind.SEAL_HP, str(mod.weak.seal_hp("seat_1")))
-	_refill(mod, "seat_1")
-	_place_ball(mod, _seat_at(mod, 1, Vector3(Mind.SEAT_REACH + 1.0, 0.0, 0.0)))
-	var out: float = await _contact(mod, mod.warden, "slam", RAM, true)
-	_t.near("a reel just out of reach pays the chip", out, full * WeakPoints.CHIP, 0.001)
-	_t.near("and leaves the seal alone", mod.weak.seal_hp("seat_1"), Mind.SEAL_HP, 0.001)
-	_place_ball(mod, _seat_at(mod, 1, Vector3(Mind.SEAT_REACH - 0.3, 0.0, 0.0)))
-	var edge: float = await _contact(mod, mod.warden, "slam", RAM, true)
-	_t.near("and just inside the reach pays full", edge, full, 0.001)
-	_refill(mod, "seat_1", false)
-	_place_ball(mod, _seat_at(mod, 1, Vector3(1.0, 0.0, 0.0)))
-	var shut: float = await _contact(mod, mod.warden, "slam", RAM, true)
-	_t.near("within reach of a shut seat the contact pays the chip", shut, full * WeakPoints.CHIP, 0.001)
-	_refill(mod, "seat_1")
-	var seat_plain: float = await _next_gain(mod, "slam", RAM, false)
-	var plain: float = await _contact(mod, mod.warden, "slam", RAM, false)
-	_t.near("a non-reel contact on the open seat pays the chip", plain, seat_plain * WeakPoints.CHIP, 0.001)
-	# One reel per landing per point: the contact and the SLAM shockwave of one landing wear the seal once.
-	var f2 := 12.0
-	var punch_ram: float = mod.ctx.spawner.punch_of("ram", f2)
-	var punch_slam: float = mod.ctx.spawner.punch_of("slam", f2)
-	_refill(mod, "seat_1")
-	await physics_frame
-	var ram_raw: Dictionary = mod.warden.judge_hit("ram", punch_ram, true, 1)
-	var slam_raw: Dictionary = mod.warden.judge_hit("slam", punch_slam, true, 0)
-	var ram_hit: Dictionary = mod._weak_judge(_reel(ram_raw.duplicate()), "", "ram")
-	var slam_hit: Dictionary = mod._weak_judge(_reel(slam_raw.duplicate()), "", "slam")
-	_t.near("one landing: the contact pays full and wears the seal", float(ram_hit["gain"]), float(ram_raw["gain"]), 0.001)
-	_t.near("and the same landing's SLAM strike does not wear it again", mod.weak.seal_hp("seat_1"), Mind.SEAL_HP - punch_ram, 0.001)
-	_t.near("nor pay full again: it pays the chip", float(slam_hit["gain"]), float(slam_raw["gain"]) * WeakPoints.CHIP, 0.001)
-	await physics_frame
-	mod._weak_judge(_reel(ram_raw.duplicate()), "", "ram")
-	_t.near("a later landing counts again", mod.weak.seal_hp("seat_1"), Mind.SEAL_HP - 2.0 * punch_ram, 0.001)
-	# The plate's brace: the verb it braces meets 1 / BRACE_MULT on the open seat while the plate stands.
-	mod.weak.step(mod.clock + 100.0)
-	mod._commit_attack("plate")
-	var verb: String = mod._plate_verb
-	var open: Array = mod.weak_open()
-	_t.check("a plate opens a seat and names a verb", verb != "" and open.size() == 1, "%s %s" % [verb, open])
-	var seat_id := String(open[0])
-	var seat_k := int(seat_id.substr(5))
-	_place_ball(mod, _seat_at(mod, seat_k, Vector3(1.0, 0.0, 0.0)))
-	var braced_gain := _gain(mod, verb, RAM, true)
-	var braced: float = await _contact(mod, mod.warden, verb, RAM, true)
-	_t.near("the braced verb on the open seat pays 1 / BRACE_MULT of the full gain", braced, braced_gain / MindAttacks.BRACE_MULT, 0.001)
-	_refill(mod, seat_id)
-	var other: String = ["stomp", "ram", "slam"].filter(func(k): return k != verb)[0]
-	var other_gain: float = await _next_gain(mod, other, RAM, true)
-	var free_verb: float = await _contact(mod, mod.warden, other, RAM, true)
-	_t.near("any other verb pays full", free_verb, other_gain, 0.001)
-	_refill(mod, seat_id)
-	mod._plate_until = mod.clock - 1.0
-	var lapsed: float = await _contact(mod, mod.warden, verb, RAM, true)
-	_t.near("after the plate's window the verb pays full again", lapsed, braced_gain, 0.001)
-	game.free()
-	await physics_frame
-
-
-func _brace(mod, hand) -> void:
-	hand.habit = "ram"
-	hand.phase = hand.Phase.LIVE
-	mod._step_hands()
-
-
-func _mind_hands() -> void:
-	var booted = await _boot(3, {"mind.weak_points": 1.0})
-	var game = booted[0]
-	var mod = booted[1]
-	var player = mod.ctx.player
-	_t.eq("hands start at the cap", mod._hand_cap(), Mind.HAND_CAP)
-	mod.phase = Mind.HAND_PHASE
-	mod._send_hand()
-	_t.eq("a hand arrives", mod.hands.size(), 1)
-	var hand = mod.hands[0]
-	_t.eq("and holds a button slot", int(mod._hand_slots[hand.get_instance_id()]), 0)
-	await physics_frame
-	hand.phase = hand.Phase.ROAM
-	hand.habit = ""
-	player.smash_landing = hand
-	mod.ctx.spawner.strike(hand, "ram", 12.0)
-	player.smash_landing = null
-	_t.eq("a reel on an unbraced hand wears nothing", mod.weak.seal_hp("hand_0"), Mind.SEAL_HP)
-	await physics_frame
-	_brace(mod, hand)
-	_t.eq("a braced hand opens its button", mod.weak.state("hand_0"), WeakPoints.OPEN)
-	_t.check("the hand's button is not a Warden point to the bot or the objective", mod.weak_open().is_empty(), "")
-	mod.ctx.spawner.strike(hand, "ram", 12.0)
-	_t.eq("a plain contact on the braced hand wears nothing", mod.weak.seal_hp("hand_0"), Mind.SEAL_HP)
-	mod.ctx.spawner.strike(hand, "bolt", 500.0)
-	_t.check("a button-bound hand does not die to ordinary damage before its button breaks", not hand.is_dead() and mod.hands.has(hand), "")
-	await physics_frame
-	_brace(mod, hand)
-	var hits := []
-	game.events.boss_weak_point_hit.connect(func(id: String): hits.append(id))
-	player.smash_landing = hand
-	mod.ctx.spawner.strike(hand, "ram", 12.0)
-	player.smash_landing = null
-	_t.check("a reel on the braced hand wears its button and says so", mod.weak.seal_hp("hand_0") < Mind.SEAL_HP and hits == ["hand_0"], str(hits))
-	_t.check("and the hand is still in the fight", not hand.is_dead() and mod.hands.has(hand), "")
-	await physics_frame
-	_brace(mod, hand)
-	player.smash_landing = hand
-	mod.ctx.spawner.strike(hand, "ram", 60.0)
-	player.smash_landing = null
-	_t.eq("a reel with the punch for it breaks the button", mod.weak.state("hand_0"), WeakPoints.BROKEN)
-	_t.check("the hand is disabled through the boss-add death", hand.is_dead() and not mod.hands.has(hand), "")
-	_t.eq("and the cap drops by one for the rest of the fight", mod._hand_cap(), Mind.HAND_CAP - 1)
-	var most := 0
-	for i in 6:
-		mod.attack_count = i
-		mod.phase = Mind.HAND_PHASE
-		mod._send_hand()
-		mod.hands = mod.hands.filter(func(h): return is_instance_valid(h) and not h.is_dead())
-		most = maxi(most, mod.hands.size())
-	_t.eq("no more than the lowered cap is ever fielded", most, Mind.HAND_CAP - 1)
-	_t.eq("and the next hand takes the unbroken slot", int(mod._hand_slots[mod.hands[0].get_instance_id()]), 1)
-	game.free()
-	await physics_frame
-
-
 func _ultimate() -> void:
 	for dial in [0.0, 1.0]:
 		var booted = await _boot(2, {"waking.weak_points": dial})
@@ -776,19 +572,6 @@ func _ultimate() -> void:
 		_t.near("ultimate path at dial %d: the hit pays %s" % [int(dial), "the chip" if dial > 0.5 else "full, as before"], mod.warden.posture(), want, 0.001)
 		game.free()
 		await physics_frame
-	# On an open seat the ultimate's contact is judged full when it was a reel.
-	var mind = await _boot(3, {"mind.weak_points": 1.0})
-	var mod2 = mind[1]
-	mod2._open_weak("seat_0")
-	_place_ball(mod2, _seat_at(mod2, 0, Vector3(1.0, 0.0, 0.0)))
-	var open_want: float = await _next_gain(mod2, "slam", RAM, false)
-	_empty_bar(mod2)
-	var open_hit: Dictionary = mod2.ctx.spawner.resolve(mod2.warden, "slam", RAM)
-	open_hit["reel"] = true
-	mod2.ctx.spawner.ultimate.warden_posture(mod2.warden, open_hit)
-	_t.near("ultimate path: a reel on an open seat pays full", mod2.warden.posture(), open_want, 0.001)
-	mind[0].free()
-	await physics_frame
 
 
 func _bot() -> void:

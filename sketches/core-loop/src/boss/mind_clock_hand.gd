@@ -20,7 +20,8 @@ const RISE := 1.25
 const STEPS := 14
 const LIFT := deg_to_rad(38.0)
 const COCKED := deg_to_rad(52.0)
-const LIMP_LIFT := deg_to_rad(14.0)
+const SINK := 3.4
+const SINK_SECONDS := 1.4
 const TURN_RATE := 3.4
 const RAISE_RATE := 7.0
 const CLEAR := 1.3
@@ -35,6 +36,7 @@ var _body: StaticBody3D
 var _shape: CollisionShape3D
 var _pitch := LIFT
 var _cocked := 0.0
+var _sunk := 0.0
 var _edge: StandardMaterial3D
 
 
@@ -56,7 +58,7 @@ func _init() -> void:
 	var blade := MeshInstance3D.new()
 	blade.name = "Blade"
 	blade.mesh = PropMeshes.cached_mesh("mind_clock_hand", _blade)
-	blade.material_override = PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.7)
+	blade.material_override = _brass()
 	_arm.add_child(blade)
 	_edge = Palette.solid(Palette.SAND, 0.6, false)
 	var marks := MeshInstance3D.new()
@@ -76,6 +78,15 @@ func _init() -> void:
 	_body.add_child(_shape)
 	add_child(_body)
 	_apply()
+
+
+# It sweeps between the ball and the camera, so what is close to the camera thins out.
+static func _brass() -> StandardMaterial3D:
+	var mat := PropMeshes.weathered_material(Palette.BRASS, 0.6, 0.35).duplicate() as StandardMaterial3D
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	mat.distance_fade_min_distance = 5.0
+	mat.distance_fade_max_distance = 9.0
+	return mat
 
 
 # Swing round after a point. The hand is slower than a fast ball.
@@ -103,6 +114,7 @@ func lift() -> void:
 	_solid(false)
 
 
+# The clock is over: its hand drops flat and sinks into the floor.
 func go_limp() -> void:
 	pose = Pose.LIMP
 	_solid(false)
@@ -145,7 +157,9 @@ func step(delta: float, ball: Vector3) -> void:
 			if not solid() and not over(ball, CLEAR):
 				_solid(true)
 		Pose.LIMP:
-			_pitch = lerpf(_pitch, LIMP_LIFT, 1.0 - exp(-1.2 * delta))
+			_sunk = move_toward(_sunk, SINK, SINK * delta / SINK_SECONDS)
+			_pitch = lerpf(_pitch, 0.0, 1.0 - exp(-6.0 * delta))
+			visible = _sunk < SINK
 		_ when _cocked > DROP_FROM:
 			var fallen := (_cocked - DROP_FROM) / (1.0 - DROP_FROM)
 			_pitch = COCKED * (1.0 - fallen * fallen)
@@ -162,7 +176,7 @@ func _solid(on: bool) -> void:
 func _apply() -> void:
 	var out := heading if heading.length() > 0.5 else Vector3.FORWARD
 	basis = Basis(out, Vector3.UP, out.cross(Vector3.UP))
-	_arm.position = Vector3(ROOT_R * (1.0 - cos(_pitch)), 0.9 * minf(1.0, _pitch / LIFT), 0.0)
+	_arm.position = Vector3(ROOT_R * (1.0 - cos(_pitch)), 0.9 * minf(1.0, _pitch / LIFT) - _sunk, 0.0)
 	_arm.rotation = Vector3(0.0, 0.0, _pitch)
 
 
@@ -190,6 +204,7 @@ static func _quad(out: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d
 static func _mesh_of(faces: PackedVector3Array) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
 	for p in faces:
 		st.set_uv(Vector2(p.x, p.z) * 0.25)
 		st.add_vertex(p)

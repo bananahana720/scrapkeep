@@ -7,8 +7,10 @@ const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
-const HANG_UP := 7.5
+const HANG_UP := 5.6
 const RADIUS := 2.0
+# A hook thrown near it takes it.
+const HOOK_R := 3.4
 const CHAIN := 26.0
 const PULL_SECONDS := 0.45
 const SAG := 1.6
@@ -36,11 +38,11 @@ func _init() -> void:
 	collision_layer = Augments.STAKE_MASK
 	var shape := CollisionShape3D.new()
 	var ball := SphereShape3D.new()
-	ball.radius = RADIUS
+	ball.radius = HOOK_R
 	shape.shape = ball
 	add_child(shape)
-	var iron := PropMeshes.weathered_material(Palette.CHARCOAL, 0.6, 0.5)
-	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.7)
+	var iron := PropMeshes.weathered_material(Palette.CHARCOAL, 0.6, 0.5).duplicate() as StandardMaterial3D
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.7).duplicate() as StandardMaterial3D
 	_lamp = Palette.solid(Palette.ANCIENT, 1.6, false)
 	_view(PropMeshes.cached_mesh("mind_weight_body", func() -> ArrayMesh:
 		var st := SurfaceTool.new()
@@ -72,9 +74,10 @@ func _init() -> void:
 		return st.commit()), iron)
 
 
-func _view(mesh: Mesh, material: Material) -> void:
+func _view(mesh: Mesh, material: BaseMaterial3D) -> void:
 	var view := MeshInstance3D.new()
 	view.mesh = mesh
+	Palette.fade_scenery(material)
 	view.material_override = material
 	add_child(view)
 

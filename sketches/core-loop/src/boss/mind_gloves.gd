@@ -19,6 +19,9 @@ const AWAY_R := 7.0
 const SPIN := 0.5
 const SETTLE := 6.0
 const GLOW_SECONDS := 0.35
+const SIGN_R := 1.3
+const SIGN_UP := 1.7
+const SIGN_THICK := 0.12
 const ARROW_R := 7.0
 const ARROW_BOB := 0.7
 
@@ -31,11 +34,16 @@ var _from_sides: Node3D
 var _clock := 0.0
 var _glow := 0.0
 var _plate: StandardMaterial3D
+var _bar: StandardMaterial3D
 
 
 func _init() -> void:
 	name = "MindGloves"
 	_plate = Palette.solid(Palette.HAZARD, 0.5, false)
+	_plate.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_bar = Palette.solid(Palette.LEDGER_CREAM, 0.4, false)
+	Palette.fade_scenery(_plate)
+	Palette.fade_scenery(_bar)
 	for k in MindGuard.GLOVES:
 		var hand := _glove()
 		hand.position = Vector3.UP * AWAY_UP
@@ -82,21 +90,46 @@ func _glove() -> Node3D:
 		loaded.name = "GloveModel"
 		loaded.scale = Vector3.ONE * SCALE
 		root.add_child(loaded)
+		BossModel.thin_near_camera(loaded)
 		var player := BossModel.player_of(loaded)
 		if player != null and player.has_animation("brace"):
 			BossModel.own_clips(player)
 			BossModel.play(player, "brace")
-	var palm := MeshInstance3D.new()
-	palm.name = "Palm"
-	palm.mesh = PropMeshes.cached_mesh("mind_glove_palm", func() -> ArrayMesh:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		PropMeshes.bevel_box(st, Vector3(0.0, 1.7, -0.95), Vector3(2.1, 2.3, 0.3), 0.12)
-		st.generate_normals()
-		return st.commit())
-	palm.material_override = _plate
-	root.add_child(palm)
+	root.add_child(_sign_part("mind_glove_stop", _stop_plate, _plate))
+	root.add_child(_sign_part("mind_glove_bar", _stop_bar, _bar))
 	return root
+
+
+# Each glove holds up a stop sign: eight sides and a bar across, read by its shape before its colour.
+func _sign_part(key: String, build: Callable, material: Material) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	view.name = key
+	view.mesh = PropMeshes.cached_mesh(key, build)
+	view.material_override = material
+	view.position = Vector3(0.0, SIGN_UP, -0.95)
+	return view
+
+
+static func _stop_plate() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for k in 8:
+		var a := Vector3.UP.rotated(Vector3.BACK, TAU * (k + 0.5) / 8.0) * SIGN_R
+		var b := Vector3.UP.rotated(Vector3.BACK, TAU * (k + 1.5) / 8.0) * SIGN_R
+		var front := Vector3.FORWARD * SIGN_THICK
+		for p in [front, a + front, b + front, -front, b - front, a - front, a + front, a - front, b - front, a + front, b - front, b + front]:
+			st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+static func _stop_bar() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	PropMeshes.bevel_box(st, Vector3.FORWARD * SIGN_THICK, Vector3(SIGN_R * 1.35, SIGN_R * 0.42, 0.12), 0.03)
+	st.generate_normals()
+	return st.commit()
 
 
 # While the guard is `open`, an arrow shows the way in. `cover` names the way they block, `left` how many are left, `lone` the last glove that turns to face the ball.

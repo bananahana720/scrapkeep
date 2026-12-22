@@ -1196,6 +1196,8 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false
 		result["full"] = true
+	if _machine_runs() and mount_driver.has_method("machine_judge"):
+		return mount_driver.machine_judge(result, hit_kind)
 	return result
 
 

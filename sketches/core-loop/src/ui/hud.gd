@@ -142,7 +142,7 @@ const ROW_COLOR := {"find_warden": "warden_engaged", "break_guard": "warden_enga
 	"break_yard_crew": "pack_arrived", "break_clamp_crews": "pack_arrived",
 	"ride_sheet": "warden_engaged", "line_fight": "warden_engaged",
 	"mind_dodge": "warden_engaged", "mind_strike": "boss_arena_entered", "mind_over": "boss_arena_entered", "mind_side": "boss_arena_entered",
-	"mind_weight": "warden_engaged", "mind_behind": "warden_engaged",
+	"mind_weight": "boss_arena_entered", "mind_behind": "boss_arena_entered",
 	"shoot_magnets": "boss_arena_entered", "slam_caps": "boss_arena_entered", "bait_charge": "boss_arena_entered",
 	"ram_scooter": "boss_arena_entered"}
 const RING_ROWS := ["find_warden", "break_guard", "smash_core", "grow_return", "break_warden", "charge_beacon",
@@ -616,7 +616,8 @@ func setup(game_ref) -> void:
 	game.opening.turned.connect(_on_turned)
 	_connect_toasts(game.events)
 	game.events.boss_phase_changed.connect(func(_phase: int, phase_name: String):
-		toast_kind("boss_phase_changed", {"name": phase_name.capitalize()}))
+		if phase_name != "":
+			toast_kind("boss_phase_changed", {"name": phase_name.capitalize()}))
 	game.events.event_ended.connect(_on_event_ended)
 	game.events.event_started.connect(_end_event_line)
 	game.events.event_announced.connect(_on_event_announced)

@@ -191,7 +191,10 @@ static func _kit_part(key: String) -> Mesh:
 	if mesh == null or not cosmetic:
 		return null
 	if key == "Rim":
-		return _rim_skirt(mesh)
+		var skirt := _rim_skirt(mesh)
+		for surface in skirt.get_surface_count():
+			Palette.fade_scenery(skirt.surface_get_material(surface) as BaseMaterial3D)
+		return skirt
 	if key == "Mesa":
 		var aerial := Finishes.aerial_mesh(mesh)
 		return _terraced_spire(aerial) if aerial != null else null
