@@ -206,7 +206,17 @@ func _last_piece() -> void:
 	await physics_frame
 	_t.eq("the last piece wants two blows and starts empty", _plate.guard_fields(), {"of": 2, "done": 0})
 	_t.eq("so its bar has two fields", _plate.ticks(), [0.5])
+	_sign_clears()
 	await _faces()
+
+
+# The camera follows the ball, so a sign between the two would hide it. One beyond the ball is whole.
+func _sign_clears() -> void:
+	var look: BaseMaterial3D = _mod.gloves.find_child("mind_glove_stop", true, false).material_override
+	var out: float = _game.camera.cam.global_position.distance_to(_game.player.ball_position())
+	var shown := func(at: float) -> float: return clampf(inverse_lerp(look.distance_fade_min_distance, look.distance_fade_max_distance, at), 0.0, 1.0)
+	_t.check("a stop sign in front of the ball is gone, and one behind it is whole", shown.call(out - 1.7) == 0.0 and shown.call(out + 0.3) == 1.0,
+		"ball %.1f m from the camera, fades %.1f to %.1f m" % [out, look.distance_fade_min_distance, look.distance_fade_max_distance])
 
 
 # In the last phase the way in is behind the glove. A blow it turns away has to meet the glove: it stands in the ball's line.

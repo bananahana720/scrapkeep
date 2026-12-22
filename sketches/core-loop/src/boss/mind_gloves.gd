@@ -26,6 +26,8 @@ const GLOW_SECONDS := 0.35
 const SIGN_R := 1.3
 const SIGN_UP := 1.7
 const SIGN_THICK := 0.12
+# A stop sign nearer to the camera than the ball thins out over this many metres, so it never hides the ball.
+const SIGN_THINS := 1.5
 const ARROW_R := 7.0
 const ARROW_BOB := 0.7
 const OFFER_UP := 2.2
@@ -119,6 +121,14 @@ func _process(_delta: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye != null:
 		BossModel.clear_around(_near, eye.global_position)
+
+
+func clear_sight(eye: Vector3, ball: Vector3) -> void:
+	var out := eye.distance_to(ball)
+	for look in [_plate, _bar]:
+		Palette.fade_scenery(look)
+		look.distance_fade_max_distance = maxf(look.distance_fade_max_distance, out)
+		look.distance_fade_min_distance = maxf(look.distance_fade_min_distance, out - SIGN_THINS)
 
 
 # A flat arrow that points along +x: the way in the gloves leave clear.

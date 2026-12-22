@@ -3898,7 +3898,8 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 		return
 	match state:
 		"locked":
-			if not _gate("lock_tick", LOCK_TICK_GAP):
+			var flow = ctx.get("flow") if ctx != null else null
+			if flow != null and flow.has_method("plays_out") and flow.plays_out() or not _gate("lock_tick", LOCK_TICK_GAP):
 				return
 		"dry_fire":
 			if not _gate("dry_tick", DRY_TICK_GAP):

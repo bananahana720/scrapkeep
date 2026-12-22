@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 
 # The Mind is heard only while it is there. It books its sounds ahead, and the sound system plays on while the game is
 # paused: nothing booked is heard over a pause, in the fight or while the gloves come down, and the rest goes on
-# afterwards. In the silence the ball's own rolling is all there is, as loud as it is fast. A player who dies to it hears no more of it on the summary. The wind of its end leaves with its room.
+# afterwards. In the silence the ball's own rolling is all there is, no chime and no tick of the hook, as loud as it is fast. A player who dies to it hears no more of it on the summary. The wind of its end leaves with its room.
 #
 # Evidence limit: starts of booked sounds in the music engine, without a sound device.
 
@@ -121,6 +121,9 @@ func _wins() -> void:
 	_t.eq("in the silence the ball is heard rolling", game.audio().weather_bed(), Mind.ROLL)
 	var chimes: int = game.audio().cue_log.filter(func(cue): return cue[0] == "carved").size()
 	game.events.carved.emit(game.player.ball_position(), 1.0, 16.0)
+	var ticks: int = game.audio().cue_log.filter(func(cue): return cue[1] == "lock_tick").size()
+	game.events.line_state_changed.emit("locked", null, game.player.ball_position(), "")
+	_t.eq("the hook finding something has no tick there", game.audio().cue_log.filter(func(cue): return cue[1] == "lock_tick").size(), ticks)
 	_t.eq("a finished curve has no chime there", game.audio().cue_log.filter(func(cue): return cue[0] == "carved").size(), chimes)
 	_t.check("and no card comes up", not game.ctx.screen_busy.settled(0.0))
 	_t.check("very quietly", loudest > -36.0 and loudest < -28.0, "%.1f dB" % loudest)
