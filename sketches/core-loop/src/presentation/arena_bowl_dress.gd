@@ -412,6 +412,176 @@ func _bowl_material(label: String, mode: int, ah: TextureLayered, nr: TextureLay
 	return mat
 
 
+func _calm_steel(color: Color, roughness := 0.50, metallic := 0.68) -> StandardMaterial3D:
+	# Calm painted structural steel without Palette.surface_grain's crumpled 0.5 m bump map.
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "foundry_calm_steel"
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.metallic = metallic
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
+func _vent_water_shader() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+uniform float calm = 0.0;
+varying vec3 v_local;
+varying vec3 v_cam_local;
+void vertex() {
+	v_local = VERTEX;
+	v_cam_local = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
+}
+void fragment() {
+	// Parallax-depth shaft looking 0.40 m down past dark wet walls onto dark rippling water lit by a turquoise lamp underneath.
+	vec3 dir = normalize(v_local - v_cam_local);
+	float depth = 0.40;
+	float t_water = (dir.y < -0.02) ? (-depth / dir.y) : 12.0;
+	vec2 p_w = v_local.xz + dir.xz * t_water;
+	float r_w = length(p_w);
+	float R = 2.08;
+	if (r_w < R) {
+		float tm = TIME * mix(1.0, 0.18, calm);
+		float rip1 = sin(p_w.x * 4.8 + tm * 1.45) * cos(p_w.y * 4.1 - tm * 1.15);
+		float rip2 = sin((p_w.x * 3.1 - p_w.y * 5.2) + tm * 1.9);
+		float rip3 = cos((p_w.x * 7.2 + p_w.y * 6.4) - tm * 2.3);
+		float wave = rip1 * 0.45 + rip2 * 0.35 + rip3 * 0.20;
+		// Dark cool water surface with a turquoise underwater lamp glowing from beneath the centre.
+		float lamp = exp(-r_w * r_w * 0.55) * (0.85 + 0.15 * wave);
+		float caustic = smoothstep(0.32, 0.92, wave) * exp(-r_w * r_w * 0.35);
+		vec3 water_dark = vec3(0.015, 0.042, 0.052);
+		vec3 turq = vec3(0.05, 0.72, 0.78);
+		ALBEDO = mix(water_dark, vec3(0.028, 0.12, 0.14), lamp);
+		EMISSION = turq * (lamp * 0.92 + caustic * 0.52) * mix(1.0, 0.5, calm);
+		ROUGHNESS = mix(0.14, 0.05, smoothstep(-0.3, 0.6, wave));
+		METALLIC = 0.08;
+		vec3 wn = normalize(vec3((cos(p_w.x * 4.8 + tm * 1.45) * 0.08 + cos((p_w.x * 3.1 - p_w.y * 5.2) + tm * 1.9) * 0.05),
+				1.0, (-sin(p_w.y * 4.1 - tm * 1.15) * 0.08 - cos((p_w.x * 3.1 - p_w.y * 5.2) + tm * 1.9) * 0.06)));
+		NORMAL = normalize(mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * wn);
+	} else {
+		// Inside dark wet cast-iron shaft wall going down 0.40 m to the water.
+		float t_a = dot(v_local.xz, dir.xz);
+		float a = max(dot(dir.xz, dir.xz), 0.0001);
+		float c = dot(v_local.xz, v_local.xz) - R * R;
+		float disc = max(t_a * t_a - a * c, 0.0);
+		float t_hit = (-t_a + sqrt(disc)) / a;
+		float y_hit = clamp(-dir.y * t_hit, 0.0, depth);
+		float wet_band = smoothstep(0.0, depth, y_hit);
+		vec3 wall_col = vec3(0.026, 0.032, 0.036) * mix(1.0, 0.62, wet_band);
+		float under_glow = exp(-(depth - y_hit) * 5.5) * 0.45;
+		ALBEDO = wall_col;
+		EMISSION = vec3(0.04, 0.55, 0.60) * under_glow * mix(1.0, 0.5, calm);
+		ROUGHNESS = mix(0.55, 0.18, wet_band);
+		METALLIC = 0.42;
+	}
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.resource_name = "quench_vent_water_shaft"
+	mat.set_shader_parameter("calm", 1.0 if FlashGuard.on else 0.0)
+	return mat
+
+
+func _slag_tongues(arena: Node3D, bank: MeshInstance3D, rules: GDScript) -> void:
+	# Two real 3D solidified slag tongues (3-6 cm thick) seated proud below pour spouts at 15 and 165 deg.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var floor_r := float(rules.FLOOR_R)
+	var bank_r := float(rules.BANK_R)
+	var bank_h := float(rules.BANK_H)
+	var segs_v := 20
+	var segs_u := 8
+	for spout_idx in 2:
+		var base_deg: float = [15.0, 165.0][spout_idx]
+		var a_center := deg_to_rad(base_deg)
+		var rng_s := float(spout_idx) * 3.7 + 1.1
+		var rows: Array = []
+		for iv in segs_v + 1:
+			var t := float(iv) / float(segs_v) # 0 = foot, 1 = rim under spout
+			var r := lerpf(floor_r + 0.15, bank_r - 0.1, t)
+			var y := bank_h * pow((r - floor_r) / (bank_r - floor_r), 2.0)
+			var n_bank := Vector3(-cos(a_center) * 1.25 * t, 1.0, -sin(a_center) * 1.25 * t).normalized()
+			var half_w := lerpf(1.45, 0.48, t) * (0.86 + 0.24 * sin(t * 9.0 + rng_s))
+			var drift := sin(t * 6.5 + rng_s * 1.7) * 0.28 * (1.0 - t)
+			var row: Array[Vector3] = []
+			for iu in segs_u + 1:
+				var u := float(iu) / float(segs_u) * 2.0 - 1.0
+				var edge_fade := sqrt(maxf(0.0, 1.0 - u * u))
+				var thick := (0.032 + 0.028 * (0.5 + 0.5 * sin(t * 15.0 + u * 4.0 + rng_s))) * edge_fade
+				var ang := a_center + (drift + u * half_w) / r
+				var p := Vector3(cos(ang) * r, y, sin(ang) * r) + n_bank * (0.012 + thick)
+				row.append(p)
+			rows.append(row)
+		for iv in segs_v:
+			for iu in segs_u:
+				var p00: Vector3 = rows[iv][iu]
+				var p10: Vector3 = rows[iv][iu + 1]
+				var p01: Vector3 = rows[iv + 1][iu]
+				var p11: Vector3 = rows[iv + 1][iu + 1]
+				for v in [p00, p01, p11, p00, p11, p10]:
+					st.set_uv(Vector2(v.x, v.z) * 0.4)
+					st.add_vertex(v)
+	st.generate_normals()
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+uniform sampler2DArray foundry_ah : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray foundry_nr : filter_linear_mipmap_anisotropic, repeat_enable;
+void fragment() {
+	vec4 ah = texture(foundry_ah, vec3(UV, 10.0));
+	vec4 nr = texture(foundry_nr, vec3(UV, 10.0));
+	ALBEDO = ah.rgb * vec3(0.24, 0.22, 0.24);
+	ROUGHNESS = clamp(nr.a * 0.42, 0.18, 0.46);
+	METALLIC = 0.20;
+	NORMAL_MAP = nr.rgb;
+	NORMAL_MAP_DEPTH = 0.85;
+}
+"""
+	mat.shader = sh
+	mat.set_shader_parameter("foundry_ah", load(FOUNDRY_AH) as TextureLayered)
+	mat.set_shader_parameter("foundry_nr", load(FOUNDRY_NR) as TextureLayered)
+	mat.resource_name = "frozen_slag_tongues"
+	st.generate_tangents()
+	st.set_material(mat)
+	var holder := MeshInstance3D.new()
+	holder.name = "FrozenSlagTongues"
+	holder.mesh = st.commit()
+	holder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	bank.add_child(holder)
+
+
+func _ledger_supports(wall: MeshInstance3D) -> void:
+	# Bold riveted steel masts & rim-coping brackets so the Ledger Board never looks airborne from inside the bowl (B2_02).
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := deg_to_rad(LEDGER_ANGLE)
+	var radial := Vector3(cos(a), 0.0, sin(a))
+	var tang := Vector3(-sin(a), 0.0, cos(a))
+	var board_y := DECK_Y + 10.0
+	for sgn: float in [-1.0, 1.0]:
+		var off: Vector3 = tang * (sgn * 5.6)
+		var foot: Vector3 = radial * (LEDGER_R - 0.1) + off + Vector3.UP * (DECK_Y - 0.5)
+		var top: Vector3 = radial * (LEDGER_R - 0.1) + off + Vector3.UP * (board_y + 4.35)
+		var cope: Vector3 = radial * 61.6 + off + Vector3.UP * (DECK_Y + 0.6)
+		IndustrialKit.beam(st, foot, top, 0.68)
+		IndustrialKit.beam(st, cope, radial * (LEDGER_R - 0.2) + off + Vector3.UP * (board_y - 3.6), 0.42)
+		IndustrialKit.beam(st, cope, radial * (LEDGER_R - 0.2) + off + Vector3.UP * (board_y + 0.4), 0.28)
+	# Cross-tie truss bar between the two support masts just above the rim line.
+	IndustrialKit.beam(st, radial * (LEDGER_R - 0.2) - tang * 5.6 + Vector3.UP * (DECK_Y + 2.8),
+			radial * (LEDGER_R - 0.2) + tang * 5.6 + Vector3.UP * (DECK_Y + 2.8), 0.36)
+	var mat := ClearViewProps.material(_calm_steel(Color("26282b"), 0.52, 0.68))
+	st.set_material(mat)
+	var holder := MeshInstance3D.new()
+	holder.name = "LedgerSupports"
+	holder.mesh = st.commit()
+	holder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	wall.add_child(holder)
+
+
 func _surfaces(arena: Node3D) -> void:
 	var ah := load(FOUNDRY_AH) as TextureLayered
 	var nr := load(FOUNDRY_NR) as TextureLayered
@@ -419,42 +589,33 @@ func _surfaces(arena: Node3D) -> void:
 	var bank_mat := _bowl_material("bowl_sandstone_bank", 0, ah, nr)
 	var wall_mat := _bowl_material("bowl_rusted_rim", 2, ah, nr)
 	var ramp_mat := _bowl_material("bowl_cast_ramps", 3, ah, nr)
-	var mast_mat := _slot_material("foundry_steel")
+	var mast_mat := _calm_steel(Palette.MAST_STEEL, 0.48, 0.72)
 	mast_mat.resource_name = "bowl_crane_masts"
-	mast_mat.albedo_color = Palette.MAST_STEEL
-	# Darken the flat copper bank bands, pale rim repair ribs, and crane rail columns to soot-iron structural steel.
+	mast_mat.vertex_color_use_as_albedo = true
+	# Darken the flat copper bank bands, pale rim repair ribs, and crane rail columns to calm painted soot-iron steel.
 	var dress := arena.get_node_or_null("ArenaBowlDress")
 	if dress != null:
 		for dark_name in ["BankCopperCourses", "RimRepairs", "CraneRails"]:
 			var part := dress.get_node_or_null(dark_name) as MeshInstance3D
 			if part != null:
-				var band_mat := _slot_material("foundry_steel")
+				var band_mat := _calm_steel(Color("34363a"), 0.52, 0.66)
 				band_mat.resource_name = "foundry_steel"
-				band_mat.albedo_texture = null
-				band_mat.albedo_color = Color("3a3c40")
-				band_mat.roughness = 0.58
-				band_mat.metallic = 0.62
 				part.material_override = band_mat
-	# Frame each quench grate with a crisp light-grey rim + turquoise-teal water inside (turquoise is for water alone!).
+	# Crisp 64-segment round rim + parallax 0.4 m deep rippling water shaft lit by a turquoise lamp underneath.
+	var water_mat := _vent_water_shader()
+	var rim_mat := _calm_steel(Color("b8bec2"), 0.44, 0.56)
 	for vent: MeshInstance3D in arena.find_children("WaterVent*", "MeshInstance3D", false, false):
 		if vent.get_node_or_null("DarkWaterPool") == null:
 			var pool := MeshInstance3D.new()
 			pool.name = "DarkWaterPool"
 			var disc := CylinderMesh.new()
-			disc.top_radius = 2.08
-			disc.bottom_radius = 2.08
-			disc.height = 0.04
-			disc.radial_segments = 24
+			disc.top_radius = 2.09
+			disc.bottom_radius = 2.09
+			disc.height = 0.02
+			disc.radial_segments = 64
 			pool.mesh = disc
-			var wmat := StandardMaterial3D.new()
-			wmat.albedo_color = Color("168c94")
-			wmat.emission_enabled = true
-			wmat.emission = Color("24c8cc")
-			wmat.emission_energy_multiplier = FlashGuard.emit(0.45)
-			wmat.roughness = 0.12
-			wmat.metallic = 0.14
-			pool.material_override = wmat
-			pool.position = Vector3.UP * 0.009
+			pool.material_override = water_mat
+			pool.position = Vector3.UP * 0.011
 			pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			vent.add_child(pool)
 			var rim := MeshInstance3D.new()
@@ -462,14 +623,10 @@ func _surfaces(arena: Node3D) -> void:
 			var torus := TorusMesh.new()
 			torus.inner_radius = 2.66
 			torus.outer_radius = 2.94
-			torus.rings = 24
-			torus.ring_segments = 8
+			torus.rings = 64
+			torus.ring_segments = 16
 			rim.mesh = torus
-			var rmat := StandardMaterial3D.new()
-			rmat.albedo_color = Color("bcc2c6")
-			rmat.roughness = 0.42
-			rmat.metallic = 0.58
-			rim.material_override = rmat
+			rim.material_override = rim_mat
 			rim.position = Vector3.UP * 0.045
 			rim.scale.y = 0.55
 			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -485,9 +642,11 @@ func _surfaces(arena: Node3D) -> void:
 			"Bank":
 				view.material_override = bank_mat
 				River.line_bank(view)
+				_slag_tongues(arena, view, rules)
 			"RimWall":
 				view.material_override = wall_mat
 				_rim_structure(view, float(rules.BANK_R), float(rules.BANK_H))
+				_ledger_supports(view)
 			"Ramp":
 				view.material_override = ramp_mat
 				ramps.append(view.transform * (view.get_meta(rules.WEDGE_FRAME) as Transform3D))
@@ -518,7 +677,7 @@ func _surfaces(arena: Node3D) -> void:
 					crane.begin(Mesh.PRIMITIVE_TRIANGLES)
 					for side: float in [-1, 1]:
 						IndustrialKit.beam(crane, Vector3.DOWN * 3.2, Vector3.RIGHT * side * 3.0, 0.22)
-					crane.set_material(ClearViewProps.material(Props.weathered_material(Color("282a2c"), 0.56, 0.64)))
+					crane.set_material(ClearViewProps.material(_calm_steel(Color("282a2c"), 0.50, 0.68)))
 					var brace := MeshInstance3D.new()
 					brace.name = "BoomBraces"
 					brace.mesh = crane.commit()
@@ -565,7 +724,7 @@ func _rim_structure(wall: MeshInstance3D, radius: float, base_y: float) -> void:
 		if i % 3 == 1:
 			var lp := dir * (r_in - 0.45) + Vector3.UP * (base_y + 5.2)
 			Props.bevel_box(lamp, lp, Vector3(0.28, 0.42, 0.28))
-	var iron_mat := Props.weathered_material(Color("282625"), 0.54, 0.62)
+	var iron_mat := _calm_steel(Color("2a2928"), 0.50, 0.66)
 	iron.set_material(ClearViewProps.material(iron_mat))
 	var mesh := iron.commit()
 	var lamp_mat := StandardMaterial3D.new()
@@ -602,8 +761,8 @@ func _ramp_cheeks(arena: Node3D, ramps: Array[Transform3D], rules: GDScript) -> 
 			var tip := Vector3(0, rise, run) * step + Vector3.UP * 0.04
 			var tail := tip + Vector3(side * 2.35, -rise * 0.1, -run * 0.1)
 			IndustrialKit.beam(kit.paint, tail, tip, 0.26)
-	kit.steel.set_material(Props.weathered_material(Color("26292d"), 0.50, 0.74))
-	kit.paint.set_material(Props.weathered_material(Color("a4acb0"), 0.52, 0.35))
+	kit.steel.set_material(_calm_steel(Color("282b2f"), 0.48, 0.72))
+	kit.paint.set_material(_calm_steel(Color("a4acb0"), 0.46, 0.34))
 	var mesh := kit.steel.commit()
 	kit.paint.commit(mesh)
 	for i in mesh.get_surface_count():
