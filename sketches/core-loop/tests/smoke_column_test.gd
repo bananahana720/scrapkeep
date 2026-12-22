@@ -6,9 +6,9 @@ extends SceneTree
 #   (a) it stands at the park file's approach.smoke, its foot on the ground nearest it, and the flume's exit gate
 #       faces it (within AIM_DEG);
 #   (b) it is one code-built surface (no primitive mesh, prim_census), casts no shadow, and is drawn about the eye
-#       inside the chase camera's far plane: from the drop-in and from the bend overlook its farthest point lands
+#       inside the chase camera's far plane: from the drop-in and from the starting deck its farthest point lands
 #       inside the far plane, on the same ray from the eye as the real column;
-#   (c) seen from the bend overlook: on a GRID_M grid over the bend_overlook row, an eye EYE_M above the ground sees
+#   (c) seen from the starting deck: on a GRID_M grid over the weir_deck row, an eye EYE_M above the ground sees
 #       the column when it is drawn and a ray from the eye to the column's middle (sight_point) clears the ground,
 #       sampled every SAMPLE_M; the share of eyes that see it is at least SIGHT_SHARE.
 # Planted: the column hidden, the same measure falls under SIGHT_SHARE, so the measure can fail.
@@ -29,9 +29,9 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 
 const PARK := "res://src/world/park/park_flume.json"
-const OVERLOOK := "bend_overlook"
+const OVERLOOK := "weir_deck"
 const SIGHT_SHARE := 0.85
-const GRID_M := 10.0
+const GRID_M := 2.5
 const EYE_M := 2.0
 const SAMPLE_M := 2.0
 const AIM_DEG := 5.0
@@ -89,6 +89,10 @@ func _run() -> void:
 	t.check("it casts no shadow", view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var drop_in := Vector3(map.spawn.x, height.call(map.spawn.x, map.spawn.y) + EYE_M, map.spawn.y)
 	var row := _row(park, OVERLOOK)
+	if row.is_empty():
+		t.check("the Flume has a starting deck", false, OVERLOOK)
+		quit(t.verdict())
+		return
 	var lookout := Vector3(float(row["at"][0]), 0.0, float(row["at"][1]))
 	lookout.y = height.call(lookout.x, lookout.z) + EYE_M
 	for eye: Vector3 in [drop_in, lookout]:
