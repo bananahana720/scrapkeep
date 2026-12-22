@@ -12,6 +12,7 @@ func _initialize() -> void:
 		for speed in [14.0, 20.0, 27.0]:
 			_lift(hz, speed)
 		_release(hz)
+		_entrance(hz)
 		_pressure(hz)
 		_help(hz)
 	_tracks()
@@ -92,6 +93,31 @@ func _tracks() -> void:
 			s.step(0.1, Vector2.RIGHT.rotated(0.1) * 10, Vector2.DOWN * 14, true, 0, false)
 			t.eq("lost lane cannot pull", s.lift, 0.0)
 			s.step(0.1, Vector2.RIGHT, Vector2.ZERO, false, 0, true)
+
+
+func _entrance(hz: int) -> void:
+	var dt := 1.0 / hz
+	t.check("warned corners inside ten metres", Vector2(Pressure.LENGTH, Pressure.WIDTH).length() <= 20.0)
+	for speed in [25.0, 30.0, 35.0]:
+		for track in [-12.0, 0.0, 12.0]:
+			var p := Pressure.new()
+			p.origin = Vector3(230, -14, 470)
+			var forward := Vector3(26, 0, 22).normalized()
+			var side := forward.cross(Vector3.UP)
+			var start := p.origin - forward * 35.0 + side * track + Vector3.UP
+			var v: Vector3 = forward * speed
+			p.approach(start, v)
+			var elapsed := 0.0
+			for i in 3 * hz:
+				if i == hz and track > 0.0:
+					p.change(null)
+				elapsed += dt
+				p.step_jet(dt, 2 if track > 0.0 else 1, start + v * elapsed, v, false)
+				if p.warning > 0.0:
+					break
+			t.check("wait two seconds before the first mark", elapsed >= 2.0 - 0.00001 and elapsed <= 2.0 + dt + 0.00001)
+			t.check("whole first mark clear of the entry", absf((p.jet - start).dot(side)) >= 23.99)
+			t.near("mark runs across the entry direction", p.heading.dot(forward), 0.0, 0.001)
 
 
 func _pressure(hz: int) -> void:

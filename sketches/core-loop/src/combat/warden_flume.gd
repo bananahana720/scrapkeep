@@ -89,6 +89,7 @@ func step(w, dt: float) -> void:
 	if not ctx.flow.engaged() or w.hp <= 0.0:
 		return
 	if clock == 0.0:
+		pressure.approach(ctx.player.shown_position(), ctx.player.planar_velocity())
 		ctx.events.line_state_changed.connect(_line_state.bind(w))
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))

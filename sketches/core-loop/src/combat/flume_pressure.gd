@@ -1,7 +1,7 @@
 extends RefCounted
 
 const WARN := 1.05
-const LENGTH := 18.0
+const LENGTH := 16.0
 const WIDTH := 12.0
 const WALL := 30.0
 
@@ -16,12 +16,28 @@ var surge
 var _cool := 0.40
 var _count := 0
 var _met := false
+var _opening := Vector3.ZERO
+
+
+# Vent to the far side of the incoming line. A rider can keep rolling
+# straight through the eye, even if the first pass already broke the lid.
+func approach(ball: Vector3, motion: Vector3) -> void:
+	var side := motion.cross(Vector3.UP)
+	if side.is_zero_approx():
+		side = (origin - ball).cross(Vector3.UP)
+	if side.is_zero_approx():
+		side = Vector3.RIGHT
+	if side.dot(ball - origin) > 0.0:
+		side = -side
+	_opening = side.normalized() * 24.0
+	_cool = 2.0
 
 
 func change(next_surge) -> void:
 	warning = 0.0
 	spray = 0.0
-	_cool = 0.40
+	if _opening.is_zero_approx():
+		_cool = 0.40
 	surge = next_surge
 
 
@@ -39,7 +55,10 @@ func step_jet(dt: float, phase: int, ball: Vector3, v: Vector3, swinging: bool) 
 	if _cool <= 0.0:
 		_count += 1
 		var aim := ball - origin
-		if phase >= 2 and _count % 3 != 0:
+		if not _opening.is_zero_approx():
+			aim = _opening
+			_opening = Vector3.ZERO
+		elif phase >= 2 and _count % 3 != 0:
 			if swinging:
 				var radius := maxf(aim.length(), 6.0)
 				var spin := aim.cross(v).y / (radius * radius)
