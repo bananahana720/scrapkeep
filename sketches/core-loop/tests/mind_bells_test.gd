@@ -24,7 +24,7 @@ class Ear:
 	var heard: Array = []
 	var now := 0.0
 
-	func play_at(_kind: String, at: Vector3, _db: float, pitch: float, _bus: String, sound: String) -> bool:
+	func play_at(_kind: String, at: Vector3, _db: float, pitch: float, _bus: String, sound: String, _priority: int) -> bool:
 		heard.append({"sound": sound, "at": at, "pitch": pitch, "now": now})
 		return true
 
@@ -112,8 +112,8 @@ func _counts(hz: float) -> void:
 		for count in beat.step(1.0 / hz):
 			due[count] = ear.now
 			if count == Mind.MARK:
-				bells.mark(way, Mind.MARK, Mind.BANG)
-		bells.step(beat.position, beat.seconds)
+				bells.mark(way, Mind.MARK, Mind.BANG, HUB)
+		bells.step(beat.position, beat.seconds, HUB)
 	var label := "%d Hz: " % int(hz)
 	_t.eq(label + "two touches and the blow", ear.heard.map(func(h): return h["sound"]), [MindBells.TAP, MindBells.TAP, MindBells.RING])
 	var counts := [Mind.MARK, Mind.MARK + 1, Mind.BANG]
@@ -123,7 +123,8 @@ func _counts(hz: float) -> void:
 		var ahead: float = float(due[counts[k]]) - float(ear.heard[k]["now"])
 		off = maxf(off, absf(ahead) if k == 0 else maxf(-ahead, ahead - lead))
 	_t.check(label + "each on its count", off <= 1.0 / hz + 0.0001, "%.4f s off" % off)
-	_t.check(label + "from the bell over IX", ear.heard.all(func(h): return h["at"].is_equal_approx(bells.place(9))), str(ear.heard))
+	_t.check(label + "from the side of the bell over IX", ear.heard.all(func(h):
+		return HUB.direction_to(h["at"]).is_equal_approx(HUB.direction_to(bells.place(9))) and HUB.distance_to(h["at"]) <= MindBells.HEARD_OUT + 0.01), str(ear.heard))
 	dress.free()
 
 
@@ -133,19 +134,19 @@ func _let_go() -> void:
 	var dress := _dress()
 	bells.hang(HUB, dress, ear)
 	var hammer: Node3D = dress.get_node("Bells/Bell_12/Hammer")
-	bells.mark(Vector3.BACK, 2, 4)
-	bells.step(2.9, COUNT_S)
+	bells.mark(Vector3.BACK, 2, 4, HUB)
+	bells.step(2.9, COUNT_S, HUB)
 	_t.check("the hammer lifts while the lane is marked", hammer.rotation.x > deg_to_rad(20.0), str(hammer.rotation))
 	bells.quiet()
 	_t.check("a mark that is let go drops its hammer", is_zero_approx(hammer.rotation.x), str(hammer.rotation))
-	bells.step(4.0, COUNT_S)
+	bells.step(4.0, COUNT_S, HUB)
 	_t.eq("and rings no more", ear.heard.size(), 1)
-	bells.mark(Vector3.BACK, 2, 4)
-	bells.step(4.0 - (MindBells.TOUCH + 0.02) / COUNT_S, COUNT_S)
+	bells.mark(Vector3.BACK, 2, 4, HUB)
+	bells.step(4.0 - (MindBells.TOUCH + 0.02) / COUNT_S, COUNT_S, HUB)
 	_t.check("just before the blow the hammer is all the way up", absf(hammer.rotation.x - deg_to_rad(50.0)) < 0.01, str(hammer.rotation))
 	var player: AnimationPlayer = dress.get_node("Bells/Bell_12").find_children("*", "AnimationPlayer", true, false)[0]
 	_t.check("the clip has not begun", not player.is_playing(), "")
-	bells.step(4.0 - MindBells.TOUCH / COUNT_S + 0.001, COUNT_S)
+	bells.step(4.0 - MindBells.TOUCH / COUNT_S + 0.001, COUNT_S, HUB)
 	_t.check("the clip begins as long before the blow as the hammer falls", player.is_playing(), "")
 	dress.free()
 
@@ -157,7 +158,7 @@ func _lost() -> void:
 	bells.lose_time(7.0)
 	for tick in 90 * 60:
 		ear.now += 1.0 / 90.0
-		bells.step_lost(1.0 / 90.0, false)
+		bells.step_lost(1.0 / 90.0, false, HUB)
 	var gaps := []
 	for k in range(1, ear.heard.size()):
 		gaps.append(ear.heard[k]["now"] - ear.heard[k - 1]["now"])
@@ -174,12 +175,12 @@ func _lost() -> void:
 	_t.check("from all round the hall", places.size() >= 8, "%d places" % places.size())
 	var before := ear.heard.size()
 	for tick in 90 * 10:
-		bells.step_lost(1.0 / 90.0, true)
+		bells.step_lost(1.0 / 90.0, true, HUB)
 	_t.check("none starts while a red mark is shown", ear.heard.size() <= before + 1, "%d" % (ear.heard.size() - before))
 	bells.quiet()
 	before = ear.heard.size()
 	for tick in 90 * 10:
-		bells.step_lost(1.0 / 90.0, false)
+		bells.step_lost(1.0 / 90.0, false, HUB)
 	_t.eq("and none after the fight", ear.heard.size(), before)
 
 

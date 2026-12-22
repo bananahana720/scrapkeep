@@ -14,10 +14,13 @@ const TAP := "hour_bell_tap"
 const RING := "hour_bell"
 const CRACKED := "hour_bell_cracked"
 # Half steps from the recording, XII first: the five notes that sit over every chord of the machine's music.
-const NOTES := [-12, -9, -7, -5, -2, 0, 3, 5, 7, 10, 12, 15]
+const NOTES := [-14, -12, -9, -7, -5, -2, 0, 3, 5, 7, 10, 12]
 const LOST_GAP := Vector2(1.3, 3.2)
 const LOST_SOUR := Vector2(0.35, 0.8)
 const LIFT_SHARE := 0.3
+# The hall is wide and the music loud, so a bell is heard from this far off, on the line from the ball to its place.
+const HEARD_OUT := 24.0
+const PRIORITY := 2
 
 var _sound
 var _hub := Vector3.ZERO
@@ -79,18 +82,18 @@ func place(hour: int) -> Vector3:
 
 
 # The hand has chosen its lane on count `from` and strikes on count `blow`.
-func mark(way: Vector3, from: int, blow: int) -> void:
+func mark(way: Vector3, from: int, blow: int, ball: Vector3) -> void:
 	quiet()
 	_lead = AudioServer.get_output_latency()
 	_hour = hour_of(way)
 	_from = from
 	_blow = blow
 	_next = from + 1
-	_say(TAP, _hour)
+	_say(TAP, _hour, ball)
 
 
 # `position` is the clock's own count, so a sound is heard on the beat however long a tick or a count is.
-func step(position: float, seconds: float) -> void:
+func step(position: float, seconds: float, ball: Vector3) -> void:
 	if _next == 0:
 		return
 	var left := (_blow - position) * seconds
@@ -99,7 +102,7 @@ func step(position: float, seconds: float) -> void:
 	else:
 		_lift((position - _from) / float(_blow - _from))
 	while _next > 0 and (_next - position) * seconds <= _lead:
-		_say(RING if _next == _blow else TAP, _hour)
+		_say(RING if _next == _blow else TAP, _hour, ball)
 		_next = _next + 1 if _next < _blow else 0
 
 
@@ -122,7 +125,7 @@ func lose_time(after: float) -> void:
 
 
 # A red mark on the floor is worth more than a lost bell, so none starts while one is shown.
-func step_lost(delta: float, marked: bool) -> void:
+func step_lost(delta: float, marked: bool, ball: Vector3) -> void:
 	if not _lost or (marked and not _falling):
 		return
 	_wait -= delta
@@ -131,15 +134,16 @@ func step_lost(delta: float, marked: bool) -> void:
 	if _wait > _lead:
 		return
 	var sour := _rng.randf_range(LOST_SOUR.x, LOST_SOUR.y) * (1.0 if _rng.randf() < 0.5 else -1.0)
-	_say(CRACKED, _hour, sour)
+	_say(CRACKED, _hour, ball, sour)
 	_falling = false
 	_wait = _rng.randf_range(LOST_GAP.x, LOST_GAP.y)
 	_hour = 1 + posmod(_hour - 1 + _rng.randi_range(2, HOURS - 2), HOURS)
 
 
-func _say(sound: String, hour: int, sour := 0.0) -> void:
+func _say(sound: String, hour: int, ball: Vector3, sour := 0.0) -> void:
 	if _sound != null:
-		_sound.play_at(sound, place(hour), 0.0, pitch_of(hour) * pow(2.0, sour / 12.0), "SFX", sound)
+		var at := ball + (place(hour) - ball).limit_length(HEARD_OUT)
+		_sound.play_at(sound, at, 0.0, pitch_of(hour) * pow(2.0, sour / 12.0), "SFX", sound, PRIORITY)
 
 
 # One pull to a count, each quick and then still.

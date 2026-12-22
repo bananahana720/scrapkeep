@@ -479,7 +479,7 @@ func _step_clock(delta: float) -> void:
 		beat.arm()
 	for count in beat.step(delta):
 		_on_count(count)
-	bells.step(beat.position, beat.seconds)
+	bells.step(beat.position, beat.seconds, ctx.player.ball_position())
 	if beat.running and beat.count() < MARK:
 		hand.track(ctx.player.ball_position(), delta)
 	elif beat.running and beat.count() < BANG:
@@ -570,7 +570,7 @@ func _commit_hand() -> void:
 	var warn := (BANG - MARK) * beat.seconds
 	var out := _way_ahead(center, warn) if phase >= 2 else way_ahead(center, ball, ball)
 	_aim = out if out != Vector3.ZERO else hand.heading
-	bells.mark(_aim, MARK, BANG)
+	bells.mark(_aim, MARK, BANG, ball)
 	_lay(MindAttacks.hand_lane(center, _aim, MindRoom.rim_r(), warn), ball, MARK, BANG)
 
 
@@ -688,7 +688,7 @@ func _step_loose(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var to := Vector3(ball.x - warden.global_position.x, 0.0, ball.z - warden.global_position.z)
 	_loose_since += delta
-	bells.step_lost(delta, not attacks.is_empty())
+	bells.step_lost(delta, not attacks.is_empty(), ball)
 	_slap_rest = maxf(0.0, _slap_rest - delta)
 	if to.length() < 0.5:
 		return

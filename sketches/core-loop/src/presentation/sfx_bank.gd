@@ -159,7 +159,7 @@ const TRIM_DB := {
 	"sluice_siren_two_tone": -6.0, "ride_rolling_metal": -9.0, "ride_bowl_carve": -9.0, "ride_drop_swoop": -8.0,
 	"ride_ledge_scuff": -10.0, "ride_hop_lift": -10.0, "ride_cable_clink": -9.0, "ride_sheet_swell": -9.0,
 	"steam_whistle_rise": -8.0, "reactor_vent_sine_plume": -7.0, "cannon_bang_rail_whoosh": -3.0, "sluice_gush_roar": -5.0,
-	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": -4.0, "hour_bell_tap": -11.0, "hour_bell_cracked": -10.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
+	"lounge_flip": -7.0, "bay_bell_ring": -6.0, "hour_bell": 5.0, "hour_bell_tap": -1.0, "hour_bell_cracked": -6.0, "marble_tick_ladder": -10.0, "lap_start_tick": -8.0, "lap_done_beeps": -8.0, "pins_crash": -5.0,
 	"menu_move": -13.0, "menu_confirm": -10.0, "menu_back": -10.0, "ultimate_ready": -5.0,
 	"found_twinkle": -8.0, "verb_fail": -9.0, "gauge_dry_click": -10.0,
 	"drop_thud": -7.0, "drop_whiff": -11.0, "guard_creak": -6.0, "beacon_open_chime": -9.0, "callout_warden_chime": -8.0,
@@ -3105,15 +3105,16 @@ static func _bay_bell_ring() -> PackedFloat32Array:
 		[_noise(0.01, 3000.0, 3000.0, 200.0, 0.001), 0, 0.3]])
 
 
-# A cast bell of a tower clock on the note D4: a hum an octave down, the note, its octave, and high iron that dies first.
+# A cast bell of a tower clock on the note D4. The music is dense up to 1 kHz, so the bell is carried by its overtones:
+# octaves and a fifth above the note, with the hum and the note itself soft under them.
 static func _hour_bell() -> PackedFloat32Array:
-	return _mix(_bell_parts(2.6, [[0.5, 0.45, 1.3], [1.0, 0.8, 1.9], [1.5, 0.16, 3.4], [2.0, 0.7, 2.7], [2.76, 0.14, 7.0], [3.0, 0.3, 5.0], [4.0, 0.22, 8.0], [5.4, 0.16, 14.0]])
-		+ [[_noise(0.03, 2600.0, 900.0, 90.0), 0, 0.5]])
+	return _mix(_bell_parts(2.6, [[0.5, 0.1, 1.3], [1.0, 0.18, 1.9], [2.0, 0.3, 2.4], [4.0, 1.0, 2.6], [6.0, 0.45, 4.0], [8.0, 0.25, 5.5]])
+		+ [[_noise(0.03, 4200.0, 2400.0, 90.0), 0, 0.25]])
 
 
 # The same bell with the hammer only resting against it.
 static func _hour_bell_tap() -> PackedFloat32Array:
-	return _mix(_bell_parts(0.9, [[1.0, 0.8, 5.0], [2.0, 0.6, 6.5], [3.0, 0.16, 12.0]]) + [[_noise(0.02, 1500.0, 700.0, 120.0), 0, 0.35]])
+	return _mix(_bell_parts(0.9, [[1.0, 0.2, 5.0], [2.0, 0.35, 5.0], [4.0, 0.8, 5.0], [6.0, 0.3, 8.0], [8.0, 0.2, 11.0]]) + [[_noise(0.02, 3600.0, 2000.0, 120.0), 0, 0.3]])
 
 
 # The same bell with a crack in it: every part of its note beats against another, and the split rattles.
