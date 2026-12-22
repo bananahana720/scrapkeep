@@ -361,10 +361,10 @@ def hanger_chain(b, z):
 
 def hanger_bodge(b, z):
     """A bent bar, a turnbuckle and a length of rope, none of them meant for this."""
-    ring = [V((SR + 0.2) * math.sin(TAU * j / 10), (SR + 0.2) * math.cos(TAU * j / 10), z + 0.1 * (j % 2))
+    ring = [V((SR + 0.06) * math.sin(TAU * j / 10), (SR + 0.06) * math.cos(TAU * j / 10), z + 0.1 * (j % 2))
             for j in range(11)]
     b.tube("flat_paint", ring, 0.07, 4, kit.ROPE, caps=False)
-    b.tube("flat_paint", [V(0.05, SR + 0.2, z), V(0.3, 2.4, z + 0.12), V(0.12, 3.1, z)], 0.075, 5, kit.ROPE)
+    b.tube("flat_paint", [V(0.05, SR + 0.06, z), V(0.3, 2.4, z + 0.12), V(0.12, 3.1, z)], 0.075, 5, kit.ROPE)
     b.box("hot_steel", (0.2, 0.55, 0.2), (0.12, 3.25, z), kit.STEEL_PALE)
     b.tube("hot_steel", [V(0.12, 3.4, z), V(-0.35, 4.1, z - 0.1), V(-0.3, HANG, z - 0.1)], 0.07, 5, "6a4a38")
     b.beam("hot_steel", (-1.0, HANG - 0.1, z - 0.35), (0.45, HANG - 0.06, z + 0.1), 0.2, color=kit.WOOD_DARK)
