@@ -1452,7 +1452,7 @@ func _escape_act() -> void:
 	if not last_player_hit.is_empty() and int(last_player_hit.get("frame", -1)) == Engine.get_physics_frames():
 		away = ball - Vector3(last_player_hit["from"])
 		away.y = 0.0
-	if away.length_squared() < 0.0001:
+	if speed >= DamageRule.KEEP_SPEED or away.length_squared() < 0.0001:
 		away = v
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector3.FORWARD
 	if style == "shove":
