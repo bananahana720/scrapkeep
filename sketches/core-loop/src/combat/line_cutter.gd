@@ -213,6 +213,10 @@ func _use_boomerang() -> bool:
 	return throws > boomerangs and not RosterHighdraft.grown(self)
 
 
+func attack_lead(_to_ball: Vector3) -> float:
+	return BOOMERANG_WARN if _use_boomerang() else PRIMARY_WARN + FLIGHT
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	var is_boom := _use_boomerang()
 	_boomerang = is_boom

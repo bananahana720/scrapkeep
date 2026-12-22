@@ -205,6 +205,8 @@ func _weak_judge(result: Dictionary, part := "", kind := "") -> Dictionary:
 	if float(answer["damage"]) > 0.0 or bool(answer["broke"]):
 		ctx.events.boss_weak_point_hit.emit(id)
 		_sync_part(id)
+	if bool(answer["broke"]):
+		ctx.run.mend_piece()
 	out["gain"] = float(result.get("gain", 0.0)) * scale
 	return out
 

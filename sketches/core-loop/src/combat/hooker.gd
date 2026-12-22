@@ -294,7 +294,7 @@ func _live(delta: float) -> bool:
 			_release("expired")
 			_strike_whip(_whip_tele)
 			return false
-	elif _tether_held >= WHIP_TETHER_S and AttackBudget.gap_open_for(self):
+	elif _tether_held >= WHIP_TETHER_S and AttackBudget.ask_follow_up(self, WHIP_WARN):
 		_arm_tether_whip()
 	rope = maxf(MIN_ROPE, rope - REEL * delta)
 	var out := _flat(_real_ball() - anchor())
@@ -323,7 +323,6 @@ func _arm_tether_whip() -> void:
 		_whip_dir, whip_radius, WHIP_HALF_DEG, WHIP_WARN, WHIP_REACH)
 	_whip_tele.owner_voice = "clank"
 	_whip_tele.mechanic_tag = "scrap_rip"
-	AttackBudget.mark_warn(self)
 	live_seconds = maxf(live_seconds, _t + WHIP_WARN + 0.15)
 	if world_root != null and is_inside_tree():
 		FxLibrary.burst(world_root, "steam_puff", anchor(), 6)

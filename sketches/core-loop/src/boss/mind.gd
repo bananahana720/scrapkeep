@@ -13,7 +13,6 @@ const AllyHusk := preload("res://src/combat/ally_husk.gd")
 
 const BOSS_ID := "mind"
 const ATTACK_PERIOD := 3.5
-const ATTACK_DAMAGE := 10.0
 const ISLAND_RADIUS := 4.0
 const ISLAND_HEIGHT := 6.0
 const DRAFT_RADIUS := 3.5
@@ -564,6 +563,7 @@ func _hand_struck(hand: Node3D, kind: String, force: float) -> void:
 	if float(answer["damage"]) > 0.0 or bool(answer["broke"]):
 		ctx.events.boss_weak_point_hit.emit(id)
 	if bool(answer["broke"]):
+		ctx.run.mend_piece()
 		hands.erase(hand)
 		hand.button_bound = false
 		hand.take_damage(hand.hp + 1.0)
@@ -627,7 +627,7 @@ func _step_attacks(delta: float) -> void:
 			if h.is_live() and not attack["landed"] and h.contains(ball):
 				attack["landed"] = true
 				landings.append({"id": h.attack_id, "frame": Engine.get_physics_frames()})
-				ctx.run.damage(ChallengeDials.damage("mind", ATTACK_DAMAGE, phase), "mind_%s" % attack["family"])
+				ctx.run.big_hit("mind_%s" % attack["family"], ChallengeDials.damage("mind", 1.0, phase))
 			if not (h.is_done() and h.age >= h.warn_seconds + h.live_seconds + 0.5):
 				done = false
 		if done:
