@@ -499,7 +499,7 @@ func _park_give_up(state: Dictionary, facts: Array) -> void:
 	_call_off(state, facts)
 	state.phase = WAITING
 	state.ready_s = stage_time + PARK_RETRY_S
-	if not state.weather and (state.row.trigger.on != "clock_tier" or _park_off(state)):
+	if state.row.trigger.on in ["warden_phase", "activity"] or _park_off(state):
 		state.pending = maxi(1, int(state.pending))
 
 
