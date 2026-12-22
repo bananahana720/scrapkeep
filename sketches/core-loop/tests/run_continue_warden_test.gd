@@ -38,17 +38,32 @@ func _run() -> void:
 	await _c.ticks(200)
 	_t.check("nothing wakes a Warden again", game.flow.state_name() == "gates" and not is_instance_valid(game.flow.warden))
 
+	# The relic ring beside the cards sells its one relic.
+	_t.eq("a relic ring stands by the way out", _c.rings("dear").size(), 1)
+	game.run.add_cogs(5000)
+	await _c.through(_c.rings("dear")[0])
+	_t.check("the relic is bought", _c.rings("dear")[0].closed and _c.rings("dear")[0].part_id in game.run.parts)
+	var relic: String = _c.rings("dear")[0].part_id
+	game.flow.keep_now()
+	before = _c.held()
+	_t.check("Continue with the relic", await _c.again_at_once())
+	game = _c.game
+	_t.eq("the relic ring is found again", _c.rings("dear").size(), 1)
+	await _c.through(_c.rings("dear")[0])
+	_t.check("it stays sold", _c.rings("dear")[0].closed and _c.rings("dear")[0].part_id == relic)
+	_t.eq("no second relic", _c.difference(before, _c.held()), "")
+
 	# One card is taken; a second visit offers none.
 	game.build.gates.chosen.emit(cards[0])
 	game.build.gates.close()
 	_t.eq("a card opens the launch", game.flow.state_name(), "launch")
-	if not game.run.cleared:
-		game.flow.keep_now()
-		before = _c.held()
-		_t.check("Continue with the card taken", await _c.again())
-		game = _c.game
-		_t.eq("the run with its card is as it was", _c.difference(before, _c.held()), "")
-		_t.check("no second card", _cards(game).is_empty() and game.flow.state_name() == "launch", "%s %s" % [_cards(game), game.flow.state_name()])
+	_t.check("the park goes on until the ball flies out", not game.run.cleared)
+	game.flow.keep_now()
+	before = _c.held()
+	_t.check("Continue with the card taken", await _c.again())
+	game = _c.game
+	_t.eq("the run with its card is as it was", _c.difference(before, _c.held()), "")
+	_t.check("no second card", _cards(game).is_empty() and game.flow.state_name() == "launch", "%s %s" % [_cards(game), game.flow.state_name()])
 	await _over_the_launch()
 	_c.close()
 	quit(_t.verdict())

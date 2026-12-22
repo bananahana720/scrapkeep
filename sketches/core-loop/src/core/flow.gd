@@ -30,6 +30,7 @@ enum { TITLE, CLASS_SELECT, STAGE, BEACON, GATES, LAUNCH, SUMMARY, DEAD, BOSS, V
 const NAMES := ["title", "class_select", "stage", "beacon", "gates", "launch", "summary", "dead", "boss", "victory", "lap"]
 const VICTORY_SECONDS := 2.5
 const HELD_TOOL := "active"
+const FORGE_SOLD := "forge_sold"
 const BOSS_WON_KEY := "boss_won"
 const LAUNCH_FLIGHT := 0.6
 const ENTRY_LIFT := 14.0
@@ -995,10 +996,10 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	_open_beaten()
 
 
-# Continue starts at the last forge that was used.
+# Continue starts at the last forge that sold something.
 func _mark_start(kind: String, _at: Vector3) -> void:
-	if kind == "fabricator_used" and _park_open():
-		ctx.given.take(START_AT, {"at": ParkGiven.spot(ctx.player.ball_position()), "facing": ParkGiven.spot(ctx.heading())})
+	if kind == FORGE_SOLD and _park_open():
+		ctx.given.take(START_AT, {"at": ParkGiven.spot(ctx.player.shown_position()), "facing": ParkGiven.spot(ctx.heading())})
 
 
 # The Warden of this park was beaten before the run was closed: the way out is open.

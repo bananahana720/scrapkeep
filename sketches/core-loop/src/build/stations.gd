@@ -381,4 +381,5 @@ func take(choice: String) -> bool:
 				_recast = true
 		_:
 			return false
+	game.events.world_fact.emit("forge_sold", game.player.shown_position())
 	return true

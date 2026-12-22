@@ -18,6 +18,11 @@ func _wall(s) -> bool:
 	return s.wall != null
 
 
+func _roll(way: Array) -> void:
+	for at in way:
+		await _c.roll_to(at + Vector3.UP * 0.3)
+
+
 func _run() -> void:
 	await _c.start(1)
 	var game = _c.game
@@ -38,12 +43,10 @@ func _run() -> void:
 	await _c.roll_to(taken.pickup.global_position)
 	_t.check("its part was picked up", taken.pickup_taken, str(run.parts))
 	var waiting = _c.site("cracked_cache", _wall)
-	var waiting_id := ""
-	var lies := Vector3.INF
-	if waiting != null:
-		waiting_id = waiting.given_id
-		game.world.activities.carve_near(waiting.global_position, 0.5)
-		lies = waiting.pickup.global_position
+	_t.check("the Dam has a second walled cache", waiting != null)
+	var waiting_id: String = waiting.given_id
+	game.world.activities.carve_near(waiting.global_position, 0.5)
+	var lies: Vector3 = waiting.pickup.global_position
 	var taken_id: String = taken.given_id
 
 	var cages: Array = game.world.rescue.waiting()
@@ -56,21 +59,39 @@ func _run() -> void:
 		if device.get("offers") is Array and not device.spent and not device.spec.has("risk"):
 			chest = device
 			break
-	var chest_id := ""
-	if chest != null:
-		chest_id = chest.id
-		chest.fire()
-		chest.take(0)
+	_t.check("the Dam has a chest with cards", chest != null)
+	var chest_id: String = chest.id
+	chest.fire()
+	chest.take(0)
+
+	# Loose scrap, twice over the same way, and one purchase at each kind of ring.
+	var way: Array = game.build.scrap.resting_places().slice(0, 20)
+	var scrap: int = run.scrap
+	await _roll(way)
+	await _roll(way)
+	_t.check("loose scrap was picked up", run.scrap > scrap, "%d, was %d" % [run.scrap, scrap])
+	run.add_cogs(5000)
+	for kind in ["line", "repair"]:
+		var rings: Array = _c.rings(kind)
+		_t.check("the Dam has a %s ring" % kind, not rings.is_empty())
+		await _c.through(rings[0])
+		_t.eq("the %s ring sold once" % kind, _c.rings(kind)[0].purchases, 1)
 
 	# The last write is at most two seconds old. Nothing says goodbye to the game.
-	await _c.ticks(200)
-	_t.check("writing costs under a millisecond", game.flow.last_keep_usec < 1000, "%d us" % game.flow.last_keep_usec)
+	var costs := []
+	for i in 7:
+		await _c.ticks(200)
+		costs.append(game.flow.last_keep_usec)
+	costs.sort()
+	_t.check("writing costs under a millisecond", costs[0] > 0 and costs[3] < 1000, "median of %s us" % [costs])
 	var before: Dictionary = _c.held()
 	var hp: float = run.hp
 	var ids: Array = game.ctx.given.ids()
+	var shelves: Dictionary = _c.shelves()
+	var laid: int = game.build.scrap.resting_places().size()
 	await _c.ticks(200)
 	_t.eq("standing still changed nothing", _c.difference(before, _c.held()), "")
-	_t.check("Continue goes on", await _c.again())
+	_t.check("Continue goes on", await _c.again_at_once())
 	game = _c.game
 	run = game.run
 	_t.eq("the run is as it was", _c.difference(before, _c.held()), "")
@@ -78,12 +99,18 @@ func _run() -> void:
 	_t.check("the park remembers", ids.all(func(id): return game.ctx.given.taken(id)), str(ids))
 	await _c.built()
 	before = _c.held()
+	_t.eq("as much loose scrap lies there", game.build.scrap.resting_places().size(), laid)
+	_t.eq("the rings ask and show what they did", _c.shelves(), shelves)
 
+	var found := 0
 	for s in game.world.activities.sites:
 		if s.given_id == taken_id:
+			found += 1
 			_t.check("the emptied cache is open and empty", s.done and s.pickup == null and not s.wall.visible)
 		if s.given_id == waiting_id:
+			found += 1
 			_t.check("the part still lies there", s.done and s.pickup != null and s.pickup.global_position.distance_to(lies) < 0.1)
+	_t.eq("both caches are found again", found, 2)
 	_t.check("the cage is open", game.world.rescue.is_done(quest) and game.world.rescue.cage(quest).spent)
 	for s in game.world.activities.sites.duplicate():
 		if s.given_id == taken_id:
@@ -92,17 +119,27 @@ func _run() -> void:
 			await _c.roll_to(s.pedestal)
 	game.world.rescue.complete(quest)
 	game.world.rescue.cage(quest).fire()
+	var chests := 0
 	for device in game.world.interact.devices:
-		if device.id == chest_id and chest_id != "":
+		if device.id == chest_id:
+			chests += 1
 			_t.check("the chest is empty", device.spent and not device.ready_now())
 			device.fire()
 			device.take(0)
+	_t.eq("the chest is found again", chests, 1)
+	await _roll(way)
+	var bought := {}
+	for ring in _c.rings("repair"):
+		if ring.purchases > 0:
+			run.hp = run.max_hp * 0.5
+			await _c.through(ring)
+			bought[ring.kind] = ring.purchases
+	_t.eq("the closed forge sells nothing more", bought, {"repair": 1})
 	await _c.ticks(30)
 	_t.eq("nothing pays twice", _c.difference(before, _c.held()), "")
-	if waiting_id != "":
-		var parts: int = run.parts.size()
-		await _c.roll_to(lies + Vector3(40, 10, 0))
-		await _c.roll_to(lies)
-		_t.eq("the part that was left pays once", run.parts.size(), parts + 1)
+	var parts: int = run.parts.size()
+	await _c.roll_to(lies + Vector3(40, 10, 0))
+	await _c.roll_to(lies)
+	_t.eq("the part that was left pays once", run.parts.size(), parts + 1)
 	_c.close()
 	quit(_t.verdict())

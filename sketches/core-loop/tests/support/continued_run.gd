@@ -93,6 +93,14 @@ func put_file(at: String, bytes: PackedByteArray) -> void:
 	file.close()
 
 
+# Continues, writes again before the park stands, and continues once more: nothing may get lost in between.
+func again_at_once() -> bool:
+	if not await again():
+		return false
+	game.flow.keep_now()
+	return await again()
+
+
 func close() -> void:
 	game.free()
 	game = null
@@ -127,6 +135,24 @@ static func difference(before: Dictionary, after: Dictionary) -> String:
 func roll_to(at: Vector3, for_ticks := 4) -> void:
 	game.player.reset_to(at)
 	await ticks(for_ticks)
+
+
+# Rolls the ball through a ring, as a player buys.
+func through(fab: Dictionary) -> void:
+	await roll_to(fab.at - fab.facing * 2.0 + Vector3.UP, 2)
+	await roll_to(fab.at + fab.facing * 2.0 + Vector3.UP, 2)
+
+
+func rings(kind: String) -> Array:
+	return game.build.fabricators.records().filter(func(fab): return fab.kind == kind)
+
+
+# What every ring asks and shows, by its place.
+func shelves() -> Dictionary:
+	var out := {}
+	for fab in game.build.fabricators.records():
+		out[str(fab.at.round())] = [fab.kind, fab.purchases, fab.closed, fab.part_id, game.build.fabricators.price_of(fab)]
+	return out
 
 
 func site(id: String, with := Callable()):

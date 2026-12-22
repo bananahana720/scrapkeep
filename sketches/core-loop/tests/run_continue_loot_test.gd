@@ -68,7 +68,7 @@ func _run() -> void:
 	game.flow.keep_now()
 	var streams := _streams(game.build)
 	var before: Dictionary = _c.held()
-	_t.check("Continue goes on", await _c.again())
+	_t.check("Continue goes on", await _c.again_at_once())
 	game = _c.game
 	_t.eq("the run is as it was", _c.difference(before, _c.held()), "")
 	_t.eq("the streams of luck go on", _streams(game.build), streams)

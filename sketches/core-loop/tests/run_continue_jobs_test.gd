@@ -56,7 +56,7 @@ func _park(stage: int) -> void:
 		if half.has(s.given_id):
 			half[s.given_id] = _state(s)
 	game.flow.keep_now()
-	_t.check("%d: Continue goes on" % stage, await _c.again())
+	_t.check("%d: Continue goes on" % stage, await _c.again_at_once())
 	game = _c.game
 	await _c.built()
 	_t.eq("%d: the yard asks for what was left" % stage, game.world.locks.job_remaining(), needs)

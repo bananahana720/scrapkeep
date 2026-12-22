@@ -57,12 +57,13 @@ func _run() -> void:
 	var forge := entrance + Vector3(0.0, 1.0, -25.0)
 	forge = game.ctx.terrain.drop_point(forge.x, forge.z, 1.0)
 	game.player.reset_to(forge)
-	game.events.world_fact.emit("fabricator_used", forge)
+	game.events.world_fact.emit("forge_sold", forge)
 
 	# In the middle of the Warden fight.
 	game.events.enemy_struck.emit(game.flow.warden, "ram", 10.0)
 	game.run.add_cogs(100)
-	_t.check("the Warden is awake", game.flow.engaged())
+	game.ctx.spawner.strike(game.flow.warden, "slam", 400.0)
+	_t.check("the Warden is awake and hurt", game.flow.engaged() and game.flow.warden_integrity() < 0.999, "%.3f" % game.flow.warden_integrity())
 	game.flow.keep_now()
 	before = _c.held()
 	_t.check("Continue from a Warden fight", await _c.again())

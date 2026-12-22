@@ -2070,16 +2070,19 @@ func _step_fabricators(ball: Vector3, delta: float) -> void:
 		if kind == Fabricators.KIND_REPAIR:
 			if ctx.run.hp < ctx.run.max_hp - 0.01 and ctx.run.spend_cogs(cost):
 				fabricators.sold(fab)
+				ctx.events.world_fact.emit("forge_sold", fab["at"])
 				ctx.run.heal(ctx.run.max_hp * RingRows.REPAIR_SHARE)
 		elif kind == Fabricators.KIND_DEAR:
 			var part_id := String(fab.get("part_id", ""))
 			if part_id != "" and ctx.run.spend_cogs(cost):
 				fabricators.sold(fab)
+				ctx.events.world_fact.emit("forge_sold", fab["at"])
 				ctx.run.add_part(part_id, "dear_ring")
 		else:
 			var part_id: String = fab["part_id"]
 			if ctx.run.spend_cogs(cost):
 				fabricators.sold(fab)
+				ctx.events.world_fact.emit("forge_sold", fab["at"])
 				ctx.run.add_part(part_id, "fabricator")
 
 
