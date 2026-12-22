@@ -16,6 +16,7 @@ const KINDS := ["flood_fill", "drain", "flash_flood"]
 const LEVEL_M := 0.3
 const STRIP_M := 4.0
 const PROBE_M := 3.0
+const EDGE_M := 0.1
 
 var t := T.new("flood_level_test")
 
@@ -112,7 +113,9 @@ func _flood(label: String, row: Dictionary, entry: Dictionary, ground: Ground) -
 	var apart := 0
 	for x in range(-int(half.x), int(half.x) + 1, int(PROBE_M)):
 		for z in range(-int(half.y), int(half.y) + 1, int(PROBE_M)):
-			var at := Vector2(x, z).rotated(-entry.geometry.yaw) + centre
+			# On the very edge of a turned basin the rounding of the turn decides which side a point is on.
+			var local := Vector2(x, z).clamp(Vector2.ONE * EDGE_M - half, half - Vector2.ONE * EDGE_M)
+			var at := local.rotated(-entry.geometry.yaw) + centre
 			var level: float = water.surface.height(at) + deep
 			var drawn := level > ground.height(at.x, at.y) + 0.01
 			var wet: bool = water.in_basin(Vector3(at.x, 0.0, at.y))

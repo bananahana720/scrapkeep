@@ -84,7 +84,6 @@ func _run() -> void:
 		return
 	terrain.finish_scatter(stage)
 	game.presentation.park_props.finish()
-	await _sites_stand()
 	game.ctx.calm = true
 	game.run.set_max_hp(999999.0)
 	game.player.source = Intent.Scripted.new()
@@ -198,7 +197,7 @@ func _serve(terrain) -> void:
 # flood <front> <ball> [up the wall] [turn] [spans]   a still of the Flume's flood: metres along the trough of its front and
 #                                 of the ball, degrees up the wall and to look aside, and how many spans are down already
 # ride <front> <ball> <mps> [shots] [ticks between]   the same flood, running, from a ball that rolls: rideNNa.jpg, b, c
-# stage <n>                       goes to another park and waits until it stands
+# stage <n> [sites]               goes to another park and waits until it stands; with its sites comes the trough, and the enemies
 # climb <x> <mps> <turn> <from s> <s between> <shots>   rides the river out of this park as a player does, the lens turned
 #                              this many degrees from the way ahead: climbNNa.jpg, b, c, with place and speed
 # dash <x> <z> <heading> <mps> [shots] [ticks between]  a ball that rolls over the ground from here: dashNNa.jpg, b, c
@@ -270,7 +269,7 @@ func _obey(order: PackedStringArray, terrain) -> String:
 		"dash":
 			return await _run_over(order.slice(1), terrain)
 		"stage":
-			return await _to_stage(order[1].to_int(), terrain)
+			return await _to_stage(order[1].to_int(), terrain, "sites" in order)
 		"climb":
 			return await _climb(order.slice(1), terrain)
 		"burst":
@@ -564,10 +563,9 @@ func _burst(at: Vector2, terrain) -> String:
 	return ", ".join(names)
 
 
-func _to_stage(number: int, terrain) -> String:
+func _to_stage(number: int, terrain, sites := false) -> String:
 	stage = number
-	# A calm stage leaves its sites out, and the trough with them.
-	game.ctx.calm = false
+	game.ctx.calm = not sites
 	game.flow.enter_stage(number, Vector3.ZERO, false)
 	for i in WAIT_TICKS:
 		if terrain.is_ready(stage) and terrain.rows_ready(stage):
