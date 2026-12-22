@@ -265,7 +265,7 @@ def eyeball(s):
 
 def ear(s):
     """Small, round and thick, with a white rim."""
-    base, tip = v3((0.158, -0.020, 1.440)), v3((0.212, -0.035, 1.535))
+    base, tip = v3((0.146, -0.020, 1.424)), v3((0.212, -0.035, 1.535))
     up = (tip - base) / np.linalg.norm(tip - base)
     look = v3((0.35, 0.92, 0.05))
     look = look - up * float(look @ up)
@@ -275,7 +275,7 @@ def ear(s):
     back, front = [], []
     for i in range(rows):
         v = i / (rows - 1)
-        half = 0.056 * math.sqrt(max(0.0, 1 - max(0.0, (v - 0.35) / 0.65) ** 2)) + 0.002
+        half = 0.056 * math.sqrt(max(0.0, 1 - max((v - 0.40) / 0.60, (0.40 - v) / 0.52) ** 2)) + 0.002
         for j in range(cols):
             u = j / (cols - 1) * 2 - 1
             a = u * math.radians(75)
@@ -463,10 +463,10 @@ for lay_ in (0, 1):
     for i in range(rows):
         v = i / (rows - 1)
         for j in range(cols):
-            a = math.radians(-148 + 296 * j / (cols - 1))
-            open_ = max(0.0, abs(a) - 1.9) / 0.7
-            r_ = 0.176 + 0.060 * v ** 1.4 + 0.030 * open_ * v - 0.010 * lay_
-            high = 0.150 * (1 - 0.28 * open_)
+            a = math.radians(-112 + 224 * j / (cols - 1))
+            open_ = max(0.0, abs(a) - 1.0) / 0.955
+            r_ = 0.176 + 0.060 * v ** 1.4 * (1 - 0.8 * open_) - 0.010 * lay_
+            high = 0.150 * (1 - 0.62 * open_ ** 1.5)
             sheet_.append((math.sin(a) * r_ * 1.06, -math.cos(a) * r_ + 0.012, 1.075 + high * v + (0.030 * v * math.cos(a) ** 2 if abs(a) < 1.57 else 0)))
 n = rows * cols
 f = body.net((rows, cols)) + [tuple(n + k for k in q[::-1]) for q in body.net((rows, cols))]
@@ -478,7 +478,7 @@ for s in (1, -1):
     panel("pocket", [(s * 0.100, 0.30, 0.700), (s * 0.225, 0.20, 0.690), (s * 0.228, 0.20, 0.640), (s * 0.102, 0.30, 0.650)], 4, 6, 0.007, WOOL)
     # shoulder boards with a worn fringe
     board = [(s * 0.140, 0.050, 1.17), (s * 0.140, -0.050, 1.17), (s * 0.350, -0.052, 1.06), (s * 0.350, 0.052, 1.06)]
-    panel("board", board, 7, 5, 0.013, BRAID, {SIDE("shoulder", s): 0.8, "chest": 0.2}, 0.002, 0.10)
+    panel("board", board, 13, 9, 0.013, BRAID, {SIDE("shoulder", s): 0.8, "chest": 0.2}, 0.002, 0.10)
     for i in range(13):
         a = math.pi * (i / 12)
         root, _n = on_coat((s * (0.352 + 0.020 * math.sin(a)), 0.056 * math.cos(a), 1.055), 0.012)
@@ -554,7 +554,11 @@ for s in (1, -1):
     ring = [c + m @ v3((0.0405 * math.cos(a), 0.0405 * math.sin(a), 0)) for a in [math.tau * k / 20 for k in range(21)]]
     keep(gear, body.tube("wire", ring, [0.0036] * 21, 6, cap=False), GL, BRASS, node=SPECS)
     keep(glass, body.lathe("lens", c, ax, [(0.040, 0.0), (0.028, 0.003), (0.012, 0.0045), (0.0005, 0.005)], 20), GL, node=SPECS)
-    keep(gear, body.tube("arm", [c + m @ v3((s * 0.040, 0, 0)), (s * 0.150, 0.235, 1.345), (s * 0.196, 0.08, 1.385)], [0.0030] * 3, 5), GL, BRASS, node=SPECS)
+    hinge, tail = c + m @ v3((s * 0.040, 0, 0)), v3((s * 0.176, 0.045, 1.405))
+    arm = [hinge + (tail - hinge) * t for t in np.linspace(0, 1, 9)]
+    q, n_ = on(HEAD, arm)
+    arm = [hinge] + [q[i] + n_[i] * max(0.012, 0.030 - 0.018 * i / 3) for i in range(1, 9)]
+    keep(gear, body.tube("arm", arm, [0.0030] * 9, 5), GL, BRASS, node=SPECS)
 keep(gear, body.tube("bridge", [(-0.027, 0.322, 1.322), (0, 0.334, 1.334), (0.027, 0.322, 1.322)], [0.0036] * 3, 6), GL, BRASS, node=SPECS)
 
 sling = [(0.150, 0.06, 1.150), (0.120, 0.20, 1.060), (0.0, 0.27, 0.920), (-0.160, 0.24, 0.740), (-0.290, 0.06, 0.640), (-0.20, -0.22, 0.720), (0.0, -0.24, 0.900), (0.120, -0.14, 1.080)]
@@ -645,7 +649,8 @@ def stripe(q_):
     a = np.degrees(np.arctan2(q_[:, 0], q_[:, 2] - axis))
     eye = math.degrees(math.atan2(EYE[0], EYE[2] - (1.330 - 0.200 * EYE[1])))
     t = ramp(q_[:, 1], EYE[1], 0.38)
-    lo, hi = eye - 30 + 8 * t, eye + 17 - 4 * t
+    point = ramp(q_[:, 1], 0.285, 0.392) ** 1.4
+    lo, hi = eye - 30 + 8 * t + 20 * point, eye + 17 - 4 * t - 15 * point
     soft = 3.5
     return ramp(a + rough_edge * 5, lo - soft, lo + soft) * ramp(a + rough_edge * 5, hi + soft, hi - soft) * ramp(q_[:, 1], 0.402, 0.375)
 
@@ -753,7 +758,7 @@ wool = lay(wool, srgb("6b5a45"), ramp(p[:, 2] + (grime - 0.5) * 0.12, 0.46, 0.30
 paint((WOOL,), wool, 0.92)
 paint((CAP,), flat("1f3d4e") * felt[:, None], 0.90)
 tarnish = ramp(grime, 0.42, 0.72)
-twist = 0.75 + 0.5 * (0.5 + 0.5 * np.sin((p[:, 0] + p[:, 1] + p[:, 2] * 1.7) * 900))
+twist = 0.75 + 0.5 * (0.5 + 0.5 * np.sin((p[:, 0] + p[:, 1] + p[:, 2] * 1.7) * 480))
 paint((BRAID,), lay(flat("b08a3e") * twist[:, None], srgb("4f4a30"), tarnish * 0.42 + ramp(ao, 0.7, 0.35) * 0.25), 0.52, 0.55)
 brass = lay(flat("a9803a") * (0.75 + 0.5 * grime)[:, None], srgb("e0bf78"), edge * 0.8)
 paint((BRASS,), lay(brass, srgb("474428"), ramp(ao, 0.75, 0.35) * 0.7 + tarnish * 0.45), np.clip(0.34 + 0.35 * tarnish - 0.12 * edge, 0.18, 1), 0.92)
@@ -809,7 +814,7 @@ def height(q_, m):
     k_ = np.isin(tag, (BRASS, HORN))
     h[k_] = noise(q_[k_], 0.010) * 0.0005
     k_ = tag == BRAID
-    h[k_] = np.sin((q_[k_, 0] + q_[k_, 1] + q_[k_, 2] * 1.7) * 900) * 0.0007
+    h[k_] = np.sin((q_[k_, 0] + q_[k_, 1] + q_[k_, 2] * 1.7) * 480) * 0.0010
     k_ = tag == NOSE
     h[k_] = noise(q_[k_], 0.004) * 0.0008
     # Knitting: ribs that run round the neck and the wrist, stitches across them.

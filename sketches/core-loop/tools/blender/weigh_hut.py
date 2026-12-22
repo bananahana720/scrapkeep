@@ -231,7 +231,7 @@ for sx in (1, -1):
         keep(body.tube("eye", ring, [0.009] * 15, 6, cap=False), IRON, PLATE)
 # The cover over the rod from the plate to the post, flush like the rest.
 a, b = v3((PX + 2.6, PY - PLATE_WIDE / 2, 0)), v3((PIVOT[0], PIVOT[1], 0))
-way = (b - a) / length(b - a)
+way = (b - a) / np.linalg.norm(b - a)
 turn = np.stack([way, np.cross(v3((0, 0, 1)), way), v3((0, 0, 1))], 1).astype(F)
 n_ = 5
 for i in range(n_):
@@ -332,6 +332,11 @@ for i, (at, r) in enumerate(stones):
 # ---------------------------------------------------------------- light and paint
 
 ALL = body.join(parts, "All")
+bm = bmesh.new()
+bm.from_mesh(ALL.data)
+bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])  # tangents exist only for triangles and quads
+bm.to_mesh(ALL.data)
+bm.free()
 body.smooth(ALL, 40)
 face = lambda name: (lambda a_: (ALL.data.attributes[name].data.foreach_get("value", a_), a_)[1])(np.empty(len(ALL.data.polygons), np.int32))
 part, node = face("part"), face("node")
