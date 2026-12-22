@@ -6,7 +6,16 @@ from tempfile import TemporaryDirectory
 
 import cv2 as cv
 import numpy as np
-from flicker import hotspots, measure, rms, spread, video, whole_pixel, worst
+from flicker import (
+    hotspots,
+    measure,
+    near_speed,
+    rms,
+    spread,
+    video,
+    whole_pixel,
+    worst,
+)
 
 
 class Stability(unittest.TestCase):
@@ -66,6 +75,21 @@ class Stability(unittest.TestCase):
         self.assertGreater(score, clean + 5)
         self.assertEqual(index, 3)
         self.located(error)
+
+    def test_speed_window_skips_holds(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "play.log"
+            path.write_text(
+                "".join(
+                    f"SCRAPKEEP_SPEED {i} {v}\n"
+                    for i, v in [(1, 30), (3, 30), (4, 41), (5, 29), (6, 31)]
+                )
+            )
+            speed = near_speed(path, 30, 2)
+            self.assertEqual(speed["start"], 5)
+            self.assertEqual(speed["mean"], 30)
+            with self.assertRaises(ValueError):
+                near_speed(path, 30, 5)
 
     def test_flash_in_moving_film(self):
         with TemporaryDirectory() as folder:

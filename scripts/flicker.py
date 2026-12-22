@@ -4,12 +4,16 @@
 node scripts/look-walk.mjs DIR --stage=1 --jitter=4 --travel=8 --stay=600
 python scripts/flicker.py DIR --names
 node scripts/look-walk.mjs DIR --do=quit
-python scripts/flicker.py DIR/film.ogv --start 120 --frames 60
+node scripts/live-film.mjs FILM 20 --smooth --film-speed
+python scripts/flicker.py FILM/play.ogv --near-speed 30 --frames 12
+python scripts/flicker.py FILM/play.ogv --start 120 --frames 60
 
 Scores are RMS of the largest unexplained 8-bit channel change per pixel.
 Compare like captures at the same resolution. Heat scales linearly up to 64
 levels. Rings mark separate hot patches, numbered in descending local RMS.
 Motion reports the worst adjacent pair, zero-based index of the later frame.
+--near-speed selects the contiguous play window closest to a planar speed
+in m/s by least squares. Check the reported range to judge the match.
 Optical flow cannot exclude every occlusion or intentional animation. Check
 the pictures. Ray hits are candidates (transparency, shader displacement and
 moving objects can disagree). Films have no scene or ray lookup.
@@ -83,10 +87,8 @@ def motion(previous, current):
     miss = back + cv.remap(forward, xy, None, cv.INTER_LINEAR)
     good = (np.sum(miss**2, axis=2) <= 4).astype(np.uint8)
     uncertain = cv.resize(good, (w, h), interpolation=cv.INTER_NEAREST) == 0
-    if good.any():
-        back[good == 0] = np.median(back[good != 0], axis=0)
-    else:
-        back.fill(0)
+    if uncertain.any():
+        back[good == 0] = np.median(back[good != 0], axis=0) if good.any() else 0
     src = cv.resize(back, (w, h)) * np.array([w / small, h / size[1]], np.float32)
     src[:, :, 0] += np.arange(w, dtype=np.float32)
     src[:, :, 1] += np.arange(h, dtype=np.float32)[:, None]
@@ -97,8 +99,9 @@ def motion(previous, current):
         *(cv.remap(edge, src, None, cv.INTER_NEAREST) for edge in bounds(previous)),
     )
     if uncertain.any():
-        wide = cv.erode(error, np.ones((5, 5), np.uint8))
-        error[uncertain] = wide[uncertain]
+        # Preserve broad arrivals even when the motion field loses the object.
+        interior = cv.erode(error, np.ones((5, 5), np.uint8))
+        error[uncertain] = interior[uncertain]
     error[~valid] = 0
     return error, valid
 
@@ -198,6 +201,36 @@ def measure(folder, out, stop, count):
         yield report(out, stop, "travel", frame, error, count, step, coverage)
 
 
+def near_speed(log, target, length):
+    speeds = {}
+    for line in log.read_text(errors="replace").splitlines():
+        if line.startswith("SCRAPKEEP_SPEED "):
+            _, index, value = line.split()
+            speeds[int(index)] = float(value)
+    best = None
+    for start in speeds:
+        if start + length - 1 not in speeds:
+            continue
+        values = [speeds.get(i) for i in range(start, start + length)]
+        if None in values:
+            continue
+        loss = sum((v - target) ** 2 for v in values)
+        if best is None or loss < best[0]:
+            best = loss, start, values
+    if best is None:
+        raise ValueError(
+            "No uninterrupted speed record this long. Use --smooth --film-speed."
+        )
+    _, start, values = best
+    return {
+        "start": start,
+        "frames": length,
+        "min": min(values),
+        "mean": round(sum(values) / length, 3),
+        "max": max(values),
+    }
+
+
 def video(path, start, length):
     film = cv.VideoCapture(str(path))
     try:
@@ -246,11 +279,15 @@ def main():
         "--names", action="store_true", help="query the same live --stay session"
     )
     parser.add_argument("--spots", type=int, default=3)
-    parser.add_argument("--start", type=int, default=0)
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--start", type=int, default=0)
+    selection.add_argument("--near-speed", type=float)
     parser.add_argument("--frames", type=int, default=60)
     args = parser.parse_args()
     source = args.source.resolve()
     film = source.is_file()
+    if args.near_speed is not None and not film:
+        parser.error("--near-speed requires a film")
     if film and (args.names or args.stop):
         parser.error("--names and --stop require a look-walk directory")
     if not source.exists() or args.spots < 1 or args.start < 0 or args.frames < 2:
@@ -259,12 +296,19 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     if film:
+        speed = None
+        if args.near_speed is not None:
+            speed = near_speed(source.parent / "play.log", args.near_speed, args.frames)
+            args.start = speed["start"]
+            print("Planar speed (m/s)", speed)
         _, frame, error, step, coverage = worst(
             video(source, args.start, args.frames), args.start
         )
         rows.append(
             report(out, source.stem, "motion", frame, error, args.spots, step, coverage)
         )
+        if speed:
+            rows[-1]["speed_mps"] = speed
     else:
         stops = args.stop or sorted(
             p.name.removesuffix("-shift0.png") for p in source.glob("*-shift0.png")
