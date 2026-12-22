@@ -1355,8 +1355,8 @@ class ImpactFrame:
 
 	const LINES := 56
 	const BAND := 0.2
-	const WEDGE_WIDTH_MIN := 5.0
-	const WEDGE_WIDTH_MAX := 16.0
+	const WEDGE_WIDTH_MIN := 3.0
+	const WEDGE_WIDTH_MAX := 8.0
 	const YIELD_MARGIN_PX := WEDGE_WIDTH_MAX
 	const MAX_RECTS := 64
 	# Godot FRAGCOORD varies with window origin/scale under canvas_items; varying VERTEX stays in Control px.
@@ -1515,7 +1515,7 @@ void fragment() {
 			draw_colored_polygon(tri, Color.TRANSPARENT)
 			draw_polygon(tri, PackedColorArray([Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT]))
 			return
-		for shape in _shapes(_drawn_size):
+		for shape in shapes(_drawn_size):
 			drawn += 1
 			if shape.has("colors"):
 				draw_polygon(shape["poly"], shape["colors"])
@@ -1532,21 +1532,9 @@ void fragment() {
 		var m := minf(rect.x, rect.y)
 		if m < 32.0:
 			return
-		var notch := m * 0.115
-		var ink := Color(INK.r, INK.g, INK.b, 0.90)
-		var corners := [
-			PackedVector2Array([Vector2.ZERO, Vector2(notch * 1.45, 0.0), Vector2(0.0, notch)]),
-			PackedVector2Array([Vector2(rect.x, 0.0), Vector2(rect.x - notch * 1.45, 0.0), Vector2(rect.x, notch)]),
-			PackedVector2Array([rect, Vector2(rect.x - notch * 1.45, rect.y), Vector2(rect.x, rect.y - notch)]),
-			PackedVector2Array([Vector2(0.0, rect.y), Vector2(notch * 1.45, rect.y), Vector2(0.0, rect.y - notch)]),
-		]
-		for poly in corners:
-			drawn += 1
-			draw_colored_polygon(poly, ink)
 		var focus := _focus.clamp(Vector2.ZERO, rect)
 		var cream := Color(Palette.LEDGER_CREAM.r, Palette.LEDGER_CREAM.g, Palette.LEDGER_CREAM.b, FlashGuard.alpha(0.90))
-		var cyan := Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, FlashGuard.alpha(0.84))
-		var deep_band := m * 0.255
+		var deep_band := m * BAND
 		var phase := float(_seed & 31) * 0.03
 		for k in 8:
 			var angle := phase + TAU * float(k) / 8.0 + 0.21
@@ -1563,21 +1551,19 @@ void fragment() {
 			if exit == INF or exit < 1.0:
 				continue
 			var inner := maxf(0.0, exit - deep_band * (0.92 if k % 2 == 0 else 0.78))
-			var half_w := (14.0 if k % 2 == 0 else 10.5) * clampf(_strength, 0.72, 1.15)
+			var half_w := (7.0 if k % 2 == 0 else 5.0) * clampf(_strength, 0.72, 1.15)
 			var side := Vector2(-dir.y, dir.x) * half_w
 			var tip := focus + dir * inner
 			var outer := focus + dir * (exit + half_w * 2.0)
 			drawn += 1
-			draw_colored_polygon(PackedVector2Array([tip, outer + side, outer - side]), cream if k % 2 == 0 else cyan)
+			draw_colored_polygon(PackedVector2Array([tip, outer + side, outer - side]), cream)
 
-	func _shapes(rect: Vector2) -> Array:
+	func shapes(rect: Vector2) -> Array:
 		var out := []
 		var band := minf(rect.x, rect.y) * BAND
 		var focus := _focus.clamp(Vector2.ZERO, rect)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = _seed
-		if _heat > 0.0:
-			_wash_shapes(out, rect, band)
 		for i in int(LINES * _strength):
 			var angle := TAU * (float(i) + rng.randf() * 0.8) / float(LINES * _strength)
 			var dir := Vector2(cos(angle), sin(angle))
@@ -1597,29 +1583,12 @@ void fragment() {
 			var side := Vector2(-dir.y, dir.x) * width
 			var tip := focus + dir * inner
 			var outer := focus + dir * (exit + width * 2.0)
-			var accent := i % (3 if _heat > 0.0 else 7) == 0
-			var ink := INK
-			ink.a = 0.75 + 0.2 * _heat
-			if accent:
-				ink = Color(1, 1, 1, 0.5).lerp(Color(HEAT_COLOR.r, HEAT_COLOR.g, HEAT_COLOR.b, 0.9), _heat)
-				ink.a = FlashGuard.alpha(ink.a)
-			out.append({"poly": PackedVector2Array([tip, outer + side, outer - side]), "color": ink})
+			var line := Palette.LEDGER_CREAM
+			line.a = 0.55 + 0.2 * _heat
+			if i % (3 if _heat > 0.0 else 7) == 0:
+				line = Color(1.0, 1.0, 1.0, FlashGuard.alpha(0.5 + 0.3 * _heat))
+			out.append({"poly": PackedVector2Array([tip, outer + side, outer - side]), "color": line})
 		return out
-
-	func _wash_shapes(out: Array, rect: Vector2, band: float) -> void:
-		var dark := Color(INK.r, INK.g, INK.b, 0.8 * _heat)
-		var hot := Color(HEAT_COLOR.r, HEAT_COLOR.g, HEAT_COLOR.b, FlashGuard.alpha(0.4 * _heat))
-		var clear := Color(hot.r, hot.g, hot.b, 0.0)
-		_ring_shapes(out, rect, 0.0, band * 0.6, dark, hot)
-		_ring_shapes(out, rect, band * 0.6, band, hot, clear)
-
-	func _ring_shapes(out: Array, rect: Vector2, outer: float, inner: float, from: Color, to: Color) -> void:
-		var o := [Vector2(outer, outer), Vector2(rect.x - outer, outer), rect - Vector2(outer, outer), Vector2(outer, rect.y - outer)]
-		var i := [Vector2(inner, inner), Vector2(rect.x - inner, inner), rect - Vector2(inner, inner), Vector2(inner, rect.y - inner)]
-		var colors := PackedColorArray([from, from, to, to])
-		for k in 4:
-			var n := (k + 1) % 4
-			out.append({"poly": PackedVector2Array([o[k], o[n], i[n], i[k]]), "colors": colors})
 
 
 const _AURA_SHADER := """

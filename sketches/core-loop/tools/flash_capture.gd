@@ -135,7 +135,7 @@ func _fire(site: String) -> void:
 	var vfx = _game.presentation.vfx
 	match site:
 		"edge":
-			vfx.edge.flash(Vector2.ZERO, Color(1.0, 0.25, 0.2), 0.65, 0.4)
+			vfx.edge.hurt(8.0, Vector2.ZERO, Color(1.0, 0.25, 0.2), 0.65, 0.4)
 		"pop_glyph":
 			vfx.glyph("sticky_detonated", _ahead(5.0) + Vector3.UP * 1.0, 3.0, 3.0, 2.0, Vector3.ZERO, "flash")
 		"ring_glyph":

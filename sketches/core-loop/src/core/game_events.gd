@@ -21,8 +21,8 @@ signal panel_gained(panel_id: String, count: int, at: Vector3, jackpot: bool)
 signal evolution_fired(part_id: String)
 signal player_hit(amount: float, source: String)
 # Everything shown about one accepted blow, sent once by run_state just before
-# player_hit: amount, source, from (Vector3.INF when it has no side), attack,
-# marked, shove and the physics frame.
+# player_hit: amount, lost (hull and armour it actually cost), source, from
+# (Vector3.INF when it has no side), attack, marked, shove and the physics frame.
 signal player_blow(blow: Dictionary)
 signal escape_window(seconds: float)
 signal player_died

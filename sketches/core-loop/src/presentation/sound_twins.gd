@@ -40,7 +40,7 @@ const ACT := [
 		"traced": true, "what": "the Waking's phase name appears when the floor changes or Breakaway starts",
 		"script": "res://src/ui/hud.gd", "fn": "toast_kind", "token": "toast(toast_text(kind, fields), EventKinds.color(kind)", "toast": "boss_phase_changed"},
 	{"facts": ["ROWS:player_hit"], "traced": true, "what": "the screen-edge flash toward the hit",
-		"script": "res://src/presentation/juice.gd", "fn": "_on_player_hit", "token": "vfx.edge_flash(_screen_direction(from)"},
+		"script": "res://src/presentation/juice.gd", "fn": "_on_player_hit", "token": "vfx.edge_hurt(lost, _screen_direction(from)"},
 	{"facts": ["ROWS:threat_rose"], "traced": true, "what": "the threat tier drawn on the run status line (hud.gd setup stores it from threat_rose; _process hands it to set_status)",
 		"script": "res://src/ui/hud.gd", "fn": "_process", "token": "_status.set_status(tbl.local(run.stage), world_stages, has_boss, flow.in_arena, _threat)"},
 	{"facts": ["ROWS:beacon_unsealed"], "traced": true, "what": "the done-line tick that the Warden goal is finished",

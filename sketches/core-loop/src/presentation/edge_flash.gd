@@ -2,6 +2,11 @@ extends Control
 
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const Palette := preload("res://src/core/palette.gd")
+
+# Orange and red at the edge of the picture mean "you lost health", and nothing else. So there are
+# two calls: hurt() asks what was lost and draws nothing without a loss, accent() takes no colour.
+const ACCENT := Palette.LEDGER_CREAM
 
 
 const BAND := 0.16
@@ -33,8 +38,11 @@ func _init() -> void:
 	set_process(false)
 
 
-# `notch` scales the wedge on the side it came from, and how long that stays.
-func flash(toward: Vector2, tint: Color, strength: float, seconds: float, band := BAND, notch := 1.0) -> void:
+# A blow that cost something: `lost` is what it took. `notch` scales the wedge on the side it came
+# from, and how long that stays.
+func hurt(lost: float, toward: Vector2, tint: Color, strength: float, seconds: float, band := BAND, notch := 1.0) -> void:
+	if lost <= 0.0:
+		return
 	direction = toward.normalized() if toward.length() > 0.01 else Vector2.ZERO
 	color = tint
 	_band = band
@@ -48,14 +56,15 @@ func flash(toward: Vector2, tint: Color, strength: float, seconds: float, band :
 	queue_redraw()
 
 
-func pulse_rim(tint: Color, strength: float, seconds: float, band := ACCENT_BAND) -> void:
+# Any other moment at the edge: a thin cream rim. It never covers a hurt that is still showing.
+func accent(strength: float, seconds: float, band := ACCENT_BAND) -> void:
 	var next_peak := clampf(strength * minf(flash_scale, FlashGuard.info(1.0)), 0.0, 1.0)
 	if next_peak <= 0.001:
 		return
 	if _left > 0.0 and _notch_left > 0.0 and _peak >= next_peak:
 		return
 	direction = Vector2.ZERO
-	color = tint
+	color = ACCENT
 	_band = clampf(band, 0.04, BAND)
 	_peak = next_peak
 	_life = maxf(0.05, seconds)

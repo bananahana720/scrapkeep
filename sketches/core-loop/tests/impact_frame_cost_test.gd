@@ -192,7 +192,7 @@ func _placement() -> void:
 		var rects := _hostile(count)
 		frame.apply_rects(rects)
 		t.eq("placement %d: the rects are written" % count, frame.material.get_shader_parameter("rect_count"), count)
-		var shapes: Array = frame._shapes(SCREEN)
+		var shapes: Array = frame.shapes(SCREEN)
 		t.check("placement %d: the frame is every wedge and the wash" % count, shapes.size() > 8, str(shapes.size()))
 	frame.free()
 

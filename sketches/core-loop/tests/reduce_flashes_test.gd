@@ -78,13 +78,13 @@ func _sites() -> void:
 
 	# RF-4: the hit edge flash keeps the information share, still visible.
 	_game.set_reduce_flashes(false)
-	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
+	edge.hurt(8.0, Vector2.LEFT, Color.RED, 0.8, 0.4)
 	var full: float = edge.alpha
 	_game.set_reduce_flashes(true)
-	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
+	edge.hurt(8.0, Vector2.LEFT, Color.RED, 0.8, 0.4)
 	_t.near("RF-4 edge flash keeps the information share", edge.alpha, full * FlashGuard.INFO_SHARE)
 	_game.set_reduced_motion(true)
-	edge.flash(Vector2.LEFT, Color.RED, 0.8, 0.4)
+	edge.hurt(8.0, Vector2.LEFT, Color.RED, 0.8, 0.4)
 	_t.check("RF-4 with reduced motion too, the lower share wins and the hit still reads", absf(edge.alpha - full * SettingsStore.REDUCED_FLASH) < 0.001 and edge.alpha > 0.1, "%f" % edge.alpha)
 	_game.set_reduced_motion(false)
 	_notch(edge)
@@ -180,7 +180,7 @@ func _notch(edge) -> void:
 	for mode in [[false, false], [true, false], [false, true], [true, true]]:
 		_game.set_reduce_flashes(mode[0])
 		_game.set_reduced_motion(mode[1])
-		edge.flash(Vector2.LEFT, Color.RED, 0.3, 0.4)
+		edge.hurt(8.0, Vector2.LEFT, Color.RED, 0.3, 0.4)
 		edge._process(EdgeFlash.NOTCH_S - 0.05)
 		var held: bool = edge.notch_shown()
 		edge._process(0.06)
@@ -188,7 +188,7 @@ func _notch(edge) -> void:
 	_game.set_reduce_flashes(false)
 	_game.set_reduced_motion(false)
 	_t.eq("RF-4b the notch holds NOTCH_S in every mode, then clears", shown, [[true, false], [true, false], [true, false], [true, false]])
-	edge.flash(Vector2.ZERO, Color.RED, 0.3, 0.4)
+	edge.hurt(8.0, Vector2.ZERO, Color.RED, 0.3, 0.4)
 	_t.check("RF-4b an unknown source draws no notch", not edge.notch_shown())
 	var view := Vector2(1600, 900)
 	var inside := Rect2(Vector2.ZERO, view)

@@ -787,8 +787,8 @@ func damage(amount: float, source: String, blow := {}) -> void:
 
 
 # Sent before anything answers the hit, so what answers it knows where it came from.
-func _tell(amount: float, source: String, blow: Dictionary) -> void:
-	events.player_blow.emit({"amount": amount, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
+func _tell(amount: float, source: String, blow: Dictionary, lost: float) -> void:
+	events.player_blow.emit({"amount": amount, "lost": lost, "source": source, "from": blow.get("from", Vector3.INF), "attack": blow.get("attack", ""),
 		"marked": blow.get("marked", false), "shove": blow.get("shove", Vector3.ZERO), "frame": Engine.get_physics_frames()})
 
 
@@ -808,10 +808,11 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 	var left := 0.0 if deflected else amount * (1.0 - share)
 	since_damage = 0.0
 	if left <= 0.0:
-		_tell(amount, source, blow)
+		_tell(amount, source, blow, 0.0)
 		_try_escape_window()
 		events.player_hit.emit(amount, source)
 		return
+	var hull_before := hp
 	var riding: bool = ride_hook.is_valid() and bool(ride_hook.call())
 	var absorbed := 0.0 if riding else minf(left * DamageRule.ARMOUR_SHARE, mass / scrap_per_hp)
 	var removed := absorbed * scrap_per_hp
@@ -832,8 +833,9 @@ func _damage_armored(amount: float, source: String, blow: Dictionary) -> void:
 			after = maxf(after, float(ward_hook.call(after)))
 		metrics["hull_damage"] += hp - after
 		hp = after
+	var lost := maxf(0.0, hull_before - hp) + absorbed
 	_try_death_save()
-	_tell(amount, source, blow)
+	_tell(amount, source, blow, lost)
 	_try_escape_window()
 	events.player_hit.emit(amount, source)
 	if hp <= 0.0:
