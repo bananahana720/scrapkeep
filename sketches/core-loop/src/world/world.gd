@@ -150,6 +150,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(flood)
 	flood.setup()
 	terrain.flood = flood
+	if staged:
+		await get_tree().process_frame
 	view = EventView.new()
 	view.name = "StageEvents"
 	ctx.root.add_child(view)
@@ -159,6 +161,8 @@ func setup(ctx_ref, staged := false) -> void:
 	ctx.root.add_child(launch)
 	launch.setup()
 	_setup_gorge()
+	if staged:
+		await get_tree().process_frame
 	interact = Interact.new()
 	ctx.root.add_child(interact)
 	interact.setup(ctx)

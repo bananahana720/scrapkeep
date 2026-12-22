@@ -112,6 +112,7 @@ func _run() -> void:
 	game.screen_key(KEY_1)
 	game.screen_key(KEY_2)
 	var got_shot := false
+	var looked := false
 	frames = 0
 	while not game.gameplay_ready() and frames < FRAMES_MAX:
 		await process_frame
@@ -119,7 +120,14 @@ func _run() -> void:
 		var shot = game.screens.find_child("Boarding", true, false)
 		if shot != null and shot.is_visible_in_tree() and shot.get_child_count() == 1:
 			got_shot = shot.get_child(0).prepared() and shot.get_child(0).def.id == game.flow.classes[0].id
+			if got_shot and not looked:
+				var stick := InputEventJoypadMotion.new()
+				stick.axis = JOY_AXIS_RIGHT_X
+				stick.axis_value = 0.85
+				root.push_input(stick)
+				looked = shot.get_child(0).looking()
 	await process_frame
+	_t.check("right stick turns the cockpit before control", looked)
 	_t.check("one live cockpit takes over the waiting shot", got_shot)
 
 	_t.check("background gameplay loader finishes within frame limit", game.gameplay_ready(), "%d frames" % frames)

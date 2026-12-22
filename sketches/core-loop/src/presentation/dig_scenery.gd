@@ -189,6 +189,10 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	_scenery.add_child(_fx)
 	_fx.prepare(stage_root, map)
 	_sites = ParkSites.new(map, ground, stage)
+	var stone: ShaderMaterial = MaterialSlots.row("ground").park_surface.rock_material(map.park["map"])
+	if stone != null:
+		_dir_cache["stone"] = stone
+		_dir_cache["basalt_stone"] = stone
 	_landmark_kind = String(map.park.get("landmark", {}).get("kind", ""))
 	_rng = RandomNumberGenerator.new()
 	_rng.seed = ("dig_scenery_" + String(map.park["map"])).hash()
@@ -1711,11 +1715,7 @@ static func _build_basalt_rubble_mesh() -> ArrayMesh:
 
 func _place_malpais_basalt(sites: ParkSites) -> void:
 	var specs := malpais_basalt_specs()
-	var bundle_mat := StandardMaterial3D.new()
-	bundle_mat.vertex_color_use_as_albedo = true
-	bundle_mat.roughness = 0.46
-	bundle_mat.metallic = 0.10
-	bundle_mat.cull_mode = BaseMaterial3D.CULL_BACK
+	var bundle_mat := _slot_material("basalt_stone")
 
 	var bundle_mm := MultiMesh.new()
 	bundle_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1861,14 +1861,10 @@ func _build_skylight_roof_collar(parent: Node3D, center: Vector2, roof_y: float)
 		var n_rim1 := Vector3(-cos(a1), -0.65, -sin(a1)).normalized()
 		_push_quad(st, p_in0, p_in1, p_lip1, p_lip0, n_rim, n_rim1, Vector3.DOWN, Vector3.DOWN, col_rim, col_rim, col_mid, col_mid)
 		_push_quad(st, p_lip0, p_lip1, p_out1, p_out0, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, Vector3.DOWN, col_mid, col_mid, col_far, col_far)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.90
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var roof := MeshInstance3D.new()
 	roof.name = "SkylightRoofCollar"
 	roof.mesh = st.commit()
-	roof.material_override = mat
+	roof.material_override = _slot_material("basalt_stone")
 	roof.position = Vector3(center.x, 0.0, center.y)
 	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	roof.visibility_range_end = 420.0
