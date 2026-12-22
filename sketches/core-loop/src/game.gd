@@ -38,6 +38,7 @@ const FIELD_NOTES_PATH := "res://src/ui/field_notes.gd"
 const TUNING_PANEL_PATH := "res://src/ui/tuning_panel.gd"
 const WORLD_PATH := "res://src/world/world.gd"
 const COMBAT_PATH := "res://src/combat/combat.gd"
+const BOSS_PATH := "res://src/boss/boss.gd"
 const BUILD_PATH := "res://src/build/build.gd"
 const MusicFiles := preload("res://src/presentation/music_files.gd")
 const PRESENTATION_PATH := "res://src/presentation/presentation.gd"
@@ -99,6 +100,7 @@ const GAMEPLAY_BG_PATHS := [
 	PRESENTATION_PATH,
 	BAKE_WARM_PATH,
 	HUD_PATH,
+	BOSS_PATH,
 	CONTEXT_PATH,
 	RUN_STATE_PATH,
 	BEACON_PATH,
@@ -152,7 +154,6 @@ const HIT_STOP_SCALE := 1.0
 const SLOW_MOTION_FLOOR := 0.1
 const SEED := 20260926
 const SimClock := preload("res://src/core/sim_clock.gd")
-const BOSS_PATH := "res://src/boss/boss.gd"
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -549,6 +550,9 @@ func _begin_gameplay_bg_load() -> void:
 	_gameplay_bg_queue.clear()
 	for path in GAMEPLAY_BG_PATHS:
 		_gameplay_bg_queue.append(path)
+	# The lantern is the first thing to use these shader and texture sets.
+	for role in ["steel", "enamel", "glass"]:
+		_gameplay_bg_queue.append(preload("res://src/presentation/material_slots.gd").row(role).path)
 	_gameplay_bg_total = _gameplay_bg_queue.size()
 	_gameplay_bg_done = 0
 	_gameplay_setup_step = -1
@@ -576,7 +580,7 @@ func _step_gameplay_bg_load() -> void:
 			_:
 				var failed_path := _gameplay_bg_inflight
 				_gameplay_bg_inflight = ""
-				var fallback := load(failed_path) as Script
+				var fallback := load(failed_path)
 				if fallback != null:
 					_bg_loaded[failed_path] = fallback
 				_gameplay_bg_done += 1
@@ -593,9 +597,9 @@ func _step_gameplay_bg_load() -> void:
 			if ResourceLoader.load_threaded_request(next_path, "", false) == OK:
 				_gameplay_bg_inflight = next_path
 				break
-			var sync_script := load(next_path) as Script
-			if sync_script != null:
-				_bg_loaded[next_path] = sync_script
+			var resource := load(next_path)
+			if resource != null:
+				_bg_loaded[next_path] = resource
 			_gameplay_bg_done += 1
 	if play_pending() and screens != null:
 		screens.sync_play_waiting(true, gameplay_load_progress(), _gameplay_stage_label())
@@ -824,7 +828,7 @@ func _finish_gameplay_ready() -> void:
 	_boot("gameplay_ready")
 	if not test_mode:
 		_menu_wait = MENU_MODULES_FRAMES_APART
-		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], BOSS_PATH, MENU_PATHS[2], MENU_PATHS[3]]
+		_bg_queue = [MENU_PATHS[0], MENU_PATHS[1], MENU_PATHS[2], MENU_PATHS[3]]
 		_prepare_chase_view()
 	if screens != null:
 		screens.sync_play_waiting(false, 1.0)
