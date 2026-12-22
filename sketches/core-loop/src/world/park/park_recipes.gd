@@ -13,6 +13,7 @@ const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
 const WardenMind := preload("res://src/combat/warden_mind.gd")
 const IsleRig := preload("res://src/world/park/isle_rig.gd")
 const DamRig := preload("res://src/world/park/dam_rig.gd")
+const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const CavernWall := preload("res://src/world/park/cavern_wall.gd")
 
@@ -653,6 +654,8 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 		node.add_to_group(MOVING_GROUP)
 	if kind in ["dam", "penstock_tower"] and not node.has_meta("landmark_proxy"):
 		DamRig.attach(node, RecipeProps)
+	if kind == "headframe":
+		HeadframeRig.attach(node)
 	return node
 
 

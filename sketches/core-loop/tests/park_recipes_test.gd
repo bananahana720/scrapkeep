@@ -14,6 +14,8 @@ extends SceneTree
 # Evidence limit: headless physics on primitives; no GLB recipe exists yet (KC1 to KC10), so (d) uses in-memory scenes
 # shaped as the 4.7.2 importer leaves a -col node. No feel or look claim.
 
+const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -237,7 +239,7 @@ func _check_glb() -> void:
 	parent.free()
 
 
-# A headframe's wheels are parts of their own, and each swaps with its own coarser view.
+# A headframe's two wheels turn against each other at every distance, and swap with their own coarser view.
 func _check_wheels(parent: Node3D) -> void:
 	var row := {"id": "headframe", "kind": "headframe", "at": [0, 0], "size": [40, 120, 30], "yaw_deg": 0,
 		"recipe": "landmark_headframe", "budget": "hero_landmark"}
@@ -263,6 +265,24 @@ func _check_wheels(parent: Node3D) -> void:
 	var far_wheel := node.get_node_or_null("sheave_l_far") as GeometryInstance3D
 	_t.check("(d) hero: a loose part swaps with its own coarser view", parents.is_empty() and far_wheel != null
 		and far_wheel.visibility_parent.is_empty(), str(parents))
+	var rig = HeadframeRig.attach(node)
+	_t.check("(d) wheels: a headframe with wheels gets its rig", rig != null)
+	if rig != null and parents.is_empty():
+		rig.advance(HeadframeRig.TURN_SECONDS * 0.25)
+		var left := node.get_node("sheave_l") as Node3D
+		var right := node.get_node("sheave_r") as Node3D
+		_t.check("(d) wheels: a quarter turn, one each way", left.basis.x.is_equal_approx(Vector3.UP) and right.basis.x.is_equal_approx(Vector3.DOWN),
+			"%s %s" % [left.basis.x, right.basis.x])
+		_t.check("(d) wheels: near and far views stand at the same angle", far_wheel.basis.is_equal_approx(left.basis))
+		MotionPrefs.reduced_motion = true
+		var before := left.basis
+		rig.advance(HeadframeRig.TURN_SECONDS * 0.25)
+		MotionPrefs.reset_for_tests()
+		_t.check("(d) wheels: reduced motion turns them slower, and they still turn",
+			before.x.angle_to(left.basis.x) > 0.1 and before.x.angle_to(left.basis.x) < 0.5, "%.2f" % before.x.angle_to(left.basis.x))
+	var bare := Node3D.new()
+	_t.check("(d) wheels: a headframe without wheels is left alone", HeadframeRig.attach(bare) == null and bare.get_child_count() == 0)
+	bare.free()
 
 
 func _free_parts(parts: Dictionary) -> void:
