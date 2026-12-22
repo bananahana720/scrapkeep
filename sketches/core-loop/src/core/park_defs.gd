@@ -133,7 +133,7 @@ const PARK_RELIC_SPOTS := {
 const WORLD_FINDS := {
 	"pit_drill_seep": {
 		"world": 2, "map": "park_pit", "kind": "crack",
-		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-210, -70], "face": [1, 0]}],
+		"spots": [{"site": "pit_bench_4", "at": [-138, -12], "face": [1, 0]}, {"site": "pit_bench_3", "at": [-215, -92], "face": [1, 0]}],
 		"name": "Cut Bench Seep",
 		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
 		"codex": {"id": "dig_pit_seep", "category": "world", "name": "Bench Seep",
@@ -143,7 +143,7 @@ const WORLD_FINDS := {
 	},
 	"pit_hoist_radio": {
 		"world": 2, "map": "park_pit", "kind": "radio",
-		"spots": [{"site": "pit_bench_3", "at": [220, -90], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [230, -155], "face": [-1, 0]}],
+		"spots": [{"site": "pit_bench_3", "at": [236, -98], "face": [-1, 0]}, {"site": "pit_bench_2", "at": [258, -148], "face": [-1, 0]}],
 		"name": "Hoist Shift Wireless",
 		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
 		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",

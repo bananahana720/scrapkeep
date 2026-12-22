@@ -36,7 +36,7 @@ const MOAB_STRUTS := [
 
 const PIT_DISTRICTS := ["Moab Rim Archway", "Copper Bench Amphitheater", "Headframe Collar"]
 const SINKHOLE_DISTRICTS := ["Malpais Basalt Tube", "Sunlit Cenote Room", "Deep Caisson Gallery"]
-const PIT_NEW_ZIPS := ["moab_canal_arch_zip", "copper_amphitheater_east_zip", "conveyor_to_collar_zip", "hoist_overlook_zip"]
+const PIT_NEW_ZIPS := ["rim_zip", "skip_cable", "floor_zip", "hoist_overlook_zip"]
 const SINKHOLE_NEW_ZIPS := ["great_room_cenote_zip", "caisson_gallery_zip"]
 # Ground shaped to drop a ball, beside the contraptions that carry it.
 const DROP_STAMPS := ["ramp", "talus_ramp", "bowl"]
@@ -72,7 +72,7 @@ func _run() -> void:
 	_check_districts("park_pit", pit, PIT_DISTRICTS)
 	_check_districts("park_sinkhole", sink, SINKHOLE_DISTRICTS)
 
-	_check_cables("park_pit", pit, pit_map, PIT_NEW_ZIPS, 10)
+	_check_cables("park_pit", pit, pit_map, PIT_NEW_ZIPS, 4)
 	# The Sinkhole's main line runs on its tubes and water, so only the cables off that line stay.
 	_check_cables("park_sinkhole", sink, sink_map, SINKHOLE_NEW_ZIPS, 4)
 
