@@ -70,7 +70,7 @@ func _run() -> void:
 			all_ok = false
 			continue
 		var fwd: Vector3 = site.global_basis.z.normalized()
-		var runup := 26.0 if want_v > 20.0 else 18.0
+		var runup := 26.0
 		var start_pos: Vector3 = site.global_position + fwd * runup
 		start_pos.y = float(_g.ctx.terrain.height(start_pos.x, start_pos.z)) + 1.4
 		var old_mass_of: Callable = _g.player.mass_of

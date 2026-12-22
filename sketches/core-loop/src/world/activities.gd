@@ -1388,10 +1388,11 @@ func _seep_tell(s: Site) -> void:
 	if _find_wet == null:
 		_find_wet = _solid(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.35))
 	var wet := _find_wet
+	var has_front := s.has_meta("front_state")
 	var seep_z := 0.52
-	if s.has_meta("front_state"):
+	if has_front:
 		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
-		seep_z = fsz.z * 0.5 + 0.05
+		seep_z = fsz.z * 0.5 + 0.14
 	for k in FIND_SEEP_STREAKS.size():
 		var streak: Vector3 = FIND_SEEP_STREAKS[k]
 		var mark: Node3D = FindKit.part("FindSeep", s.wall)
@@ -1401,6 +1402,8 @@ func _seep_tell(s: Site) -> void:
 		else:
 			mark = _mesh_box(s.wall, Vector3(streak.z, WALL_HEIGHT * 0.8, 0.04), Vector3(streak.x, streak.y, seep_z), wet)
 		mark.name = "FindSeep%d" % k
+		if has_front:
+			mark.visible = false
 	var glint: Node3D = WorldFxAnchor.make("secret")
 	glint.name = "FindGlint"
 	glint.position = Vector3(0.0, WALL_HEIGHT * 0.6, 1.2)
@@ -1451,10 +1454,18 @@ func _dress_door(s: Site) -> void:
 
 func _radio_tell(s: Site, sound: String) -> void:
 	var aerial: Node3D = FindKit.part("FindAerial", s)
+	var ax := WALL_HALF_W + 0.5
+	var ay := WALL_HEIGHT
+	var az := -1.0
+	if s.has_meta("front_state"):
+		var fsz: Vector3 = (s.get_meta("front_state") as Dictionary).get("size", Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT, 1.0))
+		ax = fsz.x * 0.5 + 0.65
+		ay = 0.0
+		az = 0.0
 	if aerial != null:
-		aerial.position = Vector3(WALL_HALF_W + 0.5, WALL_HEIGHT, -1.0)
+		aerial.position = Vector3(ax, ay, az)
 	else:
-		aerial = _mesh_box(s, Vector3(0.12, FIND_AERIAL_M, 0.12), Vector3(WALL_HALF_W - 1.0, WALL_HEIGHT + FIND_AERIAL_M * 0.5, -1.0),
+		aerial = _mesh_box(s, Vector3(0.12, FIND_AERIAL_M, 0.12), Vector3(ax, ay + FIND_AERIAL_M * 0.5, az),
 			_solid(Palette.BRASS))
 	aerial.name = "FindAerial"
 	s.wall.add_child(_find_sound(sound, Secrets.RADIO_HEAR_M))

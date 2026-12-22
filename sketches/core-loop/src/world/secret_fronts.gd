@@ -398,8 +398,8 @@ static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vect
 	recess.name = "FrontRecess"
 	site.add_child(recess)
 	var depth := absf(back_pos.z)
-	var room_w := clampf(sz.x, 5.6, 12.6)
-	var room_h := clampf(sz.y, 4.8, 7.2)
+	var room_w := clampf(sz.x - 0.5, 4.0, 12.1)
+	var room_h := clampf(sz.y - 0.3, 4.2, 6.8)
 	var mat := _recess_material(style)
 	var dark_mat := _recess_material(style, 0.55)
 
@@ -409,8 +409,8 @@ static func _build_recess(site: Node3D, sz: Vector3, sink: float, back_pos: Vect
 	_recess_slab(recess, "RecessCeiling", Vector3(room_w + RECESS_WALL_THICK * 2.0, 0.45, depth + 0.6),
 		Vector3(0.0, room_h - sink + 0.2, -depth * 0.5), dark_mat)
 	for side in [-1.0, 1.0]:
-		_recess_slab(recess, "RecessSide", Vector3(RECESS_WALL_THICK, room_h + 0.4, depth + 0.6),
-			Vector3(side * (room_w * 0.5 + RECESS_WALL_THICK * 0.5), room_h * 0.5 - sink, -depth * 0.5), mat)
+		_recess_slab(recess, "RecessSide", Vector3(RECESS_WALL_THICK, room_h + 0.4, depth + 0.2),
+			Vector3(side * (room_w * 0.5 + RECESS_WALL_THICK * 0.5), room_h * 0.5 - sink, -depth * 0.5 - 0.3), mat)
 	_recess_slab(recess, "RecessBack", Vector3(room_w + RECESS_WALL_THICK * 2.0, room_h + 0.5, RECESS_WALL_THICK),
 		Vector3(0.0, room_h * 0.5 - sink, back_pos.z - RECESS_WALL_THICK * 0.5 - 0.08), dark_mat)
 
@@ -544,14 +544,14 @@ static func _attach_clue(wall: Node3D, sz: Vector3, kind: String) -> void:
 				stream.name = "FrontWaterSeep"
 				stream.mesh = _box_array_mesh(Vector3(0.32, h, 0.08))
 				stream.material_override = wmat
-				stream.position = Vector3(x_off, -sz.y * 0.5 + h * 0.5, sz.z * 0.5 + 0.04)
+				stream.position = Vector3(x_off, -sz.y * 0.5 + h * 0.5, sz.z * 0.5 + 0.09)
 				stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				wall.add_child(stream)
 			var pool := MeshInstance3D.new()
 			pool.name = "FrontSeepPool"
 			pool.mesh = _box_array_mesh(Vector3(sz.x * 0.78, 0.08, 2.2))
 			pool.material_override = wmat
-			pool.position = Vector3(0.0, -sz.y * 0.5 + 0.06, sz.z * 0.5 + 1.05)
+			pool.position = Vector3(0.0, -sz.y * 0.5 + 0.06, sz.z * 0.5 + 1.1)
 			pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			wall.add_child(pool)
 

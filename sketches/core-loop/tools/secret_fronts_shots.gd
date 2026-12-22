@@ -127,39 +127,36 @@ func _run_film() -> void:
 	var acts = _g.world.activities
 	var targets := ["dam_turbine_hall", "dam_shift_radio", "spillway_dam_vault"]
 	var dt := 1.0 / maxf(float(Engine.physics_ticks_per_second), 30.0)
-	var idx := 0
 	var opened := 0
-	for step in 5200:
-		_g.run.hp = 999.0
-		if idx >= targets.size():
-			break
-		var site = _find_site(acts, targets[idx])
+	for target_id in targets:
+		var site = _find_site(acts, target_id)
 		if site == null:
-			idx += 1
 			continue
-		var pos: Vector3 = _g.player.shown_position()
-		var sp: float = _g.player.state.velocity.length()
 		var fwd: Vector3 = site.global_basis.z.normalized()
-		var dest: Vector3 = site.global_position if site.done else site.global_position + fwd * 8.0
-		var to := dest - pos
-		var want_yaw := atan2(-to.x, -to.z)
-		_g.camera.yaw = rotate_toward(_g.camera.yaw, want_yaw, deg_to_rad(200.0) * dt)
-		var hold := {"move": Vector2(0.0, 1.0)}
-		if sp < 26.0:
-			hold["boost_held"] = true
-		_g.player.source.hold = hold
-		if site.done:
-			opened += 1
-			print("SF_FILM opened %s step=%d t=%.2fs v=%.1f" % [targets[idx], step, step * dt, sp])
-			for _k in 45:
-				await physics_frame
-			idx += 1
-			continue
-		if Vector2(pos.x - site.global_position.x, pos.z - site.global_position.z).length() < 16.0:
-			dest = site.global_position - fwd * 4.0
-			var to_in := dest - pos
-			_g.camera.yaw = rotate_toward(_g.camera.yaw, atan2(-to_in.x, -to_in.z), deg_to_rad(260.0) * dt)
-		await physics_frame
+		var start_p: Vector3 = site.global_position + fwd * 36.0
+		start_p.y = maxf(float(_g.ctx.terrain.height(start_p.x, start_p.z)), site.global_position.y) + 1.6
+		_g.player.reset_to(start_p)
+		_g.camera.yaw = atan2(fwd.x, fwd.z)
+		var broke := false
+		for step in 480:
+			_g.run.hp = 999.0
+			var pos: Vector3 = _g.player.shown_position()
+			var sp: float = _g.player.state.velocity.length()
+			var dest: Vector3 = site.global_position - fwd * 4.0
+			var to := dest - pos
+			_g.camera.yaw = rotate_toward(_g.camera.yaw, atan2(-to.x, -to.z), deg_to_rad(240.0) * dt)
+			_g.player.source.hold = {"move": Vector2(0.0, 1.0), "boost_held": sp < 26.0}
+			if site.done and not broke:
+				broke = true
+				opened += 1
+				print("SF_FILM opened %s step=%d v=%.1f" % [target_id, step, sp])
+			await physics_frame
+			if broke and step > 30:
+				for _k in 90:
+					_g.run.hp = 999.0
+					_g.player.source.hold = {"brake_held": true}
+					await physics_frame
+				break
 	_g.player.source.hold = {}
 	for _i in 60:
 		await physics_frame
