@@ -44,9 +44,10 @@ const ESCAPE_S := 1.5
 const LEAVE_M := 8.0
 const LAUNCH_MPS := 45.0
 const SETTLE_S := 4.5
-# A ball resting at the foot's crease stands off the foot line by up to its radius and half a 2 m ground cell (the
-# face starts mid cell).
-const FACE_SLACK_M := Tuning.RADIUS + 1.0
+# The bake fills the one cell where two walls meet (park_bake.gd close_slits), so a wall's foot is measured a cell away
+# from the corner, and a ball pressed into the corner stands off each foot line by up to its radius and that cell.
+const CELL_M := 2.0
+const FACE_SLACK_M := Tuning.RADIUS + CELL_M
 const SNAP_M := 8.0
 const FLOOR_SLACK_M := 3.0
 # The play rect stands within this of every foot, so a rescue lands at the wall and no ground runs on past it (the south
@@ -94,6 +95,9 @@ func _run() -> void:
 					continue
 				foot.x = _west_foot(s)
 				crest.x = foot.x - RISE_M
+				if absf(s - FOOT.north) < CELL_M:
+					foot.y = FOOT.north + CELL_M
+					crest.y = foot.y
 			var rise: float = terrain.height(crest.x, crest.y) - terrain.height(foot.x, foot.y)
 			if rise < low:
 				low = rise
