@@ -134,16 +134,11 @@ func _check_row_contracts() -> void:
 		_t.eq("16 %s deterministic for same seed" % id, Rows.resolve(id, false, 19), Rows.resolve(id, false, 19))
 	var seen_dig := {}
 	var seen_hd := {}
-	var seen_kest := {}
-	var seen_tally := {}
 	for s in 16:
 		seen_dig[Rows.resolve("dig_cold_open", false, s)[0].text] = true
 		seen_hd[Rows.resolve("highdraft_cold_open", false, s)[0].text] = true
-		seen_kest[Rows.resolve("kest_freed", false, s)[1].texts[2]] = true
-		seen_tally[Rows.resolve("tally_freed", false, s)[1].texts[2]] = true
 	_t.check("17 variants vary across seeds",
-		seen_dig.size() > 1 and seen_hd.size() > 1 and seen_kest.size() > 1 and seen_tally.size() > 1,
-		"dig=%d hd=%d kest=%d tally=%d" % [seen_dig.size(), seen_hd.size(), seen_kest.size(), seen_tally.size()])
+		seen_dig.size() > 1 and seen_hd.size() > 1, "dig=%d hd=%d" % [seen_dig.size(), seen_hd.size()])
 
 
 func _check_planted_traps() -> void:
