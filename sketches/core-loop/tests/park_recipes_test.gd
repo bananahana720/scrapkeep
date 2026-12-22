@@ -14,6 +14,8 @@ extends SceneTree
 # Evidence limit: headless physics on primitives; no GLB recipe exists yet (KC1 to KC10), so (d) uses in-memory scenes
 # shaped as the 4.7.2 importer leaves a -col node. No feel or look claim.
 
+const HeadframeRig := preload("res://src/world/park/headframe_rig.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -229,11 +231,58 @@ func _check_glb() -> void:
 				is_equal_approx(next.visibility_range_begin, float(h[level + "_end"]))
 				and is_equal_approx(next.visibility_range_begin_margin, float(h[level + "_margin"])))
 		_t.check("(d) hero: far never ends", far_v.visibility_range_end == 0.0 and far_v.visibility_parent.is_empty())
+	_check_wheels(parent)
 	_t.eq("(d) path convention", ParkRecipes.paths("landmark_dam", "hero_landmark"), {
 		"base": "res://assets/models/park/landmark_dam.glb",
 		"shells": ["res://assets/models/park/landmark_dam_detail1.glb", "res://assets/models/park/landmark_dam_detail2.glb"],
 		"mid": "res://assets/models/park/landmark_dam_mid.glb", "far": "res://assets/models/park/landmark_dam_far.glb"})
 	parent.free()
+
+
+# A headframe's two wheels turn against each other at every distance, and swap with their own coarser view.
+func _check_wheels(parent: Node3D) -> void:
+	var row := {"id": "headframe", "kind": "headframe", "at": [0, 0], "size": [40, 120, 30], "yaw_deg": 0,
+		"recipe": "landmark_headframe", "budget": "hero_landmark"}
+	var parts := {"base": [], "shells": [], "mid": [], "far": []}
+	for level in ["base", "mid", "far"]:
+		var scene := _fake_glb("landmark_headframe" + ("" if level == "base" else "_" + level), false, Vector3.ONE)
+		for wheel in ["sheave_l", "sheave_r"]:
+			var view := MeshInstance3D.new()
+			view.name = wheel
+			view.mesh = BoxMesh.new()
+			view.mesh.size = Vector3(18, 18, 0.6)
+			scene.add_child(view)
+		parts[level].append(scene)
+	var node := ParkRecipes.place_parts(row, parts, parent)
+	_free_parts(parts)
+	var parents := []
+	for wheel in ["sheave_l", "sheave_r"]:
+		for step in [[wheel, wheel + "_mid"], [wheel + "_mid", wheel + "_far"]]:
+			var view := node.get_node_or_null(step[0]) as GeometryInstance3D
+			var next := node.get_node_or_null(step[1])
+			if view == null or next == null or view.get_node_or_null(view.visibility_parent) != next:
+				parents.append(step)
+	var far_wheel := node.get_node_or_null("sheave_l_far") as GeometryInstance3D
+	_t.check("(d) hero: a loose part swaps with its own coarser view", parents.is_empty() and far_wheel != null
+		and far_wheel.visibility_parent.is_empty(), str(parents))
+	var rig = HeadframeRig.attach(node)
+	_t.check("(d) wheels: a headframe with wheels gets its rig", rig != null)
+	if rig != null and parents.is_empty():
+		rig.advance(HeadframeRig.TURN_SECONDS * 0.25)
+		var left := node.get_node("sheave_l") as Node3D
+		var right := node.get_node("sheave_r") as Node3D
+		_t.check("(d) wheels: a quarter turn, one each way", left.basis.x.is_equal_approx(Vector3.UP) and right.basis.x.is_equal_approx(Vector3.DOWN),
+			"%s %s" % [left.basis.x, right.basis.x])
+		_t.check("(d) wheels: near and far views stand at the same angle", far_wheel.basis.is_equal_approx(left.basis))
+		MotionPrefs.reduced_motion = true
+		var before := left.basis
+		rig.advance(HeadframeRig.TURN_SECONDS * 0.25)
+		MotionPrefs.reset_for_tests()
+		_t.check("(d) wheels: reduced motion turns them slower, and they still turn",
+			before.x.angle_to(left.basis.x) > 0.1 and before.x.angle_to(left.basis.x) < 0.5, "%.2f" % before.x.angle_to(left.basis.x))
+	var bare := Node3D.new()
+	_t.check("(d) wheels: a headframe without wheels is left alone", HeadframeRig.attach(bare) == null and bare.get_child_count() == 0)
+	bare.free()
 
 
 func _free_parts(parts: Dictionary) -> void:
