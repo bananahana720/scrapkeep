@@ -26,13 +26,13 @@ uniform vec3 ground_light : source_color = vec3(0.62, 0.40, 0.27);
 uniform vec3 sky_light : source_color = vec3(0.46, 0.55, 0.66);
 uniform float shade_fill = 0.34;
 // What the walls of the hall give back in the sky's place.
-uniform vec3 hall_light : source_color = vec3(0.56, 0.53, 0.47);
+uniform vec3 hall_light : source_color = vec3(0.60, 0.57, 0.52);
 global uniform float water_flow_scale;
 
 const float TILE = 4.0;
-const float RIVET = 0.042;
-const float INSET = 0.085;
-const float PITCH = 0.22;
+const float RIVET = 0.025;
+const float INSET = 0.065;
+const float PITCH = 0.16;
 
 varying flat vec2 size;
 varying flat vec4 plate;
@@ -78,7 +78,7 @@ vec2 rivets(vec2 p, int mode) {
 	vec2 best = vec2(9.0);
 	float side = p.y < size.y * 0.5 ? p.y - INSET : p.y - size.y + INSET;
 	float end = p.x < size.x * 0.5 ? p.x - INSET : p.x - size.x + INSET;
-	float inner = p.x < size.x * 0.5 ? p.x - INSET - 0.13 : p.x - size.x + INSET + 0.13;
+	float inner = p.x < size.x * 0.5 ? p.x - INSET - 0.09 : p.x - size.x + INSET + 0.09;
 	if (mode == 1) {
 		best = in_row(p.x, side, size.x, PITCH * 1.15, 0.0);
 		best = nearer(best, in_row(p.y, end, size.y, PITCH, 0.0).yx);
@@ -86,7 +86,7 @@ vec2 rivets(vec2 p, int mode) {
 	} else if (mode == 2) {
 		best = in_row(p.x, side, size.x, PITCH, 0.0);
 	} else if (mode == 3) {
-		vec2 count = max(vec2(1.0), round((size - 2.0 * INSET) / 0.17));
+		vec2 count = max(vec2(1.0), round((size - 2.0 * INSET) / 0.13));
 		vec2 gap = (size - 2.0 * INSET) / count;
 		vec2 at = (p - INSET) / gap;
 		best = (at - clamp(round(at), vec2(0.0), count)) * gap;
@@ -163,9 +163,9 @@ void fragment() {
 	float from_head = length(off);
 	float head = (1.0 - smoothstep(RIVET - pixel, RIVET + pixel * 0.5, from_head)) * seen;
 	float ring = (1.0 - smoothstep(RIVET, RIVET * 1.7, from_head)) * (1.0 - head) * seen;
-	vec2 below = rivets(p - down * 0.15, mode);
+	vec2 below = rivets(p - down * 0.10, mode);
 	vec2 spill = vec2(dot(below, down), dot(below, vec2(-down.y, down.x)));
-	float stain = (1.0 - smoothstep(0.35, 1.0, length(spill / vec2(0.17, 0.034)))) * seen * smoothstep(0.25, 0.75, steep);
+	float stain = (1.0 - smoothstep(0.35, 1.0, length(spill / vec2(0.12, 0.022)))) * seen * smoothstep(0.25, 0.75, steep);
 
 	// How far this spot is rubbed. The lane is widest where the noise lets it.
 	float rubbed = 0.0;
@@ -270,13 +270,18 @@ void fragment() {
 	ROUGHNESS = clamp(rough, 0.05, 1.0);
 	METALLIC = metal;
 	SPECULAR = 0.5;
+	// Wet steel is darker and shinier, never bluer: it mirrors the room's windows, not the open sky.
+	float indoors = 1.0 - smoothstep(0.42, 0.54, plate.b);
+	METALLIC *= (1.0 - damp * 0.8) * (1.0 - indoors) * 0.3;
+	// Scoured plate is dull. Only the water on it is a mirror.
+	SPECULAR *= (1.0 - indoors * 0.85) * mix(0.45, 1.0, film);
 	float skyward = dot(NORMAL, -fall) * 0.5 + 0.5;
-	vec3 above = mix(hall_light, sky_light, smoothstep(0.42, 0.54, plate.b));
+	vec3 above = mix(sky_light, hall_light, indoors);
 	EMISSION = col * (1.0 - metal * 0.6) * mix(ground_light, above, skyward) * shade_fill * open;
 	vec3 spot = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	EMISSION += col * (1.0 - metal * 0.6) * hall_firelight(spot, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	EMISSION += hall_mirror(spot, (INV_VIEW_MATRIX * vec4(calm, 0.0)).xyz,
-		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, max(ROUGHNESS, 0.16 * film)) * mix(1.0, 0.35 + 1.1 * travel, film);
+		(INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz, max(ROUGHNESS, 0.16 * film)) * mix(1.0 + damp * 2.0, 0.35 + 1.1 * travel, film);
 	AO = open * (1.0 - grime * 0.3);
 	AO_LIGHT_AFFECT = mix(0.95, 0.25, smoothstep(0.35, 0.6, open));
 }

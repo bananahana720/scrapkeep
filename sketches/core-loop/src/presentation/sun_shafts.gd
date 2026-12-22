@@ -1,10 +1,13 @@
 extends Node3D
-## Beams of sun through the openings of a dark room. They follow the stage's own sun, and an opening it does not
-## reach has none.
+## Beams of day through the openings of a dark room, and the patches they throw on what stands inside. They follow
+## the stage's own sun, unless the room has a `day` of its own. An opening the light does not reach has none.
 
 const SHAFT := preload("res://assets/shaders/sun_shaft.gdshader")
 const DUST := preload("res://assets/textures/pbr/works_steel_wear.webp")
+const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const LEAST_FACING := 0.12
+## The lamps serve the one wall the day comes from.
+const LAMP_FACING := 0.4
 const REACH_M := 70.0
 ## A hole in the roof stands in still dust, so its beam shows more than a window's.
 const ROOF_HAZE := 0.07
@@ -18,12 +21,15 @@ class Opening:
 
 
 var floor_y := 0.0
+## The way the light falls in, or zero for the sun's own way.
+var day := Vector3.ZERO
 
 var _openings: Array[Opening] = []
 var _material: ShaderMaterial
 var _box: ArrayMesh
 var _sun: DirectionalLight3D
 var _towards := Vector3.ZERO
+var _lamps: WindowLamps
 
 
 ## Lets the sun in through a rectangle. `out` points to the day.
@@ -53,6 +59,18 @@ func _ready() -> void:
 		if hole.out.y > 0.7:
 			hole.view.set_instance_shader_parameter("haze", ROOF_HAZE)
 		add_child(hole.view)
+	var windows: Array[Vector3] = []
+	for hole in _openings:
+		if day != Vector3.ZERO and absf(hole.out.y) < 0.1 and -day.dot(hole.out) > LAMP_FACING:
+			windows.append(hole.corner + (hole.wide + hole.tall) * 0.5)
+	_lamps = get_tree().get_first_node_in_group(WindowLamps.GROUP) as WindowLamps
+	if _lamps != null and not windows.is_empty():
+		_lamps.aim(self, windows, day)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_lamps):
+		_lamps.leave(self)
 
 
 func _process(_delta: float) -> void:
@@ -60,7 +78,7 @@ func _process(_delta: float) -> void:
 		_sun = _find_sun()
 		if _sun == null:
 			return
-	var towards := -_sun.global_basis.z
+	var towards := day if day != Vector3.ZERO else -_sun.global_basis.z
 	if towards.is_equal_approx(_towards):
 		return
 	_towards = towards

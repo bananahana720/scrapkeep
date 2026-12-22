@@ -173,7 +173,8 @@ const CROSSINGS := {
 const RELIEF := {
 	"landmark_dam": [
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574), Vector3(101.7, 21.4, 532)], "range_m": 237.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)],
+			"roof_feet": [Vector4(101.7, 21.4, 532, 19.9)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
@@ -1432,6 +1433,9 @@ static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictiona
 		var kit := IndustrialKit.new()
 		for foot: Vector3 in relief.feet:
 			kit.pier(foot, sites.height(Vector2(foot.x, foot.z)) - 1.0, 1.3)
+		# These stand on a roof, whose height is the fourth number, and not on the ground under it.
+		for foot: Vector4 in relief.get("roof_feet", []):
+			kit.pier(Vector3(foot.x, foot.y, foot.z), foot.w - 0.2, 1.3)
 		var piers := kit.mount(works, "Piers", "sluice")
 		piers.visibility_range_end = relief.range_m
 

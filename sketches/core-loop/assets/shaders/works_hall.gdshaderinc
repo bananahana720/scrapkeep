@@ -25,22 +25,17 @@ float hall_shade(vec3 at, vec3 normal) {
 	return dot(normal, inward) > 0.5 ? 0.30 : 1.0;
 }
 
+// The door is all but shut. What gets out through its slits lights its own bricks, the plinth and the pipe before it.
 vec3 hall_firelight(vec3 at, vec3 normal) {
 	float lit = 0.0;
 	for (int k = 0; k < 4; k++) {
-		// Light through a door: it falls ahead of it and widens on the way.
 		vec3 to = at - hall_fires[k].xyz;
-		float ahead = dot(to, hall_fire_ways[k]);
-		if (ahead < 0.05) {
-			continue;
-		}
-		float far = max(length(to), 0.6);
-		vec2 off = vec2(length(to.xz - hall_fire_ways[k].xz * ahead), abs(to.y)) - 0.7;
-		vec2 beam = 1.0 - smoothstep(vec2(0.45, 0.8), vec2(0.75, 1.5), off / ahead);
-		float edge = max(1.0 - pow(far / max(hall_fires[k].w, 0.01), 4.0), 0.0);
-		lit += max(dot(normal, -to / far), 0.0) * edge * edge * beam.x * beam.y / (far + 1.0);
+		float far = max(length(to), 0.5);
+		float ahead = max(dot(to, hall_fire_ways[k]) / far, 0.0);
+		float edge = max(1.0 - pow(far / max(hall_fires[k].w, 0.01), 2.0), 0.0);
+		lit += max(dot(normal, -to / far), 0.0) * edge * edge * ahead * ahead / (far + 0.6);
 	}
-	return hall_fire * lit * 3.0;
+	return hall_fire * lit * 1.6;
 }
 
 vec3 hall_mirror(vec3 at, vec3 normal, vec3 from_eye, float rough) {
@@ -72,7 +67,7 @@ vec3 hall_mirror(vec3 at, vec3 normal, vec3 from_eye, float rough) {
 	for (int k = 0; k < 4; k++) {
 		vec3 to = hall_bulks[k].xyz - at;
 		float near = clamp(dot(to, ray), 0.0, reach);
-		seen *= smoothstep(-0.15 - blur, 0.05 + blur, length(to - ray * near) - hall_bulks[k].w);
+		seen *= smoothstep(-3.0 - blur, 2.5 + blur, length(to - ray * near) - hall_bulks[k].w);
 	}
 	float facing = clamp(dot(-from_eye, normal), 0.0, 1.0);
 	return hall_day * seen * (0.04 + 0.96 * pow(1.0 - facing, 5.0)) * pow(1.0 - rough, 2.0) * 1.5;

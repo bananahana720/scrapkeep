@@ -262,6 +262,10 @@ export const LIGHT_OWNERS = {
     owner:
       "the Dig's LampPool under its stage geometry root, kept across stage changes; Night Shift's NightLights under the stage roots' parent, session-lived and darkened when the day returns",
   },
+  "src/presentation/window_lamps.gd": {
+    sites: 1,
+    owner: "presentation's WindowLamps, session-lived; a room only aims them and lets go",
+  },
   "src/presentation/title_stage.gd": {
     sites: 3,
     owner: "presentation's title stage, session-lived",

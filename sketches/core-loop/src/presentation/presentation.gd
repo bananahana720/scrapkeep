@@ -25,6 +25,7 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PipeLook := preload("res://src/presentation/pipe_look.gd")
+const WindowLamps := preload("res://src/presentation/window_lamps.gd")
 const PipeWorks := preload("res://src/world/park/pipe_works.gd")
 const AmbientLife := preload("res://src/presentation/ambient_life.gd")
 const WorkMachines := preload("res://src/presentation/work_machines.gd")
@@ -214,6 +215,7 @@ func setup(ctx_ref, staged := false) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_ring_warden.call_deferred(enemy)
 		_read_windups(enemy)
+	add_child(WindowLamps.new())
 	for works in get_tree().get_nodes_in_group(PipeWorks.GROUP):
 		PipeLook.dress(works, works.plan()[0], works.plan()[1])
 

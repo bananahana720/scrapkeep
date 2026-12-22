@@ -42,7 +42,7 @@ const WALL_IN_M := 1.4
 const BULK_M := 6.0
 ## The light through a fire door: how far before the door it hangs, and how far it carries.
 const FIRE_OUT_M := 0.2
-const FIRE_REACH_M := 15.0
+const FIRE_REACH_M := 7.0
 const HALL_DAYLIGHT := 0.42
 const BAY_M := 7.4
 const PIER_WIDE_M := 1.1
@@ -60,7 +60,9 @@ const FLOOR_M := 3.0
 const MODELS := "res://assets/models/world_one/"
 ## What the walls of the hall throw back at each other, in place of the open sky.
 const HALL_AMBIENT := Color(0.40, 0.36, 0.31)
-const HALL_AMBIENT_ENERGY := 0.75
+const HALL_AMBIENT_ENERGY := 1.0
+## The way the day falls through the windows of the hall: steep enough to reach the channel under them.
+const HALL_DAY := Vector3(0.66, -0.70, 0.27)
 const FLOOR_LIFT_M := 0.03
 ## A bank that dips under the floor lies on it as plates instead.
 const LAID_M := 0.07
@@ -162,6 +164,7 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 		WorkerThreadPool.add_group_task(_work.bind(jobs), jobs.size(), -1, true, "dress the pipe works"))
 	var shafts := SunShafts.new()
 	shafts.floor_y = hall.position.y
+	shafts.day = HALL_DAY.normalized()
 	var fires := PackedVector4Array()
 	var ways := PackedVector3Array()
 	for part in parts:
@@ -171,6 +174,10 @@ static func dress(works: Node3D, rows: Array, ground: Callable) -> Node3D:
 			fires.append(Vector4(fire[0].x, fire[0].y, fire[0].z, FIRE_REACH_M))
 			ways.append(fire[1])
 		whole.add_child(part)
+	for row: Dictionary in rows:
+		if row.get("kind", "") == "board" and whole.has_node(String(row["id"])):
+			for view: MeshInstance3D in whole.get_node(String(row["id"])).find_children("*", "MeshInstance3D", false, false):
+				view.layers = 1 << (SunShafts.WindowLamps.WALL_LAYER - 1)
 	whole.add_child(shafts)
 	fires.resize(4)
 	ways.resize(4)
