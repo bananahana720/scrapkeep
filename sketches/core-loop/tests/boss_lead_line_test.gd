@@ -731,7 +731,7 @@ func _brindle_run(boss, hold: String, path: Array, contact := 0.0) -> Dictionary
 			var nose: float = Requisition.HULL.z * 0.5 + boss.CHARGE_REACH
 			var meet: Vector3 = Works.cut_off(boss.arena, path[pre + k][0], path[pre + k][1], boss.ship.global_position, out["tell"], nose,
 				Requisition.HULL.z * 0.5 + Tuning.RADIUS)
-			out["swung"] = rad_to_deg((meet - boss.ship.global_position).slide(Vector3.UP).angle_to(boss._charge["heading"]))
+			out["swung"] = rad_to_deg((meet - boss.ship.global_position).slide(Vector3.UP).angle_to(boss.charge_aim().heading))
 			continue
 		if _geometry(lane.descriptor()) != _geometry(drawn):
 			out["moved"] = 1
@@ -961,12 +961,13 @@ func _rest_at_bank_check(boss, centre: Vector3) -> void:
 			_place(path[pre + k][0], path[pre + k][1])
 			PackPressure.observe_tick(path[pre + k][1], DT, CRUISE)
 			boss.advance(DT)
-			if length < 0.0 and boss._charge.get("state", "") == boss.CHARGE_BRACE and not boss._charge["hazard"].aiming():
-				length = float(boss._charge["length"])
+			var run: Dictionary = boss._charge
+			if length < 0.0 and run.get("state", "") == boss.CHARGE_BRACE and not run["hazard"].aiming():
+				length = float(run["length"])
 			if length >= 0.0:
-				var back: float = (boss.ship.global_position - from).dot(Vector3(boss._charge["heading"])) if boss._charge.has("heading") else 0.0
+				var back: float = (boss.ship.global_position - from).dot(Vector3(run["heading"])) if run.has("heading") else 0.0
 				backward = maxf(backward, -back)
-				if boss._charge.get("state", "") not in [boss.CHARGE_BRACE, boss.CHARGE_RUN]:
+				if run.get("state", "") not in [boss.CHARGE_BRACE, boss.CHARGE_RUN]:
 					break
 		shortest = minf(shortest, length)
 	_report("Brindle's charge from the bank is a charge, not a step back", shortest >= boss.CHARGE_MIN_LANE and backward < 0.05,
