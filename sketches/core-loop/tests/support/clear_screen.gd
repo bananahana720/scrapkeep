@@ -15,4 +15,6 @@ static func now(game) -> void:
 	if crew != null:
 		crew.bubble.stand_down()
 	game.hud.launch_card.hide()
+	# drop_all forgets who holds the card without telling them, so a find card comes down here.
+	game.presentation.ceremony.view.card = {}
 	game.ctx.screen_busy.drop_all()
