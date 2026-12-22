@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "2f7c539db594e1ac4b19debeebc080b04ce362f8a55e33038672e968bcde4f08",
+  "bake_sha256": "4532db643502dfe55cc7e685460516c547bb48e81d75700f07296eaf16a87f67",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 986964,
-  "edges": 300161,
+  "bytes": 988363,
+  "edges": 299961,
   "first_failed": "",
   "flags": {
     "deck": 327,
     "door_ok": 39919,
     "line": 387,
     "open": 40630,
-    "sight_ok": 8773,
+    "sight_ok": 8746,
     "under": 0
   },
   "full_visit_m": 2005,
   "full_visit_ratio": "1.402",
-  "graph_sha256": "86223d5a3bcd18b74a5cd358898944ac1f8746d5dd216c6b3699cdd76541e145",
+  "graph_sha256": "867ad54972a060650c92d87cfcf0bd6194d66ab528b2e52fa493769e66f9ae25",
   "line_errors": [],
   "line_path_nodes": 134,
   "longest_est_m": 5567,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "10d2fc182f5f3818b5b0dfc85cca5d681fe69ba77b3bb26cb9ff7f193eea7cf3",
+  "park_sha256": "d6f04492ebbc764a9b804c7dd5229ee2d014eeb886f6f8309cdcde3325bd7456",
   "pockets": [
     {
       "clear_ring": [],
@@ -206,7 +206,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1430,
-    "farther_share": "0.138",
+    "farther_share": "0.139",
     "ok": true,
     "run": true
   },
@@ -229,7 +229,7 @@
     "anchors": [
       {
         "cost": 1490.8,
-        "d_landmark": 64.6,
+        "d_landmark": 64.7,
         "name": "head_house_trusses",
         "on_route": false,
         "rank": 1,
@@ -476,11 +476,11 @@
         "viable": true
       }
     ],
-    "count": 132,
+    "count": 136,
     "crossings": {
-      "drop": 61,
+      "drop": 63,
       "ride": 51,
-      "walk": 235
+      "walk": 244
     },
     "hidden": [
       {

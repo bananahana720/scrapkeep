@@ -5,7 +5,7 @@
  "time_of_day": "morning",
  "spawn": {"at": [-448, -652], "heading_deg": 32.0},
  "atlas": {"origin": [460, 1600], "heading_deg": 0},
- "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken"},
+ "exit": {"kind": "launch", "speed_cruise": 1.0, "opens": "warden_broken", "river": {"foot": [270, 0, 480], "axis": "x", "profile": "channel", "width_m": 16, "run_m": 180, "fall_m": 14, "spill_mps": 24, "pickup_s": 20}},
  "approach": {"to": "slag_bowl", "smoke": [900, 480]},
  "arrives": {"kind": "land", "speed_cruise": 1.0, "from": "dam gate", "drop_m": 26},
  "play_rect": [-780, -780, 1300, 1560],
@@ -15,7 +15,7 @@
   {"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 200, 1300, 580], "grade": "flume_headhouse"}
  ],
  "cable_rows": [],
- "landmark": {"id": "penstock_tower", "kind": "penstock_tower", "at": [270, 510], "size": [140, 90, 120], "yaw_deg": 31, "recipe": "landmark_penstock_tower", "budget": "hero_landmark", "sight_top": [300, 90.0, 560], "sight_share": 0.85, "beacon": [230, 480], "reach_m": 30, "warden": {"family": "reactor", "mounting": "flume", "anchor": [230, -2.0, 470], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-3.1, 4, 3.9], [3.1, 4, -3.9]], "harpoon_anchor": true}, "bay_dock": {"at": [239, 480], "facing_deg": 90}, "gate_slots": [{"at": [300, 466], "facing_deg": 90}, {"at": [300, 480], "facing_deg": 90}, {"at": [300, 494], "facing_deg": 90}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "headhouse_relic_plate"},
+ "landmark": {"id": "penstock_tower", "kind": "penstock_tower", "at": [270, 510], "size": [140, 90, 120], "yaw_deg": 31, "recipe": "landmark_penstock_tower", "budget": "hero_landmark", "sight_top": [345, 90.0, 600], "sight_share": 0.85, "beacon": [230, 480], "reach_m": 30, "warden": {"family": "reactor", "mounting": "flume", "anchor": [230, -2.0, 470], "path": [], "hardpoints": 3, "hardpoint_offsets": [[0, 1.6, 0], [-3.1, 4, 3.9], [3.1, 4, -3.9]], "harpoon_anchor": true}, "bay_dock": {"at": [239, 480], "facing_deg": 90}, "gate_slots": [{"at": [300, 466], "facing_deg": 90}, {"at": [300, 480], "facing_deg": 90}, {"at": [300, 494], "facing_deg": 90}], "light": "ancient_beam", "music": "landmark_hum", "fragment": "headhouse_relic_plate"},
  "waymarks": ["drop_in", "butte_gap", "siphon_camp", "headhouse_overlook", "landmark"],
  "routes": [
   {"id": "flume_upper", "from": "drop_in", "to": "butte_gap", "via": ["weir_deck", "weir_chute", "flume_weir_reach", "flume_gap_reach"]},
@@ -169,7 +169,10 @@
   {"id": "weir_wall_nw", "element": "ground", "landform": "mesa_rim", "society": "none", "at": [-580.0, -720.0], "y": null, "size": [180, 40, 140], "yaw_deg": 0.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "talus_mesa", "hole": false, "budget": "landform", "routes": [], "fragment": "", "end_slope": 0.65, "side_slope": 0.55, "rim_rough": 1.6},
   {"id": "canal_country_ramp", "element": "ground", "landform": "dry_wash", "society": "none", "at": [0.0, -333.0], "y": null, "size": [90.0, 15.0, 2000.0], "yaw_deg": 0.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": "", "round_m": 24.0},
   {"id": "canal_country_mid_ramp", "element": "ground", "landform": "dry_wash", "society": "none", "at": [0.0, -98.0], "y": null, "size": [100.0, 15.0, 2000.0], "yaw_deg": 0.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": "", "round_m": 24.0},
-  {"id": "siphon_foot_ramp", "element": "ground", "landform": "canal", "society": "none", "at": [81.3, 135.4], "y": null, "size": [64.0, 15.0, 2400.0], "yaw_deg": 31.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": "", "round_m": 16.0}
+  {"id": "siphon_foot_ramp", "element": "ground", "landform": "canal", "society": "none", "at": [81.3, 135.4], "y": null, "size": [64.0, 15.0, 2400.0], "yaw_deg": 31.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": "", "round_m": 16.0},
+  {"id": "exit_river_cut_1", "element": "half_pipe", "landform": "canal", "society": "dam_era", "at": [380.0, 480.0], "y": null, "size": [220.0, 6.0, 22.0], "yaw_deg": 90.0, "verb": "pump", "ride_fact": "ride_chute", "home": "", "recipe": "", "stamp": "wash", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "exit_river_cut_2", "element": "half_pipe", "landform": "canal", "society": "dam_era", "at": [400.0, 480.0], "y": null, "size": [160.0, 4.0, 22.0], "yaw_deg": 90.0, "verb": "pump", "ride_fact": "ride_chute", "home": "", "recipe": "", "stamp": "wash", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "exit_river_cut_3", "element": "half_pipe", "landform": "canal", "society": "dam_era", "at": [425.0, 480.0], "y": null, "size": [110.0, 4.0, 22.0], "yaw_deg": 90.0, "verb": "pump", "ride_fact": "ride_chute", "home": "", "recipe": "", "stamp": "wash", "hole": false, "budget": "landform", "routes": [], "fragment": ""}
  ],
  "event_rows": [
   {"id": "wasteway_flash_flood", "kind": "flash_flood", "family": "natural", "site": "wasteway_chute", "trigger": {"on": "clock_tier", "value": 1}, "weight": 0.6, "telegraph": {"lead_s": 5.0, "form": "flood_rising", "on_bar": true}, "live_s": 30.0, "effect": {"depth_m": 1.2, "fill_s": 4.0, "material": "water"}, "route_change": {"closes": ["canal_lower"], "opens": ["wasteway_wall"]}, "hold_clear_m": 15.0, "cooldown_s": 120.0, "once": false, "music_cue": {"telegraph": "riser_natural", "land": "drop_flash_flood"}},

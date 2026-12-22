@@ -916,7 +916,7 @@ def build_dam():
 FLUME_DRUM = (230.0, 480.0)
 FLUME_FLOOR = -14.0
 FLUME_WALL = (40.0, 42.0)
-FLUME_TOWER = (300.0, 560.0)
+FLUME_TOWER = (345.0, 600.0)
 FLUME_ANCHOR = (230.0, -2.0, 470.0)
 FLUME_PARAPET = (("W", 462.0, 504.0), ("N", 212.0, 268.0), ("S", 204.0, 238.0))
 FLUME_LINE_CROSSINGS = ((188.0, 445.0), (189.0, 441.0), (253.0, 438.0))
@@ -964,7 +964,7 @@ def build_penstock_tower():
     assert grade["yaw_deg"] == 90, "the drum service grade must run east from the liner"
     grade_z = grade["at"][1]
     half_width = grade["size"][2] / 2
-    opening = (grade_z - half_width, grade_z + half_width)
+    opening = (grade_z - half_width, 488.0)
 
     def liner_face(surface, name, out, points, color, skin_inset):
         inward = vscale(F.dir_local(*out), -1.0)
@@ -1138,9 +1138,41 @@ def build_penstock_tower():
                 d = d0 + (d1w - d0) * (y - FLUME_FLOOR) / 14.0 - inset - 0.03
                 pts.append((cx + along[0] * aa + out[0] * d, y, cz + along[1] * aa + out[1] * d))
             liner_face(s2, name, out, pts, lerp(col("stain"), col("rust"), rnd(k, ord(name), 5)), inset + 0.03)
-    empties = {"sight_top": (tc[0], 90.0, tc[1]), "beam_root": (tc[0], 90.0, tc[1]), "warden_anchor": L(*FLUME_ANCHOR)}
+    # Exit river sluice gate frame and two dry closed leaves at x = 300 across the 16 m channel (z = 472..488).
+    gx, gz0, gz1, gy_bot, gy_top = 300.0, 472.0, 488.0, -7.0, 6.0
+    gz_mid = 0.5 * (gz0 + gz1)
+    for pz in (gz0 - 1.4, gz1 + 1.4):
+        pc = [L(gx - 2.0, 0.0, pz - 1.4), L(gx + 2.0, 0.0, pz - 1.4), L(gx + 2.0, 0.0, pz + 1.4), L(gx - 2.0, 0.0, pz + 1.4)]
+        slab(e, [(p[0], p[2]) for p in pc], FLUME_FLOOR, gy_top + 1.5, col("concrete_dk"), col("concrete_lt"))
+        slab(colm, [(p[0], p[2]) for p in pc], gy_bot, gy_top + 1.5, col("concrete"))
+    # Vertical steel guide tracks tie the overhead lintel down through the piers to the foundation.
+    for pz in (gz0 - 0.1, gz1 + 0.1):
+        gp = L(gx, 0.0, pz)
+        box(st, (gp[0] - 0.55, FLUME_FLOOR, gp[2] - 0.55), (gp[0] + 0.55, gy_top + 2.0, gp[2] + 0.55), col("iron"))
+    # Concrete sill connecting both piers beneath the closed gate leaves.
+    sc = [L(gx - 1.4, 0.0, gz0 - 1.4), L(gx + 1.4, 0.0, gz0 - 1.4), L(gx + 1.4, 0.0, gz1 + 1.4), L(gx - 1.4, 0.0, gz1 + 1.4)]
+    slab(e, [(p[0], p[2]) for p in sc], FLUME_FLOOR, gy_bot + 0.1, col("concrete_dk"), col("concrete"))
+    # Overhead steel lintel girder spanning the river mouth (well clear of any rolling ball).
+    beam(st, L(gx, gy_top + 0.6, gz0 - 0.5), L(gx, gy_top + 0.6, gz1 + 0.5), 2.0, 2.6, col("iron"))
+    beam(st, L(gx, gy_top + 1.8, gz0 - 0.5), L(gx, gy_top + 1.8, gz1 + 0.5), 0.7, 0.8, col("iron_hi"))
+    gate_l, gate_r = View("gate_l"), View("gate_r")
+    hinge_l = L(gx, -1.0, gz0)
+    hinge_r = L(gx, -1.0, gz1)
+    for leaf_view, za, zb, hinge in ((gate_l, gz0 - 0.4, gz_mid - 0.01, hinge_l), (gate_r, gz_mid + 0.01, gz1 + 0.4, hinge_r)):
+        lc = [L(gx - 0.45, 0.0, za), L(gx + 0.45, 0.0, za), L(gx + 0.45, 0.0, zb), L(gx - 0.45, 0.0, zb)]
+        rel = [(p[0] - hinge[0], p[2] - hinge[2]) for p in lc]
+        slab(leaf_view["steel"], rel, FLUME_FLOOR + 1.0, gy_top - 0.2, col("iron"), col("iron_hi"))
+        for ry in (gy_bot + 2.2, gy_bot + 5.2, gy_bot + 8.2, gy_bot + 11.2):
+            p0, p1 = L(gx, ry + 1.0, za + 0.1), L(gx, ry + 1.0, zb - 0.1)
+            beam(leaf_view["steel"], (p0[0] - hinge[0], ry + 1.0, p0[2] - hinge[2]),
+                 (p1[0] - hinge[0], ry + 1.0, p1[2] - hinge[2]), 0.35, 1.15, col("iron_hi"))
+    empties = {
+        "sight_top": (tc[0], 90.0, tc[1]), "beam_root": (tc[0], 90.0, tc[1]), "warden_anchor": L(*FLUME_ANCHOR),
+        "gate_l_hinge": hinge_l, "gate_r_hinge": hinge_r,
+    }
     empties.update({k: L(*v) for k, v in hp.items()})
-    return {"base": base, "exempt": exempt, "col": colm, "nodes": [], "empties": empties, "mid": mid, "far": far,
+    nodes = [(gate_l, hinge_l), (gate_r, hinge_r)]
+    return {"base": base, "exempt": exempt, "col": colm, "nodes": nodes, "empties": empties, "mid": mid, "far": far,
             "shells": (s1, s2), "shell_slot": "enamel", "clear": CLEAR}
 
 
