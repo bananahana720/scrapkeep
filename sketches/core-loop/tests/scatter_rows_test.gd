@@ -463,11 +463,18 @@ func _plain_slopes() -> void:
 		plain_total += plain.size()
 		if plain.is_empty():
 			continue
-		# The chunks under the plain slopes' centres, every kit row.
+		# The chunks under the plain slopes' intersection with play_rect (a mesa_edge's centre may sit outside it).
 		var cells := {}
 		for row: Dictionary in plain:
-			var at: Vector2 = ParkMap._v2(row["at"])
-			cells[Vector2i(floori((at.x + ParkTerrain.HALF) / ParkTerrain.TILE_M), floori((at.y + ParkTerrain.HALF) / ParkTerrain.TILE_M))] = true
+			var box := ParkStamps.bounds(ParkStamps.frame(row))
+			var clip := Rect2(box[0], box[1], box[2] - box[0], box[3] - box[1]).intersection(map.play_rect)
+			if clip.size.x <= 0.0 or clip.size.y <= 0.0:
+				continue
+			var c0 := Vector2i(floori((clip.position.x + ParkTerrain.HALF) / ParkTerrain.TILE_M), floori((clip.position.y + ParkTerrain.HALF) / ParkTerrain.TILE_M))
+			var c1 := Vector2i(floori((clip.end.x + ParkTerrain.HALF) / ParkTerrain.TILE_M), floori((clip.end.y + ParkTerrain.HALF) / ParkTerrain.TILE_M))
+			for cx in range(maxi(0, c0.x), mini(9, c1.x) + 1):
+				for cz in range(maxi(0, c0.y), mini(9, c1.y) + 1):
+					cells[Vector2i(cx, cz)] = true
 		var on_plain := {}
 		var on_built := 0
 		for row: Dictionary in ScatterRows.PARK_KIT:
@@ -669,13 +676,13 @@ func _lane_mask_shape(map, graph, mask: Dictionary) -> void:
 	t.check("routed ride edges and chords add cells beyond LINE (dam, routes emptied)", all_cells > line_cells, "%d vs %d" % [all_cells, line_cells])
 
 
-# A square routed row adds nothing beyond LINE and the ride edges: park_sinkhole's cinder_cone, taken out of the park
+# A square routed row adds nothing beyond LINE and the ride edges: park_sinkhole's east_chamber, taken out of the park
 # data, leaves the mask as it was.
 func _lane_square_row(map, graph, mask: Dictionary) -> void:
 	var trimmed: Dictionary = map.park.duplicate(false)
-	trimmed["park_rows"] = (map.park["park_rows"] as Array).filter(func(r: Dictionary) -> bool: return r["id"] != "cinder_cone")
+	trimmed["park_rows"] = (map.park["park_rows"] as Array).filter(func(r: Dictionary) -> bool: return r["id"] != "east_chamber")
 	var without := ParkMap.build_lane_mask(graph, trimmed, "park_sinkhole")
-	t.check("a square routed row adds no cells to the mask (sinkhole cinder_cone)", (map.park["park_rows"] as Array).size() == trimmed["park_rows"].size() + 1 and without["cells"] == mask["cells"])
+	t.check("a square routed row adds no cells to the mask (sinkhole east_chamber)", (map.park["park_rows"] as Array).size() == trimmed["park_rows"].size() + 1 and without["cells"] == mask["cells"])
 
 
 # A threaded and a main-thread chunked build of one real park (its mask is not empty) give the same buffers.

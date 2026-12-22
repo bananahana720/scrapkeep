@@ -7,9 +7,8 @@ extends SceneTree
 #     lane-edge post on a kept post: flume hollow_trestles drew two at (-187, -147));
 # (b) every dropped post has a kept post within ANCHOR_POST_M, so the ground it covered stays covered;
 # (c) a field's own posts are untouched: its kept posts are anchor_posts' own, in order, and every one-post field (an
-#     authored anchor such as crown tarn_west_gap_anchor) keeps its post, but for sinkhole cannon_tube_fill_45, authored
-#     on the very spot of cannon_tube_post_2o;
-# (d) the dam drops posts (its pairs exist: the positive control), and the drops are pinned per park;
+#     authored anchor such as crown tarn_west_gap_anchor) keeps its post;
+# (d) the crown drops posts (its pairs exist: the positive control), and the drops are pinned per park;
 # (e) the perch tops are the kept posts: every PerchPoints.derive top stands on one.
 # Evidence limit: placement data only; the look is the clip audit's stills.
 
@@ -18,10 +17,8 @@ const PerchPoints := preload("res://src/world/perch_points.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
-# Posts dropped per park at the head that added field_posts (counted by this test, printed below).
-const DROPPED := {"dam": 517, "flume": 0, "pit": 0, "sinkhole": 1, "islands": 211, "crown": 598}
-# One-post fields that lose their post: sinkhole cannon_tube_fill_45 and cannon_tube_post_2o share (-24.5, -298.0).
-const LOST_SINGLE := {"sinkhole": 1}
+# Posts dropped per park (counted by this test, printed below). The dam has no overlapping fields.
+const DROPPED := {"dam": 0, "flume": 0, "pit": 0, "sinkhole": 0, "islands": 211, "crown": 598}
 
 var _t := T.new("park_field_posts_test")
 
@@ -77,11 +74,11 @@ func _run() -> void:
 			lonely += 0 if near else 1
 		_t.check("(b) %s: every dropped post has a kept post within %.0f m (%d dropped)" % [name, gap, dropped.size()], lonely == 0, "%d alone" % lonely)
 		_t.check("(c) %s: kept posts are each field's own, in order" % name, own_ok)
-		_t.eq("(c) %s: one-post fields that lose their post (only to another one-post field on the same spot)" % name, lost_single, int(LOST_SINGLE.get(name, 0)))
+		_t.eq("(c) %s: one-post fields that lose their post" % name, lost_single, 0)
 		print("park_field_posts_test: %s keeps %d posts, drops %d" % [name, points.size(), dropped.size()])
 		_t.eq("(d) %s posts dropped" % name, dropped.size(), int(DROPPED[name]))
-		if name == "dam":
-			_t.check("(d) the dam's overlapping fields drop posts (the positive control)", dropped.size() > 0)
+		if name == "crown":
+			_t.check("(d) the crown's overlapping fields drop posts (the positive control)", dropped.size() > 0)
 			var flat := func(_x: float, _z: float) -> float: return 0.0
 			var tops := PerchPoints.derive(park, flat)
 			var stray := 0
@@ -92,5 +89,5 @@ func _run() -> void:
 						on_kept = true
 						break
 				stray += 0 if on_kept else 1
-			_t.check("(e) dam perch tops stand on kept posts only (%d tops, %d kept posts)" % [tops.size(), points.size()], stray == 0 and tops.size() <= points.size(), "%d tops off the kept posts" % stray)
+			_t.check("(e) crown perch tops stand on kept posts only (%d tops, %d kept posts)" % [tops.size(), points.size()], stray == 0 and tops.size() <= points.size(), "%d tops off the kept posts" % stray)
 	quit(_t.verdict())
