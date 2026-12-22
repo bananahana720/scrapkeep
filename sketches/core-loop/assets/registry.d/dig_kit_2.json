@@ -469,8 +469,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable squared timber log albedo with vertical grain."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -480,8 +480,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable normal map for vertical timber posts."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -491,8 +491,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_post]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable roughness map for vertical timber posts."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -502,8 +502,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable squared timber log albedo with horizontal grain."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -513,8 +513,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable normal map for horizontal timber beams."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   },
   {
@@ -524,8 +524,8 @@
    "ships": true,
    "loader": "src/presentation/dig_scenery.gd NB3_W2_PBR[timber_beam]",
    "provenance": {
-    "recipe": "tools/blender/world_two/dig2_pbr_bake.py",
-    "note": "1024x1024 tileable roughness map for horizontal timber beams."
+    "recipe": "tools/build_materials.py",
+    "source": "assets/textures/pbr/materials.LICENSE.txt (Poly Haven, CC0)"
    }
   }
  ]
