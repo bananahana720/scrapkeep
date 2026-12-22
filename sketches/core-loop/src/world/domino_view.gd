@@ -6,6 +6,9 @@ extends Node3D
 const DominoFall := preload("res://src/world/domino_fall.gd")
 
 const MODELS := "res://assets/models/world_one/"
+# The slabs move while they still wear their standing shape, so both shapes take the slot whose grain travels with the
+# block; the standing stone's grain is fixed to the world and would slide across them as they fall.
+const ROCK_SLOT := "world_rock_loose"
 const VIEW_END_M := 900.0
 const STAY_M := 0.7
 # How close the ball comes before the first slab starts to shed grit.
@@ -19,6 +22,7 @@ const MARK_DARK := Color(0.08, 0.06, 0.05, 0.42)
 const MARK_EDGE := Color(0.96, 0.62, 0.12, 0.62)
 const WEDGE_THROW := Vector3(6.0, 9.0, 0.55)
 const WEDGE_GONE_S := 3.0
+const WEDGE_DUST_M := 5.0
 const HOUSE_M := Vector3(8.0, 4.4, 5.0)
 const ROOF_M := 2.4
 const WINDOW_M := Vector2(2.6, 2.0)
@@ -117,7 +121,8 @@ func knock(speed: float, along: Vector3) -> void:
 	_wedge_velocity = along * speed * WEDGE_THROW.z - side * WEDGE_THROW.x + Vector3.UP * WEDGE_THROW.y
 	_grit.emitting = false
 	_marks[0].visible = true
-	puff(_wedge_home.origin + Vector3.UP, 0.25)
+	# Beyond the wedge: the ball is on top of it, and a cloud there fills the camera.
+	puff(_wedge_home.origin - side * WEDGE_DUST_M + Vector3.UP, 0.12)
 
 
 func puff(at: Vector3, amount: float) -> void:
@@ -337,9 +342,28 @@ func _meshes(model: String) -> Array:
 	for node: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var authored := node.mesh.surface_get_material(0)
 		var kind := authored.resource_name if authored != null else "dam_concrete"
-		out.append([node.mesh, _material.call(kind)])
+		if kind == "concrete" and model.begins_with("domino_slab"):
+			out.append(_rock(node.mesh))
+		else:
+			out.append([node.mesh, _material.call(kind)])
 	scene.free()
 	return out
+
+
+# A slab's body as [mesh, material] for the shared rock slot. The rock shader reads vertex colour as a mask (dust red,
+# wet green, varnish blue), so the tint baked into the model becomes one that keeps its joints and streaks.
+static func _rock(mesh: Mesh) -> Array:
+	var arrays := mesh.surface_get_arrays(0)
+	var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in paint.size():
+		var light := paint[i].get_luminance()
+		paint[i] = Color(clampf((light - 0.35) * 2.0, 0.0, 0.5), 0.0, clampf((0.28 - light) * 3.0, 0.0, 0.7))
+	arrays[Mesh.ARRAY_COLOR] = paint
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var slot := StandardMaterial3D.new()
+	slot.resource_name = ROCK_SLOT
+	return [out, slot]
 
 
 func _batch(part: Array, count: int) -> MultiMeshInstance3D:

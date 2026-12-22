@@ -2,18 +2,27 @@ extends SceneTree
 
 # Pictures of the Flume's first trough and its run of slabs, from the real game.
 #   -- --out=<absolute dir>   four stills
-#   -- --drive                one drive from the weir to the yard, for --write-movie
+#   -- --drive                for --write-movie: one drive from the weir to the yard, then a cut to the climb up the
+#                             fallen last slab to the ledge
 # Needs a rendered display.
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
+const DominoFall := preload("res://src/world/domino_fall.gd")
 
 const SIZE := Vector2i(1600, 900)
 const STAGE := 2
 const ENTRY_M := 6.0
 const ENTRY_MPS := 14.0
 const DRIVE_S := 36.0
+const AFTER_FALL_S := 3.0
+const CLIMB_S := 14.0
+const CLIMB_FROM_M := 40.0
+const CLIMB_AIM_M := 14.0
+const CLIMB_MPS := 14.0
+const LINED_UP_M := 9.0
+const CRATES_AT := Vector3(-308.4, 66.0, -211.4)
 const AHEAD_M := 14.0
 const YARD_AT := Vector3(-258.0, 48.0, -290.0)
 
@@ -81,9 +90,9 @@ func _enter() -> void:
 	_game.flow.enter_stage(STAGE, Vector3.ZERO, false)
 	for i in 900:
 		await process_frame
-		if _game.ctx.terrain.is_ready(1) and _game.flow.in_play() and i > 120:
+		if _game.ctx.terrain.is_ready(STAGE) and _game.flow.in_play() and i > 120:
 			break
-	if _game.ctx.world.domino_runs.is_empty():
+	if _game.world.domino_runs.is_empty():
 		printerr("flume_domino_capture: this stage has no run of slabs")
 		quit(1)
 
@@ -94,7 +103,7 @@ func _line() -> Variant:
 
 func _film() -> void:
 	var line = _line()
-	var run = _game.ctx.world.domino_runs[0]
+	var run = _game.world.domino_runs[0]
 	var at: Vector3 = line.at(ENTRY_M) + Vector3.UP * 1.05
 	var steer := Steer.new()
 	steer.player = _game.player
@@ -105,24 +114,66 @@ func _film() -> void:
 	print("DRIVE_STARTS frame=%d" % Engine.get_process_frames())
 	var time := 0.0
 	var said := 0
-	while time < DRIVE_S:
+	var all_down := 0.0
+	while time < DRIVE_S and all_down < AFTER_FALL_S:
 		await process_frame
 		var step := root.get_process_delta_time()
 		time += step
+		if run.lying() == run.count():
+			all_down += step
 		var ball: Vector3 = _game.player.shown_position()
 		var d: float = line.locate(ball).x
 		steer.target = line.at(d + AHEAD_M) if d < line.total - AHEAD_M else YARD_AT
-		var way: Vector3 = steer.target - ball
-		_game.ctx.camera.yaw = lerp_angle(_game.ctx.camera.yaw, atan2(-way.x, -way.z), 1.0 - exp(-2.5 * step))
+		_look(steer.target - ball, step)
 		if int(time) > said:
 			said = int(time)
 			print("DRIVE t=%d d=%.0f at=(%.0f,%.0f,%.0f) v=%.1f slabs_down=%d" % [said, d, ball.x, ball.y, ball.z,
 				_game.player.state.velocity.length(), run.lying()])
+	await _climb(steer, run)
+
+
+func _look(way: Vector3, step: float) -> void:
+	_game.ctx.camera.yaw = lerp_angle(_game.ctx.camera.yaw, atan2(-way.x, -way.z), 1.0 - exp(-2.5 * step))
+
+
+# The cut: the ball rolls at the fallen last slab, up it, and into what stands on the ledge.
+func _climb(steer: Steer, run: Node) -> void:
+	while run.lying() < run.count():
+		await process_frame
+	var last: int = run.count() - 1
+	var lies: Transform3D = run.transform_of(last)
+	var axis := Vector3(-lies.basis.z.x, 0.0, -lies.basis.z.z).normalized()
+	var foot: Vector3 = run.fall.slabs[last].pivot
+	var top: Vector3 = lies * Vector3(0.0, DominoFall.HEIGHT_M, DominoFall.THICK_M)
+	var start := foot - axis * CLIMB_FROM_M
+	start.y = _game.ctx.terrain.height(start.x, start.z) + 1.4
+	steer.target = foot - axis * CLIMB_AIM_M
+	_game.player.reset_to(start, axis * CLIMB_MPS)
+	_game.ctx.camera.snap(axis)
+	print("CLIMB_STARTS frame=%d" % Engine.get_process_frames())
+	var lined_up := false
+	var up := false
+	var time := 0.0
+	var said := 0
+	while time < CLIMB_S:
+		await process_frame
+		var step := root.get_process_delta_time()
+		time += step
+		var ball: Vector3 = _game.player.shown_position()
+		if not lined_up and Vector2(ball.x - steer.target.x, ball.z - steer.target.z).length() < LINED_UP_M:
+			lined_up = true
+		up = up or ball.y > top.y - 0.5
+		steer.target = CRATES_AT if up else (top + axis * 8.0 if lined_up else foot - axis * CLIMB_AIM_M)
+		_look(steer.target - ball, step)
+		if int(time) > said:
+			said = int(time)
+			print("CLIMB t=%d at=(%.0f,%.0f,%.0f) v=%.1f up=%s" % [said, ball.x, ball.y, ball.z,
+				_game.player.state.velocity.length(), up])
 
 
 func _stills() -> void:
 	var line = _line()
-	var run = _game.ctx.world.domino_runs[0]
+	var run = _game.world.domino_runs[0]
 	_game.player.set_frozen(true)
 	_game.player.body().global_position = Vector3(-700, 400, 700)
 	_game.presentation.hide_ui()

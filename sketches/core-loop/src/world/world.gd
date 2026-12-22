@@ -648,6 +648,8 @@ func _host_set_pieces(stage: int, map) -> void:
 		var run := DominoRun.new()
 		ctx.root.add_child(run)
 		run.setup(ctx, row, ground, dress)
+		if dress.is_valid():
+			presentation.dress_world_rock(run)
 		domino_runs.append(run)
 		_set_pieces.append(run)
 

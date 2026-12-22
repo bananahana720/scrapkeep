@@ -147,7 +147,31 @@ func _add_body(title: String, faces: PackedVector3Array) -> void:
 	add_child(body)
 
 
-func _show_shell(arrays: Array) -> void:
+# The shell is seen from inside by the ball and from below by everyone else, and the timber's material draws one side
+# only: each face goes in twice, wound and lit for its own side.
+static func _two_sided(shell: Array) -> Array:
+	var faces: PackedVector3Array = shell[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = shell[Mesh.ARRAY_COLOR]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for i in range(0, faces.size(), 3):
+		var out := (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).normalized()
+		for corner: int in [0, 1, 2, 0, 2, 1]:
+			points.append(faces[i + corner])
+			colors.append(tones[i + corner])
+		for side: float in [1.0, 1.0, 1.0, -1.0, -1.0, -1.0]:
+			normals.append(out * side)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
+
+
+func _show_shell(shell: Array) -> void:
+	var arrays := _two_sided(shell)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var view := MeshInstance3D.new()

@@ -13,7 +13,8 @@ extends SceneTree
 # (g) the mortar crew's machine is broken by the slab that reaches it;
 # (h) a run built again stands again;
 # (i) a ball rolling at cruise climbs the fallen ramp to the ledge, from a flat run-up and straight out of the trough.
-# (j) the real stage builds the run and the breakables on its own ground.
+# (j) the real stage builds the run and the breakables on its own ground;
+# (k) what the run and the trough draw builds, the slabs in the shared rock slot.
 # PLANT --plant-stop  -> (b) a slab stands in the trough, and (e) the ball runs into it
 # PLANT --plant-late  -> (c) the run takes longer than 9 s
 # PLANT --plant-short -> (d) the last slab falls short of the ledge
@@ -92,9 +93,10 @@ func _run() -> void:
 	yard.free()
 	await _parked()
 	_again()
+	_drawn()
 	await _stage()
 	# A script error ends only the function it is in, so a section cut short would leave its checks unmade and the run green.
-	t.eq("every section ran to its end", _ran, ["_rows", "_clear_of_the_trough", "_beat", "_ramp", "_machine", "_climbs", "_rides", "_parked", "_again", "_stage"])
+	t.eq("every section ran to its end", _ran, ["_rows", "_clear_of_the_trough", "_beat", "_ramp", "_machine", "_climbs", "_rides", "_parked", "_again", "_drawn", "_stage"])
 	quit(t.verdict())
 
 
@@ -535,6 +537,34 @@ func _parked() -> void:
 	_ran.append("_parked")
 
 
+# A headless stage hands the set pieces no materials, so what they draw is built here with stand-ins.
+func _drawn() -> void:
+	var dress := func(_kind: String) -> Material: return StandardMaterial3D.new()
+	var run := DominoRun.new()
+	root.add_child(run)
+	run.setup(null, row, ground, dress)
+	var slots := run.find_children("*", "MultiMeshInstance3D", true, false).map(
+		func(n: MultiMeshInstance3D) -> String: return n.material_override.resource_name if n.material_override != null else "")
+	t.eq("(k) both slab shapes wear the shared rock", slots.count("world_rock_loose"), 2)
+	var pieces := Destructibles.new()
+	root.add_child(pieces)
+	pieces.build({"destructible_rows": []}, {"no_visuals": true})
+	var chute := FlumeChute.new()
+	root.add_child(chute)
+	chute.setup(chute_row, ground, pieces, dress)
+	var staves := chute.find_child("Staves", true, false) as MeshInstance3D
+	var corners: PackedVector3Array = staves.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var up := 0
+	for i in range(0, corners.size(), 3):
+		# Godot draws the side from which a triangle's corners run clockwise.
+		up += int((corners[i + 2] - corners[i]).cross(corners[i + 1] - corners[i]).normalized().y > 0.7)
+	t.check("(k) the trough's floor is drawn facing the ball", up * 20 > corners.size() / 3, "%d of %d faces" % [up, corners.size() / 3])
+	chute.free()
+	pieces.free()
+	run.free()
+	_ran.append("_drawn")
+
+
 # Every check above hands the set pieces their ground itself. This one boots the game, so the world's own ground and
 # breakables are the ones they are built on.
 func _stage() -> void:
@@ -556,7 +586,7 @@ func _stage() -> void:
 		waited += 1
 	for i in 30:
 		await physics_frame
-	var runs: Array = game.ctx.world.domino_runs
+	var runs: Array = game.world.domino_runs
 	if t.check("(j) the real stage builds the slab run", runs.size() == 1, "%d runs" % runs.size()):
 		t.eq("(j) with all its slabs", runs[0].count(), row.slabs.size())
 		var astray := []
