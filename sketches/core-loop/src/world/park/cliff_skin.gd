@@ -7,7 +7,11 @@ const ROCK := "res://assets/park/cliff_rock.gdshader"
 const SIDE := 801
 const DRAW_M := 1500.0
 
+const FRAME_USEC := 1500
+
 var _path := ""
+var _pack: Resource
+var _next := 0
 static var _paint: ShaderMaterial
 
 
@@ -27,17 +31,24 @@ func start(map_id: String, threaded: bool) -> void:
 	name = "Cliffs"
 	_path = "res://assets/park/%s/cliffs.res" % map_id
 	if not threaded or ResourceLoader.load_threaded_request(_path) != OK:
-		_hang(load(_path))
-	set_process(not _path.is_empty())
+		_pack = load(_path)
+		_path = ""
+		_hang(-1)
+	set_process(not is_ready())
 
 
 func is_ready() -> bool:
-	return _path.is_empty()
+	return _path.is_empty() and _pack == null
 
 
 func _process(_delta: float) -> void:
-	if ResourceLoader.load_threaded_get_status(_path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		_hang(ResourceLoader.load_threaded_get(_path))
+	if not _path.is_empty():
+		if ResourceLoader.load_threaded_get_status(_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		_pack = ResourceLoader.load_threaded_get(_path)
+		_path = ""
+	_hang(Time.get_ticks_usec() + FRAME_USEC)
+	set_process(not is_ready())
 
 
 func _exit_tree() -> void:
@@ -46,24 +57,27 @@ func _exit_tree() -> void:
 		_path = ""
 
 
-func _hang(pack: Resource) -> void:
-	_path = ""
-	set_process(false)
-	if pack == null:
+# Hangs tiles in the world until the time is up, all of them for -1.
+func _hang(until: int) -> void:
+	if _pack == null:
 		push_warning("cliff_skin: no drawn rock")
 		return
 	if _paint == null:
 		_paint = ShaderMaterial.new()
 		_paint.shader = load(ROCK)
-	var meshes: Array = pack.get_meta(&"tiles")
-	var places: PackedVector3Array = pack.get_meta(&"places")
-	for i in meshes.size():
+	var meshes: Array = _pack.get_meta(&"tiles")
+	var places: PackedVector3Array = _pack.get_meta(&"places")
+	while _next < meshes.size():
 		var tile := MeshInstance3D.new()
-		tile.mesh = meshes[i]
-		tile.position = places[i]
+		tile.mesh = meshes[_next]
+		tile.position = places[_next]
 		tile.material_override = _paint
 		tile.visibility_range_end = DRAW_M
 		add_child(tile)
+		_next += 1
+		if until >= 0 and Time.get_ticks_usec() > until:
+			return
+	_pack = null
 
 
 static func reset_for_tests() -> void:

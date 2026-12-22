@@ -14,8 +14,8 @@ const ALLOWED_M := 0.3
 const BALL_TOP_M := 5.0
 # One point in this many is measured, a different set in every tile.
 const EVERY := 5
-# Half-metre spots of a whole park that a fold of the mesh may hide from the plan view.
-const STRAY := 2
+# Half-metre spots of a whole park that may stay open.
+const STRAY := 0
 
 var t := T.new("cliff_skin_test")
 

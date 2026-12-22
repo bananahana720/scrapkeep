@@ -1,0 +1,28 @@
+{
+ "assets": [
+  {
+   "id": "rubble",
+   "path": "res://assets/models/park/rubble.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/park/rubble.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/rubble.py",
+    "source": "assets/models/park/rubble.LICENSE.txt (Poly Haven, CC0)",
+    "note": "six fallen stones, each with 700 and with 110 faces"
+   }
+  },
+  {
+   "id": "rubble_normal.webp",
+   "path": "res://assets/models/park/rubble_normal.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/world/park/rubble.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/rubble.py",
+    "source": "assets/models/park/rubble.LICENSE.txt (Poly Haven, CC0)",
+    "note": "normals of the six stones side by side"
+   }
+  }
+ ]
+}

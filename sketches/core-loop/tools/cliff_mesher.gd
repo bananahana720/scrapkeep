@@ -3,7 +3,7 @@ extends RefCounted
 # Turns one tile of a park's drawn rock (src/world/park/cliff_shape.gd) into a mesh
 # with sharp edges: dual contouring on a lattice, then faces that are flat anyway
 # are thinned out. Neighbouring tiles of one fineness share the points on their
-# border. Where the fineness changes, a skirt reaches into the rock and closes the gap.
+# border. Where the fineness changes they overlap, and a skirt reaches into the rock.
 
 const CliffShape := preload("res://src/world/park/cliff_shape.gd")
 const TILE_M := 40.0
@@ -16,6 +16,7 @@ var CELLS := 50
 var LATTICE_M := 0.8
 var SIDE := 52
 var _thin_m := 0.06
+var _pad := 0
 
 var shape: CliffShape
 var points := PackedVector3Array()
@@ -42,10 +43,12 @@ func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
 	CELLS = FINENESS[fineness][0]
 	_thin_m = FINENESS[fineness][1]
 	LATTICE_M = TILE_M / CELLS
-	SIDE = CELLS + 2
+	# Where fine meets coarse the points do not match, so the coarse tile runs one cell on under the fine one.
+	_pad = 1 if skirt and fineness > 0 else 0
+	SIDE = CELLS + 2 + 2 * _pad
 	corner = Vector3(tile_x * TILE_M - CliffShape.HALF, 0.0, tile_z * TILE_M - CliffShape.HALF)
-	_tx = tile_x * CELLS - int(CliffShape.HALF / LATTICE_M) - 1
-	_tz = tile_z * CELLS - int(CliffShape.HALF / LATTICE_M) - 1
+	_tx = tile_x * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad
+	_tz = tile_z * CELLS - int(CliffShape.HALF / LATTICE_M) - 1 - _pad
 	if not _sample():
 		return false
 	var quads := _cross()
@@ -196,7 +199,7 @@ func _edge(quads: PackedInt32Array, a: int, c: int, level: int, axis: int, out_a
 			_planes.append(PackedFloat32Array())
 		_planes[id].append_array([spot.x, spot.y, spot.z, normal.x, normal.y, normal.z, plane])
 		ids.append(id)
-	if not whole or a < 1 or c < 1 or a > CELLS or c > CELLS:
+	if not whole or a < 1 or c < 1 or a > CELLS + 2 * _pad or c > CELLS + 2 * _pad:
 		return
 	# The engine draws the side from which a face runs clockwise.
 	if out_ahead:

@@ -105,6 +105,7 @@ var _sunk := []
 var _surface_slots := PackedByteArray()
 var _deck: Dictionary
 var _regions: Array = []
+var _skin: CliffSkin
 var _collision_tiles: Array[CollisionTile] = []
 # Loading, surface building and Jolt preparation can all be interrupted by a stage switch.
 class BuildCancel extends RefCounted:
@@ -327,7 +328,7 @@ static func build_region_maps(id: String, map: RefCounted) -> Dictionary:
 
 
 func is_ready() -> bool:
-	return phase == Phase.READY
+	return phase == Phase.READY and (_skin == null or _skin.is_ready())
 
 
 static func make_render(parent: Node, label: String, id := "", ahead := "") -> Node3D:
@@ -550,9 +551,9 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	baked = has_bake(id)
 	name = "Ground"
 	if terrain3d != null and CliffSkin.has_bake(id):
-		var skin := CliffSkin.new()
-		add_child(skin)
-		skin.start(id, threaded)
+		_skin = CliffSkin.new()
+		add_child(_skin)
+		_skin.start(id, threaded)
 		var stones := Rubble.new()
 		add_child(stones)
 		stones.start(id, threaded)

@@ -12,7 +12,7 @@ const STEP := 2.0
 const SIDE := 801
 const TIGHT_M := 0.2
 const TIGHT_TOP_M := 5.0
-const LOOSE_TOP_M := 9.0
+const LOOSE_TOP_M := 7.5
 const STEEP := 1.19
 const ON_WALL := 4
 const SINK_M := 0.12
@@ -21,17 +21,46 @@ const CALM_SINK_M := 0.1
 const BARE := 220
 
 # The beds are those of src/core/rock_beds.gd. Between the softest and the hardest rock run how far a
-# bed stands out and how far apart its joints are. round_m is how worn the edges are.
+# bed stands out (stand_m) and how far apart its upright joints are (joints_m). A bed takes over the
+# joints of the bed below as often as `through` says: always gives columns from foot to rim.
+# step_m is how far neighbours stand apart, round_m how worn the edges are, ledge how much of that
+# wear shows between beds, break_m how deep the broken corners go.
 const ROCKS := {
 	"sandstone": {
-		"stand_m": [-1.0, 0.65], "joints_m": [1.9, 7.2],
+		"stand_m": [-1.0, 0.65], "joints_m": [1.9, 7.2], "through": 0.3, "step_m": 2.6,
+		"break_m": 1.7, "ledge": 1.0,
 		"reach_m": 3.0, "round_m": 0.45, "missing": 0.16, "missing_m": 1.7, "slot": 0.30, "swell_m": 1.3, "chip_m": 0.24,
 	},
+	# Mine benches: broken small, with much of the face already gone.
+	"bench": {
+		"stand_m": [-0.8, 0.45], "joints_m": [1.5, 4.2], "through": 0.3, "step_m": 3.0,
+		"break_m": 2.2, "ledge": 0.8,
+		"reach_m": 3.0, "round_m": 0.65, "missing": 0.30, "missing_m": 1.9, "slot": 0.22, "swell_m": 1.8, "chip_m": 0.32,
+	},
+	# Basalt: upright columns of about 2 m, broken off at uneven heights.
+	"basalt": {
+		"stand_m": [-0.25, 0.3], "joints_m": [2.0, 2.3], "through": 0.9, "step_m": 2.4,
+		"break_m": 0.8, "ledge": 0.12,
+		"reach_m": 3.0, "round_m": 0.22, "missing": 0.14, "missing_m": 2.4, "slot": 0.12, "swell_m": 1.6, "chip_m": 0.10,
+	},
+	# Fins: tall smooth slabs, few beds to see, deep upright cracks.
+	"fin": {
+		"stand_m": [-0.6, 0.4], "joints_m": [4.5, 9.0], "through": 0.75, "step_m": 2.8,
+		"break_m": 1.8, "ledge": 0.25,
+		"reach_m": 3.0, "round_m": 0.8, "missing": 0.10, "missing_m": 1.5, "slot": 0.45, "swell_m": 1.8, "chip_m": 0.16,
+	},
+	# Hoodoo walls: hard caps over soft necks, everything rounded.
+	"hoodoo": {
+		"stand_m": [-1.7, 1.0], "joints_m": [3.4, 5.6], "through": 0.7, "step_m": 2.0,
+		"break_m": 1.2, "ledge": 1.3,
+		"reach_m": 3.0, "round_m": 1.0, "missing": 0.10, "missing_m": 1.4, "slot": 0.40, "swell_m": 1.2, "chip_m": 0.18,
+	},
 }
+const OF_PARK := {"park_pit": "bench", "park_sinkhole": "basalt", "park_islands": "fin", "park_crown": "hoodoo"}
 
 
-static func rock_of(_map_id: String) -> String:
-	return "sandstone"
+static func rock_of(map_id: String) -> String:
+	return OF_PARK.get(map_id, "sandstone")
 
 
 # The height map and what follows from it for every point of its grid. Shared by all tiles, never written after make().
@@ -172,6 +201,8 @@ class Block extends RefCounted:
 	var lean := 0.0
 	var worn := 0.0
 	var salt := 0
+	# Three broken corners of four numbers: direction along and up, where it starts, how steeply it falls back.
+	var breaks := PackedFloat32Array()
 
 
 var ground: Ground
@@ -220,6 +251,8 @@ var _missing_m := 1.5
 var _slot := 0.3
 var _swell_m := 1.0
 var _chip := 0.2
+var _break := 1.0
+var _ledge := 1.0
 
 const BED_BOTTOM := -288.0
 const BED_TOP := 432.0
@@ -243,6 +276,8 @@ func _init(on: Ground, kind: Dictionary, seed_value: int) -> void:
 	_slot = kind.slot
 	_swell_m = kind.swell_m
 	_chip = kind.chip_m
+	_break = kind.break_m
+	_ledge = kind.ledge
 	_wave.seed = seed_value
 	_wave.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_wave.frequency = 1.0
@@ -258,7 +293,7 @@ func _lay_beds() -> void:
 		for row: Dictionary in RockBeds.ROWS:
 			_tops.append(cycle * RockBeds.PERIOD + row.height + row.thickness)
 			_out.append(lerpf(rock.stand_m[0], rock.stand_m[1], row.hardness) + (hash3(n, 14, salt) - 0.5) * 0.4)
-			if n > 0 and row.hardness < 0.7 and hash3(n, 15, salt) < 0.45:
+			if n > 0 and hash3(n, 15, salt) < rock.through:
 				_space.append(_space[n - 1])
 				_joints.append(_joints[n - 1])
 			else:
@@ -270,6 +305,12 @@ func _lay_beds() -> void:
 		while _tops[at] < BED_BOTTOM + step * BED_INDEX_M:
 			at += 1
 		_index.append(at)
+
+
+# From -0.5 to 0.5, near nought most of the time. Most neighbours lie flush, a few stand far out.
+static func _rarely(roll: float) -> float:
+	var off := roll - 0.5
+	return off * off * off * 4.0
 
 
 # Whole numbers along a line whose steps are not all the same length.
@@ -378,20 +419,22 @@ func solid(y: float) -> float:
 	if edge < near[6]:
 		out -= near[7]
 		part = -part - 1
-	# Worn edges: a bevel along the joints, more at the top of a bed than at its foot.
-	out -= maxf(0.0, block.worn - edge) * 0.7
-	out -= maxf(0.0, block.worn - (block.top - level)) * 0.9 + maxf(0.0, block.worn * 0.4 - (level - block.low)) * 0.6
+	# Worn edges: a bevel along the open joints, more at the top of a bed than at its foot.
+	out -= maxf(0.0, block.worn - edge) * near[8]
+	out -= (maxf(0.0, block.worn - (block.top - level)) * 0.9 + maxf(0.0, block.worn * 0.4 - (level - block.low)) * 0.6) * _ledge
 	var along := (x - block.x) * -block.nz + (z - block.z) * block.nx
-	# Inside a block: thin beds that run on through its neighbours, upright cracks
-	# that part it into columns, and here and there a piece that fell out.
+	# Corners broke off along slanting planes.
+	var cut := 0.0
+	for n in 3:
+		var at := n * 4
+		cut = maxf(cut, minf((along * block.breaks[at] + (level - block.mid) * block.breaks[at + 1] - block.breaks[at + 2]) * block.breaks[at + 3], _break))
+	out -= cut
+	# Inside a block: thin beds that run on through its neighbours and upright cracks.
 	var layer := _uneven(level / 1.7, _joints[bed])
 	var column := _uneven(along / 3.2, block.salt)
 	out += (hash3(layer, 41, salt) - 0.5) * 2.0 * _chip + (hash3(layer, block.salt, 42) - 0.5) * _chip
-	out += (hash3(column, block.salt, 43) - 0.5) * 2.4 * _chip
+	out += _rarely(hash3(column, block.salt, 43)) * 2.6 * _chip
 	var loose := 0.0 if block.flat else clampf((reach - TIGHT_M) / (_reach * 0.6), 0.0, 1.0)
-	if loose > 0.3 and hash3(column, block.salt, layer >> 1) < 0.12:
-		out -= 2.5 * _chip
-		layer = (layer >> 1) + 1024
 	part ^= ((column & 1023) * 4096 + (layer & 4095) + 1) << 34
 	var face := (x - block.x) * block.nx + (z - block.z) * block.nz - out + (level - block.mid) * block.lean
 	if loose < 1.0:
@@ -399,12 +442,12 @@ func solid(y: float) -> float:
 	return maxf(minf(face, away + reach), away - reach) + CALM_SINK_M * calm
 
 
-# The nearest joint block of this bed here: [id, site x, site z, metres to its edge, edge normal x, z, slot half width, slot depth]
+# The nearest joint block of this bed here: [id, site x, site z, metres to its edge, edge normal x, z, slot half width, slot depth, wear]
 func _joint(of_bed: int) -> Array:
 	var set_id := _joints[of_bed]
 	var space := _space[of_bed]
 	var known: Array = _cells.get(set_id, [])
-	if known.size() == 8 and _cells.get(-1 - set_id) == Vector2(x, z):
+	if known.size() == 9 and _cells.get(-1 - set_id) == Vector2(x, z):
 		joint_x = known[4]
 		joint_z = known[5]
 		return known
@@ -460,7 +503,9 @@ func _joint(of_bed: int) -> Array:
 	if crack < _slot:
 		slot_half = lerpf(0.3, 0.75, crack / _slot)
 		slot_deep = lerpf(1.2, 2.6, hash3(bi ^ oi, 3, set_id))
-	var out := [bi, x + bx * ca - bz * sa, z + bx * sa + bz * ca, edge, joint_x, joint_z, slot_half, slot_deep]
+	# Every other joint is shut and leaves only a line.
+	var wear := 0.8 * smoothstep(0.55, 0.3, crack)
+	var out := [bi, x + bx * ca - bz * sa, z + bx * sa + bz * ca, edge, joint_x, joint_z, slot_half, slot_deep, wear]
 	_cells[set_id] = out
 	_cells[-1 - set_id] = Vector2(x, z)
 	return out
@@ -513,9 +558,18 @@ func _block(of_bed: int, near: Array) -> Block:
 	block.z = pz
 	block.nx = facing.x
 	block.nz = facing.y
-	block.out = _out[of_bed] + (hash3(block.salt, 2, 32) - 0.5) * 0.9
+	# Beds with the same joints stand out together, so a column runs on through them.
+	block.out = _out[of_bed] + _rarely(hash3(near[0], _joints[of_bed], 32)) * float(rock.step_m) + _rarely(hash3(block.salt, 2, 32)) * 0.4
 	if hash3(block.salt, 3, 33) < _missing:
 		block.out -= lerpf(0.5, 1.0, hash3(block.salt, 4, 34)) * _missing_m
 	block.lean = lerpf(-0.05, 0.16, hash3(block.salt, 5, 35))
+	block.breaks.resize(12)
+	for n in 3:
+		var turn := hash3(block.salt, n, 37) * TAU
+		var half := absf(cos(turn)) * _space[of_bed] * 0.5 + absf(sin(turn)) * (block.top - block.low) * 0.5
+		block.breaks[n * 4] = cos(turn)
+		block.breaks[n * 4 + 1] = sin(turn)
+		block.breaks[n * 4 + 2] = half * lerpf(-0.1, 1.9, hash3(block.salt, n, 38))
+		block.breaks[n * 4 + 3] = lerpf(0.2, 1.1, hash3(block.salt, n, 39))
 	block.worn = _round * lerpf(0.3, 1.6, hash3(block.salt, 6, 36))
 	return block
