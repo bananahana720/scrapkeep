@@ -29,6 +29,8 @@ const LIFT_MOUTH_M := 16.0
 const LIFT_DROP_M := 2.5
 const ROUND_M := 14.0
 const RECOCK_S := 6.0
+# A held span falls clear of where the ball and the camera are, and of where they will be this much later.
+const FALL_LOOK_S: Array[float] = [0.0, 0.6, 1.2, 1.8]
 
 # Makes the node that shows the flood. Presentation sets it, so a game without pictures runs the same ride.
 static var _flood_view := Callable()
@@ -45,6 +47,7 @@ var _flood: Node3D
 var _task := -1
 var _baked := {}
 var _recock := 0.0
+var _owed := 0
 var _groaned := false
 var _lift := Vector3.INF
 var _lift_armed := false
@@ -211,7 +214,7 @@ func _build_span(i: int, shell: ShaderMaterial) -> Span:
 		span.add_child(wreck)
 		wreck.transform = rest
 		span.wrecks.append(wreck)
-		span.smashed.append(_across_the_way_down(rest, trough.line.tangent(from + share * 0.5), share))
+		span.smashed.append(i >= trough.spans.size() - trough.held_spans or _across_the_way_down(rest, trough.line.tangent(from + share * 0.5), share))
 	var middle_view := _view(_baked.middles[i][1], shell)
 	middle_view.name = "Middle"
 	span.add_child(middle_view)
@@ -234,7 +237,8 @@ func _rest(from: float, length: float, seed_n: int) -> Transform3D:
 	return Transform3D(turn, Vector3(middle.x, floor_y - 0.6, middle.z))
 
 
-# A half that would lie across the second ride goes to pieces instead, so the way down is never walled off.
+# A half that would lie across the second ride goes to pieces instead, so the way down is never walled off. So does every
+# held one, which comes down among the ways round the drum.
 func _across_the_way_down(rest: Transform3D, along: Vector3, length: float) -> bool:
 	for i in 5:
 		var p := rest.origin + rest.basis * along * length * (i * 0.25 - 0.5)
@@ -376,7 +380,9 @@ func _physics_process(delta: float) -> void:
 		var dropped := model.drop_span(delta, ball)
 		if dropped >= 0:
 			_drop(dropped)
-	if model.over() and not model.fallen.has(0):
+	if _owed > 0:
+		_drop_owed()
+	if model.over() and model.standing() == 0:
 		_recock += delta
 		if _recock >= RECOCK_S:
 			_recock = 0.0
@@ -397,7 +403,7 @@ func _aim_lift() -> void:
 		if span >= 0 and model.fallen[span] == 0:
 			to = trough.line.at(d)
 			heading = trough.line.tangent(d)
-	var world = _ctx.get("world")
+	var world = _ctx.root.get("world") if _ctx.root != null else null
 	if trough.lift_id == "" or world == null:
 		return
 	_lift_armed = heading != Vector3.ZERO
@@ -409,6 +415,24 @@ func _aim_lift() -> void:
 func _process(delta: float) -> void:
 	if _flood != null:
 		_flood.show_ride(model, _ctx.player.shown_position(), _ctx.player.state.velocity, delta)
+
+
+# For the fight at the end of the ride: one of the held spans comes down, as soon as one is clear of the player.
+func drop_next_span() -> void:
+	_owed = mini(_owed + 1, model.held_standing())
+
+
+func _drop_owed() -> void:
+	var velocity: Vector3 = _ctx.player.state.velocity
+	var places: Array[Vector3] = []
+	for late in FALL_LOOK_S:
+		places.append(_ctx.player.ball_position() + velocity * late)
+		if _ctx.camera != null:
+			places.append(_ctx.camera.global_position + velocity * late)
+	var i := model.drop_held(places)
+	if i >= 0:
+		_owed -= 1
+		_drop(i)
 
 
 func _drop(i: int) -> void:

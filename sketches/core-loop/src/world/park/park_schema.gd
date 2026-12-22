@@ -171,7 +171,7 @@ const WEATHER_FIELDS := {
 }
 const TROUGH_FIELDS := {
 	"id": "s", "points": "a", "bend_radius_m": "n", "ease_m": "n", "lean_deg": "n", "radius_m": "n", "flat_m": "n", "arc_deg": "n", "mouth_m": "n",
-	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "ground_points": "a", "low_wall_m": "n",
+	"mouth_len_m": "n", "stands_m": "n", "spans": "n", "held_spans": "n", "ground_points": "a", "low_wall_m": "n",
 }
 const TROUGH_GAP_FIELDS := {"at_m": "n", "len_m": "n", "drop_m": "n", "lip_m": "n"}
 const FOG_FIELDS := {"density": "n", "color": "s"}
@@ -453,6 +453,8 @@ static func _trough_row(out: Array, id: String, row: Dictionary) -> void:
 		_add(out, id, "range", "the spans start after the mouth has closed, and there is at least one")
 	if row.has("gap") and _fields(out, id, row["gap"], TROUGH_GAP_FIELDS) and float(row["gap"]["at_m"]) <= float(row["stands_m"]):
 		_add(out, id, "range", "the span that breaks stands behind the first one")
+	if float(row["held_spans"]) > 0.0 and not row.has("gap"):
+		_add(out, id, "range", "held spans are the ones behind the span that breaks, so there must be one")
 
 
 static func _approach(out: Array, approach, play_rect: Array) -> void:

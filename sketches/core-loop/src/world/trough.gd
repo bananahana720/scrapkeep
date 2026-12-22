@@ -40,6 +40,8 @@ var mouth_len_m := 20.0
 var spans: Array[Vector2] = []
 # The span that falls in front of a rider, as an index into spans, or -1. `break_lip` is where the ball leaves the edge.
 var break_span := -1
+# The last spans, which the flood leaves standing for the fight at the end of the ride.
+var held_spans := 0
 var low_arc_deg := 115.0
 # The lift that throws a fallen ball back up, or "".
 var lift_id := ""
@@ -132,8 +134,14 @@ class Line extends RefCounted:
 		out.append(raw[raw.size() - 1])
 		return out
 
+	# The points stand evenly except where the floor steps down, so the even guess is walked to the right one.
 	func _index(d: float) -> int:
-		return clampi(floori(d / total * (points.size() - 1)), 0, points.size() - 2)
+		var i := clampi(floori(d / total * (points.size() - 1)), 0, points.size() - 2)
+		while i > 0 and runs[i] > d:
+			i -= 1
+		while i < points.size() - 2 and runs[i + 1] < d:
+			i += 1
+		return i
 
 	func until(d: float) -> PackedVector3Array:
 		var out := points.slice(0, _index(d) + 1)
@@ -200,6 +208,7 @@ static func from_row(row: Dictionary) -> Self:
 	if not gap.is_empty():
 		out.line.step_down(float(gap["at_m"]), float(gap["at_m"]) + float(gap["len_m"]), float(gap["drop_m"]), float(gap["lip_m"]), LIP_RUN_M)
 	out.ground_line = Line.new(_corners(row["ground_points"]), float(row["bend_radius_m"]), 0.0, out.line.until(from))
+	out.held_spans = int(row["held_spans"])
 	out._cut_spans(from, int(row["spans"]), gap)
 	out.lean_deg = float(row["lean_deg"])
 	out.lift_id = String(row.get("lift", ""))
@@ -208,7 +217,7 @@ static func from_row(row: Dictionary) -> Self:
 	return out
 
 
-# `count` equal spans, or as near to equal as the breaking one between them allows.
+# `count` equal spans, or as near to equal as the breaking one between them allows. The held ones are what lies behind it.
 func _cut_spans(from: float, count: int, gap: Dictionary) -> void:
 	var stretches := [Vector2(from, line.total)]
 	if not gap.is_empty():
@@ -216,6 +225,8 @@ func _cut_spans(from: float, count: int, gap: Dictionary) -> void:
 		stretches = [Vector2(from, at), Vector2(at + float(gap["len_m"]), line.total)]
 	for stretch: Vector2 in stretches:
 		var parts := maxi(1, roundi(count * (stretch.y - stretch.x) / (line.total - from)))
+		if held_spans > 0 and break_span >= 0:
+			parts = held_spans
 		for i in parts:
 			spans.append(Vector2(lerpf(stretch.x, stretch.y, float(i) / parts), lerpf(stretch.x, stretch.y, float(i + 1) / parts)))
 		if not gap.is_empty() and break_span < 0:

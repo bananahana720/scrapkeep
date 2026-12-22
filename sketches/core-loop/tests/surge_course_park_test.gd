@@ -12,6 +12,8 @@ const Intent := preload("res://src/movement/intent.gd")
 #     ends early and the win pays one part;
 # (d) on a stage retry, a ball that leaves the canyon altogether loses the ride and nothing else: the sluice row ends,
 #     and it does not re-open inside retry_s.
+# (f) the fight at the end takes the held spans, one a call and no more, leaves nothing solid of them, and finds them
+#     standing again on a retry.
 # (e) the islands chute has no sluice. Its ring starts the course in time for the first pass.
 
 const SEED := 31
@@ -19,10 +21,13 @@ const SLUICE_ID := "head_gate_sluice"
 const FLOOR_TOL_M := 0.3
 # Off the ride and off the way below it.
 const OUTSIDE := Vector3(150.0, 0.0, -150.0)
+# Where the Warden is fought, and how long three spans take to come down.
+const DRUM := Vector3(230.0, 14.0, 480.0)
+const FALL_SECONDS := 8.0
 const OPEN_SECONDS := 12.0
 const GATE_FRAMES := 30
 const LOSE_SECONDS := 5.0
-const EXPECTED_CHECKS := 14
+const EXPECTED_CHECKS := 18
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("surge_course_park_test")
@@ -70,6 +75,7 @@ func _run() -> void:
 	await _frames(4)
 	_log.clear()
 	await _win()
+	await _held_spans()
 	_log.clear()
 	_game.flow.enter_stage(2, Vector3.ZERO, true)
 	await _frames(4)
@@ -129,6 +135,33 @@ func _win() -> void:
 	_t.eq("(c) the win pays one part", _game.run.parts.size() - parts_before, 1)
 
 
+func _held_spans() -> void:
+	var course = _game.world.activities.site("surge_run").course
+	var first: int = course.trough.spans.size() - course.trough.held_spans
+	var last: Vector3 = course.trough.line.at(course.trough.line.total - 20.0)
+	for i in first:
+		course.model.fallen[i] = 1
+	for i in 2:
+		course.model.fallen[first + i] = 1
+	course.drop_next_span()
+	for frame in 30:
+		await _hold(last)
+	_t.eq("(f) the last one waits while the player is on it", course.model.held_standing(), 1)
+	for i in 2:
+		course.model.fallen[first + i] = 0
+	for i in 5:
+		course.drop_next_span()
+	for frame in int(FALL_SECONDS * Engine.physics_ticks_per_second):
+		await _hold(DRUM)
+	_t.eq("(f) then all three are down", course.model.held_standing(), 0)
+	var solid := []
+	for i in range(first, course.trough.spans.size()):
+		for shape in course.get_node("Span%d" % (i + 1)).find_children("*", "CollisionShape3D", true, false):
+			if not shape.disabled:
+				solid.append(shape.get_path())
+	_t.check("(f) and nothing solid is left of them", solid.is_empty(), str(solid))
+
+
 func _lose() -> void:
 	var s = _game.world.activities.site("surge_run")
 	if s == null or s.course == null:
@@ -136,6 +169,7 @@ func _lose() -> void:
 		return
 	while not s.course.ready_to_ride():
 		await physics_frame
+	_t.eq("(f) on a retry the held spans stand again", s.course.model.held_standing(), 3)
 	await _open(s)
 	var outside: Vector3 = s.course.next_gate_point() + OUTSIDE
 	for frame in int(LOSE_SECONDS * Engine.physics_ticks_per_second):
