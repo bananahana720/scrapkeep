@@ -24,9 +24,11 @@ const T := preload("res://tests/support/t.gd")
 #   120 Hz, never slower than it came, and one wall alone gives no speed twice;
 # - "leave them standing": three poles stand, the one on the line is never taken away, and a
 #   pole holds the hook chain through a touch of the floor;
+# - something solid between ball and pole ends the line, and the ball keeps its speed;
 # - put off, the card comes back at the next stop and not in the same one.
 # - every turn taken lets the chain count further, in blow and in scrap, and the fourth has no end.
 # Plants: --plant-lid keeps the chain at six, --plant-stop pins the ball on the wall, --plant-taken-pole evicts by age alone,
+# --plant-pressed hides the wall from the line,
 # --plant-dropped-turn saves the run without its turn, --plant-lost-later forgets a turn put off.
 
 const SABLE := "pylon_engineer"
@@ -51,6 +53,7 @@ func _run() -> void:
 		await physics_frame
 		await _pass_wall(hz)
 		await _sling(hz)
+		await _cut_line(hz)
 	Engine.physics_ticks_per_second = rate
 	_game = Game.new()
 	_game.test_mode = true
@@ -231,6 +234,54 @@ func _sling(hz: int) -> void:
 		pole.free()
 	ball.free()
 	floor_body.free()
+
+
+# A pole behind something solid: the line lets go and the ball keeps what it had.
+func _cut_line(hz: int) -> void:
+	var kit := Kit.new()
+	kit.tree = _tree([STANDING])
+	kit.set_on(Augments.GRAPPLE, true)
+	var ball := Rigid.new()
+	ball.intent = Intent.new()
+	ball.kit = kit
+	ball.setup(Tuning.new(), BallState.new())
+	root.add_child(ball)
+	ball.set_active(true)
+	for row in [["behind a wall from the start", 0.0, 6.0], ["a rim that rises into the line", 6.0, 5.6]]:
+		var start := Vector3(0.0, 700.0 + float(row[1]), 0.0)
+		var wall := _wall(Vector3(0.0, 700.0 + float(row[2]) * 0.5 - 5.0, -20.0), Vector3(40.0, float(row[2]) + 10.0, 1.0))
+		if T.plant_active("--plant-pressed"):
+			wall.collision_layer = Augments.ENEMY_MASK
+			ball.collision_mask |= Augments.ENEMY_MASK
+		var pole := Poles.Pole.new()
+		for group in [Augments.STAKE_GROUP, Augments.ANCHOR_GROUP, Augments.WORLD_ANCHOR_GROUP]:
+			pole.add_to_group(group)
+		root.add_child(pole)
+		pole.global_position = Vector3(0.0, 707.0, -34.0)
+		var came := Vector3.FORWARD * 12.0
+		ball.teleport(start, came)
+		ball.linear_velocity = came
+		await physics_frame
+		Augments.attach(kit, start, pole.global_position, Vector3.UP, pole)
+		ball.intent.harpoon_held = false
+		var end := ""
+		var before := came
+		var after := Vector3.ZERO
+		for i in roundi(hz * 1.6):
+			before = ball.linear_velocity
+			await physics_frame
+			if not kit.hooked:
+				end = kit.line_end
+				after = ball.linear_velocity
+				break
+		_t.eq("%s: the line lets go at %d Hz" % [row[0], hz], end, "let_go")
+		_t.check("%s: short of the wall at %d Hz" % [row[0], hz], ball.global_position.z > -19.5 + Tuning.RADIUS, "ball at %s" % ball.global_position)
+		_t.check("%s: nothing is taken from the ball at %d Hz" % [row[0], hz], Vector2(after.x, after.z).length() >= Vector2(before.x, before.z).length() - 0.1,
+			"%s, then %s" % [before, after])
+		kit.drop_line("reset")
+		pole.free()
+		wall.free()
+	ball.free()
 
 
 func _world_opens_it() -> void:

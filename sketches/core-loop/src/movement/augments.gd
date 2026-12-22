@@ -776,6 +776,9 @@ static func anchor_line(body) -> bool:
 static func _ride_sling(kit, tuning, pull: bool, aim: Basis, body_state, step: float) -> void:
 	var to_anchor: Vector3 = kit.anchor - body_state.transform.origin
 	var dist := to_anchor.length()
+	if _line_cut(body_state.get_space_state(), body_state.transform.origin, kit.anchor):
+		kit.drop_line()
+		return
 	var v: Vector3 = body_state.linear_velocity
 	var closing := v.dot(to_anchor / maxf(dist, 0.001))
 	if kit.sling_closing and (dist <= SLING_NEAR or (closing <= 0.0 and dist <= SLING_WIDE)):
@@ -796,6 +799,11 @@ static func _ride_sling(kit, tuning, pull: bool, aim: Basis, body_state, step: f
 	if pull and closing > 0.0 or pull and dist > SLING_WIDE:
 		_winch_body(kit, tuning, body_state, step, MIN_ROPE)
 	_ride(kit, tuning, false, body_state, step, Vector3.ZERO, MIN_ROPE)
+
+
+# Something solid stands between the ball and its pole. Pulling on would press the ball against it.
+static func _line_cut(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> bool:
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to + to.direction_to(from) * 0.1, WORLD_MASK)).is_empty()
 
 
 static func _ride_pole(kit, tuning, intent, body_state, step: float) -> void:
