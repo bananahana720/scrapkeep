@@ -1507,7 +1507,7 @@
    "template": "lamp_wall",
    "at": [
     264.2,
-    -179.1
+    -175.1
    ],
    "yaw_deg": 99.0,
    "near": "east_drift_kicker: lamps facing the wrong way"
