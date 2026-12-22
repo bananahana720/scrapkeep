@@ -53,6 +53,7 @@ CAMP_SLOTS = {
     "camp_lamp":      {"rgb": (1.00, 0.76, 0.42), "rough": 0.22, "metal": 0.00, "emit": 2.0},
     "camp_window":    {"rgb": (1.00, 0.72, 0.36), "rough": 0.16, "metal": 0.00, "emit": 1.6},
     "camp_ember":     {"rgb": (0.95, 0.28, 0.06), "rough": 0.85, "metal": 0.00, "emit": 1.8},
+    "world_rock_loose": {"rgb": (0.42, 0.30, 0.22), "rough": 0.94, "metal": 0.00},
 }
 
 
@@ -337,6 +338,117 @@ class CampPart:
         faces = self.rod(slot, p - n * 0.004, p + n * h, r, segs=6, rgb=rgb)
         faces += self.rod(slot, p - n * 0.004, p + n * (h * 0.25), r * 1.28, segs=6, rgb=rgb)
         return faces
+
+    def import_scan(self, slot, gltf_path, center, target_size, rot=(0, 0, 0), target_tris=120,
+                    rgb_fn=None, sink_z=None, scale_xyz=None):
+        """Import a CC0 glTF/GLB scan, decimate to target_tris, normalize scale & position,
+        strip extra attributes, paint single Color layer via rgb_fn(world_co, normal), and merge."""
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=gltf_path)
+        imported = [o for o in set(bpy.data.objects) - before if o.type == "MESH" and o.data is not None]
+        if not imported:
+            raise RuntimeError(f"No mesh found in scan: {gltf_path}")
+        # Join multiple submeshes if present.
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in imported:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = imported[0]
+        if len(imported) > 1:
+            bpy.ops.object.join()
+        obj = bpy.context.view_layer.objects.active
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+        # Weld UV/normal split vertices from glTF import so decimation actually collapses cleanly.
+        tmp_w = bmesh.new()
+        tmp_w.from_mesh(obj.data)
+        bmesh.ops.remove_doubles(tmp_w, verts=tmp_w.verts, dist=1e-3)
+        tmp_w.to_mesh(obj.data)
+        tmp_w.free()
+        obj.data.update()
+
+        # Decimate cleanly using Blender's collapse modifier (support high-poly 100k+ scans).
+        cur_tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+        if cur_tris > target_tris and target_tris > 8:
+            mod = obj.modifiers.new("dec", "DECIMATE")
+            mod.decimate_type = "COLLAPSE"
+            mod.ratio = max(0.0002, min(1.0, float(target_tris) / float(cur_tris)))
+            mod.use_collapse_triangulate = True
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+            # Second light collapse if topology stalled slightly above target.
+            rem_tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+            if rem_tris > int(target_tris * 1.4):
+                mod2 = obj.modifiers.new("dec2", "DECIMATE")
+                mod2.decimate_type = "COLLAPSE"
+                mod2.ratio = max(0.02, float(target_tris) / float(rem_tris))
+                mod2.use_collapse_triangulate = True
+                bpy.ops.object.modifier_apply(modifier=mod2.name)
+
+        # Normalize to target bounding extent & rotate.
+        tmp = bmesh.new()
+        tmp.from_mesh(obj.data)
+        bpy.data.objects.remove(obj, do_unlink=True)
+        # Clean stray imported orphan meshes
+        for o in list(set(bpy.data.objects) - before):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+        if not tmp.verts:
+            tmp.free()
+            return []
+        xs = [v.co.x for v in tmp.verts]
+        ys = [v.co.y for v in tmp.verts]
+        zs = [v.co.z for v in tmp.verts]
+        lo = Vector((min(xs), min(ys), min(zs)))
+        hi = Vector((max(xs), max(ys), max(zs)))
+        mid = (lo + hi) * 0.5
+        ext = hi - lo
+        max_dim = max(ext.x, ext.y, ext.z, 1e-4)
+        base_scale = float(target_size) / max_dim
+        s_vec = Vector((base_scale, base_scale, base_scale)) if scale_xyz is None else Vector(scale_xyz) * base_scale
+        rot_m = Euler(rot).to_matrix().to_4x4()
+        c_vec = Vector(center)
+        for v in tmp.verts:
+            p = v.co - mid
+            p = Vector((p.x * s_vec.x, p.y * s_vec.y, p.z * s_vec.z))
+            v.co = (rot_m @ p) + c_vec
+        if sink_z is not None:
+            min_z = min(v.co.z for v in tmp.verts)
+            dz = sink_z - min_z
+            for v in tmp.verts:
+                v.co.z += dz
+
+        bmesh.ops.triangulate(tmp, faces=tmp.faces[:], quad_method="FIXED", ngon_method="EAR_CLIP")
+        tmp.normal_update()
+
+        # Copy geometry into self.bm cleanly with slot and Color layer.
+        idx = self._slot_idx(slot)
+        vmap = {}
+        new_faces = []
+        for v in tmp.verts:
+            vmap[v.index] = self.bm.verts.new(v.co)
+        for f in tmp.faces:
+            try:
+                nf = self.bm.faces.new([vmap[v.index] for v in f.verts])
+            except ValueError:
+                continue
+            nf.material_index = idx
+            new_faces.append(nf)
+        tmp.free()
+
+        self.bm.normal_update()
+        for f in new_faces:
+            fn = f.normal.copy()
+            for loop in f.loops:
+                if rgb_fn is not None:
+                    r, g, b = rgb_fn(loop.vert.co, fn)
+                else:
+                    r, g, b = (0.35, 0.0, 0.15)
+                loop[self.col] = (
+                    max(0.0, min(1.0, r)),
+                    max(0.0, min(1.0, g)),
+                    max(0.0, min(1.0, b)),
+                    1.0,
+                )
+        return new_faces
 
     def rock(self, slot, center, radii, rng, segs_u=6, segs_v=4, flat_top=0.0, rgb=(0, 0, 0)):
         """Angular faceted canyon/bedding stone with optional flat-cut top."""
