@@ -79,7 +79,6 @@ var _intro_tried := false
 var intro_hold := false
 var _intro_idle := 0.0
 var _ctx
-var _deck_job := -1
 var deck_antics: Array = []
 var _deck_pilots: Array = []
 var look_target := 1
@@ -144,20 +143,15 @@ func setup(ctx, staged := false) -> void:
 	camera.environment = _environment
 	stage.add_child(camera)
 	camera.current = true
-	var mask := camera.cull_mask
-	var cold: bool = staged and ctx.root.first_start()
-	if cold:
-		camera.cull_mask = 0
-		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
-		if warm != null:
-			warm.prepare_first_park()
+	var draws: Node = ctx.root.get("first_draws") if staged else null
 	if staged:
 		# Draw each addition behind the menu. A disabled viewport would
 		# defer every surface until the frame that reveals the full deck.
 		_configure_view()
 		camera.position = CAMERA_AT
 		camera.look_at(LOOK)
-		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		if draws == null:
+			viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	await _build_deck(staged)
 	if staged:
 		await get_tree().process_frame
@@ -175,15 +169,16 @@ func setup(ctx, staged := false) -> void:
 	if staged:
 		await get_tree().process_frame
 	cast_hero()
-	if cold:
+	if draws != null:
+		draws.mark()
 		await RenderingServer.frame_post_draw
-		# Surface compiles share Godot's worker queue. Let queued jobs
-		# start before the first draw that will wait for their results.
-		_deck_job = WorkerThreadPool.add_task(_queued)
-		while _deck_job >= 0 and not WorkerThreadPool.is_task_completed(_deck_job):
+		# The park's own views queue behind the deck the player is waiting for.
+		var warm := ctx.root.get_node_or_null("BakeWarm") as Node
+		if warm != null:
+			warm.prepare_first_park()
+		while is_instance_valid(draws) and not draws.settled():
 			await get_tree().process_frame
-		_settle_deck()
-		camera.cull_mask = mask
+		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		await RenderingServer.frame_post_draw
 	_layer = CanvasLayer.new()
 	_layer.name = "TitleBackdrop"
@@ -207,20 +202,6 @@ func setup(ctx, staged := false) -> void:
 	ctx.events.boss_arena_entered.connect(_boss_met)
 	GraphicsPreset.register_dressing_host(self)
 	show_flow(ctx.flow.state_name())
-
-
-func _exit_tree() -> void:
-	_settle_deck()
-
-
-func _settle_deck() -> void:
-	if _deck_job >= 0:
-		WorkerThreadPool.wait_for_task_completion(_deck_job)
-		_deck_job = -1
-
-
-static func _queued() -> void:
-	pass
 
 
 func show_flow(state: String) -> void:

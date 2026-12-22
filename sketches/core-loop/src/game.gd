@@ -75,6 +75,7 @@ const SCENERY_PATHS := {
 const FAR_LAND_PATH := "res://src/presentation/far_land.gd"
 const WORLD_LOOK_PATH := "res://src/presentation/world_look.gd"
 const BAKE_WARM_PATH := "res://src/presentation/bake_warm.gd"
+const FIRST_DRAWS_PATH := "res://src/presentation/first_draws.gd"
 const BOSS_CODEX_PATH := "res://src/boss/codex_entries.gd"
 const CALLER_TILE_PATH := "res://src/ui/caller_tile.gd"
 const FLOURISH_PLAYER_PATH := "res://src/presentation/flourish_player.gd"
@@ -214,6 +215,9 @@ var hud
 var screens
 var radio_deck
 var launch_take
+# Only on a first start, until the covered park has compiled.
+var first_draws
+var _park_asked := false
 var opening
 var _hands_on := false
 var _first_control_said := false
@@ -431,6 +435,9 @@ func _ready() -> void:
 			var launched := floori(Time.get_unix_time_from_system() - Time.get_ticks_msec() * 0.001)
 			_first_start = not FileAccess.file_exists(_cache_marker) and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path) > launched)
 			_boot("first_start=%s" % _first_start)
+			if _first_start:
+				first_draws = load(FIRST_DRAWS_PATH).new()
+				add_child(first_draws)
 		var timeline := AppShell.flag_value("--film-timeline=", "", true)
 		if timeline != "" and OS.has_feature("editor"):
 			var film = load("res://src/dev/film_timeline.gd").new()
@@ -445,10 +452,22 @@ func _ready() -> void:
 		prepare()
 
 
+func _end_first_start() -> void:
+	_first_start = false
+	_show_first_draws()
+
+
+func _show_first_draws() -> void:
+	if first_draws == null:
+		return
+	first_draws.finish()
+	first_draws = null
+	cover_park(false)
+
+
 # The card and title deck cover the chase camera. Only undo our own change.
 func cover_park(covered: bool) -> void:
-	if covered and _first_start:
-		return
+	covered = covered or first_draws != null
 	if covered == _park_covered:
 		return
 	var view := get_viewport()
@@ -1353,7 +1372,7 @@ func _ensure_next_world_scenery(stage: int) -> void:
 
 func _on_flow_changed_world_hooks(state: String) -> void:
 	if _first_start and state not in ["title", "class_select"] and launch_take != null and not launch_take.busy():
-		_first_start = false
+		_end_first_start()
 	if state == "gates" and ctx != null and ctx.run != null:
 		_ensure_next_world_scenery(ctx.run.stage)
 
@@ -2020,7 +2039,7 @@ func _on_flow_changed(_state: String) -> void:
 
 func walk_input(live: bool) -> void:
 	if live:
-		_first_start = false
+		_end_first_start()
 	if keyboard != null:
 		keyboard.enabled = live
 		keyboard.walk = live
@@ -2173,9 +2192,21 @@ func _dam_drawn() -> bool:
 			return false
 		if _first_start:
 			launch_take.show_preparation(built + 2, total)
+		var effects := get_node_or_null("WorldFx")
+		if first_draws != null:
+			if warm != null and not warm.is_asked():
+				return false
+			if not _park_asked:
+				_park_asked = true
+				if effects != null:
+					effects.prepare_view()
+				first_draws.mark()
+			if first_draws.settled():
+				_boot("first_draws_settled")
+				_show_first_draws()
+			return false
 		if warm != null and not warm.is_warmed():
 			return false
-		var effects := get_node_or_null("WorldFx")
 		if effects != null:
 			effects.prepare_view()
 	return ctx.terrain.is_ready(run.stage)
@@ -2201,7 +2232,7 @@ func _begin_opening() -> void:
 
 
 func _on_take_finished() -> void:
-	_first_start = false
+	_end_first_start()
 	if flow.in_stage():
 		flow.show_start_card()
 

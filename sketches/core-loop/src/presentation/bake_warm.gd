@@ -238,6 +238,8 @@ var _preparing := false
 var _spawn_materials := {}
 var _shown_frame := -1
 var _shown_covered := false
+# Asked for behind the cover of a first start. They stand until the driver is done.
+var _parked: Array[Node3D] = []
 var _piece_mat: StandardMaterial3D
 
 
@@ -1116,6 +1118,8 @@ func _process(_delta: float) -> void:
 	_advance_shown(live, Engine.get_frames_drawn())
 	if not _shown.is_empty():
 		return
+	if not _parked.is_empty() and not _asking():
+		_drop_parked()
 	if is_warmed():
 		set_process(false)
 		return
@@ -1125,7 +1129,8 @@ func _process(_delta: float) -> void:
 	# CPU work can share a slice. Limit draws separately because creating
 	# a mesh can be cheap even when its first driver compilation is costly.
 	var step_t0 := Time.get_ticks_usec()
-	var batch: bool = live and not _preparing and not ctx.root.first_start() and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy()))
+	var asking := _asking()
+	var batch: bool = asking or (live and not _preparing and (get_viewport().disable_3d or (ctx.root.launch_take != null and ctx.root.launch_take.busy())))
 	while not _queue.is_empty() or not _first_queue.is_empty() or not _extra_queue.is_empty():
 		var holder: Node3D
 		if not _queue.is_empty():
@@ -1153,7 +1158,7 @@ func _process(_delta: float) -> void:
 				_position_extra_holder(holder)
 		if holder != null:
 			_show_holder(holder, live, Engine.get_frames_drawn())
-		if not batch or _shown.size() >= PREFETCH_AHEAD or Time.get_ticks_usec() - step_t0 >= 2000:
+		if not batch or (_shown.size() >= PREFETCH_AHEAD and not asking) or Time.get_ticks_usec() - step_t0 >= 2000:
 			break
 	if live:
 		BuildBudget.record(Time.get_ticks_usec() - step_t0)
@@ -1165,14 +1170,14 @@ func _show_holder(holder: Node3D, live: bool, frame: int) -> void:
 	_hide_ui_labels(holder)
 	_shown.append(holder)
 	_shown_frame = frame
-	_shown_covered = live and get_viewport().disable_3d
+	_shown_covered = live and get_viewport().disable_3d and not _asking()
 
 
 func _advance_shown(live: bool, frame: int) -> void:
 	if _shown.is_empty():
 		return
 	if live:
-		var covered := get_viewport().disable_3d
+		var covered := get_viewport().disable_3d and not _asking()
 		if covered or _shown_covered:
 			_shown_covered = covered
 			_shown_frame = frame
@@ -1194,21 +1199,48 @@ func _advance_shown(live: bool, frame: int) -> void:
 						view.layers = 0
 				debris.append(holder)
 				continue
-			if live and ctx.root.first_start():
-				# Dropping the last user of a material waits for its shader's
-				# outstanding pipeline jobs. Keep one sample of each variant.
-				for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
-					if view.mesh == null:
-						continue
-					for i in view.mesh.get_surface_count():
-						var mat := view.get_active_material(i)
-						if mat != null:
-							_spawn_materials[mat] = true
 			_stood[kind] = true
 			_standing.erase(kind)
-		holder.queue_free()
+		if _asking():
+			_parked.append(holder)
+		else:
+			holder.queue_free()
 	_shown = debris
 	_shown_frame = frame
+
+
+func _asking() -> bool:
+	return ctx != null and ctx.root != null and ctx.root.get("first_draws") != null
+
+
+# A pipeline lives as long as its shader has a user, and a draw here would only start the
+# driver on the tuned second version of each. So keep the materials and drop the views undrawn.
+func _drop_parked() -> void:
+	for holder in _parked:
+		for view: GeometryInstance3D in holder.find_children("*", "GeometryInstance3D", true, false):
+			for mat in _materials_of(view):
+				_spawn_materials[mat] = true
+		holder.queue_free()
+	_parked = []
+
+
+static func _materials_of(view: GeometryInstance3D) -> Array[Material]:
+	var found: Array[Material] = [view.material_override, view.material_overlay]
+	var meshes_drawn: Array[Mesh] = []
+	if view is MeshInstance3D and view.mesh != null:
+		for i in view.mesh.get_surface_count():
+			found.append(view.get_active_material(i))
+	elif view is MultiMeshInstance3D and view.multimesh != null:
+		meshes_drawn.append(view.multimesh.mesh)
+	elif view is GPUParticles3D:
+		found.append(view.process_material)
+		for i in view.draw_passes:
+			meshes_drawn.append(view.get_draw_pass_mesh(i))
+	for mesh in meshes_drawn:
+		if mesh != null:
+			for i in mesh.get_surface_count():
+				found.append(mesh.surface_get_material(i))
+	return found.filter(func(mat): return mat != null)
 
 
 func _hide_ui_labels(holder: Node3D) -> void:
@@ -1409,6 +1441,11 @@ func queue_items() -> Array:
 
 
 func is_warmed() -> bool:
+	return is_asked() and _parked.is_empty()
+
+
+# Every view has stood in the world for a frame, so its pipelines are queued.
+func is_asked() -> bool:
 	return _pending_stage == 0 and _queue.is_empty() and _first_queue.is_empty() and _extra_queue.is_empty() and _standing.is_empty() and _loading.is_empty() and _shown.is_empty()
 
 
