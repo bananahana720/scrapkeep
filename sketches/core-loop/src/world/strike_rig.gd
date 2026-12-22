@@ -6,8 +6,11 @@ const NEEDLE := preload("res://assets/models/world_three/hd_needle.glb")
 const FALL_S := 0.55
 const REST_S := 0.82
 
+var _cold := Palette.solid(Color("172133"), 0, false)
+var _hot := Palette.unshaded(Color("8afaff"))
 var _lamp: MeshInstance3D
-var _pivot: Node3D
+var _pivot: MeshInstance3D
+var _base: MeshInstance3D
 var _lit := false
 var _time := REST_S
 var _axis := Vector3.ZERO
@@ -18,6 +21,7 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 	position = at
 	var model := piece.instantiate() as Node3D
 	add_child(model)
+	_base = model.find_child("Base", true, false)
 	_lamp = model.find_child("Lamp", true, false)
 	_pivot = model.find_child("Arm" if piece == CRADLE else "Bend", true, false)
 	reset()
@@ -26,6 +30,8 @@ func setup(piece: PackedScene, at: Vector3) -> void:
 func reset() -> void:
 	_time = REST_S
 	_pivot.basis = Basis.IDENTITY
+	_pivot.transparency = 0.0
+	_base.transparency = 0.0
 	_lit = true
 	light(false)
 
@@ -34,15 +40,22 @@ func light(on: bool) -> void:
 	if _lit == on:
 		return
 	_lit = on
-	_lamp.material_override = Palette.unshaded(Color("8afaff")) if on else Palette.solid(Color("172133"), 0, false)
-	_lamp.scale = Vector3.ONE * (1.35 if on else 1.0)
+	_lamp.material_override = _hot if on else _cold
+	# The needle lamp shares the foot pivot. Scale only the cradle lens.
+	if _lamp.get_parent() != _pivot:
+		_lamp.scale = Vector3.ONE * (1.35 if on else 1.0)
 
 
 func throw_ball() -> void:
 	_time = 0.0
 
 
-func swing(delta: float) -> void:
+func swing(delta: float, ball: Vector3) -> void:
+	# Fade the back of the basket when the ball rolls through it.
+	var local := to_local(ball)
+	var fade := (1.0 - smoothstep(1.5, 6.5, local.z)) * (1.0 - smoothstep(10.0, 17.0, local.length()))
+	_pivot.transparency = 0.85 * fade
+	_base.transparency = 0.85 * fade
 	if _time >= REST_S:
 		return
 	_time = minf(REST_S, _time + delta)

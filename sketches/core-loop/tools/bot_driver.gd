@@ -1341,6 +1341,12 @@ func _roam(delta: float) -> void:
 			var target: Vector3 = game.world.strike_target()
 			if target.is_finite():
 				_goal = "carry lightning"
+				var field = game.world.strike_field()
+				var distance: float = game.player.shown_position().distance_to(target)
+				if field != null and field.carry.seconds_left() <= 0.0 and target != field.carry.needle() \
+						and (distance < 6.0 or (distance < 24.0 and game.player.planar_velocity().length() > 12.0)):
+					source.hold = {"brake_held": true}
+					return
 				_drive(target, null, delta)
 				return
 			if relay_stake > 0 and _relay_arm(delta):

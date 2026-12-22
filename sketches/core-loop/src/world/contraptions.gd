@@ -916,7 +916,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		if not wants.is_empty():
 			l.ring.visible = powered
 			l.cradle.light(powered)
-			l.cradle.swing(delta)
+			l.cradle.swing(delta, ball)
 		_launcher_pose(l)
 		if not powered:
 			continue

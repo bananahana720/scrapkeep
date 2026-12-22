@@ -31,6 +31,8 @@ class Fixture extends Node:
 	var tuning = preload("res://src/movement/tuning.gd").new()
 	var max_hp := 200.0
 	var loss := 0.0
+	var at := Vector3.ZERO
+	var speed := Vector3.ZERO
 
 	func damage(amount: float, _source: String) -> void:
 		loss += amount
@@ -45,10 +47,10 @@ class Fixture extends Node:
 		return true
 
 	func shown_position() -> Vector3:
-		return Vector3.ZERO
+		return at
 
 	func planar_velocity() -> Vector3:
-		return Vector3.ZERO
+		return speed
 
 	func height(_x, _z) -> float:
 		return 0.0
@@ -70,12 +72,60 @@ func _initialize() -> void:
 func _run() -> void:
 	for hz in [60, 90, 120]:
 		_clock(hz)
+		await _hardware(hz)
 	_target()
 	_throw()
 	_terraces()
 	await _spend()
 	await _path()
 	quit(t.verdict())
+
+
+func _hardware(hz: int) -> void:
+	var original := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = hz
+	var fixture := Fixture.new()
+	var kit := preload("res://src/combat/rivet_kit.gd").new()
+	kit.setup(fixture)
+	var field := Field.new()
+	root.add_child(field)
+	fixture.at = Vector3.UP
+	field.setup(fixture, [[0, 0]])
+	var rod = field.get_child(0)
+	var pivot := rod.find_child("Bend", true, false) as Node3D
+	var lamp := rod.find_child("Lamp", true, false) as MeshInstance3D
+	var dark := lamp.material_override
+	fixture.at = Vector3(0, 1, -10)
+	fixture.speed = Vector3.BACK * 9
+	await physics_frame
+	for i in hz:
+		await physics_frame
+	t.check("live lamp on shaft %d" % hz, lamp.material_override != dark and (lamp.global_transform * lamp.get_aabb().get_center()).y < Strike.HEIGHT_M)
+	fixture.at = Vector3.UP
+	await physics_frame
+	t.check("slow pass takes bolt and leaves rod %d" % hz, field.carry.spend() and lamp.material_override == dark)
+	fixture.speed = Vector3(-12, 0, 16)
+	await physics_frame
+	for i in hz:
+		await physics_frame
+	t.check("rail waits for clearance %d" % hz, kit.map_rails().is_empty() and not field.carry.needle().is_finite())
+	fixture.at = Vector3.RIGHT * 10
+	await physics_frame
+	var rails := kit.map_rails()
+	t.eq("Rivet gets one rail %d" % hz, rails.size(), 1)
+	var body := rod.find_children("*", "CollisionShape3D", true, false)
+	t.check("physical rail %d" % hz, body.size() == 1 and body[0].shape is CylinderShape3D)
+	if rails.size() == 1:
+		var along: Vector3 = rails[0].to - rails[0].from
+		t.near("rail length", along.length(), 25.05)
+		t.check("rail follows ram %d" % hz, along.normalized().is_equal_approx(fixture.speed.normalized())
+			and pivot.basis.y.is_equal_approx(along.normalized()))
+	kit.free()
+	field.free()
+	fixture.events.free()
+	fixture.destructibles.free()
+	fixture.free()
+	Engine.physics_ticks_per_second = original
 
 
 func _clock(hz: int) -> void:
@@ -105,6 +155,9 @@ func _clock(hz: int) -> void:
 
 
 func _target() -> void:
+	var spent := Strike.new([Vector3(5, 0, 0), Vector3(-6, 0, 42)])
+	spent.step(0.1, Vector3.ZERO, Vector3.BACK * 15)
+	t.eq("light the next shaft after a ram", spent.needle(), Vector3(-6, 0, 42))
 	var charge := Strike.new([Vector3(-12, 0, 0), Vector3(61, 0, 0), Vector3(25, 0, 25), Vector3(60, 0, 0)])
 	charge.step(1, Vector3.ZERO, Vector3.RIGHT)
 	t.eq("aim at the line ahead within sixty", charge.needle(), Vector3(60, 0, 0))
@@ -167,8 +220,19 @@ func _terraces() -> void:
 		field.setup(fixture, [])
 		var charge := field.carry
 		t.check(id + " starts dark", not _ride(machines))
+		var rig = machines.launchers[0].cradle
+		var arm := rig.find_child("Arm", true, false) as Node3D
+		var lamp := rig.find_child("Lamp", true, false) as MeshInstance3D
+		var dark := lamp.material_override
 		charge.take()
 		t.check(id + " consumes a strike", _ride(machines) and not charge.spend())
+		t.check(id + " lamp on at launch", lamp.material_override != dark)
+		machines.step(0.15, Vector3.ONE * 80, Vector3.ZERO, null, false)
+		t.check(id + " throws forward", arm.rotation.x < -1.0)
+		machines.step(1.0, Vector3.ONE * 80, Vector3.ZERO, null, false)
+		t.check(id + " dial finite after instant charge", machines.launchers[0].needle.transform.is_finite())
+		t.check(id + " resets arm and lamp", arm.basis.is_equal_approx(Basis.IDENTITY)
+			and (lamp.material_override != dark) == (id == "thrower_landing"))
 		t.eq(id + " stays lit only on first terrace", _ride(machines), id == "thrower_landing")
 		field.free()
 		fixture.events.free()
