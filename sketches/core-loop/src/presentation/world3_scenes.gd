@@ -1,6 +1,7 @@
 extends RefCounted
 
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 
 const MODEL_DIR := "res://assets/models/world_three/"
 const IRON_NORMAL := "res://assets/textures/pbr/w3_cast_bronze_normal.png"
@@ -25,6 +26,18 @@ const SCENES := [
 		"node_materials": {
 			"Hit_wheel": "iron",
 			"Hit_strands": "hemp",
+		},
+	},
+	{
+		"id": "lightning_hut",
+		"marker_row": "yard",
+		"model": "w3_lightning_hut",
+		"at": Vector2(24.0, -258.0),
+		"yaw_deg": -150.3,
+		"y_offset": 0.65,
+		"slope_span_z": 0.0,
+		"node_materials": {
+			"Lamp": "amber_lamp",
 		},
 	},
 ]
@@ -69,7 +82,7 @@ static func _build_scene(spec: Dictionary, map, ground: Callable) -> Node3D:
 
 	var node := Node3D.new()
 	node.name = "Scene_" + String(spec["id"])
-	node.position = Vector3(at.x, by, at.y)
+	node.position = Vector3(at.x, by + float(spec.get("y_offset", 0.0)), at.y)
 	node.rotation = Vector3(pitch, yaw, 0.0)
 
 	var mat_cache := {}
@@ -117,7 +130,16 @@ static func _scene_material(kind: String, mat_cache: Dictionary) -> StandardMate
 	if kind == "iron":
 		mat = _pbr_vc_mat("w3_scene_iron", Color(1.0, 1.0, 1.0), 0.50, 0.72, IRON_NORMAL, IRON_ROUGH, 2.4, 0.45, true)
 	elif kind == "hemp":
-		mat = _pbr_vc_mat("w3_scene_hemp", Color(1.0, 0.96, 0.84), 0.88, 0.0, ROPE_NORMAL, ROPE_ROUGH, 1.0, 0.95, false)
+		mat = _pbr_vc_mat("w3_scene_hemp", Color(1.06, 0.94, 0.80), 0.88, 0.0, ROPE_NORMAL, ROPE_ROUGH, 1.0, 0.95, false)
+	elif kind == "amber_lamp":
+		mat = StandardMaterial3D.new()
+		mat.resource_name = "w3_scene_amber_lamp"
+		mat.albedo_color = Color(0.98, 0.76, 0.34)
+		mat.emission_enabled = true
+		mat.emission = Color(0.96, 0.66, 0.22)
+		FlashGuard.set_emission(mat, 1.35, 1.8)
+		mat.roughness = 0.55
+		mat.metallic = 0.0
 	if mat != null:
 		mat_cache[kind] = mat
 	return mat
