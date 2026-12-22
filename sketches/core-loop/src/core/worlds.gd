@@ -29,7 +29,7 @@ const BOSSES := {
 		"victory": "Back on the crew's books, kettle and all.", "epitaph": "Brindle, crane parked over the Slag Bowl. Anchors accounted for."},
 	"waking": {"name": "The Waking", "title": "THE WAKING STILLED", "script": "res://src/boss/waking.gd", "big_hit": 1.6, "kind": "waking", "music": "waking",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,
-		"obj_closed": "Break the Waking's plates", "obj_open": "Smash the Waking's core",
+		"obj_closed": "Slam a leaf", "obj_open": "Slam a leaf",
 		"victory": "The Waking is stilled.", "epitaph": "The Waking, stilled in the Dig. Fallen floors await pit inspection."},
 	"mind": {"name": "The Mind", "title": "THE MIND QUIETED", "script": "res://src/boss/mind.gd", "big_hit": 1.6, "kind": "mind", "music": "mind",
 		"built": true, "card_icon": "obj_warden", "card_event_tint": false,

@@ -149,7 +149,8 @@ func _waking() -> void:
 	Harness.boot(game)
 	Harness.enter_world(game, 2)
 	var mod = Harness.module(game, 2)
-	await physics_frame
+	for i in 4:
+		await physics_frame
 	_t.check("the Waking's stand-in enemy shows nothing, the sorter is the body",
 		_visible_meshes(mod.warden).is_empty() and mod.finale_at().is_finite(), str(_visible_meshes(mod.warden)))
 	mod.exit_arena()

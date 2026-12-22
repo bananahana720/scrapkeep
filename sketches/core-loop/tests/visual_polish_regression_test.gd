@@ -92,9 +92,8 @@ func _check_park_game() -> void:
 	Harness.enter_world(game, 2)
 	await _frames(3)
 	var waking_plate = game.hud.boss_plate
-	_t.eq("Waking boss plate title is The Waking", waking_plate.plate_name(), "The Waking")
-	var waking_obj: Dictionary = game.hud.objective_reading()
-	_t.eq("Waking boss sub-bar uses Waking objective instead of Brindle", waking_obj["words"], "Break the Waking's plates")
+	_t.eq("Waking boss plate says what to do on this floor", waking_plate.plate_name(), Harness.module(game, 2).objective_text())
+	_t.eq("Waking says it once: no second line under the plate, and none of Brindle's", game.hud.objective_reading()["words"], "")
 	_t.check("Dig cold-open card clears on boss entry", not is_instance_valid(dig_story))
 
 	game.flow.enter_stage(6, Vector3.ZERO, false)
