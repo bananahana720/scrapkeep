@@ -15,7 +15,7 @@ const SHEAVE_RADIUS := 7.0
 
 const BEAM_ROOT := {
 	"dam": Vector3(0, 22, 30),
-	"penstock_tower": Vector3(0, 90, 58.3),
+	"penstock_tower": Vector3(17.93, 90, 115.77),
 	"headframe": Vector3(0, AXLE_Y + SHEAVE_RADIUS, 0),
 	"sinkhole": Vector3(0, -99, 38),
 	"sky_island": Vector3(0, 200, 0),

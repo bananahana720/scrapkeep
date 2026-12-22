@@ -657,10 +657,23 @@ static func dress_w1_slots(root: Node) -> void:
 				_dress_w1_slot(view, i, mat.resource_name)
 
 
+static func w1_piece_material(slot: String) -> Material:
+	if slot == "window_glass":
+		return w1_glass_material()
+	if slot == "mooring_rope":
+		return w1_rope_material()
+	if slot == "paint":
+		return w1_pbr_material("timber")
+	if W1_PBR_SETS.has(slot):
+		return w1_pbr_material(slot)
+	return null
+
+
 static func _dress_w1_slot(view: MeshInstance3D, surface: int, slot: String) -> bool:
-	if not W1_PBR_SETS.has(slot):
+	var mat := w1_piece_material(slot)
+	if mat == null or slot == "paint" or slot == "mooring_rope":
 		return false
-	view.set_surface_override_material(surface, w1_glass_material() if slot == "window_glass" else w1_pbr_material(slot))
+	view.set_surface_override_material(surface, mat)
 	return true
 
 

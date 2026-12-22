@@ -34,6 +34,9 @@ const PanelFx := preload("res://src/presentation/panel_fx.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
 const CampSurfaces := preload("res://src/presentation/camp_surfaces.gd")
 const EnemyCampBodies := preload("res://src/world/enemy_camp_bodies.gd")
+const PieceSurfaces := preload("res://src/world/piece_surfaces.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+const DestructibleVisuals := preload("res://src/presentation/destructible_visuals.gd")
 const SiteBeats := preload("res://src/world/events/site_beats.gd")
 const DestructibleKit := preload("res://src/presentation/destructible_kit.gd")
 
@@ -96,6 +99,8 @@ func setup(ctx_ref, staged := false) -> void:
 		await get_tree().process_frame
 	EnemyCampBodies.set_surface_applier(CampSurfaces.apply_to_node)
 	EnemyCampBodies.set_damage_applier(CampSurfaces.darken_node)
+	PieceSurfaces.set_material_for(SpillwayScenery.w1_piece_material)
+	PieceSurfaces.set_visual_builder(DestructibleVisuals.build)
 	SiteBeats.set_rock_mesh_fn(DestructibleKit.shard_mesh)
 	CampSurfaces.prewarm(1)
 	if staged:
