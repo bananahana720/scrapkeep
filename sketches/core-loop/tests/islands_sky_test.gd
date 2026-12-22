@@ -91,7 +91,7 @@ func _run() -> void:
 	old["shader_parameter/energy"] = OLD_ENERGY
 
 	# The sun and the stage the row serves are unchanged.
-	t.eq("sun colour is ffa35c", golden.sun_color, Color("ffa35c"))
+	t.eq("sun colour is ffd2a6", golden.sun_color, Color("ffd2a6"))
 	t.near("sun energy is 1.9", float(golden.sun_energy), 1.9)
 	t.eq("sun rotation is (-16, 20, 0)", golden.sun_rotation, Vector3(-16.0, 20.0, 0.0))
 	t.eq("stage 5 is golden", WorldLook.time_id(5), "golden")
