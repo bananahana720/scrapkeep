@@ -495,13 +495,20 @@ class ClusterWatcher extends Node:
 	var _target
 	var _root: Node
 	var _chained := false
+	var _hit_player := false
 
 	func bind(owner_lobber: Node3D, bungs: Array, target_ref, root_ref: Node) -> void:
 		_lobber = weakref(owner_lobber)
 		_target = target_ref
 		_root = root_ref
 		for b in bungs:
+			b.claim_cluster_hit = _claim_hit
 			_bungs.append(weakref(b))
+
+	func _claim_hit() -> bool:
+		var first := not _hit_player
+		_hit_player = true
+		return first
 
 	func _physics_process(_delta: float) -> void:
 		var alive: Array = []
