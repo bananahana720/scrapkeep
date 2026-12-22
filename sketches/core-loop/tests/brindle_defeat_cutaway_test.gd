@@ -10,6 +10,7 @@ const T := preload("res://tests/support/t.gd")
 # A charge hit shoves the ball through Brindle's hull and cuts away the hull parts over it. If the last chunk is
 # caught inside the shove's grace, the cutaway must end with the fight: no hull part stays see-through over the ball.
 
+# PLANT --plant-cropped-fall -> [D11 the falling admiral fits below the hat on a downhill skid]
 # PLANT --plant-cross-bank -> [D10 a cross-bank turn clears the sandstone without losing the ball]
 # PLANT --plant-short-dolly -> [D9 the winner can roll past without taking the lens through Brindle]
 # PLANT --plant-tall-post -> [all four valve lips stay below the rolling centre and fade on the sightline]
@@ -146,6 +147,15 @@ func _run() -> void:
 		lens.global_position = start + Vector3.BACK * 18.0
 	_t.check("D9 the winner can roll past without taking the lens through Brindle",
 		-lens.to_local(dummy.global_position).z >= 6.49 and lens.global_basis == Basis.IDENTITY)
+	# Recorded just before touchdown with the winner still rolling uphill.
+	dummy.global_position = boss.arena.global_position + Vector3.UP * 4.0
+	lens.global_position = dummy.global_position - Vector3(9.06, -7.15, 2.85)
+	view.clear_view(lens, dummy.global_position + Vector3.UP * 5.0)
+	if T.plant_active("--plant-cropped-fall"):
+		lens.global_position = dummy.global_position - Vector3(9.06, -7.15, -12.95)
+	var feet := lens.unproject_position(dummy.global_position + Vector3.DOWN * 3.25) / root.get_visible_rect().size
+	_t.check("D11 the falling admiral fits below the hat on a downhill skid",
+		feet.y <= 0.91 and feet.x < 0.96 and lens.global_basis == Basis.IDENTITY, "feet %s" % feet)
 	view.rout = false
 	bank = boss.arena.point_at(0.0, 54.0, 1.25)
 	lens.global_position = bank + Vector3(4.5, 6.0, 7.0)

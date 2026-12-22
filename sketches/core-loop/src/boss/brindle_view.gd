@@ -62,9 +62,11 @@ func clear_view(camera: Camera3D, ball: Vector3) -> void:
 		# The airborne rider spans about four metres. Leave room for
 		# his tumble even if he skids across the outer third of the shot.
 		var side := (absf(framed.x) + 2.4) / (0.78 * half_width)
-		var top := (absf(framed.y) + 1.2) / (0.87 * half_height)
+		# The focus follows his hat. Fit the boots and the wreck below it
+		# when the pilot rolls uphill past the tumbling admiral.
+		var height := maxf(framed.y + 1.35, 3.25 - framed.y) / (0.80 * half_height)
 		# Limit the shot size, not the distance the winner can roll past him.
-		var retreat := maxf(0.0, framed.z + clampf(maxf(side, top), 6.5, 18.0))
+		var retreat := maxf(0.0, framed.z + clampf(maxf(side, height), 6.5, 24.0))
 		if retreat > 0.0:
 			camera.global_position += back * retreat
 			lens += back * retreat
