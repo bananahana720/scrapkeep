@@ -20,7 +20,7 @@ const ROOMS := {
 		"log": "Survey tag: sealed adit by the barge apron, on no plan. Inside, a chalk tally of every shift that came back. Someone added yours.",
 	},
 	"highdraft_lookout": {
-		"world": 3, "map": "park_islands", "site": "fin_west", "at": [-48, -240], "skill": "grapple",
+		"world": 3, "map": "park_islands", "site": "fin_west_slot", "at": [-48, -240], "skill": "grapple",
 		"name": "Uncharted Lookout",
 		"log": "Rigging note: a hut on the west fin, never charted. One chair, facing where the Mind sits. Cushion worn. Visitor log signed: later.",
 	},
@@ -38,9 +38,10 @@ const STAGE_ROOMS := {
 		"log": "Bore log, deep shift: cut an alcove into the west cenote wall to cool the lamps. Left two chalk marks and a spare lamp wick.",
 	},
 	"highdraft_storm_bunker": {
-		"world": 3, "map": "park_crown", "site": "crown_apron", "at": [-144, 712], "skill": "grapple",
+		"front": "own", "size": [4.6, 5.4, 3.2], "face": [1, 1],
+		"world": 3, "map": "park_crown", "site": "kite_raft", "at": [-208, -218], "skill": "grapple",
 		"name": "Crown Storm Bunker",
-		"log": "Wind watch: storm shelter bolted under the crown apron when the anemometer snapped. Door latch still holds. Somebody left the thermos capped.",
+		"log": "Wind watch: storm shelter bolted under the kite lines when the anemometer snapped. Door latch still holds. Somebody left the thermos capped.",
 	},
 }
 
@@ -133,14 +134,15 @@ const WARDS := {
 	"flume_hollow_ward": {"world": 1, "site": "trestle_hollow", "at": [-40, 20]},
 	"pit_wash_ward": {"world": 2, "site": "pit", "at": [-180, -230]},
 	"sinkhole_cone_ward": {"world": 2, "site": "east_drift_11", "at": [120, -8]},
-	"islands_wing_ward": {"world": 3, "site": "mooring_pad_ramp", "at": [-168, 0]},
-	"crown_bajada_ward": {"world": 3, "site": "bajada_head", "at": [-384, -496]},
+	"islands_wing_ward": {"world": 3, "site": "loom_deck", "at": [-150, 60]},
+	"crown_bajada_ward": {"world": 3, "site": "landing", "at": [-62, -530]},
 }
 
 const PLATE_NUDGES := {
 	"dam_era_gate_flags": [-4, 9],
 	"dam_dedication_plaque": [0, 10],
 	"ancient_eye_marks": [1.5, 0],
+	"dam_era_lookout_log": [8, -8],
 }
 
 const WORLD_CODEX := {1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",
@@ -190,8 +192,15 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 	for id in ROOMS:
 		var r: Dictionary = ROOMS[id]
 		if r["map"] == map_id:
-			out.append({"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
-				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)})
+			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
+				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
+			if r.has("face"):
+				row["face"] = Vector2(r.face[0], r.face[1]).normalized()
+			if r.has("front"):
+				row["front"] = String(r["front"])
+			if r.has("size"):
+				row["size"] = r["size"]
+			out.append(row)
 	return out
 
 
@@ -203,8 +212,15 @@ static func stage_room_sites(map_id: String, profile, sitting := false) -> Array
 	for id in combined:
 		var r: Dictionary = combined[id]
 		if r["map"] == map_id:
-			out.append({"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
-				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)})
+			var row := {"id": "cracked_cache", "row": id, "site": r["site"], "secret": id,
+				"at": Vector2(float(r["at"][0]), float(r["at"][1])), "pay": ROOM_PAY.duplicate(true)}
+			if r.has("face"):
+				row["face"] = Vector2(r.face[0], r.face[1]).normalized()
+			if r.has("front"):
+				row["front"] = String(r["front"])
+			if r.has("size"):
+				row["size"] = r["size"]
+			out.append(row)
 	return out
 
 
@@ -226,10 +242,18 @@ static func open_for_sitting(profile) -> void:
 		profile.unlock_cosmetic(PAINTS[pilot])
 
 
-static func _find_site(id: String, kind: String, spot: Dictionary) -> Dictionary:
-	return {"id": "cracked_cache", "row": id, "site": spot.site, "find": id, "kind": kind,
+static func _find_site(id: String, kind: String, spot: Dictionary, parent: Dictionary = {}) -> Dictionary:
+	var out := {"id": "cracked_cache", "row": id, "site": spot.site, "find": id, "kind": kind,
 		"at": Vector2(spot.at[0], spot.at[1]), "pay": FIND_PAY.duplicate(true),
 		"face": Vector2(spot.face[0], spot.face[1]).normalized()}
+	var front := String(spot.get("front", parent.get("front", "")))
+	if front != "":
+		out["front"] = front
+		if spot.has("size"):
+			out["size"] = spot["size"]
+		elif parent.has("size"):
+			out["size"] = parent["size"]
+	return out
 
 
 static func find_sites(map_id: String, seed: int, rows := FINDS) -> Array:
@@ -237,7 +261,7 @@ static func find_sites(map_id: String, seed: int, rows := FINDS) -> Array:
 	for id in rows:
 		var f: Dictionary = rows[id]
 		if f.map == map_id:
-			out.append(_find_site(id, f.kind, find_spot(id, seed)))
+			out.append(_find_site(id, f.kind, find_spot(id, seed, rows), f))
 	return out
 
 
@@ -287,8 +311,8 @@ static func find_entry(id: String) -> Dictionary:
 	return WORLD_FINDS.get(id, {})
 
 
-static func find_spot(id: String, seed: int) -> Dictionary:
-	var entry := find_entry(id)
+static func find_spot(id: String, seed: int, rows := {}) -> Dictionary:
+	var entry: Dictionary = rows[id] if rows.has(id) else find_entry(id)
 	var spots: Array = entry["spots"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s:%d" % [id, seed])
@@ -330,11 +354,17 @@ static func door_open(profile) -> bool:
 
 
 static func door_sites(map_id: String, profile) -> Array:
-	if DOOR["map"] != map_id or not door_open(profile):
+	var door: Dictionary = DOOR
+	if door["map"] != map_id or not door_open(profile):
 		return []
-	return [{"id": "cracked_cache", "row": "timed_door", "site": DOOR["site"], "door": true,
-		"at": Vector2(float(DOOR["at"][0]), float(DOOR["at"][1])), "pay": FIND_PAY.duplicate(true),
-		"face": Vector2(float(DOOR["face"][0]), float(DOOR["face"][1])).normalized()}]
+	var out := {"id": "cracked_cache", "row": "timed_door", "site": door["site"], "door": true,
+		"at": Vector2(float(door["at"][0]), float(door["at"][1])), "pay": FIND_PAY.duplicate(true),
+		"face": Vector2(float(door["face"][0]), float(door["face"][1])).normalized()}
+	if door.has("front"):
+		out["front"] = String(door["front"])
+	if door.has("size"):
+		out["size"] = door["size"]
+	return [out]
 
 
 static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Array:
@@ -349,5 +379,5 @@ static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Arr
 		var spot := PilotStory.patch_spot(node_id, run_seed, map_id)
 		if spot.is_empty():
 			continue
-		out.append(_find_site(node_id, node.kind, spot))
+		out.append(_find_site(node_id, node.kind, spot, node))
 	return out

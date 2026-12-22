@@ -2,7 +2,7 @@ extends SceneTree
 
 # Rule (design-v3/park/LANDMARK-CARDS.md port notes P1 to P3, shared test (d)): every park stage places its hero
 # landmark once, after its rows, as Landmark_<id> under ParkRows, at its y datum: dam, tower and sinkhole 0, the
-# headframe on the pit floor (-100), the spire on the bowl floor (-12) and the isle's pivot (200) PIVOT_HEIGHT above
+# headframe on the pit floor (-100), the spire on the bowl floor (128) and the isle's pivot (200) PIVOT_HEIGHT above
 # its tip, with the hand hanging under the tip. Until a landmark's GLB lands it stands in as a visual-only proxy: no
 # collider of any kind, so no route, line or posture band moves. Each row marked for an ancient beam must keep it:
 # unshaded uranium green, fog off, no shadow, its bottom at least CLEAR_ABOVE_M over the Warden's anchor, its top over
@@ -20,7 +20,7 @@ const Palette := preload("res://src/core/palette.gd")
 
 const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 # The card datums, measured against the committed bakes on cf63e622 and the GLB origins of PR #26.
-const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0, "park_crown": -12.0}
+const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0, "park_crown": 128.0}
 const WELL_HALF_M := 6.0
 const WELL_TOP_M := 38.0
 const LEG_HALF_M := 1.0

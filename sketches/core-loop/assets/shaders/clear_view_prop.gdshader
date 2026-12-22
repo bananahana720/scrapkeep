@@ -1,0 +1,54 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley;
+
+#include "res://assets/shaders/chase_clearance.gdshaderinc"
+
+uniform vec4 paint : source_color = vec4(1.0);
+uniform vec3 glow : source_color;
+uniform float energy;
+uniform float rough;
+uniform float metal;
+uniform float relief;
+uniform bool vertex_paint;
+uniform bool triplanar;
+uniform bool double_sided;
+uniform bool unlit;
+uniform vec3 tile;
+uniform vec3 offset;
+uniform sampler2D pigment : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
+uniform sampler2D grain : hint_default_white, filter_linear_mipmap_anisotropic;
+uniform sampler2D bumps : hint_normal, filter_linear_mipmap_anisotropic;
+varying vec3 point;
+varying vec3 weights;
+
+void vertex() {
+	UV = UV * tile.xy + offset.xy;
+	if (triplanar) {
+		point = VERTEX * tile + offset;
+		point.y *= -1.0;
+		weights = abs(NORMAL);
+		weights /= dot(weights, vec3(1.0));
+		TANGENT = normalize(vec3(0., 0., -1.) * weights.x + vec3(1., 0., 0.) * (weights.y + weights.z));
+		BINORMAL = normalize(vec3(0., -1., 0.) * (weights.x + weights.z) + vec3(0., 0., 1.) * weights.y);
+	}
+}
+
+vec3 sample_paint(sampler2D tex, vec2 uv) {
+	if (!triplanar) { return texture(tex, uv).rgb; }
+	return texture(tex, point.xy).rgb * weights.z + texture(tex, point.xz).rgb * weights.y
+		+ texture(tex, point.zy * vec2(-1., 1.)).rgb * weights.x;
+}
+
+void fragment() {
+	if (!IN_SHADOW_PASS && ((!FRONT_FACING && !double_sided) || chase_cut(VERTEX, VIEW_MATRIX, FRAGCOORD.xy))) { discard; }
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	vec3 base = paint.rgb * sample_paint(pigment, UV) * (vertex_paint ? COLOR.rgb : vec3(1.0));
+	ALBEDO = unlit ? vec3(0.0) : base;
+	EMISSION = unlit ? base : glow * energy;
+	ROUGHNESS = rough * sample_paint(grain, UV).r;
+	METALLIC = metal;
+	if (relief > 0.0) {
+		NORMAL_MAP = sample_paint(bumps, UV);
+		NORMAL_MAP_DEPTH = relief;
+	}
+}

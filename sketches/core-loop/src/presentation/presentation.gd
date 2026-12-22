@@ -246,6 +246,11 @@ func _process(_delta: float) -> void:
 		RenderingServer.global_shader_parameter_set(&"cliff_cut", _cliff_cut)
 
 
+# What the shaders last got as cliff_cut. A running game cannot read a global shader value back.
+func cliff_cut() -> Vector4:
+	return _cliff_cut
+
+
 func _cut_rock(eye: Vector3, ball: Vector3, depth: float) -> void:
 	# Near-plane corners can be behind the face while the lens centre
 	# is still clear. Fade in across the probe radius on blocked arcs.

@@ -46,6 +46,11 @@ const SPAWN_CLEAR_M := 24.0
 const LANDMARK_CLEAR_M := 28.0
 const PAIR_CLEAR_M := 22.0
 const RECT_MARGIN_M := 18.0
+const TRIES := 48
+# Decks over open sky cover little of the park, so it takes more tries to hit one.
+const TRIES_OPEN_SKY := 480
+const PATROL_EDGE_M := 4.0
+const PATROL_LEVEL_M := 3.0
 
 
 class HeightProxy extends RefCounted:
@@ -876,7 +881,8 @@ func _pick_park_spots(stage_seed: int, stage: int, map: Variant) -> Array[Vector
 		lo.y = rect.position.y
 		hi.y = rect.end.y
 	var chosen: Array[Vector2] = []
-	for _attempt in 48:
+	var sky: float = map.sky_below() if map is Object and map.has_method("sky_below") else -INF
+	for _attempt in TRIES if sky == -INF else TRIES_OPEN_SKY:
 		if chosen.size() >= want:
 			break
 		var cand := Vector2(sub_rng.randf_range(lo.x, hi.x), sub_rng.randf_range(lo.y, hi.y))
@@ -884,20 +890,32 @@ func _pick_park_spots(stage_seed: int, stage: int, map: Variant) -> Array[Vector
 			continue
 		if landmark.is_finite() and cand.distance_to(landmark) < LANDMARK_CLEAR_M:
 			continue
-		var clear := true
+		var clear := sky == -INF or _on_deck(cand, sky)
 		for prev in chosen:
 			if cand.distance_to(prev) < PAIR_CLEAR_M:
 				clear = false
 				break
 		if clear:
 			chosen.append(cand)
-	while chosen.size() < MIN_COUNT:
+	while sky == -INF and chosen.size() < MIN_COUNT:
 		var angle := float(chosen.size()) * (TAU / float(MIN_COUNT))
 		var fallback := rect.get_center() + Vector2(cos(angle), sin(angle)) * minf(rect.size.x, rect.size.y) * 0.25
 		chosen.append(fallback)
 	for p in chosen:
 		out.append(Vector3(p.x, _ground_y(p.x, p.y), p.y))
 	return out
+
+
+# Its whole round stays on one deck.
+func _on_deck(at: Vector2, sky: float) -> bool:
+	var level := _ground_y(at.x, at.y)
+	if level < sky:
+		return false
+	for i in 8:
+		var spot := at + Vector2.from_angle(TAU * i / 8.0) * (PATROL_RADIUS + PATROL_EDGE_M)
+		if absf(_ground_y(spot.x, spot.y) - level) > PATROL_LEVEL_M:
+			return false
+	return true
 
 
 func _ground_y(x: float, z: float) -> float:

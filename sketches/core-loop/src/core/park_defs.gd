@@ -81,13 +81,15 @@ const SINKHOLE_CARTWAY := {
 	],
 }
 const SKY_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
+# The decks over open sky are cut from the red sandstone of the mesas around them.
+const DECK_GROUND := {"deck_lanes": true, "mesh_size": 12, "maps": SKY_GROUND.maps, "metres": SKY_GROUND.metres, "tint": Color(1.0, 0.90, 0.80)}
+const CROWN_GROUND := {"deck_lanes": true, "cloth_load": true, "mesh_size": 12, "maps": ["w3_braided_net", "w3_sailcloth_canopy"], "metres": [5.0, 22.0], "tint": Color(0.96, 0.92, 0.86)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.
 const LOOKOUT_DECK := [
-	{"points": [[0, -728], [0, -606]], "width_m": 16.0, "plated": true},
-	{"points": [[0, -690], [-95, -590]], "width_m": 10.0, "plated": true},
+	{"points": [[0, -728], [0, -612]], "width_m": 16.0, "plated": true},
 ]
 # highdraft_scenery reads this per-map park dressing outside the stage rows so park and alpha keep the same keys.
-const LOOKOUT_LAMP := {"post": "hoodoo_post_23", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
+const LOOKOUT_LAMP := {"post": "lookout_cairn_2", "mount": Vector3(-0.85, 4.5, -2.1), "scale": 4.0}
 const FLOOR_PATCHES := {
 	"park_dam": {"slickrock": true, "scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_flume": {"slickrock": true, "banks": preload("res://assets/park/flume_canyon.gdshaderinc"), "scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
@@ -95,8 +97,10 @@ const FLOOR_PATCHES := {
 		"scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
 	"park_sinkhole": {"ground": SINKHOLE_GROUND, "gallery": BASALT_GALLERY, "cartway": SINKHOLE_CARTWAY,
 		"banks": preload("res://assets/park/sinkhole_strata.gdshaderinc"), "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
-	"park_islands": {"ground": SKY_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_crown": {"ground": SKY_GROUND, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.052, "stain_scale": 0.115},
+	"park_islands": {"ground": DECK_GROUND, "aprons": LOOKOUT_DECK, "lookout_lamp": LOOKOUT_LAMP,
+		"banks": preload("res://assets/park/highdraft_ground.gdshaderinc"), "scour": Color(0.84, 0.70, 0.58), "stain": Color(0.98, 0.88, 0.76), "scour_scale": 0.05, "stain_scale": 0.11},
+	"park_crown": {"ground": CROWN_GROUND, "banks": preload("res://assets/park/highdraft_ground.gdshaderinc"),
+		"scour": Color(0.68, 0.65, 0.72), "stain": Color(0.86, 0.82, 0.78), "scour_scale": 0.048, "stain_scale": 0.11},
 }
 
 const PARK_PLACEMENTS := {
@@ -114,10 +118,10 @@ const PARK_PLACEMENTS := {
 		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-150.0, -460.0), "face": Vector2(0.0, -1.0)},
 	],
 	"park_islands": [
-		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-64.0, -488.0), "face": Vector2(0.0, -1.0)},
+		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-50.0, -440.0), "face": Vector2(1.0, 0.0)},
 	],
 	"park_crown": [
-		{"id": "crown_bet_crate", "device": "bet_crate", "at": Vector2(-200.0, -496.0), "face": Vector2(0.0, -1.0)},
+		{"id": "crown_bet_crate", "device": "bet_crate", "at": Vector2(-35.0, -620.0), "face": Vector2(0.0, -1.0)},
 	],
 }
 
@@ -126,8 +130,8 @@ const PARK_RELIC_SPOTS := {
 	"park_flume": Vector2(-325.0, -485.0),
 	"park_pit": Vector2(200.0, -160.0),
 	"park_sinkhole": Vector2(-75.0, -395.0),
-	"park_islands": Vector2(-320.0, 112.0),
-	"park_crown": Vector2(112.0, -496.0),
+	"park_islands": Vector2(-246.0, 86.0),
+	"park_crown": Vector2(38.0, -560.0),
 }
 
 const WORLD_FINDS := {
@@ -173,43 +177,45 @@ const WORLD_FINDS := {
 	},
 	"islands_truss_seep": {
 		"world": 3, "map": "park_islands", "kind": "crack",
-		"spots": [{"site": "carve_step_1", "at": [-528, 136], "face": [1, 0]}, {"site": "east_wing", "at": [240, 136], "face": [-1, 0]}],
+		"spots": [{"site": "net_bowl_deck", "at": [0, 684], "face": [0, -1]}],
 		"name": "Cloud Condensation Pocket",
-		"log": "Lookout note: net mist pools behind the carve step masonry. Warm grease tin left beside the valve.",
+		"log": "Lookout note: net mist pools under the south lip of the bowl. Warm grease tin left beside the valve.",
 		"codex": {"id": "highdraft_truss_seep", "category": "world", "name": "Mist Pocket",
 			"hint": "Wet stone above the cloud deck.",
-			"clue": "A damp cracked face off the carve step or east wing + a ram at speed",
+			"clue": "A damp cracked face on the south lip of the bowl + a ram at speed",
 			"text": "Highdraft rigging shelters collect cloud drip behind loose sandstone."},
 	},
 	"islands_lookout_radio": {
 		"world": 3, "map": "park_islands", "kind": "radio",
-		"spots": [{"site": "carve_step_1", "at": [-344, 136], "face": [1, 0]}, {"site": "net_post_run", "at": [56, 136], "face": [0, -1]}],
+		"spots": [{"site": "kite_roost", "at": [310, -5], "face": [-1, 0]}],
 		"name": "Roost Signal Box",
 		"log": "Tower diary: anemometer radio keeps ticking winds long after the vane snapped off.",
 		"codex": {"id": "highdraft_roost_radio", "category": "world", "name": "Lost Anemometer",
 			"hint": "Clicking wind gauges from inside the island rock.",
-			"clue": "A radio hum off the island fins or catch net + a ram at speed",
+			"clue": "A radio hum from the kite deck + a ram at speed",
 			"text": "The roost watch bricked their spare storm wireless into the mooring anchorage."},
 	},
 	"crown_meander_seep": {
+		"front": "own", "size": [6, 12, 6],
 		"world": 3, "map": "park_crown", "kind": "crack",
-		"spots": [{"site": "meander_bend", "at": [48, 16], "face": [0, -1]}, {"site": "gauntlet_shelf", "at": [192, 368], "face": [-1, 0]}],
-		"name": "Silt Sluice Locker",
-		"log": "Line log: flash runoff carved a crawlway under the meander bend. Crew hung spare shackles dry.",
-		"codex": {"id": "highdraft_meander_seep", "category": "world", "name": "Runoff Crawlway",
-			"hint": "A slick fissure under the crown meander.",
-			"clue": "A wet cracked face off the meander bend or gauntlet shelf + a ram at speed",
-			"text": "Before the wind dried the Crown, storm runoff hollowed lockers beside the line."},
+		"spots": [{"site": "landing", "at": [34, -524], "face": [-1, -2]}],
+		"name": "The Deaf Needle",
+		"log": "Line log: every needle hums as you pass except this hollow one on the Landing. Crew left spare shackles dry inside.",
+		"codex": {"id": "highdraft_meander_seep", "category": "world", "name": "The Deaf Needle",
+			"hint": "Every needle hums as you pass except one.",
+			"clue": "A hollow silent needle on the Landing's east wing + a ram at speed",
+			"text": "Before the wind dried the Crown, storm crews cached spare rigging inside a hollow needle that never hums."},
 	},
 	"crown_apron_radio": {
+		"front": "own", "size": [6, 4.5, 4],
 		"world": 3, "map": "park_crown", "kind": "radio",
-		"spots": [{"site": "bajada_head", "at": [-568, -496], "face": [1, 0]}, {"site": "bajada_head", "at": [480, -496], "face": [-1, 0]}],
-		"name": "Crown Beacon Relay",
-		"log": "Rigging log: storm beacon hums from a sealed bajada bunker. Power draw unchanged since shutdown.",
-		"codex": {"id": "highdraft_crown_radio", "category": "world", "name": "Sealed Repeater",
-			"hint": "A low beacon tone beneath the bajada rim.",
-			"clue": "A radio wall on the bajada flank + a ram at speed",
-			"text": "Highdraft line riggers buried a backup relay before abandoning the Crown."},
+		"spots": [{"site": "yard", "at": [-40, -326], "face": [1, 0]}],
+		"name": "Ledge Under the Edge",
+		"log": "Rigging log: a blinking radio lamp hangs beneath the Yard's north edge. Power draw unchanged since shutdown.",
+		"codex": {"id": "highdraft_crown_radio", "category": "world", "name": "Ledge Under the Edge",
+			"hint": "A blinking radio lamp right below the first throw.",
+			"clue": "Roll back off the Yard's lip above the blinking lamp + ram at speed",
+			"text": "Highdraft line riggers hung a backup relay just under the Yard lip, blinking straight into the first throw's arc."},
 	},
 }
 
@@ -220,7 +226,7 @@ const EVENT_RHYTHMS := {
 	"park_pit": {"opening": "tailings_slump", "alternate": "bench3_drill_barge", "first_s": Vector2i(20, 25), "gap_s": Vector2i(10, 13)},
 	"park_sinkhole": {"opening": "cenote_drain", "alternate": "west_roof_cave_in", "first_s": Vector2i(17, 22), "gap_s": Vector2i(8, 11)},
 	"park_islands": {"opening": "fin_rim_collapse", "alternate": "mooring_dropship", "first_s": Vector2i(19, 24), "gap_s": Vector2i(9, 13)},
-	"park_crown": {"opening": "needle_strikes", "alternate": "meander_flash_flood", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
+	"park_crown": {"opening": "needle_strikes", "alternate": "gauntlet_dropship", "first_s": Vector2i(15, 20), "gap_s": Vector2i(7, 10)},
 }
 
 const PARKS := [

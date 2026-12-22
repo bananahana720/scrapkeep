@@ -11,7 +11,7 @@ import { launch } from "./lib/play-runtime.mjs";
 const usage = `node scripts/look-walk.mjs <new folder> --stage=1..6 [--every=90] [--at="x,z;x,z,heading"] [--turns=0,115] [--jitter=4] [--travel=4] [--hud] [--size=2560x1440] [--stay=600]
 node scripts/look-walk.mjs <same folder> --do="reload res://a.gdshaderinc; snap 0 3"
 Draws the park through the chase camera at stops along the road to its Warden. --at names the places instead. --jitter=4 draws fractional shifts every fourth stop. --travel=4 adds millimetre probes and a 30 m pass every fourth stop. Use scripts/flicker.py to measure.
---stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov], what <x> <y> [probe id] [half-metre step], quit.`;
+--stay keeps the game open until no order came for that many seconds. Orders: reload <res path>, global <name> <value>, image <name> <file>, at <x> <z> [heading], snap [stop ...], view <x> <metres above ground> <z> <heading> <pitch> [fov] [frames in a row], run <script> [word ...], what <x> <y> [probe id] [half-metre step], cost <node name>..., hide <node name>..., show <node name>..., lens, roll <x> <z> <heading> [1 wall on the left, -1 on the right] [frames], quit.`;
 
 export function toolArgs(argv) {
   const { values, positionals } = parseArgs({
@@ -46,7 +46,7 @@ async function hand(out, orders) {
   writeFileSync(path.join(out, "do.txt.part"), `${orders.filter(Boolean).join("\n")}\n`);
   renameSync(path.join(out, "do.txt.part"), path.join(out, "do.txt"));
   for (let waited = 0; !existsSync(answer); waited += 0.2) {
-    if (waited > 120) throw new Error(`no game answers in ${out}, start one with --stay`);
+    if (waited > 240) throw new Error(`no game answers in ${out}, start one with --stay`);
     await pause(200);
   }
   const text = readFileSync(answer, "utf8");

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=7 format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/far_sky.gdshader" id="1"]
+[ext_resource type="Image" path="res://assets/far/sky/afternoon_fine_0.webp" id="2"]
+[ext_resource type="Image" path="res://assets/far/sky/afternoon_fine_1.webp" id="3"]
+[ext_resource type="Image" path="res://assets/far/sky/afternoon_fine_2.webp" id="4"]
+[ext_resource type="Image" path="res://assets/far/sky/afternoon_fine_3.webp" id="5"]
+[ext_resource type="Texture2D" path="res://assets/far/sky/afternoon_light.hdr" id="6"]
+
+[resource]
+metadata/files = {
+"sky_shader": ExtResource("1"),
+"sky_maps": [ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5")],
+"light": ExtResource("6"),
+}

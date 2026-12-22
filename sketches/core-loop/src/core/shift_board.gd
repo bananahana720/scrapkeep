@@ -123,7 +123,7 @@ const WORLD_SEEDS := {
 	"cut_command_lines": {"kind": "run_modifier", "gate": "patch_backdoor",
 		"text": "A rogue machine joins each stage outside the Foreman's grid."},
 	"crown_squall_shift": {"kind": "stage_variant", "gate": "highdraft_warden",
-		"text": "Crosswinds sweep the islands and double thermal lift."},
+		"text": "Crosswinds sweep the Crown and double thermal lift."},
 	"foreman_audit": {"kind": "run_modifier", "gate": "mind_quieted",
 		"text": "Wardens wake earlier and pay one extra cobalt gate."},
 }

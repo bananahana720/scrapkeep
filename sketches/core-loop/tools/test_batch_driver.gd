@@ -65,6 +65,7 @@ const WeatherAudio := preload("res://src/presentation/weather_audio.gd")
 const QuietGun := preload("res://src/presentation/quiet_gun.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const WorldSurface := preload("res://src/presentation/world_surface.gd")
+const Rubble := preload("res://src/world/park/rubble.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
 const Terrain := preload("res://src/world/terrain.gd")
@@ -327,6 +328,7 @@ func _reset() -> void:
 	Bindings.reset_for_tests()
 	PocketLibrary.reset_for_tests()
 	WorldLook.reset_for_tests()
+	Rubble.reset_for_tests()
 	if ResourceLoader.exists(W50_ASSET_HOOKS_PATH):
 		var hooks := load(W50_ASSET_HOOKS_PATH)
 		if hooks != null:

@@ -258,6 +258,7 @@ func setup(owner) -> void:
 		_stop_watching()
 		_clear())
 	ctx.events.player_died.connect(_clear)
+	ctx.events.rail_fell.connect(func(rail: Dictionary): _extra_rails.append(rail))
 	ctx.events.ultimate_started.connect(func(id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 		_clear_piece()
 		if id in SET_PIECES:
@@ -456,7 +457,8 @@ func _step_rail_grind(delta: float) -> void:
 	var vel: Vector3 = player.planar_velocity()
 	var heading := vel.normalized() if vel.length() > 0.5 else _flat(combat.flat_aim()).normalized()
 	var hit := RideRail.find_nearest_rail(map_rails(), ball, heading, Weapons.RIVET_RAIL_SNAP_RADIUS)
-	if not hit.is_empty():
+	# At the end of a rail the nearest end left to ride to lies behind the ball.
+	if not hit.is_empty() and hit["dir"].dot(heading) > 0.0:
 		_start_rail_ride(hit, "sprint")
 
 

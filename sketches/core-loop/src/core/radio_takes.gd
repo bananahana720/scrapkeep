@@ -9,7 +9,7 @@ const TIERS := ["b-side", "take", "legend"]
 const SPECIAL_RULES := ["heard", "cache"]
 const HEARD_ANTHEMS := ["anthem-waking-heavier", "anthem-mind-heavier", "anthem-champion"]
 const PARK_EVENTS := {
-	"flood": ["plunge_pool_flood", "west_wash_flash_flood", "wasteway_flash_flood", "sump_flood", "meander_flash_flood"],
+	"flood": ["plunge_pool_flood", "west_wash_flash_flood", "wasteway_flash_flood", "sump_flood"],
 	"dust_squall": ["dust_devils"],
 	"scrap_stampede": ["ambush_altar", "hauler_bounty"],
 }

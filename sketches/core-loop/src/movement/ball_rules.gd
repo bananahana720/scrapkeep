@@ -192,12 +192,14 @@ static func over_speed_drag(state, tuning, delta: float) -> Vector3:
 	return -state.velocity / speed * minf(speed, _over_speed_loss(speed, tuning, delta))
 
 
+# How hard the air slows a ball at this speed, in m/s².
+static func air_drag(speed: float, fast: float) -> float:
+	var excess := maxf(0.0, speed - fast)
+	return Tuning.QUAD_DRAG * excess * excess
+
+
 static func _over_speed_loss(speed: float, tuning, delta: float) -> float:
-	var fast: float = tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.FAST]
-	if speed <= fast:
-		return 0.0
-	var excess := speed - fast
-	return Tuning.QUAD_DRAG * excess * excess * delta
+	return air_drag(speed, tuning.f("cruise") * SpeedTier.MULTIPLES[SpeedTier.FAST]) * delta
 
 
 static func stick(state, delta: float) -> Vector3:

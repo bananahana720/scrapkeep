@@ -49,9 +49,8 @@ const WORLD_LOOKS := {
 		"debris_colors": [Color("6b2612"), Color("4a2b12"), Color("a15d10")],
 		"debris_accent": Color("b86e16"),
 		"debris_spark_every": 0,
-		"debris_size": Vector3(1.15, 1.15, 1.65),
+		"debris_size": Vector3.ONE * 0.055,
 		"debris_count": 68,
-		"debris_flutter": 0.10,
 		"debris_speed": 0.82,
 		"chalk": Color("f3ead2"),
 		"scuff": Color("2a221c"),
@@ -74,9 +73,8 @@ const WORLD_LOOKS := {
 		"debris_colors": [Color("181b20"), Color("2a3038"), Color("121519")],
 		"debris_accent": Color("ff9e2c"),
 		"debris_spark_every": 3,
-		"debris_size": Vector3(0.88, 0.88, 0.88),
+		"debris_size": Vector3.ONE * 0.065,
 		"debris_count": 72,
-		"debris_flutter": 0.0,
 		"debris_speed": 0.94,
 		"chalk": Color("e8edf0"),
 		"scuff": Color("16191c"),
@@ -95,13 +93,12 @@ const WORLD_LOOKS := {
 		"mote_accent_every": 3,
 		"mote_ember": 0.0,
 		"mote_speed": 1.04,
-		"debris_kind": "pennant",
-		"debris_colors": [Color("b81d18"), Color("c47112"), Color("941512")],
-		"debris_accent": Color("d4841a"),
+		"debris_kind": "leaf",
+		"debris_colors": [Color("8a6a3a"), Color("6e4a22"), Color("9c7a44")],
+		"debris_accent": Color("7a5a2c"),
 		"debris_spark_every": 0,
-		"debris_size": Vector3(0.76, 0.76, 2.15),
+		"debris_size": Vector3.ONE * 0.055,
 		"debris_count": 70,
-		"debris_flutter": 0.28,
 		"debris_speed": 0.98,
 		"chalk": Color("2c343b"),
 		"scuff": Color("eef3f7"),
@@ -125,6 +122,10 @@ const DEBRIS_FAR_FADE_START_M := 190.0
 const DEBRIS_FAR_FADE_END_M := 136.0
 const VIEW_END_M := 220.0
 const MIN_SKY_CONTRAST := 0.25
+# What the wind carries along an arc is a real leaf or a grit chip, never a plate that reads as a pickup.
+const MAX_DEBRIS_M := 0.08
+# The largest per-piece scale `guide_debris.gdshader` applies.
+const DEBRIS_SCALE_MAX := 1.34
 
 var ground: Callable = Callable()
 var world_id := 1
@@ -158,6 +159,14 @@ static func debris_sky_contrast(for_world: int) -> float:
 	return best
 
 
+# The longest side of the biggest piece in a world's arc stream, in metres.
+static func debris_max_m(for_world: int) -> float:
+	var look: Dictionary = WORLD_LOOKS.get(clampi(for_world, 1, 3), WORLD_LOOKS[1])
+	var mesh := _make_stone_chip_mesh() if look["debris_kind"] == "chip" else _make_leaf_flake_mesh()
+	var box: Vector3 = mesh.get_aabb().size * (look["debris_size"] as Vector3)
+	return box[box.max_axis_index()] * DEBRIS_SCALE_MAX
+
+
 static func world_for_spec(spec: Dictionary, fallback_world := 1) -> int:
 	var finish := String(spec.get("finish", ""))
 	if FINISH_WORLD.has(finish):
@@ -178,7 +187,6 @@ func setup(ground_ref: Callable, initial_world := 1) -> void:
 	_debris_meshes = {
 		"leaf": _make_leaf_flake_mesh(),
 		"chip": _make_stone_chip_mesh(),
-		"pennant": _make_pennant_strip_mesh(),
 	}
 	_lamp_mesh = _make_work_lamp_mesh()
 	_bumper_mesh = _make_arrival_bumper_mesh()
@@ -271,7 +279,6 @@ func flight(id: String, mouth: Vector3, ride, target: Vector3, radius: float, sp
 	d_mat.set_shader_parameter("arc_phase", fmod(mouth.x * 0.04 + mouth.z * 0.03, 1.0))
 	d_mat.set_shader_parameter("arc_time", 0.0)
 	d_mat.set_shader_parameter("debris_size", look["debris_size"] as Vector3)
-	d_mat.set_shader_parameter("flutter_amp", float(look["debris_flutter"]))
 	d_mat.set_shader_parameter("near_fade_start", NEAR_FADE_START_M)
 	d_mat.set_shader_parameter("near_fade_end", NEAR_FADE_END_M)
 	d_mat.set_shader_parameter("far_fade_start", DEBRIS_FAR_FADE_START_M)
@@ -763,71 +770,37 @@ static func _range_part(node: GeometryInstance3D, end_m: float) -> void:
 
 
 # Curved dry leaf / rust flake mesh for World 1 wind-carried debris.
+# A pointed leaf with its stalk, one unit long, folded a little along the midrib.
 static func _make_leaf_flake_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pts: Array[Vector3] = [
-		Vector3(0.0, 0.06, -0.58), Vector3(0.42, -0.05, -0.08),
-		Vector3(0.18, 0.08, 0.56), Vector3(-0.36, -0.06, 0.14),
+	var outline: Array[Vector2] = [
+		Vector2(0.0, -0.5), Vector2(0.15, -0.29), Vector2(0.27, -0.03), Vector2(0.21, 0.21),
+		Vector2(0.07, 0.36), Vector2(0.014, 0.39), Vector2(0.012, 0.5), Vector2(-0.012, 0.5),
+		Vector2(-0.016, 0.39), Vector2(-0.1, 0.34), Vector2(-0.23, 0.16), Vector2(-0.25, -0.08),
+		Vector2(-0.13, -0.31),
 	]
-	var n0: Vector3 = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
-	for v in [pts[0], pts[1], pts[2]]:
-		st.set_normal(n0)
-		st.add_vertex(v)
-	var n1: Vector3 = (pts[2] - pts[0]).cross(pts[3] - pts[0]).normalized()
-	for v in [pts[0], pts[2], pts[3]]:
-		st.set_normal(n1)
-		st.add_vertex(v)
-	return st.commit()
-
-
-# Compact jagged faceted basalt chip / ember octahedron for World 2.
-static func _make_stone_chip_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var top := Vector3(0.0, 0.42, 0.06)
-	var bot := Vector3(0.0, -0.36, -0.05)
-	var ring := [
-		Vector3(0.46, 0.04, 0.0), Vector3(0.05, -0.06, 0.40),
-		Vector3(-0.42, 0.05, 0.08), Vector3(-0.08, -0.03, -0.44),
-	]
-	for i in 4:
-		var a: Vector3 = ring[i]
-		var b: Vector3 = ring[(i + 1) % 4]
-		var nt := (b - top).cross(a - top).normalized()
-		for v in [top, b, a]:
-			st.set_normal(nt)
-			st.add_vertex(v)
-		var nb := (a - bot).cross(b - bot).normalized()
-		for v in [bot, a, b]:
-			st.set_normal(nb)
-			st.add_vertex(v)
-	return st.commit()
-
-
-# Elongated torn pennant cloth strip with slight V-fold for World 3 fluttering read.
-static func _make_pennant_strip_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 4
-	for i in segs:
-		var t0 := float(i) / float(segs)
-		var t1 := float(i + 1) / float(segs)
-		var z0 := -0.5 + t0
-		var z1 := -0.5 + t1
-		var w0 := mix_f(0.46, 0.16, t0)
-		var w1 := mix_f(0.46, 0.16, t1)
-		var y0 := sin(t0 * PI) * 0.08
-		var y1 := sin(t1 * PI) * 0.08
-		var p0 := Vector3(-w0, y0, z0)
-		var p1 := Vector3(w0, -y0 * 0.4, z0)
-		var p2 := Vector3(w1, -y1 * 0.4, z1)
-		var p3 := Vector3(-w1, y1, z1)
-		var n := (p1 - p0).cross(p2 - p0).normalized()
-		for v in [p0, p1, p2, p0, p2, p3]:
+	var rib := Vector3(0.0, -0.05, 0.02)
+	for i in outline.size():
+		var from := outline[i]
+		var to := outline[(i + 1) % outline.size()]
+		var p := Vector3(from.x, absf(from.x) * 0.3, from.y)
+		var q := Vector3(to.x, absf(to.x) * 0.3, to.y)
+		var n := (p - rib).cross(q - rib).normalized()
+		for v in [rib, p, q]:
 			st.set_normal(n)
 			st.add_vertex(v)
 	return st.commit()
+
+
+# A rounded grit pebble, a unit across.
+static func _make_stone_chip_mesh() -> Mesh:
+	var pebble := SphereMesh.new()
+	pebble.radius = 0.44
+	pebble.height = 0.66
+	pebble.radial_segments = 9
+	pebble.rings = 4
+	return pebble
 
 
 # Single smooth forged steel shackle / eye with thin inlaid mint enamel line (COLOR.r=1 enamel, 0 steel).

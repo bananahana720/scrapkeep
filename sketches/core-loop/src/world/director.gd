@@ -1405,8 +1405,12 @@ func in_breather(p: Vector2) -> bool:
 	return breather_at(p) != ""
 
 
+func _over_sky(spot: Vector2) -> bool:
+	return _park_map != null and terrain != null and float(terrain.height(spot.x, spot.y)) < _park_map.sky_below()
+
+
 func _park_safe(spot: Vector2) -> bool:
-	if in_breather(spot):
+	if in_breather(spot) or _over_sky(spot):
 		return false
 	for line in _corridors.pilot_lines():
 		for i in range(1, line.size()):

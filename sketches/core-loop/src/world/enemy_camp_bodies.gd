@@ -545,6 +545,13 @@ static func _load_scene(path: String) -> PackedScene:
 	return packed
 
 
+static func apply_surfaces(model_root: Node3D, world_num: int, unique_materials: bool) -> void:
+	if _surface_applier.is_valid():
+		_surface_applier.call(model_root, world_num, unique_materials)
+	elif unique_materials:
+		_clone_mesh_materials(model_root)
+
+
 static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D:
 	var spec := spec_for(enemy_kind)
 	var size: Vector3 = spec["size"]
@@ -560,10 +567,7 @@ static func build_visual(enemy_kind: String, unique_materials := true) -> Node3D
 			model_root.name = "Model"
 			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
-			if _surface_applier.is_valid():
-				_surface_applier.call(model_root, world_num, unique_materials)
-			elif unique_materials:
-				_clone_mesh_materials(model_root)
+			apply_surfaces(model_root, world_num, unique_materials)
 			set_lamp_lit(root, true)
 			var door := model_root.find_child("Door", true, false) as Node3D
 			if door != null:
@@ -594,8 +598,7 @@ static func build_remains(enemy_kind: String) -> Node3D:
 			model_root.name = "Remains"
 			model_root.position = -_box_centre(spec)
 			root.add_child(model_root)
-			if _surface_applier.is_valid():
-				_surface_applier.call(model_root, world_num, false)
+			apply_surfaces(model_root, world_num, false)
 			return root
 	# Fallback remains for Worlds 2 and 3 generic depot.
 	var body_root := Node3D.new()

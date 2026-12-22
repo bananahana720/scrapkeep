@@ -1325,6 +1325,23 @@ func _roam(delta: float) -> void:
 		return
 	match policy:
 		"skipper":
+			var target: Vector3 = game.world.strike_target()
+			if target.is_finite():
+				_goal = "carry lightning"
+				var field = game.world.strike_field()
+				if field != null and field.relay != null and field.relay.seeking_gap():
+					_drive(target, null, delta, true)
+					return
+				var distance: float = game.player.shown_position().distance_to(target)
+				var approach: float = game.player.planar_velocity().length()
+				# A 46 m/s landing takes much more room to brake than a rolling start.
+				var braking := distance < maxf(24.0, approach * 1.15) and approach > 12.0
+				if field != null and field.carry.seconds_left() <= 0.0 and target != field.carry.needle() \
+						and (distance < 6.0 or braking):
+					source.hold = {"brake_held": true}
+					return
+				_drive(target, null, delta)
+				return
 			if relay_stake > 0 and _relay_arm(delta):
 				return
 			_fight(warden, delta)
@@ -1466,7 +1483,7 @@ func _swing_bites(aim: Dictionary, ball: Vector3, way: Vector3) -> bool:
 
 func _glide_hand(ball: Vector3, point: Vector3) -> void:
 	var player = game.player
-	if not player.kit.on("glide") or player.state.grounded or player.kit.hooked:
+	if not player.kit.can_glide() or player.state.grounded or player.kit.hooked:
 		_gliding = false
 		return
 	var way := Vector3(point.x - ball.x, 0.0, point.z - ball.z).normalized()
@@ -1565,6 +1582,18 @@ func _camper(target: Node3D, delta: float) -> void:
 
 
 func _completionist(warden: Node3D, delta: float) -> void:
+	# Walk local jobs on each deck, then take its thrower. A straight
+	# line to a job on a higher deck leads under a vertical cliff.
+	if game.world.strike_field() != null:
+		if not _activity_rushed() and _activity_goal(delta, true):
+			return
+		var target: Vector3 = game.world.strike_target()
+		if target.is_finite():
+			_goal = "carry lightning"
+			_drive(target, null, delta)
+		else:
+			_fight(warden, delta)
+		return
 	if _activity_rushed():
 		if engage_by > ENGAGE_BY and _note.get("warden_fight_s") == null:
 			_note["explore_clock_hit"] = true
@@ -1667,7 +1696,7 @@ func _relay_arm(delta: float) -> bool:
 	return false
 
 
-func _activity_goal(delta: float) -> bool:
+func _activity_goal(delta: float, local_only := false) -> bool:
 	_ignore_walls = false
 	var world = game.world
 	if world == null or world.activities == null or world.activities.sites.is_empty():
@@ -1698,6 +1727,8 @@ func _activity_goal(delta: float) -> bool:
 			if not is_instance_valid(c) or not _activity_open(c):
 				continue
 			if c.rule.has("bar_tier"):
+				continue
+			if local_only and (_flat(ball, c.global_position) > FIND_NEAR_M or absf(ball.y - c.global_position.y) > LEVEL_BAND * 2.0):
 				continue
 			var level := roundf(c.global_position.y / LEVEL_BAND)
 			if _site_has_authored_pack(c):
@@ -4947,7 +4978,7 @@ func _plate_shortcut(steer: Vector3, ball: Vector3) -> Dictionary:
 
 
 func _inside_thermal(ball: Vector3) -> bool:
-	if not game.flow.in_stage() or not game.player.kit.on("glide"):
+	if not game.flow.in_stage() or not game.player.kit.can_glide():
 		return false
 	var map = game.ctx.terrain.map()
 	if not "contraptions" in map:
@@ -4958,7 +4989,7 @@ func _inside_thermal(ball: Vector3) -> bool:
 	return false
 
 
-func _drive(steer: Vector3, aim, delta: float) -> void:
+func _drive(steer: Vector3, aim, delta: float, cornering := false) -> void:
 	var player = game.player
 	var ball: Vector3 = player.ball_position()
 	_plate_hand = _plate_shortcut(steer, ball)
@@ -5004,7 +5035,12 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 		var v: Vector3 = player.planar_velocity()
 		v.y = 0.0
 		var change := dir * maxf(v.length(), 12.0) - v
-		if _cruise_hold:
+		if cornering:
+			# A boost aimed at the mouth carries right past the turn.
+			change = dir * 19.0 - v
+			if speed > 12.0 and dir.dot(v.normalized()) < 0.4:
+				hold["brake_held"] = true
+		elif _cruise_hold:
 			change = dir * player.tuning.f("cruise") - v
 		var want := dir if change.length() < 0.5 else change.normalized()
 		hold["move"] = Vector2(want.dot(right), want.dot(forward)).normalized()
@@ -5018,7 +5054,7 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 		var to_look := Vector3(look_at.x - ball.x, 0.0, look_at.z - ball.z)
 		var waking_aim_dash: bool = game.flow != null and game.flow.state_name() == "boss" and _boss() != null and String(_boss().name) == "WakingBoss" and (player.kit.on("recoil") or player.kit.on("blink"))
 		var pull_back: bool = (player.kit.on("claw_pull") or waking_aim_dash) and aiming and to_look.length() > 0.5 and to_look.normalized().dot(dir) < 0.5
-		if _boost_clock <= 0.0 and lined > 0.9 and not pull_back and player.state.grounded and player.verb_ready("boost") and not _cruise_hold:
+		if not cornering and _boost_clock <= 0.0 and lined > 0.9 and not pull_back and player.state.grounded and player.verb_ready("boost") and not _cruise_hold:
 			_boost_clock = BOOST_GAP
 			_shift_left = SHIFT_HOLD
 			source.press["shift_pressed"] = true

@@ -11,8 +11,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
-const Augments := preload("res://src/movement/augments.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd")
 const DigScenery := preload("res://src/presentation/dig_scenery.gd")
@@ -43,6 +41,8 @@ func _run() -> void:
 	game.flow.choose_class(0)
 	await physics_frame
 	var terrain = game.ctx.terrain
+	var thermals := 0
+	var surfaces := 0
 	for stage in range(1, 7):
 		game.flow.enter_stage(stage, Vector3.ZERO, false)
 		await physics_frame
@@ -101,21 +101,23 @@ func _run() -> void:
 				_t.check("stage %d cut faces raise grit" % stage, fx.faces.size() >= 6 and fx.grit.size() == 2, "%d faces" % fx.faces.size())
 				_t.check("stage %d's dig effects are live on entry" % stage, fx.active and fx.available)
 			3:
-				_check_sky_surfaces(stage, stage_root)
+				surfaces += _check_sky_surfaces(stage, stage_root, str(map.park))
 				var presence = scenery.get_node("Presence")
-				_t.check("stage %d skins its thermals with vents and rising air" % stage, presence.thermals.size() > 0 and presence.thermals.size() == game.world.contraptions[stage].thermals.size(),
-					"%d vents" % presence.thermals.size())
+				var placed: int = map.park["contraption_rows"].filter(func(row: Dictionary) -> bool: return row["kind"] == "thermal").size()
+				thermals += placed
+				_t.check("stage %d skins every thermal of its layout with vents and rising air" % stage,
+					presence.thermals.size() == placed and game.world.contraptions[stage].thermals.size() == placed,
+					"%d vents, %d in the layout" % [presence.thermals.size(), placed])
 				var fx = scenery.get_node_or_null("WindEffects")
 				_t.check("stage %d runs the wind effects" % stage, fx != null and fx.thermals.size() == presence.thermals.size())
 				game.player.reset_to(terrain.spawn_point(stage))
 				await process_frame
 				await process_frame
 				var ball: Vector3 = game.player.ball_position()
-				if stage == 5:
-					_check_lookout(stage_root, eye, game.camera.cam, terrain)
 				var sky: Node3D = scenery.get_node("Sky")
 				_t.check("stage %d's sky rides with the ball" % stage, Vector2(sky.global_position.x - ball.x, sky.global_position.z - ball.z).length() < 1.0,
 					"sky %s, ball %s, visible %s, processing %s" % [sky.global_position, ball, presence.is_visible_in_tree(), presence.can_process()])
+	_t.check("the Highdraft has thermals, marked stone and net decks to look at", thermals > 0 and surfaces > 0, "%d thermals, %d surfaces" % [thermals, surfaces])
 	# Stage 1 left memory when the run reached the Highdraft; entering it again builds its scenery again.
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
@@ -148,38 +150,8 @@ func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
 	return count
 
 
-func _check_lookout(stage: Node3D, ball: Vector3, camera: Camera3D, terrain) -> void:
-	var host := stage.get_node_or_null("ParkRows/Park_hoodoo_post_23/Posts") as MultiMeshInstance3D
-	var lens := stage.get_node_or_null("ParkRows/Park_hoodoo_post_23/Posts/LookoutGlass") as MeshInstance3D
-	if not _t.check("the lookout lantern belongs to the first grapple post", host != null and lens != null and lens.get_parent() == host):
-		return
-	var cage := host.get_node_or_null("LookoutCage") as MeshInstance3D
-	_t.check("the cage and glass share the post's culling range and add no collider",
-		cage != null and cage.transform == lens.transform and cage.visibility_range_end == host.visibility_range_end
-		and lens.visibility_range_end == host.visibility_range_end and _bodies(host) == 0)
-	var at := lens.global_transform * lens.mesh.get_aabb().get_center()
-	var eye := camera.global_position
-	var reach: float = Tuning.new().f("rope_range")
-	var space := stage.get_world_3d().direct_space_state
-	var reaches := func(origin: Vector3, here: Vector3, target: Vector3) -> bool:
-		var aim := origin.direction_to(target)
-		var hook := Augments.grapple_target(space, origin, aim, here, reach, 0.0, Augments.WORLD_MASK, false)
-		var ray := PhysicsRayQueryParameters3D.create(origin, origin + aim * Augments.AIM_CAST, Augments.WORLD_MASK)
-		var hit := space.intersect_ray(ray)
-		return hook.state == Augments.AIM_REACH and not hit.is_empty() and host.get_parent().is_ancestor_of(hit.collider)
-	_t.check("the stock hook reaches the marked post from the drop without assist", reaches.call(eye, ball, at))
-	# Check the centre and four 0.9 m offsets in the chase view, including a west-side approach.
-	for p in [Vector2(0, -708), Vector2(0, -696), Vector2(0, -685), Vector2(0, -675), Vector2(-15, -671)]:
-		var from: Vector3 = terrain.drop_point(p.x, p.y, 2.0)
-		var chase := from + Vector3(0.0, 3.5, -9.0)
-		var side := chase.direction_to(at).cross(Vector3.UP).normalized()
-		var hits := 0
-		for offset: Vector3 in [Vector3.ZERO, Vector3.UP, Vector3.DOWN, side, -side]:
-			hits += int(reaches.call(chase, from, at + offset * 0.9))
-		_t.eq("the lit glass stays hookable from %s" % p, hits, 5)
-
-
-func _check_sky_surfaces(stage: int, holder: Node) -> void:
+# A park that lays marked stone or net decks draws them, each with its own finish. Returns how many it draws.
+func _check_sky_surfaces(stage: int, holder: Node, layout: String) -> int:
 	var deck := 0
 	var net := 0
 	var missing := 0
@@ -204,8 +176,11 @@ func _check_sky_surfaces(stage: int, holder: Node) -> void:
 		if mat == null or not mat.uv1_world_triplanar or not mat.vertex_color_use_as_albedo or mat.normal_texture == null \
 				or mat.albedo_texture == null or not mat.albedo_texture.resource_path.ends_with(tile + "_albedo.png"):
 			missing += 1
-	_t.check("stage %d keeps the marked stone and net weave across every detail level" % stage, deck > 0 and net > 0 and missing == 0,
+	_t.check("stage %d keeps the marked stone and net weave across every detail level" % stage,
+		(deck > 0) == (layout.contains("mesa_lip_kicker") or layout.contains("mesa_shelf_edge"))
+		and (net > 0) == layout.contains("net_deck") and missing == 0,
 		"%d bare of %d stone and %d net surfaces" % [missing, deck, net])
+	return deck + net
 
 
 func _wait_stage_build(game, stage_root: Node3D, stage: int) -> void:

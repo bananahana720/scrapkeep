@@ -1,30 +1,30 @@
 {
-  "bake_sha256": "3dc3d92ae6961b674bed8368441ee266593e4325fa6047363bae53ef46cecc28",
+  "bake_sha256": "1f607628619980eb5aeaf4357599a915541a35bef099bb1af77db847889b6066",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 986196,
-  "edges": 300135,
+  "bytes": 993566,
+  "edges": 300109,
   "files": {
-    "deposits.bin": "61a6cff10a7a12072deb41480987ca0cc8af613629178327c898a12d64b71156"
+    "deposits.bin": "388e5eb002846a8715c986bbdde619e668a22d9e5544c6edcd9b0c429191efd9"
   },
   "first_failed": "",
   "flags": {
     "deck": 327,
-    "door_ok": 39919,
-    "line": 387,
+    "door_ok": 39909,
+    "line": 397,
     "open": 40630,
-    "sight_ok": 8766,
+    "sight_ok": 8304,
     "under": 0
   },
-  "full_visit_m": 2005,
+  "full_visit_m": 2003,
   "full_visit_ratio": "1.402",
-  "graph_sha256": "fc275c1b90df7a6d84bec81a4605d9e8b422beb68776ef88fcf7f486aa27f6bc",
+  "graph_sha256": "85422876f3b6dff2c8653f88fe784166424b1d764dc91650956351450e50442a",
   "line_errors": [],
   "line_path_nodes": 134,
   "longest_est_m": 5559,
   "map": "park_flume",
   "nodes": 40728,
-  "park_sha256": "2af11e8e0c60646c9879940ebda766044deed70f5c16af6f79453d184b68316b",
+  "park_sha256": "30c7b7961e6e2b64d1abec5e0dfa62179fbc0a4deaeaf902be41453e0bc9d9fc",
   "pockets": [
     {
       "clear_ring": [],
@@ -83,7 +83,7 @@
     {
       "clear_ring": [],
       "d_landmark": 865,
-      "d_spawn": 565,
+      "d_spawn": 564,
       "detour_m": 19,
       "door_at": [
         -232,
@@ -189,7 +189,7 @@
       "site": "butte_gap"
     }
   ],
-  "reward_ratio": "0.711",
+  "reward_ratio": "0.712",
   "ride_edges": 74,
   "routes": {
     "annex_ramp_line": [],
@@ -208,12 +208,12 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1430,
+    "d_landmark": 1429,
     "farther_share": "0.140",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1430,
+  "spawn_beacon_m": 1429,
   "spawn_beacon_share": "0.257",
   "stage_checked": [
     "beacon_ok",
@@ -227,11 +227,11 @@
       "value": 1.402
     }
   ],
-  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
+  "tool_sha256": "30c3de48c6e66403ba49dfb3f6294ed98411026ee491d3732effa9f356119fad",
   "zones": {
     "anchors": [
       {
-        "cost": 1490.7,
+        "cost": 1489.8,
         "d_landmark": 64.6,
         "name": "head_house_trusses",
         "on_route": false,
@@ -239,7 +239,7 @@
         "viable": true
       },
       {
-        "cost": 1383.7,
+        "cost": 1382.7,
         "d_landmark": 49.2,
         "name": "pour_channel",
         "on_route": false,
@@ -476,14 +476,14 @@
         "name": "weir_deck",
         "on_route": true,
         "rank": 0,
-        "viable": true
+        "viable": false
       }
     ],
     "count": 132,
     "crossings": {
-      "drop": 61,
+      "drop": 60,
       "ride": 51,
-      "walk": 235
+      "walk": 236
     },
     "hidden": [
       {

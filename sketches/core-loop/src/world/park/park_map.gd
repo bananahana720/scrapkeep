@@ -5,6 +5,7 @@ const DamRide := preload("res://src/world/park/dam_ride.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const LandingPlaces := preload("res://src/world/park/landing_places.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const BreatherRows := preload("res://src/world/breather_rows.gd")
 const NaturalFootprint := preload("res://src/world/events/natural_footprint.gd")
@@ -31,6 +32,7 @@ var survival_sites: Array = []
 var ring_spots: Array = []
 var approach := {}
 var _ride_lines = null
+var _landing_places = null
 
 
 func _init(park_path := FIXTURE) -> void:
@@ -45,6 +47,23 @@ func _init(park_path := FIXTURE) -> void:
 	park = read["data"]
 	_fill()
 	ok = true
+
+
+func air() -> Dictionary:
+	return park.get("air", {})
+
+
+# All the ground this map has heights for.
+func bounds() -> Rect2:
+	return Rect2(-ParkGraph.HALF_M, -ParkGraph.HALF_M, ParkGraph.HALF_M * 2.0, ParkGraph.HALF_M * 2.0)
+
+
+# Where the net may set a ball down. None in a park without a net.
+func landing_places() -> LandingPlaces:
+	if _landing_places == null:
+		var graph = load("res://src/world/activities.gd").shared_graph("res://assets/park/%s/graph.bin" % park["map"]) if air().has("net_y") else null
+		_landing_places = LandingPlaces.new(graph, sky_below(), Vector2(landmark.x, landmark.z), gate_slots[gate_slots.size() >> 1]["at"] if not gate_slots.is_empty() else Vector2(landmark.x, landmark.z))
+	return _landing_places
 
 
 func breathers() -> Array:
@@ -167,6 +186,8 @@ func _fill() -> void:
 	for row in park["activity_rows"]:
 		var site := _variant(row)
 		site.merge({"row": row["id"], "site": row["site"], "at": _v2(row["at"])})
+		if row.has("home"):
+			site["home"] = row["home"]
 		if row.has("route"):
 			site["route"] = String(row["route"])
 		if row.has("trough"):
@@ -185,6 +206,9 @@ func _fill() -> void:
 	for row in park.get("rescue_rows", []):
 		rescue_sites.append({"id": row["id"], "quest": row["quest"], "prompt": row["prompt"], "pilot": row["pilot"],
 			"at": _v2(row["at"]), "face": _v2(row["face"]).normalized()})
+		if row.has("hang"):
+			rescue_sites[-1]["hang"] = row["hang"]
+			rescue_sites[-1]["net_y"] = float(park.get("air", {}).get("net_y", -INF))
 
 	survival_sites = []
 	for row in park.get("survival_rows", []):
@@ -192,7 +216,10 @@ func _fill() -> void:
 
 	ring_spots = []
 	for row in park.get("ring_rows", []):
-		ring_spots.append({"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))})
+		var spot := {"kind": row["kind"], "at": _v2(row["at"]), "facing": facing(float(row["heading_deg"]))}
+		if row.has("y"):
+			spot["y"] = float(row["y"])
+		ring_spots.append(spot)
 
 	approach = {"to": park["approach"]["to"], "smoke": _v2(park["approach"]["smoke"])} if park.has("approach") else {}
 
@@ -237,8 +264,10 @@ func _scrap_trail() -> Dictionary:
 				points.append(points[-1].lerp(at, t))
 			break
 		points.append(at)
+	# Nothing lies where the ball is in the air: over a kicker, or over a glide in a park with open sky.
+	var open_sky := sky_below() > -INF
 	var ramps: Array = park["park_rows"].filter(func(r: Dictionary) -> bool:
-		return r["element"] == "kicker" and String(r.get("stamp", "")) == "")
+		return (r["element"] == "kicker" and String(r.get("stamp", "")) == "") or (open_sky and r["verb"] == "glide"))
 	var gaps := []
 	var along := 0.0
 	var inside := false

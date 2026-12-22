@@ -95,6 +95,19 @@
     "source": "assets/textures/surfaces/works.LICENSE.txt (Poly Haven, CC0)",
     "note": "2D array, normal and roughness of the scanned surfaces of concrete everywhere"
    }
+  },
+  {
+   "id": "granite_tops.webp",
+   "path": "res://assets/textures/surfaces/granite_tops.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/granite_tops.py",
+    "source": "drawn by the recipe",
+    "licence": "CC0 1.0 Universal",
+    "note": "slabs, joints and hollows of the Highdraft's granite table tops, 128 m wide"
+   }
   }
  ]
 }

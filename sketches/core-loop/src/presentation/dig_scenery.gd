@@ -229,11 +229,10 @@ func _park_step() -> bool:
 			_phase = 5
 		5:
 			var patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
-			var under_rock := patch.has("gallery")
-			if under_rock:
+			if patch.has("gallery"):
 				MineGallery.hang(_fx, patch.gallery, Transform3D.IDENTITY, _sites.height)
 			_fit_volumes(_scenery)
-			_fx.finish_build(under_rock)
+			_fx.finish_build()
 			_phase = 6
 	return _phase < 6
 

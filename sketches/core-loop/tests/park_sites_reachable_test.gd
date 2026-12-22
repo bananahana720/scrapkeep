@@ -4,6 +4,11 @@ extends SceneTree
 # park stands on ground that stays (inside play_rect, not on a hole cell) and can be reached by
 # rolling (an open node in graph.bin within REACH_RADIUS_M with finite distance from spawn), in all
 # six parks, and that every ward names a row of a park in its own world.
+# In a park with open sky a ball reaches most places on its sail, so the graph's glide edges must be flights a ball can
+# make: a glide row starts on a deck's lip or at the end of a cable, and its far end is a deck no higher than the sail
+# still holds there (SAIL_SINK measured over 71, 145 and 237 m from a 20 m/s start; AIR_JUMP_M is the jump that opens it).
+# Planted too: glides no ball can make. Such a park is asked at the ground's own height, and for its homes, events and
+# cages too; the other parks print what that question finds.
 # Secrets and wards also stand off the road (tests/support/off_road.gd), a secret with its face turned
 # to where a ball comes from, and every field note of a park's zone has a row that carries its plate.
 # A park's reachable land stays under its cap, so no gap in its walls opens onto empty ground, and every place a ball
@@ -20,22 +25,27 @@ const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const GraphLoader := preload("res://src/world/park/park_graph.gd")
 const OffRoad := preload("res://tests/support/off_road.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
 
 const PARKS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 const REACH_RADIUS_M := 28.0
 const STEP := 2.0
 const CELLS := 800
 const HALF := 800.0
+const ParkGround := preload("res://tests/support/park_ground.gd")
+const SAIL_SINK := 0.135
+const AIR_JUMP_M := 4.0
+const CABLE_END_M := 12.0
 
 const WORLD_OF := {"park_dam": 1, "park_flume": 1, "park_pit": 2, "park_sinkhole": 2, "park_islands": 3, "park_crown": 3}
 const ZONE_OF := {"park_dam": "1-1", "park_flume": "1-2", "park_pit": "2-1", "park_sinkhole": "2-2", "park_islands": "3-1", "park_crown": "3-2"}
 # Reachable land cap in km2 (nodes with finite d_land, 8 m x 8 m = 64 m2 each).
-# park_islands and park_crown get rows once their new ground is merged.
 const MAX_LAND_KM2 := {
 	"park_dam": 0.42,
 	"park_flume": 0.50,
 	"park_pit": 0.62,
 	"park_sinkhole": 0.62,
+	"park_crown": 0.27,
 }
 const NODE_AREA_KM2 := 64.0 / 1000000.0
 # Nodes stand 8 m apart. One alone is the foot of a steep wall, two or more are ground that holds a ball.
@@ -54,13 +64,17 @@ func _initialize() -> void:
 func _run() -> void:
 	for map_id in PARKS:
 		var issues := _audit_park(map_id)
+		# Only a park with sails has glides. Over the Crown's net the throwers carry the ball.
+		if bool(ParkMap.new("res://src/world/park/%s.json" % map_id).air().get("sail", false)):
+			_glides(map_id)
 		t.check("%s: every cache/relay/ward/crate/relic/secret stands on reachable ground" % map_id,
 			issues.is_empty(), "\n".join(issues))
 		if MAX_LAND_KM2.has(map_id):
 			var land_err := _check_land_cap(map_id, float(MAX_LAND_KM2[map_id]))
 			t.check("%s: reachable land with a way on stays within %.2f km2" % [map_id, float(MAX_LAND_KM2[map_id])],
 				land_err.is_empty(), land_err)
-		var hollows := _hollows(GraphLoader.read("res://assets/park/%s/graph.bin" % map_id))
+		var sky: float = ParkMap.new("res://src/world/park/%s.json" % map_id).sky_below()
+		var hollows := _hollows(GraphLoader.read("res://assets/park/%s/graph.bin" % map_id), sky)
 		t.check("%s: every place a ball can reach has a way on" % map_id, hollows.is_empty(), "\n".join(hollows))
 	for wid in Secrets.WARDS:
 		t.check("ward %s stands at a row of its world" % wid, _wards_placed.has(wid), str(Secrets.WARDS[wid]["site"]))
@@ -69,9 +83,10 @@ func _run() -> void:
 	var sink_park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_sinkhole.json"))
 	var sink_graph = GraphLoader.read("res://assets/park/park_sinkhole/graph.bin")
 	var sink_holes := FileAccess.get_file_as_bytes("res://assets/park/park_sinkhole/holes.bin")
-	var outside_err := _check_point("planted_outside", Vector2(-600, -700), sink_park, sink_graph, sink_holes)
+	var sink_ground := ParkGround.ground("park_sinkhole")
+	var outside_err := _check_point("planted_outside", Vector2(-600, -700), sink_park, sink_graph, sink_holes, sink_ground)
 	t.check("plant: a buried/outside site fails", not outside_err.is_empty(), outside_err)
-	var rim_err := _check_point("planted_buried_rim", Vector2(0, -730), sink_park, sink_graph, sink_holes)
+	var rim_err := _check_point("planted_buried_rim", Vector2(0, -730), sink_park, sink_graph, sink_holes, sink_ground)
 	t.check("plant: a site buried under rim_wall_north fails", not rim_err.is_empty(), rim_err)
 	_planted_off_road(sink_park, sink_graph)
 	var cap_err := _check_land_cap("park_flume", 0.05)
@@ -83,6 +98,49 @@ func _run() -> void:
 	t.check("plant: a hollow without a way on fails", not _hollows(hollow_graph).is_empty(), str(start))
 
 	quit(t.verdict())
+
+
+func _glides(map_id: String) -> void:
+	var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+	var ground := ParkGround.ground(map_id)
+	var glides: Array = map.park["park_rows"].filter(func(row: Dictionary) -> bool: return row["verb"] == "glide")
+	t.check("%s: its open sky has glides" % map_id, not glides.is_empty())
+	for row: Dictionary in glides:
+		var why := _glide_error(row, map, ground)
+		t.check("%s: %s is a flight a ball can make" % [map_id, row["id"]], why == "", why)
+	var long: Dictionary = glides[0].duplicate(true)
+	long["size"][0] = float(long["size"][0]) + 400.0
+	t.check("plant: a glide that ends over open sky fails", _glide_error(long, map, ground) != "")
+	var back: Dictionary = glides[0].duplicate(true)
+	back["yaw_deg"] = float(back["yaw_deg"]) + 180.0
+	t.check("plant: a glide up to a higher deck fails", _glide_error(back, map, ground) != "")
+	var adrift: Dictionary = glides[0].duplicate(true)
+	adrift["at"][0] = float(adrift["at"][0]) + 150.0
+	t.check("plant: a glide that starts over open sky fails", _glide_error(adrift, map, ground) != "")
+
+
+func _glide_error(row: Dictionary, map, ground: Callable) -> String:
+	var way: Vector3 = ParkMap.facing(float(row["yaw_deg"]))
+	var half := Vector2(way.x, way.z) * float(row["size"][0]) * 0.5
+	var from: Vector2 = _at(row) - half
+	var to: Vector2 = _at(row) + half
+	var start := float(ground.call(from.x, from.y))
+	if start < map.sky_below():
+		start = -INF
+	for line in map.contraptions:
+		if line["kind"] == "cable" and Vector2(line["to"].x, line["to"].z).distance_to(from) <= CABLE_END_M:
+			start = maxf(start, line["to"].y)
+	if start == -INF:
+		return "starts at %s over open sky, with no cable end there" % from
+	var end := float(ground.call(to.x, to.y))
+	if end < map.sky_below():
+		return "ends at %s over open sky" % to
+	var held := start + AIR_JUMP_M - half.length() * 2.0 * SAIL_SINK
+	return "" if end <= held else "ends on a deck at %.1f, and the sail is down to %.1f there" % [end, held]
+
+
+static func _at(row: Dictionary) -> Vector2:
+	return Vector2(float(row["at"][0]), float(row["at"][1]))
 
 
 func _planted_off_road(park: Dictionary, graph) -> void:
@@ -135,10 +193,11 @@ func _check_land_cap(map_id: String, cap_km2: float) -> String:
 
 
 # Ground a ball can reach from the start with no way from there to the landmark, neighbouring nodes as one hollow.
-func _hollows(graph) -> Array[String]:
+# Under a park's net no ball lies: the net throws it back.
+func _hollows(graph, sky := -INF) -> Array[String]:
 	var held := {}
 	for n in graph.node_count():
-		if graph.flags(n) & GraphLoader.OPEN != 0 and is_finite(graph.d_from[n]) and not is_finite(graph.d_land[n]) \
+		if graph.flags(n) & GraphLoader.OPEN != 0 and graph.position(n).y >= sky and is_finite(graph.d_from[n]) and not is_finite(graph.d_land[n]) \
 				and not _rolls_off(graph, n):
 			held[n] = false
 	var out: Array[String] = []
@@ -186,10 +245,27 @@ func _audit_park(map_id: String) -> Array[String]:
 	var off := OffRoad.from_lines(graph)
 	out.append_array(_notes_without_a_plate(map_id, park))
 	var sites := []
+	var posts := []
 	for act in park.get("activity_rows", []):
 		sites.append(["activity:" + String(act["id"]), Vector2(float(act["at"][0]), float(act["at"][1]))])
 	for surv in park.get("survival_rows", []):
 		sites.append(["survival:" + String(surv["id"]), Vector2(float(surv["at"][0]), float(surv["at"][1]))])
+	for cage in park.get("rescue_rows", []):
+		posts.append(["rescue:" + String(cage["id"]), Vector2(float(cage["at"][0]), float(cage["at"][1]))])
+	var rows := {}
+	for row in park["park_rows"]:
+		rows[String(row["id"])] = row
+	for table in ["event_rows", "home_rows"]:
+		for row in park.get(table, []):
+			if row.get("kind") == "cave_in":
+				continue  # the event digs the hole its site is
+			if not rows.has(String(row["site"])):
+				out.append("%s %s names no park row: %s" % [table, row["id"], row["site"]])
+				continue
+			var at: Array = row.get("post", rows[String(row["site"])])["at"]
+			if row.get("kind") == "collapse":
+				at = row["effect"]["face"]["at"]  # the fall itself makes the way up to its site
+			posts.append(["%s:%s" % [table, row["id"]], Vector2(float(at[0]), float(at[1]))])
 	for place in ParkDefs.PARK_PLACEMENTS.get(map_id, []):
 		sites.append(["placement:" + String(place["id"]), place["at"] as Vector2])
 	if ParkDefs.PARK_RELIC_SPOTS.has(map_id):
@@ -223,12 +299,21 @@ func _audit_park(map_id: String) -> Array[String]:
 			sites.append(["ward:" + String(ward["id"]), ward["at"]])
 			out.append(OffRoad.too_close("ward:" + String(ward["id"]), ward["at"], OffRoad.WARD_M, graph, off))
 
-	for item in sites:
-		out.append(_check_point(item[0], item[1], park, graph, holes))
+	var ground := ParkGround.ground(map_id)
+	if ParkMap.new(park_path).sky_below() > -INF:
+		for item in sites + posts:
+			out.append(_check_point(item[0], item[1], park, graph, holes, ground))
+	else:
+		for item in sites:
+			out.append(_check_point(item[0], item[1], park, graph, holes))
+		for item in sites + posts:
+			var at_ground := _check_point(item[0], item[1], park, graph, holes, ground)
+			if at_ground != "":
+				print("%s, asked at the ground's height: %s" % [map_id, at_ground])
 	return out.filter(func(line: String) -> bool: return line != "")
 
 
-func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: PackedByteArray) -> String:
+func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: PackedByteArray, ground := Callable()) -> String:
 	var pr: Array = park["play_rect"]
 	var rect := Rect2(float(pr[0]), float(pr[1]), float(pr[2]), float(pr[3]))
 	if not rect.has_point(at):
@@ -239,7 +324,11 @@ func _check_point(label: String, at: Vector2, park: Dictionary, graph, holes: Pa
 		return "%s at %s is outside terrain grid" % [label, at]
 	if holes[cz * CELLS + cx] != 0:
 		return "%s at %s sits on a hole cell" % [label, at]
-	var node: int = graph.nearest(Vector3(at.x, 0.0, at.y))
+	# The ground the site stands on, or else the lowest open ground beside it, for a site on a ledge over the road. On a
+	# deck over open sky the lowest neighbour is the ground under the net, so the site's own ground is asked first.
+	var node: int = graph.nearest(Vector3(at.x, ground.call(at.x, at.y), at.y)) if ground.is_valid() else graph.nearest(at)
+	if not is_finite(graph.d_spawn_node(node)):
+		node = graph.nearest(Vector3(at.x, 0.0, at.y))
 	if node < 0:
 		return "%s at %s has no graph node" % [label, at]
 	var np: Vector3 = graph.position(node)

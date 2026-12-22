@@ -1,5 +1,5 @@
 {
-  "bake_sha256": "b3bf170a5e30dca7159f9368054961453b2be434f75d1333a628ec9b322be3c4",
+  "bake_sha256": "bb0bfc07cfe003ae25b73f39f45445680063cb2d8d6f1849943ba745a1e6139d",
   "beacon_ok": true,
   "breaches": [
     {
@@ -9,10 +9,10 @@
       "rule": "sight"
     }
   ],
-  "bytes": 1127557,
-  "edges": 307742,
+  "bytes": 1136199,
+  "edges": 307385,
   "files": {
-    "deposits.bin": "c66be34ac3dab0c5e22d7e908eb03c4448263496161ae9970608ce9ae4e841ec"
+    "deposits.bin": "f322aa277d772b4fc7e93015449d28ceff3575574352684da465bbcf9c5b5e4a"
   },
   "first_failed": "",
   "flags": {
@@ -20,18 +20,18 @@
     "door_ok": 40176,
     "line": 152,
     "open": 40413,
-    "sight_ok": 4031,
+    "sight_ok": 4041,
     "under": 0
   },
   "full_visit_m": 1772,
   "full_visit_ratio": "1.618",
-  "graph_sha256": "cbe24aff4fcda5a3e532709fbd85ab0e97abfde6afac95a67b9b3d06f2ad43dd",
+  "graph_sha256": "d17b095c0b48075b07104524bc2e953244ce9f33a21146838a0af266aac73eb2",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2427,
+  "longest_est_m": 2431,
   "map": "park_dam",
   "nodes": 40413,
-  "park_sha256": "baf4a1efa405700629bee71b927e93b444c63b3624d9b79f9165a7130ea0f132",
+  "park_sha256": "c5e4221afc5c4a6b1ac5f133ffe8f1f944854b32a8dabc99306735db79faf74e",
   "pockets": [
     {
       "clear_ring": [],
@@ -103,7 +103,7 @@
       ],
       "id": "bench_altar",
       "kind": "ambush_altar",
-      "nearest_door": 738,
+      "nearest_door": 735,
       "nearest_door_id": "rim_cache",
       "pay_named": "",
       "pay_rarities": [
@@ -116,7 +116,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 928,
+      "d_landmark": 930,
       "d_spawn": 243,
       "detour_m": 142,
       "door_at": [
@@ -218,7 +218,7 @@
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
     "d_landmark": 1095,
-    "farther_share": "0.093",
+    "farther_share": "0.092",
     "ok": true,
     "run": true
   },
@@ -236,7 +236,7 @@
       "value": 1.618
     }
   ],
-  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
+  "tool_sha256": "30c3de48c6e66403ba49dfb3f6294ed98411026ee491d3732effa9f356119fad",
   "zones": {
     "anchors": [
       {
@@ -248,7 +248,7 @@
         "viable": false
       },
       {
-        "cost": 1103.4,
+        "cost": 1103.5,
         "d_landmark": 195.7,
         "name": "service_ledge",
         "on_route": false,
@@ -322,9 +322,9 @@
     ],
     "count": 114,
     "crossings": {
-      "drop": 74,
+      "drop": 69,
       "ride": 9,
-      "walk": 199
+      "walk": 204
     },
     "hidden": [
       {

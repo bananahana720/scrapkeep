@@ -2,6 +2,7 @@ extends RefCounted
 
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
+const CliffSkin := preload("res://src/world/park/cliff_skin.gd")
 const BuildBudget := preload("res://src/core/build_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -12,6 +13,7 @@ const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const Flora := preload("res://src/world/flora.gd")
 
 const PROP_SHADER_PATH := "res://assets/materials/wog_signal.gdshader"
 const W1_PBR_DIR := "res://assets/textures/pbr/nb3_w1_"
@@ -160,10 +162,10 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true},
-		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_apron_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
+		{"path": "res://assets/models/park/spillway_slot_banks.glb", "range_m": 263.0, "shadow": false, "bank": true},
+		{"path": "res://assets/models/park/spillway_outfall.glb", "range_m": 450.0, "shadow": true, "bank_surface": "Cutbank"},
+		{"path": "res://assets/models/park/spillway_shingle.glb", "range_m": 242.0, "shadow": true, "bank": true},
 		{"path": "res://assets/models/park/spillway_hanging_gardens.glb", "range_m": 187.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
 	],
@@ -175,10 +177,10 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_trestle_springs.glb", "range_m": 373.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_sluice_race.glb", "range_m": 390.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_penstock_banks.glb", "range_m": 295.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false},
+		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_cascade.glb", "range_m": 413.0, "shadow": true},
-		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true},
+		{"path": "res://assets/models/park/spillway_weir_cliff.glb", "range_m": 320.0, "shadow": true, "bank_surface": "Spring"},
 		{"path": "res://assets/models/park/spillway_weir_marsh.glb", "range_m": 294.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_weir_bank.glb", "range_m": 255.0, "shadow": false},
 	],
@@ -1172,7 +1174,10 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 
 const PARK_WET := ["river_canyon", "canal", "slot_canyon", "dry_wash", "arroyo", "flume", "dam_face"]
 const PARK_TREES_MAX := 24
-const COTTONWOOD_RADIUS := 3.4
+const COTTONWOOD := "cottonwood"
+const COTTONWOOD_SIZE := 0.8		# the model stands 16.7 m; a full-size tree here, 13 m
+const COTTONWOOD_RADIUS := 7.4		# crown of a full-size tree
+const COTTONWOOD_CROWN_M := 12.0
 const PARK_MIST_ROWS_MAX := 10
 const PARK_FACE_MIN_M := 20.0
 const PARK_DRESS_BUDGET_USEC := 2000
@@ -1215,7 +1220,7 @@ class ParkPass extends RefCounted:
 		stage_root.add_child(scenery)
 		_sites = ParkSites.new(map, ground, stage)
 		_landmark = String(map.park["landmark"]["recipe"])
-		_relief_list = Scenery.RELIEF.get(_landmark, [])
+		_relief_list = Scenery.relief_rows(String(map.park["map"]), _landmark)
 		if not AppShell.headless():
 			for relief in _relief_list:
 				var path := String(relief.path)
@@ -1281,7 +1286,8 @@ class ParkPass extends RefCounted:
 				_phase = 3
 			3:
 				var to := mini(_next_tree + PARK_TREES_PER_STEP, _trees.size())
-				Scenery._cottonwood_shells(_group, _trees, _next_tree, to)
+				Scenery._cottonwood_near(_group, _trees, _next_tree, to)
+				Scenery._cottonwood_litter(_group, _trees.slice(_next_tree, to), _sites)
 				_next_tree = to
 				if _next_tree >= _trees.size():
 					_phase = 4
@@ -1374,8 +1380,30 @@ static func _crossings(scenery: Node3D, recipe: String) -> void:
 		scenery.add_child(cut)
 
 
+# The models made for this park. Banks that dress a wall stay out where the wall itself is drawn as rock.
+static func relief_rows(map_id: String, landmark: String) -> Array:
+	var rows: Array = RELIEF.get(landmark, [])
+	if CliffSkin.has_bake(map_id):
+		return rows.filter(func(relief: Dictionary) -> bool: return not relief.get("bank", false))
+	return rows.map(func(relief: Dictionary) -> Dictionary:
+		var whole := relief.duplicate()
+		whole.erase("bank_surface")
+		return whole)
+
+
+# Takes a bank out of a model that also holds other things.
+static func drop_surface(works: Node, slot: String) -> void:
+	if slot.is_empty():
+		return
+	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
+		for i in range(part.mesh.get_surface_count() - 1, -1, -1):
+			if part.mesh.surface_get_material(i).resource_name == slot:
+				(part.mesh as ArrayMesh).surface_remove(i)
+
+
 static func _place_relief(scenery: Node3D, packed: PackedScene, relief: Dictionary, water, sites: ParkSites) -> void:
 	var works := packed.instantiate()
+	drop_surface(works, relief.get("bank_surface", ""))
 	scenery.add_child(works)
 	for part: MeshInstance3D in works.find_children("*", "MeshInstance3D", true, false):
 		part.visibility_range_end = relief.range_m
@@ -1462,49 +1490,56 @@ static func _cottonwoods(stage_root: Node3D, trees: Array = []) -> Node3D:
 	if trees.is_empty():
 		trees = cottonwood_trees()
 	var group := _cottonwood_group(stage_root, trees)
-	_cottonwood_shells(group, trees, 0, trees.size())
+	_cottonwood_near(group, trees, 0, trees.size())
 	return group
 
 
+# The far step of every tree in one batch; the near step stands one instance a
+# tree, so the engine leaves out those that are far or behind.
 static func _cottonwood_group(stage_root: Node3D, trees: Array) -> Node3D:
 	var group := Node3D.new()
 	group.name = "Cottonwoods"
 	stage_root.add_child(group)
-	var probe := Node3D.new()
-	for view: GeometryInstance3D in RecipeProps.base("cottonwood", probe, Transform3D.IDENTITY):
-		var source := view as MeshInstance3D
-		var mesh := source.mesh.duplicate() as ArrayMesh
-		for i in mesh.get_surface_count():
-			mesh.surface_set_material(i, source.get_surface_override_material(i))
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = mesh
-		multi.instance_count = trees.size()
-		var origins := PackedVector3Array()
-		for i in trees.size():
-			var placed := cottonwood_frame(trees[i]) * source.transform
-			multi.set_instance_transform(i, placed)
-			origins.append(placed.origin)
-		var batch := MultiMeshInstance3D.new()
-		batch.name = source.name
-		batch.multimesh = multi
-		# Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
-		batch.set_meta("origins", origins)
-		batch.cast_shadow = source.cast_shadow
-		group.add_child(batch)
-		GraphicsPreset.register_scenery(batch)
-	probe.free()
+	group.set_meta("near", Flora.plant_mesh(COTTONWOOD, 0))
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = Flora.plant_mesh(COTTONWOOD, 1)
+	multi.instance_count = trees.size()
+	var origins := PackedVector3Array()
+	for i in trees.size():
+		var placed := cottonwood_frame(trees[i])
+		multi.set_instance_transform(i, placed)
+		origins.append(placed.origin)
+	var batch := MultiMeshInstance3D.new()
+	batch.name = "Far"
+	batch.multimesh = multi
+	# Godot headless Dummy renderer keeps no MultiMesh instance buffer for readback.
+	batch.set_meta("origins", origins)
+	group.add_child(batch)
+	GraphicsPreset.register_scenery(batch)
 	return group
 
 
-static func _cottonwood_shells(group: Node3D, trees: Array, from: int, to: int) -> void:
+static func _cottonwood_litter(group: Node3D, trees: Array, sites) -> void:
+	var stands := trees.map(func(tree: Dictionary) -> Array:
+		var frame := cottonwood_frame(tree)
+		return [COTTONWOOD, frame.origin.x, frame.origin.z, rad_to_deg(frame.basis.get_euler().y), frame.basis.get_scale().y])
+	Flora.litter(group, stands, func(x: float, z: float, lift: float) -> Vector3:
+		return Vector3(x, sites.height(Vector2(x, z)) + lift, z))
+
+
+static func _cottonwood_near(group: Node3D, trees: Array, from: int, to: int) -> void:
+	var reach: float = Flora.near_reach(COTTONWOOD)
 	for i in range(from, to):
-		var holder := Node3D.new()
-		holder.name = "Cottonwood%02d" % i
-		group.add_child(holder)
-		holder.transform = cottonwood_frame(trees[i])
-		for shell in RecipeProps.shells("cottonwood", holder, Transform3D.IDENTITY):
-			GraphicsPreset.register_scenery(shell)
+		var tree := MeshInstance3D.new()
+		tree.name = "Cottonwood%02d" % i
+		tree.mesh = group.get_meta("near")
+		tree.transform = cottonwood_frame(trees[i])
+		# Its own reach, not the preset's: past it the far batch has taken over.
+		tree.visibility_range_end = reach + COTTONWOOD_CROWN_M
+		tree.set_meta(RecipeProps.META_FADE, true)
+		group.add_child(tree)
+		GraphicsPreset.register_scenery(tree)
 
 
 const WATER_FALL_SPEED := 2.4
@@ -1805,7 +1840,11 @@ static func cottonwood_trees() -> Array:
 
 
 static func cottonwood_frame(tree: Dictionary) -> Transform3D:
-	return Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(tree["size"])), tree["foot"])
+	var foot: Vector3 = tree["foot"]
+	# Turned by where it stands, so no two neighbours show the same side.
+	var turn := fposmod(foot.x * 0.37 + foot.z * 0.21, TAU)
+	var size := maxf(0.5, float(tree["size"])) * COTTONWOOD_SIZE
+	return Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), foot)
 
 
 static func cottonwood_transforms() -> Dictionary:

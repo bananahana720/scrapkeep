@@ -396,6 +396,7 @@ func _live_game_stage_and_camp() -> void:
 	await physics_frame
 	var w3_rooms: Array = game.world.activities.sites.filter(func(s): return String(s.name).begins_with("Secret_"))
 	_t.check("Run-1 fresh profile spawns W3 park_crown Secret Room", w3_rooms.size() == 1, str(w3_rooms.map(func(s): return s.name)))
+	var finds: Array = game.world.activities.sites.filter(func(s): return s.has_meta("find"))
 	var w3_ids := []
 	var altar_dev = null
 	for d in game.world.interact.devices:
@@ -405,7 +406,7 @@ func _live_game_stage_and_camp() -> void:
 				altar_dev = d
 	_t.check("W3 park_crown spawns bet_crate, relic_cache, risk altar, ward, finds, vertical caches",
 		"crown_bet_crate" in w3_ids and "relic_cache" in w3_ids and "risk_crown_west_alcove" in w3_ids
-		and "ward_crown_bajada_ward" in w3_ids and "find_crown_meander_seep" in w3_ids
+		and "ward_crown_bajada_ward" in w3_ids and finds.any(func(s): return s.row_id == "crown_meander_seep")
 		and w3_ids.any(func(x): return x.begins_with("vertical_")),
 		str(w3_ids))
 	await _check_cache(game, 6)

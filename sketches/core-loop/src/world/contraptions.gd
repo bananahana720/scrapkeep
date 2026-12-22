@@ -1,5 +1,7 @@
 extends Node3D
 
+const StrikeRig := preload("res://src/world/strike_rig.gd")
+
 const IndustrialKit := preload("res://src/world/park/industrial_kit.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -7,6 +9,7 @@ const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const GuideMarks := preload("res://src/world/guide_marks.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const RisingAirShader := preload("res://src/world/rising_air.gdshader")
+const Tuning := preload("res://src/movement/tuning.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -73,6 +76,7 @@ const GAUGE_REACH := 60.0
 const RAM_REACH := 2.8
 const SLAM_REACH := 4.5
 const THERMAL_LIFT := 34.0
+const THERMAL_RISE := 16.0
 const THERMAL_GAP := 1.5
 const WALL_REACH := 3.6
 const WALL_SPEED := 8.0
@@ -301,7 +305,7 @@ const CABLE_GRAPPLE_BOOST := 1.15
 const CABLE_SNAP_SCALE := 1.65
 const CABLE_RELEASE_SNAP_SCALE := 2.6
 const CABLE_BITE_MIN_R := 2.2
-const BALL_CLEARANCE := 2.0 * preload("res://src/movement/tuning.gd").RADIUS + 0.1
+const BALL_CLEARANCE := 2.0 * Tuning.RADIUS + 0.1
 const LAUNCHER_BITE_R := 1.5
 const LAUNCHER_BITE_LIFT := 2.4
 const LAUNCHER_SNAP_SCALE := 2.0
@@ -315,6 +319,7 @@ const GRAPPLE_POP_SPEED := 6.0
 var barges: Array[Dictionary] = []
 var lifts: Array[Dictionary] = []
 var launchers: Array[Dictionary] = []
+var _strike
 signal item_built(kind: String, item: Dictionary)
 
 var cables: Array[Dictionary] = []
@@ -679,7 +684,61 @@ func _setup_caches() -> void:
 			_cache_rules.ctx.codex.declare(d["spec"]["codex"])
 
 
+func bind_strike(strike) -> void:
+	_strike = strike
+
+
+func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
+	var next := {}
+	var distance := INF
+	for l in launchers:
+		if l.spec.get("wants", "") not in ["strike", "strike_once"]:
+			continue
+		if dark_only and _strike.powered(l.spec.id):
+			continue
+		var d := ball.distance_squared_to(l.mouth)
+		if _behind(l, ball) or d >= distance:
+			continue
+		distance = d
+		next = l
+	return next
+
+
+static func _behind(launcher: Dictionary, ball: Vector3) -> bool:
+	return (launcher.mouth - ball).dot(launcher.aim) < -float(launcher.spec.radius)
+
+
+# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next.
+func pass_on_rescue(ball: Vector3) -> void:
+	if launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
+		_strike.rescue("")
+
+
+func rescue_thrower(ball: Vector3) -> Vector3:
+	var next := _next_thrower(ball, true)
+	if next.is_empty():
+		return Vector3.INF
+	_strike.rescue(next.spec.id)
+	return next.mouth
+
+
+func strike_target(ball: Vector3) -> Vector3:
+	if _strike == null:
+		return Vector3.INF
+	var next := _next_thrower(ball)
+	if next.is_empty():
+		return Vector3.INF
+	var mouth: Vector3 = next.mouth
+	if _strike.powered(next.spec.id):
+		return mouth
+	var needle: Vector3 = _strike.needle()
+	if needle.is_finite() and (needle - ball).dot(mouth - ball) > 0.0 and needle.distance_to(mouth) < ball.distance_to(mouth):
+		return needle
+	return mouth
+
+
 func reset() -> void:
+	_strike = null
 	for b in barges:
 		b["time"] = b["spec"]["offset"]
 		b["last"] = Vector3.INF
@@ -689,6 +748,8 @@ func reset() -> void:
 		l["cycle"] = _lift_cycle(l["spec"])
 		_place_lift(l)
 	for l in launchers:
+		if l.cradle != null:
+			l.cradle.reset()
 		l["cycle"] = SteamCycle.new(SteamCycle.ON_DEMAND, l["spec"]["charge"], 0.0)
 		_set_bite_enabled(l.get("bite_body"), true)
 	for c in cables:
@@ -732,6 +793,7 @@ func reset() -> void:
 			child.free()
 	_thermal_quiet = 0.0
 	_glaze_quiet = 0.0
+	glazes.assign(glazes.filter(func(g: Dictionary) -> bool: return not g.has("spilt")))
 	if map.get_script().resource_path == "res://src/world/map_reach.gd":
 		load("res://src/presentation/spillway_scenery.gd").dress_props(self)
 
@@ -873,15 +935,29 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var what: String = l["cycle"].step(delta)
 		if what == "charging":
 			facts.append({"kind": "fact", "fact": "launcher_charging", "at": l["mouth"]})
-		_needle(l["needle"], l["cycle"].gauge())
+		var wants := String(l.spec.get("wants", ""))
+		var powered: bool = wants.is_empty() or (_strike != null and _strike.powered(l.spec.id))
+		_needle(l["needle"], l["cycle"].gauge() if powered else 0.0)
+		if not wants.is_empty():
+			l.ring.visible = powered
+			l.cradle.light(powered)
+			l.cradle.swing(delta, ball)
 		_launcher_pose(l)
+		if not powered:
+			continue
 		var l_bite: Node3D = l.get("bite_body")
 		var hooked_launcher: bool = kit != null and l_bite != null and bool(kit.hooked) and kit.anchor_body == l_bite
 		var l_reach: float = float(l["spec"]["radius"]) * (LAUNCHER_SNAP_SCALE if hooked_launcher else 1.0)
+		# Touching the lip of a lit ring with the shell is enough.
+		if not hooked_launcher and not wants.is_empty():
+			l_reach += Tuning.RADIUS
 		var l_height := 6.0 if hooked_launcher else 3.0
 		if riding or not _at_mouth(ball, l["mouth"], l_reach, l_height):
 			continue
 		if l["cycle"].trigger():
+			if not wants.is_empty():
+				_strike.fire(l.spec.id, wants == "strike_once")
+				l.cradle.throw_ball()
 			if hooked_launcher and kit.has_method("drop_line"):
 				kit.drop_line("ride")
 			var spec: Dictionary = l["spec"]
@@ -935,7 +1011,8 @@ func step(delta: float, ball: Vector3, velocity: Vector3, kit, riding: bool, ste
 		var base: Vector3 = t["base"]
 		if Vector2(ball.x - base.x, ball.z - base.z).length() > t["spec"]["radius"] or ball.y < base.y or ball.y > base.y + t["spec"]["height"]:
 			continue
-		facts.append({"kind": "accel", "accel": Vector3.UP * THERMAL_LIFT})
+		var lift := clampf((THERMAL_RISE - velocity.y) / maxf(delta, 0.0001), 0.0, THERMAL_LIFT)
+		facts.append({"kind": "accel", "accel": Vector3.UP * lift})
 		if _thermal_quiet <= 0.0:
 			_thermal_quiet = THERMAL_GAP
 			facts.append({"kind": "fact", "fact": "thermal_ride", "at": ball})
@@ -1251,6 +1328,13 @@ func _step_glaze_job(deadline: int) -> void:
 		# The machine frame can arrive first when the sheen spans several slices.
 		move_child(band, _glaze_job["child_index"])
 	_glaze_job.clear()
+
+
+# A slick that was not there at the start, such as spilt dye. A reset dries it up.
+func add_slick(strip: Array, push: float, cap: float) -> void:
+	var slick := _build_glaze({"strips": [strip], "push": push, "cap": cap})
+	slick["spilt"] = true
+	glazes.append(slick)
 
 
 func _on_glaze(g: Dictionary, ball: Vector3, velocity: Vector3) -> bool:
@@ -1687,7 +1771,14 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var style: String = spec["style"]
 	var skin_xf := Transform3D(_aim_basis(aim), mouth)
 	var skinned := false
-	if STYLE_RECIPE.get(style, "") != "" and _recipe_of(spec) == STYLE_RECIPE[style]:
+	var cradle: StrikeRig
+	if spec.has("wants"):
+		cradle = StrikeRig.new()
+		root.add_child(cradle)
+		cradle.setup(StrikeRig.CRADLE, mouth - aim * 4.0 - Vector3.UP)
+		cradle.basis = _aim_basis(-aim)
+		skinned = true
+	elif STYLE_RECIPE.get(style, "") != "" and _recipe_of(spec) == STYLE_RECIPE[style]:
 		skinned = not _skin_views(spec, _recipe_of(spec), root, skin_xf).is_empty()
 	match spec["style"]:
 		"cannon" when skinned:
@@ -1767,7 +1858,7 @@ func _build_launcher(spec: Dictionary) -> Dictionary:
 	var ride = RideRail.arc(String(spec["style"]), mouth, target, float(spec["floor"]), float(spec["floor"]), float(spec["min_flight"]), gravity)
 	if guide_marks != null and is_instance_valid(guide_marks):
 		guide_marks.flight(String(spec["id"]), mouth, ride, target, float(spec["radius"]), spec)
-	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "needle": needle, "arm": arm, "cycle": null,
+	return {"spec": spec, "root": root, "mouth": mouth, "aim": aim, "cradle": cradle, "ring": ring, "needle": needle, "arm": arm, "cycle": null,
 		"bite_body": bite_body, "bite_collar": collar}
 
 
