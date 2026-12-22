@@ -96,19 +96,31 @@ def window(n, x0, y0, x1, y1):
 
 # Marks too distinct to meet twice, as (x0, y0, x1, y1, shift) in 2048 px scan pixels;
 # each is covered with the wood `shift` rows further along.
-MARKS = {"rough_wood": [(1340, 60, 1690, 180, 260), (660, 720, 900, 810, 220),
-                        (200, 1010, 460, 1100, 210), (750, 1830, 1030, 1940, -240)]}
+MARKS = {
+    "rough_wood": [(1340, 60, 1690, 180, 260), (200, 1010, 460, 1100, 210),
+                   (600, 690, 970, 2070, 0, 700)],
+}
+# Scratches that cross the grain and give a short scan away: smeared out of the
+# relief by averaging along the grain (down the picture), this many source pixels.
+ALONG_GRAIN = {"rough_wood": 22.0}
+
+
+def smear_down(a, sigma):
+    """A periodic gaussian down the picture only."""
+    f = np.fft.rfftfreq(a.shape[0])
+    gain = np.exp(-2 * (np.pi * sigma * f) ** 2).reshape((-1,) + (1,) * (a.ndim - 1))
+    return np.fft.irfft(np.fft.rfft(a, axis=0) * gain, a.shape[0], axis=0).astype(np.float32)
 
 
 def cover_marks(a, marks):
     a = a.copy()
-    for x0, y0, x1, y1, shift in marks:
+    for x0, y0, x1, y1, shift, *aside in marks:
         iy = np.arange(y0, y1) % a.shape[0]
         ix = np.arange(x0, x1) % a.shape[1]
         ramp = np.minimum(1, np.minimum(np.arange(y1 - y0), np.arange(y1 - y0)[::-1]) / 24)[:, None] \
             * np.minimum(1, np.minimum(np.arange(x1 - x0), np.arange(x1 - x0)[::-1]) / 24)[None, :]
         ramp = ramp.astype(np.float32).reshape(ramp.shape + (1,) * (a.ndim - 2))
-        source = a[np.ix_((iy + shift) % a.shape[0], ix)]
+        source = a[np.ix_((iy + shift) % a.shape[0], (ix + (aside[0] if aside else 0)) % a.shape[1])]
         a[np.ix_(iy, ix)] = a[np.ix_(iy, ix)] * (1 - ramp) + source * ramp
     return a
 
@@ -130,6 +142,10 @@ class Scans:
             image = Image.open(path)
             image = image.convert("RGB" if name in ("diff", "nor") else "L")
             a = cover_marks(np.asarray(image, np.float32) / 255.0, MARKS.get(scan, []))
+            if name in ("nor", "disp") and scan in ALONG_GRAIN:
+                a = smear_down(a, ALONG_GRAIN[scan] * image.width / 2048.0)
+                if name == "disp":  # and its height keeps only what is narrow
+                    a = a - blur(a, ALONG_GRAIN[scan] * image.width / 2048.0) + a.mean()
             a = np.pad(a, [(16, 16), (16, 16)] + [(0, 0)] * (a.ndim - 2), mode="wrap")
             planes = a[..., None] if a.ndim == 2 else a
             sized = [
@@ -262,9 +278,11 @@ def match(alb, target_srgb, spread=None):
 
 # Single boards inside the scans, as (scan, first column, last column) in scan pixels
 # of the 2048 px original; every one of them repeats along its length.
+# x ranges of the boards in each scan, at 2048 px. old_planks_02 has a seventh,
+# whose curved gouges read as writing when they repeat; it is left out.
 BOARDS = {
     "old": [("old_planks_02", a, b) for a, b in
-            ((52, 328), (345, 632), (652, 924), (945, 1215), (1234, 1505), (1525, 1792), (1814, 2058))],
+            ((52, 328), (345, 632), (652, 924), (945, 1215), (1234, 1505), (1525, 1792))],
     "grey": [("wood_planks_grey", a, b) for a, b in
              ((18, 398), (428, 808), (838, 1218), (1248, 1628), (1660, 2036))],
     "rough": [("rough_wood", a, b) for a, b in
