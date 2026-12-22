@@ -14,6 +14,9 @@ const COARSER_M: Array[float] = [0.4, 1.4]
 # How far past its border a tile looks for what holds a piece of rock up. More than any overhang is wide.
 const HOLD_M := 12.0
 const SKIRT := Color(0.3, 0.0, 1.0, 1.0)
+const PLAIN_TONE := 0.83
+# Full blue is a skirt, so a streak stays well below it. crag_rock.gdshader has the same number.
+const STREAK_MOST := 0.45
 
 var CELLS := 50
 var LATTICE_M := 0.8
@@ -24,8 +27,13 @@ var _hold := 0
 
 var shape: CliffShape
 var points := PackedVector3Array()
+# Only of rock that was carved elsewhere. Built rock takes them from its faces.
+var normals := PackedVector3Array()
 var shade := PackedFloat32Array()
 var bare := PackedFloat32Array()
+# Only the bodies of a carved deck have these: how bright each is against the brightest, and water that ran down it.
+var tone := PackedFloat32Array()
+var streak := PackedFloat32Array()
 var faces := PackedInt32Array()
 var corner := Vector3.ZERO
 
@@ -40,8 +48,8 @@ var _planes: Array[PackedFloat32Array] = []
 var _cell_keys := PackedInt64Array()
 
 
-func _init(on: CliffShape.Ground, kind: Dictionary, salt: int) -> void:
-	shape = CliffShape.new(on, kind, salt)
+func _init(of: CliffShape) -> void:
+	shape = of
 
 
 func build(tile_x: int, tile_z: int, fineness: int, skirt: bool) -> bool:
@@ -453,10 +461,15 @@ static func mesh_of(tiles: Array, from: Vector3) -> ArrayMesh:
 		var mine := PackedVector3Array()
 		for p in tile.points.size():
 			mine.append(tile.points[p] - from)
-			colors.append(Color(tile.shade[p], tile.bare[p], 0.0) if tile.shade[p] >= 0.0 else SKIRT)
+			if tile.shade[p] < 0.0:
+				colors.append(SKIRT)
+			elif tile.tone.is_empty():
+				colors.append(Color(tile.shade[p], tile.bare[p], 0.0, PLAIN_TONE))
+			else:
+				colors.append(Color(tile.shade[p], tile.bare[p], tile.streak[p] * STREAK_MOST, tile.tone[p]))
 		local.append_array(mine)
 		# The compact format needs normals. These are the mean over the faces around a point.
-		normals.append_array(tile._outward())
+		normals.append_array(tile._outward() if tile.normals.is_empty() else tile.normals)
 		var list: PackedInt32Array = tile.faces
 		for level in lists.size():
 			if level > 0:

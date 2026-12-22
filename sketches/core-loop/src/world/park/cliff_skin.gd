@@ -3,7 +3,11 @@ extends Node3D
 # Draws a park's steep rock from tools/park_cliff_bake.gd in place of the smooth
 # height map. The terrain leaves out what these tiles cover, see mask().
 
+const Flora := preload("res://src/world/flora.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ROCK := "res://assets/park/cliff_rock.gdshader"
+# A park in the sky has another rock, see crag_shape.gd.
+const PAINTS := {"granite": "res://assets/park/crag_rock.gdshader"}
 const SIDE := 801
 const DRAW_M := 1500.0
 
@@ -31,7 +35,7 @@ func start(map_id: String, threaded: bool) -> void:
 	name = "Cliffs"
 	# A park behind the menu or a pause goes on loading.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_paint.shader = load(ROCK)
+	_paint.shader = load(PAINTS.get(ParkDefs.ROCK_OF.get(map_id, ""), ROCK))
 	_path = "res://assets/park/%s/cliffs.res" % map_id
 	if not threaded or ResourceLoader.load_threaded_request(_path) != OK:
 		_pack = load(_path)
@@ -94,4 +98,6 @@ func _hang(until: int) -> void:
 		_next += 1
 		if until >= 0 and Time.get_ticks_usec() > until:
 			return
+	if _pack.has_meta(&"plants"):
+		Flora.perch(self, _pack.get_meta(&"plants"))
 	_pack = null

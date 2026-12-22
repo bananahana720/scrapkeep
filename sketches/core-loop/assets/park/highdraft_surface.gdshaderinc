@@ -19,8 +19,9 @@ const float HIGH_PAVING = 4.0;
 const float HIGH_ROAD = 5.0;
 const float HIGH_TURF = 6.0;
 const float HIGH_CHIPS = 7.0;
+const float HIGH_MASS_M = 83.0;
 // Dry granite in linear light. The scans only add their own variation to it.
-const vec3 HIGH_GREY = vec3(0.330, 0.308, 0.276);
+const vec3 HIGH_GREY = vec3(0.352, 0.350, 0.344);
 
 WorldScan high_flat(float layer, vec2 p, vec2 dx, vec2 dy, float metres, float cut) {
 	return world_cut(layer, p / metres, dx / metres, dy / metres, WORLD_X, WORLD_Z, cut);
@@ -51,7 +52,7 @@ Surface high_ground(vec3 p, vec3 n) {
 
 	// Bare rock.
 	WorldScan s = high_flat(HIGH_FACE, p.xz, dx, dy, 20.0, 0.15 + 0.8 * broad);
-	s.ah.rgb = HIGH_GREY * high_tone(s.ah.rgb, vec3(0.305, 0.276, 0.239), 0.6);
+	s.ah.rgb = HIGH_GREY * high_tone(s.ah.rgb, vec3(0.305, 0.276, 0.239), 0.4);
 	WorldScan grain = high_flat(HIGH_GRAIN, p.xz, dx, dy, 2.0, mid);
 	float near = 1.0 - smoothstep(0.012, 0.06, pixel);
 	s.ah.rgb *= mix(vec3(1.0), high_tone(grain.ah.rgb, vec3(0.150, 0.111, 0.077), 0.35), 0.8 * near);
@@ -75,9 +76,9 @@ Surface high_ground(vec3 p, vec3 n) {
 	float chips = smoothstep(0.415, 0.47, soil + 0.05 * (grit - 0.5) + 0.30 * smoothstep(0.35, 0.05, tops.b) * (1.0 - bare));
 	chips = max(chips, 0.9 * (1.0 - smoothstep(1.0, 5.0, field.g)) * smoothstep(0.3, 0.6, fine));
 	if (chips > 0.0) {
-		WorldScan loose = high_flat(HIGH_CHIPS, p.xz, dx, dy, 3.0, mid);
-		loose.ah.rgb *= vec3(1.55, 1.48, 1.40);
-		s = world_blend(s, loose, chips);
+		WorldScan scree = high_flat(HIGH_CHIPS, p.xz, dx, dy, 3.0, mid);
+		scree.ah.rgb *= vec3(1.55, 1.48, 1.40);
+		s = world_blend(s, scree, chips);
 	}
 	float turf = smoothstep(0.462, 0.535, soil + 0.045 * (grit - 0.5) + 0.10 * (s.ah.a - 0.5) * (1.0 - chips));
 	if (turf > 0.0) {
@@ -119,6 +120,25 @@ Surface high_ground(vec3 p, vec3 n) {
 	return world_finish(s, p, n, pixel, 0.0);
 }
 
+// Black lichen below a place where water leaves the rock. One lane in two has a streak, few are strong, and each
+// begins and ends at heights of its own.
+float high_streak(vec2 at, float lane_m, float pixel) {
+	at.x += 1.3 * (world_patch(vec2(at.x / 11.0, at.y / 17.0)) - 0.5);
+	float lane = floor(at.x / lane_m);
+	float shift = fract(sin(lane * 12.9898 + lane_m) * 43758.5453);
+	float storey = floor(at.y / 52.0 + shift);
+	vec4 roll = fract(sin(vec4(1.0, 2.3, 3.7, 5.1) * (lane * 7.13 + storey * 31.7 + 0.37)) * 43758.5453);
+	if (roll.x > 0.55) {
+		return 0.0;
+	}
+	float tall = mix(5.0, 40.0, roll.y * roll.y);
+	float down = ((storey + 0.98 - shift) * 52.0 - 10.0 * roll.w - at.y) / tall;
+	float wide = mix(0.25, 1.1, roll.z) * (1.15 - 0.6 * clamp(down, 0.0, 1.0)) * (0.7 + 0.6 * world_patch(at / vec2(0.7, 3.1)));
+	float off = abs(at.x - (lane + mix(0.3, 0.7, roll.w)) * lane_m);
+	float mask = 1.0 - smoothstep(0.35 * wide, wide + pixel, off);
+	return mask * smoothstep(0.0, 0.04, down) * (1.0 - smoothstep(0.35, 1.0, down)) * (roll.w > 0.72 ? 0.8 : 0.16);
+}
+
 // Standing granite. Two upright joint sets, dark tongues where water comes down, green on what little lies flat.
 Surface high_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	vec3 facet = world_facet(p, n);
@@ -128,18 +148,38 @@ Surface high_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 	float across = p.x - p.z;
 	float fold = world_patch(vec2(along / 27.0, p.y / 71.0));
 	float cut = world_patch(vec2(across / 9.0, p.y / 23.0) + 3.1);
-	vec3 q = vec3(p.x + 1.1 * (cut - 0.5), p.y, p.z + 1.1 * (fold - 0.5));
+	// The scans run downwards, see world_stone().
+	vec3 q = vec3(p.x + 1.1 * (cut - 0.5), -p.y, p.z + 1.1 * (fold - 0.5));
 	vec3 dx = dFdx(q);
 	vec3 dy = dFdy(q);
 	float pixel = max(length(dx), length(dy));
-	WorldScan s = world_stone(HIGH_FACE, q, dx, dy, w, 20.0, cut);
-	s.ah.rgb = HIGH_GREY * high_tone(s.ah.rgb, vec3(0.305, 0.276, 0.239), 0.75);
-	float split = smoothstep(0.50, 0.74, 0.7 * fold + 0.3 * cut) * (1.0 - smoothstep(0.6, 0.85, facet.y));
-	if (split > 0.0) {
-		vec3 tall = vec3(1.0, 0.55, 1.0);
-		WorldScan flute = world_stone(HIGH_FLUTE, q * tall, dx * tall, dy * tall, w, 6.2, fold);
-		flute.ah.rgb = HIGH_GREY * 0.93 * high_tone(flute.ah.rgb, vec3(0.415, 0.283, 0.193), 0.3);
-		s = world_blend(s, flute, 0.8 * split);
+	// The upright scan carries the wall: joints, broken blocks. Where a slab has come off lately the face is calm.
+	vec3 tall = vec3(1.0, 0.55, 1.0);
+	// From afar the pillars draw the wall. All the small cracks together would look like bark, so by 80 m only a
+	// coarser, softer cut of the same rock is left.
+	float far = smoothstep(0.022, 0.062, pixel);
+	WorldScan s;
+	if (far < 1.0) {
+		s = world_stone(HIGH_FLUTE, q * tall, dx * tall, dy * tall, w, 24.0, cut);
+		s.ah.rgb = HIGH_GREY * high_tone(s.ah.rgb, vec3(0.415, 0.283, 0.193), 0.25);
+		float calm = 0.45 * smoothstep(0.52, 0.74, 0.7 * fold + 0.3 * cut);
+		if (calm > 0.0) {
+			WorldScan face = world_stone(HIGH_FACE, q, dx, dy, w, 20.0, cut);
+			face.ah.rgb = HIGH_GREY * 1.06 * high_tone(face.ah.rgb, vec3(0.305, 0.276, 0.239), 0.4);
+			s = world_blend(s, face, calm);
+		}
+	}
+	if (far > 0.0) {
+		WorldScan mass = world_stone(HIGH_FLUTE, q * tall, dx * tall, dy * tall, w, HIGH_MASS_M, cut);
+		mass.ah.rgb = HIGH_GREY * mix(vec3(1.0), high_tone(mass.ah.rgb, vec3(0.415, 0.283, 0.193), 0.25), 0.6);
+		mass.slope *= 0.6;
+		if (far < 1.0) {
+			s.ah = mix(s.ah, mass.ah, far);
+			s.slope = mix(s.slope, mass.slope, far);
+			s.roughness = mix(s.roughness, mass.roughness, far);
+		} else {
+			s = mass;
+		}
 	}
 	float near = 1.0 - smoothstep(0.012, 0.06, pixel);
 	if (near > 0.0) {
@@ -147,11 +187,11 @@ Surface high_rock(vec3 p, vec3 n, float cover, float wet, vec3 shore) {
 		s.ah.rgb *= mix(vec3(1.0), high_tone(grain.ah.rgb, vec3(0.150, 0.111, 0.077), 0.35), 0.8 * near);
 		s.slope = s.slope * 0.85 + grain.slope * 0.5 * near;
 	}
-	s.ah.rgb *= 0.80 + 0.24 * fold + 0.18 * cut;
-	// Rain leaves the rim at the same places for ages. Black lichen follows it down in narrow tongues.
-	float run = 0.55 * world_patch(vec2(along / 1.9, p.y / 31.0)) + 0.45 * world_patch(vec2(along / 0.62, p.y / 14.0) + 7.7);
-	float streak = smoothstep(0.52, 0.72, run + 0.18 * (fold - 0.5)) * (1.0 - smoothstep(0.35, 0.75, facet.y));
-	s.ah.rgb *= mix(vec3(1.0), vec3(0.50, 0.49, 0.50), 0.75 * streak);
+	// Whole bodies weathered dark, others are fresh.
+	float old = world_patch(vec2(along / 13.0 + 7.7, p.y / 46.0));
+	s.ah.rgb *= mix(0.86, 1.05, smoothstep(0.32, 0.66, 0.75 * old + 0.25 * cut));
+	float streak = max(high_streak(vec2(along, p.y), 7.0, pixel), high_streak(vec2(along + 91.0, p.y + 17.0), 4.3, pixel));
+	s.ah.rgb *= mix(vec3(1.0), vec3(0.40, 0.40, 0.41), streak * (1.0 - smoothstep(0.35, 0.75, facet.y)));
 	float crust = smoothstep(0.55, 0.8, 0.6 * cut + 0.4 * world_patch(vec2(along, p.y) * 0.9)) * smoothstep(-0.1, 0.5, facet.y);
 	if (crust > 0.0) {
 		WorldScan lichen = world_stone(HIGH_LICHEN, q, dx, dy, w, 3.0, cut);

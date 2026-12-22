@@ -9,6 +9,8 @@ const SYNERGIES := AlphaDefs.SYNERGIES
 const PARTS := AlphaDefs.PARTS
 const BURDEN_PARTS := AlphaDefs.BURDEN_PARTS
 const EARNED_PARTS := ["spare_frame"]
+# What rock a park is cut from, a row of cliff_shape.gd ROCKS. The rest are sandstone. Bake its walls anew after a change.
+const ROCK_OF := {"park_pit": "bench", "park_sinkhole": "basalt", "park_islands": "granite", "park_crown": "granite"}
 const PACKS := AlphaDefs.PACKS
 const PACKS_DAM := AlphaDefs.PACKS_DAM
 const PACKS_FLUME := AlphaDefs.PACKS_FLUME
