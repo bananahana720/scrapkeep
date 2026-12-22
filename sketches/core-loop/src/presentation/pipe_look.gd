@@ -383,10 +383,11 @@ func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> v
 			if first % PipeSweep.BAY == 0:
 				_rods(iron, path[first], gone)
 		elif first % PipeSweep.BAY == 0 and first + PipeSweep.BAY < path.size():
-			if _over(below, path[first].at, FLIGHT_M) or _over(below, path[first + PipeSweep.BAY].at, FLIGHT_M):
-				_edge_girders(iron, path[first], path[first + PipeSweep.BAY])
+			var next := path[first + PipeSweep.BAY]
+			if _over(below, path[first].at, FLIGHT_M, path[first].half) or _over(below, next.at, FLIGHT_M, next.half):
+				_edge_girders(iron, path[first], next)
 			else:
-				_truss_bay(iron, path[first], path[first + PipeSweep.BAY], ground)
+				_truss_bay(iron, path[first], next, ground)
 		if (c + 1) % CHUNK == 0 or c == courses - 1:
 			skin.show(self)
 			iron.show(self, IRON_RANGE_M)
@@ -411,12 +412,12 @@ func _from_wall(path: Array[PipeSweep.Frame]) -> Array[PipeSweep.Frame]:
 	return path.slice(skip)
 
 
-## Whether another channel runs below, no further than `reach`.
-static func _over(others: Array, p: Vector3, reach := CLEAR_M) -> bool:
+## Whether another channel runs below, no further than `reach` down and `aside` from its edge.
+static func _over(others: Array, p: Vector3, reach := CLEAR_M, aside := 0.0) -> bool:
 	for path: Array[PipeSweep.Frame] in others:
 		for f in path:
 			var rel := p - f.at
-			if rel.y > 0.0 and rel.y < reach and Vector2(rel.x, rel.z).length_squared() < f.half * f.half:
+			if rel.y > 0.0 and rel.y < reach and Vector2(rel.x, rel.z).length() < f.half + aside:
 				return true
 	return false
 
