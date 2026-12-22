@@ -38,6 +38,7 @@ var _standing: Array[Transform3D] = []
 var _road: Array[Transform3D] = []
 var _shapes: Array[CollisionShape3D] = []
 var _halves: Array[StaticBody3D] = []
+var _shells: Array[Node3D] = []
 
 
 func start(hand, carry, terrain, rows) -> void:
@@ -50,6 +51,7 @@ func start(hand, carry, terrain, rows) -> void:
 	if is_instance_valid(_rows) and is_instance_valid(_rows.landmark):
 		_landmark_scale = _rows.landmark.scale
 		_rows.landmark.scale = _landmark_scale * STONE_SCALE
+		_rows.landmark.hide()
 	var mind = hand.mount_driver
 	for offset: Vector3 in mind.perch_offsets:
 		var at: Vector3 = hand.home + offset
@@ -63,6 +65,8 @@ func start(hand, carry, terrain, rows) -> void:
 	_rig = Rig.new()
 	add_child(_rig)
 	_rig.setup(_feet, hand.home)
+	for side in [-1, 1]:
+		_shells.append(_rig.stone(side, _center))
 	mind.took_off.connect(_hop)
 	mind.lightning_at.connect(_aimed)
 	_carry.mark_perch(Vector3.INF)
@@ -256,7 +260,9 @@ func _open_gap() -> void:
 		_retire(_rows.landmark)
 	for side in [-1, 1]:
 		var half := _block(Vector3(8, 40, 15), _center + Vector3(side * (GAP + 4.0), 19, 0))
-		Rig.dress(half, side)
+		var shell := _shells[_halves.size()]
+		shell.reparent(half, false)
+		shell.transform = Transform3D.IDENTITY
 		_halves.append(half)
 	_flash()
 
@@ -331,6 +337,7 @@ func restore() -> void:
 	_fall = 0.0
 	if is_instance_valid(_rows) and is_instance_valid(_rows.landmark):
 		_rows.landmark.scale = _landmark_scale
+		_rows.landmark.show()
 	for piece in _hidden:
 		if is_instance_valid(piece):
 			piece.show()

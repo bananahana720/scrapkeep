@@ -1,5 +1,6 @@
 extends Node3D
 
+const CLIFF := "res://assets/textures/pbr/nb3_w3_cloud_stone_"
 const ARC_S := 2.0
 const SPANS := 18
 const BOLT := Color(1.45, 2.0, 2.4)
@@ -75,18 +76,37 @@ static func arrows(marker: Node3D, tint: Color) -> void:
 		arrow.find_child("Bulbs", true, false).material_override = bulbs
 
 
-static func dress(half: StaticBody3D, side: int) -> void:
-	_part(LEFT if side < 0 else RIGHT, half)
-	_part(LEFT_BOLTS if side < 0 else RIGHT_BOLTS, half)
+# The climb landmark keeps its narrow collider until the stone opens.
+# Nest the matching cut edges together, then move the same shells onto the road bodies.
+func stone(side: int, center: Vector3) -> Node3D:
+	var shell := _part(LEFT if side < 0 else RIGHT, self)
+	_part(LEFT_BOLTS if side < 0 else RIGHT_BOLTS, shell)
+	shell.scale = Vector3(0.5, 1.0, 0.5)
+	shell.global_position = center + Vector3(side * 2.0, 19.0, 0.0)
+	return shell
 
 
-# Keep the model's separate materials. Only the lamp lenses change colour.
+# Both halves sample the same cliff bands in world space.
 static func _part(scene: PackedScene, parent: Node3D) -> Node3D:
 	var piece := scene.instantiate() as Node3D
 	parent.add_child(piece)
 	for part: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 		for i in part.mesh.get_surface_count():
-			var mat := part.get_active_material(i).duplicate() as BaseMaterial3D
+			var source := part.get_active_material(i)
+			var mat := source.duplicate() as BaseMaterial3D
+			if source.resource_name == "stone":
+				mat.albedo_color = Color("e7ab84")
+				mat.albedo_texture = load(CLIFF + "albedo.png")
+				mat.normal_texture = load(CLIFF + "normal.png")
+				mat.normal_enabled = true
+				mat.roughness_texture = load(CLIFF + "roughness.png")
+				mat.uv1_triplanar = true
+				mat.uv1_world_triplanar = true
+				mat.uv1_scale = Vector3.ONE * 0.095
+			elif source.resource_name == "strike_glass":
+				mat.emission_enabled = true
+				mat.emission = ION
+				mat.emission_energy_multiplier = 1.0
 			_fade(mat)
 			part.set_surface_override_material(i, mat)
 	return piece

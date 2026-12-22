@@ -135,6 +135,11 @@ func _fight(row: Dictionary, hz: int) -> void:
 	arena.add_child(rows)
 	relay.start(hand, carry, bowl, rows)
 	t.check("intact stone is narrow during the fight", rows.landmark.scale.x * 50.0 <= 8.1)
+	var stone := relay.find_children("Spire", "MeshInstance3D", true, false)
+	if t.check("two sculpted faces replace the climb landmark", stone.size() == 2 and not rows.landmark.visible):
+		var left: AABB = stone[0].global_transform * stone[0].get_aabb()
+		var right: AABB = stone[1].global_transform * stone[1].get_aabb()
+		t.check("the stone closes on the centreline", is_zero_approx(left.end.x) and is_zero_approx(right.position.x))
 	roller.at = Vector3(0, 129, 400)
 	roller.travel = Vector3.RIGHT * 20.0
 	t.check("teaching mark stays put", mind.aim(hand) == Vector3(0, 0, 400))
@@ -204,6 +209,9 @@ func _fight(row: Dictionary, hz: int) -> void:
 		t.check("turn in once clear", relay.guide(mouth) == relay.source)
 	relay.step(dt, relay.source)
 	t.check("gap gives a charge", carry.seconds_left() == 9.0)
+	t.check("the same two faces open clear of the gap", stone.size() == 2 and stone.all(func(piece):
+		var box: AABB = piece.global_transform * piece.get_aabb()
+		return piece.is_visible_in_tree() and (box.end.x <= -relay.GAP or box.position.x >= relay.GAP)))
 	var hub := Vector3(0, 0, 470)
 	roller.at = relay.source
 	t.check("no strike in gap", mind.aim(hand).distance_to(hub) > 8 + mind.MARK_M)
