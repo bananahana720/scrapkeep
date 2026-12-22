@@ -50,8 +50,8 @@ var whole_ball := false
 var leaves := false
 # Seconds a pass takes before and after its place, together.
 var roll_s := ROLL_S
-# A planted fault: the lens comes this much nearer to the ball than the camera placed it.
-var nearer := 1.0
+# A planted fault: the lens never goes under the ground, not even behind the edge of a drop.
+var stays_over := false
 # A planted fault: the camera is told the ground lies this much higher than it does.
 var told_up := 0.0
 # A planted fault: every picture forgets where the lens was, so nothing eases a step.
@@ -170,8 +170,9 @@ func pass_by(at: Vector3, wall: Vector3, bearing: float, pitch: float, hz: int, 
 		_opened = false
 		if not plain_arm:
 			rig.frame_pod(_told, _on_cut, shown)
-		if nearer != 1.0:
-			rig.cam.global_position = _ball.at + (rig.cam.global_position - _ball.at) * nearer
+		if stays_over:
+			var eye := rig.cam.global_position
+			rig.cam.global_position.y = maxf(eye.y, float(floor_at.call(eye.x, eye.z)) + rig.CAM_FLOOR_CLEARANCE)
 		shown = rig.cam.global_position - _ball.at
 		var local: Vector3 = rig.cam.global_basis.inverse() * -shown
 		if now >= WARM_S and before.is_finite():

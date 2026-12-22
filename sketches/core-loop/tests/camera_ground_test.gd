@@ -6,7 +6,7 @@ extends SceneTree
 # the landmark's foot, before its dock, below two sheer walls and at places players reported.
 # PLANT --plant-whole-ball -> [flat ground: the lens stays over the ground]
 # PLANT --plant-high-ground -> [most of the ball stays in sight up to 20 degrees up]
-# PLANT --plant-near-drop -> [over the edge and down: most of the ball stays in sight up to 20 degrees up]
+# PLANT --plant-over-drop -> [over the edge and down: most of the ball stays in sight up to 20 degrees up]
 # PLANT --plant-no-ease -> [flat ground: the picture never steps]
 # PLANT --plant-low-lens -> [before a sheer wall the ball leaves the crosshair free]
 # PLANT --plant-no-ground -> [45 degrees, the ball rolls to the wall: the lens stays over the ground]
@@ -261,7 +261,7 @@ func _over_the_edge(label: String, drops: Array, height: Callable) -> void:
 				var walk := _walk(height)
 				walk.leaves = true
 				walk.roll_s = 3.0
-				walk.nearer = 0.35 if T.plant_active("--plant-near-drop") else 1.0
+				walk.stays_over = T.plant_active("--plant-over-drop")
 				var out := Walk.tally()
 				var ball := walk.rest_on(Vector3(at.x, float(height.call(at.x, at.y)) + 1.0, at.y))
 				walk.pass_by(ball, Vector3.RIGHT, PI * 0.5, deg_to_rad(degrees), RATES[absi(int(at.y + degrees + speed)) % 3], speed, out)
