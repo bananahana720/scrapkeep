@@ -9,7 +9,7 @@ extends RefCounted
 const HALF := 800.0
 const STEP := 2.0
 const SIDE := 801
-const TIGHT_M := 0.22
+const TIGHT_M := 0.2
 const TIGHT_TOP_M := 5.0
 const LOOSE_TOP_M := 9.0
 const STEEP := 1.19
@@ -340,12 +340,12 @@ func solid(y: float) -> float:
 	var column := _uneven(along / 3.2, block.salt)
 	out += (hash3(layer, 41, salt) - 0.5) * 2.0 * _chip + (hash3(layer, block.salt, 42) - 0.5) * _chip
 	out += (hash3(column, block.salt, 43) - 0.5) * 2.4 * _chip
-	if hash3(column, block.salt, layer >> 1) < 0.12:
+	var loose := clampf((reach - TIGHT_M) / (_reach * 0.6), 0.0, 1.0)
+	if loose > 0.3 and hash3(column, block.salt, layer >> 1) < 0.12:
 		out -= 2.5 * _chip
 		layer = (layer >> 1) + 1024
 	part ^= ((column & 1023) * 4096 + (layer & 4095) + 1) << 34
 	var face := (x - block.x) * block.nx + (z - block.z) * block.nz - out + (level - block.mid) * block.lean
-	var loose := clampf((reach - TIGHT_M) / (_reach * 0.6), 0.0, 1.0)
 	if loose < 1.0:
 		face = lerpf(away - (out - swell) * 0.5, face, loose)
 	return maxf(minf(face, away + reach), away - reach)
