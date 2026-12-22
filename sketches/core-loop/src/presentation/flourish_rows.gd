@@ -3,11 +3,11 @@ extends RefCounted
 const SEEN_PREFIX := "flourish:"
 const MAX_SECONDS := 6.0
 const MAX_SHORT_SECONDS := 2.5
-const MAX_PLAY_OUT_SECONDS := 14.0
+const MAX_PLAY_OUT_SECONDS := 15.5
 const PANEL_STEP := 0.6
 const LAND := 0.84
 const LAND_SHORT := 0.58
-const GLOVE_OUT := 11.6
+const GLOVE_OUT := 13.4
 const COLLAPSE := {"full": [{"kind": "collapse", "seconds": LAND}], "short": [{"kind": "collapse", "seconds": LAND_SHORT}]}
 const LINE_WORD_CAP := 14
 const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
@@ -312,12 +312,12 @@ const ROWS := {
 		]},
 	# The ball is the player's until the row ends. The times are those of mind_rest.gd: the line comes after the second
 	# beat from below, the stamp when the last glove is held out.
-	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.3, "hold_cap": 11.0, "play_out": true,
+	"mind_hired": {"priority": 3, "on": "rout", "boss": "mind", "settle": 0.3, "hold_cap": 13.0, "play_out": true,
 		"full": [
 			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"},
-			{"kind": "caption", "at": 7.4, "for": 2.8, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""},
+			{"kind": "caption", "at": 9.8, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""},
 		],
-		"short": [{"kind": "caption", "at": 7.4, "for": 2.8, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""},
+		"short": [{"kind": "caption", "at": 9.8, "for": 2.5, "slot": "left_low", "text": "Foreman: \"That was never me. I was following.\""},
 			{"kind": "stamp", "at": GLOVE_OUT, "for": 1.4, "text": "HIRED", "colour": "AMBER", "slot": "centre", "anchor": "wreck"}]},
 }
 

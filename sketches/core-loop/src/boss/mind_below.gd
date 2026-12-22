@@ -14,9 +14,10 @@ const PRIORITY := 3
 const PAIL := "res://assets/models/park/props/dam/lunch_pail_%s.glb"
 const PAIL_SCALE := 2.2
 
-# While the machine still fights: a pair every so often, and the machine stops to listen to it.
+# While the machine still fights: a pair every so often. The first blow stops the machine, and for a second after the other
+# it stands loose.
 const EVERY := 4.0
-const LISTENS := 1.0
+const LISTENS := SHORT_AFTER + 1.0
 
 const PULL := 22.0
 const HOP_LONG := 5.4

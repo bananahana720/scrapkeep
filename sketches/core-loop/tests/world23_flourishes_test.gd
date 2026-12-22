@@ -121,8 +121,8 @@ func _row_contracts() -> void:
 	_t.eq("11 waking_arrival card stats are fresh vs title reel", waking_shared, [])
 	for form in [false, true]:
 		var written := Rows.pieces("mind_hired", form).map(func(p): return float(p.at))
-		_t.check("12 mind_hired (%s) writes nothing before the second beat from below, and is over in 12 to 14 s" % ("short" if form else "full"),
-			written.min() > MindRest.BEATS[1] and Rows.length("mind_hired", form) >= 12.0 and Rows.length("mind_hired", form) <= 14.0, "%s, %.2f s" % [written, Rows.length("mind_hired", form)])
+		_t.check("12 mind_hired (%s) writes nothing before the second beat from below, and is over in 14 to 16 s" % ("short" if form else "full"),
+			written.min() > MindRest.BEATS[1] and Rows.length("mind_hired", form) >= 14.0 and Rows.length("mind_hired", form) <= 16.0, "%s, %.2f s" % [written, Rows.length("mind_hired", form)])
 	var hired_stamps := Rows.pieces("mind_hired", false).filter(func(p): return p.kind == "stamp").map(func(p): return p.text)
 	_t.eq("13 mind_hired stamps HIRED", hired_stamps, ["HIRED"])
 	var hired_lines := [false, true].map(func(form): return Rows.pieces("mind_hired", form).filter(func(p): return p.kind == "caption").map(func(p): return p.text))

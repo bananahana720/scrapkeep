@@ -3112,8 +3112,8 @@ static func _bay_bell_ring() -> PackedFloat32Array:
 # A blow from far under the floor. It has no note: it slides down from the first moment. The upper body lets small
 # speakers carry it, and the ground answers with a rumble.
 static func _below(length: float, f0: float, f1: float, decay: float, rumble: float) -> PackedFloat32Array:
-	return _mix([[_tone(length, f0, f1, "sine", decay), 0, 1.0], [_tone(length * 0.5, f0 * 2.3, f1 * 1.9, "sine", decay * 2.6), 0, 0.5],
-		[_noise(0.09, 620.0, 180.0, 42.0), 0, 0.45], [_noise(length, 210.0, 70.0, decay * 1.1, 0.03), Synth.seconds(0.03), rumble]], true)
+	return _mix([[_tone(length, f0, f1, "sine", decay), 0, 1.0], [_tone(length * 0.8, f0 * 3.2, f1 * 3.8, "sine", decay * 1.3), 0, 0.9],
+		[_noise(0.12, 760.0, 220.0, 30.0), 0, 0.7], [_noise(length, 420.0, 190.0, decay * 1.1, 0.03), Synth.seconds(0.03), 2.0 * rumble]], true)
 
 
 # A cast bell of a tower clock on the note D4. The music is dense up to 1 kHz, so the bell is carried by its overtones:

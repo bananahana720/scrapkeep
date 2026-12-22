@@ -58,7 +58,7 @@ func _clock(rate: int) -> void:
 	var started := []
 	var worst := 1.0
 	var beats := []
-	while rest.clock < 13.0:
+	while rest.clock < 15.0:
 		var before := rest.red()
 		for k in rest.step(1.0 / rate):
 			started.append([k, snappedf(rest.clock, 0.05)])
@@ -100,7 +100,7 @@ func _fall(game, mod) -> void:
 	var stirred := [0.0]
 	mod.below.blow.connect(func(_strong: bool): blows.append(snappedf(mod.rest.clock, 0.05)); stirred[0] = maxf(stirred[0], player.planar_velocity().length()))
 	var way: Vector3 = Vector3.ZERO
-	while game.flow.state_name() == "victory" and seconds < 16.0:
+	while game.flow.state_name() == "victory" and seconds < 18.0:
 		await physics_frame
 		seconds += tick
 		if game.flow.hands_on():
@@ -119,13 +119,13 @@ func _fall(game, mod) -> void:
 			way = player.planar_velocity()
 	print("mind rest: landed %s, red %s, held out %.2f, ball's own until %.2f, over at %.2f, slowest %.1f, last way %s" % [landed, reds, held, held_until, seconds, slowest, way])
 	_t.eq("four gloves come down", landed.size(), 4)
-	_t.check("nothing sounds between the last glove and the first beat", lands[-1] + 0.6 < MindRest.BEATS[0], "%s" % [lands])
+	_t.check("the last glove and its tail leave three seconds of silence before the first beat", lands[-1] + 0.6 + MindRest.SILENCE <= MindRest.BEATS[0], "%s" % [lands])
 	_t.eq("six blows come from below, each pair long and short", blows.size(), 6)
 	_t.check("what lies on the floor hops half a metre", hops[0] > 0.4 and hops[0] < 1.5, "%.2f m" % hops[0])
 	_t.check("the wind comes back only when the last glove is held out", wind >= MindRest.OFFER_AT and wind < MindRest.OFFER_AT + 0.3, "%.2f s" % wind)
 	for k in range(1, landed.size()):
 		_t.check("glove %d lands well after the one before" % k, landed[k] - landed[k - 1] > 0.5, "%s" % [landed])
-	_t.check("the whole of it takes 12 to 14 s", seconds >= 12.0 and seconds <= 14.0, "%.2f s" % seconds)
+	_t.check("the whole of it takes 14 to 16 s", seconds >= 14.0 and seconds <= 16.0, "%.2f s" % seconds)
 	_t.check("the ball is the player's until the victory is shown", held_until >= seconds - 0.4, "%.2f of %.2f s" % [held_until, seconds])
 	_t.check("and is never stopped on the open floor", slowest > 5.0, "%.1f m/s" % slowest)
 	_t.check("the last glove is held out for a second or more", held > 0.0 and held_until - held >= 1.0, "%.2f to %.2f s" % [held, held_until])
@@ -143,7 +143,7 @@ func _at_the_wall(game, mod) -> void:
 	mod.gloves.landed.connect(func(at: Vector3): seen.append(_in_picture(mod, at)))
 	var offered := false
 	var ticks := 0
-	while game.flow.state_name() == "victory" and ticks < 1440:
+	while game.flow.state_name() == "victory" and ticks < 1620:
 		await physics_frame
 		ticks += 1
 		if game.flow.hands_on() and mod.rest.offering():

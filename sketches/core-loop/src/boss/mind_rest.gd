@@ -1,7 +1,7 @@
 extends RefCounted
 
 # How the Mind stops. Four gloves come down, one on each of four half bars; the clock's hands are still by the first and
-# a quarter of the red light goes out with each. Then nothing is heard, until something below beats twice, evenly. Where
+# a quarter of the red light goes out with each. Then nothing is heard for SILENCE and more, until something below beats twice, evenly. Where
 # its third beat is due, every light goes down by a notch instead, and the beat comes far too late.
 
 const GLOVES := 4
@@ -11,14 +11,15 @@ const FALL := 0.9
 const FADE := 0.3
 const DARK := 0.28
 const SKY_SECONDS := 1.8
-const BEATS := [4.6, 6.6, 10.6]
+const SILENCE := 3.0
+const BEATS := [7.0, 8.8, 12.4]
 const BEAT_STRENGTH := [1.0, 1.0, 0.7]
 const LOOKS_DOWN := 0.35
 const LOOK_SECONDS := 0.9
-const DUE := 8.6
+const DUE := 10.6
 const NOTCH := 0.7
 const NOTCH_SECONDS := 0.3
-const OFFER_AT := 11.2
+const OFFER_AT := 13.0
 
 var clock := -1.0
 var lands: Array[float] = []
