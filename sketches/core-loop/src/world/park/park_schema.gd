@@ -219,7 +219,7 @@ static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
 				packs.append(pack)
 	packs.append(WORLD_ANCIENTS[world])
 	return {"stage": stage, "world": world, "warden_family": WORLD_KINDS[world], "packs": packs,
-		"gate_packs": int(LockRows.row(map_id).get("gate", {}).get("packs", 0))}
+		"conduits": int(LockRows.row(map_id).get("conduits", 0))}
 
 
 static func read_file(path: String) -> Dictionary:
@@ -306,8 +306,14 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 		places[id] = true
 
 	_waymarks(out, park["waymarks"], places)
+	var roads := {}
 	for id in routes:
 		var route: Dictionary = routes[id]
+		var road := [route["from"], route["to"], route["via"]]
+		if roads.has(road):
+			_add(out, id, "same_road", "route %s runs the same road as %s" % [id, roads[road]])
+		else:
+			roads[road] = id
 		for end in ["from", "to"]:
 			if not places.has(route[end]):
 				_add(out, id, "reference", "route %s %s does not resolve" % [end, route[end]])
@@ -520,10 +526,14 @@ static func _cable_rows(out: Array, park: Dictionary, homes: Dictionary, ctx: Di
 		return
 	var raw: Array = park["cable_rows"]
 	var cables := _rows(out, park, "cable_rows", CABLE_FIELDS)
-	var want: int = int(ctx.get("gate_packs", LockRows.row(String(park["map"])).get("gate", {}).get("packs", 0)))
+	var want: int = int(ctx.get("conduits", LockRows.row(String(park["map"])).get("conduits", 0)))
 	if want <= 0:
 		if not raw.is_empty():
-			_add(out, "cable_rows", "cable", "gate asks for no packs, so park has no cables (got %d)" % raw.size())
+			_add(out, "cable_rows", "cable", "park has no conduits (got %d)" % raw.size())
+		return
+	# A park whose canyon/river/HUD wayfinding replaces decorative floor cables may omit cable_rows entirely (F016).
+	# When any cable row is authored, validate the full pip 1..want set as before.
+	if raw.is_empty():
 		return
 	var seen_pips := {}
 	for id in cables:
@@ -542,7 +552,7 @@ static func _cable_rows(out: Array, park: Dictionary, homes: Dictionary, ctx: Di
 		else:
 			seen_pips[pip] = id
 			if pip > want:
-				_add(out, id, "cable", "pip %d exceeds gate packs %d" % [pip, want])
+				_add(out, id, "cable", "pip %d exceeds conduit count %d" % [pip, want])
 	for k in range(1, want + 1):
 		if not seen_pips.has(k):
 			_add(out, "cable_rows", "cable", "missing cable for pip %d of %d" % [k, want])
@@ -601,6 +611,8 @@ static func _park_row(out: Array, id: String, row: Dictionary, homes: Dictionary
 		_add(out, id, "enum", "cover %s is not in its list" % str(row["cover"]))
 	if row.has("off_spine") and not row["off_spine"] is bool:
 		_add(out, id, "type", "off_spine %s is no bool" % str(row["off_spine"]))
+	if row.has("lip_lamps") and not row["lip_lamps"] is bool:
+		_add(out, id, "type", "lip_lamps %s is no bool" % str(row["lip_lamps"]))
 	if row.has("clear_view"):
 		if _fields(out, id, row["clear_view"], CLEAR_VIEW_FIELDS) \
 				and (float(row["clear_view"]["depth_m"]) <= 0.0 or float(row["clear_view"]["half_width_m"]) <= 0.0):

@@ -104,7 +104,8 @@ func _check_proto_cb_micro_and_clutter_trap(fx, cam: Camera3D, ball: Vector3) ->
 	_reset_words(fx)
 	var fodder_stamped: bool = fx.word("smash", ball + Vector3(-3.0, 2.0, 0.0))
 	var fodder_slot: Dictionary = fx._words_by_id("smash")
-	var expected_fodder: float = float(PlayerFx.WORDS["smash"]["size"]) * (1.0 + 0.8 * fx.might) * PlayerFx.MICRO_WORD_SCALE
+	var full_fodder: float = float(PlayerFx.WORDS["smash"]["size"]) * (1.0 + 0.8 * fx.might)
+	var expected_fodder := full_fodder * 0.55
 	var fodder_size: float = float(fodder_slot.get("size", 0.0))
 	var fodder_alpha: float = float(fodder_slot.get("alpha_mult", 1.0))
 
@@ -119,8 +120,11 @@ func _check_proto_cb_micro_and_clutter_trap(fx, cam: Camera3D, ball: Vector3) ->
 		and is_equal_approx(fodder_size, expected_fodder)
 		and is_equal_approx(fodder_alpha, PlayerFx.MICRO_WORD_ALPHA)
 		and is_equal_approx(high_size, expected_high)
-		and fodder_size < high_size * 0.65,
-		"fodder=%.3f(want %.3f) high=%.3f(want %.3f)" % [fodder_size, expected_fodder, high_size, expected_high])
+		and is_equal_approx(float(high_slot.get("alpha_mult", 0.0)), 1.0)
+		and fodder_alpha < 1.0 and fodder_size < high_size
+		# WHUMP and KLANG have different base sizes. Compare the scaling each received.
+		and fodder_size / full_fodder < 0.65 * high_size / expected_high,
+		"fodder=%.3f(want %.3f) high=%.3f(want %.3f) alpha=%.2f" % [fodder_size, expected_fodder, high_size, expected_high, fodder_alpha])
 
 	var r1 := PlayerFx._word_rect(cam, fodder_slot["at"], float(fodder_slot["away"]) > 0.0,
 		float(fodder_slot["width_px"]), fodder_size, fodder_slot["node"].pixel_size)
@@ -187,20 +191,21 @@ func _check_kill_mark_crisp_and_reduced_motion() -> void:
 	var mark := KillMark.new()
 	root.add_child(mark)
 	mark.fire(Vector3(1.0, 2.0, 3.0), 2.0, Palette.COPPER, Vector3.ONE, 0.8)
-	var slot: Dictionary = mark._slots[0]
-	var mat: ShaderMaterial = slot["mat"]
+	var burst := mark.get_child(0) as MeshInstance3D
+	var mat := burst.material_override as ShaderMaterial
 	_t.near("KillMark applies bold crispness uniform (1.35 default)",
 		float(mat.get_shader_parameter("crisp")), 1.35, 0.001)
 
-	var seed_turn: float = float(slot["seed"])
+	var seed_turn := float(mat.get_shader_parameter("turn"))
 	mark.reduced_motion = true
-	mark.step(0.12)
+	mark.step(KillMark.LIFE * 0.25)
 	var frozen_turn: float = float(mat.get_shader_parameter("turn"))
 	mark.reduced_motion = false
-	mark.step(0.12)
+	mark.step(KillMark.LIFE * 0.25)
 	var spun_turn: float = float(mat.get_shader_parameter("turn"))
 	_t.check("planted reduced-motion trap: KillMark freezes spin under reduced_motion and spins normally otherwise",
-		is_equal_approx(frozen_turn, seed_turn) and absf(spun_turn - seed_turn) > 0.2,
+		burst.visible and float(mat.get_shader_parameter("alpha")) > 0.0
+		and is_equal_approx(frozen_turn, seed_turn) and absf(spun_turn - seed_turn) > 0.2,
 		"seed=%.3f frozen=%.3f spun=%.3f" % [seed_turn, frozen_turn, spun_turn])
 	mark.queue_free()
 

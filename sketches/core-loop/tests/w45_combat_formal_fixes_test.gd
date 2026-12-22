@@ -80,7 +80,7 @@ func _shut_yard(game) -> void:
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
 	var beacon: Vector3 = game.flow.beacon.global_position
-	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) * StageLocks.LOCK_ANY_SLOPE_SHARE + 10.0)
+	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) + 50.0)
 	var ground: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
 	game.player.reset_to(ground, Vector3.ZERO)
 	var waited := 0
@@ -112,69 +112,67 @@ func _spawn_chaser(game, at: Vector3) -> Node3D:
 	return enemy
 
 
-# --- YL-1: Warden waking via strike OR ring while yard is locked opens yard immediately ---
+# --- YL-1: Warden waking via strike OR ring while crew is fighting opens yard immediately ---
 
 func _test_yl1_warden_wake_unlocks_yard() -> void:
-	# (a) Long-range strike wakes Warden while yard is locked -> immediate unlock on the exact frame.
+	# (a) Long-range strike wakes Warden while crew is fighting -> immediate unlock on the exact frame.
 	var game = await _park_game()
 	var locks = game.flow.gate
 	var unlocks := [0]
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
-		if kind == "arena_unlocked":
+		if kind == "yard_won":
 			unlocks[0] += 1)
 	await _shut_yard(game)
-	_t.eq("YL-1a precondition: yard is locked", locks.lock_state, "locked")
+	_t.eq("YL-1a precondition: crew is fighting", locks.lock_state, "fighting")
 	var crew: Array = locks.crew_alive()
 	_t.check("YL-1a precondition: crew has yard_crew meta", not crew.is_empty() and crew.all(func(e): return e.has_meta("yard_crew")))
 	game.ctx.spawner.strike(game.flow.warden, "ram", 400.0)
 	_t.eq("YL-1a: strike wake unlocks yard on exact frame", locks.lock_state, "spent")
-	_t.check("YL-1a: wall dropped immediately", locks._wall == null)
 	_t.check("YL-1a: not marked won", not locks.lock_won)
-	_t.check("YL-1a: objective no longer says Yard locked", not game.flow.objective_text().contains("Yard locked"), game.flow.objective_text())
+	_t.check("YL-1a: objective no longer says Beat crew", not game.flow.objective_text().contains("Beat crew"), game.flow.objective_text())
 	_t.check("YL-1a: yard_crew meta stripped", crew.all(func(e): return not is_instance_valid(e) or not e.has_meta("yard_crew")))
 	for i in 3:
 		await physics_frame
-	_t.eq("YL-1a: arena_unlocked emitted exactly once (no double unlock)", unlocks[0], 1)
+	_t.eq("YL-1a: yard_won stays quiet", unlocks[0], 0)
 	_t.check("YL-1a: ArenaLockWall node gone", locks.get_node_or_null("ArenaLockWall") == null)
 	game.free()
 	await process_frame
 
-	# (b) Ring entry wakes Warden while yard is locked -> yard unlocks cleanly.
+	# (b) Ring entry wakes Warden while crew is fighting -> yard unlocks cleanly.
 	game = await _park_game()
 	locks = game.flow.gate
 	unlocks[0] = 0
 	game.events.world_fact.connect(func(kind: String, _at: Vector3):
-		if kind == "arena_unlocked":
+		if kind == "yard_won":
 			unlocks[0] += 1)
 	await _shut_yard(game)
-	_t.eq("YL-1b precondition: yard is locked", locks.lock_state, "locked")
+	_t.eq("YL-1b precondition: crew is fighting", locks.lock_state, "fighting")
 	var beacon_at: Vector3 = game.flow.beacon.global_position
 	game.player.reset_to(game.ctx.terrain.drop_point(beacon_at.x, beacon_at.z, 1.0), Vector3.ZERO)
 	for i in 4:
 		await physics_frame
 	_t.check("YL-1b: Warden engaged by ring entry", game.flow.engaged())
 	_t.eq("YL-1b: ring wake unlocks yard", locks.lock_state, "spent")
-	_t.check("YL-1b: wall dropped and not won", locks._wall == null and not locks.lock_won)
-	_t.eq("YL-1b: arena_unlocked emitted once", unlocks[0], 1)
+	_t.check("YL-1b: no win", not locks.lock_won)
+	_t.eq("YL-1b: yard_won stays quiet", unlocks[0], 0)
 	game.free()
 	await process_frame
 
 
-# --- YL-2: Death in no-store flow retires yard lock and drops wall ---
+# --- YL-2: Death in no-store flow retires the crew ---
 
 func _test_yl2_death_drops_yard_lock() -> void:
 	var game = await _park_game("")
 	var locks = game.flow.gate
 	await _shut_yard(game)
 	var crew: Array = locks.crew_alive()
-	_t.check("YL-2 precondition: yard locked with wall in no-store flow",
-		game.flow.store == null and locks.lock_state == "locked" and locks._wall != null and not crew.is_empty())
+	_t.check("YL-2 precondition: crew fighting in no-store flow",
+		game.flow.store == null and locks.lock_state == "fighting" and not crew.is_empty())
 	game.run.damage(99999.0, "test")
 	await physics_frame
 	await process_frame
 	_t.eq("YL-2: flow entered dead state", game.flow.state_name(), "dead")
 	_t.eq("YL-2: death retires yard lock", locks.lock_state, "spent")
-	_t.check("YL-2: wall and collar dropped", locks._wall == null and locks._collar == null and locks.get_node_or_null("ArenaLockWall") == null)
 	_t.check("YL-2: yard_crew stripped on death", crew.all(func(e): return not is_instance_valid(e) or not e.has_meta("yard_crew")))
 	game.free()
 	await process_frame

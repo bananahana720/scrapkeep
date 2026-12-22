@@ -169,13 +169,18 @@ static func slot_target(slot: int) -> Color:
 	return Color(m.r * GROUND_FLOOR_MEAN.r, m.g * GROUND_FLOOR_MEAN.g, m.b * GROUND_FLOOR_MEAN.b)
 
 
-static func slot_tint(slot: int) -> Color:
+static func slot_tint(slot: int, map_id := "") -> Color:
 	match slot:
 		SLOT_CONCRETE:
 			return MULT_CONCRETE
 		SLOT_TAILINGS:
 			return MULT_TAILINGS
 		SLOT_BASALT:
+			if not map_id.is_empty():
+				var ground: Dictionary = ParkDefs.FLOOR_PATCHES.get(map_id, {}).get("ground", {})
+				if ground.has("basalt"):
+					var b: Color = ground["basalt"]
+					return Color(b.r, b.g, b.b, float(COLOR_ALPHA_BYTE) / 255.0)
 			return MULT_BASALT
 	return Color(1.0, 1.0, 1.0, float(COLOR_ALPHA_BYTE) / 255.0)
 
@@ -399,7 +404,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
 		var shader := _override_shader(material, slickrock, banks, true)
 		if material.shader_override != shader:
@@ -463,7 +468,7 @@ static func prewarm_render(render: Node3D, id: String) -> void:
 	if material == null or material.shader_override_enabled:
 		return
 	var slickrock := bool(row.get("slickrock", false))
-	var banks: ShaderInclude = SLICKROCK if slickrock else row.get("banks")
+	var banks: ShaderInclude = row.get("banks", SLICKROCK if slickrock else null)
 	if banks != null:
 		var shader := _override_shader(material, slickrock, banks, false)
 		if material.shader_override != shader:
@@ -763,7 +768,7 @@ static func _load_tints_state(state: BuildState, path: String) -> void:
 	state.surface_slots = surface
 	var lookup := PackedByteArray()
 	for slot in 6:
-		var c := slot_tint(slot)
+		var c := slot_tint(slot, state.map_id)
 		lookup.append_array(PackedByteArray([roundi(c.r * 255.0), roundi(c.g * 255.0), roundi(c.b * 255.0), COLOR_ALPHA_BYTE]))
 	var pixels := PackedByteArray()
 	pixels.resize(CELLS * CELLS * 4)

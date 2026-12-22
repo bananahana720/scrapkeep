@@ -2,8 +2,8 @@ extends Node3D
 
 # A wedge and the slabs it holds up. Ram the wedge and they go over one into the next and stay down.
 # The fall is animated, not simulated: each slab has its own clock, and the clock only runs while the next
-# pose is clear of the ball, so a slab never touches it. The ball is never stopped, slowed or steered;
-# one that stands under a slab is pushed out sideways by a force at its centre.
+# pose is clear of the ball, so a slab never touches it. The ball is never stopped or slowed: the slab waits,
+# and only a ball that is all but still under one is pushed out sideways by a force at its centre.
 
 const DominoFall := preload("res://src/world/domino_fall.gd")
 const DominoView := preload("res://src/world/domino_view.gd")
@@ -14,6 +14,8 @@ const CLEAR_M := 0.4
 const CHECK_RAD := 0.01
 const PUSH_MPS2 := 32.0
 const RAM_MPS := 6.0
+# Above this a ball is rolling, and nothing here ever pushes against the way it goes.
+const STILL_MPS := 3.0
 # The wedge goes, the slab creaks, then it starts to move.
 const CREAK_S := 0.3
 const WEDGE_UP_M := 4.0
@@ -63,8 +65,9 @@ func _build_body(i: int) -> AnimatableBody3D:
 	body.sync_to_physics = false
 	body.collision_mask = 0
 	var shapes := [[Vector3(DominoFall.WIDTH_M, DominoFall.HEIGHT_M, DominoFall.THICK_M), Vector3(0.0, 25.0, 2.0)],
-		# The broken halves as they lie, in the frame of the slab still standing.
-		[Vector3(12.0, 34.0, 4.0), Vector3(0.0, 17.0, 2.0)], [Vector3(11.9, 11.4, 3.45), Vector3(0.35, 41.6, 1.9)]]
+		# The broken halves as they lie, in the frame of the slab still standing. Both sit inside the standing
+		# box, so changing over to them can never shove a ball that is resting against the slab.
+		[Vector3(12.0, 34.0, 4.0), Vector3(0.0, 17.0, 2.0)], [Vector3(11.6, 11.4, 3.45), Vector3(0.2, 41.6, 1.9)]]
 	for k in shapes.size():
 		var box := BoxShape3D.new()
 		box.size = shapes[k][0]
@@ -180,7 +183,7 @@ func step(delta: float, ball: Vector3, velocity: Vector3) -> Vector3:
 				_struck(i)
 		var next := minf(_clock[i] + delta, fall.rest_time(i))
 		if _blocked(i, next, ball):
-			push += _way_out(i, ball)
+			push += _way_out(i, ball, velocity)
 			continue
 		_clock[i] = next
 		_bodies[i].global_transform = fall.pose(i, angle_of(i))
@@ -213,11 +216,14 @@ func _blocked(i: int, next: float, ball: Vector3) -> bool:
 
 
 # Out of the near side of the slab, level, so nothing is lifted or driven into the ground.
-func _way_out(i: int, ball: Vector3) -> Vector3:
+func _way_out(i: int, ball: Vector3, velocity: Vector3) -> Vector3:
 	var pose := fall.pose(i, angle_of(i))
 	var local := pose.affine_inverse() * ball
 	var side := pose.basis.x
-	return Vector3(side.x, 0.0, side.z).normalized() * (PUSH_MPS2 if local.x >= 0.0 else -PUSH_MPS2)
+	var way := Vector3(side.x, 0.0, side.z).normalized() * (1.0 if local.x >= 0.0 else -1.0)
+	if velocity.length() > STILL_MPS and velocity.dot(way) < 0.0:
+		return Vector3.ZERO
+	return way * PUSH_MPS2
 
 
 # Slab i-1 has just reached slab i.

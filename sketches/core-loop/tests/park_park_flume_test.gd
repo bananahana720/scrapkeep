@@ -46,11 +46,11 @@ const PLANT_PATH := "user://park_flume_plant.json"
 const WAYMARKS := ["drop_in", "butte_gap", "siphon_camp", "headhouse_overlook", "landmark"]
 const POCKETS := {
 	"siphon_camp": {"role": "online", "rarities": ["common"]},
+	"trestle_cache": {"role": "reward", "rarities": ["rare"]},
 	"bend_cache": {"role": "reward", "rarities": ["rare"]},
 	"bench_bounty": {"role": "risk", "rarities": ["common", "rare"]},
 	"weir_valve": {"role": "hidden"},
 	"weir_surge": {"role": "event", "rarities": ["common", "rare"]},
-	"canal_altar": {"role": "risk", "rarities": ["common", "rare"]},
 }
 const VALVE_CODEX := "flume_weir_cache"
 const LANDMARK_ID := "penstock_tower"
@@ -235,7 +235,7 @@ static func pin_failures(park: Dictionary) -> Array:
 	var acts := {}
 	for a in park["activity_rows"]:
 		acts[String(a["id"])] = a
-	for id in ["siphon_camp", "bend_cache", "bench_bounty"]:
+	for id in ["siphon_camp", "trestle_cache", "weir_surge"]:
 		if not acts.has(id):
 			out.append("activity %s missing" % id)
 	return out

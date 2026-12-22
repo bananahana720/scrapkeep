@@ -6,7 +6,6 @@ const Driver := preload("res://tools/bot_driver.gd")
 const Census := preload("res://tools/arrival_census.gd")
 const Children := preload("res://tests/trees/child_runs.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
-const StageLocks := preload("res://src/world/stage_locks.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const T := preload("res://tests/support/t.gd")
@@ -80,7 +79,7 @@ func _finish(ending: String) -> void:
 	quit(t.verdict())
 
 
-# The rider can time a yard out. Exercise each real lock separately, retaining
+# The rider can skip the crew. Exercise each yard separately, retaining
 # the actual spawned membership of each wave. These are staged, never bot runs.
 func _yard() -> void:
 	game.flow.press_start()
@@ -93,7 +92,7 @@ func _yard() -> void:
 	var locks = game.flow.gate
 	var lock: Dictionary = LockRows.row(role).lock
 	var beacon: Vector3 = game.flow.beacon.global_position
-	var spot := beacon - Vector3.BACK * (float(lock.within_m) * StageLocks.LOCK_ANY_SLOPE_SHARE - 10.0)
+	var spot := beacon - Vector3.BACK * (float(lock.within_m) - 50.0)
 	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
 	game.camera.snap(beacon - spot)
 	for wave in lock.waves:
@@ -114,9 +113,9 @@ func _yard() -> void:
 		if not t.eq("%s wave %d" % [role, ordinal], kinds, wave):
 			break
 		var ids := crew.map(func(e): return e.get_instance_id())
-		# Give each wave its share of the lock duration. Preserve missing
+		# Give each wave eight seconds to attack. Preserve missing
 		# observations when we clear survivors to exercise the next wave.
-		var window: float = float(lock.max_s) / lock.waves.size() - float(lock.wave_gap_s) - 1.0
+		var window: float = 8.0
 		var observed := {}
 		for tick in maxi(1, floori(window * Engine.physics_ticks_per_second)):
 			await physics_frame
