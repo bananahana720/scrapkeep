@@ -695,13 +695,22 @@ func _next_thrower(ball: Vector3, dark_only := false) -> Dictionary:
 			continue
 		if dark_only and _strike.powered(l.spec.id):
 			continue
-		var ahead: float = (l.mouth - ball).dot(l.aim)
 		var d := ball.distance_squared_to(l.mouth)
-		if ahead < -float(l.spec.radius) or d >= distance:
+		if _behind(l, ball) or d >= distance:
 			continue
 		distance = d
 		next = l
 	return next
+
+
+static func _behind(launcher: Dictionary, ball: Vector3) -> bool:
+	return (launcher.mouth - ball).dot(launcher.aim) < -float(launcher.spec.radius)
+
+
+# The storm lights one dark thrower for a ball that found no bolt. A ball that has gone past that one gets the next.
+func pass_on_rescue(ball: Vector3) -> void:
+	if launchers.any(func(l): return l.spec.id == _strike.rescued() and _behind(l, ball)):
+		_strike.rescue("")
 
 
 func rescue_thrower(ball: Vector3) -> Vector3:

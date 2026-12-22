@@ -135,6 +135,10 @@ func rescue(id: String) -> void:
 	_rescue = id
 
 
+func rescued() -> String:
+	return _rescue
+
+
 func powered(id: String) -> bool:
 	return _left > 0.0 or _latched.has(id) or _rescue == id
 

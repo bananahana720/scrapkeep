@@ -6,6 +6,8 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const STEPS := 6
 const PATHS := 3
+# The arm that shows the way reaches this far past the ball.
+const POINTS_M := 6.5
 var _links: Array[MeshInstance3D] = []
 var _pool: OmniLight3D
 var _carrier := Node3D.new()
@@ -57,10 +59,14 @@ func _process(_delta: float) -> void:
 	_pool.position.y = -0.4
 	_pool.light_energy = FlashGuard.spike(1.2, 2.8 + hot)
 	var phase := 0.0 if MotionPrefs.reduced_motion else -left * 2.4
+	# One arm leans to where the bolt belongs, so the way shows on the ball itself with its goal out of view.
+	var goal: Vector3 = _ctx.root.world.strike_target()
+	var lean := Vector3(goal.x - ball.x, 0.0, goal.z - ball.z).normalized() if goal.is_finite() else Vector3.ZERO
 	for i in PATHS:
-		var arm := Vector3.RIGHT.rotated(Vector3.UP, phase + TAU * i / PATHS)
+		var points := i == 0 and lean != Vector3.ZERO
+		var arm := lean if points else Vector3.RIGHT.rotated(Vector3.UP, phase + TAU * i / PATHS)
 		var start := arm * 1.15 + Vector3.UP * 0.25
-		var end := arm * (2.35 + hot * 0.7)
+		var end := arm * (POINTS_M if points else 2.35 + hot * 0.7)
 		var floor_y: float = _ctx.terrain.height(ball.x + end.x, ball.z + end.z)
 		end.y = clampf(floor_y - ball.y + 0.1, -2.3, 0.4)
 		var last := start
@@ -71,7 +77,7 @@ func _process(_delta: float) -> void:
 				point += arm.cross(Vector3.UP) * (0.19 if j % 2 else -0.19)
 				point.y += 0.15 * sin(phase * 2 + j * 4.0)
 			var segment := point - last
-			var width := 0.05 + hot * 0.04
+			var width := (0.11 if points else 0.05) + hot * 0.04
 			var axes := Basis.looking_at(segment, arm.cross(Vector3.UP))
 			_links[i * STEPS + j].transform = Transform3D(axes.scaled_local(Vector3(width, width, segment.length() + width)), (last + point) * 0.5)
 			last = point

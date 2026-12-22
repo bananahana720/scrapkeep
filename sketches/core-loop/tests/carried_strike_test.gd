@@ -86,6 +86,9 @@ func _run() -> void:
 func _hardware(hz: int) -> void:
 	var original := Engine.physics_ticks_per_second
 	Engine.physics_ticks_per_second = hz
+	# The frame that sets a new clock still runs its remaining ticks at the old step.
+	while not is_equal_approx(root.get_physics_process_delta_time(), 1.0 / hz):
+		await physics_frame
 	var fixture := Fixture.new()
 	var kit := preload("res://src/combat/rivet_kit.gd").new()
 	kit.setup(fixture)
@@ -227,6 +230,11 @@ func _throw() -> void:
 	charge.step(20, Vector3.ZERO, Vector3.ZERO)
 	t.check("storm hits one mouth", machines.rescue_thrower(Vector3.UP).is_finite()
 		and charge.powered("first") and not charge.powered("second") and not charge.rescue_due())
+	machines.pass_on_rescue(Vector3.FORWARD * 30)
+	t.check("the storm holds the mouth ahead of the ball", charge.powered("first") and not charge.rescue_due())
+	machines.pass_on_rescue(Vector3.BACK * 30)
+	t.check("past that mouth the storm is free for the next one", not charge.powered("first") and charge.rescue_due())
+	charge.rescue("first")
 	t.check("storm fires an occupied thrower", _ride(machines))
 	charge = Strike.new([Vector3(0, 0, -30)])
 	machines.bind_strike(charge)

@@ -89,6 +89,7 @@ func _engage(stage: int) -> void:
 	relay = Relay.new()
 	add_child(relay)
 	relay.bolt.connect(_relay_bolt)
+	relay.called.connect(_post_calls)
 	relay.fracture.connect(func(at): _world.ctx.events.world_fact.emit("crust_crack_landed", at))
 	_world.ctx.events.beacon_unsealed.connect(relay.won.unbind(1))
 	relay.start(hand, carry, _world.terrain, _world.terrain.park_rows(stage))
@@ -99,6 +100,13 @@ func _engage(stage: int) -> void:
 func _relay_bolt(from: Vector3, to: Vector3) -> void:
 	_arc(from, to)
 	_crack(to)
+
+
+func _post_calls(at: Vector3, burnt: float) -> void:
+	_arc(at + Vector3.UP * Strike.HEIGHT_M, at + Vector3.UP)
+	var audio = _world.ctx.root.audio() if _voice != null else null
+	if is_instance_valid(audio):
+		audio.play_at("post_call", at, 4.0, lerpf(0.9, 1.35, burnt), "SFX", "bay_bell_ring", 2)
 
 
 func release() -> void:
@@ -149,6 +157,8 @@ func _physics_process(delta: float) -> void:
 	if carry.step(delta, ball, ctx.player.planar_velocity()):
 		_miss(ctx, ball)
 		return
+	if _machines != null:
+		_machines.pass_on_rescue(ball)
 	if carry.rescue_due() and _machines != null:
 		var mouth: Vector3 = _machines.rescue_thrower(ball)
 		if mouth.is_finite():

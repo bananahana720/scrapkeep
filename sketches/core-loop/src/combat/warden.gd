@@ -1217,8 +1217,9 @@ func apply_posture_hit(result: Dictionary) -> void:
 	_apply_posture(result)
 
 
+# Until the first delivery a lost bolt costs nothing: the ball is still learning where it goes.
 func strike_expired() -> void:
-	if spec.get("strike_relay", false) and not _dead:
+	if spec.get("strike_relay", false) and not _dead and chunks_left() < BossPosture.CHUNKS:
 		deal_big_hit(Vector3.UP * 4.0)
 
 

@@ -60,6 +60,8 @@ var _target_perch := 0
 var _offset := Vector3.ZERO
 var _room := LENS_DROP
 var _waiting := false
+# Set while the ball carries the bolt: the hand stays on its post.
+var waits := false
 var _relay := false
 var _departed := -1
 var _hub := Vector3.ZERO
@@ -263,7 +265,7 @@ func _spires(warden, delta: float) -> Vector3:
 	if _waiting:
 		return perch_offsets[perch]
 	var staggered: bool = warden.staggered()
-	if not staggered and (phase == "perched" or phase == "flight"):
+	if not staggered and ((phase == "perched" and not waits) or phase == "flight"):
 		perch_clock += delta
 	match phase:
 		"perched":

@@ -71,6 +71,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		_meters(spec, hz)
 		await _fight(spec, hz)
+		_calls(spec, hz)
 	Engine.physics_ticks_per_second = normal
 	park.landmark.warden.path.pop_back()
 	t.check("refuse a missing perch", str(Schema.validate(park)).contains("three perches"))
@@ -126,8 +127,8 @@ func _fight(row: Dictionary, hz: int) -> void:
 	root.add_child(relay)
 	var carry := Strike.new()
 	var dt := 1.0 / hz
-	var a := Vector3(0, 128, 515)
-	var b := Vector3(39, 128, 447.5)
+	var a := _foot(spec, 0)
+	var b := _foot(spec, 1)
 	mind.mount_offset(hand, 30.0)
 	t.check("wait for arrival", mind.phase == "perched" and mind.perch_clock == 0.0)
 	var rows := Rows.new()
@@ -237,7 +238,7 @@ func _fight(row: Dictionary, hz: int) -> void:
 			safe = safe and paint != null and paint.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER \
 					and paint.distance_fade_min_distance >= 5.0
 	t.check("three copper cages and lamps", counts.get(&"Cage") == 3 and counts.get(&"Lamp") == 3)
-	t.check("four sails per foot", counts.get(&"Sail") == 12 and counts.get(&"Bulbs") == 12 and counts.get(&"Frame") == 12)
+	t.check("four sails per foot and two at the gap", counts.get(&"Sail") == 14 and counts.get(&"Bulbs") == 14 and counts.get(&"Frame") == 14)
 	t.check("two stone halves with road fasteners", counts.get(&"Spire") == 2 and counts.get(&"Detail") == 2)
 	t.check("rings and spire clear the near view", safe and pieces.size() >= 5)
 	var hits := []
@@ -281,6 +282,74 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("restore returns the post collider", not post_shape.disabled)
 	relay.free()
 	arena.free()
+
+
+static func _foot(spec: Dictionary, post: int) -> Vector3:
+	return Vector3(spec.path[post][0], 128, spec.path[post][2])
+
+
+# With the bolt on the ball one post calls, at once and faster and faster, and it stays the post until the fuse is out.
+# A first miss costs nothing and the same place gives the next bolt.
+func _calls(row: Dictionary, hz: int) -> void:
+	var spec := row.duplicate(true)
+	spec.merge({"park_landmark": true, "stage": 6, "hp": 1400.0, "variant": "choir"})
+	var stays := {}
+	for held in [true, false]:
+		var arena := Node3D.new()
+		root.add_child(arena)
+		var roller := Roller.new()
+		arena.add_child(roller)
+		roller.at = Vector3(0, 129, 400)
+		var hand := Hand.new()
+		arena.add_child(hand)
+		hand.setup(roller, Ground.new(), arena, func(): return true, 1.0, spec)
+		hand.set_physics_process(false)
+		hand.set_process(false)
+		var hits := []
+		hand.hit_player.connect(func(_amount, _shove): hits.append(1))
+		var mind = hand.mount_driver
+		var relay := Relay.new()
+		arena.add_child(relay)
+		var carry := Strike.new()
+		var dt := 1.0 / hz
+		mind.mount_offset(hand, 30.0)
+		relay.start(hand, carry, Bowl.new(), null)
+		mind.mount_offset(hand, 38.0)
+		var arrows := relay.find_children("Bulbs", "MeshInstance3D", true, false).filter(func(piece): return piece.is_visible_in_tree())
+		if held:
+			t.check("first the bolt's own place is marked", arrows.size() == 4 and relay.target() == _foot(spec, 0) \
+					and arrows[0].global_position.distance_to(_foot(spec, 0)) < 20)
+		var beats := []
+		var clock := [0.0]
+		relay.called.connect(func(at: Vector3, _burnt): beats.append([clock[0], at]))
+		relay.step(dt, relay.source)
+		var post: Vector3 = relay.destination
+		var same := true
+		var tick := 0
+		var tops := {}
+		while carry.seconds_left() > 0.0:
+			tick += 1
+			clock[0] = tick * dt
+			mind.mount_offset(hand, 38.0 + tick * dt)
+			if carry.tick_fuse(dt):
+				break
+			relay.step(dt, Vector3(0, 129, 400))
+			if not held:
+				mind.waits = false
+			same = same and relay.destination == post
+			if held:
+				tops[snappedf(relay.get_node("Arrows1").get_child(0).position.y, 1.0)] = true
+		stays[held] = same
+		if held:
+			t.check("the hand waits on its post %d" % hz, mind.phase == "perched" and mind.perch == 1)
+			t.check("the post calls at once and faster and faster", beats.size() >= 9 and beats[0][0] <= 2.0 * dt \
+					and beats[-1][0] - beats[-2][0] < beats[1][0] - beats[0][0] and beats.all(func(beat): return beat[1] == post), str(beats.size()))
+			t.check("its arrows stamp", tops.size() >= 5)
+			relay.expire()
+			t.check("the first miss costs nothing and gives a new bolt", hits.is_empty() and carry.live() and relay.target() == relay.source)
+		arena.free()
+	t.check("the post stays the post while the ball carries", stays[true])
+	t.check("planted: a hand that hops on changes the post", not stays[false])
 
 
 func _mark(hand, roller, bowl, arena, hz: int) -> void:
