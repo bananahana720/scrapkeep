@@ -885,18 +885,6 @@
    }
   },
   {
-   "id": "far_hole_collar_5",
-   "path": "res://assets/far/hole/collar_5.glb",
-   "class": "landform",
-   "ships": true,
-   "loader": "src/presentation/far_land.gd",
-   "origin": "centre",
-   "provenance": {
-    "source": "Original ground worn by water and rockfall in tools/far_land.py",
-    "recipe": "python tools/far_land.py, then tools/far_bundle.py: a slice of a ring of land round the parks."
-   }
-  },
-  {
    "id": "far_hole_own_0.webp",
    "path": "res://assets/far/hole/own_0.webp",
    "class": "texture",
@@ -5661,6 +5649,186 @@
    "provenance": {
     "recipe": "tools/blender/dig_mechanical/lamp_straight_module.py",
     "build_spec": "/home/andrew/Projects/scrapkeep/.claude/worktrees/game-completion-plan-75f776/artifacts/local/alpha/push/w1/D1/out/BUILD-SPEC.md"
+   }
+  },
+  {
+   "id": "ml_bent_rail",
+   "path": "res://assets/models/dig_mechanical/ml_bent_rail.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_bent_rail_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_bent_rail_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_bent_rail_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_bent_rail_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_cable_reel",
+   "path": "res://assets/models/dig_mechanical/ml_cable_reel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_cable_reel_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_cable_reel_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_cable_reel_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_cable_reel_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_drill_steels",
+   "path": "res://assets/models/dig_mechanical/ml_drill_steels.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_drill_steels_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_drill_steels_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_drill_steels_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_drill_steels_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_ore_bucket",
+   "path": "res://assets/models/dig_mechanical/ml_ore_bucket.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_ore_bucket_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_ore_bucket_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_ore_bucket_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_ore_bucket_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_shovel_dipper",
+   "path": "res://assets/models/dig_mechanical/ml_shovel_dipper.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_shovel_dipper_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_shovel_dipper_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_shovel_dipper_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_shovel_dipper_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_timber_crib",
+   "path": "res://assets/models/dig_mechanical/ml_timber_crib.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_timber_crib_lod1",
+   "path": "res://assets/models/dig_mechanical/ml_timber_crib_lod1.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
+   }
+  },
+  {
+   "id": "ml_timber_crib_lod2",
+   "path": "res://assets/models/dig_mechanical/ml_timber_crib_lod2.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (MINE_LEFTOVERS)",
+   "provenance": {
+    "recipe": "tools/blender/park/mine_leftovers.py"
    }
   },
   {
@@ -17117,6 +17285,16 @@
    "provenance": {
     "recipe": "tools/blender/park/skyislands.py",
     "notes": "net_deck recipe of the sky-island family (KC8); built by this script, no external mesh"
+   }
+  },
+  {
+   "id": "old_workings",
+   "path": "res://assets/models/park/old_workings.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd",
+   "provenance": {
+    "recipe": "tools/blender/park/old_workings.py"
    }
   },
   {
@@ -57778,6 +57956,26 @@
    }
   },
   {
+   "id": "smoke_column_a.png",
+   "path": "res://assets/smoke/column_a.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "tools/smoke_look.gd",
+   "provenance": {
+    "recipe": "smoke column lit from six sides, sheet A"
+   }
+  },
+  {
+   "id": "smoke_column_b.png",
+   "path": "res://assets/smoke/column_b.png",
+   "class": "texture",
+   "ships": false,
+   "loader": "tools/smoke_look.gd",
+   "provenance": {
+    "recipe": "smoke column lit from six sides, sheet B"
+   }
+  },
+  {
    "class": "texture",
    "id": "crate_icon_sheet",
    "loader": "asset-forge pipeline proof; not game content",
@@ -61112,7 +61310,6 @@
   "far_hole_collar_2",
   "far_hole_collar_3",
   "far_hole_collar_4",
-  "far_hole_collar_5",
   "far_hole_own_0.webp",
   "far_hole_own_1.webp",
   "far_mine_near_0",
@@ -61706,6 +61903,24 @@
   "mixer_wreck_a_lod1_tripo",
   "mixer_wreck_a_lod2_tripo",
   "mixer_wreck_a_tripo",
+  "ml_bent_rail",
+  "ml_bent_rail_lod1",
+  "ml_bent_rail_lod2",
+  "ml_cable_reel",
+  "ml_cable_reel_lod1",
+  "ml_cable_reel_lod2",
+  "ml_drill_steels",
+  "ml_drill_steels_lod1",
+  "ml_drill_steels_lod2",
+  "ml_ore_bucket",
+  "ml_ore_bucket_lod1",
+  "ml_ore_bucket_lod2",
+  "ml_shovel_dipper",
+  "ml_shovel_dipper_lod1",
+  "ml_shovel_dipper_lod2",
+  "ml_timber_crib",
+  "ml_timber_crib_lod1",
+  "ml_timber_crib_lod2",
   "mooring_reel",
   "mortar_crate",
   "mortar_crate_burst",
@@ -61789,6 +62004,7 @@
   "net_shoe",
   "net_tile",
   "netcaster_clips",
+  "old_workings",
   "orbital_flywheel_sat",
   "ordnance_lobber_mortar",
   "ordnance_sticky_satchel",
@@ -62266,6 +62482,8 @@
   "sluice_shed_a_tripo",
   "sluice_valve_body",
   "sluice_valve_wheel",
+  "smoke_column_a.png",
+  "smoke_column_b.png",
   "spil9",
   "spillway.jpg",
   "spillway_ancient_intake",
