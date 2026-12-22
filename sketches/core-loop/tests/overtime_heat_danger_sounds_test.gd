@@ -10,6 +10,7 @@ const Redline := preload("res://src/combat/redline.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
 
 # World 1's overtime, heat and danger cues: each overtime row has a sound of its own, heat's rise,
 # and cooling each sound once per crossing, and every sound that warns of a hit sits in the
@@ -161,7 +162,7 @@ func _heat(t) -> void:
 	# A cook-off, a death or a new stage (both clear()) and a mode change each empty a hot shell: none is a cooling.
 	_played(audio, func(): redline._set_value(Redline.MAX))
 	var cooks: int = redline.cook_offs
-	var cook := _played(audio, func(): redline.tick(Redline.COOK_OFF_S + 0.1, 0))
+	var cook := _played(audio, func(): redline.tick(Redline.COOK_OFF_S + 0.1, SpeedTier.FAST))
 	t.eq("the shell cooked off", redline.cook_offs, cooks + 1)
 	t.check("a cook-off is not a cooling", not cook.has("heat_cool"), str(cook))
 	_played(audio, func(): redline._set_value(Redline.HOT_AT + 1.0))
