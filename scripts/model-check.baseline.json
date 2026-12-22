@@ -147,10 +147,6 @@
     "sketches/core-loop/assets/models/highdraft/thermal_vent.glb": {
       "L35": 2
     },
-    "sketches/core-loop/assets/models/highdraft/wind_fleet.glb": {
-      "L34": 3,
-      "L35": 1
-    },
     "sketches/core-loop/assets/models/highdraft/wind_mesas.glb": {
       "L33": 1,
       "L35": 7
@@ -328,9 +324,6 @@
     },
     "sketches/core-loop/assets/models/park/landmark_sky_island_mid.glb": {
       "L35": 47
-    },
-    "sketches/core-loop/assets/models/park/landmark_spire.glb": {
-      "L35": 2
     },
     "sketches/core-loop/assets/models/park/lava_channel.glb": {
       "L35": 2
