@@ -61,21 +61,22 @@ def _add_post_platform_and_steps(p):
     for sx in (-1.62, 0.0, 1.62):
         cbox(p, "ash_beam", (0.18, 0.18, 3.56), (sx, -0.10, 0.28), w3.C_HD_WOOD_DK, ch=0.018)
 
-    # Six short unequal-length timber posts seated into the 1-in-5 sloped canvas
+    # Six short unequal-length timber posts seated deeply into the 1-in-5 sloped canvas
     # Local +X faces up-slope; +Z faces toward (0, -300) slightly down-slope
     post_specs = [
-        (-1.60, -1.36, -1.28),
-        (0.0,   -1.36, -1.04),
-        (1.60,  -1.36, -0.78),
-        (-1.60,  1.88, -1.36),
-        (0.0,    1.88, -1.16),
-        (1.60,   1.88, -0.88),
+        (-1.60, -1.36, -1.52),
+        (0.0,   -1.36, -1.52),
+        (1.60,  -1.36, -1.52),
+        (-1.60,  1.88, -1.52),
+        (0.0,    1.88, -1.52),
+        (1.60,   1.88, -1.52),
     ]
     for px, pz, bot_y in post_specs:
         h = 0.02 - bot_y
         cbox(p, "ash_spar", (0.20, h, 0.20), (px, bot_y + h * 0.5, pz), w3.C_HD_WOOD, ch=0.02)
-        # Wide wooden foot pad resting flat on the cloth (zero stilts floating!)
-        cbox(p, "ash_beam", (0.42, 0.10, 0.42), (px, bot_y + 0.04, pz), w3.C_HD_WOOD_DK, ch=0.015)
+        # Foot collar sits near cloth contact level (-1.15..-0.55) so unequal lengths read clearly
+        pad_y = -1.10 if px < -0.5 else (-0.82 if px < 0.5 else -0.56)
+        cbox(p, "ash_beam", (0.40, 0.09, 0.40), (px, pad_y, pz), w3.C_HD_WOOD_DK, ch=0.015)
         # Hemp lashing wraps binding each post head under the girder
         ring_g(p, "canvas", 0.11, 0.15, 0.08, segs=8, at=(px, -0.18, pz), color=C_HEMP)
         ring_g(p, "canvas", 0.11, 0.15, 0.06, segs=8, at=(px, -0.28, pz), color=C_HEMP)
@@ -86,8 +87,8 @@ def _add_post_platform_and_steps(p):
     gbeam(p, "ash_beam", (-1.60, -0.96, -1.32), (-1.60, -0.16, 1.84), 0.075, w3.C_HD_WOOD_DK)
     gbeam(p, "ash_beam", (1.60, -0.64, -1.32), (1.60, -0.16, 1.84), 0.075, w3.C_HD_WOOD_DK)
 
-    # Two sturdy timber steps leading up to the front deck edge (+Z face)
-    for step_i, (sy, sz, s_bot) in enumerate(((-0.24, 2.34, -1.37), (-0.54, 2.74, -1.37))):
+    # Two sturdy timber steps leading up to the front deck edge (+Z face), legs grounded deep
+    for step_i, (sy, sz, s_bot) in enumerate(((-0.24, 2.34, -1.52), (-0.54, 2.74, -1.52))):
         cbox(p, "ash_beam", (1.16, 0.08, 0.34), (0.0, sy, sz), w3.C_HD_WOOD_LT, ch=0.015)
         for sx in (-0.48, 0.48):
             sh = sy - s_bot
@@ -102,11 +103,32 @@ def _add_walls_door_and_window(p, lamp_p):
     cbox(p, "canvas", (3.00, 1.86, 0.34), (0.0, 1.01, -1.08), C_GRANITE_DK, ch=0.025)
     cbox(p, "canvas", (1.06, 1.86, 0.34), (-0.97, 1.01, 1.08), C_GRANITE_DK, ch=0.025)
     cbox(p, "canvas", (1.06, 1.86, 0.34), (0.97, 1.01, 1.08), C_GRANITE_DK, ch=0.025)
-    # Closed gable fill under roof pitch so zero dark gap shows beneath the ridge!
-    for gz in (-1.08, 1.08):
-        cbox(p, "canvas", (2.68, 0.24, 0.34), (0.0, 1.96, gz), C_GRANITE_DK, ch=0.02)
-        cbox(p, "canvas", (1.68, 0.24, 0.34), (0.0, 2.16, gz), C_GRANITE_DK, ch=0.02)
-        cbox(p, "canvas", (0.72, 0.16, 0.34), (0.0, 2.30, gz), C_GRANITE_DK, ch=0.015)
+    # Crisp triangular stone gable prisms under roof pitch (replaces stepped boxes!)
+    from _camp_w3_common import g as to_b
+    for gz_mid in (-1.08, 1.08):
+        z0, z1 = gz_mid - 0.18, gz_mid + 0.18
+        vf = [
+            p.bm.verts.new(to_b(-1.54, 1.88, z1)),
+            p.bm.verts.new(to_b(1.54, 1.88, z1)),
+            p.bm.verts.new(to_b(0.0, 2.40, z1)),
+        ]
+        vb = [
+            p.bm.verts.new(to_b(-1.54, 1.88, z0)),
+            p.bm.verts.new(to_b(1.54, 1.88, z0)),
+            p.bm.verts.new(to_b(0.0, 2.40, z0)),
+        ]
+        gfaces = [
+            p.bm.faces.new((vf[0], vf[1], vf[2])),
+            p.bm.faces.new((vb[2], vb[1], vb[0])),
+            p.bm.faces.new((vf[0], vb[0], vb[1], vf[1])),
+            p.bm.faces.new((vf[1], vb[1], vb[2], vf[2])),
+            p.bm.faces.new((vf[2], vb[2], vb[0], vf[0])),
+        ]
+        p.paint(gfaces, "canvas", C_GRANITE_DK)
+    # Gable barge-board rafters under the roof eaves overhang
+    for gz in (-1.36, 1.36):
+        gbeam(p, "ash_beam", (-1.72, 1.90, gz), (0.0, 2.42, gz), 0.065, w3.C_HD_WOOD_DK)
+        gbeam(p, "ash_beam", (1.72, 1.90, gz), (0.0, 2.42, gz), 0.065, w3.C_HD_WOOD_DK)
 
     # Thick flat granite door lintel
     cbox(p, "canvas", (1.38, 0.26, 0.42), (0.0, 1.76, 1.08), C_GRANITE_A, ch=0.03)
