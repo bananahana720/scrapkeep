@@ -7800,6 +7800,90 @@
    }
   },
   {
+   "id": "dam_eye_fin_far",
+   "path": "res://assets/models/park/dam_eye_fin_far.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row eye_fin_far, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -12,
+     -0.5349,
+     -57
+    ],
+    "max": [
+     12,
+     52.1416,
+     57
+    ],
+    "size": [
+     24,
+     52.6765,
+     114
+    ]
+   }
+  },
+  {
+   "id": "dam_eye_fin_far_detail1",
+   "path": "res://assets/models/park/dam_eye_fin_far_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -12,
+     -0.4638,
+     -51.2459
+    ],
+    "max": [
+     12,
+     50.2319,
+     54.8906
+    ],
+    "size": [
+     24,
+     50.6957,
+     106.1365
+    ]
+   }
+  },
+  {
+   "id": "dam_eye_fin_far_detail2",
+   "path": "res://assets/models/park/dam_eye_fin_far_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -11.7649,
+     -0.3789,
+     -56.975
+    ],
+    "max": [
+     11.9095,
+     52.1087,
+     56.9731
+    ],
+    "size": [
+     23.6744,
+     52.4876,
+     113.9481
+    ]
+   }
+  },
+  {
    "id": "dam_eye_fin_west",
    "path": "res://assets/models/park/dam_eye_fin_west.glb",
    "class": "landform",
@@ -7972,6 +8056,426 @@
    }
   },
   {
+   "id": "dam_headrace",
+   "path": "res://assets/models/park/dam_headrace.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace, material enamel; visibility range from the park_large class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -19.5935,
+     57
+    ],
+    "max": [
+     23,
+     18.0733,
+     238
+    ],
+    "size": [
+     46,
+     37.6668,
+     181
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_detail1",
+   "path": "res://assets/models/park/dam_headrace_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -20.409,
+     -16.2865,
+     89.9856
+    ],
+    "max": [
+     21.227,
+     1.1835,
+     226.0811
+    ],
+    "size": [
+     41.636,
+     17.47,
+     136.0955
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_detail2",
+   "path": "res://assets/models/park/dam_headrace_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.9268,
+     -19.3792,
+     57.0716
+    ],
+    "max": [
+     21.9431,
+     -1.8099,
+     237.478
+    ],
+    "size": [
+     44.8699,
+     17.5693,
+     180.4064
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_1",
+   "path": "res://assets/models/park/dam_headrace_drop_1.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace_drop_1, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -0.6551,
+     -15
+    ],
+    "max": [
+     23,
+     25.6487,
+     15
+    ],
+    "size": [
+     46,
+     26.3038,
+     30
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_1_detail1",
+   "path": "res://assets/models/park/dam_headrace_drop_1_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     0.5692,
+     -10.07
+    ],
+    "max": [
+     23,
+     24.4363,
+     10.07
+    ],
+    "size": [
+     46,
+     23.8671,
+     20.14
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_1_detail2",
+   "path": "res://assets/models/park/dam_headrace_drop_1_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.7979,
+     -0.6354,
+     -14.8675
+    ],
+    "max": [
+     22.953,
+     24.0084,
+     14.9596
+    ],
+    "size": [
+     45.7509,
+     24.6438,
+     29.8271
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_2",
+   "path": "res://assets/models/park/dam_headrace_drop_2.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace_drop_2, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -0.5901,
+     -15
+    ],
+    "max": [
+     23,
+     27.1562,
+     15
+    ],
+    "size": [
+     46,
+     27.7463,
+     30
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_2_detail1",
+   "path": "res://assets/models/park/dam_headrace_drop_2_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     0.6149,
+     -10.07
+    ],
+    "max": [
+     23,
+     26.3632,
+     10.07
+    ],
+    "size": [
+     46,
+     25.7483,
+     20.14
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_drop_2_detail2",
+   "path": "res://assets/models/park/dam_headrace_drop_2_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.5257,
+     -0.5364,
+     -14.8621
+    ],
+    "max": [
+     17.9453,
+     24.7346,
+     14.9847
+    ],
+    "size": [
+     40.471,
+     25.271,
+     29.8468
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_1",
+   "path": "res://assets/models/park/dam_headrace_step_1.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace_step_1, material enamel; visibility range from the park_large class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -9.5309,
+     -157.75
+    ],
+    "max": [
+     23,
+     23.1592,
+     157.75
+    ],
+    "size": [
+     46,
+     32.6901,
+     315.5
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_1_detail1",
+   "path": "res://assets/models/park/dam_headrace_step_1_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -21.2332,
+     -7.3384,
+     -91.9311
+    ],
+    "max": [
+     21.2282,
+     12.668,
+     143.1644
+    ],
+    "size": [
+     42.4614,
+     20.0064,
+     235.0955
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_1_detail2",
+   "path": "res://assets/models/park/dam_headrace_step_1_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.6285,
+     -9.4865,
+     -131.9846
+    ],
+    "max": [
+     17.6298,
+     12.8654,
+     157.3874
+    ],
+    "size": [
+     40.2583,
+     22.3519,
+     289.372
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_2",
+   "path": "res://assets/models/park/dam_headrace_step_2.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row headrace_step_2, material enamel; visibility range from the park_large class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23,
+     -10.6674,
+     77.75
+    ],
+    "max": [
+     23,
+     21.2997,
+     237.75
+    ],
+    "size": [
+     46,
+     31.9671,
+     160.0
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_2_detail1",
+   "path": "res://assets/models/park/dam_headrace_step_2_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -21.4998,
+     -9.4473,
+     110.7356
+    ],
+    "max": [
+     21.2248,
+     8.0658,
+     228.8311
+    ],
+    "size": [
+     42.7246,
+     17.5131,
+     118.0955
+    ]
+   }
+  },
+  {
+   "id": "dam_headrace_step_2_detail2",
+   "path": "res://assets/models/park/dam_headrace_step_2_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -22.9751,
+     -10.5474,
+     77.8815
+    ],
+    "max": [
+     17.905,
+     13.3801,
+     237.5477
+    ],
+    "size": [
+     40.8801,
+     23.9275,
+     159.6662
+    ]
+   }
+  },
+  {
    "id": "dam_incline_spine",
    "path": "res://assets/models/park/dam_incline_spine.glb",
    "class": "landform",
@@ -8052,6 +8556,174 @@
      7.7307,
      35.8354,
      91.5267
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_chute",
+   "path": "res://assets/models/park/dam_intake_chute.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row intake_chute, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -24.5,
+     -1.4685,
+     -30
+    ],
+    "max": [
+     24.5,
+     31.5593,
+     30
+    ],
+    "size": [
+     49.0,
+     33.0278,
+     60
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_chute_detail1",
+   "path": "res://assets/models/park/dam_intake_chute_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -20.95,
+     -0.8999,
+     -28
+    ],
+    "max": [
+     5.95,
+     17.0332,
+     28
+    ],
+    "size": [
+     26.9,
+     17.9331,
+     56
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_chute_detail2",
+   "path": "res://assets/models/park/dam_intake_chute_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -24.1187,
+     -1.3923,
+     -29.3567
+    ],
+    "max": [
+     24.2626,
+     25.3323,
+     29.8159
+    ],
+    "size": [
+     48.3813,
+     26.7246,
+     59.1726
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_deck",
+   "path": "res://assets/models/park/dam_intake_deck.glb",
+   "class": "landform",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (the park row's recipe id; base mesh the drape recipe of park row intake_deck, material enamel; visibility range from the landform class)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -24.5,
+     12.5015,
+     -28.5
+    ],
+    "max": [
+     24.5,
+     81.3925,
+     28.5
+    ],
+    "size": [
+     49.0,
+     68.891,
+     57.0
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_deck_detail1",
+   "path": "res://assets/models/park/dam_intake_deck_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 1 at the base GLB's origin, visibility range from the landform class shells[0]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -20.95,
+     26.6129,
+     -26.5
+    ],
+    "max": [
+     5.95,
+     61.5309,
+     26.5
+    ],
+    "size": [
+     26.9,
+     34.918,
+     53.0
+    ]
+   }
+  },
+  {
+   "id": "dam_intake_deck_detail2",
+   "path": "res://assets/models/park/dam_intake_deck_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place (detail shell 2 at the base GLB's origin, visibility range from the landform class shells[1]; material enamel)",
+   "provenance": {
+    "recipe": "tools/blender/park/dam_dressing.py",
+    "notes": "design-v3/park/stages/1-park_dam.md section 15 follow-up (dam kit): built from assets/park/park_dam/ground.bin and src/world/park/park_dam.json, deterministic; vertices relative to the row node at its base height"
+   },
+   "bounds": {
+    "min": [
+     -23.4763,
+     26.5134,
+     -27.8946
+    ],
+    "max": [
+     24.1587,
+     61.6598,
+     27.954
+    ],
+    "size": [
+     47.635,
+     35.1464,
+     55.8486
     ]
    }
   },
@@ -43813,6 +44485,255 @@
    "exception_why": "Three distinct PBR surfaces required by brief: weathered oak (timber), forged iron hardware (sluice_iron), and painted signal-orange flag (signal_orange, no timber texture)."
   },
   {
+   "id": "dw_cable_drum",
+   "path": "res://assets/models/world_one/dw_cable_drum.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_cable_drum.py",
+    "solid_box": [
+     4.6,
+     4.6,
+     1.68
+    ],
+    "note": "Pivot at centre (0,0,0), axis Z. Spins at x=-5 and x=+5 on carriage."
+   }
+  },
+  {
+   "id": "dw_carriage",
+   "path": "res://assets/models/world_one/dw_carriage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_carriage.py",
+    "solid_box": [
+     15.0,
+     5.0,
+     3.96
+    ],
+    "note": "Pivot at centre (0,0,0). Rail trolley with cab, wheels, brake gear, and drum pillow blocks."
+   }
+  },
+  {
+   "id": "dw_carriage_detail1",
+   "path": "res://assets/models/world_one/dw_carriage_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_carriage.py",
+    "note": "Close-up chassis and cab rivet bolts for dw_carriage."
+   }
+  },
+  {
+   "id": "dw_count_box",
+   "path": "res://assets/models/world_one/dw_count_box.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_count_box.py",
+    "solid_box": [
+     14.0,
+     4.0,
+     1.0
+    ],
+    "note": "Pivot at centre (0,0,0). Nodes Box, Lens_1, Lens_2, Lens_3 facing -Z at x=-4.2,0,4.2."
+   },
+   "exception": {
+    "tris": 5000,
+    "verts": 10000,
+    "draws": 4
+   },
+   "exception_why": "Four required separate nodes (Box, Lens_1, Lens_2, Lens_3) require 4 draw surfaces minimum."
+  },
+  {
+   "id": "dw_eye_drum",
+   "path": "res://assets/models/world_one/dw_eye_drum.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum.py",
+    "solid_box": [
+     9.2,
+     9.2,
+     6.4
+    ],
+    "note": "Pivot at axle centre (0,0,0). Nodes Drum, Dial_Front, Dial_Back, Lens_Front, Lens_Back, Hand_Front, Hand_Back."
+   },
+   "exception": {
+    "tris": 9000,
+    "verts": 18000,
+    "draws": 7
+   },
+   "exception_why": "Seven required separate nodes (Drum, Dial_Front/Back, Lens_Front/Back, Hand_Front/Back) require 7 draw surfaces minimum."
+  },
+  {
+   "id": "dw_eye_drum_detail1",
+   "path": "res://assets/models/world_one/dw_eye_drum_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_eye_drum.py",
+    "note": "Close-up bezel, waist-hoop, and lens-collar bolt heads for dw_eye_drum."
+   }
+  },
+  {
+   "id": "dw_eye_drum_dw_dial_albedo",
+   "path": "res://assets/models/world_one/dw_eye_drum_dw_dial_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from dw_eye_drum.glb",
+   "provenance": {
+    "recipe": "tools/blender/world_one/_dw_common.py",
+    "note": "Baked 1024x1024 worn yellow clock enamel dial albedo."
+   }
+  },
+  {
+   "id": "dw_eye_drum_dw_dial_normal",
+   "path": "res://assets/models/world_one/dw_eye_drum_dw_dial_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from dw_eye_drum.glb",
+   "provenance": {
+    "recipe": "tools/blender/world_one/_dw_common.py",
+    "note": "Baked 1024x1024 worn yellow clock enamel dial normal map."
+   }
+  },
+  {
+   "id": "dw_eye_drum_dw_dial_roughness",
+   "path": "res://assets/models/world_one/dw_eye_drum_dw_dial_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "extracted by Godot from dw_eye_drum.glb",
+   "provenance": {
+    "recipe": "tools/blender/world_one/_dw_common.py",
+    "note": "Baked 1024x1024 worn yellow clock enamel dial roughness map."
+   }
+  },
+  {
+   "id": "dw_gate_jamb",
+   "path": "res://assets/models/world_one/dw_gate_jamb.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_gate.py",
+    "solid_box": [
+     1.0,
+     21.0,
+     1.0
+    ],
+    "note": "Pivot at foot (0,0,0). Vertical C-channel gate guide."
+   }
+  },
+  {
+   "id": "dw_gate_leaf",
+   "path": "res://assets/models/world_one/dw_gate_leaf.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_gate.py",
+    "solid_box": [
+     18.0,
+     21.0,
+     1.8
+    ],
+    "note": "Pivot at bottom centre (0,0,0). Ribs, rubber foot seal, signal orange stripe."
+   }
+  },
+  {
+   "id": "dw_ground_lamp",
+   "path": "res://assets/models/world_one/dw_ground_lamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_ground_lamp.py",
+    "solid_box": [
+     4.8,
+     0.12,
+     2.4
+    ],
+    "note": "Pivot at bottom centre (0,0,0). Nodes Frame, Chevron pointing +Z, flush <=0.12 m."
+   }
+  },
+  {
+   "id": "dw_hook_arm",
+   "path": "res://assets/models/world_one/dw_hook_arm.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_hook_arm.py",
+    "solid_box": [
+     4.96,
+     12.84,
+     1.55
+    ],
+    "note": "Pivot at top outer pin (0,0,0). Swings outward about Z; mirrored pair holds eye drum."
+   }
+  },
+  {
+   "id": "dw_rail",
+   "path": "res://assets/models/world_one/dw_rail.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_rail.py",
+    "solid_box": [
+     80.0,
+     2.0,
+     3.0
+    ],
+    "note": "Pivot at centre (0,0,0). Riveted girder rail with 11 cantilevered brackets."
+   }
+  },
+  {
+   "id": "dw_timber",
+   "path": "res://assets/models/world_one/dw_timber.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_timber.py",
+    "solid_box": [
+     15.0,
+     1.77,
+     1.74
+    ],
+    "note": "Pivot at centre (0,0,0). Canal-timber beam with two iron dogs at x=-5.4 and +5.4."
+   }
+  },
+  {
+   "id": "dw_timber_broken",
+   "path": "res://assets/models/world_one/dw_timber_broken.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "Dam Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_one/dw_timber.py",
+    "solid_box": [
+     15.0,
+     2.27,
+     2.26
+    ],
+    "note": "Nodes Third_1, Third_2, Third_3 (5 m each, own centre pivots, 12 thick splinters per break, honey-brown wood inside, bent-open iron dog on Third_3)."
+   },
+   "exception": {
+    "tris": 2400,
+    "verts": 4800,
+    "draws": 6
+   },
+   "exception_why": "Three broken log thirds (800 T / 2 D budget times three) with separate sluice_iron intact and bent-open dogs."
+  },
+  {
    "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
    "class": "enemy",
    "ships": true,
@@ -47808,6 +48729,38 @@
    "exception_why": "Base (6 Highdraft surfaces) + swinging Bell (cast_bronze) + Lamp (8 draws)."
   },
   {
+   "id": "crown_perch_cage",
+   "path": "res://assets/models/world_three/crown_perch_cage.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_perch_cage.py",
+    "solid_box": [
+     12.04,
+     3.92,
+     12.04
+    ],
+    "note": "Pivot at bottom centre (0,0,0). Open copper rib cup with tarred rope lashings and Lamp node."
+   }
+  },
+  {
+   "id": "crown_post_arrow",
+   "path": "res://assets/models/world_three/crown_post_arrow.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_post_arrow.py",
+    "solid_box": [
+     7.0,
+     4.0,
+     0.61
+    ],
+    "note": "Pivot at centre (0,0,0), faces +Z. Nodes Frame, Sail, Bulbs pointing down."
+   }
+  },
+  {
    "id": "crown_scorch",
    "path": "res://assets/models/world_three/crown_scorch.glb",
    "class": "prop",
@@ -47835,6 +48788,60 @@
      0.05,
      12.0
     ]
+   }
+  },
+  {
+   "id": "crown_spire_left",
+   "path": "res://assets/models/world_three/crown_spire_left.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "solid_box": [
+     8.0,
+     40.0,
+     15.0
+    ],
+    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on +X, flat -Z road hidden inside flanks with flush ladder."
+   }
+  },
+  {
+   "id": "crown_spire_left_detail1",
+   "path": "res://assets/models/world_three/crown_spire_left_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "note": "Flush cable clamp bolts along the -Z road face of crown_spire_left."
+   }
+  },
+  {
+   "id": "crown_spire_right",
+   "path": "res://assets/models/world_three/crown_spire_right.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "solid_box": [
+     8.0,
+     40.0,
+     15.0
+    ],
+    "note": "Pivot at centre (0,0,0). Shared stone slot (no embedded textures), strike_glass veins on -X, flat -Z road hidden inside flanks with flush ladder."
+   }
+  },
+  {
+   "id": "crown_spire_right_detail1",
+   "path": "res://assets/models/world_three/crown_spire_right_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "Crown Warden fight (wired separately)",
+   "provenance": {
+    "recipe": "tools/blender/world_three/crown_spire_halves.py",
+    "note": "Flush cable clamp bolts along the -Z road face of crown_spire_right."
    }
   },
   {
@@ -50917,6 +51924,102 @@
    "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
   },
   {
+   "id": "works_ah.webp",
+   "path": "res://assets/textures/surfaces/works_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/works.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of concrete everywhere"
+   }
+  },
+  {
+   "id": "works_nr.webp",
+   "path": "res://assets/textures/surfaces/works_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/works.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of concrete everywhere"
+   }
+  },
+  {
+   "id": "world_one_ah.webp",
+   "path": "res://assets/textures/surfaces/world_one_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_one.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Spillway Works"
+   }
+  },
+  {
+   "id": "world_one_nr.webp",
+   "path": "res://assets/textures/surfaces/world_one_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_one.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Spillway Works"
+   }
+  },
+  {
+   "id": "world_three_ah.webp",
+   "path": "res://assets/textures/surfaces/world_three_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Highdraft"
+   }
+  },
+  {
+   "id": "world_three_nr.webp",
+   "path": "res://assets/textures/surfaces/world_three_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_three.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Highdraft"
+   }
+  },
+  {
+   "id": "world_two_ah.webp",
+   "path": "res://assets/textures/surfaces/world_two_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_two.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, colour and height of the scanned surfaces of the Dig"
+   }
+  },
+  {
+   "id": "world_two_nr.webp",
+   "path": "res://assets/textures/surfaces/world_two_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/world_surface.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/world_two.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array, normal and roughness of the scanned surfaces of the Dig"
+   }
+  },
+  {
    "id": "nb3_plate_fleet.png",
    "path": "res://assets/textures/ui/nb3_plate_fleet.png",
    "class": "texture",
@@ -50975,6 +52078,90 @@
    "provenance": {
     "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
     "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "pilot_portrait_demolitions_caster.png",
+   "path": "res://assets/ui/pilots/demolitions_caster.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_line_splicer.png",
+   "path": "res://assets/ui/pilots/line_splicer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_pylon_engineer.png",
+   "path": "res://assets/ui/pilots/pylon_engineer.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_remembered_cannon.png",
+   "path": "res://assets/ui/pilots/remembered_cannon.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_runner_gunner.png",
+   "path": "res://assets/ui/pilots/runner_gunner.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_tally.png",
+   "path": "res://assets/ui/pilots/tally.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
+   }
+  },
+  {
+   "id": "pilot_portrait_tarn.png",
+   "path": "res://assets/ui/pilots/tarn.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/class_card.gd",
+   "provenance": {
+    "recipe": "tools/bake_pilot_portraits.gd",
+    "source": "assets/ui/pilots/sources.json (hashes of the models each portrait was drawn from)",
+    "note": "Seated pilot drawn from the game's own models for the choice cards"
    }
   }
  ],
@@ -51280,8 +52467,14 @@
   "crown_meter_cabinet",
   "crown_meter_cabinet_broken",
   "crown_meter_house",
+  "crown_perch_cage",
+  "crown_post_arrow",
   "crown_scorch",
   "crown_scorch_tile",
+  "crown_spire_left",
+  "crown_spire_left_detail1",
+  "crown_spire_right",
+  "crown_spire_right_detail1",
   "crown_storm_kite",
   "crown_storm_kite_broken",
   "cut_face_long",
@@ -52391,6 +53584,22 @@
   "dry_wash_1500x4x60",
   "dry_wash_1500x4x60_detail1",
   "dry_wash_1500x4x60_detail2",
+  "dw_cable_drum",
+  "dw_carriage",
+  "dw_carriage_detail1",
+  "dw_count_box",
+  "dw_eye_drum",
+  "dw_eye_drum_detail1",
+  "dw_eye_drum_dw_dial_albedo",
+  "dw_eye_drum_dw_dial_normal",
+  "dw_eye_drum_dw_dial_roughness",
+  "dw_gate_jamb",
+  "dw_gate_leaf",
+  "dw_ground_lamp",
+  "dw_hook_arm",
+  "dw_rail",
+  "dw_timber",
+  "dw_timber_broken",
   "elite_crest_arc_fence",
   "elite_crest_burrow_ambush",
   "elite_crest_cave_tremor",
@@ -53022,6 +54231,13 @@
   "pilot_patch_anim",
   "pilot_patch_anim_tripo",
   "pilot_pinion_wing",
+  "pilot_portrait_demolitions_caster.png",
+  "pilot_portrait_line_splicer.png",
+  "pilot_portrait_pylon_engineer.png",
+  "pilot_portrait_remembered_cannon.png",
+  "pilot_portrait_runner_gunner.png",
+  "pilot_portrait_tally.png",
+  "pilot_portrait_tarn.png",
   "pilot_ratchet_wheel",
   "pilot_rivet_anim_tripo",
   "pilot_sable_anim_tripo",
@@ -53494,10 +54710,18 @@
   "windward_mesa_detail1",
   "windward_mesa_detail2",
   "wire_rooms",
+  "works_ah.webp",
   "works_conveyor",
   "works_derrick",
+  "works_nr.webp",
   "works_sluice",
   "workshop-enamel-painted.webp",
+  "world_one_ah.webp",
+  "world_one_nr.webp",
+  "world_three_ah.webp",
+  "world_three_nr.webp",
+  "world_two_ah.webp",
+  "world_two_nr.webp",
   "yard_bank_rib",
   "yard_bank_rib_detail1",
   "yard_barge_lit",

@@ -1,6 +1,7 @@
 extends Node3D
 
 const Activities := preload("res://src/world/activities.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const DamageFamilies := preload("res://src/combat/damage_families.gd")
 const Palette := preload("res://src/core/palette.gd")
 const LoopTally := preload("res://src/core/loop_tally.gd")
@@ -316,6 +317,15 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	_conducting = false
 
 
+# Lands an overtime crew now, from a lock row, around a point.
+func call_wave(row: Dictionary, at: Vector3) -> void:
+	var kept := _row
+	_row = row
+	centre = at
+	_land_wave()
+	_row = kept
+
+
 func _land_wave() -> void:
 	if not ctx.can_spawn():
 		return
@@ -325,14 +335,15 @@ func _land_wave() -> void:
 	if ctx != null and ctx.get("stages") != null and ctx.get("terrain") != null:
 		world = int(ctx.stages.world_of(int(ctx.terrain.stage)))
 	kinds.append(elite_kind_for(_row, world))
+	var crew := PackMuster.form(kinds, world, int(ctx.run.stage))
 	var ball: Vector3 = ctx.player.ball_position()
 	var away := atan2(centre.z - ball.z, centre.x - ball.x)
 	var drops: Array[Vector3] = []
-	for i in kinds.size():
-		var a := away + (float(i) - (kinds.size() - 1) * 0.5) * 0.5
+	for i in crew.size():
+		var a := away + (float(i) - (crew.size() - 1) * 0.5) * 0.5
 		var spot := centre + Vector3(cos(a), 0.0, sin(a)) * radius * 0.6
 		drops.append(ctx.terrain.drop_point(spot.x, spot.z, 2.4))
-		var enemy = ctx.spawner.spawn_enemy(String(kinds[i]), drops[i])
+		var enemy = PackMuster.send(ctx.spawner, crew[i], drops[i])
 		if enemy is Node3D:
 			enemy.set_meta("pack_seq", OVERTIME_SEQ + rings)
 			enemy.set_meta("yard_crew", true)

@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Ancient := preload("res://src/world/events/ancient.gd")
+const Fleet := preload("res://src/combat/fleet.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -20,6 +22,8 @@ const Icons := preload("res://src/ui/icons.gd")
 #   fac_ icon; a chaser alone is not a pack.
 
 const OWN_ACTIONS := ["boost", "jump", "smash"]
+# They could stand anywhere, so no park sends them.
+const HOMELESS := ["bola_thrower", "catch_trap", "deflector", "gyro_jammer", "jolt_layer", "linker", "netcaster", "splitter", "splitter_pod", "swatter"]
 
 var _game
 var _failures := 0
@@ -45,8 +49,18 @@ func _data() -> void:
 	for stage in ParkDefs.DEFS:
 		sent.append_array(Director.kinds_sent(stage, ParkDefs))
 		sent.append_array(Roster.THREAT_REINFORCEMENTS.get(stage.ancient, []))
-	var missing := Roster.ROWS.keys().filter(func(kind): return not kind in sent)
-	_report("park packs, rising threat and dedicated spawns cover the roster", missing.is_empty(), str(missing))
+		for rank in Ancient.crew_for(stage.ancient, stage.world, stage.stage):
+			sent.append(rank.kind)
+		var director := Director.new()
+		director.use_row(stage)
+		for home: Dictionary in director.homes:
+			if not home.dormant and not home.get("reinforce", {}).is_empty():
+				sent.append(home.enemy)
+	var homeless := Roster.homeless()
+	var missing := Roster.ROWS.keys().filter(func(kind): return not kind in sent and not kind in homeless)
+	_report("park packs, rising threat and dedicated spawns cover every kind with a home", missing.is_empty(), str(missing))
+	homeless.sort()
+	_report("no other kind has lost its home", homeless == HOMELESS and homeless.all(func(kind): return kind == "splitter_pod" or not kind in sent), str(homeless))
 	var shared: Array = []
 	var owners := Roster.mechanic_owners()
 	for mechanic in owners:
@@ -101,16 +115,17 @@ func _data() -> void:
 	# 2026-10-17: seven with the pit jaw (design-v3/WORLD-ROSTERS.md); eight with the prop crew (stage/alpha-w16).
 	# 2026-10-18 (w17 fix): ten with 3059e90's Highdraft ballast heavy and gap net; was 8.
 	var declared: Array = Roster.world_kinds(2) + Roster.world_kinds(3)
-	# 2026-10-04: built tracks the script file, so a wave 9 unit that adds one needs no edit here.
+	# Twelve with the swarm remnant and the mind hand, which now name their worlds.
+	# The Fleet preloads the two ancients. The other ten name a script in their row.
 	var mismatched: Array = []
 	var built: Array = []
 	for id in declared:
-		var has_script := ResourceLoader.exists(String(Roster.row(id).get("script", "")))
+		var has_script := Fleet.SCRIPTS.has(id) or ResourceLoader.exists(String(Roster.row(id).get("script", "")))
 		if Roster.built(id):
 			built.append(id)
 		if Roster.built(id) != has_script:
 			mismatched.append(id)
-	_report("declared kinds are built exactly when their script exists", declared.size() == 10 and mismatched.is_empty(), "declared %s; built %s; mismatched %s" % [declared, built, mismatched])
+	_report("declared kinds are built exactly when their script exists", declared.size() == 12 and mismatched.is_empty(), "declared %s; built %s; mismatched %s" % [declared, built, mismatched])
 
 
 func _physics_process(_delta: float) -> bool:
