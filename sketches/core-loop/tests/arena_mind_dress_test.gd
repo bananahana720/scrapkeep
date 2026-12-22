@@ -66,6 +66,7 @@ func _run() -> void:
 		and fight_sky != null and fight_sky.get_shader_parameter("panorama") != null
 		and fight_sky.get_shader_parameter("horizon_tint") == WorldLook.ARENAS.mind.grade.horizon)
 	_t.eq("fight ambient is the dusk blue", _game.ctx.terrain.environment.ambient_light_color, Color("9097bd"))
+	var sky_light: float = _game.ctx.terrain.environment.background_energy_multiplier
 	_t.check("fight sun has the dusk bearing", _sun().rotation_degrees.is_equal_approx(Vector3(-14.0, 60.0, 0.0)))
 	var seen = Harness.counter(_game)
 	mod.jump_to_phase(4)
@@ -73,7 +74,6 @@ func _run() -> void:
 	_t.check("the dressed real fight reaches defeat", fight["defeated"])
 	var darkest := INF
 	var dusk := _sun().light_color
-	var sky_light: float = mod._arena_dress._values["background_energy_multiplier"]
 	while _game.flow.state_name() == "victory" and mod.rest.sky() < 1.0:
 		darkest = minf(darkest, _sun().light_energy)
 		await physics_frame

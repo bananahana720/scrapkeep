@@ -149,11 +149,8 @@ func _run() -> void:
 	won.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
 	won.flow._set_state(won.flow.BOSS)
 	won.events.boss_defeated.emit()
-	var frames := 0
-	while won.flow.state_name() != "summary" and frames < 90 * 6:
-		await physics_frame
-		frames += 1
-	t.check("final win fixture reaches summary", won.flow.state_name() == "summary", "state %s after %d frames" % [won.flow.state_name(), frames])
+	var ending := await _summary_comes(won.flow)
+	t.check("final win fixture reaches summary", ending["came"], "%s" % ending)
 	t.eq("run_ended fired once", ended[0], 1)
 	t.check("won_final", won.flow.won_final(), "run_won %s" % won.flow.run_won)
 	t.check("the ending page opens", won.screens.ending_open(), "closed")
@@ -176,7 +173,27 @@ func _run() -> void:
 	t.check("codex holds every Waking and Mind entry once", _once(live, BossCodex.WAKING) and _once(live, BossCodex.MIND), "%d enemy entries" % live.size())
 	t.eq("no store error after the win", won.flow.store_error, "")
 	won.free()
+	var stuck := StuckWin.new()
+	var never := await _summary_comes(stuck)
+	t.check("planted: a win whose summary never comes is caught", not never["came"], "%s" % never)
+	stuck.free()
 	quit(t.verdict())
+
+
+# Waits for the summary as long as the win may take by its own numbers, and a second more. {"came", "state", "frames"}.
+func _summary_comes(flow) -> Dictionary:
+	var frames := 0
+	var cap := roundi((flow.VICTORY_SECONDS + flow.victory_veil + flow.WIN_TELL_CAP + 1.0) * Engine.physics_ticks_per_second)
+	while flow.state_name() != "summary" and frames < cap:
+		await physics_frame
+		frames += 1
+	return {"came": flow.state_name() == "summary", "state": flow.state_name(), "frames": frames}
+
+
+# A won run that never gets to its summary.
+class StuckWin extends "res://src/core/flow.gd":
+	func state_name() -> String:
+		return "victory"
 
 
 # True when every row of `ids` (codex rows) has its id exactly once among the entries' ids, in category enemy.
