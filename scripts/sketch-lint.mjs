@@ -22,9 +22,13 @@ import { lintSignalRed } from "./signal-red.mjs";
 import { lintOldLook } from "./old-look.mjs";
 import { namedParkBranches } from "./park-names.mjs";
 import { PARK_FOLDER, lintPropSizes } from "./prop-sizes.mjs";
+import { BINDINGS, lintKeyDefaults } from "./key-defaults.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
+const KEY_DEFAULTS = JSON.parse(
+  readFileSync(path.join(root, "scripts", "key-defaults.json"), "utf8"),
+).actions;
 const REAL_SIZES = JSON.parse(
   readFileSync(path.join(root, "scripts", "prop-real-sizes.json"), "utf8"),
 ).kinds;
@@ -2567,6 +2571,7 @@ export function lintSketch(sketch) {
       ...lintSignalRed(godotFiles, read),
       ...lintOldLook(godotFiles, read),
       ...lintPropSizes(parkFiles(directory), read, REAL_SIZES),
+      ...lintKeyDefaults(read(BINDINGS), KEY_DEFAULTS),
     ])
       findings.push(finding(rule, `${relative}/${rel}`, line, message, { unconditional }));
     findings.push(...lintL6Owners(lit, relative));
