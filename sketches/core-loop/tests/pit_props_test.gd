@@ -288,9 +288,10 @@ func _flat_speed() -> float:
 
 func _check_rail() -> void:
 	await _fresh()
-	var end := Vector2(60.0, 220.0)
+	# The track leaves at an angle to (66, 90) and runs straight on from there.
+	var end := Vector2(66.0, 90.0 + 160.0 - Vector2(6.0, 30.0).length())
 	_t.check("rail: it waits at the start", _falls().state_of("rail") == "held", _falls().state_of("rail"))
-	var crew := _crew(_on_ground(60.0, 140.0, 0.0))
+	var crew := _crew(_on_ground(66.0, 140.0, 0.0))
 	_t.check("rail: it leaves by itself", await _until(func() -> bool: return _falls().state_of("rail") != "held", 400))
 	_t.check("rail: it ends at the end of its track", await _until(func() -> bool: return _falls().state_of("rail") == "down")
 			and Vector2(_falls().rest_of("rail").x, _falls().rest_of("rail").z).distance_to(end) < 0.1, str(_falls().rest_of("rail")))
@@ -301,7 +302,7 @@ func _check_rail() -> void:
 
 	# A ball ahead on the track, and the chocks knocked out behind it: the cart goes through.
 	await _fresh()
-	_game.player.reset_to(_on_ground(60.0, 90.0), Vector3(0, 0, 12))
+	_game.player.reset_to(_on_ground(66.0, 100.0), Vector3(0, 0, 12))
 	_strike_part("rail", "cart")
 	await _ticks(2)
 	var before := _flat_speed()
@@ -314,7 +315,7 @@ func _check_rail() -> void:
 	await _until(func() -> bool: return _falls().state_of("rail") == "down")
 
 	# And into the wreck it leaves.
-	_game.player.reset_to(_on_ground(60.0, end.y - 10.0), Vector3(0, 0, 14))
+	_game.player.reset_to(_on_ground(end.x, end.y - 10.0), Vector3(0, 0, 14))
 	await _ticks(90)
 	_t.check("rail: a ball rolls through the wreck", _game.player.ball_position().z > end.y + 2.0 and _flat_speed() >= 14.0 * KEEP,
 			"at %s speed %.1f" % [str(_game.player.ball_position()), _flat_speed()])

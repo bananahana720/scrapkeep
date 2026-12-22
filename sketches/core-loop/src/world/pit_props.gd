@@ -55,10 +55,10 @@ const CART_LIP_REACH_M := 14.0
 const CART_LIP_DROP_M := 2.0
 const CART_MAX_SPEED := 48.0
 const CART_MAX_LOFT := 6.0
-# A rail cart draws level with a ball rolling down the dump about halfway and finishes just ahead of it.
-const RAIL_FROM_MPS := 22.0
+# A rail cart from behind the start draws level with a ball rolling down the dump about halfway.
+const RAIL_FROM_MPS := 24.0
 const RAIL_ACCEL := 2.5
-const RAIL_TOP_MPS := 34.0
+const RAIL_TOP_MPS := 36.0
 const RAIL_REACH_M := 2.5
 const RAIL_ORE_EVERY_S := 0.12
 const RAIL_GAUGE_M := 2.2
@@ -237,6 +237,12 @@ func _make(row: Dictionary) -> Load:
 		"ore_cart":
 			_make_cart(l)
 		"rail_cart":
+			# A track with a bend leaves its mouth on one line and runs the rest of the way on the row's yaw.
+			if row.has("via"):
+				l.data.bend = Vector3(float(row.via[0]), l.origin.y, float(row.via[1]))
+				l.data.onward = l.basis.z
+				var out: Vector3 = l.data.bend - l.origin
+				l.basis = Basis(Vector3.UP, atan2(out.x, out.z))
 			_make_cart(l)
 			_lay_rails(l)
 		"drop_deck":
@@ -294,8 +300,16 @@ func _lay_rails(l: Load) -> void:
 
 func _on_track(l: Load, along: float) -> Vector3:
 	var at := l.origin + l.fwd() * along
+	if l.data.has("bend"):
+		var out: float = l.origin.distance_to(l.data.bend)
+		if along > out:
+			at = l.data.bend + l.data.onward * (along - out)
 	at.y = _height(at)
 	return at
+
+
+func _track_facing(l: Load, along: float) -> Basis:
+	return Basis.looking_at(_on_track(l, along) - _on_track(l, along + 2.0), Vector3.UP)
 
 
 func _make_deck(l: Load) -> void:
@@ -815,9 +829,7 @@ func _run_cart(l: Load) -> void:
 	var along := v0 * climb + 0.5 * RAIL_ACCEL * climb * climb + RAIL_TOP_MPS * (l.t - climb)
 	along = minf(along, float(l.row.roll_m))
 	var at := _on_track(l, along)
-	var slope := _on_track(l, along + 2.0) - at
-	var facing := l.basis * Basis(Vector3.RIGHT, -atan2(slope.y, 2.0))
-	l.whole.transform = Transform3D(facing, at)
+	l.whole.transform = Transform3D(_track_facing(l, along), at)
 	_kick_chocks(l, l.t)
 	if int(l.t / RAIL_ORE_EVERY_S) != int((l.t - 1.0 / 60.0) / RAIL_ORE_EVERY_S):
 		_dust(at + Vector3.UP * 2.0, Vector3(1.0, 0.4, 1.4), "rock", -l.fwd(), 7.0)
@@ -867,7 +879,7 @@ func _settle_pose(l: Load) -> void:
 			for key in ["chock-1", "chock1"]:
 				l.data[key].visible = false
 			# Wreckage you roll through: it lies on the way down, where a solid would stop a ball.
-			l.after = _model("pit_ore_cart_broken", l.data.rest, l.basis, l.root)
+			l.after = _model("pit_ore_cart_broken", l.data.rest, _track_facing(l, float(l.row.roll_m) - 2.0), l.root)
 		"drop_deck":
 			var body: AnimatableBody3D = l.data.body
 			body.transform = Transform3D(l.basis * Basis(Vector3.RIGHT, deg_to_rad(l.data.tilt)), l.origin)
