@@ -381,7 +381,10 @@ class ConsumableSlot:
 		return Keycap.words(Glyphs.consumable()) if showing() else PackedStringArray()
 
 	func word_colors() -> Array[Color]:
-		return [NixieRail.BONE] if showing() and not drawn_words().is_empty() else []
+		var out: Array[Color] = []
+		if showing() and not drawn_words().is_empty():
+			out.append(NixieRail.BONE)
+		return out
 
 	func drawn_marks() -> bool:
 		return showing() and drawn_words().is_empty()
