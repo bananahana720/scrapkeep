@@ -48,10 +48,15 @@ static func lanes() -> int:
 
 
 static func request(path: String, type_hint := "", cache_mode := ResourceLoader.CACHE_MODE_REUSE) -> void:
-	if _asks.has(path):
-		_asks[path].askers += 1
-		return
-	_asks[path] = Ask.new(type_hint, cache_mode)
+	var ask: Ask = _asks.get(path)
+	if ask == null:
+		_asks[path] = Ask.new(type_hint, cache_mode)
+	else:
+		ask.askers += 1
+		# A failed load is tried again: an asker that never releases it would block the path for good.
+		if ask.status != ResourceLoader.THREAD_LOAD_FAILED:
+			return
+		ask.status = ResourceLoader.THREAD_LOAD_IN_PROGRESS
 	_waiting.append(path)
 	_watch()
 	_start_next()
