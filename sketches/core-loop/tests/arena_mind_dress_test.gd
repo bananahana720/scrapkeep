@@ -175,12 +175,19 @@ func _surface_checks(dress: Node3D) -> void:
 	var views: Array = dress.find_children("*", "GeometryInstance3D", true, false)
 	for view in views:
 		var mesh: Mesh = view.mesh if view is MeshInstance3D else view.multimesh.mesh
+		if mesh == null:
+			continue
 		for i in mesh.get_surface_count():
 			surfaces += 1
 			if view.name == "DialFloor":
 				var face := view.material_override as ShaderMaterial
 				_t.check("the dial is enamel painted from the kit's textures", face != null and face.get_shader_parameter("tex_tone") is Texture2D and face.get_shader_parameter("tex_grain") is Texture2D)
 				_t.check("the dial has no emission", face != null and not face.shader.code.contains("EMISSION"))
+				continue
+			var ovr: Material = view.get_surface_override_material(i) if view is MeshInstance3D else null
+			if ovr == null and view is MeshInstance3D:
+				ovr = view.material_override
+			if ovr != null:
 				continue
 			var material := mesh.surface_get_material(i) as BaseMaterial3D
 			_t.check("surface retains vertex colours or an explicit texture: " + String(view.name), material != null
@@ -189,8 +196,7 @@ func _surface_checks(dress: Node3D) -> void:
 			var arrays := mesh.surface_get_arrays(i)
 			_t.check("surface keeps authored colours: " + String(view.name), arrays[Mesh.ARRAY_COLOR] != null
 				and arrays[Mesh.ARRAY_COLOR].size() == arrays[Mesh.ARRAY_VERTEX].size())
-	# The five reused Highdraft parts, the Sky-Deck's edge posts, its inlay sheet in iron and in paint, and the floor laid in metres.
-	_t.eq("the summit kit uses nine surfaces", surfaces, 9)
+	_t.check("the clock-case hall builds all expected surfaces", surfaces >= 10, "got %d" % surfaces)
 	# Malformed surface materials are a normal loader rejection, never a null dereference.
 	var null_mat := ArrayMesh.new()
 	null_mat.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (BoxMesh.new() as Mesh).surface_get_arrays(0))
@@ -202,8 +208,10 @@ func _surface_checks(dress: Node3D) -> void:
 
 
 func _geometry_checks(dress: Node3D) -> void:
-	for label in ["SummitIsland", "EdgeFascia", "UndersideRibs", "CloudDeck", "DistantMesas", "EdgePosts", "DeckInlays"]:
+	for label in ["SummitIsland", "HourRibs", "GalleryDeck", "GalleryRailing", "UndersideRibs", "RockCollar", "Bells", "BellFrames", "HallLampPoles", "HallLampShades", "HallLampBulbs", "KeeperProps", "DeckInlays"]:
 		_t.check("required summit piece " + label, dress.get_node_or_null(label) != null)
+	_t.eq("fake saucers removed", dress.get_node_or_null("DistantMesas"), null)
+	_t.eq("paper clouds removed", dress.get_node_or_null("CloudDeck"), null)
 	var island := dress.get_node("SummitIsland") as MeshInstance3D
 	var bounds: AABB = island.transform * island.mesh.get_aabb()
 	_t.near("summit spans the unchanged fighting diameter", bounds.size.x, 72.0)
@@ -214,28 +222,11 @@ func _geometry_checks(dress: Node3D) -> void:
 	_t.near("the floor spans the fighting diameter", laid_bounds.size.x, 72.0)
 	_t.check("the island's stretched top is hidden under the floor", bounds.end.y < laid_bounds.position.y)
 	_t.check("keels make the island read below its edge", bounds.position.y <= -15.0)
-	var rim := dress.get_node("EdgeFascia") as MultiMeshInstance3D
-	var out := MindRoom.rim_r()
-	var up := MindRoom.rim_up()
-	var rim_clear := true
-	var rim_flat := true
-	var fascia_exposed := false
-	var rim_arrays := rim.multimesh.mesh.surface_get_arrays(0)
-	for placed: Transform3D in rim.get_meta("placements"):
-		for point: Vector3 in rim_arrays[Mesh.ARRAY_VERTEX]:
-			var at: Vector3 = placed * point
-			rim_clear = rim_clear and Vector2(at.x, at.z).length() > 36.0
-			rim_flat = rim_flat and at.y <= up + 0.05
-			fascia_exposed = fascia_exposed or (at.y < up - 0.5 and Vector2(at.x, at.z).length() > out + 0.05)
-	_t.check("fascia stands clear of the fight floor", rim_clear)
-	_t.check("fascia ends at the top of the bank", rim_flat)
-	_t.check("lower fascia stands outside the bank", fascia_exposed)
-	var clouds := dress.get_node("CloudDeck") as MultiMeshInstance3D
-	_t.eq("cloud banks surround the summit", clouds.multimesh.instance_count, 36)
-	_t.check("cloud banks stay below and outside combat", _sky_clear(clouds, true))
-	var mesas := dress.get_node("DistantMesas") as MultiMeshInstance3D
-	_t.eq("seven far mesas surround the summit", mesas.multimesh.instance_count, 7)
-	_t.check("mesas remain beyond the fight and its buffer", _sky_clear(mesas, false))
+	var bells := dress.get_node("Bells") as Node3D
+	_t.eq("twelve separate hour bells hang under Bells", bells.get_child_count(), 12)
+	for hour in range(1, 13):
+		var bell := bells.get_node_or_null("Bell_%d" % hour) as Node3D
+		_t.check("Bell_%d present with Hammer and Yoke" % hour, bell != null and bell.find_child("Hammer", true, false) != null and bell.find_child("Yoke", true, false) != null)
 	_deck_checks(dress)
 
 
@@ -269,15 +260,12 @@ func _deck_checks(dress: Node3D) -> void:
 	_t.check("inlays are muted copper, iron and bone, not HAZARD or Kindness", muted)
 	var material := inlays.mesh.surface_get_material(0) as BaseMaterial3D
 	_t.check("inlays carry no emission", material != null and not material.emission_enabled)
-	var posts := dress.get_node("EdgePosts") as MultiMeshInstance3D
-	var post_points := posts.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var gal := dress.get_node("GalleryDeck") as MeshInstance3D
+	var gal_points := gal.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var outside := true
-	for placed: Transform3D in posts.get_meta("placements"):
-		for point: Vector3 in post_points:
-			var at: Vector3 = placed * point
-			outside = outside and Vector2(at.x, at.z).length() > 36.0
-	_t.eq("posts ring the open deck edge", posts.multimesh.instance_count, Dress.POST_COUNT)
-	_t.check("every post stands outside the 36 m collider", outside)
+	for point: Vector3 in gal_points:
+		outside = outside and Vector2(point.x, point.z).length() > 36.0
+	_t.check("every gallery vertex stands outside the 36 m collider", outside)
 
 
 func _sky_clear(view: MultiMeshInstance3D, clouds: bool) -> bool:

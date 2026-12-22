@@ -50146,6 +50146,140 @@
    "exception_why": "Base shoes (cast_bronze) + hinged Foot (ash_spar, ash_beam, canvas, cast_bronze, tarred_rope) = 6 draws."
   },
   {
+   "id": "mn_bell.glb",
+   "path": "res://assets/models/world_three/mn_bell.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_bell.py"
+   }
+  },
+  {
+   "id": "mn_body.glb",
+   "path": "res://assets/models/world_three/mn_body.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_body_pillar.py"
+   }
+  },
+  {
+   "id": "mn_card.glb",
+   "path": "res://assets/models/world_three/mn_card.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_cabinet.py"
+   }
+  },
+  {
+   "id": "mn_card_cabinet.glb",
+   "path": "res://assets/models/world_three/mn_card_cabinet.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_cabinet.py"
+   }
+  },
+  {
+   "id": "mn_card_cabinet_broken.glb",
+   "path": "res://assets/models/world_three/mn_card_cabinet_broken.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_cabinet.py"
+   }
+  },
+  {
+   "id": "mn_clock_hand.glb",
+   "path": "res://assets/models/world_three/mn_clock_hand.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_clock_hand.py"
+   }
+  },
+  {
+   "id": "mn_glove.glb",
+   "path": "res://assets/models/world_three/mn_glove.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_glove.py"
+   }
+  },
+  {
+   "id": "mn_head.glb",
+   "path": "res://assets/models/world_three/mn_head.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "exception": {
+    "draws": 44,
+    "why": "9 separately articulated fan arms (Arm_1..9) each with rail/enamel housing, mullion cage, and dimmable Lamp_n panel"
+   },
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_head.py"
+   }
+  },
+  {
+   "id": "mn_legs.glb",
+   "path": "res://assets/models/world_three/mn_legs.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_legs.py"
+   }
+  },
+  {
+   "id": "mn_pillar.glb",
+   "path": "res://assets/models/world_three/mn_pillar.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_body_pillar.py"
+   }
+  },
+  {
+   "id": "mn_ramp.glb",
+   "path": "res://assets/models/world_three/mn_ramp.glb",
+   "class": "warden_base",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_ramp.py"
+   }
+  },
+  {
+   "id": "mn_weight.glb",
+   "path": "res://assets/models/world_three/mn_weight.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_weight.py"
+   }
+  },
+  {
+   "id": "mn_weight_chain.glb",
+   "path": "res://assets/models/world_three/mn_weight_chain.glb",
+   "class": "warden_kit",
+   "ships": true,
+   "loader": "res://src/presentation/mind_surfaces.gd",
+   "provenance": {
+    "recipe": "tools/blender/bosses/mn_weight.py"
+   }
+  },
+  {
    "id": "bc_floor_bulged",
    "path": "res://assets/models/world_two/bc_floor_bulged.glb",
    "class": "park_large",
@@ -52754,6 +52888,30 @@
    "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
   },
   {
+   "id": "mind_ah.webp",
+   "path": "res://assets/textures/surfaces/mind_ah.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/arena_mind_dress.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/mind.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array (4x2, 1024 px layers), albedo with AO and height in alpha, for the Mind clockworks machine and hall"
+   }
+  },
+  {
+   "id": "mind_nr.webp",
+   "path": "res://assets/textures/surfaces/mind_nr.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/arena_mind_dress.gd",
+   "provenance": {
+    "recipe": "tools/pack_surfaces.py",
+    "source": "assets/textures/surfaces/mind.LICENSE.txt (Poly Haven, CC0)",
+    "note": "2D array (4x2, 1024 px layers), OpenGL normal with roughness in alpha, for the Mind clockworks machine and hall"
+   }
+  },
+  {
    "id": "works_ah.webp",
    "path": "res://assets/textures/surfaces/works_ah.webp",
    "class": "texture",
@@ -54886,9 +55044,11 @@
   "mesa_shelf_edge_12x0p01x840_detail2",
   "mesa_shelf_edge_detail1",
   "mesa_shelf_edge_detail2",
+  "mind_ah.webp",
   "mind_hand",
   "mind_hand_M1_M2_cast_atlas.png",
   "mind_hand_M4_signal_atlas.png",
+  "mind_nr.webp",
   "miners_cap",
   "miners_cap_detail1",
   "miners_cap_detail2",
@@ -54896,6 +55056,19 @@
   "mixer_wreck_a_lod1_tripo",
   "mixer_wreck_a_lod2_tripo",
   "mixer_wreck_a_tripo",
+  "mn_bell.glb",
+  "mn_body.glb",
+  "mn_card.glb",
+  "mn_card_cabinet.glb",
+  "mn_card_cabinet_broken.glb",
+  "mn_clock_hand.glb",
+  "mn_glove.glb",
+  "mn_head.glb",
+  "mn_legs.glb",
+  "mn_pillar.glb",
+  "mn_ramp.glb",
+  "mn_weight.glb",
+  "mn_weight_chain.glb",
   "mooring_reel",
   "mortar_crate",
   "mortar_crate_burst",
