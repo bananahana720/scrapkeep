@@ -114,6 +114,10 @@ func _drop_reactor() -> void:
 			continue
 		var piece := MeshInstance3D.new()
 		piece.mesh = source.mesh
+		# A killing blow from below can put the chase camera inside the falling drum.
+		piece.visibility_range_begin = 8.0
+		piece.visibility_range_begin_margin = 3.0
+		piece.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		wreck.add_child(piece)
 		piece.global_transform = source.global_transform
 		for i in source.mesh.get_surface_count():
