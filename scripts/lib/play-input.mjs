@@ -1,4 +1,5 @@
-export const fps = 30;
+// Contacts are judged at 60 pictures a second: set SCRAPKEEP_PLAY_FPS=60 for start and for every act.
+export const fps = Number(process.env.SCRAPKEEP_PLAY_FPS) || 30;
 
 function keys(text) {
   const values = text.toUpperCase().split("+");

@@ -1,0 +1,210 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const RingRows := preload("res://src/core/ring_rows.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
+
+# Rolls the ball through one hook at 60, 90 and 120 Hz and prints one measured row per case: the speed in the last
+# step before the hook, at least 24 m/s, and the speed behind it. A hit never leaves slower than it came, bought or not.
+# "bare" is the same roll without a rack: rolling past a rack may not differ from it.
+# Also: price on the tag is the price paid, the second buy costs 1.6 times as much, too poor changes nothing,
+# rolling past costs nothing, a full place on the hook swaps, and a gift is free and shuts the other two.
+
+const SPEED := 24.0
+const START := 24.9
+const HITS := ["buy", "poor", "repair", "swap", "dear", "gift"]
+const RATES := [60, 90, 120]
+const CASES := ["bare", "buy", "poor", "repair", "swap", "dear", "gift", "past"]
+const AT := Vector2(-62.0, -70.0)
+const APPROACH := 14.0
+const SETTLE_S := 0.10
+const PAST_SLACK := 0.05
+const OLD := "grapple_mut:hot_wire"
+
+var _game
+var _racks
+var _source := Intent.Scripted.new()
+var _failures := 0
+var _cases: Array = []
+var _idx := 0
+var _phase := "boot"
+var _wait := 0
+var _ticks := 0
+var _rack
+var _hook
+var _price := 0
+var _cogs := 0
+var _hp := 0.0
+var _parts: Array = []
+var _bare := {}
+var _before := 0.0
+var _heard: Array = []
+var _swap := ""
+
+
+func _initialize() -> void:
+	for hz in RATES:
+		for kind in CASES:
+			_cases.append({"hz": hz, "kind": kind})
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+
+
+func _physics_process(_delta: float) -> bool:
+	if _game.flow == null:
+		return false
+	_ticks += 1
+	if _ticks > 120 * 90:
+		_report("timeout", false, "stalled at case %d phase %s" % [_idx, _phase])
+		return _finish()
+	match _phase:
+		"boot":
+			_game.ctx.calm = true
+			_game.player.source = _source
+			_game.flow.press_start()
+			_game.flow.choose_class(0)
+			_racks = _game.build.racks
+			_game.events.world_fact.connect(func(kind: String, _at: Vector3): _heard.append(kind))
+			_swap = _same_place(OLD)
+			_phase = "settle"
+		"settle":
+			_wait += 1
+			if _wait == 10:
+				_start_next()
+		"roll":
+			_game.run.since_damage = 0.0
+			if _along() < -HookRacks.Tuning.RADIUS - HookRacks.PART_REACH:
+				_before = _planar()
+			if _along() > 2.5:
+				_phase = "after"
+				_wait = 0
+		"after":
+			_game.run.since_damage = 0.0
+			_wait += 1
+			if _wait >= maxi(2, roundi(SETTLE_S * Engine.physics_ticks_per_second)):
+				_judge()
+				_idx += 1
+				if _idx >= _cases.size():
+					return _finish()
+				_start_next()
+	return false
+
+
+func _same_place(id: String) -> String:
+	var rows: Dictionary = HookRacks.Parts.GRAPPLE_MUTATIONS
+	var mine: Dictionary = rows[HookRacks.Parts.grapple_mutation_id_of(id)]
+	for mut in rows:
+		if rows[mut]["part_id"] != id and rows[mut]["swaps"] == mine["swaps"]:
+			return rows[mut]["part_id"]
+	return ""
+
+
+func _start_next() -> void:
+	var c: Dictionary = _cases[_idx]
+	var kind := String(c["kind"])
+	Engine.physics_ticks_per_second = int(c["hz"])
+	_game.build.fabricators.clear()
+	_game.build.scrap.clear()
+	_game.build.gates.close()
+	_racks.clear()
+	var run = _game.run
+	for id in run.parts.duplicate():
+		run.remove_part(id)
+	var at: Vector3 = _game.ctx.terrain.drop_point(AT.x, AT.y, 0.0)
+	var facing := Vector3(0.0, 0.0, 1.0)
+	_rack = null
+	_hook = null
+	match kind:
+		"bare":
+			pass
+		"dear":
+			_rack = _racks.hang_dear(at, facing, "hot_rivets", 1)
+			_hook = _rack.hooks[0]
+		"gift":
+			run.start_pick = {"options": ["hot_rivets", "cogs", "core"], "taken": "", "rerolls_left": 0}
+			_rack = _racks.hang_gift(at, facing, 1)
+			_hook = _rack.hooks[0]
+		_:
+			_rack = _racks.hang_shop(at, facing, 1)
+			_hook = _rack.hooks[2 if kind == "repair" else 0]
+	if kind == "swap":
+		run.add_part(OLD, "test")
+		_hook.row["id"] = _swap
+		_hook.row["tier"] = 1
+	run.hp = run.max_hp * 0.4
+	_price = _rack.price(_hook.row) if _rack != null else 0
+	run.cogs = maxi(0, _price - 1) if kind == "poor" else _price + 25
+	_cogs = run.cogs
+	_hp = run.hp
+	_parts = run.parts.duplicate()
+	_heard.clear()
+	# The hook under test hangs on the lane. "past" rolls through the gap beside it.
+	var lane := at
+	if _rack != null:
+		var off: Vector3 = _rack.to_global(Vector3(_hook.position.x, 0.0, 0.0)) - at
+		if kind == "past":
+			off += _rack.global_basis.x * HookRacks.HOOK_GAP * 0.5
+		_rack.global_position = at - Vector3(off.x, 0.0, off.z)
+	var start: Vector3 = _game.ctx.terrain.drop_point(lane.x, lane.z - APPROACH, 1.05)
+	_game.player.reset_to(start, facing * START)
+	_game.player.body().global_position = start
+	_game.camera.snap(facing)
+	_source.hold = {"move": Vector2(0.0, 1.0)}
+	_phase = "roll"
+
+
+func _judge() -> void:
+	var c: Dictionary = _cases[_idx]
+	var kind := String(c["kind"])
+	var hz := int(c["hz"])
+	var after := _planar()
+	if kind == "bare":
+		_bare[hz] = after
+		_report("%dHz bare" % hz, _before >= SPEED, "%.2f -> %.2f m/s without a rack" % [_before, after])
+		return
+	var run = _game.run
+	var ok: bool = _before >= SPEED
+	ok = ok and (after >= _before if kind in HITS else absf(after - float(_bare[hz])) <= PAST_SLACK)
+	var got: bool = run.parts != _parts
+	match kind:
+		"buy", "dear":
+			ok = ok and run.cogs == _cogs - _price and run.parts.size() == _parts.size() + 1 and HookRacks.TAKEN in _heard
+			if kind == "buy":
+				var again: int = _rack.price({"kind": "part", "tier": _hook.row["tier"]})
+				ok = ok and _price == RingRows.part_price(1, _hook.row["tier"]) and again == RingRows.part_price(1, _hook.row["tier"], 1)
+		"poor":
+			ok = ok and run.cogs == _cogs and not got and HookRacks.HELD in _heard and not HookRacks.TAKEN in _heard
+		"repair":
+			ok = ok and run.cogs == _cogs - _price and absf(run.hp - minf(run.max_hp, _hp + run.max_hp * RingRows.REPAIR_SHARE)) < 0.5
+		"swap":
+			ok = ok and run.cogs == _cogs - _price and _swap in run.parts and not OLD in run.parts and _hook.part != null
+		"gift":
+			ok = ok and run.cogs == _cogs and "hot_rivets" in run.parts and _rack.hooks.all(func(hook) -> bool: return not hook.open)
+		"past":
+			ok = ok and run.cogs == _cogs and not got and _heard.is_empty()
+	_report("%dHz %s" % [hz, kind], ok, "%.2f -> %.2f m/s (bare %.2f) | cogs %d -> %d, price %d | parts %d -> %d | %s" % [
+		_before, after, _bare[hz], _cogs, run.cogs, _price, _parts.size(), run.parts.size(), str(_heard)])
+
+
+func _along() -> float:
+	return _game.player.shown_position().z - AT.y
+
+
+func _planar() -> float:
+	var v: Vector3 = _game.player.state.velocity
+	return Vector2(v.x, v.z).length()
+
+
+func _report(label: String, ok: bool, line: String) -> void:
+	if not ok:
+		_failures += 1
+	print("%s %s: %s" % ["ok  " if ok else "FAIL", label, line])
+
+
+func _finish() -> bool:
+	Engine.physics_ticks_per_second = 90
+	print("hook_rack_test: ", "PASS" if _failures == 0 else "FAIL (%d)" % _failures)
+	quit(1 if _failures else 0)
+	return true

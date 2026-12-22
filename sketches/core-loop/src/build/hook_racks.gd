@@ -1,0 +1,446 @@
+extends Node3D
+
+# Buying is hitting. One sprung rack stands on the shoulder of each park's road: two real parts and one repair.
+# Ram one off and it is yours. Too few cogs: the hook holds and rings. A dear piece hangs alone beside the free gates.
+# Nothing here has a body, so a rack never stops or turns the ball. Every price comes from ring_rows.gd.
+
+const Palette := preload("res://src/core/palette.gd")
+const Parts := preload("res://src/build/parts.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
+const RingRows := preload("res://src/core/ring_rows.gd")
+const Accretion := preload("res://src/build/accretion.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Fabricators := preload("res://src/build/fabricators.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+
+const BUILD_M := 130.0
+const SHOULDER_M := [10.5, -10.5, 13.0, -13.0]
+const ALONG_M := [0.0, 8.0, -8.0, 16.0, -16.0]
+const HOOK_GAP := 5.4
+const POST_ROOM := 2.6
+const BEAM_Y := 5.8
+const ROPE := 4.1
+const PART_REACH := 1.2
+const PART_SCALE := 3.2
+const FIT_SCALE := 0.9
+const TAG_Y := -1.75
+const HOLES := 5
+const HIT_SPEED := 7.0
+const SWEEP_MAX_M := 8.0
+const SWING_G := 22.0
+const SWING_DAMP := 0.9
+const SWING_KICK := 0.55
+const SWING_MAX := 1.35
+const SIDE_KICK := 5.5
+# The spring gives every real hit a little more than the roll loses, bought or not, along the ball's own way.
+const SPRING_PUSH := 1.0
+# A swinging part never fills the picture of the player who hit it.
+const LENS_M := 3.4
+const HOIST_M := 3.0
+const HOIST_S := 0.45
+const OLD_FLY_S := 0.35
+const LEVEL_M := 1.6
+const PART := "part"
+const REPAIR := "repair"
+const DEAR := "dear"
+const GIFT := "gift"
+const TAKEN := "hook_taken"
+const HELD := "hook_held"
+
+
+class Hook extends Node3D:
+	var row := {}
+	var part: Node3D
+	var holes: Array[MeshInstance3D] = []
+	var lit := -1
+	var tilt := Vector2.ZERO
+	var spin := Vector2.ZERO
+	var hoist := 0.0
+	var open := true
+	var touching := false
+	# The old part of a swap stays in sight on its hook.
+	var spent := false
+	var keeps := false
+	var fly := -1.0
+	var fly_from := Vector3.ZERO
+
+	func at() -> Vector3:
+		return part.global_position if part != null else to_global(Vector3.DOWN * ROPE)
+
+
+class Rack extends Node3D:
+	var kind := PART
+	var stage := 1
+	var purchases := 0
+	var hooks: Array[Hook] = []
+	var beam: Node3D
+	var shake := 0.0
+	var clock := 0.0
+
+	func price(row: Dictionary) -> int:
+		match String(row["kind"]):
+			REPAIR:
+				return RingRows.repair_price(stage, RingRows.REPAIR_SHARE, purchases)
+			DEAR:
+				return RingRows.dear_price(stage)
+			GIFT:
+				return 0
+		return RingRows.part_price(stage, int(row["tier"]), purchases)
+
+
+var ctx
+var racks: Array[Rack] = []
+var _spots: Array = []
+var _stage := 1
+var _last := Vector3.INF
+var _gold: StandardMaterial3D
+var _dark: StandardMaterial3D
+var _cream: StandardMaterial3D
+var _dull: StandardMaterial3D
+var _frame: StandardMaterial3D
+var _mint: StandardMaterial3D
+
+
+func setup(ctx_ref) -> void:
+	ctx = ctx_ref
+	_gold = Palette.solid(Palette.AMBER, 1.2, false)
+	_dark = Palette.solid(Palette.CHARCOAL, 0.0, false)
+	_dull = Palette.solid(Palette.SLATE, 0.0, false)
+	_cream = Palette.solid(Palette.LEDGER_CREAM, 0.0, false)
+	_frame = Palette.solid(Palette.VERDIGRIS)
+	_mint = Palette.solid(Fabricators.COLOR_REPAIR, 0.6, false)
+
+
+func clear() -> void:
+	for rack in racks:
+		rack.queue_free()
+	racks.clear()
+	_spots.clear()
+	_last = Vector3.INF
+
+
+# The rack takes the place of the selling ring on the park's road. A map without ring spots keeps its rings.
+func lay_out(terrain, stage: int) -> bool:
+	clear()
+	_stage = stage
+	var map = terrain.map_for(stage) if terrain != null and terrain.has_method("map_for") else null
+	if map != null and "ring_spots" in map:
+		_spots = map.ring_spots.filter(func(spot: Dictionary) -> bool: return spot["kind"] in [Fabricators.KIND_LINE, GIFT])
+	return sells()
+
+
+func sells() -> bool:
+	return _spots.any(func(spot: Dictionary) -> bool: return spot["kind"] == Fabricators.KIND_LINE) \
+		or racks.any(func(rack: Rack) -> bool: return rack.kind == PART)
+
+
+# The run's first gift hangs in the world while this is true, so no card asks for it.
+func gift_waits() -> bool:
+	return ctx.run.start_pick_pending() and (_spots.any(func(spot: Dictionary) -> bool: return spot["kind"] == GIFT) \
+		or racks.any(func(rack: Rack) -> bool: return rack.kind == GIFT))
+
+
+# The first gift of a run: three hooks without a price. Take one and the other two wind up out of reach.
+func hang_gift(at: Vector3, facing: Vector3, stage: int) -> Rack:
+	var rows: Array = ctx.run.start_pick_options().map(func(id: String) -> Dictionary:
+		return {"kind": GIFT, "id": id, "tier": 1, "fits": ""})
+	return _raise(at, facing, rows, GIFT, stage)
+
+
+func hang_dear(at: Vector3, facing: Vector3, part_id: String, stage: int) -> Rack:
+	return _raise(at, facing, [{"kind": DEAR, "id": part_id, "tier": 3, "fits": ""}], DEAR, stage)
+
+
+# Two parts and one repair, at a place somebody else has chosen.
+func hang_shop(at: Vector3, facing: Vector3, stage: int) -> Rack:
+	return _raise(at, facing, _stock(stage), PART, stage)
+
+
+func step(ball: Vector3, velocity: Vector3, delta: float) -> void:
+	if not ctx.flow.in_stage() or not ctx.run.alive():
+		_last = Vector3.INF
+		return
+	_raise_near(ball)
+	var lens := get_viewport().get_camera_3d()
+	var eye := lens.global_position if lens != null else Vector3.INF
+	var from := ball if _last == Vector3.INF or _last.distance_to(ball) > SWEEP_MAX_M else _last
+	_last = ball
+	for rack in racks:
+		if rack.global_position.distance_squared_to(ball) > BUILD_M * BUILD_M:
+			continue
+		_sync(rack)
+		for hook in rack.hooks:
+			_swing(hook, delta)
+			hook.visible = hook.at().distance_to(eye) > LENS_M
+			if hook.open:
+				_touch(rack, hook, from, ball, velocity)
+		_sway(rack, delta)
+
+
+func _raise_near(ball: Vector3) -> void:
+	for spot in _spots:
+		var at: Vector2 = spot["at"]
+		if at.distance_to(Vector2(ball.x, ball.z)) <= BUILD_M:
+			_spots.erase(spot)
+			if spot["kind"] != GIFT:
+				hang_shop(_shoulder(at, spot["facing"]), spot["facing"], _stage)
+			elif ctx.run.start_pick_pending():
+				hang_gift(ctx.terrain.drop_point(at.x, at.y, 0.0), spot["facing"], _stage)
+			return
+
+
+# Beside the driving line, never on it: rolling past costs nothing.
+func _shoulder(road: Vector2, facing: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var side := facing.cross(Vector3.UP).normalized()
+	var half := HOOK_GAP + POST_ROOM
+	var query := PhysicsShapeQueryParameters3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(half * 2.0 + 0.5, BEAM_Y - 1.5, 5.0)
+	query.shape = shape
+	query.collision_mask = 1
+	for along: float in ALONG_M:
+		for off: float in SHOULDER_M:
+			var mid := Vector3(road.x, 0.0, road.y) + side * off + facing * along
+			mid.y = ctx.terrain.height(mid.x, mid.z)
+			var level := absf(mid.y - ctx.terrain.height(road.x, road.y)) <= LEVEL_M * 1.5
+			for s: float in [-1.0, -0.5, 0.5, 1.0]:
+				var foot := mid + side * half * s
+				level = level and absf(ctx.terrain.height(foot.x, foot.z) - mid.y) <= LEVEL_M
+			query.transform = Transform3D(Basis.looking_at(facing, Vector3.UP), mid + Vector3.UP * (LEVEL_M + BEAM_Y * 0.5))
+			if level and space.intersect_shape(query, 1).is_empty():
+				return mid
+	return ctx.terrain.drop_point(road.x + side.x * SHOULDER_M[0], road.y + side.z * SHOULDER_M[0], 0.0)
+
+
+# The first part shares a maker or an element with one already on the ball. Its small twin on the tag says which.
+func _stock(stage: int) -> Array:
+	var run = ctx.run
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([ctx.flow.run_key(), stage, "hook_rack"])
+	var rarities := Parts.source_rarities("fabricator", stage)
+	var pool: Array = Parts.offer_pool(run.class_id(), rarities).filter(func(id: String) -> bool:
+		return id not in run.parts and not Parts.stacked_out(id, run.parts))
+	pool.sort()
+	var fits := pool.filter(func(id: String) -> bool: return _fit_of(id) != "")
+	var ids: Array = [fits[rng.randi_range(0, fits.size() - 1)]] if not fits.is_empty() else []
+	ids.append_array(Parts.roll_for_stage(rng, rarities, run.class_id(), run.parts, 2 - ids.size(), stage, ids))
+	var rows := ids.map(func(id: String) -> Dictionary:
+		return {"kind": PART, "id": id, "tier": Fabricators.tier_of(id), "fits": _fit_of(id)})
+	rows.append({"kind": REPAIR, "id": "", "tier": 1, "fits": ""})
+	return rows
+
+
+func _fit_of(id: String) -> String:
+	var tags: Array = Parts.def(id).tags
+	for held: String in ctx.run.parts:
+		var d: Resource = Parts.def(held)
+		if d != null and held != id and ((Parts.maker_of(id) != "" and Parts.maker_of(held) == Parts.maker_of(id)) \
+				or d.tags.any(func(tag) -> bool: return tag in tags)):
+			return held
+	return ""
+
+
+func _raise(at: Vector3, facing: Vector3, rows: Array, kind: String, stage: int) -> Rack:
+	var rack := Rack.new()
+	rack.name = "HookRack_%s" % kind
+	rack.kind = kind
+	rack.stage = stage
+	add_child(rack)
+	rack.global_position = at
+	rack.global_basis = Basis.looking_at(facing.normalized(), Vector3.UP)
+	var half := float(rows.size() - 1) * 0.5 * HOOK_GAP + POST_ROOM
+	for s: float in [-1.0, 1.0]:
+		_box(rack, Vector3(0.4, BEAM_Y + 1.5, 0.4), Vector3(s * half, (BEAM_Y - 1.5) * 0.5, 0.0), _frame)
+		var brace := _box(rack, Vector3(0.22, 2.6, 0.22), Vector3(s * (half - 0.8), BEAM_Y - 0.9, 0.0), _frame)
+		brace.rotation.z = -s * 0.75
+	rack.beam = Node3D.new()
+	rack.beam.position.y = BEAM_Y
+	rack.add_child(rack.beam)
+	_box(rack.beam, Vector3(half * 2.0 + 0.8, 0.4, 0.4), Vector3.ZERO, _frame)
+	for i in rows.size():
+		var hook := Hook.new()
+		hook.row = rows[i]
+		hook.position.x = (float(i) - float(rows.size() - 1) * 0.5) * HOOK_GAP
+		rack.beam.add_child(hook)
+		_box(hook, Vector3(0.08, ROPE, 0.08), Vector3.DOWN * ROPE * 0.5, _dark)
+		hook.part = _shape(hook.row)
+		hook.part.scale = Vector3.ONE * (PART_SCALE if Parts.has(hook.row["id"]) else 1.0)
+		hook.part.position.y = -ROPE
+		_face_road(hook.part, hook.row["id"])
+		hook.add_child(hook.part)
+		_hang_tag(hook)
+		rack.hooks.append(hook)
+	racks.append(rack)
+	return rack
+
+
+# On the ball a part points outward. On a hook that side looks at whoever comes down the road.
+static func _face_road(part: Node3D, id: String) -> void:
+	if Parts.has(id):
+		part.rotation.x = PI * 0.5
+
+
+func _shape(row: Dictionary) -> Node3D:
+	if Parts.has(row["id"]):
+		return Accretion.piece(row["id"])
+	var patch := Node3D.new()
+	if row["kind"] != REPAIR:
+		var coin := _disc(0.85, 0.35, 8 if row["id"] == "cogs" else 24)
+		coin.material_override = _gold
+		patch.add_child(coin)
+		return patch
+	_box(patch, Vector3(1.5, 0.5, 0.35), Vector3.ZERO, _mint)
+	_box(patch, Vector3(0.5, 1.5, 0.35), Vector3.ZERO, _mint)
+	return patch
+
+
+# Five cog holes are the whole price. A hole shines for every fifth the purse already covers.
+func _hang_tag(hook: Hook) -> void:
+	_box(hook, Vector3(2.1, 1.25, 0.1), Vector3(0.0, TAG_Y, 0.0), _dark)
+	_box(hook, Vector3(1.96, 1.11, 0.14), Vector3(0.0, TAG_Y, 0.0), _cream)
+	if hook.row["kind"] != GIFT:
+		_box(hook, Vector3(1.96, 0.5, 0.18), Vector3(0.0, TAG_Y + 0.28, 0.0), _dark)
+	for i in HOLES if hook.row["kind"] != GIFT else 0:
+		var hole := _disc(0.18, 0.24, 8)
+		hole.position = Vector3((float(i) - float(HOLES - 1) * 0.5) * 0.37, TAG_Y + 0.28, 0.0)
+		hook.add_child(hole)
+		hook.holes.append(hole)
+	if hook.row["fits"] != "":
+		var twin := Accretion.piece(hook.row["fits"])
+		_face_road(twin, hook.row["fits"])
+		twin.position = Vector3(0.0, TAG_Y - 0.25, 0.12)
+		twin.scale = Vector3.ONE * FIT_SCALE
+		hook.add_child(twin)
+
+
+func _disc(radius: float, depth: float, sides: int) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.height = depth
+	disc.radial_segments = sides
+	disc.rings = 1
+	node.mesh = disc
+	node.rotation.x = PI * 0.5
+	return node
+
+
+# A shut hook winds up out of reach, so nobody rams a thing that is not for sale.
+func _sync(rack: Rack) -> void:
+	for hook in rack.hooks:
+		hook.open = hook.part != null and not hook.spent
+		if hook.row["kind"] == REPAIR:
+			hook.open = hook.open and ctx.run.hp < ctx.run.max_hp - 0.01
+		elif hook.row["kind"] == GIFT:
+			hook.open = hook.open and ctx.run.start_pick_pending()
+		var lit := clampi(floori(float(HOLES) * ctx.run.cogs / maxi(1, rack.price(hook.row))), 0, HOLES)
+		if lit != hook.lit:
+			hook.lit = lit
+			for i in hook.holes.size():
+				hook.holes[i].material_override = _gold if i < lit else _dull
+				hook.holes[i].scale = Vector3.ONE if i < lit else Vector3(0.4, 1.0, 0.4)
+
+
+func _touch(rack: Rack, hook: Hook, from: Vector3, ball: Vector3, velocity: Vector3) -> void:
+	var at := hook.at()
+	if Geometry3D.get_closest_point_to_segment(at, from, ball).distance_to(at) > Tuning.RADIUS + PART_REACH:
+		hook.touching = false
+		return
+	if hook.touching:
+		return
+	hook.touching = true
+	var push := (rack.global_basis.inverse() * velocity) * SWING_KICK
+	# Knocked ahead and out of the lane, to the side it was not hit on.
+	var aside := rack.to_local(at).x - rack.to_local(ball).x
+	hook.spin += Vector2(push.x + (SIDE_KICK if aside >= 0.0 else -SIDE_KICK), push.z) / ROPE * 3.0
+	rack.shake = clampf(velocity.length() / 30.0, 0.15, 1.0)
+	rack.clock = 0.0
+	var way := Vector3(velocity.x, 0.0, velocity.z)
+	if way.length() < HIT_SPEED:
+		return
+	ctx.player.shove(way.normalized() * SPRING_PUSH)
+	if hook.row["kind"] == GIFT:
+		if not ctx.run.take_start_pick(rack.hooks.find(hook)):
+			return
+		ctx.flow.show_start_card()
+	elif not ctx.run.spend_cogs(rack.price(hook.row)):
+		ctx.events.world_fact.emit(HELD, at)
+		return
+	rack.purchases += 1
+	hook.part.queue_free()
+	hook.part = null
+	hook.touching = false
+	ctx.events.world_fact.emit(TAKEN, at)
+	ctx.events.world_fact.emit("fabricator_used", at)
+	if hook.row["kind"] == REPAIR:
+		ctx.run.heal(ctx.run.max_hp * RingRows.REPAIR_SHARE)
+	elif hook.row["kind"] != GIFT:
+		var old := _in_its_place(hook.row["id"])
+		if old != "" and ctx.run.remove_part(old):
+			_hang_old(hook, old, ball)
+		ctx.run.add_part(hook.row["id"], "dear_ring" if hook.row["kind"] == DEAR else "fabricator")
+
+
+# Only the hook's head, line and drive hold one part each. Everything else on the ball has room for more.
+func _in_its_place(id: String) -> String:
+	var mut := Parts.grapple_mutation_id_of(id)
+	if mut == "":
+		return ""
+	for held: String in ctx.run.parts:
+		var other := Parts.grapple_mutation_id_of(held)
+		if other != "" and held != id and Parts.GRAPPLE_MUTATIONS[other]["swaps"] == Parts.GRAPPLE_MUTATIONS[mut]["swaps"]:
+			return held
+	return ""
+
+
+func _hang_old(hook: Hook, old: String, ball: Vector3) -> void:
+	hook.part = Accretion.piece(old)
+	_face_road(hook.part, old)
+	hook.part.scale = Vector3.ONE * PART_SCALE
+	hook.add_child(hook.part)
+	hook.spent = true
+	hook.keeps = true
+	hook.fly = 0.0
+	hook.fly_from = ball
+	hook.part.global_position = ball
+
+
+func _swing(hook: Hook, delta: float) -> void:
+	hook.spin -= Vector2(sin(hook.tilt.x), sin(hook.tilt.y)) * SWING_G / ROPE * delta
+	hook.spin *= exp(-SWING_DAMP * delta)
+	hook.tilt = (hook.tilt + hook.spin * delta).limit_length(SWING_MAX)
+	hook.rotation = Vector3(-hook.tilt.y, 0.0, hook.tilt.x)
+	hook.hoist = move_toward(hook.hoist, 0.0 if hook.open or hook.keeps else 1.0, delta / HOIST_S)
+	hook.position.y = HOIST_M * smoothstep(0.0, 1.0, hook.hoist)
+	if hook.fly >= 0.0:
+		hook.fly += delta / OLD_FLY_S
+		var t := minf(hook.fly, 1.0)
+		var home := hook.to_global(Vector3.DOWN * ROPE)
+		hook.part.global_position = hook.fly_from.lerp(home, t) + Vector3.UP * sin(t * PI) * 2.0
+		if t >= 1.0:
+			hook.fly = -1.0
+			hook.part.position = Vector3.DOWN * ROPE
+
+
+func _sway(rack: Rack, delta: float) -> void:
+	if rack.shake <= 0.0:
+		return
+	rack.clock += delta
+	rack.shake = maxf(0.0, rack.shake - delta * 0.8)
+	var calm := 0.25 if MotionPrefs.reduced_motion else 1.0
+	rack.beam.position.y = BEAM_Y + sin(rack.clock * 24.0) * 0.22 * rack.shake * calm
+	rack.beam.rotation.z = sin(rack.clock * 17.0) * 0.025 * rack.shake * calm
+
+
+static func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	node.mesh = mesh
+	node.material_override = mat
+	node.position = at
+	if parent != null:
+		parent.add_child(node)
+	return node

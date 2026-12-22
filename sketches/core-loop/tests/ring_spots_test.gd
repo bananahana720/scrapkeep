@@ -5,7 +5,8 @@ const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
-# Validates every ring_rows entry of the parks against the baked ground. Every park has one line and one repair ring:
+# Validates every ring_rows entry of the parks against the baked ground. Every park has one line spot and either one repair ring or, where
+# the first gift hangs on hooks, two gift spots: there the repair hangs on the rack at the line spot.
 #   - stands on ground (raycast hits static terrain with normal.y >= 0.5);
 #   - 8 m wide corridor is free of props and rock for 30 m either side;
 #   - faces along the route within 20 degrees;
@@ -58,7 +59,7 @@ func _run() -> void:
 		var siblings: Array = park.ring_spots
 		var kinds := siblings.map(func(spot: Dictionary) -> String: return spot.kind)
 		kinds.sort()
-		_report("%s rings" % mid, kinds == ["line", "repair"], str(kinds))
+		_report("%s rings" % mid, kinds == ["line", "repair"] or kinds == ["gift", "gift", "line"], str(kinds))
 		var exclude := _ground_rids(terrain, stage)
 		var segs := _floor_segments(mid, park.park)
 		var space := root.get_world_3d().direct_space_state

@@ -378,12 +378,17 @@ func at_station() -> bool:
 	return game.flow.in_stage() and game.build != null and game.build.economy.station == "Salvage"
 
 
+# Where a rack sells, things hang in the world and the list stays shut.
+func racked() -> bool:
+	return game.build.racks.sells()
+
+
 func _sync_station() -> void:
 	if game.flow.in_play() and companion_panel.is_open() and not at_station():
 		companion_panel.close()
 	var terminal = game.build.economy
 	station_prompt.visible = armed and game.flow.in_stage() and not _held and not companion_panel.is_open() \
-		and not get_tree().paused and (terminal.preview != "" or terminal.can_repair())
+		and not get_tree().paused and not racked() and (terminal.preview != "" or terminal.can_repair())
 	if station_prompt.visible:
 		station_prompt.sync(terminal, ACTIONS, screen_size())
 
@@ -392,6 +397,8 @@ func station_key(event: InputEvent) -> bool:
 	if not game.flow.in_stage() or pick.is_open() or briefing() or companion_panel.is_open() or not event.is_pressed() or event.is_echo():
 		return false
 	var terminal = game.build.economy
+	if racked() and not _companion_wanted(event):
+		return false
 	if _companion_wanted(event):
 		if not open_companion():
 			return false

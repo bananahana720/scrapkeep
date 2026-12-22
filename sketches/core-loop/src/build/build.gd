@@ -6,6 +6,7 @@ const ScrapField := preload("res://src/build/scrap_field.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const CalledShot := preload("res://src/build/called_shot.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
+const HookRacks := preload("res://src/build/hook_racks.gd")
 const RingRows := preload("res://src/core/ring_rows.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
@@ -83,6 +84,7 @@ var _combat
 var scrap
 var gates
 var fabricators
+var racks
 var field
 var field_rig := FieldRig.new()
 var accretion
@@ -248,6 +250,10 @@ func setup(ctx_ref) -> void:
 	clock = RunClock.new()
 	shop = Shop.new(ctx, self)
 	economy = preload("res://src/build/stations.gd").new(ctx.root)
+	racks = HookRacks.new()
+	racks.name = "HookRacks"
+	ctx.root.add_child(racks)
+	racks.setup(ctx)
 	lanes = Lanes.new()
 	makers = MakerBonuses.new(self)
 	ctx.build = self
@@ -1350,7 +1356,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	scrap.lay_out(ctx.terrain, ctx.terrain.scrap_lines(stage), ctx.flow.stage_def()["scrap_density"], ctx.rng)
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
 	scrap.set_deferred_sync(true)
-	fabricators.lay_out(ctx.terrain, stage, _class_id(), ctx.rng, ctx.run.parts)
+	fabricators.clear()
+	if not racks.lay_out(ctx.terrain, stage):
+		fabricators.lay_out(ctx.terrain, stage, _class_id(), ctx.rng, ctx.run.parts)
 	recompute(true)
 
 
@@ -1360,6 +1368,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	sync_relics()
 	scrap.clear()
 	fabricators.clear()
+	racks.clear()
 	gates.close()
 	field.clear()
 	_trail = 0.0
@@ -1942,6 +1951,7 @@ func _physics_process(delta: float) -> void:
 	if not horde_now or (b_tick % 3) == 0:
 		scrap.magnet_scale = sheet.magnet * effects.magnet_boost()
 	economy.step()
+	racks.step(ball, ctx.player.state.velocity, delta)
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
 	if ctx.flow.in_stage():
@@ -2027,7 +2037,10 @@ func _open_dear_ring(offers: Array, stage: int) -> void:
 	var right_drop := absf(right_at.y - (right_offer["at"] as Vector3).y)
 	var left_drop := absf(left_at.y - (left_offer["at"] as Vector3).y)
 	var at: Vector3 = left_at if left_drop + 0.5 < right_drop else right_at
-	fabricators.add_dear_ring(at, facing, relic_id, stage)
+	if not racks.sells():
+		fabricators.add_dear_ring(at, facing, relic_id, stage)
+	elif not ctx.stages.is_world_last(stage):
+		racks.hang_dear(at, facing, Relics.part_of(relic_id), stage)
 
 
 func _step_elements(ball: Vector3, delta: float) -> void:

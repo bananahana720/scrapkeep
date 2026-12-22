@@ -377,7 +377,7 @@ func _rebuild_pieces(parts: Array) -> void:
 
 
 func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piece_dirs: Array[Vector3], shown: int, horde_now: bool) -> void:
-	var piece := _piece(part_id)
+	var piece := piece(part_id)
 	for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if horde_now:
@@ -443,7 +443,7 @@ static func _tag_material(finish: Color) -> StandardMaterial3D:
 	return _cached_piece_material("tag:" + finish.to_html(), finish, 0.19, 0.44, 0.45)
 
 
-func _piece(part_id: String) -> Node3D:
+static func piece(part_id: String) -> Node3D:
 	var d: Resource = Parts.def(part_id)
 	var family: String = d.family if d != null else "stat"
 	var rarity: String = ItemGen.resolve_rarity(d.rarity) if d != null else ""

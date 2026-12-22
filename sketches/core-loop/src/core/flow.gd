@@ -379,7 +379,7 @@ func show_start_card() -> void:
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
 	var offered: bool = interactive and in_stage() and ctx.run.start_pick_pending() \
-			and not (host != null and host.kit_pick_due()) and not start_pick_waits()
+			and not (host != null and host.kit_pick_due()) and not start_pick_waits() and not gift_on_hooks()
 	var needs_stop: bool = ctx.run.start_pick.get("deferred", false) or (briefing and start_pick_at_yard())
 	_pick_on_stop = offered and (start_card.fight_live(self) or (needs_stop and not start_pick_open() and not pulled_up()))
 	start_card.set_interactive(interactive)
@@ -394,6 +394,11 @@ func show_start_card() -> void:
 	if host != null:
 		host.sync_start_card_pointer()
 		host.sync_briefing()
+
+
+# With harder shifts unlocked the card still has a second question, so it stays.
+func gift_on_hooks() -> bool:
+	return ctx.build != null and ctx.build.racks.gift_waits() and RunTier.top_unlocked(ctx.profile) < RunTier.HARD
 
 
 func start_pick_waits() -> bool:

@@ -34,9 +34,9 @@ static func part_price(stage: int, tier := 1, purchases := 0) -> int:
 	return int(round(float(base) * mult * pow(LINE_REPEAT_GROWTH, float(maxi(0, purchases)))))
 
 
-static func repair_price(stage: int, share := REPAIR_SHARE) -> int:
+static func repair_price(stage: int, share := REPAIR_SHARE, purchases := 0) -> int:
 	var base := base_price(stage, "repair")
-	return int(round(float(base) * (share / REPAIR_SHARE)))
+	return int(round(float(base) * (share / REPAIR_SHARE) * pow(LINE_REPEAT_GROWTH, float(maxi(0, purchases)))))
 
 
 static func dear_price(stage: int) -> int:
