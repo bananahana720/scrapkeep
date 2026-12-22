@@ -93,13 +93,13 @@ const GOLDEN_HASHES := {
 	"event_kinds.ACTIVITY_ROWS": "24c6ab907f0ebebb0591f5ab134f7dac72002f2617c8dc541de7facf7cc89768",
 	"event_kinds.LOOT_ROWS": "b8994ab7c9c8120badb0585d58e11043533ce5fdc55ef45d6d9cea429d62d92c",
 	"event_kinds.UI_ROWS": "b74acb43d11edb7aceb1a4ed67e538be4ed51533f17e5fc2db1d3a44f882c609",
-	"event_kinds.WORLD_ROWS": "d2eee8a19acb8ea896f67f2e1d26d51043b2a5344033da5ee86c4010acc1f847",
+	"event_kinds.WORLD_ROWS": "6937991a12abdd7a6cb74cb03dbb8d09b31293a8ad5b713848ce04aa0efd3c1a",
 	"event_kinds.THREAT_ROWS": "416e903fae944310bd492312f6fb7630c62b3f16f9f05f2789d7206019d431ad",
 	"event_kinds.ATTACK_ROWS": "a038dd726cd7a6352c5386c342036c7c8977aab25b5086adce81d85a86bd9b99",
 	"event_kinds.IMPACT": "5f6e775fb137e380a441ece806c938f58ccd524dd7fc613e9aa3d0fa9700f4e1",
 	"event_kinds.REACTIONS": "d69f61edda9075f25e0724226f87be0d35cb9688f1d840b76da4003371b92189",
 	"event_kinds.CODEX_CATEGORIES": "4a61092895a1a12b1981249a32217abfacddc1bdec293c03948ca9f245700016",
-	"objectives.ROWS": "4ae97d9c06ccc84881e4ff66b2ff69e69edafd025f2036e7a2b4ace01133b9da",
+	"objectives.ROWS": "3054640fb63db3aa8fb308732ab82161d20390e5b9274643b73fbcf2b74c5cef",
 	"lore_rows.ROWS": "27bf10713aea7329475ea16d03ba30be88458dc6897aad2f69e5981de42acf8f",
 	"music_rows.ROWS": "c4fed9fb2ee5b44c992e89878321dcd019a0e19b870d90c79d505ae017b946e2",
 	"windup_rows.ROWS": "5869d6d2acd2f9ce4d16a348006614d9f2366d4ed23a2d154d69621305464aba",
@@ -612,6 +612,7 @@ static func _objective_ids() -> Array:
 				for lesson in ["plate", "caps", "magnet", "unknown"]:
 					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"}, {"job": "knock_caisson"}, {"job": "hear_tube"}, {"job": "pick_tube"}, {"job": "ride_tube"}, {"job": "boost_tube"}, {"job": "slam_skip"}, {"job": "clear_skip"},
 							{"job": "ram_warden"}, {"job": "knock_prop"},
+							{"rope_goal": "ride_tram"}, {"rope_goal": "ride_wheel"}, {"rope_goal": "cut_rope"}, {"rope_goal": "ram_winch"},
 							{"job": "mind_dodge"}, {"job": "mind_strike"}, {"job": "mind_run_up"}, {"job": "mind_over"}, {"job": "mind_side"}, {"job": "mind_weight"}, {"job": "mind_behind"},
 							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
 						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
