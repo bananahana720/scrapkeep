@@ -9,6 +9,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Bindings := preload("res://src/core/bindings.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
@@ -387,6 +388,8 @@ func _check_moss_patch() -> void:
 	var grace_blocked: bool = is_equal_approx(run.hp, hp_during_grace) and run.consumable_grace_active()
 	# After grace expires, hits land again.
 	run.consumable_grace_left = 0.0
+	_player.set_velocity_now(Vector3.ZERO)
+	AttackBudget.reset_tree(self)
 	_combat._on_player_hit(10.0, Vector3.ZERO, "chaser")
 	var post_grace_hit: bool = run.hp < hp_during_grace
 	_t.check("moss_patch heals +35%, knocks enemies within 12 m, and grants 1.5 s grace",

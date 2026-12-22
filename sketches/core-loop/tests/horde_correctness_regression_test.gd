@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const LoadSlot := preload("res://tools/load_slot.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -721,6 +722,17 @@ func _test_pool_resets() -> void:
 	_t.check("enemy: reset_for_pool clears _juice_number_key metadata",
 		had_key_before and not pooled_e.has_meta("_juice_number_key"))
 	pooled_e.free()
+
+	for kind in ["chaser", "lobber"]:
+		var body = _game.combat.spawn_enemy(kind, Vector3.ZERO)
+		body.rotation.y = 1.15
+		body.take_rank(PackMuster.ranks([kind, kind])[0])
+		_t.check("%s ranking keeps its heading" % kind, is_equal_approx(body.rotation.y, 1.15) and body.scale.x > 1.0)
+		body.reset_for_pool()
+		_t.check("%s returns to the pool without a facing or a rank" % kind,
+			body.basis == Basis.IDENTITY and not body.leads_pack and not body.has_meta("pack_lead")
+			and body.body_size == 1.0 and body.mark_size == 1.0)
+		body.free()
 
 
 func _test_custom_move_far_lod_and_yaw_reset(ball: Vector3) -> void:

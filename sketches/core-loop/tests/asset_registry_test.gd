@@ -145,6 +145,14 @@ func _measure(path: String) -> Dictionary:
 	return {"tris": tris, "verts": verts, "draws": draws}
 
 
+# A texture stack is one sheet of equal layers. The cap holds for each layer.
+func _layers(path: String) -> Vector2i:
+	var row := ConfigFile.new()
+	if row.load(path + ".import") != OK or row.get_value("remap", "importer", "") != "2d_array_texture":
+		return Vector2i.ONE
+	return Vector2i(row.get_value("params", "slices/horizontal", 1), row.get_value("params", "slices/vertical", 1))
+
+
 func _run() -> void:
 	var measure_only := OS.get_environment("SCRAPKEEP_AB_MEASURE") == "1"
 	var registry = _json(REGISTRY)
@@ -186,7 +194,8 @@ func _run() -> void:
 		var e: Dictionary = entries[path]
 		if path.get_extension() != "glb":
 			var img := Image.load_from_file(ProjectSettings.globalize_path(path))
-			var side := maxi(img.get_width(), img.get_height()) if img != null else -1
+			var grid := _layers(path)
+			var side := maxi(img.get_width() / grid.x, img.get_height() / grid.y) if img != null else -1
 			print("%-48s %-12s %-5s longest side %d, cap %d" % [path.trim_prefix(ROOT + "/"), "texture", str(e["ships"]), side, max_side])
 			_check(side > 0 and side <= max_side, "%s longest side %d within %d" % [path, side, max_side])
 			continue
