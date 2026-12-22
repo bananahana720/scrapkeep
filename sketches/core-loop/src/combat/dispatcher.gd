@@ -1,6 +1,7 @@
 extends "res://src/combat/creature_counter.gd"
 
 const Projectile := preload("res://src/combat/projectile.gd")
+const PackMuster := preload("res://src/combat/pack_muster.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
@@ -379,7 +380,7 @@ func attack_lead(_to_ball: Vector3) -> float:
 
 
 func _commit(to_ball: Vector3) -> Node3D:
-	_face(to_ball)
+	_facing(-to_ball)
 	_flush_active = _flush_ready()
 	_pod_returned = false
 	_siren_fx_t = 0.0
@@ -404,11 +405,6 @@ func _voice(tele: Node3D) -> void:
 		cues.tell(self)
 	else:
 		special_tell.emit("tell")
-
-
-func _face(to_ball: Vector3) -> void:
-	if to_ball.length() > 0.5:
-		rotation.y = atan2(-to_ball.x, -to_ball.z)
 
 
 class ReturningCargoPod extends Node3D:
@@ -519,7 +515,7 @@ func _go_live() -> void:
 			FxLibrary.burst(world_root, "slam_dust", landing, 14)
 			FxLibrary.burst(world_root, "brass_spark", landing + Vector3.UP * 0.4, 12)
 		if standing_adds() < ADD_CAP:
-			var add: Node3D = fleet.combat.spawn_enemy("chaser", landing + Vector3.UP * 1.2)
+			var add: Node3D = fleet.combat.muster(PackMuster.recruit("chaser"), landing + Vector3.UP * 1.2)
 			if add != null:
 				if "_rest" in add:
 					add._rest = 0.0
@@ -534,7 +530,7 @@ func _go_live() -> void:
 		out.y = 0.0
 		var dir := out.normalized() if out.length() > 0.1 else -global_basis.z
 		hit_player.emit(float(ESCALATION[escalation]["damage"]), dir * DROP_SHOVE + Vector3.UP * 3.0)
-	var add: Node3D = fleet.combat.spawn_enemy(String(ESCALATION[escalation]["kind"]), landing + Vector3.UP * 1.2)
+	var add: Node3D = fleet.combat.muster(PackMuster.recruit(String(ESCALATION[escalation]["kind"])), landing + Vector3.UP * 1.2)
 	if not _hit_since_drop:
 		_escalate(mini(escalation + 1, ESCALATION.size() - 1))
 	_hit_since_drop = false

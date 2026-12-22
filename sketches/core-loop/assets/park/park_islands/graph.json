@@ -1,21 +1,24 @@
 {
-  "bake_sha256": "132cf138aa3f645cf996ec4428ebb1e4d6c021d063053b81a9bdda0b27c51d85",
+  "bake_sha256": "9111a96c80174a20266ff2827585c3cca8a50029c9690a3a6798e49a231d2a99",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 907412,
-  "edges": 328483,
+  "bytes": 907632,
+  "edges": 328480,
+  "files": {
+    "deposits.bin": "bc00bfb4d126519bb906c4335e7f7a69bedc71e14cf59849b68baa4bf639cd38"
+  },
   "first_failed": "",
   "flags": {
     "deck": 1416,
     "door_ok": 39522,
     "line": 411,
     "open": 40594,
-    "sight_ok": 10872,
+    "sight_ok": 10869,
     "under": 0
   },
   "full_visit_m": 2264,
   "full_visit_ratio": "1.762",
-  "graph_sha256": "8a30b8804059c70139d53e0383f4d19aabf90ebc5af374b8d2c149d37e279e2e",
+  "graph_sha256": "ec0305c1194170ac3041b3dc6d00f2181c03495a877c420063a29e373a3d1fa2",
   "line_errors": [],
   "line_path_nodes": 150,
   "longest_est_m": 2277,
@@ -252,7 +255,7 @@
       "value": 1.762
     }
   ],
-  "tool_sha256": "4eab2962417a3ebfaab8ed430f149c019881d0bc5bb33778048d9fc735d646a5",
+  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
   "zones": {
     "anchors": [
       {
@@ -304,7 +307,7 @@
         "viable": false
       },
       {
-        "cost": 1218.1,
+        "cost": 1218.2,
         "d_landmark": 85.3,
         "name": "keel_rib_e",
         "on_route": true,
@@ -402,9 +405,9 @@
     ],
     "count": 238,
     "crossings": {
-      "drop": 109,
+      "drop": 110,
       "ride": 25,
-      "walk": 455
+      "walk": 454
     },
     "hidden": [
       {

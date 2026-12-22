@@ -260,6 +260,7 @@ const menu = ms("SCRAPKEEP_MENU_READY"),
 const cold = cold30 ? coldLaunch(output, control, change) : undefined;
 const roster = rosterWindow(output, press, ms("LIVE_PILOT"), Boolean(warm));
 const startupFrames = frameWindow(output, menu, control, 250);
+const firstRollFrames = frameWindow(output, pick, rolling, 250);
 const rideFrames = ride ? frameWindow(output, ms("LIVE_RIDE"), roll, 100) : undefined;
 const plays = [...output.matchAll(/LIVE_PLAY stage=(\d+) samples=(\d+) max_us=(\d+)/g)].map(
   (m) => ({ stage: +m[1], samples: +m[2], maxMs: +m[3] / 1000 }),
@@ -275,6 +276,7 @@ console.log({
   stillByPhase,
   startupStill,
   startupFrames,
+  firstRollFrames,
   roster,
   rideFrames,
   compilations,
@@ -303,6 +305,7 @@ if (
   firstMotion > 2000 ||
   !(menu <= 5000) ||
   !startupFrames.passed ||
+  !firstRollFrames.passed ||
   !roster.passed ||
   (earlyPlay &&
     (!/LIVE_PRESS ms=\d+ pending_load=1/.test(output) ||
@@ -312,9 +315,9 @@ if (
   (cold30 && !cold.passed) ||
   (warm && (rolling - pick > 2000 || output.includes("SCRAPKEEP_BOOT first_start=true"))) ||
   !(roll > change) ||
+  (stage === 2 && roll - change >= 1000) ||
   (ride &&
     (!(change > ms("LIVE_RIDE")) ||
-      roll - change >= 1000 ||
       !rideFrames.passed ||
       !(stillByPhase.ride <= 100 && stillByPhase.change < 100))) ||
   !compilations.stage1 ||

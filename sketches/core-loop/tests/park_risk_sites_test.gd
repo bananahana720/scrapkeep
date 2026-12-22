@@ -61,8 +61,8 @@ func _run() -> void:
 	var first: Dictionary = good["miniboss_sites"][0]
 	var mid: Dictionary = good["miniboss_sites"][1]
 
-	var other_line := {"id": "dam_west_wash", "route": "west_wash_run", "hazards": ["west_wash_flash_flood"], "reward": "west_wash",
-		"payload": {"kind": "relic_vault", "at": [-120, -88], "cores": 1}}
+	var other_line := {"id": "dam_crest", "route": "crest_line", "hazards": ["east_bench_dropship"], "reward": "east_abutment",
+		"payload": {"kind": "relic_vault", "at": [170, 585], "cores": 1}}
 	_red("held-out: a different valid dam line stays green", RiskSites.validate(_with_risk(good, [other_line]), park, graph), false)
 	_red("schema mismatch turns red", RiskSites.validate(_with(good, {"schema": "scrapkeep-sites/0"}), park, graph), true, "schema:")
 	_red("map mismatch turns red", RiskSites.validate(_with(good, {"map": "park_flume"}), park, graph), true, "map:")

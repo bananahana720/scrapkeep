@@ -377,13 +377,22 @@ func _after_slam() -> void:
 	_enter(State.CUE)
 
 
+# The pushes its two attacks ask for: out from the slam, along the charge.
+static func slam_push(away: Vector3) -> Vector3:
+	return away * SLAM_SHOVE + Vector3.UP * 5.0
+
+
+static func charge_push(along: Vector3) -> Vector3:
+	return along * CHARGE_SHOVE + Vector3.UP * 3.0
+
+
 func _land_slam() -> void:
 	var ring := telegraph()
 	if ring != null and ring.contains(_ball()):
 		var away := _flat_to_ball()
 		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
 		hits_landed += 1
-		deal_big_hit(away * SLAM_SHOVE + Vector3.UP * 5.0)
+		deal_big_hit(slam_push(away))
 	_after_slam()
 
 
@@ -395,7 +404,7 @@ func _check_charge(lane: Node3D) -> void:
 		return
 	_landed = true
 	hits_landed += 1
-	deal_big_hit(lane.dir * CHARGE_SHOVE + Vector3.UP * 3.0)
+	deal_big_hit(charge_push(lane.dir))
 
 
 func _open_weak_window() -> void:

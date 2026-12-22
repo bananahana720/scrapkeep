@@ -18,6 +18,7 @@ const FALTER_SECONDS := 0.5
 const FLIGHT_SECONDS := 3.0
 const ARC_RISE := 9.0
 const KNOCK_SECONDS := 1.0
+const FALL_ACCEL_FRACTION := 0.6
 const CLIMB_SECONDS := 2.0
 const BOWL_DROP := 30.0
 const MARK_M := 9.0
@@ -117,13 +118,13 @@ func crossing(hand) -> Vector3:
 	return _hub + (_flat(hand.home + perch_offsets[perch]) - _hub).normalized() * 19.5
 
 
-func strike_ground(hand, ring, scale: float, cross_mark = null) -> void:
+func strike_ground(hand, ring, cross_mark = null) -> void:
 	lightning_at.emit(ring.center)
 	var ball: Vector3 = hand.target.shown_position()
 	if is_instance_valid(cross_mark):
 		lightning_at.emit(cross_mark.center)
 	if ring.contains(ball) or (is_instance_valid(cross_mark) and cross_mark.contains(ball)):
-		hand.deal_big_hit(Vector3.UP * 4.0, scale)
+		hand.deal_big_hit(Vector3.UP * 4.0)
 
 
 func charge_allowed(warden) -> bool:
@@ -290,7 +291,11 @@ func _spires(warden, delta: float) -> Vector3:
 				knocked_down.emit(warden.home + _to)
 				attack_landed.emit("knock_down")
 				return _to
-			return _from.lerp(_to, s * s)
+			# Accelerate for the first 60%, then fall at terminal speed.
+			# Even the 39 m drop from the apex lands at 55.7 m/s.
+			var ramp := minf(s, FALL_ACCEL_FRACTION)
+			var distance := 0.5 * ramp * ramp / FALL_ACCEL_FRACTION + (s - ramp)
+			return _from.lerp(_to, distance / (1.0 - 0.5 * FALL_ACCEL_FRACTION))
 		"down":
 			return _to
 		"climb":
