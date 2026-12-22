@@ -41656,6 +41656,386 @@
    "collision_boxes": [
     {
      "center": [
+      -1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_neg_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_pos_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.25,
+      -0.035
+     ],
+     "name": "plate",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      3.0,
+      1.54,
+      0.21
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_gauge_board_1",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_1.glb",
+   "pivot": "floor, middle; face towards -z (upstream)",
+   "provenance": {
+    "note": "Enamel gauge board 1: ruler, red high water mark, big worn number",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 694
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 7,
+   "id": "canal_gauge_board_1_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeShardMid",
+    "GaugeShardNegX",
+    "GaugeShardPosX",
+    "GaugeStumps"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_1_broken.glb",
+   "pivot": "model origin as the whole board",
+   "provenance": {
+    "note": "Post stumps (they stay) and the plate torn in three, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 1150
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_neg_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_pos_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.25,
+      -0.035
+     ],
+     "name": "plate",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      3.0,
+      1.54,
+      0.21
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_gauge_board_2",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_2.glb",
+   "pivot": "floor, middle; face towards -z (upstream)",
+   "provenance": {
+    "note": "Enamel gauge board 2: ruler, red high water mark, big worn number",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 742
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 7,
+   "id": "canal_gauge_board_2_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeShardMid",
+    "GaugeShardNegX",
+    "GaugeShardPosX",
+    "GaugeStumps"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_2_broken.glb",
+   "pivot": "model origin as the whole board",
+   "provenance": {
+    "note": "Post stumps (they stay) and the plate torn in three, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 1198
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_neg_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_pos_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.25,
+      -0.035
+     ],
+     "name": "plate",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      3.0,
+      1.54,
+      0.21
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_gauge_board_3",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_3.glb",
+   "pivot": "floor, middle; face towards -z (upstream)",
+   "provenance": {
+    "note": "Enamel gauge board 3: ruler, red high water mark, big worn number",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 742
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 7,
+   "id": "canal_gauge_board_3_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeShardMid",
+    "GaugeShardNegX",
+    "GaugeShardPosX",
+    "GaugeStumps"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_3_broken.glb",
+   "pivot": "model origin as the whole board",
+   "provenance": {
+    "note": "Post stumps (they stay) and the plate torn in three, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 1198
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_neg_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      1.05,
+      0.95,
+      0.13
+     ],
+     "name": "post_pos_x",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      0.4,
+      1.9,
+      0.38
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      1.25,
+      -0.035
+     ],
+     "name": "plate",
+     "node": "GaugeBoard",
+     "shape": "box",
+     "size": [
+      3.0,
+      1.54,
+      0.21
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_gauge_board_4",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeBoard"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_4.glb",
+   "pivot": "floor, middle; face towards -z (upstream)",
+   "provenance": {
+    "note": "Enamel gauge board 4: ruler, red high water mark, big worn number",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 730
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 7,
+   "id": "canal_gauge_board_4_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "GaugeShardMid",
+    "GaugeShardNegX",
+    "GaugeShardPosX",
+    "GaugeStumps"
+   ],
+   "path": "res://assets/models/world_one/canal_gauge_board_4_broken.glb",
+   "pivot": "model origin as the whole board",
+   "provenance": {
+    "note": "Post stumps (they stay) and the plate torn in three, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    3.0,
+    2.02,
+    0.46
+   ],
+   "tris": 1186
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
       0.037,
       2.007,
       -0.016
@@ -41910,6 +42290,72 @@
     9.0
    ],
    "tris": 2220
+  },
+  {
+   "class": "prop",
+   "collision_boxes": [
+    {
+     "center": [
+      0.0,
+      0.61,
+      0.0
+     ],
+     "name": "rail",
+     "node": "Rail",
+     "shape": "box",
+     "size": [
+      10.0,
+      1.22,
+      0.2
+     ]
+    }
+   ],
+   "draws": 2,
+   "id": "canal_rail",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "Rail"
+   ],
+   "path": "res://assets/models/world_one/canal_rail.glb",
+   "pivot": "floor, middle; along x",
+   "provenance": {
+    "note": "10 m two-pipe handrail on six bolted posts with painted bands",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    10.22,
+    1.25,
+    0.4
+   ],
+   "tris": 1432
+  },
+  {
+   "class": "chunk",
+   "collision_boxes": [],
+   "draws": 6,
+   "id": "canal_rail_broken",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "RailEnds",
+    "RailLength1",
+    "RailLength2",
+    "RailLength3",
+    "RailLength4"
+   ],
+   "path": "res://assets/models/world_one/canal_rail_broken.glb",
+   "pivot": "model origin as the whole rail",
+   "provenance": {
+    "note": "The two end posts with torn pipe and four stumps (they stay) and four bent lengths, in place",
+    "recipe": "tools/blender/world_one/canal_gauge_rail.py"
+   },
+   "ships": true,
+   "size_m": [
+    10.22,
+    1.22,
+    0.9
+   ],
+   "tris": 1632
   },
   {
    "class": "prop",
@@ -47001,6 +47447,14 @@
   "camp_trophy_wall",
   "camp_winch_drone",
   "camp_winch_drone_remains",
+  "canal_gauge_board_1",
+  "canal_gauge_board_1_broken",
+  "canal_gauge_board_2",
+  "canal_gauge_board_2_broken",
+  "canal_gauge_board_3",
+  "canal_gauge_board_3_broken",
+  "canal_gauge_board_4",
+  "canal_gauge_board_4_broken",
   "canal_intake_board",
   "canal_intake_board_broken",
   "canal_lip",
@@ -47008,6 +47462,8 @@
   "canal_lip_detail2",
   "canal_pig",
   "canal_pig_rack",
+  "canal_rail",
+  "canal_rail_broken",
   "canal_stoplog",
   "canal_stoplog_frame",
   "canal_stoplog_line",
