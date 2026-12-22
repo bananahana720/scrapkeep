@@ -146,7 +146,6 @@ const EXPOSED_FACES := {
 	"dam_headrace_drop_1": CANAL,
 	"dam_headrace_drop_2": CANAL,
 }
-const ESCARPMENT := {"path": "res://assets/models/park/spillway_escarpment.glb", "range_m": 0.0, "shadow": false}
 const SKY_LIGHT := preload("res://assets/park/spillway_skylight.tres")
 # Each cell holds the actual silhouette and height of the rock or steel overhead.
 # Outlines enclose the penumbra in metres on the projection plane.
@@ -166,7 +165,6 @@ const CROSSINGS := {
 }
 const RELIEF := {
 	"landmark_dam": [
-		ESCARPMENT,
 		{"path": "res://assets/models/park/spillway_eye_shelves.glb", "feet": [Vector3(-29, 121, 148), Vector3(19, 121, 148)], "range_m": 310.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_cableway.glb", "feet": [Vector3(46, 18, 531), Vector3(99, 18, 574)], "range_m": 237.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_apron_banks.glb", "range_m": 225.0, "shadow": false},
@@ -178,7 +176,6 @@ const RELIEF := {
 		{"path": "res://assets/models/park/spillway_seep.glb", "range_m": 222.0, "shadow": false},
 	],
 	"landmark_penstock_tower": [
-		ESCARPMENT,
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_pump_house.glb", "range_m": 208.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_exchanger.glb", "range_m": 252.0, "shadow": false},
@@ -195,13 +192,13 @@ const RELIEF := {
 	],
 }
 const RELIEF_SURFACES := {
-	"Escarpment": preload("res://assets/park/spillway_rim.tres"),
 	"Spring": preload("res://assets/park/spillway_spring.tres"),
 	"PondBank": preload("res://assets/park/spillway_pond_bank.tres"),
 	"Cutbank": SANDSTONE,
 	"ShaleFan": preload("res://assets/park/spillway_scree.tres"),
 	"Foundry": FOUNDRY,
 	"Spindrift": preload("res://assets/park/spillway_chute.tres"),
+	"Outlet": preload("res://assets/park/spillway_jet.tres"),
 	"SeepGarden": preload("res://assets/park/spillway_rosette.tres"),
 	"Drift": preload("res://assets/park/spillway_spray.tres"),
 }
