@@ -44,7 +44,7 @@ const EXPECTED := {
 }
 
 # The lab's winners are the shipping defaults: a bare Tuning reports each one.
-const DEFAULTS := {"scrap_mode": "armor", "wear": "on", "music": "ace", "warden_form": "form", "discovery": "cards", "telegraph": "tape",
+const DEFAULTS := {"scrap_mode": "armor", "wear": "on", "music": "ace", "warden_form": "form", "discovery": "cards", "telegraph": "lamp",
 	"world_one_builds": "on", "hotwire_shell": "on", "hotwire_tread": "on", "grip": "on", "steer_at_speed": "on",
 	"heat": "on", "posts": "on", "overtime": "on", "approach": "on", "set_director": "on",
 	"called_shot": "off", "carry_core": "on", "marked_hull": "off"}

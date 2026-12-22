@@ -217,7 +217,6 @@ func _physics_process(_delta: float) -> bool:
 	lessons.step(0.016)
 	_report("three slams on the core retire it", far_uses == 0 and lessons.retired("slam") and not "slam" in lessons.shown_ids(),
 		"a slam %.0f m off counted %d; slam uses %d, shown %s" % [lessons.SLAM_REACH + 1.0, far_uses, profile.uses("slam"), lessons.shown_ids()])
-	_plate_lesson(lessons)
 	_game.flow.warden = real_warden
 	core.queue_free()
 	_game.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
@@ -225,6 +224,7 @@ func _physics_process(_delta: float) -> bool:
 	var reread := UiProfile.new(_game.storage_dir)
 	_report("persisted", reread.uses("roll") == 3 and reread.uses("slam") == 3,
 		"a profile read back holds roll %d, slam %d (a slam with no open core adds none)" % [reread.uses("roll"), reread.uses("slam")])
+	_plate_lesson(lessons)
 	print("first_steps_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 	return true
@@ -253,8 +253,10 @@ func _plate_lesson(lessons) -> void:
 	stub.state = "shattered"
 	lessons.step(0.016)
 	_report("not on the ground, and not once the plate is broken", not rolling and not "slam" in lessons.shown_ids(), "rolling %s, broken %s" % [rolling, lessons.shown_ids()])
+	# A saved count only rises, so count on from one above the file's.
+	lessons.profile.glyph_uses["slam"] = 5
 	_game.events.slammed.emit(stub.at, 1.0, 1.0)
-	_report("a slam on it counts", lessons.profile.uses("slam") == 1, "%d" % lessons.profile.uses("slam"))
+	_report("a slam on it counts", lessons.profile.uses("slam") == 6, "%d" % lessons.profile.uses("slam"))
 	_game.ctx.destructibles = pieces
 	stub.free()
 	lessons.profile.glyph_uses.clear()

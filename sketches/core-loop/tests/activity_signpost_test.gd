@@ -9,7 +9,7 @@ const Activities := preload("res://src/world/activities.gd")
 
 # Activity signposting: every unfinished activity site gets one amber edge target in its own
 # row's colour while the Warden fight is not engaged; a finished site gets none; engaging the
-# fight hides them and the Warden target stays; disengaging brings them back. The Warden is the
+# fight hides them, and the goal's lamp with them; disengaging brings them back. The Warden is the
 # plate's goal from the drop; the find_activity row comes before the Warden rows only when the
 # beacon is sealed, the fight is not engaged and the ball is at a site it has started
 # (activities.gd at_hand), and never in the gates. A finished goal is ticked on the plate for
@@ -77,6 +77,14 @@ func _run() -> void:
 	_t.check("a3_a_site_not_started_is_not_at_hand_even_beside_it", acts.at_hand(near) == null)
 	site.started = true
 	_t.eq("a3_started_and_near_it_is_at_hand", [acts.at_hand(near) == site, acts.at_hand(far) == null], [true, true])
+	# Near the Warden nothing else calls, not even a started site.
+	var hub: Vector3 = _game.flow.warden.global_position
+	_game.player.reset_to(near)
+	_game.flow.warden.global_position = near + Vector3(EdgeMarkers.WARDEN_NEAR.x - 20.0, 0.0, 0.0)
+	await physics_frame
+	await physics_frame
+	_t.eq("a3_beside_the_warden_the_warden_keeps_the_row", hud.objective_reading()["id"], "find_warden")
+	_game.flow.warden.global_position = near + Vector3(EdgeMarkers.WARDEN_NEAR.y * 3.0, 0.0, 0.0)
 	_game.player.reset_to(near)
 	await physics_frame
 	await physics_frame
@@ -189,13 +197,10 @@ func _run() -> void:
 
 	hud._engaged = true
 	hud._process(0.0)
-	var warden_kept := false
-	for target in markers.targets():
-		if target["kind"] == "warden_engaged":
-			warden_kept = true
-	_t.check("c_engaged_hides_activities", _activity_targets(markers).is_empty() and warden_kept, "no activity target, warden target %s" % warden_kept)
+	_t.check("c_engaged_hides_activities_and_the_lamp", markers.targets().is_empty(), "%s" % [markers.targets()])
 	_t.check("c_plate_not_activity_when_engaged", hud.objective_reading()["id"] != "find_activity", hud.objective_reading()["id"])
 
+	_game.flow.warden.global_position = hub
 	hud._engaged = false
 	hud._process(0.0)
 	_t.check("d_disengage_restores", _activity_targets(markers).size() == sites.size(), "%d targets" % _activity_targets(markers).size())

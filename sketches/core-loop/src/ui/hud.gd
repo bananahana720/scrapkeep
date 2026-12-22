@@ -1595,7 +1595,7 @@ func layout(size: Vector2) -> void:
 		var bar_size: Vector2 = ability_bar.bar_size(maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2))
 		var bar_y := bottom.position.y + (bottom.size.y - bar_size.y) * 0.5
 		var beside := MARGIN + BallGauge.EXTENT + float(UiTokens.GAP_L)
-		ability_bar.position = Vector2(beside, minf(bar_y, size.y - MARGIN - bar_size.y))
+		ability_bar.position = Vector2(beside, maxf(minf(bar_y, size.y - MARGIN - bar_size.y), bottom.position.y))
 		var slot_mid := bar_y + AbilityBar.SLOT * 0.5
 		if _health != null and _companion != null and _cogs != null:
 			_health.position = Vector2(MARGIN, size.y - MARGIN - _health.size.y)

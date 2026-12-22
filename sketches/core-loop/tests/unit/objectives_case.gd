@@ -64,6 +64,9 @@ class FakeKit extends RefCounted:
 class FakeBall extends RefCounted:
 	var kit := FakeKit.new()
 
+	func shown_position() -> Vector3:
+		return Vector3(10.0, 2.0, -80.0)
+
 
 class FakeWarden extends RefCounted:
 	var spec := {"park_landmark": true}

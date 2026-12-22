@@ -11,7 +11,8 @@ const AimReticle := preload("res://src/ui/aim_reticle.gd")
 
 # Integration I2, the screen layout from the first windowed visual QA pass:
 #   - the four bands (top, toasts, prompts, bottom) never overlap at 1600x900 or
-#     1280x720, and every HUD piece sits inside its own band at both sizes;
+#     1280x720, and every HUD piece sits inside its own band at both sizes, the gauge and
+#     the purse in their corner, which no prompt enters;
 #   - at both sizes no two bottom pieces overlap, the cog wallet and the chain counter
 #     included, with every gauge shown, Moss's hook pinned on the wallet and four tubes on the rail;
 #   - three identical toasts show once, and the band holds one (v2: the newest wins);
@@ -123,10 +124,15 @@ func _check_pieces() -> void:
 			for region in pieces:
 				var band := ScreenRegions.rect(region, size)
 				for r in pieces[region]:
-					if not band.grow(0.5).encloses(r):
+					var cornered: bool = region == "bottom" and ScreenRegions.corner(size).encloses(r)
+					if not cornered and not band.grow(0.5).encloses(r):
 						outside.append("%s %s in %s" % [region, r, band])
 			_report("hud pieces %dx%d%s" % [size.x, size.y, " with the stage card" if card else ""], outside.is_empty(),
 				"every HUD piece inside its band; outside: %s" % [outside])
+			var low := Vector2(120.0, 40.0)
+			var prompt := Rect2(ScreenRegions.clamp_prompt(Vector2(0.0, size.y), low, size), low)
+			_report("a prompt stays out of the gauge's corner %dx%d" % [size.x, size.y], not prompt.intersects(ScreenRegions.corner(size))
+				and Rect2(Vector2.ZERO, size).encloses(prompt), "prompt %s" % prompt)
 	_hud._restart.set_fraction(0.0)
 	for size in SIZES:
 		_check_bottom_apart(size)

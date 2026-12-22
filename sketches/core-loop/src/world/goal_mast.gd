@@ -162,8 +162,7 @@ func _build() -> void:
 	_lantern.position = Vector3(ARM_M, TALL_M - 1.0, 0.0)
 	add_child(_lantern)
 	_lantern.add_child(_part("Hood", _hood(), steel))
-	_glass = StandardMaterial3D.new()
-	_glass.albedo_color = LIGHT
+	_glass = PropMeshes.weathered_material(LIGHT, 0.4, 0.0).duplicate()
 	_glass.emission_enabled = true
 	_glass.emission = LIGHT
 	_lantern.add_child(_part("Glass", _pane(), _glass))

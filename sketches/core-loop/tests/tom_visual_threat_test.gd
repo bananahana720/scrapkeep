@@ -79,6 +79,11 @@ func _mark(d: Dictionary, role: String) -> Dictionary:
 
 func _check_threat_winner_and_traps() -> void:
 	Threat.reset_for_tests()
+	var lit := Telegraph.lane(_world, _ground, Threat.Type.LANE, Vector3(0.0, 0.0, -30.0), Vector3.FORWARD, 10.0, 2.4)
+	_report("a red light carries no teeth", Threat.look() == "lamp" and _mark(lit.descriptor(), "teeth").is_empty(), "look %s" % Threat.look())
+	lit.free()
+	# Teeth belong to the painted tape, which stays a choice.
+	Threat.set_look("tape")
 	_report("winner defaults to Proto V-A", Threat.visual_proto == "A"
 			and is_equal_approx(Threat.underlay_width(), 0.12)
 			and is_equal_approx(Threat.hostile_area_alpha(), 0.13),
@@ -108,6 +113,7 @@ func _check_threat_winner_and_traps() -> void:
 	Threat.reset_for_tests()
 	_report("reset_for_tests restores visual_proto", Threat.visual_proto == "A", "proto=%s" % Threat.visual_proto)
 
+	Threat.set_look("tape")
 	var owned := Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(30.0, 0.0, 0.0), 6.0, 3.5, Palette.AMBER)
 	var od: Dictionary = owned.descriptor()
 	var owned_teeth: int = _mark(od, "teeth").get("tris", PackedVector3Array()).size()

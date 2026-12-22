@@ -272,7 +272,7 @@ func _initialize() -> void:
 
 	var cog := Hud.CogChip.new()
 	cog.set_hook(2)
-	_t.check("W1-118: CogChip with hook exposes SAND and AMBER word_colors", Capture._word_colors(cog).size() == 2)
+	_t.check("W1-118: CogChip with hook writes in the one cream", Capture._word_colors(cog) == [Palette.LEDGER_CREAM])
 	cog.free()
 
 	var gg := Gauge.new("res_health", 120.0, false, "HEALTH")
@@ -293,8 +293,8 @@ func _initialize() -> void:
 	var piece := WhyCallout.Piece.new()
 	piece.color = Palette.ARC
 	piece.label = "WRECK"
-	_t.check("W1-118: WhyCallout.Piece word_colors matches lightened color",
-		Capture._word_colors(piece)[0].is_equal_approx(Palette.ARC.lightened(0.35)))
+	_t.check("W1-118: WhyCallout.Piece writes in the one cream, whatever just happened",
+		Capture._word_colors(piece)[0].is_equal_approx(Palette.LEDGER_CREAM))
 	piece.free()
 
 	var fs := FirstSteps.new()

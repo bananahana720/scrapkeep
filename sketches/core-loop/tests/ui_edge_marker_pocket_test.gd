@@ -131,7 +131,10 @@ func _live() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var want := EdgeMarkers.pocket_targets(doors, markers.discovered, ball, ground)
 	_t.eq("live: targets() carries the rule's pocket targets", pockets.call().size(), want.size())
-	# Put the ball beside the first door on the real terrain: that door must show.
+	# Put the ball beside the first door on the real terrain: that door must show. The Warden is
+	# taken out, for near it no side place is offered.
+	var warden = _game.flow.warden
+	_game.flow.warden = null
 	if not doors.is_empty():
 		var at: Vector2 = doors[0]["at"]
 		_game.player.reset_to(Vector3(at.x + 30.0, _game.world.terrain.height(at.x + 30.0, at.y) + 2.0, at.y))
@@ -145,6 +148,7 @@ func _live() -> void:
 		for i in 5:
 			await physics_frame
 		_t.check("live: the door 300 m away does not show", not pockets.call().any(func(t): return t["pocket"] == doors[0]["id"]))
+	_game.flow.warden = warden
 		# A new run forgets what the last run found: door keys repeat across runs, so a door found
 		# in run 1 must not show in run 2 until the player sees it again.
 		_t.check("live: run 1 latched the doors", not markers.discovered.is_empty())
