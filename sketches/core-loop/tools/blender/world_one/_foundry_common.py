@@ -46,13 +46,13 @@ C_BRASS_DK = (0.56, 0.42, 0.18)      # tarnished aged brass
 C_COPPER = (0.74, 0.42, 0.24)        # copper coil / piping
 
 C_TEAL = (0.22, 0.48, 0.46)          # weathered riveted teal steel
-C_TEAL_EYE = (0.28, 0.92, 0.84)      # clean standout teal for hookable lifting eye
+C_TEAL_EYE = (0.44, 0.98, 0.92)      # clean standout teal for hookable lifting eye
 C_TEAL_DK = (0.14, 0.30, 0.30)       # deep shaded teal
 
 C_WOOD = (0.56, 0.44, 0.32)          # weathered plank walkway / ship rail
 C_WOOD_DK = (0.34, 0.26, 0.19)       # damp/sooty timber
 C_BENCH_GREEN = (0.26, 0.42, 0.32)   # stolen park bench slat paint
-C_DOOR_RED = (0.64, 0.22, 0.17)      # stolen painted front door
+C_DOOR_RED = (0.82, 0.30, 0.22)      # stolen painted front door (bright enough under bowl shadow)
 C_DOOR_TRIM = (0.82, 0.78, 0.70)     # peeled cream door panel trim
 C_PORCELAIN = (0.84, 0.82, 0.76)     # stolen clawfoot bathtub enamel
 C_PORCELAIN_CHIP = (0.24, 0.23, 0.22)  # chipped iron edges on tub

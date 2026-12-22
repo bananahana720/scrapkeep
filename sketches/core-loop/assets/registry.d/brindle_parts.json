@@ -22,7 +22,7 @@
    "loader": "src/presentation/brindle_perch.gd (Brindle suspended Admiral chair)",
    "provenance": {
     "recipe": "tools/blender/world_one/fd_chair.py",
-    "solid_box": [3.73, 3.16, 2.91],
+    "solid_box": [3.73, 3.16, 3.13],
     "note": "Tufted barber chair bolted to brass ship's binnacle with pedal-car footrest, steel lamp bails, order lamps (Lamp_L, Lamp_R), and megaphone horn (Horn). Brindle sits at (0,-0.2,0) facing -Z; cables hold (±1.56, 1.45, 0.97)."
    },
    "exception": {"tris": 9000, "verts": 9000, "draws": 10},

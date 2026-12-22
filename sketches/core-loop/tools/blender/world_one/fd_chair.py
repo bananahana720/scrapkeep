@@ -99,17 +99,17 @@ def _add_frame(root):
     # Upholstered barber headrest roll (peaking near y=1.88 m)
     gcyl_rot(p, "teal_paint", 0.16, 0.16, 1.18, (0.0, 1.68, 1.00), (0, 0, math.pi * 0.5), fc.C_LEATHER, segs=10)
 
-    # SHIP'S BRASS BINNACLE bolted right onto the backrest (tucked cleanly within Z <= 1.375)
+    # SHIP'S BRASS BINNACLE bolted cleanly onto the REAR face of the backrest (z=+1.32, clear of seat/rider!)
     gpipe_shell(p, "sluice_iron", [
-        (0.04, 0.0), (0.54, 0.0), (0.48, 0.18), (0.42, 0.92),
-        (0.50, 1.08), (0.50, 1.38), (0.44, 1.56), (0.04, 1.56),
-    ], segs=14, loc_g=(0.0, 0.16, 0.94), color=fc.C_BRASS)
+        (0.04, 0.0), (0.38, 0.0), (0.34, 0.18), (0.30, 0.92),
+        (0.36, 1.08), (0.36, 1.38), (0.30, 1.56), (0.04, 1.56),
+    ], segs=14, loc_g=(0.0, 0.16, 1.32), color=fc.C_BRASS)
     # Domed binnacle hood & brass bezel rim at top back
-    gcyl_rot(p, "sluice_iron", 0.32, 0.32, 0.20, (0.0, 1.48, 1.12), (math.pi * 0.5, 0, 0), fc.C_IRON_DK, segs=12)
-    # Twin ship's binnacle compensator spheres ("Kelvin balls") bolted out on brass brackets!
+    gcyl_rot(p, "sluice_iron", 0.28, 0.28, 0.18, (0.0, 1.48, 1.36), (math.pi * 0.5, 0, 0), fc.C_IRON_DK, segs=12)
+    # Twin ship's binnacle compensator spheres ("Kelvin balls") bolted on REAR face (clear of front!)
     for sx in (-1.0, 1.0):
-        gbeam(p, "sluice_iron", (sx * 0.40, 1.08, 1.06), (sx * 0.84, 1.08, 1.08), 0.11, fc.C_BRASS_DK)
-        p.uv("signal_orange", 0.22, u=10, v=8, loc=g(sx * 0.88, 1.12, 1.08),
+        gbeam(p, "sluice_iron", (sx * 0.30, 1.08, 1.32), (sx * 0.80, 1.08, 1.32), 0.10, fc.C_BRASS_DK)
+        p.uv("signal_orange", 0.20, u=10, v=8, loc=g(sx * 0.84, 1.12, 1.32),
              color=fc.C_SIGN_RED if sx < 0 else fc.C_SIGN_GREEN)
 
     # Twin sweeping armrests rising to exact lamp & cable anchor points (±1.56, 1.45, 0.97)!
