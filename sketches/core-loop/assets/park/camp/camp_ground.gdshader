@@ -57,9 +57,12 @@ void fragment() {
 	float packed = mark.r * inside;
 	float crumbs = world_patch(p * 6.1) - 0.5;
 	float bed = max(dust, smoothstep(0.16, 0.78, packed + 0.34 * grit + 0.22 * crumbs)) * (1.0 - steep);
-	WorldScan sand = world_scatter(world_floor_layers.y, p + 31.0, dx, dy, 2.53);
-	sand.ah.rgb *= dust_tint * mix(0.80, 1.28, packed);
-	s = world_blend(s, sand, bed * 0.78);
+	// Below this world_blend() lets nothing of it through.
+	if (bed > 0.012) {
+		WorldScan sand = world_scatter(world_floor_layers.y, p + 31.0, dx, dy, 2.53);
+		sand.ah.rgb *= dust_tint * mix(0.80, 1.28, packed);
+		s = world_blend(s, sand, bed * 0.78);
+	}
 	// Broken stone on every slope, gravel where water or people put it.
 	float loose = max(mark.g * inside, steep * (0.20 + 0.55 * smoothstep(0.35, 0.75, mid + 0.4 * grit)));
 	if (loose > 0.02) {

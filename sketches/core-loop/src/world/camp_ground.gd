@@ -16,6 +16,10 @@ const SOLID_M := 192.0
 # The road runs on out of the canyon at both ends, but there is nothing there to roll to.
 const ROAD_END_M := 135.0
 
+# The land has a layer of its own, which the lamps leave out of their shadows: it is the most there is to draw
+# in Camp, and nothing lies on the far side of it.
+const LAND_LAYER := 1 << 11
+
 var surface
 var _heights := PackedFloat32Array()
 var _home := Vector3.ZERO
@@ -49,6 +53,7 @@ func _lay_ground() -> void:
 	land.name = "Ground"
 	for view: MeshInstance3D in land.find_children("*", "MeshInstance3D", true, false):
 		view.material_override = ground
+		view.layers = LAND_LAYER
 	add_child(land)
 
 
@@ -59,6 +64,7 @@ func _hang_cliffs() -> void:
 	cliffs.start(ID, false)
 	for tile: MeshInstance3D in cliffs.get_children():
 		tile.material_override = rock
+		tile.layers = LAND_LAYER
 
 
 func _strew_stones() -> void:

@@ -774,11 +774,14 @@ func _build_lights() -> void:
 			var omni := OmniLight3D.new()
 			omni.omni_range = row.range
 			omni.omni_attenuation = 1.3
+			# Two pictures instead of six: the crew and all their things stand round the fire.
+			omni.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 			light = omni
 		light.name = "Light_%d" % light_count
 		light.light_color = row.color
 		light.light_energy = row.energy
 		light.shadow_enabled = row.get("shadow", false)
+		light.shadow_caster_mask &= ~Ground.LAND_LAYER
 		light.position = row.at
 		light.set_meta("energy", row.energy)
 		light.set_meta("flicker", row.get("flicker", 0.0))
