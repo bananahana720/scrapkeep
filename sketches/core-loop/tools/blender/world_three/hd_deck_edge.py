@@ -58,8 +58,8 @@ def build():
 
 def main():
     root = build()
-    w3.export_w3(root, "hd_deck_edge", max_tris=12000, max_draws=4)
-    w3.make_lod1_copy(root, "hd_deck_edge", ratio=0.42, max_tris=5000, max_draws=4)
+    w3.export_w3(root, "hd_deck_edge", max_tris=12000, max_draws=8)
+    w3.make_lod1_copy(root, "hd_deck_edge", ratio=0.42, max_tris=5000, max_draws=8)
 
 
 if __name__ == "__main__":

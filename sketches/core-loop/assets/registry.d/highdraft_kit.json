@@ -36,8 +36,8 @@
     "recipe": "tools/blender/world_three/hd_mast.py",
     "note": "35 m tapered pale-ash mast with rope whippings, cross-trees, 4 guy stays with bronze shackles, pennant, and caged Lamp beacon."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
-   "exception_why": "Uses canvas, deck, rope, and emissive Lamp slots (4 draws)."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 7},
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, tarred_rope, and emissive Lamp slots (7 draws)."
   },
   {
    "id": "hd_mast_lod1",
@@ -49,8 +49,8 @@
     "recipe": "tools/blender/world_three/hd_mast.py",
     "note": "Far LOD1 (45%) of hd_mast for 300 m visibility."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
-   "exception_why": "Uses canvas, deck, rope, and emissive Lamp slots (4 draws)."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 7},
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, tarred_rope, and emissive Lamp slots (7 draws)."
   },
   {
    "id": "hd_cradle",
@@ -62,8 +62,8 @@
     "recipe": "tools/blender/world_three/hd_cradle.py",
     "note": "28 x 10 m sprung thrower cradle with Arm node pivoted on horizontal +X axle (0, 2.85, 0) and big caged amber Lamp node."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 6},
-   "exception_why": "Separate Base (4 mats), moving Arm (1 mat bronze), and Lamp (1 mat lamp) = 6 draws."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 8},
+   "exception_why": "Separate Base (6 mats: ash_spar/ash_beam/ash_planks/canvas/cast_bronze/tarred_rope), moving Arm (1 mat cast_bronze), and Lamp (1 mat lamp) = 8 draws."
   },
   {
    "id": "hd_cradle_lod1",
@@ -75,8 +75,8 @@
     "recipe": "tools/blender/world_three/hd_cradle.py",
     "note": "Far LOD1 (45%) of hd_cradle for 300 m visibility."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 6},
-   "exception_why": "Separate Base (4 mats), moving Arm (1 mat bronze), and Lamp (1 mat lamp) = 6 draws."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 8},
+   "exception_why": "Separate Base (6 mats: ash_spar/ash_beam/ash_planks/canvas/cast_bronze/tarred_rope), moving Arm (1 mat cast_bronze), and Lamp (1 mat lamp) = 8 draws."
   },
   {
    "id": "hd_needle",
@@ -114,8 +114,8 @@
     "recipe": "tools/blender/world_three/hd_canvas_end.py",
     "note": "20 x 11 m tileable hauled-up sailcloth stop pulled over an ash head spar with stay posts and tarred backstays."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
-   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 6},
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, and tarred_rope (6 draws)."
   },
   {
    "id": "hd_canvas_end_lod1",
@@ -127,8 +127,8 @@
     "recipe": "tools/blender/world_three/hd_canvas_end.py",
     "note": "Far LOD1 (42%) of hd_canvas_end for 300 m visibility."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
-   "exception_why": "Uses all 4 Highdraft material slots (canvas, deck, rope, bronze)."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 6},
+   "exception_why": "Uses ash_spar, ash_beam, ash_planks, canvas, cast_bronze, and tarred_rope (6 draws)."
   },
   {
    "id": "hd_deck_edge",
@@ -192,8 +192,8 @@
     "recipe": "tools/blender/world_three/hd_bullwheel.py",
     "note": "14 x 9 m turnaround bullwheel with vertical +Y Spin axle and 4 removable curved housing quadrants (Part_1..Part_4)."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 8},
-   "exception_why": "Base (3 mats), Spin wheel (1 mat bronze), and 4 separate breakable housing quadrants (4 draws canvas) = 8 draws."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 13},
+   "exception_why": "Base (4 mats), Spin wheel (1 mat cast_bronze), and 4 separate breakable housing quadrants (canvas + cast_bronze bracket = 8 draws) = 13 draws."
   },
   {
    "id": "hd_bullwheel_lod1",
@@ -205,8 +205,8 @@
     "recipe": "tools/blender/world_three/hd_bullwheel.py",
     "note": "Far LOD1 (42%) of hd_bullwheel for 300 m visibility."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 8},
-   "exception_why": "Base (3 mats), Spin wheel (1 mat bronze), and 4 separate breakable housing quadrants (4 draws canvas) = 8 draws."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 13},
+   "exception_why": "Base (4 mats), Spin wheel (1 mat cast_bronze), and 4 separate breakable housing quadrants (canvas + cast_bronze bracket = 8 draws) = 13 draws."
   },
   {
    "id": "hd_warp_frame",
@@ -218,8 +218,8 @@
     "recipe": "tools/blender/world_three/hd_warp_frame.py",
     "note": "6 x 9 m loom frame strung with coloured warp threads; Threads is its own breakable node."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
-   "exception_why": "Base (3 mats: deck, bronze, canvas) + separate Threads node (1 draw canvas) = 4 draws."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 7},
+   "exception_why": "Base (5 mats: ash_spar/ash_beam/ash_planks/cast_bronze/canvas) + separate Threads node (canvas + ash_beam lease rods) = 7 draws."
   },
   {
    "id": "hd_warp_frame_lod1",
@@ -231,8 +231,8 @@
     "recipe": "tools/blender/world_three/hd_warp_frame.py",
     "note": "Far LOD1 (45%) of hd_warp_frame for 300 m visibility."
    },
-   "exception": {"tris": 16000, "verts": 48000, "draws": 4},
-   "exception_why": "Base (3 mats: deck, bronze, canvas) + separate Threads node (1 draw canvas) = 4 draws."
+   "exception": {"tris": 16000, "verts": 48000, "draws": 7},
+   "exception_why": "Base (5 mats: ash_spar/ash_beam/ash_planks/cast_bronze/canvas) + separate Threads node (canvas + ash_beam lease rods) = 7 draws."
   },
   {
    "id": "w3_ash_spar_albedo.png",
