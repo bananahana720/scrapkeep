@@ -48,10 +48,15 @@ func _run() -> void:
 	game.run.mass = 800.0
 	boss.jump_to_phase(3)
 	player.reset_to(boss.arena_center() + Vector3.UP * 10 + Vector3.RIGHT * 18, Vector3.ZERO)
+	# Shedding scrap can change the heft class and maximum hull on impact.
+	var full_hull: float = game.run.max_hp
 	for tick in Engine.physics_ticks_per_second * 7:
+		full_hull = game.run.max_hp
 		await physics_frame
+		if hits.size() >= 3:
+			break
 	t.check("broom catches an idle ball on its first pass", hits.size() >= 3 and hits[2][0] == "waking_broom", str(hits))
 	if hits.size() >= 3:
-		t.near("armour halves the marked hit", hits[2][1], game.run.max_hp * 0.1, 0.01)
+		t.near("armour halves the marked hit", hits[2][1], full_hull * 0.1, 0.01)
 	game.free()
 	quit(t.verdict())
