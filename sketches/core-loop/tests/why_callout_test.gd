@@ -12,14 +12,15 @@ const Fonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const ClearScreen := preload("res://tests/support/clear_screen.gd")
 
 # The callout that shows why a synergy fired, through the real game on the slice table. Every
 # CAUSE_ROWS id is fired and must draw a callout in its row's shape and colour with its two
-# callout parts' icons and a name; it runs 0.9 s; the name shows on a profile's first three
-# firings, the callout's three words after; a wave 11 callout (Tesla Pylon's Live Line) draws
+# callout parts' icons and a name; it runs 0.9 s; a profile is taught each trick once, by name,
+# and its effect speaks for itself after; a wave 11 callout (Tesla Pylon's Live Line) draws
 # two registered icons that resolve to textures;
-# one callout per row per 4 s, one on screen in a fight and two when calm, and a firing over
-# a limit still pulses the body; arming links two glyphs at the ball with no banner and
+# one callout per row per 4 s, one on screen at a time in a fight or calm, and a firing over
+# the limit still pulses the body; arming links two glyphs at the ball with no banner and
 # the discovery burst and ring are gone; a discovery card raised in a fight waits for 3 s of
 # calm; and the callout takes every colour from EventKinds. Clocks are stepped by hand.
 
@@ -61,9 +62,16 @@ func _steps(count: int) -> void:
 		_why.step(DT)
 
 
+# No callout up, nothing taught yet, calm.
 func _fresh() -> void:
 	_why.clear()
 	_why._calm_left = 0.0
+	for id in EventKinds.CAUSE_ROWS:
+		_forget(id)
+
+
+func _forget(id: String) -> void:
+	_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + id)
 
 
 # The card's gate is the screen's quiet clock (screen_busy.gd, wave 36): it is stepped by hand with the
@@ -95,9 +103,8 @@ func _run() -> void:
 	_vfx = _game.presentation.vfx
 	_banner = _game.presentation.banner
 	_why.set_process(false)
+	ClearScreen.now(_game)
 	var events = _game.events
-	for id in EventKinds.CAUSE_ROWS:
-		_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + id)
 
 	var live := Synergies.ROWS.keys().filter(func(id): return not Synergies.told_on_wake(id))
 	_check("all combat combinations have a display and a sound", EventKinds.CAUSE_ROWS.has_all(live)
@@ -116,7 +123,6 @@ func _run() -> void:
 		var piece = pieces[0] if pieces.size() == 1 else null
 		_check("WY2-1 %s" % id, named and glyphs.size() == 2 and piece != null and piece.shape == String(row["shape"]) and piece.color == EventKinds.cause_color(id) and piece.part_icons == glyphs,
 			"named %s, part icons %s, %d callout, shape %s against row %s, colour on the row's %s" % [named, glyphs, pieces.size(), piece.shape if piece != null else "none", row["shape"], EventKinds.cause_color(id) == (piece.color if piece != null else Color.BLACK)])
-		_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + id)
 
 	_fresh()
 	_game.run.parts.assign(["hot_rivets", "hot_rivets"])
@@ -141,18 +147,15 @@ func _run() -> void:
 		"on screen after 53 frames (%s), leaving the list and queued for deletion by 55 (0.9 s is 54 frames: %s), freed a frame later: %s" % [live_at_53, gone_at_55, not is_instance_valid(first)])
 
 	_fresh()
-	_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + "pinwheel")
 	var words: Array = []
-	for n in 4:
+	for n in 3:
 		events.cause_fired.emit("pinwheel", null, AT)
-		var shown = _why.callouts()[0]
-		words.append(" ".join(shown.drawn_words()))
+		var shown: Array = _why.callouts()
+		words.append(" ".join(shown[0].drawn_words()) if shown.size() == 1 else "")
 		_steps(250)
 	var name_text: String = String(Synergies.ROWS["pinwheel"]["name"])
-	var call_words: String = String(Synergies.callout("pinwheel")["words"])
-	_check("WY2-3", words[0] == name_text and words[1] == name_text and words[2] == name_text and words[3] == call_words and WordBudget.words_in(name_text) <= 3
-			and WordBudget.words_in(call_words) == 3,
-		"firings one to four report %s" % [words])
+	_check("WY2-3", words == [name_text, "", ""] and WordBudget.words_in(name_text) <= 3,
+		"firings one to three report %s" % [words])
 
 	_fresh()
 	var call := Synergies.callout("tesla_pylon")
@@ -166,13 +169,13 @@ func _run() -> void:
 	_check("GP2-3 new callout icons", call["b"] == "live_line" and resolve
 			and icons == [Parts.icon_of(call["a"]), Parts.icon_of(call["b"])],
 		"Tesla Pylon's callout %s + %s draws icons %s, registered and textured %s" % [call["a"], call["b"], icons, resolve])
-	_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + "tesla_pylon")
 
 	_fresh()
 	events.cause_fired.emit("wrecking_ball", null, AT)
 	events.cause_fired.emit("wrecking_ball", null, AT)
 	_check("WY2-4 one row at once", _why.callouts().size() == 1, "two firings of one row on one tick drew %d callouts" % _why.callouts().size())
 	_steps(60)
+	_forget("wrecking_ball")
 	events.cause_fired.emit("wrecking_ball", null, AT)
 	_check("WY2-4 one row after the first ended", _why.callouts().is_empty(), "a third firing 1 s later drew %d callouts" % _why.callouts().size())
 
@@ -191,8 +194,7 @@ func _run() -> void:
 	events.cause_fired.emit("tesla_pylon", null, AT)
 	events.cause_fired.emit("pinwheel", null, AT)
 	var calm: Array = _why.callouts()
-	_check("two tricks at one target stay legible", calm.size() == 2 and not calm[0].get_global_rect().grow(4.0).intersects(calm[1].get_global_rect()), "two separate plates")
-	_check("WY2-4 calm", not _why.fight() and _why.callouts().size() == 2, "when calm three rows drew %d callouts" % _why.callouts().size())
+	_check("WY2-4 calm", not _why.fight() and calm.size() == 1, "when calm three rows drew %d callouts" % calm.size())
 	_fresh()
 	events.player_hit.emit(1.0, "test")
 	events.cause_fired.emit("shrapnel_bloom", null, AT)
@@ -202,7 +204,6 @@ func _run() -> void:
 	_fresh()
 	# Let the cleared callouts leave the tree, so the counted one keeps the node name "Callout".
 	await process_frame
-	_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + "pinwheel")
 	events.cause_fired.emit("pinwheel", null, AT)
 	var counted := WordBudget.count(_game.hud)
 	var budget_name := String(Synergies.ROWS["pinwheel"]["name"])
@@ -335,6 +336,8 @@ func _run() -> void:
 	_banner.dismiss(true)
 
 	# A held card never shows while the tree is paused.
+	# The new stage's own story card would hold the screen.
+	ClearScreen.now(_game)
 	_card_calm()
 	paused = true
 	_banner.show_discovery("Paused one", "build", "line", "New synergy", "wy2_pause")
