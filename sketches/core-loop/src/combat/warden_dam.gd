@@ -3,8 +3,16 @@ extends RefCounted
 const Count := preload("res://src/combat/dam_count.gd")
 const Vent := preload("res://src/combat/dam_vent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
+const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const CORE_RADIUS := 4.6
 const TIMBER_TIME := 1.2
+# The yard before the gates, and how low a ball has to be to have rolled into it.
+const YARD_WIDE := 48.0
+const YARD_LOW := 4.0
+# The last blow throws its helpers this far off and keeps them down until the river has come.
+const CLEARS := 70.0
+const CLEAR_FORCE := 46.0
+const CLEAR_SECONDS := 4.0
 
 # The winch yields to the rider. Use the combat door for the hit, but
 # don't leave a solid kinematic body across the takeoff or the runout.
@@ -39,7 +47,6 @@ var _struck := false
 var _entry_speed := 0.0
 var _recoil := 0.0
 var _reach := 0.0
-var _curl := 0.0
 var _returning := false
 var _clock := 0.0
 var _view
@@ -56,6 +63,10 @@ func install(w) -> void:
 	# At the outside doors the beacon circle starts halfway up the ride.
 	# Wake at the run-up so the first visible sheet already supports a roll.
 	w.set_meta("engage_radius", 82.0)
+	# The beacon stands between the yard and the gates, right in front of its face.
+	w.set_meta("hides_beacon", true)
+	# An open crew job in the yard does not keep it asleep before a ball that looks at it.
+	w.set_meta("starts_on_sight", true)
 	w.hide_placeholder_body()
 	for child in w.get_children():
 		if child is CollisionShape3D:
@@ -65,6 +76,25 @@ func install(w) -> void:
 
 func bind_winch(view) -> void:
 	_view = view
+
+
+# The fight begins with a ball on the ground of the yard and the drum before its camera.
+func in_sight_of(w, ball: Vector3) -> bool:
+	if absf(ball.x - w.home.x) > YARD_WIDE or ball.y - w.terrain.height(ball.x, ball.z) > YARD_LOW:
+		return false
+	return _in_picture(w)
+
+
+# Only the direction counts: the drum drawn at the gates sinks or rises until the picture holds it.
+static func _in_picture(w) -> bool:
+	var camera: Camera3D = w.get_viewport().get_camera_3d()
+	if camera == null:
+		return true
+	var to: Vector3 = w.family_point_at() - camera.global_position
+	var ahead := -camera.global_basis.z
+	var size := camera.get_viewport().get_visible_rect().size
+	var half := atan(tan(deg_to_rad(camera.fov * 0.5)) * size.x / size.y)
+	return absf(Vector2(ahead.x, ahead.z).angle_to(Vector2(to.x, to.z))) < half
 
 
 func jam_gates(seconds: float) -> void:
@@ -110,8 +140,14 @@ func step(w, delta: float) -> void:
 	var v: Vector3 = player.body().linear_velocity
 	var pouring := sheet_live()
 	var before := count.lamps()
-	count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
-	if not ctx.flow.engaged() or w.hp <= 0.0:
+	var asleep: bool = not ctx.flow.engaged()
+	if not asleep or _in_picture(w):
+		count.approach(crest(w).z - Count.RUN - ball.z, ball.x - w.home.x, v)
+	else:
+		count.rest()
+	if asleep and w.hp > 0.0 and ball.distance_to(w.family_point_at()) <= CORE_RADIUS + Tuning.RADIUS:
+		w.fleet.combat.strike(w, "ram", v.length() * player.heft(), w.family_point())
+	if asleep or w.hp <= 0.0:
 		if _view != null:
 			_view.pose(w, self)
 			if count.lamps() < before:
@@ -123,7 +159,7 @@ func step(w, delta: float) -> void:
 		if _trace:
 			ctx.events.player_hit.connect(_record_hit.bind(w))
 	_clock += delta
-	_bank(player, ball - w.home, Vector3(v.x, 0.0, v.z))
+	_bank(ball - w.home, Vector3(v.x, 0.0, v.z))
 	_recoil = move_toward(_recoil, 0.0, delta * 0.55)
 	# When all three doors open the drum can pay out across the whole
 	# rail. Move the machine to meet the rider, keeping contact physical.
@@ -133,6 +169,8 @@ func step(w, delta: float) -> void:
 	_reach = move_toward(_reach, across, (38.0 if count.jammed else 24.0) * delta)
 	_pressure(w, delta, ball, v)
 	var cycle := count.turns
+	if riding:
+		count.hold(delta)
 	count.advance(delta, ball.x - w.home.x)
 	if cycle != count.turns:
 		_reset_sheet(w)
@@ -153,10 +191,6 @@ func step(w, delta: float) -> void:
 	if absf(offset) > wide or rel.z > Count.RUN + 1.0 or rel.z < -18.0:
 		_leave(w)
 		return
-	# The first ripple reaches a running ball before the falling lip.
-	# No steering force. A crosswise roll stays crosswise.
-	if rel.z < 0.0 and count.time > 1.0 and speed > 8.0 and v.z > 5.0 and speed < 19.0:
-		player.add_external_accel(Vector3(v.x, 0, v.z).normalized() * 38.0)
 	if not sheet_live():
 		return
 	# The breaking wave hits once, where the rim was. The water
@@ -203,38 +237,17 @@ func step(w, delta: float) -> void:
 
 
 func in_backwash() -> bool:
-	return _returning or _curl != 0.0
+	return _returning
 
 
-# Two curved banks feed one another. At the doors the backwash curls
-# across the yard. At the lower lip it turns uphill again. The pressure
-# normal to the roll bends it without spending its forward speed.
-func _bank(player, at: Vector3, flat: Vector3) -> void:
-	if absf(at.x) > 48.0 or at.z < -118.0:
-		_curl = 0.0
+# Whether the ball is on its way back from the doors, for the water in the yard.
+# It ends at the lower lip, once the ball lies still or rolls uphill again. The ground alone
+# turns the ball: nothing here pushes it.
+func _bank(at: Vector3, flat: Vector3) -> void:
+	if absf(at.x) > 48.0 or at.z <= -90.0 or (at.z < 0.0 and flat.length() < 1.0) or (at.z < -12.0 and flat.z > 10.0):
 		_returning = false
-		return
-	var speed := flat.length()
-	var dir := flat.normalized()
-	if _curl == 0.0:
-		if at.z >= -10.0 and not _returning:
-			_returning = true
-			if dir.z > -0.9 and speed >= 1.0:
-				_curl = -1.0 if at.x > 0.0 else 1.0
-		elif _returning and (at.z <= -90.0 or (at.z < -12.0 and dir.z > 0.65 and speed > 10.0)):
-			_returning = false
-			if dir.z <= 0.65:
-				_curl = 1.0 if at.x > 0.0 else -1.0
-	var out := -1.0 if _returning else 1.0
-	if _curl != 0.0 and dir.z * out >= 0.995:
-		_curl = 0.0
-	if _curl != 0.0:
-		var bend := Vector3(dir.z, 0.0, -dir.x) * _curl
-		player.add_external_accel(bend * clampf(speed * speed / 10.5, 0.0, 160.0))
-	if (in_backwash() or (count.phase > 1 and speed > 6.0)) and not player.intent.brake_held:
-		if _returning and speed < 5.0:
-			dir = Vector3.FORWARD
-		player.add_external_accel(dir * clampf((25.0 - speed) * 5.0, 0.0, 35.0))
+	elif at.z >= -10.0:
+		_returning = true
 
 
 func log_position(w) -> Vector3:
@@ -246,12 +259,26 @@ func on_chunk_lost(w, left: int) -> void:
 	_log(w, "win" if left == 0 else "chunk")
 	riding = false
 	if left == 0:
+		_clear_yard(w)
 		if _view != null:
-			_view.release(w.world_root)
+			_view.release(w.world_root, w.fleet.ctx.player, w.fleet.events())
 		return
 	_recoil = 1.0
 	count.lose_chunk()
 	_reset_sheet(w)
+
+
+# Nothing stands between the player and the fall.
+func _clear_yard(w) -> void:
+	var ball: Vector3 = w.fleet.ctx.player.shown_position()
+	for helper in AttackBudget.nearby_units(ball, CLEARS, w.get_tree()):
+		if helper == w or not helper.has_method("knockdown"):
+			continue
+		var away: Vector3 = helper.global_position - ball
+		away.y = 0.0
+		if away.length_squared() < 0.01:
+			away = Vector3.FORWARD
+		helper.knockdown(CLEAR_SECONDS, away.normalized() + Vector3.UP * 0.4, CLEAR_FORCE)
 
 
 func _reset_sheet(w) -> void:
