@@ -12,6 +12,7 @@ var _frame := -1
 var _reply := ""
 var _debug := false
 var _point := Vector2.ZERO
+var _heard: Array[String] = []
 
 
 func _ready() -> void:
@@ -21,6 +22,9 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("in"))
 	DirAccess.make_dir_recursive_absolute(inbox.path_join("out"))
 	_reply = inbox.path_join("ready.json")
+	var events = get_parent().events
+	if events != null:
+		events.line_state_changed.connect(_note_line)
 
 
 func _exit_tree() -> void:
@@ -55,10 +59,35 @@ func _physics_process(_delta: float) -> void:
 	_left -= 1
 
 
+func _note_line(state: String, target: Node3D, _at: Vector3, cause: String) -> void:
+	_heard.append("%s %s %s" % [state, target.name if is_instance_valid(target) else "-", cause])
+
+
+# What a person at the keys would feel or see: speed, the line, the chain and who stands near.
+func _read() -> Dictionary:
+	var game := get_parent()
+	var ball: Vector3 = game.player.shown_position()
+	var line: Dictionary = game.player.grapple_rig_state()
+	var near: Array = []
+	if game.combat != null:
+		for enemy in game.combat.spatial_hash.query_radius(ball, 60.0, 0.5):
+			if is_instance_valid(enemy) and enemy.is_inside_tree():
+				near.append([enemy.name, str(enemy.global_position.snappedf(0.1))])
+	return {
+		"yaw_deg": rad_to_deg(PI - game.camera.yaw) if game.camera != null else 0.0,
+		"speed": (line["velocity"] as Vector3).length(),
+		"hooked": line["hooked"], "on_body": line["on_body"], "anchor": str(line["anchor"]),
+		"chain": line["chain"], "heard": _heard.duplicate(), "near": near,
+		"hp": game.run.hp, "cogs": game.run.cogs, "parts": game.run.parts.size(),
+	}
+
+
 func _receive() -> bool:
 	var response := {"ready": true, "pid": OS.get_process_id()}
 	if _debug and get_parent().player != null:
 		response["ball"] = str(get_parent().player.shown_position())
+		response["play"] = _read()
+	_heard.clear()
 	SafeStore.write_atomic(_reply, JSON.stringify(response))
 	var dir := inbox.path_join("in")
 	while true:
