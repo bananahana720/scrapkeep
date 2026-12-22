@@ -228,7 +228,7 @@ func _check_broken_walls_come_back() -> void:
 			kit.hooked = true
 			kit.winching = true
 			kit.anchor_body = wall["bite_body"]
-			c.step(1.0 / 60.0, wall["home"] + Vector3(0.0, 0.0, -20.0), Vector3(0.0, 0.0, 5.0), kit, false)
+			c.step(1.0 / Engine.physics_ticks_per_second, wall["home"] + Vector3(0.0, 0.0, -20.0), Vector3(0.0, 0.0, 5.0), kit, false)
 			_t.check("%s breaks, time %d" % [wall["spec"]["id"], time + 1], bool(wall["broken"]))
 		_t.check("the bulkhead's wreck shows, time %d" % (time + 1), is_instance_valid(c.walls[0]["wreck"]) and c.walls[0]["wreck"].visible)
 		_t.check("the crust leaves rubble, time %d" % (time + 1), c.get_node_or_null("crust_rubble") != null)
