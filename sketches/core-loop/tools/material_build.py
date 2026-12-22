@@ -760,10 +760,14 @@ def iron(canvas, scans, spec):
     scrape = smooth(0.8, 0.95, canvas.noise(0.02, stretch=(7.0, 1.0), rough=0.6)) \
         * smooth(0.55, 0.8, canvas.noise(0.3))
     worn = np.clip((arris * smooth(0.45, 0.75, canvas.noise(0.06)) * 0.8
-                    + crown * smooth(0.3, 0.7, canvas.noise(0.2)) * 0.6 + scrape * 0.2)
+                    + crown * smooth(0.45, 0.8, canvas.noise(0.2)) * 0.25 + scrape * 0.2)
                    * (1 - smooth(0.3, 0.9, rust) * 0.7), 0, 1)
     bare = srgb8(*spec.get("bare", (168, 164, 156)))
     alb = lerp(alb, bare, worn * spec.get("wear", 0.45))
+
+    # A head is the same old skin as its plate, rustier, with dirt packed round its foot.
+    alb = lerp(alb, rust_colour, head * (0.2 + 0.5 * canvas.noise(0.09)))
+    alb = alb * (1.0 - collar * 0.3)[..., None]
 
     canvas.height += smooth(0.3, 0.9, rust) * (flake - flake.mean()) * 0.0015 + rust * (grain - 0.5) * 0.0012
     canvas.alb = np.clip(alb, 0, 1) * canvas.occlusion(spec.get("occlusion", 0.6))[..., None]
@@ -848,7 +852,7 @@ TILES = {
         "mean": (184, 174, 156), "spread": 9.0,
         "pools": ["old", "old", "grey"], "boards": _boards(0.22, 2.2, gap_m=0.012, gap_depth=0.008,
                                                           chamfer_m=0.006, contrast=1.2, tone=0.13),
-        "nails": 0.6, "nail_radius": 0.012, "in_gap": 0.75, "checks": 2.2, "check_length": (0.05, 0.35),
+        "nails": 0.6, "nail_radius": 0.008, "in_gap": 0.75, "checks": 2.2, "check_length": (0.05, 0.35),
         "greying": 0.5, "cast": (198, 186, 164), "cast_amount": 0.45, "dirt": (48, 40, 32),
         "seep": 0.35, "blotch": 0.2, "rough": (0.74, 0.06),
     },
