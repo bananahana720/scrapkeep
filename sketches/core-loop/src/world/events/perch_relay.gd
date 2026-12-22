@@ -194,7 +194,6 @@ func _show_feet() -> void:
 func expire() -> void:
 	if not active or not is_instance_valid(_hand):
 		return
-	_hand.strike_expired()
 	_hand.mount_driver.waits = false
 	if source.is_finite():
 		_carry.mark_perch(source)

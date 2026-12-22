@@ -22,7 +22,7 @@ func _initialize() -> void:
 	_t.eq("the lowest health outlives a repair", row["min_hp"], 116.0)
 	_t.check("two started, one landed, and what it cost", row["attacks"]["warden:pulse"] == {"started": 2, "landed": 1, "dealt": 32.0, "health": 14.0},
 		str(row["attacks"]))
-	log.landed("warden:bolt_lost", 200.0, 140.0, 0.0)
+	log.landed("fleet:charge", 200.0, 140.0, 0.0)
 	_t.eq("the hit that kills reads zero, with no tick after it", row["min_hp"], 0.0)
 	log.stop()
 	log.started("warden:pulse")

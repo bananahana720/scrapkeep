@@ -17,6 +17,7 @@ const ARC_S := 0.36
 const HUM_UNIT_M := 30.0
 const HUM_FAR_M := 170.0
 const HUM_PITCH := 0.5
+const LOST_DB := 10.0
 
 const HINGE := 0.95
 const RAM_M := 2.0
@@ -118,9 +119,19 @@ func _relay_bolt(from: Vector3, to: Vector3) -> void:
 
 func _post_calls(at: Vector3, burnt: float) -> void:
 	_arc(at + Vector3.UP * Strike.HEIGHT_M, at + Vector3.UP)
+	_play_at("post_call", at, 4.0, lerpf(0.9, 1.35, burnt), "bay_bell_ring")
+
+
+# The bell that called breaks, and the charge fizzles out on the ball.
+func _bolt_lost(ball: Vector3) -> void:
+	_play_at("bolt_lost", ball, LOST_DB, 0.8, "hour_bell_cracked")
+	_play_at("bolt_fizzle", ball, LOST_DB, 0.8, "jolt_layer_fizzle")
+
+
+func _play_at(kind: String, at: Vector3, db: float, pitch: float, sound: String) -> void:
 	var audio = _world.ctx.root.audio() if _voice != null else null
 	if is_instance_valid(audio):
-		audio.play_at("post_call", at, 4.0, lerpf(0.9, 1.35, burnt), "SFX", "bay_bell_ring", 2)
+		audio.play_at(kind, at, db, pitch, "SFX", sound, 2)
 
 
 func release() -> void:
@@ -235,6 +246,7 @@ func _miss(ctx, ball: Vector3) -> void:
 	_crack(ball)
 	_sound(ball)
 	if relay != null and relay.active:
+		_bolt_lost(ball)
 		relay.expire()
 		return
 	var body: RigidBody3D = ctx.player.body()

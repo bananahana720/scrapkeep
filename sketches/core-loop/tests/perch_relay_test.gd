@@ -313,10 +313,13 @@ func _fight(row: Dictionary, hz: int) -> void:
 	t.check("rings and spire clear the near view", safe and pieces.size() >= 5)
 	var hits := []
 	hand.hit_player.connect(func(_amount, shove): hits.append([shove, hand.big_scale]))
+	var lost := 0
 	for tick in hz * 10:
 		if carry.tick_fuse(dt):
+			lost += 1
 			relay.expire()
-	t.check("fuse counts once as marked damage", hits == [[Vector3.UP * 4, 1.0]])
+	t.check("a lost bolt costs time, no health, also after the first hit", lost == 1 and hand.chunks_left() < 4 and hits.is_empty() and carry.live(),
+			"%d lost, %d pieces, %s" % [lost, hand.chunks_left(), hits])
 	mind.mount_offset(hand, 68.3)
 	mind.mount_offset(hand, 72.3)
 	relay.step(dt, relay.source)
@@ -439,7 +442,7 @@ func _calls(row: Dictionary, hz: int) -> void:
 			relay.expire()
 			t.check("a lost bolt puts the post's ring out and the line says fetch", hand.guard_words == spec.fetch_line and carry.burnt_out == 1
 					and lit.call().size() == 1 and lit.call()[0].global_position.distance_to(relay.source) < 1.0)
-			t.check("the first miss costs nothing and gives a new bolt", hits.is_empty() and carry.live() and relay.target() == relay.source)
+			t.check("a miss costs no health and gives a new bolt", hits.is_empty() and carry.live() and relay.target() == relay.source)
 		arena.free()
 	t.check("the post stays the post while the ball carries", stays[true])
 	t.check("planted: a hand that hops on changes the post", not stays[false])

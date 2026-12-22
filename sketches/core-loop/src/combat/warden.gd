@@ -1161,14 +1161,6 @@ func where_now():
 	return goal.call(target.shown_position()) if goal.is_valid() and not _dead else null
 
 
-# Until the first delivery a lost bolt costs nothing: the ball is still learning where it goes.
-func strike_expired() -> void:
-	if spec.get("strike_relay", false) and not _dead and chunks_left() < BossPosture.CHUNKS:
-		landed_attack = "bolt_lost"
-		deal_big_hit(Vector3.UP * 4.0)
-		landed_attack = ""
-
-
 # Use the normal stagger, chunk and death hooks. In flight the charge stays
 # on the hand until it has finished falling.
 func receive_strike() -> bool:
