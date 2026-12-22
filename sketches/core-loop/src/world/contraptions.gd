@@ -87,6 +87,7 @@ const SURGE_ENEMY_DAMAGE := 25.0
 const SURGE_ENEMY_TOSS := 18.0
 const SURGE_BALL_DAMAGE := 16.0
 const SURGE_BALL_TOSS := 16.0
+const SURGE_ACCEL := 80.0
 const SURGE_BALL_LIFT := 8.0
 const SURGE_SOURCE := "works_surge"
 const DOOR_SINK := 6.5
@@ -2181,7 +2182,7 @@ func _step_sluice_valve(s: Dictionary, delta: float, motion: Dictionary, facts: 
 					var spot := lane_from + lane_dir * (lane_len * float(frac)) + Vector3.UP * 0.9
 					FxLibrary.burst(self, "steam_puff", spot, 8, Color("e8efe9"))
 					FxLibrary.burst(self, "slam_dust", spot, 6)
-			_apply_surge(s, h, motion)
+			_apply_surge(s, h, motion, delta)
 			if h.is_done():
 				_enter_sluice_charge(s)
 		"surging":
@@ -2191,7 +2192,7 @@ func _step_sluice_valve(s: Dictionary, delta: float, motion: Dictionary, facts: 
 				return
 			h.step(delta)
 			if h.is_live():
-				_apply_surge(s, h, motion)
+				_apply_surge(s, h, motion, delta)
 			if h.is_done():
 				_enter_sluice_charge(s)
 		"charging":
@@ -2215,7 +2216,7 @@ func _enter_sluice_charge(s: Dictionary) -> void:
 	_needle(s["needle"], 0.0)
 
 
-func _apply_surge(s: Dictionary, h: Hazard, motion: Dictionary) -> void:
+func _apply_surge(s: Dictionary, h: Hazard, motion: Dictionary, delta: float) -> void:
 	var ball: Vector3 = motion["pos"]
 	var velocity: Vector3 = motion["vel"]
 	var planar: float = float(motion["planar"])
@@ -2230,9 +2231,13 @@ func _apply_surge(s: Dictionary, h: Hazard, motion: Dictionary) -> void:
 		var thrown := HazardHits.strike(tree, h.contains, SURGE_SOURCE, SURGE_ENEMY_DAMAGE, SURGE_ENEMY_TOSS,
 			s["struck_enemies"], func(_p: Vector3) -> Vector3: return push)
 		s["enemies_thrown"] = int(s["enemies_thrown"]) + thrown
-	if bool(s["ball_hit"]) or riding or bool(_ctx_field("calm", false)):
+	if riding or bool(_ctx_field("calm", false)) or not h.contains(ball):
 		return
-	if not h.contains(ball):
+	var player_ref = _ctx_field("player")
+	if bool(s["ball_hit"]):
+		# The water that caught a slow ball carries it until it is out of the lane.
+		if player_ref != null and player_ref.has_method("carry"):
+			player_ref.carry(dir, SURGE_BALL_TOSS, SURGE_ACCEL, delta)
 		return
 	if SpeedTier.of(planar, cruise) >= SpeedTier.CRUISE:
 		return
@@ -2241,11 +2246,10 @@ func _apply_surge(s: Dictionary, h: Hazard, motion: Dictionary) -> void:
 	var run_ref = _ctx_field("run")
 	if run_ref != null and run_ref.has_method("damage"):
 		run_ref.damage(SURGE_BALL_DAMAGE, SURGE_SOURCE)
-	var toss := dir * SURGE_BALL_TOSS + Vector3.UP * SURGE_BALL_LIFT
-	s["last_ball_toss"] = toss
-	var player_ref = _ctx_field("player")
-	if player_ref != null and player_ref.has_method("set_velocity_now"):
-		player_ref.set_velocity_now(velocity + toss, SURGE_SOURCE)
+	s["last_ball_toss"] = dir * SURGE_BALL_TOSS + Vector3.UP * SURGE_BALL_LIFT
+	if player_ref != null and player_ref.has_method("shove"):
+		player_ref.shove(Vector3.UP * maxf(0.0, SURGE_BALL_LIFT - velocity.y))
+		player_ref.carry(dir, SURGE_BALL_TOSS, SURGE_ACCEL, delta)
 
 
 func _break_lane_props(h: Hazard) -> int:

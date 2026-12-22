@@ -697,13 +697,13 @@ func _on_neutral_harvest(pay: Dictionary) -> void:
 		ctx.events.world_fact.emit("shift_over", at)
 
 
-func _on_neutral_player_hit(amount: float, velocity_out: Vector3, source: String) -> void:
+func _on_neutral_player_hit(amount: float, push: Vector3, source: String) -> void:
 	if ctx == null or ctx.calm:
 		return
 	if ctx.run != null and amount > 0.0:
 		ctx.run.damage(amount, source)
-	if ctx.player != null and ctx.player.has_method("set_velocity_now"):
-		ctx.player.set_velocity_now(velocity_out, source)
+	if ctx.player != null and ctx.player.has_method("shove"):
+		ctx.player.shove(push)
 
 
 static func _destructible_rows(map) -> Array:
