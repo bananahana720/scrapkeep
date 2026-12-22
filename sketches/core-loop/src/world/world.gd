@@ -741,7 +741,11 @@ func rebuild_pipe_works() -> void:
 
 ## Stands the stage's breakables up again, whole and built.
 func rebuild_destructibles() -> void:
-	_host_destructibles(terrain.map())
+	var m = terrain.map()
+	_host_destructibles(m)
+	# These hold on to the breakables they were set up with.
+	_host_park_works(m)
+	_host_set_pieces(ctx.flow.stage(), m)
 	if ctx.destructibles != null:
 		ctx.destructibles.finish_build()
 
