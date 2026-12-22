@@ -1338,6 +1338,11 @@ func _roam(delta: float) -> void:
 		return
 	match policy:
 		"skipper":
+			var target: Vector3 = game.world.strike_target()
+			if target.is_finite():
+				_goal = "carry lightning"
+				_drive(target, null, delta)
+				return
 			if relay_stake > 0 and _relay_arm(delta):
 				return
 			_fight(warden, delta)

@@ -1,0 +1,178 @@
+extends SceneTree
+
+
+class Park:
+	var contraptions: Array
+
+	func _init(row: Dictionary) -> void:
+		contraptions = [row]
+
+const Strike := preload("res://src/world/events/carried_strike.gd")
+const Field := preload("res://src/world/events/strike_field.gd")
+const Machines := preload("res://src/world/contraptions.gd")
+const Pieces := preload("res://src/world/destructibles.gd")
+const Events := preload("res://src/core/game_events.gd")
+const T := preload("res://tests/support/t.gd")
+
+var t := T.new("carried_strike_test")
+
+
+class Fixture:
+	var events := Events.new()
+	var destructibles := Pieces.new()
+	var contraptions := {}
+	var ctx = self
+	var flow = self
+	var run = self
+	var player = self
+	var terrain = self
+
+	func stage() -> int:
+		return 1
+
+	func in_stage() -> bool:
+		return true
+
+	func alive() -> bool:
+		return true
+
+	func shown_position() -> Vector3:
+		return Vector3.ZERO
+
+	func planar_velocity() -> Vector3:
+		return Vector3.ZERO
+
+	func height(_x, _z) -> float:
+		return 0.0
+
+
+class Crew extends Node3D:
+	var kind := "chaser"
+	var last_damage_source := ""
+	var hp := 120.0
+
+	func take_damage(amount: float) -> void:
+		hp = maxf(0, hp - amount)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for hz in [60, 90, 120]:
+		_clock(hz)
+	_target()
+	_throw()
+	await _spend()
+	quit(t.verdict())
+
+
+func _clock(hz: int) -> void:
+	var dt := 1.0 / hz
+	var charge := Strike.new([Vector3.ZERO])
+	var at := Vector3(8, 20, 0)
+	for i in hz - 1:
+		charge.step(dt, at, Vector3.ZERO)
+	t.eq("hum at %d" % hz, charge.seconds_left(), 0.0)
+	charge.step(dt, at, Vector3.ZERO)
+	t.eq("air pickup at %d" % hz, charge.seconds_left(), 9.0)
+	var premature := false
+	for i in 9 * hz - 1:
+		premature = charge.step(dt, at, Vector3.ZERO) or premature
+	t.check("never expires early at %d" % hz, not premature and not charge.take())
+	t.near("one tick left at %d" % hz, charge.seconds_left(), dt)
+	t.check("expires at nine at %d" % hz, charge.step(dt, at, Vector3.ZERO))
+	t.check("cannot spend expired strike", not charge.spend())
+	charge.step(1, Vector3(150, 1, 0), Vector3.RIGHT)
+	t.check("even past the last needle, another lights", charge.live())
+	charge.reset()
+	for i in 20 * hz - 1:
+		charge.step(dt, Vector3(150, 1, 0), Vector3.RIGHT)
+	t.check("still dark before twenty at %d" % hz, not charge.powered("test"))
+	charge.step(dt, Vector3(150, 1, 0), Vector3.RIGHT)
+	t.check("storm rescue at %d" % hz, charge.powered("test"))
+
+
+func _target() -> void:
+	var charge := Strike.new([Vector3(-12, 0, 0), Vector3(61, 0, 0), Vector3(25, 0, 25), Vector3(60, 0, 0)])
+	charge.step(1, Vector3.ZERO, Vector3.RIGHT)
+	t.eq("aim at the line ahead within sixty", charge.needle(), Vector3(60, 0, 0))
+	charge.step(2.99, Vector3(51.9, 4, 0), Vector3.RIGHT)
+	t.check("live outside reach", charge.live() and not charge.spend())
+	charge.step(0.01, Vector3(60, 4, 0), Vector3.RIGHT)
+	t.check("cold after three", not charge.live() and not charge.spend())
+	charge.take()
+	t.check("a future perch can spend only once", charge.spend() and not charge.spend())
+
+
+func _throw() -> void:
+	var machines := Machines.new()
+	root.add_child(machines)
+	var spec := {"id": "first", "kind": "launcher", "style": "cannon", "at": Vector2.ZERO,
+		"radius": 14.0, "floor": 46.0, "charge": 1.0, "min_flight": 2.4,
+		"target": Vector3(0, 56, 122), "wants": "strike_once"}
+	machines.setup(Park.new(spec), func(x, z, y): return Vector3(x, y, z), 14, 28)
+	var charge := Strike.new()
+	machines.bind_strike(charge)
+	t.check("roll through dark thrower", not _ride(machines))
+	charge.take()
+	t.check("thrower spends on actual launch", _ride(machines) and not charge.spend())
+	charge.take()
+	t.check("first stays lit, spare charge survives", _ride(machines) and charge.spend())
+	charge.reset()
+	t.check("reset clears first lamp", not _ride(machines))
+	charge.step(20, Vector3.ZERO, Vector3.ZERO)
+	t.check("storm fires an occupied thrower", _ride(machines))
+	machines.free()
+
+
+func _ride(machines) -> bool:
+	machines.step(1, Vector3.ONE * 80, Vector3.ZERO, null, false)
+	var facts: Array = machines.step(2.0, Vector3.UP, Vector3.BACK * 14, null, false)
+	return facts.any(func(f): return f.kind == "ride")
+
+
+func _spend() -> void:
+	var fixture := Fixture.new()
+	root.add_child(fixture.events)
+	fixture.destructibles.build([], {"root": root, "no_visuals": true})
+	var field := Field.new()
+	root.add_child(field)
+	field.setup(fixture, {"needles": [], "jars": [[0, 0], [3, 0]]})
+	var crew := []
+	for x in [0, 7, 15, 15.1]:
+		var foe := Crew.new()
+		root.add_child(foe)
+		foe.position.x = x
+		foe.add_to_group("enemy")
+		crew.append(foe)
+	field.carry.take()
+	fixture.events.enemy_struck.emit(crew[0], "shot", 5)
+	t.check("a shot is not contact", field.carry.seconds_left() > 0)
+	fixture.events.enemy_struck.emit(crew[0], "ram", 20)
+	await physics_frame
+	await physics_frame
+	var hp := crew.map(func(foe): return foe.hp)
+	print("CREW 0, 7, 15, 15.1 m: ", hp)
+	t.check("ram chains once within fifteen", not field.carry.spend() and hp == [0.0, 0.0, 0.0, 120.0])
+	field.carry.take()
+	fixture.destructibles.hit_piece("charge_jar_0_0", "ram", 50, Vector3.ZERO, Vector3.RIGHT, 20)
+	await physics_frame
+	await physics_frame
+	t.check("jar spends and bursts its neighbour", not field.carry.spend() and fixture.destructibles.intact_count() == 0)
+	field.carry.take()
+	fixture.events.player_died.emit()
+	t.check("death clears fuse and arcs", not field.carry.spend() and field.arcs.is_empty())
+	field.free()
+	field = Field.new()
+	root.add_child(field)
+	field.setup(fixture, {"needles": []})
+	field.carry.take()
+	fixture.events.boss_arena_entered.emit()
+	t.check("gate clears fuse", not field.carry.spend())
+	field.free()
+	for foe in crew:
+		foe.free()
+	fixture.destructibles.free()
+	fixture.events.free()

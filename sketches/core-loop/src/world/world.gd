@@ -306,6 +306,18 @@ func _add_contraptions(_active_stage := -1) -> void:
 		contraptions[stage_num] = c
 
 
+func strike_field():
+	var natural = event_families.get("natural")
+	return natural.field if natural != null else null
+
+
+func strike_target() -> Vector3:
+	var machines = contraptions.get(ctx.flow.stage())
+	if machines == null or ride != null or launch.flying():
+		return Vector3.INF
+	return machines.strike_target(ctx.player.shown_position())
+
+
 func _element_field():
 	return ctx.build.field if ctx != null and ctx.get("build") != null else null
 
@@ -330,6 +342,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_add_contraptions(stage)
 	var m = terrain.map()
 	_host_destructibles(m)
+	if "park" in m and m.park.get("event_rows", []).any(func(row): return row.effect.has("jars")):
+		_ensure_destructibles(m)
 	if "swaps" in m:
 		for id in m.swaps:
 			m.apply_swap(id, false)

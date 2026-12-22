@@ -13,6 +13,57 @@ var _radius := 0.0
 var _left := 0.0
 
 
+var _lines := PackedVector2Array()
+var _target := Vector2.INF
+var _live := false
+
+
+func track(cam: Camera3D, ball: Vector3, field) -> void:
+	var carry = field.carry
+	follow(cam, ball, carry.seconds_left() / carry.FUSE_S)
+	if not visible:
+		position = Vector2.ZERO
+		_left = 0.0
+	_lines.clear()
+	_target = Vector2.INF
+	if cam == null:
+		return
+	if carry.needle().is_finite():
+		var at: Vector3 = carry.needle() + Vector3.UP * 4.0
+		if not cam.is_position_behind(at):
+			_target = cam.unproject_position(at) - position
+			_live = carry.live()
+	for i in range(0, field.arcs.size(), 2):
+		var a: Vector3 = field.arcs[i]
+		var b: Vector3 = field.arcs[i + 1]
+		if not cam.is_position_behind(a) and not cam.is_position_behind(b):
+			_lines.append(cam.unproject_position(a) - position)
+			_lines.append(cam.unproject_position(b) - position)
+	visible = visible or _target.is_finite() or not _lines.is_empty()
+	if visible:
+		queue_redraw()
+
+
+func _draw_storm() -> void:
+	for i in range(0, _lines.size(), 2):
+		var a := _lines[i]
+		var b := _lines[i + 1]
+		var perp := (b - a).normalized().orthogonal()
+		var path := PackedVector2Array([a])
+		for j in range(1, 8):
+			path.append(a.lerp(b, j / 8.0) + perp * (8 if j % 2 else -5))
+		path.append(b)
+		draw_polyline(path, INK, 6.0, true)
+		draw_polyline(path, Color(ARC, FlashGuard.info(1.0)), 3.0, true)
+	if _target.is_finite():
+		draw_set_transform(_target)
+		draw_circle(Vector2.ZERO, 24, INK)
+		if _live:
+			draw_circle(Vector2.ZERO, 23, ARC, false, 3.0, true)
+		draw_colored_polygon(PackedVector2Array(BOLT), CORE if _live else ARC)
+		draw_set_transform(Vector2.ZERO)
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
@@ -29,6 +80,9 @@ func follow(cam: Camera3D, ball: Vector3, remaining: float) -> void:
 
 
 func _draw() -> void:
+	_draw_storm()
+	if _left <= 0.0:
+		return
 	# The two ends run down towards the bolt as the whole ring tightens.
 	var r := maxf(27.0, _radius) + 9.0 + 36.0 * _left
 	var sweep := PI * _left
