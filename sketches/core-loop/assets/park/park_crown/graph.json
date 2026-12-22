@@ -1,110 +1,42 @@
 {
-  "bake_sha256": "e08b328985a45f61690db5171ce0ef31a8ca6d475d16e168e4d07f266fb972b7",
-  "beacon_ok": false,
+  "bake_sha256": "469fdaa17ce2b939abddcf9c00f6db5da54c732e608fa345c231c911242dc897",
+  "beacon_ok": true,
   "breaches": [
-    {
-      "action": "fix",
-      "detail": "0 hidden pockets, want 1",
-      "pocket": "park",
-      "rule": "count"
-    },
-    {
-      "action": "fix",
-      "detail": "0 reward pockets, want 1 to 2",
-      "pocket": "park",
-      "rule": "count"
-    },
-    {
-      "action": "fix",
-      "detail": "0 risk pockets, want 1 to 2",
-      "pocket": "park",
-      "rule": "count"
-    },
-    {
-      "action": "fix",
-      "detail": "a enemy_camp is none of on-line, reward or risk",
-      "pocket": "ground_the_kites",
-      "rule": "count"
-    },
-    {
-      "action": "fix",
-      "detail": "a enemy_camp is none of on-line, reward or risk",
-      "pocket": "cut_the_ballast",
-      "rule": "count"
-    },
-    {
-      "action": "fix",
-      "detail": "a enemy_camp is none of on-line, reward or risk",
-      "pocket": "break_the_loom",
-      "rule": "count"
-    },
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home alcove_anchor_crew (site yard)",
-      "pocket": "free_the_sheet",
-      "rule": "clear_ring"
-    },
     {
       "action": "log",
       "detail": "no clear ray from the door to a line node within 240 m",
       "pocket": "ground_the_kites",
       "rule": "sight"
-    },
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home needle_kites (site kite_raft)",
-      "pocket": "ground_the_kites",
-      "rule": "clear_ring"
-    },
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home gauntlet_anchor_crew (site drum), home drum_nets (site drum)",
-      "pocket": "cut_the_ballast",
-      "rule": "clear_ring"
-    },
-    {
-      "action": "move",
-      "detail": "within 40 m of the door: home gauntlet_anchor_crew (site drum), home drum_nets (site drum)",
-      "pocket": "break_the_loom",
-      "rule": "clear_ring"
-    },
-    {
-      "action": "fix",
-      "detail": "the on-line part pays rare, want common",
-      "pocket": "free_the_sheet",
-      "rule": "pay"
     }
   ],
-  "bytes": 760169,
-  "edges": 317569,
+  "bytes": 150393,
+  "edges": 29661,
   "files": {
-    "deposits.bin": "f3b9d6329a6a1d28984b8e35121922799b6d06d17f0a7f743942a971d18fe488"
+    "deposits.bin": "cf3897c122dc196d685ce541fe7f380e534b764ed0977f3cd94ec89e2b7f66c7"
   },
-  "first_failed": "beacon_ok",
+  "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 39590,
+    "door_ok": 3305,
     "line": 127,
-    "open": 40401,
-    "sight_ok": 4192,
-    "under": 0
+    "open": 4116,
+    "sight_ok": 4206,
+    "under": 36285
   },
-  "full_visit_m": 1626,
-  "full_visit_ratio": "1.357",
-  "graph_sha256": "10ab7e09c9ff8f3899db696638a4ddc3cccf4cca134990cb8e8b04045d0422e4",
+  "full_visit_m": 2464,
+  "full_visit_ratio": "2.052",
+  "graph_sha256": "7b5a493b323b735d189566ca3ba09cac225fa4952e07f647df9fa365e68eb649",
   "line_errors": [],
   "line_path_nodes": 103,
-  "longest_est_m": 2319,
+  "longest_est_m": 1444,
   "map": "park_crown",
   "nodes": 40401,
-  "park_sha256": "77a0781aeef5758115e0a0e037143cfba655944b5e30c5b4f50a611bb55901c8",
+  "park_sha256": "bb44dfe2f34b6d927df990a7081805af401df5d449281aab33e6a1c6c1e153c7",
   "pockets": [
     {
-      "clear_ring": [
-        "home alcove_anchor_crew (site yard)"
-      ],
+      "clear_ring": [],
       "d_landmark": 684,
-      "d_spawn": 562,
+      "d_spawn": 564,
       "detour_m": 48,
       "door_at": [
         -56,
@@ -122,18 +54,16 @@
       "nearest_door_id": "",
       "pay_named": "",
       "pay_rarities": [
-        "rare"
+        "common"
       ],
       "role": "online",
       "sight_ok": true,
       "site": "yard"
     },
     {
-      "clear_ring": [
-        "home needle_kites (site kite_raft)"
-      ],
+      "clear_ring": [],
       "d_landmark": 760,
-      "d_spawn": 749,
+      "d_spawn": 751,
       "detour_m": 269,
       "door_at": [
         -264,
@@ -152,17 +82,14 @@
       "pay_rarities": [
         "rare"
       ],
-      "role": "extra",
+      "role": "crew",
       "sight_ok": false,
       "site": "kite_raft"
     },
     {
-      "clear_ring": [
-        "home gauntlet_anchor_crew (site drum)",
-        "home drum_nets (site drum)"
-      ],
+      "clear_ring": [],
       "d_landmark": 296,
-      "d_spawn": 902,
+      "d_spawn": 904,
       "detour_m": 0,
       "door_at": [
         0,
@@ -182,17 +109,14 @@
       "pay_rarities": [
         "rare"
       ],
-      "role": "extra",
+      "role": "crew",
       "sight_ok": true,
       "site": "drum"
     },
     {
-      "clear_ring": [
-        "home gauntlet_anchor_crew (site drum)",
-        "home drum_nets (site drum)"
-      ],
+      "clear_ring": [],
       "d_landmark": 325,
-      "d_spawn": 954,
+      "d_spawn": 956,
       "detour_m": 67,
       "door_at": [
         -64,
@@ -212,12 +136,92 @@
       "pay_rarities": [
         "rare"
       ],
-      "role": "extra",
+      "role": "crew",
+      "sight_ok": true,
+      "site": "drum"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 1184,
+      "d_spawn": 426,
+      "detour_m": 227,
+      "door_at": [
+        232,
+        -448
+      ],
+      "door_m": 227,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "storm_raft_cache",
+      "kind": "cracked_cache",
+      "nearest_door": 855,
+      "nearest_door_id": "drum_locker",
+      "pay_named": "",
+      "pay_rarities": [
+        "rare"
+      ],
+      "role": "reward",
+      "sight_ok": true,
+      "site": "storm_raft"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 491,
+      "d_spawn": 1059,
+      "detour_m": 208,
+      "door_at": [
+        216,
+        168
+      ],
+      "door_m": 208,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "drum_raft_bounty",
+      "kind": "hauler_bounty",
+      "nearest_door": 322,
+      "nearest_door_id": "drum_locker",
+      "pay_named": "",
+      "pay_rarities": [
+        "common",
+        "rare"
+      ],
+      "role": "risk",
+      "sight_ok": true,
+      "site": "drum_raft"
+    },
+    {
+      "clear_ring": [],
+      "d_landmark": 418,
+      "d_spawn": 872,
+      "detour_m": 108,
+      "door_at": [
+        -72,
+        96
+      ],
+      "door_m": 87,
+      "flags": [
+        "open",
+        "door_ok",
+        "sight_ok"
+      ],
+      "id": "drum_locker",
+      "kind": "cracked_wall",
+      "nearest_door": 322,
+      "nearest_door_id": "drum_raft_bounty",
+      "pay_named": "",
+      "pay_rarities": [],
+      "role": "hidden",
       "sight_ok": true,
       "site": "drum"
     }
   ],
-  "reward_ratio": "unreachable",
+  "reward_ratio": "0.726",
   "ride_edges": 4,
   "routes": {
     "last_drum": [],
@@ -226,29 +230,30 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": -1,
-    "farther_share": "0.000",
-    "ok": false,
-    "run": false
+    "d_landmark": 1201,
+    "farther_share": "0.088",
+    "ok": true,
+    "run": true
   },
-  "spawn_beacon_m": 1199,
-  "spawn_beacon_share": "0.517",
+  "spawn_beacon_m": 1201,
+  "spawn_beacon_share": "0.832",
   "stage_checked": [
-    "beacon_ok"
+    "beacon_ok",
+    "spawn"
   ],
   "targets": [
     {
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.357
+      "value": 2.052
     }
   ],
-  "tool_sha256": "53a9efae82aa4aa8380f820686246b173001c9ff3c6faf40be20dde9177a3e25",
+  "tool_sha256": "b70ac79e771f516640a831c4cf32eaefe2f9d6c303ea3606d4350660e88fc9a7",
   "zones": {
     "anchors": [
       {
-        "cost": 1238.3,
+        "cost": 1240.4,
         "d_landmark": 96.1,
         "name": "crown_collector",
         "on_route": true,
@@ -256,7 +261,7 @@
         "viable": false
       },
       {
-        "cost": 1221.7,
+        "cost": 1223.8,
         "d_landmark": 146.8,
         "name": "crown_bowl_rim",
         "on_route": false,
@@ -264,7 +269,7 @@
         "viable": false
       },
       {
-        "cost": 977.3,
+        "cost": 979.4,
         "d_landmark": 404.6,
         "name": "drum_raft",
         "on_route": false,
@@ -272,7 +277,7 @@
         "viable": true
       },
       {
-        "cost": 644.2,
+        "cost": 646.3,
         "d_landmark": 729.8,
         "name": "kite_raft",
         "on_route": false,
@@ -280,7 +285,7 @@
         "viable": true
       },
       {
-        "cost": 394.5,
+        "cost": 396.6,
         "d_landmark": 571.3,
         "name": "yard",
         "on_route": true,
@@ -288,20 +293,36 @@
         "viable": true
       },
       {
-        "cost": 285.9,
-        "d_landmark": 1052.7,
+        "cost": 287.8,
+        "d_landmark": 1052.8,
         "name": "storm_raft",
         "on_route": false,
         "rank": 3,
+        "viable": true
+      },
+      {
+        "cost": 0.0,
+        "d_landmark": 942.1,
+        "name": "landing",
+        "on_route": true,
+        "rank": 0,
         "viable": true
       }
     ],
     "count": 13,
     "crossings": {
-      "drop": 10,
+      "drop": 1,
       "ride": 4,
-      "walk": 9
+      "walk": 7
     },
-    "hidden": []
+    "hidden": [
+      {
+        "count": 1,
+        "id": "drum_locker",
+        "zones": [
+          "drum"
+        ]
+      }
+    ]
   }
 }

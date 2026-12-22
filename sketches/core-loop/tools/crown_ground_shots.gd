@@ -11,7 +11,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageLocks := preload("res://src/world/stage_locks.gd")
 
-const OUT_DEFAULT := "/Users/hanabanana/scrapkeep-fpa/audit/crown-ground-shots"
+const OUT_DEFAULT := "res://../../artifacts/local/crown-ground-shots"
 const SPOTS := [
 	["start", 0.0, -700.0],
 	["thrower1", 0.0, -455.0],
@@ -35,7 +35,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_out = OS.get_environment("OUT_DIR")
 	if _out == "":
-		_out = OUT_DEFAULT
+		_out = ProjectSettings.globalize_path(OUT_DEFAULT)
 	_prefix = OS.get_environment("PREFIX")
 	DirAccess.make_dir_recursive_absolute(_out)
 	StageLocks.active = false

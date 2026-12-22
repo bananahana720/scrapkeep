@@ -137,14 +137,20 @@ func _groups() -> void:
 				t.check("evicted debris releases surface %d" % surface, part.get_surface_override_material(surface) == null)
 	t.check("crew hits overflow the live debris pool", retired > 0 and pieces.live_camp_debris() == pieces.CAMP_DEBRIS_CAP)
 	var panel: Node3D = works.get_node("TensionedCorner")
+	var stood: Vector3 = g.player.shown_position()
 	works.step(works.RELEASE_DELAY)
 	for beat in 4:
 		var previous := panel.rotation.z
 		works.step(0.17)
 		t.check("deck moves one step on cut %d" % (beat + 1), panel.rotation.z > previous + 0.12)
 		var caught := panel.rotation.z
+		if beat == 3 and not _plant("sheet"):
+			g.player.reset_to(panel.to_global(Vector3(-13, -0.2, 0)), Vector3.ZERO)
 		works.step(0.03)
 		t.check("deck catches after cut %d" % (beat + 1), is_equal_approx(panel.rotation.z, caught))
+	works.step(1.0 / Engine.physics_ticks_per_second)
+	t.check("the lowered sheet stays open while the ball passes through it", not works.ledge_open())
+	g.player.reset_to(stood, Vector3.ZERO)
 	works.step(1.0 / Engine.physics_ticks_per_second)
 	t.check("winch lowers corner", works.ledge_open() and pieces.state_of("yard_peg_1") == "shattered")
 	var foe := Target.new()

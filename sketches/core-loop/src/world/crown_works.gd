@@ -5,8 +5,12 @@ extends Node3D
 const Parts := preload("res://src/world/crown_parts.gd")
 const Cargo := preload("res://src/world/crown_cargo.gd")
 const Crews := preload("res://src/world/crown_crews.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const RELEASE_DELAY := 0.12
 const RELEASE_TIME := 0.80
+const DECK_THICK := 0.36
+# How far a ball may dip into the sheet and still count as resting on it.
+const TOUCH := 0.2
 const CANVAS := Color("317986")
 const SEAM := Color("fff0c2")
 const BRASS := Color("ffae36")
@@ -22,6 +26,7 @@ var _beats := 0
 var _lowered := false
 var _angle := 0.0
 var _sheet_span := 0.0
+var _sheet_width := 0.0
 var _draw := false
 var _cargo := Cargo.new()
 var _crews := Crews.new()
@@ -62,6 +67,7 @@ func build(rows: Array, pieces, world, draw: bool, sheet: Dictionary) -> void:
 	# so a ball on that edge can never strike the face of the hinge.
 	at.y = minf(world.terrain.height(at.x, at.z - width / 2.0), world.terrain.height(at.x, at.z + width / 2.0)) - 0.15
 	_sheet_span = span
+	_sheet_width = width
 	_angle = asin(drop / span)
 	_sheet = _deck("TensionedCorner", at, span, width, CANVAS)
 	_sheet.rotation.z = -_angle
@@ -155,6 +161,8 @@ func step(delta: float) -> void:
 		_fall = minf(RELEASE_TIME, _fall + delta)
 		if _fall >= 0.0:
 			_drop_corner()
+	if _lowered and _fall >= RELEASE_TIME and _sheet.collision_layer == 0 and not _ball_in_sheet():
+		_sheet.collision_layer = 1
 	if _lowered and _draw:
 		for i in _tails.size():
 			_tails[i].rotation.x = sin(_time * 2.3 + i * PI) * 0.85
@@ -192,10 +200,18 @@ func _drop_corner() -> void:
 					whip += Vector3(-3.0, 10.0, 5.0) * sin(PI * cut)
 					_tension(line, whip)
 	if _fall >= RELEASE_TIME:
-		_sheet.collision_layer = 1
 		_snaps.clear()
 		destructibles.raise_dust(_ledge.position, Vector3(2, 1, 8), "wood", Vector3.LEFT)
 		_sound("drop_thud", _ledge.position, 0.76)
+
+
+# A sheet that turns solid round a ball stops it dead, so it waits until the ball is through.
+func _ball_in_sheet() -> bool:
+	var at: Vector3 = _sheet.to_local(_world.ctx.player.shown_position())
+	var reach := Tuning.RADIUS - TOUCH
+	return at.x > -_sheet_span - reach and at.x < reach \
+		and at.y > -DECK_THICK - reach and at.y < reach \
+		and absf(at.z) < _sheet_width / 2.0 + reach
 
 
 func _sound(key: String, at: Vector3, pitch: float) -> void:
@@ -211,9 +227,9 @@ func _deck(label: String, at: Vector3, span: float, width: float, color: Color) 
 	add_child(deck)
 	var shape := CollisionShape3D.new()
 	var block := BoxShape3D.new()
-	block.size = Vector3(span, 0.36, width)
+	block.size = Vector3(span, DECK_THICK, width)
 	shape.shape = block
-	shape.position = Vector3(-0.5 * span, -0.18, 0)
+	shape.position = Vector3(-0.5 * span, -DECK_THICK / 2.0, 0)
 	deck.add_child(shape)
 	if _draw:
 		_box(deck, shape.position, block.size, color)

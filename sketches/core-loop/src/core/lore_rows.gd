@@ -1048,8 +1048,6 @@ const WORLD_CALLS := [
 		"text": ["West roof fell in. That seventh lamp hasn't moved.", "Lost the west roof. Still hear knocking through the floor."]},
 	{"id": "call.draft.mooring", "on": "event_started", "arg": [0, "mooring_dropship"], "world": 3, "speaker": "roost_crew",
 		"text": ["Fleet on the mooring. Heard their boots through the cable.", "Company at the mooring. They brought their own ropes."]},
-	{"id": "call.draft.meander", "on": "event_started", "arg": [0, "meander_flash_flood"], "world": 3, "speaker": "crown_watch",
-		"text": ["Water round the bend. First thing all day running off beat.", "Bend's flooded. The Foreman wants the water back in line."]},
 	{"id": "call.spillway.squall", "on": "event_started", "arg": [0, "dust_squall"], "world": 1, "speaker": "flume_crew",
 		"text": ["Dust in the flume. Brindle's hook is cutting through it.", "Can't see the crane. Can still hear Brindle winding it up."]},
 	{"id": "call.dig.monsoon", "on": "event_started", "arg": [0, "afternoon_monsoon"], "world": 2, "speaker": "caisson_crew",
