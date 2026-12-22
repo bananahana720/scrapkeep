@@ -9,6 +9,7 @@ extends Node3D
 ##            way from the middle of the lake through its place
 
 const Shoreline := preload("res://src/presentation/still_lake_edge.gd")
+const BallCopy := preload("res://src/presentation/still_lake_ball.gd")
 const CaveCopy := preload("res://src/presentation/still_lake_cave.gd")
 const WATER := preload("res://src/presentation/still_lake_water.gdshader")
 const SHORE := preload("res://src/presentation/still_lake_shore.gdshader")
@@ -27,7 +28,7 @@ const LIT_AIR := ["SkylightShaft_*", "LightShafts"]
 const ROOF := {"BrokenArch": true, "PendantStone": true, "Vault*": false}
 # What the haze makes of rock far away, in linear light.
 const GLOOM := Color(0.022, 0.0185, 0.018)
-const BALL_PART_M := 1.0
+const BALL_ASKED_S := 1.8
 const STANDING_TALL_M := 0.8
 const STANDING_WIDE_M := 14.0
 # Marks painted on the ground are flatter than this share of their width.
@@ -90,6 +91,7 @@ var _sheet: MeshInstance3D
 var _shore_task := -1
 var _shore_strip := {}
 var _roof_twins := Node3D.new()
+var _ball := BallCopy.new()
 var _cave_parts: Array[Dictionary] = []
 var _cave_task := -1
 var _cave_copy := []
@@ -108,6 +110,10 @@ func setup(row: Dictionary, height: Callable, roof: Callable) -> void:
 	_roof_twins.name = "Roof"
 	_roof_twins.hide()
 	add_child(_roof_twins)
+	_ball.name = "Ball"
+	_ball.layer = MIRROR_BIT
+	_ball.hide()
+	add_child(_ball)
 	_open_mirror()
 	_lay_water()
 	_hang_lamps()
@@ -196,19 +202,33 @@ func _process(delta: float) -> void:
 		_lay_shore()
 	_copy_cave()
 	var near := _near()
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if near else SubViewport.UPDATE_DISABLED
-	_roof_twins.visible = near
+	var lens := get_viewport().get_camera_3d()
+	var seen := near and lens != null and _in_picture(lens)
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if seen else SubViewport.UPDATE_DISABLED
+	_roof_twins.visible = seen
+	_ball.visible = seen
 	if not near:
 		return
 	_clock += delta
 	_follow_ball(delta)
-	_follow_eye()
-	_ball_wait -= delta
-	if _ball_wait <= 0.0:
-		_ball_wait = 1.8
-		_show_ball()
-	_show_standing()
+	if seen:
+		_follow_eye(lens)
+		_ball_wait -= delta
+		if _ball_wait <= 0.0:
+			_ball_wait = BALL_ASKED_S
+			_ball.look_again(_player)
+		_ball.follow()
+		_show_standing()
 	_tell()
+
+
+# The mirror costs nothing while none of the water is in the picture.
+func _in_picture(lens: Camera3D) -> bool:
+	var water := AABB(Vector3(_box.position.x, _level, _box.position.y), Vector3(_box.size.x, 0.1, _box.size.y))
+	for side: Plane in lens.get_frustum():
+		if side.distance_to(water.get_support(-side.normal)) > 0.0:
+			return false
+	return true
 
 
 func _follow_ball(delta: float) -> void:
@@ -313,10 +333,7 @@ func _open_mirror() -> void:
 	_eye.current = true
 
 
-func _follow_eye() -> void:
-	var lens := get_viewport().get_camera_3d()
-	if lens == null:
-		return
+func _follow_eye(lens: Camera3D) -> void:
 	# What stands in the water is lit in the mirror as it is above it.
 	var day := lens.environment if lens.environment != null else get_world_3d().environment
 	if day != null:
@@ -335,13 +352,6 @@ func _follow_eye() -> void:
 	var size := Vector2i(get_viewport().get_visible_rect().size * MIRROR_SHARE)
 	if _view.size != size:
 		_view.size = size
-
-
-# The ball's parts come and go with its build, so they are asked again now and then.
-func _show_ball() -> void:
-	for part: VisualInstance3D in _player.find_children("*", "GeometryInstance3D", true, false):
-		if part.layers & 1 and not part is GPUParticles3D and (part.global_transform * part.get_aabb()).get_longest_axis_size() > BALL_PART_M:
-			part.layers |= MIRROR_BIT
 
 
 # Whatever stands in the water, a wading machine too, stands in the mirror as well, the largest first. A few parts are

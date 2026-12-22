@@ -4,6 +4,7 @@ extends SceneTree
 # a picture: nothing in it can touch the ball, and no light in it dies with the stage.
 const T := preload("res://tests/support/t.gd")
 const StillLake := preload("res://src/presentation/still_lake.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const LakeRows := preload("res://src/core/lake_rows.gd")
 
 const SHORE := Rect2(-82, 134, 176, 68)
@@ -28,7 +29,7 @@ func _run() -> void:
 	for hz in [60, 90, 120]:
 		_wake(hz)
 		_landing(hz)
-	_far_away()
+	await _far_away()
 	_shore()
 	await _edge()
 	await _cave()
@@ -111,13 +112,40 @@ func _far_away() -> void:
 	ball.shown = Vector3(0, level + 0.9, 165)
 	var lake := _lake(ball)
 	var mirror: SubViewport = lake.get_node("Mirror")
+	var part := MeshInstance3D.new()
+	part.mesh = BoxMesh.new()
+	part.mesh.size = Vector3.ONE * 1.8
+	part.material_override = StandardMaterial3D.new()
+	part.material_override.next_pass = InkOutline.ink("pilot")
+	ball.add_child(part)
+	part.position = Vector3(2, 0, 0)
+	var eye := Camera3D.new()
+	eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	root.add_child(eye)
+	eye.position = Vector3(0, level + 5.0, 172)
+	eye.current = true
 	lake._process(0.02)
 	t.check("the mirror is drawn at the lake", mirror.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
+	var twins := lake.get_node("Ball").get_children()
+	t.check("the ball stands in it once more, without its outline", twins.size() == 1 and twins[0].visible and twins[0].layers == StillLake.MIRROR_BIT
+			and twins[0].get_active_material(0) != null and twins[0].get_active_material(0).next_pass == null and part.material_override.next_pass != null)
+	t.check("where the ball is", twins.size() == 1 and twins[0].global_position.is_equal_approx(Vector3(2, 0, 0)))
+	eye.rotation.x = PI * 0.4
+	await process_frame
+	await process_frame
+	lake._process(0.02)
+	t.check("and costs nothing while none of the water is in the picture", mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	eye.rotation.x = 0.0
+	await process_frame
+	await process_frame
+	lake._process(0.02)
+	t.check("it is drawn again as soon as the water is", mirror.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
 	ball.shown = Vector3(0, level + 0.9, -200)
 	lake._process(0.02)
-	t.check("and costs nothing far from it", mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	t.check("it costs nothing far from it", mirror.render_target_update_mode == SubViewport.UPDATE_DISABLED)
 	t.check("nothing in the lake can touch the ball", lake.find_children("*", "CollisionObject3D", true, false).is_empty())
 	t.check("no light dies with the stage", lake.find_children("*", "Light3D", true, false).is_empty())
+	eye.free()
 	_drop(lake, ball)
 
 
