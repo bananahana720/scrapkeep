@@ -195,7 +195,6 @@
     "sketches/core-loop/src/ui/ending_sequence.gd": 3,
     "sketches/core-loop/src/ui/hud.gd": 1,
     "sketches/core-loop/src/ui/screens.gd": 2,
-    "sketches/core-loop/src/world/activities.gd": 1,
     "sketches/core-loop/src/world/camp_hub.gd": 10,
     "sketches/core-loop/src/world/camp_sandbox.gd": 1,
     "sketches/core-loop/src/world/contraptions.gd": 4,
