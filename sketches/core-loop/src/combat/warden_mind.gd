@@ -118,13 +118,13 @@ func crossing(hand) -> Vector3:
 	return _hub + (_flat(hand.home + perch_offsets[perch]) - _hub).normalized() * 19.5
 
 
-func strike_ground(hand, ring, scale: float, cross_mark = null) -> void:
+func strike_ground(hand, ring, cross_mark = null) -> void:
 	lightning_at.emit(ring.center)
 	var ball: Vector3 = hand.target.shown_position()
 	if is_instance_valid(cross_mark):
 		lightning_at.emit(cross_mark.center)
 	if ring.contains(ball) or (is_instance_valid(cross_mark) and cross_mark.contains(ball)):
-		hand.deal_big_hit(Vector3.UP * 4.0, scale)
+		hand.deal_big_hit(Vector3.UP * 4.0)
 
 
 func charge_allowed(warden) -> bool:
