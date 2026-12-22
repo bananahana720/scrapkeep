@@ -46,6 +46,7 @@ const RIDER_SWING_DEG := -75.0
 const RIDER_SWING_S := 4.5
 const GREYBOX_TINT := Color("8a8a84")
 const FIT_SEAT := "seat"
+const RAIL_END_M := 2.0
 const STRETCH_MIN := 0.75
 const STRETCH_MAX := 1.5
 const SOCKET_ENTRY := "socket_entry"
@@ -290,6 +291,10 @@ static func seat_fit(row: Dictionary, ends: Dictionary, ground := Callable()) ->
 		var exit_w := frame * Vector3(0, 0, length * 0.5)
 		lip_y = float(ground.call(lip_w.x, lip_w.z)) - frame.origin.y
 		exit_y = float(ground.call(exit_w.x, exit_w.z)) - frame.origin.y
+		# A rail's end keeps to the ground it runs over: a ramp that leads up to it does not lift it out of reach.
+		if row.get("element") == "rail":
+			lip_w = frame * Vector3(0, 0, -length * 0.5 + RAIL_END_M)
+			lip_y = minf(lip_y, float(ground.call(lip_w.x, lip_w.z)) - frame.origin.y)
 	var e: Vector3 = ends["entry"]
 	var x: Vector3 = ends["exit"]
 	var a := lip_y - e.y
