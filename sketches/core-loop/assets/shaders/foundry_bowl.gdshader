@@ -41,11 +41,15 @@ float h21(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
+vec2 next_cell(vec2 c, vec2 d) {
+	return floor(c + d + 0.5);
+}
+
 float n2(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x),
-			mix(h21(i + vec2(0.0, 1.0)), h21(i + 1.0), f.x), f.y);
+	return mix(mix(h21(i), h21(next_cell(i, vec2(1.0, 0.0))), f.x),
+			mix(h21(next_cell(i, vec2(0.0, 1.0))), h21(next_cell(i, vec2(1.0, 1.0))), f.x), f.y);
 }
 
 float fbm(vec2 p) {
@@ -189,23 +193,27 @@ void fragment() {
 		float ash_film = smoothstep(0.22, 0.82, slope_frac) * (0.42 + 0.30 * macro);
 		brick.col = mix(brick.col, vec3(0.32, 0.31, 0.30), ash_film * 0.58);
 
-		// Drawn spalled holes showing rusted cast-iron cooling staves behind the brick.
-		float spall_field = n2(vec2(ang * 22.0 + 3.1, s * 0.38 - 1.4)) * 0.62 + n2(vec2(ang * 44.0 - 1.2, s * 0.76 + 2.3)) * 0.38;
-		float spall_zone = smoothstep(0.82, 0.85, spall_field) * smoothstep(0.12, 0.25, slope_frac) * (1.0 - smoothstep(0.78, 0.90, slope_frac));
-		float spall_rim = smoothstep(0.79, 0.82, spall_field) * (1.0 - spall_zone);
-		if (spall_zone > 0.01) {
-			vec2 st_uv = vec2(arc_u, -s) / vec2(1.8, 1.8);
-			SamplePBR stave = tex_grad(5.0, st_uv, vec2(du.x, -ds.x) / 1.8, vec2(du.y, -ds.y) / 1.8);
-			// Horizontal stave rib lines for unmistakable depth behind the broken brick.
-			float rib = smoothstep(0.32, 0.42, abs(fract(s * 2.2) - 0.5));
-			stave.col *= vec3(0.38, 0.34, 0.32) * (0.58 + 0.42 * rib);
-			stave.rough = mix(0.62, 0.42, rib);
-			stave.n_ts = mix(stave.n_ts, vec3(0.0, sign(fract(s * 2.2) - 0.5) * 0.55, 0.84), 0.45);
-			brick = mix_pbr(brick, stave, spall_zone * 0.95);
-			out_ao *= mix(1.0, 0.55, spall_zone);
+		// Sparse brick-shaped missing bricks (2-6 bricks wide x 1-2 courses, sharp edges, dark backing; <= ~12 spots total).
+		float b_row = floor(s / 0.22);
+		float b_col_w = 0.52;
+		float b_col = floor((arc_u + mod(b_row, 2.0) * 0.5 * b_col_w) / b_col_w);
+		float pocket_id = floor(panel_id / 6.0);
+		float pocket_pick = h21(vec2(pocket_id, 53.7));
+		float pocket_on = step(0.18, pocket_pick) * step(pocket_pick, 0.96);
+		float pocket_p = floor(pocket_id * 6.0 + h21(vec2(pocket_id, 11.1)) * 5.0);
+		float pocket_row = floor(22.0 + h21(vec2(pocket_id, 29.3)) * 40.0);
+		float pocket_w = 2.0 + floor(h21(vec2(pocket_id, 37.9)) * 4.0);
+		float pocket_h = 1.0 + step(0.55, h21(vec2(pocket_id, 61.2)));
+		float in_miss = pocket_on
+				* step(abs(panel_id - pocket_p), 0.1)
+				* step(abs(b_col), pocket_w * 0.5)
+				* step(0.0, b_row - pocket_row) * step(b_row - pocket_row, pocket_h - 0.1);
+		if (in_miss > 0.5) {
+			brick.col = vec3(0.032, 0.030, 0.029);
+			brick.rough = 0.96;
+			brick.n_ts = vec3(0.0, 0.0, 1.0);
+			out_ao *= 0.35;
 		}
-		brick.col *= 1.0 - 0.38 * spall_rim;
-		out_ao *= 1.0 - 0.25 * spall_rim;
 
 		// Flush cast-iron joints between every 5-degree panel + horizontal expansion bands.
 		float dist_v = panel_half_w - abs(arc_u);
@@ -219,13 +227,6 @@ void fragment() {
 		float foot_burn = 1.0 - smoothstep(0.0, 0.28 + 0.14 * burn_noise, slope_frac);
 		float foot_glaze = (1.0 - smoothstep(0.0, 0.14 + 0.08 * burn_noise, slope_frac)) * smoothstep(0.32, 0.68, burn_noise);
 
-		// Old frozen slag runs from pour spouts (15, 165, 255 deg) pouring down to the floor.
-		float spout_d = min(angle_diff(ang, radians(15.0)), min(angle_diff(ang, radians(165.0)), angle_diff(ang, radians(255.0))));
-		float slag_warp = (burn_noise - 0.5) * 0.045;
-		float slag_w = mix(0.032, 0.085, (1.0 - slope_frac) * 0.75 + 0.25 * n2(vec2(s * 0.7, ang * 8.0)));
-		float slag_run = (1.0 - smoothstep(slag_w * 0.6, slag_w, spout_d + slag_warp));
-		float slag_edge = smoothstep(slag_w * 0.55, slag_w, spout_d + slag_warp) * (1.0 - smoothstep(slag_w, slag_w * 1.25, spout_d + slag_warp));
-
 		// Soot fans rising behind the four quench vents (60, 120, 240, 300 deg).
 		float vent_d = min(min(angle_diff(ang, radians(60.0)), angle_diff(ang, radians(120.0))),
 				min(angle_diff(ang, radians(240.0)), angle_diff(ang, radians(300.0))));
@@ -234,7 +235,7 @@ void fragment() {
 				* (1.0 - smoothstep(0.28, 0.92, slope_frac));
 
 		// Dusty foundry sand settling near the top edge of the bank.
-		float top_dust = smoothstep(0.70, 0.99, slope_frac + (burn_noise - 0.5) * 0.18) * (1.0 - slag_run);
+		float top_dust = smoothstep(0.70, 0.99, slope_frac + (burn_noise - 0.5) * 0.18);
 
 		out_col = brick.col;
 		out_rough = brick.rough;
@@ -259,7 +260,7 @@ void fragment() {
 		out_col *= mix(1.0, 0.20, soot_fan * 0.88);
 		out_rough = mix(out_rough, 0.95, soot_fan * 0.72);
 
-		// Flush cast-iron panel joints FIRST so frozen slag pours visibly over them.
+		// Flush cast-iron panel joints (frozen slag is now real 3D crust geometry below two spouts).
 		float joint = max(v_joint, h_joint);
 		out_col = mix(out_col, vec3(0.042, 0.040, 0.039), joint * 0.94);
 		out_col *= 1.0 - 0.30 * v_bevel;
@@ -267,21 +268,10 @@ void fragment() {
 		out_metal = mix(out_metal, 0.72, joint);
 		out_ao *= mix(1.0, 0.42, v_joint * 0.70 + h_joint * 0.48);
 
-		// Frozen slag runs from pour spouts (poured OVER brick and iron joints).
-		if (slag_run > 0.01) {
-			SamplePBR slag = tex_grad(10.0, vec2(arc_u, -s) / 2.8, vec2(du.x, -ds.x) / 2.8, vec2(du.y, -ds.y) / 2.8);
-			slag.col *= vec3(0.20, 0.19, 0.21);
-			out_col = mix(out_col, slag.col, slag_run * 0.95);
-			out_rough = mix(out_rough, clamp(slag.rough * 0.34, 0.14, 0.28), slag_run * 0.92);
-			out_metal = mix(out_metal, 0.22, slag_run);
-			n_ts = mix(n_ts, slag.n_ts, slag_run * 0.88);
-		}
-		out_col *= 1.0 - 0.34 * slag_edge;
-
 		// Subtle grounding crease where bank meets floor.
 		out_ao *= mix(0.54, 1.0, smoothstep(0.0, 1.4, s));
 
-		out_n = apply_ts_normal(n_world, u_vec, v_vec, n_ts, mix(0.95, 0.25, joint * (1.0 - slag_run)));
+		out_n = apply_ts_normal(n_world, u_vec, v_vec, n_ts, mix(0.95, 0.25, joint));
 
 	} else if (surface_mode == 1) {
 		// === CAST-IRON PLATE FLOOR (neutral grey plates, sand joints, worn play rings, slag runners) ===
@@ -395,7 +385,7 @@ void fragment() {
 		out_n = apply_ts_normal(n_world, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), n_ts, 0.85);
 
 	} else if (surface_mode == 2) {
-		// === RIVETED BOILER-PLATE RIM WALL (1.5 x 3.0 m overlapping plates, rust streaks) ===
+		// === RIVETED BOILER-PLATE RIM WALL (1.2 x 2.4 m lapped plates, dark red-brown soot rust — NO orange!) ===
 		float arc_len = ang * BANK_R;
 		float h_y = p.y - BANK_H;
 		vec3 u_vec = vec3(tang_2d.x, 0.0, tang_2d.y);
@@ -403,44 +393,47 @@ void fragment() {
 		vec2 du = vec2(dot(dpx.xz, tang_2d), dot(dpy.xz, tang_2d));
 		vec2 dy = vec2(dpx.y, dpy.y);
 
-		// Staggered 3.0 m wide x 1.5 m tall boiler plates.
-		float row_i = floor(h_y / 1.5);
-		float u_shift = arc_len + mod(row_i, 2.0) * 1.5;
-		vec2 p_cell = vec2(floor(u_shift / 3.0), row_i);
-		vec2 p_f = vec2(fract(u_shift / 3.0), fract(h_y / 1.5));
+		// Staggered 2.4 m wide x 1.2 m tall boiler plates with lapped seams.
+		float row_i = floor(h_y / 1.2);
+		float u_shift = arc_len + mod(row_i, 2.0) * 1.2;
+		vec2 p_cell = vec2(floor(u_shift / 2.4), row_i);
+		vec2 p_f = vec2(fract(u_shift / 2.4), fract(h_y / 1.2));
 		float p_seed = h21(p_cell + vec2(9.2, 4.4));
 
 		// Missing upper plates use pure angle cell so inner (r=60) and outer (r=62) faces align for true daylight holes.
-		float ang_cell = floor((ang + PI) / (TAU / 120.0));
+		float ang_cell = floor((ang + PI) / (TAU / 150.0));
 		float miss_seed = h21(vec2(ang_cell, row_i + 17.3));
-		float ang_f = fract((ang + PI) / (TAU / 120.0));
-		float missing = step(0.92, miss_seed) * step(3.0, h_y) * step(h_y, 5.75) * step(0.10, ang_f) * step(ang_f, 0.90) * step(0.10, p_f.y) * step(p_f.y, 0.90);
+		float ang_f = fract((ang + PI) / (TAU / 150.0));
+		float missing = step(0.92, miss_seed) * step(2.4, h_y) * step(h_y, 5.75) * step(0.10, ang_f) * step(ang_f, 0.90) * step(0.10, p_f.y) * step(p_f.y, 0.90);
 		if (!IN_SHADOW_PASS && missing > 0.5) { discard; }
 
 		float plate_layer = (p_seed >= 0.42) ? 7.0 : 6.0;
-		vec2 p_uv = (p_seed >= 0.42) ? vec2(arc_len + 1.4, -h_y) / 3.2 : vec2(arc_len, -h_y) / 3.0;
-		vec2 p_dx = (p_seed >= 0.42) ? vec2(du.x, -dy.x) / 3.2 : vec2(du.x, -dy.x) / 3.0;
-		vec2 p_dy = (p_seed >= 0.42) ? vec2(du.y, -dy.y) / 3.2 : vec2(du.y, -dy.y) / 3.0;
+		vec2 p_uv = (p_seed >= 0.42) ? vec2(arc_len + 1.1, -h_y) / 2.4 : vec2(arc_len, -h_y) / 2.4;
+		vec2 p_dx = vec2(du.x, -dy.x) / 2.4;
+		vec2 p_dy = vec2(du.y, -dy.y) / 2.4;
 		SamplePBR plate = tex_grad(plate_layer, p_uv, p_dx, p_dy);
-		plate.col *= 0.68 + 0.34 * p_seed;
+		// Pull rust darker and toward red-brown / soot iron (orange belongs strictly to Brindle's attacks!).
+		float p_lum = dot(plate.col, vec3(0.299, 0.587, 0.114));
+		plate.col = mix(vec3(p_lum), plate.col, 0.34) * vec3(0.50, 0.38, 0.35) * (0.72 + 0.34 * p_seed);
 
-		// Overlap seams + crisp rivet rows along horizontal & vertical plate edges.
-		float seam_x = 1.0 - smoothstep(0.015, 0.045, min(p_f.x, 1.0 - p_f.x) * 3.0);
-		float seam_y = 1.0 - smoothstep(0.015, 0.045, min(p_f.y, 1.0 - p_f.y) * 1.5);
-		float rivet_u = step(abs(p_f.y - 0.08), 0.032) + step(abs(p_f.y - 0.92), 0.032);
-		float rivet_dot_h = 1.0 - smoothstep(0.018, 0.036, length(vec2((fract(u_shift * 5.0) - 0.5) * 0.2, (p_f.y < 0.5 ? p_f.y - 0.08 : p_f.y - 0.92) * 1.5)));
-		float rivet_v = step(abs(p_f.x - 0.03), 0.024) + step(abs(p_f.x - 0.97), 0.024);
-		float rivet_dot_v = 1.0 - smoothstep(0.018, 0.036, length(vec2((p_f.x < 0.5 ? p_f.x - 0.03 : p_f.x - 0.97) * 3.0, (fract(h_y * 5.0) - 0.5) * 0.2)));
+		// Lapped seams + crisp rivet rows along horizontal & vertical plate edges.
+		float seam_x = 1.0 - smoothstep(0.014, 0.042, min(p_f.x, 1.0 - p_f.x) * 2.4);
+		float seam_y = 1.0 - smoothstep(0.014, 0.042, min(p_f.y, 1.0 - p_f.y) * 1.2);
+		float lap_step = smoothstep(0.02, 0.12, p_f.y);
+		float rivet_u = step(abs(p_f.y - 0.08), 0.036) + step(abs(p_f.y - 0.92), 0.036);
+		float rivet_dot_h = 1.0 - smoothstep(0.018, 0.036, length(vec2((fract(u_shift * 5.0) - 0.5) * 0.2, (p_f.y < 0.5 ? p_f.y - 0.08 : p_f.y - 0.92) * 1.2)));
+		float rivet_v = step(abs(p_f.x - 0.032), 0.024) + step(abs(p_f.x - 0.968), 0.024);
+		float rivet_dot_v = 1.0 - smoothstep(0.018, 0.036, length(vec2((p_f.x < 0.5 ? p_f.x - 0.032 : p_f.x - 0.968) * 2.4, (fract(h_y * 5.0) - 0.5) * 0.2)));
 		float rivets = clamp(rivet_u * rivet_dot_h + rivet_v * rivet_dot_v, 0.0, 1.0);
 
 		float streak = fbm(vec2(arc_len * 2.8, h_y * 0.35)) * (1.0 - p_f.y);
-		out_col = plate.col * (1.0 - 0.35 * max(seam_x, seam_y)) * mix(1.0, 0.72, streak * 0.65);
-		out_col = mix(out_col, vec3(0.18, 0.14, 0.12), rivets * 0.6);
+		out_col = plate.col * (1.0 - 0.38 * max(seam_x, seam_y)) * mix(0.84, 1.0, lap_step) * mix(1.0, 0.72, streak * 0.65);
+		out_col = mix(out_col, vec3(0.09, 0.075, 0.072), rivets * 0.68);
 		out_col *= mix(0.62, 1.0, smoothstep(0.0, 1.2, h_y));
-		out_rough = clamp(plate.rough, 0.42, 0.92);
-		out_metal = mix(0.32, 0.62, smoothstep(0.75, 0.35, plate.rough));
-		out_ao *= mix(1.0, 0.48, max(seam_x, seam_y) * 0.75);
-		out_n = apply_ts_normal(n_world, u_vec, v_vec, plate.n_ts, 0.95);
+		out_rough = clamp(plate.rough, 0.44, 0.90);
+		out_metal = mix(0.38, 0.68, smoothstep(0.75, 0.35, plate.rough));
+		out_ao *= mix(1.0, 0.45, max(seam_x, seam_y) * 0.8);
+		out_n = apply_ts_normal(n_world, u_vec, v_vec, plate.n_ts, 0.42);
 
 	} else if (surface_mode == 3) {
 		// === OPEN-SIDE SKIP RAMP (light worn steel deck readable from 60 m; see-through trestle sides!) ===
