@@ -14,6 +14,8 @@ const COBALT := Color("3d8bff")
 const ANCIENT := Color("9dff3c")
 const CABLE := Color("2a3231")
 const HAZARD := Color("ff3420")
+# Painted red, for what is broken. It never glows: the red light is HAZARD.
+const BRICK := Color("c4583f")
 const BRASS := Color("d9b44a")
 const LEDGER := Color("e6d9b8")
 const SLATE := Color("6f7f8f")
