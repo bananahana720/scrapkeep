@@ -34,6 +34,7 @@ const FIRST_DROP_SPEED := 0.8
 const RESCUE_DEPTH := 14.0
 const NET_DECK_SLACK := 2.0
 const NET_DAMP := 0.5
+const RESTART_WINDOW := 60.0
 
 var ctx
 var start_card
@@ -130,6 +131,7 @@ func bind_gameplay(ctx_ref, beacon_ref) -> void:
 		ctx.events.player_hit.connect(func(_amount: float, source: String): _last_hit_source = source)
 		ctx.events.player_died.connect(_on_player_died)
 		ctx.run.death_saved.connect(func(_hp: float): _on_death_saved())
+		ctx.events.tree_picked.connect(_on_tree_picked)
 		ctx.events.reward_chosen.connect(_on_reward_chosen)
 		ctx.events.launched.connect(_on_launched)
 		ctx.events.enemy_killed.connect(_on_enemy_killed)
@@ -365,10 +367,10 @@ func choose_class(index: int) -> void:
 	_begin_run(classes[index])
 
 
-func launch_from_title(chosen: Resource) -> bool:
+func launch_from_title(chosen: Resource, keep_kit := false) -> bool:
 	if state != TITLE or chosen == null:
 		return false
-	_begin_run(chosen)
+	_begin_run(chosen, keep_kit)
 	return true
 
 
@@ -376,7 +378,12 @@ func new_run() -> void:
 	if ctx.run.class_def == null:
 		_set_state(CLASS_SELECT)
 		return
-	_begin_run(ctx.run.class_def)
+	_begin_run(ctx.run.class_def, true)
+
+
+# A held key may start over while the run is young. Later that takes the pause menu, which asks twice.
+func restart_open() -> bool:
+	return ctx.run.run_time < RESTART_WINDOW
 
 
 func show_start_card() -> void:
@@ -465,7 +472,7 @@ func choose_run_tier(value: int, check_unlock := true) -> bool:
 	return true
 
 
-func _begin_run(chosen: Resource) -> void:
+func _begin_run(chosen: Resource, keep_kit := false) -> void:
 	_untake()
 	_pending_replace = ""
 	_flush_pending()
@@ -499,6 +506,8 @@ func _begin_run(chosen: Resource) -> void:
 	_seed_companion()
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)
+	if keep_kit and not _is_bot():
+		_take_kept_kit()
 	_pending_replace = ctx.run.run_id if store != null else ""
 	var heading: Vector3 = ctx.terrain.entry_heading(1)
 	enter_stage(1, heading * ctx.tuning.f("cruise") * _park_speed(1, "arrives", FIRST_DROP_SPEED), false)
@@ -643,6 +652,24 @@ func _apply_tree_picks() -> void:
 		tree.open_checkpoint()
 	else:
 		tree.allowed = maxi(allowed, tree.picks.size())
+
+
+func _take_kept_kit() -> void:
+	var tree = _tree()
+	if tree == null or not tree.pending() or not tree.path().is_empty():
+		return
+	var ids: Array = tree.offered(tree.class_id, 1).map(func(n): return n["id"])
+	if ids.is_empty():
+		return
+	var kept: String = ctx.profile.kept_kit(tree.class_id) if ctx.profile != null else ""
+	tree.pick(kept if kept in ids else ids[0])
+
+
+func _on_tree_picked(class_id: String, node_id: String, depth: int) -> void:
+	if depth != 1 or _is_bot() or ctx.profile == null or ctx.profile.kept_kit(class_id) == node_id:
+		return
+	ctx.profile.keep_kit(class_id, node_id)
+	_save_profile("profile_kit_save")
 
 
 func _on_death_saved() -> void:

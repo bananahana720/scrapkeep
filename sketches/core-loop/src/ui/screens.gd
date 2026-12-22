@@ -700,6 +700,8 @@ func _on_flow_changed(state: String) -> void:
 				_action("start", "key_n", "New run")
 			else:
 				_action("start", "key_space", "New run" if game.flow.saved_run_cause != "" else "Play")
+				if game.ctx.profile != null and game.ctx.profile.last_pilot() != "":
+					_action("pilot", "key_p", "Choose pilot")
 			_action("camp", "key_k", "Camp")
 			_action("settings", "key_g", "Settings")
 			_action("help", "key_h", "Help")
@@ -879,6 +881,14 @@ func refusal_text() -> String:
 
 func prologue_due() -> bool:
 	return _prologue_due()
+
+
+# The first run starts without the pilot page. Whoever takes the note here says it over the radio.
+func take_prologue() -> bool:
+	if not _prologue_due():
+		return false
+	ui_profile.mark_seen(PrologueRows.ID)
+	return true
 
 
 func fade_for_launch() -> void:

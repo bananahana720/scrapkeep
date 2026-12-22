@@ -31,6 +31,7 @@ const SHAPE := {
 	"tunes": SafeStore.STRINGS,
 	"radio": SafeStore.DICT,
 	"camp": SafeStore.DICT,
+	"kits": SafeStore.STRING_MAP,
 }
 
 const LOCK_WAIT_MS := 250
@@ -274,6 +275,9 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 	for slot in worn:
 		if not out["equipped"].has(slot):
 			out["equipped"][slot] = worn[slot]
+	var kits: Dictionary = out.get("kits", {})
+	kits.merge(theirs.get("kits", {}))
+	out["kits"] = kits
 	for key in theirs:
 		if not out.has(key):
 			out[key] = theirs[key]
@@ -502,6 +506,15 @@ func last_pilot() -> String:
 
 func set_last_pilot(id: String) -> void:
 	_doc["last_pilot"] = id
+
+
+# The first kit pick a pilot last rolled with. A run started without the pilot page takes it again.
+func kept_kit(pilot: String) -> String:
+	return String(_doc["kits"].get(pilot, ""))
+
+
+func keep_kit(pilot: String, node_id: String) -> void:
+	_doc["kits"][pilot] = node_id
 
 
 func companion() -> Dictionary:
@@ -759,6 +772,7 @@ func _defaults() -> Dictionary:
 		"equipped": {},
 		"stats": {},
 		"last_pilot": "",
+		"kits": {},
 		"settled": [],
 		"companion": {},
 		"rewards_settled": false,

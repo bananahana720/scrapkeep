@@ -336,7 +336,7 @@ func _gameplay_stage_label() -> String:
 
 
 func request_play(action := "start") -> void:
-	if _gameplay_ready or (action == "start" and screens != null and screens.roster_ready()):
+	if _gameplay_ready or (action == "pilot" and screens != null and screens.roster_ready()):
 		_run_play_action(action)
 		return
 	_pending_play_action = action
@@ -351,7 +351,7 @@ func _step_roster() -> void:
 		return
 	if flow.state_name() == "title" and not screens.roster_ready():
 		screens.prepare_card()
-	if _pending_play_action == "start" and screens.roster_ready():
+	if _pending_play_action == "pilot" and screens.roster_ready():
 		_pending_play_action = ""
 		screens.sync_play_waiting(false, 1.0)
 		flow.press_start()
@@ -372,9 +372,12 @@ func _run_play_action(action: String) -> void:
 		"logbook":
 			if screens != null:
 				screens.toggle_logbook()
-		_:
+		"pilot":
 			if flow != null:
 				flow.press_start()
+		_:
+			if flow != null and flow.state_name() == "title":
+				launch_straight()
 
 
 func use_staged_boot() -> bool:
@@ -1735,7 +1738,7 @@ func step_restart_hold(delta: float, r_down: bool) -> void:
 	if not flow.in_play() or not r_down or _restart_latched:
 		_restart_held = 0.0
 		return
-	if flow.store != null and flow.state == flow.LAP:
+	if flow.store != null and (flow.state == flow.LAP or not flow.restart_open()):
 		_restart_held = 0.0
 		return
 	_restart_held += delta
@@ -2019,13 +2022,16 @@ func pick_pilot(index: int) -> void:
 	launch_take.play(func():
 		if flow.state_name() == "class_select":
 			_begin_opening()
-		flow.choose_class(index), func():
-		launch_take.carry_cockpit(screens.release_cockpit())
-		screens.fade_for_launch()
-		_launch_whoosh()
-		var title_stage = presentation.get("title_stage") if presentation != null else null
-		if title_stage != null and index >= 0 and index < flow.classes.size():
-			title_stage.launch_push(float(launch_take.get("WIND_S")) + float(launch_take.get("COVER_S")), flow.classes[index].id), _dam_drawn, _first_ground_ready)
+		flow.choose_class(index), _leave_menu.bind(flow.classes[index].id if index >= 0 and index < flow.classes.size() else ""), _dam_drawn, _first_ground_ready)
+
+
+func _leave_menu(pilot: String) -> void:
+	launch_take.carry_cockpit(screens.release_cockpit())
+	screens.fade_for_launch()
+	_launch_whoosh()
+	var title_stage = presentation.get("title_stage") if presentation != null else null
+	if title_stage != null and pilot != "":
+		title_stage.launch_push(float(launch_take.get("WIND_S")) + float(launch_take.get("COVER_S")), pilot)
 
 
 func gate_pilot() -> Resource:
@@ -2047,10 +2053,21 @@ func gate_label() -> String:
 
 
 func launch_from_gate() -> void:
+	_launch_known(_fire_gate)
+
+
+# From the title into the first park, with the pilot and the kit of last time.
+func launch_straight() -> void:
 	var def := gate_pilot()
-	if def == null or screens.prologue_due():
+	_launch_known(_leave_menu.bind(def.id if def != null else ""))
+
+
+func _launch_known(wind: Callable) -> void:
+	var def := gate_pilot()
+	if def == null:
 		flow.press_start()
 		return
+	cover_park(false)
 	launch_take.live = _take_live()
 	launch_take.destination(ctx.stages.of(1))
 	launch_take.play(func():
@@ -2058,7 +2075,7 @@ func launch_from_gate() -> void:
 			return
 		screens.stop_walk_for_launch()
 		_begin_opening()
-		flow.launch_from_title(def), _fire_gate, _dam_drawn, _first_ground_ready)
+		flow.launch_from_title(def, true), wind, _dam_drawn, _first_ground_ready)
 
 
 func _fire_gate() -> void:
@@ -2539,7 +2556,11 @@ func screen_key(key: int) -> bool:
 			if flow.continue_ready and (accept or key == KEY_C):
 				request_play("resume")
 				return true
-			if accept or (key == KEY_N and flow.continue_ready):
+			# A new run gives up a saved one, so it goes by the pilot page, which has a way back.
+			if key == KEY_P or (key == KEY_N and flow.continue_ready):
+				request_play("pilot")
+				return true
+			if accept:
 				request_play("start")
 				return true
 			if key == KEY_H:
