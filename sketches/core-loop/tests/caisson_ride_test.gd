@@ -47,6 +47,7 @@ func _run() -> void:
 		await _ride(tube)
 		await _slip(tube)
 	await _bank_jump(tubes[1])
+	await _west_bank(tubes[0])
 	quit(t.verdict())
 
 
@@ -70,20 +71,24 @@ func _start(way: WaterTube.Course, lane: float, speed: float, mass: float) -> Di
 		"back": -1.0, "land": -1.0, "last": at, "near": INF, "low": INF}
 
 
+func _on_bank(p: Vector3) -> Vector3:
+	# The dry apron can stand above the terrain underneath it.
+	p.y = terrain.height(p.x, p.z)
+	var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p - Vector3.UP, Augments.WORLD_MASK)
+	var floor_hit := world.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not floor_hit.is_empty():
+		p = floor_hit.position
+	p.y += Tuning.RADIUS + 0.15
+	return p
+
+
 # Roll across the bank where a closed collar used to turn a near miss away.
 func _side_entry(tube: WaterTube) -> void:
 	var way := tube.course
 	for side: float in [-1.0, 1.0]:
 		var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
 		var p := way.frame(-way.mouth_m + 3.0).origin + way.first.x * side * 16.0
-		# The dry apron can stand above the terrain underneath it.
-		p.y = terrain.height(p.x, p.z)
-		var ray := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p - Vector3.UP, Augments.WORLD_MASK)
-		var floor_hit := world.get_world_3d().direct_space_state.intersect_ray(ray)
-		if not floor_hit.is_empty():
-			p = floor_hit.position
-		p.y += Tuning.RADIUS + 0.15
-		ball.reset_to(p, -way.first.x * side * 14.0)
+		ball.reset_to(_on_bank(p), -way.first.x * side * 14.0)
 		var entered := false
 		for tick in 2 * Engine.physics_ticks_per_second:
 			await physics_frame
@@ -94,6 +99,33 @@ func _side_entry(tube: WaterTube) -> void:
 		t.check("%s rolls in from side %d" % [tube.name, side], entered, str(way.locate(p)))
 		ball.queue_free()
 		await physics_frame
+
+
+# From a hand run. Driving across the dry shoulder used to spill the
+# ball into the pool just before it touched the running water.
+func _west_bank(tube: WaterTube) -> void:
+	var way := tube.course
+	var ball: Player = _start(way, 0.0, 14.0, 5046.25).ball
+	ball.reset_to(_on_bank(Vector3(-39.81, -99.01, 339.81)), Vector3(1.16, -0.09, 6.53))
+	ball.drive_basis = Basis(Vector3.UP, deg_to_rad(-172.0))
+	var hz := Engine.physics_ticks_per_second
+	var caught := false
+	var best := -INF
+	for tick in 4 * hz:
+		ball.source.hold.move = Vector2.DOWN if tick < 1.5 * hz else Vector2.ZERO
+		ball.source.hold.shift_held = tick >= 0.83 * hz and tick < 1.5 * hz
+		await physics_frame
+		var p := ball.shown_position()
+		var at := way.locate(p)
+		ball.add_external_accel(tube.push(p, ball.state.velocity))
+		if absf(at.y) < 8.0:
+			best = maxf(best, at.x + way.mouth_m)
+		if way.contains(p) and at.x >= 1.0 - way.mouth_m:
+			caught = true
+			break
+	t.check("a roll that skims the west apron enters the mouth", caught, str(best))
+	ball.queue_free()
+	await physics_frame
 
 
 # A jump that cleared the east shoulder and sailed along the outside of the tube.
