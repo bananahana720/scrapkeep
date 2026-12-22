@@ -382,7 +382,10 @@ func _strikes(park: Dictionary) -> void:
 		var fresh: int = await _throw()
 		if rests:
 			t.eq("no new strike in the flight from the second thrower", fresh, 0)
-			t.check("and after the landing they go on", not g.world.strike_field().resting() and await _drawn(rod))
+			var lay := await _lay_before_it_ended()
+			t.check("the storm rests until the ball has lain where it landed, and no longer",
+				absf(lay - g.world.strike_field().LANDED_S) < 2.5 / Engine.physics_ticks_per_second, "%.2f s on the ground" % lay)
+			t.check("and after the landing they go on", await _drawn(rod))
 		else:
 			t.check("without the field the same flight gets one, so the test can see it", fresh > 0)
 	var carry = preload("res://src/world/events/carried_strike.gd").new([Vector3(0, 0, 20)] as Array[Vector3])
@@ -398,8 +401,23 @@ func _on_ground(at: Array) -> Vector3:
 	return Vector3(at[0], g.ctx.terrain.height(at[0], at[1]), at[1])
 
 
-# Roll towards the rod from 40 m and say whether the storm picks it.
+# How long the ball has lain on the ground without a break when the storm's rest ends. It comes down at 46 m/s and may
+# bounce, which takes as long as it takes. INF when the rest does not end.
+func _lay_before_it_ended() -> float:
+	var hz := Engine.physics_ticks_per_second
+	var ground := 1
+	for i in 5 * hz:
+		if not g.world.strike_field().resting():
+			return float(ground) / hz
+		await physics_frame
+		ground = ground + 1 if g.world.ride == null and g.player.state.grounded else 0
+	return INF
+
+
+# Roll towards the rod from 40 m and say whether the storm picks it. A strike it has begun elsewhere takes 4 s, longer
+# than the ball needs, so that one is taken back first.
 func _drawn(rod: Vector3) -> bool:
+	g.world.strike_field().carry.reset()
 	var from := rod + Vector3(0, 0, 40)
 	from.y = g.ctx.terrain.height(from.x, from.z) + 1.5
 	g.player.reset_to(from, Vector3(0, 0, -14))
@@ -433,6 +451,4 @@ func _throw() -> int:
 		var has: bool = field.carry.needle().is_finite()
 		fresh += int(has and not had)
 		had = has
-	for i in 30:
-		await physics_frame
 	return fresh
