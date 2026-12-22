@@ -141,7 +141,7 @@ func step(w, delta: float) -> void:
 		player.add_external_accel(Vector3(v.x, 0, v.z).normalized() * 38.0)
 	if not sheet_live():
 		return
-	if count.phase == 2 and timber:
+	if count.phase == 2 and timber and count.time < Count.COUNT + TIMBER_TIME:
 		var log_at := log_position(w)
 		if absf(ball.x - log_at.x) < 8.0 and absf(ball.z - log_at.z) < 2.0 and absf(ball.y - log_at.y) < 2.7:
 			timber = false
@@ -211,7 +211,9 @@ func _leave(w) -> void:
 func _hurt(w, kind: String) -> void:
 	_struck = true
 	_source = kind
-	w.hit_player.emit(0.20 * w.fleet.ctx.run.max_hp, Vector3(0, 3, -9))
+	var forward: float = w.fleet.ctx.player.planar_velocity().z
+	var push := minf(9.0, forward * 0.45) if forward > 0.0 else 9.0
+	w.hit_player.emit(0.20 * w.fleet.ctx.run.max_hp, Vector3(0, 3, -push))
 	_source = ""
 
 

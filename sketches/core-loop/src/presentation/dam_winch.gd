@@ -173,7 +173,7 @@ func pose(w, driver) -> void:
 	_rack.global_position = driver.log_position(w)
 	_flood.visible = c.phase > 1
 	if driver.riding and OS.has_environment("DAM_TRACE"):
-		_clearance(w, driver)
+		_clearance(driver)
 	if open and not _live:
 		Fx.burst(self, "steam_puff", driver.foot(w), 16, Color("c5ffff"), Vector3.UP, true)
 	_live = open
@@ -205,8 +205,7 @@ func clunk(driver, w) -> void:
 			sound.play_at("ride_sheet", driver.foot(w), 4.0, 1.0, "SFX", "sluice_gush_roar")
 
 
-
-func _clearance(_w, driver) -> void:
+func _clearance(driver) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
