@@ -442,7 +442,8 @@ func _clear_gate_warnings(facts: Array) -> void:
 	_park_break_pending = false
 	for state in _park_states:
 		var trigger: String = state.row.trigger.on
-		if trigger == "warden_phase":
+		# A row that waits for the Warden to be down is what the break asks for, not an attack of theirs.
+		if trigger == "warden_phase" and state.row.trigger.value != "broken":
 			state.pending = 0
 		if state.phase != ANNOUNCED:
 			continue
@@ -504,8 +505,12 @@ func _build_park(park: Dictionary, height: Callable, mix: Dictionary, opening: S
 func _park_switch(map_id: String) -> void:
 	var on: Array = _park.get("events_on", [])
 	for row in _park.get("event_rows", []) + _park.get("weather_rows", []):
-		if not on.has(row.id) and ParkEvents.OFF.get(map_id, []).has(row.id):
+		if on.has(row.id):
+			continue
+		if ParkEvents.OFF.get(map_id, []).has(row.id):
 			row.off = true
+		elif ParkEvents.AFTER_WARDEN.get(map_id, []).has(row.id):
+			row.trigger = {"on": "warden_phase", "value": "broken"}
 
 
 # The player's own activity has called an event. Until it is over the clock calls no other.
