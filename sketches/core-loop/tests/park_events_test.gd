@@ -39,6 +39,7 @@ func _initialize() -> void:
 		_full_water_at_entry()
 		_overlap()
 		_held_announcements()
+		_given_up()
 		_called_by_an_activity()
 		_corridors()
 		_lifecycle()
@@ -628,6 +629,41 @@ func _overlap() -> void:
 				violations += int(d.stage_time < 2.55 + 20.0 - 0.000001)
 				resumed = true
 	_check("pending landing quiet window", violations == 0 and resumed, "break at 2.55 s, landing deferred until 22.55 s")
+
+
+# A ball that stays by the place: the warning ends, nothing falls, and the event comes back with a
+# full new warning once the ball has gone.
+func _given_up() -> void:
+	for hz in [20, 60, 90, 120]:
+		for on in ["clock_tier", "activity"]:
+			var row := _row("given_up")
+			if on == "activity":
+				row.trigger = {"on": on, "value": "ring"}
+			var d = _director([row])
+			if on == "activity":
+				d.notify_activity("ring")
+			var log := []
+			while d.stage_time < 60.0:
+				for f in _step(d, 1.0 / hz, Vector3(15, 1, 0) if d.stage_time < 25.0 else FAR):
+					if f.kind in ["announced", "ended", "started"]:
+						log.append([f.kind, d.stage_time])
+			var kinds: Array = log.map(func(entry): return entry[0])
+			var in_order: bool = kinds.slice(0, 4) == ["announced", "ended", "announced", "started"]
+			_check("%s at %d Hz: a warning whose place stays taken is called off and comes back later" % [on, hz], in_order, str(log))
+			if in_order:
+				_check("%s at %d Hz: called off within 20 s, nothing fell before the ball left, and the second warning is a full one" % [on, hz],
+					log[1][1] < 20.0 and log[3][1] > 25.0 and log[3][1] - log[2][1] >= 5.0 - 0.000001, str(log))
+	# A front the Warden calls while another one blows waits its turn and is not forgotten.
+	var blowing := {"id": "blowing", "kind": "squall", "trigger": {"on": "always"}, "lead_s": 1.0, "live_s": 40.0, "gap_s": 500.0, "event_odds": {}}
+	var called: Dictionary = blowing.duplicate(true)
+	called.merge({"id": "called", "trigger": {"on": "warden_phase", "value": "chunk_1"}, "live_s": 5.0}, true)
+	var d = _director([], [blowing, called])
+	var starts := []
+	for i in 2000:
+		for f in _step(d, H, FAR, Vector3.ZERO, {"warden_phases": ["chunk_1"] if i == 60 else []}):
+			if f.kind == "started":
+				starts.append(f.id)
+	_check("a front the Warden calls comes after the one that blows", starts == ["blowing", "called"], str(starts))
 
 
 func _held_announcements() -> void:
