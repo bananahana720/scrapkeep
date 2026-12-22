@@ -226,7 +226,8 @@ func _parked() -> void:
 			player.source.hold = {"move": way}
 			await _seconds(1.5)
 			moved = maxf(moved, before.distance_to(player.shown_position()))
-		t.check("a ball parked %s is never pinned" % spot, deepest < 0.3 and moved > 3.0, "%.2f m into the ground, then drove %.1f m" % [deepest, moved])
+		var rest: Vector3 = before - rig.skip_top()
+		t.check("a ball parked %s is never pinned" % spot, deepest < 0.3 and moved > 3.0, "%.2f m into the ground, pushed to %.1f along %.1f side %.1f up, then drove %.1f m" % [deepest, rest.dot(fwd), rest.dot(side), rest.y, moved])
 
 
 func _rates() -> void:

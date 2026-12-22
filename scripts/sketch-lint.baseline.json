@@ -188,7 +188,7 @@
     "sketches/core-loop/src/presentation/enemy_clips.gd": 1,
     "sketches/core-loop/src/presentation/graphics_preset.gd": 2,
     "sketches/core-loop/src/presentation/park_props.gd": 2,
-    "sketches/core-loop/src/presentation/park_sites.gd": 4,
+    "sketches/core-loop/src/presentation/park_sites.gd": 3,
     "sketches/core-loop/src/presentation/windup_rows.gd": 1,
     "sketches/core-loop/src/ui/class_preview.gd": 1,
     "sketches/core-loop/src/ui/customize_page.gd": 3,

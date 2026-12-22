@@ -192,7 +192,8 @@ func _run() -> void:
 			var forward: Vector3 = cage.forward()
 			var ledge: Vector3 = cage.ledge()
 			face = -Vector2(forward.x, forward.z)
-			footing = Vector2(ledge.x, ledge.z)
+			# The ledge is the lip of the bench, so the flat ring sits just behind it.
+			footing = Vector2(ledge.x, ledge.z) + face * FLAT_RING
 			_t.check("%s's skip is level with its bench" % label, absf(cage.skip_top().y - ledge.y) <= LIP_STEP,
 				"skip %.2f bench %.2f" % [cage.skip_top().y, ledge.y])
 		var rise := _ring_rise(footing)

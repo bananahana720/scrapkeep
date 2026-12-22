@@ -21,15 +21,19 @@ const CAGE_HALF := 2.0
 const CAGE_TOP := 5.0
 const SKIP_HALF := 3.0
 const SKIP_WALL := 2.86
-const WALL_TOP := 3.5
+# Low enough that a ball jumping in a lane or two off the middle clears them.
+const WALL_TOP := 2.1
 const FLOOR_THICK := 0.34
 const PLANK_WIDE := 2.0 * SKIP_WALL - 0.3
 const RING_UP := 6.0
 const GATE_TALL := 1.25
 const GATE_WIDE := 2.0 * SKIP_WALL - 0.4
-const KEEL := 3.0
-# The chute's front lip rests this high over the mine floor.
-const LIP_REST := 0.4
+# The chute's front lip rests this high over the mine floor: a ball on the floor fits under the skip, so it
+# is never squeezed there, and the cage comes level with the bench.
+const LIP_REST := 2.5
+# A ball this far off the middle can come down on a wall's top; falling at least this fast, that is a blow too.
+const RIM_FROM := SKIP_WALL - 1.1
+const RIM_BLOW := 8.0
 
 # An empty skip has no drum to drag, so the same blow drives it harder than one of the Warden's.
 const GEARING := 3.0
@@ -50,15 +54,16 @@ var spent := false
 # No marker, no prompt: the cage speaks for itself.
 var quiet := true
 
-# The chute's slope from the lip backwards, one plank each, once the skip is home.
-var chute_deg: Array = [45.0]
+# The chute's slope from the lip backwards, one wedge each, once the skip is home: a curve that takes the
+# ball's fall at the back and lets it out at the lip.
+var chute_deg: Array = [30.0, 45.0, 55.0, 60.0, 65.0, 70.0]
 # The share of the travel over which the floor tips up.
 var tip_from := 0.35
 var tip_to := 1.0
 # Fast enough that the skip leaves the ball behind, so the ball lands on a stopped, tipped floor with its whole fall.
 var top_speed := 32.0
 var chute_friction := 1.0
-var chute_absorbs := true
+var chute_absorbs := false
 
 var rise := 0.0
 var speed := 0.0
@@ -88,10 +93,10 @@ var _going := 0.0
 var _frame: AnimatableBody3D
 var _planks: Array[AnimatableBody3D] = []
 var _gate: AnimatableBody3D
-var _back: AnimatableBody3D
 var _cage: AnimatableBody3D
 var _sill: StaticBody3D
 var _door_shape: CollisionShape3D
+var _tipped := -1.0
 
 
 func setup(ctx, site, spec: Dictionary) -> void:
@@ -165,10 +170,6 @@ func gate_body() -> AnimatableBody3D:
 	return _gate
 
 
-func back_body() -> AnimatableBody3D:
-	return _back
-
-
 func sill_body() -> StaticBody3D:
 	return _sill
 
@@ -224,7 +225,9 @@ func _read_ball(delta: float) -> void:
 		return
 	var before := _last_velocity
 	_last_velocity = player.body().linear_velocity
-	if not touches(player.shown_position()):
+	var ball: Vector3 = player.shown_position()
+	var down := maxf(0.0, -before.y - _going)
+	if not touches(ball) and not (down >= RIM_BLOW and _on_rim(ball)):
 		_clear += delta
 		_armed = _armed or _clear >= CLEAR_SECONDS
 		return
@@ -232,7 +235,6 @@ func _read_ball(delta: float) -> void:
 	if not _armed:
 		return
 	_armed = false
-	var down := maxf(0.0, -before.y - _going)
 	var along := maxf(0.0, before.dot(_forward))
 	strike(Hoist.punch_of(down, down * RAIL.y + along * RAIL.x), player.heft())
 
@@ -245,6 +247,15 @@ func touches(ball: Vector3) -> bool:
 		return false
 	var above := local.y - floor_height(along)
 	return above <= TOUCH and above > -0.4
+
+
+# The walls are the skip as much as its floor is.
+func _on_rim(ball: Vector3) -> bool:
+	var local := ball - skip_top()
+	var out := absf(local.dot(_side))
+	if out < RIM_FROM or out > SKIP_WALL + 0.6 or absf(local.dot(_forward)) > SKIP_HALF:
+		return false
+	return local.y - WALL_TOP <= TOUCH and local.y - WALL_TOP > -0.4
 
 
 # How high the floor stands over the lip at `along` metres from the skip's middle, forward positive.
@@ -307,18 +318,11 @@ func _pose() -> void:
 	_frame.global_transform = Transform3D(basis, top)
 	var corners := profile()
 	for i in _planks.size():
-		var from: Vector2 = corners[i]
-		var to: Vector2 = corners[i + 1]
-		var tilt := basis * Basis(Vector3.RIGHT, atan2(to.y - from.y, from.x - to.x))
-		var mid := (from + to) * 0.5
-		_planks[i].global_transform = Transform3D(tilt, top + _forward * mid.x + Vector3.UP * mid.y - tilt.y * FLOOR_THICK * 0.5)
-		var box := (_planks[i].get_child(0) as CollisionShape3D).shape as BoxShape3D
-		var length := from.distance_to(to)
-		if not is_equal_approx(box.size.z, length):
-			box.size = Vector3(PLANK_WIDE, FLOOR_THICK, length)
+		_planks[i].global_transform = Transform3D(basis, top)
+		if corners[-1].y != _tipped:
+			((_planks[i].get_child(0) as CollisionShape3D).shape as ConvexPolygonShape3D).points = wedge(corners[i], corners[i + 1])
+	_tipped = corners[-1].y
 	_gate.global_transform = Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5 * gate_open), top + _forward * SKIP_HALF)
-	# The plate behind climbs out of the hopper with the floor's back edge, so nothing gets under the chute.
-	_back.global_transform = Transform3D(basis, top - _forward * (SKIP_HALF + 0.12) + Vector3.UP * corners[-1].y)
 	_cage.global_transform = Transform3D(Basis(-_side, Vector3.UP, -_forward), cage_base())
 	_door_shape.disabled = spent
 
@@ -342,36 +346,32 @@ func _shape(body: Node3D, size: Vector3, at: Vector3) -> CollisionShape3D:
 	return shape
 
 
-# The hopper under the skip slopes one way across, so a ball it comes down on is squeezed out to the side.
-static func keel_points() -> PackedVector3Array:
+# One length of the chute, solid down to the skip's floor, so there is no hollow under it to get into.
+# Across, up and along the skip; `front` and `back` are profile corners.
+static func wedge(front: Vector2, back: Vector2) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	for z in [-SKIP_HALF, SKIP_HALF]:
-		out.append_array([Vector3(-SKIP_HALF, -FLOOR_THICK, z), Vector3(SKIP_HALF, -FLOOR_THICK, z), Vector3(SKIP_HALF, -FLOOR_THICK - KEEL, z)])
+	for x: float in [-PLANK_WIDE * 0.5, PLANK_WIDE * 0.5]:
+		out.append_array([Vector3(x, front.y, front.x), Vector3(x, back.y, back.x),
+			Vector3(x, -FLOOR_THICK, back.x), Vector3(x, -FLOOR_THICK, front.x)])
 	return out
 
 
 func _build_skip() -> void:
 	_frame = _animated("Skip")
-	_back = _animated("SkipBack")
 	_gate = _animated("SkipGate")
 	for hand in [-1.0, 1.0]:
 		_shape(_frame, Vector3(0.4, WALL_TOP + FLOOR_THICK, 2.0 * SKIP_HALF - 0.1), Vector3(hand * SKIP_WALL, (WALL_TOP - FLOOR_THICK) * 0.5, 0.0))
-	var hull := ConvexPolygonShape3D.new()
-	hull.points = keel_points()
-	var keel := CollisionShape3D.new()
-	keel.shape = hull
-	_frame.add_child(keel)
-	_shape(_back, Vector3(2.0 * SKIP_WALL, KEEL, 0.24), Vector3(0.0, -KEEL * 0.5, 0.0))
 	_shape(_gate, Vector3(GATE_WIDE, GATE_TALL, 0.24), Vector3(0.0, GATE_TALL * 0.5, 0.12))
 	for i in chute_deg.size():
 		var plank := _animated("SkipFloor%d" % i)
 		var steel := PhysicsMaterial.new()
 		steel.friction = chute_friction
-		# The ball's own spring is taken out, so it stays on the chute instead of bouncing off it.
 		steel.absorbent = chute_absorbs
 		steel.bounce = 0.25 if chute_absorbs else 0.0
 		plank.physics_material_override = steel
-		_shape(plank, Vector3(PLANK_WIDE, FLOOR_THICK, 2.0 * SKIP_HALF / chute_deg.size()), Vector3.ZERO)
+		var shape := CollisionShape3D.new()
+		shape.shape = ConvexPolygonShape3D.new()
+		plank.add_child(shape)
 		_planks.append(plank)
 
 

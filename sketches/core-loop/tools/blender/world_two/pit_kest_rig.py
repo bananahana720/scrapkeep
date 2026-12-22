@@ -34,21 +34,21 @@ def build_skip():
     # Heavy corner structural posts & timber bumper rails around 6 x 4 x 6 m skip
     for sx in (-1.0, 1.0):
         for sz in (-1.0, 1.0):
-            cbox(base, "steel", (0.46, 3.85, 0.46), (sx * 2.77, 1.95, sz * 2.77), w2.C_IRON_LT, ch=0.025)
+            cbox(base, "steel", (0.46, 2.40, 0.46), (sx * 2.77, 1.20, sz * 2.77), w2.C_IRON_LT, ch=0.025)
     # Two steel side walls. The back (-Z) is open so a ball rolls on from the ledge it hangs beside.
     for sx in (-1.0, 1.0):
-        cbox(base, "steel", (0.24, 3.30, 5.42), (sx * 2.86, 1.98, 0.0), w2.C_IRON_DK, ch=0.02)
-        cbox(base, "timber", (0.22, 0.44, 5.20), (sx * 2.94, 3.68, 0.0), w2.C_TIMBER_LT, ch=0.02)
+        cbox(base, "steel", (0.24, 1.77, 5.42), (sx * 2.86, 1.215, 0.0), w2.C_IRON_DK, ch=0.02)
+        cbox(base, "timber", (0.22, 0.30, 5.20), (sx * 2.94, 2.10, 0.0), w2.C_TIMBER_LT, ch=0.02)
         # Lighter steel cross ribs
         for rz in (-1.4, 0.0, 1.4):
-            cbox(base, "steel", (0.36, 3.10, 0.22), (sx * 2.88, 1.88, rz), w2.C_IRON_LT, ch=0.015)
+            cbox(base, "steel", (0.36, 1.60, 0.22), (sx * 2.88, 1.15, rz), w2.C_IRON_LT, ch=0.015)
     # Cap-lamp yellow top edge band marking the counterweight target from 150 m
     for sx in (-1.0, 1.0):
-        cbox(base, "steel", (0.34, 0.34, 6.02), (sx * 2.85, 3.84, 0.0), w2.C_SAFETY_YELLOW, ch=0.02)
+        cbox(base, "steel", (0.34, 0.34, 6.02), (sx * 2.85, 2.27, 0.0), w2.C_SAFETY_YELLOW, ch=0.02)
     # Overhead diagonal lifting bail crossbar (sits at side edge so top stays open to slam into!)
     for sx in (-1.0, 1.0):
-        gbeam(base, "steel", (sx * 2.75, 3.65, -2.2), (sx * 2.75, 3.65, 2.2), 0.26, w2.C_IRON_LT)
-        cbox(base, "steel", (0.36, 0.56, 0.42), (sx * 2.75, 4.02, 0.0), w2.C_IRON_LT, ch=0.02)
+        gbeam(base, "steel", (sx * 2.75, 2.15, -2.2), (sx * 2.75, 2.15, 2.2), 0.26, w2.C_IRON_LT)
+        cbox(base, "steel", (0.36, 0.56, 0.42), (sx * 2.75, 2.52, 0.0), w2.C_IRON_LT, ch=0.02)
     w2.finish_pivot(base, (0.0, 0.0, 0.0), parent=root, verdigris_y=1.4)
 
     # Separate `Floor` node (solid flat 5.9 x 0.34 x 5.9 m steel deck at y=0..0.34)
