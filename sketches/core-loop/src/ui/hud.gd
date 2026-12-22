@@ -2164,7 +2164,7 @@ func _process(delta: float) -> void:
 	if playing:
 		_health.follow(game.camera.cam, game.player.shown_position(), Tuning.RADIUS)
 		if boss_plate != null:
-			boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left())
+			boss_spot.step(delta, boss_plate.body(), game.camera.cam, boss_plate.guard(), boss_plate.open_left(), ball_rect())
 		else:
 			boss_spot.step(delta, null, null, 0.0, 0.0)
 	if hud_mid or not playing:

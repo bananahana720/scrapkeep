@@ -17,12 +17,15 @@ const SHOW := 0.04
 const FADE_S := 0.2
 const RIM := 6.0
 const BOB_HZ := 1.2
+# A ring that gave way to the ball comes back only once it stands this far clear of it.
+const CLEAR := 14.0
 
 var _at := Vector2.ZERO
 var _r := RADIUS.x
 var _guard := 0.0
 var _open := 0.0
 var _there := 0.0
+var _waiting := false
 
 
 func _init() -> void:
@@ -38,15 +41,26 @@ func shown() -> bool:
 	return _there > 0.0
 
 
-# `guard` is how far the guard is broken, `left` the share of its open time still to run.
-func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float) -> void:
+# Where the mark stands and how far it reaches.
+func spot() -> Vector3:
+	return Vector3(_at.x, _at.y, _r + RIM)
+
+
+# `guard` is how far the guard is broken, `left` the share of its open time still to run. Nothing
+# here may cover the ball (`ball`, its box on screen): the guard ring waits, for the plate says the
+# same, and the open mark slides until it stands clear.
+func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float, ball := Rect2()) -> void:
 	var wanted := false
 	if is_instance_valid(body) and cam != null and (left > 0.0 or guard > SHOW):
-		var spot := spot_of(body)
-		if not cam.is_position_behind(spot):
-			_at = cam.unproject_position(spot)
-			_r = clampf(cam.unproject_position(spot + cam.global_basis.x * RADIUS_M).distance_to(_at), RADIUS.x, RADIUS.y)
-			wanted = get_viewport_rect().has_point(_at)
+		var place := spot_of(body)
+		if not cam.is_position_behind(place):
+			_at = cam.unproject_position(place)
+			_r = clampf(cam.unproject_position(place + cam.global_basis.x * RADIUS_M).distance_to(_at), RADIUS.x, RADIUS.y)
+			var apart := _at.distance_to(ball.get_center()) - ball.size.x * 0.5 - _r - RIM
+			_waiting = ball.has_area() and left <= 0.0 and apart < (CLEAR if _waiting else 0.0)
+			if ball.has_area() and left > 0.0 and apart < 0.0:
+				_at = clear_of(_at, ball.get_center(), ball.size.x * 0.5 + _r + RIM)
+			wanted = get_viewport_rect().has_point(_at) and not _waiting
 			_guard = guard
 			_open = left
 	var was := _there
@@ -55,6 +69,14 @@ func step(delta: float, body: Node3D, cam: Camera3D, guard: float, left: float) 
 		_open = 0.0
 	if _there > 0.0 or was > 0.0:
 		queue_redraw()
+
+
+# Up past the ball, unless the boss is well below it: a boss straight behind must not make the
+# mark hop from one side to the other.
+static func clear_of(at: Vector2, middle: Vector2, room: float) -> Vector2:
+	var across := minf(absf(at.x - middle.x), room)
+	var up := sqrt(room * room - across * across)
+	return Vector2(at.x, middle.y + (up if at.y > middle.y + room * 0.5 else -up))
 
 
 static func spot_of(body: Node3D) -> Vector3:
