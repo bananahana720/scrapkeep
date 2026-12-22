@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_burley, world_vertex_coords;
+render_mode diffuse_burley;
 
 uniform vec4 glow_color : source_color;
 uniform float face_energy = 0.06;
@@ -10,7 +10,8 @@ uniform float ink_strength = 0.86;
 uniform float glint_strength = 0.28;
 uniform float body_tone = 1.0;
 uniform float flash_scale = 1.0;
-// A dropped piece's fall: INSTANCE_CUSTOM is where it burst, seen from where it lies, and when.
+// A dropped piece's fall: INSTANCE_CUSTOM is where it burst, seen from where it lies along its own
+// axes, and when. It tumbles on the way down and comes to lie flat.
 // The same path as ScrapField._flight. A negative time marks a piece jumping to the ball.
 uniform float fall_clock = 0.0;
 // Bare metal while a piece lies about, the glow only on its way to the ball. No alpha, no change.
@@ -25,6 +26,10 @@ void vertex() {
 		float v = u / 0.72;
 		float w = (u - 0.72) / 0.28;
 		float up = u < 0.72 ? INSTANCE_CUSTOM.y * (1.0 - v * v) + 4.0 * v * (1.0 - v) : 1.2 * w * (1.0 - w);
+		float a = left * 9.0;
+		mat2 tumble = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+		VERTEX.yz = tumble * VERTEX.yz;
+		NORMAL.yz = tumble * NORMAL.yz;
 		VERTEX += vec3(INSTANCE_CUSTOM.x * left, up, INSTANCE_CUSTOM.z * left);
 	}
 }

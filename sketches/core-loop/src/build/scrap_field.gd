@@ -847,7 +847,8 @@ func _sync_multimeshes_now() -> void:
 		mm.set_instance_transform(item.mm_slot, xf)
 		if item.upload == Upload.PLACE:
 			mm.reset_instance_physics_interpolation(item.mm_slot)
-			var from := item.fall_from
+			# The shader moves the piece along its own axes, and a falling piece only ever has a yaw.
+			var from := item.fall_from.rotated(Vector3.UP, -item.rotation.y)
 			mm.set_instance_custom_data(item.mm_slot, Color(from.x, from.y, from.z, item.born))
 		item.upload = Upload.CURRENT
 	_dirty_items.clear()
