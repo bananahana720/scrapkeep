@@ -42,6 +42,9 @@ const SIDE_LEAST_M := 1.4
 const SIDE_M := 3.0
 # So much deck lies behind the place, the way the ball comes in.
 const RUN_OUT_M := 32.0
+# A step this high in that stretch stops the ball it has just set down. Such a place is only taken if there is no other.
+const STEP_UP_M := 1.5
+const STEP_EVERY_M := 2.0
 # A ball that comes down slower than this along the deck, or against a slope, hardly rolls on.
 const LANDS_ALONG := 26.0
 # A ball that flew out over the gate comes back this slowly if it then rolls at the gate. Its speed comes back on the deck.
@@ -513,7 +516,7 @@ func _try(ball: Vector3, velocity: Vector3, place: Vector3, least: float) -> boo
 		_left = clampf(first.distance_to(velocity) / THROW_ACCEL, THROW_SHORT_S, THROW_LONG_S)
 		_aim = _solve(ball, velocity, first, SOLVE_ROUNDS)
 		if _clear(ball, velocity):
-			if _lands_along() >= least:
+			if _lands_along() >= least and (least == 0.0 or not _step_ahead()):
 				return true
 			if not _second_best.is_finite():
 				_second_best = place
@@ -568,6 +571,18 @@ func _lands_along() -> float:
 	var goal := Vector2(_goal.x, _goal.z)
 	var ground: Variant = _heights.call(PackedVector2Array([goal, goal + along.normalized() * SLOPE_M]))
 	return along.length() + last.y * maxf(0.0, float(ground[1]) - float(ground[0])) / SLOPE_M
+
+
+func _step_ahead() -> bool:
+	var way := Vector2(_aim.x, _aim.z).normalized() * STEP_EVERY_M
+	var points := PackedVector2Array()
+	for i in int(RUN_OUT_M / STEP_EVERY_M) + 1:
+		points.append(Vector2(_goal.x, _goal.z) + way * i)
+	var ground: Variant = _heights.call(points)
+	for i in points.size() - 1:
+		if float(ground[i + 1]) - float(ground[i]) > STEP_UP_M:
+			return true
+	return false
 
 
 # The arc ends at its place, the place is still there with deck behind it, and the whole way is free.
