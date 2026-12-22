@@ -735,6 +735,11 @@ static func drape(node: Node3D, row: Dictionary, at_origin: Transform3D, ground:
 	var depth := float(row["size"][1])
 	var back := at_origin.affine_inverse()
 	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", false, false):
+		# The stamped ground carries the hot seam across overlapping troughs.
+		# Drawing their coplanar skins on top makes the seam flicker.
+		if row.recipe == "lava_channel" and row.get("stamp") == "wash":
+			view.hide()
+			continue
 		var mesh := view.mesh
 		if mesh == null:
 			continue

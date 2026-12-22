@@ -1,5 +1,8 @@
 extends RefCounted
 
+const DamageRule := preload("res://src/core/damage_rule.gd")
+const LandingBook := preload("res://src/combat/landing_book.gd")
+
 
 const PATHS := {
 	"rules": "res://src/boss/boss_rules.gd",
@@ -55,11 +58,11 @@ static func rows() -> Array:
 	var r: Array = []
 	r.append(["Brindle", "crane sweep (phase 1)", _hz(["rules", "CRANE_WARN"]), ["rules", "CRANE_SWEEP"], null, null, "zero",
 		{"id": "B01", "type": "WAVE", "event": true}, "Steals a share of mass (STEAL_SHARE, clamped) and tugs; no hull damage. Period CRANE_PERIOD.", {"dial": ["brindle", 1]}])
-	r.append(["Brindle", "slag ring (phase 2)", _hz(["rules", "SLAG_WARN"]), ["rules", "SLAG_LIVE"], ["rules", "SLAG_GAP"], ["rules", "QUENCH_SECONDS"], ["rules", "SLAG_DAMAGE"],
+	r.append(["Brindle", "slag ring (phase 2)", _hz(["rules", "SLAG_WARN"]), ["rules", "SLAG_LIVE"], ["rules", "SLAG_GAP"], ["rules", "QUENCH_SECONDS"], "big",
 		{"id": "B02", "type": "INSTANT", "event": true}, "Punish is the quench the pilot lays (QUENCH_SECONDS), not a boss opening. Recovery is the gap before the next ring.", {"dial": ["brindle", 2]}])
 	r.append(["Brindle", "drone pad (phase 2)", _hz(["rules", "DRONE_WARN"]), ["rules", "DRONE_WAIT"], null, null, "zero",
 		{"id": "B04", "none": "amber marker is not hostile, so it joins no threat group and plays no threat sound"}, "A marker for the lobber drone's arrival; the drone's shell is the lobber row."])
-	r.append(["Brindle", "charge (phase 3)", _hz(["rules", "CHARGE_WARN"]), {"text": "length / %s + 0.2 (geometry)", "args": [["rules", "CHARGE_SPEED"]]}, ["rules", "CHARGE_RECOVER"], ["rules", "WALL_STUN"], ["rules", "CHARGE_DAMAGE"],
+	r.append(["Brindle", "charge (phase 3)", _hz(["rules", "CHARGE_WARN"]), {"text": "length / %s + 0.2 (geometry)", "args": [["rules", "CHARGE_SPEED"]]}, ["rules", "CHARGE_RECOVER"], ["rules", "WALL_STUN"], "big",
 		{"id": "B03", "type": "LANE", "event": true}, "Active is travel over the committed length plus 0.2 s (boss.gd _commit_charge). Punish is the wall stun when the nose buries; CHARGE_REST follows.", {"dial": ["brindle", 3]}])
 	r.append(["Brindle", "eject (finale)", ["rules", "EJECT_FLIGHT"], null, null, null, "zero",
 		{"id": "B05", "none": "published as boss_attack_telegraphed only; no hazard is laid"}, "A 2.5 s arc to the ring then a chase; no direct damage."])
@@ -68,7 +71,7 @@ static func rows() -> Array:
 			["bore", "BORE_WARN", "BORE_LIVE", "INSTANT", "the pit adds a spray of lanes"]]:
 		var punish = ["waking", "BORE_JAM"] if family[0] == "bore" else null
 		r.append(["Waking", "%s (%s)" % [family[0], family[4]], _hz(["wa", family[1]]),
-			["wa", family[2]], {"gap": [["waking", "ATTACK_PERIOD"], _hz(["wa", family[1]]), ["wa", family[2]]]}, punish, ["wa", "DAMAGE", family[0]], {"type": family[3], "event": true},
+			["wa", family[2]], {"gap": [["waking", "ATTACK_PERIOD"], _hz(["wa", family[1]]), ["wa", family[2]]]}, punish, "big", {"type": family[3], "event": true},
 			"Lands once, only on a ball on the floor. Recovery is the cadence gap (ATTACK_PERIOD minus tell minus active); the pit uses PIT_PERIOD, see cadence_gap_pit_s." + (" Punish is the drill jam (BORE_JAM), which cuts the Waking's plating." if punish != null else ""),
 			{"cadence_pit": {"gap": [["waking", "PIT_PERIOD"], _hz(["wa", family[1]]), ["wa", family[2]]]}}])
 	r.append(["Waking", "floor drop", ["waking", "FLOOR_WARN"], null, null, ["waking", "BREACH_WINDOW"], "zero",
@@ -77,22 +80,22 @@ static func rows() -> Array:
 			["rush", "RUSH_WARN", "RUSH_LIVE", "INSTANT"], ["plate", "PLATE_WARN", "PLATE_LIVE", "WAVE"]]:
 		var punish = ["ma", "PLATE_WINDOW"] if family[0] == "plate" else null
 		r.append(["Mind", family[0], {"tight": [["ma", family[1]], null, null, [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]},
-			["ma", family[2]], {"gap": [["mind", "ATTACK_PERIOD"], {"tight": [["ma", family[1]], null, null, [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]}, ["ma", family[2]]]}, punish, ["mind", "ATTACK_DAMAGE"], {"type": family[3], "event": true},
+			["ma", family[2]], {"gap": [["mind", "ATTACK_PERIOD"], {"tight": [["ma", family[1]], null, null, [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]}, ["ma", family[2]]]}, punish, "big", {"type": family[3], "event": true},
 			"Recovery is the cadence gap (ATTACK_PERIOD minus tell minus active)." + (" Punish is the weak window after the plate (PLATE_WINDOW)." if punish != null else "")])
 	r.append(["Mind hand", "strike", ["hand", "WARN"], null, ["rec", "RECOVERY"], null, ["hand", "STRIKE_DAMAGE"], {"id": "E18", "type": "LANE", "voice": "counter"}, "A roster enemy the Mind sends from phase 2."])
 	for w in [["Reactor Warden pulse", "W01", null, "faction"], ["Hive Warden pulse", "W02", null, "faction"], ["Mind Warden pulse", "W04", ["wmind", "ROWS", "pulse", "recovery"], "none"]]:
-		r.append(["Wardens", w[0], ["warden", "PULSE_TELEGRAPH"], null, w[2], ["posture", "STAGGER_SECONDS"], ["warden", "PULSE_DAMAGE"],
+		r.append(["Wardens", w[0], ["warden", "PULSE_TELEGRAPH"], null, w[2], ["posture", "STAGGER_SECONDS"], "big",
 			{"id": w[1], "type": "INSTANT", "voice": w[3]}, "Cycle PULSE_CYCLE. Punish is the stagger that opens the core (STAGGER_SECONDS). Damage only inside the core ring (CORE_RADIUS). Only the Mind driver states a pulse recovery."])
-	r.append(["Wardens", "meltdown slag lane", ["warden", "SLAG_WARN"], ["warden", "SLAG_SECONDS"], null, null, ["warden", "SLAG_DAMAGE"],
-		{"type": "LANE"}, "Damage is per second burned on a grounded ball."])
+	r.append(["Wardens", "meltdown slag lane", ["warden", "SLAG_WARN"], ["warden", "SLAG_SECONDS"], null, null, "big",
+		{"type": "LANE"}, "Burns a grounded ball that stays on it: after HotFloor.FIRST_S, then every HotFloor.EVERY_S."])
 	r.append(["Wardens", "Mind Warden tilt", ["wmind", "ROWS", "tilt", "charge"], null, ["wmind", "ROWS", "tilt", "recovery"], null, "zero", {"id": "W04", "none": "attack_cue only, no threat node (warden_mind.gd emits attack_cue)"}, "Swings the island; no hit."])
 	r.append(["Wardens", "Mind Warden knock-down", ["wmind", "ROWS", "knock_down", "charge"], null, ["wmind", "ROWS", "knock_down", "recovery"], null, "zero", {"id": "W04", "none": "attack_cue only, no threat node (warden_mind.gd emits attack_cue)"}, "The fall; no hit."])
 	r.append(["Wardens", "Mind Warden adaptation", null, ["warden", "ADAPT_CYCLE"], null, null, "zero", {"id": "W06", "none": "neutral read: no threat node"}, "A neutral field that moves the open lens every ADAPT_CYCLE; no hit. Active is that cycle."])
 	r.append(["Wardens", "caught-pulse crater", null, null, null, null, "zero", {"id": "W07", "none": "ATTACK_ROWS declares no threat: a crater with no advance warning"}, "Reactor Warden aftermath. No script constant gives a crater damage or window, so this row is a placeholder (damage 0); the nearest number is reactor_relic.gd BURN."])
 	r.append(["Swarm", "Hive guard dive (formation)", ["swarm", "LOCK_WARN"], ["swarm", "DIVE_TIME"], ["swarm", "REST"], null, ["swarm_remnant", "DIVE_DAMAGE"], {"id": "W03", "type": "LANE", "voice": "remnant"}, "One sting per dive for the whole rack."])
 	r.append(["Swarm", "free remnant dive", ["rec", "ROWS", "E17", "pre_shoot"], ["swarm", "DIVE_TIME"], ["rec", "RECOVERY"], null, ["swarm_remnant", "DIVE_DAMAGE"], {"id": "E17", "type": "LANE", "voice": "remnant"}, "The same formation, free of a Warden."])
-	r.append(["Miniboss", "leap slam", {"sum": [["mini", "SLAM_CROUCH"], ["mini", "SLAM_LEAP"]]}, null, null, ["mini", "WEAK_SECONDS"], ["mini", "SLAM_DAMAGE"], {"id": "E03", "type": "INSTANT", "voice": "none"}, "Tell is crouch plus leap; punish is the weak window after either attack."])
-	r.append(["Miniboss", "charge", ["mini", "CHARGE_BRACE"], ["mini", "CHARGE_TIME"], null, ["mini", "WEAK_SECONDS"], ["mini", "CHARGE_DAMAGE"], {"id": "E04", "type": "LANE", "voice": "none"}, ""])
+	r.append(["Miniboss", "leap slam", {"sum": [["mini", "SLAM_CROUCH"], ["mini", "SLAM_LEAP"]]}, null, null, ["mini", "WEAK_SECONDS"], "big", {"id": "E03", "type": "INSTANT", "voice": "none"}, "Tell is crouch plus leap; punish is the weak window after either attack."])
+	r.append(["Miniboss", "charge", ["mini", "CHARGE_BRACE"], ["mini", "CHARGE_TIME"], null, ["mini", "WEAK_SECONDS"], "big", {"id": "E04", "type": "LANE", "voice": "none"}, ""])
 	for id in ["stamp", "rail", "rearblast"]:
 		r.append(["Elite affixes", id, ["affix", "ROWS", id, "warn_seconds"], null, ["rec", "RECOVERY"], null, ["affix", "ROWS", id, "damage"], {"elite": id, "owner": "plated_brute"},
 			"A plated brute with this attack added; the affix tightens a stat, not the warn."])
@@ -402,7 +405,12 @@ func build() -> Dictionary:
 		var active := value(r[3])
 		var recovery := value(r[4])
 		var punish := value(r[5])
-		var damage := 0.0 if r[6] is String else value(r[6])
+		# The damage rule sizes every hit: "big" marks a marked blow, "zero" one
+		# that never hurts, and a number only says whether an ordinary hit does.
+		var marked: bool = r[6] is String and r[6] == "big"
+		var damage := 0.0
+		if marked or (not r[6] is String and value(r[6]) > 0.0):
+			damage = DamageRule.marked() if marked else DamageRule.ordinary(LandingBook.hit_share(1))
 		var snd := sound(r[7])
 		var extra: Dictionary = r[9] if r.size() > 9 else {}
 		var base_tell := tell
@@ -439,12 +447,14 @@ func build() -> Dictionary:
 			var by_stage := {}
 			for stage in range(1, STAGES + 1):
 				var mult := ChallengeDials.stage_mult("mobs.damage", stage)
+				if not marked:
+					mult *= LandingBook.hit_share(stage) / LandingBook.hit_share(1)
 				if absf(mult - 1.0) <= EPS:
 					continue
 				var hit := damage * mult
 				by_stage[str(stage)] = {"mult": _num(mult), "damage": _num(hit), "pct_hull_max": _num(hit / head["hull_min"] * 100.0),
 					"hits_to_kill": int(ceil(head["hull_min"] / hit - EPS))}
-				notices.append("stage %d (mobs.damage x%s): %s damage, %s%% of the smallest hull, %d hits to kill" % [
+				notices.append("stage %d (x%s): %s damage, %s%% of the smallest hull, %d hits to kill" % [
 					stage, _fmt(mult, 2), _fmt(hit, 1), _fmt(hit / head["hull_min"] * 100.0, 1), int(ceil(head["hull_min"] / hit - EPS))])
 			if not by_stage.is_empty():
 				row["stage_damage"] = by_stage
@@ -495,16 +505,16 @@ static func markdown(sheet: Dictionary) -> String:
 	lines.append("")
 	lines.append("Generated by `sketches/core-loop/tools/attack_sheet.gd` from the game's own scripts. Do not edit by hand; rerun the tool.")
 	lines.append("")
-	lines.append("- Hull: smallest base hull %s (%s), largest %s (%s), from `class_def.gd` base_hp. Run baseline `run_state.gd` MAX_HP %s." % [
-		_fmt(h["hull_min"], 0), h["hull_min_id"], _fmt(h["hull_max"], 0), h["hull_max_id"], _fmt(h["run_max_hp"], 0)])
-	lines.append("- Scrap armour: %s scrap absorbs 1 HP (`run_state.gd` SCRAP_PER_HP); %s of removed scrap spills (SPILL_SHARE). The shares below ignore scrap armour." % [
-		_fmt(h["scrap_per_hp"], 0), _fmt(h["spill_share"], 2)])
+	lines.append("- Damage rule: an ordinary hit costs the stage's share of the standard %s HP hull (`landing_book.gd` STAGES, %s%% on stage 1) and a marked blow %s%% (`damage_rule.gd` BIG_HIT_SHARE), so a tougher pilot (%s %s to %s %s, `class_def.gd` base_hp) takes more hits. The tables show stage 1." % [
+		_fmt(DamageRule.STANDARD_HULL, 0), _fmt(LandingBook.hit_share(1) * 100.0, 0), _fmt(DamageRule.BIG_HIT_SHARE * 100.0, 0), h["hull_min_id"], _fmt(h["hull_min"], 0), h["hull_max_id"], _fmt(h["hull_max"], 0)])
+	lines.append("- Scrap armour: while it lasts it takes %s%% of a hit (`damage_rule.gd` ARMOUR_SHARE), %s scrap for each 1 HP (SCRAP_PER_HP); %s of removed scrap spills (SPILL_SHARE). The shares below ignore scrap armour." % [
+		_fmt(DamageRule.ARMOUR_SHARE * 100.0, 0), _fmt(h["scrap_per_hp"], 0), _fmt(h["spill_share"], 2)])
 	lines.append("- Tier: the shares are base tier. Enemy hits (rows marked in the JSON `director_scaled`: Mind hand, Swarm, Miniboss, Elite affixes, Mobs) are multiplied by `director.damage_scale()` (combat.gd `_on_player_hit`) up to x%s (`run_tier.gd` DAMAGE_DIAL_CAP) on the hardest dial; boss hazard damage (Brindle, Waking, Mind) and Warden hits are unscaled by it. HARD ladder rungs 2 to 5 multiply mob hits, Brindle's damage and the Warden pulse further (`run_tier.gd` LADDER, through `challenge_dials.gd`)." % _fmt(h["damage_dial_cap"], 2))
 	lines.append("- Regen: %s HP/s after %s s without damage (`run_state.gd` REGEN_RATE, REGEN_DELAY). Hits to kill ignore regen." % [_fmt(h["regen_rate"], 0), _fmt(h["regen_delay"], 1)])
 	lines.append("- Tell is the tightest reachable: phase tightening applied (minus step per phase, capped at the family's TIGHTEN_PHASES) and clamped to hazard.gd MIN_WARN and mind_attacks.gd WARN_FLOOR.")
 	lines.append("- Sound: `audio.gd` `_warn_threat` plays a threat's type sound (threat_tick instant, threat_whoosh wave, threat_whistle projectile, threat_hum lane) and the owner voice and mechanic tag on the game frame the threat is declared, not on the beat; a lane's hum holds until it goes live, where threat_tear plays; `boss_attack_telegraphed` is unquantized too. Sync says whether sound starts with the tell or later. The reserved `atk_*_warn` cues are %s." % (
 		"played" if h["audio"]["atk_cues_played"] else "not played by audio.gd yet, so they are not in the sound column"))
-	lines.append("- Stage dials: the tables show base hits. Swarm, Miniboss, Elite affixes and Mobs hits also take the mob dial (`mobs.damage_mult` x `mobs.damage_by_stage`, `challenge_dials.gd`); a stage whose dial is not 1 is listed under Notices with its own damage, share and hit count.")
+	lines.append("- Stage dials: the tables show stage 1. Swarm, Miniboss, Elite affixes and Mobs hits also take the mob dial (`mobs.damage_mult` x `mobs.damage_by_stage`, `challenge_dials.gd`) and ordinary ones the stage's share; a stage that differs is listed under Notices with its own damage, share and hit count.")
 	lines.append("- Rule (DECISIONS section 5): every lethal attack has a readable tell of at least %s s, for sight and sound. Rows with damage above 0 and a tightest tell under it carry `%s`." % [_fmt(LETHAL_FLOOR, 1), LETHAL_FLAG])
 	var flagged: Array = []
 	for row in sheet["rows"]:

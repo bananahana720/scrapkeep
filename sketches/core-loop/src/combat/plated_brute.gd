@@ -4,7 +4,6 @@ const BruteMask := preload("res://src/combat/brute_mask.gd")
 const BruteStride := preload("res://src/combat/brute_stride.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
-const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 enum Breath { NONE, STRIKE, RELEASE }
@@ -23,7 +22,7 @@ const HURL_BAND := 5.0
 const HURL_LOB := 4.0
 const HURL_DAMAGE := 10.0
 const HURL_SHOVE := 5.0
-const CHARGE_WARN := 0.85
+const CHARGE_WARN := 0.9
 const CHARGE_MIN_RANGE := 7.0
 const CHARGE_MAX_RANGE := 16.0
 const CHARGE_LENGTH := 16.0
@@ -61,13 +60,6 @@ var _charge_primed := false
 var _charge_dir := Vector3.FORWARD
 var _charge_hit_player := false
 var _charge_crashed := false
-var bounty_home := Vector3.INF
-var bounty_wake := 30.0
-var bounty_leash := 40.0
-var bounty_return_speed := 9.0
-var bounty_woken := false
-var bounty_met := false
-var _crate: MeshInstance3D
 var _absorb := false
 var _plate: MeshInstance3D
 var windup_pose_enabled := true
@@ -125,8 +117,6 @@ func _configure(threat: float) -> void:
 	_charge_primed = false
 	_charge_hit_player = false
 	_charge_crashed = false
-	bounty_woken = false
-	bounty_met = false
 	_absorb = false
 	scrap_value = 8
 	weight = 3.0
@@ -294,8 +284,6 @@ static func _reset() -> void:
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
-	if is_bounty() and (not bounty_woken or _homeward(to_ball)):
-		return false
 	return (to_ball.length() <= attack_range or _can_hurl(to_ball) or _can_charge(to_ball)) and is_on_floor()
 
 
@@ -320,34 +308,6 @@ func _can_hurl(to_ball: Vector3) -> bool:
 		and Vector2(to_ball.x, to_ball.z).length() <= HURL_RANGE
 
 
-func is_bounty() -> bool:
-	return bounty_home != Vector3.INF
-
-
-func carry_bounty(home: Vector3, color: Color) -> void:
-	bounty_home = home
-	var glow := _dress_painted(Palette.solid(color, 1.6))
-	_crate = CrackedCache.model_part("CacheChest", self)
-	if _crate != null:
-		_crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3(0.0, 2.35, -0.5))
-		var lid := CrackedCache.model_part("CacheLid", _crate)
-		lid.position = Vector3.UP * 1.35
-		lid.material_override = glow
-	else:
-		_crate = MeshInstance3D.new()
-		_crate.mesh = EliteAffixes.bevel_box(Vector3(1.4, 1.1, 1.4), 0.08)
-		_crate.position = Vector3(0.0, 2.9, -0.5)
-		add_child(_crate)
-	_crate.name = "BountyCrate"
-	_crate.material_override = glow
-
-
-func _homeward(to_ball: Vector3) -> bool:
-	var ball := global_position + to_ball
-	var out := Vector2(ball.x - bounty_home.x, ball.z - bounty_home.z).length()
-	return out > bounty_leash
-
-
 func _hook_player():
 	var p = _player()
 	if p != null:
@@ -358,33 +318,17 @@ func _hook_player():
 
 
 func _roam(to_ball: Vector3) -> Vector3:
-	if is_bounty() and (not bounty_woken or _homeward(to_ball)):
-		anchor_braced = false
-		return _bounty_roam(to_ball)
 	if PackPressure.is_harpooned_by(self, _hook_player()):
 		anchor_braced = true
 		braced_ticks += 1
 		return Vector3.ZERO
 	anchor_braced = false
-	if not is_bounty():
-		return super(to_ball)
-	return _bounty_roam(to_ball)
+	return super(to_ball)
 
 
-func _bounty_roam(to_ball: Vector3) -> Vector3:
-	if not bounty_woken and to_ball.length() <= bounty_wake:
-		bounty_woken = true
-		bounty_met = true
-	if not bounty_woken:
-		return Vector3.ZERO
-	if _homeward(to_ball):
-		var back := bounty_home - global_position
-		back.y = 0.0
-		if back.length() <= 2.0:
-			bounty_woken = false
-			return Vector3.ZERO
-		return back.normalized() * bounty_return_speed
-	return super._roam(to_ball)
+func _haul(to_ball: Vector3) -> Vector3:
+	anchor_braced = false
+	return super(to_ball)
 
 
 func _step_counter(delta: float, tick_dt: float) -> void:
@@ -407,6 +351,16 @@ func _step_counter(delta: float, tick_dt: float) -> void:
 		_stagger()
 
 
+func attack_lead(to_ball: Vector3) -> float:
+	if _can_hurl(to_ball):
+		return SLAM_WARN
+	if not affix.is_empty() and _next_affix:
+		return float(affix.warn_seconds)
+	if _can_charge(to_ball):
+		return CHARGE_WARN + maxf(0.0, to_ball.length() - CHARGE_HIT_REACH) / CHARGE_SPEED
+	return SLAM_WARN
+
+
 func _commit(to_ball: Vector3) -> Node3D:
 	_slam_recovery = false
 	var keep_pose := _noticing() and reaction_pivot != null
@@ -425,7 +379,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 		var aim: Vector3 = SwingArc.forecast(_player(), warn_seconds)
 		_clear_telegraph()
 		_telegraph = Telegraph.aerial_ring(world_root, terrain, Threat.Type.PROJECTILE,
-			aim - Vector3.UP * HURL_BAND * 0.5, HURL_RADIUS, HURL_BAND)
+			aim - Vector3.UP * HURL_BAND * 0.5, grown(HURL_RADIUS), HURL_BAND)
 		_telegraph.set_flight(global_position + Vector3.UP * 2.5, HURL_LOB)
 		_facts_begin(_telegraph)
 		return _telegraph
@@ -464,13 +418,13 @@ func _commit(to_ball: Vector3) -> Node3D:
 		var flat := Vector3(to_ball.x, 0.0, to_ball.z)
 		_charge_dir = flat.normalized() if flat.length() > 0.05 else Vector3.FORWARD
 		_clear_telegraph()
-		_telegraph = Telegraph.secondary_lane(world_root, terrain, Threat.Type.LANE, global_position, _charge_dir, CHARGE_LENGTH, CHARGE_WIDTH, CHARGE_WARN, 2.6)
-		_telegraph.run_body(0.0, CHARGE_HIT_REACH)
+		_telegraph = Telegraph.secondary_lane(world_root, terrain, Threat.Type.LANE, global_position, _charge_dir, CHARGE_LENGTH, grown(CHARGE_WIDTH), CHARGE_WARN, 2.6)
+		_telegraph.run_body(0.0, grown(CHARGE_HIT_REACH))
 	else:
 		warn_seconds = SLAM_WARN
 		live_seconds = SLAM_LIVE
 		_clear_telegraph()
-		_telegraph = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, SLAM_RADIUS, 2.2, Palette.HAZARD, true)
+		_telegraph = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, grown(SLAM_RADIUS), 2.2, Palette.HAZARD, true)
 	_facts_begin(_telegraph)
 	return _telegraph
 
@@ -560,11 +514,11 @@ func _live(_delta: float) -> bool:
 	if lane == null or _charge_crashed:
 		return false
 	var along: float = (global_position - lane.center).dot(lane.dir)
-	lane.run_body(along, CHARGE_HIT_REACH)
+	lane.run_body(along, grown(CHARGE_HIT_REACH))
 	if not _charge_hit_player:
 		var ball := _real_ball()
 		var flat := Vector3(ball.x - global_position.x, 0.0, ball.z - global_position.z)
-		if flat.length() <= CHARGE_HIT_REACH and lane.contains(ball):
+		if flat.length() <= grown(CHARGE_HIT_REACH) and lane.contains(ball):
 			_charge_hit_player = true
 			landed_attack = "shield_charge"
 			hit_player.emit(CHARGE_DAMAGE, _charge_dir * CHARGE_SHOVE + Vector3.UP * 3.0)
@@ -725,8 +679,6 @@ func _fling_plate() -> void:
 
 func on_struck(hit_kind: String, _part: String, result: Dictionary) -> void:
 	note_player_bait(hit_kind)
-	bounty_woken = true
-	bounty_met = true
 	if result.get("full", false) and plates == 0 and plates_popped > 0 and fleet != null:
 		fleet.discover("plate_peel", global_position)
 	if result.get("full", false) and plates > 0:

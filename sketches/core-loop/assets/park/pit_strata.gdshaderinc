@@ -1,14 +1,18 @@
-// The copper benches fall towards the skip road. Orange ore and green malachite strata band the cut walls.
-vec3 dip = vec3(-.092, 1.0, .075);
-vec3 shale = vec3(.24, .15, .105);
-vec3 ore = vec3(.88, .38, .14);
-vec3 patina = vec3(.16, .66, .46);
-vec3 mineral = vec3(.14, .74, .52);
-vec3 cavern_glow = vec3(.06, .035, .02);
-float cavern = 0.0;
-#include "res://assets/park/quarry_beds.gdshaderinc"
-// Loose rock on landing hills catches warm light and reads slightly lighter than the flat benches.
-float hill_slope = smoothstep(.025, .16, 1.0 - face.y) * (1.0 - smoothstep(.34, .60, 1.0 - face.y));
-vec3 loose_copper = mix(vec3(.56, .36, .23), vec3(.82, .50, .29), smoothstep(.24, .76, talus.r));
-ALBEDO = mix(ALBEDO * vec3(1.48, 1.18, 0.94), loose_copper * grain * 1.28, hill_slope * .78);
-EMISSION += vec3(.065, .038, .022) * grain + seam * bank * vec3(.26, .13, .06) + loose_copper * hill_slope * .16;
+vec3 p = v_vertex;
+vec3 face = normalize(w_normal);
+vec3 facet = world_facet(p, face);
+vec4 field = world_deposit_at(p);
+vec4 masks = world_deposit_masks(p, field, 0.0);
+Surface loose = world_ground(p, face, masks, 0.0);
+Surface cut = world_rock(p, face, 0.62, 0.0);
+float rock = 1.0 - smoothstep(0.47, 0.75, facet.y + 0.24 * (loose.occlusion - cut.occlusion));
+float copper = smoothstep(0.04, 0.23, color_map.g - color_map.r);
+vec3 ore = mix(cut.albedo, vec3(0.083, 0.185, 0.158), copper * (1.0 - cut.occlusion));
+ALBEDO = mix(loose.albedo, ore, rock);
+NORMAL = normalize(mat3(VIEW_MATRIX) * mix(loose.normal, cut.normal, rock));
+NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+NORMAL_MAP_DEPTH = 0.0;
+ROUGHNESS = mix(loose.roughness, cut.roughness, rock);
+SPECULAR = 0.26;
+AO = mix(loose.occlusion, cut.occlusion, rock);
+AO_LIGHT_AFFECT = 0.46;

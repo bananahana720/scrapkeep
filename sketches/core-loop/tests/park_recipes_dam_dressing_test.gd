@@ -1,7 +1,7 @@
 extends SceneTree
 # 2026-10-17 (dam kit): the drape recipes of park_dam (tools/blender/park/dam_dressing.py; design-v3/park/stages/1-park_dam.md
-# section 15 and its dam-kit follow-up). Every park row whose recipe is `dam_<row id>` (the 40 ride-lip rows and eye_mouth) and the
-# two dome-summit survey gates `dam_survey_gate_red` and `dam_survey_gate_blue`.
+# section 15 and its dam-kit follow-up). Every park row whose recipe is `dam_<row id>` (DRESSED_COUNT of them), and
+# the survey gate and benchmark models, which no row places at present but which stay in the kit.
 # (a) Each recipe ships its base GLB and the two detail shells park_recipes.gd names; the base with any -col mesh stays inside its
 # class (landform 8,000 triangles, park_large 16,000 for the rows whose registry class says so) and each shell inside the detail
 # class's 1,500 (the builder holds 1,000, three unwelded vertices a triangle inside the class's 3,000 vertices). No GLB carries
@@ -13,9 +13,8 @@ extends SceneTree
 # stamp's raise, rounded to 0.01 m), and its ride sensor is the same box at the same place.
 # (d) The Eye's arch clears the ramp floor by 18 m everywhere over the ramp's footprint and stands on the two fins outside the
 # ramp's width; the spillway portal clears the wash floor by 10 m across the full cut and stands outside it.
-# (e) The survey gates stand their cairn's foot at local y 15.85, GATE_SINK under a `dome_N` row's 16 m spire summit, which
-#     rides the shelf's fall: within the gate's 2.2 m reach the summit stays between the foot and GATE_SINK x 2 over it,
-#     so no stone floats and the uphill ones bed into the rock.
+# (e) The survey gates stand their cairn's foot at local y 15.85, GATE_SINK under a 16 m spire summit. A row that places one
+#     must keep the summit between the foot and GATE_SINK x 2 over it within the gate's 2.2 m reach, so no stone floats.
 # (f) Overlapping drapes draw each piece of ground once (dam_dressing.py covered_by, outside_of; clip audit, 30-31 Oct:
 #     spillway_tunnel and cliff_rooms_west drew the same 3,570 m2 twice and z-fought): no base-skin triangle of a row has
 #     its centre inside the footprint of a smaller dressed row it overlaps, beyond FRINGE_M2 in all (rounding at the cut
@@ -39,9 +38,9 @@ const SHELL_CAP := 1000
 const DETAIL_CAP := 1500
 const COL_RECIPES := ["dam_the_eye", "dam_spillway_tunnel"]
 const GATES := ["dam_survey_gate_red", "dam_survey_gate_blue", "dam_survey_benchmark"]
-const GATE_ROWS := 8
+const GATE_ROWS := 0
 const BENCHMARK := "dam_survey_benchmark"
-const DRESSED_COUNT := 41
+const DRESSED_COUNT := 38
 const EYE_CLEAR_M := 18.0
 const PORTAL_CLEAR_M := 10.0
 const SEAT_TOL := 0.0101
@@ -84,8 +83,7 @@ func _run() -> void:
 	for id in GATES:
 		_check_files(id, "landform", false)
 		_check_gate(id)
-	# The slalom gates (stage page section 16): each flag stands on a 16 m spire dome, seated on the dome's base so the
-	# cairn foot authored at 16 m lands on the summit.
+	# Each flag stands on a 16 m spire dome, seated on the dome's base so the cairn foot authored at 16 m lands on the summit.
 	_t.eq("%d dome rows carry a survey gate or the benchmark" % GATE_ROWS, gated.size(), GATE_ROWS)
 	for row: Dictionary in gated:
 		_t.check("%s: gate on a drape-fit 16 m spire dome with no y" % row["id"], ParkRecipes.fits_drape(row) and row["y"] == null
@@ -107,7 +105,7 @@ func _run() -> void:
 	plant.erase("fit")
 	var moved := row_misses(plant, ground, 0.0)
 	_t.check("a row that drops its drape fit turns the seat check red", (moved["misses"] as Array).any(func(m): return String(m).begins_with("seat")), str(moved["misses"]))
-	var lifted := row_misses(rows["shelf_lip"], ground, 0.5)
+	var lifted := row_misses(rows["corkscrew_step"], ground, 0.5)
 	_t.check("a row with every vertex lifted 0.5 m turns the flush check red", (lifted["misses"] as Array).any(func(m): return String(m).begins_with("flush")), str(lifted["misses"]))
 	quit(_t.verdict())
 
