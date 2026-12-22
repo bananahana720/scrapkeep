@@ -32,6 +32,12 @@ const CUT_EDGE_M := 1.2
 const PUSH_MPS2 := 14.0
 ## How fast water in a bend brings the ball's travel round to the channel's heading, per second.
 const CARRY_RATE := 4.0
+## After a driver has steered against the water it takes the ball round the bend again within this long.
+const TAKES_BACK_S := 0.2
+## A steering key held less than this is not a hand on the wheel.
+const HAND := 0.15
+## Past the edge of the water its push fades over this, about a ball's radius.
+const SHORE_M := 0.8
 const HOOK_R := 1.4
 
 
@@ -53,9 +59,14 @@ class Flow:
 	## While a boost lasts, the water goes on pushing up to this speed.
 	var boost_speed := 0.0
 	var boost_push := 0.0
+	## Where the water lies at each frame of the path, as PipeSweep.lanes says. Empty: from wall to wall.
+	var wet: Array[Vector4] = []
+
 
 
 var _flows: Array[Flow] = []
+## How much of its swing round a bend the water has, 0 while the driver steers against it.
+var _swing := 1.0
 ## A channel's hole that a breakable covers: its id -> [the whole surface's shape, the holed one's].
 var _lids := {}
 var _channels := {}
@@ -171,7 +182,7 @@ func rider() -> Node3D:
 ## The channel a ball at `ball` rolls in, or nothing.
 func channel_under(ball: Vector3) -> String:
 	for id: String in _channels:
-		if _place_in(_channels[id], ball) != null:
+		if _place_in(_channels[id], ball) >= 0:
 			return id
 	return ""
 
@@ -183,11 +194,16 @@ func kicker_intact(id: String) -> bool:
 	return false
 
 
-func _physics_process(_delta: float) -> void:
+func _ready() -> void:
+	# After the ball has read its keys, so that a hand on them counts in the same step.
+	process_physics_priority = 1
+
+
+func _physics_process(delta: float) -> void:
 	if _player == null or not is_instance_valid(_player):
 		return
 	var ball: Vector3 = _player.ball_position()
-	_push_along(ball, _player.state.velocity, _player.state.boost_cooldown > 0.0)
+	_push_along(ball, _player.state.velocity, _player.state.boost_cooldown > 0.0, delta)
 	for k in _kickers:
 		if not k.intact:
 			continue
@@ -221,6 +237,8 @@ func _build_channel(row: Dictionary, paths: Dictionary) -> void:
 		flow.carry = float(row.get("carry", 0.0))
 		flow.boost_speed = float(row.get("boost_mps", 0.0))
 		flow.boost_push = float(row.get("boost_push", 0.0))
+		if row.get("wet_only", false):
+			flow.wet = PipeSweep.lanes(path)
 		_flows.append(flow)
 	if not row.get("stilts", false):
 		return
@@ -427,37 +445,54 @@ func _material(tint: String) -> StandardMaterial3D:
 
 ## Water runs down a channel and pushes whatever sits in it, up to the water's own speed. It is a
 ## force and only ever adds: a ball already faster than the water keeps all of its speed. A row with
-## `carry` also swings the ball round the channel's bends. One channel at a time, so two that lap do
-## not add up.
-func _push_along(ball: Vector3, velocity: Vector3, boosting: bool) -> void:
+## `carry` also swings the ball round the channel's bends, but never against the driver's hand. A row
+## with `wet_only` pushes where its water is drawn and leaves the ball alone on the dry plate beside
+## it. One channel at a time, so two that lap do not add up.
+func _push_along(ball: Vector3, velocity: Vector3, boosting: bool, delta: float) -> void:
+	_swing = move_toward(_swing, 1.0, delta / TAKES_BACK_S)
 	for flow in _flows:
-		var near := _place_in(flow.path, ball)
-		if near == null:
+		var i := _place_in(flow.path, ball)
+		if i < 0:
 			continue
-		var accel := _round_the_bend(velocity, near.forward, flow.carry)
+		var near: PipeSweep.Frame = flow.path[i]
+		var share := 1.0
+		if not flow.wet.is_empty():
+			var off := absf(PipeSweep.along_plate(near, (ball - near.at).dot(near.right)) - flow.wet[i].z)
+			share = 1.0 - smoothstep(flow.wet[i].w, flow.wet[i].w + SHORE_M, off)
+		var turn := _round_the_bend(velocity, near.forward, flow.carry)
+		if _hand().dot(turn) < 0.0:
+			_swing = 0.0
+		var accel := turn * _swing
 		var along := velocity.dot(near.forward)
 		if along < flow.speed:
 			accel += near.forward * flow.push
 		elif boosting and along < flow.boost_speed:
 			accel += near.forward * flow.boost_push
-		if accel == Vector3.ZERO:
+		if accel * share == Vector3.ZERO:
 			continue
-		_player.add_external_accel(accel)
+		_player.add_external_accel(accel * share)
 		return
 
 
-## Where along `path` a ball touches the channel, or null when it is elsewhere, in the air or underneath.
-static func _place_in(path: Array, ball: Vector3) -> PipeSweep.Frame:
-	var near: PipeSweep.Frame = path[0]
-	for f: PipeSweep.Frame in path:
-		if f.at.distance_squared_to(ball) < near.at.distance_squared_to(ball):
-			near = f
+## Which way the driver's steering keys pull, or nothing while none is held.
+func _hand() -> Vector3:
+	var aside: float = _player.intent.move.x
+	return _player.drive_basis.x * aside if absf(aside) >= HAND else Vector3.ZERO
+
+
+## The frame of `path` where a ball touches the channel, or -1 when it is elsewhere, in the air or underneath.
+static func _place_in(path: Array, ball: Vector3) -> int:
+	var best := 0
+	for i in path.size():
+		if path[i].at.distance_squared_to(ball) < path[best].at.distance_squared_to(ball):
+			best = i
+	var near: PipeSweep.Frame = path[best]
 	var rel := ball - near.at
 	var across := rel.dot(near.right)
 	if absf(rel.dot(near.forward)) > PipeSweep.STEP_M * 2.0 or absf(across) > near.half + 1.0:
-		return null
+		return -1
 	var height := rel.dot(near.up) - PipeSweep.rise(near, across)
-	return near if height >= 0.0 and height <= WET_M else null
+	return best if height >= 0.0 and height <= WET_M else -1
 
 
 ## A sideways force, at right angles to the travel, so it turns a ball without spending its speed. No

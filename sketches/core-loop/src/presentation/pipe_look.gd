@@ -28,9 +28,6 @@ const POUR := 6
 const RING_M := 3.1
 ## How far one can see into a cut main.
 const DARK_RINGS := 6
-const GRAVITY := 26.0
-const BALL_MPS := 50.0
-const WATER_MPS := 17.0
 const IRON_RANGE_M := 420.0
 ## A thin board whose foot is higher than this stands on towers.
 const HANGS_M := 24.0
@@ -373,7 +370,7 @@ func post(row: Dictionary) -> void:
 func channel(row: Dictionary, ground: Callable, others: Array, below := []) -> void:
 	_dice.seed = hash(String(row["id"]))
 	var path := _from_wall(PipeSweep.frames(row))
-	var lanes := _lanes(path)
+	var lanes := PipeSweep.lanes(path)
 	var courses := (path.size() - 1) / COURSE
 	var skin := Iron.new(_dice)
 	var iron := Iron.new(_dice)
@@ -472,69 +469,27 @@ static func _side(path: Array, p: Vector3) -> float:
 	return (p - best.at).dot(best.right)
 
 
-## The radius of the wall's foot on one side: -1 is the left one, which a channel can do without.
-static func _foot(f: PipeSweep.Frame, side: float) -> float:
-	return 0.0 if f.one_sided and side < 0.0 else minf(f.wall, f.half / (sin(PipeSweep.BANK) + cos(PipeSweep.BANK)))
-
-
-static func _flat(f: PipeSweep.Frame, side: float) -> float:
-	return f.half - _foot(f, side) * (sin(PipeSweep.BANK) + cos(PipeSweep.BANK))
-
-
 ## From the middle to the lip, along the plate.
 static func _reach(f: PipeSweep.Frame, side: float) -> float:
-	return _flat(f, side) + _foot(f, side) * (PipeSweep.BANK + 1.0)
+	return PipeSweep.flat(f, side) + PipeSweep.foot(f, side) * (PipeSweep.BANK + 1.0)
 
 
 static func _spot(f: PipeSweep.Frame, s: float) -> Spot:
 	var side := -1.0 if s < 0.0 else 1.0
-	var r := _foot(f, side)
-	var past := absf(s) - _flat(f, side)
+	var r := PipeSweep.foot(f, side)
+	var past := absf(s) - PipeSweep.flat(f, side)
 	var lean := clampf(past / r, 0.0, PipeSweep.BANK) if r > 0.001 else 0.0
 	var x := absf(s)
 	var y := 0.0
 	if past > 0.0:
 		var up_lip := maxf(0.0, past - r * PipeSweep.BANK)
-		x = _flat(f, side) + r * sin(lean) + up_lip * cos(PipeSweep.BANK)
+		x = PipeSweep.flat(f, side) + r * sin(lean) + up_lip * cos(PipeSweep.BANK)
 		y = r * (1.0 - cos(lean)) + up_lip * sin(PipeSweep.BANK)
 	var out := Spot.new()
 	out.at = f.at + f.right * side * x + f.up * y
 	out.out = f.up * cos(lean) - f.right * side * sin(lean)
 	out.across = f.right * cos(lean) + f.up * side * sin(lean)
 	return out
-
-
-## Where a ball at speed settles across the channel at each step, and where slow water does: x is the place, y the
-## half width, then the same for the water. Both ride up the outside of a bend, as far as their speed carries them.
-static func _lanes(path: Array[PipeSweep.Frame]) -> Array[Vector4]:
-	var raw: Array[Vector4] = []
-	for i in path.size():
-		var f := path[i]
-		var a := path[maxi(0, i - 2)]
-		var b := path[mini(path.size() - 1, i + 2)]
-		var bend := (b.forward - a.forward) / maxf(0.1, b.run - a.run)
-		var ball := _settle(f, bend, BALL_MPS)
-		var water := _settle(f, bend, WATER_MPS)
-		raw.append(Vector4(ball.x, ball.y, water.x, water.y))
-	var out: Array[Vector4] = []
-	for i in raw.size():
-		var sum := Vector4.ZERO
-		var n := 0
-		for k in range(maxi(0, i - 9), mini(raw.size(), i + 10)):
-			sum += raw[k]
-			n += 1
-		out.append(sum / n)
-	return out
-
-
-static func _settle(f: PipeSweep.Frame, bend: Vector3, mps: float) -> Vector2:
-	var pull := Vector3.DOWN * GRAVITY - bend * mps * mps
-	var aside := pull.dot(f.right)
-	var lean := atan2(absf(aside), maxf(0.1, -pull.dot(f.up)))
-	var r := _foot(f, aside)
-	var high := _flat(f, aside) + r * minf(lean, PipeSweep.BANK) + r * 0.45 * smoothstep(PipeSweep.BANK, PI * 0.5, lean)
-	var on_wall := smoothstep(0.06, 0.45, lean) if r > 0.3 else 0.0
-	return Vector2(signf(aside) * high * on_wall, lerpf(f.half * 0.42, maxf(2.4, r * 0.62), on_wall))
 
 
 ## One course of plates, and the thick edge that carries their lips.
@@ -548,10 +503,10 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 		var tone := iron.tone(Iron.Rivets.EDGE, Iron.Paint.TEAL)
 		var under := iron.tone(Iron.Rivets.EDGE, Iron.Paint.IRON, 0.6)
 		var edge := k == 0 or k == cuts.size() - 2
-		if edge and _foot(mid, side) > 1.2:
+		if edge and PipeSweep.foot(mid, side) > 1.2:
 			tone.a = (_stripe if (c / 2) % 2 == 0 else Iron.Paint.TEAL) / 8.0
 		var of := Vector2(path[last].run - path[first].run, wide)
-		var cols := maxi(1, ceili(wide / 0.9)) if _foot(mid, side) > 0.3 else 1
+		var cols := maxi(1, ceili(wide / 0.9)) if PipeSweep.foot(mid, side) > 0.3 else 1
 		var top := []
 		var low := []
 		for i in range(first, last + 1):
@@ -583,8 +538,8 @@ func _course(skin: Iron, iron: Iron, path: Array[PipeSweep.Frame], lanes: Array[
 ## Where the seams between plates lie across a course, as shares of the way from the middle to a lip. Flat ground is
 ## cut in even strakes, shifted by half on every other course; a wall is cut where its curve starts and ends.
 static func _strakes(f: PipeSweep.Frame, c: int) -> PackedFloat32Array:
-	var left := -_flat(f, -1.0)
-	var right := _flat(f, 1.0)
+	var left := -PipeSweep.flat(f, -1.0)
+	var right := PipeSweep.flat(f, 1.0)
 	var out := PackedFloat32Array([left])
 	var count := maxi(1, roundi((right - left) / STRAKE_M))
 	var gap := (right - left) / count
@@ -593,11 +548,11 @@ static func _strakes(f: PipeSweep.Frame, c: int) -> PackedFloat32Array:
 		out.append(left + shift + gap * k)
 	out.append(right)
 	for side: float in [-1.0, 1.0]:
-		var curve := _foot(f, side) * PipeSweep.BANK
-		if _foot(f, side) <= 0.3:
+		var curve := PipeSweep.foot(f, side) * PipeSweep.BANK
+		if PipeSweep.foot(f, side) <= 0.3:
 			continue
 		var parts := maxi(1, roundi(curve / STRAKE_M))
-		var ends := range(1, parts + 1).map(func(k: int) -> float: return side * (_flat(f, side) + curve * k / parts))
+		var ends := range(1, parts + 1).map(func(k: int) -> float: return side * (PipeSweep.flat(f, side) + curve * k / parts))
 		ends.append(side * _reach(f, side))
 		for end: float in ends:
 			out.insert(0 if side < 0.0 else out.size(), end)
@@ -774,7 +729,7 @@ func _end_wall(walls: Iron, f: PipeSweep.Frame, floor_y: float) -> void:
 func _deck(deck: Iron, path: Array[PipeSweep.Frame], first: int, last: int) -> void:
 	var mid := path[(first + last) / 2]
 	var slabs := maxi(1, roundi(_reach(mid, 1.0) / 4.0))
-	var parts := 1 if _foot(mid, 1.0) < 0.1 else 5
+	var parts := 1 if PipeSweep.foot(mid, 1.0) < 0.1 else 5
 	for k in slabs:
 		var look := deck.pour(Iron.Scan.STAINED if k % 2 == 0 else Iron.Scan.CRACKED, 1.0, true)
 		var of := Vector2(path[last].run - path[first].run, _reach(mid, 1.0) * 2.0 / slabs)

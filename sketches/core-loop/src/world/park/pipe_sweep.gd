@@ -24,6 +24,10 @@ const SADDLE_M := 18.0
 ## A block carries a pipe up to this height, legs carry it above.
 const PIER_M := 7.0
 const PIER_LONG_M := 2.4
+## What settles a ball and the water across a channel.
+const GRAVITY := 26.0
+const BALL_MPS := 50.0
+const WATER_MPS := 17.0
 
 
 class Frame:
@@ -224,6 +228,59 @@ static func rise(f: Frame, across: float) -> float:
 	if out <= r * sin(BANK):
 		return r - sqrt(r * r - out * out)
 	return r * (1.0 - cos(BANK)) + (out - r * sin(BANK)) * tan(BANK)
+
+
+## The radius of the wall's foot on one side: -1 is the left one, which a channel can do without.
+static func foot(f: Frame, side: float) -> float:
+	return 0.0 if f.one_sided and side < 0.0 else minf(f.wall, f.half / (sin(BANK) + cos(BANK)))
+
+
+static func flat(f: Frame, side: float) -> float:
+	return f.half - foot(f, side) * (sin(BANK) + cos(BANK))
+
+
+## Where a ball at speed settles across the channel at each step, and where slow water does: x is the place, y the
+## half width, then the same for the water. Both ride up the outside of a bend, as far as their speed carries them.
+static func lanes(path: Array[Frame]) -> Array[Vector4]:
+	var raw: Array[Vector4] = []
+	for i in path.size():
+		var f := path[i]
+		var a := path[maxi(0, i - 2)]
+		var b := path[mini(path.size() - 1, i + 2)]
+		var bend := (b.forward - a.forward) / maxf(0.1, b.run - a.run)
+		var ball := _settle(f, bend, BALL_MPS)
+		var water := _settle(f, bend, WATER_MPS)
+		raw.append(Vector4(ball.x, ball.y, water.x, water.y))
+	var out: Array[Vector4] = []
+	for i in raw.size():
+		var sum := Vector4.ZERO
+		var n := 0
+		for k in range(maxi(0, i - 9), mini(raw.size(), i + 10)):
+			sum += raw[k]
+			n += 1
+		out.append(sum / n)
+	return out
+
+
+static func _settle(f: Frame, bend: Vector3, mps: float) -> Vector2:
+	var pull := Vector3.DOWN * GRAVITY - bend * mps * mps
+	var aside := pull.dot(f.right)
+	var lean := atan2(absf(aside), maxf(0.1, -pull.dot(f.up)))
+	var r := foot(f, aside)
+	var high := flat(f, aside) + r * minf(lean, BANK) + r * 0.45 * smoothstep(BANK, PI * 0.5, lean)
+	var on_wall := smoothstep(0.06, 0.45, lean) if r > 0.3 else 0.0
+	return Vector2(signf(aside) * high * on_wall, lerpf(f.half * 0.42, maxf(2.4, r * 0.62), on_wall))
+
+
+## How far from the middle a spot `across` the channel lies, measured along the plate as `lanes` does.
+static func along_plate(f: Frame, across: float) -> float:
+	var side := -1.0 if across < 0.0 else 1.0
+	var r := foot(f, side)
+	var past := absf(across) - flat(f, side)
+	if past <= 0.0 or r <= 0.001:
+		return across
+	var arc := r * sin(BANK)
+	return side * (flat(f, side) + (r * asin(past / r) if past <= arc else r * BANK + (past - arc) / cos(BANK)))
 
 
 static func _drop(a: Vector3, b: Vector3, floor_y: float, run: float) -> Array:
