@@ -116,7 +116,8 @@ func _run_charge_case(label: String, ship_r: float, ball_dist: float, ball_lat: 
 	_reset_fight(3)
 	var arena = _boss.arena
 	var ship = _boss.ship
-	# 20 deg is an open radial corridor clear of the 0/180 deck ramps, 45/135/225/315 masts, and 90/270 kickers.
+	# The 10 m/s approach reaches the 45 degree mast at 27 m radius.
+	# Fire outwards from farther up the same spoke so the whole shove clears it.
 	var angle := deg_to_rad(20.0)
 	var dir := Arena.dir(angle)
 	var ship_pos: Vector3 = arena.point_at(angle, ship_r)
@@ -346,7 +347,7 @@ func _run() -> void:
 	# 1. Exact seed-4 failure mode: head-on incoming ball hit by Scuttle charge on a hit-stop tick
 	#    whose Engine.time_scale returns to 1.0 on the very next physics step. Negative lateral offset
 	#    pushes counter-clockwise into open floor (away from the 0 deg deck ramp).
-	var r_end := await _run_charge_case("hit-stop end (0.05 -> 1.0)", 16.0, 18.0, -1.5, 10.0, HIT_STOP_SCALE, 1.0)
+	var r_end := await _run_charge_case("hit-stop end (0.05 -> 1.0)", 24.0, 18.0, -1.5, 10.0, HIT_STOP_SCALE, 1.0)
 	_t.check("charge hit across hit-stop end (0.05 -> 1.0) stays bounded and inside the bowl",
 		r_end["ok"] and r_end["delta_ok"] and not r_end["escaped"] and r_end["max_spd"] <= MAX_SPEED
 			and r_end["max_y_rel"] <= MAX_Y_REL and r_end["max_r"] <= MAX_R,

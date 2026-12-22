@@ -48,8 +48,10 @@ func _run() -> void:
 	# must remain until the camera and rider have both left the hull.
 	Harness.put_ball(game, boss.arena.point_at(PI / 4.0, 43.0, 1.0))
 	await physics_frame
-	await process_frame
-	await process_frame
+	var clear_lens := Camera3D.new()
+	boss.arena.add_child(clear_lens)
+	clear_lens.global_position = boss.arena.point_at(PI / 4.0, 40.0, 6.0)
+	boss.works.get_node("Sightline").clear_view(clear_lens, boss.arena.point_at(PI / 4.0, 43.0, 1.0))
 	_t.check("D1 defeat inside the grace makes the hull opaque again",
 		not ship.is_cutaway(hull) and hull.layers != 0 and hull.transparency == 0.0,
 		"cutaway=%s trans=%.2f" % [ship.is_cutaway(hull), hull.transparency])

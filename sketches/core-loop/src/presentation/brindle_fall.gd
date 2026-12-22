@@ -131,6 +131,7 @@ func stage(scooter: Node3D, fallback: Vector3, seconds: float, audio, reward_hel
 
 func frame_rout(victor: Callable) -> Marker3D:
 	_mark = Marker3D.new()
+	_mark.add_to_group("brindle_rout_focus")
 	add_child(_mark)
 	_mark.global_position = _start.origin
 	_camera = get_viewport().get_camera_3d()
@@ -149,6 +150,8 @@ func _exit_tree() -> void:
 
 
 func _release_camera() -> void:
+	if is_instance_valid(_mark) and _mark.is_in_group("brindle_rout_focus"):
+		_mark.remove_from_group("brindle_rout_focus")
 	if is_instance_valid(_camera):
 		_camera.h_offset = _offset.x
 		_camera.v_offset = _offset.y

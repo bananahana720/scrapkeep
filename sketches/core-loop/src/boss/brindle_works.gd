@@ -6,16 +6,24 @@ const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
-const QUOTAS := [0, 4, 4, 4]
+const QUOTAS := [0, 4, 4, 6]
+const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
 var vents: Array[Node3D] = []
 var opened := 0
+var _lined_up: Node3D
 var hits := 0
 var reminders := 0
 var _burst: Callable
 var _idle := 0.0
 var _audio
 var _mouth: MeshInstance3D
+var _river
+var _lighting
+var _sight: View
+var _jibs: Array[MeshInstance3D] = []
+var _mist := 0.0
+var _jet := 0
 var _cases: Array[Node3D] = []
 
 
@@ -40,7 +48,9 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 		vent.material_override = Palette.unshaded(Palette.ARC)
 		add_child(vent)
 		vent.global_position = arena.point_at(deg_to_rad(degrees), arena.VENT_R, 2.5)
-		vent.rotation = Vector3(PI / 2.0, -deg_to_rad(degrees), 0.0)
+		var axis := (vent.global_position - global_position).slide(Vector3.UP).normalized()
+		axis = axis.rotated(Vector3.UP, VALVE_SKEW[vents.size()])
+		vent.global_basis = Basis.looking_at(-axis) * Basis(Vector3.RIGHT, PI / 2)
 		vents.append(vent)
 	_mouth = MeshInstance3D.new()
 	_mouth.name = "FurnaceThroat"
@@ -50,14 +60,23 @@ func build(arena, ship, ctx, burst: Callable) -> void:
 	_mouth.mesh = lip
 	_mouth.material_override = Palette.unshaded(Palette.HAZARD)
 	ship.add_child(_mouth)
-	_mouth.position = Vector3(0.0, 7.0, -3.5)
-	var sight := View.new()
-	add_child(sight)
-	sight.bind(arena, ctx.player, ship)
+	_mouth.position = Vector3(0.0, 9.6, 4.4)
+	_lighting = arena.get_node_or_null("BowlLighting")
+	if _lighting != null:
+		_lighting.mount(_mouth)
+	_river = arena.get_node_or_null("RiverIntake")
+	if _river != null:
+		_river.fit(_mouth, vents)
+	_sight = View.new()
+	_sight.name = "Sightline"
+	add_child(_sight)
+	_sight.bind(arena, ctx.player, ship)
 
 
 func enter(phase: int) -> void:
 	hits = 0
+	if _mouth != null:
+		_mouth.basis = Basis.IDENTITY
 	if phase <= 2:
 		opened = 0
 	_idle = 0.0
@@ -66,11 +85,15 @@ func enter(phase: int) -> void:
 	for bundle in loads:
 		bundle.retire()
 	if _mouth != null:
-		_mouth.visible = phase <= 2
+		_mouth.visible = true
 
 
 func score(phase: int, at: Vector3, part := "cockpit") -> void:
+	if hits >= QUOTAS[phase]:
+		return
 	hits += 1
+	if phase == 1 and _river != null:
+		_river.fracture(hits)
 	_burst.call(self, "brass_spark", at, 24)
 	_idle = 0.0
 	if _audio != null:
@@ -86,16 +109,39 @@ func lift(i: int, ball: Vector3, run) -> void:
 	var amount := clampi(roundi(run.mass * Rules.STEAL_SHARE), Rules.STEAL_MIN, Rules.STEAL_MAX)
 	var stolen: int = run.lose_scrap(mini(amount, int(run.mass)), ball, "crane")
 	loads[i].lift(ball, stolen)
+	if _audio != null:
+		_audio.play_at("slammed", ball, -4.0, 1.28, "SFX", "womp")
 
 
-func open_vent(ball: Vector3, speed: float) -> bool:
-	if speed < 4.0:
+func run_up(vent: Node3D, ball: Vector3) -> Vector3:
+	var at := vent.global_position
+	var line := vent.global_basis.y
+	var start := at - line * 31.0
+	if ball.distance_to(start) < 7.0:
+		_lined_up = vent
+	if (ball - at).dot(line) > 3.0:
+		_lined_up = null
+	return at if _lined_up == vent else start
+
+
+func open_vent(ball: Vector3, velocity: Vector3) -> bool:
+	if velocity.length() < 4.0:
 		return false
 	for i in vents.size():
 		var at := vents[i].global_position
 		if vents[i].visible and ball.distance_squared_to(at) <= 18.0:
+			# Hit the wheel face down its feed line. A fast, glancing
+			# ram can also knock the pawl out of the way.
+			var outward := vents[i].global_basis.y
+			if velocity.normalized().dot(outward) < 0.60 and velocity.length() < 24.0:
+				continue
+			_lined_up = null
 			opened |= 1 << i
 			vents[i].hide()
+			if _river != null:
+				_river.flood(i)
+			if _audio != null:
+				_audio.play_at("slammed", at, -2.0, 1.34, "SFX", "womp")
 			if _burst.is_valid():
 				_burst.call(self, "steam_puff", at, 20)
 			return true
@@ -110,6 +156,8 @@ func cooled(point: Vector3) -> bool:
 
 func nearest(ball: Vector3, phase: int) -> Node3D:
 	var target: Node3D
+	if phase == 2 and is_instance_valid(_lined_up) and _lined_up.visible:
+		return _lined_up
 	for node in loads if phase == 1 else vents:
 		if not node.visible or (phase == 1 and node.is_dead()):
 			continue
@@ -130,10 +178,31 @@ func nudge(dt: float, target: Node3D) -> void:
 	if target is Load:
 		target.rattle()
 	elif target in vents:
-		target.create_tween().tween_property(target, "rotation:z", PI * 0.5, 0.5).as_relative()
+		var wheel := target.get_node_or_null("Spokes")
+		if wheel != null:
+			wheel.create_tween().tween_property(wheel, "rotation:y", PI * 0.5, 0.5).as_relative()
 
 
 func fit_scooter(scooter: Node3D) -> void:
+	# A forked pennant stays above the player's shell even on the last metre.
+	var mast := MeshInstance3D.new()
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.055
+	pole.bottom_radius = 0.105
+	pole.height = 5.6
+	mast.mesh = pole
+	mast.material_override = Palette.solid(Palette.BRASS)
+	mast.position = Vector3(0.86, 2.65, 1.2)
+	scooter.add_child(mast)
+	for side in [-1.0, 1.0]:
+		var flag := MeshInstance3D.new()
+		var tail := BoxMesh.new()
+		tail.size = Vector3(0.12, 0.49, 2.7)
+		flag.mesh = tail
+		flag.material_override = Palette.unshaded(Palette.AMBER)
+		flag.position = Vector3(0, 2.0 + side * 0.42, 1.25)
+		flag.rotation.x = -side * 0.15
+		mast.add_child(flag)
 	for i in loads.size():
 		if loads[i].stolen == 0:
 			continue
@@ -154,6 +223,7 @@ func fit_scooter(scooter: Node3D) -> void:
 func shed_case(at: Vector3) -> bool:
 	if _cases.is_empty():
 		return false
+	_idle = 0.0
 	var cache: Node3D = _cases.pop_back()
 	_burst.call(self, "brass_spark", at, 20)
 	cache.reparent(self)
@@ -164,3 +234,109 @@ func shed_case(at: Vector3) -> bool:
 	if _audio != null:
 		_audio.play_at("slammed", at, -2.0, 1.12, "SFX", "smash_crack")
 	return true
+
+
+func cooling(dt: float, phase: int) -> void:
+	if phase == 1:
+		var face := Vector3.UP
+		for load in loads:
+			if load.hooked or load.airborne():
+				face = (Vector3.UP + mouth().direction_to(load.global_position).slide(Vector3.UP) * 0.85).normalized()
+				break
+		var turn := Quaternion(Vector3.UP, _mouth.get_parent_node_3d().global_basis.inverse() * face)
+		_mouth.basis = Basis(_mouth.basis.get_rotation_quaternion().slerp(turn, minf(1.0, dt * 4.5)))
+	if phase == 3:
+		_mist -= dt
+		if _mist <= 0.0:
+			_mist = 0.34
+			_burst.call(self, "steam_puff", mouth() + Vector3.UP * 2.6, 12)
+			_burst.call(self, "steam_puff", mouth() + Vector3.UP * 6.0, 6)
+	if phase != 2 or opened == 0:
+		return
+	_mist -= dt
+	if _mist > 0.0:
+		return
+	_mist = 0.29
+	_jet += 1
+	for i in 4:
+		if opened & (1 << i):
+			var angle := (i + (0.15 if _jet % 2 == 0 else 0.85)) * PI / 2.0
+			var at := Vector3.RIGHT.rotated(Vector3.UP, -angle) * (18.0 if _jet % 3 == 0 else 33.0)
+			_burst.call(self, "steam_puff", to_global(at + Vector3.UP * 0.28), 5)
+
+
+func shutdown() -> void:
+	_sight.focus = null
+	_sight.rout = true
+	if _lighting != null:
+		_lighting.extinguish()
+	if _river != null:
+		_river.quench()
+	for i in 4:
+		_burst.call(self, "steam_puff", mouth() + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 2.0) * 2.0, 16)
+	if _audio != null:
+		_audio.play_at("slammed", mouth(), -1.0, 0.64, "SFX", "womp")
+
+
+func watch(focus: Node3D, phase: int) -> void:
+	_sight.focus = _mouth if phase == 1 and returning() else focus
+
+
+func horn(at: Vector3) -> void:
+	if _audio != null:
+		_audio.play_at("boss_attack_telegraphed", at, 1.0, 0.72, "SFX", "tele_charge_wall")
+
+
+func exposed() -> bool:
+	return returning() or not loads[0].is_dead() or not loads[1].is_dead()
+
+
+func returning() -> bool:
+	return loads[0].airborne() or loads[1].airborne()
+
+
+func orbit_rate() -> float:
+	return lerpf(1.0, 0.38, smoothstep(8.0, 16.0, _idle))
+
+
+func drop_booms(ship: Node3D) -> void:
+	for i in loads.size():
+		if loads[i].stolen == 0:
+			continue
+		var original := ship.get_node("Boom%d" % i) as MeshInstance3D
+		var jib := MeshInstance3D.new()
+		jib.mesh = original.mesh
+		jib.material_override = original.material_override
+		add_child(jib)
+		var at: Vector3 = ship.magnets[i].global_position
+		var out := ship.global_position.direction_to(at).slide(Vector3.UP).normalized()
+		jib.global_transform = Transform3D(Basis.looking_at(out), at)
+		var bank := at + out * 3.0
+		bank.y = get_parent().ground(bank) + 1.04
+		var fall := jib.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fall.tween_property(jib, "global_position", bank, 0.75)
+		_jibs.append(jib)
+		_sight.guard(jib)
+
+
+# Sweep the bow along the committed lane against each shoe and lattice.
+# Choose the first contact before painting the lane, never retarget mid-run.
+func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width: float) -> Dictionary:
+	var nearest := {}
+	for jib in _jibs:
+		if not jib.visible:
+			continue
+		for n in 9:
+			var p := jib.to_global(Vector3.FORWARD * n)
+			var offset := p - from
+			var distance := offset.dot(heading) - bow
+			if distance < 4.0 or distance >= length or absf(offset.dot(heading.cross(Vector3.UP))) > width + 0.7:
+				continue
+			length = distance
+			nearest = {"part": jib, "distance": distance, "at": p}
+	return nearest
+
+
+func crush(obstacle_hit: Dictionary) -> void:
+	obstacle_hit.part.hide()
+	_burst.call(self, "brass_spark", obstacle_hit.at, 28)

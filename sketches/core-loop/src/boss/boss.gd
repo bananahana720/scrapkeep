@@ -82,9 +82,6 @@ var _ghost_until := -1.0
 var _posture := BossPosture.new(Rules.POSTURE)
 var _phases: FightPhases
 var _reprise := {}
-var _short_tries := 0
-var _scuttle_punch := 0.0
-var _hint_next := 0.0
 var _reel_hits := 0
 var _reel_last := -INF
 var _preview: Node3D
@@ -245,7 +242,9 @@ func advance(delta: float) -> void:
 	_rescue(ball)
 	arena.step(clock)
 	var focus: Node3D = works.nearest(ball, phase) if phase < 3 else (scooter if phase == 4 else ship.hull)
+	works.watch(focus, phase)
 	works.nudge(delta, focus)
+	works.cooling(delta, phase)
 	_step_vents(ball)
 	_step_hazards(delta, ball)
 	_step_trail(ball)
@@ -344,6 +343,8 @@ func _enter_phase(next: int) -> void:
 	if next > 1:
 		_spill_break()
 	phase = next
+	if next == 2 and phase_clock > 0.0:
+		works.drop_booms(ship)
 	works.enter(next)
 	phase_clock = 0.0
 	_reel_hits = 0
@@ -369,9 +370,6 @@ func _enter_phase(next: int) -> void:
 			ship.shed_armour()
 			ship.cockpit_open(true, "enter_scuttle")
 			_combo_left = -1
-			_short_tries = 0
-			_scuttle_punch = 0.0
-			_hint_next = 0.0
 			_charge = {"state": CHARGE_REST, "timer": ChallengeDials.period("brindle", Rules.CHARGE_REST, 3)}
 	ship.cue_phase(next)
 	_publish("boss_phase_changed", [next, Rules.PHASE_NAMES[next - 1]])
@@ -387,6 +385,7 @@ func _bone_ring(id: String, band: Vector2, warn_s: float, floor_s := -1.0) -> No
 	if floor_s > 0.0:
 		h.warn_floor = floor_s
 	h.commit_annulus(id, Hazard.Threat.Type.INSTANT, arena.global_position, band, 0.0, warn_s, 0.01)
+	h.excluded = works.cooled
 	arena.add_child(h)
 	if not is_instance_valid(_wave):
 		_wave = Requisition.FurnacePressure.Wave.new()
@@ -525,7 +524,8 @@ func _brake_cranes() -> void:
 
 
 func _step_cranes(delta: float, ball: Vector3) -> void:
-	_move_ship_on_circle(delta)
+	# Ease the orbit once cargo is suspended so a second pass can catch it.
+	_move_ship_on_circle(delta * works.orbit_rate())
 	if reeling() and not _was_reeling and _reel_plant != "stop":
 		var base_period := ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1)
 		_next_attack = minf(_next_attack, clock + minf(base_period * Rules.REEL_PERIOD_MULT, Rules.REEL_MAX_GAP))
@@ -537,6 +537,8 @@ func _step_cranes(delta: float, ball: Vector3) -> void:
 			_crane_turn = 1 - _crane_turn
 			var base_period := ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1)
 			var cadence := minf(base_period * Rules.REEL_PERIOD_MULT, Rules.REEL_MAX_GAP) if reeling() else _paced(base_period)
+			# Both hands should offer cargo before a rolling player loses sight.
+			cadence = minf(cadence, Rules.CRANE_PERIOD)
 			_next_attack = clock + cadence
 		else:
 			_next_attack = clock + 0.25
@@ -551,7 +553,7 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	var c: Dictionary = _cranes[i]
 	if c.has("hazard") and is_instance_valid(c["hazard"]) and not c["hazard"].is_done():
 		return false
-	if works.loads[i].busy():
+	if c.has("hold_at") or works.loads[i].busy():
 		return false
 	var pivot: Vector3 = ship.sweep_origin(i)
 	var centre := Vector3(pivot.x, arena.ground(pivot), pivot.z)
@@ -571,14 +573,11 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	_last_commit_at = clock
 	ship.cue("crane_warn", h.get_instance_id())
 	# Load the end nearest the first strike after the ship has travelled through the wind-up.
-	var release := _orbit_after(h.warn_seconds)
+	var release := _orbit_after(h.warn_seconds * works.orbit_rate())
 	var landing: Vector3 = _head(h, h.a_from, (h.r_in + h.r_out) * 0.5) - arena.point_at(release, Rules.CIRCLE_RADIUS)
 	var local := Basis.looking_at(Arena.tangent(release)).transposed() * landing
 	_cranes[i] = {"hazard": h, "caught": false,
 		"raised": ship.hoist_offset(i, local), "handover": handover}
-	if c.has("hold_at"):
-		# A fast combo can take up the same cable before it has finished rewinding.
-		_cranes[i]["start"] = ship.to_local(ship.magnets[i].global_position)
 	_publish("boss_attack_telegraphed", ["crane_sweep", h.warn_seconds])
 	return true
 
@@ -598,8 +597,6 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 		if h.state == Hazard.WARN:
 			var wind: float = h.warn_fraction()
 			glow = 0.05 + 1.05 * smoothstep(0.42, 0.76, wind)
-			if c.has("start"):
-				at = ship.to_global(c["start"])
 			var raised: Vector3 = c["raised"]
 			if not MotionPrefs.reduced_motion and EnemyMotion.motion_scale > 0.0:
 				# Draw the drum up and outboard, clear of the lifted cockpit.
@@ -635,6 +632,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 		var arm := signf(Requisition.CRANE_PIVOTS[i].x)
 		var extend := works.loads[i].extension()
 		at += (ship.global_basis.x * arm * 8.0 + ship.global_basis.z * arm * 8.0) * extend
+		at = works.loads[i].offer(at, ship.global_position, ball, delta, arm)
 		if c.has("dropped"):
 			var elapsed := clock - float(c.dropped)
 			at.y -= 3.0 * smoothstep(0.0, 0.6, elapsed)
@@ -978,7 +976,7 @@ func _step_furnace(delta: float) -> void:
 			_combo_left = -1
 			_next_attack = clock + Rules.REEL_SLAG_PERIOD
 		else:
-			var slot := _slag_turn % 3
+			var slot := _pick_slag_slot(ball, _slag_turn)
 			var lead_live := Rules.REEL_SLAG_LIVE if slot == 2 else Rules.SLAG_LIVE
 			var slag_warn := _commit_slag(slot, false, lead_live)
 			_slag_turn += 1
@@ -1051,7 +1049,7 @@ func _commit_slag(turn: int, cued: bool, live_override := -1.0) -> float:
 		h.warn_floor = maxf(0.9, FightPhases.CUED_WARN)
 		h.cued = true
 	h.commit_annulus(id, Hazard.Threat.Type.INSTANT, arena.global_position, band, Rules.SLAG_REACH, slag_warn, live)
-	h.excluded = func(point: Vector3) -> bool: return works.cooled(point)
+	h.excluded = works.cooled
 	_add_hazard(h)
 	_last_commit_at = clock
 	ship.cue("slag_warn", turn)
@@ -1148,7 +1146,7 @@ func _drop_drone(at: Vector3) -> void:
 
 
 func _step_vents(ball: Vector3) -> void:
-	if phase == 2 and not _in_transition() and works.open_vent(ball, ctx.player.planar_velocity().length()):
+	if phase == 2 and not _in_transition() and works.open_vent(ball, ctx.player.planar_velocity()):
 		works.score(phase, ball, "cap_1")
 
 
@@ -1202,7 +1200,6 @@ func _clear_arc(from: Vector3, launch: Vector3) -> bool:
 
 
 func _step_charges(delta: float, ball: Vector3) -> void:
-	_scuttle_punch = maxf(_scuttle_punch, ctx.flow.punch_now())
 	match _charge.get("state", CHARGE_REST):
 		CHARGE_REST, CHARGE_RECOVER, CHARGE_STUN, CHARGE_HOOK:
 			# At hull contact, turn only during the warning so the wind-up cannot sweep the ball.
@@ -1277,7 +1274,7 @@ func _commit_charge(cued := false) -> void:
 	var ball: Vector3 = ctx.player.shown_position()
 	var to_ball := Vector3(ball.x - from.x, 0.0, ball.z - from.z)
 	var ball_heading := _aim_at(ball)
-	var into_wall := (works.hits + 1) * 12.0 <= phase_clock or to_ball.length() + Rules.CHARGE_OVERSHOOT >= _travel_to_rim(from, ball_heading)
+	var into_wall := (works.hits + 1) * 7.5 <= phase_clock or to_ball.length() + Rules.CHARGE_OVERSHOOT >= _travel_to_rim(from, ball_heading)
 	var aim := ball
 	if not into_wall:
 		aim = PackPressure.lead_aim(ctx.player, from, warn, Rules.CHARGE_SPEED, half + CHARGE_REACH, half + Tuning.RADIUS)
@@ -1292,6 +1289,10 @@ func _commit_charge(cued := false) -> void:
 	if not into_wall and length < CHARGE_MIN_LANE:
 		heading = ball_heading
 		length = to_ball.length() + Rules.CHARGE_OVERSHOOT
+	var jib := works.obstacle(from, heading, half, length, Requisition.HULL.x * 0.5)
+	if not jib.is_empty():
+		length = jib.distance
+		into_wall = true
 	var h = _new_hazard()
 	if cued:
 		h.warn_floor = maxf(0.9, FightPhases.CUED_WARN)
@@ -1303,8 +1304,9 @@ func _commit_charge(cued := false) -> void:
 	_last_commit_at = clock
 	ship.set_hook_brace(false)
 	ship.cue("charge_warn", h.get_instance_id())
+	works.horn(from)
 	_charge = {"state": CHARGE_BRACE, "hazard": h, "from": from, "heading": heading, "length": length,
-		"into_wall": into_wall, "travelled": 0.0, "cued": cued}
+		"into_wall": into_wall, "jib": jib, "travelled": 0.0, "cued": cued}
 	_publish("boss_attack_telegraphed", ["charge_wall" if into_wall else "charge", h.warn_seconds])
 
 
@@ -1340,11 +1342,13 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 	if _charge["travelled"] >= _charge["length"]:
 		h.finish()
 		if _charge["into_wall"]:
-			works.score(phase, ship.global_position)
+			var impact: Vector3 = ship.global_position + _charge.heading * half
+			if not _charge.jib.is_empty():
+				works.crush(_charge.jib)
+			works.score(phase, impact)
 			_stun(ChallengeDials.punish("brindle", Rules.WALL_STUN))
 			_discover(CodexEntries.WALL_BAIT, ship.global_position)
 		elif will_hook:
-			_note_missed_charge()
 			_phases.cue("charge")
 			if _reel_plant != "no_brace":
 				ship.set_hook_brace(true, h.get_instance_id())
@@ -1352,7 +1356,6 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 			_charge = {"state": CHARGE_HOOK, "timer": FightPhases.CUE_LEAD}
 		else:
 			ship.set_hook_brace(false)
-			_note_missed_charge()
 			_charge = {"state": CHARGE_RECOVER, "timer": Rules.CHARGE_RECOVER}
 
 
@@ -1373,7 +1376,7 @@ func _charge_hit(h, ball: Vector3, skim := false) -> void:
 	var away: Vector3 = h.side() * (1.0 if lateral >= 0.0 else -1.0)
 	var v: Vector3 = ctx.player.state.velocity
 	var up := maxf(0.0, Rules.CHARGE_SHOVE_UP - v.y)
-	_shove_ball("brindle_charge", away * (Rules.CHARGE_SHOVE_SIDE + Tuning.RADIUS) + Vector3.UP * up)
+	_shove_ball("brindle_charge", away * Rules.CHARGE_SHOVE_SIDE + Vector3.UP * up)
 
 
 func _step_ghost() -> void:
@@ -1402,20 +1405,6 @@ func _stun(seconds: float) -> void:
 
 func stunned() -> bool:
 	return state == FIGHT and phase == 3 and _charge.get("state", "") == CHARGE_STUN
-
-
-func _note_missed_charge() -> void:
-	if _scuttle_punch < Rules.HULL_PLATING:
-		_short_tries += 1
-
-
-func _note_glance(target, part: String, result: Dictionary) -> void:
-	if state != FIGHT or phase != 3 or target.role != "hull" or part.begins_with("cap_") or stunned() or _posture.staggered:
-		return
-	var punch := float(result.get("punch", 0.0))
-	_scuttle_punch = maxf(_scuttle_punch, punch)
-	if punch < float(result.get("plating", Rules.HULL_PLATING)) and _scuttle_punch < Rules.HULL_PLATING:
-		_short_tries += 1
 
 
 func take_hint() -> String:
@@ -1534,8 +1523,8 @@ func _step_scooter(delta: float) -> void:
 func scooter_speed() -> float:
 	var burn: float = float(_eject.get("boost_until", -1.0)) - clock
 	if burn > 0.0:
-		return lerpf(18.0, 32.0, smoothstep(0.0, 0.75, burn))
-	var speed := lerpf(18.0, Rules.SCOOTER_SPEED, smoothstep(16.0, 34.0, phase_clock))
+		return lerpf(21.0, 34.0, smoothstep(0.0, 0.75, burn))
+	var speed := lerpf(21.0, Rules.SCOOTER_SPEED, smoothstep(18.0, 36.0, phase_clock))
 	if clock < _eject.get("slow_until", -1.0):
 		speed = maxf(Rules.SCOOTER_MIN_SPEED, speed * Rules.SCOOTER_SLOW)
 	return speed
@@ -1583,6 +1572,8 @@ func _defeat(kind: String, at: Vector3, source := "") -> void:
 		ctx.camera.clear_contact_subject(ship)
 		ship.follow_shoved_rider(null)
 	_publish("boss_defeated")
+	if is_instance_valid(works):
+		works.shutdown()
 	if is_instance_valid(scooter):
 		scooter.visible = false
 
@@ -1738,6 +1729,8 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 				for k in 8:
 					var ang := TAU * float(k) / 8.0
 					var rim_pt: Vector3 = h.centre + Vector3(cos(ang), 0.0, sin(ang)) * h.r_out
+					if works.cooled(rim_pt):
+						continue
 					FxLibrary.burst(arena, "brass_spark", Vector3(rim_pt.x, arena.ground(rim_pt) + 0.5, rim_pt.z), 5)
 		if h.is_live() and h.is_hostile() and h.type != Hazard.Threat.Type.WAVE and not h.has_meta("fx27_flashed"):
 			h.set_meta("fx27_flashed", true)
@@ -1873,7 +1866,6 @@ func on_struck(target, kind: String, part: String, result: Dictionary) -> void:
 		return
 	if target.role == "hull" and kind in Rules.CONTACT_KINDS:
 		_reel_hit()
-	_note_glance(target, part, result)
 	if target.role == "hull" and result.has("gain"):
 		_apply_posture(result)
 	elif target.role == "hull" and not part.begins_with("cap_"):
@@ -2036,7 +2028,7 @@ func _present_opening(delta: float) -> void:
 	var open := _cockpit_exposed()
 	var seconds := maxf(stagger_left(), float(_charge.timer) if stunned() else 0.0)
 	ship.step_cockpit(open, chunk_cracked(), seconds, delta)
-	arena.step_lighting(phase if state == FIGHT else 1, open, delta)
+	arena.step_lighting(phase, works.exposed() if phase == 1 else charge_coming(), delta)
 
 
 func plate_reading() -> Dictionary:

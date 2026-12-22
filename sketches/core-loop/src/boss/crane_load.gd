@@ -1,6 +1,7 @@
 extends AnimatableBody3D
 
 const Augments := preload("res://src/movement/augments.gd")
+const Gear := preload("res://src/build/crafted_ball_gear.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SURGE := 0.75
 const SWING := 3.4
@@ -18,6 +19,7 @@ var _swing := 0.0
 var _turn := 0.0
 var _start := Vector3.ZERO
 var _duration := FLIGHT
+var _bearing := Vector3.ZERO
 var _lash: MeshInstance3D
 var _bundle: Node3D
 
@@ -42,19 +44,29 @@ func build(events) -> void:
 	add_child(bite)
 	_bundle = Node3D.new()
 	add_child(_bundle)
-	for i in 8:
+	# The very same bolted patches, cable spools and canisters that cling
+	# to the ball, bundled around the lifting eye.
+	var scrap := Palette.solid(Palette.ARC.lerp(Palette.RUST, 0.45), 0.16)
+	scrap.metallic = 0.34
+	scrap.roughness = 0.62
+	scrap.albedo_texture = Palette.painted_texture(128)
+	scrap.uv1_triplanar = true
+	scrap.uv1_scale = Vector3.ONE * 3.0
+	scrap.vertex_color_use_as_albedo = true
+	for i in 12:
 		var plate := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(1.1, 1.65, 0.38)
-		plate.mesh = box
-		plate.material_override = Palette.solid(Palette.BRASS if i % 2 == 0 else Palette.COPPER)
-		plate.rotation.y = TAU * i / 8.0
-		plate.position = plate.basis.z * 1.2
+		plate.mesh = Gear.chunk_mesh(i if i % 2 else 0)
+		plate.material_override = scrap
+		var row := 1.0 if i < 6 else -1.0
+		var yaw := i * TAU / 6.0 + row * 0.18
+		plate.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 1.57 - row * 0.39)
+		plate.position = plate.basis.y * 1.07 + Vector3.UP * row * 0.21
+		plate.scale = Vector3.ONE * 4.2
 		_bundle.add_child(plate)
 	var eye := MeshInstance3D.new()
 	var ring := TorusMesh.new()
-	ring.inner_radius = 1.35
-	ring.outer_radius = 1.65
+	ring.inner_radius = 1.47
+	ring.outer_radius = 1.79
 	eye.mesh = ring
 	eye.material_override = Palette.unshaded(Palette.ARC)
 	_bundle.add_child(eye)
@@ -89,10 +101,31 @@ func is_dead() -> bool:
 	return _state != HANG
 
 
+func airborne() -> bool:
+	return _state == FLUNG
+
+
 func extension() -> float:
 	if _state == LIFT:
 		return smoothstep(0.08, SURGE, _time)
 	return 1.0
+
+
+# Slew the suspended bundle around the outside of the ship, never through
+# the deck. Once the rope takes tension it owns the line until release.
+func offer(head: Vector3, centre: Vector3, ball: Vector3, dt: float, side: float) -> Vector3:
+	var radial := (head - centre).slide(Vector3.UP)
+	if radial.length() < 8.0 or _state == LIFT:
+		return head
+	if _bearing.is_zero_approx():
+		_bearing = radial.normalized()
+	var aim := (ball - centre).slide(Vector3.UP).normalized()
+	if _state == HANG and not hooked and not aim.is_zero_approx():
+		var want := aim.rotated(Vector3.UP, side * 0.39)
+		var turn := _bearing.signed_angle_to(want, Vector3.UP)
+		var rate := lerpf(0.22, 1.05, smoothstep(1.0, 4.0, _time))
+		_bearing = _bearing.rotated(Vector3.UP, clampf(turn, -rate * dt, rate * dt))
+	return Vector3(centre.x, head.y, centre.z) + _bearing * radial.length()
 
 
 func rattle() -> void:
@@ -106,6 +139,9 @@ func busy() -> bool:
 func lift(ball: Vector3, amount: int) -> void:
 	stolen += amount
 	_start = ball
+	_bearing = Vector3.ZERO
+	_swing = 0.0
+	_turn = 0.0
 	_state = LIFT
 	_time = 0.0
 	global_position = ball

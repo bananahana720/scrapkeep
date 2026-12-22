@@ -6,6 +6,7 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const Palette := preload("res://src/core/palette.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Yard := preload("res://src/presentation/arena_bowl_yard.gd")
+const River := preload("res://src/presentation/brindle_river.gd")
 const BowlLighting := preload("res://src/presentation/arena_bowl_lighting.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
@@ -180,6 +181,7 @@ static func build(arena: Node3D) -> Node3D:
 	phase_rim.build(_rim_mesh_cache)
 	arena.add_child(dressing)
 	builder._surfaces(arena)
+	River.new().build(arena)
 	return dressing
 
 

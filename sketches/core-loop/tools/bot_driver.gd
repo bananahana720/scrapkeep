@@ -3553,7 +3553,7 @@ func _fight_boss(delta: float) -> void:
 		return
 	if phase == 3:
 		_goal = "boss bait"
-		_act(_orbit_point(arena, ball, 47.0), hull, delta)
+		_act(_orbit_point(arena, ball, 47.0), {"at": hull.global_position + Vector3.UP * 3.5}, delta)
 		return
 	if phase == 2:
 		_ring_fight = boss
@@ -3576,6 +3576,10 @@ func _fight_boss(delta: float) -> void:
 	else:
 		_off_line = 0.0
 		_harpoon_held = false
+	if phase == 1 and boss.works.returning():
+		_goal = "boss furnace"
+		_drive(_orbit_point(arena, ball, 32.0), {"at": boss.works.mouth()}, delta)
+		return
 	if target == null:
 		_goal = "boss circle"
 		_drive(_orbit_point(arena, ball, 32.0), hull, delta)
@@ -3584,7 +3588,7 @@ func _fight_boss(delta: float) -> void:
 		source.press["harpoon_pressed"] = true
 		_harpoon_held = true
 	_goal = "boss load" if phase == 1 else "boss quench"
-	var goal := target.global_position
+	var goal: Vector3 = boss.works.run_up(target, ball) if phase == 2 else target.global_position
 	var centre := Vector3(hull.global_position.x, ball.y, hull.global_position.z)
 	var path := (goal - ball).slide(Vector3.UP)
 	if path.length() > 6.0 and Geometry3D.get_closest_point_to_segment(centre, ball, ball + path).distance_to(centre) < 8.5:

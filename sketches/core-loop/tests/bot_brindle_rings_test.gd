@@ -106,6 +106,9 @@ class FakeShip:
 class FakeWorks:
 	var vent: Node3D
 
+	func run_up(target: Node3D, _ball: Vector3) -> Vector3:
+		return target.global_position
+
 	func nearest(_ball: Vector3, _phase: int) -> Node3D:
 		return vent
 
@@ -199,6 +202,10 @@ var _seen_max := 0.0
 
 
 func _initialize() -> void:
+	_start.call_deferred()
+
+
+func _start() -> void:
 	_check_cued_ring()
 	_check_pickups()
 	_check_band()
@@ -280,6 +287,7 @@ func _check_cued_ring() -> void:
 	var boss := FakeBoss.new()
 	boss.arena = arena
 	boss.ship.hull = hull
+	root.add_child(hull)
 	boss.works.vent = hull
 	game.ctx.boss = boss
 	var bot := Probe.new(game)

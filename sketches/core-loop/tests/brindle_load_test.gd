@@ -26,13 +26,15 @@ func _run() -> void:
 		var valve := Node3D.new()
 		works.add_child(valve)
 		valve.position = Vector3.RIGHT.rotated(Vector3.UP, -(i + 0.5) * PI / 2.0) * 43.0
+		valve.basis = Basis.looking_at(-valve.position.normalized()) * Basis(Vector3.RIGHT, PI / 2)
 		works.vents.append(valve)
 	# Plant a stopped ball and duplicate contact. Neither may open another sector.
 	works.enter(2)
 	for i in 4:
 		var at := works.vents[i].global_position
-		_t.check("resting on vent %d does nothing" % i, not works.open_vent(at, 0.0))
-		_t.check("ram opens vent %d once" % i, works.open_vent(at, 14.0) and not works.open_vent(at, 14.0))
+		_t.check("resting on vent %d does nothing" % i, not works.open_vent(at, Vector3.ZERO))
+		_t.check("glancing contact misses the face %d" % i, not works.open_vent(at, at.normalized().cross(Vector3.UP) * 14.0))
+		_t.check("ram opens vent %d once" % i, works.open_vent(at, at.normalized() * 14.0) and not works.open_vent(at, at.normalized() * 14.0))
 		for j in 4:
 			_t.check("after %d vents, quarter %d matches its valve" % [i + 1, j], works.cooled(works.vents[j].global_position * 0.5) == (j <= i))
 	works.free()

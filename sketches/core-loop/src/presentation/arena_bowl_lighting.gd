@@ -1,71 +1,79 @@
 extends Node
 
-const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const Fx := preload("res://src/presentation/fx_library.gd")
 
-# The foundry loses its warm work lights when the pressure seal blows. Keep
-# the warning paint and the cockpit lamp on their own emissive materials.
-const OPEN := 0
-const DAY := 1
-const LOOKS := {
-	OPEN: {"ambient": Color("649fd0"), "fog": Color("32789e"), "density": 0.007,
-		"sun": Color("5ad6ff"), "sun_energy": 0.74, "fill": Color("58fae2"), "fill_energy": 1.28},
-	2: {"ambient": Color("9b91a7"), "fog": Color("c27150"), "density": 0.004,
-		"sun": Color("ffb55f"), "sun_energy": 1.16, "fill": Color("ff8654"), "fill_energy": 0.91},
-	3: {"ambient": Color("9698b6"), "fog": Color("a95b4b"), "density": 0.005,
-		"sun": Color("ff8f55"), "sun_energy": 1.22, "fill": Color("fd613e"), "fill_energy": 0.95},
-}
-
-var _day := {}
-var _from := {}
-var _to := {}
-var _look := DAY
-var _mix := 1.0
-var _guarded := false
-var _env: Environment
-var _sun: DirectionalLight3D
-var _fill: DirectionalLight3D
+# Only the cupola, its doors and the nearby deck react to pressure. Preserve
+# the player's daylight, sky and fog throughout the entire fight.
+var _mouth: MeshInstance3D
+var _fire: OmniLight3D
+var _lamp: MeshInstance3D
+var _doors: Array[Node3D] = []
+var _open := false
+var _travel := 0.0
+var _audio
 
 
-func bind(world: Node, environment: Environment) -> void:
-	_env = environment
-	_fill = world.get_node_or_null("SkyFill") as DirectionalLight3D
-	for child in world.get_children():
-		if child is DirectionalLight3D and child != _fill:
-			_sun = child
-			break
+func bind(world: Node, _environment: Environment) -> void:
+	_audio = world.audio() if world.has_method("audio") else null
+
+
+func mount(mouth: MeshInstance3D) -> void:
+	_mouth = mouth
+	_fire = OmniLight3D.new()
+	_fire.name = "FurnaceLight"
+	_fire.light_color = Color("ff9832")
+	_fire.omni_range = 17.0
+	_fire.position.y = 1.5
+	_mouth.add_child(_fire)
+	var iron := Palette.solid(Palette.CHARCOAL)
+	for i in 2:
+		var hinge := Node3D.new()
+		var side := 1.0 if i else -1.0
+		hinge.position = Vector3(side * 2.24, 0.1, 0.0)
+		_mouth.add_child(hinge)
+		_doors.append(hinge)
+		for j in 5:
+			var plate := MeshInstance3D.new()
+			var bar := BoxMesh.new()
+			var z := (j - 2) * 0.82
+			var length := sqrt(4.8 - z * z)
+			bar.size = Vector3(length, 0.28, 0.69)
+			plate.mesh = bar
+			plate.material_override = iron
+			plate.position = Vector3(side * (length * 0.5 - 2.24), 0.0, z)
+			hinge.add_child(plate)
+	_lamp = MeshInstance3D.new()
+	var lens := SphereMesh.new()
+	lens.radius = 0.95
+	lens.height = 1.9
+	_lamp.mesh = lens
+	_lamp.material_override = Palette.unshaded(Color("ffdf74"))
+	_lamp.position = Vector3(0, 0.65, -3.1)
+	_mouth.add_child(_lamp)
+	_lamp.hide()
 
 
 func step(phase: int, open: bool, delta: float) -> void:
-	var next := OPEN if open else phase
-	if _look == next and _mix >= 1.0 and (_look == DAY or _guarded == FlashGuard.on):
+	if not is_instance_valid(_mouth):
 		return
-	if _env == null or not is_instance_valid(_sun) or not is_instance_valid(_fill):
-		return
-	if _look != next or _guarded != FlashGuard.on:
-		_guarded = FlashGuard.on
-		_from = {"ambient": _env.ambient_light_color, "fog": _env.fog_light_color, "density": _env.fog_density,
-			"sun": _sun.light_color, "sun_energy": _sun.light_energy, "fill": _fill.light_color, "fill_energy": _fill.light_energy}
-		if _day.is_empty():
-			_day = _from
-			# Register only our channels. The preset stack restores the underlying
-			# arena (including on retry or a quality change mid-stagger).
-			GraphicsPreset.set_lighting(self, _env, {"ambient_light_color": _day.ambient, "fog_light_color": _day.fog, "fog_density": _day.density},
-				[{"object": _sun, "values": {"light_color": _day.sun, "light_energy": _day.sun_energy}},
-				{"object": _fill, "values": {"light_color": _day.fill, "light_energy": _day.fill_energy}}])
-		_to = LOOKS.get(next, _day)
-		_look = next
-		_mix = 0.0
-	var duration := 0.28 if open else 0.65
-	_mix = minf(1.0, _mix + delta / (maxf(0.6, duration) if FlashGuard.on else duration))
-	var t := smoothstep(0.0, 1.0, _mix)
-	_env.ambient_light_color = _from.ambient.lerp(_to.ambient, t)
-	_env.fog_light_color = _from.fog.lerp(_to.fog, t)
-	_env.fog_density = lerpf(_from.density, _to.density, t)
-	_sun.light_color = _from.sun.lerp(_to.sun, t)
-	_sun.light_energy = lerpf(_from.sun_energy, FlashGuard.spike(_day.sun_energy, _to.sun_energy), t)
-	_fill.light_color = _from.fill.lerp(_to.fill, t)
-	_fill.light_energy = lerpf(_from.fill_energy, FlashGuard.spike(_day.fill_energy, _to.fill_energy), t)
-	if _look == DAY and _mix >= 1.0:
-		GraphicsPreset.release_lighting(get_instance_id())
-		_day = {}
+	if open and not _open:
+		if not MotionPrefs.reduced_motion:
+			Fx.burst(_mouth, "steam_puff", _mouth.global_position + Vector3.UP, 18)
+		if _audio != null:
+			_audio.play_at("slammed", _mouth.global_position, -2.0, 0.81, "SFX", "smash_crack")
+	_open = open
+	_travel = move_toward(_travel, float(open), delta * 2.6)
+	var amount := float(open) if MotionPrefs.reduced_motion else smoothstep(0.0, 1.0, _travel)
+	for i in 2:
+		_doors[i].rotation.z = (-1.0 if i else 1.0) * amount * 1.34
+	_lamp.visible = phase == 3
+	_fire.light_energy = FlashGuard.spike(0.48, lerpf(0.48, 5.2, amount))
+
+
+func extinguish() -> void:
+	if is_instance_valid(_fire):
+		_fire.hide()
+		_lamp.hide()
