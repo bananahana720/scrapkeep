@@ -42,6 +42,14 @@ func build(arena, ship: Node3D, iron: Material) -> void:
 	_crane.build(arena.global_position, iron)
 
 
+# An arena without a ship never builds its chair, so the rider and the crane are still loose.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for part: Node in [_man, _crane]:
+			if is_instance_valid(part) and part.get_parent() == null:
+				part.free()
+
+
 func warn(seconds: float) -> void:
 	_warn = seconds
 

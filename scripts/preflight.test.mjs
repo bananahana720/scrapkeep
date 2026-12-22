@@ -1,0 +1,238 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { strayStateDirs } from "./lib/godot-runtime.mjs";
+import { checkPushedPrivate } from "./hooks/pre-push.mjs";
+import { findPathLeaks, loadPrivateWords, scanChanges, wordHits } from "./lib/private-words.mjs";
+import {
+  checkBase,
+  checkRoom,
+  checkSaves,
+  checkSound,
+  defaultBase,
+  render,
+  summarizeCpuq,
+} from "./preflight.mjs";
+
+const GB = 1024 ** 3;
+const HOUR = 3600;
+
+function repo(run) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "preflight-"));
+  const git = (args, date) =>
+    execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      encoding: "utf8",
+      env: { ...process.env, ...(date ? { GIT_COMMITTER_DATE: `@${date} +0000` } : {}) },
+    }).trim();
+  const write = (file, body) => {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), body);
+  };
+  const commit = (file, body, { date, message = file } = {}) => {
+    write(file, body);
+    git(["add", "-A"]);
+    git(["commit", "-qm", message], date);
+    return git(["rev-parse", "HEAD"]);
+  };
+  try {
+    git(["init", "-q", "-b", "main"]);
+    return run({ dir, git, write, commit });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a branch without the base fails, a base that moved minutes ago is a note", () => {
+  repo(({ dir, git, commit }) => {
+    const now = 1_800_000_000;
+    const start = commit("a", "a", { date: now - 9 * HOUR });
+    git(["branch", "old"]);
+    commit("b", "b", { date: now - 600 });
+    git(["update-ref", "refs/remotes/origin/t3/round35-a", "HEAD"]);
+    git(["checkout", "-q", "old"]);
+    assert.equal(checkBase(dir, { base: "origin/t3/round35-a", now }).level, "note");
+    assert.equal(
+      checkBase(dir, { base: "origin/t3/round35-a", now: now + 3 * HOUR }).level,
+      "FAIL",
+    );
+    const named = checkBase(dir, { base: "origin/t3/round35-a", explicit: true, now });
+    assert.equal(named.level, "FAIL");
+    assert.match(named.text, /misses 1 commit/);
+    assert.match(named.repair, /git merge --no-edit origin\/t3\/round35-a/);
+    assert.equal(checkBase(dir, { base: start, explicit: true, now }).level, "ok");
+    assert.equal(checkBase(dir, { base: "origin/nothing" }).level, "FAIL");
+  });
+});
+
+test("either joined half of a round is a good base, trunk alone once it exists", () => {
+  repo(({ dir, git, commit }) => {
+    commit("a", "a");
+    git(["checkout", "-qb", "half-a"]);
+    commit("x", "x");
+    git(["update-ref", "refs/remotes/origin/t3/round35-a", "HEAD"]);
+    git(["checkout", "-qb", "half-b", "main"]);
+    commit("y", "y", { date: 2_000_000_000 });
+    git(["update-ref", "refs/remotes/origin/t3/round35-b", "HEAD"]);
+    git(["checkout", "-q", "half-a"]);
+    assert.equal(defaultBase(dir), "origin/t3/round35-a");
+    assert.match(checkBase(dir, { base: defaultBase(dir) }).text, /round35-b is newer/);
+    git(["update-ref", "refs/remotes/origin/t3/trunk", "half-b"]);
+    assert.equal(defaultBase(dir), "origin/t3/trunk");
+  });
+});
+
+const home = (user) => ["", "home", user].join("/");
+const users = (user) => ["", "Users", user].join("/");
+const WORDS = [home("zed"), users(""), "secret-host"];
+
+test("private words and home paths are found, placeholder users are not", () => {
+  assert.deepEqual(wordHits(`ssh Secret-Host 'ls ${home("zed")}/x'`, WORDS), [
+    home("zed"),
+    "secret-host",
+  ]);
+  assert.deepEqual(wordHits("env HOME=/Users/alice /home/runner /home/<name>", WORDS), []);
+  assert.deepEqual(wordHits(`${users("quentin")}/x`, WORDS), [users("")]);
+  assert.deepEqual(wordHits(`cd ${home("quentin")}/repo`, []), [home("quentin")]);
+});
+
+test("only lines a change adds are reported: committed, uncommitted, untracked and messages", () => {
+  repo(({ dir, git, write, commit }) => {
+    const base = commit("keep.txt", `old ${home("zed")}/line\n`);
+    commit("keep.txt", `moved\nold ${home("zed")}/line\n`);
+    assert.deepEqual(scanChanges(dir, { base, words: WORDS }), []);
+    git(["mv", "keep.txt", "moved.txt"]);
+    assert.deepEqual(scanChanges(dir, { base, words: WORDS }), []);
+    commit("host.txt", "one\nssh secret-host\n", { message: "run on secret-host" });
+    write("new.md", `see ${home("zed")}/notes\n`);
+    write("notes/plan.md", "plain\n");
+    write("shot.jpg", "x");
+    const found = scanChanges(dir, { base, words: WORDS });
+    const where = found.map((leak) => leak.where.replace(/commit \w+/, "commit")).sort();
+    assert.deepEqual(where, ["commit", "host.txt:2", "new.md:1", "notes/plan.md", "shot.jpg"]);
+  });
+});
+
+test("a push is refused for a private word in any commit it publishes, a merge of clean work is not", () => {
+  repo(({ dir, git, write, commit }) => {
+    write("words.txt", "Zyxqhost\n");
+    write(".gitignore", "words.txt\n");
+    const base = commit("readme.md", "hello\n");
+    const env = { SCRAPKEEP_PRIVATE_WORDS: path.join(dir, "words.txt") };
+    const said = [];
+    const clean = (revisions) =>
+      checkPushedPrivate(revisions, { cwd: dir, env, errLog: (line) => said.push(line) });
+
+    git(["switch", "-qc", "side"]);
+    commit("side.txt", "side work\n");
+    git(["switch", "-q", "main"]);
+    commit("main.txt", "main work\n");
+    git(["merge", "-q", "--no-edit", "side"]);
+    assert.equal(clean([`${base}..HEAD`]), true);
+
+    commit("tool.txt", "runs on Zyxqhost\n");
+    commit("tool.txt", "runs elsewhere\n", { message: "tidy" });
+    assert.equal(clean([`${base}..HEAD`]), false);
+    assert.match(said.join("\n"), /tool\.txt:1 adds .*Zyxqhost/);
+  });
+});
+
+test("a notes folder the base already has may grow, a new one may not", () => {
+  const has = (folder) => folder === "sketches/core-loop/design/briefs";
+  assert.deepEqual(findPathLeaks(["sketches/core-loop/design/briefs/b.md"], [], has), []);
+  assert.equal(findPathLeaks(["docs/references/a.png"], [], has).length, 1);
+  assert.deepEqual(findPathLeaks(["sketches/core-loop/assets/park/rock.jpg"], [], has), []);
+});
+
+test("a missing word list is said out loud", () => {
+  repo(({ dir }) => {
+    assert.match(loadPrivateWords(dir, {}).problem, /git config scrapkeep\.privateWords/);
+    assert.match(
+      loadPrivateWords(dir, { SCRAPKEEP_PRIVATE_WORDS: "/nowhere" }).problem,
+      /does not exist/,
+    );
+  });
+});
+
+test("a saved mute is one note, and no saved mixer state is silence", () => {
+  const state = mkdtempSync(path.join(os.tmpdir(), "preflight-sound-"));
+  const env = { XDG_STATE_HOME: state };
+  const save = (name, mute) => {
+    mkdirSync(path.join(state, "wireplumber"), { recursive: true });
+    writeFileSync(
+      path.join(state, "wireplumber", "stream-properties"),
+      `[stream-properties]\nOutput/Audio:application.name:${name}={"volume":1.0, "mute":${mute}}\n`,
+    );
+  };
+  try {
+    assert.deepEqual(checkSound(env), []);
+    save("Scrapkeep", true);
+    assert.deepEqual(
+      checkSound(env).map(({ level }) => level),
+      ["note"],
+    );
+    save("Scrapkeep", false);
+    assert.deepEqual(checkSound(env), []);
+    save("scrapkeep-native-proofs", true);
+    assert.deepEqual(checkSound(env), []);
+  } finally {
+    rmSync(state, { recursive: true, force: true });
+  }
+});
+
+test("state folders outside the worktree are named, the usual ones are left alone", () => {
+  const env = {
+    HOME: "/home/user",
+    XDG_DATA_HOME: "/home/user/.local/share",
+    XDG_CONFIG_HOME: "/w/tree/artifacts/local/h/config",
+    XDG_CACHE_HOME: "/tmp/cache",
+  };
+  assert.deepEqual(strayStateDirs(env, "/w/tree"), [
+    { key: "XDG_CACHE_HOME", value: "/tmp/cache" },
+  ]);
+  assert.equal(checkSaves("/w/tree", env).level, "FAIL");
+  assert.equal(checkSaves("/w/tree", { HOME: "/home/user" }).level, "ok");
+});
+
+test("a full /tmp fails and a busy PC is only noted", () => {
+  const roomy = { free: 25 * GB, used: 0.2 };
+  const levels = (input) =>
+    checkRoom({ disk: roomy, platform: "linux", ...input }).map((r) => r.level);
+  assert.deepEqual(levels({ memory: 30 * GB, tmp: roomy }), ["ok", "ok"]);
+  assert.deepEqual(levels({ memory: 9 * GB, tmp: { free: 3 * GB, used: 0.9 } }), ["note", "FAIL"]);
+  assert.deepEqual(levels({ memory: 2 * GB, tmp: roomy }), ["FAIL", "ok"]);
+});
+
+test("the queue line counts both lanes and this worktree's own jobs", () => {
+  const listing = [
+    "cpuq held:",
+    "  4 a-fast headless mine (12 s)",
+    "cpuq wait:",
+    "  3 a-import import mine (2 s)",
+    "  2 b-run headless other (2 s)",
+    "cpuq-look held:",
+    "  4 film drawn other (9 s)",
+    "cpuq-look wait:",
+    "Godot outside the lanes:",
+    "  12 3 s, 300 MB godot --headless",
+    "",
+  ].join("\n");
+  assert.equal(
+    summarizeCpuq(listing, "mine"),
+    "1 running, 2 waiting; look lane 1 running, 0 waiting; 1 games outside the queue; your worktree has 2 jobs there, the next one waits",
+  );
+});
+
+test("a note never fails the run and every failure shows its repair", () => {
+  const text = render(
+    [
+      { level: "FAIL", name: "maps", text: "stale", repair: "npm run park:bake" },
+      { level: "note", name: "queue", text: "busy" },
+    ],
+    1.25,
+  );
+  assert.match(text, /repair: {3}npm run park:bake/);
+  assert.match(text, /1 thing to repair \(1\.3 s\)/);
+});

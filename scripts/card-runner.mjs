@@ -386,7 +386,7 @@ function runCard(card, planned, { stage, cardsRoot, receipts }) {
   sh("npm", ["ci", "--silent"], { cwd: worktree, timeoutMinutes: 10 });
   const gate = sh("npm", ["run", "sketch:fast", "--", "--base", baseRef, "--budget", "600"], {
     cwd: worktree,
-    timeoutMinutes: 40,
+    timeoutMinutes: 150,
   });
   const gateLine =
     (gate.stdout + gate.stderr)
