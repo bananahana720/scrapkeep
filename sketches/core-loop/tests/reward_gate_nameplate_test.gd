@@ -660,7 +660,7 @@ func _game_part() -> void:
 	game.free()
 	await process_frame
 	# A retry in the launch flight restores the run without the part: the swipe must not stamp it. The same for a run
-	# that ends in the flight, and for a new run begun in the flight (a held R, the pause menu's Restart).
+	# that ends in the flight, and for a new run begun in the flight (the pause menu's Restart).
 	for how in ["retry", "run end", "new run"]:
 		game = await _boot()
 		game.launch_take.force_live = true

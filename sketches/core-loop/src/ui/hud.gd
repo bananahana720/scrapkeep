@@ -20,7 +20,6 @@ const KeycapView := preload("res://src/ui/keycap_view.gd")
 const SpeedGlyph := preload("res://src/ui/speed_glyph.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
-const RestartMeter := preload("res://src/ui/restart_meter.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -256,7 +255,6 @@ var _glyph_fire := ""
 var _glyph_interact := ""
 var _corner_chip: Control
 var _lower: Control
-var _restart: Control
 var _health: Control
 var _speed: Control
 var _plate: Control
@@ -570,9 +568,6 @@ func setup(game_ref, menu_profile = null) -> void:
 	_lower.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lower.custom_minimum_size = Vector2(0.0, 30.0)
 	_toasts.add_child(_lower)
-	_restart = RestartMeter.new()
-	_lower.add_child(_restart)
-	_restart.set_anchors_preset(Control.PRESET_FULL_RECT)
 
 	ability_bar = AbilityBar.new()
 	instruments.add_child(ability_bar)
@@ -2380,8 +2375,6 @@ func _process(delta: float) -> void:
 		_hud_last_armor_vis = -1
 		_hud_last_armor_share = -1.0
 		_hud_last_armor_flash = false
-		_restart.set_fraction(0.0)
-		_restart.visible = false
 		pickup_lines.step(delta)
 		_step_lore(delta)
 		_step_ach(delta)
@@ -2495,11 +2488,6 @@ func _process(delta: float) -> void:
 			danger_mark.visible = false
 	if (hud_mid or not playing) and not _piece_sizes_match():
 		layout(size)
-
-	var hold: float = game.restart_hold_fraction()
-	if hold > 0.0 or _restart.visible:
-		_restart.set_fraction(hold)
-		_restart.visible = hold > 0.0
 
 
 static func tip_slot(tip: String, slots: Array) -> String:

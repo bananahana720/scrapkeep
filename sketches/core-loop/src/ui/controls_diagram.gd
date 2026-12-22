@@ -34,7 +34,6 @@ const MENU_ROWS := [
 	{"keys": "[ / ]", "does": "effects volume down / up (also in Settings > Sound)"},
 	{"keys": "M", "does": "mute or unmute"},
 	{"keys": "P / Esc", "does": "opens the pause menu with resume, new run, field notes, settings, and quit with X (hold)", "caps": ["key_p"], "short": "pause"},
-	{"keys": "R (hold)", "does": "new run as the same pilot, from world 1. Release before holding again", "caps": ["key_r"], "short": "restart"},
 	{"keys": "F1", "does": "with --dev only, the tuning panel (frees the mouse)"},
 	{"keys": "F3", "does": "with --dev only, frame smoothing on or off for this session (Settings, Display keeps it)"},
 	{"keys": "F4", "does": "with --dev only, saves every tuning value to user://tuning-<time>.json"},
@@ -107,7 +106,7 @@ static func entries(class_def) -> Dictionary:
 			continue
 		var caps: Array = row["caps"]
 		var short: String = String(row["short"]).to_lower()
-		short = short.replace("use / ride", "use").replace("brake / slam", "brake/slam").replace("hold restart", "restart")
+		short = short.replace("use / ride", "use").replace("brake / slam", "brake/slam")
 		for i in caps.size():
 			var label := short if i == 0 and not (short == "move" and ARROWS.has(caps[i])) else ""
 			out[caps[i]] = {"label": label, "icon": "", "tone": Color(Palette.SAND, 0.8),

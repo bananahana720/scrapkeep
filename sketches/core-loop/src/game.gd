@@ -154,7 +154,6 @@ const MENU_STEPS := 4
 const MENU_MODULES_FRAMES_APART := 2
 
 
-const RESTART_HOLD := 0.5
 const GATE_OUT := 34.0
 const GATE_UP := 12.0
 const HIT_STOP_MIN := 0.035
@@ -245,8 +244,6 @@ var _settings_store
 
 var _pause_toggled := false
 var _notes_held := false
-var _restart_held := 0.0
-var _restart_latched := false
 var summary_latched := false
 var _dead_c_latched := false
 var _hit_stopped := false
@@ -1741,7 +1738,6 @@ func _process(delta: float) -> void:
 	_step_menu_modules_later()
 	if not _gameplay_ready:
 		return
-	step_restart_hold(delta, Input.is_action_pressed("cl_retry"))
 	step_stick_look(delta)
 
 
@@ -1765,31 +1761,6 @@ func stick_on_target() -> bool:
 func apply_look() -> void:
 	if camera != null:
 		camera.apply_look_settings(settings_store())
-
-
-func step_restart_hold(delta: float, r_down: bool) -> void:
-	if not r_down:
-		_restart_latched = false
-	if r_down and not flow.in_play():
-		_restart_latched = true
-	if not flow.in_play() or not r_down or _restart_latched:
-		_restart_held = 0.0
-		return
-	if flow.store != null and flow.state == flow.LAP:
-		_restart_held = 0.0
-		return
-	_restart_held += delta
-	if _restart_held >= RESTART_HOLD:
-		_restart_held = 0.0
-		_restart_latched = true
-		if flow.store != null:
-			flow.new_run()
-		else:
-			flow.retry_stage()
-
-
-func restart_hold_fraction() -> float:
-	return clampf(_restart_held / RESTART_HOLD, 0.0, 1.0)
 
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:

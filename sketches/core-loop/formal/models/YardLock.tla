@@ -253,14 +253,13 @@ Death ==
        ELSE flow' = "dead" /\ Spend(DeadSpends) /\ UNCHANGED saved
   /\ UNCHANGED <<stage, entries, engaged, zone, grounded>>
 
-\* flow.retry_stage: storeless flows only (a held R, the dead screen's key).
+\* flow.retry_stage: storeless flows only (the dead screen's key).
 Retry ==
   /\ Ev("Retry")
   /\ ~Store /\ flow \in InStage \cup {"dead"} /\ entries < MaxEntries
   /\ Enter(stage)
 
-\* flow.new_run from the dead screen or the summary, or a restart in play (the pause menu's restart, a held R with
-\* a store: game.gd step_restart_hold): stage 1 again.
+\* flow.new_run from the dead screen or the summary, or a restart in play (the pause menu's restart): stage 1 again.
 NewRun ==
   /\ Ev("NewRun")
   /\ flow \in InStage \cup {"dead", "summary"} /\ entries < MaxEntries
