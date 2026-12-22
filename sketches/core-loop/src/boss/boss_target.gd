@@ -162,6 +162,10 @@ func stagger_left() -> float:
 	return boss.stagger_left() if boss != null else 0.0
 
 
+func tally() -> Dictionary:
+	return boss.tally() if boss != null else {}
+
+
 func chunks_left() -> int:
 	return boss.chunks_left() if boss != null else 0
 

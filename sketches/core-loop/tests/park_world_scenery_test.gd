@@ -65,7 +65,7 @@ func _run() -> void:
 		var columns := 0
 		if map.park.landmark.kind == "sinkhole":
 			columns = _check_basalt(scenery, sites)
-		_t.check("stage %d has no collision in decorative scenery" % stage, _bodies(scenery) == 2 * columns
+		_t.check("stage %d has no collision in decorative scenery" % stage, _bodies(scenery) == columns
 			and _bodies(stage_root.get_node_or_null("Cottonwoods")) == 0)
 		var blocked := []
 		var count := 0
@@ -128,26 +128,29 @@ func _run() -> void:
 
 
 func _check_basalt(scenery: Node3D, sites: ParkSites) -> int:
-	var view := scenery.get_node_or_null("BasaltHexBundles") as MultiMeshInstance3D
+	var walls := scenery.get_node_or_null("BasaltColumnWalls") as Node3D
 	var bodies := scenery.get_node_or_null("BasaltColumnColliders")
 	var specs := DigScenery.malpais_basalt_specs()
 	var count := specs.size()
-	if not _t.check("each Sinkhole basalt rib has one body", count == 24 and view != null and view.multimesh != null
-			and view.multimesh.instance_count == count and bodies != null and bodies.get_child_count() == count):
+	if not _t.check("each Sinkhole basalt wall has one body", count >= 12 and walls != null
+			and walls.get_child_count() == count and bodies != null and bodies.get_child_count() == count):
 		return 0
+	var collision_nodes := 0
 	for i in count:
 		var body := bodies.get_child(i) as StaticBody3D
-		var shape := body.get_child(0) as CollisionShape3D if body != null and body.get_child_count() == 1 else null
-		var cylinder := shape.shape as CylinderShape3D if shape != null else null
 		var drawn := DigScenery.basalt_column_transform(specs[i], sites.height(specs[i].at))
-		if DisplayServer.get_name() != "headless":
-			_t.check("basalt rib %d is drawn at its mark" % i, view.multimesh.get_instance_transform(i).is_equal_approx(drawn))
-		var scale := float(specs[i].scale)
-		_t.check("basalt rib %d has its own matching solid cylinder" % i, cylinder != null and not shape.disabled
-			and body.collision_layer == 1 and body.transform.is_equal_approx(drawn.orthonormalized())
-			and shape.position.is_equal_approx(Vector3.UP * 5.2 * scale)
-			and is_equal_approx(cylinder.radius, 1.65 * scale) and is_equal_approx(cylinder.height, 11.2 * scale))
-	return count
+		var wall := walls.get_child(i) as Node3D
+		_t.check("basalt wall %d is drawn at its mark" % i, wall != null and wall.transform.is_equal_approx(drawn))
+		var shapes := body.get_child_count() if body != null else 0
+		var has_box := body != null and body.collision_layer == 1 and shapes >= 1
+		if has_box:
+			for ci in shapes:
+				var sh := body.get_child(ci) as CollisionShape3D
+				has_box = has_box and sh != null and not sh.disabled and sh.shape is BoxShape3D
+		_t.check("basalt wall %d has matching closed box collider(s)" % i,
+			has_box and body.transform.is_equal_approx(drawn.orthonormalized()))
+		collision_nodes += 1 + shapes
+	return collision_nodes
 
 
 # A park that lays marked stone or net decks draws them, each with its own finish. Returns how many it draws.

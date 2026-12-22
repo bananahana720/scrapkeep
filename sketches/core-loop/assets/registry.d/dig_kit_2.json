@@ -293,10 +293,10 @@
      0.0
     ]
    ],
-   "loader": "src/world/pit_props.gd (World 2 Pit Kest counterweight skip)",
+   "loader": "src/presentation/counterweight_dress.gd (World 2 Pit Kest counterweight skip)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_kest_rig.py",
-    "note": "6 x 4 x 6 m steel/timber counterweight skip with separate flat Floor node at y=0..0.34."
+    "note": "6 x 4 x 6 m steel/timber counterweight skip, open at the back and front for the tipping chute, with a separate flat Floor node at y=0..0.34 that the rig replaces with its own planks."
    },
    "exception": {
     "tris": 4000,
@@ -317,7 +317,7 @@
      0.0
     ]
    ],
-   "loader": "src/world/pit_props.gd (World 2 Pit Kest hoist cage)",
+   "loader": "src/presentation/counterweight_dress.gd (World 2 Pit Kest hoist cage)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_kest_rig.py",
     "note": "4 x 5 x 4 m barred hoist cage with hinged Door node at (-1.82, 0.30, 1.90) axis +Y, interior bench, and Lamp node."
@@ -334,7 +334,7 @@
    "path": "res://assets/models/world_two/pit_kest_sheave.glb",
    "class": "prop",
    "ships": true,
-   "loader": "src/world/pit_props.gd (World 2 Pit Kest headframe sheave)",
+   "loader": "src/presentation/counterweight_dress.gd (World 2 Pit Kest headframe sheave)",
    "provenance": {
     "recipe": "tools/blender/world_two/pit_kest_rig.py",
     "note": "5.0 m diameter spoked headframe pulley wheel with grooved rim; origin at axle (0,0,0), spins around +Z."

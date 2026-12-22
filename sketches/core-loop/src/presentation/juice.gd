@@ -4,6 +4,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Redline := preload("res://src/combat/redline.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
+const BossRules := preload("res://src/boss/boss_rules.gd")
 const ImpactLook := preload("res://src/combat/impact_look.gd")
 const NUMBER_LIFT := 1.6
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -580,7 +581,8 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 				if now_ms - last_ms < 120:
 					return
 				enemy.set_meta("_syn_num_ms", now_ms)
-			_raise_number(_number_key(enemy), dealt_syn, enemy.global_position, kind, false)
+			if not enemy.has_meta(BossRules.QUIET_HITS):
+				_raise_number(_number_key(enemy), dealt_syn, enemy.global_position, kind, false)
 		return
 	var result := {"dealt": force, "punch": force, "full": true, "part": "", "plating": 0.0}
 	var used_pending := false
@@ -799,7 +801,7 @@ func _flush_hits() -> Dictionary:
 			if weight.is_empty() and hit.look.finish.form != ImpactLook.Form.STEEL and vfx.has_method("contact_accent"):
 				vfx.contact_accent(hit.contact, 0.88 if hit.look.split else 0.67, hit.look.finish)
 			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(element), "player", hit["crit"]), "crit" if hit["crit"] else "")
-		if not hit.get("absorbed", false):
+		if not hit.get("absorbed", false) and not (is_instance_valid(enemy_ref) and enemy_ref.has_meta(BossRules.QUIET_HITS)):
 			_raise_number(hit["key"], hit["damage"], hit["world"], element, hit["crit"])
 	var heavy := not lead.is_empty()
 	if heavy:
@@ -1031,9 +1033,9 @@ func _on_player_hit(blow: Dictionary) -> void:
 	var from = blow["from"] if (blow["from"] as Vector3).is_finite() else null
 	var colour := DamageNumbers.effect_colour("kinetic", team)
 	if not big:
-		vfx.edge_flash(_screen_direction(from), colour, float(row["edge_alpha"]) * clampf(0.6 + amount / 25.0, 0.6, 1.0), float(row["edge_s"]))
+		vfx.edge_flash(_screen_direction(from), colour, float(row["edge_alpha"]) * clampf(0.6 + amount / 25.0, 0.6, 1.0), float(row["edge_s"]), float(row["edge_band"]))
 		return
-	vfx.edge_flash(_screen_direction(from), colour, float(row["big_edge_alpha"]), float(row["big_edge_s"]), float(row["big_band"]))
+	vfx.edge_flash(_screen_direction(from), colour, float(row["big_edge_alpha"]), float(row["big_edge_s"]), float(row["big_band"]), float(row["big_notch"]))
 	var ball: Vector3 = player.shown_position()
 	var side := Vector3.ZERO if from == null else Vector3(from.x - ball.x, 0.0, from.z - ball.z).normalized()
 	_camera("kick", "player_hit", -side, float(row["big_kick"]))

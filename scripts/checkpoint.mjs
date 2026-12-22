@@ -12,7 +12,7 @@ import { binary as GODOT } from "./sketch-smoke.mjs";
 export const root = REPO_ROOT;
 const sketch = path.join(root, "sketches", "core-loop");
 
-export const TABLE = "default";
+export const TABLE = "park";
 
 export const BANDS = {
   seeds: 16,
