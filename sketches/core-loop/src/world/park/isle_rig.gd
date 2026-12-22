@@ -54,11 +54,24 @@ var _shade: Decal
 var _stamp: Decal
 var _dust: CPUParticles3D
 var _down := false
+var _start := -1.0
+var _crest := CREST_NEAR
+var _shade_from := Vector3.ZERO
 const SHADE_REACH := 300.0
-const CREST_AHEAD := 80.0
-# After the Warden is gone nothing happens for so long. Then the mountain swings level and comes down in so long.
-const HUSH_S := 1.0
-const LIFT_TIME := 3.25
+# The tip comes down in front of the ball: on the way to the gates, so far from them that a road still fits.
+const CREST_NEAR := 80.0
+const CREST_FAR := 116.0
+const GATES_AT := 146.0
+const IN_FRONT_M := 50.0
+# After the last blow nothing happens for so long. Then the mountain swings level and comes down in so long.
+const HUSH_S := 1.1
+const LIFT_TIME := 2.5
+# A pilot who rolls another way sees nothing of it, so it hangs there until the ball turns towards the road, but not for ever.
+const PATIENCE_S := 8.0
+const SEEN_FROM := Vector2(45.0, 230.0)
+const SEEN_WITHIN := 0.72
+const SWAY_DEG := 1.6
+const SHADE_ALPHA := 0.6
 const LANDED := "isle_landed"
 
 
@@ -207,7 +220,7 @@ func allow_passage(body: PhysicsBody3D) -> void:
 	rim.gradient.offsets = PackedFloat32Array([0.0, 0.9, 1.0])
 	rim.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
 	_shade.texture_albedo = rim
-	_shade.modulate = Color(0.065, 0.085, 0.16, 0.6)
+	_shade.modulate = Color(0.065, 0.085, 0.16, SHADE_ALPHA)
 	_shade.size = Vector3(230, 74, 200)
 	_shade.top_level = true
 	landmark.add_child(_shade)
@@ -293,6 +306,7 @@ func detach_hand() -> void:
 		tip.collision_layer = 0
 
 
+# The last blow has fallen: from here on nobody holds the mountain.
 func settle(terrain, player) -> void:
 	_release = 0.0
 	_from = landmark.transform
@@ -302,19 +316,29 @@ func settle(terrain, player) -> void:
 
 func _land(delta: float) -> void:
 	_release += delta
-	if _release <= HUSH_S:
-		return
-	var t := minf(1.0, (_release - HUSH_S) / LIFT_TIME)
+	if _start < 0.0:
+		_hang()
+		if _release < HUSH_S or not _seen_coming():
+			return
+		_start = _release
+		_from = landmark.transform
+		var ball: Vector3 = _pilot.shown_position()
+		var ahead := (_place() - ball).slide(Vector3.UP).normalized()
+		_shade_from = ball - ahead * 190.0
+	var t := minf(1.0, (_release - _start) / LIFT_TIME)
 	if is_instance_valid(_shade):
-		var gone := smoothstep(HUSH_S, HUSH_S + 2.35, _release)
-		_shade.global_position.z = rest.origin.z + gone * 400.0
-		if gone >= 1.0:
+		# Its shade comes first, from behind the ball and over it, and waits where the tip will stand.
+		var ground_at := _place()
+		ground_at.y = rest.origin.y - 150.0
+		_shade_from.y = ground_at.y
+		_shade.global_position = _shade_from.lerp(ground_at, smoothstep(0.0, 0.7, t))
+		_shade.modulate.a = SHADE_ALPHA * smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.8, 1.0, t))
+		if t >= 1.0:
 			_shade.queue_free()
 	var end := rest
-	end.origin.z += CREST_AHEAD
-	end.origin.y = _ground.height(end.origin.x, end.origin.z) + 6.0 - TIP_LOCAL.y
-	# It drifts out over the far rim, falls faster and faster, and rocks once past level on the way.
-	var place := _from.origin.lerp(end.origin, smoothstep(0.0, 1.0, t))
+	end.origin = _place()
+	# It swings out over the ball, falls faster and faster, and rocks once past level on the way.
+	var place := _from.origin.lerp(end.origin, 1.0 - (1.0 - t) * (1.0 - t))
 	place.y = lerpf(_from.origin.y, end.origin.y, pow(t, 2.4))
 	var level := 1.0 - exp(-2.2 * t) * cos(1.5 * PI * t)
 	var lean := Quaternion(rest.basis.orthonormalized().inverse() * _from.basis.orthonormalized())
@@ -333,21 +357,54 @@ func _land(delta: float) -> void:
 	var p: Vector3 = _pilot.shown_position()
 	if absf(p.x - tip_point().x) < 24.0 and absf(p.z - tip_point().z) < 30.0 and p.y < tip_point().y + 2.0:
 		return
-	_road = build_road(tip_point(), _ground, p)
+	_road = build_road(tip_point(), _ground, p, GATES_AT - _crest)
 	landmark.add_child(_road)
 	_road.top_level = true
 	_road.global_transform = Transform3D.IDENTITY
 	set_physics_process(false)
 
 
-static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
+# Where the mountain stands in the end.
+func _place() -> Vector3:
+	var at := rest.origin + Vector3.BACK * _crest
+	at.y = _ground.height(at.x, at.z) + 6.0 - TIP_LOCAL.y
+	return at
+
+
+# The Warden still falls and the mountain rocks on. Then it only sways.
+func _hang() -> void:
+	if _has_hand():
+		pose(_driver())
+		_from = landmark.transform
+	else:
+		var sway := deg_to_rad(SWAY_DEG) * sin(1.4 * _release)
+		landmark.transform = Transform3D(Basis(Vector3.RIGHT, sway) * _from.basis, _from.origin)
+	if is_instance_valid(_shade):
+		_shade.modulate.a = SHADE_ALPHA * (1.0 - smoothstep(0.0, HUSH_S, _release))
+
+
+# Would the ball have the tip well in front of it when it comes down? Then the crest is chosen for it.
+func _seen_coming() -> bool:
+	var ball: Vector3 = _pilot.shown_position()
+	var way: Vector3 = _pilot.state.velocity.slide(Vector3.UP)
+	var there := ball + way * LIFT_TIME
+	_crest = clampf(there.z + IN_FRONT_M - rest.origin.z, CREST_NEAR, CREST_FAR)
+	if _release > PATIENCE_S:
+		return true
+	var gap := (_place() - there).slide(Vector3.UP)
+	return gap.length() > SEEN_FROM.x * 0.8 and gap.length() < SEEN_FROM.y and way.length() > 4.0 \
+		and way.normalized().dot((_place() - ball).slide(Vector3.UP).normalized()) > SEEN_WITHIN
+
+
+# `beyond` is how far the road runs on behind the crest.
+static func build_road(crest: Vector3, ground, pilot: Vector3, beyond := 60.0) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = "KeelRoad"
 	body.collision_layer = Augments.WORLD_MASK
 	body.collision_mask = 0
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stations := range(-33, 16)
+	var stations := range(-33, ceili(beyond / 4.0) + 1)
 	var lanes := range(-24, 25, 2)
 	var samples := PackedVector2Array()
 	for i in stations:
@@ -358,7 +415,7 @@ static func build_road(crest: Vector3, ground, pilot: Vector3) -> StaticBody3D:
 	var start := 0
 	for i in stations:
 		var z: float = 4.0 * i
-		var rise := 1.0 - smoothstep(0.0, 132.0 if z < 0.0 else 60.0, absf(z))
+		var rise := 1.0 - smoothstep(0.0, 132.0 if z < 0.0 else beyond, absf(z))
 		var row := PackedVector3Array()
 		var middle := heights[start + lanes.find(0)]
 		var clearance := 1.0

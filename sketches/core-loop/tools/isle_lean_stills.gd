@@ -15,6 +15,9 @@ const STAGE := 5
 # Seconds after the cut. The strip runs on for the Warden's swing.
 const LOOKS := [0.0, 0.3, 0.6, 0.9, 1.2, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0]
 const TELL_EVERY_S := 0.5
+const LONG_AT := 1.2
+# After the third hit: one picture a second, until the mountain is down and the ball is out.
+const END_S := 12
 const CASES := [
 	{"name": "1_tram", "at": [-46, 106.7, 193], "way": 8.1, "speed": 28, "climb": 5.4, "press": 0.3},
 	{"name": "2_east_wheel", "at": [183.5, 90.7, 569.2], "way": -104.9, "speed": 30, "climb": 5.3, "press": 0.3},
@@ -119,10 +122,42 @@ func _fly(row: Dictionary, driver) -> void:
 			var since := float(ticks - cut_at) / rate
 			if next < LOOKS.size() and since >= LOOKS[next]:
 				await _save("%s_cut%d_%03d" % [row.name, driver.cuts(), roundi(LOOKS[next] * 100.0)], driver)
+				if is_equal_approx(LOOKS[next], LONG_AT):
+					_tell_long(row.name)
 				next += 1
+			if driver.hits == driver.FEET.size():
+				await _end(row, driver)
+				return
 			if next == LOOKS.size():
 				return
 	print("MISS %s ended=%s" % [row.name, _g.player.shown_position()])
+
+
+# Every long thing that reaches the Warden, for a bar in a picture that nobody can name.
+func _tell_long(name: String) -> void:
+	var hand: Vector3 = _g.flow.warden.global_position
+	for node in root.find_children("*", "GeometryInstance3D", true, false):
+		var view := node as GeometryInstance3D
+		if not view.is_visible_in_tree():
+			continue
+		var box: AABB = view.global_transform * view.get_aabb()
+		if box.size.length() > 20.0 and box.size.length() < 320.0 and box.grow(6.0).has_point(hand):
+			print("LONG %s %s from=%s size=%s" % [name, view.get_path(), box.position.snappedf(0.1), box.size.snappedf(0.1)])
+
+
+func _end(row: Dictionary, driver) -> void:
+	var rate := Engine.physics_ticks_per_second
+	for tick in rate * END_S:
+		await physics_frame
+		_g.run.hp = 99999.0
+		var v: Vector3 = _g.player.state.velocity.slide(Vector3.UP)
+		if v.length() > 4.0:
+			_g.camera.yaw = rotate_toward(_g.camera.yaw, atan2(-v.x, -v.z), TURN_RATE / rate)
+		if (tick + 1) % rate == 0:
+			var rig := get_first_node_in_group("island_rig")
+			await _save("%s_end_%02d" % [row.name, (tick + 1) / rate], driver)
+			print("END %ds state=%s ball=%s v=%s tip=%s tilt=%.1f" % [(tick + 1) / rate, _g.flow.state_name(), _g.player.shown_position().snappedf(0.1),
+				_g.player.state.velocity.snappedf(0.1), rig.tip_point().snappedf(0.1) if rig != null else "gone", rig.tilt_deg if rig != null else 0.0])
 
 
 func _save(name: String, driver) -> void:
@@ -132,8 +167,9 @@ func _save(name: String, driver) -> void:
 		root.get_viewport().get_texture().get_image().save_png(_out.path_join(name + ".png"))
 	var p: Vector3 = _g.player.shown_position()
 	var cam := root.get_viewport().get_camera_3d()
+	var hand: Vector3 = _g.flow.warden.global_position if is_instance_valid(_g.flow.warden) else Vector3.INF
 	print("STILL %s ball=%s speed=%.1f lean=%.1f sink=%.1f tip=%s warden=%s to_warden=%.0f hits=%d fov=%.0f pitch=%.2f" % [name, p, _g.player.state.velocity.length(),
-		driver.island_tilt_deg, driver.island_sink, _tip(), _g.flow.warden.global_position, p.distance_to(_g.flow.warden.global_position), driver.hits, cam.fov, cam.global_rotation.x])
+		driver.island_tilt_deg, driver.island_sink, _tip(), hand, p.distance_to(hand), driver.hits, cam.fov, cam.global_rotation.x])
 
 
 # Where the mountain's tip stands in the picture, from its middle (0, 0) to its edges (-1 and 1, up is positive).

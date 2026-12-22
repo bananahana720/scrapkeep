@@ -29,7 +29,7 @@ const LANDING_SHARE := 0.62
 # A curve that runs right round a deck is sewn from this many sheets.
 const RING_SHEETS := 8
 const MAST_OUT_M := 2.6
-const CREAM := Color("e9ddc4")
+const CREAM := Color(0.94, 0.87, 0.72)
 const SAIL_STRIP_M := 2.2
 const MAST_ROPE_M := 24.5
 const ROPE_M := 0.18

@@ -23,7 +23,7 @@ class Bowl:
 
 # How each rope's ride sends the ball, and the order the ropes are cut in at each clock.
 const HEADINGS := [8.1, -104.9, 29.2]
-const ORDERS := {60: [0, 1, 2], 90: [2, 1, 0], 120: [1, 2, 0]}
+const ORDERS := {60: [0, 1, 2], 90: [2, 1, 0], 120: [0, 2, 1]}
 const SPEED := 28.0
 const MEET_WITHIN_S := 4.5
 
@@ -97,8 +97,7 @@ func _pass(hz: int) -> void:
 		if cut < 3:
 			await _floor_wakes(player, driver, hz)
 	t.eq("nothing is marked once the Warden falls", driver.plate_targets(hand), [])
-	for tick in hz * 7:
-		await physics_frame
+	await _comes_down(player, hand, rig, hz)
 	t.check("the Warden is gone", not is_instance_valid(hand))
 	t.near("the mountain's tip meets the road", rig.tip_point().y, 52.0, 0.1)
 	var road := island.get_node_or_null("KeelRoad")
@@ -160,6 +159,25 @@ func _cut(i: int, before: int, player: Player, hand: Warden, driver, rig, hz: in
 		await physics_frame
 	var after := player.state.velocity.slide(Vector3.UP).length()
 	t.check("the blow takes no speed", after > fast * 0.95, "%.1f to %.1f" % [fast, after])
+
+
+# The tip comes down where the ball rolls. It waits for a ball that rolls another way.
+func _comes_down(player: Player, hand: Warden, rig, hz: int) -> void:
+	t.check("a blow that counts is never called guarded", hand.laid_open())
+	var away := player.state.velocity.z < 0.0
+	var tick := 0
+	while rig.tip_point().y > 52.1 and tick < hz * 12:
+		await physics_frame
+		tick += 1
+		if away and tick == hz * 3:
+			t.check("it waits for a ball that rolls away", rig.tip_point().y > 60.0)
+			player.reset_to(Vector3(-60, 47, 440), Vector3(0.35, 0.0, 0.94) * SPEED)
+	if T.plant_active("--plant-behind"):
+		player.reset_to(Vector3(0, 47, 650), Vector3.BACK * SPEED)
+	var ahead: Vector3 = rig.tip_point() - player.shown_position()
+	t.check("the tip lands in front of the ball", ahead.z > 25.0 and ahead.dot(player.state.velocity) > 0.0, "%.1f s, %s ahead" % [float(tick) / hz, ahead])
+	for k in hz:
+		await physics_frame
 
 
 func _floor_wakes(player: Player, driver, hz: int) -> void:

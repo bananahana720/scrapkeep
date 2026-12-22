@@ -113,6 +113,11 @@ func open() -> bool:
 	return cuts() > hits
 
 
+# The hook's cross says GUARDED on a Warden nobody can hurt. Not while it hangs low, and not over the blow itself.
+func laid_open() -> bool:
+	return open() or _flung >= 0.0 or _fall > 0.0
+
+
 func charge_allowed(_warden) -> bool:
 	return false
 
@@ -153,8 +158,6 @@ func step(w, delta: float) -> void:
 		w.rotation = Vector3(-TAU * t, 0.0, PI * t)
 		_view.tumble(w.global_position, t)
 		if _fall >= FALL:
-			if is_instance_valid(_rig):
-				_rig.settle(w.terrain, p)
 			if w.fleet != null and w.fleet.ctx != null and w.fleet.ctx.run != null:
 				w.fleet.ctx.run.sails_out = true
 			_pay(w)
@@ -305,6 +308,7 @@ func _strike(w, v: Vector3) -> void:
 		_clear_marks()
 		if is_instance_valid(_rig):
 			_rig.detach_hand()
+			_rig.settle(w.terrain, w.target)
 		return
 	# The whole body goes the way the ball went, well ahead of it, and turns over once.
 	_flung = 0.0
@@ -356,6 +360,7 @@ func run_cables(machines) -> void:
 	var over := cuts() == FEET.size()
 	for wheel: Dictionary in WHEELS:
 		machines.stand_still(wheel.first, not over and not _leads(wheel))
+		machines.beckon(wheel.first, not over and _leads(wheel))
 	var forked: bool = machines.has_cable(FORK[2])
 	machines.stand_still(FORK[2], gone[2] and not over)
 	machines.stand_still(FORK[0], forked and not gone[2] and not over)

@@ -1090,6 +1090,10 @@ func staggered() -> bool:
 	return _posture.staggered
 
 
+func laid_open() -> bool:
+	return staggered() or (mount_driver != null and mount_driver.has_method("laid_open") and mount_driver.laid_open())
+
+
 func stagger_left() -> float:
 	return _posture.stagger_left
 
