@@ -118,11 +118,13 @@ static var _landmark_mats := {}
 static var _skin_scenes := {}
 static var _loading_glbs: Array[String] = []
 static var _grapple_mats := {}
+static var _clear_paints := {}
 static var _zip_mast_scene: PackedScene
 static var _zip_ring_scene: PackedScene
 
 
 static func reset_for_tests() -> void:
+	_clear_paints.clear()
 	settle_loads()
 	_loading_glbs.clear()
 	_landmark_scenes.clear()
@@ -1989,7 +1991,7 @@ func _build_cable(spec: Dictionary) -> Dictionary:
 		var ring_node := _zip_ring_scene.instantiate() as Node3D
 		ring_node.name = String(spec["id"]) + "_ShackleRing"
 		_dress_grapple_glb(ring_node)
-		ClearViewProps.mark(ring_node)
+		ClearViewProps.mark(ring_node, _clear_paints)
 		var ring_scale := float(spec["radius"]) / ZIP_RING_OUTER_REF_R
 		ring_node.position = from
 		if flat_from_dir.length_squared() > 0.001:
@@ -2942,7 +2944,7 @@ func _build_cable_mast(mast_name: String, anchor: Vector3, ring_r: float, face_d
 		var mast_node := _zip_mast_scene.instantiate() as Node3D
 		mast_node.name = mast_name
 		_dress_grapple_glb(mast_node)
-		ClearViewProps.mark(mast_node)
+		ClearViewProps.mark(mast_node, _clear_paints)
 		HordeCover.register_hull(mast_node)
 		var sy := total_h / ZIP_MAST_SOCKET_Y
 		var sxz := clampf(maxf(sy, ring_r * 0.30), 1.0, 2.05)
