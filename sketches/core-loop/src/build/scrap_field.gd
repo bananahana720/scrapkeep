@@ -136,6 +136,8 @@ const WORN_STEEL := Color("80838a")
 const WORN_BRASS := Color("7f6b47")
 # The born of a piece on its way to the ball; the shader lets it shine.
 const PULLED := -1.0
+# A ram's pieces and gears are caught as ever but fly home, and can be taken, only this long after they burst.
+const HOLD_S := 0.25
 var ground_looks_per_step := GROUND_LOOKS_PER_STEP
 var _fall_clock := 1.0
 var _fall_ends := 0.0
@@ -187,6 +189,8 @@ class PickupItem:
 	var born := 0.0
 	var lies := false
 	var place_height := 0.0
+	var held_until := 0.0
+	var was_held := false
 	var global_position: Vector3:
 		get:
 			if _field != null and is_instance_valid(_field) and _field.is_inside_tree():
@@ -950,7 +954,7 @@ func panel_value() -> int:
 func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: float) -> int:
 	var pulled := 0
 	for item in _items:
-		if not is_instance_valid(item):
+		if not is_instance_valid(item) or (item is PickupItem and (item as PickupItem).held_until > _fall_clock):
 			continue
 		if item is PickupItem and _in_flight(item as PickupItem):
 			_end_flight(item as PickupItem)
@@ -1142,11 +1146,14 @@ func cog_value() -> int:
 	return total
 
 
-func drop_cogs(at: Vector3, amount: int) -> void:
+func drop_cogs(at: Vector3, amount: int, bursting := false) -> void:
 	begin_batch()
 	var way := _burst_way(at)
 	if horde_active and amount > 0:
-		_burst(_add_cog(at + Vector3.UP * FALL_FROM, amount), at, _burst_spot(at, way, 0))
+		var one := _add_cog(at + Vector3.UP * FALL_FROM, amount)
+		_burst(one, at, _burst_spot(at, way, 0))
+		if bursting:
+			_hold(one)
 	else:
 		for i in amount:
 			# A place on the old ring only seeds the gear's turn, as for the pieces.
@@ -1154,6 +1161,8 @@ func drop_cogs(at: Vector3, amount: int) -> void:
 			var cog := _add_cog(at + Vector3(cos(angle) * COG_RING, FALL_FROM, sin(angle) * COG_RING), 1)
 			# Cogs take their places between the pieces'.
 			_burst(cog, at, _burst_spot(at, way, i + 97))
+			if bursting:
+				_hold(cog)
 	_finish_drop()
 
 
@@ -1211,7 +1220,8 @@ func drop_recovery(terrain, from: Vector3, heading: Vector3, amount: int, count:
 	_sync_multimeshes()
 
 
-func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
+# `bursting` pieces come out of a machine that was just beaten, and wait a moment before they fly to the ball.
+func drop(at: Vector3, amount: int, rng: RandomNumberGenerator, bursting := false) -> void:
 	begin_batch()
 	var pieces := mini(amount, HORDE_SCRAP_BURST) if horde_active else amount
 	var way := _burst_way(at)
@@ -1222,6 +1232,8 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
 		if i < pieces:
 			var piece := _add(at + offset)
 			_burst(piece, at, _burst_spot(at, way, i))
+			if bursting:
+				_hold(piece)
 			if i + pieces < amount:
 				_units[piece] = floori(float(amount - 1 - i) / pieces)
 	_finish_drop()
@@ -1243,6 +1255,38 @@ func airborne() -> int:
 		if item is PickupItem and _in_flight(item as PickupItem):
 			total += 1
 	return total
+
+
+func _hold(item: PickupItem) -> void:
+	if MotionPrefs.reduced_motion:
+		return
+	item.held_until = _fall_clock + HOLD_S
+	item.was_held = true
+
+
+# The round is over: what is caught of the pieces and gears that waited counts now. One place for
+# each unit of scrap comes back, and the gears' values stand in `cog_values`, as after a step.
+func settle_bursts() -> Array[Vector3]:
+	var taken: Array[Vector3] = []
+	cog_values.clear()
+	for item in _items.duplicate():
+		var pi := item as PickupItem
+		if pi == null or not pi.was_held or not pi.is_caught:
+			continue
+		var at := pi.global_position
+		if _cogs.has(pi):
+			cog_values.append(int(_cogs[pi]))
+		else:
+			for _unit in 1 + int(_units.get(pi, 0)):
+				taken.append(at)
+		_forget(pi)
+		_spatial_remove(pi)
+		_items_remove(pi)
+		_bucket_remove(pi)
+		_caught.erase(pi)
+		_recycle(pi)
+	_sync_multimeshes()
+	return taken
 
 
 # Every scrap piece and gear as it is now: where it is, where it comes to lie, how far its shape reaches under it,
@@ -1299,7 +1343,7 @@ func _look_down() -> void:
 	while done < _looks.size() and done < ground_looks_per_step:
 		var item := _looks[done]
 		done += 1
-		if item.items_slot < 0 or item.born != FALL_PENDING or item.is_caught:
+		if item.items_slot < 0 or item.born != FALL_PENDING:
 			continue
 		var start := item.position + item.fall_from
 		var rest := _rest_height(item)
@@ -1464,7 +1508,17 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 		var item_pos: Vector3
 		var offset: Vector3
 		var dist_sq: float
+		var held := false
 		if pi != null:
+			if pi.held_until > 0.0:
+				held = pi.held_until > _fall_clock
+				if held and pi.is_caught:
+					i -= 1
+					continue
+				if not held:
+					pi.held_until = 0.0
+					if pi.is_caught:
+						_pulled(pi)
 			is_caught = pi.is_caught
 			is_recovery = pi.is_recovery
 			var ip := pi.position
@@ -1502,7 +1556,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			i -= 1
 			continue
 		var distance := sqrt(dist_sq)
-		if distance <= COLLECT or (is_caught and distance <= home * delta):
+		if not held and (distance <= COLLECT or (is_caught and distance <= home * delta)):
 			var is_panel := pi == null and _panels.has(item)
 			if is_recovery:
 				recovered_values.append(int(_value[item]))
@@ -1529,6 +1583,12 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			if distance < reach and not is_caught:
 				_caught[item] = _catch_side(item)
 				is_caught = true
+				if held:
+					pi.is_caught = true
+					pi.lies = false
+					_move_to_dynamic(pi)
+					i -= 1
+					continue
 				if pi != null:
 					_pulled(pi)
 			var phase: float = pi.phase if pi != null else float(_phase.get(item, 0.0))
@@ -1807,6 +1867,8 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_ki
 	item.fall_from = Vector3.ZERO
 	item.born = 0.0
 	item.lies = false
+	item.held_until = 0.0
+	item.was_held = false
 	item.mm_slot = -1
 	item.upload = Upload.CURRENT
 	item.mesh = mesh if mesh != null else _mesh

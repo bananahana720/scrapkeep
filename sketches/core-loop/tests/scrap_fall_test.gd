@@ -2,7 +2,8 @@ extends SceneTree
 
 # What a beaten machine drops bursts away from the ball, falls and lies on the ground within half
 # a second, the same at every physics rate, and every unit is still there to pick up.
-# The planted fault `-- plant_never_lands` loses one piece's look at the ground.
+# A ram's pieces and gears wait a quarter of a second before they fly to the ball, and none is lost by it.
+# Planted faults: `-- plant_never_lands` takes the ground looks away, `-- plant_no_wait` the wait.
 const Field := preload("res://src/build/scrap_field.gd")
 const T := preload("res://tests/support/t.gd")
 const SCRAP := 8
@@ -111,6 +112,10 @@ func _run() -> void:
 	_stays("over a pit", PIT)
 	_stays("too high above the ground", Vector3(0.0, 30.0, 0.0))
 	_pulled_in_flight()
+	for hz in [60, 90, 120]:
+		for speed in [15.0, 40.0]:
+			_rammed(speed, hz)
+		_round_ends(hz)
 	quit(t.verdict())
 
 
@@ -135,6 +140,65 @@ func _pays(name: String, field: Field) -> void:
 		taken += paid[0]
 		cogs += paid[1]
 	t.eq("%s: every unit is paid once" % name, [taken, cogs], [SCRAP, COGS])
+	field.free()
+
+
+# The machine's drop as a kill makes it.
+func _kill(field: Field, at: Vector3) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var waits := not "plant_no_wait" in OS.get_cmdline_user_args()
+	field.drop(at, SCRAP, rng, waits)
+	field.drop_cogs(at, COGS, waits)
+
+
+# The ball runs into a machine at the origin and keeps going.
+func _rammed(speed: float, hz: int) -> void:
+	var field := _field()
+	var ball := Vector3(-6.0, 1.0, 0.0)
+	var step := Vector3(speed / hz, 0.0, 0.0)
+	while ball.x < -1.5:
+		ball += step
+		field.step(ball, speed, 1.0 / hz)
+	_kill(field, Vector3(0.0, 1.0, 0.0))
+	var taken := 0
+	var cogs := 0
+	var first := -1.0
+	var last := -1.0
+	for i in hz:
+		ball += step
+		var now := field.step(ball, speed, 1.0 / hz).size()
+		var gears := 0
+		for value in field.cog_values:
+			gears += int(value)
+		if now + gears > 0:
+			taken += now
+			cogs += gears
+			last = (i + 1.0) / hz
+			if first < 0.0:
+				first = last
+	var name := "ram at %d m/s, %d Hz" % [int(speed), hz]
+	t.eq("%s: all the scrap and gears arrive within a second" % name, [taken, cogs], [SCRAP, COGS])
+	t.check("%s: none of it in the first quarter second" % name, first > 0.249, "first at %.3f s, last at %.3f s" % [first, last])
+	field.free()
+
+
+func _round_ends(hz: int) -> void:
+	var field := _field()
+	var ball := Vector3(-2.0, 1.0, 0.0)
+	field.step(ball, 0.0, 0.0)
+	_kill(field, Vector3(0.0, 1.0, 0.0))
+	var taken := 0
+	var cogs := 0
+	for i in hz / 10:
+		taken += field.step(ball, 0.0, 1.0 / hz).size()
+		for value in field.cog_values:
+			cogs += int(value)
+	taken += field.settle_bursts().size()
+	for value in field.cog_values:
+		cogs += int(value)
+	t.eq("a round that ends during the wait still pays all of it (%d Hz)" % hz, [taken, cogs], [SCRAP, COGS])
+	t.eq("and nothing is left to pay twice (%d Hz)" % hz, field.count() + field.cog_count(), 0)
 	field.free()
 
 
