@@ -163,6 +163,7 @@ func prepare_arena_frame() -> void:
 				_surfaces = Arena.prepared_geometry()
 				_surfaces.append_array(_prepared_ship.find_children("*", "GeometryInstance3D", true, false))
 				_samples = Node3D.new()
+				_samples.name = "ArenaSurfaceSamples"
 				add_child(_samples)
 				return
 			if Time.get_ticks_usec() - started >= 2000:
