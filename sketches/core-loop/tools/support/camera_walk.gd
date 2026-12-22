@@ -12,7 +12,7 @@ const WARM_S := 0.25
 const ROLL_S := 0.8
 const ASPECT := 16.0 / 9.0
 const NEAR_M := 2.5
-const SPOTS := 12
+const SPOTS := 40
 const COVER_EVERY := 6
 const ROCK_M := 30.0
 const GRID := 129
@@ -347,14 +347,14 @@ func rest_on(at: Vector3) -> Vector3:
 	return _on_floor(at, at.y)
 
 
-# The share of the ball's outline and face that is on the screen with nothing solid before it.
+# The share of the ball's face that is on the screen with nothing solid before it. The spots lie evenly over
+# the face in a sunflower, so a lens two centimetres on never changes it by more than a spot or two.
 func _share(eye: Vector3, half: float) -> float:
 	var axes := rig.cam.global_basis
 	var seen := 0
-	for k in SPOTS + 1:
-		var spot := _ball.at
-		if k < SPOTS:
-			spot += (axes.x * cos(TAU * k / SPOTS) + axes.y * sin(TAU * k / SPOTS)) * (0.85 if k % 2 == 0 else 0.5)
+	for k in SPOTS:
+		var out := 0.92 * sqrt((k + 0.5) / SPOTS)
+		var spot := _ball.at + (axes.x * cos(TAU * 0.618034 * k) + axes.y * sin(TAU * 0.618034 * k)) * out
 		var local := axes.inverse() * (spot - eye)
 		if local.z > -0.05 or absf(local.y) > -local.z * half or absf(local.x) > -local.z * half * ASPECT:
 			continue
@@ -362,7 +362,7 @@ func _share(eye: Vector3, half: float) -> float:
 		_ray.to = spot
 		if space.intersect_ray(_ray).is_empty():
 			seen += 1
-	return float(seen) / (SPOTS + 1)
+	return float(seen) / SPOTS
 
 
 # A skin met from its front on the way out and never on the way back has the eye behind it.

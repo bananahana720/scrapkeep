@@ -1120,12 +1120,12 @@ func _give_way(ball: Vector3, offset: Vector3, land: PackedFloat64Array, floor_a
 	# Close to a wall a high lens loses the ball. There the arm gets shorter, and what counts is how much of the ball stays.
 	var longest := maxf(_sight_reach(LAND_WALL, land, reach) * LAND_WALL_REACH, LAND_NEAR_M)
 	var wall := 1.0 - smoothstep(LAND_NEAR_M, LAND_WALL_FAR_M, longest)
-	var shortest := lerpf(LAND_NEAR_M, LAND_CLOSE_M, maxf(wall, climbs))
+	var shortest := lerpf(LAND_NEAR_M, LAND_CLOSE_M, wall)
 	longest = lerpf(maxf(reach, LAND_NEAR_M), minf(longest, maxf(reach, LAND_NEAR_M)), wall)
 	for k in LAND_WAYS:
 		var rise := lerpf(lowest, LAND_STEEP, float(k) / (LAND_WAYS - 1))
 		var free := _sight_reach(tan(rise), land, reach)
-		var length := maxf(minf(free / cos(rise), longest), 0.1)
+		var length := maxf(minf(free / cos(rise), longest), lerpf(LAND_NEAR_M, 0.1, wall))
 		var lens := out * cos(rise) * length + Vector3.UP * sin(rise) * length
 		var edge := _low_edge(lens)
 		var ball_wide := asin(minf(ROOM_BALL_R / maxf(length, 0.01), 1.0))
@@ -1146,11 +1146,11 @@ func _give_way(ball: Vector3, offset: Vector3, land: PackedFloat64Array, floor_a
 	mean /= total
 	# With a wall close behind, the arm stands up as far as it must to keep its shortest length.
 	var rise := mean.x
-	if _arm_free(rise, land, reach) < shortest:
+	if _arm_free(rise, land, reach) < shortest * wall:
 		var steep := PI * 0.5
 		for i in SLIDE_STEPS:
 			var middle := (rise + steep) * 0.5
-			if _arm_free(middle, land, reach) < shortest:
+			if _arm_free(middle, land, reach) < shortest * wall:
 				rise = middle
 			else:
 				steep = middle
