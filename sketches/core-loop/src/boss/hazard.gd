@@ -38,6 +38,7 @@ var ground_many := Callable()
 var excluded := Callable()
 var color := Palette.HAZARD
 var fine_lines := false
+var warning_only := false
 var owner_voice := ""
 var mechanic_tag := ""
 var prev_fraction := 0.0
@@ -400,8 +401,8 @@ func _cut_bound() -> void:
 func _paint(reshaped: bool) -> void:
 	if _painter == null:
 		return
-	_painter.visible = state != DONE
-	if state == DONE:
+	_painter.visible = state == WARN or (state == LIVE and not warning_only)
+	if not _painter.visible:
 		return
 	var d := descriptor()
 	var outline_only := d.has("outline_only")

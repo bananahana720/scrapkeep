@@ -217,33 +217,32 @@ void fragment() {
 					quenched[i] = 1.0
 		_wall_mat.set_shader_parameter("quenched", quenched)
 		var live: bool = ring.is_live()
-		var bank: bool = ring.attack_id == "slag_ring_bank"
 		var floor_y: float = ring.ground_at(ring.centre + Vector3.RIGHT * ring.r_in) + 0.08
 		var outer_y: float = ring.ground_at(ring.centre + Vector3.RIGHT * ring.r_out) + 0.08
 		if live:
 			var live_age: float = maxf(0.0, ring.age - ring.warn_seconds)
 			var remain: float = maxf(0.0, ring.live_seconds - live_age)
 			var rise := smoothstep(0.0, 0.14, live_age) * smoothstep(0.0, 0.18, remain)
-			var wall_h := (0.36 if bank else 3.15) * rise
+			var wall_h := 3.15 * rise
 			_wall_mat.set_shader_parameter("clock", ring.age)
 			_wall_mat.set_shader_parameter("gain", FlashGuard.spike(0.35, 1.05))
 			_wall_mat.set_shader_parameter("rise", rise)
 			_wall_in.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_in, maxf(0.05, wall_h), ring.r_in)), Vector3(ring.centre.x, floor_y, ring.centre.z))
 			_wall_out.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_out, maxf(0.05, wall_h * 1.18), ring.r_out)), Vector3(ring.centre.x, outer_y, ring.centre.z))
 			_wall_in.visible = rise > 0.02
-			_wall_out.visible = not bank and rise > 0.02
+			_wall_out.visible = rise > 0.02
 		else:
 			# Rising waist-high heat containment curtain gives the striped danger ring unmistakable 3D volume as it charges.
 			var warn: float = ring.warn_fraction()
 			var warn_rise := smoothstep(0.05, 0.55, warn)
-			var wall_h := (0.28 if bank else lerpf(1.25, 2.55, warn)) * warn_rise
+			var wall_h := lerpf(1.25, 2.55, warn) * warn_rise
 			_wall_mat.set_shader_parameter("clock", ring.age)
 			_wall_mat.set_shader_parameter("gain", FlashGuard.spike(0.22, lerpf(0.48, 0.85, warn)))
 			_wall_mat.set_shader_parameter("rise", warn_rise)
 			_wall_in.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_in, maxf(0.05, wall_h), ring.r_in)), Vector3(ring.centre.x, floor_y, ring.centre.z))
 			_wall_out.global_transform = Transform3D(Basis.from_scale(Vector3(ring.r_out, maxf(0.05, wall_h * 1.15), ring.r_out)), Vector3(ring.centre.x, outer_y, ring.centre.z))
 			_wall_in.visible = warn_rise > 0.02
-			_wall_out.visible = not bank and warn_rise > 0.02
+			_wall_out.visible = warn_rise > 0.02
 		var elapsed: float = ring.age - ring.warn_seconds if live else ring.age
 		var strength := 1.0 if live else 0.72
 		if elapsed < 0.0 or elapsed >= PULSE_LIFE:

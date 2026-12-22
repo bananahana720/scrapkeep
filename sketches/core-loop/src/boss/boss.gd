@@ -6,6 +6,7 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const Target := preload("res://src/boss/boss_target.gd")
+const BankFlood := preload("res://src/boss/bank_flood.gd")
 const Hazard := preload("res://src/boss/hazard.gd")
 const CHARGE_REACH := 1.5
 const CHARGE_RIM_CLEAR := 1.0
@@ -1142,7 +1143,7 @@ func _drop_drone(at: Vector3) -> void:
 
 func _step_vents(ball: Vector3) -> void:
 	if clock >= _next_attack and Works.bank_ready(phase, phase_clock) and not _in_transition():
-		var mark = _new_hazard()
+		var mark = _new_hazard(BankFlood)
 		Works.heat_bank(mark, arena)
 		_add_hazard(mark)
 		_publish("boss_attack_telegraphed", [mark.attack_id, mark.warn_seconds])
@@ -1652,8 +1653,8 @@ func crest() -> Node3D:
 	return _crest if is_instance_valid(_crest) else null
 
 
-func _new_hazard():
-	var h = Hazard.new()
+func _new_hazard(kind := Hazard):
+	var h = kind.new()
 	h.ground = arena.ground
 	var row := _row("boss_attack_telegraphed")
 	if row.has("color"):
@@ -1708,7 +1709,10 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 		if not is_instance_valid(h):
 			continue
 		h.step(delta)
-		if h.shape == Hazard.Shape.ANNULUS and h.attack_id.begins_with("slag_ring_") and not h.is_done() and is_instance_valid(_wave) and is_instance_valid(ship):
+		if h is BankFlood:
+			if h.is_live():
+				h.light_near(ball)
+		elif h.shape == Hazard.Shape.ANNULUS and h.attack_id.begins_with("slag_ring_") and not h.is_done() and is_instance_valid(_wave) and is_instance_valid(ship):
 			_wave.pulse_at(h, ship.global_position, calm)
 			pulsed = true
 			if h.is_live() and not calm and not h.has_meta("slag_wall_sparks"):

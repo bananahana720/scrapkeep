@@ -1,0 +1,67 @@
+extends "res://src/boss/hazard.gd"
+
+# The dry warning and the poured metal share the very same ground footprint.
+const GroundMark := preload("res://src/combat/ground_mark.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const Pour := preload("res://assets/park/foundry_pour.gdshader")
+
+@onready var _iron := MeshInstance3D.new()
+@onready var _material := ShaderMaterial.new()
+@onready var _glow := OmniLight3D.new()
+
+
+func _ready() -> void:
+	warning_only = true
+	super()
+	var fill := Threat.marks(descriptor(), false).filter(func(m): return m.layer == "fill")
+	var fitted := GroundMark.new().fit(fill, ground_at, ground_many, DRAW_LIFT)
+	var vertices: PackedVector3Array = fitted[0].tris.duplicate()
+	for i in vertices.size():
+		var p := vertices[i]
+		vertices[i] = Vector3(p.x, ground_at(p) + DRAW_LIFT, p.z) - centre
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var surface := ArrayMesh.new()
+	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_iron.name = "MoltenIron"
+	_iron.mesh = surface
+	_material.shader = Pour
+	_material.set_shader_parameter("rim", r_out)
+	_iron.material_override = _material
+	_iron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_iron.hide()
+	add_child(_iron)
+	_iron.global_position = centre
+	_glow.light_color = Color("ff9b38")
+	_glow.omni_range = 15.0
+	_glow.shadow_enabled = false
+	_iron.add_child(_glow)
+
+
+# Replace the general impact flash with the advancing white lip of the pour.
+func land() -> void:
+	_iron.show()
+
+
+func step(delta: float) -> void:
+	super(delta)
+	_iron.visible = is_live()
+	if is_live():
+		var elapsed := age - warn_seconds
+		var aperture := smoothstep(0.0, 2.0, live_seconds - elapsed)
+		_material.set_shader_parameter("seconds", elapsed)
+		_material.set_shader_parameter("open_heat", aperture)
+		_material.set_shader_parameter("brightness", FlashGuard.spike(0.36, 1.0))
+		_glow.light_energy = FlashGuard.spike(0.35, 1.85) * aperture * smoothstep(0.0, 0.35, elapsed)
+
+
+# One local bounce under the nearest part of the pour, even from the dry side.
+func light_near(ball: Vector3) -> void:
+	var relative := ball - centre
+	var mid := (a_from + a_to) * 0.5
+	var half := absf(a_to - a_from) * 0.5
+	var angle := mid + clampf(angle_difference(mid, atan2(relative.z, relative.x)), -half, half)
+	var radius := clampf(Vector2(relative.x, relative.z).length(), r_in, r_out)
+	var at := centre + Vector3(cos(angle), 0, sin(angle)) * radius
+	_glow.global_position = Vector3(at.x, ground_at(at) + 0.32, at.z)
