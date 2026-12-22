@@ -22,9 +22,10 @@ func _initialize() -> void:
 func _run() -> void:
 	var early := Node3D.new()
 	root.add_child(early)
-	FarLand.stand(early, "park_dam", Environment.new())
+	var guest := MeshInstance3D.new()
+	FarLand.stand(early, "park_dam", Environment.new(), [guest] as Array[MeshInstance3D])
 	early.free()
-	t.check("a stage may leave while its far land loads", true)
+	t.check("a stage that leaves while its far land loads takes the waiting guests with it", not is_instance_valid(guest))
 	var other := Node3D.new()
 	root.add_child(other)
 	FarLand.stand(other, "no_such_park", Environment.new())
@@ -104,7 +105,22 @@ func _park(park: String) -> void:
 		_looking_round(park, land, views)
 	t.eq(park + " far land throws no shadow into the park", shadows, 0)
 	t.check(park + " far land has nothing to bump into", land.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_taken_apart(park, land, views)
 	stage.free()
+
+
+# A park the ball has left is freed piece by piece over many frames, and its land is still in the tree meanwhile.
+func _taken_apart(park: String, land: Node3D, views: Array) -> void:
+	var slices := views.filter(func(view: MeshInstance3D) -> bool:
+		return view.material_override is ShaderMaterial and view.material_override.get_shader_parameter("half_m") != null)
+	if slices.is_empty():
+		return
+	slices[0].free()
+	var left := slices.slice(1)
+	for view: MeshInstance3D in left:
+		view.visible = false
+	land.show_slices([])
+	t.check(park + " far land still draws while a park is taken apart", left.all(func(view): return view.visible))
 
 
 # Only slices in view are drawn, and a slice in view is never dropped: every corner of its ground is tried.

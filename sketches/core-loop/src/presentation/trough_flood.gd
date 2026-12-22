@@ -20,6 +20,8 @@ const DRIP := 0.4
 const SPLASH_SLIP_MPS := 6.0
 const SPLASH_AGAIN_S := 4.0
 const LIFT_IDLE := 0.35
+# So far back that not even the foam ahead of the water is to be seen.
+const DRY_M := -1e4
 # Where the bridge's joints burst, as a share of the way over it, how long after the first leg, and for how long.
 const DUST_AT: Array[float] = [0.75, 0.92, 0.52]
 const DUST_S: Array[float] = [0.0, 0.35, 0.7]
@@ -107,12 +109,32 @@ static func _facing(along: Vector3) -> Basis:
 func show_ride(ride: TroughRide, ball: Vector3, velocity: Vector3, delta: float) -> void:
 	var live := ride != null and ride.phase == TroughRide.RUNNING
 	for i in 2:
-		_sheets[i].material_override.set_shader_parameter("front_m", ride.front if live and (i == 1) == ride.on_ground_line else -1.0)
-	_shell.set_shader_parameter("front_m", ride.trough_front if live else -1e4)
+		_sheets[i].material_override.set_shader_parameter("front_m", _front_of(i, ride) if live else DRY_M)
+	_sheets[0].material_override.set_shader_parameter("gone_m", _gone(ride) if live else Vector2.ZERO)
+	_shell.set_shader_parameter("front_m", ride.trough_front if live else DRY_M)
 	_show_head(ride if live and ride.front < ride.line().total else null, ball)
 	_show_fall(ride, live, delta)
 	_show_dust(ride)
 	_show_splash(ride if live else null, ball, velocity, delta)
+
+
+# Where the water of a sheet starts. The flood in the trough runs on after the ball has gone on below, as long as any of it stands.
+func _front_of(sheet: int, ride: TroughRide) -> float:
+	if sheet == 1:
+		return ride.front if ride.on_ground_line else DRY_M
+	return ride.trough_front if not ride.on_ground_line or ride.standing() > 0 else DRY_M
+
+
+# The stretch of the trough that has come down, from its first span on. No water runs through the air there. The breaking
+# span is not one of them: over that gap the water falls. Below, the water at the mouth belongs to the other sheet.
+func _gone(ride: TroughRide) -> Vector2:
+	var from := _trough.spans[0].x
+	var to := from
+	for i in _trough.spans.size():
+		if ride.fallen[i] == 0:
+			break
+		to = _trough.spans[i].y
+	return Vector2(0.0 if ride.on_ground_line else from, to)
 
 
 func _show_head(ride: TroughRide, ball: Vector3) -> void:
@@ -137,7 +159,7 @@ func _show_fall(ride: TroughRide, live: bool, delta: float) -> void:
 	if _fall == null:
 		return
 	var want := 0.0
-	if live and ride.fallen[_trough.break_span] == 1:
+	if live and ride.fallen[_trough.break_span] == 1 and ride.fallen[_trough.break_span - 1] == 0:
 		var back := ride.trough_front - _trough.spans[_trough.break_span].x
 		want = maxf(DRIP, TroughRide.depth_behind(back) / TroughRide.BODY_DEEP_M) if back < TroughRide.BODY_M else 0.0
 	_flow = move_toward(_flow, minf(want, 1.0), delta * 1.5)

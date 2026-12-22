@@ -217,6 +217,9 @@ func _show_slices() -> void:
 
 func show_slices(sides: Array) -> void:
 	for view in _slices:
+		# A park the ball has left is freed piece by piece, over many frames.
+		if not is_instance_valid(view):
+			continue
 		var box := view.global_transform * view.mesh.get_aabb()
 		var seen := true
 		for side: Plane in sides:
@@ -309,6 +312,11 @@ func _exit_tree() -> void:
 	elif not _bundle.is_empty():
 		BackgroundLoads.drop(_bundle)
 	_bundle = ""
+	# Guests that still wait for the land's files are nobody's children yet.
+	for view in _guests:
+		if is_instance_valid(view) and view.get_parent() == null:
+			view.free()
+	_guests = []
 
 
 # The far land takes the park's own sun, sky and fog, so weather and districts reach it too.

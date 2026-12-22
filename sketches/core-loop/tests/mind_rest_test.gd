@@ -4,10 +4,12 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const MindRest := preload("res://src/boss/mind_rest.gd")
+const MindRoom := preload("res://src/boss/mind_room.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The end of the Mind is played through: the ball keeps its way and answers its player, four gloves come down one after
-# the other, the light goes with them and comes back, and only then is the victory shown.
+# The end of the Mind is played through: the ball keeps its way and answers its player. Four gloves come down one after
+# the other and the light goes with them. Then silence, and something below beats twice; where its third beat is due every
+# light drops by a notch, and the beat comes late. Only then is the last glove held out and the victory shown.
 #
 # The band plays headless too, so in the fall the gloves come down on its stops; _clock() holds the time they keep
 # without one. What the stops sound like is not checked here.
@@ -55,14 +57,21 @@ func _clock(rate: int) -> void:
 	rest.begin([] as Array[float])
 	var started := []
 	var worst := 1.0
-	while rest.clock < 6.0:
+	var beats := []
+	while rest.clock < 15.0:
 		var before := rest.red()
 		for k in rest.step(1.0 / rate):
 			started.append([k, snappedf(rest.clock, 0.05)])
 		worst = maxf(worst, rest.red() - before + 1.0)
+		if rest.beat_due() > 0.0:
+			beats.append(snappedf(rest.clock, 0.05))
 	_t.eq("%d Hz: four gloves start down in turn" % rate, started.map(func(s): return s[0]), [0, 1, 2, 3])
 	_t.check("%d Hz: the light only ever goes down, to nothing" % rate, is_equal_approx(worst, 1.0) and is_zero_approx(rest.red()), "%.3f %.3f" % [worst, rest.red()])
 	_t.check("%d Hz: the hands stand still and the sky is back" % rate, is_zero_approx(rest.turning()) and is_equal_approx(rest.sky(), 1.0))
+	_t.eq("%d Hz: something below beats three times" % rate, beats, MindRest.BEATS.map(func(at): return snappedf(at, 0.05)))
+	var even: float = MindRest.BEATS[1] - MindRest.BEATS[0]
+	_t.check("the third beat is far too late, and the lights drop where it was due",
+		is_equal_approx(MindRest.DUE, MindRest.BEATS[1] + even) and MindRest.BEATS[2] - MindRest.BEATS[1] >= 1.8 * even)
 	rest.begin([1.2, 1.9, 2.6, 3.3] as Array[float])
 	_t.eq("%d Hz: the gloves land on the band's stops" % rate, rest.lands, [1.2, 1.9, 2.6, 3.3])
 
@@ -81,30 +90,48 @@ func _fall(game, mod) -> void:
 	var landed := []
 	var reds := []
 	mod.gloves.landed.connect(func(_at: Vector3): landed.append(snappedf(mod.rest.clock, 0.01)); reds.append(snappedf(mod.rest.red(), 0.01)))
+	var lands := []
+	var bright: Array[float] = []
+	game.ctx.lamps.changed.connect(func(share: float): bright.append(share if bright.size() > 0 else mod.rest.clock))
+	_t.eq("the lamps of the run burn full while the gloves come down", game.ctx.lamps.share(), 1.0)
 	var held := 0.0
 	var wind := 0.0
 	var held_until := 0.0
+	var blows := []
+	var hops := [0.0]
+	var stirred := [0.0]
+	mod.below.blow.connect(func(_strong: bool): blows.append(snappedf(mod.rest.clock, 0.05)); stirred[0] = maxf(stirred[0], player.planar_velocity().length()))
 	var way: Vector3 = Vector3.ZERO
-	while game.flow.state_name() == "victory" and seconds < 8.0:
+	while game.flow.state_name() == "victory" and seconds < 18.0:
 		await physics_frame
 		seconds += tick
-		if seconds > 0.2 and game.flow.hands_on():
+		if game.flow.hands_on():
+			lands = mod.rest.lands.duplicate()
+		var out: Vector3 = player.shown_position() - hub
+		if seconds > 0.2 and game.flow.hands_on() and Vector2(out.x, out.z).length() < MindRoom.FLOOR_R - 2.0:
 			slowest = minf(slowest, player.planar_velocity().length())
 		if mod.rest.offering() and held == 0.0:
 			held = seconds
+		if mod.rest.clock > MindRest.BEATS[0]:
+			hops[0] = maxf(hops[0], mod.below.highest_hop())
 		if wind == 0.0 and game.audio().weather_bed() == mod.WIND:
-			wind = mod.rest.clock - mod.rest.lands[-1]
+			wind = mod.rest.clock
 		if game.flow.hands_on():
 			held_until = seconds
 			way = player.planar_velocity()
 	print("mind rest: landed %s, red %s, held out %.2f, ball's own until %.2f, over at %.2f, slowest %.1f, last way %s" % [landed, reds, held, held_until, seconds, slowest, way])
+	_t.check("the lamps of the run go down where the third beat is due, and stay there", not bright.is_empty()
+		and absf(bright[0] - MindRest.DUE) < 0.05 and is_equal_approx(game.ctx.lamps.share(), MindRest.NOTCH), "%s" % [bright])
 	_t.eq("four gloves come down", landed.size(), 4)
-	_t.check("the wind comes back when the last glove is down, and not before", wind > 0.0 and wind < 0.3, "%.2f s after it" % wind)
+	_t.check("the last glove and its tail leave three seconds of silence before the first beat", lands[-1] <= MindRest.LATEST and MindRest.LATEST + MindRest.TAIL + MindRest.SILENCE <= MindRest.BEATS[0], "%s" % [lands])
+	_t.eq("six blows come from below, each pair long and short", blows.size(), 6)
+	_t.check("what lies on the floor hops half a metre", hops[0] > 0.4 and hops[0] < 1.5, "%.2f m" % hops[0])
+	_t.check("the wind comes back only when the last glove is held out", wind >= MindRest.OFFER_AT and wind < MindRest.OFFER_AT + 0.3, "%.2f s" % wind)
 	for k in range(1, landed.size()):
 		_t.check("glove %d lands well after the one before" % k, landed[k] - landed[k - 1] > 0.5, "%s" % [landed])
-	_t.check("the whole of it takes 4 to 6 s", seconds >= 4.0 and seconds <= 6.0, "%.2f s" % seconds)
+	_t.check("the whole of it takes 14 to 16 s", seconds >= 14.0 and seconds <= 16.0, "%.2f s" % seconds)
 	_t.check("the ball is the player's until the victory is shown", held_until >= seconds - 0.4, "%.2f of %.2f s" % [held_until, seconds])
-	_t.check("and never stops", slowest > 5.0, "%.1f m/s" % slowest)
+	_t.check("and is never stopped on the open floor", slowest > 5.0, "%.1f m/s" % slowest)
 	_t.check("the last glove is held out for a second or more", held > 0.0 and held_until - held >= 1.0, "%.2f to %.2f s" % [held, held_until])
 
 
@@ -120,7 +147,7 @@ func _at_the_wall(game, mod) -> void:
 	mod.gloves.landed.connect(func(at: Vector3): seen.append(_in_picture(mod, at)))
 	var offered := false
 	var ticks := 0
-	while game.flow.state_name() == "victory" and ticks < 720:
+	while game.flow.state_name() == "victory" and ticks < 1620:
 		await physics_frame
 		ticks += 1
 		if game.flow.hands_on() and mod.rest.offering():
