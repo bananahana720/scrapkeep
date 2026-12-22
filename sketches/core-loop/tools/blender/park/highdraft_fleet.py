@@ -195,7 +195,7 @@ def _drum_and_cable(s, at, r, length, cable_end, stay_end=None):
 def harp_a_wheel(far=False):
     """Variant A (Hama noria): 48 m timber wheel, paired crossing spokes offset near the hub,
     short-plank rim slightly out of true, canvas vanes half-reefed on some arms."""
-    s = Surf("WindHarpA_Far_Wheel" if far else "WindHarpA_Wheel")
+    s = Surf("WindHarpA_Far_Rotor" if far else "WindHarpA_Rotor")
     hy = HARP_A_HUB_Y
     r_out = 24.0
     r_in = 22.0
@@ -345,7 +345,7 @@ def harp_a_tower(far=False):
 def harp_b_wheel(far=False):
     """Variant B (Consuegra lattice windmill): 56 m wheel, 6 pitched lattice arms,
     outer tension ring, uneven half-reefed canvas sails."""
-    s = Surf("WindHarpB_Far_Wheel" if far else "WindHarpB_Wheel")
+    s = Surf("WindHarpB_Far_Rotor" if far else "WindHarpB_Rotor")
     hy = HARP_B_HUB_Y
     r_tip = 28.0
     r_mid = 14.5

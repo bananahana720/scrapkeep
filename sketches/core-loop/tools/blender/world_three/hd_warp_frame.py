@@ -33,7 +33,7 @@ def _weavers_bench(p, at_g):
     cbox(p, "ash_planks", (1.32, 0.10, 0.46), (cx, cy + 0.48, cz), w3.C_HD_WOOD_LT, ch=0.02)
     for sx in (-0.48, 0.48):
         for sz in (-0.14, 0.14):
-            gbeam(p, "ash_spar", (cx + sx * 1.12, cy + 0.02, cz + sz * 1.35), (cx + sx, cy + 0.46, cz + sz), 0.075, w3.C_HD_WOOD_DK)
+            gbeam(p, "ash_spar", (cx + sx * 1.12, cy - 0.36, cz + sz * 1.35), (cx + sx, cy + 0.46, cz + sz), 0.075, w3.C_HD_WOOD_DK)
         gbeam(p, "ash_beam", (cx + sx * 1.06, cy + 0.18, cz - 0.17), (cx + sx * 1.06, cy + 0.18, cz + 0.17), 0.06, w3.C_HD_WOOD)
     gbeam(p, "ash_beam", (cx - 0.56, cy + 0.18, cz), (cx + 0.56, cy + 0.18, cz), 0.065, w3.C_HD_WOOD)
 
@@ -46,7 +46,7 @@ def build():
     # Heavy weathered timber A-frame uprights framing a 4.6 m clear opening
     for sx in (-1.0, 1.0):
         px = sx * 2.55
-        cbox(base, "ash_planks", (0.96, 0.36, 2.55), (px, 0.18, 0.0), w3.C_HD_WOOD_DK, ch=0.03)
+        cbox(base, "ash_planks", (0.96, 0.72, 2.55), (px, 0.0, 0.0), w3.C_HD_WOOD_DK, ch=0.03)
         gbeam(base, "ash_spar", (px, 0.34, -0.78), (px, 8.65, -0.18), 0.34, w3.C_HD_WOOD)
         gbeam(base, "ash_spar", (px, 0.34, 0.78), (px, 8.65, 0.18), 0.34, w3.C_HD_WOOD_LT)
         # Iron anchor straps bolting uprights to skids
@@ -69,9 +69,12 @@ def build():
     # Lower cloth beam (thick rolled finished cloth!) grounded low along y = 0.42 m
     gcyl(base, "canvas", 0.34, 0.34, 4.75, segs=10, at=(0.0, 0.46, -0.45), rot=(0, math.pi / 2, 0), color=w3.C_HD_CANVAS_OCHRE)
     gcyl(base, "ash_beam", 0.18, 0.18, 5.35, segs=8, at=(0.0, 0.46, -0.45), rot=(0, math.pi / 2, 0), color=w3.C_HD_WOOD_DK)
-    # Finished cloth panel gathered smoothly down the rear edge / lower third side-skirt (keeps center clearly readable!)
+    # Finished cloth panel gathered smoothly down the rear edge / lower third side-skirt + woven weft bands
     w3.canvas_sheet(base, "canvas", (-2.25, 0.46, -0.45), (2.25, 0.46, -0.45), (2.25, 2.95, -0.22), (-2.25, 2.95, -0.22),
                     thick=0.09, sag=-0.10, nx=8, nz=4, stripe_v=None, color=w3.C_HD_CANVAS_OCHRE, sag_dir=(0, 0, -1))
+    for wy_band, w_col in ((1.05, w3.C_HD_CANVAS_DK), (1.78, w3.C_HD_WOOD_DK), (2.42, w3.C_HD_CANVAS_DK)):
+        wz_band = -0.45 + (wy_band - 0.46) / (2.95 - 0.46) * 0.23
+        cbox(base, "canvas", (4.54, 0.14, 0.13), (0.0, wy_band, wz_band), w_col, ch=0.015)
     # Subtle woven top hem valance
     w3.canvas_sheet(base, "canvas", (-2.55, 7.65, 0.30), (2.55, 7.65, 0.30), (2.55, 8.55, 0.34), (-2.55, 8.55, 0.34),
                     thick=0.08, sag=0.10, nx=6, nz=2, stripe_v=None, color=w3.C_HD_CANVAS_DK, sag_dir=(0, 0, 1))
@@ -87,10 +90,10 @@ def build():
         cbox(base, "cast_bronze", (0.34, 0.42, 0.28), (wx, wy, -0.88), w3.C_HD_STONE_WT, ch=0.035)
         w3.rope_poly(base, "canvas", [(wx, wy + 0.20, -0.88), (wx, 2.90, -0.24)], r=0.036, segs=5, color=w3.C_HD_ROPE_LT)
 
-    # Human-scale weaver's bench beside left post + spare yarn spool + resting beater comb
+    # Human-scale weaver's bench beside left post + spare yarn spool + resting beater comb (footed to y=-0.36)
     _weavers_bench(base, (-3.65, 0.0, 0.45))
-    gcyl(base, "canvas", 0.26, 0.22, 0.48, segs=8, at=(3.42, 0.24, 0.55), color=w3.C_HD_CANVAS)
-    gbeam(base, "ash_spar", (2.82, 0.08, 0.92), (2.72, 1.55, 0.55), 0.08, w3.C_HD_WOOD_NEW)
+    gcyl(base, "canvas", 0.26, 0.22, 0.84, segs=8, at=(3.42, 0.06, 0.55), color=w3.C_HD_CANVAS)
+    gbeam(base, "ash_spar", (2.82, -0.36, 0.92), (2.72, 1.55, 0.55), 0.08, w3.C_HD_WOOD_NEW)
 
     # Threads: own separate node strung tightly with weathered linen/ochre/charcoal warp threads (snaps when hit!)
     threads = Part("Threads")
@@ -109,8 +112,8 @@ def build():
     # Two horizontal lease/heddle rods woven across the warp threads (touching every thread!)
     for hy, hz in ((3.6, 0.04), (5.8, -0.04)):
         gbeam(threads, "ash_beam", (-2.28, hy, hz), (2.28, hy, hz), 0.105, w3.C_HD_WOOD_LT)
-    # Wooden boat shuttle wedged sideways inside the shed threads!
-    cbox(threads, "ash_beam", (0.86, 0.14, 0.18), (0.35, 4.45, 0.16), w3.C_HD_WOOD_NEW, ch=0.03, rot=(0, 0, 0.08))
+    # Wooden boat shuttle wedged squarely between the shed threads (zero floating!)
+    cbox(threads, "ash_beam", (0.88, 0.14, 0.20), (0.35, 4.45, 0.0), w3.C_HD_WOOD_NEW, ch=0.03, rot=(0, 0, 0.06))
 
     w3.finish_pivot(base, (0.0, 0.0, 0.0), parent=root)
     w3.finish_pivot(threads, (0.0, 4.5, 0.0), parent=root)

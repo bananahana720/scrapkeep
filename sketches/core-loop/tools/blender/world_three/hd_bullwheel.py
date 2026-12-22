@@ -29,20 +29,21 @@ def build():
     root = common.empty("hd_bullwheel")
 
     base = Part("Base")
-    # Heavy bolted timber & iron pedestal base (no pale disc!)
-    cbox(base, "ash_planks", (7.6, 0.56, 7.6), (0.0, 0.28, 0.0), w3.C_HD_WOOD_DK, ch=0.05)
+    # Heavy bolted timber & iron pedestal base (deepened below y=0 to seat solidly on sloped canopies)
+    cbox(base, "ash_planks", (7.6, 1.16, 7.6), (0.0, -0.02, 0.0), w3.C_HD_WOOD_DK, ch=0.05)
     gcyl(base, "cast_bronze", 1.38, 1.08, 5.4, segs=12, at=(0.0, 3.25, 0.0), color=w3.C_HD_IRON_DK)
     # Dark oily grease band around lower & upper axle bearing collars
     gcyl(base, "cast_bronze", 1.48, 1.48, 0.52, segs=12, at=(0.0, 4.65, 0.0), color=w3.C_HD_GREASE)
     gcyl(base, "cast_bronze", 1.32, 0.96, 1.42, segs=12, at=(0.0, 6.25, 0.0), color=w3.C_HD_GREASE)
     gcyl(base, "cast_bronze", 0.44, 0.26, 2.25, segs=8, at=(0.0, 7.85, 0.0), color=w3.C_HD_IRON)
 
-    # Four splayed timber buttresses with iron gusset straps
+    # Four splayed timber buttresses seated inside a forged iron upper collar ring (zero protruding tips!)
+    ring_g(base, "cast_bronze", 0.92, 1.54, 0.68, segs=12, at=(0.0, 4.30, 0.0), color=w3.C_HD_IRON)
     for k in range(4):
         a = k * math.pi * 0.5 + math.pi * 0.25
         ca, sa = math.cos(a), math.sin(a)
-        gbeam(base, "ash_beam", (ca * 3.45, 0.55, sa * 3.45), (ca * 1.15, 4.45, sa * 1.15), 0.46, w3.C_HD_WOOD)
-        cbox(base, "cast_bronze", (0.58, 0.42, 0.58), (ca * 3.45, 0.62, sa * 3.45), w3.C_HD_IRON, ch=0.025)
+        gbeam(base, "ash_beam", (ca * 3.45, 0.55, sa * 3.45), (ca * 1.06, 4.22, sa * 1.06), 0.46, w3.C_HD_WOOD)
+        cbox(base, "cast_bronze", (0.64, 0.48, 0.64), (ca * 3.45, 0.60, sa * 3.45), w3.C_HD_IRON, ch=0.025)
 
     # Outer rope fairlead guide frames + heavy tensioned haul rope lying IN the wheel groove!
     for sx in (-1.0, 1.0):

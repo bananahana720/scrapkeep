@@ -1335,7 +1335,7 @@ static func _build_deaf_needle(parent: Node3D, state: Updater, map, ground: Call
 	var seam := MeshInstance3D.new()
 	seam.name = "HollowCrackSeam"
 	var sm := BoxMesh.new()
-	sm.size = Vector3(0.65, 11.5, 2.2)
+	sm.size = Vector3(0.14, 8.8, 1.05)
 	seam.mesh = sm
 	seam.position = Vector3(0.0, 10.5, 0.0)
 	var seam_mat := StandardMaterial3D.new()

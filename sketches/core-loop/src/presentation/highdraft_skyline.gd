@@ -134,10 +134,10 @@ static func fleet(parent: Node3D, light: Dictionary, models: Node) -> ShaderMate
 				rows_b_far.append(entry)
 			else:
 				rows_b_near.append(entry)
-	_collector_batch(mills, models, "WindHarpA_Tower", "WindHarpA_Wheel", paint, spin_a, rows_a_near, "A_Near")
-	_collector_batch(mills, models, "WindHarpA_Far_Tower", "WindHarpA_Far_Wheel", paint, spin_a, rows_a_far, "A_Far")
-	_collector_batch(mills, models, "WindHarpB_Tower", "WindHarpB_Wheel", paint, spin_b, rows_b_near, "B_Near")
-	_collector_batch(mills, models, "WindHarpB_Far_Tower", "WindHarpB_Far_Wheel", paint, spin_b, rows_b_far, "B_Far")
+	_collector_batch(mills, models, "WindHarpA_Tower", "WindHarpA_Rotor", paint, spin_a, rows_a_near, "A_Near")
+	_collector_batch(mills, models, "WindHarpA_Far_Tower", "WindHarpA_Far_Rotor", paint, spin_a, rows_a_far, "A_Far")
+	_collector_batch(mills, models, "WindHarpB_Tower", "WindHarpB_Rotor", paint, spin_b, rows_b_near, "B_Near")
+	_collector_batch(mills, models, "WindHarpB_Far_Tower", "WindHarpB_Far_Rotor", paint, spin_b, rows_b_far, "B_Far")
 	var tug := models.find_child("Salvager", true, false) as MeshInstance3D
 	if tug == null:
 		return null
@@ -194,7 +194,7 @@ static func _collector_batch(parent: Node3D, models: Node, tower_name: String, w
 			var dir_sign := 1.0 if idx % 2 == 0 else -1.0
 			wb.set_instance_transform(i, placements[i])
 			wb.set_instance_custom_data(i, Color(speed, phase, dir_sign, 1.0))
-		var wv := _draw(parent, "Wheel_%s" % tag, wb, wheel_mat)
+		var wv := _draw(parent, "Rotor_%s" % tag, wb, wheel_mat)
 		wv.extra_cull_margin = 64.0
 		wv.set_meta("placements", placements)
 
