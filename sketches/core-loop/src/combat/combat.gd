@@ -522,7 +522,7 @@ func setup(ctx_ref) -> void:
 		"overdrive_blast": {"geometry": _overdrive_geometry, "fire": _fire_overdrive},
 		"detonation_line": {"geometry": _line_geometry, "fire": _fire_line},
 		"point_blank": {"geometry": _point_blank_geometry, "fire": _fire_point_blank},
-		"clamp": {"geometry": _clamp_geometry, "fire": _fire_clamp},
+		"clamp": {"geometry": _clamp_geometry, "fire": _fire_clamp, "snaps": _clamp_snaps},
 		"cannon_plate": {"geometry": _plate_geometry, "fire": _fire_plate},
 		"gather_plate": {"tap": _tap_gather, "commit": _card_aim},
 	}
@@ -3610,6 +3610,8 @@ func _step_special(intent, delta: float) -> void:
 		ctx.player.indicator.clear("special")
 		return
 	var held: bool = (intent.special_held or auto) and not (_knob("sprint_full_blast") and kit.sprinting)
+	if held and row.has("snaps") and row["snaps"].call(row["geometry"].call(gauge.fraction())):
+		held = false
 	var step: float = delta * (_knob("air_charge") if not ctx.player.state.on_floor() else 1.0)
 	if not gauge.step(step, held):
 		ctx.player.indicator.set_shape("special", row["geometry"].call(gauge.fraction()))
@@ -3829,6 +3831,14 @@ func _clamp_geometry(f: float) -> Dictionary:
 	return ctx.player.yours({"kind": "ring", "centre": _ground_under(ctx.player.ball_position()),
 		"radius": AbilityState.Gauge.scaled(f, Weapons.CLAMP_RADIUS_MIN, Weapons.CLAMP_RADIUS_MAX),
 		"full_radius": Weapons.CLAMP_RADIUS_MAX, "fill": f})
+
+
+# A clamp that carries closes by itself on the first machine in reach. At speed no hand can time it.
+func _clamp_snaps(shape: Dictionary) -> bool:
+	if not _knob("clamp_carry") or _carrying():
+		return false
+	var near := nearest_enemies(shape["centre"], float(shape["radius"]) + 4.0, 8)
+	return get_node("TarnClaw").can_seize(near.filter(func(e): return in_ring(shape["centre"], shape["radius"], e)))
 
 
 func _carrying() -> bool:

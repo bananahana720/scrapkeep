@@ -522,6 +522,10 @@ func _seizable(enemy) -> bool:
 	return float(w) <= maxf(Weapons.CLAMP_HURL_MAX_WEIGHT, tow_limit(_class()))
 
 
+func can_seize(candidates: Array) -> bool:
+	return candidates.any(func(enemy): return _seizable(enemy))
+
+
 func try_seize(candidates: Array) -> Node3D:
 	if carrying():
 		return null

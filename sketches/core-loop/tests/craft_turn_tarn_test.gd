@@ -66,6 +66,7 @@ func _run() -> void:
 	var rate := Engine.physics_ticks_per_second
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
+		await _snap(hz)
 		await _leap(hz)
 	Engine.physics_ticks_per_second = rate
 	_game.free()
@@ -153,6 +154,21 @@ func _grab() -> void:
 	await _wait(0.1)
 	_t.check("the clamp does not break what it grabs", _claw.carrying() and is_instance_valid(prey) and is_equal_approx(prey.hp, 1.0))
 	_t.check("the others in the clamp are hurt", not is_instance_valid(beside) or beside.is_dead())
+
+
+# With the button held the clamp closes on the first machine the ball comes to, at full roll.
+func _snap(hz: int) -> void:
+	await _take(CARRY)
+	await _roll(28.0)
+	var prey := _machine("chaser", _player.ball_position() + Vector3(0.0, 0.0, -20.0))
+	_source.press = {"special_pressed": true, "special_held": true}
+	_source.hold = {"special_held": true}
+	await _wait(0.2)
+	_t.check("nothing in reach, the clamp stays open at %d Hz" % hz, not _claw.carrying())
+	await _wait(0.8)
+	_source.hold = {}
+	_t.check("it closes on the first one it meets at %d Hz" % hz, _claw.holds(prey))
+	_t.check("and the ball rolls on at %d Hz" % hz, _player.planar_velocity().length() > 20.0, "%.1f" % _player.planar_velocity().length())
 
 
 func _leap(hz: int) -> void:
