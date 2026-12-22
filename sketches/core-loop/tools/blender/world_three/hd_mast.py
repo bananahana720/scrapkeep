@@ -46,10 +46,10 @@ def build():
         a = k * math.pi * 0.5 + math.pi * 0.25
         fx, fz = math.cos(a) * stay_r, math.sin(a) * stay_r
         sx, sz = math.cos(a) * 3.1, math.sin(a) * 3.1
-        cbox(base, "deck", (1.10, 0.58, 1.10), (fx, 0.29, fz), w3.C_DECK_DK, ch=0.04)
-        w3.shackle(base, (fx, 0.72, fz), rot=(0, -a, 0), s=1.45, slot="deck", color=w3.C_BRONZE)
-        w3.rope_poly(base, "rope", [(fx, 0.78, fz), (sx, 24.5, sz), (math.cos(a) * 0.45, 32.8, math.sin(a) * 0.45)],
-                     r=0.095, segs=6, color=w3.C_ROPE_DK)
+        cbox(base, "deck", (1.20, 0.72, 1.20), (fx, 0.36, fz), w3.C_DECK_DK, ch=0.04)
+        w3.shackle(base, (fx, 0.74, fz), rot=(0, -a, 0), s=1.45, slot="deck", color=w3.C_BRONZE)
+        w3.rope_poly(base, "rope", [(fx, 0.32, fz), (sx, 24.5, sz), (math.cos(a) * 0.35, 33.1, math.sin(a) * 0.35)],
+                     r=0.125, segs=6, color=w3.C_ROPE_DK)
 
     # Striped fluttering masthead pennant vane (gives instant Highdraft directionality from 300 m)
     w3.canvas_sheet(base, "canvas", (0.35, 31.2, 0.0), (5.85, 31.8, -0.55), (5.45, 33.1, -0.45), (0.35, 33.3, 0.0),
