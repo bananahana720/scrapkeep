@@ -41,6 +41,7 @@ class Summit extends Bowl:
 	var events := preload("res://src/core/game_events.gd").new()
 	var ctx = self
 	var flow = self
+	var run = self
 	var terrain = self
 	var contraptions := {}
 	var destructibles = null
@@ -50,6 +51,12 @@ class Summit extends Bowl:
 
 	func stage() -> int:
 		return 6
+
+	func in_stage() -> bool:
+		return true
+
+	func alive() -> bool:
+		return true
 
 	func park_rows(_stage):
 		return null
@@ -104,6 +111,12 @@ func _meters(row: Dictionary, hz: int) -> void:
 		var left := 3 if broken else 4
 		t.check("meters cost one chunk only when broken %d" % hz, hand.chunks_left() == left
 			and hand.hp == left * 350.0 and field.carry.seconds_left() == 9.0)
+		var crew := Node3D.new()
+		arena.add_child(crew)
+		for blow in 8:
+			world.events.enemy_struck.emit(crew, "ram", 30)
+			field._physics_process(1.0 / hz)
+		t.check("a crew in the way never takes the bolt %d" % hz, field.carry.seconds_left() > 8.8, str(field.carry.seconds_left()))
 		world.events.enemy_struck.emit(hand, "ram", 30)
 		t.check("direct contact delivers once %d" % hz, hand.chunks_left() == left - 1
 			and field.carry.seconds_left() == 0.0)

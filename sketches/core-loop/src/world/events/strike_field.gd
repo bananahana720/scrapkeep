@@ -11,6 +11,7 @@ const Whine := preload("res://assets/audio/foley/zipline_whine.wav")
 const POP_M := 10.0
 const MISS_SHARE := 0.05
 const SHOCK := 160.0
+const CHAIN_LINKS := 6
 const ARC_S := 0.36
 
 const HINGE := 0.95
@@ -241,10 +242,16 @@ func _contact(enemy: Node3D, kind: String, _force: float) -> void:
 			_crack(enemy.global_position)
 		return
 	var before := carry.seconds_left()
-	if carry.jump():
+	if _leap():
 		if _contacts.is_empty():
 			bite_from = before
 		_contacts[enemy.get_instance_id()] = enemy.global_position
+
+
+# On the road each machine it bites costs the bolt some of its fuse. At the summit the bolt belongs to a post:
+# a crew in the way takes the shock and never the bolt.
+func _leap() -> bool:
+	return carry.seconds_left() > 0.0 if relay != null and relay.active else carry.jump()
 
 
 func _jump_chain(ball: Vector3) -> void:
@@ -252,11 +259,13 @@ func _jump_chain(ball: Vector3) -> void:
 	_contacts = {}
 	for at: Vector3 in hits.values():
 		_arc(ball, at)
+	var links := [0]
 	HazardHits.lightning(get_tree(), func(id: int, feet: Vector3) -> bool:
 		if hits.has(id):
 			return true
 		for at: Vector3 in hits.values():
-			if at.distance_squared_to(feet) <= Strike.CHAIN_M * Strike.CHAIN_M and carry.jump():
+			if at.distance_squared_to(feet) <= Strike.CHAIN_M * Strike.CHAIN_M and links[0] < CHAIN_LINKS and _leap():
+				links[0] += 1
 				_arc(at, feet + Vector3.UP)
 				return true
 		return false)

@@ -196,7 +196,7 @@ const WORLD_FINDS := {
 	"crown_meander_seep": {
 		"front": "own", "size": [6, 12, 6],
 		"world": 3, "map": "park_crown", "kind": "crack",
-		"spots": [{"site": "landing", "at": [54, -500], "face": [-1, 0]}],
+		"spots": [{"site": "landing", "at": [34, -524], "face": [-1, -2]}],
 		"name": "The Deaf Needle",
 		"log": "Line log: every needle hums as you pass except this hollow one on the Landing. Crew left spare shackles dry inside.",
 		"codex": {"id": "highdraft_meander_seep", "category": "world", "name": "The Deaf Needle",
