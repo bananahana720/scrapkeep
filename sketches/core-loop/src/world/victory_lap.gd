@@ -226,19 +226,25 @@ func _caption_rows() -> Array:
 	return rows
 
 
+const CLOCK_TOP := 140.0
+const CAPTION_UP := 280.0
+const CAPTION_HEIGHT := 80.0
+
+
 func _build_overlay() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 4
 	add_child(_layer)
 	_word = _label(64, Palette.AMBER, Control.PRESET_CENTER_TOP, 90.0)
-	_clock_label = _label(34, Palette.SAND, Control.PRESET_TOP_RIGHT, 24.0)
+	# Below the radio chip, and the crew's lines above the skill slots.
+	_clock_label = _label(34, Palette.SAND, Control.PRESET_TOP_RIGHT, CLOCK_TOP)
 	_clock_label.offset_left = -220.0
 	_clock_label.offset_right = -32.0
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_caption = _label(26, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -150.0)
+	_caption = _label(26, Palette.SAND, Control.PRESET_BOTTOM_WIDE, -CAPTION_UP)
 	_caption.offset_left = 120.0
 	_caption.offset_right = -120.0
-	_caption.offset_bottom = -70.0
+	_caption.offset_bottom = -CAPTION_UP + CAPTION_HEIGHT
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_count = _label(150, Palette.AMBER, Control.PRESET_CENTER, -110.0)
 	_count.visible = false

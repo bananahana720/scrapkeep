@@ -194,6 +194,8 @@ func _notice(hud) -> Rect2:
 func _check_sightline() -> void:
 	var hud = _game.hud
 	hud.launch_card.hide()
+	# This places the words; the boss's arrival card would hold a message back while it speaks.
+	_game.presentation.flourish.stop_all()
 	hud.clear_toasts()
 	hud.confirm_kit("Kit taken", Icons.shape("diamond"), Color.WHITE)
 	var kit := await _notice(hud)

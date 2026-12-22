@@ -41,7 +41,6 @@ const SHUTTERS := ["Shutter0", "Shutter1", "Shutter2", "Shutter3", "Shutter4", "
 const LENS_SETTLE := 8.0
 const WARN_SPEED_MIN := 0.5
 const WARN_SPEED_MAX := 2.0
-const CALL_IN_NODE := "ForemanCallIn"
 const HIRED_NODE := "HiredStamp"
 const TAKEOVER_NODE := "TakeoverPanel"
 const CARD_LAYER := 40
@@ -70,8 +69,6 @@ var _attack_motion := AttackRupture.Motion.new()
 var _dial: MindDial
 var _defeated := false
 var _lens_placed := false
-var _call_in: CanvasLayer
-var _call_in_left := 0.0
 var _hired: CanvasLayer
 var _hired_left := 0.0
 var _clock := 0.0
@@ -184,7 +181,6 @@ func setup(base_scene: Node3D, kit_scene: Node3D) -> void:
 	_dial.scale = Vector3(1.36, 1.36, 1.0)
 	_dial.position.y = module.warden.family_point_at().y - global_position.y
 	_build_clock_charge()
-	show_call_in()
 
 
 func _physics_process(delta: float) -> void:
@@ -581,42 +577,6 @@ static func _q(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) 
 		st.add_vertex(v)
 
 
-func show_call_in() -> void:
-	dismiss_call_in()
-	var card := LoreRows.FOREMAN_CALL_IN
-	var words := UiFonts.face(UiTokens.Hand.OLD_WORKS)
-	_call_in = _card_layer(CALL_IN_NODE)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -378.0
-	panel.offset_right = -18.0
-	panel.offset_top = 132.0
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(Palette.CHARCOAL, 0.9)
-	style.border_color = Palette.SLATE_INK
-	style.border_width_left = 6
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
-	style.content_margin_top = 12.0
-	style.content_margin_bottom = 12.0
-	panel.add_theme_stylebox_override("panel", style)
-	_call_in.get_child(0).add_child(panel)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(box)
-	box.add_child(_label(String(card["title"]), words, 26, Palette.LEDGER_CREAM))
-	var line := _label(String(card["line"]), words, 16, Palette.SAND)
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(line)
-	for stat in card["stats"] + [card["likes"]]:
-		box.add_child(_label("%s: %s" % [stat[0], stat[1]], words, 15, Palette.SLATE_INK))
-	_call_in_left = float(card["duration_s"])
-
-
 func show_hired() -> void:
 	dismiss_hired()
 	var card := LoreRows.HIRED_CEREMONY
@@ -648,13 +608,6 @@ func show_hired() -> void:
 	_hired_left = float(card["duration_s"])
 
 
-func dismiss_call_in() -> void:
-	_call_in_left = 0.0
-	if is_instance_valid(_call_in):
-		_call_in.queue_free()
-	_call_in = null
-
-
 func dismiss_hired() -> void:
 	_hired_left = 0.0
 	if is_instance_valid(_hired):
@@ -663,28 +616,20 @@ func dismiss_hired() -> void:
 
 
 func _exit_tree() -> void:
-	dismiss_call_in()
 	dismiss_hired()
 
 
 func _input(event: InputEvent) -> void:
-	if _call_in_left <= 0.0 and _hired_left <= 0.0:
+	if _hired_left <= 0.0:
 		return
 	var accept := InputMap.has_action("ui_accept") and event.is_action_pressed("ui_accept")
 	var cancel := InputMap.has_action("ui_cancel") and event.is_action_pressed("ui_cancel")
 	var jump := InputMap.has_action("cl_jump") and event.is_action_pressed("cl_jump")
 	if accept or cancel or jump:
-		dismiss_call_in()
 		dismiss_hired()
 
 
 func _step_cards(delta: float) -> void:
-	if _call_in_left > 0.0:
-		_call_in_left -= delta
-		if _call_in_left <= 0.0:
-			dismiss_call_in()
-		else:
-			_fade(_call_in, _call_in_left)
 	if _hired_left > 0.0:
 		_hired_left -= delta
 		if _hired_left <= 0.0:
