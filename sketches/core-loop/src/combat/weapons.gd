@@ -218,6 +218,15 @@ const FLY_PULL_LEAD := 0.2
 const LEDGER_KNOCK := EventKinds.IMPACT["ledger"]["knock"]
 const CANNON_LANE_REACH := 26.0
 const LANE_DAMAGE := 30.0
+# Two hooks in a row: how fast the machine flies, for how long at most, how near counts as there,
+# what the crash does, and how long a machine hangs on a wall.
+const TIE_SPEED := 48.0
+const TIE_SECONDS := 2.0
+const TIE_TOUCH := 0.6
+const TIE_DAMAGE := 34.0
+const TIE_RADIUS := 5.0
+const TIE_KNOCK := 16.0
+const PIN_SECONDS := 6.0
 # A shot that throws the ball on, and what it gives up in reach.
 const KICK_PUSH := 7.0
 const KICK_REACH := 0.55

@@ -87,6 +87,10 @@ func _show_turns() -> void:
 				_stub_gun()
 			"shell_rack":
 				_shell_rack()
+			"two_weights":
+				_two_weights()
+			"wall_spike":
+				_wall_spike()
 
 
 func _pole_rack() -> void:
@@ -226,6 +230,26 @@ func _shell_rack() -> void:
 		shell.height = 0.26
 		shell.radial_segments = 8
 		_shells.append(_part(self, shell, brass, Vector3(-1.01 + 0.107 * i, 0.525, 0.42)))
+
+
+func _two_weights() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_bar(Vector3(-1.00, 0.50, 0.42), Vector3(-0.70, 0.50, 0.42), _dark())
+	_drum(Vector3(-0.98, 0.50, 0.42), 0.09, 0.20, brass)
+	_drum(Vector3(-0.72, 0.50, 0.42), 0.09, 0.20, brass)
+
+
+func _wall_spike() -> void:
+	var brass := PropMeshes.weathered_material(Palette.BRASS, 0.42, 0.6)
+	_box(Vector3(-0.80, 0.16, 0.42), Vector3(0.05, 0.42, 0.08), _dark())
+	_box(Vector3(-0.72, 0.50, 0.42), Vector3(0.06, 0.28, 0.28), _dark())
+	var spike := CylinderMesh.new()
+	spike.top_radius = 0.0
+	spike.bottom_radius = 0.07
+	spike.height = 0.32
+	spike.radial_segments = 8
+	_part(self, spike, brass, Vector3(-0.90, 0.50, 0.42)).rotation.z = PI * 0.5
 
 
 func _bar(from: Vector3, to: Vector3, material: Material) -> void:

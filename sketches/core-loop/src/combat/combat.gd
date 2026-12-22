@@ -62,6 +62,7 @@ const BallTuning := preload("res://src/movement/tuning.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const ConsumablesRuntime := preload("res://src/combat/consumables_runtime.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
+const PatchKit := preload("res://src/combat/patch_kit.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -312,6 +313,7 @@ var _wake := {}
 var _exposed := {}
 var last_cannon_paint := {}
 var tally := TallyKit.new()
+var patch := PatchKit.new()
 var consumables := ConsumablesRuntime.new()
 var bay: int:
 	get:
@@ -563,6 +565,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.dismounted.connect(_on_launched_off)
 	consumables.setup(ctx, self)
 	tally.setup(ctx, self)
+	add_child(patch)
+	patch.setup(ctx, self)
 	ctx.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
 		var smash = ctx.player.abilities
 		if smash.cap(AbilityState.SMASH, "flavour", "") != "stamp":
@@ -4818,6 +4822,7 @@ func _reset_cards() -> void:
 
 func _step_cards(delta: float, shots: Array) -> void:
 	tally.step(delta, shots)
+	patch.step(delta)
 
 
 func _card_aim() -> Dictionary:

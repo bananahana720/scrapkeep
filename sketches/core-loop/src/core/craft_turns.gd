@@ -71,6 +71,16 @@ const ROWS := {
 				"dead": ["c_quick_lane", "c_lane_fever", "c_plate_fever", "c_lane_tempo", "c_rush_fever", "c_snap_battery"]},
 		]},
 	],
+	"line_splicer": [
+		{"after_world": 1, "pair": [
+			{"id": "turn_p_crash", "name": "Into Each Other", "effect": "Hook another machine. The last one hits it.",
+				"key": "line", "icon": "ab_patch_line", "tags": ["burst", "air"],
+				"rig": "two_weights", "knob": {"tie_crash": true}, "dead": []},
+			{"id": "turn_p_pin", "name": "Hang Them Up", "effect": "Hook a machine, then a wall. It hangs.",
+				"key": "line", "icon": "ab_patch_line", "tags": ["traps", "burst"],
+				"rig": "wall_spike", "knob": {"tie_pin": true}, "dead": []},
+		]},
+	],
 }
 
 

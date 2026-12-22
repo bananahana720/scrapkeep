@@ -20,6 +20,8 @@ const CARDS := {
 	"turn_l_circuit": [Art.SURGE, ["4", "stay. Lap them, faster"], ["They no longer pull"]],
 	"turn_c_kick": [Art.SURGE, ["Shoot in rhythm, roll faster"], ["Your lanes reach half as far"]],
 	"turn_c_load": [Art.BLAST, ["Roll far, then clear a row"], ["An early shot is feeble"]],
+	"turn_p_crash": [Art.HOOK, ["Each hook throws the last machine"], ["Walls lay no wire"]],
+	"turn_p_pin": [Art.GRIP, ["Pile machines on one wall"], ["Two machines lay no wire"]],
 	"s_cannonball": [Art.VAULT_ARC, ["Kick off a wall"], ["Zap nearby machines"]],
 	"s_face_runner": [Art.AIR_STEP, ["Kick off a wall"], ["Jump again"]],
 	"s_beachhead": [Art.REACH, ["2×", "wall reach"], ["Plant a pylon from afar"]],
