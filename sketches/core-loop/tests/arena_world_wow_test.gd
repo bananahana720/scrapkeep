@@ -32,8 +32,14 @@ func _run() -> void:
 	t.eq("pit has its own lighting phase", dress.phase_visual_state().phase, 4)
 	Harness.enter_world(game, 3)
 	var mind = Harness.module(game, 3)
-	var mesas := mind.pad.find_child("DistantMesas", true, false) as MultiMeshInstance3D
-	t.check("stepped horizon surrounds summit", mesas != null and mesas.multimesh.instance_count == 7 and mesas.multimesh.mesh.get_aabb().size.y > 75.0)
+	var land = mind.pad.find_child("FarLand", true, false)
+	if land != null:
+		land.finish()  # without a park behind it the arena's own distance is still loading here
+	t.check("the sea of cloud and its pillars go on behind the summit", land != null and land.is_visible_in_tree()
+		and land.global_position.is_zero_approx() and land.find_child("CloudSea", true, false) != null)
+	var towers := land.find_child("Towers", true, false) as MeshInstance3D if land != null else null
+	t.check("dead clock towers stand out there with their lights on", towers != null and towers.visible
+		and is_equal_approx(towers.material_override.get_shader_parameter("lights"), 1.0))
 	var islands: Array = mind.pad.find_children("WindIsland*", "MeshInstance3D", true, false)
 	t.eq("three turbine pads", islands.size(), 3)
 	for pad in islands:

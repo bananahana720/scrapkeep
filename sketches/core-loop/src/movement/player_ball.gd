@@ -295,13 +295,18 @@ func drive_heading() -> Vector3:
 
 # The level way the player holds, whatever the ball rolls on: up to length 1, zero with no key held.
 func held_heading() -> Vector3:
-	return Vector3(drive_basis.x.x, 0.0, drive_basis.x.z) * intent.move.x - Vector3(drive_basis.z.x, 0.0, drive_basis.z.z) * intent.move.y
+	return Rules.level_way(intent, drive_basis)
 
 
 func add_external_accel(accel: Vector3) -> void:
 	if _frozen:
 		return
 	_rigid.external_accel += accel
+
+
+# For this tick the ground turns the ball by its own rule, as a water tube does, so W+D does not add its own.
+func steered_by_ground() -> void:
+	_rigid.ground_steers = not _frozen
 
 
 func set_frozen(frozen: bool) -> void:
