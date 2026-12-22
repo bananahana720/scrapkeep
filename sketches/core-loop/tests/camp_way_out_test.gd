@@ -19,6 +19,7 @@ const DRIVE_S := 9.0
 const AT_THE_ROCK := [[Vector2(-4.0, 95.0), 180.0], [Vector2(10.0, 95.0), 172.0], [Vector2(-25.0, 90.0), 200.0],
 	[Vector2(35.0, 80.0), 150.0], [Vector2(60.0, 30.0), 90.0], [Vector2(-60.0, 30.0), 270.0]]
 # A round through Camp, past everything and behind the gate.
+const ROUND_MPS := 9.0
 const ROUND := [Vector2(-14.0, -45.0), Vector2(-28.0, -84.0), Vector2(0.0, -92.0), Vector2(26.0, -84.0), Vector2(52.0, -62.0)]
 
 var _t := T.new("camp_way_out_test")
@@ -50,8 +51,8 @@ func _run() -> void:
 	await _rock()
 	await _round()
 	await _fall()
-	await _way_out("beside the gate", Vector2(15.0, -100.0), Vector3(3.0, 0.0, -19.0), false)
-	await _way_out("far beside the gate, slowly", Vector2(48.0, -106.0), Vector3(1.0, 0.0, -4.0), false)
+	await _way_out("beside the gate", Vector2(15.0, Gate.GONE_Z + 8.0), Vector3(3.0, 0.0, -19.0), false)
+	await _way_out("far beside the gate, slowly", Vector2(48.0, Gate.GONE_Z + 2.0), Vector3(1.0, 0.0, -4.0), false)
 	await _way_out("in the gate, slowly", Vector2(0.0, -70.0), Vector3(0.0, 0.0, -2.5), true)
 	quit(_t.verdict())
 
@@ -114,7 +115,7 @@ func _round() -> void:
 				break
 			continue
 		_game.camera.snap(to.normalized())
-		_source.hold = {"move": Vector2(0.0, 1.0)}
+		_source.hold = {"move": Vector2(0.0, 1.0) if _game.player.planar_velocity().length() < ROUND_MPS else Vector2.ZERO}
 		await physics_frame
 		if _game.flow.state_name() != "title":
 			break

@@ -9,7 +9,7 @@ const Recipes := preload("res://src/world/park/park_recipes.gd")
 # Slower than this a ball stands.
 const STANDS_MPS := 0.6
 # North of this, in Camp's metres, over the last bank, a ball on its way out has left.
-const GONE_Z := -124.0
+const GONE_Z := -116.0
 # In the gate's own metres, its mouth towards +Z.
 const CRADLE_X := 2.3
 const CRADLE_Z := [-3.4, 2.9]
