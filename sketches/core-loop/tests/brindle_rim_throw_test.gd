@@ -3,6 +3,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
+const Works := preload("res://src/boss/brindle_works.gd")
+const Hazard := preload("res://src/boss/hazard.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -28,6 +30,7 @@ const MAX_Y_REL := 20.0
 const MAX_R := Arena.BANK_R + 1.5
 const PRESS := 25.0
 
+# PLANT --plant-early-bank -> [90 Hz overlapping bank burns wait for landing and share one hit]
 var _t := T.new("brindle_rim_throw_test")
 var _game
 var _boss
@@ -404,6 +407,7 @@ func _run() -> void:
 
 	Engine.time_scale = 1.0
 	for hz in [60, 90, 120]:
+		_check_bank(hz)
 		for phase in [1, 2, 3]:
 			_check_marks(hz, phase, false)
 			_check_marks(hz, phase, true)
@@ -437,7 +441,7 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 				mark = h
 				match phase:
 					1:
-						at = h.centre + Arena.dir((h.a_from + h.a_to) * 0.5) * 10.0
+						at = h.centre + Arena.dir((h.a_from + h.a_to) * 0.5) * (h.r_in + h.r_out) * 0.5
 					2:
 						at = h.centre + Vector3.RIGHT * (h.r_in + h.r_out) * 0.5
 					3:
@@ -456,3 +460,30 @@ func _check_marks(hz: int, phase: int, cruise: bool, armored := false) -> void:
 	var verdict := "halves damage through armour" if armored else "takes a fifth from a stopped bare ball"
 	_t.check("%d Hz %s %s" % [hz, source, "spares a cruising ball" if cruise else verdict],
 		valid, "at %s, hits %s, lost %.1f of %.1f" % [at, _hits, cost, _game.run.max_hp])
+
+
+# Put a second burn under the ball one tick later. Leaving a stopped
+# ball on two simultaneous marks must still cost just one hit.
+func _check_bank(hz: int) -> void:
+	_reset_fight(4)
+	var at: Vector3 = _boss.arena.point_at(0.4, 50.0, 1.0)
+	var tick_seconds := 1.0 / hz
+	var doubled := false
+	var first := -1.0
+	for tick in 6 * hz:
+		Harness.put_ball(_game, at)
+		_boss.advance(tick_seconds)
+		if not doubled and not _boss.active_hazards().is_empty():
+			var twin := Hazard.new()
+			twin.ground = _boss.arena.ground
+			Works.heat_bank(twin, _boss.arena)
+			if hz == 90 and T.plant_active("--plant-early-bank"):
+				twin.warn_seconds = Hazard.MIN_WARN
+			_boss.arena.add_child(twin)
+			_boss.hazards.append(twin)
+			doubled = true
+		if first < 0.0 and not _hits.is_empty():
+			first = (tick + 1) * tick_seconds
+	_t.check("%d Hz overlapping bank burns wait for landing and share one hit" % hz,
+		doubled and first + tick_seconds >= Rules.EJECT_FLIGHT + Rules.SLAG_WARN and _hits.size() == 1
+			and _hits[0].source == "brindle_slag", "first %.3f, hits %s" % [first, _hits])

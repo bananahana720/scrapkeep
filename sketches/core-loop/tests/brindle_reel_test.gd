@@ -187,6 +187,10 @@ func _run_hook_brace_probe(plant: String) -> Dictionary:
 		while commit_idx < _commits.size():
 			var row: Dictionary = _commits[commit_idx]
 			commit_idx += 1
+			# The bank can boil during the lead. Only hull warnings
+			# count as a lead or a hook for the brace clock.
+			if row["id"] not in ["charge", "charge_wall"]:
+				continue
 			if not lead_seen:
 				lead_seen = true
 			elif hook_commit_at < 0.0:

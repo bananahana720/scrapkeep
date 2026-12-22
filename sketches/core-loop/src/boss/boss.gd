@@ -74,6 +74,7 @@ const CHARGE_HOOK := "hook"
 var _charge := {}
 var _hook_token := 0
 var _grace := {}
+var _safe_until := 0.0
 var _eject := {}
 var _ship_angle := 0.0
 var _crest: Node3D
@@ -194,6 +195,7 @@ func exit_arena() -> void:
 	hazards.clear()
 	_pickups.clear()
 	_grace.clear()
+	_safe_until = 0.0
 	_cranes = [{}, {}]
 	_wave = null
 	_braked_until = 0.0
@@ -367,6 +369,7 @@ func _enter_phase(next: int) -> void:
 			_slag_turn = 0
 			_combo_left = -1
 		3:
+			_next_attack = clock
 			ship.shed_armour()
 			ship.cockpit_open(true, "enter_scuttle")
 			_combo_left = -1
@@ -562,7 +565,8 @@ func _commit_crane(i: int, ball: Vector3) -> bool:
 	var sweep := 1.0 if i == 0 else -1.0
 	var h = _new_hazard()
 	h.fine_lines = true
-	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, Rules.CRANE_BAND, bearing - sweep * Rules.CRANE_SPAN * 0.5,
+	var band := Works.sweep_band(to_ball.length())
+	h.commit_sector("crane_%d" % i, Hazard.Threat.Type.WAVE, centre, band, bearing - sweep * Rules.CRANE_SPAN * 0.5,
 		bearing + sweep * Rules.CRANE_SPAN * 0.5, Rules.CRANE_REACH, ChallengeDials.tell("brindle", Rules.CRANE_WARN, Hazard.MIN_WARN), Rules.CRANE_SWEEP)
 	var previous = _cranes[1 - i].get("hazard")
 	h.hold_fill_until_clear(previous)
@@ -611,7 +615,7 @@ func _step_crane(i: int, delta: float, ball: Vector3) -> void:
 			glow = 1.0
 			ship.cue("crane_sweep", h.get_instance_id())
 			at = _head(h, h.sweep_angle(), head_r)
-			if not c["caught"] and h.contains(ball) and _swept(h, ball) and not _ball_cruising():
+			if not c["caught"] and h.contains(ball) and _swept(h, ball) and not _ball_cruising() and clock >= _safe_until:
 				c["caught"] = true
 				catches += 1
 				_marked_hit("crane")
@@ -672,6 +676,8 @@ func _machine_hit(part: String, done: bool) -> void:
 
 
 func _marked_hit(source: String) -> void:
+	# A bow hit can throw the ball onto live slag in the same tick.
+	_safe_until = clock + Rules.SLAG_GRACE
 	var run = ctx.run
 	if run.has_method("big_hit"):
 		run.big_hit(source)
@@ -1027,7 +1033,7 @@ func _slag_band(turn: int) -> Vector2:
 		0:
 			return Arena.RING_A
 		1:
-			return Arena.RING_B
+			return Vector2(Arena.RING_B.x - 3.0, Arena.FLOOR_R)
 		_:
 			return Rules.FURNACE_CLOSE_BAND
 
@@ -1149,6 +1155,12 @@ func _drop_drone(at: Vector3) -> void:
 
 
 func _step_vents(ball: Vector3) -> void:
+	if clock >= _next_attack and Works.bank_ready(phase, phase_clock) and not _in_transition():
+		var mark = _new_hazard()
+		Works.heat_bank(mark, arena)
+		_add_hazard(mark)
+		_publish("boss_attack_telegraphed", [mark.attack_id, mark.warn_seconds])
+		_next_attack = clock + mark.warn_seconds + mark.live_seconds
 	if phase == 2 and not _in_transition() and works.open_vent(ball, ctx.player.planar_velocity()):
 		works.score(phase, ball, "cap_1")
 
@@ -1159,7 +1171,6 @@ func _slag_hit(h, ball: Vector3, skim := false) -> void:
 	_marked_hit("brindle_slag")
 	if not ctx.flow.in_play():
 		return
-	_grace[h.get_instance_id()] = clock + Rules.SLAG_GRACE
 	if ctx.calm:
 		return
 	var r: float = arena.radius_of(ball)
@@ -1279,10 +1290,10 @@ func _commit_charge(cued := false) -> void:
 	var ball_heading := _aim_at(ball)
 	var into_wall := (works.hits + 1) * 7.5 <= phase_clock or to_ball.length() + Rules.CHARGE_OVERSHOOT >= _travel_to_rim(from, ball_heading)
 	var aim := ball
-	if not into_wall:
+	if not into_wall or to_ball.length() > 20.0:
 		aim = PackPressure.lead_aim(ctx.player, from, warn, Rules.CHARGE_SPEED, half + CHARGE_REACH, half + Tuning.RADIUS)
 	var to_aim := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
-	var heading := ball_heading if into_wall else _aim_at(aim)
+	var heading := _aim_at(aim)
 	var to_wall := _travel_to_rim(from, heading)
 	if into_wall and to_wall < CHARGE_MIN_LANE:
 		heading = -heading
@@ -1334,7 +1345,7 @@ func _run_charge(delta: float, ball: Vector3) -> void:
 			and (not h.cued or h.age >= h.warn_seconds + 0.025):
 		var along: float = h.lane_along(ball)
 		if along >= front_before - 1.0 and along <= front + CHARGE_REACH:
-			_charge_hit(h, ball, _ball_cruising())
+			_charge_hit(h, ball, _ball_cruising() or clock < _safe_until)
 			if not ctx.flow.in_play():
 				return
 	var will_hook: bool = not _charge["into_wall"] and not _charge.get("cued", false) \
@@ -1422,6 +1433,7 @@ func _begin_eject() -> void:
 	_cancel_hazards()
 	_spill_break()
 	state = EJECT
+	_next_attack = clock
 	phase = CHASE_PHASE
 	works.enter(phase)
 	phase_clock = 0.0
@@ -1716,7 +1728,7 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 				for k in 8:
 					var ang := TAU * float(k) / 8.0
 					var rim_pt: Vector3 = h.centre + Vector3(cos(ang), 0.0, sin(ang)) * h.r_out
-					if works.cooled(rim_pt):
+					if h.excluded.is_valid() and h.excluded.call(rim_pt):
 						continue
 					FxLibrary.burst(arena, "brass_spark", Vector3(rim_pt.x, arena.ground(rim_pt) + 0.5, rim_pt.z), 5)
 		if h.is_live() and h.is_hostile() and h.type != Hazard.Threat.Type.WAVE and not h.has_meta("fx27_flashed"):
@@ -1725,7 +1737,7 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 				ship.trigger_strike_flash()
 		if h.shape == Hazard.Shape.ANNULUS and h.is_live() \
 				and (not h.cued or h.age >= h.warn_seconds + 0.025):
-			if h.contains(ball) and clock >= _grace.get(h.get_instance_id(), -1.0):
+			if h.contains(ball) and clock >= _safe_until:
 				_slag_hit(h, ball, _ball_cruising())
 				if not ctx.flow.in_play():
 					return
@@ -1742,7 +1754,7 @@ func _step_hazards(delta: float, ball: Vector3) -> void:
 
 func _on_crust(h, ball: Vector3) -> bool:
 	var r: float = arena.radius_of(ball)
-	return r >= h.r_in and r <= h.r_out and ball.y - arena.ground(ball) <= h.reach and works.cooled(ball)
+	return r >= h.r_in and r <= h.r_out and ball.y - arena.ground(ball) <= h.reach and h.excluded.is_valid() and h.excluded.call(ball)
 
 
 func floor_y() -> float:

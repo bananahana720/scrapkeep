@@ -9,6 +9,7 @@ const View := preload("res://src/boss/brindle_view.gd")
 const Load := preload("res://src/boss/crane_load.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
+const BANK_LIVE := Rules.SLAG_LIVE + Rules.SLAG_WARN
 const QUOTAS := [0, 4, 4, 6]
 const VALVE_SKEW := [0.48, -0.48, 0.48, -0.48]
 var loads: Array[Load] = []
@@ -341,6 +342,8 @@ func watch(focus: Node3D, phase: int) -> void:
 func signal_order(mark) -> void:
 	if _river != null:
 		_river.chair.warn(mark.warn_seconds)
+	if _audio != null and mark.attack_id == "slag_ring_bank":
+		_audio.play_at("boss_attack_telegraphed", mouth(), 0.0, 1.0, "SFX", "tele_slag_ring")
 
 
 func board_scooter(fallback: Vector3) -> Vector3:
@@ -408,6 +411,26 @@ func obstacle(from: Vector3, heading: Vector3, bow: float, length: float, width:
 func crush(obstacle_hit: Dictionary) -> void:
 	obstacle_hit.part.hide()
 	_burst.call(self, "brass_spark", obstacle_hit.at, 28)
+
+
+# The wreck has only two boils left once the admiral abandons ship.
+static func bank_ready(phase: int, elapsed: float) -> bool:
+	var since_launch := elapsed - Rules.EJECT_FLIGHT
+	return since_launch >= 0.0 and (phase == 3 or (phase == 4 and since_launch < 2.0 * (Rules.SLAG_WARN + BANK_LIVE)))
+
+
+# The rising bank is above the waterline. Even when all four valves
+# are open, the outer lip can boil. Always leave the crossings intact.
+static func heat_bank(mark, arena) -> void:
+	mark.commit_annulus("slag_ring_bank", mark.Threat.Type.INSTANT, arena.global_position,
+		Vector2(arena.FLOOR_R, arena.BANK_R - 3.0), Rules.SLAG_REACH, Rules.SLAG_WARN, BANK_LIVE)
+
+
+static func sweep_band(distance: float) -> Vector2:
+	# Run the carriage out along the jib before the tell. The marked
+	# strip stays the same width and remains fixed once committed.
+	var extension := clampf(distance - 12.0, 0.0, 21.0)
+	return Rules.CRANE_BAND + Vector2.ONE * extension
 
 
 static func landing(arena, ball: Vector3, velocity: Vector3) -> float:
