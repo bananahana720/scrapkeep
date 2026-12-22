@@ -9,13 +9,6 @@ const T := preload("res://tests/support/t.gd")
 var _t := T.new("ground_traces_test")
 
 
-class Yard extends RefCounted:
-	var park := {}
-
-	func material_at(x: float, _z: float) -> String:
-		return "net" if x > 300.0 else ("concrete" if x > 100.0 else "sand")
-
-
 func _initialize() -> void:
 	var track := {"id": "bend", "kind": "track", "points": [[0, 0], [8, 40], [0, 80]]}
 	var marks := _marks([track])
@@ -43,10 +36,14 @@ func _ground(x: float, z: float, lift: float) -> Vector3:
 	return Vector3(x, 0.12 * z + 0.8 * sin(z * 0.12) + 0.05 * x + lift, z)
 
 
+func _surface(at: Vector3) -> String:
+	return "net" if at.x > 300.0 else ("concrete" if at.x > 100.0 else "sand")
+
+
 func _marks(rows: Array) -> Array:
-	var yard := Yard.new()
-	yard.park = {"trace_rows": rows}
-	var built := GroundTraces.build(root, yard, _ground, 1)
+	var park := Node3D.new()
+	root.add_child(park)
+	var built := GroundTraces.build(park, rows, _ground, _surface, 1)
 	_t.check("nothing solid", built.find_children("*", "CollisionObject3D", true, false).is_empty())
 	return built.get_children()
 

@@ -83,7 +83,7 @@ def shape(tile, rng):
         # The back of the ball steps out a little, and comes back.
         sway = 0.17 * slide * np.sin(slide * 5.2)
     u = UU - sway
-    ragged = 0.018 * noise(rng, 0.09, 0.12, gone(tile)) * free
+    ragged = (0.022 * noise(rng, 0.09, 0.12, gone(tile)) + 0.026 * noise(rng, 0.3, 0.45, gone(tile))) * free
     band_m = BAND_M + 0.24 * step(0.15, 1.0, slide)
     band = 1.0 - step(band_m - 0.05, band_m + 0.025, np.abs(u) + ragged)
     wheel_m = WHEEL_M + 0.06 * slide
@@ -128,6 +128,10 @@ def dust(tile, rng):
     fine = noise(rng, 0.03, 0.035)
     combed = streaks(tile, rng, 0.035, 0.9)
     crumbs = np.maximum(0.0, noise(rng, 0.045, 0.05) - 0.35) * (0.25 + lip + slide)
+    # Where the ground was loose it fell back in, and the band lets it show.
+    patchy = step(-0.75, 0.35, noise(rng, 0.35, 0.7, gone(tile)) + 0.5 * noise(rng, 0.11, 0.16, gone(tile)))
+    patchy = 1.0 - (1.0 - patchy) * loose(tile) * (1.0 - pool)
+    grain = np.maximum(0.0, noise(rng, 0.028, 0.04) - 0.5) * loose(tile)
     hollow = 1.0 - np.clip(np.abs(u) / (BAND_M + 0.24 * slide), 0.0, 1.0) ** 2
     height = -0.030 * band * (0.55 + 0.45 * hollow) - 0.034 * wheel + 0.020 * lip + 0.014 * crumbs
     height += (0.0012 + 0.008 * slide) * combed * band + 0.0008 * fine - 0.045 * pool * (0.6 + 0.4 * hollow)
@@ -136,8 +140,8 @@ def dust(tile, rng):
         heap = np.exp(-(((VV - LONG_M + 0.75) / 0.2) ** 2)) * step(0.85, 0.35, np.abs(u))
         height += 0.05 * heap * (0.8 + 0.3 * noise(rng, 0.12, 0.12))
         lip = np.maximum(lip, heap)
-    strength = np.clip(np.maximum.reduce([0.86 * band, 0.95 * wheel, 0.72 * lip]), 0.0, 1.0)
-    tone = 0.60 + 0.05 * combed * band + 0.03 * fine
+    strength = np.clip(np.maximum.reduce([(0.52 + 0.34 * patchy) * band, 0.95 * wheel, 0.72 * lip]), 0.0, 1.0)
+    tone = 0.40 + 0.09 * combed * band + 0.05 * fine + 0.10 * (1 - patchy) * band + 0.5 * grain
     tone = tone * (1 - wheel) + 0.17 * wheel
     tone = tone * (1 - 0.34 * pool) * (1 - 0.30 * slide * band * (0.6 + 0.4 * combed))
     # The foot of the band's edge lies in its own shade.
@@ -154,13 +158,13 @@ def hard(tile, rng):
     combed = streaks(tile, rng, 0.022, 1.3)
     worn = 0.5 + 0.5 * noise(rng, 0.16, 0.5, gone(tile))
     pores = np.maximum(0.0, noise(rng, 0.025, 0.03) - 0.45)
-    rubbed = band * np.clip(0.62 + 0.25 * combed + 0.18 * worn - 0.6 * pores, 0.0, 1.0)
+    rubbed = band * np.clip(0.60 + 0.24 * combed + 0.22 * worn - 0.6 * pores, 0.0, 1.0)
     line = wheel * np.clip(0.86 + 0.16 * combed - 0.5 * pores, 0.0, 1.0)
     burnt = band * slide * np.clip(0.55 + 0.75 * combed, 0.0, 1.0)
-    strength = np.clip(np.maximum.reduce([0.62 * rubbed, 0.92 * line, 0.95 * burnt, 0.85 * pool * (0.75 + 0.25 * worn)]), 0.0, 1.0)
-    tone = 0.36 * (1 - wheel) + 0.07 * wheel
+    strength = np.clip(np.maximum.reduce([0.88 * rubbed, 0.92 * line, 0.95 * burnt, 0.95 * pool * (0.75 + 0.25 * worn)]), 0.0, 1.0)
+    tone = (0.15 + 0.03 * combed) * (1 - wheel) + 0.05 * wheel
     tone = tone * (1 - 0.85 * np.clip(burnt * 1.3, 0, 1)) * (1 - 0.55 * pool)
-    rough = 0.36 + 0.12 * combed + 0.25 * wheel + 0.2 * burnt
+    rough = 0.30 + 0.12 * combed + 0.25 * wheel + 0.2 * burnt
     return tone, strength, np.zeros_like(UU), np.ones_like(UU), rough
 
 

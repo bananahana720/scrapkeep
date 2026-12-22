@@ -840,7 +840,7 @@ static func _load_state(state: BuildState) -> void:
 
 # Presentation can read the baker's surface without changing gameplay materials.
 func finish_at(point: Vector3, fallback: String) -> String:
-	if not is_ready() or _surface_slots.is_empty():
+	if _surface_slots.is_empty():
 		return fallback
 	var x := floori((point.x + HALF) / STEP)
 	var z := floori((point.z + HALF) / STEP)

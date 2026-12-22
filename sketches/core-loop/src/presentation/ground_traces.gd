@@ -23,6 +23,7 @@ const FADE_FROM_M := 150.0
 const FADE_OVER_M := 50.0
 const DUST := "dust"
 const HARD := "hard"
+# By what the baked surface says is there. A net takes no mark.
 const GROUNDS := {"sand": DUST, "sandstone": DUST, "tailings": DUST, "concrete": HARD, "basalt": HARD}
 # How much of a mark's own colour covers the ground's, and that colour, by world.
 const COLOUR_SHARE := {DUST: 0.5, HARD: 0.8}
@@ -42,14 +43,16 @@ static func _on_stage_built(stage: int, terrain_ref: WeakRef) -> void:
 		return
 	var map = terrain.map_for(stage)
 	if "park" in map and map.park.has("trace_rows"):
-		build(terrain.geometry_root(stage), map, terrain.ground_callable(stage), ParkDefs.world_of(stage))
+		var surface: Callable = terrain.park_ground(stage).finish_at.bind("sand")
+		build(terrain.geometry_root(stage), map.park["trace_rows"], terrain.ground_callable(stage), surface, ParkDefs.world_of(stage))
 
 
-static func build(parent: Node3D, map, ground: Callable, world: int) -> Node3D:
+# `ground` gives the solid ground's point at x, z, `surface` names what a point lies on.
+static func build(parent: Node3D, rows: Array, ground: Callable, surface: Callable, world: int) -> Node3D:
 	var root := Node3D.new()
 	root.name = "GroundTraces"
 	parent.add_child(root)
-	for row: Dictionary in map.park["trace_rows"]:
+	for row: Dictionary in rows:
 		var tiles: Array[Dictionary] = []
 		match String(row["kind"]):
 			"track":
@@ -59,7 +62,7 @@ static func build(parent: Node3D, map, ground: Callable, world: int) -> Node3D:
 			"stop":
 				tiles = _stop(row)
 		for tile in tiles:
-			_lay(root, tile, map, ground, world)
+			_lay(root, tile, ground, surface, world)
 	return root
 
 
@@ -131,16 +134,16 @@ static func _straight(from: Vector2, to: Vector2) -> Curve2D:
 	return curve
 
 
-static func _lay(root: Node3D, tile: Dictionary, map, ground: Callable, world: int) -> void:
+static func _lay(root: Node3D, tile: Dictionary, ground: Callable, surface: Callable, world: int) -> void:
 	var from: Vector2 = tile["from"]
 	var to: Vector2 = tile["to"]
 	var middle := (from + to) * 0.5
-	var kind: String = GROUNDS.get(map.material_at(middle.x, middle.y), "")
+	var centre: Vector3 = ground.call(middle.x, middle.y, 0.0)
+	var kind: String = GROUNDS.get(surface.call(centre), "")
 	if kind.is_empty():
 		return
 	var back: Vector3 = ground.call(from.x, from.y, 0.0)
 	var front: Vector3 = ground.call(to.x, to.y, 0.0)
-	var centre: Vector3 = ground.call(middle.x, middle.y, 0.0)
 	var aside := (to - from).orthogonal().normalized() * WIDE_M * 0.25
 	var along := (front - back).normalized()
 	var across: Vector3 = ground.call(middle.x + aside.x, middle.y + aside.y, 0.0) - ground.call(middle.x - aside.x, middle.y - aside.y, 0.0)

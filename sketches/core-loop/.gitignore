@@ -8,6 +8,7 @@ assets/music_ace/.gdignore
 !assets/textures/rubble/*.jpg.import
 !assets/textures/surfaces/*.webp.import
 !assets/textures/fx/*.png.import
+!assets/textures/traces/*.png.import
 !assets/textures/ui/*.png.import
 !assets/textures/camp/*.png.import
 !assets/textures/rubble/*.jpg.import
