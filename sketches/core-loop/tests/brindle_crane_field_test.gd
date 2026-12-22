@@ -24,6 +24,8 @@ const Ship := preload("res://src/boss/requisition.gd")
 const WardenRing := preload("res://src/presentation/warden_ring.gd")
 const T := preload("res://tests/support/t.gd")
 
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
+
 var _t := T.new("brindle_crane_field_test")
 var _game
 var _boss
@@ -264,7 +266,8 @@ func _check_sweeps(hz: int) -> void:
 	# order of the handover for the second pair of sweeps.
 	var starboard_at := -1
 	var together := false
-	for _tick in 23 * hz:
+	# The boss may hold its first attack this long for the player to see it (opening_beat.gd).
+	for _tick in int(23.0 + OpeningBeat.CAP_SECONDS) * hz:
 		var loads = _boss.works.loads
 		if starboard_at < 0 and not loads[1].is_dead():
 			together = not loads[0].is_dead()

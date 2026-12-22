@@ -2,6 +2,7 @@ extends Node
 
 const BackgroundLoads := preload("res://src/core/background_loads.gd")
 const HotFloor := preload("res://src/combat/hot_floor.gd")
+const OpeningBeat := preload("res://src/boss/opening_beat.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const Arena := preload("res://src/boss/arena.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
@@ -64,6 +65,7 @@ var _next_attack := 0.0
 var _unasked := 0.0
 var _last_open := -INF
 var _rebuffed_at := -INF
+var _opening := OpeningBeat.new()
 var _crane_turn := 0
 var _braked_until := 0.0
 var _wave: Requisition.FurnacePressure.Wave
@@ -472,6 +474,7 @@ func _enter_phase(next: int) -> void:
 		1:
 			_cranes = [{}, {}]
 			_next_attack = clock + Rules.INTRO_SECONDS
+			_opening.reset()
 			_crane_turn = 0
 			_unasked = 0.0
 			_combo_left = -1
@@ -645,7 +648,8 @@ func _step_cranes(delta: float, ball: Vector3) -> void:
 		var base_period := ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1)
 		_next_attack = minf(_next_attack, clock + minf(base_period * Rules.REEL_PERIOD_MULT, Rules.REEL_MAX_GAP))
 	_step_patience(delta, ball)
-	if clock >= maxf(_next_attack, _braked_until) and not (reeling() and _reel_plant == "stop"):
+	if clock >= maxf(_next_attack, _braked_until) and not (reeling() and _reel_plant == "stop") \
+			and not _opening.holding(ctx, ship, clock, Rules.INTRO_SECONDS):
 		var committed := _commit_crane(_crane_turn, ball)
 		if not committed:
 			committed = _commit_crane(1 - _crane_turn, ball)
