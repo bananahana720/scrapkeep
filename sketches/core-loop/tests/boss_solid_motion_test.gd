@@ -41,6 +41,7 @@ func _run() -> void:
 				game.flow.in_arena = true
 				await _fight(boss, row.boss, hz)
 				game.flow.in_arena = false
+				game.ctx.boss = game.boss
 	Engine.physics_ticks_per_second = original
 	t.check("found boss modules", not Worlds.ROWS.is_empty())
 	game.free()
