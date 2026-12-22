@@ -13,7 +13,7 @@ extends SceneTree
 # to where a ball comes from, and every field note of a park's zone has a row that carries its plate.
 # A park's reachable land stays under its cap, so no gap in its walls opens onto empty ground, and every place a ball
 # can roll or drop to has a way on to the landmark.
-# A cable takes every ball that comes near its start, so no stand, cache or vent stands that near to it or in the
+# A cable takes every ball that comes near its start, so no stand, cache, parts rack or vent stands that near to it or in the
 # way of the ball it carries (ZIP_GRAB_M, ZIP_SIDE_M).
 # Planted: a point outside the play area, a point under a rim wall, a secret and a ward on a line, a
 # secret turned away from the road, a note whose row lost its fragment, a cap the land exceeds, a hollow
@@ -141,20 +141,25 @@ func _audit_cables() -> void:
 				print("park_sites_reachable_test: known, %s: %s %s" % [ON_A_CABLE[key], key, blocked[label]])
 			else:
 				fresh.append("%s %s" % [label, blocked[label]])
-		t.check("%s: no stand, cache or vent in the way of a zip line" % map_id, fresh.is_empty(), "\n".join(fresh))
+		t.check("%s: no stand, cache, parts rack or vent in the way of a zip line" % map_id, fresh.is_empty(), "\n".join(fresh))
 	t.check("every stand on the known list is still on a cable", listed.is_empty(), "take off: %s" % str(listed))
 
 	var flume: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/park_flume.json"))
 	for planted: Vector2 in [Vector2(124, 330), Vector2(140, 362)]:
 		t.check("plant: a stand at %s, on the forecourt's zip line, fails" % planted,
 			_on_a_cable(flume, [["planted", planted]], ParkGround.ground("park_flume")).has("planted"))
+	flume["ring_rows"].append({"id": "planted", "at": [124, 330]})
+	t.check("plant: a parts rack at the start of the forecourt's zip line fails",
+		_on_a_cable(flume, _stands("park_flume", flume), ParkGround.ground("park_flume")).has("rack:planted"))
 
 
-# What a ball rolls up to in a park: every site the audit asks about, the cages and the vents.
+# What a ball rolls up to in a park: every site the audit asks about, the cages, the parts racks and the vents.
 func _stands(map_id: String, park: Dictionary) -> Array:
 	var out := _sites(map_id, park)
 	for cage in park.get("rescue_rows", []):
 		out.append(["rescue:" + String(cage["id"]), Vector2(float(cage["at"][0]), float(cage["at"][1]))])
+	for rack in park.get("ring_rows", []):
+		out.append(["rack:" + String(rack["id"]), Vector2(float(rack["at"][0]), float(rack["at"][1]))])
 	for row in park.get("contraption_rows", []):
 		if row["kind"] in VENT_KINDS:
 			out.append(["vent:" + String(row["id"]), Vector2(float(row["at"][0]), float(row["at"][-1]))])
