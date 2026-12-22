@@ -2,7 +2,7 @@ extends Node3D
 
 # A crew's sign: the activity's own shape, built the way its world's crews build. Steel: two cut
 # plates welded crosswise on a pipe, one caged lamp over them. Boards: a three-sided box of painted
-# planks on a square timber, the shape sawn out and a lantern inside. Pennant: the shape sewn on a
+# planks on a square timber, the shape sawn out, oiled paper behind the cut and a lantern inside. Pennant: the shape sewn on a
 # streaming cloth from a stayed mast, a caged lamp on top. All read from any side.
 # Lamp on: something waits here. Lamp blinking: it is running. Lamp out and the sign hanging by a
 # bolt: done.
@@ -30,8 +30,8 @@ const FALL_RAD := 1.5
 const KNOCK_M := Tuning.RADIUS + SignMeshes.PIPE_RADIUS_M + 0.1
 const LAMP_COLOR := Palette.AMBER
 const LAMP_ENERGY := 2.2
-# The lantern inside the boards fills the sawn shape, so it burns lower than a bare bulb.
-const LANTERN_ENERGY := 1.3
+# The lit paper in the boards is far wider than a bulb, so it burns lower or the shape blooms away.
+const LANTERN_ENERGY := 0.9
 const PENNANT_HANG_RAD := -1.35
 const TIMBER := Color("6e4c32")
 const CLOTH := Color("4a4238")
@@ -50,6 +50,7 @@ var _hinge: Node3D
 var _plates: Node3D
 var _lamp: MeshInstance3D
 var _bulb: StandardMaterial3D
+var _glow := LAMP_COLOR
 var _flag: Node3D
 var _fall := 0.0
 var _fall_axis := Vector3.RIGHT
@@ -97,9 +98,10 @@ func _build(tint: Color) -> void:
 	_hinge.position = Vector3(0.0, _width * 0.45, 0.0) if style == "pennant" else Vector3(BOLT, BOLT, 0.0) * _width
 	_head.add_child(_hinge)
 	_bulb = StandardMaterial3D.new()
-	_bulb.albedo_color = LAMP_COLOR
+	if style == "boards":
+		_glow = tint.lerp(LAMP_COLOR, 0.3).lightened(0.25)
 	_bulb.emission_enabled = true
-	_bulb.emission = LAMP_COLOR
+	_bulb.emission = _glow
 	match style:
 		"boards":
 			_plates = _lantern_box(tint)
@@ -148,7 +150,8 @@ func _lantern_box(tint: Color) -> Node3D:
 	box.name = "Plate"
 	var side := _width * SignMeshes.BOARD_MARGIN
 	var inset := side / (2.0 * sqrt(3.0))
-	var paint := _cut_away(PropMeshes.weathered_material(tint, 0.85, 0.0, 0.0, "", false))
+	# Old paint, dark enough that the lit cut stands out of it.
+	var paint := _cut_away(PropMeshes.weathered_material(tint.darkened(0.4), 0.85, 0.0, 0.0, "", false))
 	var mesh := face(shape, _width, style)
 	for turn in 3:
 		var view := _part("Sheet%d" % turn, mesh, paint)
@@ -161,7 +164,7 @@ func _lantern_box(tint: Color) -> Node3D:
 		var cap := _part("Lid", lid, wood)
 		cap.position.y = end * side
 		box.add_child(cap)
-	_lamp = _part("Lamp", PropMeshes.cached_mesh("crew_sign_lantern:%.2f" % side, _lantern_mesh.bind(side)), _bulb)
+	_lamp = _part("Lamp", PropMeshes.cached_mesh("crew_sign_screens:%s:%.2f" % [shape, _width], _screens_mesh.bind(shape, _width)), _bulb)
 	box.add_child(_lamp)
 	for turn in 2:
 		var wedge := _part("Wedge%d" % turn, PropMeshes.cached_mesh("crew_sign_wedge", _wedge_mesh), wood)
@@ -218,7 +221,7 @@ static func post_piece(length: float) -> MeshInstance3D:
 func set_height(centre: float) -> void:
 	_centre = centre
 	_head.position.y = centre
-	var top := centre
+	var top := centre + _width * 0.5
 	match style:
 		"boards":
 			top = centre - _width * SignMeshes.BOARD_MARGIN * 0.5
@@ -292,7 +295,7 @@ func _process(delta: float) -> void:
 
 func _light(lit: bool) -> void:
 	_bulb.emission_energy_multiplier = FlashGuard.emit(LANTERN_ENERGY if style == "boards" else LAMP_ENERGY) if lit else 0.0
-	_bulb.albedo_color = LAMP_COLOR if lit else Palette.CHARCOAL
+	_bulb.albedo_color = _glow if lit else Palette.CHARCOAL
 
 
 func _plate_pair(part_name: String, glyph: String, tint: Color, width: float) -> Node3D:
@@ -352,14 +355,18 @@ static func _lid_mesh(side: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var around := side / sqrt(3.0)
-	PropMeshes.bevel_cyl(st, Vector3.ZERO, around, around, 0.09, 3, 0.0, 0.5, Transform3D(Basis(Vector3.UP, PI / 6.0)))
+	PropMeshes.bevel_cyl(st, Vector3.ZERO, around, around, 0.09, 3, 0.0, 0.5, Transform3D(Basis(Vector3.UP, -PI / 6.0)))
 	return st.commit()
 
 
-static func _lantern_mesh(side: float) -> ArrayMesh:
+# The paper behind each sawn face, just wider than its cut.
+static func _screens_mesh(glyph: String, width: float) -> ArrayMesh:
+	var side := width * SignMeshes.BOARD_MARGIN
+	var paper := SignMeshes.plate(glyph, side * SignMeshes.SAWN * 1.04)
 	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	PropMeshes.bevel_cyl(st, Vector3.ZERO, side * 0.22, side * 0.22, side * 0.72, 10, side * 0.06)
+	for turn in 3:
+		var facing := Basis(Vector3.UP, turn * TAU / 3.0)
+		st.append_from(paper, 0, Transform3D(facing, facing.z * (side / (2.0 * sqrt(3.0)) - SignMeshes.BOARD_M)))
 	return st.commit()
 
 
