@@ -43860,6 +43860,169 @@
    "exception_why": "A kit of four independently placed parts, one draw each; a field find draws at most three of them. Limits asserted by the recipe and activities_test."
   },
   {
+   "class": "gate",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.83,
+      2.225,
+      0.0
+     ],
+     "name": "guide_neg_x",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      0.34,
+      4.45,
+      0.4
+     ]
+    },
+    {
+     "center": [
+      1.83,
+      2.225,
+      0.0
+     ],
+     "name": "guide_pos_x",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      0.34,
+      4.45,
+      0.4
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      4.67,
+      0.0
+     ],
+     "name": "head_box",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      4.0,
+      0.66,
+      0.76
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      2.262,
+      -0.087
+     ],
+     "name": "curtain",
+     "node": "ShutterCurtain",
+     "shape": "box",
+     "size": [
+      3.36,
+      4.308,
+      0.314
+     ]
+    }
+   ],
+   "draws": 5,
+   "id": "gallery_shutter",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "ShutterCurtain",
+    "ShutterFrame",
+    "ShutterWheel"
+   ],
+   "path": "res://assets/models/world_one/gallery_shutter.glb",
+   "pivot": "floor, middle; face towards -z (the approach)",
+   "provenance": {
+    "note": "Roller shutter in two iron guides under a riveted head box; red hand wheel and shaft on the -x side; hazard paint on the bottom bar",
+    "recipe": "tools/blender/world_one/canal_gallery_shutter.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.03,
+    5.0,
+    0.98
+   ],
+   "tris": 2958
+  },
+  {
+   "class": "gate",
+   "collision_boxes": [
+    {
+     "center": [
+      -1.83,
+      2.225,
+      0.0
+     ],
+     "name": "guide_neg_x",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      0.34,
+      4.45,
+      0.4
+     ]
+    },
+    {
+     "center": [
+      1.83,
+      2.225,
+      0.0
+     ],
+     "name": "guide_pos_x",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      0.34,
+      4.45,
+      0.4
+     ]
+    },
+    {
+     "center": [
+      0.0,
+      4.67,
+      0.0
+     ],
+     "name": "head_box",
+     "node": "ShutterFrame",
+     "shape": "box",
+     "size": [
+      4.0,
+      0.66,
+      0.76
+     ]
+    }
+   ],
+   "draws": 10,
+   "id": "gallery_shutter_torn",
+   "loader": "the Dam's canal rows (src/world/park/park_dam.json), to be wired",
+   "nodes": [
+    "ShutterFlap",
+    "ShutterFrame",
+    "ShutterRemnant",
+    "ShutterSlat1",
+    "ShutterSlat2",
+    "ShutterSlat3",
+    "ShutterSlat4",
+    "ShutterSlat5",
+    "ShutterWheel"
+   ],
+   "path": "res://assets/models/world_one/gallery_shutter_torn.glb",
+   "pivot": "floor, middle, as gallery_shutter",
+   "provenance": {
+    "note": "The frame and wheel as before; the top slats and ragged stubs still in the guides, the lower left peeled inward, five slats thrown through. Flap and slats are visual only",
+    "recipe": "tools/blender/world_one/canal_gallery_shutter.py"
+   },
+   "ships": true,
+   "size_m": [
+    4.03,
+    5.0,
+    4.77
+   ],
+   "tris": 3206
+  },
+  {
    "id": "head_gate_board",
    "path": "res://assets/models/world_one/head_gate_board.glb",
    "class": "prop",
@@ -49024,6 +49187,8 @@
   "foreman_clips",
   "foreman_kindness_pillar",
   "foreman_kindness_pillar_tripo",
+  "gallery_shutter",
+  "gallery_shutter_torn",
   "gallery_wash",
   "gallery_wash_detail1",
   "gallery_wash_detail2",
