@@ -1,19 +1,19 @@
 {
-  "bake_json_sha256": "c062fceb0026a2102b4597443e87842b6766281a963a7ba8e5476a6dc4349206",
+  "bake_json_sha256": "7a0430e5c99c333baa1ea5df004aebd2bfc79343717c0b21d91cf1dfb63a068d",
   "bite_masked": 0,
   "color_bytes": 5592404,
   "files": {
-    "region_col_0.bin": "5b87e399c0ac400a524435e4cf96af17ff6e6d8b159635397179ba2d769c3699",
+    "region_col_0.bin": "0ebd1f694dd79579d889fd97a657c30e0b3e63854e6a0a81811bef3573b969f0",
     "region_col_1.bin": "ed2ef51c30a4e1c3b42d9d1b74d5801b5f767bd1b20e1c7cb48aca79e0d6b2ee",
-    "region_col_2.bin": "37e77342d9f4acae776e672fab053c3cf6a1aa13e7a864aa355ce012db0dd7d9",
-    "region_col_3.bin": "8b9a3c07552322916a28e2039481d5333197723e95e97cff29b348d336b592cf",
-    "region_h_0.bin": "7ff831936e19a12b2a1461715a1a1f527badcb252bc946aab87847e07330d12e",
-    "region_h_1.bin": "3c92985551bde6e93d38a0af667c681bdfe24cc0cb276e63fcc47933e15d7eab",
-    "region_h_2.bin": "8568f6d0235f7ffe56ba7388a0c7aab3fc57f68400fa2d8154e06f48dba35c7d",
-    "region_h_3.bin": "b12664be2626d504f89d3431737adce2a37a39806e3325ac4ce695ee7c2fb54d"
+    "region_col_2.bin": "4653f6f000e8e3375bb5e6a3185f36a23be5f13cbedd916a8837687cfdddf584",
+    "region_col_3.bin": "3bb0ffa44f7ab7ec5b3d6d7d337d5706215e96673746d61f36083ca6a994a4e7",
+    "region_h_0.bin": "c3686cb680eebd280031f5c153dc7c092217d1623bbedd939ec433f23789601f",
+    "region_h_1.bin": "878cbe2e43bc3ea895d69454283a293b120c09e23a38eea4bc217cb8280c53fb",
+    "region_h_2.bin": "58c949e41ce77a4925f63811315c7c01494818f0f6dc0a305f68aeeb24fd6766",
+    "region_h_3.bin": "8331580ca3435cb40bceacd20e389834317bab21bebffa4bc1a0eea96c790af8"
   },
   "map": "park_flume",
-  "park_sha256": "0b232ea481430bdf853d951c278cb796a45048343f8b8751cd1149399c94f569",
+  "park_sha256": "c82a0405ec62b65e4f6a42029f7e99642c8ed16e4dc86fe74ac67ebf713ad86d",
   "region_size": 1024,
   "regions": [
     {
@@ -21,7 +21,7 @@
       "control": "",
       "height": "region_h_0.bin",
       "height_range": [
-        15.0,
+        5.81795597076416,
         219.125701904297
       ],
       "location": [
@@ -47,7 +47,7 @@
       "control": "",
       "height": "region_h_2.bin",
       "height_range": [
-        0.0,
+        -5.58002948760986,
         73.7522277832031
       ],
       "location": [

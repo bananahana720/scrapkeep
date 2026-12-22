@@ -105,7 +105,7 @@ const EXPOSED_FACES := {
 	"liner_weir_chute": LINER,
 	"liner_wasteway_chute": LINER,
 	"half_pipe_concrete": LINER,
-	"weir_apron": LINER,
+	"weir_apron": preload("res://assets/park/weir_apron.tres"),
 	"flume_intake_16": CONDUIT,
 	"flume_reach_120": CONDUIT,
 	"flume_siphon_span": CONDUIT,
@@ -185,8 +185,6 @@ const RELIEF := {
 	"landmark_penstock_tower": [
 		{"path": "res://assets/models/park/spillway_penstock.glb", "range_m": 568.0, "shadow": true},
 		{"path": "res://assets/models/park/spillway_weir_reach.glb", "range_m": 370.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_trestle_springs.glb", "range_m": 373.0, "shadow": false},
-		{"path": "res://assets/models/park/spillway_sluice_race.glb", "range_m": 390.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_penstock_banks.glb", "range_m": 295.0, "shadow": false},
 		{"path": "res://assets/models/park/spillway_forecourt_scree.glb", "range_m": 176.0, "shadow": false, "bank": true},
 		{"path": "res://assets/models/park/spillway_canal_banks.glb", "range_m": 315.0, "shadow": false},

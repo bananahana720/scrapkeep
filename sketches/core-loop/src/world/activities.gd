@@ -2531,7 +2531,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 			_surge_begin(s)
 			return
 		s.surge_wait = float(s.rule["fallback_s"])
-		s.view.word.text = SURGE_WORDS.open
+		s.view.word.text = SURGE_WORDS.open if not s.course is TroughCourse else ""
 		sluice_opened.emit(s.surge_row)
 		return
 	if not s.surge_live:
@@ -2543,7 +2543,7 @@ func _watch_surge(s: Site, delta: float, ball: Vector3) -> void:
 	var outcome: String = model.step(delta, ball, velocity)
 	ctx.player.add_external_accel(EventDirector.never_brake(s.course.shove(ball, velocity), velocity))
 	s.course.show_live(outcome == "", fmod(model.elapsed * 2.0, 1.0))
-	s.view.word.text = model.status()
+	s.view.word.text = model.status() if not s.course is TroughCourse else ""
 	if model.progress() - s.surge_shown >= RELAY_PROGRESS_STEP:
 		s.surge_shown = model.progress()
 		ctx.events.event_progress.emit(s.id, s.surge_shown)
