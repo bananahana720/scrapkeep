@@ -17,7 +17,6 @@ const RUBBER := Color(0.1, 0.1, 0.11)
 const STEEL := Color(0.62, 0.64, 0.66)
 const WOOD := Color(0.56, 0.38, 0.22)
 const BRASS := Color(0.85, 0.66, 0.3)
-const ARC_S := 0.75
 const LIE_S := 6.0
 
 var race := BarrowRace.new()
@@ -91,7 +90,7 @@ func _fly(dt: float) -> void:
 		return
 	_spilt += dt
 	for i in _load.size():
-		var k := clampf((_spilt - i * 0.04) / ARC_S, 0.0, 1.0)
+		var k := clampf(_spilt / BarrowRace.ARC_S, 0.0, 1.0)
 		_load[i].position = _from[i].lerp(_to[i], k) + Vector3.UP * sin(PI * k) * 3.2
 		if k < 1.0:
 			_load[i].rotate_x(12.0 * dt)

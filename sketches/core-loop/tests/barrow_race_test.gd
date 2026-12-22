@@ -17,6 +17,8 @@ func _initialize() -> void:
 		_fast_wins_slow_loses(hz)
 	for group in 24:
 		_keeps_clear_and_in_the_picture(group)
+	for pace: float in [8.0, 10.0, 12.0, 14.0, 16.0, 20.0, 24.0, 28.0, 32.0]:
+		_the_end_is_seen(pace)
 	_hit_on_the_way()
 	_a_ball_that_stops()
 	_only_who_goes_its_way()
@@ -30,16 +32,18 @@ func _barrow(seed_number := 3) -> BarrowRace:
 
 
 # Rolls a ball along the way at one pace. each: called with the ball after every step.
-func _roll(barrow: BarrowRace, hz: int, pace: float, aside := 0.0, each := Callable(), most_s := 20.0) -> Array:
+func _roll(barrow: BarrowRace, hz: int, pace: float, aside := 0.0, each := Callable(), most_s := 30.0) -> Array:
 	var told := []
 	var points: Array = WAY["way"]
 	var at := Vector2(aside, -40.0)
 	var leg := 1
+	var way := Vector2.DOWN
 	for i in int(most_s * hz):
-		var to := Vector2(points[leg][0] + aside, points[leg][1]) - at
-		if to.length() < pace / hz * 1.5 and leg < points.size() - 1:
+		if leg < points.size() and at.distance_to(Vector2(points[leg][0] + aside, points[leg][1])) < pace / hz * 1.5:
 			leg += 1
-		var way := to.normalized() if to.length() > pace / hz * 1.5 else Vector2(30.0, 60.0).normalized()
+		# Past the gate it rolls straight on.
+		if leg < points.size():
+			way = (Vector2(points[leg][0] + aside, points[leg][1]) - at).normalized()
 		at += way * pace / hz
 		barrow.step(1.0 / hz, Vector3(at.x, 1.0, at.y), Vector3(way.x, 0.0, way.y) * pace)
 		for thing in barrow.happened:
@@ -59,6 +63,26 @@ func _fast_wins_slow_loses(hz: int) -> void:
 	told = _roll(slow, hz, 12.0)
 	_t.eq("%d Hz: a slow ball loses, and it falls over from pride" % hz, told, ["start", "wins", "falls"])
 	_t.check("%d Hz: and keeps what it has" % hz, slow.loaded and slow.state == BarrowRace.FALLEN)
+
+
+# Whoever wins sees the load come down ahead, and whoever loses sees it fall over.
+func _the_end_is_seen(pace: float) -> void:
+	var barrow := _barrow()
+	var seen := {"down": -1, "fell": -1}
+	var spot := [Vector3.INF, 0.0]
+	_roll(barrow, 60, pace, 0.0, func(ball: Vector3, way: Vector3) -> void:
+		if not barrow.loaded and seen["down"] < 0:
+			if spot[0] == Vector3.INF:
+				spot[0] = barrow.spilt_at
+			spot[1] += 1.0 / 60.0
+			if spot[1] >= BarrowRace.ARC_S:
+				seen["down"] = int(_in_view(spot[0], ball, way))
+		if barrow.state == BarrowRace.FALLEN and seen["fell"] < 0 and barrow.t > 0.4:
+			seen["fell"] = int(_in_view(barrow.pos, ball, way)))
+	if barrow.loaded:
+		_t.eq("at %d m/s: the loser sees it fall over" % pace, seen["fell"], 1)
+	else:
+		_t.eq("at %d m/s: the winner sees the load come down" % pace, seen["down"], 1)
 
 
 func _keeps_clear_and_in_the_picture(group: int) -> void:

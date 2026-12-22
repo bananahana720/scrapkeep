@@ -25,17 +25,19 @@ const SPRINT := 26.0
 const HONEST_FROM := 0.7
 const HONEST_MPS := 18.0
 const LAG_M := 1.2
-# How far past the gate its load lands: this many seconds ahead of the ball, within these bounds.
-const SPILL_S := 0.7
-const SPILL_M := Vector2(8.0, 22.0)
+# Its load flies this long and comes down this far ahead of the ball, so that whoever won sees it land.
+const ARC_S := 0.75
+const SPILL_AHEAD_M := 13.0
+# Its lap of honour goes on ahead of the ball, but no further past the gate than there is room.
+const RUN_OUT_M := 30.0
 const TEASE_M := Vector2(-1.0, 4.0)
 const TEASE_S := 2.6
 
 const WAIT_S := 1.2
 const GIVE_UP_S := 7.0
 const LAP_M := 3.6
-const LAP_S := 2.4
-const TIP_S := 0.7
+const LAP_S := 1.9
+const TIP_S := 0.5
 const FALL_S := 0.45
 const KNOCK_GAP_S := 0.5
 
@@ -55,6 +57,7 @@ var wheel := 0.0
 # How far the tray is tipped out, 0 to 1, and whether anything is left in it.
 var tipped := 0.0
 var loaded := true
+var spilt_at := Vector3.ZERO
 var knock := ""
 var knocks := 0
 var t := 0.0
@@ -76,15 +79,19 @@ var _air_v := 0.0
 var _tumble := 0.0
 var _touched := 0.0
 var _raced := false
-var _spill := 0.0
+var _carry := 0.0
+var _out := 0.0
+var _run_out := RUN_OUT_M
 var _clock := 0.0
 
 
-# row: "way" the points from start to gate, "wide_m" how far to either side of it there is room.
+# row: "way" the points from start to gate, "wide_m" how far to either side of it there is room, "run_out_m" how much
+# clear ground there is past the gate.
 func setup(row: Dictionary, seed_number: int, floor_at: Callable) -> void:
 	_rng.seed = hash([seed_number, "barrow"])
 	_floor = floor_at
 	_half = float(row.get("wide_m", 6.0))
+	_run_out = float(row.get("run_out_m", RUN_OUT_M))
 	_way.clear()
 	_marks.clear()
 	for at in _rounded(row["way"]):
@@ -241,7 +248,8 @@ func _give_up() -> void:
 
 func _finish(ball_first: bool, along: float) -> void:
 	_raced = true
-	_spill = clampf(along * SPILL_S, SPILL_M.x, SPILL_M.y)
+	_carry = maxf(along, 0.0)
+	_out = 0.0
 	_turn_to(BEATEN if ball_first else LAP)
 	happened.append(["beaten" if ball_first else "wins", pos])
 
@@ -253,10 +261,11 @@ func _beaten(dt: float) -> void:
 	_place()
 	tipped = minf(tipped + dt / TIP_S, 1.0)
 	pitch = smoothstep(0.0, 1.0, tipped) * 0.75
-	if tipped > 0.6 and loaded:
+	if loaded:
 		loaded = false
-		var to := pos + _forward(_s) * _spill
+		var to := pos + _forward(_s) * minf(_carry * ARC_S + SPILL_AHEAD_M, _run_out)
 		to.y = float(_floor.call(to.x, to.z))
+		spilt_at = to
 		happened.append(["tips", to])
 
 
@@ -268,7 +277,9 @@ func _lap(dt: float) -> void:
 		return
 	_pace = TAU * LAP_M / LAP_S
 	yaw += _side * -TAU / LAP_S * dt
-	pos += Vector3(sin(yaw), 0.0, cos(yaw)) * _pace * dt
+	var on := minf(_carry * dt, _run_out - _out)
+	_out += on
+	pos += Vector3(sin(yaw), 0.0, cos(yaw)) * _pace * dt + _forward(_s) * on
 	pos.y = float(_floor.call(pos.x, pos.z))
 	wheel += _pace * dt * 4.0
 	# Prouder and prouder, until it is too much.
