@@ -231,11 +231,15 @@ func _check_synergies_and_why_callout() -> void:
 	var mock_game := MockGame.new()
 	var why := WhyCallout.new()
 	root.add_child(why)
-	why.setup(mock_game, profile)
+	why.setup(mock_game, MockProfile.new())
 	for id in ["slag_vent", "pack_relay", "nonexistent_synergy_id"]:
 		mock_game.events.cause_fired.emit(id, null, Vector3.ZERO)
+	# One card at a time: the second trick in the same frame is taught at its next first use.
 	_t.eq("first uses have callouts and unknown hits stay quiet", why.callouts().map(func(c): return c.id),
-		["slag_vent", "pack_relay"])
+		["slag_vent"])
+	why.clear()
+	mock_game.events.cause_fired.emit("pack_relay", null, Vector3.ZERO)
+	_t.eq("a trick that could not be shown is taught the next time", why.callouts().map(func(c): return c.id), ["pack_relay"])
 	var fallback_row := Synergies.row("nonexistent_synergy_id")
 	_t.check("Synergies.row unknown id returns empty Dictionary safely", fallback_row.is_empty())
 	why.clear()

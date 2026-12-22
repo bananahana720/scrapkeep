@@ -8,6 +8,7 @@ const RingRows := preload("res://src/core/ring_rows.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
+const ScreenCards := preload("res://src/core/screen_cards.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const FlashGuard := preload("res://src/core/flash_guard.gd")
 
@@ -35,8 +36,6 @@ const DETAIL_SHOW_M := 22.0
 const DETAIL_HIDE_M := 26.0
 const PRICE_FONT_PX := 22
 const DETAIL_FONT_PX := 16
-const TOAST_FONT_PX := 18
-const TOAST_SECONDS := 1.6
 const BURST_SECONDS := 0.45
 const SHUTTER_SPEED := 5.0
 const SHUTTER_DELAY := 0.32
@@ -44,6 +43,10 @@ const SIGN_LAYER := 2
 const TOP_BAND_PAD := 6.0
 const SIGN_SIDE_MARGIN := 12.0
 const SIGN_BOTTOM_MARGIN := 12.0
+# A badge keeps this far from a card, and once moved aside stays aside until it is this much
+# further clear again, so it never flickers at an edge.
+const CARD_GAP := 6.0
+const CARD_RELEASE := 12.0
 
 const KIND_LINE := "line"
 const KIND_REPAIR := "repair"
@@ -53,6 +56,9 @@ const COLOR_LINE := Palette.AMBER
 const COLOR_REPAIR := Color("59e3b8")
 const COLOR_DEAR := Palette.ARC
 const COLOR_DIM := Color("2a3138")
+
+# A counter bought at speed says what it gave on the HUD's message line.
+signal receipt(text: String, color: Color)
 
 const INGOT_TIERS := [1, 2, 3]
 const INGOT_RARITY := {1: "common", 2: "rare", 3: "relic"}
@@ -67,9 +73,6 @@ var _presses: Array[Dictionary] = []
 var _bursts: Array[Dictionary] = []
 var _sign_layer: CanvasLayer
 var _sign_canvas: Control
-var _toast_text := ""
-var _toast_left := 0.0
-var _toast_color := COLOR_REPAIR
 var _last_ball := Vector3.INF
 var _last_cogs := 0
 var _last_hp := 1.0
@@ -227,8 +230,6 @@ func clear() -> void:
 		if is_instance_valid(burst.get("node")):
 			(burst["node"] as Node).queue_free()
 	_bursts.clear()
-	_toast_text = ""
-	_toast_left = 0.0
 	if is_instance_valid(_sign_canvas):
 		_sign_canvas.queue_redraw()
 
@@ -496,16 +497,8 @@ func sold(fab: Dictionary) -> void:
 	else:
 		fab["closed"] = true
 		if kind == KIND_REPAIR:
-			show_toast("Hull +%d%%" % roundi(RingRows.REPAIR_SHARE * 100.0), COLOR_REPAIR)
+			receipt.emit("Hull +%d%%" % roundi(RingRows.REPAIR_SHARE * 100.0), COLOR_REPAIR)
 	_refresh_glyph(fab)
-
-
-func show_toast(text: String, color := COLOR_REPAIR) -> void:
-	_toast_text = text
-	_toast_color = color
-	_toast_left = TOAST_SECONDS
-	if is_instance_valid(_sign_canvas):
-		_sign_canvas.queue_redraw()
 
 
 func _spawn_burst(at: Vector3, facing: Vector3, color: Color) -> void:
@@ -935,12 +928,33 @@ func _process(delta: float) -> void:
 			mat.albedo_color = Color(col, FlashGuard.alpha(0.75) * (1.0 - t))
 			mat.emission_energy_multiplier = FlashGuard.emit(1.8, 0.85) * (1.0 - t)
 		i -= 1
-	if _toast_left > 0.0:
-		_toast_left = maxf(0.0, _toast_left - delta)
-		if _toast_left <= 0.0:
-			_toast_text = ""
 	if is_instance_valid(_sign_canvas):
 		_sign_canvas.queue_redraw()
+
+
+# `want` slid off any card, under it, over it or to a side of it: {rect, side}. It keeps the
+# side it took last while that side is free. An empty rect when there is no room at all.
+static func beside_cards(want: Rect2, view_size: Vector2, cards: Array[Rect2], last_side: int) -> Dictionary:
+	var gap := CARD_GAP + (CARD_RELEASE if last_side != 0 else 0.0)
+	if not cards.any(func(card: Rect2): return want.intersects(card.grow(gap))):
+		return {"rect": want, "side": 0}
+	var low := Vector2(SIGN_SIDE_MARGIN, WorldPrompt.top_band_y(view_size) + TOP_BAND_PAD)
+	var high := Vector2(view_size.x - want.size.x - SIGN_SIDE_MARGIN, view_size.y - want.size.y - SIGN_BOTTOM_MARGIN).max(low)
+	var best := {"rect": Rect2(), "side": 0}
+	var best_cost := INF
+	for card in cards:
+		var around := card.grow(CARD_GAP + 1.0)
+		var spots: Array[Vector2] = [Vector2(want.position.x, around.end.y), Vector2(want.position.x, around.position.y - want.size.y),
+			Vector2(around.end.x, want.position.y), Vector2(around.position.x - want.size.x, want.position.y)]
+		for i in spots.size():
+			var spot := Rect2(spots[i].clamp(low, high).round(), want.size)
+			if cards.any(func(other: Rect2): return spot.intersects(other.grow(CARD_GAP))):
+				continue
+			var cost := spot.position.distance_to(want.position) - (CARD_RELEASE * 4.0 if i + 1 == last_side else 0.0)
+			if cost < best_cost:
+				best_cost = cost
+				best = {"rect": spot, "side": i + 1}
+	return best
 
 
 class _RingSigns:
@@ -976,6 +990,7 @@ class _RingSigns:
 		var font := WorldPrompt.sign_font()
 		var ball: Vector3 = _owner_node._last_ball
 		var from := ball if ball.is_finite() else cam.global_position
+		var cards := ScreenCards.rects(get_tree())
 		for fab in _owner_node._fabs:
 			if bool(fab.get("closed", false)) or float(fab.get("restock", 0.0)) > 0.0:
 				fab["sign_shown"] = false
@@ -1016,7 +1031,17 @@ class _RingSigns:
 			var carrier_w := 10.0
 			var box_w := pad_x * 2.0 + carrier_w + gap + cog_sz + gap + price_w
 			var box_h := maxf(cog_sz, font.get_height(PRICE_FONT_PX)) + pad_y * 2.0
+			var detail: String = _owner_node.short_item_label(fab) if show_detail else ""
+			var detail_w: float = font.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX).x if detail != "" else 0.0
+			var detail_h: float = 4.0 + font.get_height(DETAIL_FONT_PX) if detail != "" else 0.0
 			var rect := badge_layout(view.size, screen, topper_screen, topper_behind, Vector2(box_w, box_h))
+			if rect.size != Vector2.ZERO:
+				var wide := maxf(box_w, detail_w)
+				var whole := Rect2(rect.position.x + (rect.size.x - wide) * 0.5, rect.position.y, wide, rect.size.y + detail_h)
+				var spot: Dictionary = _owner_node.beside_cards(whole, view.size, cards, int(fab.get("sign_side", 0)))
+				fab["sign_side"] = spot["side"]
+				var free: Rect2 = spot["rect"]
+				rect = Rect2(free.position + Vector2((wide - rect.size.x) * 0.5, 0.0), rect.size) if free.has_area() else Rect2()
 			fab["sign_rect"] = rect
 			if rect.size == Vector2.ZERO:
 				fab["sign_shown"] = false
@@ -1050,27 +1075,12 @@ class _RingSigns:
 			var text_pos := Vector2(cog_center.x + cog_sz * 0.5 + gap, cy + (font.get_ascent(PRICE_FONT_PX) - font.get_descent(PRICE_FONT_PX)) * 0.5)
 			draw_string_outline(font, text_pos, price_str, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_FONT_PX, 4, Color(0, 0, 0, 0.85))
 			draw_string(font, text_pos, price_str, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_FONT_PX, ink)
-			if show_detail:
-				var detail: String = _owner_node.short_item_label(fab)
-				if detail != "":
-					_drawn_words.append(detail)
-					var dw := font.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX).x
-					var dx := clampf(rect.position.x + (rect.size.x - dw) * 0.5, SIGN_SIDE_MARGIN, maxf(SIGN_SIDE_MARGIN, view.size.x - dw - SIGN_SIDE_MARGIN))
-					var dpos := Vector2(dx, rect.end.y + 4.0 + font.get_ascent(DETAIL_FONT_PX))
-					draw_string_outline(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, 4, Color(0, 0, 0, 0.85))
-					draw_string(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, accent if ready else ink)
-		if _owner_node._toast_left > 0.0 and _owner_node._toast_text != "":
-			var toast: String = _owner_node._toast_text
-			_drawn_words.append(toast)
-			var tw: float = font.get_string_size(toast, HORIZONTAL_ALIGNMENT_LEFT, -1, TOAST_FONT_PX).x
-			var top_band: float = WorldPrompt.top_band_y(view.size) + 28.0
-			var trect := Rect2(Vector2((view.size.x - tw) * 0.5 - 14.0, top_band).round(), Vector2(tw + 28.0, font.get_height(TOAST_FONT_PX) + 12.0).round())
-			var alpha := clampf(_owner_node._toast_left / 0.35, 0.0, 1.0)
-			draw_colored_polygon(_chamfer_poly(trect, 6.0), Color(0.05, 0.09, 0.12, 0.88 * alpha))
-			draw_polyline(_closed_poly(_chamfer_poly(trect, 6.0)), Color(_owner_node._toast_color, alpha), 2.0, true)
-			var tpos := Vector2(trect.position.x + 14.0, trect.position.y + 6.0 + font.get_ascent(TOAST_FONT_PX))
-			draw_string_outline(font, tpos, toast, HORIZONTAL_ALIGNMENT_LEFT, -1, TOAST_FONT_PX, 4, Color(0, 0, 0, 0.85 * alpha))
-			draw_string(font, tpos, toast, HORIZONTAL_ALIGNMENT_LEFT, -1, TOAST_FONT_PX, Color(0.96, 0.99, 1.0, alpha))
+			if detail != "":
+				_drawn_words.append(detail)
+				var dx := clampf(rect.position.x + (rect.size.x - detail_w) * 0.5, SIGN_SIDE_MARGIN, maxf(SIGN_SIDE_MARGIN, view.size.x - detail_w - SIGN_SIDE_MARGIN))
+				var dpos := Vector2(dx, rect.end.y + 4.0 + font.get_ascent(DETAIL_FONT_PX))
+				draw_string_outline(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, 4, Color(0, 0, 0, 0.85))
+				draw_string(font, dpos, detail, HORIZONTAL_ALIGNMENT_LEFT, -1, DETAIL_FONT_PX, accent if ready else ink)
 
 	func _draw_cog(center: Vector2, r: float, fg: Color, hole: Color) -> void:
 		var pts := PackedVector2Array()
