@@ -7,6 +7,7 @@ const ANSWER := 0.65
 const ECHO := 0.36
 const RELAY := 0.12
 const WAIT_FOR_LINE := 0.62
+const SLAB_GAP := 0.82
 const LONG := 2
 const TOUCH := 7.5
 const WINDOW := 4.5
@@ -83,6 +84,9 @@ func approach(i: int, ball: Vector3) -> Vector3:
 	var depth := (ball - lip).dot(axis)
 	var side: float = absf((ball - lip).dot(ways[i].first.x))
 	var outside := maxf(smoothstep(9.0, 14.0, side), smoothstep(7.0, 10.0, ball.y - lip.y))
+	if depth > 0.0 and not ways[i].contains(ball):
+		# A ball that rolled under the flared side must also back out.
+		outside = maxf(outside, smoothstep(0.0, 3.0, depth))
 	return lip - axis * 16.0 * outside * smoothstep(-11.0, 0.0, depth)
 
 
@@ -148,7 +152,8 @@ func _floor(warden, ball: Vector3, speed: float, delta: float) -> void:
 		_reply = ANSWER
 		rig.flash = 0.18
 		_sound(warden, centre, speed)
-		_mark(warden, ball)
+		if rig.falls.is_empty():
+			_mark(warden, ball)
 	_inside = contact or (_inside and distance < KNOCK_REACH + 2.5)
 	if _reply >= 0.0:
 		_reply -= delta
@@ -193,7 +198,7 @@ func _mark(warden, ball: Vector3) -> void:
 		warden.fleet.events().caisson_roof.emit(at + Vector3.UP * 23.0)
 	_roofs += 1
 	_predict = _left < 4 and not _predict
-	_roof = 3.2 if _left == 4 else maxf(0.65, 1.1 - 0.12 * _roofs)
+	_roof = 3.2 if _left == 4 else maxf(SLAB_GAP, 1.1 - 0.12 * _roofs)
 
 
 func _answer(warden, ball: Vector3) -> void:
