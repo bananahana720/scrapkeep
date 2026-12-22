@@ -5,7 +5,7 @@ extends SceneTree
 # balance. The lean shows where it will go and a ball that keeps straight on
 # always misses. It stays open until the ball has come back once. A slow ball is
 # never dodged, the hook beats it, and in a pack most rams still hit.
-# --only=60, 90, 120 or rest runs one part.
+# --only=60, 90, 120, rest, or one of rest's cases (followed, comes_back, waits, hooked, pack) runs one part.
 # The body is told each pose by name, once.
 # PLANT --plant-at-once -> [60 Hz: it attacks again, 0.9 s or more after standing open]
 # PLANT --plant-by-heart -> [another try at the stage gives others]
@@ -20,7 +20,6 @@ const SideStep := preload("res://src/combat/side_step.gd")
 const OnTheHook := preload("res://src/combat/on_the_hook.gd")
 const BodyWords := preload("res://src/combat/body_words.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
-const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const LINE_M := 30.0
@@ -30,6 +29,8 @@ var _game
 var _player
 var _base := Vector3.ZERO
 var _rams := 0
+var _hurt := 0.0
+var _struck: Array[String] = []
 
 
 func _initialize() -> void:
@@ -51,7 +52,10 @@ func _run() -> void:
 	for i in 60:
 		await physics_frame
 	_game.run.set_max_hp(99999.0)
-	_player.struck.connect(func(_enemy, kind, _force): _rams += int(kind == "ram"))
+	_player.struck.connect(func(_enemy, kind, _force):
+		_struck.append(kind)
+		_rams += int(kind == "ram"))
+	_game.events.player_hit.connect(func(amount, _source): _hurt += amount)
 	_base = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
 	_ways()
 	_words()
@@ -65,12 +69,9 @@ func _run() -> void:
 		await _slow(hz)
 		await _gathers(hz)
 	Engine.physics_ticks_per_second = hz_before
-	if _asked("rest"):
-		await _followed()
-		await _comes_back()
-		await _waits()
-		await _hooked()
-		await _pack()
+	for part in ["followed", "comes_back", "waits", "hooked", "pack"]:
+		if _asked("rest") or _asked(part):
+			await call("_" + part)
 	_game.free()
 	quit(_t.verdict())
 
@@ -134,9 +135,11 @@ func _roll(speed: float, more := Callable(), hold_s := 3.0, pick := 0) -> Dictio
 
 
 func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dictionary:
-	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "met": false, "nearest": INF, "open": 0.0, "did": [], "poses": []}
+	var out := {"states": [], "way": Vector3.ZERO, "moved": Vector3.ZERO, "rams": 0, "hurt": 0.0, "beaten": false, "struck": [], "nearest": INF, "open": 0.0, "did": [], "poses": []}
 	var at := enemy.global_position
 	_rams = 0
+	_hurt = 0.0
+	_struck.clear()
 	_player.reset_to(_ground(at - Vector3.RIGHT * LINE_M, 1.1), Vector3.RIGHT * speed)
 	var leaned := Vector3.INF
 	var heading := Vector3.RIGHT
@@ -150,9 +153,8 @@ func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dic
 			_player.set_velocity_now(heading * speed + Vector3.UP * _player.state.velocity.y)
 		await physics_frame
 		if not is_instance_valid(enemy) or enemy.is_dead():
+			out.beaten = true
 			break
-		var off: Vector3 = enemy.global_position - _player.ball_position()
-		out.met = out.met or (_flat(off).length() < enemy.radius + Tuning.RADIUS + 0.25 and absf(off.y) < enemy.half_height + Tuning.RADIUS + 0.25)
 		out.nearest = minf(out.nearest, _flat(enemy.global_position - _player.ball_position()).length())
 		if out.did.is_empty() or out.did.back() != enemy.state_name():
 			out.did.append(enemy.state_name())
@@ -168,6 +170,8 @@ func _ram(enemy: Node3D, speed: float, more := Callable(), hold_s := 3.0) -> Dic
 			out.poses.append(enemy.aside.pose_name())
 		out.open += float(phase == SideStep.Phase.OPEN) / Engine.physics_ticks_per_second
 	out.rams = _rams
+	out.hurt = _hurt
+	out.struck = _struck.duplicate()
 	return out
 
 
@@ -262,37 +266,48 @@ func _hooked() -> void:
 	var enemy: Node3D = _spawn(Vector3.ZERO)
 	for i in 20:
 		await physics_frame
-	var held := [0]
-	# Starting a roll lets any hook go, so it bites on the way.
-	var did := await _ram(enemy, 16.0, func(_enemy: Node3D, _tick: int) -> Vector3:
+	# A new speed lets the line go, so the ball rolls by itself once the hook is in.
+	var at := enemy.global_position
+	_player.reset_to(_ground(at - Vector3.RIGHT * 24.0, 1.1), Vector3.RIGHT * 16.0)
+	await physics_frame
+	_player.grapple_to(enemy.global_position, Vector3.LEFT, enemy)
+	var held := 0
+	var dodged := false
+	for i in 2 * Engine.physics_ticks_per_second:
+		await physics_frame
 		if not OnTheHook.holds(enemy):
-			_player.grapple_to(enemy.global_position, Vector3.LEFT, enemy)
-			_player.kit.on_body = true
-		held[0] += int(OnTheHook.holds(enemy))
-		return Vector3.RIGHT, 2.2)
-	_t.check("the hook holds it", held[0] > Engine.physics_ticks_per_second / 2, "%d ticks" % held[0])
-	_t.eq("on the hook it cannot jump aside", did.states, [])
+			break
+		held += 1
+		dodged = dodged or enemy.aside.phase != SideStep.Phase.NONE
+	_t.check("the hook holds it while the ball comes", held > Engine.physics_ticks_per_second / 2, "%d ticks" % held)
+	_t.check("on the hook it cannot jump aside", not dodged, "")
 	_player.release_grapple()
 
 
+# One may jump aside, then its pack stands its ground for a while. Every ram meets
+# fresh chasers, the rammed one always on the same flat ground. One that lunges back into the ball has not got out of the way.
 func _pack() -> void:
 	var hits := 0
 	var tries := 0
 	for turn in 3:
 		await _clear()
-		for i in 4:
-			var enemy: Node3D = _spawn(Vector3(0, 0, i * 9.0))
-			enemy.set_meta(AttackBudget.PACK_META, 4)
-		for i in 20:
+		for ram in 4:
+			for old in get_nodes_in_group("enemy"):
+				old.queue_free()
+			_player.reset_to(_ground(_base - Vector3.RIGHT * LINE_M * 2.0, 1.1))
 			await physics_frame
-		for enemy in get_nodes_in_group("enemy").duplicate():
+			var rank: Array = []
+			for i in 4:
+				rank.append(_spawn(Vector3(0, 0, (i - ram) * 9.0)))
+				rank[i].set_meta(AttackBudget.PACK_META, 4)
+			for i in 20:
+				await physics_frame
 			if T.plant_active("--plant-all-at-once"):
-				SideStep.begin_stage(turn, 1)
+				SideStep.begin_stage(turn, ram)
 			tries += 1
-			var did := await _ram(enemy, 20.0)
-			print("side_step pack: %s, met %s, nearest %.1f m, rams %d" % [did.did, did.met, did.nearest, did.rams])
-			# One that lunges meets the ball too. What must stay rare is a ball that finds nobody.
-			hits += int(did.met or did.rams > 0)
+			var did := await _ram(rank[ram], 20.0, Callable(), 1.9)
+			print("side_step pack: %s, nearest %.1f m, struck %s, beaten %s, ball hurt %.0f" % [did.did, did.nearest, did.struck, did.beaten, did.hurt])
+			hits += int(did.rams > 0 or did.beaten or did.hurt > 0.0)
 	_t.check("a pack of four: three of four straight rams hit", hits * 4 >= tries * 3, "%d of %d" % [hits, tries])
 
 
